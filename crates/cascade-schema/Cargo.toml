@@ -1,0 +1,13 @@
+[package]
+name = "cascade-schema"
+description = "Writes the JSON contracts of the core into schema/."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cascade-core = { path = "../cascade-core" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true

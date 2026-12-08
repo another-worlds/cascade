@@ -1,0 +1,61 @@
+# Cascade
+
+The world core of the game in the vision document
+«Каскад: общая картина игры» (a Claude Doc, in Russian).
+
+The world lives in its own simulation. Game engines only draw it.
+
+Every thing is a short signature, a *passport*, for the level above and a
+whole system for the level below. A thing can collapse into its passport and
+expand back into its parts. Collapse and expand never change the world: dry
+mass, water and energy stay exact, and every change a player made survives.
+
+## Status
+
+| Track | Checkpoint | Status |
+| --- | --- | --- |
+| 3. Simulation in 2D | 3.1 Collapse and expand keep the world exact | **done** |
+| 3. Simulation in 2D | 3.2 A part change moves prices up the cascade | next |
+| 2. Tutorial scene in 3D | 2.0 Choose the engine | decision needed |
+| 1. Foundation | 1.1 Two servers pass write authority without loss | later |
+
+All checkpoints: [docs/checkpoints.md](docs/checkpoints.md).
+
+## Try it
+
+```sh
+cargo test
+cargo run --example water_farm
+```
+
+The example makes a moisture farm and zooms from the farm down to one
+membrane. A player fits a better membrane, the farm sells water to the city,
+and then the farm collapses and expands 10 000 times. The farm passport does
+not change, and the new membrane is still there.
+
+## Three tracks
+
+| Track | What it gives | Where |
+| --- | --- | --- |
+| 1. Foundation | The world core. Later: servers that split the world by load and pass write authority between them, as in dynamic server meshing. | `crates/cascade-core`, later `crates/cascade-mesh` |
+| 2. Tutorial scene in 3D | The visual style and a first look into the modular world. Much content, little architecture. | `apps/scene3d` |
+| 3. Simulation in 2D | The full cascade on three axes: things, places, people and power. Full architecture, little content. | `crates/cascade-core`, `apps/sim2d` |
+
+Tracks 2 and 3 use the same passport, so the scene can connect to the real
+core later. The contract is in [`schema/`](schema).
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `crates/cascade-core` | The world core: catalog, nodes, collapse and expand, facts, passports |
+| `crates/cascade-schema` | Writes the JSON contracts into `schema/` |
+| `schema/` | JSON Schemas of the passport, the facts and the catalog, with examples. Generated: do not edit by hand |
+| `apps/` | The 2D and 3D views (not started) |
+| `docs/` | Checkpoints, glossary, technical decisions |
+
+## How we work
+
+Alex is the creative director and the client: the vision, the decisions at
+forks, the showings. Claude is the producer and the technical director. See
+[CLAUDE.md](CLAUDE.md).

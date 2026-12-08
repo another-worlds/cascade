@@ -1,0 +1,240 @@
+{
+  "$defs": {
+    "Axis": {
+      "description": "The three axes of the cascade.",
+      "oneOf": [
+        {
+          "const": "things",
+          "description": "Things: what it is made of.",
+          "type": "string"
+        },
+        {
+          "const": "places",
+          "description": "Places: where it is.",
+          "type": "string"
+        },
+        {
+          "const": "people",
+          "description": "People and power: who decides.",
+          "type": "string"
+        }
+      ]
+    },
+    "Label": {
+      "description": "How far a number can be trusted. These are the three InfoSpace labels.\n\nThe order matters: `Vision < Estimate < Measured`. A number made from\nother numbers is only as trusted as the weakest of them.",
+      "oneOf": [
+        {
+          "const": "vision",
+          "description": "The author's word, not checked (\"заявлено\").",
+          "type": "string"
+        },
+        {
+          "const": "estimate",
+          "description": "Calculated by a model (\"рассчитано\").",
+          "type": "string"
+        },
+        {
+          "const": "measured",
+          "description": "Proven on a test stand (\"испытано\").",
+          "type": "string"
+        }
+      ]
+    },
+    "Level": {
+      "description": "Levels of the cascade, from small to large on each axis.",
+      "oneOf": [
+        {
+          "const": "material",
+          "description": "Things: alloy, ceramic, fuel.",
+          "type": "string"
+        },
+        {
+          "const": "part",
+          "description": "Things: membrane, blade, board.",
+          "type": "string"
+        },
+        {
+          "const": "component",
+          "description": "Things: pump, nozzle, valve, shield.",
+          "type": "string"
+        },
+        {
+          "const": "module",
+          "description": "Things: engine, reactor, purifier.",
+          "type": "string"
+        },
+        {
+          "const": "platform",
+          "description": "Things: ship, rover, station.",
+          "type": "string"
+        },
+        {
+          "const": "room",
+          "description": "Places: cabin, hold, workshop.",
+          "type": "string"
+        },
+        {
+          "const": "object",
+          "description": "Places: a ship, a station or a farm as a place.",
+          "type": "string"
+        },
+        {
+          "const": "settlement",
+          "description": "Places: city, port, large station.",
+          "type": "string"
+        },
+        {
+          "const": "body",
+          "description": "Places: a planet or a moon.",
+          "type": "string"
+        },
+        {
+          "const": "star_system",
+          "description": "Places: a star system.",
+          "type": "string"
+        },
+        {
+          "const": "jump_network",
+          "description": "Places: jump nodes and the routes between systems.",
+          "type": "string"
+        },
+        {
+          "const": "space",
+          "description": "Places: all settled space.",
+          "type": "string"
+        },
+        {
+          "const": "person",
+          "description": "People: one person, a player or not.",
+          "type": "string"
+        },
+        {
+          "const": "crew",
+          "description": "People: a ship's crew or a work team.",
+          "type": "string"
+        },
+        {
+          "const": "authority",
+          "description": "People: the power in one settlement.",
+          "type": "string"
+        },
+        {
+          "const": "company",
+          "description": "People: companies and guilds.",
+          "type": "string"
+        },
+        {
+          "const": "faction",
+          "description": "People: factions and fleets.",
+          "type": "string"
+        },
+        {
+          "const": "empire",
+          "description": "People: the empire and the other states.",
+          "type": "string"
+        },
+        {
+          "const": "civilization",
+          "description": "People: the whole civilization, and the aliens.",
+          "type": "string"
+        }
+      ]
+    },
+    "Rating": {
+      "description": "One rated property of a thing, for example its power draw.",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/Label",
+          "description": "How far the value can be trusted."
+        },
+        "unit": {
+          "description": "For example \"W\", \"L/day\", \"h\", \"L\", \"Wh\", or \"bp\" (basis points: one\nhundredth of a percent, so 9300 bp is 93%).",
+          "type": "string"
+        },
+        "value": {
+          "description": "A whole number in `unit`.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "unit",
+        "label"
+      ],
+      "type": "object"
+    },
+    "Stock": {
+      "description": "Amounts of the conserved quantities, as whole numbers in base units.\n\nThe same type holds a stock (no field is negative) and a change of stock\n(fields may be negative). Whole numbers keep sums exact: there is no\nrounding drift, however many times the world collapses and expands.",
+      "properties": {
+        "dry_g": {
+          "description": "Dry mass, in grams.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "energy_j": {
+          "description": "Stored energy, in joules (1 kWh is 3 600 000 J).",
+          "format": "int64",
+          "type": "integer"
+        },
+        "water_g": {
+          "description": "Water, in grams (1 g of water is 1 mL).",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dry_g",
+        "water_g",
+        "energy_j"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The signature of a thing for the level above: what it holds and what it\ncan do, with a label on every number.\n\nThis is the contract between the core and every view: the 2D simulation,\nthe 3D scene and, later, the servers. Its JSON Schema is in `schema/`.",
+  "properties": {
+    "axis": {
+      "$ref": "#/$defs/Axis",
+      "description": "Cascade axis: things, places, or people and power."
+    },
+    "design": {
+      "description": "Design (project) and version, for example \"WP-1 v1\".",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Kind id in the catalog, for example \"water_purifier\".",
+      "type": "string"
+    },
+    "level": {
+      "$ref": "#/$defs/Level",
+      "description": "Cascade level on that axis."
+    },
+    "name": {
+      "description": "Name for people, for example \"Water purifier\".",
+      "type": "string"
+    },
+    "ratings": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Rating"
+      },
+      "description": "Rated properties, each with a unit and a label.",
+      "type": "object"
+    },
+    "stock": {
+      "$ref": "#/$defs/Stock",
+      "description": "Conserved quantities inside the thing, all its parts included."
+    }
+  },
+  "required": [
+    "kind",
+    "name",
+    "design",
+    "axis",
+    "level",
+    "stock",
+    "ratings"
+  ],
+  "title": "Passport",
+  "type": "object"
+}

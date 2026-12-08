@@ -1,0 +1,308 @@
+{
+  "$defs": {
+    "Kind": {
+      "description": "A kind of thing: its design, its children and its ratings.",
+      "properties": {
+        "design": {
+          "description": "Design (project) and version, for example \"WP-1 v1\".",
+          "type": "string"
+        },
+        "id": {
+          "description": "Stable id, for example \"water_purifier\".",
+          "type": "string"
+        },
+        "jitter_permille": {
+          "default": 0,
+          "description": "How far generation may move each share, in per mille: 100 means 10%\nup or down.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "level": {
+          "$ref": "#/$defs/Level",
+          "description": "Level in the cascade. The level also gives the axis."
+        },
+        "name": {
+          "description": "Name for people, for example \"Water purifier\".",
+          "type": "string"
+        },
+        "ratings": {
+          "default": [],
+          "description": "Ratings.",
+          "items": {
+            "$ref": "#/$defs/RatingSpec"
+          },
+          "type": "array"
+        },
+        "slots": {
+          "default": [],
+          "description": "Children. A kind without slots is a leaf.",
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "design",
+        "level"
+      ],
+      "type": "object"
+    },
+    "Level": {
+      "description": "Levels of the cascade, from small to large on each axis.",
+      "oneOf": [
+        {
+          "const": "material",
+          "description": "Things: alloy, ceramic, fuel.",
+          "type": "string"
+        },
+        {
+          "const": "part",
+          "description": "Things: membrane, blade, board.",
+          "type": "string"
+        },
+        {
+          "const": "component",
+          "description": "Things: pump, nozzle, valve, shield.",
+          "type": "string"
+        },
+        {
+          "const": "module",
+          "description": "Things: engine, reactor, purifier.",
+          "type": "string"
+        },
+        {
+          "const": "platform",
+          "description": "Things: ship, rover, station.",
+          "type": "string"
+        },
+        {
+          "const": "room",
+          "description": "Places: cabin, hold, workshop.",
+          "type": "string"
+        },
+        {
+          "const": "object",
+          "description": "Places: a ship, a station or a farm as a place.",
+          "type": "string"
+        },
+        {
+          "const": "settlement",
+          "description": "Places: city, port, large station.",
+          "type": "string"
+        },
+        {
+          "const": "body",
+          "description": "Places: a planet or a moon.",
+          "type": "string"
+        },
+        {
+          "const": "star_system",
+          "description": "Places: a star system.",
+          "type": "string"
+        },
+        {
+          "const": "jump_network",
+          "description": "Places: jump nodes and the routes between systems.",
+          "type": "string"
+        },
+        {
+          "const": "space",
+          "description": "Places: all settled space.",
+          "type": "string"
+        },
+        {
+          "const": "person",
+          "description": "People: one person, a player or not.",
+          "type": "string"
+        },
+        {
+          "const": "crew",
+          "description": "People: a ship's crew or a work team.",
+          "type": "string"
+        },
+        {
+          "const": "authority",
+          "description": "People: the power in one settlement.",
+          "type": "string"
+        },
+        {
+          "const": "company",
+          "description": "People: companies and guilds.",
+          "type": "string"
+        },
+        {
+          "const": "faction",
+          "description": "People: factions and fleets.",
+          "type": "string"
+        },
+        {
+          "const": "empire",
+          "description": "People: the empire and the other states.",
+          "type": "string"
+        },
+        {
+          "const": "civilization",
+          "description": "People: the whole civilization, and the aliens.",
+          "type": "string"
+        }
+      ]
+    },
+    "RatingSource": {
+      "description": "Where a rating comes from.",
+      "oneOf": [
+        {
+          "description": "Leaves only: a whole number in `lo..=hi`, from the seed. Its label is\n`estimate`.",
+          "properties": {
+            "hi": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "lo": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": {
+              "const": "range",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "lo",
+            "hi"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Parents only: the sum over the children that have this rating.",
+          "properties": {
+            "type": {
+              "const": "sum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Parents only: the smallest value among the children that have this\nrating (a bottleneck).",
+          "properties": {
+            "type": {
+              "const": "min",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Parents only: the value of one child.",
+          "properties": {
+            "slot": {
+              "type": "string"
+            },
+            "type": {
+              "const": "from",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "slot"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RatingSpec": {
+      "description": "One rating of a kind.",
+      "properties": {
+        "name": {
+          "description": "Name, for example \"power_w\".",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RatingSource",
+          "description": "Where the value comes from."
+        },
+        "unit": {
+          "description": "Unit, for example \"W\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "unit",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Share": {
+      "description": "Relative weights: how a parent's stock splits among its slots.",
+      "properties": {
+        "dry": {
+          "description": "Weight for dry mass.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "energy": {
+          "description": "Weight for stored energy.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "water": {
+          "description": "Weight for water.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dry",
+        "water",
+        "energy"
+      ],
+      "type": "object"
+    },
+    "Slot": {
+      "description": "A place for a child inside a kind.",
+      "properties": {
+        "key": {
+          "description": "Unique inside the kind. It becomes part of the child's path.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Kind of the child.",
+          "type": "string"
+        },
+        "share": {
+          "$ref": "#/$defs/Share",
+          "description": "Weights for the child's part of the parent's stock."
+        }
+      },
+      "required": [
+        "key",
+        "kind",
+        "share"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/Kind"
+  },
+  "title": "Array_of_Kind",
+  "type": "array"
+}

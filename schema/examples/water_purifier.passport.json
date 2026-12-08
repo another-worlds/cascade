@@ -1,0 +1,29 @@
+{
+  "axis": "things",
+  "design": "WP-1 v1",
+  "kind": "water_purifier",
+  "level": "module",
+  "name": "Water purifier",
+  "ratings": {
+    "power_w": {
+      "label": "estimate",
+      "unit": "W",
+      "value": 1232
+    },
+    "recovery_bp": {
+      "label": "estimate",
+      "unit": "bp",
+      "value": 9329
+    },
+    "throughput_l_day": {
+      "label": "estimate",
+      "unit": "L/day",
+      "value": 489
+    }
+  },
+  "stock": {
+    "dry_g": 350055,
+    "energy_j": 17463462,
+    "water_g": 1000890
+  }
+}

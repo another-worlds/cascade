@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "Label": {
+      "description": "How far a number can be trusted. These are the three InfoSpace labels.\n\nThe order matters: `Vision < Estimate < Measured`. A number made from\nother numbers is only as trusted as the weakest of them.",
+      "oneOf": [
+        {
+          "const": "vision",
+          "description": "The author's word, not checked (\"заявлено\").",
+          "type": "string"
+        },
+        {
+          "const": "estimate",
+          "description": "Calculated by a model (\"рассчитано\").",
+          "type": "string"
+        },
+        {
+          "const": "measured",
+          "description": "Proven on a test stand (\"испытано\").",
+          "type": "string"
+        }
+      ]
+    },
+    "Stock": {
+      "description": "Amounts of the conserved quantities, as whole numbers in base units.\n\nThe same type holds a stock (no field is negative) and a change of stock\n(fields may be negative). Whole numbers keep sums exact: there is no\nrounding drift, however many times the world collapses and expands.",
+      "properties": {
+        "dry_g": {
+          "description": "Dry mass, in grams.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "energy_j": {
+          "description": "Stored energy, in joules (1 kWh is 3 600 000 J).",
+          "format": "int64",
+          "type": "integer"
+        },
+        "water_g": {
+          "description": "Water, in grams (1 g of water is 1 mL).",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dry_g",
+        "water_g",
+        "energy_j"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One change in the world. Every accepted fact goes into the journal.\n\nPaths address nodes from the root, for example\n\"purifier_a/brine/membrane\". The empty path is the root.",
+  "oneOf": [
+    {
+      "description": "Stock crosses the world border at node `at`: an import if positive,\nan export if negative. Example: the farm sells water to the city.",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "delta": {
+          "$ref": "#/$defs/Stock"
+        },
+        "fact": {
+          "const": "flow",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fact",
+        "at",
+        "delta"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Stock moves between two nodes inside the world. No field of `amount`\nmay be negative.",
+      "properties": {
+        "amount": {
+          "$ref": "#/$defs/Stock"
+        },
+        "fact": {
+          "const": "transfer",
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fact",
+        "from",
+        "to",
+        "amount"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "A leaf gets a new rating, for example after a part swap or a test.",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "fact": {
+          "const": "set_rating",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Label"
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fact",
+        "at",
+        "name",
+        "value",
+        "label"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Fact"
+}

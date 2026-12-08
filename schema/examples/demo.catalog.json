@@ -1,0 +1,351 @@
+[
+  {
+    "design": "MF-1 v1",
+    "id": "moisture_farm",
+    "jitter_permille": 100,
+    "level": "object",
+    "name": "Moisture farm",
+    "ratings": [
+      {
+        "name": "recovery_bp",
+        "source": {
+          "type": "min"
+        },
+        "unit": "bp"
+      },
+      {
+        "name": "throughput_l_day",
+        "source": {
+          "type": "sum"
+        },
+        "unit": "L/day"
+      },
+      {
+        "name": "power_w",
+        "source": {
+          "type": "sum"
+        },
+        "unit": "W"
+      }
+    ],
+    "slots": [
+      {
+        "key": "purifier_a",
+        "kind": "water_purifier",
+        "share": {
+          "dry": 330,
+          "energy": 50,
+          "water": 20
+        }
+      },
+      {
+        "key": "purifier_b",
+        "kind": "water_purifier",
+        "share": {
+          "dry": 330,
+          "energy": 50,
+          "water": 20
+        }
+      },
+      {
+        "key": "cistern",
+        "kind": "cistern",
+        "share": {
+          "dry": 500,
+          "energy": 0,
+          "water": 960
+        }
+      }
+    ]
+  },
+  {
+    "design": "WP-1 v1",
+    "id": "water_purifier",
+    "jitter_permille": 100,
+    "level": "module",
+    "name": "Water purifier",
+    "ratings": [
+      {
+        "name": "recovery_bp",
+        "source": {
+          "slot": "brine",
+          "type": "from"
+        },
+        "unit": "bp"
+      },
+      {
+        "name": "throughput_l_day",
+        "source": {
+          "type": "min"
+        },
+        "unit": "L/day"
+      },
+      {
+        "name": "power_w",
+        "source": {
+          "type": "sum"
+        },
+        "unit": "W"
+      }
+    ],
+    "slots": [
+      {
+        "key": "tank",
+        "kind": "tank",
+        "share": {
+          "dry": 150,
+          "energy": 0,
+          "water": 95
+        }
+      },
+      {
+        "key": "brine",
+        "kind": "brine_unit",
+        "share": {
+          "dry": 25,
+          "energy": 0,
+          "water": 5
+        }
+      },
+      {
+        "key": "pump",
+        "kind": "pump",
+        "share": {
+          "dry": 40,
+          "energy": 0,
+          "water": 0
+        }
+      },
+      {
+        "key": "cell",
+        "kind": "power_cell",
+        "share": {
+          "dry": 80,
+          "energy": 100,
+          "water": 0
+        }
+      }
+    ]
+  },
+  {
+    "design": "BU-3 v2",
+    "id": "brine_unit",
+    "jitter_permille": 100,
+    "level": "component",
+    "name": "Brine unit",
+    "ratings": [
+      {
+        "name": "recovery_bp",
+        "source": {
+          "slot": "membrane",
+          "type": "from"
+        },
+        "unit": "bp"
+      },
+      {
+        "name": "throughput_l_day",
+        "source": {
+          "slot": "membrane",
+          "type": "from"
+        },
+        "unit": "L/day"
+      },
+      {
+        "name": "power_w",
+        "source": {
+          "type": "sum"
+        },
+        "unit": "W"
+      }
+    ],
+    "slots": [
+      {
+        "key": "membrane",
+        "kind": "membrane",
+        "share": {
+          "dry": 5,
+          "energy": 0,
+          "water": 80
+        }
+      },
+      {
+        "key": "fan",
+        "kind": "fan",
+        "share": {
+          "dry": 8,
+          "energy": 0,
+          "water": 0
+        }
+      },
+      {
+        "key": "heater",
+        "kind": "heater",
+        "share": {
+          "dry": 12,
+          "energy": 0,
+          "water": 20
+        }
+      }
+    ]
+  },
+  {
+    "design": "M-93 v1",
+    "id": "membrane",
+    "jitter_permille": 0,
+    "level": "part",
+    "name": "Membrane",
+    "ratings": [
+      {
+        "name": "recovery_bp",
+        "source": {
+          "hi": 9400,
+          "lo": 9300,
+          "type": "range"
+        },
+        "unit": "bp"
+      },
+      {
+        "name": "throughput_l_day",
+        "source": {
+          "hi": 600,
+          "lo": 400,
+          "type": "range"
+        },
+        "unit": "L/day"
+      },
+      {
+        "name": "life_h",
+        "source": {
+          "hi": 5000,
+          "lo": 3000,
+          "type": "range"
+        },
+        "unit": "h"
+      }
+    ],
+    "slots": []
+  },
+  {
+    "design": "F-150 v1",
+    "id": "fan",
+    "jitter_permille": 0,
+    "level": "part",
+    "name": "Fan",
+    "ratings": [
+      {
+        "name": "power_w",
+        "source": {
+          "hi": 180,
+          "lo": 120,
+          "type": "range"
+        },
+        "unit": "W"
+      }
+    ],
+    "slots": []
+  },
+  {
+    "design": "H-800 v1",
+    "id": "heater",
+    "jitter_permille": 0,
+    "level": "part",
+    "name": "Heater",
+    "ratings": [
+      {
+        "name": "power_w",
+        "source": {
+          "hi": 900,
+          "lo": 700,
+          "type": "range"
+        },
+        "unit": "W"
+      }
+    ],
+    "slots": []
+  },
+  {
+    "design": "T-2000 v1",
+    "id": "tank",
+    "jitter_permille": 0,
+    "level": "component",
+    "name": "Tank",
+    "ratings": [
+      {
+        "name": "capacity_l",
+        "source": {
+          "hi": 2200,
+          "lo": 1800,
+          "type": "range"
+        },
+        "unit": "L"
+      }
+    ],
+    "slots": []
+  },
+  {
+    "design": "P-800 v1",
+    "id": "pump",
+    "jitter_permille": 0,
+    "level": "component",
+    "name": "Pump",
+    "ratings": [
+      {
+        "name": "power_w",
+        "source": {
+          "hi": 350,
+          "lo": 250,
+          "type": "range"
+        },
+        "unit": "W"
+      },
+      {
+        "name": "throughput_l_day",
+        "source": {
+          "hi": 900,
+          "lo": 600,
+          "type": "range"
+        },
+        "unit": "L/day"
+      }
+    ],
+    "slots": []
+  },
+  {
+    "design": "PC-5 v1",
+    "id": "power_cell",
+    "jitter_permille": 0,
+    "level": "component",
+    "name": "Power cell",
+    "ratings": [
+      {
+        "name": "capacity_wh",
+        "source": {
+          "hi": 5500,
+          "lo": 4500,
+          "type": "range"
+        },
+        "unit": "Wh"
+      }
+    ],
+    "slots": []
+  },
+  {
+    "design": "C-50 v1",
+    "id": "cistern",
+    "jitter_permille": 0,
+    "level": "module",
+    "name": "Cistern",
+    "ratings": [
+      {
+        "name": "capacity_l",
+        "source": {
+          "hi": 60000,
+          "lo": 45000,
+          "type": "range"
+        },
+        "unit": "L"
+      }
+    ],
+    "slots": []
+  }
+]
