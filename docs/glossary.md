@@ -19,3 +19,7 @@ Words of the vision doc (Russian) and their names in the code.
 | граница мира | `World::border` | Net stock that came in or went out of the world |
 | волна наверх | ratings that follow the children | A part change shows up in every parent's passport |
 | право записи | (track 1) | Which server may change an entity |
+| поселение | `Level::Settlement`, `demo::settlement_world` | Farms, a city core and ice haulers under one passport |
+| спрос и предложение | `water_demand_l_day`, `water_supply_l_day` | Water that the settlement loses each day, and water that the haulers bring |
+| цена воды | `water_price` | `4 000 × demand / supply`, in credits per 10 000 L |
+| формула | `RatingSource::Lost`, `RatingSource::Ratio` | A parent rating computed from ratings listed before it (ADR 0007) |

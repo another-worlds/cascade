@@ -45,6 +45,7 @@ cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo test --all
 cargo run --example water_farm
+cargo run --release --example water_market
 cargo run -p cascade-schema   # after a change to Passport, Fact or Kind
 ```
 

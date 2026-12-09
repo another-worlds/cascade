@@ -1,11 +1,14 @@
 //! The catalog: every kind of thing, how it splits into children, and where
 //! its ratings come from.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::rating::Ratings;
 use crate::stock::Quantity;
 use crate::{Error, Result};
 
@@ -129,6 +132,15 @@ pub enum RatingSource {
     Min,
     /// Parents only: the value of one child.
     From { slot: String },
+    /// Parents only: the part of `of` that is not recovered,
+    /// `of × (1 − efficiency / 10 000)`. Both inputs are this kind's own
+    /// ratings, listed before this one. Example: water lost per day is the
+    /// throughput times the share the purifier does not return.
+    Lost { of: String, efficiency: String },
+    /// Parents only: `times × of / to`. Both inputs are this kind's own
+    /// ratings, listed before this one. Example: a price that follows demand
+    /// over supply.
+    Ratio { of: String, to: String, times: i64 },
 }
 
 /// One rating of a kind.
@@ -187,6 +199,22 @@ impl Kind {
 pub struct Catalog {
     kinds: BTreeMap<String, Kind>,
     holds: BTreeMap<String, [bool; 3]>,
+    memo: Memo,
+}
+
+/// The ratings that a seed gives a kind, kept so that the subtree is made
+/// only once. A seed always gives the same ratings, so the memo never goes
+/// stale; it is cleared when it grows too large.
+#[derive(Clone, Default)]
+struct Memo(RefCell<HashMap<String, HashMap<u64, Ratings>>>);
+
+const MEMO_LIMIT: usize = 200_000;
+
+impl fmt::Debug for Memo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let entries: usize = self.0.borrow().values().map(HashMap::len).sum();
+        write!(f, "Memo({entries} entries)")
+    }
 }
 
 impl Catalog {
@@ -222,7 +250,32 @@ impl Catalog {
                 }
             }
         }
-        Ok(Catalog { kinds: map, holds })
+        Ok(Catalog {
+            kinds: map,
+            holds,
+            memo: Memo::default(),
+        })
+    }
+
+    /// The remembered ratings of a kind made from a seed.
+    pub(crate) fn remembered(&self, kind: &str, seed: u64) -> Option<Ratings> {
+        self.memo.0.borrow().get(kind)?.get(&seed).cloned()
+    }
+
+    /// Remember the ratings of a kind made from a seed.
+    pub(crate) fn remember(&self, kind: &str, seed: u64, ratings: &Ratings) {
+        let mut memo = self.memo.0.borrow_mut();
+        if memo.values().map(HashMap::len).sum::<usize>() >= MEMO_LIMIT {
+            memo.clear();
+        }
+        match memo.get_mut(kind) {
+            Some(seeds) => {
+                seeds.insert(seed, ratings.clone());
+            }
+            None => {
+                memo.insert(kind.to_owned(), HashMap::from([(seed, ratings.clone())]));
+            }
+        }
     }
 
     /// The kind with this id.
@@ -280,9 +333,18 @@ fn check_kind(map: &BTreeMap<String, Kind>, kind: &Kind) -> Result<()> {
     let mut names = BTreeSet::new();
     for spec in &kind.ratings {
         let name = &spec.name;
-        if !names.insert(name.as_str()) {
+        if names.contains(name.as_str()) {
             return Err(invalid(format!("`{id}`: rating `{name}` is defined twice")));
         }
+        let earlier = |input: &String| -> Result<()> {
+            if names.contains(input.as_str()) {
+                Ok(())
+            } else {
+                Err(invalid(format!(
+                    "`{id}`: rating `{name}` uses `{input}`, which must come earlier in the list"
+                )))
+            }
+        };
         match (&spec.source, kind.is_leaf()) {
             (RatingSource::Range { lo, hi }, true) => {
                 if lo > hi {
@@ -326,7 +388,16 @@ fn check_kind(map: &BTreeMap<String, Kind>, kind: &Kind) -> Result<()> {
                     return Err(unit_mismatch(id, name, slot));
                 }
             }
+            (RatingSource::Lost { of, efficiency }, false) => {
+                earlier(of)?;
+                earlier(efficiency)?;
+            }
+            (RatingSource::Ratio { of, to, .. }, false) => {
+                earlier(of)?;
+                earlier(to)?;
+            }
         }
+        names.insert(name.as_str());
     }
     Ok(())
 }

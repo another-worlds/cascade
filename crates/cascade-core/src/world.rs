@@ -3,7 +3,7 @@
 
 use crate::catalog::Catalog;
 use crate::fact::Fact;
-use crate::node::{Node, State, add_checked, derive_ratings};
+use crate::node::{Node, add_checked, derive_ratings};
 use crate::passport::Passport;
 use crate::path::{join, segments};
 use crate::rating::Rating;
@@ -107,13 +107,7 @@ impl World {
     /// Collapse the node at `path`, and everything inside it, into passports.
     pub fn collapse(&mut self, path: &str) -> Result<()> {
         let node = node_mut(&mut self.root, path)?;
-        match node.state {
-            State::Leaf => return Err(Error::Leaf(path.to_owned())),
-            State::Collapsed { .. } => return Err(Error::AlreadyCollapsed(path.to_owned())),
-            State::Expanded { .. } => {}
-        }
-        *node = node.collapsed(&self.catalog, path)?;
-        Ok(())
+        node.collapse(&self.catalog, path)
     }
 
     /// Expand every parent of `path`, so that the node at `path` is visible.

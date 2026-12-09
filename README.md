@@ -15,7 +15,8 @@ mass, water and energy stay exact, and every change a player made survives.
 | Track | Checkpoint | Status |
 | --- | --- | --- |
 | 3. Simulation in 2D | 3.1 Collapse and expand keep the world exact | **done** |
-| 3. Simulation in 2D | 3.2 A part change moves prices up the cascade | next |
+| 3. Simulation in 2D | 3.2 A part change moves prices up the cascade | **done** |
+| 3. Simulation in 2D | 3.3 The settlement in a browser | next |
 | 2. Tutorial scene in 3D | 2.0 Choose the engine: Godot 4 | **done** |
 | 2. Tutorial scene in 3D | 2.1 The first minute in Godot | next |
 | 1. Foundation | 1.1 Two servers pass write authority without loss | later |
@@ -27,12 +28,17 @@ All checkpoints: [docs/checkpoints.md](docs/checkpoints.md).
 ```sh
 cargo test
 cargo run --example water_farm
+cargo run --release --example water_market
 ```
 
-The example makes a moisture farm and zooms from the farm down to one
+`water_farm` makes a moisture farm and zooms from the farm down to one
 membrane. A player fits a better membrane, the farm sells water to the city,
 and then the farm collapses and expands 10 000 times. The farm passport does
 not change, and the new membrane is still there.
+
+`water_market` makes a settlement of 120 farms. One better membrane lowers
+what its farm buys, then the demand of the settlement, then the water price.
+When every farm fits the design, water is 43 % cheaper.
 
 ## Three tracks
 

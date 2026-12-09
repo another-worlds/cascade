@@ -264,6 +264,41 @@ fn run(world: &mut World, op: &Op) -> Option<Result<(), Error>> {
     })
 }
 
+/// Run a history, then check exactness, no trace of refused actions, and that
+/// a replay that expands only what each fact needs gives the same world.
+fn check_history(make: impl Fn(u64) -> World, seed: u64, ops: &[Op]) -> Result<(), TestCaseError> {
+    let mut world = make(seed);
+    for op in ops {
+        let before = world.clone();
+        if let Some(Err(_)) = run(&mut world, op) {
+            prop_assert_eq!(world.root(), before.root());
+            prop_assert_eq!(world.border(), before.border());
+            prop_assert_eq!(world.journal().len(), before.journal().len());
+        }
+        if let Err(error) = world.check() {
+            return Err(TestCaseError::fail(format!("{error} after {op:?}")));
+        }
+    }
+
+    // Replay the accepted facts in a new world that expands only what each
+    // fact needs to see.
+    let mut fresh = make(seed);
+    for fact in world.journal() {
+        for path in fact.paths() {
+            fresh.reveal(path).unwrap();
+        }
+        fresh.apply(fact.clone()).unwrap();
+    }
+    prop_assert_eq!(canonical(&fresh), canonical(&world));
+    prop_assert_eq!(fresh.border(), world.border());
+
+    // The whole world folds into one passport and back.
+    world.collapse_all().unwrap();
+    world.check().unwrap();
+    prop_assert_eq!(canonical(&world), canonical(&fresh));
+    Ok(())
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 96, ..ProptestConfig::default() })]
 
@@ -274,35 +309,16 @@ proptest! {
         seed in any::<u64>(),
         ops in prop::collection::vec(op(), 1..80),
     ) {
-        let mut world = demo::farm_world(seed);
-        for op in &ops {
-            let before = world.clone();
-            if let Some(Err(_)) = run(&mut world, op) {
-                prop_assert_eq!(world.root(), before.root());
-                prop_assert_eq!(world.border(), before.border());
-                prop_assert_eq!(world.journal().len(), before.journal().len());
-            }
-            if let Err(error) = world.check() {
-                return Err(TestCaseError::fail(format!("{error} after {op:?}")));
-            }
-        }
+        check_history(demo::farm_world, seed, &ops)?;
+    }
 
-        // Replay the accepted facts in a new world that expands only what
-        // each fact needs to see.
-        let mut fresh = demo::farm_world(seed);
-        for fact in world.journal() {
-            for path in fact.paths() {
-                fresh.reveal(path).unwrap();
-            }
-            fresh.apply(fact.clone()).unwrap();
-        }
-        prop_assert_eq!(canonical(&fresh), canonical(&world));
-        prop_assert_eq!(fresh.border(), world.border());
-
-        // The whole world folds into one passport and back.
-        world.collapse_all().unwrap();
-        world.check().unwrap();
-        prop_assert_eq!(canonical(&world), canonical(&fresh));
+    /// The same in a small settlement, where ratings also feed a market.
+    #[test]
+    fn any_history_in_a_settlement_is_exact(
+        seed in any::<u64>(),
+        ops in prop::collection::vec(op(), 1..60),
+    ) {
+        check_history(|seed| demo::settlement_world_with(seed, 3), seed, &ops)?;
     }
 
     /// Splits add up exactly, and no part exceeds the ceiling of its share.

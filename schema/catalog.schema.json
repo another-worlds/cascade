@@ -220,6 +220,53 @@
             "slot"
           ],
           "type": "object"
+        },
+        {
+          "description": "Parents only: the part of `of` that is not recovered,\n`of × (1 − efficiency / 10 000)`. Both inputs are this kind's own\nratings, listed before this one. Example: water lost per day is the\nthroughput times the share the purifier does not return.",
+          "properties": {
+            "efficiency": {
+              "type": "string"
+            },
+            "of": {
+              "type": "string"
+            },
+            "type": {
+              "const": "lost",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "of",
+            "efficiency"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Parents only: `times × of / to`. Both inputs are this kind's own\nratings, listed before this one. Example: a price that follows demand\nover supply.",
+          "properties": {
+            "of": {
+              "type": "string"
+            },
+            "times": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "to": {
+              "type": "string"
+            },
+            "type": {
+              "const": "ratio",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "of",
+            "to",
+            "times"
+          ],
+          "type": "object"
         }
       ]
     },

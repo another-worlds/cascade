@@ -18,6 +18,82 @@ pub fn farm_world(seed: u64) -> World {
     World::new(catalog(), "moisture_farm", seed, FARM_STOCK).expect("the demo farm is valid")
 }
 
+/// Farms in the demo settlement, the player's farm included.
+pub const SETTLEMENT_FARMS: usize = 120;
+
+/// A world whose root is a settlement: the player's farm, other farms, the
+/// city core and the ice haulers that supply water.
+pub fn settlement_world(seed: u64) -> World {
+    settlement_world_with(seed, SETTLEMENT_FARMS)
+}
+
+/// The same settlement with `farms` farms (at least 1).
+pub fn settlement_world_with(seed: u64, farms: usize) -> World {
+    let catalog = Catalog::new(settlement_kinds(farms)).expect("the demo settlement is valid");
+    World::new(catalog, "settlement", seed, settlement_stock(farms))
+        .expect("the demo settlement is valid")
+}
+
+/// Slot keys of the farms in a settlement: `home_farm`, then `farm_001`...
+pub fn farm_keys(farms: usize) -> Vec<String> {
+    let mut keys = vec!["home_farm".to_owned()];
+    keys.extend((1..farms).map(|i| format!("farm_{i:03}")));
+    keys
+}
+
+/// Stock of the demo settlement: each farm as in [`FARM_STOCK`], plus the
+/// city core and the haulers.
+pub fn settlement_stock(farms: usize) -> Stock {
+    let farms = farms as i64;
+    Stock::new(
+        (farms * 1_160 + 500_000 + 200_000) * 1_000,
+        (farms * 50_000 + 2_000_000 + 300_000) * 1_000,
+        (farms * 10 + 5_000 + 20_000) * 3_600_000,
+    )
+}
+
+/// The farm kinds plus a settlement with `farms` farms.
+///
+/// The settlement buys what its farms and its city core lose each day, and
+/// the haulers bring a fixed supply. The water price follows demand over
+/// supply: 0.40 credits per litre when they are equal.
+pub fn settlement_kinds(farms: usize) -> Vec<Kind> {
+    let farm_share = (1_160, 50_000, 10);
+    let mut slots: Vec<Slot> = farm_keys(farms)
+        .iter()
+        .map(|key| slot(key, "moisture_farm", farm_share))
+        .collect();
+    slots.push(slot("city", "city_core", (500_000, 2_000_000, 5_000)));
+    slots.push(slot("haulers", "ice_haulers", (200_000, 300_000, 20_000)));
+    let mut kinds = kinds();
+    kinds.push(parent(
+        ("settlement", "Settlement", "ST-1 v1", Level::Settlement),
+        slots,
+        vec![
+            derived("water_demand_l_day", "L/day", RatingSource::Sum),
+            derived("water_supply_l_day", "L/day", from("haulers")),
+            derived(
+                "water_price",
+                "cr/10kL",
+                RatingSource::Ratio {
+                    of: "water_demand_l_day".into(),
+                    to: "water_supply_l_day".into(),
+                    times: 4_000,
+                },
+            ),
+        ],
+    ));
+    kinds.push(leaf(
+        ("city_core", "City core", "CC-1 v1", Level::Object),
+        vec![ranged("water_demand_l_day", "L/day", 4_000, 5_000)],
+    ));
+    kinds.push(leaf(
+        ("ice_haulers", "Ice haulers", "IH-1 v1", Level::Company),
+        vec![ranged("water_supply_l_day", "L/day", 11_500, 13_000)],
+    ));
+    kinds
+}
+
 /// The kinds of the demo: a farm, its water purifiers and their parts.
 pub fn kinds() -> Vec<Kind> {
     use RatingSource::{Min, Sum};
@@ -33,6 +109,7 @@ pub fn kinds() -> Vec<Kind> {
                 derived("recovery_bp", "bp", Min),
                 derived("throughput_l_day", "L/day", Sum),
                 derived("power_w", "W", Sum),
+                derived("water_demand_l_day", "L/day", Sum),
             ],
         ),
         parent(
@@ -47,6 +124,15 @@ pub fn kinds() -> Vec<Kind> {
                 derived("recovery_bp", "bp", from("brine")),
                 derived("throughput_l_day", "L/day", Min),
                 derived("power_w", "W", Sum),
+                // What the purifier does not return must be bought.
+                derived(
+                    "water_demand_l_day",
+                    "L/day",
+                    RatingSource::Lost {
+                        of: "throughput_l_day".into(),
+                        efficiency: "recovery_bp".into(),
+                    },
+                ),
             ],
         ),
         parent(

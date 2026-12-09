@@ -19,6 +19,11 @@
       "label": "estimate",
       "unit": "L/day",
       "value": 489
+    },
+    "water_demand_l_day": {
+      "label": "estimate",
+      "unit": "L/day",
+      "value": 32
     }
   },
   "stock": {

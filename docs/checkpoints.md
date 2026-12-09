@@ -9,8 +9,8 @@ Each checkpoint ends with something that outside people can see.
 | # | Checkpoint | Status | What to show |
 | --- | --- | --- | --- |
 | 3.1 | Collapse and expand keep dry mass, water and energy exact. 10 000 cycles change nothing. Any history gives the same world, whatever was expanded and when. | **done**, 2026-12-08, on the demo farm (10 kinds, 18 nodes, 4 levels) | `cargo run --example water_farm` in a terminal. A visual version comes with 3.3 |
-| 3.2 | The wave upward: a part change moves the ratings, then the prices in the settlement | next | |
-| 3.3 | 2D view in a browser: zoom from a part to the star system, with a link to share | later | |
+| 3.2 | The wave upward: a part change moves the ratings, then the prices in the settlement | **done**, 2026-12-09, on a settlement of 120 farms, a city core and ice haulers (ADR 0007) | `cargo run --release --example water_market`: one 98 % membrane lowers the water price; the same design on every farm makes water 43 % cheaper. A visual version comes with 3.3 |
+| 3.3 | 2D view in a browser: zoom from a part to the star system, with a link to share | next: first the settlement, «Ферма и рынок» | |
 | 3.4 | Three axes in one world: things, places, people and power | later | |
 
 ## Track 1: foundation (scale)
@@ -34,3 +34,4 @@ Each checkpoint ends with something that outside people can see.
   to know its passport.
 - A fact that settles long `pending` lists of nodes that stay collapsed.
 - A faster `World::apply` that does not copy the tree.
+- Bounds on prices, and prices for more goods than water.

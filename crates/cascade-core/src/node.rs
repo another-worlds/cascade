@@ -68,16 +68,15 @@ impl Node {
         base: Stock,
     ) -> Result<Node> {
         let kind = catalog.kind(kind_id)?;
-        let (ratings, state) = if kind.is_leaf() {
-            (leaf_ratings(kind, seed), State::Leaf)
+        let state = if kind.is_leaf() {
+            State::Leaf
         } else {
-            let children = generate_children(catalog, kind, seed, base)?;
-            let collapsed = State::Collapsed {
+            State::Collapsed {
                 pending: Vec::new(),
                 saved: BTreeMap::new(),
-            };
-            (derive_ratings(kind, &children)?, collapsed)
+            }
         };
+        let ratings = pristine_ratings(catalog, kind_id, seed)?;
         Ok(Node {
             key: key.to_owned(),
             kind: kind_id.to_owned(),
@@ -128,8 +127,8 @@ impl Node {
     fn is_pristine(&self, catalog: &Catalog) -> Result<bool> {
         Ok(match &self.state {
             State::Leaf => {
-                let kind = catalog.kind(&self.kind)?;
-                self.stock == self.base && self.ratings == leaf_ratings(kind, self.seed)
+                self.stock == self.base
+                    && self.ratings == pristine_ratings(catalog, &self.kind, self.seed)?
             }
             State::Collapsed { pending, saved } => {
                 pending.is_empty() && saved.is_empty() && self.stock == self.base
@@ -140,77 +139,160 @@ impl Node {
 
     /// Expand: make the children from the seed, put back the saved ones, and
     /// split the pending changes among them, in order.
+    ///
+    /// Every step that can fail runs first, on copies of the stocks only, so
+    /// a refused expand changes nothing and nothing large is copied.
     pub(crate) fn expand(&mut self, catalog: &Catalog, path: &str) -> Result<()> {
-        let (pending, saved) = match &self.state {
-            State::Leaf => return Err(Error::Leaf(path.to_owned())),
-            State::Expanded { .. } => return Err(Error::AlreadyExpanded(path.to_owned())),
-            State::Collapsed { pending, saved } => (pending, saved),
+        let State::Collapsed { pending, saved } = &self.state else {
+            return Err(match self.state {
+                State::Leaf => Error::Leaf(path.to_owned()),
+                _ => Error::AlreadyExpanded(path.to_owned()),
+            });
         };
         let kind = catalog.kind(&self.kind)?;
-        let mut children = generate_children(catalog, kind, self.seed, self.base)?;
-        let mut restored = 0;
-        for child in &mut children {
-            if let Some(saved_child) = saved.get(&child.key) {
-                *child = saved_child.clone();
-                restored += 1;
-            }
-        }
-        if restored != saved.len() {
+        if saved.keys().any(|key| kind.slot(key).is_none()) {
             return Err(Error::Internal(format!(
                 "`{path}` has saved children that its kind does not have"
             )));
         }
         let weights = slot_weights(kind, self.seed);
-        for delta in pending {
-            distribute(catalog, &mut children, &weights, *delta, path)?;
+        let parts = split_stock(self.base, &weights, &kind.id)?;
+        let mut fresh = Vec::with_capacity(kind.slots.len());
+        for (slot, part) in kind.slots.iter().zip(&parts) {
+            fresh.push(match saved.contains_key(&slot.key) {
+                true => None,
+                false => Some(Node::generate(
+                    catalog,
+                    &slot.kind,
+                    &slot.key,
+                    child_seed(self.seed, &slot.key),
+                    *part,
+                )?),
+            });
         }
-        if derive_ratings(kind, &children)? != self.ratings {
+        let child_ratings: Vec<(&str, &Ratings)> = kind
+            .slots
+            .iter()
+            .zip(&fresh)
+            .map(|(slot, node)| {
+                let node = node.as_ref().or_else(|| saved.get(&slot.key));
+                (slot.key.as_str(), &node.expect("checked above").ratings)
+            })
+            .collect();
+        if derive_from(kind, &child_ratings)? != self.ratings {
             return Err(Error::Internal(format!(
                 "ratings of `{path}` changed on expand"
             )));
+        }
+        // A dry run of the pending changes on the children's stocks.
+        let mut stocks: Vec<Stock> = kind
+            .slots
+            .iter()
+            .zip(&fresh)
+            .map(|(slot, node)| node.as_ref().or_else(|| saved.get(&slot.key)))
+            .map(|node| node.expect("checked above").stock)
+            .collect();
+        let mut planned = Vec::with_capacity(pending.len());
+        for delta in pending {
+            let shares = split_delta(&stocks, &weights, *delta, path)?;
+            for (stock, share) in stocks.iter_mut().zip(&shares) {
+                *stock = add_checked(*stock, *share, path)?;
+            }
+            planned.push(shares);
+        }
+        // Nothing below can fail.
+        let State::Collapsed { mut saved, .. } = std::mem::replace(&mut self.state, State::Leaf)
+        else {
+            unreachable!("checked above");
+        };
+        let mut children: Vec<Node> = kind
+            .slots
+            .iter()
+            .zip(fresh)
+            .map(|(slot, node)| node.or_else(|| saved.remove(&slot.key)))
+            .map(|node| node.expect("checked above"))
+            .collect();
+        for shares in planned {
+            for (child, share) in children.iter_mut().zip(shares) {
+                child.take_planned(share);
+            }
         }
         self.state = State::Expanded { children };
         Ok(())
     }
 
-    /// The collapsed form of this node. `self` does not change, so a failure
-    /// leaves the world as it was.
-    pub(crate) fn collapsed(&self, catalog: &Catalog, path: &str) -> Result<Node> {
+    /// Add a change that a dry run has already checked to a collapsed node or
+    /// a leaf, and keep it as pending if the node has children.
+    fn take_planned(&mut self, share: Stock) {
+        if share.is_zero() {
+            return;
+        }
+        let next = self.stock.checked_add(share);
+        debug_assert!(next.is_some(), "the dry run checked this change");
+        self.stock = next.unwrap_or(self.stock);
+        if let State::Collapsed { pending, .. } = &mut self.state {
+            pending.push(share);
+        }
+    }
+
+    /// Collapse this node and everything inside it into passports. The checks
+    /// run first, so a refused collapse changes nothing.
+    pub(crate) fn collapse(&mut self, catalog: &Catalog, path: &str) -> Result<()> {
+        match self.state {
+            State::Leaf => return Err(Error::Leaf(path.to_owned())),
+            State::Collapsed { .. } => return Err(Error::AlreadyCollapsed(path.to_owned())),
+            State::Expanded { .. } => {}
+        }
+        self.check_fold(catalog, path)?;
+        self.fold(catalog);
+        Ok(())
+    }
+
+    /// Check that `fold` will keep the sums and the ratings of every expanded
+    /// node inside this one.
+    fn check_fold(&self, catalog: &Catalog, path: &str) -> Result<()> {
         let State::Expanded { children } = &self.state else {
-            return Ok(self.clone());
+            return Ok(());
         };
-        let kind = catalog.kind(&self.kind)?;
-        let mut folded = Vec::with_capacity(children.len());
         let mut sum = Stock::ZERO;
         for child in children {
-            let child = child.collapsed(catalog, &join(path, &child.key))?;
+            child.check_fold(catalog, &join(path, &child.key))?;
             sum = sum.checked_add(child.stock).ok_or(Error::Overflow)?;
-            folded.push(child);
         }
         if sum != self.stock {
             return Err(Error::Internal(format!(
                 "children of `{path}` do not add up"
             )));
         }
-        let ratings = derive_ratings(kind, &folded)?;
+        if derive_ratings(catalog.kind(&self.kind)?, children)? != self.ratings {
+            return Err(Error::Internal(format!(
+                "ratings of `{path}` are out of date"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Collapse without copies. Children that differ from their seed are
+    /// saved; when in doubt, a child is saved, so nothing is ever lost.
+    fn fold(&mut self, catalog: &Catalog) {
+        if !self.is_expanded() {
+            return;
+        }
+        let State::Expanded { mut children } = std::mem::replace(&mut self.state, State::Leaf)
+        else {
+            unreachable!("checked above");
+        };
         let mut saved = BTreeMap::new();
-        for child in folded {
-            if !child.is_pristine(catalog)? {
+        for mut child in children.drain(..) {
+            child.fold(catalog);
+            if !child.is_pristine(catalog).unwrap_or(false) {
                 saved.insert(child.key.clone(), child);
             }
         }
-        Ok(Node {
-            key: self.key.clone(),
-            kind: self.kind.clone(),
-            seed: self.seed,
-            base: self.base,
-            stock: self.stock,
-            ratings,
-            state: State::Collapsed {
-                pending: Vec::new(),
-                saved,
-            },
-        })
+        self.state = State::Collapsed {
+            pending: Vec::new(),
+            saved,
+        };
     }
 
     /// Take a change of stock and pass it down to the children in memory.
@@ -299,6 +381,29 @@ pub(crate) fn add_checked(stock: Stock, delta: Stock, path: &str) -> Result<Stoc
     Ok(next)
 }
 
+/// The ratings that a seed gives a kind: a leaf's from its ranges, a parent's
+/// from the pristine ratings of its children. The catalog remembers them, so
+/// each subtree is made only once.
+pub(crate) fn pristine_ratings(catalog: &Catalog, kind_id: &str, seed: u64) -> Result<Ratings> {
+    if let Some(ratings) = catalog.remembered(kind_id, seed) {
+        return Ok(ratings);
+    }
+    let kind = catalog.kind(kind_id)?;
+    let ratings = if kind.is_leaf() {
+        leaf_ratings(kind, seed)
+    } else {
+        let mut children = Vec::with_capacity(kind.slots.len());
+        for slot in &kind.slots {
+            let ratings = pristine_ratings(catalog, &slot.kind, child_seed(seed, &slot.key))?;
+            children.push((slot.key.as_str(), ratings));
+        }
+        let inputs: Vec<(&str, &Ratings)> = children.iter().map(|(k, r)| (*k, r)).collect();
+        derive_from(kind, &inputs)?
+    };
+    catalog.remember(kind_id, seed, &ratings);
+    Ok(ratings)
+}
+
 /// Ratings of a leaf, from its seed. They are model values, so their label is
 /// `estimate`.
 fn leaf_ratings(kind: &Kind, seed: u64) -> Ratings {
@@ -385,7 +490,26 @@ fn distribute(
     delta: Stock,
     path: &str,
 ) -> Result<()> {
-    let mut shares = vec![Stock::ZERO; children.len()];
+    let stocks: Vec<Stock> = children.iter().map(|c| c.stock).collect();
+    let shares = split_delta(&stocks, weights, delta, path)?;
+    for (child, share) in children.iter_mut().zip(shares) {
+        if !share.is_zero() {
+            let child_path = join(path, &child.key);
+            child.receive(catalog, share, &child_path)?;
+        }
+    }
+    Ok(())
+}
+
+/// The part of a change of stock that each child takes, from the children's
+/// stocks and the slot weights. It changes nothing.
+fn split_delta(
+    stocks: &[Stock],
+    weights: &[Share],
+    delta: Stock,
+    path: &str,
+) -> Result<Vec<Stock>> {
+    let mut shares = vec![Stock::ZERO; stocks.len()];
     for quantity in Quantity::ALL {
         let change = delta.get(quantity);
         if change == 0 {
@@ -396,9 +520,9 @@ fn distribute(
             let column: Vec<u64> = weights.iter().map(|w| w.get(quantity)).collect();
             split_exact(amount, &column)
         } else {
-            let held: Vec<u64> = children
+            let held: Vec<u64> = stocks
                 .iter()
-                .map(|c| u64::try_from(c.stock.get(quantity)).unwrap_or(0))
+                .map(|s| u64::try_from(s.get(quantity)).unwrap_or(0))
                 .collect();
             if held.iter().map(|&h| u128::from(h)).sum::<u128>() < u128::from(amount) {
                 None
@@ -424,21 +548,34 @@ fn distribute(
             share.set(quantity, if change > 0 { part } else { -part });
         }
     }
-    for (child, share) in children.iter_mut().zip(shares) {
-        if !share.is_zero() {
-            let child_path = join(path, &child.key);
-            child.receive(catalog, share, &child_path)?;
-        }
-    }
-    Ok(())
+    Ok(shares)
 }
 
 /// A parent's ratings, from its children's ratings.
-///
-/// The label of a sum or a minimum is the weakest label among the inputs.
 pub(crate) fn derive_ratings(kind: &Kind, children: &[Node]) -> Result<Ratings> {
+    let inputs: Vec<(&str, &Ratings)> = children
+        .iter()
+        .map(|c| (c.key.as_str(), &c.ratings))
+        .collect();
+    derive_from(kind, &inputs)
+}
+
+/// A parent's ratings, from its children's ratings by slot key, in the order
+/// of the kind's list, so a formula can use the ratings before it.
+///
+/// The label of a sum, a minimum or a formula is the weakest label among its
+/// inputs.
+fn derive_from(kind: &Kind, children: &[(&str, &Ratings)]) -> Result<Ratings> {
     let mut ratings = Ratings::new();
     for spec in &kind.ratings {
+        let own = |name: &str, ratings: &Ratings| -> Result<Rating> {
+            ratings.get(name).cloned().ok_or_else(|| {
+                Error::Internal(format!(
+                    "rating `{}` of `{}` needs `{name}` first",
+                    spec.name, kind.id
+                ))
+            })
+        };
         let rating = match &spec.source {
             RatingSource::Range { .. } => {
                 return Err(Error::Internal(format!(
@@ -446,10 +583,36 @@ pub(crate) fn derive_ratings(kind: &Kind, children: &[Node]) -> Result<Ratings> 
                     kind.id
                 )));
             }
+            RatingSource::Lost { of, efficiency } => {
+                let (of, efficiency) = (own(of, &ratings)?, own(efficiency, &ratings)?);
+                let kept = i128::from(10_000 - efficiency.value.clamp(0, 10_000));
+                let value = i64::try_from(i128::from(of.value) * kept / 10_000)
+                    .map_err(|_| Error::Overflow)?;
+                Rating {
+                    value,
+                    unit: spec.unit.clone(),
+                    label: of.label.min(efficiency.label),
+                }
+            }
+            RatingSource::Ratio { of, to, times } => {
+                let (of, to) = (own(of, &ratings)?, own(to, &ratings)?);
+                if to.value == 0 {
+                    return Err(Error::DivideByZero {
+                        kind: kind.id.clone(),
+                        name: spec.name.clone(),
+                    });
+                }
+                let value = i128::from(*times) * i128::from(of.value) / i128::from(to.value);
+                Rating {
+                    value: i64::try_from(value).map_err(|_| Error::Overflow)?,
+                    unit: spec.unit.clone(),
+                    label: of.label.min(to.label),
+                }
+            }
             RatingSource::Sum | RatingSource::Min => {
                 let is_sum = matches!(spec.source, RatingSource::Sum);
                 let mut total: Option<(i64, Label)> = None;
-                for input in children.iter().filter_map(|c| c.ratings.get(&spec.name)) {
+                for input in children.iter().filter_map(|(_, r)| r.get(&spec.name)) {
                     total = Some(match total {
                         None => (input.value, input.label),
                         Some((value, label)) => {
@@ -474,8 +637,8 @@ pub(crate) fn derive_ratings(kind: &Kind, children: &[Node]) -> Result<Ratings> 
             RatingSource::From { slot } => {
                 let input = children
                     .iter()
-                    .find(|c| &c.key == slot)
-                    .and_then(|c| c.ratings.get(&spec.name))
+                    .find(|(key, _)| *key == slot.as_str())
+                    .and_then(|(_, r)| r.get(&spec.name))
                     .ok_or_else(|| {
                         Error::Internal(format!(
                             "slot `{slot}` of `{}` has no rating `{}`",

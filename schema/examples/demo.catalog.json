@@ -26,6 +26,13 @@
           "type": "sum"
         },
         "unit": "W"
+      },
+      {
+        "name": "water_demand_l_day",
+        "source": {
+          "type": "sum"
+        },
+        "unit": "L/day"
       }
     ],
     "slots": [
@@ -86,6 +93,15 @@
           "type": "sum"
         },
         "unit": "W"
+      },
+      {
+        "name": "water_demand_l_day",
+        "source": {
+          "efficiency": "recovery_bp",
+          "of": "throughput_l_day",
+          "type": "lost"
+        },
+        "unit": "L/day"
       }
     ],
     "slots": [

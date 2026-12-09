@@ -29,6 +29,8 @@ pub enum Error {
     NegativeAmount,
     #[error("a number is too large")]
     Overflow,
+    #[error("rating `{name}` of kind `{kind}` divides by zero")]
+    DivideByZero { kind: String, name: String },
     #[error("internal error: {0}")]
     Internal(String),
 }
