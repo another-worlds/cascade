@@ -16,7 +16,7 @@ mass, water and energy stay exact, and every change a player made survives.
 | --- | --- | --- |
 | 3. Simulation in 2D | 3.1 Collapse and expand keep the world exact | **done** |
 | 3. Simulation in 2D | 3.2 A part change moves prices up the cascade | **done** |
-| 3. Simulation in 2D | 3.3 The settlement in a browser | next |
+| 3. Simulation in 2D | 3.3 2D view in a browser (first screen «Ферма и рынок» done) | next |
 | 2. Tutorial scene in 3D | 2.0 Choose the engine: Godot 4 | **done** |
 | 2. Tutorial scene in 3D | 2.1 The first minute in Godot | next |
 | 1. Foundation | 1.1 Two servers pass write authority without loss | later |
