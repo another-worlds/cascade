@@ -40,6 +40,6 @@ wrong weights) each make it fail.
 - Multi-resolution simulation: keep the levels consistent at their borders
   ([Drewry and Reynolds](https://ntrs.nasa.gov/api/citations/20060021432/downloads/20060021432.pdf)).
 
-## Known limits
+## Next steps
 
 See `docs/checkpoints.md`.

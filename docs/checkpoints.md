@@ -25,14 +25,12 @@ Each checkpoint ends with something that outside people can see.
 
 | # | Checkpoint | Status |
 | --- | --- | --- |
-| 2.0 | Choose the engine for the scene: Unreal Engine 5 or Godot 4 | decision needed |
-| 2.1 | The first minute: wake up, take apart the first thing | later |
+| 2.0 | Choose the engine for the scene | **done**, 2026-12-09: Godot 4 (ADR 0006) |
+| 2.1 | The first minute in Godot: wake up, take apart the first thing | next |
 
-## Known limits of the core
+## Next steps for the core
 
-- To know a never-expanded node's ratings, the core makes its subtree once.
-  Large worlds need ratings that also go top-down.
-- `pending` changes collect while a node stays collapsed. A later fact will
-  settle them.
-- `World::apply` copies the tree in memory, so that a refused fact leaves no
-  trace. This is fine at the size of the demo.
+- Ratings that also go top-down, so that a planet need not make its parts
+  to know its passport.
+- A fact that settles long `pending` lists of nodes that stay collapsed.
+- A faster `World::apply` that does not copy the tree.
