@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cascade-core", "crates/cascade-schema"]
+members = ["crates/cascade-core", "crates/cascade-schema", "crates/cascade-web"]
 
 [workspace.package]
 version = "0.1.0"

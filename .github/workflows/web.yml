@@ -1,0 +1,59 @@
+name: web
+
+# Builds the 2D demo for the browser: the world core in WebAssembly, and the
+# page from apps/sim2d. The result goes to the branch `web-build`. Only this
+# workflow writes that branch.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web
+  cancel-in-progress: true
+
+env:
+  # The same version as wasm-bindgen in crates/cascade-web/Cargo.toml.
+  WASM_BINDGEN: 0.2.130
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Restore wasm-bindgen-cli
+        id: cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-cli-${{ env.WASM_BINDGEN }}-${{ runner.os }}
+      - name: Install wasm-bindgen-cli
+        if: steps.cli.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version "$WASM_BINDGEN" --locked
+      - name: Build the core for the browser
+        run: cargo build -p cascade-web --release --target wasm32-unknown-unknown
+      - name: Make the page and the JavaScript bindings
+        run: |
+          mkdir site
+          cp -r apps/sim2d/. site/
+          wasm-bindgen target/wasm32-unknown-unknown/release/cascade_web.wasm \
+            --target web --no-typescript --out-dir site/pkg
+          ls -l site site/pkg
+      - name: Publish to the branch web-build
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd site
+          git init -q -b web-build
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Build of ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:web-build

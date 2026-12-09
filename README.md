@@ -57,8 +57,9 @@ core later. The contract is in [`schema/`](schema).
 | --- | --- |
 | `crates/cascade-core` | The world core: catalog, nodes, collapse and expand, facts, passports |
 | `crates/cascade-schema` | Writes the JSON contracts into `schema/` |
+| `crates/cascade-web` | The core in a browser: WebAssembly, and a JSON API for the 2D page |
 | `schema/` | JSON Schemas of the passport, the facts and the catalog, with examples. Generated: do not edit by hand |
-| `apps/` | The 2D and 3D views (not started) |
+| `apps/` | The 2D view (`sim2d`, started) and the 3D scene (`scene3d`, not started) |
 | `docs/` | Checkpoints, glossary, technical decisions |
 
 ## How we work

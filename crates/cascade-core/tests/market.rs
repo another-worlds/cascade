@@ -59,6 +59,38 @@ fn a_better_membrane_lowers_the_water_price() {
 }
 
 #[test]
+fn a_changed_part_shows_on_the_way_up_and_survives_folding() {
+    let mut world = demo::settlement_world_with(5, 2);
+    world.reveal("home_farm/purifier_a/brine/membrane").unwrap();
+    assert!(!world.root().is_changed(world.catalog()).unwrap());
+
+    fit_membrane(&mut world, "home_farm/purifier_a");
+    let changed = |world: &World, path: &str| {
+        let node = world.node(path).unwrap();
+        node.is_changed(world.catalog()).unwrap()
+    };
+    for path in [
+        "",
+        "home_farm",
+        "home_farm/purifier_a",
+        "home_farm/purifier_a/brine",
+        "home_farm/purifier_a/brine/membrane",
+    ] {
+        assert!(changed(&world, path), "`{path}` must show the change");
+    }
+    for path in [
+        "farm_001",
+        "city",
+        "home_farm/purifier_b",
+        "home_farm/purifier_a/brine/fan",
+    ] {
+        assert!(!changed(&world, path), "`{path}` was not touched");
+    }
+    world.collapse_all().unwrap();
+    assert!(changed(&world, ""));
+}
+
+#[test]
 fn the_settlement_folds_a_thousand_times() {
     let mut world = demo::settlement_world(7);
     fit_membrane(&mut world, "home_farm/purifier_a");

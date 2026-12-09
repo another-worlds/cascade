@@ -123,6 +123,26 @@ impl Node {
         }
     }
 
+    /// True if this node, or anything inside it, differs from what its seed
+    /// gives: a part a player changed, or stock that moved.
+    pub fn is_changed(&self, catalog: &Catalog) -> Result<bool> {
+        if self.stock != self.base {
+            return Ok(true);
+        }
+        match &self.state {
+            State::Leaf => Ok(self.ratings != pristine_ratings(catalog, &self.kind, self.seed)?),
+            State::Collapsed { pending, saved } => Ok(!pending.is_empty() || !saved.is_empty()),
+            State::Expanded { children } => {
+                for child in children {
+                    if child.is_changed(catalog)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
+        }
+    }
+
     /// True if the seed alone gives this node, so it need not be saved.
     fn is_pristine(&self, catalog: &Catalog) -> Result<bool> {
         Ok(match &self.state {
