@@ -27,10 +27,12 @@ The workflow `.github/workflows/web.yml` builds the page on each push to
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
-cargo build -p cascade-web --release --target wasm32-unknown-unknown
-wasm-bindgen target/wasm32-unknown-unknown/release/cascade_web.wasm \
-    --target web --no-typescript --out-dir apps/sim2d/pkg
-python3 -m http.server -d apps/sim2d
+sh apps/sim2d/build.sh
+python3 -m http.server -d apps/sim2d/dist
 ```
 
 Then open <http://localhost:8000>.
+
+`index.html` is written for a Claude artifact: the artifact host adds the
+document skeleton (doctype, charset, viewport). `build.sh` adds the same
+skeleton for other hosts.

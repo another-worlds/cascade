@@ -37,14 +37,9 @@ jobs:
       - name: Install wasm-bindgen-cli
         if: steps.cli.outputs.cache-hit != 'true'
         run: cargo install wasm-bindgen-cli --version "$WASM_BINDGEN" --locked
-      - name: Build the core for the browser
-        run: cargo build -p cascade-web --release --target wasm32-unknown-unknown
-      - name: Make the page and the JavaScript bindings
+      - name: Build the core for the browser, and the page
         run: |
-          mkdir site
-          cp -r apps/sim2d/. site/
-          wasm-bindgen target/wasm32-unknown-unknown/release/cascade_web.wasm \
-            --target web --no-typescript --out-dir site/pkg
+          sh apps/sim2d/build.sh "$PWD/site"
           ls -l site site/pkg
       - name: Publish to the branch web-build
         env:
