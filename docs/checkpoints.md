@@ -12,6 +12,7 @@ Each checkpoint ends with something that outside people can see.
 | 3.2 | The wave upward: a part change moves the ratings, then the prices in the settlement | **done**, 2026-12-09, on a settlement of 120 farms, a city core and ice haulers (ADR 0007) | `cargo run --release --example water_market`: one 98 % membrane lowers the water price; the same design on every farm makes water 43 % cheaper. A visual version comes with 3.3 |
 | 3.3 | 2D view in a browser: zoom from a part to the star system, with a link to share | **next**. The first screen is done, 2026-12-09: the settlement, from one membrane up to the water price, on the real core in WebAssembly. Still to do: zoom above the settlement | The page «Ферма и рынок»: https://claude.ai/artifact/Enm1hsNjGJ8GxJoZfvj3NX (private until shared). Build: `sh apps/sim2d/build.sh` |
 | 3.4 | Three axes in one world: things, places, people and power | later | |
+| 3.5 | Time and haulage: a clock, loads on the road, a price with inertia, higher actors who change their goals. A repair is a small, late push | **done in branch** `claude/2026-12-10-time-and-haulage`, 2026-12-10 (ADR 0008); waits for Alex's review before main | `cargo run --release --example water_time`; the page `apps/sim2d/time.html` «Ферма и рынок: время и перевозки» |
 
 ## Track 1: foundation (scale)
 

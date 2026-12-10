@@ -17,6 +17,7 @@ mass, water and energy stay exact, and every change a player made survives.
 | 3. Simulation in 2D | 3.1 Collapse and expand keep the world exact | **done** |
 | 3. Simulation in 2D | 3.2 A part change moves prices up the cascade | **done** |
 | 3. Simulation in 2D | 3.3 2D view in a browser (first screen «Ферма и рынок» done) | next |
+| 3. Simulation in 2D | 3.5 Time and haulage: a repair is a small, late push | **done in branch** |
 | 2. Tutorial scene in 3D | 2.0 Choose the engine: Godot 4 | **done** |
 | 2. Tutorial scene in 3D | 2.1 The first minute in Godot | next |
 | 1. Foundation | 1.1 Two servers pass write authority without loss | later |
@@ -29,6 +30,7 @@ All checkpoints: [docs/checkpoints.md](docs/checkpoints.md).
 cargo test
 cargo run --example water_farm
 cargo run --release --example water_market
+cargo run --release --example water_time
 ```
 
 `water_farm` makes a moisture farm and zooms from the farm down to one
@@ -39,6 +41,12 @@ not change, and the new membrane is still there.
 `water_market` makes a settlement of 120 farms. One better membrane lowers
 what its farm buys, then the demand of the settlement, then the water price.
 When every farm fits the design, water is 43 % cheaper.
+
+`water_time` adds time (ADR 0008). Ice haulers bring water on a 9-hour route,
+farms order once a day, and the price moves a little each hour. One farm's
+better membrane moves the price by 0.35 %, a day later. When ten neighbours a
+day buy the design, the price falls by about 16 %, the haulers cut trips, and
+the price comes back to about 7 % below where it started.
 
 ## Three tracks
 

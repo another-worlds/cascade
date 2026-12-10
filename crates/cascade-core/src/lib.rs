@@ -20,6 +20,7 @@
 
 pub mod catalog;
 pub mod demo;
+pub mod economy;
 mod error;
 mod fact;
 mod node;
