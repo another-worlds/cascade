@@ -172,10 +172,13 @@ impl Live {
                 let from = self.next_farm;
                 self.next_farm = self.sim.adopt(from, ADOPT_PER_DAY)?;
                 let done = self.next_farm - from;
-                self.economy.mark(format!(
-                    "Ещё {done} соседних ферм поставили новую мембрану, всего {}",
-                    self.next_farm
-                ));
+                self.economy.note(
+                    "neighbours",
+                    format!(
+                        "Ещё {done} соседних ферм поставили новую мембрану, всего {}",
+                        self.next_farm
+                    ),
+                );
             }
             self.economy.step(self.sim.world_mut())?;
         }

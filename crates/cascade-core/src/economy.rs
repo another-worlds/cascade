@@ -157,7 +157,7 @@ pub enum OfficeGoal {
 pub struct Event {
     /// When.
     pub tick: u64,
-    /// "player", "haulers" or "office".
+    /// "player", "neighbours", "haulers" or "office".
     pub who: String,
     /// What happened, in Russian, for the page.
     pub text: String,
@@ -412,9 +412,14 @@ impl Economy {
 
     /// Record a player's action at the current tick, for the price line.
     pub fn mark(&mut self, text: impl Into<String>) {
+        self.note("player", text);
+    }
+
+    /// Record what someone did at the current tick, for example "neighbours".
+    pub fn note(&mut self, who: &str, text: impl Into<String>) {
         self.events.push(Event {
             tick: self.tick,
-            who: "player".into(),
+            who: who.into(),
             text: text.into(),
         });
     }

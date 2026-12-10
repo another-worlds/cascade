@@ -16,13 +16,16 @@ mkdir -p "$out"
 wasm-bindgen "$root/target/wasm32-unknown-unknown/release/cascade_web.wasm" \
     --target web --no-typescript --out-dir "$out/pkg"
 
-# index.html is written for a Claude artifact, and the artifact host adds the
+# The pages are written for a Claude artifact, and the artifact host adds the
 # document skeleton. A static host needs it in the file.
-{
-    printf '<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n'
-    printf '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
-    printf '</head>\n<body>\n'
-    cat "$here/index.html"
-    printf '</body>\n</html>\n'
-} > "$out/index.html"
+# index.html: «Ферма и рынок». time.html: the same settlement in time.
+for page in index.html time.html; do
+    {
+        printf '<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n'
+        printf '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+        printf '</head>\n<body>\n'
+        cat "$here/$page"
+        printf '</body>\n</html>\n'
+    } > "$out/$page"
+done
 echo "Built $out"
