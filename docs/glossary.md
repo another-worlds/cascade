@@ -23,3 +23,10 @@ Words of the vision doc (Russian) and their names in the code.
 | спрос и предложение | `water_demand_l_day`, `water_supply_l_day` | Water that the settlement loses each day, and water that the haulers bring |
 | цена воды | `water_price` | `4 000 × demand / supply`, in credits per 10 000 L |
 | формула | `RatingSource::Lost`, `RatingSource::Ratio` | A parent rating computed from ratings listed before it (ADR 0007) |
+| такт, время мира | `economy::Economy::step`, `TICKS_PER_DAY` | One tick is one game hour (ADR 0008) |
+| маршрут, рейс, цистерна в пути | `Params::travel_ticks`, `Shipment` | A load on the road is part of the haulers' stock until it reaches the depot |
+| стоимость перевозки | `Params::freight_cost` | What one delivery costs the haulers, in credits per 10 000 L («заявлено») |
+| инерция рынка | `adjust_ticks`, `order_hour` | Orders go out once a day, and the price closes only part of the gap each hour |
+| равновесная цена | `Economy::clearing` | The price that would clear the last orders and the last day of deliveries |
+| высшие акторы, намерение | `HaulerGoal`, `OfficeGoal`, `haulers_intent`, `office_intent` | The ice haulers and the city water office change their goals when the price crosses their thresholds |
+| верстак | `cascade_web::Live`, `Bench` | Parts the player took out; only putting a part back changes the world |
