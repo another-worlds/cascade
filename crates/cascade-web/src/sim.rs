@@ -126,6 +126,11 @@ impl Sim {
         &self.world
     }
 
+    /// The world, to change through facts.
+    pub(crate) fn world_mut(&mut self) -> &mut World {
+        &mut self.world
+    }
+
     /// Slot keys of the farms. The player's farm is first.
     pub fn farms(&self) -> &[String] {
         &self.farms

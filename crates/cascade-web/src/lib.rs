@@ -12,8 +12,10 @@
 //!     --target web --no-typescript --out-dir apps/sim2d/pkg
 //! ```
 
+mod live;
 mod sim;
 
+pub use live::{ADOPT_PER_DAY, Actor, Bench, Live, MarketNow, Route, State};
 pub use sim::{Item, Market, Memory, NEW_RECOVERY_BP, Report, Sim, View};
 
 use wasm_bindgen::prelude::*;
@@ -80,5 +82,68 @@ impl Demo {
     #[wasm_bindgen(js_name = endCycles)]
     pub fn end_cycles(&mut self) -> JsResult<String> {
         Ok(serde_json::to_string(&self.sim.end_cycles()?)?)
+    }
+}
+
+/// «Ферма и рынок: время и перевозки», for the page. Methods return JSON, or
+/// throw an error.
+#[wasm_bindgen]
+pub struct LiveDemo {
+    live: Live,
+}
+
+#[wasm_bindgen]
+impl LiveDemo {
+    /// A new settlement made from `seed`, with the clock at day 1, 00:00.
+    #[wasm_bindgen(constructor)]
+    pub fn new(seed: u32) -> JsResult<LiveDemo> {
+        Ok(LiveDemo {
+            live: Live::new(seed.into())?,
+        })
+    }
+
+    /// Zoom to `path`.
+    pub fn view(&mut self, path: &str) -> JsResult<String> {
+        Ok(serde_json::to_string(&self.live.view(path)?)?)
+    }
+
+    /// Run `ticks` hours.
+    pub fn step(&mut self, ticks: u32) -> JsResult<()> {
+        Ok(self.live.step(ticks)?)
+    }
+
+    /// Everything the page draws, with the market history from tick `from`.
+    pub fn state(&mut self, from: u32) -> JsResult<String> {
+        Ok(serde_json::to_string(&self.live.state(from.into())?)?)
+    }
+
+    /// Take the part at `path` onto the workbench.
+    #[wasm_bindgen(js_name = takeOut)]
+    pub fn take_out(&mut self, path: &str) -> JsResult<()> {
+        Ok(self.live.take_out(path)?)
+    }
+
+    /// Put a new 98 % membrane in place of the old one on the workbench.
+    #[wasm_bindgen(js_name = swapMembrane)]
+    pub fn swap_membrane(&mut self, path: &str) -> JsResult<()> {
+        Ok(self.live.swap_membrane(path)?)
+    }
+
+    /// Test the new membrane on the stand.
+    #[wasm_bindgen(js_name = testPart)]
+    pub fn test_part(&mut self, path: &str) -> JsResult<()> {
+        Ok(self.live.test_part(path)?)
+    }
+
+    /// Put the part at `path` back in its place.
+    #[wasm_bindgen(js_name = putBack)]
+    pub fn put_back(&mut self, path: &str) -> JsResult<()> {
+        Ok(self.live.put_back(path)?)
+    }
+
+    /// The neighbours start to buy the design.
+    #[wasm_bindgen(js_name = sellDesign)]
+    pub fn sell_design(&mut self) -> JsResult<()> {
+        Ok(self.live.sell_design()?)
     }
 }
