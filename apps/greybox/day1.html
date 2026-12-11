@@ -1150,15 +1150,25 @@ const SKY_HIGH = new THREE.Color('#5E7FA3'), SPACE = new THREE.Color('#0C1626'),
   ground.position.y = GROUND;
   scene.add(ground);
 }
-// Buildings by Pixel City's rules: tiers that step back, podiums with a tower,
-// plain blocks; antennas and lights on top; neon signs; skybridges.
+// Buildings by Pixel City's rules, in types of very different size: blocks with
+// a wide base, towers on a stylobate, slabs, needles, low filler, and superblocks
+// of four cells under one podium. Then megastructures after Blade Runner and Lorville.
 const B = [];      // buildings, for their passports
 const tiers = [];  // boxes: {x, z, w, d, y0, y1, b}
 const signs = [], tops = [], antennas = [];
 const rand = rng(42);
-const MEGA = [  // rectangles the ordinary blocks keep out of: our tower and its plaza, the crevasse, the ring, megastructures
+const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+const lognorm = (m, s) => m * Math.min(3, Math.max(0.3, Math.exp(s * gauss())));
+const HQ = {x: 4200, z: 7600}, WALL = {x0: 2900, x1: 5500, z0: 6300, z1: 8900};
+const STACKS = [[3300, 6800], [3450, 6660], [5150, 8450], [5020, 8600], [3260, 8560]];
+const MEGA = [  // rectangles the ordinary blocks keep out of
   [-200, -160, 300, 280], [CREV.x0, CREV.z0 - 20, CREV.x1, CREV.z1 + 20], [RING.x - 250, RING.z - 250, RING.x + 250, RING.z + 250],
-  [4900, 6300, 6300, 7300], [1200, 9600, 1600, 10000], [-2780, 6220, -2420, 6580], [-4950, 6450, -2650, 8750]
+  [-4050, 5050, -2550, 6550], [-2200, 6500, -1200, 7500],
+  [HQ.x - 420, HQ.z - 420, HQ.x + 420, HQ.z + 420],
+  [WALL.x0 - 70, WALL.z0 - 70, WALL.x1 + 70, WALL.z0 + 70], [WALL.x0 - 70, WALL.z1 - 70, WALL.x1 + 70, WALL.z1 + 70],
+  [WALL.x0 - 70, WALL.z0, WALL.x0 + 70, WALL.z1], [WALL.x1 - 70, WALL.z0, WALL.x1 + 70, WALL.z1],
+  ...STACKS.map(([x, z]) => [x - 60, z - 60, x + 60, z + 60]),
+  [-6500, 11800, -500, 12200], [1200, 9600, 1600, 10000]
 ];
 // the first flight leaves north and climbs toward the lift: towers along its line stay below it
 function flightCap(x, z) {
@@ -1168,59 +1178,111 @@ function flightCap(x, z) {
   const d = Math.hypot(x, z);
   return d < 1000 ? 150 : d < 2500 ? 280 : d < 5000 ? 520 : d < 8000 ? 720 : 1000;
 }
-function building(x, z, w, d, h, name = 'Башня города') {
+const TYPE = {cluster: 'Башня города', wide: 'Квартальный блок', stylo: 'Башня на стилобате', slab: 'Пластина', needle: 'Игла', low: 'Малоэтажный дом', super: 'Суперблок'};
+function crown(t, h) {
+  const a = {x: t.x, z: t.z, y0: h, y1: h + 12 + rand() * 50, w: Math.max(1.2, t.w * 0.05)};
+  antennas.push(a);
+  tops.push({x: t.x, z: t.z, y: a.y1 + 1, red: true});
+  for (const [sx, sz] of [[-1, -1], [1, 1]]) tops.push({x: t.x + sx * t.w / 2, z: t.z + sz * t.d / 2, y: h + 1});
+}
+function sign(base) {
+  const face = Math.floor(rand() * 4), vert = rand() < 0.65;
+  const hs = vert ? 10 + rand() * 30 : 3 + rand() * 3, ws = vert ? 3 + rand() * 3 : Math.min(base.w, base.d) * (0.4 + rand() * 0.4);
+  const ys = Math.min(base.y1 - hs / 2 - 4, base.y0 + 18 + rand() * 120);
+  if (ys < base.y0 + hs / 2 + 4) return;
+  const off = [[base.w / 2 + 0.6, 0], [-base.w / 2 - 0.6, 0], [0, base.d / 2 + 0.6], [0, -base.d / 2 - 0.6]][face];
+  const along = face < 2 ? 'z' : 'x';
+  signs.push({x: base.x + off[0], z: base.z + off[1], y: ys, w: along === 'x' ? ws : 1, d: along === 'z' ? ws : 1, h: hs, c: Math.floor(rand() * NEON.length)});
+}
+// tiers that step back from y0 to h
+function stepped(b, x, z, w, d, y0, h, n, shrink) {
+  let y = y0, tw = w, td = d, tx = x, tz = z;
+  for (let k = 0; k < n && y < h - 4; k++) {
+    const y1 = k === n - 1 ? h : Math.min(h, y + (h - y) * (0.35 + rand() * 0.35));
+    tiers.push({x: tx, z: tz, w: tw, d: td, y0: y, y1, b});
+    y = y1;
+    const nw = tw * (shrink + rand() * 0.2), nd = td * (shrink + rand() * 0.2);
+    tx += (rand() - 0.5) * (tw - nw) * 0.8; tz += (rand() - 0.5) * (td - nd) * 0.8; tw = nw; td = nd;
+  }
+  if (y < h) tiers.push({x: tx, z: tz, w: tw, d: td, y0: y, y1: h, b});
+}
+function building(type, x, z, w, d, h) {
   const b = B.length, first = tiers.length;
-  B.push({name, h, w, d});
-  const r = rand();
-  if (r < 0.45) {
-    let y = 0, tw = w, td = d, tx = x, tz = z;
-    for (let k = 0; k < 4 && y < h - 6; k++) {
-      const y1 = k === 3 ? h : Math.min(h, y + (h - y) * (0.4 + rand() * 0.35));
-      tiers.push({x: tx, z: tz, w: tw, d: td, y0: y, y1, b});
-      y = y1;
-      const nw = tw * (0.6 + rand() * 0.28), nd = td * (0.6 + rand() * 0.28);
-      tx += (rand() - 0.5) * (tw - nw); tz += (rand() - 0.5) * (td - nd); tw = nw; td = nd;
-    }
-    if (y < h) tiers.push({x: tx, z: tz, w: tw, d: td, y0: y, y1: h, b});
-  } else if (r < 0.72) {
-    const ph = 14 + rand() * 30;
-    tiers.push({x, z, w, d, y0: 0, y1: Math.min(ph, h), b});
-    if (h > ph + 10) tiers.push({x, z, w: w * 0.62, d: d * 0.62, y0: ph, y1: h, b});
-  } else tiers.push({x, z, w, d, y0: 0, y1: h, b});
-  const t = tiers[tiers.length - 1], base = tiers[first];
-  if (h > 140) {
-    const a = {x: t.x, z: t.z, y0: h, y1: h + 12 + rand() * 50, w: Math.max(1.2, t.w * 0.05)};
-    antennas.push(a);
-    tops.push({x: t.x, z: t.z, y: a.y1 + 1, red: true});
-    for (const [sx, sz] of [[-1, -1], [1, 1]]) tops.push({x: t.x + sx * t.w / 2, z: t.z + sz * t.d / 2, y: h + 1, red: false});
+  B.push({name: TYPE[type], h, w, d});
+  if (type === 'wide') stepped(b, x, z, w, d, 0, h, 2 + Math.floor(rand() * 3), 0.55);
+  else if (type === 'stylo') {
+    const ph = 18 + rand() * 30, mh = ph + (h - ph) * (0.25 + rand() * 0.2);
+    tiers.push({x, z, w, d, y0: 0, y1: ph, b}, {x, z, w: w * 0.6, d: d * 0.6, y0: ph, y1: mh, b}, {x, z, w: w * 0.34, d: d * 0.34, y0: mh, y1: h, b});
+  } else if (type !== 'cluster') tiers.push({x, z, w, d, y0: 0, y1: h, b});
+  else {
+    const r = rand();
+    if (r < 0.5) stepped(b, x, z, w, d, 0, h, 4, 0.6);
+    else if (r < 0.75) { const ph = 14 + rand() * 30; tiers.push({x, z, w, d, y0: 0, y1: Math.min(ph, h), b}); if (h > ph + 10) tiers.push({x, z, w: w * 0.62, d: d * 0.62, y0: ph, y1: h, b}); }
+    else tiers.push({x, z, w, d, y0: 0, y1: h, b});
   }
-  if (rand() < 0.4) {
-    const face = Math.floor(rand() * 4), vert = rand() < 0.65;
-    const hs = vert ? 10 + rand() * 30 : 3 + rand() * 3, ws = vert ? 3 + rand() * 3 : Math.min(base.w, base.d) * (0.4 + rand() * 0.4);
-    const ys = Math.min(base.y1 - hs / 2 - 4, 18 + rand() * 120);
-    if (ys > hs / 2 + 4) {
-      const off = [[base.w / 2 + 0.6, 0], [-base.w / 2 - 0.6, 0], [0, base.d / 2 + 0.6], [0, -base.d / 2 - 0.6]][face];
-      const along = face < 2 ? 'z' : 'x';
-      signs.push({x: base.x + off[0], z: base.z + off[1], y: ys, w: along === 'x' ? ws : 1, d: along === 'z' ? ws : 1, h: hs, c: Math.floor(rand() * NEON.length)});
-    }
-  }
+  if (h > 140) crown(tiers[tiers.length - 1], h);
+  if (rand() < 0.4) sign(tiers[first]);
   return b;
 }
 const blocked = (x0, z0, x1, z1) => MEGA.some(([a, b, c, d]) => x1 > a && x0 < c && z1 > b && z0 < d);
+const used = new Set();
+// superblocks: four cells under one podium, across the street in the middle (never a traffic lane)
+{
+  let n = 0;
+  for (let k = 0; k < 600 && n < 36; k++) {
+    const gx = -18 + Math.floor(rand() * 36), gz = 2 + Math.floor(rand() * 44);
+    if (((gx % 3) + 3) % 3 === 0 || gz % 3 === 0) continue;
+    const cells = [[gx, gz], [gx + 1, gz], [gx, gz + 1], [gx + 1, gz + 1]];
+    if (cells.some(([a, c]) => used.has(a + ',' + c))) continue;
+    const cx = gx * CELL + CELL / 2, cz = gz * CELL + CELL / 2, W = 2 * CELL - STREET - 8;
+    if (blocked(cx - W / 2, cz - W / 2, cx + W / 2, cz + W / 2)) continue;
+    cells.forEach(([a, c]) => used.add(a + ',' + c));
+    n++;
+    const b = B.length, ph = 25 + rand() * 45, style = rand(), cap = flightCap(cx, cz);
+    B.push({name: TYPE.super, h: ph, w: W, d: W});
+    tiers.push({x: cx, z: cz, w: W, d: W, y0: 0, y1: ph, b});
+    let top = ph;
+    if (style < 0.35) {
+      top = Math.min(cap, 220 + rand() * 420);
+      const steps = 5 + Math.floor(rand() * 4);
+      for (let i = 0; i < steps; i++) { const sz = W * 0.86 * (1 - i / steps * 0.8); tiers.push({x: cx, z: cz, w: sz, d: sz, y0: ph + (top - ph) * i / steps, y1: ph + (top - ph) * (i + 1) / steps, b}); }
+      crown(tiers[tiers.length - 1], top);
+    } else if (style < 0.75) {
+      for (const [a, c] of cells) {
+        if (rand() < 0.2) continue;
+        const w = 45 + rand() * 65, d = w * (0.75 + rand() * 0.5), h = Math.min(cap, ph + lognorm(260, 0.4));
+        stepped(b, a * CELL, c * CELL, w, d, ph, h, 1 + Math.floor(rand() * 3), 0.7);
+        crown(tiers[tiers.length - 1], h);
+        top = Math.max(top, h);
+      }
+    } else {
+      const h = Math.min(cap, ph + 80 + rand() * 200);
+      for (const [sx, sz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) tiers.push({x: cx + sx * W * 0.38, z: cz + sz * W * 0.38, w: sx ? 34 : W * 0.8, d: sz ? 34 : W * 0.8, y0: ph, y1: h, b});
+      top = h;
+    }
+    B[b].h = top;
+    if (rand() < 0.7) sign(tiers[tiers.length - 1]);
+  }
+}
 for (let gx = -30; gx <= 30; gx++) for (let gz = -6; gz <= 60; gz++) {
+  if (used.has(gx + ',' + gz)) continue;
   const cx = gx * CELL, cz = gz * CELL, dist = Math.hypot(cx - 50, cz + 50);
-  const keep = dist < 2500 ? 0.85 : dist < 7000 ? 0.6 : 0.4;
-  if (rand() > keep) continue;
-  const n = dist < 3000 ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
-  const room = CELL - STREET - 8, made = [];
-  for (let k = 0; k < n; k++) {
-    const w = 24 + rand() * 50, d = 24 + rand() * 50;
+  if (rand() > (dist < 2500 ? 0.85 : dist < 7000 ? 0.62 : 0.42)) continue;
+  const room = CELL - STREET - 8, made = [], zone = dist < 3000 ? 1 : dist < 8000 ? 0.8 : 0.55;
+  const one = (type, w, d, h) => {
     const x = cx + (rand() - 0.5) * (room - w), z = cz + (rand() - 0.5) * (room - d);
-    if (blocked(x - w * 0.7, z - d * 0.7, x + w * 0.7, z + d * 0.7)) continue;
-    let h = dist < 3000 ? 70 + rand() * 330 : dist < 8000 ? 60 + rand() * 300 : 40 + rand() * 200;
-    if (rand() < 0.05) h = 500 + rand() * 600;
+    if (blocked(x - w / 2, z - d / 2, x + w / 2, z + d / 2)) return;
     h = Math.min(h, flightCap(x, z));
-    made.push({b: building(x, z, w, d, h, h > 450 ? 'Небоскрёб' : 'Башня города'), x, z, w, d, h});
+    made.push({b: building(type, x, z, w, d, h), x, z, h});
+  };
+  const pick = rand();
+  if (pick < 0.12) one('wide', 110 + rand() * 55, 110 + rand() * 55, lognorm(90, 0.5) * zone);
+  else if (pick < 0.26) { const s = 115 + rand() * 50; one('stylo', s, s * (0.8 + rand() * 0.2), Math.max(150, lognorm(330, 0.35) * zone)); }
+  else if (pick < 0.38) { for (let i = 1 + (rand() < 0.5); i > 0; i--) rand() < 0.5 ? one('slab', 120 + rand() * 45, 22 + rand() * 14, lognorm(170, 0.4) * zone) : one('slab', 22 + rand() * 14, 120 + rand() * 45, lognorm(170, 0.4) * zone); }
+  else if (pick < 0.5) { for (let i = 1 + Math.floor(rand() * 3); i > 0; i--) { const w = 14 + rand() * 14; one('needle', w, w, Math.max(180, lognorm(380, 0.35) * zone)); } }
+  else for (let i = 2 + Math.floor(rand() * 3); i > 0; i--) {
+    if (rand() < 0.3) one('low', 20 + rand() * 45, 20 + rand() * 45, 8 + rand() * 35);
+    else one('cluster', 26 + rand() * 48, 26 + rand() * 48, lognorm(150, 0.55) * zone);
   }
   if (made.length >= 2 && made[0].h > 100 && made[1].h > 100 && rand() < 0.6) {
     const [a, b] = made, y = 40 + rand() * (Math.min(a.h, b.h) - 60);
@@ -1228,7 +1290,67 @@ for (let gx = -30; gx <= 30; gx++) for (let gz = -6; gz <= 60; gz++) {
     else tiers.push({x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w: 8, d: Math.abs(a.z - b.z), y0: y, y1: y + 6, b: a.b});
   }
 }
-// megastructures: Lorville's stepped blocks, arcologies, the lift's base, a wall on the horizon
+// Blade Runner: a ziggurat "the size of a mountain"; the city's towers reach its foothills.
+// Lit lift cabins climb its south face.
+function ziggurat(x, z, base, h, steps, name) {
+  const b = B.length;
+  B.push({name, h, w: base, d: base});
+  for (let k = 0; k < steps; k++) {
+    const s = base * (1 - k / steps * 0.82), y1 = h * (k + 1) / steps;
+    tiers.push({x, z, w: s, d: s, y0: h * k / steps, y1, b});
+    for (const dx of [-0.2, 0.2]) signs.push({x: x + dx * s, z: z - s / 2 - 3, y: y1 - 6, w: 16, d: 4, h: 7, c: 4});
+  }
+  const top = base * 0.18;
+  for (const sx of [-1, 1]) tiers.push({x: x + sx * top * 0.3, z, w: top * 0.3, d: top * 0.55, y0: h, y1: h + 70, b});
+  tops.push({x, z, y: h + 74, red: true});
+}
+ziggurat(-3300, 5800, 1400, 1250, 14, 'Зиккурат корпорации');
+ziggurat(-1700, 7000, 900, 800, 10, 'Зиккурат-близнец');
+// Lorville: Central, the corporate tower that rules the skyline, with landing pads on it,
+// inside a wall with gates and beacons; smokestacks of the works around.
+{
+  const {x, z} = HQ, b = B.length;
+  B.push({name: 'Центральная башня', h: 2000, w: 700, d: 700});
+  tiers.push({x, z, w: 700, d: 700, y0: 0, y1: 140, b});
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    tiers.push({x: x + sx * 250, z: z + sz * 250, w: 190, d: 190, y0: 140, y1: 620, b}, {x: x + sx * 230, z: z + sz * 230, w: 120, d: 120, y0: 620, y1: 940, b});
+    tops.push({x: x + sx * 230, z: z + sz * 230, y: 944, blue: true});
+  }
+  tiers.push({x, z, w: 380, d: 380, y0: 140, y1: 1300, b});
+  for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    tiers.push({x: x + sx * 250, z: z + sz * 250, w: sx ? 120 : 130, d: sz ? 120 : 130, y0: 1288, y1: 1300, b});
+    tops.push({x: x + sx * 300, z: z + sz * 300, y: 1302});
+  }
+  tiers.push({x, z, w: 270, d: 270, y0: 1300, y1: 1720, b}, {x, z, w: 150, d: 150, y0: 1720, y1: 2000, b});
+  antennas.push({x, z, y0: 2000, y1: 2140, w: 14});
+  tops.push({x, z, y: 2144, red: true});
+  const wb = B.length, T = 60, WH = 170;
+  B.push({name: 'Стена Центра', h: WH, w: WALL.x1 - WALL.x0, d: WALL.z1 - WALL.z0});
+  const side = (horiz, at, a0, a1, cuts) => {
+    let a = a0;
+    for (const c of [...cuts, a1 + 40]) {
+      const e = Math.min(c - 40, a1);
+      if (e > a) tiers.push(horiz ? {x: (a + e) / 2, z: at, w: e - a, d: T, y0: 0, y1: WH, b: wb} : {x: at, z: (a + e) / 2, w: T, d: e - a, y0: 0, y1: WH, b: wb});
+      a = c + 40;
+      if (c <= a1) for (const o of [-62, 62]) {
+        const gx = horiz ? c + o : at, gz = horiz ? at : c + o;
+        tiers.push({x: gx, z: gz, w: 34, d: 34, y0: 0, y1: 240, b: wb});
+        tops.push({x: gx, z: gz, y: 243, blue: true});
+      }
+    }
+  };
+  side(true, WALL.z0, WALL.x0 - T / 2, WALL.x1 + T / 2, [3500, 4900]);
+  side(true, WALL.z1, WALL.x0 - T / 2, WALL.x1 + T / 2, [3700, 4700]);
+  side(false, WALL.x0, WALL.z0, WALL.z1, [7600]);
+  side(false, WALL.x1, WALL.z0, WALL.z1, [7600]);
+}
+// Blade Runner 2049: brutalist slabs the size of a district
+for (const [x, w, h] of [[-6000, 850, 520], [-4800, 780, 700], [-3600, 900, 460], [-2400, 820, 640], [-1200, 760, 420]]) {
+  const b = B.length;
+  B.push({name: 'Мегаблок-пластина', h: h + 30, w, d: 170});
+  tiers.push({x, z: 12000, w, d: 170, y0: 0, y1: h, b}, {x, z: 12000, w: w * 0.9, d: 120, y0: h, y1: h + 30, b});
+  tops.push({x: x - w * 0.45, z: 12000, y: h + 33, red: true}, {x: x + w * 0.45, z: 12000, y: h + 33, red: true});
+}
 function megaBlock(x, z, steps, name) {
   const b = B.length;
   B.push({name, h: steps[steps.length - 1][2], w: steps[0][0], d: steps[0][1]});
@@ -1237,15 +1359,13 @@ function megaBlock(x, z, steps, name) {
   antennas.push({x, z, y0: y, y1: y + 40, w: 8});
   tops.push({x, z, y: y + 42, red: true});
 }
-megaBlock(5600, 6800, [[1300, 900, 700], [900, 650, 1400], [460, 380, 2100]], 'Мегаблок «Восток»');
 megaBlock(-6400, 13500, [[1800, 1100, 520], [1200, 800, 1150], [560, 560, 1750]], 'Мегаблок «Литейный»');
 megaBlock(1400, 9800, [[320, 320, 1700], [200, 200, 2600], [40, 40, 2900]], 'Аркология');
-megaBlock(-2600, 6400, [[260, 260, 1500], [160, 160, 2300]], 'Аркология');
 megaBlock(LIFT.x, LIFT.z, [[900, 900, 300], [520, 520, 900], [260, 260, 1500]], 'Опора подъёмника');
 { const b = B.length; B.push({name: 'Стена', h: 900, w: 18000, d: 400}); tiers.push({x: 0, z: 18200, w: 18000, d: 400, y0: 0, y1: 900, b}); }
 const towerMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), CITY, tiers.length);
 {
-  const c = new THREE.Color(), tones = ['#E2E1DD', '#CFD2D2', '#ECEAE4', '#BCC3C6', '#A9C1C6', '#C9C0B4'];
+  const c = new THREE.Color(), tones = ['#E2E1DD', '#CFD2D2', '#ECEAE4', '#BCC3C6', '#A9C1C6', '#C9C0B4', '#9EA4A6'];
   const r = rng(77);
   tiers.forEach((t, i) => {
     tmp.position.set(t.x, GROUND + (t.y0 + t.y1) / 2, t.z); tmp.rotation.set(0, 0, 0); tmp.scale.set(t.w, t.y1 - t.y0, t.d); tmp.updateMatrix();
@@ -1257,12 +1377,16 @@ towerMesh.userData.towers = true;
 scene.add(towerMesh);
 pickables.push(towerMesh);
 {
-  const pyr = new THREE.Mesh(new THREE.ConeGeometry(1100, 1500, 4, 1), cityMat('#B9B2A6', 1.1));
-  pyr.rotation.y = Math.PI / 4;
-  pyr.position.set(-3800, GROUND + 750, 7600);
-  pyr.userData.landmark = {name: 'Пирамида', code: 'MS-P', level: 'объект', facts: [['Высота', '1,5 км'], ['Основание', '1,6 × 1,6 км']]};
-  scene.add(pyr);
-  pickables.push(pyr);
+  const st = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.25, 1, 20), new THREE.MeshLambertMaterial({color: '#7E7A74'}), STACKS.length);
+  const glow = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.05, 1.05, 1, 20), new THREE.MeshBasicMaterial({color: '#FF7A2A'}), STACKS.length);
+  STACKS.forEach(([x, z], i) => {
+    const h = 320 + i * 25;
+    tmp.position.set(x, GROUND + h / 2, z); tmp.scale.set(26, h, 26); tmp.updateMatrix(); st.setMatrixAt(i, tmp.matrix);
+    tmp.position.set(x, GROUND + h - 8, z); tmp.scale.set(27, 10, 27); tmp.updateMatrix(); glow.setMatrixAt(i, tmp.matrix);
+  });
+  st.userData.landmark = {name: 'Труба завода', code: 'Центр', level: 'объект', facts: [['Высота', 'около 350 м']]};
+  scene.add(st, glow);
+  pickables.push(st);
 }
 // the far city to the horizon: plain blocks, not pickable
 {
@@ -1284,8 +1408,8 @@ pickables.push(towerMesh);
   signs.forEach((s, i) => { tmp.position.set(s.x, GROUND + s.y, s.z); tmp.scale.set(s.w, s.h, s.d); tmp.updateMatrix(); sm.setMatrixAt(i, tmp.matrix); sm.setColorAt(i, NEON[s.c]); });
   scene.add(sm);
   const tm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, 2.5, 2.5), new THREE.MeshBasicMaterial({color: '#FFFFFF'}), tops.length);
-  const red = new THREE.Color('#FF3B2F'), wh = new THREE.Color('#FFF4DC');
-  tops.forEach((t, i) => { tmp.position.set(t.x, GROUND + t.y, t.z); tmp.scale.setScalar(1); tmp.updateMatrix(); tm.setMatrixAt(i, tmp.matrix); tm.setColorAt(i, t.red ? red : wh); });
+  const red = new THREE.Color('#FF3B2F'), wh = new THREE.Color('#FFF4DC'), blue = new THREE.Color('#5AB8FF');
+  tops.forEach((t, i) => { tmp.position.set(t.x, GROUND + t.y, t.z); tmp.scale.setScalar(1); tmp.updateMatrix(); tm.setMatrixAt(i, tmp.matrix); tm.setColorAt(i, t.red ? red : t.blue ? blue : wh); });
   scene.add(tm);
   const am = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({color: '#59616A'}), antennas.length);
   antennas.forEach((a, i) => { tmp.position.set(a.x, GROUND + (a.y0 + a.y1) / 2, a.z); tmp.scale.set(a.w, a.y1 - a.y0, a.w); tmp.updateMatrix(); am.setMatrixAt(i, tmp.matrix); });
