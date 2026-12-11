@@ -6,6 +6,9 @@ Each checkpoint ends with something that outside people can see.
 
 ## Track 3: simulation in 2D (full architecture, little content)
 
+The 2D view is a window into the core, for debugging and showings. It is not
+a separate game (ADR 0009).
+
 | # | Checkpoint | Status | What to show |
 | --- | --- | --- | --- |
 | 3.1 | Collapse and expand keep dry mass, water and energy exact. 10 000 cycles change nothing. Any history gives the same world, whatever was expanded and when. | **done**, 2026-12-08, on the demo farm (10 kinds, 18 nodes, 4 levels) | `cargo run --example water_farm` in a terminal. A visual version comes with 3.3 |
@@ -18,16 +21,24 @@ Each checkpoint ends with something that outside people can see.
 
 | # | Checkpoint | Status |
 | --- | --- | --- |
+| 1.0 | One test bench: each module alone, and all together with headless bots under load. Invariants every tick, the same inputs give the same world, time budgets fail CI (ADR 0009) | next |
 | 1.1 | Two servers pass write authority for one entity without loss | later |
 | 1.2 | Regions split and merge by load | later |
 | 1.3 | Under load, time slows down before a region splits | later |
 
-## Track 2: tutorial scene in 3D (much content, little architecture)
+## Track 2: the game in grey 3D (Godot)
+
+The main project. First a greybox without art, connected to the real core;
+art comes after the grey works (ADR 0009).
 
 | # | Checkpoint | Status |
 | --- | --- | --- |
 | 2.0 | Choose the engine for the scene | **done**, 2026-12-09: Godot 4 (ADR 0006) |
-| 2.1 | The first minute in Godot: wake up, take apart the first thing | next |
+| 2.1 | A metrics gym: human scale, doors, stairs, walk and jump. Double precision. Passports come from the core | next |
+| 2.2 | A kit of grey standard modules on one grid, each a kind with a passport | later |
+| 2.3 | A port assembled from the kit | later |
+| 2.4 | A seamless zoom from first person to the settlement view and back | later |
+| 2.5 | The first minute: wake up, take apart the first thing | later |
 
 ## Next steps for the core
 

@@ -30,3 +30,6 @@ Words of the vision doc (Russian) and their names in the code.
 | равновесная цена | `Economy::clearing` | The price that would clear the last orders and the last day of deliveries |
 | высшие акторы, намерение | `HaulerGoal`, `OfficeGoal`, `haulers_intent`, `office_intent` | The ice haulers and the city water office change their goals when the price crosses their thresholds |
 | верстак | `cascade_web::Live`, `Bench` | Parts the player took out; only putting a part back changes the world |
+| серый 3D, грейбокс | greybox, `apps/scene3d` | The game in 3D without art, on the real core (ADR 0009) |
+| метрический полигон | metrics gym | A grey room that fixes human scale: doors, stairs, walk and jump |
+| стенд тестов | test bench | Separate and joint runs of the modules, with headless bots under load (ADR 0009) |

@@ -19,7 +19,8 @@ mass, water and energy stay exact, and every change a player made survives.
 | 3. Simulation in 2D | 3.3 2D view in a browser (first screen «Ферма и рынок» done) | next |
 | 3. Simulation in 2D | 3.5 Time and haulage: a repair is a small, late push | **done** |
 | 2. Tutorial scene in 3D | 2.0 Choose the engine: Godot 4 | **done** |
-| 2. Tutorial scene in 3D | 2.1 The first minute in Godot | next |
+| 2. The game in grey 3D | 2.1 A metrics gym in Godot, on the real core | next |
+| 1. Foundation | 1.0 One test bench with headless bots under load | next |
 | 1. Foundation | 1.1 Two servers pass write authority without loss | later |
 
 All checkpoints: [docs/checkpoints.md](docs/checkpoints.md).
@@ -53,8 +54,8 @@ the price comes back to about 7 % below where it started.
 | Track | What it gives | Where |
 | --- | --- | --- |
 | 1. Foundation | The world core. Later: servers that split the world by load and pass write authority between them, as in dynamic server meshing. | `crates/cascade-core`, later `crates/cascade-mesh` |
-| 2. Tutorial scene in 3D | The visual style and a first look into the modular world. Much content, little architecture. | `apps/scene3d` |
-| 3. Simulation in 2D | The full cascade on three axes: things, places, people and power. Full architecture, little content. | `crates/cascade-core`, `apps/sim2d` |
+| 2. The game in grey 3D | The main project: a greybox in Godot on the real core, then the first day. Art comes after the grey works. | `apps/scene3d` |
+| 3. Simulation in 2D | The full cascade on three axes: things, places, people and power. The 2D view is a window into the core, not a separate game. | `crates/cascade-core`, `apps/sim2d` |
 
 Tracks 2 and 3 use the same passport, so the scene can connect to the real
 core later. The contract is in [`schema/`](schema).
