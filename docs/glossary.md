@@ -36,3 +36,4 @@ Words of the vision doc (Russian) and their names in the code.
 | раскрыть на месте | `openNode` in the greybox | A thing opens into its parts from the core where it stands, and closes back |
 | метрический полигон | metrics gym | A grey room that fixes human scale: doors, stairs, walk and jump |
 | стенд тестов | test bench | Separate and joint runs of the modules, with headless bots under load (ADR 0009) |
+| единая карта цены | cost map (ADR 0011, not built) | Outer costs (fuel, time, risk) and inner costs (steps, tools, knowledge) of reaching a state of the world, in one unit; an internal balance tool |

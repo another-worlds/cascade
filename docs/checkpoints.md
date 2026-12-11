@@ -63,3 +63,4 @@ three.js; Godot stays an option for the full client (ADR 0010).
 - A fact that settles long `pending` lists of nodes that stay collapsed.
 - A faster `World::apply` that does not copy the tree.
 - Bounds on prices, and prices for more goods than water.
+- A cost map for balance: outer and inner costs in one unit (ADR 0011).
