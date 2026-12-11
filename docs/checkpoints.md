@@ -25,7 +25,7 @@ The first stage shown to the investor on 11 Dec 2026: checkpoints 1.0 and
 
 | Weeks | Checkpoints |
 | --- | --- |
-| 1 | 1.0 the test bench; Godot built with double precision and linked to the core |
+| 1 | 1.0 the test bench; the greybox in the browser on the core (ADR 0010). **Done** on 11 Dec: 2.1 |
 | 2 | 2.1 the metrics gym |
 | 3–4 | 2.2 the kit of grey modules, 2.3 the port |
 | 5–6 | 2.4 the seamless zoom |
@@ -41,16 +41,17 @@ The first stage shown to the investor on 11 Dec 2026: checkpoints 1.0 and
 | 1.2 | Regions split and merge by load | later |
 | 1.3 | Under load, time slows down before a region splits | later |
 
-## Track 2: the game in grey 3D (Godot)
+## Track 2: the game in grey 3D
 
 The main project. First a greybox without art, connected to the real core;
-art comes after the grey works (ADR 0009).
+art comes after the grey works (ADR 0009). The greybox runs in the browser on
+three.js; Godot stays an option for the full client (ADR 0010).
 
 | # | Checkpoint | Status |
 | --- | --- | --- |
-| 2.0 | Choose the engine for the scene | **done**, 2026-12-09: Godot 4 (ADR 0006) |
-| 2.1 | A metrics gym: human scale, doors, stairs, walk and jump. Double precision. Passports come from the core | next |
-| 2.2 | A kit of grey standard modules on one grid, each a kind with a passport | later |
+| 2.0 | Choose the engine for the scene | **done**, 2026-12-09: Godot 4 (ADR 0006). 2026-12-11: the greybox stage runs in the browser on three.js (ADR 0010) |
+| 2.1 | A metrics gym: human scale, doors, stairs, walk and jump. Double precision. Passports come from the core | **done**, 2026-12-11 (ADR 0010): a workshop 120 m up in a city to the horizon, a test hall, the purifier from the real core opens into parts; six metric tests pass in a headless browser. The page «Серый прототип Каскада»; build: `sh apps/greybox/build.sh` |
+| 2.2 | A kit of grey standard modules on one grid, each a kind with a passport | next |
 | 2.3 | A port assembled from the kit | later |
 | 2.4 | A seamless zoom from first person to the settlement view and back | later |
 | 2.5 | The first minute: wake up, take apart the first thing | later |

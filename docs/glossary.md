@@ -30,6 +30,9 @@ Words of the vision doc (Russian) and their names in the code.
 | равновесная цена | `Economy::clearing` | The price that would clear the last orders and the last day of deliveries |
 | высшие акторы, намерение | `HaulerGoal`, `OfficeGoal`, `haulers_intent`, `office_intent` | The ice haulers and the city water office change their goals when the price crosses their thresholds |
 | верстак | `cascade_web::Live`, `Bench` | Parts the player took out; only putting a part back changes the world |
-| серый 3D, грейбокс | greybox, `apps/scene3d` | The game in 3D without art, on the real core (ADR 0009) |
+| серый 3D, грейбокс | greybox, `apps/greybox` | The game in 3D without art, on the real core, in the browser (ADR 0009, ADR 0010) |
+| метрики игрока | `R`, `H`, `EYE`, `STEP`, `JUMP`, `WALK`, `RUN` in `apps/greybox/index.html` | Size and moves of a person, in metres and seconds: the numbers that fix the scale of every room |
+| задник | backdrop: the city, the lift, the station | Far scenery in real scale; its numbers are labelled «заявлено» |
+| раскрыть на месте | `openNode` in the greybox | A thing opens into its parts from the core where it stands, and closes back |
 | метрический полигон | metrics gym | A grey room that fixes human scale: doors, stairs, walk and jump |
 | стенд тестов | test bench | Separate and joint runs of the modules, with headless bots under load (ADR 0009) |

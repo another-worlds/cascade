@@ -1,8 +1,9 @@
 name: web
 
-# Builds the 2D demo for the browser: the world core in WebAssembly, and the
-# page from apps/sim2d. The result goes to the branch `web-build`. Only this
-# workflow writes that branch.
+# Builds the pages for the browser: the world core in WebAssembly, the 2D
+# pages from apps/sim2d, and the grey 3D page from apps/greybox (in greybox/).
+# The result goes to the branch `web-build`. Only this workflow writes that
+# branch.
 
 on:
   push:
@@ -41,6 +42,15 @@ jobs:
         run: |
           sh apps/sim2d/build.sh "$PWD/site"
           ls -l site site/pkg
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/greybox/package-lock.json
+      - name: Build the grey 3D page
+        run: |
+          sh apps/greybox/build.sh "$PWD/site/greybox" "$PWD/site/pkg"
+          ls -l site/greybox site/greybox/pkg
       - name: Publish to the branch web-build
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}

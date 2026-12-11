@@ -1,0 +1,9 @@
+{
+  "name": "cascade-greybox",
+  "private": true,
+  "description": "The grey 3D page of Cascade: three.js, bundled by esbuild. See build.sh.",
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "three": "0.186.1"
+  }
+}

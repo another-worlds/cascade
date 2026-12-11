@@ -3,3 +3,6 @@
 .DS_Store
 /apps/sim2d/pkg
 /apps/sim2d/dist
+/apps/greybox/node_modules
+/apps/greybox/pkg
+/apps/greybox/dist

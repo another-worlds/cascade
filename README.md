@@ -18,8 +18,9 @@ mass, water and energy stay exact, and every change a player made survives.
 | 3. Simulation in 2D | 3.2 A part change moves prices up the cascade | **done** |
 | 3. Simulation in 2D | 3.3 2D view in a browser (first screen «Ферма и рынок» done) | next |
 | 3. Simulation in 2D | 3.5 Time and haulage: a repair is a small, late push | **done** |
-| 2. Tutorial scene in 3D | 2.0 Choose the engine: Godot 4 | **done** |
-| 2. The game in grey 3D | 2.1 A metrics gym in Godot, on the real core | next |
+| 2. The game in grey 3D | 2.0 Choose the engine: the greybox in the browser, Godot later | **done** |
+| 2. The game in grey 3D | 2.1 A metrics gym in a big city, on the real core | **done** |
+| 2. The game in grey 3D | 2.2 A kit of grey modules, each a kind in the core | next |
 | 1. Foundation | 1.0 One test bench with headless bots under load | next |
 | 1. Foundation | 1.1 Two servers pass write authority without loss | later |
 
@@ -49,12 +50,16 @@ better membrane moves the price by 0.35 %, a day later. When ten neighbours a
 day buy the design, the price falls by about 16 %, the haulers cut trips, and
 the price comes back to about 7 % below where it started.
 
+The grey 3D page needs Node.js for its build: `sh apps/greybox/build.sh`
+bundles three.js; [apps/greybox/README.md](apps/greybox/README.md) tells
+how to open it with the core.
+
 ## Three tracks
 
 | Track | What it gives | Where |
 | --- | --- | --- |
 | 1. Foundation | The world core. Later: servers that split the world by load and pass write authority between them, as in dynamic server meshing. | `crates/cascade-core`, later `crates/cascade-mesh` |
-| 2. The game in grey 3D | The main project: a greybox in Godot on the real core, then the first day. Art comes after the grey works. | `apps/scene3d` |
+| 2. The game in grey 3D | The main project: a greybox in the browser on the real core, then the first day. Art comes after the grey works. | `apps/greybox`; later maybe `apps/scene3d` (Godot) |
 | 3. Simulation in 2D | The full cascade on three axes: things, places, people and power. The 2D view is a window into the core, not a separate game. | `crates/cascade-core`, `apps/sim2d` |
 
 Tracks 2 and 3 use the same passport, so the scene can connect to the real
@@ -68,7 +73,7 @@ core later. The contract is in [`schema/`](schema).
 | `crates/cascade-schema` | Writes the JSON contracts into `schema/` |
 | `crates/cascade-web` | The core in a browser: WebAssembly, and a JSON API for the 2D page |
 | `schema/` | JSON Schemas of the passport, the facts and the catalog, with examples. Generated: do not edit by hand |
-| `apps/` | The 2D view (`sim2d`, started) and the 3D scene (`scene3d`, not started) |
+| `apps/` | The 2D view (`sim2d`), the grey 3D in the browser (`greybox`), and a Godot client (`scene3d`, not started) |
 | `docs/` | Checkpoints, glossary, technical decisions |
 
 ## How we work

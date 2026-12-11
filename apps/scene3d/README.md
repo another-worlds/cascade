@@ -1,20 +1,12 @@
-# The game in grey 3D (track 2)
+# A Godot client (track 2, later)
 
-Engine: Godot 4 (ADR 0006). Not started; the next checkpoint is 2.1.
+Engine: Godot 4 (ADR 0006). Not started. The greybox stage runs in the
+browser instead, in `apps/greybox` (ADR 0010). This Godot client is an option
+for later, when the scene needs more than a browser gives: heavy art,
+streaming of large content, consoles.
 
-This is the main project. It starts as a greybox: no art, real scale, and the
-real core under it (ADR 0009). The scene reads passports and sends facts; the
-world itself lives in the core (ADR 0001). First the examples in
-`schema/examples/`, then the live core through godot-rust.
-
-The order:
-
-1. A metrics gym: human scale, doors, stairs, walk and jump speeds. Godot is
-   built with double precision (large world coordinates).
-2. A kit of grey standard modules on one grid. Each module is a kind in the
-   core's catalog, with a passport.
-3. A port assembled from the kit.
-4. A seamless zoom from first person to the settlement view and back.
-5. The first minute: wake up, take apart the first thing.
-
-Art comes after the grey works.
+If it starts, it keeps the rules of the greybox: the world lives in the core
+(ADR 0001), the scene reads passports and sends facts, the player metrics and
+their tests stay the same, and positions are 64-bit (a double-precision
+Godot build, ADR 0003). First the examples in `schema/examples/`, then the
+live core through godot-rust.

@@ -1,6 +1,8 @@
 # 0006. Godot 4 for the 3D tutorial scene
 
-Status: accepted, 2026-12-09. Alex chose it.
+Status: accepted, 2026-12-09. Alex chose it. Since 2026-12-11 the greybox
+stage runs in the browser instead; Godot stays an option for the full client
+(ADR 0010).
 
 ## Context
 

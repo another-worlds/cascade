@@ -1,0 +1,48 @@
+#!/bin/sh
+# Build the grey 3D page for a static host: three.js with only the parts the
+# page uses, the page as a full document, and the world core.
+#
+# Usage: sh apps/greybox/build.sh [OUT] [PKG]
+#   OUT  output directory, default apps/greybox/dist
+#   PKG  directory with cascade_web.js and cascade_web_bg.wasm, made by
+#        apps/sim2d/build.sh. Without it, the core is not copied.
+# Needs Node.js and npm.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+out=${1:-$here/dist}
+pkg=${2:-}
+
+# The page and the bundle must agree: every THREE.Name in the page is
+# exported by three-entry.js.
+missing=""
+for name in $(grep -o 'THREE\.[A-Za-z0-9_]*' "$here/index.html" | sed 's/THREE\.//' | sort -u); do
+    grep -qw "$name" "$here/three-entry.js" || missing="$missing $name"
+done
+if [ -n "$missing" ]; then
+    echo "three-entry.js does not export:$missing" >&2
+    exit 1
+fi
+
+cd "$here"
+npm ci --no-audit --no-fund --silent
+rm -rf "$out"
+mkdir -p "$out"
+./node_modules/.bin/esbuild three-entry.js --bundle --format=esm --minify \
+    --target=es2020 --legal-comments=inline --log-level=warning \
+    --outfile="$out/three.min.js"
+
+# The page is written for a Claude artifact, and the artifact host adds the
+# document skeleton. A static host needs it in the file.
+{
+    printf '<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n'
+    printf '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+    printf '</head>\n<body>\n'
+    cat "$here/index.html"
+    printf '</body>\n</html>\n'
+} > "$out/index.html"
+
+if [ -n "$pkg" ]; then
+    mkdir -p "$out/pkg"
+    cp "$pkg/cascade_web.js" "$pkg/cascade_web_bg.wasm" "$out/pkg/"
+fi
+echo "Built $out"
