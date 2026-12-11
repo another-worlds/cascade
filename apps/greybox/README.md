@@ -11,14 +11,34 @@ to climb. The water purifier by the bench comes from the core: it opens into
 its parts where it stands, and a new membrane moves the water price of the
 settlement, as on the 2D page.
 
+## The scene «Первый день» (`day1.html`)
+
+The tutorial scene in grey: one morning, from the bed to the first flight.
+A tiny flat 120 m up (bed, hygiene cell, locker, the purifier from the core),
+a corridor, a lift with a glass wall that goes 40 m down, a glass corridor of
+50 m with six booths (static NPCs at work), our booth Б-12 with a small ship
+whose power module burnt out. The player chooses how to repair it: order a
+module by conveyor, call the mechanic, or take a module from the scrap in an
+empty booth (with permission, or by breaking the lock). An acquaintance calls
+and calls again when you stand still; B blocks him. Then the booth floor goes
+30 m down into a hangar open to the city, and the ship flies out toward the
+lift. The page: https://claude.ai/artifact/M54yaZ7kHkvvd3E28e8kRo (private
+until shared). On the web build it is `greybox/day1.html`.
+
+Patterns it follows: compression and release (the flat and the corridors,
+then the hangar and the city), the lift on the horizon as the landmark you
+fly to, glass booths that show work in progress, and a used, standard
+workshop. Passports of the scene's things are labelled «заявлено».
+
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The page and the scene. Written for a Claude artifact: no document skeleton |
+| `index.html` | The metrics gym. Written for a Claude artifact: no document skeleton |
+| `day1.html` | The scene «Первый день». Same engine, same core |
 | `three-entry.js` | The parts of three.js that the page uses |
 | `package.json`, `package-lock.json` | three.js 0.186.1 and esbuild 0.25.10, pinned |
-| `build.sh` | Bundles three.js, wraps the page in a full document, copies the core |
+| `build.sh` | Bundles three.js, wraps each page in a full document, copies the core |
 
 ## Build and open
 
@@ -34,7 +54,9 @@ page on the branch `web-build`, in `greybox/`.
 ## Controls
 
 W A S D to walk, Shift to run, Space to jump, E to open or close a thing,
-F for its action (fit the membrane), Esc to free the mouse. On a phone: a
+F for its action (fit the membrane), Esc to free the mouse. In «Первый
+день» also: Q to answer a call, B to block the caller, V to switch the view
+in flight. On a phone: a
 stick on the left, buttons on the right, drag to look.
 
 ## The metrics

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the grey 3D page for a static host: three.js with only the parts the
+# Build the grey 3D pages for a static host: three.js with only the parts the
 # page uses, the page as a full document, and the world core.
 #
 # Usage: sh apps/greybox/build.sh [OUT] [PKG]
@@ -15,7 +15,7 @@ pkg=${2:-}
 # The page and the bundle must agree: every THREE.Name in the page is
 # exported by three-entry.js.
 missing=""
-for name in $(grep -o 'THREE\.[A-Za-z0-9_]*' "$here/index.html" | sed 's/THREE\.//' | sort -u); do
+for name in $(cat "$here"/*.html | grep -o 'THREE\.[A-Za-z0-9_]*' | sed 's/THREE\.//' | sort -u); do
     grep -qw "$name" "$here/three-entry.js" || missing="$missing $name"
 done
 if [ -n "$missing" ]; then
@@ -31,15 +31,17 @@ mkdir -p "$out"
     --target=es2020 --legal-comments=inline --log-level=warning \
     --outfile="$out/three.min.js"
 
-# The page is written for a Claude artifact, and the artifact host adds the
+# The pages are written for Claude artifacts, and the artifact host adds the
 # document skeleton. A static host needs it in the file.
-{
-    printf '<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n'
-    printf '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
-    printf '</head>\n<body>\n'
-    cat "$here/index.html"
-    printf '</body>\n</html>\n'
-} > "$out/index.html"
+for page in "$here"/*.html; do
+    {
+        printf '<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n'
+        printf '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+        printf '</head>\n<body>\n'
+        cat "$page"
+        printf '</body>\n</html>\n'
+    } > "$out/$(basename "$page")"
+done
 
 if [ -n "$pkg" ]; then
     mkdir -p "$out/pkg"

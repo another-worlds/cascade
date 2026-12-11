@@ -1,0 +1,1691 @@
+<title>Первый день · Каскад</title>
+<meta name="claude:search" content="Серый 3D-прототип обучающей сцены игры «Каскад» в браузере. Игрок просыпается в крошечной квартире на высоком этаже, спускается на стеклянном лифте в ремонтный цех и чинит свой первый корабль: заказывает модуль, зовёт механика или ищет деталь в ломе. Пол бокса опускается в ангар, и корабль вылетает над огромным городом к подъёмнику на станцию. Похоже на грейбокс уровня и вертикальный срез.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* VOICE work prototype: a grey level for judging the tutorial scene, calm and exact
+   IDEA a level designer's greybox of one morning: flat, lift, glass workshop, hangar, city
+   PICTURE the 3D view itself, full screen; the city carries the scale
+   COLOUR grey world, pale sky; HUD in orbit blue with glass teal and signal orange accents
+   TYPE IBM Plex Sans Condensed for titles, IBM Plex Sans for text, IBM Plex Mono for numbers
+   LAYOUT one screen: the view fills it; title and note top-left, metrics bottom-left, passport right, keys bottom-right */
+:root{color-scheme:dark;--ink:#F3F1EC;--muted:#B7C2CA;--panel:rgba(22,29,40,.84);--line:rgba(243,241,236,.16);--glass:#6DB3C0;--signal:#F08A4B}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:fixed;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;pointer-events:none}
+.tl{top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));max-width:min(420px,calc(100vw - 24px))}
+.tl b{display:block;font:600 19px/1.2 "IBM Plex Sans Condensed",sans-serif}
+.tl .note{display:block;margin-top:4px;font-size:14px;color:var(--muted)}
+.metrics{left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));font:500 13px/1.6 "IBM Plex Mono",monospace;color:var(--muted);max-width:calc(100vw - 24px)}
+.metrics b{color:var(--ink);font-weight:500}
+.keys{right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));font-size:13px;color:var(--muted);max-width:360px}
+.keys kbd{font:500 12px "IBM Plex Mono",monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:2px}
+.cross{position:fixed;z-index:2;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(243,241,236,.9);box-shadow:0 0 0 2px rgba(20,26,36,.5);pointer-events:none}
+.cross.on{background:var(--signal);width:12px;height:12px;margin:-6px 0 0 -6px}
+.hint{position:fixed;z-index:2;left:50%;top:calc(50% + 22px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:14px;white-space:nowrap;pointer-events:none;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+.pass{position:fixed;z-index:2;right:max(12px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px));width:min(350px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;pointer-events:none}
+.pass h2{margin:0;font:600 22px/1.15 "IBM Plex Sans Condensed",sans-serif}
+.pass .code{font:500 12px "IBM Plex Mono",monospace;color:var(--muted);margin:3px 0 10px}
+.pass .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.pass .row span{color:var(--muted)}
+.pass .row b{margin-left:auto;font:500 14px "IBM Plex Mono",monospace}
+.pass .src{margin-top:8px;font-size:13px;color:var(--muted)}
+.lab{font-style:normal;font-size:12px;padding:0 6px;border-radius:9px;border:1px solid currentColor;margin-left:6px;color:var(--muted);white-space:nowrap}
+.lab.measured{background:var(--glass);border-color:var(--glass);color:#11202a}
+.lab.vision{color:#E9C08D;border-style:dashed}
+.toast{position:fixed;z-index:3;left:50%;top:max(14px,env(safe-area-inset-top,0px));transform:translateX(-50%);max-width:min(560px,calc(100vw - 24px));background:#1F2B38;border:1px solid var(--glass);border-radius:10px;padding:10px 16px;font-size:15px;text-align:center}
+.call{position:fixed;z-index:4;left:50%;top:max(96px,calc(env(safe-area-inset-top,0px) + 96px));transform:translateX(-50%);background:#1F2B38;border:1px solid var(--signal);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;justify-content:center;max-width:calc(100vw - 24px)}
+.call b{font:600 16px "IBM Plex Sans Condensed",sans-serif;padding:0 4px}
+.call button{font:600 14px "IBM Plex Sans",sans-serif;border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;background:#2A3A4A;color:var(--ink);cursor:pointer}
+.call button.yes{background:var(--glass);color:#11202a;border-color:var(--glass)}
+.start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(18,24,33,.62);padding:16px}
+.start>div{max-width:580px;background:#1C2733;border:1px solid var(--line);border-radius:14px;padding:26px 28px;max-height:calc(100% - 8px);overflow:auto}
+.start h1{margin:0 0 10px;font:600 34px/1.1 "IBM Plex Sans Condensed",sans-serif}
+.start p{margin:0 0 12px;color:var(--muted);font-size:16px}
+.start ul{margin:0 0 18px;padding-left:20px;color:var(--muted);font-size:15px}
+.start button{font:600 17px "IBM Plex Sans",sans-serif;color:#1C2733;background:var(--signal);border:0;border-radius:8px;padding:12px 22px;min-height:46px;cursor:pointer}
+.start .err{color:#F2A0A0}
+.touch{position:fixed;inset:auto 0 0 0;z-index:3;height:0}
+.stick{position:fixed;left:max(20px,env(safe-area-inset-left,0px));bottom:max(90px,calc(env(safe-area-inset-bottom,0px) + 90px));width:120px;height:120px;border-radius:50%;border:2px solid rgba(243,241,236,.45);background:rgba(20,26,36,.25)}
+.stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(243,241,236,.6)}
+.tbtn{position:fixed;width:64px;height:64px;border-radius:50%;border:2px solid rgba(243,241,236,.5);background:rgba(20,26,36,.55);color:var(--ink);font:600 15px "IBM Plex Sans",sans-serif}
+#tJump{font-size:12px;right:max(24px,env(safe-area-inset-right,0px));bottom:max(96px,calc(env(safe-area-inset-bottom,0px) + 96px))}
+#tUse{right:max(100px,calc(env(safe-area-inset-right,0px) + 100px));bottom:max(150px,calc(env(safe-area-inset-bottom,0px) + 150px))}
+#tAct{right:max(24px,env(safe-area-inset-right,0px));bottom:max(176px,calc(env(safe-area-inset-bottom,0px) + 176px))}
+#tView{font-size:13px;right:max(24px,env(safe-area-inset-right,0px));bottom:max(256px,calc(env(safe-area-inset-bottom,0px) + 256px))}
+@media (max-width:700px){.keys{display:none}.metrics{font-size:12px;max-width:calc(100vw - 24px)}.tl .note{font-size:13px}.pass{top:max(104px,calc(env(safe-area-inset-top,0px) + 104px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;padding:10px 12px}.pass h2{font-size:18px}.pass .code{margin-bottom:6px}.pass .row{padding:3px 0;font-size:13px}.pass .row:nth-of-type(n+3),.pass .src{display:none}.call{top:max(104px,calc(env(safe-area-inset-top,0px) + 104px))}.call b{width:100%;text-align:center}body.ringing .pass{display:none}}
+</style>
+
+<div id="view"></div>
+<div class="hud tl"><b>Каскад · первый день</b><span class="note" id="note">Утро.</span></div>
+<div class="hud metrics" id="metrics">Загружаем…</div>
+<div class="hud keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> взять, открыть, нажать · <kbd>F</kbd> второе действие<br><kbd>Q</kbd> ответить · <kbd>B</kbd> заблокировать · <kbd>V</kbd> вид в полёте · <kbd>Esc</kbd> мышь</div>
+<div class="cross" id="cross"></div>
+<div class="hint" id="hint" hidden></div>
+<aside class="pass" id="pass" hidden></aside>
+<div class="toast" id="toast" hidden></div>
+<div class="call" id="call" hidden><b>Входящий вызов · знакомый</b><button class="yes" id="ans">Ответить · Q</button><button id="blk">Заблокировать · B</button></div>
+<div class="start" id="start"><div>
+<h1>Первый день</h1>
+<p>Серый прототип обучающей сцены. Утро, крошечная квартира на высоком этаже. Ваш первый корабль ждёт в ремонтном цеху, и он немного сломан.</p>
+<ul>
+<li>В квартире минимум для жизни, как в Star Citizen: кровать, санблок, шкафчик и очиститель воды. Очиститель из настоящего ядра игры и разбирается до деталей.</li>
+<li>Лифт со стеклянной стеной спустит вас на 40 м, в стеклянный коридор цеха. Ваш бокс — Б-12.</li>
+<li>Чинить можно по-разному: заказать модуль, позвать механика или поискать в ломе. Подсказок почти нет.</li>
+</ul>
+<button id="go">Начать день</button>
+<p class="err" id="err" hidden></p>
+</div></div>
+<div class="start" id="end" hidden><div>
+<h1>Конец первого дня</h1>
+<p id="endText"></p>
+<p>Дальше в игре город, станция и первые заказы. Прототип заканчивается здесь. Пока видна эта карточка, город за ней продолжает жить.</p>
+<button id="again">Начать сначала</button>
+</div></div>
+<div class="touch" id="touch" hidden><div class="stick" id="stick"><i id="knob"></i></div><button class="tbtn" id="tJump">Прыжок</button><button class="tbtn" id="tUse">E</button><button class="tbtn" id="tAct">F</button><button class="tbtn" id="tView" hidden>Вид</button></div>
+
+<script>
+// If the module below never starts (a file did not load), say so instead of a dead button.
+setTimeout(() => {
+  if (window.__greybox) return;
+  const e = document.getElementById('err');
+  e.hidden = false;
+  e.textContent = 'Сцена не загрузилась. Обновите страницу; если не поможет, нужен браузер с WebGL.';
+}, 30000);
+</script>
+<script type="module">
+import * as THREE from './three.min.js';
+import init, { Demo } from './pkg/cascade_web.js';
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const nf = (v, d = 0) => Number(v).toLocaleString('ru-RU', {minimumFractionDigits: d, maximumFractionDigits: d});
+const smooth = t => t * t * (3 - 2 * t);
+const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
+
+// ---------- the person: metrics of the game (metres, seconds) ----------
+const R = 0.3, H = 1.8, EYE = 1.65, STEP = 0.36, WALK = 2.0, RUN = 4.6, JUMP = 3.4, G = 9.81, REACH = 3.5;
+// Heights from the floor of our flat, which is 120 m above the street.
+const FLOOR_HEIGHT = 120, GROUND = -FLOOR_HEIGHT;
+const RF = -40;        // the repair floor
+const HG = -70;        // the hangar floor
+const PAD = HG + 0.1;  // the booth floor when it is down in the hangar
+
+// ---------- names from the core, as in the 2D pages ----------
+const KIND = {water_purifier: 'Очиститель воды', brine_unit: 'Блок рассола', membrane: 'Мембрана', fan: 'Вентилятор', heater: 'Нагреватель', tank: 'Бак', pump: 'Насос', power_cell: 'Энергоячейка'};
+const LEVEL = {material: 'материал', part: 'деталь', component: 'компонент', module: 'модуль', platform: 'платформа', room: 'помещение', object: 'объект', settlement: 'поселение'};
+const LABEL = {measured: 'испытано', estimate: 'рассчитано', vision: 'заявлено'};
+const RNAME = {recovery_bp: 'Возврат воды', throughput_l_day: 'Производительность', power_w: 'Мощность', life_h: 'Ресурс', capacity_l: 'Ёмкость', capacity_wh: 'Запас энергии', water_demand_l_day: 'Докупает воды', water_price: 'Цена воды'};
+const HEAD = {water_purifier: 'water_demand_l_day', brine_unit: 'recovery_bp', membrane: 'recovery_bp', fan: 'power_w', heater: 'power_w', tank: 'capacity_l', pump: 'throughput_l_day', power_cell: 'capacity_wh'};
+const order = p => Object.entries(p.ratings).sort(([a], [b]) => (b === HEAD[p.kind]) - (a === HEAD[p.kind]) || a.localeCompare(b));
+const SIZE = {water_purifier: [1.2, 1.5, 0.8], tank: [0.8, 1.0, 0.8], brine_unit: [0.6, 0.55, 0.5], pump: [0.45, 0.4, 0.4], power_cell: [0.35, 0.55, 0.3], membrane: [0.5, 0.5, 0.04], fan: [0.42, 0.42, 0.12], heater: [0.45, 0.18, 0.3]};
+function fmt(r) {
+  const v = r.value;
+  switch (r.unit) {
+    case 'bp': return nf(v / 100, 2) + ' %';
+    case 'cr/10kL': return nf(v / 10000, 4) + ' кр/л';
+    case 'L/day': return nf(v) + ' л/сутки';
+    case 'W': return nf(v) + ' Вт';
+    case 'h': return nf(v) + ' ч';
+    case 'L': return nf(v) + ' л';
+    case 'Wh': return nf(v) + ' Вт·ч';
+    default: return nf(v) + ' ' + r.unit;
+  }
+}
+const lab = l => `<i class="lab ${esc(l)}">${esc(LABEL[l] || l)}</i>`;
+const row = ([a, b]) => `<div class="row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
+
+// ---------- renderer, scene, camera ----------
+const view = $('#view');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true});
+} catch (e) {
+  $('#err').hidden = false;
+  $('#err').textContent = 'Браузер не дал включить 3D (WebGL): ' + (e.message || e);
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(view.clientWidth, view.clientHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+view.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const HAZE = new THREE.Color('#DCE5E9');
+scene.fog = new THREE.FogExp2(HAZE, 0.000085);
+const camera = new THREE.PerspectiveCamera(72, view.clientWidth / view.clientHeight, 0.05, 80000);
+
+scene.add(new THREE.HemisphereLight('#EEF3F6', '#8E877C', 1.6));
+// The sun follows the player, so the shadows are sharp wherever the player is.
+const SUN_OFF = new THREE.Vector3(-20, 46, 58);
+const sun = new THREE.DirectionalLight('#FFF3DF', 2.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 200});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0004;
+const fill = new THREE.DirectionalLight('#E6EDF2', 0.7);
+fill.position.set(30, 20, -25);
+scene.add(sun, sun.target, fill);
+function followSun(p) { sun.target.position.copy(p); sun.position.copy(p).add(SUN_OFF); }
+
+// ---------- materials ----------
+function gridTexture(base, line, sub) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = sub; g.lineWidth = 2;
+  g.beginPath();
+  for (let i = 1; i < 4; i++) { g.moveTo(i * 64, 0); g.lineTo(i * 64, 256); g.moveTo(0, i * 64); g.lineTo(256, i * 64); }
+  g.stroke();
+  g.strokeStyle = line; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const gridLight = gridTexture('#C7C9C8', '#7E8382', '#AEB2B1');
+const gridDark = gridTexture('#9EA3A3', '#5F6566', '#8B9191');
+const M = {
+  wall: new THREE.MeshStandardMaterial({map: gridLight, roughness: 0.92}),
+  floor: new THREE.MeshStandardMaterial({map: gridDark, roughness: 0.95}),
+  prop: new THREE.MeshStandardMaterial({color: '#B9BEBF', roughness: 0.8}),
+  door: new THREE.MeshStandardMaterial({color: '#8E9BA3', roughness: 0.6}),
+  frame: new THREE.MeshStandardMaterial({color: '#5D676D', roughness: 0.7}),
+  accent: new THREE.MeshStandardMaterial({color: '#E86A2A', roughness: 0.6}),
+  dark: new THREE.MeshStandardMaterial({color: '#3A4246', roughness: 0.8}),
+  hull: new THREE.MeshStandardMaterial({color: '#A9B2B5', roughness: 0.55, metalness: 0.1}),
+  npc: new THREE.MeshStandardMaterial({color: '#C9AE8E', roughness: 0.7}),
+  glass: new THREE.MeshStandardMaterial({color: '#A9C7D1', transparent: true, opacity: 0.12, roughness: 0.05, depthWrite: false}),
+  glassDoor: new THREE.MeshStandardMaterial({color: '#7FA6B4', transparent: true, opacity: 0.3, roughness: 0.1, depthWrite: false}),
+  field: new THREE.MeshBasicMaterial({color: '#9BD4FF', transparent: true, opacity: 0.07, depthWrite: false}),
+  light: new THREE.MeshBasicMaterial({color: '#F5F7F6'}),
+  screen: new THREE.MeshBasicMaterial({color: '#8AD6E2'}),
+  facade: new THREE.MeshLambertMaterial({color: '#D9DEDF'}),
+  edge: new THREE.LineBasicMaterial({color: '#4D5557', transparent: true, opacity: 0.55})
+};
+const MODMAT = {
+  burnt: new THREE.MeshStandardMaterial({color: '#4B3B33', roughness: 0.9}),
+  fresh: new THREE.MeshStandardMaterial({color: '#D8DEE0', roughness: 0.5}),
+  scrap: new THREE.MeshStandardMaterial({color: '#8F8A7E', roughness: 0.85})
+};
+
+// A box whose UVs are in metres, so the grid texture shows 1 m squares on every face.
+function metricBox(w, h, d) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const uv = geo.attributes.uv;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) {
+    const i = f * 4 + k;
+    uv.setXY(i, uv.getX(i) * dims[f][0], uv.getY(i) * dims[f][1]);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+// ---------- the kit: grey modules on a 0.05 m grid, each with a passport ----------
+const colliders = [];  // boxes the player collides with
+const solids = [];     // meshes that stop the aim
+const pickables = [];  // meshes with a passport
+const panes = [];      // glass: you see through it, you cannot reach through it
+function thing(mesh, data) {
+  mesh.userData.thing = data;
+  const i = solids.indexOf(mesh);
+  if (i >= 0) solids.splice(i, 1);
+  if (!pickables.includes(mesh)) pickables.push(mesh);
+  return mesh;
+}
+function addBox(x0, y0, z0, x1, y1, z1, mat, opt = {}) {
+  const mesh = new THREE.Mesh(metricBox(x1 - x0, y1 - y0, z1 - z0), mat);
+  mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  mesh.castShadow = opt.shadow !== false && !mat.transparent;
+  mesh.receiveShadow = true;
+  if (opt.edges !== false) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), M.edge));
+  scene.add(mesh);
+  if (!opt.ghost) {
+    const c = {min: new THREE.Vector3(x0, y0, z0), max: new THREE.Vector3(x1, y1, z1), on: true};
+    colliders.push(c);
+    mesh.userData.collider = c;
+  }
+  if (mat === M.glass || mat === M.field) panes.push(mesh);
+  if (opt.kit) thing(mesh, opt.kit);
+  else if (!opt.noPick) solids.push(mesh);
+  return mesh;
+}
+const deco = (x0, y0, z0, x1, y1, z1, mat, opt = {}) => addBox(x0, y0, z0, x1, y1, z1, mat, {ghost: true, noPick: true, ...opt});
+const lamp = (x0, z0, x1, z1, y) => deco(x0, y - 0.04, z0, x1, y, z1, M.light, {shadow: false, edges: false});
+const glassPane = (x0, y0, z0, x1, y1, z1) => addBox(x0, y0, z0, x1, y1, z1, M.glass, {edges: false, noPick: true});
+const FLOORP = {name: 'Плита пола', code: 'FP-1 v1', facts: [['Шаг сетки', '1 м, деления 25 см']]};
+
+// Text in the world: signs and numbers.
+function label(text, x, y, z, size = 0.22, color = '#2B3033') {
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d');
+  g.font = '600 64px "IBM Plex Sans", Arial, sans-serif';
+  const w = Math.ceil(g.measureText(text).width) + 24;
+  c.width = w; c.height = 84;
+  g.font = '600 64px "IBM Plex Sans", Arial, sans-serif';
+  g.fillStyle = color; g.textBaseline = 'middle';
+  g.fillText(text, 12, 44);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true}));
+  s.scale.set(size * w / 84, size, 1);
+  s.position.set(x, y, z);
+  scene.add(s);
+  return s;
+}
+
+// ---------- things that move up and down: the lift cabin and the booth floor ----------
+const movers = [];
+function makeMover(at, foot) { const m = {at, from: at, to: at, t: 1, dur: 1, moving: false, items: [], foot, done: null}; movers.push(m); return m; }
+function mount(m, obj, c) { m.items.push({obj, c}); }
+function sendMover(m, to, dur, done) { Object.assign(m, {from: m.at, to, t: 0, dur, moving: true, done}); }
+const onFoot = (m, x, z, pad = 0) => x > m.foot[0] + pad && x < m.foot[1] - pad && z > m.foot[2] + pad && z < m.foot[3] - pad;
+function updateMovers(dt) {
+  for (const m of movers) {
+    if (!m.moving) continue;
+    m.t = Math.min(1, m.t + dt / m.dur);
+    const y = m.from + (m.to - m.from) * smooth(m.t), dy = y - m.at;
+    for (const it of m.items) {
+      if (it.obj) it.obj.position.y += dy;
+      if (it.c) { it.c.min.y += dy; it.c.max.y += dy; }
+    }
+    // whoever stands on it rides with it
+    if (onFoot(m, P.pos.x, P.pos.z) && P.pos.y > m.at - 0.4 && P.pos.y < m.at + 2.5) P.pos.y += dy;
+    m.at = y;
+    if (m.t >= 1) { m.moving = false; const d = m.done; m.done = null; if (d) d(); }
+  }
+}
+
+// ---------- doors: they slide into the wall when someone comes near ----------
+const doors = [];
+function addDoor(x0, y0, z0, x1, y1, z1, slide, data, opt = {}) {
+  const mesh = addBox(x0, y0, z0, x1, y1, z1, opt.mat || M.door, {noPick: true});
+  thing(mesh, data);
+  const c = mesh.userData.collider;
+  const d = {mesh, c, slide, base: mesh.position.x, bmin: c.min.clone(), bmax: c.max.clone(), t: 0, locked: opt.locked || false, when: opt.when || null};
+  doors.push(d);
+  return d;
+}
+function updateDoors(dt) {
+  for (const d of doors) {
+    const cx = (d.bmin.x + d.bmax.x) / 2, cz = (d.bmin.z + d.bmax.z) / 2, y0 = d.bmin.y;
+    const near = (x, y, z) => Math.hypot(x - cx, z - cz) < 1.8 && Math.abs(y - y0) < 1.5;
+    const locked = typeof d.locked === 'function' ? d.locked() : d.locked;
+    let want = (!locked && near(P.pos.x, P.pos.y, P.pos.z)) || (mech && near(mech.pos.x, RF, mech.pos.z));
+    if (d.when && !d.when()) want = false;
+    // never close on someone standing in the doorway
+    if (overlaps(P.pos.x, P.pos.y, P.pos.z, {on: true, min: d.bmin, max: d.bmax})) want = true;
+    const target = want ? 1 : 0;
+    d.t += Math.sign(target - d.t) * Math.min(Math.abs(target - d.t), dt * 2.4);
+    d.mesh.position.x = d.base + smooth(d.t) * d.slide;
+    d.c.on = d.t < 0.6;
+  }
+}
+
+// ---------- the story state: one morning ----------
+const S = {wallet: 600, hatchOpen: false, hatchT: 0, slot: 'burnt', order: null, belt: null, plat: 'up', scrap: 'locked', scrapT: 0, hacked: false, way: null, clock: 0, idle: 0, flight: null, view: 'in', seenShip: false, ended: false};
+const fixed = () => S.slot === 'fresh' || S.slot === 'scrap';
+let held = null, slotMesh = null, mech = null;
+function setNote(text) { $('#note').textContent = text; }
+
+// ========== THE LEVEL ==========
+// x runs east, z runs north (out of the flat's window), y up. Our tower's north face is z = 5.25.
+
+// ---------- the flat: 3.6 × 4.8 m, ceiling 2.6 m ----------
+addBox(-0.2, -0.2, 0, 3.8, 0, 5.2, M.floor, {kit: FLOORP});
+addBox(-0.2, 2.6, 0.2, 3.8, 2.8, 5.2, M.wall);
+addBox(-0.2, 0, 0.2, 0, 2.6, 5.2, M.wall);
+addBox(3.6, 0, 0.2, 3.8, 2.6, 5.2, M.wall);
+const WIN = {x0: 0.4, x1: 3.2, y0: 0.7, y1: 2.3};
+addBox(-0.2, 0, 5.0, 3.8, WIN.y0, 5.2, M.wall);
+addBox(-0.2, WIN.y1, 5.0, 3.8, 2.6, 5.2, M.wall);
+addBox(-0.2, WIN.y0, 5.0, WIN.x0, WIN.y1, 5.2, M.wall);
+addBox(WIN.x1, WIN.y0, 5.0, 3.8, WIN.y1, 5.2, M.wall);
+deco(1.76, WIN.y0, 5.02, 1.84, WIN.y1, 5.18, M.frame);
+glassPane(WIN.x0, WIN.y0, 5.08, WIN.x1, WIN.y1, 5.12);
+// the wall between the flat and the corridor, with our door
+addBox(-1.2, 0, 0, 0.3, 2.8, 0.2, M.wall);
+addBox(1.2, 0, 0, 12, 2.8, 0.2, M.wall);
+addBox(0.3, 2.1, 0, 1.2, 2.8, 0.2, M.wall);
+addDoor(0.3, 0, 0.05, 1.2, 2.1, 0.15, 0.9, {name: 'Дверь квартиры', code: 'D-90 · кв. 1207', facts: [['Проём', '0,9 × 2,1 м'], ['Открывается', 'сама, когда вы рядом']]});
+// the minimum for living
+addBox(2.4, 0, 0.2, 3.6, 2.3, 1.4, M.prop, {kit: {name: 'Санблок', code: 'HB-1 v1', facts: [['Внутри', 'душ, туалет, умывальник'], ['Размер', '1,2 × 1,2 м']]}});
+deco(2.36, 0.05, 0.35, 2.4, 2.0, 1.25, M.door);
+addBox(3.05, 0, 2.5, 3.6, 2.1, 3.7, M.prop, {kit: {name: 'Шкафчик', code: 'LK-1 v1', facts: [['Внутри', 'скафандр и инструменты'], ['Зачем', 'снаряжение задаёт роль']], hint: () => 'E — открыть', use: () => toast('В шкафчике рабочий скафандр и набор инструментов. Что вы возьмёте, то и определит, кем вы будете в мире.')}});
+addBox(2.3, 0.68, 4.45, 3.6, 0.75, 5.0, M.prop, {kit: {name: 'Откидной стол', code: 'DT-1 v1', facts: [['Столешница', '1,3 × 0,55 м'], ['Высота', '0,75 м']]}});
+addBox(0, 0, 2.7, 0.95, 0.5, 4.85, M.prop, {kit: {name: 'Кровать', code: 'BD-1 v1', facts: [['Размер', '0,95 × 2,15 м'], ['Зачем', 'здесь вы входите в игру и выходите из неё']], hint: () => 'E — лечь', use: () => toast('Здесь персонаж спит, пока вас нет в игре. Каждое утро начинается отсюда.')}});
+deco(0.1, 0.5, 4.3, 0.85, 0.62, 4.78, M.accent);
+lamp(0.8, 1.6, 2.6, 1.8, 2.6);
+lamp(0.8, 3.6, 2.6, 3.8, 2.6);
+
+// ---------- the corridor of our floor ----------
+addBox(-1.2, -0.2, -2.2, 12, 0, 0, M.floor, {kit: FLOORP});
+addBox(-1.2, 2.8, -2.2, 12, 3.0, 0.2, M.wall);
+addBox(-1.2, 0, -2.2, -1.0, 2.8, 0.2, M.wall);
+addBox(11.8, 0, -2.0, 12.0, 2.8, 0.2, M.wall);
+addBox(-1.2, 0, -2.2, 10.0, 2.8, -2.0, M.wall);
+addBox(11.2, 0, -2.2, 12.0, 2.8, -2.0, M.wall);
+addBox(10.0, 2.2, -2.2, 11.2, 2.8, -2.0, M.wall);
+for (const [x, z0, z1, n] of [[4.2, -0.03, 0, 1209], [7.4, -0.03, 0, 1211], [2.0, -2.0, -1.97, 1208], [5.8, -2.0, -1.97, 1210]]) {
+  deco(x, 0, z0, x + 0.9, 2.1, z1, M.door, {kit: {name: 'Дверь соседей', code: 'D-90 · кв. ' + n, facts: [['Доступ', 'заперто: чужая квартира']]}});
+  label(String(n), x + 0.45, 2.4, z0 < -1 ? -1.94 : -0.06, 0.15);
+}
+label('1207', 0.75, 2.4, -0.06, 0.15);
+lamp(0, -1.2, 11, -0.8, 2.8);
+label('Лифт · ремонтный цех, −40 м', 10.6, 2.5, -1.94, 0.15);
+
+// ---------- the lift: a glass cabin on the east face, 40 m down to the repair floor ----------
+const cabin = makeMover(0, [9.4, 11.8, -4.6, -2.2]);
+const LIFTP = {name: 'Пульт лифта', code: 'LF-2', facts: [['Ход', '40 м, два этажа'], ['Кабина', '2,4 × 2,4 м, стекло на восток']],
+  hint: () => cabin.moving ? 'Едем…' : (cabin.at > RF / 2 ? 'E — вниз, ремонтный цех (−40 м)' : 'E — вверх, жилой этаж'), use: () => rideCabin()};
+{
+  const f = addBox(9.4, -0.2, -4.6, 11.8, 0, -2.2, M.floor, {kit: {name: 'Кабина лифта', code: 'LF-2', facts: [['Пол', '2,4 × 2,4 м']]}});
+  mount(cabin, f, f.userData.collider);
+  mount(cabin, deco(9.4, 2.6, -4.6, 11.8, 2.75, -2.2, M.wall));
+  mount(cabin, lamp(10.0, -3.6, 11.2, -3.2, 2.6));
+  const panel = addBox(9.4, 1.0, -3.7, 9.52, 1.5, -3.1, M.accent, {kit: LIFTP});
+  mount(cabin, panel, panel.userData.collider);
+}
+addBox(9.2, -40.3, -2.2, 12.0, 0, -2.0, M.wall);
+addBox(9.2, 2.8, -2.2, 12.0, 3.2, -2.0, M.wall);
+addBox(9.2, -40.3, -4.8, 10.0, 3.2, -4.6, M.wall);
+addBox(11.2, -40.3, -4.8, 12.0, 3.2, -4.6, M.wall);
+addBox(10.0, RF + 2.2, -4.8, 11.2, 3.2, -4.6, M.wall);
+addBox(9.2, -40.3, -4.8, 9.4, 3.2, -2.0, M.wall);
+addBox(9.2, 3.0, -4.8, 12.0, 3.2, -2.0, M.wall);
+addBox(9.2, -40.5, -4.8, 12.0, -40.3, -2.0, M.wall);
+glassPane(11.85, -40.3, -4.6, 11.95, 3.0, -2.2);
+for (let y = -38; y < 3; y += 2) deco(11.82, y, -4.6, 11.98, y + 0.06, -2.2, M.frame, {shadow: false});
+for (let y = -30; y < 0; y += 10) label(`${y} м`, 9.45, y + 1.7, -3.4, 0.3);
+const cabinAt = y => () => !cabin.moving && Math.abs(cabin.at - y) < 0.01;
+const LDOOR = {name: 'Дверь лифта', code: 'LD-120 v1', facts: [['Проём', '1,2 × 2,2 м'], ['Открывается', 'когда кабина на этаже']]};
+addDoor(10.0, 0, -2.15, 11.2, 2.2, -2.05, -1.2, LDOOR, {when: cabinAt(0)});
+addDoor(10.0, RF, -4.75, 11.2, RF + 2.2, -4.65, -1.2, LDOOR, {when: cabinAt(RF)});
+deco(9.5, 1.1, -1.99, 9.7, 1.3, -1.95, M.accent, {kit: {name: 'Вызов лифта', code: 'жилой этаж', facts: [], hint: () => 'E — вызвать лифт', use: () => callCabin(0)}});
+deco(11.3, RF + 1.1, -4.85, 11.48, RF + 1.3, -4.81, M.accent, {kit: {name: 'Вызов лифта', code: 'ремонтный этаж', facts: [], hint: () => 'E — вызвать лифт', use: () => callCabin(RF)}});
+
+// ---------- the repair floor: a short passage, then the glass corridor, 50 m ----------
+addBox(9.5, RF - 0.3, -10, 11.7, RF, -4.8, M.floor, {kit: FLOORP});
+addBox(9.5, RF + 2.8, -10, 11.7, RF + 3.0, -4.8, M.wall);
+addBox(9.5, RF, -10, 9.7, RF + 2.8, -4.8, M.wall);
+addBox(11.5, RF, -10, 11.7, RF + 2.8, -4.8, M.wall);
+lamp(10.4, -9, 10.8, -5.6, RF + 2.8);
+addBox(-38.2, RF - 0.3, -14.1, 12.0, RF, -9.9, M.floor, {kit: FLOORP});
+addBox(-38.2, RF + 3.2, -14.1, 12.0, RF + 3.4, -9.9, M.wall);
+addBox(11.8, RF, -14.1, 12.0, RF + 3.2, -9.9, M.wall);
+addBox(-38.0, RF, -10.0, -36.15, RF + 3.2, -9.9, M.wall);
+addBox(-38.0, RF, -14.1, -36.15, RF + 3.2, -14.0, M.wall);
+addBox(9.15, RF, -10.0, 9.7, RF + 3.2, -9.9, M.wall);
+addBox(11.5, RF, -10.0, 11.8, RF + 3.2, -9.9, M.wall);
+addBox(9.7, RF + 2.8, -10.0, 11.5, RF + 3.2, -9.9, M.wall);
+addBox(9.15, RF, -14.1, 11.8, RF + 3.2, -14.0, M.wall);
+for (let x = -35; x < 10; x += 5) lamp(x - 1.2, -12.1, x + 1.2, -11.9, RF + 3.2);
+// the west end: a window into the city conveyor
+addBox(-38.2, RF, -14.1, -38.0, RF + 0.6, -9.9, M.wall);
+addBox(-38.2, RF + 2.8, -14.1, -38.0, RF + 3.2, -9.9, M.wall);
+addBox(-38.2, RF + 0.6, -14.1, -38.0, RF + 2.8, -13.4, M.wall);
+addBox(-38.2, RF + 0.6, -10.6, -38.0, RF + 2.8, -9.9, M.wall);
+glassPane(-38.12, RF + 0.6, -13.4, -38.08, RF + 2.8, -10.6);
+label('Конвейер города', -37.9, RF + 3.0, -12, 0.2);
+
+// Booths: 15 × 6 m, three on each side. Partitions on these x.
+const BH = 7;
+const PARTS = [-36, -21, -6, 9];
+for (const side of [1, -1]) {
+  const z0 = side > 0 ? -9.9 : -19.9, z1 = side > 0 ? -4.1 : -14.1;
+  for (const p of PARTS) addBox(p - 0.15, RF, z0, p + 0.15, RF + BH, z1, M.wall);
+  addBox(-36.15, RF + BH, side > 0 ? -10.0 : -20.1, 9.15, RF + BH + 0.2, side > 0 ? -3.9 : -14.0, M.wall);
+  if (side > 0) addBox(-36.15, RF, -4.1, 9.15, RF + BH, -3.9, M.wall);
+  else addBox(-36.15, RF, -20.1, 9.15, RF + BH, -19.9, M.wall);
+  const zg = side > 0 ? -10.0 : -14.1;
+  addBox(-36.15, RF + 3.2, zg, 9.15, RF + BH, zg + 0.1, M.wall);
+  for (const p of PARTS.slice(0, 3)) lamp(p + 3, (z0 + z1) / 2 - 0.15, p + 12, (z0 + z1) / 2 + 0.15, RF + BH);
+}
+for (const [x0, x1] of [[-36, -21], [-6, 9]]) addBox(x0 + 0.15, RF - 0.3, -9.9, x1 - 0.15, RF, -4.1, M.floor, {kit: FLOORP});
+for (const [x0, x1] of [[-36, -21], [-21, -6], [-6, 9]]) addBox(x0 + 0.15, RF - 0.3, -19.9, x1 - 0.15, RF, -14.1, M.floor, {kit: FLOORP});
+// The glass front of a booth, with a sliding glass door at its east end.
+function boothFront(x0, x1, side, sign, door) {
+  const zg0 = side > 0 ? -10.0 : -14.1, zg1 = zg0 + 0.1;
+  const d0 = x1 - 2.75, d1 = x1 - 1.35;
+  for (const [a, b] of [[x0 + 0.15, d0], [d1, x1 - 0.15]]) {
+    glassPane(a, RF, zg0 + 0.03, b, RF + 3.2, zg1 - 0.03);
+    const n = Math.max(1, Math.round((b - a) / 2.5));
+    for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; deco(x - 0.04, RF, zg0, x + 0.04, RF + 3.2, zg1, M.frame); }
+  }
+  glassPane(d0, RF + 2.3, zg0 + 0.03, d1, RF + 3.2, zg1 - 0.03);
+  deco(d0, RF + 2.26, zg0, d1, RF + 2.34, zg1, M.frame);
+  label(sign, (x0 + x1) / 2, RF + 2.75, side > 0 ? zg0 - 0.06 : zg1 + 0.06, 0.2);
+  return addDoor(d0, RF, zg0 + 0.02, d1, RF + 2.3, zg1 - 0.02, -1.4, door.data, {...door, mat: M.glassDoor});
+}
+const shut = code => ({data: {name: 'Дверь бокса ' + code, code: 'чужой бокс', facts: [['Доступ', 'заперто']], hint: () => 'Чужой бокс: заперто'}, locked: true});
+
+// Static people: a capsule of 1.8 m with a visor that shows where they look.
+function npc(x, z, yaw, data, solid = true) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.36, 6, 16), M.npc);
+  body.position.y = 0.9;
+  body.castShadow = true;
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 0.1), M.dark);
+  visor.position.set(0, 1.6, -0.19);
+  g.add(body, visor);
+  g.position.set(x, RF, z);
+  g.rotation.y = yaw;
+  scene.add(g);
+  thing(body, data);
+  thing(visor, data);
+  if (solid) colliders.push({min: new THREE.Vector3(x - 0.25, RF, z - 0.25), max: new THREE.Vector3(x + 0.25, RF + 1.8, z + 0.25), on: true});
+  return g;
+}
+const STATIC = 'Статичный NPC: стоит на месте и занят своим делом.';
+const N = (name, code, job) => ({name, code: 'NPC · ' + code, facts: [['Занят', job]], src: STATIC});
+
+// A small ship, 8 × 3 m, nose to the east. Optional service bay with a hatch on the south side.
+function buildShip(x, y, z, data, opt = {}) {
+  const g = new THREE.Group();
+  g.rotation.order = 'YZX';
+  g.position.set(x, y, z);
+  if (opt.flip) g.rotation.y = Math.PI;
+  scene.add(g);
+  const part = (x0, y0, z0, x1, y1, z1, mat, edges = true) => {
+    const m = new THREE.Mesh(metricBox(x1 - x0, y1 - y0, z1 - z0), mat);
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.castShadow = !mat.transparent;
+    m.receiveShadow = true;
+    if (edges) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), M.edge));
+    g.add(m);
+    thing(m, data);
+    return m;
+  };
+  part(-4, 0.6, -1.5, 3, 2.6, 1.5, M.hull);
+  part(3, 0.9, -1.1, 4, 2.2, 1.1, M.hull);
+  part(1.6, 2.6, -0.8, 3.4, 3.2, 0.8, M.glass, false);
+  part(1.5, 2.6, -0.85, 1.6, 3.25, 0.85, M.frame);
+  part(-3, 1.95, 1.5, -0.6, 2.05, 2.1, M.hull);
+  part(-3, 1.95, -2.1, -0.6, 2.05, -1.5, M.hull);
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 1.0, 16), M.frame);
+    e.rotation.z = Math.PI / 2;
+    e.position.set(-4.45, 1.5, s * 0.85);
+    e.castShadow = true;
+    g.add(e);
+    thing(e, data);
+  }
+  for (const [sx, sz] of [[-2.8, -1.1], [-2.8, 1.1], [2.4, -1.1], [2.4, 1.1]]) part(sx - 0.1, 0, sz - 0.1, sx + 0.1, 0.6, sz + 0.1, M.frame, false);
+  const ext = opt.flip ? [x - 4, x + 4.95] : [x - 4.95, x + 4];
+  const cols = [{min: new THREE.Vector3(ext[0], y, z - 1.5), max: new THREE.Vector3(ext[1], y + 2.6, z + 1.5), on: true}];
+  let hatch = null;
+  if (opt.bay) {
+    part(0.1, 0.9, -1.9, 1.3, 0.95, -1.5, M.accent);
+    part(0.1, 1.85, -1.9, 1.3, 1.9, -1.5, M.accent);
+    part(0.1, 0.95, -1.9, 0.15, 1.85, -1.5, M.accent);
+    part(1.25, 0.95, -1.9, 1.3, 1.85, -1.5, M.accent);
+    part(0.15, 0.95, -1.55, 1.25, 1.85, -1.5, M.dark, false);
+    hatch = part(0.1, 0.9, -1.96, 1.3, 1.9, -1.9, M.door);
+    cols.push({min: new THREE.Vector3(x + 0.1, y + 0.9, z - 1.96), max: new THREE.Vector3(x + 1.3, y + 1.9, z - 1.5), on: true});
+  }
+  colliders.push(...cols);
+  return {g, cols, hatch};
+}
+
+// ---------- Б-12: our booth. Its floor is a lift down to the hangar ----------
+const SHIP = {x: -13.5, z: -7.0};
+const SLOT = new THREE.Vector3(0.7, 1.4, -1.72);  // the power module, in the ship's own frame
+const plat = makeMover(RF, [-20.85, -6.15, -9.9, -4.1]);
+{
+  const f = addBox(-20.85, RF - 0.3, -9.9, -6.15, RF, -4.1, M.floor, {kit: {name: 'Пол бокса Б-12', code: 'LP-15 v1', facts: [['Размер', '14,7 × 5,8 м'], ['Ход вниз', '30 м, в ангар']]}});
+  mount(plat, f, f.userData.collider);
+}
+const SHIP_DATA = {name: 'Малый корабль', code: 'S-8 v1 · ваш', ship: true,
+  facts: () => [['Размер', '8 × 3 м, высота 3,2 м'], ['Силовой модуль', S.slot ? MODS[S.slot].code : 'пусто'], ['Состояние', fixed() ? 'исправен' : 'нет питания']],
+  hint: () => shipHint(), use: () => shipUse(), act: () => shipAct()};
+const ship = buildShip(SHIP.x, RF, SHIP.z, SHIP_DATA, {bay: true});
+mount(plat, ship.g);
+for (const c of ship.cols) mount(plat, null, c);
+const TERM = {name: 'Терминал бокса', code: 'TB-12',
+  facts: () => [['На счету', nf(S.wallet) + ' кр'], ['Модуль PM-3 v2', '320 кр, конвейером'], ['Механик из Б-16', '450 кр, с модулем']],
+  hint: () => termHint(), use: () => termUse(), act: () => termAct()};
+{
+  const t = addBox(-6.85, RF, -9.5, -6.2, RF + 1.05, -8.7, M.prop, {kit: TERM});
+  mount(plat, t, t.userData.collider);
+  mount(plat, deco(-6.9, RF + 1.05, -9.45, -6.85, RF + 1.5, -8.75, M.screen, {kit: TERM, edges: false, shadow: false}));
+}
+const PORT = {name: 'Приёмный порт', code: 'конвейер · Б-12', facts: [['Привозит', 'заказанные детали'], ['Принимает', 'старые модули в возврат']],
+  hint: () => held && held.userData.kind === 'burnt' ? 'E — сдать сгоревший модуль в возврат (+40 кр)' : '', use: () => returnBurnt()};
+deco(-19.8, RF + 0.8, -4.13, -18.4, RF + 1.6, -4.09, M.dark, {kit: PORT, edges: false});
+addBox(-19.7, RF + 0.55, -5.5, -18.5, RF + 0.8, -4.1, M.frame, {kit: PORT});
+label('Приёмный порт', -19.1, RF + 1.9, -4.25, 0.16);
+boothFront(-21, -6, 1, 'Б-12 · ваш бокс', {data: {name: 'Дверь бокса Б-12', code: 'ваш бокс', facts: [['Доступ', 'открыт для вас']]}, when: () => S.plat === 'up'});
+
+// ---------- Б-11: a module swap under a bridge crane ----------
+buildShip(1.5, RF, -7.0, {name: 'Малый корабль', code: 'S-8 v1 · чужой', facts: [['Работа', 'меняют силовой модуль']]});
+const CRANE = {name: 'Кран-балка', code: 'CR-2 v1', facts: [['Грузоподъёмность', '2 т'], ['Пролёт', '5,8 м']]};
+deco(-0.8, RF + 6.0, -9.85, -0.2, RF + 6.35, -4.15, M.frame, {kit: CRANE});
+deco(-0.9, RF + 5.6, -7.4, -0.1, RF + 6.0, -6.6, M.accent, {kit: CRANE});
+const hook = new THREE.Group();
+{
+  const load = new THREE.Mesh(metricBox(1.2, 0.9, 1.0), M.prop);
+  load.castShadow = true;
+  load.add(new THREE.LineSegments(new THREE.EdgesGeometry(load.geometry), M.edge));
+  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.05, 6, 0.05), M.frame);
+  cable.position.y = 3.45;
+  hook.add(load, cable);
+  hook.position.set(-0.5, RF + 4, -7.0);
+  scene.add(hook);
+  thing(load, {name: 'Силовой модуль', code: 'PM-5 v2 · на крюке', facts: [['Масса', '410 кг']]});
+}
+npc(-1.6, -9.2, Math.PI, N('Техник', 'Б-11', 'принимает модуль с крана'));
+npc(3.2, -9.3, Math.PI + 0.5, N('Техник', 'Б-11', 'держит люк'));
+boothFront(-6, 9, 1, 'Б-11 · замена модуля', shut('Б-11'));
+
+// ---------- Б-13: a machine prints a part ----------
+const PRINTER = {name: 'Станок-печатник', code: 'MP-3 v1', facts: [['Печатает', 'кронштейн корпуса'], ['Размер станка', 'по сложности детали']]};
+for (const [px, pz] of [[-29.7, -8.2], [-27.3, -8.2], [-29.7, -5.8], [-27.3, -5.8]]) addBox(px - 0.06, RF, pz - 0.06, px + 0.06, RF + 2.4, pz + 0.06, M.frame, {kit: PRINTER});
+for (const pz of [-8.2, -5.8]) deco(-29.76, RF + 2.3, pz - 0.06, -27.24, RF + 2.4, pz + 0.06, M.frame, {kit: PRINTER});
+addBox(-29.4, RF, -7.9, -27.6, RF + 0.7, -6.1, M.prop, {kit: PRINTER});
+const gantry = deco(-29.7, RF + 2.0, -7.06, -27.3, RF + 2.1, -6.94, M.frame);
+const head = deco(-28.65, RF + 1.6, -7.15, -28.35, RF + 2.0, -6.85, M.accent);
+const printed = deco(-28.8, RF + 0.7, -7.3, -28.2, RF + 1.3, -6.7, M.hull, {kit: {name: 'Кронштейн', code: 'печатается', facts: [['Материал', 'сплав, порошок']]}});
+addBox(-34.5, RF, -4.6, -31.5, RF + 2.0, -4.1, M.prop, {kit: {name: 'Стеллаж', code: 'SH-3 v1', facts: [['На полках', 'готовые детали']]}});
+for (let i = 0; i < 5; i++) deco(-34.3 + i * 0.6, RF + 2.0, -4.5, -33.9 + i * 0.6, RF + 2.2 + (i % 3) * 0.1, -4.2, i % 2 ? M.hull : M.frame);
+npc(-25.6, -8.6, Math.PI / 2, N('Оператор', 'Б-13', 'следит за печатью'));
+boothFront(-36, -21, 1, 'Б-13 · печать детали', shut('Б-13'));
+
+// ---------- Б-14: a module opened on the bench ----------
+addBox(-1, RF, -18.6, 4, RF + 0.9, -17.6, M.prop, {kit: {name: 'Верстак', code: 'WB-5 v1', facts: [['Столешница', '5 × 1 м'], ['Высота', '0,9 м']]}});
+const OPENED = {name: 'Силовой модуль', code: 'PM-3 v1 · вскрыт', facts: [['Уровень', 'обслуживание в мастерской'], ['Части', 'разложены по порядку']]};
+deco(-0.6, RF + 0.9, -18.45, 0.6, RF + 1.4, -17.75, M.hull, {kit: OPENED});
+deco(-0.6, RF + 1.4, -18.55, 0.6, RF + 2.1, -18.5, M.hull, {kit: OPENED});
+[[0.4, 0.25], [0.3, 0.4], [0.5, 0.15], [0.25, 0.3]].forEach(([w, h], i) => deco(1.1 + i * 0.75, RF + 0.9, -18.3, 1.1 + i * 0.75 + w, RF + 0.9 + h, -18.3 + w, i % 2 ? M.frame : M.accent, {kit: OPENED}));
+npc(1.5, -16.5, 0, N('Техник', 'Б-14', 'разбирает модуль'));
+boothFront(-6, 9, -1, 'Б-14 · модуль на верстаке', shut('Б-14'));
+
+// ---------- Б-15: empty, with scrap that nobody owns ----------
+const SCRAP = {name: 'Лом', code: 'без хозяина', facts: [['Внутри', 'обломки корпусов, кабель, старые модули']]};
+addBox(-15.6, RF, -18.6, -13.4, RF + 0.15, -16.4, M.frame, {kit: SCRAP});
+{
+  const r = rng(7);
+  for (let i = 0; i < 14; i++) {
+    const w = 0.2 + r() * 0.5, h = 0.15 + r() * 0.55, x = -15.4 + r() * 1.6, z = -18.4 + r() * 1.3;
+    deco(x, RF + 0.15, z, x + w, RF + 0.15 + h, z + w * (0.6 + r()), i % 4 ? M.frame : M.hull, {kit: SCRAP});
+  }
+}
+const SCRAP_DOOR = {name: 'Дверь бокса Б-15', code: 'бокс свободен',
+  facts: () => [['Внутри', 'лом без хозяина'], ['Доступ', S.scrap === 'open' ? 'открыт' : 'заперто']],
+  hint: () => scrapHint(), use: () => askPermission(), act: () => hackLock()};
+boothFront(-21, -6, -1, 'Б-15 · свободен, лом', {data: SCRAP_DOOR, locked: () => S.scrap !== 'open'});
+
+// ---------- Б-16: the mechanic and his speeder ----------
+addBox(-31.9, RF + 0.55, -17.8, -29.1, RF + 1.1, -16.6, M.hull, {kit: {name: 'Спидер', code: 'SP-2 v1 · на ремонте', facts: [['Размер', '2,8 × 1,2 м']]}});
+deco(-30.9, RF + 1.1, -17.5, -30.1, RF + 1.4, -16.9, M.accent);
+for (const sx of [-31.5, -29.5]) addBox(sx - 0.15, RF, -17.4, sx + 0.15, RF + 0.55, -17.0, M.frame, {noPick: true});
+addBox(-34.5, RF + 1.0, -19.9, -27.5, RF + 2.6, -19.8, M.frame, {kit: {name: 'Стена инструментов', code: 'TW-7', facts: [['Уровень', 'полевой и мастерской']]}});
+const MECH_HOME = {x: -27.6, z: -16.4, yaw: Math.PI / 2};
+const MECH_DATA = {name: 'Механик', code: 'NPC · Б-16',
+  facts: () => [['Работа', '450 кр, с модулем'], ['Сейчас', mech ? (mech.phase === 'work' ? 'чинит ваш корабль' : 'идёт') : 'чинит спидер']],
+  src: 'Статичный NPC: стоит у спидера, пока его не позовут через терминал.'};
+const mechMan = npc(MECH_HOME.x, MECH_HOME.z, MECH_HOME.yaw, MECH_DATA, false);
+boothFront(-36, -21, -1, 'Б-16 · механик', shut('Б-16'));
+
+// ---------- the city conveyor: a shaft with platforms going up and down ----------
+const CS = {x0: -46, x1: -38.2, z0: -18, z1: -6, y0: -88, y1: -14};
+deco(CS.x0 - 0.2, CS.y0, CS.z0 - 0.2, CS.x0, CS.y1, CS.z1 + 0.2, M.wall);
+deco(CS.x0, CS.y0, CS.z1, CS.x1, CS.y1, CS.z1 + 0.2, M.wall);
+deco(CS.x0, CS.y0, CS.z0 - 0.2, CS.x1, CS.y1, CS.z0, M.wall);
+deco(CS.x0, CS.y0 - 0.2, CS.z0, CS.x1, CS.y0, CS.z1, M.wall);
+deco(CS.x0, CS.y1, CS.z0, CS.x1, CS.y1 + 0.2, CS.z1, M.wall);
+deco(-38.2, CS.y0, CS.z0, -38.0, CS.y1, -14.1, M.wall);
+deco(-38.2, CS.y0, -9.9, -38.0, CS.y1, CS.z1, M.wall);
+deco(-38.2, CS.y0, -14.1, -38.0, RF - 0.3, -9.9, M.wall);
+deco(-38.2, RF + 3.4, -14.1, -38.0, CS.y1, -9.9, M.wall);
+deco(CS.x0 + 0.01, CS.y0 + 2, -12.2, CS.x0 + 0.05, CS.y1 - 2, -11.8, M.light, {edges: false, shadow: false});
+for (let y = CS.y0 + 6; y < CS.y1; y += 8) for (const z of [CS.z0 + 0.02, CS.z1 - 0.06]) deco(CS.x0 + 0.5, y, z, CS.x1 - 0.5, y + 0.06, z + 0.04, M.light, {edges: false, shadow: false});
+const lanes = [];
+{
+  const r = rng(11), tones = [M.prop, M.accent, M.hull, M.frame];
+  for (const [z, up] of [[-13.6, true], [-10.4, false]]) for (let i = 0; i < 10; i++) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(metricBox(3, 0.25, 3), M.frame);
+    const s = 1 + r() * 1.3;
+    const crate = new THREE.Mesh(metricBox(s, s * (0.6 + r() * 0.5), s), tones[i % 4]);
+    crate.position.y = 0.125 + crate.geometry.parameters.height / 2;
+    crate.add(new THREE.LineSegments(new THREE.EdgesGeometry(crate.geometry), M.edge));
+    g.add(base, crate);
+    g.position.set(-42.1, 0, z);
+    scene.add(g);
+    thing(crate, {name: 'Груз на конвейере', code: up ? 'вверх, к станции' : 'вниз, к складам', facts: [['Ход', '2,5 м/с']]});
+    lanes.push({g, up, s: i * 7});
+  }
+}
+
+// ---------- the hangar under the booths, open to the city ----------
+const HX = [-37.5, 8], HZ = [-26, 5.2], HC = HG + 14;
+addBox(HX[0], HG - 0.3, HZ[0], HX[1], HG, HZ[1], M.floor, {kit: FLOORP});
+addBox(HX[0], HC, HZ[0], -21.15, HC + 0.2, HZ[1], M.wall);
+addBox(-5.85, HC, HZ[0], HX[1], HC + 0.2, HZ[1], M.wall);
+addBox(-21.15, HC, HZ[0], -5.85, HC + 0.2, -10.1, M.wall);
+addBox(-21.15, HC, -3.9, -5.85, HC + 0.2, HZ[1], M.wall);
+addBox(-21.15, HC, -10.1, -20.85, RF - 0.3, -3.9, M.wall);
+addBox(-6.15, HC, -10.1, -5.85, RF - 0.3, -3.9, M.wall);
+addBox(-20.85, HC, -10.1, -6.15, RF - 0.3, -9.9, M.wall);
+addBox(-20.85, HC, -4.1, -6.15, RF - 0.3, -3.9, M.wall);
+addBox(HX[0] - 0.2, HG, HZ[0] - 0.2, HX[0], HC, HZ[1], M.wall);
+addBox(HX[1], HG, HZ[0] - 0.2, HX[1] + 0.2, HC, HZ[1], M.wall);
+addBox(HX[0], HG, HZ[0] - 0.2, HX[1], HC, HZ[0], M.wall);
+addBox(HX[0], HG, HZ[1] - 0.3, HX[1], HC, HZ[1] - 0.25, M.field, {edges: false, noPick: true});
+for (let x = -33; x < 8; x += 8) lamp(x, -24, x + 0.3, 3, HC);
+for (const [x0, z0, x1, z1] of [[-21.3, -10.3, -5.7, -10.1], [-21.3, -3.9, -5.7, -3.7], [-21.3, -10.1, -21.1, -3.9], [-5.9, -10.1, -5.7, -3.9]]) deco(x0, HG, z0, x1, HG + 0.01, z1, M.accent, {edges: false});
+buildShip(-29, HG, -18, {name: 'Малый корабль', code: 'S-8 v1 · на стоянке', facts: [['Владелец', 'сосед по цеху']]});
+buildShip(1.0, HG, -18, {name: 'Малый корабль', code: 'S-8 v1 · на стоянке', facts: [['Владелец', 'сосед по цеху']]}, {flip: true});
+label('Выход в город · поле держит людей, корабли проходят', -13.5, HC - 1.2, HZ[1] - 0.6, 0.35);
+
+// ---------- our tower: one big block around all of this, open at the hangar ----------
+{
+  const T = {x0: -48, x1: 12.05, z0: -30, z1: 5.25}, f = {edges: false, shadow: false};
+  deco(T.x0, GROUND, T.z0, T.x1, HG - 0.3, T.z1, M.facade, f);
+  deco(T.x0, HC + 0.2, T.z0, T.x1, 70, T.z1, M.facade, f);
+  deco(T.x0, HG - 0.3, T.z0, HX[0] - 0.2, HC + 0.2, T.z1, M.facade, f);
+  deco(HX[1] + 0.2, HG - 0.3, T.z0, T.x1, HC + 0.2, T.z1, M.facade, f);
+  deco(HX[0] - 0.2, HG - 0.3, T.z0, HX[1] + 0.2, HC + 0.2, HZ[0] - 0.2, M.facade, f);
+}
+
+// ---------- the city: real scale, drawn cheaply ----------
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const rand = rng(42);
+const RING = {x: 800, z: 2200};
+const LIFT = {x: 3000, z: 22000, top: 16000};
+const SKY_HIGH = new THREE.Color('#7FA4BB'), PALE = new THREE.Color('#F4F6F6');
+const sky = new THREE.Mesh(new THREE.SphereGeometry(70000, 32, 16), new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false}));
+{
+  const pos = sky.geometry.attributes.position, col = [];
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) { const t = Math.max(0, pos.getY(i) / 70000); c.copy(HAZE).lerp(SKY_HIGH, Math.pow(t, 0.55)); col.push(c.r, c.g, c.b); }
+  sky.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+}
+sky.renderOrder = -1;
+scene.add(sky);
+const CELL = 200, STREET = 24;
+{
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), px = Math.round(256 * STREET / CELL);
+  g.fillStyle = '#B7BFC0'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#8F989B'; g.fillRect(0, 0, 256, px); g.fillRect(0, 0, px, 256);
+  g.fillStyle = '#DDE2E2'; g.fillRect(0, px / 2 - 1, 256, 2); g.fillRect(px / 2 - 1, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(300, 300); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(300 * CELL, 300 * CELL), new THREE.MeshLambertMaterial({map: t}));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(CELL / 2 - STREET / 2, GROUND, CELL / 2 - STREET / 2);
+  scene.add(ground);
+}
+const ARCOLOGIES = [
+  {x: 1400, z: 7600, w: 300, h: 2800}, {x: -2600, z: 5400, w: 260, h: 2400}, {x: 3000, z: 5200, w: 220, h: 1700},
+  {x: -5200, z: 9800, w: 280, h: 2200}, {x: 5400, z: 11400, w: 240, h: 1900}
+];
+// The first flight leaves the hangar to the north and climbs toward the lift:
+// towers along its line are kept below it.
+function flightCap(x, z) {
+  const ax = -13, az = 5, dx = 2513, dz = 7995;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+  if (Math.hypot(x - ax - t * dx, z - az - t * dz) > 400) return Infinity;
+  const d = Math.hypot(x, z);
+  return d < 900 ? 110 : d < 1800 ? 170 : 300;
+}
+const towers = [];
+for (let gx = -45; gx <= 45; gx++) for (let gz = -10; gz <= 70; gz++) {
+  const cx = gx * CELL, cz = gz * CELL;
+  const dist = Math.hypot(cx, cz);
+  if (dist < 260 || Math.hypot(cx - RING.x, cz - RING.z) < 300) continue;
+  if (ARCOLOGIES.some(a => Math.abs(cx - a.x) < a.w / 2 + 120 && Math.abs(cz - a.z) < a.w / 2 + 120)) continue;
+  if (cz < 0 && Math.abs(cx) < 900) continue;
+  const keep = dist < 2500 ? 0.62 : dist < 7000 ? 0.4 : 0.22;
+  if (rand() > keep) continue;
+  const n = 1 + Math.floor(rand() * 2);
+  for (let k = 0; k < n; k++) {
+    const w = 26 + rand() * 46, d = 26 + rand() * 46;
+    let h = dist < 1200 ? 50 + rand() * 170 : 70 + rand() * 380;
+    if (rand() < 0.035) h = 600 + rand() * 520;
+    const room = CELL - STREET - 8;
+    const x = cx + (rand() - 0.5) * (room - w), z = cz + (rand() - 0.5) * (room - d);
+    towers.push({x, z, w, d, h: Math.min(h, flightCap(x, z)), tone: rand()});
+  }
+}
+const CARS_SPAN = 3400;
+const cars = [];
+for (let k = -8; k <= 8; k++) for (const dir of [1, -1]) for (let n = 0; n < 10; n++) {
+  cars.push({along: 'z', at: k * CELL + CELL / 2 + dir * 4, s: rand() * CARS_SPAN, v: dir * (9 + rand() * 7)});
+  cars.push({along: 'x', at: k * CELL + CELL / 2 - dir * 4, s: rand() * CARS_SPAN, v: dir * (9 + rand() * 7)});
+}
+const carMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 1.5, 4.6), new THREE.MeshLambertMaterial({color: '#FFFFFF'}), cars.length);
+{
+  const c = new THREE.Color(), tones = ['#F2F2EE', '#C9D1D3', '#3F4A52', '#F2F2EE', '#7E8C94', '#E86A2A'];
+  cars.forEach((car, i) => carMesh.setColorAt(i, c.set(tones[i % tones.length])));
+  carMesh.instanceColor.needsUpdate = true;
+}
+scene.add(carMesh);
+const towerMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({color: '#FFFFFF'}), towers.length);
+{
+  const m = new THREE.Matrix4(), c = new THREE.Color();
+  const tones = ['#E9ECEC', '#DADFE0', '#F3F3F0', '#C9D1D3', '#9FC2C9'];
+  towers.forEach((t, i) => {
+    m.makeScale(t.w, t.h, t.d);
+    m.setPosition(t.x, GROUND + t.h / 2, t.z);
+    towerMesh.setMatrixAt(i, m);
+    towerMesh.setColorAt(i, c.set(tones[Math.floor(t.tone * tones.length)]));
+  });
+  towerMesh.instanceMatrix.needsUpdate = true;
+  towerMesh.instanceColor.needsUpdate = true;
+}
+towerMesh.userData.towers = true;
+scene.add(towerMesh);
+pickables.push(towerMesh);
+
+const LANDMARK = {
+  ring: {name: 'Посадочное кольцо', code: 'LR-1', level: 'объект', facts: [['Высота над улицей', '300 м'], ['Диаметр', '280 м']]},
+  lift: {name: 'Подъёмник к станции', code: 'SE-1', level: 'платформа', facts: [['До станции', '16 км вверх'], ['Трос', 'идёт дальше, к орбите'], ['Челноки', '8, вверх и вниз']]},
+  station: {name: 'Высотная станция', code: 'ST-16', level: 'объект', facts: [['Высота', '16 км'], ['Диаметр кольца', '6,4 км']]},
+  arcology: {name: 'Аркология', code: 'AR', level: 'объект', facts: []}
+};
+function landmark(mesh, key) { mesh.userData.landmark = LANDMARK[key]; pickables.push(mesh); scene.add(mesh); return mesh; }
+const signal = new THREE.MeshLambertMaterial({color: '#E86A2A', emissive: '#7A2E0C'});
+const white = new THREE.MeshLambertMaterial({color: '#EEF1F1'});
+ARCOLOGIES.forEach((a, i) => {
+  const data = {...LANDMARK.arcology, code: 'AR-' + (i + 1), facts: [['Высота', nf(a.h / 1000, 1) + ' км'], ['Основание', nf(a.w) + ' × ' + nf(a.w) + ' м']]};
+  for (const [w, y0, y1] of [[a.w, 0, a.h * 0.6], [a.w * 0.62, a.h * 0.6, a.h * 0.93], [a.w * 0.12, a.h * 0.93, a.h]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, y1 - y0, w), white);
+    m.position.set(a.x, GROUND + (y0 + y1) / 2, a.z);
+    m.userData.landmark = data;
+    pickables.push(m);
+    scene.add(m);
+  }
+});
+{
+  const pylon = landmark(new THREE.Mesh(new THREE.CylinderGeometry(14, 18, 300, 16), white), 'ring');
+  pylon.position.set(RING.x, GROUND + 150, RING.z);
+  const ring = landmark(new THREE.Mesh(new THREE.TorusGeometry(140, 9, 12, 64), white), 'ring');
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(RING.x, GROUND + 300, RING.z);
+  for (let a = 0; a < 8; a++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 10), signal);
+    b.position.set(RING.x + 140 * Math.cos(a * Math.PI / 4), GROUND + 305, RING.z + 140 * Math.sin(a * Math.PI / 4));
+    scene.add(b);
+  }
+}
+function airTint(geo, y0) {
+  const pos = geo.attributes.position, col = [], c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const h = pos.getY(i) + y0 - GROUND;
+    c.copy(HAZE).lerp(PALE, Math.min(1, Math.max(0, (h - 400) / 5000)));
+    if (h > LIFT.top) c.lerp(SKY_HIGH, Math.min(0.85, (h - LIFT.top) / 40000));
+    col.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+const liftMat = new THREE.MeshLambertMaterial({vertexColors: true, fog: false});
+const stationMat = new THREE.MeshLambertMaterial({color: PALE.clone().lerp(SKY_HIGH, 0.12), emissive: '#56636D', fog: false});
+const LIFT_R = [110, 45];
+const liftRadius = h => LIFT_R[0] + (LIFT_R[1] - LIFT_R[0]) * h / (LIFT.top - GROUND);
+{
+  const span = LIFT.top - GROUND, y0 = GROUND + span / 2;
+  const lift = landmark(new THREE.Mesh(airTint(new THREE.CylinderGeometry(LIFT_R[1], LIFT_R[0], span, 16, 24), y0), liftMat), 'lift');
+  lift.position.set(LIFT.x, y0, LIFT.z);
+  const y1 = LIFT.top + 22000;
+  const upper = landmark(new THREE.Mesh(airTint(new THREE.CylinderGeometry(15, LIFT_R[1], 44000, 12, 16), y1), liftMat), 'lift');
+  upper.position.set(LIFT.x, y1, LIFT.z);
+  const ST_R = 3200;
+  const st = landmark(new THREE.Mesh(new THREE.TorusGeometry(ST_R, 260, 16, 200), stationMat), 'station');
+  st.rotation.x = Math.PI / 2;
+  st.position.set(LIFT.x, LIFT.top, LIFT.z);
+  const hub = landmark(new THREE.Mesh(new THREE.SphereGeometry(520, 24, 12), stationMat), 'station');
+  hub.position.set(LIFT.x, LIFT.top, LIFT.z);
+  for (let a = 0; a < 6; a++) {
+    const spoke = landmark(new THREE.Mesh(new THREE.CylinderGeometry(70, 70, ST_R, 8), stationMat), 'station');
+    spoke.rotation.z = Math.PI / 2;
+    spoke.rotation.y = a * Math.PI / 3;
+    spoke.position.set(LIFT.x + ST_R / 2 * Math.cos(a * Math.PI / 3), LIFT.top, LIFT.z - ST_R / 2 * Math.sin(a * Math.PI / 3));
+  }
+}
+const shuttles = new THREE.InstancedMesh(new THREE.BoxGeometry(90, 140, 90), new THREE.MeshLambertMaterial({color: '#F5F5F2', emissive: '#8A3A12', fog: false}), 8);
+scene.add(shuttles);
+const traffic = [];
+for (let i = 0; i < 90; i++) traffic.push({cx: (rand() - 0.5) * 9000, cz: 600 + rand() * 7000, r: 300 + rand() * 2600, y: GROUND + 60 + rand() * 420, v: (25 + rand() * 60) * (rand() < 0.5 ? -1 : 1), p: rand() * Math.PI * 2});
+const craft = new THREE.InstancedMesh(new THREE.BoxGeometry(9, 4, 18), new THREE.MeshLambertMaterial({color: '#FFFFFF', emissive: '#203A44'}), traffic.length);
+{ const c = new THREE.Color(); traffic.forEach((t, i) => craft.setColorAt(i, c.set(i % 3 ? '#F2F2EE' : '#E86A2A'))); craft.instanceColor.needsUpdate = true; }
+scene.add(craft);
+const tmp = new THREE.Object3D();
+function animateWorld(time) {
+  traffic.forEach((t, i) => {
+    const a = t.p + (t.v / t.r) * time;
+    tmp.position.set(t.cx + t.r * Math.cos(a), t.y, t.cz + t.r * Math.sin(a));
+    tmp.rotation.set(0, -a + (t.v > 0 ? 0 : Math.PI), 0);
+    tmp.scale.setScalar(1);
+    tmp.updateMatrix();
+    craft.setMatrixAt(i, tmp.matrix);
+  });
+  craft.instanceMatrix.needsUpdate = true;
+  for (let i = 0; i < 8; i++) {
+    const span = LIFT.top - GROUND, up = i % 2 === 0;
+    let f = ((time * 0.012 + i / 8) % 1 + 1) % 1;
+    if (!up) f = 1 - f;
+    const side = liftRadius(f * span) + 60;
+    tmp.position.set(LIFT.x + (up ? side : -side), GROUND + f * span, LIFT.z);
+    tmp.rotation.set(0, 0, 0);
+    tmp.updateMatrix();
+    shuttles.setMatrixAt(i, tmp.matrix);
+  }
+  shuttles.instanceMatrix.needsUpdate = true;
+  cars.forEach((car, i) => {
+    const s = ((car.s + car.v * time) % CARS_SPAN + CARS_SPAN) % CARS_SPAN - CARS_SPAN / 2;
+    if (car.along === 'z') { tmp.position.set(car.at, GROUND + 0.75, s); tmp.rotation.set(0, 0, 0); }
+    else { tmp.position.set(s, GROUND + 0.75, car.at); tmp.rotation.set(0, Math.PI / 2, 0); }
+    tmp.updateMatrix();
+    carMesh.setMatrixAt(i, tmp.matrix);
+  });
+  carMesh.instanceMatrix.needsUpdate = true;
+}
+// The workshop lives too: the crane, the printer, the conveyor.
+function animateShop(time) {
+  hook.position.y = RF + 4.0 + 0.6 * Math.sin(time * 0.35);
+  gantry.position.z = -7.0 + 0.5 * Math.sin(time * 0.9);
+  head.position.set(-28.5 + 0.45 * Math.sin(time * 2.3), RF + 1.8, gantry.position.z);
+  const grow = 0.15 + 0.85 * ((time / 24) % 1);
+  printed.scale.y = grow;
+  printed.position.y = RF + 0.7 + 0.3 * grow;
+  for (const l of lanes) {
+    const k = ((l.s + time * 2.5) % 70 + 70) % 70;
+    l.g.position.y = l.up ? CS.y0 + 2 + k : CS.y1 - 2 - k;
+  }
+}
+
+// ---------- the core: the water purifier in the flat is the same world as the 2D pages ----------
+let demo = null;
+const PURIFIER = 'home_farm/purifier_a';
+const nodes = new Map();
+const PURIFIER_AT = new THREE.Vector3(3.0, 0.75, 1.95);
+const ROOM_X = [0.35, 3.25];
+const nodeMat = () => new THREE.MeshStandardMaterial({color: '#AFC3C9', roughness: 0.55, metalness: 0.05, transparent: true});
+function makeNodeMesh(item) {
+  const [w, h, d] = SIZE[item.passport.kind] || [0.4, 0.4, 0.4];
+  const geo = item.passport.kind === 'tank' ? new THREE.CylinderGeometry(w / 2, w / 2, h, 24) : metricBox(w, h, d);
+  const mesh = new THREE.Mesh(geo, nodeMat());
+  mesh.castShadow = true;
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), M.edge));
+  mesh.userData.path = item.path;
+  scene.add(mesh);
+  pickables.push(mesh);
+  return mesh;
+}
+function viewCore(path) { return JSON.parse(demo.view(path)); }
+function setItem(item) { const n = nodes.get(item.path); if (n) n.item = item; }
+function refresh(path) {
+  const v = viewCore(path);
+  v.crumbs.forEach(setItem);
+  v.children.forEach(setItem);
+  return v;
+}
+function spawnPurifier() {
+  const v = viewCore(PURIFIER);
+  const item = v.crumbs[v.crumbs.length - 1];
+  const mesh = makeNodeMesh(item);
+  mesh.position.copy(PURIFIER_AT);
+  const [w, h, d] = SIZE.water_purifier;
+  colliders.push({min: new THREE.Vector3(PURIFIER_AT.x - w / 2, 0, PURIFIER_AT.z - d / 2), max: new THREE.Vector3(PURIFIER_AT.x + w / 2, h, PURIFIER_AT.z + d / 2), on: true});
+  nodes.set(item.path, {item, mesh, open: false, kids: [], parent: null});
+}
+function openNode(path) {
+  const n = nodes.get(path);
+  if (!n || n.open || n.item.leaf) return;
+  const v = refresh(path);
+  const base = n.to || n.mesh.position;
+  const k = v.children.length, deep = n.parent ? 1 : 0;
+  // the flat is narrow: the row of parts fits between the walls
+  const spread = Math.min(deep ? 0.75 : 1.15, (ROOM_X[1] - ROOM_X[0]) / Math.max(1, k)), half = (k - 1) / 2 * spread;
+  const cx = Math.min(Math.max(base.x, ROOM_X[0] + half), ROOM_X[1] - half);
+  const z = deep ? base.z : base.z + 1.3;
+  const y = deep ? base.y + 0.8 : 1.15;
+  v.children.forEach((child, i) => {
+    const mesh = makeNodeMesh(child);
+    const from = n.mesh.position.clone();
+    mesh.position.copy(from);
+    mesh.scale.setScalar(0.2);
+    nodes.set(child.path, {item: child, mesh, open: false, kids: [], parent: path, from, to: new THREE.Vector3(cx - half + i * spread, y, z), t: 0});
+    n.kids.push(child.path);
+  });
+  n.open = true;
+  n.mesh.material.opacity = 0.2;
+  n.mesh.material.depthWrite = false;
+  toast(`${KIND[n.item.passport.kind] || n.item.passport.name}: ${k} ${k === 1 ? 'часть' : k < 5 ? 'части' : 'частей'}. Данные о каждой — из ядра.`);
+}
+function closeNode(path) {
+  const n = nodes.get(path);
+  if (!n || !n.open) return;
+  for (const kid of n.kids) {
+    closeNode(kid);
+    const k = nodes.get(kid);
+    scene.remove(k.mesh);
+    k.mesh.geometry.dispose();
+    k.mesh.material.dispose();
+    pickables.splice(pickables.indexOf(k.mesh), 1);
+    nodes.delete(kid);
+  }
+  n.kids = [];
+  n.open = false;
+  n.mesh.material.opacity = 1;
+  n.mesh.material.depthWrite = true;
+}
+function fitMembrane(path) {
+  const n = nodes.get(path);
+  const r = n.item.passport.ratings.recovery_bp;
+  if (r.label === 'measured' && r.value >= 9800) { toast('Здесь уже стоит новая мембрана, испытанная на стенде.'); return; }
+  const m0 = JSON.parse(demo.market());
+  demo.fitMembrane(path);
+  const m1 = JSON.parse(demo.market());
+  refresh(path);
+  for (const [p] of nodes) if (nodes.get(p).open) refresh(p);
+  const pr = m => nf(m.price.value / 10000, 4);
+  toast(`Мембрана 98 % испытана. Ферма докупает ${nf(m1.home_demand.value)} л/сутки вместо ${nf(m0.home_demand.value)}. Цена воды в поселении ${pr(m0)} → ${pr(m1)} кр/л.`, 7000);
+}
+
+// ========== THE MORNING: what happens in the scene ==========
+const MODS = {
+  burnt: {name: 'Силовой модуль', code: 'PM-3 v1 · сгорел', facts: [['Состояние', 'сгорел, обмотка оплавлена'], ['Размер', '0,6 × 0,5 × 0,35 м'], ['Масса', '38 кг']]},
+  fresh: {name: 'Силовой модуль', code: 'PM-3 v2 · новый', facts: [['Мощность', '12 кВт'], ['Ресурс', '2 000 ч'], ['Цена', '320 кр']]},
+  scrap: {name: 'Силовой модуль б/у', code: 'PM-3 v1 · из лома', facts: [['Мощность', '9 кВт'], ['Ресурс', 'осталось около 140 ч'], ['Цена', 'даром']]}
+};
+function makeModule(kind) {
+  const m = new THREE.Mesh(metricBox(0.6, 0.5, 0.35), MODMAT[kind]);
+  m.castShadow = true;
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), M.edge));
+  m.userData.kind = kind;
+  thing(m, {...MODS[kind], hint: () => moduleHint(m), use: () => moduleUse(m)});
+  return m;
+}
+slotMesh = makeModule('burnt');
+ship.g.add(slotMesh);
+slotMesh.position.copy(SLOT);
+{
+  const m = makeModule('scrap');
+  m.position.set(-14.2, RF + 0.4, -16.65);
+  scene.add(m);
+}
+const mechBusy = () => mech && mech.phase === 'work';
+
+function moduleHint(m) {
+  if (m === slotMesh) return !S.hatchOpen ? '' : held ? 'Слот занят: сначала освободите руки и выньте модуль' : 'E — вынуть модуль';
+  return held ? 'Руки заняты: E по пустому месту — положить' : 'E — взять';
+}
+function moduleUse(m) {
+  if (m === slotMesh) {
+    if (!S.hatchOpen) return;
+    if (mechBusy()) { toast('Механик работает, не мешайте.'); return; }
+    if (held) { toast('Руки заняты.'); return; }
+    slotMesh = null;
+    S.slot = null;
+    pickUp(m);
+    toast(m.userData.kind === 'burnt' ? 'Сгоревший модуль у вас в руках. Обмотка оплавлена: это и искрило.' : 'Модуль у вас в руках.');
+    return;
+  }
+  if (m.userData.kind === 'scrap' && S.scrap !== 'open') { toast('Модуль за стеклом. Бокс Б-15 заперт.'); return; }
+  pickUp(m);
+}
+function pickUp(m) {
+  if (held) { toast('Руки заняты. E по пустому месту — положить.'); return; }
+  if (S.belt && S.belt.mesh === m) S.belt = null;
+  for (const mv of movers) mv.items = mv.items.filter(it => it.obj !== m);
+  const i = pickables.indexOf(m);
+  if (i >= 0) pickables.splice(i, 1);
+  scene.attach(m);
+  held = m;
+}
+function drop() {
+  const m = held;
+  held = null;
+  m.quaternion.identity();
+  m.position.set(P.pos.x - Math.sin(P.yaw) * 0.75, P.pos.y + 0.25, P.pos.z - Math.cos(P.yaw) * 0.75);
+  pickables.push(m);
+  if (S.plat === 'up' && onFoot(plat, m.position.x, m.position.z) && Math.abs(P.pos.y - RF) < 0.5) mount(plat, m);
+}
+function install() {
+  const m = held;
+  held = null;
+  ship.g.attach(m);
+  m.position.copy(SLOT);
+  m.rotation.set(0, 0, 0);
+  pickables.push(m);
+  slotMesh = m;
+  S.slot = m.userData.kind;
+  if (!fixed()) { toast('Сгоревший модуль снова на месте. Питания по-прежнему нет.'); return; }
+  S.way = S.slot === 'fresh' ? 'order' : S.hacked ? 'hack' : 'permit';
+  setNote('Корабль исправен. Терминал бокса опустит его в ангар.');
+  toast(S.slot === 'fresh' ? 'Новый модуль встал на место. Искры прекратились, корабль ожил.' : 'Модуль из лома встал на место. Корабль ожил, но ресурс у модуля маленький.', 6000);
+}
+function updateHeld() {
+  if (!held) return;
+  camera.updateMatrixWorld();
+  held.position.copy(camera.localToWorld(tmpV.set(0.3, -0.34, -0.85)));
+  held.quaternion.copy(camera.quaternion);
+}
+function returnBurnt() {
+  if (!held || held.userData.kind !== 'burnt') return;
+  scene.remove(held);
+  held = null;
+  S.wallet += 40;
+  toast('Сгоревший модуль ушёл в возврат. На счёт пришло 40 кр за металл.');
+}
+
+// the ship
+function toggleHatch() {
+  S.hatchOpen = !S.hatchOpen;
+  if (S.hatchOpen && S.slot === 'burnt' && !mech) toast('Люк открыт. Внутри силовой модуль: он и искрит.');
+}
+function shipHint() {
+  if (S.flight) return '';
+  if (mechBusy()) return 'Механик работает';
+  if (fixed() && S.plat === 'down') return 'F — сесть в кабину и взлететь';
+  if (held) return S.hatchOpen ? (slotMesh ? 'Слот занят: выньте старый модуль' : 'E — поставить модуль') : 'E — открыть сервисный люк';
+  if (S.plat !== 'up') return '';
+  return S.hatchOpen ? 'E — закрыть люк' : 'E — открыть сервисный люк';
+}
+function shipUse() {
+  if (mechBusy()) { toast('Механик работает, не мешайте.'); return; }
+  if (S.plat !== 'up') return;
+  if (held && S.hatchOpen && !slotMesh) install();
+  else toggleHatch();
+}
+function shipAct() { if (fixed() && S.plat === 'down' && !S.flight) startFlight(); }
+
+// the terminal of the booth
+function termHint() {
+  if (S.plat === 'moving') return 'Пол уходит вниз…';
+  if (S.plat === 'down') return '';
+  if (fixed()) return 'E — опустить корабль в ангар';
+  if (mech) return 'Механик уже занят вашим кораблём';
+  if (S.order) return `Модуль в пути: ${Math.ceil(S.order.t)} с`;
+  return 'E — заказать модуль, 320 кр · F — позвать механика, 450 кр';
+}
+function termUse() {
+  if (S.plat !== 'up' || mech) return;
+  if (fixed()) { lowerShip(); return; }
+  if (S.order || S.belt) { toast('Модуль уже заказан.'); return; }
+  if (S.wallet < 320) { toast('На счету не хватает кредитов.'); return; }
+  S.wallet -= 320;
+  S.order = {t: 8};
+  setNote('Заказан модуль PM-3 v2. Едет по конвейеру в приёмный порт бокса.');
+  toast('Заказ принят: силовой модуль PM-3 v2, 320 кр. Конвейер привезёт его в приёмный порт за 8 с.');
+}
+function termAct() {
+  if (S.plat !== 'up' || fixed() || mech) return;
+  if (S.order || S.belt) { toast('Модуль уже едет. Поставить его можно самому.'); return; }
+  if (S.wallet < 450) { toast('На счету не хватает кредитов.'); return; }
+  mech = {phase: 'go', i: 0, pos: new THREE.Vector3(MECH_HOME.x, RF, MECH_HOME.z), t: 0};
+  setNote('Механик из Б-16 идёт к вашему кораблю.');
+  toast('Механик принял вызов: 450 кр, модуль его. Он придёт из бокса Б-16.');
+}
+function lowerShip() {
+  if (!(onFoot(plat, P.pos.x, P.pos.z, 0.4) && Math.abs(P.pos.y - plat.at) < 0.5)) { toast('Встаньте на пол бокса: он поедет вниз вместе с вами.'); return; }
+  S.plat = 'moving';
+  S.hatchOpen = false;
+  setNote('Пол бокса уходит вниз, к ангару.');
+  sendMover(plat, PAD, 9, () => {
+    S.plat = 'down';
+    setNote('Ангар. Проём в город открыт. F у корабля — взлёт.');
+    toast('Ангар. Впереди город.');
+  });
+}
+
+// the mechanic walks over from Б-16, works, and walks back
+const MECH_PATH = [[MECH_HOME.x, MECH_HOME.z], [-23.05, -15.2], [-23.05, -12], [-8.05, -12], [-8.05, -9.4], [-12.8, -9.45]];
+function updateMechanic(dt) {
+  if (!mech) return;
+  if (mech.phase === 'work') {
+    mech.t += dt;
+    mechMan.rotation.y = Math.PI;
+    if (mech.t > 1 && !S.hatchOpen) S.hatchOpen = true;
+    if (mech.t < 9) return;
+    mech.phase = 'back';
+    mech.i = 0;
+    S.hatchOpen = false;
+    if (fixed()) { toast('Механик: «Тут уже всё работает». Денег не взял.'); return; }
+    if (slotMesh) { ship.g.remove(slotMesh); const i = pickables.indexOf(slotMesh); if (i >= 0) pickables.splice(i, 1); }
+    slotMesh = makeModule('fresh');
+    ship.g.add(slotMesh);
+    slotMesh.position.copy(SLOT);
+    S.slot = 'fresh';
+    S.wallet -= 450;
+    S.way = 'mechanic';
+    setNote('Корабль исправен. Терминал бокса опустит его в ангар.');
+    toast('Механик: «Готово, модуль новый. С вас 450». Корабль ожил.', 6000);
+    return;
+  }
+  const path = mech.phase === 'go' ? MECH_PATH : [...MECH_PATH].reverse();
+  const [tx, tz] = path[mech.i + 1];
+  const dx = tx - mech.pos.x, dz = tz - mech.pos.z, d = Math.hypot(dx, dz), step = 1.8 * dt;
+  if (d > 1e-6) mechMan.rotation.y = Math.atan2(-dx, -dz);
+  if (d <= step) {
+    mech.pos.x = tx; mech.pos.z = tz; mech.i++;
+    if (mech.i >= path.length - 1) {
+      if (mech.phase === 'go') { mech.phase = 'work'; mech.t = 0; toast('Механик у люка. Работа займёт около 10 с.'); }
+      else { mech = null; mechMan.position.set(MECH_HOME.x, RF, MECH_HOME.z); mechMan.rotation.y = MECH_HOME.yaw; return; }
+    }
+  } else { mech.pos.x += dx / d * step; mech.pos.z += dz / d * step; }
+  mechMan.position.set(mech.pos.x, RF, mech.pos.z);
+}
+
+// the empty booth with scrap: ask the workshop, or break the lock
+function scrapHint() {
+  if (S.scrap === 'asking') return 'Цех рассматривает запрос…';
+  if (S.scrap === 'hacking') return `Взлом замка: ${Math.round((1 - S.scrapT / 10) * 100)} %`;
+  if (S.scrap === 'open') return '';
+  return 'E — запросить разрешение · F — взломать замок';
+}
+function askPermission() {
+  if (S.scrap !== 'locked') return;
+  S.scrap = 'asking';
+  S.scrapT = 4;
+  toast('Запрос в цех отправлен: можно ли взять лом из свободного бокса Б-15.');
+}
+function hackLock() {
+  if (S.scrap !== 'locked') return;
+  S.scrap = 'hacking';
+  S.scrapT = 10;
+  toast('Взлом замка займёт 10 с. Охрана цеха это запишет.');
+}
+
+// the lift
+function rideCabin() {
+  if (cabin.moving) return;
+  if (!onFoot(cabin, P.pos.x, P.pos.z, 0.25) || P.pos.z > -2.45) { toast('Войдите в кабину целиком.'); return; }
+  const to = cabin.at > RF / 2 ? RF : 0;
+  sendMover(cabin, to, 7, () => { if (to === RF) toast('Ремонтный цех. Через проход — в стеклянный коридор, ваш бокс Б-12 налево.'); });
+}
+function callCabin(y) {
+  if (cabin.moving || Math.abs(cabin.at - y) < 0.01) return;
+  sendMover(cabin, y, 7);
+  toast('Лифт едет.');
+}
+
+// an acquaintance calls; he calls again when you stand still. B blocks him.
+const CALLS = [
+  'Привет! Слышал, тебе корабль достался. Он в ремонтном цеху, бокс Б-12, на сорок метров ниже. Говорят, пока не летает.',
+  'Ну что, нашёл? Модуль закажешь в терминале бокса. А можно позвать механика из Б-16: дороже, зато сам ничего не таскаешь.',
+  'И не лезь в лом в пустом боксе без разрешения. Цех всё записывает.'
+];
+const C = {i: 0, ringing: false, t: 0, last: 0, first: false, blocked: false, missed: 0};
+function showCall(on) { C.ringing = on; $('#call').hidden = !on; document.body.classList.toggle('ringing', on); }
+function answerCall() {
+  if (!C.ringing) return;
+  showCall(false);
+  toast('Знакомый: ' + CALLS[C.i], 9000);
+  C.i++;
+  C.last = S.clock;
+}
+function blockCall() {
+  if (!C.ringing) return;
+  showCall(false);
+  C.blocked = true;
+  toast('Знакомый заблокирован. Больше не позвонит.');
+}
+function updateCall(dt) {
+  if (S.flight || C.blocked || C.i >= CALLS.length) { if (C.ringing) showCall(false); return; }
+  if (C.ringing) {
+    C.t += dt;
+    if (C.t > 12) { showCall(false); C.last = S.clock; C.missed++; toast('Пропущенный вызов: знакомый.'); }
+  } else if ((!C.first && S.clock > 6) || (C.first && S.idle > 10 && S.clock - C.last > 25)) {
+    C.first = true;
+    C.t = 0;
+    showCall(true);
+  }
+}
+
+// sparks from the burnt module
+const SPARKS = 48;
+const sparkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), new THREE.MeshBasicMaterial({color: '#FFC47A'}), SPARKS);
+sparkMesh.frustumCulled = false;
+scene.add(sparkMesh);
+const sparks = Array.from({length: SPARKS}, () => ({p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0}));
+const sparkLight = new THREE.PointLight('#FF9A40', 0, 7, 2);
+scene.add(sparkLight);
+let burstT = 1;
+function updateSparks(dt) {
+  burstT -= dt;
+  if (S.slot === 'burnt' && !S.flight && burstT <= 0) {
+    burstT = 0.35 + Math.random() * 1.4;
+    ship.g.updateMatrixWorld(true);
+    ship.g.localToWorld(tmpV.set(0.7, 1.45, S.hatchOpen ? -1.98 : -2.0));
+    let n = 8 + Math.floor(Math.random() * 12);
+    for (const s of sparks) if (s.life <= 0 && n-- > 0) {
+      s.p.copy(tmpV);
+      s.v.set((Math.random() - 0.5) * 2.2, Math.random() * 2.2, -0.6 - Math.random() * 2.2);
+      s.life = 0.35 + Math.random() * 0.6;
+    }
+    sparkLight.position.copy(tmpV);
+    sparkLight.intensity = 6;
+  }
+  sparkLight.intensity *= Math.exp(-dt * 9);
+  sparks.forEach((s, i) => {
+    if (s.life > 0) {
+      s.life -= dt;
+      s.v.y -= G * dt;
+      s.p.addScaledVector(s.v, dt);
+      if (s.p.y < plat.at) { s.p.y = plat.at; s.v.y *= -0.3; s.v.x *= 0.5; s.v.z *= 0.5; }
+    }
+    tmp.position.copy(s.p);
+    tmp.rotation.set(0, 0, 0);
+    tmp.scale.setScalar(s.life > 0 ? 1 : 0);
+    tmp.updateMatrix();
+    sparkMesh.setMatrixAt(i, tmp.matrix);
+  });
+  sparkMesh.instanceMatrix.needsUpdate = true;
+}
+
+// the first flight: off the pad, out of the hangar, up over the city toward the lift
+const FLY_P = [new THREE.Vector3(SHIP.x, PAD + 4, 12), new THREE.Vector3(SHIP.x, GROUND + 180, 260), new THREE.Vector3(2000, GROUND + 950, 6500), new THREE.Vector3(2500, GROUND + 1020, 8000)];
+const FLY_TIME = 40;
+const hermite = (u, a, b) => (u ** 3 - 2 * u ** 2 + u) * a + (3 * u ** 2 - 2 * u ** 3) + (u ** 3 - u ** 2) * b;
+function bezier(t, out) {
+  const k = 1 - t;
+  return out.set(0, 0, 0).addScaledVector(FLY_P[0], k * k * k).addScaledVector(FLY_P[1], 3 * k * k * t).addScaledVector(FLY_P[2], 3 * k * t * t).addScaledVector(FLY_P[3], t * t * t);
+}
+function bezierDir(t, out) {
+  const k = 1 - t;
+  return out.subVectors(FLY_P[1], FLY_P[0]).multiplyScalar(3 * k * k)
+    .add(tmpV.subVectors(FLY_P[2], FLY_P[1]).multiplyScalar(6 * k * t))
+    .add(tmpV.subVectors(FLY_P[3], FLY_P[2]).multiplyScalar(3 * t * t));
+}
+function startFlight() {
+  S.flight = {t: 0, pitch: 0};
+  for (const c of ship.cols) c.on = false;
+  if (held) { scene.remove(held); held = null; }
+  hover = null;
+  renderHover();
+  $('#cross').hidden = true;
+  setNote('Первый полёт. V — вид из кабины или снаружи.');
+  if (coarse) $('#tView').hidden = false;
+}
+function updateFlight(dt) {
+  const f = S.flight, g = ship.g, p = g.position;
+  f.t += dt;
+  let th = -Math.PI / 2, pitch = 0;
+  if (f.t < 3) {
+    const e = smooth(f.t / 3);
+    p.set(SHIP.x, PAD + 2.5 * e, SHIP.z);
+    th = -Math.PI / 2 * e;
+  } else if (f.t < 8) {
+    const u = (f.t - 3) / 5;
+    p.set(SHIP.x, PAD + 2.5 + 1.5 * u, SHIP.z + (12 - SHIP.z) * u * u);
+  } else {
+    const u = Math.min(1, (f.t - 8) / FLY_TIME), e = hermite(u, 0.29, 0.6);
+    bezier(e, p);
+    const d = bezierDir(e, tmpV2);
+    th = Math.atan2(-d.z, d.x);
+    pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+    if (u >= 1 && !S.ended) endDay();
+  }
+  f.pitch += (pitch - f.pitch) * Math.min(1, dt * 1.5);
+  g.rotation.set(0, th, f.pitch);
+  g.updateMatrixWorld(true);
+  if (S.view === 'in') {
+    camera.position.copy(g.localToWorld(tmpV.set(2.6, 3.0, 0)));
+    camera.lookAt(g.localToWorld(tmpV2.set(60, 2.0, 0)));
+  } else {
+    camera.position.copy(g.localToWorld(tmpV.set(-18, 6, 0)));
+    camera.lookAt(g.localToWorld(tmpV2.set(12, 1.5, 0)));
+  }
+}
+function toggleView() { if (S.flight) S.view = S.view === 'in' ? 'out' : 'in'; }
+function endDay() {
+  S.ended = true;
+  const how = {order: 'новым модулем, который вы заказали и поставили сами', mechanic: 'руками механика из Б-16', permit: 'модулем из лома, взятым с разрешения цеха', hack: 'модулем из лома после взлома замка: охрана это запомнила'}[S.way] || 'неизвестно как';
+  const friend = C.blocked ? 'Знакомого вы заблокировали.' : C.i ? `Со знакомым поговорили ${C.i} раз.` : 'Знакомому вы так и не ответили.';
+  $('#endText').textContent = `Корабль починен ${how}. На счету ${nf(S.wallet)} кр. ${friend}`;
+  $('#end').hidden = false;
+  if (document.exitPointerLock) document.exitPointerLock();
+}
+
+function updateStory(dt) {
+  // the hatch slides up into the hull
+  S.hatchT += Math.sign((S.hatchOpen ? 1 : 0) - S.hatchT) * Math.min(Math.abs((S.hatchOpen ? 1 : 0) - S.hatchT), dt * 2.5);
+  ship.hatch.position.y = 1.4 + 0.98 * smooth(S.hatchT);
+  if (S.order) {
+    S.order.t -= dt;
+    if (S.order.t <= 0) {
+      S.order = null;
+      const m = makeModule('fresh');
+      m.position.set(-19.1, RF + 1.05, -3.7);
+      scene.add(m);
+      S.belt = {mesh: m, t: 0};
+      setNote('Модуль приехал в приёмный порт у задней стены бокса.');
+      toast('Модуль в приёмном порту.');
+    }
+  }
+  if (S.belt) {
+    S.belt.t = Math.min(1, S.belt.t + dt / 2);
+    S.belt.mesh.position.z = -3.7 - 1.2 * smooth(S.belt.t);
+    if (S.belt.t >= 1) S.belt = null;
+  }
+  if (S.scrap === 'asking' || S.scrap === 'hacking') {
+    S.scrapT -= dt;
+    if (S.scrapT <= 0) {
+      if (S.scrap === 'asking') { S.wallet -= 20; toast('Цех: бокс Б-15 пуст, лом без хозяина. Разрешение выдано, сбор 20 кр.', 6000); }
+      else { S.hacked = true; toast('Замок открыт. Охрана цеха записала взлом: позже это всплывёт.', 6000); }
+      S.scrap = 'open';
+    }
+  }
+  updateMechanic(dt);
+  if (started) updateCall(dt);
+  if (!S.seenShip && onFoot(plat, P.pos.x, P.pos.z) && Math.abs(P.pos.y - RF) < 1) {
+    S.seenShip = true;
+    if (!fixed() && !mech && !S.order) setNote('Корабль в Б-12 без питания. Искрит у сервисного люка.');
+  }
+  for (const n of nodes.values()) if (n.to && n.t < 1) {
+    n.t = Math.min(1, n.t + dt * 2.2);
+    const e = 1 - Math.pow(1 - n.t, 3);
+    n.mesh.position.lerpVectors(n.from, n.to, e);
+    n.mesh.scale.setScalar(0.2 + 0.8 * e);
+  }
+}
+
+// ---------- the player ----------
+// Start: by the bed, facing the window and the lift on the horizon.
+const START = {x: 1.75, z: 2.2, yaw: Math.PI + 0.12, pitch: 0.03};
+const P = {pos: new THREE.Vector3(START.x, 0, START.z), vel: new THREE.Vector3(), yaw: START.yaw, pitch: START.pitch, ground: false};
+const safe = P.pos.clone();
+let safeT = 0;
+const keys = new Set();
+const touchMove = {x: 0, y: 0};
+let jumpQueued = false;
+function overlaps(x, y, z, c) {
+  return c.on && x - R < c.max.x - 1e-4 && x + R > c.min.x + 1e-4 && z - R < c.max.z - 1e-4 && z + R > c.min.z + 1e-4 && y < c.max.y - 1e-4 && y + H > c.min.y + 1e-4;
+}
+const blockedAt = (x, y, z) => colliders.some(c => overlaps(x, y, z, c));
+function moveAxis(axis, dist) {
+  const p = P.pos;
+  p[axis] += dist;
+  for (const c of colliders) {
+    if (!overlaps(p.x, p.y, p.z, c)) continue;
+    const rise = c.max.y - p.y;
+    if (P.ground && rise > 0 && rise <= STEP && !blockedAt(p.x, c.max.y + 0.001, p.z)) { p.y = c.max.y + 0.001; continue; }
+    if (axis === 'x') p.x = dist > 0 ? c.min.x - R - 0.001 : c.max.x + R + 0.001;
+    else p.z = dist > 0 ? c.min.z - R - 0.001 : c.max.z + R + 0.001;
+    P.vel[axis] = 0;
+  }
+}
+function moveY(dist) {
+  const p = P.pos;
+  p.y += dist;
+  P.ground = false;
+  for (const c of colliders) {
+    if (!overlaps(p.x, p.y, p.z, c)) continue;
+    if (dist <= 0) { p.y = c.max.y; P.ground = true; } else p.y = c.min.y - H - 0.001;
+    P.vel.y = 0;
+  }
+}
+function updatePlayer(dt) {
+  const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) + touchMove.y;
+  const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + touchMove.x;
+  S.idle = f || s ? 0 : S.idle + dt;
+  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN : WALK;
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+  let wx = fx * f + rx * s, wz = fz * f + rz * s;
+  const len = Math.hypot(wx, wz);
+  if (len > 1) { wx /= len; wz /= len; }
+  const acc = P.ground ? 14 : 3;
+  P.vel.x += (wx * speed - P.vel.x) * Math.min(1, acc * dt);
+  P.vel.z += (wz * speed - P.vel.z) * Math.min(1, acc * dt);
+  if (jumpQueued && P.ground) P.vel.y = JUMP;
+  jumpQueued = false;
+  P.vel.y -= G * dt;
+  const dx = P.vel.x * dt, dz = P.vel.z * dt, dy = P.vel.y * dt;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz), Math.abs(dy)) / 0.08));
+  for (let i = 0; i < n; i++) { moveAxis('x', dx / n); moveAxis('z', dz / n); moveY(dy / n); }
+  // remember where we last stood firmly; a fall brings us back there
+  safeT += dt;
+  if (P.ground && safeT > 0.5 && !movers.some(m => m.moving)) { safe.copy(P.pos); safeT = 0; }
+  if (P.pos.y < GROUND + 10) { P.pos.copy(safe); P.vel.set(0, 0, 0); }
+  camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
+  camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+}
+
+// ---------- looking at things ----------
+const ray = new THREE.Raycaster();
+const centre = new THREE.Vector2(0, 0);
+let hover = null, frameNo = 0;
+function aim() {
+  if (S.flight) return;
+  camera.updateMatrixWorld();
+  ray.setFromCamera(centre, camera);
+  ray.far = 70000;
+  const hits = ray.intersectObjects([...solids, ...pickables], false);
+  let hit = hits[0];
+  const isOpen = h => h.object.userData.path && nodes.get(h.object.userData.path)?.open;
+  if (hit && isOpen(hit)) hit = hits.find(h => h.distance <= REACH && h.object.userData.path && !isOpen(h)) || hit;
+  let h = null;
+  if (hit) {
+    const o = hit.object;
+    const pane = ray.intersectObjects(panes, false)[0];
+    const near = hit.distance <= REACH && !(pane && pane.distance < hit.distance);
+    if (o.userData.path && near) h = {type: 'node', path: o.userData.path, mesh: o};
+    else if (o.userData.thing && hit.distance <= 9) h = {type: 'thing', data: o.userData.thing, mesh: o, near};
+    else if (o.userData.landmark) h = {type: 'far', data: o.userData.landmark, dist: hit.distance};
+    else if (o.userData.towers && hit.instanceId !== undefined) {
+      const t = towers[hit.instanceId];
+      h = {type: 'far', dist: hit.distance, data: {name: 'Башня города', code: 'TW-' + (1000 + hit.instanceId), level: 'объект', facts: [['Высота', nf(t.h) + ' м'], ['В плане', nf(t.w) + ' × ' + nf(t.d) + ' м']]}};
+    }
+  }
+  if (hover && hover.type === 'node' && (!h || h.mesh !== hover.mesh)) hover.mesh.material.emissive.set('#000000');
+  hover = h;
+  if (h && h.type === 'node') h.mesh.material.emissive.set('#3B3020');
+  renderHover();
+}
+function renderHover() {
+  const cross = $('#cross'), hint = $('#hint'), pass = $('#pass');
+  if (!hover) { cross.classList.remove('on'); hint.hidden = true; pass.hidden = true; return; }
+  if (hover.type === 'node') {
+    const n = nodes.get(hover.path);
+    if (!n) { hover = null; renderHover(); return; }
+    const p = n.item.passport;
+    const r = p.ratings.recovery_bp;
+    const canFit = p.kind === 'membrane' && !(r && r.label === 'measured' && r.value >= 9800);
+    cross.classList.add('on');
+    hint.hidden = false;
+    hint.textContent = n.item.leaf ? (canFit ? 'F — поставить мембрану 98 % и испытать' : 'Деталь: глубже не разбирается') : (n.open ? 'E — собрать обратно' : 'E — разобрать');
+    const rows = order(p).map(([k, v]) => `<div class="row"><span>${esc(RNAME[k] || k)}</span><b>${esc(fmt(v))}${lab(v.label)}</b></div>`).join('');
+    const s = p.stock, kwh = s.energy_j / 3600000;
+    const stock = [['Сухая масса', nf(s.dry_g / 1000, 1) + ' кг'], ['Вода внутри', nf(s.water_g / 1000, 1) + ' л'], ['Энергия', nf(kwh, kwh < 100 ? 1 : 0) + ' кВт·ч']];
+    pass.innerHTML = `<h2>${esc(KIND[p.kind] || p.name)}</h2><p class="code">${esc(p.design)} · ${esc(LEVEL[p.level] || p.level)}</p>${rows}${stock.map(row).join('')}<p class="src">Паспорт из ядра игры: ${esc(hover.path)}</p>`;
+    pass.hidden = false;
+  } else if (hover.type === 'thing') {
+    const d = hover.data;
+    const facts = typeof d.facts === 'function' ? d.facts() : (d.facts || []);
+    const text = hover.near && d.hint ? d.hint(hover.mesh) : '';
+    cross.classList.toggle('on', !!text);
+    hint.hidden = !text;
+    hint.textContent = text;
+    pass.innerHTML = `<h2>${esc(d.name)}</h2><p class="code">${esc(d.code)}${lab('vision')}</p>${facts.map(row).join('')}<p class="src">${esc(d.src || 'Серый модуль: размеры настоящие, облик сделают художники.')}</p>`;
+    pass.hidden = false;
+  } else {
+    const d = hover.data;
+    cross.classList.remove('on');
+    hint.hidden = true;
+    pass.innerHTML = `<h2>${esc(d.name)}</h2><p class="code">${esc(d.code)} · ${esc(d.level)}${lab('vision')}</p>${d.facts.map(row).join('')}<div class="row"><span>Отсюда</span><b>${esc(hover.dist > 1000 ? nf(hover.dist / 1000, 1) + ' км' : nf(hover.dist) + ' м')}</b></div><p class="src">Задник в настоящем масштабе. Пока это заявленные числа.</p>`;
+    pass.hidden = false;
+  }
+}
+function use() {
+  if (!started || S.flight) return;
+  if (hover && hover.type === 'node') {
+    if (!demo) return;
+    const n = nodes.get(hover.path);
+    if (n.open) closeNode(hover.path); else openNode(hover.path);
+  } else if (hover && hover.type === 'thing' && hover.near && hover.data.use) hover.data.use(hover.mesh);
+  else if (held) drop();
+  aim();
+}
+function act() {
+  if (!started) return;
+  if (S.flight) { toggleView(); return; }
+  if (hover && hover.type === 'node' && demo) {
+    const n = nodes.get(hover.path);
+    if (n.item.passport.kind === 'membrane') fitMembrane(hover.path);
+  } else if (hover && hover.type === 'thing' && hover.near && hover.data.act) hover.data.act(hover.mesh);
+  aim();
+}
+let toastTimer = 0;
+function toast(text, ms = 4500) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+}
+
+// ---------- input ----------
+let locked = false, dragLook = false, dragging = false, started = false;
+const canvas = renderer.domElement;
+const look = (dx, dy) => {
+  P.yaw -= dx * 0.0022;
+  P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - dy * 0.0022));
+};
+document.addEventListener('keydown', e => {
+  if (!started) return;
+  keys.add(e.code);
+  if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
+  if (e.code === 'KeyE') use();
+  if (e.code === 'KeyF') act();
+  if (e.code === 'KeyQ') answerCall();
+  if (e.code === 'KeyB') blockCall();
+  if (e.code === 'KeyV') toggleView();
+});
+document.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('blur', () => keys.clear());
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  if (!locked && started && !dragLook && !S.ended) { $('#start').hidden = false; $('#go').textContent = 'Продолжить'; keys.clear(); }
+});
+document.addEventListener('mousemove', e => { if (!S.flight && (locked || (dragLook && dragging))) look(e.movementX, e.movementY); });
+canvas.addEventListener('mousedown', () => { dragging = true; });
+document.addEventListener('mouseup', () => { dragging = false; });
+const coarse = matchMedia('(pointer: coarse)').matches;
+function useDrag() {
+  if (dragLook) return;
+  dragLook = true;
+  toast('Мышь не захватилась: смотрите вокруг, зажав левую кнопку.');
+}
+document.addEventListener('pointerlockerror', () => { if (started) useDrag(); });
+async function enter() {
+  $('#start').hidden = true;
+  if (!started) setNote('Утро. Сообщение цеха: ваш корабль в боксе Б-12, ремонтный этаж (−40 м).');
+  started = true;
+  if (coarse) { $('#touch').hidden = false; return; }
+  if (dragLook) return;
+  try {
+    const r = canvas.requestPointerLock();
+    if (r && r.catch) await r.catch(useDrag);
+  } catch (e) { useDrag(); }
+}
+$('#go').addEventListener('click', enter);
+$('#again').addEventListener('click', () => location.reload());
+$('#ans').addEventListener('click', answerCall);
+$('#blk').addEventListener('click', blockCall);
+canvas.addEventListener('click', () => { if (started && !locked && !dragLook && !coarse && !S.ended) enter(); });
+const stick = $('#stick'), knob = $('#knob');
+let stickId = null, lookId = null, lastLook = null;
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' || !started) return;
+  lookId = e.pointerId; lastLook = {x: e.clientX, y: e.clientY};
+});
+stick.addEventListener('pointerdown', e => { stickId = e.pointerId; stick.setPointerCapture(e.pointerId); moveStick(e); });
+stick.addEventListener('pointermove', e => { if (e.pointerId === stickId) moveStick(e); });
+stick.addEventListener('pointerup', () => { stickId = null; touchMove.x = touchMove.y = 0; knob.style.transform = ''; });
+function moveStick(e) {
+  const b = stick.getBoundingClientRect();
+  let x = (e.clientX - b.left - b.width / 2) / (b.width / 2), y = (e.clientY - b.top - b.height / 2) / (b.height / 2);
+  const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  touchMove.x = x; touchMove.y = -y;
+  knob.style.transform = `translate(${x * 37}px, ${y * 37}px)`;
+}
+window.addEventListener('pointermove', e => {
+  if (e.pointerId !== lookId || !lastLook || S.flight) return;
+  look((e.clientX - lastLook.x) * 1.6, (e.clientY - lastLook.y) * 1.6);
+  lastLook = {x: e.clientX, y: e.clientY};
+});
+window.addEventListener('pointerup', e => { if (e.pointerId === lookId) { lookId = null; lastLook = null; } });
+$('#tJump').addEventListener('pointerdown', () => { jumpQueued = true; });
+$('#tUse').addEventListener('pointerdown', use);
+$('#tAct').addEventListener('pointerdown', act);
+$('#tView').addEventListener('pointerdown', toggleView);
+if (coarse) $('#keys').hidden = true;
+window.addEventListener('resize', () => {
+  renderer.setSize(view.clientWidth, view.clientHeight);
+  camera.aspect = view.clientWidth / view.clientHeight;
+  camera.updateProjectionMatrix();
+});
+
+// ---------- the loop ----------
+function step(dt) {
+  if (started) S.clock += dt;
+  updateMovers(dt);
+  if (S.flight) updateFlight(dt);
+  else if (started) updatePlayer(dt);
+  else { camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); }
+  updateDoors(dt);
+  updateStory(dt);
+}
+let last = performance.now();
+const t0 = last;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  step(dt);
+  const time = (now - t0) / 1000;
+  animateWorld(time);
+  animateShop(time);
+  updateHeld();
+  updateSparks(dt);
+  followSun(camera.position);
+  if (frameNo++ % 3 === 0) aim();
+  const v = S.flight ? 0 : Math.hypot(P.vel.x, P.vel.z);
+  const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
+  $('#metrics').innerHTML = `На счету <b>${nf(S.wallet)} кр</b> · над улицей <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`}`;
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// For automatic tests: the same scene stepped at a fixed 60 Hz without drawing.
+function simulate(seconds) {
+  for (let i = Math.round(seconds * 60); i > 0; i--) step(1 / 60);
+  updateHeld();
+  scene.updateMatrixWorld();
+}
+function face(x, y, z) {
+  const dx = x - P.pos.x, dy = y - (P.pos.y + EYE), dz = z - P.pos.z;
+  P.yaw = Math.atan2(-dx, -dz);
+  P.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+  camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
+  camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+}
+window.__greybox = {P, S, C, keys, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, answer: answerCall, block: blockCall, view: toggleView,
+  jump: () => { jumpQueued = true; }, open: openNode, close: closeNode,
+  enter: () => { $('#start').hidden = true; started = true; },
+  get hover() { return hover; }, get held() { return held; }, get mech() { return mech; }, get slot() { return slotMesh; }, get demo() { return demo; }};
+
+try {
+  await init();
+  demo = new Demo(42);
+  spawnPurifier();
+} catch (e) {
+  toast('Ядро мира не загрузилось: ' + (e && e.message ? e.message : e), 9000);
+}
+}
+</script>
