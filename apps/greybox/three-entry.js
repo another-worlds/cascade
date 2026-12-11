@@ -9,4 +9,3 @@ export {
   Path, PlaneGeometry, PointLight, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, Shape, ShapeGeometry, SphereGeometry,
   Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
-export { Reflector } from 'three/addons/objects/Reflector.js';

@@ -340,16 +340,14 @@ function label(text, x, y, z, size = 0.22, color = '#2B3033') {
   scene.add(s);
   return s;
 }
-// A mirror: three.js Reflector. It draws the scene a second time, so it is on
-// only while the player is near it.
-const mirrors = [];
-function mirror(w, h, x, y, z, yaw, res, near, data) {
-  const m = new THREE.Reflector(new THREE.PlaneGeometry(w, h), {textureWidth: res[0], textureHeight: res[1], color: '#B8C2C6', multisample: 0, clipBias: 0.003});
+// A mirror stands in as a polished panel: real reflections drew the scene twice.
+const MIRROR = new THREE.MeshStandardMaterial({color: '#C9D3D8', metalness: 0.6, roughness: 0.18});
+function mirror(w, h, x, y, z, yaw, data) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), MIRROR);
   m.position.set(x, y, z);
   m.rotation.y = yaw;
   scene.add(m);
   thing(m, data);
-  mirrors.push({m, near});
   return m;
 }
 
@@ -519,7 +517,7 @@ const SINK = {name: 'Умывальник', code: 'SK-1', facts: [], hint: () =>
 addBox(45.95, 0.8, -8.0, 46.4, 0.9, -7.3, M.white, {kit: SINK});
 const sinkWater = deco(46.12, 0.9, -7.68, 46.16, 1.15, -7.62, M.water, {edges: false, shadow: false});
 sinkWater.visible = false;
-mirror(0.7, 0.9, 46.37, 1.65, -7.65, -Math.PI / 2, [256, 320], () => inHab(), {name: 'Зеркало', code: 'MR-1', facts: [['Размер', '0,7 × 0,9 м']], src: 'Настоящее зеркало: сцена рисуется второй раз.'});
+mirror(0.7, 0.9, 46.37, 1.65, -7.65, -Math.PI / 2, {name: 'Зеркало', code: 'MR-1', facts: [['Размер', '0,7 × 0,9 м']], src: 'В сером прототипе зеркало — полированная панель, без отражений.'});
 // the wardrobe with the work suit
 deco(40, 0, -8.2, 40.05, 2.2, -6.4, M.prop);
 deco(40, 2.15, -8.2, 40.65, 2.2, -6.4, M.prop);
@@ -936,8 +934,7 @@ const PORT = {name: 'Приёмный порт', code: 'конвейер · Б-1
 deco(0.2, RF + 0.8, -3.13, 1.6, RF + 1.6, -3.09, M.dark, {kit: PORT, edges: false});
 addBox(0.3, RF + 0.55, -4.6, 1.5, RF + 0.8, -3.1, M.frame, {kit: PORT});
 label('Приёмный порт', 0.9, RF + 1.9, -3.25, 0.18);
-mirror(26, 11, 16.5, RF + 6.5, -3.13, Math.PI, [1024, 448], () => P.pos.y > RF - 2 && P.pos.y < RF + 8 && P.pos.x > -8 && P.pos.x < 32 && P.pos.z > -32,
-  {name: 'Зеркальная стена', code: 'MW-26', facts: [['Размер', '26 × 11 м'], ['Зачем', 'бокс кажется вдвое больше']], src: 'Настоящее зеркало: сцена рисуется второй раз.'});
+mirror(26, 11, 16.5, RF + 6.5, -3.13, Math.PI, {name: 'Зеркальная стена', code: 'MW-26', facts: [['Размер', '26 × 11 м'], ['Зачем', 'бокс кажется больше']], src: 'В сером прототипе зеркало — полированная панель, без отражений.'});
 boothFront(B12, {data: {name: 'Дверь бокса Б-12', code: 'ваш бокс', facts: [['Доступ', 'открыт для вас']]}, when: () => S.plat === 'up'});
 
 // ---------- Б-11: a module swap under a bridge crane ----------
@@ -1972,7 +1969,6 @@ function updateStory(dt) {
     S.seenShip = true;
     if (!fixed() && !mech && !S.order) setNote('Корабль в Б-12 без питания. Искрит у сервисного люка снаружи.');
   }
-  for (const m of mirrors) m.m.visible = !S.flight && m.near();
   for (const n of nodes.values()) if (n.to && n.t < 1) {
     n.t = Math.min(1, n.t + dt * 2.2);
     const e = 1 - Math.pow(1 - n.t, 3);

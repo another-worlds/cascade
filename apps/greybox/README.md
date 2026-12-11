@@ -18,7 +18,7 @@ The tutorial scene in grey: one evening, from the hab to the first flight
 
 - A hab of 6.4 × 8.4 m, 240 m above the street, as in Star Citizen: shutters
   that roll up on the city, lights, coffee to pour and drink, shower, toilet,
-  sink with a real mirror, wardrobe with the work suit, fridge, kitchen
+  sink with a mirror panel, wardrobe with the work suit, fridge, kitchen
   cabinets, a wall screen, and the water purifier from the core.
 - A glass lift down a giant atrium (80 × 80 m, 620 m deep) lined with
   workshops of different sizes: a view only.

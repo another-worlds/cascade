@@ -27,8 +27,8 @@ greybox (ADR 0010), on ordinary computers, with no art yet (ADR 0009).
 5. The atrium around the lift (after John Portman's atrium hotels with glass
    lifts) is only a view: each workshop is a panel with a painted lit room,
    instanced by kind. Nothing there is walkable.
-6. Mirrors use three.js Reflector. A mirror draws the scene a second time, so
-   it is switched on only while the player is near it.
+6. Mirrors are polished panels without reflections. A real mirror (three.js
+   Reflector) draws the scene a second time; Alex chose to drop it.
 7. The lift to the station is a tether 400 km up to a ring 60 km across, far
    beyond the fog; the camera reaches 1,600 km with a logarithmic depth buffer.
 
@@ -38,8 +38,6 @@ greybox (ADR 0010), on ordinary computers, with no art yet (ADR 0009).
 - Passports still work: a ray hit on an instance maps back to its building.
 - Every number in the city is «заявлено». The core does not know the city
   yet; when it does, these generators read its seeds instead of their own.
-- Mirrors are the most expensive thing on the page. If a computer is slow,
-  they are the first thing to lower or turn off.
 
 ## Sources
 
