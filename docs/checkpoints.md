@@ -64,3 +64,37 @@ three.js; Godot stays an option for the full client (ADR 0010).
 - A faster `World::apply` that does not copy the tree.
 - Bounds on prices, and prices for more goods than water.
 - A cost map for balance: outer and inner costs in one unit (ADR 0011).
+
+## Plan: «Первый день», version 3 (Alex's review, 2026-12-11)
+
+Decided by Alex:
+
+- Night. No roads anywhere: the ground level is the lower city, and only
+  air-traffic lanes move.
+- Our tower is much taller, and the city is taller overall. Towers mostly on a
+  wide foundation, with small details on them, and links between towers.
+- The hab stays as it is. The lift runs on the outside of the tower, with a
+  view of the city.
+- The hub of our tower is in the middle of it, not at the bottom. An open
+  metro line leaves from deep inside the building and runs across the city
+  to the spaceport. The workshop is at the spaceport.
+- The booth and the ship are compact again; the character walks faster.
+- On the bench a module can be opened to see its inside: wiring and parts,
+  each module modelled on a real-world prototype.
+
+Industry practice we add at the greybox stage:
+
+- A lighting pass in the order of Robert Yang's GDC 2018 talk: global light
+  for the mood, then lights along the critical path, then set pieces.
+- Show the route before the player takes it: from the hab window the metro
+  line and the spaceport beacon are visible.
+- Layers of haze between levels, and colour that shifts with distance, so
+  depth reads at night.
+- People for scale in every new area.
+- A target time for each part of the route, and timing in the page itself,
+  shown on the end card, so playtests measure the pacing.
+
+Order: 1) night, lighting pass, compact booth and ship, faster walk;
+2) the city: taller, no roads, details and links; 3) the route: taller
+tower, outside lift, the hub in the middle, the metro to the spaceport;
+4) modules opened on the bench. Each step ends with a version for Alex.
