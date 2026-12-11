@@ -13,22 +13,29 @@ settlement, as on the 2D page.
 
 ## The scene «Первый день» (`day1.html`)
 
-The tutorial scene in grey: one morning, from the bed to the first flight.
-A tiny flat 120 m up (bed, hygiene cell, locker, the purifier from the core),
-a corridor, a lift with a glass wall that goes 40 m down, a glass corridor of
-50 m with six booths (static NPCs at work), our booth Б-12 with a small ship
-whose power module burnt out. The player chooses how to repair it: order a
-module by conveyor, call the mechanic, or take a module from the scrap in an
-empty booth (with permission, or by breaking the lock). An acquaintance calls
-and calls again when you stand still; B blocks him. Then the booth floor goes
-30 m down into a hangar open to the city, and the ship flies out toward the
-lift. The page: https://claude.ai/artifact/M54yaZ7kHkvvd3E28e8kRo (private
-until shared). On the web build it is `greybox/day1.html`.
+The tutorial scene in grey: one evening, from the hab to the first flight
+(version 2, after Alex's review).
 
-Patterns it follows: compression and release (the flat and the corridors,
-then the hangar and the city), the lift on the horizon as the landmark you
-fly to, glass booths that show work in progress, and a used, standard
-workshop. Passports of the scene's things are labelled «заявлено».
+- A hab of 6.4 × 8.4 m, 240 m above the street, as in Star Citizen: shutters
+  that roll up on the city, lights, coffee to pour and drink, shower, toilet,
+  sink with a real mirror, wardrobe with the work suit, fridge, kitchen
+  cabinets, a wall screen, and the water purifier from the core.
+- A glass lift down a giant atrium (80 × 80 m, 620 m deep) lined with
+  workshops of different sizes: a view only.
+- The repair floor: an 84 m glass corridor and six booths of different sizes.
+  Booth Б-12 is 36 × 24 m with a mirror wall and a 20 m ship with an interior.
+  The power module burnt outside and took the fuse inside with it. Repair it
+  yourself (order a module by conveyor, spare fuse in the ship's locker), call
+  the mechanic, or take a module from the scrap (with permission or by
+  breaking the lock). An acquaintance calls; B blocks him.
+- The booth floor goes 30 m down into a full hangar (parked ships, containers,
+  carts, crew) whose opening faces a lane of air traffic. From the pilot's
+  seat the ship flies out over the crevasse of the lower city toward the lift,
+  and the view ends on the station in orbit.
+- The city is procedural; how and why is in ADR 0012.
+
+The page: https://claude.ai/artifact/M54yaZ7kHkvvd3E28e8kRo. On the web build
+it is `greybox/day1.html`.
 
 ## Files
 
@@ -55,8 +62,8 @@ page on the branch `web-build`, in `greybox/`.
 
 W A S D to walk, Shift to run, Space to jump, E to open or close a thing,
 F for its action (fit the membrane), Esc to free the mouse. In «Первый
-день» also: Q to answer a call, B to block the caller, V to switch the view
-in flight. On a phone: a
+день» also: F to drink or to sit in the pilot's seat, Q to answer a call,
+B to block the caller, V to switch the view in flight. On a phone: a
 stick on the left, buttons on the right, drag to look.
 
 ## The metrics
