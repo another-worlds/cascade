@@ -32,6 +32,28 @@ greybox (ADR 0010), on ordinary computers, with no art yet (ADR 0009).
 7. The lift to the station is a tether 400 km up to a ring 60 km across, far
    beyond the fog; the camera reaches 1,600 km with a logarithmic depth buffer.
 
+## Update, 2026-12-11: night, a bottomless city, styles
+
+After Alex's third review:
+
+8. Night. The city wall is dark; its light comes from the windows. Far away a
+   window is smaller than a pixel, so the wall shows a dimmed average (30 %).
+   Exponential haze shifts the far city to violet; this is atmospheric
+   perspective, as Rune Skovbo Johansen describes it for games.
+9. No ground and no streets. Towers go 1.5 km down into a warm haze with no
+   bottom, as on Coruscant. The lower levels are left without detail on
+   purpose. Traffic flies only in lanes; the lowest lanes are deep in the haze.
+10. District styles. Avorion builds each faction's stations from its own
+    palette and parts. We do the same for 16 districts: a palette of walls, a
+    neon colour, how often towers wear light rings, how many windows are lit,
+    warm or cool. We found no public description of Avorion's generator, so
+    only the idea is borrowed.
+11. Modules on towers: light rings, corner strips, outside lift shafts, roof
+    plant, landing pads with a parked craft, balconies. Two instanced meshes.
+12. Five kinds of craft (aerocar, fast skiff, shuttle, city bus, hauler), each
+    a few boxes with vertex shades and light strips, ten hull colours and
+    sizes from 0.85 to 1.35. One instanced mesh per kind.
+
 ## Consequences
 
 - The city looks dense at a cost of a few dozen draw calls.
@@ -45,3 +67,5 @@ greybox (ADR 0010), on ordinary computers, with no art yet (ADR 0009).
   https://www.shamusyoung.com/twentysidedtale/?p=2968
 - Area 18, Star Citizen wiki: https://starcitizen.tools/Area_18
 - Drake Cutter Scout, 20 × 16 × 6 m: https://starcitizen.tools/Drake_Cutter_Scout
+- Rune Skovbo Johansen, atmospheric perspective in games: https://blog.runevision.com/
+- Avorion, factions and stations: https://avorion.fandom.com/wiki/Station

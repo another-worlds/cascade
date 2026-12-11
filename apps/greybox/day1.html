@@ -1,5 +1,5 @@
 <title>Первый день · Каскад</title>
-<meta name="claude:search" content="Серый 3D-прототип обучающей сцены игры «Каскад» в браузере. Игрок просыпается в хабе как в Star Citizen, открывает жалюзи на вечерний мегагород с воздушным трафиком, спускается в стеклянном лифте по гигантскому атриуму с мастерскими и чинит свой первый корабль снаружи и изнутри. Пол бокса опускается в ангар, и корабль вылетает над разломом нижнего города к подъёмнику на орбитальную станцию. Похоже на грейбокс уровня и вертикальный срез.">
+<meta name="claude:search" content="Серый 3D-прототип обучающей сцены игры «Каскад» в браузере. Игрок просыпается в хабе как в Star Citizen, открывает жалюзи на ночной бездонный мегагород с воздушным трафиком, спускается в стеклянном лифте по гигантскому атриуму с мастерскими и чинит свой первый корабль снаружи и изнутри. Пол бокса опускается в ангар, и корабль вылетает над городом без дна к подъёмнику на орбитальную станцию. Похоже на грейбокс уровня и вертикальный срез.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -65,7 +65,7 @@ body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans"
 </style>
 
 <div id="view"></div>
-<div class="hud tl"><b>Каскад · первый день</b><span class="note" id="note">Вечер.</span></div>
+<div class="hud tl"><b>Каскад · первый день</b><span class="note" id="note">Ночь.</span></div>
 <div class="hud metrics" id="metrics">Загружаем…</div>
 <div class="hud keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> взять, открыть, нажать · <kbd>F</kbd> выпить, сесть, второе действие<br><kbd>Q</kbd> ответить · <kbd>B</kbd> заблокировать · <kbd>V</kbd> вид в полёте · <kbd>Esc</kbd> мышь</div>
 <div class="cross" id="cross"></div>
@@ -76,7 +76,7 @@ body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans"
 <div class="call" id="call" hidden><b>Входящий вызов · знакомый</b><button class="yes" id="ans">Ответить · Q</button><button id="blk">Заблокировать · B</button></div>
 <div class="start" id="start"><div>
 <h1>Первый день</h1>
-<p>Серый прототип обучающей сцены. Вечер, хаб на 240 м над улицей мегагорода. Ваш первый корабль ждёт в ремонтном цеху, и он немного сломан.</p>
+<p>Серый прототип обучающей сцены. Ночь, хаб на высоте 240 м в мегагороде без дна. Ваш первый корабль ждёт в ремонтном цеху, и он немного сломан.</p>
 <ul>
 <li>Хаб как в Star Citizen: жалюзи, свет, кофе, душ, туалет, шкаф, холодильник, экран. Почти всё открывается и включается. Начните с окна.</li>
 <li>Стеклянный лифт идёт вниз по гигантскому атриуму, вокруг сотни мастерских.</li>
@@ -116,9 +116,10 @@ const tmp = new THREE.Object3D();
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---------- the person: metrics of the game (metres, seconds) ----------
-const R = 0.3, H = 1.8, EYE = 1.65, STEP = 0.36, WALK = 2.0, RUN = 4.6, JUMP = 3.4, G = 9.81, REACH = 3.5;
+const R = 0.3, H = 1.8, EYE = 1.65, STEP = 0.36, WALK = 2.8, RUN = 6.0, JUMP = 3.4, G = 9.81, REACH = 3.5;
 // Heights from the floor of our hab, which is 240 m above the street.
 const FLOOR_HEIGHT = 240, GROUND = -FLOOR_HEIGHT;
+const DEPTH = 1500;    // the city has no bottom: towers go this far below the zero level into haze
 const RF = -60;        // the repair floor
 const HG = -90;        // the hangar floor
 const HC = HG + 20;    // the hangar ceiling
@@ -148,7 +149,7 @@ function fmt(r) {
 const lab = l => `<i class="lab ${esc(l)}">${esc(LABEL[l] || l)}</i>`;
 const row = ([a, b]) => `<div class="row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
 
-// ---------- renderer, scene, camera: an evening in haze ----------
+// ---------- renderer, scene, camera: a night in haze ----------
 const view = $('#view');
 let renderer;
 try {
@@ -165,13 +166,14 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 view.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const HAZE = new THREE.Color('#D8CBBE');
-scene.fog = new THREE.FogExp2(HAZE, 0.00007);
+const HAZE = new THREE.Color('#2E2A35');
+scene.fog = new THREE.FogExp2(HAZE, 0.00014);
 const camera = new THREE.PerspectiveCamera(72, view.clientWidth / view.clientHeight, 0.05, 1.6e6);
-scene.add(new THREE.HemisphereLight('#D7E0EA', '#7A6E62', 1.35));
-// A low evening sun from the north-west; it follows the player, so shadows stay sharp.
+// Night. The hemisphere keeps interiors readable; the city itself is darkened in its
+// own shader, so its windows, neon and traffic carry the picture. The moon follows the player.
+scene.add(new THREE.HemisphereLight('#9FB0CC', '#3A322C', 1.15));
 const SUN_OFF = new THREE.Vector3(-55, 38, 70);
-const sun = new THREE.DirectionalLight('#FFD2A0', 2.4);
+const sun = new THREE.DirectionalLight('#A9BEE6', 0.8);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 260});
@@ -219,8 +221,9 @@ const M = {
   field: new THREE.MeshBasicMaterial({color: '#9BD4FF', transparent: true, opacity: 0.07, depthWrite: false}),
   light: new THREE.MeshBasicMaterial({color: '#F5F7F6'}),
   warm: new THREE.MeshBasicMaterial({color: '#FFD9A8'}),
+  path: new THREE.MeshBasicMaterial({color: '#FF8A3D'}),
   coffee: new THREE.MeshBasicMaterial({color: '#3B2416'}),
-  facade: new THREE.MeshLambertMaterial({color: '#B9B7B3'}),
+  facade: new THREE.MeshLambertMaterial({color: '#4A4C52'}),
   edge: new THREE.LineBasicMaterial({color: '#4D5557', transparent: true, opacity: 0.55})
 };
 const MODMAT = {
@@ -255,7 +258,7 @@ varying vec3 vCN;
 float cH(vec2 p) { return fract(sin(mod(dot(p, vec2(12.9898, 78.233)), 6283.18)) * 43758.5453); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 vec3 cGlow = vec3(0.0);
-diffuseColor.rgb *= clamp(1.0 + (vCP.y - (${GROUND.toFixed(1)})) / 420.0, 0.28, 1.0);
+diffuseColor.rgb *= 0.13 * clamp(1.0 + (vCP.y - (${GROUND.toFixed(1)})) / 420.0, 0.28, 1.0);
 if (abs(vCN.y) < 0.75) {
   float cu = abs(vCN.x) > abs(vCN.z) ? vCP.z : vCP.x;
   vec2 cg = vec2(cu / 3.2, vCP.y / 3.8);
@@ -265,16 +268,20 @@ if (abs(vCN.y) < 0.75) {
   // far away a window is smaller than a pixel: fade to the average instead of shimmering
   vec2 fw = fwidth(cg);
   float aa = clamp(1.0 - max(fw.x, fw.y) * 1.5, 0.0, 1.0);
-  float cwA = mix(0.37, cw, aa), litA = mix(0.44, step(0.56, ch), aa);
+  float cLit = 0.3 + 0.45 * cH(floor(vCP.xz / 700.0) + 3.0), cCool = 0.55 + 0.42 * cH(floor(vCP.xz / 700.0) + 9.0);
+  float cwA = mix(0.37, cw, aa), litA = mix(1.0 - cLit, step(cLit, ch), aa);
   diffuseColor.rgb *= 1.0 - 0.5 * cwA;
-  cGlow = cwA * litA * mix(vec3(1.0, 0.72, 0.44), vec3(0.62, 0.86, 1.0), step(0.86, ch) * aa + 0.14 * (1.0 - aa)) * ${glow.toFixed(2)};
+  cGlow = cwA * litA * mix(vec3(1.0, 0.72, 0.44), vec3(0.62, 0.86, 1.0), step(cCool, ch) * aa + (1.0 - cCool) * (1.0 - aa)) * ${glow.toFixed(2)} * mix(0.3, 1.0, aa);
 }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cGlow;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cGlow;')
+      // below the zero level the city sinks into a warm haze that has no bottom
+      .replace('#include <fog_fragment>', `gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.17, 0.11, 0.09), 0.92 * smoothstep(0.0, 1300.0, (${GROUND.toFixed(1)}) - vCP.y));
+#include <fog_fragment>`);
   };
   m.customProgramCacheKey = () => 'city' + glow;
   return m;
 }
-const CITY = cityMat('#FFFFFF', 0.95);
+const CITY = cityMat('#FFFFFF', 1.3);
 
 // A box whose UVs are in metres, so the grid texture shows 1 m squares on every face.
 function metricBox(w, h, d) {
@@ -436,7 +443,7 @@ addBox(WIN.x1, WIN.y0, 0, 46.6, WIN.y1, 0.2, M.wall);
 for (const x of [42.3, 44.1]) deco(x - 0.04, WIN.y0, 0.02, x + 0.04, WIN.y1, 0.18, M.frame);
 glassPane(WIN.x0, WIN.y0, 0.08, WIN.x1, WIN.y1, 0.12);
 // shutters: six slats that roll up into the ceiling
-const SHUT = {name: 'Жалюзи', code: 'SH-6 v1', facts: [['Окно', '5,4 × 2,3 м'], ['Вид', 'на север, 240 м над улицей']],
+const SHUT = {name: 'Жалюзи', code: 'SH-6 v1', facts: [['Окно', '5,4 × 2,3 м'], ['Вид', 'на север, 240 м над нулевым уровнем']],
   hint: () => S.shutters ? 'E — закрыть жалюзи' : 'E — открыть жалюзи', use: () => { S.shutters = !S.shutters; if (S.shutters && !S.seenCity) { S.seenCity = true; setTimeout(() => toast('Город.', 2500), 1800); } }};
 const slats = [];
 for (let i = 0; i < 6; i++) {
@@ -448,6 +455,7 @@ addBox(40.0, 1.05, -1.35, 40.05, 1.3, -1.15, M.accent, {ghost: true, kit: {...SH
 addBox(39.8, 0, -8.6, 41.4, 3, -8.4, M.wall);
 addBox(42.4, 0, -8.6, 46.6, 3, -8.4, M.wall);
 addBox(41.4, 2.1, -8.6, 42.4, 3, -8.4, M.wall);
+deco(41.4, 2.16, -8.4, 42.4, 2.22, -8.36, M.path, {edges: false, shadow: false});
 addDoor(41.4, 0, -8.55, 42.4, 2.1, -8.45, 'x', 1.0, {name: 'Дверь хаба', code: 'D-100 · хаб 1207', facts: [['Проём', '1,0 × 2,1 м'], ['Открывается', 'сама, когда вы рядом']]});
 // the bed, by the window
 const BED = {name: 'Кровать', code: 'BD-2 v1', facts: [['Размер', '1,6 × 2,2 м'], ['Зачем', 'здесь вы входите в игру и выходите из неё']], hint: () => 'E — лечь', use: () => toast('Здесь персонаж спит, пока вас нет в игре. Каждый день начинается отсюда.')};
@@ -504,7 +512,7 @@ addBox(44.9, 0, -6.0, 46.4, 3, -5.8, M.wall);
 addBox(44.0, 2.1, -6.0, 44.9, 3, -5.8, M.wall);
 addDoor(44.0, 0, -5.95, 44.9, 2.1, -5.85, 'x', 0.9, {name: 'Дверь санблока', code: 'D-90', facts: [['Внутри', 'туалет, душ, умывальник']]});
 lamp(44.2, -7.4, 45.8, -7.2, 3.0);
-const WC = {name: 'Туалет', code: 'WC-1', facts: [], hint: () => 'E — воспользоваться', use: () => fadeOut('Готово. Вечер продолжается.')};
+const WC = {name: 'Туалет', code: 'WC-1', facts: [], hint: () => 'E — воспользоваться', use: () => fadeOut('Готово. Ночь продолжается.')};
 addBox(45.8, 0, -6.9, 46.4, 0.45, -6.35, M.white, {kit: WC});
 deco(46.25, 0.45, -6.9, 46.4, 0.9, -6.35, M.white, {kit: WC});
 const SHOWER = {name: 'Душ', code: 'SW-1', facts: [['Кабина', '1,3 × 1,3 м']], hint: () => S.shower > 0 ? 'E — выключить воду' : 'E — включить воду', use: () => { S.shower = S.shower > 0 ? 0 : 9; }};
@@ -609,6 +617,7 @@ addBox(56, ATR.y0 - 0.2, -31.4, 60, ATR.y0, -27.2, M.dark);
 const cabinAt = y => () => !cabin.moving && Math.abs(cabin.at - y) < 0.01;
 const LDOOR = {name: 'Дверь лифта', code: 'LD-140 v1', facts: [['Проём', '1,4 × 2,2 м'], ['Открывается', 'когда кабина на этаже']]};
 addDoor(55.85, 0, -30.0, 55.95, 2.2, -28.6, 'z', -1.4, LDOOR, {when: cabinAt(0)});
+for (const y of [0, RF]) deco(55.72, y + 2.3, -30.0, 55.78, y + 2.38, -28.6, M.path, {edges: false, shadow: false});
 addDoor(55.85, RF, -30.0, 55.95, RF + 2.2, -28.6, 'z', -1.4, LDOOR, {when: cabinAt(RF)});
 deco(55.76, 1.1, -28.35, 55.8, 1.3, -28.15, M.accent, {kit: {name: 'Вызов лифта', code: 'жилой этаж', facts: [], hint: () => 'E — вызвать лифт', use: () => callCabin(0)}});
 deco(55.76, RF + 1.1, -28.35, 55.8, RF + 1.3, -28.15, M.accent, {kit: {name: 'Вызов лифта', code: 'ремонтный этаж', facts: [], hint: () => 'E — вызвать лифт', use: () => callCabin(RF)}});
@@ -935,6 +944,7 @@ deco(0.2, RF + 0.8, -3.13, 1.6, RF + 1.6, -3.09, M.dark, {kit: PORT, edges: fals
 addBox(0.3, RF + 0.55, -4.6, 1.5, RF + 0.8, -3.1, M.frame, {kit: PORT});
 label('Приёмный порт', 0.9, RF + 1.9, -3.25, 0.18);
 mirror(26, 11, 16.5, RF + 6.5, -3.13, Math.PI, {name: 'Зеркальная стена', code: 'MW-26', facts: [['Размер', '26 × 11 м'], ['Зачем', 'бокс кажется больше']], src: 'В сером прототипе зеркало — полированная панель, без отражений.'});
+deco(27.25, RF + 2.42, -27.14, 28.65, RF + 2.5, -27.08, M.path, {edges: false, shadow: false});
 boothFront(B12, {data: {name: 'Дверь бокса Б-12', code: 'ваш бокс', facts: [['Доступ', 'открыт для вас']]}, when: () => S.plat === 'up'});
 
 // ---------- Б-11: a module swap under a bridge crane ----------
@@ -1095,14 +1105,15 @@ label('Поле: люди не пройдут, корабли пройдут', 1
 // ---------- our tower: blocks around all of this; open at the hangar and around the atrium ----------
 {
   const T = {x0: -40, x1: 145, z0: -100, z1: 0.25}, f = {edges: false, shadow: false, noPick: false};
-  deco(T.x0, GROUND, T.z0, ATR.x0, HG - 0.3, T.z1, M.facade, f);
+  deco(T.x0, GROUND - DEPTH, T.z0, ATR.x0, HG - 0.3, T.z1, M.facade, f);
   deco(T.x0, HC + 0.2, T.z0, ATR.x0, 160, T.z1, M.facade, f);
   deco(T.x0, HG - 0.3, T.z0, HX[0] - 0.2, HC + 0.2, T.z1, M.facade, f);
   deco(HX[1] + 0.2, HG - 0.3, T.z0, ATR.x0, HC + 0.2, T.z1, M.facade, f);
   deco(HX[0] - 0.2, HG - 0.3, T.z0, HX[1] + 0.2, HC + 0.2, HZ[0] - 0.2, M.facade, f);
-  deco(ATR.x1, GROUND, T.z0, T.x1, 160, T.z1, M.facade, f);
-  deco(ATR.x0, GROUND, T.z0, ATR.x1, 160, ATR.z0, M.facade, f);
-  deco(ATR.x0, GROUND, ATR.z1, ATR.x1, 160, T.z1, M.facade, f);
+  deco(ATR.x1, GROUND - DEPTH, T.z0, T.x1, 160, T.z1, M.facade, f);
+  deco(ATR.x0, GROUND - DEPTH, T.z0, ATR.x1, 160, ATR.z0, M.facade, f);
+  deco(ATR.x0, GROUND - DEPTH, ATR.z1, ATR.x1, 160, T.z1, M.facade, f);
+  deco(ATR.x0, GROUND - DEPTH, ATR.z0, ATR.x1, ATR.y0 - 0.5, ATR.z1, M.facade, f);
 }
 
 // ========== THE MEGACITY ==========
@@ -1112,43 +1123,34 @@ const CELL = 200, STREET = 24;
 const CREV = {x0: -3000, x1: 3000, z0: 300, z1: 420, depth: 420};
 const LIFT = {x: 3000, z: 22000, top: 400000};
 const RING = {x: 900, z: 2600};
-const SKY_HIGH = new THREE.Color('#5E7FA3'), SPACE = new THREE.Color('#0C1626'), WARM = new THREE.Color('#F0C9A0');
+const SKY_HIGH = new THREE.Color('#16223A'), SPACE = new THREE.Color('#03060C'), WARM = new THREE.Color('#5A3A30'), DEEPC = new THREE.Color('#2A1A14');
 {
   const R0 = 1e6;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(R0, 48, 32), new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false}));
   const pos = sky.geometry.attributes.position, col = [], c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
-    const e = Math.max(0, pos.getY(i) / R0), west = Math.max(0, (-pos.getX(i) + pos.getZ(i)) / R0 / 1.4);
-    c.copy(HAZE).lerp(WARM, west * (1 - Math.min(1, e * 4)) * 0.8);
-    c.lerp(SKY_HIGH, smooth(clamp01(e / 0.35)));
-    c.lerp(SPACE, smooth(clamp01((e - 0.35) / 0.55)));
+    const e = pos.getY(i) / R0;
+    if (e < 0) c.copy(HAZE).lerp(DEEPC, smooth(clamp01(-e / 0.4)));
+    else { c.copy(WARM).lerp(HAZE, smooth(clamp01(e / 0.06))); c.lerp(SKY_HIGH, smooth(clamp01((e - 0.04) / 0.3))); c.lerp(SPACE, smooth(clamp01((e - 0.3) / 0.6))); }
     col.push(c.r, c.g, c.b);
   }
   sky.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   sky.renderOrder = -1;
   scene.add(sky);
-}
-// The ground: one plane with holes for the crevasse and for our atrium.
-{
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d'), px = Math.round(256 * STREET / CELL);
-  g.fillStyle = '#A9AFAF'; g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#7E878A'; g.fillRect(0, 0, 256, px); g.fillRect(0, 0, px, 256);
-  g.fillStyle = '#E8D9B8'; g.fillRect(0, px / 2 - 1, 256, 2); g.fillRect(px / 2 - 1, 0, 2, 256);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
-  t.repeat.set(1 / CELL, 1 / CELL);
-  t.offset.set(-(CELL / 2 - STREET / 2) / CELL, (CELL / 2 + STREET / 2) / CELL);
-  const S0 = 40000, shape = new THREE.Shape();
-  shape.moveTo(-S0, -S0); shape.lineTo(S0, -S0); shape.lineTo(S0, S0); shape.lineTo(-S0, S0); shape.lineTo(-S0, -S0);
-  for (const [x0, z0, x1, z1] of [[CREV.x0, CREV.z0, CREV.x1, CREV.z1], [ATR.x0, ATR.z0, ATR.x1, ATR.z1]]) {
-    const h = new THREE.Path();
-    h.moveTo(x0, -z0); h.lineTo(x0, -z1); h.lineTo(x1, -z1); h.lineTo(x1, -z0); h.lineTo(x0, -z0);
-    shape.holes.push(h);
+  const r = rng(31), stars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({color: '#DDE6F5', fog: false}), 1600);
+  for (let i = 0; i < 1600; i++) {
+    const az = r() * Math.PI * 2, el = 0.25 + r() * 1.3, R1 = 9e5;
+    tmp.position.set(R1 * Math.cos(el) * Math.cos(az), R1 * Math.sin(el), R1 * Math.cos(el) * Math.sin(az)); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(900 + r() * 1400); tmp.updateMatrix();
+    stars.setMatrixAt(i, tmp.matrix);
   }
-  const ground = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshLambertMaterial({map: t}));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = GROUND;
-  scene.add(ground);
+  scene.add(stars);
+}
+// No ground: layers of haze below the zero level, so depth reads from above.
+for (const [y, o] of [[-120, 0.05], [-420, 0.08], [-850, 0.11]]) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000), new THREE.MeshBasicMaterial({color: '#6A4A3A', transparent: true, opacity: o, depthWrite: false, fog: false, side: THREE.DoubleSide}));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(0, GROUND + y, 8000);
+  scene.add(m);
 }
 // Buildings by Pixel City's rules, in types of very different size: blocks with
 // a wide base, towers on a stylobate, slabs, needles, low filler, and superblocks
@@ -1162,7 +1164,7 @@ const lognorm = (m, s) => m * Math.min(3, Math.max(0.3, Math.exp(s * gauss())));
 const HQ = {x: 4200, z: 7600}, WALL = {x0: 2900, x1: 5500, z0: 6300, z1: 8900};
 const STACKS = [[3300, 6800], [3450, 6660], [5150, 8450], [5020, 8600], [3260, 8560]];
 const MEGA = [  // rectangles the ordinary blocks keep out of
-  [-200, -160, 300, 280], [CREV.x0, CREV.z0 - 20, CREV.x1, CREV.z1 + 20], [RING.x - 250, RING.z - 250, RING.x + 250, RING.z + 250],
+  [-200, -160, 300, 280], [RING.x - 250, RING.z - 250, RING.x + 250, RING.z + 250],
   [-4050, 5050, -2550, 6550], [-2200, 6500, -1200, 7500],
   [HQ.x - 420, HQ.z - 420, HQ.x + 420, HQ.z + 420],
   [WALL.x0 - 70, WALL.z0 - 70, WALL.x1 + 70, WALL.z0 + 70], [WALL.x0 - 70, WALL.z1 - 70, WALL.x1 + 70, WALL.z1 + 70],
@@ -1222,8 +1224,19 @@ function building(type, x, z, w, d, h) {
   }
   if (h > 140) crown(tiers[tiers.length - 1], h);
   if (rand() < 0.4) sign(tiers[first]);
+  B[b].t0 = first;
+  B[b].t1 = tiers.length - 1;
   return b;
 }
+// Districts with a style of their own, the way each faction in Avorion builds in its
+// own colours: a palette for the walls, a neon accent, how often towers wear light rings.
+const STYLES = [
+  {tones: ['#C9B49A', '#B8A48C', '#D6C3A6'], neon: 0, ring: 0.25}, {tones: ['#A7ABAE', '#9EA4A6', '#B5B8B8'], neon: 1, ring: 0.15},
+  {tones: ['#5E6B78', '#4F5A66', '#6E7A86'], neon: 2, ring: 0.45}, {tones: ['#E6E4DE', '#DCDAD2', '#F0EEE8'], neon: 3, ring: 0.2},
+  {tones: ['#7FA9AE', '#6E9AA0', '#8FB8BB'], neon: 1, ring: 0.35}, {tones: ['#9A6E55', '#8A5E48', '#A87C62'], neon: 4, ring: 0.2},
+  {tones: ['#6A6A70', '#5C5C62', '#77777D'], neon: 0, ring: 0.4}];
+const DIST = (() => { const r = rng(17); return Array.from({length: 16}, (_, i) => ({x: -6000 + r() * 12000, z: -800 + r() * 13000, s: STYLES[i % STYLES.length]})); })();
+const styleAt = (x, z) => { let best = DIST[0], bd = Infinity; for (const d of DIST) { const q = (x - d.x) ** 2 + (z - d.z) ** 2; if (q < bd) { bd = q; best = d; } } return best.s; };
 const blocked = (x0, z0, x1, z1) => MEGA.some(([a, b, c, d]) => x1 > a && x0 < c && z1 > b && z0 < d);
 const used = new Set();
 // superblocks: four cells under one podium, across the street in the middle (never a traffic lane)
@@ -1268,7 +1281,7 @@ for (let gx = -30; gx <= 30; gx++) for (let gz = -6; gz <= 60; gz++) {
   if (used.has(gx + ',' + gz)) continue;
   const cx = gx * CELL, cz = gz * CELL, dist = Math.hypot(cx - 50, cz + 50);
   if (rand() > (dist < 2500 ? 0.85 : dist < 7000 ? 0.62 : 0.42)) continue;
-  const room = CELL - STREET - 8, made = [], zone = dist < 3000 ? 1 : dist < 8000 ? 0.8 : 0.55;
+  const room = CELL - STREET - 8, made = [], zone = dist < 3000 ? 1.35 : dist < 8000 ? 1.1 : 0.7;
   const one = (type, w, d, h) => {
     const x = cx + (rand() - 0.5) * (room - w), z = cz + (rand() - 0.5) * (room - d);
     if (blocked(x - w / 2, z - d / 2, x + w / 2, z + d / 2)) return;
@@ -1365,15 +1378,44 @@ megaBlock(LIFT.x, LIFT.z, [[900, 900, 300], [520, 520, 900], [260, 260, 1500]], 
 { const b = B.length; B.push({name: 'Стена', h: 900, w: 18000, d: 400}); tiers.push({x: 0, z: 18200, w: 18000, d: 400, y0: 0, y1: 900, b}); }
 const towerMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), CITY, tiers.length);
 {
-  const c = new THREE.Color(), tones = ['#E2E1DD', '#CFD2D2', '#ECEAE4', '#BCC3C6', '#A9C1C6', '#C9C0B4', '#9EA4A6'];
-  const r = rng(77);
+  const c = new THREE.Color();
   tiers.forEach((t, i) => {
-    tmp.position.set(t.x, GROUND + (t.y0 + t.y1) / 2, t.z); tmp.rotation.set(0, 0, 0); tmp.scale.set(t.w, t.y1 - t.y0, t.d); tmp.updateMatrix();
+    const y0 = t.y0 === 0 ? -DEPTH : t.y0;  // foundations go down into the haze
+    tmp.position.set(t.x, GROUND + (y0 + t.y1) / 2, t.z); tmp.rotation.set(0, 0, 0); tmp.scale.set(t.w, t.y1 - y0, t.d); tmp.updateMatrix();
     towerMesh.setMatrixAt(i, tmp.matrix);
-    towerMesh.setColorAt(i, c.set(tones[Math.floor(r() * tones.length)]));
+    towerMesh.setColorAt(i, c.set(styleAt(t.x, t.z).tones[t.b % 3]));
   });
 }
 towerMesh.userData.towers = true;
+{
+  const glow = [], greeb = [], WARMW = new THREE.Color('#FFC27A'), SHAFT = new THREE.Color('#3E8C96'), PADL = new THREE.Color('#FFD39A'), COOLW = new THREE.Color('#BFE3F2');
+  for (const bd of B) {
+    if (bd.t0 === undefined || bd.h < 60) continue;
+    const main = tiers[bd.t0], top = tiers[bd.t1], st = styleAt(main.x, main.z);
+    const tierAt = y => { for (let i = bd.t0; i <= bd.t1; i++) if (y >= tiers[i].y0 && y < tiers[i].y1) return tiers[i]; return top; };
+    if (rand() < st.ring) for (let k = 1, n = 2 + Math.floor(rand() * 4); k <= n; k++) { const y = bd.h * k / (n + 1), t = tierAt(y); glow.push([t.x, y, t.z, t.w + 1.2, 0.9, t.d + 1.2, rand() < 0.5 ? NEON[st.neon] : WARMW]); }
+    if (rand() < 0.18) for (const [sx, sz] of [[-1, -1], [1, 1]]) glow.push([main.x + sx * main.w / 2, main.y1 / 2, main.z + sz * main.d / 2, 1, main.y1, 1, COOLW]);
+    if (rand() < 0.22 && bd.h > 150) { const f = rand() < 0.5 ? 1 : -1; glow.push([main.x + f * (main.w / 2 + 1.5), main.y1 * 0.45, main.z, 3, main.y1 * 0.9, 4, SHAFT]); }
+    for (let k = 2 + Math.floor(rand() * 3); k > 0; k--) { const sz = 3 + rand() * 7; greeb.push([top.x + (rand() - 0.5) * (top.w - sz), bd.h + sz * 0.3, top.z + (rand() - 0.5) * (top.d - sz), sz, sz * 0.6, sz * (0.6 + rand() * 0.8)]); }
+    if (rand() < 0.3 && top.w > 20) {
+      const px = top.x + (rand() < 0.5 ? 1 : -1) * (top.w / 2 + 8);
+      greeb.push([px, bd.h - 2, top.z, 18, 1, 18]);
+      glow.push([px, bd.h - 1.4, top.z, 18.4, 0.3, 18.4, PADL]);
+      if (rand() < 0.6) greeb.push([px, bd.h, top.z, 3, 1.6, 7]);
+    }
+    if (rand() < 0.2 && main.y1 > 60) {
+      const y = 30 + rand() * (main.y1 - 50), f = rand() < 0.5 ? 1 : -1, w = Math.min(main.w * 0.6, 24);
+      greeb.push([main.x, y, main.z + f * (main.d / 2 + 4), w, 1, 8]);
+      glow.push([main.x, y + 0.6, main.z + f * (main.d / 2 + 8), w, 0.25, 0.3, PADL]);
+    }
+  }
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const gm = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({color: '#FFFFFF'}), glow.length);
+  glow.forEach(([x, y, z, w, h, d, col], i) => { tmp.position.set(x, GROUND + y, z); tmp.rotation.set(0, 0, 0); tmp.scale.set(w, h, d); tmp.updateMatrix(); gm.setMatrixAt(i, tmp.matrix); gm.setColorAt(i, col); });
+  const rm = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({color: '#6A6E76'}), greeb.length);
+  greeb.forEach(([x, y, z, w, h, d], i) => { tmp.position.set(x, GROUND + y, z); tmp.scale.set(w, h, d); tmp.updateMatrix(); rm.setMatrixAt(i, tmp.matrix); });
+  scene.add(gm, rm);
+}
 scene.add(towerMesh);
 pickables.push(towerMesh);
 {
@@ -1381,7 +1423,7 @@ pickables.push(towerMesh);
   const glow = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.05, 1.05, 1, 20), new THREE.MeshBasicMaterial({color: '#FF7A2A'}), STACKS.length);
   STACKS.forEach(([x, z], i) => {
     const h = 320 + i * 25;
-    tmp.position.set(x, GROUND + h / 2, z); tmp.scale.set(26, h, 26); tmp.updateMatrix(); st.setMatrixAt(i, tmp.matrix);
+    tmp.position.set(x, GROUND + (h - DEPTH) / 2, z); tmp.scale.set(26, h + DEPTH, 26); tmp.updateMatrix(); st.setMatrixAt(i, tmp.matrix);
     tmp.position.set(x, GROUND + h - 8, z); tmp.scale.set(27, 10, 27); tmp.updateMatrix(); glow.setMatrixAt(i, tmp.matrix);
   });
   st.userData.landmark = {name: 'Труба завода', code: 'Центр', level: 'объект', facts: [['Высота', 'около 350 м']]};
@@ -1399,7 +1441,7 @@ pickables.push(towerMesh);
     far.push([x, z, 60 + r() * 160, 60 + r() * 160, 40 + r() * (Math.hypot(x, z) < 15000 ? 500 : 260)]);
   }
   const fm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), CITY, far.length);
-  far.forEach(([x, z, w, d, h], i) => { tmp.position.set(x, GROUND + h / 2, z); tmp.rotation.set(0, 0, 0); tmp.scale.set(w, h, d); tmp.updateMatrix(); fm.setMatrixAt(i, tmp.matrix); });
+  far.forEach(([x, z, w, d, h], i) => { tmp.position.set(x, GROUND + (h - DEPTH) / 2, z); tmp.rotation.set(0, 0, 0); tmp.scale.set(w, h + DEPTH, d); tmp.updateMatrix(); fm.setMatrixAt(i, tmp.matrix); });
   scene.add(fm);
 }
 // neon, rooftop lights, antennas
@@ -1415,49 +1457,12 @@ pickables.push(towerMesh);
   antennas.forEach((a, i) => { tmp.position.set(a.x, GROUND + (a.y0 + a.y1) / 2, a.z); tmp.scale.set(a.w, a.y1 - a.y0, a.w); tmp.updateMatrix(); am.setMatrixAt(i, tmp.matrix); });
   scene.add(am);
 }
-// the crevasse of the lower city: 6 km long, 120 m wide, 420 m deep, levels to the bottom
-{
-  const CW = cityMat('#B8B4AC', 1.2);
-  const crevData = {name: 'Разлом нижнего города', code: 'UC-1', level: 'объект', facts: [['Глубина', '420 м'], ['Ширина', '120 м'], ['Уровни', 'жилые и технические, до дна']]};
-  const top = GROUND - 0.5;
-  for (const [z0, z1] of [[CREV.z0 - 30, CREV.z0], [CREV.z1, CREV.z1 + 30]]) {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(CREV.x1 - CREV.x0, CREV.depth, z1 - z0), CW);
-    w.position.set(0, top - CREV.depth / 2, (z0 + z1) / 2);
-    w.userData.landmark = crevData;
-    scene.add(w);
-    pickables.push(w);
-  }
-  for (const x of [CREV.x0 - 15, CREV.x1 + 15]) { const e = new THREE.Mesh(new THREE.BoxGeometry(30, CREV.depth, CREV.z1 - CREV.z0), CW); e.position.set(x, top - CREV.depth / 2, (CREV.z0 + CREV.z1) / 2); scene.add(e); }
-  const bottom = new THREE.Mesh(new THREE.BoxGeometry(CREV.x1 - CREV.x0, 4, CREV.z1 - CREV.z0), new THREE.MeshLambertMaterial({color: '#4A4E52'}));
-  bottom.position.set(0, GROUND - CREV.depth - 2, (CREV.z0 + CREV.z1) / 2);
-  scene.add(bottom);
-  const r = rng(21), decks = [], lights = [], bridges = [];
-  for (let i = 0; i < 260; i++) {
-    const south = r() < 0.5, len = 30 + r() * 220, x = CREV.x0 + r() * (CREV.x1 - CREV.x0 - len), y = GROUND - 8 - r() * (CREV.depth - 20), dep = 3 + r() * 9;
-    decks.push([x + len / 2, y, south ? CREV.z0 + dep / 2 : CREV.z1 - dep / 2, len, 1.2, dep]);
-    lights.push([x + len / 2, y - 0.75, south ? CREV.z0 + dep - 0.2 : CREV.z1 - dep + 0.2, len, 0.2, 0.3]);
-  }
-  for (let x = CREV.x0 + 90; x < CREV.x1; x += 120 + r() * 160) {
-    const y = r() < 0.35 ? GROUND - 1 : GROUND - 15 - r() * 360, w = 5 + r() * 9;
-    bridges.push([x, y, (CREV.z0 + CREV.z1) / 2, w, 2, CREV.z1 - CREV.z0]);
-    lights.push([x - w / 2, y + 1.2, (CREV.z0 + CREV.z1) / 2, 0.3, 0.2, CREV.z1 - CREV.z0], [x + w / 2, y + 1.2, (CREV.z0 + CREV.z1) / 2, 0.3, 0.2, CREV.z1 - CREV.z0]);
-  }
-  for (let i = 0; i < 90; i++) { const x = CREV.x0 + r() * (CREV.x1 - CREV.x0), south = r() < 0.5; lights.push([x, GROUND - CREV.depth / 2, south ? CREV.z0 + 0.4 : CREV.z1 - 0.4, 1.2, CREV.depth, 0.3]); }
-  const put = (list, mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, list.length); list.forEach(([x, y, z, w, h, d], i) => { tmp.position.set(x, y, z); tmp.rotation.set(0, 0, 0); tmp.scale.set(w, h, d); tmp.updateMatrix(); m.setMatrixAt(i, tmp.matrix); }); scene.add(m); return m; };
-  put(decks, new THREE.MeshLambertMaterial({color: '#9EA1A0'}));
-  const bm = put(bridges, new THREE.MeshLambertMaterial({color: '#8E9293'}));
-  bm.userData.landmark = {name: 'Мост через разлом', code: 'UC-1', level: 'объект', facts: [['Длина', '120 м']]};
-  pickables.push(bm);
-  const lm = put(lights, new THREE.MeshBasicMaterial({color: '#FFFFFF'}));
-  const c = new THREE.Color();
-  lights.forEach((l, i) => lm.setColorAt(i, c.copy(NEON[i % 7 === 0 ? 0 : i % 11 === 0 ? 2 : 3])));
-}
 // the landing ring
 {
   const white = new THREE.MeshLambertMaterial({color: '#EEF1F1'}), sig = new THREE.MeshBasicMaterial({color: '#FF7A2A'});
-  const land = {name: 'Посадочное кольцо', code: 'LR-1', level: 'объект', facts: [['Высота над улицей', '300 м'], ['Диаметр', '280 м']]};
-  const pylon = new THREE.Mesh(new THREE.CylinderGeometry(14, 18, 300, 16), white);
-  pylon.position.set(RING.x, GROUND + 150, RING.z);
+  const land = {name: 'Посадочное кольцо', code: 'LR-1', level: 'объект', facts: [['Над нулевым уровнем', '300 м'], ['Диаметр', '280 м']]};
+  const pylon = new THREE.Mesh(new THREE.CylinderGeometry(14, 22, 300 + DEPTH, 16), white);
+  pylon.position.set(RING.x, GROUND + (300 - DEPTH) / 2, RING.z);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(140, 9, 12, 64), white);
   ring.rotation.x = Math.PI / 2;
   ring.position.set(RING.x, GROUND + 300, RING.z);
@@ -1509,19 +1514,51 @@ const lanes = [];
   let k = 0;
   for (let i = -12; i <= 12; i += 3) for (const dir of [1, -1]) lanes.push({axis: 'z', at: i * CELL + CELL / 2 + dir * 7, y: GROUND + alts[k++ % 5] + dir * 4, dir, v: 40 + r() * 35, n: 28, span: 9000, c0: 4600});
   for (let j = 0; j <= 30; j += 3) for (const dir of [1, -1]) lanes.push({axis: 'x', at: j * CELL + CELL / 2 + dir * 7, y: GROUND + (j === 0 ? 150 : alts[k++ % 5]) + dir * 4, dir, v: 40 + r() * 35, n: 28, span: 9000, c0: 0});
-  for (const [z, y] of [[340, -90], [380, -200], [360, -300]]) for (const dir of [1, -1]) lanes.push({axis: 'x', at: z + dir * 8, y: GROUND + y + dir * 3, dir, v: 30 + r() * 20, n: 24, span: 6000, c0: 0});
+  for (const [z, y] of [[100, -150], [700, -320], [1900, -520]]) for (const dir of [1, -1]) lanes.push({axis: 'x', at: z + dir * 8, y: GROUND + y + dir * 3, dir, v: 30 + r() * 20, n: 24, span: 6000, c0: 0});
 }
 const craftCount = lanes.reduce((s, l) => s + l.n, 0);
-const craft = new THREE.InstancedMesh(new THREE.BoxGeometry(3.4, 1.6, 8.5), new THREE.MeshLambertMaterial({color: '#FFFFFF', emissive: '#2A2018'}), craftCount);
-craft.frustumCulled = false;
-{
-  const c = new THREE.Color(), tones = ['#F2F2EE', '#C9D1D3', '#3F4A52', '#E86A2A', '#F2F2EE', '#59D2E0'];
-  for (let i = 0; i < craftCount; i++) craft.setColorAt(i, c.set(tones[i % tones.length]));
-  craft.userData.landmark = {name: 'Воздушное судно', code: 'трафик', level: 'объект', facts: [['Коридор', 'над улицей, на своей высоте']]};
+// a craft is a few boxes with vertex shades; light strips are full white, so they glow
+function craftGeo(parts) {
+  const pos = [], col = [];
+  for (const [w, h, d, x, y, z, k] of parts) {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), p = g.attributes.position, n = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z);
+      const v = k >= 1 ? 1 : k * (n.getY(i) > 0.5 ? 1.4 : n.getY(i) < -0.5 ? 0.55 : 1);
+      col.push(v, v, v);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
 }
-scene.add(craft);
-pickables.push(craft);
-const haulers = new THREE.InstancedMesh(new THREE.BoxGeometry(14, 9, 46), new THREE.MeshLambertMaterial({color: '#D9D6CF', emissive: '#3A2A1A'}), 14);
+const CRAFTS = [
+  {name: 'Аэрокар', w: 0.45, parts: [[2.6, 1.2, 6, 0, 0, 0, 0.42], [1.6, 0.7, 2, 0, 0.9, 0.8, 0.6], [2, 0.25, 0.2, 0, 0, 3.05, 1], [2.4, 0.3, 0.2, 0, 0.1, -3.05, 1]]},
+  {name: 'Скоростной катер', w: 0.15, parts: [[2.4, 1, 9, 0, 0, 0, 0.42], [9, 0.25, 3.5, 0, 0, -1.5, 0.38], [0.3, 1.6, 2.5, 0, 0.9, -3.5, 0.42], [1.2, 0.3, 0.2, 0, 0, 4.55, 1], [9.2, 0.2, 0.3, 0, 0, -3.2, 1]]},
+  {name: 'Челнок', w: 0.2, parts: [[4, 2.6, 12, 0, 0, 0, 0.42], [4.08, 0.5, 9, 0, 0.4, 0, 1], [1, 1, 4, 0, 1.8, -3, 0.42], [3, 0.4, 0.2, 0, -0.4, 6.05, 1], [3.6, 0.4, 0.2, 0, 0, -6.05, 1]]},
+  {name: 'Городской аэробус', w: 0.08, parts: [[4.2, 3.6, 17, 0, 0, 0, 0.42], [4.28, 0.7, 15, 0, 0.6, 0, 1], [3.8, 0.3, 0.2, 0, 1.3, 8.55, 1], [3.8, 0.5, 0.2, 0, -0.6, -8.55, 1]]},
+  {name: 'Грузовоз', w: 0.12, parts: [[4, 3.5, 5, 0, 0, 9, 0.42], [5, 5, 18, 0, 0.5, -2.5, 0.38], [0.6, 5.2, 0.6, 0, 0.5, -11.6, 0.38], [3.4, 0.4, 0.2, 0, 0, 11.55, 1], [4.6, 0.4, 0.2, 0, -1.2, -11.55, 1]]}
+];
+const HULLS = ['#E8E4DA', '#E86A2A', '#3FB7C8', '#C8442F', '#E9C08D', '#8FA0AA', '#4E6E9E', '#F2D34B', '#B07AE0', '#5FCB8E'].map(c => new THREE.Color(c));
+const craftT = new Uint8Array(craftCount), craftJ = new Uint32Array(craftCount), craftS = new Float32Array(craftCount);
+{
+  const r = rng(23), n = CRAFTS.map(() => 0);
+  for (let i = 0; i < craftCount; i++) {
+    let q = r(), t = 0;
+    while (t < CRAFTS.length - 1 && q > CRAFTS[t].w) { q -= CRAFTS[t].w; t++; }
+    craftT[i] = t; craftJ[i] = n[t]++; craftS[i] = 0.85 + r() * 0.5;
+  }
+  CRAFTS.forEach((k, t) => {
+    k.mesh = new THREE.InstancedMesh(craftGeo(k.parts), new THREE.MeshBasicMaterial({vertexColors: true}), n[t]);
+    k.mesh.frustumCulled = false;
+    for (let j = 0; j < n[t]; j++) k.mesh.setColorAt(j, HULLS[Math.floor(r() * HULLS.length)]);
+    k.mesh.userData.landmark = {name: k.name, code: 'воздушный трафик', level: 'объект', facts: [['Коридор', 'свой у каждой высоты']]};
+    scene.add(k.mesh);
+    pickables.push(k.mesh);
+  });
+}
+const haulers = new THREE.InstancedMesh(new THREE.BoxGeometry(14, 9, 46), new THREE.MeshLambertMaterial({color: '#D9D6CF', emissive: '#8A6A40'}), 14);
 haulers.frustumCulled = false;
 scene.add(haulers);
 function animateWorld(time) {
@@ -1532,12 +1569,12 @@ function animateWorld(time) {
       const s = ((k * step + l.v * l.dir * time) % l.span + l.span) % l.span - l.span / 2 + l.c0;
       if (l.axis === 'z') { tmp.position.set(l.at, l.y, s); tmp.rotation.set(0, l.dir > 0 ? 0 : Math.PI, 0); }
       else { tmp.position.set(s, l.y, l.at); tmp.rotation.set(0, l.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0); }
-      tmp.scale.setScalar(1);
+      tmp.scale.setScalar(craftS[i]);
       tmp.updateMatrix();
-      craft.setMatrixAt(i, tmp.matrix);
+      CRAFTS[craftT[i]].mesh.setMatrixAt(craftJ[i], tmp.matrix);
     }
   }
-  craft.instanceMatrix.needsUpdate = true;
+  for (const k of CRAFTS) k.mesh.instanceMatrix.needsUpdate = true;
   for (let h = 0; h < 14; h++) {
     const s = ((h * 1400 + 18 * time) % 20000 + 20000) % 20000 - 10000;
     tmp.position.set(s * (h % 2 ? 1 : -1), GROUND + 620 + (h % 4) * 90, 3000 + h * 1100);
@@ -2184,7 +2221,7 @@ function aim() {
     else if (o.userData.landmark) h = {type: 'far', data: o.userData.landmark, dist: hit.distance};
     else if (o.userData.atrium && hit.instanceId !== undefined) {
       const p = o.userData.atrium[hit.instanceId];
-      h = {type: 'far', dist: hit.distance, data: {name: 'Мастерская атриума', code: 'только вид, без входа', level: 'помещение', facts: [['Уровень', nf(p.y - p.h / 2 + FLOOR_HEIGHT) + ' м от улицы'], ['Фронт', nf(p.w) + ' × ' + nf(p.h) + ' м']]}};
+      h = {type: 'far', dist: hit.distance, data: {name: 'Мастерская атриума', code: 'только вид, без входа', level: 'помещение', facts: [['Уровень', nf(p.y - p.h / 2 + FLOOR_HEIGHT) + ' м от нулевого уровня'], ['Фронт', nf(p.w) + ' × ' + nf(p.h) + ' м']]}};
     } else if (o.userData.towers && hit.instanceId !== undefined) {
       const t = tiers[hit.instanceId], b = B[t.b];
       h = {type: 'far', dist: hit.distance, data: {name: b.name, code: 'TW-' + (1000 + t.b), level: 'объект', facts: [['Высота', nf(b.h) + ' м'], ['В плане', nf(b.w) + ' × ' + nf(b.d) + ' м']]}};
@@ -2293,7 +2330,7 @@ function useDrag() {
 document.addEventListener('pointerlockerror', () => { if (started) useDrag(); });
 async function enter() {
   $('#start').hidden = true;
-  if (!started) setNote('Вечер. Жалюзи закрыты. Корабль ждёт в цеху, бокс Б-12, −60 м.');
+  if (!started) setNote('Ночь. Жалюзи закрыты. Корабль ждёт в цеху, бокс Б-12, −60 м.');
   started = true;
   if (coarse) { $('#touch').hidden = false; return; }
   if (dragLook) return;
@@ -2366,7 +2403,7 @@ function frame(now) {
   if (frameNo++ % 3 === 0) aim();
   const v = S.flight ? 0 : Math.hypot(P.vel.x, P.vel.z);
   const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
-  $('#metrics').innerHTML = `На счету <b>${nf(S.wallet)} кр</b> · над улицей <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`}`;
+  $('#metrics').innerHTML = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`}`;
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -2386,6 +2423,7 @@ function face(x, y, z) {
 }
 window.__greybox = {P, S, C, keys, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, answer: answerCall, block: blockCall, view: toggleView,
   jump: () => { jumpQueued = true; }, open: openNode, close: closeNode,
+  crafts: CRAFTS,
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},
   enter: () => { $('#start').hidden = true; started = true; },
   get hover() { return hover; }, get held() { return held; }, get mech() { return mech; }, get demo() { return demo; }};
