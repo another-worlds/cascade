@@ -17,6 +17,21 @@ a separate game (ADR 0009).
 | 3.4 | Three axes in one world: things, places, people and power | later | |
 | 3.5 | Time and haulage: a clock, loads on the road, a price with inertia, higher actors who change their goals. A repair is a small, late push | **done**, 2026-12-10 (ADR 0008), in main after Alex's go | `cargo run --release --example water_time`; the page `apps/sim2d/time.html` «Ферма и рынок: время и перевозки» |
 
+## Stage 1: the grey prototype
+
+The first stage shown to the investor on 11 Dec 2026: checkpoints 1.0 and
+2.1–2.5, then a playtest with five players. Target: 3 months from the start,
+8 weeks of work and 4 weeks of reserve.
+
+| Weeks | Checkpoints |
+| --- | --- |
+| 1 | 1.0 the test bench; Godot built with double precision and linked to the core |
+| 2 | 2.1 the metrics gym |
+| 3–4 | 2.2 the kit of grey modules, 2.3 the port |
+| 5–6 | 2.4 the seamless zoom |
+| 7–8 | 2.5 the first minute |
+| 9–12 | reserve, builds for showings, the playtest, fixes |
+
 ## Track 1: foundation (scale)
 
 | # | Checkpoint | Status |
