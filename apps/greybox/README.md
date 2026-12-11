@@ -13,25 +13,26 @@ settlement, as on the 2D page.
 
 ## The scene «Первый день» (`day1.html`)
 
-The tutorial scene in grey: one evening, from the hab to the first flight
-(version 2, after Alex's review).
+The tutorial scene in grey: one night, from the hab to the first flight
+(version 3, after Alex's third review; the route is in ADR 0013).
 
-- A hab of 6.4 × 8.4 m, 240 m above the street, as in Star Citizen: shutters
-  that roll up on the city, lights, coffee to pour and drink, shower, toilet,
-  sink with a mirror panel, wardrobe with the work suit, fridge, kitchen
-  cabinets, a wall screen, and the water purifier from the core.
-- A glass lift down a giant atrium (80 × 80 m, 620 m deep) lined with
-  workshops of different sizes: a view only.
-- The repair floor: an 84 m glass corridor and six booths of different sizes.
-  Booth Б-12 is 36 × 24 m with a mirror wall and a 20 m ship with an interior.
-  The power module burnt outside and took the fuse inside with it. Repair it
-  yourself (order a module by conveyor, spare fuse in the ship's locker), call
-  the mechanic, or take a module from the scrap (with permission or by
-  breaking the lock). An acquaintance calls; B blocks him.
-- The booth floor goes 30 m down into a full hangar (parked ships, containers,
-  carts, crew) whose opening faces a lane of air traffic. From the pilot's
-  seat the ship flies out over the crevasse of the lower city toward the lift,
-  and the view ends on the station in orbit.
+- A hab of 6.4 × 8.4 m, 560 m above the zero level, as in Star Citizen:
+  shutters, lights, coffee, shower, toilet, wardrobe, fridge, a wall screen,
+  and the water purifier from the core. The window looks into a dense block
+  as in Area18: a terrace 14 m below, towers close on both sides, bridges,
+  neon, traffic, and at the end of the canyon the beacon of the spaceport.
+- A glass lift on the outside of our tower, 240 m down to the transport hub
+  in its middle: two platforms, people, a departures board.
+- The metro: one car, 70 s and 2 km over the city, into a station inside the
+  spaceport. The atrium lift goes from the station down to the repair floor.
+- Booth Б-12 is 20 × 14 m with a 12 m ship. The power module burnt outside
+  and took the fuse inside with it. Repair it yourself, call the mechanic, or
+  take a module from the scrap. On the bench a module opens into the parts of
+  an electric car's traction inverter; the ship's power panel is laid out like
+  an aircraft breaker panel.
+- The booth floor goes down into the hangar; the ship flies out over the city
+  toward the lift to the station. The end card shows the time of each part of
+  the route next to its target.
 - The city is procedural; how and why is in ADR 0012.
 
 The page: https://claude.ai/artifact/M54yaZ7kHkvvd3E28e8kRo. On the web build
