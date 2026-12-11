@@ -46,6 +46,8 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd site
+          # Served as is by GitHub Pages from this branch, without Jekyll.
+          touch .nojekyll
           git init -q -b web-build
           git add -A
           git -c user.name="github-actions[bot]" \
