@@ -3,9 +3,9 @@
 // instead of all of it. build.sh fails if the page uses a part not listed.
 export {
   BackSide, Box3, BoxGeometry, BufferGeometry, DoubleSide, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry,
-  DirectionalLight, EdgesGeometry, Float32BufferAttribute, FogExp2, Group, HemisphereLight,
+  DirectionalLight, EdgesGeometry, Float32BufferAttribute, FogExp2, Frustum, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
-  Path, PlaneGeometry, PointLight, Quaternion, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, Shape, ShapeGeometry, SphereGeometry,
+  Path, PlaneGeometry, PointLight, Quaternion, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, Shape, ShapeGeometry, Sphere, SphereGeometry,
   Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
