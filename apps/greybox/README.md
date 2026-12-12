@@ -47,6 +47,7 @@ it is `greybox/day1.html`.
 | `three-entry.js` | The parts of three.js that the page uses |
 | `package.json`, `package-lock.json` | three.js 0.186.1 and esbuild 0.25.10, pinned |
 | `build.sh` | Bundles three.js, wraps each page in a full document, copies the core |
+| `measure.mjs` | Counts draw calls, triangles and instances of a page without a GPU (ADR 0014) |
 
 ## Build and open
 

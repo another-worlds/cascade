@@ -118,7 +118,8 @@ import init, { Demo } from './pkg/cascade_web.js';
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
-const nf = (v, d = 0) => Number(v).toLocaleString('ru-RU', {minimumFractionDigits: d, maximumFractionDigits: d});
+const NF = [];
+const nf = (v, d = 0) => (NF[d] ||= new Intl.NumberFormat('ru-RU', {minimumFractionDigits: d, maximumFractionDigits: d})).format(Number(v));
 const smooth = t => t * t * (3 - 2 * t);
 const clamp01 = t => Math.min(1, Math.max(0, t));
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
@@ -2821,10 +2822,10 @@ function aim() {
     else if (o.userData.thing && hit.distance <= 12) h = {type: 'thing', data: o.userData.thing, mesh: o, near};
     else if (o.userData.landmark) h = {type: 'far', data: o.userData.landmark, dist: hit.distance};
     else if (o.userData.atrium && hit.instanceId !== undefined) {
-      const p = o.userData.atrium[hit.instanceId];
+      const p = o.userData.atrium[o.userData.ids ? o.userData.ids[hit.instanceId] : hit.instanceId];
       h = {type: 'far', dist: hit.distance, data: {name: 'Мастерская атриума', code: 'только вид, без входа', level: 'помещение', facts: [['Уровень', nf(p.y - p.h / 2 + FLOOR_HEIGHT) + ' м от нулевого уровня'], ['Фронт', nf(p.w) + ' × ' + nf(p.h) + ' м']]}};
     } else if (o.userData.towers && hit.instanceId !== undefined) {
-      const t = tiers[hit.instanceId], b = B[t.b];
+      const t = tiers[o.userData.ids ? o.userData.ids[hit.instanceId] : hit.instanceId], b = B[t.b];
       h = {type: 'far', dist: hit.distance, data: {name: b.name, code: 'TW-' + (1000 + t.b), level: 'объект', facts: [['Высота', nf(b.h) + ' м'], ['В плане', nf(b.w) + ' × ' + nf(b.d) + ' м']]}};
     }
   }
@@ -2990,10 +2991,102 @@ function step(dt) {
   updateDoors(dt);
   updateStory(dt);
 }
+// ---------- keep the frame light (ADR 0014) ----------
+// 1. The city is cut into tiles of 4 km, so what is behind the camera is not drawn,
+//    and the aim tests a tile before its instances.
+const DYNAMIC = new Set([...CRAFTS.map(k => k.mesh), haulers, climbers, drones.mesh, sparkMesh]);
+function tileInstances(mesh, cell) {
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color(), buckets = new Map();
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+  const gr = mesh.geometry.boundingSphere.radius;
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, m);
+    p.setFromMatrixPosition(m);
+    const key = Math.floor(p.x / cell) + ',' + Math.floor(p.z / cell);
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(i);
+  }
+  if (buckets.size < 2) return 0;
+  const parent = mesh.parent;
+  for (const ids of buckets.values()) {
+    const t = new THREE.InstancedMesh(mesh.geometry, mesh.material, ids.length);
+    t.position.copy(mesh.position); t.quaternion.copy(mesh.quaternion); t.scale.copy(mesh.scale);
+    t.castShadow = mesh.castShadow; t.receiveShadow = mesh.receiveShadow;
+    t.renderOrder = mesh.renderOrder; t.frustumCulled = mesh.frustumCulled;
+    t.userData = {...mesh.userData, ids: Int32Array.from(ids)};
+    let big = 0;
+    ids.forEach((id, j) => {
+      mesh.getMatrixAt(id, m); t.setMatrixAt(j, m);
+      m.decompose(p, q, sc); big = Math.max(big, gr * Math.max(sc.x, sc.y, sc.z));
+      if (mesh.instanceColor) { mesh.getColorAt(id, col); t.setColorAt(j, col); }
+    });
+    t.computeBoundingSphere();
+    t.userData.big = big;  // the largest instance in the tile: the tile goes when even it is under a pixel
+    parent.add(t);
+    for (const list of [solids, pickables]) if (list.includes(mesh)) list.push(t);
+  }
+  for (const list of [solids, pickables]) { const i = list.indexOf(mesh); if (i >= 0) list.splice(i, 1); }
+  parent.remove(mesh);
+  return buckets.size;
+}
+let cityTiles = 0;
+for (const o of [...scene.children]) {
+  if (o.isInstancedMesh && o.count >= 2000 && !DYNAMIC.has(o) && o.material.fog !== false) cityTiles += tileInstances(o, 4000);
+}
+// 2. Small things far away are not drawn: a thing under a pixel, and its outline
+//    under 8 pixels (the cull distances of Unreal, by size on screen). They move to
+//    a layer the camera does not see; the shadow and the aim skip it too.
+const FAR_LAYER = 7, cullV = new THREE.Vector3(), cullS = new THREE.Vector3(), cullP = new THREE.Vector3(), cullQ = new THREE.Quaternion();
+const cullable = [];
+function collectCullable() {
+  cullable.length = 0;
+  scene.traverse(o => {
+    if (o.isInstancedMesh && o.userData.big) cullable.push(o);
+    else if ((o.isMesh && !o.isInstancedMesh) || o.isLineSegments) if (o.frustumCulled && o.geometry) {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      cullable.push(o);
+    }
+  });
+}
+function cullSmall() {
+  const k = view.clientHeight / (camera.fov * Math.PI / 180);
+  for (const o of cullable) {
+    if (!o.parent) continue;
+    if (o.userData.big) {
+      // a tile of the city: its largest instance, at the nearest point of the tile
+      const bs = o.boundingSphere, d = Math.max(1, cullV.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - bs.radius);
+      const far = o.userData.big / d * k < 0.5;
+      if (far !== o.layers.isEnabled(FAR_LAYER)) o.layers.set(far ? FAR_LAYER : 0);
+      continue;
+    }
+    cullV.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
+    o.matrixWorld.decompose(cullP, cullQ, cullS);
+    const r = o.geometry.boundingSphere.radius * Math.max(cullS.x, cullS.y, cullS.z);
+    const px = r / Math.max(0.01, cullV.distanceTo(camera.position) - r) * k;
+    const far = px < (o.isLineSegments ? 8 : 1);
+    if (far !== o.layers.isEnabled(FAR_LAYER)) o.layers.set(far ? FAR_LAYER : 0);
+  }
+}
+// 3. The resolution follows the frame time: below 50 frames a second it steps down,
+//    above 80 it steps back up, never above the screen's own (dynamic resolution).
+const MAX_RATIO = Math.min(window.devicePixelRatio || 1, 2);
+let ratio = MAX_RATIO, slowT = 0, frameSum = 0, frameN = 0;
+function adaptResolution(dt) {
+  frameSum += dt; frameN++;
+  if (frameSum < 1) return;
+  const avg = frameSum / frameN;
+  frameSum = 0; frameN = 0;
+  let next = ratio;
+  if (avg > 1 / 50) next = Math.max(0.75, ratio - 0.25);
+  else if (avg < 1 / 80) next = Math.min(MAX_RATIO, ratio + 0.25);
+  if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); renderer.setSize(view.clientWidth, view.clientHeight); }
+}
+let hud = '';
 let last = performance.now();
 const t0 = last;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const real = (now - last) / 1000;
+  const dt = Math.min(0.05, real);
   last = now;
   step(dt);
   const time = (now - t0) / 1000;
@@ -3002,10 +3095,15 @@ function frame(now) {
   updateHeld();
   updateSparks(dt);
   followSun(camera.position);
-  if (frameNo++ % 3 === 0) aim();
+  if (frameNo % 3 === 0) aim();
+  if (frameNo % 120 === 0) collectCullable();
+  if (frameNo % 4 === 0) cullSmall();
+  frameNo++;
+  if (started) adaptResolution(real);
   const v = S.flight ? 0 : Math.hypot(P.vel.x, P.vel.z);
   const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
-  $('#metrics').innerHTML = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
+  const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
+  if (text !== hud) { hud = text; $('#metrics').innerHTML = text; }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
