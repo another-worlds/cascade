@@ -172,8 +172,17 @@ try {
   $('#err').textContent = 'Браузер не дал включить 3D (WebGL): ' + (e.message || e);
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(view.clientWidth, view.clientHeight);
+// The 3D image is drawn at a fixed height and stretched to the window by the browser,
+// so a 4K screen costs what a 1080p one does (ADR 0014). The text and buttons are HTML
+// and stay at the screen's own resolution. Change RENDER_HEIGHT, or open the page with
+// ?h=1440 to try another; it is never sharper than the screen itself.
+const RENDER_HEIGHT = Number(new URLSearchParams(location.search).get('h')) || 1080;
+function fitRender() {
+  const ratio = Math.min(window.devicePixelRatio || 1, RENDER_HEIGHT / Math.max(1, view.clientHeight));
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(view.clientWidth, view.clientHeight);
+}
+fitRender();
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 view.appendChild(renderer.domElement);
@@ -2975,7 +2984,7 @@ $('#tAct').addEventListener('pointerdown', act);
 $('#tView').addEventListener('pointerdown', toggleView);
 if (coarse) $('#keys').hidden = true;
 window.addEventListener('resize', () => {
-  renderer.setSize(view.clientWidth, view.clientHeight);
+  fitRender();
   camera.aspect = view.clientWidth / view.clientHeight;
   camera.updateProjectionMatrix();
 });
@@ -3049,7 +3058,7 @@ function collectCullable() {
   });
 }
 function cullSmall() {
-  const k = view.clientHeight / (camera.fov * Math.PI / 180);
+  const k = view.clientHeight * renderer.getPixelRatio() / (camera.fov * Math.PI / 180);  // in pixels of the 3D image
   for (const o of cullable) {
     if (!o.parent) continue;
     if (o.userData.big) {
@@ -3067,26 +3076,12 @@ function cullSmall() {
     if (far !== o.layers.isEnabled(FAR_LAYER)) o.layers.set(far ? FAR_LAYER : 0);
   }
 }
-// 3. The resolution follows the frame time: below 50 frames a second it steps down,
-//    above 80 it steps back up, never above the screen's own (dynamic resolution).
-const MAX_RATIO = Math.min(window.devicePixelRatio || 1, 2);
-let ratio = MAX_RATIO, slowT = 0, frameSum = 0, frameN = 0;
-function adaptResolution(dt) {
-  frameSum += dt; frameN++;
-  if (frameSum < 1) return;
-  const avg = frameSum / frameN;
-  frameSum = 0; frameN = 0;
-  let next = ratio;
-  if (avg > 1 / 50) next = Math.max(0.75, ratio - 0.25);
-  else if (avg < 1 / 80) next = Math.min(MAX_RATIO, ratio + 0.25);
-  if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); renderer.setSize(view.clientWidth, view.clientHeight); }
-}
+// 3. The resolution is fixed: RENDER_HEIGHT, at the top of the page.
 let hud = '';
 let last = performance.now();
 const t0 = last;
 function frame(now) {
-  const real = (now - last) / 1000;
-  const dt = Math.min(0.05, real);
+  const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   step(dt);
   const time = (now - t0) / 1000;
@@ -3099,7 +3094,6 @@ function frame(now) {
   if (frameNo % 120 === 0) collectCullable();
   if (frameNo % 4 === 0) cullSmall();
   frameNo++;
-  if (started) adaptResolution(real);
   const v = S.flight ? 0 : Math.hypot(P.vel.x, P.vel.z);
   const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
   const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;

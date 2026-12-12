@@ -51,7 +51,8 @@ globalThis.document = {
   addEventListener() {}, exitPointerLock() {}, pointerLockElement: null, body: el()
 };
 globalThis.window = globalThis;
-globalThis.devicePixelRatio = 1;
+globalThis.devicePixelRatio = Number(process.env.DPR) || 1;
+globalThis.location = {search: process.env.SEARCH || '', reload() {}};
 globalThis.addEventListener = () => {};
 globalThis.matchMedia = () => ({matches: false, addEventListener() {}});
 let frameCb = null;
@@ -76,7 +77,8 @@ function trisOf(o) {
 }
 class StubRenderer {
   constructor() { this.domElement = el(); this.shadowMap = {}; }
-  setPixelRatio() {} setSize() {}
+  setPixelRatio(r) { this.ratio = r; } getPixelRatio() { return this.ratio ?? 1; }
+  setSize(w, h) { globalThis.__drawSize = [Math.round(w * this.getPixelRatio()), Math.round(h * this.getPixelRatio())]; }
   render(scene, camera) {
     globalThis.__scene = scene;
     scene.updateMatrixWorld();
@@ -146,7 +148,7 @@ const VIEWS = {
   'бокс Б-12': () => { G.P.pos.set(20, -60, -25); G.face(19.6, -58, -19.9); },
   'ангар': () => { G.P.pos.set(20, -90, -20); G.face(20, -88, 40); }
 };
-const out = {buildMs: Math.round(buildMs), counts: G.counts, views: {}};
+const out = {buildMs: Math.round(buildMs), drawSize: globalThis.__drawSize, counts: G.counts, views: {}};
 for (const [name, set] of Object.entries(VIEWS)) {
   set();
   const ms = runFrames(120);
