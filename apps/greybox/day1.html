@@ -2002,7 +2002,7 @@ const CRAFTS = [
   {name: 'Грузовоз', w: 0.12, parts: [[4, 3.5, 5, 0, 0, 9, 0.42], [5, 5, 18, 0, 0.5, -2.5, 0.38], [0.6, 5.2, 0.6, 0, 0.5, -11.6, 0.38], [3.4, 0.4, 0.2, 0, 0, 11.55, 1], [4.6, 0.4, 0.2, 0, -1.2, -11.55, 1]]}
 ];
 const HULLS = ['#E8E4DA', '#E86A2A', '#3FB7C8', '#C8442F', '#E9C08D', '#8FA0AA', '#4E6E9E', '#F2D34B', '#B07AE0', '#5FCB8E'].map(c => new THREE.Color(c));
-const craftT = new Uint8Array(craftCount), craftJ = new Uint32Array(craftCount), craftS = new Float32Array(craftCount);
+const craftT = new Uint8Array(craftCount), craftJ = new Uint32Array(craftCount), craftS = new Float32Array(craftCount), craftC = new Uint8Array(craftCount), craftL = new Uint8Array(craftCount);
 {
   const r = rng(23), n = CRAFTS.map(() => 0);
   for (let i = 0; i < craftCount; i++) {
@@ -2011,19 +2011,29 @@ const craftT = new Uint8Array(craftCount), craftJ = new Uint32Array(craftCount),
     craftT[i] = t; craftJ[i] = n[t]++; craftS[i] = 0.85 + r() * 0.5;
   }
   CRAFTS.forEach((k, t) => {
+    // LOD 0 is the craft with its light strips; LOD 1, far away, is one box of its hull (ADR 0014)
+    const box = new THREE.Box3();
+    for (const [w, h, d, x, y, z] of k.parts) box.union(new THREE.Box3(new THREE.Vector3(x - w / 2, y - h / 2, z - d / 2), new THREE.Vector3(x + w / 2, y + h / 2, z + d / 2)));
+    const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+    k.radius = size.length() / 2;
     k.mesh = new THREE.InstancedMesh(craftGeo(k.parts), new THREE.MeshBasicMaterial({vertexColors: true}), n[t]);
-    k.mesh.frustumCulled = false;
-    for (let j = 0; j < n[t]; j++) k.mesh.setColorAt(j, HULLS[Math.floor(r() * HULLS.length)]);
-    k.mesh.userData.landmark = {name: k.name, code: 'воздушный трафик', level: 'объект', facts: [['Коридор', 'свой у каждой высоты']]};
-    scene.add(k.mesh);
-    pickables.push(k.mesh);
+    k.far = new THREE.InstancedMesh(craftGeo([[size.x, size.y, size.z, mid.x, mid.y, mid.z, 0.42]]), k.mesh.material, n[t]);
+    k.far.count = 0;
+    for (const m of [k.mesh, k.far]) {
+      m.frustumCulled = false;
+      m.userData.landmark = {name: k.name, code: 'воздушный трафик', level: 'объект', facts: [['Коридор', 'свой у каждой высоты']]};
+      scene.add(m);
+      pickables.push(m);
+    }
   });
+  for (let i = 0; i < craftCount; i++) craftC[i] = Math.floor(r() * HULLS.length);
 }
 const haulers = new THREE.InstancedMesh(new THREE.BoxGeometry(14, 9, 46), new THREE.MeshLambertMaterial({color: '#D9D6CF', emissive: '#8A6A40'}), 14);
 haulers.frustumCulled = false;
 scene.add(haulers);
 function animateWorld(time) {
   let i = 0;
+  const kpx = screenK(), near = CRAFTS.map(() => 0), far = CRAFTS.map(() => 0);
   for (const l of lanes) {
     const step = l.span / l.n;
     for (let k = 0; k < l.n; k++, i++) {
@@ -2032,10 +2042,19 @@ function animateWorld(time) {
       else { tmp.position.set(s, l.y, l.at); tmp.rotation.set(0, l.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0); }
       tmp.scale.setScalar(craftS[i]);
       tmp.updateMatrix();
-      CRAFTS[craftT[i]].mesh.setMatrixAt(craftJ[i], tmp.matrix);
+      // LOD by size on screen, with a margin both ways so a craft does not flicker between levels
+      const t = craftT[i], kind = CRAFTS[t], px = kind.radius * craftS[i] / Math.max(1, tmp.position.distanceTo(camera.position)) * kpx;
+      if (craftL[i] === 0 && px < LOD.craftPx * (1 - LOD.margin)) craftL[i] = 1;
+      else if (craftL[i] === 1 && px > LOD.craftPx * (1 + LOD.margin)) craftL[i] = 0;
+      const m = craftL[i] ? kind.far : kind.mesh, j = craftL[i] ? far[t]++ : near[t]++;
+      m.setMatrixAt(j, tmp.matrix);
+      m.setColorAt(j, HULLS[craftC[i]]);
     }
   }
-  for (const k of CRAFTS) k.mesh.instanceMatrix.needsUpdate = true;
+  CRAFTS.forEach((k, t) => {
+    k.mesh.count = near[t]; k.far.count = far[t];
+    for (const m of [k.mesh, k.far]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  });
   for (let h = 0; h < 14; h++) {
     const s = ((h * 1400 + 18 * time) % 20000 + 20000) % 20000 - 10000;
     tmp.position.set(s * (h % 2 ? 1 : -1), GROUND + 620 + (h % 4) * 90, 3000 + h * 1100);
@@ -3001,9 +3020,17 @@ function step(dt) {
   updateStory(dt);
 }
 // ---------- keep the frame light (ADR 0014) ----------
+// Levels of detail, by size on screen in pixels of the 3D image (radius). One place to tune.
+const LOD = {
+  thingPx: 1,      // a room's thing under this is not drawn
+  outlinePx: 8,    // a thing's outline under this is not drawn
+  cityPx: 0.75,    // a city instance (tower tier, sign, strip, roof detail) under this is not drawn
+  craftPx: 10,     // a craft under this is drawn as one box of its hull
+  margin: 0.2      // a level changes back only 20 % past its threshold, so nothing flickers
+};
 // 1. The city is cut into tiles of 4 km, so what is behind the camera is not drawn,
 //    and the aim tests a tile before its instances.
-const DYNAMIC = new Set([...CRAFTS.map(k => k.mesh), haulers, climbers, drones.mesh, sparkMesh]);
+const DYNAMIC = new Set([...CRAFTS.flatMap(k => [k.mesh, k.far]), haulers, climbers, drones.mesh, sparkMesh]);
 function tileInstances(mesh, cell) {
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color(), buckets = new Map();
   if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
@@ -3017,7 +3044,11 @@ function tileInstances(mesh, cell) {
   }
   if (buckets.size < 2) return 0;
   const parent = mesh.parent;
-  for (const ids of buckets.values()) {
+  const radius = id => { mesh.getMatrixAt(id, m); m.decompose(p, q, sc); return gr * Math.max(sc.x, sc.y, sc.z); };
+  for (const unsorted of buckets.values()) {
+    // largest first: a tile far away draws only its first instances (LOD by size on screen)
+    const sized = unsorted.map(id => [radius(id), id]).sort((a, b) => b[0] - a[0]);
+    const ids = sized.map(e => e[1]);
     const t = new THREE.InstancedMesh(mesh.geometry, mesh.material, ids.length);
     t.position.copy(mesh.position); t.quaternion.copy(mesh.quaternion); t.scale.copy(mesh.scale);
     t.castShadow = mesh.castShadow; t.receiveShadow = mesh.receiveShadow;
@@ -3031,6 +3062,8 @@ function tileInstances(mesh, cell) {
     });
     t.computeBoundingSphere();
     t.userData.big = big;  // the largest instance in the tile: the tile goes when even it is under a pixel
+    t.userData.radii = Float32Array.from(sized, e => e[0]);
+    t.userData.full = ids.length;
     parent.add(t);
     for (const list of [solids, pickables]) if (list.includes(mesh)) list.push(t);
   }
@@ -3045,6 +3078,7 @@ for (const o of [...scene.children]) {
 // 2. Small things far away are not drawn: a thing under a pixel, and its outline
 //    under 8 pixels (the cull distances of Unreal, by size on screen). They move to
 //    a layer the camera does not see; the shadow and the aim skip it too.
+function screenK() { return view.clientHeight * renderer.getPixelRatio() / (camera.fov * Math.PI / 180); }
 const FAR_LAYER = 7, cullV = new THREE.Vector3(), cullS = new THREE.Vector3(), cullP = new THREE.Vector3(), cullQ = new THREE.Quaternion();
 const cullable = [];
 function collectCullable() {
@@ -3058,13 +3092,18 @@ function collectCullable() {
   });
 }
 function cullSmall() {
-  const k = view.clientHeight * renderer.getPixelRatio() / (camera.fov * Math.PI / 180);  // in pixels of the 3D image
+  const k = screenK();
   for (const o of cullable) {
     if (!o.parent) continue;
     if (o.userData.big) {
       // a tile of the city: its largest instance, at the nearest point of the tile
       const bs = o.boundingSphere, d = Math.max(1, cullV.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - bs.radius);
-      const far = o.userData.big / d * k < 0.5;
+      // draw the instances whose radius is at least LOD.cityPx pixels at the tile's nearest point
+      const rMin = LOD.cityPx * d / k, radii = o.userData.radii;
+      let lo = 0, hi = radii.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (radii[mid] >= rMin) lo = mid + 1; else hi = mid; }
+      if (lo > o.count || lo < o.count * (1 - LOD.margin)) o.count = lo;  // grow at once, shrink with a margin
+      const far = o.count === 0;
       if (far !== o.layers.isEnabled(FAR_LAYER)) o.layers.set(far ? FAR_LAYER : 0);
       continue;
     }
@@ -3072,7 +3111,7 @@ function cullSmall() {
     o.matrixWorld.decompose(cullP, cullQ, cullS);
     const r = o.geometry.boundingSphere.radius * Math.max(cullS.x, cullS.y, cullS.z);
     const px = r / Math.max(0.01, cullV.distanceTo(camera.position) - r) * k;
-    const far = px < (o.isLineSegments ? 8 : 1);
+    const far = px < (o.isLineSegments ? LOD.outlinePx : LOD.thingPx);
     if (far !== o.layers.isEnabled(FAR_LAYER)) o.layers.set(far ? FAR_LAYER : 0);
   }
 }

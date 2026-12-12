@@ -49,6 +49,9 @@ it is `greybox/day1.html`.
 | `build.sh` | Bundles three.js, wraps each page in a full document, copies the core |
 | `measure.mjs` | Counts draw calls, triangles and instances of a page without a GPU (ADR 0014) |
 
+The 3D is drawn at 1080 lines and stretched to the screen; `?h=1440` on the
+address tries another height. Levels of detail are tuned in `LOD` in `day1.html` (ADR 0014).
+
 ## Build and open
 
 ```sh

@@ -5,7 +5,7 @@
 //
 // Usage (from apps/greybox, after npm ci):
 //   node measure.mjs day1.html node_modules/three/build/three.module.js
-// CHECK=1 adds a walk and an aim check, to compare two versions of the page.
+// DPR=2 counts at a 1920 × 1080 image, as on a 4K screen. CHECK=1 adds a walk and an aim check, to compare two versions of the page.
 // The numbers are what the page asks of the GPU, not frames per second: there is no GPU here.
 import fs from 'node:fs';
 import path from 'node:path';

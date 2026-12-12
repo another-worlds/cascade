@@ -24,22 +24,44 @@ are drawn from the hab, about 1 300 draw calls with their outlines.
    eight pixels, and a city tile whose largest instance is under half a pixel
    move to a layer the camera does not draw. Shadows and the aim skip that
    layer too. The cull distances of Unreal, by size instead of by metres.
-3. **Dynamic resolution.** When a second of frames averages below 50 fps the
-   pixel ratio steps down by 0.25, to 0.75 at least; above 80 fps it steps back
-   up to the screen's own. Fill rate is what a heavy city costs most.
+3. **A fixed 3D resolution.** Alex's screen is about 4K. The 3D image is drawn
+   at `RENDER_HEIGHT` = 1080 (1920 × 1080 on a 16:9 window) and the browser
+   stretches it to the window. The text and buttons are HTML and stay at the
+   screen's own resolution. `?h=1440` on the address tries another height; the
+   image is never sharper than the screen. This replaced a first try with a
+   resolution that followed the frame time: Alex asked for a fixed one.
 4. **A cheaper HUD.** One number formatter per precision instead of a new one
    per call, and the line of metrics written only when it changes.
+5. **Levels of detail by size on screen.** All thresholds are in one object,
+   `LOD`, in pixels of the 3D image, with a margin of 20 % so a level does not
+   flicker back and forth.
+   - Crafts in the air lanes: LOD 0 is the craft with its light strips (48 to
+     60 triangles); under 10 px it becomes LOD 1, one box of its hull in the
+     same colour (12 triangles). Each frame packs every craft into the mesh of
+     its level.
+   - City tiles: the instances of a tile are sorted, the largest first. At the
+     tile's nearest point, only those of 0.75 px and more are drawn (the
+     instance count of the tile is cut); a tile with none left is not drawn.
+     Tower tiers, signs, window strips and roof details go one by one as they
+     shrink under a pixel, never a whole block at once.
+   - Rooms: a thing under 1 px and its outline under 8 px are not drawn.
+   A box has no simpler mesh, so the city needs no mesh LOD: its windows are
+   already drawn by the shader, and a far box costs 12 triangles.
 
 Measured with `measure.mjs`, per frame, before and after:
 
 | View | Draw calls | Triangles | City instances |
 | --- | --- | --- | --- |
-| Hab, at the start | 1 295 → 537 | 730 k → 641 k | 54.8 k → 48.6 k |
-| Hab, window open | 155 → 170 | 700 k → 269 k | 53.1 k → 17.1 k |
-| Hub of our tower | 171 → 187 | 706 k → 269 k | 53.1 k → 16.6 k |
-| Repair floor | 771 → 827 | 724 k → 497 k | 54.8 k → 36.0 k |
-| Booth Б-12 | 316 → 491 | 718 k → 623 k | 54.5 k → 46.6 k |
-| Hangar | 125 → 301 | 717 k → 623 k | 54.5 k → 46.7 k |
+| Hab, at the start | 1 295 → 628 | 730 k → 547 k | 54.8 k → 45.2 k |
+| Hab, window open | 155 → 175 | 700 k → 210 k | 53.1 k → 16.7 k |
+| Hub of our tower | 171 → 192 | 706 k → 216 k | 53.1 k → 16.7 k |
+| Repair floor | 771 → 837 | 724 k → 428 k | 54.8 k → 34.7 k |
+| Booth Б-12 | 316 → 494 | 718 k → 547 k | 54.5 k → 44.7 k |
+| Hangar | 125 → 305 | 717 k → 547 k | 54.5 k → 44.8 k |
+
+Counted at a 1920 × 1080 image (`DPR=2` in `measure.mjs`). The tiles add draw
+calls where the camera faces much of the city, but each is one call for many
+instances.
 
 The same walk ends at the same point, and the aim names the same towers.
 
@@ -53,3 +75,7 @@ The same walk ends at the same point, and the aim names the same towers.
   booth and the hangar most, but the hangar opens to the city and the booth
   floor goes down into it. Needs a look in the scene first.
 - Frames per second were not measured: there is no GPU where this was done.
+- **A dithered cross-fade between levels**, as Unreal does, needs a change in
+  every material's shader. The levels change under 10 px for crafts and under
+  a pixel for the city, where a swap is hard to see; the margin keeps them
+  from flickering. To add if a playtest sees popping.

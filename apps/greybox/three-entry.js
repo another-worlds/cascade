@@ -2,7 +2,7 @@
 // these, so the page loads about 550 KB of three.js (about 140 KB gzipped)
 // instead of all of it. build.sh fails if the page uses a part not listed.
 export {
-  BackSide, BoxGeometry, BufferGeometry, DoubleSide, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry,
+  BackSide, Box3, BoxGeometry, BufferGeometry, DoubleSide, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry,
   DirectionalLight, EdgesGeometry, Float32BufferAttribute, FogExp2, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
