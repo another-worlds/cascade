@@ -43,6 +43,12 @@ for page in "$here"/*.html; do
     } > "$out/$(basename "$page")"
 done
 
+# The address greybox/ opens the scene «Первый день»; the metrics gym moves to gym.html.
+if [ -f "$out/day1.html" ]; then
+    mv "$out/index.html" "$out/gym.html"
+    cp "$out/day1.html" "$out/index.html"
+fi
+
 if [ -n "$pkg" ]; then
     mkdir -p "$out/pkg"
     cp "$pkg/cascade_web.js" "$pkg/cascade_web_bg.wasm" "$out/pkg/"

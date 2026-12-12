@@ -36,7 +36,7 @@ The tutorial scene in grey: one night, from the hab to the first flight
 - The city is procedural; how and why is in ADR 0012.
 
 The page: https://claude.ai/artifact/M54yaZ7kHkvvd3E28e8kRo. On the web build
-it is `greybox/day1.html`.
+it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/gym.html`.
 
 ## Files
 
