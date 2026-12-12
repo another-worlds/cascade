@@ -80,7 +80,7 @@ class StubRenderer {
   setPixelRatio(r) { this.ratio = r; } getPixelRatio() { return this.ratio ?? 1; }
   setSize(w, h) { globalThis.__drawSize = [Math.round(w * this.getPixelRatio()), Math.round(h * this.getPixelRatio())]; }
   render(scene, camera) {
-    globalThis.__scene = scene;
+    globalThis.__scene = scene; globalThis.__camera = camera;
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
     m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -90,8 +90,9 @@ class StubRenderer {
     scene.traverseVisible(o => {
       if (!(o.isMesh || o.isLine || o.isSprite || o.isPoints)) return;
       objects++;
-      if (!o.layers.test(camera.layers)) return;
+      // as WebGLShadowMap: a caster is tested against the shadow camera's layers, not the view's
       if (o.castShadow && o.isMesh) casters.push(o);
+      if (!o.layers.test(camera.layers)) return;
       if (!visible(o, frustum)) return;
       const groups = Array.isArray(o.material) ? o.geometry.groups.length : 1;
       draws += groups;
@@ -109,7 +110,7 @@ class StubRenderer {
       const tp = o.target ? new REAL.Vector3().setFromMatrixPosition(o.target.matrixWorld) : new REAL.Vector3();
       sc.lookAt(tp); sc.updateMatrixWorld();
       const sf = new REAL.Frustum().setFromProjectionMatrix(new REAL.Matrix4().multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse));
-      for (const c of casters) if (visible(c, sf)) { sdraws++; tris += trisOf(c) * (c.isInstancedMesh ? c.count : 1); }
+      for (const c of casters) if (c.layers.test(sc.layers) && visible(c, sf)) { sdraws++; tris += trisOf(c) * (c.isInstancedMesh ? c.count : 1); }
     });
     Object.assign(stats, {draws, shadowDraws: sdraws, tris, instances: inst, lines, objects});
   }
@@ -186,4 +187,63 @@ if (process.env.LIST) {
   rows.sort((a,b)=>b[2]-a[2]); for (const r of rows) console.log(r.join('\t'));
   let m=0,l=0,sp=0; globalThis.__scene.traverse(o=>{ if(o.isInstancedMesh) return; if(o.isMesh) m++; else if(o.isLine) l++; else if(o.isSprite) sp++; });
   console.log('meshes',m,'lines',l,'sprites',sp);
+}
+if (process.env.PIXELS) {
+  // Does hiding what is outside the room change the picture? Cast a grid of rays from the
+  // camera through the image and find what each ray meets first among everything that could
+  // be drawn (glass and other see-through things let the ray pass). A ray whose first thing
+  // is one hidden by the room means a changed pixel.
+  const G2 = globalThis.__greybox, sc = globalThis.__scene, rc = new REAL.Raycaster();
+  const cam = (() => { let c = null; sc.traverse(o => { if (o.isCamera && !c) c = o; }); return c; })();
+  const W = 48, H = 27, ZL = 6, FL = 7;
+  function check(name) {
+    for (let i = 0; i < 3; i++) { now += 1000 / 60; frameCb(now); }
+    const camera = globalThis.__camera;
+    const list = [];
+    sc.traverseVisible(o => {
+      if (!(o.isMesh || o.isSprite)) return;
+      if (o.layers.isEnabled(FL)) return;  // too small to draw in either version
+      const m = o.material; if (!m || m.transparent || m.opacity < 1 || m.visible === false) return;
+      list.push(o);
+    });
+    const hiddenNow = list.filter(o => o.layers.isEnabled(ZL)).length;
+    let changed = 0, hits = 0; globalThis.hist = {}; var hist = globalThis.hist;
+    rc.camera = camera; rc.far = 3e5;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      rc.setFromCamera(new REAL.Vector2((x + 0.5) / W * 2 - 1, (y + 0.5) / H * 2 - 1), camera);
+      rc.layers.enableAll();
+      const h = rc.intersectObjects(list, false)[0];
+      if (!h) continue;
+      hits++;
+      if (h.object.layers.isEnabled(ZL)) changed++;
+      if (process.env.CONTROL) { const k = (h.object.isInstancedMesh ? 'inst' : h.object.type) + ' L' + Math.log2(h.object.layers.mask) + ' ' + (h.object.material.name || h.object.material.type) + ' d' + (h.distance < 10 ? '<10' : h.distance < 100 ? '<100' : h.distance < 1000 ? '<1k' : '>1k'); hist[k] = (hist[k] || 0) + 1; }
+    }
+    console.log(name.padEnd(34), 'room', String(G2.zoneNow() ? G2.zoneNow().name : '-').padEnd(7), 'hidden', String(hiddenNow).padStart(5), 'rays', hits, 'changed', changed);
+    return changed;
+  }
+  const H0 = G2.HOME, RF = -60;
+  const at = (x, y, z) => { G2.P.pos.set(x, y, z); G2.P.vel.set(0, 0, 0); };
+  let bad = 0;
+  const around = (label, x, y, z) => { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; at(x, y, z); G2.face(x + Math.sin(a) * 10, y + 1.6, z - Math.cos(a) * 10); bad += check(`${label}, ${k * 45}°`); }
+    at(x, y, z); G2.face(x + 0.01, y + 12, z); bad += check(`${label}, up`); at(x, y, z); G2.face(x + 0.01, y - 10, z + 0.5); bad += check(`${label}, down`); };
+  if (process.env.CONTROL) {
+    // the check itself: open the shutters but pretend the window is shut; the city must show as changed
+    G2.S.shutters = true; G2.S.shutT = 1; G2.zones[0].portals[0].open = () => false;
+    at(H0.x + 43.6, H0.y, H0.z - 4.6); G2.face(H0.x + 43.6, H0.y + 1.6, H0.z + 10);
+    console.log('control, window open but treated as shut: changed', check('control')); console.log(globalThis.hist);
+    process.exit(0);
+  }
+  G2.S.shutters = false; G2.S.shutT = 0;
+  around('hab, shutters shut', H0.x + 43.6, H0.y, H0.z - 4.6);
+  around('hab door', H0.x + 41.9, H0.y, H0.z - 8);
+  around('corridor', H0.x + 42.5, H0.y, H0.z - 20);
+  around('corridor bend', H0.x + 46, H0.y, H0.z - 29.3);
+  around('repair floor east', 40, RF, -29);
+  around('repair floor west', -20, RF, -29);
+  around('booth Б-12', 20, RF, -25);
+  around('booth Б-12 back', 20, RF, -15);
+  around('booth Б-14', 42, RF, -40);
+  G2.S.shutters = true; G2.S.shutT = 0.02;
+  at(H0.x + 43.6, H0.y, H0.z - 4.6); G2.face(H0.x + 43.6, H0.y + 1.6, H0.z + 10); bad += check('hab, shutters start to open');
+  console.log('changed rays in all views:', bad);
 }

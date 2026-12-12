@@ -3103,17 +3103,82 @@ function cullSmall() {
       let lo = 0, hi = radii.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (radii[mid] >= rMin) lo = mid + 1; else hi = mid; }
       if (lo > o.count || lo < o.count * (1 - LOD.margin)) o.count = lo;  // grow at once, shrink with a margin
-      const far = o.count === 0;
-      if (far !== o.layers.isEnabled(FAR_LAYER)) o.layers.set(far ? FAR_LAYER : 0);
+      o.userData.far = o.count === 0;
+      placeLayer(o);
       continue;
     }
     cullV.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
     o.matrixWorld.decompose(cullP, cullQ, cullS);
     const r = o.geometry.boundingSphere.radius * Math.max(cullS.x, cullS.y, cullS.z);
     const px = r / Math.max(0.01, cullV.distanceTo(camera.position) - r) * k;
-    const far = px < (o.isLineSegments ? LOD.outlinePx : LOD.thingPx);
-    if (far !== o.layers.isEnabled(FAR_LAYER)) o.layers.set(far ? FAR_LAYER : 0);
+    o.userData.far = px < (o.isLineSegments ? LOD.outlinePx : LOD.thingPx);
+    placeLayer(o);
   }
+}
+// One place decides a thing's layer: too small (FAR_LAYER: not drawn, no shadow, no aim),
+// behind the walls of the room the camera is in (ZONE_LAYER: not drawn, no aim, still casts
+// its shadow, so the light in the room does not change), or drawn (layer 0).
+function placeLayer(o) {
+  const L = o.userData.far ? FAR_LAYER : o.userData.zoneHidden ? ZONE_LAYER : 0;
+  if (o.layers.mask !== 1 << L) o.layers.set(L);
+}
+// 4. Rooms and openings (portals and cells, as in the Source engine's areaportals,
+//    Unity's occlusion portals and Godot 3's rooms and portals): when the camera is in a
+//    closed room and no opening of that room to the outside is on screen, what is
+//    outside the room is not drawn. A box per room, a rectangle per opening, and a test
+//    whether the opening is open. If unsure, draw: no room, or any open opening in view.
+const ZONE_LAYER = 6;
+sun.shadow.camera.layers.enable(ZONE_LAYER);
+const zoneBox = (x0, y0, z0, x1, y1, z1, off) => new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)).translate(off || new THREE.Vector3());
+const ZONES = [
+  {name: 'hab',  // the hab and the corridor of our floor
+    boxes: [zoneBox(39.8, -0.2, -8.6, 46.6, 3.2, 0.2, HOME), zoneBox(40.6, -0.2, -31.4, 56, 3.2, -8.4, HOME)],
+    portals: [
+      {box: zoneBox(WIN.x0, WIN.y0, -0.1, WIN.x1, WIN.y1, 0.3, HOME), open: () => S.shutT > 0},  // the window, once the shutters move
+      {box: zoneBox(55.6, -0.2, -31.2, 56.4, 3.2, -27.4, HOME), open: () => true}  // the door to the glass lift
+    ]},
+  {name: 'repair',  // the repair floor, its booths, and the conveyor shaft behind the west window
+    boxes: [zoneBox(-28.2, RF - 0.3, -31.1, 56, RF + 4.2, -26.9), zoneBox(-24.2, RF - 0.3, -27.1, 52.2, RF + 14.2, -2.9),
+      zoneBox(-14.2, RF - 0.3, -45.1, 52.2, RF + 8.2, -30.9), zoneBox(CS.x0 - 0.2, CS.y0 - 0.2, CS.z0 - 0.2, -28.0, CS.y1 + 0.2, CS.z1 + 0.2)],
+    portals: [
+      {box: zoneBox(55.6, RF - 0.3, -31.1, 56.4, RF + 4.2, -26.9), open: () => true},  // the east end, to the atrium
+      {box: zoneBox(B12.x0, RF - 0.6, SIDE[1].z0, B12.x1, RF + 0.2, B12.z1), open: () => plat.moving || plat.at < RF - 0.01}  // the floor of Б-12 going down to the hangar
+    ]}
+];
+for (const z of ZONES) z.has = p => z.boxes.some(b => b.containsPoint(p));
+const zoneSph = new THREE.Sphere();
+function zoneSphere(o) {
+  if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); return zoneSph.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); }
+  if (o.isSprite) { zoneSph.center.setFromMatrixPosition(o.matrixWorld); zoneSph.radius = Math.max(o.scale.x, o.scale.y); return zoneSph; }
+  if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+  return zoneSph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+}
+// what each room hides: every drawn thing that does not reach into the room
+function collectZones() {
+  if (zoneNow) for (const o of zoneNow.outside) { o.userData.zoneHidden = false; placeLayer(o); }
+  scene.updateMatrixWorld();
+  for (const z of ZONES) z.outside = [];
+  scene.traverse(o => {
+    if (!(o.isMesh || o.isLine || o.isSprite || o.isPoints) || !o.geometry) return;
+    const s = zoneSphere(o);
+    for (const z of ZONES) if (!z.boxes.some(b => b.intersectsSphere(s))) z.outside.push(o);
+  });
+  zoneNow = null;
+}
+let zoneNow = null;
+const zoneFr = new THREE.Frustum(), zoneM = new THREE.Matrix4();
+function cullZones() {
+  camera.updateMatrixWorld();
+  const p = camera.position, z = ZONES.find(z => z.has(p));
+  let hide = null;
+  if (z) {
+    zoneFr.setFromProjectionMatrix(zoneM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (!z.portals.some(q => q.open() && zoneFr.intersectsBox(q.box))) hide = z;
+  }
+  if (hide === zoneNow) return;
+  if (zoneNow) for (const o of zoneNow.outside) { o.userData.zoneHidden = false; placeLayer(o); }
+  if (hide) for (const o of hide.outside) { o.userData.zoneHidden = true; placeLayer(o); }
+  zoneNow = hide;
 }
 // 3. The resolution is fixed: RENDER_HEIGHT, at the top of the page.
 let hud = '';
@@ -3130,8 +3195,9 @@ function frame(now) {
   updateSparks(dt);
   followSun(camera.position);
   if (frameNo % 3 === 0) aim();
-  if (frameNo % 120 === 0) collectCullable();
+  if (frameNo % 120 === 0) { collectCullable(); collectZones(); }
   if (frameNo % 4 === 0) cullSmall();
+  cullZones();
   frameNo++;
   const v = S.flight ? 0 : Math.hypot(P.vel.x, P.vel.z);
   const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
@@ -3154,7 +3220,7 @@ function face(x, y, z) {
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
-window.__greybox = {P, S, C, keys, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, HOME, HUB, tlift, train, LINE, answer: answerCall, block: blockCall, view: toggleView,
+window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLayer, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, HOME, HUB, tlift, train, LINE, answer: answerCall, block: blockCall, view: toggleView,
   jump: () => { jumpQueued = true; }, open: openNode, close: closeNode,
   crafts: CRAFTS,
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},

@@ -71,9 +71,9 @@ The same walk ends at the same point, and the aim names the same towers.
   hidden fragment of the city is still shaded. The reversed depth buffer of
   three.js would bring it back, but with the canvas's 24-bit depth it may
   flicker over 1 600 km of view. Needs a test on a real GPU first.
-- **Hiding the city indoors** (portals or occlusion queries) would cut the
+- **Hiding the city indoors**: done by rooms and portals in ADR 0015. (Was: portals or occlusion queries would cut the
   booth and the hangar most, but the hangar opens to the city and the booth
-  floor goes down into it. Needs a look in the scene first.
+  floor goes down into it. Needs a look in the scene first.)
 - Frames per second were not measured: there is no GPU where this was done.
 - **A dithered cross-fade between levels**, as Unreal does, needs a change in
   every material's shader. The levels change under 10 px for crafts and under
