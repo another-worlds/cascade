@@ -6,3 +6,5 @@
 /apps/greybox/node_modules
 /apps/greybox/pkg
 /apps/greybox/dist
+/.claude/worktrees/
+/.claude/settings.local.json

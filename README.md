@@ -79,5 +79,7 @@ core later. The contract is in [`schema/`](schema).
 ## How we work
 
 Alex is the creative director and the client: the vision, the decisions at
-forks, the showings. Claude is the producer and the technical director. See
-[CLAUDE.md](CLAUDE.md).
+forks, the showings. Claude is the producer and the technical director.
+Claude and Codex work here in parallel, each task on its own branch and pull
+request. The rules for every agent are in [AGENTS.md](AGENTS.md) (ADR 0016);
+Claude's own notes are in [CLAUDE.md](CLAUDE.md).

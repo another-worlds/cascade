@@ -1,8 +1,15 @@
 name: ci
 
+# The checks of AGENTS.md. They run on every push and every pull request, so
+# a branch of any agent is checked before Alex decides to merge it.
+
 on:
   push:
   pull_request:
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -15,3 +22,29 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all
+
+  wasm:
+    # The core must still build for the browser.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo build -p cascade-web --target wasm32-unknown-unknown
+
+  greybox:
+    # The grey 3D pages bundle, and the scene «Первый день» loads and draws
+    # in Node without a GPU (apps/greybox/measure.mjs).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/greybox/package-lock.json
+      - run: sh apps/greybox/build.sh "$RUNNER_TEMP/greybox"
+      - name: Load the scene without a GPU
+        working-directory: apps/greybox
+        run: node measure.mjs day1.html node_modules/three/build/three.module.js > /dev/null
