@@ -1,9 +1,16 @@
 # Cascade: rules for every coding agent
 
 This file is for every agent that works in this repository: Claude Code,
-ChatGPT Codex, and any other tool that reads `AGENTS.md`. `CLAUDE.md` imports
-it and adds only what is Claude's own. Keep this file short: it is a map, and
-the detail lives in `docs/`.
+ChatGPT Codex, and any other tool that reads `AGENTS.md`. Keep this file
+short: it is a map, and the detail lives in `docs/`.
+
+Each agent also keeps its own notes, and they never override this file:
+
+- **Codex:** read `CODEX.md` at the start of every task. Codex loads only
+  `AGENTS.md` by itself, so this line is what brings `CODEX.md` in.
+- **Claude:** `CLAUDE.md` imports this file and adds Claude's own notes.
+
+Each agent changes only its own notes file.
 
 ## The project
 
@@ -110,9 +117,22 @@ other's way (ADR 0016).
     `main`; if another branch took it first, renumber yours.
   - `Cargo.lock`, `apps/greybox/package-lock.json`, `schema/`: regenerate
     them with the tools, never merge them by hand.
-  - `.github/workflows/`, `AGENTS.md`, `CLAUDE.md`: only in a task about them.
+  - `.github/workflows/`, `AGENTS.md`: only in a task about them.
+    `CLAUDE.md` and `CODEX.md` belong to their agents.
 - **Generated folders stay out of git:** `target/`, `dist/`, `pkg/`,
   `node_modules/`, `.claude/worktrees/`.
+
+## Handing work over
+
+Claude and Codex must be able to pick up each other's work from a clean
+session. When a task stops before it is merged, leave in its pull request:
+
+- **Goal and limits:** what the player or Alex gets, what is out of scope.
+- **State:** the branch, the last commit that passed the checks, what is
+  unfinished.
+- **Basis:** the ADRs, tests and Alex's words the work rests on.
+- **Evidence:** what was run and where, what was not checked and why.
+- **Next:** the next check to run, the open risk, who decides what is left.
 
 ## Pull requests
 

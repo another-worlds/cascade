@@ -80,3 +80,7 @@ What the tools and teams that do this say:
   would let them work side by side; that is a separate task.
 - Claude's branches now merge through a pull request too, once the ruleset is
   on.
+- 2026-12-12, after Codex's first pull request: Codex keeps its own notes in
+  `CODEX.md`. Codex loads only `AGENTS.md`, so `AGENTS.md` points it there.
+  A section on handing work over between Claude and Codex was added to
+  `AGENTS.md`.
