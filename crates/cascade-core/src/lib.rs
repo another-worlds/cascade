@@ -30,6 +30,7 @@ mod rating;
 mod rng;
 mod split;
 mod stock;
+pub mod workshop;
 mod world;
 
 pub use catalog::{Axis, Catalog, Kind, Level, RatingSource, RatingSpec, Share, Slot};
