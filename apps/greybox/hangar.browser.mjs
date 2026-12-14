@@ -4,21 +4,29 @@
 //
 // Usage: node apps/greybox/hangar.browser.mjs BUILD PLAYWRIGHT_MODULE CHROME [SHOTS_DIR]
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
 import {once} from 'node:events';
-import {mkdir} from 'node:fs/promises';
-import {resolve, join} from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {mkdir, readFile} from 'node:fs/promises';
+import {resolve, join, sep, extname} from 'node:path';
+import {pathToFileURL} from 'node:url';
 
 const [build, playwright, chromiumPath, shots] = process.argv.slice(2);
 assert.ok(build && playwright && chromiumPath, 'Usage: node hangar.browser.mjs BUILD PLAYWRIGHT_MODULE CHROME [SHOTS_DIR]');
 const {chromium} = await import(pathToFileURL(resolve(playwright)).href);
-const server = spawn(process.execPath, [fileURLToPath(new URL('./debug/serve.mjs', import.meta.url)), resolve(build), '0'],
-  {stdio: ['ignore', 'pipe', 'inherit']});
-const url = await Promise.race([
-  once(server.stdout, 'data').then(([line]) => /http:\/\/127\.0\.0\.1:\d+\//.exec(String(line))?.[0]),
-  once(server, 'exit').then(([code]) => { throw new Error('Debugger server exited with ' + code); }),
-]);
+// A plain static server for the build: the debugger's server only knows Day One.
+const root = resolve(build);
+const types = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm'};
+const server = createServer(async (request, response) => {
+  const file = resolve(root, '.' + decodeURIComponent(request.url.split('?', 1)[0]));
+  if (!file.startsWith(root + sep)) return response.writeHead(403).end();
+  try {
+    const body = await readFile(file);
+    response.writeHead(200, {'Content-Type': types[extname(file)] ?? 'application/octet-stream'}).end(body);
+  } catch { response.writeHead(404).end(); }
+});
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const url = `http://127.0.0.1:${server.address().port}/`;
 assert.ok(url);
 const browser = await chromium.launch({executablePath: chromiumPath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 try {
@@ -68,5 +76,5 @@ try {
   console.log(JSON.stringify(state));
 } finally {
   await browser.close();
-  server.kill();
+  server.close();
 }

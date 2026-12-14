@@ -584,9 +584,7 @@ impl Hall {
 
     fn install(&mut self, asm: PartId, slot: u8, part: PartId) {
         self.parts[part as usize].place = Place::Slot { asm, slot };
-        for t in &mut self.parts[asm as usize].tight[slot as usize] {
-            *t = true;
-        }
+        self.parts[asm as usize].tight[slot as usize].fill(true);
     }
 
     fn module(&mut self, name: &str, place: Place) -> PartId {
