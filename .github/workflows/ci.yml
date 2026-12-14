@@ -48,3 +48,13 @@ jobs:
       - name: Load the scene without a GPU
         working-directory: apps/greybox
         run: node measure.mjs day1.html node_modules/three/build/three.module.js > /dev/null
+
+  docs:
+    # Every document is in the map and every relative link resolves (ADR 0019).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-docs.mjs
