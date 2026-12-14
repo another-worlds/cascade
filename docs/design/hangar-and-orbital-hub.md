@@ -18,10 +18,34 @@ Show and validate the round trip before adding more equipment or districts.
 | Place | Player reads | Player changes |
 | --- | --- | --- |
 | Personal locker and terminal | Worn gear, local lockers, remote containers, ship location and access | Opens a local locker or requests an authorized service. Hands or a visible executor carry the physical item. |
-| Basic workbench and tools | Family, service latch, exposed replaceable units, compatible socket, immediate result | Opens a housing, removes/refits a readable unit, closes it and runs a basic check. |
+| Basic workbench and tools | Fault, replaceable unit, compatible socket and readiness | Swaps and checks a unit. Can open the failed unit for a closer look. |
 | Cargo pad and ramp | Capacity, heavy-item marking, carrier state and free target mount | Carries a case by hand or uses an assisted carrier on the load/unload route. |
 | Cockpit | Craft readiness, freight state, direction and next berth | Requests departure and follows the present assisted corridor. |
 | Station district | A specific fixture and what it can measure or hold | Chooses an advanced operation. Basic preparation remains available at the hangar. |
+
+## B-12 repair scope (Уточнение по ремонту)
+
+Decision by Alex, 2026-12-15. Design and acceptance notes by Codex.
+Alex uses Star Citizen as a ceiling for the complexity of the routine in B-12.
+
+- **Routine service.** Read the module's failed indicator, swap the
+  accessible unit and check that the system is ready. The workbench
+  presents this as one short job. Keep the failure, replacement and result
+  visible at the point of work. Opening the failed unit for inspection is optional.
+- **Optional inspection.** Secure the failed unit on the same bench and
+  open its service cover to see one layer of parts in place. Show the housing,
+  the removable part and its seat in the same view. Keep the assembly
+  recognizable after opening. Close it and resume the routine from the
+  physical state the player left.
+- **Visual example proposed by Codex.** In a power unit, one replaceable
+  cartridge has a cracked end fitting and sits visibly out of line. Its
+  matched seat and the intact replacement share an asymmetric profile and a
+  short mark. The crack and misalignment carry the diagnosis in grey geometry.
+  A simple diagram on the bench can repeat the layout. The visible opening
+  and the part's fit should communicate the operation on their own.
+- **Fixture boundary.** B-12 supports the swap, the inspection and a basic
+  readiness check. A station fixture is only needed when the player chooses
+  a service beyond that scope, such as a measurement under load.
 
 ## Depth and recognizable assemblies
 
@@ -54,8 +78,9 @@ change in scale legible.
 1. **Facade.** Reproduce a stable instance's window drift and correct the
    coordinate input. Test side and vertical travel, an origin shift and
    distance detail changes using the same facade.
-2. **Hangar.** Transfer a personal item from locker to bench, open, remove,
-   refit and close it; load and unload a heavier object by machine. Include
+2. **Hangar.** Transfer a personal item from locker to bench and complete a
+   swap and readiness check. On a separate pass, open the failed unit and
+   resume the job. Load and unload a heavier object by machine. Include
    one occupied target and one incompatible part. Follow stable item
    identities throughout.
 3. **Destination.** Walk from ramp to a service fixture and back. Observe a
