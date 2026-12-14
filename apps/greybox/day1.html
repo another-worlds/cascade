@@ -3466,7 +3466,8 @@ function collectZones() {
   scene.updateMatrixWorld();
   for (const z of ZONES) z.outside = [];
   scene.traverse(o => {
-    if (!(o.isMesh || o.isLine || o.isSprite || o.isPoints) || !o.geometry) return;
+    // Portable inventory moves between rooms and cannot have a fixed room membership.
+    if (o.userData.yardId || !(o.isMesh || o.isLine || o.isSprite || o.isPoints) || !o.geometry) return;
     const s = zoneSphere(o);
     for (const z of ZONES) if (!z.boxes.some(b => b.intersectsSphere(s))) z.outside.push(o);
   });
