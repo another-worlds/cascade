@@ -10,11 +10,22 @@ const assets = new Map([
   ['/debug.mjs', [new URL('debug.mjs', import.meta.url), 'text/javascript']],
   ['/frame.js', [new URL('frame.js', import.meta.url), 'text/javascript']],
   ['/route.mjs', [new URL('../route.mjs', import.meta.url), 'text/javascript']],
+  ['/game.html', [resolve(dist, 'day1.html'), 'text/html']],
   ['/scene.html', [resolve(dist, 'day1.html'), 'text/html']],
   ['/three.min.js', [resolve(dist, 'three.min.js'), 'text/javascript']],
   ['/pkg/cascade_web.js', [resolve(dist, 'pkg/cascade_web.js'), 'text/javascript']],
   ['/pkg/cascade_web_bg.wasm', [resolve(dist, 'pkg/cascade_web_bg.wasm'), 'application/wasm']],
 ]);
+
+// Older builds still work in the debugger. Serve help assets when present.
+for (const [name, type] of [['learning.mjs', 'text/javascript'], ['learning.css', 'text/css']]) {
+  const file = resolve(dist, name);
+  try { await readFile(file); } catch (error) {
+    if (error.code === 'ENOENT') continue;
+    throw error;
+  }
+  assets.set('/' + name, [file, type]);
+}
 
 // Fail at startup if the build is incomplete, before opening the browser.
 for (const [file] of assets.values()) await readFile(file);

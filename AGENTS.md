@@ -19,6 +19,8 @@ The vision is the Claude Doc «Каскад: общая картина игры�
 https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o. The doc is the source of
 truth for the vision. This repository is the source of truth for the code and
 the status (`docs/checkpoints.md`).
+When [the vision summary](docs/vision.md) is under revision, use Alex's
+latest product decisions and keep creative proposals marked as such.
 
 Code is in `crates/` (the core in Rust), `apps/` (the pages;
 `apps/greybox/day1.html` is the scene «Первый день») and `schema/`
@@ -32,7 +34,7 @@ and decisions bind every agent; Claude pages are only full versions.
 | You need | Look in |
 | --- | --- |
 | What the game is; words | `docs/vision.md`, `docs/glossary.md` |
-| Game rules BODY, WORLD, DEPTH: read before you change what the player sees or does | `docs/rules/` |
+| Game rules BODY, WORLD, DEPTH and PLAY: read before you change what the player sees or does | `docs/rules/` |
 | Why the code is the way it is | `docs/decisions/` |
 | Briefs, the brief format, handing work over | `docs/tasks/` |
 | Everything else (design, lore, plans, research) | `docs/README.md` |
@@ -47,10 +49,12 @@ Alex sets the product request; agents decide how, inside rules and decisions.
 
 1. **Read** your brief, `docs/README.md`, and the rules and ADRs the task
    touches. Examples illustrate rules; they are never a spec.
-2. **Build** on one branch and run the checks below.
+2. **Build** on one branch and run the checks below. For player-facing changes,
+   follow the [PLAY review workflow](docs/rules/playability.md). Record scripted
+   checks and first-time player evidence separately in the PR.
 3. **Open the pull request** with the template filled ("none" where a
    section does not apply): the product request in Alex's words, the rules
-   (BODY-n, WORLD-n, DEPTH-n, EX-n) and ADRs relied on and how each was checked, and how Alex can check it in
+   (BODY-n, WORLD-n, DEPTH-n, PLAY-n, EX-n) and ADRs relied on and how each was checked, and how Alex can check it in
    the greybox. A change to what the player sees or does names its rules, or
    says "none apply" and why. Write it so Alex can read it: what changes for
    the player or the project, in plain words, then the checks you ran, the

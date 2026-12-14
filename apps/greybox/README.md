@@ -81,6 +81,16 @@ entry point from the published game.
 
 ## Controls
 
+Escape or «Управление» opens the contextual reference for Day One. The
+«Продолжить» button gives back control. The scene keeps running while the
+reference is open. The browser check runs against the normal built page:
+
+```sh
+npm install --prefix /tmp/cascade-browser --no-package-lock playwright-core@1.66.0
+node apps/greybox/learning.browser.mjs apps/greybox/dist /tmp/cascade-browser/node_modules/playwright-core/index.mjs "$(command -v google-chrome)"
+```
+
+
 W A S D to walk, Shift to run, Space to jump, E to open or close a thing,
 F for its action (fit the membrane), Esc to free the mouse. In «Первый
 день» also: F to drink or to sit in the pilot's seat, Q to answer a call,
