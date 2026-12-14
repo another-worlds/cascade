@@ -1,0 +1,68 @@
+<title>Ангар Т-3 · Каскад</title>
+<meta name="claude:search" content="Серый 3D-прототип игры «Каскад»: цех обслуживания кораблей в масштабе 1:1. Корабль «Кайра», силовой модуль, который разбирают слоями инструментом в руке, тележка, рубильник, тестер и стенд проверки.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* VOICE work prototype: a hall where a ship is serviced by hand, calm and exact
+   IDEA a level designer's greybox of one shift: the hall, the ship you walk into, the bench where a module comes apart in layers
+   PICTURE the 3D view itself, full screen; the hall and the city beyond the door carry the scale
+   COLOUR grey hall, safety yellow and signal orange; HUD in orbit blue with glass teal
+   TYPE IBM Plex Sans Condensed for titles, IBM Plex Sans for text, IBM Plex Mono for numbers
+   LAYOUT one screen: the view fills it; the implant line under the reticle; keys bottom-right; nothing else on screen,
+   the rest is on the wrist (Tab) and on the screens in the hall */
+:root{color-scheme:dark;--ink:#F3F1EC;--muted:#B7C2CA;--panel:rgba(22,29,40,.84);--line:rgba(243,241,236,.16);--glass:#6DB3C0;--signal:#F08A4B}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#1b2430;color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}
+.cross{position:fixed;z-index:2;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(243,241,236,.9);box-shadow:0 0 0 2px rgba(20,26,36,.5);pointer-events:none}
+.cross.on{background:var(--signal);width:12px;height:12px;margin:-6px 0 0 -6px}
+.focus{position:fixed;z-index:2;left:50%;top:calc(50% + 22px);transform:translateX(-50%);max-width:min(640px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:14px;text-align:center;pointer-events:none}
+.notice{position:fixed;z-index:3;left:50%;top:max(14px,env(safe-area-inset-top,0px));transform:translateX(-50%);max-width:min(560px,calc(100vw - 24px));background:#1F2B38;border:1px solid var(--signal);border-radius:10px;padding:8px 14px;font-size:15px;pointer-events:none}
+.keys{position:fixed;z-index:2;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--muted);max-width:380px;pointer-events:none}
+.keys kbd{font:500 12px "IBM Plex Mono",monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:2px}
+.start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(18,24,33,.66);padding:16px}
+.start>div{max-width:640px;background:#1C2733;border:1px solid var(--line);border-radius:14px;padding:26px 28px;max-height:calc(100% - 8px);overflow:auto}
+.start h1{margin:0 0 10px;font:600 34px/1.1 "IBM Plex Sans Condensed",sans-serif}
+.start p{margin:0 0 12px;color:var(--muted);font-size:16px}
+.start ul{margin:0 0 18px;padding-left:20px;color:var(--muted);font-size:15px}
+.start li{margin-bottom:4px}
+.start button{font:600 17px "IBM Plex Sans",sans-serif;color:#1C2733;background:var(--signal);border:0;border-radius:8px;padding:12px 22px;min-height:46px;cursor:pointer;margin:0 8px 8px 0}
+.start button.quiet{background:#2A3A4A;color:var(--ink);border:1px solid var(--line)}
+.start .err{color:#F2A0A0}
+.start .small{font-size:14px}
+</style>
+
+<canvas id="view"></canvas>
+<div class="cross" id="cross"></div>
+<div class="focus" id="focus" hidden></div>
+<div class="notice" id="notice" hidden></div>
+<div class="keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> или клик: взять, положить, нажать; держать, чтобы крутить крепёж<br><kbd>Q</kbd> инструмент на пояс · <kbd>1</kbd>–<kbd>4</kbd> с пояса в руку · <kbd>Tab</kbd> браслет · <kbd>Esc</kbd> меню</div>
+<div class="start" id="start"><div>
+<h1>Ангар Т-3</h1>
+<p>Цех обслуживания в космопорту, масштаб 1:1. Зал 56 × 40 м, ворота 34 × 12 м, кран на 5 т. Корабль «Кайра», 28 м, не проходит проверку: у силового модуля нет выхода. Наряд висит на стойке перед вами.</p>
+<ul>
+<li>Всё делается руками и инструментом. Инструмент висит на щите, у каждого свой контур. Крепёж садится только под свою головку.</li>
+<li>Модуль на 600 В. Под током его не тронуть: рубильник в отсеке систем, внутри корабля. Конденсаторы держат заряд и после отключения: разрядите щупом или подождите.</li>
+<li>Модуль весит 43 кг, в руках его не унести. Тележку катят к отметкам на полу: у люка, у верстака, у стеллажа.</li>
+<li>Детали снимаются слоями: видно, что держит что. На верстаке модуль вскрывают, тестером находят негодную деталь, снятое висит на стенде по слоям.</li>
+<li>Мир не встаёт на паузу. Смена сохраняется в этом браузере.</li>
+</ul>
+<button id="go">Начать смену</button><button id="anew" class="quiet" hidden>Начать смену заново</button>
+<p class="small" id="where">Esc отпускает мышь и открывает это меню; время в цехе идёт дальше.</p>
+<p class="err" id="err" hidden></p>
+</div></div>
+
+<script>
+// If the module below never starts (a file did not load), say so instead of a dead button.
+setTimeout(() => {
+  if (window.__hangar) return;
+  const e = document.getElementById('err');
+  e.hidden = false;
+  e.textContent = 'Сцена не загрузилась. Обновите страницу; если не поможет, нужен браузер с WebGL.';
+}, 40000);
+</script>
+<script type="module" src="./hangar.mjs"></script>
