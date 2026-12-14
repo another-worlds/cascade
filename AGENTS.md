@@ -15,12 +15,11 @@ Each agent changes only its own notes file.
 ## The project
 
 A first-person MMO in a living interstellar civilization of the 25th century.
-The vision is the Claude Doc «Каскад: общая картина игры» (Russian):
-https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o. The doc is the source of
-truth for the vision. This repository is the source of truth for the code and
-the status (`docs/checkpoints.md`).
-When [the vision summary](docs/vision.md) is under revision, use Alex's
-latest product decisions and keep creative proposals marked as such.
+The vision is [docs/vision.md](docs/vision.md) (Russian): the vision
+documents of 2026-12-11 and Alex's decisions after them. Since 2026-12-14
+this repository is the source of truth for the vision as well as for the code
+and the status (`docs/checkpoints.md`); Claude pages are only full versions.
+Keep creative proposals marked as such.
 
 Code is in `crates/` (the core in Rust), `apps/` (the pages;
 `apps/greybox/day1.html` is the scene «Первый день») and `schema/`

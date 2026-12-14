@@ -8,6 +8,11 @@ https://claude.ai/artifact/7EeUh1qVWGHCP4MGAgkLEA. Rules: DEPTH-1 to DEPTH-3
 ([../rules/depth.md](../rules/depth.md), draft). Lore:
 [../lore/standard-modules.md](../lore/standard-modules.md).
 
+Note, 2026-12-14: repair depth in booth Б-12 is now decided in
+[docs/vision.md](../vision.md), decision 5: a routine repair swaps the replaceable unit
+and checks readiness; opening the unit is optional, at the bench, one layer.
+When this document is unfrozen, bring it in line with that decision.
+
 The demo uses one power module in booth Б-12 of the scene «Первый день»
 (`apps/greybox/day1.html`). Three layers of work, «Пользователь» (user),
 «Техник» (technician) and «Инженер» (engineer), are open from the first
