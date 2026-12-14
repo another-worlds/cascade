@@ -22,6 +22,7 @@ pub enum Id {
     Case,
     Parcel,
     Sample,
+    Seal,
     Salvage,
 }
 use Id::*;
@@ -31,6 +32,8 @@ use Id::*;
 pub enum Place {
     Bench,
     Market,
+    Counter,
+    Hands,
     Rack,
     Depot,
     Wreck,
@@ -53,6 +56,9 @@ use Port::*;
 pub enum Action {
     Move { item: Id, to: Place, lift: bool },
     Buy { item: Id },
+    BuyAtCounter { item: Id },
+    VoyageStart { target: Port },
+    VoyageEnd { target: Port },
     Test,
     Service,
     Launch { target: Port },
@@ -97,6 +103,7 @@ impl Item {
             Case => ("Кофр", "cargo", 330, 14000, 1200, 0),
             Parcel => ("Груз для маяка", "cargo", 1180, 430000, 480000, 0),
             Sample => ("Образцы", "cargo", 120, 1800, 3200, 0),
+            Seal => ("Уплотнение клапана", "cargo", 200, 2200, 900, 28),
             Salvage => ("Рекуператор Р-11", "R", 270, 8000, 12900, 0),
         };
         let level = match id {
@@ -189,6 +196,7 @@ pub struct State {
     pub items: Vec<Item>,
     pub port: Port,
     pub flight: Option<Flight>,
+    pub voyage: Option<Port>,
     pub credits: i64,
     pub spent: i64,
     pub heat_j: i64,
@@ -226,6 +234,7 @@ impl Default for Workshop {
             (Pack, Rack),
             (Case, Rack),
             (Sample, Inside(Case)),
+            (Seal, Market),
             (Parcel, Depot),
             (Salvage, Wreck),
         ]
@@ -237,6 +246,7 @@ impl Default for Workshop {
                 items,
                 port: Yard,
                 flight: None,
+                voyage: None,
                 credits: 125,
                 spent: 0,
                 heat_j: 0,
@@ -360,7 +370,10 @@ impl State {
         if part.at == Depot && self.port != Relay {
             return Err("Груз хранится на станции");
         }
-        if part.at == Wreck && (self.port != Ridge || self.deliveries == 0) {
+        if part.at == Wreck
+            && !((self.port == Ridge && self.deliveries > 0)
+                || (self.port == Relay && self.contains(Hull, Parcel)))
+        {
             return Err("Сначала доставьте груз к маяку");
         }
         if !lift && (part.length_mm > 550 || self.stock(id).dry_g > 23000) {
@@ -402,7 +415,7 @@ impl State {
                 Pack | Case => {}
                 _ => return Err("У этого предмета нет отсека"),
             }
-        } else if !matches!(to, Rack | Bench) {
+        } else if !matches!(to, Rack | Bench | Hands) {
             return Err("Недоступное место назначения");
         }
         // Loose equipment and the bench stay at the yard. At remote ports
@@ -416,7 +429,7 @@ impl State {
             {
                 return Err("Обслуживание доступно в порту");
             }
-            if !matches!(to, Inside(Hull | Pack | Case)) {
+            if !matches!(to, Inside(Hull | Pack | Case) | Hands) {
                 return Err("Выберите корабль или свой контейнер");
             }
             if let Inside(owner) = to {
@@ -430,6 +443,8 @@ impl State {
     }
     fn reachable(&self, id: Id) -> bool {
         id == Hull
+            || self.get(id).at == Hands
+            || (self.get(id).at == Wreck && self.port == Relay && self.contains(Hull, Parcel))
             || self.contains(Hull, id)
             || self.get(id).at == Depot && self.port == Relay
             || self.get(id).at == Wreck && self.port == Ridge
@@ -480,9 +495,26 @@ impl State {
         if self.flight.is_some() && !matches!(action, Step { .. } | Guide | Dock | Tow) {
             return Err("Сначала завершите стыковку");
         }
+        if self.voyage.is_some() && !matches!(action, VoyageEnd { .. }) {
+            return Err("Сначала завершите перелёт");
+        }
         match action {
+            VoyageStart { target } => {
+                if target == self.port || self.items.iter().any(|item| item.at == Hands) {
+                    return Err("Освободите руки и выберите другой причал");
+                }
+                self.pulse(true)?;
+                self.voyage = Some(target);
+            }
+            VoyageEnd { target } => {
+                if self.voyage != Some(target) {
+                    return Err("Маршрут не завершён");
+                }
+                self.port = target;
+                self.voyage = None;
+            }
             Move { item, to, lift } => self.relocate(item, to, lift)?,
-            Buy { item } => {
+            Buy { item } | BuyAtCounter { item } => {
                 let part = self.get(item);
                 if self.port != Yard || part.at != Market {
                     return Err("Этого товара нет на рынке порта");
@@ -493,7 +525,11 @@ impl State {
                 }
                 self.credits -= price;
                 self.spent += price;
-                self.edit(item).at = Bench;
+                self.edit(item).at = if matches!(action, BuyAtCounter { .. }) {
+                    Counter
+                } else {
+                    Bench
+                };
             }
             Test => {
                 if self.port != Yard {
