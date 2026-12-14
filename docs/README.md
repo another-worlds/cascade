@@ -75,7 +75,7 @@ Claude ниже остаются полными версиями на русск
 | Страница | В репозитории |
 | --- | --- |
 | [Каскад: общая картина игры](https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o) | [историческая выжимка](design/vision/historical-summary.md), заменена [vision.md](vision.md) |
-| Концепт-документ, геймдизайн и мир (11 декабря) | перенесены целиком в [design/vision/](design/vision/README.md) |
+| Концепт-документ, геймдизайн, мир и метанарратив (11 декабря) | перенесены целиком в [design/vision/](design/vision/README.md) |
 | [Cascade: правила мира и примеры к ним](https://claude.ai/artifact/96muu6Qk4TvCvDJtECHzag) | [rules/](rules/README.md) |
 | [Cascade: как встроить правила и примеры в документацию](https://claude.ai/artifact/K4GtJMCviViLZcwPYui4P4) | [ADR 0020](decisions/0020-game-rules-in-the-repository.md), [research](research/2026-12-14-rules-in-the-docs.md) |
 | [Cascade: два базовых правила и практика индустрии](https://claude.ai/artifact/3GbbG4BUmmLmPmAGAsy3v2) | [research](research/2026-12-14-two-rules.md) |
