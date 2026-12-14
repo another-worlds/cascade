@@ -1,0 +1,72 @@
+// Hangar T-3 in a real browser: the built page loads with WebGL and the core,
+// the menu opens the shift, the scene draws, and the views a reviewer looks at
+// are saved as pictures.
+//
+// Usage: node apps/greybox/hangar.browser.mjs BUILD PLAYWRIGHT_MODULE CHROME [SHOTS_DIR]
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdir} from 'node:fs/promises';
+import {resolve, join} from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+const [build, playwright, chromiumPath, shots] = process.argv.slice(2);
+assert.ok(build && playwright && chromiumPath, 'Usage: node hangar.browser.mjs BUILD PLAYWRIGHT_MODULE CHROME [SHOTS_DIR]');
+const {chromium} = await import(pathToFileURL(resolve(playwright)).href);
+const server = spawn(process.execPath, [fileURLToPath(new URL('./debug/serve.mjs', import.meta.url)), resolve(build), '0'],
+  {stdio: ['ignore', 'pipe', 'inherit']});
+const url = await Promise.race([
+  once(server.stdout, 'data').then(([line]) => /http:\/\/127\.0\.0\.1:\d+\//.exec(String(line))?.[0]),
+  once(server, 'exit').then(([code]) => { throw new Error('Debugger server exited with ' + code); }),
+]);
+assert.ok(url);
+const browser = await chromium.launch({executablePath: chromiumPath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+try {
+  const page = await browser.newPage({viewport: {width: 1280, height: 720}});
+  const failures = [];
+  page.on('pageerror', e => failures.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) failures.push(m.text()); });
+  await page.route('https://**', route => route.abort());
+  const response = await page.goto(url + 'hangar.html');
+  assert.equal(response.status(), 200);
+  await page.waitForFunction(() => !!window.__hangar, undefined, {polling: 100, timeout: 30000});
+  assert.equal(await page.isVisible('#start'), true, 'the menu greets the player');
+  await page.click('#go');
+  assert.equal(await page.isVisible('#start'), false, 'the shift starts');
+  await page.waitForTimeout(500);
+  const state = await page.evaluate(() => {
+    const h = window.__hangar, v = h.V();
+    return {parts: v.parts.length, time: v.time_ms, counts: h.counts()};
+  });
+  assert.ok(state.parts > 20 && state.time > 0, JSON.stringify(state));
+  assert.deepEqual(failures, [], 'no errors in the page');
+  if (shots) {
+    await mkdir(shots, {recursive: true});
+    // [name, body x, z, look at x, y, z]
+    const views = [
+      ['1-start-work-order', -22.6, -12.7, -23.9, 1.3, -12.0],
+      ['2-hall-and-ship', -21.0, 14.0, 2.0, 3.0, -4.0],
+      ['3-service-hatch', -6.6, 2.6, -3.9, 1.3, 0.9],
+      ['4-bench-stand-board', -15.2, -5.4, -18.4, 1.1, -8.2],
+      ['5-ramp-into-the-hold', 1.0, -19.2, 0.0, 2.4, -6.0],
+      ['6-systems-room-breaker', 0.4, -1.8, -2.5, 3.2, 1.2],
+      ['7-cockpit', 0.0, 7.4, 0.0, 3.3, 14.0],
+      ['8-door-and-city', 9.0, 14.0, 0.0, 8.0, 160.0],
+      ['9-exposed-frame-from-platform', 4.2, 9.6, 2.9, 3.4, 4.0],
+    ];
+    for (const [name, x, z, lx, ly, lz] of views) {
+      await page.evaluate(([x, z, lx, ly, lz]) => {
+        const h = window.__hangar;
+        const floor = (x > -2.6 && x < 2.6 && z > -13 && z < 11) ? 1.9 : (x > 2.95 && x < 5 && z > 2 && z < 10) ? 3.0 : 0;
+        h.P.pos.set(x, floor, z); h.P.vel.set(0, 0, 0);
+        h.aimAt(lx, ly, lz);
+      }, [x, z, lx, ly, lz]);
+      await page.waitForTimeout(400);
+      await page.screenshot({path: join(shots, name + '.png')});
+    }
+  }
+  console.log(JSON.stringify(state));
+} finally {
+  await browser.close();
+  server.kill();
+}
