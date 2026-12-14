@@ -51,7 +51,7 @@ layout or GPU rendering. Also run the existing measure.mjs for Day One.
 
 ## Basis
 
-- [Overnight brief](../codex/overnight-2026-12-12.md)
+- [Overnight brief](../tasks/2026-12-12-codex-overnight.md)
 - [0009. Scale and tests](0009-scale-and-tests-from-day-one.md)
 - [0010. Browser greybox](0010-the-greybox-runs-in-the-browser.md)
 - [0014. Frame budget](0014-keep-the-greybox-frame-light.md)
