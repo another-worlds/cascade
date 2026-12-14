@@ -1,0 +1,69 @@
+# Tasks for agents (Задания агентам)
+
+Status: index and the formats. Briefs that Alex or Claude give to an agent,
+and how work is handed over. Names: `YYYY-MM-DD-topic.md`. A brief that is
+done stays, with its status line updated.
+
+| Brief | For | Status |
+| --- | --- | --- |
+| [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
+| [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | open, 2026-12-14 |
+| [2026-12-14-codex-stage-b.md](2026-12-14-codex-stage-b.md) | Codex: greybox stage Б, the whole plan with combat, on top of А (Russian) | open after stage А, 2026-12-14 |
+
+## How a brief is written
+
+Alex sets the product request; he does not need to say how the code is done.
+The agent decides the how, inside the rules and decisions. A brief has these
+parts, in this order:
+
+1. **The product request in Alex's words.** Quote him; do not retell. Add
+   what the player or Alex gets when it is done.
+2. **Rules and decisions that apply.** Rule codes (BODY-n, WORLD-n, DEPTH-n,
+   EX-n) from [../rules/](../rules/README.md) and ADR numbers from
+   [../decisions/](../decisions/README.md). Examples are inspiration, never a
+   spec; say so.
+3. **Done means.** What can be checked: the commands of `AGENTS.md`, the rule
+   checks, and how Alex can check it in the greybox (a page, a place on the
+   route, what to try).
+   Player-facing work also records the objective, first cue, visible result,
+   recovery and evidence required by [PLAY](../rules/playability.md).
+4. **Do not touch.** Files, branches and hot spots that are out of scope.
+5. **If stuck.** Who answers, or that nobody does, and what to do then.
+
+Template:
+
+```markdown
+YYYY-MM-DD · Author · Status: open
+
+# Task: <title>
+
+## The product request
+> Alex's words.
+What the player or Alex gets.
+
+## Rules and decisions
+- BODY-…, WORLD-…, DEPTH-… (why each applies). ADR ….
+- Examples in docs/rules/examples/ illustrate; they are not specs.
+
+## Done means
+- Checks of AGENTS.md pass; the rule checks pass.
+- How to check in the greybox: …
+
+## Do not touch
+- …
+
+## If stuck
+- …
+```
+
+## Handing work over
+
+Claude and Codex must be able to pick up each other's work from a clean
+session. When a task stops before it is merged, leave in its pull request:
+
+- **Goal and limits:** what the player or Alex gets, what is out of scope.
+- **State:** the branch, the last commit that passed the checks, what is
+  unfinished.
+- **Basis:** the rules, ADRs, tests and Alex's words the work rests on.
+- **Evidence:** what was run and where, what was not checked and why.
+- **Next:** the next check to run, the open risk, who decides what is left.

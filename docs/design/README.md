@@ -1,0 +1,10 @@
+# Design (Как устроена игра)
+
+Status: index. How systems of the game work. Explanation, not norm: where a
+design note and a rule differ, the rule in [../rules/](../rules/README.md)
+wins.
+
+| Document | What it is | Status |
+| --- | --- | --- |
+| [module-depth.md](module-depth.md) | Three layers of work on one power module in booth Б-12 of «Первый день» | frozen until the Б-12 prototype, 2026-12-14 |
+| [first-day-learning.md](first-day-learning.md) | Opening hypothesis, cues and playtest setup | proposed by Codex, 2026-12-14 |

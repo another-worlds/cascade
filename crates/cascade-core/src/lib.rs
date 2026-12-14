@@ -46,3 +46,5 @@ pub use world::World;
 
 /// Result type of the core.
 pub type Result<T> = std::result::Result<T, Error>;
+
+pub mod day_one;

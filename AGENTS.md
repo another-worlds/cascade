@@ -19,16 +19,46 @@ The vision is the Claude Doc «Каскад: общая картина игры�
 https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o. The doc is the source of
 truth for the vision. This repository is the source of truth for the code and
 the status (`docs/checkpoints.md`).
+When [the vision summary](docs/vision.md) is under revision, use Alex's
+latest product decisions and keep creative proposals marked as such.
 
-| Path | Contents |
+Code is in `crates/` (the core in Rust), `apps/` (the pages;
+`apps/greybox/day1.html` is the scene «Первый день») and `schema/`
+(generated; never edit by hand).
+
+## Where things are
+
+Start at [docs/README.md](docs/README.md), the map of every document. Rules
+and decisions bind every agent; Claude pages are only full versions.
+
+| You need | Look in |
 | --- | --- |
-| `crates/cascade-core` | The world core (Rust): catalog, nodes, collapse and expand, facts, passports |
-| `crates/cascade-schema` | Writes the JSON contracts into `schema/` |
-| `crates/cascade-web` | The core in WebAssembly, with a JSON API for the pages |
-| `schema/` | Generated JSON Schemas. Do not edit by hand |
-| `apps/sim2d` | The 2D pages on the core |
-| `apps/greybox` | The grey 3D in the browser on three.js; `day1.html` is the scene «Первый день» |
-| `docs/` | Checkpoints, glossary, technical decisions (ADRs) |
+| What the game is; words | `docs/vision.md`, `docs/glossary.md` |
+| Game rules BODY, WORLD, DEPTH and PLAY: read before you change what the player sees or does | `docs/rules/` |
+| Why the code is the way it is | `docs/decisions/` |
+| Briefs, the brief format, handing work over | `docs/tasks/` |
+| Everything else (design, lore, plans, research) | `docs/README.md` |
+
+A new document gets a line in its folder's `README.md` (ADR 0019). A document
+marked **frozen** is not extended until the condition in its status line is
+met.
+
+## How we work
+
+Alex sets the product request; agents decide how, inside rules and decisions.
+
+1. **Read** your brief, `docs/README.md`, and the rules and ADRs the task
+   touches. Examples illustrate rules; they are never a spec.
+2. **Build** on one branch and run the checks below. For player-facing changes,
+   follow the [PLAY review workflow](docs/rules/playability.md). Record scripted
+   checks and first-time player evidence separately in the PR.
+3. **Open the pull request** with the template filled ("none" where a
+   section does not apply): the product request in Alex's words, the rules
+   (BODY-n, WORLD-n, DEPTH-n, PLAY-n, EX-n) and ADRs relied on and how each was checked, and how Alex can check it in
+   the greybox. A change to what the player sees or does names its rules, or
+   says "none apply" and why. Write it so Alex can read it: what changes for
+   the player or the project, in plain words, then the checks you ran, the
+   hot spots you touched and the ADR if there is one.
 
 ## Who decides
 
@@ -73,6 +103,7 @@ cargo fetch
 CI runs the same commands (`.github/workflows/ci.yml`).
 
 ```sh
+node scripts/check-docs.mjs
 cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
 cargo test --all
@@ -93,6 +124,8 @@ fails it. Every `THREE.Name` in a page must be exported by
 - `schema/` is regenerated if a contract type changed (a test checks it).
 - A new technical decision has an ADR in `docs/decisions/`.
 - `docs/checkpoints.md` shows the new status, if a checkpoint moved.
+- The rules a change touches pass their checks; an exception is named (EX-n).
+- A new or moved document is in the map (`node scripts/check-docs.mjs`).
 
 ## Working in parallel
 
@@ -124,31 +157,15 @@ other's way (ADR 0016).
 
 ## Handing work over
 
-Claude and Codex must be able to pick up each other's work from a clean
-session. When a task stops before it is merged, leave in its pull request:
-
-- **Goal and limits:** what the player or Alex gets, what is out of scope.
-- **State:** the branch, the last commit that passed the checks, what is
-  unfinished.
-- **Basis:** the ADRs, tests and Alex's words the work rests on.
-- **Evidence:** what was run and where, what was not checked and why.
-- **Next:** the next check to run, the open risk, who decides what is left.
-
-## Pull requests
-
-Write the title and the description so that Alex can read them: what changes
-for the player or for the project, in plain words, then the checks you ran,
-the hot spots you touched, and the ADR if there is one. The template is
-`.github/pull_request_template.md`.
+When a task stops before it is merged, leave in its pull request the goal and
+limits, the state, the basis, the evidence and the next step, as
+`docs/tasks/README.md` describes. Briefs to agents follow the format there.
 
 ## Code Review Rules
 
 - Check the principles above, above all that the world stays in the core and
   conserved quantities stay whole numbers.
 - Flag a change to a hot spot that the pull request does not mention.
+- Flag a loading screen, a teleport, a world pause, a camera outside the
+  body or a separate world for one task with no exception number (EX-n).
 - Leave formatting and lint to CI.
-
-## Words
-
-`docs/glossary.md` maps the Russian words of the vision doc to the names in
-the code.

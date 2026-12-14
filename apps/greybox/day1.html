@@ -93,14 +93,7 @@ body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans"
 <button id="go">Начать</button>
 <p class="err" id="err" hidden></p>
 </div></div>
-<div class="start" id="end" hidden><div>
-<h1>Конец первого дня</h1>
-<p id="endText"></p>
-<div id="times"></div>
-<p class="small">Цель — сколько отрезок должен занимать у нового игрока. Время — ваше, с этой попытки.</p>
-<p>Дальше в игре город, станция и первые заказы. Прототип заканчивается здесь. Пока видна эта карточка, город за ней продолжает жить.</p>
-<button id="again">Начать сначала</button>
-</div></div>
+<div id="blackout" hidden style="position:fixed;inset:0;background:#000;z-index:8;pointer-events:none" role="status" aria-label="Потеря сознания"></div>
 <div class="touch" id="touch" hidden><div class="stick" id="stick"><i id="knob"></i></div><button class="tbtn" id="tJump">Прыжок</button><button class="tbtn" id="tUse">E</button><button class="tbtn" id="tAct">F</button><button class="tbtn" id="tView" hidden>Вид</button></div>
 
 <script>
@@ -114,7 +107,7 @@ setTimeout(() => {
 </script>
 <script type="module">
 import * as THREE from './three.min.js';
-import init, { Demo } from './pkg/cascade_web.js';
+import init, { Demo, FirstDay } from './pkg/cascade_web.js';
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -489,7 +482,7 @@ function updateSliders(dt) {
 
 // ---------- the story state: one evening ----------
 const S = {wallet: 600, slot: 'burnt', fuse: 'fuseBurnt', order: null, belt: null, plat: 'up', scrap: 'locked', scrapT: 0, hacked: false, way: null, clock: 0, idle: 0,
-  marks: {}, flight: null, view: 'in', seenShip: false, seenCity: false, ended: false, shutters: false, shutT: 0, lights: true, screen: false, suit: false, fridge: false, coffee: null, shower: 0, sink: 0, drank: false};
+  marks: {}, flight: null, seenShip: false, seenCity: false, shutters: false, shutT: 0, lights: true, screen: false, suit: false, fridge: false, coffee: null, shower: 0, sink: 0, drank: false};
 const fixed = () => (S.slot === 'fresh' || S.slot === 'scrap') && S.fuse === 'new';
 let held = null, mech = null;
 function setNote(text) { $('#note').textContent = text; }
@@ -1167,8 +1160,9 @@ const SHIP_DATA = {name: 'Ваш корабль', code: 'S-12 v1',
 const SHIP_IN = {name: 'Палуба корабля', code: 'S-12 v1', facts: [['Высота кабины', '2,6 м']]};
 const RAMP = {name: 'Рампа', code: 'S-12 v1', facts: [['Ступени', 'по 10 см']]};
 const SEAT = {name: 'Кресло пилота', code: 'S-12 · кабина', facts: () => [['Корабль', fixed() ? 'исправен' : 'нет питания']],
-  hint: () => S.flight ? '' : fixed() && S.plat === 'down' ? 'F — сесть и взлететь' : fixed() ? 'Корабль исправен. Сначала спустите его в ангар' : 'Нет питания',
-  act: () => { if (fixed() && S.plat === 'down' && !S.flight) startFlight(); }};
+  hint: () => yardView?.state.port === 'relay' ? 'F — курс на Б-12 · E — курс на аванпост' : yardView?.state.port === 'ridge' ? 'F — курс на Б-12' : fixed() && S.plat === 'down' ? 'F — курс на станцию' : 'Корабль взлетает с нижней платформы',
+  use: () => { if (yardView?.state.port === 'relay') startFlight('ridge'); },
+  act: () => startFlight()};
 const CONSOLE = {name: 'Пульт корабля', code: 'S-12 · питание', facts: () => [['Силовой модуль', S.slot === 'burnt' ? 'сгорел' : S.slot ? 'в норме' : 'нет'], ['Предохранитель', S.fuse === 'new' ? 'в норме' : 'нет цепи']]};
 const LOCKER = {name: 'Шкафчик корабля', code: 'S-12 · запчасти', facts: [['Внутри', 'запасной предохранитель']], hint: () => lockerS.open ? 'E — закрыть' : 'E — открыть', use: () => toggleSlider(lockerS)};
 const PANEL = {name: 'Силовой щит', code: 'S-12 · внутри', facts: () => [['Предохранитель', S.fuse === 'new' ? 'новый' : S.fuse ? 'сгорел' : 'пусто']], hint: () => panelHint(), use: () => panelUse()};
@@ -2416,13 +2410,19 @@ function panelUse() {
 // the terminal of the booth
 function termHint() {
   if (S.plat === 'moving') return 'Пол уходит вниз…';
-  if (S.plat === 'down') return '';
+  if (S.plat === 'down') return yardView?.state.port === 'yard' ? 'E — поднять платформу в Б-12' : '';
   if (fixed()) return 'E — опустить корабль в ангар';
   if (mech) return 'Механик уже занят вашим кораблём';
   if (S.order) return `Модуль в пути: ${Math.ceil(S.order.t)} с`;
   return 'E — заказать модуль, 320 кр · F — позвать механика, 450 кр';
 }
 function termUse() {
+  if (S.plat === 'down' && yardView?.state.port === 'yard' && !S.flight &&
+      onFoot(plat, P.pos.x, P.pos.z, 0.4)) {
+    S.plat = 'moving';
+    sendMover(plat, RF, 10, () => { S.plat = 'up'; });
+    return;
+  }
   if (S.plat !== 'up' || mech) return;
   if (fixed()) { lowerShip(); return; }
   if (S.order || S.belt) { toast('Модуль уже заказан.'); return; }
@@ -2625,89 +2625,373 @@ function updateSparks(dt) {
   sparkMesh.instanceMatrix.needsUpdate = true;
 }
 
-// The first flight: off the pad, out of the hangar into the traffic, over the
-// crevasse, up toward the lift; at the end, look up at the station in orbit.
-const FLY_P = [new THREE.Vector3(SHIP.x, PAD + 6, 25), new THREE.Vector3(SHIP.x + 50, GROUND + 300, 700), new THREE.Vector3(1800, GROUND + 1200, 9000), new THREE.Vector3(2600, GROUND + 1700, 15500)];
-const FLY_TIME = 44;
-const hermite = (u, a, b) => (u ** 3 - 2 * u ** 2 + u) * a + (3 * u ** 2 - 2 * u ** 3) + (u ** 3 - u ** 2) * b;
-function bezier(t, out) {
-  const k = 1 - t;
-  return out.set(0, 0, 0).addScaledVector(FLY_P[0], k * k * k).addScaledVector(FLY_P[1], 3 * k * k * t).addScaledVector(FLY_P[2], 3 * k * t * t).addScaledVector(FLY_P[3], t * t * t);
+// The benches, hands, dock and ship are views onto the same Rust session.
+let yard, yardView, voyage, yardLayout, station, stationBuilders = [], berthShapes, freightWasMoving = false;
+let navScale = 0, planet, ridge, combat, sentry, enemyShip, drone, beam, armature;
+const yardMeshes = new Map();
+const reachVec = new THREE.Vector3();
+const encode = JSON.stringify;
+const parse = JSON.parse;
+const viewPoint = (device) => yard.device(encode(device));
+function refreshYard() { yardView = parse(yard.view()); }
+function yardAction(action) {
+  if (!yard) { toast('Бортовой компьютер не подключён'); return; }
+  yard.observe(P.pos.x, P.pos.y + EYE, P.pos.z, plat.at);
+  try {
+    action();
+    refreshYard();
+    updateYardItems();
+    return true;
+  } catch (error) { toast(error.message); return false; }
 }
-function bezierDir(t, out) {
-  const k = 1 - t;
-  return out.subVectors(FLY_P[1], FLY_P[0]).multiplyScalar(3 * k * k)
-    .add(tmpV.subVectors(FLY_P[2], FLY_P[1]).multiplyScalar(6 * k * t))
-    .add(tmpV.subVectors(FLY_P[3], FLY_P[2]).multiplyScalar(3 * t * t));
+function command(device, op, extra = {}) {
+  return yardAction(() => yard.command(encode(device), encode({op, ...extra})));
 }
-function startFlight() {
-  mark('launch');
-  S.flight = {t: 0, pitch: 0, up: 0};
-  for (const c of ship.cols) c.on = false;
-  for (const m of ship.ramp) m.visible = false;
-  if (held) { scene.remove(held); held = null; }
-  hover = null;
-  renderHover();
-  $('#cross').hidden = true;
-  setNote('Первый полёт. V — вид из кабины или снаружи.');
-  if (coarse) $('#tView').hidden = false;
-}
-const STATION = new THREE.Vector3(LIFT.x, LIFT.top, LIFT.z);
-function updateFlight(dt) {
-  const f = S.flight, g = ship.g, p = g.position;
-  f.t += dt;
-  let th = -Math.PI / 2, pitch = 0;
-  if (f.t < 3) {
-    const e = smooth(f.t / 3);
-    p.set(SHIP.x, PAD + 3 * e, SHIP.z);
-    th = -Math.PI / 2 * e;
-  } else if (f.t < 8) {
-    const u = (f.t - 3) / 5;
-    p.set(SHIP.x, PAD + 3 + 3 * u, SHIP.z + (25 - SHIP.z) * u * u);
-  } else {
-    const u = Math.min(1, (f.t - 8) / FLY_TIME), e = hermite(u, 0.3, 0.5);
-    bezier(e, p);
-    const d = bezierDir(e, tmpV2);
-    th = Math.atan2(-d.z, d.x);
-    pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
-    if (u >= 1) { f.up = Math.min(1, f.up + dt / 6); if (f.up >= 1 && !S.ended) endDay(); }
+function placeItem(device, to) { return yardAction(() => yard.put(encode(device), encode(to))); }
+function installRotor() {
+  const part = yardView.state.items.find(i => i.at === 'hands');
+  const restored = ['salvage', 'interceptor_rotor'].includes(part?.id);
+  const gun = part?.id === 'emitter';
+  if (placeItem('bench', {inside: gun ? 'carbine' : 'drive'}) && restored) {
+    mark('end');
+    setNote('Ротор установлен. Проверьте тягу на верстаке.');
   }
-  f.pitch += (pitch - f.pitch) * Math.min(1, dt * 1.5);
-  g.rotation.set(0, th, f.pitch);
-  g.updateMatrixWorld(true);
-  if (S.view === 'in') {
-    camera.position.copy(g.localToWorld(tmpV.set(4.3, 2.3, 0)));
-    g.localToWorld(tmpV2.set(80, 2.2, 0));
-  } else {
-    camera.position.copy(g.localToWorld(tmpV.set(-18, 6, 0)));
-    g.localToWorld(tmpV2.set(10, 2, 0));
-  }
-  if (f.up > 0) tmpV2.lerp(STATION, smooth(f.up) * 0.999);
-  camera.lookAt(tmpV2);
 }
-function toggleView() { if (S.flight) S.view = S.view === 'in' ? 'out' : 'in'; }
-// Each part of the route has a target time; the end card shows the real one next to it.
-const SEGS = [['Утро в хабе', null, 'hab', 180], ['Коридор и наружный лифт', 'hab', 'hub', 60], ['Узел, посадка', 'hub', 'train', 45], ['Метро до космопорта', 'train', 'port', 75],
-  ['От станции до бокса', 'port', 'booth', 90], ['Ремонт', 'booth', 'fixed', 360], ['Спуск в ангар и взлёт', 'fixed', 'launch', 90], ['Первый полёт', 'launch', 'end', 55]];
+function atFixture(device, title, hints, actions, material = M.prop) {
+  const [x, y, z] = viewPoint(device);
+  const sign = {name: title, code: device === 'freight' ? 'Грузовой подъёмник' : 'Рабочее место',
+    hint: () => hints(), ...actions};
+  const depth = device === 'market' ? 1.03 : 0.28;
+  const width = device === 'market' ? 0.35 : 0.87;
+  addBox(x - width, y - 0.9, z - depth, x + width, y, z + depth, material, {kit: sign});
+  label(title, x, y + 0.57, z, 0.15, '#FFFFFF');
+}
+function buildWorkshop() {
+  atFixture('bench', 'Верстак · Б-12',
+    () => yardView.state.items.some(i => i.at === 'hands') ? 'E — на верстак · F — установить в привод' : 'E — замер тяги · F — зарядить и охладить',
+    {use: () => yardView.state.items.some(i => i.at === 'hands') ? placeItem('bench', 'bench') : testDrive(),
+      act: () => yardView.state.items.some(i => i.at === 'hands')
+        ? installRotor()
+        : command('bench', 'service')});
+  atFixture('rack', 'Стеллаж · тара', () => 'E — положить на полку · F — убрать в кофр',
+    {use: () => placeItem('rack', 'rack'), act: () => placeItem('rack', {inside: 'case'})});
+  atFixture('market', 'Рынок · Б-12', () => 'Наведитесь на ротор на прилавке и нажмите E', {},
+    M.frame);
+  const [x, y, z] = [-4.1, 2.18, -1.30];
+  const hold = {name: 'Грузовой отсек', code: 'S-12 · крепление',
+    facts: () => [['Масса корабля', nf(yardView.metrics.mass_g / 1000, 1) + ' кг']],
+    hint: () => 'E — закрепить или снять рюкзак · F — надеть рюкзак или убрать деталь',
+    use: () => {
+      const pack = yardView.state.items.find(i => i.id === 'pack');
+      if (!yardView.state.items.some(i => i.at === 'hands') && pack.at?.inside === 'suit') {
+        yardAction(() => yard.take(encode('pack')));
+      } else placeItem('hold', {inside: 'hull'});
+    },
+    act: () => {
+      const part = yardView.state.items.find(i => i.at === 'hands');
+      if ((!part || part.id === 'pack') && yardView.state.port === 'ridge') {
+        yardAction(() => {
+          if (!part) yard.take(encode('pack'));
+          yard.put(encode('suit'), encode({inside: 'suit'}));
+        });
+      } else placeItem('hold', {inside: 'pack'});
+    }};
+  const bracket = new THREE.Mesh(metricBox(0.85, 0.10, 0.48), M.accent);
+  bracket.position.set(x, y, z);
+  ship.g.add(bracket);
+  thing(bracket, hold);
+}
+function testDrive() {
+  if (!command('bench', 'test')) return;
+  const readings = yardView.state.tests;
+  const r = readings.at(-1);
+  if (r) {
+    const previous = readings.at(-2);
+    const a = nf(r.metrics.acceleration_mm_s2 / 1000, 2);
+    const old = previous ? nf(previous.metrics.acceleration_mm_s2 / 1000, 2) + ' → ' : '';
+    toast('Разгон по замеру стенда: ' + old + a + ' м/с²');
+  }
+}
+function buildYardItem(item) {
+  const cargo = item.plug === 'cargo', length = item.length_mm / 1000;
+  const geometry = cargo ? metricBox(length, item.id === 'parcel' ? 0.65 : 0.22, item.id === 'parcel' ? 0.61 : 0.26)
+    : new THREE.CylinderGeometry(0.082, 0.082, length, 12);
+  const m = new THREE.Mesh(geometry, item.id === 'salvage' ? M.accent : cargo ? M.frame : M.prop);
+  if (!cargo) m.rotation.z = Math.PI / 2;
+  const get = () => yardView.state.items.find(i => i.id === item.id);
+  m.userData.yardId = item.id;
+  m.castShadow = true;
+  thing(m, {name: item.passport.name, code: item.passport.design,
+    facts: () => [['Длина', item.length_mm + ' мм'], ['Масса', nf(get().passport.stock.dry_g / 1000, 1) + ' кг'],
+      ...(get().at === 'market' ? [['Цена', item.price + ' кр'], ['На рынке', yardView.state.credits + ' кр']] : []),
+      ...(get().damaged ? [['Состояние', 'требует ремонта']] : [])],
+    hint: () => get().at === 'market' ? 'E — купить' : item.id === 'parcel' ? 'Груз перемещает подъёмник'
+      : ['salvage', 'interceptor_rotor'].includes(item.id) && get().at === 'bench' && get().damaged ? 'E — взять · F — восстановить'
+      : item.id === 'case' || item.id === 'pack' ? 'E — взять · F — вынуть деталь' : 'E — взять',
+    use: () => get().at === 'market' ? command('market', 'buy_at_counter', {item: item.id})
+      : yardAction(() => {
+        if (held) throw new Error('Руки заняты');
+        yard.take(encode(item.id));
+      }),
+    act: () => {
+      if (['salvage', 'interceptor_rotor'].includes(item.id) && get().at === 'bench') command('bench', 'repair');
+      if (item.id === 'case' || item.id === 'pack') {
+        const child = yardView.state.items.find(i => i.at?.inside === item.id && i.id !== 'sample');
+        if (child) yardAction(() => yard.take(encode(child.id)));
+      }
+    }});
+  scene.add(m);
+  yardMeshes.set(item.id, m);
+}
+function updateYardItems() {
+  if (!yardView) return;
+  for (const item of yardView.state.items) {
+    const m = yardMeshes.get(item.id);
+    if (!m) continue;
+    const owned = typeof item.at === 'object' ? item.at.inside : '';
+    const carried = item.at === 'hands';
+    const at = yard.position(encode(item.id));
+    m.visible = carried || (at.length === 3 && owned !== 'case' && owned !== 'pack' && owned !== 'suit');
+    if (!m.visible) continue;
+    if (carried) {
+      camera.updateMatrixWorld();
+      m.position.copy(camera.localToWorld(reachVec.set(0.35, -0.43, -0.69)));
+    } else m.position.fromArray(at);
+  }
+}
+function stationBox(x0, y0, z0, x1, y1, z1, mat, options) {
+  const [x, y, z] = yardLayout.relay;
+  return addBox(x + x0, y + y0, z + z0, x + x1, y + y1, z + z1, mat, options);
+}
+function buildStationSection(build) {
+  const from = scene.children.length;
+  build();
+  // Instanced city/terrain, camera and the ship stay in their shared frame.
+  for (const mesh of scene.children.slice(from)) station.add(mesh);
+}
+function streamStation(dt) {
+  if (!yard) return;
+  const distance = reachVec.fromArray(yardLayout.relay).distanceTo(camera.position);
+  if (!station && distance < 9500) {
+    station = new THREE.Group();
+    scene.add(station);
+    stationBuilders = [
+      () => {
+        stationBox(-13, -0.35, -8, 9, 0, 8, M.floor);
+        stationBox(-30, -0.35, -7, -13, 0, 7, M.floor);
+        stationBox(-31, 0, -7, -30, 4.5, 7, M.wall);
+        for (const z of [-8, 8]) stationBox(-13, 0, z - 0.17, 9, 3, z + 0.17, M.wall);
+        stationBox(9, 0, -8, 9.4, 3.4, 8, M.glass);
+        stationBox(-13, 3.4, -8, 9.4, 3.7, 8, M.wall);
+      },
+      () => {
+        for (const z of [-7, 7]) {
+          stationBox(-30, 0, z - 0.2, -13, 1.0, z + 0.2, M.wall);
+          stationBox(-30, 1.0, z - 0.2, -13, 3.2, z + 0.2, M.glass);
+          stationBox(-30, 3.2, z - 0.2, -13, 4.5, z + 0.2, M.wall);
+        }
+        stationBox(-30, 4.5, -7, -13, 4.75, 7, M.wall);
+        stationBox(-18, 0.005, -0.11, -8.3, 0.035, 0.11, M.accent, {ghost: true, noPick: true});
+        stationBox(-27, 3.9, -6.8, -16, 4.0, -6.7, M.light, {ghost: true, noPick: true});
+      },
+      buildRelayTerminals
+    ];
+  }
+  if (station) {
+    // Build at most one section per step, before opening the final approach.
+    if (stationBuilders.length && dt > 0 && distance < 9500) buildStationSection(stationBuilders.shift());
+    station.visible = distance < 12000;
+    for (const mesh of station.children) if (mesh.userData.collider) mesh.userData.collider.on = station.visible;
+  }
+}
+function buildRelayTerminals() {
+  const [x, y, z] = yardLayout.relay;
+  const terminal = (dx, dz, title, actions, hint) => {
+    const kit = {name: title, code: 'ST-400', hint, ...actions};
+    stationBox(dx - 0.4, 0, dz - 0.4, dx + 0.4, 1.2, dz + 0.4, M.frame, {kit});
+    label(title, x + dx, y + 1.85, z + dz, 0.20, '#FFFFFF');
+  };
+  terminal(-24.5, -3, 'Рынок ST-400', {},
+    () => 'Заявка станции — принять груз и забрать ротор на ремонт');
+  terminal(-24.5, 3, 'Грузовой подъёмник', {use: () => yardAction(() => yard.load_freight())},
+    () => yardView.state.port === 'relay' ? 'E — отправить 480 кг в отсек корабля' : '');
+  label('Хаб · рынок · грузовой подъёмник', x - 17, y + 2.55, z, 0.22, '#FFFFFF');
+}
+function streamRidge() {
+  if (!yard || (ridge && !ridge.visible && !S.flight)) return;
+  const distance = reachVec.fromArray(yardLayout.ridge).distanceTo(camera.position);
+  if (distance > 12000) {
+    if (ridge) ridge.visible = false;
+    return;
+  }
+  if (ridge) { ridge.visible = true; return; }
+  const [x, y, z] = yardLayout.ridge;
+  const start = scene.children.length;
+  const box = (a, b, c, d, e, f, mat, options) =>
+    addBox(x + a, y + b, z + c, x + d, y + e, z + f, mat, options);
+  box(-68, -0.65, -16, 15, 0, 16, M.floor);
+  for (const edge of [-16, 16]) box(-68, 0, edge - 0.15, 15, 1.10, edge + 0.15, M.frame);
+  for (const edge of [-68, 15]) box(edge - 0.15, 0, -16, edge + 0.15, 1.10, 16, M.frame);
+  box(-38, 0, -12, -31, 4.8, -7, M.hull);
+  box(-51, 0, 7, -46, 3.2, 13, M.hull);
+  box(-12, 0.01, -1.0, -7.5, 0.03, -0.82, M.warm, {ghost: true});
+  box(-24, 0, 1.5, -22, 1.1, 2.1, M.frame, {kit: {
+    name: 'Сервисная полка аванпоста', code: 'Грузовое место',
+    hint: () => 'F — убрать деталь в надетый рюкзак',
+    act: () => placeItem('outpost', {inside: 'pack'})
+  }});
+  label('Аванпост · зона дозора', x - 18, y + 2.7, z + 1.2, 0.27, '#FFFFFF');
+  const parts = scene.children.slice(start);
+  ridge = new THREE.Group();
+  scene.add(ridge);
+  for (const mesh of parts) ridge.add(mesh);
+}
+function updateCombat(dt) {
+  const previous = combat;
+  combat = parse(yard.combat());
+  if (previous?.blackout !== combat?.blackout) {
+    $('#blackout').hidden = !combat?.blackout;
+    if (combat?.blackout) { P.vel.set(0, 0, 0); keys.clear(); }
+    else if (previous?.blackout) toast('Вы приходите в сознание.');
+  }
+  if (!combat) {
+    if (sentry) sentry.visible = false;
+    if (enemyShip) enemyShip.visible = false;
+    if (drone) drone.visible = false;
+    if (beam) beam.visible = false;
+    if (armature) armature.visible = false;
+    return;
+  }
+  const [x, y, z] = combat.enemy;
+  if (combat.sentry) {
+    if (!sentry) {
+      sentry = new THREE.Group();
+      const chassis = new THREE.Mesh(metricBox(0.62, 0.48, 0.80), M.prop);
+      const optics = new THREE.Mesh(metricBox(0.08, 0.14, 0.48), M.accent);
+      optics.position.x = 0.32;
+      sentry.add(chassis, optics);
+      sentry.position.set(x, y, z);
+      scene.add(sentry);
+      armature = new THREE.Mesh(metricBox(0.44, 0.12, 0.11), M.hull);
+      scene.add(armature);
+    }
+    sentry.position.y = Math.max(y - 1.02, sentry.position.y - (combat.disabled ? 1.6 * dt : 0));
+    sentry.rotation.z = combat.disabled ? 0.3 : 0;
+    sentry.visible = true;
+    armature.visible = !combat.blackout;
+    camera.updateMatrixWorld();
+    armature.position.copy(camera.localToWorld(reachVec.set(0.27, -0.35, -0.63)));
+    armature.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
+  } else {
+    if (!enemyShip) {
+      const model = buildShip(x, y, z, {name: 'Перехватчик', code: 'Контакт радара', facts: []}, {yaw: Math.PI});
+      enemyShip = model.g;
+      for (const collider of model.cols) collider.on = false;
+      drone = new THREE.Mesh(metricBox(1.1, 0.52, 0.65), M.frame);
+      const payload = new THREE.Mesh(metricBox(0.28, 0.17, 0.17), M.accent);
+      payload.position.y = -0.34;
+      drone.add(payload);
+      scene.add(drone);
+    }
+    enemyShip.visible = true;
+    enemyShip.rotation.z = combat.disabled ? -0.25 : 0;
+    drone.visible = !!combat.drone;
+    if (combat.drone) drone.position.fromArray(combat.drone);
+    drone.children[0].visible = combat.drone_loaded;
+  }
+  if (!beam) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
+    beam = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({color: '#FFC287'}));
+    beam.frustumCulled = false;
+    scene.add(beam);
+  }
+  beam.visible = !!combat.last_flash;
+  if (combat.last_flash) {
+    const attr = beam.geometry.attributes.position;
+    beam.position.copy(camera.position);
+    attr.setXYZ(0, -0.1, -0.35, 0.0);
+    const delta = reachVec.fromArray(combat.last_flash).sub(camera.position);
+    attr.setXYZ(1, delta.x, delta.y, delta.z);
+    attr.needsUpdate = true;
+  }
+  if (!previous && !combat.sentry) setNote('Засада. Наведите носовой визор на корабль справа: F — огонь, E — манипулятор после остановки цели.');
+  if (previous && !previous.disabled && combat.disabled && !combat.sentry) {
+    setNote('Перехватчик отключён. E — снять ротор манипулятором.');
+  }
+}
+const renderOrigin = new THREE.Vector3();
+function drawWorld() {
+  // Shift the draw pass only. Ray hits, colliders and Rust coordinates stay absolute.
+  renderOrigin.copy(camera.position);
+  scene.position.copy(renderOrigin).negate();
+  camera.position.set(0, 0, 0);
+  try { renderer.render(scene, camera); }
+  finally {
+    camera.position.copy(renderOrigin);
+    scene.position.set(0, 0, 0);
+    scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+  }
+}
+function startFlight(target) {
+  if (S.flight || held || (!fixed() && yardView?.state.port === 'yard')) {
+    toast('Проверьте питание и освободите руки');
+    return;
+  }
+  yardAction(() => {
+    if (target) yard.depart_to(encode(target));
+    else yard.depart();
+    if (!berthShapes) berthShapes = ship.cols.map(c => [
+      c.min.clone().sub(ship.g.position), c.max.clone().sub(ship.g.position)
+    ]);
+    mark('launch');
+    S.flight = true;
+    for (const c of ship.cols) c.on = false;
+    for (const r of ship.ramp) r.visible = false;
+    P.vel.set(0, 0, 0);
+    hover = null;
+    renderHover();
+    setNote('Автопилот включён. V — масштаб карты в визоре. Можно осмотреться из кресла.');
+    if (coarse) $('#tView').hidden = false;
+  });
+}
+function updateFlight() {
+  const oldVoyage = voyage;
+  voyage = parse(yard.travel()).voyage;
+  const eye = yard.head();
+  P.pos.set(eye[0], eye[1] - EYE, eye[2]);
+  camera.position.fromArray(eye);
+  camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+  if (voyage) {
+    ship.g.position.fromArray(voyage.position);
+  } else if (oldVoyage) {
+    refreshYard();
+    const port = yardView.state.port;
+    ship.g.position.fromArray(yardLayout[port]);
+    ship.cols.forEach((c, i) => {
+      c.min.copy(berthShapes[i][0]).add(ship.g.position);
+      c.max.copy(berthShapes[i][1]).add(ship.g.position);
+      c.on = true;
+    });
+    for (const r of ship.ramp) r.visible = true;
+    S.flight = null;
+    if (coarse) $('#tView').hidden = true;
+    if (port === 'relay') {
+      mark('relay');
+      setNote('Станция ST-400. Выход через кормовую рампу. В хабе — рынок и грузовой подъёмник.');
+    } else if (port === 'ridge') {
+      mark('ridge');
+      setNote('Аванпост. Экипируйте рюкзак у крепления. F — выстрел импульсника по дозорному.');
+    } else {
+      setNote('Ангар Б-12. Поднимите платформу, чтобы восстановить ротор на верстаке.');
+    }
+  }
+}
+function toggleView() {
+  if (S.flight) navScale = (navScale + 1) % 3;
+}
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-function timesHTML() {
-  const rows = SEGS.map(([name, a, b, goal]) => {
-    const t0 = a ? S.marks[a] : 0, t1 = S.marks[b], ok = t0 !== undefined && t1 !== undefined, t = ok ? t1 - t0 : 0;
-    return `<tr><td>${esc(name)}</td><td>${ok ? mmss(t) : '—'}</td><td>${mmss(goal)}</td><td class="${!ok ? '' : t <= goal * 1.25 ? 'in' : 'over'}">${!ok ? '' : t <= goal * 1.25 ? 'в цели' : 'дольше'}</td></tr>`;
-  }).join('');
-  const total = SEGS.reduce((s, x) => s + x[3], 0);
-  return `<table class="times"><thead><tr><th>Отрезок</th><th>Вы</th><th>Цель</th><th></th></tr></thead><tbody>${rows}<tr class="sum"><td>Весь день</td><td>${S.marks.end !== undefined ? mmss(S.marks.end) : '—'}</td><td>${mmss(total)}</td><td></td></tr></tbody></table>`;
-}
-function endDay() {
-  S.ended = true;
-  mark('end');
-  $('#times').innerHTML = timesHTML();
-  const how = {order: 'своими руками: заказали модуль и сменили предохранитель', mechanic: 'руками механика из Б-16', permit: 'модулем из лома, взятым с разрешения цеха', hack: 'модулем из лома после взлома замка: охрана это запомнила'}[S.way] || 'неизвестно как';
-  const friend = C.blocked ? 'Знакомого вы заблокировали.' : C.i ? `Со знакомым поговорили ${C.i} раз.` : 'Знакомому вы так и не ответили.';
-  $('#endText').textContent = `Корабль починен ${how}. На счету ${nf(S.wallet)} кр. ${S.drank ? 'Кофе выпит. ' : ''}${friend} Над вами станция, 400 км вверх.`;
-  $('#end').hidden = false;
-  if (document.exitPointerLock) document.exitPointerLock();
-}
 
 function updateStory(dt) {
   updateSliders(dt);
@@ -2772,8 +3056,6 @@ function updateStory(dt) {
 // Start: in the hab, facing the closed shutters.
 const START = {x: 43.6, z: -4.6, yaw: Math.PI - 0.25, pitch: 0};
 const P = {pos: new THREE.Vector3(START.x, 0, START.z).add(HOME), vel: new THREE.Vector3(), yaw: START.yaw, pitch: START.pitch, ground: false};
-const safe = P.pos.clone();
-let safeT = 0;
 const keys = new Set();
 const touchMove = {x: 0, y: 0};
 let jumpQueued = false;
@@ -2817,13 +3099,11 @@ function updatePlayer(dt) {
   P.vel.z += (wz * speed - P.vel.z) * Math.min(1, acc * dt);
   if (jumpQueued && P.ground) P.vel.y = JUMP;
   jumpQueued = false;
-  P.vel.y -= G * dt;
+  P.vel.y = Math.max(-60, P.vel.y - G * dt);
   const dx = P.vel.x * dt, dz = P.vel.z * dt, dy = P.vel.y * dt;
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz), Math.abs(dy)) / 0.08));
   for (let i = 0; i < n; i++) { moveAxis('x', dx / n); moveAxis('z', dz / n); moveY(dy / n); }
-  safeT += dt;
-  if (P.ground && safeT > 0.5 && !movers.some(m => m.moving) && train.state === 'stop') { safe.copy(P.pos); safeT = 0; }
-  if (P.pos.y < GROUND + 10) { P.pos.copy(safe); P.vel.set(0, 0, 0); }
+  // Keep a continuous fall. Railings and floors protect the playable routes.
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
@@ -2837,7 +3117,7 @@ function aim() {
   camera.updateMatrixWorld();
   ray.setFromCamera(centre, camera);
   ray.far = 1.2e6;
-  const hits = ray.intersectObjects([...solids, ...pickables], false);
+  const hits = ray.intersectObjects([...solids, ...pickables].filter(o => o.visible && (!station || o.parent !== station || station.visible) && (!ridge || o.parent !== ridge || ridge.visible) && (!o.userData.yardId || yardView.state.items.find(i => i.id === o.userData.yardId).at !== 'hands')), false);
   let hit = hits[0];
   const isOpen = h => h.object.userData.path && nodes.get(h.object.userData.path)?.open;
   if (hit && isOpen(hit)) hit = hits.find(h => h.distance <= REACH && h.object.userData.path && !isOpen(h)) || hit;
@@ -2897,7 +3177,11 @@ function renderHover() {
   }
 }
 function use() {
-  if (!started || S.flight) return;
+  if (!started || combat?.blackout) return;
+  if (S.flight) {
+    if (combat?.disabled && !combat.sentry) yardAction(() => yard.recover_rotor());
+    return;
+  }
   if (hover && hover.type === 'node') {
     if (!demo) return;
     const n = nodes.get(hover.path);
@@ -2907,8 +3191,15 @@ function use() {
   aim();
 }
 function act() {
-  if (!started) return;
-  if (S.flight) { toggleView(); return; }
+  if (!started || combat?.blackout) return;
+  if (S.flight || (combat?.sentry && !combat.disabled && !hover?.data?.act)) {
+    if (combat) {
+      camera.getWorldDirection(reachVec);
+      const direction = reachVec.toArray();
+      yardAction(() => yard.fire(...direction));
+    }
+    return;
+  }
   if (hover && hover.type === 'node' && demo) {
     const n = nodes.get(hover.path);
     if (n.item.passport.kind === 'membrane') fitMembrane(hover.path);
@@ -2936,8 +3227,8 @@ document.addEventListener('keydown', e => {
   if (!started) return;
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
-  if (e.code === 'KeyE') use();
-  if (e.code === 'KeyF') act();
+  if (e.code === 'KeyE' && !e.repeat) use();
+  if (e.code === 'KeyF' && !e.repeat) act();
   if (e.code === 'KeyQ') answerCall();
   if (e.code === 'KeyB') blockCall();
   if (e.code === 'KeyV') toggleView();
@@ -2946,9 +3237,9 @@ document.addEventListener('keyup', e => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  if (!locked && started && !dragLook && !S.ended) { $('#start').hidden = false; $('#go').textContent = 'Продолжить'; keys.clear(); }
+  if (!locked && started && !dragLook) { $('#start').hidden = false; $('#go').textContent = 'Продолжить'; keys.clear(); }
 });
-document.addEventListener('mousemove', e => { if (!S.flight && (locked || (dragLook && dragging))) look(e.movementX, e.movementY); });
+document.addEventListener('mousemove', e => { if (locked || (dragLook && dragging)) look(e.movementX, e.movementY); });
 canvas.addEventListener('mousedown', () => { dragging = true; });
 document.addEventListener('mouseup', () => { dragging = false; });
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -2970,10 +3261,9 @@ async function enter() {
   } catch (e) { useDrag(); }
 }
 $('#go').addEventListener('click', enter);
-$('#again').addEventListener('click', () => location.reload());
 $('#ans').addEventListener('click', answerCall);
 $('#blk').addEventListener('click', blockCall);
-canvas.addEventListener('click', () => { if (started && !locked && !dragLook && !coarse && !S.ended) enter(); });
+canvas.addEventListener('click', () => { if (started && !locked && !dragLook && !coarse) enter(); });
 const stick = $('#stick'), knob = $('#knob');
 let stickId = null, lookId = null, lastLook = null;
 canvas.addEventListener('pointerdown', e => {
@@ -2992,7 +3282,7 @@ function moveStick(e) {
   knob.style.transform = `translate(${x * 37}px, ${y * 37}px)`;
 }
 window.addEventListener('pointermove', e => {
-  if (e.pointerId !== lookId || !lastLook || S.flight) return;
+  if (e.pointerId !== lookId || !lastLook) return;
   look((e.clientX - lastLook.x) * 1.6, (e.clientY - lastLook.y) * 1.6);
   lastLook = {x: e.clientX, y: e.clientY};
 });
@@ -3013,11 +3303,28 @@ function step(dt) {
   if (started) S.clock += dt;
   updateMovers(dt);
   updateTrain(dt);
-  if (S.flight) updateFlight(dt);
-  else if (started) updatePlayer(dt);
+  streamStation(dt);
+  streamRidge();
+  if (yard) yard.tick(dt, voyage?.destination === 'ridge' ? !!ridge
+    : voyage?.destination === 'relay' ? !!station && !stationBuilders.length : true);
+  if (S.flight) updateFlight();
+  else if (started && !combat?.blackout) updatePlayer(dt);
   else { camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); }
   updateDoors(dt);
   updateStory(dt);
+  if (yard) {
+    if (!S.flight) yard.observe(P.pos.x, P.pos.y + EYE, P.pos.z, plat.at);
+    if (yardView.state.port === 'relay' && !S.flight) {
+      const moving = !!parse(yard.travel()).shipment;
+      if (freightWasMoving && !moving) {
+        refreshYard();
+        toast('Груз закреплён. Ротор на ремонт можно забрать у подъёмника.');
+      }
+      freightWasMoving = moving;
+    }
+    updateYardItems();
+    updateCombat(dt);
+  }
 }
 // ---------- keep the frame light (ADR 0014) ----------
 // Levels of detail, by size on screen in pixels of the 3D image (radius). One place to tune.
@@ -3159,7 +3466,8 @@ function collectZones() {
   scene.updateMatrixWorld();
   for (const z of ZONES) z.outside = [];
   scene.traverse(o => {
-    if (!(o.isMesh || o.isLine || o.isSprite || o.isPoints) || !o.geometry) return;
+    // Portable inventory moves between rooms and cannot have a fixed room membership.
+    if (o.userData.yardId || !(o.isMesh || o.isLine || o.isSprite || o.isPoints) || !o.geometry) return;
     const s = zoneSphere(o);
     for (const z of ZONES) if (!z.boxes.some(b => b.intersectsSphere(s))) z.outside.push(o);
   });
@@ -3184,10 +3492,33 @@ function cullZones() {
 let hud = '';
 let last = performance.now();
 const t0 = last;
+function combatReadout() {
+  const own = combat.sentry ? 'Скафандр' : 'Обшивка';
+  const target = combat.sentry ? 'Дозорный' : 'Перехватчик';
+  return '<b>' + own + ' ' + nf(combat.player_integrity) + ' Дж</b> · ' + target + ' ' +
+    (combat.disabled ? 'отключён' : nf(combat.integrity) + ' Дж') +
+    (combat.drone ? ' · манипулятор в пути' : '');
+}
+function flightReadout() {
+  const point = yardLayout[voyage.destination];
+  const distance = reachVec.fromArray(point).distanceTo(ship.g.position);
+  const mode = ['Причал', 'Орбита', 'Планета'][navScale];
+  const radius = [2500, 500000, 14000000][navScale];
+  const progress = Math.max(2, (1 - Math.min(distance / radius, 1)) * 100);
+  return '<b>' + mode + ' · ' + ({relay: 'ST-400', ridge: 'Аванпост', yard: 'Б-12'}[voyage.destination]) +
+    '</b> · ' + nf(distance > 1000 ? distance / 1000 : distance, 1) + (distance > 1000 ? ' км' : ' м') +
+    ' · ' + nf(voyage.speed, 1) + ' м/с · <meter min="0" max="100" value="' + progress + '"></meter>' +
+    (voyage.waiting ? ' · ожидание сигнала причала' : '');
+}
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   step(dt);
+  if (planet) {
+    planet.visible = camera.position.y > 12000;
+    const far = planet.visible ? 15000000 : 1600000;
+    if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+  }
   const time = (now - t0) / 1000;
   animateWorld(time);
   animateShop(time);
@@ -3201,17 +3532,16 @@ function frame(now) {
   frameNo++;
   const v = S.flight ? 0 : Math.hypot(P.vel.x, P.vel.z);
   const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
-  const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
+  const text = combat ? combatReadout() : voyage ? flightReadout() : `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
   if (text !== hud) { hud = text; $('#metrics').innerHTML = text; }
-  renderer.render(scene, camera);
+  drawWorld();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // For automatic tests: the same scene stepped at a fixed 60 Hz without drawing.
-function simulate(seconds) {
+function simulate(seconds, sync = true) {
   for (let i = Math.round(seconds * 60); i > 0; i--) step(1 / 60);
-  updateHeld();
-  scene.updateMatrixWorld();
+  if (sync) { updateHeld(); scene.updateMatrixWorld(); }
 }
 function face(x, y, z) {
   const dx = x - P.pos.x, dy = y - (P.pos.y + EYE), dz = z - P.pos.z;
@@ -3220,17 +3550,30 @@ function face(x, y, z) {
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
-window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLayer, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, HOME, HUB, tlift, train, LINE, answer: answerCall, block: blockCall, view: toggleView,
+window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLayer, nodes, doors, cabin, plat, ship, use, act, aim: () => { scene.updateMatrixWorld(); cullZones(); cullSmall(); aim(); }, simulate, face, HOME, HUB, tlift, train, LINE, answer: answerCall, block: blockCall, view: toggleView, camera,
   jump: () => { jumpQueued = true; }, open: openNode, close: closeNode,
   crafts: CRAFTS,
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},
   enter: () => { $('#start').hidden = true; started = true; },
-  get hover() { return hover; }, get held() { return held; }, get mech() { return mech; }, get demo() { return demo; }};
+  get hover() { return hover; }, get held() { return held; }, get mech() { return mech; }, get demo() { return demo; }, get yard() { return yard; }, get voyage() { return voyage; }, get combat() { return combat; },};
 
 try {
   await init();
   demo = new Demo(42);
   spawnPurifier();
+  yard = new FirstDay();
+  yardLayout = parse(yard.layout());
+  refreshYard();
+  buildWorkshop();
+  for (const item of yardView.state.items) if (item.plug === 'R' || item.plug === 'cargo' || item.at === 'market' || item.at === 'bench') buildYardItem(item);
+  updateYardItems();
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(yardLayout.planet_radius, 96, 64),
+    new THREE.MeshLambertMaterial({color: '#405B6B', emissive: '#1A2834', fog: false}));
+  globe.position.fromArray(yardLayout.planet);
+  globe.frustumCulled = false;
+  globe.visible = false;
+  scene.add(globe);
+  planet = globe;
 } catch (e) {
   toast('Ядро мира не загрузилось: ' + (e && e.message ? e.message : e), 9000);
 }
