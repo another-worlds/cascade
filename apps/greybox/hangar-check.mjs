@@ -260,11 +260,23 @@ turnAll(M17, 0);
 press('KeyQ');
 use(-15.425, 1.125, -8.405, 'benchtest', () => part(M17).certified, 'the bench test');
 
-// ---------- the shift keeps: a reload replays the journal ----------
+// ---------- the menu lets go of held keys; the world goes on ----------
+A.key('KeyW', true);
+game.release();
+assert.equal(A.input.f, 0, 'the menu lets go of W');
+const before = A.hall.time();
+A.step(0.05, 2);   // a slow or hidden frame: physics takes 50 ms, the world all 2 s
+assert.ok(A.hall.time() - before >= 1999, 'the world clock takes the whole frame');
+
+// ---------- the shift keeps: a reload replays the journal and the time since ----------
+tick(60);
 const saved = store.get('cascade.hangar-t3.v1');
+const kept = Number(store.get('cascade.hangar-t3.v1.clock'));
+assert.ok(kept > JSON.parse(saved).at(-1).at_ms, 'the time after the last act is kept');
+const reload = await run({ THREE, ServiceHall: core.ServiceHall, canvas: {}, ui, storage, size: () => [1280, 720] });
 const again = new core.ServiceHall(saved);
-again.advance(A.hall.time());   // the world went on after the last act
-assert.equal(again.view(), A.hall.view(), 'the replay is the same hall');
+again.advance(kept);
+assert.equal(reload.api.hall.view(), again.view(), 'a reload is the same hall at the kept time');
 tick(30);
 console.log(JSON.stringify({
   field, bench: { seconds: Math.round(V().time_ms / 1000) - field.seconds, commands: V().commands - field.commands },

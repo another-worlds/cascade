@@ -39,6 +39,7 @@ try {
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement === canvas) return;
     // the mouse is free: the menu is open, the world keeps going (WORLD-3)
+    game.release();
     start.hidden = false;
     $('#go').textContent = 'Продолжить смену';
     $('#anew').hidden = false;
@@ -54,7 +55,7 @@ try {
   addEventListener('mousemove', e => { if (playing()) game.look(e.movementX, e.movementY); });
   canvas.addEventListener('mousedown', e => { if (playing() && e.button === 0) game.key('Mouse0', true); });
   addEventListener('mouseup', e => { if (e.button === 0) game.key('Mouse0', false); });
-  addEventListener('blur', () => { for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'Mouse0', 'ShiftLeft']) game.key(k, false); });
+  addEventListener('blur', game.release);
   addEventListener('resize', game.fit);
   const loop = now => { game.frame(now); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

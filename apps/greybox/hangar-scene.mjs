@@ -31,7 +31,12 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   const SLOTS = {ship: layout.slots.ship, power_module: layout.slots.power_module};
   const site = Object.fromEntries(layout.sites.map(([k, p]) => [k, p]));
   const dockAt = Object.fromEntries(layout.docks.map(([k, p]) => [k, p]));
-  let clock = V.time_ms;  // world time, ms; it never stops (WORLD-3)
+  // world time, ms; it never stops (WORLD-3). The journal keeps only accepted
+  // commands, so the time waited after the last one is kept beside it.
+  let clock = V.time_ms;
+  try { clock = Math.max(clock, Number(storage?.getItem(KEY + '.clock')) || 0); } catch { /* first visit */ }
+  hall.advance(clock);
+  V = JSON.parse(hall.view());
   const save = () => { try { storage?.setItem(KEY, hall.save()); } catch { /* storage off: one page only */ } };
 
   // ---------- renderer, scene, camera ----------
@@ -1247,13 +1252,14 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   // ---------- the loop ----------
   let last = 0, paintT = 0;
   function frame(now) {
-    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    // the body's physics takes short steps; the world's clock takes all the time that passed
+    const real = last ? Math.max(0, (now - last) / 1000) : 0.016;
     last = now;
-    step(dt);
+    step(Math.min(0.05, real), real);
     renderer.render(scene, camera);
   }
-  function step(dt) {
-    clock += dt * 1000;
+  function step(dt, worldDt = dt) {
+    clock += worldDt * 1000;
     hall.advance(clock);
     if (cart.pushing) {
       let d = P.want - P.yaw;
@@ -1277,7 +1283,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
       paintT = 0;
       V = {...V, ...pick(JSON.parse(hall.view()), ['parts', 'time_ms'])};
       paintScreens(); paintWrist();
-      try { storage?.setItem(KEY + '.body', JSON.stringify({pos: P.pos.toArray(), yaw: P.yaw})); } catch { /* fine */ }
+      try {
+        storage?.setItem(KEY + '.body', JSON.stringify({pos: P.pos.toArray(), yaw: P.yaw}));
+        storage?.setItem(KEY + '.clock', String(Math.round(clock)));
+      } catch { /* fine */ }
     }
     if (noticeT > 0) { noticeT -= dt; if (noticeT <= 0) ui.notice(''); }
   }
@@ -1309,7 +1318,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
     P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - dy * 0.0022));
   }
   function restart() {
-    try { storage?.removeItem(KEY); storage?.removeItem(KEY + '.body'); } catch { /* fine */ }
+    try { for (const k of [KEY, KEY + '.body', KEY + '.clock']) storage?.removeItem(k); } catch { /* fine */ }
   }
 
   // the test and debug surface, as in «Первый день»
@@ -1325,5 +1334,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
     toolHome: tool => toolObj.get(tool).home, counts: () => ({colliders: colliders.length, walks: walks.length, pickables: pickables.length}),
     restart
   };
-  return {frame, key, look, fit, restart, api};
+  // the menu or a lost focus lets go of every held key and button; the world goes on
+  const release = () => { for (const k of [...keys]) key(k, false); };
+  return {frame, key, release, look, fit, restart, api};
 }
