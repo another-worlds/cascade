@@ -74,7 +74,8 @@ core later. The contract is in [`schema/`](schema).
 | `crates/cascade-web` | The core in a browser: WebAssembly, and a JSON API for the 2D page |
 | `schema/` | JSON Schemas of the passport, the facts and the catalog, with examples. Generated: do not edit by hand |
 | `apps/` | The 2D view (`sim2d`), the grey 3D in the browser (`greybox`), and a Godot client (`scene3d`, not started) |
-| `docs/` | Checkpoints, glossary, technical decisions |
+| `docs/` | All documents: the map is [docs/README.md](docs/README.md): vision, game rules, decisions, design, lore, plans, research, tasks, checkpoints, glossary |
+| `scripts/` | `check-docs.mjs`: every document is in the map and every link resolves |
 
 ## How we work
 

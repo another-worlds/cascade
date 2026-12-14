@@ -1,0 +1,76 @@
+# Документация Cascade
+
+> Карта всех документов проекта. Норма (`rules/`, `decisions/`) обязательна
+> для всех агентов, остальное объясняет. Каждый файл в `docs/` указан в
+> `README.md` своей папки, а каждая папка указана здесь; это проверяет CI
+> (`node scripts/check-docs.mjs`). Устройство карты: [ADR 0019](decisions/0019-docs-architecture.md).
+
+Человеку: начни с «Где мы сейчас», затем «Что нельзя нарушать».
+Агенту: `AGENTS.md` → этот файл → `README.md` нужной папки → документ.
+Карта по-русски, остальные документы по-английски с русскими названиями в
+скобках.
+
+## Где мы сейчас
+
+- [Вехи и статус](checkpoints.md): что сделано и что дальше
+- [Конец грейбокса](plans/greybox-end.md): этапы А и Б, бесшовность, критерии (предложено)
+- [Задания агентам](tasks/README.md): брифы, формат задания, передача работы
+
+## Что нельзя нарушать
+
+- [Правила игры](rules/README.md): BODY и WORLD приняты, DEPTH черновик
+- [Примеры к правилам](rules/examples/README.md): только пояснения, не спецификация
+- [Решения (ADR)](decisions/README.md): номер, название и статус каждого решения
+
+## Как устроена игра
+
+- [Видение](vision.md): замысел игры одной страницей
+- [Дизайн систем](design/README.md): как работают механики; сейчас слои глубины модуля
+- [Словарь](glossary.md): слова видения и имена в коде
+
+## Мир
+
+- [Лор](lore/README.md): почему мир такой; сейчас стандарт модулей
+
+## Исследования
+
+- [Исследования](research/README.md): практика индустрии с источниками, пять обзоров
+
+## Отложено
+
+- [Планы и бэклог идей](plans/README.md): рюкзак с разгрузкой и другое «не сейчас»
+
+## Как проверить
+
+Всё открывается прямо на GitHub: папка показывает свой `README.md`, ссылки
+кликаются, у каждого документа под заголовком строка статуса.
+
+| Хочу проверить | Где смотреть |
+| --- | --- |
+| Какое правило нарушено или затронуто | [rules/README.md](rules/README.md): таблица всех правил одной строкой, оттуда в файл группы; у каждого правила есть «Check» и «Exceptions» |
+| Пример это или требование | Примеры лежат только в [rules/examples/](rules/examples/README.md) и помечены «Example, not a spec» |
+| Почему принято решение | [decisions/README.md](decisions/README.md): найти номер, открыть ADR, внизу источники |
+| Что значит «грейбокс готов» | [plans/greybox-end.md](plans/greybox-end.md): критерии этапов А и Б списком с галочками |
+| Опирается ли PR на правила | В описании PR разделы «Rules and decisions» и «How to check it in the greybox» (шаблон [.github/pull_request_template.md](../.github/pull_request_template.md)) |
+| Что поручено агенту | [tasks/](tasks/README.md): бриф с твоими словами, правилами и «Done means» |
+| Не потерялся ли документ | CI-задача `docs` в PR: красная, если файл не указан в карте или ссылка битая |
+
+## Страницы вне репозитория
+
+Полные версии на русском. В репозитории лежит выжимка, которой достаточно
+агенту; при расхождении для агентов главнее репозиторий, расхождение
+показываем Лёше.
+
+| Страница | Выжимка в репозитории |
+| --- | --- |
+| [Каскад: общая картина игры](https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o) | [vision.md](vision.md) |
+| [Cascade: правила мира и примеры к ним](https://claude.ai/artifact/96muu6Qk4TvCvDJtECHzag) | [rules/](rules/README.md) |
+| [Cascade: как встроить правила и примеры в документацию](https://claude.ai/artifact/K4GtJMCviViLZcwPYui4P4) | [ADR 0020](decisions/0020-game-rules-in-the-repository.md), [research](research/2026-12-14-rules-in-the-docs.md) |
+| [Cascade: два базовых правила и практика индустрии](https://claude.ai/artifact/3GbbG4BUmmLmPmAGAsy3v2) | [research](research/2026-12-14-two-rules.md) |
+| [Cascade: глубина слоями](https://claude.ai/artifact/Pi13kDEHwNq2rXFXvYELoD) | [research](research/2026-12-14-depth-in-layers.md) |
+| [Cascade: демонстрация слоёв глубины](https://claude.ai/artifact/7EeUh1qVWGHCP4MGAgkLEA) | [design/module-depth.md](design/module-depth.md), [lore/standard-modules.md](lore/standard-modules.md) |
+| [Cascade: архитектура документов](https://claude.ai/artifact/88wo36MbvRCMDre6TkpsTZ) | [ADR 0019](decisions/0019-docs-architecture.md), [research](research/2026-12-14-docs-architecture.md), эта карта |
+| [Каскад: идеи 12 декабря и стандарты индустрии](https://claude.ai/artifact/JN3n9yoCHS7BPVkE1awNLj) | [research](research/2026-12-12-ideas.md) |
+| [Cascade: задание Codex на ночь](https://claude.ai/artifact/EEZjGndM9WrAViCgkzvHYr) | [tasks/2026-12-12-codex-overnight.md](tasks/2026-12-12-codex-overnight.md) |
+
+Страницы видны тому, с кем ими поделились; Codex их не открывает.
