@@ -34,6 +34,7 @@ requirements) and ГОСТ 1.5-2001; see
 | --- | --- | --- | --- |
 | BODY (тело) | The player reaches the world only through the body of their character | [body.md](body.md) | accepted |
 | WORLD (мир) | The world is one and does not stop | [world.md](world.md) | accepted |
+| PLAY (обучение) | Players can discover actions and understand outcomes | [playability.md](playability.md) | proposed |
 | DEPTH (глубина) | The depth of systems is open to everyone but unfolds in layers | [depth.md](depth.md) | frozen draft |
 
 | Rule | Name | One line |
@@ -45,6 +46,10 @@ requirements) and ГОСТ 1.5-2001; see
 | WORLD-2 | Continuous movement (Непрерывное движение) | Accelerate as much as you like; never teleport |
 | WORLD-3 | The world does not pause (Мир не встаёт на паузу) | No interface stops the world |
 | WORLD-4 | One world at real scale (Один мир в реальном масштабе) | Every scene is a place in one world, one coordinate system, real metrics |
+| PLAY-1 | Lesson and recovery | State what the player should learn and observe |
+| PLAY-2 | Discoverable help | Explain the next goal and provide a way back to play |
+| PLAY-3 | Visual language | Physical cues and states read at working distances |
+| PLAY-4 | Evidence | Record automated checks and first-time player observation |
 | DEPTH-1 | Simple layer by default (Простой слой по умолчанию) | The base profession works end to end in the default layer (draft) |
 | DEPTH-2 | Automation by default (Автоматика по умолчанию) | Every deep parameter has an automatic value (draft) |
 | DEPTH-3 | Depth without level locks (Глубина без замков по уровню) | Only world properties limit depth, never the player's level (draft) |
@@ -102,5 +107,4 @@ whose failure message names the rule, for example
 examples become negative tests the check must catch. What cannot be checked
 by a machine is listed under Code Review Rules in `AGENTS.md`.
 
-Automatic checks of these rules are not written yet; they are a task of
-their own (see [plans/greybox-end.md](../plans/greybox-end.md)).
+The [A/B route](../../apps/greybox/route.mjs) checks several BODY and WORLD rules. The browser run and human observation in [PLAY](playability.md) complement it.

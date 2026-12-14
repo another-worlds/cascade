@@ -63,7 +63,33 @@ python3 -m http.server -d apps/greybox/dist 8000
 Then open http://localhost:8000. The web workflow does the same and puts the
 page on the branch `web-build`, in `greybox/`.
 
+## Local debugger
+
+Build the scene with the WASM package as above, then run:
+
+```sh
+node apps/greybox/debug/serve.mjs apps/greybox/dist 8770
+```
+
+Open http://127.0.0.1:8770. Select a stage A or B checkpoint to replay the
+required actions and inspect its real state. Use one-frame stepping or resume
+the normal controls. The route check runs both loops and stops at the first
+failure. A report includes the last checkpoint, camera, world time, active
+encounter, inventory and browser errors. Selecting a checkpoint again starts
+a fresh session. The debugger runs through a local server and has a separate
+entry point from the published game.
+
 ## Controls
+
+Escape or «Управление» opens the contextual reference for Day One. The
+«Продолжить» button gives back control. The scene keeps running while the
+reference is open. The browser check runs against the normal built page:
+
+```sh
+npm install --prefix /tmp/cascade-browser --no-package-lock playwright-core@1.66.0
+node apps/greybox/learning.browser.mjs apps/greybox/dist /tmp/cascade-browser/node_modules/playwright-core/index.mjs "$(command -v google-chrome)"
+```
+
 
 W A S D to walk, Shift to run, Space to jump, E to open or close a thing,
 F for its action (fit the membrane), Esc to free the mouse. In «Первый
