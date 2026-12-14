@@ -25,6 +25,8 @@ parts, in this order:
 3. **Done means.** What can be checked: the commands of `AGENTS.md`, the rule
    checks, and how Alex can check it in the greybox (a page, a place on the
    route, what to try).
+   Player-facing work also records the objective, first cue, visible result,
+   recovery and evidence required by [PLAY](../rules/playability.md).
 4. **Do not touch.** Files, branches and hot spots that are out of scope.
 5. **If stuck.** Who answers, or that nobody does, and what to do then.
 

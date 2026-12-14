@@ -10,7 +10,16 @@ product. The frame budget numbers wait for Alex. Linked from checkpoint 2.4 in
 ([../rules/](../rules/README.md)). Source: Claude's analysis of Codex's
 overnight pull requests, 2026-12-14, in the project chat.
 
-## Where we are
+## Implementation tracking
+
+Codex review note, 2026-12-14. Follow [stage A PR #6](https://github.com/another-worlds/cascade/pull/6)
+and [stage B PR #7](https://github.com/another-worlds/cascade/pull/7) for
+prototype implementation and their evidence. Follow the
+[learning and visual design proposal](../design/first-day-learning.md)
+for the subsequent usability work. The starting conditions below record
+the point at which the A/B plan was written.
+
+## Starting point
 
 - «Первый день» (`apps/greybox/day1.html`) is already one scene in one
   coordinate system, from the hab to the hangar. Loading appeared only in the
@@ -28,7 +37,7 @@ overnight pull requests, 2026-12-14, in the project chat.
 
 1. **One page, one world.** A new place is built into the world of «Первый
    день»; a separate page is only a test bench (WORLD-4).
-2. **A planet as a sphere.** The ground is flat now and the station hangs
+2. **A planet as a sphere.** At the start of the plan, the ground was flat and the station hung
    400 km up. Orbit, the jump and landing need a spherical planet with the city
    on its surface.
 3. **Places stream in and out by distance,** as in Star Citizen's Object
