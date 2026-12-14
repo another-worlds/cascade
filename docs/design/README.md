@@ -10,3 +10,4 @@ wins.
 | [first-day-learning.md](first-day-learning.md) | Opening hypothesis, cues and playtest setup | proposed by Codex, 2026-12-14 |
 | [hangar-and-orbital-hub.md](hangar-and-orbital-hub.md) | Hangar loop, servicing depth and city-scale arrival | Alex's accepted direction, working design by Codex, 2026-12-14 |
 | [hangar-engine-storyboard.md](hangar-engine-storyboard.md) | In-engine views and affordances for the hangar and onward route | discussion proposal by Codex |
+| [hangar-storyboard-media/](hangar-storyboard-media/README.md) | Screenshots behind the hangar storyboard | captured by Codex, 2026-12-14 |
