@@ -41,7 +41,8 @@ try {
   assert.equal(await page.isVisible('#start'), true, 'the menu greets the player');
   await page.click('#go');
   assert.equal(await page.isVisible('#start'), false, 'the shift starts');
-  await page.waitForTimeout(500);
+  // world time moves with the frames; a software GPU draws the first ones slowly
+  await page.waitForFunction(() => window.__hangar.V().time_ms > 0, undefined, {polling: 200, timeout: 60000});
   const state = await page.evaluate(() => {
     const h = window.__hangar, v = h.V();
     return {parts: v.parts.length, time: v.time_ms, counts: h.counts()};
