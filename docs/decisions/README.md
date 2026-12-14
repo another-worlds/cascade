@@ -4,9 +4,9 @@ Status: index, kept by hand; CI checks that every ADR file is listed here.
 Format: Michael Nygard's ADR; a superseded ADR is not edited or deleted, it
 points to the newer one ([ADR 0019](0019-docs-architecture.md)).
 
-To take a number: the next free one after your rebase on `main`. Numbers
-0017 and 0018 are taken by open Codex pull requests #3 (workshop core) and #4
-(hangar sandboxes); they are added here when those merge.
+To take a number: the next free one after your rebase on `main`. Number
+0018 identifies the proposal in [PR #4](https://github.com/another-worlds/cascade/pull/4),
+which 0021 replaces.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -26,5 +26,10 @@ To take a number: the next free one after your rebase on `main`. Numbers
 | [0014](0014-keep-the-greybox-frame-light.md) | Keep the greybox frame light | see the file |
 | [0015](0015-hide-what-is-behind-the-room-walls.md) | Hide what is behind the walls of the room you are in | see the file |
 | [0016](0016-several-agents-in-one-repository.md) | Several agents in one repository | accepted, 2026-12-12 |
+| [0017](0017-workshop-inventory.md) | A fixed inventory with replayable transfers | proposed, PR #3 |
+| [0018](0018-linked-hangar-pages.md) | One workshop journal across three independent greyboxes | proposed in PR #4; replaced by 0021 |
 | [0019](0019-docs-architecture.md) | One map of the documents, nine fixed sections | accepted, 2026-12-14 |
 | [0020](0020-game-rules-in-the-repository.md) | The game rules live in the repository, apart from their examples | accepted, 2026-12-14; DEPTH is a draft |
+| [0021](0021-day-one-seamless-route.md) | Workshop, launch and station in Day One | proposed |
+| [0022](0022-combat-on-the-day-one-route.md) | Combat and recovery on the Day One route | proposed |
+| [0023](0023-playability-evidence.md) | Playability evidence from design to review | proposed |

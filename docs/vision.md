@@ -1,11 +1,16 @@
 # The vision of the game, in one page (Видение)
 
-Status: **summary** of the Claude page «Каскад: общая картина игры»
+Status: **historical summary, revision requested by Alex, 2026-12-14**.
+Review note by Codex. The opening experience below predates A/B. See the
+[active A/B plan](plans/greybox-end.md) for implementation and the
+[current design proposal](design/first-day-learning.md) for onboarding.
+
+Original summary of the Claude page «Каскад: общая картина игры»
 (Russian, updated by Alex and Claude since 2026-12-08),
-https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o. The page is the source of
-truth for the vision and holds the reasoning and sources; this file is what an
-agent that cannot open the page needs. If they differ, ask Alex. Words:
-[glossary.md](glossary.md). Rules: [rules/](rules/README.md).
+https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o. The source page holds
+the reasoning behind the historical summary. Alex's latest product
+decisions govern the revision. See the [glossary](glossary.md) and
+[game rules](rules/README.md).
 
 ## The decision
 
@@ -64,7 +69,7 @@ measured / estimate / vision, in Russian «испытано», «рассчит�
 «заявлено»); Spore as the anti-example of a game that fell apart into shallow
 stages.
 
-## The demo scene: the first day in the starting city
+## Historical demo proposal (starting city)
 
 10–15 minutes in first person, which is also the tutorial:
 
@@ -88,7 +93,7 @@ at least three different activities among five players in the first 10
 minutes; 4 of 5 name three numbers of their card; 4 of 5 notice their trace
 from above; 2 of 5 ask to save or share the card.
 
-## Bounds of the prototype and the plan
+## Historical prototype scope
 
 Combat and other star systems are not in the prototype; they stay a final shot
 marked vision. The plan has three tracks: 1, the foundation (the core, a
