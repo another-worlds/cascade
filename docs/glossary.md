@@ -37,3 +37,7 @@ Words of the vision doc (Russian) and their names in the code.
 | метрический полигон | metrics gym | A grey room that fixes human scale: doors, stairs, walk and jump |
 | стенд тестов | test bench | Separate and joint runs of the modules, with headless bots under load (ADR 0009) |
 | единая карта цены | cost map (ADR 0011, not built) | Outer costs (fuel, time, risk) and inner costs (steps, tools, knowledge) of reaching a state of the world, in one unit; an internal balance tool |
+| тело, глаза, действие, интерфейс | rules BODY-1 to BODY-3 | The player reaches the world only through the character's body ([rules/body.md](rules/body.md)) |
+| один мир, без загрузок, без паузы, без телепорта | rules WORLD-1 to WORLD-4 | The world is one and does not stop ([rules/world.md](rules/world.md)) |
+| глубина слоями, пломба | rules DEPTH-1 to DEPTH-3 (draft) | Depth open to all, unfolding in layers ([rules/depth.md](rules/depth.md)) |
+| исключение | `EX-1` to `EX-4` | The only allowed breaks of a rule ([rules/README.md](rules/README.md)) |
