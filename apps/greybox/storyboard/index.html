@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cascade · Прототип раскадровки Б‑12</title>
+  <style>
+    :root { color-scheme:dark; font: 16px system-ui,sans-serif; color:#e9edea; background:#101820; }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    main { width:min(100%,1440px); margin:auto; }
+    canvas { display:block; width:100%; aspect-ratio:16/9; background:#17232d; }
+    nav { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; padding:.65rem 1rem; }
+    button, select { font:inherit; min-height:44px; border:1px solid #6c8994; border-radius:.3rem; padding:.35rem .75rem; color:#f1f3ef; background:#202f3b; }
+    button:focus-visible, select:focus-visible { outline:3px solid #91e5d9; outline-offset:2px; }
+    h1 { font-size:1rem; flex:1 0 14em; margin:0; }
+    dialog { width:min(32rem,90vw); border:1px solid #76919a; border-radius:.4rem; background:#17232d; color:#eef4ef; padding:1.5rem; }
+    dialog::backdrop { background:#101820b0; }
+    dialog h2 { margin:0 0 .6em; font-size:1.4rem; }
+  </style>
+</head>
+<body>
+<main>
+  <canvas width="1440" height="810" aria-label="Кадр прототипа Cascade"></canvas>
+  <nav aria-label="Раскадровка">
+    <h1 id="frame-title"></h1>
+    <button id="previous" aria-label="Предыдущий кадр">←</button>
+    <select id="frames" aria-label="Кадр"></select>
+    <button id="next" aria-label="Следующий кадр">→</button>
+    <button id="help">Справка</button>
+  </nav>
+</main>
+<dialog aria-labelledby="help-title">
+  <h2 id="help-title">Текущая задача</h2><p id="objective"></p>
+  <p>Esc — вернуться. Стрелки ← и → меняют кадр в режиме просмотра.</p>
+  <form method="dialog"><button id="close">К кадру</button></form>
+</dialog>
+<script type="module" src="./scene.mjs"></script>
+</body>
+</html>
