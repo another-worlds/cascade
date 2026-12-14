@@ -48,9 +48,29 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 | `package.json`, `package-lock.json` | three.js 0.186.1 and esbuild 0.25.10, pinned |
 | `build.sh` | Bundles three.js, wraps each page in a full document, copies the core |
 | `measure.mjs` | Counts draw calls, triangles and instances of a page without a GPU (ADR 0014) |
+| `hangar.html`, `hangar.mjs`, `hangar-scene.mjs` | Hangar T-3: the hall, the ship «Кайра» and the workshop on the core's `ServiceHall` (ADR 0027) |
+| `hangar-check.mjs` | Plays the field swap and the bench repair through the page with the real core and body physics |
+| `hangar.browser.mjs` | Opens Hangar T-3 in Chromium and saves pictures of nine views |
 
 The 3D is drawn at 1080 lines and stretched to the screen; `?h=1440` on the
 address tries another height. Levels of detail are tuned in `LOD` in `day1.html` (ADR 0014).
+
+## Hangar T-3 (`hangar.html`)
+
+A ship serviced by hand in a real hall (ADR 0027). The hall is 56 × 40 m
+with 14 m clear height and a door onto the apron; the ship «Кайра» is 28 m,
+with a ramp, a hold, a systems room with the breaker panel, a cockpit and an
+exposed frame on the port side. Two jobs share one journal: swap power
+module №17 in the field (hatch, breaker, clamps, cart, module №31, cockpit
+check) and repair №17 on the bench (discharge, layers onto the stand, tester,
+spare stage from the shelf, bench test). Tools hang on the shadow board;
+Q puts the tool in hand on the belt, 1 to 4 take one from the belt, Tab
+raises the wrist display, E acts and is held to turn a fastener. The order of work and every check live in
+`cascade-core::service`; the page draws and moves the body.
+
+```sh
+node apps/greybox/hangar-check.mjs apps/greybox/dist/pkg
+```
 
 ## Build and open
 

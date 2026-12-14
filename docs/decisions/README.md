@@ -33,3 +33,4 @@ which 0021 replaces.
 | [0021](0021-day-one-seamless-route.md) | Workshop, launch and station in Day One | proposed |
 | [0022](0022-combat-on-the-day-one-route.md) | Combat and recovery on the Day One route | proposed |
 | [0023](0023-playability-evidence.md) | Playability evidence from design to review | proposed |
+| [0027](0027-hangar-t3-service-hall.md) | Hangar T-3: a ship serviced by hand in a real hall | proposed |
