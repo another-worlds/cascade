@@ -1,9 +1,11 @@
 # The end of the greybox: stages А and Б (Конец грейбокса)
 
-Status: **frozen hypothesis**, 2026-12-14, proposed by Claude. Not a
-commitment: the greybox is for seeing and feeling the connected systems, not
-the product. Unfreezes when stage А has been played; then Alex decides the
-criteria. Linked from checkpoint 2.4 in
+Status: **active plan**, 2026-12-14. Proposed by Claude; Alex handed both
+stages to Codex the same day (briefs
+[../tasks/2026-12-14-codex-stage-a.md](../tasks/2026-12-14-codex-stage-a.md)
+and [../tasks/2026-12-14-codex-stage-b.md](../tasks/2026-12-14-codex-stage-b.md)).
+The greybox is for seeing and feeling the connected systems, not the
+product. The frame budget numbers wait for Alex. Linked from checkpoint 2.4 in
 [../checkpoints.md](../checkpoints.md). Rules it serves: BODY and WORLD
 ([../rules/](../rules/README.md)). Source: Claude's analysis of Codex's
 overnight pull requests, 2026-12-14, in the project chat.
