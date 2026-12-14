@@ -24,6 +24,21 @@ pub enum Id {
     Sample,
     Seal,
     Salvage,
+    Suit,
+    Carbine,
+    Emitter,
+    SuitCell,
+    Sentry,
+    SentryGun,
+    SentryCell,
+    EnemyPack,
+    EnemyCargo,
+    Interceptor,
+    InterceptorGun,
+    InterceptorCell,
+    InterceptorDrive,
+    InterceptorRotor,
+    ShipGun,
 }
 use Id::*;
 
@@ -59,6 +74,9 @@ pub enum Action {
     BuyAtCounter { item: Id },
     VoyageStart { target: Port },
     VoyageEnd { target: Port },
+    Fire { actor: Id, target: Option<Id> },
+    RecoverRotor,
+    RecoverConsciousness { actor: Id },
     Test,
     Service,
     Launch { target: Port },
@@ -80,6 +98,7 @@ pub struct Item {
     pub volume_ml: i64,
     pub price: i64,
     pub damaged: bool,
+    pub strain_j: i64,
 }
 
 // Values are fictional design data for the shuttle demonstrator.
@@ -105,16 +124,35 @@ impl Item {
             Sample => ("Образцы", "cargo", 120, 1800, 3200, 0),
             Seal => ("Уплотнение клапана", "cargo", 200, 2200, 900, 28),
             Salvage => ("Рекуператор Р-11", "R", 270, 8000, 12900, 0),
+            Suit => ("Скафандр", "suit", 1700, 67000, 14600, 0),
+            Carbine => ("Рама импульсника", "frame", 640, 4000, 3200, 0),
+            Emitter => ("Импульсный излучатель", "P", 170, 750, 850, 7),
+            SuitCell => ("Батарея скафандра", "B", 240, 1600, 1700, 0),
+            Sentry => ("Дозорный дрон", "frame", 1100, 48000, 18400, 0),
+            SentryGun => ("Излучатель дозорного", "P", 220, 1200, 1400, 0),
+            SentryCell => ("Батарея дозорного", "B", 240, 1600, 1700, 0),
+            EnemyPack => ("Контейнер дозорного", "cargo", 310, 9000, 1600, 0),
+            EnemyCargo => ("Набор калибров аванпоста", "cargo", 220, 3300, 5400, 0),
+            Interceptor => ("Перехватчик", "frame", 6800, 11000000, 690000, 0),
+            InterceptorGun => ("Излучатель перехватчика", "G", 410, 12000, 16200, 0),
+            InterceptorCell => ("Батарея перехватчика", "B", 640, 72000, 76000, 0),
+            InterceptorDrive => ("Привод перехватчика", "M", 820, 93000, 78000, 0),
+            InterceptorRotor => ("Ротор перехватчика Р-14", "R", 285, 9200, 15200, 0),
+            ShipGun => ("Палубный излучатель", "G", 440, 12500, 17000, 0),
         };
         let level = match id {
-            Hull => Level::Platform,
+            Hull | Carbine | Sentry | Interceptor | Suit => Level::Platform,
             Drive | Pack | Case | Cell | Cooler | Fins => Level::Module,
             _ => Level::Part,
         };
         let stock = Stock {
             dry_g,
             water_g: 0,
-            energy_j: if id == Cell { 600000 } else { 0 },
+            energy_j: match id {
+                Cell | InterceptorCell => 600000,
+                SuitCell | SentryCell => 14400,
+                _ => 0,
+            },
         };
         let mut ratings = Ratings::new();
         let (force, draw, heat, cooling) = match id {
@@ -122,16 +160,32 @@ impl Item {
             Sprint => (12500, 24000, 11500, 0),
             Quiet => (5600, 8000, 1850, 0),
             Salvage => (9800, 16000, 3400, 0),
+            InterceptorRotor => (11600, 20500, 6000, 0),
             Surge => (15800, 38000, 13000, 0),
             Cooler => (0, 0, 0, 2600),
             Fins => (0, 0, 0, 7400),
             _ => (0, 0, 0, 0),
+        };
+        // Weapon pulse budgets and frame tolerances come from installed parts' passports.
+        let (pulse, tolerance, range) = match id {
+            Emitter => (1200, 0, 36),
+            SentryGun => (650, 0, 26),
+            ShipGun => (12000, 0, 400),
+            InterceptorGun => (5800, 0, 340),
+            Suit => (0, 4200, 0),
+            Sentry => (0, 3300, 0),
+            Hull => (0, 45000, 0),
+            Interceptor => (0, 33000, 0),
+            _ => (0, 0, 0),
         };
         for (key, value, unit) in [
             ("force_n", force, "N"),
             ("draw_w", draw, "W"),
             ("heat_w", heat, "W"),
             ("cooling_w", cooling, "W"),
+            ("pulse_j", pulse, "J"),
+            ("proof_j", tolerance, "J"),
+            ("range_m", range, "m"),
         ] {
             ratings.insert(
                 key.into(),
@@ -150,6 +204,7 @@ impl Item {
             volume_ml,
             price,
             damaged: id == Salvage,
+            strain_j: 0,
             passport: Passport {
                 name: name.into(),
                 kind: format!("{id:?}").to_ascii_lowercase(),
@@ -206,6 +261,7 @@ pub struct State {
     pub deliveries: u8,
     pub tows: u32,
     pub elapsed_s: u64,
+    pub body_generation: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -237,6 +293,21 @@ impl Default for Workshop {
             (Seal, Market),
             (Parcel, Depot),
             (Salvage, Wreck),
+            (Suit, Rack),
+            (Carbine, Inside(Suit)),
+            (Emitter, Market),
+            (SuitCell, Inside(Suit)),
+            (Sentry, Rack),
+            (SentryGun, Inside(Sentry)),
+            (SentryCell, Inside(Sentry)),
+            (EnemyPack, Inside(Sentry)),
+            (EnemyCargo, Inside(EnemyPack)),
+            (Interceptor, Rack),
+            (InterceptorGun, Inside(Interceptor)),
+            (InterceptorCell, Inside(Interceptor)),
+            (InterceptorDrive, Inside(Interceptor)),
+            (InterceptorRotor, Inside(InterceptorDrive)),
+            (ShipGun, Inside(Hull)),
         ]
         .into_iter()
         .map(|(id, at)| Item::new(id, at))
@@ -256,6 +327,7 @@ impl Default for Workshop {
                 deliveries: 0,
                 tows: 0,
                 elapsed_s: 0,
+                body_generation: 0,
             },
             journal: vec![],
         }
@@ -348,7 +420,7 @@ impl State {
             let mut mass = 0;
             for item in self
                 .children(id)
-                .filter(|i| i.plug == "cargo" || id != Hull)
+                .filter(|i| i.plug == "cargo" || i.plug == "R" || id != Hull)
             {
                 volume += item.volume_ml;
                 mass += self.stock(item.id).dry_g;
@@ -378,6 +450,28 @@ impl State {
         }
         if !lift && (part.length_mm > 550 || self.stock(id).dry_g > 23000) {
             return Err("Малый терминал до 550 мм и 23 кг. Нужен грузовой лифт");
+        }
+        if matches!(
+            id,
+            Suit | Carbine
+                | SuitCell
+                | Sentry
+                | SentryGun
+                | SentryCell
+                | EnemyPack
+                | Interceptor
+                | InterceptorDrive
+                | InterceptorCell
+                | InterceptorGun
+                | ShipGun
+        ) {
+            return Err("Этот узел закреплён на раме");
+        }
+        if id == EnemyCargo && self.contains(Sentry, id) && !self.disabled(Sentry) {
+            return Err("Контейнер закрыт, пока дозорный активен");
+        }
+        if id == InterceptorRotor && self.contains(Interceptor, id) {
+            return Err("Нужен бортовой манипулятор");
         }
         if let Inside(parent) = to {
             if id == parent || self.contains(id, parent) {
@@ -412,6 +506,8 @@ impl State {
                         return Err("Слот занят. Сначала снимите модуль");
                     }
                 }
+                Carbine if part.plug == "P" && self.children(Carbine).next().is_none() => {}
+                Suit if id == Pack => {}
                 Pack | Case => {}
                 _ => return Err("У этого предмета нет отсека"),
             }
@@ -429,7 +525,7 @@ impl State {
             {
                 return Err("Обслуживание доступно в порту");
             }
-            if !matches!(to, Inside(Hull | Pack | Case) | Hands) {
+            if !matches!(to, Inside(Hull | Pack | Case | Suit) | Hands) {
                 return Err("Выберите корабль или свой контейнер");
             }
             if let Inside(owner) = to {
@@ -442,10 +538,12 @@ impl State {
         Ok(())
     }
     fn reachable(&self, id: Id) -> bool {
-        id == Hull
+        matches!(id, Hull | Suit)
             || self.get(id).at == Hands
             || (self.get(id).at == Wreck && self.port == Relay && self.contains(Hull, Parcel))
             || self.contains(Hull, id)
+            || self.contains(Suit, id)
+            || (self.port == Ridge && id == EnemyCargo && self.disabled(Sentry))
             || self.get(id).at == Depot && self.port == Relay
             || self.get(id).at == Wreck && self.port == Ridge
     }
@@ -490,15 +588,81 @@ impl State {
         self.elapsed_s += 1;
         Ok(())
     }
+    fn gun(&self, frame: Id) -> Option<&Item> {
+        if frame == Suit {
+            self.children(Carbine).find(|item| item.plug == "P")
+        } else {
+            self.children(frame)
+                .find(|item| matches!(item.plug, "G" | "P"))
+        }
+    }
+
+    pub fn weapon_range(&self, actor: Id) -> i64 {
+        self.gun(actor).map_or(0, |gun| gun.rating("range_m"))
+    }
+
+    pub fn integrity(&self, actor: Id) -> i64 {
+        let frame = self.get(actor);
+        frame.rating("proof_j") - frame.strain_j
+    }
+
+    pub fn disabled(&self, actor: Id) -> bool {
+        self.integrity(actor) <= 0
+    }
+
+    fn fire(&mut self, actor: Id, target: Option<Id>) -> Result<()> {
+        if self.disabled(actor) || target.is_some_and(|target| self.disabled(target)) {
+            return Err("Система отключена");
+        }
+        let gun = self.gun(actor).ok_or("Установите излучатель")?;
+        let pulse = gun.rating("pulse_j");
+        let cell = self
+            .children(actor)
+            .find(|item| item.plug == "B")
+            .ok_or("Батарея отсутствует")?;
+        if cell.passport.stock.energy_j < pulse {
+            return Err("Батарея разряжена");
+        }
+        let cell_id = cell.id;
+        self.edit(cell_id).passport.stock.energy_j -= pulse;
+        self.dissipated_j += pulse;
+        if let Some(target) = target {
+            let frame = self.edit(target);
+            frame.strain_j = (frame.strain_j + pulse).min(frame.rating("proof_j"));
+        }
+        Ok(())
+    }
+
     fn run(&mut self, action: Action) -> Result<()> {
         use Action::*;
         if self.flight.is_some() && !matches!(action, Step { .. } | Guide | Dock | Tow) {
             return Err("Сначала завершите стыковку");
         }
-        if self.voyage.is_some() && !matches!(action, VoyageEnd { .. }) {
+        if self.voyage.is_some()
+            && !matches!(
+                action,
+                VoyageEnd { .. } | Fire { .. } | RecoverRotor | RecoverConsciousness { .. }
+            )
+        {
             return Err("Сначала завершите перелёт");
         }
         match action {
+            Fire { actor, target } => self.fire(actor, target)?,
+            RecoverRotor => {
+                if !self.disabled(Interceptor) || !self.contains(Interceptor, InterceptorRotor) {
+                    return Err("Сначала отключите перехватчик");
+                }
+                let rotor = self.edit(InterceptorRotor);
+                rotor.at = Inside(Hull);
+                rotor.damaged = true;
+            }
+            RecoverConsciousness { actor } => {
+                if !matches!(actor, Suit | Hull) || !self.disabled(actor) {
+                    return Err("Восстановление сейчас недоступно");
+                }
+                self.edit(actor).strain_j = 0;
+                self.body_generation += 1;
+            }
             VoyageStart { target } => {
                 if target == self.port || self.items.iter().any(|item| item.at == Hands) {
                     return Err("Освободите руки и выберите другой причал");
@@ -550,11 +714,13 @@ impl State {
                     return Err("Установите батарею в корабль");
                 }
                 let required = 600000 - self.get(Cell).passport.stock.energy_j;
-                if self.supply_j < required {
+                let suit_required = 14400 - self.get(SuitCell).passport.stock.energy_j;
+                if self.supply_j < required + suit_required {
                     return Err("Резерв исчерпан. Начните новую смену");
                 }
-                self.supply_j -= required;
+                self.supply_j -= required + suit_required;
                 self.edit(Cell).passport.stock.energy_j += required;
+                self.edit(SuitCell).passport.stock.energy_j += suit_required;
                 self.dissipated_j += self.heat_j;
                 self.heat_j = 0;
             }
@@ -639,11 +805,13 @@ impl State {
                 self.credits += 110;
             }
             Repair => {
-                if self.port != Yard || self.get(Salvage).at != Bench || !self.get(Salvage).damaged
-                {
+                let damaged = [Salvage, InterceptorRotor]
+                    .into_iter()
+                    .find(|&id| self.get(id).at == Bench && self.get(id).damaged);
+                if self.port != Yard || damaged.is_none() {
                     return Err("Положите повреждённый ротор на верстак порта");
                 }
-                self.edit(Salvage).damaged = false;
+                self.edit(damaged.expect("checked above")).damaged = false;
             }
         }
         Ok(())

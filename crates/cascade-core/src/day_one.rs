@@ -7,6 +7,30 @@ type Point = [f64; 3];
 
 pub const YARD: Point = [19.6, -89.9, -19.9];
 pub const RELAY: Point = [35100.0, 400000.0, 22000.0];
+pub const RIDGE: Point = [204000.0, -4458.0, -110000.0];
+const AMBUSH: Point = [92400.0, 61000.0, -54000.0];
+const ENEMY_OFFSET: Point = [118.0, 6.0, -8.0];
+const RIDGE_ASCENT: Point = [204000.0, 4200.0, -110000.0];
+const RELAY_EXIT: Point = [35100.0, 400000.0, 24000.0];
+const RIDGE_FROM_RELAY: [Point; 6] = [
+    RELAY,
+    RELAY_EXIT,
+    [36000.0, 400000.0, 24000.0],
+    [204000.0, 21000.0, -110000.0],
+    RIDGE_ASCENT,
+    RIDGE,
+];
+const RIDGE_RETURN: [Point; 7] = [
+    RIDGE,
+    RIDGE_ASCENT,
+    AMBUSH,
+    [19.6, 1500.0, 180.0],
+    [19.6, -85.9, 180.0],
+    [19.6, -85.9, -19.9],
+    YARD,
+];
+const RIDGE_LIMITS: [f64; 5] = [150.0, 180.0, 24500.0, 2250.0, 800.0];
+const RETURN_LIMITS: [f64; 6] = [800.0, 14500.0, 24500.0, 180.0, 28.0, 2.0];
 pub const PLANET_RADIUS: f64 = 6_371_000.0;
 pub const PLANET: Point = [0.0, -240.0 - PLANET_RADIUS, 0.0];
 
@@ -31,6 +55,8 @@ pub enum Device {
     Hold,
     Freight,
     Helm,
+    Suit,
+    Outpost,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -43,6 +69,7 @@ pub struct Voyage {
 
 struct Transit {
     pilot_offset: Point,
+    origin: Port,
     leg: usize,
     distance: f64,
     reading: Voyage,
@@ -54,6 +81,19 @@ pub struct Shipment {
     pub fraction: f64,
 }
 
+#[derive(Debug, Serialize)]
+pub struct Encounter {
+    pub enemy: Point,
+    pub integrity: i64,
+    pub player_integrity: i64,
+    pub sentry: bool,
+    pub disabled: bool,
+    pub blackout: bool,
+    pub drone: Option<Point>,
+    pub drone_loaded: bool,
+    pub last_flash: Option<Point>,
+}
+
 pub struct DayOne {
     workshop: Workshop,
     head: Point,
@@ -61,6 +101,11 @@ pub struct DayOne {
     transit: Option<Transit>,
     shipment: Option<Shipment>,
     pub elapsed: f64,
+    last_player_shot: f64,
+    last_enemy_shot: f64,
+    blackout_since: Option<f64>,
+    drone_since: Option<f64>,
+    flash: Option<(Point, f64)>,
 }
 
 impl Default for DayOne {
@@ -72,6 +117,11 @@ impl Default for DayOne {
             transit: None,
             shipment: None,
             elapsed: 0.0,
+            last_player_shot: -10.0,
+            last_enemy_shot: -10.0,
+            blackout_since: None,
+            drone_since: None,
+            flash: None,
         }
     }
 }
@@ -102,6 +152,7 @@ impl DayOne {
     pub fn berth(&self) -> Point {
         match self.workshop.state().port {
             Port::Relay => RELAY,
+            Port::Ridge => RIDGE,
             _ => [YARD[0], self.yard_height, YARD[2]],
         }
     }
@@ -117,6 +168,8 @@ impl DayOne {
             Device::Freight => [27.3, -58.9, -17.5],
             Device::Hold => offset(self.berth(), [-4.1, 2.33, -1.3]),
             Device::Helm => offset(self.berth(), SEAT),
+            Device::Suit => self.head(),
+            Device::Outpost => offset(RIDGE, [-23.0, 1.35, 0.0]),
         }
     }
 
@@ -148,7 +201,7 @@ impl DayOne {
         let state = self.workshop.state();
         let relay = state.port == Port::Relay;
         let p = match state.get(id).at {
-            Place::Bench if !relay => {
+            Place::Bench if state.port == Port::Yard => {
                 let slot = match id {
                     Wide => -0.65,
                     Heavy => -0.30,
@@ -158,25 +211,30 @@ impl DayOne {
                     Quiet => -0.9,
                     Sprint => 0.95,
                     Salvage => 1.20,
+                    InterceptorRotor => 1.48,
+                    Emitter => 0.44,
                     _ => -1.15,
                 };
                 offset(self.device(Bench), [slot, 0.10, 0.0])
             }
-            Place::Rack if !relay => offset(
+            Place::Rack if state.port == Port::Yard => offset(
                 self.device(Rack),
                 [if id == Pack { 0.4 } else { -0.4 }, 0.07, 0.0],
             ),
-            Place::Market | Place::Counter if !relay => {
+            Place::Market | Place::Counter if state.port == Port::Yard => {
                 let shelf = match id {
                     Sprint => -0.45,
                     Quiet => 0.0,
                     Seal => 0.9,
+                    Emitter => 0.68,
                     _ => 0.45,
                 };
                 offset(self.device(Market), [0.0, 0.12, shelf])
             }
-            Place::Inside(Drive) if !relay => offset(self.device(Bench), [-0.10, 0.32, 0.4]),
-            Place::Inside(Hull) if state.get(id).plug == "cargo" => {
+            Place::Inside(Drive) if state.port == Port::Yard => {
+                offset(self.device(Bench), [-0.10, 0.32, 0.4])
+            }
+            Place::Inside(Hull) if state.get(id).plug == "cargo" || id == InterceptorRotor => {
                 let hold = offset(
                     self.voyage().map_or(self.berth(), |v| v.position),
                     [-4.1, 1.38, -1.3],
@@ -184,8 +242,23 @@ impl DayOne {
                 if id == Parcel {
                     hold
                 } else {
-                    offset(hold, [if id == Case { 0.7 } else { 1.15 }, 0.0, 0.0])
+                    offset(
+                        hold,
+                        [
+                            match id {
+                                Case => 0.7,
+                                Pack => 1.15,
+                                _ => 1.75,
+                            },
+                            0.0,
+                            0.0,
+                        ],
+                    )
                 }
+            }
+            Place::Inside(Id::Suit) if id == Pack => self.head,
+            Place::Inside(EnemyPack) if state.port == Port::Ridge && state.disabled(Sentry) => {
+                offset(self.device(Outpost), [-0.3, -0.46, 0.2])
             }
             Place::Inside(Case | Pack) => {
                 return self.item_position(match state.get(id).at {
@@ -207,7 +280,7 @@ impl DayOne {
     }
 
     pub fn take(&mut self, item: Id) -> Result<()> {
-        if self.held().is_some() {
+        if self.held().is_some() || self.blackout_since.is_some() {
             return Err("Руки заняты");
         }
         let state = self.workshop.state();
@@ -229,13 +302,17 @@ impl DayOne {
         use Device::*;
         let item = self.held().ok_or("Сначала возьмите предмет")?;
         let valid = match (device, to) {
-            (Bench, Place::Bench | Place::Inside(Id::Drive)) => {
+            (Bench, Place::Bench | Place::Inside(Id::Drive | Id::Carbine)) => {
                 self.workshop.state().port == Port::Yard
             }
             (Rack, Place::Rack | Place::Inside(Id::Case | Id::Pack)) => {
                 self.workshop.state().port == Port::Yard
             }
             (Hold, Place::Inside(Id::Hull)) => true,
+            (Suit, Place::Inside(Id::Suit)) => item == Id::Pack,
+            (Outpost, Place::Inside(Id::Pack)) => {
+                self.workshop.state().get(Id::Pack).at == Place::Inside(Id::Suit)
+            }
             (Hold, Place::Inside(container @ (Id::Case | Id::Pack))) => {
                 self.workshop.state().get(container).at == Place::Inside(Id::Hull)
             }
@@ -260,7 +337,9 @@ impl DayOne {
     }
 
     fn can_reach(&self, device: Device) -> bool {
-        self.transit.is_none() && distance(self.head, self.device(device)) <= HAND_REACH
+        self.transit.is_none()
+            && self.blackout_since.is_none()
+            && distance(self.head, self.device(device)) <= HAND_REACH
     }
 
     pub fn operate(&mut self, device: Device, action: Action) -> Result<()> {
@@ -296,17 +375,32 @@ impl DayOne {
     }
 
     pub fn depart(&mut self) -> Result<()> {
+        let target = match self.workshop.state().port {
+            Port::Yard => Port::Relay,
+            Port::Ridge | Port::Relay => Port::Yard,
+        };
+        self.depart_to(target)
+    }
+
+    pub fn depart_to(&mut self, target: Port) -> Result<()> {
         if self.transit.is_some()
             || distance(self.head, self.device(Device::Helm)) > 0.80
             || (self.workshop.state().port == Port::Yard && self.yard_height != YARD[1])
         {
             return Err("Подойдите к месту пилота");
         }
-        let target = if self.workshop.state().port == Port::Yard {
-            Port::Relay
-        } else {
-            Port::Yard
-        };
+        let origin = self.workshop.state().port;
+        if !matches!(
+            (origin, target),
+            (Port::Yard, Port::Relay)
+                | (Port::Relay, Port::Yard | Port::Ridge)
+                | (Port::Ridge, Port::Yard)
+        ) {
+            return Err("Маршрут недоступен");
+        }
+        if target == Port::Ridge && self.workshop.state().weapon_range(Id::Suit) == 0 {
+            return Err("Установите излучатель импульсника в Б-12");
+        }
         if self.shipment.is_some() {
             return Err("Дождитесь грузового подъёмника");
         }
@@ -314,6 +408,7 @@ impl DayOne {
         let berth = self.berth();
         self.transit = Some(Transit {
             pilot_offset: std::array::from_fn(|i| self.head[i] - berth[i]),
+            origin,
             leg: 0,
             distance: 0.0,
             reading: Voyage {
@@ -326,11 +421,143 @@ impl DayOne {
         Ok(())
     }
 
+    fn engagement(&self) -> Option<(Id, Id, Point)> {
+        if self
+            .transit
+            .as_ref()
+            .is_some_and(|t| t.origin == Port::Ridge && t.leg == 2 && t.distance == 0.0)
+        {
+            Some((Id::Hull, Id::Interceptor, offset(AMBUSH, ENEMY_OFFSET)))
+        } else if self.workshop.state().port == Port::Ridge && self.transit.is_none() {
+            Some((Id::Suit, Id::Sentry, offset(RIDGE, [-23.0, 1.45, 0.0])))
+        } else {
+            None
+        }
+    }
+
+    pub fn encounter(&self) -> Option<Encounter> {
+        let (player, actor, enemy) = self.engagement()?;
+        let state = self.workshop.state();
+        let drone_fraction = self
+            .drone_since
+            .map(|start| ((self.elapsed - start) / 8.0).clamp(0.0, 1.0));
+        Some(Encounter {
+            enemy,
+            integrity: state.integrity(actor),
+            player_integrity: state.integrity(player),
+            sentry: actor == Id::Sentry,
+            disabled: state.disabled(actor),
+            blackout: self.blackout_since.is_some(),
+            drone: drone_fraction.map(|f| {
+                let origin = offset(AMBUSH, [6.0, 2.0, 0.0]);
+                let distance = if f < 0.5 { f * 2.0 } else { (1.0 - f) * 2.0 };
+                std::array::from_fn(|i| origin[i] + (enemy[i] - origin[i]) * distance)
+            }),
+            drone_loaded: drone_fraction.is_some_and(|f| f >= 0.5),
+            last_flash: self
+                .flash
+                .filter(|(_, time)| self.elapsed - time < 0.15)
+                .map(|(point, _)| point),
+        })
+    }
+
+    pub fn fire(&mut self, direction: Point) -> Result<()> {
+        let (actor, target, enemy) = self.engagement().ok_or("Нет контакта")?;
+        if self.elapsed - self.last_player_shot < 0.42 || self.blackout_since.is_some() {
+            return Err("Излучатель ещё не готов");
+        }
+        let origin = self.head();
+        let norm = distance(direction, [0.0; 3]);
+        if !norm.is_finite() || norm < 0.01 {
+            return Err("Нет направления");
+        }
+        let delta: Point = std::array::from_fn(|i| enemy[i] - origin[i]);
+        let range = distance(origin, enemy);
+        let dot: f64 = direction.iter().zip(delta).map(|(a, b)| a * b).sum();
+        // A shot is a pulse from the player's weapon even if it misses its target.
+        let hit = range > 0.01
+            && range <= self.workshop.state().weapon_range(actor) as f64
+            && dot / (norm * range) > (if actor == Id::Suit { 0.998 } else { 0.999 });
+        self.workshop.apply(Action::Fire {
+            actor,
+            target: hit.then_some(target),
+        })?;
+        self.last_player_shot = self.elapsed;
+        self.flash = Some((
+            if hit {
+                enemy
+            } else {
+                offset(origin, direction.map(|v| v / norm * 24.0))
+            },
+            self.elapsed,
+        ));
+        Ok(())
+    }
+
+    pub fn recover_rotor(&mut self) -> Result<()> {
+        let encounter = self.encounter().ok_or("Поблизости нет перехватчика")?;
+        if encounter.sentry
+            || !encounter.disabled
+            || encounter.blackout
+            || self.drone_since.is_some()
+            || self.workshop.state().get(Id::InterceptorRotor).at == Place::Inside(Id::Hull)
+        {
+            return Err("Остановите перехватчик и дождитесь манипулятора");
+        }
+        self.workshop.clone().apply(Action::RecoverRotor)?;
+        self.drone_since = Some(self.elapsed);
+        Ok(())
+    }
+
+    fn tick_encounter(&mut self) {
+        let Some((player, enemy, position)) = self.engagement() else {
+            return;
+        };
+        if self
+            .drone_since
+            .is_some_and(|start| self.elapsed - start >= 8.0)
+        {
+            self.workshop
+                .apply(Action::RecoverRotor)
+                .expect("the cradle is reserved while recovering");
+            self.drone_since = None;
+        }
+        if let Some(since) = self.blackout_since {
+            if self.elapsed - since >= 2.5 {
+                self.workshop
+                    .apply(Action::RecoverConsciousness { actor: player })
+                    .expect("pilot recovery follows disablement");
+                self.blackout_since = None;
+                self.last_enemy_shot = self.elapsed;
+            }
+            return;
+        }
+        if distance(self.head(), position) > self.workshop.state().weapon_range(enemy) as f64
+            || self.elapsed - self.last_enemy_shot < 2.5
+            || self.workshop.state().disabled(enemy)
+        {
+            return;
+        }
+        self.last_enemy_shot = self.elapsed;
+        if self
+            .workshop
+            .apply(Action::Fire {
+                actor: enemy,
+                target: Some(player),
+            })
+            .is_ok()
+            && self.workshop.state().disabled(player)
+        {
+            self.blackout_since = Some(self.elapsed);
+        }
+    }
+
     pub fn tick(&mut self, dt: f64, dock_ready: bool) {
         if !dt.is_finite() || !(0.0..=0.05).contains(&dt) {
             return;
         }
         self.elapsed += dt;
+        self.tick_encounter();
         if let Some(shipment) = self.shipment {
             let from = offset(self.device(Device::Freight), [-1.0, -0.44, 1.2]);
             let to = offset(RELAY, [-4.1, 1.38, -1.3]);
@@ -356,24 +583,36 @@ impl DayOne {
             return;
         };
         let reading = &mut transit.reading;
-        let index = if reading.destination == Port::Relay {
+        let (route, limits, reverse): (&[Point], &[f64], bool) =
+            match (transit.origin, reading.destination) {
+                (Port::Relay, Port::Ridge) => (&RIDGE_FROM_RELAY, &RIDGE_LIMITS, false),
+                (Port::Ridge, Port::Yard) => (&RIDGE_RETURN, &RETURN_LIMITS, false),
+                (Port::Relay, Port::Yard) => (&CORRIDOR, &LEG_LIMITS, true),
+                _ => (&CORRIDOR, &LEG_LIMITS, false),
+            };
+        let last = route.len() - 2;
+        let index = if reverse {
+            last - transit.leg
+        } else {
             transit.leg
-        } else {
-            4 - transit.leg
         };
-        let (a, b) = if reading.destination == Port::Relay {
-            (CORRIDOR[index], CORRIDOR[index + 1])
+        let (a, b) = if reverse {
+            (route[index + 1], route[index])
         } else {
-            (CORRIDOR[index + 1], CORRIDOR[index])
+            (route[index], route[index + 1])
         };
         let length = distance(a, b);
-        // The destination waits at the preceding waypoint until the dock is resident.
-        reading.waiting = transit.leg == 4 && transit.distance == 0.0 && !dock_ready;
+        // Ambush and loading signals are physical stops. The next leg starts at the same point.
+        let ambush = transit.origin == Port::Ridge
+            && transit.leg == 2
+            && transit.distance == 0.0
+            && self.workshop.state().get(Id::InterceptorRotor).at != Place::Inside(Id::Hull);
+        reading.waiting = ambush || (transit.leg == last && transit.distance == 0.0 && !dock_ready);
         if reading.waiting {
             return;
         }
-        // Assisted drive compression affects acceleration and speed, never distance.
-        let accel = if index == 3 {
+        let limit = limits[index];
+        let accel = if limit > 2000.0 {
             acceleration * 180.0
         } else {
             acceleration
@@ -381,13 +620,13 @@ impl DayOne {
         let remaining = length - transit.distance;
         reading.speed = (reading.speed + accel * dt)
             .min((2.0 * accel * remaining).sqrt())
-            .min(LEG_LIMITS[index]);
+            .min(limit);
         transit.distance += (reading.speed * dt).min(remaining);
         if length - transit.distance <= 1e-8 {
             reading.position = b;
             reading.speed = 0.0;
             transit.distance = 0.0;
-            if transit.leg == 4 {
+            if transit.leg == last {
                 self.workshop
                     .apply(Action::VoyageEnd {
                         target: reading.destination,
