@@ -12,3 +12,4 @@ not updated after it is written; new research gets a new file.
 | [2026-12-14-rules-in-the-docs.md](2026-12-14-rules-in-the-docs.md) | How to store rules apart from examples and tie them to checks (ADR 0020) | «Cascade: как встроить правила и примеры в документацию проекта» |
 | [2026-12-14-depth-in-layers.md](2026-12-14-depth-in-layers.md) | How games reveal depth gradually; where the simple layer must end (rules DEPTH) | «Cascade: глубина слоями» |
 | [2026-12-14-docs-architecture.md](2026-12-14-docs-architecture.md) | How agents read docs; the map and sections checked against practice (ADR 0019) | «Cascade: архитектура документов» |
+| [2026-12-14-hangar-architecture-audit.md](2026-12-14-hangar-architecture-audit.md) | Evidence, constraints and verification for the hangar, orbital district and surface | local audit by Codex |

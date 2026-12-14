@@ -32,3 +32,5 @@ which 0021 replaces.
 | [0021](0021-day-one-seamless-route.md) | Workshop, launch and station in Day One | proposed |
 | [0022](0022-combat-on-the-day-one-route.md) | Combat and recovery on the Day One route | proposed |
 | [0023](0023-playability-evidence.md) | Playability evidence from design to review | proposed |
+| [0024](0024-hangar-actions-and-assembly.md) | Hangar actions, ownership and assembly | proposed by Codex |
+| [0025](0025-city-scale-location-frames.md) | Stable location frames and city-scale arrival | proposed by Codex |

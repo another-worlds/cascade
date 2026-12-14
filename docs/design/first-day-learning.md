@@ -5,6 +5,11 @@ direction and choice of the first experience. The [active A/B plan](../plans/gre
 defines the connected prototype and [PLAY](../rules/playability.md) defines
 review evidence once adopted.
 
+Update by Codex, 2026-12-14: Alex selected the
+[hangar](hangar-and-orbital-hub.md) as the intermediate hub and starting
+point for the next design pass. The delivery below is a candidate follow-on
+job. It remains a hypothesis for opening motivation.
+
 ## First-experience hypothesis
 
 A small self-chosen job gives the player a reason to touch a physical
