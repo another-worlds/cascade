@@ -84,3 +84,8 @@ forks, the showings. Claude is the producer and the technical director.
 Claude and Codex work here in parallel, each task on its own branch and pull
 request. The rules for every agent are in [AGENTS.md](AGENTS.md) (ADR 0016);
 Claude's own notes are in [CLAUDE.md](CLAUDE.md).
+
+## License
+
+All rights reserved. The repository is public to be read, not reused; see
+[LICENSE](LICENSE).

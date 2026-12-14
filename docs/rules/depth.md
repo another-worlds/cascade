@@ -10,6 +10,11 @@ Industry practice behind it:
 A worked scheme of three layers for the greybox:
 [design/module-depth.md](../design/module-depth.md).
 
+Note, 2026-12-14: repair depth in booth Б-12 is now decided in
+[docs/vision.md](../vision.md), decision 5: a routine repair swaps the replaceable unit
+and checks readiness; opening the unit is optional, at the bench, one layer.
+When this document is unfrozen, bring it in line with that decision.
+
 **Principle. The depth of systems is open to everyone but unfolds in layers.**
 A newcomer completes the base profession through the simple layer and does not
 drown in settings; an experienced player does not hit a ceiling. The world,
