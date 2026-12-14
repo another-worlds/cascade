@@ -72,6 +72,9 @@ jobs:
       - name: Walk, refit, fly and return in one world
         working-directory: apps/greybox
         run: CASCADE_ROUTE="$RUNNER_TEMP/day-one/pkg" node measure.mjs "$RUNNER_TEMP/day-one/day1.html" node_modules/three/build/three.module.js
+      - name: Walk the outpost, recover an interceptor module and refit
+        working-directory: apps/greybox
+        run: CASCADE_COMBAT=1 CASCADE_ROUTE="$RUNNER_TEMP/day-one/pkg" node measure.mjs "$RUNNER_TEMP/day-one/day1.html" node_modules/three/build/three.module.js
 
   docs:
     # Every document is in the map and every relative link resolves (ADR 0019).

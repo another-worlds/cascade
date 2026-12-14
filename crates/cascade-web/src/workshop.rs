@@ -1,6 +1,6 @@
 //! Stateless wire format: only accepted commands survive in a save.
 use crate::JsResult;
-use cascade_core::day_one::{DayOne, PLANET, PLANET_RADIUS, RELAY, YARD};
+use cascade_core::day_one::{DayOne, PLANET, PLANET_RADIUS, RELAY, RIDGE, YARD};
 use cascade_core::workshop::{Action, Workshop};
 use wasm_bindgen::prelude::*;
 
@@ -85,13 +85,31 @@ impl FirstDay {
         self.0.depart().map_err(JsError::new)
     }
 
+    pub fn depart_to(&mut self, target: &str) -> JsResult<()> {
+        self.0
+            .depart_to(serde_json::from_str(target)?)
+            .map_err(JsError::new)
+    }
+
+    pub fn fire(&mut self, x: f64, y: f64, z: f64) -> JsResult<()> {
+        self.0.fire([x, y, z]).map_err(JsError::new)
+    }
+
+    pub fn recover_rotor(&mut self) -> JsResult<()> {
+        self.0.recover_rotor().map_err(JsError::new)
+    }
+
+    pub fn combat(&self) -> JsResult<String> {
+        Ok(serde_json::to_string(&self.0.encounter())?)
+    }
+
     pub fn tick(&mut self, dt: f64, dock_ready: bool) {
         self.0.tick(dt, dock_ready);
     }
 
     pub fn layout(&self) -> JsResult<String> {
         Ok(serde_json::to_string(&serde_json::json!({
-            "yard": YARD, "relay": RELAY, "planet": PLANET, "planet_radius": PLANET_RADIUS
+            "yard": YARD, "relay": RELAY, "ridge": RIDGE, "planet": PLANET, "planet_radius": PLANET_RADIUS
         }))?)
     }
 

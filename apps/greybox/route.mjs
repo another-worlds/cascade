@@ -84,13 +84,13 @@ export function runRoute(g, measure) {
     walk(x - 8.0, z);
     walk(x + 3.49, z);
   }
-  function fly(x, y, z, target) {
-    aimAt([x + 3.94, y + 1.99, z], 'Кресло пилота', 'act');
+  function fly(x, y, z, target, key = 'act') {
+    aimAt([x + 3.94, y + 1.99, z], 'Кресло пилота', key);
     assert.ok(g.S.flight, 'pilot started the route');
     const viewBefore = g.camera.position.toArray();
     g.view();
     assert.deepEqual(g.camera.position.toArray(), viewBefore);
-    until(() => !g.S.flight, 180, target, true);
+    until(() => !g.S.flight, 260, target, true);
     assert.equal(snapshot().state.port, target);
   }
 
@@ -223,5 +223,88 @@ export function runRoute(g, measure) {
   assert.deepEqual(snapshot().state.items.find(i => i.id === 'salvage').at, {inside: 'drive'});
   assert.ok(JSON.parse(yard.travel()).elapsed > clockStart);
   assert.deepEqual(snapshot().total, initialStock);
-  console.log(JSON.stringify({routeSeconds: g.S.clock, stationFrame, mass: snapshot().total}, null, 2));
+  const civilianSeconds = g.S.clock;
+  if (!process.env.CASCADE_COMBAT) {
+    console.log(JSON.stringify({routeSeconds: civilianSeconds, stationFrame, mass: snapshot().total}, null, 2));
+    return;
+  }
+
+  const recovered = snapshot().metrics.acceleration_mm_s2;
+  walk(26.3, -23.6);
+  walk(27.1, -24.0);
+  aimAt(item('emitter'), 'Импульсный излучатель');
+  aimAt(item('emitter'), 'Импульсный излучатель');
+  assert.equal(snapshot().state.items.find(i => i.id === 'emitter').at, 'hands');
+  walk(26.5, -16.0);
+  aimAt([bx, by - 0.17, bz], 'Верстак · Б-12', 'act');
+  assert.deepEqual(snapshot().state.items.find(i => i.id === 'emitter').at, {inside: 'carbine'});
+  walk(26.3, -24.3);
+  aimAt([29.1, -58.73, -26.0], 'Терминал бокса');
+  until(() => g.S.plat === 'down', 12, 'hangar lift for expedition');
+  walk(x - 8.0, -24.3);
+  walkToHelm(x, z);
+  fly(x, y, z, 'relay');
+  fly(sx, sy, sz, 'ridge', 'use');
+
+  const [gx, gy, gz] = layout.ridge;
+  walk(gx - 3.7, gz);
+  const ridgeHold = device('hold');
+  aimAt([ridgeHold[0], ridgeHold[1] - 0.15, ridgeHold[2]], 'Грузовой отсек', 'act');
+  assert.deepEqual(snapshot().state.items.find(i => i.id === 'pack').at, {inside: 'suit'});
+  walk(gx - 12.0, gz);
+  assert.throws(() => yard.take('"enemy_cargo"'), /доступен/);
+  const sentryIntegrity = g.combat.integrity;
+  g.face(gx - 15.0, gy + 2.0, gz + 12);
+  g.aim();
+  g.act();
+  wait(0.5);
+  assert.equal(g.combat.integrity, sentryIntegrity, 'a shot away from the target must miss');
+  function hitUntilDisabled() {
+    for (let shot = 0; shot < 6 && !g.combat.disabled; shot++) {
+      g.face(...g.combat.enemy);
+      if (g.combat.sentry) g.aim();
+      g.act();
+      wait(0.55);
+    }
+    assert.ok(g.combat?.disabled, 'installed emitters stop the target');
+  }
+  hitUntilDisabled();
+  walk(gx - 21.5, gz + 0.5);
+  aimAt(item('enemy_cargo'), 'Набор калибров аванпоста');
+  aimAt([gx - 23, gy + 0.92, gz + 1.6], 'Сервисная полка аванпоста', 'act');
+  assert.deepEqual(snapshot().state.items.find(i => i.id === 'enemy_cargo').at, {inside: 'pack'});
+  walk(gx - 9, gz);
+  walk(gx - 3.7, gz);
+  aimAt([ridgeHold[0], ridgeHold[1] - 0.15, ridgeHold[2]], 'Грузовой отсек');
+  aimAt([ridgeHold[0], ridgeHold[1] - 0.15, ridgeHold[2]], 'Грузовой отсек');
+  assert.deepEqual(snapshot().state.items.find(i => i.id === 'pack').at, {inside: 'hull'});
+  walk(gx + 3.49, gz);
+  aimAt([gx + 3.94, gy + 1.99, gz], 'Кресло пилота', 'act');
+  until(() => g.combat && !g.combat.sentry, 135, 'interceptor', true);
+  assert.throws(() => yard.recover_rotor(), /перехватчик/);
+  hitUntilDisabled();
+  const spaceFrame = measure();
+  g.use();
+  until(() => !g.S.flight, 180, 'return after interception', true);
+  assert.deepEqual(snapshot().state.items.find(i => i.id === 'interceptor_rotor').at, {inside: 'hull'});
+  walk(x - 1.0, z);
+  aimAt(item('interceptor_rotor'), 'Ротор перехватчика Р-14');
+  walk(x - 8.0, z);
+  walk(x - 8.0, -24.3);
+  walk(26.3, -24.3);
+  aimAt([29.1, -58.73 + y + 60, -26.0], 'Терминал бокса');
+  until(() => g.S.plat === 'up', 12, 'return lift');
+  walk(26.5, -16.0);
+  aimAt([bx, by - 0.17, bz], 'Верстак · Б-12');
+  walk(27.15, -16.1);
+  aimAt(item('interceptor_rotor'), 'Ротор перехватчика Р-14', 'act');
+  aimAt(item('salvage'), 'Рекуператор Р-11');
+  aimAt([bx, by - 0.17, bz], 'Верстак · Б-12');
+  aimAt(item('interceptor_rotor'), 'Ротор перехватчика Р-14');
+  aimAt([bx, by - 0.17, bz], 'Верстак · Б-12', 'act');
+  assert.deepEqual(snapshot().state.items.find(i => i.id === 'interceptor_rotor').at, {inside: 'drive'});
+  assert.notEqual(snapshot().metrics.acceleration_mm_s2, recovered);
+  assert.deepEqual(snapshot().total, initialStock);
+  console.log(JSON.stringify({civilianSeconds, expeditionSeconds: g.S.clock - civilianSeconds,
+    stationFrame, spaceFrame, mass: snapshot().total}, null, 2));
 }

@@ -30,3 +30,4 @@ which 0021 replaces.
 | [0019](0019-docs-architecture.md) | One map of the documents, nine fixed sections | accepted, 2026-12-14 |
 | [0020](0020-game-rules-in-the-repository.md) | The game rules live in the repository, apart from their examples | accepted, 2026-12-14; DEPTH is a draft |
 | [0021](0021-day-one-seamless-route.md) | Workshop, launch and station in Day One | proposed |
+| [0022](0022-combat-on-the-day-one-route.md) | Combat and recovery on the Day One route | proposed |
