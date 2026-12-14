@@ -6,6 +6,8 @@ renderer.setSize(1440, 810, false);
 renderer.setClearColor(0x101820);
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
 
 const ink = 0x17212a, steel = 0x536776, pale = 0x95a5ac, amber = 0xf4ae53;
 const teal = 0x71e0d2, white = 0xefece1, rust = 0xff684b;
@@ -24,6 +26,8 @@ function material(color, unlit = false) {
 function object(geometry, x,y,z, color, parent = root, unlit = false) {
   const mesh = new T.Mesh(geometry, material(color, unlit));
   mesh.position.set(x,y,z);
+  mesh.castShadow=!unlit;
+  mesh.receiveShadow=!unlit;
   parent.add(mesh);
   return mesh;
 }
@@ -174,104 +178,256 @@ function walls() {
     box(x*0.69,0.016,1.4,0.058,0.014,14.8,pale);
   }
 }
+function machined(x,y,z,w,h,d,r,color,parent=root) {
+  const profile=new T.Shape();
+  const outline=[
+    [-w/2+r,-d/2],[w/2-r,-d/2],[w/2,-d/2+r],[w/2,d/2-r],
+    [w/2-r,d/2],[-w/2+r,d/2],[-w/2,d/2-r],[-w/2,-d/2+r],
+  ];
+  outline.forEach(([u,v], index)=>index?profile.lineTo(u,v):profile.moveTo(u,v));
+  profile.closePath();
+  const bevel=Math.min(0.016,h/5);
+  const geometry=new T.ExtrudeGeometry(profile,{depth:h-2*bevel,bevelEnabled:true,bevelSize:bevel,
+    bevelThickness:bevel,bevelSegments:2,steps:1});
+  geometry.rotateX(-Math.PI/2);
+  geometry.translate(0,-h/2+bevel,0);
+  return object(geometry,x,y,z,color,parent);
+}
+
+function fixtureLight(bench,neutral=false) {
+  const fill=root.children.find(node=>node.isHemisphereLight);
+  fill.intensity=1.02;
+  root.children.find(node=>node.isDirectionalLight).intensity=0.48;
+  const lamp=new T.SpotLight(neutral?0xffffff:0xffead0,24,5,0.61,0.65,2);
+  lamp.position.set(-0.56,2.19,0.02);
+  lamp.target.position.set(0.06,1.00,0.25);
+  bench.add(lamp,lamp.target);
+  lamp.castShadow=true;
+  lamp.shadow.mapSize.set(1024,1024);
+  lamp.shadow.normalBias=0.007;
+  lamp.shadow.bias=-0.00015;
+  for(const color of [[0x80b8ff,13,1.8], [0xffac65,9,-1.55]]) {
+    const edge=new T.PointLight(neutral?0xffffff:color[0],color[1]*0.73,4);
+    edge.position.set(color[2],1.65,-0.55);
+    bench.add(edge);
+  }
+}
 function worktable(x,z,parent=root) {
   const g=group(x,0,z,parent);
-  box(0,0.91,0,3.5,0.17,1.16,steel,g);
-  for(const dx of [-1.46,1.46])box(dx,0.43,0,0.18,0.86,0.95,ink,g);
-  box(0,1.55,-0.68,3.48,1.28,0.13,ink,g);
-  box(0,2.22,-0.56,3.49,0.10,0.40,steel,g);
-  box(0,2.154,-0.5,3.13,0.04,0.17,white,g,true);
-  return g;
-}
-function hangar() {
-  clear();
-  walls();
-  locker(-3.75,2.25);
-  sign('Б–12  /  БОКС ОБСЛУЖИВАНИЯ',0,3.8,-9.2,5.1,0.66,{});
-  const bench=worktable(4,-2.2);
-  sign('ВЕРСТАК',0,1.79,-0.60,2.04,0.31,{parent:bench,foreground:'#aef8e9'});
-  box(0,1.12,0,0.72,0.23,0.42,pale,bench);
-  light(4,2.4,-1.7,0xabe8dd,35,6);
-  craft(0,-5.2);
-  sign('ГРУЗ  →  S–12',0,0.031,4.4,1.14,0.82,{floor:true,foreground:'#ffd18a'});
-  sign('ПРИВОД: ОТКАЗ\nЗамените кассету К–7',-3.60,2.79,1.12,2.49,0.62,{foreground:'#ffd18a'});
-  box(-3.6,2.79,1.045,2.54,0.69,0.13,ink);
-  view([0,1.67,8.4],[0,1.51,-2.2]);
-}
-function cartridge(x,y,z,{damaged=false,gray=false,parent=root}={}) {
-  const g=group(x,y,z,parent);
-  const shell=gray?0x9d9d9d:0x88a9ab, dark=gray?0x333333:ink, accent=gray?0xcecece:teal;
-  box(0,0.10,0,0.81,0.20,0.44,shell,g);
-  box(-0.23,0.13,-0.25,0.35,0.22,0.08,shell,g);
-  for(let i=0;i<4;i++)box(-0.23+i*0.14,0.221,-0.11,0.032,0.07,0.18,dark,g);
-  box(-0.32,0.10,0.235,0.11,0.12,0.11,accent,g);
-  box(0.25,0.095,0.247,0.10,0.15,0.08,dark,g);
-  sign('К–7',0,0.12,0.224,0.33,0.113,{parent:g,background:'#1d272e'});
-  if(damaged) {
-    const broken=box(0.445,0.10,0.015,0.12,0.19,0.44,gray?0x555555:0x925d46,g);
-    broken.rotation.y=-0.23;
-    broken.rotation.z=0.24;
-    const points=[[0.37,0.217,-0.20],[0.322,0.214,-0.105],[0.375,0.214,-0.03],
-      [0.32,0.214,0.087],[0.37,0.21,0.21]];
-    const seam=[];
-    for(let i=1;i<points.length;i++) {
-      const [x1,,z1]=points[i-1], [x2,,z2]=points[i];
-      seam.push(x1-0.013,0.204,z1,x2-0.009,0.204,z2,x1+0.013,0.204,z1,
-        x1+0.013,0.204,z1,x2-0.009,0.204,z2,x2+0.009,0.204,z2);
-    }
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute('position',new T.Float32BufferAttribute(seam,3));
-    const split=new T.Mesh(geometry,new T.MeshBasicMaterial({color:0x181818,side:T.DoubleSide}));
-    g.add(split);
-  } else {
-    box(0.431,0.10,0,0.085,0.20,0.45,shell,g);
+  machined(0,0.92,0,3.46,0.158,1.14,0.06,0x596364,g);
+  machined(0,1.004,0.01,3.39,0.015,1.06,0.057,0x272e32,g);
+  box(0,0.895,0.579,3.04,0.029,0.014,0xc08b58,g);
+  for(const dx of [-1.44,1.44]) {
+    machined(dx,0.43,0,0.17,0.86,0.95,0.035,ink,g);
+    machined(dx,0.070,0.06,0.50,0.075,0.87,0.04,steel,g);
+  }
+  box(0.94,0.60,0,0.76,0.48,0.92,ink,g);
+  for(const y of [0.43,0.59,0.75]) {
+    machined(0.94,y,0.48,0.71,0.137,0.026,0.035,0x536065,g);
+    box(0.94,y,0.502,0.24,0.017,0.025,ink,g);
+  }
+  for(const dx of [-1.65,1.65]) {
+    box(dx,1.55,-0.57,0.074,1.21,0.074,0x546163,g);
+    box(dx,2.15,-0.26,0.076,0.060,0.67,steel,g);
+  }
+  box(0,1.53,-0.64,3.35,1.01,0.089,0x252e32,g);
+  machined(0,2.18,-0.09,3.30,0.068,0.37,0.045,ink,g);
+  box(0,2.142,-0.09,2.93,0.009,0.10,0xffe5bb,g,true);
+  for(const y of [1.29,1.52,1.75,1.98]) {
+    for(let i=0;i<36;i++)box(-1.53+i*0.087,y,-0.592,0.017,0.019,0.008,0x4b5658,g);
+  }
+  // Tools remain in the work area, clear of the cradle and the display.
+  for(let i=0;i<3;i++) {
+    const tx=-1.22+i*0.20;
+    rod([tx,1.34,-0.548],[tx+0.035,1.67,-0.548],0.022,0x9ba7a5,g);
+    rod([tx,1.29,-0.548],[tx+0.017,1.45,-0.548],0.040,i===1?0xc48346:0x25282a,g);
+  }
+  for(const x of [-1.55,1.55])for(const z of [-0.45,0.46]){
+    object(new T.CylinderGeometry(0.026,0.026,0.012,6),x,1.015,z,0xa49e8c,g);
   }
   return g;
 }
-function seat(x,y,z,parent=root, gray=false) {
+
+function moduleHalf(outline, y, height, color, parent) {
+  const shape=new T.Shape();
+  outline.forEach(([x,z],index)=>index?shape.lineTo(x,-z):shape.moveTo(x,-z));
+  shape.closePath();
+  const geometry=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:true,
+    bevelSize:0.004,bevelThickness:0.004,bevelSegments:1});
+  geometry.rotateX(-Math.PI/2);
+  return object(geometry,0,y,0,color,parent);
+}
+function cartridge(x,y,z,{damaged=false,gray=false,opened=false,parent=root}={}) {
   const g=group(x,y,z,parent);
-  const color=gray?0xb1b1b1:0x83adb0;
-  box(0,0.04,0,1.14,0.08,0.70,ink,g);
-  for(const side of [-1,1])box(side*0.52,0.075,0,0.09,0.10,0.70,color,g);
-  box(0.205,0.07,-0.291,0.60,0.10,0.093,color,g);
-  box(-0.473,0.082,0.265,0.14,0.15,0.11,color,g);
-  box(-0.29,0.084,-0.328,0.33,0.095,0.11,color,g);
-  sign('К–7',0,0.052,0.287,0.49,0.115,{floor:true,parent:g});
+  const shell=gray?0x989898:0xb7ae8e, dark=gray?0x333333:0x232e32;
+  const edge=gray?0x777777:0x49868a, copper=gray?0x9d9d9d:0xb87943;
+  machined(0,0.072,0,0.88,0.135,0.48,0.045,dark,g);
+  machined(-0.18,0.034,-0.267,0.34,0.066,0.129,0.020,edge,g);
+  machined(0,0.154,0.027,0.87,0.149,0.421,0.036,shell,g);
+  machined(-0.16,0.233,-0.056,0.47,0.024,0.29,0.024,edge,g);
+  for(let i=0;i<10;i++) {
+    const dx=-0.35+i*0.042;
+    machined(dx,0.27,-0.056,0.014,0.060,0.271,0.004,i%3===0?shell:edge,g);
+  }
+  sign('К–7',-0.13,0.149,0.255,0.34,0.088,{parent:g,foreground:'#e7e3d0'});
+  for(const dx of [-0.36,0.35]) {
+    object(new T.CylinderGeometry(0.025,0.025,0.024,6),dx,0.236,0.161,0x53534d,g);
+  }
+  machined(-0.36,0.093,0.267,0.14,0.096,0.060,0.016,copper,g);
+  for(const h of [0.085,0.118,0.153]){
+    rod([0.15,h,0.258],[0.36,h,0.258],0.008,dark,g);
+  }
+  // The ceramic cartridge has an open, irregular gap through the fractured solid.
+  const left=[[-0.126,-0.133],[-0.004,-0.133],[-0.039,-0.075],[0.005,-0.026],
+    [-0.012,0.022],[0.026,0.067],[-0.004,0.128],[-0.126,0.128]];
+  const right=[[0.024,-0.133],[0.134,-0.133],[0.134,0.129],[0.024,0.129],
+    [0.054,0.067],[0.017,0.021],[0.035,-0.026],[-0.004,-0.075]];
+  const insert=group(0.248,0,-0.055,g);
+  machined(0,0.218,0,0.33,0.022,0.318,0.029,dark,insert);
+  if(damaged) {
+    moduleHalf(left,0.233,0.026,gray?0xa8a8a8:0xc5b7a1,insert);
+    const segment=group(0.061,0.010,0.007,insert);
+    segment.rotation.y=-0.16;
+    segment.rotation.z=0.10;
+    moduleHalf(right,0.232,0.026,gray?0x999999:0xad9780,segment);
+  } else {
+    machined(0.0,0.247,0,0.26,0.034,0.253,0.016,gray?0xa8a8a8:0xc5b7a1,insert);
+  }
+  for(const dz of [-0.13,0.13])rod([-0.127,0.246,dz],[0.126,0.246,dz],0.008,copper,insert);
+  if(opened) {
+    const lid=group(0,0.244,-0.202,g);
+    lid.rotation.x=1.10;
+    machined(0,0,-0.221,0.92,0.058,0.45,0.034,dark,lid);
+    machined(0,-0.029,-0.215,0.80,0.019,0.35,0.035,shell,lid);
+    const layout=sign('К–7  /  СХЕМА',0,0.048,-0.354,0.39,0.072,{parent:lid,background:'#303633'});
+    layout.rotation.x=-Math.PI/2;
+    // The printed silhouettes repeat the positions of the two visible subassemblies.
+    for(const dx of [-0.22,0.227]){
+      const w=dx<0?0.31:0.216;
+      machined(dx,0.041,-0.204,w,0.009,0.173,0.014,dark,lid);
+      machined(dx,0.047,-0.204,w-0.023,0.006,0.145,0.012,shell,lid);
+      for(const dz of [-0.039,0,0.039])box(dx,0.051,-0.204+dz,w-0.051,0.004,0.009,dark,lid);
+    }
+    rod([-0.44,0.24,-0.202],[0.44,0.24,-0.202],0.021,0x828985,g);
+  } else {
+    for(const side of [-1,1]) {
+      machined(side*0.421,0.242,-0.011,0.043,0.031,0.357,0.013,dark,g);
+    }
+  }
+  return g;
+}
+function seat(x,y,z,parent=root,gray=false) {
+  const g=group(x,y,z,parent);
+  const padded=gray?0x777777:0x566e68;
+  const rail=gray?0xa3a3a3:0xad8052;
+  machined(0,0.038,0,1.03,0.078,0.67,0.059,0x171d20,g);
+  machined(0,0.079,0,0.91,0.018,0.532,0.046,padded,g);
+  machined(0.31,0.091,-0.274,0.31,0.055,0.09,0.016,rail,g);
+  machined(0.46,0.11,0.021,0.091,0.087,0.49,0.021,rail,g);
+  machined(-0.47,0.11,0.054,0.085,0.087,0.42,0.021,rail,g);
+  box(-0.352,0.099,-0.260,0.062,0.060,0.12,rail,g);
+  box(-0.004,0.099,-0.258,0.053,0.06,0.113,rail,g);
+  for(const dx of [-0.422,0.423])object(new T.CylinderGeometry(0.017,0.017,0.011,6),dx,0.091,0.294,0xaba796,g);
+  sign('К–7',0,0.081,0.273,0.28,0.074,{floor:true,parent:g});
   return g;
 }
 function repair(state) {
-  clear(0x283039,5,22);
-  grid(8,8);
-  box(0,1.9,-2.15,8,3.8,0.23,0x697a80);
-  for(const x of [-3,-2,-1,0,1,2,3])box(x,1.9,-2.024,0.015,3.8,0.01,ink);
+  clear(0x222a2d,5,22);
+  grid(8,8,0x31383b);
+  box(0,1.9,-2.15,8,3.8,0.23,0x4b5658);
+  for(const x of [-3,-2,-1,0,1,2,3]) {
+    box(x,1.9,-2.024,0.014,3.8,0.014,ink);
+    box(x+0.49,0.42,-2.02,0.81,0.59,0.036,0x555b59);
+  }
   const bench=worktable(0,0);
+  const gray=state==='gray';
+  fixtureLight(bench,gray);
+  if(state==='inspect'||state==='intact'||gray) {
+    const tray=seat(0,1.014,0.10,bench,gray);
+    cartridge(0,0.094,0,{parent:tray,damaged:state!=='intact',opened:true,gray});
+    rod([0.58,1.028,0.34],[0.92,1.03,0.36],0.014,0x908d80,bench);
+    rod([0.78,1.037,0.352],[0.99,1.038,0.365],0.026,0x54463b,bench);
+    sign(state==='intact'?'ИСПРАВНАЯ':'СНЯТАЯ',0.595,1.017,0.018,0.34,0.088,{floor:true,parent:bench});
+    view([0.39,1.80,1.08],[0.036,1.27,0.021],45);
+    return;
+  }
+  const ready=state==='ready'||state==='return';
   const status={
     fault:'×  ПРИВОД: ОТКАЗ\nЗамените кассету К–7',
-    swap:'↓  ГНЕЗДО К–7 СВОБОДНО\nУстановите исправную кассету',
+    swap:'↓  ГНЕЗДО СВОБОДНО\nУстановите кассету К–7',
     ready:'✓  ПРИВОД ГОТОВ\nКассета К–7 установлена',
     return:'✓  ЗАМЕР D4 СОХРАНЁН\nПривод готов',
-    inspect:'СНЯТЫЙ БЛОК К–7\nОсмотр по желанию',
   }[state];
-  if(state!=='inspect')sign(status,0,1.80,-0.605,2.8,0.56,{parent:bench,foreground:['ready','return'].includes(state)?'#aef8e9':'#f4efdf'});
-  const ready=state==='ready'||state==='return';
-  if(state==='inspect') {
-    const tray=seat(0,1.006,0.07,bench,true);
-    box(0,0.25,-0.315,1.09,0.50,0.065,0xa1a1a1,tray);
-    box(0,0.48,-0.266,0.87,0.038,0.031,0x3c3c3c,tray);
-    sign('СНЯТЫЙ БЛОК',0,0.41,-0.273,0.74,0.11,{parent:tray});
-    cartridge(-0.02,0.10,0,{parent:tray,damaged:true,gray:true});
-    view([0.46,1.58,1.15],[0,1.25,0.027],46);
-  } else {
-    const holder=seat(0.03,1.005,0.04,bench);
-    if(state==='fault')cartridge(0,0.10,0,{parent:holder,damaged:true});
-    if(ready)cartridge(0,0.10,0,{parent:holder});
-    if(!ready)cartridge(-1.00,1.05,0.06,{parent:bench});
-    if(state!=='fault')cartridge(1.07,1.05,0.07,{damaged:true,parent:bench});
-    sign(ready?'ЛОЖЕМЕНТ':'ИСПРАВНАЯ',-1.03,1.0,0.46,0.84,0.18,{parent:bench,floor:true});
-    sign('СНЯТАЯ',1.07,1.0,0.46,0.84,0.18,{parent:bench,floor:true});
-    view([0.24,1.67,2.04],[0,1.345,-0.07],51);
-  }
+  const screen=group(0.80,1.57,-0.415,bench);
+  screen.rotation.y=-0.12;
+  screen.rotation.x=-0.07;
+  machined(0,0,0,1.22,0.38,0.12,0.027,ink,screen);
+  box(0,0,0.081,1.19,0.37,0.033,0x525a57,screen);
+  sign(status,0.0,0.0,0.102,1.12,0.31,{parent:screen,foreground:ready?'#aef8e9':'#ffd59e'});
+  box(-0.63,0.0,0.085,0.017,0.21,0.011,ready?teal:amber,screen,true);
+  rod([0.84,1.35,-0.54],[0.84,1.088,-0.44],0.022,0x323535,bench);
+  const holder=seat(0.02,1.014,0.105,bench);
+  if(state==='fault')cartridge(0,0.09,0,{parent:holder,damaged:true});
+  if(ready)cartridge(0,0.09,0,{parent:holder});
+  if(!ready)cartridge(-1.002,1.037,0.075,{parent:bench});
+  if(state!=='fault')cartridge(1.062,1.033,0.075,{damaged:true,parent:bench});
+  sign(ready?'ЗАПАС':'ИСПРАВНАЯ',-1.002,1.017,0.436,0.69,0.137,{parent:bench,floor:true});
+  sign('СНЯТАЯ',1.062,1.017,0.436,0.69,0.137,{parent:bench,floor:true});
+  view([0.13,1.67,2.01],[0.013,1.288,-0.04],53);
 }
+
+function hoistFrame() {
+  for(const x of [-2.65,2.65]) {
+    box(x,1.60,-3.28,0.28,3.2,0.35,0x59686b);
+    box(x,0.51,-3.08,0.19,0.9,0.026,amber);
+    box(x,3.18,-3.28,0.36,0.33,0.45,ink);
+  }
+  box(0,3.185,-3.26,5.55,0.30,0.39,0x59686b);
+  box(0,2.95,-3.27,3.32,0.043,0.129,0xfce3b7,root,true);
+  sign('S–12  /  ПОГРУЗКА',0,3.18,-3.053,1.75,0.22,{foreground:'#ffdc9d'});
+}
+function bayDressing() {
+  for(const x of [-6.8,6.8]) {
+    for(const z of [-7.4,-3.7,0,3.7,7.4]) {
+      box(x,2.12,z,0.37,4.24,0.48,ink);
+      box(x,4.01,z,0.45,0.21,0.60,pale);
+      box(x,0.55,z+0.247,0.26,0.71,0.027,0x7b6651);
+      const face=x<0?1:-1;
+      box(x+face*0.21,2.41,z,0.030,0.53,0.070,0xf6c687,root,true);
+    }
+    for(const y of [3.48,3.79])rod([x,y,-9.35],[x,y,8.2],0.061,0x6f7773);
+  }
+  for(const z of [-7.0,-3.25,0.5,4.25]){
+    box(0,0.018,z,1.78,0.014,0.078,ink);
+    for(const x of [-1.18,1.18])box(x,0.022,z,0.25,0.010,0.090,pale);
+  }
+  hoistFrame();
+}
+function boardTerminal(copy,x,y,z,{parent=root,color='#ffdc9d',width=1.54}={}) {
+  machined(x,y,z,width+0.12,0.54,0.11,0.02,0x20292e,parent);
+  box(x,y,z+0.061,width+0.095,0.45,0.035,0x526669,parent);
+  sign(copy,x,y,z+0.081,width,0.39,{parent,foreground:color});
+  box(x-width/2+0.035,y-0.237,z+0.058,0.086,0.011,0.019,amber,parent,true);
+}
+function hangar() {
+  clear(0x213038,13,42);
+  walls();
+  bayDressing();
+  locker(-3.72,2.78);
+  sign('Б–12',-4.04,3.04,-7.54,2.25,0.80,{foreground:'#ffda9a'});
+  box(-4.04,3.04,-7.59,2.31,0.86,0.093,0x232a2b);
+  const bench=worktable(3.34,0.23);
+  light(3.23,2.20,0.34,0xffc987,20,5.8);
+  sign('ВЕРСТАК',0.60,1.89,-0.575,1.46,0.29,{parent:bench,foreground:'#ede2c8'});
+  cartridge(0,1.022,0.10,{parent:bench,damaged:true});
+  craft(0,-5.82);
+  boardTerminal('×  ПРИВОД: ОТКАЗ\nЗамените кассету К–7',-2.11,1.62,1.83);
+  box(-2.11,0.80,1.81,0.14,1.38,0.16,ink);
+  sign('ГРУЗ  →  S–12',0,0.031,4.4,1.14,0.82,{floor:true,foreground:'#ffd18a'});
+  frame(0,6.68,7.7,3.43,0x687471);
+  view([-0.54,1.67,8.28],[0.58,1.48,-1.13],57);
+}
+
 function carrier(z,raised=false) {
   const g=group(0,0,z);
   box(0,0.14,0,1.72,0.28,1.34,steel,g);
@@ -280,12 +436,18 @@ function carrier(z,raised=false) {
     rod([x,0.29,-0.43],[x*0.64,raised?0.85:0.44,0.19],0.083,amber,g);
     rod([x,0.29,0.46],[x*0.64,raised?0.85:0.44,-0.18],0.083,amber,g);
   }
-  box(0,raised?0.859:0.455,0,1.31,0.10,1.1,ink,g);
+  for(const x of [-0.79,0.79])for(const z of [-0.48,0.48]) {
+    const wheel=object(new T.CylinderGeometry(0.115,0.115,0.14,12),x,0.117,z,0x242729,g);
+    wheel.rotation.z=Math.PI/2;
+  }
+  machined(0,raised?0.859:0.455,0,1.31,0.10,1.1,0.06,ink,g);
   return g;
 }
 function crate(z,y,secured=false) {
   const g=group(0,y,z);
-  box(0,0,0,0.98,0.77,0.84,0x8c9996,g);
+  machined(0,0,0,0.96,0.74,0.82,0.075,0x9eaaa3,g);
+  for(const y of [-0.37,0.37])machined(0,y,0,1.06,0.09,0.92,0.084,ink,g);
+  for(const x of [-0.487,0.487])for(const z of [-0.392,0.392])box(x,0,z,0.062,0.65,0.075,0x6a7a75,g);
   for(const x of [-0.41,0.41]) {
     box(x,0,0.424,0.105,0.79,0.028,ink,g);
     box(x,0.4,0,0.105,0.04,0.83,ink,g);
@@ -297,8 +459,9 @@ function crate(z,y,secured=false) {
 function freight(state) {
   clear();
   walls();
-  craft(0,-5.2);
-  const at={stage:3.15,lift:0.55,secure:-3.76,unload:1.9}[state];
+  bayDressing();
+  craft(0,-5.82);
+  const at={stage:3.15,lift:0.55,secure:-4.50,unload:1.9}[state];
   const raised=state!=='stage' && state!=='unload';
   carrier(at,raised);
   crate(at,raised?1.3:0.895,state==='secure');
@@ -306,7 +469,7 @@ function freight(state) {
     lift:'ПОДЪЁМ\nГруз на тележке',unload:'ВЫГРУЗКА\nНа площадке Б–12',secure:'✓  ГРУЗ ЗАКРЕПЛЁН\nОтсек S–12'}[state],
     -2.2,1.57,1.046,2.32,0.61,{foreground:state==='secure'?'#aef8e9':'#ffd18a'});
   box(-2.2,1.02,0.955,2.37,1.66,0.14,ink);
-  view([2.55,1.67,6.48],[-0.45,1.04,-1.25],52);
+  view([2.22,1.67,6.05],[-0.28,1.12,-1.50],55);
 }
 
 const seed=(x,z)=>{const f=Math.sin(x*127.13+z*337.81)*43758.5453;return f-Math.floor(f);};
@@ -366,14 +529,31 @@ function orbit() {
     box(0,h/2,0,1.03,h,1.67,i%5===0?pale:steel,g);
     for(let y=0.6;y<h-0.3;y+=0.56)box(0.522,y,0,0.024,0.086,1.3,i%7===0?amber:teal,g,true);
   }
+  // Continuous paired rails visually connect the districts on either side of the berth.
+  for(const [r,y,tint] of [[23.6,-0.5,0x98b6b8],[29.05,-0.23,0x263944],[30.6,-0.55,0x527683]]){
+    const rail=object(new T.TorusGeometry(r,0.24,7,128),0,y,0,tint);
+    rail.rotation.x=Math.PI/2;
+  }
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    const n=group(27*Math.cos(a),-0.70,27*Math.sin(a));
+    n.rotation.y=-a;
+    machined(0,-0.62,0,5.6,0.85,2.81,0.28,0x36505d,n);
+    box(2.64,-0.53,0,0.05,0.125,1.87,i%3===0?amber:teal,n,true);
+    for(const z of [-1.06,1.06])rod([-2.62,-0.59,z],[2.64,-0.59,z],0.042,pale,n);
+  }
   const pier=group(20,0,19);
   pier.rotation.y=Math.PI/4;
   box(0,0,3.2,7.2,2.0,9.25,steel,pier);
   box(0,1.02,5.8,5.1,0.045,4.4,ink,pier);
+  for(const x of [-3.13,3.13]) {
+    rod([x,0.67,1.8],[x,2.42,7.75],0.16,pale,pier);
+    box(x,2.30,7.75,0.32,0.22,0.30,amber,pier,true);
+  }
   for(const x of [-2.6,2.6])box(x,1.12,5.8,0.18,0.12,4.4,amber,pier,true);
   sign('D4',0,2.72,7.90,4.7,1.65,{parent:pier,foreground:'#ffcf7f'});
   // Cockpit framing sits at the observer, sized in the same perspective as the view.
-  view([37,21,67],[2,-1,0],50);
+  view([35,16,60],[1,-1,0],49);
   const glass=group();
   glass.position.copy(camera.position);
   glass.quaternion.copy(camera.quaternion);
@@ -385,29 +565,64 @@ function orbit() {
   sign('ST–400  /  ПРИЧАЛ D4',0,-2.0,-5.62,2.7,0.33,{parent:glass,foreground:'#ffcf7f'});
 }
 function concourse() {
-  clear(0x223846,18,92);
-  grid(15,36);
-  for(const z of [-12,-7,-2,3,8,13]) {
-    frame(0,z,12,4.65,0x607780);
-    box(0,4.5,z,6,0.10,0.095,white,root,true);
+  clear(0x182d45,22,94);
+  grid(16,35,0x344755);
+  for(const z of [-13,-8,-3,2,7,12]) {
+    box(0,4.69,z,15.9,0.24,0.41,ink);
+    box(-2.42,4.54,z,4.7,0.06,0.096,0xf4d9ad,root,true);
+    box(6.73,2.26,z,0.29,4.55,0.27,steel);
+    box(6.73,0.55,z,0.39,1.06,0.42,ink);
   }
-  box(0,2.35,-17.7,15,4.7,0.30,0x54717b);
-  box(-5.75,1.81,-13.9,3.71,3.63,0.24,0x425965);
-  box(-5.65,1.28,-13.751,2.35,2.55,0.084,ink);
-  box(-6.72,1.25,-13.70,0.067,2.5,0.07,teal,root,true);
-  sign('D4  /  СЕРВИС\nЗамер под нагрузкой',-5.54,3.07,-13.72,3.8,0.76,{foreground:'#aef8e9'});
-  sign('ТРАНЗИТ  →  ЖИЛЫЕ РАЙОНЫ',3.20,3.92,-12.04,5.1,0.54,{foreground:'#e0eff0'});
-  sign('D4',-2.60,0.025,-5.9,1.38,0.61,{floor:true,foreground:'#aef8e9'});
-  marks(-2.6,-12,10,teal);
-  for(const x of [6.0,7.0])marks(x,-16,15,amber);
-  for(const x of [9,12,15,18,21]) {
-    for(let i=0;i<6;i++) {
-      const z=-18+i*5+seed(x,i)*3.2, h=2+seed(x,z)*7;
-      box(x,h/2-1,z,2.3,h,2.4,steel);
-      for(let y=0.05;y<h-1;y+=0.78)box(x-1.157,y,z,0.029,0.105,1.78,i%2?teal:amber,root,true);
+  for(const x of [-7,-5.9,-4.8]) {
+    box(x,3.53,-2.4,0.08,0.12,24.0,0x7d8a90);
+  }
+  // The back wall has a real left opening with a lit fixture beyond it.
+  for(const [x,w] of [[-7.11,1.34],[1.62,10.60]]){
+    box(x,1.89,-11.0,w,3.78,0.38,0x54646c);
+  }
+  box(0,4.26,-11.0,15.7,0.97,0.40,ink);
+  box(-5.15,3.48,-10.69,2.61,0.23,0.32,steel);
+  for(const x of [-6.38,-3.86]) {
+    box(x,1.81,-10.70,0.29,3.64,0.29,0x7c8b87);
+    box(x,1.81,-10.53,0.067,2.75,0.040,teal,root,true);
+  }
+  boardTerminal('D4  /  СЕРВИС\nЗамер под нагрузкой',-5.13,3.98,-10.75,{color:'#aef8e9',width:2.43});
+  box(-5.08,1.7,-14.15,3.38,3.4,0.23,0x6c7f7d);
+  const glimpse=worktable(-5.1,-13.41);
+  glimpse.scale.set(0.67,0.85,0.76);
+  light(-5.12,2.7,-12.24,0xffbe8a,24,5.1);
+  // Left path physically joins the service entrance; the right line ends at transit.
+  for(let i=0;i<23;i++) {
+    const z=3-i*0.57;
+    const x=-2.94-Math.min(i/19,1)*2.35;
+    const strip=box(x,0.021,z,0.086,0.009,0.410,teal,root,true);
+    strip.rotation.y=i<19?0.216:0;
+  }
+  sign('D4',-3.28,0.029,0.20,0.82,0.60,{floor:true,foreground:'#aef8e9'});
+  marks(4.22,-8.30,7,amber);
+  for(const z of [-7,-4,-1,2,5,8]) {
+    box(6.13,0.64,z,0.12,1.28,0.15,ink);
+  }
+  box(6.13,1.27,0,0.083,0.092,17,0x9b9f94);
+  for(const x of [9,12,15,19,24]) {
+    for(let i=0;i<7;i++) {
+      const z=-28+i*5.3+seed(x,i)*2.2, h=2+seed(x,z)*9;
+      box(x,h/2-3,z,2.3,h,2.4,steel);
+      for(let y=-2.1;y<h-3.15;y+=0.71) {
+        box(x-1.157,y,z,0.029,0.086,1.76,i%3?teal:amber,root,true);
+      }
     }
   }
-  view([0,1.67,3.25],[-0.8,1.94,-12.2],52);
+  const shuttle=group(8.43,-0.60,-5.3);
+  machined(0,0.63,0,2.43,1.17,6.91,0.32,0xa69c85,shuttle);
+  machined(0,1.21,0,2.31,0.47,6.80,0.31,0x455f67,shuttle);
+  for(const z of [-2.18,-1.26,-0.34,0.58,1.50,2.42]){
+    box(-1.174,1.205,z,0.018,0.26,0.63,0xc5ddd5,shuttle,true);
+  }
+  box(0.0,0.82,3.47,1.45,0.098,0.03,amber,shuttle,true);
+  sign('ТРАНЗИТ  →  ПЕРРОН',5.57,2.89,-5.98,2.42,0.54,{foreground:'#ffe0a3'});
+  box(5.57,2.89,-6.06,2.48,0.60,0.12,0x202c35);
+  view([0.64,1.67,3.78],[1.16,2.18,-10.6],55);
 }
 
 function service() {
@@ -433,20 +648,25 @@ function service() {
 }
 function elevation(x,z) {
   const ridge=12*Math.exp(-Math.pow((z+59+Math.sin(x*0.073)*6)/13,2));
-  return -6 + ridge + 3.7*Math.sin(x*0.074+z*0.044)
+  const peaks=15*Math.exp(-((x+15)**2)/92-((z+62)**2)/180)
+    +11*Math.exp(-((x-8)**2)/82-((z+67)**2)/188);
+  return -6 + ridge + peaks + 3.7*Math.sin(x*0.074+z*0.044)
     + 1.9*Math.sin(x*0.13-z*0.075) + Math.cos(x*0.31-z*0.27)*0.47;
 }
 function vista() {
-  clear(0x9cbbcc,15,190);
-  const bed=new T.PlaneGeometry(260,260,115,115);
+  clear(0x9ebbc6,29,199);
+  const bed=new T.PlaneGeometry(260,260,156,156);
   bed.rotateX(-Math.PI/2);
   const data=bed.attributes.position, colors=[], hue=new T.Color();
   for(let i=0;i<data.count;i++) {
     const x=data.getX(i), z=data.getZ(i)-60;
     const y=elevation(x,z)-1.5;
     data.setXYZ(i,x,y,z);
-    hue.set(0x82977e).lerp(new T.Color(0x5d6457),0.5+0.5*Math.sin(x*0.065+z*0.054));
-    if(y>2)hue.lerp(new T.Color(0x9e9a85),Math.min(1,(y-2)/7));
+    hue.set(0x82977e).lerp(new T.Color(0x4f5b4b),0.53+0.28*Math.sin(x*0.065+z*0.054)+0.11*seed(x,z));
+    if(y>2) {
+      const band=0.75+0.22*Math.sin(y*1.63+x*0.053)+0.14*Math.sin(z*0.39);
+      hue.lerp(new T.Color(0xa6a18c),Math.min(1,(y-2)/8)*band);
+    }
     colors.push(hue.r,hue.g,hue.b);
   }
   bed.computeVertexNormals();
@@ -463,10 +683,20 @@ function vista() {
     for(let z=-7;z<9;z+=2.1)box(x,0.13,z,0.17,0.22,0.27,amber,root,true);
   }
   for(const x of [-5.4,4.9])for(const z of [-5.2,6.2])box(x,-2.0,z,0.72,4,0.75,ink);
+  for(const x of [-6.9,6.7]){
+    for(const z of [-5.6,-2.5,0.6,3.7,6.8]){
+      box(x,0.52,z,0.078,1.039,0.115,0x596b69);
+    }
+    box(x,0.99,0.45,0.088,0.083,15.4,0xa3aaa1);
+  }
   craft(-3.55,3.0,0.76);
   const out=group(3.7,0,-3.2);
   box(0,1.11,0,4.0,2.22,3.33,steel,out);
-  box(0,2.26,0,4.2,0.18,3.58,pale,out);
+  machined(0,2.27,0,4.2,0.18,3.56,0.20,pale,out);
+  for(const x of [-1.54,1.54]) {
+    box(x,1.11,1.72,0.095,2.03,0.096,steel,out);
+    box(x,2.10,1.794,0.172,0.37,0.05,amber,out,true);
+  }
   box(0,0.90,1.682,1.09,1.80,0.08,ink,out);
   box(-0.92,1.06,1.72,0.38,0.64,0.12,teal,out,true);
   sign('МАЯК  /  R7',0,1.93,1.727,2.88,0.38,{parent:out});
@@ -489,7 +719,7 @@ function ridge(state) {
     box(0,-2.04,-5,8.49,0.73,0.48,ink,cabin);
     sign('ЗАХОД  /  МАЯК R7',0,-1.93,-4.72,2.4,0.31,{parent:cabin,foreground:'#ffcf7f'});
   } else {
-    if(state==='ground')view([-0.65,1.67,8.15],[2.15,1.49,-12],53);
+    if(state==='ground')view([-0.95,1.67,8.12],[1.92,1.60,-30],56);
     else {
       const cleared=state==='secured';
       if(!cleared) {
@@ -532,6 +762,8 @@ export const frames = [
   ['03-swap','Гнездо и замена',()=>repair('swap')],
   ['04-ready','Готовность привода',()=>repair('ready')],
   ['05-inspect','Осмотр по желанию',()=>repair('inspect')],
+  ['22-inspect-intact','К–7 · исправная кассета для сравнения',()=>repair('intact')],
+  ['21-inspect-gray','К–7 · проверка формы без цвета',()=>repair('gray')],
   ['06-cargo-stage','Тяжёлый груз на тележке',()=>freight('stage')],
   ['07-cargo-lift','Подъём груза',()=>freight('lift')],
   ['08-cargo-secure','Груз в креплении',()=>freight('secure')],

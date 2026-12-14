@@ -1,6 +1,6 @@
 # Revised hangar storyboard frames
 
-Staged and captured in Three.js by Codex, 2026-12-15. See the
+Art pass, staging and Three.js capture by Codex, 2026-12-15. See the
 [storyboard](../../hangar-engine-storyboard.md) for captions and limitations.
 
 The [scene source](../../../../apps/greybox/storyboard/scene.mjs) and
