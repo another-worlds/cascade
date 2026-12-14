@@ -4,7 +4,7 @@
 export {
   Points, PointsMaterial,
   BackSide, Box3, BoxGeometry, BufferGeometry, DoubleSide, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry,
-  DirectionalLight, EdgesGeometry, Float32BufferAttribute, FogExp2, Frustum, Group, HemisphereLight,
+  DirectionalLight, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, FogExp2, Frustum, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
   Path, PlaneGeometry, PointLight, Quaternion, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, Shape, ShapeGeometry, Sphere, SphereGeometry,

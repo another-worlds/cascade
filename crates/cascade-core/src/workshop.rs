@@ -86,7 +86,33 @@ pub enum Action {
     Tow,
     Deliver,
     Repair,
+    RepairRotor { item: Id },
+    TuneRotor { profile: RotorProfile },
+    ToggleDuct,
+    StationTest,
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RotorProfile {
+    Economy,
+    #[default]
+    Standard,
+    Boost,
+}
+
+impl RotorProfile {
+    fn scales(self) -> (i64, i64, i64) {
+        match self {
+            Self::Economy => (82, 73, 64),
+            Self::Standard => (100, 100, 100),
+            Self::Boost => (115, 120, 130),
+        }
+    }
+}
+
+const DRIVE_POWER_LIMIT_W: i64 = 25_000;
+const DRIVE_HEAT_LIMIT_J: i64 = 30_000;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Item {
@@ -99,6 +125,8 @@ pub struct Item {
     pub price: i64,
     pub damaged: bool,
     pub strain_j: i64,
+    pub rotor_profile: RotorProfile,
+    pub duct_open: bool,
 }
 
 // Values are fictional design data for the shuttle demonstrator.
@@ -205,6 +233,8 @@ impl Item {
             price,
             damaged: id == Salvage,
             strain_j: 0,
+            rotor_profile: RotorProfile::Standard,
+            duct_open: false,
             passport: Passport {
                 name: name.into(),
                 kind: format!("{id:?}").to_ascii_lowercase(),
@@ -218,6 +248,29 @@ impl Item {
     }
     fn rating(&self, key: &str) -> i64 {
         self.passport.ratings[key].value
+    }
+    fn rotor_ratings(&self, profile: RotorProfile) -> (i64, i64, i64) {
+        let (force, draw, heat) = profile.scales();
+        (
+            self.rating("force_n") * force * if self.duct_open { 96 } else { 100 } / 10_000,
+            self.rating("draw_w") * draw / 100,
+            self.rating("heat_w") * heat * if self.duct_open { 79 } else { 100 } / 10_000,
+        )
+    }
+    fn check_drive_fit(&self) -> Result<()> {
+        if self.plug != "R" {
+            Err("Разъём не совпадает. Нужен R")
+        } else if self.length_mm > 300 {
+            Err("Длина больше 300 мм")
+        } else if self.passport.stock.dry_g > 18000 {
+            Err("Масса выше 18 кг")
+        } else if self.rotor_ratings(self.rotor_profile).1 > DRIVE_POWER_LIMIT_W {
+            Err("Мощность превышает 25 кВт")
+        } else if self.damaged {
+            Err("Сначала восстановите деталь в мастерской")
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -243,7 +296,33 @@ pub struct Metrics {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Report {
     pub actor: Id,
+    pub profile: RotorProfile,
+    pub duct_open: bool,
+    pub port: Port,
     pub metrics: Metrics,
+    pub heat_j: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct RotorPreview {
+    pub profile: RotorProfile,
+    pub thrust_n: i64,
+    pub draw_w: i64,
+    pub heat_w: i64,
+    pub available: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct DriveDiagnostics {
+    pub rotor: Option<Id>,
+    pub radiator: Option<Id>,
+    pub battery: bool,
+    pub heat_j: i64,
+    pub heat_limit_j: i64,
+    pub power_limit_w: i64,
+    pub profiles: Vec<RotorPreview>,
+    pub fault: Option<&'static str>,
+    pub measured: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -479,21 +558,7 @@ impl State {
             }
             match parent {
                 Drive => {
-                    if part.plug != "R" {
-                        return Err("Разъём не совпадает. Нужен R");
-                    }
-                    if part.length_mm > 300 {
-                        return Err("Длина больше 300 мм");
-                    }
-                    if self.stock(id).dry_g > 18000 {
-                        return Err("Масса выше 18 кг");
-                    }
-                    if part.rating("draw_w") > 25000 {
-                        return Err("Мощность превышает 25 кВт");
-                    }
-                    if part.damaged {
-                        return Err("Сначала восстановите деталь в мастерской");
-                    }
+                    part.check_drive_fit()?;
                     if self.children(Drive).next().is_some() {
                         return Err("Сначала снимите установленный ротор");
                     }
@@ -552,18 +617,88 @@ impl State {
         let drive = self.get(Drive).at == Inside(Hull);
         let rotor = self.children(Drive).next().filter(|_| drive);
         let radiator = self.children(Hull).find(|i| i.plug == "C");
-        let thrust = rotor.map_or(0, |r| r.rating("force_n"));
+        let (thrust, draw, heat) = rotor.map_or((0, 0, 0), |r| r.rotor_ratings(r.rotor_profile));
         Metrics {
             mass_g: stock.dry_g,
             energy_j: stock.energy_j,
             thrust_n: thrust,
-            draw_w: rotor.map_or(0, |r| r.rating("draw_w")),
-            heat_w: rotor.map_or(0, |r| r.rating("heat_w")),
+            draw_w: draw,
+            heat_w: heat,
             cooling_w: radiator.map_or(0, |r| r.rating("cooling_w")),
             acceleration_mm_s2: thrust * 1000000 / stock.dry_g,
             ready: rotor.is_some() && self.get(Cell).at == Inside(Hull) && radiator.is_some(),
         }
     }
+    pub fn drive_diagnostics(&self) -> DriveDiagnostics {
+        let metrics = self.metrics();
+        let rotor = self
+            .children(Drive)
+            .next()
+            .filter(|_| self.get(Drive).at == Inside(Hull));
+        let radiator = self
+            .children(Hull)
+            .find(|item| item.plug == "C")
+            .map(|item| item.id);
+        let battery = self.get(Cell).at == Inside(Hull);
+        let profiles = rotor.map_or_else(Vec::new, |part| {
+            [
+                RotorProfile::Economy,
+                RotorProfile::Standard,
+                RotorProfile::Boost,
+            ]
+            .into_iter()
+            .map(|profile| {
+                let (thrust_n, draw_w, heat_w) = part.rotor_ratings(profile);
+                RotorPreview {
+                    profile,
+                    thrust_n,
+                    draw_w,
+                    heat_w,
+                    available: draw_w <= DRIVE_POWER_LIMIT_W,
+                }
+            })
+            .collect()
+        });
+        let fault = if rotor.is_none() {
+            Some("Установите ротор в гнездо R")
+        } else if !battery {
+            Some("Подключите батарею Б-6")
+        } else if radiator.is_none() {
+            Some("Установите радиатор")
+        } else if metrics.energy_j < metrics.draw_w {
+            Some("Зарядите батарею на верстаке")
+        } else if self.heat_j + metrics.heat_w - metrics.cooling_w > DRIVE_HEAT_LIMIT_J {
+            Some("Дайте приводу остыть")
+        } else {
+            None
+        };
+        let measured = rotor.is_some_and(|part| {
+            self.tests.last().is_some_and(|report| {
+                report.actor == part.id
+                    && report.profile == part.rotor_profile
+                    && report.duct_open == part.duct_open
+                    && report.metrics.mass_g == metrics.mass_g
+                    && report.metrics.thrust_n == metrics.thrust_n
+                    && report.metrics.cooling_w == metrics.cooling_w
+                    && metrics.ready
+            })
+        });
+        DriveDiagnostics {
+            rotor: rotor.map(|item| item.id),
+            radiator,
+            battery,
+            heat_j: self.heat_j,
+            heat_limit_j: DRIVE_HEAT_LIMIT_J,
+            power_limit_w: DRIVE_POWER_LIMIT_W,
+            profiles,
+            fault,
+            measured,
+        }
+    }
+    pub fn drive_fit(&self, id: Id) -> Result<()> {
+        self.get(id).check_drive_fit()
+    }
+
     // One second of load. Work given to the dynamometer / propulsion
     // exhaust and rejected heat go to the environment ledger.
     fn pulse(&mut self, powered: bool) -> Result<()> {
@@ -575,7 +710,7 @@ impl State {
             if m.energy_j < m.draw_w {
                 return Err("Батарея разряжена. Нужна зарядка или буксир");
             }
-            if self.heat_j + m.heat_w - m.cooling_w > 30000 {
+            if self.heat_j + m.heat_w - m.cooling_w > DRIVE_HEAT_LIMIT_J {
                 return Err("Перегрев. Дайте радиатору остыть на выбеге");
             }
             self.edit(Cell).passport.stock.energy_j -= m.draw_w;
@@ -695,18 +830,28 @@ impl State {
                     Bench
                 };
             }
-            Test => {
-                if self.port != Yard {
-                    return Err("Стенд находится в порту");
+            Test | StationTest => {
+                let required = if matches!(action, StationTest) {
+                    Relay
+                } else {
+                    Yard
+                };
+                if self.port != required {
+                    return Err("Подойдите к стенду нужного порта");
                 }
                 self.pulse(true)?;
-                let actor = self.children(Drive).next().expect("checked by pulse").id;
+                let rotor = self.children(Drive).next().expect("checked by pulse");
+                let (actor, profile, duct_open) = (rotor.id, rotor.rotor_profile, rotor.duct_open);
                 if self.tests.len() == 6 {
                     self.tests.remove(0);
                 }
                 self.tests.push(Report {
                     actor,
+                    profile,
+                    duct_open,
+                    port: self.port,
                     metrics: self.metrics(),
+                    heat_j: self.heat_j,
                 });
             }
             Service => {
@@ -803,6 +948,39 @@ impl State {
                 self.edit(Parcel).at = Delivered;
                 self.deliveries += 1;
                 self.credits += 110;
+            }
+            TuneRotor { .. } | ToggleDuct => {
+                if self.port != Yard || self.items.iter().any(|item| item.at == Hands) {
+                    return Err("Освободите руки и подойдите к верстаку Б-12");
+                }
+                let rotor = self
+                    .children(Drive)
+                    .next()
+                    .filter(|_| self.get(Drive).at == Inside(Hull))
+                    .ok_or("Сначала установите ротор в привод")?;
+                let id = rotor.id;
+                if let TuneRotor { profile } = action {
+                    if rotor.rotor_ratings(profile).1 > DRIVE_POWER_LIMIT_W {
+                        return Err("Режим превышает предел разъёма R: 25 кВт");
+                    }
+                    if rotor.rotor_profile == profile {
+                        return Err("Этот режим уже выбран");
+                    }
+                    self.edit(id).rotor_profile = profile;
+                } else {
+                    self.edit(id).duct_open = !rotor.duct_open;
+                }
+            }
+            RepairRotor { item } => {
+                if self.port != Yard
+                    || self.items.iter().any(|item| item.at == Hands)
+                    || !matches!(item, Salvage | InterceptorRotor)
+                    || self.get(item).at != Bench
+                    || !self.get(item).damaged
+                {
+                    return Err("Положите выбранный повреждённый ротор на верстак");
+                }
+                self.edit(item).damaged = false;
             }
             Repair => {
                 let damaged = [Salvage, InterceptorRotor]

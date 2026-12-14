@@ -35,8 +35,15 @@ fn view(workshop: &Workshop) -> JsResult<String> {
     for item in &mut view.items {
         item.passport.stock = state.stock(item.id);
     }
+    let fit: Vec<_> = state
+        .items
+        .iter()
+        .filter(|item| matches!(item.plug, "R" | "T"))
+        .map(|item| serde_json::json!({ "id":item.id, "fault":state.drive_fit(item.id).err() }))
+        .collect();
     Ok(serde_json::to_string(&serde_json::json!({
-        "state":view, "metrics":state.metrics(), "total":state.totals()
+        "state":view, "metrics":state.metrics(), "total":state.totals(),
+        "drive":state.drive_diagnostics(), "drive_fit":fit
     }))?)
 }
 

@@ -26,6 +26,7 @@ export function runRoute(g, {
   view = globalThis,
   measure = () => ({}),
   combat = false,
+  driveCheck = false,
   stop,
   reached = () => {},
 }) {
@@ -96,8 +97,10 @@ export function runRoute(g, {
     g.aim();
     assert.ok(g.hover?.near, 'out of reach: ' + expected + ' at ' + point + ' from ' + floor() + ' hover ' + g.hover?.data?.name);
     assert.equal(g.hover.data.name, expected, 'wrong physical target from ' + floor());
-    g[key]();
-    wait(0.12);
+    if (key) {
+      g[key]();
+      wait(0.12);
+    }
   }
   function operateLift(y, zOffset) {
     aimAt([56.34, y + 1.21, zOffset - 27.96], 'Пульт лифта');
@@ -154,6 +157,30 @@ export function runRoute(g, {
   walk(26.5, -16.0);
   aimAt([bx, by - 0.17, bz], 'Верстак · Б-12');
   if ((stopped = checkpoint('workshop'))) return stopped;
+  if (driveCheck) {
+    const visor = dom.querySelector('#drive-visor');
+    const before = g.camera.position.toArray();
+    g.view();
+    assert.equal(visor.dataset.mode, 'scheme');
+    g.view();
+    assert.equal(visor.dataset.mode, 'diagnostics');
+    assert.ok(visor.textContent.includes('Потребление'), 'show drive readings, not the drive as a loose item');
+    assert.deepEqual(g.camera.position.toArray(), before, 'the visor keeps the player viewpoint');
+    const initial = snapshot().metrics;
+    aimAt([bx + 0.38, by + 0.42, bz + 0.32], 'Режим привода · Эконом');
+    assert.ok(snapshot().metrics.draw_w < initial.draw_w);
+    aimAt([bx + 0.03, by + 0.42, bz + 0.32], 'Заслонка охлаждения');
+    assert.ok(snapshot().state.items.find(i => i.id === 'rotor').duct_open);
+    aimAt([bx, by - 0.17, bz], 'Верстак · Б-12');
+    assert.equal(snapshot().state.tests.at(-1).profile, 'economy');
+    assert.equal(snapshot().state.tests.at(-1).duct_open, true);
+    assert.equal(snapshot().drive.measured, true);
+    g.view();
+    assert.equal(visor.hidden, true);
+    aimAt([bx + 0.03, by + 0.42, bz + 0.32], 'Заслонка охлаждения');
+    aimAt([bx + 0.67, by + 0.42, bz + 0.32], 'Режим привода · Штатный');
+    assert.equal(snapshot().drive.measured, false);
+  }
   const stock = snapshot().metrics.acceleration_mm_s2;
   const rotor = item('rotor');
   aimAt(rotor, 'Штатный Р-3');
@@ -212,6 +239,13 @@ export function runRoute(g, {
   walk(sx - 22.7, sz - 3);
   aimAt(device('market'), 'Рынок ST-400');
   if ((stopped = checkpoint('station'))) return stopped;
+  if (driveCheck) {
+    walk(sx - 25.7, sz - 4.5);
+    const [dx, dy, dz] = device('station_rig');
+    aimAt([dx, dy - 0.18, dz], 'Стенд D4');
+    assert.equal(snapshot().state.tests.at(-1).port, 'relay');
+    walk(sx - 22.7, sz - 3);
+  }
   walk(sx - 22.7, sz + 3);
   const freight = device('freight');
   const light = snapshot().metrics.mass_g;

@@ -130,8 +130,10 @@ const mods = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
 let src = mods[mods.length - 1][1]
   .replace(/^import \* as THREE from .*$/m, '')
   .replace(/^import init, \{ Demo, FirstDay \} from .*$/m, '');
+const localImports = [...src.matchAll(/^import .* from '\.\/.*\.mjs';$/gm)].map(([line]) => line);
+for (const line of localImports) src = src.replace(line, '');
 const tmp = path.join(path.dirname(fileURLToPath(import.meta.url)), '.measure-page.mjs');
-fs.writeFileSync(tmp, `export default async function(THREE, init, Demo, FirstDay) {\n${src}\n}\n`);
+fs.writeFileSync(tmp, `${localImports.join('\n')}\nexport default async function(THREE, init, Demo, FirstDay) {\n${src}\n}\n`);
 const page = (await import(pathToFileURL(tmp).href + '?' + Date.now())).default;
 const t0 = performance.now();
 if (process.env.CASCADE_ROUTE) {

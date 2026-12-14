@@ -40,6 +40,7 @@ for page in "$here"/*.html; do
         printf '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
         if [ "$(basename "$page")" = day1.html ]; then
             printf '<link rel="stylesheet" href="./learning.css">\n'
+            printf '<link rel="stylesheet" href="./drive-workbench.css">\n'
             printf '<script type="module" src="./learning.mjs"></script>\n'
         fi
         printf '</head>\n<body>\n'
@@ -52,7 +53,7 @@ done
 if [ -f "$out/day1.html" ]; then
     mv "$out/index.html" "$out/gym.html"
     cp "$out/day1.html" "$out/index.html"
-    cp learning.css learning.mjs "$out/"
+    cp learning.css learning.mjs drive-workbench.css drive-workbench.mjs day-one-route-art.mjs "$out/"
 fi
 
 if [ -n "$pkg" ]; then

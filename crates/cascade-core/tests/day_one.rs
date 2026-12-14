@@ -224,3 +224,81 @@ proptest! {
         prop_assert_eq!(day.workshop(), &Workshop::replay(day.workshop().journal()).unwrap());
     }
 }
+
+#[test]
+fn bench_profiles_change_the_measured_drive_without_changing_inventory() {
+    use cascade_core::workshop::RotorProfile::{Boost, Economy, Standard};
+
+    let mut day = DayOne::default();
+    let standard = day.workshop().state().metrics();
+    let total = day.workshop().state().totals();
+    let tune = |profile| Action::TuneRotor { profile };
+    let before = day.workshop().clone();
+    assert!(day.operate(Device::Bench, tune(Economy)).is_err());
+    assert_eq!(day.workshop(), &before);
+    approach(&mut day, Device::Bench, -60.0);
+    day.operate(Device::Bench, tune(Economy)).unwrap();
+    let economy = day.workshop().state().metrics();
+    assert!(economy.draw_w < standard.draw_w && economy.heat_w < standard.heat_w);
+    assert!(economy.thrust_n < standard.thrust_n);
+    assert!(!day.workshop().state().drive_diagnostics().measured);
+    day.operate(Device::Bench, Action::Test).unwrap();
+    assert!(day.workshop().state().drive_diagnostics().measured);
+    assert_eq!(
+        day.workshop().state().tests.last().unwrap().profile,
+        Economy
+    );
+    day.operate(Device::Bench, tune(Boost)).unwrap();
+    let boosted = day.workshop().state().metrics();
+    assert!(boosted.thrust_n > standard.thrust_n && boosted.heat_w > standard.heat_w);
+    day.operate(Device::Bench, Action::ToggleDuct).unwrap();
+    let ventilated = day.workshop().state().metrics();
+    assert!(ventilated.heat_w < boosted.heat_w && ventilated.thrust_n < boosted.thrust_n);
+    assert_eq!(ventilated.draw_w, boosted.draw_w);
+    assert!(!day.workshop().state().drive_diagnostics().measured);
+    day.take(Id::Rotor).unwrap();
+    let held = day.workshop().clone();
+    assert!(day.operate(Device::Bench, tune(Standard)).is_err());
+    assert_eq!(day.workshop(), &held);
+    day.put(Device::Bench, Place::Inside(Id::Drive)).unwrap();
+    assert_eq!(
+        day.workshop().state().metrics().thrust_n,
+        ventilated.thrust_n
+    );
+    assert_eq!(day.workshop().state().totals(), total);
+    assert_eq!(
+        Workshop::replay(day.workshop().journal()).unwrap(),
+        *day.workshop()
+    );
+}
+
+#[test]
+fn bench_refuses_a_profile_above_the_connectors_power_limit() {
+    use cascade_core::workshop::RotorProfile::Boost;
+
+    let mut day = DayOne::default();
+    approach(&mut day, Device::Market, -60.0);
+    day.operate(Device::Market, Action::BuyAtCounter { item: Id::Sprint })
+        .unwrap();
+    day.take(Id::Sprint).unwrap();
+    approach(&mut day, Device::Bench, -60.0);
+    day.put(Device::Bench, Place::Bench).unwrap();
+    day.take(Id::Rotor).unwrap();
+    day.put(Device::Bench, Place::Bench).unwrap();
+    day.take(Id::Sprint).unwrap();
+    day.put(Device::Bench, Place::Inside(Id::Drive)).unwrap();
+    let before = day.workshop().clone();
+    assert!(
+        day.workshop()
+            .state()
+            .drive_diagnostics()
+            .profiles
+            .iter()
+            .any(|preview| preview.profile == Boost && !preview.available)
+    );
+    assert!(
+        day.operate(Device::Bench, Action::TuneRotor { profile: Boost })
+            .is_err()
+    );
+    assert_eq!(day.workshop(), &before);
+}

@@ -57,6 +57,7 @@ pub enum Device {
     Helm,
     Suit,
     Outpost,
+    StationRig,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -170,6 +171,7 @@ impl DayOne {
             Device::Helm => offset(self.berth(), SEAT),
             Device::Suit => self.head(),
             Device::Outpost => offset(RIDGE, [-23.0, 1.35, 0.0]),
+            Device::StationRig => offset(RELAY, [-27.2, 1.20, -5.2]),
         }
     }
 
@@ -348,7 +350,17 @@ impl DayOne {
         }
         match (device, action) {
             (Device::Bench, Action::Test | Action::Service | Action::Repair)
-            | (Device::Market, Action::BuyAtCounter { .. }) => self.workshop.apply(action),
+            | (Device::Market, Action::BuyAtCounter { .. })
+            | (Device::StationRig, Action::StationTest) => self.workshop.apply(action),
+            (
+                Device::Bench,
+                Action::TuneRotor { .. } | Action::ToggleDuct | Action::RepairRotor { .. },
+            ) => {
+                if self.workshop.state().port != Port::Yard {
+                    return Err("Верстак Б-12 доступен только в ангаре");
+                }
+                self.workshop.apply(action)
+            }
             _ => Err("На этом устройстве действие недоступно"),
         }
     }

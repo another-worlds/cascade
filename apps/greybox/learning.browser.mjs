@@ -135,6 +135,7 @@ try {
     runRoute(g, {
       assert,
       combat: true,
+      driveCheck: true,
       reached(point) { topics[point] = currentLesson(g); },
     });
     return topics;
@@ -145,7 +146,7 @@ try {
     repair: 'return', 'expedition-return': 'verify',
   });
   assert.deepEqual(route.failures, []);
-  console.log('Chromium: Escape, live world, focus, resume, touch layout and both help routes passed.');
+  console.log('Chromium: Escape, live world, focus, resume, touch layout, drive diagnostics and both help routes passed.');
 } finally {
   await browser?.close();
   server.kill();

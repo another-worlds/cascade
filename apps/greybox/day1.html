@@ -75,10 +75,11 @@ body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans"
 <div id="view"></div>
 <div class="hud tl"><b>Каскад · первый день</b><span class="note" id="note">Ночь.</span></div>
 <div class="hud metrics" id="metrics">Загружаем…</div>
-<div class="hud keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> взять, открыть, нажать · <kbd>F</kbd> выпить, сесть, второе действие<br><kbd>Q</kbd> ответить · <kbd>B</kbd> заблокировать · <kbd>V</kbd> вид в полёте · <kbd>Esc</kbd> мышь</div>
+<div class="hud keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> взять, открыть, нажать · <kbd>F</kbd> выпить, сесть, второе действие<br><kbd>Q</kbd> ответить · <kbd>B</kbd> заблокировать · <kbd>V</kbd> визор / вид в полёте · <kbd>Esc</kbd> мышь</div>
 <div class="cross" id="cross"></div>
 <div class="hint" id="hint" hidden></div>
 <aside class="pass" id="pass" hidden></aside>
+<aside id="drive-visor" aria-label="Визор: диагностика привода" hidden></aside>
 <div class="toast" id="toast" hidden></div>
 <div class="fade" id="fade"></div>
 <div class="call" id="call" hidden><b>Входящий вызов · знакомый</b><button class="yes" id="ans">Ответить · Q</button><button id="blk">Заблокировать · B</button></div>
@@ -108,6 +109,8 @@ setTimeout(() => {
 <script type="module">
 import * as THREE from './three.min.js';
 import init, { Demo, FirstDay } from './pkg/cascade_web.js';
+import { buildDriveBench, buildDrivePart, makeDriveVisor, profileNames } from './drive-workbench.mjs';
+import { paintDayOnePlanet, ridgeLandscape } from './day-one-route-art.mjs';
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -265,13 +268,15 @@ const IM = {
 };
 const NEON = ['#FF7A2A', '#59D2E0', '#FF5C8A', '#F4F1E8', '#FFB347'].map(c => new THREE.Color(c));
 
+const renderOrigin = new THREE.Vector3();
 // The city material: lit windows drawn from the world position in the shader,
 // the idea of Shamus Young's Pixel City (2009). Below the street it gets darker.
 function cityMat(color, glow = 1) {
   const m = new THREE.MeshLambertMaterial({color});
   m.onBeforeCompile = sh => {
+    sh.uniforms.cityOrigin = {value: renderOrigin};
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCP;\nvarying vec3 vCN;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 cityOrigin;\nvarying vec3 vCP;\nvarying vec3 vCN;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vec4 cP = vec4(transformed, 1.0);
 vec3 cN = objectNormal;
@@ -279,7 +284,7 @@ vec3 cN = objectNormal;
 cP = instanceMatrix * cP;
 cN = mat3(instanceMatrix) * cN;
 #endif
-vCP = (modelMatrix * cP).xyz;
+vCP = (modelMatrix * cP).xyz + cityOrigin;
 vCN = normalize(mat3(modelMatrix) * cN);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -1957,6 +1962,25 @@ climbers.frustumCulled = false;
     spoke.position.set(LIFT.x + ST_R / 2 * Math.cos(a * Math.PI / 3), LIFT.top, LIFT.z - ST_R / 2 * Math.sin(a * Math.PI / 3));
     scene.add(spoke);
   }
+  // Exterior district volumes and service decks share the ring's actual frame.
+  const districts = new THREE.Group();
+  districts.position.set(LIFT.x,LIFT.top,LIFT.z);
+  for (let i = 0; i < 36; i++) {
+    const a=i*Math.PI/18, sector = new THREE.Group();
+    sector.position.set(ST_R*Math.cos(a),-510,ST_R*Math.sin(a));
+    sector.rotation.y=-a;
+    for(let j=0;j<3;j++) {
+      const height=690+((i*7+j*13)%11)*190;
+      const tower=new THREE.Mesh(new THREE.BoxGeometry(580+j*125,height,700+j*135),stMat);
+      tower.position.set(j*525-560,1050+height/2,610-j*650);
+      sector.add(tower);
+      const cue=new THREE.Mesh(new THREE.BoxGeometry(220,63,680), i===0 ? M.warm : M.light);
+      cue.position.set(tower.position.x,tower.position.y+height/2,tower.position.z);
+      sector.add(cue);
+    }
+    districts.add(sector);
+  }
+  scene.add(districts);
   scene.add(climbers);
 }
 // Air traffic in lanes over the streets, at five heights, both ways (Area18).
@@ -2627,13 +2651,19 @@ function updateSparks(dt) {
 
 // The benches, hands, dock and ship are views onto the same Rust session.
 let yard, yardView, voyage, yardLayout, station, stationBuilders = [], berthShapes, freightWasMoving = false;
-let navScale = 0, planet, ridge, combat, sentry, enemyShip, drone, beam, armature;
+let driveBench, benchPosition, driveScan, drivePanel;
+const driveVisor = makeDriveVisor($('#drive-visor'), esc);
+let navScale = 0, planet, ridge, combat, sentry, enemyShip, drone, beam, armature, ridgeBeacon;
 const yardMeshes = new Map();
 const reachVec = new THREE.Vector3();
 const encode = JSON.stringify;
 const parse = JSON.parse;
 const viewPoint = (device) => yard.device(encode(device));
-function refreshYard() { yardView = parse(yard.view()); }
+function refreshYard() {
+  yardView = parse(yard.view());
+  driveBench?.update(yardView);
+  if (driveScan) driveVisor.update(yardView, driveScan, drivePanel);
+}
 function yardAction(action) {
   if (!yard) { toast('Бортовой компьютер не подключён'); return; }
   yard.observe(P.pos.x, P.pos.y + EYE, P.pos.z, plat.at);
@@ -2664,15 +2694,26 @@ function atFixture(device, title, hints, actions, material = M.prop) {
   const depth = device === 'market' ? 1.03 : 0.28;
   const width = device === 'market' ? 0.35 : 0.87;
   addBox(x - width, y - 0.9, z - depth, x + width, y, z + depth, material, {kit: sign});
-  label(title, x, y + 0.57, z, 0.15, '#FFFFFF');
+  if (device !== 'bench') label(title, x, y + 0.57, z, 0.15, '#FFFFFF');
 }
 function buildWorkshop() {
   atFixture('bench', 'Верстак · Б-12',
-    () => yardView.state.items.some(i => i.at === 'hands') ? 'E — на верстак · F — установить в привод' : 'E — замер тяги · F — зарядить и охладить',
-    {use: () => yardView.state.items.some(i => i.at === 'hands') ? placeItem('bench', 'bench') : testDrive(),
+    () => yardView.state.items.some(i => i.at === 'hands') ? 'E — на верстак · F — установить' : 'E — замер · F — обслуживание · V — визор',
+    {driveTarget:true, use: () => yardView.state.items.some(i => i.at === 'hands') ? placeItem('bench', 'bench') : testDrive(),
       act: () => yardView.state.items.some(i => i.at === 'hands')
         ? installRotor()
         : command('bench', 'service')});
+  benchPosition = new THREE.Vector3().fromArray(viewPoint('bench'));
+  driveBench = buildDriveBench(THREE, document, scene, thing, ...benchPosition, profile => {
+    if (held) { toast('Освободите руки'); return; }
+    if (command('bench', 'tune_rotor', {profile})) toast('Режим привода: ' + profileNames[profile]);
+  }, () => {
+    if (held) { toast('Освободите руки'); return; }
+    if (!command('bench', 'toggle_duct')) return;
+    const rotor = yardView.state.items.find(item => item.id === yardView.drive.rotor);
+    toast(rotor.duct_open ? 'Заслонка открыта: меньше нагрев и тяга' : 'Заслонка закрыта');
+  });
+  driveBench.update(yardView);
   atFixture('rack', 'Стеллаж · тара', () => 'E — положить на полку · F — убрать в кофр',
     {use: () => placeItem('rack', 'rack'), act: () => placeItem('rack', {inside: 'case'})});
   atFixture('market', 'Рынок · Б-12', () => 'Наведитесь на ротор на прилавке и нажмите E', {},
@@ -2701,8 +2742,8 @@ function buildWorkshop() {
   ship.g.add(bracket);
   thing(bracket, hold);
 }
-function testDrive() {
-  if (!command('bench', 'test')) return;
+function testDrive(device = 'bench') {
+  if (!command(device, device === 'bench' ? 'test' : 'station_test')) return;
   const readings = yardView.state.tests;
   const r = readings.at(-1);
   if (r) {
@@ -2714,19 +2755,22 @@ function testDrive() {
 }
 function buildYardItem(item) {
   const cargo = item.plug === 'cargo', length = item.length_mm / 1000;
-  const geometry = cargo ? metricBox(length, item.id === 'parcel' ? 0.65 : 0.22, item.id === 'parcel' ? 0.61 : 0.26)
-    : new THREE.CylinderGeometry(0.082, 0.082, length, 12);
-  const m = new THREE.Mesh(geometry, item.id === 'salvage' ? M.accent : cargo ? M.frame : M.prop);
-  if (!cargo) m.rotation.z = Math.PI / 2;
+  const drivePart = item.plug === 'R' || item.plug === 'T';
+  const m = drivePart ? buildDrivePart(THREE, document, item)
+    : new THREE.Mesh(cargo ? metricBox(length, item.id === 'parcel' ? 0.65 : 0.22, item.id === 'parcel' ? 0.61 : 0.26)
+      : new THREE.CylinderGeometry(0.082, 0.082, length, 12), cargo ? M.frame : M.prop);
+  if (!cargo && !drivePart) m.rotation.z = Math.PI / 2;
   const get = () => yardView.state.items.find(i => i.id === item.id);
   m.userData.yardId = item.id;
-  m.castShadow = true;
-  thing(m, {name: item.passport.name, code: item.passport.design,
+  m.castShadow = !drivePart;
+  thing(m, {name: item.passport.name, code: drivePart ? 'Разъём ' + item.plug : item.passport.design,
+    driveTarget:drivePart,
     facts: () => [['Длина', item.length_mm + ' мм'], ['Масса', nf(get().passport.stock.dry_g / 1000, 1) + ' кг'],
       ...(get().at === 'market' ? [['Цена', item.price + ' кр'], ['На рынке', yardView.state.credits + ' кр']] : []),
       ...(get().damaged ? [['Состояние', 'требует ремонта']] : [])],
     hint: () => get().at === 'market' ? 'E — купить' : item.id === 'parcel' ? 'Груз перемещает подъёмник'
-      : ['salvage', 'interceptor_rotor'].includes(item.id) && get().at === 'bench' && get().damaged ? 'E — взять · F — восстановить'
+      : drivePart && get().damaged && get().at === 'bench' ? 'E — взять · F — восстановить · V — схема'
+      : drivePart ? 'E — взять · V — схема'
       : item.id === 'case' || item.id === 'pack' ? 'E — взять · F — вынуть деталь' : 'E — взять',
     use: () => get().at === 'market' ? command('market', 'buy_at_counter', {item: item.id})
       : yardAction(() => {
@@ -2734,7 +2778,10 @@ function buildYardItem(item) {
         yard.take(encode(item.id));
       }),
     act: () => {
-      if (['salvage', 'interceptor_rotor'].includes(item.id) && get().at === 'bench') command('bench', 'repair');
+      if (['salvage', 'interceptor_rotor'].includes(item.id) && get().at === 'bench') {
+        if (held) toast('Освободите руки');
+        else command('bench', 'repair_rotor', {item:item.id});
+      }
       if (item.id === 'case' || item.id === 'pack') {
         const child = yardView.state.items.find(i => i.at?.inside === item.id && i.id !== 'sample');
         if (child) yardAction(() => yard.take(encode(child.id)));
@@ -2753,6 +2800,8 @@ function updateYardItems() {
     const at = yard.position(encode(item.id));
     m.visible = carried || (at.length === 3 && owned !== 'case' && owned !== 'pack' && owned !== 'suit');
     if (!m.visible) continue;
+    m.userData.renderDrivePart?.(item.damaged, driveScan && (driveScan === item.id ||
+      driveScan === 'drive' && item.id === yardView.drive.rotor) && drivePanel === 'scheme', item.duct_open);
     if (carried) {
       camera.updateMatrixWorld();
       m.position.copy(camera.localToWorld(reachVec.set(0.35, -0.43, -0.69)));
@@ -2783,6 +2832,9 @@ function streamStation(dt) {
         for (const z of [-8, 8]) stationBox(-13, 0, z - 0.17, 9, 3, z + 0.17, M.wall);
         stationBox(9, 0, -8, 9.4, 3.4, 8, M.glass);
         stationBox(-13, 3.4, -8, 9.4, 3.7, 8, M.wall);
+        stationBox(-580, -13, -5, -12.8, -1.6, 5, M.frame, {ghost:true,noPick:true});
+        stationBox(-35, -2.2, -8.2, 9.4, -0.36, 8.2, M.frame, {ghost:true,noPick:true});
+        for (const edge of [-7.1,7.1]) stationBox(-12.8,0.03,edge-0.09,8.5,0.05,edge+0.09,M.warm,{ghost:true,noPick:true});
       },
       () => {
         for (const z of [-7, 7]) {
@@ -2793,6 +2845,15 @@ function streamStation(dt) {
         stationBox(-30, 4.5, -7, -13, 4.75, 7, M.wall);
         stationBox(-18, 0.005, -0.11, -8.3, 0.035, 0.11, M.accent, {ghost: true, noPick: true});
         stationBox(-27, 3.9, -6.8, -16, 4.0, -6.7, M.light, {ghost: true, noPick: true});
+        for(const edge of [-6.75,6.75]) {
+          for(let x=-29;x<=-14;x+=3.5) {
+            stationBox(x,0,edge-0.06,x+0.15,4.3,edge+0.06,M.frame,{ghost:true,noPick:true});
+          }
+          stationBox(-29,0.89,edge-0.10,-14,0.97,edge+0.10,M.frame,{ghost:true,noPick:true});
+        }
+        for(let x=-29;x<-14;x+=1.2) {
+          stationBox(x,0.013,-1.75,x+0.72,0.029,-1.57,M.accent,{ghost:true,noPick:true});
+        }
       },
       buildRelayTerminals
     ];
@@ -2815,7 +2876,17 @@ function buildRelayTerminals() {
     () => 'Заявка станции — принять груз и забрать ротор на ремонт');
   terminal(-24.5, 3, 'Грузовой подъёмник', {use: () => yardAction(() => yard.load_freight())},
     () => yardView.state.port === 'relay' ? 'E — отправить 480 кг в отсек корабля' : '');
-  label('Хаб · рынок · грузовой подъёмник', x - 17, y + 2.55, z, 0.22, '#FFFFFF');
+  const [dx,dy,dz] = viewPoint('station_rig');
+  addBox(dx-0.55,dy-1.04,dz-0.30,dx+0.55,dy,dz+0.30,M.frame,{kit:{
+    name:'Стенд D4', code:'ST-400 · испытание под нагрузкой',
+    facts:() => [['Тяга', nf(yardView.metrics.thrust_n) + ' Н'],
+      ['Нагрев', nf(yardView.drive.heat_j/1000,1) + ' кДж']],
+    hint:() => 'E — провести замер · результат сохранится на борту',
+    use:() => testDrive('station_rig'),
+  }});
+  stationBox(-29,0.018,-1.68,-28.8,0.033,-4.6,M.accent,{ghost:true,noPick:true});
+  label('D4 · Сервис привода', dx,dy+0.66,dz,0.24,'#B0FFEE');
+  label('D4 · Хаб и грузовой подъёмник', x - 17, y + 2.55, z, 0.22, '#FFFFFF');
 }
 function streamRidge() {
   if (!yard || (ridge && !ridge.visible && !S.flight)) return;
@@ -2827,6 +2898,7 @@ function streamRidge() {
   if (ridge) { ridge.visible = true; return; }
   const [x, y, z] = yardLayout.ridge;
   const start = scene.children.length;
+  scene.add(ridgeLandscape(THREE,x,y,z));
   const box = (a, b, c, d, e, f, mat, options) =>
     addBox(x + a, y + b, z + c, x + d, y + e, z + f, mat, options);
   box(-68, -0.65, -16, 15, 0, 16, M.floor);
@@ -2840,7 +2912,14 @@ function streamRidge() {
     hint: () => 'F — убрать деталь в надетый рюкзак',
     act: () => placeItem('outpost', {inside: 'pack'})
   }});
-  label('Аванпост · зона дозора', x - 18, y + 2.7, z + 1.2, 0.27, '#FFFFFF');
+  box(-32,-0.02,3.7,-31.65,11.7,4.07,M.frame,{ghost:true,noPick:true});
+  for(const h of [5.1,8.0,11.75]) box(-34.6,h,3.69,-29.0,h+0.13,4.07,M.frame,{ghost:true,noPick:true});
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(0.29,8,6),M.warm);
+  marker.position.set(x-31.83,y+12.15,z+3.88);
+  scene.add(marker);
+  ridgeBeacon = marker;
+  for(let t=-21; t<-11; t+=1.15) box(t,0.009,0.95,t+0.56,0.028,1.07,M.warm,{ghost:true,noPick:true});
+  label('R7 · Маяк и зона дозора', x - 18, y + 2.7, z + 1.2, 0.27, '#FFFFFF');
   const parts = scene.children.slice(start);
   ridge = new THREE.Group();
   scene.add(ridge);
@@ -2849,6 +2928,7 @@ function streamRidge() {
 function updateCombat(dt) {
   const previous = combat;
   combat = parse(yard.combat());
+  if (ridgeBeacon && combat?.sentry) ridgeBeacon.material = combat.disabled ? M.light : M.warm;
   if (previous?.blackout !== combat?.blackout) {
     $('#blackout').hidden = !combat?.blackout;
     if (combat?.blackout) { P.vel.set(0, 0, 0); keys.clear(); }
@@ -2920,7 +3000,6 @@ function updateCombat(dt) {
     setNote('Перехватчик отключён. E — снять ротор манипулятором.');
   }
 }
-const renderOrigin = new THREE.Vector3();
 function drawWorld() {
   // Shift the draw pass only. Ray hits, colliders and Rust coordinates stay absolute.
   renderOrigin.copy(camera.position);
@@ -2953,7 +3032,10 @@ function startFlight(target) {
     hover = null;
     renderHover();
     setNote('Автопилот включён. V — масштаб карты в визоре. Можно осмотреться из кресла.');
-    if (coarse) $('#tView').hidden = false;
+    if (coarse) {
+      $('#tView').hidden = false;
+      $('#tView').textContent = 'Вид';
+    }
   });
 }
 function updateFlight() {
@@ -2988,8 +3070,28 @@ function updateFlight() {
     }
   }
 }
+function closeDriveVisor() {
+  driveScan = drivePanel = undefined;
+  driveVisor.hide();
+}
+function closeToDriveBench() {
+  return !S.flight && yardView?.state.port === 'yard' && benchPosition &&
+    camera.position.distanceTo(benchPosition) <= 2.68;
+}
 function toggleView() {
-  if (S.flight) navScale = (navScale + 1) % 3;
+  if (S.flight) { navScale = (navScale + 1) % 3; return; }
+  if (!started || !$('#start').hidden || !closeToDriveBench()) return;
+  if (!driveScan) {
+    if (!hover?.near || !hover.data?.driveTarget) return;
+    driveScan = hover.mesh.userData.yardId || 'drive';
+    drivePanel = 'scheme';
+  } else if (drivePanel === 'scheme') {
+    drivePanel = 'diagnostics';
+  } else {
+    closeDriveVisor();
+  }
+  if (driveScan) driveVisor.update(yardView, driveScan, drivePanel);
+  updateYardItems();
 }
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
@@ -3139,6 +3241,11 @@ function aim() {
   }
   if (hover && hover.type === 'node' && (!h || h.mesh !== hover.mesh)) hover.mesh.material.emissive.set('#000000');
   hover = h;
+  if (coarse && !S.flight) {
+    const touchView = $('#tView');
+    touchView.hidden = !closeToDriveBench() || !(driveScan || hover?.near && hover.data?.driveTarget);
+    if (!touchView.hidden) touchView.textContent = 'Визор';
+  }
   if (h && h.type === 'node') h.mesh.material.emissive.set('#3B3020');
   renderHover();
 }
@@ -3231,7 +3338,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'KeyF' && !e.repeat) act();
   if (e.code === 'KeyQ') answerCall();
   if (e.code === 'KeyB') blockCall();
-  if (e.code === 'KeyV') toggleView();
+  if (e.code === 'KeyV' && !e.repeat) toggleView();
 });
 document.addEventListener('keyup', e => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -3322,6 +3429,7 @@ function step(dt) {
       }
       freightWasMoving = moving;
     }
+    if (driveScan && (!closeToDriveBench() || combat?.blackout)) closeDriveVisor();
     updateYardItems();
     updateCombat(dt);
   }
@@ -3568,7 +3676,9 @@ try {
   for (const item of yardView.state.items) if (item.plug === 'R' || item.plug === 'cargo' || item.at === 'market' || item.at === 'bench') buildYardItem(item);
   updateYardItems();
   const globe = new THREE.Mesh(new THREE.SphereGeometry(yardLayout.planet_radius, 96, 64),
-    new THREE.MeshLambertMaterial({color: '#405B6B', emissive: '#1A2834', fog: false}));
+    new THREE.MeshLambertMaterial({map: paintDayOnePlanet(THREE,document), color:'#b6c7cf',
+      emissive:'#233039', fog:false}));
+  globe.rotation.set(0.48,0.74,-1.06);
   globe.position.fromArray(yardLayout.planet);
   globe.frustumCulled = false;
   globe.visible = false;

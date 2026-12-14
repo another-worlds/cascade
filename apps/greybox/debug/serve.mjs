@@ -18,7 +18,11 @@ const assets = new Map([
 ]);
 
 // Older builds still work in the debugger. Serve help assets when present.
-for (const [name, type] of [['learning.mjs', 'text/javascript'], ['learning.css', 'text/css']]) {
+for (const [name, type] of [
+  ['learning.mjs', 'text/javascript'], ['learning.css', 'text/css'],
+  ['drive-workbench.mjs', 'text/javascript'], ['drive-workbench.css', 'text/css'],
+  ['day-one-route-art.mjs', 'text/javascript'],
+]) {
   const file = resolve(dist, name);
   try { await readFile(file); } catch (error) {
     if (error.code === 'ENOENT') continue;
