@@ -1,6 +1,7 @@
 # The module standard: why the first layer is simple (Стандарт модулей)
 
-Status: **draft**, 2026-12-14. This is a description of the world, not a rule
+Status: **frozen draft**, 2026-12-14. Frozen until the greybox needs names or
+texts for the world. This is a description of the world, not a rule
 of the game; the rules are DEPTH-1 to DEPTH-3 in
 [../rules/depth.md](../rules/depth.md). Source: the section «Лор: почему
 первый слой прост» of the Claude page «Cascade: демонстрация слоёв глубины»,

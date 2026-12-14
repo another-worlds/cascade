@@ -7,6 +7,7 @@ done stays, with its status line updated.
 | Brief | For | Status |
 | --- | --- | --- |
 | [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
+| [2026-12-14-codex-hangar-in-day1.md](2026-12-14-codex-hangar-in-day1.md) | Codex: the hangar of PR #4 as places in «Первый день» (Russian) | open, 2026-12-14 |
 
 ## How a brief is written
 

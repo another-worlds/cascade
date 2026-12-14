@@ -6,4 +6,4 @@ wins.
 
 | Document | What it is | Status |
 | --- | --- | --- |
-| [module-depth.md](module-depth.md) | Three layers of work on one power module in booth Б-12 of «Первый день» | draft, 2026-12-14 |
+| [module-depth.md](module-depth.md) | Three layers of work on one power module in booth Б-12 of «Первый день» | frozen until the Б-12 prototype, 2026-12-14 |

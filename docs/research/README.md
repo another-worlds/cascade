@@ -2,7 +2,8 @@
 
 Status: index. Reviews of industry practice with sources. Each file is a
 summary that is enough to cite in an ADR, with a link to the full Claude page.
-Explanation, not norm. Names: `YYYY-MM-DD-topic.md`.
+Explanation, not norm. Names: `YYYY-MM-DD-topic.md`. An archive: a review is
+not updated after it is written; new research gets a new file.
 
 | Document | What it answers | Full page |
 | --- | --- | --- |

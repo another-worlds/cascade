@@ -43,8 +43,8 @@ How the agents read documents (sources below):
    Russian names in brackets.
 3. **An index in each folder.** Every folder has a `README.md` that lists all
    its files with a status. `decisions/README.md` is the ADR index.
-4. **A status line under each title:** status (draft, accepted, retired,
-   superseded), date, and the source page if there is one. A superseded
+4. **A status line under each title:** status (draft, accepted, frozen,
+   retired, superseded), date, and the source page if there is one. A superseded
    document is not deleted; it points to the newer one (MADR).
 5. **Claude pages are outside.** The repository holds a summary that is enough
    to work from, with a link to the page. The page stays the full version.
@@ -70,6 +70,13 @@ The interface for a person is github.com itself: a folder shows its
 `README.md`, relative links click through, tables are short, and
 `docs/README.md` has a block «Как проверить» that says where to look to check
 a rule, a decision or the greybox criteria. No site generator for now.
+
+**Frozen** marks a document about an idea the greybox has not tested yet. It
+is not updated until the condition in its status line is met (Agile Modeling:
+document stable things, document late). The PR template stays a prompt; CI
+does not check the description, so the template costs an agent nothing when
+a section does not apply. Turn that check on again only if pull requests keep
+coming without «How to check it in the greybox».
 
 ## Options considered
 

@@ -1,8 +1,9 @@
 # DEPTH: depth (Глубина)
 
-Status: **draft**, 2026-12-14. The group is still discussed with Alex and the
-wording may change. Follow it as a strong recommendation, not yet as a hard
-rule, and flag a conflict instead of breaking it silently.
+Status: **frozen draft**, 2026-12-14. Frozen until the three layers of booth
+Б-12 are played in the greybox; then Alex settles the wording. Do not extend
+it before that. Follow it as a strong recommendation, not yet as a hard rule,
+and flag a conflict instead of breaking it silently.
 Index: [README.md](README.md). Examples: [examples/depth.md](examples/depth.md).
 Industry practice behind it:
 [research/2026-12-14-depth-in-layers.md](../research/2026-12-14-depth-in-layers.md).

@@ -1,24 +1,24 @@
-<!-- Fill every section. CI (job "docs") fails a pull request whose required
-sections are empty. Write for Alex: plain words first, detail after.
+<!-- Fill the sections that apply; write "none" where one does not. Write for
+Alex: plain words first, detail after.
 How we work: AGENTS.md. Rules: docs/rules/README.md. -->
 
 ## What the product request was
 
-<!-- Required. Alex's words, quoted, or a link to the brief in docs/tasks/. -->
+<!-- Alex's words, quoted, or a link to the brief in docs/tasks/. -->
 
 ## What changes
 
-<!-- Required. In plain words, for Alex: what changes for the player or the project. -->
+<!-- In plain words, for Alex: what changes for the player or the project. -->
 
 ## Rules and decisions
 
-<!-- Required. The rules (BODY-n, WORLD-n, DEPTH-n, EX-n) and ADRs this work
+<!-- The rules (BODY-n, WORLD-n, DEPTH-n, EX-n) and ADRs this work
 relies on, and how each was checked: a test, a check, a review. A change to
 what the player sees or does names its rules, or writes "none apply" and why. -->
 
 ## How to check it in the greybox
 
-<!-- Required. Where Alex opens it, what to do, what he should see. Or "not
+<!-- Where Alex opens it, what to do, what he should see. Or "not
 visible in the greybox" and why. -->
 
 ## Checks

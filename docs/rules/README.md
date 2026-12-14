@@ -34,7 +34,7 @@ requirements) and ГОСТ 1.5-2001; see
 | --- | --- | --- | --- |
 | BODY (тело) | The player reaches the world only through the body of their character | [body.md](body.md) | accepted |
 | WORLD (мир) | The world is one and does not stop | [world.md](world.md) | accepted |
-| DEPTH (глубина) | The depth of systems is open to everyone but unfolds in layers | [depth.md](depth.md) | draft |
+| DEPTH (глубина) | The depth of systems is open to everyone but unfolds in layers | [depth.md](depth.md) | frozen draft |
 
 | Rule | Name | One line |
 | --- | --- | --- |

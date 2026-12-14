@@ -20,15 +20,9 @@ https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o. The doc is the source of
 truth for the vision. This repository is the source of truth for the code and
 the status (`docs/checkpoints.md`).
 
-| Path | Contents |
-| --- | --- |
-| `crates/cascade-core` | The world core (Rust): catalog, nodes, collapse and expand, facts, passports |
-| `crates/cascade-schema` | Writes the JSON contracts into `schema/` |
-| `crates/cascade-web` | The core in WebAssembly, with a JSON API for the pages |
-| `schema/` | Generated JSON Schemas. Do not edit by hand |
-| `apps/sim2d` | The 2D pages on the core |
-| `apps/greybox` | The grey 3D in the browser on three.js; `day1.html` is the scene «Первый день» |
-| `docs/` | Every other document; the map is `docs/README.md` (see below) |
+Code is in `crates/` (the core in Rust), `apps/` (the pages;
+`apps/greybox/day1.html` is the scene «Первый день») and `schema/`
+(generated; never edit by hand).
 
 ## Where things are
 
@@ -40,12 +34,12 @@ and decisions bind every agent; Claude pages are only full versions.
 | What the game is; words | `docs/vision.md`, `docs/glossary.md` |
 | Game rules BODY, WORLD, DEPTH: read before you change what the player sees or does | `docs/rules/` |
 | Why the code is the way it is | `docs/decisions/` |
-| How a system works; the world and its history | `docs/design/`, `docs/lore/` |
-| What is done and next | `docs/checkpoints.md`, `docs/plans/` |
-| Research with sources | `docs/research/` |
 | Briefs, the brief format, handing work over | `docs/tasks/` |
+| Everything else (design, lore, plans, research) | `docs/README.md` |
 
-A new document gets a line in its folder's `README.md` (ADR 0019).
+A new document gets a line in its folder's `README.md` (ADR 0019). A document
+marked **frozen** is not extended until the condition in its status line is
+met.
 
 ## How we work
 
@@ -54,11 +48,13 @@ Alex sets the product request; agents decide how, inside rules and decisions.
 1. **Read** your brief, `docs/README.md`, and the rules and ADRs the task
    touches. Examples illustrate rules; they are never a spec.
 2. **Build** on one branch and run the checks below.
-3. **Open the pull request** with every section of the template filled: the
-   product request in Alex's words, the rules (BODY-n, WORLD-n, DEPTH-n, EX-n)
-   and ADRs relied on and how each was checked, and how Alex can check it in
+3. **Open the pull request** with the template filled ("none" where a
+   section does not apply): the product request in Alex's words, the rules
+   (BODY-n, WORLD-n, DEPTH-n, EX-n) and ADRs relied on and how each was checked, and how Alex can check it in
    the greybox. A change to what the player sees or does names its rules, or
-   says "none apply" and why. CI fails a pull request with an empty section.
+   says "none apply" and why. Write it so Alex can read it: what changes for
+   the player or the project, in plain words, then the checks you ran, the
+   hot spots you touched and the ADR if there is one.
 
 ## Who decides
 
@@ -161,13 +157,6 @@ When a task stops before it is merged, leave in its pull request the goal and
 limits, the state, the basis, the evidence and the next step, as
 `docs/tasks/README.md` describes. Briefs to agents follow the format there.
 
-## Pull requests
-
-Write the title and the description so that Alex can read them: what changes
-for the player or for the project, in plain words, then the checks you ran,
-the hot spots you touched, and the ADR if there is one. The template is
-`.github/pull_request_template.md`.
-
 ## Code Review Rules
 
 - Check the principles above, above all that the world stays in the core and
@@ -176,8 +165,3 @@ the hot spots you touched, and the ADR if there is one. The template is
 - Flag a loading screen, a teleport, a world pause, a camera outside the
   body or a separate world for one task with no exception number (EX-n).
 - Leave formatting and lint to CI.
-
-## Words
-
-`docs/glossary.md` maps the Russian words of the vision doc to the names in
-the code.

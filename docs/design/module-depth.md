@@ -1,7 +1,8 @@
 # Depth of a module: three layers in booth Б-12 (Слои глубины модуля)
 
-Status: **draft**, 2026-12-14; a minimal scheme for the greybox, the full
-system is left to game designers; every number is a placeholder. Full Russian
+Status: **frozen draft**, 2026-12-14; a minimal scheme for the greybox, the
+full system is left to game designers; every number is a placeholder. Frozen
+until a task builds the three layers in booth Б-12; do not extend it before. Full Russian
 text: the Claude page «Cascade: демонстрация слоёв глубины»,
 https://claude.ai/artifact/7EeUh1qVWGHCP4MGAgkLEA. Rules: DEPTH-1 to DEPTH-3
 ([../rules/depth.md](../rules/depth.md), draft). Lore:
