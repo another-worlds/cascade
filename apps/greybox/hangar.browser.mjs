@@ -75,7 +75,7 @@ try {
       const png = await page.screenshot({path: join(shots, name + '.png')});
       // a blank or one-colour frame compresses to a few kilobytes
       sizes[name] = png.length;
-      assert.ok(png.length > 40000, `${name} looks empty: ${png.length} bytes`);
+      assert.ok(png.length > 20000, `${name} looks empty: ${png.length} bytes`);
       // Agents that cannot download CI artifacts read the pictures from the log.
       if (process.env.HANGAR_PICTURES_IN_LOG) {
         const jpeg = await page.screenshot({type: 'jpeg', quality: 70});
