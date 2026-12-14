@@ -62,6 +62,7 @@ try {
       ['8-door-and-city', 9.0, 14.0, 0.0, 8.0, 160.0],
       ['9-exposed-frame-from-platform', 4.2, 9.6, 2.9, 3.4, 4.0],
     ];
+    const sizes = {};
     for (const [name, x, z, lx, ly, lz] of views) {
       await page.evaluate(([x, z, lx, ly, lz]) => {
         const h = window.__hangar;
@@ -70,8 +71,17 @@ try {
         h.aimAt(lx, ly, lz);
       }, [x, z, lx, ly, lz]);
       await page.waitForTimeout(400);
-      await page.screenshot({path: join(shots, name + '.png')});
+      const png = await page.screenshot({path: join(shots, name + '.png')});
+      // a blank or one-colour frame compresses to a few kilobytes
+      sizes[name] = png.length;
+      assert.ok(png.length > 40000, `${name} looks empty: ${png.length} bytes`);
+      // Agents that cannot download CI artifacts read the pictures from the log.
+      if (process.env.HANGAR_PICTURES_IN_LOG) {
+        const jpeg = await page.screenshot({type: 'jpeg', quality: 70});
+        console.log('PICTURE ' + name + ' ' + jpeg.toString('base64'));
+      }
     }
+    state.pictures = sizes;
   }
   console.log(JSON.stringify(state));
 } finally {

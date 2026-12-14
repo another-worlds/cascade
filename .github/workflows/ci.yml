@@ -83,6 +83,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/greybox-browser" --no-package-lock --no-audit --no-fund playwright-core@1.66.0
           node apps/greybox/learning.browser.mjs "$RUNNER_TEMP/day-one" "$RUNNER_TEMP/greybox-browser/node_modules/playwright-core/index.mjs" "$(command -v google-chrome || command -v chromium)"
       - name: Open Hangar T-3 in Chromium and keep pictures of it
+        env:
+          HANGAR_PICTURES_IN_LOG: 1
         run: node apps/greybox/hangar.browser.mjs "$RUNNER_TEMP/day-one" "$RUNNER_TEMP/greybox-browser/node_modules/playwright-core/index.mjs" "$(command -v google-chrome || command -v chromium)" "$RUNNER_TEMP/hangar-shots"
       - uses: actions/upload-artifact@v4
         if: always()
