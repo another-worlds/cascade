@@ -7,6 +7,7 @@
 //   node measure.mjs day1.html node_modules/three/build/three.module.js
 // DPR=2 counts at a 1920 × 1080 image, as on a 4K screen. CHECK=1 adds a walk and an aim check, to compare two versions of the page.
 // The numbers are what the page asks of the GPU, not frames per second: there is no GPU here.
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -157,10 +158,15 @@ runFrames(5);
 if (process.env.CASCADE_ROUTE) {
   fs.unlinkSync(tmp);
   const {runRoute} = await import('./route.mjs');
-  runRoute(G, () => {
-    const cpuMsPerFrame = runFrames(90);
-    return {...stats, cpuMsPerFrame: +cpuMsPerFrame.toFixed(2)};
+  const report = runRoute(G, {
+    assert,
+    combat: !!process.env.CASCADE_COMBAT,
+    measure: () => {
+      const cpuMsPerFrame = runFrames(90);
+      return {...stats, cpuMsPerFrame: +cpuMsPerFrame.toFixed(2)};
+    },
   });
+  console.log(JSON.stringify(report, null, 2));
   process.exit(0);
 }
 

@@ -1,20 +1,42 @@
 // One input-driven run through the actual page with the production WASM core.
-import assert from 'node:assert/strict';
+export const checkpoints = [
+  ['hab', 'А · Жилой хаб'],
+  ['workshop', 'А · Верстак Б‑12'],
+  ['hangar', 'А · Перед взлётом'],
+  ['station', 'А · Хаб станции ST‑400'],
+  ['civilian-return', 'А · После возвращения'],
+  ['outpost', 'Б · Перед боем у аванпоста'],
+  ['ambush', 'Б · Перед боем с перехватчиком'],
+  ['repair', 'Б · Ротор на верстаке'],
+  ['expedition-return', 'Б · После установки ротора'],
+];
 
 const distance = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
 const dt = 1 / 60;
 
-function audit(frame) {
+function audit(frame, assert) {
   assert.ok(distance(frame.eye, frame.head) < 0.00001, 'BODY-1: camera left the head');
   assert.ok(distance(frame.before, frame.head) <= frame.limit * dt + 0.001, 'WORLD-2: discontinuity');
   assert.equal(frame.page, frame.initialPage, 'WORLD-4: page changed');
   assert.equal(frame.shield, false, 'WORLD-1: a transition covered the view');
 }
 
-export function runRoute(g, measure) {
+export function runRoute(g, {
+  assert,
+  view = globalThis,
+  measure = () => ({}),
+  combat = false,
+  stop,
+  reached = () => {},
+}) {
+  const checkpoint = (id) => {
+    reached(id);
+    return stop === id ? {checkpoint: id} : null;
+  };
+  let stopped;
   assert.ok(g.yard, 'the game uses the compiled Rust core');
-  const url = location.href;
-  const dom = document;
+  const url = view.location.href;
+  const dom = view.document;
   const {yard, P} = g;
   const snapshot = () => JSON.parse(yard.view());
   const layout = JSON.parse(yard.layout());
@@ -24,11 +46,11 @@ export function runRoute(g, measure) {
   const close = (expected, actual, margin) => assert.ok(Math.abs(expected - actual) <= margin);
   const testFrame = {head: [0, 1, 0], eye: [0, 1, 0], before: [0, 1, 0], limit: 8,
     page: url, initialPage: url, shield: false};
-  audit(testFrame);
-  assert.throws(() => audit({...testFrame, eye: [10, 8, 0]}), /BODY-1/);
-  assert.throws(() => audit({...testFrame, before: [0, -30, 0]}), /WORLD-2/);
-  assert.throws(() => audit({...testFrame, page: 'workshop.html'}), /WORLD-4/);
-  assert.throws(() => audit({...testFrame, shield: true}), /WORLD-1/);
+  audit(testFrame, assert);
+  assert.throws(() => audit({...testFrame, eye: [10, 8, 0]}, assert), /BODY-1/);
+  assert.throws(() => audit({...testFrame, before: [0, -30, 0]}, assert), /WORLD-2/);
+  assert.throws(() => audit({...testFrame, page: 'workshop.html'}, assert), /WORLD-4/);
+  assert.throws(() => audit({...testFrame, shield: true}, assert), /WORLD-1/);
   const beforeRemote = yard.view();
   assert.throws(() => yard.take('"rotor"'), /доступен/);
   assert.throws(() => yard.command('"market"', '{"op":"buy_at_counter","item":"quiet"}'), /Подойдите/);
@@ -42,7 +64,7 @@ export function runRoute(g, measure) {
     const transit = oldFlight || g.voyage;
     audit({before, head: Array.from(yard.head()), eye: g.camera.position.toArray(),
       limit: transit ? 24500 : g.train.state === 'stop' ? 25 : 55,
-      page: location.href, initialPage: url, shield: !dom.querySelector('#start').hidden});
+      page: view.location.href, initialPage: url, shield: !dom.querySelector('#start').hidden}, assert);
     if (restrictFlight && transit) {
       const flightSpeed = Math.max(oldFlight?.speed || 0, g.voyage?.speed || 0);
       assert.ok(distance(before, Array.from(yard.head())) <= Math.max(0.01, flightSpeed) * dt + 0.005);
@@ -95,6 +117,7 @@ export function runRoute(g, measure) {
   }
 
   const clockStart = JSON.parse(yard.travel()).elapsed;
+  if ((stopped = checkpoint('hab'))) return stopped;
   const home = g.HOME;
   walk(home.x + 41.9, home.z - 6.9);
   walk(home.x + 41.9, home.z - 9.1);
@@ -130,6 +153,7 @@ export function runRoute(g, measure) {
   const [bx, by, bz] = device('bench');
   walk(26.5, -16.0);
   aimAt([bx, by - 0.17, bz], 'Верстак · Б-12');
+  if ((stopped = checkpoint('workshop'))) return stopped;
   const stock = snapshot().metrics.acceleration_mm_s2;
   const rotor = item('rotor');
   aimAt(rotor, 'Штатный Р-3');
@@ -180,12 +204,14 @@ export function runRoute(g, measure) {
   walk(26.6, -24.3);
   walk(x - 8.0, -24.3);
   walkToHelm(x, z);
+  if ((stopped = checkpoint('hangar'))) return stopped;
   fly(x, y, z, 'relay');
 
   const [sx, sy, sz] = layout.relay;
   walk(sx - 11.0, sz);
   walk(sx - 22.7, sz - 3);
   aimAt(device('market'), 'Рынок ST-400');
+  if ((stopped = checkpoint('station'))) return stopped;
   walk(sx - 22.7, sz + 3);
   const freight = device('freight');
   const light = snapshot().metrics.mass_g;
@@ -224,10 +250,8 @@ export function runRoute(g, measure) {
   assert.ok(JSON.parse(yard.travel()).elapsed > clockStart);
   assert.deepEqual(snapshot().total, initialStock);
   const civilianSeconds = g.S.clock;
-  if (!process.env.CASCADE_COMBAT) {
-    console.log(JSON.stringify({routeSeconds: civilianSeconds, stationFrame, mass: snapshot().total}, null, 2));
-    return;
-  }
+  if ((stopped = checkpoint('civilian-return'))) return stopped;
+  if (!combat) return {routeSeconds: civilianSeconds, stationFrame, mass: snapshot().total};
 
   const recovered = snapshot().metrics.acceleration_mm_s2;
   walk(26.3, -23.6);
@@ -252,6 +276,7 @@ export function runRoute(g, measure) {
   aimAt([ridgeHold[0], ridgeHold[1] - 0.15, ridgeHold[2]], 'Грузовой отсек', 'act');
   assert.deepEqual(snapshot().state.items.find(i => i.id === 'pack').at, {inside: 'suit'});
   walk(gx - 12.0, gz);
+  if ((stopped = checkpoint('outpost'))) return stopped;
   assert.throws(() => yard.take('"enemy_cargo"'), /доступен/);
   const sentryIntegrity = g.combat.integrity;
   g.face(gx - 15.0, gy + 2.0, gz + 12);
@@ -281,6 +306,7 @@ export function runRoute(g, measure) {
   walk(gx + 3.49, gz);
   aimAt([gx + 3.94, gy + 1.99, gz], 'Кресло пилота', 'act');
   until(() => g.combat && !g.combat.sentry, 135, 'interceptor', true);
+  if ((stopped = checkpoint('ambush'))) return stopped;
   assert.throws(() => yard.recover_rotor(), /перехватчик/);
   hitUntilDisabled();
   const spaceFrame = measure();
@@ -297,6 +323,7 @@ export function runRoute(g, measure) {
   walk(26.5, -16.0);
   aimAt([bx, by - 0.17, bz], 'Верстак · Б-12');
   walk(27.15, -16.1);
+  if ((stopped = checkpoint('repair'))) return stopped;
   aimAt(item('interceptor_rotor'), 'Ротор перехватчика Р-14', 'act');
   aimAt(item('salvage'), 'Рекуператор Р-11');
   aimAt([bx, by - 0.17, bz], 'Верстак · Б-12');
@@ -305,6 +332,7 @@ export function runRoute(g, measure) {
   assert.deepEqual(snapshot().state.items.find(i => i.id === 'interceptor_rotor').at, {inside: 'drive'});
   assert.notEqual(snapshot().metrics.acceleration_mm_s2, recovered);
   assert.deepEqual(snapshot().total, initialStock);
-  console.log(JSON.stringify({civilianSeconds, expeditionSeconds: g.S.clock - civilianSeconds,
-    stationFrame, spaceFrame, mass: snapshot().total}, null, 2));
+  if ((stopped = checkpoint('expedition-return'))) return stopped;
+  return {civilianSeconds, expeditionSeconds: g.S.clock - civilianSeconds,
+    stationFrame, spaceFrame, mass: snapshot().total};
 }
