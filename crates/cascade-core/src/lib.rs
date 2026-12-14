@@ -28,6 +28,7 @@ mod passport;
 pub mod path;
 mod rating;
 mod rng;
+pub mod service;
 mod split;
 mod stock;
 pub mod workshop;

@@ -1,0 +1,1692 @@
+//! Hangar T-3: servicing a ship and its modules by hand and with tools.
+//!
+//! The world of one maintenance hall. Every physical thing has one place at
+//! every step: a part sits in a slot of an assembly, in the hand, on the
+//! cart, on the bench, on the exploded-view stand, on a shelf, on the rack or
+//! in the scrap bin. Every change names its executor (BODY-2): the body with
+//! the tool in its hand, or the cart the body pushes. Every command carries
+//! the eye position and the world time at which it was made, so the core
+//! checks reach and so a journal of accepted commands replays exactly.
+//!
+//! Disassembly follows a graph of what holds what: a slot is reachable only
+//! when every slot that covers it is empty, and a part comes out only when
+//! every fastener of its slot is out. The parts that can come out right now
+//! are the visible layer (decision 5 in `docs/vision.md`: a module is opened
+//! at the bench, one layer at a time).
+//!
+//! All numbers are design placeholders for the greybox.
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Where the hall stands in the shared world: the frame of the scene
+/// «Первый день» (metres, y up), west of its hangar on the same floor level
+/// (`HG = -90`). The hall is not yet joined to that hangar by a walkable
+/// passage; the coordinates and the scale are already shared (WORLD-4).
+pub const ANCHOR: [f64; 3] = [-80.0, -90.0, -40.0];
+/// The hall: 56 × 40 m of floor, 14 m clear under the roof truss, a door of
+/// 34 × 12 m on the south side. A 3 m clearance around a ship of 28 × 15 m,
+/// as in US Air Force hangar criteria (see the research note).
+pub const HALL: [f64; 3] = [56.0, 14.0, 40.0];
+/// How far a hand reaches a working point from the eye, metres.
+pub const REACH: f64 = 2.6;
+/// How far the body is from the cart while it pushes it, metres.
+pub const PUSH: f64 = 2.2;
+/// The longest roll of the cart in one command, metres: the view reports the
+/// cart as it goes, so the core sees it move continuously (WORLD-2).
+pub const ROLL: f64 = 1.5;
+/// How close to a dock the cart must stand to hand things over, metres.
+pub const DOCKED: f64 = 0.6;
+/// The heaviest thing the body carries alone, grams.
+pub const HAND_G: i64 = 25_000;
+/// Below this voltage, millivolts, a capacitor bank is safe to touch.
+pub const SAFE_MV: i64 = 50_000;
+/// The DC bus of the ship, millivolts.
+pub const BUS_MV: i64 = 600_000;
+
+/// The tools on the shadow board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Tool {
+    /// Socket wrench, 8 mm.
+    Socket8,
+    /// Socket wrench, 10 mm.
+    Socket10,
+    /// Socket wrench, 13 mm.
+    Socket13,
+    /// Torx T20 driver.
+    TorxT20,
+    /// Tester: measures a part.
+    Tester,
+    /// Discharge probe with a bleed resistor.
+    Probe,
+}
+
+pub const TOOLS: [Tool; 6] = [
+    Tool::Socket8,
+    Tool::Socket10,
+    Tool::Socket13,
+    Tool::TorxT20,
+    Tool::Tester,
+    Tool::Probe,
+];
+
+impl Tool {
+    pub fn name(self) -> &'static str {
+        match self {
+            Tool::Socket8 => "Ключ 8",
+            Tool::Socket10 => "Ключ 10",
+            Tool::Socket13 => "Ключ 13",
+            Tool::TorxT20 => "Отвёртка T20",
+            Tool::Tester => "Тестер",
+            Tool::Probe => "Разрядный щуп",
+        }
+    }
+    /// What the head of a fastener for this tool is, for a refusal.
+    fn head(self) -> &'static str {
+        match self {
+            Tool::Socket8 => "головка 8 мм",
+            Tool::Socket10 => "головка 10 мм",
+            Tool::Socket13 => "головка 13 мм",
+            Tool::TorxT20 => "шлиц T20",
+            Tool::Tester | Tool::Probe => "не крепёж",
+        }
+    }
+}
+
+/// Where a tool is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolAt {
+    Board,
+    Belt,
+    Hand,
+}
+
+/// What kind of thing a part is. A slot accepts one kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Ship,
+    HatchPanel,
+    PowerModule,
+    Cover,
+    GateDriver,
+    Busbar,
+    PowerStage,
+    CapBank,
+    CurrentSensor,
+    ColdPlate,
+}
+
+/// A danger that sets the order of work.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Hazard {
+    None,
+    /// The slot is on the ship's live DC bus.
+    Bus,
+    /// The slot touches the module's capacitor bank.
+    Charge,
+}
+
+/// One slot of an assembly: what it takes, how it is held, what covers it.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SlotSpec {
+    pub key: &'static str,
+    pub name: &'static str,
+    pub fits: Kind,
+    pub fastener: Option<Tool>,
+    pub fasteners: u8,
+    /// Slots of the same assembly that cover this one.
+    pub under: &'static [u8],
+    /// Layer: 1 is the outside.
+    pub depth: u8,
+    pub hazard: Hazard,
+}
+
+#[allow(clippy::too_many_arguments)]
+const fn slot(
+    key: &'static str,
+    name: &'static str,
+    fits: Kind,
+    fastener: Option<Tool>,
+    fasteners: u8,
+    under: &'static [u8],
+    depth: u8,
+    hazard: Hazard,
+) -> SlotSpec {
+    SlotSpec {
+        key,
+        name,
+        fits,
+        fastener,
+        fasteners,
+        under,
+        depth,
+        hazard,
+    }
+}
+
+use Kind::*;
+use Tool::*;
+
+pub const SHIP_SLOTS: [SlotSpec; 2] = [
+    slot(
+        "hatch",
+        "Сервисный люк",
+        HatchPanel,
+        Some(Socket8),
+        6,
+        &[],
+        1,
+        Hazard::None,
+    ),
+    slot(
+        "bay",
+        "Отсек силового модуля",
+        PowerModule,
+        Some(Socket13),
+        4,
+        &[0],
+        2,
+        Hazard::Bus,
+    ),
+];
+pub const SHIP_BAY: u8 = 1;
+pub const SHIP_HATCH: u8 = 0;
+
+pub const MODULE_SLOTS: [SlotSpec; 9] = [
+    slot(
+        "cover",
+        "Крышка",
+        Cover,
+        Some(TorxT20),
+        8,
+        &[],
+        1,
+        Hazard::None,
+    ),
+    slot(
+        "driver",
+        "Плата драйверов",
+        GateDriver,
+        None,
+        0,
+        &[0],
+        2,
+        Hazard::None,
+    ),
+    slot(
+        "busbar",
+        "Шина постоянного тока",
+        Busbar,
+        Some(Socket10),
+        4,
+        &[0],
+        2,
+        Hazard::Charge,
+    ),
+    slot(
+        "stage_a",
+        "Силовой ключ A",
+        PowerStage,
+        Some(TorxT20),
+        2,
+        &[1, 2],
+        3,
+        Hazard::None,
+    ),
+    slot(
+        "stage_b",
+        "Силовой ключ B",
+        PowerStage,
+        Some(TorxT20),
+        2,
+        &[1, 2],
+        3,
+        Hazard::None,
+    ),
+    slot(
+        "stage_c",
+        "Силовой ключ C",
+        PowerStage,
+        Some(TorxT20),
+        2,
+        &[1, 2],
+        3,
+        Hazard::None,
+    ),
+    slot(
+        "caps",
+        "Конденсаторная батарея",
+        CapBank,
+        Some(Socket13),
+        2,
+        &[2],
+        3,
+        Hazard::None,
+    ),
+    slot(
+        "sensor",
+        "Датчик тока",
+        CurrentSensor,
+        Some(TorxT20),
+        1,
+        &[2],
+        3,
+        Hazard::None,
+    ),
+    slot(
+        "plate",
+        "Плита охлаждения",
+        ColdPlate,
+        Some(Socket10),
+        4,
+        &[3, 4, 5, 6],
+        4,
+        Hazard::None,
+    ),
+];
+
+impl Kind {
+    pub fn slots(self) -> &'static [SlotSpec] {
+        match self {
+            Ship => &SHIP_SLOTS,
+            PowerModule => &MODULE_SLOTS,
+            _ => &[],
+        }
+    }
+    /// Own mass without what is installed in it, grams.
+    pub fn own_g(self) -> i64 {
+        match self {
+            Ship => 41_000_000,
+            HatchPanel => 9_400,
+            PowerModule => 18_000,
+            Cover => 3_200,
+            GateDriver => 400,
+            Busbar => 2_600,
+            PowerStage => 1_100,
+            CapBank => 6_500,
+            CurrentSensor => 300,
+            ColdPlate => 9_000,
+        }
+    }
+    /// The row on the exploded-view stand: the layer this kind comes from.
+    pub fn depth(self) -> u8 {
+        for s in MODULE_SLOTS.iter().chain(SHIP_SLOTS.iter()) {
+            if s.fits == self {
+                return s.depth;
+            }
+        }
+        0
+    }
+}
+
+pub type PartId = u16;
+
+/// Where a part is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "at", rename_all = "snake_case")]
+pub enum Place {
+    /// Installed in slot `slot` of assembly `asm`.
+    Slot {
+        asm: PartId,
+        slot: u8,
+    },
+    Hand,
+    Cart,
+    Bench,
+    /// On the exploded-view stand by the bench, in the row of its layer.
+    Stand,
+    /// Spare parts shelf.
+    Shelf,
+    /// Module rack.
+    Rack,
+    /// Scrap bin by the bench.
+    Bin,
+    /// On the hall floor: the ship stands here.
+    Floor,
+}
+
+/// The fixed working points of the hall. Positions are in the hall frame:
+/// metres from the centre of the floor, y up, the ship's nose to +z.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Site {
+    /// The service hatch on the starboard pod of the ship.
+    Hatch,
+    Bench,
+    Stand,
+    Shelf,
+    Rack,
+    Board,
+    /// The breaker panel inside the ship, by the engineering bay.
+    Breaker,
+    /// The status screen in the cockpit.
+    Cockpit,
+    Bin,
+}
+
+pub const SITES: [Site; 9] = [
+    Site::Hatch,
+    Site::Bench,
+    Site::Stand,
+    Site::Shelf,
+    Site::Rack,
+    Site::Board,
+    Site::Breaker,
+    Site::Cockpit,
+    Site::Bin,
+];
+
+impl Site {
+    pub fn local(self) -> [f64; 3] {
+        match self {
+            Site::Hatch => [-4.05, 1.45, 1.0],
+            Site::Bench => [-17.0, 1.0, -8.0],
+            Site::Stand => [-18.9, 1.4, -7.9],
+            Site::Shelf => [-19.6, 1.3, -4.2],
+            Site::Rack => [-19.4, 0.9, 0.6],
+            Site::Board => [-21.0, 1.5, -8.0],
+            Site::Breaker => [-1.95, 3.35, 1.2],
+            Site::Cockpit => [0.0, 3.4, 10.2],
+            Site::Bin => [-15.3, 0.6, -7.1],
+        }
+    }
+}
+
+/// Where the cart can stand and hand a heavy thing over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Dock {
+    /// Beside the service hatch of the ship.
+    Bay,
+    /// Against the bench.
+    Bench,
+    /// In front of the module rack.
+    Rack,
+}
+
+pub const DOCKS: [Dock; 3] = [Dock::Bay, Dock::Bench, Dock::Rack];
+
+impl Dock {
+    pub fn local(self) -> [f64; 3] {
+        match self {
+            Dock::Bay => [-5.0, 0.0, 1.0],
+            Dock::Bench => [-17.0, 0.0, -6.6],
+            Dock::Rack => [-17.8, 0.0, 0.6],
+        }
+    }
+    /// The site the cart hands over to at this dock.
+    pub fn site(self) -> Site {
+        match self {
+            Dock::Bay => Site::Hatch,
+            Dock::Bench => Site::Bench,
+            Dock::Rack => Site::Rack,
+        }
+    }
+}
+
+/// One physical part.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Part {
+    pub id: PartId,
+    pub kind: Kind,
+    pub name: String,
+    pub place: Place,
+    /// Fastener state of each slot, if the part is an assembly: true is
+    /// tight. Fasteners that are out lie in the magnetic tray.
+    pub tight: Vec<Vec<bool>>,
+    #[serde(skip)]
+    pub damaged: bool,
+    /// The tester has read this part.
+    pub measured: bool,
+    /// Voltage of the capacitor bank, millivolts (modules only).
+    pub charge_mv: i64,
+    /// Passed the bench test since its last change (modules only).
+    pub certified: bool,
+}
+
+/// Something in the hand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "what", rename_all = "snake_case")]
+pub enum Held {
+    Tool { tool: Tool },
+    Part { part: PartId },
+}
+
+/// What the body does. Each act names its executor by what it needs: the
+/// hand with a tool, the free hand, or the cart.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Act {
+    /// Take a tool off the shadow board into the hand.
+    TakeTool { tool: Tool },
+    /// Hang the tool in the hand back in its outline on the board.
+    ReturnTool,
+    /// Put the tool in the hand on the belt.
+    Holster,
+    /// Take a tool from the belt into the hand.
+    Draw { tool: Tool },
+    /// Turn fastener `n` of a slot with the tool in the hand: out if tight,
+    /// in if out.
+    Turn { asm: PartId, slot: u8, n: u8 },
+    /// Take a part into the free hand.
+    Pick { part: PartId },
+    /// Put the part in the hand somewhere.
+    Put { to: Place },
+    /// Move a heavy part between the cart and the place at its dock.
+    Haul { part: PartId, to: Place },
+    /// Roll the cart, pushing it by its handle, to a point of the floor.
+    Roll { x: f64, z: f64 },
+    /// Switch the ship's DC bus at the breaker panel.
+    Breaker { on: bool },
+    /// Bleed a module's capacitor bank with the probe.
+    Discharge { part: PartId },
+    /// Read a part with the tester.
+    Measure { part: PartId },
+    /// Run the bench test on the module on the bench.
+    BenchTest,
+    /// Run the readiness check of the ship.
+    ShipCheck,
+}
+
+/// One accepted command: when, from where, what.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Command {
+    /// World time, milliseconds since the shift began.
+    pub at_ms: u64,
+    /// The eye of the body, in the hall frame.
+    pub eye: [f64; 3],
+    pub act: Act,
+}
+
+/// The state of the hall.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct Hall {
+    pub parts: Vec<Part>,
+    pub tools: Vec<(Tool, ToolAt)>,
+    pub hand: Option<Held>,
+    /// The cart on the floor, x and z in the hall frame.
+    pub cart: [f64; 2],
+    pub bus_on: bool,
+    pub ship_ready: bool,
+    pub time_ms: u64,
+    /// What the body last learned: a reading, a result or why it could not.
+    pub log: Vec<String>,
+    #[serde(skip)]
+    journal: Vec<Command>,
+}
+
+pub type Result<T> = std::result::Result<T, String>;
+
+/// The id of the ship, the module in it, the spare module and the spare
+/// power stage at the start of the shift.
+pub const SHIP: PartId = 0;
+
+impl Default for Hall {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Hall {
+    /// The start of the shift: ship «Кайра» in the hall, its power module
+    /// No. 17 dead (one power stage burnt), a spare module No. 31 on the
+    /// rack, a spare power stage on the shelf, the tools on the board.
+    pub fn new() -> Self {
+        let mut hall = Hall {
+            parts: vec![],
+            tools: TOOLS.iter().map(|&t| (t, ToolAt::Board)).collect(),
+            hand: None,
+            cart: [Dock::Rack.local()[0], Dock::Rack.local()[2]],
+            bus_on: true,
+            ship_ready: false,
+            time_ms: 0,
+            log: vec![],
+            journal: vec![],
+        };
+        let ship = hall.add(Ship, "Корабль «Кайра»", Place::Floor);
+        let hatch = hall.add(HatchPanel, "Панель сервисного люка", Place::Rack);
+        hall.install(ship, SHIP_HATCH, hatch);
+        let m17 = hall.module("Силовой модуль СМ-4 №17", Place::Rack);
+        hall.install(ship, SHIP_BAY, m17);
+        hall.parts[m17 as usize].charge_mv = BUS_MV;
+        let stage_b = hall.occupant(m17, 4).expect("stage B");
+        hall.parts[stage_b as usize].damaged = true;
+        hall.module("Силовой модуль СМ-4 №31", Place::Rack);
+        hall.add(PowerStage, "Силовой ключ, запасной", Place::Shelf);
+        hall.say("Наряд: «Кайра» не готова — нет выхода силового модуля.");
+        hall
+    }
+
+    fn add(&mut self, kind: Kind, name: &str, place: Place) -> PartId {
+        let id = self.parts.len() as PartId;
+        let tight = kind
+            .slots()
+            .iter()
+            .map(|s| vec![false; s.fasteners as usize])
+            .collect();
+        self.parts.push(Part {
+            id,
+            kind,
+            name: name.to_string(),
+            place,
+            tight,
+            damaged: false,
+            measured: false,
+            charge_mv: 0,
+            certified: false,
+        });
+        id
+    }
+
+    fn install(&mut self, asm: PartId, slot: u8, part: PartId) {
+        self.parts[part as usize].place = Place::Slot { asm, slot };
+        for t in &mut self.parts[asm as usize].tight[slot as usize] {
+            *t = true;
+        }
+    }
+
+    fn module(&mut self, name: &str, place: Place) -> PartId {
+        let m = self.add(PowerModule, name, place);
+        for (i, s) in MODULE_SLOTS.iter().enumerate() {
+            let short = name.rsplit(' ').next().unwrap_or("");
+            let p = self.add(s.fits, &format!("{} ({short})", s.name), Place::Rack);
+            self.install(m, i as u8, p);
+        }
+        m
+    }
+
+    pub fn journal(&self) -> &[Command] {
+        &self.journal
+    }
+
+    pub fn replay(commands: &[Command]) -> Result<Self> {
+        let mut hall = Self::new();
+        for (i, c) in commands.iter().enumerate() {
+            hall.apply(*c)
+                .map_err(|e| format!("команда {i} не повторилась: {e}"))?;
+        }
+        Ok(hall)
+    }
+
+    fn say(&mut self, line: impl Into<String>) {
+        self.log.push(line.into());
+        if self.log.len() > 12 {
+            self.log.remove(0);
+        }
+    }
+
+    pub fn part(&self, id: PartId) -> Result<&Part> {
+        self.parts
+            .get(id as usize)
+            .ok_or_else(|| format!("нет детали {id}"))
+    }
+
+    /// The part in a slot.
+    pub fn occupant(&self, asm: PartId, slot: u8) -> Option<PartId> {
+        self.parts
+            .iter()
+            .find(|p| p.place == Place::Slot { asm, slot })
+            .map(|p| p.id)
+    }
+
+    /// Mass with everything installed in it, grams.
+    pub fn mass_g(&self, id: PartId) -> i64 {
+        let own = self.parts[id as usize].kind.own_g();
+        own + self
+            .parts
+            .iter()
+            .filter(|p| matches!(p.place, Place::Slot { asm, .. } if asm == id))
+            .map(|p| self.mass_g(p.id))
+            .sum::<i64>()
+    }
+
+    /// Mass of every part in the hall, grams. It never changes.
+    pub fn total_g(&self) -> i64 {
+        self.parts.iter().map(|p| p.kind.own_g()).sum()
+    }
+
+    /// The outermost assembly that holds this part (itself if loose).
+    pub fn root(&self, id: PartId) -> PartId {
+        match self.parts[id as usize].place {
+            Place::Slot { asm, .. } => self.root(asm),
+            _ => id,
+        }
+    }
+
+    /// The working point where a part is reached, in the hall frame.
+    pub fn site_of(&self, id: PartId) -> [f64; 3] {
+        let root = self.root(id);
+        let p = &self.parts[root as usize];
+        if p.kind == Ship {
+            return Site::Hatch.local();
+        }
+        self.place_point(p.place)
+    }
+
+    fn place_point(&self, place: Place) -> [f64; 3] {
+        match place {
+            Place::Slot { asm, .. } => self.site_of(asm),
+            Place::Hand => [f64::NAN; 3],
+            Place::Cart => self.cart_point(),
+            Place::Bench => Site::Bench.local(),
+            Place::Stand => Site::Stand.local(),
+            Place::Shelf => Site::Shelf.local(),
+            Place::Rack => Site::Rack.local(),
+            Place::Bin => Site::Bin.local(),
+            Place::Floor => Site::Hatch.local(),
+        }
+    }
+
+    /// Is a slot covered by another part?
+    pub fn covered(&self, asm: PartId, slot: u8) -> Option<String> {
+        let spec = &self.parts[asm as usize].kind.slots()[slot as usize];
+        spec.under.iter().find_map(|&u| {
+            self.occupant(asm, u)
+                .map(|p| format!("сначала снимите: {}", self.parts[p as usize].name))
+        })
+    }
+
+    /// The parts that can come out right now: every fastener out, nothing on
+    /// top. These are the visible layer.
+    pub fn free(&self, id: PartId) -> bool {
+        match self.parts[id as usize].place {
+            Place::Slot { asm, slot } => {
+                self.covered(asm, slot).is_none()
+                    && self.parts[asm as usize].tight[slot as usize]
+                        .iter()
+                        .all(|t| !t)
+            }
+            _ => true,
+        }
+    }
+
+    fn holding_tool(&self) -> Option<Tool> {
+        match self.hand {
+            Some(Held::Tool { tool }) => Some(tool),
+            _ => None,
+        }
+    }
+
+    fn reach(eye: [f64; 3], point: [f64; 3], limit: f64, what: &str) -> Result<()> {
+        let d = ((eye[0] - point[0]).powi(2)
+            + (eye[1] - point[1]).powi(2)
+            + (eye[2] - point[2]).powi(2))
+        .sqrt();
+        if d.is_finite() && d <= limit {
+            Ok(())
+        } else {
+            Err(format!("не дотянуться: {what}"))
+        }
+    }
+
+    fn reach_part(&self, eye: [f64; 3], id: PartId) -> Result<()> {
+        if self.parts[id as usize].place == Place::Hand {
+            return Ok(());
+        }
+        Self::reach(eye, self.site_of(id), REACH, &self.parts[id as usize].name)
+    }
+
+    /// The slot is on the ship's live bus.
+    fn live(&self, asm: PartId, slot: u8) -> bool {
+        let spec = &self.parts[asm as usize].kind.slots()[slot as usize];
+        spec.hazard == Hazard::Bus && self.bus_on
+    }
+
+    /// Is a module wired to the live bus?
+    fn on_live_bus(&self, module: PartId) -> bool {
+        self.parts[module as usize].place
+            == (Place::Slot {
+                asm: SHIP,
+                slot: SHIP_BAY,
+            })
+            && self.bus_on
+            && self.parts[SHIP as usize].tight[SHIP_BAY as usize]
+                .iter()
+                .all(|t| *t)
+    }
+
+    /// Move the world clock on. Capacitor banks on the live bus stay
+    /// charged; the others bleed through their resistors (half-life about
+    /// 40 s). The world never pauses (WORLD-3).
+    pub fn advance(&mut self, to_ms: u64) {
+        while self.time_ms + 100 <= to_ms {
+            self.time_ms += 100;
+            for i in 0..self.parts.len() {
+                if self.parts[i].kind != PowerModule {
+                    continue;
+                }
+                if self.on_live_bus(i as PartId) {
+                    self.parts[i].charge_mv = BUS_MV;
+                } else {
+                    let v = self.parts[i].charge_mv;
+                    self.parts[i].charge_mv = v - (v * 173 / 100_000).max(1).min(v);
+                }
+            }
+        }
+    }
+
+    /// Check a command without changing the hall.
+    pub fn check(&self, command: Command) -> Result<()> {
+        let mut copy = self.clone();
+        copy.journal.clear();
+        copy.apply(command)
+    }
+
+    /// Apply a command. A refused command changes nothing but the clock and
+    /// the log line that says why.
+    pub fn apply(&mut self, command: Command) -> Result<()> {
+        if command.at_ms < self.time_ms {
+            return Err("время команды раньше времени мира".into());
+        }
+        if command.eye.iter().any(|v| !v.is_finite()) {
+            return Err("нет положения глаз".into());
+        }
+        self.advance(command.at_ms);
+        let before = self.clone();
+        match self.act(command.eye, command.act) {
+            Ok(()) => {
+                self.journal.push(command);
+                Ok(())
+            }
+            Err(e) => {
+                let log = before.log.clone();
+                *self = before;
+                self.log = log;
+                Err(e)
+            }
+        }
+    }
+
+    fn touch_ship(&mut self, id: PartId) {
+        if self.root(id) == SHIP {
+            self.ship_ready = false;
+        }
+        let root = self.root(id);
+        if self.parts[root as usize].kind == PowerModule {
+            self.parts[root as usize].certified = false;
+        }
+        if self.parts[id as usize].kind == PowerModule {
+            self.parts[id as usize].certified = false;
+        }
+    }
+
+    fn act(&mut self, eye: [f64; 3], act: Act) -> Result<()> {
+        match act {
+            Act::TakeTool { tool } => {
+                Self::reach(eye, Site::Board.local(), REACH, "щит инструмента")?;
+                self.hand_free()?;
+                self.tool_at(tool, ToolAt::Board)?;
+                self.set_tool(tool, ToolAt::Hand);
+                self.hand = Some(Held::Tool { tool });
+            }
+            Act::ReturnTool => {
+                Self::reach(eye, Site::Board.local(), REACH, "щит инструмента")?;
+                let tool = self.holding_tool().ok_or("в руке нет инструмента")?;
+                self.set_tool(tool, ToolAt::Board);
+                self.hand = None;
+            }
+            Act::Holster => {
+                let tool = self.holding_tool().ok_or("в руке нет инструмента")?;
+                let worn = self.tools.iter().filter(|t| t.1 == ToolAt::Belt).count();
+                if worn >= 4 {
+                    return Err("на поясе нет места: четыре инструмента".into());
+                }
+                self.set_tool(tool, ToolAt::Belt);
+                self.hand = None;
+            }
+            Act::Draw { tool } => {
+                self.hand_free()?;
+                self.tool_at(tool, ToolAt::Belt)?;
+                self.set_tool(tool, ToolAt::Hand);
+                self.hand = Some(Held::Tool { tool });
+            }
+            Act::Turn { asm, slot, n } => self.turn(eye, asm, slot, n)?,
+            Act::Pick { part } => {
+                self.hand_free()?;
+                self.part(part)?;
+                self.reach_part(eye, part)?;
+                if self.mass_g(part) > HAND_G {
+                    return Err(format!(
+                        "{}: {} кг, одному не поднять — нужна тележка",
+                        self.parts[part as usize].name,
+                        self.mass_g(part) / 1000
+                    ));
+                }
+                self.take_out(part)?;
+                self.touch_ship(part);
+                self.parts[part as usize].place = Place::Hand;
+                self.hand = Some(Held::Part { part });
+            }
+            Act::Put { to } => {
+                let part = match self.hand {
+                    Some(Held::Part { part }) => part,
+                    _ => return Err("в руке нет детали".into()),
+                };
+                match to {
+                    Place::Hand | Place::Floor => return Err("туда не положить".into()),
+                    Place::Cart => Self::reach(eye, self.cart_point(), REACH, "тележка")?,
+                    Place::Slot { .. } => {}
+                    other => Self::reach(eye, self.place_point(other), REACH, "место")?,
+                }
+                if to == Place::Stand && self.parts[part as usize].kind.depth() == 0 {
+                    return Err("на стенд вешают детали модуля".into());
+                }
+                self.put_in(part, to, eye)?;
+                self.hand = None;
+                self.touch_ship(part);
+            }
+            Act::Haul { part, to } => self.haul(eye, part, to)?,
+            Act::Roll { x, z } => {
+                if !x.is_finite() || !z.is_finite() {
+                    return Err("нет точки".into());
+                }
+                let step = ((x - self.cart[0]).powi(2) + (z - self.cart[1]).powi(2)).sqrt();
+                if step > ROLL {
+                    return Err("тележка не прыгает: катите её".into());
+                }
+                let half = [HALL[0] / 2.0 - 0.5, HALL[2] / 2.0 - 0.5];
+                if x.abs() > half[0] || z.abs() > half[1] {
+                    return Err("дальше стена ангара".into());
+                }
+                Self::reach(eye, [x, eye[1], z], PUSH, "ручка тележки")?;
+                Self::reach(
+                    eye,
+                    [self.cart[0], eye[1], self.cart[1]],
+                    PUSH + ROLL,
+                    "ручка тележки",
+                )?;
+                self.cart = [x, z];
+            }
+            Act::Breaker { on } => {
+                Self::reach(eye, Site::Breaker.local(), REACH, "щиток питания")?;
+                self.bus_on = on;
+                self.ship_ready = false;
+                self.say(if on {
+                    "Шина постоянного тока включена: 600 В."
+                } else {
+                    "Шина отключена. Конденсаторы модуля разряжаются сами."
+                });
+            }
+            Act::Discharge { part } => {
+                if self.holding_tool() != Some(Probe) {
+                    return Err("нужен разрядный щуп в руке".into());
+                }
+                let p = self.part(part)?;
+                if p.kind != PowerModule {
+                    return Err("щуп ставят на клеммы шины модуля".into());
+                }
+                self.reach_part(eye, part)?;
+                if self.on_live_bus(part) {
+                    return Err("модуль на живой шине — сначала отключите щиток".into());
+                }
+                if self.occupant(part, 0).is_some() {
+                    return Err("клеммы шины под крышкой — снимите крышку".into());
+                }
+                let v = self.parts[part as usize].charge_mv;
+                self.parts[part as usize].charge_mv = 0;
+                self.say(format!(
+                    "Щуп: {} В → 0 В. Конденсаторы разряжены.",
+                    v / 1000
+                ));
+            }
+            Act::Measure { part } => {
+                if self.holding_tool() != Some(Tester) {
+                    return Err("нужен тестер в руке".into());
+                }
+                self.part(part)?;
+                self.reach_part(eye, part)?;
+                if let Place::Slot { asm, slot } = self.parts[part as usize].place
+                    && let Some(why) = self.covered(asm, slot)
+                {
+                    return Err(format!("щупы не достают: {why}"));
+                }
+                let root = self.root(part);
+                if self.parts[root as usize].kind == Ship && self.bus_on && part != SHIP {
+                    let m = self.module_in_ship();
+                    if m == Some(part) {
+                        // A module is read in place through its service port.
+                    } else {
+                        return Err("цепь под напряжением — отключите щиток".into());
+                    }
+                }
+                let line = self.reading(part);
+                self.parts[part as usize].measured = true;
+                self.say(line);
+            }
+            Act::BenchTest => {
+                Self::reach(eye, Site::Bench.local(), REACH, "верстак")?;
+                let m = self
+                    .parts
+                    .iter()
+                    .find(|p| p.kind == PowerModule && p.place == Place::Bench)
+                    .map(|p| p.id)
+                    .ok_or("на верстаке нет модуля")?;
+                let problems = self.module_problems(m);
+                if problems.is_empty() {
+                    self.parts[m as usize].certified = true;
+                    self.say(format!(
+                        "Стенд верстака: {} — выход 100 %, годен.",
+                        self.parts[m as usize].name
+                    ));
+                } else {
+                    self.say(format!(
+                        "Стенд верстака: не годен — {}",
+                        problems.join("; ")
+                    ));
+                }
+            }
+            Act::ShipCheck => {
+                let near = Self::reach(eye, Site::Breaker.local(), REACH, "")
+                    .or_else(|_| Self::reach(eye, Site::Cockpit.local(), REACH, ""));
+                near.map_err(|_| "проверку запускают со щитка или из кабины".to_string())?;
+                let problems = self.ship_problems();
+                if problems.is_empty() {
+                    self.ship_ready = true;
+                    self.say("«Кайра»: все линии в норме. Готова к вылету.");
+                } else {
+                    self.ship_ready = false;
+                    self.say(format!("«Кайра» не готова: {}", problems.join("; ")));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn hand_free(&self) -> Result<()> {
+        match self.hand {
+            None => Ok(()),
+            Some(Held::Tool { tool }) => Err(format!(
+                "рука занята: {} — повесьте на пояс или на щит",
+                tool.name()
+            )),
+            Some(Held::Part { part }) => {
+                Err(format!("рука занята: {}", self.parts[part as usize].name))
+            }
+        }
+    }
+
+    fn tool_at(&self, tool: Tool, at: ToolAt) -> Result<()> {
+        let now = self.tools.iter().find(|t| t.0 == tool).map(|t| t.1);
+        if now == Some(at) {
+            Ok(())
+        } else {
+            Err(format!(
+                "{} не {}",
+                tool.name(),
+                match at {
+                    ToolAt::Board => "на щите",
+                    ToolAt::Belt => "на поясе",
+                    ToolAt::Hand => "в руке",
+                }
+            ))
+        }
+    }
+
+    fn set_tool(&mut self, tool: Tool, at: ToolAt) {
+        for t in &mut self.tools {
+            if t.0 == tool {
+                t.1 = at;
+            }
+        }
+    }
+
+    /// The cart as a point at the height of its table.
+    pub fn cart_point(&self) -> [f64; 3] {
+        [self.cart[0], 1.0, self.cart[1]]
+    }
+
+    /// The dock the cart stands at, if any.
+    pub fn dock(&self) -> Option<Dock> {
+        DOCKS.into_iter().find(|d| {
+            let p = d.local();
+            ((p[0] - self.cart[0]).powi(2) + (p[2] - self.cart[1]).powi(2)).sqrt() <= DOCKED
+        })
+    }
+
+    fn module_in_ship(&self) -> Option<PartId> {
+        self.occupant(SHIP, SHIP_BAY)
+    }
+
+    fn turn(&mut self, eye: [f64; 3], asm: PartId, slot: u8, n: u8) -> Result<()> {
+        let tool = self.holding_tool().ok_or("нужен инструмент в руке")?;
+        let a = self.part(asm)?;
+        let spec = a
+            .kind
+            .slots()
+            .get(slot as usize)
+            .ok_or("у детали нет такого места")?;
+        if n >= spec.fasteners {
+            return Err("нет такого крепежа".into());
+        }
+        let need = spec.fastener.ok_or("тут нет винтов — защёлки")?;
+        if tool != need {
+            return Err(format!("{} не садится: тут {}", tool.name(), need.head()));
+        }
+        self.reach_part(eye, asm)?;
+        if a.kind == PowerModule && a.place != Place::Bench {
+            return Err("модуль вскрывают только на верстаке".into());
+        }
+        if self.occupant(asm, slot).is_none() {
+            return Err(format!("в месте «{}» пусто", spec.name));
+        }
+        if let Some(why) = self.covered(asm, slot) {
+            return Err(why);
+        }
+        if self.live(asm, slot) {
+            return Err("удар током: шина под напряжением — отключите щиток в корабле".into());
+        }
+        if spec.hazard == Hazard::Charge && self.parts[asm as usize].charge_mv > SAFE_MV {
+            return Err(format!(
+                "на шине {} В — разрядите щупом или подождите",
+                self.parts[asm as usize].charge_mv / 1000
+            ));
+        }
+        let t = &mut self.parts[asm as usize].tight[slot as usize][n as usize];
+        *t = !*t;
+        self.touch_ship(asm);
+        Ok(())
+    }
+
+    /// Check that a part can leave its place and free its slot.
+    fn take_out(&mut self, part: PartId) -> Result<()> {
+        if let Place::Slot { asm, slot } = self.parts[part as usize].place {
+            if let Some(why) = self.covered(asm, slot) {
+                return Err(why);
+            }
+            if self.parts[asm as usize].tight[slot as usize]
+                .iter()
+                .any(|t| *t)
+            {
+                let left = self.parts[asm as usize].tight[slot as usize]
+                    .iter()
+                    .filter(|t| **t)
+                    .count();
+                return Err(format!("держит крепёж: ещё {left}"));
+            }
+            if self.live(asm, slot) {
+                return Err("удар током: шина под напряжением — отключите щиток в корабле".into());
+            }
+            let root = self.root(asm);
+            if self.parts[asm as usize].kind == PowerModule
+                && self.parts[root as usize].place != Place::Bench
+            {
+                return Err("модуль вскрывают только на верстаке".into());
+            }
+        }
+        if self.parts[part as usize].kind == Ship {
+            return Err("корабль не поднять".into());
+        }
+        Ok(())
+    }
+
+    fn put_in(&mut self, part: PartId, to: Place, eye: [f64; 3]) -> Result<()> {
+        if let Place::Slot { asm, slot } = to {
+            let a = self.part(asm)?;
+            let spec = a
+                .kind
+                .slots()
+                .get(slot as usize)
+                .ok_or("у детали нет такого места")?;
+            if spec.fits != self.parts[part as usize].kind {
+                return Err(format!("сюда не встаёт: место «{}»", spec.name));
+            }
+            if a.kind == PowerModule && a.place != Place::Bench {
+                return Err("модуль собирают на верстаке".into());
+            }
+            self.reach_part(eye, asm)?;
+            if self.occupant(asm, slot).is_some() {
+                return Err(format!("место «{}» занято", spec.name));
+            }
+            if let Some(why) = self.covered(asm, slot) {
+                return Err(why.replace("сначала снимите", "мешает"));
+            }
+            if asm == part || self.root(asm) == part {
+                return Err("деталь не встаёт сама в себя".into());
+            }
+        }
+        self.parts[part as usize].place = to;
+        Ok(())
+    }
+
+    fn haul(&mut self, eye: [f64; 3], part: PartId, to: Place) -> Result<()> {
+        self.part(part)?;
+        Self::reach(eye, self.cart_point(), REACH + 0.6, "тележка")?;
+        let from = self.parts[part as usize].place;
+        let site = self
+            .dock()
+            .ok_or("тележка не у места: подкатите её к люку, верстаку или стеллажу")?
+            .site();
+        let at_dock = |place: Place, hall: &Hall| match place {
+            Place::Slot { asm, .. } => hall.root(asm) == SHIP && site == Site::Hatch,
+            Place::Bench => site == Site::Bench,
+            Place::Rack => site == Site::Rack,
+            _ => false,
+        };
+        let ok = (from == Place::Cart && at_dock(to, self))
+            || (to == Place::Cart && at_dock(from, self));
+        if !ok {
+            return Err(match site {
+                Site::Hatch => "тележка у люка: она передаёт только в отсек корабля".into(),
+                Site::Bench => "тележка у верстака: она передаёт только на верстак".into(),
+                _ => "тележка у стеллажа: она передаёт только на стеллаж".into(),
+            });
+        }
+        if to == Place::Cart && self.parts.iter().any(|p| p.place == Place::Cart) {
+            return Err("на тележке уже лежит груз".into());
+        }
+        self.take_out(part)?;
+        self.put_in(part, to, eye)?;
+        self.touch_ship(part);
+        Ok(())
+    }
+
+    /// What the tester shows for a part.
+    fn reading(&self, id: PartId) -> String {
+        let p = &self.parts[id as usize];
+        match p.kind {
+            PowerModule => {
+                let bad = self.module_problems(id);
+                if bad.is_empty() {
+                    format!(
+                        "Тестер, {}: выход 100 %, конденсаторы {} В.",
+                        p.name,
+                        p.charge_mv / 1000
+                    )
+                } else if self.deep_damage(id) {
+                    format!(
+                        "Тестер, {}: выход 0 %, ток утечки высокий — внутри пробой. Конденсаторы {} В.",
+                        p.name,
+                        p.charge_mv / 1000
+                    )
+                } else {
+                    format!("Тестер, {}: не собран — {}", p.name, bad.join("; "))
+                }
+            }
+            PowerStage if p.damaged => format!(
+                "Тестер, {}: коллектор–эмиттер 0,2 Ом — пробит, на замену.",
+                p.name
+            ),
+            PowerStage => format!("Тестер, {}: переход 0,45 В — исправен.", p.name),
+            Ship => "Тестер: корабль проверяют со щитка или из кабины.".into(),
+            _ if p.damaged => format!("Тестер, {}: неисправен.", p.name),
+            _ => format!("Тестер, {}: исправен.", p.name),
+        }
+    }
+
+    fn deep_damage(&self, id: PartId) -> bool {
+        self.parts[id as usize].damaged
+            || self
+                .parts
+                .iter()
+                .filter(|p| matches!(p.place, Place::Slot { asm, .. } if asm == id))
+                .any(|p| self.deep_damage(p.id))
+    }
+
+    /// What keeps a module from working.
+    pub fn module_problems(&self, m: PartId) -> Vec<String> {
+        let mut out = vec![];
+        for (i, s) in MODULE_SLOTS.iter().enumerate() {
+            match self.occupant(m, i as u8) {
+                None => out.push(format!("нет: {}", s.name.to_lowercase())),
+                Some(_) if self.parts[m as usize].tight[i].iter().any(|t| !t) => {
+                    out.push(format!("не затянуто: {}", s.name.to_lowercase()))
+                }
+                _ => {}
+            }
+        }
+        if out.is_empty() && self.deep_damage(m) {
+            out.push("выход 0 %, внутри неисправность".into());
+        }
+        out
+    }
+
+    /// What keeps the ship from flying.
+    pub fn ship_problems(&self) -> Vec<String> {
+        let mut out = vec![];
+        let ship = &self.parts[SHIP as usize];
+        match self.module_in_ship() {
+            None => out.push("в отсеке нет силового модуля".into()),
+            Some(m) => {
+                if ship.tight[SHIP_BAY as usize].iter().any(|t| !t) {
+                    out.push("модуль не закреплён".into());
+                }
+                if !self.module_problems(m).is_empty() {
+                    out.push("силовой модуль: нет выхода".into());
+                }
+            }
+        }
+        if self.occupant(SHIP, SHIP_HATCH).is_none()
+            || ship.tight[SHIP_HATCH as usize].iter().any(|t| !t)
+        {
+            out.push("сервисный люк открыт".into());
+        }
+        if !self.bus_on {
+            out.push("шина отключена".into());
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Body {
+        hall: Hall,
+        t: u64,
+    }
+
+    const BOARD: [f64; 3] = [-20.0, 1.65, -8.0];
+    const BENCH: [f64; 3] = [-17.0, 1.65, -7.0];
+    const HATCH: [f64; 3] = [-5.0, 1.65, 1.0];
+    const BREAKER: [f64; 3] = [-1.6, 3.55, 1.5];
+    const RACK: [f64; 3] = [-18.0, 1.65, 0.6];
+
+    impl Body {
+        fn new() -> Self {
+            Body {
+                hall: Hall::new(),
+                t: 0,
+            }
+        }
+        fn try_do(&mut self, eye: [f64; 3], act: Act) -> Result<()> {
+            self.t += 700;
+            self.hall.apply(Command {
+                at_ms: self.t,
+                eye,
+                act,
+            })
+        }
+        fn go(&mut self, eye: [f64; 3], act: Act) {
+            let r = self.try_do(eye, act);
+            assert!(r.is_ok(), "{act:?}: {r:?}");
+        }
+        fn wait(&mut self, ms: u64) {
+            self.t += ms;
+        }
+        /// Push the cart to a dock, step by step, walking behind it.
+        fn roll_to(&mut self, dock: Dock) {
+            let to = dock.local();
+            loop {
+                let [x, z] = self.hall.cart;
+                let (dx, dz) = (to[0] - x, to[2] - z);
+                let d = (dx * dx + dz * dz).sqrt();
+                if d < 0.01 {
+                    break;
+                }
+                let k = (1.4 / d).min(1.0);
+                let (nx, nz) = (x + dx * k, z + dz * k);
+                self.go([nx + 1.0, 1.65, nz], Act::Roll { x: nx, z: nz });
+            }
+        }
+        fn take(&mut self, tool: Tool) {
+            if let Some(Held::Tool { .. }) = self.hall.hand {
+                self.go(BOARD, Act::ReturnTool);
+            }
+            self.go(BOARD, Act::TakeTool { tool });
+        }
+        fn unbolt(&mut self, eye: [f64; 3], asm: PartId, slot: u8) {
+            let spec = &self.hall.parts[asm as usize].kind.slots()[slot as usize];
+            for n in 0..spec.fasteners {
+                if self.hall.parts[asm as usize].tight[slot as usize][n as usize] {
+                    self.go(eye, Act::Turn { asm, slot, n });
+                }
+            }
+        }
+        fn bolt(&mut self, eye: [f64; 3], asm: PartId, slot: u8) {
+            let spec = &self.hall.parts[asm as usize].kind.slots()[slot as usize];
+            for n in 0..spec.fasteners {
+                if !self.hall.parts[asm as usize].tight[slot as usize][n as usize] {
+                    self.go(eye, Act::Turn { asm, slot, n });
+                }
+            }
+        }
+    }
+
+    fn invariants(h: &Hall, total: i64) {
+        assert_eq!(h.total_g(), total);
+        let in_hand = h.parts.iter().filter(|p| p.place == Place::Hand).count();
+        let tool_hand = h.tools.iter().filter(|t| t.1 == ToolAt::Hand).count();
+        assert!(in_hand + tool_hand <= 1);
+        match h.hand {
+            None => assert_eq!(in_hand + tool_hand, 0),
+            Some(Held::Part { part }) => assert_eq!(h.parts[part as usize].place, Place::Hand),
+            Some(Held::Tool { tool }) => assert_eq!(
+                h.tools.iter().find(|t| t.0 == tool).unwrap().1,
+                ToolAt::Hand
+            ),
+        }
+        // Each slot has at most one part, and each part is in one place.
+        for a in &h.parts {
+            for s in 0..a.kind.slots().len() {
+                let n = h
+                    .parts
+                    .iter()
+                    .filter(|p| {
+                        p.place
+                            == Place::Slot {
+                                asm: a.id,
+                                slot: s as u8,
+                            }
+                    })
+                    .count();
+                assert!(n <= 1);
+            }
+        }
+    }
+
+    fn module_ids(h: &Hall) -> (PartId, PartId) {
+        let m17 = h.parts.iter().find(|p| p.name.ends_with("№17")).unwrap().id;
+        let m31 = h.parts.iter().find(|p| p.name.ends_with("№31")).unwrap().id;
+        (m17, m31)
+    }
+
+    #[test]
+    fn full_routes() {
+        let mut b = Body::new();
+        let total = b.hall.total_g();
+        let (m17, m31) = module_ids(&b.hall);
+
+        // Hatch: 8 mm, the bus can stay on.
+        b.take(Socket10);
+        let err = b
+            .try_do(
+                HATCH,
+                Act::Turn {
+                    asm: SHIP,
+                    slot: SHIP_HATCH,
+                    n: 0,
+                },
+            )
+            .unwrap_err();
+        assert!(err.contains("не садится"), "{err}");
+        b.take(Socket8);
+        b.unbolt(HATCH, SHIP, SHIP_HATCH);
+        b.go(BOARD, Act::ReturnTool);
+        let hatch = b.hall.occupant(SHIP, SHIP_HATCH).unwrap();
+        b.go(HATCH, Act::Pick { part: hatch });
+        // Too far to put on the shelf from the hatch.
+        assert!(b.try_do(HATCH, Act::Put { to: Place::Shelf }).is_err());
+        b.go([-19.0, 1.65, -3.0], Act::Put { to: Place::Shelf });
+
+        // Clamps: live bus refuses.
+        b.take(Socket13);
+        let err = b
+            .try_do(
+                HATCH,
+                Act::Turn {
+                    asm: SHIP,
+                    slot: SHIP_BAY,
+                    n: 0,
+                },
+            )
+            .unwrap_err();
+        assert!(err.contains("удар током"), "{err}");
+        b.go(BOARD, Act::Holster);
+        b.go(BREAKER, Act::Breaker { on: false });
+        b.go(BREAKER, Act::Draw { tool: Socket13 });
+        b.unbolt(HATCH, SHIP, SHIP_BAY);
+        b.go(HATCH, Act::Holster);
+
+        // The module is too heavy for the hand.
+        let err = b.try_do(HATCH, Act::Pick { part: m17 }).unwrap_err();
+        assert!(err.contains("тележка"), "{err}");
+        // Cart: rolled from the rack to the bay, take the dead module, to the bench.
+        let err = b.try_do(RACK, Act::Roll { x: -5.0, z: 1.0 }).unwrap_err();
+        assert!(err.contains("катите"), "{err}");
+        b.roll_to(Dock::Bay);
+        b.go(
+            HATCH,
+            Act::Haul {
+                part: m17,
+                to: Place::Cart,
+            },
+        );
+        assert!(b.hall.mass_g(m17) > HAND_G);
+        b.roll_to(Dock::Bench);
+        b.go(
+            BENCH,
+            Act::Haul {
+                part: m17,
+                to: Place::Bench,
+            },
+        );
+
+        // Spare module from the rack into the ship.
+        b.roll_to(Dock::Rack);
+        b.go(
+            RACK,
+            Act::Haul {
+                part: m31,
+                to: Place::Cart,
+            },
+        );
+        b.roll_to(Dock::Bay);
+        let err = b
+            .try_do(
+                HATCH,
+                Act::Haul {
+                    part: m31,
+                    to: Place::Bench,
+                },
+            )
+            .unwrap_err();
+        assert!(err.contains("люка"), "{err}");
+        b.go(
+            HATCH,
+            Act::Haul {
+                part: m31,
+                to: Place::Slot {
+                    asm: SHIP,
+                    slot: SHIP_BAY,
+                },
+            },
+        );
+        b.go(HATCH, Act::Draw { tool: Socket13 });
+        b.bolt(HATCH, SHIP, SHIP_BAY);
+        b.go(HATCH, Act::Holster);
+        b.go([-19.0, 1.65, -3.0], Act::Pick { part: hatch });
+        b.go(
+            HATCH,
+            Act::Put {
+                to: Place::Slot {
+                    asm: SHIP,
+                    slot: SHIP_HATCH,
+                },
+            },
+        );
+        b.take(Socket8);
+        b.bolt(HATCH, SHIP, SHIP_HATCH);
+        b.go(BREAKER, Act::ShipCheck);
+        assert!(!b.hall.ship_ready, "bus is off");
+        b.go(BREAKER, Act::Breaker { on: true });
+        b.go(BREAKER, Act::ShipCheck);
+        assert!(b.hall.ship_ready, "{:?}", b.hall.log);
+        invariants(&b.hall, total);
+
+        // The workshop route on the dead module: open at the bench.
+        b.take(TorxT20);
+        b.unbolt(BENCH, m17, 0);
+        b.go(BOARD, Act::ReturnTool);
+        let cover = b.hall.occupant(m17, 0).unwrap();
+        b.go(BENCH, Act::Pick { part: cover });
+        b.go(BENCH, Act::Put { to: Place::Stand });
+        // The bank still holds a charge for a while after the bus went off.
+        b.take(Socket10);
+        let left = b.hall.parts[m17 as usize].charge_mv;
+        if left > SAFE_MV {
+            let err = b
+                .try_do(
+                    BENCH,
+                    Act::Turn {
+                        asm: m17,
+                        slot: 2,
+                        n: 0,
+                    },
+                )
+                .unwrap_err();
+            assert!(err.contains("разрядите"), "{err}");
+        }
+        b.take(Probe);
+        b.go(BENCH, Act::Discharge { part: m17 });
+        assert_eq!(b.hall.parts[m17 as usize].charge_mv, 0);
+        b.take(Socket10);
+        b.unbolt(BENCH, m17, 2);
+        b.go(BOARD, Act::Holster);
+        for slot in [2u8, 1] {
+            let p = b.hall.occupant(m17, slot).unwrap();
+            b.go(BENCH, Act::Pick { part: p });
+            b.go(BENCH, Act::Put { to: Place::Stand });
+        }
+        // Read the three stages.
+        b.take(Tester);
+        let mut bad = None;
+        for slot in 3..6u8 {
+            let p = b.hall.occupant(m17, slot).unwrap();
+            b.go(BENCH, Act::Measure { part: p });
+            if b.hall.log.last().unwrap().contains("пробит") {
+                bad = Some((slot, p));
+            }
+        }
+        let (slot, burnt) = bad.expect("the tester finds the burnt stage");
+        assert_eq!(slot, 4);
+        b.take(TorxT20);
+        b.unbolt(BENCH, m17, slot);
+        b.go(BOARD, Act::Holster);
+        b.go(BENCH, Act::Pick { part: burnt });
+        b.go(BENCH, Act::Put { to: Place::Bin });
+        let spare = b
+            .hall
+            .parts
+            .iter()
+            .find(|p| p.place == Place::Shelf && p.kind == PowerStage)
+            .unwrap()
+            .id;
+        b.go([-19.0, 1.65, -5.0], Act::Pick { part: spare });
+        // The cold plate is under the stages: it cannot go before them.
+        b.go(
+            BENCH,
+            Act::Put {
+                to: Place::Slot { asm: m17, slot },
+            },
+        );
+        b.go(BENCH, Act::Draw { tool: TorxT20 });
+        b.bolt(BENCH, m17, slot);
+        b.go(BENCH, Act::Holster);
+        // Close in reverse.
+        for slot in [1u8, 2] {
+            let p = b
+                .hall
+                .parts
+                .iter()
+                .find(|p| p.place == Place::Stand && p.kind == MODULE_SLOTS[slot as usize].fits)
+                .unwrap()
+                .id;
+            b.go(BENCH, Act::Pick { part: p });
+            b.go(
+                BENCH,
+                Act::Put {
+                    to: Place::Slot { asm: m17, slot },
+                },
+            );
+        }
+        b.go(BENCH, Act::BenchTest);
+        assert!(
+            !b.hall.parts[m17 as usize].certified,
+            "busbar and cover not done"
+        );
+        b.go(BENCH, Act::Draw { tool: Socket10 });
+        b.bolt(BENCH, m17, 2);
+        b.go(BENCH, Act::Holster);
+        b.go(BENCH, Act::Pick { part: cover });
+        b.go(
+            BENCH,
+            Act::Put {
+                to: Place::Slot { asm: m17, slot: 0 },
+            },
+        );
+        b.go(BENCH, Act::Draw { tool: TorxT20 });
+        b.bolt(BENCH, m17, 0);
+        b.go(BENCH, Act::BenchTest);
+        assert!(b.hall.parts[m17 as usize].certified, "{:?}", b.hall.log);
+        invariants(&b.hall, total);
+        // Nothing was lost: the burnt stage is in the bin.
+        assert_eq!(b.hall.parts[burnt as usize].place, Place::Bin);
+
+        // The journal replays to the same hall.
+        let replay = Hall::replay(b.hall.journal()).unwrap();
+        assert_eq!(replay.parts, b.hall.parts);
+        assert_eq!(replay.time_ms, b.hall.time_ms);
+        let _ = m31;
+        b.wait(0);
+    }
+
+    #[test]
+    fn refusals_change_nothing() {
+        let mut b = Body::new();
+        let before = b.hall.parts.clone();
+        let (m17, _) = module_ids(&b.hall);
+        // Reach: the board from the ship.
+        assert!(b.try_do(HATCH, Act::TakeTool { tool: Socket8 }).is_err());
+        // The module cannot be opened in the ship.
+        b.take(TorxT20);
+        let err = b
+            .try_do(
+                HATCH,
+                Act::Turn {
+                    asm: m17,
+                    slot: 0,
+                    n: 0,
+                },
+            )
+            .unwrap_err();
+        assert!(err.contains("верстак"), "{err}");
+        // A covered slot.
+        b.take(Socket8);
+        let err = b.try_do(HATCH, Act::Pick { part: m17 }).unwrap_err();
+        assert!(err.contains("рука занята"), "{err}");
+        assert_eq!(b.hall.parts, before);
+        assert!(
+            b.hall
+                .journal()
+                .iter()
+                .all(|c| matches!(c.act, Act::TakeTool { .. } | Act::ReturnTool))
+        );
+    }
+
+    #[test]
+    fn the_bank_bleeds_down_in_world_time() {
+        let mut b = Body::new();
+        let (m17, _) = module_ids(&b.hall);
+        b.go(BREAKER, Act::Breaker { on: false });
+        let start = b.hall.parts[m17 as usize].charge_mv;
+        b.wait(40_000);
+        b.go(BREAKER, Act::ShipCheck);
+        let after = b.hall.parts[m17 as usize].charge_mv;
+        assert!(
+            after < start * 6 / 10 && after > start * 4 / 10,
+            "{start} → {after}"
+        );
+        b.wait(200_000);
+        b.go(BREAKER, Act::ShipCheck);
+        assert!(b.hall.parts[m17 as usize].charge_mv < SAFE_MV);
+    }
+
+    #[test]
+    fn layers_follow_what_holds_what() {
+        let mut h = Hall::new();
+        let (_, m31) = module_ids(&h);
+        h.parts[m31 as usize].place = Place::Bench;
+        let free: Vec<u8> = (0..9u8).filter(|&s| h.covered(m31, s).is_none()).collect();
+        assert_eq!(free, vec![0]);
+        let cover = h.occupant(m31, 0).unwrap();
+        h.parts[cover as usize].place = Place::Stand;
+        let free: Vec<u8> = (0..9u8).filter(|&s| h.covered(m31, s).is_none()).collect();
+        assert_eq!(free, vec![0, 1, 2]);
+        assert_eq!(Kind::ColdPlate.depth(), 4);
+    }
+}
