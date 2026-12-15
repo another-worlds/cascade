@@ -15,7 +15,7 @@ pkg=${2:-}
 # The page and the bundle must agree: every THREE.Name in the page is
 # exported by three-entry.js.
 missing=""
-for name in $(cat "$here"/*.html "$here/hangar-scene.mjs" "$here/hangar.mjs" | grep -o 'THREE\.[A-Za-z0-9_]*' | sed 's/THREE\.//' | sort -u); do
+for name in $(cat "$here"/*.html "$here/hangar-scene.mjs" "$here/hangar.mjs" "$here/devices.mjs" "$here/flight-path.mjs" "$here/day-core.mjs" | grep -o 'THREE\.[A-Za-z0-9_]*' | sed 's/THREE\.//' | sort -u); do
     grep -qw "$name" "$here/three-entry.js" || missing="$missing $name"
 done
 if [ -n "$missing" ]; then
@@ -27,7 +27,7 @@ cd "$here"
 npm ci --no-audit --no-fund --silent
 rm -rf "$out"
 mkdir -p "$out"
-cp "$here/hangar.mjs" "$here/hangar-scene.mjs" "$here/day-core.mjs" "$here/flight-path.mjs" "$out/"
+cp "$here/hangar.mjs" "$here/hangar-scene.mjs" "$here/day-core.mjs" "$here/flight-path.mjs" "$here/devices.mjs" "$out/"
 ./node_modules/.bin/esbuild three-entry.js --bundle --format=esm --minify \
     --target=es2020 --legal-comments=inline --log-level=warning \
     --outfile="$out/three.min.js"

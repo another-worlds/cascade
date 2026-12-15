@@ -5,6 +5,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
 <style>
+[hidden]{display:none!important}
 /* VOICE work prototype: a grey level for judging the tutorial scene, calm and exact
    IDEA a level designer's greybox of one evening: hab, atrium lift, workshop, hangar, megacity
    PICTURE the 3D view itself, full screen; the city carries the scale
@@ -72,9 +73,9 @@ body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans"
 </style>
 
 <div id="view"></div>
-<div class="hud tl"><b>Каскад · первый день</b><span class="note" id="note">Ночь.</span></div>
-<div class="hud metrics" id="metrics">Загружаем…</div>
-<div class="hud keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> взять, открыть, нажать · <kbd>F</kbd> выпить, сесть, второе действие<br><kbd>Q</kbd> ответить · <kbd>B</kbd> заблокировать · <kbd>Esc</kbd> мышь</div>
+<div class="hud tl" hidden><b>Каскад · первый день</b><span class="note" id="note">Ночь.</span></div>
+<div class="hud metrics" id="metrics" hidden>Загружаем…</div>
+<div class="hud keys" id="keys" hidden><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> взять, открыть, нажать · <kbd>F</kbd> выпить, сесть, второе действие<br><kbd>Q</kbd> ответить · <kbd>B</kbd> заблокировать · <kbd>Esc</kbd> мышь</div>
 <div class="cross" id="cross"></div>
 <div class="hint" id="hint" hidden></div>
 <aside class="pass" id="pass" hidden></aside>
@@ -116,6 +117,7 @@ import * as THREE from './three.min.js';
 import init, { Demo, DayWorld, ServiceHall } from './pkg/cascade_web.js';
 import { run as runHall } from './hangar-scene.mjs';
 import { DayLink, meshKind } from './day-core.mjs';
+import { createDevices, createMfds } from './devices.mjs';
 import { V_SHIP, STATION, DOCK, WAY, APPROACH, BUILD_AT, PLANET_R, line, along } from './flight-path.mjs';
 {
 const $ = s => document.querySelector(s);
@@ -181,6 +183,8 @@ try {
 const RENDER_HEIGHT = Number(new URLSearchParams(location.search).get('h')) || 1080;
 // Hangar T-3, a guest of this world, and whether the body is in it (ADR 0033; see «Hangar T-3 in the world»).
 let t3 = null, inHall = false;
+// The devices on the body (visor, wrist) and the ship's MFDs (ADR 0034; see «the devices on the body»).
+let dev = null, mfd = null;
 function fitRender() {
   if (t3) t3.fit();
   const ratio = Math.min(window.devicePixelRatio || 1, RENDER_HEIGHT / Math.max(1, view.clientHeight));
@@ -500,7 +504,7 @@ let held = null, mech = null;
 // The world of the day in the core (ADR 0030): the money, the modules and fuses, the eyes.
 let day = null, dayTicks = 0;
 Object.defineProperty(S, 'wallet', {get: () => day ? day.wallet : 600});
-function setNote(text) { $('#note').textContent = text; }
+function setNote(text) { if (dev) dev.task(text); }
 // Timing of the route: the first time each point is passed, for the end card.
 function mark(k) { if (S.marks[k] === undefined) S.marks[k] = S.clock; }
 
@@ -2730,7 +2734,7 @@ const CALLS = [
   'И не лезь в лом в пустом боксе без разрешения. Цех всё записывает.'
 ];
 const C = {i: 0, ringing: false, t: 0, last: 0, first: false, blocked: false, missed: 0};
-function showCall(on) { C.ringing = on; $('#call').hidden = !on; document.body.classList.toggle('ringing', on); }
+function showCall(on) { C.ringing = on; if (dev) dev.call(on); }
 function answerCall() { if (!C.ringing) return; showCall(false); toast('Знакомый: ' + CALLS[C.i], 9000); C.i++; C.last = S.clock; }
 function blockCall() { if (!C.ringing) return; showCall(false); C.blocked = true; toast('Знакомый заблокирован. Больше не позвонит.'); }
 function updateCall(dt) {
@@ -2877,6 +2881,7 @@ function updateFlight(dt) {
   }
   // the nose follows the way the ship moves; it levels and faces east to land
   const v = tmpV2.subVectors(p, f.last), h = Math.hypot(v.x, v.z), speed = v.length() / Math.max(dt, 1e-6);
+  f.lastSpeed = speed;
   f.last.copy(p);
   let yaw = f.yaw, pitch = f.pitch;
   if (level) { yaw = 0; pitch = 0; }
@@ -2888,13 +2893,60 @@ function updateFlight(dt) {
   f.eye.copy(g.localToWorld(tmpV.copy(SEAT_EYE)));
   camera.position.copy(f.eye);
   camera.lookAt(g.localToWorld(tmpV2.set(80, 2.2, 0)));
+  if (f.lookYaw || f.lookPitch) { camera.rotateY(f.lookYaw || 0); camera.rotateX(f.lookPitch || 0); }
 }
+// ---------- the devices on the body and in the ship (BODY-3, ADR 0034) ----------
+// The visor and the wrist device carry every interface; the core knows whether the visor is worn and
+// the wrist is up. The ship's three MFDs stand on the console of S-12, before the pilot.
+dev = createDevices({THREE, scene});
+mfd = createMfds(THREE, ship.g, [[5.0, 2.04, -0.6, -Math.PI / 2 + 0.3, -0.42], [5.06, 2.08, 0, -Math.PI / 2, -0.42], [5.0, 2.04, 0.6, -Math.PI / 2 - 0.3, -0.42]]);
+const ACCOUNT = {player: 'Вы', supplier: 'Поставщик модулей', scrapyard: 'Приёмка лома', mechanic: 'Механик Б-16', workshop: 'Цех', market: 'Лавка запчастей', station: 'Станция ST-400'};
+const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–5', 'браслет · его приложения'], ['Esc', 'меню (мир не встаёт)']];
+// the character puts the visor on as the day starts; it boots (Star Citizen: the visor loads)
+function wearVisor() {
+  if (day && !day.v.visor && day.act({act: 'wear', visor: true})) { dev.wear(true); dev.notice('Tab — браслет: задание, счёт, звёздная карта, груз.', 9000); }
+}
+function wristUp(up) {
+  if (day && !day.act({act: 'wrist', up})) return;
+  dev.wrist(up);
+}
+// what the wrist shows, from the core
+function wristData() {
+  if (!day) return;
+  const v = day.v;
+  const cargo = v.things.filter(t => t.place.at === 'hands' || t.place.spot === 'ship_hold').map(t => [t.design, (t.mass_g / 1000).toFixed(1) + ' кг', t.place.at === 'hands' ? INK_CALM : null]);
+  dev.data({accounts: Object.fromEntries(Object.entries(v.money).map(([k, m]) => [ACCOUNT[k] || k, m])), cargo, controls: CONTROLS,
+    map: {height: (S.flight ? ship.g.position.y : P.pos.y) - GROUND, label: S.flight ? 'в полёте' : 'на ногах'}});
+}
+const INK_CALM = '#8fd3e0';
+let mfdAt = -1;
+function paintMfds() {
+  if (Math.abs(S.clock - mfdAt) < (S.flight ? 0.25 : 1.0)) return;
+  mfdAt = S.clock;
+  wristData();
+  const f = S.flight, p = ship.g.position;
+  const powered = fixed();
+  const speed = f && f.lastSpeed ? f.lastSpeed : 0;
+  const dist = Math.max(0, DOCK_V.distanceTo(p) - 1);
+  mfd.paint({powered, phase: f ? f.phase : 'стоянка', speed, height: p.y - GROUND, dist, eta: f && speed > 1 ? Math.round(dist / Math.max(speed, 1)) : 0,
+    module: S.slot === 'burnt' ? 'сгорел' : S.slot ? 'в норме' : 'нет', fuse: S.fuse === 'new' ? 'в норме' : 'нет цепи',
+    cargo: day && day.inSpot('ship_hold') ? 'ящик 18 кг' : 'пусто', clearance: stationHall ? 'посадка разрешена' : f && (f.phase === 'hold' || f.phase === 'over') ? 'ждите' : 'нет связи', t: S.clock});
+}
+
 // ---------- Hangar T-3 in the world (ADR 0033) ----------
 // The hall is a guest of this world: built at T3_AT, its own core, its hands, tools and cart. While
 // the body is inside it, the hall walks it and draws with its eyes; past its doors this page takes it
 // back. The body is one: its place is always P, in the world's frame.
 const hallUi = {
-  focus(text, on) { const h = $('#hint'); h.hidden = !text; h.textContent = text || ''; $('#cross').classList.toggle('on', !!on); },
+  // what the hall's eyes rest on: the label by gaze on the visor, a little ahead of the eyes
+  focus(text, on) {
+    $('#cross').classList.toggle('on', !!on);
+    if (!dev) return;
+    if (!text) { dev.look(null); return; }
+    const c = t3.api.camera, at = c.getWorldPosition(new THREE.Vector3()).add(c.getWorldDirection(new THREE.Vector3()).multiplyScalar(1.3));
+    const [title, ...rest] = String(text).split(' · ');
+    dev.look({title, rows: [], hint: rest.join(' · '), at});
+  },
   notice(text) { if (text) toast(text, 5000); },
 };
 function enterHall() {
@@ -3026,9 +3078,11 @@ function endDay() {
   $('#times').innerHTML = timesHTML();
   const how = {order: 'своими руками: заказали модуль и сменили предохранитель', mechanic: 'руками механика из Б-16', permit: 'модулем из лома, взятым с разрешения цеха', hack: 'модулем из лома после взлома замка: охрана это запомнила'}[S.way] || 'неизвестно как';
   const friend = C.blocked ? 'Знакомого вы заблокировали.' : C.i ? `Со знакомым поговорили ${C.i} раз.` : 'Знакомому вы так и не ответили.';
-  $('#endText').textContent = `Корабль починен ${how}. На счету ${nf(S.wallet)} кр. ${S.drank ? 'Кофе выпит. ' : ''}${friend} Вы слетали на станцию ST-400 и вернулись в ангар.`;
-  $('#end').hidden = false;
-  if (document.exitPointerLock) document.exitPointerLock();
+  const total = SEGS.reduce((n, x) => n + x[3], 0);
+  dev.summary([`Корабль починен ${how}.`, `На счету ${nf(S.wallet)} кр. ${S.drank ? 'Кофе выпит.' : ''}`, friend, 'Вы слетали на станцию ST-400 и вернулись в ангар.',
+    `Весь день: ${S.marks.end !== undefined ? mmss(S.marks.end) : '—'} (цель ${mmss(total)}).`, 'Esc — меню: там можно начать день сначала.']);
+  wristUp(true);
+  toast('День окончен. Итог — на браслете.', 8000);
 }
 
 function updateStory(dt) {
@@ -3171,8 +3225,8 @@ function aim() {
     const o = hit.object;
     const pane = hit.distance <= REACH ? ray.intersectObjects(panes, false)[0] : null;
     const near = hit.distance <= REACH && !(pane && pane.distance < hit.distance - 0.02);
-    if (o.userData.path && near) h = {type: 'node', path: o.userData.path, mesh: o};
-    else if (o.userData.thing && hit.distance <= 12) h = {type: 'thing', data: o.userData.thing, mesh: o, near};
+    if (o.userData.path && near) h = {type: 'node', path: o.userData.path, mesh: o, point: hit.point.clone()};
+    else if (o.userData.thing && hit.distance <= 12) h = {type: 'thing', data: o.userData.thing, mesh: o, near, point: hit.point.clone()};
     else if (o.userData.landmark) h = {type: 'far', data: o.userData.landmark, dist: hit.distance};
     else if (o.userData.atrium && hit.instanceId !== undefined) {
       const p = o.userData.atrium[o.userData.ids ? o.userData.ids[hit.instanceId] : hit.instanceId];
@@ -3187,9 +3241,11 @@ function aim() {
   if (h && h.type === 'node') h.mesh.material.emissive.set('#3B3020');
   renderHover();
 }
+// What the eyes rest on goes to the visor: one label by gaze, beside the thing, only within reach
+// (Star Citizen 3.23: about 2 m, one at a time). The crosshair is the only HTML over the view.
 function renderHover() {
-  const cross = $('#cross'), hint = $('#hint'), pass = $('#pass');
-  if (!hover) { cross.classList.remove('on'); hint.hidden = true; pass.hidden = true; return; }
+  const cross = $('#cross');
+  if (!hover || !dev) { cross.classList.remove('on'); if (dev) dev.look(null); return; }
   if (hover.type === 'node') {
     const n = nodes.get(hover.path);
     if (!n) { hover = null; renderHover(); return; }
@@ -3197,28 +3253,19 @@ function renderHover() {
     const r = p.ratings.recovery_bp;
     const canFit = p.kind === 'membrane' && !(r && r.label === 'measured' && r.value >= 9800);
     cross.classList.add('on');
-    hint.hidden = false;
-    hint.textContent = n.item.leaf ? (canFit ? 'F — поставить мембрану 98 % и испытать' : 'Деталь: глубже не разбирается') : (n.open ? 'E — собрать обратно' : 'E — разобрать');
-    const rows = order(p).map(([k, v]) => `<div class="row"><span>${esc(RNAME[k] || k)}</span><b>${esc(fmt(v))}${lab(v.label)}</b></div>`).join('');
-    const s = p.stock, kwh = s.energy_j / 3600000;
-    const stock = [['Сухая масса', nf(s.dry_g / 1000, 1) + ' кг'], ['Вода внутри', nf(s.water_g / 1000, 1) + ' л'], ['Энергия', nf(kwh, kwh < 100 ? 1 : 0) + ' кВт·ч']];
-    pass.innerHTML = `<h2>${esc(KIND[p.kind] || p.name)}</h2><p class="code">${esc(p.design)} · ${esc(LEVEL[p.level] || p.level)}</p>${rows}${stock.map(row).join('')}<p class="src">Паспорт из ядра игры: ${esc(hover.path)}</p>`;
-    pass.hidden = false;
-  } else if (hover.type === 'thing') {
+    const rows = order(p).slice(0, 2).map(([k, v]) => [RNAME[k] || k, fmt(v)]);
+    rows.push(['Сухая масса', nf(p.stock.dry_g / 1000, 1) + ' кг']);
+    dev.look({title: KIND[p.kind] || p.name, code: p.design + ' · из ядра', rows,
+      hint: n.item.leaf ? (canFit ? 'F — поставить мембрану 98 %' : 'Деталь: глубже не разбирается') : (n.open ? 'E — собрать обратно' : 'E — разобрать'), at: hover.point});
+  } else if (hover.type === 'thing' && hover.near) {
     const d = hover.data;
     const facts = typeof d.facts === 'function' ? d.facts() : (d.facts || []);
-    const text = hover.near && d.hint ? d.hint(hover.mesh) : '';
+    const text = d.hint ? d.hint(hover.mesh) : '';
     cross.classList.toggle('on', !!text);
-    hint.hidden = !text;
-    hint.textContent = text;
-    pass.innerHTML = `<h2>${esc(d.name)}</h2><p class="code">${esc(d.code)}${lab('vision')}</p>${facts.map(row).join('')}<p class="src">${esc(d.src || 'Серый модуль: размеры настоящие, облик сделают художники.')}</p>`;
-    pass.hidden = false;
+    dev.look({title: d.name, code: d.code, rows: facts.slice(0, 3).map(([a, b]) => [a, b]), hint: text, at: hover.point});
   } else {
-    const d = hover.data;
     cross.classList.remove('on');
-    hint.hidden = true;
-    pass.innerHTML = `<h2>${esc(d.name)}</h2><p class="code">${esc(d.code)} · ${esc(d.level)}${lab('vision')}</p>${d.facts.map(row).join('')}<div class="row"><span>Отсюда</span><b>${esc(hover.dist > 1000 ? nf(hover.dist / 1000, 1) + ' км' : nf(hover.dist) + ' м')}</b></div><p class="src">Задник в настоящем масштабе. Пока это заявленные числа.</p>`;
-    pass.hidden = false;
+    dev.look(null);
   }
 }
 function use() {
@@ -3243,11 +3290,9 @@ function act() {
 }
 let toastTimer = 0;
 function toast(text, ms = 4500) {
-  const t = $('#toast');
-  t.textContent = text;
-  t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  if (!dev) return;
+  const level = /не хватает|нельзя|закрыт|заперт|занят|прыгнул|далеко|рука достаёт|нет питания|не готов/i.test(text) ? 'attention' : 'calm';
+  dev.notice(text, ms, level);
 }
 
 // ---------- input ----------
@@ -3260,6 +3305,8 @@ const look = (dx, dy) => {
 document.addEventListener('keydown', e => {
   if (!started) return;
   if (inHall) { if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); if (!e.repeat) t3.key(e.code, true); return; }
+  if (e.code === 'Tab') { e.preventDefault(); wristUp(!dev.wristUp); return; }
+  if (dev && dev.wristUp && /^Digit[1-5]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyE') use();
@@ -3271,9 +3318,19 @@ document.addEventListener('keyup', e => { keys.delete(e.code); if (t3) t3.key(e.
 window.addEventListener('blur', () => keys.clear());
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  if (!locked && started && !dragLook && !S.ended) { $('#start').hidden = false; $('#go').textContent = 'Продолжить'; keys.clear(); }
+  if (!locked && started && !dragLook) { $('#start').hidden = false; $('#go').textContent = S.ended ? 'Начать сначала' : 'Продолжить'; keys.clear(); }
 });
-document.addEventListener('mousemove', e => { if (!S.flight && (locked || (dragLook && dragging))) (inHall ? t3.look : look)(e.movementX, e.movementY); });
+document.addEventListener('mousemove', e => {
+  if (!(locked || (dragLook && dragging))) return;
+  if (S.flight) headTurn(e.movementX, e.movementY);
+  else (inHall ? t3.look : look)(e.movementX, e.movementY);
+});
+// in the seat the head turns: to the side windows, down to the MFDs; the eyes stay where they are
+function headTurn(dx, dy) {
+  const f = S.flight;
+  f.lookYaw = Math.max(-1.4, Math.min(1.4, (f.lookYaw || 0) - dx * 0.0022));
+  f.lookPitch = Math.max(-0.9, Math.min(0.6, (f.lookPitch || 0) - dy * 0.0022));
+}
 canvas.addEventListener('mousedown', e => { dragging = true; if (inHall && locked && e.button === 0) t3.key('Mouse0', true); });
 document.addEventListener('mouseup', e => { dragging = false; if (t3 && e.button === 0) t3.key('Mouse0', false); });
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -3285,6 +3342,7 @@ function useDrag() {
 document.addEventListener('pointerlockerror', () => { if (started) useDrag(); });
 async function enter() {
   $('#start').hidden = true;
+  wearVisor();
   if (!started) setNote('Ночь. Жалюзи закрыты. Корабль ждёт в цеху космопорта, бокс Б-12.');
   started = true;
   if (coarse) { $('#touch').hidden = false; return; }
@@ -3294,7 +3352,7 @@ async function enter() {
     if (r && r.catch) await r.catch(useDrag);
   } catch (e) { useDrag(); }
 }
-$('#go').addEventListener('click', enter);
+$('#go').addEventListener('click', () => { if (S.ended) location.reload(); else enter(); });
 $('#again').addEventListener('click', () => location.reload());
 $('#ans').addEventListener('click', answerCall);
 $('#blk').addEventListener('click', blockCall);
@@ -3335,6 +3393,7 @@ window.addEventListener('resize', () => {
 // ---------- the loop ----------
 function step(dt) {
   if (started) S.clock += dt;
+  if (dev) dev.tick(dt);
   // the eyes and the carriers go to the core four times a second (ADR 0030)
   if (started && day && ++dayTicks % 15 === 0) day.tick();
   updateMovers(dt);
@@ -3413,6 +3472,7 @@ const cullable = [];
 function collectCullable() {
   cullable.length = 0;
   scene.traverse(o => {
+    if (o.userData.keep) return;   // the devices on the body are always drawn
     if (o.isInstancedMesh && o.userData.big) cullable.push(o);
     else if ((o.isMesh && !o.isInstancedMesh) || o.isLineSegments) if (o.frustumCulled && o.geometry) {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
@@ -3488,7 +3548,7 @@ function collectZones() {
   scene.updateMatrixWorld();
   for (const z of ZONES) z.outside = [];
   scene.traverse(o => {
-    if (!(o.isMesh || o.isLine || o.isSprite || o.isPoints) || !o.geometry) return;
+    if (!(o.isMesh || o.isLine || o.isSprite || o.isPoints) || !o.geometry || o.userData.keep) return;
     const s = zoneSphere(o);
     for (const z of ZONES) if (!z.boxes.some(b => b.intersectsSphere(s))) z.outside.push(o);
   });
@@ -3531,7 +3591,8 @@ function frame(now) {
   const v = S.flight ? 0 : Math.hypot(P.vel.x, P.vel.z);
   const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
   const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
-  if (text !== hud) { hud = text; $('#metrics').innerHTML = text; }
+  if (text !== hud) { hud = text; if (dev) dev.lens(text.replace(/<[^>]+>/g, '')); }
+  if (dev) { dev.follow(eyesNow()); paintMfds(); }
   renderer.render(scene, eyesNow());
   requestAnimationFrame(frame);
 }
@@ -3554,7 +3615,9 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   jump: () => { jumpQueued = true; }, open: openNode, close: closeNode,
   crafts: CRAFTS,
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},
-  enter: () => { $('#start').hidden = true; started = true; },
+  enter: () => { $('#start').hidden = true; started = true; wearVisor(); },
+  get dev() { return dev; }, wrist: up => wristUp(up),
+  headTurn: (yaw, pitch) => { if (S.flight) { S.flight.lookYaw = yaw; S.flight.lookPitch = pitch; } },
   // For the route bot (route.mjs): where the eyes of the body are, what may cover the view, and how
   // fast the body may move now. The camera must be at head() in every frame (BODY-1).
   camera, scene, DOCK, T3_AT,

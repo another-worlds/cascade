@@ -305,6 +305,8 @@ fn acts() -> impl Strategy<Value = Act> {
         Just(Act::Hack),
         Just(Act::Buy { thing: 6 }),
         Just(Act::Deliver),
+        any::<bool>().prop_map(|visor| Act::Wear { visor }),
+        any::<bool>().prop_map(|up| Act::Wrist { up }),
         (0..COVERS.len()).prop_map(|i| Act::Open { cover: COVERS[i] }),
         (0..COVERS.len()).prop_map(|i| Act::Close { cover: COVERS[i] }),
         (0u16..7).prop_map(|thing| Act::Take { thing }),
@@ -588,4 +590,17 @@ fn the_station_pays_for_the_crate_at_its_desk_and_keeps_it() {
     assert_eq!(b.day.money[&Account::Station], 500 - DELIVERY_PAY);
     refused(b.act(Act::Take { thing: 6 }), "груз сдан станции");
     assert_eq!((b.day.money_total(), b.day.mass_total()), (money, mass));
+}
+
+#[test]
+fn the_wrist_projects_only_with_the_visor_on() {
+    let mut b = Body::new();
+    refused(
+        b.act(Act::Wrist { up: true }),
+        "браслет проецирует на визор",
+    );
+    b.act(Act::Wear { visor: true }).unwrap();
+    b.act(Act::Wrist { up: true }).unwrap();
+    assert!(b.day.visor && b.day.wrist_up);
+    assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
 }

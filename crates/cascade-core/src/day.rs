@@ -366,6 +366,16 @@ pub enum Act {
     },
     /// At the cargo desk of ST-400: hand over the crate the station ordered.
     Deliver,
+    /// Put the visor on, or take it off: it carries the lens line, the task,
+    /// the label by gaze and the messages (BODY-3).
+    Wear {
+        visor: bool,
+    },
+    /// Raise the wrist device to the eyes, or lower it: it carries the apps
+    /// and the star map (BODY-3).
+    Wrist {
+        up: bool,
+    },
 }
 
 /// A command: what a body did, when, and where its eyes were.
@@ -392,6 +402,10 @@ pub struct Day {
     pub hacked: bool,
     /// The mechanic is hired and has not finished.
     pub hired: bool,
+    /// The devices on the body that carry every interface (BODY-3): the
+    /// visor before the eyes, and the wrist device raised to them.
+    pub visor: bool,
+    pub wrist_up: bool,
     pub frames: BTreeMap<Frame, [f64; 3]>,
     pub open: BTreeMap<Cover, bool>,
     pub things: Vec<Thing>,
@@ -445,6 +459,8 @@ impl Day {
             locked: true,
             hacked: false,
             hired: false,
+            visor: false,
+            wrist_up: false,
             frames: BTreeMap::from([
                 (Frame::World, [0.0; 3]),
                 (Frame::Floor, [0.0, -60.0, 0.0]),
@@ -666,6 +682,14 @@ impl Day {
             Act::Hack => player().and_then(|_| self.unlock(false)),
             Act::Buy { thing } => player().and_then(|_| self.buy(thing)),
             Act::Deliver => player().and_then(|_| self.deliver()),
+            Act::Wear { visor } => player().map(|_| self.visor = visor),
+            Act::Wrist { up } => player().and_then(|_| {
+                if up && !self.visor {
+                    return refuse("браслет проецирует на визор: сначала наденьте визор");
+                }
+                self.wrist_up = up;
+                Ok(())
+            }),
         }
     }
 
