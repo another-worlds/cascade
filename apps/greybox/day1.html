@@ -119,6 +119,8 @@ import { run as runHall } from './hangar-scene.mjs';
 import { DayLink, meshKind } from './day-core.mjs';
 import { createDevices, createMfds } from './devices.mjs';
 import { createSound } from './sound.mjs';
+import { createDrawRange } from './draw-range.mjs';
+import { createWarpMenu } from './debug-warp.mjs';
 import { V_SHIP, STATION, DOCK, WAY, APPROACH, BUILD_AT, PLANET_R, line, along } from './flight-path.mjs';
 {
 const $ = s => document.querySelector(s);
@@ -2131,6 +2133,7 @@ function animateWorld(time) {
       const t = craftT[i], kind = CRAFTS[t], px = kind.radius * craftS[i] / Math.max(1, tmp.position.distanceTo(camera.position)) * kpx;
       if (craftL[i] === 0 && px < LOD.craftPx * (1 - LOD.margin)) craftL[i] = 1;
       else if (craftL[i] === 1 && px > LOD.craftPx * (1 + LOD.margin)) craftL[i] = 0;
+      if (!range.sees(tmp.position, kind.radius * craftS[i])) continue;   // the light mode: outside the view or the radius (ADR 0037)
       const m = craftL[i] ? kind.far : kind.mesh, j = craftL[i] ? far[t]++ : near[t]++;
       m.setMatrixAt(j, tmp.matrix);
       m.setColorAt(j, HULLS[craftC[i]]);
@@ -3435,6 +3438,33 @@ async function enter() {
   } catch (e) { useDrag(); }
 }
 $('#go').addEventListener('click', () => { if (S.ended) location.reload(); else enter(); });
+// ---------- a debug teleport, only for development (ADR 0038) ----------
+// With ?debug on the address the system menu lists the places of the route. It breaks WORLD-2 on
+// purpose: the body is moved at once, and the core takes it as the act warp and counts it.
+const WARP_PLACES = [
+  {name: 'Хаб', at: () => [HOME.x + 43.6, HOME.y, HOME.z - 4.6], look: [HOME.x + 43.2, HOME.y + 1.6, HOME.z + 10]},
+  {name: 'Наружный лифт', at: () => [HOME.x + 52, HOME.y, HOME.z - 29.3], look: [HOME.x + 58, HOME.y + 1.6, HOME.z - 29.3]},
+  {name: 'Узел башни, метро', at: () => [45.2, HOME.y + HUB, HOME.z - 40], look: [35, HOME.y + HUB + 1.6, HOME.z - 43.2]},
+  {name: 'Метро в космопорту', at: () => [46, 0, -40], look: [46, 1.6, -20]},
+  {name: 'Ремонтный этаж', at: () => [40, RF, -29.3], look: [0, RF + 1.6, -29.3]},
+  {name: 'Бокс Б-12', at: () => [27.97, plat.at, -25], look: [19.6, plat.at + 2, -19.9]},
+  {name: 'Лавка запчастей', at: () => [50.5, RF, -28.4], look: [51.5, RF + 1.2, -27.35]},
+  {name: 'Ангар 12', at: () => [0, HG, -23], look: [20, HG + 3, -20]},
+  {name: 'Коридор к Ангару Т-3', at: () => [-40, HG, -25.7], look: [-60, HG + 1.6, -25.7]},
+  {name: 'Станция ST-400', at: () => [DOCK.x - 20, DOCK.y, DOCK.z], look: [DOCK.x - 29, DOCK.y + 1.6, DOCK.z + 8.7]}
+];
+function warpTo(p) {
+  if (S.flight) { toast('Отладочный телепорт — только пешком: сначала встаньте из кресла'); return false; }
+  if (inHall) { toast('Отладочный телепорт — снаружи Ангара Т-3: сначала выйдите из зала'); return false; }
+  const was = P.pos.clone(), [x, y, z] = p.at();
+  P.pos.set(x, y + 0.05, z);
+  if (day && !day.act({act: 'warp'})) { P.pos.copy(was); return false; }
+  P.vel.set(0, 0, 0); safe.copy(P.pos);
+  face(...p.look);
+  toast('Отладка: телепорт — ' + p.name, 2500);
+  return true;
+}
+createWarpMenu({search: location.search, menu: $('#start > div'), places: WARP_PLACES, warp: warpTo, resume: () => enter()});
 $('#again').addEventListener('click', () => location.reload());
 $('#ans').addEventListener('click', answerCall);
 $('#blk').addEventListener('click', blockCall);
@@ -3503,6 +3533,10 @@ const LOD = {
   craftPx: 10,     // a craft under this is drawn as one box of its hull
   margin: 0.2      // a level changes back only 20 % past its threshold, so nothing flickers
 };
+// 0. The light test mode (ADR 0037): a draw distance with haze at its edge, and no traffic drawn
+//    outside the view. Off unless the system menu or ?lite on the address turns it on.
+//    With ?lite on the address the city is cut into tiles of twice the radius (1 to 4 km) instead of 4 km.
+const range = createDrawRange({THREE, scene, haze: HAZE, search: location.search, menu: $('#start > div'), say: t => toast(t, 2500)});
 // 1. The city is cut into tiles of 4 km, so what is behind the camera is not drawn,
 //    and the aim tests a tile before its instances.
 const DYNAMIC = new Set([...CRAFTS.flatMap(k => [k.mesh, k.far]), haulers, climbers, drones.mesh, sparkMesh]);
@@ -3548,7 +3582,7 @@ function tileInstances(mesh, cell) {
 }
 let cityTiles = 0;
 for (const o of [...scene.children]) {
-  if (o.isInstancedMesh && o.count >= 2000 && !DYNAMIC.has(o) && o.material.fog !== false) cityTiles += tileInstances(o, 4000);
+  if (o.isInstancedMesh && o.count >= 2000 && !DYNAMIC.has(o) && o.material.fog !== false) cityTiles += tileInstances(o, range.tile);
 }
 // 2. Small things far away are not drawn: a thing under a pixel, and its outline
 //    under 8 pixels (the cull distances of Unreal, by size on screen). They move to
@@ -3664,6 +3698,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   step(dt);
+  range.begin(eyesNow());
   const time = (now - t0) / 1000;
   animateWorld(time);
   animateShop(time);
@@ -3689,6 +3724,7 @@ function frame(now) {
       giantDist: eyesNow().getWorldPosition(tmpV).distanceTo(giant.position), moving: Math.hypot(P.vel.x, P.vel.z), dt});
   }
   renderer.render(scene, eyesNow());
+  range.end(renderer, now);
   if (shotWanted) { const take = shotWanted; shotWanted = null; take(renderer.domElement.toDataURL('image/jpeg', 0.8)); }
   requestAnimationFrame(frame);
 }
@@ -3709,7 +3745,7 @@ function face(x, y, z) {
 }
 window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLayer, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, HOME, HUB, tlift, train, LINE, answer: answerCall, block: blockCall,
   jump: () => { jumpQueued = true; }, open: openNode, close: closeNode,
-  crafts: CRAFTS,
+  crafts: CRAFTS, range, warp: warpTo, warpPlaces: WARP_PLACES,
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},
   enter: () => { $('#start').hidden = true; started = true; wearVisor(); },
   get dev() { return dev; }, wrist: up => wristUp(up),

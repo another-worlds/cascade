@@ -3,7 +3,7 @@
 // instead of all of it. build.sh fails if the page uses a part not listed.
 export {
   BackSide, Box3, BoxGeometry, BufferGeometry, DoubleSide, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry,
-  DirectionalLight, EdgesGeometry, Euler, Float32BufferAttribute, FogExp2, Frustum, Group, HemisphereLight,
+  DirectionalLight, EdgesGeometry, Euler, Float32BufferAttribute, Fog, FogExp2, Frustum, Group, HemisphereLight,
   AdditiveBlending, InstancedMesh, Line, LineBasicMaterial, LineSegments, Points, PointsMaterial, SpotLight, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
   Path, PlaneGeometry, PointLight, Quaternion, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, Shape, ShapeGeometry, Sphere, SphereGeometry,

@@ -307,6 +307,7 @@ fn acts() -> impl Strategy<Value = Act> {
         Just(Act::Deliver),
         any::<bool>().prop_map(|visor| Act::Wear { visor }),
         any::<bool>().prop_map(|up| Act::Wrist { up }),
+        Just(Act::Warp),
         (0..COVERS.len()).prop_map(|i| Act::Open { cover: COVERS[i] }),
         (0..COVERS.len()).prop_map(|i| Act::Close { cover: COVERS[i] }),
         (0u16..7).prop_map(|thing| Act::Take { thing }),
@@ -603,4 +604,49 @@ fn the_wrist_projects_only_with_the_visor_on() {
     b.act(Act::Wrist { up: true }).unwrap();
     assert!(b.day.visor && b.day.wrist_up);
     assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
+}
+
+// ---------- the debug teleport (ADR 0038) ----------
+
+#[test]
+fn a_debug_warp_is_the_only_jump_and_the_day_counts_it() {
+    let mut b = Body::new();
+    let far = [20.0, -88.35, -20.0]; // hangar 12, 2 km from the hab
+    b.t += 50;
+    let jump = |act| Command {
+        t_ms: b.t,
+        by: Who::Player,
+        eye: far,
+        act,
+    };
+    // without the debug act the jump is refused, and nothing changes
+    let before = b.day.clone();
+    refused(b.day.apply(jump(Act::Look)), "WORLD-2");
+    assert_eq!(b.day, before);
+    // the mechanic may not warp
+    refused(
+        b.day.apply(Command {
+            by: Who::Mechanic,
+            ..jump(Act::Warp)
+        }),
+        "это делает только игрок",
+    );
+    // the debug warp moves the eyes at once and is counted
+    b.day.apply(jump(Act::Warp)).unwrap();
+    assert_eq!((b.day.eye(), b.day.warps), (far, 1));
+    // from there on the body walks as before
+    b.walk([20.0, -88.35, -21.0]);
+    assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
+}
+
+#[test]
+fn no_debug_warp_from_the_pilot_seat() {
+    let mut b = Body::new();
+    let seat = b.day.world(Frame::Ship, SEAT);
+    let near_seat = [seat[0] - 1.0, seat[1] + 0.4, seat[2]];
+    repair(&mut b);
+    b.walk(near_seat);
+    b.act(Act::Sit { seated: true }).unwrap();
+    refused(b.act(Act::Warp), "отладочный телепорт — только пешком");
+    assert_eq!(b.day.warps, 0);
 }
