@@ -59,17 +59,17 @@ try {
       ['2-hall-and-ship', -21.0, 14.0, 2.0, 3.0, -4.0],
       ['3-service-hatch', -6.6, 2.6, -3.9, 1.3, 0.9],
       ['4-bench-stand-board', -15.2, -5.4, -18.4, 1.1, -8.2],
-      ['5-ramp-into-the-hold', 1.0, -19.2, 0.0, 2.4, -6.0],
+      ['5-ramp-into-the-hold', 1.0, -15.0, 0.0, 2.4, -4.0],
       ['6-systems-room-breaker', 0.4, -1.8, -2.5, 3.2, 1.2],
-      ['7-cockpit', 0.0, 7.4, 0.0, 3.3, 14.0],
+      ['7-cockpit', 0.0, 4.0, 0.0, 3.3, 10.0],
       ['8-door-and-city', 9.0, 14.0, 0.0, 8.0, 160.0],
-      ['9-exposed-frame-from-platform', 4.2, 9.6, 2.9, 3.4, 4.0],
+      ['9-exposed-frame-from-platform', 4.2, 5.8, 2.9, 3.4, 1.6],
     ];
     const sizes = {};
     for (const [name, x, z, lx, ly, lz] of views) {
       await page.evaluate(([x, z, lx, ly, lz]) => {
         const h = window.__hangar;
-        const floor = (x > -2.6 && x < 2.6 && z > -13 && z < 11) ? 1.9 : (x > 2.95 && x < 5 && z > 2 && z < 10) ? 3.0 : 0;
+        const floor = (x > -2.6 && x < 2.6 && z > -8.5 && z < 7.4) ? 1.9 : (x > 2.95 && x < 5 && z > -0.4 && z < 6.8) ? 3.0 : 0;
         h.P.pos.set(x, floor, z); h.P.vel.set(0, 0, 0);
         h.aimAt(lx, ly, lz);
       }, [x, z, lx, ly, lz]);

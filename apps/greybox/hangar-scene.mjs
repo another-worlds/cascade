@@ -1,4 +1,4 @@
-// Hangar T-3: the scene. A maintenance hall at real scale, the ship «Кайра»
+// Hangar T-3: the scene. A maintenance hall at real scale, the ship «Стриж» СТ-20
 // you walk around, up the ramp and into, and a power module that comes apart
 // in layers on the bench with tools in hand. The world is the core
 // (`cascade_core::service`): every act goes to it as a command and the scene
@@ -221,36 +221,41 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
     scene.add(l);
   }
 
-  // ---------- the ship «Кайра»: 28 m, 15 m span, a hold, a systems room and a cockpit ----------
+  // ---------- the ship «Стриж» СТ-20: a light ship for one or two, modelled on the class and size of ----------
+  // Star Citizen's Drake Cutter (20 × 13 × 6 m, small, one pilot, a bunk with a shower, 4 SCU of cargo; see
+  // docs/decisions/0032-the-players-ship.md). The look and the name are our own. Aft to nose: the ramp, the
+  // hold, the living room with the bunk and the shower (port) and the systems alcove (starboard), the cockpit.
   // Main deck at 1.9 m, ceiling at 4.3 m (2.4 m clear), doors 1.0 × 2.1 m.
-  const S = {x: 2.9, inner: 2.6, deck: 1.9, ceil: 4.3, top: 4.6, aft: -13, fwd: 11};
+  const S = {x: 2.9, inner: 2.6, deck: 1.9, ceil: 4.3, top: 4.6, aft: -8.5, fwd: 7.4};
   {
     // the lower hull and the deck
     box(-S.x, 0.9, S.aft, S.x, S.deck, S.fwd, M.hullDark);
     box(-S.inner, S.deck - 0.02, S.aft, S.inner, S.deck, S.fwd, M.floor, {collide: false, walk: true});
     // side walls (outer skin and inner lining are one wall for walking)
-    box(S.inner, S.deck, S.aft, S.x, S.top, 2.4, M.hull);
-    box(S.inner, S.deck, 8.6, S.x, S.top, S.fwd, M.hull);
+    box(S.inner, S.deck, S.aft, S.x, S.top, 0.4, M.hull);
+    box(S.inner, S.deck, 2.8, S.x, S.top, S.fwd, M.hull);
     box(-S.x, S.deck, S.aft, -S.inner, S.top, S.fwd, M.hull);
     // the open section of the port side: the lining stays, the skin is off
-    box(S.inner, S.deck, 2.4, S.inner + 0.05, S.top, 8.6, M.lining);
-    deco(S.x - 0.05, S.deck, 2.4, S.x, 2.25, 8.6, M.hull);
-    deco(S.x - 0.05, 4.35, 2.4, S.x, S.top, 8.6, M.hull);
+    box(S.inner, S.deck, 0.4, S.inner + 0.05, S.top, 2.8, M.lining);
+    deco(S.x - 0.05, S.deck, 0.4, S.x, 2.25, 2.8, M.hull);
+    deco(S.x - 0.05, 4.35, 0.4, S.x, S.top, 2.8, M.hull);
     {
       const ribs = [], stringers = [];
-      for (let z = 2.4; z <= 8.6; z += 0.6) ribs.push([S.inner + 0.05, S.deck, z - 0.03, S.x - 0.02, S.top, z + 0.03]);
-      for (const y of [2.45, 3.05, 3.65, 4.2]) stringers.push([S.inner + 0.14, y - 0.03, 2.4, S.inner + 0.2, y + 0.03, 8.6]);
+      for (let z = 0.4; z <= 2.8; z += 0.6) ribs.push([S.inner + 0.05, S.deck, z - 0.03, S.x - 0.02, S.top, z + 0.03]);
+      for (const y of [2.45, 3.05, 3.65, 4.2]) stringers.push([S.inner + 0.14, y - 0.03, 0.4, S.inner + 0.2, y + 0.03, 2.8]);
       many(ribs, M.alu); many(stringers, M.steel);
-      deco(S.inner + 0.08, 2.7, 2.4, S.inner + 0.13, 2.8, 8.6, M.cable);
-      deco(S.inner + 0.08, 2.85, 2.4, S.inner + 0.13, 2.92, 8.6, M.cable);
-      deco(S.inner + 0.22, 3.35, 2.4, S.inner + 0.28, 3.41, 8.6, M.pipe);
-      deco(S.inner + 0.22, 3.48, 2.4, S.inner + 0.28, 3.54, 8.6, M.red);
+      deco(S.inner + 0.08, 2.7, 0.4, S.inner + 0.13, 2.8, 2.8, M.cable);
+      deco(S.inner + 0.08, 2.85, 0.4, S.inner + 0.13, 2.92, 2.8, M.cable);
+      deco(S.inner + 0.22, 3.35, 0.4, S.inner + 0.28, 3.41, 2.8, M.pipe);
+      deco(S.inner + 0.22, 3.48, 0.4, S.inner + 0.28, 3.54, 2.8, M.red);
     }
-    // the roof with chamfered edges
+    // the roof with chamfered edges, and a dorsal fin up to 6 m
     box(-S.x + 0.4, S.top, S.aft, S.x - 0.4, S.top + 0.35, S.fwd, M.hull);
     deco(S.x - 0.45, S.top, S.aft, S.x, S.top + 0.2, S.fwd, M.hull);
     deco(-S.x, S.top, S.aft, -S.x + 0.45, S.top + 0.2, S.fwd, M.hull);
     deco(-S.inner, S.ceil, S.aft, S.inner, S.top, S.fwd, M.lining, {shadow: false});
+    deco(-0.12, S.top + 0.35, S.aft + 0.4, 0.12, 6.0, S.aft + 3.4, M.hull);
+    deco(-0.13, 5.4, S.aft + 0.4, 0.13, 6.0, S.aft + 1.6, M.accent);
     // the aft wall with the ramp opening of 3.6 × 2.2 m
     box(-S.x, S.deck, S.aft - 0.1, -1.8, S.top, S.aft, M.hull);
     box(1.8, S.deck, S.aft - 0.1, S.x, S.top, S.aft, M.hull);
@@ -266,7 +271,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
       const z = rampEnd + 0.4 + i * 0.6, y = S.deck * (z - rampEnd) / 5.6;
       deco(-1.7, y + 0.03, z, 1.7, y + 0.07, z + 0.06, M.line);
     }
-    // inside: the hold (z −13…−3), the systems room (−3…6.2), the cockpit (6.2…11)
+    // inside: the hold (z −8.5…−4.2), the living room and the systems alcove (−4.2…3.0), the cockpit (3.0…7.4)
     const wallZ = (z, door = 1.0) => {
       box(-S.inner, S.deck, z - 0.05, -door / 2, S.ceil, z + 0.05, M.lining);
       box(door / 2, S.deck, z - 0.05, S.inner, S.ceil, z + 0.05, M.lining);
@@ -274,51 +279,57 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
       deco(-door / 2 - 0.06, S.deck, z - 0.07, -door / 2, S.deck + 2.16, z + 0.07, M.accent);
       deco(door / 2, S.deck, z - 0.07, door / 2 + 0.06, S.deck + 2.16, z + 0.07, M.accent);
     };
-    wallZ(-3, 1.2);
-    wallZ(6.2, 1.0);
-    sign('ТРЮМ', 1.2, 0.3, 0, S.deck + 2.35, -3.06, Math.PI);
-    sign('ОТСЕК СИСТЕМ', 1.6, 0.3, 0, S.deck + 2.35, -2.94);
-    sign('КАБИНА', 1.2, 0.3, 0, S.deck + 2.35, 6.14);
-    // the hold: tie-down rails and three crates
-    for (const x of [-2.2, 2.2]) deco(x - 0.05, S.deck, S.aft, x + 0.05, S.deck + 0.03, -3, M.line);
-    for (const [x, z, w, d, h] of [[-1.6, -11.5, 1.6, 1.2, 1.1], [-1.6, -9.8, 1.6, 1.2, 0.8], [1.5, -6.4, 1.2, 1.6, 1.3]]) {
-      box(x - w / 2, S.deck, z - d / 2, x + w / 2, S.deck + h, z + d / 2, M.crate);
-      walks.push({x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y: () => S.deck + h});
+    wallZ(-4.2, 1.2);
+    wallZ(3.0, 1.0);
+    sign('ТРЮМ · 4 SCU', 1.4, 0.3, 0, S.deck + 2.35, -4.26, Math.PI);
+    sign('ЖИЛОЙ ОТСЕК · СИСТЕМЫ', 2.0, 0.3, 0, S.deck + 2.35, -4.14);
+    sign('КАБИНА', 1.2, 0.3, 0, S.deck + 2.35, 2.94);
+    // the hold: tie-down rails and four containers of 1 SCU (1.25 m cubes), two by two
+    for (const x of [-2.2, 2.2]) deco(x - 0.05, S.deck, S.aft, x + 0.05, S.deck + 0.03, -4.2, M.line);
+    for (const [x, z, h] of [[-1.55, -7.6, 1.25], [-1.55, -6.25, 1.25], [1.55, -7.6, 1.25], [1.55, -6.25, 0]]) {
+      if (!h) continue;
+      box(x - 0.62, S.deck, z - 0.62, x + 0.62, S.deck + h, z + 0.62, M.crate);
+      walks.push({x0: x - 0.62, x1: x + 0.62, z0: z - 0.62, z1: z + 0.62, y: () => S.deck + h});
     }
-    // the systems room: lockers to port, the engineering alcove to starboard
-    for (let z = -2.6; z < 1.6; z += 0.65) box(S.inner - 0.55, S.deck, z, S.inner, S.deck + 2.0, z + 0.6, M.steel);
+    // the living room, port side: the bunk and the shower cabin; lockers by the door
+    box(1.65, S.deck, -3.9, S.inner, S.deck + 0.55, -1.8, M.steel);
+    deco(1.7, S.deck + 0.55, -3.85, S.inner - 0.05, S.deck + 0.7, -1.85, M.lining);
+    deco(1.7, S.deck + 0.7, -3.85, S.inner - 0.05, S.deck + 0.8, -3.35, M.lining);
+    box(1.4, S.deck, -1.6, S.inner, S.ceil, -1.55, M.lining);
+    deco(1.4, S.deck, -1.6, 1.45, S.ceil, -0.3, M.glass);
+    deco(1.7, S.ceil - 0.25, -1.1, 2.3, S.ceil - 0.2, -0.8, M.steel);
+    for (let z = -3.9; z < -2.2; z += 0.6) box(-S.inner, S.deck, z, -S.inner + 0.55, S.deck + 2.0, z + 0.55, M.steel);
     // the alcove: the breaker panel on the starboard wall, a conduit going down to the pod
     deco(-S.inner + 0.02, S.deck, 0.3, -S.inner + 0.08, S.deck + 2.3, 0.4, M.cable);
     deco(-S.inner + 0.02, S.deck, 2.1, -S.inner + 0.08, S.deck + 2.3, 2.2, M.cable);
-    // the cockpit: two seats, the console, the windows
-    for (const x of [-0.8, 0.8]) {
-      box(x - 0.3, S.deck, 8.0, x + 0.3, S.deck + 0.5, 8.6, M.black);
-      deco(x - 0.3, S.deck + 0.5, 7.95, x + 0.3, S.deck + 1.4, 8.05, M.black);
-    }
-    box(-2.3, S.deck, 9.9, 2.3, S.deck + 1.0, S.fwd, M.steel);
-    deco(-2.3, S.deck + 1.0, 10.2, 2.3, S.deck + 1.05, S.fwd, M.black);
+    // the cockpit: the pilot's seat, a jump seat behind it, the console, the windows
+    box(-0.3, S.deck, 4.6, 0.3, S.deck + 0.5, 5.2, M.black);
+    deco(-0.3, S.deck + 0.5, 4.55, 0.3, S.deck + 1.4, 4.65, M.black);
+    box(-1.6, S.deck, 3.4, -1.1, S.deck + 0.45, 3.9, M.black);
+    box(-2.3, S.deck, 6.4, 2.3, S.deck + 1.0, S.fwd, M.steel);
+    deco(-2.3, S.deck + 1.0, 6.7, 2.3, S.deck + 1.05, S.fwd, M.black);
     deco(-2.4, S.deck + 1.2, S.fwd - 0.02, 2.4, S.ceil, S.fwd, M.glass);
     // the nose
-    box(-2.4, 1.1, S.fwd, 2.4, S.deck + 1.2, 12.6, M.hull);
-    box(-1.7, 1.3, 12.6, 1.7, 3.2, 13.8, M.hull);
-    deco(-1.0, 1.6, 13.8, 1.0, 2.8, 14.4, M.hullDark);
-    deco(-2.4, S.deck + 1.2, S.fwd, 2.4, S.deck + 1.6, 11.6, M.hull);
-    // wings, nacelles, gear
+    box(-2.4, 1.1, S.fwd, 2.4, S.deck + 1.2, 9.0, M.hull);
+    box(-1.7, 1.3, 9.0, 1.7, 3.2, 10.2, M.hull);
+    deco(-1.0, 1.6, 10.2, 1.0, 2.8, 10.8, M.hullDark);
+    deco(-2.4, S.deck + 1.2, S.fwd, 2.4, S.deck + 1.6, 8.0, M.hull);
+    // wings to a span of 13 m, two engines aft, gear
     for (const sx of [-1, 1]) {
-      const a = sx > 0 ? [S.x, 7.5] : [-7.5, -S.x];
-      deco(a[0], 2.2, -7, a[1], 2.45, 1, M.hull);
-      deco(sx > 0 ? 6.9 : -7.5, 2.2, -7.2, sx > 0 ? 7.5 : -6.9, 3.0, -4.2, M.accent);
-      const n = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.15, 7.0, 20), M.hullDark);
-      n.rotation.x = Math.PI / 2; n.position.set(sx * 4.4, 3.5, -11.5); n.castShadow = true;
+      const a = sx > 0 ? [S.x, 6.5] : [-6.5, -S.x];
+      deco(a[0], 2.2, -6.2, a[1], 2.45, 0.6, M.hull);
+      deco(sx > 0 ? 5.9 : -6.5, 2.2, -6.4, sx > 0 ? 6.5 : -5.9, 3.0, -3.6, M.accent);
+      const n = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 5.0, 20), M.hullDark);
+      n.rotation.x = Math.PI / 2; n.position.set(sx * 3.9, 3.4, -7.5); n.castShadow = true;
       scene.add(n);
-      const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.3, 20), M.black);
-      ex.rotation.x = Math.PI / 2; ex.position.set(sx * 4.4, 3.5, -15.05); scene.add(ex);
-      deco(sx * 4.4 - 0.15, 2.45, -9.5, sx * 4.4 + 0.15, 2.55, -7.0, M.hull);
-      box(sx * 2.2 - 0.12, 0, -6.12, sx * 2.2 + 0.12, 0.9, -5.88, M.steel);
-      box(sx * 2.2 - 0.25, 0, -6.4, sx * 2.2 + 0.25, 0.55, -5.6, M.rubber);
+      const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.3, 20), M.black);
+      ex.rotation.x = Math.PI / 2; ex.position.set(sx * 3.9, 3.4, -10.05); scene.add(ex);
+      deco(sx * 3.9 - 0.15, 2.45, -6.2, sx * 3.9 + 0.15, 2.5, -5.0, M.hull);
+      box(sx * 2.2 - 0.12, 0, -5.12, sx * 2.2 + 0.12, 0.9, -4.88, M.steel);
+      box(sx * 2.2 - 0.25, 0, -5.4, sx * 2.2 + 0.25, 0.55, -4.6, M.rubber);
     }
-    box(-0.1, 0, 8.9, 0.1, 0.9, 9.1, M.steel);
-    box(-0.2, 0, 8.7, 0.2, 0.45, 9.3, M.rubber);
+    box(-0.1, 0, 5.9, 0.1, 0.9, 6.1, M.steel);
+    box(-0.2, 0, 5.7, 0.2, 0.45, 6.3, M.rubber);
     // the starboard pod: the power module bay behind the service hatch
     const PX = [-4.0, -S.x], PY = [0.7, 2.2], PZ = [-1.2, 3.2];
     box(PX[0], PY[0], PZ[0], PX[1], 0.9, PZ[1], M.hullDark);            // floor of the bay
@@ -330,9 +341,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
     deco(-3.98, 0.9, 2.04, -3.9, 2.0, 2.08, M.accent);
     sign('СИЛОВОЙ МОДУЛЬ · 600 В', 1.6, 0.22, -4.02, 2.08, 1.0, -Math.PI / 2, {bg: '#e0b43a', fg: '#1a1a1a', size: 0.66});
     // the name on the hull
-    sign('КАЙРА', 4.0, 0.8, S.x + 0.01, 3.3, -8.5, Math.PI / 2, {bg: 'rgba(0,0,0,0)', fg: '#2b3642', size: 0.8});
-    sign('КАЙРА', 4.0, 0.8, -S.x - 0.01, 3.3, -8.5, -Math.PI / 2, {bg: 'rgba(0,0,0,0)', fg: '#2b3642', size: 0.8});
-    sign('КРС-28 · бортовой 41-07', 3.0, 0.3, -S.x - 0.01, 2.6, -8.5, -Math.PI / 2, {bg: 'rgba(0,0,0,0)', fg: '#2b3642'});
+    sign('СТРИЖ', 3.4, 0.8, S.x + 0.01, 3.3, -5.6, Math.PI / 2, {bg: 'rgba(0,0,0,0)', fg: '#2b3642', size: 0.8});
+    sign('СТРИЖ', 3.4, 0.8, -S.x - 0.01, 3.3, -5.6, -Math.PI / 2, {bg: 'rgba(0,0,0,0)', fg: '#2b3642', size: 0.8});
+    sign('СТ-20 · бортовой 20-04', 3.0, 0.3, -S.x - 0.01, 2.6, -5.6, -Math.PI / 2, {bg: 'rgba(0,0,0,0)', fg: '#2b3642'});
     // the magnetic tray on the pod for the bolts of the hatch and the clamps
     deco(-4.06, 1.0, 2.35, -4.0, 1.12, 2.95, M.black);
     // the empty openings: what to aim at when the panel or the module is out
@@ -341,7 +352,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   }
   // the work platform along the port side: 3 m up, stairs to the nose
   {
-    const PL = {x0: 2.95, x1: 5.0, z0: 2.0, z1: 10.0, y: 3.0};
+    const PL = {x0: 2.95, x1: 5.0, z0: -0.4, z1: 6.8, y: 3.0};
     box(PL.x0, PL.y - 0.1, PL.z0, PL.x1, PL.y, PL.z1, M.steel, {collide: false, walk: true});
     for (const [x, z] of [[3.1, 2.2], [4.85, 2.2], [3.1, 9.8], [4.85, 9.8], [4.85, 6]]) box(x - 0.06, 0, z - 0.06, x + 0.06, PL.y - 0.1, z + 0.06, M.yellow);
     box(PL.x1 - 0.05, PL.y, PL.z0, PL.x1, PL.y + 1.1, PL.z1, M.yellow);
@@ -359,9 +370,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
     // three skin panels taken off, standing against the rail
     for (let i = 0; i < 3; i++) {
       const p = deco(0, 0, 0, 1, 1, 1, M.hull);
-      p.scale.set(0.03, 1.9, 1.95); p.position.set(PL.x1 - 0.25 - i * 0.05, PL.y + 0.95, 6.2 + i * 0.25); p.rotation.z = 0.12;
+      p.scale.set(0.03, 1.9, 1.95); p.position.set(PL.x1 - 0.25 - i * 0.05, PL.y + 0.95, 4.6 + i * 0.25); p.rotation.z = 0.12;
     }
-    sign('ОБШИВКА СНЯТА · КАРКАС', 2.2, 0.28, PL.x1 - 0.02, PL.y + 1.3, 4.0, -Math.PI / 2, {size: 0.55});
+    sign('ОБШИВКА СНЯТА · КАРКАС', 2.2, 0.28, PL.x1 - 0.02, PL.y + 1.3, 1.6, -Math.PI / 2, {size: 0.55});
   }
 
   // ---------- the workshop corner: board, bench, stand, shelf, rack, bin ----------
@@ -450,11 +461,11 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   const CK = site.cockpit;
   const cockpitScreen = screen(1.1, 0.62, CK[0], CK[1], CK[2] + 0.05, Math.PI, 360);
   cockpitScreen.rotation.x = -0.25;
-  box(0.7, 2.95, 10.25, 0.86, 3.03, 10.4, M.blue, {collide: false, t: {type: 'check', name: 'Кнопка «Проверка»', note: 'Проверка готовности корабля к вылету'}});
+  box(0.7, 2.95, CK[2] + 0.05, 0.86, 3.03, CK[2] + 0.2, M.blue, {collide: false, t: {type: 'check', name: 'Кнопка «Проверка»', note: 'Проверка готовности корабля к вылету'}});
   // the work order on a stand by the personnel door
   {
     box(-24.05, 0, -12.05, -23.95, 1.9, -11.95, M.steel);
-    const card = textPlane(0.9, 1.2, (g, W, Hh) => lines(g, W, Hh, 'НАРЯД 12-0417 · «Кайра»', [
+    const card = textPlane(0.9, 1.2, (g, W, Hh) => lines(g, W, Hh, 'НАРЯД 12-0417 · «Стриж» СТ-20', [
       ['Неисправность: нет выхода силового модуля, борт не проходит проверку.', '#F08A4B'],
       'Обычный ремонт: сменить модуль на исправный со стеллажа и проверить корабль.',
       'Модуль на 600 В: перед работой отключить шину рубильником в отсеке систем.',
@@ -880,7 +891,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
     if (!V.ship_problems.length) shipRows.push(['Все линии в норме', yes]);
     shipRows.push([V.ship_ready ? 'Проверка пройдена' : 'Проверка не пройдена', V.ship_ready ? yes : dim]);
     textPlaneRepaint(breakerScreen, 'ЩИТОК ПИТАНИЯ', shipRows, 0.08);
-    textPlaneRepaint(cockpitScreen, V.ship_ready ? '«КАЙРА» · ГОТОВА К ВЫЛЕТУ' : '«КАЙРА» · НЕ ГОТОВА', [
+    textPlaneRepaint(cockpitScreen, V.ship_ready ? '«СТРИЖ» · ГОТОВ К ВЫЛЕТУ' : '«СТРИЖ» · НЕ ГОТОВ', [
       ...shipRows,
       [`Время смены: ${fmtTime(V.time_ms)}`, dim]
     ], 0.07);
