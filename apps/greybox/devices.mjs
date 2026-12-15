@@ -142,6 +142,22 @@ export function createDevices({THREE, scene}) {
     }
     root.add(bracket);
   }
+  // the pointer of the interaction mode (hold F, as in Star Citizen): a ring on the visor that the mouse
+  // moves while the camera barely turns; the crosshair stays in the centre
+  const pointer = at(panel(THREE, 0.05, 0.05, 64, {order: 1003}), 0, 0);
+  pointer.paint((g, W, H) => {
+    g.strokeStyle = INK.attention; g.lineWidth = 5;
+    g.beginPath(); g.arc(W / 2, H / 2, W * 0.36, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = INK.attention; g.beginPath(); g.arc(W / 2, H / 2, W * 0.08, 0, Math.PI * 2); g.fill();
+  });
+  pointer.mesh.visible = false;
+  // the interaction points within reach, marked while the mode is on (Star Citizen highlights them)
+  const MARKS = 16;
+  const markGeo = new THREE.BufferGeometry();
+  markGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(MARKS * 3), 3));
+  const marks = new THREE.Points(markGeo, new THREE.PointsMaterial({color: INK.attention, size: 9, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.85, fog: false}));
+  marks.renderOrder = 1003; marks.frustumCulled = false; marks.visible = false;
+  scene.add(marks);
   // the label by gaze: one at a time, in the world beside the thing
   const label = panel(THREE, 0.42, 0.21, 220);
   scene.add(label.mesh);
@@ -156,7 +172,7 @@ export function createDevices({THREE, scene}) {
   root.add(holo.mesh);
   const TABS = ['Задание', 'Счёт', 'Карта', 'Груз', 'Управление', 'Отладка'];
   // the host's culling (rooms, small on screen) must never hide what the body wears
-  for (const o of [root, label.mesh]) o.traverse(x => { x.userData.keep = true; });
+  for (const o of [root, label.mesh, marks]) o.traverse(x => { x.userData.keep = true; });
 
   const st = {
     worn: false, bootT: 1, wristUp: false, wristK: 0, tab: 2, notices: [], lensText: '', taskText: '', calling: false,
@@ -267,6 +283,17 @@ export function createDevices({THREE, scene}) {
     // the map module draws the map tab: its screen sits in the holo below the tabs (0.65 × 0.377 m)
     attachMap(root) { mapRoot = root; holo.mesh.add(root); dirty.holo = true; },
     get mapOpen() { return st.wristK > 0.01 && st.tab === 2; },
+    // the interaction mode: the pointer at (x, y) in the frame (−1…1), and the points to mark (world positions)
+    pointer(on, x = 0, y = 0, points = []) {
+      st.pointer = on ? {x, y} : null;
+      marks.visible = on && points.length > 0;
+      if (marks.visible) {
+        const a = markGeo.attributes.position;
+        for (let i = 0; i < MARKS; i++) { const p = points[Math.min(i, points.length - 1)]; a.setXYZ(i, p.x, p.y, p.z); }
+        a.needsUpdate = true;
+        markGeo.setDrawRange(0, Math.min(MARKS, points.length));
+      }
+    },
     get wristUp() { return st.wristUp; },
     tab(i) { if (i >= 0 && i < TABS.length) { st.tab = i; dirty.holo = true; } },
     get tabNow() { return st.tab; },
@@ -302,6 +329,12 @@ export function createDevices({THREE, scene}) {
       holo.mesh.position.set(-0.1, -0.44 + 0.38 * k, -0.62);
       holo.mesh.rotation.set(-0.06, 0.12, 0);
       holo.mesh.scale.setScalar(0.4 + 0.6 * k);
+      // the pointer of the interaction mode, where the mouse put it in the frame
+      pointer.mesh.visible = !!st.pointer && on;
+      if (pointer.mesh.visible) {
+        const tv = Math.tan((camera.fov || 70) * Math.PI / 360), th = tv * (camera.aspect || 16 / 9);
+        pointer.mesh.position.set(st.pointer.x * D * th, st.pointer.y * D * tv, -D);
+      }
       // the label by gaze hangs beside the thing, turned to the eyes, the same size to the eye
       label.mesh.visible = on && b >= 1 && !!st.look && !!st.lookAt;
       if (label.mesh.visible) {
