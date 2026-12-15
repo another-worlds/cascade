@@ -349,7 +349,8 @@ export function createDevices({THREE, scene}) {
         rel.applyQuaternion(gq.copy(q).invert());
         const tvz = tv * zk, thz = th * zk;
         let x = rel.z < 0 ? rel.x / -rel.z / thz : Math.sign(rel.x || 1) * 9, y = rel.z < 0 ? rel.y / -rel.z / tvz : rel.y / Math.max(1e-3, Math.abs(rel.x)) * 9;
-        const edge = Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.72);
+        // at the edge the diamond and its words stay whole on the visor
+        const edge = Math.max(Math.abs(x) / (0.86 - 0.13 / (D * th)), Math.abs(y) / 0.72);
         if (edge > 1) { x /= edge; y /= edge; }
         goal.mesh.position.set(x * D * th, y * D * tv - 0.0225, -D);   // the diamond's centre on the goal, its words below
         const t = `${st.goal.name} · ${dist < 1000 ? Math.round(dist) + ' м' : (dist / 1000).toFixed(1).replace('.', ',') + ' км'}`;
@@ -359,7 +360,10 @@ export function createDevices({THREE, scene}) {
             const cx = W * 0.5, cy = 30;
             g.strokeStyle = INK.attention; g.lineWidth = 5;
             g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx + 22, cy); g.lineTo(cx, cy + 22); g.lineTo(cx - 22, cy); g.closePath(); g.stroke();
-            text(g, t, cx, H - 14, 34, INK.attention, {align: 'center', weight: 600});
+            // a long name gets a smaller font, never a cut word
+            g.font = `600 34px ${FONT}`;
+            const fs = Math.max(18, Math.min(34, 34 * (W - 16) / Math.max(1, g.measureText ? g.measureText(t).width : t.length * 17)));
+            text(g, t, cx, H - 14, fs, INK.attention, {align: 'center', weight: 600});
           });
         }
       }

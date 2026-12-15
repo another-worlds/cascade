@@ -35,6 +35,18 @@ Not yet: walkable streets and bridges of the plaza tier, the three layers of
 traffic, transit between tiers, the shadow and the rumble of the giant (with
 the sound step).
 
+## Later
+
+2026-12-16, the third wave of the tactile slice: **the plaza of level 91.**
+From platform 1 of the hub the way crosses both tracks at their south end (the
+car's tail stops at −50, so nothing runs there), goes through a passage of 46 m
+in the tower and comes out on a deck of 38 × 30 m on the west face, 320 m over
+the zero level, the top of the plaza tier: four kiosks with lit fronts, benches
+to the view over the canyon, planters, lamp posts, a glass rail, people
+standing and walking. It is lit by its own glowing things, no new lamps. On
+the map of every scale and in the teleport of `?debug`. Still not yet: the
+bridges to other blocks, the three layers of traffic, transit between tiers.
+
 ## Evidence
 
 Pictures in Chromium (headless): the view from the hab window over the tiers,

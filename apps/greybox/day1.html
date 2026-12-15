@@ -274,6 +274,7 @@ const M = {
   path: new THREE.MeshBasicMaterial({color: '#FF8A3D'}),
   coffee: new THREE.MeshBasicMaterial({color: '#3B2416'}),
   facade: new THREE.MeshLambertMaterial({color: '#4A4C52'}),
+  plant: new THREE.MeshStandardMaterial({color: '#4F7A52', roughness: 0.9}),
   edge: new THREE.LineBasicMaterial({color: '#4D5557', transparent: true, opacity: 0.55})
 };
 const MODMAT = {
@@ -761,7 +762,9 @@ const TLDOOR = {name: 'Дверь лифта', code: 'LD-140 v1', facts: [['Пр
   addBox(26, Y - 1.7, -64, 32, Y - 1.4, -12, M.dark);
   for (const [x0, x1] of [[43.8, 43.9], [38.6, 38.7], [31.9, 32]]) addBox(x0, Y - 1.4, -64, x1, Y - 0.3, -12, M.wall);
   for (const x of [41.2, 42.8, 28.2, 29.8]) deco(x - 0.08, Y - 1.4, -64, x + 0.08, Y - 1.25, -12, M.frame, {edges: false});
-  addBox(25.8, Y - 1.7, -64, 26, Y + 10, -12, M.wall);
+  addBox(25.8, Y - 1.7, -61, 26, Y + 10, -12, M.wall);
+  addBox(25.8, Y + 3.5, -64, 26, Y + 10, -61, M.wall);   // over the door to the plaza
+  addBox(25.8, Y - 1.7, -64, 26, Y - 0.3, -61, M.wall);
   addBox(25.8, Y - 1.7, -64.2, 56, Y + 10, -64, M.wall);
   addBox(55.8, Y, -64, 56, Y + 10, -31.4, M.wall);
   addBox(55.8, Y, -27.2, 56, Y + 10, -12, M.wall);
@@ -780,9 +783,10 @@ const TLDOOR = {name: 'Дверь лифта', code: 'LD-140 v1', facts: [['Пр
   // platform screen doors: they open only where the car stands with its doors open
   const trainHere = () => train.state === 'stop' && train.open > 0.9 && train.s < 1;
   const PSD = {name: 'Дверь платформы', code: 'PSD-1', facts: [['Открывается', 'когда поезд стоит и его двери открыты']]};
-  for (const [a, b] of [[-64, -44.0], [-42.4, -33.6], [-32.0, -12]]) { glassPane(43.95, Y, a, 44.05, Y + 2.0, b); deco(43.92, Y + 2.0, a, 44.08, Y + 2.15, b, M.frame); }
+  // the south end of track 1 is never reached by the car (its tail stops at −50): the way to the plaza crosses there
+  for (const [a, b] of [[-61, -44.0], [-42.4, -33.6], [-32.0, -12]]) { glassPane(43.95, Y, a, 44.05, Y + 2.0, b); deco(43.92, Y + 2.0, a, 44.08, Y + 2.15, b, M.frame); }
   for (const z0 of [-44.0, -33.6]) addDoor(43.95, Y, z0, 44.05, Y + 2.0, z0 + 1.6, 'z', -1.5, PSD, {when: trainHere, mat: M.glassDoor});
-  glassPane(38.55, Y, -64, 38.65, Y + 2.0, -12);
+  glassPane(38.55, Y, -61, 38.65, Y + 2.0, -12);
   // the way to the car, lit: from the lift door along the platform
   deco(44.2, Y + 0.005, -62, 44.5, Y + 0.02, -14, M.path, {edges: false, shadow: false});
   deco(44.7, Y + 0.005, -29.6, 55.6, Y + 0.02, -29.0, M.path, {edges: false, shadow: false});
@@ -820,6 +824,56 @@ const TLDOOR = {name: 'Дверь лифта', code: 'LD-140 v1', facts: [['Пр
   deco(28.8, Y + 2.4, -59, 29.2, Y + 2.48, -31, M.warm, {edges: false, shadow: false});
   // people for scale
   for (const [x, z, yaw, job] of [[47, -50, 1.57, 'ждёт поезд'], [48.6, -47.5, 1.9, 'ждёт поезд'], [53, -52, -1.57, 'читает табло'], [46.5, -36, 1.57, 'ждёт поезд'], [49, -24, 3.1, 'стоит в очереди к киоску'], [51.5, -40, 0.4, 'говорит по связи'], [53.6, -20, -2, 'пьёт кофе'], [35, -50, 1.57, 'ждёт поезд, которого не будет'], [36, -30, 1.3, 'смотрит на ремонт пути'], [34, -20, 0, 'идёт к лифту']]) npc(x, z, yaw, who('Житель башни', job), true, Y);
+}
+// ---------- the plaza of level 91 (the tactile slice, wave 3; ADR 0035, «Not yet») ----------
+// The top of the plaza tier: from platform 1 across both tracks at their south end, through a passage of
+// 46 m in the tower, out onto a deck of 38 × 30 m on the west face, 320 m over the zero level: kiosks
+// with lit fronts, benches to the view, people walking. Lit by its own glowing things, no new lamps.
+const plazaWalkers = [];
+{
+  const Y = HUB, G0 = -63.8, G1 = -61;
+  const who = (name, job) => ({name, code: 'NPC · плаза 91', facts: [['Занят', job]], src: 'NPC: ' + job + '.'});
+  const rail = (x0, z0, x1, z1) => { glassPane(x0, Y, z0, x1, Y + 1.1, z1); deco(x0 - 0.03, Y + 1.1, z0 - 0.03, x1 + 0.03, Y + 1.18, z1 + 0.03, M.frame, {shadow: false}); };
+  // the crossing over track 1 and track 2, a rail on the side of the open pit
+  addBox(38.6, Y - 0.3, G0, 43.9, Y, G1, M.floor, {kit: FLOORP});
+  addBox(26, Y - 0.3, G0, 32, Y, G1, M.floor, {kit: FLOORP});
+  rail(38.6, G1, 43.9, G1 + 0.08); rail(26, G1, 32, G1 + 0.08);
+  deco(26, Y + 0.005, G0 + 1.1, 55.6, Y + 0.02, G0 + 1.7, M.path, {edges: false, shadow: false});
+  label('Плаза · уровень 91 →', 34.5, Y + 3.2, G0 + 0.3, 0.42, '#FFB347');
+  // the passage through the tower
+  addBox(-20, Y - 0.3, G0, 25.8, Y, G1, M.floor, {kit: FLOORP});
+  addBox(-20, Y, G0 - 0.2, 25.8, Y + 3.5, G0, M.wall);
+  addBox(-20, Y, G1, 25.8, Y + 3.5, G1 + 0.2, M.wall);
+  deco(-20, Y + 3.5, G0 - 0.2, 25.8, Y + 3.7, G1 + 0.2, M.wall, {shadow: false});
+  for (let x = -17; x < 25; x += 6) lamp(x, G0 + 0.9, x + 2, G1 - 0.9, Y + 3.5);
+  deco(-20, Y + 0.005, G0 + 1.1, 25.8, Y + 0.02, G0 + 1.7, M.path, {edges: false, shadow: false});
+  // the deck on the west face: 38 × 30 m, a glass rail on three sides
+  const X0 = -58, X1 = -20, Z0 = -76, Z1 = -46;
+  addBox(X0, Y - 0.6, Z0, X1, Y, Z1, M.floor, {kit: {name: 'Плаза уровня 91', code: 'верх яруса-площади', facts: [['Высота', '320 м над нулевым уровнем'], ['Ярус', 'площадь: тёплый свет, витрины']]}});
+  deco(X0 + 1, Y - 2.6, Z0 + 1, X1, Y - 0.6, Z1 - 1, M.dark, {shadow: false});
+  rail(X0, Z0, X0 + 0.08, Z1); rail(X0, Z0, X1, Z0 + 0.08); rail(X0, Z1 - 0.08, X1, Z1);
+  // kiosks along the tower: a counter, a lit front, a sign over it
+  const KIOSK = [['Кофе «Утро»', 'горячее с собой', -74, -70], ['Связь и карты', 'тарифы на браслет', -69, -65], ['Мелкий ремонт', 'предохранители, кабели', -58, -54], ['Лапша', 'открыто всю ночь', -52, -48]];
+  for (const [name, what, za, zb] of KIOSK) {
+    addBox(-24, Y, za, -20, Y + 3, zb, M.prop, {kit: {name, code: 'киоск · плаза 91', facts: [['Здесь', what], ['Касса', 'по браслету']]}});
+    deco(-24.05, Y + 1.1, za + 0.3, -24, Y + 2.6, zb - 0.3, M.warm, {edges: false, shadow: false});
+    deco(-25.2, Y + 3, za - 0.2, -20, Y + 3.15, zb + 0.2, M.frame, {shadow: false});
+    label(name, -24.4, Y + 3.6, (za + zb) / 2, 0.32, '#FFD9A8');
+  }
+  // benches to the view, planters, lamp posts
+  for (const z of [-71, -61, -51]) addBox(X0 + 3, Y, z - 1.2, X0 + 3.6, Y + 0.45, z + 1.2, M.soft, {kit: {name: 'Скамья', code: 'плаза 91', facts: [['Вид', 'каньон и ярусы города']]}});
+  for (const [x, z] of [[-40, -72], [-40, -50], [-30, -66], [-30, -56]]) { addBox(x - 0.8, Y, z - 0.8, x + 0.8, Y + 0.7, z + 0.8, M.frame); deco(x - 0.6, Y + 0.7, z - 0.6, x + 0.6, Y + 1.6, z + 0.6, M.plant, {edges: false}); }
+  for (const [x, z] of [[-50, -74], [-50, -48], [-34, -74], [-34, -48], [X0 + 1, -61]]) { deco(x - 0.08, Y, z - 0.08, x + 0.08, Y + 3.2, z + 0.08, M.frame, {shadow: false}); deco(x - 0.25, Y + 3.2, z - 0.25, x + 0.25, Y + 3.35, z + 0.25, M.warm, {edges: false, shadow: false}); }
+  label('ПЛАЗА · УРОВЕНЬ 91', -21, Y + 5.2, (G0 + G1) / 2, 1.0, '#FFB347');
+  for (const [x, z, yaw, job] of [[-25.5, -72, -1.57, 'берёт кофе'], [-25.5, -50, -1.57, 'ждёт лапшу'], [X0 + 4.2, -61, 1.57, 'смотрит на город']]) npc(x, z, yaw, who('Житель плазы', job), true, Y);
+  // people walking: slow loops over the deck (not solid; a greybox crowd)
+  for (let i = 0; i < 6; i++) {
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.36, 6, 16), M.npc);
+    body.castShadow = true;
+    scene.add(body);
+    thing(body, who('Прохожий', 'гуляет по плазе'));
+    plazaWalkers.push({mesh: body, cx: -40 + (i % 3 - 1) * 4, cz: i < 3 ? -66 : -56, rx: 5 + (i % 3), rz: 4 + (i % 2) * 3, w: (i % 2 ? 1 : -1) * (0.09 + i * 0.012), a: i * 1.3, y: Y});   // inside the deck, clear of the kiosks
+  }
 }
 moveLevel(habMark, HOME);
 
@@ -1765,7 +1819,8 @@ for (let gx = -30; gx <= 30; gx++) for (let gz = -14; gz <= 60; gz++) {
 {
   const b = B.length, Y = y => y + HOME.y - GROUND;
   B.push({name: 'Наша башня', h: Y(140), w: 76, d: 72});
-  const holes = [[39.5, -0.3, -31.4, 56.3, 3.3, -27.2], [25.8, HUB - 1.9, -64.2, 56.3, HUB + 10.3, -11.8], [39.2, HUB - 1.9, -12, 44.8, HUB + 3.8, 16.5]];
+  const holes = [[39.5, -0.3, -31.4, 56.3, 3.3, -27.2], [25.8, HUB - 1.9, -64.2, 56.3, HUB + 10.3, -11.8], [39.2, HUB - 1.9, -12, 44.8, HUB + 3.8, 16.5],
+    [-20.5, HUB - 0.6, -64.2, 26, HUB + 3.9, -60.6]];   // the passage from the hub to the plaza on the west face
   for (const box of [[-20, -9999, -72, 56, 90, 0.25], [-20, -9999, 0.25, 56, -14, 16], [-70, -9999, -150, 110, -310, 120], [-4, 90, -56, 40, 140, -16]]) {
     for (const [x0, y0, z0, x1, y1, z1] of carve(box, holes)) tiers.push({x: HOME.x + (x0 + x1) / 2, z: HOME.z + (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, y0: y0 < -9000 ? 0 : Y(y0), y1: Y(y1), b});
   }
@@ -2130,6 +2185,14 @@ const craftT = new Uint8Array(craftCount), craftJ = new Uint32Array(craftCount),
 const haulers = new THREE.InstancedMesh(new THREE.BoxGeometry(14, 9, 46), new THREE.MeshLambertMaterial({color: '#D9D6CF', emissive: '#8A6A40'}), 14);
 haulers.frustumCulled = false;
 scene.add(haulers);
+// the people of the plaza walk their slow loops, facing where they go (in the tower's frame, moved by HOME)
+function animatePlaza(time) {
+  for (const w of plazaWalkers) {
+    const a = w.a + time * w.w, x = w.cx + Math.cos(a) * w.rx, z = w.cz + Math.sin(a) * w.rz;
+    w.mesh.position.set(HOME.x + x, HOME.y + w.y + 0.9, HOME.z + z);
+    w.mesh.rotation.y = Math.atan2(Math.sin(a) * w.rx * Math.sign(w.w), -Math.cos(a) * w.rz * Math.sign(w.w));
+  }
+}
 function animateWorld(time) {
   moveGiant(S.clock + 112);   // it crosses the canyon before the hab window some 8 s into the day
   let i = 0;
@@ -3592,6 +3655,7 @@ const WARP_PLACES = [
   {name: 'Хаб', at: () => [HOME.x + 43.6, HOME.y, HOME.z - 4.6], look: [HOME.x + 43.2, HOME.y + 1.6, HOME.z + 10]},
   {name: 'Наружный лифт', at: () => [HOME.x + 52, HOME.y, HOME.z - 29.3], look: [HOME.x + 58, HOME.y + 1.6, HOME.z - 29.3]},
   {name: 'Узел башни, метро', at: () => [45.2, HOME.y + HUB, HOME.z - 40], look: [35, HOME.y + HUB + 1.6, HOME.z - 43.2]},
+  {name: 'Плаза уровня 91', at: () => [HOME.x - 30, HOME.y + HUB, HOME.z - 62.4], look: [HOME.x - 58, HOME.y + HUB + 1.4, HOME.z - 61]},
   {name: 'Метро в космопорту', at: () => [46, 0, -40], look: [46, 1.6, -20]},
   {name: 'Ремонтный этаж', at: () => [40, RF, -29.3], look: [0, RF + 1.6, -29.3]},
   {name: 'Бокс Б-12', at: () => [27.97, plat.at, -25], look: [19.6, plat.at + 2, -19.9]},
@@ -3850,6 +3914,7 @@ function frame(now) {
   range.begin(eyesNow());
   const time = (now - t0) / 1000;
   animateWorld(time);
+  animatePlaza(time);
   animateShop(time);
   updateHeld(dt);
   updateSparks(dt);
@@ -3919,6 +3984,7 @@ function face(x, y, z) {
   const places = [
     {name: 'Квартира', sub: L(160) + ' · хаб башни', at: [HOME.x + 43, HOME.y + 1.6, HOME.z - 4], range: [1.2, 3.9]},
     {name: 'Транспортный узел', sub: L(91) + ' · лифты, метро', at: [HOME.x + 48, HOME.y + HUB + 1.6, HOME.z - 35], range: [1.2, 3.9]},
+    {name: 'Плаза', sub: L(91) + ' · киоски, вид на каньон', at: [HOME.x - 40, HOME.y + HUB + 1.6, HOME.z - 61], range: [1.2, 3.9]},
     {line: metro, range: [2.2, 4.9]},
     {name: 'Метро · линия 1', sub: 'башня — космопорт, 2 км', at: metro[12], range: [2.9, 4.9], color: INK_CALM},
     {name: 'Космопорт', sub: L(69) + ' · ремонтные цеха', at: [50, 1.6, -50], range: [1.2, 4.6]},
