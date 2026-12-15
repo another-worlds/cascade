@@ -558,6 +558,9 @@ pub enum Act {
     Breaker { on: bool },
     /// Order a new power module from the supplier at the bench terminal; it comes up the freight lift.
     Order,
+    /// Call the mechanic at the bench terminal: he does the same swap with his own hands and his own
+    /// kit, and orders the module himself (ADR 0046).
+    Hire,
     /// Bleed a module's capacitor bank with the probe.
     Discharge { part: PartId },
     /// Read a part with the tester.
@@ -578,7 +581,16 @@ pub struct Slide {
     pub yaw_mdeg: i32,
 }
 
-/// One accepted command: when, from where, what.
+/// Who acts in the hall: the player, or the mechanic the player called (ADR 0046).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Body {
+    #[default]
+    Player,
+    Mechanic,
+}
+
+/// One accepted command: when, from where, what, and by whom.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Command {
@@ -587,6 +599,9 @@ pub struct Command {
     /// The eye of the body, in the hall frame.
     pub eye: [f64; 3],
     pub act: Act,
+    /// The body that acts; the player if not given.
+    #[serde(default)]
+    pub by: Body,
 }
 
 /// The state of the hall.
@@ -612,6 +627,12 @@ pub struct Hall {
     pub bay_worked: bool,
     /// The lines of the last preflight check, as the screen of «Стриж» shows them.
     pub checked: Vec<CheckLine>,
+    /// The mechanic is called and has not finished; what his hand holds.
+    pub mech_hired: bool,
+    pub mech_hand: Option<Held>,
+    /// While the mechanic acts: his own kit has the key a fastener needs.
+    #[serde(skip)]
+    kit: bool,
     pub bus_on: bool,
     pub ship_ready: bool,
     pub time_ms: u64,
@@ -653,6 +674,9 @@ impl Hall {
             order_at: None,
             bay_worked: false,
             checked: vec![],
+            mech_hired: false,
+            mech_hand: None,
+            kit: false,
             bus_on: true,
             ship_ready: false,
             time_ms: 0,
@@ -912,7 +936,7 @@ impl Hall {
         }
         self.advance(command.at_ms);
         let before = self.clone();
-        match self.act(command.eye, command.act) {
+        match self.act_by(command.by, command.eye, command.act) {
             Ok(()) => {
                 self.journal.push(command);
                 Ok(())
@@ -938,6 +962,40 @@ impl Hall {
         if self.parts[id as usize].kind == PowerModule {
             self.parts[id as usize].certified = false;
         }
+    }
+
+    /// An act by the player, or by the mechanic with his own hand and kit: the same rules, the same
+    /// order of work; he does not take the hall's tools, and his job ends when the check passes.
+    fn act_by(&mut self, by: Body, eye: [f64; 3], act: Act) -> Result<()> {
+        if by == Body::Player {
+            return self.act(eye, act);
+        }
+        if !self.mech_hired {
+            return Err("механика не вызывали".into());
+        }
+        if matches!(
+            act,
+            Act::TakeTool { .. }
+                | Act::ReturnTool
+                | Act::Holster
+                | Act::Draw { .. }
+                | Act::Hire
+                | Act::BenchTest
+                | Act::Measure { .. }
+                | Act::Discharge { .. }
+        ) {
+            return Err("у механика свой инструмент и одна работа: замена модуля".into());
+        }
+        std::mem::swap(&mut self.hand, &mut self.mech_hand);
+        self.kit = true;
+        let r = self.act(eye, act);
+        self.kit = false;
+        std::mem::swap(&mut self.hand, &mut self.mech_hand);
+        if r.is_ok() && act == Act::ShipCheck && self.ship_ready {
+            self.mech_hired = false;
+            self.say("Механик: «Готово, модуль новый. Работа оплачена».");
+        }
+        r
     }
 
     fn act(&mut self, eye: [f64; 3], act: Act) -> Result<()> {
@@ -1097,6 +1155,17 @@ impl Hall {
                     .into());
                 }
                 self.guard_open = open;
+            }
+            Act::Hire => {
+                Self::reach(eye, Site::Terminal.local(), REACH, "терминал верстака")?;
+                if self.mech_hired {
+                    return Err("механик уже идёт".into());
+                }
+                if self.ship_ready {
+                    return Err("«Стриж» уже готов".into());
+                }
+                self.mech_hired = true;
+                self.say("Механик вызван: придёт, сменит модуль и проверит корабль.");
             }
             Act::Order => {
                 Self::reach(eye, Site::Terminal.local(), REACH, "терминал верстака")?;
@@ -1280,7 +1349,7 @@ impl Hall {
     }
 
     fn turn(&mut self, eye: [f64; 3], asm: PartId, slot: u8, n: u8) -> Result<()> {
-        let tool = self.holding_tool().ok_or("нужен инструмент в руке")?;
+        let held = self.holding_tool();
         let a = self.part(asm)?;
         let spec = a
             .kind
@@ -1291,6 +1360,12 @@ impl Hall {
             return Err("нет такого крепежа".into());
         }
         let need = spec.fastener.ok_or("тут нет винтов — защёлки")?;
+        // the mechanic's own kit has the key that fits
+        let tool = if self.kit {
+            need
+        } else {
+            held.ok_or("нужен инструмент в руке")?
+        };
         if tool != need {
             return Err(format!("{} не садится: тут {}", tool.name(), need.head()));
         }
@@ -1695,7 +1770,10 @@ mod tests {
     struct Body {
         hall: Hall,
         t: u64,
+        /// Who acts: the player, or the mechanic.
+        who: Body_,
     }
+    use super::Body as Body_;
 
     const BOARD: [f64; 3] = [-20.0, 1.65, -8.0];
     const BENCH: [f64; 3] = [-17.0, 1.65, -7.0];
@@ -1710,6 +1788,7 @@ mod tests {
             Body {
                 hall: Hall::new(),
                 t: 0,
+                who: Body_::Player,
             }
         }
         fn try_do(&mut self, eye: [f64; 3], act: Act) -> Result<()> {
@@ -1718,6 +1797,7 @@ mod tests {
                 at_ms: self.t,
                 eye,
                 act,
+                by: self.who,
             })
         }
         fn go(&mut self, eye: [f64; 3], act: Act) {
@@ -2184,6 +2264,89 @@ mod tests {
         assert_eq!(b.hall.checked[4].health, 38);
         invariants(&b.hall, total);
         assert_eq!(Hall::replay(b.hall.journal()).unwrap(), b.hall);
+    }
+
+    /// The mechanic for 450 кр (ADR 0046): called at the bench terminal, he does the same swap with his
+    /// own hand and kit, orders the module himself, and is done when the check passes.
+    #[test]
+    fn the_mechanic_does_the_same_swap_with_his_own_kit() {
+        let mut b = Body::new();
+        let total = b.hall.total_g();
+        let (m17, m31) = module_ids(&b.hall);
+        b.who = Body_::Mechanic;
+        let err = b.try_do(HATCH, Act::Plug { on: false }).unwrap_err();
+        assert!(err.contains("не вызывали"), "{err}");
+        b.who = Body_::Player;
+        b.go(TERMINAL, Act::Hire);
+        b.who = Body_::Mechanic;
+        let err = b
+            .try_do(BOARD, Act::TakeTool { tool: Socket8 })
+            .unwrap_err();
+        assert!(err.contains("свой инструмент"), "{err}");
+        b.go(TERMINAL, Act::Order);
+        b.unbolt(HATCH, SHIP, SHIP_HATCH);
+        let hatch = b.hall.occupant(SHIP, SHIP_HATCH).unwrap();
+        b.go(HATCH, Act::Pick { part: hatch });
+        assert_eq!(b.hall.hand, None, "the player's hand stays free");
+        assert_eq!(b.hall.mech_hand, Some(Held::Part { part: hatch }));
+        b.go([-19.0, 1.65, -3.0], Act::Put { to: Place::Shelf });
+        b.go(BREAKER, Act::Guard { open: true });
+        b.go(BREAKER, Act::Breaker { on: false });
+        b.go(HATCH, Act::Plug { on: false });
+        b.go(HATCH, Act::Fix { on: false });
+        b.unlatch();
+        b.roll_to(Dock::Bay);
+        b.latch();
+        b.push(m17, 0, 0.0, 0);
+        b.unlatch();
+        b.roll_to(Dock::Bench);
+        b.latch();
+        b.go(
+            BENCH,
+            Act::Haul {
+                part: m17,
+                to: Place::Bench,
+            },
+        );
+        b.wait(LIFT_MS);
+        b.hall.advance(b.t);
+        b.unlatch();
+        b.roll_to(Dock::Lift);
+        b.latch();
+        b.go(
+            LIFT,
+            Act::Haul {
+                part: m31,
+                to: Place::Cart,
+            },
+        );
+        b.unlatch();
+        b.roll_to(Dock::Bay);
+        b.latch();
+        b.push(m31, RUN_MM, 0.0, 0);
+        b.go(HATCH, Act::Fix { on: true });
+        b.go(HATCH, Act::Plug { on: true });
+        b.go([-19.0, 1.65, -3.0], Act::Pick { part: hatch });
+        b.go(
+            HATCH,
+            Act::Put {
+                to: Place::Slot {
+                    asm: SHIP,
+                    slot: SHIP_HATCH,
+                },
+            },
+        );
+        b.bolt(HATCH, SHIP, SHIP_HATCH);
+        b.go(BREAKER, Act::Breaker { on: true });
+        b.go(BREAKER, Act::Guard { open: false });
+        b.go(BREAKER, Act::ShipCheck);
+        assert!(b.hall.ship_ready, "{:?}", b.hall.log);
+        assert!(!b.hall.mech_hired, "the job is done");
+        invariants(&b.hall, total);
+        assert_eq!(Hall::replay(b.hall.journal()).unwrap(), b.hall);
+        // done: he may not act any more (a refusal moves only the clock)
+        let err = b.try_do(HATCH, Act::Fix { on: false }).unwrap_err();
+        assert!(err.contains("не вызывали"), "{err}");
     }
 
     /// No work in the bay: the check is one line, ready or not (ADR 0044).

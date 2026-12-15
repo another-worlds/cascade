@@ -91,6 +91,7 @@ pub(crate) fn view_of(h: &Hall) -> JsResult<String> {
             "plugged": h.plugged, "guard_open": h.guard_open, "order_at": h.order_at,
             // the preflight check (ADR 0044): the lines of the last check, and the lines now
             "checked": h.checked, "preflight": h.preflight(), "bay_worked": h.bay_worked,
+            "mech_hired": h.mech_hired, "mech_hand": h.mech_hand,
         }))?)
     }
 }

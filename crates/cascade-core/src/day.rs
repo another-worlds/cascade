@@ -729,7 +729,12 @@ impl Day {
                 self.warps += 1;
                 Ok(())
             }),
-            Act::Hall { op } => player().and_then(|_| {
+            Act::Hall { op } => {
+                // the player, or the mechanic the player called to Т-3 (ADR 0046); the hall checks who may act
+                let by = match c.by {
+                    Who::Player => service::Body::Player,
+                    Who::Mechanic => service::Body::Mechanic,
+                };
                 let a = service::ANCHOR;
                 let eye = [c.eye[0] - a[0], c.eye[1] - a[1], c.eye[2] - a[2]];
                 self.hall
@@ -737,16 +742,24 @@ impl Day {
                         at_ms: c.t_ms,
                         eye,
                         act: op,
+                        by,
                     })
                     .map_err(Error::Refused)?;
-                // an order to the supplier at the bench terminal of Т-3 is paid from the player's
-                // account; the module itself was in the hall's books all along (ADR 0043). The
-                // command is tried on a copy of the day: no money, no order.
+                // the money of the hall's acts moves in the day, on the same copy (ADR 0043, 0046): an order to
+                // the supplier is paid by whoever orders, the mechanic by the player
                 if op == service::Act::Order {
-                    self.pay(Account::Player, Account::Supplier, HALL_MODULE_PRICE)?;
+                    let payer = if c.by == Who::Mechanic {
+                        Account::Mechanic
+                    } else {
+                        Account::Player
+                    };
+                    self.pay(payer, Account::Supplier, HALL_MODULE_PRICE)?;
+                }
+                if op == service::Act::Hire {
+                    self.pay(Account::Player, Account::Mechanic, MECHANIC_PRICE)?;
                 }
                 Ok(())
-            }),
+            }
         }
     }
 
