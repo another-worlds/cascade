@@ -3300,7 +3300,7 @@ function updatePlayer(dt) {
 const ray = new THREE.Raycaster();
 const centre = new THREE.Vector2(0, 0);
 let hover = null, frameNo = 0;
-// The interaction mode (hold F, as in Star Citizen 3.0+): a pointer on the visor that the mouse moves
+// The interaction mode (hold F, as in Star Citizen 3.0+; ADR 0040): a pointer on the visor that the mouse moves
 // while the camera turns only a little (and fully at the edge of the frame); the crosshair stays in the
 // centre, interaction points within reach are marked, the left button uses what is under the pointer,
 // the body walks. A tap of F stays the second action. The pointer lock is never released for it.

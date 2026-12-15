@@ -48,3 +48,4 @@ stay as a record.
 | [0037](0037-a-light-test-mode.md) | A light test mode: a draw distance and nothing outside the view | accepted, 2026-12-15 |
 | [0038](0038-a-debug-teleport.md) | A debug teleport for development | accepted, 2026-12-15; development only |
 | [0039](0039-the-map-at-every-scale.md) | The map at every scale, from the room to the star system | accepted, 2026-12-15 |
+| [0040](0040-the-interaction-mode-on-f.md) | The interaction mode on F, and a pointer lock that is not given up | accepted, 2026-12-15 |
