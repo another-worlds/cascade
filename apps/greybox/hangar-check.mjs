@@ -60,7 +60,6 @@ const field = { seconds: Math.round(V().time_ms / 1000), commands: V().commands 
 // ---------- bench: open the dead module in layers ----------
 walk([0, -2.2], [0, -3.4], [0, -4.9], [0, -7.4], [0, -15.2], [-12, -17], [-20.6, -10.6], [-20.6, -6.4]);
 returnTool('socket8');
-returnTool('socket13');
 for (const t of ['torx_t20', 'socket10', 'tester', 'probe']) takeTool(t);
 const BENCH = [-17.0, -7.15];
 walk([-18.6, -6.2], BENCH);

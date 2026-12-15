@@ -42,6 +42,26 @@ pub const HAND_G: i64 = 25_000;
 pub const SAFE_MV: i64 = 50_000;
 /// The DC bus of the ship, millivolts.
 pub const BUS_MV: i64 = 600_000;
+/// The rollers from the cart at the hatch into the bed of the bay (ADR 0043): the travel of the
+/// module's centre from the middle of the cart's table to its seat, millimetres.
+pub const RUN_MM: i32 = 1450;
+/// Where the module's front meets the guides at the mouth of the bay, millimetres of travel.
+pub const GUIDE_MM: i32 = 700;
+/// The longest push of the hands in one command, millimetres: the view reports the module as it
+/// goes, so the core sees it move continuously (WORLD-2); nothing rolls by itself (BODY-2).
+pub const PUSH_MM: i32 = 300;
+/// The guides of the bed catch a miss up to this (the tactile slice): millimetres off the axis and
+/// thousandths of a degree of turn.
+pub const CATCH_MM: i32 = 35;
+pub const CATCH_MDEG: i32 = 3_500;
+/// How far the module floats on the cart's rollers between their side rails.
+pub const FLOAT_MM: i32 = 120;
+pub const FLOAT_MDEG: i32 = 8_000;
+/// The axis of the bay runs along x at this z; the cart latched at the hatch has its centre at this x.
+const BAY_Z: f64 = 1.0;
+const CART_AT_BAY_X: f64 = -5.0;
+/// A module ordered from the supplier comes up the freight lift this long after the order.
+pub const LIFT_MS: u64 = 30_000;
 
 /// The tools on the shadow board.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -181,12 +201,13 @@ pub const SHIP_SLOTS: [SlotSpec; 2] = [
         1,
         Hazard::None,
     ),
+    // no clamps: the module rolls into the bed, the fixator holds it and the connector feeds it
     slot(
         "bay",
         "Отсек силового модуля",
         PowerModule,
-        Some(Socket13),
-        4,
+        None,
+        0,
         &[0],
         2,
         Hazard::Bus,
@@ -346,6 +367,12 @@ pub enum Place {
     Bin,
     /// On the hall floor: the ship stands here.
     Floor,
+    /// At the supplier, not in the hall yet: ordered, it comes up the freight lift.
+    Supplier,
+    /// On the platform of the freight lift.
+    Lift,
+    /// On the shelf of big scrap: used units the shop gives away.
+    Scrap,
 }
 
 /// The fixed working points of the hall. Positions are in the hall frame:
@@ -365,9 +392,15 @@ pub enum Site {
     /// The status screen in the cockpit.
     Cockpit,
     Bin,
+    /// The platform of the freight lift by the west wall.
+    Lift,
+    /// The shelf of big scrap by the west wall.
+    Scrap,
+    /// The terminal of the bench: the work order and orders to the supplier.
+    Terminal,
 }
 
-pub const SITES: [Site; 9] = [
+pub const SITES: [Site; 12] = [
     Site::Hatch,
     Site::Bench,
     Site::Stand,
@@ -377,6 +410,9 @@ pub const SITES: [Site; 9] = [
     Site::Breaker,
     Site::Cockpit,
     Site::Bin,
+    Site::Lift,
+    Site::Scrap,
+    Site::Terminal,
 ];
 
 impl Site {
@@ -391,6 +427,9 @@ impl Site {
             Site::Breaker => [-1.95, 3.35, 1.2],
             Site::Cockpit => [0.0, 3.4, 6.6],
             Site::Bin => [-15.3, 0.6, -7.1],
+            Site::Lift => [-26.6, 1.0, 6.0],
+            Site::Scrap => [-26.6, 1.0, 11.0],
+            Site::Terminal => [-15.95, 1.38, -8.43],
         }
     }
 }
@@ -405,9 +444,13 @@ pub enum Dock {
     Bench,
     /// In front of the module rack.
     Rack,
+    /// Beside the platform of the freight lift.
+    Lift,
+    /// In front of the shelf of big scrap.
+    Scrap,
 }
 
-pub const DOCKS: [Dock; 3] = [Dock::Bay, Dock::Bench, Dock::Rack];
+pub const DOCKS: [Dock; 5] = [Dock::Bay, Dock::Bench, Dock::Rack, Dock::Lift, Dock::Scrap];
 
 impl Dock {
     pub fn local(self) -> [f64; 3] {
@@ -415,6 +458,8 @@ impl Dock {
             Dock::Bay => [-5.0, 0.0, 1.0],
             Dock::Bench => [-17.0, 0.0, -6.6],
             Dock::Rack => [-17.8, 0.0, 0.6],
+            Dock::Lift => [-24.6, 0.0, 6.0],
+            Dock::Scrap => [-24.6, 0.0, 11.0],
         }
     }
     /// The site the cart hands over to at this dock.
@@ -423,6 +468,8 @@ impl Dock {
             Dock::Bay => Site::Hatch,
             Dock::Bench => Site::Bench,
             Dock::Rack => Site::Rack,
+            Dock::Lift => Site::Lift,
+            Dock::Scrap => Site::Scrap,
         }
     }
 }
@@ -479,8 +526,27 @@ pub enum Act {
     Haul { part: PartId, to: Place },
     /// Roll the cart, pushing it by its handle, to a point of the floor.
     Roll { x: f64, z: f64 },
+    /// Close or open the latch that holds the cart at a dock.
+    Latch { on: bool },
+    /// Push a module along the rollers between the cart latched at the hatch and the bed of the bay,
+    /// with both hands, to `s_mm` of travel (0 on the cart, `RUN_MM` in the bed). The body stands
+    /// behind it: the module goes as far off the axis as the eyes are and turns as the body faces
+    /// (`yaw_mdeg`, thousandths of a degree from the axis).
+    Push {
+        part: PartId,
+        s_mm: i32,
+        yaw_mdeg: i32,
+    },
+    /// The fixator of the bed: lock the module in it, or let it go.
+    Fix { on: bool },
+    /// The power connector of the bay: plug it into the module, or pull it.
+    Plug { on: bool },
+    /// Lift or lower the cover over the breaker: the first of its two movements.
+    Guard { open: bool },
     /// Switch the ship's DC bus at the breaker panel.
     Breaker { on: bool },
+    /// Order a new power module from the supplier at the bench terminal; it comes up the freight lift.
+    Order,
     /// Bleed a module's capacitor bank with the probe.
     Discharge { part: PartId },
     /// Read a part with the tester.
@@ -489,6 +555,16 @@ pub enum Act {
     BenchTest,
     /// Run the readiness check of the ship.
     ShipCheck,
+}
+
+/// A module on the rollers: how far along, and how far off the axis and turned while it is not yet
+/// in the guides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Slide {
+    pub part: PartId,
+    pub s_mm: i32,
+    pub dx_mm: i32,
+    pub yaw_mdeg: i32,
 }
 
 /// One accepted command: when, from where, what.
@@ -510,6 +586,17 @@ pub struct Hall {
     pub hand: Option<Held>,
     /// The cart on the floor, x and z in the hall frame.
     pub cart: [f64; 2],
+    /// The cart is held at its dock by the latch.
+    pub cart_latched: bool,
+    /// A module on the rollers between the cart and the bed.
+    pub slide: Option<Slide>,
+    /// The fixator of the bed holds the module, and the connector feeds it.
+    pub fixed: bool,
+    pub plugged: bool,
+    /// The cover over the breaker is up.
+    pub guard_open: bool,
+    /// When the ordered module comes up the freight lift, ms of world time.
+    pub order_at: Option<u64>,
     pub bus_on: bool,
     pub ship_ready: bool,
     pub time_ms: u64,
@@ -533,14 +620,22 @@ impl Default for Hall {
 
 impl Hall {
     /// The start of the shift: ship «Стриж» СТ-20 in the hall, its power module
-    /// No. 17 dead (one power stage burnt), a spare module No. 31 on the
-    /// rack, a spare power stage on the shelf, the tools on the board.
+    /// No. 17 dead (one power stage burnt), fixed and plugged in its bed; a new
+    /// module No. 31 at the supplier, to be ordered; a used one, No. 8, on the
+    /// shelf of big scrap; a spare power stage on the shelf; the tools on the
+    /// board; the cart latched at the rack.
     pub fn new() -> Self {
         let mut hall = Hall {
             parts: vec![],
             tools: TOOLS.iter().map(|&t| (t, ToolAt::Board)).collect(),
             hand: None,
             cart: [Dock::Rack.local()[0], Dock::Rack.local()[2]],
+            cart_latched: true,
+            slide: None,
+            fixed: true,
+            plugged: true,
+            guard_open: false,
+            order_at: None,
             bus_on: true,
             ship_ready: false,
             time_ms: 0,
@@ -555,7 +650,10 @@ impl Hall {
         hall.parts[m17 as usize].charge_mv = BUS_MV;
         let stage_b = hall.occupant(m17, 4).expect("stage B");
         hall.parts[stage_b as usize].damaged = true;
-        hall.module("Силовой модуль СМ-4 №31", Place::Rack);
+        // the spare is not lying ready: it is ordered and comes up the freight lift; a used one, sound
+        // but worn, lies on the shelf of big scrap (the review of the «Стриж» loop)
+        hall.module("Силовой модуль СМ-4 №31", Place::Supplier);
+        hall.module("Силовой модуль СМ-4 №8, б/у", Place::Scrap);
         hall.add(PowerStage, "Силовой ключ, запасной", Place::Shelf);
         hall.say("Наряд: «Стриж» не готов — нет выхода силового модуля.");
         hall
@@ -676,6 +774,9 @@ impl Hall {
             Place::Rack => Site::Rack.local(),
             Place::Bin => Site::Bin.local(),
             Place::Floor => Site::Hatch.local(),
+            Place::Supplier => [f64::NAN; 3],
+            Place::Lift => Site::Lift.local(),
+            Place::Scrap => Site::Scrap.local(),
         }
     }
 
@@ -742,9 +843,7 @@ impl Hall {
                 slot: SHIP_BAY,
             })
             && self.bus_on
-            && self.parts[SHIP as usize].tight[SHIP_BAY as usize]
-                .iter()
-                .all(|t| *t)
+            && self.plugged
     }
 
     /// Move the world clock on. Capacitor banks on the live bus stay
@@ -753,6 +852,15 @@ impl Hall {
     pub fn advance(&mut self, to_ms: u64) {
         while self.time_ms + 100 <= to_ms {
             self.time_ms += 100;
+            // the ordered module comes up the freight lift
+            if self.order_at.is_some_and(|t| t <= self.time_ms) {
+                self.order_at = None;
+                if let Some(i) = self.parts.iter().position(|p| p.place == Place::Supplier) {
+                    self.parts[i].place = Place::Lift;
+                    let line = format!("Грузовой лифт: {} поднят в ангар.", self.parts[i].name);
+                    self.say(line);
+                }
+            }
             for i in 0..self.parts.len() {
                 if self.parts[i].kind != PowerModule {
                     continue;
@@ -882,6 +990,9 @@ impl Hall {
                 if !x.is_finite() || !z.is_finite() {
                     return Err("нет точки".into());
                 }
+                if self.cart_latched {
+                    return Err("тележка на защёлке: откиньте защёлку (E на ручке)".into());
+                }
                 let step = ((x - self.cart[0]).powi(2) + (z - self.cart[1]).powi(2)).sqrt();
                 if step > ROLL {
                     return Err("тележка не прыгает: катите её".into());
@@ -899,8 +1010,100 @@ impl Hall {
                 )?;
                 self.cart = [x, z];
             }
+            Act::Latch { on } => self.latch(eye, on)?,
+            Act::Push {
+                part,
+                s_mm,
+                yaw_mdeg,
+            } => self.push(eye, part, s_mm, yaw_mdeg)?,
+            Act::Fix { on } => {
+                Self::reach(eye, Site::Hatch.local(), REACH, "фиксатор ложа")?;
+                self.hand_free()?;
+                let m = self.module_in_ship().ok_or("в ложе нет модуля")?;
+                if self.fixed == on {
+                    return Err(if on {
+                        "фиксатор уже закрыт"
+                    } else {
+                        "фиксатор уже открыт"
+                    }
+                    .into());
+                }
+                if !on && self.plugged {
+                    return Err("сначала отключите разъём модуля".into());
+                }
+                self.fixed = on;
+                self.touch_ship(m);
+                self.say(if on {
+                    "Фиксатор закрыт: модуль держится в ложе. Теперь разъём."
+                } else {
+                    "Фиксатор открыт: модуль можно выкатить на тележку."
+                });
+            }
+            Act::Plug { on } => {
+                Self::reach(eye, Site::Hatch.local(), REACH, "разъём отсека")?;
+                self.hand_free()?;
+                let m = self.module_in_ship().ok_or("в ложе нет модуля")?;
+                if self.plugged == on {
+                    return Err(if on {
+                        "разъём уже подключён"
+                    } else {
+                        "разъём уже отключён"
+                    }
+                    .into());
+                }
+                if on && !self.fixed {
+                    return Err("сначала фиксатор: модуль не держится в ложе".into());
+                }
+                // every dangerous state has a safe way out, and the refusal says where it is
+                if self.bus_on {
+                    return Err("разъём под напряжением не трогают: «Отключить» — рубильник шины в отсеке систем, в корабле".into());
+                }
+                self.plugged = on;
+                self.touch_ship(m);
+                self.say(if on {
+                    "Разъём подключён."
+                } else {
+                    "Разъём отключён: фиксатор теперь можно открыть."
+                });
+            }
+            Act::Guard { open } => {
+                Self::reach(eye, Site::Breaker.local(), REACH, "крышка рубильника")?;
+                if self.guard_open == open {
+                    return Err(if open {
+                        "крышка уже откинута"
+                    } else {
+                        "крышка уже закрыта"
+                    }
+                    .into());
+                }
+                self.guard_open = open;
+            }
+            Act::Order => {
+                Self::reach(eye, Site::Terminal.local(), REACH, "терминал верстака")?;
+                if self.order_at.is_some() {
+                    return Err("заказ уже в пути: модуль придёт грузовым лифтом".into());
+                }
+                if !self.parts.iter().any(|p| p.place == Place::Supplier) {
+                    return Err("у поставщика больше нет модулей".into());
+                }
+                self.order_at = Some(self.time_ms + LIFT_MS);
+                self.say(format!(
+                    "Заказ принят: новый модуль поднимут грузовым лифтом через {} с.",
+                    LIFT_MS / 1000
+                ));
+            }
             Act::Breaker { on } => {
                 Self::reach(eye, Site::Breaker.local(), REACH, "щиток питания")?;
+                // two movements: the cover up, then the lever
+                if !self.guard_open {
+                    return Err("рубильник под крышкой: сначала откиньте её".into());
+                }
+                if on && self.slide.is_some() {
+                    return Err("модуль на роликах, не в ложе: шину не включить".into());
+                }
+                if on && self.module_in_ship().is_some() && !self.fixed {
+                    return Err("модуль не на фиксаторе: шину не включить".into());
+                }
                 self.bus_on = on;
                 self.ship_ready = false;
                 self.say(if on {
@@ -1145,6 +1348,16 @@ impl Hall {
             if asm == part || self.root(asm) == part {
                 return Err("деталь не встаёт сама в себя".into());
             }
+            if asm == SHIP && slot == SHIP_HATCH {
+                if self.slide.is_some() {
+                    return Err("модуль на роликах: люк не закрыть".into());
+                }
+                if self.module_in_ship().is_some() && !(self.fixed && self.plugged) {
+                    return Err(
+                        "люк закрывают, когда модуль на фиксаторе и разъём подключён".into(),
+                    );
+                }
+            }
         }
         self.parts[part as usize].place = to;
         Ok(())
@@ -1156,22 +1369,38 @@ impl Hall {
         let from = self.parts[part as usize].place;
         let site = self
             .dock()
-            .ok_or("тележка не у места: подкатите её к люку, верстаку или стеллажу")?
+            .ok_or(
+                "тележка не у места: подкатите её к люку, верстаку, стеллажу, лифту или полке лома",
+            )?
             .site();
-        let at_dock = |place: Place, hall: &Hall| match place {
-            Place::Slot { asm, .. } => hall.root(asm) == SHIP && site == Site::Hatch,
+        if !self.cart_latched {
+            return Err(
+                "тележка не на защёлке: груз передают с тележки, стоящей на защёлке".into(),
+            );
+        }
+        if site == Site::Hatch {
+            return Err(
+                "в отсек модуль не переносят: его вкатывают по роликам руками (E на модуле)".into(),
+            );
+        }
+        let at_dock = |place: Place| match place {
             Place::Bench => site == Site::Bench,
             Place::Rack => site == Site::Rack,
+            Place::Lift => site == Site::Lift,
+            Place::Scrap => site == Site::Scrap,
             _ => false,
         };
-        let ok = (from == Place::Cart && at_dock(to, self))
-            || (to == Place::Cart && at_dock(from, self));
+        let ok = (from == Place::Cart && at_dock(to)) || (to == Place::Cart && at_dock(from));
         if !ok {
             return Err(match site {
-                Site::Hatch => "тележка у люка: она передаёт только в отсек корабля".into(),
                 Site::Bench => "тележка у верстака: она передаёт только на верстак".into(),
+                Site::Lift => "тележка у грузового лифта: она берёт только с его платформы".into(),
+                Site::Scrap => "тележка у полки лома: она передаёт только на полку".into(),
                 _ => "тележка у стеллажа: она передаёт только на стеллаж".into(),
             });
+        }
+        if to == Place::Lift {
+            return Err("грузовой лифт только привозит".into());
         }
         if to == Place::Cart && self.parts.iter().any(|p| p.place == Place::Cart) {
             return Err("на тележке уже лежит груз".into());
@@ -1179,6 +1408,125 @@ impl Hall {
         self.take_out(part)?;
         self.put_in(part, to, eye)?;
         self.touch_ship(part);
+        Ok(())
+    }
+
+    /// The latch of a dock: closing it pulls the cart onto its mark and holds it there.
+    fn latch(&mut self, eye: [f64; 3], on: bool) -> Result<()> {
+        Self::reach(eye, self.cart_point(), PUSH + 0.6, "защёлка тележки")?;
+        if self.cart_latched == on {
+            return Err(if on {
+                "тележка уже на защёлке"
+            } else {
+                "защёлка уже открыта"
+            }
+            .into());
+        }
+        if on {
+            let d = self
+                .dock()
+                .ok_or("защёлки тут нет: подкатите тележку к отметке у места")?;
+            let p = d.local();
+            self.cart = [p[0], p[2]];
+        } else if self.slide.is_some() {
+            return Err("модуль на роликах: докатите его в ложе или обратно на тележку".into());
+        }
+        self.cart_latched = on;
+        Ok(())
+    }
+
+    /// The module along the rollers, pushed or pulled by both hands, a step at a time.
+    fn push(&mut self, eye: [f64; 3], part: PartId, s_mm: i32, yaw_mdeg: i32) -> Result<()> {
+        let p = self.part(part)?;
+        if p.kind != PowerModule {
+            return Err("по роликам катят силовой модуль".into());
+        }
+        if !(self.cart_latched && self.dock() == Some(Dock::Bay)) {
+            return Err("ролики работают с тележки на защёлке у люка".into());
+        }
+        self.hand_free()
+            .map_err(|e| format!("модуль катят двумя руками: {e}"))?;
+        let bed = Place::Slot {
+            asm: SHIP,
+            slot: SHIP_BAY,
+        };
+        let from = match self.slide {
+            Some(sl) if sl.part == part => sl.s_mm,
+            Some(_) => return Err("на роликах уже другой модуль".into()),
+            None if p.place == bed => RUN_MM,
+            None if p.place == Place::Cart => 0,
+            None => return Err("модуль не на тележке и не в ложе".into()),
+        };
+        if !(0..=RUN_MM).contains(&s_mm) || s_mm == from {
+            return Err("ролики так не катят".into());
+        }
+        if (s_mm - from).abs() > PUSH_MM {
+            return Err("модуль не прыгает: катите его".into());
+        }
+        // the hands are on the module's near handle
+        let handle = [CART_AT_BAY_X + f64::from(from) / 1000.0 - 0.35, 1.2, BAY_Z];
+        Self::reach(eye, handle, REACH, "ручка модуля")?;
+        if from == RUN_MM {
+            // out of the bed: the hatch off, the connector out, the fixator open
+            if let Some(why) = self.covered(SHIP, SHIP_BAY) {
+                return Err(why);
+            }
+            if self.plugged {
+                return Err("разъём подключён: сначала отключите его".into());
+            }
+            if self.fixed {
+                return Err("модуль держит фиксатор: откройте его".into());
+            }
+            self.parts[part as usize].place = Place::Cart;
+            self.touch_ship(part);
+        }
+        let (mut dx, mut yaw) = (0, 0);
+        if s_mm < GUIDE_MM || from < GUIDE_MM {
+            // before the guides the module goes where the body behind it is, and turns as it faces
+            dx = (((eye[2] - BAY_Z) * 1000.0).round() as i32).clamp(-FLOAT_MM, FLOAT_MM);
+            yaw = yaw_mdeg.clamp(-FLOAT_MDEG, FLOAT_MDEG);
+        }
+        if from < GUIDE_MM && s_mm >= GUIDE_MM {
+            if let Some(why) = self.covered(SHIP, SHIP_BAY) {
+                return Err(format!("люк закрыт панелью — {why}"));
+            }
+            if self.module_in_ship().is_some() {
+                return Err("ложе занято".into());
+            }
+            if dx.abs() > CATCH_MM || yaw.abs() > CATCH_MDEG {
+                return Err(format!(
+                    "модуль упёрся в направляющие: смещение {} мм, поворот {:.1}° — они ловят до {} мм и {:.1}°; встаньте ровно за модулем",
+                    dx.abs(),
+                    f64::from(yaw.abs()) / 1000.0,
+                    CATCH_MM,
+                    f64::from(CATCH_MDEG) / 1000.0
+                ));
+            }
+            // the guides take it: from here they hold it on the axis
+            dx = 0;
+            yaw = 0;
+        }
+        if s_mm >= GUIDE_MM {
+            dx = 0;
+            yaw = 0;
+        }
+        if s_mm == RUN_MM {
+            self.slide = None;
+            self.parts[part as usize].place = bed;
+            self.fixed = false;
+            self.plugged = false;
+            self.touch_ship(part);
+            self.say("Модуль в ложе. Теперь фиксатор, потом разъём.");
+        } else if s_mm == 0 {
+            self.slide = None;
+        } else {
+            self.slide = Some(Slide {
+                part,
+                s_mm,
+                dx_mm: dx,
+                yaw_mdeg: yaw,
+            });
+        }
         Ok(())
     }
 
@@ -1249,8 +1597,11 @@ impl Hall {
         match self.module_in_ship() {
             None => out.push("в отсеке нет силового модуля".into()),
             Some(m) => {
-                if ship.tight[SHIP_BAY as usize].iter().any(|t| !t) {
-                    out.push("модуль не закреплён".into());
+                if !self.fixed {
+                    out.push("модуль не на фиксаторе".into());
+                }
+                if !self.plugged {
+                    out.push("разъём модуля не подключён".into());
                 }
                 if !self.module_problems(m).is_empty() {
                     out.push("силовой модуль: нет выхода".into());
@@ -1283,6 +1634,8 @@ mod tests {
     const HATCH: [f64; 3] = [-5.0, 1.65, 1.0];
     const BREAKER: [f64; 3] = [-1.6, 3.55, 1.5];
     const RACK: [f64; 3] = [-18.0, 1.65, 0.6];
+    const TERMINAL: [f64; 3] = [-16.0, 1.65, -7.2];
+    const LIFT: [f64; 3] = [-25.0, 1.65, 6.0];
 
     impl Body {
         fn new() -> Self {
@@ -1319,6 +1672,42 @@ mod tests {
                 let k = (1.4 / d).min(1.0);
                 let (nx, nz) = (x + dx * k, z + dz * k);
                 self.go([nx + 1.0, 1.65, nz], Act::Roll { x: nx, z: nz });
+            }
+        }
+        fn latch(&mut self) {
+            let [x, z] = self.hall.cart;
+            self.go([x - 1.2, 1.65, z], Act::Latch { on: true });
+        }
+        fn unlatch(&mut self) {
+            let [x, z] = self.hall.cart;
+            self.go([x - 1.2, 1.65, z], Act::Latch { on: false });
+        }
+        /// Roll a module along the rollers to `to`, a hand's push at a time, the eyes behind it
+        /// `off` metres off the bay's axis, the body turned `yaw` thousandths of a degree.
+        fn push(&mut self, part: PartId, to: i32, off: f64, yaw: i32) {
+            loop {
+                let now = match self.hall.slide {
+                    Some(s) => s.s_mm,
+                    None if self.hall.module_in_ship() == Some(part) => RUN_MM,
+                    None => 0,
+                };
+                if now == to {
+                    break;
+                }
+                let s_mm = if to > now {
+                    (now + PUSH_MM).min(to)
+                } else {
+                    (now - PUSH_MM).max(to)
+                };
+                let eye = [-6.3, 1.65, BAY_Z + off];
+                self.go(
+                    eye,
+                    Act::Push {
+                        part,
+                        s_mm,
+                        yaw_mdeg: yaw,
+                    },
+                );
             }
         }
         fn take(&mut self, tool: Tool) {
@@ -1411,41 +1800,45 @@ mod tests {
         assert!(b.try_do(HATCH, Act::Put { to: Place::Shelf }).is_err());
         b.go([-19.0, 1.65, -3.0], Act::Put { to: Place::Shelf });
 
-        // Clamps: live bus refuses.
-        b.take(Socket13);
-        let err = b
-            .try_do(
-                HATCH,
-                Act::Turn {
-                    asm: SHIP,
-                    slot: SHIP_BAY,
-                    n: 0,
-                },
-            )
-            .unwrap_err();
-        assert!(err.contains("удар током"), "{err}");
-        b.go(BOARD, Act::Holster);
+        // The connector under power: refused, and the refusal says where «Отключить» is.
+        let err = b.try_do(HATCH, Act::Plug { on: false }).unwrap_err();
+        assert!(err.contains("Отключить"), "{err}");
+        // The breaker in two movements: the cover, then the lever.
+        let err = b.try_do(BREAKER, Act::Breaker { on: false }).unwrap_err();
+        assert!(err.contains("крышк"), "{err}");
+        b.go(BREAKER, Act::Guard { open: true });
         b.go(BREAKER, Act::Breaker { on: false });
-        b.go(BREAKER, Act::Draw { tool: Socket13 });
-        b.unbolt(HATCH, SHIP, SHIP_BAY);
-        b.go(HATCH, Act::Holster);
+        // The fixator holds while the connector is in; the connector first.
+        let err = b.try_do(HATCH, Act::Fix { on: false }).unwrap_err();
+        assert!(err.contains("разъём"), "{err}");
+        b.go(HATCH, Act::Plug { on: false });
+        b.go(HATCH, Act::Fix { on: false });
 
         // The module is too heavy for the hand.
         let err = b.try_do(HATCH, Act::Pick { part: m17 }).unwrap_err();
         assert!(err.contains("тележка"), "{err}");
-        // Cart: rolled from the rack to the bay, take the dead module, to the bench.
-        let err = b.try_do(RACK, Act::Roll { x: -5.0, z: 1.0 }).unwrap_err();
-        assert!(err.contains("катите"), "{err}");
+        // The cart, latched at the rack, rolls only off the latch.
+        let err = b.try_do(RACK, Act::Roll { x: -17.0, z: 0.6 }).unwrap_err();
+        assert!(err.contains("защёлк"), "{err}");
+        b.unlatch();
         b.roll_to(Dock::Bay);
-        b.go(
-            HATCH,
-            Act::Haul {
-                part: m17,
-                to: Place::Cart,
-            },
-        );
-        assert!(b.hall.mass_g(m17) > HAND_G);
+        b.latch();
+        // In and out of the bay only along the rollers, by hand.
+        let err = b
+            .try_do(
+                HATCH,
+                Act::Haul {
+                    part: m17,
+                    to: Place::Cart,
+                },
+            )
+            .unwrap_err();
+        assert!(err.contains("ролик"), "{err}");
+        b.push(m17, 0, 0.0, 0);
+        assert_eq!(b.hall.parts[m17 as usize].place, Place::Cart);
+        b.unlatch();
         b.roll_to(Dock::Bench);
+        b.latch();
         b.go(
             BENCH,
             Act::Haul {
@@ -1454,39 +1847,58 @@ mod tests {
             },
         );
 
-        // Spare module from the rack into the ship.
-        b.roll_to(Dock::Rack);
+        // The spare is not lying ready: ordered at the bench terminal, it comes up the freight lift.
+        assert_eq!(b.hall.parts[m31 as usize].place, Place::Supplier);
+        b.go(TERMINAL, Act::Order);
+        let err = b.try_do(TERMINAL, Act::Order).unwrap_err();
+        assert!(err.contains("в пути"), "{err}");
+        b.wait(LIFT_MS);
+        b.hall.advance(b.t);
+        assert_eq!(b.hall.parts[m31 as usize].place, Place::Lift);
+        b.unlatch();
+        b.roll_to(Dock::Lift);
+        b.latch();
         b.go(
-            RACK,
+            LIFT,
             Act::Haul {
                 part: m31,
                 to: Place::Cart,
             },
         );
+        b.unlatch();
         b.roll_to(Dock::Bay);
+        b.latch();
+        // Off the axis by 6 cm the guides do not catch it; square behind it they do.
+        b.push(m31, GUIDE_MM - 100, 0.06, 0);
         let err = b
             .try_do(
-                HATCH,
-                Act::Haul {
+                [-6.3, 1.65, BAY_Z + 0.06],
+                Act::Push {
                     part: m31,
-                    to: Place::Bench,
+                    s_mm: GUIDE_MM + 100,
+                    yaw_mdeg: 0,
                 },
             )
             .unwrap_err();
-        assert!(err.contains("люка"), "{err}");
-        b.go(
-            HATCH,
-            Act::Haul {
-                part: m31,
-                to: Place::Slot {
-                    asm: SHIP,
-                    slot: SHIP_BAY,
+        assert!(err.contains("направляющие"), "{err}");
+        let err = b
+            .try_do(
+                [-6.3, 1.65, BAY_Z],
+                Act::Push {
+                    part: m31,
+                    s_mm: GUIDE_MM + 100,
+                    yaw_mdeg: 5_000,
                 },
-            },
-        );
-        b.go(HATCH, Act::Draw { tool: Socket13 });
-        b.bolt(HATCH, SHIP, SHIP_BAY);
-        b.go(HATCH, Act::Holster);
+            )
+            .unwrap_err();
+        assert!(err.contains("5,0°") || err.contains("5.0°"), "{err}");
+        b.push(m31, RUN_MM, 0.01, 2_000);
+        assert_eq!(b.hall.module_in_ship(), Some(m31));
+        // The fixator, then the connector; the bus waits for the fixator.
+        let err = b.try_do(HATCH, Act::Plug { on: true }).unwrap_err();
+        assert!(err.contains("фиксатор"), "{err}");
+        b.go(HATCH, Act::Fix { on: true });
+        b.go(HATCH, Act::Plug { on: true });
         b.go([-19.0, 1.65, -3.0], Act::Pick { part: hatch });
         b.go(
             HATCH,
@@ -1502,6 +1914,7 @@ mod tests {
         b.go(BREAKER, Act::ShipCheck);
         assert!(!b.hall.ship_ready, "bus is off");
         b.go(BREAKER, Act::Breaker { on: true });
+        b.go(BREAKER, Act::Guard { open: false });
         b.go(BREAKER, Act::ShipCheck);
         assert!(b.hall.ship_ready, "{:?}", b.hall.log);
         invariants(&b.hall, total);
@@ -1623,6 +2036,79 @@ mod tests {
         b.wait(0);
     }
 
+    /// The other ways to a working module (ADR 0043): the used one from the shelf of big scrap.
+    #[test]
+    fn the_used_module_from_the_scrap_shelf_clears_the_ship() {
+        let mut b = Body::new();
+        let total = b.hall.total_g();
+        let (m17, _) = module_ids(&b.hall);
+        let m8 = b
+            .hall
+            .parts
+            .iter()
+            .find(|p| p.name.contains("№8"))
+            .unwrap()
+            .id;
+        assert_eq!(b.hall.parts[m8 as usize].place, Place::Scrap);
+        b.take(Socket8);
+        b.unbolt(HATCH, SHIP, SHIP_HATCH);
+        b.go(BOARD, Act::ReturnTool);
+        let hatch = b.hall.occupant(SHIP, SHIP_HATCH).unwrap();
+        b.go(HATCH, Act::Pick { part: hatch });
+        b.go([-19.0, 1.65, -3.0], Act::Put { to: Place::Shelf });
+        b.go(BREAKER, Act::Guard { open: true });
+        b.go(BREAKER, Act::Breaker { on: false });
+        b.go(HATCH, Act::Plug { on: false });
+        b.go(HATCH, Act::Fix { on: false });
+        b.unlatch();
+        b.roll_to(Dock::Bay);
+        b.latch();
+        b.push(m17, 0, 0.0, 0);
+        b.unlatch();
+        b.roll_to(Dock::Rack);
+        b.latch();
+        b.go(
+            RACK,
+            Act::Haul {
+                part: m17,
+                to: Place::Rack,
+            },
+        );
+        b.unlatch();
+        b.roll_to(Dock::Scrap);
+        b.latch();
+        b.go(
+            [-25.0, 1.65, 11.0],
+            Act::Haul {
+                part: m8,
+                to: Place::Cart,
+            },
+        );
+        b.unlatch();
+        b.roll_to(Dock::Bay);
+        b.latch();
+        b.push(m8, RUN_MM, 0.0, 0);
+        b.go(HATCH, Act::Fix { on: true });
+        b.go(HATCH, Act::Plug { on: true });
+        b.go([-19.0, 1.65, -3.0], Act::Pick { part: hatch });
+        b.go(
+            HATCH,
+            Act::Put {
+                to: Place::Slot {
+                    asm: SHIP,
+                    slot: SHIP_HATCH,
+                },
+            },
+        );
+        b.take(Socket8);
+        b.bolt(HATCH, SHIP, SHIP_HATCH);
+        b.go(BREAKER, Act::Breaker { on: true });
+        b.go(BREAKER, Act::ShipCheck);
+        assert!(b.hall.ship_ready, "{:?}", b.hall.log);
+        invariants(&b.hall, total);
+        assert_eq!(Hall::replay(b.hall.journal()).unwrap(), b.hall);
+    }
+
     #[test]
     fn refusals_change_nothing() {
         let mut b = Body::new();
@@ -1660,6 +2146,7 @@ mod tests {
     fn the_bank_bleeds_down_in_world_time() {
         let mut b = Body::new();
         let (m17, _) = module_ids(&b.hall);
+        b.go(BREAKER, Act::Guard { open: true });
         b.go(BREAKER, Act::Breaker { on: false });
         let start = b.hall.parts[m17 as usize].charge_mv;
         b.wait(40_000);

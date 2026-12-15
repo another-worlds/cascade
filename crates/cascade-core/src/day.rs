@@ -41,6 +41,8 @@ const SLACK: f64 = 0.01;
 pub const HANDS_G: i64 = 40_000;
 /// A new power module from the supplier, credits.
 pub const MODULE_PRICE: i64 = 320;
+/// A new module СМ-4 for «Стриж» from the supplier, up the freight lift of Т-3, credits.
+pub const HALL_MODULE_PRICE: i64 = 320;
 /// What the scrapyard pays for a burnt module, credits.
 pub const SCRAP_PAY: i64 = 40;
 /// The mechanic of Б-16 for the whole job: his work and a new module.
@@ -736,7 +738,14 @@ impl Day {
                         eye,
                         act: op,
                     })
-                    .map_err(Error::Refused)
+                    .map_err(Error::Refused)?;
+                // an order to the supplier at the bench terminal of Т-3 is paid from the player's
+                // account; the module itself was in the hall's books all along (ADR 0043). The
+                // command is tried on a copy of the day: no money, no order.
+                if op == service::Act::Order {
+                    self.pay(Account::Player, Account::Supplier, HALL_MODULE_PRICE)?;
+                }
+                Ok(())
             }),
         }
     }
