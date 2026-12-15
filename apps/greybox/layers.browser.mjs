@@ -40,7 +40,9 @@ try {
   await page.addInitScript(() => { Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://**', route => route.abort());
-  await page.goto(url + 'day1.html');
+  // the page builds a city and the hall before its load event: on a slow runner that took over the default 30 s
+  // once (CI of #93); the check itself is unchanged
+  await page.goto(url + 'day1.html', {timeout: 120000});
   await page.waitForFunction(() => !!window.__greybox?.demo, undefined, {polling: 100, timeout: 60000});
   await page.click('#go');
   // [name, body x, y, z, look at x, y, z]; the hab is in the frame of our tower (HOME)
