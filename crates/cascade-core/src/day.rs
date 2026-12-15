@@ -1,12 +1,12 @@
 //! The world of «Первый день» in the core (stage А, ADR 0030).
 //!
-//! Things with mass sit in places, money sits in accounts, and the body has
-//! eyes. The page draws this world and sends commands. Every command carries
-//! the eyes of the body that does it and the world time, and the core checks
-//! reach (BODY-2), continuity (WORLD-2) and conservation before it changes
-//! anything. A command is tried on a copy: a refusal changes neither the
-//! world nor the journal, and the journal replays to the same world
-//! (ADR 0004).
+//! Things with mass sit in places, money sits in accounts, and bodies have
+//! eyes: the player's and the mechanic's of Б-16. The page draws this world
+//! and sends commands. Every command names the body that does it, its eyes
+//! and the world time, and the core checks reach (BODY-2), continuity
+//! (WORLD-2) and conservation before it changes anything. A command is tried
+//! on a copy: a refusal changes neither the world nor the journal, and the
+//! journal replays to the same world (ADR 0004).
 //!
 //! Places are local to a frame that carries them: the still world, the floor
 //! of booth Б-12 (it goes down to the hangar with the ship) and the ship. The
@@ -40,8 +40,37 @@ pub const HANDS_G: i64 = 40_000;
 pub const MODULE_PRICE: i64 = 320;
 /// What the scrapyard pays for a burnt module, credits.
 pub const SCRAP_PAY: i64 = 40;
+/// The mechanic of Б-16 for the whole job: his work and a new module.
+pub const MECHANIC_PRICE: i64 = 450;
+/// The workshop's fee for the scrap in the empty booth Б-15, credits.
+pub const PERMIT_FEE: i64 = 20;
 /// How long the city conveyor takes from the supplier to the port of Б-12.
 pub const CONVEYOR_MS: u64 = 8_000;
+
+/// Who acts: every change is done by a body (BODY-2).
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Who {
+    #[default]
+    Player,
+    /// The mechanic of booth Б-16, when the player hires him.
+    Mechanic,
+}
+
+pub const BODIES: [Who; 2] = [Who::Player, Who::Mechanic];
 
 /// Who holds money. Money only moves between accounts: the sum never
 /// changes.
@@ -55,9 +84,19 @@ pub enum Account {
     Supplier,
     /// The scrapyard that takes burnt modules back for their metal.
     Scrapyard,
+    /// The mechanic of Б-16.
+    Mechanic,
+    /// The repair workshop of the spaceport: its fees.
+    Workshop,
 }
 
-pub const ACCOUNTS: [Account; 3] = [Account::Player, Account::Supplier, Account::Scrapyard];
+pub const ACCOUNTS: [Account; 5] = [
+    Account::Player,
+    Account::Supplier,
+    Account::Scrapyard,
+    Account::Mechanic,
+    Account::Workshop,
+];
 
 /// What carries a place.
 #[derive(
@@ -84,6 +123,8 @@ pub enum Kind {
 #[serde(rename_all = "snake_case")]
 pub enum Condition {
     Sound,
+    /// Works, but near the end of its life: the module from the scrap.
+    Worn,
     Burnt,
 }
 
@@ -103,21 +144,28 @@ pub enum Spot {
     SupplierStock,
     /// The scrapyard, past the conveyor.
     Scrapyard,
+    /// The bench of Б-12, on the booth floor: a module is opened here.
+    Bench,
+    /// The scrap on the floor of the empty booth Б-15, behind its locked door.
+    ScrapBooth,
 }
 
-pub const SPOTS: [Spot; 6] = [
+pub const SPOTS: [Spot; 8] = [
     Spot::ShipSlot,
     Spot::ShipPanel,
     Spot::ShipLocker,
     Spot::BoothPort,
     Spot::SupplierStock,
     Spot::Scrapyard,
+    Spot::Bench,
+    Spot::ScrapBooth,
 ];
 
 impl Spot {
     pub fn frame(self) -> Frame {
         match self {
             Spot::ShipSlot | Spot::ShipPanel | Spot::ShipLocker => Frame::Ship,
+            Spot::Bench => Frame::Floor,
             _ => Frame::World,
         }
     }
@@ -131,6 +179,8 @@ impl Spot {
             Spot::BoothPort => [27.5, -58.95, -14.2],
             Spot::SupplierStock => [-32.0, -110.0, -29.0],
             Spot::Scrapyard => [-32.0, -125.0, -29.0],
+            Spot::Bench => [10.75, 1.15, -24.5],
+            Spot::ScrapBooth => [19.5, -59.6, -38.3],
         }
     }
 
@@ -138,17 +188,17 @@ impl Spot {
     pub fn capacity(self) -> usize {
         match self {
             Spot::SupplierStock | Spot::Scrapyard => usize::MAX,
-            Spot::ShipLocker => 4,
+            Spot::ShipLocker | Spot::ScrapBooth => 4,
             _ => 1,
         }
     }
 
     pub fn accepts(self, kind: Kind) -> bool {
         match self {
-            Spot::ShipSlot => kind == Kind::PowerModule,
-            Spot::ShipPanel => kind == Kind::Fuse,
-            Spot::ShipLocker => kind == Kind::Fuse,
-            Spot::BoothPort => kind == Kind::PowerModule,
+            Spot::ShipSlot | Spot::BoothPort | Spot::Bench | Spot::ScrapBooth => {
+                kind == Kind::PowerModule
+            }
+            Spot::ShipPanel | Spot::ShipLocker => kind == Kind::Fuse,
             Spot::SupplierStock | Spot::Scrapyard => false,
         }
     }
@@ -171,11 +221,13 @@ impl Spot {
             Spot::BoothPort => "приёмный порт",
             Spot::SupplierStock => "склад поставщика",
             Spot::Scrapyard => "приёмка лома",
+            Spot::Bench => "верстак",
+            Spot::ScrapBooth => "лом в боксе Б-15",
         }
     }
 }
 
-/// A hatch or a door in front of a spot.
+/// A hatch or a door in front of a spot. Every cover is on the ship.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]
@@ -192,7 +244,6 @@ pub enum Cover {
 pub const COVERS: [Cover; 3] = [Cover::Hatch, Cover::PanelDoor, Cover::LockerDoor];
 
 impl Cover {
-    /// Every cover is on the ship.
     pub fn local(self) -> [f64; 3] {
         match self {
             Cover::Hatch => [-2.0, 1.9, -2.48],
@@ -206,6 +257,8 @@ impl Cover {
 pub const TERMINAL: [f64; 3] = [28.98, 1.27, -26.0];
 /// The pilot's seat, in the ship.
 pub const SEAT: [f64; 3] = [3.95, 1.87, 0.0];
+/// The door of the empty booth Б-15, in the still world.
+pub const SCRAP_DOOR: [f64; 3] = [29.95, -58.85, -31.05];
 
 pub type ThingId = u16;
 
@@ -213,8 +266,8 @@ pub type ThingId = u16;
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "at", rename_all = "snake_case")]
 pub enum Place {
-    /// In the hands of the body.
-    Hands,
+    /// In the hands of a body.
+    Hands { who: Who },
     /// In a fixed spot.
     Spot { spot: Spot },
     /// On the city conveyor, to arrive at the port of Б-12.
@@ -234,7 +287,7 @@ pub struct Thing {
     pub place: Place,
 }
 
-/// What the body does.
+/// What a body does.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "act", rename_all = "snake_case")]
 pub enum Act {
@@ -270,12 +323,22 @@ pub enum Act {
     Sit {
         seated: bool,
     },
+    /// At the terminal: hire the mechanic of Б-16. He pays the supplier for
+    /// a new module, which comes by the conveyor; then he does the job.
+    Hire,
+    /// At the door of Б-15: pay the workshop's fee for its scrap.
+    Permit,
+    /// At the door of Б-15: break its lock. The workshop's guard records it.
+    Hack,
 }
 
-/// A command: what the body did, when, and where its eyes were.
+/// A command: what a body did, when, and where its eyes were.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Command {
     pub t_ms: u64,
+    /// The body that acts; the player if not given.
+    #[serde(default)]
+    pub by: Who,
     pub eye: [f64; 3],
     #[serde(flatten)]
     pub act: Act,
@@ -284,8 +347,15 @@ pub struct Command {
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Day {
     pub t_ms: u64,
-    pub eye: [f64; 3],
+    /// The eyes of each body, and when that body last acted.
+    pub eyes: BTreeMap<Who, [f64; 3]>,
+    pub seen: BTreeMap<Who, u64>,
     pub seated: bool,
+    /// The lock of the empty booth Б-15, and whether it was broken.
+    pub locked: bool,
+    pub hacked: bool,
+    /// The mechanic is hired and has not finished.
+    pub hired: bool,
     pub frames: BTreeMap<Frame, [f64; 3]>,
     pub open: BTreeMap<Cover, bool>,
     pub things: Vec<Thing>,
@@ -313,9 +383,10 @@ impl Default for Day {
 }
 
 impl Day {
-    /// The evening the day starts: the eyes at the bed of the hab, the ship
-    /// in Б-12 with a burnt power module and a burnt fuse, a spare fuse in
-    /// its locker, two new modules at the supplier.
+    /// The evening the day starts: the player's eyes at the bed of the hab,
+    /// the mechanic at his booth Б-16, the ship in Б-12 with a burnt power
+    /// module and a burnt fuse, a spare fuse in its locker, two new modules
+    /// at the supplier, a worn module in the scrap of Б-15.
     pub fn new() -> Self {
         let thing = |id, kind, design: &str, condition, mass_g, spot| Thing {
             id,
@@ -329,8 +400,15 @@ impl Day {
         use Kind::*;
         Day {
             t_ms: 0,
-            eye: [43.6, 321.65, -2004.6],
+            eyes: BTreeMap::from([
+                (Who::Player, [43.6, 321.65, -2004.6]),
+                (Who::Mechanic, [0.0, -58.35, -38.5]),
+            ]),
+            seen: BODIES.iter().map(|&w| (w, 0)).collect(),
             seated: false,
+            locked: true,
+            hacked: false,
+            hired: false,
             frames: BTreeMap::from([
                 (Frame::World, [0.0; 3]),
                 (Frame::Floor, [0.0, -60.0, 0.0]),
@@ -357,11 +435,14 @@ impl Day {
                     36_000,
                     Spot::SupplierStock,
                 ),
+                thing(5, PowerModule, "PM-3 v1", Worn, 38_000, Spot::ScrapBooth),
             ],
             money: BTreeMap::from([
                 (Account::Player, 600),
                 (Account::Supplier, 0),
                 (Account::Scrapyard, 1_000),
+                (Account::Mechanic, 0),
+                (Account::Workshop, 0),
             ]),
             journal: Vec::new(),
         }
@@ -380,6 +461,11 @@ impl Day {
         Ok(day)
     }
 
+    /// The player's eyes.
+    pub fn eye(&self) -> [f64; 3] {
+        self.eyes[&Who::Player]
+    }
+
     /// Where a point of a frame is in the world.
     pub fn world(&self, frame: Frame, local: [f64; 3]) -> [f64; 3] {
         add(self.frames[&frame], local)
@@ -389,7 +475,7 @@ impl Day {
     pub fn position(&self, id: ThingId) -> Result<[f64; 3]> {
         let t = self.thing(id)?;
         Ok(match t.place {
-            Place::Hands => self.eye,
+            Place::Hands { who } => self.eyes[&who],
             Place::Spot { spot } => self.world(spot.frame(), spot.local()),
             Place::Conveyor { .. } => self.world(Frame::World, Spot::BoothPort.local()),
             Place::Loose { frame, local } => self.world(frame, local),
@@ -403,8 +489,9 @@ impl Day {
         }
     }
 
-    pub fn held(&self) -> Option<&Thing> {
-        self.things.iter().find(|t| t.place == Place::Hands)
+    /// What a body holds.
+    pub fn held(&self, who: Who) -> Option<&Thing> {
+        self.things.iter().find(|t| t.place == Place::Hands { who })
     }
 
     pub fn in_spot(&self, spot: Spot) -> Vec<&Thing> {
@@ -414,15 +501,18 @@ impl Day {
             .collect()
     }
 
-    /// The ship has power: a sound module in its slot and a sound fuse in
+    /// The ship has power: a working module in its slot and a sound fuse in
     /// its panel.
     pub fn ready(&self) -> bool {
-        let sound = |spot, kind| {
-            self.in_spot(spot)
-                .iter()
-                .any(|t| t.kind == kind && t.condition == Condition::Sound)
-        };
-        sound(Spot::ShipSlot, Kind::PowerModule) && sound(Spot::ShipPanel, Kind::Fuse)
+        let module = self
+            .in_spot(Spot::ShipSlot)
+            .iter()
+            .any(|t| t.kind == Kind::PowerModule && t.condition != Condition::Burnt);
+        let fuse = self
+            .in_spot(Spot::ShipPanel)
+            .iter()
+            .any(|t| t.kind == Kind::Fuse && t.condition == Condition::Sound);
+        module && fuse
     }
 
     /// All the money; it never changes.
@@ -480,33 +570,59 @@ impl Day {
         if c.t_ms < self.t_ms {
             return refuse("время команды раньше времени мира");
         }
-        let dt = (c.t_ms - self.t_ms) as f64 / 1000.0;
-        let v = if self.seated { V_SHIP } else { V_FOOT };
-        let jump = dist(c.eye, self.eye);
+        // each body moves on its own: the jump is measured since it last acted
+        let dt = (c.t_ms - self.seen[&c.by]) as f64 / 1000.0;
+        let v = if c.by == Who::Player && self.seated {
+            V_SHIP
+        } else {
+            V_FOOT
+        };
+        let jump = dist(c.eye, self.eyes[&c.by]);
         if jump > v * dt + SLACK {
             return refuse(format!(
                 "WORLD-2: глаза прыгнули на {jump:.1} м за {dt:.3} с (не больше {:.1} м)",
                 v * dt
             ));
         }
+        let since = (c.t_ms - self.t_ms) as f64 / 1000.0;
         self.advance(c.t_ms);
-        self.eye = c.eye;
+        self.eyes.insert(c.by, c.eye);
+        self.seen.insert(c.by, c.t_ms);
+        let player = || {
+            if c.by == Who::Player {
+                Ok(())
+            } else {
+                refuse("это делает только игрок")
+            }
+        };
+        self.act(c, since, player)?;
+        // the mechanic's job ends when the ship works and his hands are free
+        if self.hired && self.ready() && self.held(Who::Mechanic).is_none() {
+            self.hired = false;
+        }
+        Ok(())
+    }
+
+    fn act(&mut self, c: Command, since: f64, player: impl Fn() -> Result<()>) -> Result<()> {
         match c.act {
             Act::Look => Ok(()),
-            Act::Carry { frame, at } => self.carry(frame, at, dt),
-            Act::Open { cover } => self.cover(cover, true),
-            Act::Close { cover } => self.cover(cover, false),
-            Act::Take { thing } => self.take(thing),
-            Act::Put { spot } => self.put(spot),
-            Act::PutDown { frame, local } => self.put_down(frame, local),
-            Act::Order => self.order(),
-            Act::Return => self.give_back(),
-            Act::Sit { seated } => self.sit(seated),
+            Act::Carry { frame, at } => self.carry(frame, at, since),
+            Act::Open { cover } => self.cover(c.by, cover, true),
+            Act::Close { cover } => self.cover(c.by, cover, false),
+            Act::Take { thing } => self.take(c.by, thing),
+            Act::Put { spot } => self.put(c.by, spot),
+            Act::PutDown { frame, local } => self.put_down(c.by, frame, local),
+            Act::Order => player().and_then(|_| self.order(Account::Player, MODULE_PRICE)),
+            Act::Return => player().and_then(|_| self.give_back()),
+            Act::Sit { seated } => player().and_then(|_| self.sit(seated)),
+            Act::Hire => player().and_then(|_| self.hire()),
+            Act::Permit => player().and_then(|_| self.unlock(true)),
+            Act::Hack => player().and_then(|_| self.unlock(false)),
         }
     }
 
-    fn near(&self, point: [f64; 3], what: &str) -> Result<()> {
-        let d = dist(self.eye, point);
+    fn near(&self, who: Who, point: [f64; 3], what: &str) -> Result<()> {
+        let d = dist(self.eyes[&who], point);
         if d > REACH {
             return refuse(format!(
                 "BODY-2: {what} в {d:.1} м, рука достаёт на {REACH} м"
@@ -540,8 +656,8 @@ impl Day {
         Ok(())
     }
 
-    fn cover(&mut self, cover: Cover, open: bool) -> Result<()> {
-        self.near(self.world(Frame::Ship, cover.local()), "крышка")?;
+    fn cover(&mut self, who: Who, cover: Cover, open: bool) -> Result<()> {
+        self.near(who, self.world(Frame::Ship, cover.local()), "крышка")?;
         if self.open[&cover] == open {
             return refuse(if open {
                 "уже открыто"
@@ -553,13 +669,13 @@ impl Day {
         Ok(())
     }
 
-    fn take(&mut self, id: ThingId) -> Result<()> {
-        if self.held().is_some() {
+    fn take(&mut self, who: Who, id: ThingId) -> Result<()> {
+        if self.held(who).is_some() {
             return refuse("руки заняты");
         }
         let t = self.thing(id)?.clone();
         match t.place {
-            Place::Hands => return refuse("уже в руках"),
+            Place::Hands { .. } => return refuse("уже в руках"),
             Place::Conveyor { .. } => return refuse("модуль ещё едет по конвейеру"),
             Place::Spot { spot } => {
                 if let Some(cover) = spot.cover()
@@ -567,10 +683,13 @@ impl Day {
                 {
                     return refuse(format!("{} закрыт", spot.name()));
                 }
+                if spot == Spot::ScrapBooth && self.locked {
+                    return refuse("бокс Б-15 заперт");
+                }
             }
             Place::Loose { .. } => {}
         }
-        self.near(self.position(id)?, &t.design)?;
+        self.near(who, self.position(id)?, &t.design)?;
         if t.mass_g > HANDS_G {
             return refuse(format!(
                 "{} весит {} кг: руками не поднять",
@@ -578,15 +697,15 @@ impl Day {
                 t.mass_g / 1000
             ));
         }
-        self.set_place(id, Place::Hands);
+        self.set_place(id, Place::Hands { who });
         Ok(())
     }
 
-    fn put(&mut self, spot: Spot) -> Result<()> {
-        let Some(t) = self.held().cloned() else {
+    fn put(&mut self, who: Who, spot: Spot) -> Result<()> {
+        let Some(t) = self.held(who).cloned() else {
             return refuse("руки пусты");
         };
-        self.near(self.world(spot.frame(), spot.local()), spot.name())?;
+        self.near(who, self.world(spot.frame(), spot.local()), spot.name())?;
         if let Some(cover) = spot.cover()
             && !self.open[&cover]
         {
@@ -602,14 +721,14 @@ impl Day {
         Ok(())
     }
 
-    fn put_down(&mut self, frame: Frame, local: [f64; 3]) -> Result<()> {
-        let Some(t) = self.held().cloned() else {
+    fn put_down(&mut self, who: Who, frame: Frame, local: [f64; 3]) -> Result<()> {
+        let Some(t) = self.held(who).cloned() else {
             return refuse("руки пусты");
         };
         if local.iter().any(|x| !x.is_finite()) {
             return refuse("нет положения");
         }
-        self.near(self.world(frame, local), "место")?;
+        self.near(who, self.world(frame, local), "место")?;
         self.set_place(t.id, Place::Loose { frame, local });
         Ok(())
     }
@@ -625,8 +744,9 @@ impl Day {
         Ok(())
     }
 
-    fn order(&mut self) -> Result<()> {
-        self.near(self.world(Frame::Floor, TERMINAL), "терминал")?;
+    /// Buy a new module from the supplier; the conveyor brings it to the port.
+    fn order(&mut self, payer: Account, price: i64) -> Result<()> {
+        self.near(Who::Player, self.world(Frame::Floor, TERMINAL), "терминал")?;
         if self
             .things
             .iter()
@@ -642,7 +762,7 @@ impl Day {
         else {
             return refuse("у поставщика нет модулей");
         };
-        self.pay(Account::Player, Account::Supplier, MODULE_PRICE)?;
+        self.pay(payer, Account::Supplier, price)?;
         self.set_place(
             id,
             Place::Conveyor {
@@ -652,9 +772,42 @@ impl Day {
         Ok(())
     }
 
+    /// The player pays the mechanic; the mechanic pays the supplier for the
+    /// module he will fit. The rest is his work.
+    fn hire(&mut self) -> Result<()> {
+        if self.hired {
+            return refuse("механик уже нанят");
+        }
+        if self.ready() {
+            return refuse("корабль уже исправен");
+        }
+        self.pay(Account::Player, Account::Mechanic, MECHANIC_PRICE)?;
+        self.order(Account::Mechanic, MODULE_PRICE)?;
+        self.hired = true;
+        Ok(())
+    }
+
+    fn unlock(&mut self, permit: bool) -> Result<()> {
+        self.near(Who::Player, SCRAP_DOOR, "дверь бокса Б-15")?;
+        if !self.locked {
+            return refuse("бокс Б-15 уже открыт");
+        }
+        if permit {
+            self.pay(Account::Player, Account::Workshop, PERMIT_FEE)?;
+        } else {
+            self.hacked = true;
+        }
+        self.locked = false;
+        Ok(())
+    }
+
     fn give_back(&mut self) -> Result<()> {
-        self.near(self.world(Frame::World, Spot::BoothPort.local()), "порт")?;
-        let Some(t) = self.held().cloned() else {
+        self.near(
+            Who::Player,
+            self.world(Frame::World, Spot::BoothPort.local()),
+            "порт",
+        )?;
+        let Some(t) = self.held(Who::Player).cloned() else {
             return refuse("руки пусты");
         };
         if t.kind != Kind::PowerModule || t.condition != Condition::Burnt {
@@ -679,11 +832,11 @@ impl Day {
             });
         }
         if seated {
-            self.near(self.world(Frame::Ship, SEAT), "кресло пилота")?;
+            self.near(Who::Player, self.world(Frame::Ship, SEAT), "кресло пилота")?;
             if !self.ready() {
                 return refuse("нет питания: корабль не готов");
             }
-            if self.held().is_some() {
+            if self.held(Who::Player).is_some() {
                 return refuse("руки заняты");
             }
         }

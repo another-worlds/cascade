@@ -11,7 +11,7 @@
 // CASCADE_PKG=DIR loads the real core from DIR (cascade_web.js and cascade_web_bg.wasm, made by
 // apps/sim2d/build.sh). Then a core that does not load fails the run, even though the page itself
 // only shows a message. ROUTE=1 (needs CASCADE_PKG) walks the route of the day with route.mjs and
-// checks the rules BODY and WORLD on every step. Any error in the page fails the run: the exit
+// checks the rules BODY and WORLD on every step; MECHANIC=1 hires the mechanic instead. Any error in the page fails the run: the exit
 // code is not 0.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -135,9 +135,12 @@ const html = fs.readFileSync(pagePath, 'utf8');
 const mods = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
 let src = mods[mods.length - 1][1]
   .replace(/^import \* as THREE from .*$/m, '')
-  .replace(/^import init, \{ Demo \} from .*$/m, '');
+  .replace(/^import init, \{[^}]*\} from .*$/m, '');
+// Modules beside the page (ADR 0030) are imported at the top of the wrapper, next to this file.
+const near = src.match(/^import .* from '\.\/[^']+\.mjs';$/gm) || [];
+for (const line of near) src = src.replace(line, '');
 const tmp = path.join(path.dirname(fileURLToPath(import.meta.url)), '.measure-page.mjs');
-fs.writeFileSync(tmp, `export default async function(THREE, init, Demo) {\n${src}\n}\n`);
+fs.writeFileSync(tmp, `${near.join('\n')}\nexport default async function(THREE, init, Demo, DayWorld) {\n${src}\n}\n`);
 const page = (await import(pathToFileURL(tmp).href + '?' + Date.now())).default;
 const t0 = performance.now();
 let coreError = null;
@@ -148,13 +151,13 @@ if (process.env.CASCADE_PKG) {
     try { return await core.default({module_or_path: fs.readFileSync(path.join(pkg, 'cascade_web_bg.wasm'))}); }
     catch (e) { coreError = e; throw e; }
   };
-  await page(THREE, init, core.Demo);
+  await page(THREE, init, core.Demo, core.DayWorld);
 } else {
-  await page(THREE, async () => { throw new Error('no core in node'); }, class {});
+  await page(THREE, async () => { throw new Error('no core in node'); }, class {}, class {});
 }
 const buildMs = performance.now() - t0;
 const G = globalThis.__greybox;
-if (process.env.CASCADE_PKG && (coreError || !G.demo)) {
+if (process.env.CASCADE_PKG && (coreError || !G.demo || !G.day)) {
   fs.unlinkSync(tmp);
   console.error('The core of the world did not load into the page: ' + (coreError ? coreError.message || coreError : 'no Demo'));
   process.exit(1);
@@ -175,7 +178,7 @@ if (process.env.ROUTE) {
   if (!process.env.CASCADE_PKG) { console.error('ROUTE=1 needs CASCADE_PKG: the route uses the real core'); process.exit(1); }
   const {selfTest, walkDay} = await import('./route.mjs');
   selfTest();
-  const report = walkDay(G, {measure: () => ({...stats, cpuMsPerFrame: +runFrames(30).toFixed(2)})});
+  const report = walkDay(G, {measure: () => ({...stats, cpuMsPerFrame: +runFrames(30).toFixed(2)}), mechanic: !!process.env.MECHANIC});
   console.log(JSON.stringify(report, null, 1));
   process.exit(0);
 }
