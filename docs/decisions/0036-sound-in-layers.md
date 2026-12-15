@@ -24,6 +24,19 @@ assignment «Каскад: задание сессии на доводку эт�
 Next: positional sound (HRTF panners), the visor's and the station's voices,
 the tools of the hall.
 
+## Later
+
+2026-12-15, the first wave of the tactile slice after stage А (the plan,
+«After stage А»): **sounds of things
+have a place.** The ear is the eyes (the listener at the camera, turned with
+it). The giant freighter and the metro car are heard through a binaural
+(HRTF) panner from where they are; their loudness keeps its own law (the
+giant by distance up to 4.5 km, the car by distance up to 400 m while it
+moves), the panner gives only the direction. Sources are placed relative to
+the ear, so the 400 km to the station never cost the precision of Web
+Audio's numbers. Checked in headless Chromium: turning from east to west moves
+the giant and the car from the right to the left.
+
 ## Sources
 
 - Hardspace: Shipbreaker sound systems, https://www.audiokinetic.com/en/sound-in-the-silence-of-space-the-systems-of-hardspace-shipbreaker
