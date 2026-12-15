@@ -1,0 +1,87 @@
+# 0030. The world of the day lives in the core (Мир дня в ядре)
+
+Status: accepted, 2026-12-15. Author: Claude. Stage А, step А4 of
+[../plans/greybox-end.md](../plans/greybox-end.md). The brief left the
+choice to Claude: «ядро владеет тем, что проверяют правила (деньги, вещи,
+груз, позиция тела против скачков), страница рисует и шлёт намерения;
+перенос по одной подсистеме».
+
+## Context
+
+«Первый день» keeps its world in `day1.html`: the wallet is a number in the
+page, the modules are meshes that change place when the page says so, and
+nothing outside the page could check that money or mass is kept. The Codex
+chain tried to fix it with a second world beside the core (ADR 0028). The
+core already has `World`, a tree of nodes whose stock (dry mass, water,
+energy) is conserved through collapse and expand (ADR 0004). That tree
+describes what a thing is made of; it does not move a whole thing from a
+slot to the hands, and it has no money. Hangar T-3 (ADR 0027) moves parts
+between places, but for one hall and with its own numbers.
+
+## Decision
+
+1. **One aggregate for the world of the day:** `cascade_core::day::Day`.
+   It holds the things the player handles (kind, design, condition, mass in
+   grams, one place each), the money (whole credits in accounts), the eyes
+   of the body and whether it sits in the pilot's seat, the covers (hatch,
+   panel door, locker door) and the frames that carry places.
+2. **Money moves, it is never made.** Every credit is in an account (the
+   player, the supplier, the scrapyard). A purchase or a payment is a
+   transfer; the sum never changes. A source or sink of money, when one
+   comes (wages, taxes), will be a named account at the world border, as
+   `Flow` facts are for stock (ADR 0004).
+3. **Things move, they are never made.** Every thing is in exactly one
+   place: the hands, a spot (a slot, the panel, the locker, the port, the
+   supplier's store, the scrapyard), the conveyor, or put down in a frame.
+   A new module is one that waited at the supplier; a mechanic will take
+   his from there too.
+4. **Every command names the body that does it** (BODY-2): the eyes and the
+   world time. The core checks reach (3.5 m from the eyes), that the eyes
+   moved no faster than 60 m/s on foot or 1 500 m/s seated in the ship
+   (WORLD-2), that a carrier frame (the booth floor, the ship) moved
+   continuously, that the hands hold at most one thing of up to 40 kg, and
+   that a spot accepts the thing and has room.
+5. **Atomic and replayable.** A command is tried on a copy; a refusal
+   changes neither the world nor the journal, and says why in words for the
+   player, with the rule first (`BODY-2: …`, `WORLD-2: …`). The journal of
+   accepted commands replays to the same day.
+6. **Frames carry places.** Places are local to the still world, the booth
+   floor or the ship; the page reports where a frame is. Frames move but do
+   not turn: the ship turns only in flight, when nothing is handled.
+7. **The page draws and sends intents** through `cascade_web::DayWorld`
+   (`act`, `check`, `view`, `journal`, `limits`). The page is moved onto it
+   one system at a time, starting with booth Б-12 (step А5).
+8. **New page code goes into modules beside the page**, not into one more
+   block of `day1.html`; the page is not split in one go. This replaces step
+   А3 of the plan: splitting 3 200 lines first would cost more than it saves
+   while one agent writes the code.
+
+Hangar T-3 keeps its own `Hall` for now. When the hall joins the world of
+the day, its parts become things of the day and its places become spots;
+that is a step of its own.
+
+## Evidence
+
+`crates/cascade-core/tests/day.rs`: remote actions are refused and leave no
+trace; a teleport of the eyes and a jump of a frame are refused (WORLD-2);
+the whole repair by hand keeps every credit and gram and replays; slot
+errors are specific and atomic; the pilot sits only in a working ship; an
+order without money changes nothing. A property test plays random plans of
+up to 40 actions at the places of Б-12 and requires, after every action,
+the same money and mass, no negative account, at most one thing in the
+hands, no spot over capacity, an unchanged world after a refusal, and a
+replay equal to the day. Two deliberate bugs were run against it: a module
+made from nothing at an order (+36 kg) and a payment that does not take
+money (+320 кр); it caught both.
+
+## Sources
+
+- Martin Fowler, «Event Sourcing»: the state is the result of the journal
+  of events, https://martinfowler.com/eaaDev/EventSourcing.html
+- Double-entry bookkeeping: every transfer has two sides and the sum of all
+  accounts is fixed. In games, EVE Online's Monthly Economic Reports count
+  the ISK faucets and sinks by name, so money that appears or disappears is
+  visible.
+- Command pattern with validation before apply, as in server-authoritative
+  games (Gabriel Gambetta, «Fast-Paced Multiplayer»: the server checks every
+  input), https://www.gabrielgambetta.com/client-server-game-architecture.html

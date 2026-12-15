@@ -31,6 +31,10 @@ pub enum Error {
     Overflow,
     #[error("rating `{name}` of kind `{kind}` divides by zero")]
     DivideByZero { kind: String, name: String },
+    /// The world of the day refused a command; the text says why, for the
+    /// player, and starts with the rule it keeps when there is one.
+    #[error("{0}")]
+    Refused(String),
     #[error("internal error: {0}")]
     Internal(String),
 }

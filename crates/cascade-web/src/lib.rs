@@ -12,9 +12,11 @@
 //!     --target web --no-typescript --out-dir apps/sim2d/pkg
 //! ```
 
+mod day;
 mod live;
 mod service;
 mod sim;
+pub use day::DayWorld;
 pub use service::ServiceHall;
 
 pub use live::{ADOPT_PER_DAY, Actor, Bench, Live, MarketNow, Route, State};

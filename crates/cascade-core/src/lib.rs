@@ -19,6 +19,7 @@
 //! - Splits use whole numbers (largest remainder), so sums stay exact.
 
 pub mod catalog;
+pub mod day;
 pub mod demo;
 pub mod economy;
 mod error;
