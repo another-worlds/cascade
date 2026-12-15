@@ -9,6 +9,10 @@
 // Run: CASCADE_PKG=<core> ROUTE=1 node measure.mjs day1.html node_modules/three/build/three.module.js
 
 const DT = 1 / 60;
+// The frame budget proposed by Claude, measured by measure.mjs without a GPU at a 1080p image
+// (ADR 0014): CPU time of the page's frame, draw calls (shadows apart) and triangles. Until Alex
+// confirms the numbers on his computer and phone, the route only reports where it goes over.
+export const BUDGET = {cpuMsPerFrame: 8, draws: 600, shadowDraws: 800, tris: 1.5e6};
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const fmt = p => p.map(n => n.toFixed(2)).join(', ');
 
@@ -260,6 +264,8 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   if (totals().join() !== start.join()) fail(`Money or mass changed: ${start} at the start, ${totals()} at the end`);
   if (!G.day.v.ready || G.day.v.seated) fail('The core does not see a working ship and the pilot on foot');
   if (Math.hypot(G.ship.g.position.x - 19.6, G.ship.g.position.z + 19.9) > 0.01) fail('The ship is not back on the floor of Б-12');
+  report.budget = {proposed: BUDGET, over: Object.entries(report.checkpoints).flatMap(([name, c]) =>
+    Object.entries(BUDGET).filter(([k, most]) => c[k] > most).map(([k, most]) => `${name}: ${k} ${c[k]} > ${most}`))};
   report.steps = step;
   report.wallet = S.wallet;
   report.core = {money: G.day.v.money, journal: JSON.parse(G.day.world.journal()).length};
