@@ -191,7 +191,8 @@ export function createMap({THREE, renderer, scene, layers = [0], ground = 0, pla
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
     renderer.render(scene, cam);
-    st.stats = {draws: renderer.info.render.calls, tris: renderer.info.render.triangles};
+    const info = renderer.info && renderer.info.render;
+    st.stats = info ? {draws: info.calls, tris: info.triangles} : null;
     renderer.setRenderTarget(null);
     renderer.setClearColor(tmpC, ca);
     scene.background = bg; scene.overrideMaterial = ov; renderer.shadowMap.autoUpdate = auto;

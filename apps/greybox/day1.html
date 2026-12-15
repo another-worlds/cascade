@@ -3707,7 +3707,8 @@ let hud = '';
 let last = performance.now();
 const t0 = last;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // never a step back: the first frame can come before the page's own start (a browser, the measure in Node)
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   step(dt);
   range.begin(eyesNow());
