@@ -318,14 +318,23 @@ if (abs(vCN.y) < 0.75) {
   float cLit = 0.3 + 0.45 * cH(floor(vCP.xz / 700.0) + 3.0), cCool = 0.55 + 0.42 * cH(floor(vCP.xz / 700.0) + 9.0);
   float cwA = mix(0.37, cw, aa), litA = mix(1.0 - cLit, step(cLit, ch), aa);
   diffuseColor.rgb *= 1.0 - 0.5 * cwA;
-  cGlow = cwA * litA * mix(vec3(1.0, 0.72, 0.44), vec3(0.62, 0.86, 1.0), step(cCool, ch) * aa + (1.0 - cCool) * (1.0 - aa)) * ${glow.toFixed(2)} * mix(0.3, 1.0, aa);
+  // three tiers, each with its own light (Area18, Coruscant, Kowloon): the depths only sparse cold tubes,
+  // the plaza warm and dense with a band of shop windows every 60 m, the top cold, far and sparse
+  float tLow = step(vCP.y, ${GROUND.toFixed(1)}), tTop = step(${(GROUND + 320).toFixed(1)}, vCP.y), tMid = 1.0 - tLow - tTop;
+  vec3 cCol = tLow * vec3(0.45, 0.70, 0.95)
+    + tMid * mix(vec3(1.0, 0.70, 0.42), vec3(0.62, 0.86, 1.0), step(cCool + 0.25, ch) * aa)
+    + tTop * mix(vec3(0.60, 0.82, 1.0), vec3(1.0, 0.78, 0.50), step(0.92, ch) * aa);
+  float cB = tLow * 0.5 * mix(0.15, step(0.85, ch), aa) + tMid * 1.3 + tTop * 0.55 * mix(0.45, step(0.55, ch), aa);
+  cGlow = cwA * litA * cCol * cB * ${glow.toFixed(2)} * mix(0.3, 1.0, aa);
+  float shop = tMid * step(fract((vCP.y - (${GROUND.toFixed(1)})) / 60.0), 0.055) * step(0.35, cH(floor(vec2(cu / 14.0, vCP.y / 60.0))));
+  cGlow += shop * vec3(1.25, 0.78, 0.48) * ${glow.toFixed(2)} * 0.9;
 }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cGlow;')
       // below the zero level the city sinks into a warm haze that has no bottom
       .replace('#include <fog_fragment>', `gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.17, 0.11, 0.09), 0.92 * smoothstep(0.0, 1300.0, (${GROUND.toFixed(1)}) - vCP.y));
 #include <fog_fragment>`);
   };
-  m.customProgramCacheKey = () => 'city' + glow;
+  m.customProgramCacheKey = () => 'city-tiers' + glow;
   return m;
 }
 const CITY = cityMat('#FFFFFF', 1.3);
@@ -670,6 +679,8 @@ for (const [x0, z0, x1, z1, n] of [[40.8, -13.5, 40.83, -12.5, 1205], [40.8, -19
 for (let z = -28; z < -9; z += 5) lamp(42.3, z, 42.7, z + 2, 3);
 lamp(46, -29.5, 54, -29.1, 3);
 label('Лифт · транспортный узел и метро', 55.7, 2.55, -29.3, 0.15);
+// the level number at every lift and platform, large, so the depth is felt (Coruscant's level 1313)
+label('УРОВЕНЬ 160', 55.7, 3.25, -29.3, 0.42, '#FFB347');
 label('Лифт · узел и метро →', 42.5, 2.6, -11, 0.15);
 
 // ---------- the terrace under the hab window: our tower steps out 14 m lower ----------
@@ -761,6 +772,7 @@ const TLDOOR = {name: 'Дверь лифта', code: 'LD-140 v1', facts: [['Пр
   label('Платформа 1 · метро до космопорта', 49, Y + 6.2, -40, 0.55, '#F3F1EC');
   label('Платформа 2 · центр города · ремонт пути', 35, Y + 6.2, -40, 0.45, '#B7C2CA');
   label('Лифт · жилые этажи', 54.6, Y + 3, -29.3, 0.25, '#F3F1EC');
+  label('УРОВЕНЬ 91', 54.6, Y + 4.3, -29.3, 0.6, '#FFB347');
   // the departures board
   const bc = document.createElement('canvas');
   bc.width = 768; bc.height = 224;
@@ -854,6 +866,7 @@ deco(55.76, RF + 1.1, -28.35, 55.8, RF + 1.3, -28.15, M.accent, {kit: {name: 'В
   deco(44.7, 0.005, -29.6, 55.6, 0.02, -29.0, M.path, {edges: false, shadow: false});
   label('Космопорт · ремонтные цеха', 50, 6, -62, 0.6, '#F3F1EC');
   label('Лифт вниз · ремонтный цех, −60 м', 52.5, 3, -29.3, 0.26, '#F3F1EC');
+  label('УРОВЕНЬ 69', 52.5, 4.2, -29.3, 0.6, '#FFB347');
   for (const [x, z, yaw, job] of [[48, -72, 1.57, 'ждёт поезд в башню'], [49.5, -69, 2.2, 'ждёт поезд в башню'], [52, -60, -1.2, 'проверяет груз'], [53.8, -33, -2.6, 'охраняет лифт'], [47, -84, 1.2, 'спит на сумке']]) npc(x, z, yaw, who('Пассажир', job), true, 0);
   addBox(50.5, 0, -61, 51.7, 1.1, -59.4, M.accent, {kit: {name: 'Багаж', code: 'контейнер 1 SCU', facts: []}});
   // the portal and the sign on the south face, seen from the hab window and from the car
@@ -983,6 +996,7 @@ addBox(-28.2, RF + 0.6, -31.1, -28.0, RF + 3.0, -30.4, M.wall);
 addBox(-28.2, RF + 0.6, -27.6, -28.0, RF + 3.0, -26.9, M.wall);
 glassPane(-28.12, RF + 0.6, -30.4, -28.08, RF + 3.0, -27.6);
 label('Конвейер города', -27.9, RF + 3.4, -29, 0.2);
+label('УРОВЕНЬ 51', 55.2, RF + 3.3, -29.3, 0.5, '#FFB347');
 const BOOTHS = [
   {code: 'Б-13', x0: -24, x1: 10, side: 1, title: 'печать детали'},
   {code: 'Б-12', x0: 10, x1: 30, side: 1, title: 'ваш бокс', z1: -12.9},
@@ -1387,6 +1401,7 @@ npc(-20, -20, -Math.PI / 2, N('Грузчик', 'ангар 12', 'ждёт ко�
 deco(44, HG + 12, -30, 50, HG + 16, -24, M.glassDoor, {kit: {name: 'Будка диспетчера', code: 'ангар 12', facts: [['Видно', 'весь ангар и проём']]}});
 deco(-24, HC - 1.2, -20, 50, HC - 0.6, -19, M.frame);
 label('Ангар 12 · выход в город', 13, HC - 2.2, HZ[1] - 0.6, 0.5);
+label('УРОВЕНЬ 43', 13, HC - 4.2, HZ[1] - 0.6, 1.1, '#FFB347');
 label('Поле: люди не пройдут, корабли пройдут', 13, HG + 4, HZ[1] - 0.6, 0.3);
 
 // ---------- the corridor to Hangar T-3, the hall's place in the building and its apron ----------
@@ -2006,6 +2021,31 @@ climbers.frustumCulled = false;
   }
   scene.add(climbers);
 }
+// ---------- the giant overhead (the slice: «раз в несколько минут над головой проходит огромный корабль») ----------
+// A freighter of 670 m crosses the city every 240 s, 1.1 km up, above the no-fly height of the towers,
+// south of the spaceport: seen from the hab window, the open metro line and the flight.
+const giant = new THREE.Group();
+{
+  const hull = new THREE.MeshLambertMaterial({color: '#2a3036', emissive: '#07090b', fog: false});
+  const parts = [[420, 46, 70, 0, 0, 0], [120, 30, 110, -110, -6, 0], [70, 60, 40, 150, 14, 0], [300, 10, 30, 0, -28, 0], [40, 30, 150, -40, 0, 0]];
+  for (const [w, h, d, x, y, z] of parts) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hull); m.position.set(x, y, z); giant.add(m); }
+  const lamp = (c, x, y, z, r) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({color: c, fog: false})); m.position.set(x, y, z); giant.add(m); return m; };
+  giant.userData.blink = [lamp('#ff3a2a', -210, 26, 36, 3), lamp('#ff3a2a', -210, 26, -36, 3), lamp('#ffffff', 210, 26, 0, 3.5), lamp('#ffffff', -40, 0, 76, 2.5), lamp('#ffffff', -40, 0, -76, 2.5)];
+  // the windows of its bridge and the glow of its engines
+  for (let i = 0; i < 18; i++) lamp('#ffd9a8', 120 + (i % 6) * 9, 30 + Math.floor(i / 6) * 7, 21, 1.2);
+  for (const z of [-24, 0, 24]) lamp('#9fd0ff', -212, -4, z, 9);
+  giant.traverse(o => { o.frustumCulled = false; });
+  giant.scale.setScalar(1.6);   // 670 m: at 3 km it must not read as a bridge between towers
+  scene.add(giant);
+}
+const GIANT = {y: 1100, z: 1200, span: 22000, period: 240};
+function moveGiant(time) {
+  const u = ((time % GIANT.period) / GIANT.period);
+  giant.position.set(-GIANT.span / 2 + u * GIANT.span, GIANT.y + 40 * Math.sin(u * Math.PI * 2), GIANT.z);
+  const on = Math.floor(time * 1.25) % 2 === 0;
+  giant.userData.blink.forEach((b, i) => { b.visible = i < 3 ? on : true; });
+}
+
 // Air traffic in lanes over the streets, at five heights, both ways (Area18).
 // The lane right in front of our tower is at the hangar's height.
 const lanes = [];
@@ -2073,6 +2113,7 @@ const haulers = new THREE.InstancedMesh(new THREE.BoxGeometry(14, 9, 46), new TH
 haulers.frustumCulled = false;
 scene.add(haulers);
 function animateWorld(time) {
+  moveGiant(S.clock + 112);   // it crosses the canyon before the hab window some 8 s into the day
   let i = 0;
   const kpx = screenK(), near = CRAFTS.map(() => 0), far = CRAFTS.map(() => 0);
   for (const l of lanes) {
@@ -3629,7 +3670,7 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   headTurn: (yaw, pitch) => { if (S.flight) { S.flight.lookYaw = yaw; S.flight.lookPitch = pitch; } },
   // For the route bot (route.mjs): where the eyes of the body are, what may cover the view, and how
   // fast the body may move now. The camera must be at head() in every frame (BODY-1).
-  camera, scene, DOCK, T3_AT,
+  camera, scene, DOCK, T3_AT, giant,
   // the eyes that draw now, in the world (BODY-1); the hall and whether the body is in it
   eyes: () => eyesNow().getWorldPosition(new THREE.Vector3()),
   // hold or let go of a key, for whoever walks the body now

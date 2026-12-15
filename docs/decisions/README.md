@@ -43,3 +43,4 @@ stay as a record.
 | [0032](0032-the-players-ship.md) | The player's ship: «Стриж» СТ-20, of the Drake Cutter's class | accepted, 2026-12-15 |
 | [0033](0033-hangar-t3-in-the-world.md) | Hangar T-3 in the world of «Первый день» | accepted, 2026-12-15 |
 | [0034](0034-interface-on-devices.md) | The interface lives on devices: visor, wrist, MFDs | accepted, 2026-12-15 |
+| [0035](0035-the-city-in-tiers.md) | The city in tiers, with level numbers and a giant overhead | accepted, 2026-12-15 |
