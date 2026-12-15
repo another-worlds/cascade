@@ -11,6 +11,10 @@ development. WORLD-2 forbids a teleport in the game, and the core enforces it:
 it refuses any command whose eyes moved faster than the body can, so a page
 that only moved the body would have every later act refused.
 
+The debugging tool of PR #38 (`?step=`) starts the day again at a step of
+the story: the route bot walks there, honestly. The teleport is the other
+half: it moves only the body, inside the day as it is now.
+
 ## Decision
 
 1. **Only with `?debug` on the address.** The system menu (EX-1) then lists
