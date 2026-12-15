@@ -313,17 +313,23 @@ fn hall(b: &mut Body, eye: [f64; 3], op: cascade_core::service::Act) {
     assert!(r.is_ok(), "{op:?}: {r:?}");
 }
 
-/// The field swap of «Стриж» in Hangar Т-3, the route of the hall's own test: the hatch off, the bus
-/// off, the dead module out on the cart, the spare from the rack in, the hatch back, the bus on, the
-/// check. Eyes in the hall's frame.
+/// The field swap of «Стриж» in Hangar Т-3 by hand, the route of the hall's own test (ADR 0043): the
+/// hatch off, the bus off at the breaker (the cover, then the lever), the connector out and the fixator
+/// open, the dead module out along the rollers onto the latched cart and to the bench, a new module
+/// ordered at the bench terminal (paid by the day) and fetched from the freight lift, rolled into the
+/// bed square behind it, the fixator, the connector, the hatch back, the bus on, the check. Eyes in the
+/// hall's frame.
 fn ready_strizh(b: &mut Body) {
-    use cascade_core::service::{Act as H, Dock, Place as At, SHIP, SHIP_BAY, SHIP_HATCH, Tool};
+    use cascade_core::service::{
+        Act as H, Dock, LIFT_MS, PUSH_MM, Place as At, RUN_MM, SHIP, SHIP_HATCH, Tool,
+    };
     const BOARD: [f64; 3] = [-20.0, 1.65, -8.0];
     const HATCH: [f64; 3] = [-5.0, 1.65, 1.0];
     const BREAKER: [f64; 3] = [-1.6, 3.55, 1.5];
-    const RACK: [f64; 3] = [-18.0, 1.65, 0.6];
     const BENCH: [f64; 3] = [-17.0, 1.65, -7.0];
     const SHELF: [f64; 3] = [-19.0, 1.65, -3.0];
+    const TERMINAL: [f64; 3] = [-16.0, 1.65, -7.2];
+    const LIFT: [f64; 3] = [-25.0, 1.65, 6.0];
     let a = cascade_core::service::ANCHOR;
     warp(b, [BOARD[0] + a[0], BOARD[1] + a[1], BOARD[2] + a[2]]);
     let id = |b: &Body, end: &str| {
@@ -353,6 +359,8 @@ fn ready_strizh(b: &mut Body) {
         }
     };
     let roll = |b: &mut Body, dock: Dock| {
+        let [x, z] = b.day.hall.cart;
+        hall(b, [x - 1.2, 1.65, z], H::Latch { on: false });
         let to = dock.local();
         loop {
             let [x, z] = b.day.hall.cart;
@@ -364,6 +372,34 @@ fn ready_strizh(b: &mut Body) {
             let k = (1.4 / d).min(1.0);
             let (nx, nz) = (x + dx * k, z + dz * k);
             hall(b, [nx + 1.0, 1.65, nz], H::Roll { x: nx, z: nz });
+        }
+        let [x, z] = b.day.hall.cart;
+        hall(b, [x - 1.2, 1.65, z], H::Latch { on: true });
+    };
+    let push = |b: &mut Body, part, to: i32| {
+        loop {
+            let now = match b.day.hall.slide {
+                Some(s) => s.s_mm,
+                None if b.day.hall.parts[part as usize].place == At::Cart => 0,
+                None => RUN_MM,
+            };
+            if now == to {
+                break;
+            }
+            let s_mm = if to > now {
+                (now + PUSH_MM).min(to)
+            } else {
+                (now - PUSH_MM).max(to)
+            };
+            hall(
+                b,
+                [-6.3, 1.65, 1.0],
+                H::Push {
+                    part,
+                    s_mm,
+                    yaw_mdeg: 0,
+                },
+            );
         }
     };
     hall(
@@ -378,25 +414,12 @@ fn ready_strizh(b: &mut Body) {
     let hatch = b.day.hall.occupant(SHIP, SHIP_HATCH).unwrap();
     hall(b, HATCH, H::Pick { part: hatch });
     hall(b, SHELF, H::Put { to: At::Shelf });
+    hall(b, BREAKER, H::Guard { open: true });
     hall(b, BREAKER, H::Breaker { on: false });
-    hall(
-        b,
-        BOARD,
-        H::TakeTool {
-            tool: Tool::Socket13,
-        },
-    );
-    turn(b, SHIP_BAY, true);
-    hall(b, HATCH, H::Holster);
+    hall(b, HATCH, H::Plug { on: false });
+    hall(b, HATCH, H::Fix { on: false });
     roll(b, Dock::Bay);
-    hall(
-        b,
-        HATCH,
-        H::Haul {
-            part: m17,
-            to: At::Cart,
-        },
-    );
+    push(b, m17, 0);
     roll(b, Dock::Bench);
     hall(
         b,
@@ -406,30 +429,21 @@ fn ready_strizh(b: &mut Body) {
             to: At::Bench,
         },
     );
-    roll(b, Dock::Rack);
+    hall(b, TERMINAL, H::Order);
+    b.t += LIFT_MS;
+    roll(b, Dock::Lift);
     hall(
         b,
-        RACK,
+        LIFT,
         H::Haul {
             part: m31,
             to: At::Cart,
         },
     );
     roll(b, Dock::Bay);
-    let bay = At::Slot {
-        asm: SHIP,
-        slot: SHIP_BAY,
-    };
-    hall(b, HATCH, H::Haul { part: m31, to: bay });
-    hall(
-        b,
-        HATCH,
-        H::Draw {
-            tool: Tool::Socket13,
-        },
-    );
-    turn(b, SHIP_BAY, false);
-    hall(b, HATCH, H::Holster);
+    push(b, m31, RUN_MM);
+    hall(b, HATCH, H::Fix { on: true });
+    hall(b, HATCH, H::Plug { on: true });
     hall(b, SHELF, H::Pick { part: hatch });
     let opening = At::Slot {
         asm: SHIP,
@@ -445,8 +459,54 @@ fn ready_strizh(b: &mut Body) {
     );
     turn(b, SHIP_HATCH, false);
     hall(b, BREAKER, H::Breaker { on: true });
+    hall(b, BREAKER, H::Guard { open: false });
     hall(b, BREAKER, H::ShipCheck);
     assert!(b.day.hall.ship_ready, "{:?}", b.day.hall.log);
+}
+
+#[test]
+fn a_module_ordered_in_hangar_t3_is_paid_and_comes_up_the_lift() {
+    use cascade_core::service::{self, LIFT_MS, Place as At};
+    let mut b = Body::new();
+    let start = (b.day.money_total(), b.day.mass_total());
+    let a = service::ANCHOR;
+    let m31 = b
+        .day
+        .hall
+        .parts
+        .iter()
+        .find(|p| p.name.ends_with("№31"))
+        .unwrap()
+        .id;
+    // from afar the terminal is out of reach, and nothing is paid
+    let before = b.day.clone();
+    refused(
+        b.act(Act::Hall {
+            op: service::Act::Order,
+        }),
+        "не дотянуться",
+    );
+    assert_eq!(b.day, before);
+    warp(&mut b, [-16.0 + a[0], 1.65 + a[1], -7.2 + a[2]]);
+    b.act(Act::Hall {
+        op: service::Act::Order,
+    })
+    .unwrap();
+    assert_eq!(b.day.money[&Account::Player], 600 - HALL_MODULE_PRICE);
+    assert_eq!(b.day.money[&Account::Supplier], HALL_MODULE_PRICE);
+    assert_eq!(b.day.hall.parts[m31 as usize].place, At::Supplier);
+    // a second order while the first is on its way: refused, and not paid twice
+    refused(
+        b.act(Act::Hall {
+            op: service::Act::Order,
+        }),
+        "заказ уже в пути",
+    );
+    assert_eq!(b.day.money[&Account::Player], 600 - HALL_MODULE_PRICE);
+    b.wait(LIFT_MS);
+    assert_eq!(b.day.hall.parts[m31 as usize].place, At::Lift);
+    assert_eq!((b.day.money_total(), b.day.mass_total()), start);
+    assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
 }
 
 #[test]
@@ -917,6 +977,10 @@ fn the_hall_of_strizh_is_part_of_the_day() {
         })
         .unwrap();
     assert!(b.day.hall.bus_on);
+    b.act(Act::Hall {
+        op: service::Act::Guard { open: true },
+    })
+    .unwrap();
     b.act(Act::Hall {
         op: service::Act::Breaker { on: false },
     })

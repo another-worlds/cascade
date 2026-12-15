@@ -51,3 +51,4 @@ stay as a record.
 | [0040](0040-the-interaction-mode-on-f.md) | The interaction mode on F, and a pointer lock that is not given up | accepted, 2026-12-15 |
 | [0041](0041-one-core-for-the-day-and-the-hall.md) | One core for the day and Hangar Т-3 | accepted, 2026-12-16 |
 | [0042](0042-the-day-flies-strizh-from-hangar-t3.md) | The day flies «Стриж» from Hangar Т-3 | accepted, 2026-12-16 |
+| [0043](0043-the-module-swap-by-hand.md) | The module swap of «Стриж» by hand: rollers, latch, fixator, connector | accepted, 2026-12-16 |

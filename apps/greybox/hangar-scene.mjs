@@ -223,7 +223,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     for (const [, p] of layout.docks) rect(p[0] - 0.8, p[2] - 0.55, p[0] + 0.8, p[2] + 0.55, 0.06);
     many(L, M.line, false);
     for (const [k, p] of layout.docks) {
-      const s = sign({bay: 'ТЕЛЕЖКА · ЛЮК', bench: 'ТЕЛЕЖКА · ВЕРСТАК', rack: 'ТЕЛЕЖКА · СТЕЛЛАЖ'}[k], 1.5, 0.3, p[0], 0.012, p[2] + 0.75, 0, {rx: -Math.PI / 2, bg: 'rgba(0,0,0,0)', fg: '#d8b23c'});
+      const s = sign({bay: 'ТЕЛЕЖКА · ЛЮК', bench: 'ТЕЛЕЖКА · ВЕРСТАК', rack: 'ТЕЛЕЖКА · СТЕЛЛАЖ', lift: 'ТЕЛЕЖКА · ЛИФТ', scrap: 'ТЕЛЕЖКА · ЛОМ'}[k], 1.5, 0.3, p[0], 0.012, p[2] + 0.75, 0, {rx: -Math.PI / 2, bg: 'rgba(0,0,0,0)', fg: '#d8b23c'});
       s.renderOrder = 1;
     }
   }
@@ -308,6 +308,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   // what is built of the ship from here on, and its devices below, is gathered into one group that can
   // leave the hall: «Первый день» flies it (ADR 0042)
   const shipFrom = scene.children.length, rampParts = [];
+  let fixLever = null, plug = null, plugCable = null, ghost = null;
   {
     // the lower hull and the deck
     box(-S.x, 0.9, S.aft, S.x, S.deck, S.fwd, M.hullDark);
@@ -431,6 +432,21 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     // the empty openings: what to aim at when the panel or the module is out
     deco(-4.02, 0.92, 0.02, -3.98, 1.98, 1.98, M.hit, {t: {type: 'hole', asm: 0, slot: 0, name: 'Проём сервисного люка', note: 'Сюда встаёт панель люка'}});
     deco(-3.95, 0.9, 0.5, -3.15, 0.95, 1.5, M.hit, {t: {type: 'hole', asm: 0, slot: 1, name: 'Гнездо силового модуля', note: 'Модуль ставят с тележки, у отметки «люк»'}});
+    // the bed of the bay (ADR 0043): the fixator lever by its foot, the power connector on its cable, the
+    // ghost of a seated module; orange only on what the hand takes
+    fixLever = new THREE.Group();
+    fixLever.position.set(-3.97, 0.98, 1.62);
+    scene.add(fixLever);
+    deco(-0.02, 0, -0.02, 0.02, 0.34, 0.02, M.steel, {parent: fixLever});
+    deco(-0.03, 0.3, -0.05, 0.03, 0.36, 0.05, M.accent, {parent: fixLever, t: {type: 'fixator', name: 'Фиксатор ложа'}});
+    plug = deco(-0.05, -0.06, -0.06, 0.05, 0.06, 0.06, M.accent, {t: {type: 'connector', name: 'Разъём отсека'}});
+    plugCable = deco(-0.012, -0.5, -0.012, 0.012, 0, 0.012, M.cable);
+    ghost = new THREE.Mesh(unit, new THREE.MeshBasicMaterial({color: 0x9fd8ff, transparent: true, opacity: 0.22, depthWrite: false}));
+    ghost.scale.set(0.6, 0.4, 0.9);
+    ghost.position.set(-3.55, 1.1, 1.0);
+    ghost.add(new THREE.LineSegments(new THREE.EdgesGeometry(unit), new THREE.LineBasicMaterial({color: 0x9fd8ff, transparent: true, opacity: 0.8})));
+    ghost.visible = false;
+    scene.add(ghost);
     // the seat as a target: sit down and fly, once the check has cleared the ship (as a guest of the day)
     deco(-0.3, S.deck + 0.5, 4.6, 0.3, S.deck + 0.56, 5.2, M.hit, {t: {type: 'seat', name: 'Кресло пилота', note: 'Сесть и взлететь, когда проверка пройдена'}});
   }
@@ -499,6 +515,20 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     deco(b[0] - 0.27, 0.05, b[2] - 0.27, b[0] + 0.27, 0.56, b[2] + 0.27, M.hit, {t: {type: 'place', place: {at: 'bin'}, name: 'Ящик лома', note: 'Негодные детали: их сдают на переработку'}});
   }
 
+  // ---------- the freight lift from the supplier and the shelf of big scrap, by the west wall (ADR 0043) ----------
+  {
+    const L = site.lift, Sc = site.scrap;
+    box(L[0] - 1.0, 0, L[2] - 1.0, L[0] + 1.0, 0.12, L[2] + 1.0, M.steel, {collide: false, walk: true});
+    for (const z of [L[2] - 1.1, L[2] + 1.1]) box(L[0] - 1.05, 0, z - 0.06, L[0] - 0.93, 3.6, z + 0.06, M.yellow);
+    deco(L[0] - 1.05, 3.6, L[2] - 1.16, L[0] - 0.93, 3.75, L[2] + 1.16, M.yellow);
+    deco(L[0] - 1.0, 0.121, L[2] - 1.0, L[0] + 1.0, 0.13, L[2] - 0.92, M.line);
+    deco(L[0] - 1.0, 0.121, L[2] + 0.92, L[0] + 1.0, 0.13, L[2] + 1.0, M.line);
+    sign('ГРУЗОВОЙ ЛИФТ · ОТ ПОСТАВЩИКА', 2.2, 0.3, L[0] - 1.1, 3.0, L[2], Math.PI / 2, {size: 0.55});
+    box(Sc[0] - 1.0, 0, Sc[2] - 0.6, Sc[0] + 1.0, 0.8, Sc[2] + 0.6, M.hullDark);
+    deco(Sc[0] - 1.0, 0.8, Sc[2] - 0.6, Sc[0] + 1.0, 0.84, Sc[2] + 0.6, M.steel);
+    sign('КРУПНЫЙ ЛОМ · Б/У, БЕРИТЕ', 2.0, 0.3, Sc[0] - 1.1, 1.6, Sc[2], Math.PI / 2, {size: 0.55});
+  }
+
   // ---------- devices with screens: bench terminal, breaker panel, cockpit, the work order ----------
   const fontUI = s => `${s}px "IBM Plex Sans", sans-serif`;
   const screen = (w, h, x, y, z, ry, px = 360) => {
@@ -531,6 +561,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     return out;
   }
   const benchScreen = screen(0.9, 0.6, -15.95, 1.38, -8.43, 0);
+  // the order of a new module from the supplier: it comes up the freight lift (ADR 0043)
+  box(-16.62, 1.05, -8.43, -16.46, 1.2, -8.38, M.blue, {collide: false, t: {type: 'order', name: 'Кнопка «Заказ модуля»'}});
+  sign('ЗАКАЗ', 0.22, 0.07, -16.54, 1.25, -8.37, 0, {size: 0.7});
   box(-15.5, 1.05, -8.43, -15.35, 1.2, -8.38, M.accent, {collide: false, t: {type: 'benchtest', name: 'Кнопка «Тест» стенда верстака', note: 'Проверяет модуль на верстаке под нагрузкой'}});
   sign('ТЕСТ', 0.2, 0.07, -15.425, 1.25, -8.37, 0, {size: 0.7});
   // the breaker panel in the ship's alcove
@@ -540,6 +573,12 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   deco(BR[0] - 0.06, BR[1] - 0.55, BR[2] - 0.45, BR[0], BR[1] + 0.45, BR[2] + 0.45, M.steel);
   const breakerScreen = screen(0.5, 0.34, BR[0] + 0.01, BR[1] + 0.2, BR[2] - 0.12, Math.PI / 2, 300);
   const breakerKnob = box(BR[0], BR[1] - 0.32, BR[2] - 0.08, BR[0] + 0.08, BR[1] - 0.1, BR[2] + 0.12, M.red, {collide: false, t: {type: 'breaker', name: 'Рубильник шины 600 В', note: 'Отключает силовой модуль от шины корабля'}});
+  // the cover over the lever, hinged at the top: the breaker is thrown in two movements (ADR 0043)
+  const guardPivot = new THREE.Group();
+  guardPivot.position.set(BR[0] + 0.1, BR[1] - 0.06, BR[2] + 0.02);
+  scene.add(guardPivot);
+  const guard = deco(-0.012, -0.3, -0.13, 0.012, 0, 0.13, M.glass, {parent: guardPivot, t: {type: 'guard', name: 'Крышка рубильника'}});
+  deco(-0.016, -0.3, -0.13, 0.016, -0.27, 0.13, M.yellow, {parent: guardPivot});
   const breakerLamp = deco(BR[0], BR[1] - 0.06, BR[2] + 0.26, BR[0] + 0.03, BR[1], BR[2] + 0.32, M.ledGreen);
   box(BR[0], BR[1] - 0.3, BR[2] + 0.22, BR[0] + 0.06, BR[1] - 0.18, BR[2] + 0.36, M.blue, {collide: false, t: {type: 'check', name: 'Кнопка «Проверка»', note: 'Проверка готовности корабля'}});
   sign('ШИНА 600 В', 0.4, 0.07, BR[0] + 0.01, BR[1] - 0.42, BR[2] + 0.02, Math.PI / 2, {size: 0.7});
@@ -560,9 +599,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     box(-24.05, 0, -12.05, -23.95, 1.9, -11.95, M.steel);
     const card = textPlane(0.9, 1.2, (g, W, Hh) => lines(g, W, Hh, 'НАРЯД 12-0417 · «Стриж» СТ-20', [
       ['Неисправность: нет выхода силового модуля, борт не проходит проверку.', '#F08A4B'],
-      'Обычный ремонт: сменить модуль на исправный со стеллажа и проверить корабль.',
-      'Модуль на 600 В: перед работой отключить шину рубильником в отсеке систем.',
-      'Модуль весит больше 40 кг: возить на тележке.',
+      'Новый модуль: заказ на терминале верстака, придёт грузовым лифтом. Или б/у с полки крупного лома.',
+      'Перед работой — рубильник шины в отсеке систем: откинуть крышку, потом рычаг.',
+      'В ложе: разъём, потом фиксатор. Модуль 43 кг катят по роликам с тележки на защёлке у люка, стоя ровно за ним.',
       ['По желанию: вскрыть снятый модуль на верстаке, найти негодную деталь тестером, заменить из запчастей и проверить на стенде.', '#B7C2CA'],
       ['Ангар Т-3. Смена идёт, пока вы работаете.', '#B7C2CA']
     ], {fs: 0.045, bg: '#18202b'}), 360);
@@ -622,7 +661,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     add(0.04, 0.3, 0.04, -0.74, 1.1, -0.32, M.steel); add(0.04, 0.3, 0.04, -0.74, 1.1, 0.32, M.steel);
     scene.add(cartG);
   }
-  const dockYaw = {bay: 0, bench: Math.PI / 2, rack: Math.PI};
+  const dockYaw = {bay: 0, bench: Math.PI / 2, rack: Math.PI, lift: 0, scrap: 0};
+  const DOCK_NAME = {bay: 'люк корабля', bench: 'верстак', rack: 'стеллаж модулей', lift: 'грузовой лифт', scrap: 'полка лома'};
   const cartAtDock = () => V.dock;
   {
     const d = cartAtDock();
@@ -811,11 +851,75 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   // ---------- places → positions in the hall ----------
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
   const benchItems = [], shelfItems = [], standRows = {}, binItems = [];
+  // ---------- the rollers (ADR 0043): the hands push the module, a step at a time, and the core checks ----------
+  let roll = null;   // {part, dir, s, sent}: the push the hands make now, E held
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // before the guides the module goes where the body behind it is, and turns as it faces (+x is the bay)
+  function aimErr() {
+    return {dx: Math.max(-120, Math.min(120, Math.round((P.pos.z - 1.0) * 1000))),
+      yaw: Math.max(-8000, Math.min(8000, Math.round(wrapA(P.yaw + Math.PI / 2) * 180 / Math.PI * 1000)))};
+  }
+  function slideOf(id) {
+    if (roll && roll.part === id) {
+      const e = roll.s < layout.rollers.guide_mm ? aimErr() : {dx: 0, yaw: 0};
+      return {s: roll.s, dx: e.dx, yaw: e.yaw};
+    }
+    const sl = V.slide;
+    return sl && sl.part === id ? {s: sl.s_mm, dx: sl.dx_mm, yaw: sl.yaw_mdeg} : null;
+  }
+  function startRoll(id) {
+    if (V.hand) { notice('Модуль катят двумя руками: освободите руку (Q — инструмент на пояс).'); return; }
+    if (!(V.cart_latched && V.dock === 'bay')) { notice('Ролики работают с тележки на защёлке у люка: подкатите её к отметке «люк».'); return; }
+    const p = V.parts[id], inBed = p.place.at === 'slot';
+    const s0 = V.slide && V.slide.part === id ? V.slide.s_mm : inBed ? layout.rollers.run_mm : 0;
+    roll = {part: id, dir: inBed ? -1 : 1, s: s0, sent: s0};
+  }
+  // E held: 0.35 m/s along the rollers; every 15 cm the hands report where the module is
+  function updateRoll(dt) {
+    if (!roll) return;
+    const end = roll.dir > 0 ? layout.rollers.run_mm : 0;
+    const send = () => {
+      const s = Math.round(roll.s), ok = act({op: 'push', part: roll.part, s_mm: s, yaw_mdeg: aimErr().yaw});
+      if (ok) roll.sent = s; else roll = null;
+      return ok;
+    };
+    if (!input.use) { if (Math.round(roll.s) !== roll.sent) send(); roll = null; return; }
+    roll.s = roll.dir > 0 ? Math.min(end, roll.s + 350 * dt) : Math.max(end, roll.s - 350 * dt);
+    if ((Math.abs(roll.s - roll.sent) >= 150 || roll.s === end) && !send()) return;
+    if (roll.s === end) roll = null;
+  }
+  // the ghost of a seated module: where it goes; red off the axis, yellow in the guides, green in the bed
+  function drawGhost() {
+    const R = layout.rollers;
+    const onCart = V.parts.find(q => q.kind === 'power_module' && q.place.at === 'cart');
+    const inBed = V.parts.find(q => q.kind === 'power_module' && q.place.at === 'slot' && q.place.asm === 0);
+    const show = (V.dock === 'bay' && V.cart_latched && onCart) || (inBed && !V.fixed);
+    ghost.visible = !!show && !shipAway;
+    if (!ghost.visible) return;
+    let c = 0x9fd8ff;
+    if (inBed) c = 0x58e07a;
+    else {
+      const sl = slideOf(onCart.id), e = sl && sl.s >= R.guide_mm ? null : aimErr();
+      if (!e) c = 0xf2c84b;
+      else if (Math.abs(e.dx) > R.catch_mm || Math.abs(e.yaw) > R.catch_mdeg) c = 0xe0583a;
+    }
+    ghost.material.color.setHex(c);
+    ghost.children[0].material.color.setHex(c);
+  }
   function poseOf(id, out) {
     const p = V.parts[id];
     const pl = p.place;
     const set = (x, y, z, yaw = 0, roll = 0) => { tmpE.set(roll, yaw, 0); out.compose(new THREE.Vector3(x, y, z), tmpQ.setFromEuler(tmpE), one); return out; };
+    // on the rollers between the cart and the bed: its own pose (the hands push it, ADR 0043)
+    const sl = slideOf(id);
+    if (sl) {
+      const k = Math.max(0, (sl.s - layout.rollers.guide_mm) / (layout.rollers.run_mm - layout.rollers.guide_mm));
+      return set(-5.0 + sl.s / 1000, 1.0 - 0.1 * k, 1.0 + sl.dx / 1000, Math.PI / 2 + sl.yaw / 1000 * Math.PI / 180);
+    }
     switch (pl.at) {
+      case 'lift': return set(site.lift[0], 0.12, site.lift[2], Math.PI / 2);
+      case 'scrap': return set(site.scrap[0], 0.84, site.scrap[2], Math.PI / 2);
+      case 'supplier': return set(site.lift[0], -10, site.lift[2]);
       case 'slot': {
         const a = V.parts[pl.asm];
         const key = slotKey(a.kind, pl.slot);
@@ -846,7 +950,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       }
       case 'rack': return set(-19.4, 0.9, 0.6, Math.PI / 2);
       case 'bin': { const i = binItems.indexOf(id); return set(site.bin[0], 0.1 + i * 0.05, site.bin[2], i * 0.7); }
-      case 'cart': return set(cart.x, 1.0, cart.z, cart.yaw);
+      // a module lies across the cart, as it rolls into the bed
+      case 'cart': return set(cart.x, 1.0, cart.z, cart.yaw + (p.kind === 'power_module' ? Math.PI / 2 : 0));
       case 'hand': {
         camera.updateMatrixWorld();
         const local = p.kind === 'hatch_panel' ? new THREE.Vector3(0.1, -0.55, -0.9) : new THREE.Vector3(0.18, -0.28, -0.55);
@@ -889,7 +994,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         c.pos.lerp(v3, k); c.quat.slerp(q4, k);
       }
       o.position.copy(c.pos); o.quaternion.copy(c.quat);
-      o.visible = !(shipAway && p.root === 0);
+      o.visible = V.parts[p.root].place.at !== 'supplier' && !(shipAway && p.root === 0);
       if (p.kind === 'power_module') {
         const led = o.userData.led;
         led.material = p.charge_mv > layout.safe_mv ? M.ledRed : M.ledOff;
@@ -936,9 +1041,14 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         t.g.position.set(0, 0, 0); t.g.rotation.set(0.2 - turnAnim * 0.6, 0, turnAnim * 6);
       }
     }
-    // the breaker lamp and knob
+    // the breaker lamp, knob and cover; the fixator and the connector of the bed
     breakerLamp.material = V.bus_on ? M.ledGreen : M.ledOff;
     breakerKnob.rotation.x = V.bus_on ? 0 : Math.PI / 2;
+    guardPivot.rotation.z = V.guard_open ? 2.6 : 0;
+    fixLever.rotation.z = V.fixed ? 0 : 1.1;
+    if (V.plugged) plug.position.set(-3.9, 1.12, 0.75); else plug.position.set(-3.97, 1.5, 0.3);
+    plugCable.scale.y = 2.0 - plug.position.y; plugCable.position.set(plug.position.x, (plug.position.y + 2.0) / 2, plug.position.z);
+    drawGhost();
     firstDraw = false;
   }
 
@@ -980,6 +1090,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       });
       benchRows.push([onBench.certified ? 'Тест стенда: годен' : 'Тест стенда: не пройден', onBench.certified ? yes : dim]);
     }
+    const lifted = V.parts.find(q => q.place.at === 'lift');
+    benchRows.unshift(V.order_at ? [`Заказ: модуль в пути, ${Math.max(0, Math.ceil((V.order_at - V.time_ms) / 1000))} с`, '#f2c84b']
+      : lifted ? [`На грузовом лифте: ${lifted.name}`, yes] : ['Новый модуль: кнопка «Заказ», придёт грузовым лифтом', dim]);
     textPlaneRepaint(benchScreen, 'СТЕНД ВЕРСТАКА', benchRows, 0.052);
     const shipRows = [
       [V.bus_on ? 'Шина 600 В: включена' : 'Шина 600 В: отключена', V.bus_on ? yes : no],
@@ -1019,9 +1132,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   const eye = () => [camera.position.x, camera.position.y, camera.position.z];
   const command = act => JSON.stringify({at_ms: Math.max(Math.round(clock), V.time_ms), eye: eye(), act});
   function refresh() {
-    const before = V.parts.map(p => p.place.at), said = V.log.length;
+    const before = V.parts.map(p => p.place.at), said = V.log.at(-1);
     V = JSON.parse(hall.view());
-    if (host && V.log.length > said) ui.notice(V.log[V.log.length - 1]);   // what the hall says goes to the day's visor
+    if (host && V.log.length && V.log.at(-1) !== said) ui.notice(V.log.at(-1));   // what the hall says goes to the day's visor
     V.parts.forEach((p, i) => { if (p.place.at === 'stand' && before[i] !== 'stand') standOrder.set(p.id, ++standSeq); });
     sortPlaces(); paintScreens(); paintWrist();
     save();
@@ -1063,6 +1176,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       }
       if (t.type === 'tool' && !t.name.startsWith('Контур') && V.tools.find(x => x[0] === t.tool)[1] !== 'board') continue;
       if (t.type === 'fastener' && h.distance > layout.reach) continue;
+      // a module's screws are worked only on the bench: elsewhere the eyes see the module
+      if (t.type === 'fastener' && V.parts[t.asm].kind === 'power_module' && V.parts[t.asm].place.at !== 'bench') continue;
       // a closed module away from the bench is one thing in the hands: aiming at its
       // cover means the module
       hover = {t: t.type === 'part' ? partT.get(whole(t.id)) : t, dist: h.distance, point: h.point, object: h.object};
@@ -1085,11 +1200,21 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         if (p.kind === 'power_module') state += ` · ${Math.round(p.charge_mv / 1000)} В`;
         if (p.damaged) state += ' · НЕИСПРАВНА';
         line = `${p.name} · ${kg} кг${state}`;
+        if (p.kind === 'power_module' && V.dock === 'bay' && V.cart_latched && (p.place.at === 'cart' || (p.place.at === 'slot' && p.place.asm === 0)))
+          line += p.place.at === 'cart' ? ' · E держать — вкатить в ложе' : ' · E держать — выкатить на тележку';
       } else if (t.type === 'fastener') {
         const a = V.parts[t.asm];
         line = `${t.name} · ${TOOL_NAME[t.tool].replace('Ключ', 'под ключ').replace('Отвёртка', 'под')} · ${a.tight[t.slot][t.n] ? 'затянут' : 'выкручен'}`;
       } else if (t.type === 'tool') {
         line = t.name;
+      } else if (t.type === 'guard') {
+        line = `Крышка рубильника · ${V.guard_open ? 'откинута — E закрыть' : 'закрыта — E откинуть'}`;
+      } else if (t.type === 'fixator') {
+        line = `Фиксатор ложа · ${V.fixed ? 'закрыт — E открыть' : 'открыт — E закрыть'}`;
+      } else if (t.type === 'connector') {
+        line = `Разъём отсека · ${V.plugged ? 'подключён — E отключить' : 'отключён — E подключить'}${V.bus_on ? ' · шина под напряжением' : ''}`;
+      } else if (t.type === 'order') {
+        line = `Заказ модуля СМ-4 · ${host ? '320 кр · ' : ''}грузовым лифтом за 30 с · E`;
       } else if (t.type === 'seat') {
         line = `${t.name} · ${!host?.sit ? 'вылет — из «Первого дня»' : V.ship_ready ? 'E — сесть и взлететь' : 'не допущен: проверка не пройдена'}`;
       } else line = t.name + (t.note ? ` · ${t.note}` : '');
@@ -1138,6 +1263,13 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         }
         if (tool) { notice(`В руке ${TOOL_NAME[tool]}: повесьте на пояс (Q), чтобы взять деталь.`); return; }
         if (held?.what === 'part') { putOnto(p); return; }
+        // the module and the bed: along the rollers, by hand (ADR 0043)
+        const inBed = p.place.at === 'slot' && V.parts[p.place.asm].kind === 'ship';
+        if (p.kind === 'power_module' && (inBed || (p.place.at === 'cart' && V.dock === 'bay'))) {
+          if (inBed && !(V.dock === 'bay' && V.cart_latched)) { notice('Модуль выкатывают по роликам: подкатите пустую тележку к люку, на защёлку.'); return; }
+          startRoll(p.id);
+          return;
+        }
         // heavy: the cart hands it over at its dock
         if (p.place.at === 'cart') { haulFromCart(); return; }
         if (p.mass_g > layout.hand_g) {
@@ -1174,6 +1306,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         return;
       }
       case 'breaker': act({op: 'breaker', on: !V.bus_on}); return;
+      case 'guard': act({op: 'guard', open: !V.guard_open}); return;
+      case 'fixator': if (tool || held) { notice('Фиксатор берут свободной рукой.'); return; } act({op: 'fix', on: !V.fixed}); return;
+      case 'connector': if (tool || held) { notice('Разъём берут свободной рукой.'); return; } act({op: 'plug', on: !V.plugged}); return;
+      case 'order': act({op: 'order'}); return;
       case 'check': act({op: 'ship_check'}); return;
       case 'seat':
         if (!host?.sit) { notice('Вылет — из «Первого дня»: здесь только цех.'); return; }
@@ -1203,9 +1339,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     const cargo = V.parts.find(q => q.place.at === 'cart');
     const d = cartAtDock();
     if (!cargo) return;
-    if (!d) { notice('Тележка не у места: подкатите её к люку, верстаку или стеллажу.'); return; }
-    const to = d === 'bay' ? {at: 'slot', asm: 0, slot: 1} : {at: d};
-    act({op: 'haul', part: cargo.id, to});
+    if (!d) { notice('Тележка не у места: подкатите её к люку, верстаку, стеллажу, лифту или полке лома.'); return; }
+    if (d === 'bay') { startRoll(cargo.id); return; }
+    act({op: 'haul', part: cargo.id, to: {at: d}});
   }
 
   // the cart: grab, push, release at a dock
@@ -1217,6 +1353,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     const dx = cart.x - P.pos.x, dz = cart.z - P.pos.z, [fx, fz] = fwdOf(P.yaw), [rx, rz] = rightOf(P.yaw);
     const f = dx * fx + dz * fz, side = dx * rx + dz * rz;
     if (Math.hypot(f, side) > 2.0) { notice('До ручки не дотянуться: подойдите ближе.'); return; }
+    if (V.cart_latched && !act({op: 'latch', on: false})) return;   // the hand lifts the latch first
     // the hands take the handle: the cart lines up in front of the body, handle towards it
     cart.grip = {f: 1.3, side: 0, yaw: Math.PI / 2};
     cart.pushing = true;
@@ -1232,7 +1369,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     if (!reportRoll(cart.x, cart.z)) { cart.x = V.cart[0]; cart.z = V.cart[1]; return; }
     for (const [k, p] of Object.entries(dockAt)) {
       if (Math.hypot(p[0] - cart.x, p[2] - cart.z) < 1.2) {
-        if (reportRoll(p[0], p[2])) { cartSlide = {to: [p[0], p[2]], yaw: nearAngle(cart.yaw, dockYaw[k])}; notice(`Тележка у места: ${({bay: 'люк корабля', bench: 'верстак', rack: 'стеллаж модулей'})[k]}.`); }
+        if (reportRoll(p[0], p[2]) && act({op: 'latch', on: true})) { cartSlide = {to: [p[0], p[2]], yaw: nearAngle(cart.yaw, dockYaw[k])}; notice(`Тележка на защёлке: ${DOCK_NAME[k]}.`); }
         else notice('До отметки не докатить отсюда: подойдите с тележкой ближе.');
         return;
       }
@@ -1345,9 +1482,16 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     let mx = fx * input.f + rx * input.s, mz = fz * input.f + rz * input.s;
     const l = Math.hypot(mx, mz);
     if (l > 1) { mx /= l; mz /= l; }
-    const k = P.ground ? 1 - Math.exp(-dt * 12) : 1 - Math.exp(-dt * 2);
-    P.vel.x += (mx * sp - P.vel.x) * k;
-    P.vel.z += (mz * sp - P.vel.z) * k;
+    if (cart.pushing) {
+      // the cart: up to 1.2 m/s loaded and 1.6 empty, picking up speed at 1.8 and 2.8 m/s² (the tactile slice)
+      const loaded = V.parts.some(q => q.place.at === 'cart'), top = loaded ? 1.2 : 1.6, acc = (loaded ? 1.8 : 2.8) * dt;
+      const dvx = mx * top - P.vel.x, dvz = mz * top - P.vel.z, dv = Math.hypot(dvx, dvz), k = dv > acc ? acc / dv : 1;
+      P.vel.x += dvx * k; P.vel.z += dvz * k;
+    } else {
+      const k = P.ground ? 1 - Math.exp(-dt * 12) : 1 - Math.exp(-dt * 2);
+      P.vel.x += (mx * sp - P.vel.x) * k;
+      P.vel.z += (mz * sp - P.vel.z) * k;
+    }
     if (input.jump && P.ground && !cart.pushing) { P.vel.y = JUMP; P.ground = false; }
     input.jump = false;
     P.vel.y -= G * dt;
@@ -1392,13 +1536,17 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     updateCrane(dt);
     aim();
     updateHold(dt);
+    updateRoll(dt);
     drawParts(dt);
     drawLayer();
     paintT += dt;
     if (paintT > 0.5) {
       // charge bleeds and the clock runs: refresh what the devices show
       paintT = 0;
-      V = {...V, ...pick(JSON.parse(hall.view()), ['parts', 'time_ms'])};
+      // a line the hall said on its own (the freight lift came up) goes to the visor too
+      const fresh = JSON.parse(hall.view());
+      if (fresh.log.at(-1) !== V.log.at(-1) || fresh.order_at !== V.order_at) refresh();
+      else V = {...V, ...pick(fresh, ['parts', 'time_ms'])};
       paintScreens(); paintWrist();
       try {
         storage?.setItem(KEY + '.body', JSON.stringify({pos: P.pos.toArray(), yaw: P.yaw}));

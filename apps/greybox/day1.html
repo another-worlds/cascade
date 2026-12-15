@@ -2583,6 +2583,7 @@ const HOLD_DATA = {name: 'Трюм «Стрижа»', code: 'СТ-20 · 4 SCU',
     m.rotation.set(0, 0, 0);
     pickables.push(m);
     toast('Ящик в трюме «Стрижа».');
+    if (inHall) setNote('Ящик в трюме. Наряд — на стойке у западной стены.');
   }};
 const STRIZH_SEAT = {name: 'Кресло пилота', code: '«Стриж» · кабина', facts: () => [['Допуск', day && day.v.hall.ship_ready ? 'проверка пройдена' : 'нет']],
   hint: () => S.flight ? '' : 'F — сесть и взлететь', act: () => sitInStrizh()};

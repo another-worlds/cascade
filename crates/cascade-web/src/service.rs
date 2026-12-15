@@ -2,8 +2,8 @@
 //! survive in a save; the page replays them on load.
 use crate::JsResult;
 use cascade_core::service::{
-    ANCHOR, Command, DOCKS, HALL, HAND_G, Hall, Kind, MODULE_SLOTS, REACH, SAFE_MV, SHIP_SLOTS,
-    SITES,
+    ANCHOR, CATCH_MDEG, CATCH_MM, Command, DOCKS, GUIDE_MM, HALL, HAND_G, Hall, Kind, MODULE_SLOTS,
+    PUSH_MM, REACH, RUN_MM, SAFE_MV, SHIP_SLOTS, SITES,
 };
 use wasm_bindgen::prelude::*;
 
@@ -84,6 +84,10 @@ pub(crate) fn view_of(h: &Hall) -> JsResult<String> {
             "dock": h.dock(), "bus_on": h.bus_on, "ship_ready": h.ship_ready,
             "time_ms": h.time_ms, "log": h.log, "ship_problems": h.ship_problems(),
             "total_g": h.total_g(), "commands": h.journal().len(),
+            // the swap by hand (ADR 0043): the latch, the rollers, the fixator, the connector, the
+            // cover of the breaker, the order on its way up the freight lift
+            "cart_latched": h.cart_latched, "slide": h.slide, "fixed": h.fixed,
+            "plugged": h.plugged, "guard_open": h.guard_open, "order_at": h.order_at,
         }))?)
     }
 }
@@ -109,6 +113,8 @@ pub(crate) fn layout_of() -> JsResult<String> {
         Ok(serde_json::to_string(&serde_json::json!({
             "anchor": ANCHOR, "hall": HALL, "reach": REACH, "hand_g": HAND_G,
             "safe_mv": SAFE_MV, "sites": sites, "docks": docks,
+            "rollers": {"run_mm": RUN_MM, "guide_mm": GUIDE_MM, "push_mm": PUSH_MM,
+                "catch_mm": CATCH_MM, "catch_mdeg": CATCH_MDEG},
             "slots": {"ship": SHIP_SLOTS, "power_module": MODULE_SLOTS},
             "depth": depth,
         }))?)

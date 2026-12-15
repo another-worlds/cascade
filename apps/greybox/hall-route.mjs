@@ -103,58 +103,84 @@ export function hallHands({A, tick, heard, check, look = () => {}}) {
     ticks(90);
     check(V().dock === dock, `the cart is at ${V().cart}, not at ${dock}: ${heard.text}`);
   }
-  return {A, heard, check, V, ticks, where, face, walk, aim, press, use, pos, part, tight, turn, turnAll, inHand, toolAt, takeTool, returnTool, draw, pushCart};
+  return {A, heard, check, tick, V, ticks, where, face, walk, aim, press, use, pos, part, tight, turn, turnAll, inHand, toolAt, takeTool, returnTool, draw, pushCart};
 }
 
-// The field swap of the power module of «Стриж», from the shadow board to the check that clears the ship:
-// the hatch panel off with the 8 mm key and onto the shelf, the bus off at the breaker in the ship, the
-// clamps of the bay off with the 13 mm key, the dead module No. 17 out on the cart and to the bench, the
-// spare No. 31 from the rack on the cart and into the bay, the clamps and the hatch back, the bus on, the
-// check. Starts anywhere a straight walk reaches the board from; ends at the breaker, on the deck.
+// The field swap of the power module of «Стриж» by hand (ADR 0043), from the shadow board to the check
+// that clears the ship: a new module ordered at the bench terminal first (it comes up the freight lift in
+// 30 s); the hatch panel off with the 8 mm key and onto the shelf; in the ship the cover of the breaker up
+// and the bus off; at the bed the connector out, then the fixator open; the cart onto the latch at the
+// hatch and the dead module No. 17 rolled out onto it by hand, to the bench; the cart to the freight lift
+// and the new No. 31 onto it, back to the hatch; square behind it and rolled into the bed; the fixator,
+// the connector, the hatch back, the bus on, the cover down, the check. Starts anywhere a straight walk
+// reaches the board from; ends at the breaker, on the deck.
 export function fieldSwap(h) {
-  const {A, V, walk, use, press, draw, turnAll, takeTool, pushCart, pos, part, inHand, check} = h;
+  const {A, V, walk, use, press, draw, turnAll, takeTool, pushCart, pos, part, inHand, check, ticks} = h;
   const ids = Object.fromEntries(V().parts.map(p => [p.name, p.id]));
   const SHIP = 0, HATCH = ids['Панель сервисного люка'];
   const M17 = ids['Силовой модуль СМ-4 №17'], M31 = ids['Силовой модуль СМ-4 №31'];
   check(M17 && M31 && HATCH, 'parts by name');
+  // E held at a thing until it is done: the module along the rollers
+  function hold(x, y, z, type, ok, what) {
+    h.aim(x, y, z, type);
+    h.heard.text = '';
+    A.key('KeyE', true);
+    for (let i = 0; i < 60 * 12 && !ok(); i++) h.tick();
+    A.key('KeyE', false);
+    ticks(5);
+    check(ok(), `${what}: ${h.heard.text || 'not done'} (from ${h.where()})`);
+  }
+  // stand square behind the module, on the axis of the bay (z = 1.0), a side step at a time
+  function square() {
+    for (let i = 0; i < 200 && Math.abs(A.P.pos.z - 1.0) > 0.012; i++) {
+      const code = A.P.pos.z < 1.0 ? 'KeyD' : 'KeyA';
+      A.key(code, true); h.tick(); A.key(code, false); ticks(12);
+    }
+    check(Math.abs(A.P.pos.z - 1.0) <= 0.012, `the body is not on the axis of the bay: ${h.where()}`);
+  }
   walk([-20.6, -8.4]);
   takeTool('socket8');
-  takeTool('socket13');
+  // the new module first: ordered at the bench terminal, it comes up the freight lift while the work goes on
+  walk([-20.6, -6.4], [-18.6, -6.2], [-17.0, -7.15]);
+  use(-16.54, 1.12, -8.4, 'order', () => V().order_at != null, 'order a module');
   const HATCH_SPOT = [-5.0, 1.0];
-  walk([-20.6, -10.6], [-8, -10.6], HATCH_SPOT);
+  walk([-18.6, -6.2], [-20.6, -6.4], [-20.6, -10.6], [-8, -10.6], HATCH_SPOT);
   draw('socket8');
   turnAll(SHIP, 0);
   press('KeyQ');
   use(-4.03, 1.45, 1.4, 'part', () => inHand()?.part === HATCH, 'pick the hatch panel');
   walk([-8, -1.5], [-18.7, -4.2]);
   use(-20.1, 1.4, -4.4, 'place', () => part(HATCH).place.at === 'shelf', 'the panel on the shelf');
-  // into the ship: ramp, hold, the door to the systems room, the breaker
+  // into the ship: ramp, hold, the door to the systems room; the breaker in two movements
   walk([-14, -5], [-12, -17], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2], [-1.7, 1.0]);
   check(A.P.pos.y > 1.8, `the body is on the deck: ${h.where()}`);
+  use(-2.45, 3.14, 1.22, 'guard', () => V().guard_open, 'the cover of the breaker up');
   use(-2.5, 3.14, 1.22, 'breaker', () => !V().bus_on, 'the breaker off');
   walk([0, -2.2], [0, -3.4], [0, -4.9], [0, -7.4], [0, -15.2], [-6, -16], HATCH_SPOT);
   check(A.P.pos.y < 0.05, `back on the floor: ${h.where()}`);
-  draw('socket13');
-  turnAll(SHIP, 1);
-  press('KeyQ');
-  // too heavy for the hand
-  h.heard.text = '';
-  use(-3.55, 1.31, 1.2, 'part', () => true, 'try the module');
-  check(/тележк/.test(h.heard.text), `the hand refuses 43 kg: ${h.heard.text}`);
-  // the cart from the rack to the hatch, the dead module onto it, to the bench
+  // the connector out, then the fixator open; the module is no load for one hand
+  use(-3.9, 1.12, 0.75, 'connector', () => !V().plugged, 'the connector out');
+  use(-3.97, 1.31, 1.62, 'fixator', () => !V().fixed, 'the fixator open');
+  use(-3.84, 1.2, 1.0, 'part', () => true, 'try the module');
+  check(/тележк/.test(h.heard.text), `the module goes out on the cart: ${h.heard.text}`);
+  // the cart from the rack to the hatch, onto the latch; the dead module rolled out onto it, to the bench
   pushCart('bay', [-16.0, 0.6], [-5, 1], [-14, 1.0], [-6.25, 1.0]);
-  use(-3.55, 1.31, 1.2, 'part', () => part(M17).place.at === 'cart', 'the module onto the cart');
+  check(V().cart_latched, 'the cart is on the latch at the hatch');
+  hold(-3.55, 1.31, 1.0, 'part', () => part(M17).place.at === 'cart' && !V().slide, 'roll the dead module out');
   pushCart('bench', [-6.25, 1.0], [-17, -6.6], [-12, -3], [-14.5, -5.2], [-15.75, -6.1]);
   use(...pos(M17).map((v, i) => v + [0, 0.41, 0][i] + [0.1, 0, 0][i]), 'part', () => part(M17).place.at === 'bench', 'the module onto the bench');
-  // the spare module from the rack into the ship
-  pushCart('rack', [-15.75, -6.1], [-17.8, 0.6], [-15.8, -4.5], [-17.8, -2.2], [-17.8, -0.65]);
-  use(-19.4, 1.3, 0.6, 'part', () => part(M31).place.at === 'cart', 'the spare onto the cart');
-  pushCart('bay', [-17.8, -0.65], [-5, 1], [-14, 1.0], [-6.25, 1.0]);
-  use(...pos(M31).map((v, i) => v + [0, 0.41, 0][i] + [0.1, 0, 0][i]), 'part', () => part(M31).place.at === 'slot', 'the spare from the cart into the bay');
-  walk([-6.4, -0.4], [-4.8, -0.4]);   // beside the cart, at the opening
-  draw('socket13');
-  turnAll(SHIP, 1);
-  press('KeyQ');
+  // the new module from the freight lift
+  check(part(M31).place.at === 'lift', `the ordered module is not on the freight lift: ${part(M31).place.at}`);
+  pushCart('lift', [-15.75, -6.1], [-26, 6.0], [-15.8, -4.5], [-16.5, 3.0], [-21.0, 6.0], [-23.3, 6.0]);
+  walk([-23.6, 7.3], [-25.4, 7.2]);
+  use(-26.6, 0.5, 6.0, 'part', () => part(M31).place.at === 'cart', 'the new module from the lift onto the cart');
+  walk([-23.6, 7.3]);
+  pushCart('bay', [-22.8, 6.0], [-5, 1], [-20.0, 5.0], [-14.0, 1.0], [-6.25, 1.0]);
+  // square behind it, and into the bed along the rollers: the ghost goes yellow in the guides, green in the bed
+  square();
+  hold(-5.0, 1.41, 1.0, 'part', () => part(M31).place.at === 'slot', 'roll the new module into the bed');
+  use(-4.26, 1.13, 1.62, 'fixator', () => V().fixed, 'the fixator closed');
+  use(-3.97, 1.5, 0.3, 'connector', () => V().plugged, 'the connector in');
   // the panel back from the shelf, bolted
   walk([-8, -1.5], [-18.7, -4.2]);
   use(...pos(HATCH), 'part', () => inHand()?.part === HATCH, 'the panel from the shelf');
@@ -163,9 +189,10 @@ export function fieldSwap(h) {
   draw('socket8');
   turnAll(SHIP, 0);
   press('KeyQ');
-  // the bus on, the check from the panel in the ship
+  // the bus on, the cover down, the check from the panel in the ship
   walk([-6, -16], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2], [-1.7, 1.0]);
   use(-2.5, 3.14, 1.22, 'breaker', () => V().bus_on, 'the breaker on');
+  use(-2.36, 3.42, 1.22, 'guard', () => !V().guard_open, 'the cover of the breaker down');
   use(-2.51, 3.11, 1.49, 'check', () => V().ship_ready, 'the ship check');
   return {M17, M31, HATCH};
 }
