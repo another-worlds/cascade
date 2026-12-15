@@ -1,0 +1,64 @@
+<title>Кабинет над цехом · средний уровень · Каскад</title>
+<meta name="claude:search" content="Серый 3D-стенд игры «Каскад»: средний, менеджерский уровень. Кабинет над сборочным цехом, голостол с живой голограммой цеха и кольцом смен, стопка решений (переработки или найм), стратегический вид как проекция визора на сетчатку.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* VOICE a shop manager's office, calm; the people below are the point
+   IDEA a test bench of the middle level: the decision is made by hand at a table or by the eyes in the visor,
+        and its result is seen on the floor after game time, in the people
+   PICTURE the 3D view itself, full screen
+   COLOUR grey shop, safety yellow; the hologram and the visor in glass teal, decisions in signal amber
+   TYPE IBM Plex Sans Condensed for titles, IBM Plex Sans for text
+   LAYOUT one screen: the view fills it; the visor line at the bottom of the eyes; keys bottom-right; the rest is on
+          the table, on the lectern, on the board and in the visor */
+:root{color-scheme:dark;--ink:#F3F1EC;--muted:#B7C2CA;--panel:rgba(22,29,40,.84);--line:rgba(243,241,236,.16);--signal:#F2B33D}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#0f141b;color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}
+.cross{position:fixed;z-index:2;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(243,241,236,.9);box-shadow:0 0 0 2px rgba(20,26,36,.5);pointer-events:none}
+.keys{position:fixed;z-index:2;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--muted);max-width:360px;pointer-events:none}
+.keys kbd{font:500 12px "IBM Plex Mono",monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:2px}
+.start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(12,17,24,.7);padding:16px}
+.start>div{max-width:660px;background:#1C2733;border:1px solid var(--line);border-radius:14px;padding:26px 28px;max-height:calc(100% - 8px);overflow:auto}
+.start h1{margin:0 0 10px;font:600 34px/1.1 "IBM Plex Sans Condensed",sans-serif}
+.start p{margin:0 0 12px;color:var(--muted);font-size:16px}
+.start ul{margin:0 0 18px;padding-left:20px;color:var(--muted);font-size:15px}
+.start li{margin-bottom:4px}
+.start b{color:var(--ink);font-weight:600}
+.start button{font:600 17px "IBM Plex Sans",sans-serif;color:#1C2733;background:var(--signal);border:0;border-radius:8px;padding:12px 22px;min-height:46px;cursor:pointer;margin:0 8px 8px 0}
+.start .small{font-size:14px}
+.start .err{color:#F2A0A0}
+</style>
+
+<canvas id="view"></canvas>
+<div class="cross" id="cross"></div>
+<div class="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом<br><kbd>E</kbd> или клик: выбрать, взять и поставить фигурку<br><kbd>V</kbd> стратегический вид · <kbd>T</kbd> время стенда · <kbd>Esc</kbd> меню</div>
+<div class="start" id="start"><div>
+<h1>Кабинет над цехом</h1>
+<p>Стенд среднего уровня (предложение к видению, PR #67). Вы — начальник сборочного цеха. Двенадцать человек в двух сменах дают 24 модуля в сутки. Совет станции прислал цель: <b>36 в сутки к 7-му дню</b>. Как — решаете вы.</p>
+<ul>
+<li><b>Стопка решений</b> на пюпитре у стола. Смотрите на вариант и жмите E: переработки (быстро, но люди устают), найм (дорого и не сразу, сила новичков видна только в работе) или то и другое. Потом карточки приходят из цеха сами.</li>
+<li><b>Голостол</b>: над ним живой цех в масштабе 1:25, по краю кольцо смен A, B, C и «Отдых» с фигуркой каждого человека. Возьмите фигурку (E) и поставьте в другую смену: человек выйдет в неё с завтрашних 06:00.</li>
+<li><b>Стратегический вид</b> (V) — проекция визора на сетчатку, где угодно. Мир тускнеет, но идёт дальше; шаг или человек рядом сворачивают проекцию.</li>
+<li><b>Итог — внизу, в людях</b>: медленные руки, согнутые спины, опущенные веки, брак в лотках, новички в оранжевом у проходной. Лестница вниз — за дверью кабинета, слева от вас.</li>
+</ul>
+<button id="go">Войти в кабинет</button>
+<p class="small">Если мышь не захватывается (так бывает во встроенном окне), поворачивайте взгляд, протягивая мышью с зажатой левой кнопкой; выбирать — клавишей E.</p>
+<p class="small">Мир не встаёт на паузу: за этим меню цех работает. Скорость времени (T: ×1, ×5, ×20, ×60) есть только на стенде; с ×5 цех идёт как ускоренная съёмка. Кому доступен стратегический вид (грейд или должность), пока не решено.</p>
+<p class="err" id="err" hidden></p>
+</div></div>
+
+<script>
+// If the module below never starts (a file did not load), say so instead of a dead button.
+setTimeout(() => {
+  if (window.__manager) return;
+  const e = document.getElementById('err');
+  e.hidden = false;
+  e.textContent = 'Сцена не загрузилась. Обновите страницу; если не поможет, нужен браузер с WebGL.';
+}, 30000);
+</script>
+<script type="module" src="./manager.mjs"></script>
