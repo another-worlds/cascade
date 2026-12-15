@@ -2946,7 +2946,7 @@ function updateFlight(dt) {
 dev = createDevices({THREE, scene});
 mfd = createMfds(THREE, ship.g, [[5.0, 2.04, -0.6, -Math.PI / 2 + 0.3, -0.42], [5.06, 2.08, 0, -Math.PI / 2, -0.42], [5.0, 2.04, 0.6, -Math.PI / 2 - 0.3, -0.42]]);
 const ACCOUNT = {player: 'Вы', supplier: 'Поставщик модулей', scrapyard: 'Приёмка лома', mechanic: 'Механик Б-16', workshop: 'Цех', market: 'Лавка запчастей', station: 'Станция ST-400'};
-const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–5', 'браслет · его приложения'], ['Esc', 'меню (мир не встаёт)']];
+const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–6', 'браслет · его приложения'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
 // the character puts the visor on as the day starts; it boots (Star Citizen: the visor loads)
 function wearVisor() {
   if (day && !day.v.visor && day.act({act: 'wear', visor: true})) { dev.wear(true); snd.boot(); dev.notice('Tab — браслет: задание, счёт, звёздная карта, груз.', 9000); }
@@ -2965,6 +2965,36 @@ function wristData() {
     map: {height: (S.flight ? ship.g.position.y : P.pos.y) - GROUND, label: S.flight ? 'в полёте' : 'на ногах'}});
 }
 const INK_CALM = '#8fd3e0';
+// ---------- the debugging tool and the bug report (Alex's assignment, items 6 and 7) ----------
+// Any step of the day: the page starts again with ?step=<checkpoint>, and the route bot walks the day to it
+// in a few seconds of simulation, then gives the body back. In the game, on the wrist; no HTML.
+const DEBUG_STEPS = [['hab', 'Квартира'], ['metro', 'Метро'], ['booth', 'Бокс Б-12'], ['repaired', 'Корабль починен'], ['loaded', 'Ящик в отсеке'],
+  ['hangar', 'Ангар 12'], ['hangar-t3', 'Ангар Т-3'], ['takeoff', 'Взлёт'], ['docked', 'Станция ST-400'], ['delivered', 'Груз сдан'], ['landed', 'Посадка дома']];
+function jumpTo(step) { if (step) location.assign(location.pathname + '?step=' + step); }
+async function walkToStep(step) {
+  const {walkDay} = await import('./route.mjs');
+  window.__greybox.enter();
+  try { walkDay(window.__greybox, {stop: step}); toast('Отладка: день пройден до шага «' + (DEBUG_STEPS.find(x => x[0] === step)?.[1] || step) + '».', 7000); }
+  catch (e) { if (!e.stopped) toast('Отладка: шаг не пройден — ' + e.message, 9000); }
+  started = false;
+  $('#start').hidden = false;
+  $('#go').textContent = 'Продолжить';
+}
+// F8: everything needed to see and replay what happened, in one file
+let shotWanted = null;
+function bugReport() {
+  const note = globalThis.prompt ? globalThis.prompt('Багрепорт: что случилось? (одна строка)') || '' : '';
+  shotWanted = shot => {
+    const report = {when: new Date().toISOString(), note, page: location.href, clock_s: +S.clock.toFixed(2),
+      step: Object.keys(S.marks).at(-1) || 'start', marks: S.marks, body: {pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, inHall, flight: S.flight ? S.flight.phase : null},
+      ship: ship.g.position.toArray(), wallet: S.wallet, visor: dev ? dev.log : [], core_journal: day ? JSON.parse(day.world.journal()) : [], screenshot: shot};
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 1)], {type: 'application/json'}));
+    a.download = 'cascade-bug-' + report.when.replace(/[:.]/g, '-') + '.json';
+    a.click();
+    toast('Багрепорт сохранён: ' + a.download, 6000);
+  };
+}
 let mfdAt = -1;
 function paintMfds() {
   if (Math.abs(S.clock - mfdAt) < (S.flight ? 0.25 : 1.0)) return;
@@ -3355,7 +3385,9 @@ document.addEventListener('keydown', e => {
   if (!started) return;
   if (inHall) { if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); if (!e.repeat) t3.key(e.code, true); return; }
   if (e.code === 'Tab') { e.preventDefault(); wristUp(!dev.wristUp); return; }
-  if (dev && dev.wristUp && /^Digit[1-5]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
+  if (dev && dev.wristUp && e.shiftKey && dev.tabNow === 5 && /^Digit[1-9]$/.test(e.code)) { jumpTo(DEBUG_STEPS[Number(e.code.slice(5)) - 1]?.[0]); return; }
+  if (dev && dev.wristUp && /^Digit[1-6]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
+  if (e.code === 'F8') { e.preventDefault(); bugReport(); return; }
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyE') use();
@@ -3657,6 +3689,7 @@ function frame(now) {
       giantDist: eyesNow().getWorldPosition(tmpV).distanceTo(giant.position), moving: Math.hypot(P.vel.x, P.vel.z), dt});
   }
   renderer.render(scene, eyesNow());
+  if (shotWanted) { const take = shotWanted; shotWanted = null; take(renderer.domElement.toDataURL('image/jpeg', 0.8)); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -3711,6 +3744,9 @@ try {
     changed: (act, by) => { syncS(); if (by === 'player' && act.act !== 'wear' && act.act !== 'wrist') snd.act(true); },
   });
   syncS();
+  dev.data({steps: DEBUG_STEPS});
+  const STEP = new URLSearchParams(location.search).get('step');
+  if (STEP) await walkToStep(STEP);
 } catch (e) {
   toast('Ядро мира не загрузилось: ' + (e && e.message ? e.message : e), 9000);
 }

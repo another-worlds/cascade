@@ -154,7 +154,7 @@ export function createDevices({THREE, scene}) {
   root.add(sleeve);
   const holo = panel(THREE, 0.66, 0.42, 720);
   root.add(holo.mesh);
-  const TABS = ['Задание', 'Счёт', 'Карта', 'Груз', 'Управление'];
+  const TABS = ['Задание', 'Счёт', 'Карта', 'Груз', 'Управление', 'Отладка'];
   // the host's culling (rooms, small on screen) must never hide what the body wears
   for (const o of [root, label.mesh]) o.traverse(x => { x.userData.keep = true; });
 
@@ -237,8 +237,13 @@ export function createDevices({THREE, scene}) {
         g.save(); g.translate(0, 40); drawStarMap(g, W, H - 40, st.map, st.t); g.restore();
       } else if (st.tab === 3) {
         rows(st.cargo.length ? st.cargo : [['Груза нет', '']]);
-      } else {
+      } else if (st.tab === 4) {
         rows(st.controls);
+      } else {
+        // the debugging tool, in the game: start the day again at any of its steps (the route bot walks there)
+        text(g, 'Перейти на шаг дня: Shift + цифра', x0, y0, 26, INK.attention, {weight: 600});
+        (st.steps || []).forEach(([key, name], i) => text(g, `${i + 1}  ${name}`, x0 + (i >= 7 ? W / 2 : 0), y0 + 44 + (i % 7) * 36, 24, INK.text));
+        text(g, 'F8 — багрепорт: снимок, шаг, положение, журнал ядра, комментарий', x0, H - 24, 20, INK.dim);
       }
     });
   }
@@ -260,6 +265,8 @@ export function createDevices({THREE, scene}) {
     wrist(up) { st.wristUp = up; dirty.holo = true; },
     get wristUp() { return st.wristUp; },
     tab(i) { if (i >= 0 && i < TABS.length) { st.tab = i; dirty.holo = true; } },
+    get tabNow() { return st.tab; },
+    get log() { return st.journal.slice(-20); },
     data(o) { Object.assign(st, o); dirty.holo = true; },
     summary(lines) { st.summary = lines; st.tab = 0; dirty.holo = true; },
     // the devices' own time goes with the world's step (the boot, the messages, the wrist)

@@ -27,7 +27,7 @@ cd "$here"
 npm ci --no-audit --no-fund --silent
 rm -rf "$out"
 mkdir -p "$out"
-cp "$here/hangar.mjs" "$here/hangar-scene.mjs" "$here/day-core.mjs" "$here/flight-path.mjs" "$here/devices.mjs" "$here/sound.mjs" "$out/"
+cp "$here/hangar.mjs" "$here/hangar-scene.mjs" "$here/day-core.mjs" "$here/flight-path.mjs" "$here/devices.mjs" "$here/sound.mjs" "$here/route.mjs" "$out/"
 ./node_modules/.bin/esbuild three-entry.js --bundle --format=esm --minify \
     --target=es2020 --legal-comments=inline --log-level=warning \
     --outfile="$out/three.min.js"

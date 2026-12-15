@@ -100,6 +100,16 @@ core does not load. The world of the day (money, modules, fuses, the eyes of
 the player and the mechanic) is in the core (ADR 0030); the page reaches it
 through `day-core.mjs`.
 
+## Debugging and bug reports
+
+`day1.html?step=<checkpoint>` starts the day at a step: the route bot walks
+there in a few seconds of simulation and gives the body back (`booth`,
+`repaired`, `loaded`, `hangar`, `hangar-t3`, `takeoff`, `docked`,
+`delivered`, `landed`…). In the game: Tab, 6 «Отладка», Shift + a digit.
+F8 saves a bug report as one JSON file: a screenshot, the step, the body's
+place and gaze, the wallet, the visor's last lines and the whole journal of
+the core, which replays the day to that moment.
+
 ## Controls
 
 W A S D to walk, Shift to run, Space to jump, E to open or close a thing,
