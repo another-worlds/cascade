@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::service;
 use crate::{Error, Result};
 
 /// How far a hand reaches a place from the eyes, metres.
@@ -380,6 +381,12 @@ pub enum Act {
     /// to `eye` at once, past the WORLD-2 check of continuous movement. Not in
     /// the seat. The day counts it in `warps`, so a real route can show none.
     Warp,
+    /// An act in Hangar Т-3, the hall of «Стриж» (ADR 0027): the same body, the
+    /// same journal and the same clock as the rest of the day. The eyes pass
+    /// the day's WORLD-2 check and then the hall's own checks in its frame.
+    Hall {
+        op: service::Act,
+    },
 }
 
 /// A command: what a body did, when, and where its eyes were.
@@ -416,6 +423,8 @@ pub struct Day {
     pub open: BTreeMap<Cover, bool>,
     pub things: Vec<Thing>,
     pub money: BTreeMap<Account, i64>,
+    /// Hangar Т-3 with «Стриж» in it: one core with the day (ADR 0027 in ADR 0030).
+    pub hall: service::Hall,
     #[serde(skip)]
     journal: Vec<Command>,
 }
@@ -513,6 +522,7 @@ impl Day {
                 (Account::Market, 0),
                 (Account::Station, 500),
             ]),
+            hall: service::Hall::new(),
             journal: Vec::new(),
         }
     }
@@ -589,9 +599,9 @@ impl Day {
         self.money.values().sum()
     }
 
-    /// All the mass of things, grams; it never changes.
+    /// All the mass of things, grams, Hangar Т-3 with «Стриж» included; it never changes.
     pub fn mass_total(&self) -> i64 {
-        self.things.iter().map(|t| t.mass_g).sum()
+        self.things.iter().map(|t| t.mass_g).sum::<i64>() + self.hall.total_g()
     }
 
     /// Move the clock on: the conveyor delivers what has arrived, if the
@@ -601,6 +611,8 @@ impl Day {
             return;
         }
         self.t_ms = to_ms;
+        // the hall keeps the day's clock: capacitor banks bleed down as the day goes
+        self.hall.advance(to_ms);
         let port_free = self.in_spot(Spot::BoothPort).is_empty();
         let arrived = self
             .things
@@ -706,6 +718,17 @@ impl Day {
                 }
                 self.warps += 1;
                 Ok(())
+            }),
+            Act::Hall { op } => player().and_then(|_| {
+                let a = service::ANCHOR;
+                let eye = [c.eye[0] - a[0], c.eye[1] - a[1], c.eye[2] - a[2]];
+                self.hall
+                    .apply(service::Command {
+                        at_ms: c.t_ms,
+                        eye,
+                        act: op,
+                    })
+                    .map_err(Error::Refused)
             }),
         }
     }

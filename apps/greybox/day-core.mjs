@@ -44,6 +44,30 @@ export class DayLink {
     this.act({act: 'look'});
   }
 
+  // Hangar Т-3 inside the day (one core, ADR 0027 in ADR 0030): what the hall's scene asked of its own core
+  // before, the day's core answers now. Its commands come in the hall's frame and go out in the world's,
+  // stamped with the day's clock, into the day's one journal. `anchor`: where the hall stands in the world.
+  hallPort(anchor) {
+    const link = this;
+    const command = json => {
+      const c = JSON.parse(json);
+      return JSON.stringify({t_ms: Math.round(link.clock() * 1000), by: 'player', eye: c.eye.map((v, i) => v + anchor[i]), act: 'hall', op: c.act});
+    };
+    return {
+      layout: () => link.world.hall_layout(),
+      view: () => link.world.hall_view(),
+      act(json) {
+        link.world.act(command(json));   // a refusal throws its reason: the hall says it on the visor
+        link.v = JSON.parse(link.world.view());
+        link.changed({act: 'hall'}, 'player');
+      },
+      check(json) { link.world.check(command(json)); },
+      advance() {},   // the day's clock moves the hall: every command, and the looks a few times a second
+      time: () => JSON.parse(link.world.hall_view()).time_ms,
+      save: () => '[]',   // one journal: the day's
+    };
+  }
+
   get wallet() { return this.v.money.player; }
   get ready() { return this.v.ready; }
   thing(id) { return this.v.things.find(t => t.id === id); }

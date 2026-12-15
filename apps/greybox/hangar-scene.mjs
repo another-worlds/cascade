@@ -29,7 +29,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   let saved = '[]';
   try { saved = storage?.getItem(KEY) || '[]'; } catch { saved = '[]'; }
   let hall;
-  try { hall = new ServiceHall(saved); } catch { hall = new ServiceHall('[]'); saved = '[]'; }
+  // as a guest of «Первый день» the hall has no core of its own: the day's core holds it (one journal, one
+  // wallet, one clock); alone (hangar.html) it keeps its shift in its own core and in the browser's storage
+  if (host?.hall) hall = host.hall;
+  else try { hall = new ServiceHall(saved); } catch { hall = new ServiceHall('[]'); saved = '[]'; }
   const layout = JSON.parse(hall.layout());
   let V = JSON.parse(hall.view());
   const SLOTS = {ship: layout.slots.ship, power_module: layout.slots.power_module};
@@ -781,6 +784,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   const wrist = textPlane(0.15, 0.1, () => {}, 300);
   wrist.material.depthTest = false; wrist.renderOrder = 10;
   camera.add(wrist);
+  // a guest of «Первый день» wears the day's devices: its visor says the hall's words, its wrist shows the hands
+  if (host) wrist.visible = false;
   let wristUp = false;
   const placeWrist = () => {
     if (wristUp) { wrist.position.set(-0.07, -0.05, -0.32); wrist.rotation.set(0.15, 0.25, 0); wrist.scale.setScalar(1); }
@@ -997,8 +1002,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   const eye = () => [camera.position.x, camera.position.y, camera.position.z];
   const command = act => JSON.stringify({at_ms: Math.max(Math.round(clock), V.time_ms), eye: eye(), act});
   function refresh() {
-    const before = V.parts.map(p => p.place.at);
+    const before = V.parts.map(p => p.place.at), said = V.log.length;
     V = JSON.parse(hall.view());
+    if (host && V.log.length > said) ui.notice(V.log[V.log.length - 1]);   // what the hall says goes to the day's visor
     V.parts.forEach((p, i) => { if (p.place.at === 'stand' && before[i] !== 'stand') standOrder.set(p.id, ++standSeq); });
     sortPlaces(); paintScreens(); paintWrist();
     save();
@@ -1398,7 +1404,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       if (V.hand?.what === 'tool') act({op: 'holster'}, true);
       act({op: 'draw', tool});
     }
-    if (code === 'Tab') { wristUp = !wristUp; placeWrist(); }
+    if (code === 'Tab' && !host) { wristUp = !wristUp; placeWrist(); }
   }
   function look(dx, dy) {
     P.want -= dx * 0.0022;
@@ -1411,7 +1417,14 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   // the test and debug surface, as in «Первый день»
   const api = {
     THREE, scene, camera, P, V: () => V, hall, layout, keys, input, cart, crane,
-    use, key, look, step, act, check, aimAt(x, y, z) {
+    use, key, look, step, act, check,
+    // for the day's wrist: what the hands hold and what hangs on the belt (keys 1–4 draw it)
+    wristRows() {
+      const belt = V.tools.filter(t => t[1] === 'belt').map(t => t[0]);
+      const held = V.hand ? (V.hand.what === 'tool' ? TOOL_NAME[V.hand.tool] : V.parts[V.hand.part].name) : 'пусто';
+      return [['В руке', held], ['Пояс', belt.map((t, i) => `${i + 1} ${TOOL_NAME[t]}`).join(' · ') || 'пусто']];
+    },
+    aimAt(x, y, z) {
       const d = new THREE.Vector3(x, y, z).sub(new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z));
       P.yaw = P.want = Math.atan2(-d.x, -d.z); P.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
       camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0); camera.updateMatrixWorld(); aim();

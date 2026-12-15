@@ -503,7 +503,7 @@ pub struct Command {
 }
 
 /// The state of the hall.
-#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Hall {
     pub parts: Vec<Part>,
     pub tools: Vec<(Tool, ToolAt)>,
