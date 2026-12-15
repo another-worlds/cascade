@@ -299,7 +299,7 @@ impl Kind {
     /// Own mass without what is installed in it, grams.
     pub fn own_g(self) -> i64 {
         match self {
-            Ship => 41_000_000,
+            Ship => 46_000_000,
             HatchPanel => 9_400,
             PowerModule => 18_000,
             Cover => 3_200,
@@ -389,7 +389,7 @@ impl Site {
             Site::Rack => [-19.4, 0.9, 0.6],
             Site::Board => [-21.0, 1.5, -8.0],
             Site::Breaker => [-1.95, 3.35, 1.2],
-            Site::Cockpit => [0.0, 3.4, 10.2],
+            Site::Cockpit => [0.0, 3.4, 6.6],
             Site::Bin => [-15.3, 0.6, -7.1],
         }
     }
@@ -532,7 +532,7 @@ impl Default for Hall {
 }
 
 impl Hall {
-    /// The start of the shift: ship «Кайра» in the hall, its power module
+    /// The start of the shift: ship «Стриж» СТ-20 in the hall, its power module
     /// No. 17 dead (one power stage burnt), a spare module No. 31 on the
     /// rack, a spare power stage on the shelf, the tools on the board.
     pub fn new() -> Self {
@@ -547,7 +547,7 @@ impl Hall {
             log: vec![],
             journal: vec![],
         };
-        let ship = hall.add(Ship, "Корабль «Кайра»", Place::Floor);
+        let ship = hall.add(Ship, "Корабль «Стриж»", Place::Floor);
         let hatch = hall.add(HatchPanel, "Панель сервисного люка", Place::Rack);
         hall.install(ship, SHIP_HATCH, hatch);
         let m17 = hall.module("Силовой модуль СМ-4 №17", Place::Rack);
@@ -557,7 +557,7 @@ impl Hall {
         hall.parts[stage_b as usize].damaged = true;
         hall.module("Силовой модуль СМ-4 №31", Place::Rack);
         hall.add(PowerStage, "Силовой ключ, запасной", Place::Shelf);
-        hall.say("Наряд: «Кайра» не готова — нет выхода силового модуля.");
+        hall.say("Наряд: «Стриж» не готов — нет выхода силового модуля.");
         hall
     }
 
@@ -984,10 +984,10 @@ impl Hall {
                 let problems = self.ship_problems();
                 if problems.is_empty() {
                     self.ship_ready = true;
-                    self.say("«Кайра»: все линии в норме. Готова к вылету.");
+                    self.say("«Стриж»: все линии в норме. Готов к вылету.");
                 } else {
                     self.ship_ready = false;
-                    self.say(format!("«Кайра» не готова: {}", problems.join("; ")));
+                    self.say(format!("«Стриж» не готов: {}", problems.join("; ")));
                 }
             }
         }

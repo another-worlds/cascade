@@ -160,10 +160,10 @@ use(-4.03, 1.45, 1.4, 'part', () => inHand()?.part === HATCH, 'pick the hatch pa
 walk([-8, -1.5], [-18.7, -4.2]);
 use(-20.1, 1.4, -4.4, 'place', () => part(HATCH).place.at === 'shelf', 'the panel on the shelf');
 // into the ship: ramp, hold, the door to the systems room, the breaker
-walk([-14, -5], [-12, -17], [0, -19.6], [0, -12.5], [0, -3.8], [0, -2.2], [-1.7, 1.0]);
+walk([-14, -5], [-12, -17], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2], [-1.7, 1.0]);
 assert.ok(A.P.pos.y > 1.8, `the body is on the deck: ${where()}`);
 use(-2.5, 3.14, 1.22, 'breaker', () => !V().bus_on, 'the breaker off');
-walk([0, -2.2], [0, -3.8], [0, -12.5], [0, -19.6], [-6, -16], HATCH_SPOT);
+walk([0, -2.2], [0, -3.4], [0, -4.9], [0, -7.4], [0, -15.2], [-6, -16], HATCH_SPOT);
 assert.ok(A.P.pos.y < 0.05, 'back on the floor');
 draw('socket13');
 turnAll(SHIP, 1);
@@ -194,13 +194,13 @@ draw('socket8');
 turnAll(SHIP, 0);
 press('KeyQ');
 // the bus on, the check from the panel in the ship
-walk([-6, -16], [0, -19.6], [0, -12.5], [0, -3.8], [0, -2.2], [-1.7, 1.0]);
+walk([-6, -16], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2], [-1.7, 1.0]);
 use(-2.5, 3.14, 1.22, 'breaker', () => V().bus_on, 'the breaker on');
 use(-2.51, 3.11, 1.49, 'check', () => V().ship_ready, 'the ship check');
 const field = { seconds: Math.round(V().time_ms / 1000), commands: V().commands };
 
 // ---------- bench: open the dead module in layers ----------
-walk([0, -2.2], [0, -3.8], [0, -12.5], [0, -19.6], [-12, -17], [-20.6, -10.6], [-20.6, -6.4]);
+walk([0, -2.2], [0, -3.4], [0, -4.9], [0, -7.4], [0, -15.2], [-12, -17], [-20.6, -10.6], [-20.6, -6.4]);
 returnTool('socket8');
 returnTool('socket13');
 for (const t of ['torx_t20', 'socket10', 'tester', 'probe']) takeTool(t);
