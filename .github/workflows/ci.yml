@@ -75,10 +75,23 @@ jobs:
       - name: Walk the outpost, recover an interceptor module and refit
         working-directory: apps/greybox
         run: CASCADE_COMBAT=1 CASCADE_ROUTE="$RUNNER_TEMP/day-one/pkg" node measure.mjs "$RUNNER_TEMP/day-one/day1.html" node_modules/three/build/three.module.js
+      - name: Service Hangar T-3 by hand, the field swap and the bench repair
+        working-directory: apps/greybox
+        run: node hangar-check.mjs "$RUNNER_TEMP/day-one/pkg"
       - name: Exercise help, keyboard, touch and route context in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/greybox-browser" --no-package-lock --no-audit --no-fund playwright-core@1.66.0
           node apps/greybox/learning.browser.mjs "$RUNNER_TEMP/day-one" "$RUNNER_TEMP/greybox-browser/node_modules/playwright-core/index.mjs" "$(command -v google-chrome || command -v chromium)"
+      - name: Open Hangar T-3 in Chromium and keep pictures of it
+        env:
+          HANGAR_PICTURES_IN_LOG: 1
+        run: node apps/greybox/hangar.browser.mjs "$RUNNER_TEMP/day-one" "$RUNNER_TEMP/greybox-browser/node_modules/playwright-core/index.mjs" "$(command -v google-chrome || command -v chromium)" "$RUNNER_TEMP/hangar-shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hangar-t3-pictures
+          path: ${{ runner.temp }}/hangar-shots
+          if-no-files-found: ignore
 
   docs:
     # Every document is in the map and every relative link resolves (ADR 0019).
