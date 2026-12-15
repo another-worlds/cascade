@@ -118,6 +118,7 @@ import init, { Demo, DayWorld, ServiceHall } from './pkg/cascade_web.js';
 import { run as runHall } from './hangar-scene.mjs';
 import { DayLink, meshKind } from './day-core.mjs';
 import { createDevices, createMfds } from './devices.mjs';
+import { createSound } from './sound.mjs';
 import { V_SHIP, STATION, DOCK, WAY, APPROACH, BUILD_AT, PLANET_R, line, along } from './flight-path.mjs';
 {
 const $ = s => document.querySelector(s);
@@ -185,6 +186,8 @@ const RENDER_HEIGHT = Number(new URLSearchParams(location.search).get('h')) || 1
 let t3 = null, inHall = false;
 // The devices on the body (visor, wrist) and the ship's MFDs (ADR 0034; see «the devices on the body»).
 let dev = null, mfd = null;
+// The sound of the day, made in the browser (ADR 0036); it starts on the first click.
+const snd = createSound();
 function fitRender() {
   if (t3) t3.fit();
   const ratio = Math.min(window.devicePixelRatio || 1, RENDER_HEIGHT / Math.max(1, view.clientHeight));
@@ -2946,11 +2949,12 @@ const ACCOUNT = {player: 'Вы', supplier: 'Поставщик модулей', 
 const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–5', 'браслет · его приложения'], ['Esc', 'меню (мир не встаёт)']];
 // the character puts the visor on as the day starts; it boots (Star Citizen: the visor loads)
 function wearVisor() {
-  if (day && !day.v.visor && day.act({act: 'wear', visor: true})) { dev.wear(true); dev.notice('Tab — браслет: задание, счёт, звёздная карта, груз.', 9000); }
+  if (day && !day.v.visor && day.act({act: 'wear', visor: true})) { dev.wear(true); snd.boot(); dev.notice('Tab — браслет: задание, счёт, звёздная карта, груз.', 9000); }
 }
 function wristUp(up) {
   if (day && !day.act({act: 'wrist', up})) return;
   dev.wrist(up);
+  snd.wrist();
 }
 // what the wrist shows, from the core
 function wristData() {
@@ -3387,6 +3391,7 @@ function useDrag() {
 document.addEventListener('pointerlockerror', () => { if (started) useDrag(); });
 async function enter() {
   $('#start').hidden = true;
+  snd.start();
   wearVisor();
   if (!started) setNote('Ночь. Жалюзи закрыты. Корабль ждёт в цеху космопорта, бокс Б-12.');
   started = true;
@@ -3643,6 +3648,14 @@ function frame(now) {
   const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
   if (text !== hud) { hud = text; if (dev) dev.lens(text.replace(/<[^>]+>/g, '')); }
   if (dev) { dev.follow(eyesNow()); paintMfds(); }
+  if (snd.on) {
+    const hp = P.pos, inHangar = hp.y < -80 && hp.y > -100 && hp.x > -110 && hp.x < 50 && hp.z > -62 && hp.z < 1;
+    snd.update({outdoors: !zoneNow && !inHall && !inHangar, hall: inHall, hangar: inHangar,
+      powered: inHall ? !!t3.api.V().ship_ready : fixed(),
+      metro: train.state !== 'stop' && Math.abs(hp.x - LINE.x) < 3 && hp.y > HOME.y + HUB - 300 && hp.y < 40,
+      flight: !!S.flight, speed: S.flight ? S.flight.lastSpeed || 0 : 0,
+      giantDist: eyesNow().getWorldPosition(tmpV).distanceTo(giant.position), moving: Math.hypot(P.vel.x, P.vel.z), dt});
+  }
   renderer.render(scene, eyesNow());
   requestAnimationFrame(frame);
 }
@@ -3670,7 +3683,7 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   headTurn: (yaw, pitch) => { if (S.flight) { S.flight.lookYaw = yaw; S.flight.lookPitch = pitch; } },
   // For the route bot (route.mjs): where the eyes of the body are, what may cover the view, and how
   // fast the body may move now. The camera must be at head() in every frame (BODY-1).
-  camera, scene, DOCK, T3_AT, giant,
+  camera, scene, DOCK, T3_AT, giant, sound: snd,
   // the eyes that draw now, in the world (BODY-1); the hall and whether the body is in it
   eyes: () => eyesNow().getWorldPosition(new THREE.Vector3()),
   // hold or let go of a key, for whoever walks the body now
@@ -3694,8 +3707,8 @@ try {
     clock: () => S.clock,
     head: () => (S.flight ? S.flight.eye : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z)).toArray(),
     frames: () => ({floor: [0, plat.at, 0], ship: ship.g.position.toArray()}),
-    say: text => toast(text.replace(/^(BODY|WORLD)-\d+: /, '')),
-    changed: syncS,
+    say: text => { toast(text.replace(/^(BODY|WORLD)-\d+: /, '')); snd.act(false); },
+    changed: (act, by) => { syncS(); if (by === 'player' && act.act !== 'wear' && act.act !== 'wrist') snd.act(true); },
   });
   syncS();
 } catch (e) {
