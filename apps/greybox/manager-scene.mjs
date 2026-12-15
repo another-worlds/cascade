@@ -9,7 +9,7 @@
 //   every person. Take a figurine by hand (E) and put it in another sector: the plan changes now, the
 //   person works the new shift from the next 06:00 (BODY-2, the planning exception: hands change the plan,
 //   people do the work).
-// - The stack of decisions on a lectern by the table: the goal from the station council on top («raise
+// - The stack of decisions on a lectern by the table: the goal from the post above on top («raise
 //   output»), the options on the card; later cards come from the shop itself (the shift master, the
 //   people). Look at an option and press E (BODY-2: within reach).
 // - The strategic view (V): a retinal projection of the visor, anywhere. The camera stays in the eyes
@@ -20,19 +20,32 @@
 //   eyelids, scrap in the trays, new people in orange vests at the gate. From the office you see backs;
 //   to see faces, walk down the stairs (WORLD-4: one place, no mode).
 //
-// Bench only, marked: the time speed (T: ×1, ×5, ×20, ×60; from ×5 on the floor is a time-lapse: people do not
+// One post above (the mayor of the district, `district-model.mjs`): the same three carriers at another scale.
+// - A lever on the edge of the table turns the hologram from the shop to the district: the shop, the dock,
+//   the housing, the labour exchange, the clinic. The ring then holds the manager's chair and the people who
+//   can take it; a figurine put on the chair is an appointment, and the person takes over in an hour.
+// - The lectern and the visor show the stack of the post you hold. The visor has both views; the view of a
+//   post that is not yours is for looking only.
+// - The mayor's result is on the same floor: the manager he chose stands at the table in the office, and
+//   what the dock did not take lies in crates by the gate.
+//
+// Bench only, marked: which post you hold is a button of the start menu (?post=mayor); the time speed (T: ×1, ×5, ×20, ×60; from ×5 on the floor is a time-lapse: people do not
 // walk, they are where they should be) and ?at=HOURS, ?seed=N. Who gets the strategic
 // view (a grade or a post) is an open question; here the button is simply there.
 import { panel, text, INK } from './devices.mjs';
-import { createShop, BENCHES, REGIME_NAME, clockOf, dayOf } from './manager-model.mjs';
+import { BENCHES, REGIME_NAME, clockOf, dayOf } from './manager-model.mjs';
+import { createDistrict } from './district-model.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas}) {
   const Q = new URLSearchParams(search);
-  const shop = createShop(Number(Q.get('seed')) || 7);
+  const district = createDistrict(Number(Q.get('seed')) || 7);
+  const shop = district.shop, D = district.d;
+  const mayor = () => D.post === 'mayor';
+  if (Q.get('post') === 'mayor') district.setPost('mayor');
   const SPEEDS = [1, 5, 20, 60];
   let speed = SPEEDS.includes(Number(Q.get('speed'))) ? Number(Q.get('speed')) : 1;
   const HOUR_S = 6;                      // real seconds in a game hour at ×1
-  if (Number(Q.get('at')) > 0) shop.advance(Number(Q.get('at')));
+  if (Number(Q.get('at')) > 0) district.advance(Number(Q.get('at')));
   let tNow = 0;
 
   // ---------- renderer, scene, camera ----------
@@ -196,13 +209,14 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const SPAN = {A: 0.68, B: 0.68, C: 0.68, rest: 1.6};
   const SECTOR_COLOR = {A: 0xf2b33d, B: 0x4fd6ff, C: 0xb07cff, rest: 0x6fe08a};
   const hex = k => '#' + SECTOR_COLOR[k].toString(16).padStart(6, '0');
+  const ringShop = new THREE.Group(); scene.add(ringShop);
   for (const [k, a] of Object.entries(SECTOR)) {
     const sh = new THREE.Shape(), h = SPAN[k] / 2;
     sh.absarc(0, 0, 1.12, a - h, a + h, false);
     sh.absarc(0, 0, 0.8, a + h, a - h, true);
     const g = new THREE.ShapeGeometry(sh, 16); g.rotateX(Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color: SECTOR_COLOR[k], transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false}));
-    m.position.set(TB.x, TB.top + 0.004, TB.z); scene.add(m);
+    m.position.set(TB.x, TB.top + 0.004, TB.z); ringShop.add(m);
   }
   const sectorLabels = {};
   for (const [k, a] of Object.entries(SECTOR)) {
@@ -212,6 +226,73 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
   const figGeo = new THREE.CapsuleGeometry(0.022, 0.05, 3, 8);
   const figs = new Map();   // person id → figurine
+
+  // ---------- the same table one post above: the district ----------
+  // A scheme, not a scale model: the nodes of the district and the roads between them.
+  let scale = 'shop';
+  const dholo = new THREE.Group();
+  dholo.position.copy(holo.position); dholo.visible = false;
+  scene.add(dholo);
+  const NODE = {shop: [-0.14, 0.12], dock: [0.36, 0.14], home: [-0.32, -0.24], pool: [0.06, -0.3], clinic: [0.36, -0.2]};
+  function dblock(x, z, w, dpt, h, mat = M.holo) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dpt), mat);
+    m.position.set(x, h / 2, z); dholo.add(m);
+    return m;
+  }
+  const dShop = dblock(...NODE.shop, 0.2, 0.14, 0.05, new THREE.MeshBasicMaterial({color: 0x4fd6ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false}));
+  dblock(...NODE.dock, 0.16, 0.08, 0.03);
+  const dCrew = dblock(NODE.dock[0], NODE.dock[1] + 0.1, 0.16, 0.06, 0.03, new THREE.MeshBasicMaterial({color: 0x6fe08a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false}));
+  [[-0.38, 0.13], [-0.31, 0.1], [-0.24, 0.07]].forEach(([x, h], i) => dblock(x, NODE.home[1] + (i % 2) * 0.04, 0.05, 0.05, h));
+  dblock(...NODE.pool, 0.09, 0.06, 0.04);
+  dblock(...NODE.clinic, 0.06, 0.06, 0.035);
+  {
+    const p = [];
+    for (const [a, b] of [['shop', 'dock'], ['shop', 'home'], ['home', 'pool'], ['pool', 'clinic'], ['pool', 'shop']]) p.push(NODE[a][0], 0.004, NODE[a][1], NODE[b][0], 0.004, NODE[b][1]);
+    p.push(NODE.dock[0] + 0.08, 0.004, NODE.dock[1], 0.66, 0.004, NODE.dock[1]);   // the pier to the fleet
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    dholo.add(new THREE.LineSegments(g, M.holoLine));
+  }
+  // what the dock did not take, as a column by the shop; modules on the road to the dock
+  const dPile = dblock(NODE.shop[0] + 0.13, NODE.shop[1], 0.03, 0.03, 0.02, new THREE.MeshBasicMaterial({color: 0xf2b33d, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false}));
+  const dCarts = [0, 1, 2].map(() => { const m = dblock(0, 0, 0.018, 0.018, 0.012, new THREE.MeshBasicMaterial({color: 0xffffff})); return m; });
+  const dNodeLabels = {};
+  for (const k of Object.keys(NODE)) {
+    const big = k === 'shop' || k === 'dock';   // two lines for the nodes that are simulated, a name for the rest
+    const p = panel(THREE, big ? 0.58 : 0.34, big ? 0.16 : 0.075, big ? 110 : 60, {depthTest: true, order: 3});
+    const off = {shop: -0.16, dock: 0.16, home: -0.06, pool: -0.02, clinic: 0.06}[k];   // the labels stand apart, the nodes stay where they are
+    p.mesh.position.set(TB.x + NODE[k][0] + off, TB.top + (big ? 0.5 : 0.19), TB.z + NODE[k][1]);
+    p.mesh.visible = false; scene.add(p.mesh); dNodeLabels[k] = p;
+  }
+  // the ring at this scale: the manager's chair and the people at the benches who can take it
+  const DSECTOR = {chair: -Math.PI / 2, cand: -Math.PI * 0.75 - 0.08}, DSPAN = {chair: 0.5, cand: 0.68};
+  const DCOLOR = {chair: 0xf2b33d, cand: 0x4fd6ff};
+  const ringDistrict = new THREE.Group(); ringDistrict.visible = false; scene.add(ringDistrict);
+  const dLabels = {};
+  for (const [k, a] of Object.entries(DSECTOR)) {
+    const sh = new THREE.Shape(), h = DSPAN[k] / 2;
+    sh.absarc(0, 0, 1.12, a - h, a + h, false);
+    sh.absarc(0, 0, 0.8, a + h, a - h, true);
+    const g = new THREE.ShapeGeometry(sh, 16); g.rotateX(Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({color: DCOLOR[k], transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false}));
+    m.position.set(TB.x, TB.top + 0.004, TB.z); ringDistrict.add(m);
+    const p = panel(THREE, 0.36, 0.08, 90, {depthTest: true, order: 3});
+    p.mesh.position.set(TB.x + Math.cos(a) * 0.96, TB.top + 0.24, TB.z + Math.sin(a) * 0.96);
+    p.mesh.visible = false; scene.add(p.mesh); dLabels[k] = p;
+  }
+  const dfigs = new Map();   // candidate id → figurine at the district scale
+  for (const c of district.cand) {
+    const m = new THREE.Mesh(figGeo, new THREE.MeshLambertMaterial({color: 0x8fd3e0, emissive: 0x0b2a33}));
+    m.userData = {kind: 'dfig', id: c.id};
+    const mark = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.012, 0.03, 4), new THREE.MeshBasicMaterial({color: 0xf2b33d}));
+    mark.position.y = 0.075; mark.rotation.x = Math.PI; mark.visible = false; mark.raycast = () => {};
+    m.add(mark); m.userData.mark = mark; m.visible = false;
+    scene.add(m); dfigs.set(c.id, m);
+  }
+  // the lever on the edge of the table, on your side: the scale of the hologram
+  const knob = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.09), new THREE.MeshLambertMaterial({color: 0xf2b33d, emissive: 0x5a3c08}));
+  knob.position.set(TB.x, TB.top - 0.05, TB.z - TB.r - 0.03);
+  knob.userData = {kind: 'knob'};
+  scene.add(knob);
 
   // ---------- where you start, and the stack of decisions on a lectern by the table ----------
   const START = {x: -0.2, z: -10.75};
@@ -287,6 +368,16 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
   const waitSpot = i => new THREE.Vector3(-13.6 + (i % 2) * 0.7, 0, -3 + Math.floor(i / 2) * 0.9);
   const people = new Map();   // id → figure on the floor
+  // the manager the mayor appointed stands at the table, on its east side
+  const MGR = {x: TB.x + 1.75, z: TB.z + 0.2};
+  // what the dock did not take lies in crates inside the gate, east of the walkway
+  const crates = [];
+  for (let i = 0; i < 40; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.4), M.module);
+    m.position.set(2.8 + (i % 5) * 0.46, 0.15 + Math.floor(i / 10) * 0.31, 10.2 + (Math.floor(i / 5) % 2) * 0.46);
+    m.userData = {kind: 'pile'}; m.visible = false;
+    scene.add(m); crates.push(m);
+  }
 
   // ---------- the body ----------
   const P = {pos: new THREE.Vector3(START.x, OF.y, START.z), vy: 0, yaw: 2.72, pitch: -0.3};
@@ -337,7 +428,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   let noteText = '', noteUntil = 0, labelText = null;
   const say = (t, s = 6) => { noteText = t; noteUntil = tNow + s * 1000; };
 
-  const proj = {on: false, k: 0, cx: 0.5, cy: 0.5, zones: [], hover: null, opened: 0, closed: 0, why: ''};
+  const proj = {on: false, k: 0, cx: 0.5, cy: 0.5, zones: [], hover: null, opened: 0, closed: 0, why: '', view: 'shop'};
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({color: 0x02060a, transparent: true, opacity: 0, depthTest: false, depthWrite: false}));
   veil.renderOrder = 1500; veil.position.z = -0.2; veil.visible = false; visor.add(veil);
   const PW = 1600, PH = 900;
@@ -355,6 +446,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (proj.on) return;
     if (held) dropFigure(null);
     proj.on = true; proj.cx = 0.5; proj.cy = 0.5; proj.opened++; ui.cross(false);
+    proj.view = mayor() ? 'district' : 'shop';
     dirty.proj = true;
     say('Стратегический вид: проекция визора на сетчатку.');
   }
@@ -378,6 +470,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     return `${String(w[0] % 24).padStart(2, '0')}–${String(w[1] % 24).padStart(2, '0')}`;
   }
   function where(p) {
+    if (p.state === 'manager') return 'начальник цеха, в кабинете';
     if (p.state === 'coming') return 'в пути';
     if (p.off) return 'выходной';
     if (p.duty) return p.bench >= 0 ? 'у станка ' + (p.bench + 1) : 'ждёт станка';
@@ -407,31 +500,32 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       const hot = hover && hover.card === c.id && hover.key === o.key;
       g.fillStyle = hot ? 'rgba(242,179,61,0.22)' : 'rgba(143,211,224,0.08)'; g.fillRect(bx, by, bw, bh);
       g.strokeStyle = hot ? INK.attention : INK.line; g.lineWidth = hot ? 3 : 2; g.strokeRect(bx, by, bw, bh);
-      text(g, o.label, bx + 12, by + 34 * k, 26 * k, hot ? INK.attention : INK.calm, {weight: 600});
+      text(g, o.label, bx + 12, by + 34 * k, Math.min(26 * k, (bw - 24) / (o.label.length * 0.6)), hot ? INK.attention : INK.calm, {weight: 600});
       const after = wrap(g, '+ ' + o.pros, bx + 12, by + 64 * k, bw - 24, 23 * k, 19 * k, INK.ok);
       wrap(g, '− ' + o.cons, bx + 12, cols ? Math.max(after, by + 110 * k) : after, bw - 24, 23 * k, 19 * k, '#ff9a8a');
       zones.push({x: bx, y: by, w: bw, h: bh, card: c.id, key: o.key, label: o.label});
     });
     return cols ? yy + bh : yy + c.options.length * (bh + 10);
   }
+  const stack = () => mayor() ? district : shop;   // the stack of the post you hold
   let cardZones = [], cardHover = null;
   function paintCard() {
     cardZones = [];
     cardPanel.paint((g, W, H) => {
       g.fillStyle = 'rgba(8,18,24,0.88)'; g.fillRect(0, 0, W, H);
       g.strokeStyle = INK.line; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
-      const open = shop.openCards();
+      const open = stack().openCards();
       if (!open.length) {
         text(g, 'СТОПКА РЕШЕНИЙ', 30, 50, 24, INK.dim, {weight: 600});
-        text(g, 'Решений нет. Новые карточки приходят сверху и из цеха.', 30, 110, 26, INK.text);
+        text(g, mayor() ? 'Решений нет. Новые карточки приходят от губернатора и из узлов района.' : 'Решений нет. Новые карточки приходят сверху и из цеха.', 30, 110, 26, INK.text);
       } else {
         drawCard(g, open.at(-1), 30, 14, W - 60, cardZones, cardHover, 'cols', 1.3);
         text(g, open.length > 1 ? `в стопке ещё ${open.length - 1}` : 'последняя в стопке', W - 30, H - 24, 20, INK.dim, {align: 'right'});
       }
-      const f = shop.s.inForce.at(-1);
-      text(g, f ? `В силе: ${f.title}, с дня ${f.day}` : 'В силе: ' + REGIME_NAME[shop.s.regime], 30, H - 24, 20, INK.calm);
+      const f = (mayor() ? D : shop.s).inForce.at(-1);
+      text(g, f ? `В силе: ${f.title}, с дня ${f.day}` : mayor() ? `В силе: док вывозит ${D.dock.cap} в сутки` : 'В силе: ' + REGIME_NAME[shop.s.regime], 30, H - 24, 20, INK.calm);
     });
-    const thick = Math.max(0.002, 0.012 * shop.openCards().length);
+    const thick = Math.max(0.002, 0.012 * stack().openCards().length);
     stackMesh.scale.z = thick;
     stackMesh.position.z = -thick / 2 - 0.003;
   }
@@ -444,9 +538,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       text(g, REGIME_NAME[s.regime].toUpperCase(), 40, 230, 34, s.regime === '2x12' ? INK.attention : INK.dim, {weight: 600});
       text(g, 'СЕГОДНЯ', 760, 70, 34, INK.dim, {weight: 600});
       text(g, `${s.today.made - s.today.scrap}`, 760, 190, 120, INK.text, {weight: 600});
-      text(g, `/ ${s.goal.target}`, 960, 190, 60, INK.dim, {weight: 600});
+      text(g, s.goal.state === 'none' ? '/ —' : `/ ${s.goal.target}`, 960, 190, 60, INK.dim, {weight: 600});
       const sr = s.today.scrap / Math.max(1, s.today.made);
-      text(g, `брак ${Math.round(sr * 100)} %`, 760, 250, 32, sr > 0.1 ? INK.danger : INK.dim);
+      text(g, `брак ${Math.round(sr * 100)} %${D.dock.stock ? ' · у ворот ' + D.dock.stock : ''}`, 760, 250, 32, sr > 0.1 ? INK.danger : D.dock.stock ? INK.attention : INK.dim);
       text(g, 'ВЧЕРА', 1300, 70, 34, INK.dim, {weight: 600});
       text(g, d ? String(d.good) : '—', 1300, 190, 120, INK.text, {weight: 600});
       const on = shop.staff().filter(p => p.duty), wait = on.filter(p => p.bench < 0).length;
@@ -461,6 +555,53 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       text(g, k === 'rest' ? 'Отдых' : `${k} · ${shiftWindow(k) || '—'}`, 14, H * 0.7, 44, hex(k), {weight: 600});
       text(g, `${count[k]} чел`, W - 14, H * 0.7, 40, INK.text, {align: 'right'});
     });
+  }
+  const seatName = {chair: 'начальник цеха', next: 'назначен, примет дела через час', bench: 'у станка'};
+  function paintDistrictTable() {
+    const sd = shop.s.days.at(-1);
+    const boss = D.chair ? shop.s.people.find(p => p.id === D.chair).name.split(' ')[1] : 'кресло пусто';
+    const fat = district.avg('fatigue');
+    const lines = {
+      shop: ['Цех', `${boss} · вчера ${sd ? sd.good : '—'}`, heat(fat)],
+      dock: [`Док · ${D.dock.cap} в сутки`, D.dock.stock ? `у ворот цеха ${D.dock.stock}` : 'у ворот пусто', D.dock.stock >= 6 ? INK.attention : INK.calm],
+      home: ['Жильё'], pool: [`Биржа · ${district.free()}`], clinic: ['Медпункт', '', fat > 0.5 ? INK.attention : INK.text],
+    };
+    for (const [k, [a, b, c]] of Object.entries(lines)) dNodeLabels[k].paint((g, W, H) => {
+      g.fillStyle = 'rgba(8,18,24,0.72)'; g.fillRect(0, 0, W, H);
+      if (b) { text(g, a, W / 2, 44, fit(a, W, 40), INK.text, {align: 'center', weight: 600}); text(g, b, W / 2, 92, fit(b, W, 34), c, {align: 'center', weight: 600}); }
+      else text(g, a, W / 2, H * 0.72, fit(a, W, 36), c || INK.text, {align: 'center', weight: 600});
+    });
+    dLabels.chair.paint((g, W, H) => { g.fillStyle = 'rgba(8,18,24,0.72)'; g.fillRect(0, 0, W, H); text(g, 'Кресло цеха', W / 2, H * 0.7, 44, '#f2b33d', {align: 'center', weight: 600}); });
+    dLabels.cand.paint((g, W, H) => { g.fillStyle = 'rgba(8,18,24,0.72)'; g.fillRect(0, 0, W, H); text(g, 'У станков', W / 2, H * 0.7, 44, '#4fd6ff', {align: 'center', weight: 600}); });
+    dCrew.visible = D.dock.crew;
+    const ph = Math.max(0.004, Math.min(0.3, D.dock.stock * 0.008));
+    dPile.visible = D.dock.stock > 0; dPile.scale.y = ph / 0.02; dPile.position.y = ph / 2;
+  }
+  function layoutDistrict() {
+    const groups = {chair: [], cand: []};
+    for (const c of district.cand) groups[district.seat(c.id) === 'bench' ? 'cand' : 'chair'].push(c);
+    for (const [k, list] of Object.entries(groups)) list.forEach((c, i) => {
+      const m = dfigs.get(c.id), seat = district.seat(c.id), p = shop.s.people.find(q => q.id === c.id);
+      m.visible = scale === 'district' && p.state !== 'pool';
+      m.material.color.set(seat === 'chair' ? 0xf2b33d : 0x8fd3e0);
+      m.userData.mark.visible = seat === 'next';
+      if (held && held.id === c.id && held.kind === 'dfig') return;
+      const spread = Math.min(DSPAN[k] - 0.1, list.length * 0.16);
+      const ang = DSECTOR[k] - spread / 2 + (i + 0.5) * spread / list.length;
+      m.position.set(TB.x + Math.cos(ang) * 0.96, TB.top + 0.047, TB.z + Math.sin(ang) * 0.96);
+    });
+    crates.forEach((m, i) => { m.visible = i < D.dock.stock; });
+  }
+  function setScale(k) {
+    if (held) dropFigure(null);
+    scale = k;
+    const sh = k === 'shop';
+    holo.visible = ringShop.visible = sh;
+    dholo.visible = ringDistrict.visible = !sh;
+    for (const p of Object.values(sectorLabels)) p.mesh.visible = sh;
+    for (const p of [...Object.values(dLabels), ...Object.values(dNodeLabels)]) p.mesh.visible = !sh;
+    layoutFigures(); paintRing(); layoutDistrict(); paintDistrictTable();
+    say(sh ? 'Стол: цех, 1:25. Люди и смены.' : 'Стол: район. Узлы и те, кто их ведёт.');
   }
   function layoutFigures() {
     const groups = {A: [], B: [], C: [], rest: []};
@@ -481,7 +622,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         }
         m.material.color.set(p.state === 'coming' ? 0x5d8794 : p.isNew ? 0xd9822b : 0x8fd3e0).lerp(new THREE.Color(0xff5a4a), p.fatigue * 0.8);
         m.userData.mark.visible = !!(p.planShift || p.planOff);
-        if (held && held.id === p.id) return;
+        m.visible = scale === 'shop';
+        if (held && held.id === p.id && held.kind !== 'dfig') return;
         const rows = n > 7 ? 2 : 1, per = Math.ceil(n / rows), row = Math.floor(i / per), j = i % per;
         const spread = Math.min(SPAN[k] - 0.1, per * 0.1);
         const ang = a - spread / 2 + (j + 0.5) * spread / per;
@@ -491,78 +633,170 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     }
     for (const [id, m] of figs) if (!seen.has(id)) { scene.remove(m); figs.delete(id); }
   }
+  function paintShopView(g, W, H, zones) {
+    const s = shop.s;
+    // the goal and the week
+    text(g, s.goal.from.toUpperCase() + ' · ЦЕЛЬ', 30, 112, 19, INK.dim, {weight: 600});
+    text(g, `${s.goal.target} ${s.goal.what} к ${s.goal.byDay}-му дню`, 30, 148, 29, INK.text, {weight: 600});
+    const st = {open: 'цель открыта', done: 'цель выполнена', failed: 'цель не выполнена', none: 'цель цеху ещё не спущена'}[s.goal.state];
+    text(g, st, 30, 180, 21, s.goal.state === 'done' ? INK.ok : s.goal.state === 'failed' ? INK.danger : INK.attention);
+    const cx = 30, cy = 410, ch = 190, cw = 430, max = 44;
+    g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(cx, cy - ch, cw, ch);
+    const ty = cy - ch * s.goal.target / max;
+    g.strokeStyle = INK.route; if (g.setLineDash) g.setLineDash([8, 6]);
+    g.beginPath(); g.moveTo(cx, ty); g.lineTo(cx + cw, ty); g.stroke(); if (g.setLineDash) g.setLineDash([]);
+    text(g, `цель ${s.goal.target}`, cx + cw - 6, ty - 8, 17, INK.route, {align: 'right'});
+    const days = s.days.slice(-7), bw = cw / 8;
+    days.forEach((d, i) => {
+      const h = ch * d.good / max, bx = cx + 7 + i * bw;
+      g.fillStyle = d.good >= s.goal.target ? INK.ok : INK.calm; g.fillRect(bx, cy - h, bw - 14, h);
+      text(g, String(d.good), bx + (bw - 14) / 2, cy - h - 6, 17, INK.text, {align: 'center'});
+      text(g, 'д' + d.day, bx + (bw - 14) / 2, cy + 22, 16, INK.dim, {align: 'center'});
+    });
+    const today = s.today.made - s.today.scrap, hn = ch * today / max, ix = Math.min(7, days.length), tx = cx + 7 + ix * bw;
+    g.fillStyle = 'rgba(242,179,61,0.6)'; g.fillRect(tx, cy - hn, bw - 14, hn);
+    text(g, 'сейчас', tx + (bw - 14) / 2, cy + 22, 16, INK.attention, {align: 'center'});
+    text(g, 'В СИЛЕ', 30, 474, 19, INK.dim, {weight: 600});
+    let yy = 506;
+    text(g, '• ' + REGIME_NAME[s.regime], 30, yy, 21, INK.text); yy += 30;
+    for (const x of s.inForce.slice(-3)) { text(g, `• ${x.title}, с дня ${x.day}`, 30, yy, 19, INK.calm); yy += 28; }
+    text(g, 'ЖУРНАЛ', 30, 668, 19, INK.dim, {weight: 600});
+    yy = 698;
+    for (const l of s.log.slice(-5).reverse()) { yy = wrap(g, `д${dayOf(l.t)} ${clockOf(l.t)} ${l.text}`, 30, yy, 440, 22, 17, INK.text) + 2; if (yy > 850) break; }
+    // the stack of decisions
+    text(g, 'СТОПКА РЕШЕНИЙ', 500, 112, 19, INK.dim, {weight: 600});
+    const open = shop.openCards().slice().reverse();
+    if (!open.length) text(g, 'Решений нет: всё, что пришло, решено.', 500, 160, 23, INK.text);
+    else {
+      const end = drawCard(g, open[0], 500, 118, 500, zones, proj.hover, 'rows');
+      if (open.length > 1) {
+        text(g, 'ЕЩЁ В СТОПКЕ', 500, end + 30, 19, INK.dim, {weight: 600});
+        open.slice(1, 4).forEach((c, i) => text(g, `${c.title} · ${c.from}`, 500, end + 60 + i * 28, 20, INK.text));
+      }
+    }
+    // people
+    text(g, 'ЛЮДИ · СМЕНЫ · с завтрашних 06:00', 1030, 112, 19, INK.dim, {weight: 600});
+    text(g, 'усталость', 1300, 132, 15, INK.dim); text(g, 'недовольство', 1380, 132, 15, INK.dim);
+    const list = s.people.filter(p => p.state === 'staff' || p.state === 'coming');
+    const rh = Math.min(40, 720 / Math.max(1, list.length));
+    list.forEach((p, i) => {
+      const y = 142 + i * rh;
+      text(g, p.name, 1030, y + rh * 0.52, Math.min(19, rh * 0.48), p.isNew ? '#f0a35e' : INK.text, {weight: 600});
+      text(g, `${p.planOff ? 'отдых завтра' : p.planShift ? p.shift + ' → ' + p.planShift : 'смена ' + p.shift} · ${where(p)}`, 1030, y + rh * 0.92, Math.min(14, rh * 0.36), INK.dim);
+      text(g, starText(p), 1206, y + rh * 0.6, Math.min(15, rh * 0.38), p.known ? INK.attention : INK.dim);
+      bar(g, 1300, y + rh * 0.34, 70, rh * 0.3, p.fatigue, heat(p.fatigue));
+      bar(g, 1380, y + rh * 0.34, 70, rh * 0.3, p.mood, heat(p.mood));
+      ['A', 'B', 'C', 'О'].forEach((k, j) => {
+        const key = k === 'О' ? 'rest' : k, bx = 1462 + j * 27, by = y + rh * 0.12, bwid = 24, bhgt = rh * 0.74;
+        const cur = place(p) === key;
+        const hot = proj.hover && proj.hover.person === p.id && proj.hover.shift === key;
+        g.fillStyle = cur ? hex(key) : hot ? 'rgba(242,179,61,0.45)' : 'rgba(143,211,224,0.12)';
+        g.fillRect(bx, by, bwid, bhgt);
+        if (hot) { g.strokeStyle = INK.attention; g.lineWidth = 2; g.strokeRect(bx, by, bwid, bhgt); }
+        text(g, k, bx + bwid / 2, by + bhgt * 0.74, Math.min(15, rh * 0.4), cur ? '#0b1117' : INK.text, {align: 'center', weight: 600});
+        zones.push({x: bx, y: by, w: bwid, h: bhgt, person: p.id, shift: key, label: `${p.name}: ${key === 'rest' ? 'отдых' : 'смена ' + key} с завтрашних 06:00`});
+      });
+    });
+  }
+  function paintDistrictView(g, W, H, zones) {
+    const me = mayor(), S = shop.s;
+    text(g, D.goal.from.toUpperCase() + ' · ЦЕЛЬ', 30, 112, 19, INK.dim, {weight: 600});
+    text(g, `${D.goal.target} ${D.goal.what}`, 30, 148, 27, INK.text, {weight: 600});
+    const st = me ? {open: `к ${D.goal.byDay}-му дню · цель открыта`, done: 'цель выполнена', failed: 'цель не выполнена'}[D.goal.state] : 'цель района ведёт мэр';
+    text(g, st, 30, 180, 21, D.goal.state === 'done' ? INK.ok : D.goal.state === 'failed' ? INK.danger : INK.attention);
+    const cx = 30, cy = 410, ch = 190, cw = 430, max = 48;
+    g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(cx, cy - ch, cw, ch);
+    const line = (v, color, t) => {
+      const y = cy - ch * v / max;
+      g.strokeStyle = color; if (g.setLineDash) g.setLineDash([8, 6]);
+      g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + cw, y); g.stroke(); if (g.setLineDash) g.setLineDash([]);
+      text(g, t, cx + cw - 6, y - 8, 17, color, {align: 'right'});
+    };
+    line(D.goal.target, INK.route, `цель ${D.goal.target}`);
+    if (D.dock.cap !== D.goal.target) line(D.dock.cap, INK.attention, `док ${D.dock.cap}`);
+    const days = D.days.slice(-7), bw = cw / 8;
+    days.forEach((d, i) => {
+      const bx = cx + 7 + i * bw, half = (bw - 14) / 2;
+      g.fillStyle = 'rgba(143,211,224,0.4)'; g.fillRect(bx, cy - ch * d.made / max, half, ch * d.made / max);
+      g.fillStyle = d.shipped >= D.goal.target ? INK.ok : INK.calm; g.fillRect(bx + half, cy - ch * d.shipped / max, half, ch * d.shipped / max);
+      text(g, String(d.shipped), bx + half * 1.5, cy - ch * d.shipped / max - 6, 17, INK.text, {align: 'center'});
+      text(g, 'д' + d.day, bx + half, cy + 22, 16, INK.dim, {align: 'center'});
+    });
+    text(g, 'бледное — дал цех · яркое — вывез док', cx, cy + 46, 16, INK.dim);
+    text(g, 'В СИЛЕ', 30, 494, 19, INK.dim, {weight: 600});
+    let yy = 524;
+    text(g, `• док вывозит ${D.dock.cap} в сутки${D.dock.crewAt != null ? ', вторая бригада выйдет в день ' + dayOf(D.dock.crewAt) : ''}`, 30, yy, 19, INK.text); yy += 28;
+    for (const x of D.inForce.slice(-3)) { text(g, `• ${x.title}, с дня ${x.day}`, 30, yy, 19, INK.calm); yy += 28; }
+    text(g, 'ЖУРНАЛ РАЙОНА', 30, 668, 19, INK.dim, {weight: 600});
+    yy = 698;
+    for (const l of D.log.slice(-5).reverse()) { yy = wrap(g, `д${dayOf(l.t)} ${clockOf(l.t)} ${l.text}`, 30, yy, 440, 22, 17, INK.text) + 2; if (yy > 850) break; }
+    // the mayor's stack
+    text(g, 'СТОПКА РЕШЕНИЙ МЭРА', 500, 112, 19, INK.dim, {weight: 600});
+    const open = district.openCards().slice().reverse();
+    if (!me) wrap(g, 'Стопку района ведёт мэр. К вам его решения приходят карточками на ваш пюпитр.', 500, 160, 480, 32, 23, INK.text);
+    else if (!open.length) text(g, 'Решений нет: всё, что пришло, решено.', 500, 160, 23, INK.text);
+    else {
+      const end = drawCard(g, open[0], 500, 118, 500, zones, proj.hover, 'rows');
+      if (open.length > 1) {
+        text(g, 'ЕЩЁ В СТОПКЕ', 500, end + 30, 19, INK.dim, {weight: 600});
+        open.slice(1, 4).forEach((c, i) => text(g, `${c.title} · ${c.from}`, 500, end + 60 + i * 28, 20, INK.text));
+      }
+    }
+    // the nodes of the district and the people who run them
+    text(g, 'УЗЛЫ РАЙОНА', 1030, 112, 19, INK.dim, {weight: 600});
+    const sd = S.days.at(-1), dd = D.days.at(-1), staff = shop.staff(), coming = S.people.filter(p => p.state === 'coming').length;
+    const fat = district.avg('fatigue'), mood = district.avg('mood');
+    // a node: its name, one or two lines under it, a rule below; returns where the next one starts
+    const node = (y, name, a, b, color = INK.dim, extra = 0) => {
+      text(g, name, 1030, y + 24, 23, INK.text, {weight: 600});
+      text(g, a, 1030, y + 50, 17, INK.dim);
+      if (b) text(g, b, 1030, y + 74, 17, color);
+      const end = y + (b ? 88 : 64) + extra;
+      g.fillStyle = INK.line; g.fillRect(1030, end, 540, 1);
+      return end;
+    };
+    let ny = node(132, 'Сборочный цех', `начальник: ${D.chair ? S.people.find(p => p.id === D.chair).name : me ? 'кресло пусто' : 'вы'} · вчера ${sd ? sd.good : '—'}`,
+      `людей ${staff.length}${coming ? ', в пути ' + coming : ''}${S.quits ? ', уволились ' + S.quits : ''} · ${REGIME_NAME[S.regime]}`, INK.dim, 26);
+    text(g, 'усталость', 1030, ny - 12, 15, INK.dim); bar(g, 1110, ny - 23, 150, 12, fat, heat(fat));
+    text(g, 'недовольство', 1290, ny - 12, 15, INK.dim); bar(g, 1396, ny - 23, 150, 12, mood, heat(mood));
+    ny = node(ny, 'Док', `вывозит ${D.dock.cap} в сутки · вчера ${dd ? dd.shipped : '—'} · вторая бригада: ${D.dock.crew ? 'работает' : D.dock.crewAt != null ? 'выйдет в день ' + dayOf(D.dock.crewAt) : 'нет'}`,
+      D.dock.stock ? `у ворот цеха лежит ${D.dock.stock}` : 'у ворот цеха пусто', D.dock.stock >= 6 ? INK.attention : INK.dim);
+    ny = node(ny, 'Биржа труда', `свободно ${district.free()} человек`, '');
+    node(ny, 'Медпункт', fat > 0.5 ? 'идут из сборочного цеха' : 'жалоб нет', '');
+    text(g, 'КРЕСЛО ЦЕХА · кто может его занять', 1030, 516, 19, INK.dim, {weight: 600});
+    district.cand.forEach((c, i) => {
+      const p = S.people.find(q => q.id === c.id), seat = district.seat(c.id), y = 536 + i * 76;
+      const gone = p.state === 'pool';
+      text(g, c.name, 1030, y + 28, 22, seat === 'chair' ? INK.attention : gone ? INK.dim : INK.text, {weight: 600});
+      text(g, gone ? 'уволился' : seat === 'bench' ? `${where(p)} · смена ${p.shift} · ${starText(p)}` : seatName[seat], 1030, y + 54, 16, INK.dim);
+      if (seat !== 'bench' || gone) return;
+      const bx = 1410, by = y + 8, bwid = 160, bh = 46, hot = proj.hover && proj.hover.appoint === c.id;
+      g.fillStyle = hot ? 'rgba(242,179,61,0.3)' : 'rgba(143,211,224,0.1)'; g.fillRect(bx, by, bwid, bh);
+      g.strokeStyle = hot ? INK.attention : INK.line; g.lineWidth = 2; g.strokeRect(bx, by, bwid, bh);
+      text(g, 'Назначить', bx + bwid / 2, by + 31, 21, hot ? INK.attention : INK.calm, {align: 'center', weight: 600});
+      zones.push({x: bx, y: by, w: bwid, h: bh, appoint: c.id, label: `${c.name}: назначить начальником цеха`});
+    });
+  }
   function paintProjection() {
     proj.zones = [];
-    const s = shop.s;
     sv.paint((g, W, H) => {
       g.fillStyle = 'rgba(6,14,20,0.74)'; g.fillRect(0, 0, W, H);
       g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12);
+      const view = proj.view, mine = view === (mayor() ? 'district' : 'shop');
       text(g, 'СТРАТЕГИЧЕСКИЙ ВИД', 30, 52, 32, INK.calm, {weight: 700});
-      text(g, 'проекция визора · сборочный цех · средний уровень', 430, 52, 21, INK.dim);
-      text(g, `День ${shop.day()} · ${shop.clock()} · ×${speed} · фонд ${s.fund} кр`, W - 30, 52, 25, s.fund < 0 ? INK.danger : INK.text, {align: 'right'});
+      [['shop', 'ЦЕХ'], ['district', 'РАЙОН']].forEach(([k, t], i) => {
+        const bx = 430 + i * 122, by = 24, bw = 112, bh = 38, cur = view === k, hot = proj.hover && proj.hover.tab === k;
+        g.fillStyle = cur ? 'rgba(79,214,255,0.28)' : hot ? 'rgba(242,179,61,0.3)' : 'rgba(143,211,224,0.08)'; g.fillRect(bx, by, bw, bh);
+        g.strokeStyle = hot ? INK.attention : INK.line; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
+        text(g, t, bx + bw / 2, by + 27, 21, cur ? INK.text : INK.calm, {align: 'center', weight: 600});
+        proj.zones.push({x: bx, y: by, w: bw, h: bh, tab: k, label: 'вид: ' + t.toLowerCase()});
+      });
+      text(g, mine ? 'ваша должность' : 'не ваша: только смотреть', 690, 52, 20, mine ? INK.dim : INK.attention);
+      const cash = view === 'district' ? D.budget : shop.s.fund;
+      text(g, `День ${shop.day()} · ${shop.clock()} · ×${speed} · ${view === 'district' ? 'бюджет района' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
       g.fillStyle = INK.line; g.fillRect(24, 72, W - 48, 2);
-      // the goal and the week
-      text(g, s.goal.from.toUpperCase() + ' · ЦЕЛЬ', 30, 112, 19, INK.dim, {weight: 600});
-      text(g, `${s.goal.target} ${s.goal.what} к ${s.goal.byDay}-му дню`, 30, 148, 29, INK.text, {weight: 600});
-      const st = {open: 'цель открыта', done: 'цель выполнена', failed: 'цель не выполнена'}[s.goal.state];
-      text(g, st, 30, 180, 21, s.goal.state === 'done' ? INK.ok : s.goal.state === 'failed' ? INK.danger : INK.attention);
-      const cx = 30, cy = 410, ch = 190, cw = 430, max = 44;
-      g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(cx, cy - ch, cw, ch);
-      const ty = cy - ch * s.goal.target / max;
-      g.strokeStyle = INK.route; if (g.setLineDash) g.setLineDash([8, 6]);
-      g.beginPath(); g.moveTo(cx, ty); g.lineTo(cx + cw, ty); g.stroke(); if (g.setLineDash) g.setLineDash([]);
-      text(g, `цель ${s.goal.target}`, cx + cw - 6, ty - 8, 17, INK.route, {align: 'right'});
-      const days = s.days.slice(-7), bw = cw / 8;
-      days.forEach((d, i) => {
-        const h = ch * d.good / max, bx = cx + 7 + i * bw;
-        g.fillStyle = d.good >= s.goal.target ? INK.ok : INK.calm; g.fillRect(bx, cy - h, bw - 14, h);
-        text(g, String(d.good), bx + (bw - 14) / 2, cy - h - 6, 17, INK.text, {align: 'center'});
-        text(g, 'д' + d.day, bx + (bw - 14) / 2, cy + 22, 16, INK.dim, {align: 'center'});
-      });
-      const today = s.today.made - s.today.scrap, hn = ch * today / max, ix = Math.min(7, days.length), tx = cx + 7 + ix * bw;
-      g.fillStyle = 'rgba(242,179,61,0.6)'; g.fillRect(tx, cy - hn, bw - 14, hn);
-      text(g, 'сейчас', tx + (bw - 14) / 2, cy + 22, 16, INK.attention, {align: 'center'});
-      text(g, 'В СИЛЕ', 30, 474, 19, INK.dim, {weight: 600});
-      let yy = 506;
-      text(g, '• ' + REGIME_NAME[s.regime], 30, yy, 21, INK.text); yy += 30;
-      for (const x of s.inForce.slice(-3)) { text(g, `• ${x.title}, с дня ${x.day}`, 30, yy, 19, INK.calm); yy += 28; }
-      text(g, 'ЖУРНАЛ', 30, 668, 19, INK.dim, {weight: 600});
-      yy = 698;
-      for (const l of s.log.slice(-5).reverse()) { yy = wrap(g, `д${dayOf(l.t)} ${clockOf(l.t)} ${l.text}`, 30, yy, 440, 22, 17, INK.text) + 2; if (yy > 850) break; }
-      // the stack of decisions
-      text(g, 'СТОПКА РЕШЕНИЙ', 500, 112, 19, INK.dim, {weight: 600});
-      const open = shop.openCards().slice().reverse();
-      if (!open.length) text(g, 'Решений нет: всё, что пришло, решено.', 500, 160, 23, INK.text);
-      else {
-        const end = drawCard(g, open[0], 500, 118, 500, proj.zones, proj.hover, 'rows');
-        if (open.length > 1) {
-          text(g, 'ЕЩЁ В СТОПКЕ', 500, end + 30, 19, INK.dim, {weight: 600});
-          open.slice(1, 4).forEach((c, i) => text(g, `${c.title} · ${c.from}`, 500, end + 60 + i * 28, 20, INK.text));
-        }
-      }
-      // people
-      text(g, 'ЛЮДИ · СМЕНЫ · с завтрашних 06:00', 1030, 112, 19, INK.dim, {weight: 600});
-      text(g, 'усталость', 1300, 132, 15, INK.dim); text(g, 'недовольство', 1380, 132, 15, INK.dim);
-      const list = s.people.filter(p => p.state === 'staff' || p.state === 'coming');
-      const rh = Math.min(40, 720 / Math.max(1, list.length));
-      list.forEach((p, i) => {
-        const y = 142 + i * rh;
-        text(g, p.name, 1030, y + rh * 0.52, Math.min(19, rh * 0.48), p.isNew ? '#f0a35e' : INK.text, {weight: 600});
-        text(g, `${p.planOff ? 'отдых завтра' : p.planShift ? p.shift + ' → ' + p.planShift : 'смена ' + p.shift} · ${where(p)}`, 1030, y + rh * 0.92, Math.min(14, rh * 0.36), INK.dim);
-        text(g, starText(p), 1206, y + rh * 0.6, Math.min(15, rh * 0.38), p.known ? INK.attention : INK.dim);
-        bar(g, 1300, y + rh * 0.34, 70, rh * 0.3, p.fatigue, heat(p.fatigue));
-        bar(g, 1380, y + rh * 0.34, 70, rh * 0.3, p.mood, heat(p.mood));
-        ['A', 'B', 'C', 'О'].forEach((k, j) => {
-          const key = k === 'О' ? 'rest' : k, bx = 1462 + j * 27, by = y + rh * 0.12, bwid = 24, bhgt = rh * 0.74;
-          const cur = place(p) === key;
-          const hot = proj.hover && proj.hover.person === p.id && proj.hover.shift === key;
-          g.fillStyle = cur ? hex(key) : hot ? 'rgba(242,179,61,0.45)' : 'rgba(143,211,224,0.12)';
-          g.fillRect(bx, by, bwid, bhgt);
-          if (hot) { g.strokeStyle = INK.attention; g.lineWidth = 2; g.strokeRect(bx, by, bwid, bhgt); }
-          text(g, k, bx + bwid / 2, by + bhgt * 0.74, Math.min(15, rh * 0.4), cur ? '#0b1117' : INK.text, {align: 'center', weight: 600});
-          proj.zones.push({x: bx, y: by, w: bwid, h: bhgt, person: p.id, shift: key, label: `${p.name}: ${key === 'rest' ? 'отдых' : 'смена ' + key} с завтрашних 06:00`});
-        });
-      });
+      const zones = mine ? proj.zones : [];
+      if (view === 'district') paintDistrictView(g, W, H, zones); else paintShopView(g, W, H, zones);
       if (tNow < noteUntil) text(g, noteText, W / 2, H - 20, 22, INK.attention, {align: 'center', weight: 600});
       else text(g, 'Глаза — мышь · E или клик — выбрать · V — свернуть · шаг или человек рядом сворачивают проекцию · тело остаётся в мире, время идёт', W / 2, H - 20, 18, INK.dim, {align: 'center'});
       // the point of the eyes
@@ -576,8 +810,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const s = shop.s, d = s.days.at(-1);
     lens.paint((g, W, H) => {
       g.fillStyle = 'rgba(8,18,24,0.55)'; g.fillRect(0, 0, W, H);
-      text(g, `ВИЗОР · день ${shop.day()} · ${shop.clock()} · ×${speed}`, 18, H * 0.7, 36, INK.calm, {weight: 600});
-      text(g, `цель ${s.goal.target} к дню ${s.goal.byDay} · вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`, W - 18, H * 0.7, 34, INK.text, {align: 'right'});
+      text(g, `ВИЗОР · ${mayor() ? 'мэр · ' : ''}день ${shop.day()} · ${shop.clock()} · ×${speed}`, 18, H * 0.7, 36, INK.calm, {weight: 600});
+      const dd = D.days.at(-1);
+      const right = mayor() ? `флоту ${D.goal.target} к дню ${D.goal.byDay} · вчера вывезено ${dd ? dd.shipped : '—'} · у ворот ${D.dock.stock}`
+        : s.goal.state === 'none' ? `вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`
+        : `цель ${s.goal.target} к дню ${s.goal.byDay} · вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`;
+      text(g, right, W - 18, H * 0.7, 34, INK.text, {align: 'right'});
     });
     const t = tNow < noteUntil ? noteText : '';
     lens.mesh.visible = !proj.on;
@@ -604,13 +842,14 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (t < 0 || t > REACH + 0.6) return null;
     return o.clone().addScaledVector(d, t);
   }
-  function sectorAt(x, z) {
+  function sectorAt(x, z, sectors = SECTOR, span = SPAN) {
     const dx = x - TB.x, dz = z - TB.z, r = Math.hypot(dx, dz);
     if (r < 0.7 || r > 1.2) return null;
     const a = Math.atan2(dz, dx);
-    for (const [k, c] of Object.entries(SECTOR)) if (Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) <= SPAN[k] / 2 + 0.05) return k;
+    for (const [k, c] of Object.entries(sectors)) if (Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) <= span[k] / 2 + 0.05) return k;
     return null;
   }
+  const heldSector = () => held.kind === 'dfig' ? sectorAt(held.m.position.x, held.m.position.z, DSECTOR, DSPAN) : sectorAt(held.m.position.x, held.m.position.z);
   function gaze() {
     gazeHit = null;
     let hover = null;
@@ -628,12 +867,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         const dx = p.x - TB.x, dz = p.z - TB.z, r = Math.hypot(dx, dz) || 1, k = Math.min(1, 1.12 / r);
         held.m.position.set(TB.x + dx * k, TB.top + 0.09, TB.z + dz * k);
       }
-      const sec = sectorAt(held.m.position.x, held.m.position.z);
-      paintLabel(sec ? `E — поставить: ${sec === 'rest' ? 'отдых' : 'смена ' + sec}, с завтрашних 06:00` : 'E — вернуть фигурку на место');
+      const sec = heldSector();
+      if (held.kind === 'dfig') paintLabel(sec === 'chair' ? 'E — назначить начальником цеха: примет дела через час' : 'E — вернуть фигурку на место');
+      else paintLabel(sec ? `E — поставить: ${sec === 'rest' ? 'отдых' : 'смена ' + sec}, с завтрашних 06:00` : 'E — вернуть фигурку на место');
       return;
     }
     ray.setFromCamera(center, camera);
-    const targets = [cardPanel.mesh, ...figs.values(), ...[...people.values()].map(f => f.g), ...blockers];
+    const targets = [cardPanel.mesh, knob, ...(scale === 'shop' ? figs : dfigs).values(), ...crates.filter(m => m.visible), ...[...people.values()].map(f => f.g), ...blockers];
     const hit = ray.intersectObjects(targets, true)[0];
     const near = hit && hit.distance <= REACH;
     if (hit && hit.object === cardPanel.mesh && hit.uv) {
@@ -641,40 +881,55 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       const z = cardZones.find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
       if (z && near) { hover = z; gazeHit = {kind: 'option', z}; paintLabel(`E — выбрать: ${z.label}`); }
       else paintLabel(near ? 'Стопка решений' : 'Стопка решений — подойдите ближе');
+    } else if (hit && hit.object === knob) {
+      gazeHit = near ? {kind: 'knob'} : null;
+      paintLabel(`Рычаг масштаба стола${near ? ': E — ' + (scale === 'shop' ? 'район' : 'цех, 1:25') : ' — подойдите ближе'}`);
+    } else if (hit && hit.object.userData && hit.object.userData.kind === 'pile') {
+      paintLabel(`У ворот лежит ${D.dock.stock}: док вывозит ${D.dock.cap} в сутки`);
     } else if (hit && hit.object.userData && hit.object.userData.id) {
       const u = hit.object.userData, p = shop.s.people.find(q => q.id === u.id);
       if (u.kind === 'fig') {
-        gazeHit = near ? {kind: 'fig', id: p.id, m: hit.object} : null;
-        paintLabel(`${p.name} · смена ${p.shift}${p.planShift ? ' → ' + p.planShift : ''} · ${where(p)}${near ? ' · E — взять фигурку' : ''}`);
+        const can = near && !mayor();
+        gazeHit = can ? {kind: 'fig', id: p.id, m: hit.object} : null;
+        paintLabel(`${p.name} · смена ${p.shift}${p.planShift ? ' → ' + p.planShift : ''} · ${where(p)}${mayor() ? ' · смены ставит начальник цеха' : near ? ' · E — взять фигурку' : ''}`);
+      } else if (u.kind === 'dfig') {
+        const seat = district.seat(p.id), can = near && mayor() && seat === 'bench';
+        gazeHit = can ? {kind: 'dfig', id: p.id, m: hit.object} : null;
+        paintLabel(`${p.name} · ${seatName[seat]}${!mayor() ? ' · назначает мэр района' : can ? ' · E — взять фигурку' : ''}`);
       } else paintLabel(`${p.name} · ${where(p)} · усталость ${pct(p.fatigue)} · недовольство ${pct(p.mood)} · ${starText(p)}`);
     } else paintLabel('');
     if ((hover && hover.label) !== (cardHover && cardHover.label)) { cardHover = hover; dirty.card = true; }
   }
   function dropFigure(sec) {
     const h = held; held = null;
-    if (h && sec) {
+    if (h && h.kind === 'dfig') { if (sec === 'chair') district.appoint(h.id); }
+    else if (h && sec) {
       shop.plan(h.id, sec);
       const p = shop.s.people.find(q => q.id === h.id);
       say(`${p.name}: ${sec === 'rest' ? 'выходной' : 'смена ' + sec} с завтрашних 06:00.`);
     }
-    layoutFigures(); paintRing(); dirty.proj = true;
+    layoutFigures(); paintRing(); layoutDistrict(); dirty.proj = dirty.card = true;
   }
   function decide(card, key, label) {
-    if (shop.decide(card, key)) say(`Решение: ${label}.`);
+    if (stack().decide(card, key)) say(`Решение: ${label}.`);
+    layoutDistrict();
     dirty.card = dirty.proj = true;
   }
   function use() {
     if (proj.on) {
       const z = proj.hover;
       if (!z) return;
-      if (z.card) decide(z.card, z.key, z.label);
+      if (z.tab) { proj.view = z.tab; proj.hover = null; dirty.proj = true; }
+      else if (z.appoint) { district.appoint(z.appoint); layoutDistrict(); dirty.proj = dirty.card = true; }
+      else if (z.card) decide(z.card, z.key, z.label);
       else if (z.person) { shop.plan(z.person, z.shift); say(z.label + '.'); layoutFigures(); paintRing(); dirty.proj = true; }
       return;
     }
-    if (held) { dropFigure(sectorAt(held.m.position.x, held.m.position.z)); return; }
+    if (held) { dropFigure(heldSector()); return; }
     if (!gazeHit) return;
     if (gazeHit.kind === 'option') decide(gazeHit.z.card, gazeHit.z.key, gazeHit.z.label);
-    else if (gazeHit.kind === 'fig') held = {id: gazeHit.id, m: gazeHit.m};
+    else if (gazeHit.kind === 'knob') setScale(scale === 'shop' ? 'district' : 'shop');
+    else if (gazeHit.kind === 'fig' || gazeHit.kind === 'dfig') held = {id: gazeHit.id, m: gazeHit.m, kind: gazeHit.kind};
   }
 
   // ---------- the floor follows the model ----------
@@ -684,9 +939,16 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       const B = BENCH[e.bench]; if (!B) return;
       const m = B.tray[B.count % 10];
       m.material = e.scrap ? M.scrap : M.module; m.visible = true; B.count++;
-    } else if (e.type === 'card') { const c = shop.s.cards.find(x => x.id === e.id); if (c && c.id !== 'goal') say(`Новая карточка в стопке: ${c.title}.`, 8); dirty.card = dirty.proj = true; }
-    else if (e.type === 'log') say(e.text, 7);
+    } else if (e.type === 'card') { const c = shop.s.cards.find(x => x.id === e.id); if (c && c.id !== 'goal' && !mayor()) say(`Новая карточка в стопке: ${c.title}.`, 8); dirty.card = dirty.proj = true; }
+    else if (e.type === 'log') { if (!mayor()) say(e.text, 7); }
     else if (e.type === 'decided' || e.type === 'plan') dirty.card = dirty.proj = true;
+  }
+  // what reaches the mayor: the cards and the journal of the district, not the talk of the shop
+  function handleDistrict(e) {
+    if (e.type === 'card') { const c = D.cards.find(x => x.id === e.id); if (c && c.kind !== 'gov' && c.kind !== 'chair') say(`Новая карточка в стопке: ${c.title}.`, 8); }
+    else if (e.type === 'log') say(e.text, 7);
+    dirty.card = dirty.proj = true;
+    layoutDistrict();
   }
   let firstFloor = true;
   function updatePeople(dt) {
@@ -694,18 +956,21 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     let waitN = 0;
     for (const p of shop.s.people) {
       let f = people.get(p.id);
-      const want = p.state === 'staff' && p.duty ? (p.bench >= 0 ? 'bench' : 'wait') : 'none';
+      const want = p.state === 'manager' ? 'office' : p.state === 'staff' && p.duty ? (p.bench >= 0 ? 'bench' : 'wait') : 'none';
       if (!f && want === 'none') continue;
       if (!f) { f = figure(p); people.set(p.id, f); f.g.position.copy(GATE_IN).add(lane(p.id)).setZ(GATE_IN.z + (p.id % 4) * 0.8); }
       if (p.isNew && !f.isNew) { f.isNew = true; f.base.set(0xd9822b); }
-      const target = want === 'bench' ? 'b' + p.bench : want === 'wait' ? 'w' : 'out';
+      const target = want === 'office' ? 'o' : want === 'bench' ? 'b' + p.bench : want === 'wait' ? 'w' : 'out';
       if (target !== f.target) {
         f.target = target;
         const o = lane(p.id);
+        if (f.state === 'office') { f.state = 'none'; f.g.position.copy(GATE_IN); }   // back from the office: in through the gate
+        if (want === 'office') { f.path = []; f.g.position.set(MGR.x, 0, MGR.z); f.g.rotation.y = Math.atan2(TB.x - MGR.x, TB.z - MGR.z); f.state = want; }
+        else
         if (want === 'bench') f.path = f.state === 'none' ? pathTo(p.bench, p.id) : [new THREE.Vector3(f.g.position.x, 0, 4).add(o), ...pathTo(p.bench, p.id).slice(2)];
         else if (want === 'wait') f.path = [GATE.clone().add(o), new THREE.Vector3(-13.6, 0, 4).add(o), waitSpot(waitN)];
         else f.path = [new THREE.Vector3(f.g.position.x, 0, 4).add(o), new THREE.Vector3(0, 0, 4).add(o), GATE.clone().add(o), GATE_IN.clone().add(o)];
-        if ((firstFloor || speed >= 5) && want !== 'none') { f.g.position.copy(f.path.at(-1)); f.path = []; }
+        if ((firstFloor || speed >= 5) && want !== 'none' && want !== 'office') { f.g.position.copy(f.path.at(-1)); f.path = []; }
         if (speed >= 5 && want === 'none') f.path = [GATE_IN.clone()], f.g.position.copy(GATE_IN);
         f.state = want;
       }
@@ -732,15 +997,15 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       f.head.rotation.x = 0.55 * fat;
       f.phase += dt * (moving ? 7 : 5.5 * (1 - 0.6 * fat * fat)) * pace;
       f.arms.forEach((a, i) => { a.rotation.x = work ? -(0.95 + (0.32 - 0.18 * fat) * Math.sin(f.phase + i * 1.7)) : moving ? 0.35 * Math.sin(f.phase + i * Math.PI) : -0.05 - 0.15 * fat; });
-      f.g.position.y = moving ? Math.abs(Math.sin(f.phase)) * 0.03 : 0;
-      f.tint.color.copy(f.base).lerp(new THREE.Color(0x6a6a6a), fat * 0.6);
+      f.g.position.y = want === 'office' ? OF.y : moving ? Math.abs(Math.sin(f.phase)) * 0.03 : 0;
+      if (want === 'office') f.tint.color.set(0x2f7f86); else f.tint.color.copy(f.base).lerp(new THREE.Color(0x6a6a6a), fat * 0.6);
       drawFace(f, p);
       // the body's own signal: a person close by folds the projection
       if (proj.on && Math.abs(P.pos.y - f.g.position.y) < 1 && Math.hypot(P.pos.x - f.g.position.x, P.pos.z - f.g.position.z) < 1.1) closeProjection(`Сигнал тела: рядом ${p.name} — проекция свёрнута.`);
       // the hologram mirrors the floor
       let dot = holoDots.get(p.id);
       if (!dot) { dot = new THREE.Mesh(holoFig, new THREE.MeshBasicMaterial({color: 0x8fd3e0})); holo.add(dot); holoDots.set(p.id, dot); }
-      dot.position.set(f.g.position.x * HS, 0.036, f.g.position.z * HS);
+      dot.position.set(f.g.position.x * HS, 0.036 + f.g.position.y * HS, f.g.position.z * HS);
       dot.material.color.set(p.isNew ? 0xd9822b : 0x8fd3e0).lerp(new THREE.Color(0xff5a4a), fat);
     }
     firstFloor = false;
@@ -775,15 +1040,20 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   function frame(now) {
     tNow = now;
     const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
-    shop.advance(dt * speed / HOUR_S);
+    district.advance(dt * speed / HOUR_S);
     for (const e of shop.drain()) handle(e);
+    for (const e of district.drain()) handleDistrict(e);
     moveBody(dt);
     updatePeople(dt);
-    for (const p of Object.values(sectorLabels)) p.mesh.quaternion.copy(camera.quaternion);
+    for (const p of [...Object.values(sectorLabels), ...Object.values(dLabels), ...Object.values(dNodeLabels)]) p.mesh.quaternion.copy(camera.quaternion);
+    if (scale === 'district') dCarts.forEach((m, i) => {   // modules on the road from the shop to the dock
+      const k = (now / 2600 + i / 3) % 1;
+      m.position.set(NODE.shop[0] + 0.1 + (NODE.dock[0] - 0.08 - NODE.shop[0] - 0.1) * k, 0.012, NODE.shop[1] + (NODE.dock[1] - NODE.shop[1]) * k);
+    });
     gaze();
     if (dirty.card || now - tCard > 1000) { paintCard(); dirty.card = false; tCard = now; }
     if (now - tBoard > 500) { paintBoard(); paintVisor(); tBoard = now; }
-    if (now - tRing > 700) { layoutFigures(); paintRing(); tRing = now; }
+    if (now - tRing > 700) { layoutFigures(); paintRing(); layoutDistrict(); if (scale === 'district') paintDistrictTable(); tRing = now; }
     proj.k += ((proj.on ? 1 : 0) - proj.k) * (dt ? Math.min(1, dt * 10) : 1);
     veil.material.opacity = 0.6 * proj.k;
     veil.visible = sv.mesh.visible = proj.k > 0.02;
@@ -792,12 +1062,22 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     renderer.render(scene, camera);
   }
 
+  // Bench only: which chair you hold. Who gets it in the game (a grade or a post) is not decided.
+  function setPost(post) {
+    if (!district.setPost(post)) return false;
+    setScale('district');
+    dirty.card = dirty.proj = true;
+    return true;
+  }
+
   resize();
   moveBody(0);
   ui.cross(true);
-  layoutFigures(); paintRing(); paintCard(); paintBoard(); paintVisor();
-  const api = {shop, P, camera, proj, figs, people, BENCH, TB, LEC, START, OF, keys, cardPanel, cardZones: () => cardZones,
-    key, look, use, openProjection, closeProjection, say,
+  layoutFigures(); paintRing(); layoutDistrict(); paintCard(); paintBoard(); paintVisor();
+  if (mayor()) setScale('district');
+  const api = {shop, district, P, camera, proj, figs, dfigs, people, crates, knob, BENCH, TB, LEC, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+    key, look, use, openProjection, closeProjection, say, setPost, setScale, frame,
+    get scale() { return scale; },
     get speed() { return speed; }, set speed(x) { speed = x; },
     get held() { return held; }, get gazeHit() { return gazeHit; }, get label() { return labelText; },
     sectorAt, place, zones: () => proj.zones,

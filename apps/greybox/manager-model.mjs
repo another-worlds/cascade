@@ -8,6 +8,9 @@
 // approved, this model moves into cascade-core and the page keeps drawing. People are conserved: a
 // hire comes from the district's labour pool and a person who leaves goes back to it (ADR 0004).
 //
+// The goal comes from the post above, the district mayor (`district-model.mjs`). A person the mayor puts in the
+// manager's chair leaves the bench (state 'manager'): the shop loses a pair of hands.
+//
 // Time: hours since 00:00 of day 1; the day turns at 06:00. Rates are per game hour.
 
 export const RATE = 0.25;      // modules an hour from a rested worker of skill 1
@@ -54,8 +57,8 @@ export function createShop(seed = 7) {
   const s = {
     t: 6, regime: '3x8', fund: 9000, seed,
     people: [], cards: [], inForce: [], log: [], days: [], today: {made: 0, scrap: 0, overtimeH: 0},
-    goal: {from: 'Совет станции', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open'},
-    events: [], shown: {},
+    goal: {from: 'Мэр района', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open'},
+    events: [], shown: {}, quits: 0,
   };
   VETERANS.forEach((name, i) => {
     const skill = 0.85 + r() * 0.35;
@@ -85,8 +88,8 @@ export function createShop(seed = 7) {
     s.shown[c.kind || c.id] = dayOf(s.t);
     s.events.push({type: 'card', id: c.id});
   }
-  const GOAL = () => ({id: 'goal', kind: 'goal', from: 'Совет станции', title: 'Поднять выпуск',
-    text: 'Выпуск модулей: 24 → 36 в сутки к 7-му дню. Как добиться — решает цех.',
+  const GOAL = () => ({id: 'goal', kind: 'goal', from: s.goal.from, title: 'Поднять выпуск',
+    text: `Выпуск модулей: ${s.goal.now} → ${s.goal.target} в сутки к ${s.goal.byDay}-му дню. Как добиться — решает цех.`,
     options: [
       {key: 'overtime', label: 'Переработки', pros: 'Сразу: две смены по 12 часов', cons: 'Копятся усталость и недовольство, растёт брак'},
       {key: 'hire', label: 'Новый найм', pros: 'Третья смена, 6 человек, надолго', cons: `${6 * HIRE_FEE} кр сразу, придут через 1–3 дня, сила новичков неизвестна`},
@@ -169,11 +172,11 @@ export function createShop(seed = 7) {
     for (const p of staff()) {
       p.off = p.planOff; p.planOff = false;
       if (p.planShift) { p.shift = p.planShift; p.planShift = null; }
-      if (p.mood > 0.85 && r() < 0.35) { p.state = 'pool'; p.duty = false; p.bench = -1; say(`${p.name} уволился: «Хватит».`); s.events.push({type: 'quit', id: p.id}); }
+      if (p.mood > 0.85 && r() < 0.35) { p.state = 'pool'; p.duty = false; p.bench = -1; s.quits++; say(`${p.name} уволился: «Хватит».`); s.events.push({type: 'quit', id: p.id}); }
     }
     if (s.goal.state === 'open' && d >= s.goal.byDay) {
       s.goal.state = good >= s.goal.target ? 'done' : 'failed';
-      say(s.goal.state === 'done' ? `Цель совета выполнена: ${good} из ${s.goal.target}.` : `Цель совета не выполнена: ${good} из ${s.goal.target}.`);
+      say(s.goal.state === 'done' ? `Цель выполнена: ${good} из ${s.goal.target}.` : `Цель не выполнена: ${good} из ${s.goal.target}.`);
       s.events.push({type: 'goal', state: s.goal.state});
     }
     const avg = (k) => { const a = staff(); return a.length ? a.reduce((x, p) => x + p[k], 0) / a.length : 0; };
@@ -263,11 +266,45 @@ export function createShop(seed = 7) {
     }
   }
 
+  // ---------- orders from the post above (the district mayor) ----------
+  // the goal is taken back before anyone decided it, or sent anew
+  function withdrawGoal() {
+    const c = s.cards.find(x => x.id === 'goal' && x.state === 'open');
+    if (c) c.state = 'withdrawn';
+    s.goal.state = 'none';
+    s.events.push({type: 'decided', id: 'goal', key: null});
+  }
+  function setGoal(g) {
+    Object.assign(s.goal, g, {state: 'open'});
+    s.cards = s.cards.filter(x => x.id !== 'goal');
+    card(GOAL());
+  }
+  function setRegime(regime, title) {
+    if (s.regime === regime) return false;
+    s.regime = regime;
+    s.inForce.push({title, day: dayOf(s.t)});
+    say(title + '.');
+    return true;
+  }
+  // the manager's chair: the person leaves the bench for the office, or comes back to it
+  function toOffice(id) {
+    const p = s.people.find(q => q.id === id);
+    if (!p || p.state !== 'staff') return false;
+    p.state = 'manager'; p.duty = false; p.bench = -1; p.off = false; p.planOff = false; p.planShift = null;
+    return true;
+  }
+  function toFloor(id) {
+    const p = s.people.find(q => q.id === id);
+    if (!p || p.state !== 'manager') return false;
+    p.state = 'staff';
+    return true;
+  }
+
   integrate(0);   // who is on duty and at which bench when the shop is first seen
   const api = {
     s,
     advance(dh) { if (dh > 0) stepTo(s.t + dh); },
-    decide, plan,
+    decide, plan, hire, withdrawGoal, setGoal, setRegime, toOffice, toFloor,
     openCards: () => s.cards.filter(c => c.state === 'open'),
     staff,
     day: () => dayOf(s.t),

@@ -18,7 +18,7 @@ requestAnimationFrame(loop);
 
 let started = false, dragging = false, lockWorks = false;
 const locked = () => document.pointerLockElement === canvas;
-const menu = () => { game.api.keys.clear(); $('#start').hidden = false; $('#go').textContent = 'Продолжить'; started = false; };
+const menu = () => { game.api.keys.clear(); $('#start').hidden = false; started = false; };
 document.addEventListener('keydown', e => {
   if (!started) return;
   if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
@@ -35,7 +35,17 @@ addEventListener('mouseup', () => { dragging = false; });
 const lock = () => {
   try { const r = canvas.requestPointerLock?.(); if (r?.catch) r.catch(() => {}); } catch { /* the frame refuses: drag to look */ }
 };
-$('#go').onclick = () => { started = true; $('#start').hidden = true; lock(); };
+// The post is chosen once, at the first entry (bench only); after that both buttons only continue.
+let entered = false;
+const enter = post => {
+  if (!entered && post === 'mayor') game.api.setPost('mayor');
+  entered = true;
+  $('#go').textContent = 'Продолжить'; $('#go2').hidden = true; $('#posts').hidden = true;
+  started = true; $('#start').hidden = true; lock();
+};
+$('#go').onclick = () => enter('shop');
+$('#go2').onclick = () => enter('mayor');
+if (game.api.district.d.post === 'mayor') { $('#go').hidden = true; }
 canvas.addEventListener('click', () => { if (started && lockWorks && !locked()) lock(); });
 document.addEventListener('pointerlockchange', () => {
   if (locked()) { lockWorks = true; return; }

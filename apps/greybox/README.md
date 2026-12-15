@@ -52,8 +52,8 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 | `hangar-check.mjs` | Plays the field swap and the bench repair through the page with the real core and body physics |
 | `hall-route.mjs` | The hands in Hangar T-3 played by input, and the field swap: one script for `hangar-check.mjs` and the route bot (ADR 0042) |
 | `hangar.browser.mjs` | Opens Hangar T-3 in Chromium and saves pictures of nine views |
-| `manager.html`, `manager.mjs`, `manager-scene.mjs`, `manager-model.mjs` | The middle level on a test bench (Misha's slice, a proposal): the office over an assembly shop, the holotable with the ring of shifts, the stack of decisions, the strategic view in the visor; the shop model is a stand-in for the core ([design note](../../docs/design/manager-level/README.md)) |
-| `manager-check.mjs` | Checks the shop model and plays the bench by the body in Node |
+| `manager.html`, `manager.mjs`, `manager-scene.mjs`, `manager-model.mjs`, `district-model.mjs` | The middle level on a test bench (Misha's slice, a proposal): the office over an assembly shop, the holotable with the ring of shifts, the stack of decisions, the strategic view in the visor; one post above, the mayor of the district, who appoints the shop manager and widens the dock; the shop and district models are stand-ins for the core ([design note](../../docs/design/manager-level/README.md)) |
+| `manager-check.mjs` | Checks the shop and district models and plays the bench by the body in Node, as the shop manager and as the mayor |
 
 The 3D is drawn at 1080 lines and stretched to the screen; `?h=1440` on the
 address tries another height. Levels of detail are tuned in `LOD` in `day1.html` (ADR 0014).
@@ -93,7 +93,8 @@ node apps/greybox/hangar-check.mjs apps/greybox/dist/pkg
 A proposal on a test bench, not yet in the plan: Misha's slice, in `main`
 only with Alex's and Misha's yes. What it shows, the pictures and the rules
 check are in [docs/design/manager-level/](../../docs/design/manager-level/README.md).
-T changes the bench time (×1, ×5, ×20, ×60); `?at=HOURS` starts later.
+T changes the bench time (×1, ×5, ×20, ×60); `?at=HOURS` starts later;
+`?post=mayor` enters as the mayor of the district.
 
 ```sh
 node apps/greybox/manager-check.mjs

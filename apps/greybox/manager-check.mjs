@@ -1,4 +1,5 @@
-// Check the middle level in Node, without a browser or a GPU: first the model (manager-model.mjs), then the
+// Check the middle level in Node, without a browser or a GPU: first the models (manager-model.mjs for the shop,
+// district-model.mjs for the mayor one post above), then the
 // page itself (manager-scene.mjs) played by the body: it walks on its legs, aims with its eyes, chooses on
 // the stack by hand, moves a figurine on the holotable, opens and folds the strategic view, walks down to the
 // floor. The renderer is a stub; the 2D canvases are stubs that measure text.
@@ -6,6 +7,7 @@
 // Each check names what it proves; the exit code is not 0 if one fails.
 import * as REAL from 'three';
 import { createShop, dayOf } from './manager-model.mjs';
+import { createDistrict, DOCK_CAP } from './district-model.mjs';
 
 let failed = 0;
 const check = (ok, what, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
@@ -83,6 +85,76 @@ check(JSON.stringify(good(run(m => m.decide('goal', 'both'), 7, 11))) === JSON.s
 
 console.log(`\nbase ${b.join(' ')}\novertime ${o.join(' ')}\nhire ${h.join(' ')}\nboth ${good(run(m => m.decide('goal', 'both'), 7)).join(' ')}\n`);
 
+// ---------- one post above: the mayor of the district ----------
+// A week as the mayor: who takes the chair, what the governor's card gets, and how the mayor answers what rises.
+function week(style, gov, o = {}) {
+  const D = createDistrict(o.seed || 7);
+  D.setPost('mayor');
+  D.decide(D.openCards().find(c => c.kind === 'chair').id, 'p' + D.cand.find(c => c.style === style).id);
+  D.decide('gov', gov);
+  const seen = new Set();
+  for (let h = 0; h < 24 * 7 + 1; h++) {
+    D.advance(1);
+    for (const c of D.openCards()) {
+      seen.add(c.kind);
+      if (c.kind === 'payask') D.decide(c.id, 'give');
+      else if (c.kind === 'alarm') D.decide(c.id, o.alarm || 'leave');
+      else if (c.kind === 'dockfull') D.decide(c.id, o.dock || 'wait');
+      else if (c.kind === 'chair') D.decide(c.id, 'p' + D.cand.find(x => x.style === o.then).id);
+    }
+  }
+  return {D, seen, made: D.d.days.map(x => x.made), shipped: D.d.days.map(x => x.shipped)};
+}
+// 6a. Taking the mayor's chair: the goal of the shop is the mayor's to send, and the manager's chair is empty.
+{
+  const D = createDistrict(7);
+  check(D.openCards().length === 0 && D.decide('gov', 'both') === false, 'mayor: as the shop manager you have no district stack and cannot decide for the mayor');
+  check(D.setPost('mayor') && D.shop.s.goal.state === 'none' && D.shop.openCards().length === 0, 'mayor: the shop waits for its goal from the mayor');
+  check(D.openCards().at(-1).kind === 'chair' && D.openCards().some(c => c.kind === 'gov'), 'mayor: on the stack are the governor\'s goal and «Ваше кресло в цеху пусто»');
+  const who = D.cand.find(c => c.style === 'smart'), n0 = D.shop.staff().length, total = D.shop.total();
+  D.appoint(who.id);
+  check(D.d.chair === null && D.shop.staff().length === n0, 'mayor: an appointment is an order, the person is still at the bench');
+  D.advance(1.1);
+  check(D.d.chair === who.id && D.shop.staff().length === n0 - 1 && D.shop.s.people.find(p => p.id === who.id).state === 'manager', 'mayor: an hour later he holds the chair, and the shop has one pair of hands less');
+  check(D.shop.s.people.filter(p => p.state === 'coming').length === 1 && D.shop.total() === total, 'mayor: the shop looks for one person for the empty bench; people are conserved');
+  D.decide('gov', 'push');
+  check(D.shop.openCards().some(c => c.id === 'goal' && c.from === 'Мэр района'), 'mayor: the goal goes down to the shop as a card from the mayor');
+  D.advance(1.5);
+  const g = D.shop.s.cards.find(c => c.id === 'goal');
+  check(g.state === 'done' && g.chosen === 'both', 'mayor: how to meet it, the manager decides himself', g.chosen);
+  const P2 = createDistrict(7); P2.shop.decide('goal', 'hire');
+  check(P2.setPost('mayor') === false, 'mayor: the post is chosen before the first decision, not in the middle of a week');
+}
+// 6b. The same choice one step up: press the one below (fast, free), pay for capacity (slow, costly), or both.
+const good7 = week('smart', 'both');
+check(good7.D.d.goal.state === 'done' && good7.shipped[6] >= 36, 'mayor: the right person and a second dock crew meet the governor\'s goal', `shipped ${good7.shipped.join(' ')}`);
+check(good7.D.avg('fatigue') < 0.35 && good7.D.shop.s.quits === 0, 'mayor: and nobody in the shop is worn out');
+const noDock = week('smart', 'push');
+check(noDock.made[6] >= 36 && noDock.shipped[6] === DOCK_CAP && noDock.D.d.goal.state === 'failed' && noDock.D.d.dock.stock >= 10,
+  'mayor: without the dock the shop makes enough, the fleet does not get it, the rest lies at the gate', `made ${noDock.made.join(' ')}; at the gate ${noDock.D.d.dock.stock}`);
+check(noDock.seen.has('dockfull'), 'mayor: the dock puts «Модули лежат у ворот цеха» on the stack');
+const onlyDock = week('smart', 'dock');
+check(onlyDock.D.d.goal.state === 'failed' && onlyDock.made[6] < 30, 'mayor: a dock crew alone changes nothing: the shop was given no goal', onlyDock.made.join(' '));
+// 6c. Who runs the shop shows only in work.
+const hard = week('push', 'both');
+check(hard.made[0] >= 30 && hard.made[6] < hard.made[0] - 10 && hard.D.shop.s.quits >= 1, 'mayor: a manager who presses gives output at once, then people wear out and leave',
+  `made ${hard.made.join(' ')}; quit ${hard.D.shop.s.quits}`);
+check(hard.seen.has('alarm') && !hard.D.d.log.some(l => /держ|отказ/i.test(l.text)), 'mayor: he does not report it; the clinic and the labour exchange do, later');
+const soft = week('care', 'both');
+check(soft.D.avg('fatigue') < 0.2 && soft.D.shop.s.quits === 0 && soft.D.d.goal.state === 'failed' && soft.shipped[6] >= 30,
+  'mayor: a careful manager keeps the people and comes close, but late', `shipped ${soft.shipped.join(' ')}`);
+// 6d. What the mayor can do when it goes wrong: a rule for the whole district, or another person in the chair.
+const ruled = week('push', 'both', {alarm: 'rule8'});
+check(ruled.D.d.rule8 && ruled.D.shop.s.regime === '3x8' && ruled.D.avg('fatigue') < 0.2 && ruled.D.shop.s.quits === 0, 'mayor: the rule «смены до 8 часов» saves the people; the goal is lost',
+  `made ${ruled.made.join(' ')}`);
+const swapped = week('push', 'both', {alarm: 'replace', then: 'care'});
+const boss = swapped.D.shop.s.people.find(p => p.id === swapped.D.d.chair);
+check(boss.name === 'Ольга Ким' && swapped.D.shop.s.people.find(p => p.name === 'Геннадий Климов').state === 'staff' && swapped.D.shop.s.regime === '3x8',
+  'mayor: another person in the chair: the old one is back at the bench, the shop is back to 8 hours');
+check(swapped.seen.has('payask') && swapped.D.d.budget === 6000 - 1500 - 600, 'mayor: her request for extra pay rises as a card and is paid from the district budget', `budget ${swapped.D.d.budget}`);
+check(JSON.stringify(week('smart', 'both', {seed: 11}).shipped) === JSON.stringify(week('smart', 'both', {seed: 11}).shipped), 'mayor: determinism, one seed, one week');
+console.log(`\nmayor: smart+both ${good7.shipped.join(' ')} | smart, no dock ${noDock.shipped.join(' ')} | push ${hard.made.join(' ')} | care ${soft.shipped.join(' ')}\n`);
+
 // ---------- the page, played by the body ----------
 function ctx2d() {
   const t = {font: '16px a'};
@@ -109,8 +181,9 @@ class StubRenderer {
 const THREE = {...REAL, WebGLRenderer: StubRenderer};
 let crossOn = null;
 const {run: runPage} = await import('./manager-scene.mjs');
-const page = runPage({THREE, canvas: {}, ui: {cross(on) { crossOn = on; }}, size: () => [1280, 720], search: '?speed=1', makeCanvas});
-const A = page.api;
+const open = search => runPage({THREE, canvas: {}, ui: {cross(on) { crossOn = on; }}, size: () => [1280, 720], search, makeCanvas});
+let page = open('?speed=1');
+let A = page.api;
 let now = 0;
 const dt = 1 / 60;
 const tick = (n = 1) => { for (let i = 0; i < n; i++) { now += 1000 * dt; page.frame(now); } };
@@ -212,5 +285,60 @@ check(arrived >= 4 && newOnFloor >= 1, 'floor: by the night of day 3 the newcome
 const tiredOnes = A.shop.staff().filter(p => !p.isNew && p.fatigue > 0.2).length;
 check(tiredOnes >= 4, 'floor: two shifts of 12 hours have tired the veterans', `${tiredOnes} with fatigue over 20 %`);
 check(A.shop.openCards().length >= 1, 'stack: the shop itself puts new cards on the stack', A.shop.openCards().map(c => c.title).join('; '));
+// ---------- the same page with the mayor's chair ----------
+page = open('?speed=1&post=mayor');
+A = page.api;
+tick(3);
+const DD = A.district, dd = DD.d;
+const aimPanel = (z) => {
+  const p = A.cardPanel, {width, height} = p.mesh.geometry.parameters;
+  p.mesh.updateWorldMatrix(true, false);
+  aimAt(p.mesh.localToWorld(new REAL.Vector3(((z.x + z.w / 2) / p.W - 0.5) * width, (0.5 - (z.y + z.h / 2) / p.H) * height, 0)));
+};
+// 12. The table at the scale of the district, the chair on the lectern.
+check(A.scale === 'district' && dd.post === 'mayor', 'mayor page: the table shows the district');
+check(A.cardZones().length === 3 && A.cardZones().every(z => /^p\d+$/.test(z.key)), 'mayor page: the top card asks who takes your chair in the shop', A.cardZones().map(z => z.label).join(', '));
+// 13. The appointment by hand: a candidate's figurine onto «Кресло цеха».
+const ahm = DD.cand.find(c => c.style === 'smart');
+aimAt(A.dfigs.get(ahm.id).position);
+check(A.gazeHit && A.gazeHit.kind === 'dfig', 'mayor page: the eyes find the figurine of a person from the benches', A.label || '');
+press('KeyE');
+aimAt(new REAL.Vector3(A.TB.x, A.TB.top + 0.047, A.TB.z - 0.96));
+check(/назначить начальником цеха/.test(A.label || ''), 'mayor page: over the chair the visor says what the hand will do', A.label || '');
+press('KeyE');
+check(!A.held && dd.next && dd.next.id === ahm.id && dd.chair === null, 'mayor page: put on the chair, the order is given; he takes over in an hour (BODY-2, planning)');
+check(A.cardZones().some(z => z.key === 'both') && !A.cardZones().some(z => /^p\d+$/.test(z.key)), 'mayor page: the chair card is closed, the governor\'s goal is on top');
+DD.advance(1.1); tick(3);
+const boss2 = A.people.get(ahm.id);
+check(dd.chair === ahm.id && boss2 && boss2.g.position.y === A.OF.y && Math.hypot(boss2.g.position.x - A.MGR.x, boss2.g.position.z - A.MGR.z) < 0.01, 'mayor page: the manager stands at the table in the office, not at his bench');
+// 14. The governor's card on the lectern, then the manager decides for the shop himself.
+aimPanel(A.cardZones().find(z => z.key === 'both'));
+check(A.gazeHit && A.gazeHit.kind === 'option', 'mayor page: the eyes find «И то и другое» on the governor\'s card', A.label || '');
+press('KeyE');
+check(dd.dock.crewAt != null && A.shop.s.goal.state === 'open' && A.shop.openCards().some(c => c.id === 'goal'), 'mayor page: E sends the goal to the shop and orders a second dock crew');
+DD.advance(1.5); tick(3);
+check(A.shop.s.cards.find(c => c.id === 'goal').state === 'done' && A.shop.s.regime === '2x12', 'mayor page: the shop\'s card was decided by its manager, not by you');
+// 15. The lever turns the table to the shop; there the mayor only looks.
+aimAt(A.knob.position);
+check(A.gazeHit && A.gazeHit.kind === 'knob', 'mayor page: the eyes find the lever of the scale on the edge of the table', A.label || '');
+press('KeyE');
+check(A.scale === 'shop', 'mayor page: E turns the hologram to the shop');
+const anyFig = A.shop.staff().filter(p => p.shift === 'A').sort((a, b) => A.figs.get(a.id).position.distanceTo(eye()) - A.figs.get(b.id).position.distanceTo(eye()))[0];
+aimAt(A.figs.get(anyFig.id).position);
+check(!A.gazeHit && /смены ставит начальник цеха/.test(A.label || ''), 'mayor page: the shifts are the manager\'s: the mayor sees the figurine and cannot take it', A.label || '');
+aimAt(A.knob.position); press('KeyE');
+check(A.scale === 'district', 'mayor page: the lever turns it back to the district');
+// 16. The visor: the district view is yours, the shop view is for looking.
+press('KeyV');
+check(A.proj.on && A.proj.view === 'district', 'mayor page: V opens the view of the district');
+const tabShop = A.zones().find(z => z.tab === 'shop');
+A.proj.cx = (tabShop.x + tabShop.w / 2) / 1600; A.proj.cy = (tabShop.y + tabShop.h / 2) / 900; tick(2);
+press('KeyE'); tick(12);
+check(A.proj.view === 'shop' && !A.zones().some(z => z.person || z.card), 'mayor page: the shop view opens, with nothing to choose in it');
+press('KeyV');
+// 17. The mayor's own result on the floor: what the dock did not take lies by the gate.
+DD.advance(6 + 48 + 0.5 - A.shop.s.t); tick(60);
+const lying = A.crates.filter(m => m.visible).length;
+check(dd.dock.stock > 0 && lying === Math.min(40, dd.dock.stock), 'mayor page: on day 3 crates lie by the gate, as many as the dock left', `${lying} crates; days ${dd.days.map(x => x.made + '/' + x.shipped).join(' ')}`);
 console.log(`\nscene: ${stats.frames} frames, ${stats.draws} draws in the last; ${JSON.stringify(A.stats())}`);
 process.exit(failed ? 1 : 0);
