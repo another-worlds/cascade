@@ -170,7 +170,7 @@ export function createDevices({THREE, scene}) {
   root.add(sleeve);
   const holo = panel(THREE, 0.66, 0.42, 720);
   root.add(holo.mesh);
-  const TABS = ['Задание', 'Счёт', 'Карта', 'Груз', 'Управление', 'Отладка'];
+  const TABS = ['Задание', 'Счёт', 'Карта', 'Груз', 'Управление'];   // debugging is not on the body (Alex): the menu of ?debug
   // the host's culling (rooms, small on screen) must never hide what the body wears
   for (const o of [root, label.mesh, marks]) o.traverse(x => { x.userData.keep = true; });
 
@@ -254,13 +254,8 @@ export function createDevices({THREE, scene}) {
         if (!mapRoot) { g.save(); g.translate(0, 40); drawStarMap(g, W, H - 40, st.map, st.t); g.restore(); }
       } else if (st.tab === 3) {
         rows(st.cargo.length ? st.cargo : [['Груза нет', '']]);
-      } else if (st.tab === 4) {
-        rows(st.controls);
       } else {
-        // the debugging tool, in the game: start the day again at any of its steps (the route bot walks there)
-        text(g, 'Перейти на шаг дня: Shift + цифра', x0, y0, 26, INK.attention, {weight: 600});
-        (st.steps || []).forEach(([key, name], i) => text(g, `${i + 1}  ${name}`, x0 + (i >= 7 ? W / 2 : 0), y0 + 44 + (i % 7) * 36, 24, INK.text));
-        text(g, 'F8 — багрепорт: снимок, шаг, положение, журнал ядра, комментарий', x0, H - 24, 20, INK.dim);
+        rows(st.controls);
       }
     });
   }

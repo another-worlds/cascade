@@ -2954,7 +2954,7 @@ function updateFlight(dt) {
 dev = createDevices({THREE, scene});
 mfd = createMfds(THREE, ship.g, [[5.0, 2.04, -0.6, -Math.PI / 2 + 0.3, -0.42], [5.06, 2.08, 0, -Math.PI / 2, -0.42], [5.0, 2.04, 0.6, -Math.PI / 2 - 0.3, -0.42]]);
 const ACCOUNT = {player: 'Вы', supplier: 'Поставщик модулей', scrapyard: 'Приёмка лома', mechanic: 'Механик Б-16', workshop: 'Цех', market: 'Лавка запчастей', station: 'Станция ST-400'};
-const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['F держать', 'указатель: мышь, ЛКМ'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–6', 'браслет · его приложения'], ['− / = · колесо', 'масштаб карты'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
+const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['F держать', 'указатель: мышь, ЛКМ'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–5', 'браслет · его приложения'], ['− / = · колесо', 'масштаб карты'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
 // the character puts the visor on as the day starts; it boots (Star Citizen: the visor loads)
 function wearVisor() {
   if (day && !day.v.visor && day.act({act: 'wear', visor: true})) { dev.wear(true); snd.boot(); dev.notice('Tab — браслет: задание, счёт, звёздная карта, груз.', 9000); }
@@ -2975,15 +2975,16 @@ function wristData() {
 const INK_CALM = '#8fd3e0';
 // ---------- the debugging tool and the bug report (Alex's assignment, items 6 and 7) ----------
 // Any step of the day: the page starts again with ?step=<checkpoint>, and the route bot walks the day to it
-// in a few seconds of simulation, then gives the body back. In the game, on the wrist; no HTML.
+// in a few seconds of simulation, then gives the body back. Not on the body: Alex wants debugging off the
+// visor and the wrist; it lives in the address and in the menu of ?debug.
 const DEBUG_STEPS = [['hab', 'Квартира'], ['metro', 'Метро'], ['booth', 'Бокс Б-12'], ['repaired', 'Корабль починен'], ['loaded', 'Ящик в отсеке'],
   ['hangar', 'Ангар 12'], ['hangar-t3', 'Ангар Т-3'], ['takeoff', 'Взлёт'], ['docked', 'Станция ST-400'], ['delivered', 'Груз сдан'], ['landed', 'Посадка дома']];
 function jumpTo(step) { if (step) location.assign(location.pathname + '?step=' + step); }
 async function walkToStep(step) {
   const {walkDay} = await import('./route.mjs');
   window.__greybox.enter();
-  try { walkDay(window.__greybox, {stop: step}); toast('Отладка: день пройден до шага «' + (DEBUG_STEPS.find(x => x[0] === step)?.[1] || step) + '».', 7000); }
-  catch (e) { if (!e.stopped) toast('Отладка: шаг не пройден — ' + e.message, 9000); }
+  try { walkDay(window.__greybox, {stop: step}); console.info('?step: the day is walked to «' + (DEBUG_STEPS.find(x => x[0] === step)?.[1] || step) + '»'); }
+  catch (e) { if (!e.stopped) console.error('?step: the step was not reached: ' + e.message); }
   started = false;
   $('#start').hidden = false;
   $('#go').textContent = 'Продолжить';
@@ -3398,8 +3399,7 @@ document.addEventListener('keydown', e => {
   if (!started) return;
   if (inHall) { if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); if (!e.repeat) t3.key(e.code, true); return; }
   if (e.code === 'Tab') { e.preventDefault(); wristUp(!dev.wristUp); return; }
-  if (dev && dev.wristUp && e.shiftKey && dev.tabNow === 5 && /^Digit[1-9]$/.test(e.code)) { jumpTo(DEBUG_STEPS[Number(e.code.slice(5)) - 1]?.[0]); return; }
-  if (dev && dev.wristUp && /^Digit[1-6]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
+  if (dev && dev.wristUp && /^Digit[1-5]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
   if (map && dev.wristUp && dev.tabNow === 2 && /^(Minus|Equal|NumpadSubtract|NumpadAdd)$/.test(e.code)) { map.zoom(/Minus|Subtract/.test(e.code) ? 1 : -1); return; }
   if (e.code === 'F8') { e.preventDefault(); bugReport(); return; }
   keys.add(e.code);
@@ -3887,7 +3887,6 @@ try {
     changed: (act, by) => { syncS(); if (by === 'player' && act.act !== 'wear' && act.act !== 'wrist') snd.act(true); },
   });
   syncS();
-  dev.data({steps: DEBUG_STEPS});
   const STEP = new URLSearchParams(location.search).get('step');
   if (STEP) await walkToStep(STEP);
 } catch (e) {
