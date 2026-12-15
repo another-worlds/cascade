@@ -2954,7 +2954,7 @@ function updateFlight(dt) {
 dev = createDevices({THREE, scene});
 mfd = createMfds(THREE, ship.g, [[5.0, 2.04, -0.6, -Math.PI / 2 + 0.3, -0.42], [5.06, 2.08, 0, -Math.PI / 2, -0.42], [5.0, 2.04, 0.6, -Math.PI / 2 - 0.3, -0.42]]);
 const ACCOUNT = {player: 'Вы', supplier: 'Поставщик модулей', scrapyard: 'Приёмка лома', mechanic: 'Механик Б-16', workshop: 'Цех', market: 'Лавка запчастей', station: 'Станция ST-400'};
-const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–6', 'браслет · его приложения'], ['− / = · колесо', 'масштаб карты'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
+const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['F держать', 'указатель: мышь, ЛКМ'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–5', 'браслет · его приложения'], ['− / = · колесо', 'масштаб карты'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
 // the character puts the visor on as the day starts; it boots (Star Citizen: the visor loads)
 function wearVisor() {
   if (day && !day.v.visor && day.act({act: 'wear', visor: true})) { dev.wear(true); snd.boot(); dev.notice('Tab — браслет: задание, счёт, звёздная карта, груз.', 9000); }
@@ -2975,15 +2975,17 @@ function wristData() {
 const INK_CALM = '#8fd3e0';
 // ---------- the debugging tool and the bug report (Alex's assignment, items 6 and 7) ----------
 // Any step of the day: the page starts again with ?step=<checkpoint>, and the route bot walks the day to it
-// in a few seconds of simulation, then gives the body back. In the game, on the wrist; no HTML.
+// in a few seconds of simulation, then gives the body back. Not on the body: Alex wants debugging off the
+// visor and the wrist; it lives in the address and in the menu of ?debug.
 const DEBUG_STEPS = [['hab', 'Квартира'], ['metro', 'Метро'], ['booth', 'Бокс Б-12'], ['repaired', 'Корабль починен'], ['loaded', 'Ящик в отсеке'],
   ['hangar', 'Ангар 12'], ['hangar-t3', 'Ангар Т-3'], ['takeoff', 'Взлёт'], ['docked', 'Станция ST-400'], ['delivered', 'Груз сдан'], ['landed', 'Посадка дома']];
-function jumpTo(step) { if (step) location.assign(location.pathname + '?step=' + step); }
+// the address keeps ?debug and ?lite, so the menu is there again after the jump
+function jumpTo(step) { if (!step) return; const q = new URLSearchParams(location.search); q.set('step', step); location.assign(location.pathname + '?' + q); }
 async function walkToStep(step) {
   const {walkDay} = await import('./route.mjs');
   window.__greybox.enter();
-  try { walkDay(window.__greybox, {stop: step}); toast('Отладка: день пройден до шага «' + (DEBUG_STEPS.find(x => x[0] === step)?.[1] || step) + '».', 7000); }
-  catch (e) { if (!e.stopped) toast('Отладка: шаг не пройден — ' + e.message, 9000); }
+  try { walkDay(window.__greybox, {stop: step}); console.info('?step: the day is walked to «' + (DEBUG_STEPS.find(x => x[0] === step)?.[1] || step) + '»'); }
+  catch (e) { if (!e.stopped) console.error('?step: the step was not reached: ' + e.message); }
   started = false;
   $('#start').hidden = false;
   $('#go').textContent = 'Продолжить';
@@ -3273,7 +3275,7 @@ function updatePlayer(dt) {
   const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) + touchMove.y;
   const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + touchMove.x;
   S.idle = f || s ? 0 : S.idle + dt;
-  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN : WALK;
+  const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !pointer.on ? RUN : WALK;
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   let wx = fx * f + rx * s, wz = fz * f + rz * s;
   const len = Math.hypot(wx, wz);
@@ -3298,10 +3300,15 @@ function updatePlayer(dt) {
 const ray = new THREE.Raycaster();
 const centre = new THREE.Vector2(0, 0);
 let hover = null, frameNo = 0;
+// The interaction mode (hold F, as in Star Citizen 3.0+; ADR 0040): a pointer on the visor that the mouse moves
+// while the camera turns only a little (and fully at the edge of the frame); the crosshair stays in the
+// centre, interaction points within reach are marked, the left button uses what is under the pointer,
+// the body walks. A tap of F stays the second action. The pointer lock is never released for it.
+const pointer = {on: false, held: false, since: 0, at: new THREE.Vector2(0, 0), marks: [], marksT: 0, moved: false};
 function aim() {
   if (S.flight || inHall) return;
   camera.updateMatrixWorld();
-  ray.setFromCamera(centre, camera);
+  ray.setFromCamera(pointer.on ? pointer.at : centre, camera);
   ray.far = 1.2e6;
   const hits = ray.intersectObjects([...solids, ...pickables], false);
   let hit = hits[0];
@@ -3393,18 +3400,47 @@ document.addEventListener('keydown', e => {
   if (!started) return;
   if (inHall) { if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); if (!e.repeat) t3.key(e.code, true); return; }
   if (e.code === 'Tab') { e.preventDefault(); wristUp(!dev.wristUp); return; }
-  if (dev && dev.wristUp && e.shiftKey && dev.tabNow === 5 && /^Digit[1-9]$/.test(e.code)) { jumpTo(DEBUG_STEPS[Number(e.code.slice(5)) - 1]?.[0]); return; }
-  if (dev && dev.wristUp && /^Digit[1-6]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
+  if (dev && dev.wristUp && /^Digit[1-5]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
   if (map && dev.wristUp && dev.tabNow === 2 && /^(Minus|Equal|NumpadSubtract|NumpadAdd)$/.test(e.code)) { map.zoom(/Minus|Subtract/.test(e.code) ? 1 : -1); return; }
   if (e.code === 'F8') { e.preventDefault(); bugReport(); return; }
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyE') use();
-  if (e.code === 'KeyF') act();
+  if (e.code === 'KeyF' && !e.repeat) { if (S.flight) act(); else { pointer.held = true; pointer.since = performance.now(); } }
   if (e.code === 'KeyQ') answerCall();
   if (e.code === 'KeyB') blockCall();
 });
-document.addEventListener('keyup', e => { keys.delete(e.code); if (t3) t3.key(e.code, false); });
+document.addEventListener('keyup', e => {
+  keys.delete(e.code);
+  if (t3) t3.key(e.code, false);
+  if (e.code === 'KeyF' && pointer.held) { pointer.held = false; if (pointer.on) interactMode(false); else if (started && !inHall) act(); }
+});
+// the interaction mode on and off; the marks of interaction points are found again twice a second
+function interactMode(on) {
+  pointer.on = on;
+  pointer.at.set(0, 0);
+  if (!on) { dev.pointer(false); aim(); return; }
+  snd.wrist();
+  markPoints(true);
+  dev.pointer(true, 0, 0, pointer.marks);
+}
+const markV = new THREE.Vector3(), markE = new THREE.Vector3(), markF = new THREE.Vector3();
+function markPoints(now) {
+  if (!now && performance.now() - pointer.marksT < 500) return;
+  pointer.marksT = performance.now();
+  camera.getWorldPosition(markE); camera.getWorldDirection(markF);
+  const found = [];
+  for (const o of [...pickables, ...solids]) {
+    const d = o.userData;
+    if (!(d.path || (d.thing && (d.thing.use || d.thing.act || d.thing.hint))) || !o.visible) continue;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    markV.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
+    const dist = markV.distanceTo(markE);
+    if (dist > REACH * 2 || markV.clone().sub(markE).normalize().dot(markF) < 0.35) continue;
+    found.push([dist, markV.clone()]);
+  }
+  pointer.marks = found.sort((a, b) => a[0] - b[0]).slice(0, 16).map(f => f[1]);
+}
 // the wheel scales the map while the wrist shows it: one scale a notch
 document.addEventListener('wheel', e => {
   if (!started || !map || !dev.wristUp || dev.tabNow !== 2 || !e.deltaY) return;
@@ -3414,20 +3450,32 @@ document.addEventListener('wheel', e => {
 window.addEventListener('blur', () => keys.clear());
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
+  if (locked) lockFails = 0;
   if (!locked && started && !dragLook) { $('#start').hidden = false; $('#go').textContent = S.ended ? 'Начать сначала' : 'Продолжить'; keys.clear(); }
 });
 document.addEventListener('mousemove', e => {
   if (!(locked || (dragLook && dragging))) return;
+  if (pointer.on && !S.flight && !inHall) { movePointer(e.movementX, e.movementY); return; }
   if (S.flight) headTurn(e.movementX, e.movementY);
   else (inHall ? t3.look : look)(e.movementX, e.movementY);
 });
+// the pointer moves over the frame; the head follows a little (parallax), and fully past the edge
+function movePointer(dx, dy) {
+  const w = Math.max(1, view.clientWidth) / 2, h = Math.max(1, view.clientHeight) / 2;
+  const nx = pointer.at.x + dx / w, ny = pointer.at.y - dy / h;
+  const cx = Math.max(-0.95, Math.min(0.95, nx)), cy = Math.max(-0.9, Math.min(0.9, ny));
+  look(dx * 0.12 + (nx - cx) * w, dy * 0.12 - (ny - cy) * h);
+  pointer.at.set(cx, cy);
+  pointer.moved = true;   // what is under the pointer is found again on the next frame
+  dev.pointer(true, cx, cy, pointer.marks);
+}
 // in the seat the head turns: to the side windows, down to the MFDs; the eyes stay where they are
 function headTurn(dx, dy) {
   const f = S.flight;
   f.lookYaw = Math.max(-1.4, Math.min(1.4, (f.lookYaw || 0) - dx * 0.0022));
   f.lookPitch = Math.max(-0.9, Math.min(0.6, (f.lookPitch || 0) - dy * 0.0022));
 }
-canvas.addEventListener('mousedown', e => { dragging = true; if (inHall && locked && e.button === 0) t3.key('Mouse0', true); });
+canvas.addEventListener('mousedown', e => { dragging = true; if (inHall && locked && e.button === 0) t3.key('Mouse0', true); if (pointer.on && e.button === 0) use(); });
 document.addEventListener('mouseup', e => { dragging = false; if (t3 && e.button === 0) t3.key('Mouse0', false); });
 const coarse = matchMedia('(pointer: coarse)').matches;
 function useDrag() {
@@ -3435,7 +3483,17 @@ function useDrag() {
   dragLook = true;
   toast('Мышь не захватилась: смотрите вокруг, зажав левую кнопку.');
 }
-document.addEventListener('pointerlockerror', () => { if (started) useDrag(); });
+// A refused lock is not the end of it: Chrome refuses a request made within a second after the player
+// left the lock with Esc, and the page used to fall back to dragging for good, the cursor over the view.
+// Now a click on the view asks again; only a browser that refuses three times in a row gets dragging.
+let lockFails = 0, lockFailT = 0;
+function lockRefused() {
+  const now = performance.now();
+  if (now - lockFailT < 200) return;   // the promise and the event report the same refusal
+  lockFailT = now;
+  if (++lockFails >= 3) useDrag(); else toast('Щёлкните по виду, чтобы мышь снова вела взгляд.');
+}
+document.addEventListener('pointerlockerror', () => { if (started) lockRefused(); });
 async function enter() {
   $('#start').hidden = true;
   snd.start();
@@ -3446,8 +3504,8 @@ async function enter() {
   if (dragLook) return;
   try {
     const r = canvas.requestPointerLock();
-    if (r && r.catch) await r.catch(useDrag);
-  } catch (e) { useDrag(); }
+    if (r && r.catch) await r.catch(lockRefused);
+  } catch (e) { lockRefused(); }
 }
 $('#go').addEventListener('click', () => { if (S.ended) location.reload(); else enter(); });
 // ---------- a debug teleport, only for development (ADR 0038) ----------
@@ -3476,7 +3534,8 @@ function warpTo(p) {
   toast('Отладка: телепорт — ' + p.name, 2500);
   return true;
 }
-createWarpMenu({search: location.search, menu: $('#start > div'), places: WARP_PLACES, warp: warpTo, resume: () => enter()});
+createWarpMenu({search: location.search, menu: $('#start > div'), places: WARP_PLACES, warp: warpTo, resume: () => enter(),
+  steps: DEBUG_STEPS.map(([key, name]) => ({name, go: () => jumpTo(key)}))});
 $('#again').addEventListener('click', () => location.reload());
 $('#ans').addEventListener('click', answerCall);
 $('#blk').addEventListener('click', blockCall);
@@ -3718,7 +3777,11 @@ function frame(now) {
   updateHeld();
   updateSparks(dt);
   followSun(camera.position);
-  if (frameNo % 3 === 0) aim();
+  // hold F for a fifth of a second: the interaction mode; it ends in the seat and in the hall
+  if (pointer.held && !pointer.on && started && !S.flight && !inHall && performance.now() - pointer.since > 220) interactMode(true);
+  if (pointer.on && (S.flight || inHall)) interactMode(false);
+  if (pointer.on) { markPoints(false); dev.pointer(true, pointer.at.x, pointer.at.y, pointer.marks); }
+  if (frameNo % 3 === 0 || pointer.moved) { aim(); pointer.moved = false; }
   if (frameNo % 120 === 0) { collectCullable(); collectZones(); }
   if (frameNo % 4 === 0) cullSmall();
   cullZones();
@@ -3794,6 +3857,7 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},
   enter: () => { $('#start').hidden = true; started = true; wearVisor(); },
   get dev() { return dev; }, get map() { return map; }, wrist: up => wristUp(up),
+  interact: on => interactMode(on), movePointer, pointer, get hover() { return hover; },
   headTurn: (yaw, pitch) => { if (S.flight) { S.flight.lookYaw = yaw; S.flight.lookPitch = pitch; } },
   // For the route bot (route.mjs): where the eyes of the body are, what may cover the view, and how
   // fast the body may move now. The camera must be at head() in every frame (BODY-1).
@@ -3825,7 +3889,6 @@ try {
     changed: (act, by) => { syncS(); if (by === 'player' && act.act !== 'wear' && act.act !== 'wrist') snd.act(true); },
   });
   syncS();
-  dev.data({steps: DEBUG_STEPS});
   const STEP = new URLSearchParams(location.search).get('step');
   if (STEP) await walkToStep(STEP);
 } catch (e) {

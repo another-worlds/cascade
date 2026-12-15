@@ -6,7 +6,9 @@
 // search: location.search. menu: the box of the system menu; the list goes before its button.
 // places: [{name, at() -> [x, y, z] of the feet, look: [x, y, z]}]. warp(place): move the body, or
 // say why not; returns true if it moved. resume(): back into the game, as the menu's button does.
-export function createWarpMenu({search, menu, places, warp, resume}) {
+// steps: [{name, go()}], the steps of the day (?step= of PR #38): the page starts the day again and the
+// route bot walks it to the step, honestly. They moved here off the wrist: debugging is not on the body.
+export function createWarpMenu({search, menu, places, warp, resume, steps = []}) {
   const on = new URLSearchParams(search || '').has('debug');
   if (!on || !menu || typeof document === 'undefined' || !document.head) return {on};
   const box = document.createElement('div');
@@ -20,11 +22,27 @@ export function createWarpMenu({search, menu, places, warp, resume}) {
     b.addEventListener('click', () => { if (warp(p)) resume(); });
     list.appendChild(b);
   });
+  if (steps.length) {
+    const head = document.createElement('div');
+    head.className = 'warpHead warpSteps';
+    head.innerHTML = 'Отладка: шаг дня <span>день начинается заново, бот проходит его до шага по правилам</span>';
+    const sl = document.createElement('div');
+    sl.className = 'warpList';
+    for (const s of steps) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = s.name;
+      b.addEventListener('click', () => s.go());
+      sl.appendChild(b);
+    }
+    box.append(head, sl);
+  }
   menu.insertBefore(box, menu.querySelector('#go'));
   const style = document.createElement('style');
   style.textContent = `.warp{margin:0 0 18px;padding:12px 14px;border:1px dashed var(--signal);border-radius:10px}
 .warp .warpHead{font-size:15px;margin-bottom:8px}
 .warp .warpHead span{display:block;font-size:13px;color:var(--muted)}
+.warp .warpSteps{margin-top:12px}
 .warp .warpList{display:flex;flex-wrap:wrap;gap:6px}
 .start .warp button{font:500 14px "IBM Plex Sans",sans-serif;color:var(--ink);background:#2A3A4A;border:1px solid var(--line);border-radius:7px;padding:6px 10px;min-height:32px}
 .start .warp button:hover{border-color:var(--signal)}`;

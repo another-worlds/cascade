@@ -44,3 +44,9 @@ the other acts and keeps money and mass. In the page, each of the ten places
 puts the body on its floor; after a warp to Б-12 the terminal takes an order
 as usual; the station is built on arrival. The route bot plays the day with
 `warps` = 0.
+
+## Later
+
+2026-12-15: the same menu lists the steps of the day (`?step=` of PR #38),
+which moved off the wrist device: Alex wants debugging off the body. A step
+starts the day again and the route bot walks it there, with no teleport.

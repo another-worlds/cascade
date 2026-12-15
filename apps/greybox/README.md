@@ -118,7 +118,8 @@ through `day-core.mjs`.
 `day1.html?step=<checkpoint>` starts the day at a step: the route bot walks
 there in a few seconds of simulation and gives the body back (`booth`,
 `repaired`, `loaded`, `hangar`, `hangar-t3`, `takeoff`, `docked`,
-`delivered`, `landed`…). In the game: Tab, 6 «Отладка», Shift + a digit.
+`delivered`, `landed`…). Debugging is not on the visor or the wrist (Alex,
+2026-12-15): it lives in the address and in the menu of `?debug`.
 F8 saves a bug report as one JSON file: a screenshot, the step, the body's
 place and gaze, the wallet, the visor's last lines and the whole journal of
 the core, which replays the day to that moment.
