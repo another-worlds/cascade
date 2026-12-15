@@ -187,6 +187,27 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   }
   if (!(S.slot === 'fresh' && S.fuse === 'new')) fail('The ship is not repaired');
   here('repaired');
+  // ---------- the parts shop: a crate for the station, carried by hand into the cargo bay ----------
+  walk(27.97, -25.0);
+  walk(27.97, -29.3);
+  walk(50.5, -28.4);
+  const before = S.wallet;
+  press('Ящик запчастей', [51.5, -58.8, -27.35]);
+  if (G.held?.userData.kind !== 'crate' || S.wallet !== before - 60) fail('The crate was not bought');
+  walk(27.97, -29.3);
+  walk(27.97, -24.2);
+  walk(12.2, -24.2);                                           // to the ramp, as before
+  walk(12.2, -21.6);
+  walk(10.75, -21.6);
+  walk(10.75, -19.9);
+  walk(15.0, -19.9);
+  press('Грузовой отсек', [14.4, -58.99, -19.9]);
+  if (G.held || G.day.inSpot('ship_hold')?.id !== 6) fail('The crate is not in the cargo bay');
+  walk(10.75, -19.9);
+  walk(10.75, -21.6);
+  walk(12.2, -21.6);
+  walk(12.2, -24.2);
+  here('loaded');
   // ---------- down to the hangar ----------
   walk(27.97, -25.0);
   press('Терминал бокса', [28.98, -58.73, -26]);

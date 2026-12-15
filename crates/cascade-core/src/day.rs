@@ -44,6 +44,8 @@ pub const SCRAP_PAY: i64 = 40;
 pub const MECHANIC_PRICE: i64 = 450;
 /// The workshop's fee for the scrap in the empty booth Б-15, credits.
 pub const PERMIT_FEE: i64 = 20;
+/// A crate of spare parts for station ST-400 at the spaceport's parts shop.
+pub const CRATE_PRICE: i64 = 60;
 /// How long the city conveyor takes from the supplier to the port of Б-12.
 pub const CONVEYOR_MS: u64 = 8_000;
 
@@ -88,14 +90,20 @@ pub enum Account {
     Mechanic,
     /// The repair workshop of the spaceport: its fees.
     Workshop,
+    /// The parts shop of the spaceport, on the repair floor.
+    Market,
+    /// Station ST-400, which pays for what is delivered to it.
+    Station,
 }
 
-pub const ACCOUNTS: [Account; 5] = [
+pub const ACCOUNTS: [Account; 7] = [
     Account::Player,
     Account::Supplier,
     Account::Scrapyard,
     Account::Mechanic,
     Account::Workshop,
+    Account::Market,
+    Account::Station,
 ];
 
 /// What carries a place.
@@ -117,6 +125,8 @@ pub enum Frame {
 pub enum Kind {
     PowerModule,
     Fuse,
+    /// A crate of goods.
+    Crate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -148,9 +158,13 @@ pub enum Spot {
     Bench,
     /// The scrap on the floor of the empty booth Б-15, behind its locked door.
     ScrapBooth,
+    /// The counter of the parts shop in the corridor of the repair floor.
+    MarketCounter,
+    /// The cargo bay of the ship, at the top of the ramp.
+    ShipHold,
 }
 
-pub const SPOTS: [Spot; 8] = [
+pub const SPOTS: [Spot; 10] = [
     Spot::ShipSlot,
     Spot::ShipPanel,
     Spot::ShipLocker,
@@ -159,12 +173,14 @@ pub const SPOTS: [Spot; 8] = [
     Spot::Scrapyard,
     Spot::Bench,
     Spot::ScrapBooth,
+    Spot::MarketCounter,
+    Spot::ShipHold,
 ];
 
 impl Spot {
     pub fn frame(self) -> Frame {
         match self {
-            Spot::ShipSlot | Spot::ShipPanel | Spot::ShipLocker => Frame::Ship,
+            Spot::ShipSlot | Spot::ShipPanel | Spot::ShipLocker | Spot::ShipHold => Frame::Ship,
             Spot::Bench => Frame::Floor,
             _ => Frame::World,
         }
@@ -181,6 +197,8 @@ impl Spot {
             Spot::Scrapyard => [-32.0, -125.0, -29.0],
             Spot::Bench => [10.75, 1.15, -24.5],
             Spot::ScrapBooth => [19.5, -59.6, -38.3],
+            Spot::MarketCounter => [51.5, -58.85, -27.35],
+            Spot::ShipHold => [-5.2, 1.3, 0.0],
         }
     }
 
@@ -188,7 +206,8 @@ impl Spot {
     pub fn capacity(self) -> usize {
         match self {
             Spot::SupplierStock | Spot::Scrapyard => usize::MAX,
-            Spot::ShipLocker | Spot::ScrapBooth => 4,
+            Spot::ShipLocker | Spot::ScrapBooth | Spot::MarketCounter => 4,
+            Spot::ShipHold => 2,
             _ => 1,
         }
     }
@@ -199,6 +218,7 @@ impl Spot {
                 kind == Kind::PowerModule
             }
             Spot::ShipPanel | Spot::ShipLocker => kind == Kind::Fuse,
+            Spot::MarketCounter | Spot::ShipHold => kind == Kind::Crate,
             Spot::SupplierStock | Spot::Scrapyard => false,
         }
     }
@@ -223,6 +243,8 @@ impl Spot {
             Spot::Scrapyard => "приёмка лома",
             Spot::Bench => "верстак",
             Spot::ScrapBooth => "лом в боксе Б-15",
+            Spot::MarketCounter => "прилавок",
+            Spot::ShipHold => "грузовой отсек",
         }
     }
 }
@@ -330,6 +352,10 @@ pub enum Act {
     Permit,
     /// At the door of Б-15: break its lock. The workshop's guard records it.
     Hack,
+    /// At a counter: pay for a thing on it and take it into the hands.
+    Buy {
+        thing: ThingId,
+    },
 }
 
 /// A command: what a body did, when, and where its eyes were.
@@ -436,6 +462,14 @@ impl Day {
                     Spot::SupplierStock,
                 ),
                 thing(5, PowerModule, "PM-3 v1", Worn, 38_000, Spot::ScrapBooth),
+                thing(
+                    6,
+                    Crate,
+                    "Ящик запчастей ST-400",
+                    Sound,
+                    18_000,
+                    Spot::MarketCounter,
+                ),
             ],
             money: BTreeMap::from([
                 (Account::Player, 600),
@@ -443,6 +477,8 @@ impl Day {
                 (Account::Scrapyard, 1_000),
                 (Account::Mechanic, 0),
                 (Account::Workshop, 0),
+                (Account::Market, 0),
+                (Account::Station, 500),
             ]),
             journal: Vec::new(),
         }
@@ -618,6 +654,7 @@ impl Day {
             Act::Hire => player().and_then(|_| self.hire()),
             Act::Permit => player().and_then(|_| self.unlock(true)),
             Act::Hack => player().and_then(|_| self.unlock(false)),
+            Act::Buy { thing } => player().and_then(|_| self.buy(thing)),
         }
     }
 
@@ -685,6 +722,9 @@ impl Day {
                 }
                 if spot == Spot::ScrapBooth && self.locked {
                     return refuse("бокс Б-15 заперт");
+                }
+                if spot == Spot::MarketCounter {
+                    return refuse("это товар: сначала купить");
                 }
             }
             Place::Loose { .. } => {}
@@ -798,6 +838,26 @@ impl Day {
             self.hacked = true;
         }
         self.locked = false;
+        Ok(())
+    }
+
+    /// Pay for a thing on the counter and take it.
+    fn buy(&mut self, id: ThingId) -> Result<()> {
+        let counter = Spot::MarketCounter;
+        self.near(
+            Who::Player,
+            self.world(counter.frame(), counter.local()),
+            counter.name(),
+        )?;
+        let t = self.thing(id)?.clone();
+        if t.place != (Place::Spot { spot: counter }) {
+            return refuse("этого нет на прилавке");
+        }
+        if self.held(Who::Player).is_some() {
+            return refuse("руки заняты");
+        }
+        self.pay(Account::Player, Account::Market, CRATE_PRICE)?;
+        self.set_place(id, Place::Hands { who: Who::Player });
         Ok(())
     }
 

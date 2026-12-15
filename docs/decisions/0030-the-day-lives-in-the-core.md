@@ -83,6 +83,15 @@ way down, because nobody is there to close it (BODY-2). The route bot plays
 the day by hand and again with the mechanic hired, and checks that the core
 ends the day with the money and mass it started with.
 
+## The parts shop (step А6, 2026-12-15)
+
+A counter in the corridor of the repair floor, by the lift, sells a crate of
+spare parts ordered by station ST-400 (18 kg, 60 кр, to the shop's account).
+A thing leaves the counter only by `Buy`, never by `Take`. The crate is
+carried by hand up the ramp into the cargo bay, a spot of the ship, and flies
+with it. The station's account (500 кр) will pay for the delivery at the
+station (step А8).
+
 ## Evidence
 
 `crates/cascade-core/tests/day.rs`: remote actions are refused and leave no

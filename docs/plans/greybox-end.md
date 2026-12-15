@@ -73,7 +73,7 @@ when every check is green. Each technical decision gets an ADR.
 | А3 | ~~Split `day1.html` into modules~~ replaced by a rule in ADR 0030: new page code goes into modules beside the page | — | no |
 | А4 | ADR and core: where the state lives. One aggregate for the greybox world: clock, body pose checked against jumps, one wallet, things with mass in places, the service hall inside it; atomic apply and a journal; a property test that money and mass are conserved | BODY-2, WORLD-2, ADR 0003, 0004 | done (this PR, ADR 0030) |
 | А5 | Booth Б-12 on the core: the field swap by default, the bench layer on demand; the mechanic takes a module from stock and is paid from the wallet | BODY-2, decision 5 | done for the small ship S-12 (ADR 0030); the ship question stays open |
-| А6 | A market and delivery to the ship by hands, cart or lift | BODY-2, WORLD-2 | no |
+| А6 | A market and delivery to the ship by hands, cart or lift | BODY-2, WORLD-2 | done: the parts shop on the repair floor, a crate for ST-400 bought (not taken) and carried by hand into the cargo bay (ADR 0030); a cart or lift comes with heavier cargo |
 | А7 | Flight: a spherical planet, orbit, the station built while the ship travels, the camera always in the head | BODY-1, WORLD-1, WORLD-2, WORLD-4 | no |
 | А8 | The station hub on foot; deliver, return, land | WORLD-4 | no |
 | А9 | Interface on devices in the world or on the body; the HTML layer counter starts failing | BODY-3 | the carrier (question 2) |
