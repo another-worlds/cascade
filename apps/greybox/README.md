@@ -83,12 +83,26 @@ python3 -m http.server -d apps/greybox/dist 8000
 Then open http://localhost:8000. The web workflow does the same and puts the
 page on the branch `web-build`, in `greybox/`.
 
+## The route bot
+
+With the core built (see above), the bot plays the day by input and checks
+BODY-1, WORLD-1, WORLD-2 and WORLD-4 on every step (ADR 0029). A failure
+names the rule and exits with 1:
+
+```sh
+cd apps/greybox
+CASCADE_PKG=../sim2d/dist/pkg ROUTE=1 node measure.mjs day1.html node_modules/three/build/three.module.js
+```
+
+Without `ROUTE`, `CASCADE_PKG` alone loads the page with the core and fails
+if the core does not load.
+
 ## Controls
 
 W A S D to walk, Shift to run, Space to jump, E to open or close a thing,
 F for its action (fit the membrane), Esc to free the mouse. In «Первый
 день» also: F to drink or to sit in the pilot's seat, Q to answer a call,
-B to block the caller, V to switch the view in flight. On a phone: a
+B to block the caller. In flight the eyes stay in the pilot's seat. On a phone: a
 stick on the left, buttons on the right, drag to look.
 
 ## The metrics

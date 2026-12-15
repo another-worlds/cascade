@@ -49,9 +49,11 @@ jobs:
         working-directory: apps/greybox
         run: node measure.mjs day1.html node_modules/three/build/three.module.js > /dev/null
 
-  hangar-t3:
-    # Hangar T-3 (ADR 0027): both service jobs played through the page module
-    # with the real core, then the built page opened in Chromium.
+  greybox-core:
+    # The greybox pages with the real core in WebAssembly. «Первый день» must
+    # load the core, and the route bot plays the day by input and checks
+    # BODY-1, WORLD-1, WORLD-2 and WORLD-4 on every step (ADR 0029). Hangar
+    # T-3 (ADR 0027) plays both service jobs and opens in Chromium.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +73,12 @@ jobs:
           echo "$RUNNER_TEMP/$package" >> "$GITHUB_PATH"
       - run: sh apps/sim2d/build.sh "$RUNNER_TEMP/sim2d"
       - run: sh apps/greybox/build.sh "$RUNNER_TEMP/greybox" "$RUNNER_TEMP/sim2d/pkg"
+      - name: Load «Первый день» with the core; a core that does not load fails
+        working-directory: apps/greybox
+        run: CASCADE_PKG="$RUNNER_TEMP/greybox/pkg" node measure.mjs day1.html node_modules/three/build/three.module.js > /dev/null
+      - name: Walk the day by input and check BODY and WORLD on every step
+        working-directory: apps/greybox
+        run: CASCADE_PKG="$RUNNER_TEMP/greybox/pkg" ROUTE=1 node measure.mjs day1.html node_modules/three/build/three.module.js
       - name: Service Hangar T-3 by hand, the field swap and the bench repair
         working-directory: apps/greybox
         run: node hangar-check.mjs "$RUNNER_TEMP/greybox/pkg"
