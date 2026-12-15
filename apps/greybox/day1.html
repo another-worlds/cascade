@@ -3982,6 +3982,7 @@ function step(dt) {
   }
   else { camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); }
   if (started) updateRadio();
+  if (t3 && !inHall && t3.api.mechBusy()) t3.api.tickMech(dt);   // the mechanic of Т-3 works on while you are away
   updateDoors(dt);
   updateStory(dt);
   // the eyes and the carriers go to the core four times a second (ADR 0030), after the body has moved in

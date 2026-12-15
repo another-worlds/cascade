@@ -510,6 +510,41 @@ fn a_module_ordered_in_hangar_t3_is_paid_and_comes_up_the_lift() {
 }
 
 #[test]
+fn the_mechanic_of_hangar_t3_is_paid_450_and_pays_the_supplier() {
+    use cascade_core::service;
+    let mut b = Body::new();
+    let start = (b.day.money_total(), b.day.mass_total());
+    let a = service::ANCHOR;
+    let terminal = [-16.0 + a[0], 1.65 + a[1], -7.2 + a[2]];
+    warp(&mut b, terminal);
+    b.act(Act::Hall {
+        op: service::Act::Hire,
+    })
+    .unwrap();
+    assert_eq!(b.day.money[&Account::Player], 600 - MECHANIC_PRICE);
+    assert_eq!(b.day.money[&Account::Mechanic], MECHANIC_PRICE);
+    // the mechanic walks over from his booth and orders the module from his own pay
+    b.t += 5_000;
+    b.day
+        .apply(Command {
+            t_ms: b.t,
+            by: Who::Mechanic,
+            eye: terminal,
+            act: Act::Hall {
+                op: service::Act::Order,
+            },
+        })
+        .unwrap();
+    assert_eq!(
+        b.day.money[&Account::Mechanic],
+        MECHANIC_PRICE - HALL_MODULE_PRICE
+    );
+    assert_eq!(b.day.money[&Account::Supplier], HALL_MODULE_PRICE);
+    assert_eq!((b.day.money_total(), b.day.mass_total()), start);
+    assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
+}
+
+#[test]
 fn strizh_carries_the_crate_out_of_hangar_t3() {
     let mut b = Body::new();
     let start = (b.day.money_total(), b.day.mass_total());
@@ -990,7 +1025,7 @@ fn the_hall_of_strizh_is_part_of_the_day() {
     b.wait(1_000);
     assert_eq!(b.day.hall.time_ms / 100, b.day.t_ms / 100);
     assert_eq!((b.day.money_total(), b.day.mass_total()), start);
-    // the mechanic may not act in the hall yet
+    // the mechanic may not act in the hall unless the player called him
     b.t += 50;
     refused(
         b.day.apply(Command {
@@ -1001,7 +1036,7 @@ fn the_hall_of_strizh_is_part_of_the_day() {
                 op: service::Act::ShipCheck,
             },
         }),
-        "это делает только игрок",
+        "механика не вызывали",
     );
     // one journal: the day replays with the hall in it
     assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);

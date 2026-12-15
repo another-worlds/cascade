@@ -564,6 +564,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   // the order of a new module from the supplier: it comes up the freight lift (ADR 0043)
   box(-16.62, 1.05, -8.43, -16.46, 1.2, -8.38, M.blue, {collide: false, t: {type: 'order', name: 'Кнопка «Заказ модуля»'}});
   sign('ЗАКАЗ', 0.22, 0.07, -16.54, 1.25, -8.37, 0, {size: 0.7});
+  // the mechanic for 450 кр: he does the same swap with his own hands (ADR 0046)
+  box(-16.95, 1.05, -8.43, -16.79, 1.2, -8.38, M.yellow, {collide: false, t: {type: 'hire', name: 'Кнопка «Вызвать механика»'}});
+  sign('МЕХАНИК', 0.26, 0.07, -16.87, 1.25, -8.37, 0, {size: 0.62});
   box(-15.5, 1.05, -8.43, -15.35, 1.2, -8.38, M.accent, {collide: false, t: {type: 'benchtest', name: 'Кнопка «Тест» стенда верстака', note: 'Проверяет модуль на верстаке под нагрузкой'}});
   sign('ТЕСТ', 0.2, 0.07, -15.425, 1.25, -8.37, 0, {size: 0.7});
   // the breaker panel in the ship's alcove
@@ -985,6 +988,11 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       // a module lies across the cart, as it rolls into the bed
       case 'cart': return set(cart.x, 1.0, cart.z, cart.yaw + (p.kind === 'power_module' ? Math.PI / 2 : 0));
       case 'hand': {
+        // in the mechanic's hand: before him, at his hands
+        if (V.mech_hand && V.mech_hand.what === 'part' && V.mech_hand.part === id) {
+          const fx = -Math.sin(mech.yaw), fz = -Math.cos(mech.yaw);
+          return set(mech.pos.x + fx * 0.45, mech.pos.y + 0.95, mech.pos.z + fz * 0.45, mech.yaw);
+        }
         camera.updateMatrixWorld();
         const local = p.kind === 'hatch_panel' ? new THREE.Vector3(0.1, -0.55, -0.9) : new THREE.Vector3(0.18, -0.28, -0.55);
         // in the frame of the hall: as a guest of the day the hall stands at host.origin, not at the world's zero
@@ -1283,6 +1291,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         line = `Фиксатор ложа · ${V.fixed ? 'закрыт — E открыть' : 'открыт — E закрыть'}`;
       } else if (t.type === 'connector') {
         line = `Разъём отсека · ${V.plugged ? 'подключён — E отключить' : 'отключён — E подключить'}${V.bus_on ? ' · шина под напряжением' : ''}`;
+      } else if (t.type === 'hire') {
+        line = V.mech_hired ? 'Механик в работе: меняет модуль' : `Вызвать механика · ${host ? '450 кр · ' : ''}сменит модуль своими руками · E`;
       } else if (t.type === 'order') {
         line = `Заказ модуля СМ-4 · ${host ? '320 кр · ' : ''}грузовым лифтом за 30 с · E`;
       } else if (t.type === 'seat') {
@@ -1380,6 +1390,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       case 'fixator': if (tool || held) { notice('Фиксатор берут свободной рукой.'); return; } act({op: 'fix', on: !V.fixed}); return;
       case 'connector': if (tool || held) { notice('Разъём берут свободной рукой.'); return; } act({op: 'plug', on: !V.plugged}); return;
       case 'order': act({op: 'order'}); return;
+      case 'hire': act({op: 'hire'}); return;
       case 'check': act({op: 'ship_check'}); return;
       case 'seat':
         if (!host?.sit) { notice('Вылет — из «Первого дня»: здесь только цех.'); return; }
@@ -1579,6 +1590,152 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     if (moved > vmax) P.pos.lerpVectors(old, P.pos, vmax / moved);
   }
 
+  // ---------- the mechanic for 450 кр (ADR 0046): the same swap, his own hands and kit, his eyes in the core ----------
+  // Called at the bench terminal, he comes in by the east door and works through the steps of the work order
+  // as the player would: every act goes to the core with his eyes, the cart and the module move only as he
+  // pushes them, and a refusal stops him (he says why). Not a body that collides: a greybox figure on a path.
+  const mech = {on: false, done: false, plan: [], i: 0, pos: new THREE.Vector3(27.5, 0, 14.3), yaw: Math.PI / 2, t: 0, tries: 0, sub: null, mesh: null};
+  {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 1.15, 4, 10), M.accent); body.position.y = 0.83; body.castShadow = true; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), M.alu); head.position.y = 1.62; g.add(head);
+    g.visible = false;
+    scene.add(g);
+    mech.mesh = g;
+  }
+  const MECH_SPEED = 1.5;
+  const mechEye = () => [mech.pos.x, mech.pos.y + EYE, mech.pos.z];
+  function mechAct(a) {
+    try {
+      hall.act(JSON.stringify({at_ms: Math.max(Math.round(clock), V.time_ms), eye: mechEye(), act: a, by: 'mechanic'}));
+      refresh();
+      return true;
+    } catch (e) { mech.why = String(e.message || e); return false; }
+  }
+  function mechPlan() {
+    const id = end => V.parts.find(p => p.name.endsWith(end)).id;
+    const m17 = id('№17'), m31 = id('№31'), panel = V.parts.find(p => p.kind === 'hatch_panel').id, RUN = layout.rollers.run_mm;
+    const SPOT = [-5.2, -0.1], INTO = [[-14, -5], [-12, -17], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2], [-1.7, 1.0]];
+    const OUT = [[0, -2.2], [0, -3.4], [0, -4.9], [0, -7.4], [0, -15.2], [-6, -16], [-7.0, -0.6], SPOT];
+    return [
+      ['go', [20, 14.6], [8, 15.2], [-10, 15.2], [-14, 4], [-15.5, -5.2], [-17.0, -7.0]],
+      ['act', {op: 'order'}],
+      ['go', [-15.5, -5.2], [-12, -3], [-7.0, -0.6], SPOT],
+      ['turn', true],
+      ['act', {op: 'pick', part: panel}],
+      ['go', [-8, -1.5], [-18.7, -4.2]],
+      ['act', {op: 'put', to: {at: 'shelf'}}],
+      ['go', ...INTO],
+      ['act', {op: 'guard', open: true}],
+      ['act', {op: 'breaker', on: false}],
+      ['go', ...OUT],
+      ['act', {op: 'plug', on: false}],
+      ['act', {op: 'fix', on: false}],
+      ['go', [-8, -1.5], [-16.4, 1.8]],
+      ['roll', [-14, 1.0], [-5.0, 1.0]],
+      ['go', [-6.3, 1.0]],
+      ['push', m17, 0],
+      ['roll', [-12, -3], [-14.5, -5.2], [-17.0, -6.6]],
+      ['go', [-17.0, -5.4]],
+      ['act', {op: 'haul', part: m17, to: {at: 'bench'}}],
+      ['wait', () => V.parts[m31].place.at === 'lift'],
+      ['roll', [-16.5, 0.0], [-20.0, 5.0], [-24.6, 6.0]],
+      ['go', [-24.2, 7.3], [-25.4, 7.2]],
+      ['act', {op: 'haul', part: m31, to: {at: 'cart'}}],
+      ['go', [-23.0, 7.2]],
+      ['roll', [-20.0, 5.0], [-14.0, 1.0], [-5.0, 1.0]],
+      ['go', [-6.3, 1.0]],
+      ['push', m31, RUN],
+      ['go', [-7.0, -0.6], SPOT],
+      ['act', {op: 'fix', on: true}],
+      ['act', {op: 'plug', on: true}],
+      ['go', [-8, -1.5], [-18.7, -4.2]],
+      ['act', {op: 'pick', part: panel}],
+      ['go', [-8, -1.5], [-7.0, -0.6], SPOT],
+      ['act', {op: 'put', to: {at: 'slot', asm: 0, slot: 0}}],
+      ['turn', false],
+      ['go', [-6, -16], ...INTO.slice(2)],
+      ['act', {op: 'breaker', on: true}],
+      ['act', {op: 'guard', open: false}],
+      ['act', {op: 'ship_check'}],
+      ['go', ...OUT.slice(0, 5), [12, -17], [12, 15.2], [27.5, 14.3]],
+      ['leave'],
+    ];
+  }
+  function startMech() {
+    mech.on = true; mech.plan = mechPlan(); mech.i = 0; mech.sub = null; mech.t = 0; mech.tries = 0;
+    mech.pos.set(27.5, 0, 14.3); mech.yaw = Math.PI / 2; mech.mesh.visible = true;
+    notice('Механик: «Иду. Модуль закажу сам».');
+  }
+  // walk the figure toward a point; true when there
+  function mechWalk(x, z, dt) {
+    const dx = x - mech.pos.x, dz = z - mech.pos.z, d = Math.hypot(dx, dz), stepLen = MECH_SPEED * dt;
+    if (d > 1e-3) mech.yaw = Math.atan2(-dx, -dz);
+    if (d <= stepLen) { mech.pos.x = x; mech.pos.z = z; }
+    else { mech.pos.x += dx / d * stepLen; mech.pos.z += dz / d * stepLen; }
+    mech.pos.y = groundAt(mech.pos.x, mech.pos.z, mech.pos.y + 0.5);
+    return d <= stepLen;
+  }
+  function updateMech(dt) {
+    if (!mech.on) { if (V.mech_hired && !mech.done) startMech(); return; }
+    const s = mech.plan[mech.i];
+    if (!s) return;
+    const next = () => { mech.i++; mech.sub = null; mech.t = 0; mech.tries = 0; };
+    const fail = () => { if (++mech.tries > 3) { notice(`Механик: «Не выходит: ${mech.why}». Он ждёт.`); mech.t = -5; mech.tries = 0; } else mech.t = -1; };
+    mech.t += dt;
+    if (mech.t < 0) return;
+    switch (s[0]) {
+      case 'go': {
+        mech.sub ??= 1;
+        if (mechWalk(s[mech.sub][0], s[mech.sub][1], dt) && ++mech.sub >= s.length) next();
+        break;
+      }
+      case 'act': if (mech.t > 0.5) { if (mechAct(s[1])) next(); else fail(); } break;
+      case 'wait': if (s[1]()) next(); break;
+      case 'turn': {
+        // the bolts of the hatch, one by one, with his own key
+        if (mech.t < 0.6) break;
+        const tight = V.parts[0].tight[0], n = tight.findIndex(t => t === s[1]);   // true: out with the tight ones; false: in with the loose
+        if (n < 0) { next(); break; }
+        if (mechAct({op: 'turn', asm: 0, slot: 0, n})) mech.t = 0; else fail();
+        break;
+      }
+      case 'roll': {
+        // the cart: off the latch, pushed along the points, reported every metre, onto the latch at the end
+        if (!mech.sub) { if (V.cart_latched && !mechAct({op: 'latch', on: false})) { fail(); break; } mech.sub = {k: 1, sent: [cart.x, cart.z]}; }
+        const loaded = V.parts.some(q => q.place.at === 'cart'), v = (loaded ? 1.2 : 1.6) * dt;
+        const [tx, tz] = s[mech.sub.k], dx = tx - cart.x, dz = tz - cart.z, d = Math.hypot(dx, dz);
+        if (d > 1e-3) { cart.x += dx / d * Math.min(v, d); cart.z += dz / d * Math.min(v, d); cart.yaw = Math.atan2(-dz, dx); }
+        mech.pos.set(cart.x - Math.cos(cart.yaw) * 1.3, 0, cart.z + Math.sin(cart.yaw) * 1.3);
+        mech.pos.y = groundAt(mech.pos.x, mech.pos.z, 0.5);
+        mech.yaw = cart.yaw - Math.PI / 2;
+        const at = d <= v;
+        if (at || Math.hypot(cart.x - mech.sub.sent[0], cart.z - mech.sub.sent[1]) >= 1.0) {
+          if (!mechAct({op: 'roll', x: +cart.x.toFixed(3), z: +cart.z.toFixed(3)})) { cart.x = V.cart[0]; cart.z = V.cart[1]; fail(); break; }
+          mech.sub.sent = [cart.x, cart.z];
+        }
+        if (at && ++mech.sub.k >= s.length) {
+          if (mechAct({op: 'latch', on: true})) { cart.x = V.cart[0]; cart.z = V.cart[1]; next(); } else fail();
+        }
+        break;
+      }
+      case 'push': {
+        // the module along the rollers, from behind it: 0.35 m/s, a report every 15 cm
+        mech.yaw = -Math.PI / 2;
+        const part = s[1], to = s[2];
+        mech.sub ??= {s: V.slide && V.slide.part === part ? V.slide.s_mm : V.parts[part].place.at === 'slot' ? layout.rollers.run_mm : 0};
+        if (mech.t < 0.43) break;
+        mech.t = 0;
+        const sNow = mech.sub.s, sNext = to > sNow ? Math.min(to, sNow + 150) : Math.max(to, sNow - 150);
+        if (mechAct({op: 'push', part, s_mm: sNext, yaw_mdeg: 0})) { mech.sub.s = sNext; if (sNext === to) next(); } else fail();
+        break;
+      }
+      case 'leave': mech.mesh.visible = false; mech.on = false; mech.done = true; next(); break;
+    }
+    mech.mesh.position.copy(mech.pos);
+    mech.mesh.rotation.y = mech.yaw;
+  }
+
   // ---------- the loop ----------
   let last = 0, paintT = 0;
   function frame(now) {
@@ -1607,6 +1764,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     aim();
     updateHold(dt);
     updateRoll(dt);
+    updateMech(dt);
     drawParts(dt);
     drawLayer();
     paintT += dt;
@@ -1690,6 +1848,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   const inside = (x, z) => x > X0 && x < X1 + 0.2 && z > Z0 && z < Z1 + 0.3;
   // «Стриж» leaves the hall and comes back (the day flies it): its group, and the parts in it hidden while away
   const away = on => { shipAway = !!on; };
-  Object.assign(api, {enter, inside, group: scene, X1, EAST, EYE, shipGroup, away, ramp: rampParts, renderBay, bayCam});
+  // the world goes on while the body is outside the hall (WORLD-3): the mechanic keeps working
+  const tickMech = dt => { clock += dt * 1000; updateMech(dt); drawParts(dt); };
+  Object.assign(api, {enter, inside, group: scene, X1, EAST, EYE, shipGroup, away, ramp: rampParts, renderBay, bayCam,
+    tickMech, mechBusy: () => mech.on, mech});
   return {frame, key, release, look, fit, restart, api};
 }

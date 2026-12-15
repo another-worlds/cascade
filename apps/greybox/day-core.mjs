@@ -51,7 +51,7 @@ export class DayLink {
     const link = this;
     const command = json => {
       const c = JSON.parse(json);
-      return JSON.stringify({t_ms: Math.round(link.clock() * 1000), by: 'player', eye: c.eye.map((v, i) => v + anchor[i]), act: 'hall', op: c.act});
+      return JSON.stringify({t_ms: Math.round(link.clock() * 1000), by: c.by === 'mechanic' ? 'mechanic' : 'player', eye: c.eye.map((v, i) => v + anchor[i]), act: 'hall', op: c.act});
     };
     return {
       layout: () => link.world.hall_layout(),

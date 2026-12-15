@@ -54,3 +54,4 @@ stay as a record.
 | [0043](0043-the-module-swap-by-hand.md) | The module swap of «Стриж» by hand: rollers, latch, fixator, connector | accepted, 2026-12-16 |
 | [0044](0044-the-preflight-check-on-the-ship-screen.md) | The preflight check on the screen of «Стриж», with the bay camera | accepted, 2026-12-16 |
 | [0045](0045-the-port-dispatcher-on-the-radio.md) | The port dispatcher on the radio: the departure window | accepted, 2026-12-16 |
+| [0046](0046-the-mechanic-of-hangar-t3.md) | The mechanic of Hangar Т-3: a second body in the hall, for 450 кр | accepted, 2026-12-16 |

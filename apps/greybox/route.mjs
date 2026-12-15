@@ -59,7 +59,7 @@ export function selfTest() {
   if (overBudget({slow: {cpuMsPerFrame: 40}}).strict.length) throw new Error('The budget failed on the CPU time of the machine');
 }
 
-// mechanic: kept for the ways of «Стриж 3/6» (the mechanic of Т-3 for 450 кр); until then the day is played by hand.
+// mechanic: call the mechanic of Hangar Т-3 for 450 кр instead of swapping the module by hand (ADR 0046).
 // stop: the name of a checkpoint to stop at, for looking at the scene there (a picture, a debugger).
 export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = false, stop = null} = {}) {
   const {P, S} = G;
@@ -200,7 +200,16 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   here('hangar-t3');
   walk(...L(-20.6, -10.6));                                    // in front of the shadow board
   const hands = hallHands({A: G.t3.api, tick, heard: G.hallHeard, check: (ok, message) => { if (!ok) fail(message); }, look: () => G.cull()});
-  fieldSwap(hands);
+  if (mechanic) {
+    // the mechanic of Т-3 for 450 кр does the same swap with his own hands (ADR 0046); the player stands aside
+    hands.walk([-20.6, -6.4], [-18.6, -6.2], [-17.6, -7.15]);
+    const paidBefore = S.wallet;
+    hands.use(-16.87, 1.12, -8.4, 'hire', () => G.t3.api.V().mech_hired, 'call the mechanic');
+    if (S.wallet !== paidBefore - 450) fail(`The mechanic was not paid 450: ${paidBefore} → ${S.wallet}`);
+    hands.walk([-18.6, -6.2], [-20.6, -6.4], [-20.6, -10.6]);
+    until(() => G.day.v.hall.ship_ready && !G.t3.api.V().mech_hired, 600, () => 'the mechanic swaps the module, at step ' + G.t3.api.mech.i + ': ' + JSON.stringify(G.t3.api.mech.plan[G.t3.api.mech.i]?.[0]) + ' ' + (G.t3.api.mech.why || ''));
+    hands.walk([-20.6, -10.6], [-12, -17], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2]);
+  } else fieldSwap(hands);
   if (!G.day.v.hall.ship_ready) fail('Hangar T-3 did not clear «Стриж»');
   here('ready');
   // ---------- the first flight: to the cockpit, into the seat, out through the gate of the hall ----------
