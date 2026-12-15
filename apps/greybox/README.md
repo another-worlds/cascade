@@ -55,6 +55,13 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 The 3D is drawn at 1080 lines and stretched to the screen; `?h=1440` on the
 address tries another height. Levels of detail are tuned in `LOD` in `day1.html` (ADR 0014).
 
+A light mode for tests (ADR 0037): `?lite` on the address, or the box in the menu
+(Esc), draws only 1 km around the eyes with haze at the edge and no traffic
+outside the view. The slider in the menu sets the radius from 100 m to «без
+границы»; `[` and `]` change it while playing. `?lite=2500` starts at 2.5 km.
+The menu shows the draw calls, triangles and frames a second of the last frame.
+The code is `draw-range.mjs`.
+
 ## Hangar T-3 (`hangar.html`)
 
 A ship serviced by hand in a real hall (ADR 0027). The hall is 56 × 40 m
