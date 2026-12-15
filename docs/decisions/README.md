@@ -53,3 +53,4 @@ stay as a record.
 | [0042](0042-the-day-flies-strizh-from-hangar-t3.md) | The day flies «Стриж» from Hangar Т-3 | accepted, 2026-12-16 |
 | [0043](0043-the-module-swap-by-hand.md) | The module swap of «Стриж» by hand: rollers, latch, fixator, connector | accepted, 2026-12-16 |
 | [0044](0044-the-preflight-check-on-the-ship-screen.md) | The preflight check on the screen of «Стриж», with the bay camera | accepted, 2026-12-16 |
+| [0045](0045-the-port-dispatcher-on-the-radio.md) | The port dispatcher on the radio: the departure window | accepted, 2026-12-16 |

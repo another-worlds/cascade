@@ -3118,6 +3118,36 @@ function strizhHome() {
   t3.api.away(false);
 }
 const strizhHome0 = () => !!t3 && t3.api.shipGroup.parent === t3.api.group;
+// ---------- the port dispatcher on the radio (ADR 0045) ----------
+// The slice: a line of text and static, and the text fades by itself. Once the hall has cleared «Стриж» the
+// dispatcher of the spaceport gives it a window to leave Hangar Т-3: three minutes open, a minute shut, and so
+// on; seated outside a window, the ship waits on the floor of the hall for the next one.
+const WINDOW = {open: 180, shut: 60};
+const radioS = {from: null, phase: '', warned: false};
+const radioLog = [];   // what the radio said, for the route bot
+function radio(text, from = 'ДИСПЕТЧЕР ПОРТА', ms = 7000) { radioLog.push(text); if (!dev) return; dev.notice(text, ms, 'calm', from); snd.radio(); }
+// whether the window is open now, and the seconds to its end (open) or to the next one (shut)
+function portWindow() {
+  if (radioS.from === null) return null;
+  const k = (S.clock - radioS.from) % (WINDOW.open + WINDOW.shut);
+  return k < WINDOW.open ? {open: true, left: WINDOW.open - k} : {open: false, left: WINDOW.open + WINDOW.shut - k};
+}
+function updateRadio() {
+  if (!day || S.ended || !t3) return;
+  if (radioS.from === null) {
+    if (day.v.hall.ship_ready && strizhHome0()) {
+      radioS.from = S.clock; radioS.phase = 'open';
+      radio('«Стриж», борт 20-04, Ангар Т-3: вылет разрешён. Окно — три минуты: ворота, перрон, коридор 4.');
+    }
+    return;
+  }
+  if (!strizhHome0() || (S.flight && S.flight.phase !== 'sit' && S.flight.phase !== 'wait')) return;
+  const w = portWindow(), phase = w.open ? 'open' : 'shut';
+  if (phase !== radioS.phase) {
+    radioS.phase = phase; radioS.warned = false;
+    if (S.flight?.phase !== 'wait') radio(w.open ? '«Стриж», окно вылета открыто: три минуты.' : '«Стриж», окно закрыто. Следующее — через минуту, ждите.');
+  } else if (w.open && w.left < 30 && !radioS.warned) { radioS.warned = true; radio('«Стриж», окно вылета закрывается через 30 секунд.'); }
+}
 // the pilot sits down: from the hall (its seat) or on the pad of ST-400 (the day's seat in the craft)
 function sitInStrizh() {
   if (S.flight || !t3) return;
@@ -3177,10 +3207,20 @@ function updateFlight(dt) {
     if (f.phase === 'stand') { landed(); return; }
     f.phase = f.home ? 'undock' : 'city';
     f.t = 0;
+    // out of Hangar Т-3 only in a window of the port's dispatcher
+    if (!f.home) {
+      const w = portWindow();
+      if (w && !w.open) { f.phase = 'wait'; radio(`«Стриж», ждите окна: ${Math.ceil(w.left)} с.`); setNote('Ждём окна вылета от диспетчера порта.'); }
+      else radio('«Стриж», вижу вас. Коридор 4 свободен, счастливого пути.');
+    }
     if (f.home) f.leg = line(DOCK_V, APPROACH_V, 12);
   }
   let level = false;   // the last part of a landing: «Стриж» turns to face south, level, as it was built
   switch (f.phase) {
+    case 'wait':
+      level = true;
+      if (portWindow()?.open) { f.phase = 'city'; f.t = 0; radio('«Стриж», окно открыто, вижу вас. Коридор 4 свободен, счастливого пути.'); setNote('Взлёт через ворота Ангара Т-3. Курс на станцию ST-400.'); }
+      break;
     case 'city': f.t += dt; cityPos(Math.min(f.t, T_OUT), p); if (f.t >= T_OUT) { f.phase = 'climb'; f.t = 0; f.leg = line(p.clone(), WAY_V, 36); } break;
     case 'climb': flyLeg(f, dt, () => { f.phase = 'over'; f.leg = line(WAY_V, APPROACH_V, 14); }); break;
     case 'over': flyLeg(f, dt, () => { f.phase = 'hold'; }); level = f.t > 7; break;
@@ -3192,7 +3232,7 @@ function updateFlight(dt) {
     case 'dock': level = true; flyLeg(f, dt, () => { f.phase = 'docked'; mark('dock'); setNote('Станция ST-400. F — встать с кресла.'); toast('Посадка на станции ST-400.'); }); break;
     case 'undock': flyLeg(f, dt, () => { f.phase = 'leave'; f.leg = line(APPROACH_V, WAY_V, 14); }); break;
     case 'leave': flyLeg(f, dt, () => { f.phase = 'descend'; f.leg = line(WAY_V, cityPos(T_OUT, new THREE.Vector3()), 36); }); break;
-    case 'descend': flyLeg(f, dt, () => { f.phase = 'back'; f.t = T_OUT; }); break;
+    case 'descend': flyLeg(f, dt, () => { f.phase = 'back'; f.t = T_OUT; radio('«Стриж», Т-3 свободен. Заходите на посадку через ворота.'); }); break;
     case 'back':
       f.t = Math.max(0, f.t - dt); cityPos(f.t, p); level = f.t < 6;
       if (f.t <= 0) { f.phase = 'landed'; setNote('Ангар Т-3. F — встать с кресла.'); }
@@ -3282,11 +3322,13 @@ function paintMfds() {
   if (!mfd) return;
   const f = S.flight, p = craft.g.position;
   const hv = day ? day.v.hall : null, powered = !!hv && hv.bus_on;
+  const atPort = strizhHome0() || (f && !f.home && (f.phase === 'sit' || f.phase === 'wait')), w = portWindow();
   const speed = f && f.lastSpeed ? f.lastSpeed : 0;
   const dist = Math.max(0, DOCK_V.distanceTo(p) - 1);
   mfd.paint({powered, phase: f ? f.phase : 'стоянка', speed, height: p.y - GROUND, dist, eta: f && speed > 1 ? Math.round(dist / Math.max(speed, 1)) : 0,
     module: hv && hv.ship_ready ? 'в норме' : 'не проверен', bus: powered ? 'в норме' : 'отключена',
-    cargo: day && day.inSpot('ship_hold') ? 'ящик 18 кг' : 'пусто', clearance: stationHall ? 'посадка разрешена' : f && (f.phase === 'hold' || f.phase === 'over') ? 'ждите' : 'нет связи', t: S.clock});
+    cargo: day && day.inSpot('ship_hold') ? 'ящик 18 кг' : 'пусто', clearance: stationHall ? 'посадка разрешена' : f && (f.phase === 'hold' || f.phase === 'over') ? 'ждите' : 'нет связи', t: S.clock,
+    com: atPort ? {who: 'Диспетчер порта', where: 'Ворота Ангара Т-3', what: !w ? 'нет допуска' : w.open ? `окно: ${mmss(w.left)}` : `ждите: ${mmss(w.left)}`, sub: w ? 'коридор 4' : 'нужна проверка корабля'} : null});
 }
 
 // ---------- Hangar T-3 in the world (ADR 0033) ----------
@@ -3434,7 +3476,7 @@ function buildStation() {
   npc(x - 47, z - 5, -Math.PI / 3, N('Пассажир', 'ST-400', 'смотрит в окно'), true, y);
   collectCullable();
   collectZones();
-  toast('Станция ST-400: площадка П-3 свободна, посадка разрешена.');
+  radio('«Стриж», площадка П-3 свободна, посадка разрешена.', 'ДИСПЕТЧЕР ST-400');
   return hall;
 }
 // Each part of the route has a target time; the end card shows the real one next to it.
@@ -3939,6 +3981,7 @@ function step(dt) {
     sun.intensity += (0.8 - sun.intensity) * Math.min(1, dt * 1.5);
   }
   else { camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); }
+  if (started) updateRadio();
   updateDoors(dt);
   updateStory(dt);
   // the eyes and the carriers go to the core four times a second (ADR 0030), after the body has moved in
@@ -4235,7 +4278,7 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   eyes: () => eyesNow().getWorldPosition(new THREE.Vector3()),
   // hold or let go of a key, for whoever walks the body now
   hold: (code, down) => { if (inHall) t3.key(code, down); else if (down) keys.add(code); else keys.delete(code); },
-  get t3() { return t3; }, get inHall() { return inHall; }, hallHeard, craft, STRIZH,
+  get t3() { return t3; }, get inHall() { return inHall; }, hallHeard, craft, STRIZH, radioLog, portWindow, radioS,
   get flight() { return S.flight; },
   head: () => S.flight ? S.flight.eye.clone() : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z),
   shield: () => started && (fading || !$('#start').hidden),

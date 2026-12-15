@@ -155,6 +155,8 @@ export function createSound() {
     // the visor boots: a rising chirp; the wrist: a soft shimmer
     boot() { if (!ctx) return; const t = ctx.currentTime; const o = ctx.createOscillator(); o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(1680, t + 0.6); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.85); },
     wrist() { hit(5200, 6, 0.18, 0.08, 0); },
+    // the radio: a squelch of static and a short tone before the words (ADR 0045)
+    radio() { hit(1700, 0.7, 0.38, 0.06, 0); hit(2600, 5, 0.07, 0.04, 1150); },
     alarm() { hit(880, 8, 0.25, 0.18, 880); },
     get on() { return !!ctx; },
     // for the tests: where the placed sources are heard from (x right, y up, z behind), and the car's gain

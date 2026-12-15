@@ -206,6 +206,8 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   // ---------- the first flight: to the cockpit, into the seat, out through the gate of the hall ----------
   hands.walk([0, -2.2], [0, 2.0], [0, 3.6], [0.6, 4.1]);
   hands.use(0, 2.43, 4.9, 'seat', () => !!S.flight, 'the pilot sits down');
+  // the port's dispatcher gave a window on the radio when the hall cleared the ship (ADR 0045)
+  if (G.radioLog && !G.radioLog.some(t => /вылет разрешён/.test(t))) fail('The port dispatcher gave no window to leave');
   here('takeoff');
   // ---------- the flight to station ST-400, in the same world, 405 km up ----------
   until(() => S.flight?.phase === 'docked', 400, () => 'landing on the pad of ST-400, now ' + S.flight?.phase);
