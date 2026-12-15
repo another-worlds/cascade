@@ -3887,7 +3887,8 @@ function frame(now) {
       metro: train.state !== 'stop' && Math.abs(hp.x - LINE.x) < 3 && hp.y > HOME.y + HUB - 300 && hp.y < 40,
       flight: !!S.flight, speed: S.flight ? S.flight.lastSpeed || 0 : 0,
       giantDist: eyesNow().getWorldPosition(tmpV).distanceTo(giant.position), moving: Math.hypot(P.vel.x, P.vel.z), dt,
-      ear: earOf(eyesNow()), giantAt: giant.position.toArray(), carAt: train.pos.toArray(), carMoving: train.state !== 'stop'});
+      ear: earOf(eyesNow()), giantAt: giant.position.toArray(), carAt: train.pos.toArray(), carMoving: train.state !== 'stop',
+      repair: Math.abs(hp.y - RF) < 6, focus: pointer.on || (!!hover && hover.type === 'node')});
   }
   renderer.render(scene, eyesNow());
   range.end(renderer, now);
@@ -3969,8 +3970,8 @@ try {
     clock: () => S.clock,
     head: () => (S.flight ? S.flight.eye : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z)).toArray(),
     frames: () => ({floor: [0, plat.at, 0], ship: ship.g.position.toArray()}),
-    say: text => { toast(text.replace(/^(BODY|WORLD)-\d+: /, '')); snd.act(false); },
-    changed: (act, by) => { syncS(); if (by === 'player' && act.act !== 'wear' && act.act !== 'wrist') snd.act(true); },
+    say: text => { toast(text.replace(/^(BODY|WORLD)-\d+: /, '')); snd.act(false, hover && hover.point ? hover.point.toArray() : null); },
+    changed: (act, by) => { syncS(); if (by === 'player' && act.act !== 'wear' && act.act !== 'wrist') snd.act(true, hover && hover.point ? hover.point.toArray() : null); },
   });
   syncS();
   const STEP = new URLSearchParams(location.search).get('step');
