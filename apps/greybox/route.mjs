@@ -233,14 +233,33 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   G.act();                                                     // F: stand up from the seat
   until(() => !S.flight, 5, 'standing up');
   const D = G.DOCK;
-  walk(D.x - 4.6, D.z);                                        // down the aisle to the ramp
+  walk(D.x - 4.6, D.z);                                        // down the aisle to the cargo bay
+  if (G.day.inSpot('ship_hold')?.id !== 6) fail('The crate did not fly with the ship');
+  press('Ящик запчастей', [D.x - 5.2, D.y + 1.2, D.z]);
+  if (G.held?.userData.kind !== 'crate') fail('The crate is not in the hands');
   walk(D.x - 8.85, D.z);                                       // down the ramp, onto the pad
   walk(D.x - 20, D.z);                                         // through the door of the hub
-  walk(D.x - 30, D.z + 4);
+  walk(D.x - 29, D.z + 6.9);
   here('station');
+  const paid = S.wallet;
+  press('Приёмка грузов', [D.x - 29, D.y + 1.05, D.z + 8.7]);  // the station pays for the delivery
+  if (G.held || S.wallet !== paid + 140) fail('The station did not take the crate or did not pay');
+  here('delivered');
+  // ---------- home: back in the seat, down to the hangar, stand up ----------
+  walk(D.x - 20, D.z);
+  walk(D.x - 8.85, D.z);
+  walk(D.x - 4.6, D.z);
+  walk(D.x + 2.6, D.z);
+  press('Кресло пилота', [D.x + 3.95, D.y + 1.9, D.z], 'act');
+  if (!S.flight?.home) fail('The pilot did not leave the station');
+  until(() => S.flight?.phase === 'landed', 400, () => 'landing in the hangar, now ' + S.flight?.phase);
+  here('landed');
+  G.act();                                                     // F: stand up at home
+  until(() => S.ended, 5, 'the end of the day');
+  here('end');
   if (totals().join() !== start.join()) fail(`Money or mass changed: ${start} at the start, ${totals()} at the end`);
   if (!G.day.v.ready || G.day.v.seated) fail('The core does not see a working ship and the pilot on foot');
-  if (G.day.inSpot('ship_hold')?.id !== 6) fail('The crate did not fly with the ship');
+  if (Math.hypot(G.ship.g.position.x - 19.6, G.ship.g.position.z + 19.9) > 0.01) fail('The ship is not back on the floor of Б-12');
   report.steps = step;
   report.wallet = S.wallet;
   report.core = {money: G.day.v.money, journal: JSON.parse(G.day.world.journal()).length};

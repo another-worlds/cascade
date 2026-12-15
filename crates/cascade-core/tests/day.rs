@@ -304,6 +304,7 @@ fn acts() -> impl Strategy<Value = Act> {
         Just(Act::Permit),
         Just(Act::Hack),
         Just(Act::Buy { thing: 6 }),
+        Just(Act::Deliver),
         (0..COVERS.len()).prop_map(|i| Act::Open { cover: COVERS[i] }),
         (0..COVERS.len()).prop_map(|i| Act::Close { cover: COVERS[i] }),
         (0u16..7).prop_map(|thing| Act::Take { thing }),
@@ -555,5 +556,36 @@ fn a_crate_is_bought_not_taken_and_carried_to_the_hold() {
     })
     .unwrap();
     assert_eq!(b.day.in_spot(Spot::ShipHold).len(), 1);
+    assert_eq!((b.day.money_total(), b.day.mass_total()), (money, mass));
+}
+
+#[test]
+fn the_station_pays_for_the_crate_at_its_desk_and_keeps_it() {
+    let mut b = Body::new();
+    let (money, mass) = (b.day.money_total(), b.day.mass_total());
+    b.walk(SHOP);
+    b.act(Act::Buy { thing: 6 }).unwrap();
+    refused(b.act(Act::Deliver), "BODY-2");
+    // to the desk of ST-400, 405 km up, no faster than allowed on foot (the flight is the page's)
+    let desk = b.day.world(Frame::World, Spot::StationDesk.local());
+    let near = [desk[0], desk[1] + 0.2, desk[2] - 1.2];
+    let e = b.eye();
+    let d = ((near[0] - e[0]).powi(2) + (near[1] - e[1]).powi(2) + (near[2] - e[2]).powi(2)).sqrt();
+    b.t += (d / V_FOOT * 1000.0).ceil() as u64 + 1;
+    b.day
+        .apply(Command {
+            t_ms: b.t,
+            by: Who::Player,
+            eye: near,
+            act: Act::Look,
+        })
+        .unwrap();
+    b.act(Act::Deliver).unwrap();
+    assert_eq!(
+        b.day.money[&Account::Player],
+        600 - CRATE_PRICE + DELIVERY_PAY
+    );
+    assert_eq!(b.day.money[&Account::Station], 500 - DELIVERY_PAY);
+    refused(b.act(Act::Take { thing: 6 }), "груз сдан станции");
     assert_eq!((b.day.money_total(), b.day.mass_total()), (money, mass));
 }

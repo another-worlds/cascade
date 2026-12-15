@@ -47,6 +47,8 @@ pub const MECHANIC_PRICE: i64 = 450;
 pub const PERMIT_FEE: i64 = 20;
 /// A crate of spare parts for station ST-400 at the spaceport's parts shop.
 pub const CRATE_PRICE: i64 = 60;
+/// What station ST-400 pays when the crate is delivered to its cargo desk.
+pub const DELIVERY_PAY: i64 = 140;
 /// How long the city conveyor takes from the supplier to the port of Б-12.
 pub const CONVEYOR_MS: u64 = 8_000;
 
@@ -163,9 +165,11 @@ pub enum Spot {
     MarketCounter,
     /// The cargo bay of the ship, at the top of the ramp.
     ShipHold,
+    /// The cargo desk in the hub of station ST-400, 405 km up.
+    StationDesk,
 }
 
-pub const SPOTS: [Spot; 10] = [
+pub const SPOTS: [Spot; 11] = [
     Spot::ShipSlot,
     Spot::ShipPanel,
     Spot::ShipLocker,
@@ -176,6 +180,7 @@ pub const SPOTS: [Spot; 10] = [
     Spot::ScrapBooth,
     Spot::MarketCounter,
     Spot::ShipHold,
+    Spot::StationDesk,
 ];
 
 impl Spot {
@@ -200,6 +205,7 @@ impl Spot {
             Spot::ScrapBooth => [19.5, -59.6, -38.3],
             Spot::MarketCounter => [51.5, -58.85, -27.35],
             Spot::ShipHold => [-5.2, 1.3, 0.0],
+            Spot::StationDesk => [2971.0, 405_002.15, 22_008.7],
         }
     }
 
@@ -207,7 +213,7 @@ impl Spot {
     pub fn capacity(self) -> usize {
         match self {
             Spot::SupplierStock | Spot::Scrapyard => usize::MAX,
-            Spot::ShipLocker | Spot::ScrapBooth | Spot::MarketCounter => 4,
+            Spot::ShipLocker | Spot::ScrapBooth | Spot::MarketCounter | Spot::StationDesk => 4,
             Spot::ShipHold => 2,
             _ => 1,
         }
@@ -219,7 +225,7 @@ impl Spot {
                 kind == Kind::PowerModule
             }
             Spot::ShipPanel | Spot::ShipLocker => kind == Kind::Fuse,
-            Spot::MarketCounter | Spot::ShipHold => kind == Kind::Crate,
+            Spot::MarketCounter | Spot::ShipHold | Spot::StationDesk => kind == Kind::Crate,
             Spot::SupplierStock | Spot::Scrapyard => false,
         }
     }
@@ -246,6 +252,7 @@ impl Spot {
             Spot::ScrapBooth => "лом в боксе Б-15",
             Spot::MarketCounter => "прилавок",
             Spot::ShipHold => "грузовой отсек",
+            Spot::StationDesk => "приёмка грузов ST-400",
         }
     }
 }
@@ -357,6 +364,8 @@ pub enum Act {
     Buy {
         thing: ThingId,
     },
+    /// At the cargo desk of ST-400: hand over the crate the station ordered.
+    Deliver,
 }
 
 /// A command: what a body did, when, and where its eyes were.
@@ -656,6 +665,7 @@ impl Day {
             Act::Permit => player().and_then(|_| self.unlock(true)),
             Act::Hack => player().and_then(|_| self.unlock(false)),
             Act::Buy { thing } => player().and_then(|_| self.buy(thing)),
+            Act::Deliver => player().and_then(|_| self.deliver()),
         }
     }
 
@@ -726,6 +736,9 @@ impl Day {
                 }
                 if spot == Spot::MarketCounter {
                     return refuse("это товар: сначала купить");
+                }
+                if spot == Spot::StationDesk {
+                    return refuse("груз сдан станции");
                 }
             }
             Place::Loose { .. } => {}
@@ -859,6 +872,25 @@ impl Day {
         }
         self.pay(Account::Player, Account::Market, CRATE_PRICE)?;
         self.set_place(id, Place::Hands { who: Who::Player });
+        Ok(())
+    }
+
+    /// Hand the crate to the station's cargo desk; the station pays.
+    fn deliver(&mut self) -> Result<()> {
+        let desk = Spot::StationDesk;
+        self.near(
+            Who::Player,
+            self.world(desk.frame(), desk.local()),
+            desk.name(),
+        )?;
+        let Some(t) = self.held(Who::Player).cloned() else {
+            return refuse("руки пусты");
+        };
+        if t.kind != Kind::Crate {
+            return refuse("станция ждёт ящик запчастей");
+        }
+        self.pay(Account::Station, Account::Player, DELIVERY_PAY)?;
+        self.set_place(t.id, Place::Spot { spot: desk });
         Ok(())
     }
 

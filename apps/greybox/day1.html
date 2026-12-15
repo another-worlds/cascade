@@ -2918,7 +2918,19 @@ function buildStation() {
   label('Хаб станции ST-400', hall.x1 + 0.35, y + 4.2, z, 0.5);
   for (let lx = hall.x0 + 4; lx < hall.x1 - 3; lx += 8) lamp(lx, z - 1, lx + 3, z + 1, y + 8);
   deco(hall.x1 - 0.5, y + 0.005, z - 0.4, x + 12, y + 0.02, z + 0.4, M.path, {edges: false, shadow: false});
-  addBox(x - 32, y, z + 8.2, x - 26, y + 1.05, z + 9.2, M.prop, {kit: {name: 'Приёмка грузов', code: 'ST-400', facts: [['Принимает', 'заказы станции'], ['Платит', 'за доставку']]}});
+  addBox(x - 32, y, z + 8.2, x - 26, y + 1.05, z + 9.2, M.prop, {kit: {name: 'Приёмка грузов', code: 'ST-400',
+    facts: [['Принимает', 'заказы станции'], ['Платит', 'за доставку']],
+    hint: () => held && held.userData.kind === 'crate' ? 'E — сдать ящик, станция заплатит 140 кр' : '',
+    use: () => {
+      if (!held || held.userData.kind !== 'crate' || (day && !day.act({act: 'deliver'}))) return;
+      const m = held;
+      held = null;
+      scene.attach(m);
+      m.position.set(x - 29, y + 1.25, z + 8.7);
+      m.rotation.set(0, 0, 0);
+      setNote('Груз сдан. Корабль ждёт на площадке: домой, в ангар космопорта.');
+      toast('Диспетчер: «Запчасти пришли, спасибо». Станция заплатила 140 кр.', 6000);
+    }}});
   label('Приёмка грузов', x - 29, y + 2.2, z + 9.6, 0.25);
   npc(x - 29, z + 9.7, Math.PI, N('Диспетчер', 'ST-400', 'принимает грузы'), true, y);
   npc(x - 44, z - 6, Math.PI / 4, N('Пассажир', 'ST-400', 'ждёт рейс вниз'), true, y);

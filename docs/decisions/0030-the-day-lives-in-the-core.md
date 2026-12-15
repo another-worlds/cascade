@@ -92,6 +92,15 @@ carried by hand up the ramp into the cargo bay, a spot of the ship, and flies
 with it. The station's account (500 кр) will pay for the delivery at the
 station (step А8).
 
+## The station pays (step А8, 2026-12-15)
+
+The cargo desk in the hub of ST-400 is a spot of the still world, 405 km up.
+`Deliver` hands it the crate from the player's hands and moves 140 кр from
+the station's account to the player's; the crate stays at the desk, and the
+core refuses to take it back. The day closes: by hand the player ends with
+400 кр (600 − 320 module + 40 scrap − 60 crate + 140 delivery), with the
+mechanic with 230; every other credit is in an account, 1 600 in all.
+
 ## Evidence
 
 `crates/cascade-core/tests/day.rs`: remote actions are refused and leave no
