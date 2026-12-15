@@ -1,4 +1,4 @@
-# 0037. The map at every scale, from the room to the star system (Карта всех масштабов)
+# 0039. The map at every scale, from the room to the star system (Карта всех масштабов)
 
 Status: accepted, 2026-12-15. Author: Claude. Product basis: Alex, 15
 December, passed on by the vision session: «Есть еще у игрока будет карта его

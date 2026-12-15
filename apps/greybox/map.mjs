@@ -1,4 +1,4 @@
-// The map on the wrist, at every scale (ADR 0037). Alex: «карта его локального хаба… чтобы StarMap был на
+// The map on the wrist, at every scale (ADR 0039). Alex: «карта его локального хаба… чтобы StarMap был на
 // уровне от корабля, до окружающего пространства и до космоса». One camera and one zoom, from the room or
 // the ship the body is in, through its level, its district (the tower, the metro, the spaceport: the local
 // hub) and the city, out to the orbit with station ST-400 and the whole star system.

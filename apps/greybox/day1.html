@@ -189,7 +189,7 @@ const RENDER_HEIGHT = Number(new URLSearchParams(location.search).get('h')) || 1
 let t3 = null, inHall = false;
 // The devices on the body (visor, wrist) and the ship's MFDs (ADR 0034; see «the devices on the body»).
 let dev = null, mfd = null;
-// The map of every scale on the wrist (ADR 0037): from the room to the star system.
+// The map of every scale on the wrist (ADR 0039): from the room to the star system.
 let map = null;
 const mapEye = new THREE.Vector3(), mapLook = new THREE.Vector3();
 let wheelT = 0;
@@ -3761,7 +3761,7 @@ function face(x, y, z) {
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
-// ---------- the map of every scale on the wrist (ADR 0037) ----------
+// ---------- the map of every scale on the wrist (ADR 0039) ----------
 // Its places: each with the scales it is labelled at (powers of ten of the map's width, map.mjs STOPS).
 {
   const L = l => `ур. ${l}`;
