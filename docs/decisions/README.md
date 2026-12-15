@@ -37,3 +37,4 @@ stay as a record.
 | [0023](0023-playability-evidence.md) | Playability evidence from design to review | superseded by 0028 |
 | [0027](0027-hangar-t3-service-hall.md) | Hangar T-3: a ship serviced by hand in a real hall | proposed |
 | [0028](0028-roll-back-the-codex-chain.md) | Roll back the Codex chain and keep what is worth keeping | accepted, 2026-12-15 |
+| [0029](0029-the-route-bot.md) | The route bot checks the rules on every step | accepted, 2026-12-15 |

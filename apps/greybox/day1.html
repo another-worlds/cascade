@@ -68,14 +68,13 @@ body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans"
 #tJump{font-size:12px;right:max(24px,env(safe-area-inset-right,0px));bottom:max(96px,calc(env(safe-area-inset-bottom,0px) + 96px))}
 #tUse{right:max(100px,calc(env(safe-area-inset-right,0px) + 100px));bottom:max(150px,calc(env(safe-area-inset-bottom,0px) + 150px))}
 #tAct{right:max(24px,env(safe-area-inset-right,0px));bottom:max(176px,calc(env(safe-area-inset-bottom,0px) + 176px))}
-#tView{font-size:13px;right:max(24px,env(safe-area-inset-right,0px));bottom:max(256px,calc(env(safe-area-inset-bottom,0px) + 256px))}
 @media (max-width:700px){.keys{display:none}.metrics{font-size:12px;max-width:calc(100vw - 24px)}.tl .note{font-size:13px}.pass{top:max(104px,calc(env(safe-area-inset-top,0px) + 104px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;padding:10px 12px}.pass h2{font-size:18px}.pass .code{margin-bottom:6px}.pass .row{padding:3px 0;font-size:13px}.pass .row:nth-of-type(n+3),.pass .src{display:none}.call{top:max(104px,calc(env(safe-area-inset-top,0px) + 104px))}.call b{width:100%;text-align:center}body.ringing .pass{display:none}}
 </style>
 
 <div id="view"></div>
 <div class="hud tl"><b>Каскад · первый день</b><span class="note" id="note">Ночь.</span></div>
 <div class="hud metrics" id="metrics">Загружаем…</div>
-<div class="hud keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> взять, открыть, нажать · <kbd>F</kbd> выпить, сесть, второе действие<br><kbd>Q</kbd> ответить · <kbd>B</kbd> заблокировать · <kbd>V</kbd> вид в полёте · <kbd>Esc</kbd> мышь</div>
+<div class="hud keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Пробел</kbd> прыжок<br><kbd>E</kbd> взять, открыть, нажать · <kbd>F</kbd> выпить, сесть, второе действие<br><kbd>Q</kbd> ответить · <kbd>B</kbd> заблокировать · <kbd>Esc</kbd> мышь</div>
 <div class="cross" id="cross"></div>
 <div class="hint" id="hint" hidden></div>
 <aside class="pass" id="pass" hidden></aside>
@@ -101,7 +100,7 @@ body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans"
 <p>Дальше в игре город, станция и первые заказы. Прототип заканчивается здесь. Пока видна эта карточка, город за ней продолжает жить.</p>
 <button id="again">Начать сначала</button>
 </div></div>
-<div class="touch" id="touch" hidden><div class="stick" id="stick"><i id="knob"></i></div><button class="tbtn" id="tJump">Прыжок</button><button class="tbtn" id="tUse">E</button><button class="tbtn" id="tAct">F</button><button class="tbtn" id="tView" hidden>Вид</button></div>
+<div class="touch" id="touch" hidden><div class="stick" id="stick"><i id="knob"></i></div><button class="tbtn" id="tJump">Прыжок</button><button class="tbtn" id="tUse">E</button><button class="tbtn" id="tAct">F</button></div>
 
 <script>
 // If the module below never starts (a file did not load), say so instead of a dead button.
@@ -489,7 +488,7 @@ function updateSliders(dt) {
 
 // ---------- the story state: one evening ----------
 const S = {wallet: 600, slot: 'burnt', fuse: 'fuseBurnt', order: null, belt: null, plat: 'up', scrap: 'locked', scrapT: 0, hacked: false, way: null, clock: 0, idle: 0,
-  marks: {}, flight: null, view: 'in', seenShip: false, seenCity: false, ended: false, shutters: false, shutT: 0, lights: true, screen: false, suit: false, fridge: false, coffee: null, shower: 0, sink: 0, drank: false};
+  marks: {}, flight: null, seenShip: false, seenCity: false, ended: false, shutters: false, shutT: 0, lights: true, screen: false, suit: false, fridge: false, coffee: null, shower: 0, sink: 0, drank: false};
 const fixed = () => (S.slot === 'fresh' || S.slot === 'scrap') && S.fuse === 'new';
 let held = null, mech = null;
 function setNote(text) { $('#note').textContent = text; }
@@ -2380,12 +2379,13 @@ function drink() {
   toast('Горячий и горький. Теперь можно и в цех.');
   return true;
 }
-let fadeTimer = 0;
+let fadeTimer = 0, fading = false;
 function fadeOut(text) {
   const f = $('#fade');
   f.classList.add('on');
+  fading = true;
   clearTimeout(fadeTimer);
-  fadeTimer = setTimeout(() => { f.classList.remove('on'); toast(text); }, 1300);
+  fadeTimer = setTimeout(() => { f.classList.remove('on'); fading = false; toast(text); }, 1300);
 }
 
 // the ship: outside bay, inside power panel, locker
@@ -2640,21 +2640,33 @@ function bezierDir(t, out) {
     .add(tmpV.subVectors(FLY_P[2], FLY_P[1]).multiplyScalar(6 * k * t))
     .add(tmpV.subVectors(FLY_P[3], FLY_P[2]).multiplyScalar(3 * t * t));
 }
+// The body sits down in the pilot's seat: the eyes move there in SIT_T seconds, not in one frame
+// (WORLD-2). In flight the eyes stay in the seat; there is no view from outside (BODY-1).
+const SIT_T = 0.8, SEAT_EYE = new THREE.Vector3(4.3, 2.3, 0);
+// The fastest the body may move, m/s: on foot, carried by a lift or the metro car; and seated in the ship.
+const V_FOOT = 60, V_SHIP = 1500;
 function startFlight() {
   mark('launch');
-  S.flight = {t: 0, pitch: 0, up: 0};
+  S.flight = {t: 0, pitch: 0, up: 0, sit: 0, from: camera.position.clone(), eye: camera.position.clone()};
   for (const c of ship.cols) c.on = false;
   for (const m of ship.ramp) m.visible = false;
   if (held) { scene.remove(held); held = null; }
   hover = null;
   renderHover();
   $('#cross').hidden = true;
-  setNote('Первый полёт. V — вид из кабины или снаружи.');
-  if (coarse) $('#tView').hidden = false;
+  setNote('Первый полёт.');
 }
 const STATION = new THREE.Vector3(LIFT.x, LIFT.top, LIFT.z);
 function updateFlight(dt) {
   const f = S.flight, g = ship.g, p = g.position;
+  if (f.sit < 1) {
+    f.sit = Math.min(1, f.sit + dt / SIT_T);
+    g.updateMatrixWorld(true);
+    f.eye.lerpVectors(f.from, g.localToWorld(tmpV.set(SEAT_EYE.x, SEAT_EYE.y, SEAT_EYE.z)), smooth(f.sit));
+    camera.position.copy(f.eye);
+    camera.lookAt(g.localToWorld(tmpV2.set(80, 2.2, 0)));
+    return;
+  }
   f.t += dt;
   let th = -Math.PI / 2, pitch = 0;
   if (f.t < 3) {
@@ -2675,17 +2687,12 @@ function updateFlight(dt) {
   f.pitch += (pitch - f.pitch) * Math.min(1, dt * 1.5);
   g.rotation.set(0, th, f.pitch);
   g.updateMatrixWorld(true);
-  if (S.view === 'in') {
-    camera.position.copy(g.localToWorld(tmpV.set(4.3, 2.3, 0)));
-    g.localToWorld(tmpV2.set(80, 2.2, 0));
-  } else {
-    camera.position.copy(g.localToWorld(tmpV.set(-18, 6, 0)));
-    g.localToWorld(tmpV2.set(10, 2, 0));
-  }
+  f.eye.copy(g.localToWorld(tmpV.set(SEAT_EYE.x, SEAT_EYE.y, SEAT_EYE.z)));
+  camera.position.copy(f.eye);
+  g.localToWorld(tmpV2.set(80, 2.2, 0));
   if (f.up > 0) tmpV2.lerp(STATION, smooth(f.up) * 0.999);
   camera.lookAt(tmpV2);
 }
-function toggleView() { if (S.flight) S.view = S.view === 'in' ? 'out' : 'in'; }
 // Each part of the route has a target time; the end card shows the real one next to it.
 const SEGS = [['Утро в хабе', null, 'hab', 180], ['Коридор и наружный лифт', 'hab', 'hub', 60], ['Узел, посадка', 'hub', 'train', 45], ['Метро до космопорта', 'train', 'port', 75],
   ['От станции до бокса', 'port', 'booth', 90], ['Ремонт', 'booth', 'fixed', 360], ['Спуск в ангар и взлёт', 'fixed', 'launch', 90], ['Первый полёт', 'launch', 'end', 55]];
@@ -2908,7 +2915,7 @@ function use() {
 }
 function act() {
   if (!started) return;
-  if (S.flight) { toggleView(); return; }
+  if (S.flight) return;
   if (hover && hover.type === 'node' && demo) {
     const n = nodes.get(hover.path);
     if (n.item.passport.kind === 'membrane') fitMembrane(hover.path);
@@ -2940,7 +2947,6 @@ document.addEventListener('keydown', e => {
   if (e.code === 'KeyF') act();
   if (e.code === 'KeyQ') answerCall();
   if (e.code === 'KeyB') blockCall();
-  if (e.code === 'KeyV') toggleView();
 });
 document.addEventListener('keyup', e => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -3000,7 +3006,6 @@ window.addEventListener('pointerup', e => { if (e.pointerId === lookId) { lookId
 $('#tJump').addEventListener('pointerdown', () => { jumpQueued = true; });
 $('#tUse').addEventListener('pointerdown', use);
 $('#tAct').addEventListener('pointerdown', act);
-$('#tView').addEventListener('pointerdown', toggleView);
 if (coarse) $('#keys').hidden = true;
 window.addEventListener('resize', () => {
   fitRender();
@@ -3220,11 +3225,19 @@ function face(x, y, z) {
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
-window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLayer, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, HOME, HUB, tlift, train, LINE, answer: answerCall, block: blockCall, view: toggleView,
+window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLayer, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, HOME, HUB, tlift, train, LINE, answer: answerCall, block: blockCall,
   jump: () => { jumpQueued = true; }, open: openNode, close: closeNode,
   crafts: CRAFTS,
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},
   enter: () => { $('#start').hidden = true; started = true; },
+  // For the route bot (route.mjs): where the eyes of the body are, what may cover the view, and how
+  // fast the body may move now. The camera must be at head() in every frame (BODY-1).
+  camera, scene,
+  head: () => S.flight ? S.flight.eye.clone() : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z),
+  shield: () => started && (fading || !$('#start').hidden),
+  limit: () => S.flight && S.flight.sit >= 1 ? V_SHIP : V_FOOT,   // seated in a ship, or on foot and carried
+  // what the frame does before it looks: hide what is too small to see (ADR 0014) and the rooms you are not in (ADR 0015)
+  cull: () => { collectCullable(); collectZones(); cullSmall(); cullZones(); },
   get hover() { return hover; }, get held() { return held; }, get mech() { return mech; }, get demo() { return demo; }};
 
 try {

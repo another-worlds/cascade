@@ -108,6 +108,6 @@ whose failure message names the rule, for example
 examples become negative tests the check must catch. What cannot be checked
 by a machine is listed under Code Review Rules in `AGENTS.md`.
 
-The route bot that checks BODY and WORLD on every frame is a task of stage А
-([plans/greybox-end.md](../plans/greybox-end.md)); the Codex route that did it
-was rolled back ([ADR 0028](../decisions/0028-roll-back-the-codex-chain.md)).
+The [route bot](../../apps/greybox/route.mjs) plays «Первый день» by input
+and checks BODY-1, WORLD-1, WORLD-2 and WORLD-4 on every step, each with a
+negative test ([ADR 0029](../decisions/0029-the-route-bot.md)).
