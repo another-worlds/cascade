@@ -202,7 +202,8 @@ scene.fog = new THREE.FogExp2(HAZE, 0.00014);
 const camera = new THREE.PerspectiveCamera(72, view.clientWidth / view.clientHeight, 0.05, 1.6e6);
 // Night. The hemisphere keeps interiors readable; the city itself is darkened in its
 // own shader, so its windows, neon and traffic carry the picture. The moon follows the player.
-scene.add(new THREE.HemisphereLight('#9FB0CC', '#3A322C', 1.15));
+const skyLight = new THREE.HemisphereLight('#9FB0CC', '#3A322C', 1.15);
+scene.add(skyLight);
 const SUN_OFF = new THREE.Vector3(-55, 38, 70);
 const sun = new THREE.DirectionalLight('#A9BEE6', 0.8);
 sun.castShadow = true;
@@ -2962,6 +2963,9 @@ function enterHall() {
 }
 function stepHall(dt) {
   const H3 = t3.api.P;
+  // under the roof of the hall the sky is shut out: the eyes adapt to the pools of light inside
+  skyLight.intensity += (0.25 - skyLight.intensity) * Math.min(1, dt * 1.5);
+  sun.intensity += (0.15 - sun.intensity) * Math.min(1, dt * 1.5);
   t3.api.step(dt);
   P.pos.set(H3.pos.x + T3_AT[0], H3.pos.y + T3_AT[1], H3.pos.z + T3_AT[2]);
   P.yaw = H3.yaw; P.pitch = H3.pitch;
@@ -3402,7 +3406,12 @@ function step(dt) {
   planetMesh.visible = (S.flight ? ship.g.position.y : P.pos.y) > 20000;
   if (S.flight) updateFlight(dt);
   else if (started && inHall) stepHall(dt);
-  else if (started) { updatePlayer(dt); if (t3) enterHall(); }
+  else if (started) {
+    updatePlayer(dt);
+    if (t3) enterHall();
+    skyLight.intensity += (1.15 - skyLight.intensity) * Math.min(1, dt * 1.5);
+    sun.intensity += (0.8 - sun.intensity) * Math.min(1, dt * 1.5);
+  }
   else { camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); }
   updateDoors(dt);
   updateStory(dt);
