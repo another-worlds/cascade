@@ -76,7 +76,7 @@ when every check is green. Each technical decision gets an ADR.
 | А6 | A market and delivery to the ship by hands, cart or lift | BODY-2, WORLD-2 | done: the parts shop on the repair floor, a crate for ST-400 bought (not taken) and carried by hand into the cargo bay (ADR 0030); a cart or lift comes with heavier cargo |
 | А7 | Flight: a spherical planet, orbit, the station built while the ship travels, the camera always in the head | BODY-1, WORLD-1, WORLD-2, WORLD-4 | done: legs to the pad on top of ST-400, 405 km up, streamed at 80 km, a hold if late (ADR 0031); the city stays a flat patch on the sphere |
 | А8 | The station hub on foot; deliver, return, land | WORLD-4 | done: the crate is delivered at the cargo desk of the hub (the station pays 140), the ship flies home and lands in the hangar, the day ends there (ADR 0030, 0031) |
-| А9 | Interface on devices in the world or on the body; the HTML layer counter starts failing | BODY-3 | the carrier (question 2) |
+| А9 | Interface on devices in the world or on the body; the HTML layer counter starts failing | BODY-3 | done: the visor, the wrist device with the star map, the ship's MFDs; 0 HTML layers, the check is strict (ADR 0034) |
 | А10 | Frame budget measured on the route; publish; a short instruction for Alex; the decision record of the stage | — | budget numbers (question 3) |
 
 How Alex checks the result: a link to the published page and a few lines

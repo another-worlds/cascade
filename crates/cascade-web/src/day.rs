@@ -46,6 +46,7 @@ impl DayWorld {
         Ok(serde_json::to_string(&serde_json::json!({
             "t_ms": d.t_ms, "eyes": d.eyes, "seated": d.seated, "frames": d.frames,
             "locked": d.locked, "hacked": d.hacked, "hired": d.hired,
+            "visor": d.visor, "wrist_up": d.wrist_up,
             "open": d.open, "money": d.money, "ready": d.ready(), "things": things,
             "money_total": d.money_total(), "mass_total": d.mass_total(),
         }))?)
