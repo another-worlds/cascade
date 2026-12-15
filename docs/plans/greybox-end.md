@@ -83,6 +83,49 @@ How Alex checks the result: a link to the published page and a few lines
 «where to go, what to do, what must happen»; the CI bot walks the same route
 and its log shows every rule check.
 
+#### Stage А: the result (Claude, 2026-12-15; waits for Alex to close it)
+
+**What it proved.** The whole loop runs in one world, by input, with the
+world in the core: wake in the hab, the lift and the metro to the
+spaceport, the ship repaired in booth Б-12 (by hand, by the hired mechanic
+or with the scrap of Б-15), a crate bought at the parts shop and carried
+into the cargo bay, the flight to station ST-400 405 km up with no loading
+screen, the crate delivered at the hub for pay, the flight home and the end
+of the day in the hangar — about 9 minutes of game time for the bot. The
+core keeps every credit and gram through the market, the cargo and the
+repair (property test and the bot's end-of-day totals). CI fails on a
+camera outside the eyes, a jump, a curtain over the view, another page, a
+core that does not load, or a remote action; each check has a negative
+test.
+
+**What it did not prove.**
+
+- BODY-3 (step А9): the interface is still HTML over the view, 10–14
+  layers; it waits for Alex's choice of the carrier (question 2 of the
+  [vision review](../research/2026-12-15-vision-review.md)).
+- The frame budget is measured on the route (at most 294 draw calls, 0.36 M
+  triangles, 5.5 ms of CPU per frame in Node), not on Alex's computer and
+  phone; the proposed numbers report and do not fail until he confirms them.
+- No first-time player has walked the route yet («A new player walks the
+  route without hints» in the exit criteria).
+- The flight is assisted, not free; the city is a flat patch on the planet's
+  tangent plane; gravity points down everywhere (ADR 0031).
+- Hangar T-3 is still a separate page.
+
+**What Claude proposes next.** Step А9 after Alex's answer; a first-time
+player session on the published page; then stage Б on Alex's word.
+
+**How Alex checks it** (Russian, for Alex):
+
+1. Открой https://another-worlds.github.io/cascade/greybox/ на компьютере, нажми «Начать».
+2. Из квартиры: коридор → наружный лифт (пульт, E) → метро → лифт космопорта вниз → бокс Б-12.
+3. Почини корабль: заказ на терминале (E) и замена своими руками, или механик (F на терминале), или лом из Б-15.
+4. В коридоре у лифта — «Лавка запчастей»: купи ящик (E), отнеси по трапу в грузовой отсек (оранжевый квадрат, E).
+5. Терминал бокса (E) опускает корабль в ангар; кресло пилота (F). Полёт к станции, посадка, F — встать.
+6. Ящик из отсека — в хаб, «Приёмка грузов» (E): станция платит 140 кр. Назад в кресло (F), домой, F — встать: карточка конца дня.
+
+Должно получиться: ни одного экрана загрузки, камера всё время в глазах, деньги в углу меняются только когда кто-то кому-то платит.
+
 ### Stage Б: the whole plan with combat
 
 The full chain of the overnight brief, steps 1–13, with combat and enemies
