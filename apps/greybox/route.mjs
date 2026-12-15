@@ -215,6 +215,10 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   const before = S.wallet;
   press('Ящик запчастей', [51.5, -58.8, -27.35]);
   if (G.held?.userData.kind !== 'crate' || S.wallet !== before - 60) fail('The crate was not bought');
+  // the hand feels the mass the core keeps (the tactile slice: weight without a number)
+  const crateKg = G.day.v.things.find(t => t.id === G.held.userData.id).mass_g / 1000;
+  if (G.heldKg !== undefined && Math.abs(G.heldKg - crateKg) > 1e-9) fail(`The hand feels ${G.heldKg} kg, the core keeps ${crateKg} kg`);
+  here('crate');
   walk(27.97, -29.3);
   walk(27.97, -24.2);
   walk(12.2, -24.2);                                           // to the ramp, as before
