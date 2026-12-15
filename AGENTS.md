@@ -6,9 +6,10 @@ short: it is a map, and the detail lives in `docs/`.
 
 Each agent also keeps its own notes, and they never override this file:
 
-- **Codex:** read `CODEX.md` at the start of every task. Codex loads only
-  `AGENTS.md` by itself, so this line is what brings `CODEX.md` in.
 - **Claude:** `CLAUDE.md` imports this file and adds Claude's own notes.
+- **Codex:** since 2026-12-15 Codex only reviews pull requests and writes
+  draft specs (see "Who decides"). Its notes in `CODEX.md` describe its
+  earlier work, which was rolled back; they never override this file.
 
 Each agent changes only its own notes file.
 
@@ -62,12 +63,14 @@ Alex sets the product request; agents decide how, inside rules and decisions.
 ## Who decides
 
 - **Alex (Лёша)** is the creative director and the client. He owns the
-  vision, the choice at every fork, and every merge into `main`.
-- **Claude** is the producer and the technical director: stages, statuses,
-  checkpoints, ADRs.
-- **Codex** and other agents do the tasks Alex gives them, follow the ADRs,
-  and propose a new ADR in their pull request when a task needs a new
-  technical decision.
+  vision, the choice at every product fork, the rules, and the close of
+  every stage.
+- **Claude** is the producer, the technical director and, since
+  2026-12-15, the only agent that writes code here: stages, statuses,
+  checkpoints, ADRs, and the work itself. Claude merges its own pull requests
+  when every check is green (see "Merging").
+- **Codex** reviews pull requests when asked and writes draft specs (ТЗ) for
+  Alex or Claude to use. It does not open code pull requests.
 
 Talk to Alex in Russian, short, with no technical detail unless he asks:
 what is done, what is next, where his decision is needed. At a fork, bring
@@ -134,9 +137,9 @@ other's way (ADR 0016).
 - **One task, one branch, one pull request.** Start from the newest `main`.
   Name the branch for the agent and the task: `claude/<date>-<topic>`,
   `codex/<topic>`. Keep the change small; split a big task.
-- **Never push to `main` or `web-build`.** `main` changes only by a merge
-  that Alex said yes to. `web-build` is written only by the `web` workflow,
-  which publishes the pages after each merge into `main`.
+- **Never push to `main` or `web-build`.** `main` changes only by a merged
+  pull request (see "Merging"). `web-build` is written only by the `web`
+  workflow, which publishes the pages after each merge into `main`.
 - **Before you ask to merge,** rebase on the newest `main` and run the checks
   again. A green check on an old `main` proves little.
 - **Hot spots.** These files are where two branches collide. Touch them only
@@ -154,6 +157,17 @@ other's way (ADR 0016).
 - **Generated folders stay out of git:** `target/`, `dist/`, `pkg/`,
   `node_modules/`, `.claude/worktrees/`.
 
+## Merging
+
+- Claude merges its own pull request when every check is green on a branch
+  rebased on the newest `main`, after reading the whole diff once more.
+  Squash, so one step is one commit and one `git revert` undoes it.
+- Alex's yes is needed to merge a change to the vision (`docs/vision.md`,
+  `docs/design/vision/`), to adopt or change a rule (`docs/rules/`), and to
+  close a stage. Open those pull requests and ask him.
+- Never weaken, skip or delete a check to get green. Never delete an
+  `archive/*` tag.
+
 ## Handing work over
 
 When a task stops before it is merged, leave in its pull request the goal and
@@ -167,4 +181,8 @@ limits, the state, the basis, the evidence and the next step, as
 - Flag a change to a hot spot that the pull request does not mention.
 - Flag a loading screen, a teleport, a world pause, a camera outside the
   body or a separate world for one task with no exception number (EX-n).
-- Leave formatting and lint to CI.
+- Flag money or mass that appears or disappears outside a named source or
+  sink, an action done from out of reach (BODY-2), and an interface drawn
+  over the view instead of on a device in the world (BODY-3).
+- Flag a check that was weakened, skipped or deleted.
+- Report only what matters for merging; leave formatting and lint to CI.
