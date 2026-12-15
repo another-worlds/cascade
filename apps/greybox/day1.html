@@ -3125,6 +3125,7 @@ function wristData() {
   if (!day) return;
   const v = day.v;
   const cargo = v.things.filter(t => t.place.at === 'hands' || t.place.spot === 'ship_hold').map(t => [t.design, (t.mass_g / 1000).toFixed(1) + ' кг', t.place.at === 'hands' ? INK_CALM : null]);
+  if (inHall && t3) cargo.unshift(...t3.api.wristRows());   // in Hangar Т-3: the hands and the belt of the hall
   dev.data({accounts: Object.fromEntries(Object.entries(v.money).map(([k, m]) => [ACCOUNT[k] || k, m])), cargo, controls: CONTROLS,
     map: {height: (S.flight ? ship.g.position.y : P.pos.y) - GROUND, label: S.flight ? 'в полёте' : 'на ногах'}});
 }
@@ -3558,7 +3559,14 @@ const look = (dx, dy) => {
 };
 document.addEventListener('keydown', e => {
   if (!started) return;
-  if (inHall) { if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); if (!e.repeat) t3.key(e.code, true); return; }
+  if (inHall) {
+    if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+    // the same devices in the hall: Tab raises the day's wrist; with the wrist up the digits are its apps
+    if (e.code === 'Tab') { if (!e.repeat) wristUp(!dev.wristUp); return; }
+    if (dev.wristUp && /^Digit[1-5]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
+    if (!e.repeat) t3.key(e.code, true);
+    return;
+  }
   if (e.code === 'Tab') { e.preventDefault(); wristUp(!dev.wristUp); return; }
   if (dev && dev.wristUp && /^Digit[1-5]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
   if (map && dev.wristUp && dev.tabNow === 2 && /^(Minus|Equal|NumpadSubtract|NumpadAdd)$/.test(e.code)) { map.zoom(/Minus|Subtract/.test(e.code) ? 1 : -1); return; }
@@ -4098,8 +4106,6 @@ try {
   await init();
   demo = new Demo(42);
   spawnPurifier();
-  t3 = await runHall({THREE, ServiceHall, canvas: null, ui: hallUi, storage: null,
-    size: () => [view.clientWidth || 16, view.clientHeight || 9], host: {scene, origin: T3_AT}});
   day = new DayLink(DayWorld, {
     clock: () => S.clock,
     head: () => (S.flight ? S.flight.eye : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z)).toArray(),
@@ -4107,6 +4113,9 @@ try {
     say: text => { toast(text.replace(/^(BODY|WORLD)-\d+: /, '')); snd.act(false, hover && hover.point ? hover.point.toArray() : null); },
     changed: (act, by) => { syncS(); if (by === 'player' && act.act !== 'wear' && act.act !== 'wrist') snd.act(true, hover && hover.point ? hover.point.toArray() : null); },
   });
+  // Hangar Т-3 is built on the day's core: one journal, one wallet, one clock (ADR 0027 in ADR 0030)
+  t3 = await runHall({THREE, ServiceHall, canvas: null, ui: hallUi, storage: null,
+    size: () => [view.clientWidth || 16, view.clientHeight || 9], host: {scene, origin: T3_AT, hall: day.hallPort(T3_AT)}});
   syncS();
   const STEP = new URLSearchParams(location.search).get('step');
   if (STEP) await walkToStep(STEP);

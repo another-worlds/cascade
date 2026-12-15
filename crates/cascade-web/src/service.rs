@@ -45,7 +45,24 @@ impl ServiceHall {
     /// The state for drawing: parts with their mass, root and whether they
     /// can come out now. Damage shows only after the tester read the part.
     pub fn view(&self) -> JsResult<String> {
-        let h = &self.0;
+        view_of(&self.0)
+    }
+
+    /// Fixed layout: where the hall is in the shared world, its size, the
+    /// working points, the cart docks and the slots of each assembly.
+    pub fn layout(&self) -> JsResult<String> {
+        layout_of()
+    }
+
+    /// The journal of accepted commands, to keep the shift.
+    pub fn save(&self) -> JsResult<String> {
+        Ok(serde_json::to_string(self.0.journal())?)
+    }
+}
+
+/// The hall for drawing (also the hall inside the day, `DayWorld::hall_view`).
+pub(crate) fn view_of(h: &Hall) -> JsResult<String> {
+    {
         let parts: Vec<_> = h
             .parts
             .iter()
@@ -69,10 +86,11 @@ impl ServiceHall {
             "total_g": h.total_g(), "commands": h.journal().len(),
         }))?)
     }
+}
 
-    /// Fixed layout: where the hall is in the shared world, its size, the
-    /// working points, the cart docks and the slots of each assembly.
-    pub fn layout(&self) -> JsResult<String> {
+/// The fixed layout of the hall.
+pub(crate) fn layout_of() -> JsResult<String> {
+    {
         let sites: Vec<_> = SITES.iter().map(|s| (s, s.local())).collect();
         let docks: Vec<_> = DOCKS.iter().map(|d| (d, d.local())).collect();
         let depth: Vec<_> = [
@@ -94,11 +112,6 @@ impl ServiceHall {
             "slots": {"ship": SHIP_SLOTS, "power_module": MODULE_SLOTS},
             "depth": depth,
         }))?)
-    }
-
-    /// The journal of accepted commands, to keep the shift.
-    pub fn save(&self) -> JsResult<String> {
-        Ok(serde_json::to_string(self.0.journal())?)
     }
 }
 

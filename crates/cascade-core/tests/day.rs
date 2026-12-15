@@ -308,6 +308,16 @@ fn acts() -> impl Strategy<Value = Act> {
         any::<bool>().prop_map(|visor| Act::Wear { visor }),
         any::<bool>().prop_map(|up| Act::Wrist { up }),
         Just(Act::Warp),
+        // acts in Hangar Т-3: refused from afar, but they must keep money and mass all the same
+        any::<bool>().prop_map(|on| Act::Hall {
+            op: cascade_core::service::Act::Breaker { on }
+        }),
+        Just(Act::Hall {
+            op: cascade_core::service::Act::ShipCheck
+        }),
+        (0u16..40).prop_map(|part| Act::Hall {
+            op: cascade_core::service::Act::Pick { part }
+        }),
         (0..COVERS.len()).prop_map(|i| Act::Open { cover: COVERS[i] }),
         (0..COVERS.len()).prop_map(|i| Act::Close { cover: COVERS[i] }),
         (0u16..7).prop_map(|thing| Act::Take { thing }),
@@ -649,4 +659,66 @@ fn no_debug_warp_from_the_pilot_seat() {
     b.act(Act::Sit { seated: true }).unwrap();
     refused(b.act(Act::Warp), "отладочный телепорт — только пешком");
     assert_eq!(b.day.warps, 0);
+}
+
+// ---------- Hangar Т-3 inside the day: one core, one journal, one clock ----------
+
+#[test]
+fn the_hall_of_strizh_is_part_of_the_day() {
+    use cascade_core::service::{self, ANCHOR, Site};
+    let mut b = Body::new();
+    let start = (b.day.money_total(), b.day.mass_total());
+    let world = |local: [f64; 3]| {
+        [
+            local[0] + ANCHOR[0],
+            local[1] + ANCHOR[1],
+            local[2] + ANCHOR[2],
+        ]
+    };
+    let breaker = Site::Breaker.local();
+    let at_breaker = world([breaker[0] - 0.6, breaker[1], breaker[2]]);
+    // the body is far from the hall: the hall's own reach check refuses, and nothing changes
+    let before = b.day.clone();
+    refused(
+        b.act(Act::Hall {
+            op: service::Act::Breaker { on: false },
+        }),
+        "не дотянуться",
+    );
+    assert_eq!(b.day, before);
+    // the eyes reach the breaker of «Стриж» (a debug warp, so the test is short) and switch the bus off
+    b.t += 50;
+    b.day
+        .apply(Command {
+            t_ms: b.t,
+            by: Who::Player,
+            eye: at_breaker,
+            act: Act::Warp,
+        })
+        .unwrap();
+    assert!(b.day.hall.bus_on);
+    b.act(Act::Hall {
+        op: service::Act::Breaker { on: false },
+    })
+    .unwrap();
+    assert!(!b.day.hall.bus_on);
+    // the hall keeps the day's clock, and the day keeps money and mass with the hall in it
+    b.wait(1_000);
+    assert_eq!(b.day.hall.time_ms / 100, b.day.t_ms / 100);
+    assert_eq!((b.day.money_total(), b.day.mass_total()), start);
+    // the mechanic may not act in the hall yet
+    b.t += 50;
+    refused(
+        b.day.apply(Command {
+            t_ms: b.t,
+            by: Who::Mechanic,
+            eye: b.day.eyes[&Who::Mechanic],
+            act: Act::Hall {
+                op: service::Act::ShipCheck,
+            },
+        }),
+        "это делает только игрок",
+    );
+    // one journal: the day replays with the hall in it
+    assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
 }

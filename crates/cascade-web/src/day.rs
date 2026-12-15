@@ -52,6 +52,16 @@ impl DayWorld {
         }))?)
     }
 
+    /// Hangar Т-3 inside the day, drawn as the hall alone draws it.
+    pub fn hall_view(&self) -> JsResult<String> {
+        crate::service::view_of(&self.0.hall)
+    }
+
+    /// The fixed layout of Hangar Т-3.
+    pub fn hall_layout(&self) -> JsResult<String> {
+        crate::service::layout_of()
+    }
+
     /// The accepted commands, to save and replay.
     pub fn journal(&self) -> JsResult<String> {
         Ok(serde_json::to_string(self.0.journal())?)

@@ -49,3 +49,4 @@ stay as a record.
 | [0038](0038-a-debug-teleport.md) | A debug teleport for development | accepted, 2026-12-15; development only |
 | [0039](0039-the-map-at-every-scale.md) | The map at every scale, from the room to the star system | accepted, 2026-12-15 |
 | [0040](0040-the-interaction-mode-on-f.md) | The interaction mode on F, and a pointer lock that is not given up | accepted, 2026-12-15 |
+| [0041](0041-one-core-for-the-day-and-the-hall.md) | One core for the day and Hangar Т-3 | accepted, 2026-12-16 |
