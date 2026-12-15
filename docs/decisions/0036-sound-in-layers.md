@@ -37,6 +37,15 @@ the ear, so the 400 km to the station never cost the precision of Web
 Audio's numbers. Checked in headless Chromium: turning from east to west moves
 the giant and the car from the right to the left.
 
+2026-12-16: **the hand and the hall.** The click and the body of an act the
+core accepts, and the dull knock of one it refuses, come from the place of the
+thing, through a one-shot HRTF panner (the slice: «щелчок и тело идут из
+точки предмета»). In the hangars, the repair floor and the hall a far clank of
+metal sounds every 9–21 s from a random side 25–60 m away, duller with
+distance. While the hands work (the interaction mode on F, the parts of a
+module), the city and the hum step back to about half. A value that is not a
+number is skipped, so a sound never stops the frame.
+
 ## Sources
 
 - Hardspace: Shipbreaker sound systems, https://www.audiokinetic.com/en/sound-in-the-silence-of-space-the-systems-of-hardspace-shipbreaker
