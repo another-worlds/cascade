@@ -1,0 +1,64 @@
+//! The world of «Первый день» for the page `apps/greybox/day1.html`
+//! (ADR 0030). The page sends what the body does; the core answers with the
+//! world or with the reason it refused.
+use crate::JsResult;
+use cascade_core::day::{Command, Day, REACH, V_FOOT, V_SHIP};
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub struct DayWorld(Day);
+
+#[wasm_bindgen]
+impl DayWorld {
+    /// The day after a journal of accepted commands (`[]` for a new day).
+    #[wasm_bindgen(constructor)]
+    pub fn new(history: &str) -> JsResult<DayWorld> {
+        let commands: Vec<Command> = serde_json::from_str(history)?;
+        Ok(Self(Day::replay(&commands)?))
+    }
+
+    /// Apply a command; a refusal throws its reason and changes nothing.
+    pub fn act(&mut self, command: &str) -> JsResult<()> {
+        let command: Command = serde_json::from_str(command)?;
+        Ok(self.0.apply(command)?)
+    }
+
+    /// Would the command be accepted? Throws the reason if not.
+    pub fn check(&self, command: &str) -> JsResult<()> {
+        let command: Command = serde_json::from_str(command)?;
+        Ok(self.0.check(command)?)
+    }
+
+    /// The world for drawing: things with their place and position, money,
+    /// covers, frames, whether the ship has power.
+    pub fn view(&self) -> JsResult<String> {
+        let d = &self.0;
+        let things: Vec<_> = d
+            .things
+            .iter()
+            .map(|t| {
+                serde_json::json!({
+                    "id": t.id, "kind": t.kind, "design": t.design, "condition": t.condition,
+                    "mass_g": t.mass_g, "place": t.place, "at": d.position(t.id).ok(),
+                })
+            })
+            .collect();
+        Ok(serde_json::to_string(&serde_json::json!({
+            "t_ms": d.t_ms, "eye": d.eye, "seated": d.seated, "frames": d.frames,
+            "open": d.open, "money": d.money, "ready": d.ready(), "things": things,
+            "money_total": d.money_total(), "mass_total": d.mass_total(),
+        }))?)
+    }
+
+    /// The accepted commands, to save and replay.
+    pub fn journal(&self) -> JsResult<String> {
+        Ok(serde_json::to_string(self.0.journal())?)
+    }
+
+    /// The limits the page must keep, so it asks only what the core accepts.
+    pub fn limits(&self) -> JsResult<String> {
+        Ok(serde_json::to_string(&serde_json::json!({
+            "reach": REACH, "v_foot": V_FOOT, "v_ship": V_SHIP,
+        }))?)
+    }
+}

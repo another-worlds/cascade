@@ -68,10 +68,10 @@ when every check is green. Each technical decision gets an ADR.
 | Step | What | Rules it serves | Depends on Alex |
 | --- | --- | --- | --- |
 | А0 | Roll back the Codex chain (PR #18, ADR 0028) | — | done |
-| А1 | This plan and the vision review | — | no |
-| А2 | Checks that can fail: `measure.mjs` fails on any page error, the core included; a route bot walks the current route by input and checks every frame, each check with a negative test; a counter of HTML layers over the view (reports first) | BODY-1, WORLD-1, WORLD-2, WORLD-4, BODY-3 | no |
-| А3 | Split `day1.html` into modules, so later steps are small | — | no |
-| А4 | ADR and core: where the state lives. One aggregate for the greybox world: clock, body pose checked against jumps, one wallet, things with mass in places, the service hall inside it; atomic apply and a journal; a property test that money and mass are conserved | BODY-2, WORLD-2, ADR 0003, 0004 | no |
+| А1 | This plan and the vision review (PR #19) | — | done |
+| А2 | Checks that can fail: `measure.mjs` fails on any page error, the core included; a route bot walks the current route by input and checks every frame, each check with a negative test; a counter of HTML layers over the view (reports first) | BODY-1, WORLD-1, WORLD-2, WORLD-4, BODY-3 | done (PR #21, #22; strict BODY-3 in А9) |
+| А3 | ~~Split `day1.html` into modules~~ replaced by a rule in ADR 0030: new page code goes into modules beside the page | — | no |
+| А4 | ADR and core: where the state lives. One aggregate for the greybox world: clock, body pose checked against jumps, one wallet, things with mass in places, the service hall inside it; atomic apply and a journal; a property test that money and mass are conserved | BODY-2, WORLD-2, ADR 0003, 0004 | done (this PR, ADR 0030) |
 | А5 | Booth Б-12 on the core: the field swap by default, the bench layer on demand; the mechanic takes a module from stock and is paid from the wallet | BODY-2, decision 5 | which ship (question 1); the small ship is kept in every option but one |
 | А6 | A market and delivery to the ship by hands, cart or lift | BODY-2, WORLD-2 | no |
 | А7 | Flight: a spherical planet, orbit, the station built while the ship travels, the camera always in the head | BODY-1, WORLD-1, WORLD-2, WORLD-4 | no |
