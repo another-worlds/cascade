@@ -28,10 +28,12 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const url = `http://127.0.0.1:${server.address().port}/`;
 assert.ok(url);
-const browser = await chromium.launch({executablePath: chromiumPath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+const browser = await chromium.launch({headless: true, executablePath: chromiumPath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 try {
   const page = await browser.newPage({viewport: {width: 1280, height: 720}});
   const failures = [];
+  // Never take the real mouse: on a developer's desktop a pointer lock would trap the cursor.
+  await page.addInitScript(() => { Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
   page.on('pageerror', e => failures.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) failures.push(m.text()); });
   await page.route('https://**', route => route.abort());

@@ -31,11 +31,13 @@ await once(server, 'listening');
 const url = `http://127.0.0.1:${server.address().port}/`;
 const ALLOWED = ['cross', 'start', 'err'];
 
-const browser = await chromium.launch({executablePath: chromiumPath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+const browser = await chromium.launch({headless: true, executablePath: chromiumPath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 const report = {};
 try {
   const page = await browser.newPage({viewport: {width: 1280, height: 720}});
   const errors = [];
+  // Never take the real mouse: on a developer's desktop a pointer lock would trap the cursor.
+  await page.addInitScript(() => { Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://**', route => route.abort());
   await page.goto(url + 'day1.html');
