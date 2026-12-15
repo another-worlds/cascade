@@ -39,3 +39,4 @@ stay as a record.
 | [0028](0028-roll-back-the-codex-chain.md) | Roll back the Codex chain and keep what is worth keeping | accepted, 2026-12-15 |
 | [0029](0029-the-route-bot.md) | The route bot checks the rules on every step | accepted, 2026-12-15 |
 | [0030](0030-the-day-lives-in-the-core.md) | The world of the day lives in the core: things, money, the body | accepted, 2026-12-15 |
+| [0031](0031-the-flight-to-the-station.md) | The flight to station ST-400 in the one world | accepted, 2026-12-15 |

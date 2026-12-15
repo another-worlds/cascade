@@ -43,7 +43,8 @@ export function selfTest() {
 }
 
 // mechanic: hire the mechanic of Б-16 at the terminal instead of repairing by hand.
-export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = false} = {}) {
+// stop: the name of a checkpoint to stop at, for looking at the scene there (a picture, a debugger).
+export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = false, stop = null} = {}) {
   const {P, S} = G;
   const startPage = view.location.href;
   let step = 0;
@@ -108,7 +109,10 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
     wait(0.15);
     if (G.held) fail('The hands did not let go');
   }
-  const here = name => { report.checkpoints[name] = {t: +S.clock.toFixed(1), wallet: S.wallet, ...measure()}; };
+  const here = name => {
+    report.checkpoints[name] = {t: +S.clock.toFixed(1), wallet: S.wallet, ...measure()};
+    if (name === stop) throw {stopped: name, report};
+  };
   // The core keeps every credit and gram (ADR 0030): the totals at the end are those of the start.
   if (!G.day) fail('The page runs without the world of the day in the core');
   const totals = () => [G.day.v.money_total, G.day.v.mass_total];
@@ -222,10 +226,21 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   walk(22.6, -19.9);
   press('Кресло пилота', [23.55, P.pos.y + 1.9, -19.9], 'act');
   if (!S.flight) fail('The pilot did not take off');
-  until(() => S.ended, 90, 'the end of the first flight');
-  here('end');
+  here('takeoff');
+  // ---------- the flight to station ST-400, in the same world, 405 km up ----------
+  until(() => S.flight?.phase === 'docked', 400, () => 'landing on the pad of ST-400, now ' + S.flight?.phase);
+  here('docked');
+  G.act();                                                     // F: stand up from the seat
+  until(() => !S.flight, 5, 'standing up');
+  const D = G.DOCK;
+  walk(D.x - 4.6, D.z);                                        // down the aisle to the ramp
+  walk(D.x - 8.85, D.z);                                       // down the ramp, onto the pad
+  walk(D.x - 20, D.z);                                         // through the door of the hub
+  walk(D.x - 30, D.z + 4);
+  here('station');
   if (totals().join() !== start.join()) fail(`Money or mass changed: ${start} at the start, ${totals()} at the end`);
-  if (!G.day.v.ready || !G.day.v.seated) fail('The core does not see a working ship with the pilot in it');
+  if (!G.day.v.ready || G.day.v.seated) fail('The core does not see a working ship and the pilot on foot');
+  if (G.day.inSpot('ship_hold')?.id !== 6) fail('The crate did not fly with the ship');
   report.steps = step;
   report.wallet = S.wallet;
   report.core = {money: G.day.v.money, journal: JSON.parse(G.day.world.journal()).length};

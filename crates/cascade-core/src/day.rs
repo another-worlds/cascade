@@ -28,8 +28,9 @@ pub const REACH: f64 = 3.5;
 /// The fastest the eyes move on foot or carried by a lift, the metro car or
 /// the booth floor, m/s.
 pub const V_FOOT: f64 = 60.0;
-/// The fastest the eyes move seated in a flying ship, m/s.
-pub const V_SHIP: f64 = 1500.0;
+/// The fastest the eyes move seated in a flying ship, m/s: with the quantum drive
+/// spooled, between the city and station ST-400 (ADR 0031).
+pub const V_SHIP: f64 = 25_000.0;
 /// The fastest the booth floor moves, m/s.
 pub const V_FLOOR: f64 = 10.0;
 /// Slack for rounding in the continuity checks, metres.
