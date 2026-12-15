@@ -29,6 +29,11 @@ body{margin:0;background:#C9D6DD;color:var(--ink);font:15px/1.45 "IBM Plex Sans"
 .keys kbd{font:500 12px "IBM Plex Mono",monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:2px}
 .cross{position:fixed;z-index:2;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(243,241,236,.9);box-shadow:0 0 0 2px rgba(20,26,36,.5);pointer-events:none}
 .cross.on{background:var(--signal);width:12px;height:12px;margin:-6px 0 0 -6px}
+/* the reticle says what the hand can do (the tactile slice): a ring takes, brackets use, a dim square says not now */
+.cross.take{background:transparent;border:2px solid var(--signal);width:18px;height:18px;margin:-9px 0 0 -9px;box-sizing:border-box}
+.cross.use{background:transparent;border:2px solid var(--signal);border-top-color:transparent;border-bottom-color:transparent;border-radius:3px;width:20px;height:14px;margin:-7px 0 0 -10px;box-sizing:border-box}
+.cross.use::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--signal)}
+.cross.no{background:transparent;border:2px solid rgba(243,241,236,.55);border-radius:2px;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box}
 .hint{position:fixed;z-index:2;left:50%;top:calc(50% + 22px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:14px;white-space:nowrap;pointer-events:none;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
 .pass{position:fixed;z-index:2;right:max(12px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px));width:min(350px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;pointer-events:none}
 .pass h2{margin:0;font:600 22px/1.15 "IBM Plex Sans Condensed",sans-serif}
@@ -3357,28 +3362,31 @@ function aim() {
 }
 // What the eyes rest on goes to the visor: one label by gaze, beside the thing, only within reach
 // (Star Citizen 3.23: about 2 m, one at a time). The crosshair is the only HTML over the view.
+// the reticle by what the hand can do now: take (E — взять, купить), use (another E or F), not now (a note only)
+function crossKind(text) { return !text ? '' : /^E — (взять|купить)/.test(text) ? 'take' : /^[EF] —/.test(text) ? 'use' : 'no'; }
+function setCross(kind) { const c = $('#cross'); for (const k of ['on', 'take', 'use', 'no']) c.classList.toggle(k, k === kind || (k === 'on' && !!kind && kind !== 'no')); }
 function renderHover() {
-  const cross = $('#cross');
-  if (!hover || !dev) { cross.classList.remove('on'); if (dev) dev.look(null); return; }
+  if (!hover || !dev) { setCross(''); if (dev) dev.look(null); return; }
   if (hover.type === 'node') {
     const n = nodes.get(hover.path);
     if (!n) { hover = null; renderHover(); return; }
     const p = n.item.passport;
     const r = p.ratings.recovery_bp;
     const canFit = p.kind === 'membrane' && !(r && r.label === 'measured' && r.value >= 9800);
-    cross.classList.add('on');
+    const hint = n.item.leaf ? (canFit ? 'F — поставить мембрану 98 %' : 'Деталь: глубже не разбирается') : (n.open ? 'E — собрать обратно' : 'E — разобрать');
+    setCross(crossKind(hint));
     const rows = order(p).slice(0, 2).map(([k, v]) => [RNAME[k] || k, fmt(v)]);
     rows.push(['Сухая масса', nf(p.stock.dry_g / 1000, 1) + ' кг']);
     dev.look({title: KIND[p.kind] || p.name, code: p.design + ' · из ядра', rows,
-      hint: n.item.leaf ? (canFit ? 'F — поставить мембрану 98 %' : 'Деталь: глубже не разбирается') : (n.open ? 'E — собрать обратно' : 'E — разобрать'), at: hover.point});
+      hint, at: hover.point});
   } else if (hover.type === 'thing' && hover.near) {
     const d = hover.data;
     const facts = typeof d.facts === 'function' ? d.facts() : (d.facts || []);
     const text = d.hint ? d.hint(hover.mesh) : '';
-    cross.classList.toggle('on', !!text);
+    setCross(crossKind(text));
     dev.look({title: d.name, code: d.code, rows: facts.slice(0, 3).map(([a, b]) => [a, b]), hint: text, at: hover.point});
   } else {
-    cross.classList.remove('on');
+    setCross('');
     dev.look(null);
   }
 }
@@ -3530,9 +3538,15 @@ async function enter() {
   started = true;
   if (coarse) { $('#touch').hidden = false; return; }
   if (dragLook) return;
+  // raw movement of the mouse, without the system's acceleration, where the browser can (the tactile
+  // slice and Star Citizen: no smoothing, no acceleration); a browser that cannot gets the plain lock
   try {
-    const r = canvas.requestPointerLock();
-    if (r && r.catch) await r.catch(lockRefused);
+    const r = canvas.requestPointerLock({unadjustedMovement: true});
+    if (r && r.catch) await r.catch(e => {
+      if (e && e.name !== 'NotSupportedError') { lockRefused(); return; }
+      const plain = canvas.requestPointerLock();
+      return plain && plain.catch ? plain.catch(lockRefused) : null;
+    });
   } catch (e) { lockRefused(); }
 }
 $('#go').addEventListener('click', () => { if (S.ended) location.reload(); else enter(); });
