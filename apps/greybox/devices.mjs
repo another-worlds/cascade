@@ -203,6 +203,18 @@ export function createDevices({THREE, scene}) {
     const n = st.notices[0];
     note.paint((g, W, H) => {
       if (!n) return;
+      // the radio (ADR 0045): who speaks, a line of static, and the words fade out by themselves
+      if (n.from) {
+        g.globalAlpha = Math.max(0, Math.min(1, (n.until - st.t) / 1.2));
+        frame(g, W, H, INK.calm);
+        text(g, `РАДИО · ${n.from}`, 18, 24, 17, INK.dim, {weight: 600});
+        g.fillStyle = INK.dim;
+        for (let x = W * 0.42; x < W - 20; x += 7) g.fillRect(x, 18 + ((x * 7919) % 9), 3, 2);
+        g.font = `500 24px ${FONT}`;
+        wrapText(g, n.text, W - 40).slice(0, 2).forEach((l, i) => text(g, l, W / 2, 52 + i * 28, 24, INK.text, {align: 'center'}));
+        g.globalAlpha = 1;
+        return;
+      }
       const c = n.level === 'danger' ? INK.danger : n.level === 'attention' ? INK.attention : INK.calm;
       frame(g, W, H, c);
       g.font = `500 28px ${FONT}`;
@@ -271,7 +283,13 @@ export function createDevices({THREE, scene}) {
     wear(on) { if (on && !st.worn) st.bootT = 0; st.worn = on; dirty.lens = dirty.task = true; },
     lens(s) { if (s !== st.lensText) { st.lensText = s; dirty.lens = true; } },
     task(s) { if (s !== st.taskText) { st.taskText = s; st.journal.push(s); dirty.task = true; dirty.holo = true; } },
-    notice(s, ms = 4500, level = 'calm') { st.notices.push({text: s, until: st.t + ms / 1000, level}); if (st.notices.length > 3) st.notices.shift(); dirty.note = true; },
+    notice(s, ms = 4500, level = 'calm', from = '') {
+      // a new radio line takes the place of an older one: the radio says what is true now
+      if (from) st.notices = st.notices.filter(n => !n.from);
+      st.notices.push({text: s, until: st.t + ms / 1000, level, from});
+      if (st.notices.length > 3) st.notices.shift();
+      dirty.note = true;
+    },
     call(on) { st.calling = on; dirty.call = true; },
     // what the eyes rest on within reach: {title, code, rows, hint, at: Vector3}, or null
     look(l) {
@@ -309,6 +327,9 @@ export function createDevices({THREE, scene}) {
       st.t += dt;
       st.bootT = Math.min(1, st.bootT + dt / 0.9);
       while (st.notices.length && st.notices[0].until < st.t) { st.notices.shift(); dirty.note = true; }
+      // a radio line fades over its last 1.2 s: repaint a few times a second while it does
+      const n = st.notices[0];
+      if (n && n.from && n.until - st.t < 1.2 && Math.floor((n.until - st.t) * 8) !== Math.floor((n.until - st.t + dt) * 8)) dirty.note = true;
       st.wristK += (st.wristUp ? 1 : -1) * dt / 0.35;
       st.wristK = Math.max(0, Math.min(1, st.wristK));
     },
@@ -429,11 +450,12 @@ export function createMfds(THREE, parent, places) {
       com?.paint((g, W, H) => {
         bezel(g, W, H, ['СВЯЗЬ', 'ST-400', 'ПОРТ'], 'ST-400');
         if (!s.powered) return;
-        text(g, 'ST-400 · диспетчер', 20, 48, 24, INK.text, {weight: 600});
-        const c = s.clearance === 'ждите' ? INK.attention : INK.calm;
-        text(g, 'Площадка П-3', 20, 96, 22, INK.dim);
-        text(g, s.clearance, 20, 130, 30, c, {weight: 700});
-        text(g, s.eta ? `Прибытие через ${s.eta} с` : '', 20, 176, 22, INK.text);
+        // at the port the dispatcher of the spaceport and its window (ADR 0045), then the dispatcher of ST-400
+        const m = s.com || {who: 'ST-400 · диспетчер', where: 'Площадка П-3', what: s.clearance, sub: s.eta ? `Прибытие через ${s.eta} с` : ''};
+        text(g, m.who, 20, 48, 24, INK.text, {weight: 600});
+        text(g, m.where, 20, 96, 22, INK.dim);
+        text(g, m.what, 20, 130, 30, /ждите|нет/.test(m.what) ? INK.attention : INK.calm, {weight: 700});
+        text(g, m.sub || '', 20, 176, 22, INK.text);
       });
     },
   };
