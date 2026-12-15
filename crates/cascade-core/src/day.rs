@@ -376,6 +376,10 @@ pub enum Act {
     Wrist {
         up: bool,
     },
+    /// A debug teleport, only for development (ADR 0038): the player's eyes go
+    /// to `eye` at once, past the WORLD-2 check of continuous movement. Not in
+    /// the seat. The day counts it in `warps`, so a real route can show none.
+    Warp,
 }
 
 /// A command: what a body did, when, and where its eyes were.
@@ -406,6 +410,8 @@ pub struct Day {
     /// visor before the eyes, and the wrist device raised to them.
     pub visor: bool,
     pub wrist_up: bool,
+    /// Debug teleports in this day (`Act::Warp`): 0 in a real play of the day.
+    pub warps: u32,
     pub frames: BTreeMap<Frame, [f64; 3]>,
     pub open: BTreeMap<Cover, bool>,
     pub things: Vec<Thing>,
@@ -461,6 +467,7 @@ impl Day {
             hired: false,
             visor: false,
             wrist_up: false,
+            warps: 0,
             frames: BTreeMap::from([
                 (Frame::World, [0.0; 3]),
                 (Frame::Floor, [0.0, -60.0, 0.0]),
@@ -640,7 +647,8 @@ impl Day {
             V_FOOT
         };
         let jump = dist(c.eye, self.eyes[&c.by]);
-        if jump > v * dt + SLACK {
+        // the one way past WORLD-2: a debug teleport, counted in `warps` (ADR 0038)
+        if jump > v * dt + SLACK && c.act != Act::Warp {
             return refuse(format!(
                 "WORLD-2: глаза прыгнули на {jump:.1} м за {dt:.3} с (не больше {:.1} м)",
                 v * dt
@@ -688,6 +696,15 @@ impl Day {
                     return refuse("браслет проецирует на визор: сначала наденьте визор");
                 }
                 self.wrist_up = up;
+                Ok(())
+            }),
+            Act::Warp => player().and_then(|_| {
+                if self.seated {
+                    return refuse(
+                        "отладочный телепорт — только пешком: сначала встаньте из кресла",
+                    );
+                }
+                self.warps += 1;
                 Ok(())
             }),
         }

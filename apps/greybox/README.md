@@ -62,6 +62,12 @@ outside the view. The slider in the menu sets the radius from 100 m to «без
 The menu shows the draw calls, triangles and frames a second of the last frame.
 The code is `draw-range.mjs`.
 
+A debug teleport, only for development (ADR 0038): with `?debug` on the address
+the menu (Esc) lists ten places of the route, from the hab to station ST-400;
+a click puts the body there. It breaks WORLD-2 on purpose, the core counts each
+jump in the day's `warps`, and the route bot fails on a day with one.
+`?lite&debug` gives both test tools. The code is `debug-warp.mjs`.
+
 ## Hangar T-3 (`hangar.html`)
 
 A ship serviced by hand in a real hall (ADR 0027). The hall is 56 × 40 m

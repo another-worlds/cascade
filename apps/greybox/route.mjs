@@ -302,6 +302,8 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   until(() => S.ended, 5, 'the end of the day');
   here('end');
   if (totals().join() !== start.join()) fail(`Money or mass changed: ${start} at the start, ${totals()} at the end`);
+  // the debug teleport (ADR 0038) is for development only: a real play of the day has none
+  if (G.day.v.warps) fail(`WORLD-2: the day used ${G.day.v.warps} debug teleports (Act::Warp)`);
   if (!G.day.v.ready || G.day.v.seated) fail('The core does not see a working ship and the pilot on foot');
   if (Math.hypot(G.ship.g.position.x - 19.6, G.ship.g.position.z + 19.9) > 0.01) fail('The ship is not back on the floor of Б-12');
   const over = overBudget(report.checkpoints);
