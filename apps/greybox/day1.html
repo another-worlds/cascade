@@ -2979,7 +2979,8 @@ const INK_CALM = '#8fd3e0';
 // visor and the wrist; it lives in the address and in the menu of ?debug.
 const DEBUG_STEPS = [['hab', 'Квартира'], ['metro', 'Метро'], ['booth', 'Бокс Б-12'], ['repaired', 'Корабль починен'], ['loaded', 'Ящик в отсеке'],
   ['hangar', 'Ангар 12'], ['hangar-t3', 'Ангар Т-3'], ['takeoff', 'Взлёт'], ['docked', 'Станция ST-400'], ['delivered', 'Груз сдан'], ['landed', 'Посадка дома']];
-function jumpTo(step) { if (step) location.assign(location.pathname + '?step=' + step); }
+// the address keeps ?debug and ?lite, so the menu is there again after the jump
+function jumpTo(step) { if (!step) return; const q = new URLSearchParams(location.search); q.set('step', step); location.assign(location.pathname + '?' + q); }
 async function walkToStep(step) {
   const {walkDay} = await import('./route.mjs');
   window.__greybox.enter();
@@ -3533,7 +3534,8 @@ function warpTo(p) {
   toast('Отладка: телепорт — ' + p.name, 2500);
   return true;
 }
-createWarpMenu({search: location.search, menu: $('#start > div'), places: WARP_PLACES, warp: warpTo, resume: () => enter()});
+createWarpMenu({search: location.search, menu: $('#start > div'), places: WARP_PLACES, warp: warpTo, resume: () => enter(),
+  steps: DEBUG_STEPS.map(([key, name]) => ({name, go: () => jumpTo(key)}))});
 $('#again').addEventListener('click', () => location.reload());
 $('#ans').addEventListener('click', answerCall);
 $('#blk').addEventListener('click', blockCall);
