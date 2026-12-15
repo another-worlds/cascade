@@ -20,7 +20,7 @@ impl Body {
     }
 
     fn eye(&self) -> [f64; 3] {
-        self.day.eye
+        self.day.eye()
     }
 
     /// Walk the eyes to `to` in steps of 0.2 m every 50 ms.
@@ -35,6 +35,7 @@ impl Body {
             self.day
                 .apply(Command {
                     t_ms: self.t,
+                    by: Who::Player,
                     eye,
                     act: Act::Look,
                 })
@@ -49,6 +50,7 @@ impl Body {
         self.t += 50;
         self.day.apply(Command {
             t_ms: self.t,
+            by: Who::Player,
             eye: self.eye(),
             act,
         })
@@ -92,6 +94,7 @@ fn remote_actions_are_refused_and_leave_no_trace() {
     b.day
         .apply(Command {
             t_ms: 1,
+            by: Who::Player,
             eye: b.eye(),
             act: Act::Take { thing: 3 },
         })
@@ -108,6 +111,7 @@ fn a_teleport_of_the_eyes_is_refused() {
     let mut b = Body::new();
     let r = b.day.apply(Command {
         t_ms: 1000,
+        by: Who::Player,
         eye: BOOTH,
         act: Act::Look,
     });
@@ -120,6 +124,7 @@ fn a_teleport_of_the_eyes_is_refused() {
     b.day
         .apply(Command {
             t_ms: ms,
+            by: Who::Player,
             eye: far,
             act: Act::Look,
         })
@@ -295,6 +300,9 @@ fn acts() -> impl Strategy<Value = Act> {
         Just(Act::Look),
         Just(Act::Order),
         Just(Act::Return),
+        Just(Act::Hire),
+        Just(Act::Permit),
+        Just(Act::Hack),
         (0..COVERS.len()).prop_map(|i| Act::Open { cover: COVERS[i] }),
         (0..COVERS.len()).prop_map(|i| Act::Close { cover: COVERS[i] }),
         (0u16..6).prop_map(|thing| Act::Take { thing }),
@@ -323,6 +331,8 @@ fn targets(day: &Day) -> Vec<[f64; 3]> {
         },
         ship([1.4, 2.65, -0.5]),
         ship([SEAT[0] - 1.0, SEAT[1] + 0.4, 0.0]),
+        [29.95, -58.35, -30.0],
+        [20.5, -58.35, -36.5],
     ]
 }
 
@@ -330,7 +340,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
     #[test]
     fn money_and_mass_are_kept_and_refusals_change_nothing(
-        plan in prop::collection::vec((0usize..5, acts(), 0u64..9_000), 1..40)
+        plan in prop::collection::vec((0usize..7, acts(), 0u64..9_000), 1..40)
     ) {
         let mut b = Body::new();
         let (money, mass) = (b.day.money_total(), b.day.mass_total());
@@ -346,11 +356,169 @@ proptest! {
             prop_assert_eq!(b.day.money_total(), money);
             prop_assert_eq!(b.day.mass_total(), mass);
             prop_assert!(b.day.money.values().all(|&m| m >= 0));
-            prop_assert!(b.day.things.iter().filter(|t| t.place == Place::Hands).count() <= 1);
+            for who in BODIES {
+                let in_hands = b.day.things.iter().filter(|t| t.place == Place::Hands { who }).count();
+                prop_assert!(in_hands <= 1);
+            }
             for spot in SPOTS {
                 prop_assert!(b.day.in_spot(spot).len() <= spot.capacity());
             }
         }
         prop_assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
+    }
+}
+
+// ---------- the other ways to repair: the mechanic and the scrap ----------
+
+/// The mechanic walks at 1.9 m/s like the page's NPC and acts by himself.
+fn mechanic(b: &mut Body, to: [f64; 3], act: Act) -> cascade_core::Result<()> {
+    let from = b.day.eyes[&Who::Mechanic];
+    let d =
+        ((to[0] - from[0]).powi(2) + (to[1] - from[1]).powi(2) + (to[2] - from[2]).powi(2)).sqrt();
+    b.t += (d / 1.9 * 1000.0).ceil() as u64 + 50;
+    b.day.apply(Command {
+        t_ms: b.t,
+        by: Who::Mechanic,
+        eye: to,
+        act,
+    })
+}
+
+#[test]
+fn the_mechanic_fits_a_module_he_paid_for_and_makes_nothing() {
+    let mut b = Body::new();
+    let (money, mass) = (b.day.money_total(), b.day.mass_total());
+    b.walk(BOOTH);
+    b.act(Act::Hire).unwrap();
+    assert_eq!(b.day.money[&Account::Player], 600 - MECHANIC_PRICE);
+    assert_eq!(
+        b.day.money[&Account::Mechanic],
+        MECHANIC_PRICE - MODULE_PRICE
+    );
+    assert_eq!(b.day.money[&Account::Supplier], MODULE_PRICE);
+    refused(b.act(Act::Hire), "механик уже нанят");
+    // he cannot buy for the player or fly the ship
+    refused(
+        mechanic(&mut b, [10.0, -58.35, -38.0], Act::Order),
+        "это делает только игрок",
+    );
+    let port = [27.5, -58.35, -15.4];
+    b.wait(CONVEYOR_MS);
+    mechanic(&mut b, port, Act::Take { thing: 3 }).unwrap();
+    let hatch = {
+        let p = b.day.world(Frame::Ship, Cover::Hatch.local());
+        [p[0], p[1] + 0.2, p[2] - 1.7]
+    };
+    mechanic(
+        &mut b,
+        hatch,
+        Act::PutDown {
+            frame: Frame::Floor,
+            local: [17.0, 0.5, -24.6],
+        },
+    )
+    .unwrap();
+    mechanic(
+        &mut b,
+        hatch,
+        Act::Open {
+            cover: Cover::Hatch,
+        },
+    )
+    .unwrap();
+    mechanic(&mut b, hatch, Act::Take { thing: 0 }).unwrap();
+    mechanic(
+        &mut b,
+        hatch,
+        Act::PutDown {
+            frame: Frame::Floor,
+            local: [18.2, 0.5, -24.6],
+        },
+    )
+    .unwrap();
+    mechanic(&mut b, hatch, Act::Take { thing: 3 }).unwrap();
+    mechanic(
+        &mut b,
+        hatch,
+        Act::Put {
+            spot: Spot::ShipSlot,
+        },
+    )
+    .unwrap();
+    let inside = b.day.world(Frame::Ship, [1.4, 2.65, -0.5]);
+    mechanic(
+        &mut b,
+        inside,
+        Act::Open {
+            cover: Cover::PanelDoor,
+        },
+    )
+    .unwrap();
+    mechanic(&mut b, inside, Act::Take { thing: 1 }).unwrap();
+    mechanic(
+        &mut b,
+        inside,
+        Act::PutDown {
+            frame: Frame::Ship,
+            local: [1.4, 1.0, -0.8],
+        },
+    )
+    .unwrap();
+    mechanic(
+        &mut b,
+        inside,
+        Act::Open {
+            cover: Cover::LockerDoor,
+        },
+    )
+    .unwrap();
+    mechanic(&mut b, inside, Act::Take { thing: 2 }).unwrap();
+    assert!(b.day.hired);
+    mechanic(
+        &mut b,
+        inside,
+        Act::Put {
+            spot: Spot::ShipPanel,
+        },
+    )
+    .unwrap();
+    assert!(b.day.ready());
+    assert!(
+        !b.day.hired,
+        "the job ends when the ship works and his hands are free"
+    );
+    assert_eq!((b.day.money_total(), b.day.mass_total()), (money, mass));
+    assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
+}
+
+#[test]
+fn a_mechanic_who_jumps_is_refused() {
+    let mut b = Body::new();
+    let r = b.day.apply(Command {
+        t_ms: 100,
+        by: Who::Mechanic,
+        eye: BOOTH,
+        act: Act::Look,
+    });
+    refused(r, "WORLD-2");
+}
+
+#[test]
+fn the_scrap_needs_a_permit_or_a_broken_lock() {
+    let door = [29.95, -58.35, -30.0];
+    for permit in [true, false] {
+        let mut b = Body::new();
+        b.walk(door);
+        refused(b.act(Act::Take { thing: 5 }), "бокс Б-15 заперт");
+        b.act(if permit { Act::Permit } else { Act::Hack }).unwrap();
+        assert_eq!(
+            b.day.money[&Account::Player],
+            if permit { 600 - PERMIT_FEE } else { 600 }
+        );
+        assert_eq!(b.day.hacked, !permit);
+        refused(b.act(Act::Permit), "бокс Б-15 уже открыт");
+        b.walk([20.5, -58.35, -36.5]);
+        b.act(Act::Take { thing: 5 }).unwrap();
+        assert_eq!(b.day.thing(5).unwrap().condition, Condition::Worn);
     }
 }

@@ -113,7 +113,8 @@ setTimeout(() => {
 </script>
 <script type="module">
 import * as THREE from './three.min.js';
-import init, { Demo } from './pkg/cascade_web.js';
+import init, { Demo, DayWorld } from './pkg/cascade_web.js';
+import { DayLink, meshKind } from './day-core.mjs';
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -487,10 +488,13 @@ function updateSliders(dt) {
 }
 
 // ---------- the story state: one evening ----------
-const S = {wallet: 600, slot: 'burnt', fuse: 'fuseBurnt', order: null, belt: null, plat: 'up', scrap: 'locked', scrapT: 0, hacked: false, way: null, clock: 0, idle: 0,
+const S = {slot: 'burnt', fuse: 'fuseBurnt', order: null, belt: null, plat: 'up', scrap: 'locked', scrapT: 0, hacked: false, way: null, clock: 0, idle: 0,
   marks: {}, flight: null, seenShip: false, seenCity: false, ended: false, shutters: false, shutT: 0, lights: true, screen: false, suit: false, fridge: false, coffee: null, shower: 0, sink: 0, drank: false};
 const fixed = () => (S.slot === 'fresh' || S.slot === 'scrap') && S.fuse === 'new';
 let held = null, mech = null;
+// The world of the day in the core (ADR 0030): the money, the modules and fuses, the eyes.
+let day = null, dayTicks = 0;
+Object.defineProperty(S, 'wallet', {get: () => day ? day.wallet : 600});
 function setNote(text) { $('#note').textContent = text; }
 // Timing of the route: the first time each point is passed, for the end card.
 function mark(k) { if (S.marks[k] === undefined) S.marks[k] = S.clock; }
@@ -1167,9 +1171,10 @@ const SHIP_IN = {name: 'Палуба корабля', code: 'S-12 v1', facts: [[
 const RAMP = {name: 'Рампа', code: 'S-12 v1', facts: [['Ступени', 'по 10 см']]};
 const SEAT = {name: 'Кресло пилота', code: 'S-12 · кабина', facts: () => [['Корабль', fixed() ? 'исправен' : 'нет питания']],
   hint: () => S.flight ? '' : fixed() && S.plat === 'down' ? 'F — сесть и взлететь' : fixed() ? 'Корабль исправен. Сначала спустите его в ангар' : 'Нет питания',
-  act: () => { if (fixed() && S.plat === 'down' && !S.flight) startFlight(); }};
+  act: () => { if (fixed() && S.plat === 'down' && !S.flight && (!day || day.act({act: 'sit', seated: true}))) startFlight(); }};
 const CONSOLE = {name: 'Пульт корабля', code: 'S-12 · питание', facts: () => [['Силовой модуль', S.slot === 'burnt' ? 'сгорел' : S.slot ? 'в норме' : 'нет'], ['Предохранитель', S.fuse === 'new' ? 'в норме' : 'нет цепи']]};
-const LOCKER = {name: 'Шкафчик корабля', code: 'S-12 · запчасти', facts: [['Внутри', 'запасной предохранитель']], hint: () => lockerS.open ? 'E — закрыть' : 'E — открыть', use: () => toggleSlider(lockerS)};
+const LOCKER = {name: 'Шкафчик корабля', code: 'S-12 · запчасти', facts: [['Внутри', 'запасной предохранитель']], hint: () => lockerS.open ? 'E — закрыть' : 'E — открыть',
+  use: () => { if (!day || day.act({act: lockerS.open ? 'close' : 'open', cover: 'locker_door'})) toggleSlider(lockerS); }};
 const PANEL = {name: 'Силовой щит', code: 'S-12 · внутри', facts: () => [['Предохранитель', S.fuse === 'new' ? 'новый' : S.fuse ? 'сгорел' : 'пусто']], hint: () => panelHint(), use: () => panelUse()};
 const ship = buildShip(SHIP.x, RF, SHIP.z, SHIP_DATA, {full: true});
 mount(plat, ship.g);
@@ -2096,6 +2101,7 @@ function animateShop(time) {
 
 // ---------- the core: the water purifier in the hab is the same world as the 2D pages ----------
 let demo = null;
+const meshes = new Map();   // thing id in the core → its mesh
 const PURIFIER = 'home_farm/purifier_a';
 const nodes = new Map();
 const PURIFIER_AT = new THREE.Vector3(42.8, 0.75, -6.6).add(HOME);
@@ -2258,6 +2264,7 @@ function toggleModule(m) {
 }
 function toBench() {
   if (!held || isFuse(held) || held.userData.kind === 'cup' || benchMod) return;
+  if (day && !day.act({act: 'put', spot: 'bench'})) return;
   const m = held;
   held = null;
   m.quaternion.identity();
@@ -2267,15 +2274,23 @@ function toBench() {
   benchMod = m;
   toast('Модуль на верстаке. E — вскрыть, F — взять обратно.');
 }
-function moduleAct(m) { if (m === benchMod && !m.userData.open) { benchMod = null; pickUp(m); } }
+function moduleAct(m) {
+  if (m !== benchMod || m.userData.open) return;
+  if (day && !day.act({act: 'take', thing: m.userData.id})) return;
+  benchMod = null;
+  pickUp(m, true);
+}
 let slotMesh = makeModule('burnt'), fuseMesh = makeModule('fuseBurnt');
 const spareFuse = makeModule('fuse');
+[slotMesh, fuseMesh, spareFuse].forEach((m, id) => { m.userData.id = id; meshes.set(id, m); });
 ship.g.add(slotMesh, fuseMesh, spareFuse);
 slotMesh.position.copy(SLOT);
 fuseMesh.position.copy(FUSE_AT);
 spareFuse.position.set(2.1, 1.99, 1.5);
 {
   const sm = makeModule('scrap');
+  sm.userData.id = 5;
+  meshes.set(5, sm);
   sm.position.set(19.5, RF + 0.4, -38.3);
   scene.add(sm);
   const b14 = makeModule('burnt');
@@ -2298,8 +2313,9 @@ function moduleUse(m) {
   if (m === slotMesh || m === fuseMesh) {
     if (m === slotMesh ? !hatchS.open : !panelS.open) return;
     if (held) { toast('Руки заняты.'); return; }
+    if (day && !day.act({act: 'take', thing: m.userData.id})) return;
     if (m === slotMesh) { slotMesh = null; S.slot = null; } else { fuseMesh = null; S.fuse = null; }
-    pickUp(m);
+    pickUp(m, true);
     toast(m.userData.kind === 'burnt' ? 'Сгоревший модуль у вас в руках. Обмотка оплавлена: это и искрило.' : m.userData.kind === 'fuseBurnt' ? 'Предохранитель перегорел вместе с модулем. Запасной есть в шкафчике корабля.' : 'В руках.');
     return;
   }
@@ -2307,8 +2323,13 @@ function moduleUse(m) {
   if (m === spareFuse && m.parent === ship.g && !lockerS.open) return;
   pickUp(m);
 }
-function pickUp(m) {
+// taken: the core has already accepted the take
+function pickUp(m, taken = false) {
   if (held) { toast('Руки заняты. E по пустому месту — положить.'); return; }
+  if (m.userData.kind !== 'cup' && !taken) {
+    if (m.userData.id === undefined) { toast('Это не ваше.'); return; }
+    if (day && !day.act({act: 'take', thing: m.userData.id})) return;
+  }
   if (m.userData.open) toggleModule(m);
   if (S.belt && S.belt.mesh === m) S.belt = null;
   if (S.coffee && S.coffee.mesh === m) S.coffee = null;
@@ -2320,13 +2341,18 @@ function pickUp(m) {
 }
 function drop() {
   const m = held;
+  const at = new THREE.Vector3(P.pos.x - Math.sin(P.yaw) * 0.75, P.pos.y + (m.userData.kind === 'cup' ? 0.05 : 0.25), P.pos.z - Math.cos(P.yaw) * 0.75);
+  const onPlat = S.plat === 'up' && onFoot(plat, at.x, at.z) && Math.abs(P.pos.y - RF) < 3;
+  if (m.userData.id !== undefined && day &&
+      !day.act({act: 'put_down', frame: onPlat ? 'floor' : 'world', local: [at.x, at.y - (onPlat ? plat.at : 0), at.z]})) return;
   held = null;
   m.quaternion.identity();
-  m.position.set(P.pos.x - Math.sin(P.yaw) * 0.75, P.pos.y + (m.userData.kind === 'cup' ? 0.05 : 0.25), P.pos.z - Math.cos(P.yaw) * 0.75);
+  m.position.copy(at);
   pickables.push(m);
-  if (S.plat === 'up' && onFoot(plat, m.position.x, m.position.z) && Math.abs(P.pos.y - RF) < 3) mount(plat, m);
+  if (onPlat) mount(plat, m);
 }
 function install(where) {
+  if (day && !day.act({act: 'put', spot: where === 'slot' ? 'ship_slot' : 'ship_panel'})) return;
   const m = held;
   held = null;
   ship.g.attach(m);
@@ -2351,9 +2377,9 @@ function updateHeld() {
 }
 function returnBurnt() {
   if (!held || held.userData.kind !== 'burnt') return;
+  if (day && !day.act({act: 'return'})) return;
   scene.remove(held);
   held = null;
-  S.wallet += 40;
   toast('Сгоревший модуль ушёл в возврат. На счёт пришло 40 кр за металл.');
 }
 
@@ -2401,7 +2427,9 @@ function shipUse() {
   if (mechBusy()) { toast('Механик работает, не мешайте.'); return; }
   if (S.plat !== 'up') return;
   if (held && hatchS.open && !slotMesh && !isFuse(held)) install('slot');
-  else { toggleSlider(hatchS); if (hatchS.open && S.slot === 'burnt') toast('Люк открыт. Внутри силовой модуль: он и искрит.'); }
+  else {
+    if (day && !day.act({act: hatchS.open ? 'close' : 'open', cover: 'hatch'})) return;
+    toggleSlider(hatchS); if (hatchS.open && S.slot === 'burnt') toast('Люк открыт. Внутри силовой модуль: он и искрит.'); }
 }
 function panelHint() {
   if (held && panelS.open && !fuseMesh && isFuse(held)) return 'E — вставить предохранитель';
@@ -2410,7 +2438,9 @@ function panelHint() {
 function panelUse() {
   if (mechBusy()) { toast('Механик работает, не мешайте.'); return; }
   if (held && panelS.open && !fuseMesh && isFuse(held)) install('fuse');
-  else { toggleSlider(panelS); if (panelS.open && S.fuse === 'fuseBurnt') toast('В щите чёрный, перегоревший предохранитель.'); }
+  else {
+    if (day && !day.act({act: panelS.open ? 'close' : 'open', cover: 'panel_door'})) return;
+    toggleSlider(panelS); if (panelS.open && S.fuse === 'fuseBurnt') toast('В щите чёрный, перегоревший предохранитель.'); }
 }
 
 // the terminal of the booth
@@ -2426,24 +2456,22 @@ function termUse() {
   if (S.plat !== 'up' || mech) return;
   if (fixed()) { lowerShip(); return; }
   if (S.order || S.belt) { toast('Модуль уже заказан.'); return; }
-  if (S.wallet < 320) { toast('На счету не хватает кредитов.'); return; }
-  S.wallet -= 320;
-  S.order = {t: 8};
+  if (day && !day.act({act: 'order'})) return;
+  S.order = {t: 8, id: day ? day.onConveyor().id : 3};
   setNote('Заказан модуль PM-3 v2. Едет по конвейеру в приёмный порт бокса.');
   toast('Заказ принят: силовой модуль PM-3 v2, 320 кр. Конвейер привезёт его в приёмный порт за 8 с.');
 }
 function termAct() {
   if (S.plat !== 'up' || fixed() || mech) return;
   if (S.order || S.belt) { toast('Модуль уже едет. Поставить его можно самому.'); return; }
-  if (S.wallet < 450) { toast('На счету не хватает кредитов.'); return; }
-  mech = {phase: 'go', i: 0, pos: new THREE.Vector3(MECH_HOME.x, RF, MECH_HOME.z), t: 0};
+  if (day && !day.act({act: 'hire'})) return;
+  mech = {phase: 'go', i: 0, pos: new THREE.Vector3(MECH_HOME.x, RF, MECH_HOME.z), t: 0, module: day ? day.onConveyor().id : 3, job: 0, step: 0};
   setNote('Механик из Б-16 идёт к вашему кораблю.');
   toast('Механик принял вызов: 450 кр, всё сделает сам. Он придёт из бокса Б-16.');
 }
 function lowerShip() {
   if (!(onFoot(plat, P.pos.x, P.pos.z, 0.4) && Math.abs(P.pos.y - plat.at) < 3)) { toast('Встаньте на пол бокса: он поедет вниз вместе с вами.'); return; }
   S.plat = 'moving';
-  hatchS.open = false;
   setNote('Пол бокса уходит вниз, к ангару.');
   sendMover(plat, PAD, 10, () => {
     S.plat = 'down';
@@ -2453,43 +2481,104 @@ function lowerShip() {
 }
 
 // the mechanic walks over from Б-16, fixes both, and walks back
-const MECH_PATH = [[MECH_HOME.x, MECH_HOME.z], [5.95, -33.5], [5.95, -29], [27.95, -29], [27.95, -26.0], [SHIP.x - 2.0, SHIP.z - 3.5]];
-function updateMechanic(dt) {
-  if (!mech) return;
-  if (mech.phase === 'work') {
-    mech.t += dt;
-    mechMan.rotation.y = Math.PI;
-    if (mech.t > 1 && !hatchS.open) hatchS.open = true;
-    if (mech.t < 10) return;
-    mech.phase = 'back';
-    mech.i = 0;
-    hatchS.open = false;
-    if (fixed()) { toast('Механик: «Тут уже всё работает». Денег не взял.'); return; }
-    for (const m of [slotMesh, fuseMesh]) if (m) { ship.g.remove(m); const i = pickables.indexOf(m); if (i >= 0) pickables.splice(i, 1); }
-    slotMesh = makeModule('fresh'); ship.g.add(slotMesh); slotMesh.position.copy(SLOT);
-    fuseMesh = makeModule('fuse'); ship.g.add(fuseMesh); fuseMesh.position.copy(FUSE_AT);
-    S.slot = 'fresh';
-    S.fuse = 'new';
-    S.wallet -= 450;
-    S.way = 'mechanic';
-    mark('fixed');
-    ship.screen.material.color.set('#3FB7C8');
-    setNote('Корабль исправен. Терминал бокса опустит его в ангар.');
-    toast('Механик: «Модуль новый, и предохранитель в щите поменял, он тоже сгорел. С вас 450».', 7000);
+// The mechanic of Б-16 does the job with his own hands: he takes the module he paid the supplier
+// for from the port, swaps it at the hatch, goes up the ramp and changes the fuse with the spare
+// from the locker. The core checks every act as done by his body (BODY-2, ADR 0030).
+const MECH_DECK = RF + 1.0;
+function mechY(x, z) {   // the floor under him: the booth, the ramp or the deck of the ship
+  if (z > -20.8 && z < -19.0 && x > 11.15 && x < 13.4) return RF + 0.9 * (x - 11.15) / 2.25;
+  if (z > -21.4 && z < -18.4 && x >= 13.4 && x < 25) return MECH_DECK;
+  return RF;
+}
+const RAMP_UP = [[12.2, -24.2], [12.2, -21.6], [10.75, -21.6], [10.75, -19.9], [15.0, -19.9], [21.0, -20.4]];
+function mechStages() {
+  const m = mech.module, deck = MECH_DECK - RF;
+  return [
+    {path: [[5.95, -33.5], [5.95, -29], [27.95, -29], [27.95, -24.2], [27.0, -16.0], [27.5, -15.4]],
+      until: () => day.inSpot('booth_port')?.id === m, acts: [{act: 'take', thing: m}]},
+    {path: [[27.0, -24.2], [17.6, -24.2]],
+      acts: [{act: 'put_down', frame: 'floor', local: [16.9, 0.25, -24.7]}, {act: 'open', cover: 'hatch'}, {act: 'take', thing: 0},
+        {act: 'put_down', frame: 'floor', local: [18.3, 0.25, -24.7]}, {act: 'take', thing: m}, {act: 'put', spot: 'ship_slot'}]},
+    {path: RAMP_UP,
+      acts: [{act: 'open', cover: 'panel_door'}, {act: 'take', thing: 1}, {act: 'put_down', frame: 'floor', local: [20.6, deck + 0.05, -19.6]},
+        {act: 'open', cover: 'locker_door'}, {act: 'take', thing: 2}, {act: 'put', spot: 'ship_panel'}]},
+    {path: [...RAMP_UP].reverse().slice(1).concat([[27.95, -24.2], [27.95, -29], [5.95, -29], [5.95, -33.5], [MECH_HOME.x, MECH_HOME.z]]), acts: []},
+  ];
+}
+// Put the mesh of a thing where the core says it is.
+function placeMesh(id) {
+  const t = day.thing(id), m = meshes.get(id);
+  if (!t || !m) return;
+  for (const mv of movers) mv.items = mv.items.filter(it => it.obj !== m);
+  const i = pickables.indexOf(m);
+  if (i >= 0) pickables.splice(i, 1);
+  const p = t.place;
+  m.rotation.set(0, 0, 0);
+  if (p.at === 'hands') {
+    if (p.who === 'mechanic') { mechMan.attach(m); m.position.set(0.3, 1.0, -0.35); m.rotation.set(0, 0, 0); }
     return;
   }
-  const path = mech.phase === 'go' ? MECH_PATH : [...MECH_PATH].reverse();
-  const [tx, tz] = path[mech.i + 1];
-  const dx = tx - mech.pos.x, dz = tz - mech.pos.z, d = Math.hypot(dx, dz), step = 1.9 * dt;
-  if (d > 1e-6) mechMan.rotation.y = Math.atan2(-dx, -dz);
-  if (d <= step) {
-    mech.pos.x = tx; mech.pos.z = tz; mech.i++;
-    if (mech.i >= path.length - 1) {
-      if (mech.phase === 'go') { mech.phase = 'work'; mech.t = 0; toast('Механик у сервисного люка. Работа займёт около 10 с.'); }
-      else { mech = null; mechMan.position.set(MECH_HOME.x, RF, MECH_HOME.z); mechMan.rotation.y = MECH_HOME.yaw; return; }
+  if (p.at === 'spot' && (p.spot === 'scrapyard' || p.spot === 'supplier_stock')) { if (m.parent) m.parent.remove(m); return; }
+  if (p.at === 'spot' && (p.spot === 'ship_slot' || p.spot === 'ship_panel')) {
+    ship.g.attach(m);
+    m.position.copy(p.spot === 'ship_slot' ? SLOT : FUSE_AT);
+    m.rotation.set(0, 0, 0);
+  } else {
+    scene.attach(m);
+    m.position.fromArray(t.at);
+    m.rotation.set(0, 0, 0);
+    if ((p.at === 'loose' && p.frame === 'floor') || (p.at === 'spot' && p.spot === 'bench')) mount(plat, m);
+  }
+  pickables.push(m);
+}
+const COVER_SLIDER = {hatch: () => hatchS, panel_door: () => panelS, locker_door: () => lockerS};
+function updateMechanic(dt) {
+  if (!mech) return;
+  const stages = mechStages(), st = stages[mech.job];
+  if (!st) { mech = null; mechMan.position.set(MECH_HOME.x, RF, MECH_HOME.z); mechMan.rotation.y = MECH_HOME.yaw; return; }
+  if (mech.i < st.path.length) {
+    const [tx, tz] = st.path[mech.i];
+    const dx = tx - mech.pos.x, dz = tz - mech.pos.z, d = Math.hypot(dx, dz), step = 1.9 * dt;
+    if (d > 1e-6) mechMan.rotation.y = Math.atan2(-dx, -dz);
+    if (d <= step) { mech.pos.x = tx; mech.pos.z = tz; mech.i++; }
+    else { mech.pos.x += dx / d * step; mech.pos.z += dz / d * step; }
+    mechMan.position.set(mech.pos.x, mechY(mech.pos.x, mech.pos.z), mech.pos.z);
+    return;
+  }
+  if (mech.step === 0 && st.until && !st.until()) return;   // wait for what the stage needs, then work
+  mech.phase = st.acts.length ? 'work' : 'go';
+  mech.t += dt;
+  if (mech.t < 1.2) return;   // each act takes a moment of real time
+  mech.t = 0;
+  if (mech.step < st.acts.length) {
+    const act = st.acts[mech.step++];
+    const eye = [mech.pos.x, mechMan.position.y + EYE, mech.pos.z];
+    if (!day.act(act, 'mechanic', eye)) { mech.job = stages.length - 1; mech.i = 0; mech.step = 0; mech.phase = 'go'; return; }
+    if (act.act === 'open') COVER_SLIDER[act.cover]().open = true;
+    for (const id of [0, 1, 2, mech.module]) placeMesh(id);
+    syncS();
+    if (act.act === 'put' && fixed()) {
+      S.way = 'mechanic';
+      mark('fixed');
+      ship.screen.material.color.set('#3FB7C8');
+      setNote('Корабль исправен. Терминал бокса опустит его в ангар.');
+      toast('Механик: «Модуль новый, его я взял у поставщика. Предохранитель поставил из вашего шкафчика». Работа оплачена: 450 кр.', 7000);
     }
-  } else { mech.pos.x += dx / d * step; mech.pos.z += dz / d * step; }
-  mechMan.position.set(mech.pos.x, RF, mech.pos.z);
+    return;
+  }
+  mech.job++;
+  mech.i = 0;
+  mech.step = 0;
+  mech.phase = 'go';
+}
+// The page's names for the state of the ship, from the core.
+function syncS() {
+  if (!day) return;
+  const m = day.inSpot('ship_slot'), f = day.inSpot('ship_panel');
+  S.slot = m ? meshKind(m) : null;
+  S.fuse = f ? (f.condition === 'sound' ? 'new' : 'fuseBurnt') : null;
+  slotMesh = m ? meshes.get(m.id) || null : null;
+  fuseMesh = f ? meshes.get(f.id) || null : null;
 }
 
 // the empty booth with scrap: ask the workshop, or break the lock
@@ -2499,8 +2588,8 @@ function scrapHint() {
   if (S.scrap === 'open') return '';
   return 'E — запросить разрешение · F — взломать замок';
 }
-function askPermission() { if (S.scrap !== 'locked') return; S.scrap = 'asking'; S.scrapT = 4; toast('Запрос в цех отправлен: можно ли взять лом из свободного бокса Б-15.'); }
-function hackLock() { if (S.scrap !== 'locked') return; S.scrap = 'hacking'; S.scrapT = 10; toast('Взлом замка займёт 10 с. Охрана цеха это запишет.'); }
+function askPermission() { if (S.scrap !== 'locked' || (day && !day.act({act: 'permit'}))) return; S.scrap = 'asking'; S.scrapT = 4; toast('Запрос в цех отправлен: можно ли взять лом из свободного бокса Б-15.'); }
+function hackLock() { if (S.scrap !== 'locked' || (day && !day.act({act: 'hack'}))) return; S.scrap = 'hacking'; S.scrapT = 10; toast('Взлом замка займёт 10 с. Охрана цеха это запишет.'); }
 
 // the lift
 function rideCabin() {
@@ -2737,8 +2826,11 @@ function updateStory(dt) {
   if (S.order) {
     S.order.t -= dt;
     if (S.order.t <= 0) {
+      const id = S.order.id;
       S.order = null;
       const m = makeModule('fresh');
+      m.userData.id = id;
+      meshes.set(id, m);
       m.position.set(BELT.x, RF + 1.05, BELT.z + 0.2);
       scene.add(m);
       S.belt = {mesh: m, t: 0};
@@ -2754,7 +2846,7 @@ function updateStory(dt) {
   if (S.scrap === 'asking' || S.scrap === 'hacking') {
     S.scrapT -= dt;
     if (S.scrapT <= 0) {
-      if (S.scrap === 'asking') { S.wallet -= 20; toast('Цех: бокс Б-15 пуст, лом без хозяина. Разрешение выдано, сбор 20 кр.', 6000); }
+      if (S.scrap === 'asking') { toast('Цех: бокс Б-15 пуст, лом без хозяина. Разрешение выдано, сбор 20 кр.', 6000); }
       else { S.hacked = true; toast('Замок открыт. Охрана цеха записала взлом: позже это всплывёт.', 6000); }
       S.scrap = 'open';
     }
@@ -3016,6 +3108,8 @@ window.addEventListener('resize', () => {
 // ---------- the loop ----------
 function step(dt) {
   if (started) S.clock += dt;
+  // the eyes and the carriers go to the core four times a second (ADR 0030)
+  if (started && day && ++dayTicks % 15 === 0) day.tick();
   updateMovers(dt);
   updateTrain(dt);
   if (S.flight) updateFlight(dt);
@@ -3238,12 +3332,20 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   limit: () => S.flight && S.flight.sit >= 1 ? V_SHIP : V_FOOT,   // seated in a ship, or on foot and carried
   // what the frame does before it looks: hide what is too small to see (ADR 0014) and the rooms you are not in (ADR 0015)
   cull: () => { collectCullable(); collectZones(); cullSmall(); cullZones(); },
-  get hover() { return hover; }, get held() { return held; }, get mech() { return mech; }, get demo() { return demo; }};
+  get hover() { return hover; }, get held() { return held; }, get mech() { return mech; }, get demo() { return demo; }, get day() { return day; }};
 
 try {
   await init();
   demo = new Demo(42);
   spawnPurifier();
+  day = new DayLink(DayWorld, {
+    clock: () => S.clock,
+    head: () => (S.flight ? S.flight.eye : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z)).toArray(),
+    frames: () => ({floor: [0, plat.at, 0], ship: ship.g.position.toArray()}),
+    say: text => toast(text.replace(/^(BODY|WORLD)-\d+: /, '')),
+    changed: syncS,
+  });
+  syncS();
 } catch (e) {
   toast('Ядро мира не загрузилось: ' + (e && e.message ? e.message : e), 9000);
 }

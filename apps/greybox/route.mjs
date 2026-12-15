@@ -42,7 +42,8 @@ export function selfTest() {
   }
 }
 
-export function walkDay(G, {measure = () => ({}), view = globalThis} = {}) {
+// mechanic: hire the mechanic of Б-16 at the terminal instead of repairing by hand.
+export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = false} = {}) {
   const {P, S} = G;
   const startPage = view.location.href;
   let step = 0;
@@ -59,7 +60,7 @@ export function walkDay(G, {measure = () => ({}), view = globalThis} = {}) {
   }
   function until(done, seconds, what) {
     for (let i = 0; i < seconds / DT; i++) { if (done()) return; tick(); }
-    if (!done()) fail(`Not reached in ${seconds} s: ${what}`);
+    if (!done()) fail(`Not reached in ${seconds} s: ${typeof what === 'function' ? what() : what}`);
   }
   const wait = seconds => { for (let i = 0; i < seconds / DT; i++) tick(); };
   function walk(x, z, margin = 0.15) {
@@ -108,6 +109,10 @@ export function walkDay(G, {measure = () => ({}), view = globalThis} = {}) {
     if (G.held) fail('The hands did not let go');
   }
   const here = name => { report.checkpoints[name] = {t: +S.clock.toFixed(1), wallet: S.wallet, ...measure()}; };
+  // The core keeps every credit and gram (ADR 0030): the totals at the end are those of the start.
+  if (!G.day) fail('The page runs without the world of the day in the core');
+  const totals = () => [G.day.v.money_total, G.day.v.mass_total];
+  const start = totals();
 
   // ---------- the hab, the corridor, the outside lift ----------
   const H = G.HOME;
@@ -135,47 +140,54 @@ export function walkDay(G, {measure = () => ({}), view = globalThis} = {}) {
   walk(27.97, -25.0);
   here('booth');
   if (S.slot !== 'burnt' || S.fuse !== 'fuseBurnt') fail('The ship must start broken');
-  press('Терминал бокса', [28.98, -58.73, -26]);              // order a module, 320 кр
-  if (!S.order) fail('The terminal took no order');
-  walk(24.0, -24.2);
-  walk(17.6, -24.2);
-  press('Ваш корабль', [17.6, -58.1, -22.4], 'use', 1.2);     // open the service hatch
-  press('Силовой модуль', [17.6, -58.1, -22.12]);             // the burnt module into the hands
-  if (G.held?.userData.kind !== 'burnt') fail('The burnt module is not in the hands');
-  walk(27.0, -24.2);                                           // around the nose of the ship
-  walk(27.0, -16.0);
-  walk(27.5, -15.4);
-  until(() => !S.order && !S.belt, 20, 'the new module on the conveyor');
-  press('Приёмный порт', [27.5, -58.8, -12.91]);              // the burnt one goes back, +40 кр
-  if (G.held) fail('The port did not take the burnt module');
-  press('Силовой модуль', [27.5, -58.95, -14.2]);             // the new one into the hands
-  if (G.held?.userData.kind !== 'fresh') fail('The new module is not in the hands');
-  walk(27.0, -16.0);
-  walk(27.0, -24.2);
-  walk(17.6, -24.2);
-  press('Ваш корабль', [17.6, -58.1, -22.4]);                 // into the slot
-  if (S.slot !== 'fresh') fail('The new module is not in its slot');
-  // the fuse, inside the ship: up the ramp at the stern
-  walk(12.2, -24.2);                                           // to the foot of the ramp, past the bench
-  walk(12.2, -21.6);
-  walk(10.75, -21.6);
-  walk(10.75, -19.9);
-  walk(15.0, -19.9);
-  walk(21.0, -20.4);
-  press('Силовой щит', [21.32, -57.9, -21.64], 'use', 1.2);   // open the power panel
-  press('Предохранитель', [21.8, -57.9, -21.63]);             // the burnt fuse into the hands
-  putDown();
-  press('Шкафчик корабля', [21.7, -58, -18.72], 'use', 1.2);  // open the locker
-  press('Предохранитель', [21.7, -58.01, -18.4]);             // the spare fuse
-  press('Силовой щит', [21.32, -57.9, -21.64]);               // into the panel
+  if (mechanic) {
+    press('Терминал бокса', [28.98, -58.73, -26], 'act');     // hire the mechanic, 450 кр
+    if (!G.mech) fail('The mechanic was not hired');
+    until(() => S.slot === 'fresh' && S.fuse === 'new', 180, () => 'the mechanic repairs the ship: ' + JSON.stringify(G.mech));
+    until(() => !G.mech, 120, 'the mechanic goes back to Б-16');
+  } else {
+    press('Терминал бокса', [28.98, -58.73, -26]);              // order a module, 320 кр
+    if (!S.order) fail('The terminal took no order');
+    walk(24.0, -24.2);
+    walk(17.6, -24.2);
+    press('Ваш корабль', [17.6, -58.1, -22.4], 'use', 1.2);     // open the service hatch
+    press('Силовой модуль', [17.6, -58.1, -22.12]);             // the burnt module into the hands
+    if (G.held?.userData.kind !== 'burnt') fail('The burnt module is not in the hands');
+    walk(27.0, -24.2);                                           // around the nose of the ship
+    walk(27.0, -16.0);
+    walk(27.5, -15.4);
+    until(() => !S.order && !S.belt, 20, 'the new module on the conveyor');
+    press('Приёмный порт', [27.5, -58.8, -12.91]);              // the burnt one goes back, +40 кр
+    if (G.held) fail('The port did not take the burnt module');
+    press('Силовой модуль', [27.5, -58.95, -14.2]);             // the new one into the hands
+    if (G.held?.userData.kind !== 'fresh') fail('The new module is not in the hands');
+    walk(27.0, -16.0);
+    walk(27.0, -24.2);
+    walk(17.6, -24.2);
+    press('Ваш корабль', [17.6, -58.1, -22.4]);                 // into the slot
+    if (S.slot !== 'fresh') fail('The new module is not in its slot');
+    // the fuse, inside the ship: up the ramp at the stern
+    walk(12.2, -24.2);                                           // to the foot of the ramp, past the bench
+    walk(12.2, -21.6);
+    walk(10.75, -21.6);
+    walk(10.75, -19.9);
+    walk(15.0, -19.9);
+    walk(21.0, -20.4);
+    press('Силовой щит', [21.32, -57.9, -21.64], 'use', 1.2);   // open the power panel
+    press('Предохранитель', [21.8, -57.9, -21.63]);             // the burnt fuse into the hands
+    putDown();
+    press('Шкафчик корабля', [21.7, -58, -18.72], 'use', 1.2);  // open the locker
+    press('Предохранитель', [21.7, -58.01, -18.4]);             // the spare fuse
+    press('Силовой щит', [21.32, -57.9, -21.64]);               // into the panel
+    walk(15.0, -19.9);                                         // down the ramp
+    walk(10.75, -19.9);
+    walk(10.75, -21.6);
+    walk(12.2, -21.6);
+    walk(12.2, -24.2);
+  }
   if (!(S.slot === 'fresh' && S.fuse === 'new')) fail('The ship is not repaired');
   here('repaired');
   // ---------- down to the hangar ----------
-  walk(15.0, -19.9);                                           // down the ramp
-  walk(10.75, -19.9);
-  walk(10.75, -21.6);
-  walk(12.2, -21.6);
-  walk(12.2, -24.2);
   walk(27.97, -25.0);
   press('Терминал бокса', [28.98, -58.73, -26]);
   until(() => S.plat === 'down', 20, 'the booth floor down in the hangar');
@@ -191,7 +203,10 @@ export function walkDay(G, {measure = () => ({}), view = globalThis} = {}) {
   if (!S.flight) fail('The pilot did not take off');
   until(() => S.ended, 90, 'the end of the first flight');
   here('end');
+  if (totals().join() !== start.join()) fail(`Money or mass changed: ${start} at the start, ${totals()} at the end`);
+  if (!G.day.v.ready || !G.day.v.seated) fail('The core does not see a working ship with the pilot in it');
   report.steps = step;
   report.wallet = S.wallet;
+  report.core = {money: G.day.v.money, journal: JSON.parse(G.day.world.journal()).length};
   return report;
 }

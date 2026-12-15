@@ -60,6 +60,29 @@ Hangar T-3 keeps its own `Hall` for now. When the hall joins the world of
 the day, its parts become things of the day and its places become spots;
 that is a step of its own.
 
+## Booth Б-12 on the core (step А5, 2026-12-15)
+
+The page now asks the core before every action in Б-12, and the wallet it
+shows is the core's. Three ways to get the ship working go through it:
+
+- **By hand:** order a module at the terminal (320 кр to the supplier), the
+  conveyor brings it, give the burnt one back at the port (40 кр from the
+  scrapyard), fit the new one, change the fuse with the spare from the locker.
+- **The mechanic of Б-16** is a second body (`by: mechanic`) with his own
+  eyes, checked for reach and jumps like the player's. Hired at the terminal
+  for 450 кр, he pays the supplier 320 for the module and keeps 130 for his
+  work, takes the module from the port, swaps it at the hatch, goes up the
+  ramp and fits the spare fuse from the locker. Before, he made a module and
+  a fuse from nothing.
+- **The scrap of Б-15:** the workshop's permit (20 кр) or a broken lock
+  (`hacked`, for the law later) opens the booth; the worn module there works.
+
+Also: the bench is a spot of the booth floor, where a module is opened by
+choice (decision 5); the floor no longer closes the hatch by itself on the
+way down, because nobody is there to close it (BODY-2). The route bot plays
+the day by hand and again with the mechanic hired, and checks that the core
+ends the day with the money and mass it started with.
+
 ## Evidence
 
 `crates/cascade-core/tests/day.rs`: remote actions are refused and leave no

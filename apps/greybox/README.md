@@ -94,8 +94,11 @@ cd apps/greybox
 CASCADE_PKG=../sim2d/dist/pkg ROUTE=1 node measure.mjs day1.html node_modules/three/build/three.module.js
 ```
 
-Without `ROUTE`, `CASCADE_PKG` alone loads the page with the core and fails
-if the core does not load.
+`MECHANIC=1` plays the same day with the mechanic of Б-16 hired. Without
+`ROUTE`, `CASCADE_PKG` alone loads the page with the core and fails if the
+core does not load. The world of the day (money, modules, fuses, the eyes of
+the player and the mechanic) is in the core (ADR 0030); the page reaches it
+through `day-core.mjs`.
 
 ## Controls
 

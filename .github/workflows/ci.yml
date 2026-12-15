@@ -79,6 +79,9 @@ jobs:
       - name: Walk the day by input and check BODY and WORLD on every step
         working-directory: apps/greybox
         run: CASCADE_PKG="$RUNNER_TEMP/greybox/pkg" ROUTE=1 node measure.mjs day1.html node_modules/three/build/three.module.js
+      - name: The same day with the mechanic of Б-16 hired; the core checks his hands too
+        working-directory: apps/greybox
+        run: MECHANIC=1 CASCADE_PKG="$RUNNER_TEMP/greybox/pkg" ROUTE=1 node measure.mjs day1.html node_modules/three/build/three.module.js
       - name: Service Hangar T-3 by hand, the field swap and the bench repair
         working-directory: apps/greybox
         run: node hangar-check.mjs "$RUNNER_TEMP/greybox/pkg"
