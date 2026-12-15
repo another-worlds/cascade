@@ -53,7 +53,12 @@ one frame (WORLD-2).
   moves into the core (step А4), `head()` reads it from there, and BODY-1
   becomes a check of the page against the core.
 - The bot runs without drawing, so it does not see HTML over the view
-  (BODY-3); a browser check counts those layers (next step).
+  (BODY-3). `apps/greybox/layers.browser.mjs` opens the page in Chromium and
+  counts the HTML layers over the view, except the crosshair and the menus
+  of EX-1 and EX-2. It reports until the interface moves onto devices (step
+  А9); then `LAYERS_STRICT=1` makes a layer fail CI. On 15 December it
+  counted 10 to 14 layers in three places of the route (messages come and
+  go); the strict check needs none.
 - The route is the current one: hab, metro, booth Б-12 repaired by hand,
   hangar, first flight. It grows with stage А.
 
