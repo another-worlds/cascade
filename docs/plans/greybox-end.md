@@ -37,8 +37,10 @@ overnight pull requests, 2026-12-14, in the project chat.
    this way.
 4. **Precision:** positions are 64-bit (ADR 0003) and drawn relative to the
    camera, the "floating origin" used by planet-scale games.
-5. **The core of PR #3 goes onto the workbench in booth Б-12;** things are
-   taken by hands and tools (BODY-2).
+5. **The core of Hangar T-3 ([ADR 0027](../decisions/0027-hangar-t3-service-hall.md))
+   goes into booth Б-12;** things are taken by hands and tools (BODY-2). (Until
+   2026-12-15 this point named the Codex core of PR #3, rolled back by
+   [ADR 0028](../decisions/0028-roll-back-the-codex-chain.md).)
 6. **A CI bot walks the route** from the hab to every place without changing
    the page (WORLD-4 reachability test).
 
@@ -54,6 +56,32 @@ are each a project of their own. So, two stages.
 
 From waking up, through the workshop and the market, a flight to the station
 and back.
+
+#### How stage А is built (Claude, 2026-12-15)
+
+Brief: [../tasks/2026-12-15-claude-takeover.md](../tasks/2026-12-15-claude-takeover.md).
+Review of the vision behind it:
+[../research/2026-12-15-vision-review.md](../research/2026-12-15-vision-review.md).
+One step is one small pull request from the newest `main`, merged by Claude
+when every check is green. Each technical decision gets an ADR.
+
+| Step | What | Rules it serves | Depends on Alex |
+| --- | --- | --- | --- |
+| А0 | Roll back the Codex chain (PR #18, ADR 0028) | — | done |
+| А1 | This plan and the vision review | — | no |
+| А2 | Checks that can fail: `measure.mjs` fails on any page error, the core included; a route bot walks the current route by input and checks every frame, each check with a negative test; a counter of HTML layers over the view (reports first) | BODY-1, WORLD-1, WORLD-2, WORLD-4, BODY-3 | no |
+| А3 | Split `day1.html` into modules, so later steps are small | — | no |
+| А4 | ADR and core: where the state lives. One aggregate for the greybox world: clock, body pose checked against jumps, one wallet, things with mass in places, the service hall inside it; atomic apply and a journal; a property test that money and mass are conserved | BODY-2, WORLD-2, ADR 0003, 0004 | no |
+| А5 | Booth Б-12 on the core: the field swap by default, the bench layer on demand; the mechanic takes a module from stock and is paid from the wallet | BODY-2, decision 5 | which ship (question 1); the small ship is kept in every option but one |
+| А6 | A market and delivery to the ship by hands, cart or lift | BODY-2, WORLD-2 | no |
+| А7 | Flight: a spherical planet, orbit, the station built while the ship travels, the camera always in the head | BODY-1, WORLD-1, WORLD-2, WORLD-4 | no |
+| А8 | The station hub on foot; deliver, return, land | WORLD-4 | no |
+| А9 | Interface on devices in the world or on the body; the HTML layer counter starts failing | BODY-3 | the carrier (question 2) |
+| А10 | Frame budget measured on the route; publish; a short instruction for Alex; the decision record of the stage | — | budget numbers (question 3) |
+
+How Alex checks the result: a link to the published page and a few lines
+«where to go, what to do, what must happen»; the CI bot walks the same route
+and its log shows every rule check.
 
 ### Stage Б: the whole plan with combat
 
