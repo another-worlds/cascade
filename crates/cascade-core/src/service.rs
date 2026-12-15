@@ -492,6 +492,17 @@ pub struct Part {
     pub charge_mv: i64,
     /// Passed the bench test since its last change (modules only).
     pub certified: bool,
+    /// How worn a module is, per cent: its health is what is left (ADR 0044).
+    pub wear_pct: u8,
+}
+
+/// One line of the preflight check on the screen of «Стриж» (ADR 0044): what is checked and its
+/// health, per cent, coloured on the screen as in Star Citizen (green 100–50, yellow 50–20, red
+/// under 20, white at 0) and always shown with the number.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct CheckLine {
+    pub name: String,
+    pub health: u8,
 }
 
 /// Something in the hand.
@@ -597,6 +608,10 @@ pub struct Hall {
     pub guard_open: bool,
     /// When the ordered module comes up the freight lift, ms of world time.
     pub order_at: Option<u64>,
+    /// Hands have worked in the bay since the shift began: the check then runs its five lines.
+    pub bay_worked: bool,
+    /// The lines of the last preflight check, as the screen of «Стриж» shows them.
+    pub checked: Vec<CheckLine>,
     pub bus_on: bool,
     pub ship_ready: bool,
     pub time_ms: u64,
@@ -636,6 +651,8 @@ impl Hall {
             plugged: true,
             guard_open: false,
             order_at: None,
+            bay_worked: false,
+            checked: vec![],
             bus_on: true,
             ship_ready: false,
             time_ms: 0,
@@ -653,7 +670,8 @@ impl Hall {
         // the spare is not lying ready: it is ordered and comes up the freight lift; a used one, sound
         // but worn, lies on the shelf of big scrap (the review of the «Стриж» loop)
         hall.module("Силовой модуль СМ-4 №31", Place::Supplier);
-        hall.module("Силовой модуль СМ-4 №8, б/у", Place::Scrap);
+        let m8 = hall.module("Силовой модуль СМ-4 №8, б/у", Place::Scrap);
+        hall.parts[m8 as usize].wear_pct = 62;
         hall.add(PowerStage, "Силовой ключ, запасной", Place::Shelf);
         hall.say("Наряд: «Стриж» не готов — нет выхода силового модуля.");
         hall
@@ -676,6 +694,7 @@ impl Hall {
             measured: false,
             charge_mv: 0,
             certified: false,
+            wear_pct: 0,
         });
         id
     }
@@ -910,6 +929,7 @@ impl Hall {
     fn touch_ship(&mut self, id: PartId) {
         if self.root(id) == SHIP {
             self.ship_ready = false;
+            self.bay_worked = true;
         }
         let root = self.root(id);
         if self.parts[root as usize].kind == PowerModule {
@@ -1185,6 +1205,13 @@ impl Hall {
                     .or_else(|_| Self::reach(eye, Site::Cockpit.local(), REACH, ""));
                 near.map_err(|_| "проверку запускают со щитка или из кабины".to_string())?;
                 let problems = self.ship_problems();
+                let lines = self.preflight();
+                // five lines only after work in the bay; otherwise one: ready, or not
+                self.checked = if self.bay_worked {
+                    lines
+                } else {
+                    vec![lines[4].clone()]
+                };
                 if problems.is_empty() {
                     self.ship_ready = true;
                     self.say("«Стриж»: все линии в норме. Готов к вылету.");
@@ -1590,6 +1617,47 @@ impl Hall {
         out
     }
 
+    /// A module's health, per cent: 0 if it gives no output, else what wear has left of it.
+    pub fn health(&self, m: PartId) -> u8 {
+        if self.parts[m as usize].kind != PowerModule || !self.module_problems(m).is_empty() {
+            return 0;
+        }
+        100 - self.parts[m as usize].wear_pct.min(100)
+    }
+
+    /// The five lines of the preflight check (the tactile slice): the module in its bed, the hatch
+    /// closed, the bus powered, the diagnostics of the module, ready (the weakest of the four).
+    pub fn preflight(&self) -> Vec<CheckLine> {
+        let line = |name: &str, health: u8| CheckLine {
+            name: name.into(),
+            health,
+        };
+        let m = self.module_in_ship();
+        let bed = match m {
+            None => 0,
+            Some(_) if self.fixed && self.plugged => 100,
+            Some(_) => 40,
+        };
+        let ship = &self.parts[SHIP as usize];
+        let hatch = match self.occupant(SHIP, SHIP_HATCH) {
+            None => 0,
+            Some(_) => {
+                let t = &ship.tight[SHIP_HATCH as usize];
+                (t.iter().filter(|x| **x).count() * 100 / t.len().max(1)) as u8
+            }
+        };
+        let bus = if self.bus_on { 100 } else { 0 };
+        let diag = m.map_or(0, |m| self.health(m));
+        let ready = bed.min(hatch).min(bus).min(diag);
+        vec![
+            line("СМ-4 в ложе", bed),
+            line("Люк закрыт", hatch),
+            line("Питание шины", bus),
+            line("Диагностика", diag),
+            line("Готов", ready),
+        ]
+    }
+
     /// What keeps the ship from flying.
     pub fn ship_problems(&self) -> Vec<String> {
         let mut out = vec![];
@@ -1913,10 +1981,16 @@ mod tests {
         b.bolt(HATCH, SHIP, SHIP_HATCH);
         b.go(BREAKER, Act::ShipCheck);
         assert!(!b.hall.ship_ready, "bus is off");
+        // after work in the bay the check runs five lines; the bus line is out
+        let h: Vec<u8> = b.hall.checked.iter().map(|l| l.health).collect();
+        assert_eq!(h, vec![100, 100, 0, 100, 0], "{:?}", b.hall.checked);
+        assert_eq!(b.hall.checked[2].name, "Питание шины");
         b.go(BREAKER, Act::Breaker { on: true });
         b.go(BREAKER, Act::Guard { open: false });
         b.go(BREAKER, Act::ShipCheck);
         assert!(b.hall.ship_ready, "{:?}", b.hall.log);
+        let h: Vec<u8> = b.hall.checked.iter().map(|l| l.health).collect();
+        assert_eq!(h, vec![100; 5], "a new module: all green");
         invariants(&b.hall, total);
 
         // The workshop route on the dead module: open at the bench.
@@ -2105,8 +2179,26 @@ mod tests {
         b.go(BREAKER, Act::Breaker { on: true });
         b.go(BREAKER, Act::ShipCheck);
         assert!(b.hall.ship_ready, "{:?}", b.hall.log);
+        // a used module flies, but its diagnostics and the ready line are yellow: 38 %
+        assert_eq!(b.hall.checked[3].health, 38);
+        assert_eq!(b.hall.checked[4].health, 38);
         invariants(&b.hall, total);
         assert_eq!(Hall::replay(b.hall.journal()).unwrap(), b.hall);
+    }
+
+    /// No work in the bay: the check is one line, ready or not (ADR 0044).
+    #[test]
+    fn without_work_in_the_bay_the_check_is_one_line() {
+        let mut b = Body::new();
+        b.go(BREAKER, Act::ShipCheck);
+        assert!(!b.hall.ship_ready);
+        assert_eq!(b.hall.checked.len(), 1);
+        assert_eq!(b.hall.checked[0].name, "Готов");
+        assert_eq!(
+            b.hall.checked[0].health, 0,
+            "the dead module gives no output"
+        );
+        assert!(!b.hall.bay_worked);
     }
 
     #[test]

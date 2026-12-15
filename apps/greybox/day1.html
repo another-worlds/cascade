@@ -4102,11 +4102,13 @@ function collectZones() {
 let zoneNow = null;
 const zoneFr = new THREE.Frustum(), zoneM = new THREE.Matrix4();
 function cullZones() {
-  camera.updateMatrixWorld();
-  const p = camera.position, z = ZONES.find(z => z.has(p));
+  // the room is the one of the eyes that draw: in Hangar Т-3 the hall's, not the page's camera left at its door
+  const cam = eyesNow();
+  cam.updateMatrixWorld();
+  const p = cam.getWorldPosition(cullE.clone()), z = ZONES.find(z => z.has(p));
   let hide = null;
   if (z) {
-    zoneFr.setFromProjectionMatrix(zoneM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    zoneFr.setFromProjectionMatrix(zoneM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     if (!z.portals.some(q => q.open() && zoneFr.intersectsBox(q.box))) hide = z;
   }
   if (hide === zoneNow) return;
@@ -4168,6 +4170,7 @@ function frame(now) {
       ear: earOf(eyesNow()), giantAt: giant.position.toArray(), carAt: train.pos.toArray(), carMoving: train.state !== 'stop',
       repair: Math.abs(hp.y - RF) < 6, focus: pointer.on || (!!hover && hover.type === 'node')});
   }
+  if (t3 && inHall) t3.api.renderBay(renderer, scene);   // the bay camera of «Стриж», before the frame (ADR 0044)
   renderer.render(scene, eyesNow());
   range.end(renderer, now);
   if (shotWanted) { const take = shotWanted; shotWanted = null; take(renderer.domElement.toDataURL('image/jpeg', 0.8)); }

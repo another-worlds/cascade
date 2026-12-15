@@ -76,6 +76,7 @@ pub(crate) fn view_of(h: &Hall) -> JsResult<String> {
                     "mass_g": h.mass_g(p.id), "free": h.free(p.id),
                     "damaged": p.measured && p.damaged, "measured": p.measured,
                     "charge_mv": p.charge_mv, "certified": p.certified,
+                    "health": h.health(p.id),
                 })
             })
             .collect();
@@ -88,6 +89,8 @@ pub(crate) fn view_of(h: &Hall) -> JsResult<String> {
             // cover of the breaker, the order on its way up the freight lift
             "cart_latched": h.cart_latched, "slide": h.slide, "fixed": h.fixed,
             "plugged": h.plugged, "guard_open": h.guard_open, "order_at": h.order_at,
+            // the preflight check (ADR 0044): the lines of the last check, and the lines now
+            "checked": h.checked, "preflight": h.preflight(), "bay_worked": h.bay_worked,
         }))?)
     }
 }
