@@ -198,6 +198,9 @@ let dev = null, mfd = null;
 let map = null;
 const mapEye = new THREE.Vector3(), mapLook = new THREE.Vector3();
 let wheelT = 0;
+// Zoom on Z (the tactile slice): hold Z and the eyes see 2 times nearer, the wheel sets 1.5 to 6 times; it is a
+// narrower field of view, the camera never moves (BODY-3: «a narrower field of view or a tilted head»)
+const zoom = {held: false, set: 2, now: 1, fov0: 72};
 // The sound of the day, made in the browser (ADR 0036); it starts on the first click.
 const snd = createSound();
 function fitRender() {
@@ -2979,7 +2982,7 @@ function updateFlight(dt) {
 dev = createDevices({THREE, scene});
 mfd = createMfds(THREE, ship.g, [[5.0, 2.04, -0.6, -Math.PI / 2 + 0.3, -0.42], [5.06, 2.08, 0, -Math.PI / 2, -0.42], [5.0, 2.04, 0.6, -Math.PI / 2 - 0.3, -0.42]]);
 const ACCOUNT = {player: 'Вы', supplier: 'Поставщик модулей', scrapyard: 'Приёмка лома', mechanic: 'Механик Б-16', workshop: 'Цех', market: 'Лавка запчастей', station: 'Станция ST-400'};
-const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['F держать', 'указатель: мышь, ЛКМ'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–5', 'браслет · его приложения'], ['− / = · колесо', 'масштаб карты'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
+const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['F держать', 'указатель: мышь, ЛКМ'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–5', 'браслет · его приложения'], ['− / = · колесо', 'масштаб карты'], ['Z держать · колесо', 'приблизить, 1,5–6 раз'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
 // the character puts the visor on as the day starts; it boots (Star Citizen: the visor loads)
 function wearVisor() {
   if (day && !day.v.visor && day.act({act: 'wear', visor: true})) { dev.wear(true); snd.boot(); dev.notice('Tab — браслет: задание, счёт, звёздная карта, груз.', 9000); }
@@ -3421,8 +3424,9 @@ function toast(text, ms = 4500) {
 let locked = false, dragLook = false, dragging = false, started = false;
 const canvas = renderer.domElement;
 const look = (dx, dy) => {
-  P.yaw -= dx * 0.0022;
-  P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - dy * 0.0022));
+  const k = 0.0022 / zoom.now;   // zoomed in, the same hand turns the eyes less, for precision
+  P.yaw -= dx * k;
+  P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - dy * k));
 };
 document.addEventListener('keydown', e => {
   if (!started) return;
@@ -3434,6 +3438,7 @@ document.addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyE') use();
+  if (e.code === 'KeyZ') zoom.held = true;
   if (e.code === 'KeyF' && !e.repeat) { if (S.flight) act(); else { pointer.held = true; pointer.since = performance.now(); } }
   if (e.code === 'KeyQ') answerCall();
   if (e.code === 'KeyB') blockCall();
@@ -3441,6 +3446,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keyup', e => {
   keys.delete(e.code);
   if (t3) t3.key(e.code, false);
+  if (e.code === 'KeyZ') zoom.held = false;
   if (e.code === 'KeyF' && pointer.held) { pointer.held = false; if (pointer.on) interactMode(false); else if (started && !inHall) act(); }
 });
 // the interaction mode on and off; the marks of interaction points are found again twice a second
@@ -3471,6 +3477,7 @@ function markPoints(now) {
 }
 // the wheel scales the map while the wrist shows it: one scale a notch
 document.addEventListener('wheel', e => {
+  if (started && zoom.held && e.deltaY) { zoom.set = Math.max(1.5, Math.min(6, zoom.set * (e.deltaY < 0 ? 1.25 : 0.8))); return; }
   if (!started || !map || !dev.wristUp || dev.tabNow !== 2 || !e.deltaY) return;
   const now = performance.now();
   if (now - wheelT > 160) { map.zoom(Math.sign(e.deltaY)); wheelT = now; }
@@ -3487,6 +3494,34 @@ document.addEventListener('mousemove', e => {
   if (S.flight) headTurn(e.movementX, e.movementY);
   else (inHall ? t3.look : look)(e.movementX, e.movementY);
 });
+// ---------- the goal of the day, for the diamond on the visor (the tactile slice, wave 1) ----------
+// From where the body is and what the core says is done: the lift, the platform, the booth, the shop,
+// the cargo bay, the terminal, the pilot's seat; at the station the crate, the desk and the seat again.
+// No diamond in flight (the MFDs guide), in the hall, or while the hands work inside booth Б-12.
+const goalV = new THREE.Vector3();
+function goalNow() {
+  if (!started || !day || S.ended || S.flight || inHall) return null;
+  const p = P.pos, H = HOME, near = (y, d = 8) => Math.abs(p.y - y) < d;
+  const crate = day.v.things.find(t => t.id === 6), cs = crate && crate.place.spot;
+  const crateHeld = !!(held && held.userData.kind === 'crate'), crateInHold = cs === 'ship_hold';
+  if (p.y > 100000) {   // station ST-400
+    if (crateInHold) return {name: 'Ящик в отсеке', at: [DOCK.x - 5.2, DOCK.y + 1.2, DOCK.z]};
+    if (crateHeld) return {name: 'Приёмка грузов', at: [DOCK.x - 29, DOCK.y + 1.05, DOCK.z + 8.7]};
+    return {name: 'Кресло пилота', at: [DOCK.x + 3.95, DOCK.y + 1.9, DOCK.z]};
+  }
+  if (near(H.y)) return {name: 'Лифт', at: [56.34, H.y + 1.21, H.z - 27.96]};
+  if (near(H.y + HUB) && p.z < -1500) return {name: 'Метро, платформа 1', at: [42.4, H.y + HUB + 1.6, H.z - 43.2]};
+  if (near(0) && p.z > -400) return {name: 'Лифт вниз', at: [56.34, 1.21, -27.96]};
+  if (near(RF, 6)) {
+    const inBooth = p.x > 10 && p.x < 30 && p.z > -26.9 && p.z < -3;
+    if (!fixed()) return inBooth ? null : {name: 'Бокс Б-12', at: [28.98, -58.73, -26]};
+    if (crateHeld) return {name: 'Грузовой отсек', at: [14.4, -58.99, -19.9]};
+    if (!crateInHold) return {name: 'Лавка запчастей', at: [51.5, -58.8, -27.35]};
+    if (S.plat !== 'down') return {name: 'Терминал бокса', at: [28.98, -58.73, -26]};
+  }
+  if (near(HG, 6) && S.plat === 'down' && fixed()) return {name: 'Кресло пилота', at: ship.g.localToWorld(goalV.set(4.3, 1.9, 0)).toArray()};
+  return null;
+}
 // the ear of the sound is the eyes: where they are, and their right, up and back in the world
 const earM = new THREE.Matrix4(), earP = new THREE.Vector3(), earQ = new THREE.Quaternion(), earS = new THREE.Vector3();
 function earOf(cam) {
@@ -3819,6 +3854,11 @@ function frame(now) {
   updateHeld(dt);
   updateSparks(dt);
   followSun(camera.position);
+  // the zoom eases in and out in about a tenth of a second
+  const zt = zoom.held && !inHall ? zoom.set : 1;
+  zoom.now += (zt - zoom.now) * Math.min(1, dt * 12);
+  const fov = 2 * Math.atan(Math.tan(zoom.fov0 * Math.PI / 360) / zoom.now) * 180 / Math.PI;
+  if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
   // hold F for a fifth of a second: the interaction mode; it ends in the seat and in the hall
   if (pointer.held && !pointer.on && started && !S.flight && !inHall && performance.now() - pointer.since > 220) interactMode(true);
   if (pointer.on && (S.flight || inHall)) interactMode(false);
@@ -3832,6 +3872,7 @@ function frame(now) {
   const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
   const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
   if (text !== hud) { hud = text; if (dev) dev.lens(text.replace(/<[^>]+>/g, '')); }
+  if (dev && frameNo % 15 === 0) dev.goal(goalNow());
   if (dev) { dev.follow(eyesNow()); paintMfds(); }
   if (map) {
     const e = eyesNow(); e.getWorldPosition(mapEye); e.getWorldDirection(mapLook);
@@ -3900,7 +3941,7 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},
   enter: () => { $('#start').hidden = true; started = true; wearVisor(); },
   get dev() { return dev; }, get map() { return map; }, wrist: up => wristUp(up),
-  interact: on => interactMode(on), movePointer, pointer, get hover() { return hover; }, get heldKg() { return held ? heldKg : 0; }, updateHeld,
+  interact: on => interactMode(on), movePointer, pointer, goal: () => goalNow(), zoom, get hover() { return hover; }, get heldKg() { return held ? heldKg : 0; }, updateHeld,
   headTurn: (yaw, pitch) => { if (S.flight) { S.flight.lookYaw = yaw; S.flight.lookPitch = pitch; } },
   // For the route bot (route.mjs): where the eyes of the body are, what may cover the view, and how
   // fast the body may move now. The camera must be at head() in every frame (BODY-1).
