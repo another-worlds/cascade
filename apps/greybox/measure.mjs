@@ -140,7 +140,7 @@ let src = mods[mods.length - 1][1]
 const near = src.match(/^import .* from '\.\/[^']+\.mjs';$/gm) || [];
 for (const line of near) src = src.replace(line, '');
 const tmp = path.join(path.dirname(fileURLToPath(import.meta.url)), '.measure-page.mjs');
-fs.writeFileSync(tmp, `${near.join('\n')}\nexport default async function(THREE, init, Demo, DayWorld) {\n${src}\n}\n`);
+fs.writeFileSync(tmp, `${near.join('\n')}\nexport default async function(THREE, init, Demo, DayWorld, ServiceHall) {\n${src}\n}\n`);
 const page = (await import(pathToFileURL(tmp).href + '?' + Date.now())).default;
 const t0 = performance.now();
 let coreError = null;
@@ -151,9 +151,9 @@ if (process.env.CASCADE_PKG) {
     try { return await core.default({module_or_path: fs.readFileSync(path.join(pkg, 'cascade_web_bg.wasm'))}); }
     catch (e) { coreError = e; throw e; }
   };
-  await page(THREE, init, core.Demo, core.DayWorld);
+  await page(THREE, init, core.Demo, core.DayWorld, core.ServiceHall);
 } else {
-  await page(THREE, async () => { throw new Error('no core in node'); }, class {}, class {});
+  await page(THREE, async () => { throw new Error('no core in node'); }, class {}, class {}, class {});
 }
 const buildMs = performance.now() - t0;
 const G = globalThis.__greybox;

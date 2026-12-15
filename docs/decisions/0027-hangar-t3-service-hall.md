@@ -6,7 +6,7 @@ of 14 December, in his words: «сделай в движке амбициозн�
 parallel with Codex's hangar work (ADR 0024, 0025 on `codex/hangar-architecture`)
 so the two can be compared; it does not change Codex's pages.
 
-The ship «Кайра» was replaced by «Стриж» СТ-20 on 2026-12-15 ([ADR 0032](0032-the-players-ship.md)).
+The ship «Кайра» was replaced by «Стриж» СТ-20 on 2026-12-15 ([ADR 0032](0032-the-players-ship.md)); the hall joined the world of «Первый день» the same day ([ADR 0033](0033-hangar-t3-in-the-world.md)).
 
 ## Context
 

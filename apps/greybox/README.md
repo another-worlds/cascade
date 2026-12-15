@@ -48,7 +48,7 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 | `package.json`, `package-lock.json` | three.js 0.186.1 and esbuild 0.25.10, pinned |
 | `build.sh` | Bundles three.js, wraps each page in a full document, copies the core |
 | `measure.mjs` | Counts draw calls, triangles and instances of a page without a GPU (ADR 0014) |
-| `hangar.html`, `hangar.mjs`, `hangar-scene.mjs` | Hangar T-3: the hall, the ship «Стриж» СТ-20 (Drake Cutter class) and the workshop on the core's `ServiceHall` (ADR 0027) |
+| `hangar.html`, `hangar.mjs`, `hangar-scene.mjs` | Hangar T-3: the hall, the ship «Стриж» СТ-20 (Drake Cutter class) and the workshop on the core's `ServiceHall` (ADR 0027); alone in `hangar.html`, and a guest in the world of «Первый день» west of hangar 12 (ADR 0033) |
 | `hangar-check.mjs` | Plays the field swap and the bench repair through the page with the real core and body physics |
 | `hangar.browser.mjs` | Opens Hangar T-3 in Chromium and saves pictures of nine views |
 

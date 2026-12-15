@@ -13,10 +13,14 @@
 // centre of the floor, the ship's nose to +z (south, the door).
 //
 // Greybox simplifications, marked: fastener heads are drawn 1.5 times their
-// size so they can be seen; the crane moves but does not lift yet; the hall
-// is not yet joined by a walkable passage to the hangar of «Первый день».
+// size so they can be seen; the crane moves but does not lift yet.
+//
+// The hall runs alone (`hangar.html`) or as a guest in the world of «Первый день» (`host`): then it is
+// built into a group at `host.origin` of the host's scene, draws nothing itself and lights only its
+// inside; the host steps it and hands it the body while the body is in the hall (ADR 0033). A door in
+// the east wall leads to the corridor to hangar 12 of the spaceport.
 
-export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
+export async function run({THREE, ServiceHall, canvas, ui, storage, size, host = null}) {
   // ---------- the person: metrics of the game (metres, seconds) ----------
   const R = 0.3, H = 1.8, EYE = 1.65, STEP = 0.36, WALK = 2.8, RUN = 6.0, JUMP = 3.4, G = 9.81;
   const KEY = 'cascade.hangar-t3.v1';
@@ -40,20 +44,29 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   const save = () => { try { storage?.setItem(KEY, hall.save()); } catch { /* storage off: one page only */ } };
 
   // ---------- renderer, scene, camera ----------
-  const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
-  renderer.setPixelRatio(Math.min(2, globalThis.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1b2430);
-  scene.fog = new THREE.FogExp2(0x1b2430, 0.0016);
-  const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.03, 3000);
+  let renderer = null, scene;
+  if (host) {
+    // a guest: everything of the hall hangs from one group at its place in the host's world
+    scene = new THREE.Group();
+    scene.position.set(...host.origin);
+    host.scene.add(scene);
+  } else {
+    renderer = new THREE.WebGLRenderer({canvas, antialias: true});
+    renderer.setPixelRatio(Math.min(2, globalThis.devicePixelRatio || 1));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1b2430);
+    scene.fog = new THREE.FogExp2(0x1b2430, 0.0016);
+  }
+  // the camera is the eyes of the body; as a guest it hangs in the group, so its place in the world is right
+  const camera = host ? new THREE.PerspectiveCamera(72, 16 / 9, 0.05, 1.6e6) : new THREE.PerspectiveCamera(72, 16 / 9, 0.03, 3000);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
   const fit = () => {
     const [w, h] = size();
-    renderer.setSize(w, h, false);
+    if (renderer) renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   };
@@ -138,10 +151,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   const [HW, HCL, HD] = layout.hall;
   const X0 = -HW / 2, X1 = HW / 2, Z0 = -HD / 2, Z1 = HD / 2, ROOF = HCL + 3;
   deco(X0 - 0.3, -0.3, Z0 - 0.3, X1 + 0.3, 0, Z1, M.floor, {shadow: false});
-  walks.push({x0: -400, x1: 400, z0: -400, z1: 400, y: () => 0});
-  // the apron outside the door, and the city beyond
-  deco(-300, -0.32, Z1, 300, -0.02, 320, M.apron, {shadow: false});
-  {
+  // the floor of the hall and of the apron before its door; alone, the apron and a city beyond it
+  walks.push(host ? {x0: X0, x1: X1 + 0.5, z0: Z0, z1: Z1 + 0.5, y: () => 0} : {x0: -400, x1: 400, z0: -400, z1: 400, y: () => 0});
+  if (!host) deco(-300, -0.32, Z1, 300, -0.02, 320, M.apron, {shadow: false});
+  if (!host) {
     const towers = [];
     let s = 7;
     const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -161,7 +174,13 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   // walls: west, east, north; the south wall around the door
   const DOOR = [-17, 17, 12];
   box(X0 - 0.4, 0, Z0, X0, ROOF, Z1, M.wall);
-  box(X1, 0, Z0, X1 + 0.4, ROOF, Z1, M.wall);
+  // the east wall, with the door of the corridor to hangar 12 (1.8 × 2.2 m)
+  const EAST = [13.4, 15.2];
+  box(X1, 0, Z0, X1 + 0.4, ROOF, EAST[0], M.wall);
+  box(X1, 0, EAST[1], X1 + 0.4, ROOF, Z1, M.wall);
+  box(X1, 2.2, EAST[0], X1 + 0.4, ROOF, EAST[1], M.wall);
+  deco(X1 - 0.02, 0, EAST[0] - 0.08, X1, 2.28, EAST[0], M.accent);
+  deco(X1 - 0.02, 0, EAST[1], X1, 2.28, EAST[1] + 0.08, M.accent);
   box(X0, 0, Z0 - 0.4, X1, ROOF, Z0, M.wall);
   box(X0, 0, Z1, DOOR[0], ROOF, Z1 + 0.4, M.wall);
   box(DOOR[1], 0, Z1, X1, ROOF, Z1 + 0.4, M.wall);
@@ -207,14 +226,24 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   }
 
   // ---------- lights ----------
-  scene.add(new THREE.HemisphereLight(0xc8d4e0, 0x3a3530, 1.25));
-  const sun = new THREE.DirectionalLight(0xfff1e0, 1.6);
-  sun.position.set(-12, 40, 18);
-  sun.target.position.set(0, 0, 0);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, {left: -32, right: 32, top: 26, bottom: -26, near: 5, far: 90});
-  scene.add(sun, sun.target);
+  // alone: the sky light and a sun; a guest is lit by the host's sky and by its own lamps
+  if (!host) {
+    scene.add(new THREE.HemisphereLight(0xc8d4e0, 0x3a3530, 1.25));
+    const sun = new THREE.DirectionalLight(0xfff1e0, 1.6);
+    sun.position.set(-12, 40, 18);
+    sun.target.position.set(0, 0, 0);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, {left: -32, right: 32, top: 26, bottom: -26, near: 5, far: 90});
+    scene.add(sun, sun.target);
+  } else {
+    // two big lamps under the roof: every point light costs every lit material of the host's world
+    for (const x of [X0 + 14, X1 - 14]) {
+      const l = new THREE.PointLight(0xfff1e0, 45, 40, 1.4);
+      l.position.set(x, HCL - 1, 0);
+      scene.add(l);
+    }
+  }
   for (const [x, y, z] of [[0, 3.9, -8], [0, 3.9, 2], [0, 3.9, 9], [-17, 4.5, -7]]) {
     const l = new THREE.PointLight(0xffe6c8, 6, 9, 1.6);
     l.position.set(x, y, z);
@@ -1267,7 +1296,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
     const real = last ? Math.max(0, (now - last) / 1000) : 0.016;
     last = now;
     step(Math.min(0.05, real), real);
-    renderer.render(scene, camera);
+    if (renderer) renderer.render(scene, camera);
   }
   function step(dt, worldDt = dt) {
     clock += worldDt * 1000;
@@ -1347,5 +1376,15 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size}) {
   };
   // the menu or a lost focus lets go of every held key and button; the world goes on
   const release = () => { for (const k of [...keys]) key(k, false); };
+  // A guest gets the body at the door: where it stands and looks, in the frame of the hall.
+  function enter(pos, yaw, pitch) {
+    P.pos.set(pos[0], pos[1], pos[2]); P.vel.set(0, 0, 0);
+    P.yaw = P.want = yaw; P.pitch = pitch;
+    camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
+    camera.rotation.set(P.pitch, P.yaw, 0);
+  }
+  // Is a point of the hall's frame inside the hall? Past the doors the host's world takes the body.
+  const inside = (x, z) => x > X0 && x < X1 + 0.2 && z > Z0 && z < Z1 + 0.3;
+  Object.assign(api, {enter, inside, group: scene, X1, EAST, EYE});
   return {frame, key, release, look, fit, restart, api};
 }

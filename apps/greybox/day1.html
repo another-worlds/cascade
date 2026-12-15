@@ -113,7 +113,8 @@ setTimeout(() => {
 </script>
 <script type="module">
 import * as THREE from './three.min.js';
-import init, { Demo, DayWorld } from './pkg/cascade_web.js';
+import init, { Demo, DayWorld, ServiceHall } from './pkg/cascade_web.js';
+import { run as runHall } from './hangar-scene.mjs';
 import { DayLink, meshKind } from './day-core.mjs';
 import { V_SHIP, STATION, DOCK, WAY, APPROACH, BUILD_AT, PLANET_R, line, along } from './flight-path.mjs';
 {
@@ -178,7 +179,10 @@ try {
 // and stay at the screen's own resolution. Change RENDER_HEIGHT, or open the page with
 // ?h=1440 to try another; it is never sharper than the screen itself.
 const RENDER_HEIGHT = Number(new URLSearchParams(location.search).get('h')) || 1080;
+// Hangar T-3, a guest of this world, and whether the body is in it (ADR 0033; see «Hangar T-3 in the world»).
+let t3 = null, inHall = false;
 function fitRender() {
+  if (t3) t3.fit();
   const ratio = Math.min(window.devicePixelRatio || 1, RENDER_HEIGHT / Math.max(1, view.clientHeight));
   renderer.setPixelRatio(ratio);
   renderer.setSize(view.clientWidth, view.clientHeight);
@@ -1323,6 +1327,9 @@ const lanesC = [];
 
 // ---------- the hangar under the booths, open to the city and its traffic ----------
 const HX = [-24, 50], HZ = [-36, 0.2];
+// Hangar T-3 (ADR 0027, 0033): the service hall west of hangar 12, at the core's anchor, on the hangar's
+// floor; a corridor of 28 m from the door in hangar 12's west wall to the door in the hall's east wall.
+const T3_AT = [-80, HG, -40], T3_DOOR = [-26.6, -24.8];
 addBox(HX[0], HG - 0.3, HZ[0], HX[1], HG, HZ[1], M.floor, {kit: FLOORP});
 {
   const [px0, px1, pz0, pz1] = [B12.x0 - 0.15, B12.x1 + 0.15, -27.1, B12.z1 + 0.2];
@@ -1336,7 +1343,11 @@ addBox(HX[0], HG - 0.3, HZ[0], HX[1], HG, HZ[1], M.floor, {kit: FLOORP});
   addBox(px0, HC, pz1 - 0.2, px1, RF - 0.3, pz1, M.wall);
   for (const [a, b, c, d] of [[px0 - 0.3, pz0 - 0.3, px1 + 0.3, pz0], [px0 - 0.3, pz1, px1 + 0.3, pz1 + 0.3], [px0 - 0.3, pz0, px0, pz1], [px1, pz0, px1 + 0.3, pz1]]) deco(a, HG, b, c, HG + 0.01, d, M.accent, {edges: false});
 }
-addBox(HX[0] - 0.2, HG, HZ[0] - 0.2, HX[0], HC, HZ[1], M.wall);
+// the west wall, with the door of the corridor to Hangar T-3 (ADR 0033)
+addBox(HX[0] - 0.2, HG, HZ[0] - 0.2, HX[0], HC, T3_DOOR[0], M.wall);
+addBox(HX[0] - 0.2, HG, T3_DOOR[1], HX[0], HC, HZ[1], M.wall);
+addBox(HX[0] - 0.2, HG + 2.2, T3_DOOR[0], HX[0], HC, T3_DOOR[1], M.wall);
+label('Ангар Т-3 · цех обслуживания', HX[0] + 0.05, HG + 2.9, (T3_DOOR[0] + T3_DOOR[1]) / 2, 0.3);
 addBox(HX[1], HG, HZ[0] - 0.2, HX[1] + 0.2, HC, HZ[1], M.wall);
 addBox(HX[0], HG, HZ[0] - 0.2, HX[1], HC, HZ[0], M.wall);
 addBox(HX[0], HG, HZ[1] - 0.3, HX[1], HC, HZ[1] - 0.25, M.field, {edges: false, noPick: true});
@@ -1372,6 +1383,26 @@ deco(44, HG + 12, -30, 50, HG + 16, -24, M.glassDoor, {kit: {name: 'Будка �
 deco(-24, HC - 1.2, -20, 50, HC - 0.6, -19, M.frame);
 label('Ангар 12 · выход в город', 13, HC - 2.2, HZ[1] - 0.6, 0.5);
 label('Поле: люди не пройдут, корабли пройдут', 13, HG + 4, HZ[1] - 0.6, 0.3);
+
+// ---------- the corridor to Hangar T-3, the hall's place in the building and its apron ----------
+{
+  const [z0, z1] = T3_DOOR, x0 = T3_AT[0] + 28, x1 = HX[0] - 0.2;
+  addBox(x0, HG - 0.3, z0 - 0.2, x1, HG, z1 + 0.2, M.floor, {kit: FLOORP});
+  addBox(x0, HG, z0 - 0.4, x1, HG + 2.8, z0 - 0.2, M.wall);
+  addBox(x0, HG, z1 + 0.2, x1, HG + 2.8, z1 + 0.4, M.wall);
+  addBox(x0, HG + 2.6, z0 - 0.4, x1, HG + 2.8, z1 + 0.4, M.wall);
+  for (let x = x0 + 3; x < x1 - 2; x += 6) lamp(x, z0 + 0.3, x + 1.2, z1 - 0.3, HG + 2.6);
+  deco(x0, HG + 0.005, (z0 + z1) / 2 - 0.2, x1, HG + 0.02, (z0 + z1) / 2 + 0.2, M.path, {edges: false, shadow: false});
+  // the spaceport's block goes on west under the hall and its apron, and over the hall
+  const f = {edges: false, shadow: false};
+  deco(T3_AT[0] - 28.5, GROUND - DEPTH, T3_AT[2] - 20.5, -40, HG - 0.3, HZ[1], M.facade, f);
+  deco(T3_AT[0] - 28.5, HG + 17.4, T3_AT[2] - 20.5, -40, 160, T3_AT[2] + 19.6, M.facade, f);
+  // the apron before the door of the hall: a deck open to the city behind a field, as at hangar 12
+  addBox(T3_AT[0] - 28, HG - 0.3, T3_AT[2] + 20, T3_AT[0] + 36, HG, HZ[1], M.floor, {kit: {name: 'Перрон Ангара Т-3', code: 'космопорт', facts: [['Отсюда', 'корабли уходят в город']]}});
+  addBox(T3_AT[0] + 36, HG, T3_AT[2] + 20, T3_AT[0] + 36.2, HC, HZ[1], M.wall);
+  addBox(T3_AT[0] - 28.2, HG, T3_AT[2] + 20, T3_AT[0] - 28, HC, HZ[1], M.wall);
+  addBox(T3_AT[0] - 28, HG, HZ[1] - 0.3, T3_AT[0] + 36, HC, HZ[1] - 0.25, M.field, {edges: false, noPick: true});
+}
 
 // ---------- the spaceport building: blocks around all of this; open at the hangar, the atrium and the station ----------
 {
@@ -2858,6 +2889,43 @@ function updateFlight(dt) {
   camera.position.copy(f.eye);
   camera.lookAt(g.localToWorld(tmpV2.set(80, 2.2, 0)));
 }
+// ---------- Hangar T-3 in the world (ADR 0033) ----------
+// The hall is a guest of this world: built at T3_AT, its own core, its hands, tools and cart. While
+// the body is inside it, the hall walks it and draws with its eyes; past its doors this page takes it
+// back. The body is one: its place is always P, in the world's frame.
+const hallUi = {
+  focus(text, on) { const h = $('#hint'); h.hidden = !text; h.textContent = text || ''; $('#cross').classList.toggle('on', !!on); },
+  notice(text) { if (text) toast(text, 5000); },
+};
+function enterHall() {
+  const x = P.pos.x - T3_AT[0], z = P.pos.z - T3_AT[2];
+  if (!t3.api.inside(x, z)) return;
+  inHall = true;
+  t3.api.enter([x, P.pos.y - T3_AT[1], z], P.yaw, P.pitch);
+  for (const k of [...keys]) t3.key(k, true);   // the keys held at the door stay held
+  keys.clear();
+  hover = null;
+  renderHover();
+  setNote('Ангар Т-3: цех обслуживания. Наряд — на стойке у западной стены.');
+}
+function stepHall(dt) {
+  const H3 = t3.api.P;
+  t3.api.step(dt);
+  P.pos.set(H3.pos.x + T3_AT[0], H3.pos.y + T3_AT[1], H3.pos.z + T3_AT[2]);
+  P.yaw = H3.yaw; P.pitch = H3.pitch;
+  if (t3.api.inside(H3.pos.x, H3.pos.z)) return;
+  // out through a door: this page walks the body again, from where it stands
+  inHall = false;
+  P.vel.set(0, 0, 0);
+  for (const k of [...t3.api.keys]) { t3.key(k, false); keys.add(k); }
+  keys.delete('Mouse0');
+  hallUi.focus('', false);
+  camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
+  camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+}
+// The eyes that draw now: the page's camera, or the hall's while the body is in the hall.
+const eyesNow = () => inHall ? t3.api.camera : camera;
+
 // F in the seat of a ship at rest: stand up.
 function standUp() {
   const f = S.flight;
@@ -3090,7 +3158,7 @@ const ray = new THREE.Raycaster();
 const centre = new THREE.Vector2(0, 0);
 let hover = null, frameNo = 0;
 function aim() {
-  if (S.flight) return;
+  if (S.flight || inHall) return;
   camera.updateMatrixWorld();
   ray.setFromCamera(centre, camera);
   ray.far = 1.2e6;
@@ -3191,6 +3259,7 @@ const look = (dx, dy) => {
 };
 document.addEventListener('keydown', e => {
   if (!started) return;
+  if (inHall) { if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); if (!e.repeat) t3.key(e.code, true); return; }
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyE') use();
@@ -3198,15 +3267,15 @@ document.addEventListener('keydown', e => {
   if (e.code === 'KeyQ') answerCall();
   if (e.code === 'KeyB') blockCall();
 });
-document.addEventListener('keyup', e => keys.delete(e.code));
+document.addEventListener('keyup', e => { keys.delete(e.code); if (t3) t3.key(e.code, false); });
 window.addEventListener('blur', () => keys.clear());
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (!locked && started && !dragLook && !S.ended) { $('#start').hidden = false; $('#go').textContent = 'Продолжить'; keys.clear(); }
 });
-document.addEventListener('mousemove', e => { if (!S.flight && (locked || (dragLook && dragging))) look(e.movementX, e.movementY); });
-canvas.addEventListener('mousedown', () => { dragging = true; });
-document.addEventListener('mouseup', () => { dragging = false; });
+document.addEventListener('mousemove', e => { if (!S.flight && (locked || (dragLook && dragging))) (inHall ? t3.look : look)(e.movementX, e.movementY); });
+canvas.addEventListener('mousedown', e => { dragging = true; if (inHall && locked && e.button === 0) t3.key('Mouse0', true); });
+document.addEventListener('mouseup', e => { dragging = false; if (t3 && e.button === 0) t3.key('Mouse0', false); });
 const coarse = matchMedia('(pointer: coarse)').matches;
 function useDrag() {
   if (dragLook) return;
@@ -3273,7 +3342,8 @@ function step(dt) {
   streamStation();
   planetMesh.visible = (S.flight ? ship.g.position.y : P.pos.y) > 20000;
   if (S.flight) updateFlight(dt);
-  else if (started) updatePlayer(dt);
+  else if (started && inHall) stepHall(dt);
+  else if (started) { updatePlayer(dt); if (t3) enterHall(); }
   else { camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); }
   updateDoors(dt);
   updateStory(dt);
@@ -3462,7 +3532,7 @@ function frame(now) {
   const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
   const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
   if (text !== hud) { hud = text; $('#metrics').innerHTML = text; }
-  renderer.render(scene, camera);
+  renderer.render(scene, eyesNow());
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -3476,6 +3546,7 @@ function face(x, y, z) {
   const dx = x - P.pos.x, dy = y - (P.pos.y + EYE), dz = z - P.pos.z;
   P.yaw = Math.atan2(-dx, -dz);
   P.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+  if (inHall) { const H3 = t3.api.P; H3.yaw = H3.want = P.yaw; H3.pitch = P.pitch; }
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
@@ -3486,7 +3557,12 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   enter: () => { $('#start').hidden = true; started = true; },
   // For the route bot (route.mjs): where the eyes of the body are, what may cover the view, and how
   // fast the body may move now. The camera must be at head() in every frame (BODY-1).
-  camera, scene, DOCK,
+  camera, scene, DOCK, T3_AT,
+  // the eyes that draw now, in the world (BODY-1); the hall and whether the body is in it
+  eyes: () => eyesNow().getWorldPosition(new THREE.Vector3()),
+  // hold or let go of a key, for whoever walks the body now
+  hold: (code, down) => { if (inHall) t3.key(code, down); else if (down) keys.add(code); else keys.delete(code); },
+  get t3() { return t3; }, get inHall() { return inHall; },
   get flight() { return S.flight; },
   head: () => S.flight ? S.flight.eye.clone() : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z),
   shield: () => started && (fading || !$('#start').hidden),
@@ -3499,6 +3575,8 @@ try {
   await init();
   demo = new Demo(42);
   spawnPurifier();
+  t3 = await runHall({THREE, ServiceHall, canvas: null, ui: hallUi, storage: null,
+    size: () => [view.clientWidth || 16, view.clientHeight || 9], host: {scene, origin: T3_AT}});
   day = new DayLink(DayWorld, {
     clock: () => S.clock,
     head: () => (S.flight ? S.flight.eye : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z)).toArray(),
