@@ -118,6 +118,7 @@ import init, { Demo, DayWorld, ServiceHall } from './pkg/cascade_web.js';
 import { run as runHall } from './hangar-scene.mjs';
 import { DayLink, meshKind } from './day-core.mjs';
 import { createDevices, createMfds } from './devices.mjs';
+import { createMap } from './map.mjs';
 import { createSound } from './sound.mjs';
 import { createDrawRange } from './draw-range.mjs';
 import { createWarpMenu } from './debug-warp.mjs';
@@ -188,6 +189,10 @@ const RENDER_HEIGHT = Number(new URLSearchParams(location.search).get('h')) || 1
 let t3 = null, inHall = false;
 // The devices on the body (visor, wrist) and the ship's MFDs (ADR 0034; see «the devices on the body»).
 let dev = null, mfd = null;
+// The map of every scale on the wrist (ADR 0039): from the room to the star system.
+let map = null;
+const mapEye = new THREE.Vector3(), mapLook = new THREE.Vector3();
+let wheelT = 0;
 // The sound of the day, made in the browser (ADR 0036); it starts on the first click.
 const snd = createSound();
 function fitRender() {
@@ -2949,7 +2954,7 @@ function updateFlight(dt) {
 dev = createDevices({THREE, scene});
 mfd = createMfds(THREE, ship.g, [[5.0, 2.04, -0.6, -Math.PI / 2 + 0.3, -0.42], [5.06, 2.08, 0, -Math.PI / 2, -0.42], [5.0, 2.04, 0.6, -Math.PI / 2 - 0.3, -0.42]]);
 const ACCOUNT = {player: 'Вы', supplier: 'Поставщик модулей', scrapyard: 'Приёмка лома', mechanic: 'Механик Б-16', workshop: 'Цех', market: 'Лавка запчастей', station: 'Станция ST-400'};
-const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–6', 'браслет · его приложения'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
+const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–6', 'браслет · его приложения'], ['− / = · колесо', 'масштаб карты'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
 // the character puts the visor on as the day starts; it boots (Star Citizen: the visor loads)
 function wearVisor() {
   if (day && !day.v.visor && day.act({act: 'wear', visor: true})) { dev.wear(true); snd.boot(); dev.notice('Tab — браслет: задание, счёт, звёздная карта, груз.', 9000); }
@@ -3390,6 +3395,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Tab') { e.preventDefault(); wristUp(!dev.wristUp); return; }
   if (dev && dev.wristUp && e.shiftKey && dev.tabNow === 5 && /^Digit[1-9]$/.test(e.code)) { jumpTo(DEBUG_STEPS[Number(e.code.slice(5)) - 1]?.[0]); return; }
   if (dev && dev.wristUp && /^Digit[1-6]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
+  if (map && dev.wristUp && dev.tabNow === 2 && /^(Minus|Equal|NumpadSubtract|NumpadAdd)$/.test(e.code)) { map.zoom(/Minus|Subtract/.test(e.code) ? 1 : -1); return; }
   if (e.code === 'F8') { e.preventDefault(); bugReport(); return; }
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
@@ -3399,6 +3405,12 @@ document.addEventListener('keydown', e => {
   if (e.code === 'KeyB') blockCall();
 });
 document.addEventListener('keyup', e => { keys.delete(e.code); if (t3) t3.key(e.code, false); });
+// the wheel scales the map while the wrist shows it: one scale a notch
+document.addEventListener('wheel', e => {
+  if (!started || !map || !dev.wristUp || dev.tabNow !== 2 || !e.deltaY) return;
+  const now = performance.now();
+  if (now - wheelT > 160) { map.zoom(Math.sign(e.deltaY)); wheelT = now; }
+}, {passive: true});
 window.addEventListener('blur', () => keys.clear());
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
@@ -3695,7 +3707,8 @@ let hud = '';
 let last = performance.now();
 const t0 = last;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // never a step back: the first frame can come before the page's own start (a browser, the measure in Node)
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   step(dt);
   range.begin(eyesNow());
@@ -3715,6 +3728,12 @@ function frame(now) {
   const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
   if (text !== hud) { hud = text; if (dev) dev.lens(text.replace(/<[^>]+>/g, '')); }
   if (dev) { dev.follow(eyesNow()); paintMfds(); }
+  if (map) {
+    const e = eyesNow(); e.getWorldPosition(mapEye); e.getWorldDirection(mapLook);
+    // the scale the context asks for: the room on foot, the city on the climb, the orbit above 3 km
+    const alt = (S.flight ? ship.g.position.y : P.pos.y) - GROUND;
+    map.update({open: dev.mapOpen, eyes: mapEye, look: mapLook, here: S.flight ? 'Корабль' : 'Здесь', auto: S.flight && alt > 3000 ? 4 : S.flight && alt > 400 ? 3 : 0, dt});
+  }
   if (snd.on) {
     const hp = P.pos, inHangar = hp.y < -80 && hp.y > -100 && hp.x > -110 && hp.x < 50 && hp.z > -62 && hp.z < 1;
     snd.update({outdoors: !zoneNow && !inHall && !inHangar, hall: inHall, hangar: inHangar,
@@ -3743,12 +3762,38 @@ function face(x, y, z) {
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
+// ---------- the map of every scale on the wrist (ADR 0039) ----------
+// Its places: each with the scales it is labelled at (powers of ten of the map's width, map.mjs STOPS).
+{
+  const L = l => `ур. ${l}`;
+  const metro = [];
+  for (let i = 0; i <= 24; i++) { const z = LINE.z0 + (LINE.z1 - LINE.z0) * i / 24; metro.push([LINE.x, trackY(z) + 2, z]); }
+  const places = [
+    {name: 'Квартира', sub: L(160) + ' · хаб башни', at: [HOME.x + 43, HOME.y + 1.6, HOME.z - 4], range: [1.2, 3.9]},
+    {name: 'Транспортный узел', sub: L(91) + ' · лифты, метро', at: [HOME.x + 48, HOME.y + HUB + 1.6, HOME.z - 35], range: [1.2, 3.9]},
+    {line: metro, range: [2.2, 4.9]},
+    {name: 'Метро · линия 1', sub: 'башня — космопорт, 2 км', at: metro[12], range: [2.9, 4.9], color: INK_CALM},
+    {name: 'Космопорт', sub: L(69) + ' · ремонтные цеха', at: [50, 1.6, -50], range: [1.2, 4.6]},
+    {name: 'Бокс Б-12', sub: L(51) + ' · ваш бокс', at: [20, RF + 1.6, -15], range: [1.2, 3.2]},
+    {name: 'Бокс Б-15', sub: L(51) + ' · лом', at: [20, RF + 1.6, -38], range: [1.2, 2.9]},
+    {name: 'Ангар 12', sub: L(43) + ' · выход в город', at: [13, HG + 1.6, -6], range: [1.2, 3.2]},
+    {name: 'Ангар Т-3', sub: L(43) + ' · «Стриж», верстак', at: [T3_AT[0], T3_AT[1] + 1.6, T3_AT[2]], range: [1.2, 3.6]},
+    {name: 'Ваш корабль S-12', sub: 'в боксе или в ангаре', at: () => S.flight ? null : [ship.g.position.x, ship.g.position.y + 3, ship.g.position.z], range: [1.2, 3.4], color: INK_CALM},
+    {name: 'Грузовой гигант', sub: '670 м · раз в 4 минуты', at: () => giant.position.toArray(), range: [2.9, 4.9], color: INK_CALM},
+  ];
+  const route = [];
+  for (let i = 0; i <= 16; i++) route.push(bezier(i / 16, new THREE.Vector3()).toArray());   // the climb out of the city, then the legs to the pad
+  route.push([WAY.x, WAY.y, WAY.z], [APPROACH.x, APPROACH.y, APPROACH.z], [DOCK.x, DOCK.y, DOCK.z]);
+  map = createMap({THREE, renderer, scene, layers: [0, ZONE_LAYER], ground: GROUND, planetR: PLANET_R, station: STATION,
+    sunDir: [SUN_OFF.x, SUN_OFF.y, SUN_OFF.z], places, route, size: [0.65, 0.377], at: [0, -0.017]});
+  dev.attachMap(map.root);
+}
 window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLayer, nodes, doors, cabin, plat, ship, use, act, aim, simulate, face, HOME, HUB, tlift, train, LINE, answer: answerCall, block: blockCall,
   jump: () => { jumpQueued = true; }, open: openNode, close: closeNode,
   crafts: CRAFTS, range, warp: warpTo, warpPlaces: WARP_PLACES,
   counts: {tiers: tiers.length, buildings: B.length, craft: craftCount, signs: signs.length, shops: atriumShops.length, colliders: colliders.length},
   enter: () => { $('#start').hidden = true; started = true; wearVisor(); },
-  get dev() { return dev; }, wrist: up => wristUp(up),
+  get dev() { return dev; }, get map() { return map; }, wrist: up => wristUp(up),
   headTurn: (yaw, pitch) => { if (S.flight) { S.flight.lookYaw = yaw; S.flight.lookPitch = pitch; } },
   // For the route bot (route.mjs): where the eyes of the body are, what may cover the view, and how
   // fast the body may move now. The camera must be at head() in every frame (BODY-1).

@@ -92,7 +92,11 @@ class StubRenderer {
   constructor() { this.domElement = el(); this.shadowMap = {}; }
   setPixelRatio(r) { this.ratio = r; } getPixelRatio() { return this.ratio ?? 1; }
   setSize(w, h) { globalThis.__drawSize = [Math.round(w * this.getPixelRatio()), Math.round(h * this.getPixelRatio())]; }
+  // a second view into a texture (the wrist's map) is not the frame: it is not counted here
+  setRenderTarget(t) { this.target = t; } getRenderTarget() { return this.target ?? null; }
+  setClearColor() {} getClearColor(c) { return c; } getClearAlpha() { return 1; } clear() {}
   render(scene, camera) {
+    if (this.target) return;
     globalThis.__scene = scene; globalThis.__camera = camera;
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();

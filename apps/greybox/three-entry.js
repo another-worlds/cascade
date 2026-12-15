@@ -6,6 +6,6 @@ export {
   DirectionalLight, EdgesGeometry, Euler, Float32BufferAttribute, Fog, FogExp2, Frustum, Group, HemisphereLight,
   AdditiveBlending, InstancedMesh, Line, LineBasicMaterial, LineSegments, Points, PointsMaterial, SpotLight, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
-  Path, PlaneGeometry, PointLight, Quaternion, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, Shape, ShapeGeometry, Sphere, SphereGeometry,
-  Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3, WebGLRenderer
+  Path, Plane, PlaneGeometry, PointLight, Quaternion, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, Shape, ShapeGeometry, Sphere, SphereGeometry,
+  Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget
 } from 'three';

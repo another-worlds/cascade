@@ -163,6 +163,7 @@ export function createDevices({THREE, scene}) {
     look: null, map: {height: 0, label: ''}, accounts: {}, cargo: [], journal: [], controls: [], summary: null, t: 0,
   };
   let dirty = {lens: true, task: true, note: true, call: true, label: true, holo: true};
+  let mapRoot = null;   // the map of every scale (map.mjs), over the screen of the map tab
   const eye = new THREE.Vector3(), q = new THREE.Quaternion();
 
   function paintLens() {
@@ -211,7 +212,7 @@ export function createDevices({THREE, scene}) {
   }
   function paintHolo() {
     holo.paint((g, W, H) => {
-      g.fillStyle = 'rgba(6, 22, 30, 0.72)'; g.fillRect(0, 0, W, H);
+      g.fillStyle = st.tab === 2 && mapRoot ? 'rgba(4, 16, 22, 0.97)' : 'rgba(6, 22, 30, 0.72)'; g.fillRect(0, 0, W, H);
       g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(3, 3, W - 6, H - 6);
       // the tabs
       const tw = W / TABS.length;
@@ -234,7 +235,7 @@ export function createDevices({THREE, scene}) {
         rows(Object.entries(st.accounts).map(([k, v]) => [k, v + ' кр', k === 'Вы' ? INK.calm : null]));
         text(g, 'Деньги только переходят со счёта на счёт: сумма не меняется.', x0, H - 24, 20, INK.dim);
       } else if (st.tab === 2) {
-        g.save(); g.translate(0, 40); drawStarMap(g, W, H - 40, st.map, st.t); g.restore();
+        if (!mapRoot) { g.save(); g.translate(0, 40); drawStarMap(g, W, H - 40, st.map, st.t); g.restore(); }
       } else if (st.tab === 3) {
         rows(st.cargo.length ? st.cargo : [['Груза нет', '']]);
       } else if (st.tab === 4) {
@@ -263,6 +264,9 @@ export function createDevices({THREE, scene}) {
       if (l) st.lookAt = l.at;
     },
     wrist(up) { st.wristUp = up; dirty.holo = true; },
+    // the map module draws the map tab: its screen sits in the holo below the tabs (0.65 × 0.377 m)
+    attachMap(root) { mapRoot = root; holo.mesh.add(root); dirty.holo = true; },
+    get mapOpen() { return st.wristK > 0.01 && st.tab === 2; },
     get wristUp() { return st.wristUp; },
     tab(i) { if (i >= 0 && i < TABS.length) { st.tab = i; dirty.holo = true; } },
     get tabNow() { return st.tab; },
@@ -312,7 +316,8 @@ export function createDevices({THREE, scene}) {
       if (dirty.note) paintNote();
       if (dirty.call) paintCall();
       if (dirty.label) paintLabel();
-      if (k > 0.01 && (dirty.holo || st.tab === 2)) paintHolo();   // the map turns slowly
+      if (mapRoot) mapRoot.visible = st.tab === 2;
+      if (k > 0.01 && (dirty.holo || (st.tab === 2 && !mapRoot))) paintHolo();   // the old map turns slowly
       dirty = {};
     },
   };
