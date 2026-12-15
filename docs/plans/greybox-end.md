@@ -1,23 +1,14 @@
 # The end of the greybox: stages А and Б (Конец грейбокса)
 
-Status: **active plan**, 2026-12-14. Proposed by Claude; Alex handed both
-stages to Codex the same day (briefs
-[../tasks/2026-12-14-codex-stage-a.md](../tasks/2026-12-14-codex-stage-a.md)
-and [../tasks/2026-12-14-codex-stage-b.md](../tasks/2026-12-14-codex-stage-b.md)).
+Status: **active plan**, 2026-12-14. Proposed by Claude. Alex handed both
+stages to Codex the same day; on 2026-12-15 that work was rolled back
+([ADR 0028](../decisions/0028-roll-back-the-codex-chain.md)) and the stages
+went to Claude ([../tasks/2026-12-15-claude-takeover.md](../tasks/2026-12-15-claude-takeover.md)).
 The greybox is for seeing and feeling the connected systems, not the
 product. The frame budget numbers wait for Alex. Linked from checkpoint 2.4 in
 [../checkpoints.md](../checkpoints.md). Rules it serves: BODY and WORLD
 ([../rules/](../rules/README.md)). Source: Claude's analysis of Codex's
 overnight pull requests, 2026-12-14, in the project chat.
-
-## Implementation tracking
-
-Codex review note, 2026-12-14. Follow [stage A PR #6](https://github.com/another-worlds/cascade/pull/6)
-and [stage B PR #7](https://github.com/another-worlds/cascade/pull/7) for
-prototype implementation and their evidence. Follow the
-[learning and visual design proposal](../design/first-day-learning.md)
-for the subsequent usability work. The starting conditions below record
-the point at which the A/B plan was written.
 
 ## Starting point
 

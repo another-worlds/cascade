@@ -3,6 +3,8 @@
 Status: proposed, 2026-12-14. Author: Codex. Product basis: Alex's request to
 make learning and visual comprehension permanent review requirements.
 
+**Superseded** on 2026-12-15 by [ADR 0028](0028-roll-back-the-codex-chain.md): the code it describes was rolled back. The text below is kept as a record; the tag `archive/codex-2026-12-14` holds the code.
+
 ## Context
 
 The first Day One routes prove connectivity and conservation. A route bot

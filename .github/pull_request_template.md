@@ -12,7 +12,7 @@ How we work: AGENTS.md. Rules: docs/rules/README.md. -->
 
 ## Rules and decisions
 
-<!-- The rules (BODY-n, WORLD-n, DEPTH-n, PLAY-n, EX-n) and ADRs this work
+<!-- The rules (BODY-n, WORLD-n, DEPTH-n, EX-n) and ADRs this work
 relies on, and how each was checked: a test, a check, a review. A change to
 what the player sees or does names its rules, or writes "none apply" and why. -->
 
@@ -20,12 +20,6 @@ what the player sees or does names its rules, or writes "none apply" and why. --
 
 <!-- Where Alex opens it, what to do, what he should see. Or "not
 visible in the greybox" and why. -->
-
-## Learning and readability evidence
-
-<!-- For a player-facing change: goal, first cue, visible result and recovery.
-State what the script checks, what first-time players actually did, and
-which playtest is pending. For other changes write "none". -->
 
 ## Checks
 

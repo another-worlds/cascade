@@ -8,8 +8,8 @@ Each agent also keeps its own notes, and they never override this file:
 
 - **Claude:** `CLAUDE.md` imports this file and adds Claude's own notes.
 - **Codex:** since 2026-12-15 Codex only reviews pull requests and writes
-  draft specs (see "Who decides"). Its notes in `CODEX.md` describe its
-  earlier work, which was rolled back; they never override this file.
+  draft specs (see "Who decides"). Its notes are in `CODEX.md`; they never
+  override this file. Its earlier code was rolled back (ADR 0028).
 
 Each agent changes only its own notes file.
 
@@ -34,7 +34,7 @@ and decisions bind every agent; Claude pages are only full versions.
 | You need | Look in |
 | --- | --- |
 | What the game is; words | `docs/vision.md`, `docs/glossary.md` |
-| Game rules BODY, WORLD, DEPTH and PLAY: read before you change what the player sees or does | `docs/rules/` |
+| Game rules BODY, WORLD, DEPTH: read before you change what the player sees or does | `docs/rules/` |
 | Why the code is the way it is | `docs/decisions/` |
 | Briefs, the brief format, handing work over | `docs/tasks/` |
 | Everything else (design, lore, plans, research) | `docs/README.md` |
@@ -49,12 +49,10 @@ Alex sets the product request; agents decide how, inside rules and decisions.
 
 1. **Read** your brief, `docs/README.md`, and the rules and ADRs the task
    touches. Examples illustrate rules; they are never a spec.
-2. **Build** on one branch and run the checks below. For player-facing changes,
-   follow the [PLAY review workflow](docs/rules/playability.md). Record scripted
-   checks and first-time player evidence separately in the PR.
+2. **Build** on one branch and run the checks below.
 3. **Open the pull request** with the template filled ("none" where a
    section does not apply): the product request in Alex's words, the rules
-   (BODY-n, WORLD-n, DEPTH-n, PLAY-n, EX-n) and ADRs relied on and how each was checked, and how Alex can check it in
+   (BODY-n, WORLD-n, DEPTH-n, EX-n) and ADRs relied on and how each was checked, and how Alex can check it in
    the greybox. A change to what the player sees or does names its rules, or
    says "none apply" and why. Write it so Alex can read it: what changes for
    the player or the project, in plain words, then the checks you ran, the

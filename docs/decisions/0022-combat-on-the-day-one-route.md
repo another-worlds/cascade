@@ -2,6 +2,8 @@
 
 Status: proposed, 2026-12-14. Extends [0021](0021-day-one-seamless-route.md).
 
+**Superseded** on 2026-12-15 by [ADR 0028](0028-roll-back-the-codex-chain.md): the code it describes was rolled back. The text below is kept as a record; the tag `archive/codex-2026-12-14` holds the code.
+
 ## Context
 
 The workshop, suit, freight and ship must all still matter when combat

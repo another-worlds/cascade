@@ -7,7 +7,6 @@
 //   node measure.mjs day1.html node_modules/three/build/three.module.js
 // DPR=2 counts at a 1920 × 1080 image, as on a 4K screen. CHECK=1 adds a walk and an aim check, to compare two versions of the page.
 // The numbers are what the page asks of the GPU, not frames per second: there is no GPU here.
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -53,13 +52,7 @@ globalThis.document = {
 };
 globalThis.window = globalThis;
 globalThis.devicePixelRatio = Number(process.env.DPR) || 1;
-const pageUrl = pathToFileURL(path.resolve(pagePath)).href;
-globalThis.location = Object.freeze({
-  search: process.env.SEARCH || '', href: pageUrl,
-  reload() { throw new Error('The route tried to reload the page'); },
-  assign() { throw new Error('The route tried to navigate'); },
-  replace() { throw new Error('The route tried to navigate'); }
-});
+globalThis.location = {search: process.env.SEARCH || '', reload() {}};
 globalThis.addEventListener = () => {};
 globalThis.matchMedia = () => ({matches: false, addEventListener() {}});
 let frameCb = null;
@@ -129,19 +122,12 @@ const html = fs.readFileSync(pagePath, 'utf8');
 const mods = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
 let src = mods[mods.length - 1][1]
   .replace(/^import \* as THREE from .*$/m, '')
-  .replace(/^import init, \{ Demo, FirstDay \} from .*$/m, '');
+  .replace(/^import init, \{ Demo \} from .*$/m, '');
 const tmp = path.join(path.dirname(fileURLToPath(import.meta.url)), '.measure-page.mjs');
-fs.writeFileSync(tmp, `export default async function(THREE, init, Demo, FirstDay) {\n${src}\n}\n`);
+fs.writeFileSync(tmp, `export default async function(THREE, init, Demo) {\n${src}\n}\n`);
 const page = (await import(pathToFileURL(tmp).href + '?' + Date.now())).default;
 const t0 = performance.now();
-if (process.env.CASCADE_ROUTE) {
-  const pkg = path.resolve(process.env.CASCADE_ROUTE);
-  const core = await import(pathToFileURL(path.join(pkg, 'cascade_web.js')).href);
-  await page(THREE, () => core.default({module_or_path: fs.readFileSync(path.join(pkg, 'cascade_web_bg.wasm'))}),
-    core.Demo, core.FirstDay);
-} else {
-  await page(THREE, async () => { throw new Error('no core in node'); }, class {});
-}
+await page(THREE, async () => { throw new Error('no core in node'); }, class {});
 const buildMs = performance.now() - t0;
 const G = globalThis.__greybox;
 G.enter();
@@ -154,21 +140,6 @@ const sceneRoot = (() => { let s = null; frameCb && 0; return s; })();
 let now = 1000;
 const runFrames = (n) => { const t = performance.now(); for (let i = 0; i < n; i++) { now += 1000 / 60; frameCb(now); } return (performance.now() - t) / n; };
 runFrames(5);
-
-if (process.env.CASCADE_ROUTE) {
-  fs.unlinkSync(tmp);
-  const {runRoute} = await import('./route.mjs');
-  const report = runRoute(G, {
-    assert,
-    combat: !!process.env.CASCADE_COMBAT,
-    measure: () => {
-      const cpuMsPerFrame = runFrames(90);
-      return {...stats, cpuMsPerFrame: +cpuMsPerFrame.toFixed(2)};
-    },
-  });
-  console.log(JSON.stringify(report, null, 2));
-  process.exit(0);
-}
 
 const VIEWS = {
   'хаб, старт': () => {},

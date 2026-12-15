@@ -2,6 +2,8 @@
 
 Status: proposed for the tutorial sandbox, 2026-12-13.
 
+**Superseded** on 2026-12-15 by [ADR 0028](0028-roll-back-the-codex-chain.md): the code it describes was rolled back. The text below is kept as a record; the tag `archive/codex-2026-12-14` holds the code.
+
 ## Context
 
 The static slots of a generated farm do not describe loose parts that can

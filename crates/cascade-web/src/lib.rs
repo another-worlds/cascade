@@ -15,9 +15,7 @@
 mod live;
 mod service;
 mod sim;
-mod workshop;
 pub use service::ServiceHall;
-pub use workshop::{FirstDay, Hangar};
 
 pub use live::{ADOPT_PER_DAY, Actor, Bench, Live, MarketNow, Route, State};
 pub use sim::{Item, Market, Memory, NEW_RECOVERY_BP, Report, Sim, View};

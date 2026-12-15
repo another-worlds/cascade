@@ -1,7 +1,8 @@
 # Game rules (Правила мира)
 
 Status: BODY and WORLD **accepted** by Alex, 2026-12-14. DEPTH is a
-**draft**. Decision: [ADR 0020](../decisions/0020-game-rules-in-the-repository.md).
+**draft**. PLAY is a proposal and binds nobody (decision of 2026-12-14,
+Q6). Decision: [ADR 0020](../decisions/0020-game-rules-in-the-repository.md).
 Full Russian text with the reasoning: the Claude page «Cascade: правила мира и
 примеры к ним», https://claude.ai/artifact/96muu6Qk4TvCvDJtECHzag. If the
 page and these files differ, these files win for agents; tell Alex.
@@ -34,7 +35,7 @@ requirements) and ГОСТ 1.5-2001; see
 | --- | --- | --- | --- |
 | BODY (тело) | The player reaches the world only through the body of their character | [body.md](body.md) | accepted |
 | WORLD (мир) | The world is one and does not stop | [world.md](world.md) | accepted |
-| PLAY (обучение) | Players can discover actions and understand outcomes | [playability.md](playability.md) | proposed |
+| PLAY (обучение) | Players can discover actions and understand outcomes | [playability.md](playability.md) | proposed, not binding |
 | DEPTH (глубина) | The depth of systems is open to everyone but unfolds in layers | [depth.md](depth.md) | frozen draft |
 
 | Rule | Name | One line |
@@ -107,4 +108,6 @@ whose failure message names the rule, for example
 examples become negative tests the check must catch. What cannot be checked
 by a machine is listed under Code Review Rules in `AGENTS.md`.
 
-The [A/B route](../../apps/greybox/route.mjs) checks several BODY and WORLD rules. The browser run and human observation in [PLAY](playability.md) complement it.
+The route bot that checks BODY and WORLD on every frame is a task of stage А
+([plans/greybox-end.md](../plans/greybox-end.md)); the Codex route that did it
+was rolled back ([ADR 0028](../decisions/0028-roll-back-the-codex-chain.md)).
