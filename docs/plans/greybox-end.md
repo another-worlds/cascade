@@ -142,6 +142,21 @@ in Star Citizen. Stage Б starts on Alex's word.
 
 Должно получиться: ни одного экрана загрузки, камера всё время в глазах, деньги в углу меняются только когда кто-то кому-то платит.
 
+### After stage А: the tactile slice into the game (Claude, 2026-12-15)
+
+Alex approved the tactile slice and handed it to this plan; what it proved is
+in [../design/tactile-slice.md](../design/tactile-slice.md). It goes in by
+waves, each a few small pull requests with pictures and the route bot green.
+Each wave becomes issues on the project board
+(https://github.com/users/MikeEgorshev/projects/3).
+
+| Wave | What | Waits for |
+| --- | --- | --- |
+| 1. Feel, no overlap | Sound from a place (the giant, the metro car, then events at the hand); the hall's rare events and muffling under the hand; raw mouse movement and a reticle that shows what it can do; weight in the hand for what the body carries (the crate of the parts shop); two movements for the dangerous acts outside Т-3 | nothing |
+| 2. The bench and the ship | The repair on the bench of Т-3 (probe, three faults, stand, torque and thread); the cart and its docking; the crane pendant, the swing, the hook camera; seating in the bay with the ghost and the guides; the preflight check on the engineering screen of «Стриж» with its tabs and cameras; the radio from the ship; units on a rack of standard pitch, one colour of touch | Alex's review of the «Стриж» loop from the other session; this wave is that loop |
+| 3. The city and the range | The walkable plaza tier with its bridges and three layers of traffic; weapons in three levels and the range in a hangar, sharing the stand with the modules | Alex's word on the order |
+| Always | A first-time player walks the day (#48 on the board); the frame budget on Alex's computer and on a phone (#49) | Alex |
+
 ### Stage Б: the whole plan with combat
 
 The full chain of the overnight brief, steps 1–13, with combat and enemies
