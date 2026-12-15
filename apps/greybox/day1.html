@@ -3459,6 +3459,14 @@ document.addEventListener('mousemove', e => {
   if (S.flight) headTurn(e.movementX, e.movementY);
   else (inHall ? t3.look : look)(e.movementX, e.movementY);
 });
+// the ear of the sound is the eyes: where they are, and their right, up and back in the world
+const earM = new THREE.Matrix4(), earP = new THREE.Vector3(), earQ = new THREE.Quaternion(), earS = new THREE.Vector3();
+function earOf(cam) {
+  cam.updateMatrixWorld(); cam.matrixWorld.decompose(earP, earQ, earS);
+  earM.makeRotationFromQuaternion(earQ);
+  const e = earM.elements;
+  return {at: earP.toArray(), right: [e[0], e[1], e[2]], up: [e[4], e[5], e[6]], back: [e[8], e[9], e[10]]};
+}
 // the pointer moves over the frame; the head follows a little (parallax), and fully past the edge
 function movePointer(dx, dy) {
   const w = Math.max(1, view.clientWidth) / 2, h = Math.max(1, view.clientHeight) / 2;
@@ -3803,7 +3811,8 @@ function frame(now) {
       powered: inHall ? !!t3.api.V().ship_ready : fixed(),
       metro: train.state !== 'stop' && Math.abs(hp.x - LINE.x) < 3 && hp.y > HOME.y + HUB - 300 && hp.y < 40,
       flight: !!S.flight, speed: S.flight ? S.flight.lastSpeed || 0 : 0,
-      giantDist: eyesNow().getWorldPosition(tmpV).distanceTo(giant.position), moving: Math.hypot(P.vel.x, P.vel.z), dt});
+      giantDist: eyesNow().getWorldPosition(tmpV).distanceTo(giant.position), moving: Math.hypot(P.vel.x, P.vel.z), dt,
+      ear: earOf(eyesNow()), giantAt: giant.position.toArray(), carAt: train.pos.toArray(), carMoving: train.state !== 'stop'});
   }
   renderer.render(scene, eyesNow());
   range.end(renderer, now);

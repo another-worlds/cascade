@@ -3,6 +3,9 @@
 // varies. The hum of the hangar depends on its power: whole when the ship is powered, broken without.
 // Sound comes before the screen: a refusal is heard as a dull knock. Everything starts only after the
 // player's first click (the browser's rule); without Web Audio (tests, Node) every call does nothing.
+// Sounds of things have a place (ADR 0036, «Later»): the ear is the eyes, and the giant and the metro car
+// are heard from where they are, through a binaural (HRTF) panner, placed relative to the ear so that the
+// 400 km to the station never cost the precision of Web Audio's numbers.
 
 export function createSound() {
   const C = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -42,6 +45,24 @@ export function createSound() {
     }
   }
   const set = (p, v, k = 0.25) => { if (p) p.setTargetAtTime(v, ctx.currentTime, k); };
+  // a source with a place: its gain goes through a panner; the loudness by distance stays our own law
+  function placed(src) {
+    const p = ctx.createPanner();
+    p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1; p.rolloffFactor = 0;
+    src.g.disconnect(); src.g.connect(p); p.connect(master);
+    return Object.assign(src, {p});
+  }
+  // where a source is, as seen from the ear: x to the right, y up, z behind, in metres (the listener at 0)
+  const ear = {r: [1, 0, 0], u: [0, 1, 0], b: [0, 0, 1], at: [0, 0, 0]};
+  function put(src, w) {
+    if (!src.p || !w) return;
+    const d = [w[0] - ear.at[0], w[1] - ear.at[1], w[2] - ear.at[2]];
+    const dot = a => a[0] * d[0] + a[1] * d[1] + a[2] * d[2];
+    const k = 1 / Math.max(1, Math.hypot(...d));   // only the direction matters to the panner here
+    const x = dot(ear.r) * k, y = dot(ear.u) * k, z = dot(ear.b) * k;
+    if (src.p.positionX) { set(src.p.positionX, x, 0.05); set(src.p.positionY, y, 0.05); set(src.p.positionZ, z, 0.05); }
+    else src.p.setPosition(x, y, z);   // older browsers
+  }
   let stepAcc = 0, last = null;
 
   return {
@@ -58,12 +79,23 @@ export function createSound() {
       bus.rail = loop(bus.brown, 'lowpass', 160);             // the metro car on its rail
       bus.engine = osc('sawtooth', 70, 600);                  // the ship's drive
       bus.jet = loop(bus.white, 'bandpass', 600, 0.8);
-      bus.giant = osc('sine', 31, 120);                       // the giant's low end
-      bus.giantN = loop(bus.brown, 'lowpass', 90);
+      bus.giant = placed(osc('sine', 31, 120));               // the giant's low end, from where it is
+      bus.giantN = placed(loop(bus.brown, 'lowpass', 90));
+      bus.car = placed(loop(bus.brown, 'lowpass', 220));       // the metro car heard from the platform
+      bus.car2 = placed(osc('sawtooth', 58, 180));
     },
-    // every frame: s = {outdoors, hall, powered, metro, flight, speed, giantDist, moving, dt}
+    // every frame: s = {outdoors, hall, powered, metro, flight, speed, giantDist, moving, dt,
+    //   ear: {at, right, up, back} of the eyes in the world, giantAt, carAt, carMoving}
     update(s) {
       if (!ctx) return;
+      if (s.ear) { ear.at = s.ear.at; ear.r = s.ear.right; ear.u = s.ear.up; ear.b = s.ear.back; }
+      put(bus.giant, s.giantAt); put(bus.giantN, s.giantAt);
+      put(bus.car, s.carAt); put(bus.car2, s.carAt);
+      // the car from outside: louder as it comes, from its side of the line; inside, the rail bed above takes over
+      const cd = s.carAt && s.ear ? Math.hypot(s.carAt[0] - ear.at[0], s.carAt[1] - ear.at[1], s.carAt[2] - ear.at[2]) : 1e9;
+      const ck = s.carMoving && !s.metro ? Math.max(0, 1 - cd / 400) : 0;
+      set(bus.car.g.gain, 0.5 * ck * ck, 0.3);
+      set(bus.car2.g.gain, 0.04 * ck * ck, 0.3);
       const indoor = s.hall ? 0.25 : s.outdoors ? 1 : 0.45;
       set(bus.city.g.gain, 0.22 * indoor);
       set(bus.traffic.g.gain, 0.03 * indoor);
@@ -93,5 +125,7 @@ export function createSound() {
     wrist() { hit(5200, 6, 0.18, 0.08, 0); },
     alarm() { hit(880, 8, 0.25, 0.18, 880); },
     get on() { return !!ctx; },
+    // for the tests: where the placed sources are heard from (x right, y up, z behind), and the car's gain
+    peek() { if (!ctx) return null; const v = q => q.p.positionX ? [q.p.positionX.value, q.p.positionY.value, q.p.positionZ.value] : null; return {giant: v(bus.giant), car: v(bus.car), carGain: bus.car.g.gain.value}; },
   };
 }
