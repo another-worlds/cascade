@@ -851,7 +851,7 @@ const plazaWalkers = [];
   const X0 = -58, X1 = -20, Z0 = -76, Z1 = -46;
   addBox(X0, Y - 0.6, Z0, X1, Y, Z1, M.floor, {kit: {name: 'Плаза уровня 91', code: 'верх яруса-площади', facts: [['Высота', '320 м над нулевым уровнем'], ['Ярус', 'площадь: тёплый свет, витрины']]}});
   deco(X0 + 1, Y - 2.6, Z0 + 1, X1, Y - 0.6, Z1 - 1, M.dark, {shadow: false});
-  rail(X0, Z0, X0 + 0.08, Z1); rail(X0, Z0, X1, Z0 + 0.08); rail(X0, Z1 - 0.08, X1, Z1);
+  rail(X0, Z0, X0 + 0.08, Z1); rail(X0, Z0, X1, Z0 + 0.08); rail(X0, Z1 - 0.08, -26, Z1);   // the north rail opens onto the walkway
   // kiosks along the tower: a counter, a lit front, a sign over it
   const KIOSK = [['Кофе «Утро»', 'горячее с собой', -74, -70], ['Связь и карты', 'тарифы на браслет', -69, -65], ['Мелкий ремонт', 'предохранители, кабели', -58, -54], ['Лапша', 'открыто всю ночь', -52, -48]];
   for (const [name, what, za, zb] of KIOSK) {
@@ -861,11 +861,25 @@ const plazaWalkers = [];
     label(name, -24.4, Y + 3.6, (za + zb) / 2, 0.32, '#FFD9A8');
   }
   // benches to the view, planters, lamp posts
-  for (const z of [-71, -61, -51]) addBox(X0 + 3, Y, z - 1.2, X0 + 3.6, Y + 0.45, z + 1.2, M.soft, {kit: {name: 'Скамья', code: 'плаза 91', facts: [['Вид', 'каньон и ярусы города']]}});
+  for (const z of [-71, -61, -51]) addBox(X0 + 3, Y, z - 1.2, X0 + 3.6, Y + 0.45, z + 1.2, M.soft, {kit: {name: 'Скамья', code: 'плаза 91', facts: [['Вид', 'кварталы и ярусы города']]}});
   for (const [x, z] of [[-40, -72], [-40, -50], [-30, -66], [-30, -56]]) { addBox(x - 0.8, Y, z - 0.8, x + 0.8, Y + 0.7, z + 0.8, M.frame); deco(x - 0.6, Y + 0.7, z - 0.6, x + 0.6, Y + 1.6, z + 0.6, M.plant, {edges: false}); }
   for (const [x, z] of [[-50, -74], [-50, -48], [-34, -74], [-34, -48], [X0 + 1, -61]]) { deco(x - 0.08, Y, z - 0.08, x + 0.08, Y + 3.2, z + 0.08, M.frame, {shadow: false}); deco(x - 0.25, Y + 3.2, z - 0.25, x + 0.25, Y + 3.35, z + 0.25, M.warm, {edges: false, shadow: false}); }
   label('ПЛАЗА · УРОВЕНЬ 91', -21, Y + 5.2, (G0 + G1) / 2, 1.0, '#FFB347');
   for (const [x, z, yaw, job] of [[-25.5, -72, -1.57, 'берёт кофе'], [-25.5, -50, -1.57, 'ждёт лапшу'], [X0 + 4.2, -61, 1.57, 'смотрит на город']]) npc(x, z, yaw, who('Житель плазы', job), true, Y);
+  // the walkway along the west face to the overlook over the canyon on the north face (the canyon is north of
+  // the tower: from the plaza the tower hides it); the overlook stands at the canyon's south end, by the tunnel
+  addBox(-26, Y - 0.4, Z1, -20, Y, 16, M.floor, {kit: FLOORP});
+  rail(-26.08, Z1, -26, 24);
+  for (let z = Z1 + 6; z < 16; z += 12) { deco(-25.9, Y, z - 0.08, -25.74, Y + 3.2, z + 0.08, M.frame, {shadow: false}); deco(-26.05, Y + 3.2, z - 0.25, -25.55, Y + 3.35, z + 0.25, M.warm, {edges: false, shadow: false}); }
+  addBox(-26, Y - 0.4, 16, 36, Y, 24, M.floor, {kit: {name: 'Смотровая над каньоном', code: 'уровень 91', facts: [['Внизу', 'мосты яруса-площади, монорельс линии 3'], ['Вверху', 'мосты верхнего яруса, корабли']]}});
+  rail(-26, 23.92, 36, 24); rail(35.92, 16, 36, 24);
+  for (const x of [-10, 6, 22]) addBox(x - 1.2, Y, 21.6, x + 1.2, Y + 0.45, 22.2, M.soft, {kit: {name: 'Скамья', code: 'смотровая 91', facts: [['Вид', 'каньон, мосты, метро и монорельс']]}});
+  for (const x of [-18, 2, 30]) { deco(x - 0.08, Y, 23.5, x + 0.08, Y + 3.2, 23.66, M.frame, {shadow: false}); deco(x - 0.25, Y + 3.2, 23.3, x + 0.25, Y + 3.35, 23.8, M.warm, {edges: false, shadow: false}); }
+  // the tower's faces are drawn, not solid: along the plaza, the walkway and the overlook they are walls (but the door)
+  solid(-20, Y, Z0, -19.8, Y + 4, G0); solid(-20, Y, G1, -19.8, Y + 4, 16); solid(-20, Y, 15.8, 36, Y + 4, 16);
+  label('КАНЬОН · СМОТРОВАЯ · УРОВЕНЬ 91', 5, Y + 4.4, 16.4, 0.7, '#FFB347');
+  label('Смотровая над каньоном ↑', -23, Y + 3.0, Z1 + 1, 0.36, '#FFB347');
+  for (const [x, yaw, job] of [[-4, 0, 'смотрит на монорельс'], [16, 0.3, 'фотографирует мосты']]) npc(x, 22.6, yaw, who('Житель плазы', job), true, Y);
   // people walking: slow loops over the deck (not solid; a greybox crowd)
   for (let i = 0; i < 6; i++) {
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.36, 6, 16), M.npc);
@@ -1827,6 +1841,9 @@ for (let gx = -30; gx <= 30; gx++) for (let gz = -14; gz <= 60; gz++) {
   antennas.push({x: HOME.x + 18, z: HOME.z - 36, y0: Y(140), y1: Y(200), w: 3});
   tops.push({x: HOME.x + 18, z: HOME.z - 36, y: Y(202), red: true});
 }
+// the decks across the canyon, high and low: the people of the city walk on them (see «the people on the bridges»)
+let CANYON_HIGH = [];
+const CANYON_LOW = [];
 // The block: rows of plots with narrow gaps, each plot a tower on a podium as wide as the plot.
 // Next to the canyon the towers are taller than the hab, so the window looks into a street, not a void.
 {
@@ -1880,9 +1897,20 @@ for (let gx = -30; gx <= 30; gx++) for (let gz = -14; gz <= 60; gz++) {
   // bridges across the canyon at many heights; a thicker one carries the canyon traffic
   const bb = B.length;
   B.push({name: 'Мост через каньон', h: 5, w: 72, d: 8});
-  for (const [zb, yb, wb] of [[-1935, 520, 9], [-1890, 600, 7], [-1840, 430, 10], [-1770, 520, 8], [-1700, 660, 9], [-1640, 350, 12], [-1530, 560, 8], [-1450, 500, 10], [-1370, 610, 7]]) {
+  for (const [zb, yb, wb] of CANYON_HIGH = [[-1935, 520, 9], [-1890, 600, 7], [-1840, 430, 10], [-1770, 520, 8], [-1700, 660, 9], [-1640, 350, 12], [-1530, 560, 8], [-1450, 500, 10], [-1370, 610, 7]]) {
     tiers.push({x: 42, z: zb, w: 74, d: wb, y0: yb, y1: yb + 5, b: bb});
     signs.push({x: 42, z: zb, y: yb - 0.4, w: 74, d: 0.6, h: 0.35, c: 3});
+  }
+  // the plaza tier gets its own footbridges, warm-lit, clear of the metro line by more than 12 m (the slice:
+  // «с плазы видна расщелина с мостами»; three layers of traffic: craft above, the monorail, people on bridges)
+  const pb = B.length;
+  B.push({name: 'Пешеходный мост яруса-площади', h: 4, w: 72, d: 6});
+  for (const [zb, yb] of [[-1915, 150], [-1860, 230], [-1810, 290], [-1730, 190], [-1610, 260], [-1490, 120]]) {
+    if (Math.abs(GROUND + yb + 2 - trackY(zb)) < 12) continue;
+    tiers.push({x: 42, z: zb, w: 74, d: 6, y0: yb, y1: yb + 4, b: pb});
+    signs.push({x: 42, z: zb - 3.1, y: yb + 4.6, w: 72, d: 0.3, h: 0.3, c: 4});
+    signs.push({x: 42, z: zb + 3.1, y: yb + 4.6, w: 72, d: 0.3, h: 0.3, c: 4});
+    CANYON_LOW.push([zb, yb, 6]);
   }
   const tb = B.length;
   B.push({name: 'Транспортный мост', h: 38, w: 72, d: 12});
@@ -1890,6 +1918,43 @@ for (let gx = -30; gx <= 30; gx++) for (let gz = -14; gz <= 60; gz++) {
   signs.push({x: 42, z: -1566.5, y: 385, w: 60, d: 1, h: 3, c: 0});
   // neon on the canyon walls, facing the window
   for (const [x, zs, y, d, h, c] of [[6.6, -1945, 545, 5, 34, 1], [77.4, -1918, 585, 4, 40, 2], [6.6, -1822, 470, 18, 5, 4], [77.4, -1760, 625, 6, 30, 0], [6.6, -1690, 600, 4, 26, 3], [77.4, -1640, 450, 22, 5, 1]]) signs.push({x, z: zs, y, w: 1, d, h, c});
+}
+// ---------- the people on the bridges, and a monorail through the towers (the slice's three layers) ----------
+// Every deck across the canyon carries people walking both ways: one instanced crowd, one draw. A second
+// line, a monorail at 210 m, crosses the canyon west to east through the towers, its car lit from inside.
+const crowd = {list: [], mesh: null, m: new THREE.Matrix4()};
+{
+  const decks = [...CANYON_HIGH.map(([z, y, w]) => [z, y + 5, w]), ...CANYON_LOW.map(([z, y, w]) => [z, y + 4, w])];
+  for (const [z, y, w] of decks) for (let i = 0; i < 7; i++) crowd.list.push({z: z + (i % 2 ? 1 : -1) * w * 0.25, y: GROUND + y, s: (i * 0.137) % 1, v: (i % 2 ? 1 : -1) * (1.1 + (i % 3) * 0.25) / 72});
+  crowd.mesh = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.3, 1.2, 2, 6), new THREE.MeshBasicMaterial({color: '#D8C2A4'}), crowd.list.length);
+  crowd.mesh.frustumCulled = false;
+  scene.add(crowd.mesh);
+}
+const MONO = {y: GROUND + 210, z: -1665, x0: -420, x1: 520, T: 95};
+const mono = {car: null};
+{
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(MONO.x1 - MONO.x0, 1.6, 2.2), M.frame);
+  beam.position.set((MONO.x0 + MONO.x1) / 2, MONO.y - 2.6, MONO.z);
+  scene.add(beam);
+  const car = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(34, 3.2, 3.4), M.hull);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(31, 1.0, 3.5), M.warm);
+  glow.position.y = 0.4;
+  car.add(body, glow);
+  thing(body, {name: 'Монорельс линии 3', code: 'MR-3 · через каньон', facts: [['Высота', '210 м над нулевым уровнем'], ['Путь', 'сквозь башни с запада на восток']]});
+  scene.add(car);
+  mono.car = car;
+}
+function animateCity(time) {
+  for (let i = 0; i < crowd.list.length; i++) {
+    const p = crowd.list[i], u = ((p.s + time * p.v) % 1 + 1) % 1;
+    crowd.m.makeTranslation(6 + 72 * u, p.y + 0.9, p.z);
+    crowd.mesh.setMatrixAt(i, crowd.m);
+  }
+  crowd.mesh.instanceMatrix.needsUpdate = true;
+  // the car runs there and back, slowing at each end
+  const k = (time % (2 * MONO.T)) / MONO.T, u = k < 1 ? smooth(k) : smooth(2 - k);
+  mono.car.position.set(MONO.x0 + 20 + (MONO.x1 - MONO.x0 - 40) * u, MONO.y, MONO.z);
 }
 // Blade Runner: a ziggurat "the size of a mountain"; the city's towers reach its foothills.
 // Lit lift cabins climb its south face.
@@ -3656,6 +3721,7 @@ const WARP_PLACES = [
   {name: 'Наружный лифт', at: () => [HOME.x + 52, HOME.y, HOME.z - 29.3], look: [HOME.x + 58, HOME.y + 1.6, HOME.z - 29.3]},
   {name: 'Узел башни, метро', at: () => [45.2, HOME.y + HUB, HOME.z - 40], look: [35, HOME.y + HUB + 1.6, HOME.z - 43.2]},
   {name: 'Плаза уровня 91', at: () => [HOME.x - 30, HOME.y + HUB, HOME.z - 62.4], look: [HOME.x - 58, HOME.y + HUB + 1.4, HOME.z - 61]},
+  {name: 'Смотровая над каньоном', at: () => [HOME.x + 5, HOME.y + HUB, HOME.z + 19], look: [42, HOME.y + HUB - 60, HOME.z + 260]},
   {name: 'Метро в космопорту', at: () => [46, 0, -40], look: [46, 1.6, -20]},
   {name: 'Ремонтный этаж', at: () => [40, RF, -29.3], look: [0, RF + 1.6, -29.3]},
   {name: 'Бокс Б-12', at: () => [27.97, plat.at, -25], look: [19.6, plat.at + 2, -19.9]},
@@ -3915,6 +3981,7 @@ function frame(now) {
   const time = (now - t0) / 1000;
   animateWorld(time);
   animatePlaza(time);
+  animateCity(time);
   animateShop(time);
   updateHeld(dt);
   updateSparks(dt);
@@ -3984,7 +4051,8 @@ function face(x, y, z) {
   const places = [
     {name: 'Квартира', sub: L(160) + ' · хаб башни', at: [HOME.x + 43, HOME.y + 1.6, HOME.z - 4], range: [1.2, 3.9]},
     {name: 'Транспортный узел', sub: L(91) + ' · лифты, метро', at: [HOME.x + 48, HOME.y + HUB + 1.6, HOME.z - 35], range: [1.2, 3.9]},
-    {name: 'Плаза', sub: L(91) + ' · киоски, вид на каньон', at: [HOME.x - 40, HOME.y + HUB + 1.6, HOME.z - 61], range: [1.2, 3.9]},
+    {name: 'Плаза', sub: L(91) + ' · киоски, вид на город', at: [HOME.x - 40, HOME.y + HUB + 1.6, HOME.z - 61], range: [1.2, 3.9]},
+    {name: 'Смотровая', sub: L(91) + ' · каньон, мосты', at: [HOME.x + 5, HOME.y + HUB + 1.6, HOME.z + 20], range: [1.2, 3.6]},
     {line: metro, range: [2.2, 4.9]},
     {name: 'Метро · линия 1', sub: 'башня — космопорт, 2 км', at: metro[12], range: [2.9, 4.9], color: INK_CALM},
     {name: 'Космопорт', sub: L(69) + ' · ремонтные цеха', at: [50, 1.6, -50], range: [1.2, 4.6]},

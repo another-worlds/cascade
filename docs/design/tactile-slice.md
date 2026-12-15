@@ -211,7 +211,7 @@ gesture will do).
 | Interface in the world, the dark cockpit colours | Done: visor, wrist, MFDs ([ADR 0034](../decisions/0034-interface-on-devices.md)) |
 | Sound in four layers, the hum by power | Done ([ADR 0036](../decisions/0036-sound-in-layers.md)); sound from a place is the next PR |
 | Т-3 dark with pools of light and dust | Done (#34) |
-| The city in tiers, level numbers, a giant overhead | Done ([ADR 0035](../decisions/0035-the-city-in-tiers.md)); a walkable plaza deck at level 91 done; bridges and three layers of traffic not yet |
+| The city in tiers, level numbers, a giant overhead | Done ([ADR 0035](../decisions/0035-the-city-in-tiers.md)); a walkable plaza deck at level 91 and an overlook over the canyon done; footbridges, a monorail and people on the bridges: the three layers; walkable bridges to other blocks not yet |
 | A work cursor without losing the look | Done another way: hold F, as in Star Citizen ([ADR 0040](../decisions/0040-the-interaction-mode-on-f.md)); the slice uses Tab or the right button, and Tab is our wrist |
 | A map of where you are | Done, at every scale ([ADR 0039](../decisions/0039-the-map-at-every-scale.md)) |
 | Raw mouse movement, a reticle that changes with what it can do | Not yet |
