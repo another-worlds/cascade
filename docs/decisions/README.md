@@ -47,3 +47,4 @@ stay as a record.
 | [0036](0036-sound-in-layers.md) | Sound in layers, made in the browser | accepted, 2026-12-15 |
 | [0037](0037-a-light-test-mode.md) | A light test mode: a draw distance and nothing outside the view | accepted, 2026-12-15 |
 | [0038](0038-a-debug-teleport.md) | A debug teleport for development | accepted, 2026-12-15; development only |
+| [0037](0037-the-map-at-every-scale.md) | The map at every scale, from the room to the star system | accepted, 2026-12-15 |
