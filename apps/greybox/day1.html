@@ -4168,6 +4168,7 @@ function frame(now) {
       ear: earOf(eyesNow()), giantAt: giant.position.toArray(), carAt: train.pos.toArray(), carMoving: train.state !== 'stop',
       repair: Math.abs(hp.y - RF) < 6, focus: pointer.on || (!!hover && hover.type === 'node')});
   }
+  if (t3 && inHall) t3.api.renderBay(renderer, scene);   // the bay camera of «Стриж», before the frame (ADR 0044)
   renderer.render(scene, eyesNow());
   range.end(renderer, now);
   if (shotWanted) { const take = shotWanted; shotWanted = null; take(renderer.domElement.toDataURL('image/jpeg', 0.8)); }

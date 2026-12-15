@@ -587,6 +587,22 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   // low on the console, under the pilot's line of sight through the windscreen (the day flies «Стриж»)
   const cockpitScreen = screen(0.9, 0.5, CK[0], S.deck + 1.3, CK[2] + 0.05, Math.PI, 360);
   cockpitScreen.rotation.x = -0.4;
+  // the bay camera (ADR 0044): high in the bay over the bed, looking at its mouth, a narrow 42° so the bed is
+  // large; 384 × 240 at 20 frames a second, on a tile of the cockpit screen and a small screen by the hatch
+  const bayCam = new THREE.PerspectiveCamera(42, 384 / 240, 0.05, 3.0);
+  bayCam.position.set(-2.98, 1.92, 1.0);
+  bayCam.lookAt(-4.0, 1.02, 1.0);
+  scene.add(bayCam);
+  const bayRT = new THREE.WebGLRenderTarget(384, 240);
+  const tileMat = new THREE.MeshBasicMaterial({map: bayRT.texture, color: 0xd8ecff});
+  const cockpitTile = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2125), tileMat);
+  cockpitTile.position.set(0.24, -0.06, 0.004);
+  cockpitScreen.add(cockpitTile);
+  const hatchTile = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.225), tileMat);
+  hatchTile.position.set(-4.035, 2.35, 2.5);
+  hatchTile.rotation.y = -Math.PI / 2;
+  scene.add(hatchTile);
+  sign('КАМЕРА ОТСЕКА', 0.36, 0.05, -4.035, 2.5, 2.5, -Math.PI / 2, {size: 0.7});
   box(0.7, 2.95, CK[2] + 0.05, 0.86, 3.03, CK[2] + 0.2, M.blue, {collide: false, t: {type: 'check', name: 'Кнопка «Проверка»', note: 'Проверка готовности корабля к вылету'}});
   const shipGroup = new THREE.Group();
   shipGroup.name = '«Стриж»';
@@ -851,8 +867,22 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   // ---------- places → positions in the hall ----------
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
   const benchItems = [], shelfItems = [], standRows = {}, binItems = [];
+  // ---------- the bay camera: rendered before the frame, every third frame, near the bay or in the cockpit ----------
+  let bayFrame = 0;
+  function renderBay(r, root) {
+    if (!r || !r.setRenderTarget || shipAway || ++bayFrame % 3) return;
+    const near = Math.hypot(P.pos.x + 4, P.pos.z - 1) < 10 || (P.pos.y > 1.5 && P.pos.z > 2.5);
+    if (!near) return;
+    const au = r.shadowMap.autoUpdate, prev = r.getRenderTarget ? r.getRenderTarget() : null;
+    r.shadowMap.autoUpdate = false;
+    r.setRenderTarget(bayRT);
+    r.render(root, bayCam);
+    r.setRenderTarget(prev);
+    r.shadowMap.autoUpdate = au;
+  }
   // ---------- the rollers (ADR 0043): the hands push the module, a step at a time, and the core checks ----------
   let roll = null;   // {part, dir, s, sent}: the push the hands make now, E held
+  let rollDir = 1;   // a module left half-way goes on the way it went
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   // before the guides the module goes where the body behind it is, and turns as it faces (+x is the bay)
   function aimErr() {
@@ -871,8 +901,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     if (V.hand) { notice('Модуль катят двумя руками: освободите руку (Q — инструмент на пояс).'); return; }
     if (!(V.cart_latched && V.dock === 'bay')) { notice('Ролики работают с тележки на защёлке у люка: подкатите её к отметке «люк».'); return; }
     const p = V.parts[id], inBed = p.place.at === 'slot';
-    const s0 = V.slide && V.slide.part === id ? V.slide.s_mm : inBed ? layout.rollers.run_mm : 0;
-    roll = {part: id, dir: inBed ? -1 : 1, s: s0, sent: s0};
+    const mid = V.slide && V.slide.part === id;
+    const s0 = mid ? V.slide.s_mm : inBed ? layout.rollers.run_mm : 0;
+    roll = {part: id, dir: mid ? rollDir : inBed ? -1 : 1, s: s0, sent: s0};
+    rollDir = roll.dir;
   }
   // E held: 0.35 m/s along the rollers; every 15 cm the hands report where the module is
   function updateRoll(dt) {
@@ -1101,10 +1133,48 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     if (!V.ship_problems.length) shipRows.push(['Все линии в норме', yes]);
     shipRows.push([V.ship_ready ? 'Проверка пройдена' : 'Проверка не пройдена', V.ship_ready ? yes : dim]);
     textPlaneRepaint(breakerScreen, 'ЩИТОК ПИТАНИЯ', shipRows, 0.08);
-    textPlaneRepaint(cockpitScreen, V.ship_ready ? '«СТРИЖ» · ГОТОВ К ВЫЛЕТУ' : '«СТРИЖ» · НЕ ГОТОВ', [
-      ...shipRows,
-      [`Время смены: ${fmtTime(V.time_ms)}`, dim]
-    ], 0.07);
+    paintCockpit();
+  }
+  // The preflight check on the screen of «Стриж» (ADR 0044, the tactile slice): after work in the bay five lines
+  // — the module in its bed, the hatch, the bus, the diagnostics, ready — come one by one, each with a bar and
+  // its number in the colour of its health (green 100–50, yellow 50–20, red under 20, white at 0); without work
+  // in the bay one line. The right part of the screen is the bay camera.
+  const healthInk = h => h >= 50 ? '#58e07a' : h >= 20 ? '#f2c84b' : h > 0 ? '#e0583a' : '#ffffff';
+  let checkSeen = '', checkAt = -1e9;
+  function paintCockpit() {
+    const key = JSON.stringify(V.checked);
+    if (key !== checkSeen) { if (checkSeen) checkAt = clock; checkSeen = key; }
+    const tex = cockpitScreen.material.map, c = tex.image, g = c.getContext && c.getContext('2d');
+    if (!g) return;
+    const W = c.width, Hh = c.height, L = W * 0.53;
+    g.fillStyle = '#0f1620'; g.fillRect(0, 0, W, Hh);
+    g.fillStyle = '#6DB3C0'; g.font = `600 ${Math.round(Hh * 0.075)}px "IBM Plex Sans Condensed", sans-serif`; g.textBaseline = 'top';
+    g.fillText('«СТРИЖ» · ПРОВЕРКА', W * 0.03, Hh * 0.04);
+    g.fillStyle = '#B7C2CA'; g.font = `500 ${Math.round(Hh * 0.05)}px "IBM Plex Sans", sans-serif`;
+    g.fillText('КАМЕРА ОТСЕКА', L + W * 0.02, Hh * 0.06);
+    const fs = Math.round(Hh * 0.062);
+    g.font = `${fs}px "IBM Plex Sans", sans-serif`;
+    if (!V.checked.length) {
+      g.fillStyle = '#B7C2CA'; g.fillText('Нажмите «Проверка»', W * 0.03, Hh * 0.2);
+      V.ship_problems.slice(0, 4).forEach((t, i) => { g.fillStyle = no; g.fillText(`· ${t}`, W * 0.03, Hh * (0.32 + i * 0.1)); });
+    } else {
+      const shown = Math.min(V.checked.length, 1 + Math.floor(Math.max(0, clock - checkAt) / 450));
+      V.checked.slice(0, shown).forEach((l, i) => {
+        const y = Hh * (0.2 + i * 0.13), ink = healthInk(l.health);
+        g.fillStyle = '#F3F1EC'; g.fillText(l.name, W * 0.03, y);
+        g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(W * 0.03, y + fs * 1.05, L - W * 0.12, Hh * 0.018);
+        g.fillStyle = ink; g.fillRect(W * 0.03, y + fs * 1.05, (L - W * 0.12) * l.health / 100, Hh * 0.018);
+        g.textAlign = 'right'; g.fillText(`${l.health}`, L - W * 0.02, y); g.textAlign = 'left';
+      });
+      if (shown >= V.checked.length) {
+        g.fillStyle = V.ship_ready ? yes : no;
+        g.font = `600 ${fs}px "IBM Plex Sans", sans-serif`;
+        g.fillText(V.ship_ready ? 'ГОТОВ К ВЫЛЕТУ' : 'НЕ ГОТОВ', W * 0.03, Hh * 0.88);
+      }
+    }
+    g.fillStyle = '#B7C2CA'; g.font = `${Math.round(Hh * 0.045)}px "IBM Plex Sans", sans-serif`;
+    g.fillText(`Время смены: ${fmtTime(V.time_ms)}`, L + W * 0.02, Hh * 0.9);
+    tex.needsUpdate = true;
   }
   function textPlaneRepaint(m, title, rows, fs) {
     const tex = m.material.map, c = tex.image;
@@ -1516,7 +1586,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     const real = last ? Math.max(0, (now - last) / 1000) : 0.016;
     last = now;
     step(Math.min(0.05, real), real);
-    if (renderer) renderer.render(scene, camera);
+    if (renderer) { renderBay(renderer, scene); renderer.render(scene, camera); }
   }
   function step(dt, worldDt = dt) {
     clock += worldDt * 1000;
@@ -1540,6 +1610,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     drawParts(dt);
     drawLayer();
     paintT += dt;
+    if (clock - checkAt < 3000 && Math.floor(paintT / 0.15) !== Math.floor((paintT - dt) / 0.15)) paintCockpit();
     if (paintT > 0.5) {
       // charge bleeds and the clock runs: refresh what the devices show
       paintT = 0;
@@ -1619,6 +1690,6 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   const inside = (x, z) => x > X0 && x < X1 + 0.2 && z > Z0 && z < Z1 + 0.3;
   // «Стриж» leaves the hall and comes back (the day flies it): its group, and the parts in it hidden while away
   const away = on => { shipAway = !!on; };
-  Object.assign(api, {enter, inside, group: scene, X1, EAST, EYE, shipGroup, away, ramp: rampParts});
+  Object.assign(api, {enter, inside, group: scene, X1, EAST, EYE, shipGroup, away, ramp: rampParts, renderBay, bayCam});
   return {frame, key, release, look, fit, restart, api};
 }
