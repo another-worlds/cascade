@@ -82,6 +82,10 @@ jobs:
       - name: Service Hangar T-3 by hand, the field swap and the bench repair
         working-directory: apps/greybox
         run: node hangar-check.mjs "$RUNNER_TEMP/greybox/pkg"
+      - name: Count HTML layers over the view of «Первый день» (BODY-3; reports until step А9)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/greybox-browser" --no-package-lock --no-audit --no-fund playwright-core@1.66.0
+          node apps/greybox/layers.browser.mjs "$RUNNER_TEMP/greybox" "$RUNNER_TEMP/greybox-browser/node_modules/playwright-core/index.mjs" "$(command -v google-chrome || command -v chromium)"
       - name: Open Hangar T-3 in Chromium and keep pictures of it
         env:
           HANGAR_PICTURES_IN_LOG: 1
