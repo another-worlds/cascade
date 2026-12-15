@@ -303,9 +303,10 @@ fn acts() -> impl Strategy<Value = Act> {
         Just(Act::Hire),
         Just(Act::Permit),
         Just(Act::Hack),
+        Just(Act::Buy { thing: 6 }),
         (0..COVERS.len()).prop_map(|i| Act::Open { cover: COVERS[i] }),
         (0..COVERS.len()).prop_map(|i| Act::Close { cover: COVERS[i] }),
-        (0u16..6).prop_map(|thing| Act::Take { thing }),
+        (0u16..7).prop_map(|thing| Act::Take { thing }),
         (0..SPOTS.len()).prop_map(|i| Act::Put { spot: SPOTS[i] }),
         Just(Act::PutDown {
             frame: Frame::Floor,
@@ -333,6 +334,7 @@ fn targets(day: &Day) -> Vec<[f64; 3]> {
         ship([SEAT[0] - 1.0, SEAT[1] + 0.4, 0.0]),
         [29.95, -58.35, -30.0],
         [20.5, -58.35, -36.5],
+        [50.5, -58.35, -28.4],
     ]
 }
 
@@ -340,7 +342,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
     #[test]
     fn money_and_mass_are_kept_and_refusals_change_nothing(
-        plan in prop::collection::vec((0usize..7, acts(), 0u64..9_000), 1..40)
+        plan in prop::collection::vec((0usize..8, acts(), 0u64..9_000), 1..40)
     ) {
         let mut b = Body::new();
         let (money, mass) = (b.day.money_total(), b.day.mass_total());
@@ -521,4 +523,37 @@ fn the_scrap_needs_a_permit_or_a_broken_lock() {
         b.act(Act::Take { thing: 5 }).unwrap();
         assert_eq!(b.day.thing(5).unwrap().condition, Condition::Worn);
     }
+}
+
+// ---------- the market: buy, carry to the hold ----------
+
+const SHOP: [f64; 3] = [50.5, -58.35, -28.4];
+
+#[test]
+fn a_crate_is_bought_not_taken_and_carried_to_the_hold() {
+    let mut b = Body::new();
+    let (money, mass) = (b.day.money_total(), b.day.mass_total());
+    b.walk(SHOP);
+    refused(b.act(Act::Take { thing: 6 }), "это товар");
+    b.act(Act::Buy { thing: 6 }).unwrap();
+    assert_eq!(b.day.money[&Account::Player], 600 - CRATE_PRICE);
+    assert_eq!(b.day.money[&Account::Market], CRATE_PRICE);
+    refused(
+        b.act(Act::Put {
+            spot: Spot::ShipSlot,
+        }),
+        "BODY-2",
+    );
+    // to the stern of the ship and up the ramp, into the cargo bay
+    b.walk([27.97, -58.35, -29.3]);
+    b.walk([27.97, -58.35, -24.2]);
+    b.walk([12.2, -58.35, -24.2]);
+    let hold = b.day.world(Frame::Ship, Spot::ShipHold.local());
+    b.walk([hold[0] + 1.2, hold[1] + 0.7, hold[2]]);
+    b.act(Act::Put {
+        spot: Spot::ShipHold,
+    })
+    .unwrap();
+    assert_eq!(b.day.in_spot(Spot::ShipHold).len(), 1);
+    assert_eq!((b.day.money_total(), b.day.mass_total()), (money, mass));
 }

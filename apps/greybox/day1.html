@@ -2298,6 +2298,44 @@ spareFuse.position.set(2.1, 1.99, 1.5);
   scene.add(b14);
   toggleModule(b14);
 }
+// ---------- the parts shop of the spaceport, in the corridor by the lift (stage А, step А6) ----------
+// A crate for station ST-400 is bought here, not taken: the core moves it off the counter only for
+// money (ADR 0030). It is carried by hand to the cargo bay of the ship and flown to the station.
+const CRATE_PRICE = 60;
+addBox(49.5, RF, -27.62, 53.5, RF + 1.0, -27.02, M.prop, {kit: {name: 'Прилавок', code: 'лавка запчастей', facts: [['Продаёт', 'запчасти и заказы для станций']]}});
+label('Лавка запчастей · космопорт', 51.5, RF + 1.9, -27.2, 0.2);
+deco(49.5, RF + 2.45, -27.2, 53.5, RF + 2.5, -27.14, M.path, {edges: false, shadow: false});
+const CRATE_DATA = {name: 'Ящик запчастей', code: 'заказ станции ST-400',
+  facts: () => [['Масса', '18 кг'], ['Цена', CRATE_PRICE + ' кр'], ['Кому', 'станция ST-400, на орбите']],
+  hint: m => held ? '' : onCounter(m) ? `E — купить, ${CRATE_PRICE} кр` : 'E — взять',
+  use: m => { if (!onCounter(m)) { pickUp(m); return; } if (!day || day.act({act: 'buy', thing: 6})) { pickUp(m, true); toast('Ящик для станции ST-400 куплен. Отнесите его в грузовой отсек корабля.'); } }};
+const onCounter = m => day ? day.thing(m.userData.id)?.place.spot === 'market_counter' : m.parent === scene && Math.abs(m.position.z + 27.35) < 0.4;
+const crate = new THREE.Mesh(metricBox(0.6, 0.4, 0.4), new THREE.MeshStandardMaterial({color: '#B08A5A', roughness: 0.85}));
+crate.add(new THREE.LineSegments(new THREE.EdgesGeometry(crate.geometry), M.edge));
+crate.position.set(51.5, RF + 1.2, -27.35);
+crate.userData.kind = 'crate';
+crate.userData.id = 6;
+meshes.set(6, crate);
+scene.add(crate);
+thing(crate, CRATE_DATA);
+// the cargo bay of the ship: a marked square on the deck at the top of the ramp
+const HOLD = new THREE.Vector3(-5.2, 1.2, 0);
+const holdMark = new THREE.Mesh(metricBox(1.1, 0.02, 1.1), M.path);
+holdMark.position.set(HOLD.x, 1.01, HOLD.z);
+ship.g.add(holdMark);
+thing(holdMark, {name: 'Грузовой отсек', code: 'S-12 · 2 места',
+  facts: () => [['Груз', day && day.inSpot('ship_hold') ? 'ящик для ST-400' : 'пусто']],
+  hint: () => held && held.userData.kind === 'crate' ? 'E — поставить ящик' : '',
+  use: () => {
+    if (!held || held.userData.kind !== 'crate' || (day && !day.act({act: 'put', spot: 'ship_hold'}))) return;
+    const m = held;
+    held = null;
+    ship.g.attach(m);
+    m.position.copy(HOLD);
+    m.rotation.set(0, 0, 0);
+    pickables.push(m);
+    toast('Ящик в грузовом отсеке.');
+  }});
 const mechBusy = () => mech && mech.phase === 'work';
 const isFuse = m => m.userData.kind.startsWith('fuse');
 function moduleHint(m) {
