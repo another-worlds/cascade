@@ -33,8 +33,8 @@ class StubRenderer {
 const THREE = { ...REAL, WebGLRenderer: StubRenderer };
 const store = new Map();
 const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-let notice = '';
-const ui = { focus() {}, notice(t) { if (t) notice = t; } };
+const heard = { text: '' };
+const ui = { focus() {}, notice(t) { if (t) heard.text = t; } };
 const { run } = await import('./hangar-scene.mjs');
 const game = await run({ THREE, ServiceHall: core.ServiceHall, canvas: {}, ui, storage, size: () => [1280, 720] });
 const A = game.api;
@@ -44,159 +44,17 @@ let now = 0;
 const tick = (n = 1) => { for (let i = 0; i < n; i++) { now += 1000 * dt; game.frame(now); } };
 tick(2);
 
-// ---------- the body ----------
-const where = () => `(${A.P.pos.x.toFixed(2)}, ${A.P.pos.y.toFixed(2)}, ${A.P.pos.z.toFixed(2)})`;
-function face(x, z) { A.P.want = Math.atan2(-(x - A.P.pos.x), -(z - A.P.pos.z)); }
-function walk(...points) {
-  for (const [x, z] of points) {
-    let i = 0;
-    for (; i < 60 * 90; i++) {
-      if (Math.hypot(x - A.P.pos.x, z - A.P.pos.z) < 0.15) break;
-      face(x, z);
-      // with the cart in hand, turn first, then walk
-      const off = Math.abs(Math.atan2(Math.sin(A.P.want - A.P.yaw), Math.cos(A.P.want - A.P.yaw)));
-      A.key('KeyW', off < 0.25); tick();
-      if (process.env.DEBUG && A.cart.pushing && i % 30 === 0) console.log('  ', where(), A.P.yaw.toFixed(2), A.P.want.toFixed(2), A.cart.x.toFixed(2), A.cart.z.toFixed(2), A.cart.yaw.toFixed(2));
-    }
-    A.key('KeyW', false);
-    assert.ok(i < 60 * 90, `the body did not reach (${x}, ${z}); it is at ${where()}`);
-    A.P.vel.x = A.P.vel.z = 0;   // the player stops
-    tick(5);
-  }
-}
-function aim(x, y, z, type) {
-  const h = A.aimAt(x, y, z);
-  assert.ok(h, `nothing to aim at (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}) from ${where()}`);
-  if (type) assert.equal(h.t.type, type, `aimed at ${h.t.type} ${h.t.name || h.t.id}, not ${type}, from ${where()}`);
-  return h;
-}
-function press(code = 'KeyE') { A.key(code, true); tick(); A.key(code, false); tick(); }
-function use(x, y, z, type, ok = () => true, what = '') {
-  const hv = aim(x, y, z, type);
-  notice = '';
-  press();
-  tick(3);
-  assert.ok(ok(), `${what}: ${notice || 'no change'} (aimed at ${hv.t.type} ${hv.t.id ?? hv.t.name}, from ${where()})`);
-}
-const pos = id => { const p = A.part(id).position; return [p.x, p.y, p.z]; };
+// ---------- the body: the hands of the hall, shared with the route bot of «Первый день» ----------
+const { hallHands, fieldSwap } = await import('./hall-route.mjs');
+const h = hallHands({ A, tick: () => tick(), heard, check: (ok, message) => assert.ok(ok, message) });
+const { walk, use, press, draw, turnAll, takeTool, returnTool, pos, part, inHand } = h;
 // a power stage: aim beside its two screws, at its body
 const body = id => { const [x, y, z] = pos(id); return [x + 0.05, y + 0.02, z]; };
-const part = id => V().parts[id];
-const tight = (asm, slot, n) => V().parts[asm].tight[slot][n];
-function turn(asm, slot, n) {
-  tick(30);   // what was just put in settles
-  const f = A.fastener(asm, slot, n), p = f.hit.position;
-  const h = A.aimAt(p.x, p.y, p.z);
-  assert.ok(h?.t.type === 'fastener' && h.t.asm === asm && h.t.slot === slot && h.t.n === n,
-    `fastener ${asm}:${slot}:${n} at (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}) is hidden by ${h?.t.type} ${h?.t.name ?? h?.t.id} from ${where()}`);
-  const was = tight(asm, slot, n);
-  notice = '';
-  A.key('KeyE', true);
-  let i = 0;
-  for (; i < 120 && tight(asm, slot, n) === was; i++) tick();
-  A.key('KeyE', false);
-  tick();
-  assert.notEqual(tight(asm, slot, n), was, `fastener ${asm}:${slot}:${n}: ${notice || 'did not turn'} (from ${where()})`);
-}
-function turnAll(asm, slot) {
-  const k = V().parts[asm].tight[slot].length;
-  for (let n = 0; n < k; n++) turn(asm, slot, n);
-}
-const inHand = () => V().hand;
-const toolAt = t => V().tools.find(x => x[0] === t)[1];
-function takeTool(tool) {
-  const h = A.toolHome(tool);
-  use(h.x, h.y, h.z, 'tool', () => inHand()?.tool === tool, `take ${tool}`);
-  press('KeyQ');
-  assert.equal(toolAt(tool), 'belt');
-}
-function returnTool(tool) {
-  const belt = V().tools.filter(x => x[1] === 'belt').map(x => x[0]);
-  press('Digit' + (belt.indexOf(tool) + 1));
-  assert.equal(inHand()?.tool, tool);
-  const h = A.toolHome(tool);   // the painted outline on the board
-  use(h.x - 0.07, h.y, h.z, 'tool', () => toolAt(tool) === 'board', `return ${tool}`);
-}
-function draw(tool) {
-  const belt = V().tools.filter(x => x[1] === 'belt').map(x => x[0]);
-  assert.ok(belt.includes(tool), `${tool} is not on the belt`);
-  press('Digit' + (belt.indexOf(tool) + 1));
-  assert.equal(inHand()?.tool, tool);
-}
-// the cart: grab the handle, walk, release at the mark
-function pushCart(dock, stand, look, ...path) {
-  const c = A.cart;
-  walk(stand);
-  const hx = c.x - Math.cos(c.yaw) * 0.78, hz = c.z + Math.sin(c.yaw) * 0.78;
-  use(hx, 1.25, hz, 'cart', () => c.pushing, 'grab the cart');
-  if (process.env.DEBUG) console.log('grab', where(), c.x.toFixed(2), c.z.toFixed(2), JSON.stringify(c.grip));
-  walk(...path);
-  face(...look);
-  tick(150);   // the body turns with the cart in hand
-  if (process.env.DEBUG) console.log('walked', where(), c.x.toFixed(2), c.z.toFixed(2), c.pushing, V().cart);
-  tick(60);   // the cart catches up
-  press();
-  tick(90);
-  assert.equal(V().dock, dock, `the cart is at ${V().cart}, not at ${dock}`);
-}
-
-const t0 = performance.now();
-const ids = Object.fromEntries(V().parts.map(p => [p.name, p.id]));
-const SHIP = 0, HATCH = ids['Панель сервисного люка'];
-const M17 = ids['Силовой модуль СМ-4 №17'], M31 = ids['Силовой модуль СМ-4 №31'];
-assert.ok(M17 && M31 && HATCH, 'parts by name');
 const kid = (m, slot) => V().parts.find(p => p.place.at === 'slot' && p.place.asm === m && p.place.slot === slot).id;
 
-// ---------- field: swap the module ----------
-walk([-20.6, -8.4]);
-takeTool('socket8');
-takeTool('socket13');
-const HATCH_SPOT = [-5.0, 1.0];
-walk([-20.6, -10.6], [-8, -10.6], HATCH_SPOT);
-draw('socket8');
-turnAll(SHIP, 0);
-press('KeyQ');
-use(-4.03, 1.45, 1.4, 'part', () => inHand()?.part === HATCH, 'pick the hatch panel');
-walk([-8, -1.5], [-18.7, -4.2]);
-use(-20.1, 1.4, -4.4, 'place', () => part(HATCH).place.at === 'shelf', 'the panel on the shelf');
-// into the ship: ramp, hold, the door to the systems room, the breaker
-walk([-14, -5], [-12, -17], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2], [-1.7, 1.0]);
-assert.ok(A.P.pos.y > 1.8, `the body is on the deck: ${where()}`);
-use(-2.5, 3.14, 1.22, 'breaker', () => !V().bus_on, 'the breaker off');
-walk([0, -2.2], [0, -3.4], [0, -4.9], [0, -7.4], [0, -15.2], [-6, -16], HATCH_SPOT);
-assert.ok(A.P.pos.y < 0.05, 'back on the floor');
-draw('socket13');
-turnAll(SHIP, 1);
-press('KeyQ');
-// too heavy for the hand
-use(-3.55, 1.31, 1.2, 'part', () => true, 'try the module');
-assert.match(notice, /тележк/, 'the hand refuses 43 kg');
-// the cart from the rack to the hatch, the dead module onto it, to the bench
-pushCart('bay', [-16.0, 0.6], [-5, 1], [-14, 1.0], [-6.25, 1.0]);
-use(-3.55, 1.31, 1.2, 'part', () => part(M17).place.at === 'cart', 'the module onto the cart');
-pushCart('bench', [-6.25, 1.0], [-17, -6.6], [-12, -3], [-14.5, -5.2], [-15.75, -6.1]);
-use(...pos(M17).map((v, i) => v + [0, 0.41, 0][i] + [0.1, 0, 0][i]), 'part', () => part(M17).place.at === 'bench', 'the module onto the bench');
-// the spare module from the rack into the ship
-pushCart('rack', [-15.75, -6.1], [-17.8, 0.6], [-15.8, -4.5], [-17.8, -2.2], [-17.8, -0.65]);
-use(-19.4, 1.3, 0.6, 'part', () => part(M31).place.at === 'cart', 'the spare onto the cart');
-pushCart('bay', [-17.8, -0.65], [-5, 1], [-14, 1.0], [-6.25, 1.0]);
-use(...pos(M31).map((v, i) => v + [0, 0.41, 0][i] + [0.1, 0, 0][i]), 'part', () => part(M31).place.at === 'slot', 'the spare from the cart into the bay');
-walk([-6.4, -0.4], [-4.8, -0.4]);   // beside the cart, at the opening
-draw('socket13');
-turnAll(SHIP, 1);
-press('KeyQ');
-// the panel back from the shelf, bolted
-walk([-8, -1.5], [-18.7, -4.2]);
-use(...pos(HATCH), 'part', () => inHand()?.part === HATCH, 'the panel from the shelf');
-walk([-8, -1.5], [-6.2, -1.0], [-5.0, -0.3]);
-use(-4.0, 1.45, 1.0, 'hole', () => part(HATCH).place.at === 'slot', 'the panel into the opening');
-draw('socket8');
-turnAll(SHIP, 0);
-press('KeyQ');
-// the bus on, the check from the panel in the ship
-walk([-6, -16], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2], [-1.7, 1.0]);
-use(-2.5, 3.14, 1.22, 'breaker', () => V().bus_on, 'the breaker on');
-use(-2.51, 3.11, 1.49, 'check', () => V().ship_ready, 'the ship check');
+const t0 = performance.now();
+// ---------- field: swap the module (hall-route.mjs) ----------
+const { M17 } = fieldSwap(h);
 const field = { seconds: Math.round(V().time_ms / 1000), commands: V().commands };
 
 // ---------- bench: open the dead module in layers ----------

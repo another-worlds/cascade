@@ -8,6 +8,8 @@
 // Rules: docs/rules/body.md, docs/rules/world.md. Decision: docs/decisions/0029-the-route-bot.md.
 // Run: CASCADE_PKG=<core> ROUTE=1 node measure.mjs day1.html node_modules/three/build/three.module.js
 
+import {hallHands, fieldSwap} from './hall-route.mjs';
+
 const DT = 1 / 60;
 // The frame budget, confirmed by Alex on 2026-12-15, measured by measure.mjs without a GPU at a
 // 1080p image (ADR 0014): CPU time of the page's frame, draw calls (shadows apart) and triangles.
@@ -57,7 +59,7 @@ export function selfTest() {
   if (overBudget({slow: {cpuMsPerFrame: 40}}).strict.length) throw new Error('The budget failed on the CPU time of the machine');
 }
 
-// mechanic: hire the mechanic of Б-16 at the terminal instead of repairing by hand.
+// mechanic: kept for the ways of «Стриж 3/6» (the mechanic of Т-3 for 450 кр); until then the day is played by hand.
 // stop: the name of a checkpoint to stop at, for looking at the scene there (a picture, a debugger).
 export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = false, stop = null} = {}) {
   const {P, S} = G;
@@ -154,126 +156,56 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   walk(46.0, -50.2);
   walk(46.0, -29.3);
   walk(57.4, -29.3);
-  press('Пульт лифта', [56.34, 1.21, -27.96]);
+  press('Пульт лифта', [56.34, 1.21, -27.96]);                 // E: down a stop
   until(() => !G.cabin.moving && Math.abs(P.pos.y + 60) < 0.1, 30, 'the spaceport lift down to the repair floor');
-  // ---------- booth Б-12: the repair by hand ----------
-  walk(27.97, -29.3);
-  walk(27.97, -25.0);
-  here('booth');
-  if (S.slot !== 'burnt' || S.fuse !== 'fuseBurnt') fail('The ship must start broken');
-  if (mechanic) {
-    press('Терминал бокса', [28.98, -58.73, -26], 'act');     // hire the mechanic, 450 кр
-    if (!G.mech) fail('The mechanic was not hired');
-    until(() => S.slot === 'fresh' && S.fuse === 'new', 180, () => 'the mechanic repairs the ship: ' + JSON.stringify(G.mech));
-    until(() => !G.mech, 120, 'the mechanic goes back to Б-16');
-  } else {
-    press('Терминал бокса', [28.98, -58.73, -26]);              // order a module, 320 кр
-    if (!S.order) fail('The terminal took no order');
-    walk(24.0, -24.2);
-    walk(17.6, -24.2);
-    press('Ваш корабль', [17.6, -58.1, -22.4], 'use', 1.2);     // open the service hatch
-    press('Силовой модуль', [17.6, -58.1, -22.12]);             // the burnt module into the hands
-    if (G.held?.userData.kind !== 'burnt') fail('The burnt module is not in the hands');
-    walk(27.0, -24.2);                                           // around the nose of the ship
-    walk(27.0, -16.0);
-    walk(27.5, -15.4);
-    until(() => !S.order && !S.belt, 20, 'the new module on the conveyor');
-    press('Приёмный порт', [27.5, -58.8, -12.91]);              // the burnt one goes back, +40 кр
-    if (G.held) fail('The port did not take the burnt module');
-    press('Силовой модуль', [27.5, -58.95, -14.2]);             // the new one into the hands
-    if (G.held?.userData.kind !== 'fresh') fail('The new module is not in the hands');
-    walk(27.0, -16.0);
-    walk(27.0, -24.2);
-    walk(17.6, -24.2);
-    press('Ваш корабль', [17.6, -58.1, -22.4]);                 // into the slot
-    if (S.slot !== 'fresh') fail('The new module is not in its slot');
-    // the fuse, inside the ship: up the ramp at the stern
-    walk(12.2, -24.2);                                           // to the foot of the ramp, past the bench
-    walk(12.2, -21.6);
-    walk(10.75, -21.6);
-    walk(10.75, -19.9);
-    walk(15.0, -19.9);
-    walk(21.0, -20.4);
-    press('Силовой щит', [21.32, -57.9, -21.64], 'use', 1.2);   // open the power panel
-    press('Предохранитель', [21.8, -57.9, -21.63]);             // the burnt fuse into the hands
-    putDown();
-    press('Шкафчик корабля', [21.7, -58, -18.72], 'use', 1.2);  // open the locker
-    press('Предохранитель', [21.7, -58.01, -18.4]);             // the spare fuse
-    press('Силовой щит', [21.32, -57.9, -21.64]);               // into the panel
-    walk(15.0, -19.9);                                         // down the ramp
-    walk(10.75, -19.9);
-    walk(10.75, -21.6);
-    walk(12.2, -21.6);
-    walk(12.2, -24.2);
-  }
-  if (!(S.slot === 'fresh' && S.fuse === 'new')) fail('The ship is not repaired');
-  here('repaired');
-  // ---------- the parts shop: a crate for the station, carried by hand into the cargo bay ----------
-  walk(27.97, -25.0);
-  walk(27.97, -29.3);
+  // ---------- the parts shop by the lift: a crate for the station, carried by hand ----------
+  walk(53.0, -29.3);
   walk(50.5, -28.4);
   const before = S.wallet;
   press('Ящик запчастей', [51.5, -58.8, -27.35]);
   if (G.held?.userData.kind !== 'crate' || S.wallet !== before - 60) fail('The crate was not bought');
   // the hand feels the mass the core keeps (the tactile slice: weight without a number)
-  const crateKg = G.day.v.things.find(t => t.id === G.held.userData.id).mass_g / 1000;
+  const crateKg = G.day.v.things.find(t => t.id === 6).mass_g / 1000;
   if (G.heldKg !== undefined && Math.abs(G.heldKg - crateKg) > 1e-9) fail(`The hand feels ${G.heldKg} kg, the core keeps ${crateKg} kg`);
   here('crate');
-  walk(27.97, -29.3);
-  walk(27.97, -24.2);
-  walk(12.2, -24.2);                                           // to the ramp, as before
-  walk(12.2, -21.6);
-  walk(10.75, -21.6);
-  walk(10.75, -19.9);
-  walk(15.0, -19.9);
-  press('Грузовой отсек', [14.4, -58.99, -19.9]);
-  if (G.held || G.day.inSpot('ship_hold')?.id !== 6) fail('The crate is not in the cargo bay');
-  walk(10.75, -19.9);
-  walk(10.75, -21.6);
-  walk(12.2, -21.6);
-  walk(12.2, -24.2);
-  here('loaded');
-  // ---------- down to the hangar ----------
-  walk(27.97, -25.0);
-  press('Терминал бокса', [28.98, -58.73, -26]);
-  until(() => S.plat === 'down', 20, 'the booth floor down in the hangar');
+  // ---------- down to the hangars (ADR 0042): the lift, a corridor, hangar 12, a corridor, Hangar T-3 ----------
+  walk(53.0, -29.3);
+  walk(57.4, -29.3);
+  press('Пульт лифта', [56.34, -58.79, -27.96]);               // E: down a stop, to the hangars
+  until(() => !G.cabin.moving && Math.abs(P.pos.y + 90) < 0.1, 30, 'the spaceport lift down to the hangars');
+  walk(53.0, -29.3);
+  walk(49.0, -29.3);                                           // through the east door of hangar 12
+  walk(48.5, -26.0);
   here('hangar');
-  // ---------- a walk into Hangar T-3: through the west door of hangar 12 and a corridor, in the same world ----------
-  if (G.T3_AT) {
-    const T = G.T3_AT, door = -25.7;
-    walk(12.2, -24.2);
-    walk(12.2, -21.6);                                         // past the bench of Б-12, down here with the floor
-    walk(9.0, -21.6);
-    walk(-22.0, door);                                         // across hangar 12 to its west door
-    walk(-40.0, door);                                         // the corridor
-    walk(T[0] + 26, door);                                     // through the east door of the hall
-    if (!G.inHall) fail('The body did not pass into Hangar T-3');
-    walk(T[0] + 10, T[2] + 12);
-    walk(T[0] - 8, T[2] + 14);                                 // round the nose of «Стриж»
-    walk(T[0] - 24, T[2] + 4);                                 // along the west wall, past the rack and the board
-    walk(T[0] - 24, T[2] - 10.6);                              // the work order on its stand
-    G.face(T[0] - 23.9, T[1] + 1.3, T[2] - 12);
-    here('hangar-t3');
-    walk(T[0] - 24, T[2] + 4);
-    walk(T[0] - 8, T[2] + 14);
-    walk(T[0] + 10, T[2] + 12);
-    walk(T[0] + 26, door);
-    walk(-40.0, door);
-    if (G.inHall) fail('The body did not come back out of Hangar T-3');
-    walk(-22.0, door);
-    walk(9.0, -21.6);
-    walk(12.2, -21.6);
-    walk(12.2, -24.2);
-  }
-  // ---------- the first flight ----------
-  walk(12.2, -24.2);                                           // to the foot of the ramp, past the bench
-  walk(12.2, -21.6);
-  walk(10.75, -21.6);
-  walk(10.75, -19.9);
-  walk(15.0, -19.9);
-  walk(22.6, -19.9);
-  press('Кресло пилота', [23.55, P.pos.y + 1.9, -19.9], 'act');
-  if (!S.flight) fail('The pilot did not take off');
+  const T = G.T3_AT, door = -25.7, L = (x, z) => [T[0] + x, T[2] + z];   // a point of the hall, in the world
+  walk(-22.0, door);                                           // across hangar 12 to its west door
+  walk(-40.0, door);                                           // the corridor
+  walk(...L(26, door - T[2]));                                 // through the east door of the hall
+  if (!G.inHall) fail('The body did not pass into Hangar T-3');
+  // the crate up the ramp of «Стриж», into its hold
+  walk(...L(12, 14.3));
+  walk(...L(12, -17));
+  walk(...L(0, -17));
+  walk(...L(0, -15.2));
+  walk(...L(0, -9.0));
+  const bay = G.STRIZH.hold;
+  press('Трюм «Стрижа»', [T[0] + bay[0], T[1] + 1.91, T[2] + bay[2]]);
+  if (G.held || G.day.inSpot('ship_hold')?.id !== 6) fail('The crate is not in the hold of «Стриж»');
+  here('loaded');
+  // ---------- the work order, then the field swap of the power module by hand (hall-route.mjs) ----------
+  walk(...L(0, -15.2));
+  walk(...L(-12, -17));
+  walk(...L(-24, -10.6));                                      // the work order on its stand
+  G.face(T[0] - 23.9, T[1] + 1.3, T[2] - 12);
+  here('hangar-t3');
+  walk(...L(-20.6, -10.6));                                    // in front of the shadow board
+  const hands = hallHands({A: G.t3.api, tick, heard: G.hallHeard, check: (ok, message) => { if (!ok) fail(message); }, look: () => G.cull()});
+  fieldSwap(hands);
+  if (!G.day.v.hall.ship_ready) fail('Hangar T-3 did not clear «Стриж»');
+  here('ready');
+  // ---------- the first flight: to the cockpit, into the seat, out through the gate of the hall ----------
+  hands.walk([0, -2.2], [0, 2.0], [0, 3.6], [0.6, 4.1]);
+  hands.use(0, 2.43, 4.9, 'seat', () => !!S.flight, 'the pilot sits down');
   here('takeoff');
   // ---------- the flight to station ST-400, in the same world, 405 km up ----------
   until(() => S.flight?.phase === 'docked', 400, () => 'landing on the pad of ST-400, now ' + S.flight?.phase);
@@ -281,11 +213,17 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   G.act();                                                     // F: stand up from the seat
   until(() => !S.flight, 5, 'standing up');
   const D = G.DOCK;
-  walk(D.x - 4.6, D.z);                                        // down the aisle to the cargo bay
+  walk(D.x, D.z + 3.6);                                        // out of the cockpit, aft through the living room
+  walk(D.x, D.z + 2.0);
+  walk(D.x, D.z - 3.5);
+  walk(D.x, D.z - 5.0);                                        // the door of the hold
   if (G.day.inSpot('ship_hold')?.id !== 6) fail('The crate did not fly with the ship');
-  press('Ящик запчастей', [D.x - 5.2, D.y + 1.2, D.z]);
+  press('Ящик запчастей', [D.x + bay[0], D.y + bay[1], D.z + bay[2]]);
   if (G.held?.userData.kind !== 'crate') fail('The crate is not in the hands');
-  walk(D.x - 8.85, D.z);                                       // down the ramp, onto the pad
+  walk(D.x, D.z - 8.0);
+  walk(D.x, D.z - 14.4);                                       // down the ramp, onto the pad
+  walk(D.x - 12, D.z - 14.4);
+  walk(D.x - 12, D.z);
   walk(D.x - 20, D.z);                                         // through the door of the hub
   walk(D.x - 29, D.z + 6.9);
   here('station');
@@ -293,14 +231,19 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   press('Приёмка грузов', [D.x - 29, D.y + 1.05, D.z + 8.7]);  // the station pays for the delivery
   if (G.held || S.wallet !== paid + 140) fail('The station did not take the crate or did not pay');
   here('delivered');
-  // ---------- home: back in the seat, down to the hangar, stand up ----------
+  // ---------- home: back in the seat, down into Hangar T-3, stand up ----------
   walk(D.x - 20, D.z);
-  walk(D.x - 8.85, D.z);
-  walk(D.x - 4.6, D.z);
-  walk(D.x + 2.6, D.z);
-  press('Кресло пилота', [D.x + 3.95, D.y + 1.9, D.z], 'act');
+  walk(D.x - 12, D.z);
+  walk(D.x - 12, D.z - 14.4);
+  walk(D.x, D.z - 14.4);
+  walk(D.x, D.z - 8.0);                                        // up the ramp
+  walk(D.x, D.z - 3.5);
+  walk(D.x, D.z + 2.0);
+  walk(D.x, D.z + 3.6);
+  walk(D.x + 0.6, D.z + 4.1);
+  press('Кресло пилота', [D.x, D.y + 2.43, D.z + 4.9], 'act');
   if (!S.flight?.home) fail('The pilot did not leave the station');
-  until(() => S.flight?.phase === 'landed', 400, () => 'landing in the hangar, now ' + S.flight?.phase);
+  until(() => S.flight?.phase === 'landed', 400, () => 'landing in Hangar T-3, now ' + S.flight?.phase);
   here('landed');
   G.act();                                                     // F: stand up at home
   until(() => S.ended, 5, 'the end of the day');
@@ -308,8 +251,12 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   if (totals().join() !== start.join()) fail(`Money or mass changed: ${start} at the start, ${totals()} at the end`);
   // the debug teleport (ADR 0038) is for development only: a real play of the day has none
   if (G.day.v.warps) fail(`WORLD-2: the day used ${G.day.v.warps} debug teleports (Act::Warp)`);
-  if (!G.day.v.ready || G.day.v.seated) fail('The core does not see a working ship and the pilot on foot');
-  if (Math.hypot(G.ship.g.position.x - 19.6, G.ship.g.position.z + 19.9) > 0.01) fail('The ship is not back on the floor of Б-12');
+  if (!G.day.v.hall.ship_ready || G.day.v.seated) fail('The core does not see «Стриж» cleared and the pilot on foot');
+  const c = G.craft.g.position;
+  if (Math.hypot(c.x - T[0], c.y - T[1], c.z - T[2]) > 0.01 || G.t3.api.shipGroup.parent !== G.t3.api.group) fail('«Стриж» is not back in Hangar T-3');
+  if (!G.inHall) fail('The body did not stand up in Hangar T-3');
+  // S-12 stays in Б-12, unrepaired: the day flew «Стриж»
+  if (G.day.v.ready) fail('S-12 was repaired, but the day does not lead to Б-12');
   const over = overBudget(report.checkpoints);
   report.budget = {confirmed: BUDGET, over: over.all};
   if (over.strict.length) fail('Frame budget: ' + over.strict.join('; '));

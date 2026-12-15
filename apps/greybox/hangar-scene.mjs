@@ -305,6 +305,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   // hold, the living room with the bunk and the shower (port) and the systems alcove (starboard), the cockpit.
   // Main deck at 1.9 m, ceiling at 4.3 m (2.4 m clear), doors 1.0 × 2.1 m.
   const S = {x: 2.9, inner: 2.6, deck: 1.9, ceil: 4.3, top: 4.6, aft: -8.5, fwd: 7.4};
+  // what is built of the ship from here on, and its devices below, is gathered into one group that can
+  // leave the hall: «Первый день» flies it (ADR 0042)
+  const shipFrom = scene.children.length, rampParts = [];
   {
     // the lower hull and the deck
     box(-S.x, 0.9, S.aft, S.x, S.deck, S.fwd, M.hullDark);
@@ -345,9 +348,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     rm.position.set(0, S.deck / 2, (S.aft + rampEnd) / 2);
     rm.rotation.x = -Math.atan2(S.deck, 5.6);
     ramp(-1.8, 1.8, rampEnd, S.aft, 0, S.deck);
+    rampParts.push(rm);
     for (let i = 0; i < 9; i++) {
       const z = rampEnd + 0.4 + i * 0.6, y = S.deck * (z - rampEnd) / 5.6;
-      deco(-1.7, y + 0.03, z, 1.7, y + 0.07, z + 0.06, M.line);
+      rampParts.push(deco(-1.7, y + 0.03, z, 1.7, y + 0.07, z + 0.06, M.line));
     }
     // inside: the hold (z −8.5…−4.2), the living room and the systems alcove (−4.2…3.0), the cockpit (3.0…7.4)
     const wallZ = (z, door = 1.0) => {
@@ -427,7 +431,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     // the empty openings: what to aim at when the panel or the module is out
     deco(-4.02, 0.92, 0.02, -3.98, 1.98, 1.98, M.hit, {t: {type: 'hole', asm: 0, slot: 0, name: 'Проём сервисного люка', note: 'Сюда встаёт панель люка'}});
     deco(-3.95, 0.9, 0.5, -3.15, 0.95, 1.5, M.hit, {t: {type: 'hole', asm: 0, slot: 1, name: 'Гнездо силового модуля', note: 'Модуль ставят с тележки, у отметки «люк»'}});
+    // the seat as a target: sit down and fly, once the check has cleared the ship (as a guest of the day)
+    deco(-0.3, S.deck + 0.5, 4.6, 0.3, S.deck + 0.56, 5.2, M.hit, {t: {type: 'seat', name: 'Кресло пилота', note: 'Сесть и взлететь, когда проверка пройдена'}});
   }
+  const shipKids = scene.children.slice(shipFrom);
   // the work platform along the port side: 3 m up, stairs to the nose
   {
     const PL = {x0: 2.95, x1: 5.0, z0: -0.4, z1: 6.8, y: 3.0};
@@ -528,6 +535,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   sign('ТЕСТ', 0.2, 0.07, -15.425, 1.25, -8.37, 0, {size: 0.7});
   // the breaker panel in the ship's alcove
   // The panel hangs on the starboard wall; the core's point is where the hand works it.
+  const devFrom = scene.children.length;
   const BR = [-S.inner + 0.06, site.breaker[1], site.breaker[2]];
   deco(BR[0] - 0.06, BR[1] - 0.55, BR[2] - 0.45, BR[0], BR[1] + 0.45, BR[2] + 0.45, M.steel);
   const breakerScreen = screen(0.5, 0.34, BR[0] + 0.01, BR[1] + 0.2, BR[2] - 0.12, Math.PI / 2, 300);
@@ -537,9 +545,16 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   sign('ШИНА 600 В', 0.4, 0.07, BR[0] + 0.01, BR[1] - 0.42, BR[2] + 0.02, Math.PI / 2, {size: 0.7});
   // the cockpit screen
   const CK = site.cockpit;
-  const cockpitScreen = screen(1.1, 0.62, CK[0], CK[1], CK[2] + 0.05, Math.PI, 360);
-  cockpitScreen.rotation.x = -0.25;
+  // low on the console, under the pilot's line of sight through the windscreen (the day flies «Стриж»)
+  const cockpitScreen = screen(0.9, 0.5, CK[0], S.deck + 1.3, CK[2] + 0.05, Math.PI, 360);
+  cockpitScreen.rotation.x = -0.4;
   box(0.7, 2.95, CK[2] + 0.05, 0.86, 3.03, CK[2] + 0.2, M.blue, {collide: false, t: {type: 'check', name: 'Кнопка «Проверка»', note: 'Проверка готовности корабля к вылету'}});
+  const shipGroup = new THREE.Group();
+  shipGroup.name = '«Стриж»';
+  scene.add(shipGroup);
+  for (const m of [...shipKids, ...scene.children.slice(devFrom)]) if (m !== shipGroup) shipGroup.add(m);
+  // while it is away the parts in it go with it: the hall hides what sits in the ship
+  let shipAway = false;
   // the work order on a stand by the personnel door
   {
     box(-24.05, 0, -12.05, -23.95, 1.9, -11.95, M.steel);
@@ -835,7 +850,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       case 'hand': {
         camera.updateMatrixWorld();
         const local = p.kind === 'hatch_panel' ? new THREE.Vector3(0.1, -0.55, -0.9) : new THREE.Vector3(0.18, -0.28, -0.55);
-        const w = camera.localToWorld(local);
+        // in the frame of the hall: as a guest of the day the hall stands at host.origin, not at the world's zero
+        const w = scene.worldToLocal(camera.localToWorld(local));
         return set(w.x, w.y, w.z, P.yaw, p.kind === 'hatch_panel' ? 0 : 0);
       }
       default: return set(0, -10, 0);
@@ -873,6 +889,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         c.pos.lerp(v3, k); c.quat.slerp(q4, k);
       }
       o.position.copy(c.pos); o.quaternion.copy(c.quat);
+      o.visible = !(shipAway && p.root === 0);
       if (p.kind === 'power_module') {
         const led = o.userData.led;
         led.material = p.charge_mv > layout.safe_mv ? M.ledRed : M.ledOff;
@@ -899,7 +916,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       f.mesh.position.y += f.lift;
       // the hatch bolts point out of the hull; every other head points up
       f.mesh.rotation.set(0, f.spin, a.kind === 'ship' && f.slot === 0 && tight ? Math.PI / 2 : 0);
-      f.mesh.visible = true;
+      f.mesh.visible = !(shipAway && a.root === 0);
       f.hit.position.copy(pos);
       // a hole with no part in it has nothing to aim at
       f.hit.visible = occupied;
@@ -1073,6 +1090,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         line = `${t.name} · ${TOOL_NAME[t.tool].replace('Ключ', 'под ключ').replace('Отвёртка', 'под')} · ${a.tight[t.slot][t.n] ? 'затянут' : 'выкручен'}`;
       } else if (t.type === 'tool') {
         line = t.name;
+      } else if (t.type === 'seat') {
+        line = `${t.name} · ${!host?.sit ? 'вылет — из «Первого дня»' : V.ship_ready ? 'E — сесть и взлететь' : 'не допущен: проверка не пройдена'}`;
       } else line = t.name + (t.note ? ` · ${t.note}` : '');
     }
     ui.focus(line, !!hover);
@@ -1156,6 +1175,11 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       }
       case 'breaker': act({op: 'breaker', on: !V.bus_on}); return;
       case 'check': act({op: 'ship_check'}); return;
+      case 'seat':
+        if (!host?.sit) { notice('Вылет — из «Первого дня»: здесь только цех.'); return; }
+        if (held || tool) { notice('Руки заняты: повесьте инструмент на пояс (Q) или положите деталь.'); return; }
+        host.sit();
+        return;
       case 'benchtest': act({op: 'bench_test'}); return;
       case 'pendant': pendantHeld = t; return;
       default: return;
@@ -1445,6 +1469,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   }
   // Is a point of the hall's frame inside the hall? Past the doors the host's world takes the body.
   const inside = (x, z) => x > X0 && x < X1 + 0.2 && z > Z0 && z < Z1 + 0.3;
-  Object.assign(api, {enter, inside, group: scene, X1, EAST, EYE});
+  // «Стриж» leaves the hall and comes back (the day flies it): its group, and the parts in it hidden while away
+  const away = on => { shipAway = !!on; };
+  Object.assign(api, {enter, inside, group: scene, X1, EAST, EYE, shipGroup, away, ramp: rampParts});
   return {frame, key, release, look, fit, restart, api};
 }

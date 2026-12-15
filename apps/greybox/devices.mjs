@@ -410,7 +410,7 @@ export function createMfds(THREE, parent, places) {
   };
   return {
     screens,
-    // s: {powered, ready, phase, speed, height, eta, dist, module, fuse, cargo, clearance, t}
+    // s: {powered, ready, phase, speed, height, eta, dist, module, bus, cargo, clearance, t}
     paint(s) {
       const [nav, sys, com] = screens;
       nav?.paint((g, W, H) => {
@@ -423,7 +423,7 @@ export function createMfds(THREE, parent, places) {
       sys?.paint((g, W, H) => {
         bezel(g, W, H, ['СИС', 'ПИТ', 'ДИАГ'], 'СИС');
         if (!s.powered) { text(g, 'НЕТ ПИТАНИЯ', W / 2, H / 2, 34, INK.danger, {align: 'center', weight: 700}); return; }
-        const rows = [['Силовой модуль', s.module, s.module === 'в норме' ? null : INK.attention], ['Предохранитель', s.fuse, s.fuse === 'в норме' ? null : INK.attention], ['Привод', s.phase === 'climb' || s.phase === 'leave' || s.phase === 'descend' ? 'квантовый' : 'маршевый', null], ['Груз', s.cargo, null]];
+        const rows = [['Силовой модуль', s.module, s.module === 'в норме' ? null : INK.attention], ['Шина 600 В', s.bus, s.bus === 'в норме' ? null : INK.attention], ['Привод', s.phase === 'climb' || s.phase === 'leave' || s.phase === 'descend' ? 'квантовый' : 'маршевый', null], ['Груз', s.cargo, null]];
         rows.forEach(([a, b, c], i) => { text(g, a, 20, 50 + i * 44, 22, INK.dim); text(g, b, W - 112, 50 + i * 44, 24, c || INK.ok, {align: 'right', weight: 600}); });
       });
       com?.paint((g, W, H) => {
