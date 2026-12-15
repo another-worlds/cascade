@@ -151,6 +151,11 @@ export function createDevices({THREE, scene}) {
     g.fillStyle = INK.attention; g.beginPath(); g.arc(W / 2, H / 2, W * 0.08, 0, Math.PI * 2); g.fill();
   });
   pointer.mesh.visible = false;
+  // the goal of the day: a diamond with its distance, on the visor over the goal, or at the edge towards it
+  // (the tactile slice: «ромб-метка над целью в мире»; Star Citizen's markers)
+  const goal = at(panel(THREE, 0.26, 0.09, 120, {order: 1003}), 0, 0);
+  goal.mesh.visible = false;
+  let goalText = '';
   // the interaction points within reach, marked while the mode is on (Star Citizen highlights them)
   const MARKS = 16;
   const markGeo = new THREE.BufferGeometry();
@@ -180,7 +185,7 @@ export function createDevices({THREE, scene}) {
   };
   let dirty = {lens: true, task: true, note: true, call: true, label: true, holo: true};
   let mapRoot = null;   // the map of every scale (map.mjs), over the screen of the map tab
-  const eye = new THREE.Vector3(), q = new THREE.Quaternion();
+  const eye = new THREE.Vector3(), q = new THREE.Quaternion(), gv = new THREE.Vector3(), gq = new THREE.Quaternion();
 
   function paintLens() {
     lens.paint((g, W, H) => { if (!st.lensText) return; text(g, st.lensText, W / 2, H * 0.72, H * 0.56, INK.calm, {align: 'center'}); });
@@ -278,6 +283,10 @@ export function createDevices({THREE, scene}) {
     // the map module draws the map tab: its screen sits in the holo below the tabs (0.65 × 0.377 m)
     attachMap(root) { mapRoot = root; holo.mesh.add(root); dirty.holo = true; },
     get mapOpen() { return st.wristK > 0.01 && st.tab === 2; },
+    // the goal: {at: [x, y, z] in the world, name}, or null
+    goal(g) { st.goal = g; },
+    // the zoom of the eyes (Z): the visor keeps its size on screen while the world comes nearer
+    zoom(k) { st.zoom = k; },
     // the interaction mode: the pointer at (x, y) in the frame (−1…1), and the points to mark (world positions)
     pointer(on, x = 0, y = 0, points = []) {
       st.pointer = on ? {x, y} : null;
@@ -324,11 +333,35 @@ export function createDevices({THREE, scene}) {
       holo.mesh.position.set(-0.1, -0.44 + 0.38 * k, -0.62);
       holo.mesh.rotation.set(-0.06, 0.12, 0);
       holo.mesh.scale.setScalar(0.4 + 0.6 * k);
+      // with a narrower field of view the visor shrinks across the view, not along it: its size on screen stays
+      st.fov0 = st.fov0 || camera.fov || 70;
+      const zk = Math.tan((camera.fov || st.fov0) * Math.PI / 360) / Math.tan(st.fov0 * Math.PI / 360);
+      root.scale.set(zk, zk, 1);
+      // positions in the frame are laid out for the field of view without zoom; the scale does the rest
+      const tv = Math.tan(st.fov0 * Math.PI / 360), th = tv * (camera.aspect || 16 / 9);
       // the pointer of the interaction mode, where the mouse put it in the frame
       pointer.mesh.visible = !!st.pointer && on;
-      if (pointer.mesh.visible) {
-        const tv = Math.tan((camera.fov || 70) * Math.PI / 360), th = tv * (camera.aspect || 16 / 9);
-        pointer.mesh.position.set(st.pointer.x * D * th, st.pointer.y * D * tv, -D);
+      if (pointer.mesh.visible) pointer.mesh.position.set(st.pointer.x * D * th, st.pointer.y * D * tv, -D);
+      // the goal: in the frame if it is ahead, else at the edge of the visor towards it
+      goal.mesh.visible = on && b >= 1 && !!st.goal;
+      if (goal.mesh.visible) {
+        const w = st.goal.at, rel = gv.set(w[0] - eye.x, w[1] - eye.y, w[2] - eye.z), dist = rel.length();
+        rel.applyQuaternion(gq.copy(q).invert());
+        const tvz = tv * zk, thz = th * zk;
+        let x = rel.z < 0 ? rel.x / -rel.z / thz : Math.sign(rel.x || 1) * 9, y = rel.z < 0 ? rel.y / -rel.z / tvz : rel.y / Math.max(1e-3, Math.abs(rel.x)) * 9;
+        const edge = Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.72);
+        if (edge > 1) { x /= edge; y /= edge; }
+        goal.mesh.position.set(x * D * th, y * D * tv - 0.0225, -D);   // the diamond's centre on the goal, its words below
+        const t = `${st.goal.name} · ${dist < 1000 ? Math.round(dist) + ' м' : (dist / 1000).toFixed(1).replace('.', ',') + ' км'}`;
+        if (t !== goalText) {
+          goalText = t;
+          goal.paint((g, W, H) => {
+            const cx = W * 0.5, cy = 30;
+            g.strokeStyle = INK.attention; g.lineWidth = 5;
+            g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx + 22, cy); g.lineTo(cx, cy + 22); g.lineTo(cx - 22, cy); g.closePath(); g.stroke();
+            text(g, t, cx, H - 14, 34, INK.attention, {align: 'center', weight: 600});
+          });
+        }
       }
       // the label by gaze hangs beside the thing, turned to the eyes, the same size to the eye
       label.mesh.visible = on && b >= 1 && !!st.look && !!st.lookAt;
