@@ -42,10 +42,21 @@ From platform 1 of the hub the way crosses both tracks at their south end (the
 car's tail stops at −50, so nothing runs there), goes through a passage of 46 m
 in the tower and comes out on a deck of 38 × 30 m on the west face, 320 m over
 the zero level, the top of the plaza tier: four kiosks with lit fronts, benches
-to the view over the canyon, planters, lamp posts, a glass rail, people
-standing and walking. It is lit by its own glowing things, no new lamps. On
-the map of every scale and in the teleport of `?debug`. Still not yet: the
-bridges to other blocks, the three layers of traffic, transit between tiers.
+to the view over the city's blocks, planters, lamp posts, a glass rail,
+people standing and walking. It is lit by its own glowing things, no new lamps. On
+the map of every scale and in the teleport of `?debug`.
+
+2026-12-16: **the canyon and its three layers.** The canyon is north of the
+tower, so the plaza cannot see it: a walkway along the west face leads round
+the corner to an overlook on the north face, at the canyon's south end by the
+metro tunnel. Below it six footbridges of the plaza tier (120–290 m over the
+zero level, each clear of the metro line by more than 12 m, warm-lit), above
+it the bridges of the upper tier; a monorail at 210 m crosses the canyon
+through the towers, its car lit from inside; on every bridge people walk both
+ways (one instanced crowd, one draw call; from the overlook they are small
+moving dots). With the craft over the city these are the slice's three layers
+of traffic. Still not yet: walkable bridges to other blocks, transit between
+tiers.
 
 ## Evidence
 
