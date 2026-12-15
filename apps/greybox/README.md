@@ -50,6 +50,7 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 | `measure.mjs` | Counts draw calls, triangles and instances of a page without a GPU (ADR 0014) |
 | `hangar.html`, `hangar.mjs`, `hangar-scene.mjs` | Hangar T-3: the hall, the ship «Стриж» СТ-20 (Drake Cutter class) and the workshop on the core's `ServiceHall` (ADR 0027); alone in `hangar.html`, and a guest in the world of «Первый день» west of hangar 12 (ADR 0033) |
 | `hangar-check.mjs` | Plays the field swap and the bench repair through the page with the real core and body physics |
+| `hall-route.mjs` | The hands in Hangar T-3 played by input, and the field swap: one script for `hangar-check.mjs` and the route bot (ADR 0042) |
 | `hangar.browser.mjs` | Opens Hangar T-3 in Chromium and saves pictures of nine views |
 
 The 3D is drawn at 1080 lines and stretched to the screen; `?h=1440` on the

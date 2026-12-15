@@ -260,18 +260,238 @@ fn slot_errors_are_specific_and_atomic() {
 }
 
 #[test]
-fn the_pilot_sits_only_in_a_working_ship() {
+fn the_pilot_sits_only_in_a_strizh_cleared_to_fly() {
     let mut b = Body::new();
-    let seat = b.day.world(Frame::Ship, SEAT);
-    let near_seat = [seat[0] - 1.0, seat[1] + 0.4, seat[2]];
-    b.walk([near_seat[0], near_seat[1], -24.2]);
-    b.walk(near_seat);
-    refused(b.act(Act::Sit { seated: true }), "нет питания");
+    let near_seat = seat_eye(&b.day);
+    warp(&mut b, near_seat);
+    refused(b.act(Act::Sit { seated: true }), "«Стриж» не допущен");
+    // S-12, repaired or not, is not the day's ship: its old seat is out of reach of the seat of «Стриж»
     let mut b = Body::new();
     repair(&mut b);
-    b.walk(near_seat);
+    let old = b.day.world(Frame::Ship, [3.95, 1.87, 0.0]);
+    b.walk([old[0] - 1.0, old[1] + 0.4, old[2]]);
+    refused(b.act(Act::Sit { seated: true }), "BODY-2");
+    // the field swap of Hangar Т-3 clears «Стриж», and the pilot sits
+    let mut b = Body::new();
+    ready_strizh(&mut b);
+    warp(&mut b, near_seat);
     b.act(Act::Sit { seated: true }).unwrap();
     assert!(b.day.seated);
+    assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
+}
+
+/// Eyes beside the pilot's seat of «Стриж», within reach.
+fn seat_eye(day: &Day) -> [f64; 3] {
+    let seat = day.world(Frame::Strizh, SEAT);
+    [seat[0] + 0.6, seat[1] + 1.0, seat[2] - 0.8]
+}
+
+/// A debug teleport of the eyes (ADR 0038), so a test does not walk 2 km.
+fn warp(b: &mut Body, to: [f64; 3]) {
+    b.t += 50;
+    b.day
+        .apply(Command {
+            t_ms: b.t,
+            by: Who::Player,
+            eye: to,
+            act: Act::Warp,
+        })
+        .unwrap();
+}
+
+/// An act in Hangar Т-3 by the day's body, its eyes in the hall's frame, 700 ms after the last, as in
+/// the hall's own tests (service.rs).
+fn hall(b: &mut Body, eye: [f64; 3], op: cascade_core::service::Act) {
+    let a = cascade_core::service::ANCHOR;
+    b.t += 700;
+    let r = b.day.apply(Command {
+        t_ms: b.t,
+        by: Who::Player,
+        eye: [eye[0] + a[0], eye[1] + a[1], eye[2] + a[2]],
+        act: Act::Hall { op },
+    });
+    assert!(r.is_ok(), "{op:?}: {r:?}");
+}
+
+/// The field swap of «Стриж» in Hangar Т-3, the route of the hall's own test: the hatch off, the bus
+/// off, the dead module out on the cart, the spare from the rack in, the hatch back, the bus on, the
+/// check. Eyes in the hall's frame.
+fn ready_strizh(b: &mut Body) {
+    use cascade_core::service::{Act as H, Dock, Place as At, SHIP, SHIP_BAY, SHIP_HATCH, Tool};
+    const BOARD: [f64; 3] = [-20.0, 1.65, -8.0];
+    const HATCH: [f64; 3] = [-5.0, 1.65, 1.0];
+    const BREAKER: [f64; 3] = [-1.6, 3.55, 1.5];
+    const RACK: [f64; 3] = [-18.0, 1.65, 0.6];
+    const BENCH: [f64; 3] = [-17.0, 1.65, -7.0];
+    const SHELF: [f64; 3] = [-19.0, 1.65, -3.0];
+    let a = cascade_core::service::ANCHOR;
+    warp(b, [BOARD[0] + a[0], BOARD[1] + a[1], BOARD[2] + a[2]]);
+    let id = |b: &Body, end: &str| {
+        b.day
+            .hall
+            .parts
+            .iter()
+            .find(|p| p.name.ends_with(end))
+            .unwrap()
+            .id
+    };
+    let (m17, m31) = (id(b, "№17"), id(b, "№31"));
+    let turn = |b: &mut Body, slot: u8, tight: bool| {
+        let n = b.day.hall.parts[SHIP as usize].tight[slot as usize].len() as u8;
+        for i in 0..n {
+            if b.day.hall.parts[SHIP as usize].tight[slot as usize][i as usize] == tight {
+                hall(
+                    b,
+                    HATCH,
+                    H::Turn {
+                        asm: SHIP,
+                        slot,
+                        n: i,
+                    },
+                );
+            }
+        }
+    };
+    let roll = |b: &mut Body, dock: Dock| {
+        let to = dock.local();
+        loop {
+            let [x, z] = b.day.hall.cart;
+            let (dx, dz) = (to[0] - x, to[2] - z);
+            let d = (dx * dx + dz * dz).sqrt();
+            if d < 0.01 {
+                break;
+            }
+            let k = (1.4 / d).min(1.0);
+            let (nx, nz) = (x + dx * k, z + dz * k);
+            hall(b, [nx + 1.0, 1.65, nz], H::Roll { x: nx, z: nz });
+        }
+    };
+    hall(
+        b,
+        BOARD,
+        H::TakeTool {
+            tool: Tool::Socket8,
+        },
+    );
+    turn(b, SHIP_HATCH, true);
+    hall(b, BOARD, H::ReturnTool);
+    let hatch = b.day.hall.occupant(SHIP, SHIP_HATCH).unwrap();
+    hall(b, HATCH, H::Pick { part: hatch });
+    hall(b, SHELF, H::Put { to: At::Shelf });
+    hall(b, BREAKER, H::Breaker { on: false });
+    hall(
+        b,
+        BOARD,
+        H::TakeTool {
+            tool: Tool::Socket13,
+        },
+    );
+    turn(b, SHIP_BAY, true);
+    hall(b, HATCH, H::Holster);
+    roll(b, Dock::Bay);
+    hall(
+        b,
+        HATCH,
+        H::Haul {
+            part: m17,
+            to: At::Cart,
+        },
+    );
+    roll(b, Dock::Bench);
+    hall(
+        b,
+        BENCH,
+        H::Haul {
+            part: m17,
+            to: At::Bench,
+        },
+    );
+    roll(b, Dock::Rack);
+    hall(
+        b,
+        RACK,
+        H::Haul {
+            part: m31,
+            to: At::Cart,
+        },
+    );
+    roll(b, Dock::Bay);
+    let bay = At::Slot {
+        asm: SHIP,
+        slot: SHIP_BAY,
+    };
+    hall(b, HATCH, H::Haul { part: m31, to: bay });
+    hall(
+        b,
+        HATCH,
+        H::Draw {
+            tool: Tool::Socket13,
+        },
+    );
+    turn(b, SHIP_BAY, false);
+    hall(b, HATCH, H::Holster);
+    hall(b, SHELF, H::Pick { part: hatch });
+    let opening = At::Slot {
+        asm: SHIP,
+        slot: SHIP_HATCH,
+    };
+    hall(b, HATCH, H::Put { to: opening });
+    hall(
+        b,
+        BOARD,
+        H::TakeTool {
+            tool: Tool::Socket8,
+        },
+    );
+    turn(b, SHIP_HATCH, false);
+    hall(b, BREAKER, H::Breaker { on: true });
+    hall(b, BREAKER, H::ShipCheck);
+    assert!(b.day.hall.ship_ready, "{:?}", b.day.hall.log);
+}
+
+#[test]
+fn strizh_carries_the_crate_out_of_hangar_t3() {
+    let mut b = Body::new();
+    let start = (b.day.money_total(), b.day.mass_total());
+    b.walk(SHOP);
+    b.act(Act::Buy { thing: 6 }).unwrap();
+    // into the hold of «Стриж», at the top of its ramp in Hangar Т-3
+    let hold = b.day.world(Frame::Strizh, Spot::ShipHold.local());
+    warp(&mut b, [hold[0], hold[1] + 0.7, hold[2] + 1.4]);
+    b.act(Act::Put {
+        spot: Spot::ShipHold,
+    })
+    .unwrap();
+    ready_strizh(&mut b);
+    let near_seat = seat_eye(&b.day);
+    warp(&mut b, near_seat);
+    b.act(Act::Sit { seated: true }).unwrap();
+    // the ship lifts and flies out through the gate of the hall: the frame carries the hold and the crate
+    let mut at = b.day.frames[&Frame::Strizh];
+    for _ in 0..40 {
+        at = [at[0], at[1] + 0.5, at[2] + 2.0];
+        b.t += 100;
+        b.day
+            .apply(Command {
+                t_ms: b.t,
+                by: Who::Player,
+                eye: [at[0] + 0.0, at[1] + 3.35, at[2] + 4.95],
+                act: Act::Carry {
+                    frame: Frame::Strizh,
+                    at,
+                },
+            })
+            .unwrap();
+    }
+    assert_eq!(
+        b.day.frames[&Frame::Strizh][2],
+        cascade_core::service::ANCHOR[2] + 80.0
+    );
+    assert_eq!(b.day.in_spot(Spot::ShipHold).len(), 1);
+    // S-12 stays in Б-12, unrepaired
+    assert!(!b.day.ready());
+    assert_eq!((b.day.money_total(), b.day.mass_total()), start);
+    assert_eq!(Day::replay(b.day.journal()).unwrap(), b.day);
 }
 
 #[test]
@@ -345,7 +565,7 @@ fn targets(day: &Day) -> Vec<[f64; 3]> {
             [p[0], p[1] + 0.2, p[2] - 1.7]
         },
         ship([1.4, 2.65, -0.5]),
-        ship([SEAT[0] - 1.0, SEAT[1] + 0.4, 0.0]),
+        ship([2.95, 2.27, 0.0]), // where S-12's seat was: «Стриж» flies today
         [29.95, -58.35, -30.0],
         [20.5, -58.35, -36.5],
         [50.5, -58.35, -28.4],
@@ -558,12 +778,12 @@ fn a_crate_is_bought_not_taken_and_carried_to_the_hold() {
         }),
         "BODY-2",
     );
-    // to the stern of the ship and up the ramp, into the cargo bay
-    b.walk([27.97, -58.35, -29.3]);
-    b.walk([27.97, -58.35, -24.2]);
-    b.walk([12.2, -58.35, -24.2]);
-    let hold = b.day.world(Frame::Ship, Spot::ShipHold.local());
-    b.walk([hold[0] + 1.2, hold[1] + 0.7, hold[2]]);
+    // to Hangar Т-3 and up the ramp of «Стриж», into its hold
+    let hold = b.day.world(Frame::Strizh, Spot::ShipHold.local());
+    b.walk([50.5, -58.35, -29.3]);
+    b.walk([50.5, -88.35, -29.3]);
+    b.walk([hold[0], hold[1] + 0.7, hold[2] - 7.0]);
+    b.walk([hold[0], hold[1] + 0.7, hold[2] + 1.4]);
     b.act(Act::Put {
         spot: Spot::ShipHold,
     })
@@ -652,13 +872,13 @@ fn a_debug_warp_is_the_only_jump_and_the_day_counts_it() {
 #[test]
 fn no_debug_warp_from_the_pilot_seat() {
     let mut b = Body::new();
-    let seat = b.day.world(Frame::Ship, SEAT);
-    let near_seat = [seat[0] - 1.0, seat[1] + 0.4, seat[2]];
-    repair(&mut b);
-    b.walk(near_seat);
+    ready_strizh(&mut b);
+    let near_seat = seat_eye(&b.day);
+    warp(&mut b, near_seat);
     b.act(Act::Sit { seated: true }).unwrap();
+    let warps = b.day.warps;
     refused(b.act(Act::Warp), "отладочный телепорт — только пешком");
-    assert_eq!(b.day.warps, 0);
+    assert_eq!(b.day.warps, warps);
 }
 
 // ---------- Hangar Т-3 inside the day: one core, one journal, one clock ----------

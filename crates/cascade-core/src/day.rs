@@ -9,10 +9,11 @@
 //! journal replays to the same world (ADR 0004).
 //!
 //! Places are local to a frame that carries them: the still world, the floor
-//! of booth Б-12 (it goes down to the hangar with the ship) and the ship. The
-//! page reports where a frame is; the core checks that it moved continuously.
-//! Frames only move, they do not turn: the ship turns only in flight, when
-//! nothing is handled. Coordinates are those of the scene «Первый день»,
+//! of booth Б-12 (it goes down to the hangar with the ship S-12), S-12, and
+//! «Стриж», the ship of Hangar Т-3 that the day flies (ADR 0042). The page
+//! reports where a frame is; the core checks that it moved continuously.
+//! Frames only move, they do not turn: «Стриж» turns only in flight, when
+//! nothing is handled, and rests nose to +z wherever it lands. Coordinates are those of the scene «Первый день»,
 //! metres, y up (ADR 0003: 64-bit floats).
 //!
 //! All numbers are design placeholders for the greybox.
@@ -120,8 +121,12 @@ pub enum Frame {
     World,
     /// The floor of booth Б-12, with the terminal and the bench on it.
     Floor,
-    /// The ship S-12.
+    /// The ship S-12, in booth Б-12.
     Ship,
+    /// The ship «Стриж» СТ-20 that the day flies: in Hangar Т-3 at the start, its origin at the
+    /// hall's (`service::ANCHOR`). It rests with its nose to +z, so its axes are the world's at rest
+    /// in the hall and on the pad of ST-400 (ADR 0042).
+    Strizh,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -164,7 +169,7 @@ pub enum Spot {
     ScrapBooth,
     /// The counter of the parts shop in the corridor of the repair floor.
     MarketCounter,
-    /// The cargo bay of the ship, at the top of the ramp.
+    /// The hold of «Стриж», at the top of its ramp.
     ShipHold,
     /// The cargo desk in the hub of station ST-400, 405 km up.
     StationDesk,
@@ -187,7 +192,8 @@ pub const SPOTS: [Spot; 11] = [
 impl Spot {
     pub fn frame(self) -> Frame {
         match self {
-            Spot::ShipSlot | Spot::ShipPanel | Spot::ShipLocker | Spot::ShipHold => Frame::Ship,
+            Spot::ShipSlot | Spot::ShipPanel | Spot::ShipLocker => Frame::Ship,
+            Spot::ShipHold => Frame::Strizh,
             Spot::Bench => Frame::Floor,
             _ => Frame::World,
         }
@@ -205,7 +211,7 @@ impl Spot {
             Spot::Bench => [10.75, 1.15, -24.5],
             Spot::ScrapBooth => [19.5, -59.6, -38.3],
             Spot::MarketCounter => [51.5, -58.85, -27.35],
-            Spot::ShipHold => [-5.2, 1.3, 0.0],
+            Spot::ShipHold => [0.0, 2.1, -6.9],
             Spot::StationDesk => [2971.0, 405_002.15, 22_008.7],
         }
     }
@@ -286,8 +292,8 @@ impl Cover {
 
 /// The terminal of Б-12, on the booth floor.
 pub const TERMINAL: [f64; 3] = [28.98, 1.27, -26.0];
-/// The pilot's seat, in the ship.
-pub const SEAT: [f64; 3] = [3.95, 1.87, 0.0];
+/// The pilot's seat of «Стриж», in its frame.
+pub const SEAT: [f64; 3] = [0.0, 2.4, 4.9];
 /// The door of the empty booth Б-15, in the still world.
 pub const SCRAP_DOOR: [f64; 3] = [29.95, -58.85, -31.05];
 
@@ -449,9 +455,10 @@ impl Default for Day {
 
 impl Day {
     /// The evening the day starts: the player's eyes at the bed of the hab,
-    /// the mechanic at his booth Б-16, the ship in Б-12 with a burnt power
-    /// module and a burnt fuse, a spare fuse in its locker, two new modules
-    /// at the supplier, a worn module in the scrap of Б-15.
+    /// the mechanic at his booth Б-16, S-12 in Б-12 with a burnt power module
+    /// and a burnt fuse (it stays so: the day flies «Стриж»), a spare fuse in
+    /// its locker, two new modules at the supplier, a worn module in the scrap
+    /// of Б-15, and «Стриж» in Hangar Т-3 with a dead module (`service`).
     pub fn new() -> Self {
         let thing = |id, kind, design: &str, condition, mass_g, spot| Thing {
             id,
@@ -481,6 +488,7 @@ impl Day {
                 (Frame::World, [0.0; 3]),
                 (Frame::Floor, [0.0, -60.0, 0.0]),
                 (Frame::Ship, [19.6, -60.0, -19.9]),
+                (Frame::Strizh, service::ANCHOR),
             ]),
             open: COVERS.iter().map(|&c| (c, false)).collect(),
             things: vec![
@@ -753,7 +761,7 @@ impl Day {
         let v = match frame {
             Frame::World => return refuse("неподвижный мир не переносят"),
             Frame::Floor => V_FLOOR,
-            Frame::Ship => V_SHIP,
+            Frame::Ship | Frame::Strizh => V_SHIP,
         };
         if at.iter().any(|x| !x.is_finite()) {
             return refuse("нет положения");
@@ -989,9 +997,14 @@ impl Day {
             });
         }
         if seated {
-            self.near(Who::Player, self.world(Frame::Ship, SEAT), "кресло пилота")?;
-            if !self.ready() {
-                return refuse("нет питания: корабль не готов");
+            self.near(
+                Who::Player,
+                self.world(Frame::Strizh, SEAT),
+                "кресло пилота",
+            )?;
+            // Hangar Т-3 clears the ship: the check of the breaker panel or the cockpit passed
+            if !self.hall.ship_ready {
+                return refuse("«Стриж» не допущен к вылету: проверка корабля не пройдена");
             }
             if self.held(Who::Player).is_some() {
                 return refuse("руки заняты");

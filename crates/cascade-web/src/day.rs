@@ -49,6 +49,8 @@ impl DayWorld {
             "visor": d.visor, "wrist_up": d.wrist_up, "warps": d.warps,
             "open": d.open, "money": d.money, "ready": d.ready(), "things": things,
             "money_total": d.money_total(), "mass_total": d.mass_total(),
+            // what the day needs of Hangar Т-3: whether «Стриж» is cleared to fly, and its bus (ADR 0042)
+            "hall": {"ship_ready": d.hall.ship_ready, "bus_on": d.hall.bus_on},
         }))?)
     }
 

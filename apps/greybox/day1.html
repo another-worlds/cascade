@@ -664,7 +664,7 @@ function drawScreen(on) {
     g.fillStyle = '#E8EEF2'; g.font = '400 22px "IBM Plex Sans", Arial';
     ['Подъёмник: окно к станции открыто до 23:40', 'Метро до космопорта: 70 с, по посадке', 'Воздушный коридор 4 перегружен'].forEach((t, i) => g.fillText(t, 24, 92 + i * 34));
     g.fillStyle = '#6DB3C0'; g.font = '600 22px "IBM Plex Sans", Arial';
-    g.fillText('Почта · цех космопорта: ваш корабль в Б-12', 24, 250);
+    g.fillText('Почта · космопорт: ваш «Стриж» в Ангаре Т-3, наряд 12-0417', 24, 250);
   }
   screenTex.needsUpdate = true;
 }
@@ -893,8 +893,15 @@ moveLevel(habMark, HOME);
 
 // ---------- the lift: a glass cabin in a giant atrium (John Portman's atriums) ----------
 const cabin = makeMover(0, [56.2, 59.8, -31.0, -27.6]);
-const LIFTP = {name: 'Пульт лифта', code: 'LF-2', facts: [['Ход', '60 м, два этажа'], ['Кабина', '3,6 × 3,4 м, стекло с трёх сторон']],
-  hint: () => cabin.moving ? 'Едем…' : (cabin.at > RF / 2 ? 'E — вниз, ремонтный цех (−60 м)' : 'E — вверх, метро'), use: () => rideCabin()};
+// three stops: the metro, the repair floor with the parts shop (−60 m), the hangars (−90 m); E goes down a stop, F up
+const LIFT_STOPS = [0, RF, HG], LIFT_NAME = ['метро', 'ремонтный цех и лавка (−60 м)', 'ангары (−90 м)'];
+const liftStop = () => LIFT_STOPS.findIndex(y => Math.abs(cabin.at - y) < 0.01);
+const LIFTP = {name: 'Пульт лифта', code: 'LF-2', facts: [['Ход', '90 м, три этажа'], ['Кабина', '3,6 × 3,4 м, стекло с трёх сторон']],
+  hint: () => {
+    if (cabin.moving) return 'Едем…';
+    const i = liftStop(), down = LIFT_NAME[i + 1], up = i > 0 ? LIFT_NAME[i - 1] : null;
+    return [down && `E — вниз, ${down}`, up && `F — вверх, ${up}`].filter(Boolean).join(' · ');
+  }, use: () => rideCabin(1), act: () => rideCabin(-1)};
 {
   const f = addBox(56.2, -0.2, -31.0, 59.8, 0, -27.6, M.floor, {kit: {name: 'Кабина лифта', code: 'LF-2', facts: [['Пол', '3,6 × 3,4 м']]}});
   mount(cabin, f, f.userData.collider);
@@ -913,7 +920,8 @@ const LIFTP = {name: 'Пульт лифта', code: 'LF-2', facts: [['Ход', '
 const ATR = {x0: 60, x1: 140, z0: -90, z1: -10, y0: GROUND - 260, y1: 120};
 addBox(55.8, ATR.y0, -31.4, 56, ATR.y1, -30.0, M.wall);
 addBox(55.8, ATR.y0, -28.6, 56, ATR.y1, -27.2, M.wall);
-addBox(55.8, ATR.y0, -30.0, 56, RF, -28.6, M.wall);
+addBox(55.8, ATR.y0, -30.0, 56, HG, -28.6, M.wall);
+addBox(55.8, HG + 2.2, -30.0, 56, RF, -28.6, M.wall);
 addBox(55.8, RF + 2.2, -30.0, 56, 0, -28.6, M.wall);
 addBox(55.8, 2.2, -30.0, 56, ATR.y1, -28.6, M.wall);
 deco(56, ATR.y0, -32, 60, ATR.y1, -31.4, M.frame, {shadow: false});
@@ -922,10 +930,12 @@ addBox(56, ATR.y0 - 0.2, -31.4, 60, ATR.y0, -27.2, M.dark);
 const cabinAt = y => () => !cabin.moving && Math.abs(cabin.at - y) < 0.01;
 const LDOOR = {name: 'Дверь лифта', code: 'LD-140 v1', facts: [['Проём', '1,4 × 2,2 м'], ['Открывается', 'когда кабина на этаже']]};
 addDoor(55.85, 0, -30.0, 55.95, 2.2, -28.6, 'z', -1.4, LDOOR, {when: cabinAt(0)});
-for (const y of [0, RF]) deco(55.72, y + 2.3, -30.0, 55.78, y + 2.38, -28.6, M.path, {edges: false, shadow: false});
+for (const y of LIFT_STOPS) deco(55.72, y + 2.3, -30.0, 55.78, y + 2.38, -28.6, M.path, {edges: false, shadow: false});
 addDoor(55.85, RF, -30.0, 55.95, RF + 2.2, -28.6, 'z', -1.4, LDOOR, {when: cabinAt(RF)});
+addDoor(55.85, HG, -30.0, 55.95, HG + 2.2, -28.6, 'z', -1.4, LDOOR, {when: cabinAt(HG)});
 deco(55.76, 1.1, -28.35, 55.8, 1.3, -28.15, M.accent, {kit: {name: 'Вызов лифта', code: 'платформа метро', facts: [], hint: () => 'E — вызвать лифт', use: () => callCabin(0)}});
 deco(55.76, RF + 1.1, -28.35, 55.8, RF + 1.3, -28.15, M.accent, {kit: {name: 'Вызов лифта', code: 'ремонтный этаж', facts: [], hint: () => 'E — вызвать лифт', use: () => callCabin(RF)}});
+deco(55.76, HG + 1.1, -28.35, 55.8, HG + 1.3, -28.15, M.accent, {kit: {name: 'Вызов лифта', code: 'уровень ангаров', facts: [], hint: () => 'E — вызвать лифт', use: () => callCabin(HG)}});
 
 // ---------- the metro station inside the spaceport: the line comes in through the south face ----------
 {
@@ -1279,9 +1289,10 @@ const SHIP_DATA = {name: 'Ваш корабль', code: 'S-12 v1',
   hint: () => shipHint(), use: () => shipUse()};
 const SHIP_IN = {name: 'Палуба корабля', code: 'S-12 v1', facts: [['Высота кабины', '2,6 м']]};
 const RAMP = {name: 'Рампа', code: 'S-12 v1', facts: [['Ступени', 'по 10 см']]};
+// S-12 stays in Б-12 today: the day flies «Стриж» from Hangar Т-3 (ADR 0042)
 const SEAT = {name: 'Кресло пилота', code: 'S-12 · кабина', facts: () => [['Корабль', fixed() ? 'исправен' : 'нет питания']],
-  hint: () => S.flight ? '' : fixed() && S.plat === 'down' ? 'F — сесть и взлететь' : fixed() ? 'Корабль исправен. Сначала спустите его в ангар' : 'Нет питания',
-  act: () => { if (fixed() && S.plat === 'down' && !S.flight && (!day || day.act({act: 'sit', seated: true}))) startFlight(); }};
+  hint: () => 'Сегодня вы летите на «Стриже» из Ангара Т-3',
+  act: () => toast('S-12 стоит в Б-12. Ваш вылет — на «Стриже» из Ангара Т-3: лифт вниз, уровень ангаров −90 м.')};
 const CONSOLE = {name: 'Пульт корабля', code: 'S-12 · питание', facts: () => [['Силовой модуль', S.slot === 'burnt' ? 'сгорел' : S.slot ? 'в норме' : 'нет'], ['Предохранитель', S.fuse === 'new' ? 'в норме' : 'нет цепи']]};
 const LOCKER = {name: 'Шкафчик корабля', code: 'S-12 · запчасти', facts: [['Внутри', 'запасной предохранитель']], hint: () => lockerS.open ? 'E — закрыть' : 'E — открыть',
   use: () => { if (!day || day.act({act: lockerS.open ? 'close' : 'open', cover: 'locker_door'})) toggleSlider(lockerS); }};
@@ -1453,7 +1464,22 @@ addBox(HX[0] - 0.2, HG, HZ[0] - 0.2, HX[0], HC, T3_DOOR[0], M.wall);
 addBox(HX[0] - 0.2, HG, T3_DOOR[1], HX[0], HC, HZ[1], M.wall);
 addBox(HX[0] - 0.2, HG + 2.2, T3_DOOR[0], HX[0], HC, T3_DOOR[1], M.wall);
 label('Ангар Т-3 · цех обслуживания', HX[0] + 0.05, HG + 2.9, (T3_DOOR[0] + T3_DOOR[1]) / 2, 0.3);
-addBox(HX[1], HG, HZ[0] - 0.2, HX[1] + 0.2, HC, HZ[1], M.wall);
+// the east wall, with the door of the corridor to the lift of the spaceport (ADR 0042)
+addBox(HX[1], HG, HZ[0] - 0.2, HX[1] + 0.2, HC, -30.0, M.wall);
+addBox(HX[1], HG, -28.6, HX[1] + 0.2, HC, HZ[1], M.wall);
+addBox(HX[1], HG + 2.2, -30.0, HX[1] + 0.2, HC, -28.6, M.wall);
+label('Лифт · ремонтный цех, метро', HX[1] - 0.05, HG + 2.9, -29.3, 0.3);
+{
+  // the corridor from the door to the lift's landing at −90 m, 5.6 m inside the spaceport's block
+  const [x0, x1, z0, z1] = [HX[1] + 0.2, 55.8, -30.6, -28.0];
+  addBox(x0, HG - 0.3, z0, x1, HG, z1, M.floor, {kit: FLOORP});
+  addBox(x0, HG, z0 - 0.2, x1, HG + 2.8, z0, M.wall);
+  addBox(x0, HG, z1, x1, HG + 2.8, z1 + 0.2, M.wall);
+  addBox(x0, HG + 2.6, z0 - 0.2, x1, HG + 2.8, z1 + 0.2, M.wall);
+  lamp(x0 + 1.6, z0 + 0.4, x1 - 1.6, z1 - 0.4, HG + 2.6);
+  deco(x0, HG + 0.005, -29.5, x1, HG + 0.02, -29.1, M.path, {edges: false, shadow: false});
+  label('УРОВЕНЬ АНГАРОВ · −90', x1 - 0.1, HG + 2.45, -29.3, 0.22, '#FFB347');
+}
 addBox(HX[0], HG, HZ[0] - 0.2, HX[1], HC, HZ[0], M.wall);
 addBox(HX[0], HG, HZ[1] - 0.3, HX[1], HC, HZ[1] - 0.25, M.field, {edges: false, noPick: true});
 for (let x = HX[0] + 4; x < HX[1]; x += 9) lamp(x, -34, x + 0.4, -1, HC);
@@ -2533,7 +2559,7 @@ deco(49.5, RF + 2.45, -27.2, 53.5, RF + 2.5, -27.14, M.path, {edges: false, shad
 const CRATE_DATA = {name: 'Ящик запчастей', code: 'заказ станции ST-400',
   facts: () => [['Масса', '18 кг'], ['Цена', CRATE_PRICE + ' кр'], ['Кому', 'станция ST-400, на орбите']],
   hint: m => held ? '' : onCounter(m) ? `E — купить, ${CRATE_PRICE} кр` : 'E — взять',
-  use: m => { if (!onCounter(m)) { pickUp(m); return; } if (!day || day.act({act: 'buy', thing: 6})) { pickUp(m, true); toast('Ящик для станции ST-400 куплен. Отнесите его в грузовой отсек корабля.'); } }};
+  use: m => { if (!onCounter(m)) { pickUp(m); return; } if (!day || day.act({act: 'buy', thing: 6})) { pickUp(m, true); toast('Ящик для станции ST-400 куплен. Отнесите его в трюм «Стрижа»: лифт вниз, к ангарам, в Ангар Т-3.'); } }};
 const onCounter = m => day ? day.thing(m.userData.id)?.place.spot === 'market_counter' : m.parent === scene && Math.abs(m.position.z + 27.35) < 0.4;
 const crate = new THREE.Mesh(metricBox(0.6, 0.4, 0.4), new THREE.MeshStandardMaterial({color: '#B08A5A', roughness: 0.85}));
 crate.add(new THREE.LineSegments(new THREE.EdgesGeometry(crate.geometry), M.edge));
@@ -2543,24 +2569,33 @@ crate.userData.id = 6;
 meshes.set(6, crate);
 scene.add(crate);
 thing(crate, CRATE_DATA);
-// the cargo bay of the ship: a marked square on the deck at the top of the ramp
-const HOLD = new THREE.Vector3(-5.2, 1.2, 0);
-const holdMark = new THREE.Mesh(metricBox(1.1, 0.02, 1.1), M.path);
-holdMark.position.set(HOLD.x, 1.01, HOLD.z);
-ship.g.add(holdMark);
-thing(holdMark, {name: 'Грузовой отсек', code: 'S-12 · 2 места',
+// The hold of «Стриж» and its pilot's seat as things of the day (ADR 0042): a marked square on the deck at the top of
+// the ramp, and the seat for the take-off from ST-400. They ride in the ship's group, built when the hall is.
+const HOLD_DATA = {name: 'Трюм «Стрижа»', code: 'СТ-20 · 4 SCU',
   facts: () => [['Груз', day && day.inSpot('ship_hold') ? 'ящик для ST-400' : 'пусто']],
   hint: () => held && held.userData.kind === 'crate' ? 'E — поставить ящик' : '',
   use: () => {
     if (!held || held.userData.kind !== 'crate' || (day && !day.act({act: 'put', spot: 'ship_hold'}))) return;
     const m = held;
     held = null;
-    ship.g.attach(m);
-    m.position.copy(HOLD);
+    t3.api.shipGroup.attach(m);
+    m.position.set(...STRIZH.hold);
     m.rotation.set(0, 0, 0);
     pickables.push(m);
-    toast('Ящик в грузовом отсеке.');
-  }});
+    toast('Ящик в трюме «Стрижа».');
+  }};
+const STRIZH_SEAT = {name: 'Кресло пилота', code: '«Стриж» · кабина', facts: () => [['Допуск', day && day.v.hall.ship_ready ? 'проверка пройдена' : 'нет']],
+  hint: () => S.flight ? '' : 'F — сесть и взлететь', act: () => sitInStrizh()};
+function strizhThings(sg) {
+  const mark = new THREE.Mesh(metricBox(1.1, 0.02, 1.1), M.path);
+  mark.position.set(STRIZH.hold[0], 1.91, STRIZH.hold[2]);
+  sg.add(mark);
+  thing(mark, HOLD_DATA);
+  const seat = new THREE.Mesh(metricBox(0.6, 0.06, 0.6), new THREE.MeshBasicMaterial({visible: false}));
+  seat.position.set(0, 2.43, 4.9);
+  sg.add(seat);
+  thing(seat, STRIZH_SEAT);
+}
 const mechBusy = () => mech && mech.phase === 'work';
 const isFuse = m => m.userData.kind.startsWith('fuse');
 function moduleHint(m) {
@@ -2627,9 +2662,8 @@ function install(where) {
   pickables.push(m);
   if (where === 'slot') { slotMesh = m; S.slot = m.userData.kind; } else { fuseMesh = m; S.fuse = m.userData.kind === 'fuse' ? 'new' : 'fuseBurnt'; }
   if (fixed()) {
-    mark('fixed');
-    S.way = S.slot === 'fresh' ? 'order' : S.hacked ? 'hack' : 'permit';
-    setNote('Корабль исправен. Терминал бокса опустит его в ангар.');
+    // S-12 works again; the day still flies «Стриж» (its mark «fixed» is the hall's clearance, ADR 0042)
+    setNote('S-12 исправен. Терминал бокса опустит его в ангар 12.');
     ship.screen.material.color.set('#3FB7C8');
     toast('Питание есть: пульт корабля ожил. Терминал бокса опустит корабль в ангар.', 6000);
   } else if (where === 'slot' && S.slot !== 'burnt') toast(S.fuse === 'new' ? 'Модуль на месте.' : 'Модуль на месте, но питания нет: цепь разорвана где-то внутри корабля.', 5000);
@@ -2648,6 +2682,7 @@ function massOf(m) {
 }
 function updateHeld(dt = 0) {
   if (!held) return;
+  const camera = eyesNow();   // in Hangar Т-3 the hall's eyes
   camera.updateMatrixWorld();
   camera.getWorldQuaternion(tmpQ);
   // the slower the heavier: a cup follows in a few hundredths of a second, the crate in about a fifth
@@ -2758,7 +2793,7 @@ function lowerShip() {
   setNote('Пол бокса уходит вниз, к ангару.');
   sendMover(plat, PAD, 10, () => {
     S.plat = 'down';
-    setNote('Ангар. Проём в город открыт. Кресло пилота — в носу корабля.');
+    setNote('Ангар 12. S-12 стоит здесь; ваш вылет сегодня — на «Стриже» из Ангара Т-3, на запад по коридору.');
     toast('Ангар 12. Впереди город и поток трафика.');
   });
 }
@@ -2841,10 +2876,8 @@ function updateMechanic(dt) {
     for (const id of [0, 1, 2, mech.module]) placeMesh(id);
     syncS();
     if (act.act === 'put' && fixed()) {
-      S.way = 'mechanic';
-      mark('fixed');
       ship.screen.material.color.set('#3FB7C8');
-      setNote('Корабль исправен. Терминал бокса опустит его в ангар.');
+      setNote('S-12 исправен. Терминал бокса опустит его в ангар 12.');
       toast('Механик: «Модуль новый, его я взял у поставщика. Предохранитель поставил из вашего шкафчика». Работа оплачена: 450 кр.', 7000);
     }
     return;
@@ -2862,6 +2895,13 @@ function syncS() {
   S.fuse = f ? (f.condition === 'sound' ? 'new' : 'fuseBurnt') : null;
   slotMesh = m ? meshes.get(m.id) || null : null;
   fuseMesh = f ? meshes.get(f.id) || null : null;
+  // Hangar Т-3 cleared «Стриж»: the check passed (ADR 0042)
+  if (day.v.hall.ship_ready && S.marks.fixed === undefined) {
+    mark('fixed');
+    S.way = 'hands';
+    setNote('«Стриж» готов к вылету. Кресло пилота — в кабине, в носу.');
+    toast('Проверка пройдена: «Стриж» допущен к вылету.', 6000);
+  }
 }
 
 // the empty booth with scrap: ask the workshop, or break the lock
@@ -2875,14 +2915,19 @@ function askPermission() { if (S.scrap !== 'locked' || (day && !day.act({act: 'p
 function hackLock() { if (S.scrap !== 'locked' || (day && !day.act({act: 'hack'}))) return; S.scrap = 'hacking'; S.scrapT = 10; toast('Взлом замка займёт 10 с. Охрана цеха это запишет.'); }
 
 // the lift
-function rideCabin() {
+// dir: +1 down a stop, −1 up a stop
+function rideCabin(dir) {
   if (cabin.moving) return;
   if (!onFoot(cabin, P.pos.x, P.pos.z, 0.2) || P.pos.x < 56.45) { toast('Войдите в кабину целиком.'); return; }
-  const to = cabin.at > RF / 2 ? RF : 0;
-  setNote(to === RF ? 'Атриум. Внизу и вокруг — сотни мастерских.' : 'Наверх, к метро.');
-  sendMover(cabin, to, 11, () => { if (to === RF) { setNote('Ремонтный цех, −60 м. Ваш бокс Б-12.'); toast('Ремонтный цех. Ваш бокс Б-12 — по коридору, справа.'); } });
+  const i = liftStop(), to = LIFT_STOPS[i + dir];
+  if (to === undefined) return;
+  setNote(to === RF ? 'Атриум. Внизу и вокруг — сотни мастерских.' : to === HG ? 'Вниз, к ангарам космопорта.' : 'Наверх, к метро.');
+  sendMover(cabin, to, Math.abs(to - cabin.at) / 60 * 11, () => {
+    if (to === RF) { setNote('Ремонтный цех, −60 м. Лавка запчастей — у лифта.'); toast('Ремонтный цех. Лавка запчастей — прямо у лифта; ангары ниже, на −90 м.'); }
+    if (to === HG) { setNote('Уровень ангаров, −90 м. Ангар 12 — за коридором, Ангар Т-3 — за ним, на запад.'); toast('Уровень ангаров. «Стриж» ждёт в Ангаре Т-3: через ангар 12 и коридор на запад.'); }
+  });
 }
-function callCabin(y) { if (cabin.moving || Math.abs(cabin.at - y) < 0.01) return; sendMover(cabin, y, 11); toast('Лифт едет.'); }
+function callCabin(y) { if (cabin.moving || Math.abs(cabin.at - y) < 0.01) return; sendMover(cabin, y, Math.abs(y - cabin.at) / 60 * 11); toast('Лифт едет.'); }
 
 // the outside lift of our tower
 const LIFT_T = 20;
@@ -2923,7 +2968,7 @@ function updateTrain(dt) {
     T.s = T.from + (T.to - T.from) * smooth(u);
     if (u >= 1) {
       T.state = 'stop'; T.left = false; T.wait = 0;
-      if (T.to > 0) { mark('port'); setNote('Станция «Космопорт». Лифт в конце платформы — вниз, в ремонтный цех.'); toast('Станция «Космопорт». Ремонтный цех — на лифте вниз, в конце платформы.'); }
+      if (T.to > 0) { mark('port'); setNote('Станция «Космопорт». Лифт в конце платформы: лавка (−60 м) и ангары (−90 м).'); toast('Станция «Космопорт». Ваш «Стриж» — в Ангаре Т-3, на лифте вниз до ангаров. По пути — лавка запчастей.'); }
       else setNote('Наша башня. Лифт наверх — к хабу.');
     }
   }
@@ -2938,7 +2983,7 @@ function updateTrain(dt) {
 
 // an acquaintance calls; he calls again when you stand still. B blocks him.
 const CALLS = [
-  'Привет! Слышал, тебе корабль достался. Он в ремонтном цеху космопорта, бокс Б-12. Метро идёт туда прямо из нашей башни, с узла посередине. Говорят, корабль пока не летает.',
+  'Привет! Слышал, тебе «Стриж» достался. Он в Ангаре Т-3 космопорта, на уровне ангаров. Метро идёт туда прямо из нашей башни, с узла посередине. Говорят, он пока не летает: силовой модуль.',
   'Ну что, нашёл? Модуль закажешь в терминале бокса. Только у таких кораблей вместе с модулем горит и предохранитель, щит внутри, в кабине. Механик из Б-16 сделает всё, но дороже.',
   'И не лезь в лом в пустом боксе без разрешения. Цех всё записывает.'
 ];
@@ -2999,7 +3044,7 @@ function updateSparks(dt) {
 
 // The first flight: off the pad, out of the hangar into the traffic, over the
 // crevasse, up toward the lift; at the end, look up at the station in orbit.
-const FLY_P = [new THREE.Vector3(SHIP.x, PAD + 6, 25), new THREE.Vector3(SHIP.x + 50, GROUND + 300, 700), new THREE.Vector3(1800, GROUND + 1200, 9000), new THREE.Vector3(2600, GROUND + 1700, 15500)];
+const FLY_P = [new THREE.Vector3(T3_AT[0], HG + 6, 25), new THREE.Vector3(T3_AT[0] + 50, GROUND + 300, 700), new THREE.Vector3(1800, GROUND + 1200, 9000), new THREE.Vector3(2600, GROUND + 1700, 15500)];
 const FLY_TIME = 44;
 const hermite = (u, a, b) => (u ** 3 - 2 * u ** 2 + u) * a + (3 * u ** 2 - 2 * u ** 3) + (u ** 3 - u ** 2) * b;
 function bezier(t, out) {
@@ -3017,7 +3062,68 @@ function bezierDir(t, out) {
 // (BODY-1). The ship flies legs in the one world: out of the hangar and over the city, up past station
 // ST-400 with the quantum drive, over its pad, where it waits for clearance until the station is built
 // (WORLD-1), and down onto the pad; the same legs home. Every leg starts and ends at rest.
-const SIT_T = 0.8, SEAT_EYE = new THREE.Vector3(4.3, 2.3, 0), STAND = new THREE.Vector3(3.0, 1.0, 0);
+const SIT_T = 0.8;
+// «Стриж» flies the day (ADR 0042): the ship of Hangar Т-3 leaves the hall in a craft of this world. The flight
+// is written for a nose to +x; «Стриж» sits in the craft turned a quarter, its nose (+z as built) to the craft's
+// +x. At rest the craft faces south (REST_YAW), so «Стриж» stands as it was built, in the hall and on the pad of
+// ST-400, and the core's frame of «Стриж» only moves (Frame::Strizh). Its points are given as built: x to port,
+// z to the nose, y up from the floor under it.
+const REST_YAW = -Math.PI / 2;
+const STRIZH = {seat: [0, 3.65, 4.95], stand: [0.7, 1.9, 4.1], hold: [0, 2.1, -6.9], look: [0, 3.2, 85]};
+const asCraft = ([x, y, z]) => new THREE.Vector3(z, y, -x);
+const SEAT_EYE = asCraft(STRIZH.seat), STAND = asCraft(STRIZH.stand), LOOK = asCraft(STRIZH.look);
+const craft = {g: new THREE.Group(), cols: [], ramp: [], hold: null};
+craft.g.name = 'корабль «Стриж» в полёте';
+craft.g.rotation.order = 'YZX';
+craft.g.position.set(...T3_AT);
+craft.g.rotation.y = REST_YAW;
+scene.add(craft.g);
+// What the body bumps into and stands on in «Стриж» on the pad of ST-400 (in the hall the hall walks it): the
+// deck, the walls and doors, the cockpit, the hold's containers, the pod and the gear, the ramp in steps of 10 cm.
+for (const b of [[-2.9, 0.9, -8.5, 2.9, 1.9, 7.4], [2.6, 1.9, -8.5, 2.9, 4.6, 7.4], [-2.9, 1.9, -8.5, -2.6, 4.6, 7.4], [-2.9, 4.3, -8.5, 2.9, 4.6, 7.4],
+  [-2.9, 1.9, -8.6, -1.8, 4.6, -8.5], [1.8, 1.9, -8.6, 2.9, 4.6, -8.5], [-1.8, 4.1, -8.6, 1.8, 4.6, -8.5],
+  [-2.6, 1.9, -4.25, -0.6, 4.3, -4.15], [0.6, 1.9, -4.25, 2.6, 4.3, -4.15], [-0.6, 4.0, -4.25, 0.6, 4.3, -4.15],
+  [-2.6, 1.9, 2.95, -0.5, 4.3, 3.05], [0.5, 1.9, 2.95, 2.6, 4.3, 3.05], [-0.5, 4.0, 2.95, 0.5, 4.3, 3.05],
+  [-2.17, 1.9, -8.22, -0.93, 3.15, -5.63], [0.93, 1.9, -8.22, 2.17, 3.15, -6.98],
+  [1.65, 1.9, -3.9, 2.6, 2.45, -1.8], [1.4, 1.9, -1.6, 2.6, 4.3, -1.55], [-2.6, 1.9, -3.9, -2.05, 3.9, -2.25],
+  [-0.3, 1.9, 4.6, 0.3, 2.4, 5.2], [-1.6, 1.9, 3.4, -1.1, 2.35, 3.9], [-2.3, 1.9, 6.4, 2.3, 2.9, 7.4], [-2.4, 2.9, 7.38, 2.4, 4.3, 7.4],
+  [-2.4, 1.1, 7.4, 2.4, 3.1, 9.0], [-1.7, 1.3, 9.0, 1.7, 3.2, 10.2], [-4.0, 0.7, -1.2, -2.9, 2.2, 3.2],
+  [-2.45, 0, -5.4, -1.95, 0.9, -4.6], [1.95, 0, -5.4, 2.45, 0.9, -4.6], [-0.2, 0, 5.7, 0.2, 0.9, 6.3],
+  ...Array.from({length: 19}, (_, i) => [-1.8, 0, -14.1 + i * 5.6 / 19, 1.8, (i + 1) * 0.1, -14.1 + (i + 1) * 5.6 / 19])]) {
+  const c = {min: new THREE.Vector3(), max: new THREE.Vector3(), on: false, at: b};
+  craft.cols.push(c);
+  colliders.push(c);
+}
+// at rest «Стриж» is not turned: its boxes are where it stands plus their place in it
+function craftCols(on) {
+  const p = craft.g.position;
+  for (const c of craft.cols) { c.min.set(p.x + c.at[0], p.y + c.at[1], p.z + c.at[2]); c.max.set(p.x + c.at[3], p.y + c.at[4], p.z + c.at[5]); c.on = on; }
+}
+// «Стриж» into the craft at the take-off from Hangar Т-3, and back into the hall when it lands there
+function strizhOut() {
+  const sg = t3.api.shipGroup;
+  craft.g.position.set(...T3_AT);
+  craft.g.rotation.set(0, REST_YAW, 0);
+  craft.g.add(sg);
+  sg.position.set(0, 0, 0);
+  sg.rotation.set(0, Math.PI / 2, 0);
+  t3.api.away(true);
+}
+function strizhHome() {
+  const sg = t3.api.shipGroup;
+  t3.api.group.add(sg);
+  sg.position.set(0, 0, 0);
+  sg.rotation.set(0, 0, 0);
+  t3.api.away(false);
+}
+const strizhHome0 = () => !!t3 && t3.api.shipGroup.parent === t3.api.group;
+// the pilot sits down: from the hall (its seat) or on the pad of ST-400 (the day's seat in the craft)
+function sitInStrizh() {
+  if (S.flight || !t3) return;
+  if (held) { toast('Руки заняты.'); return; }
+  if (day && !day.act({act: 'sit', seated: true})) return;
+  startFlight();
+}
 // The fastest the body may move on foot, carried by a lift or the metro car, m/s.
 const V_FOOT = 60;
 const T_OUT = 8 + FLY_TIME;
@@ -3025,50 +3131,54 @@ const STATION_DELAY = Number(new URLSearchParams(location.search).get('stationDe
 const V3 = o => new THREE.Vector3(o.x, o.y, o.z);
 const DOCK_V = V3(DOCK), WAY_V = V3(WAY), APPROACH_V = V3(APPROACH), STATION_V = V3(STATION);
 let stationHall = null, stationAsked = -1;
-// The ship over the city on the way out of the hangar (t from 0 to T_OUT); flown back in time to come home.
+// «Стриж» over the city on the way out of Hangar Т-3 (t from 0 to T_OUT): up 3 m off the floor, out through the
+// gate (34 × 12 m) and over the apron's field into the city; flown back in time to come home.
 function cityPos(t, out) {
-  if (t < 3) return out.set(SHIP.x, PAD + 3 * smooth(t / 3), SHIP.z);
-  if (t < 8) { const u = (t - 3) / 5; return out.set(SHIP.x, PAD + 3 + 3 * u, SHIP.z + (25 - SHIP.z) * u * u); }
+  const [x, y, z] = T3_AT;
+  if (t < 3) return out.set(x, y + 3 * smooth(t / 3), z);
+  if (t < 8) { const u = (t - 3) / 5; return out.set(x, y + 3 + 3 * u, z + (25 - z) * u * u); }
   return bezier(hermite(Math.min(1, (t - 8) / FLY_TIME), 0.3, 0.5), out);
 }
 function startFlight() {
-  const g = ship.g, home = g.position.distanceTo(DOCK_V) < 50;
+  const g = craft.g, home = g.position.distanceTo(DOCK_V) < 50;
   mark(home ? 'leave' : 'launch');
-  S.flight = {phase: 'sit', home, t: 0, sit: 0, from: camera.position.clone(), eye: camera.position.clone(),
-    yaw: g.rotation.y, pitch: g.rotation.z, last: g.position.clone(), leg: null,
-    // the ship's colliders, as offsets from its origin, to put back where it lands (it never turns on the ground)
-    cols: ship.cols.map(c => [c.min.clone().sub(g.position), c.max.clone().sub(g.position)])};
-  for (const c of ship.cols) c.on = false;
-  for (const m of ship.ramp) m.visible = false;
+  // from the hall: the hall gives the body back, and «Стриж» leaves it in the craft
+  const from = (inHall ? t3.api.camera : camera).getWorldPosition(new THREE.Vector3());
+  if (inHall) leaveHallSeated();
+  if (strizhHome0()) strizhOut();
+  S.flight = {phase: 'sit', home, t: 0, sit: 0, from, eye: from.clone(),
+    yaw: g.rotation.y, pitch: g.rotation.z, last: g.position.clone(), leg: null};
+  craftCols(false);
+  for (const m of t3.api.ramp) m.visible = false;
   if (held) { scene.remove(held); held = null; }
   hover = null;
   renderHover();
   $('#cross').hidden = true;
-  setNote(home ? 'Отстыковка. Домой, в ангар космопорта.' : 'Взлёт. Курс на станцию ST-400.');
+  setNote(home ? 'Отстыковка. Домой, в Ангар Т-3.' : 'Взлёт через ворота Ангара Т-3. Курс на станцию ST-400.');
 }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (a, b, most) => a + Math.max(-most, Math.min(most, wrap(b - a)));
 function flyLeg(f, dt, next) {
   f.t += dt;
-  along(f.leg, f.t, ship.g.position);
+  along(f.leg, f.t, craft.g.position);
   if (f.t >= f.leg.T) { f.t = 0; next(); }
 }
 function updateFlight(dt) {
-  const f = S.flight, g = ship.g, p = g.position;
+  const f = S.flight, g = craft.g, p = g.position;
   if (f.phase === 'sit' || f.phase === 'stand') {
     f.sit = Math.min(1, f.sit + dt / SIT_T);
     g.updateMatrixWorld(true);
     const to = f.phase === 'sit' ? g.localToWorld(tmpV.copy(SEAT_EYE)) : g.localToWorld(tmpV.copy(STAND)).add(tmpV2.set(0, EYE, 0));
     f.eye.lerpVectors(f.from, to, smooth(f.sit));
     camera.position.copy(f.eye);
-    camera.lookAt(g.localToWorld(tmpV2.set(80, 2.2, 0)));
+    camera.lookAt(g.localToWorld(tmpV2.copy(LOOK)));
     if (f.sit < 1) return;
     if (f.phase === 'stand') { landed(); return; }
     f.phase = f.home ? 'undock' : 'city';
     f.t = 0;
     if (f.home) f.leg = line(DOCK_V, APPROACH_V, 12);
   }
-  let level = false;   // the last part of a landing: the ship turns to face east, level, as it stood
+  let level = false;   // the last part of a landing: «Стриж» turns to face south, level, as it was built
   switch (f.phase) {
     case 'city': f.t += dt; cityPos(Math.min(f.t, T_OUT), p); if (f.t >= T_OUT) { f.phase = 'climb'; f.t = 0; f.leg = line(p.clone(), WAY_V, 36); } break;
     case 'climb': flyLeg(f, dt, () => { f.phase = 'over'; f.leg = line(WAY_V, APPROACH_V, 14); }); break;
@@ -3084,16 +3194,16 @@ function updateFlight(dt) {
     case 'descend': flyLeg(f, dt, () => { f.phase = 'back'; f.t = T_OUT; }); break;
     case 'back':
       f.t = Math.max(0, f.t - dt); cityPos(f.t, p); level = f.t < 6;
-      if (f.t <= 0) { f.phase = 'landed'; setNote('Ангар космопорта. F — встать с кресла.'); }
+      if (f.t <= 0) { f.phase = 'landed'; setNote('Ангар Т-3. F — встать с кресла.'); }
       break;
     default: level = true;   // docked or landed: the ship rests
   }
-  // the nose follows the way the ship moves; it levels and faces east to land
+  // the nose follows the way the ship moves; it levels and faces south to land
   const v = tmpV2.subVectors(p, f.last), h = Math.hypot(v.x, v.z), speed = v.length() / Math.max(dt, 1e-6);
   f.lastSpeed = speed;
   f.last.copy(p);
   let yaw = f.yaw, pitch = f.pitch;
-  if (level) { yaw = 0; pitch = 0; }
+  if (level) { yaw = REST_YAW; pitch = 0; }
   else if (speed > 3) { if (h / Math.max(dt, 1e-6) > 3) yaw = Math.atan2(-v.z, v.x); pitch = Math.max(-1.2, Math.min(1.2, Math.atan2(v.y, h))); }
   f.yaw = toward(f.yaw, yaw, 1.0 * dt);
   f.pitch = toward(f.pitch, pitch, 0.8 * dt);
@@ -3101,14 +3211,15 @@ function updateFlight(dt) {
   g.updateMatrixWorld(true);
   f.eye.copy(g.localToWorld(tmpV.copy(SEAT_EYE)));
   camera.position.copy(f.eye);
-  camera.lookAt(g.localToWorld(tmpV2.set(80, 2.2, 0)));
+  camera.lookAt(g.localToWorld(tmpV2.copy(LOOK)));
   if (f.lookYaw || f.lookPitch) { camera.rotateY(f.lookYaw || 0); camera.rotateX(f.lookPitch || 0); }
 }
 // ---------- the devices on the body and in the ship (BODY-3, ADR 0034) ----------
 // The visor and the wrist device carry every interface; the core knows whether the visor is worn and
 // the wrist is up. The ship's three MFDs stand on the console of S-12, before the pilot.
 dev = createDevices({THREE, scene});
-mfd = createMfds(THREE, ship.g, [[5.0, 2.04, -0.6, -Math.PI / 2 + 0.3, -0.42], [5.06, 2.08, 0, -Math.PI / 2, -0.42], [5.0, 2.04, 0.6, -Math.PI / 2 - 0.3, -0.42]]);
+// The three MFDs stand on the console of «Стриж», either side of its own screen (built with the hall, in init).
+const strizhMfds = sg => createMfds(THREE, sg, [-1.75, -1.2, 1.2].map(x => [x, 3.1, 6.45, Math.atan2(-x, -1.5), -0.42]));
 const ACCOUNT = {player: 'Вы', supplier: 'Поставщик модулей', scrapyard: 'Приёмка лома', mechanic: 'Механик Б-16', workshop: 'Цех', market: 'Лавка запчастей', station: 'Станция ST-400'};
 const CONTROLS = [['W A S D', 'идти'], ['Shift / Пробел', 'бегом / прыжок'], ['E', 'взять, открыть, нажать'], ['F', 'второе действие, сесть'], ['F держать', 'указатель: мышь, ЛКМ'], ['Q / B', 'ответить / заблокировать'], ['Tab · 1–5', 'браслет · его приложения'], ['− / = · колесо', 'масштаб карты'], ['Z держать · колесо', 'приблизить, 1,5–6 раз'], ['F8', 'багрепорт одним файлом'], ['Esc', 'меню (мир не встаёт)']];
 // the character puts the visor on as the day starts; it boots (Star Citizen: the visor loads)
@@ -3127,15 +3238,15 @@ function wristData() {
   const cargo = v.things.filter(t => t.place.at === 'hands' || t.place.spot === 'ship_hold').map(t => [t.design, (t.mass_g / 1000).toFixed(1) + ' кг', t.place.at === 'hands' ? INK_CALM : null]);
   if (inHall && t3) cargo.unshift(...t3.api.wristRows());   // in Hangar Т-3: the hands and the belt of the hall
   dev.data({accounts: Object.fromEntries(Object.entries(v.money).map(([k, m]) => [ACCOUNT[k] || k, m])), cargo, controls: CONTROLS,
-    map: {height: (S.flight ? ship.g.position.y : P.pos.y) - GROUND, label: S.flight ? 'в полёте' : 'на ногах'}});
+    map: {height: (S.flight ? craft.g.position.y : P.pos.y) - GROUND, label: S.flight ? 'в полёте' : 'на ногах'}});
 }
 const INK_CALM = '#8fd3e0';
 // ---------- the debugging tool and the bug report (Alex's assignment, items 6 and 7) ----------
 // Any step of the day: the page starts again with ?step=<checkpoint>, and the route bot walks the day to it
 // in a few seconds of simulation, then gives the body back. Not on the body: Alex wants debugging off the
 // visor and the wrist; it lives in the address and in the menu of ?debug.
-const DEBUG_STEPS = [['hab', 'Квартира'], ['metro', 'Метро'], ['booth', 'Бокс Б-12'], ['repaired', 'Корабль починен'], ['loaded', 'Ящик в отсеке'],
-  ['hangar', 'Ангар 12'], ['hangar-t3', 'Ангар Т-3'], ['takeoff', 'Взлёт'], ['docked', 'Станция ST-400'], ['delivered', 'Груз сдан'], ['landed', 'Посадка дома']];
+const DEBUG_STEPS = [['hab', 'Квартира'], ['metro', 'Метро'], ['crate', 'Ящик куплен'], ['hangar', 'Ангар 12'], ['loaded', 'Ящик в трюме «Стрижа»'], ['hangar-t3', 'Наряд в Ангаре Т-3'],
+  ['ready', '«Стриж» готов'], ['takeoff', 'Взлёт'], ['docked', 'Станция ST-400'], ['delivered', 'Груз сдан'], ['landed', 'Посадка дома']];
 // the address keeps ?debug and ?lite, so the menu is there again after the jump
 function jumpTo(step) { if (!step) return; const q = new URLSearchParams(location.search); q.set('step', step); location.assign(location.pathname + '?' + q); }
 async function walkToStep(step) {
@@ -3154,7 +3265,7 @@ function bugReport() {
   shotWanted = shot => {
     const report = {when: new Date().toISOString(), note, page: location.href, clock_s: +S.clock.toFixed(2),
       step: Object.keys(S.marks).at(-1) || 'start', marks: S.marks, body: {pos: P.pos.toArray(), yaw: P.yaw, pitch: P.pitch, inHall, flight: S.flight ? S.flight.phase : null},
-      ship: ship.g.position.toArray(), wallet: S.wallet, visor: dev ? dev.log : [], core_journal: day ? JSON.parse(day.world.journal()) : [], screenshot: shot};
+      ship: craft.g.position.toArray(), wallet: S.wallet, visor: dev ? dev.log : [], core_journal: day ? JSON.parse(day.world.journal()) : [], screenshot: shot};
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 1)], {type: 'application/json'}));
     a.download = 'cascade-bug-' + report.when.replace(/[:.]/g, '-') + '.json';
@@ -3167,12 +3278,13 @@ function paintMfds() {
   if (Math.abs(S.clock - mfdAt) < (S.flight ? 0.25 : 1.0)) return;
   mfdAt = S.clock;
   wristData();
-  const f = S.flight, p = ship.g.position;
-  const powered = fixed();
+  if (!mfd) return;
+  const f = S.flight, p = craft.g.position;
+  const hv = day ? day.v.hall : null, powered = !!hv && hv.bus_on;
   const speed = f && f.lastSpeed ? f.lastSpeed : 0;
   const dist = Math.max(0, DOCK_V.distanceTo(p) - 1);
   mfd.paint({powered, phase: f ? f.phase : 'стоянка', speed, height: p.y - GROUND, dist, eta: f && speed > 1 ? Math.round(dist / Math.max(speed, 1)) : 0,
-    module: S.slot === 'burnt' ? 'сгорел' : S.slot ? 'в норме' : 'нет', fuse: S.fuse === 'new' ? 'в норме' : 'нет цепи',
+    module: hv && hv.ship_ready ? 'в норме' : 'не проверен', bus: powered ? 'в норме' : 'отключена',
     cargo: day && day.inSpot('ship_hold') ? 'ящик 18 кг' : 'пусто', clearance: stationHall ? 'посадка разрешена' : f && (f.phase === 'hold' || f.phase === 'over') ? 'ждите' : 'нет связи', t: S.clock});
 }
 
@@ -3183,6 +3295,7 @@ function paintMfds() {
 const hallUi = {
   // what the hall's eyes rest on: the label by gaze on the visor, a little ahead of the eyes
   focus(text, on) {
+    if (held) return;   // the day's hands hold something: the day's eyes say what they rest on
     $('#cross').classList.toggle('on', !!on);
     if (!dev) return;
     if (!text) { dev.look(null); return; }
@@ -3190,18 +3303,21 @@ const hallUi = {
     const [title, ...rest] = String(text).split(' · ');
     dev.look({title, rows: [], hint: rest.join(' · '), at});
   },
-  notice(text) { if (text) toast(text, 5000); },
+  notice(text) { if (text) { hallHeard.text = text; toast(text, 5000); } },
 };
+// what the hall said last, for the route bot (hall-route.mjs)
+const hallHeard = {text: ''};
 function enterHall() {
   const x = P.pos.x - T3_AT[0], z = P.pos.z - T3_AT[2];
   if (!t3.api.inside(x, z)) return;
   inHall = true;
+  mark('hall');
   t3.api.enter([x, P.pos.y - T3_AT[1], z], P.yaw, P.pitch);
   for (const k of [...keys]) t3.key(k, true);   // the keys held at the door stay held
   keys.clear();
   hover = null;
   renderHover();
-  setNote('Ангар Т-3: цех обслуживания. Наряд — на стойке у западной стены.');
+  if (S.marks.fixed === undefined) setNote(held ? 'Ангар Т-3. Ящик — в трюм «Стрижа»: по рампе в корме.' : 'Ангар Т-3: цех обслуживания. Наряд — на стойке у западной стены.');
 }
 function stepHall(dt) {
   const H3 = t3.api.P;
@@ -3221,6 +3337,13 @@ function stepHall(dt) {
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
+// The body sits down in «Стриж» from the hall: the flight takes the eyes, the hall lets go of the keys.
+function leaveHallSeated() {
+  inHall = false;
+  for (const k of [...t3.api.keys]) t3.key(k, false);
+  keys.clear();
+  hallUi.focus('', false);
+}
 // The eyes that draw now: the page's camera, or the hall's while the body is in the hall.
 const eyesNow = () => inHall ? t3.api.camera : camera;
 
@@ -3234,18 +3357,25 @@ function standUp() {
   f.from.copy(f.eye);
 }
 function landed() {
-  const f = S.flight, g = ship.g;
-  g.rotation.set(0, 0, 0);
+  const f = S.flight, g = craft.g;
+  g.rotation.set(0, REST_YAW, 0);
   g.updateMatrixWorld(true);
   P.pos.copy(g.localToWorld(tmpV.copy(STAND)));
   P.vel.set(0, 0, 0);
-  ship.cols.forEach((c, i) => { c.min.copy(f.cols[i][0]).add(g.position); c.max.copy(f.cols[i][1]).add(g.position); c.on = true; });
-  for (const m of ship.ramp) m.visible = true;
+  P.yaw = Math.PI; P.pitch = 0;   // to the nose, as the seat faced
+  for (const m of t3.api.ramp) m.visible = true;
   $('#cross').hidden = false;
   const home = f.home;
   S.flight = null;
-  if (home) endDay();
-  else setNote('Станция ST-400. Выход по трапу, хаб станции — за дверью у площадки.');
+  if (home) {
+    // back in Hangar Т-3: «Стриж» is the hall's again, and the hall walks the body on its deck
+    strizhHome();
+    enterHall();
+    endDay();
+  } else {
+    craftCols(true);
+    setNote('Станция ST-400. Выход по рампе в корме, хаб станции — на запад, за дверью у площадки.');
+  }
 }
 // The planet under the city: a sphere, seen from high up. The city is a flat patch on its tangent plane
 // (a greybox simplification, ADR 0031); below 20 km the sphere is hidden and the city ground is the ground.
@@ -3258,7 +3388,7 @@ scene.add(planetMesh);
 // ?stationDelay=N it waits N more seconds, as a slow load would, and the ship waits over the pad.
 function streamStation() {
   if (stationHall) return;
-  const near = (S.flight ? ship.g.position : P.pos).distanceTo(STATION_V) < BUILD_AT;
+  const near = (S.flight ? craft.g.position : P.pos).distanceTo(STATION_V) < BUILD_AT;
   if (!near) return;
   if (stationAsked < 0) stationAsked = S.clock;
   if (S.clock - stationAsked >= STATION_DELAY) stationHall = buildStation();
@@ -3294,7 +3424,7 @@ function buildStation() {
       scene.attach(m);
       m.position.set(x - 29, y + 1.25, z + 8.7);
       m.rotation.set(0, 0, 0);
-      setNote('Груз сдан. Корабль ждёт на площадке: домой, в ангар космопорта.');
+      setNote('Груз сдан. «Стриж» ждёт на площадке: домой, в Ангар Т-3.');
       toast('Диспетчер: «Запчасти пришли, спасибо». Станция заплатила 140 кр.', 6000);
     }}});
   label('Приёмка грузов', x - 29, y + 2.2, z + 9.6, 0.25);
@@ -3308,7 +3438,7 @@ function buildStation() {
 }
 // Each part of the route has a target time; the end card shows the real one next to it.
 const SEGS = [['Утро в хабе', null, 'hab', 180], ['Коридор и наружный лифт', 'hab', 'hub', 60], ['Узел, посадка', 'hub', 'train', 45], ['Метро до космопорта', 'train', 'port', 75],
-  ['От станции до бокса', 'port', 'booth', 90], ['Ремонт', 'booth', 'fixed', 360], ['Спуск в ангар и взлёт', 'fixed', 'launch', 90], ['Полёт к станции', 'launch', 'dock', 110], ['На станции', 'dock', 'leave', 150], ['Домой', 'leave', 'end', 110]];
+  ['Лавка и путь в Ангар Т-3', 'port', 'hall', 150], ['Наряд: замена модуля', 'hall', 'fixed', 420], ['В кресло и взлёт', 'fixed', 'launch', 60], ['Полёт к станции', 'launch', 'dock', 110], ['На станции', 'dock', 'leave', 150], ['Домой', 'leave', 'end', 110]];
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function timesHTML() {
   const rows = SEGS.map(([name, a, b, goal]) => {
@@ -3322,10 +3452,10 @@ function endDay() {
   S.ended = true;
   mark('end');
   $('#times').innerHTML = timesHTML();
-  const how = {order: 'своими руками: заказали модуль и сменили предохранитель', mechanic: 'руками механика из Б-16', permit: 'модулем из лома, взятым с разрешения цеха', hack: 'модулем из лома после взлома замка: охрана это запомнила'}[S.way] || 'неизвестно как';
+  const how = {hands: 'своими руками в Ангаре Т-3: модуль сменён по наряду, проверка пройдена'}[S.way] || 'в Ангаре Т-3';
   const friend = C.blocked ? 'Знакомого вы заблокировали.' : C.i ? `Со знакомым поговорили ${C.i} раз.` : 'Знакомому вы так и не ответили.';
   const total = SEGS.reduce((n, x) => n + x[3], 0);
-  dev.summary([`Корабль починен ${how}.`, `На счету ${nf(S.wallet)} кр. ${S.drank ? 'Кофе выпит.' : ''}`, friend, 'Вы слетали на станцию ST-400 и вернулись в ангар.',
+  dev.summary([`«Стриж» подготовлен ${how}.`, `На счету ${nf(S.wallet)} кр. ${S.drank ? 'Кофе выпит.' : ''}`, friend, 'Вы слетали на станцию ST-400 и вернулись в Ангар Т-3.',
     `Весь день: ${S.marks.end !== undefined ? mmss(S.marks.end) : '—'} (цель ${mmss(total)}).`, 'Esc — меню: там можно начать день сначала.']);
   wristUp(true);
   toast('День окончен. Итог — на браслете.', 8000);
@@ -3383,7 +3513,7 @@ function updateStory(dt) {
   if (!S.seenShip && onFoot(plat, P.pos.x, P.pos.z) && Math.abs(P.pos.y - RF) < 1) {
     S.seenShip = true;
     mark('booth');
-    if (!fixed() && !mech && !S.order) setNote('Корабль в Б-12 без питания. Искрит у сервисного люка снаружи.');
+    if (!fixed() && !mech && !S.order) setNote('S-12 в Б-12 без питания, его ремонт — потом. Сегодня ваш «Стриж» — в Ангаре Т-3.');
   }
   for (const n of nodes.values()) if (n.to && n.t < 1) {
     n.t = Math.min(1, n.t + dt * 2.2);
@@ -3463,9 +3593,12 @@ let hover = null, frameNo = 0;
 // the body walks. A tap of F stays the second action. The pointer lock is never released for it.
 const pointer = {on: false, held: false, since: 0, at: new THREE.Vector2(0, 0), marks: [], marksT: 0, moved: false};
 function aim() {
-  if (S.flight || inHall) return;
-  camera.updateMatrixWorld();
-  ray.setFromCamera(pointer.on ? pointer.at : centre, camera);
+  if (S.flight) return;
+  // in the hall the hall's eyes find its things; the day's only while the day's hands hold something
+  if (inHall && !held) { if (hover) { hover = null; renderHover(); } return; }
+  const cam = eyesNow();
+  cam.updateMatrixWorld();
+  ray.setFromCamera(pointer.on ? pointer.at : centre, cam);
   ray.far = 1.2e6;
   const hits = ray.intersectObjects([...solids, ...pickables], false);
   let hit = hits[0];
@@ -3529,6 +3662,7 @@ function use() {
     const n = nodes.get(hover.path);
     if (n.open) closeNode(hover.path); else openNode(hover.path);
   } else if (hover && hover.type === 'thing' && hover.near && hover.data.use) hover.data.use(hover.mesh);
+  else if (held && inHall) toast('Ящик ставят в трюм «Стрижа»: по рампе в корме.');
   else if (held) drop();
   aim();
 }
@@ -3564,6 +3698,9 @@ document.addEventListener('keydown', e => {
     // the same devices in the hall: Tab raises the day's wrist; with the wrist up the digits are its apps
     if (e.code === 'Tab') { if (!e.repeat) wristUp(!dev.wristUp); return; }
     if (dev.wristUp && /^Digit[1-5]$/.test(e.code)) { dev.tab(Number(e.code.slice(5)) - 1); return; }
+    // the day's hands hold something (the crate for ST-400): E and F are the day's, the hall's hands wait
+    if (held && (e.code === 'KeyE' || e.code === 'KeyF')) { if (!e.repeat) (e.code === 'KeyE' ? use : act)(); return; }
+    if (held && (e.code === 'KeyQ' || /^Digit[1-9]$/.test(e.code))) { toast('Руки заняты: сначала поставьте ящик.'); return; }
     if (!e.repeat) t3.key(e.code, true);
     return;
   }
@@ -3640,22 +3777,18 @@ function goalNow() {
   const p = P.pos, H = HOME, near = (y, d = 8) => Math.abs(p.y - y) < d;
   const crate = day.v.things.find(t => t.id === 6), cs = crate && crate.place.spot;
   const crateHeld = !!(held && held.userData.kind === 'crate'), crateInHold = cs === 'ship_hold';
+  const c = craft.g.position;
   if (p.y > 100000) {   // station ST-400
-    if (crateInHold) return {name: 'Ящик в отсеке', at: [DOCK.x - 5.2, DOCK.y + 1.2, DOCK.z]};
+    if (crateInHold) return {name: 'Ящик в трюме', at: [c.x + STRIZH.hold[0], c.y + STRIZH.hold[1], c.z + STRIZH.hold[2]]};
     if (crateHeld) return {name: 'Приёмка грузов', at: [DOCK.x - 29, DOCK.y + 1.05, DOCK.z + 8.7]};
-    return {name: 'Кресло пилота', at: [DOCK.x + 3.95, DOCK.y + 1.9, DOCK.z]};
+    return {name: 'Кресло пилота', at: [c.x, c.y + 2.4, c.z + 4.9]};
   }
   if (near(H.y)) return {name: 'Лифт', at: [56.34, H.y + 1.21, H.z - 27.96]};
   if (near(H.y + HUB) && p.z < -1500) return {name: 'Метро, платформа 1', at: [42.4, H.y + HUB + 1.6, H.z - 43.2]};
   if (near(0) && p.z > -400) return {name: 'Лифт вниз', at: [56.34, 1.21, -27.96]};
-  if (near(RF, 6)) {
-    const inBooth = p.x > 10 && p.x < 30 && p.z > -26.9 && p.z < -3;
-    if (!fixed()) return inBooth ? null : {name: 'Бокс Б-12', at: [28.98, -58.73, -26]};
-    if (crateHeld) return {name: 'Грузовой отсек', at: [14.4, -58.99, -19.9]};
-    if (!crateInHold) return {name: 'Лавка запчастей', at: [51.5, -58.8, -27.35]};
-    if (S.plat !== 'down') return {name: 'Терминал бокса', at: [28.98, -58.73, -26]};
-  }
-  if (near(HG, 6) && S.plat === 'down' && fixed()) return {name: 'Кресло пилота', at: ship.g.localToWorld(goalV.set(4.3, 1.9, 0)).toArray()};
+  // the way to «Стриж» (ADR 0042): the crate at the parts shop, the lift down to the hangars, hangar 12, the corridor
+  if (near(RF, 6)) return cs === 'market_counter' ? {name: 'Лавка запчастей', at: [51.5, -58.8, -27.35]} : {name: 'Лифт вниз, к ангарам', at: [56.34, RF + 1.21, -27.96]};
+  if (near(HG, 6) && strizhHome0()) return {name: 'Ангар Т-3', at: [T3_AT[0] + 28.2, HG + 1.6, -25.7]};
   return null;
 }
 // the ear of the sound is the eyes: where they are, and their right, up and back in the world
@@ -3705,7 +3838,7 @@ async function enter() {
   $('#start').hidden = true;
   snd.start();
   wearVisor();
-  if (!started) setNote('Ночь. Жалюзи закрыты. Корабль ждёт в цеху космопорта, бокс Б-12.');
+  if (!started) setNote('Ночь. Жалюзи закрыты. «Стриж» ждёт в Ангаре Т-3 космопорта.');
   started = true;
   if (coarse) { $('#touch').hidden = false; return; }
   if (dragLook) return;
@@ -3792,12 +3925,10 @@ window.addEventListener('resize', () => {
 function step(dt) {
   if (started) S.clock += dt;
   if (dev) dev.tick(dt);
-  // the eyes and the carriers go to the core four times a second (ADR 0030)
-  if (started && day && ++dayTicks % 15 === 0) day.tick();
   updateMovers(dt);
   updateTrain(dt);
   streamStation();
-  planetMesh.visible = (S.flight ? ship.g.position.y : P.pos.y) > 20000;
+  planetMesh.visible = (S.flight ? craft.g.position.y : P.pos.y) > 20000;
   if (S.flight) updateFlight(dt);
   else if (started && inHall) stepHall(dt);
   else if (started) {
@@ -3809,6 +3940,9 @@ function step(dt) {
   else { camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ'); }
   updateDoors(dt);
   updateStory(dt);
+  // the eyes and the carriers go to the core four times a second (ADR 0030), after the body has moved in
+  // this step: an act of the hall's hands in the same step carries the same eyes at the same time
+  if (started && day && ++dayTicks % 15 === 0) day.tick();
 }
 // ---------- keep the frame light (ADR 0014) ----------
 // Levels of detail, by size on screen in pixels of the 3D image (radius). One place to tune.
@@ -3887,13 +4021,16 @@ function collectCullable() {
     }
   });
 }
+const cullE = new THREE.Vector3();
 function cullSmall() {
   const k = screenK();
+  // the size on screen is seen from the eyes that draw: in Hangar Т-3 the hall's (its bolts are 3 cm)
+  const eye = eyesNow().getWorldPosition(cullE);
   for (const o of cullable) {
     if (!o.parent) continue;
     if (o.userData.big) {
       // a tile of the city: its largest instance, at the nearest point of the tile
-      const bs = o.boundingSphere, d = Math.max(1, cullV.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - bs.radius);
+      const bs = o.boundingSphere, d = Math.max(1, cullV.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(eye) - bs.radius);
       // draw the instances whose radius is at least LOD.cityPx pixels at the tile's nearest point
       const rMin = LOD.cityPx * d / k, radii = o.userData.radii;
       let lo = 0, hi = radii.length;
@@ -3906,7 +4043,7 @@ function cullSmall() {
     cullV.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
     o.matrixWorld.decompose(cullP, cullQ, cullS);
     const r = o.geometry.boundingSphere.radius * Math.max(cullS.x, cullS.y, cullS.z);
-    const px = r / Math.max(0.01, cullV.distanceTo(camera.position) - r) * k;
+    const px = r / Math.max(0.01, cullV.distanceTo(eye) - r) * k;
     o.userData.far = px < (o.isLineSegments ? LOD.outlinePx : LOD.thingPx);
     placeLayer(o);
   }
@@ -4009,7 +4146,7 @@ function frame(now) {
   cullZones();
   frameNo++;
   const v = S.flight ? 0 : Math.hypot(P.vel.x, P.vel.z);
-  const alt = FLOOR_HEIGHT + (S.flight ? ship.g.position.y : P.pos.y);
+  const alt = FLOOR_HEIGHT + (S.flight ? craft.g.position.y : P.pos.y);
   const text = `На счету <b>${nf(S.wallet)} кр</b> · высота <b>${nf(alt)} м</b>${S.flight ? '' : ` · скорость <b>${nf(v, 1)} м/с</b>`} · время <b>${mmss(S.clock)}</b>`;
   if (text !== hud) { hud = text; if (dev) dev.lens(text.replace(/<[^>]+>/g, '')); }
   if (dev && frameNo % 15 === 0) dev.goal(goalNow());
@@ -4017,7 +4154,7 @@ function frame(now) {
   if (map) {
     const e = eyesNow(); e.getWorldPosition(mapEye); e.getWorldDirection(mapLook);
     // the scale the context asks for: the room on foot, the city on the climb, the orbit above 3 km
-    const alt = (S.flight ? ship.g.position.y : P.pos.y) - GROUND;
+    const alt = (S.flight ? craft.g.position.y : P.pos.y) - GROUND;
     map.update({open: dev.mapOpen, eyes: mapEye, look: mapLook, here: S.flight ? 'Корабль' : 'Здесь', auto: S.flight && alt > 3000 ? 4 : S.flight && alt > 400 ? 3 : 0, dt});
   }
   if (snd.on) {
@@ -4043,10 +4180,11 @@ function simulate(seconds) {
   scene.updateMatrixWorld();
 }
 function face(x, y, z) {
+  // in the hall its eyes turn at once and look again, as the hall's own check aims
+  if (inHall) { const H3 = t3.api.P; t3.api.aimAt(x - T3_AT[0], y - T3_AT[1], z - T3_AT[2]); P.yaw = H3.yaw; P.pitch = H3.pitch; return; }
   const dx = x - P.pos.x, dy = y - (P.pos.y + EYE), dz = z - P.pos.z;
   P.yaw = Math.atan2(-dx, -dz);
   P.pitch = Math.atan2(dy, Math.hypot(dx, dz));
-  if (inHall) { const H3 = t3.api.P; H3.yaw = H3.want = P.yaw; H3.pitch = P.pitch; }
   camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
 }
@@ -4068,7 +4206,7 @@ function face(x, y, z) {
     {name: 'Бокс Б-15', sub: L(51) + ' · лом', at: [20, RF + 1.6, -38], range: [1.2, 2.9]},
     {name: 'Ангар 12', sub: L(43) + ' · выход в город', at: [13, HG + 1.6, -6], range: [1.2, 3.2]},
     {name: 'Ангар Т-3', sub: L(43) + ' · «Стриж», верстак', at: [T3_AT[0], T3_AT[1] + 1.6, T3_AT[2]], range: [1.2, 3.6]},
-    {name: 'Ваш корабль S-12', sub: 'в боксе или в ангаре', at: () => S.flight ? null : [ship.g.position.x, ship.g.position.y + 3, ship.g.position.z], range: [1.2, 3.4], color: INK_CALM},
+    {name: 'Ваш корабль «Стриж»', sub: 'в Ангаре Т-3 или на площадке ST-400', at: () => S.flight ? null : [craft.g.position.x, craft.g.position.y + 3, craft.g.position.z], range: [1.2, 3.4], color: INK_CALM},
     {name: 'Грузовой гигант', sub: '670 м · раз в 4 минуты', at: () => giant.position.toArray(), range: [2.9, 4.9], color: INK_CALM},
   ];
   const route = [];
@@ -4093,7 +4231,7 @@ window.__greybox = {P, S, C, keys, zones: ZONES, zoneNow: () => zoneNow, placeLa
   eyes: () => eyesNow().getWorldPosition(new THREE.Vector3()),
   // hold or let go of a key, for whoever walks the body now
   hold: (code, down) => { if (inHall) t3.key(code, down); else if (down) keys.add(code); else keys.delete(code); },
-  get t3() { return t3; }, get inHall() { return inHall; },
+  get t3() { return t3; }, get inHall() { return inHall; }, hallHeard, craft, STRIZH,
   get flight() { return S.flight; },
   head: () => S.flight ? S.flight.eye.clone() : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z),
   shield: () => started && (fading || !$('#start').hidden),
@@ -4109,13 +4247,15 @@ try {
   day = new DayLink(DayWorld, {
     clock: () => S.clock,
     head: () => (S.flight ? S.flight.eye : new THREE.Vector3(P.pos.x, P.pos.y + EYE, P.pos.z)).toArray(),
-    frames: () => ({floor: [0, plat.at, 0], ship: ship.g.position.toArray()}),
+    frames: () => ({floor: [0, plat.at, 0], ship: ship.g.position.toArray(), strizh: craft.g.position.toArray()}),
     say: text => { toast(text.replace(/^(BODY|WORLD)-\d+: /, '')); snd.act(false, hover && hover.point ? hover.point.toArray() : null); },
     changed: (act, by) => { syncS(); if (by === 'player' && act.act !== 'wear' && act.act !== 'wrist') snd.act(true, hover && hover.point ? hover.point.toArray() : null); },
   });
   // Hangar Т-3 is built on the day's core: one journal, one wallet, one clock (ADR 0027 in ADR 0030)
   t3 = await runHall({THREE, ServiceHall, canvas: null, ui: hallUi, storage: null,
-    size: () => [view.clientWidth || 16, view.clientHeight || 9], host: {scene, origin: T3_AT, hall: day.hallPort(T3_AT)}});
+    size: () => [view.clientWidth || 16, view.clientHeight || 9], host: {scene, origin: T3_AT, hall: day.hallPort(T3_AT), sit: () => sitInStrizh()}});
+  strizhThings(t3.api.shipGroup);
+  mfd = strizhMfds(t3.api.shipGroup);
   syncS();
   const STEP = new URLSearchParams(location.search).get('step');
   if (STEP) await walkToStep(STEP);
