@@ -225,27 +225,73 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     }
   }
 
-  // ---------- lights ----------
-  // alone: the sky light and a sun; a guest is lit by the host's sky and by its own lamps
+  // ---------- lights: the tone of the tactile slice ----------
+  // Dark by default, light in pools where people work, dust in the air that shows the beams (Roger
+  // Deakins in Blade Runner 2049: a single light in the dark; the slice: 4–5 sources and a haze). The sky
+  // light is dim; five spots fall on the bench, the service hatch, the ramp, the work order and the gate,
+  // each with a cone of light in the dust. Alone the hall has a weak sun; as a guest the host's sky dims
+  // while the body is inside (the roof).
+  scene.add(new THREE.HemisphereLight(0x8fb0d0, 0x2a2420, host ? 0.12 : 0.32));
   if (!host) {
-    scene.add(new THREE.HemisphereLight(0xc8d4e0, 0x3a3530, 1.25));
-    const sun = new THREE.DirectionalLight(0xfff1e0, 1.6);
+    const sun = new THREE.DirectionalLight(0xfff1e0, 0.45);
     sun.position.set(-12, 40, 18);
     sun.target.position.set(0, 0, 0);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, {left: -32, right: 32, top: 26, bottom: -26, near: 5, far: 90});
     scene.add(sun, sun.target);
-  } else {
-    // two big lamps under the roof: every point light costs every lit material of the host's world
-    for (const x of [X0 + 14, X1 - 14]) {
-      const l = new THREE.PointLight(0xfff1e0, 45, 40, 1.4);
-      l.position.set(x, HCL - 1, 0);
-      scene.add(l);
+  }
+  // a cone of light in the dust: a gradient alpha, added on top, never written to depth
+  const beamTex = (() => {
+    const c = globalThis.document.createElement('canvas'); c.width = 4; c.height = 128;
+    const g = c.getContext('2d');
+    if (g && g.createLinearGradient) { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); }
+    return new THREE.CanvasTexture(c);
+  })();
+  const dust = [];
+  const POOLS = [
+    // [x, z, top, radius at the floor, colour, intensity, shadow]
+    [-17, -8, 11, 3.2, 0xffd7a6, 260, true],     // the bench and the stand
+    [-4.4, 1.0, 11, 2.6, 0xffd7a6, 200, false],  // the service hatch on the pod
+    [0, -12.5, 11, 2.8, 0xcfe0ff, 150, false],   // the ramp into the hold
+    [-24, -12, 9, 1.8, 0xffe2b8, 90, false],     // the work order
+    [0, 16, 12.5, 4.5, 0xbfd4ff, 160, false],    // the gate, a cool fill from the city
+  ];
+  for (const [x, z, top, r, color, power, shadow] of POOLS) {
+    const l = new THREE.SpotLight(color, power, top * 2.2, Math.atan2(r, top) * 1.25, 0.55, 1.6);
+    l.position.set(x, top, z);
+    l.target.position.set(x, 0, z);
+    if (shadow) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0005; }
+    scene.add(l, l.target);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.15, r, top - 0.2, 32, 1, true),
+      new THREE.MeshBasicMaterial({color, alphaMap: beamTex, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false}));
+    cone.position.set(x, top / 2, z);
+    cone.renderOrder = 2;
+    scene.add(cone);
+    // dust in the beam: it drifts up and sideways, slowly
+    const n = 160, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r * 0.8, y = Math.random() * (top - 1); pos.set([x + Math.cos(a) * d * (y / top + 0.2), y, z + Math.sin(a) * d * (y / top + 0.2)], i * 3); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({color, size: 0.025, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+    scene.add(pts);
+    dust.push({pts, top});
+  }
+  function toneTick(dt) {
+    for (const {pts, top} of dust) {
+      const a = pts.geometry.attributes.position;
+      for (let i = 0; i < a.count; i++) {
+        let y = a.getY(i) + dt * 0.03 * (1 + (i % 5) * 0.4);
+        if (y > top - 1) y = 0.2;
+        a.setY(i, y);
+        a.setX(i, a.getX(i) + Math.sin(clock / 3000 + i) * dt * 0.01);
+      }
+      a.needsUpdate = true;
     }
   }
-  for (const [x, y, z] of [[0, 3.9, -8], [0, 3.9, 2], [0, 3.9, 9], [-17, 4.5, -7]]) {
-    const l = new THREE.PointLight(0xffe6c8, 6, 9, 1.6);
+  // small lamps inside the ship and over the bench
+  for (const [x, y, z] of [[0, 3.9, -6.5], [0, 3.9, -1.5], [0, 3.9, 5], [-17, 4.5, -7]]) {
+    const l = new THREE.PointLight(0xffe6c8, 4, 7, 1.6);
     l.position.set(x, y, z);
     scene.add(l);
   }
@@ -1311,6 +1357,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
     camera.rotation.set(P.pitch, P.yaw, 0);
     hip.position.set(P.pos.x, P.pos.y, P.pos.z); hip.rotation.y = P.yaw;
+    toneTick(dt);
     updateCart(dt);
     updateCrane(dt);
     aim();

@@ -38,6 +38,17 @@ place of the shared frame (`ANCHOR`) that nothing led to.
    the world; the next step moves the ship of the loop into it and its parts
    into the world of the day (ADR 0030), so money and mass are counted once.
 
+## The tone of the hall (2026-12-15)
+
+The hall takes the tone of the tactile slice: a dim sky light, five spots in
+pools over the bench, the service hatch, the ramp, the work order and the
+gate, each with a cone of light and dust drifting in it (a gradient cone
+added on top and points, as in the slice), small lamps in the ship. As a
+guest the host's sky and sun dim while the body is in the hall, and come
+back outside. Sources: the slice (https://claude.ai/artifact/HjsXe46VV1U9C4Rz4owe6d),
+and its research on light, «Blade Runner 2049: one light in the dark»
+(https://theasc.com/article/uncanny-valley-blade-runner-2049/).
+
 ## Evidence
 
 The route bot walks from the lowered floor of Б-12 across hangar 12, through
