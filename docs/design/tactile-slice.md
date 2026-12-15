@@ -2,12 +2,14 @@
 
 Status: **approved by Alex**, 2026-12-15: «Срез я, за исключением мелких
 правок, одобряю». Explanation, not norm: where this note and a rule differ,
-the rule in [../rules/](../rules/README.md) wins. The slice session is still
-making small fixes (a white panel through the ship, the camera of bay 2, the
-check of the engineering screen, the cockpit door open by default); they
-change nothing below. Order of work, agreed with Mike: this document, then the
-plan ([../plans/greybox-end.md](../plans/greybox-end.md), «After stage А»),
-then the issues on the project board.
+the rule in [../rules/](../rules/README.md) wins. Based on the final version
+of the slice's conclusions (five rounds; the small fixes done: the wing no
+longer passes through the bay, the bay camera hangs over the bed, the
+engineering screen is not covered, the cockpit door is open from the start),
+with its section «Что переносить в игру» below. Order of work, agreed with
+Mike: this document, then the plan
+([../plans/greybox-end.md](../plans/greybox-end.md), «After stage А»), then
+the issues on the project board (#74–#77).
 
 Sources: the slice itself, https://claude.ai/artifact/HjsXe46VV1U9C4Rz4owe6d
 (a playable scene, code inside); its conclusions, «Каскад: что мы проверили в
@@ -59,17 +61,22 @@ comes off).
 ### The path from the bench to the ship
 
 Walking means something once it carries a load and has a goal: the module has
-to be brought, lifted and set, or the ship does not fly. Nine steps, each of
-which can be done wrong: the repair on the bench; the cart, which snaps in at
+to be brought, lifted and set, or the ship does not fly. Nine large steps (in
+the scene itself, the second part shows 12 small ones in the step line, top
+left), each of which can be done wrong: the repair on the bench; the cart, which snaps in at
 the docking mark; pushing it; the crane pendant taken off its stand (emergency
 stop, START, trolley, bridge, hoist, horn; the crane moves while a button is
 held, Shift is fast); the hook to the module's eye; the carry, the load swinging
 like a pendulum, a hit on the nacelle reported; seating in the bay, with a
 ghost of the module over the hatch, yellow while the guides catch it and green
 when it sits, the chamfered guides finishing a miss under 3.5 cm and 3.5°; the
-pendant back on its stand and up the ramp; the preflight check (close the
-hatch, power the bus, run diagnostics, «готов»; a badly seated connector gives
-«нет связи», and «Отключить» makes the bus safe to fix it).
+pendant back on its stand and up the ramp; the preflight check, five lines on
+the engineering screen: «СМ-2 в ложе», «люк закрыт», «питание шины»,
+«диагностика», «готов». The first line is done by hand at the bed (close the
+latch, then mate the connector), and the screen only shows it; the hatch and
+the bus stay locked until the module is fixed; a line pressed out of order
+says what comes first and where. A badly seated connector gives «нет связи»,
+and «Отключить» makes the bus safe to fix it.
 
 What it showed:
 
@@ -97,13 +104,15 @@ fades.
 - **The engineering screen** follows Star Citizen's: tabs «Схема», «Питание»,
   «Предупреждения»; every module has a health bar, a number and a sign; health
   colours as in Star Citizen (green 100–50, yellow 50–20, red under 20, white
-  at 0), always with the number. The preflight check has four stages: dark →
-  power → diagnostics → ready, lighting the lamps of the modules and the rings
-  of the nacelles as it goes.
+  at 0), always with the number. The preflight check runs its five lines
+  (module in the bed → hatch closed → bus power → diagnostics → ready),
+  lighting the lamps of the modules and the rings of the nacelles as it goes.
 - **Picture in picture.** In Star Citizen «PIP» is the predicted impact point;
   real picture in picture there is the video call. The slice does its own after
   crane hook cameras and Arma 3: the hook camera while the pendant is in hand,
-  the bay camera in the bay and the cockpit, a tile on the engineering screen.
+  the bay camera over the bed in the bay and the cockpit (a narrow 42°, so the
+  bed is large and a seated module is plain), a tile on the engineering
+  screen.
   They look like a camera signal (grain, scan lines, a little shake; noise on
   the emergency stop) and are cheap: 512 × 320, 15–20 frames a second.
 - **The radio.** A line of text and static; the text fades by itself.
@@ -142,7 +151,49 @@ The slice's three levels of repair (base, +1, +2) agree with the frozen
 [module-depth.md](module-depth.md) and with decision 5 of the vision; that note
 stays frozen until the layers are built.
 
-### What the slice page adds
+### What to carry into the game (the slice's own list)
+
+The slice's conclusions end with this list; the numbers were tuned by eye and
+are starting values for tuning, not measured ones. The last column says where
+each part lands: **«Стриж»** means it lives in Т-3, at the bench or in the
+ship and waits for Alex's review of that loop; **now** means it can go in
+without touching it.
+
+| Decision | What it is | Where |
+| --- | --- | --- |
+| A crane for the heavy, hands for the small | The size of a load says how it is carried: small by hand, medium by cart, heavy by crane | the rule now (weight in the hand is in, #73); the cart and the crane: «Стриж» |
+| Guides at the bed | Chamfered posts finish a small miss; the ghost over the hatch is yellow while the load is caught, green when it sits | «Стриж» |
+| A slow zone at the supports | Near a support the hook only goes down slowly, and the player is told once | «Стриж» |
+| The dark cockpit | Working is dark and silent, amber asks for attention, red is danger | in already (ADR 0034) |
+| The preflight check starts in the bay | «СМ-2 в ложе» is done by hand at the bed; the hatch and the bus are locked until the module is fixed | «Стриж» |
+| Every dangerous state has a safe way out | No touching a connector under power; the message says where «Отключить» is | the rule now; its first case is in the ship: «Стриж» |
+| A step line and a marker | The current step top left, a diamond over the goal in the world | now, on the visor: the task is there already; the diamond is new |
+| The bench screen: НАРЯД, МОДУЛЬ, КОРАБЛЬ | The last tab shows the ship with the bay to fill | «Стриж» |
+| A screen on the crane pendant | The hook camera, and over the hatch the bay camera; C switches | «Стриж» |
+| Zoom on Z | The wheel from 1.5 to 6 times; in the work cursor towards it; the pendant is raised to the eyes | now: a narrower field of view is allowed by BODY-3; the pendant part: «Стриж» |
+| Checkpoints | Jump to any stage | in already, for development: the steps of the day in the menu of `?debug` (#70) |
+| The ship is open | The rear ramp down, the cockpit door open, a bridge with two seats, a console and a nose window | «Стриж» |
+
+| Number | Value |
+| --- | --- |
+| Crane travel | 1.0 m/s, with Shift 3.2 m/s on each axis, acceleration 1.8 m/s² |
+| Hook | 0.25 m/s, with Shift 1.2 m/s, acceleration 2 m/s² |
+| Slow zone | lowering no faster than 0.25 m/s in the guides and within 0.6 m over a support |
+| Damping of the swing | 0.9, in the guides 4 |
+| Cart | up to 1.2 m/s loaded and 1.6 m/s empty, acceleration 1.8 and 2.8 m/s² |
+| Guides of the bed | catch a miss up to 3.5 cm and a turn up to 3.5° |
+| Carry height | over 7.2–7.5 m, to pass above the ship's superstructure |
+| Bay camera | field of view 42° |
+| Picture in picture | 512 × 320, 15–20 frames a second; the bay camera 384 × 240 |
+| Steps | 12 in the second part, 5 lines of the preflight check |
+
+Still open in the slice: the final light, textures and sound were seen and
+heard only by Alex; the bay camera does not see the module over the hatch, only
+once it enters the bay; the instruments of the bridge are decoration (screens
+and seats, no take-off); the inside of СМ-2 is not yet on a rack of standard
+pitch; how many preflight steps and pictures in picture stay welcome.
+
+## What the slice page adds
 
 The page of the slice also sets rules of tone for the rest of the game:
 materials and signs (yellow to hold, red to remove or danger, blue fasteners,
