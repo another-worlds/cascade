@@ -4,9 +4,11 @@ Status: index, kept by hand; CI checks that every ADR file is listed here.
 Format: Michael Nygard's ADR; a superseded ADR is not edited or deleted, it
 points to the newer one ([ADR 0019](0019-docs-architecture.md)).
 
-To take a number: the next free one after your rebase on `main`. Number
-0018 identifies the proposal in [PR #4](https://github.com/another-worlds/cascade/pull/4),
-which 0021 replaces.
+To take a number: the next free one after your rebase on `main`. Numbers
+0024 to 0026 were taken by Codex pull requests #10 and #14, closed unmerged
+on 2026-12-15; they stay unused. The Codex chain (0017, 0018, 0021 to 0023)
+was rolled back by [ADR 0028](0028-roll-back-the-codex-chain.md); its files
+stay as a record.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -26,11 +28,12 @@ which 0021 replaces.
 | [0014](0014-keep-the-greybox-frame-light.md) | Keep the greybox frame light | see the file |
 | [0015](0015-hide-what-is-behind-the-room-walls.md) | Hide what is behind the walls of the room you are in | see the file |
 | [0016](0016-several-agents-in-one-repository.md) | Several agents in one repository | accepted, 2026-12-12 |
-| [0017](0017-workshop-inventory.md) | A fixed inventory with replayable transfers | proposed, PR #3 |
-| [0018](0018-linked-hangar-pages.md) | One workshop journal across three independent greyboxes | proposed in PR #4; replaced by 0021 |
+| [0017](0017-workshop-inventory.md) | A fixed inventory with replayable transfers | superseded by 0028 |
+| [0018](0018-linked-hangar-pages.md) | One workshop journal across three independent greyboxes | replaced by 0021, then superseded by 0028 |
 | [0019](0019-docs-architecture.md) | One map of the documents, nine fixed sections | accepted, 2026-12-14 |
 | [0020](0020-game-rules-in-the-repository.md) | The game rules live in the repository, apart from their examples | accepted, 2026-12-14; DEPTH is a draft |
-| [0021](0021-day-one-seamless-route.md) | Workshop, launch and station in Day One | proposed |
-| [0022](0022-combat-on-the-day-one-route.md) | Combat and recovery on the Day One route | proposed |
-| [0023](0023-playability-evidence.md) | Playability evidence from design to review | proposed |
+| [0021](0021-day-one-seamless-route.md) | Workshop, launch and station in Day One | superseded by 0028 |
+| [0022](0022-combat-on-the-day-one-route.md) | Combat and recovery on the Day One route | superseded by 0028 |
+| [0023](0023-playability-evidence.md) | Playability evidence from design to review | superseded by 0028 |
 | [0027](0027-hangar-t3-service-hall.md) | Hangar T-3: a ship serviced by hand in a real hall | proposed |
+| [0028](0028-roll-back-the-codex-chain.md) | Roll back the Codex chain and keep what is worth keeping | accepted, 2026-12-15 |

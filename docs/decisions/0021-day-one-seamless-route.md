@@ -3,6 +3,8 @@
 Status: proposed, 2026-12-14. Replaces the 0018 proposal in
 [PR #4](https://github.com/another-worlds/cascade/pull/4).
 
+**Superseded** on 2026-12-15 by [ADR 0028](0028-roll-back-the-codex-chain.md): the code it describes was rolled back. The text below is kept as a record; the tag `archive/codex-2026-12-14` holds the code.
+
 ## Context
 
 The workshop and orbital dock must be accessible from the hab in the same

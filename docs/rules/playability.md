@@ -1,6 +1,8 @@
 # PLAY: learnability and readability (Обучение и читаемость)
 
-Status: proposed for adoption through the project review, 2026-12-14.
+Status: proposed, **not binding**, 2026-12-14 (Alex, Q6). The Codex prototype
+it came with was rolled back on 2026-12-15 ([ADR 0028](../decisions/0028-roll-back-the-codex-chain.md)).
+Proposed for adoption through the project review, 2026-12-14.
 Author: Codex, from Alex's request to turn tutorial and visual reviews into
 permanent rules. Decision: [ADR 0023](../decisions/0023-playability-evidence.md).
 

@@ -31,7 +31,6 @@ mod rng;
 pub mod service;
 mod split;
 mod stock;
-pub mod workshop;
 mod world;
 
 pub use catalog::{Axis, Catalog, Kind, Level, RatingSource, RatingSpec, Share, Slot};
@@ -47,5 +46,3 @@ pub use world::World;
 
 /// Result type of the core.
 pub type Result<T> = std::result::Result<T, Error>;
-
-pub mod day_one;
