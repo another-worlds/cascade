@@ -5,7 +5,7 @@ stages to Codex the same day; on 2026-12-15 that work was rolled back
 ([ADR 0028](../decisions/0028-roll-back-the-codex-chain.md)) and the stages
 went to Claude ([../tasks/2026-12-15-claude-takeover.md](../tasks/2026-12-15-claude-takeover.md)).
 The greybox is for seeing and feeling the connected systems, not the
-product. The frame budget numbers wait for Alex. Linked from checkpoint 2.4 in
+product. Alex confirmed the frame budget and closed stage А on 2026-12-15. Linked from checkpoint 2.4 in
 [../checkpoints.md](../checkpoints.md). Rules it serves: BODY and WORLD
 ([../rules/](../rules/README.md)). Source: Claude's analysis of Codex's
 overnight pull requests, 2026-12-14, in the project chat.
@@ -83,7 +83,7 @@ How Alex checks the result: a link to the published page and a few lines
 «where to go, what to do, what must happen»; the CI bot walks the same route
 and its log shows every rule check.
 
-#### Stage А: the result (Claude, 2026-12-15; waits for Alex to close it)
+#### Stage А: the result (Claude, 2026-12-15; closed by Alex the same day)
 
 **What it proved.** The whole loop runs in one world, by input, with the
 world in the core: wake in the hab, the lift and the metro to the
@@ -100,20 +100,36 @@ test.
 
 **What it did not prove.**
 
-- BODY-3 (step А9): the interface is still HTML over the view, 10–14
-  layers; it waits for Alex's choice of the carrier (question 2 of the
-  [vision review](../research/2026-12-15-vision-review.md)).
-- The frame budget is measured on the route (at most 294 draw calls, 0.36 M
-  triangles, 5.5 ms of CPU per frame in Node), not on Alex's computer and
-  phone; the proposed numbers report and do not fail until he confirms them.
+- BODY-3 (step А9) was done after the first showing: the interface moved
+  onto the visor, the wrist device and the ship's MFDs, as in Star Citizen
+  (#33, [ADR 0034](../decisions/0034-interface-on-devices.md)); Alex
+  confirmed these carriers on 2026-12-15, and CI fails on any HTML over the
+  view but the crosshair and the menus.
+- The frame budget is measured on the route (at most 315 draw calls, 422
+  shadow draws and 0.37 M triangles), not on Alex's computer and phone. Alex
+  confirmed the numbers on 2026-12-15 (8 ms a frame, 600 draw calls, 800
+  shadow draws, 1.5 M triangles): the route now fails over the counts. The
+  CPU time in Node depends on the machine that runs CI, so it only reports.
 - No first-time player has walked the route yet («A new player walks the
   route without hints» in the exit criteria).
 - The flight is assisted, not free; the city is a flat patch on the planet's
   tangent plane; gravity points down everywhere (ADR 0031).
-- Hangar T-3 is still a separate page.
+- Hangar Т-3 stands in the world of the day with «Стриж» and its bench
+  (#30, #31), but the loop still repairs the old ship in booth Б-12.
 
-**What Claude proposes next.** Step А9 after Alex's answer; a first-time
-player session on the published page; then stage Б on Alex's word.
+**After the first showing** (the vision session's assignment, PRs #29–#38):
+the ship «Стриж» of the Cutter class, Hangar Т-3 in the world, the
+interface on devices with a star map and MFDs, Т-3 in the tone of the
+tactile slice, the city in tiers with a giant overhead, sound in layers,
+the reference library, debugging in the game and a bug report on F8.
+
+**Closed.** Alex closed stage А on 2026-12-15: «Да, давай закрываем этап и
+потом продолжим». Open at the close: no first-time player has walked the
+route yet. Next, in this order: the loop moves onto «Стриж» and the bench of
+Т-3 (one core for money and mass, departure through the hall's gate); a
+debug screen on a key that conflicts with neither Chrome nor automation,
+which removes blockers and jumps to any step; an interaction mode on F, as
+in Star Citizen. Stage Б starts on Alex's word.
 
 **How Alex checks it** (Russian, for Alex):
 
@@ -133,13 +149,16 @@ built by the same module rules.
 
 ### Exit criteria, for each stage
 
-- [ ] The rules BODY-1, BODY-2, WORLD-1, WORLD-2, WORLD-4 run as automatic
+Stage А, at its close on 2026-12-15:
+
+- [x] The rules BODY-1, BODY-2, WORLD-1, WORLD-2, WORLD-4 run as automatic
       checks on the route, with negative tests from the bad examples.
-- [ ] A frame budget holds on Alex's computer and on a phone (numbers to set).
+- [x] A frame budget holds: Alex confirmed the numbers; the route fails
+      over the counts. Not yet measured on his computer and on a phone.
 - [ ] A new player walks the route without hints.
-- [ ] Mass is conserved through loot and cargo (a core property test).
-- [ ] A recorded decision afterwards: what the stage proved and what comes
-      next.
+- [x] Mass is conserved through loot and cargo (a core property test).
+- [x] A recorded decision afterwards: what the stage proved and what comes
+      next («Stage А: the result» above).
 
 ## Sources
 

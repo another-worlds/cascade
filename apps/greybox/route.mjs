@@ -9,10 +9,17 @@
 // Run: CASCADE_PKG=<core> ROUTE=1 node measure.mjs day1.html node_modules/three/build/three.module.js
 
 const DT = 1 / 60;
-// The frame budget proposed by Claude, measured by measure.mjs without a GPU at a 1080p image
-// (ADR 0014): CPU time of the page's frame, draw calls (shadows apart) and triangles. Until Alex
-// confirms the numbers on his computer and phone, the route only reports where it goes over.
+// The frame budget, confirmed by Alex on 2026-12-15, measured by measure.mjs without a GPU at a
+// 1080p image (ADR 0014): CPU time of the page's frame, draw calls (shadows apart) and triangles.
+// The route fails over the counts; the CPU time depends on the machine that runs it, so it reports.
 export const BUDGET = {cpuMsPerFrame: 8, draws: 600, shadowDraws: 800, tris: 1.5e6};
+const STRICT = ['draws', 'shadowDraws', 'tris'];
+// What goes over the budget at each checkpoint: all of it for the report, the counts to fail on.
+export function overBudget(checkpoints) {
+  const over = Object.entries(checkpoints).flatMap(([name, c]) =>
+    Object.entries(BUDGET).filter(([k, most]) => c[k] > most).map(([k, most]) => ({k, text: `${name}: ${k} ${c[k]} > ${most}`})));
+  return {all: over.map(o => o.text), strict: over.filter(o => STRICT.includes(o.k)).map(o => o.text)};
+}
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const fmt = p => p.map(n => n.toFixed(2)).join(', ');
 
@@ -44,6 +51,10 @@ export function selfTest() {
     try { audit({...good, ...change}); } catch (e) { refused = e.message; }
     if (!refused || !refused.startsWith(rule + ':')) throw new Error(`The check of ${rule} let a bad frame through: ${JSON.stringify(change)}`);
   }
+  // the budget: a checkpoint with too many draw calls fails; a slow CPU alone only reports
+  if (overBudget({good: {draws: 300, shadowDraws: 400, tris: 4e5, cpuMsPerFrame: 5}}).all.length) throw new Error('The budget refused a good checkpoint');
+  if (!overBudget({bad: {draws: 900}}).strict.length) throw new Error('The budget let 900 draw calls through');
+  if (overBudget({slow: {cpuMsPerFrame: 40}}).strict.length) throw new Error('The budget failed on the CPU time of the machine');
 }
 
 // mechanic: hire the mechanic of Б-16 at the terminal instead of repairing by hand.
@@ -293,8 +304,9 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   if (totals().join() !== start.join()) fail(`Money or mass changed: ${start} at the start, ${totals()} at the end`);
   if (!G.day.v.ready || G.day.v.seated) fail('The core does not see a working ship and the pilot on foot');
   if (Math.hypot(G.ship.g.position.x - 19.6, G.ship.g.position.z + 19.9) > 0.01) fail('The ship is not back on the floor of Б-12');
-  report.budget = {proposed: BUDGET, over: Object.entries(report.checkpoints).flatMap(([name, c]) =>
-    Object.entries(BUDGET).filter(([k, most]) => c[k] > most).map(([k, most]) => `${name}: ${k} ${c[k]} > ${most}`))};
+  const over = overBudget(report.checkpoints);
+  report.budget = {confirmed: BUDGET, over: over.all};
+  if (over.strict.length) fail('Frame budget: ' + over.strict.join('; '));
   report.steps = step;
   report.wallet = S.wallet;
   report.core = {money: G.day.v.money, journal: JSON.parse(G.day.world.journal()).length};
