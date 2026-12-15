@@ -41,3 +41,4 @@ stay as a record.
 | [0030](0030-the-day-lives-in-the-core.md) | The world of the day lives in the core: things, money, the body | accepted, 2026-12-15 |
 | [0031](0031-the-flight-to-the-station.md) | The flight to station ST-400 in the one world | accepted, 2026-12-15 |
 | [0032](0032-the-players-ship.md) | The player's ship: «Стриж» СТ-20, of the Drake Cutter's class | accepted, 2026-12-15 |
+| [0033](0033-hangar-t3-in-the-world.md) | Hangar T-3 in the world of «Первый день» | accepted, 2026-12-15 |

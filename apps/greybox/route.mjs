@@ -60,7 +60,7 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
     const before = G.head().toArray(), limit = G.limit();
     G.simulate(DT);
     step++;
-    audit({eye: G.camera.position.toArray(), head: G.head().toArray(), before, limit,
+    audit({eye: (G.eyes ? G.eyes() : G.camera.position).toArray(), head: G.head().toArray(), before, limit,
       page: view.location.href, startPage, shield: G.shield()}, step);
   }
   function until(done, seconds, what) {
@@ -68,15 +68,17 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
     if (!done()) fail(`Not reached in ${seconds} s: ${typeof what === 'function' ? what() : what}`);
   }
   const wait = seconds => { for (let i = 0; i < seconds / DT; i++) tick(); };
+  // W held for whoever walks the body: this page, or Hangar T-3 inside its walls
+  const hold = (code, down) => G.hold ? G.hold(code, down) : down ? G.keys.add(code) : G.keys.delete(code);
   function walk(x, z, margin = 0.15) {
-    G.keys.add('KeyW');
     try {
       until(() => {
         if (Math.hypot(x - P.pos.x, z - P.pos.z) < margin) return true;
         G.face(x, P.pos.y + 1.65, z);
+        hold('KeyW', true);
         return false;
       }, 40, `walking to ${x}, ${z}`);
-    } finally { G.keys.clear(); }
+    } finally { hold('KeyW', false); G.keys.clear(); }
     wait(0.25);
   }
   // The thing with this name nearest to a point, where it is now.
@@ -221,6 +223,33 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   press('Терминал бокса', [28.98, -58.73, -26]);
   until(() => S.plat === 'down', 20, 'the booth floor down in the hangar');
   here('hangar');
+  // ---------- a walk into Hangar T-3: through the west door of hangar 12 and a corridor, in the same world ----------
+  if (G.T3_AT) {
+    const T = G.T3_AT, door = -25.7;
+    walk(12.2, -24.2);
+    walk(12.2, -21.6);                                         // past the bench of Б-12, down here with the floor
+    walk(9.0, -21.6);
+    walk(-22.0, door);                                         // across hangar 12 to its west door
+    walk(-40.0, door);                                         // the corridor
+    walk(T[0] + 26, door);                                     // through the east door of the hall
+    if (!G.inHall) fail('The body did not pass into Hangar T-3');
+    walk(T[0] + 10, T[2] + 12);
+    walk(T[0] - 8, T[2] + 14);                                 // round the nose of «Стриж»
+    walk(T[0] - 24, T[2] + 4);                                 // along the west wall, past the rack and the board
+    walk(T[0] - 24, T[2] - 10.6);                              // the work order on its stand
+    G.face(T[0] - 23.9, T[1] + 1.3, T[2] - 12);
+    here('hangar-t3');
+    walk(T[0] - 24, T[2] + 4);
+    walk(T[0] - 8, T[2] + 14);
+    walk(T[0] + 10, T[2] + 12);
+    walk(T[0] + 26, door);
+    walk(-40.0, door);
+    if (G.inHall) fail('The body did not come back out of Hangar T-3');
+    walk(-22.0, door);
+    walk(9.0, -21.6);
+    walk(12.2, -21.6);
+    walk(12.2, -24.2);
+  }
   // ---------- the first flight ----------
   walk(12.2, -24.2);                                           // to the foot of the ramp, past the bench
   walk(12.2, -21.6);
