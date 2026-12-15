@@ -80,7 +80,7 @@ export function createMap({THREE, renderer, scene, layers = [0], ground = 0, pla
       float hf = vHy / uStep, hd = abs(fract(hf) - 0.5), hw2 = max(fwidth(hf), 1e-4);
       float hl = smoothstep(0.5 - 1.2 * hw2, 0.5 - 0.2 * hw2, hd) * (1.0 - abs(vHup));
       hc += hl * vec3(0.22, 0.5, 0.55);
-      vec4 diffuseColor = vec4(hc, 1.0);`);
+      vec4 diffuseColor = vec4(hc, 1.0);`).replace('#include <color_fragment>', '');   // no instance colours: one hologram
   };
   renderer.localClippingEnabled = true;
 
@@ -147,14 +147,14 @@ export function createMap({THREE, renderer, scene, layers = [0], ground = 0, pla
   // ---------- the camera: over the body at near scales, over the orbit and then the star far out ----------
   function placeCamera() {
     const z = st.z, W = Math.pow(10, z);
-    const kOrbit = smooth(4.4, 6.0, z), kStar = smooth(8.0, 11.0, z);
+    const kOrbit = smooth(4.6, 6.0, z), kStar = smooth(8.0, 11.0, z);
     const orbitAt = v.set(station.x / 2, (ground + station.y) / 2, station.z / 2).clone();
     tgt.copy(st.focus);
     // a little ahead of the body, so more of what is before it shows
     tgt.x += -Math.sin(st.heading) * W * 0.12 * (1 - kOrbit); tgt.z += -Math.cos(st.heading) * W * 0.12 * (1 - kOrbit);
     tgt.lerp(orbitAt, kOrbit).lerp(star, kStar);
     st.yaw = angMix(st.heading, 0.9 + st.t * 0.01, smooth(3.9, 5.0, z));
-    const pitch = (mix(mix(50, 16, smooth(4.4, 5.8, z)), 58, smooth(7.5, 9.5, z))) * Math.PI / 180;
+    const pitch = (mix(mix(50, 16, smooth(4.6, 5.8, z)), 58, smooth(7.5, 9.5, z))) * Math.PI / 180;
     const hfov = 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect);
     const d = (W / 2) / Math.tan(hfov / 2);
     cam.position.set(tgt.x + Math.sin(st.yaw) * Math.cos(pitch) * d, tgt.y + Math.sin(pitch) * d, tgt.z + Math.cos(st.yaw) * Math.cos(pitch) * d);
@@ -204,7 +204,7 @@ export function createMap({THREE, renderer, scene, layers = [0], ground = 0, pla
     const z = st.z;
     st.painted = (st.painted || 0) + 1;
     over.paint((g, W, H) => {
-      const kFar = smooth(4.3, 5.0, z), kSys = smooth(7.6, 8.6, z), kNear = 1 - smooth(4.2, 4.8, z);
+      const kFar = smooth(4.6, 5.2, z), kSys = smooth(7.6, 8.6, z), kNear = 1 - smooth(4.6, 5.0, z);
       const camPos = cam.position;
       // labels never cover one another; the body's own mark comes first
       const me = z < 7.6 ? project(st.focus) : null;
@@ -242,7 +242,7 @@ export function createMap({THREE, renderer, scene, layers = [0], ground = 0, pla
         if (sp) { const gr = g.createRadialGradient(sp[0], sp[1], 0, sp[0], sp[1], 40); gr.addColorStop(0, 'rgba(255,236,190,1)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = gr; g.fillRect(sp[0] - 40, sp[1] - 40, 80, 80); }
         for (const b of BODIES) { ring(g, star, eU, eW, b.r, 128); g.strokeStyle = b.ours ? 'rgba(143,211,224,0.6)' : 'rgba(143,211,224,0.28)'; g.lineWidth = b.ours ? 2 : 1.2; g.stroke(); }
         g.setLineDash([2, 7]); ring(g, star, eU, eW, BELT, 160); g.strokeStyle = 'rgba(215,230,234,0.35)'; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
-        for (const b of [...BODIES].sort((a, c) => c.ours - a.ours)) mark(g, ecl(b.r, b.a), b.name, b.sub || '', b.ours ? INK.calm : INK.text, b.size, taken);
+        for (const b of [...BODIES].sort((a, c) => (c.ours ? 1 : 0) - (a.ours ? 1 : 0))) mark(g, ecl(b.r, b.a), b.name, b.sub || '', b.ours ? INK.calm : INK.text, b.size, taken);
         mark(g, star, 'Звезда', 'жёлтый карлик', INK.text, 0, taken);
         const gp = ecl(GATE.r, GATE.a), gq = project(gp);
         if (gq) { g.strokeStyle = INK.attention; g.lineWidth = 2.5; g.beginPath(); g.ellipse(gq[0], gq[1], 9, 13, 0, 0, Math.PI * 2); g.stroke(); }
@@ -308,9 +308,9 @@ export function createMap({THREE, renderer, scene, layers = [0], ground = 0, pla
     const hit = b => taken && taken.some(t => t[0] < b[2] && b[0] < t[2] && t[1] < b[3] && b[1] < t[3]);
     let side = 1, box = [q[0] + 10, q[1] - 48, q[0] + 10 + w, q[1] + 2];
     if (hit(box) || box[2] > over.W - 140) { side = -1; box = [q[0] - 10 - w, q[1] - 48, q[0] - 10, q[1] + 2]; }
+    if (r) { g.beginPath(); g.arc(q[0], q[1], r, 0, Math.PI * 2); g.fillStyle = color; g.fill(); }   // the dot always shows
     if (hit(box) || box[0] < 4) return;
     if (taken) taken.push(box);
-    if (r) { g.beginPath(); g.arc(q[0], q[1], r, 0, Math.PI * 2); g.fillStyle = color; g.fill(); }
     g.strokeStyle = 'rgba(143,211,224,0.5)'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(q[0] + 3 * side, q[1] - 3); g.lineTo(q[0] + 12 * side, q[1] - 14); g.stroke();
     // a dark plate under the words, so they read over the hologram
@@ -367,7 +367,7 @@ export function createMap({THREE, renderer, scene, layers = [0], ground = 0, pla
       dir.copy(look); if (Math.hypot(dir.x, dir.z) > 0.05) st.heading = angMix(st.heading, Math.atan2(-dir.x, -dir.z), Math.min(1, dt * 6));
       placeCamera();
       const moving = Math.abs(st.z - z0) > 1e-4;
-      const kRt = 1 - smooth(4.5, 5.2, st.z);
+      const kRt = 1 - smooth(4.7, 5.3, st.z);
       holoView.visible = kRt > 0.01;
       holoView.material.opacity = kRt * (0.9 + 0.05 * Math.sin(st.t * 31));
       // up close the hologram is redrawn 15 times a second at 60 fps, the city 7.5 times, and every other frame while the scale moves
