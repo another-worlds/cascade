@@ -74,7 +74,7 @@ when every check is green. Each technical decision gets an ADR.
 | А4 | ADR and core: where the state lives. One aggregate for the greybox world: clock, body pose checked against jumps, one wallet, things with mass in places, the service hall inside it; atomic apply and a journal; a property test that money and mass are conserved | BODY-2, WORLD-2, ADR 0003, 0004 | done (this PR, ADR 0030) |
 | А5 | Booth Б-12 on the core: the field swap by default, the bench layer on demand; the mechanic takes a module from stock and is paid from the wallet | BODY-2, decision 5 | done for the small ship S-12 (ADR 0030); the ship question stays open |
 | А6 | A market and delivery to the ship by hands, cart or lift | BODY-2, WORLD-2 | done: the parts shop on the repair floor, a crate for ST-400 bought (not taken) and carried by hand into the cargo bay (ADR 0030); a cart or lift comes with heavier cargo |
-| А7 | Flight: a spherical planet, orbit, the station built while the ship travels, the camera always in the head | BODY-1, WORLD-1, WORLD-2, WORLD-4 | no |
+| А7 | Flight: a spherical planet, orbit, the station built while the ship travels, the camera always in the head | BODY-1, WORLD-1, WORLD-2, WORLD-4 | done: legs to the pad on top of ST-400, 405 km up, streamed at 80 km, a hold if late (ADR 0031); the city stays a flat patch on the sphere |
 | А8 | The station hub on foot; deliver, return, land | WORLD-4 | no |
 | А9 | Interface on devices in the world or on the body; the HTML layer counter starts failing | BODY-3 | the carrier (question 2) |
 | А10 | Frame budget measured on the route; publish; a short instruction for Alex; the decision record of the stage | — | budget numbers (question 3) |
