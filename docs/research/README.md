@@ -13,3 +13,4 @@ not updated after it is written; new research gets a new file.
 | [2026-12-14-depth-in-layers.md](2026-12-14-depth-in-layers.md) | How games reveal depth gradually; where the simple layer must end (rules DEPTH) | «Cascade: глубина слоями» |
 | [2026-12-14-docs-architecture.md](2026-12-14-docs-architecture.md) | How agents read docs; the map and sections checked against practice (ADR 0019) | «Cascade: архитектура документов» |
 | [2026-12-14-hangar-ship.md](2026-12-14-hangar-ship.md) | What the best games do for part disassembly, hangars and walkable ships; scale numbers and traps (ADR 0027) | full Russian text in the file |
+| [2026-12-15-agent-economy.md](2026-12-15-agent-economy.md) | How games and agent-based transport models build an economy of carriers with goals and routes, and how events on a route move prices (vision item 10) | full Russian text in the file |
