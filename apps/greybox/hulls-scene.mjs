@@ -453,7 +453,8 @@ export function buildHullShop({THREE, scene, solids, blockers, S, text, INK, dis
         // the crane operator: at the post of the hall crane, or in the cab of the gantry while a train is unloaded; he goes up and down out of sight
         const duty = cabDuty(hours);
         if (f.mode === 'cab') { if (!duty) { f.mode = 'transit'; f.to = 'hall'; f.until = t + 0.04; } }
-        else if (f.mode === 'transit') { if (snap || t >= f.until) { f.mode = f.to === 'cab' && duty ? 'cab' : 'hall'; f.node = 0; f.next = null; g.position.set(DOORP.x, 0, DOORP.z); } }
+        // (back from the gantry in the middle of the shift he comes in alone: he does not wait the turn of the morning at the door)
+        else if (f.mode === 'transit') { if (snap || t >= f.until) { f.mode = f.to === 'cab' && duty ? 'cab' : 'hall'; f.node = 0; f.next = null; f.turn = i * TURN_S; g.position.set(DOORP.x, 0, DOORP.z); } }
         else if (duty) { goal = 0; if (f.node === 0 && f.next == null) { f.mode = 'transit'; f.to = 'cab'; f.until = t + 0.04; } }
       }
       if (f.mode === 'cab') {

@@ -88,7 +88,8 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   const OUT = {
     ground: lam(0x7d7568), road: lam(0x464b52), plaza: lam(0x6f747a), wall: lam(0x7f8b97), wallDark: lam(0x525d68),
     tower: lam(0x8f9ba8), home: lam(0x9a9fa6), steel: lam(0x56616c), block: lam(0xa4a9ae), fence: lam(0x666b72),
-    tram: lam(0xc9ced2), accent: lam(0xe0783a),
+    tram: lam(0xc9ced2), accent: lam(0xe0783a), pane: lam(0x3a434d),
+    land: lam(0x7a8060), leaf: lam(0x6f8f4e), pine: lam(0x45654a), bark: lam(0x5e5044), lawn: lam(0x74845a), meadow: lam(0x7f8a5c),
   };
   Object.values(OUT).forEach(sunlit);
   const IN = {
@@ -166,11 +167,11 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     works: {x1: -96, x2: 66, z1: -44, z2: 12.3, h: 30},
     pool: {x1: -72, x2: -22, z1: 46, z2: 72, h: 18},
     hall: {x1: -58, x2: -22, z1: 86, z2: 122, h: 150},
-    homeW1: {x1: -92, x2: -22, z1: 140, z2: 176, h: 120},
-    homeW2: {x1: -92, x2: -22, z1: 194, z2: 230, h: 96},
+    homeW1: {x1: -42, x2: -30, z1: 137, z2: 179, h: 13.4},   // (the three housing blocks were slabs of 96-120 m until 17.12.2026: see «housing»)
+    homeW2: {x1: -42, x2: -30, z1: 191, z2: 233, h: 13.4},
     clinic: {x1: 22, x2: 54, z1: 46, z2: 66, h: 12},
     dock: {x1: 22, x2: 172, z1: 80, z2: 190, h: 48},
-    homeE: {x1: 22, x2: 92, z1: 206, z2: 242, h: 104},
+    homeE: {x1: 26, x2: 38, z1: 206, z2: 242, h: 13.4},
   };
   const EDGE = {x1: -100, x2: 180, z2: 250};
   const CITY = {z: 16000};
@@ -191,7 +192,7 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     return m;
   }
   sheet(-1000, -750, 1000, 2000, -0.06, OUT.ground, 8, 11);
-  sheet(-12000, -12000, 12000, 14000, -0.36, OUT.ground, 12, 13);
+  sheet(-12000, -12000, 12000, 14000, -0.36, OUT.land, 12, 13);   // (soil until 17.12.2026; now the land round the meadows)
   sheet(-14, 40, 14, 2000, -0.02, OUT.road, 1, 8);
   sheet(-14, 2000, 14, CITY.z - 5400, 0, OUT.road, 1, 9);
   deco(B.works.x1, -0.06, 12.3, B.works.x2, -0.02, 40, OUT.plaza);
@@ -269,9 +270,17 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   DOOR.clinic = node('clinic', B.clinic, 'МЕДПУНКТ', 'w', INK.ok);
   deco(B.clinic.x1 - 0.2, 8.2, 49, B.clinic.x1 - 0.05, 11.2, 50, NIGHT.cool); deco(B.clinic.x1 - 0.2, 9.2, 48, B.clinic.x1 - 0.05, 10.2, 51, NIGHT.cool);
 
-  // ---------- housing: three slabs the shifts walk home to ----------
-  const windows = [], wcol = [];
+  // ---------- housing: low blocks the shifts walk home to ----------
+  // Миша, 17.12.2026: «сделай поменьше жилые блоки. То есть у нас где-то ориентировочно 50-100 человек будет в городе…
+  // небольшой производственный населённый пункт. Ну, может быть, побольше, там 200-300, типа, с семьями». Until then the
+  // three blocks were slabs of 96-120 m, homes for thousands. Now each is a block of four storeys of 3 m on a plinth,
+  // 12 m deep, with an entrance (подъезд) every 14 m on the side of the avenue and three flats a landing: blocks 1 and 2
+  // have three entrances (36 flats each), block 3 two (24), and block 4, the house of the three posts (`homes-scene.mjs`),
+  // 16: some 110 flats, 250-300 people with the families. Greybox: no inside, the flats are not counted by the model.
+  const STOREY = 3, FLOORS = 4, PLINTH = 0.9, ENTRY = 14;
+  const windows = [], wcol = [], panes = [], ways = [];
   const WARM = new THREE.Color(0xffc27a), COOL = new THREE.Color(0xbfe3f2);
+  // the windows of a tall wall: lit slots only (the town hall, the old housing; `homes-scene.mjs` has its own)
   function litFace(b, face, y0 = 6) {
     const along = face === 'e' || face === 'w' ? [b.z1, b.z2] : [b.x1, b.x2];
     for (let a = along[0] + 2; a < along[1] - 3; a += 4.4) for (let y = y0; y < b.h - 3; y += 3.6) {
@@ -284,17 +293,42 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
       wcol.push(c);
     }
   }
+  // the windows of a low block: a pane of 1.5 m in every bay of 3.5 m on every storey (dark by day), a lit one on about
+  // two in five by night; none over an entrance, where the stairs are
+  function houseFace(b, face, doors = []) {
+    const ew = face === 'e' || face === 'w', a0 = ew ? b.z1 : b.x1, a1 = ew ? b.z2 : b.x2;
+    const n = Math.floor((a1 - a0 - 1.5) / 3.5), pad = (a1 - a0 - n * 3.5) / 2;
+    const at = (a, y, d) => face === 'e' ? [b.x2 + d, y, a, b.x2 + d + 0.06, y + 1.5, a + 1.5] : face === 'w' ? [b.x1 - d - 0.06, y, a, b.x1 - d, y + 1.5, a + 1.5]
+      : face === 'n' ? [a, y, b.z1 - d - 0.06, a + 1.5, y + 1.5, b.z1 - d] : [a, y, b.z2 + d, a + 1.5, y + 1.5, b.z2 + d + 0.06];
+    for (let i = 0; i < n; i++) {
+      const a = a0 + pad + i * 3.5 + 1;
+      if (doors.some(d => Math.abs(a + 0.75 - d) < 1.9)) continue;
+      for (let k = 0; k < FLOORS; k++) {
+        const y = PLINTH + 0.8 + k * STOREY;
+        panes.push(at(a, y, 0));
+        if (rnd() < 0.42) { windows.push(at(a, y, 0.06)); wcol.push(rnd() < 0.78 ? WARM : COOL); }
+      }
+    }
+  }
   function home(k, b, n, face) {
     ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.home);
-    deco(b.x1 + 6, b.h, b.z1 + 6, b.x2 - 6, b.h + 5, b.z2 - 6, OUT.wallDark);
-    const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, zc = (b.z1 + b.z2) / 2, sx = face === 'e' ? 1 : -1;
-    deco(x - 0.1, 0, zc - 3, x + 0.1, 3.6, zc + 3, OUT.wallDark);
-    deco(x - 0.1 + sx * 0.3, 3.7, zc - 3.4, x + 0.1 + sx * 0.3, 3.9, zc + 3.4, NIGHT.lamp);
-    sign(`ЖИЛОЙ БЛОК ${n}`, 13, 2, x, 6.4, zc, face, INK.dim);
-    litFace(b, face, 10); litFace(b, 'n'); litFace(b, 's');
-    DOOR[k] = {x: x + sx * 1.2, z: zc};
+    deco(b.x1 - 0.12, 0, b.z1 - 0.12, b.x2 + 0.12, PLINTH, b.z2 + 0.12, OUT.wallDark);                 // the plinth
+    deco(b.x1 - 0.2, b.h, b.z1 - 0.2, b.x2 + 0.2, b.h + 0.5, b.z2 + 0.2, OUT.wallDark);               // the edge of the flat roof
+    const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, sx = face === 'e' ? 1 : -1, len = b.z2 - b.z1;
+    const m = Math.max(1, Math.round(len / ENTRY)), doors = Array.from({length: m}, (_, i) => b.z1 + len * (i + 0.5) / m);
+    for (const zc of doors) {
+      ways.push({x1: Math.min(x, sx * -18), x2: Math.max(x, sx * -18), z1: zc - 2.6, z2: zc + 2.6});
+      deco(x - 0.1, 0, zc - 0.8, x + 0.1, 2.3, zc + 0.8, OUT.wallDark);                                  // the door
+      deco(Math.min(x, x + sx * 1.6), 2.6, zc - 1.4, Math.max(x, x + sx * 1.6), 2.8, zc + 1.4, OUT.steel); // the canopy over it
+      deco(Math.min(x, x + sx * 1.2), 2.45, zc - 0.3, Math.max(x, x + sx * 1.2), 2.6, zc + 0.3, NIGHT.lamp);
+    }
+    const zm = doors[(m - 1) >> 1];
+    sign(`ЖИЛОЙ БЛОК ${n}`, 6, 0.9, x + sx * 0.02, 4.1, zm, face, INK.dim);
+    houseFace(b, face, doors); houseFace(b, face === 'e' ? 'w' : 'e'); houseFace(b, 'n'); houseFace(b, 's');
+    DOOR[k] = {x: x + sx * 1.2, z: zm};
   }
   home('homeW1', B.homeW1, 1, 'e'); home('homeW2', B.homeW2, 2, 'e'); home('homeE', B.homeE, 3, 'w');
+  many(panes, OUT.pane);
 
   // ---------- the town hall: a tower, the mayor's office on top, a glass lift on the avenue side ----------
   const HT = B.hall.h, OFF = {x: -40, y: HT, z: 104, top: HT + 6};
@@ -646,6 +680,92 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     });
   }
 
+  // ---------- green: trees in the yards, lawns, and a forest with meadows round the settlement ----------
+  // Миша, 17.12.2026: «добавь какой-то растительности, какого-то, в принципе, окружения вокруг самого города». Greybox trees:
+  // a trunk and a crown, a round one (a birch, a lime) or a cone (a spruce), a few hundred in the yards and some thousands in
+  // the forest beyond the fence, all in a handful of instanced draws. In the yards a trunk is a body that stops the body;
+  // the forest is where the body does not go. The trees keep off the roads, the path to block 4, the ways from the
+  // entrances to the avenue, the land of the town (`town-kit.mjs`: x 70..190, z −44..74), the rail and the road to the city.
+  const GREEN = {};
+  {
+    let gs = 20261217; const g = () => { gs = (gs * 16807) % 2147483647; return gs / 2147483647; };
+    const keep = [
+      {x1: -18, x2: 18, z1: -60, z2: 3000},          // the avenue, its lamps and the road on to the city
+      {x1: -100, x2: 70, z1: -60, z2: 42},           // the works and the plaza
+      {x1: 68, x2: 196, z1: -60, z2: 78},            // the land of the town (the school, the market, the shuttle and hull shops)
+      {x1: 98, x2: 182, z1: 196, z2: 252},           // the plot of block 4
+      {x1: 14, x2: 130, z1: 195, z2: 207},           // the path to it
+      {x1: 174, x2: 200, z1: -700, z2: 1700},        // the rail of the hull shop
+      {x1: -26, x2: 26, z1: 240, z2: 3000},          // the road and the tram to the city
+      ...Object.values(B).map(b => ({x1: b.x1 - 3, x2: b.x2 + 3, z1: b.z1 - 3, z2: b.z2 + 3})),
+      ...ways,
+    ];
+    const free = (x, z, r) => !keep.some(k => x > k.x1 - r && x < k.x2 + r && z > k.z1 - r && z < k.z2 + r);
+    const L = {near: {round: [], cone: [], trunk: [], c: [], cc: []}, far: {round: [], cone: [], trunk: [], c: [], cc: []}};
+    const yard = [];
+    function tree(x, z, conifer, where, solid) {
+      const l = L[where], tint = new THREE.Color().setRGB(0.84 + 0.3 * g(), 0.86 + 0.26 * g(), 0.8 + 0.28 * g()), ry = g() * Math.PI;
+      if (conifer) {
+        const h = 6 + 7 * g(), r = 1.5 + 1.2 * g();
+        l.trunk.push([x, 0.6, z, 0.36, 1.2, 0.36, ry]); l.cone.push([x, 0.9 + h / 2, z, r, h, r, ry]); l.cc.push(tint);
+      } else {
+        const th = 2.4 + 1.6 * g(), r = 1.8 + 1.6 * g();
+        l.trunk.push([x, th / 2, z, 0.3, th, 0.3, ry]); l.round.push([x, th + r * 0.7, z, r, r * 1.25, r, ry]); l.c.push(tint);
+      }
+      if (solid) solids.push({x1: x - 0.25, x2: x + 0.25, y1: 0, y2: 3, z1: z - 0.25, z2: z + 0.25});
+      if (where === 'near') yard.push({x, z, conifer});
+    }
+    // the yards: lawns, and trees at least 6 m apart
+    const YARDS = [{x1: -98, x2: -19, z1: 126, z2: 247}, {x1: 19, x2: 97, z1: 208, z2: 247}, {x1: -98, x2: -62, z1: 44, z2: 124}];
+    many(YARDS.map(y => [y.x1, -0.06, y.z1, y.x2, -0.03, y.z2]), OUT.lawn);
+    for (const y of YARDS) {
+      const want = Math.round((y.x2 - y.x1) * (y.z2 - y.z1) / 95);
+      for (let k = 0, n = 0; k < want * 30 && n < want; k++) {
+        const x = y.x1 + 2 + g() * (y.x2 - y.x1 - 4), z = y.z1 + 2 + g() * (y.z2 - y.z1 - 4);
+        if (!free(x, z, 3) || yard.some(t => Math.hypot(t.x - x, t.z - z) < 6)) continue;
+        tree(x, z, g() < 0.25, 'near', true); n++;
+      }
+    }
+    // beyond the fence: meadows, a belt of trees along it, and groves further out, thinner with the distance
+    const OUTS = [{x1: -1000, x2: -106, z1: -750, z2: 2000}, {x1: 202, x2: 1000, z1: -750, z2: 2000}, {x1: -106, x2: 172, z1: -750, z2: -62},
+      {x1: -106, x2: -28, z1: 262, z2: 2000}, {x1: 28, x2: 172, z1: 262, z2: 2000}];
+    for (const o of OUTS) sheet(o.x1, o.z1, o.x2, o.z2, -0.03, OUT.meadow, Math.max(1, Math.round((o.x2 - o.x1) / 250)), Math.max(1, Math.round((o.z2 - o.z1) / 250)));
+    const inOut = (x, z) => OUTS.some(o => x > o.x1 && x < o.x2 && z > o.z1 && z < o.z2) && free(x, z, 4);
+    const BELT = [{a: [EDGE.x1, -44], b: [EDGE.x1, EDGE.z2], n: [-1, 0]}, {a: [EDGE.x2, 78], b: [EDGE.x2, EDGE.z2], n: [1, 0]},
+      {a: [EDGE.x1, EDGE.z2], b: [EDGE.x2, EDGE.z2], n: [0, 1]}, {a: [EDGE.x1, -44], b: [66, -44], n: [0, -1]}];
+    for (const {a, b, n} of BELT) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let d = 0; d < len; d += 6) for (const off of [14, 24, 36]) {
+        if (g() < 0.25 + off / 80) continue;
+        const x = a[0] + (b[0] - a[0]) * d / len + n[0] * off + (g() - 0.5) * 5, z = a[1] + (b[1] - a[1]) * d / len + n[1] * off + (g() - 0.5) * 5;
+        if (inOut(x, z)) tree(x, z, g() < 0.55, 'far', false);
+      }
+    }
+    const area = OUTS.map(o => (o.x2 - o.x1) * (o.z2 - o.z1)), all = area.reduce((a, b) => a + b, 0);
+    for (let k = 0; k < 220; k++) {
+      let u = g() * all, i = 0; while (u > area[i]) u -= area[i++];
+      const o = OUTS[i];
+      const cx = o.x1 + g() * (o.x2 - o.x1), cz = o.z1 + g() * (o.z2 - o.z1), R = 25 + 70 * g(), n = 8 + Math.floor(26 * g()), conifer = g() < 0.6;
+      for (let j = 0; j < n; j++) {
+        const a = g() * Math.PI * 2, d = R * Math.sqrt(g()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+        if (inOut(x, z)) tree(x, z, conifer ? g() < 0.85 : g() < 0.2, 'far', false);
+      }
+    }
+    const T = new THREE.Object3D(), round = new THREE.SphereGeometry(1, 6, 4), cone = new THREE.CylinderGeometry(0, 1, 1, 6);
+    function inst(geo, mat, list, colors) {
+      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+      im.count = list.length;
+      list.forEach(([x, y, z, sx, sy, sz, ry], i) => { T.position.set(x, y, z); T.rotation.set(0, ry, 0); T.scale.set(sx, sy, sz); T.updateMatrix(); im.setMatrixAt(i, T.matrix); if (colors) im.setColorAt(i, colors[i]); });
+      im.computeBoundingSphere(); scene.add(im);
+      return im;
+    }
+    for (const w of ['near', 'far']) {
+      const l = L[w];
+      GREEN[w] = {round: inst(round, OUT.leaf, l.round, l.c), cone: inst(cone, OUT.pine, l.cone, l.cc), trunk: inst(unit, OUT.bark, l.trunk), n: l.trunk.length};
+    }
+    GREEN.yard = yard; GREEN.keep = keep; GREEN.yards = YARDS; GREEN.outs = OUTS;
+  }
+
   // The shift tram is not here any more: the line along the avenue, its stops and its cars are in
   // `transit-scene.mjs` (two tracks in the middle of the road, x 0 and 4.4). What stays is the axis of the
   // way to the city, x −7 on the west side of the avenue, where the tram to the city stands (`journey-scene.mjs`).
@@ -670,7 +790,7 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   placeLift();
   setDay(6);
   return {
-    B, DOOR, OFF, L, EDGE, CITY, CAP, toCap, CARGO, HATCH, SHIP, tick, setDay, useLift, liftLabel, setLift, paintBoards, TRAM,
+    B, DOOR, OFF, L, EDGE, CITY, CAP, toCap, CARGO, HATCH, SHIP, GREEN, tick, setDay, useLift, liftLabel, setLift, paintBoards, TRAM,
     pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.pile],
     dock: dockState, sky: now, skylines, stats: () => ({tiers: skylines[0].sk.tiers.length, windows: windows.length}),
     // the builders of this file, for the files that build on in the same world

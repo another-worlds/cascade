@@ -75,10 +75,11 @@ export const SHUTTLE_PRICE = 1200, BONUS = 1500;     // the fleet pays for a shu
 export const STAGES = [{at: 0, name: 'корпус на стапеле'}, {at: 0.08, name: 'модули левого борта'}, {at: 0.5, name: 'модули правого борта'},
   {at: 0.75, name: 'крылья'}, {at: 0.9, name: 'оперение и двигатели'}, {at: 0.96, name: 'кабина и окраска'}];
 // the hull shop: tonnes of metal in one hull, in the yard at most, on one train; the train stops at 07:00, is unloaded
-// for two hours, and takes an hour to come and an hour to go; tonnes worked into hulls in a day (16 working hours);
+// for six hours (two until 17.12.2026, when Миша found the crane «прям супер быстро»: now a tonne is a quarter of an
+// hour, 7.5 s at ×1), and takes an hour to come and an hour to go; tonnes worked into hulls in a day (16 working hours);
 // finished hulls that can wait for the slip; hours the transporter takes to the slip, and as many back
 export const HULL_METAL = 12, METAL_YARD = 48, TRAIN_CAP = 24;
-export const TRAIN_AT = 7, TRAIN_STAY_H = 2, TRAIN_RUN_H = 1;
+export const TRAIN_AT = 7, TRAIN_STAY_H = 6, TRAIN_RUN_H = 1;
 export const HULL_RATE = 18, HULL_READY_MAX = 2, HULL_TRIP_H = 1.5;
 // the stages of one hull, by the share of its metal already worked in
 export const HSTAGES = [{at: 0, name: 'раскрой листа'}, {at: 0.17, name: 'киль и полозья'}, {at: 0.33, name: 'шпангоуты'}, {at: 0.5, name: 'палуба'},

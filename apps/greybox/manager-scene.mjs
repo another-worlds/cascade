@@ -95,7 +95,10 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   let dMode = DECIDE.includes(Q.get('decide')) ? Q.get('decide') : 'stop', dStop = null, frames = 0;
   const eff = () => dStop ? 0 : speed;                                  // the speed the clock really has
   const speedText = () => dStop ? '⏸ ждёт решения' : `×${speed}`;
-  const HOUR_S = 6;                      // real seconds in a game hour at ×1
+  // real seconds in a game hour at ×1. It was 6 until Миша played the bench on 17.12.2026: «играется слишком быстро…
+  // модуль не успеваю собрать даже за смену… раза в 3-5». Now a shift of 8 hours is 4 minutes at ×1, and the old pace is ×5.
+  // People and vehicles move at their real speed whatever this is; it sets only how fast the clock of the model runs.
+  const HOUR_S = 30;
   // Bench only (?live=1): the town already at work, on the morning of its second day. The mayor before you opened the
   // shuttle works the evening before (two crews, 12 modules a day), so the whole chain shows at once: the train with
   // metal, the hull shop, the hauler with modules, the crews at the hull. The page asks for it unless the address says
