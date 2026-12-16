@@ -70,6 +70,7 @@ import { buildHomes } from './homes-scene.mjs';
 import { buildTown, LAND } from './town-scene.mjs';
 import { buildTransit } from './transit-scene.mjs';
 import { createStory, PREMISE } from './story.mjs';
+import { makeGfx, gfxKinds } from './gfx.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas, capital}) {
   const Q = new URLSearchParams(search);
@@ -1747,6 +1748,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (code === 'KeyE') use();
     if ((code === 'KeyQ' || /^Digit[1-4]$/.test(code)) && worker() && !proj.on) { const t = works.press(code); if (t) say(t); }   // the belt: Q hangs the tool, 1–4 draw one
     if (code === 'KeyV') { if (proj.on) closeProjection('Проекция свёрнута.'); else openProjection(); }
+    if (code === 'KeyG') say(setGfx(!(gfx && gfx.state.on)) ? 'Графика: фактуры, кромки и тени включены (G — выключить).' : 'Графика: серые коробки стенда (G — включить).', 6);
     if (code === 'KeyT') {
       if (dStop) { dStop = null; say(`Время стенда пущено, ×${speed}. Решение ждёт в стопке.`); }
       else { speed = T_STEPS.find(v => v > speed) || T_STEPS[0]; say(`Время стенда ×${speed} (только для проверки).`); }
@@ -1812,6 +1814,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       const map = proj.view === 'map';
       if (dirty.proj || now - tProj > (map ? 70 : 150)) { paintProjection(); dirty.proj = false; tProj = now; }
     }
+    if (gfx) gfx.update({now});
     renderer.render(scene, camera);
   }
 
@@ -1965,7 +1968,15 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   seat(); moveBody(0);
   if (Q.get('story') === '1') startStory();
   if (Q.get('place')) goPlace(Q.get('place'));
-  const api = {shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+  // «Хорошая графика» (G or ?gfx=1): the same world drawn with surfaces, edges and shadows (`gfx.mjs`). Made on demand,
+  // in the browser only: the checks in Node draw nothing.
+  let gfx = null;
+  function setGfx(on) {
+    if (!gfx) { if (!on) return false; gfx = makeGfx({THREE, renderer, scene, camera, S, kinds: gfxKinds({S, T})}); }
+    return gfx.set(on);
+  }
+  if (Q.get('gfx') === '1') setGfx(true);
+  const api = {gfx: () => gfx, setGfx, shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
     key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame, setSpeed, startStory, storyFacts, debug: debugMenu(),
     get story() { return story; }, quest,

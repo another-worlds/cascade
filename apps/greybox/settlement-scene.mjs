@@ -674,6 +674,6 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.pile],
     dock: dockState, sky: now, skylines, stats: () => ({tiers: skylines[0].sk.tiers.length, windows: windows.length}),
     // the builders of this file, for the files that build on in the same world
-    kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, holed, wallRun, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth},
+    kit: {V3, unit, lam, sunlit, sunU, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, holed, wallRun, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth},
   };
 }
