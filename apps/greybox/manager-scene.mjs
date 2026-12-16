@@ -1185,6 +1185,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       D.dock.stock ? `у ворот цеха лежит ${D.dock.stock}` : 'у ворот цеха пусто', D.dock.stock >= 6 ? INK.attention : INK.dim);
     ny = node(ny, 'Цех челноков', `бригад ${Wk.crews} · построено ${Wk.built} · ждут флот ${Wk.ready} · в работе ${Wk.inHull >= SHUTTLE_N ? 'готов, площадка занята' : pctW + ' %'}`,
       `модулей нужно ${need} в сутки · цех даёт ${D.feed} (вчера ${dd ? dd.toWorks : '—'}) · склад ${Wk.store}`, Wk.crews && D.feed < need ? INK.attention : INK.dim);
+    // (the hull shop is the fleet's: the mayor sees it and has no lever for it)
+    { const Hs = D.hulls, hold = district.hullsHold(), tr = Hs.train;
+      ny = node(ny, 'Цех корпусов · флот', `корпус № ${district.hullNo()}: ${Math.round(district.hullsPct() * 100)} % · готовых ${Hs.ready} · металл ${Hs.yard} т${tr ? tr.left ? ` · поезд, осталось ${tr.left} т` : ' · поезд разгружен' : ''}${hold ? ' · стоит: ' + hold : ''}`, ''); }
     ny = node(ny, 'Биржа труда', `свободно ${district.free()} человек`, '');
     ny = node(ny, 'Медпункт', `медиков ${D.clinic.medics} · лежат с травмой ${S.people.filter(p => p.state === 'clinic').length} · травм всего ${S.injuries}`, '');
     ny = node(ny, 'Учебный центр', `преподавателей ${D.school.teachers} · новичков в цеху ${district.newcomers()}`,
@@ -1242,7 +1245,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const pt = v => [v.x, v.z];
     worldC = {
       edge: {x1: E.x1, x2: E.x2, z1: B.works.z1, z2: E.z2},
-      blds: [...Object.entries(B).map(([id, b]) => ({id, ...b})), {id: 'home4', ...HM.BX}, {id: 'shuttle', ...LAND.hall}, {id: 'school', ...LAND.school}, {id: 'market', ...LAND.market}],
+      blds: [...Object.entries(B).map(([id, b]) => ({id, ...b})), {id: 'home4', ...HM.BX}, {id: 'shuttle', ...LAND.hall}, {id: 'school', ...LAND.school}, {id: 'market', ...LAND.market}, {id: 'hulls', ...LAND.hulls}],
+      rail: LAND.rail, metal: LAND.metal, hway: LAND.hway,   // the hull shop: the track of its trains, its yard of metal, the way of a hull to the slip
       pad: LAND.pad, slip: {x1: LAND.slip.x - 2.6, x2: LAND.slip.x + 2.6, z1: LAND.slip.z - 9, z2: LAND.slip.z + 7.5},
       shop: {x1: X1, x2: X2, z1: Z1, z2: Z2, office: {x1: OF.x1, x2: OF.x2, z1: OF.z1, z2: OF.z2}, gate: [-1.6, 1.6], cargo: [S.CARGO.x1, S.CARGO.x2], store,
         rack: {x: N.rack.x, z: N.rack.z}, benches: BENCH.map(b => ({x: b.x, z: b.z}))},

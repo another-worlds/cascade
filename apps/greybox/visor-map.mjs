@@ -37,7 +37,7 @@ const LENS_HINT = {overview: 'одно число на место: чем оно
   money: 'бюджет и грант идут вниз', people: 'смена, трамвай и корабль возят людей'};
 const LEVEL = {capital: 'СТОЛИЦА', city: 'ГОРОД', town: 'ПОСЕЛЕНИЕ', shop: 'ЦЕХ', bench: 'РАБОЧЕЕ МЕСТО'};
 const SHORT = {capital: 'Столица', city: 'Город', town: 'Поселение', shop: 'Цех'};
-const BNAME = {works: 'Сборочный завод', pool: 'Биржа труда', hall: 'Мэрия', homeW1: 'Жилой блок 1', homeW2: 'Жилой блок 2', homeE: 'Жилой блок 3', home4: 'Жилой блок 4', clinic: 'Медпункт', dock: 'Док', shuttle: 'Цех челноков', school: 'Учебный центр', market: 'Торговый ряд'};
+const BNAME = {works: 'Сборочный завод', pool: 'Биржа труда', hall: 'Мэрия', homeW1: 'Жилой блок 1', homeW2: 'Жилой блок 2', homeE: 'Жилой блок 3', home4: 'Жилой блок 4', clinic: 'Медпункт', dock: 'Док', shuttle: 'Цех челноков', school: 'Учебный центр', market: 'Торговый ряд', hulls: 'Цех корпусов'};
 const HERE = ['capital', 'capital', 'city', 'town', 'shop'];   // the place a preset looks at
 const CYAN = '#4fd6ff', AMBER = INK.attention, LINE = 'rgba(150,190,235,0.30)', PANEL = 'rgba(16,28,50,0.62)', WIN = 'rgba(11,20,36,0.94)';
 const FONT = '"IBM Plex Sans", "Segoe UI", Arial, sans-serif';
@@ -449,14 +449,24 @@ export function paintMap(g, W, H, s, tools = {}) {
     // the buildings by their footprints
     const COL = {works: [CYAN, 'rgba(79,214,255,0.14)'], hall: [AMBER, 'rgba(242,179,61,0.18)'], dock: ['rgba(79,214,255,0.7)', 'rgba(79,214,255,0.08)'], pool: ['rgba(190,215,245,0.7)', 'rgba(150,190,235,0.10)'],
       clinic: [INK.ok, 'rgba(111,224,138,0.10)'], home: ['rgba(150,175,215,0.7)', 'rgba(110,140,200,0.10)'],
-      shuttle: ['rgba(79,214,255,0.85)', 'rgba(79,214,255,0.10)'], school: ['rgba(190,215,245,0.7)', 'rgba(150,190,235,0.10)'], market: ['rgba(242,179,61,0.6)', 'rgba(242,179,61,0.07)']};
+      shuttle: ['rgba(79,214,255,0.85)', 'rgba(79,214,255,0.10)'], school: ['rgba(190,215,245,0.7)', 'rgba(150,190,235,0.10)'], market: ['rgba(242,179,61,0.6)', 'rgba(242,179,61,0.07)'],
+      hulls: ['rgba(79,214,255,0.85)', 'rgba(79,214,255,0.10)']};
+    // the hull shop: the track of its trains beyond the fence and its yard of metal by the east wall
+    if (W0.rail && span < 2500 && sA > 0.02) {
+      const x = X(W0.rail.x);
+      g.globalAlpha = sA; g.strokeStyle = 'rgba(190,215,245,0.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, Y(W0.rail.z1)); g.lineTo(x, Y(W0.rail.z2)); g.stroke();
+      if (span < 900) for (let z = Math.ceil(W0.rail.z1 / 20) * 20; z <= W0.rail.z2; z += 20) { const y = Y(z); if (y < -8 || y > H + 8) continue; g.fillStyle = 'rgba(190,215,245,0.4)'; g.fillRect(x - 4, y - 0.75, 8, 1.5); }
+      const m = wr(W0.metal.x1, W0.metal.x2, W0.metal.z1, W0.metal.z2);
+      if (seen(m)) { g.strokeStyle = 'rgba(190,215,245,0.5)'; g.lineWidth = 1.2; if (g.setLineDash) g.setLineDash([4, 4]); g.strokeRect(m.x, m.y, Math.max(m.w, 3), Math.max(m.h, 4)); if (g.setLineDash) g.setLineDash([]); }
+      g.globalAlpha = 1;
+    }
     for (const b of W0.blds) {
       const r = wr(b.x1, b.x2, b.z1, b.z2); if (!seen(r) || sA <= 0.02) continue;
       const kind = b.id.startsWith('home') ? 'home' : b.id, [line, fill] = COL[kind], w = Math.max(r.w, 4), h = Math.max(r.h, 4);
       g.globalAlpha = sA; g.fillStyle = fill; g.fillRect(r.x, r.y, w, h); g.strokeStyle = line; g.lineWidth = kind === 'works' || kind === 'hall' ? 2.4 : 1.8; g.strokeRect(r.x, r.y, w, h);
       g.globalAlpha = 1;
       // the small houses of the town get a short name while the whole settlement is on the screen, and room above and below
-      const small = b.id === 'school' || b.id === 'market', nm = small && span > 250 ? {school: 'Уч. центр', market: 'Торг. ряд'}[b.id] : BNAME[b.id];
+      const small = b.id === 'school' || b.id === 'market' || b.id === 'hulls', nm = small && span > 250 ? {school: 'Уч. центр', market: 'Торг. ряд', hulls: 'Корпуса'}[b.id] : BNAME[b.id];
       if (span <= 2500 && !(b.id === 'works' && span < 150)) label(nm, r.x + w / 2, r.y + h / 2, 18, kind === 'hall' ? AMBER : INK.text, kind === 'works' || kind === 'hall' || kind === 'dock' ? 72 : small || b.id === 'shuttle' ? 62 : 60,
         {cands: [[0, 0], ...around(w, h, small ? 16 : 4)]});
     }

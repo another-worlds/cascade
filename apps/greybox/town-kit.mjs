@@ -3,7 +3,8 @@
 // shuttle works) both draw with these, into one list of things the eyes can find (`pick`).
 import { WORK_FROM, WORK_TO } from './district-model.mjs';
 
-// the land, x east, z south: the hall and its pad, the school, the market (all inside x 70..180, z −44..74)
+// the land, x east, z south: the hall and its pad, the school, the market, the hull shop (all inside x 70..190, z −44..74;
+// east of x 180 there is only the rail of the hull shop and the gantry over it)
 export const LAND = {
   pad: {x1: 104, x2: 150, z1: 18, z2: 48}, hall: {x1: 104, x2: 150, z1: 50, z2: 74, h: 14},
   school: {x1: 72, x2: 96, z1: 52, z2: 72, h: 9}, yard: {x1: 72, x2: 96, z1: 40, z2: 52},

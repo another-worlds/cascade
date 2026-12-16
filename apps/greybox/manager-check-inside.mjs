@@ -527,9 +527,10 @@ if (want('town')) {
     D7.setTeachers(3); D7.setStalls(3); A7.shop.hire(8);
     wait(() => figs(T.school.students).length === 12 && figs(T.school.students).every(settled) && figs(T.market.guests).every(settled), 9000);
     const box3 = o => new REAL.Box3().setFromObject(o);
-    const sensible = T.pick.filter(o => o.visible && !['pallet', 'hauler', 'store'].includes(o.userData.what));
-    const out = sensible.filter(o => { const b = box3(o); return b.min.x < 69.5 || b.max.x > 180.5 || b.min.z < -44 || b.max.z > 74; });
-    check(sensible.length > 60 && out.length === 0, 'town: with everybody in, everything the eyes can find is inside x 69.5..180.5, z −44..74', `${sensible.length} things; outside: ${out.map(o => o.userData.what).join(',')}`);
+    // (since the hull shop the land reaches the rail of its trains and the gantry over it, x 190; the train itself runs through and is not counted)
+    const sensible = T.pick.filter(o => o.visible && !['pallet', 'hauler', 'store', 'hs_train'].includes(o.userData.what));
+    const out = sensible.filter(o => { const b = box3(o); return b.min.x < 69.5 || b.max.x > 190 || b.min.z < -44 || b.max.z > 74; });
+    check(sensible.length > 60 && out.length === 0, 'town: with everybody in, everything the eyes can find is inside x 69.5..190, z −44..74 (the east edge is the rail of the hull shop)', `${sensible.length} things; outside: ${out.map(o => o.userData.what).join(',')}`);
     check(/лотков 3/.test(names(T.panels.market)) && /преподавателей 3/.test(names(T.panels.school)), 'town: the boards outside still follow the model', names(T.panels.market).slice(0, 100));
   }
 }
@@ -657,7 +658,8 @@ if (want('shuttle')) {
       const w = SW.pad().work, pct = A.district.worksPct(), st = A.district.worksStage(), full = W.inHull >= SHUTTLE_N;
       if (w.state === 'work') {
         if (shown(w.mods) !== W.inHull) bad = bad || `bays ${shown(w.mods)} for ${W.inHull}`;
-        if (!w.parts.every(p => p.m.visible === (pct + 1e-9 >= p.at))) bad = bad || `parts at ${pct}`;
+        if (!w.parts.every(p => p.m.visible === (pct + 1e-9 >= p.at && !(pct < 0.999 && SW.partHeld(p.at))))) bad = bad || `parts at ${pct}`;   // (what the crane brings is on the hull once the crane has let it down)
+        for (const k of SW.kit) if (SW.partHeld(STAGES[k.st].at) && !(k.g.visible || SW.craneState().pending || (SW.craneState().carrying && SW.craneState().st === k.st))) bad = bad || `stage ${k.st} held back with no carry`;
         if (!SW.kit.every(k => k.g.visible === (W.hull === 1 && !full && st < k.st))) bad = bad || `kit at stage ${st}`;   // (no hull on the slip, nothing laid out for it)
         const open = !full && w.g.visible;   // (the next cradle is not on the slip while the finished shuttle is still in the hall)
         if (SW.slot.visible !== open || (open && SW.slot.userData.i !== W.inHull)) bad = bad || `slot ${SW.slot.userData.i} for ${W.inHull}`;
@@ -782,6 +784,107 @@ if (want('shuttle')) {
     h.aimAt(h.mid(SW.backCrates[0]));
     check(/Возврат цеха челноков: \d+ модулей со скрытым браком лежат у ворот сборочного цеха/.test(A.label || ''), 'shuttle returns: the eyes read the heap of returns at the gate of the shop', A.label || '');
   }
+  // ----- the people of the fleet, the crane that hangs what the fleet supplies, the sparks, the hall with no hull, the unloading -----
+  {
+    const {WORKS_FLEET, WORK_FROM, WORK_TO, CREW_PEOPLE} = await import('./district-model.mjs');
+    const hr = t => ((t % 24) + 24) % 24, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), inStrip = (p, sx) => Math.abs(p.x - sx) <= 3.6 && p.z >= 53 && p.z <= 69;
+    // (people walk at a human pace, a model hour is six seconds at ×1: the bench runs at ×3 here, which is the same walk per model hour and a third of the frames)
+    // with no crew nobody of the fleet comes
+    {
+      const B = h.open('?speed=1&post=mayor');
+      B.district.advance((12 - hr(B.shop.s.t) + 24) % 24); h.tick(5);
+      check(B.district.d.works.crews === 0 && B.T.works.fleet.length === 2 && B.T.works.fleet.every(f => !f.g.visible), 'shuttle fleet: with no crew in the works the people of the fleet are not there at noon', `${B.T.works.fleet.map(f => f.g.visible).join(' ')}`);
+    }
+    const Z = h.open('?speed=1&post=mayor'); Z.speed = 3;
+    const S = Z.T.works, D = Z.district, Wk = D.d.works, SLx = Z.T.LAND.slip.x, SLz = Z.T.LAND.slip.z;
+    D.setShCrews(2); D.setFeed(12);
+    const R = {frames: 0, both: false, named: [false, false], night: null, insp: false, inspLabel: '', unl: false, unlAfter: false, bad: '', rules: '', rest: '', jump: '', leave: {}, carry: {}, carryEnd: {}, reach: 0, low: 99, nearLot: {}, nearHull: {}, loadOn: 0,
+      held: '', partOn: {}, sparkSeen: false, sparkBad: false, sparkWhere: true, strip: '', stripFrames: 0, fleetStrip: '', fleetPick: S.fleet.every(f => Z.T.pick.includes(f.g)) && !Z.T.pick.includes(S.spark) && S.sparks.every(m => m.raycast() === undefined), tail: 0};
+    let prevVis = {}, prev = null, builtT = null, lastBuilt = Wk.built;
+    const look = () => {
+      const t = Z.shop.s.t, hour = hr(t), hours = hour >= WORK_FROM && hour < WORK_TO, cs = S.craneState(), T = Wk.trip, st = D.worksStage(), full = Wk.inHull >= SHUTTLE_N, fig = [...S.crew, ...S.fleet].filter(f => f.g.visible);
+      R.frames++;
+      // the two people of the fleet: there in the working hours when the works has a crew, named on the label, gone at night
+      if (hours && Wk.crews > 0 && S.fleet.every(f => f.g.visible)) R.both = true;
+      S.fleet.forEach((f, i) => { const l = S.label({what: 'fleet', i}, false); if (l.includes(WORKS_FLEET[i].name) && l.includes(WORKS_FLEET[i].role) && l.split(' · ').length === 3) R.named[i] = true; });
+      if (R.both && hour >= 4.5 && hour < 5.9) R.night = (R.night ?? true) && S.fleet.every(f => !f.g.visible);
+      // the inspector at the test stand while the hauler is unloaded
+      if (hours && S.unloadingNow() && S.fleet[0].g.visible) { const l = S.label({what: 'fleet', i: 0}, false); if (dist(S.fleet[0].g.position, S.stations.test) < 0.4 && !S.fleet[0].moving && l.includes(`проверяет модули: ${T.done} из ${T.n}`)) { R.insp = true; R.inspLabel = l; } }
+      // the carrier of the last crew at the receiving door, unloading; and carrying again after
+      const u = S.crew[Math.max(0, Wk.crews - 1) * CREW_PEOPLE];
+      if (hours && S.unloadingNow() && Wk.crews > 0 && u.g.visible && dist(u.g.position, S.stations.recv) < 0.4 && !u.moving && u.doing === `разгружает тягач: ${T.done} из ${T.n}` && S.label({what: 'crew', i: u.i}, false).includes('разгружает тягач')) R.unl = true;
+      if (R.unl && hours && !S.meeting() && Wk.working && Wk.hull && u.g.visible && (u.at.kind === 'rack' || u.at.kind === 'bay') && /склад|модуль/.test(u.doing)) R.unlAfter = true;
+      // the crane: a lot leaves the wall, the crane takes it, carries it over the hull, lowers it, and goes back to rest
+      for (const k of S.kit) { if (prevVis[k.st] && !k.g.visible && Wk.hull === 1 && R.leave[k.st] == null) R.leave[k.st] = t; prevVis[k.st] = k.g.visible; }
+      if (!S.kit.every(k => k.g.visible === (Wk.hull === 1 && !full && st < k.st))) R.rules = R.rules || `kit at stage ${st}`;
+      const w = S.pad().work; if (w.state === 'work' && !w.parts.every(p => p.m.visible === (D.worksPct() + 1e-9 >= p.at && !(D.worksPct() < 0.999 && S.partHeld(p.at))))) R.rules = R.rules || `parts at ${D.worksPct()}`;
+      if (cs.carrying) {
+        const k = S.kit.find(x => x.st === cs.st);
+        R.carry[cs.st] ??= t; R.carryEnd[cs.st] = t; R.craneLabel ??= S.label({what: 'crane'}, false);
+        R.reach = Math.max(R.reach, Math.abs(cs.hook.x - SLx)); R.low = Math.min(R.low, cs.hook.y); if (cs.load) R.loadOn++;
+        R.nearLot[cs.st] = Math.min(R.nearLot[cs.st] ?? 99, Math.hypot(cs.hook.x - k.cx, cs.hook.z - k.cz) + (cs.hooked ? 0 : 99));
+        R.nearHull[cs.st] = Math.min(R.nearHull[cs.st] ?? 99, Math.hypot(cs.hook.x - SLx, cs.hook.z - (SLz + k.drop.dz)));
+        if (!S.kit.every(x => x.load.visible === (x === k && !!cs.load))) R.rest = R.rest || 'two loads shown';
+      } else if (!cs.pending && !cs.atRest) R.rest = R.rest || `crane off its rest at ${cs.hook.x.toFixed(1)}, ${cs.hook.y.toFixed(1)}`;
+      if (prev && prev.cs.carrying && prev.cs.vmax > 0) {
+        const dT = t - prev.t, lim = prev.cs.vmax * dT + 0.08;
+        if (cs.load && prev.cs.load && Math.hypot(cs.load.x - prev.cs.load.x, cs.load.y - prev.cs.load.y, cs.load.z - prev.cs.load.z) > lim) R.jump = R.jump || `load ${Math.hypot(cs.load.x - prev.cs.load.x, cs.load.y - prev.cs.load.y, cs.load.z - prev.cs.load.z).toFixed(2)} m of ${lim.toFixed(2)}`;
+        if (Math.hypot(cs.hook.x - prev.cs.hook.x, cs.hook.y - prev.cs.hook.y, cs.hook.z - prev.cs.hook.z) > lim) R.jump = R.jump || `hook ${Math.hypot(cs.hook.x - prev.cs.hook.x, cs.hook.y - prev.cs.hook.y, cs.hook.z - prev.cs.hook.z).toFixed(2)} m of ${lim.toFixed(2)}`;
+      }
+      prev = {t, cs};
+      // what the fleet supplies is on the hull from the moment the crane lets it down: held back only while its lot waits for the crane or hangs on the hook
+      for (const k of S.kit) {
+        const at = STAGES[k.st].at, parts = w.parts.filter(p => p.at === at);
+        if (w.state === 'work' && Wk.hull === 1 && S.partHeld(at) && !(k.g.visible || cs.pending || (cs.carrying && cs.st === k.st && cs.load))) R.held = R.held || `stage ${k.st} held back with no carry at ${t.toFixed(2)}`;
+        if (cs.carrying && cs.st === k.st && cs.load && parts.some(p => p.m.visible)) R.held = R.held || `stage ${k.st}: the part is on the hull while its load still hangs on the hook`;
+        if (w.state === 'work' && parts.length && parts.every(p => p.m.visible) && R.carry[k.st] != null && R.partOn[k.st] == null) R.partOn[k.st] = t;
+      }
+      // the sparks: while a crew works, at the bay of a fitter, and only then
+      if (!Wk.working) { if (S.sparks.some(m => m.visible)) R.sparkBad = true; }
+      else for (const m of S.sparks) if (m.visible) { R.sparkSeen = true; if (Math.abs(m.position.x - SLx) > 3 || m.position.z < SLz - 8 || m.position.z > SLz + 8) R.sparkWhere = false; }
+      // with no hull on the slip nobody stands where the transporter backs on (a moment is given to step out)
+      if (Wk.built > lastBuilt) { lastBuilt = Wk.built; builtT = t; }
+      if (Wk.hull === 1) builtT = null;
+      if (builtT != null && t - builtT >= 0.3) { R.stripFrames++; const x = fig.find(f => inStrip(f.g.position, SLx)); if (x) R.strip = R.strip || `${x.doing} at ${x.g.position.x.toFixed(1)}, ${x.g.position.z.toFixed(1)}`; }
+      if (D.d.hulls.trip && !D.d.hulls.trip.in) { const x = S.fleet.find(f => f.g.visible && inStrip(f.g.position, SLx)); if (x) R.fleetStrip = R.fleetStrip || `${x.name} at ${x.g.position.x.toFixed(1)}, ${x.g.position.z.toFixed(1)}`; }
+    };
+    const done = () => [3, 4, 5].every(k => R.carryEnd[k] != null) && R.night != null && R.insp && R.unl && R.unlAfter && R.sparkSeen && Wk.built >= 1 && Wk.hull === 1 && R.stripFrames > 30 && !S.craneState().carrying;
+    for (let i = 0; i < 24 * 120 * 4 && !done(); i++) { h.tick(1); look(); }
+    const cs0 = S.craneState();
+    check(R.both && R.named[0] && R.named[1] && R.fleetPick, 'shuttle fleet: with two crews in the working hours both people of the fleet are in the hall, named on the label with their role and what they do, and the eyes can pick them', `${R.both} ${R.named} ${S.fleet.map(f => f.doing).join(' | ')}`);
+    check(R.night === true, 'shuttle fleet: at night, before the shift, nobody of the fleet is in the hall', `${R.night}`);
+    check(R.insp && /проверяет модули: \d+ из \d+/.test(R.inspLabel), 'shuttle fleet: while the hauler is unloaded the inspector stands at the test stand and the label says how many modules are checked of the batch', R.inspLabel);
+    check([3, 4, 5].every(k => R.leave[k] != null && R.carry[k] != null && R.carry[k] - R.leave[k] >= 0 && R.carry[k] - R.leave[k] < 0.1 && Math.abs((R.carryEnd[k] - R.carry[k]) - S.CARRY_H) < 0.04),
+      'shuttle crane: every lot of what the fleet supplies (wings, tail, cabin) is carried: it begins as the lot leaves the wall and lasts the fixed time of the model', [3, 4, 5].map(k => `${k}: wall ${R.leave[k]?.toFixed(2)} carry ${R.carry[k]?.toFixed(2)}–${R.carryEnd[k]?.toFixed(2)}`).join(' · '));
+    check([3, 4, 5].every(k => R.nearLot[k] < 0.5 && R.nearHull[k] < 0.5) && R.reach > 10 && R.low < 6.8 && R.loadOn > 20, 'shuttle crane: the trolley goes along x to the lot, the hook goes down to it, and the load is taken over the hull and lowered there', `reach ${R.reach.toFixed(1)} m, hook down to ${R.low.toFixed(1)}, near lot ${[3, 4, 5].map(k => R.nearLot[k]?.toFixed(2))}, near hull ${[3, 4, 5].map(k => R.nearHull[k]?.toFixed(2))}`);
+    check(!R.jump && !R.rest && !R.rules, 'shuttle crane: the load and the hook never move further in a look than the speed of the carry allows; with no carry the crane stands at rest with no load; a lot is on the wall exactly when the hull wants it and the parts follow the percent, at every look', R.jump || R.rest || R.rules || `${R.frames} looks`);
+    check(!R.held && [3, 4, 5].every(k => R.partOn[k] != null && R.partOn[k] - R.carry[k] > 0.3 && R.partOn[k] <= R.carryEnd[k] + 0.02),
+      'shuttle crane: a part the fleet supplies is on the hull from the moment the crane lets it down, not when its stage begins; it is held back only while its lot waits for the crane or hangs on the hook',
+      R.held || [3, 4, 5].map(k => `${k}: carry from ${R.carry[k]?.toFixed(2)}, on the hull at ${R.partOn[k]?.toFixed(2)}`).join(' · '));
+    check(/Мостовой кран цеха челноков: стоит над отсеком/.test(S.label({what: 'crane'}, false)) && !cs0.carrying && /Кран несёт: (крылья|оперение и двигатели|кабина)/.test(R.craneLabel || ''), 'shuttle crane: the label of the crane says it stands, and while it carries it names the lot', `${S.label({what: 'crane'}, false).slice(0, 60)} · ${R.craneLabel}`);
+    check(R.sparkSeen && !R.sparkBad && R.sparkWhere && R.fleetPick, 'shuttle sparks: a spark flickers at the bay of a fitter while the crews work, never when they stand, and the eyes do not pick it', `${R.sparkSeen} ${R.sparkBad} ${R.sparkWhere}`);
+    check(R.unl && R.unlAfter, 'shuttle unloading: while the hauler stands at the door the carrier of the last crew stands by the receiving door and unloads it, and after it he carries again', `${R.unl} ${R.unlAfter}`);
+    check(!R.strip && R.stripFrames > 30 && !R.fleetStrip, 'shuttle hall: after a shuttle is built and until the next hull is on the slip nobody of the crews or the fleet stands where the transporter backs on, and the fleet keeps clear while it is on its way', R.strip || R.fleetStrip || `${R.stripFrames} looks with no hull`);
+  }
+  {
+    // ----- the crews with no hull for a long while (the hull shop is made to be late): they wait west of the slip, facing the gate -----
+    const {CREW_PEOPLE} = await import('./district-model.mjs');
+    const Z = h.open('?speed=1&post=mayor'); Z.speed = 3;
+    const S = Z.T.works, D = Z.district, Wk = D.d.works, SLx = Z.T.LAND.slip.x;
+    D.setShCrews(2); D.setFeed(12);
+    for (let i = 0; i < 24 * 20 * 3 && !Wk.working; i++) { D.advance(0.05); h.tick(1); }
+    // (the check sets the stage itself: the last module is about to be fitted, and the hull shop has nothing ready and nothing in the jig)
+    Wk.store = Math.max(Wk.store, 4); Wk.inHull = 11; Wk.acc = 0.9; D.d.hulls.ready = 0; D.d.hulls.work = 0;
+    let t1 = null, bad = '', inStrip = 0;
+    for (let i = 0; i < 24 * 200 && !(t1 != null && Z.shop.s.t - t1 > 7.5); i++) {
+      h.tick(1);
+      if (t1 == null && Wk.built >= 1) t1 = Z.shop.s.t;
+      if (t1 != null && Z.shop.s.t - t1 > 0.3 && !Wk.hull) for (const f of [...S.crew, ...S.fleet]) if (f.g.visible && Math.abs(f.g.position.x - SLx) <= 3.6 && f.g.position.z >= 53 && f.g.position.z <= 69) { inStrip++; bad = bad || `${f.doing} at ${f.g.position.x.toFixed(1)}, ${f.g.position.z.toFixed(1)}`; }
+    }
+    const working = S.crew.filter((f, i) => i < Wk.crews * CREW_PEOPLE && f.at.kind !== 'recv');   // (the one who meets the hauler is elsewhere)
+    const waits = working.length >= 3 && working.every(f => f.g.visible && f.at.kind === 'wait' && !f.moving && f.g.position.x <= SLx - 6 && Math.abs(Math.abs(f.g.rotation.y) - Math.PI) < 0.01 && f.doing === 'ждёт корпус из цеха корпусов');
+    check(t1 != null && !Wk.hull && waits && !inStrip && S.label({what: 'crew', i: working[0].i}, false).includes('ждёт корпус из цеха корпусов') && Z.district.worksHold() === 'нет корпуса', 'shuttle hall: with no hull on the slip for hours every crew stands at a waiting place west of the slip, facing the gate, and the label says it waits for the hull from the hull shop', bad || `${working.map(f => `${f.at.kind} ${f.g.position.x.toFixed(1)},${f.g.position.z.toFixed(1)}`).join(' | ')} · hold ${Z.district.worksHold()}`);
+  }
 }
 
 
@@ -847,6 +950,176 @@ if (want('hulls')) {
     }
     check(t0 != null && t1 != null && Math.abs(t1 - t0 - HULL_TRIP_H) < 0.11 && !fitted && /корпус везут из цеха корпусов|нет корпуса/.test(hold) && no === W.built + 1 && H.sent === W.built + 1,
       'hulls model: when a shuttle is built the slip is empty; the next hull comes on the transporter in an hour and a half, nothing is fitted meanwhile, and the hull has the number of its shuttle', `empty for ${t0 && t1 ? (t1 - t0).toFixed(2) : '—'} h · ${hold} · hull № ${no}`);
+  }
+  // ----- the scene of the hull shop: what is drawn is what the model says -----
+  {
+    const {WORK_FROM, WORK_TO} = await import('./district-model.mjs');
+    // one page, two crews and a full feed: the shop works, trains come, hulls go to the slip; the clock is moved in small steps and a frame is drawn after each one
+    const Z = h.open('?speed=1&post=mayor&place=yard'), HS = Z.T.hullShop, D = Z.district, H = D.d.hulls, S = D.shop.s, LD = Z.T.LAND, ST = LD.rail.stop;
+    D.setShCrews(2); D.setFeed(24);
+    const vis = l => l.filter(m => m.visible).length, f2 = x => (+x).toFixed(2);
+    const PART_AT = {skid: 1, rib: 2, deck: 3, side: 4, side2: 4, roof: 5};
+    const HOME = LD.hready[1], SLIP = LD.slip, TOP = 1.05;
+    // the footprint of a thing on the ground: its yaw, and the box x a..b, z -c..c in its own frame
+    const toL = (R, x, z) => { const dx = x - R.x, dz = z - R.z; return {x: dx * Math.cos(R.yaw) - dz * Math.sin(R.yaw), z: dx * Math.sin(R.yaw) + dz * Math.cos(R.yaw)}; };
+    const toW = (R, lx, lz) => ({x: R.x + lx * Math.cos(R.yaw) + lz * Math.sin(R.yaw), z: R.z - lx * Math.sin(R.yaw) + lz * Math.cos(R.yaw)});
+    const away = (R, x, z) => { const l = toL(R, x, z); return Math.hypot(Math.max(R.a - l.x, 0, l.x - R.b), Math.max(Math.abs(l.z) - R.c, 0)); };
+    const rim = R => { const o = []; for (let lx = R.a; lx <= R.b + 1e-9; lx += 0.4) for (const lz of [-R.c, R.c]) o.push(toW(R, lx, lz)); for (let lz = -R.c; lz <= R.c + 1e-9; lz += 0.4) for (const lx of [R.a, R.b]) o.push(toW(R, lx, lz)); return o; };
+    const gap = (A1, B1) => Math.min(...rim(A1).map(p => away(B1, p.x, p.z)), ...rim(B1).map(p => away(A1, p.x, p.z)));
+    const R = {looks: 0, yardBad: '', wagBad: '', hiddenLooks: 0, trainBad: '', south: 0, stood: 0, standBad: '', north: 0, leaveBad: '', far: 0, stepBad: '', trains: 0, gantryMoves: new Set(), parked: 0, parkBad: '',
+      jigBad: '', jigStages: new Set(), sheetBad: '', readyBad: '', readySeen: new Set(), hullJump: '',
+      trips: 0, eastBad: '', eastLooks: 0, jumpBad: '', rideBad: '', riseMax: 0, before: null, slipOk: null, padOk: null, near: 0, nearMin: 1e9, nearWhere: '', homeOk: null, homeAt: '', gateBad: '', tripEnd: false, carriedAfter: ''};
+    let prevT = S.t, prevSz = null, szTop = null, train = null, prevTrans = null, prevHull = new Map(), tripNow = null, lastNotIn = null;
+    const look = () => {
+      const t = S.t, dt = t - prevT; prevT = t; R.looks++;
+      // the metal: the yard shows what is in the yard, the wagons what is left on the train
+      if (vis(HS.yardUnits) !== H.yard && !R.yardBad) R.yardBad = `${vis(HS.yardUnits)} sheets in the yard, the model says ${H.yard}, t ${f2(t)}`;
+      const tr = H.train, sz = HS.train.position.z;
+      if (tr) {
+        if (!train || train.t0 !== tr.t0) { train = {...tr}; prevSz = null; szTop = null; R.trains++; }
+        if (vis(HS.wagonUnits) !== tr.left && !R.wagBad) R.wagBad = `${vis(HS.wagonUnits)} sheets on the wagons, the model says ${tr.left}, t ${f2(t)}`;
+        if (!HS.train.visible && !R.trainBad) R.trainBad = `the train is not drawn at ${f2(t)} though it is ordered`;
+        if (prevSz != null) {
+          szTop = szTop ?? Math.abs(prevSz);   // the distance it comes from; the top speed of a smooth start is one and a half of the mean
+          const top = TOP * 1.5 * szTop / (tr.t0 - tr.tc);
+          if (Math.abs(sz - prevSz) > top * dt + 0.05 && !R.stepBad) R.stepBad = `the train moved ${f2(Math.abs(sz - prevSz))} m in ${f2(dt)} h at t ${f2(t)}, the top speed allows ${f2(top * dt)}`;
+        }
+        if (t < tr.t0 - 0.02) { if (sz > 0 && (prevSz == null || sz <= prevSz + 1e-6)) R.south++; else if (!R.trainBad) R.trainBad = `the train does not come from the south at ${f2(t)}: shift ${f2(sz)}`; }
+        else if (t >= tr.t0 && t <= tr.t1) {
+          const z0 = HS.train.position.z, zs = HS.wagonUnits.filter(m => m.visible).map(m => m.position.z + z0);
+          if (Math.abs(sz) < 1e-6 && zs.every(z => z >= ST.z1 - 0.01 && z <= ST.z2 + 0.01)) R.stood++; else if (!R.standBad) R.standBad = `shift ${f2(sz)} z ${zs.length ? f2(Math.min(...zs)) + '..' + f2(Math.max(...zs)) : '—'} at ${f2(t)}, the stop is ${ST.z1}..${ST.z2}`;
+          // the gantry works while there is metal on the train, and stands at its place otherwise
+          const g = HS.gantryPose();
+          if (tr.left > 0 && t > tr.t0 + 0.1 && t < tr.t1 - 0.1) R.gantryMoves.add(`${f2(g.x)},${f2(g.z)},${f2(g.hy)}`);
+        } else if (t > tr.t1 + 0.02) { if (sz <= 0 && (prevSz == null || sz <= prevSz + 1e-6)) R.north++; else if (!R.leaveBad) R.leaveBad = `the train does not leave to the north at ${f2(t)}: shift ${f2(sz)}`; }
+        if (t > tr.t2 - 0.05 && -sz > 300) R.far++;
+        prevSz = sz;
+      } else {
+        R.hiddenLooks++;
+        if (HS.train.visible && !R.trainBad) R.trainBad = `the train is drawn at ${f2(t)} while none is ordered`;
+        prevSz = null;
+        const g = HS.gantryPose(); if (R.hiddenLooks > 2) { if (Math.hypot(g.x - 179, g.z - 24) < 0.01 && g.unit == null) R.parked++; else if (!R.parkBad) R.parkBad = `the gantry is not parked at ${f2(t)}: ${f2(g.x)}, ${f2(g.z)}`; }
+      }
+      // the hull on the slip: its parts follow the stage
+      const st = D.hullsStage(), J = HS.jigHull(); R.jigStages.add(st);
+      if (!J.parts.every(p => p.m.visible === (st >= PART_AT[p.part])) && !R.jigBad) R.jigBad = `stage ${st} at ${f2(t)}: ${J.parts.map(p => (p.m.visible ? '+' : '-') + p.part).join(' ')}`;
+      if (HS.tableSheet.visible && st > 0 && !R.sheetBad) R.sheetBad = `a sheet lies on the cutting table at stage ${st}, t ${f2(t)}`;
+      // the finished hulls
+      const rd = HS.readyHulls().length; R.readySeen.add(rd);
+      if (rd !== H.ready && !R.readyBad) R.readyBad = `${rd} hulls stand finished, the model says ${H.ready}, t ${f2(t)}`;
+      for (const x of HS.hulls) {
+        if (!x.g.visible) { prevHull.delete(x); continue; }
+        const p = x.g.position, q = prevHull.get(x);
+        if (q && Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 25 && !R.hullJump) R.hullJump = `a hull moved ${f2(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z))} m in one look, t ${f2(t)}`;
+        prevHull.set(x, {x: p.x, y: p.y, z: p.z});
+      }
+      // the transporter
+      const tp = HS.transporter.position, yaw = HS.transporter.rotation.y, carried = HS.tripHull(), trip = H.trip;
+      if (prevTrans && Math.hypot(tp.x - prevTrans.x, tp.z - prevTrans.z) > TOP * 1.5 * HS.LTOT / (HULL_TRIP_H * 0.53) * dt + 0.05 && !R.jumpBad) R.jumpBad = `the transporter moved ${f2(Math.hypot(tp.x - prevTrans.x, tp.z - prevTrans.z))} m in ${f2(dt)} h at t ${f2(t)}`;
+      prevTrans = {x: tp.x, z: tp.z};
+      if (!trip && Math.hypot(tp.x - HOME.x, tp.z - HOME.z) > 0.01 && !R.homeBadNow && tripNow == null && R.trips === 0) R.homeBadNow = `the transporter is off its place before any trip at ${f2(t)}`;
+      if (trip) {
+        if (!tripNow || tripNow.t0 !== trip.t0) { tripNow = trip; R.trips++; lastNotIn = null; }
+        const k = t - trip.t0;
+        if (k <= 0.7) { R.eastLooks++; if (tp.x < 150 && !R.eastBad) R.eastBad = `the transporter is at x ${f2(tp.x)} only ${f2(k)} h after the start`; }
+        if (!trip.in) {
+          lastNotIn = {t, hull: carried ? {x: carried.g.position.x, y: carried.g.position.y, z: carried.g.position.z, yaw: carried.g.rotation.y} : null, k};
+          if (!carried && !R.rideBad) R.rideBad = `no hull on the transporter at ${f2(k)} h of the trip`;
+          if (carried) {
+            if (Math.hypot(carried.g.position.x - tp.x, carried.g.position.z - tp.z) > 0.05 && !R.rideBad) R.rideBad = `the hull is ${f2(Math.hypot(carried.g.position.x - tp.x, carried.g.position.z - tp.z))} m off the transporter at ${f2(k)} h`;
+            if (tp.z > 25 && tp.x < 128) R.riseMax = Math.max(R.riseMax, carried.g.position.y);
+          }
+          // never within touching distance of a shuttle parked on the pad or towed to it
+          if (tp.x < 152) {
+            const Tr = {x: tp.x, z: tp.z, yaw, a: -6.5, b: 8.4, c: 3.2};
+            for (const s of Z.T.hulls) {
+              if (!s.g.visible || (s.state !== 'tow' && s.state !== 'ready')) continue;
+              const sp = s.g.position, sy = s.g.rotation.y;
+              for (const B of [{x: sp.x, z: sp.z, yaw: sy, a: -7.5, b: 9.0, c: 2.6}, {x: sp.x, z: sp.z, yaw: sy, a: -3.5, b: 1.5, c: 6.2}]) {
+                const c = gap(Tr, B); R.near++;
+                if (c < R.nearMin) { R.nearMin = c; R.nearWhere = `${s.state} at ${f2(sp.x)}, ${f2(sp.z)}, ${f2(k)} h after the start`; }
+              }
+            }
+          }
+        } else if (R.slipOk == null) {
+          const w = Z.T.works.pad().work, p = w.g.position, b = lastNotIn;
+          R.slipOk = !!b && !!b.hull && Math.hypot(b.hull.x - SLIP.x, b.hull.z - SLIP.z) < 0.5 && b.hull.y < 0.1 && Math.abs(b.hull.yaw - Math.PI / 2) < 0.05 && !carried;
+          R.slipAt = b && b.hull ? `last look ${f2(trip.t1 - b.t)} h before: ${f2(b.hull.x)}, ${f2(b.hull.z)}, up ${f2(b.hull.y)}, yaw ${f2(b.hull.yaw)}` : 'no hull';
+          R.padOk = w.g.visible && Math.hypot(p.x - SLIP.x, p.z - SLIP.z) < 0.01 && Math.abs(p.y) < 0.01 && Math.abs(w.g.rotation.y - Math.PI / 2) < 0.01;
+        }
+        if (trip.in && carried && !R.carriedAfter) R.carriedAfter = `the carried hull is still drawn at ${f2(k)} h`;
+      } else if (tripNow) {
+        const k = t - tripNow.t0;
+        if (k > 0 && !R.tripEnd) {
+          R.tripEnd = true; R.homeOk = Math.hypot(tp.x - HOME.x, tp.z - HOME.z) < 0.05 && Math.abs(Math.abs(yaw) - Math.PI) < 0.05 && !carried; R.homeAt = `${f2(tp.x)}, ${f2(tp.z)} yaw ${f2(yaw)}`;
+        }
+      }
+      // the gate: up in the working hours and while a trip goes on
+      const hr = ((t % 24) + 24) % 24, open = (hr >= WORK_FROM && hr < WORK_TO) || !!H.trip;
+      if (R.looks > 5 && Math.abs(HS.gate.k - (open ? 1 : 0)) > 0.99 && !R.gateBad) R.gateBad = `gate ${f2(HS.gate.k)} at ${f2(hr)} h`;
+    };
+    for (let i = 0; i < 24 * 20 * 8 && !(R.trips >= 1 && R.tripEnd && R.trains >= 1 && R.hiddenLooks > 40 && R.trains >= 2); i++) {
+      D.advance(H.trip ? 0.01 : 0.05); h.tick(1); look();
+      if (R.tripEnd && R.trains >= 1 && S.t > tripNow.t2 + 0.3 && R.hiddenLooks > 40) break;
+    }
+    check(!R.yardBad && !R.wagBad && R.trains >= 1, 'hull shop metal: at every look over a whole train the yard shows exactly the sheets the model has in the yard and the wagons exactly the sheets still on the train', R.yardBad || R.wagBad || `${R.looks} looks, ${R.trains} trains`);
+    check(!R.trainBad && R.hiddenLooks > 20 && R.south > 10, 'hull shop train: with no train ordered nothing of it is drawn, and an ordered one comes in from the south', R.trainBad || `${R.hiddenLooks} looks with none, ${R.south} looks on the way in`);
+    check(!R.standBad && R.stood > 20 && !R.leaveBad && R.north > 10 && R.far > 0, 'hull shop train: the train stands in the stop of the line while it is unloaded, and leaves to the north', R.standBad || R.leaveBad || `${R.stood} looks standing, ${R.north} looks leaving`);
+    check(!R.stepBad, 'hull shop train: the train never moves further in a look than the top speed of its smooth start and stop allows', R.stepBad || 'ok');
+    check(R.gantryMoves.size > 8 && !R.parkBad && R.parked > 10, 'hull shop gantry: the crane over the yard works while the train has metal on it, and stands parked by its place when there is no train', R.parkBad || `${R.gantryMoves.size} different poses at work, ${R.parked} looks parked`);
+    check(!R.jigBad && R.jigStages.size >= 6 && !R.sheetBad, 'hull shop jig: the parts of the hull on the stocks follow the stage of the model at every look, and a sheet lies on the cutting table only at the first stage', R.jigBad || R.sheetBad || `stages seen ${[...R.jigStages].sort().join(',')}`);
+    check(!R.readyBad && R.readySeen.has(1) && R.readySeen.has(2) && !R.hullJump, 'hull shop hulls: the number of finished hulls standing in the hall is the number the model says, and none of them jumps', R.readyBad || R.hullJump || `seen ${[...R.readySeen].sort().join(',')}`);
+    check(R.trips >= 1 && !R.eastBad && R.eastLooks > 20 && !R.jumpBad && !R.rideBad, 'hull shop transporter: for the first 0.7 h of a trip it stays in the hall, it never jumps, and the hull rides on it', R.eastBad || R.jumpBad || R.rideBad || `${R.eastLooks} looks in the first 0.7 h, ${R.trips} trips`);
+    check(R.riseMax > 0.2 && R.riseMax < 0.3, 'hull shop transporter: the hull rides a little above the ground on the road', `at most ${f2(R.riseMax)} m up`);
+    check(R.slipOk === true && R.padOk === true && !R.carriedAfter, 'hull shop transporter: at the end of the leg the hull stands on the slip exactly where the works draws its own, and the carried hull is gone', `${R.slipAt}; the works hull ${R.padOk}`);
+    check(R.near > 20 && R.nearMin > 0.15, 'hull shop transporter: with a shuttle parked or towed on the pad the transporter never comes within touching distance of it', `the closest ${f2(R.nearMin)} m (${R.nearWhere}), ${R.near} measures`);
+    check(R.tripEnd && R.homeOk === true, 'hull shop transporter: the transporter comes home empty to its place in the hall', R.homeAt);
+    check(!R.gateBad, 'hull shop gate: the gate of the hall is up in the working hours and while the transporter is out, and down at night', R.gateBad || 'ok');
+  }
+  {
+    // the people, and the body: the page runs at ×4 (a walk per model hour as at ×1, a quarter of the frames)
+    const {WORK_FROM, WORK_TO} = await import('./district-model.mjs');
+    const B = h.open('?speed=4&post=mayor&place=hulls'), HS = B.T.hullShop, D = B.district, H = D.d.hulls, S = D.shop.s, hr = () => ((S.t % 24) + 24) % 24;
+    const seen = () => HS.staff.filter(f => f.g.visible).length, f2 = x => (+x).toFixed(2);
+    h.until(() => hr() >= 11, 4000);   // (the people walk from the door at a human pace: a few model hours after the start of the shift they are all at their places)
+    const day = seen(), want7 = HULL_STAFF.every((p, i) => HS.label(HS.staff[i].g.userData, true) && HS.label(HS.staff[i].g.userData, true).startsWith(`${p.name} · ${p.role} · `));
+    check(day === 7 && want7, 'hull shop people: in the working hours seven people are in the shop, and the label of each carries his name, his trade and what he does now', `${day} figures · ${HS.staff.map(f => f.doing).join(' / ')}`);
+    // the eyes
+    const eyes = o => { h.aimAt(h.mid(o)); return B.label || ''; };
+    const jigPart = HS.jigHull().parts.find(p => p.m.visible), lj = eyes(jigPart ? jigPart.m : HS.jigPlate);
+    check(new RegExp(`корпус № ${D.hullNo()}`).test(lj) && /этап «/.test(lj), 'hull shop eyes: looking at the hull on the stocks reads its number and stage', lj);
+    const lb = eyes(HS.planBoard.mesh);
+    check(lb.includes(`металл на складе ${H.yard} т из 48`) && lb.includes(`корпус № ${D.hullNo()}`) && /поезд: /.test(lb) && /готовых корпусов \d из 2/.test(lb), 'hull shop eyes: the board in the hall reads the hull, the metal, the finished hulls and the train', lb);
+    const lc = HS.label(HS.gate.m.userData, true) || '', lt = eyes(HS.tableSheet.visible ? HS.tableSheet : HS.jigPlate);
+    check(/ворота/i.test(lc) && /\S/.test(lt), 'hull shop eyes: the gate and the cutting table have a label', `${lc} · ${lt}`);
+    // the way in: by the person door, and not through the wall
+    B.goPlace('yard'); h.tick(3);
+    const ly = (h.aimAt(h.mid(HS.yardUnits.find(m => m.visible) || HS.yardUnits[0])), B.label || '');
+    check(new RegExp(`Склад металла.*${H.yard} т из 48`).test(ly), 'hull shop eyes: looking at the yard reads how many tonnes of metal lie there', ly);
+    const IN = HS.hall, wall = h.walk([165, 37.5], [165, 31]) || false, zWall = B.P.pos.z;
+    B.goPlace('yard'); h.tick(3);
+    const door = h.walk([153.9, 37.5], [153.9, 33], [153.9, 30.5]);
+    check(!wall && zWall > IN.z2 && door && B.P.pos.x > IN.x1 && B.P.pos.z < IN.z2, 'hull shop body: the body walks into the hall by the person door and cannot walk through the wall of the hall', `wall stopped it at z ${f2(zWall)} (${IN.z2}), door: ${door} at ${f2(B.P.pos.x)}, ${f2(B.P.pos.z)}`);
+    // the whole day: in the working hours seven, at night none, and in the evening they walk to the door and go
+    let hoursBad = '', nightBad = '', evening = [], dayLooks = 0, nightLooks = 0, clump = '', apart = 0;
+    while (S.t < 24 + 9) {
+      h.tick(30);
+      const x = hr(), u = x < WORK_FROM ? x + 24 : x, n = seen();   // (the hour counted on from the start of the shift)
+      if (S.t > 24 + WORK_FROM && S.t < 24 + WORK_FROM + 3) {
+        // the morning of the second day: they come in by the door one after another
+        const mv = HS.staff.filter(f => f.g.visible && f.moving && f.mode === 'hall');
+        for (let a = 0; a < mv.length; a++) for (let b = a + 1; b < mv.length; b++) {
+          const d = Math.hypot(mv[a].g.position.x - mv[b].g.position.x, mv[a].g.position.z - mv[b].g.position.z);
+          if (d < 0.3) { if (!clump) clump = `${mv[a].name} and ${mv[b].name} are ${f2(d)} m apart at ${f2(x)} h`; } else apart++;
+        }
+      }
+      if (u >= WORK_FROM + 4.5 && u < WORK_TO - 0.5) { dayLooks++; if (n !== 7 && !hoursBad) hoursBad = `${n} figures at ${f2(x)} h`; }
+      if (u >= WORK_TO + 5 && u < WORK_FROM + 24 - 0.2) { nightLooks++; if (n !== 0 && !nightBad) nightBad = `${n} figures at ${f2(x)} h`; }
+      if (u >= WORK_TO && u < WORK_TO + 5) evening.push(n);
+    }
+    check(!hoursBad && dayLooks > 20 && !nightBad && nightLooks > 20, 'hull shop people: in the working hours all seven are in the shop, and at night nobody is', hoursBad || nightBad || `${dayLooks} looks by day, ${nightLooks} at night`);
+    check(evening[0] > 0 && evening.every((n, k) => k === 0 || n <= evening[k - 1]) && evening.at(-1) === 0, 'hull shop people: after the shift the people are seen walking to the person door one after another, and then they are gone', `in view in the evening: ${evening.filter((_, k) => k % 6 === 0).join(' ')}`);
+    check(!clump && apart > 0, 'hull shop people: in the morning they come in by the door one after another, and no two of them walk as one figure', clump || `${apart} pairs of walkers seen, each apart`);
   }
 }
 
