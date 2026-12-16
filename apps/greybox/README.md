@@ -145,3 +145,27 @@ A person is 1.8 m tall, eyes at 1.65 m, 0.6 m wide. A step up is at most
 fixed 60 Hz without drawing. A headless browser uses it to check: through
 the door, the window holds, step up 25 cm, jump onto 50 cm but not 75 cm,
 the stairs to 1.44 m, the 0.8 m doorway. They join CI with checkpoint 1.0.
+
+## Combat slice A: the cockpit (`combat-arcade.html`)
+
+A slice for a playtest, on branch `misha/slice-combat-arcade` (Миша, voice,
+2026-12-16). It is one of two opposite readings of immersion in space combat;
+the other, on branch `misha/slice-combat-orbital`, is combat through realistic
+mechanics. The question both test: which one pulls you to play. A feel
+prototype, not a design: nothing here talks to the core, the numbers are tuned
+by hand.
+
+Immersion through the body: you sit in the cockpit in first person, with your
+own legs and hands on the stick and the throttle. What you know about the fight
+you see through the canopy, on the helmet visor (target brackets, the lead
+mark, speed, shield, hull) and on three screens of the dash. The guns start on
+safety: hold F, look at the switch on the panel, click. The head leans against
+the push of the seat and shakes on a hit; the visor cracks as the hull goes.
+Four drones circle a wreck in a field of rocks.
+
+Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
+example `python -m http.server -d apps/greybox/dist 8011`) and open
+`http://localhost:8011/combat-arcade.html`. The keys are on the start card.
+
+`window.__arcade.simulate(seconds, {pilot: true})` steps the fight at 60 Hz
+with a simple pilot, for a check without a hand on the mouse.

@@ -1,0 +1,892 @@
+<title>Бой, срез А: кабина · Каскад</title>
+<meta name="claude:search" content="Серый 3D-прототип игры «Каскад»: срез космического боя «через тело». Кабина лёгкого корабля от первого лица, визор шлема, приборы и кнопки в кабине, четыре дрона у обломков станции.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE a slice for a playtest: combat felt through the body, eyes and hands
+   PICTURE the cockpit around the pilot, full screen; everything the pilot reads is on the visor or on the dash
+   LAYOUT nothing over the view but the start card */
+:root{color-scheme:dark;--ink:#F3F1EC;--muted:#B7C2CA;--line:rgba(243,241,236,.16);--signal:#F08A4B}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#05070b;color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;display:block;width:100%;height:100%}
+.start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(8,11,17,.72);padding:16px}
+.start>div{max-width:680px;background:#1C2733;border:1px solid var(--line);border-radius:14px;padding:26px 28px;max-height:calc(100% - 8px);overflow:auto}
+.start h1{margin:0 0 10px;font:600 32px/1.1 system-ui,sans-serif}
+.start p{margin:0 0 12px;color:var(--muted);font-size:16px}
+.start table{border-collapse:collapse;margin:0 0 16px;font-size:14px;color:var(--muted)}
+.start td{padding:3px 14px 3px 0;vertical-align:top}
+.start kbd{font:600 12px ui-monospace,Consolas,monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 5px;white-space:nowrap}
+.start button{font:600 17px system-ui,sans-serif;color:#1C2733;background:var(--signal);border:0;border-radius:8px;padding:12px 22px;min-height:46px;cursor:pointer}
+.start .err{color:#F2A0A0}
+</style>
+
+<canvas id="view"></canvas>
+<div class="start" id="start"><div>
+<h1 id="title">Бой, срез А: кабина</h1>
+<p id="lead">Вы пилот лёгкого корабля. У обломков станции кружат четыре дрона. Всё, что вы знаете о бое, вы видите глазами: через остекление, на визоре шлема и на приборах перед собой. Оружие стоит на предохранителе: его снимают рукой, тумблером на панели.</p>
+<table>
+<tr><td><kbd>мышь</kbd></td><td>нос корабля</td><td><kbd>Q</kbd> <kbd>E</kbd></td><td>крен</td></tr>
+<tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>тяга больше, меньше; <kbd>X</kbd> ноль</td><td><kbd>A</kbd> <kbd>D</kbd> <kbd>Пробел</kbd> <kbd>C</kbd></td><td>смещение вбок, вверх, вниз</td></tr>
+<tr><td><kbd>Shift</kbd></td><td>форсаж</td><td><kbd>левая кнопка</kbd></td><td>огонь</td></tr>
+<tr><td><kbd>F</kbd> держать</td><td>свободный взгляд и рука: смотрите на кнопку в кабине и щёлкните</td><td><kbd>T</kbd></td><td>следующая цель</td></tr>
+<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>энергия: оружие, щит, двигатели (те же кнопки есть на панели)</td><td><kbd>Esc</kbd></td><td>отпустить мышь; бой встаёт</td></tr>
+</table>
+<button id="go">В кабину</button>
+<p class="err" id="err" hidden></p>
+</div></div>
+
+<script>
+setTimeout(() => {
+  if (window.__arcade) return;
+  const e = document.getElementById('err');
+  e.hidden = false;
+  e.textContent = 'Сцена не загрузилась. Страницу нужно открывать с сервера из собранной папки (см. README), и нужен браузер с WebGL.';
+}, 15000);
+</script>
+<script type="module">
+// Combat slice A, "through the body": a cockpit in first person, a helmet visor,
+// instruments and switches in the world. A feel prototype for a playtest, not a
+// design: nothing here talks to the core, and the numbers are tuned by hand.
+import * as THREE from './three.min.js';
+
+const $ = id => document.getElementById(id);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, logarithmicDepthBuffer: true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(78, 16 / 9, 0.05, 400000);
+
+// ---------- the world: a planet, a wreck, rocks, dust ----------
+scene.add(new THREE.HemisphereLight(0x8fa8c8, 0x1a1410, 0.55));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+sun.position.set(0.6, 0.5, 0.4);
+scene.add(sun);
+
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  if (draw) draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return {c, g, t};
+}
+const sky = new THREE.Group();
+scene.add(sky);
+{
+  const p = [];
+  for (let i = 0; i < 2200; i++) {
+    const v = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1));
+    if (v.lengthSq() > 1 || v.lengthSq() < 0.01) { i--; continue; }
+    v.normalize().multiplyScalar(300000);
+    p.push(v.x, v.y, v.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  sky.add(new THREE.Points(g, new THREE.PointsMaterial({color: 0xdfe6f2, size: 1.6, sizeAttenuation: false})));
+  const planetTex = canvasTex(1024, 512, (g2, w, h) => {
+    g2.fillStyle = '#6b4a36'; g2.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      g2.fillStyle = `hsla(${rnd(14, 40)},${rnd(25, 50)}%,${rnd(22, 58)}%,${rnd(0.08, 0.3)})`;
+      const y = rnd(0, h);
+      g2.beginPath(); g2.ellipse(rnd(0, w), y, rnd(20, 160), rnd(4, 22), 0, 0, 7); g2.fill();
+    }
+  });
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(90000, 64, 40), new THREE.MeshLambertMaterial({map: planetTex.t}));
+  planet.position.set(-70000, -95000, -120000);
+  planet.rotation.set(0.4, 1.0, 0.2);
+  sky.add(planet);
+}
+const grey = c => new THREE.MeshLambertMaterial({color: c});
+const WRECK = V(0, 0, -1500);
+{
+  const w = new THREE.Group();
+  w.position.copy(WRECK);
+  const m = grey(0x59616b), m2 = grey(0x3d444d);
+  const add = (sx, sy, sz, x, y, z, mat = m, rx = 0, rz = 0) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+    b.position.set(x, y, z); b.rotation.set(rx, 0, rz); w.add(b);
+  };
+  add(60, 60, 420, 0, 0, 0);
+  add(300, 14, 90, 0, 0, -120, m2);
+  add(14, 260, 60, 0, 20, 110, m2);
+  add(120, 120, 80, 0, 0, 240, m2, 0.3, 0.2);
+  add(40, 40, 200, 150, 60, 60, m, 0.5, 0.4);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(170, 12, 8, 40, 4.6), m);
+  ring.position.z = -40; w.add(ring);
+  w.rotation.set(0.3, 0.5, 0.1);
+  scene.add(w);
+}
+const rocks = [];
+{
+  const N = 150;
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshLambertMaterial({color: 0x6f675f, flatShading: true}), N);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < N; i++) {
+    const d = V(rnd(-1, 1), rnd(-0.45, 0.45), rnd(-1, 1)).normalize().multiplyScalar(rnd(450, 3600));
+    const r = rnd(10, 75);
+    o.position.copy(WRECK).add(d);
+    if (o.position.distanceTo(V(0, 0, 900)) < 300) { i--; continue; }
+    o.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6));
+    o.scale.set(r * rnd(0.7, 1.2), r * rnd(0.6, 1), r * rnd(0.7, 1.2));
+    o.updateMatrix();
+    mesh.setMatrixAt(i, o.matrix);
+    rocks.push({p: o.position.clone(), r: r * 0.95});
+  }
+  scene.add(mesh);
+}
+const DUST = 500, dustBox = 260;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(DUST * 3);
+for (let i = 0; i < DUST * 3; i++) dustPos[i] = rnd(-dustBox / 2, dustBox / 2);
+dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({color: 0xaab4c0, size: 0.5, transparent: true, opacity: 0.7}));
+dust.frustumCulled = false;
+scene.add(dust);
+
+// ---------- the ship and its cockpit ----------
+const ship = new THREE.Group();
+scene.add(ship);
+const EYE = V(0, 1.0, 0);
+const head = new THREE.Group();
+head.position.copy(EYE);
+ship.add(head);
+head.add(camera);
+const dark = grey(0x23292f), mid = grey(0x3a424b), pale = grey(0x77818c), suit = grey(0x8a6f4a);
+function box(parent, sx, sy, sz, x, y, z, mat = dark) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+  b.position.set(x, y, z); parent.add(b); return b;
+}
+function bar(parent, a, b, t, mat = mid) {
+  const d = b.clone().sub(a);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(t, t, d.length()), mat);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize());
+  parent.add(m); return m;
+}
+// the hull seen from the seat
+box(ship, 1.7, 0.4, 0.5, 0, 0.52, -0.95);                 // dash
+box(ship, 1.9, 0.5, 1.6, 0, 0.12, -0.2);                  // floor tub
+box(ship, 0.18, 0.5, 1.5, -0.86, 0.5, -0.25, mid);        // left wall
+box(ship, 0.18, 0.5, 1.5, 0.86, 0.5, -0.25, mid);         // right wall
+box(ship, 0.34, 0.16, 0.9, -0.6, 0.5, -0.3);              // left console
+box(ship, 0.34, 0.16, 0.9, 0.6, 0.5, -0.3);               // right console
+box(ship, 1.3, 0.34, 3.4, 0, 0.42, -2.9, pale);           // nose
+box(ship, 0.5, 0.2, 1.6, 0, 0.36, -5.2, pale);
+box(ship, 0.22, 0.22, 2.6, -1.25, 0.3, -2.4, mid);        // guns
+box(ship, 0.22, 0.22, 2.6, 1.25, 0.3, -2.4, mid);
+box(ship, 0.9, 0.1, 0.5, -0.8, 0.34, -2.2, pale);
+box(ship, 0.9, 0.1, 0.5, 0.8, 0.34, -2.2, pale);
+bar(ship, V(-0.8, 0.8, -1.15), V(-0.42, 1.72, -0.25), 0.07);   // canopy frame
+bar(ship, V(0.8, 0.8, -1.15), V(0.42, 1.72, -0.25), 0.07);
+bar(ship, V(-0.42, 1.72, -0.25), V(0.42, 1.72, -0.25), 0.07);
+bar(ship, V(0, 0.82, -1.2), V(0, 1.72, -0.25), 0.045);
+bar(ship, V(-0.42, 1.72, -0.25), V(-0.42, 1.6, 0.6), 0.07);
+bar(ship, V(0.42, 1.72, -0.25), V(0.42, 1.6, 0.6), 0.07);
+// the pilot's own body: legs, arms, gloves
+box(ship, 0.17, 0.14, 0.52, -0.16, 0.5, -0.32, suit);
+box(ship, 0.17, 0.14, 0.52, 0.16, 0.5, -0.32, suit);
+box(ship, 0.15, 0.4, 0.15, -0.16, 0.3, -0.62, suit);
+box(ship, 0.15, 0.4, 0.15, 0.16, 0.3, -0.62, suit);
+const stick = new THREE.Group();
+stick.position.set(0.36, 0.56, -0.46);
+ship.add(stick);
+box(stick, 0.035, 0.2, 0.035, 0, 0.1, 0, mid);
+box(stick, 0.09, 0.09, 0.11, 0, 0.17, 0, suit);
+bar(ship, V(0.3, 0.72, -0.05), V(0.36, 0.7, -0.42), 0.08, suit);
+const lever = new THREE.Group();
+lever.position.set(-0.52, 0.58, -0.4);
+ship.add(lever);
+box(lever, 0.03, 0.16, 0.03, 0, 0.08, 0, mid);
+box(lever, 0.1, 0.08, 0.09, 0, 0.15, 0, suit);
+bar(ship, V(-0.34, 0.72, -0.05), V(-0.5, 0.7, -0.36), 0.08, suit);
+const cabinLight = new THREE.PointLight(0x9fc4ff, 0.9, 3.5);
+cabinLight.position.set(0, 1.5, -0.3);
+ship.add(cabinLight);
+
+// three screens on the dash
+function screen(x, yaw) {
+  const s = canvasTex(512, 360);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), new THREE.MeshBasicMaterial({map: s.t}));
+  m.position.set(x, 0.75, -0.72);
+  m.rotation.order = 'YXZ';
+  m.rotation.set(-0.42, yaw, 0);
+  ship.add(m);
+  box(ship, 0.38, 0.28, 0.03, x, 0.75, -0.745, mid).rotation.copy(m.rotation);
+  return s;
+}
+const mfdL = screen(-0.44, 0.34), mfdC = screen(0, 0), mfdR = screen(0.44, -0.34);
+// the switch row under the centre screen
+const panel = canvasTex(1024, 256, (g, w, h) => {
+  g.fillStyle = '#161b21'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#c9d2dc'; g.font = '600 34px system-ui,sans-serif'; g.textAlign = 'center';
+  ['ПРЕДОХР.', 'ОРУЖИЕ', 'ЩИТ', 'ДВИГ.', 'ЦЕЛЬ'].forEach((s, i) => g.fillText(s, 112 + i * 200, 60));
+  g.strokeStyle = '#4a5562'; g.lineWidth = 3; g.strokeRect(220, 12, 584, 232);
+  g.font = '500 24px system-ui,sans-serif'; g.fillStyle = '#7f8b98'; g.fillText('ЭНЕРГИЯ', 512, 236);
+});
+const panelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.2), new THREE.MeshBasicMaterial({map: panel.t}));
+panelMesh.position.set(0, 0.55, -0.58);
+panelMesh.rotation.x = -0.95;
+ship.add(panelMesh);
+const buttons = ['arm', 'w', 's', 'e', 'tgt'].map((id, i) => {
+  const mat = new THREE.MeshBasicMaterial({color: 0x555555});
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.03, 0.05), mat);
+  panelMesh.add(m);
+  m.position.set(-0.3125 + i * 0.156, -0.025, 0.015);
+  m.rotation.x = Math.PI / 2;
+  return {id, m, mat, down: 0};
+});
+const BUTTON_NAME = {arm: 'предохранитель оружия', w: 'энергию на оружие', s: 'энергию на щит', e: 'энергию на двигатели', tgt: 'следующую цель'};
+
+// the helmet visor: a glass in front of the eyes, a little loose on the head
+const visor = canvasTex(1024, 576);
+const VIS_D = 0.4, VIS_W = 0.68, VIS_H = VIS_W * 576 / 1024;
+const visorMesh = new THREE.Mesh(new THREE.PlaneGeometry(VIS_W, VIS_H),
+  new THREE.MeshBasicMaterial({map: visor.t, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending}));
+visorMesh.renderOrder = 10;
+visorMesh.position.z = -VIS_D;
+head.add(visorMesh);
+// the shield seen from inside
+const bubble = new THREE.Mesh(new THREE.SphereGeometry(7, 24, 16),
+  new THREE.MeshBasicMaterial({color: 0x58d6ff, transparent: true, opacity: 0, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false}));
+ship.add(bubble);
+const muzzle = [-1.25, 1.25].map(x => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({color: 0xffd9a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false}));
+  m.position.set(x, 0.3, -3.8); ship.add(m); return m;
+});
+
+// ---------- drones, bolts, blasts ----------
+const drones = [];
+function makeDrone() {
+  const g = new THREE.Group();
+  const m = grey(0x8d3b33), m2 = grey(0x2b2f36);
+  box(g, 3.4, 1.4, 9, 0, 0, 0, m);
+  box(g, 15, 0.4, 3.4, 0, 0, -1.5, m2);
+  box(g, 0.5, 3.6, 2.6, 0, 1.4, -3.4, m2);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), new THREE.MeshBasicMaterial({color: 0xff7a3c}));
+  glow.position.z = -4.8; g.add(glow);
+  scene.add(g);
+  return g;
+}
+const BOLTS = 160;
+function boltMesh(color) {
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.28, 9), new THREE.MeshBasicMaterial({color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false}), BOLTS);
+  m.frustumCulled = false; m.count = 0; scene.add(m); return m;
+}
+const myBoltMesh = boltMesh(0x9ff6ff), foeBoltMesh = boltMesh(0xff6a4a);
+const blasts = [];
+for (let i = 0; i < 10; i++) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({color: 0xffc27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false}));
+  m.visible = false; scene.add(m); blasts.push({m, t: 0, life: 0, size: 1});
+}
+function blast(p, size, life = 0.6) {
+  const b = blasts.reduce((a, c) => (c.t >= c.life ? c : a.t / a.life > c.t / c.life ? a : c));
+  b.m.position.copy(p); b.t = 0; b.life = life; b.size = size; b.m.visible = true;
+}
+
+// ---------- sound ----------
+let ac = null, engGain = null, engOsc = null, noiseBuf = null;
+function audioStart() {
+  if (ac) return;
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    engOsc = ac.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 50;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220;
+    engGain = ac.createGain(); engGain.gain.value = 0.03;
+    engOsc.connect(f).connect(engGain).connect(ac.destination); engOsc.start();
+  } catch { ac = null; }
+}
+function blip(freq, dur, vol, type = 'square', slide = 0) {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), ac.currentTime + dur);
+  g.gain.value = vol; g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+function noise(dur, vol, cutoff) {
+  if (!ac) return;
+  const s = ac.createBufferSource(); s.buffer = noiseBuf;
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff;
+  const g = ac.createGain(); g.gain.value = vol; g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  s.connect(f).connect(g).connect(ac.destination); s.start(); s.stop(ac.currentTime + dur);
+}
+
+// ---------- the state of the fight ----------
+const S = {};
+const POWER = {w: 'ОРУЖИЕ', s: 'ЩИТ', e: 'ДВИГАТЕЛИ'};
+function reset() {
+  ship.position.set(0, 40, 1100);
+  ship.quaternion.identity();
+  Object.assign(S, {
+    t: 0, vel: V(0, 0, -90), throttle: 0.5, boost: 1, rate: V(), debt: {yaw: 0, pitch: 0},
+    look: {yaw: 0, pitch: 0}, headOff: V(), trauma: 0, shield: 100, hull: 100, sinceHit: 9, heat: 0, hot: false,
+    armed: false, power: 'w', fireCd: 0, gun: 0, target: 0, kills: 0, over: null, hitFlash: 0, shieldFlash: 0,
+    msgs: [], focus: null, alert: false, bolts: [], foeBolts: [], shots: 0, hits: 0, alarm: 0,
+  });
+  for (const d of drones) scene.remove(d.g);
+  drones.length = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    const p = WRECK.clone().add(V(Math.cos(a) * 700, rnd(-120, 120), Math.sin(a) * 700));
+    drones.push({g: makeDrone(), p, v: V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(120), hp: 6, state: 'patrol', timer: rnd(2, 5), cd: 0, away: V(), name: 'ДРОН-' + (i + 1), jit: V()});
+  }
+  say('ОРУЖИЕ НА ПРЕДОХРАНИТЕЛЕ: ДЕРЖИТЕ F, ВЗГЛЯД НА ТУМБЛЕР, ЩЕЛЧОК', 9);
+}
+function say(text, life = 3) { S.msgs.push({text, life}); if (S.msgs.length > 3) S.msgs.shift(); }
+
+const tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), t1 = V(), t2 = V(), t3 = V();
+// When a shot at speed s from the origin meets a thing at P moving with V: the time, or null.
+function intercept(P, Vr, s) {
+  const a = Vr.dot(Vr) - s * s, b = 2 * P.dot(Vr), c = P.dot(P);
+  const disc = b * b - 4 * a * c;
+  if (disc < 0 || Math.abs(a) < 1e-6) return null;
+  const q = Math.sqrt(disc), r1 = (-b - q) / (2 * a), r2 = (-b + q) / (2 * a);
+  const t = Math.min(r1 > 0 ? r1 : Infinity, r2 > 0 ? r2 : Infinity);
+  return isFinite(t) ? t : null;
+}
+const BOLT_V = 950, FOE_BOLT_V = 520;
+function leadPoint(d, out) {
+  t1.copy(d.p).sub(ship.position); t2.copy(d.v).sub(S.vel);
+  const t = intercept(t1, t2, BOLT_V);
+  if (t === null) return null;
+  return out.copy(d.p).addScaledVector(t2, t);
+}
+function press(id) {
+  const b = buttons.find(x => x.id === id);
+  if (b) b.down = 0.15;
+  blip(1400, 0.04, 0.05); noise(0.03, 0.08, 3000);
+  if (id === 'arm') {
+    S.armed = !S.armed;
+    say(S.armed ? 'ОРУЖИЕ БОЕВОЕ' : 'ОРУЖИЕ НА ПРЕДОХРАНИТЕЛЕ');
+  } else if (id === 'tgt') {
+    if (drones.length) S.target = (S.target + 1) % drones.length;
+  } else if (POWER[id]) {
+    S.power = id; say('ЭНЕРГИЯ: ' + POWER[id], 2);
+  }
+}
+function damage(n, from) {
+  S.sinceHit = 0;
+  const toShield = Math.min(S.shield, n);
+  S.shield -= toShield;
+  const rest = n - toShield;
+  if (rest > 0) {
+    S.hull = Math.max(0, S.hull - rest);
+    S.hitFlash = 1; S.trauma = Math.min(1, S.trauma + 0.6);
+    noise(0.35, 0.5, 500); blip(90, 0.3, 0.25, 'sawtooth', -50);
+  } else {
+    S.shieldFlash = 1; S.trauma = Math.min(1, S.trauma + 0.25);
+    noise(0.18, 0.25, 1800); blip(520, 0.12, 0.06, 'sine', -200);
+  }
+  if (S.hull <= 0 && !S.over) end(false, from);
+}
+function end(won, why) {
+  S.over = won ? 'won' : 'lost';
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('title').textContent = won ? 'Сектор чист' : 'Корабль потерян';
+  const acc = S.shots ? Math.round(100 * S.hits / S.shots) : 0;
+  $('lead').textContent = (won ? 'Все четыре дрона сбиты' : 'Сбито дронов: ' + S.kills + ' из 4' + (why ? '; ' + why : '')) +
+    `. Время: ${Math.round(S.t)} с, попаданий: ${acc}% выстрелов, корпус: ${Math.round(S.hull)}%.`;
+  $('go').textContent = 'Ещё раз';
+  $('start').hidden = false;
+}
+
+// One step of the fight. `inp`: dx, dy (mouse, radians), roll, thr, sx, sy, boost, fire, free (F held).
+function step(dt, inp) {
+  S.t += dt;
+  // --- the pilot's hands: stick and throttle ---
+  if (inp.free) {
+    S.look.yaw = clamp(S.look.yaw - inp.dx, -1.3, 1.3);
+    S.look.pitch = clamp(S.look.pitch - inp.dy, -1.05, 0.7);
+  } else {
+    S.debt.yaw = clamp(S.debt.yaw - inp.dx, -0.7, 0.7);
+    S.debt.pitch = clamp(S.debt.pitch - inp.dy, -0.7, 0.7);
+    S.look.yaw *= Math.exp(-dt * 9); S.look.pitch *= Math.exp(-dt * 9);
+  }
+  const maxRate = 1.5;
+  const wantYaw = clamp(S.debt.yaw * 7, -maxRate, maxRate), wantPitch = clamp(S.debt.pitch * 7, -maxRate, maxRate);
+  const k = 1 - Math.exp(-dt * 10);
+  S.rate.y += (wantYaw - S.rate.y) * k;
+  S.rate.x += (wantPitch - S.rate.x) * k;
+  S.rate.z += (inp.roll * 1.9 - S.rate.z) * (1 - Math.exp(-dt * 6));
+  S.debt.yaw -= S.rate.y * dt; S.debt.pitch -= S.rate.x * dt;
+  tmpE.set(S.rate.x * dt, S.rate.y * dt, S.rate.z * dt);
+  ship.quaternion.multiply(tmpQ.setFromEuler(tmpE)).normalize();
+  S.throttle = clamp(S.throttle + inp.thr * dt * 0.6, 0, 1);
+  if (inp.zero) S.throttle = 0;
+  const eng = S.power === 'e';
+  const boosting = inp.boost && S.boost > 0.02 && S.throttle > 0.1;
+  S.boost = clamp(S.boost + (boosting ? -dt / 4 : dt / (eng ? 5 : 10)), 0, 1);
+  const top = (eng ? 250 : 200) * S.throttle + (boosting ? 180 : 0);
+  const fwd = t1.set(0, 0, -1).applyQuaternion(ship.quaternion);
+  const want = t2.copy(fwd).multiplyScalar(top);
+  want.addScaledVector(t3.set(1, 0, 0).applyQuaternion(ship.quaternion), inp.sx * 45);
+  want.addScaledVector(t3.set(0, 1, 0).applyQuaternion(ship.quaternion), inp.sy * 45);
+  const before = t3.copy(S.vel);
+  S.vel.lerp(want, 1 - Math.exp(-dt * (boosting ? 2.2 : 1.5)));
+  // the head leans against the push of the seat
+  const acc = before.sub(S.vel).divideScalar(-dt).applyQuaternion(tmpQ.copy(ship.quaternion).invert());
+  S.headOff.lerp(acc.multiplyScalar(-0.0016).clampLength(0, 0.09), 1 - Math.exp(-dt * 6));
+  ship.position.addScaledVector(S.vel, dt);
+  // --- rocks ---
+  for (const r of rocks) {
+    const d = t1.copy(ship.position).sub(r.p), min = r.r + 5;
+    if (d.lengthSq() < min * min) {
+      const n = d.normalize(), into = S.vel.dot(n);
+      ship.position.copy(r.p).addScaledVector(n, min);
+      if (into < 0) { S.vel.addScaledVector(n, -1.5 * into); damage(Math.min(60, -into * 0.35), 'столкновение с обломком'); }
+    }
+  }
+  // --- shield, heat ---
+  S.sinceHit += dt;
+  const sh = S.power === 's';
+  if (S.sinceHit > (sh ? 2 : 4)) S.shield = Math.min(100, S.shield + dt * (sh ? 26 : 12));
+  S.heat = Math.max(0, S.heat - dt * 0.33);
+  if (S.hot && S.heat < 0.35) S.hot = false;
+  // --- guns ---
+  S.fireCd -= dt;
+  if (!inp.free && inp.fire && S.fireCd <= 0 && !S.over) {
+    if (!S.armed) { S.fireCd = 0.6; blip(180, 0.08, 0.06); say('ОРУЖИЕ НА ПРЕДОХРАНИТЕЛЕ', 1.5); }
+    else if (S.hot) { S.fireCd = 0.3; blip(240, 0.05, 0.05); }
+    else {
+      const wp = S.power === 'w';
+      S.fireCd = wp ? 0.075 : 0.11;
+      S.heat += wp ? 0.022 : 0.034;
+      if (S.heat >= 1) { S.hot = true; say('ПЕРЕГРЕВ ОРУДИЙ', 2); }
+      S.gun ^= 1; S.shots++;
+      const fwd2 = V(0, 0, -1).applyQuaternion(ship.quaternion);
+      const from = V(S.gun ? 1.25 : -1.25, 0.3, -3.8).applyQuaternion(ship.quaternion).add(ship.position);
+      // a little help from the gun mounts: near the lead mark they finish the aim
+      const d = drones[S.target], lp = d && leadPoint(d, V());
+      let dir = fwd2.clone().multiplyScalar(600).add(ship.position).sub(from).normalize();
+      if (lp) { const to = lp.sub(from).normalize(); if (to.angleTo(fwd2) < 0.05) dir = to; }
+      S.bolts.push({p: from, v: dir.multiplyScalar(BOLT_V).add(S.vel), life: 2.2});
+      muzzle[S.gun].material.opacity = 1;
+      S.trauma = Math.min(1, S.trauma + 0.05);
+      noise(0.07, 0.16, 1400); blip(S.gun ? 150 : 135, 0.06, 0.07, 'square', -60);
+      for (const x of drones) if (x.state === 'patrol') x.state = 'attack';
+    }
+  }
+  moveBolts(S.bolts, dt, b => {
+    for (const d of drones) {
+      if (segDist(b, d.p, d.v, dt) < 9) {
+        d.hp--; S.hits++; blast(b.p, 7, 0.25); blip(900, 0.05, 0.05, 'triangle');
+        if (d.state === 'patrol') for (const x of drones) x.state = 'attack';
+        if (d.hp <= 0) kill(d);
+        return true;
+      }
+    }
+    return false;
+  });
+  moveBolts(S.foeBolts, dt, b => {
+    if (segDist(b, ship.position, S.vel, dt) < 5) { damage(9, 'сбит огнём дрона'); return true; }
+    return false;
+  });
+  // --- drones ---
+  const attackers = drones.filter(d => d.state === 'attack').length;
+  for (const d of drones) {
+    const toMe = t1.copy(ship.position).sub(d.p), dist = toMe.length();
+    d.timer -= dt; d.cd -= dt;
+    if (d.state === 'patrol' && dist < 1500) for (const x of drones) x.state = 'wait';
+    if (d.state === 'wait' && (attackers < 2 || drones.length <= 2)) { d.state = 'attack'; d.timer = rnd(7, 11); }
+    let goal;
+    if (d.state === 'patrol' || d.state === 'wait') {
+      // circle the wreck (patrol) or the player at a distance (waiting for a turn)
+      const c = d.state === 'patrol' ? WRECK : ship.position, rad = d.state === 'patrol' ? 700 : 1000;
+      const r = t2.copy(d.p).sub(c); r.y *= 0.3;
+      goal = t3.set(-r.z, 0, r.x).normalize().multiplyScalar(260).add(r.normalize().multiplyScalar(rad)).add(c);
+    } else if (d.state === 'attack') {
+      if (d.timer < 0 && dist > 400) { d.jit.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(14); d.timer = rnd(1, 2); }
+      const tt = dist / FOE_BOLT_V;
+      goal = t3.copy(ship.position).addScaledVector(S.vel, tt).add(d.jit);
+      if (dist < 170) { d.state = 'break'; d.timer = rnd(3, 4.5); d.away.set(rnd(-1, 1), rnd(-0.6, 0.6), rnd(-1, 1)).normalize().multiplyScalar(1100).add(d.p); }
+    } else {
+      goal = t3.copy(d.away);
+      if (d.timer < 0) { d.state = attackers <= 2 ? 'attack' : 'wait'; d.timer = rnd(7, 11); }
+    }
+    const speed = d.v.length(), dir = t2.copy(d.v).divideScalar(speed), wantDir = goal.sub(d.p).normalize();
+    for (const r of rocks) {  // keep clear of rocks ahead
+      const off = t1.copy(d.p).sub(r.p), near = r.r + 70;
+      if (off.lengthSq() < near * near) wantDir.addScaledVector(off.normalize(), 1.2).normalize();
+    }
+    const ang = dir.angleTo(wantDir), turn = Math.min(1, (d.state === 'attack' ? 0.95 : 1.3) * dt / Math.max(ang, 1e-4));
+    dir.lerp(wantDir, turn).normalize();
+    const wantSpeed = d.state === 'attack' ? 165 : d.state === 'break' ? 210 : 120;
+    d.v.copy(dir).multiplyScalar(speed + (wantSpeed - speed) * (1 - Math.exp(-dt)));
+    d.p.addScaledVector(d.v, dt);
+    if (d.state === 'attack' && d.cd <= 0 && dist < 800 && ang < 0.07 && !S.over) {
+      d.cd = 0.22;
+      const aim = dir.clone().add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(0.012)).normalize();
+      S.foeBolts.push({p: d.p.clone().addScaledVector(dir, 6), v: aim.multiplyScalar(FOE_BOLT_V).add(d.v), life: 2.5});
+    }
+  }
+  S.alert = drones.some(d => d.state === 'attack' && d.p.distanceTo(ship.position) < 900);
+  // --- fading things ---
+  S.trauma = Math.max(0, S.trauma - dt * 1.4);
+  S.hitFlash = Math.max(0, S.hitFlash - dt * 1.6);
+  S.shieldFlash = Math.max(0, S.shieldFlash - dt * 2.5);
+  for (const m of S.msgs) m.life -= dt;
+  while (S.msgs.length && S.msgs[0].life <= 0) S.msgs.shift();
+  for (const b of buttons) b.down = Math.max(0, b.down - dt);
+  for (const b of blasts) if (b.t < b.life) b.t += dt;
+  for (const m of muzzle) m.material.opacity = Math.max(0, m.material.opacity - dt * 14);
+  if (S.hull < 35 && !S.over) { S.alarm -= dt; if (S.alarm <= 0) { S.alarm = 0.8; blip(660, 0.18, 0.05, 'square'); } }
+}
+function segDist(b, p, v, dt) {
+  // closest pass of a bolt to a thing during this step, both moving straight
+  const rp = t1.copy(b.p).sub(p), rv = t2.copy(b.v).sub(v);
+  const tt = clamp(-rp.dot(rv) / Math.max(rv.lengthSq(), 1e-6), 0, dt);
+  return rp.addScaledVector(rv, tt).length();
+}
+function moveBolts(list, dt, hit) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const b = list[i];
+    b.life -= dt;
+    if (b.life <= 0 || hit(b)) { list.splice(i, 1); continue; }
+    b.p.addScaledVector(b.v, dt);
+  }
+}
+function kill(d) {
+  const i = drones.indexOf(d);
+  drones.splice(i, 1); scene.remove(d.g);
+  blast(d.p, 60, 0.9); blast(d.p, 28, 0.4);
+  noise(0.9, 0.5, 700); blip(70, 0.6, 0.3, 'sawtooth', -40);
+  S.kills++;
+  if (S.target >= drones.length) S.target = 0;
+  if (!drones.length) { say('СЕКТОР ЧИСТ', 5); setTimeout(() => end(true), 1800); }
+  else say('ЦЕЛЬ УНИЧТОЖЕНА · ОСТАЛОСЬ ' + drones.length, 3);
+}
+
+// ---------- drawing: the visor and the screens ----------
+const TEAL = '#7fe9d8', AMBER = '#ffb45e', RED = '#ff5a4a';
+const headInv = new THREE.Quaternion(), headPos = V();
+function toVisor(worldPoint, out) {
+  // where on the visor glass the eye sees a point of the world
+  const d = t1.copy(worldPoint).sub(headPos).applyQuaternion(headInv);
+  out.behind = d.z > -0.01;
+  const z = Math.max(0.01, -d.z);
+  out.x = 512 + (d.x / z * VIS_D - visorMesh.position.x) / VIS_W * 1024;
+  out.y = 288 - (d.y / z * VIS_D - visorMesh.position.y) / VIS_H * 576;
+  out.on = !out.behind && out.x > 20 && out.x < 1004 && out.y > 20 && out.y < 556;
+  return out;
+}
+const vp = {}, vq = {};
+function drawVisor(free) {
+  const g = visor.g;
+  g.clearRect(0, 0, 1024, 576);
+  g.lineWidth = 2; g.font = '600 17px ui-monospace,Consolas,monospace'; g.textAlign = 'center';
+  // the edge of the glass
+  g.strokeStyle = 'rgba(127,233,216,.22)';
+  g.beginPath(); g.roundRect(6, 6, 1012, 564, 60); g.stroke();
+  // where the guns point
+  toVisor(t2.set(0, 0, -600).applyQuaternion(ship.quaternion).add(ship.position), vp);
+  g.strokeStyle = S.armed ? (S.hot ? RED : TEAL) : 'rgba(127,233,216,.45)';
+  g.beginPath(); g.arc(vp.x, vp.y, 9, 0, 7);
+  g.moveTo(vp.x - 22, vp.y); g.lineTo(vp.x - 11, vp.y); g.moveTo(vp.x + 11, vp.y); g.lineTo(vp.x + 22, vp.y);
+  g.moveTo(vp.x, vp.y - 22); g.lineTo(vp.x, vp.y - 11); g.stroke();
+  const bore = {x: vp.x, y: vp.y};
+  drones.forEach((d, i) => {
+    const sel = i === S.target, dist = d.p.distanceTo(ship.position);
+    toVisor(d.p, vp);
+    g.strokeStyle = g.fillStyle = sel ? AMBER : RED;
+    if (vp.on) {
+      const s = clamp(9000 / dist, 12, 46);
+      g.lineWidth = sel ? 3 : 1.5;
+      g.beginPath();
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        g.moveTo(vp.x + sx * s, vp.y + sy * s * 0.5); g.lineTo(vp.x + sx * s, vp.y + sy * s); g.lineTo(vp.x + sx * s * 0.5, vp.y + sy * s);
+      }
+      g.stroke();
+      g.fillText(dist < 1000 ? Math.round(dist) + ' м' : (dist / 1000).toFixed(1) + ' км', vp.x, vp.y + s + 20);
+      if (sel) g.fillText(d.name, vp.x, vp.y - s - 9);
+    } else if (sel) {
+      // off the glass: an arrow at its edge
+      let ax = vp.x - 512, ay = vp.y - 288;
+      if (vp.behind) { ax = -ax; ay = -ay; }
+      const a = Math.atan2(ay, ax), ex = 512 + Math.cos(a) * 440, ey = 288 + Math.sin(a) * 240;
+      g.save(); g.translate(ex, ey); g.rotate(a);
+      g.beginPath(); g.moveTo(16, 0); g.lineTo(-10, -11); g.lineTo(-10, 11); g.closePath(); g.fill(); g.restore();
+    }
+    if (sel && leadPoint(d, t3)) {
+      toVisor(t3, vq);
+      if (vq.on) {
+        g.lineWidth = 2; g.strokeStyle = AMBER;
+        g.beginPath(); g.arc(vq.x, vq.y, 15, 0, 7); g.moveTo(vq.x - 4, vq.y); g.lineTo(vq.x + 4, vq.y); g.stroke();
+        if (vp.on) { g.setLineDash([4, 6]); g.beginPath(); g.moveTo(vp.x, vp.y); g.lineTo(vq.x, vq.y); g.stroke(); g.setLineDash([]); }
+        if (Math.hypot(vq.x - bore.x, vq.y - bore.y) < 30 && S.armed) { g.beginPath(); g.arc(vq.x, vq.y, 21, 0, 7); g.stroke(); }
+      }
+    }
+  });
+  // the numbers of the body and the ship, low on the glass
+  g.lineWidth = 2; g.textAlign = 'left'; g.fillStyle = g.strokeStyle = TEAL;
+  g.font = '600 30px ui-monospace,Consolas,monospace';
+  g.fillText(String(Math.round(S.vel.length())).padStart(3, ' '), 92, 400);
+  g.font = '600 15px ui-monospace,Consolas,monospace';
+  g.fillText('м/с', 152, 400); g.fillText('ТЯГА', 92, 424);
+  g.strokeRect(62, 320, 14, 110); g.fillRect(64, 428 - 106 * S.throttle, 10, 106 * S.throttle);
+  g.fillStyle = AMBER; g.fillRect(48, 428 - 106 * S.boost, 6, 106 * S.boost);
+  g.textAlign = 'right'; g.fillStyle = TEAL;
+  g.fillText('ЩИТ ' + String(Math.round(S.shield)).padStart(3, ' '), 940, 378);
+  g.fillStyle = S.hull < 35 ? RED : TEAL;
+  g.fillText('КОРПУС ' + String(Math.round(S.hull)).padStart(3, ' '), 940, 400);
+  g.fillStyle = g.strokeStyle = S.hot ? RED : S.heat > 0.7 ? AMBER : TEAL;
+  g.fillText('НАГРЕВ', 940, 424); g.strokeRect(952, 320, 14, 110); g.fillRect(954, 428 - 106 * Math.min(1, S.heat), 10, 106 * Math.min(1, S.heat));
+  g.textAlign = 'center';
+  g.fillStyle = S.armed ? AMBER : 'rgba(127,233,216,.6)';
+  g.fillText(S.armed ? 'ОРУЖИЕ БОЕВОЕ' : 'ПРЕДОХРАНИТЕЛЬ', 512, 130);
+  if (S.alert && Math.floor(S.t * 4) % 2) { g.fillStyle = RED; g.fillText('ПОД ОГНЁМ', 512, 156); }
+  S.msgs.forEach((m, i) => {
+    g.fillStyle = `rgba(255,180,94,${clamp(m.life, 0, 1)})`;
+    g.font = '600 19px ui-monospace,Consolas,monospace';
+    g.fillText(m.text, 512, 60 + i * 26);
+  });
+  if (free) {
+    g.fillStyle = TEAL; g.font = '600 15px ui-monospace,Consolas,monospace';
+    g.beginPath(); g.arc(512, 288, 3, 0, 7); g.fill();
+    g.fillText(S.focus ? 'ЩЕЛЧОК: ' + BUTTON_NAME[S.focus].toUpperCase() : 'РУКА СВОБОДНА', 512, 320);
+  }
+  // cracks in the glass once the hull has gone
+  if (S.hull < 60) {
+    g.strokeStyle = 'rgba(220,235,245,.5)'; g.lineWidth = 1.5;
+    const n = Math.ceil((60 - S.hull) / 10);
+    for (let i = 0; i < n; i++) {
+      let x = 160 + (i * 331) % 700, y = 90 + (i * 197) % 380;
+      g.beginPath(); g.moveTo(x, y);
+      for (let j = 0; j < 5; j++) { x += Math.sin(i * 7 + j * 3) * 46; y += Math.cos(i * 5 + j * 4) * 38; g.lineTo(x, y); }
+      g.stroke();
+    }
+  }
+  if (S.hitFlash > 0) {
+    const gr = g.createRadialGradient(512, 288, 180, 512, 288, 560);
+    gr.addColorStop(0, 'rgba(255,60,40,0)'); gr.addColorStop(1, `rgba(255,60,40,${0.75 * S.hitFlash})`);
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 576);
+  }
+  visor.t.needsUpdate = true;
+}
+function mfdBase(s, title) {
+  const g = s.g;
+  g.fillStyle = '#06141a'; g.fillRect(0, 0, 512, 360);
+  g.strokeStyle = '#1f6f78'; g.lineWidth = 2; g.strokeRect(4, 4, 504, 352);
+  g.fillStyle = TEAL; g.font = '600 22px ui-monospace,Consolas,monospace'; g.textAlign = 'left';
+  g.fillText(title, 16, 30);
+  return g;
+}
+function drawScreens() {
+  // left: the scope, the ship in the middle, the nose up
+  let g = mfdBase(mfdL, 'ОБЗОР 3 км');
+  g.strokeStyle = '#1f6f78';
+  for (const r of [50, 100, 150]) { g.beginPath(); g.arc(256, 195, r, 0, 7); g.stroke(); }
+  g.beginPath(); g.moveTo(256, 30); g.lineTo(256, 356); g.moveTo(90, 195); g.lineTo(422, 195); g.stroke();
+  const inv = tmpQ.copy(ship.quaternion).invert();
+  const dot = (p, color, r, ring) => {
+    const d = t1.copy(p).sub(ship.position).applyQuaternion(inv);
+    const x = 256 + clamp(d.x / 20, -160, 160), y = 195 + clamp(d.z / 20, -150, 150);
+    g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = color; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - clamp(d.y / 20, -40, 40)); g.stroke();
+    if (ring) { g.beginPath(); g.arc(x, y, r + 6, 0, 7); g.stroke(); }
+  };
+  dot(WRECK, '#5f7f88', 9);
+  drones.forEach((d, i) => dot(d.p, i === S.target ? AMBER : RED, 6, i === S.target));
+  g.fillStyle = TEAL; g.beginPath(); g.moveTo(256, 185); g.lineTo(249, 203); g.lineTo(263, 203); g.fill();
+  mfdL.t.needsUpdate = true;
+  // centre: the ship
+  g = mfdBase(mfdC, 'КОРАБЛЬ');
+  const row = (y, label, v, color) => {
+    g.fillStyle = TEAL; g.fillText(label, 16, y);
+    g.strokeStyle = '#1f6f78'; g.strokeRect(170, y - 20, 250, 22);
+    g.fillStyle = color; g.fillRect(172, y - 18, 246 * clamp(v, 0, 1), 18);
+    g.fillStyle = TEAL; g.fillText(String(Math.round(v * 100)).padStart(3, ' '), 434, y);
+  };
+  row(80, 'ЩИТ', S.shield / 100, '#58d6ff');
+  row(118, 'КОРПУС', S.hull / 100, S.hull < 35 ? RED : TEAL);
+  row(156, 'НАГРЕВ', S.heat, S.hot ? RED : AMBER);
+  row(194, 'ФОРСАЖ', S.boost, AMBER);
+  g.fillStyle = TEAL; g.fillText('ЭНЕРГИЯ', 16, 250);
+  Object.entries(POWER).forEach(([id, name], i) => {
+    g.fillStyle = S.power === id ? AMBER : '#1f6f78';
+    g.fillRect(16 + i * 164, 264, 152, 40);
+    g.fillStyle = '#06141a'; g.textAlign = 'center'; g.fillText(name, 92 + i * 164, 292); g.textAlign = 'left';
+  });
+  g.fillStyle = S.armed ? AMBER : TEAL;
+  g.fillText(S.armed ? 'ОРУЖИЕ: БОЕВОЕ' : 'ОРУЖИЕ: ПРЕДОХРАНИТЕЛЬ', 16, 340);
+  mfdC.t.needsUpdate = true;
+  // right: the target
+  g = mfdBase(mfdR, 'ЦЕЛЬ');
+  const d = drones[S.target];
+  if (d) {
+    const rel = t1.copy(d.p).sub(ship.position), dist = rel.length();
+    const closing = -t2.copy(d.v).sub(S.vel).dot(rel) / dist;
+    g.fillStyle = AMBER; g.font = '600 34px ui-monospace,Consolas,monospace'; g.fillText(d.name, 16, 84);
+    g.font = '600 22px ui-monospace,Consolas,monospace'; g.fillStyle = TEAL;
+    g.fillText('ДАЛЬНОСТЬ   ' + Math.round(dist) + ' м', 16, 130);
+    g.fillText('СБЛИЖЕНИЕ   ' + Math.round(closing) + ' м/с', 16, 164);
+    g.fillText('ПОВЕДЕНИЕ   ' + ({patrol: 'ОБХОД', wait: 'ЖДЁТ', attack: 'АТАКА', break: 'ОТХОД'})[d.state], 16, 198);
+    g.fillText('КОРПУС', 16, 250);
+    for (let i = 0; i < 6; i++) { g.fillStyle = i < d.hp ? RED : '#1f6f78'; g.fillRect(130 + i * 44, 230, 38, 24); }
+  }
+  g.fillStyle = TEAL; g.font = '600 22px ui-monospace,Consolas,monospace';
+  g.fillText('ОСТАЛОСЬ ЦЕЛЕЙ  ' + drones.length, 16, 330);
+  mfdR.t.needsUpdate = true;
+}
+
+// ---------- the frame ----------
+const o3 = new THREE.Object3D();
+function boltsToMesh(list, mesh) {
+  const n = Math.min(list.length, BOLTS);
+  for (let i = 0; i < n; i++) {
+    const b = list[i];
+    o3.position.copy(b.p); o3.lookAt(t1.copy(b.p).add(b.v)); o3.updateMatrix();
+    mesh.setMatrixAt(i, o3.matrix);
+  }
+  mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+}
+let lastScreens = 0;
+function draw(free) {
+  // the head: free look, a lean into the turn, the push of the seat, the shake
+  const sh = S.trauma * S.trauma;
+  head.rotation.order = 'YXZ';
+  head.rotation.set(S.look.pitch + S.rate.x * 0.05 + rnd(-1, 1) * sh * 0.02, S.look.yaw + S.rate.y * 0.07 + rnd(-1, 1) * sh * 0.02, -S.rate.z * 0.03 + S.rate.y * 0.025);
+  head.position.copy(EYE).add(S.headOff);
+  visorMesh.position.set(-S.rate.y * 0.006 + S.headOff.x * 0.15, S.rate.x * 0.006 + S.headOff.y * 0.15, -VIS_D);
+  stick.rotation.set(-S.rate.x * 0.22, 0, S.rate.y * 0.22 + S.rate.z * 0.1);
+  lever.rotation.x = 0.5 - S.throttle;
+  bubble.material.opacity = S.shieldFlash * 0.35;
+  cabinLight.color.setHex(S.hull < 35 && Math.floor(S.t * 3) % 2 ? 0xff5040 : 0x9fc4ff);
+  buttons.forEach(b => {
+    const on = b.id === 'arm' ? S.armed : b.id === S.power;
+    b.mat.color.setHex(b.id === S.focus ? 0xffffff : on ? (b.id === 'arm' ? 0xff4030 : 0xffb45e) : b.id === 'arm' ? 0x5a1c16 : 0x4a5562);
+    b.m.position.z = 0.015 - (b.down > 0 ? 0.008 : 0);
+  });
+  for (const d of drones) { d.g.position.copy(d.p); d.g.lookAt(t1.copy(d.p).add(d.v)); }
+  boltsToMesh(S.bolts, myBoltMesh); boltsToMesh(S.foeBolts, foeBoltMesh);
+  for (const b of blasts) {
+    if (b.t >= b.life) { b.m.visible = false; continue; }
+    const k = b.t / b.life;
+    b.m.scale.setScalar(b.size * (0.3 + k)); b.m.material.opacity = 1 - k;
+  }
+  sky.position.copy(ship.position);
+  // dust stays around the ship: a speck that falls behind comes back in front
+  const p = dustGeo.attributes.position.array, h = dustBox / 2;
+  for (let i = 0; i < DUST * 3; i += 3) {
+    for (let a = 0; a < 3; a++) {
+      const c = ship.position.getComponent(a);
+      let v = p[i + a] - c;
+      if (v > h) v -= dustBox; else if (v < -h) v += dustBox;
+      p[i + a] = c + v;
+    }
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+  ship.updateMatrixWorld(true);
+  head.getWorldQuaternion(headInv).invert(); head.getWorldPosition(headPos);
+  // which switch the eyes rest on
+  S.focus = null;
+  if (free) {
+    const look = t2.set(0, 0, -1).applyQuaternion(tmpQ.copy(headInv).invert());
+    let best = 0.07;
+    for (const b of buttons) {
+      const a = b.m.getWorldPosition(t3).sub(headPos).normalize().angleTo(look);
+      if (a < best) { best = a; S.focus = b.id; }
+    }
+  }
+  drawVisor(free);
+  if (S.t - lastScreens > 0.1 || S.t < lastScreens) { lastScreens = S.t; drawScreens(); }
+  if (engGain) {
+    engGain.gain.value = 0.02 + S.throttle * 0.05 + (keys.ShiftLeft ? 0.03 : 0);
+    engOsc.frequency.value = 42 + S.vel.length() * 0.22;
+  }
+  renderer.render(scene, camera);
+}
+
+// ---------- input ----------
+const keys = {}, mouse = {dx: 0, dy: 0, fire: false};
+let running = false;
+const locked = () => document.pointerLockElement === canvas;
+addEventListener('keydown', e => {
+  if (!running) return;
+  if (['Space', 'Tab'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (e.code === 'KeyT') press('tgt');
+  if (e.code === 'Digit1') press('w');
+  if (e.code === 'Digit2') press('s');
+  if (e.code === 'Digit3') press('e');
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('mousemove', e => { if (locked()) { mouse.dx += e.movementX * 0.0016; mouse.dy += e.movementY * 0.0016; } });
+addEventListener('mousedown', e => {
+  if (!locked() || e.button !== 0) return;
+  if (keys.KeyF) { if (S.focus) press(S.focus); } else mouse.fire = true;
+});
+addEventListener('mouseup', () => { mouse.fire = false; });
+document.addEventListener('pointerlockchange', () => {
+  if (!locked() && running && !S.over) {
+    running = false; mouse.fire = false;
+    $('title').textContent = 'Бой стоит'; $('go').textContent = 'Вернуться в кабину'; $('start').hidden = false;
+  }
+});
+$('go').addEventListener('click', () => {
+  audioStart();
+  if (S.over) reset();
+  $('start').hidden = true; running = true;
+  const p = canvas.requestPointerLock && canvas.requestPointerLock();
+  if (p && p.catch) p.catch(() => {});
+});
+function readInput() {
+  const k = (a, b) => (keys[a] ? 1 : 0) - (keys[b] ? 1 : 0);
+  const inp = {dx: mouse.dx, dy: mouse.dy, roll: k('KeyQ', 'KeyE'), thr: k('KeyW', 'KeyS'), zero: !!keys.KeyX, sx: k('KeyD', 'KeyA'), sy: k('Space', 'KeyC'),
+    boost: !!keys.ShiftLeft, fire: mouse.fire, free: !!keys.KeyF};
+  mouse.dx = mouse.dy = 0;
+  return inp;
+}
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+reset();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  let free = false;
+  if (running && !S.over) { const inp = readInput(); free = inp.free; step(dt, inp); }
+  draw(free);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// For checks without a hand on the mouse: step the fight at 60 Hz, optionally with a
+// simple pilot that flies at the lead mark and fires.
+window.__arcade = {
+  state: () => ({t: S.t, hull: S.hull, shield: S.shield, kills: S.kills, drones: drones.length, armed: S.armed, power: S.power, over: S.over,
+    speed: S.vel.length(), shots: S.shots, hits: S.hits, focus: S.focus, pos: ship.position.toArray()}),
+  press,
+  look(yaw, pitch) { S.look.yaw = yaw; S.look.pitch = pitch; draw(true); return S.focus; },
+  simulate(seconds, {pilot = false, fire = false} = {}) {
+    for (let i = 0; i < seconds * 60 && !S.over; i++) {
+      const inp = {dx: 0, dy: 0, roll: 0, thr: 0, sx: 0, sy: 0, boost: false, fire, free: false};
+      const d = drones[S.target];
+      if (pilot && d && leadPoint(d, t3)) {
+        const l = t3.sub(ship.position).applyQuaternion(tmpQ.copy(ship.quaternion).invert());
+        S.debt.yaw = clamp(Math.atan2(-l.x, -l.z), -0.7, 0.7);
+        S.debt.pitch = clamp(Math.atan2(l.y, Math.hypot(l.x, l.z)), -0.7, 0.7);
+        inp.fire = Math.abs(S.debt.yaw) + Math.abs(S.debt.pitch) < 0.06 && l.length() < 1400;
+        inp.thr = l.length() > 500 ? 1 : -1;
+      }
+      step(1 / 60, inp);
+    }
+    draw(false);
+    return this.state();
+  },
+};
+</script>
