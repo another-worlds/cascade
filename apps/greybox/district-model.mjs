@@ -18,6 +18,27 @@
 // The mayor has levers too, always on his table: the crews of the dock and the medics of the clinic; and
 // he may ask the governor for a new goal with a new budget when the day of the old one has come.
 //
+// The town the mayor keeps going (the second part of this file). The mayor does not only steer the shop: he keeps
+// the whole settlement, and the shop is one of its enterprises.
+// - A second enterprise, «Цех челноков»: it eats the modules the assembly shop makes (12 to a shuttle), has crews
+//   of its own (two people from the labour exchange each, paid daily from the budget), fits 6 modules a crew a
+//   day in 16 working hours. A finished shuttle stands on the pad until the fleet takes it at 18:00 and pays the
+//   town for it. The mayor's lever: how many modules a day go there; what is left goes to the dock, as before.
+//   A small hauler carries them from the shop gate (`haul`): the trip is a state of the model, so the scene
+//   only draws where the hauler is.
+// - Three services, each with staff from the labour exchange and a daily cost, each with an effect the shop
+//   already has a place for: medicine (medics shorten healing), education («Учебный центр»: teachers make
+//   newcomers come stronger and learn faster), commerce («Торговый ряд»: stalls; off shift discontent falls
+//   faster). The levy on wages (0, 5, 10, 15 %) returns a share of every pay packet to the budget and costs
+//   discontent. A cap on overtime in the settlement (none, 2 h, 4 h) limits the shop manager's lever from above.
+// - Money has a name at every door (`book`): the governor's grants and bonus, the fleet's payment for a
+//   shuttle, the levy come in; the grants to the shop, the dock and medics, the wages of the town's staff go
+//   out. Modules are whole and conserved: made = shipped + at the gate + on the pallet + on the road + in
+//   the works' store + in the hull + in the shuttles built (`ledger`). People only move between the labour
+//   exchange (state 'pool') and a post ('town'); the shop's own people never.
+// With every lever untouched the town does nothing new: the first card of the fleet (a request for shuttles)
+// comes on day 3, and the mayor the player does not see keeps the rule «the fleet first».
+//
 // STAND-IN FOR THE CORE, as the shop model (ADR 0001). The dock, the clinic and the budget are single
 // numbers here, not people; the governor is only the sender of the goal. Who gets the mayor's chair in the
 // game (a grade or a post) is not decided: on the bench it is a button.
@@ -27,6 +48,20 @@ export const DOCK_CAP = 30, CREW_CAP = 15, CREW_FEE = 1500, CREW_H = 48, PAY_FEE
 export const CREWS_MAX = 3, MEDICS_MAX = 3, MEDIC_FEE = 80, HEAL_K = [1, 0.6, 0.4];   // a medic more: the injured are back sooner
 export const ANSWER_H = 2;                           // hours the post above takes to answer a request for a new goal
 export const GOAL_STEP = 6, GOAL_DAYS = 6;           // a new goal: six modules a day more, due on the sixth day after today
+// the town: the shuttle works and the services
+export const SHUTTLE_N = 12;                         // modules in one shuttle
+export const CREW_PEOPLE = 2, CREW_RATE = 6;         // people in a crew of the shuttle works; modules a crew fits in a day
+export const WORK_FROM = 6, WORK_TO = 22;            // the working hours of the shuttle works
+export const FEED_MAX = 24, FEED_STEP = 6;           // the lever: modules a day to the shuttle works
+export const WORKS_STORE = 36, HAUL_CAP = 12, HAUL_H = 2;   // what the works can hold; a trip of the hauler; hours one way
+export const READY_MAX = 2, FLEET_H = 18;            // shuttles that can stand on the pad; the fleet takes them at 18:00
+export const SHUTTLE_PRICE = 1200, BONUS = 1500;     // the fleet pays for a shuttle; the governor's bonus for a quick one
+export const CREWS_SH_MAX = 3, TEACH_MAX = 3, STALL_MAX = 3;
+export const WAGE_TOWN = {shuttle: 50, school: 70, market: 50};   // credits a day for one person
+export const LEARN_K = 1.2, TRAIN_K = 0.05, REST_K = 1;   // a teacher: newcomers learn 120 % faster and come 0.05 stronger; a stall: off-shift discontent falls 100 % faster
+export const CAPS = [0, 2, 4], LEVIES = [0, 5, 10, 15];   // the notches of the cap on overtime (hours) and of the levy (per cent)
+export const BOOKS = {gov: 'Губернатор: цели и субсидии', bonus: 'Губернатор: премия за челнок', fleet: 'Флот: оплата челноков', levy: 'Налог на зарплату',
+  shop: 'Бюджет цеху', dock: 'Бригады дока', medics: 'Медики', wages: 'Зарплата персонала поселения', pay: 'Доплата цеху'};
 // The budget that comes with a new goal pays the days until it is due (wages and kits grow with the target);
 // a second try at a missed goal gets less.
 export const grantOf = (who, target, full) => Math.round(target * (who === 'shop' ? 170 : 230) * (full ? 1 : 0.6) / 100) * 100;
@@ -54,6 +89,11 @@ export function createDistrict(seed = 7) {
     post: 'shop', budget: 6000,
     dock: {cap: DOCK_CAP, stock: 0, crewAt: null, crew: false, crews: 1},
     clinic: {medics: 1},
+    // the town: the shuttle works (a pallet at the gate, a hauler, a store, a hull, a pad), the school, the market
+    feed: 0,
+    works: {crews: 0, queue: 0, trip: null, store: 0, inHull: 0, acc: 0, ready: 0, built: 0, taken: 0, starveH: 0, pickDay: 0, hauled: 0, idleH: 0},
+    school: {teachers: 0}, market: {stalls: 0, boycott: 0},
+    cap: CAPS.at(-1), levy: 0, bonus: null, books: {}, mod: {good: 0, shipped: 0, toWorks: 0}, budget0: 6000, tPrev: 6,
     goal: {from: 'Губернатор', what: 'модулей в сутки флоту', now: 24, target: 36, byDay: 7, state: 'none', n: 1, asked: null},
     chair: null, next: null, took: 0, fresh: false, mentored: false, rule8: false,
     cards: [], inForce: [], log: [], days: [], events: [], shown: {}, seenDays: 0, quitsSeen: 0,
@@ -67,6 +107,23 @@ export function createDistrict(seed = 7) {
   const ago = k => dayOf(S.t) - (d.shown[k] ?? -99);
   const say = text => { d.log.push({t: S.t, text}); if (d.log.length > 60) d.log.shift(); d.events.push({type: 'log', text}); };
   const force = title => d.inForce.push({title, day: dayOf(S.t)});
+  // every credit that moves in the district budget has a name (BOOKS): where it came from or where it went
+  const book = (name, n) => { if (!n) return; d.budget += n; d.books[name] = (d.books[name] || 0) + n; };
+  const pool = () => S.people.filter(p => p.state === 'pool');
+  const jobOf = job => S.people.filter(p => p.state === 'town' && p.job === job);
+  // people for a post come from the labour exchange and go back to it; false when the exchange has too few
+  function staffTo(job, n) {
+    const have = jobOf(job);
+    if (n > have.length) {
+      const free = pool();
+      if (free.length < n - have.length) return false;
+      for (const p of free.slice(0, n - have.length)) { p.state = 'town'; p.job = job; }
+    } else for (const p of have.slice(n)) { p.state = 'pool'; p.job = null; }
+    return true;
+  }
+  const newcomers = () => S.people.filter(p => p.isNew && (p.state === 'staff' || p.state === 'coming')).length;
+  const worksNeed = () => d.works.crews * CREW_RATE;   // modules a day the crews can fit
+  const inTransit = () => d.works.trip && !d.works.trip.in ? d.works.trip.n : 0;
 
   // ---------- the mayor's stack ----------
   function card(c) {
@@ -102,20 +159,85 @@ export function createDistrict(seed = 7) {
   const NTH = ['', 'Первая', 'Вторая', 'Третья'];
   function crew() {
     if (d.dock.crews >= CREWS_MAX || d.dock.crewAt != null) return false;
-    d.budget -= CREW_FEE;
+    book('dock', -CREW_FEE);
     d.dock.crewAt = S.t + CREW_H;
     say(`${NTH[d.dock.crews + 1]} бригада дока: −${CREW_FEE} кр, выйдет через двое суток.`);
     return true;
   }
   // the levers of the mayor: a crew more at the dock (above), a medic more or less at the clinic
-  function setMedics(n) {
+  function setMedics(n, any = false) {
     n = Math.max(1, Math.min(MEDICS_MAX, Math.round(n)));
-    if (d.post !== 'mayor' || n === d.clinic.medics) return false;
+    if ((d.post !== 'mayor' && !any) || n === d.clinic.medics) return false;
+    if (!staffTo('clinic', n - 1)) { say('Биржа труда: свободных людей нет, медика взять негде.'); return false; }
     d.clinic.medics = n; S.healK = HEAL_K[n - 1];
     say(`Медпункт: медиков ${n}${n > 1 ? ', ' + (n - 1) * MEDIC_FEE + ' кр в сутки' : ''}. Травмированные вернутся ${n > 1 ? 'быстрее' : 'как прежде'}.`);
     d.events.push({type: 'lever', k: 'medics'});
     return true;
   }
+  // ---------- the levers of the town: the shuttle works, the school, the market, the policies ----------
+  // `any`: the mayor the player does not see pulls them too; the player's hand needs his chair
+  const mine = any => d.post === 'mayor' || any;
+  const notch = (v, list) => list.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
+  const staffless = what => say(`Биржа труда: свободных людей нет, ${what} взять негде.`);
+  function setFeed(v, any = false) {
+    v = Math.max(0, Math.min(FEED_MAX, Math.round(v / FEED_STEP) * FEED_STEP));
+    if (!mine(any) || v === d.feed) return false;
+    d.feed = v;
+    say(v ? `Цеху челноков: ${v} модулей в сутки; остальное — доку для флота.` : 'Цеху челноков модули больше не идут: всё доку для флота.');
+    d.events.push({type: 'lever', k: 'feed'});
+    return true;
+  }
+  function setShCrews(n, any = false) {
+    n = Math.max(0, Math.min(CREWS_SH_MAX, Math.round(n)));
+    if (!mine(any) || n === d.works.crews) return false;
+    if (!staffTo('shuttle', n * CREW_PEOPLE)) { staffless('людей в бригаду цеха челноков'); return false; }
+    d.works.crews = n;
+    say(n ? `Цех челноков: бригад ${n}, людей ${n * CREW_PEOPLE}, ${n * CREW_PEOPLE * WAGE_TOWN.shuttle} кр в сутки. Собирает до ${n * CREW_RATE} модулей в сутки.` : 'Цех челноков закрыт: бригады вернулись на биржу труда.');
+    d.events.push({type: 'lever', k: 'shcrews'});
+    return true;
+  }
+  function applyLearn() { S.learnK = 1 + LEARN_K * d.school.teachers; S.trainK = TRAIN_K * d.school.teachers; }
+  function setTeachers(n, any = false) {
+    n = Math.max(0, Math.min(TEACH_MAX, Math.round(n)));
+    if (!mine(any) || n === d.school.teachers) return false;
+    if (!staffTo('school', n)) { staffless('преподавателя'); return false; }
+    d.school.teachers = n; applyLearn();
+    say(n ? `Учебный центр: преподавателей ${n}, ${n * WAGE_TOWN.school} кр в сутки. Новички учатся быстрее и приходят сильнее.` : 'Учебный центр закрыт: преподаватели вернулись на биржу труда.');
+    d.events.push({type: 'lever', k: 'teachers'});
+    return true;
+  }
+  // a boycott of the traders (an angry market, after a levy that was not lowered) keeps the stalls from helping
+  function applyRest() { S.restK = 1 + (dayOf(S.t) < d.market.boycott ? 0 : REST_K * d.market.stalls); }
+  function setStalls(n, any = false) {
+    n = Math.max(0, Math.min(STALL_MAX, Math.round(n)));
+    if (!mine(any) || n === d.market.stalls) return false;
+    if (!staffTo('market', n)) { staffless('торговца'); return false; }
+    d.market.stalls = n; applyRest();
+    say(n ? `Торговый ряд: лотков ${n}, ${n * WAGE_TOWN.market} кр в сутки. После смены людям есть куда потратить зарплату.` : 'Торговый ряд закрыт: торговцы вернулись на биржу труда.');
+    d.events.push({type: 'lever', k: 'stalls'});
+    return true;
+  }
+  // the cap on overtime: from above, over the manager's own lever (`rule8`, the old rule, is the cap at none)
+  function setCap(c, any = false) {
+    c = notch(c, CAPS);
+    if (!mine(any) || c === d.cap) return false;
+    d.cap = c; d.rule8 = c === 0; S.overMax = c;
+    const words = c === 0 ? 'смены не длиннее 8 часов' : c === CAPS.at(-1) ? 'без потолка: переработка до 4 часов' : `переработка не больше ${c} ч`;
+    force(`Правило поселения: ${words}`);
+    say(`Правило поселения: ${words}.`);
+    if (S.over > c) shop.setOver(c, c === 0 ? 'Правило поселения: снова три смены по 8 часов' : `Правило поселения: переработка не больше ${c} ч`);
+    d.events.push({type: 'lever', k: 'cap'});
+    return true;
+  }
+  function setLevy(r, any = false) {
+    r = notch(r, LEVIES);
+    if (!mine(any) || r === d.levy) return false;
+    d.levy = r; S.levy = r / 100;
+    say(r ? `Налог на зарплату: ${r} %. Бюджет получит его с каждой выплаты, а недовольство растёт.` : 'Налог на зарплату отменён.');
+    d.events.push({type: 'lever', k: 'levy'});
+    return true;
+  }
+  const LEVERS_T = {feed: setFeed, shcrews: setShCrews, teachers: setTeachers, stalls: setStalls, cap: setCap, levy: setLevy};
   // ---------- a new goal with a new budget: the post above answers a request ----------
   const nextGoal = g => ({target: g.state === 'done' ? g.target + GOAL_STEP : g.target, byDay: dayOf(S.t) + GOAL_DAYS, n: g.state === 'done' ? g.n + 1 : g.n});
   // to the shop, from the settlement's budget
@@ -123,7 +245,7 @@ export function createDistrict(seed = 7) {
     const done = S.goal.state === 'done', g = nextGoal(S.goal);
     if (!up) g.target = S.goal.target;
     const grant = grantOf('shop', g.target, done && up);
-    d.budget -= grant;
+    book('shop', -grant);
     shop.setGoal({from: 'Мэр поселения', now: S.days.at(-1)?.good ?? S.goal.now, ...g}, {grant, plain: true});
     say(`Цеху: новая цель ${g.target} в сутки к ${g.byDay}-му дню, бюджет ${grant} кр.`);
   }
@@ -138,18 +260,12 @@ export function createDistrict(seed = 7) {
   function grantTown() {
     const done = d.goal.state === 'done', g = nextGoal(d.goal), grant = grantOf('town', g.target, done);
     Object.assign(d.goal, g, {now: d.days.at(-1)?.shipped ?? d.goal.now, state: 'open', asked: null});
-    d.budget += grant;
+    book('gov', grant);
     say(`Губернатор: новая цель ${d.goal.target} в сутки флоту к ${d.goal.byDay}-му дню, бюджет +${grant} кр.`);
     d.cards = d.cards.filter(c => c.id !== 'gov');
     card(govCard());
   }
-  function rule8() {
-    if (d.rule8) return;
-    d.rule8 = true; S.overMax = 0;
-    force('Правило поселения: смены не длиннее 8 часов');
-    shop.setRegime('3x8', 'Правило поселения: снова три смены по 8 часов');
-    say('Правило поселения: смены не длиннее 8 часов.');
-  }
+  function rule8() { setCap(0, true); }
   const shopCard = kind => shop.openCards().find(c => c.kind === kind);
   const EFFECT = {
     chair(key) { appoint(Number(key.slice(1))); },
@@ -160,7 +276,7 @@ export function createDistrict(seed = 7) {
     },
     payask(key) {
       const c = shopCard('pay');
-      if (key === 'give') { d.budget -= PAY_FEE; S.fund += PAY_FEE; if (c) shop.decide(c.id, 'pay'); say(`Доплата цеху: −${PAY_FEE} кр из бюджета поселения.`); }
+      if (key === 'give') { book('pay', -PAY_FEE); S.fund += PAY_FEE; if (c) shop.decide(c.id, 'pay'); say(`Доплата цеху: −${PAY_FEE} кр из бюджета поселения.`); }
       else { if (c) shop.decide(c.id, 'refuse'); say('В доплате цеху отказано.'); }
     },
     alarm(key) {
@@ -170,6 +286,29 @@ export function createDistrict(seed = 7) {
     },
     dockfull(key) { if (key === 'crew') crew(); else say('Модули у ворот цеха пока лежат.'); },
     newgoal(key) { grantShop(key === 'up'); },
+    shuttle(key) {
+      if (key !== 'open') { say('Флоту отказано: цех челноков не открыт.'); return; }
+      force('Цех челноков открыт: одна бригада, 6 модулей в сутки');
+      setShCrews(1, true); setFeed(FEED_STEP, true);
+    },
+    modask(key) {
+      if (key === 'feed') { force(`Цеху челноков ${Math.min(FEED_MAX, worksNeed())} модулей в сутки`); setFeed(Math.min(FEED_MAX, worksNeed()), true); }
+      else say('Цех челноков ждёт: модули идут в док.');
+    },
+    teacher(key) {
+      if (key === 'hire') { force('Ещё один преподаватель в Учебном центре'); setTeachers(d.school.teachers + 1, true); }
+      else say('Учебный центр остаётся как был.');
+    },
+    levy(key) {
+      if (key === 'lower') { force('Налог на зарплату снижен'); setLevy(LEVIES[Math.max(0, LEVIES.indexOf(d.levy) - 1)], true); }
+      else { d.market.boycott = dayOf(S.t) + 3; applyRest(); say('Торговцы недовольны: три дня лотки работают вполсилы, людям тратить негде.'); }
+    },
+    rush(key) {
+      if (key !== 'rush') { say('Флоту отказано: челнок будет, когда будет.'); return; }
+      force(`Челнок флоту к дню ${dayOf(S.t) + 2}: модули цеху челноков на полную`);
+      setFeed(FEED_MAX, true);
+      d.bonus = {byDay: dayOf(S.t) + 2, sum: BONUS};
+    },
   };
   function decide(id, key) {
     if (d.post !== 'mayor') return false;
@@ -221,7 +360,7 @@ export function createDistrict(seed = 7) {
       if (S.t - Math.max(c.at, d.took) < THINK_H) continue;
       const key = typeof pol[c.kind] === 'function' ? pol[c.kind](d.rule8) : pol[c.kind];
       if (key === 'ask' && d.post !== 'mayor') {   // the mayor the player does not see gives the pay
-        d.budget -= PAY_FEE; S.fund += PAY_FEE; shop.decide(c.id, 'pay');
+        book('pay', -PAY_FEE); S.fund += PAY_FEE; shop.decide(c.id, 'pay');
         continue;
       }
       if (key === 'ask') {
@@ -277,16 +416,53 @@ export function createDistrict(seed = 7) {
       from: 'Док', title: 'Модули лежат у ворот цеха', text: `Док вывозит ${d.dock.cap} в сутки, у ворот скопилось ${d.dock.stock}.`,
       options: [{key: 'crew', label: `${NTH[d.dock.crews + 1]} бригада дока`, pros: `Док вывозит ${d.dock.cap + CREW_CAP} в сутки`, cons: `${CREW_FEE} кр, выйдет через 2 дня`},
         {key: 'wait', label: 'Пусть лежат', pros: 'Бюджет цел', cons: 'Флот получает не больше прежнего'}]});
+    townCards();
+  }
+  // what rises from the town: the fleet, the shuttle works, the school, the traders, the governor
+  function townCards() {
+    const W = d.works, day = dayOf(S.t), pct = Math.round(worksPct() * 100);
+    if (W.crews === 0 && W.built === 0 && day >= 3 && ago('shuttle') > 4 && pool().length >= CREW_PEOPLE) card({id: 'shuttle-' + day, kind: 'shuttle', from: 'Флот',
+      title: 'Флоту нужны челноки', text: `Флот берёт челноки и платит ${SHUTTLE_PRICE} кр за каждый. Челнок — ${SHUTTLE_N} модулей сборочного цеха и работа бригады. Свободных на бирже труда: ${pool().length}.`,
+      options: [{key: 'open', label: 'Открыть цех челноков', pros: `Бригада из ${CREW_PEOPLE} человек собирает челнок в два дня: +${SHUTTLE_PRICE} кр`, cons: `${CREW_PEOPLE * WAGE_TOWN.shuttle} кр в сутки, ${FEED_STEP} модулей в сутки уйдут от дока`},
+        {key: 'later', label: 'Не сейчас', pros: 'Все модули идут флоту через док', cons: 'Цех челноков стоит'}]});
+    if (W.crews > 0 && W.starveH >= 8 && d.feed < worksNeed() && ago('modask') > 1) {
+      W.starveH = 0;
+      card({id: 'modask-' + day, kind: 'modask', from: 'Цех челноков', title: 'Цеху челноков не хватает модулей',
+        text: `Бригады стоят без модулей: им нужно ${worksNeed()} в сутки, а сборочный цех даёт ${d.feed}. В работе челнок на ${pct} %.`,
+        options: [{key: 'feed', label: `${Math.min(FEED_MAX, worksNeed())} модулей в сутки`, pros: 'Бригады не простаивают, челноки быстрее', cons: `${Math.min(FEED_MAX, worksNeed()) - d.feed} модулей в сутки уйдут от дока: флоту меньше`},
+          {key: 'wait', label: `Оставить ${d.feed}`, pros: 'Док везёт флоту, как было', cons: 'Бригады простаивают, а платить им надо'}]});
+    }
+    if (d.school.teachers < TEACH_MAX && newcomers() >= 3 && pool().length >= 1 && ago('teacher') > 2) card({id: 'teacher-' + day, kind: 'teacher', from: 'Учебный центр',
+      title: 'Учебному центру нужен преподаватель', text: `В цеху новичков: ${newcomers()}, сила многих ещё неизвестна. Преподавателей сейчас ${d.school.teachers}. Каждый ещё ускоряет учёбу и присылает новичков сильнее.`,
+      options: [{key: 'hire', label: 'Взять преподавателя', pros: 'Новички учатся быстрее и приходят сильнее', cons: `${WAGE_TOWN.school} кр в сутки из бюджета, человек уходит с биржи труда`},
+        {key: 'no', label: 'Обойдёмся', pros: 'Бюджет цел', cons: 'Новички учатся сами, дольше'}]});
+    if (d.levy >= 10 && d.market.stalls >= 1 && day >= d.market.boycott && ago('levy') > 3) card({id: 'levy-' + day, kind: 'levy', from: 'Торговый ряд',
+      title: 'Торговцы просят снизить налог', text: `Налог на зарплату ${d.levy} %: у людей остаётся меньше, лотки пустеют. Торговцы просят вернуть ${LEVIES[Math.max(0, LEVIES.indexOf(d.levy) - 1)]} %.`,
+      options: [{key: 'lower', label: `Снизить до ${LEVIES[Math.max(0, LEVIES.indexOf(d.levy) - 1)]} %`, pros: 'Меньше недовольства, торговля живёт', cons: 'Бюджет получает меньше'},
+        {key: 'hold', label: 'Оставить как есть', pros: 'Бюджет получает прежнее', cons: 'Три дня лотки работают вполсилы: недовольство не спадает'}]});
+    if (W.crews >= 1 && day >= 4 && !d.bonus && ago('rush') > 4 && W.inHull + W.store + W.queue >= 3 && SHUTTLE_N - W.inHull <= worksNeed() * 2) card({id: 'rush-' + day, kind: 'rush', from: 'Губернатор',
+      title: 'Флоту челнок раньше срока', text: `Флоту нужен челнок к дню ${day + 2}. В работе на площадке ${pct} %. За скорость губернатор даст ${BONUS} кр.`,
+      options: [{key: 'rush', label: 'Все модули цеху челноков', pros: `Премия ${BONUS} кр, если флот заберёт челнок к дню ${day + 2}`, cons: `${FEED_MAX} модулей в сутки уйдут от дока: цель флоту пострадает`},
+        {key: 'refuse', label: 'Отказать', pros: 'Док везёт флоту, как было', cons: 'Премии не будет'}]});
   }
 
   // ---------- the day of the district: the dock takes what the shop made ----------
   function dayTurn(day) {
-    if (d.clinic.medics > 1) d.budget -= (d.clinic.medics - 1) * MEDIC_FEE;
-    d.dock.stock += day.good;
+    if (d.clinic.medics > 1) book('medics', -(d.clinic.medics - 1) * MEDIC_FEE);
+    const W = d.works;
+    // the pay of the town's own staff, and the levy on all the wages paid today: the shop's (the model counted them) and these
+    const wages = W.crews * CREW_PEOPLE * WAGE_TOWN.shuttle + d.school.teachers * WAGE_TOWN.school + d.market.stalls * WAGE_TOWN.market;
+    if (wages) book('wages', -wages);
+    book('levy', (day.levy || 0) + Math.round(wages * d.levy / 100));
+    d.dock.stock += day.good; d.mod.good += day.good;
+    // the share of the shuttle works first (the lever), then the dock takes what it can; the rest lies at the gate
+    const take = W.crews > 0 ? Math.max(0, Math.min(d.feed, d.dock.stock, WORKS_STORE - (W.store + W.queue + inTransit()))) : 0;
+    d.dock.stock -= take; W.queue += take; d.mod.toWorks += take;
     const out = Math.min(d.dock.stock, d.dock.cap);
-    d.dock.stock -= out;
-    d.days.push({day: day.day, made: day.good, shipped: out, stock: d.dock.stock});
-    say(`День ${day.day}: цех дал ${day.good}, док вывез ${out}${d.dock.stock ? ', у ворот лежит ' + d.dock.stock : ''}.`);
+    d.dock.stock -= out; d.mod.shipped += out;
+    d.days.push({day: day.day, made: day.good, shipped: out, stock: d.dock.stock, toWorks: take, wages});
+    say(`День ${day.day}: цех дал ${day.good}${take ? ', цеху челноков ' + take : ''}, док вывез ${out}${d.dock.stock ? ', у ворот лежит ' + d.dock.stock : ''}.`);
+    if (d.bonus && day.day >= d.bonus.byDay) { say('Премия губернатора за быстрый челнок не заработана: срок вышел.'); d.bonus = null; }
     if (d.goal.state === 'open' && day.day >= d.goal.byDay) {
       const rate = (out + (d.days.at(-2)?.shipped ?? out)) / 2;   // a rate, judged by two days, as in the shop
       d.goal.state = rate >= d.goal.target ? 'done' : 'failed';
@@ -298,9 +474,73 @@ export function createDistrict(seed = 7) {
   // for a new goal, and hires a dock crew when modules lie at the gate. His budget comes from the governor.
   function unseenMayor() {
     if (d.post === 'mayor') return;
-    if (S.goal.asked != null && S.t - S.goal.asked >= ANSWER_H) { d.budget += grantOf('town', nextGoal(S.goal).target, S.goal.state === 'done'); grantShop(true); }
-    if (d.dock.stock >= 6 && d.dock.crewAt == null && d.dock.crews < CREWS_MAX) { if (d.budget < CREW_FEE) d.budget += CREW_FEE; crew(); }
+    if (S.goal.asked != null && S.t - S.goal.asked >= ANSWER_H) { book('gov', grantOf('town', nextGoal(S.goal).target, S.goal.state === 'done')); grantShop(true); }
+    if (d.dock.stock >= 6 && d.dock.crewAt == null && d.dock.crews < CREWS_MAX) { if (d.budget < CREW_FEE) book('gov', CREW_FEE); crew(); }
+    townRules();
   }
+  // ---------- the shuttle works: the hauler, the crews, the pad, the fleet ----------
+  const hourOf = t => ((t % 24) + 24) % 24;
+  const worksPct = () => Math.min(1, (d.works.inHull + (d.works.inHull < SHUTTLE_N ? Math.min(1, d.works.acc) : 0)) / SHUTTLE_N);
+  function town(dt) {
+    const W = d.works;
+    // the hauler: a trip is a state of the model (loaded out to the works, empty back); the scene draws where it is
+    if (W.trip && !W.trip.in && S.t >= W.trip.t1) { W.store += W.trip.n; W.trip.in = true; W.hauled += W.trip.n; d.events.push({type: 'haulIn', n: W.trip.n}); }
+    if (W.trip && S.t >= W.trip.t2) W.trip = null;
+    if (!W.trip && W.queue > 0) {
+      const n = Math.min(W.queue, HAUL_CAP);
+      W.queue -= n; W.trip = {n, t0: S.t, t1: S.t + HAUL_H, t2: S.t + 2 * HAUL_H, in: false};
+      d.events.push({type: 'haul', n});
+    }
+    // the crews: they work the hours of the day, fit one module after another into the hull, and stand when the store is empty
+    const h = hourOf(S.t - dt / 2);
+    W.working = false;
+    if (W.crews > 0 && h >= WORK_FROM && h < WORK_TO && W.inHull < SHUTTLE_N) {
+      if (W.store > 0) {
+        W.starveH = 0; W.working = true;
+        W.acc += W.crews * CREW_RATE / (WORK_TO - WORK_FROM) * dt;
+        while (W.acc >= 1 && W.store > 0 && W.inHull < SHUTTLE_N) { W.acc -= 1; W.store--; W.inHull++; }
+        if (W.inHull >= SHUTTLE_N) W.acc = 0; else if (W.acc >= 1) W.acc = 0.999;
+      } else { W.starveH += dt; W.idleH += dt; W.acc = Math.min(W.acc, 0.999); }
+    }
+    if (W.inHull >= SHUTTLE_N && W.ready < READY_MAX) {
+      W.ready++; W.built++; W.inHull = 0; W.acc = 0;
+      say(`Цех челноков: челнок ${W.built} готов и стоит на площадке, флот заберёт его в ${FLEET_H}:00.`);
+      d.events.push({type: 'shuttle', n: W.built});
+    }
+    // the fleet comes at 18:00 and takes what stands on the pad, and pays
+    if (hourOf(S.t) >= FLEET_H && W.pickDay !== dayOf(S.t)) {
+      W.pickDay = dayOf(S.t);
+      if (W.ready) {
+        const n = W.ready;
+        W.ready = 0; W.taken += n;
+        book('fleet', n * SHUTTLE_PRICE);
+        say(`Флот забрал челноков: ${n}, заплатил ${n * SHUTTLE_PRICE} кр.`);
+        if (d.bonus) { book('bonus', d.bonus.sum); say(`Губернатор: премия ${d.bonus.sum} кр за быстрый челнок.`); d.bonus = null; }
+        d.events.push({type: 'fleet', n});
+      }
+    }
+  }
+  // The mayor the player does not see keeps the town by a simple rule, once a day: the fleet first; what the dock
+  // cannot take goes to the shuttle works; a teacher for a crowd of newcomers, a stall for discontent; the cap on
+  // overtime when people leave; the levy when the budget is thin.
+  function townRules() {
+    const day = dayOf(S.t), W = d.works;
+    if (d.rulesDay === day) return;
+    d.rulesDay = day;
+    const rich = d.budget >= 2500;
+    if (rich && d.dock.stock >= 12 && day >= 2 && pool().length >= CREW_PEOPLE) { setShCrews(Math.max(1, W.crews), true); setFeed(worksNeed(), true); }
+    else if (d.feed > 0 && d.dock.stock < 3 && d.goal.state === 'open' && (d.days.at(-1)?.shipped ?? 0) < d.goal.target) setFeed(0, true);
+    if (newcomers() >= 3 && d.school.teachers < 1 && d.budget >= 2000 && pool().length >= 1) setTeachers(1, true);
+    if (avg('mood') > 0.35 && d.market.stalls < 2 && d.budget >= 2000 && pool().length >= 1) setStalls(d.market.stalls + 1, true);
+    if (S.quits >= 4 && d.cap > 0) setCap(0, true); else if (S.quits >= 2 && d.cap > 2) setCap(2, true);
+    if (d.budget < 1500 && d.levy === 0) setLevy(5, true); else if (d.budget > 5000 && d.levy > 0) setLevy(0, true);
+  }
+  // modules are whole and conserved: what the shop made good is somewhere here
+  const ledger = () => {
+    const W = d.works, l = {good: d.mod.good, shipped: d.mod.shipped, gate: d.dock.stock, pallet: W.queue, road: inTransit(), store: W.store, hull: W.inHull, built: W.built * SHUTTLE_N};
+    l.sum = l.shipped + l.gate + l.pallet + l.road + l.store + l.hull + l.built;
+    return l;
+  };
   function tick() {
     if (d.dock.crewAt != null && S.t >= d.dock.crewAt) {
       d.dock.crewAt = null; d.dock.crew = true; d.dock.crews++; d.dock.cap += CREW_CAP;
@@ -309,6 +549,8 @@ export function createDistrict(seed = 7) {
     if (d.goal.asked != null && S.t - d.goal.asked >= ANSWER_H) grantTown();
     unseenMayor();
     while (d.seenDays < S.days.length) dayTurn(S.days[d.seenDays++]);
+    town(Math.max(0, S.t - d.tPrev)); d.tPrev = S.t;
+    if (dayOf(S.t) >= d.market.boycott && d.market.boycott) { d.market.boycott = 0; applyRest(); }
     if (d.next && S.t >= d.next.at) handover();
     manage();
     alarms();
@@ -351,6 +593,8 @@ export function createDistrict(seed = 7) {
   return {
     shop, d, cand,
     advance, decide, appoint, setPost, setMedics, requestGoal,
+    setFeed, setShCrews, setTeachers, setStalls, setCap, setLevy, ledger, worksPct, worksNeed, pool, newcomers,
+    setLever: (k, v) => LEVERS_T[k] ? LEVERS_T[k](v) : false,
     hireCrew: () => d.post === 'mayor' && crew(),
     openCards: () => d.post === 'mayor' ? d.cards.filter(c => c.state === 'open') : [],
     drain() { const e = d.events; d.events = []; return e; },

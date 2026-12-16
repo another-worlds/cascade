@@ -39,6 +39,7 @@ export const SUPPLY_H = 7;     // the truck with kits comes at 07:00
 export const UNLOAD_H = 0.2;   // hours a loader needs for one pallet
 export const INJ = 0.0005;     // injuries per worked hour at the norm, rested, inside the eight hours
 export const PIECE = 4;        // credits for a module made by the player's own hands
+export const LEVY_MOOD = 0.5;  // discontent a day per unit of the levy rate: the levy on wages (the mayor's lever) is taken from pay
 // Windows on the 06:00..30:00 axis of one working day. Overtime lengthens shifts A and B: with four hours
 // they are two shifts of 12; the third shift keeps its night.
 export function windowsOf(over) { return {A: [6, 14 + over], B: [14 + over, Math.min(30, 22 + 2 * over)], C: [22, 30]}; }
@@ -79,6 +80,8 @@ export function createShop(seed = 7) {
     t: 6, fund: 9000, seed,
     pace: LEVERS.pace.start, over: LEVERS.over.start, order: LEVERS.order.start, overMax: LEVERS.over.max,
     stock: 30, supply: null, supplyDay: 0, healK: 1, injuries: 0,
+    // the hooks of the town above (district-model.mjs): the school, the market, the levy on wages; all at rest at the start
+    learnK: 1, trainK: 0, restK: 1, levy: 0,
     people: [], cards: [], inForce: [], log: [], days: [], today: {made: 0, scrap: 0, overtimeH: 0, injuries: 0, idleH: 0},
     goal: {from: 'Мэр поселения', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open', n: 1, budget: 9000, asked: null},
     events: [], shown: {}, quits: 0,
@@ -133,6 +136,7 @@ export function createShop(seed = 7) {
       p.state = 'coming';
       p.arrivesAt = s.t + 20 + r() * 30;
       p.isNew = true; p.known = false; p.workedH = 0; p.fatigue = 0; p.mood = 0.05;
+      p.skill = Math.min(p.potential, p.skill + s.trainK);   // the training centre sends newcomers in stronger
       s.fund -= HIRE_FEE;
     }
     if (take.length < n) say(`На бирже труда нашлось только ${take.length} из ${n}.`);
@@ -195,14 +199,17 @@ export function createShop(seed = 7) {
     const d = dayOf(s.t) - 1;
     const good = s.today.made - s.today.scrap;
     const made = s.today.made;
-    s.days.push({day: d, made, scrap: s.today.scrap, good, injuries: s.today.injuries, idleH: s.today.idleH, stock: s.stock});
     // wages: 8 hours a day each, the hours past 8 at one and a half; a person in the clinic is paid too
     const wages = s.people.filter(p => p.state === 'staff' || p.state === 'clinic').length * WAGE + Math.round(s.today.overtimeH * WAGE / 8 * 1.5);
+    // the levy of the settlement is a share of the wages paid: the fund pays them out whole, the share goes on to the district budget
+    const levy = Math.round(wages * s.levy);
+    s.days.push({day: d, made, scrap: s.today.scrap, good, injuries: s.today.injuries, idleH: s.today.idleH, stock: s.stock, wages, levy});
     s.fund -= wages;
-    say(`День ${d}: ${good} годных модулей, брак ${s.today.scrap}${s.today.injuries ? ', травм ' + s.today.injuries : ''}. Зарплата ${wages} кр.`);
+    say(`День ${d}: ${good} годных модулей, брак ${s.today.scrap}${s.today.injuries ? ', травм ' + s.today.injuries : ''}. Зарплата ${wages} кр${levy ? ', из них налог поселению ' + levy + ' кр' : ''}.`);
     if (s.today.idleH > 1) say(`Станки стояли без корпусов ${Math.round(s.today.idleH)} ч: склад был пуст.`);
     s.today = {made: 0, scrap: 0, overtimeH: 0, injuries: 0, idleH: 0};
     for (const p of staff()) {
+      if (s.levy) p.mood = Math.min(1, p.mood + s.levy * LEVY_MOOD);   // a smaller pay packet: discontent
       p.off = p.planOff; p.planOff = false;
       if (p.planShift) { p.shift = p.planShift; p.planShift = null; }
       if (p.mood > 0.85 && r() < 0.35) { p.state = 'pool'; p.duty = false; p.bench = -1; s.quits++; say(`${p.name} уволился: «Хватит».`); s.events.push({type: 'quit', id: p.id}); }
@@ -311,7 +318,7 @@ export function createShop(seed = 7) {
         // an injury at the bench: the faster the pace, the more tired the hands and the later the hour, the likelier
         if (ri() < INJ * s.pace ** 6 * (1 + 5 * p.fatigue * p.fatigue) * (over ? 2 : 1) * dt) { injure(p); continue; }
         if (p.isNew) {
-          p.skill = Math.min(p.potential, p.skill + dt * (mentor[p.shift] ? 0.012 : 0.003));
+          p.skill = Math.min(p.potential, p.skill + dt * (mentor[p.shift] ? 0.012 : 0.003) * s.learnK);
           if (!p.known && p.workedH >= TRIAL_H) reveal(p, 'пробная смена позади');
         }
         if (p.byHand) continue;   // the player's own hands make the modules (`handMade`)
@@ -331,7 +338,7 @@ export function createShop(seed = 7) {
       } else {
         p.blockH = 0;
         p.fatigue = Math.max(0, p.fatigue - dt * 0.018);
-        p.mood = Math.max(0, p.mood - dt * 0.002);
+        p.mood = Math.max(0, p.mood - dt * 0.002 * s.restK);   // off shift: the market of the settlement helps it down
       }
     }
   }
@@ -387,9 +394,11 @@ export function createShop(seed = 7) {
     return true;
   }
   function setOver(v, title) {
-    v = Math.min(s.overMax, notch('over', v));
+    const asked = notch('over', v);
+    v = Math.min(s.overMax, asked);
     if (v === s.over) return false;
     s.over = v;
+    if (v !== asked && title && /12 часов/.test(title)) title = '';   // the settlement's cap cut the hours: the old words would lie
     title = title || (v ? `Переработка: ${v} ч сверх восьми, ${regimeName(v)}` : 'Без переработки: три смены по 8 часов');
     s.inForce.push({title, day: dayOf(s.t)});
     say(title + '.');

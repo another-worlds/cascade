@@ -605,6 +605,249 @@ for (const post of ['shop', 'mayor', 'worker']) {
   else check(bt.includes('вы') && bt.includes('мэр поселения') && bt.includes('рабочий цеха'), 'board: for the shop manager he is «вы», the others are named by post', bt.slice(-80));
 }
 page = open('?speed=1'); A = page.api; now = 0; tick(3);
+// ---------- the town: the shuttle works, the school, the market row, and the policies of the settlement (Misha, 16.12.2026) ----------
+// The mayor sets a goal and another enterprise consumes the shop's modules; people come from the labour exchange and go
+// back to it; every credit has a name (a budget book); modules are whole and conserved.
+{
+  const SH = 12;
+  // a week of the mayor with his hands on the levers: `lv` is set at once, `on` is called every hour with the district
+  const townWeek = (days, lv = {}, o = {}) => {
+    const D = createDistrict(o.seed || 7);
+    D.setPost('mayor');
+    D.decide(D.openCards().find(c => c.kind === 'chair').id, 'p' + D.cand.find(c => c.style === 'smart').id);
+    D.decide('gov', o.gov || 'both');
+    const seen = new Set(), bad = [], cardsAll = new Map();
+    for (const [k, v] of Object.entries(lv)) D.setLever(k, v);
+    for (let h = 0; h < 24 * days + 1; h++) {
+      D.advance(1);
+      const L = D.ledger();
+      if (L.sum !== L.good) bad.push(`${h} h: ${JSON.stringify(L)}`);
+      if (o.on) o.on(D, h);
+      for (const c of D.openCards()) {
+        seen.add(c.kind); cardsAll.set(c.id, c);
+        if (o.cards && o.cards[c.kind]) D.decide(c.id, o.cards[c.kind]);
+        else if (c.kind === 'payask') D.decide(c.id, 'give');
+        else if (c.kind === 'alarm') D.decide(c.id, 'leave');
+        else if (c.kind === 'dockfull') D.decide(c.id, 'wait');
+        else if (c.kind === 'chair') D.decide(c.id, 'p' + D.cand.find(x => x.style === 'smart').id);
+      }
+    }
+    return {D, seen, bad, cardsAll, d: D.d, books: D.d.books};
+  };
+  const sumBooks = d => Object.values(d.books).reduce((a, b) => a + b, 0);
+
+  // T1. People come from the labour exchange and go back to it; none is made and none is lost.
+  {
+    const D = createDistrict(7); D.setPost('mayor');
+    const total = D.shop.total(), free0 = D.free();
+    check(free0 >= 8, 'town: the labour exchange has people for the town\'s posts', `${free0} free`);
+    D.setShCrews(2); D.setTeachers(1); D.setStalls(2);
+    check(D.free() === free0 - 4 - 1 - 2 && D.shop.total() === total, 'town: two crews of two, a teacher and two traders come from the exchange; the count of people is the same', `${D.free()} free of ${free0}`);
+    check(D.shop.s.people.filter(p => p.state === 'town').length === 7 && ['shuttle', 'school', 'market'].every(j => D.shop.s.people.some(p => p.job === j)), 'town: they are on the books of the town under their posts, not in the shop');
+    D.setShCrews(0); D.setTeachers(0); D.setStalls(0);
+    check(D.free() === free0 && D.shop.total() === total && !D.shop.s.people.some(p => p.state === 'town'), 'town: with the posts closed all of them are back at the exchange');
+    const D2 = createDistrict(7); D2.setPost('mayor');
+    D2.setShCrews(3); D2.setStalls(3); D2.setTeachers(3);
+    check(D2.free() === 0 && D2.setMedics(3) === false && D2.d.clinic.medics === 1 && D2.setShCrews(0) && D2.free() === 6 && D2.setMedics(3) && D2.d.clinic.medics === 3 && D2.free() === 4, 'town: with the exchange empty no post can be staffed: nobody is invented; a crew sent home frees people for the medics', `${D2.free()} free`);
+    const D3 = createDistrict(7);
+    check(D3.setShCrews(1) === false && D3.setLever('cap', 0) === false && D3.setLever('levy', 15) === false && D3.d.works.crews === 0 && D3.d.levy === 0, 'town: the levers of the town are the mayor\'s: the shop manager cannot pull them');
+  }
+  // T2. Left alone, the town changes nothing: the old week stands, the books are the old ones.
+  {
+    const w = townWeek(7);
+    check(w.bad.length === 0 && w.d.works.built === 0 && w.d.mod.toWorks === 0 && w.d.cap === 4 && w.d.levy === 0 && w.d.feed === 0, 'town: with the levers untouched the shuttle works is silent and nothing in the old week moves', w.bad[0] || '');
+    check(w.d.budget === 6000 + sumBooks(w.d) && Object.keys(w.books).every(k => ['gov', 'dock', 'shop', 'pay', 'medics', 'wages', 'levy', 'fleet', 'bonus'].includes(k)), 'town: every credit of the budget has a name: the budget is 6000 and the sum of the books', Object.entries(w.books).map(([k, v]) => k + ' ' + v).join(', '));
+    check(w.d.budget > 0 && w.D.shop.s.quits === 0 && w.d.goal.state === 'done', 'town: by default the settlement does not collapse in 7 days', `budget ${w.d.budget}, goal ${w.d.goal.state}`);
+  }
+  // T3. The shuttle works: modules go from the shop to it, it fits them, the fleet takes the shuttle and pays the town.
+  const run3 = townWeek(8, {shcrews: 2, feed: 12});
+  {
+    const d = run3.d, W = d.works;
+    check(run3.bad.length === 0, 'shuttle works: every hour the modules add up: made = to the fleet + at the gate + on the pallet + on the road + in the store + in the hull + in the finished (whole numbers)', run3.bad[0] || JSON.stringify(run3.D.ledger()));
+    check(W.built >= 4 && W.hauled >= 12 && d.mod.toWorks >= W.built * SH && Number.isInteger(W.inHull) && Number.isInteger(W.store), 'shuttle works: two crews build a shuttle a day, the modules came by the hauler in whole trips', `built ${W.built}, taken ${W.taken}, hauled ${W.hauled}, to the works ${d.mod.toWorks}`);
+    check(W.taken >= 3 && d.books.fleet === W.taken * 1200 && W.taken <= W.built, 'shuttle works: the fleet takes a finished shuttle and pays 1200 credits for each: a named source', `fleet ${d.books.fleet} for ${W.taken}`);
+    check(d.books.wages < 0 && d.books.wages === -(d.days.reduce((a, x) => a + x.wages, 0)) && d.budget === 6000 + sumBooks(d), 'shuttle works: the crews are paid every day from the budget (the book «зарплата»); the budget is the sum of the books', `wages ${d.books.wages}, budget ${d.budget}`);
+    check(d.days.at(-1).shipped < good7.shipped[6], 'shuttle works: modules to the works are modules the dock does not carry to the fleet: the goal of the governor pays for it', `shipped ${d.days.map(x => x.shipped).join(' ')}`);
+    const t = townWeek(2, {shcrews: 1, feed: 6}).D, pct = [];
+    const t2 = createDistrict(7); t2.setPost('mayor'); t2.setShCrews(1); t2.setFeed(6);
+    let was = -1, mono = true;
+    for (let h = 0; h < 60; h++) { t2.advance(1); const p = t2.worksPct(); if (t2.d.works.inHull > 0 && p < was - 1e-9 && t2.d.works.built === 0) mono = false; was = p; pct.push(p); }
+    check(mono && Math.max(...pct) > 0.1 && Math.max(...pct) <= 1, 'shuttle works: the percent of the shuttle in work grows with the modules fitted', pct.filter((_, i) => i % 8 === 0).map(x => Math.round(x * 100)).join(' '));
+    check(t.d.works.crews === 1 && t.worksNeed() === 6 && run3.D.worksNeed() === 12, 'shuttle works: a crew fits 6 modules a day: what the crews need is what the lever should give', `${run3.D.worksNeed()} for two crews`);
+    const idle = townWeek(4, {shcrews: 2, feed: 0}).d.works;
+    check(idle.built === 0 && idle.starveH > 0, 'shuttle works: the crews wait for modules when the lever gives none (and are paid)', `waited ${Math.round(idle.starveH)} h`);
+  }
+  // T4. Policies: the cap on overtime from above, the levy on wages.
+  {
+    const D = createDistrict(7); D.setPost('mayor');
+    D.shop.setOver(4);
+    check(D.shop.s.over === 4, 'cap: with no cap (to 4 h) the manager sets 4 hours of overtime');
+    D.setCap(2);
+    check(D.shop.s.over === 2 && D.shop.s.overMax === 2, 'cap: a cap of 2 h cuts the manager\'s lever down at once', `over ${D.shop.s.over}`);
+    D.shop.setOver(4);
+    check(D.shop.s.over === 2, 'cap: and the manager cannot raise it over the cap again');
+    D.setCap(0);
+    check(D.shop.s.over === 0 && D.d.rule8 === true && D.shop.s.overMax === 0, 'cap: «нет» is the old rule of eight hours');
+    D.setCap(4);
+    D.shop.setOver(4);
+    check(D.shop.s.over === 4 && D.d.rule8 === false, 'cap: and lifted it lets the lever go up again');
+    const a = townWeek(5, {stalls: 0, levy: 0, shcrews: 1, feed: 6}), b = townWeek(5, {levy: 15, shcrews: 1, feed: 6});
+    check((a.books.levy || 0) === 0 && b.books.levy > 0, 'levy: a levy of 15 % brings money to the budget, a named source «налог», and none without it', `${a.books.levy || 0} vs ${b.books.levy}`);
+    const wagesPaid = b.D.shop.s.days.reduce((x, s) => x + s.wages, 0) + b.d.days.reduce((x, s) => x + s.wages, 0);
+    check(Math.abs(b.books.levy - Math.round(wagesPaid * 0.15)) <= b.d.days.length * 2 + 15, 'levy: it is a share of the wages paid in the shop and in the town', `${b.books.levy} of ${wagesPaid}`);
+    check(b.D.avg('mood') > a.D.avg('mood') + 0.04, 'levy: and the people are more discontent for it', `${b.D.avg('mood').toFixed(2)} vs ${a.D.avg('mood').toFixed(2)}`);
+  }
+  // T5. The services give what they cost money for.
+  {
+    const base0 = townWeek(6, {}), st = townWeek(6, {stalls: 3}), te = townWeek(6, {teachers: 2});
+    check(st.D.avg('mood') < base0.D.avg('mood') - 0.02 && st.books.wages < 0, 'market: stalls let the discontent fall faster off shift, for 50 credits a day each', `${st.D.avg('mood').toFixed(2)} vs ${base0.D.avg('mood').toFixed(2)}, wages ${st.books.wages}`);
+    check(te.D.shop.s.learnK > 1 && te.D.shop.s.trainK > 0 && te.books.wages < 0, 'school: teachers speed the newcomers\' learning and send them stronger, for 70 credits a day each', `learn ×${te.D.shop.s.learnK.toFixed(1)}, strength +${te.D.shop.s.trainK}`);
+    const newAvg = D => { const a = D.shop.s.people.filter(p => p.isNew && p.state === 'staff'); return a.length ? a.reduce((x, p) => x + p.skill, 0) / a.length : null; };
+    const push = (lv) => townWeek(7, lv, {on: D => { if (D.shop.s.over !== 4) D.shop.setOver(4); }});
+    const p0 = push({}), p1 = push({teachers: 3});
+    const n0 = newAvg(p0.D), n1 = newAvg(p1.D);
+    check(n0 === null || n1 === null || n1 >= n0, 'school: the newcomers of a shop with teachers are not behind those of a shop without', `${n1 && n1.toFixed(2)} vs ${n0 && n0.toFixed(2)}`);
+    const m = townWeek(3, {stalls: 2});
+    check(m.books.wages === -m.d.days.reduce((a, x) => a + x.wages, 0) && m.d.days.every(x => x.wages === 100), 'market: two stalls cost 100 a day from the budget, every day', m.d.days.map(x => x.wages).join(' '));
+  }
+  // T6. The new cards: each asks for a real decision with a real consequence.
+  {
+    const r = townWeek(8, {}, {cards: {shuttle: 'open'}});
+    check(r.seen.has('shuttle') && r.d.works.crews === 1 && r.d.feed === 6 && r.d.works.built >= 1, 'card: the fleet asks for shuttles: «Открыть цех челноков» opens a crew with 6 modules a day, and a shuttle is built', `crews ${r.d.works.crews}, built ${r.d.works.built}`);
+    const n = townWeek(5, {}, {cards: {shuttle: 'later'}});
+    check(n.seen.has('shuttle') && n.d.works.crews === 0 && n.d.works.built === 0, 'card: «Не сейчас» keeps the works shut');
+    const ask = townWeek(7, {shcrews: 2, feed: 6}, {cards: {modask: 'feed'}});
+    check(ask.seen.has('modask') && ask.d.feed === 12, 'card: the works short of modules asks for them: «12 модулей в сутки» sets the lever', `feed ${ask.d.feed}`);
+    const ask2 = townWeek(7, {shcrews: 2, feed: 6}, {cards: {modask: 'wait'}});
+    check(ask2.seen.has('modask') && ask2.d.feed === 6, 'card: and «Оставить» leaves the lever where it was');
+    const school = townWeek(14, {}, {cards: {teacher: 'hire'}, on: (D, h) => { if (h === 24 * 3) D.shop.s.people.filter(p => p.state === 'staff').slice(0, 4).forEach(p => { p.isNew = true; }); }});
+    check(school.seen.has('teacher') && school.d.school.teachers >= 1 && school.D.shop.s.learnK > 1, 'card: the school asks for a teacher when the shop has newcomers: «Взять» takes one from the exchange', `teachers ${school.d.school.teachers}`);
+    const lo = townWeek(8, {levy: 10, stalls: 1}, {cards: {levy: 'lower'}});
+    check(lo.seen.has('levy') && lo.d.levy === 5, 'card: the traders ask for a lower levy: «Снизить» takes it down a notch (10 → 5)', `levy ${lo.d.levy}`);
+    const ho = townWeek(8, {levy: 10, stalls: 1}, {cards: {levy: 'hold'}});
+    check(ho.seen.has('levy') && ho.d.levy === 10 && ho.D.shop.s.restK === 1, 'card: «Оставить» keeps the levy, and the traders stop helping for three days: the stalls give no rest', `rest ×${ho.D.shop.s.restK}, boycott to day ${ho.d.market.boycott}`);
+    let bonusAt = null;
+    const ru = townWeek(10, {shcrews: 1, feed: 6}, {cards: {rush: 'rush'}, on: D => { if (D.d.bonus && !bonusAt) bonusAt = JSON.stringify(D.d.bonus); }});
+    check(ru.seen.has('rush') && bonusAt && ru.d.feed === 24, 'card: the governor wants a shuttle sooner: «Все модули цеху» gives the works the whole 24 a day and promises a bonus', `${bonusAt}`);
+    check(ru.books.bonus === undefined || (ru.books.bonus > 0 && ru.books.bonus % 1500 === 0), 'card: the bonus comes from the governor (a named source) and only for a shuttle in time', `bonus ${ru.books.bonus}`);
+    const re = townWeek(10, {shcrews: 1, feed: 6}, {cards: {rush: 'refuse'}});
+    check(re.seen.has('rush') && re.d.feed === 6 && !re.d.bonus && !re.books.bonus, 'card: «Отказать» changes nothing and brings no bonus');
+    const townCards = [r, ask, school, lo, ru].flatMap(x => [...x.cardsAll.values()]).filter(c => ['shuttle', 'modask', 'teacher', 'levy', 'rush'].includes(c.kind));
+    check(new Set(townCards.map(c => c.kind)).size === 5 && townCards.every(c => c.title && c.text && c.from && c.options.length === 2 && c.options.every(o => o.key && o.label && o.pros && o.cons)), 'card: five new kinds of card, each in the old format: who asks, a title, a text, two choices each with a plus and a minus', [...new Set(townCards.map(c => c.kind))].join(','));
+  }
+  // T7. The mayor the player does not see runs the same levers by a simple rule.
+  {
+    const D = createDistrict(7);   // the player is the shop manager
+    D.shop.decide('goal', 'hire');
+    D.shop.setPace(1.3); D.shop.setOver(4);   // the shop makes more than the dock carries: modules lie at the gate
+    const lev = [];
+    for (let h = 0; h < 24 * 10; h++) { D.advance(1); if (h % 24 === 0) lev.push(`${D.d.works.crews}/${D.d.feed}/${D.d.school.teachers}/${D.d.market.stalls}/${D.d.cap}/${D.d.levy}`); const L = D.ledger(); if (L.sum !== L.good) { lev.push('LEDGER ' + JSON.stringify(L)); break; } }
+    check(D.d.works.crews >= 1 && D.d.feed > 0 && D.d.mod.toWorks > 0, 'unseen mayor: when modules pile up at the gate and the budget is full he opens the shuttle works and feeds it', `crews/feed/teachers/stalls/cap/levy by day: ${lev.join(' ')}`);
+    check(!lev.some(x => x.startsWith('LEDGER')) && D.d.budget > 0 && D.d.budget === 6000 + sumBooks(D.d), 'unseen mayor: the modules add up, and the budget is the sum of the books', `budget ${D.d.budget}`);
+    check(D.shop.s.quits >= 2 && D.d.cap < 4 && D.shop.s.over <= D.d.cap, 'unseen mayor: when the shop manager wears people out (they quit) he puts a cap on overtime, and the manager\'s lever comes down under it', `quits ${D.shop.s.quits}, cap ${D.d.cap}, over ${D.shop.s.over}`);
+    check((D.d.books.fleet || 0) === D.d.works.taken * 1200, 'unseen mayor: whatever the works builds, the fleet pays for it: a named source', `fleet ${D.d.books.fleet || 0} for ${D.d.works.taken}`);
+  }
+
+  // ---------- in the world ----------
+  page = open('?speed=1&post=mayor'); A = page.api; tick(3);
+  const TS = A.T, LD = TS.LAND, WK = A.district.d.works;
+  const inLand = b => b.x1 >= 70 && b.x2 <= 180 && b.z1 >= -44 && b.z2 <= 74;
+  const overlap = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.z1 < b.z2 && a.z2 > b.z1;
+  const box3 = o => new REAL.Box3().setFromObject(o);
+  check([LD.hall, LD.pad, LD.school, LD.yard, LD.market, LD.row].every(inLand), 'town world: the three buildings, the pad and the yards stand inside x 70..180, z −44..74', JSON.stringify(LD.hall));
+  check(Object.values(A.S.B).every(b => !b.x1 || ![LD.hall, LD.school, LD.market].some(t => overlap(b, t))), 'town world: none of the three stands on the footprint of an old building');
+  {
+    const sensible = TS.pick.filter(o => o.visible && !['pallet', 'hauler', 'store'].includes(o.userData.what));
+    const out = sensible.filter(o => { const b = box3(o); return b.min.x < 69.5 || b.max.x > 180.5 || b.min.z < -44 || b.max.z > 74; });
+    check(out.length === 0, 'town world: the shuttles, the people and the stalls are inside the same land', out.map(o => o.userData.what).join(','));
+  }
+  const names = p => p.canvas.getContext('2d').texts.join(' | ');
+  check(/ЦЕХ ЧЕЛНОКОВ/.test(names(TS.panels.works)) && /УЧЕБНЫЙ ЦЕНТР/.test(names(TS.panels.school)) && /ТОРГОВЫЙ РЯД/.test(names(TS.panels.market)), 'town world: each building has a board on its wall with the live numbers', names(TS.panels.works).slice(0, 140));
+  A.district.setShCrews(2); A.district.setFeed(12); A.district.setTeachers(1); A.district.setStalls(3); A.district.setLevy(5);
+  A.district.advance(1); tick(40);
+  check(/бригад 2/.test(names(TS.panels.works)) && /нужно 12/.test(names(TS.panels.works)) && /преподавателей 1/.test(names(TS.panels.school)) && /лотков 3/.test(names(TS.panels.market)) && /налог на зарплату 5 %/.test(names(TS.panels.market)), 'town world: the boards follow the model: crews, modules needed and given, teachers, stalls, the levy', names(TS.panels.works).slice(0, 200));
+  // the hauler really drives from the gate to the store of the works and back, at the pace of the model clock
+  {
+    const A0 = A.district;
+    let steps = [], prev = null, far = 0, loadedSeen = false, emptyBack = false, last = null;
+    for (let i = 0; i < 60 * 3600 && !(far > 95 && last && last.x < 31); i++) {
+      A.district.advance(0.02); tick(1);
+      const p = TS.hauler.position;
+      if (prev) steps.push(Math.hypot(p.x - prev.x, p.z - prev.z));
+      prev = {x: p.x, z: p.z}; far = Math.max(far, p.x); last = prev;
+      if (WK.trip && !WK.trip.in && TS.hauler.children.some(c => c.visible && Math.abs(c.scale.x - 1.1) < 1e-9)) loadedSeen = true;
+      if (WK.trip && WK.trip.in && far > 95) emptyBack = true;
+      if (i > 60 * 3500) break;
+    }
+    check(far > 95 && far < 110, 'hauler: it drives the modules from the gate of the shop 70 m to the store of the works', `as far as x ${far.toFixed(0)} m`);
+    check(Math.max(...steps) < 1.2 && loadedSeen && emptyBack, 'hauler: it goes there loaded and comes back empty, with no jump from point to point (no teleport)', `longest step ${Math.max(...steps).toFixed(2)} m of ${steps.length}`);
+  }
+  // the crates: the pallet by the gate shows the queue, the store of the works shows its count, the hauler its load
+  {
+    A.district.advance(0.1); tick(3);
+    const shown = (list) => list.filter(m => m.visible).length;
+    check(shown(TS.palletCrates) === Math.min(24, WK.queue) && shown(TS.storeCrates) === WK.store, 'hauler: the pallet by the gate and the store of the works show as many crates as the model has', `pallet ${shown(TS.palletCrates)}/${WK.queue}, store ${shown(TS.storeCrates)}/${WK.store}`);
+  }
+  // the pad: the hull grows by stages with its percent, a finished shuttle waits for the fleet and is taken
+  {
+    page = open('?speed=1&post=mayor'); A = page.api; tick(3);
+    const TS2 = A.T, d2 = A.district, W2 = d2.d.works;
+    d2.setShCrews(2); d2.setFeed(12);
+    const vis = h => h.parts.filter(p => p.m.visible).length;
+    const stages = [];
+    let sawTow = false, sawReady = false, sawLift = false, readyUntil = null, gone = false;
+    const hadReady = () => TS2.hulls.some(h => h.state === 'ready');
+    for (let i = 0; i < 24 * 4 * 12 && !gone; i++) {
+      d2.advance(0.25); tick(4);
+      const w = TS2.pad().work;
+      if (w.state === 'work') stages.push([Math.round(d2.worksPct() * 100), vis(w)]);
+      if (TS2.hulls.some(h => h.state === 'tow')) sawTow = true;
+      if (hadReady()) sawReady = true;
+      if (TS2.hulls.some(h => h.state === 'lift')) { sawLift = true; if (readyUntil === null) readyUntil = d2.shop.s.t; }
+      if (sawLift && !TS2.hulls.some(h => h.state === 'lift' || h.state === 'ready')) gone = true;
+    }
+    const lo = stages.filter(s => s[0] < 20).map(s => s[1]), hi = stages.filter(s => s[0] > 80).map(s => s[1]);
+    check(lo.length && hi.length && Math.max(...lo) < Math.min(...hi) && stages.every((s, i) => i === 0 || s[0] < stages[i - 1][0] || s[1] >= stages[i - 1][1]), 'pad: the hull in work grows with its percent: a cradle and a keel first, the shell and wings last', `parts ${Math.min(...lo)}..${Math.max(...lo)} at <20 %, ${Math.min(...hi)}..${Math.max(...hi)} at >80 %`);
+    check(sawTow && sawReady && sawLift && gone, 'pad: a finished shuttle is towed to its berth, stands there until the fleet takes it, and then lifts off and is gone', `${sawTow} ${sawReady} ${sawLift} ${gone}`);
+    check(W2.taken >= 1 && readyUntil !== null && Math.floor(readyUntil % 24) === 18, 'pad: the fleet takes it at 18:00 (and not before): it lifts off then', `taken at ${readyUntil && readyUntil.toFixed(1)} h`);
+    // the eyes read the pad
+    A.goPlace('pad'); tick(3);
+    const hullAt = TS2.pad().work.g.position;
+    aimAt(new REAL.Vector3(hullAt.x, 2.2, hullAt.z));
+    check(/Площадка цеха челноков/.test(A.label || ''), 'pad: the eyes find the hull on the pad and the visor reads the percent', A.label || '');
+  }
+  // the levers: on the console by the table and in the visor, the same notches
+  {
+    page = open('?speed=1&post=mayor'); A = page.api; tick(3);
+    const dI = A.district, d3 = dI.d;
+    const aimOnPanel = (p, z) => {
+      const {width, height} = p.mesh.geometry.parameters;
+      p.mesh.updateWorldMatrix(true, false);
+      aimAt(p.mesh.localToWorld(new REAL.Vector3(((z.x + z.w / 2) / p.W - 0.5) * width, (0.5 - (z.y + z.h / 2) / p.H) * height, 0)));
+    };
+    const lv = (k, v) => A.leverZones().find(z => z.lever === k && Math.abs(z.v - v) < 1e-6);
+    check(['crews', 'medics', 'feed', 'shcrews', 'teachers', 'stalls', 'cap', 'levy'].every(k => A.leverZones().some(z => z.lever === k)), 'town levers: the mayor\'s console has the dock, the medics, the shuttle works, the school, the stalls, the cap on overtime and the levy', [...new Set(A.leverZones().map(z => z.lever))].join(','));
+    for (const [k, v] of [['shcrews', 2], ['feed', 12], ['teachers', 1], ['stalls', 2], ['cap', 2], ['levy', 10]]) {
+      aimOnPanel(A.leverPanel, lv(k, v));
+      check(A.gazeHit && A.gazeHit.kind === 'lever', `town levers: the eyes find the notch ${k} ${v} on the console`, A.label || '');
+      press('KeyE');
+    }
+    check(d3.works.crews === 2 && d3.feed === 12 && d3.school.teachers === 1 && d3.market.stalls === 2 && d3.cap === 2 && d3.levy === 10, 'town levers: E sets them: two crews, 12 modules, a teacher, two stalls, a cap of 2 h, a levy of 10 %', `${d3.works.crews}/${d3.feed}/${d3.school.teachers}/${d3.market.stalls}/${d3.cap}/${d3.levy}`);
+    A.shop.setOver(4);
+    check(A.shop.s.over <= 2, 'town levers: and the cap holds the shop manager\'s overtime from above');
+    press('KeyV'); toLive(); chooseTab('district');
+    const inView = A.zones().filter(z => z.lever).map(z => z.lever);
+    check(['feed', 'shcrews', 'teachers', 'stalls', 'cap', 'levy'].every(k => inView.includes(k)), 'town levers: the same levers are in the visor on the tab «Поселение»', [...new Set(inView)].join(','));
+    for (const [k, v] of [['feed', 18], ['stalls', 1], ['levy', 5], ['cap', 4]]) {
+      const z = A.zones().find(q => q.lever === k && Math.abs(q.v - v) < 1e-6);
+      eyesOn(z); A.look(0, 0); press('KeyE');
+    }
+    check(d3.feed === 18 && d3.market.stalls === 1 && d3.levy === 5 && d3.cap === 4, 'town levers: the eyes point and E sets them in the visor too', `${d3.feed}/${d3.market.stalls}/${d3.levy}/${d3.cap}`);
+    const all = A.visor.sv.canvas.getContext('2d').texts.join(' | ');
+    check(/Цех челноков/.test(all) && /Учебный центр/.test(all) && /Торговый ряд/.test(all) && /деньги с начала/.test(all), 'town levers: the tab also shows the three new nodes of the settlement and where the money came from');
+    press('KeyV');
+  }
+}
 // ---------- the levers, the works, the worker, the way out ----------
 // These parts start the body where they need it (`goPlace`, ?place=: bench only), then it goes on its legs.
 const aimOn = (p, z) => {   // the middle of a zone of a panel in the world
