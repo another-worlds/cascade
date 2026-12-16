@@ -32,7 +32,8 @@ globalThis.__manager = game.api;
 const showQ = () => {
   const Qm = game.api.quality, cur = Qm.mode(), s = Qm.stats();
   for (const b of document.querySelectorAll('#qual button')) b.classList.toggle('on', b.dataset.q === cur);
-  $('#qNote').textContent = `${cur ? Qm.MODES[cur].note : ''}${s.fps ? ` · сейчас ${s.fps} кадров в секунду` : ''}. В игре: G — следующий режим.`;
+  const n = s.fps % 100, word = n % 10 === 1 && n !== 11 ? 'кадр' : n % 10 >= 2 && n % 10 <= 4 && (n < 12 || n > 14) ? 'кадра' : 'кадров';
+  $('#qNote').textContent = `${cur ? Qm.MODES[cur].note : ''}${s.fps ? ` · сейчас ${s.fps} ${word} в секунду` : ''}. В игре: G — следующий режим.`;
 };
 for (const b of document.querySelectorAll('#qual button')) b.onclick = () => { game.api.quality.set(b.dataset.q); showQ(); };
 setInterval(() => { if (!$('#start').hidden) showQ(); }, 1000);
