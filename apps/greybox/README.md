@@ -204,6 +204,46 @@ engineer), and takes the raised commander's seat. From the seat:
 - The crew speak the log in subtitles. On a touch screen the slice skips
   straight to the tactical console.
 
+### The sensors, the point defence and the scenario
+
+After the second playtest the capsule grew into a real combat information
+centre:
+
+- **The tactical table.** The seats stand in an arc behind a holographic
+  table at the front of the capsule; the whole crew faces it and the ship's
+  nose, so thrust presses them into their seats. The table shows the fight
+  from above: the planet, both orbits, the ships, missiles (ours amber, theirs
+  red and pulsing), volleys and the next pass, turned so that the own ship is
+  on the commander's side.
+- **Callouts on the camera walls.** In glass mode every tracked object gets a
+  bracket and a cut from the hull camera that sees it: radar far off, heat at
+  middle range, optics close (the thresholds differ for a ship, a missile
+  burning or coasting, and a volley). The most dangerous object gets a full
+  window: the picture, its numbers (range, closing, time to arrival, fuel,
+  point defence state) and an X-ray breakdown of what it is. Several missiles
+  close together read «ВНИМАНИЕ: ГРУППА РАКЕТ ×N».
+- **Point defence on both ships.** Lasers hold a missile from 250 km and
+  burn it slowly; inside 40 km the guns open up, with tracers led onto the
+  missile. The enemy now fires missiles too: a group of three when in reach,
+  then one at a time.
+- **Sensor fusion.** When twelve or more cameras are lost, the computer
+  fills their panels with a reconstruction from radar, lidar and heat (a grid
+  with the corvet drawn as a wire hull); its confidence falls with the damage.
+- **The intercom** plays an English alarm («Alert. All hands to battle
+  stations»), generated once with a speech model and passed through a radio
+  filter with hiss, crackle and dropouts.
+- **The scenario «Внезапная атака»** (first button of the start card). The
+  player is the junior sensor operator, not the captain: the alarm, the walk
+  to the capsule, then the corvet appears 300 km behind. The player has small
+  jobs (walls to cameras, confirm a track with F); the crew fight. A volley
+  hits the ship, the second slug passes through the capsule above the crew,
+  molten metal hangs along its path; the captain burns the engine and the
+  drops drift aft and set on the wall. Then a group of missiles: lasers, then
+  guns. Last, our own volley ends the corvet.
+
+`__orbital.frames(seconds)` plays frames by hand for checks in a hidden tab;
+`__orbital.crew` has `pierce`, `scn`, `confirm`, `fusion`, `drops` and `salvo`.
+
 Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
 example `python -m http.server -d apps/greybox/dist 8012`) and open
 `http://localhost:8012/combat-orbital.html`. The keys are on the start card.
