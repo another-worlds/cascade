@@ -1,27 +1,27 @@
-// The way from the settlement to the room the day starts in, for the manager bench (Misha's slice, a
-// proposal). One world, no jump (WORLD-2, WORLD-4):
+// The way from the settlement to the capital, for the manager bench (Misha's slice, a proposal). One world,
+// no jump (WORLD-2, WORLD-4):
 // - a tram really runs the 10 km from the settlement down the avenue to the transfer hub at the near edge of
-//   the city on the horizon;
+//   the city on the horizon (a city of its own that looks like the capital; it is not Alex's city);
 // - from the hub a ship flies the 400 km to the capital: it lifts, speeds up to 25 km/s (the `V_SHIP` of
 //   «Первый день»), slows down again over the near edge of the capital, runs the last 18 km over the megacity
-//   and comes down on a berth on the north face of the tower with the hab;
-// - the capital is the megacity of «Первый день», stood in this world by its own coordinates (`S.toCap`):
-//   its named landmarks are where Alex put them, the towers between them are scattered anew;
-// - behind the berth, a stand-in of the hab «Квартира» by the numbers of «Первый день». The real room is
-//   on the page `day1.html`; the wall screen of the stand-in opens that page where it exists. This is a seam
-//   of the bench, marked as such, not a design of the game.
+//   and goes in through the field of the spaceport onto the apron of Hangar Т-3;
+// - the capital is Alex's megacity of «Первый день», copied whole and bound to its source: `capital-gen.mjs`
+//   takes every box, sign, wall and name from the scene of `day1.html` at build time, and this file only
+//   stands the copy in the world by its own coordinates (`S.toCap`). Nothing of the city is typed here
+//   (Misha by voice, 16.12.2026: a full copy, bound; the ship lands at the spaceport of «Первый день»);
+// - on the apron a terminal opens the page «Первый день» at the same place. This is a seam of the bench,
+//   marked as such, not a design of the game.
 //
 // You ride inside: a car carries the body (`cars`), you walk in it and look out while it moves. A car does
 // not turn, so the body's frame stays the world's.
 //
 // Greybox simplifications, marked: the tram and the ship wait where you left them and carry only you; the
-// berth, the passage from it and the copy of the room are this bench's own (the tower of «Первый день» has
-// no berth); the ground under the capital is a flat sheet (in «Первый день» the city has no bottom); the
-// trip runs in bench seconds.
-import { skyline, scatter } from './settlement-scene.mjs';
+// copy is still (the air traffic is not copied; lifts, trains and doors stand where the page left them) and
+// the body walks only on the apron; the bench's ground lies at the zero level of the capital (in «Первый
+// день» the city has no bottom); the trip runs in bench seconds.
 import { V_SHIP, line, along, topSpeed } from './flight-path.mjs';
 
-export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, text, INK, camera, ui}) {
+export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, text, INK, camera, ui, capital}) {
   const {V3, unit, OUT, IN, NIGHT, glass, ob, deco, wall, many, sign, rnd} = S.kit;
   const pick = [];
   const info = (m, t) => { m.userData = {kind: 'info', text: t}; pick.push(m); return m; };
@@ -116,7 +116,7 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
     mark.push([p.x - 15, 0, p.z - 15, p.x + 15, 0.012, p.z - 15 + w], [p.x - 15, 0, p.z + 15 - w, p.x + 15, 0.012, p.z + 15], [p.x - 15, 0, p.z - 15, p.x - 15 + w, 0.012, p.z + 15], [p.x + 15 - w, 0, p.z - 15, p.x + 15, 0.012, p.z + 15]);
     many(mark, S.kit.line);
     // the hall of the hub closes the square to the south; the city behind it is not built on the bench
-    info(ob(HUB.x1, 0, HUB.z2, HUB.x2, 26, HUB.z2 + 40, OUT.wallDark), 'Зал пересадочного узла · дальше город на стенде не построен, только силуэт');
+    info(ob(HUB.x1, 0, HUB.z2, HUB.x2, 26, HUB.z2 + 40, OUT.wallDark), 'Зал пересадочного узла · это город у поселения, не столица: похож на неё, но свой; дальше он на стенде не построен, только силуэт');
     sign('ПЕРЕСАДОЧНЫЙ УЗЕЛ · ГОРОД — СТОЛИЦА', 44, 4, 24, 20, HUB.z2 - 0.1, 'n');
     sign('КОРАБЛЬ В СТОЛИЦУ · 400 КМ', 12, 1, p.x, 5.2, HUB.z2 - 0.12, 'n', INK.attention);
     sign('ТРАМВАЙ В ПОСЕЛЕНИЕ · 10 КМ', 9, 0.8, TX + 3.72, 3.3, STOP.city - 7, 'e', INK.dim);
@@ -126,90 +126,98 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
     floors.push({x1: HUB.x1, x2: HUB.x2, z1: HUB.z1, z2: HUB.z2, h: () => 0});
   }
 
-  // ---------- the capital: the megacity of «Первый день», in its own frame ----------
-  // `capG` holds that frame: a point (x, y, z) of «Первый день» is a local point of this group.
-  const CAP = S.CAP, ZERO = -CAP.y;   // its zero level, in its own heights
+  // ---------- the capital: the megacity of «Первый день», copied whole ----------
+  // `capital` is what `capital-gen.mjs` took from the scene of `day1.html` at build time. `capG` holds the
+  // frame of «Первый день»: a point (x, y, z) of that page is a local point of this group, so the copy stands
+  // here by the page's own numbers and follows the page by itself.
+  const CAP = S.CAP;
   const capG = new THREE.Group(); capG.position.set(CAP.x, CAP.y, CAP.z); capG.rotation.y = Math.PI; scene.add(capG);
-  const HOME = {x: 0, y: 320, z: -2000};          // the tower with the hab, as in «Первый день»
-  const H = S.toCap(HOME.x, HOME.y, HOME.z);      // the origin of the hab's frame, in this world
-  {
-    const tiers = [], glows = [], tops = [];
-    const tier = (x, z, w, d, h, y0 = 0) => tiers.push({x, z, w, d, y0: ZERO + y0, y1: ZERO + y0 + h});
-    // the landmarks, by the coordinates of «Первый день»
-    tier(4200, 7600, 620, 620, 1300); tier(4200, 7600, 380, 380, 500, 1300); tier(4200, 7600, 120, 120, 200, 1800); tops.push({x: 4200, z: 7600, y: ZERO + 2000});   // Центральная башня, 2000 m
-    for (const [x, z, w, d] of [[4200, 6300, 2600, 160], [4200, 8900, 2600, 160], [2900, 7600, 160, 2600], [5500, 7600, 160, 2600]]) tier(x, z, w, d, 620);   // Стена Центра
-    tier(-6400, 13500, 900, 900, 1100); tier(-6400, 13500, 420, 420, 650, 1100); tops.push({x: -6400, z: 13500, y: ZERO + 1750});   // Литейный, 1750 m
-    tier(1400, 9800, 1900, 1500, 1500); tier(1400, 9800, 1300, 1000, 900, 1500); tier(1400, 9800, 600, 500, 500, 2400); tops.push({x: 1400, z: 9800, y: ZERO + 2900});   // Аркология, 2900 m
-    tier(3000, 22000, 700, 700, 1500);                                           // Опора подъёмника
-    tier(0, 18200, 18000, 240, 900);                                             // Стена
-    for (let i = 0; i < 5; i++) tier(-3300, 5800, 1500 - i * 260, 1500 - i * 260, 250, i * 250);   // зиккурат
-    for (let i = 0; i < 4; i++) tier(-1700, 7000, 1000 - i * 200, 1000 - i * 200, 200, i * 200);
-    for (const [x, w, h] of [[-5200, 900, 700], [-3600, 820, 950], [-900, 760, 620], [2600, 900, 840], [5400, 800, 560]]) tier(x, 12000, w, 180, h);
-    // the towers between them, scattered anew; none on the way of the ship and round our tower
-    const sc = scatter(rnd, 330, {x0: -6000, x1: 6000, z0: -2900, z1: 15100, hMax: 900, face: 1});
-    const clear = t => Math.abs(t.x - 25) < 520 && t.z > -2600 && t.z < 5600;
-    for (const t of sc.tiers) if (!clear(t)) tiers.push({...t, y0: ZERO + t.y0, y1: ZERO + t.y1});
-    for (const g of sc.glows) if (!clear(g)) glows.push({...g, y0: ZERO + g.y0, y1: ZERO + g.y1});
-    S.skylines.push({sk: skyline(THREE, capG, {tiers, glows, tops}), x: CAP.x, z: CAP.z, flip: true});
+  const SHIP_HX = 3.5;   // half the width of the ship that has to stand on the apron
+  let term = null;
+  function copyCapital(c) {
+    const bin = atob(c.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const f = new Float32Array(bytes.buffer);
+    const g = new THREE.Group(); capG.add(g);
+    const kinds = {MeshBasicMaterial: THREE.MeshBasicMaterial, MeshLambertMaterial: THREE.MeshLambertMaterial, MeshStandardMaterial: THREE.MeshStandardMaterial};
+    const mats = c.mats.map(({type, painted, ...o}) => new kinds[type](o));
+    const shapes = c.geos.map(q => q.shape === 'box' ? unit : q.shape === 'plane' ? new THREE.PlaneGeometry(1, 1) : q.shape === 'sphere' ? new THREE.SphereGeometry(1, 20, 14)
+      : q.shape === 'column' ? new THREE.CylinderGeometry(1, 1, 1, q.sides) : q.shape === 'cone' ? new THREE.CylinderGeometry(q.top, q.bottom, q.height, q.sides)
+      : q.shape === 'capsule' ? new THREE.CapsuleGeometry(q.radius, q.height, 4, 8) : new THREE.TorusGeometry(q.radius, q.tube, 10, 96, q.arc));
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    const boxes = [];                      // the upright boxes of the city, for the check of the ship's way
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const r of c.groups) {
+      const im = new THREE.InstancedMesh(shapes[r.geo], mats[r.mat], r.n);
+      const solid = r.kind === 'ps' && c.geos[r.geo].shape === 'box' && !c.mats[r.mat].transparent;
+      for (let i = 0; i < r.n; i++) {
+        if (r.kind === 'ps') {
+          const k = r.at + i * 6;
+          m4.makeScale(f[k + 3], f[k + 4], f[k + 5]).setPosition(f[k], f[k + 1], f[k + 2]);
+          if (solid) boxes.push(k);
+          if (r.n > 1000) { x0 = Math.min(x0, f[k]); x1 = Math.max(x1, f[k]); z0 = Math.min(z0, f[k + 2]); z1 = Math.max(z1, f[k + 2]); }
+        } else m4.fromArray(f, r.at + i * 16);
+        im.setMatrixAt(i, m4);
+        if (r.color !== undefined) im.setColorAt(i, col.setRGB(f[r.color + i * 3], f[r.color + i * 3 + 1], f[r.color + i * 3 + 2]));
+      }
+      im.computeBoundingSphere(); im.raycast = () => {};
+      g.add(im);
+    }
+    // the signs of the page: the same words at the same places, always facing the eyes
+    for (const l of c.labels) {
+      const w = l.h * (0.42 * l.s.length + 0.3);
+      const p = panel(THREE, w, l.h, 84);
+      p.paint((q, W, H) => text(q, l.s, W / 2, H * 0.74, 62, l.color, {align: 'center', weight: 600}));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: p.tex, transparent: true}));
+      sp.scale.set(w, l.h, 1); sp.position.set(l.at[0], l.at[1], l.at[2]); sp.raycast = () => {}; g.add(sp);
+    }
+    const centre = S.toCap((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const out = {g, f, boxes, drawn: c.counts.drawn, signs: c.labels.length, sha: c.sha, source: c.source, hall: !!c.hall, fog: c.fog ? c.fog.density : null,
+      centre, R: Math.hypot(x1 - x0, z1 - z0) / 2, port: null, apron: null, skipped: c.skipped};
+    // The place the ship lands at is found by the name Alex gave it: the apron of Hangar Т-3, «отсюда корабли
+    // уходят в город». The ship stands by its west wall, clear of the gate of the hall.
+    const ap = c.things.find(t => t.name === 'Перрон Ангара Т-3');
+    if (!ap) return out;
+    const [ax0, , az0, ax1, ay, az1] = ap.box;
+    const px = ax0 + 2 + SHIP_HX, pz = (az0 + az1) / 2;
+    out.port = S.toCap(px, ay, pz);
+    out.apron = {x1: CAP.x - ax1, x2: CAP.x - ax0, z1: CAP.z - az1, z2: CAP.z - az0, y: CAP.y + ay, name: ap.name, code: ap.code};
+    // the body on the apron: the floors and the walls the page has there (a box of the page turns half a circle
+    // with the frame, so its corners swap), and a fence where the copy has no wall of its own
+    const by = b => b[3] > ax0 - 6 && b[0] < ax1 + 6 && b[5] > az0 - 6 && b[2] < az1 + 6 && b[4] > ay - 1 && b[1] < ay + 22;
+    for (const b of c.colliders) if (by(b)) {
+      const lo = S.toCap(b[3], b[1], b[5]), hi = S.toCap(b[0], b[4], b[2]);
+      if (b[4] <= ay + 0.35) floors.push({x1: lo.x, x2: hi.x, z1: lo.z, z2: hi.z, h: () => hi.y});
+      else wall(lo.x, lo.y, lo.z, hi.x, hi.y, hi.z);
+    }
+    const A0 = out.apron, top = A0.y + 22;
+    wall(A0.x1 - 0.3, A0.y, A0.z1 - 0.3, A0.x2 + 0.3, top, A0.z1); wall(A0.x1 - 0.3, A0.y, A0.z2, A0.x2 + 0.3, top, A0.z2 + 0.3);
+    wall(A0.x1 - 0.3, A0.y, A0.z1, A0.x1, top, A0.z2); wall(A0.x2, A0.y, A0.z1, A0.x2 + 0.3, top, A0.z2);
+    // the names Alex gave the things round the apron: the eyes read them here as on his page
+    const hidden = new THREE.MeshBasicMaterial({visible: false});
+    for (const t of c.things) if (by(t.box)) {
+      const b = t.box, m = new THREE.Mesh(unit, hidden);
+      m.scale.set(Math.max(0.02, b[3] - b[0]), Math.max(0.02, b[4] - b[1]), Math.max(0.02, b[5] - b[2])); m.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
+      g.add(m); info(m, `${t.name}${t.code ? ' · ' + t.code : ''} · «Первый день»`);
+    }
+    // the terminal of the bench on the apron, by the field with the city behind it: the seam to the page where
+    // this place is alive
+    term = panel(THREE, 1.5, 0.9, 260, {depthTest: true, order: 3});
+    const tp = S.toCap(px + 6.5, ay + 1.5, az1 - 2.5);
+    term.mesh.position.copy(tp); scene.add(term.mesh);
+    term.mesh.userData = {kind: 'portscreen'}; pick.push(term.mesh);
+    ob(tp.x - 0.07, A0.y, tp.z - 0.16, tp.x + 0.07, A0.y + 1.9, tp.z - 0.04, IN.steel);
+    ob(tp.x - 0.78, A0.y + 1.02, tp.z - 0.04, tp.x + 0.78, A0.y + 1.98, tp.z - 0.01, IN.steel, {solid: false});
+    out.term = tp;
+    capG.updateMatrixWorld(true);
+    return out;
   }
+  const cap = capital ? copyCapital(capital) : null;
+  const PORT = cap ? cap.port : null;
+  const FOG0 = scene.fog ? scene.fog.density : 0;
   // the ground goes with the eyes: one sheet, in steps of 4 km
   const far = new THREE.Mesh(new THREE.PlaneGeometry(64000, 64000, 16, 16), OUT.ground);
   far.geometry.rotateX(-Math.PI / 2); far.frustumCulled = false; far.position.y = -0.8; scene.add(far);
-
-  // ---------- our tower, the berth, the passage and the stand-in of the hab ----------
-  // In the hab's frame of «Первый день»: x east, z north (out of the hab's window), y up from the hab's floor.
-  // Here that frame is turned half a circle: (x, y, z) is at (H.x − x, H.y + y, H.z − z).
-  const hb = (x1, y1, z1, x2, y2, z2, mat, o) => ob(H.x - x2, H.y + y1, H.z - z2, H.x - x1, H.y + y2, H.z - z1, mat, o);
-  const hd = (x1, y1, z1, x2, y2, z2, mat) => hb(x1, y1, z1, x2, y2, z2, mat, {solid: false, block: false});
-  const hsign = (t, w, h, x, y, z, face, color) => sign(t, w, h, H.x - x, H.y + y, H.z - z, {n: 'n', s: 's', e: 'w', w: 'e'}[face], color);
-  const PAD = {x1: 13.6, x2: 39.6, z1: 0.25, z2: 20.25};
-  const ROOM = {x0: 40, x1: 46.4, z0: -8.4, z1: 0, start: {x: 43.6, z: -4.6}};
-  let screen = null;
-  {
-    const T = OUT.tower, W = IN.wall;
-    // the tower of «Первый день»: 76 × 72 m, 700 m over the zero level, on a wide foundation
-    hb(-70, -H.y, -150, 110, -310, 120, OUT.wallDark, {solid: false});
-    hb(-20, -310, -72, 56, -0.3, 0.25, T, {solid: false});
-    hb(-20, 3.2, -72, 56, 90, 0.25, T, {solid: false});
-    hb(-4, 90, -56, 40, 140, -16, T, {solid: false});
-    hb(-20, -0.3, -72, 37.4, 3.2, 0.25, T); hb(46.6, -0.3, -72, 56, 3.2, 0.25, T); hb(37.4, -0.3, -72, 46.6, 3.2, -16.2, T);
-    // floors: the hab, the corridor, the passage
-    hd(37.4, -0.3, -16.2, 46.6, 0, 0.25, IN.floor); hd(37.4, 3, -16.2, 46.6, 3.2, 0.25, W);
-    floors.push({x1: H.x - 46.6, x2: H.x - 37.4, z1: H.z - 0.25, z2: H.z + 16.2, h: () => H.y});
-    // the hab: 6.4 × 8.4 m, ceiling 3 m; the window in the north wall, the door in the south one
-    hb(39.6, 0, -8.6, 40, 3, 0.25, W); hb(46.4, 0, -8.6, 46.6, 3, 0.25, W);
-    hb(40, 0, 0, 40.5, 3, 0.25, W); hb(45.9, 0, 0, 46.4, 3, 0.25, W); hb(40.5, 0, 0, 45.9, 0.45, 0.25, W); hb(40.5, 2.75, 0, 45.9, 3, 0.25, W);
-    { const g = hd(40.5, 0.45, 0.1, 45.9, 2.75, 0.14, glass); g.raycast = () => {}; wall(H.x - 45.9, H.y, H.z - 0.25, H.x - 40.5, H.y + 3, H.z); }
-    hb(40, 0, -8.6, 41.4, 3, -8.4, W); hb(42.4, 0, -8.6, 46.4, 3, -8.4, W); hb(41.4, 2.1, -8.6, 42.4, 3, -8.4, W);
-    const copy = 'стенд: копия по размерам «Первого дня»';
-    info(hb(40, 0, -3.3, 42.2, 0.5, -1.7, IN.crate), `Кровать · ${copy}`);
-    info(hb(45.75, 0, -4.6, 46.4, 0.9, -1.2, IN.steel), `Кухонная стойка · ${copy}`);
-    info(hb(43.4, 0, -8.4, 46.4, 3, -5.8, IN.hullDark), `Гигиеническая ячейка · ${copy}`);
-    info(hb(40, 0, -8.2, 40.65, 2.2, -6.4, IN.steel), `Шкаф · ${copy}`);
-    info(hb(42.6, 0, -3.9, 43.5, 0.75, -3.0, IN.table), `Стол · ${copy}`);
-    // the wall screen: the seam to the page where the real room is
-    screen = panel(THREE, 1.5, 0.9, 260, {depthTest: true, order: 3});
-    screen.mesh.position.set(H.x - 40.03, H.y + 1.6, H.z + 4.4); screen.mesh.rotation.y = -Math.PI / 2; scene.add(screen.mesh);
-    screen.mesh.userData = {kind: 'habscreen'}; pick.push(screen.mesh);
-    // the corridor south of the door, as far as the bench goes
-    hb(40.4, 0, -16.2, 40.6, 3, -12, W); hb(40.4, 0, -10, 40.6, 3, -8.6, W); hb(44.4, 0, -16.2, 44.6, 3, -8.6, W); hb(44.6, 0, -16.2, 46.6, 3, -8.6, T);
-    hb(40.6, 0, -16.2, 44.4, 3, -16, W);
-    hsign('ДАЛЬШЕ — КОРИДОР «ПЕРВОГО ДНЯ»: ЛИФТ, МЕТРО, КОСМОПОРТ · НА ЭТОМ СТЕНДЕ НЕ ПОСТРОЕНО', 3.6, 0.5, 42.5, 1.8, -15.98, 'n', INK.attention);
-    hsign('D-100 · ХАБ 1207', 1.6, 0.3, 41.9, 2.4, -8.62, 's', INK.dim);
-    // the passage from the berth: along the west wall of the hab, then east into the corridor
-    hb(37.4, 0, -12.2, 37.6, 3, 0.25, W); hb(37.6, 0, -12.2, 40.4, 3, -12, W); hb(39.6, 0, -10, 40.4, 3, -8.6, W);
-    hb(37.4, 2.3, 0, 39.6, 3, 0.25, W);
-    hsign('ПРИЧАЛ · ХАБЫ 1201–1212', 2, 0.3, 38.6, 2.62, 0.27, 'n', INK.dim);
-    hsign('К ПРИЧАЛУ · КОРАБЛЬ В ГОРОД', 1.9, 0.3, 39.0, 2.5, -11.98, 'n', INK.dim);
-    // the berth on the north face: 26 × 20 m
-    hb(PAD.x1, -0.6, PAD.z1, PAD.x2, 0, PAD.z2, OUT.plaza, {solid: false});
-    floors.push({x1: H.x - PAD.x2, x2: H.x - PAD.x1, z1: H.z - PAD.z2, z2: H.z - PAD.z1, h: () => H.y});
-    for (const [x1, z1, x2, z2] of [[PAD.x1, PAD.z1, PAD.x1 + 0.2, PAD.z2], [PAD.x2 - 0.2, 0.25, PAD.x2, PAD.z2], [PAD.x1, PAD.z2 - 0.2, PAD.x2, PAD.z2]]) {
-      hb(x1, 0, z1, x2, 1.1, z2, OUT.steel); wall(H.x - x2, H.y + 1.1, H.z - z2, H.x - x1, H.y + 400, H.z - z1);
-    }
-    hsign('ПРИЧАЛ · БАШНЯ, УРОВЕНЬ ХАБОВ · 560 М НАД НУЛЕВЫМ УРОВНЕМ', 14, 0.9, 26, 4.2, 0.3, 'n');
-  }
-  const BERTH = new V3(H.x - (PAD.x1 + PAD.x2) / 2, H.y, H.z - (PAD.z1 + PAD.z2) / 2);
 
   // ---------- the ship between the hub and the capital ----------
   const ship = car('ship', 3.5, 8, 0.4, 3.0);
@@ -223,12 +231,19 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
   ship.pos.set(HUB.pad.x, 0, HUB.pad.z); ship.at = 'city';
   // the flight: up, the dash, down. Each leg starts and ends at rest (`flight-path.mjs`), so the ship speeds
   // up over the first half of the dash and slows down over the second.
-  // The dash ends over the near edge of the capital; the last leg is a slower run over the megacity, down to the
-  // berth: past the Arcology on the right, the Central tower further off, over the roofs to the home tower.
-  const A = new V3(HUB.pad.x, 0, HUB.pad.z), UP = new V3(A.x, 3200, A.z), OVER = new V3(BERTH.x, 4300, BERTH.z - 18000), DOWN_S = 22;
-  const dashT = 1.875 * UP.distanceTo(OVER) / V_SHIP;
-  const LEGS = [['взлёт', line(A, UP, 8)], ['', line(UP, OVER, dashT)], ['заход на причал', line(OVER, BERTH, DOWN_S)]];
-  const FLIGHT = {legs: LEGS, dist: UP.distanceTo(OVER), top: topSpeed(LEGS[1][1]), total: 8 + dashT + DOWN_S};
+  // The dash ends over the near edge of the capital; then a slower run over the megacity down to the face of
+  // the spaceport, in through its field (ships pass it, people do not) and down onto the apron.
+  // Without the copy of the capital there is nowhere to fly: the ship stays at the hub and says why.
+  const A = new V3(HUB.pad.x, 0, HUB.pad.z), UP = new V3(A.x, 3200, A.z);
+  let LEGS = null, FLIGHT = null;
+  if (PORT) {
+    const OVER = new V3(PORT.x, 4300, PORT.z - 18000), GATE = new V3(PORT.x, PORT.y + 3, PORT.z - 420), IN_ = new V3(PORT.x, PORT.y + 3, PORT.z);
+    const dashT = 1.875 * UP.distanceTo(OVER) / V_SHIP;
+    LEGS = [['взлёт', line(A, UP, 8), 'посадка в узле'], ['', line(UP, OVER, dashT), ''], ['заход на космопорт', line(OVER, GATE, 22), 'набор высоты'],
+      ['вход на перрон', line(GATE, IN_, 11), 'выход из космопорта'], ['посадка', line(IN_, PORT, 4), 'взлёт с перрона']];
+    FLIGHT = {legs: LEGS, dist: UP.distanceTo(OVER), top: topSpeed(LEGS[1][1]), total: LEGS.reduce((a, l) => a + l[1].T, 0), mid: 8 + dashT / 2, over: OVER, gate: GATE};
+  }
+  const NO_CAP = 'Корабль не летит: копии столицы в этой сборке нет (её снимает build.sh со страницы «Первый день»).';
 
   // ---------- going ----------
   const tramLeg = line(new V3(TX, 0, STOP.town), new V3(TX, 0, STOP.city), 90);
@@ -236,6 +251,7 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
   function go(c, P) {
     if (c.run) return 'Уже в пути.';
     if (P.car !== c) return c === tram ? 'Войдите в вагон.' : 'Войдите в корабль.';
+    if (c === ship && !FLIGHT) return NO_CAP;
     const back = c.at === (c === tram ? 'city' : 'capital');
     c.run = {t: 0, back, i: 0}; c.shut(true); c.at = '';
     return c === tram ? (back ? 'Трамвай идёт в поселение.' : 'Трамвай идёт в город: 10 км.') : (back ? 'Корабль идёт в город.' : 'Корабль идёт в столицу: 400 км.');
@@ -252,17 +268,18 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
   function moveShip(step) {
     const r = ship.run; if (!r) { ship.v = 0; state.phase = ''; return; }
     r.t += step;
-    const order = r.back ? [2, 1, 0] : [0, 1, 2];
+    const n = LEGS.length;
     let t = r.t, i = 0;
-    while (i < 2 && t >= LEGS[order[i]][1].T) { t -= LEGS[order[i]][1].T; i++; }
-    const [name, leg] = LEGS[order[i]];
+    const at = j => r.back ? n - 1 - j : j;
+    while (i < n - 1 && t >= LEGS[at(i)][1].T) { t -= LEGS[at(i)][1].T; i++; }
+    const k = at(i), [name, leg, backName] = LEGS[k];
     tmp.copy(ship.pos);
     along(leg, r.back ? leg.T - t : t, ship.pos);
     ship.v = step > 0 ? tmp.distanceTo(ship.pos) / step : ship.v;
     const u = Math.min(1, t / leg.T);
-    state.phase = order[i] === 1 ? (u < 0.5 ? 'разгон' : 'торможение') : order[i] === (r.back ? 2 : 0) ? 'взлёт' : r.back ? 'посадка в узле' : name;
-    r.left = ship.pos.distanceTo(r.back ? A : BERTH);
-    if (r.t >= FLIGHT.total) { ship.run = null; ship.v = 0; ship.at = r.back ? 'city' : 'capital'; ship.pos.copy(r.back ? A : BERTH); ship.shut(false); state.flights++; state.phase = ''; }
+    state.phase = k === 1 ? (u < 0.5 ? 'разгон' : 'торможение') : r.back ? backName : name;
+    r.left = ship.pos.distanceTo(r.back ? A : PORT);
+    if (r.t >= FLIGHT.total) { ship.run = null; ship.v = 0; ship.at = r.back ? 'city' : 'capital'; ship.pos.copy(r.back ? A : PORT); ship.shut(false); state.flights++; state.phase = ''; }
   }
   const km = m => m >= 10000 ? Math.round(m / 1000) + ' км' : (m / 1000).toFixed(1).replace('.', ',') + ' км';
   function paint() {
@@ -285,23 +302,24 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
         const v = ship.v;
         text(g, state.phase.toUpperCase(), 24, 112, 46, state.phase === 'торможение' ? INK.attention : INK.ok, {weight: 600});
         text(g, v >= 1000 ? `${(v / 1000).toFixed(1).replace('.', ',')} км/с` : `${Math.round(v)} м/с`, 24, 190, 72, INK.text, {weight: 600});
-        text(g, `высота ${km(ship.pos.y)} · до ${ship.run.back ? 'узла у города' : 'причала в столице'} ${km(ship.run.left ?? 0)}`, 24, 238, 26, INK.dim);
+        text(g, `высота ${km(ship.pos.y)} · до ${ship.run.back ? 'узла у города' : 'космопорта столицы'} ${km(ship.run.left ?? 0)}`, 24, 238, 26, INK.dim);
         const k = Math.min(1, ship.v / V_SHIP);
         g.fillStyle = 'rgba(143,211,224,0.14)'; g.fillRect(440, 150, 310, 22); g.fillStyle = INK.calm; g.fillRect(440, 150, 310 * k, 22);
         text(g, 'до 25 км/с', 440, 198, 20, INK.dim);
       } else {
-        text(g, ship.at === 'city' ? 'E — лететь в столицу' : 'E — лететь в город', 24, 120, 50, INK.attention, {weight: 600});
-        text(g, '400 км · взлёт, разгон до 25 км/с, торможение, посадка', 24, 170, 24, INK.dim);
-        text(g, ship.at === 'city' ? 'причал: башня с хабом, 560 м над нулевым уровнем' : 'причал: пересадочный узел у края города', 24, 206, 24, INK.dim);
+        text(g, !FLIGHT ? 'СТОЛИЦЫ В ЭТОЙ СБОРКЕ НЕТ' : ship.at === 'city' ? 'E — лететь в столицу' : 'E — лететь в город', 24, 120, FLIGHT ? 50 : 40, INK.attention, {weight: 600});
+        text(g, FLIGHT ? '400 км · взлёт, разгон до 25 км/с, торможение, посадка' : 'её копию снимает build.sh со страницы «Первый день»', 24, 170, 24, INK.dim);
+        if (FLIGHT) text(g, ship.at === 'city' ? 'посадка: космопорт столицы, перрон Ангара Т-3' : 'посадка: пересадочный узел у края города', 24, 206, 24, INK.dim);
       }
     });
-    screen.paint((g, W, H) => {
+    if (term) term.paint((g, W, H) => {
       g.fillStyle = '#0b1117'; g.fillRect(0, 0, W, H);
-      text(g, 'ХАБ 1207 · «КВАРТИРА»', 20, 40, 26, INK.calm, {weight: 600});
-      text(g, 'Здесь начинается «Первый день».', 20, 84, 22, INK.text);
-      text(g, 'На этом стенде комната — копия по размерам.', 20, 114, 18, INK.dim);
-      text(g, ui.day1 ? 'E — открыть «Первый день»' : 'Сама комната — на странице «Первый день»', 20, 170, ui.day1 ? 26 : 20, INK.attention, {weight: 600});
-      text(g, 'шов стенда, не решение игры', 20, 206, 18, INK.dim);
+      text(g, 'КОСМОПОРТ · ПЕРРОН АНГАРА Т-3', 20, 40, 22, INK.calm, {weight: 600});
+      text(g, 'Столица: мегагород «Первого дня».', 20, 82, 22, INK.text);
+      text(g, `Копия снята со страницы · ${cap.drawn} тел · ${cap.sha.slice(0, 8)}`, 20, 112, 17, INK.dim);
+      if (!cap.hall) text(g, 'Зала Ангара Т-3 в этой копии нет: сборка без ядра мира', 20, 136, 15, INK.attention);
+      text(g, ui.day1 ? 'E — открыть «Первый день» здесь' : 'Живое место — на странице «Первый день»', 20, 174, ui.day1 ? 22 : 19, INK.attention, {weight: 600});
+      text(g, 'шов стенда, не решение игры', 20, 204, 18, INK.dim);
     });
   }
   let tPaint = -1e9;
@@ -310,20 +328,25 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
     moveTram(step); moveShip(step);
     tram.sync(); ship.sync();
     for (const m of ship.jets) m.visible = !!ship.run;
+    if (cap) {
+      const d = Math.hypot(camera.position.x - cap.centre.x, camera.position.z - cap.centre.z) - cap.R;
+      cap.g.visible = d < 70000;
+      if (scene.fog && cap.fog) scene.fog.density = FOG0 + (cap.fog - FOG0) * smooth(1 - d / 30000);
+    }
     far.position.x = Math.round(camera.position.x / 4000) * 4000; far.position.z = Math.round(camera.position.z / 4000) * 4000;
     if (now - tPaint > (tram.run || ship.run ? 120 : 900)) { paint(); tPaint = now; }
   }
   function label(u, near, P) {
     if (u.kind === 'info') return u.text;
-    if (u.kind === 'habscreen') return near ? (ui.day1 ? 'Экран хаба: E — открыть «Первый день» (шов стенда)' : 'Экран хаба · настоящая комната — на странице «Первый день»') : 'Экран хаба';
+    if (u.kind === 'portscreen') return near ? (ui.day1 ? 'Терминал перрона: E — открыть «Первый день» здесь (шов стенда)' : 'Терминал перрона · живое место — на странице «Первый день»') : 'Терминал перрона';
     const c = u.car === 'tram' ? tram : ship;
     if (c.run) return c === tram ? `В пути: ${Math.round(tram.v * 3.6)} км/ч` : `В полёте: ${state.phase}`;
     if (P.car !== c) return c === tram ? 'Трамвай в город — войдите в вагон' : 'Челнок в столицу — войдите';
     if (!near) return 'Пульт — подойдите ближе';
-    return c === tram ? (c.at === 'town' ? 'E — ехать в город' : 'E — ехать в поселение') : (c.at === 'city' ? 'E — лететь в столицу' : 'E — лететь в город');
+    return c === tram ? (c.at === 'town' ? 'E — ехать в город' : 'E — ехать в поселение') : !FLIGHT ? NO_CAP : (c.at === 'city' ? 'E — лететь в столицу' : 'E — лететь в город');
   }
   function use(u, P) {
-    if (u.kind === 'habscreen') { state.seam++; return ui.day1 ? (ui.open('day1.html?step=hab'), 'Открываю «Первый день».') : 'Настоящая комната — на странице «Первый день»; в этой сборке её нет.'; }
+    if (u.kind === 'portscreen') { state.seam++; return ui.day1 ? (ui.open('day1.html?step=hangar-t3'), 'Открываю «Первый день».') : 'Живое место — на странице «Первый день»; в этой сборке её нет.'; }
     if (u.kind === 'jpanel') return go(u.car === 'tram' ? tram : ship, P);
     return '';
   }
@@ -331,15 +354,15 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
   function place(name) {
     if (name === 'stop') return {x: TX + 2.6, y: 0, z: STOP.town, yaw: Math.PI / 2};
     if (name === 'tram') return {x: TX, y: 0.3, z: STOP.town + 6, yaw: Math.PI};
-    if (!['city', 'ship', 'capital', 'room'].includes(name)) return null;
+    if (!['city', 'ship', 'capital', 'port'].includes(name)) return null;
     tram.pos.set(TX, 0, STOP.city); tram.at = 'city';
     if (name === 'city') return {x: TX + 2.6, y: 0, z: STOP.city, yaw: -Math.PI / 2};
     if (name === 'ship') return {x: HUB.pad.x, y: 0.4, z: HUB.pad.z + 4, yaw: Math.PI};
-    ship.pos.copy(BERTH); ship.at = 'capital';
-    if (name === 'capital') return {x: BERTH.x - 7, y: H.y, z: BERTH.z + 2, yaw: Math.PI * 0.75};
-    return {x: H.x - ROOM.start.x, y: H.y, z: H.z - ROOM.start.z, yaw: Math.PI};
+    if (!PORT) return null;
+    ship.pos.copy(PORT); ship.at = 'capital';
+    if (name === 'capital') return {x: PORT.x - 7, y: PORT.y, z: PORT.z - 4, yaw: -Math.PI * 0.6};
+    return {x: cap.term.x, y: PORT.y, z: cap.term.z + 1.6, yaw: 0};
   }
   tram.sync(); ship.sync(); paint();
-  return {cars: [tram, ship], tram, ship, tick, pick, label, use, go, place, state, STOP, HUB, H, PAD, ROOM, BERTH, FLIGHT, capG, tramLeg,
-    hab: (x, y, z) => new V3(H.x - x, H.y + y, H.z - z)};
+  return {cars: [tram, ship], tram, ship, tick, pick, label, use, go, place, state, STOP, HUB, PORT, FLIGHT, cap, capG, tramLeg};
 }

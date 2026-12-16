@@ -54,7 +54,8 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 | `hangar.browser.mjs` | Opens Hangar T-3 in Chromium and saves pictures of nine views |
 | `manager.html`, `manager.mjs`, `manager-scene.mjs`, `manager-model.mjs`, `district-model.mjs` | The middle level on a test bench (Misha's slice, a proposal): the office over an assembly shop, the holotable with the ring of shifts, the stack of decisions, the lever console (pace, overtime, the order of kits, the next goal), the strategic view in the visor; one post above, the mayor of the settlement, who appoints the shop manager and widens the dock; one post below, a worker at a bench; the shop and settlement models are stand-ins for the core ([design note](../../docs/design/manager-level/README.md)) |
 | `works-scene.mjs` | For the manager bench: the truck with kits, the loader, the store, the rack, the truck to the dock; the worker's bench, where a module is put together and taken apart by hand |
-| `journey-scene.mjs` | For the manager bench: the tram to the hub at the edge of the city, the ship to the capital (uses `flight-path.mjs`), the megacity of «Первый день» by its coordinates, the berth, a stand-in of the hab |
+| `journey-scene.mjs` | For the manager bench: the tram to the hub at the edge of the city, the ship to the capital (uses `flight-path.mjs`), the capital as a whole copy of the megacity of «Первый день», the landing on the apron of Hangar Т-3 in its spaceport |
+| `capital-gen.mjs` | Takes that copy from `day1.html` at build time: loads the page as `measure.mjs` does, walks its scene and writes `capital.json` (bodies, signs, walls, names). `build.sh` runs it; with the core (PKG) the copy has the service hall too |
 | `settlement-scene.mjs` | The settlement outside the shop gate, at 1:1: the works, the avenue, the fleet dock with a transport, the town hall with a lift to the mayor's office at 150 m, housing, the shift tram, the sky by the hour and the megacity as a silhouette 16 km away |
 | `manager-check.mjs` | Checks the shop and settlement models and plays the bench by the body in Node, as the shop manager, the mayor and a worker: the stack, the table, the levers, the visor, the walk through the gate, the lift, a module made and taken apart by hand, the supply and the cargo ship, the tram ride and the flight to the capital |
 
@@ -101,8 +102,11 @@ T changes the bench time (×1, ×5, ×20, ×60); `?at=HOURS` starts later;
 the town hall; `?post=worker` enters as a worker outside the shop gate
 (`?boss=push|care|smart` picks who runs the shop). The shop gate is open:
 the settlement outside is walkable, a tram runs to the hub at the edge of
-the city and a ship flies from there to the capital. `?place=stop|tram|city|ship|capital|room`
-starts the body at a point of that way (a debug start, ADR 0038).
+the city and a ship flies from there to the capital: the megacity of «Первый
+день», copied whole from `day1.html` at every build (`capital.json`, made by
+`capital-gen.mjs`; a build without it has no capital and the ship says so).
+`?place=stop|tram|city|ship|capital|port` starts the body at a point of that
+way (a debug start, ADR 0038).
 
 ```sh
 node apps/greybox/manager-check.mjs

@@ -249,7 +249,15 @@ class StubRenderer {
 const THREE = {...REAL, WebGLRenderer: StubRenderer};
 let crossOn = null;
 const {run: runPage} = await import('./manager-scene.mjs');
-const open = search => runPage({THREE, canvas: {}, ui: {cross(on) { crossOn = on; }}, size: () => [1280, 720], search, makeCanvas});
+// The capital is taken from day1.html the way build.sh does it (capital-gen.mjs), in a process of its own.
+const {execFileSync} = await import('node:child_process');
+const nodeFs = await import('node:fs'), nodeOs = await import('node:os'), nodePath = await import('node:path');
+const capFile = nodePath.join(nodeOs.tmpdir(), `cascade-capital-${process.pid}.json`);
+// CASCADE_PKG=DIR (the world core, as for measure.mjs) lets the page build the hall of Hangar Т-3 too.
+execFileSync(process.execPath, ['capital-gen.mjs', capFile, ...(process.env.CASCADE_PKG ? [nodePath.resolve(process.env.CASCADE_PKG)] : [])], {cwd: new URL('.', import.meta.url), stdio: 'pipe'});
+const capital = JSON.parse(nodeFs.readFileSync(capFile, 'utf8'));
+nodeFs.unlinkSync(capFile);
+const open = (search, cap = capital) => runPage({THREE, canvas: {}, ui: {cross(on) { crossOn = on; }}, size: () => [1280, 720], search, makeCanvas, capital: cap});
 let page = open('?speed=1');
 let A = page.api;
 let now = 0;
@@ -644,8 +652,10 @@ page = open('?speed=1&place=plaza'); A = page.api; tick(3);
   const fly = () => {
     const vs = [], phases = [], prev = A.P.pos.clone();
     let inCar = true, step = 0, ymax = 0;
+    const way = [];
     while (ship.run && vs.length < 60 * 120) {
       tick();
+      if (ship.pos.z > J.FLIGHT.over.z - 1) way.push(ship.pos.clone());
       if (J.state.phase && phases.at(-1)?.[0] !== J.state.phase) phases.push([J.state.phase, vs.length]);
       vs.push(ship.v); step = Math.max(step, A.P.pos.distanceTo(prev)); prev.copy(A.P.pos); ymax = Math.max(ymax, ship.pos.y); inCar = inCar && A.P.car === ship;
     }
@@ -653,29 +663,53 @@ page = open('?speed=1&place=plaza'); A = page.api; tick(3);
     let rise = true, fall = true;
     for (let i = up + 1; i < at; i++) if (vs[i] < vs[i - 1] - 1) rise = false;
     for (let i = at + 1; i < down - 1; i++) if (vs[i] > vs[i - 1] + 1) fall = false;
-    return {vs, phases: phases.map(p => p[0]).join(' → '), top, at, mid: (up + down) / 2, rise, fall, inCar, step, ymax};
+    return {vs, phases: phases.map(p => p[0]).join(' → '), top, at, mid: (up + down) / 2, rise, fall, inCar, step, ymax, way};
   };
   const z0 = A.P.pos.z, F = fly();
-  check(/лететь в столицу/.test(ls || '') && !ship.run && ship.at === 'capital' && F.inCar && ship.pos.distanceTo(J.BERTH) < 0.01 && A.P.pos.z - z0 > 390000,
-    'ship: it flies the 400 km to the capital with the body inside and comes down on the berth of the home tower', `${(F.vs.length / 60).toFixed(0)} s, ${Math.round((A.P.pos.z - z0) / 1000)} km, as high as ${Math.round(F.ymax)} m`);
-  check(F.phases === 'взлёт → разгон → торможение → заход на причал' && F.rise && F.fall && F.top > 24000 && F.top <= 25000 * 1.001 && Math.abs(F.at - F.mid) < 0.03 * F.vs.length,
+  check(/лететь в столицу/.test(ls || '') && !ship.run && ship.at === 'capital' && F.inCar && ship.pos.distanceTo(J.PORT) < 0.01 && A.P.pos.z - z0 > 390000,
+    'ship: it flies the 400 km to the capital with the body inside and lands in the spaceport of «Первый день», on the apron of Hangar Т-3', `${(F.vs.length / 60).toFixed(0)} s, ${Math.round((A.P.pos.z - z0) / 1000)} km, as high as ${Math.round(F.ymax)} m`);
+  check(F.phases === 'взлёт → разгон → торможение → заход на космопорт → вход на перрон → посадка' && F.rise && F.fall && F.top > 24000 && F.top <= 25000 * 1.001 && Math.abs(F.at - F.mid) < 0.03 * F.vs.length,
     'ship: first it speeds up, then it slows down; the top speed is 25 km/s, in the middle of the dash', `${F.phases}; top ${(F.top / 1000).toFixed(1)} km/s, ${Math.round(F.at / 60)} s after the start`);
   check(F.step <= F.top / 60 * 1.001, 'ship: no jump on the way: the longest step of a frame is the top speed (WORLD-2)', `${Math.round(F.step)} m`);
-  const hb = (x, z) => { const p = J.hab(x, 0, z); return [p.x, p.z]; };
-  walk([ship.pos.x - 2.4, ship.pos.z], [ship.pos.x - 5, ship.pos.z]);
-  check(A.P.car === null && Math.abs(A.P.pos.y - J.H.y) < 0.01, 'berth: the body steps out onto the berth, 560 m over the zero level');
-  walk(hb(38.6, 3), hb(38.6, -11), hb(41.9, -11), hb(41.9, -7.6), hb(41.6, -4.4));
-  check(at(...hb(41.6, -4.4), 0.4) && Math.abs(A.P.pos.y - J.H.y) < 0.01, 'hab: from the berth along the passage and the corridor, in at the door of the room «Первый день» starts in');
-  aimAt(V.set(J.H.x - 40.03, J.H.y + 1.6, J.H.z + 4.4));
+  // The capital is the megacity of «Первый день», whole: every tier the page built is in the copy, the signs say
+  // the same words, and the ship's way over the city and into the spaceport meets none of its boxes.
+  const cap = J.cap, f = cap.f, CAPO = J.capG.position;
+  const tiers = capital.groups.find(g => g.n === capital.counts.tiers);
+  check(!!tiers && cap.drawn === capital.counts.drawn && cap.drawn > 50000 && capital.labels.some(l => l.s === 'КОСМОПОРТ') && capital.source.endsWith('day1.html'),
+    'capital: a full copy of the megacity of «Первый день», taken from the page itself: each of its tiers, its signs', `${capital.counts.tiers} tiers, ${cap.drawn} things, ${cap.signs} signs, page ${cap.sha}`);
+  if (capital.core) check(capital.hall && cap.hall && capital.counts.drawn > 55000, 'capital: with the world core the copy holds the service hall of Hangar Т-3 as well', `${capital.counts.drawn} things`);
+  let met = 0;
+  for (let i = 0; i < F.way.length; i += 3) {
+    const x = CAPO.x - F.way[i].x, y = F.way[i].y - CAPO.y, z = CAPO.z - F.way[i].z;   // the ship in the frame of «Первый день»
+    for (const k of cap.boxes) if (Math.abs(f[k] - x) < f[k + 3] / 2 + 3.5 && Math.abs(f[k + 2] - z) < f[k + 5] / 2 + 8 && y + 3.2 > f[k + 1] - f[k + 4] / 2 + 0.05 && y + 0.05 < f[k + 1] + f[k + 4] / 2) { met++; break; }
+  }
+  check(met === 0 && F.way.length > 600, 'capital: the way of the ship over the city and in through the field of the spaceport meets no box of the copy', `${F.way.length} frames, ${cap.boxes.length} boxes`);
+  const AP = cap.apron;
+  walk([ship.pos.x - 2.4, ship.pos.z], [ship.pos.x - 6, ship.pos.z]);
+  check(A.P.car === null && Math.abs(A.P.pos.y - AP.y) < 0.01 && Math.abs(AP.y - (CAPO.y - 90)) < 0.01, 'apron: the body steps out onto the apron of Hangar Т-3, where the page has it: 90 m under the station of the spaceport');
+  aimAt(V.set(A.P.pos.x - 3, AP.y + 0.0, A.P.pos.z));
+  check(/Перрон Ангара Т-3/.test(A.label || '') && /Первый день/.test(A.label || ''), 'apron: the eyes read the name Alex gave the place', A.label);
+  walk([ship.pos.x - 12, ship.pos.z], [ship.pos.x - 12, AP.z1 - 6]);
+  check(A.P.pos.z >= AP.z1 - 0.01 && A.P.pos.z < AP.z1 + 1.5 && Math.abs(A.P.pos.y - AP.y) < 0.01, 'apron: the field lets the ship in and keeps the body on the apron (the wall of the page)', `z ${(A.P.pos.z - AP.z1).toFixed(2)} m from the edge`);
+  walk([cap.term.x, cap.term.z + 1.6]);
+  aimAt(V.copy(cap.term));
   const lh = A.label;
   press('KeyE');
-  check(/Экран хаба/.test(lh || '') && J.state.seam === 1 && /Первый день/.test(A.note), 'hab: the wall screen is the seam to the page with the real room, and says so', `${lh} → ${A.note}`);
+  check(/Терминал перрона/.test(lh || '') && J.state.seam === 1 && /Первый день/.test(A.note), 'apron: the terminal is the seam to the page where the place is alive, and says so', `${lh} → ${A.note} · body ${(A.P.pos.x - cap.term.x).toFixed(2)}, ${(A.P.pos.y - AP.y).toFixed(2)}, ${(A.P.pos.z - cap.term.z).toFixed(2)} from the terminal, gaze ${JSON.stringify(A.gazeHit && A.gazeHit.kind)}`);
 }
-// the way back: from the berth to the hub
+// a build without the copy has no capital, and the ship says so instead of flying into nothing
+page = open('?speed=1&place=ship', null); A = page.api; tick(3);
+{
+  const J = A.J, ship = J.ship;
+  walk([ship.pos.x, ship.pos.z + 6.2]);
+  aimAt(wpos(ship.panel.mesh)); press('KeyE');
+  check(!J.cap && !J.FLIGHT && !ship.run && ship.at === 'city' && /копии столицы/.test(A.note || ''), 'capital: without the copy the ship does not fly, and says why', A.note);
+}
+// the way back: from the apron to the hub
 page = open('?speed=1&place=capital'); A = page.api; tick(3);
 {
   const J = A.J, ship = J.ship;
-  check(ship.at === 'capital' && A.P.car === null && Math.abs(A.P.pos.y - J.H.y) < 0.01, 'bench: ?place=capital starts the body on the berth, the ship beside it');
+  check(ship.at === 'capital' && A.P.car === null && Math.abs(A.P.pos.y - J.PORT.y) < 0.01, 'bench: ?place=capital starts the body on the apron of the spaceport, the ship beside it');
   walk([ship.pos.x - 5, ship.pos.z], [ship.pos.x - 2.4, ship.pos.z], [ship.pos.x, ship.pos.z + 6.2]);
   aimAt(wpos(ship.panel.mesh)); press('KeyE');
   let n = 0, top = 0;

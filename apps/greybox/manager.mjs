@@ -11,9 +11,13 @@ const ui = { cross(on) { $('#cross').hidden = !on; }, day1: false, open(url) { l
 // «Первый день» is a page beside this one in the full build and absent in a one-file copy: the wall screen
 // of the hab stand-in opens it only where it is there (a seam of the bench, see `journey-scene.mjs`).
 try { fetch('./day1.html', {method: 'HEAD'}).then(r => { ui.day1 = r.ok; }, () => {}); } catch { /* no fetch here */ }
+// The capital is the megacity of «Первый день», copied whole: `build.sh` takes it from `day1.html` with
+// `capital-gen.mjs` and puts it beside the page. A build without the copy has no capital: the ship stays at the hub.
+let capital = null;
+try { const r = await fetch('./capital.json'); if (r.ok) capital = await r.json(); } catch { /* no copy here */ }
 const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const game = run({THREE, canvas, ui, size: () => [innerWidth, innerHeight], search: location.search,
-  pixelRatio: globalThis.devicePixelRatio || 1, makeCanvas});
+  pixelRatio: globalThis.devicePixelRatio || 1, makeCanvas, capital});
 globalThis.__manager = game.api;
 addEventListener('resize', game.resize);
 const loop = now => { game.frame(now); requestAnimationFrame(loop); };

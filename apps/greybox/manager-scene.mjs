@@ -50,7 +50,7 @@ import { buildSettlement } from './settlement-scene.mjs';
 import { buildWorks } from './works-scene.mjs';
 import { buildJourney } from './journey-scene.mjs';
 
-export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas}) {
+export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas, capital}) {
   const Q = new URLSearchParams(search);
   const district = createDistrict(Number(Q.get('seed')) || 7);
   const shop = district.shop, D = district.d;
@@ -172,7 +172,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
 
   // ---------- the works round the benches; the way to the city and the capital ----------
   const works = buildWorks({THREE, scene, solids, S, shop, district, BENCH, camera});
-  const J = buildJourney({THREE, scene, solids, floors, blockers, S, panel, text, INK, camera, ui});
+  const J = buildJourney({THREE, scene, solids, floors, blockers, S, panel, text, INK, camera, ui, capital});
 
   // ---------- lights: the floor goes dark when nobody works ----------
   scene.add(new THREE.HemisphereLight(0xc9d8e6, 0x3a3e44, 1.6));
@@ -1116,7 +1116,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     } else if (['wp', 'store', 'rack', 'fork', 'truck'].includes(u.kind)) {
       gazeHit = near && u.kind === 'wp' ? {kind: 'wp', u} : null;
       paintLabel(works.label(u, near));
-    } else if (['jpanel', 'habscreen', 'info'].includes(u.kind)) {
+    } else if (['jpanel', 'portscreen', 'info'].includes(u.kind)) {
       gazeHit = near && u.kind !== 'info' ? {kind: 'journey', u} : null;
       paintLabel(J.label(u, near, P));
     } else if (u.id) {

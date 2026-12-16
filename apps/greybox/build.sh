@@ -34,6 +34,11 @@ cp "$here/manager.mjs" "$here/manager-scene.mjs" "$here/settlement-scene.mjs" "$
     --target=es2020 --legal-comments=inline --log-level=warning \
     --outfile="$out/three.min.js"
 
+# The capital of the manager bench is the megacity of «Первый день», taken from the page at every build
+# (capital-gen.mjs); with PKG the page builds the hall of Hangar Т-3 on the core, and the copy has it. If the
+# page cannot be read that way, the bench is built without a capital and says so.
+node "$here/capital-gen.mjs" "$out/capital.json" ${pkg:+"$pkg"} || node "$here/capital-gen.mjs" "$out/capital.json" || echo "warning: the copy of the capital was not made; the manager bench has no capital" >&2
+
 # The pages are written for Claude artifacts, and the artifact host adds the
 # document skeleton. A static host needs it in the file.
 for page in "$here"/*.html; do
