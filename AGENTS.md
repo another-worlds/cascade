@@ -37,6 +37,7 @@ and decisions bind every agent; Claude pages are only full versions.
 | Game rules BODY, WORLD, DEPTH: read before you change what the player sees or does | `docs/rules/` |
 | Why the code is the way it is | `docs/decisions/` |
 | Briefs, the brief format, handing work over | `docs/tasks/` |
+| How a change gets into `main`: branches, pull requests, who reviews and who merges, zones | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Everything else (design, lore, plans, research) | `docs/README.md` |
 
 A new document gets a line in its folder's `README.md` (ADR 0019). A document

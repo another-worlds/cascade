@@ -17,6 +17,8 @@ The rules for every agent, Claude included, are in `AGENTS.md`:
 - Start of a session: read the open brief, `git status` and the open pull
   requests, run the checks of `AGENTS.md` once, then work. End a session
   with the brief updated and nothing left unpushed.
+- How a change gets into `main` (branches, pull requests, who merges, zones):
+  [CONTRIBUTING.md](CONTRIBUTING.md).
 - Prove a change works before you call it done: a test that fails without
   it, the route bot, a picture of the page. Put the evidence in the PR.
 - Each checkpoint ends with a version that outside people can see.

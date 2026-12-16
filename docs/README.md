@@ -64,6 +64,7 @@
 | Почему принято решение | [decisions/README.md](decisions/README.md): найти номер, открыть ADR, внизу источники |
 | Что значит «грейбокс готов» | [plans/greybox-end.md](plans/greybox-end.md): критерии этапов А и Б списком с галочками |
 | Опирается ли PR на правила | В описании PR разделы «Rules and decisions» и «How to check it in the greybox» (шаблон [.github/pull_request_template.md](../.github/pull_request_template.md); CI их не проверяет) |
+| Как изменение попадает в `main`, кто сливает, чья зона | [CONTRIBUTING.md](../CONTRIBUTING.md) и [.github/CODEOWNERS](../.github/CODEOWNERS) |
 | Что поручено агенту | [tasks/](tasks/README.md): бриф с твоими словами, правилами и «Done means» |
 | Не потерялся ли документ | CI-задача `docs` в PR: красная, если файл не указан в карте или ссылка битая |
 
