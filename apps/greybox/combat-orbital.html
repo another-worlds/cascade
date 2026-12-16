@@ -2316,9 +2316,13 @@ function cineRecStart() {
   const mr = new MediaRecorder(stream, type ? {mimeType: type, videoBitsPerSecond: 8e6} : {});
   const chunks = [];
   mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  mr.onstop = () => {
+  mr.onstop = async () => {
+    const blob = new Blob(chunks, {type: 'video/webm'});
+    // inside a Claude artifact the file goes through its downloads capability; anywhere else, a plain link
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+    if (dl) { try { await dl.save({filename: 'kaskad-brifing.webm', data: blob}); } catch (e) { say(`Запись ролика не сохранена (${e && e.code || 'ошибка'}).`, 'warn'); } return; }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(chunks, {type: 'video/webm'})); a.download = 'kaskad-brifing.webm';
+    a.href = URL.createObjectURL(blob); a.download = 'kaskad-brifing.webm';
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   };
   mr.start(500);
