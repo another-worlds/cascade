@@ -209,7 +209,11 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
     hands.walk([-18.6, -6.2], [-20.6, -6.4], [-20.6, -10.6]);
     until(() => G.day.v.hall.cleared && !G.t3.api.V().mech_hired, 600, () => 'the mechanic swaps the module, at step ' + G.t3.api.mech.i + ': ' + JSON.stringify(G.t3.api.mech.plan[G.t3.api.mech.i]?.[0]) + ' ' + (G.t3.api.mech.why || ''));
     hands.walk([-20.6, -10.6], [-12, -17], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2]);
-  } else fieldSwap(hands, {check: false});   // all is well after the swap: no check is needed (vision 10.1)
+  } else {
+    // the port's swap (ADR 0050); all is well after it, no check is needed (vision 10.1); then into the ship
+    fieldSwap(hands);
+    hands.walk([-6, -16], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2]);
+  }
   if (!G.day.v.hall.cleared) fail('Hangar T-3 did not clear «Стриж»');
   here('ready');
   // ---------- the first flight: to the cockpit, into the seat, out through the gate of the hall ----------

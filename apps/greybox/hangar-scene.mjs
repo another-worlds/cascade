@@ -20,7 +20,9 @@
 // inside; the host steps it and hands it the body while the body is in the hall (ADR 0033). A door in
 // the east wall leads to the corridor to hangar 12 of the spaceport.
 
-export async function run({THREE, ServiceHall, canvas, ui, storage, size, host = null}) {
+// conditions: hard conditions of the bay for the hall alone ({bay_damaged, zero_g}), which raise its install
+// profile a step (ADR 0050); as a guest the day's core decides.
+export async function run({THREE, ServiceHall, canvas, ui, storage, size, host = null, conditions = null}) {
   // ---------- the person: metrics of the game (metres, seconds) ----------
   const R = 0.3, H = 1.8, EYE = 1.65, STEP = 0.36, WALK = 2.8, RUN = 6.0, JUMP = 3.4, G = 9.81;
   const KEY = 'cascade.hangar-t3.v1';
@@ -32,7 +34,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   // as a guest of «Первый день» the hall has no core of its own: the day's core holds it (one journal, one
   // wallet, one clock); alone (hangar.html) it keeps its shift in its own core and in the browser's storage
   if (host?.hall) hall = host.hall;
-  else try { hall = new ServiceHall(saved); } catch { hall = new ServiceHall('[]'); saved = '[]'; }
+  else {
+    const make = s => conditions ? ServiceHall.withConditions(s, !!conditions.bay_damaged, !!conditions.zero_g) : new ServiceHall(s);
+    try { hall = make(saved); } catch { hall = make('[]'); saved = '[]'; }
+  }
   const layout = JSON.parse(hall.layout());
   let V = JSON.parse(hall.view());
   const SLOTS = {ship: layout.slots.ship, power_module: layout.slots.power_module};
@@ -620,8 +625,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     const card = textPlane(0.9, 1.2, (g, W, Hh) => lines(g, W, Hh, 'НАРЯД 12-0417 · «Стриж» СТ-20', [
       ['Неисправность: нет выхода силового модуля, борт не проходит проверку.', '#F08A4B'],
       'Новый модуль: заказ на терминале верстака, придёт грузовым лифтом. Или б/у с полки крупного лома.',
-      'Перед работой — рубильник шины в отсеке систем: откинуть крышку, потом рычаг.',
-      'В ложе: разъём, потом фиксатор. Модуль 43 кг катят по роликам с тележки на защёлке у люка, стоя ровно за ним.',
+      'Обычный порт: панель люка на защёлках, снимается рукой; питание отсека отключится само.',
+      'Модуль 43 кг катят по роликам с тележки на защёлке у люка; последние 15 см его доводят магниты, он сам встаёт и подключается.',
       ['По желанию: вскрыть снятый модуль на верстаке, найти негодную деталь тестером, заменить из запчастей и проверить на стенде.', '#B7C2CA'],
       ['Ангар Т-3. Смена идёт, пока вы работаете.', '#B7C2CA']
     ], {fs: 0.045, bg: '#18202b'}), 360);
@@ -931,6 +936,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     if (!input.use) { if (Math.round(roll.s) !== roll.sent) send(); roll = null; return; }
     roll.s = roll.dir > 0 ? Math.min(end, roll.s + 350 * dt) : Math.max(end, roll.s - 350 * dt);
     if ((Math.abs(roll.s - roll.sent) >= 150 || roll.s === end) && !send()) return;
+    // at a port the bay's magnets take it over the last 15 cm (ADR 0050)
+    if (roll.dir > 0 && V.parts[roll.part].place.at === 'slot') { roll = null; return; }
     if (roll.s === end) roll = null;
   }
   // the ghost of a seated module: where it goes; red off the axis, yellow in the guides, green in the bed
@@ -946,7 +953,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     else {
       const sl = slideOf(onCart.id), e = sl && sl.s >= R.guide_mm ? null : aimErr();
       if (!e) c = 0xf2c84b;
-      else if (Math.abs(e.dx) > R.catch_mm || Math.abs(e.yaw) > R.catch_mdeg) c = 0xe0583a;
+      else if (V.profile === 'frontier' && (Math.abs(e.dx) > R.catch_mm || Math.abs(e.yaw) > R.catch_mdeg)) c = 0xe0583a;
     }
     ghost.material.color.setHex(c);
     ghost.children[0].material.color.setHex(c);
@@ -1072,10 +1079,12 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       f.mesh.position.y += f.lift;
       // the hatch bolts point out of the hull; every other head points up
       f.mesh.rotation.set(0, f.spin, a.kind === 'ship' && f.slot === 0 && tight ? Math.PI / 2 : 0);
-      f.mesh.visible = !(shipAway && a.root === 0);
+      // below the frontier the hatch panel sits on quick latches: no bolts to draw or to turn (ADR 0050)
+      const latched = f.asm === 0 && f.slot === 0 && V.profile !== 'frontier';
+      f.mesh.visible = !(shipAway && a.root === 0) && !latched;
       f.hit.position.copy(pos);
       // a hole with no part in it has nothing to aim at
-      f.hit.visible = occupied;
+      f.hit.visible = occupied && !latched;
     }
     // tools
     for (const [tool, at] of V.tools) {
@@ -1147,7 +1156,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       : lifted ? [`На грузовом лифте: ${lifted.name}`, yes] : ['Новый модуль: кнопка «Заказ», придёт грузовым лифтом', dim]);
     textPlaneRepaint(benchScreen, 'СТЕНД ВЕРСТАКА', benchRows, 0.052);
     const shipRows = [
-      [V.bus_on ? 'Шина 600 В: включена' : 'Шина 600 В: отключена', V.bus_on ? yes : no],
+      [V.powered ? 'Шина 600 В: включена' : V.bus_on ? 'Питание отсека отключено: люк открыт' : 'Шина 600 В: отключена', V.powered ? yes : no],
+      [`Установка: ${({hub: 'центр', port: 'обычный порт', frontier: 'фронтир'})[V.profile]}`, dim],
       ...V.ship_problems.map(t => [`· ${t}`, no])
     ];
     if (!V.ship_problems.length) shipRows.push(['Все линии в норме', yes]);
@@ -1295,7 +1305,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
           const a = V.parts[p.place.asm];
           const left = a.tight[p.place.slot].filter(Boolean).length;
           const cov = a.covered[p.place.slot];
-          state = cov ? ` · ${cov}` : left ? ` · держит крепёж: ${left}` : ' · свободна, можно снять';
+          const quick = p.place.asm === 0 && p.place.slot === 0 && V.profile !== 'frontier';
+          state = cov ? ` · ${cov}` : quick ? ' · на быстрых защёлках, E — снять' : left ? ` · держит крепёж: ${left}` : ' · свободна, можно снять';
         }
         if (p.kind === 'power_module') state += ` · ${Math.round(p.charge_mv / 1000)} В`;
         if (p.damaged) state += ' · НЕИСПРАВНА';
@@ -1644,17 +1655,11 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     return [
       ['go', [20, 14.6], [8, 15.2], [-10, 15.2], [-14, 4], [-15.5, -5.2], [-17.0, -7.0]],
       ['act', {op: 'order'}],
+      // an ordinary port (ADR 0050): the panel off its quick latches cuts the bay's power by itself
       ['go', [-15.5, -5.2], [-12, -3], [-7.0, -0.6], SPOT],
-      ['turn', true],
       ['act', {op: 'pick', part: panel}],
       ['go', [-8, -1.5], [-18.7, -4.2]],
       ['act', {op: 'put', to: {at: 'shelf'}}],
-      ['go', ...INTO],
-      ['act', {op: 'guard', open: true}],
-      ['act', {op: 'breaker', on: false}],
-      ['go', ...OUT],
-      ['act', {op: 'plug', on: false}],
-      ['act', {op: 'fix', on: false}],
       ['go', [-8, -1.5], [-16.4, 1.8]],
       ['roll', [-14, 1.0], [-5.0, 1.0]],
       ['go', [-6.3, 1.0]],
@@ -1670,17 +1675,11 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       ['roll', [-20.0, 5.0], [-14.0, 1.0], [-5.0, 1.0]],
       ['go', [-6.3, 1.0]],
       ['push', m31, RUN],
-      ['go', [-7.0, -0.6], SPOT],
-      ['act', {op: 'fix', on: true}],
-      ['act', {op: 'plug', on: true}],
-      ['go', [-8, -1.5], [-18.7, -4.2]],
+      ['go', [-7.0, -0.6], [-8, -1.5], [-18.7, -4.2]],
       ['act', {op: 'pick', part: panel}],
       ['go', [-8, -1.5], [-7.0, -0.6], SPOT],
       ['act', {op: 'put', to: {at: 'slot', asm: 0, slot: 0}}],
-      ['turn', false],
       ['go', [-6, -16], ...INTO.slice(2)],
-      ['act', {op: 'breaker', on: true}],
-      ['act', {op: 'guard', open: false}],
       ['act', {op: 'ship_check'}],
       ['go', ...OUT.slice(0, 5), [12, -17], [12, 15.2], [27.5, 14.3]],
       ['leave'],
@@ -1751,7 +1750,11 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         if (mech.t < 0.43) break;
         mech.t = 0;
         const sNow = mech.sub.s, sNext = to > sNow ? Math.min(to, sNow + 150) : Math.max(to, sNow - 150);
-        if (mechAct({op: 'push', part, s_mm: sNext, yaw_mdeg: 0})) { mech.sub.s = sNext; if (sNext === to) next(); } else fail();
+        if (mechAct({op: 'push', part, s_mm: sNext, yaw_mdeg: 0})) {
+          mech.sub.s = sNext;
+          // at a port the magnets take it over the last 15 cm
+          if (sNext === to || (to > 0 && V.parts[part].place.at === 'slot')) next();
+        } else fail();
         break;
       }
       case 'leave': mech.mesh.visible = false; mech.on = false; mech.done = true; next(); break;

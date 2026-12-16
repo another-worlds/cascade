@@ -313,19 +313,17 @@ fn hall(b: &mut Body, eye: [f64; 3], op: cascade_core::service::Act) {
     assert!(r.is_ok(), "{op:?}: {r:?}");
 }
 
-/// The field swap of «Стриж» in Hangar Т-3 by hand, the route of the hall's own test (ADR 0043): the
-/// hatch off, the bus off at the breaker (the cover, then the lever), the connector out and the fixator
-/// open, the dead module out along the rollers onto the latched cart and to the bench, a new module
-/// ordered at the bench terminal (paid by the day) and fetched from the freight lift, rolled into the
-/// bed square behind it, the fixator, the connector, the hatch back, the bus on: all is well. Eyes in the
-/// hall's frame.
+/// The field swap of «Стриж» in Hangar Т-3, at an ordinary port (vision 10.3, ADR 0050): a new module ordered
+/// at the bench terminal (paid by the day); the hatch panel off by hand, which cuts the bay's power; the dead
+/// module rolled out onto the latched cart (the bed lets it go) and to the bench; the new one fetched from the
+/// freight lift and rolled in until the magnets take it, fix it and connect it; the hatch back, the power back.
+/// Eyes in the hall's frame.
 fn ready_strizh(b: &mut Body) {
     use cascade_core::service::{
-        Act as H, Dock, LIFT_MS, PUSH_MM, Place as At, RUN_MM, SHIP, SHIP_HATCH, Tool,
+        Act as H, Dock, LIFT_MS, PUSH_MM, Place as At, RUN_MM, SHIP, SHIP_HATCH,
     };
     const BOARD: [f64; 3] = [-20.0, 1.65, -8.0];
     const HATCH: [f64; 3] = [-5.0, 1.65, 1.0];
-    const BREAKER: [f64; 3] = [-1.6, 3.55, 1.5];
     const BENCH: [f64; 3] = [-17.0, 1.65, -7.0];
     const SHELF: [f64; 3] = [-19.0, 1.65, -3.0];
     const TERMINAL: [f64; 3] = [-16.0, 1.65, -7.2];
@@ -342,22 +340,6 @@ fn ready_strizh(b: &mut Body) {
             .id
     };
     let (m17, m31) = (id(b, "№17"), id(b, "№31"));
-    let turn = |b: &mut Body, slot: u8, tight: bool| {
-        let n = b.day.hall.parts[SHIP as usize].tight[slot as usize].len() as u8;
-        for i in 0..n {
-            if b.day.hall.parts[SHIP as usize].tight[slot as usize][i as usize] == tight {
-                hall(
-                    b,
-                    HATCH,
-                    H::Turn {
-                        asm: SHIP,
-                        slot,
-                        n: i,
-                    },
-                );
-            }
-        }
-    };
     let roll = |b: &mut Body, dock: Dock| {
         let [x, z] = b.day.hall.cart;
         hall(b, [x - 1.2, 1.65, z], H::Latch { on: false });
@@ -402,22 +384,10 @@ fn ready_strizh(b: &mut Body) {
             );
         }
     };
-    hall(
-        b,
-        BOARD,
-        H::TakeTool {
-            tool: Tool::Socket8,
-        },
-    );
-    turn(b, SHIP_HATCH, true);
-    hall(b, BOARD, H::ReturnTool);
+    hall(b, TERMINAL, H::Order);
     let hatch = b.day.hall.occupant(SHIP, SHIP_HATCH).unwrap();
     hall(b, HATCH, H::Pick { part: hatch });
     hall(b, SHELF, H::Put { to: At::Shelf });
-    hall(b, BREAKER, H::Guard { open: true });
-    hall(b, BREAKER, H::Breaker { on: false });
-    hall(b, HATCH, H::Plug { on: false });
-    hall(b, HATCH, H::Fix { on: false });
     roll(b, Dock::Bay);
     push(b, m17, 0);
     roll(b, Dock::Bench);
@@ -429,7 +399,6 @@ fn ready_strizh(b: &mut Body) {
             to: At::Bench,
         },
     );
-    hall(b, TERMINAL, H::Order);
     b.t += LIFT_MS;
     roll(b, Dock::Lift);
     hall(
@@ -442,24 +411,17 @@ fn ready_strizh(b: &mut Body) {
     );
     roll(b, Dock::Bay);
     push(b, m31, RUN_MM);
-    hall(b, HATCH, H::Fix { on: true });
-    hall(b, HATCH, H::Plug { on: true });
     hall(b, SHELF, H::Pick { part: hatch });
     let opening = At::Slot {
         asm: SHIP,
         slot: SHIP_HATCH,
     };
     hall(b, HATCH, H::Put { to: opening });
-    hall(
-        b,
-        BOARD,
-        H::TakeTool {
-            tool: Tool::Socket8,
-        },
+    assert!(
+        b.day.hall.ship_problems().is_empty(),
+        "{:?}",
+        b.day.hall.ship_problems()
     );
-    turn(b, SHIP_HATCH, false);
-    hall(b, BREAKER, H::Breaker { on: true });
-    hall(b, BREAKER, H::Guard { open: false });
     // a new module fitted right: all is well, no check is needed to fly (vision 10.1)
     assert!(
         b.day.hall.cleared() && !b.day.hall.ship_ready,

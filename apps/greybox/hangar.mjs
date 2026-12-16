@@ -10,6 +10,11 @@ const $ = s => document.querySelector(s);
 const canvas = $('#view');
 let storage = null;
 try { storage = globalThis.localStorage; storage.getItem('probe'); } catch { storage = null; }
+// hard conditions of the bay raise its install profile a step (ADR 0050): ?frontier is a damaged bay, ?zerog a
+// bay without gravity. Such a shift is not saved, so the port's own shift stays as it was.
+const query = new URLSearchParams(location.search);
+const conditions = query.has('frontier') ? {bay_damaged: true} : query.has('zerog') ? {zero_g: true} : null;
+if (conditions) storage = null;
 
 const ui = {
   focus(text, on) {
@@ -27,7 +32,7 @@ const ui = {
 
 try {
   await init();
-  const game = await run({THREE, ServiceHall, canvas, ui, storage, size: () => [innerWidth, innerHeight]});
+  const game = await run({THREE, ServiceHall, canvas, ui, storage, conditions, size: () => [innerWidth, innerHeight]});
   globalThis.__hangar = game.api;
   const start = $('#start');
   const begun = () => !!storage?.getItem('cascade.hangar-t3.v1') && storage.getItem('cascade.hangar-t3.v1') !== '[]';
