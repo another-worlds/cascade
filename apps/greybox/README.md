@@ -313,11 +313,23 @@ After the fourth playtest (Миша, voice, 2026-12-17):
   through the hull into the operator's seat, in colour. The film is the
   source for a later pass through a video model, so its frames are kept
   clean: one object, one tag, no noise.
+- **The stage** (the row of buttons at the foot of the start card). Six
+  directed shots of 24 s each, with no interface at all, made as sources
+  for a video model: `burn` (the «Вереск» turns and lights its engine),
+  `launch` (the corvet fires four missiles, then its gun), `pd` (lasers,
+  then guns, stop four incoming missiles), `gun` (five shots of the main
+  gun and the far hits), `kill` (the corvet is shot through and breaks up)
+  and `capsule` (the slug goes through the crew's capsule). One slow move
+  of the camera in each, one hard sun with a dim blue fill, the planet's
+  limb kept in the frame; flashes and thruster puffs are soft sprites, so
+  that a frame reads as a plain picture. <kbd>Esc</kbd> leaves a shot.
 
 `__orbital.frames(seconds)` plays frames by hand for checks in a hidden tab;
 `__orbital.crew` has `pierce`, `scn`, `confirm`, `fusion`, `drops`, `salvo`,
 `wreck`, `voice`, `scope` (what the aimed window shows), `groups`, `table`
-and `gaze`; `__orbital.cine` starts, skips and reads the film.
+and `gaze`; `__orbital.cine` starts, skips and reads the film;
+`__orbital.stage` has `list()`, `start(id, loop)`, `state()` and `stop()`
+for the directed shots.
 
 Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
 example `python -m http.server -d apps/greybox/dist 8012`) and open

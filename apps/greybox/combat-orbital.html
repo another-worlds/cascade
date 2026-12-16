@@ -77,6 +77,7 @@ background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,100% 100%,100% 100%}
 body.cine #crew,body.cine #feed,body.cine #console{display:none}
 .start label{display:inline-block;margin-top:10px;color:var(--muted);font-size:13px}
 .start button.alt{background:#2a3a46;color:var(--ink);margin-left:8px}
+#stageRow{margin-top:12px;font-size:13px} #stageRow button{font-size:13px;padding:6px 10px;margin:4px 0 0 6px}
 #bPermit{border-color:var(--amber);color:#ffd8a8}
 #bPermit.on{background:#4a3010}
 #burnbar{height:5px;background:#16222c;margin-top:5px;border-radius:3px;overflow:hidden}
@@ -121,7 +122,7 @@ body.cine #crew,body.cine #feed,body.cine #console{display:none}
 <canvas id="cine" hidden></canvas>
 <div class="start" id="start"><div>
 <h1 id="title">Бой, срез Б: орбита</h1>
-<p><b>Новое:</b> экипаж говорит по-английски, пятью разными голосами, по радио и под музыку (субтитры русские); брифинг миссии заново, как штабной ролик — приказ, орбита на сетке, облёт «Вереска» и корвета по узлам, план боя по шагам, посадка в кресло; окно цели раскрывается, когда вы на неё смотрите, и под ним — тактическая камера: мы слева, цель справа, дальность и сближение; метки, стоящие рядом, сливаются в одну группу; голостол показывает бой в цифрах — кольца дальности, зоны ПРО, ракеты, залпы; корабли разные, с лазерной станцией ПРО, пушками и шахтами. Раньше: голоса экипажа, корвет впереди по курсу, залп прошибает корвет и он разваливается, пока тепловой след не пропадёт; сценарий «Внезапная атака» — вы младший оператор сенсоров, бой ведёт экипаж, а вы всё видите: тревога, залп по кораблю, пробитие капсулы насквозь, капли металла в воздухе, уклонение на тяге, ракеты противника и ПРО. В свободной игре — то же оружие у обеих сторон: лазеры ПРО издалека, пушки вблизи с трассерами; в капсуле — голографический стол с видом сверху, а на стенах-камерах подписи объектов: радар, тепло или оптика по дальности, цифры и рентген-разбор. Когда камер выбито много, бортовой компьютер достраивает картинку по радару и лидару (фьюжн сенсоров).</p>
+<p><b>Новое:</b> шесть постановочных планов по 24 секунды — разгон, пуск ракет, точечная оборона, главный калибр, пробитие корвета, пробитие капсулы: одна камера, один свет, никакого интерфейса (кнопки внизу карточки); это исходники для видеомодели. Ещё: экипаж говорит по-английски, пятью разными голосами, по радио и под музыку (субтитры русские); брифинг миссии заново, как штабной ролик — приказ, орбита на сетке, облёт «Вереска» и корвета по узлам, план боя по шагам, посадка в кресло; окно цели раскрывается, когда вы на неё смотрите, и под ним — тактическая камера: мы слева, цель справа, дальность и сближение; метки, стоящие рядом, сливаются в одну группу; голостол показывает бой в цифрах — кольца дальности, зоны ПРО, ракеты, залпы; корабли разные, с лазерной станцией ПРО, пушками и шахтами. Раньше: голоса экипажа, корвет впереди по курсу, залп прошибает корвет и он разваливается, пока тепловой след не пропадёт; сценарий «Внезапная атака» — вы младший оператор сенсоров, бой ведёт экипаж, а вы всё видите: тревога, залп по кораблю, пробитие капсулы насквозь, капли металла в воздухе, уклонение на тяге, ракеты противника и ПРО. В свободной игре — то же оружие у обеих сторон: лазеры ПРО издалека, пушки вблизи с трассерами; в капсуле — голографический стол с видом сверху, а на стенах-камерах подписи объектов: радар, тепло или оптика по дальности, цифры и рентген-разбор. Когда камер выбито много, бортовой компьютер достраивает картинку по радару и лидару (фьюжн сенсоров).</p>
 <p id="lead">Вы — капитан корабля «Вереск» на орбите 700 км, и вы спите в кубрике. Тревога поднимет вас с койки: дойдите по коридору до бронекапсулы в середине корабля и займите кресло командира. Корвет противника идёт по вытянутой орбите 500 × 2500 км, и ваши пути пересекаются. Врага вы не увидите глазами: только отметку на карте, пятнышко в телескопе и цифры. Всё движется по законам орбиты, и ничего сверх них.</p>
 <ul>
 <li>На ногах: мышь — смотреть (щелчок по экрану захватывает мышь, <kbd>Esc</kbd> отпускает), <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> — идти, <kbd>Shift</kbd> — быстрее, <kbd>E</kbd> — сесть в кресло.</li>
@@ -135,6 +136,7 @@ body.cine #crew,body.cine #feed,body.cine #console{display:none}
 <li>Виды: <kbd>1</kbd> карта (тянуть — крутить, колесо или два пальца — приближать), <kbd>2</kbd> камера на штанге вашего корабля, <kbd>3</kbd> телескоп на цель: колесо, два пальца или кнопки + и − приближают вплоть до корабля противника, «цель» даёт его во весь кадр.</li>
 </ul>
 <button id="goBrief">Брифинг миссии (ролик) → сценарий</button><button id="goScn" class="alt">Сценарий: внезапная атака</button><button id="go" class="alt">Свободный бой: проснуться по тревоге</button><button id="goSeat" class="alt">Сразу в кресло командира</button><br><label><input type="checkbox" id="recBrief"> записать брифинг в файл .webm (со звуком)</label>
+<p id="stageRow">Постановочные планы — по 24 секунды, без интерфейса, <kbd>Esc</kbd> выходит: <button class="alt" data-stage="burn">разгон</button><button class="alt" data-stage="launch">пуск ракет</button><button class="alt" data-stage="pd">точечная оборона</button><button class="alt" data-stage="gun">главный калибр</button><button class="alt" data-stage="kill">пробитие корвета</button><button class="alt" data-stage="capsule">пробитие капсулы</button></p>
 <p class="err" id="err" hidden></p>
 </div></div>
 
@@ -210,6 +212,7 @@ function solution(from, to, speed, maxT = 400) {
 }
 
 const S = {};
+const stage = {on: false, t: 0, id: '', clip: null, loop: false, v: {}};   // the directed shots, see «the stage»
 function reset() {
   // The corvet starts near the top of its orbit, a quarter of the planet away;
   // left alone, the first pass comes in about 47 minutes at some 800 km.
@@ -1931,6 +1934,7 @@ function setMode(m) {
   if (m === 'tac' && document.pointerLockElement) document.exitPointerLock();
 }
 function crewLine(who, text, cls = '', key = null) {
+  if (stage.on) return;
   if (cine.on) { cineSay(who, text, key); if (!hasVo(key)) return; }
   if (hasVo(key)) { voQ.push({who, text, cls, key}); voPump(); return; }
   crew.subs.push({who, text, cls, dur: clamp(text.length * 0.055, 3, 8)});
@@ -3166,6 +3170,287 @@ const crewApi = {
   gaze: () => ({yaw: crew.yaw, pitch: crew.pitch, target: lookTarget()}),
 };
 
+// ---------- the stage: directed shots, clean of any interface ----------
+// Six shots of 24 seconds each, for the picture pass: one move of the camera,
+// one action, nothing drawn over the frame. A video model is given the first
+// and the last frame of a shot (or the shot itself) and may only change how
+// things look, not what happens. The distances and the speeds here are staged,
+// not the fight's own: a missile is drawn larger, a slug crosses in seconds.
+const ST_DUR = 24;
+const stG = new THREE.Group(); scene.add(stG);          // kilometres around the subject of the shot
+const stSparks = mkSparks(stG, 1500); stSparks.pts.material.size = 3.5;
+const stFlash = Array.from({length: 28}, () => {
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({map: puff.t, color: 0xffe8c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false}));
+  m.visible = false; stG.add(m); return m;
+});
+const stSlugs = mkStreaks(stG, 12, 0xfff2c8);
+const stFar = (() => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12 * 3), 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12 * 3), 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({size: 5, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
+  p.frustumCulled = false; stG.add(p); return p;
+})();
+// a thin blue rim of air at the planet's edge
+const stAir = new THREE.Mesh(new THREE.SphereGeometry(RP * 1.012, 128, 64), new THREE.MeshBasicMaterial({color: 0x4f98f0, transparent: true, opacity: 0.3, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false}));
+stAir.visible = false; world.add(stAir);
+// the shot's own frame: ahead along the track, north of the orbit, up from the planet
+const stF = new THREE.Vector3(), stU = new THREE.Vector3(), stO = new THREE.Vector3(), stS = new THREE.Vector3();
+const stP = (f, n, u) => new THREE.Vector3().addScaledVector(stF, f).addScaledVector(stU, u).setY(n);
+function stCam(az, el, dist, look, fov, shake = 0) {
+  const T = stage.t;
+  camera.up.copy(stU); camera.fov = fov; camera.near = 0.002; camera.far = 4e6;
+  camera.aspect = innerWidth / Math.max(1, innerHeight);
+  camera.position.copy(stP(Math.cos(el) * Math.cos(az) * dist, Math.cos(el) * Math.sin(az) * dist, Math.sin(el) * dist));
+  if (shake) camera.position.add(stS.set(Math.sin(T * 43), Math.sin(T * 57 + 1), Math.sin(T * 37 + 2)).multiplyScalar(shake));
+  camera.lookAt(look);
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+}
+// a ship at a point of the shot, its nose along `head`; `turn` lights the thrusters of that side (2: all of them)
+function stShip(g, b, at, head, burn, turn, dt) {
+  b.head = head; b.burn = burn ? 1 : 0; g.disp = head;
+  b.x = stO.x + at.x; b.y = stO.z + at.z;
+  g.position.set(b.x, at.y, b.y);
+  animateEngine(g, b, dt);
+  for (const m of g.rcs) {
+    m.material.opacity = 0;
+    if (turn && (turn === 2 || Math.sign(turn) === m.userData.side) && Math.random() < dt * 16)
+      stBurst(onShip(g, m.position.x, rnd(-0.001, 0.001), m.position.z * 1.2).sub(stO), 0.006, 0.4, 0xd6e8ff, 1.6);
+  }
+  g.visible = true; g.hit.material.opacity = 0; g.flash.material.opacity = 0;
+}
+function stBurst(at, r, dur = 1.1, color = 0xffe8c4, grow = 3) {
+  const m = stFlash.find(q => !q.visible) || stFlash[0];
+  m.position.copy(at); m.userData = {t0: stage.t, r, dur, grow}; m.visible = true; m.material.color.setHex(color); m.material.opacity = 1; m.scale.set(r, r, 1);
+}
+function stFx(dt) {
+  stSparks.tick(dt);
+  for (const m of stFlash) {
+    if (!m.visible) continue;
+    const k = (stage.t - m.userData.t0) / m.userData.dur;
+    if (k >= 1) { m.visible = false; continue; }
+    const d = m.userData.r * (1 + m.userData.grow * Math.sqrt(k)); m.scale.set(d, d, 1); m.material.opacity = (1 - k) * (1 - k);
+  }
+}
+// far lights: what is too small to be a shape at its distance
+function stDots(list) {
+  const p = stFar.geometry.attributes.position.array, c = stFar.geometry.attributes.color.array;
+  list.slice(0, 12).forEach(([v, r, g, b], i) => { p.set([v.x, v.y, v.z], i * 3); c.set([r, g, b], i * 3); });
+  stFar.geometry.setDrawRange(0, Math.min(12, list.length));
+  stFar.geometry.attributes.position.needsUpdate = true; stFar.geometry.attributes.color.needsUpdate = true;
+  stFar.visible = list.length > 0;
+}
+function stLines(list) {
+  const a = stSlugs.geometry.attributes.position.array; a.fill(0);
+  list.slice(0, 12).forEach(([p0, p1], i) => a.set([p0.x, p0.y, p0.z, p1.x, p1.y, p1.z], i * 6));
+  stSlugs.geometry.attributes.position.needsUpdate = true; stSlugs.visible = list.length > 0; stSlugs.material.opacity = 1;
+}
+const STAGE = {
+  // the frigate lifts its nose from the planet and lights the main engine; the camera comes from astern round to the bow
+  burn: {
+    name: 'Разворот и разгон', sub: 'me', a: 0.25, sun: [0.5, 0.62, 0.42],
+    frame(T, dt) {
+      const on = T > 11.5, turn = T > 4.6 && T < 6 ? -1 : T > 8.2 && T < 9.6 ? 1 : 0;
+      stShip(shipMe, S.me, stP(0, 0, 0), this.a + Math.PI / 2 - 0.42 * ez(T, 4.6, 9.6), on, turn, dt);
+      stCam(2.8 - 2.2 * ez(T, 0, 24), 0.44 - 0.16 * ez(T, 1, 20), 0.62 - 0.37 * ez(T, 0, 13), stP(0.02 * ez(T, 8, 20), 0, 0), 38, on ? 0.0006 : 0);
+    },
+  },
+  // the corvet pushes four missiles out of its tubes, their motors light, they go off toward a far light; it fires its gun after them
+  launch: {
+    name: 'Пуск ракет', sub: 'foe', a: 1.3, sun: [-0.35, 0.7, 0.5],
+    setup(v) {
+      v.m = [3, 4.2, 5.4, 6.6].map((t0, i) => ({t0, s: i % 2 ? 1 : -1, dz: i < 2 ? -0.001 : 0.001, dn: rnd(-1, 1), du: rnd(-1, 1)}));
+      v.shots = [13, 14.1, 15.2]; v.n = 0;
+      for (const g of misMeshes) g.scale.setScalar(1.8);
+    },
+    frame(T, dt, v) {
+      const turn = T > 18.6 && T < 19.8 ? 1 : T > 21.6 && T < 22.6 ? -1 : 0;
+      stShip(shipFoe, S.foe, stP(0, 0, 0), this.a + Math.PI / 2 + 0.2 * ez(T, 18.6, 22.6), false, turn, dt);
+      if (!v.q0) { v.q0 = shipFoe.quaternion.clone(); v.p0 = shipFoe.position.clone(); }
+      const far = [[stP(300, 0, -6.4), 0.75, 0.85, 1]];
+      v.m.forEach((q, i) => {
+        const g = misMeshes[i], t = T - q.t0;
+        g.visible = t > 0;
+        if (!g.visible) return;
+        // pushed out cold, then the motor
+        const tb = Math.max(0, t - 0.9), x = 0.0107 + 0.013 * t + 0.0065 * tb * tb;
+        const side = q.s * (0.0068 + 0.0025 * Math.min(tb, 4)) + q.dz, down = -0.0035 - 0.0012 * Math.min(tb, 4) + q.du * 0.0012 * Math.min(tb, 6);
+        g.position.set(x, down, side).applyQuaternion(v.q0).add(v.p0); g.quaternion.copy(v.q0);
+        g.mat.color.setHex(0x9a5045); g.plume.visible = tb > 0; g.plume.scale.y = 0.75 + Math.random() * 0.5;
+        if (tb > 0) { const k = clamp((x - 0.3) / 1.2, 0, 1); far.push([g.position.clone().sub(stO), k, 0.72 * k, 0.4 * k]); }
+      });
+      const since = v.shots.map(t0 => T - t0).filter(t => t >= 0), last = since.length ? Math.min(...since) : 9;
+      const tip = shipFoe.tip;
+      while (v.n < v.shots.length && T >= v.shots[v.n]) { v.n++; stBurst(stP(tip + 0.004, 0, 0), 0.011, 0.22, 0xfff0d0, 1.2); stBurst(stP(tip + 0.003, 0, 0), 0.007, 0.14, 0xffffff, 0.6); }
+      stLines(since.filter(t => t < 3).map(t => [stP(Math.max(tip, tip + 3 * t - 0.3), 0, 0), stP(tip + 3 * t, 0, 0)]));
+      stDots(far);
+      stCam(2.2 + 0.5 * ez(T, 2, 20), 0.2 - 0.06 * ez(T, 2, 20), 0.2 + 0.02 * ez(T, 2, 20), stP(0.03 + 0.37 * ez(T, 5, 20), 0, -0.1 * ez(T, 5, 20)), 40, 0.001 * Math.exp(-last * 4) * (last < 9 ? 1 : 0));
+    },
+  },
+  // four missiles come in on the frigate: the laser burns two, the guns break two, the last one close; its pieces go by
+  pd: {
+    name: 'Точечная оборона', sub: 'me', a: 0.25, sun: [0.45, 0.65, 0.45],
+    setup(v) {
+      v.m = [{f0: 2.4, sp: 0.16, u0: 0.26, kill: 6.2, by: 'lz', on: 1.6}, {f0: 3.0, sp: 0.17, u0: -0.2, kill: 10.6, by: 'lz', on: 6.6},
+        {f0: 3.6, sp: 0.19, u0: 0.13, kill: 15, by: 'gun', on: 10.6}, {f0: 4.6, sp: 0.215, u0: -0.07, kill: 19.6, by: 'gun', on: 15.2}];
+      for (const g of misMeshes) g.scale.setScalar(3);
+      v.hit = false;
+    },
+    frame(T, dt, v) {
+      stShip(shipMe, S.me, stP(0, 0, 0), this.a + Math.PI / 2, false, 0, dt);
+      S.missiles.length = 0;
+      v.m.forEach((q, i) => {
+        const f = q.f0 - q.sp * Math.min(T, q.kill), u = q.u0 * f / q.f0 + 0.02 * Math.sin(T * 1.7 + i * 2), p = stP(f, 0, u);
+        if (T >= q.kill) {
+          if (!q.dead) {
+            q.dead = true;
+            stBurst(p, 0.035 + 0.012 * i, 1.1);
+            stSparks.emit(p, stP(-1, 0, 0), 150 + 90 * i, q.sp * (i === 3 ? 1.7 : 1.1), 0.55);
+          }
+          return;
+        }
+        S.missiles.push({x: stO.x + p.x, y: stO.z + p.z, vx: -stF.x * q.sp, vy: -stF.z * q.sp, ax: -stF.x, ay: -stF.z, burn: 1, mine: false,
+          lz: q.by === 'lz' && T > q.on, gun: q.by === 'gun' && T > q.on, q});
+      });
+      pdFx(dt, true);
+      stDots(S.missiles.map(m => { const p = new THREE.Vector3(m.x - stO.x, 0, m.y - stO.z), k = clamp((p.length() - 0.5) / 1.2, 0, 1); return [p, k, 0.66 * k, 0.36 * k]; }));
+      // under the laser a missile glows before it breaks
+      misMeshes.forEach((g, i) => {
+        const m = S.missiles[i], h = m && m.lz ? clamp((T - m.q.on) / (m.q.kill - m.q.on), 0, 1) : 0;
+        g.mat.emissive.setRGB(h, h * 0.4, h * 0.08);
+      });
+      if (T > 21 && !v.hit) { v.hit = true; const p = stP(-0.012, 0.026, 0.002); stBurst(p, 0.008, 0.6); stSparks.emit(p, stP(-0.3, 1, 0.2), 70, 0.035, 0.8); }
+      const sh = T > 19.6 ? 0.0022 * Math.exp(-(T - 19.6) * 1.2) : 0;
+      stCam(2.5 - 0.15 * ez(T, 0, 24), 0.22 - 0.05 * ez(T, 0, 24), 0.3 - 0.04 * ez(T, 0, 24), stP(0.5 - 0.28 * ez(T, 3, 21), 0, -0.1 + 0.05 * ez(T, 3, 21)), 42, sh);
+    },
+  },
+  // the main gun: five shots, the hull kicks back, the camera goes from the muzzle to over the shoulder; far ahead the target flashes
+  gun: {
+    name: 'Главный калибр', sub: 'me', a: 0.9, sun: [0.3, 0.7, 0.5],
+    setup(v) { v.shots = [2.5, 5.5, 8.5, 11.5, 14.5]; v.hits = [17.2, 18.1, 19]; v.n = 0; v.k = 0; },
+    frame(T, dt, v) {
+      const since = v.shots.map(t0 => T - t0).filter(t => t >= 0), last = since.length ? Math.min(...since) : 9, live = last < 9 ? 1 : 0;
+      stShip(shipMe, S.me, stP(-0.004 * Math.exp(-last * 3.5) * live, 0, 0), this.a + Math.PI / 2, false, last < 0.3 ? 2 : 0, dt);
+      const tip = shipMe.tip;
+      while (v.k < v.shots.length && T >= v.shots[v.k]) { v.k++; stBurst(stP(tip + 0.004, 0, 0), 0.012, 0.22, 0xfff0d0, 1.2); stBurst(stP(tip + 0.003, 0, 0), 0.008, 0.14, 0xffffff, 0.6); }
+      stLines(since.filter(t => t < 3).map(t => [stP(Math.max(tip, tip + 3.2 * t - 0.3), 0, 0), stP(tip + 3.2 * t, 0, 0)]));
+      const tgt = stP(300, 0, -6.4);
+      while (v.n < v.hits.length && T >= v.hits[v.n]) { v.n++; stBurst(tgt.clone().add(stP(0, rnd(-0.4, 0.4), rnd(-0.4, 0.4))), 5, 0.9); }
+      stDots([[tgt, 1, 0.55, 0.4]]);
+      const k = ez(T, 4, 16), k2 = ez(T, 9, 18);
+      stCam(0.75 + 1.8 * k, 0.16 + 0.05 * k, 0.17 + 0.1 * k, stP(0.04 + 0.34 * k2, 0, -0.08 * k2), 40, 0.0012 * Math.exp(-last * 4) * live);
+    },
+  },
+  // our slugs go through the corvet: it splits, the stern breaks away, the reactor flashes, the pieces drift and cool
+  kill: {
+    name: 'Пробитие корвета', sub: 'foe', a: 2.0, sun: [-0.4, 0.65, 0.5],
+    setup(v) { v.hit = false; S.me.x = stO.x - stF.x * 300; S.me.y = stO.z - stF.z * 300; },
+    frame(T, dt, v) {
+      const HIT = 1.6;
+      if (T < HIT) stShip(shipFoe, S.foe, stP(0, 0, 0), this.a - Math.PI / 2 + 0.5, true, 0, dt);
+      else {
+        // the pieces drift slower than in the fight, so that the wreck stays in the picture
+        if (!v.hit) { v.hit = true; wreckStart(''); for (const p of wreck.parts) p.v.multiplyScalar(0.6); }
+        shipFoe.visible = false;
+        if (T > HIT + 6.6 && !v.boom) {
+          v.boom = true;
+          for (const p of wreck.parts) p.v.multiplyScalar(0.45);
+          const mid = wreck.parts.find(p => p.k === 'mid');
+          stBurst(mid ? mid.g.getWorldPosition(new THREE.Vector3()) : stP(0, 0, 0), 0.1, 1.5, 0xfff0d8, 4);
+        }
+      }
+      // the volley, the last half second of its flight
+      stLines(T > HIT - 0.5 && T < HIT ? [0, 1, 2].map(i => { const f = -3.2 * (HIT - T) - i * 0.12, n = (i - 1) * 0.004; return [stP(f - 0.3, n, 0), stP(f, n, 0)]; }) : []);
+      const sh = (T > HIT ? 0.002 * Math.exp(-(T - HIT) * 2) : 0) + (T > HIT + 6.5 ? 0.004 * Math.exp(-(T - HIT - 6.5) * 1.5) : 0);
+      stCam(1.9 - 0.75 * ez(T, 0, 24), 0.16 + 0.08 * ez(T, 0, 24), 0.22 + 0.03 * ez(T, 0, 6) + 0.17 * ez(T, 6, 24), stP(0.012 * ez(T, 2, 24), 0, 0), 38, sh);
+    },
+  },
+  // inside the capsule: the crew at the table, the walls on the hull cameras; a slug goes through, metal hangs in the air, the burn takes it aft
+  capsule: {
+    name: 'Пробитие капсулы', sub: 'me', a: 0.25, inside: true,
+    setup(v) {
+      crew.role = 'sens'; crewStart('seat'); crew.mode = 'stage';
+      for (const m of crewMates) m.body.visible = true;
+      crew.glass = true; crew.glassAt = rt() - 9;
+      S.me.head = this.a + Math.PI / 2; shipMe.disp = S.me.head;
+      v.hit = false;
+    },
+    frame(T, dt, v) {
+      if (T > 9 && !v.hit) { v.hit = true; pierce(); }
+      S.me.burn = T > 16 ? 1 : 0;
+      const k = ez(T, 0, 22);
+      crew.x = 8.7 + 1.5 * k; crew.z = -0.2 - 1.5 * k; crew.y = 0.5 + 0.45 * k;
+      crew.yaw = -Math.PI / 2 - 0.42 * k; crew.pitch = -0.02 - 0.1 * k;
+    },
+  },
+};
+function stageStart(id, loop) {
+  const c = STAGE[id];
+  if (!c) return false;
+  if (stage.on) stageEnd(true);
+  if (cine.on) return false;
+  Object.assign(stage, {on: true, t: 0, id, clip: c, loop: !!loop, v: {}, was: crew.mode, ran: running});
+  $('start').hidden = true; running = false;
+  reset(); clearBreach();
+  document.body.classList.add('cine');
+  const a = c.a, r = RP + 700;
+  stF.set(-Math.sin(a), 0, Math.cos(a)); stU.set(Math.cos(a), 0, Math.sin(a)); stO.set(r * Math.cos(a), 0, r * Math.sin(a));
+  world.position.copy(stO).negate();
+  // the other ship: far along the track, out of the picture
+  for (const [b, k] of [[S.me, c.sub === 'me' ? 0 : -300], [S.foe, c.sub === 'me' ? 300 : 0]])
+    Object.assign(b, {x: stO.x + stF.x * k, y: stO.z + stF.z * k, vx: 0, vy: 0, burn: 0, head: a + Math.PI / 2});
+  Object.assign(S.foe, {nextShot: Infinity, nextMis: Infinity, react: Infinity, dodge: 0});
+  shipMe.disp = S.me.head; shipFoe.disp = S.foe.head;
+  shipMe.visible = shipFoe.visible = false;
+  for (const o of [lineMe, lineFoe, dotShips, dotCa, arrowMe, arrowFoe, dotMySlugs, dotFoeSlugs, dotMis, dotFoeMis, beams, tracers]) o.visible = false;
+  for (const g of misMeshes) g.visible = false;
+  for (const t of trs) t.life = 0;
+  stSparks.clear(); stLines([]); stDots([]);
+  for (const m of stFlash) m.visible = false;
+  stG.visible = !c.inside; stAir.visible = !c.inside;
+  if (!c.inside) {
+    sun.position.copy(stP(...c.sun)); sun.intensity = 4;
+    cineKey.color.setHex(0x86aee0); cineKey.intensity = 0.8; cineKey.target.position.set(0, 0, 0); cineKey.position.copy(stP(0.15, 0.1, -1));
+  }
+  if (c.setup) c.setup(stage.v);
+  return true;
+}
+function stageEnd(quiet) {
+  if (!stage.on) return;
+  stage.on = false;
+  sun.position.set(1, 0.35, 0.5); sun.intensity = 2.6; cineKey.intensity = 0; cineKey.color.setHex(0xffffff);
+  stAir.visible = false; stG.visible = true; stSparks.clear(); stLines([]); stDots([]);
+  for (const m of stFlash) m.visible = false;
+  for (const g of misMeshes) { g.scale.setScalar(1); g.mat.emissive.setRGB(0, 0, 0); g.rotation.set(0, 0, 0); g.visible = false; }
+  for (const t of trs) t.life = 0;
+  for (const o of [dotMySlugs, dotFoeSlugs, dotMis, dotFoeMis]) o.visible = true;
+  camera.up.set(0, 1, 0);
+  document.body.classList.remove('cine');
+  wreckClear(); clearBreach();
+  reset(); refresh();
+  crew.glass = false; crew.glassAt = -9; crew.trauma = crew.flicker = 0; crew.mode = stage.was; setRole(crew.role);
+  document.body.classList.toggle('fp', stage.was !== 'tac');
+  running = stage.ran;
+  if (!quiet && !running) $('start').hidden = false;
+}
+function stageTick(dt) {
+  const c = stage.clip;
+  stage.t += dt; S.t += dt;
+  if (stage.t >= ST_DUR) {
+    if (stage.loop) stageStart(stage.id, true); else stageEnd();
+    return;
+  }
+  c.frame(stage.t, dt, stage.v);
+  if (c.inside) { crewTick(dt); drawCrew(dt); return; }
+  wreckTick(dt); stFx(dt);
+  wFlash.visible = false;   // the reactor's flash is drawn as a glow here: the fight's own would fill the frame
+  planet.rotation.y = stage.t * 0.00106;
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  renderer.render(scene, camera);
+}
+for (const b of document.querySelectorAll('#stageRow button')) b.onclick = () => stageStart(b.dataset.stage, true);
+addEventListener('keydown', e => { if (stage.on && e.code === 'Escape') { e.preventDefault(); stageEnd(); } });
+
 // ---------- sound, input, the loop ----------
 let ac = null;
 function beep(freq, dur, at) {
@@ -3280,6 +3565,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (cine.on) { cineTick(dt); requestAnimationFrame(frame); return; }
+  if (stage.on) { stageTick(dt); requestAnimationFrame(frame); return; }
   if (running && !S.over) {
     const held = k => crewSeated() && !S.scn && (keys[k] || padHeld.has(k));
     S.thrust.y = (held('KeyW') ? 1 : 0) - (held('KeyS') ? 1 : 0);
@@ -3321,16 +3607,19 @@ window.__orbital = {
     const dt = 1 / fps;
     for (let t = 0; t < seconds; t += dt) {
       if (cine.on) { cineTick(dt); continue; }
+      if (stage.on) { stageTick(dt); continue; }
       if (running && !S.over) { S.thrust.x = 0; S.thrust.y = S.scn && S.scn.burn ? 1 : 0; advance(dt); }
       if (running) crewTick(dt);
       wreckTick(dt);
       pdFx(dt, true);
     }
     if (cine.on) return {cine: cine.t};
+    if (stage.on) return {stage: stage.t};
     refresh(); drawConsole(); if (crew.mode === 'tac') draw(dt); else drawCrew(dt);
     return this.state();
   },
   crew: crewApi,
+  stage: {list: () => Object.entries(STAGE).map(([id, c]) => ({id, name: c.name})), start: (id, loop) => stageStart(id, loop), state: () => ({on: stage.on, id: stage.id, t: stage.t}), stop: () => stageEnd()},
   cine: {start: rec => cineStart(!!rec), state: () => ({on: cine.on, t: cine.t, filter: cine.mono ? MONO_F : 'none', sub: cine.sub && cine.t < cine.sub.t0 + cine.sub.dur ? cineChunk(cine.sub, cine.t) : null}), skip: () => cineEnd(),
     debug: () => ({cam: camera.position.toArray(), world: world.position.toArray(), me: shipMe.position.toArray(), foe: shipFoe.position.toArray(), vis: [shipMe.visible, shipFoe.visible], scale: shipMe.scale.x, near: camera.near, fov: camera.fov, dir: camera.getWorldDirection(new THREE.Vector3()).toArray()})},
 };
