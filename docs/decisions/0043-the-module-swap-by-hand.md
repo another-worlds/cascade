@@ -59,6 +59,12 @@ The route bot and the hall's own check play this swap by input from
 `hall-route.mjs` (ADR 0042), squaring the body behind the module with side
 steps before it pushes.
 
+## Later
+
+2026-12-16, Alex (vision, decision 10.4): the freight lift brings the module in about 5 s, as the freight
+elevators of Star Citizen: `LIFT_MS` is 5 000, and the platform goes down at the order and comes back up with
+the module over its last 1.5 s.
+
 ## Evidence
 
 Hall tests: the connector under power is refused and names «Отключить»; the

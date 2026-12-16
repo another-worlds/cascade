@@ -108,7 +108,7 @@ export function hallHands({A, tick, heard, check, look = () => {}}) {
 
 // The field swap of the power module of «Стриж» by hand (ADR 0043), from the shadow board to the check
 // that clears the ship: a new module ordered at the bench terminal first (it comes up the freight lift in
-// 30 s); the hatch panel off with the 8 mm key and onto the shelf; in the ship the cover of the breaker up
+// 5 s); the hatch panel off with the 8 mm key and onto the shelf; in the ship the cover of the breaker up
 // and the bus off; at the bed the connector out, then the fixator open; the cart onto the latch at the
 // hatch and the dead module No. 17 rolled out onto it by hand, to the bench; the cart to the freight lift
 // and the new No. 31 onto it, back to the hatch; square behind it and rolled into the bed; the fixator,
