@@ -527,10 +527,15 @@ if (want('town')) {
     D7.setTeachers(3); D7.setStalls(3); A7.shop.hire(8);
     wait(() => figs(T.school.students).length === 12 && figs(T.school.students).every(settled) && figs(T.market.guests).every(settled), 9000);
     const box3 = o => new REAL.Box3().setFromObject(o);
-    // (since the hull shop the land reaches the rail of its trains and the gantry over it, x 190; the train itself runs through and is not counted)
-    const sensible = T.pick.filter(o => o.visible && !['pallet', 'hauler', 'store', 'hs_train'].includes(o.userData.what));
-    const out = sensible.filter(o => { const b = box3(o); return b.min.x < 69.5 || b.max.x > 190 || b.min.z < -44 || b.max.z > 74; });
-    check(sensible.length > 60 && out.length === 0, 'town: with everybody in, everything the eyes can find is inside x 69.5..190, z −44..74 (the east edge is the rail of the hull shop)', `${sensible.length} things; outside: ${out.map(o => o.userData.what).join(',')}`);
+    // (since the hull shop: east of the fence at x 180.5 there is the strip of its rail, to x 190. Only the gantry over the rail
+    // may reach into it, and only the train may be on it; the train runs the rail from far off, so its z is free)
+    const sensible = T.pick.filter(o => o.visible && !['pallet', 'hauler', 'store'].includes(o.userData.what));
+    const out = sensible.filter(o => {
+      const b = box3(o), w = o.userData.what;
+      if (w === 'hs_train') return b.min.x < 180.5 || b.max.x > 190;
+      return b.min.x < 69.5 || b.max.x > (w === 'hs_gantry' ? 190 : 180.5) || b.min.z < -44 || b.max.z > 74;
+    });
+    check(sensible.length > 60 && out.length === 0, 'town: with everybody in, everything the eyes can find is inside x 69.5..180.5, z −44..74; the gantry and the train of the hull shop keep to the strip of the rail, x 180.5..190', `${sensible.length} things; outside: ${out.map(o => o.userData.what).join(',')}`);
     check(/лотков 3/.test(names(T.panels.market)) && /преподавателей 3/.test(names(T.panels.school)), 'town: the boards outside still follow the model', names(T.panels.market).slice(0, 100));
   }
 }

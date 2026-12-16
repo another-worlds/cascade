@@ -770,8 +770,14 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
   check(Object.values(A.S.B).every(b => !b.x1 || ![LD.hall, LD.school, LD.market].some(t => overlap(b, t))), 'town world: none of the three stands on the footprint of an old building');
   {
     const sensible = TS.pick.filter(o => o.visible && !['pallet', 'hauler', 'store'].includes(o.userData.what));
-    const out = sensible.filter(o => { const b = box3(o); return b.min.x < 69.5 || b.max.x > 180.5 || b.min.z < -44 || b.max.z > 74; });
-    check(out.length === 0, 'town world: the shuttles, the people and the stalls are inside the same land', out.map(o => o.userData.what).join(','));
+    // (since the hull shop, 16.12.2026: east of the fence at x 180.5 there is the strip of its rail, to x 190. Only the gantry
+    // over the rail may reach into it, and only the train may be on it; the train runs the rail from far off, so its z is free)
+    const out = sensible.filter(o => {
+      const b = box3(o), w = o.userData.what;
+      if (w === 'hs_train') return b.min.x < 180.5 || b.max.x > 190;
+      return b.min.x < 69.5 || b.max.x > (w === 'hs_gantry' ? 190 : 180.5) || b.min.z < -44 || b.max.z > 74;
+    });
+    check(out.length === 0, 'town world: the shuttles, the people and the stalls are inside the same land; the gantry and the train of the hull shop keep to the strip of the rail', out.map(o => o.userData.what).join(','));
   }
   const names = p => p.canvas.getContext('2d').texts.join(' | ');
   check(/ЦЕХ ЧЕЛНОКОВ/.test(names(TS.panels.works)) && /УЧЕБНЫЙ ЦЕНТР/.test(names(TS.panels.school)) && /ТОРГОВЫЙ РЯД/.test(names(TS.panels.market)), 'town world: each building has a board on its wall with the live numbers', names(TS.panels.works).slice(0, 140));
