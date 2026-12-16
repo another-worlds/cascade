@@ -69,11 +69,47 @@ check(A0.setGfx(false) === false && R.shadowMap.enabled === false && R.toneMappi
   'off again: no shadow, no tone curve, the light dark, the flat sun term back in full: the picture is the greybox one');
 check(G.clouds.visible === false, 'off again: the clouds are hidden');
 
-// ---------- the look changes nothing in the world ----------
+// ---------- the modes of the picture (quality.mjs): what each one draws ----------
 {
-  const run = on => { const A = h.open('?speed=1&post=mayor&live=1&seed=7' + (on ? '&gfx=1' : '')); h.hours(6, 0.25, 1); const d = A.district.d; return JSON.stringify({t: A.shop.s.t, budget: d.budget, works: d.works, hulls: d.hulls, dock: d.dock, ledger: A.district.ledger()}); };
-  const a = run(false), b = run(true);
+  const A = h.open('?speed=1&live=1&place=plaza'), Rq = h.stats.renderer, cam = A.camera, far0 = cam.far, fog0 = A.scene.fog;
+  const left = () => { const out = [], c = new REAL.Vector3(), e = cam.getWorldPosition(new REAL.Vector3());
+    A.scene.traverse(o => { if ((o.isMesh || o.isLine) && o.layers.mask !== 1) { c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); out.push(c.distanceTo(e) - o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis()); } });
+    return out; };
+  h.tick(30);
+  check(A.quality.mode() === null && left().length === 0 && cam.far === far0 && A.scene.fog === fog0 && A.gfx() === null,
+    'modes: with no mode chosen (the checks; the page asks for one) it is drawn as before: nothing left out, its own far plane and haze, no look');
+  A.quality.set('perf'); h.tick(30);
+  const lp = left(), nearest = Math.min(...lp);
+  check(Rq.getPixelRatio() === 0.75 && cam.far === 1500 && A.scene.fog.isFog && !A.scene.fog.isFogExp2 && A.scene.fog.far <= 1500 && A.gfx() === null && lp.length > 100 && nearest > 2.5,
+    'modes: «Производительность» draws 75 % of the pixels, nothing past 1.5 km with a haze before it, no look, and leaves out small things far away, none of them in reach of the hands',
+    `${lp.length} things left out, the nearest ${nearest.toFixed(1)} m away`);
+  {   // at the benches: the screws of the next bench are left out, nothing on the bench in front of the eyes is
+    A.goPlace('floor'); A.P.pos.set(-1.2, 0, -2.6); A.P.yaw = Math.PI / 2 + 0.5; A.P.pitch = -0.32; h.tick(30);
+    const lf = left(), n2 = Math.min(...lf);
+    check(n2 > 2.5 && lf.filter(d => d < 10).length > 50, 'modes: at the benches «Производительность» leaves out the small parts a few metres off, and nothing within 2.5 m',
+      `${lf.filter(d => d < 10).length} left out nearer than 10 m, the nearest ${n2.toFixed(1)} m away`);
+    A.goPlace('plaza');
+  }
+  A.quality.set('balance'); h.tick(30);
+  const lb = left();
+  check(Rq.getPixelRatio() === 1 && cam.far === far0 && A.scene.fog === fog0 && A.gfx().state.on && !A.gfx().state.shadows && Rq.shadowMap.enabled === false && A.gfx().clouds.visible && lb.length > 0 && lb.length < lp.length,
+    'modes: «Баланс» draws the full pixels of the page, as far as before, with the look and its clouds but without the sun\'s shadows, and leaves out fewer things',
+    `${lb.length} things left out`);
+  A.quality.set('quality'); h.tick(30);
+  check(Rq.getPixelRatio() === 1 && left().length === 0 && A.gfx().state.on && A.gfx().state.shadows && Rq.shadowMap.enabled === true && cam.far === far0,
+    'modes: «Качество» draws everything, with the look whole and its shadows (sharpness up to 2 pixels a pixel of the page; 1 here)');
+  h.press('KeyG');
+  check(A.quality.mode() === 'perf' && A.gfx().state.on === false && cam.far === 1500, 'modes: G steps to the next mode, after «Качество» to «Производительность»');
+  A.quality.set('quality'); h.tick(30);
+  check(cam.far === far0 && A.scene.fog === fog0 && left().length === 0, 'modes: back from «Производительность», the far plane, the haze and every thing are as they were');
+}
+
+// ---------- the look and the modes change nothing in the world ----------
+{
+  const run = q => { const A = h.open('?speed=1&post=mayor&live=1&seed=7' + q); h.hours(6, 0.25, 1); const d = A.district.d; return JSON.stringify({t: A.shop.s.t, budget: d.budget, works: d.works, hulls: d.hulls, dock: d.dock, ledger: A.district.ledger()}); };
+  const a = run(''), b = run('&gfx=1'), c = run('&q=perf');
   check(a === b && a.length > 200, 'world: six hours of the live town give the same state of the model with the look on and off', `${a.length} bytes of state compared`);
+  check(a === c, 'world: the same six hours in the mode «Производительность» give the same state of the model');
 }
 
 console.log(h.failed ? `\n${h.failed} check(s) FAILED` : '\ngfx: all checks passed');

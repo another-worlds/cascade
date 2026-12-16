@@ -21,9 +21,22 @@ const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.wid
 // The page opens on the town already at work (`?live=1`, see manager-scene.mjs), unless the address says ?live=0.
 const query = new URLSearchParams(location.search);
 if (!query.has('live')) query.set('live', '1');
+// The mode of the picture (`quality.mjs`): the one chosen last on this computer, else «Баланс»; ?q= in the address wins.
+let savedQ = null;
+try { savedQ = localStorage.getItem('cascade.manager.quality'); } catch { /* a frame without storage */ }
+if (!query.has('q')) query.set('q', savedQ || 'balance');
 const game = run({THREE, canvas, ui, size: () => [innerWidth, innerHeight], search: '?' + query,
   pixelRatio: globalThis.devicePixelRatio || 1, makeCanvas, capital});
 globalThis.__manager = game.api;
+// the choice of the mode in the menu (EX-1: a setting, the world goes on behind it), with the frames a second
+const showQ = () => {
+  const Qm = game.api.quality, cur = Qm.mode(), s = Qm.stats();
+  for (const b of document.querySelectorAll('#qual button')) b.classList.toggle('on', b.dataset.q === cur);
+  $('#qNote').textContent = `${cur ? Qm.MODES[cur].note : ''}${s.fps ? ` · сейчас ${s.fps} кадров в секунду` : ''}. В игре: G — следующий режим.`;
+};
+for (const b of document.querySelectorAll('#qual button')) b.onclick = () => { game.api.quality.set(b.dataset.q); showQ(); };
+setInterval(() => { if (!$('#start').hidden) showQ(); }, 1000);
+showQ();
 addEventListener('resize', game.resize);
 const loop = now => { game.frame(now); requestAnimationFrame(loop); };
 requestAnimationFrame(loop);
