@@ -1151,7 +1151,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       ...V.ship_problems.map(t => [`· ${t}`, no])
     ];
     if (!V.ship_problems.length) shipRows.push(['Все линии в норме', yes]);
-    shipRows.push([V.ship_ready ? 'Проверка пройдена' : 'Проверка не пройдена', V.ship_ready ? yes : dim]);
+    shipRows.push(V.ship_ready ? ['Проверка пройдена', yes] : V.all_well ? ['Всё в норме · проверка по желанию', yes] : ['Нужна проверка', dim]);
     textPlaneRepaint(breakerScreen, 'ЩИТОК ПИТАНИЯ', shipRows, 0.08);
     paintCockpit();
   }
@@ -1174,7 +1174,17 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     g.fillText('КАМЕРА ОТСЕКА', L + W * 0.02, Hh * 0.06);
     const fs = Math.round(Hh * 0.062);
     g.font = `${fs}px "IBM Plex Sans", sans-serif`;
-    if (!V.checked.length) {
+    if (!V.checked.length && V.all_well) {
+      // all is well: the ship flies without a check (vision 10.1); the lines as they stand now
+      g.fillStyle = '#B7C2CA'; g.fillText('Всё в норме · проверка по желанию', W * 0.03, Hh * 0.2);
+      V.preflight.forEach((l, i) => {
+        const y = Hh * (0.32 + i * 0.1);
+        g.fillStyle = '#F3F1EC'; g.fillText(l.name, W * 0.03, y);
+        g.fillStyle = healthInk(l.health); g.textAlign = 'right'; g.fillText(`${l.health}`, L - W * 0.02, y); g.textAlign = 'left';
+      });
+      g.fillStyle = yes; g.font = `600 ${fs}px "IBM Plex Sans", sans-serif`;
+      g.fillText('ГОТОВ К ВЫЛЕТУ', W * 0.03, Hh * 0.88);
+    } else if (!V.checked.length) {
       g.fillStyle = '#B7C2CA'; g.fillText('Нажмите «Проверка»', W * 0.03, Hh * 0.2);
       V.ship_problems.slice(0, 4).forEach((t, i) => { g.fillStyle = no; g.fillText(`· ${t}`, W * 0.03, Hh * (0.32 + i * 0.1)); });
     } else {
@@ -1187,9 +1197,9 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         g.textAlign = 'right'; g.fillText(`${l.health}`, L - W * 0.02, y); g.textAlign = 'left';
       });
       if (shown >= V.checked.length) {
-        g.fillStyle = V.ship_ready ? yes : no;
+        g.fillStyle = V.cleared ? yes : no;
         g.font = `600 ${fs}px "IBM Plex Sans", sans-serif`;
-        g.fillText(V.ship_ready ? 'ГОТОВ К ВЫЛЕТУ' : 'НЕ ГОТОВ', W * 0.03, Hh * 0.88);
+        g.fillText(V.cleared ? 'ГОТОВ К ВЫЛЕТУ' : 'НЕ ГОТОВ', W * 0.03, Hh * 0.88);
       }
     }
     g.fillStyle = '#B7C2CA'; g.font = `${Math.round(Hh * 0.045)}px "IBM Plex Sans", sans-serif`;
@@ -1308,7 +1318,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       } else if (t.type === 'order') {
         line = `Заказ модуля СМ-4 · ${host ? '320 кр · ' : ''}грузовым лифтом за ${layout.lift_ms / 1000} с · E`;
       } else if (t.type === 'seat') {
-        line = `${t.name} · ${!host?.sit ? 'вылет — из «Первого дня»' : V.ship_ready ? 'E — сесть и взлететь' : 'не допущен: проверка не пройдена'}`;
+        line = `${t.name} · ${!host?.sit ? 'вылет — из «Первого дня»' : V.cleared ? 'E — сесть и взлететь' : V.ship_problems.length ? 'не допущен: ' + V.ship_problems[0] : 'нужна проверка'}`;
       } else line = t.name + (t.note ? ` · ${t.note}` : '');
     }
     ui.focus(line, !!hover);

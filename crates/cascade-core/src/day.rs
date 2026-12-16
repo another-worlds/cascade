@@ -1024,9 +1024,15 @@ impl Day {
                 self.world(Frame::Strizh, SEAT),
                 "кресло пилота",
             )?;
-            // Hangar Т-3 clears the ship: the check of the breaker panel or the cockpit passed
-            if !self.hall.ship_ready {
-                return refuse("«Стриж» не допущен к вылету: проверка корабля не пройдена");
+            // all is well, or the check passed: only when something is not so is the check wanted (vision 10.1)
+            if !self.hall.cleared() {
+                let problems = self.hall.ship_problems();
+                return refuse(if problems.is_empty() {
+                    "«Стриж»: модуль не в норме — нужна проверка: кнопка «Проверка» в кабине или на щитке"
+                        .to_string()
+                } else {
+                    format!("«Стриж» не допущен к вылету: {}", problems.join("; "))
+                });
             }
             if self.held(Who::Player).is_some() {
                 return refuse("руки заняты");

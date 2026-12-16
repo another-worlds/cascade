@@ -2591,7 +2591,7 @@ const HOLD_DATA = {name: 'Трюм «Стрижа»', code: 'СТ-20 · 4 SCU',
     toast('Ящик в трюме «Стрижа».');
     if (inHall) setNote('Ящик в трюме. Наряд — на стойке у западной стены.');
   }};
-const STRIZH_SEAT = {name: 'Кресло пилота', code: '«Стриж» · кабина', facts: () => [['Допуск', day && day.v.hall.ship_ready ? 'проверка пройдена' : 'нет']],
+const STRIZH_SEAT = {name: 'Кресло пилота', code: '«Стриж» · кабина', facts: () => [['Допуск', !day ? 'нет' : day.v.hall.ship_ready ? 'проверка пройдена' : day.v.hall.cleared ? 'всё в норме' : 'нет']],
   hint: () => S.flight ? '' : 'F — сесть и взлететь', act: () => sitInStrizh()};
 function strizhThings(sg) {
   const mark = new THREE.Mesh(metricBox(1.1, 0.02, 1.1), M.path);
@@ -2905,7 +2905,7 @@ function syncS() {
   slotMesh = m ? meshes.get(m.id) || null : null;
   fuseMesh = f ? meshes.get(f.id) || null : null;
   // Hangar Т-3 cleared «Стриж»: the check passed (ADR 0042)
-  if (day.v.hall.ship_ready && S.marks.fixed === undefined) {
+  if (day.v.hall.cleared && S.marks.fixed === undefined) {
     mark('fixed');
     S.way = 'hands';
     setNote('«Стриж» готов к вылету. Кресло пилота — в кабине, в носу.');
@@ -3143,7 +3143,7 @@ function portWindow() {
 function updateRadio() {
   if (!day || S.ended || !t3) return;
   if (radioS.from === null) {
-    if (day.v.hall.ship_ready && strizhHome0()) {
+    if (day.v.hall.cleared && strizhHome0()) {
       radioS.from = S.clock; radioS.phase = 'open';
       radio('«Стриж», борт 20-04, Ангар Т-3: вылет разрешён. Окно — три минуты: ворота, перрон, коридор 4.');
     }
@@ -3334,7 +3334,7 @@ function paintMfds() {
   const speed = f && f.lastSpeed ? f.lastSpeed : 0;
   const dist = Math.max(0, DOCK_V.distanceTo(p) - 1);
   mfd.paint({powered, phase: f ? f.phase : 'стоянка', speed, height: p.y - GROUND, dist, eta: f && speed > 1 ? Math.round(dist / Math.max(speed, 1)) : 0,
-    module: hv && hv.ship_ready ? 'в норме' : 'не проверен', bus: powered ? 'в норме' : 'отключена',
+    module: hv && hv.cleared ? 'в норме' : 'не в норме', bus: powered ? 'в норме' : 'отключена',
     cargo: day && day.inSpot('ship_hold') ? 'ящик 18 кг' : 'пусто', clearance: stationHall ? 'посадка разрешена' : f && (f.phase === 'hold' || f.phase === 'over') ? 'ждите' : 'нет связи', t: S.clock,
     com: atPort ? {who: 'Диспетчер порта', where: 'Ворота Ангара Т-3', what: !w ? 'нет допуска' : w.open ? `окно: ${mmss(w.left)}` : `ждите: ${mmss(w.left)}`, sub: w ? 'коридор 4' : 'нужна проверка корабля'} : null});
 }
@@ -4215,7 +4215,7 @@ function frame(now) {
   if (snd.on) {
     const hp = P.pos, inHangar = hp.y < -80 && hp.y > -100 && hp.x > -110 && hp.x < 50 && hp.z > -62 && hp.z < 1;
     snd.update({outdoors: !zoneNow && !inHall && !inHangar, hall: inHall, hangar: inHangar,
-      powered: inHall ? !!t3.api.V().ship_ready : fixed(),
+      powered: inHall ? !!t3.api.V().cleared : fixed(),
       metro: train.state !== 'stop' && Math.abs(hp.x - LINE.x) < 3 && hp.y > HOME.y + HUB - 300 && hp.y < 40,
       flight: !!S.flight, speed: S.flight ? S.flight.lastSpeed || 0 : 0,
       giantDist: eyesNow().getWorldPosition(tmpV).distanceTo(giant.position), moving: Math.hypot(P.vel.x, P.vel.z), dt,

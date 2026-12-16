@@ -114,7 +114,8 @@ export function hallHands({A, tick, heard, check, look = () => {}}) {
 // and the new No. 31 onto it, back to the hatch; square behind it and rolled into the bed; the fixator,
 // the connector, the hatch back, the bus on, the cover down, the check. Starts anywhere a straight walk
 // reaches the board from; ends at the breaker, on the deck.
-export function fieldSwap(h) {
+// opts.check: press «Проверка» at the end (optional when all is well, vision 10.1)
+export function fieldSwap(h, {check: pressCheck = true} = {}) {
   const {A, V, walk, use, press, draw, turnAll, takeTool, pushCart, pos, part, inHand, check, ticks} = h;
   const ids = Object.fromEntries(V().parts.map(p => [p.name, p.id]));
   const SHIP = 0, HATCH = ids['Панель сервисного люка'];
@@ -193,6 +194,7 @@ export function fieldSwap(h) {
   walk([-6, -16], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2], [-1.7, 1.0]);
   use(-2.5, 3.14, 1.22, 'breaker', () => V().bus_on, 'the breaker on');
   use(-2.36, 3.42, 1.22, 'guard', () => !V().guard_open, 'the cover of the breaker down');
-  use(-2.51, 3.11, 1.49, 'check', () => V().ship_ready, 'the ship check');
+  if (pressCheck) use(-2.51, 3.11, 1.49, 'check', () => V().ship_ready, 'the ship check');
+  check(V().cleared, `«Стриж» is not cleared after the swap: ${V().ship_problems.join('; ')}`);
   return {M17, M31, HATCH};
 }
