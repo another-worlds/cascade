@@ -33,8 +33,9 @@
 // walk, they are where they should be) and ?at=HOURS, ?seed=N. Who gets the strategic
 // view (a grade or a post) is an open question; here the button is simply there.
 import { panel, text, INK } from './devices.mjs';
-import { BENCHES, REGIME_NAME, clockOf, dayOf } from './manager-model.mjs';
+import { BENCHES, REGIMES, REGIME_NAME, clockOf, dayOf } from './manager-model.mjs';
 import { createDistrict } from './district-model.mjs';
+import { buildSettlement } from './settlement-scene.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas}) {
   const Q = new URLSearchParams(search);
@@ -49,12 +50,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   let tNow = 0;
 
   // ---------- renderer, scene, camera ----------
-  const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
+  const renderer = new THREE.WebGLRenderer({canvas, antialias: true, logarithmicDepthBuffer: true});   // as «Первый день»: 3 cm to 600 km in one view
   renderer.setPixelRatio(Math.min(2, pixelRatio));
   if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0f141b);
-  const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.03, 400);
+  const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.03, 6e5);   // far enough for the megacity and the station over it
   camera.rotation.order = 'YXZ';
   scene.add(camera);
 
@@ -88,11 +89,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   box(X1 - 0.3, 0, Z1, X1, HALL_H, Z2, M.wall);
   box(X2, 0, Z1, X2 + 0.3, HALL_H, Z2, M.wall);
   box(X1, 0, Z1 - 0.3, X2, HALL_H, Z1, M.wall);
-  // the south wall with the gate (проходная) in the middle; a turnstile keeps the body in
+  // the south wall with the gate (проходная) in the middle: two posts and a passage out to the settlement
   box(X1, 0, Z2, -1.6, HALL_H, Z2 + 0.3, M.wall);
   box(1.6, 0, Z2, X2, HALL_H, Z2 + 0.3, M.wall);
   deco(-1.6, 3, Z2, 1.6, HALL_H, Z2 + 0.3, M.wall);
-  box(-1.6, 0, Z2 - 0.4, 1.6, 1.0, Z2 - 0.3, M.steel);
+  box(-1.6, 0, Z2 - 0.45, -0.9, 1.0, Z2 - 0.3, M.steel);
+  box(0.9, 0, Z2 - 0.45, 1.6, 1.0, Z2 - 0.3, M.steel);
   deco(X1, HALL_H, Z1, X2, HALL_H + 0.2, Z2, M.dark);
   // yellow walkway lines: the aisle between the rows and the path to the gate
   deco(-13, 0.005, 3.9, 13, 0.012, 4.1, M.yellow);
@@ -132,6 +134,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   board.mesh.position.set(0, 3.05, OF.z2 + 0.06);
   scene.add(board.mesh);
 
+  // ---------- everything outside the gate: the settlement, the town hall, the megacity on the horizon ----------
+  const S = buildSettlement({THREE, scene, solids, floors, blockers, panel, text, INK, camera, makeCanvas});
+
   // ---------- the benches ----------
   const BX = [-10.5, -3.5, 3.5, 10.5], BZ = [1, 7];
   const BENCH = Array.from({length: BENCHES}, (_, b) => {
@@ -160,22 +165,32 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   officeLight.position.set(0, 6.8, -8.5); scene.add(officeLight);
 
   // ---------- the holotable ----------
+  // The shop manager's table stands in the office over the shop, the mayor's in the town hall, 150 m up.
+  // Both are there always; the live part (hologram, ring, figurines, lever, the stack) hangs in `kit`,
+  // which stands in the office of the post you hold. Inside the kit the numbers are those of the shop office.
   const TB = {x: 0, z: -8.5, r: 1.15, top: OF.y + 0.95};
-  const tbody = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.9, 32), M.table);
-  tbody.position.set(TB.x, OF.y + 0.45, TB.z); scene.add(tbody); blockers.push(tbody);
-  const ttop = new THREE.Mesh(new THREE.CylinderGeometry(TB.r, TB.r, 0.06, 48), M.dark);
-  ttop.position.set(TB.x, TB.top - 0.03, TB.z); scene.add(ttop); blockers.push(ttop);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(TB.r, 0.012, 6, 64), M.holo);
-  rim.rotation.x = Math.PI / 2; rim.position.set(TB.x, TB.top, TB.z); scene.add(rim);
-  solids.push({x1: TB.x - 1.05, x2: TB.x + 1.05, y1: OF.y, y2: TB.top, z1: TB.z - 1.05, z2: TB.z + 1.05});
+  const LEC = {x: -1.5, z: -9.75};
+  const KO = new THREE.Vector3(S.OFF.x - TB.x, S.OFF.y - OF.y, S.OFF.z - TB.z);   // from the shop office to the mayor's
+  const kit = new THREE.Group(); scene.add(kit);
+  for (const o of [new THREE.Vector3(), KO]) {
+    const tbody = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.9, 32), M.table);
+    tbody.position.set(TB.x, OF.y + 0.45, TB.z).add(o); scene.add(tbody); blockers.push(tbody);
+    const ttop = new THREE.Mesh(new THREE.CylinderGeometry(TB.r, TB.r, 0.06, 48), M.dark);
+    ttop.position.set(TB.x, TB.top - 0.03, TB.z).add(o); scene.add(ttop); blockers.push(ttop);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(TB.r, 0.012, 6, 64), M.holo);
+    rim.rotation.x = Math.PI / 2; rim.position.set(TB.x, TB.top, TB.z).add(o); scene.add(rim);
+    solids.push({x1: TB.x - 1.05 + o.x, x2: TB.x + 1.05 + o.x, y1: OF.y + o.y, y2: TB.top + o.y, z1: TB.z - 1.05 + o.z, z2: TB.z + 1.05 + o.z});
+    deco(LEC.x - 0.05 + o.x, OF.y + o.y, LEC.z - 0.05 + o.z, LEC.x + 0.05 + o.x, OF.y + 1.05 + o.y, LEC.z + 0.05 + o.z, M.steel);
+    solids.push({x1: LEC.x - 0.3 + o.x, x2: LEC.x + 0.3 + o.x, y1: OF.y + o.y, y2: OF.y + 1.2 + o.y, z1: LEC.z - 0.3 + o.z, z2: LEC.z + 0.3 + o.z});
+  }
   const holoLight = new THREE.PointLight(0x4fd6ff, 2, 3.5, 1.5);
-  holoLight.position.set(TB.x, TB.top + 0.4, TB.z); scene.add(holoLight);
+  holoLight.position.set(TB.x, TB.top + 0.4, TB.z); kit.add(holoLight);
 
   // the hologram of the shop at 1:25, turned as the shop itself
   const HS = 1 / 25;
   const holo = new THREE.Group();
   holo.position.set(TB.x, TB.top + 0.12, TB.z);
-  scene.add(holo);
+  kit.add(holo);
   function holoRect(x1, z1, x2, z2, y = 0) {
     const p = [[x1, z1], [x2, z1], [x2, z1], [x2, z2], [x2, z2], [x1, z2], [x1, z2], [x1, z1]].flatMap(([x, z]) => [x * HS, y, z * HS]);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -190,7 +205,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     holo.add(new THREE.LineSegments(g, M.holoLine));
   }
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.12, 40, 1, true), new THREE.MeshBasicMaterial({color: 0x4fd6ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
-  beam.position.set(TB.x, TB.top + 0.06, TB.z); scene.add(beam);
+  beam.position.set(TB.x, TB.top + 0.06, TB.z); kit.add(beam);
   holoRect(OF.x1, OF.z1, OF.x2, OF.z2, OF.y * HS);
   holoRect(-1.6, Z2 - 0.2, 1.6, Z2 + 0.6);
   holoRect(ST.x1, ST.z1, ST.x2, ST.z2, 0.05);
@@ -209,7 +224,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const SPAN = {A: 0.68, B: 0.68, C: 0.68, rest: 1.6};
   const SECTOR_COLOR = {A: 0xf2b33d, B: 0x4fd6ff, C: 0xb07cff, rest: 0x6fe08a};
   const hex = k => '#' + SECTOR_COLOR[k].toString(16).padStart(6, '0');
-  const ringShop = new THREE.Group(); scene.add(ringShop);
+  const ringShop = new THREE.Group(); kit.add(ringShop);
   for (const [k, a] of Object.entries(SECTOR)) {
     const sh = new THREE.Shape(), h = SPAN[k] / 2;
     sh.absarc(0, 0, 1.12, a - h, a + h, false);
@@ -222,51 +237,65 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   for (const [k, a] of Object.entries(SECTOR)) {
     const p = panel(THREE, 0.36, 0.08, 90, {depthTest: true, order: 3});
     p.mesh.position.set(TB.x + Math.cos(a) * 0.96, TB.top + 0.24, TB.z + Math.sin(a) * 0.96);
-    scene.add(p.mesh); sectorLabels[k] = p;
+    kit.add(p.mesh); sectorLabels[k] = p;
   }
   const figGeo = new THREE.CapsuleGeometry(0.022, 0.05, 3, 8);
   const figs = new Map();   // person id → figurine
 
-  // ---------- the same table one post above: the district ----------
-  // A scheme, not a scale model: the nodes of the district and the roads between them.
+  // ---------- the same table one post above: the settlement ----------
+  // The plan of the settlement at 1:300, turned as the settlement itself; heights at 1:500.
   let scale = 'shop';
   const dholo = new THREE.Group();
   dholo.position.copy(holo.position); dholo.visible = false;
-  scene.add(dholo);
-  const NODE = {shop: [-0.14, 0.12], dock: [0.36, 0.14], home: [-0.32, -0.24], pool: [0.06, -0.3], clinic: [0.36, -0.2]};
-  function dblock(x, z, w, dpt, h, mat = M.holo) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dpt), mat);
-    m.position.set(x, h / 2, z); dholo.add(m);
+  kit.add(dholo);
+  const PLAN = {cx: 38, cz: 99, k: 1 / 300, ky: 1 / 500};
+  const onPlan = (x, z) => [(x - PLAN.cx) * PLAN.k, (z - PLAN.cz) * PLAN.k];
+  const holoBright = c => new THREE.MeshBasicMaterial({color: c, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false});
+  const holoDim = new THREE.MeshBasicMaterial({color: 0x4fd6ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false});
+  function dblock(b, mat = M.holo, h = b.h) {
+    const [x, z] = onPlan((b.x1 + b.x2) / 2, (b.z1 + b.z2) / 2), hh = Math.max(0.006, h * PLAN.ky);
+    const m = new THREE.Mesh(new THREE.BoxGeometry((b.x2 - b.x1) * PLAN.k, hh, (b.z2 - b.z1) * PLAN.k), mat);
+    m.position.set(x, hh / 2, z); dholo.add(m);
     return m;
   }
-  const dShop = dblock(...NODE.shop, 0.2, 0.14, 0.05, new THREE.MeshBasicMaterial({color: 0x4fd6ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false}));
-  dblock(...NODE.dock, 0.16, 0.08, 0.03);
-  const dCrew = dblock(NODE.dock[0], NODE.dock[1] + 0.1, 0.16, 0.06, 0.03, new THREE.MeshBasicMaterial({color: 0x6fe08a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false}));
-  [[-0.38, 0.13], [-0.31, 0.1], [-0.24, 0.07]].forEach(([x, h], i) => dblock(x, NODE.home[1] + (i % 2) * 0.04, 0.05, 0.05, h));
-  dblock(...NODE.pool, 0.09, 0.06, 0.04);
-  dblock(...NODE.clinic, 0.06, 0.06, 0.035);
+  dblock(S.B.works, holoDim);
+  dblock({x1: X1, x2: X2, z1: Z1, z2: Z2, h: S.B.works.h + 2}, holoBright(0x4fd6ff));
+  dblock(S.B.dock);
+  const dCrew = dblock({x1: S.B.dock.x1 + 6, x2: S.B.dock.x1 + 30, z1: S.B.dock.z1 + 62, z2: S.B.dock.z1 + 78, h: S.B.dock.h + 8}, holoBright(0x6fe08a));
+  for (const k of ['homeW1', 'homeW2', 'homeE']) dblock(S.B[k], holoDim);
+  dblock(S.B.pool); dblock(S.B.clinic);
+  dblock(S.B.hall, holoBright(0xf2b33d));
   {
-    const p = [];
-    for (const [a, b] of [['shop', 'dock'], ['shop', 'home'], ['home', 'pool'], ['pool', 'clinic'], ['pool', 'shop']]) p.push(NODE[a][0], 0.004, NODE[a][1], NODE[b][0], 0.004, NODE[b][1]);
-    p.push(NODE.dock[0] + 0.08, 0.004, NODE.dock[1], 0.66, 0.004, NODE.dock[1]);   // the pier to the fleet
+    const p = [], seg = (x1, z1, x2, z2) => { const a = onPlan(x1, z1), b = onPlan(x2, z2); p.push(a[0], 0.004, a[1], b[0], 0.004, b[1]); };
+    seg(-14, 40, -14, 250); seg(14, 40, 14, 250); seg(S.B.works.x1, 40, -14, 40); seg(14, 40, S.B.works.x2, 40);   // the avenue and the plaza
+    seg(0, 250, 0, 300);                                                                                              // on to the city
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     dholo.add(new THREE.LineSegments(g, M.holoLine));
   }
-  // what the dock did not take, as a column by the shop; modules on the road to the dock
-  const dPile = dblock(NODE.shop[0] + 0.13, NODE.shop[1], 0.03, 0.03, 0.02, new THREE.MeshBasicMaterial({color: 0xf2b33d, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false}));
-  const dCarts = [0, 1, 2].map(() => { const m = dblock(0, 0, 0.018, 0.018, 0.012, new THREE.MeshBasicMaterial({color: 0xffffff})); return m; });
+  // what the dock did not take, as a column by the shop gate; the loaders on the avenue; you
+  const dPile = dblock({x1: 3, x2: 11, z1: 14, z2: 22, h: 4}, holoBright(0xf2b33d));
+  const dCarts = S.dock.carts.map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.014), new THREE.MeshBasicMaterial({color: 0xffffff})); dholo.add(m); return m; });
+  const dYou = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({color: 0xffffff}));
+  dholo.add(dYou);
+  // the names of the nodes over the plan: [block, height of the label over the table, shift east]
+  const NODE = {shop: [{x1: X1, x2: X2, z1: Z1, z2: Z2}, 0.24, -0.05], dock: [S.B.dock, 0.17, 0.05], home: [S.B.homeE, 0.253, 0], pool: [S.B.pool, 0.081, 0], clinic: [S.B.clinic, 0.069, 0], hall: [S.B.hall, 0.345, 0]};
   const dNodeLabels = {};
-  for (const k of Object.keys(NODE)) {
+  for (const [k, [b, y, dx]] of Object.entries(NODE)) {
     const big = k === 'shop' || k === 'dock';   // two lines for the nodes that are simulated, a name for the rest
-    const p = panel(THREE, big ? 0.58 : 0.34, big ? 0.16 : 0.075, big ? 110 : 60, {depthTest: true, order: 3});
-    const off = {shop: -0.16, dock: 0.16, home: -0.06, pool: -0.02, clinic: 0.06}[k];   // the labels stand apart, the nodes stay where they are
-    p.mesh.position.set(TB.x + NODE[k][0] + off, TB.top + (big ? 0.5 : 0.19), TB.z + NODE[k][1]);
-    p.mesh.visible = false; scene.add(p.mesh); dNodeLabels[k] = p;
+    const p = panel(THREE, big ? 0.46 : 0.3, big ? 0.127 : 0.066, big ? 110 : 60, {depthTest: true, order: 3});
+    const [x, z] = onPlan((b.x1 + b.x2) / 2, (b.z1 + b.z2) / 2);
+    p.mesh.position.set(TB.x + x + dx, TB.top + 0.12 + y, TB.z + z);
+    p.mesh.visible = false; kit.add(p.mesh); dNodeLabels[k] = p;
+  }
+  {
+    const [x, z] = onPlan(0, 0), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([x, (S.B.works.h + 2) * PLAN.ky, z, x - 0.05, 0.24 - 0.066, z], 3));
+    dholo.add(new THREE.LineSegments(g, M.holoLine));
   }
   // the ring at this scale: the manager's chair and the people at the benches who can take it
   const DSECTOR = {chair: -Math.PI / 2, cand: -Math.PI * 0.75 - 0.08}, DSPAN = {chair: 0.5, cand: 0.68};
   const DCOLOR = {chair: 0xf2b33d, cand: 0x4fd6ff};
-  const ringDistrict = new THREE.Group(); ringDistrict.visible = false; scene.add(ringDistrict);
+  const ringDistrict = new THREE.Group(); ringDistrict.visible = false; kit.add(ringDistrict);
   const dLabels = {};
   for (const [k, a] of Object.entries(DSECTOR)) {
     const sh = new THREE.Shape(), h = DSPAN[k] / 2;
@@ -277,7 +306,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     m.position.set(TB.x, TB.top + 0.004, TB.z); ringDistrict.add(m);
     const p = panel(THREE, 0.36, 0.08, 90, {depthTest: true, order: 3});
     p.mesh.position.set(TB.x + Math.cos(a) * 0.96, TB.top + 0.24, TB.z + Math.sin(a) * 0.96);
-    p.mesh.visible = false; scene.add(p.mesh); dLabels[k] = p;
+    p.mesh.visible = false; kit.add(p.mesh); dLabels[k] = p;
   }
   const dfigs = new Map();   // candidate id → figurine at the district scale
   for (const c of district.cand) {
@@ -286,19 +315,16 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const mark = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.012, 0.03, 4), new THREE.MeshBasicMaterial({color: 0xf2b33d}));
     mark.position.y = 0.075; mark.rotation.x = Math.PI; mark.visible = false; mark.raycast = () => {};
     m.add(mark); m.userData.mark = mark; m.visible = false;
-    scene.add(m); dfigs.set(c.id, m);
+    kit.add(m); dfigs.set(c.id, m);
   }
   // the lever on the edge of the table, on your side: the scale of the hologram
   const knob = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.09), new THREE.MeshLambertMaterial({color: 0xf2b33d, emissive: 0x5a3c08}));
   knob.position.set(TB.x, TB.top - 0.05, TB.z - TB.r - 0.03);
   knob.userData = {kind: 'knob'};
-  scene.add(knob);
+  kit.add(knob);
 
   // ---------- where you start, and the stack of decisions on a lectern by the table ----------
   const START = {x: -0.2, z: -10.75};
-  const LEC = {x: -1.5, z: -9.75};
-  deco(LEC.x - 0.05, OF.y, LEC.z - 0.05, LEC.x + 0.05, OF.y + 1.05, LEC.z + 0.05, M.steel);
-  solids.push({x1: LEC.x - 0.3, x2: LEC.x + 0.3, y1: OF.y, y2: OF.y + 1.2, z1: LEC.z - 0.3, z2: LEC.z + 0.3});
   const cardPanel = panel(THREE, 0.9, 0.62, 640, {depthTest: true, order: 3});
   const lectern = new THREE.Group();
   lectern.position.set(LEC.x, OF.y + 1.22, LEC.z);
@@ -308,7 +334,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // the cards under the top one: the thicker the stack, the more waits
   const stackMesh = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.58, 1), new THREE.MeshLambertMaterial({color: 0x2f5560, emissive: 0x0a2a33}));
   lectern.add(stackMesh);
-  scene.add(lectern);
+  kit.add(lectern);
 
   // ---------- people on the floor ----------
   const FACE = 64;
@@ -367,9 +393,28 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     return [...via.map(v => v.clone().add(o)), B.stand.clone()];
   }
   const waitSpot = i => new THREE.Vector3(-13.6 + (i % 2) * 0.7, 0, -3 + Math.floor(i / 2) * 0.9);
+  // outside the gate: the platform of the shift tram, which takes the shifts to the housing blocks and back
+  const wayIn = p => [S.stopAt(p.id), GATE_IN.clone().add(lane(p.id))];
+  const wayOut = p => [GATE_IN.clone().add(lane(p.id)), S.stopAt(p.id)];
+  const inShop = v => Math.abs(v.x) < X2 + 0.4 && v.z < Z2 + 0.4 && v.y < HALL_H;
   const people = new Map();   // id → figure on the floor
   // the manager the mayor appointed stands at the table, on its east side
   const MGR = {x: TB.x + 1.75, z: TB.z + 0.2};
+  // The post you do not hold is still held by someone: the mayor stands at his table in the town hall when
+  // you run the shop (the manager you appointed stands at the shop table when you are the mayor). Over a
+  // table that is not yours hangs only a dim outline: its hologram answers to its own post.
+  const mayorFig = figure({id: 900, isNew: false});
+  mayorFig.g.userData = {kind: 'mayor'}; mayorFig.g.traverse(o => { o.userData = mayorFig.g.userData; });
+  mayorFig.g.position.set(MGR.x, OF.y, MGR.z).add(KO); mayorFig.g.rotation.y = Math.atan2(TB.x - MGR.x, TB.z - MGR.z);
+  mayorFig.tint.color.set(0x9a7430); mayorFig.hip.rotation.x = 0.04;
+  mayorFig.arms.forEach(a => { a.rotation.x = -0.1; });
+  drawFace(mayorFig, {fatigue: 0.1, mood: 0.1});
+  const idle = [new THREE.BoxGeometry((X2 - X1) * HS, HALL_H * HS, (Z2 - Z1) * HS), new THREE.BoxGeometry(0.5, 0.1, 0.19)].map((g, i) => {
+    const m = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({color: 0x4fd6ff, transparent: true, opacity: 0.35}));
+    m.position.set(TB.x, TB.top + 0.12 + g.parameters.height / 2, TB.z); if (i) m.position.add(KO);
+    scene.add(m);
+    return m;
+  });
   // what the dock did not take lies in crates inside the gate, east of the walkway
   const crates = [];
   for (let i = 0; i < 40; i++) {
@@ -517,7 +562,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       const open = stack().openCards();
       if (!open.length) {
         text(g, 'СТОПКА РЕШЕНИЙ', 30, 50, 24, INK.dim, {weight: 600});
-        text(g, mayor() ? 'Решений нет. Новые карточки приходят от губернатора и из узлов района.' : 'Решений нет. Новые карточки приходят сверху и из цеха.', 30, 110, 26, INK.text);
+        text(g, mayor() ? 'Решений нет. Новые карточки приходят от губернатора и из узлов поселения.' : 'Решений нет. Новые карточки приходят сверху и из цеха.', 30, 110, 26, INK.text);
       } else {
         drawCard(g, open.at(-1), 30, 14, W - 60, cardZones, cardHover, 'cols', 1.3);
         text(g, open.length > 1 ? `в стопке ещё ${open.length - 1}` : 'последняя в стопке', W - 30, H - 24, 20, INK.dim, {align: 'right'});
@@ -547,6 +592,16 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       text(g, `на смене ${on.length}${wait ? ', ждут станка ' + wait : ''}`, 1300, 250, 32, wait ? INK.attention : INK.dim);
     });
   }
+  // the boards on the nodes of the settlement: the same numbers the mayor sees, on the wall of each node
+  function paintNodes() {
+    const dd = D.days.at(-1), fat = district.avg('fatigue');
+    S.paintBoards({
+      dock: [`ДОК · ВЫВОЗИТ ${D.dock.cap} В СУТКИ`, `вчера вывезено ${dd ? dd.shipped : '—'} · у ворот цеха ${D.dock.stock}`,
+        `вторая бригада: ${D.dock.crew ? 'работает' : D.dock.crewAt != null ? 'выйдет в день ' + dayOf(D.dock.crewAt) : 'нет'}`, D.dock.stock >= 6 ? INK.attention : INK.dim],
+      pool: ['БИРЖА ТРУДА', `свободно ${district.free()} человек`, shop.s.quits ? `из сборочного цеха ушли: ${shop.s.quits}` : 'из сборочного цеха никто не уходил', shop.s.quits ? INK.attention : INK.dim],
+      clinic: ['МЕДПУНКТ', fat > 0.5 ? 'идут из сборочного цеха' : 'жалоб нет', `средняя усталость в цеху ${pct(fat)}`, fat > 0.5 ? INK.attention : INK.dim],
+    });
+  }
   function paintRing() {
     const count = {A: 0, B: 0, C: 0, rest: 0};
     for (const p of shop.s.people) if (p.state === 'staff' || p.state === 'coming') count[place(p)]++;
@@ -564,7 +619,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const lines = {
       shop: ['Цех', `${boss} · вчера ${sd ? sd.good : '—'}`, heat(fat)],
       dock: [`Док · ${D.dock.cap} в сутки`, D.dock.stock ? `у ворот цеха ${D.dock.stock}` : 'у ворот пусто', D.dock.stock >= 6 ? INK.attention : INK.calm],
-      home: ['Жильё'], pool: [`Биржа · ${district.free()}`], clinic: ['Медпункт', '', fat > 0.5 ? INK.attention : INK.text],
+      home: ['Жильё'], pool: [`Биржа · ${district.free()}`], clinic: ['Медпункт', '', fat > 0.5 ? INK.attention : INK.text], hall: ['Мэрия'],
     };
     for (const [k, [a, b, c]] of Object.entries(lines)) dNodeLabels[k].paint((g, W, H) => {
       g.fillStyle = 'rgba(8,18,24,0.72)'; g.fillRect(0, 0, W, H);
@@ -575,7 +630,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     dLabels.cand.paint((g, W, H) => { g.fillStyle = 'rgba(8,18,24,0.72)'; g.fillRect(0, 0, W, H); text(g, 'У станков', W / 2, H * 0.7, 44, '#4fd6ff', {align: 'center', weight: 600}); });
     dCrew.visible = D.dock.crew;
     const ph = Math.max(0.004, Math.min(0.3, D.dock.stock * 0.008));
-    dPile.visible = D.dock.stock > 0; dPile.scale.y = ph / 0.02; dPile.position.y = ph / 2;
+    dPile.visible = D.dock.stock > 0; dPile.scale.y = ph / (4 * PLAN.ky); dPile.position.y = ph / 2;
   }
   function layoutDistrict() {
     const groups = {chair: [], cand: []};
@@ -601,7 +656,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     for (const p of Object.values(sectorLabels)) p.mesh.visible = sh;
     for (const p of [...Object.values(dLabels), ...Object.values(dNodeLabels)]) p.mesh.visible = !sh;
     layoutFigures(); paintRing(); layoutDistrict(); paintDistrictTable();
-    say(sh ? 'Стол: цех, 1:25. Люди и смены.' : 'Стол: район. Узлы и те, кто их ведёт.');
+    say(sh ? 'Стол: цех, 1:25. Люди и смены.' : 'Стол: поселение, 1:300. Узлы и те, кто их ведёт.');
   }
   function layoutFigures() {
     const groups = {A: [], B: [], C: [], rest: []};
@@ -618,7 +673,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
           const mark = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.012, 0.03, 4), new THREE.MeshBasicMaterial({color: 0xf2b33d}));
           mark.position.y = 0.075; mark.rotation.x = Math.PI; mark.visible = false; mark.raycast = () => {};
           m.add(mark); m.userData.mark = mark;
-          scene.add(m); figs.set(p.id, m);
+          kit.add(m); figs.set(p.id, m);
         }
         m.material.color.set(p.state === 'coming' ? 0x5d8794 : p.isNew ? 0xd9822b : 0x8fd3e0).lerp(new THREE.Color(0xff5a4a), p.fatigue * 0.8);
         m.userData.mark.visible = !!(p.planShift || p.planOff);
@@ -631,7 +686,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         m.position.set(TB.x + Math.cos(ang) * rr, TB.top + 0.047, TB.z + Math.sin(ang) * rr);
       });
     }
-    for (const [id, m] of figs) if (!seen.has(id)) { scene.remove(m); figs.delete(id); }
+    for (const [id, m] of figs) if (!seen.has(id)) { kit.remove(m); figs.delete(id); }
   }
   function paintShopView(g, W, H, zones) {
     const s = shop.s;
@@ -702,7 +757,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const me = mayor(), S = shop.s;
     text(g, D.goal.from.toUpperCase() + ' · ЦЕЛЬ', 30, 112, 19, INK.dim, {weight: 600});
     text(g, `${D.goal.target} ${D.goal.what}`, 30, 148, 27, INK.text, {weight: 600});
-    const st = me ? {open: `к ${D.goal.byDay}-му дню · цель открыта`, done: 'цель выполнена', failed: 'цель не выполнена'}[D.goal.state] : 'цель района ведёт мэр';
+    const st = me ? {open: `к ${D.goal.byDay}-му дню · цель открыта`, done: 'цель выполнена', failed: 'цель не выполнена'}[D.goal.state] : 'цель поселения ведёт мэр';
     text(g, st, 30, 180, 21, D.goal.state === 'done' ? INK.ok : D.goal.state === 'failed' ? INK.danger : INK.attention);
     const cx = 30, cy = 410, ch = 190, cw = 430, max = 48;
     g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(cx, cy - ch, cw, ch);
@@ -727,13 +782,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     let yy = 524;
     text(g, `• док вывозит ${D.dock.cap} в сутки${D.dock.crewAt != null ? ', вторая бригада выйдет в день ' + dayOf(D.dock.crewAt) : ''}`, 30, yy, 19, INK.text); yy += 28;
     for (const x of D.inForce.slice(-3)) { text(g, `• ${x.title}, с дня ${x.day}`, 30, yy, 19, INK.calm); yy += 28; }
-    text(g, 'ЖУРНАЛ РАЙОНА', 30, 668, 19, INK.dim, {weight: 600});
+    text(g, 'ЖУРНАЛ ПОСЕЛЕНИЯ', 30, 668, 19, INK.dim, {weight: 600});
     yy = 698;
     for (const l of D.log.slice(-5).reverse()) { yy = wrap(g, `д${dayOf(l.t)} ${clockOf(l.t)} ${l.text}`, 30, yy, 440, 22, 17, INK.text) + 2; if (yy > 850) break; }
     // the mayor's stack
     text(g, 'СТОПКА РЕШЕНИЙ МЭРА', 500, 112, 19, INK.dim, {weight: 600});
     const open = district.openCards().slice().reverse();
-    if (!me) wrap(g, 'Стопку района ведёт мэр. К вам его решения приходят карточками на ваш пюпитр.', 500, 160, 480, 32, 23, INK.text);
+    if (!me) wrap(g, 'Стопку поселения ведёт мэр. К вам его решения приходят карточками на ваш пюпитр.', 500, 160, 480, 32, 23, INK.text);
     else if (!open.length) text(g, 'Решений нет: всё, что пришло, решено.', 500, 160, 23, INK.text);
     else {
       const end = drawCard(g, open[0], 500, 118, 500, zones, proj.hover, 'rows');
@@ -743,7 +798,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       }
     }
     // the nodes of the district and the people who run them
-    text(g, 'УЗЛЫ РАЙОНА', 1030, 112, 19, INK.dim, {weight: 600});
+    text(g, 'УЗЛЫ ПОСЕЛЕНИЯ', 1030, 112, 19, INK.dim, {weight: 600});
     const sd = S.days.at(-1), dd = D.days.at(-1), staff = shop.staff(), coming = S.people.filter(p => p.state === 'coming').length;
     const fat = district.avg('fatigue'), mood = district.avg('mood');
     // a node: its name, one or two lines under it, a rule below; returns where the next one starts
@@ -784,16 +839,16 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12);
       const view = proj.view, mine = view === (mayor() ? 'district' : 'shop');
       text(g, 'СТРАТЕГИЧЕСКИЙ ВИД', 30, 52, 32, INK.calm, {weight: 700});
-      [['shop', 'ЦЕХ'], ['district', 'РАЙОН']].forEach(([k, t], i) => {
-        const bx = 430 + i * 122, by = 24, bw = 112, bh = 38, cur = view === k, hot = proj.hover && proj.hover.tab === k;
+      [['shop', 'ЦЕХ'], ['district', 'ПОСЕЛЕНИЕ']].forEach(([k, t], i) => {
+        const bx = 430 + i * 122, by = 24, bw = i ? 160 : 112, bh = 38, cur = view === k, hot = proj.hover && proj.hover.tab === k;
         g.fillStyle = cur ? 'rgba(79,214,255,0.28)' : hot ? 'rgba(242,179,61,0.3)' : 'rgba(143,211,224,0.08)'; g.fillRect(bx, by, bw, bh);
         g.strokeStyle = hot ? INK.attention : INK.line; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
         text(g, t, bx + bw / 2, by + 27, 21, cur ? INK.text : INK.calm, {align: 'center', weight: 600});
         proj.zones.push({x: bx, y: by, w: bw, h: bh, tab: k, label: 'вид: ' + t.toLowerCase()});
       });
-      text(g, mine ? 'ваша должность' : 'не ваша: только смотреть', 690, 52, 20, mine ? INK.dim : INK.attention);
+      text(g, mine ? 'ваша должность' : 'чужая: только смотреть', 728, 52, 20, mine ? INK.dim : INK.attention);
       const cash = view === 'district' ? D.budget : shop.s.fund;
-      text(g, `День ${shop.day()} · ${shop.clock()} · ×${speed} · ${view === 'district' ? 'бюджет района' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
+      text(g, `День ${shop.day()} · ${shop.clock()} · ×${speed} · ${view === 'district' ? 'бюджет поселения' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
       g.fillStyle = INK.line; g.fillRect(24, 72, W - 48, 2);
       const zones = mine ? proj.zones : [];
       if (view === 'district') paintDistrictView(g, W, H, zones); else paintShopView(g, W, H, zones);
@@ -838,9 +893,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     ray.setFromCamera(center, camera);
     const o = ray.ray.origin, d = ray.ray.direction;
     if (Math.abs(d.y) < 1e-4) return null;
-    const t = (tableY - o.y) / d.y;
+    const t = (tableY + kit.position.y - o.y) / d.y;
     if (t < 0 || t > REACH + 0.6) return null;
-    return o.clone().addScaledVector(d, t);
+    return o.clone().addScaledVector(d, t).sub(kit.position);
   }
   function sectorAt(x, z, sectors = SECTOR, span = SPAN) {
     const dx = x - TB.x, dz = z - TB.z, r = Math.hypot(dx, dz);
@@ -873,7 +928,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       return;
     }
     ray.setFromCamera(center, camera);
-    const targets = [cardPanel.mesh, knob, ...(scale === 'shop' ? figs : dfigs).values(), ...crates.filter(m => m.visible), ...[...people.values()].map(f => f.g), ...blockers];
+    const targets = [cardPanel.mesh, knob, ...(scale === 'shop' ? figs : dfigs).values(), ...crates.filter(m => m.visible), ...[...people.values()].map(f => f.g), ...S.pick.filter(m => m.visible), ...(mayorFig.g.visible ? [mayorFig.g] : []), ...blockers];
     const hit = ray.intersectObjects(targets, true)[0];
     const near = hit && hit.distance <= REACH;
     if (hit && hit.object === cardPanel.mesh && hit.uv) {
@@ -883,9 +938,22 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       else paintLabel(near ? 'Стопка решений' : 'Стопка решений — подойдите ближе');
     } else if (hit && hit.object === knob) {
       gazeHit = near ? {kind: 'knob'} : null;
-      paintLabel(`Рычаг масштаба стола${near ? ': E — ' + (scale === 'shop' ? 'район' : 'цех, 1:25') : ' — подойдите ближе'}`);
+      paintLabel(`Рычаг масштаба стола${near ? ': E — ' + (scale === 'shop' ? 'поселение' : 'цех, 1:25') : ' — подойдите ближе'}`);
     } else if (hit && hit.object.userData && hit.object.userData.kind === 'pile') {
       paintLabel(`У ворот лежит ${D.dock.stock}: док вывозит ${D.dock.cap} в сутки`);
+    } else if (hit && hit.object.userData && hit.object.userData.kind === 'lift') {
+      gazeHit = near ? {kind: 'lift', id: hit.object.userData.id} : null;
+      paintLabel(S.liftLabel(hit.object.userData.id, near));
+    } else if (hit && hit.object.userData && hit.object.userData.kind === 'mayor') {
+      paintLabel('Мэр поселения · цель цеху прислал он, ему её прислал губернатор');
+    } else if (hit && hit.object.userData && hit.object.userData.kind === 'docker') {
+      paintLabel(`Докер · ${hit.object.userData.crew ? 'вторая' : 'первая'} бригада дока`);
+    } else if (hit && hit.object.userData && hit.object.userData.kind === 'tram') {
+      paintLabel('Вахтовый трамвай: возит смены между заводом и жилыми блоками');
+    } else if (hit && hit.object.userData && hit.object.userData.kind === 'cart') {
+      paintLabel('Погрузчик: возит модули от ворот цеха в док');
+    } else if (hit && hit.object.userData && hit.object.userData.kind === 'dockpile') {
+      paintLabel(`У трапа с утра ${S.dock.arrived}: док грузит транспорт флота`);
     } else if (hit && hit.object.userData && hit.object.userData.id) {
       const u = hit.object.userData, p = shop.s.people.find(q => q.id === u.id);
       if (u.kind === 'fig') {
@@ -895,7 +963,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       } else if (u.kind === 'dfig') {
         const seat = district.seat(p.id), can = near && mayor() && seat === 'bench';
         gazeHit = can ? {kind: 'dfig', id: p.id, m: hit.object} : null;
-        paintLabel(`${p.name} · ${seatName[seat]}${!mayor() ? ' · назначает мэр района' : can ? ' · E — взять фигурку' : ''}`);
+        paintLabel(`${p.name} · ${seatName[seat]}${!mayor() ? ' · назначает мэр' : can ? ' · E — взять фигурку' : ''}`);
       } else paintLabel(`${p.name} · ${where(p)} · усталость ${pct(p.fatigue)} · недовольство ${pct(p.mood)} · ${starText(p)}`);
     } else paintLabel('');
     if ((hover && hover.label) !== (cardHover && cardHover.label)) { cardHover = hover; dirty.card = true; }
@@ -929,6 +997,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (!gazeHit) return;
     if (gazeHit.kind === 'option') decide(gazeHit.z.card, gazeHit.z.key, gazeHit.z.label);
     else if (gazeHit.kind === 'knob') setScale(scale === 'shop' ? 'district' : 'shop');
+    else if (gazeHit.kind === 'lift') { const t = S.useLift(gazeHit.id); if (t) say(t); }
     else if (gazeHit.kind === 'fig' || gazeHit.kind === 'dfig') held = {id: gazeHit.id, m: gazeHit.m, kind: gazeHit.kind};
   }
 
@@ -958,7 +1027,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       let f = people.get(p.id);
       const want = p.state === 'manager' ? 'office' : p.state === 'staff' && p.duty ? (p.bench >= 0 ? 'bench' : 'wait') : 'none';
       if (!f && want === 'none') continue;
-      if (!f) { f = figure(p); people.set(p.id, f); f.g.position.copy(GATE_IN).add(lane(p.id)).setZ(GATE_IN.z + (p.id % 4) * 0.8); }
+      let came = null;
+      if (!f) { f = figure(p); people.set(p.id, f); came = wayIn(p); f.g.position.copy(came[0]); }
       if (p.isNew && !f.isNew) { f.isNew = true; f.base.set(0xd9822b); }
       const target = want === 'office' ? 'o' : want === 'bench' ? 'b' + p.bench : want === 'wait' ? 'w' : 'out';
       if (target !== f.target) {
@@ -967,11 +1037,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         if (f.state === 'office') { f.state = 'none'; f.g.position.copy(GATE_IN); }   // back from the office: in through the gate
         if (want === 'office') { f.path = []; f.g.position.set(MGR.x, 0, MGR.z); f.g.rotation.y = Math.atan2(TB.x - MGR.x, TB.z - MGR.z); f.state = want; }
         else
-        if (want === 'bench') f.path = f.state === 'none' ? pathTo(p.bench, p.id) : [new THREE.Vector3(f.g.position.x, 0, 4).add(o), ...pathTo(p.bench, p.id).slice(2)];
-        else if (want === 'wait') f.path = [GATE.clone().add(o), new THREE.Vector3(-13.6, 0, 4).add(o), waitSpot(waitN)];
-        else f.path = [new THREE.Vector3(f.g.position.x, 0, 4).add(o), new THREE.Vector3(0, 0, 4).add(o), GATE.clone().add(o), GATE_IN.clone().add(o)];
+        if (want === 'bench') f.path = f.state === 'none' ? [...(came || []), ...pathTo(p.bench, p.id)] : [new THREE.Vector3(f.g.position.x, 0, 4).add(o), ...pathTo(p.bench, p.id).slice(2)];
+        else if (want === 'wait') f.path = [...(f.state === 'none' && came || []), GATE.clone().add(o), new THREE.Vector3(-13.6, 0, 4).add(o), waitSpot(waitN)];
+        else f.path = inShop(f.g.position) ? [new THREE.Vector3(f.g.position.x, 0, 4).add(o), new THREE.Vector3(0, 0, 4).add(o), GATE.clone().add(o), ...wayOut(p)] : wayOut(p).slice(-1);
         if ((firstFloor || speed >= 5) && want !== 'none' && want !== 'office') { f.g.position.copy(f.path.at(-1)); f.path = []; }
-        if (speed >= 5 && want === 'none') f.path = [GATE_IN.clone()], f.g.position.copy(GATE_IN);
+        if (speed >= 5 && want === 'none') f.path = [f.g.position.clone()];
         f.state = want;
       }
       if (want === 'wait') waitN++;
@@ -982,7 +1052,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         const v = 1.35 * (0.88 + (p.id * 37 % 25) / 100) * (1 - 0.4 * p.fatigue) * pace * dt;
         if (d <= v) { pos.x = goal.x; pos.z = goal.z; f.path.shift(); }
         else { pos.x += dx / d * v; pos.z += dz / d * v; f.g.rotation.y = Math.atan2(dx, dz); moving = true; }
-        if (!f.path.length && want === 'none') { scene.remove(f.g); people.delete(p.id); continue; }
+      }
+      // at the platform: gets on if the tram stands there, waits for it if it is away
+      if (!f.path.length && want === 'none') {
+        if (S.TRAM.here || speed >= 5) { scene.remove(f.g); people.delete(p.id); continue; }
+        f.g.rotation.y = -Math.PI / 2;
       }
       const work = want === 'bench' && !moving && !f.path.length;
       if (work) {
@@ -1006,11 +1080,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       let dot = holoDots.get(p.id);
       if (!dot) { dot = new THREE.Mesh(holoFig, new THREE.MeshBasicMaterial({color: 0x8fd3e0})); holo.add(dot); holoDots.set(p.id, dot); }
       dot.position.set(f.g.position.x * HS, 0.036 + f.g.position.y * HS, f.g.position.z * HS);
+      dot.visible = inShop(f.g.position);
       dot.material.color.set(p.isNew ? 0xd9822b : 0x8fd3e0).lerp(new THREE.Color(0xff5a4a), fat);
     }
     firstFloor = false;
     for (const [id, dot] of holoDots) if (!people.has(id)) { holo.remove(dot); holoDots.delete(id); }
     youDot.position.set(P.pos.x * HS, 0.05 + P.pos.y * HS, P.pos.z * HS);
+    youDot.visible = inShop(P.pos);
     const on = shop.staff().some(p => p.duty);
     for (const l of hallLights) l.intensity += ((on ? 14 : 1.5) - l.intensity) * Math.min(1, dt * 2);
   }
@@ -1039,20 +1115,23 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   let last = null, tCard = -1e9, tBoard = -1e9, tProj = -1e9, tRing = -1e9;
   function frame(now) {
     tNow = now;
-    const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = last === null ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   // a clock that steps back moves nothing
     district.advance(dt * speed / HOUR_S);
     for (const e of shop.drain()) handle(e);
     for (const e of district.drain()) handleDistrict(e);
+    S.tick({dt, now, t: shop.s.t, hour: shop.s.t % 24, pace: Math.min(speed, 4), P, crew: D.dock.crew,
+      bounds: Object.values(REGIMES[shop.s.regime]).map(w => w[0] % 24),
+      rate: Math.min(D.dock.cap, Math.max(1, (shop.s.days.at(-1) ? shop.s.days.at(-1).good : 24) + D.dock.stock))});
     moveBody(dt);
     updatePeople(dt);
     for (const p of [...Object.values(sectorLabels), ...Object.values(dLabels), ...Object.values(dNodeLabels)]) p.mesh.quaternion.copy(camera.quaternion);
-    if (scale === 'district') dCarts.forEach((m, i) => {   // modules on the road from the shop to the dock
-      const k = (now / 2600 + i / 3) % 1;
-      m.position.set(NODE.shop[0] + 0.1 + (NODE.dock[0] - 0.08 - NODE.shop[0] - 0.1) * k, 0.012, NODE.shop[1] + (NODE.dock[1] - NODE.shop[1]) * k);
-    });
+    if (scale === 'district') {   // the loaders and you, where they are in the settlement
+      dCarts.forEach((m, i) => { const c = S.dock.carts[i].g.position, [x, z] = onPlan(c.x, c.z); m.position.set(x, 0.01, z); m.visible = S.dock.carts[i].dir !== 0; });
+      const [x, z] = onPlan(P.pos.x, P.pos.z); dYou.position.set(x, 0.012 + P.pos.y * PLAN.ky, z);
+    }
     gaze();
     if (dirty.card || now - tCard > 1000) { paintCard(); dirty.card = false; tCard = now; }
-    if (now - tBoard > 500) { paintBoard(); paintVisor(); tBoard = now; }
+    if (now - tBoard > 500) { paintBoard(); paintVisor(); paintNodes(); tBoard = now; }
     if (now - tRing > 700) { layoutFigures(); paintRing(); layoutDistrict(); if (scale === 'district') paintDistrictTable(); tRing = now; }
     proj.k += ((proj.on ? 1 : 0) - proj.k) * (dt ? Math.min(1, dt * 10) : 1);
     veil.material.opacity = 0.6 * proj.k;
@@ -1063,9 +1142,18 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
 
   // Bench only: which chair you hold. Who gets it in the game (a grade or a post) is not decided.
+  // The mayor starts in his office in the town hall, the lift waits at his floor; the shop manager, in the office over the shop.
+  function seat() {
+    kit.position.copy(mayor() ? KO : new THREE.Vector3());
+    mayorFig.g.visible = !mayor(); idle[0].visible = mayor(); idle[1].visible = !mayor();
+    if (!mayor()) return;
+    P.pos.set(START.x, OF.y, START.z).add(KO);
+    S.setLift(S.L.top);
+    setScale('district');
+  }
   function setPost(post) {
     if (!district.setPost(post)) return false;
-    setScale('district');
+    seat(); moveBody(0);
     dirty.card = dirty.proj = true;
     return true;
   }
@@ -1073,9 +1161,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   resize();
   moveBody(0);
   ui.cross(true);
-  layoutFigures(); paintRing(); layoutDistrict(); paintCard(); paintBoard(); paintVisor();
-  if (mayor()) setScale('district');
-  const api = {shop, district, P, camera, proj, figs, dfigs, people, crates, knob, BENCH, TB, LEC, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+  layoutFigures(); paintRing(); layoutDistrict(); paintCard(); paintBoard(); paintVisor(); paintNodes();
+  seat(); moveBody(0);
+  const api = {shop, district, S, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, BENCH, TB, LEC, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     key, look, use, openProjection, closeProjection, say, setPost, setScale, frame,
     get scale() { return scale; },
     get speed() { return speed; }, set speed(x) { speed = x; },

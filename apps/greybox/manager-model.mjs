@@ -57,7 +57,7 @@ export function createShop(seed = 7) {
   const s = {
     t: 6, regime: '3x8', fund: 9000, seed,
     people: [], cards: [], inForce: [], log: [], days: [], today: {made: 0, scrap: 0, overtimeH: 0},
-    goal: {from: 'Мэр района', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open'},
+    goal: {from: 'Мэр поселения', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open'},
     events: [], shown: {}, quits: 0,
   };
   VETERANS.forEach((name, i) => {
@@ -108,7 +108,7 @@ export function createShop(seed = 7) {
       p.isNew = true; p.known = false; p.workedH = 0; p.fatigue = 0; p.mood = 0.05;
       s.fund -= HIRE_FEE;
     }
-    if (take.length < n) say(`На бирже труда района нашлось только ${take.length} из ${n}.`);
+    if (take.length < n) say(`На бирже труда нашлось только ${take.length} из ${n}.`);
     say(`Найм: ищем ${take.length} человек, первые придут через сутки-трое.`);
   }
 

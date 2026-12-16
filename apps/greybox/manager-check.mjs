@@ -118,7 +118,7 @@ function week(style, gov, o = {}) {
   check(D.d.chair === who.id && D.shop.staff().length === n0 - 1 && D.shop.s.people.find(p => p.id === who.id).state === 'manager', 'mayor: an hour later he holds the chair, and the shop has one pair of hands less');
   check(D.shop.s.people.filter(p => p.state === 'coming').length === 1 && D.shop.total() === total, 'mayor: the shop looks for one person for the empty bench; people are conserved');
   D.decide('gov', 'push');
-  check(D.shop.openCards().some(c => c.id === 'goal' && c.from === 'Мэр района'), 'mayor: the goal goes down to the shop as a card from the mayor');
+  check(D.shop.openCards().some(c => c.id === 'goal' && c.from === 'Мэр поселения'), 'mayor: the goal goes down to the shop as a card from the mayor');
   D.advance(1.5);
   const g = D.shop.s.cards.find(c => c.id === 'goal');
   check(g.state === 'done' && g.chosen === 'both', 'mayor: how to meet it, the manager decides himself', g.chosen);
@@ -207,6 +207,8 @@ function walk(...points) {
 const at = (x, z, d = 0.3) => Math.hypot(A.P.pos.x - x, A.P.pos.z - z) < d;
 tick(3);
 
+// 5a. Two posts, two places: you start at the shop table; the mayor stands at his own, 150 m over the settlement.
+check(A.kit.position.lengthSq() === 0 && A.mayorFig.g.visible && A.mayorFig.g.position.y === A.S.OFF.y, 'posts: the shop manager sits over the shop; the mayor stands at his table in the town hall', `mayor at y ${A.mayorFig.g.position.y}`);
 // 6. The camera is the eyes of the body, and the start is in the office at the table.
 check(Math.abs(A.camera.position.y - (A.P.pos.y + 1.65)) < 1e-9 && A.P.pos.y === A.OF.y, 'body: the camera is in the eyes, the body stands on the office floor (BODY-1)');
 check(stats.draws > 100 && stats.frames >= 3, 'page: the scene draws without errors', `${stats.draws} draws`);
@@ -290,6 +292,11 @@ page = open('?speed=1&post=mayor');
 A = page.api;
 tick(3);
 const DD = A.district, dd = DD.d;
+const wpos = o => o.getWorldPosition(new REAL.Vector3());
+// 11a. Two posts, two places: the mayor starts in the town hall, 150 m over the settlement; the live table came with him.
+check(!A.mayorFig.g.visible, 'mayor page: the figure of the mayor is not drawn: the mayor is you');
+check(A.P.pos.y === A.S.OFF.y && A.kit.position.equals(A.KO) && Math.hypot(A.P.pos.x - A.S.OFF.x, A.P.pos.z - A.S.OFF.z) < 3, 'mayor page: the mayor starts at his table in the town hall, 150 m up', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.y}, ${A.P.pos.z.toFixed(1)})`);
+check(A.S.CITY.z >= 12000 && A.S.stats().tiers > 300 && A.camera.far > A.S.CITY.z + 15000, 'mayor page: the megacity stands on the horizon, more than ten kilometres away', `${A.S.CITY.z / 1000} km, ${A.S.stats().tiers} blocks`);
 const aimPanel = (z) => {
   const p = A.cardPanel, {width, height} = p.mesh.geometry.parameters;
   p.mesh.updateWorldMatrix(true, false);
@@ -300,10 +307,10 @@ check(A.scale === 'district' && dd.post === 'mayor', 'mayor page: the table show
 check(A.cardZones().length === 3 && A.cardZones().every(z => /^p\d+$/.test(z.key)), 'mayor page: the top card asks who takes your chair in the shop', A.cardZones().map(z => z.label).join(', '));
 // 13. The appointment by hand: a candidate's figurine onto «Кресло цеха».
 const ahm = DD.cand.find(c => c.style === 'smart');
-aimAt(A.dfigs.get(ahm.id).position);
+aimAt(wpos(A.dfigs.get(ahm.id)));
 check(A.gazeHit && A.gazeHit.kind === 'dfig', 'mayor page: the eyes find the figurine of a person from the benches', A.label || '');
 press('KeyE');
-aimAt(new REAL.Vector3(A.TB.x, A.TB.top + 0.047, A.TB.z - 0.96));
+aimAt(new REAL.Vector3(A.TB.x, A.TB.top + 0.047, A.TB.z - 0.96).add(A.kit.position));
 check(/назначить начальником цеха/.test(A.label || ''), 'mayor page: over the chair the visor says what the hand will do', A.label || '');
 press('KeyE');
 check(!A.held && dd.next && dd.next.id === ahm.id && dd.chair === null, 'mayor page: put on the chair, the order is given; he takes over in an hour (BODY-2, planning)');
@@ -319,14 +326,14 @@ check(dd.dock.crewAt != null && A.shop.s.goal.state === 'open' && A.shop.openCar
 DD.advance(1.5); tick(3);
 check(A.shop.s.cards.find(c => c.id === 'goal').state === 'done' && A.shop.s.regime === '2x12', 'mayor page: the shop\'s card was decided by its manager, not by you');
 // 15. The lever turns the table to the shop; there the mayor only looks.
-aimAt(A.knob.position);
+aimAt(wpos(A.knob));
 check(A.gazeHit && A.gazeHit.kind === 'knob', 'mayor page: the eyes find the lever of the scale on the edge of the table', A.label || '');
 press('KeyE');
 check(A.scale === 'shop', 'mayor page: E turns the hologram to the shop');
-const anyFig = A.shop.staff().filter(p => p.shift === 'A').sort((a, b) => A.figs.get(a.id).position.distanceTo(eye()) - A.figs.get(b.id).position.distanceTo(eye()))[0];
-aimAt(A.figs.get(anyFig.id).position);
+const anyFig = A.shop.staff().filter(p => p.shift === 'A').sort((a, b) => wpos(A.figs.get(a.id)).distanceTo(eye()) - wpos(A.figs.get(b.id)).distanceTo(eye()))[0];
+aimAt(wpos(A.figs.get(anyFig.id)));
 check(!A.gazeHit && /смены ставит начальник цеха/.test(A.label || ''), 'mayor page: the shifts are the manager\'s: the mayor sees the figurine and cannot take it', A.label || '');
-aimAt(A.knob.position); press('KeyE');
+aimAt(wpos(A.knob)); press('KeyE');
 check(A.scale === 'district', 'mayor page: the lever turns it back to the district');
 // 16. The visor: the district view is yours, the shop view is for looking.
 press('KeyV');
@@ -336,9 +343,44 @@ A.proj.cx = (tabShop.x + tabShop.w / 2) / 1600; A.proj.cy = (tabShop.y + tabShop
 press('KeyE'); tick(12);
 check(A.proj.view === 'shop' && !A.zones().some(z => z.person || z.card), 'mayor page: the shop view opens, with nothing to choose in it');
 press('KeyV');
+// 16a. Down to the street on the lift: the cabin carries the body, metre by metre.
+walk([-24, 103.8], [-20.2, 103.8]);
+aimAt(wpos(A.S.pick[0]));
+check(A.gazeHit && A.gazeHit.kind === 'lift', 'lift: in the cabin the eyes find its panel', A.label || '');
+press('KeyE');
+let rideFrames = 0, longest = 0, prevY = A.P.pos.y;
+while (A.S.L.y > 0 && rideFrames++ < 60 * 90) { tick(); longest = Math.max(longest, Math.abs(A.P.pos.y - prevY)); prevY = A.P.pos.y; }
+check(A.P.pos.y === 0 && longest < 0.2 && rideFrames > 60 * 10 && Math.abs(A.camera.position.y - 1.65) < 1e-9, 'lift: the body rides 150 m down in the cabin, with no jump (no teleport, BODY-1)', `${(rideFrames / 60).toFixed(0)} s, the longest step ${longest.toFixed(2)} m`);
+// 16b. On foot down the avenue and in through the shop gate: the turnstile is a passage now.
+walk([-16, 103.8], [-8, 60], [0, 30], [0, 13], [0, 9]);
+check(at(0, 9, 0.4) && A.P.pos.y === 0, 'gate: the body walks from the town hall down the avenue and in through the shop gate', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.z.toFixed(1)})`);
+walk([0, 16]);
+check(A.P.pos.z > 15, 'gate: and out again, to the settlement');
+// 16c. The shift goes home by the shift tram: out of the gate, onto the platform, and the tram takes them to the housing blocks.
+check(A.S.dock.crews[0][0].g.visible && !A.S.dock.crews[1][0].g.visible, 'dock: one crew stands at the transport until the second is hired and has come');
+const nextChange = () => { const h = A.shop.s.t % 24; return [6, 14, 18, 22, 30].map(b => b - h).filter(d => d > 0.2).sort((a, b) => a - b)[0]; };
+DD.advance(nextChange() - 0.05); tick(30);
+check(A.S.TRAM.here, 'tram: it stands at the works when the shift changes');
+const onDutyBefore = new Set([...A.people.keys()]);
+let boarded = 0, sawOutside = 0, farthest = 0, back = false;
+for (let i = 0; i < 60 * 50; i++) {
+  tick();
+  const outside = [...A.people.values()].filter(f => f.state === 'none' && f.g.position.z > 13).length;
+  sawOutside = Math.max(sawOutside, outside);
+  farthest = Math.max(farthest, A.S.TRAM.z);
+  if (farthest > 180 && A.S.TRAM.here) { back = true; break; }
+}
+boarded = [...onDutyBefore].filter(id => !A.people.has(id)).length;
+check(sawOutside >= 2 && boarded >= 3, 'people: after the shift they walk out of the gate and get on the tram at the platform', `${sawOutside} on the platform at once, ${boarded} went home`);
+check(farthest > 180 && back, 'tram: it runs to the housing blocks and is back at the works before the next shift', `as far as z ${farthest.toFixed(0)} m`);
+// 16d. The sky keeps the clock of the bench.
+const dayAt = h => { A.S.setDay(h); return A.S.sky.day; };
+check(dayAt(12.5) === 1 && dayAt(2) === 0 && dayAt(19) > 0.2 && dayAt(19) < 0.7, 'sky: noon is light, two at night is dark, seven in the evening is dusk');
 // 17. The mayor's own result on the floor: what the dock did not take lies by the gate.
 DD.advance(6 + 48 + 0.5 - A.shop.s.t); tick(60);
 const lying = A.crates.filter(m => m.visible).length;
 check(dd.dock.stock > 0 && lying === Math.min(40, dd.dock.stock), 'mayor page: on day 3 crates lie by the gate, as many as the dock left', `${lying} crates; days ${dd.days.map(x => x.made + '/' + x.shipped).join(' ')}`);
+DD.advance(3); tick(5);
+check(dd.dock.crew && A.S.dock.crews[1][0].g.visible, 'dock: the second crew the mayor hired stands at the transport from day 3');
 console.log(`\nscene: ${stats.frames} frames, ${stats.draws} draws in the last; ${JSON.stringify(A.stats())}`);
 process.exit(failed ? 1 : 0);

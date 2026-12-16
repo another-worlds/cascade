@@ -1,0 +1,640 @@
+// The settlement outside the shop gate, for the manager bench (Misha's slice, a proposal). The shop is
+// one hall of a works; an avenue runs south from its gate to the megacity of «Первый день», 16 km away
+// on the horizon, where the governor sits. Along the avenue stand the nodes the mayor runs, at real
+// scale and huge, in the format of Hangar T-3: the labour exchange, the clinic, the town hall (a tower
+// with the mayor's office at 150 m and a glass lift), the dock (a hall with a fleet transport inside)
+// and the housing blocks the shifts walk home to.
+//
+// `manager-scene.mjs` builds the shop and calls this for everything outside it. Frame: metres, y up,
+// +z south; the shop gate is at (0, 0, 12).
+//
+// Greybox simplifications, marked: the nodes are numbers of the stand-in model, drawn as buildings;
+// only the dock and the mayor's office have an inside; the megacity is a silhouette of the landmarks of
+// «Первый день» without depth; the sun keeps to the south so the city is lit from behind all day; the
+// loaders make as many trips a day as the dock shipped yesterday, they are a picture, not the model.
+
+export function buildSettlement({THREE, scene, solids, floors, blockers, panel, text, INK, camera, makeCanvas}) {
+  const V3 = THREE.Vector3;
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const lam = c => { const m = new THREE.MeshLambertMaterial({color: c}); m.userData.base = new THREE.Color(c); return m; };
+  // The sun on the outside surfaces only: a term in their shader, so the halls keep their lamp light.
+  const sunU = {uSunDir: {value: new V3(0, 1, 0)}, uSunK: {value: 0}, uSkyK: {value: 1}};
+  const sunlit = m => {
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, sunU);
+      sh.fragmentShader = 'uniform vec3 uSunDir;\nuniform float uSunK;\nuniform float uSkyK;\n' + sh.fragmentShader
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tdiffuseColor.rgb *= uSkyK + uSunK * max(dot(normal, uSunDir), 0.0);')
+        // At the far edge of flat ground a sample can lie past the vanishing line of its plane; the depth
+        // carried there is nonsense and the pixel shows through walls as a line at the horizon. Drop it.
+        .replace('#include <logdepthbuf_fragment>', '#if defined( USE_LOGARITHMIC_DEPTH_BUFFER )\n\tif ( vFragDepth < 1.0 ) discard;\n#endif\n#include <logdepthbuf_fragment>');
+    };
+    return m;
+  };
+  const glow = c => { const m = new THREE.MeshBasicMaterial({color: c, fog: false}); m.userData.base = new THREE.Color(c); return m; };
+  // outside surfaces: the day dims and tints them (`setDay`); inside ones keep their lamp light
+  const OUT = {
+    ground: lam(0x7d7568), road: lam(0x464b52), plaza: lam(0x6f747a), wall: lam(0x7f8b97), wallDark: lam(0x525d68),
+    tower: lam(0x8f9ba8), home: lam(0x9a9fa6), steel: lam(0x56616c), block: lam(0xa4a9ae), fence: lam(0x666b72),
+    tram: lam(0xc9ced2), accent: lam(0xe0783a),
+  };
+  Object.values(OUT).forEach(sunlit);
+  const IN = {
+    floor: lam(0x8d9296), wall: lam(0x6f7a86), hull: lam(0xc4cacf), hullDark: lam(0x858e97), accent: lam(0xe0783a), steel: lam(0x56616c),
+    truss: lam(0x4a545e), office: lam(0x2b333c), table: lam(0x232a31), crate: lam(0xb8c7d3), vest: lam(0xc9d23a), legs: lam(0x2a2f36), skin: lam(0xc9a487),
+  };
+  const line = new THREE.MeshLambertMaterial({color: 0xd8b23a, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4});
+  line.userData.base = new THREE.Color(0xd8b23a); sunlit(line);
+  const NIGHT = {lamp: glow(0xffe2b8), win: glow(0xffffff), cool: glow(0xbfe3f2), red: glow(0xff4030)};   // lit by night, dark by day
+  const lampIn = new THREE.MeshBasicMaterial({color: 0xfff3dc});
+  const glass = new THREE.MeshBasicMaterial({color: 0x8fd3e0, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide});
+
+  function ob(x1, y1, z1, x2, y2, z2, mat, o = {}) {
+    const m = new THREE.Mesh(unit, mat);
+    m.scale.set(x2 - x1, y2 - y1, z2 - z1);
+    m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+    scene.add(m);
+    if (o.solid !== false) solids.push({x1, x2, y1, y2, z1, z2});
+    if (o.block !== false) blockers.push(m);
+    return m;
+  }
+  const deco = (x1, y1, z1, x2, y2, z2, mat) => ob(x1, y1, z1, x2, y2, z2, mat, {solid: false, block: false});
+  const wall = (x1, y1, z1, x2, y2, z2) => solids.push({x1, x2, y1, y2, z1, z2});   // a wall you do not see
+  function many(list, mat, colors) {
+    const im = new THREE.InstancedMesh(unit, mat, list.length);
+    const t = new THREE.Object3D();
+    list.forEach(([x1, y1, z1, x2, y2, z2], i) => {
+      t.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+      t.scale.set(x2 - x1, y2 - y1, z2 - z1);
+      t.updateMatrix();
+      im.setMatrixAt(i, t.matrix);
+      if (colors) im.setColorAt(i, colors[i]);
+    });
+    im.frustumCulled = false;
+    scene.add(im);
+    return im;
+  }
+  // text on a wall: `face` is the side the reader stands on
+  const FACE = {s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2};
+  function plate(w, h, px, x, y, z, face) {
+    const p = panel(THREE, w, h, px, {depthTest: true, order: 2});
+    p.mesh.position.set(x, y, z); p.mesh.rotation.y = FACE[face];
+    scene.add(p.mesh);
+    return p;
+  }
+  function sign(t, w, h, x, y, z, face, color = INK.text) {
+    const p = plate(w, h, 128, x, y, z, face);
+    p.paint((g, W, H) => { g.fillStyle = 'rgba(11,17,23,0.92)'; g.fillRect(0, 0, W, H); text(g, t, W / 2, H * 0.68, Math.min(H * 0.6, (W - 30) / (t.length * 0.58)), color, {align: 'center', weight: 600}); });
+    return p;
+  }
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+  // ---------- the plan ----------
+  const B = {
+    works: {x1: -96, x2: 66, z1: -44, z2: 12.3, h: 30},
+    pool: {x1: -72, x2: -22, z1: 46, z2: 72, h: 18},
+    hall: {x1: -58, x2: -22, z1: 86, z2: 122, h: 150},
+    homeW1: {x1: -92, x2: -22, z1: 140, z2: 176, h: 120},
+    homeW2: {x1: -92, x2: -22, z1: 194, z2: 230, h: 96},
+    clinic: {x1: 22, x2: 54, z1: 46, z2: 66, h: 12},
+    dock: {x1: 22, x2: 172, z1: 80, z2: 190, h: 48},
+    homeE: {x1: 22, x2: 92, z1: 206, z2: 242, h: 104},
+  };
+  const EDGE = {x1: -100, x2: 180, z2: 250};
+  const CITY = {z: 16000};
+
+  // ---------- the ground, the plaza, the avenue ----------
+  // The ground is a sheet cut into cells: one face tens of kilometres wide cannot keep a road 4 cm above
+  // it apart in depth. Near the settlement the cells are 250 m; round them a second sheet, 30 cm lower,
+  // in cells of 2 km, out to 12 km, where the haze has taken the ground anyway.
+  function sheet(x1, z1, x2, z2, y, mat, nx, nz) {
+    const g = new THREE.PlaneGeometry(x2 - x1, z2 - z1, nx, nz); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, mat); m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); m.frustumCulled = false; scene.add(m);
+    return m;
+  }
+  sheet(-1000, -750, 1000, 2000, -0.06, OUT.ground, 8, 11);
+  sheet(-12000, -12000, 12000, 14000, -0.36, OUT.ground, 12, 13);
+  sheet(-14, 40, 14, 2000, -0.02, OUT.road, 1, 8);
+  sheet(-14, 2000, 14, CITY.z - 5400, 0, OUT.road, 1, 9);
+  deco(B.works.x1, -0.06, 12.3, B.works.x2, -0.02, 40, OUT.plaza);
+  let pools = null;
+  {
+    const dash = [], post = [], head = [];
+    for (let z = 44; z < 1500; z += 10) dash.push([-0.15, -0.02, z, 0.15, -0.012, z + 4]);
+    dash.push([-13.6, -0.02, 40, -13.3, -0.012, 1500], [13.3, -0.02, 40, 13.6, -0.012, 1500]);
+    many(dash, line);
+    for (let z = 44; z < 1500; z += 30) for (const x of [-15.5, 15.5]) {
+      post.push([x - 0.15, 0, z - 0.15, x + 0.15, 9, z + 0.15]);
+      head.push([x - (x < 0 ? 0 : 2.2), 8.8, z - 0.3, x + (x < 0 ? 2.2 : 0), 9, z + 0.3]);
+    }
+    many(post, OUT.steel); many(head, NIGHT.lamp);
+    // a pool of light on the road under each lamp, by night
+    const cv = makeCanvas(64, 64), g2 = cv.getContext('2d');
+    g2.fillStyle = 'rgba(255,214,160,0.07)';
+    for (let r = 31; r > 0; r -= 2) { g2.beginPath(); g2.arc(32, 32, r, 0, Math.PI * 2); g2.fill(); }
+    const disc = new THREE.PlaneGeometry(1, 1); disc.rotateX(-Math.PI / 2);
+    pools = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(cv), color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false}), post.length);
+    const t = new THREE.Object3D();
+    post.forEach(([x1, , z1], i) => { const x = x1 + 0.15; t.position.set(x + (x < 0 ? 3 : -3), 0.01, z1 + 0.15); t.scale.set(15, 1, 15); t.updateMatrix(); pools.setMatrixAt(i, t.matrix); });
+    pools.frustumCulled = false; scene.add(pools);
+  }
+  // the edges of the bench: low walls you see, and walls over them you do not
+  for (const [x1, z1, x2, z2] of [[EDGE.x1 - 0.6, 12.3, EDGE.x1, EDGE.z2], [EDGE.x2, 12.3, EDGE.x2 + 0.6, EDGE.z2], [EDGE.x1, EDGE.z2, -14, EDGE.z2 + 0.6], [14, EDGE.z2, EDGE.x2, EDGE.z2 + 0.6]]) {
+    deco(x1, 0, z1, x2, 1.2, z2, OUT.fence); wall(x1, 0, z1, x2, 400, z2);
+  }
+  for (let x = -12.5; x < 13; x += 5) ob(x, 0, EDGE.z2, x + 3, 1.1, EDGE.z2 + 1.2, OUT.block);
+  wall(-14, 0, EDGE.z2 + 1.2, 14, 400, EDGE.z2 + 1.4);
+  sign('ДАЛЬШЕ СТЕНД НЕ ПОСТРОЕН · ДО ГОРОДА 16 КМ', 16, 1.2, 0, 2.2, EDGE.z2 + 0.5, 'n', INK.attention);
+  wall(EDGE.x1 - 0.6, 0, 11, B.works.x1, 400, 12.3); wall(B.works.x2, 0, 11, EDGE.x2 + 0.6, 400, 12.3);
+
+  // ---------- the works: the shop is hall 1 of a long building ----------
+  {
+    const w = B.works;
+    ob(w.x1, 0, w.z1, -15.3, w.h, w.z2, OUT.wall);
+    ob(15.3, 0, w.z1, w.x2, w.h, w.z2, OUT.wall);
+    deco(-15.3, 9.2, -12.3, 15.3, w.h, w.z2, OUT.wall);
+    deco(-15.3, 0, w.z1, 15.3, w.h, -12.3, OUT.wall);
+    const rib = [];
+    for (let x = w.x1; x <= w.x2; x += 13.5) rib.push([x - 0.5, 0, w.z2, x + 0.5, w.h, w.z2 + 0.6]);
+    many(rib, OUT.wallDark);
+    deco(w.x1, w.h, w.z1, w.x2, w.h + 1.2, w.z2 + 0.6, OUT.wallDark);
+    deco(-15.3, 0, w.z2, -1.6, 9.2, w.z2 + 0.2, OUT.wall); deco(1.6, 0, w.z2, 15.3, 9.2, w.z2 + 0.2, OUT.wall); deco(-1.6, 3, w.z2, 1.6, 9.2, w.z2 + 0.2, OUT.wall);
+    sign('СБОРОЧНЫЙ ЗАВОД · ЦЕХ 1', 22, 2.6, 0, 6.2, w.z2 + 0.28, 's');
+    deco(-2.4, 3.2, w.z2, 2.4, 3.5, w.z2 + 0.5, NIGHT.lamp);
+    for (const [x, n] of [[-67, 4], [-40, 3], [41, 2]]) {   // the other halls are shut: not built on the bench
+      deco(x - 6, 0, w.z2, x + 6, 8, w.z2 + 0.15, OUT.wallDark);
+      sign(`ЦЕХ ${n}`, 6, 1.4, x, 9.4, w.z2 + 0.1, 's', INK.dim);
+    }
+  }
+
+  // ---------- small nodes: the labour exchange and the clinic ----------
+  const boards = {};
+  function node(k, b, name, face, color) {
+    ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.wall);
+    deco(b.x1 - 0.3, b.h, b.z1 - 0.3, b.x2 + 0.3, b.h + 0.8, b.z2 + 0.3, OUT.wallDark);
+    const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, zc = (b.z1 + b.z2) / 2, sx = face === 'e' ? 1 : -1;
+    deco(x - 0.1, 0, zc - 2, x + 0.1, 3.2, zc + 2, OUT.wallDark);                    // the door
+    deco(x - 0.1 + sx * 0.3, 3.3, zc - 2.4, x + 0.1 + sx * 0.3, 3.5, zc + 2.4, NIGHT.lamp);
+    sign(name, 13, 2, x, 6.2, zc, face, color);
+    boards[k] = plate(7.5, 2, 200, x, 2.3, zc + 7.5 * (face === 'e' ? 1 : -1), face);
+    return {x: x + sx * 1.2, z: zc};
+  }
+  const DOOR = {};
+  DOOR.pool = node('pool', B.pool, 'БИРЖА ТРУДА', 'e');
+  DOOR.clinic = node('clinic', B.clinic, 'МЕДПУНКТ', 'w', INK.ok);
+  deco(B.clinic.x1 - 0.2, 8.2, 49, B.clinic.x1 - 0.05, 11.2, 50, NIGHT.cool); deco(B.clinic.x1 - 0.2, 9.2, 48, B.clinic.x1 - 0.05, 10.2, 51, NIGHT.cool);
+
+  // ---------- housing: three slabs the shifts walk home to ----------
+  const windows = [], wcol = [];
+  const WARM = new THREE.Color(0xffc27a), COOL = new THREE.Color(0xbfe3f2);
+  function litFace(b, face, y0 = 6) {
+    const along = face === 'e' || face === 'w' ? [b.z1, b.z2] : [b.x1, b.x2];
+    for (let a = along[0] + 2; a < along[1] - 3; a += 4.4) for (let y = y0; y < b.h - 3; y += 3.6) {
+      if (rnd() > 0.38) continue;
+      const c = rnd() < 0.78 ? WARM : COOL;
+      if (face === 'e') windows.push([b.x2, y, a, b.x2 + 0.12, y + 1.8, a + 2.6]);
+      else if (face === 'w') windows.push([b.x1 - 0.12, y, a, b.x1, y + 1.8, a + 2.6]);
+      else if (face === 'n') windows.push([a, y, b.z1 - 0.12, a + 2.6, y + 1.8, b.z1]);
+      else windows.push([a, y, b.z2, a + 2.6, y + 1.8, b.z2 + 0.12]);
+      wcol.push(c);
+    }
+  }
+  function home(k, b, n, face) {
+    ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.home);
+    deco(b.x1 + 6, b.h, b.z1 + 6, b.x2 - 6, b.h + 5, b.z2 - 6, OUT.wallDark);
+    const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, zc = (b.z1 + b.z2) / 2, sx = face === 'e' ? 1 : -1;
+    deco(x - 0.1, 0, zc - 3, x + 0.1, 3.6, zc + 3, OUT.wallDark);
+    deco(x - 0.1 + sx * 0.3, 3.7, zc - 3.4, x + 0.1 + sx * 0.3, 3.9, zc + 3.4, NIGHT.lamp);
+    sign(`ЖИЛОЙ БЛОК ${n}`, 13, 2, x, 6.4, zc, face, INK.dim);
+    litFace(b, face, 10); litFace(b, 'n'); litFace(b, 's');
+    DOOR[k] = {x: x + sx * 1.2, z: zc};
+  }
+  home('homeW1', B.homeW1, 1, 'e'); home('homeW2', B.homeW2, 2, 'e'); home('homeE', B.homeE, 3, 'w');
+
+  // ---------- the town hall: a tower, the mayor's office on top, a glass lift on the avenue side ----------
+  const HT = B.hall.h, OFF = {x: -40, y: HT, z: 104, top: HT + 6};
+  const L = {x1: -22, x2: -18.4, z1: 102, z2: 105.6, top: HT, y: 0, v: 0, target: 0};
+  {
+    const h = B.hall;
+    ob(h.x1, 0, h.z1, h.x2, HT - 0.02, h.z2, OUT.tower);
+    litFace({...h, h: HT - 4}, 'n', 8); litFace({...h, h: HT - 4}, 's', 8); litFace({...h, h: HT - 4}, 'w', 8);
+    litFace({x1: h.x1, x2: h.x2, z1: h.z1, z2: L.z1 - 1, h: HT - 4}, 'e', 14); litFace({x1: h.x1, x2: h.x2, z1: L.z2 + 1, z2: h.z2, h: HT - 4}, 'e', 14);
+    sign('МЭРИЯ', 12, 2.6, h.x2 + 0.08, 9, 94, 'e');
+    // the office: a floor, glass on four sides, a roof, a crown with a beacon
+    deco(h.x1, HT - 0.02, h.z1, h.x2, HT + 0.004, h.z2, IN.office);
+    floors.push({x1: h.x1, x2: h.x2, z1: h.z1, z2: h.z2, h: () => HT});
+    deco(h.x1 - 0.6, OFF.top, h.z1 - 0.6, h.x2 + 0.6, OFF.top + 1, h.z2 + 0.6, OUT.wallDark);
+    deco(h.x1 + 6, OFF.top + 1, h.z1 + 6, h.x2 - 6, OFF.top + 20, h.z2 - 6, OUT.tower);
+    deco(OFF.x - 0.5, OFF.top + 20, OFF.z - 0.5, OFF.x + 0.5, OFF.top + 50, OFF.z + 0.5, OUT.steel);
+    deco(OFF.x - 1, OFF.top + 50, OFF.z - 1, OFF.x + 1, OFF.top + 52, OFF.z + 1, NIGHT.red);
+    const mull = [];
+    for (const [x1, z1, x2, z2] of [[h.x1, h.z1, h.x2, h.z1], [h.x1, h.z2, h.x2, h.z2], [h.x1, h.z1, h.x1, h.z2], [h.x2, h.z1, h.x2, h.z2]]) {
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(36, 6), glass);
+      g.position.set((x1 + x2) / 2, HT + 3, (z1 + z2) / 2); if (x1 === x2) g.rotation.y = Math.PI / 2;
+      scene.add(g);
+      for (let a = 0; a <= 36; a += 4) mull.push(x1 === x2 ? [x1 - 0.06, HT, z1 + a - 0.06, x1 + 0.06, OFF.top, z1 + a + 0.06] : [x1 + a - 0.06, HT, z1 - 0.06, x1 + a + 0.06, OFF.top, z1 + 0.06]);
+      if (x1 === h.x2) { mull.push([x1 - 0.04, HT + 1, h.z1, x1 + 0.04, HT + 1.06, L.z1], [x1 - 0.04, HT + 1, L.z2, x1 + 0.04, HT + 1.06, h.z2]); wall(x1 - 0.1, HT, h.z1, x1 + 0.1, OFF.top, L.z1); wall(x1 - 0.1, HT, L.z2, x1 + 0.1, OFF.top, h.z2); }
+      else { mull.push(x1 === x2 ? [x1 - 0.04, HT + 1, z1, x1 + 0.04, HT + 1.06, z2] : [x1, HT + 1, z1 - 0.04, x2, HT + 1.06, z1 + 0.04]); wall(x1 - 0.1, HT, z1 - 0.1, x2 + 0.1, OFF.top, z2 + 0.1); }
+    }
+    many(mull, IN.steel);
+    for (const x of [-49, -31]) for (const z of [95, 113]) deco(x - 2, OFF.top - 0.12, z - 0.2, x + 2, OFF.top - 0.02, z + 0.2, lampIn);
+    const l = new THREE.PointLight(0xffd9a8, 16, 34, 1.3); l.position.set(OFF.x, OFF.top - 0.6, OFF.z); scene.add(l);
+    // the lift: a glass shaft on the east face
+    deco(L.x2, 0, L.z1 - 0.2, L.x2 + 0.2, HT + 3, L.z1, OUT.steel); deco(L.x2, 0, L.z2, L.x2 + 0.2, HT + 3, L.z2 + 0.2, OUT.steel);
+    wall(L.x1, 0, L.z1 - 0.2, L.x2 + 0.2, HT + 3, L.z1); wall(L.x1, 0, L.z2, L.x2 + 0.2, HT + 3, L.z2 + 0.2);
+    floors.push({x1: L.x1, x2: L.x2, z1: L.z1, z2: L.z2, h: () => L.y});
+  }
+  const cab = new THREE.Group(); scene.add(cab);
+  {
+    const part = (x1, y1, z1, x2, y2, z2, mat) => { const m = new THREE.Mesh(unit, mat); m.scale.set(x2 - x1, y2 - y1, z2 - z1); m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); cab.add(m); blockers.push(m); };
+    part(L.x1, -0.15, L.z1, L.x2, 0, L.z2, IN.steel); part(L.x1, 2.6, L.z1, L.x2, 2.75, L.z2, IN.steel);
+    for (const x of [L.x1 + 0.05, L.x2 - 0.05]) for (const z of [L.z1 + 0.05, L.z2 - 0.05]) part(x - 0.05, 0, z - 0.05, x + 0.05, 2.6, z + 0.05, IN.steel);
+    part(L.x1 + 0.4, 2.5, L.z1 + 1.2, L.x2 - 0.4, 2.58, L.z2 - 1.2, lampIn);
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6), glass); g.rotation.y = Math.PI / 2; g.position.set(L.x2, 1.3, (L.z1 + L.z2) / 2); cab.add(g);
+    for (const z of [L.z1, L.z2]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.6), glass); s.position.set((L.x1 + L.x2) / 2, 1.3, z); cab.add(s); }
+  }
+  const cabE = {x1: L.x2, x2: L.x2 + 0.1, z1: L.z1, z2: L.z2, y1: 0, y2: 0}, cabW = {x1: L.x1 - 0.1, x2: L.x1, z1: L.z1, z2: L.z2, y1: 0, y2: 0};
+  const gate0 = {x1: L.x2, x2: L.x2 + 0.1, z1: L.z1, z2: L.z2, y1: 0, y2: 0}, gate1 = {x1: L.x1 - 0.1, x2: L.x1, z1: L.z1, z2: L.z2, y1: 0, y2: 0};
+  solids.push(cabE, cabW, gate0, gate1);
+  // three panels: in the cabin, at the street, in the office
+  const liftPanels = {
+    cab: panel(THREE, 0.42, 0.3, 150, {depthTest: true, order: 3}),
+    call0: plate(0.42, 0.3, 150, L.x2 + 0.26, 1.35, L.z1 - 0.1, 'e'),
+    call1: plate(0.42, 0.3, 150, L.x1 - 0.3, HT + 1.35, L.z1 - 0.5, 'w'),
+  };
+  liftPanels.cab.mesh.position.set((L.x1 + L.x2) / 2, 1.35, L.z1 + 0.06); cab.add(liftPanels.cab.mesh);
+  deco(L.x2 + 0.2, 0, L.z1 - 0.2, L.x2 + 0.32, 1.6, L.z1, OUT.steel);
+  deco(L.x1 - 0.36, HT, L.z1 - 0.6, L.x1 - 0.24, HT + 1.6, L.z1 - 0.4, IN.steel);
+  for (const [id, p] of Object.entries(liftPanels)) p.mesh.userData = {kind: 'lift', id};
+  let liftKey = '';
+  function paintLift() {
+    const moving = Math.abs(L.v) > 0.01, up = L.y > HT / 2;
+    const key = `${moving}${up}${Math.round(L.y / 10)}`;
+    if (key === liftKey) return;
+    liftKey = key;
+    for (const [id, p] of Object.entries(liftPanels)) p.paint((g, W, H) => {
+      g.fillStyle = 'rgba(8,18,24,0.94)'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = INK.line; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
+      text(g, 'ЛИФТ МЭРИИ', W / 2, 46, 30, INK.dim, {align: 'center', weight: 600});
+      const t = moving ? `едет · ${Math.round(L.y)} м` : id === 'cab' ? (up ? '▼ улица' : '▲ кабинет мэра') : (id === 'call0') === !up ? 'кабина здесь' : 'вызвать';
+      text(g, t, W / 2, 108, 34, moving ? INK.attention : INK.calm, {align: 'center', weight: 600});
+    });
+  }
+  function useLift(id) {
+    if (Math.abs(L.v) > 0.01) return 'Лифт едет.';
+    const want = id === 'cab' ? (L.y > HT / 2 ? 0 : HT) : id === 'call0' ? 0 : HT;
+    if (want === L.target && Math.abs(L.y - want) < 0.01) return id === 'cab' ? '' : 'Кабина уже здесь.';
+    L.target = want;
+    return want ? 'Лифт идёт наверх: 150 м, около 20 секунд.' : 'Лифт идёт вниз.';
+  }
+  function liftLabel(id, near) {
+    if (!near) return 'Лифт мэрии — подойдите ближе';
+    if (Math.abs(L.v) > 0.01) return `Лифт едет · ${Math.round(L.y)} м`;
+    if (id === 'cab') return L.y > HT / 2 ? 'Лифт: E — вниз, на улицу' : 'Лифт: E — наверх, в кабинет мэра, 150 м';
+    return (id === 'call0') === (L.y < HT / 2) ? 'Лифт: кабина здесь, заходите' : 'Лифт: E — вызвать кабину';
+  }
+  function setLift(y) { L.y = L.target = y; L.v = 0; placeLift(); }
+  function placeLift() {
+    cab.position.y = L.y;
+    const atBottom = L.y < 0.03, atTop = L.y > HT - 0.03, off = s => { s.y1 = s.y2 = -9; };
+    if (atBottom) off(cabE); else { cabE.y1 = L.y; cabE.y2 = L.y + 2.6; }
+    if (atTop) off(cabW); else { cabW.y1 = L.y; cabW.y2 = L.y + 2.6; }
+    if (atBottom) off(gate0); else { gate0.y1 = 0; gate0.y2 = 2.6; }
+    if (atTop) off(gate1); else { gate1.y1 = HT; gate1.y2 = HT + 2.6; }
+    paintLift();
+  }
+  function moveLift(dt, P) {
+    const d = L.target - L.y;
+    if (Math.abs(d) < 1e-4 && !L.v) return;
+    const riding = P.pos.x > L.x1 && P.pos.x < L.x2 && P.pos.z > L.z1 && P.pos.z < L.z2 && Math.abs(P.pos.y - L.y) < 0.7;
+    const vmax = Math.min(9, Math.sqrt(2 * 2.5 * Math.abs(d)) + 0.15);
+    L.v = Math.sign(d) * Math.min(vmax, Math.abs(L.v) + 2.5 * dt);
+    const step = L.v * dt;
+    if (Math.abs(step) >= Math.abs(d)) { L.y = L.target; L.v = 0; } else L.y += step;
+    if (riding) { P.pos.y = L.y; P.vy = 0; }
+    placeLift();
+  }
+
+  // ---------- the dock: a hall of 150 × 110 m, 48 m high, a door of 60 × 32 m, a fleet transport inside ----------
+  const dockState = {pile: [], carts: [], crews: [[], []], launched: 0, arrived: 0, day: -1};
+  {
+    const d = B.dock, T = 1.2, DZ = [105, 165], DH = 32;
+    deco(d.x1, -0.06, d.z1, d.x2, -0.015, d.z2, IN.floor);
+    ob(d.x1, 0, d.z1, d.x2, d.h, d.z1 + T, OUT.wall); ob(d.x1, 0, d.z2 - T, d.x2, d.h, d.z2, OUT.wall); ob(d.x2 - T, 0, d.z1, d.x2, d.h, d.z2, OUT.wall);
+    ob(d.x1, 0, d.z1, d.x1 + T, d.h, DZ[0], OUT.wall); ob(d.x1, 0, DZ[1], d.x1 + T, d.h, d.z2, OUT.wall);
+    ob(d.x1, DH, DZ[0], d.x1 + T, d.h, DZ[1], OUT.wall);
+    deco(d.x1 - 1.4, DH - 1.6, DZ[0], d.x1, DH, DZ[1], OUT.steel);                 // the door, rolled up into a drum
+    deco(d.x1, d.h, d.z1, d.x2, d.h + 1.5, d.z2, OUT.wallDark);
+    deco(d.x1 + T, 0, d.z1 + T, d.x2 - T, d.h - 4.4, d.z1 + T + 0.1, IN.wall); deco(d.x1 + T, 0, d.z2 - T - 0.1, d.x2 - T, d.h - 4.4, d.z2 - T, IN.wall);
+    deco(d.x2 - T - 0.1, 0, d.z1 + T, d.x2 - T, d.h - 4.4, d.z2 - T, IN.wall);
+    deco(d.x1 + T, 0, d.z1 + T, d.x1 + T + 0.1, d.h - 4.4, DZ[0], IN.wall); deco(d.x1 + T, 0, DZ[1], d.x1 + T + 0.1, d.h - 4.4, d.z2 - T, IN.wall); deco(d.x1 + T, DH, DZ[0], d.x1 + T + 0.1, d.h - 4.4, DZ[1], IN.wall);
+    sign('ДОК · ПОГРУЗКА ФЛОТУ', 34, 4.4, d.x1 - 0.1, 39.5, 135, 'w');
+    boards.dock = plate(11, 2.9, 220, d.x1 - 0.1, 3.4, 96, 'w');
+    const truss = [], lamps = [], rib = [];
+    for (let z = d.z1 + 10; z < d.z2; z += 10) {
+      truss.push([d.x1 + T, d.h - 4, z - 0.25, d.x2 - T, d.h - 3.5, z + 0.25], [d.x1 + T, d.h - 0.6, z - 0.25, d.x2 - T, d.h, z + 0.25]);
+      for (let x = d.x1 + 4; x < d.x2; x += 6) truss.push([x, d.h - 3.5, z - 0.1, x + 0.2, d.h - 0.6, z + 0.1]);
+      for (let x = d.x1 + 20; x < d.x2; x += 28) lamps.push([x - 1.6, d.h - 4.3, z - 0.4, x + 1.6, d.h - 4.1, z + 0.4]);
+    }
+    for (let z = d.z1; z <= d.z2; z += 11) rib.push([d.x1 - 0.7, 0, z - 0.5, d.x1, d.h, z + 0.5]);
+    many(truss, IN.truss); many(lamps, lampIn); many(rib.filter(r => r[2] < DZ[0] - 1 || r[2] > DZ[1]), OUT.wallDark);
+    const mark = [];
+    const rect = (x1, z1, x2, z2, w = 0.3) => mark.push([x1, -0.015, z1, x2, -0.008, z1 + w], [x1, -0.015, z2 - w, x2, -0.008, z2], [x1, -0.015, z1, x1 + w, -0.008, z2], [x2 - w, -0.015, z1, x2, -0.008, z2]);
+    rect(54, 113, 166, 157); rect(32, 126, 48, 144);
+    many(mark, line);
+    // the transport: 102 m long, on legs 6 m off the floor, its cargo ramp down toward the door
+    const hull = [[60, 6, 121, 150, 22, 149], [150, 8, 126, 162, 20, 144], [118, 22, 129, 140, 27, 141]];
+    for (const h of hull) ob(...h, IN.hull);
+    ob(132, 9, 113, 158, 17, 121, IN.hullDark); ob(132, 9, 149, 158, 17, 157, IN.hullDark);
+    deco(158, 10, 114.5, 159, 16, 119.5, NIGHT.red); deco(158, 10, 150.5, 159, 16, 155.5, NIGHT.red);
+    deco(59.9, 13.2, 120.9, 150.1, 14.4, 149.1, IN.accent);
+    for (const x of [70, 105, 140]) for (const z of [124, 146]) ob(x - 1, 0, z - 1, x + 1, 6, z + 1, IN.steel);
+    const ramp = new THREE.Mesh(unit, IN.hullDark);
+    ramp.scale.set(17.1, 0.4, 14); ramp.position.set(52, 3, 135); ramp.rotation.z = Math.atan2(6, 16); scene.add(ramp);
+    floors.push({x1: 44, x2: 60, z1: 128, z2: 142, h: x => Math.max(0, (x - 44) / 16 * 6)});
+    deco(59.9, 6, 128, 60, 13, 142, IN.hullDark);   // the hold is shut on the bench
+    sign('ТФ-7 · ТРАНСПОРТ ФЛОТА', 26, 2.6, 105, 17.4, 120.9, 'n', INK.dim);
+    for (let i = 0; i < 48; i++) {
+      const m = new THREE.Mesh(unit, IN.crate);
+      m.scale.set(0.9, 0.7, 0.9);
+      m.position.set(33.5 + (i % 6) * 1.05, 0.35 + Math.floor(i / 24) * 0.72, 127.5 + (Math.floor(i / 6) % 4) * 1.05);
+      m.visible = false; m.userData = {kind: 'dockpile'}; scene.add(m); dockState.pile.push(m);
+    }
+  }
+  // dockers: two crews of four at the pile; the second works only when the mayor hired it
+  function docker(x, z, crew, i) {
+    const g = new THREE.Group();
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.82, 0.2), IN.legs); legs.position.y = 0.41; g.add(legs);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.36, 4, 10), IN.vest); torso.position.y = 1.18; g.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), IN.skin); head.position.y = 1.64; g.add(head);
+    const arms = [-1, 1].map(sx => { const a = new THREE.Group(); a.position.set(sx * 0.25, 1.42, 0); g.add(a); const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.08), IN.vest); m.position.y = -0.27; a.add(m); return a; });
+    g.position.set(x, 0, z); g.rotation.y = Math.atan2(36.5 - x, 129 - z);
+    g.userData = {kind: 'docker', crew}; g.traverse(o => { o.userData = g.userData; });
+    scene.add(g);
+    dockState.crews[crew].push({g, arms, phase: i * 1.7 + crew});
+  }
+  [[32, 126.2], [35.5, 125.6], [39, 126.2], [41.4, 129]].forEach(([x, z], i) => docker(x, z, 0, i));
+  [[32, 132.6], [35.5, 133.2], [39, 132.6], [41.4, 131]].forEach(([x, z], i) => docker(x, z, 1, i));
+  // loaders between the shop gate and the dock
+  const CART_PATH = [[3.4, 15], [7, 30], [7, 134], [22, 134], [31, 131.5]].map(([x, z]) => new V3(x, 0, z));
+  const CART_LEN = CART_PATH.slice(1).map((p, i) => p.distanceTo(CART_PATH[i]));
+  const CART_TOTAL = CART_LEN.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < 2; i++) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(unit, IN.accent); body.scale.set(1.1, 0.45, 1.8); body.position.y = 0.42; g.add(body);
+    const load = new THREE.Mesh(unit, IN.crate); load.scale.set(0.9, 0.7, 0.9); load.position.y = 1.0; g.add(load);
+    const lampM = new THREE.Mesh(unit, NIGHT.lamp); lampM.scale.set(0.9, 0.08, 0.08); lampM.position.set(0, 0.6, 0.92); g.add(lampM);
+    g.position.copy(CART_PATH[0]).setX(CART_PATH[0].x + i * 1.6);
+    g.userData = {kind: 'cart'}; g.traverse(o => { o.userData = g.userData; });
+    scene.add(g);
+    dockState.carts.push({g, load, s: 0, dir: 0, home: i * 1.6});
+    load.visible = false;
+  }
+  function cartAt(c) {
+    let s = c.s * CART_TOTAL, i = 0;
+    while (i < CART_LEN.length - 1 && s > CART_LEN[i]) s -= CART_LEN[i++];
+    const a = CART_PATH[i], b = CART_PATH[i + 1], k = Math.min(1, s / CART_LEN[i]);
+    c.g.position.set(a.x + (b.x - a.x) * k + (c.s < 0.02 ? c.home * (1 - c.s / 0.02) : 0), 0, a.z + (b.z - a.z) * k);
+    c.g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + (c.dir < 0 ? Math.PI : 0);
+  }
+  function moveDock(dt, pace, st) {
+    const day = Math.floor((st.t - 6) / 24), frac = (((st.t - 6) % 24) + 24) % 24 / 24;
+    if (day !== dockState.day) { dockState.day = day; dockState.launched = dockState.arrived = 0; }
+    const due = Math.floor(frac * st.rate);
+    if (due - dockState.launched > 3) { dockState.arrived += due - dockState.launched - 3; dockState.launched = due - 3; }
+    dockState.carts.forEach((c, i) => {
+      if (!c.dir && due > dockState.launched && (i === 0 || st.crew)) { c.dir = 1; c.load.visible = true; dockState.launched++; }
+      if (c.dir) {
+        c.s += c.dir * 2.6 * pace * dt / CART_TOTAL;
+        if (c.s >= 1) { c.s = 1; c.dir = -1; c.load.visible = false; dockState.arrived++; }
+        if (c.s <= 0) { c.s = 0; c.dir = 0; }
+        cartAt(c);
+      }
+    });
+    dockState.pile.forEach((m, i) => { m.visible = i < dockState.arrived; });
+    dockState.crews.forEach((crew, k) => crew.forEach(w => {
+      w.g.visible = k === 0 || st.crew;
+      w.phase += dt * 4 * Math.min(pace, 2);
+      w.arms.forEach((a, i) => { a.rotation.x = -(0.7 + 0.35 * Math.sin(w.phase + i * 1.9)); });
+    }));
+  }
+
+  // ---------- the sky, the sun and the megacity on the horizon ----------
+  const SKY_R = 900;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(SKY_R, 48, 24), new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false}));
+  sky.renderOrder = -300; sky.frustumCulled = false;
+  sky.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(sky.geometry.attributes.position.count * 3), 3));
+  scene.add(sky);
+  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(11, 16, 12), new THREE.MeshBasicMaterial({color: 0xfff1d0, fog: false, depthTest: false, depthWrite: false}));
+  sunMesh.renderOrder = -290; scene.add(sunMesh);
+  const stars = (() => {
+    const p = [];
+    for (let i = 0; i < 500; i++) { const a = rnd() * Math.PI * 2, e = Math.asin(0.04 + rnd() * 0.96); p.push(Math.cos(a) * Math.cos(e) * SKY_R * 0.98, Math.sin(e) * SKY_R * 0.98, Math.sin(a) * Math.cos(e) * SKY_R * 0.98); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const m = new THREE.Points(g, new THREE.PointsMaterial({color: 0x000000, size: 1.6, sizeAttenuation: false, blending: THREE.AdditiveBlending, fog: false, depthTest: false, depthWrite: false}));
+    m.renderOrder = -295; m.frustumCulled = false; scene.add(m);
+    return m;
+  })();
+  scene.fog = new THREE.FogExp2(0x2e2a35, 0.00026);
+
+  // The megacity of «Первый день», seen from outside: its landmarks by name and size, and towers
+  // between them. Painted far to near with no depth, in the haze colour of the hour.
+  const cityMat = new THREE.MeshBasicMaterial({color: 0xffffff, fog: false, depthTest: false, depthWrite: false});
+  const cityGlow = new THREE.MeshBasicMaterial({color: 0xffffff, fog: false, depthTest: false, depthWrite: false});
+  const tiers = [], glows = [];
+  const tier = (x, z, w, d, y0, y1) => tiers.push({x, z: CITY.z + z, w, d, y0, y1});
+  tier(0, 12000, 18000, 400, 0, 900);                                                             // «Стена», behind everything
+  for (let i = 0; i < 360; i++) {
+    const x = (rnd() + rnd() + rnd() - 1.5) * 9000, z = -5200 + rnd() * 15500, mid = Math.max(0, 1 - Math.abs(x) / 11000);
+    const w = 130 + rnd() * 330, h = 160 + rnd() * rnd() * 1000 * (0.35 + mid);
+    tier(x, z, w, w * (0.7 + rnd() * 0.5), 0, h);
+    if (rnd() < 0.2) tier(x, z, w * 0.5, w * 0.5, h, h * 1.3);
+    const n = 1 + Math.floor(rnd() * 3);
+    for (let k = 0; k < n; k++) { const gy = 30 + rnd() * (h - 60), c = rnd(); glows.push({x: x + (rnd() - 0.5) * w * 0.5, z: CITY.z + z - w * 0.4, w: w * (0.2 + rnd() * 0.4), y0: gy, y1: gy + 10 + rnd() * 34, c: c < 0.7 ? 0xffc27a : c < 0.9 ? 0xbfe3f2 : 0x3e8c96}); }
+  }
+  const tops = [];
+  const stepped = (x, z, steps) => { let y = 0; for (const [w, d, y1] of steps) { tier(x, z, w, d, y, y1); y = y1; } tops.push({x, z: CITY.z + z, y}); };
+  stepped(1200, 2400, [[700, 700, 140], [380, 380, 1300], [270, 270, 1720], [150, 150, 2000], [14, 14, 2140]]);   // «Центральная башня»
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) stepped(1200 + sx * 250, 2400 + sz * 250, [[190, 190, 620], [120, 120, 940]]);
+  for (const [x, z, base, h, n] of [[-5200, 600, 1400, 1250, 14], [-3400, 1900, 900, 800, 10]]) {                  // the two ziggurats
+    for (let k = 0; k < n; k++) { const s = base * (1 - k / n * 0.82); tier(x, z, s, s, h * k / n, h * (k + 1) / n); }
+    tops.push({x, z: CITY.z + z, y: h + 70});
+  }
+  stepped(-8200, 3600, [[1800, 1100, 520], [1200, 800, 1150], [560, 560, 1750]]);                                   // мегаблок «Литейный»
+  stepped(3600, 800, [[320, 320, 1700], [200, 200, 2600], [40, 40, 2900]]);                                         // «Аркология»
+  for (const [x, w, h] of [[-2600, 850, 520], [-1400, 780, 700], [200, 900, 460], [5600, 820, 640], [6800, 760, 420]]) tier(x, -3800, w, 170, 0, h);   // slabs
+  const LIFTX = 7600, LIFTZ = -1500;
+  stepped(LIFTX, LIFTZ, [[900, 900, 300], [520, 520, 900], [260, 260, 1500]]);                                      // «Опора подъёмника»
+  tiers.sort((a, b) => b.z - a.z);
+  glows.sort((a, b) => b.z - a.z);
+  const city = many(tiers.map(t => [t.x - t.w / 2, t.y0, t.z - t.d / 2, t.x + t.w / 2, t.y1, t.z + t.d / 2]), cityMat, tiers.map(() => new THREE.Color()));
+  city.renderOrder = -200;
+  const cityLights = many(glows.map(g => [g.x - g.w / 2, g.y0, g.z - 2, g.x + g.w / 2, g.y1, g.z]), cityGlow, glows.map(g => new THREE.Color(g.c)));
+  cityLights.renderOrder = -190;
+  const beacons = many(tops.map(t => [t.x - 16, t.y, t.z - 16, t.x + 16, t.y + 30, t.z + 16]), new THREE.MeshBasicMaterial({color: 0xff4030, fog: false, depthTest: false, depthWrite: false}));
+  beacons.renderOrder = -180;
+  // the lift to the station: a tether 400 km up, cabins on it, the ring of the station over the city
+  const far = c => new THREE.MeshBasicMaterial({color: c, fog: false, depthTest: false, depthWrite: false});
+  const tether = [[1500, 9000, 80, 0.3], [9000, 50000, 70, 0.55], [50000, 400000, 140, 0.8]].map(([y0, y1, w, o]) => {
+    const m = new THREE.Mesh(unit, far(0xe9eef3)); m.userData.lit = o;
+    m.scale.set(w, y1 - y0, w); m.position.set(LIFTX, (y0 + y1) / 2, CITY.z + LIFTZ); m.renderOrder = -185; m.frustumCulled = false; scene.add(m);
+    return m;
+  });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(30000, 1400, 6, 96), far(0xe9eef3));
+  ring.rotation.x = Math.PI / 2; ring.position.set(LIFTX, 400000, CITY.z + LIFTZ); ring.renderOrder = -186; ring.frustumCulled = false; scene.add(ring);
+  const cabins = [0, 1, 2].map(i => { const m = new THREE.Mesh(unit, far(0xfff3dc)); m.scale.set(90, 140, 90); m.renderOrder = -184; m.frustumCulled = false; scene.add(m); return {m, k: i / 3}; });
+  // a freighter of 670 m crosses over the city, as in «Первый день»
+  const freighter = new THREE.Group();
+  { const b = new THREE.Mesh(unit, far(0x2a313b)); b.scale.set(670, 90, 110); freighter.add(b);
+    for (const x of [-320, 0, 320]) { const l = new THREE.Mesh(unit, far(x ? 0xff4030 : 0xfff3dc)); l.scale.set(18, 14, 18); l.position.set(x, -50, 0); freighter.add(l); } }
+  freighter.traverse(o => { o.renderOrder = -183; o.frustumCulled = false; }); scene.add(freighter);
+
+  // ---------- the hour: the sky, the haze, the light on everything outside ----------
+  const C = h => new THREE.Color(h);
+  const KEYS = [   // hour, zenith, mid sky, horizon, light on surfaces, day 0..1
+    [0, C(0x03060c), C(0x0b1322), C(0x2e2a35), C(0x8fa6d0), 0],
+    [5.2, C(0x050a14), C(0x121c33), C(0x3a2c38), C(0x8fa6d0), 0],
+    [6.6, C(0x1b2a4a), C(0x5a5f86), C(0xe79a6a), C(0xffc79a), 0.5],
+    [9, C(0x3a66a0), C(0x7fa6c8), C(0xc9d6dd), C(0xfff4e6), 1],
+    [16.5, C(0x35609a), C(0x7b9fc2), C(0xcdd3d6), C(0xfff0dc), 1],
+    [19, C(0x16223a), C(0x4a3f5e), C(0xe0703a), C(0xffb07a), 0.42],
+    [20.6, C(0x060b16), C(0x141c30), C(0x5a3a30), C(0x9fb0d8), 0.04],
+    [24, C(0x03060c), C(0x0b1322), C(0x2e2a35), C(0x8fa6d0), 0],
+  ];
+  const now = {zen: C(0), mid: C(0), hor: C(0), light: C(0), day: 0, sun: new V3(), hour: -1};
+  const white = C(0xe9eef3), amber = C(0xff7a3a), noonSun = C(0xfffbea), litC = C(0), glowC = C(0);
+  const tmpC = new THREE.Color(), tmpV = new V3(), sunCol = C(0xffd9a0), warmGlow = C(0x5a3a30), nightCity = C(0x12151d), dayCity = C(0x62788f);
+  const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  function setDay(hour) {
+    hour = ((hour % 24) + 24) % 24;
+    if (Math.abs(hour - now.hour) < 0.02) return;
+    now.hour = hour;
+    let i = 0; while (KEYS[i + 1][0] < hour) i++;
+    const a = KEYS[i], b = KEYS[i + 1], k = smooth((hour - a[0]) / (b[0] - a[0]));
+    now.zen.copy(a[1]).lerp(b[1], k); now.mid.copy(a[2]).lerp(b[2], k); now.hor.copy(a[3]).lerp(b[3], k); now.light.copy(a[4]).lerp(b[4], k);
+    now.day = a[5] + (b[5] - a[5]) * k;
+    // the sun keeps to the south: up in the south-east (x is east), down in the south-west, over the city all day
+    const u = (hour - 6) / 14, az = 0.95 - 1.9 * u, el = u > -0.1 && u < 1.1 ? Math.sin(Math.PI * u) * 0.82 - 0.03 : -0.4;
+    now.sun.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+    const up = smooth((el + 0.06) / 0.12), night = 1 - now.day;
+    const pos = sky.geometry.attributes.position, col = sky.geometry.attributes.color;
+    for (let v = 0; v < pos.count; v++) {
+      tmpV.set(pos.getX(v), pos.getY(v), pos.getZ(v)).multiplyScalar(1 / SKY_R);
+      const e = tmpV.y;
+      if (e < 0) tmpC.copy(now.hor).multiplyScalar(1 + e * 0.6);
+      else tmpC.copy(now.hor).lerp(now.mid, smooth(e / 0.16)).lerp(now.zen, smooth((e - 0.1) / 0.6));
+      const c = Math.max(0, tmpV.dot(now.sun));
+      tmpC.r += sunCol.r * (Math.pow(c, 40) * 0.9 + Math.pow(c, 5) * 0.22) * up;
+      tmpC.g += sunCol.g * (Math.pow(c, 40) * 0.9 + Math.pow(c, 5) * 0.22) * up;
+      tmpC.b += sunCol.b * (Math.pow(c, 40) * 0.9 + Math.pow(c, 5) * 0.22) * up;
+      // the glow of the city in the haze over it, by night
+      const g = Math.exp(-Math.pow(Math.atan2(tmpV.x, tmpV.z) / 0.55, 2)) * Math.exp(-Math.max(0, e) / 0.07) * night * 0.9;
+      tmpC.r += warmGlow.r * g; tmpC.g += warmGlow.g * g; tmpC.b += warmGlow.b * g;
+      col.setXYZ(v, tmpC.r, tmpC.g, tmpC.b);
+    }
+    col.needsUpdate = true;
+    scene.fog.color.copy(now.hor);
+    sunMesh.visible = el > -0.03; sunMesh.material.color.copy(noonSun).lerp(amber, 1 - smooth(el / 0.3));
+    sunU.uSunK.value = 3.2 * up * (0.3 + 0.7 * now.day); sunU.uSkyK.value = 1 + 1.3 * now.day;
+    const dark = Math.max(0, 1 - now.day * 3.2);
+    stars.material.color.setRGB(0.87, 0.91, 1).multiplyScalar(dark * dark * 0.9); stars.visible = dark > 0.03;
+    const f = 0.22 + 0.78 * now.day;
+    for (const m of [...Object.values(OUT), line]) m.color.copy(m.userData.base).multiply(now.light).multiplyScalar(f);
+    pools.material.color.setScalar(0.5 * smooth(night * 1.6));
+    for (const m of Object.values(NIGHT)) m.color.copy(m.userData.base).multiplyScalar(0.035 + 0.965 * smooth(night * 1.6));
+    // the city: every tier goes from its lit tone into the haze of the hour with distance and with depth in the haze
+    litC.copy(nightCity).lerp(dayCity, now.day).lerp(sunCol, 0.25 * (1 - Math.abs(now.day - 0.45) / 0.55) * up);
+    tiers.forEach((t, n) => {
+      const far01 = Math.max(0, Math.min(1, (t.z - CITY.z + 5200) / 17500)), top = (t.y0 + t.y1) / 2;
+      const haze = Math.min(0.92, 0.36 + 0.36 * far01 + 0.24 * (1 - smooth((top - 200) / 1600)));
+      city.setColorAt(n, tmpC.copy(litC).lerp(now.hor, haze));
+    });
+    city.instanceColor.needsUpdate = true;
+    const lit = smooth(night * 1.5);
+    glows.forEach((g, n) => cityLights.setColorAt(n, tmpC.copy(litC).lerp(now.hor, 0.62).lerp(glowC.set(g.c), lit)));
+    cityLights.instanceColor.needsUpdate = true;
+    for (const m of tether) m.material.color.copy(m.userData.lit < 0.5 ? now.hor : now.mid).lerp(white, m.userData.lit * (0.5 + 0.5 * now.day));
+    ring.material.color.copy(now.zen).lerp(white, 0.3 + 0.25 * night);
+    freighter.children[0].material.color.copy(litC).lerp(now.hor, 0.45);
+  }
+
+  // ---------- the boards on the nodes ----------
+  let boardKey = '';
+  function paintBoards(lines) {
+    const key = JSON.stringify(lines);
+    if (key === boardKey) return;
+    boardKey = key;
+    for (const [k, [title, a, b, color]] of Object.entries(lines)) if (boards[k]) boards[k].paint((g, W, H) => {
+      g.fillStyle = '#0b1117'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = INK.line; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
+      const fit = (t, max) => Math.min(max, (W - 50) / (t.length * 0.58));
+      text(g, title, 26, H * 0.3, fit(title, H * 0.24), INK.calm, {weight: 600});
+      text(g, a, 26, H * 0.6, fit(a, H * 0.22), INK.text, {weight: 600});
+      if (b) text(g, b, 26, H * 0.88, fit(b, H * 0.2), color || INK.dim);
+    });
+  }
+
+  // ---------- the shift tram: between the works and the housing blocks ----------
+  // On the bench an hour is 6 seconds, so nobody can walk 200 m home and be back for the next shift:
+  // the shifts ride. The tram keeps the clock of the shop: it stands at the works when a shift changes,
+  // waits 4.5 hours for the shift that left, runs to the housing blocks and is back for the next change.
+  const TRAM = {x: -7, half: 11.5, z0: 27, z1: 186, z: 27, k: 0, here: true};
+  const tram = new THREE.Group(); scene.add(tram);
+  {
+    const part = (x1, y1, z1, x2, y2, z2, mat) => { const m = new THREE.Mesh(unit, mat); m.scale.set(x2 - x1, y2 - y1, z2 - z1); m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); m.userData = {kind: 'tram'}; tram.add(m); return m; };
+    for (const z of [-11.5, 0.3]) {
+      part(-1.4, 0.35, z, 1.4, 3.3, z + 11.2, OUT.tram);
+      part(-1.44, 1.5, z + 0.8, 1.44, 2.5, z + 10.4, NIGHT.lamp);
+      part(-1.43, 0.7, z - 0.03, 1.43, 0.95, z + 11.23, OUT.accent);
+    }
+    part(-0.5, 0.5, -0.3, 0.5, 2.9, 0.3, OUT.steel);
+    for (const z of [-11.56, 11.5]) part(-1.0, 0.6, z, 1.0, 0.9, z + 0.06, NIGHT.lamp);
+  }
+  const tramSolid = {x1: TRAM.x - 1.45, x2: TRAM.x + 1.45, y1: 0, y2: 3.4, z1: 0, z2: 0};
+  solids.push(tramSolid);
+  many([[TRAM.x - 0.78, -0.02, 14, TRAM.x - 0.68, -0.006, 200], [TRAM.x + 0.68, -0.02, 14, TRAM.x + 0.78, -0.006, 200]], OUT.steel);
+  for (const [z1, z2, name] of [[15, 39, 'ТРАМВАЙ · ЗАВОД'], [174, 198, 'ТРАМВАЙ · ЖИЛЫЕ БЛОКИ']]) {
+    deco(TRAM.x + 1.6, -0.02, z1, TRAM.x + 3.6, -0.004, z2, OUT.fence);
+    deco(TRAM.x + 3.5, 0, z1 - 0.1, TRAM.x + 3.7, 3, z1 + 0.1, OUT.steel);
+    sign(name, 5.2, 0.8, TRAM.x + 3.72, 3.3, z1 + 2.4, 'e', INK.dim);
+  }
+  const smoothK = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  function moveTram(t, bounds, P) {
+    const h = ((t % 24) + 24) % 24;
+    let ph = 24;
+    for (const b of bounds) ph = Math.min(ph, (((h - b) % 24) + 24) % 24);
+    TRAM.k = ph < 4.5 ? 0 : ph < 6 ? smoothK((ph - 4.5) / 1.5) : ph < 6.5 ? 1 : 1 - smoothK((ph - 6.5) / 1.5);
+    TRAM.z = TRAM.z0 + (TRAM.z1 - TRAM.z0) * TRAM.k;
+    TRAM.here = TRAM.k < 0.002;
+    tram.position.set(TRAM.x, 0, TRAM.z);
+    tramSolid.z1 = TRAM.z - TRAM.half; tramSolid.z2 = TRAM.z + TRAM.half;
+    // a body on the rails steps aside when the tram comes
+    if (!TRAM.here && P.pos.y < 3.4 && P.pos.x > tramSolid.x1 - 0.32 && P.pos.x < tramSolid.x2 + 0.32 && P.pos.z > tramSolid.z1 - 0.32 && P.pos.z < tramSolid.z2 + 0.32) P.pos.x = tramSolid.x2 + 0.34;
+  }
+  // where a person stands on the platform at the works: getting on and getting off
+  const stopAt = id => new V3(TRAM.x + 2.3 + (id % 2) * 0.8, 0, 17.5 + (id * 7 % 19));
+
+  function tick({dt, hour, t, pace, P, crew, rate, bounds, now: ms}) {
+    setDay(hour);
+    sky.position.copy(camera.position);
+    stars.position.copy(camera.position);
+    sunMesh.position.copy(camera.position).addScaledVector(now.sun, SKY_R * 0.97);
+    moveLift(dt, P);
+    moveTram(t, bounds, P);
+    moveDock(dt, pace, {t, crew, rate});
+    for (const c of cabins) { const k = (c.k + ms / 240000) % 1; c.m.position.set(LIFTX, 1500 + k * 58000, CITY.z + LIFTZ - 60); }
+    const fk = (ms / 246000) % 1;
+    freighter.position.set(-16000 + 32000 * fk, 1250, CITY.z - 3200);
+  }
+
+  // the sun in the frame of the eyes, set as the frame is drawn (the sky is drawn first)
+  sky.onBeforeRender = (r, s, cam) => { sunU.uSunDir.value.copy(now.sun).transformDirection(cam.matrixWorldInverse); };
+  many(windows, NIGHT.win, wcol);
+  placeLift();
+  setDay(6);
+  return {
+    B, DOOR, OFF, L, EDGE, CITY, tick, setDay, useLift, liftLabel, setLift, paintBoards, stopAt, TRAM,
+    pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.carts.map(c => c.g), ...dockState.pile, ...tram.children],
+    dock: dockState, sky: now, stats: () => ({tiers: tiers.length, glows: glows.length, windows: windows.length}),
+  };
+}

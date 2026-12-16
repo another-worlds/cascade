@@ -39,7 +39,7 @@ export function createDistrict(seed = 7) {
   const d = {
     post: 'shop', budget: 6000,
     dock: {cap: DOCK_CAP, stock: 0, crewAt: null, crew: false},
-    goal: {from: 'Губернатор станции', what: 'модулей в сутки флоту', now: 24, target: 36, byDay: 7, state: 'none'},
+    goal: {from: 'Губернатор', what: 'модулей в сутки флоту', now: 24, target: 36, byDay: 7, state: 'none'},
     chair: null, next: null, took: 0, fresh: false, mentored: false, rule8: false,
     cards: [], inForce: [], log: [], days: [], events: [], shown: {}, seenDays: 0, quitsSeen: 0,
   };
@@ -62,7 +62,7 @@ export function createDistrict(seed = 7) {
     d.events.push({type: 'card', id: c.id});
   }
   const govCard = () => ({id: 'gov', kind: 'gov', from: d.goal.from, title: 'Отгрузка флоту',
-    text: `Флоту нужно ${d.goal.target} модулей в сутки к ${d.goal.byDay}-му дню. Район отгружает ${d.goal.now}. Док вывозит не больше ${DOCK_CAP}.`,
+    text: `Флоту нужно ${d.goal.target} модулей в сутки к ${d.goal.byDay}-му дню. Поселение отгружает ${d.goal.now}. Док вывозит не больше ${DOCK_CAP}.`,
     options: [
       {key: 'push', label: 'Спустить цель цеху', pros: 'Сразу и даром: как добиться, решит начальник цеха', cons: `Док вывозит ${DOCK_CAP}: лишнее ляжет у ворот цеха`},
       {key: 'dock', label: 'Вторая бригада дока', pros: `Док вывозит ${DOCK_CAP + CREW_CAP} в сутки, надолго`, cons: `${CREW_FEE} кр, выйдет через 2 дня; цех остаётся на ${d.goal.now}`},
@@ -73,14 +73,14 @@ export function createDistrict(seed = 7) {
     text: 'Вы знаете этих людей по работе у станков. Как каждый поведёт цех, покажет время. Станок назначенного опустеет.',
     options: cand.filter(c => c.id !== d.chair && person(c.id).state === 'staff').map(c => ({key: 'p' + c.id, label: c.name, pros: c.pros, cons: c.cons}))});
   const ALARM = [
-    {key: 'rule8', label: 'Правило: смены до 8 часов', pros: 'Переработки в районе запрещены, люди отдохнут', cons: 'Выпуск упадёт сразу'},
+    {key: 'rule8', label: 'Правило: смены до 8 часов', pros: 'Переработки в поселении запрещены, люди отдохнут', cons: 'Выпуск упадёт сразу'},
     {key: 'replace', label: 'Сменить начальника', pros: 'Другой поведёт цех иначе', cons: 'Ещё один уйдёт от станка в кабинет'},
     {key: 'leave', label: 'Не вмешиваться', pros: 'Начальнику цеха виднее', cons: 'Усталость и уходы продолжатся'},
   ];
 
   function sendGoal() {
     if (S.goal.state !== 'none') { say('Цель цеху уже спущена.'); return; }
-    shop.setGoal({from: 'Мэр района', now: d.goal.now, target: d.goal.target, byDay: d.goal.byDay});
+    shop.setGoal({from: 'Мэр поселения', now: d.goal.now, target: d.goal.target, byDay: d.goal.byDay});
     say(`Цель спущена цеху: ${d.goal.target} в сутки к ${d.goal.byDay}-му дню.`);
   }
   function crew() {
@@ -92,9 +92,9 @@ export function createDistrict(seed = 7) {
   function rule8() {
     if (d.rule8) return;
     d.rule8 = true;
-    force('Правило района: смены не длиннее 8 часов');
-    shop.setRegime('3x8', 'Правило района: снова три смены по 8 часов');
-    say('Правило района: смены не длиннее 8 часов.');
+    force('Правило поселения: смены не длиннее 8 часов');
+    shop.setRegime('3x8', 'Правило поселения: снова три смены по 8 часов');
+    say('Правило поселения: смены не длиннее 8 часов.');
   }
   const shopCard = kind => shop.openCards().find(c => c.kind === kind);
   const EFFECT = {
@@ -106,7 +106,7 @@ export function createDistrict(seed = 7) {
     },
     payask(key) {
       const c = shopCard('pay');
-      if (key === 'give') { d.budget -= PAY_FEE; S.fund += PAY_FEE; if (c) shop.decide(c.id, 'pay'); say(`Доплата цеху: −${PAY_FEE} кр из бюджета района.`); }
+      if (key === 'give') { d.budget -= PAY_FEE; S.fund += PAY_FEE; if (c) shop.decide(c.id, 'pay'); say(`Доплата цеху: −${PAY_FEE} кр из бюджета поселения.`); }
       else { if (c) shop.decide(c.id, 'refuse'); say('В доплате цеху отказано.'); }
     },
     alarm(key) {
@@ -167,8 +167,8 @@ export function createDistrict(seed = 7) {
       const key = typeof pol[c.kind] === 'function' ? pol[c.kind](d.rule8) : pol[c.kind];
       if (key === 'ask') {
         card({id: 'payask-' + c.id, kind: 'payask', from: `${person(d.chair).name}, начальник цеха`, title: 'Цех просит доплату',
-          text: `Недовольство в цеху ${pct(avg('mood'))}. Доплата за тяжёлые смены — ${PAY_FEE} кр из бюджета района.`,
-          options: [{key: 'give', label: `Дать ${PAY_FEE} кр`, pros: 'Недовольство в цеху спадёт', cons: `−${PAY_FEE} кр из бюджета района`},
+          text: `Недовольство в цеху ${pct(avg('mood'))}. Доплата за тяжёлые смены — ${PAY_FEE} кр из бюджета поселения.`,
+          options: [{key: 'give', label: `Дать ${PAY_FEE} кр`, pros: 'Недовольство в цеху спадёт', cons: `−${PAY_FEE} кр из бюджета поселения`},
             {key: 'refuse', label: 'Отказать', pros: 'Бюджет цел', cons: 'Недовольство растёт, кто-то может уйти'}]});
         continue;
       }
@@ -191,11 +191,11 @@ export function createDistrict(seed = 7) {
     const boss = d.chair ? person(d.chair).name : 'Цех без начальника';
     if (S.quits > d.quitsSeen) {
       d.quitsSeen = S.quits;
-      if (ago('alarm') > 1) card({id: 'alarm-q' + S.quits, kind: 'alarm', from: 'Биржа труда района', title: 'Из цеха уходят люди',
+      if (ago('alarm') > 1) card({id: 'alarm-q' + S.quits, kind: 'alarm', from: 'Биржа труда', title: 'Из цеха уходят люди',
         text: `Уволились: ${S.quits}. Усталость в цеху ${pct(avg('fatigue'))}, недовольство ${pct(avg('mood'))}.`, options: ALARM});
     }
     if (d.chair && !d.rule8 && S.regime === '2x12' && avg('fatigue') > 0.5 && ago('alarm') > 1) card({id: 'alarm-f' + dayOf(S.t), kind: 'alarm',
-      from: 'Медпункт района', title: 'Из цеха идут с жалобами',
+      from: 'Медпункт', title: 'Из цеха идут с жалобами',
       text: `Средняя усталость в сборочном цеху ${pct(avg('fatigue'))}. ${boss} держит смены по 12 часов.`, options: ALARM});
     if (d.dock.stock >= 6 && !d.dock.crew && d.dock.crewAt == null && ago('dockfull') > 1) card({id: 'dockfull-' + dayOf(S.t), kind: 'dockfull',
       from: 'Док', title: 'Модули лежат у ворот цеха', text: `Док вывозит ${d.dock.cap} в сутки, у ворот скопилось ${d.dock.stock}.`,
@@ -248,7 +248,7 @@ export function createDistrict(seed = 7) {
     d.seenDays = S.days.length;
     card(govCard());
     card(chairCard());
-    say('Вы — мэр района. Цель прислал губернатор станции.');
+    say('Вы — мэр поселения. Цель прислал губернатор, из города на горизонте.');
     return true;
   }
 
