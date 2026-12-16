@@ -273,7 +273,7 @@ After the third playtest:
 
 `__orbital.frames(seconds)` plays frames by hand for checks in a hidden tab;
 `__orbital.crew` has `pierce`, `scn`, `confirm`, `fusion`, `drops`, `salvo`,
-`wreck`, `voice`, `scope` and `look`; `__orbital.cine` starts, skips and
+`wreck`, `voice`, `scope` and `gaze`; `__orbital.cine` starts, skips and
 reads the film.
 
 Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for

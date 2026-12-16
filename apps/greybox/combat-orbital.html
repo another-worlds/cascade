@@ -2593,7 +2593,7 @@ const crewApi = {
   wreck: () => ({on: wreck.on, t: wreck.t, lost: wreck.lost, parts: wreck.parts.length, spread: wreck.spread}),
   voice: () => ({busy: !!voBusy, queue: voQ.length, lines: Object.keys(voData()).length, sub: crew.sub && crew.sub.text}),
   scope: () => { const a = scopeAim(); return a && {kind: a.kind, d: Math.hypot(a.x, a.z), hidden: $('scope').hidden}; },
-  look: () => ({yaw: crew.yaw, pitch: crew.pitch, target: lookTarget()}),
+  gaze: () => ({yaw: crew.yaw, pitch: crew.pitch, target: lookTarget()}),
 };
 
 // ---------- sound, input, the loop ----------
