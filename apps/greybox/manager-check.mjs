@@ -343,7 +343,7 @@ const eyesOn = z => { A.proj.cx = (z.x + z.w / 2) / 1600; A.proj.cy = (z.y + z.h
 const chooseTab = k => { eyesOn(A.zones().find(z => z.tab === k)); press('KeyE'); tick(12); };
 tick(3);
 
-// 5a. Two posts, two places: you start at the shop table; the mayor stands at his own, 150 m over the settlement.
+// 5a. Two posts, two places: you start at the shop table; the mayor stands at his own, on the roof of the town hall (14.4 m; 150 m until 17.12.2026).
 check(A.kit.position.lengthSq() === 0 && A.mayorFig.g.visible && A.mayorFig.g.position.y === A.S.OFF.y, 'posts: the shop manager sits over the shop; the mayor stands at his table in the town hall', `mayor at y ${A.mayorFig.g.position.y}`);
 // 6. The camera is the eyes of the body, and the start is in the office at the table.
 check(Math.abs(A.camera.position.y - (A.P.pos.y + 1.65)) < 1e-9 && A.P.pos.y === A.OF.y, 'body: the camera is in the eyes, the body stands on the office floor (BODY-1)');
@@ -431,9 +431,9 @@ A = page.api;
 tick(3);
 const DD = A.district, dd = DD.d;
 const wpos = o => o.getWorldPosition(new REAL.Vector3());
-// 11a. Two posts, two places: the mayor starts in the town hall, 150 m over the settlement; the live table came with him.
+// 11a. Two posts, two places: the mayor starts in the town hall, on its roof (14.4 m); the live table came with him.
 check(!A.mayorFig.g.visible, 'mayor page: the figure of the mayor is not drawn: the mayor is you');
-check(A.P.pos.y === A.S.OFF.y && A.kit.position.equals(A.KO) && Math.hypot(A.P.pos.x - A.S.OFF.x, A.P.pos.z - A.S.OFF.z) < 3, 'mayor page: the mayor starts at his table in the town hall, 150 m up', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.y}, ${A.P.pos.z.toFixed(1)})`);
+check(A.P.pos.y === A.S.OFF.y && A.kit.position.equals(A.KO) && Math.hypot(A.P.pos.x - A.S.OFF.x, A.P.pos.z - A.S.OFF.z) < 3, 'mayor page: the mayor starts at his table in the town hall, on its roof', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.y}, ${A.P.pos.z.toFixed(1)})`);
 check(A.S.CITY.z >= 12000 && A.S.stats().tiers > 300 && A.camera.far > A.S.CITY.z + 15000, 'mayor page: the megacity stands on the horizon, more than ten kilometres away', `${A.S.CITY.z / 1000} km, ${A.S.stats().tiers} blocks`);
 const aimPanel = (z) => {
   const p = A.cardPanel, {width, height} = p.mesh.geometry.parameters;
@@ -489,7 +489,7 @@ check(A.gazeHit && A.gazeHit.kind === 'lift', 'lift: in the cabin the eyes find 
 press('KeyE');
 let rideFrames = 0, longest = 0, prevY = A.P.pos.y;
 while (A.S.L.y > 0 && rideFrames++ < 60 * 90) { tick(); longest = Math.max(longest, Math.abs(A.P.pos.y - prevY)); prevY = A.P.pos.y; }
-check(A.P.pos.y === 0 && longest < 0.2 && rideFrames > 60 * 10 && Math.abs(A.camera.position.y - 1.65) < 1e-9, 'lift: the body rides 150 m down in the cabin, with no jump (no teleport, BODY-1)', `${(rideFrames / 60).toFixed(0)} s, the longest step ${longest.toFixed(2)} m`);
+check(A.P.pos.y === 0 && longest < 0.2 && rideFrames > 60 * 10 && Math.abs(A.camera.position.y - 1.65) < 1e-9, 'lift: the body rides down from the office on the roof (14.4 m) in the cabin, with no jump (no teleport, BODY-1)', `${(rideFrames / 60).toFixed(0)} s, the longest step ${longest.toFixed(2)} m`);
 // 16b. On foot down the avenue and in through the shop gate: the turnstile is a passage now.
 walk([-16, 103.8], [-8, 60], [0, 30], [0, 13], [0, 9]);
 check(at(0, 9, 0.4) && A.P.pos.y === 0, 'gate: the body walks from the town hall down the avenue and in through the shop gate', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.z.toFixed(1)})`);

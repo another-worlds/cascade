@@ -238,7 +238,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   officeLight.position.set(0, 6.8, -8.5); scene.add(officeLight);
 
   // ---------- the holotable ----------
-  // The shop manager's table stands in the office over the shop, the mayor's in the town hall, 150 m up.
+  // The shop manager's table stands in the office over the shop, the mayor's in the town hall, on its roof 14.4 m up (150 m until 17.12.2026).
   // Both are there always; the live part (hologram, ring, figurines, lever, the stack) hangs in `kit`,
   // which stands in the office of the post you hold. Inside the kit the numbers are those of the shop office.
   const TB = {x: 0, z: -8.5, r: 1.15, top: OF.y + 0.95};
