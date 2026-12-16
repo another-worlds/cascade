@@ -2,8 +2,8 @@
 //! survive in a save; the page replays them on load.
 use crate::JsResult;
 use cascade_core::service::{
-    ANCHOR, CATCH_MDEG, CATCH_MM, Command, DOCKS, GUIDE_MM, HALL, HAND_G, Hall, Kind, MODULE_SLOTS,
-    PUSH_MM, REACH, RUN_MM, SAFE_MV, SHIP_SLOTS, SITES,
+    ANCHOR, CATCH_MDEG, CATCH_MM, Command, DOCKS, GUIDE_MM, HALL, HAND_G, Hall, Kind, LIFT_MS,
+    MODULE_SLOTS, PUSH_MM, REACH, RUN_MM, SAFE_MV, SHIP_SLOTS, SITES,
 };
 use wasm_bindgen::prelude::*;
 
@@ -116,7 +116,7 @@ pub(crate) fn layout_of() -> JsResult<String> {
         .collect();
         Ok(serde_json::to_string(&serde_json::json!({
             "anchor": ANCHOR, "hall": HALL, "reach": REACH, "hand_g": HAND_G,
-            "safe_mv": SAFE_MV, "sites": sites, "docks": docks,
+            "safe_mv": SAFE_MV, "sites": sites, "docks": docks, "lift_ms": LIFT_MS,
             "rollers": {"run_mm": RUN_MM, "guide_mm": GUIDE_MM, "push_mm": PUSH_MM,
                 "catch_mm": CATCH_MM, "catch_mdeg": CATCH_MDEG},
             "slots": {"ship": SHIP_SLOTS, "power_module": MODULE_SLOTS},

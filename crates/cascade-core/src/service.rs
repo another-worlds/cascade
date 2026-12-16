@@ -60,8 +60,9 @@ pub const FLOAT_MDEG: i32 = 8_000;
 /// The axis of the bay runs along x at this z; the cart latched at the hatch has its centre at this x.
 const BAY_Z: f64 = 1.0;
 const CART_AT_BAY_X: f64 = -5.0;
-/// A module ordered from the supplier comes up the freight lift this long after the order.
-pub const LIFT_MS: u64 = 30_000;
+/// A module ordered from the supplier comes up the freight lift this long after the order: about 5 s,
+/// as the freight elevators of Star Citizen (vision, decision 10.4).
+pub const LIFT_MS: u64 = 5_000;
 
 /// The tools on the shadow board.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]

@@ -516,9 +516,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
   }
 
   // ---------- the freight lift from the supplier and the shelf of big scrap, by the west wall (ADR 0043) ----------
+  let liftDeck = null;
   {
     const L = site.lift, Sc = site.scrap;
-    box(L[0] - 1.0, 0, L[2] - 1.0, L[0] + 1.0, 0.12, L[2] + 1.0, M.steel, {collide: false, walk: true});
+    liftDeck = box(L[0] - 1.0, 0, L[2] - 1.0, L[0] + 1.0, 0.12, L[2] + 1.0, M.steel, {collide: false, walk: true});
     for (const z of [L[2] - 1.1, L[2] + 1.1]) box(L[0] - 1.05, 0, z - 0.06, L[0] - 0.93, 3.6, z + 0.06, M.yellow);
     deco(L[0] - 1.05, 3.6, L[2] - 1.16, L[0] - 0.93, 3.75, L[2] + 1.16, M.yellow);
     deco(L[0] - 1.0, 0.121, L[2] - 1.0, L[0] + 1.0, 0.13, L[2] - 0.92, M.line);
@@ -883,6 +884,15 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     r.setRenderTarget(prev);
     r.shadowMap.autoUpdate = au;
   }
+  // ---------- the freight lift (vision 10.4): as in Star Citizen, the platform goes down for the order and comes back
+  // up with it; the module is the core's at the top. Down in 1 s, up in the last 1.5 s.
+  const incoming = () => V.parts.find(q => q.place.at === 'supplier' && q.kind === 'power_module')?.id;
+  function liftY() {
+    if (!V.order_at) return 0;
+    const left = (V.order_at - clock) / 1000, since = (clock - (V.order_at - layout.lift_ms)) / 1000;
+    const down = Math.min(1, Math.max(0, since)), up = Math.min(1, Math.max(0, 1 - left / 1.5));
+    return -1.6 * Math.min(down, 1 - up);
+  }
   // ---------- the rollers (ADR 0043): the hands push the module, a step at a time, and the core checks ----------
   let roll = null;   // {part, dir, s, sent}: the push the hands make now, E held
   let rollDir = 1;   // a module left half-way goes on the way it went
@@ -952,9 +962,10 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       return set(-5.0 + sl.s / 1000, 1.0 - 0.1 * k, 1.0 + sl.dx / 1000, Math.PI / 2 + sl.yaw / 1000 * Math.PI / 180);
     }
     switch (pl.at) {
-      case 'lift': return set(site.lift[0], 0.12, site.lift[2], Math.PI / 2);
+      case 'lift': return set(site.lift[0], 0.12 + liftY(), site.lift[2], Math.PI / 2);
       case 'scrap': return set(site.scrap[0], 0.84, site.scrap[2], Math.PI / 2);
-      case 'supplier': return set(site.lift[0], -10, site.lift[2]);
+      // the ordered module rides up on the platform in the last 1.5 s
+      case 'supplier': return set(site.lift[0], V.order_at && id === incoming() ? 0.12 + liftY() : -10, site.lift[2], Math.PI / 2);
       case 'slot': {
         const a = V.parts[pl.asm];
         const key = slotKey(a.kind, pl.slot);
@@ -1085,6 +1096,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     breakerLamp.material = V.bus_on ? M.ledGreen : M.ledOff;
     breakerKnob.rotation.x = V.bus_on ? 0 : Math.PI / 2;
     guardPivot.rotation.z = V.guard_open ? 2.6 : 0;
+    liftDeck.position.y = 0.06 + liftY();
     fixLever.rotation.z = V.fixed ? 0 : 1.1;
     if (V.plugged) plug.position.set(-3.9, 1.12, 0.75); else plug.position.set(-3.97, 1.5, 0.3);
     plugCable.scale.y = 2.0 - plug.position.y; plugCable.position.set(plug.position.x, (plug.position.y + 2.0) / 2, plug.position.z);
@@ -1294,7 +1306,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
       } else if (t.type === 'hire') {
         line = V.mech_hired ? 'Механик в работе: меняет модуль' : `Вызвать механика · ${host ? '450 кр · ' : ''}сменит модуль своими руками · E`;
       } else if (t.type === 'order') {
-        line = `Заказ модуля СМ-4 · ${host ? '320 кр · ' : ''}грузовым лифтом за 30 с · E`;
+        line = `Заказ модуля СМ-4 · ${host ? '320 кр · ' : ''}грузовым лифтом за ${layout.lift_ms / 1000} с · E`;
       } else if (t.type === 'seat') {
         line = `${t.name} · ${!host?.sit ? 'вылет — из «Первого дня»' : V.ship_ready ? 'E — сесть и взлететь' : 'не допущен: проверка не пройдена'}`;
       } else line = t.name + (t.note ? ` · ${t.note}` : '');
@@ -1746,6 +1758,7 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
     if (renderer) { renderBay(renderer, scene); renderer.render(scene, camera); }
   }
   function step(dt, worldDt = dt) {
+    if (host) clock = Math.max(clock, V.time_ms);   // as a guest the day's clock leads: the hall catches up
     clock += worldDt * 1000;
     hall.advance(clock);
     if (cart.pushing) {
