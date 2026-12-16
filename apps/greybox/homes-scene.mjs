@@ -1,5 +1,6 @@
 // The house of the three posts, for the manager bench (Misha's slice, a proposal). One residential block on the
-// free land east of the housing block 3, at real scale: a tall greybox block with lit windows, a paved way to it
+// free land east of the housing block 3, at real scale: a greybox block of four storeys with lit windows (it was a tower of
+// 55 m with the flats on floors 3, 10 and 18 until 17.12.2026, when Миша asked for a small settlement of 200-300 people), a paved way to it
 // from the avenue, an entrance door, a lobby with a board of residents and a lift, and on three floors three
 // flats of the three posts the bench lets you hold. The privilege is seen at a glance, in four things:
 //   - the worker's flat: 24 m², one room, ceiling 2.45 m, a window of 2 × 1.3 m, six pieces of furniture;
@@ -35,11 +36,11 @@ import {BOOKS} from './district-model.mjs';
 export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, text, INK, shop, district, camera, post, names}) {
   const {lam, OUT, IN, NIGHT, glass, lampIn, ob, deco, wall, many, plate, rnd, WARM, COOL, V3, unit} = S.kit;
   const pick = [];
-  const H = 55.4;   // the height of the house
+  const H = 18.4;   // the height of the house: a tall lobby, then the flats on floors 2, 3 and 4, and the roof
   const BX = {x1: 120, x2: 156, z1: 224, z2: 234};
   const T = 0.4;    // the thickness of the outer walls: 0.12 of outside skin, 0.28 inside
   const IX1 = BX.x1 + T, IX2 = BX.x2 - T, IZ1 = BX.z1 + T, IZ2 = BX.z2 - T;
-  const STOPS = [0, 6, 27, 51];                      // the floors of the lift: the lobby and the three flats
+  const STOPS = [0, 6, 9.3, 13];                     // the floors of the lift: the lobby and the three flats
   const KEYS = ['', 'worker', 'shop', 'mayor'];      // which flat is at which stop
 
   // ---------- small builders ----------
@@ -81,11 +82,11 @@ export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, te
   // ---------- the flats ----------
   // x1..x2, z1..z2 are the inside of the flat; the window wall is the south one (the mayor's flat has the north one too)
   const FLATS = {
-    worker: {key: 'worker', title: 'Квартира рабочего', who: 'рабочий', n: 4, floor: 3, Y: STOPS[1], ceil: 2.45, x1: 130.7, x2: 136.7, z1: 229.6, z2: 233.6, door: {z: 230.4, w: 1.0},
+    worker: {key: 'worker', title: 'Квартира рабочего', who: 'рабочий', n: 6, floor: 2, Y: STOPS[1], ceil: 2.45, x1: 130.7, x2: 136.7, z1: 229.6, z2: 233.6, door: {z: 230.4, w: 1.0},
       c: {floor: 0x6c7076, wall: 0x8f948c, wood: 0x8a7a64, cloth: 0x6a7f8e, metal: 0x9aa0a6}, windows: [], pieces: []},
-    shop: {key: 'shop', title: 'Квартира начальника цеха', who: 'начальник цеха', n: 31, floor: 10, Y: STOPS[2], ceil: 2.9, x1: 130.7, x2: 138.2, z1: 227.6, z2: 233.6, door: {z: 228.6, w: 1.0},
+    shop: {key: 'shop', title: 'Квартира начальника цеха', who: 'начальник цеха', n: 10, floor: 3, Y: STOPS[2], ceil: 2.9, x1: 130.7, x2: 138.2, z1: 227.6, z2: 233.6, door: {z: 228.6, w: 1.0},
       c: {floor: 0x8b7355, wall: 0xb9ad98, wood: 0x6e4f33, cloth: 0x4f6a5a, metal: 0xaab0b6}, windows: [], pieces: []},
-    mayor: {key: 'mayor', title: 'Квартира мэра', who: 'мэр поселения', n: 72, floor: 18, Y: STOPS[3], ceil: 3.8, x1: 130.7, x2: 140.5, z1: 224.4, z2: 233.6, door: {z: 231.0, w: 1.2},
+    mayor: {key: 'mayor', title: 'Квартира мэра', who: 'мэр поселения', n: 14, floor: 4, Y: STOPS[3], ceil: 3.8, x1: 130.7, x2: 140.5, z1: 224.4, z2: 233.6, door: {z: 231.0, w: 1.2},
       c: {floor: 0x5e4129, wall: 0xcdbf9f, wood: 0x3d2616, cloth: 0x6b2c2f, metal: 0xc9a85a}, windows: [], pieces: []},
   };
   for (const f of Object.values(FLATS)) { f.area = (f.x2 - f.x1) * (f.z2 - f.z1); f.top = f.Y + f.ceil; }
@@ -199,8 +200,8 @@ export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, te
   cabPart(122, 2.46, 225.6, 123.2, 2.5, 226.8, lampIn);
   const cabLight = new THREE.PointLight(0xfff0d8, 3, 7, 1.5); cabLight.position.set(122.3, 2.2, 226.3); cab.add(cabLight);
   // the buttons of the cabin (one for every stop) and a call panel at every floor
-  const floorName = ['вестибюль', 'кв. 4 · рабочий', 'кв. 31 · начальник цеха', 'кв. 72 · мэр'];
-  const floorNo = ['1', '3', '10', '18'];
+  const floorName = ['вестибюль', ...['worker', 'shop', 'mayor'].map(k => `кв. ${FLATS[k].n} · ${FLATS[k].who === 'мэр поселения' ? 'мэр' : FLATS[k].who}`)];
+  const floorNo = ['1', ...['worker', 'shop', 'mayor'].map(k => String(FLATS[k].floor))];
   const btn = STOPS.map((y, k) => {
     const p = panel(THREE, 0.5, 0.3, 120, {depthTest: true, order: 3});
     p.mesh.position.set(SH.x1 + 0.1, 1.2 + (k % 2) * 0.0, 225.1 + k * 0.62); p.mesh.rotation.y = Math.PI / 2;
@@ -255,7 +256,7 @@ export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, te
     const d = L.target - L.y;
     if (Math.abs(d) < 1e-4 && !L.v) return;
     const riding = P.pos.x > SH.x1 && P.pos.x < 124.4 && P.pos.z > SH.z1 && P.pos.z < SH.z2 && Math.abs(P.pos.y - L.y) < 0.7;
-    const vmax = Math.min(7, Math.sqrt(2 * 2 * Math.abs(d)) + 0.15);
+    const vmax = Math.min(1, Math.sqrt(2 * 2 * Math.abs(d)) + 0.15);   // (1 m/s, a lift of a low house; 7 m/s in the tower of 55 m)
     L.v = Math.sign(d) * Math.min(vmax, Math.abs(L.v) + 2 * dt);
     const step = L.v * dt;
     if (Math.abs(step) >= Math.abs(d)) { L.y = L.target; L.v = 0; } else L.y += step;

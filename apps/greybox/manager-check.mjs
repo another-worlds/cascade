@@ -498,7 +498,12 @@ check(A.P.pos.z > 15, 'gate: and out again, to the settlement');
 // 16c. The shift goes home by the tram of the settlement (line 1, `transit-scene.mjs`): out of the gate, onto the platform
 // at the works stop, and the car that comes there with its doors open takes them to the housing blocks and goes on.
 check(A.S.dock.crews[0][0].g.visible && !A.S.dock.crews[1][0].g.visible, 'dock: one crew stands at the transport until the second is hired and has come');
-const nextChange = () => { const h = A.shop.s.t % 24; return [6, 14, 18, 22, 30].map(b => b - h).filter(d => d > 0.2).sort((a, b) => a - b)[0]; };
+// (the end of the window of a shift that is on duty now: until 17.12.2026 this took the next of 6, 14, 18, 22 and 30, and at 18
+// nobody leaves in three shifts of 8; the loop below then waited out the 4 hours to 22:00 at a game hour of 6 s, not at 30 s)
+const nextChange = () => {
+  const h = A.shop.s.t % 24, ends = A.shop.s.people.filter(p => p.duty).map(p => A.shop.window(p.shift)[1]);
+  return (ends.length ? ends : [6, 14, 18, 22, 30]).flatMap(b => [b - 24, b, b + 24]).map(b => b - h).filter(d => d > 0.2).sort((a, b) => a - b)[0];
+};
 // bench set-up: the avenue is empty at the gate and a car is about to leave the labour exchange stop for the works (the line
 // runs the whole day, and a car comes to the works every 76 s by itself, see the 23rd section)
 { const c = A.TR.cars[0]; c.k = 9; c.phase = 'dwell'; c.t = 0; c.pos.set(A.TR.XN, 0, A.TR.STOPS[1].z); c.open = 1; c.dir = -1; }
@@ -570,7 +575,7 @@ page = open('?speed=1'); A = page.api; tick(3);
   check(P.pos.z > 227 && P.pos.y === 0 && P.pos.x > HM.lobby.x1 && P.pos.x < HM.lobby.x2, 'house: the door opens by hand and the body is in the lobby', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)})`);
   check(/Доска жильцов/.test(gazeLabel(wp3(HM.board.mesh))), 'lobby: the board of residents is there', A.label || '');
   const bt = HM.board.canvas.getContext('2d').texts.join('|');
-  check(/мэр/.test(bt) && /начальник цеха/.test(bt) && /рабочий/.test(bt) && /кв\. 4 /.test(bt) && /кв\. 31/.test(bt) && /кв\. 72/.test(bt), 'lobby: the board lists the three flats by post', bt.slice(0, 120));
+  check(/мэр/.test(bt) && /начальник цеха/.test(bt) && /рабочий/.test(bt) && /кв\. 6 /.test(bt) && /кв\. 10 /.test(bt) && /кв\. 14 /.test(bt), 'lobby: the board lists the three flats by post', bt.slice(0, 120));
 
   // the lift: called by a panel within reach, it carries the body metre by metre
   let longest = 0, riding = 0, eyesOk = true;
@@ -632,7 +637,7 @@ page = open('?speed=1'); A = page.api; tick(3);
     // out to the cabin again
     walk(...inWay[f.key].slice(0, -1).reverse(), [129.8, f.door.z + f.door.w / 2], [127.6, f.door.z + 0.5]);
   });
-  check(longest < 0.2 && riding > 60 * 10 && eyesOk, 'lift: it moves the body smoothly: no jump in 51 m, the camera stays in the eyes (no teleport, BODY-1)', `${(riding / 60).toFixed(0)} s, the longest step ${longest.toFixed(3)} m per frame`);
+  check(longest < 0.2 && riding > 60 * 10 && eyesOk, 'lift: it moves the body smoothly: no jump in 13 m, the camera stays in the eyes (no teleport, BODY-1)', `${(riding / 60).toFixed(0)} s, the longest step ${longest.toFixed(3)} m per frame`);
   const uniq = new Set(seen.map(o => o.plateLab));
   check(uniq.size === 3, 'flat: three flats have three different nameplates');
   // down again and a call from the lobby

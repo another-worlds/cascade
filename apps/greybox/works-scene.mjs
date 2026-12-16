@@ -18,8 +18,8 @@
 //   to the dock, to the pile by the ramp of the cargo ship.
 //
 // Greybox simplifications, marked. The numbers (the store, the kits, the modules) are the model's; the
-// loader and the trucks are a picture of them that runs in bench seconds, while an hour of the bench is six
-// seconds: the truck that came at 07:00 is unloaded by noon, and the store on the floor fills later than the
+// loader and the trucks are a picture of them that runs in bench seconds, while an hour of the bench is thirty
+// seconds: the truck that came at 07:00 is unloaded in the morning, and the store on the floor fills later than the
 // number on the board. With the bench time at ×5 and more the vehicles stand and the
 // counts jump. A kit is one crate here. The work on the module is a JS stand-in for the rules of the world
 // core (`crates/cascade-core/src/service.rs`: `turn`, `take_out`, `put_in`, `covered`, `module_problems`):
@@ -572,9 +572,12 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       [cp([N.gin, N.gout, N.lane, N.sup]), () => { const k = Math.min(4 * PALLET, supply.left); supply.left -= k; fork.carry = k; fork.what = 'kits'; }],
       [cp([N.lane, N.gout, N.gin, N.a1, N.a2, N.store]), () => { W.pending -= fork.carry; fork.carry = 0; W.trips++; }],
       [cp([N.a2, N.a1, N.gin]), null]];
-    if (out.state === 'parked' && W.rack >= 6 && out.load < 24) return [
+    // `what` is 'mods' from the start of a run with modules to their drop on the truck, and the truck waits for it; until
+    // 17.12.2026 it stayed 'mods' after the drop, and the truck then went only full (24), which at a game hour of 30 s is
+    // not before the evening: it went at all only when the kits came between two runs of modules
+    if (out.state === 'parked' && W.rack >= 6 && out.load < 24) return fork.what = 'mods', [
       [cp([N.rack]), () => { const k = Math.min(12, W.rack, 24 - out.load); W.rack -= k; fork.carry = k; fork.what = 'mods'; }],
-      [cp([N.gin, N.gout, N.lane, N.mod]), () => { out.load += fork.carry; fork.carry = 0; out.idle = 0; W.loaders++; }],
+      [cp([N.gin, N.gout, N.lane, N.mod]), () => { out.load += fork.carry; fork.carry = 0; fork.what = ''; out.idle = 0; W.loaders++; }],
       [cp([N.lane, N.gout, N.gin]), null]];
     if (fork.g.position.distanceTo(N.home) > 0.1) return [[cp([N.home]), () => { fork.g.rotation.y = Math.PI; }]];
     return null;
@@ -611,7 +614,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     const day = shop.day();
     if (day !== lastDay) { lastDay = day; W.rack = 0; }   // what the truck did not take by 06:00 is in the count of the dock
     if (snap) {   // a time-lapse: the vehicles stand, the counts are the model's
-      W.pending = 0; supply.left = 0; fork.carry = 0; fork.job = null; fork.g.position.copy(N.home);
+      W.pending = 0; supply.left = 0; fork.carry = 0; fork.what = ''; fork.job = null; fork.g.position.copy(N.home);
       pend.fill(0); tug.queue = []; tug.load = []; tug.legs = []; tug.path = []; tug.stage = 'home'; tug.wait = 0; tugG.position.copy(T.home); tugG.rotation.y = Math.PI;
       if (supply.state !== 'none') { supply.state = 'none'; supply.g.visible = false; }
       if (out.state !== 'parked') { out.state = 'parked'; out.g.position.copy(OUT.park); out.g.rotation.y = 0; }
