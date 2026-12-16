@@ -181,9 +181,11 @@ const FRAG_MAIN = `
 export function gfxKinds({S, T}) {
   const k = new Map(), {OUT, IN} = S.kit, M = T && T.TK ? T.TK.M : {};
   const set = (m, name) => { for (const x of [m].flat()) if (x) k.set(x, name); };
-  set(OUT.ground, 'soil'); set(OUT.road, 'asphalt'); set(OUT.plaza, 'pavers'); set([OUT.wall, OUT.wallDark], 'panels'); set([OUT.tower, OUT.home, OUT.block], 'block');
+  set(OUT.ground, 'soil'); set(OUT.road, 'asphalt'); set(OUT.plaza, 'pavers'); set([OUT.wall, OUT.wallDark], 'panels'); set(OUT.block, 'block');
   set(OUT.steel, 'ribbed'); set(OUT.tram, 'plates');
   set([OUT.lawn, OUT.meadow, OUT.land], 'soil'); set(OUT.pane, 'smooth');   // (17.12.2026: the yards, the meadows and the land round them; the panes of the houses)
+  // (17.12.2026, later: the housing as habitat modules of a colony: a shell of sheets, not of concrete blocks; bands of colour, glass and solar panels smooth)
+  set([OUT.home, OUT.tower], 'plates'); set([OUT.teal, OUT.amber, OUT.violet, OUT.solar, OUT.rail, OUT.hothouse], 'smooth');
   set(IN.floor, 'floor'); set(IN.wall, 'panels'); set([IN.hull, IN.hullDark], 'plates'); set(IN.crate, 'planks'); set([IN.vest, IN.legs, IN.skin], 'cloth'); set([IN.office, IN.table], 'smooth');
   set(M.pad, 'slabs'); set([M.plate, M.body], 'plates'); set([M.hall, M.booth], 'ribbed'); set(M.school, 'panels'); set([M.crate, M.bad], 'planks'); set(M.glass, 'smooth');
   set([M.vest, M.legs, M.skin, M.awn], 'cloth');
