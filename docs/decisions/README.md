@@ -57,3 +57,4 @@ stay as a record.
 | [0046](0046-the-mechanic-of-hangar-t3.md) | The mechanic of Hangar Т-3: a second body in the hall, for 450 кр | accepted, 2026-12-16 |
 | [0047](0047-flying-without-a-check-when-all-is-well.md) | «Стриж» flies without a check when all is well | accepted, 2026-12-16 |
 | [0048](0048-a-living-library-of-practices.md) | A living library of practices in research/ | accepted, 2026-12-16 |
+| [0049](0049-wear-is-the-history-of-events.md) | Wear is the history of events, never time | accepted, 2026-12-16 |

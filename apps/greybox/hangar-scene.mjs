@@ -1299,6 +1299,8 @@ export async function run({THREE, ServiceHall, canvas, ui, storage, size, host =
         }
         if (p.kind === 'power_module') state += ` · ${Math.round(p.charge_mv / 1000)} В`;
         if (p.damaged) state += ' · НЕИСПРАВНА';
+        // the history the inspection shows: wear is only what happened to it (vision 10.2)
+        if (p.history?.length) state += ` · износ ${p.wear} %: ${p.history.map(e => e.what.split(',')[0]).join(', ')}`;
         line = `${p.name} · ${kg} кг${state}`;
         if (p.kind === 'power_module' && V.dock === 'bay' && V.cart_latched && (p.place.at === 'cart' || (p.place.at === 'slot' && p.place.asm === 0)))
           line += p.place.at === 'cart' ? ' · E держать — вкатить в ложе' : ' · E держать — выкатить на тележку';
