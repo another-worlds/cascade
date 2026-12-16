@@ -8,7 +8,10 @@ export const LAND = {
   pad: {x1: 104, x2: 150, z1: 18, z2: 48}, hall: {x1: 104, x2: 150, z1: 50, z2: 74, h: 14},
   school: {x1: 72, x2: 96, z1: 52, z2: 72, h: 9}, yard: {x1: 72, x2: 96, z1: 40, z2: 52},
   market: {x1: 156, x2: 178, z1: 58, z2: 70, h: 8}, row: {x1: 156, x2: 178, z1: 44, z2: 58},
-  bay: {x: 30, z: 23}, berth: {x: 118, z: 33}, slots: [{x: 138, z: 24}, {x: 138, z: 41}], store: {x: 104.6, z: 21.6},
+  bay: {x: 30, z: 23}, slots: [{x: 138, z: 24}, {x: 138, z: 41}],
+  // inside the hall of the shuttle works: the slip (the hull stands on it nose to the north), the gate and the person door in
+  // the north wall, the receiving door in the west wall, the first column of the racks of the store
+  slip: {x: 127, z: 62}, gate: {x1: 119, x2: 135, h: 8}, door: {x1: 105, x2: 106.4}, recv: {z1: 58.5, z2: 61.5, h: 3.2}, store: {x: 107.1, z: 51.2},
 };
 
 export function townKit({THREE, scene, S, pick, text, INK}) {

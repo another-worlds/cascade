@@ -434,15 +434,16 @@ export function paintMap(g, W, H, s, tools = {}) {
         if (span < 700) label(span < 320 ? 'ост. ' + st.name : st.short, X(ln.xn + 3) - (span < 320 ? 110 : 60), Y(st.z), 16, INK.dim, 33, {cands: [[0, 0], [0, 22], [0, -22]]});
       }
     }
-    // the pad of the shuttle works: the hull that is being built, by the modules already in it
+    // the shuttle works: the hull on the slip in the hall, by the modules already in it; the finished shuttles on the pad
     if (W0.pad && span < 2500) {
       const r = wr(W0.pad.x1, W0.pad.x2, W0.pad.z1, W0.pad.z2), pd = live.pad;
       if (seen(r) && sA > 0.02) {
         g.globalAlpha = sA; g.strokeStyle = 'rgba(79,214,255,0.5)'; g.lineWidth = 1.4; if (g.setLineDash) g.setLineDash([6, 5]); g.strokeRect(r.x, r.y, Math.max(r.w, 4), Math.max(r.h, 4)); if (g.setLineDash) g.setLineDash([]);
-        const f = Math.max(0, Math.min(1, pd.inHull / pd.per)), hw = Math.max(r.w * 0.5, 4), hh = Math.max(r.h * 0.34, 3), hx = r.x + r.w * 0.12, hy = r.y + r.h * 0.33;
-        g.fillStyle = 'rgba(79,214,255,0.10)'; g.fillRect(hx, hy, hw, hh); g.fillStyle = pd.crews ? 'rgba(79,214,255,0.55)' : 'rgba(150,175,215,0.4)'; g.fillRect(hx, hy, hw * f, hh);
+        // the hull in work fills from the tail (the south end of the slip) to the nose as its modules are fitted
+        const f = Math.max(0, Math.min(1, pd.inHull / pd.per)), sl = W0.slip && wr(W0.slip.x1, W0.slip.x2, W0.slip.z1, W0.slip.z2);
+        if (sl) { const sw = Math.max(sl.w, 3), sh = Math.max(sl.h, 6); g.fillStyle = 'rgba(79,214,255,0.10)'; g.fillRect(sl.x, sl.y, sw, sh); g.fillStyle = pd.crews ? 'rgba(79,214,255,0.6)' : 'rgba(150,175,215,0.4)'; g.fillRect(sl.x, sl.y, sw, sh * f); }
         g.globalAlpha = 1;
-        if (span < 900) label(pd.crews ? `челнок: ${pd.inHull} из ${pd.per} мод.${pd.ready ? ` · готовых ${pd.ready}` : ''}` : 'стапель: бригад нет', r.x + r.w / 2, r.y + r.h * 0.82, 16, pd.crews ? CYAN : INK.dim, 50, {cands: [[0, 0], [0, 22]]});
+        if (span < 900) label(pd.crews ? `челнок: ${pd.inHull} из ${pd.per} мод.${pd.ready ? ` · готовых ${pd.ready}` : ''}${pd.back ? ` · возврат ${pd.back}` : ''}` : 'стапель: бригад нет', r.x + r.w / 2, r.y + r.h * 0.82, 16, pd.crews ? CYAN : INK.dim, 50, {cands: [[0, 0], [0, 22]]});
       }
     }
     // the buildings by their footprints
@@ -580,6 +581,8 @@ export function paintMap(g, W, H, s, tools = {}) {
       const pts = rot(c.x, c.z, 0.75, 1.3, c.yaw); poly(pts); g.fillStyle = c.on ? AMBER : '#d98a3d'; g.fill(); g.strokeStyle = 'rgba(8,16,30,0.9)'; g.lineWidth = 1; g.stroke();
       if (span < 260) label(c.on ? 'тачка · вы за рулём' : 'тачка', X(c.x), Y(c.z), 16, INK.dim, 28, {cands: [[44, 0], [-44, 0], [0, 20]]});
     }
+    // a finished shuttle on the pad of the works (or on its way there), by the footprint of its hull
+    for (const h of live.pad.out || []) { poly(rot(h.x + 0.75 * Math.cos(h.yaw), h.z - 0.75 * Math.sin(h.yaw), 2.6, 8.2, h.yaw + Math.PI / 2)); g.fillStyle = 'rgba(79,214,255,0.55)'; g.fill(); g.strokeStyle = 'rgba(215,230,234,0.9)'; g.lineWidth = 1.2; g.stroke(); }
     const hl = live.hauler;
     if (hl && hl.on) { const pts = rot(hl.x, hl.z, 1.15, 2.6, hl.yaw); poly(pts); g.fillStyle = '#7fb6c9'; g.fill(); g.strokeStyle = 'rgba(8,16,30,0.9)'; g.lineWidth = 1; g.stroke();
       if (span < 420) label('тягач с модулями', X(hl.x), Y(hl.z), 16, INK.dim, 30, {cands: [[0, -20], [0, 20]]}); }

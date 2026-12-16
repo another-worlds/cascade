@@ -1,7 +1,7 @@
 // The town the mayor keeps going, in the world (Misha's slice, a proposal): three greybox buildings in the free land
 // east of the plaza, on the manager bench. The numbers are `district-model.mjs`'s (the shuttle works, the school,
 // the market); the scene files only draw them and read them out on the boards.
-// - «Цех челноков» with its pad, its crews and the hauler of modules is `shuttle-scene.mjs`; it is built from here
+// - «Цех челноков» with its hall, its slip, its pad, its crews and the hauler of modules is `shuttle-scene.mjs`; it is built from here
 //   and its things are part of this file's answer, so the bench sees one town.
 // - «Учебный центр»: the teachers stand in the yard; «Торговый ряд»: a stall opens for each trader.
 // Each building has a sign on its wall and a board with the live numbers: staff, today's work.
@@ -92,9 +92,9 @@ export function buildTown({THREE, scene, solids, floors, blockers, S, panel, tex
       default: return '';
     }
   }
-  const can = u => false;          // nothing here is taken by the hand yet
-  const use = (u, P) => '';
-  const place = name => null;      // bench only (?place=NAME): a start for a check or a picture
+  const can = u => SW.can(u);                 // the hand: a module at the racks and at the hull of the shuttle works
+  const use = (u, P) => SW.use(u, P);
+  const place = name => SW.place(name);       // bench only (?place=NAME): a start for a check or a picture
 
   let tBoards = -1e9;
   function tick({dt, pace, snap, now, P}) {

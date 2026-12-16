@@ -778,7 +778,7 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
   A.district.setShCrews(2); A.district.setFeed(12); A.district.setTeachers(1); A.district.setStalls(3); A.district.setLevy(5);
   A.district.advance(1); tick(40);
   check(/бригад 2/.test(names(TS.panels.works)) && /нужно 12/.test(names(TS.panels.works)) && /преподавателей 1/.test(names(TS.panels.school)) && /лотков 3/.test(names(TS.panels.market)) && /налог на зарплату 5 %/.test(names(TS.panels.market)), 'town world: the boards follow the model: crews, modules needed and given, teachers, stalls, the levy', names(TS.panels.works).slice(0, 200));
-  // the hauler really drives from the gate to the store of the works and back, at the pace of the model clock
+  // the hauler really drives from the gate to the receiving door of the works and back, at the pace of the model clock
   {
     const A0 = A.district;
     let steps = [], prev = null, far = 0, loadedSeen = false, emptyBack = false, last = null;
@@ -791,7 +791,7 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
       if (WK.trip && WK.trip.in && far > 95) emptyBack = true;
       if (i > 60 * 3500) break;
     }
-    check(far > 95 && far < 110, 'hauler: it drives the modules from the gate of the shop 70 m to the store of the works', `as far as x ${far.toFixed(0)} m`);
+    check(far > 95 && far < 110, 'hauler: it drives the modules from the gate of the shop along the road to the lane by the hall of the works', `as far as x ${far.toFixed(0)} m`);
     check(Math.max(...steps) < 1.2 && loadedSeen && emptyBack, 'hauler: it goes there loaded and comes back empty, with no jump from point to point (no teleport)', `longest step ${Math.max(...steps).toFixed(2)} m of ${steps.length}`);
   }
   // the crates: the pallet by the gate shows the queue, the store of the works shows its count, the hauler its load
@@ -800,7 +800,7 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
     const shown = (list) => list.filter(m => m.visible).length;
     check(shown(TS.palletCrates) === Math.min(24, WK.queue) && shown(TS.storeCrates) === WK.store, 'hauler: the pallet by the gate and the store of the works show as many crates as the model has', `pallet ${shown(TS.palletCrates)}/${WK.queue}, store ${shown(TS.storeCrates)}/${WK.store}`);
   }
-  // the pad: the hull grows by stages with its percent, a finished shuttle waits for the fleet and is taken
+  // the slip and the pad: the hull grows by stages with its percent, a finished shuttle waits for the fleet and is taken
   {
     page = open('?speed=1&post=mayor'); A = page.api; tick(3);
     const TS2 = A.T, d2 = A.district, W2 = d2.d.works;
@@ -822,11 +822,11 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
     check(lo.length && hi.length && Math.max(...lo) < Math.min(...hi) && stages.every((s, i) => i === 0 || s[0] < stages[i - 1][0] || s[1] >= stages[i - 1][1]), 'pad: the hull in work grows with its percent: a cradle and a keel first, the shell and wings last', `parts ${Math.min(...lo)}..${Math.max(...lo)} at <20 %, ${Math.min(...hi)}..${Math.max(...hi)} at >80 %`);
     check(sawTow && sawReady && sawLift && gone, 'pad: a finished shuttle is towed to its berth, stands there until the fleet takes it, and then lifts off and is gone', `${sawTow} ${sawReady} ${sawLift} ${gone}`);
     check(W2.taken >= 1 && readyUntil !== null && Math.floor(readyUntil % 24) === 18, 'pad: the fleet takes it at 18:00 (and not before): it lifts off then', `taken at ${readyUntil && readyUntil.toFixed(1)} h`);
-    // the eyes read the pad
-    A.goPlace('pad'); tick(3);
+    // the eyes read the slip (since 16.12.2026 the hull in work stands inside the hall; the checks of the hall are in manager-check-inside.mjs)
+    A.goPlace('slip'); tick(3);
     const hullAt = TS2.pad().work.g.position;
-    aimAt(new REAL.Vector3(hullAt.x, 2.2, hullAt.z));
-    check(/Площадка цеха челноков/.test(A.label || ''), 'pad: the eyes find the hull on the pad and the visor reads the percent', A.label || '');
+    aimAt(new REAL.Vector3(hullAt.x - 2.4, 0.5, hullAt.z));
+    check(/Стапель: челнок № \d+, этап «[^»]+», \d+ %/.test(A.label || ''), 'pad: the eyes find the hull on the slip and the visor reads the percent', A.label || '');
   }
   // the levers: on the console by the table and in the visor, the same notches
   {

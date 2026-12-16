@@ -39,6 +39,7 @@ export const SUPPLY_H = 7;     // the truck with kits comes at 07:00
 export const UNLOAD_H = 0.2;   // hours a loader needs for one pallet
 export const INJ = 0.0005;     // injuries per worked hour at the norm, rested, inside the eight hours
 export const PIECE = 4;        // credits for a module made by the player's own hands
+export const WEAK_K = 0.4, WEAK_NEW = 0.04;   // hidden faults: the share of good modules at full fatigue; and what an untried newcomer adds
 export const LEVY_MOOD = 0.5;  // discontent a day per unit of the levy rate: the levy on wages (the mayor's lever) is taken from pay
 // Windows on the 06:00..30:00 axis of one working day. Overtime lengthens shifts A and B: with four hours
 // they are two shifts of 12; the third shift keeps its night.
@@ -72,6 +73,7 @@ export function clockOf(t) {
 export function createShop(seed = 7) {
   const r = rng(seed);
   const ri = rng(seed ^ 0x51ed27);   // injuries draw from their own stream: a lever does not reshuffle the scrap
+  const rq = rng(seed ^ 0x2b7e15);   // so do hidden faults
   let nextId = 1;
   const person = (name, o) => ({id: nextId++, name, shift: 'A', state: 'staff', skill: 1, potential: 1, known: true, isNew: false,
     fatigue: 0, mood: 0.12, blockH: 0, workedH: 0, acc: 0, bench: -1, duty: false, off: false, planShift: null, planOff: false,
@@ -82,7 +84,7 @@ export function createShop(seed = 7) {
     stock: 30, supply: null, supplyDay: 0, healK: 1, injuries: 0,
     // the hooks of the town above (district-model.mjs): the school, the market, the levy on wages; all at rest at the start
     learnK: 1, trainK: 0, restK: 1, levy: 0,
-    people: [], cards: [], inForce: [], log: [], days: [], today: {made: 0, scrap: 0, overtimeH: 0, injuries: 0, idleH: 0},
+    people: [], cards: [], inForce: [], log: [], days: [], today: {made: 0, scrap: 0, weak: 0, overtimeH: 0, injuries: 0, idleH: 0},
     goal: {from: 'Мэр поселения', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open', n: 1, budget: 9000, asked: null},
     events: [], shown: {}, quits: 0,
   };
@@ -203,11 +205,11 @@ export function createShop(seed = 7) {
     const wages = s.people.filter(p => p.state === 'staff' || p.state === 'clinic').length * WAGE + Math.round(s.today.overtimeH * WAGE / 8 * 1.5);
     // the levy of the settlement is a share of the wages paid: the fund pays them out whole, the share goes on to the district budget
     const levy = Math.round(wages * s.levy);
-    s.days.push({day: d, made, scrap: s.today.scrap, good, injuries: s.today.injuries, idleH: s.today.idleH, stock: s.stock, wages, levy});
+    s.days.push({day: d, made, scrap: s.today.scrap, good, weak: s.today.weak, injuries: s.today.injuries, idleH: s.today.idleH, stock: s.stock, wages, levy});
     s.fund -= wages;
     say(`День ${d}: ${good} годных модулей, брак ${s.today.scrap}${s.today.injuries ? ', травм ' + s.today.injuries : ''}. Зарплата ${wages} кр${levy ? ', из них налог поселению ' + levy + ' кр' : ''}.`);
     if (s.today.idleH > 1) say(`Станки стояли без корпусов ${Math.round(s.today.idleH)} ч: склад был пуст.`);
-    s.today = {made: 0, scrap: 0, overtimeH: 0, injuries: 0, idleH: 0};
+    s.today = {made: 0, scrap: 0, weak: 0, overtimeH: 0, injuries: 0, idleH: 0};
     for (const p of staff()) {
       if (s.levy) p.mood = Math.min(1, p.mood + s.levy * LEVY_MOOD);   // a smaller pay packet: discontent
       p.off = p.planOff; p.planOff = false;
@@ -331,6 +333,9 @@ export function createShop(seed = 7) {
           p.acc -= 1; p.kit = false;
           const scrapP = 0.03 + 0.3 * p.fatigue * p.fatigue + (p.isNew && !p.known ? 0.05 : 0);
           const scrap = r() < scrapP;
+          // a hidden fault: the module passes the bench and counts as good; tired hands and untried hands leave more of them.
+          // Nobody in the shop sees it: it shows where the module is tested before it is fitted (the shuttle works)
+          if (!scrap && rq() < WEAK_K * p.fatigue * p.fatigue + (p.isNew && !p.known ? WEAK_NEW : 0)) s.today.weak++;
           s.today.made++; if (scrap) s.today.scrap++;
           s.events.push({type: 'made', bench: p.bench, scrap, id: p.id});
           if (s.stock > 0) { s.stock--; p.kit = true; } else { p.acc = 0; break; }

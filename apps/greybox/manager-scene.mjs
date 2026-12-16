@@ -1238,7 +1238,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     worldC = {
       edge: {x1: E.x1, x2: E.x2, z1: B.works.z1, z2: E.z2},
       blds: [...Object.entries(B).map(([id, b]) => ({id, ...b})), {id: 'home4', ...HM.BX}, {id: 'shuttle', ...LAND.hall}, {id: 'school', ...LAND.school}, {id: 'market', ...LAND.market}],
-      pad: LAND.pad,
+      pad: LAND.pad, slip: {x1: LAND.slip.x - 2.6, x2: LAND.slip.x + 2.6, z1: LAND.slip.z - 9, z2: LAND.slip.z + 7.5},
       shop: {x1: X1, x2: X2, z1: Z1, z2: Z2, office: {x1: OF.x1, x2: OF.x2, z1: OF.z1, z2: OF.z2}, gate: [-1.6, 1.6], cargo: [S.CARGO.x1, S.CARGO.x2], store,
         rack: {x: N.rack.x, z: N.rack.z}, benches: BENCH.map(b => ({x: b.x, z: b.z}))},
       plaza: {x1: B.works.x1, x2: B.works.x2, z1: 12.3, z2: 40},
@@ -1309,7 +1309,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         cars: TR.cars.map(c => ({x: c.pos.x, z: c.pos.z, hw: TR.HX, hl: TR.HZ, open: c.open > 0.5, riders: c.riders})),
         carts: TR.carts.map(c => ({x: c.x, z: c.z, yaw: c.yaw, on: c.occupied})),
         hauler: {x: T.hauler.position.x, z: T.hauler.position.z, yaw: T.hauler.rotation.y, on: T.hauler.visible},
-        pad: {inHull: D.works.inHull, per: SHUTTLE_N, ready: D.works.ready, built: D.works.built, store: D.works.store, crews: D.works.crews},
+        pad: {inHull: D.works.inHull, per: SHUTTLE_N, ready: D.works.ready, built: D.works.built, store: D.works.store, crews: D.works.crews, pct: district.worksPct(), back: D.works.rejected,
+          out: T.hulls.filter(h => h.state === 'tow' || h.state === 'ready').map(h => ({x: h.g.position.x, z: h.g.position.z, yaw: h.g.rotation.y}))},
         veh: works.vehicles.map((m, i) => ({k: ['supply', 'out', 'fork'][i], x: m.g.position.x, z: m.g.position.z, yaw: m.g.rotation.y, hw: m.half[0], hl: m.half[1], on: m.g.visible, load: [m.left, m.load, m.carry][i] || 0})),
         cargo: {state: S.SHIP.state, y: S.SHIP.y, z: S.SHIP.z, ...cargoBox()}},
       shop: {fund: s.fund, goal: {state: s.goal.state, target: s.goal.target, byDay: s.goal.byDay}, lastGood: sd ? sd.good : null, today: s.today.made - s.today.scrap,

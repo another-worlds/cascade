@@ -26,6 +26,10 @@
 //   town for it. The mayor's lever: how many modules a day go there; what is left goes to the dock, as before.
 //   A small hauler carries them from the shop gate (`haul`): the trip is a state of the model, so the scene
 //   only draws where the hauler is.
+//   Worked out (16.12.2026): a shuttle is built in named stages (`STAGES`); every module that comes to the works is
+//   tested at the door, and one with a hidden fault of the shop (`manager-model.mjs`, tired or untried hands) goes
+//   to the cage of returns instead of the store: the push of the shop shows here, a post away. A hand may take a
+//   module from the store and fit it into the hull (`handTake`, `handFit`): the same count the crews keep.
 // - Three services, each with staff from the labour exchange and a daily cost, each with an effect the shop
 //   already has a place for: medicine (medics shorten healing), education («Учебный центр»: teachers make
 //   newcomers come stronger and learn faster), commerce («Торговый ряд»: stalls; off shift discontent falls
@@ -56,6 +60,10 @@ export const FEED_MAX = 24, FEED_STEP = 6;           // the lever: modules a day
 export const WORKS_STORE = 36, HAUL_CAP = 12, HAUL_H = 2;   // what the works can hold; a trip of the hauler; hours one way
 export const READY_MAX = 2, FLEET_H = 18;            // shuttles that can stand on the pad; the fleet takes them at 18:00
 export const SHUTTLE_PRICE = 1200, BONUS = 1500;     // the fleet pays for a shuttle; the governor's bonus for a quick one
+// the stages of one shuttle, by the share of its modules already fitted: what the crews do between two modules
+export const STAGES = [{at: 0, name: 'стапель и киль'}, {at: 0.14, name: 'шпангоуты'}, {at: 0.3, name: 'палуба'}, {at: 0.45, name: 'борта'},
+  {at: 0.72, name: 'крыша'}, {at: 0.84, name: 'крылья'}, {at: 0.92, name: 'оперение и двигатели'}, {at: 0.96, name: 'кабина и окраска'}];
+export const REJECT_ASK = 3;                         // returns in two days that put a card on the mayor's stack
 export const CREWS_SH_MAX = 3, TEACH_MAX = 3, STALL_MAX = 3;
 export const WAGE_TOWN = {shuttle: 50, school: 70, market: 50};   // credits a day for one person
 export const LEARN_K = 1.2, TRAIN_K = 0.05, REST_K = 1;   // a teacher: newcomers learn 120 % faster and come 0.05 stronger; a stall: off-shift discontent falls 100 % faster
@@ -87,13 +95,14 @@ export function createDistrict(seed = 7) {
   const S = shop.s;
   const d = {
     post: 'shop', budget: 6000,
-    dock: {cap: DOCK_CAP, stock: 0, crewAt: null, crew: false, crews: 1},
+    dock: {cap: DOCK_CAP, stock: 0, weak: 0, crewAt: null, crew: false, crews: 1},
     clinic: {medics: 1},
     // the town: the shuttle works (a pallet at the gate, a hauler, a store, a hull, a pad), the school, the market
     feed: 0,
-    works: {crews: 0, queue: 0, trip: null, store: 0, inHull: 0, acc: 0, ready: 0, built: 0, taken: 0, starveH: 0, pickDay: 0, hauled: 0, idleH: 0},
+    works: {crews: 0, queue: 0, trip: null, store: 0, inHull: 0, acc: 0, ready: 0, built: 0, taken: 0, starveH: 0, pickDay: 0, hauled: 0, idleH: 0,
+      queueWeak: 0, tested: 0, rejected: 0, lastIn: null, rejLog: [], inHands: 0, byHand: 0},
     school: {teachers: 0}, market: {stalls: 0, boycott: 0},
-    cap: CAPS.at(-1), levy: 0, bonus: null, books: {}, mod: {good: 0, shipped: 0, toWorks: 0}, budget0: 6000, tPrev: 6,
+    cap: CAPS.at(-1), levy: 0, bonus: null, books: {}, mod: {good: 0, shipped: 0, toWorks: 0, weak: 0, weakShipped: 0}, budget0: 6000, tPrev: 6,
     goal: {from: 'Губернатор', what: 'модулей в сутки флоту', now: 24, target: 36, byDay: 7, state: 'none', n: 1, asked: null},
     chair: null, next: null, took: 0, fresh: false, mentored: false, rule8: false,
     cards: [], inForce: [], log: [], days: [], events: [], shown: {}, seenDays: 0, quitsSeen: 0,
@@ -124,6 +133,8 @@ export function createDistrict(seed = 7) {
   const newcomers = () => S.people.filter(p => p.isNew && (p.state === 'staff' || p.state === 'coming')).length;
   const worksNeed = () => d.works.crews * CREW_RATE;   // modules a day the crews can fit
   const inTransit = () => d.works.trip && !d.works.trip.in ? d.works.trip.n : 0;
+  // of `n` modules taken from a heap of `total` with `weak` faulty ones in it, how many are faulty: the heap is mixed evenly
+  const share = (n, total, weak) => total > 0 ? Math.min(weak, Math.round(n * weak / total)) : 0;
 
   // ---------- the mayor's stack ----------
   function card(c) {
@@ -303,6 +314,16 @@ export function createDistrict(seed = 7) {
       if (key === 'lower') { force('Налог на зарплату снижен'); setLevy(LEVIES[Math.max(0, LEVIES.indexOf(d.levy) - 1)], true); }
       else { d.market.boycott = dayOf(S.t) + 3; applyRest(); say('Торговцы недовольны: три дня лотки работают вполсилы, людям тратить негде.'); }
     },
+    reject(key) {
+      const who = d.chair ? short(d.chair) : 'Начальник цеха', style = d.chair ? styleOf(d.chair) : null;
+      if (key === 'cap') { const c = CAPS[Math.max(0, CAPS.indexOf(d.cap) - 1)]; force(`Потолок переработки ${c} ч: из-за возвратов цеха челноков`); setCap(c, true); }
+      else if (key === 'ask') {
+        // how the shop manager answers depends on who he is: the one who presses for the plan changes nothing
+        if (style && style !== 'push' && (S.pace > 1 || S.over > 0)) { if (S.pace > 1) shop.setPace(1); if (S.over > 0) shop.setOver(0, 'Снова три смены по 8 часов: скрытый брак'); say(`${who}: сбавил темп и вернул смены по 8 часов. Скрытого брака станет меньше, выпуск упадёт.`); }
+        else if (style === 'push') say(`${who}: «План важнее. Пусть на входе смотрят лучше».`);
+        else say(`${who}: цех и так идёт в норме, новички ещё учатся.`);
+      } else say('Возвраты цеха челноков оставлены как есть.');
+    },
     rush(key) {
       if (key !== 'rush') { say('Флоту отказано: челнок будет, когда будет.'); return; }
       force(`Челнок флоту к дню ${dayOf(S.t) + 2}: модули цеху челноков на полную`);
@@ -440,6 +461,16 @@ export function createDistrict(seed = 7) {
       title: 'Торговцы просят снизить налог', text: `Налог на зарплату ${d.levy} %: у людей остаётся меньше, лотки пустеют. Торговцы просят вернуть ${LEVIES[Math.max(0, LEVIES.indexOf(d.levy) - 1)]} %.`,
       options: [{key: 'lower', label: `Снизить до ${LEVIES[Math.max(0, LEVIES.indexOf(d.levy) - 1)]} %`, pros: 'Меньше недовольства, торговля живёт', cons: 'Бюджет получает меньше'},
         {key: 'hold', label: 'Оставить как есть', pros: 'Бюджет получает прежнее', cons: 'Три дня лотки работают вполсилы: недовольство не спадает'}]});
+    // the cage of returns fills: the fault was made a post away, in the shop, by tired or untried hands
+    const rej2 = W.rejLog.filter(r => r.day >= day - 1).reduce((a, r) => a + r.n, 0), in2 = W.rejLog.filter(r => r.day >= day - 1).reduce((a, r) => a + r.of, 0);
+    if (rej2 >= REJECT_ASK && ago('reject') > 2) {
+      const lower = CAPS[Math.max(0, CAPS.indexOf(d.cap) - 1)];
+      card({id: 'reject-' + day, kind: 'reject', from: 'Цех челноков', title: 'Цех челноков возвращает модули',
+        text: `Входной контроль вернул ${rej2} из ${in2} модулей за два дня: скрытый брак сборочного цеха. Там усталость ${Math.round(avg('fatigue') * 100)} %, переработка ${S.over} ч, темп ${Math.round(S.pace * 100)} %.`,
+        options: [...(d.cap > 0 ? [{key: 'cap', label: `Потолок переработки: ${lower === 0 ? 'смены по 8 часов' : lower + ' ч'}`, pros: 'Руки отдохнут: скрытого брака станет меньше', cons: 'Выпуск сборочного цеха упадёт'}] : []),
+          {key: 'ask', label: 'Спросить с начальника цеха', pros: 'Даром: он сам решит, как поправить', cons: 'Что он сделает, зависит от того, кто он'},
+          {key: 'leave', label: 'Оставить как есть', pros: 'Сборочный цех даёт свой план', cons: 'Челноки строятся дольше: часть модулей уходит в возврат'}]});
+    }
     if (W.crews >= 1 && day >= 4 && !d.bonus && ago('rush') > 4 && W.inHull + W.store + W.queue >= 3 && SHUTTLE_N - W.inHull <= worksNeed() * 2) card({id: 'rush-' + day, kind: 'rush', from: 'Губернатор',
       title: 'Флоту челнок раньше срока', text: `Флоту нужен челнок к дню ${day + 2}. В работе на площадке ${pct} %. За скорость губернатор даст ${BONUS} кр.`,
       options: [{key: 'rush', label: 'Все модули цеху челноков', pros: `Премия ${BONUS} кр, если флот заберёт челнок к дню ${day + 2}`, cons: `${FEED_MAX} модулей в сутки уйдут от дока: цель флоту пострадает`},
@@ -455,11 +486,13 @@ export function createDistrict(seed = 7) {
     if (wages) book('wages', -wages);
     book('levy', (day.levy || 0) + Math.round(wages * d.levy / 100));
     d.dock.stock += day.good; d.mod.good += day.good;
+    d.dock.weak += day.weak || 0; d.mod.weak += day.weak || 0;   // the hidden faults lie in the heap at the gate, unseen
     // the share of the shuttle works first (the lever), then the dock takes what it can; the rest lies at the gate
-    const take = W.crews > 0 ? Math.max(0, Math.min(d.feed, d.dock.stock, WORKS_STORE - (W.store + W.queue + inTransit()))) : 0;
-    d.dock.stock -= take; W.queue += take; d.mod.toWorks += take;
-    const out = Math.min(d.dock.stock, d.dock.cap);
-    d.dock.stock -= out; d.mod.shipped += out;
+    const take = W.crews > 0 ? Math.max(0, Math.min(d.feed, d.dock.stock, WORKS_STORE - (W.store + W.queue + inTransit() + W.inHands))) : 0;
+    const takeWeak = share(take, d.dock.stock, d.dock.weak);
+    d.dock.stock -= take; d.dock.weak -= takeWeak; W.queue += take; W.queueWeak += takeWeak; d.mod.toWorks += take;
+    const out = Math.min(d.dock.stock, d.dock.cap), outWeak = share(out, d.dock.stock, d.dock.weak);
+    d.dock.stock -= out; d.dock.weak -= outWeak; d.mod.shipped += out; d.mod.weakShipped += outWeak;   // the fleet gets the rest of them: nobody tests at the dock
     d.days.push({day: day.day, made: day.good, shipped: out, stock: d.dock.stock, toWorks: take, wages});
     say(`День ${day.day}: цех дал ${day.good}${take ? ', цеху челноков ' + take : ''}, док вывез ${out}${d.dock.stock ? ', у ворот лежит ' + d.dock.stock : ''}.`);
     if (d.bonus && day.day >= d.bonus.byDay) { say('Премия губернатора за быстрый челнок не заработана: срок вышел.'); d.bonus = null; }
@@ -484,11 +517,20 @@ export function createDistrict(seed = 7) {
   function town(dt) {
     const W = d.works;
     // the hauler: a trip is a state of the model (loaded out to the works, empty back); the scene draws where it is
-    if (W.trip && !W.trip.in && S.t >= W.trip.t1) { W.store += W.trip.n; W.trip.in = true; W.hauled += W.trip.n; d.events.push({type: 'haulIn', n: W.trip.n}); }
+    // at the door of the works every module is tested before it goes to the store; one with a hidden fault goes to the cage of returns
+    if (W.trip && !W.trip.in && S.t >= W.trip.t1) {
+      const n = W.trip.n, rej = W.trip.weak || 0;
+      W.store += n - rej; W.rejected += rej; W.tested += n; W.trip.in = true; W.hauled += n;
+      W.lastIn = {n, rej, t: S.t};
+      if (rej) { W.rejLog.push({day: dayOf(S.t), n: rej, of: n}); say(`Цех челноков: входной контроль вернул ${rej} из ${n} модулей, скрытый брак.`); }
+      else W.rejLog.push({day: dayOf(S.t), n: 0, of: n});
+      if (W.rejLog.length > 12) W.rejLog.shift();
+      d.events.push({type: 'haulIn', n, rej});
+    }
     if (W.trip && S.t >= W.trip.t2) W.trip = null;
     if (!W.trip && W.queue > 0) {
-      const n = Math.min(W.queue, HAUL_CAP);
-      W.queue -= n; W.trip = {n, t0: S.t, t1: S.t + HAUL_H, t2: S.t + 2 * HAUL_H, in: false};
+      const n = Math.min(W.queue, HAUL_CAP), weak = share(n, W.queue, W.queueWeak);
+      W.queue -= n; W.queueWeak -= weak; W.trip = {n, weak, t0: S.t, t1: S.t + HAUL_H, t2: S.t + 2 * HAUL_H, in: false};
       d.events.push({type: 'haul', n});
     }
     // the crews: they work the hours of the day, fit one module after another into the hull, and stand when the store is empty
@@ -535,12 +577,62 @@ export function createDistrict(seed = 7) {
     if (S.quits >= 4 && d.cap > 0) setCap(0, true); else if (S.quits >= 2 && d.cap > 2) setCap(2, true);
     if (d.budget < 1500 && d.levy === 0) setLevy(5, true); else if (d.budget > 5000 && d.levy > 0) setLevy(0, true);
   }
-  // modules are whole and conserved: what the shop made good is somewhere here
+  // modules are whole and conserved: what the shop made good is somewhere here (`back`: in the cage of returns; `hands`: carried by a hand)
   const ledger = () => {
-    const W = d.works, l = {good: d.mod.good, shipped: d.mod.shipped, gate: d.dock.stock, pallet: W.queue, road: inTransit(), store: W.store, hull: W.inHull, built: W.built * SHUTTLE_N};
-    l.sum = l.shipped + l.gate + l.pallet + l.road + l.store + l.hull + l.built;
+    const W = d.works, l = {good: d.mod.good, shipped: d.mod.shipped, gate: d.dock.stock, pallet: W.queue, road: inTransit(), store: W.store, hull: W.inHull, built: W.built * SHUTTLE_N, back: W.rejected, hands: W.inHands};
+    l.sum = l.shipped + l.gate + l.pallet + l.road + l.store + l.hull + l.built + l.back + l.hands;
     return l;
   };
+  // the same for the hidden faults: every one the shop made is at the gate, on the way, returned by the works, or gone to the fleet
+  const weakLedger = () => {
+    const W = d.works, l = {made: d.mod.weak, gate: d.dock.weak, pallet: W.queueWeak, road: W.trip && !W.trip.in ? W.trip.weak || 0 : 0, back: W.rejected, fleet: d.mod.weakShipped};
+    l.sum = l.gate + l.pallet + l.road + l.back + l.fleet;
+    return l;
+  };
+  // ---------- the shuttle in work: its stage, when it will be done, and a hand that helps ----------
+  const worksStage = () => { const p = worksPct(); let k = 0; STAGES.forEach((s, i) => { if (p + 1e-9 >= s.at) k = i; }); return k; };
+  // why the crews stand, or '' when they work or may work: no crews, the pad is full, no modules, the night
+  const worksHold = () => {
+    const W = d.works, h = hourOf(S.t);
+    if (W.crews === 0) return 'бригад нет';
+    if (W.inHull >= SHUTTLE_N) return 'готов, площадка занята';
+    if (W.store === 0) return 'нет модулей';
+    if (h < WORK_FROM || h >= WORK_TO) return 'ночь, цех стоит до 06:00';
+    return '';
+  };
+  // the hour the shuttle in work is done if modules keep coming, counted in the working hours of the works; null with no crews
+  function worksEta() {
+    const W = d.works;
+    if (W.crews === 0 || W.inHull >= SHUTTLE_N) return null;
+    let left = (SHUTTLE_N - W.inHull - Math.min(1, W.acc)) / (W.crews * CREW_RATE / (WORK_TO - WORK_FROM)), t = S.t;
+    for (let i = 0; i < 24 * 30 && left > 1e-9; i++) {
+      const h = hourOf(t), next = Math.floor(t) + 1;
+      const span = next - t;
+      if (h >= WORK_FROM && h < WORK_TO) { const use = Math.min(span, left); left -= use; t += use; } else t = next;
+    }
+    return t;
+  }
+  // A hand takes a module from the store of the works, carries it and fits it into the hull, or puts it back. The
+  // count is the one the crews keep: the store, the hull; between them the module is in the hand (`inHands`).
+  function handTake() {
+    const W = d.works;
+    if (W.inHands || W.store < 1 || W.inHull >= SHUTTLE_N) return false;
+    W.store--; W.inHands = 1;
+    return true;
+  }
+  function handFit() {
+    const W = d.works;
+    if (!W.inHands || W.inHull >= SHUTTLE_N) return false;
+    W.inHands = 0; W.inHull++; W.byHand++;
+    d.events.push({type: 'handFit', n: W.inHull});
+    return true;
+  }
+  function handBack() {
+    const W = d.works;
+    if (!W.inHands || W.store >= WORKS_STORE) return false;
+    W.inHands = 0; W.store++;
+    return true;
+  }
   function tick() {
     if (d.dock.crewAt != null && S.t >= d.dock.crewAt) {
       d.dock.crewAt = null; d.dock.crew = true; d.dock.crews++; d.dock.cap += CREW_CAP;
@@ -593,7 +685,8 @@ export function createDistrict(seed = 7) {
   return {
     shop, d, cand,
     advance, decide, appoint, setPost, setMedics, requestGoal,
-    setFeed, setShCrews, setTeachers, setStalls, setCap, setLevy, ledger, worksPct, worksNeed, pool, newcomers,
+    setFeed, setShCrews, setTeachers, setStalls, setCap, setLevy, ledger, weakLedger, worksPct, worksNeed, worksStage, worksHold, worksEta, handTake, handFit, handBack, pool, newcomers,
+    staffOf: job => jobOf(job),
     setLever: (k, v) => LEVERS_T[k] ? LEVERS_T[k](v) : false,
     hireCrew: () => d.post === 'mayor' && crew(),
     openCards: () => d.post === 'mayor' ? d.cards.filter(c => c.state === 'open') : [],
