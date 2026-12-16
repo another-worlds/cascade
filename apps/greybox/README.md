@@ -145,3 +145,33 @@ A person is 1.8 m tall, eyes at 1.65 m, 0.6 m wide. A step up is at most
 fixed 60 Hz without drawing. A headless browser uses it to check: through
 the door, the window holds, step up 25 cm, jump onto 50 cm but not 75 cm,
 the stairs to 1.44 m, the 0.8 m doorway. They join CI with checkpoint 1.0.
+
+## Combat slice B: the orbit (`combat-orbital.html`)
+
+A slice for a playtest, on branch `misha/slice-combat-orbital` (Миша, voice,
+2026-12-16). It is one of two opposite readings of immersion in space combat;
+the other, on branch `misha/slice-combat-arcade`, is combat through the body,
+in a cockpit. The question both test: which one pulls you to play. A feel
+prototype, not a design: nothing here talks to the core, the numbers are tuned
+by hand.
+
+Immersion through mechanics that behave the way you expect, in the manner of
+Children of a Dead Earth. Two ships orbit one planet under honest two-body
+gravity (one plane, kilometres and seconds). The engine changes the orbit; the
+map shows where and when the paths meet. The gun reaches hundreds of
+kilometres and its slugs fly for a minute or two, each one a body on its own
+orbit; the target sees the volley and burns out of its way while it has fuel
+for that. Missiles steer themselves over thousands of kilometres, and the
+target's close defence shoots down a slow one. The enemy fires back the same
+way: a volley is announced with its time to arrival, and a burn in any
+direction lets it pass. You never see the enemy with your eyes: a mark on the
+map, a speck in the telescope, numbers and a log. Three views: the strategic
+map, a camera on a boom of your own ship, a telescope on the target. Time can
+be sped up to ×500, never through a volley in flight.
+
+Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
+example `python -m http.server -d apps/greybox/dist 8012`) and open
+`http://localhost:8012/combat-orbital.html`. The keys are on the start card.
+
+`window.__orbital.simulate(seconds, {thrust})`, `.fire()` and `.missile()`
+drive the fight for a check without a hand on the keys.

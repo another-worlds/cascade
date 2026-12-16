@@ -1,0 +1,607 @@
+<title>Бой, срез Б: орбита · Каскад</title>
+<meta name="claude:search" content="Серый 3D-прототип игры «Каскад»: срез космического боя «через механику». Орбиты вокруг планеты, манёвры, залпы на сотни километров, ракеты, стратегическая карта, наружная камера и телескоп.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE a slice for a playtest: combat felt through mechanics that behave the way you expect
+   PICTURE the orbital map, or a camera feed of your own ship, or a telescope on the target
+   LAYOUT the view fills the screen; the ship's console is a column on the right; the log runs along the bottom of the view */
+:root{color-scheme:dark;--ink:#E8EEF2;--muted:#8FA3B0;--line:rgba(160,200,215,.22);--teal:#7fe9d8;--amber:#ffb45e;--red:#ff6a5a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#04060a;color:var(--ink);font:13px/1.45 ui-monospace,Consolas,"Cascadia Mono",monospace;overflow:hidden}
+#view{position:fixed;inset:0;display:block;width:100%;height:100%}
+#feed{position:fixed;left:0;top:0;bottom:0;right:360px;pointer-events:none;z-index:1}
+#feed.cam{background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 140px rgba(0,0,0,.8)}
+#feedname{position:absolute;left:16px;top:12px;color:var(--teal);letter-spacing:.08em}
+#alert{position:absolute;left:50%;top:44px;transform:translateX(-50%);padding:8px 18px;border:1px solid var(--red);background:rgba(60,10,8,.85);color:#ffd0c8;font-size:15px;white-space:nowrap}
+.tag{position:absolute;transform:translate(10px,-50%);} #tagCa{transform:translate(10px,60%)} .tag{white-space:nowrap;text-shadow:0 0 4px #000,0 0 4px #000}
+#console{position:fixed;right:0;top:0;bottom:0;width:360px;z-index:2;background:#0b1218;border-left:1px solid var(--line);display:flex;flex-direction:column}
+#console section{padding:9px 14px;border-bottom:1px solid var(--line)}
+#console h2{margin:0 0 3px;font:600 11px/1.3 inherit;letter-spacing:.12em;color:var(--muted)}
+#console b{color:var(--teal);font-weight:600}
+#console .warn{color:var(--amber)} #console .bad{color:var(--red)}
+#console .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+button{font:600 12px/1 inherit;color:var(--ink);background:#16222c;border:1px solid var(--line);border-radius:4px;padding:8px 9px;cursor:pointer}
+button:hover{border-color:var(--teal)} button.on{background:#1d4a4a;border-color:var(--teal)}
+button:disabled{opacity:.4;cursor:default}
+#log{position:absolute;left:16px;bottom:12px;max-width:620px;color:var(--muted);text-shadow:0 0 4px #000,0 0 4px #000}
+#log div{margin-top:3px} #log .warn{color:var(--amber)} #log .bad{color:var(--red)} #log .good{color:var(--teal)}
+.start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(4,6,10,.8);padding:16px;font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+.start>div{max-width:700px;background:#15202a;border:1px solid var(--line);border-radius:12px;padding:24px 28px;max-height:calc(100% - 8px);overflow:auto}
+.start h1{margin:0 0 10px;font:600 30px/1.1 system-ui,sans-serif}
+.start p,.start li{color:#b9c6cf} .start p{margin:0 0 10px} .start ul{margin:0 0 14px;padding-left:20px}
+.start kbd{font:600 12px ui-monospace,Consolas,monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.start button{font:600 16px system-ui,sans-serif;color:#10202a;background:var(--amber);border:0;border-radius:8px;padding:12px 22px}
+.start .err{color:#F2A0A0}
+</style>
+
+<canvas id="view"></canvas>
+<div id="feed"><div id="feedname"></div><div id="alert" hidden></div>
+<div class="tag" id="tagMe" style="color:var(--teal)">ВЫ</div>
+<div class="tag" id="tagFoe" style="color:var(--red)">ЦЕЛЬ</div>
+<div class="tag" id="tagCa" style="color:var(--amber)"></div><div id="log"></div></div>
+<div id="console">
+<section><h2>ВРЕМЯ</h2><div id="cTime"></div>
+<div class="row"><button id="bSlow">, медленнее</button><button id="bFast">. быстрее</button></div></section>
+<section><h2>СВОЙ КОРАБЛЬ</h2><div id="cMe"></div></section>
+<section><h2>ЦЕЛЬ</h2><div id="cFoe"></div></section>
+<section><h2>СБЛИЖЕНИЕ ПО РАСЧЁТУ</h2><div id="cCa"></div></section>
+<section><h2>ОРУЖИЕ</h2><div id="cGun"></div>
+<div class="row"><button id="bFire">G залп</button><button id="bMis">M ракета</button></div></section>
+<section><h2>ВИД</h2><div class="row"><button id="bV1">1 карта</button><button id="bV2">2 камера на штанге</button><button id="bV3">3 телескоп</button></div></section>
+</div>
+<div class="start" id="start"><div>
+<h1 id="title">Бой, срез Б: орбита</h1>
+<p id="lead">Вы командуете кораблём на орбите 700 км. Корвет противника идёт по вытянутой орбите 500 × 2500 км, и ваши пути пересекаются. Врага вы не увидите глазами: только отметку на карте, пятнышко в телескопе и цифры. Всё движется по законам орбиты, и ничего сверх них.</p>
+<ul>
+<li>Двигатель меняет орбиту, а не «скорость вперёд». <kbd>W</kbd> разгон по ходу орбиты, <kbd>S</kbd> против хода, <kbd>A</kbd> к планете, <kbd>D</kbd> от планеты. Запас хода ограничен.</li>
+<li>Карта показывает, где и когда вы сойдётесь с целью. Меняйте орбиту, пока расчёт сближения не станет таким, как вам нужно, и ускоряйте время (<kbd>,</kbd> и <kbd>.</kbd>).</li>
+<li>Орудие (<kbd>G</kbd>) бьёт на сотни километров, снаряды летят десятки секунд. Цель видит залп и уходит манёвром, пока у неё есть запас хода. Чем ближе и чем быстрее сближение, тем меньше у неё времени.</li>
+<li>Ракеты (<kbd>M</kbd>) наводятся сами и достают за тысячи километров, но у цели есть ближняя оборона: медленную ракету она собьёт.</li>
+<li>Враг стреляет так же. Залп по вам виден заранее: дайте тягу в любую сторону, и снаряды пройдут мимо.</li>
+<li>Виды: <kbd>1</kbd> карта (мышь крутит, колесо приближает), <kbd>2</kbd> камера на штанге вашего корабля, <kbd>3</kbd> телескоп на цель.</li>
+</ul>
+<button id="go">Принять командование</button>
+<p class="err" id="err" hidden></p>
+</div></div>
+
+<script>
+setTimeout(() => {
+  if (window.__orbital) return;
+  const e = document.getElementById('err');
+  e.hidden = false;
+  e.textContent = 'Сцена не загрузилась. Страницу нужно открывать с сервера из собранной папки (см. README), и нужен браузер с WebGL.';
+}, 15000);
+</script>
+<script type="module">
+// Combat slice B, "through mechanics": two ships on orbits of one planet, guns
+// that reach hundreds of kilometres, missiles, a strategic map, a boom camera
+// and a telescope. A feel prototype for a playtest, not a design: nothing here
+// talks to the core. The motion is honest two-body gravity in one plane;
+// kilometres and seconds throughout.
+import * as THREE from './three.min.js';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const gauss = () => { let s = 0; for (let i = 0; i < 6; i++) s += Math.random(); return (s - 3) * 1.414; };
+const MU = 398600.4, RP = 6371;
+const WARPS = [1, 5, 20, 100, 500];
+const GUN_V = 8, GUN_SIGMA = 0.00012, VOLLEY = 30, HIT_R = 0.05;   // km/s, rad, slugs, km
+const ME_ACC = 0.004, JINK_ACC = 0.001;                             // km/s²
+const MIS_ACC = 0.03, MIS_DV = 3, PD_RANGE = 40, PD_RATE = 0.1;     // km/s², km/s, km, kills per second
+
+// ---------- the mechanics ----------
+// One step of a body under gravity and its own thrust (kick, drift, kick).
+function stepBody(b, dt, ax = 0, ay = 0) {
+  let r2 = b.x * b.x + b.y * b.y, k = -MU / (r2 * Math.sqrt(r2));
+  b.vx += (b.x * k + ax) * dt / 2; b.vy += (b.y * k + ay) * dt / 2;
+  b.x += b.vx * dt; b.y += b.vy * dt;
+  r2 = b.x * b.x + b.y * b.y; k = -MU / (r2 * Math.sqrt(r2));
+  b.vx += (b.x * k + ax) * dt / 2; b.vy += (b.y * k + ay) * dt / 2;
+}
+function elements(b) {
+  const r = Math.hypot(b.x, b.y), v2 = b.vx * b.vx + b.vy * b.vy;
+  const a = -MU / (2 * (v2 / 2 - MU / r)), h = b.x * b.vy - b.y * b.vx;
+  const e = Math.sqrt(Math.max(0, 1 - h * h / (MU * a)));
+  return {a, e, pe: a * (1 - e) - RP, ap: a * (1 + e) - RP, period: 2 * Math.PI * Math.sqrt(a * a * a / MU)};
+}
+// The firing solution: the velocity a shot must leave with to meet the target,
+// both falling around the planet. Null when the gun cannot reach in maxT.
+function solution(from, to, speed, maxT = 400) {
+  const s = {...from}, t = {...to};
+  let prev = Infinity, hit = 0, q = null;
+  for (let i = 1; i <= maxT; i++) {
+    stepBody(s, 1); stepBody(t, 1);
+    const need = Math.hypot(t.x - s.x, t.y - s.y) / i;
+    if (need <= speed) { hit = i - (speed - need) / Math.max(prev - need, 1e-9); q = {x: t.x, y: t.y, sx: s.x, sy: s.y}; break; }
+    prev = need;
+  }
+  if (!q) return null;
+  const tof = Math.max(hit, 0.5);
+  let vx = from.vx + (q.x - q.sx) / tof, vy = from.vy + (q.y - q.sy) / tof;
+  const n = Math.max(1, Math.ceil(tof));
+  for (let it = 0; it < 3; it++) {
+    const p = {x: from.x, y: from.y, vx, vy};
+    for (let i = 0; i < n; i++) stepBody(p, tof / n);
+    vx += (q.x - p.x) / tof; vy += (q.y - p.y) / tof;
+  }
+  const range = Math.hypot(to.x - from.x, to.y - from.y), spread = GUN_SIGMA * speed * tof;
+  const p1 = 1 - Math.exp(-HIT_R * HIT_R / (2 * spread * spread));
+  return {tof, vx, vy, range, spread, chance: 1 - Math.pow(1 - p1, VOLLEY)};
+}
+
+const S = {};
+function reset() {
+  // The corvet starts near the top of its orbit, a quarter of the planet away;
+  // left alone, the first pass comes in about 47 minutes at some 800 km.
+  const r0 = RP + 700, rp = RP + 500, a = RP + 1500, e = 1 - rp / a, p = a * (1 - e * e), nu = 3.05, th = 4.0 + nu;
+  const r = p / (1 + e * Math.cos(nu)), h = Math.sqrt(MU * p), vr = MU / h * e * Math.sin(nu), vt = MU / h * (1 + e * Math.cos(nu));
+  Object.assign(S, {
+    t: 0, warp: 0, over: null, view: 1,
+    me: {x: r0, y: 0, vx: 0, vy: Math.sqrt(MU / r0), dv: 0.9, hull: 6, volleys: 12, missiles: 4, head: Math.PI / 2, burn: 0},
+    foe: {x: r * Math.cos(th), y: r * Math.sin(th), vx: vr * Math.cos(th) - vt * Math.sin(th), vy: vr * Math.sin(th) + vt * Math.cos(th), dodge: 0.06, hull: 5, volleys: 10,
+      head: 0, jink: null, react: Infinity, nextShot: 60, burn: 0},
+    slugs: [], volleys: [], missiles: [], log: [], sol: null, pred: null, flashMe: 0, flashFoe: 0, gunFlash: 0, alert: null,
+    thrust: {x: 0, y: 0},
+  });
+  say('Корвет противника на орбите 500 × 2500 км. Пути пересекаются.');
+  predict(); S.sol = solution(S.me, S.foe, GUN_V);
+}
+const clock = t => { t = Math.max(0, Math.round(t)); const p = n => String(n).padStart(2, '0'); return `${p(Math.floor(t / 3600))}:${p(Math.floor(t / 60) % 60)}:${p(t % 60)}`; };
+function say(text, cls = '') {
+  S.log.push({t: S.t, text, cls});
+  if (S.log.length > 60) S.log.shift();
+  logDirty = true;
+}
+let logDirty = true;
+
+// Where the two ships go if nobody burns: the lines on the map and the passes.
+function predict() {
+  const m = {...S.me}, f = {...S.foe};
+  const em = elements(S.me), ef = elements(S.foe);
+  const horizon = Math.min(3 * em.period, 30000), dt = 10;
+  const lineMe = [], lineFoe = [];
+  let best = {d: Infinity}, next = null, prevD = Infinity, falling = false;
+  for (let t = 0; t <= horizon; t += dt) {
+    if (t <= em.period + dt) lineMe.push(m.x, m.y);
+    if (t <= ef.period + dt) lineFoe.push(f.x, f.y);
+    const d = Math.hypot(f.x - m.x, f.y - m.y);
+    if (d < best.d) best = {d, t, x: m.x, y: m.y, rel: Math.hypot(f.vx - m.vx, f.vy - m.vy)};
+    if (!next && falling && d > prevD && t > 60) next = {d: prevD, t: t - dt, x: m.x, y: m.y, rel: Math.hypot(f.vx - m.vx, f.vy - m.vy)};
+    falling = d < prevD; prevD = d;
+    stepBody(m, dt); stepBody(f, dt);
+  }
+  S.pred = {lineMe, lineFoe, best, next: next || best, at: S.t};
+}
+
+function fireVolley(shooter, target, mine) {
+  const sol = solution(shooter, target, GUN_V);
+  if (!sol || shooter.volleys <= 0) return null;
+  shooter.volleys--;
+  const vol = {mine, alive: VOLLEY, hits: 0, miss: Infinity, done: false, tof: sol.tof, range: sol.range};
+  S.volleys.push(vol);
+  const dx = sol.vx - shooter.vx, dy = sol.vy - shooter.vy, mag = Math.hypot(dx, dy);
+  for (let i = 0; i < VOLLEY; i++) {
+    const side = gauss() * GUN_SIGMA * GUN_V;
+    S.slugs.push({x: shooter.x, y: shooter.y, vx: sol.vx - dy / mag * side, vy: sol.vy + dx / mag * side, vz: gauss() * GUN_SIGMA * GUN_V, age: 0, vol});
+  }
+  shooter.head = Math.atan2(dy, dx);
+  if (mine) {
+    S.gunFlash = 1; beep(180, 0.12);
+    say(`Залп: ${VOLLEY} снарядов, дальность ${Math.round(sol.range)} км, подлёт ${Math.round(sol.tof)} с.`);
+    S.foe.react = S.t + 12;
+  } else {
+    say(`ЗАЛП ПРОТИВНИКА. Подлёт ${Math.round(sol.tof)} с. Дайте тягу, чтобы уйти.`, 'bad');
+    beep(880, 0.5); S.warp = 0;
+  }
+  return vol;
+}
+function fireMissile() {
+  if (S.me.missiles <= 0 || S.over) return;
+  S.me.missiles--;
+  const dx = S.foe.x - S.me.x, dy = S.foe.y - S.me.y, d = Math.hypot(dx, dy);
+  S.missiles.push({x: S.me.x, y: S.me.y, vx: S.me.vx + dx / d * 0.2, vy: S.me.vy + dy / d * 0.2, dv: MIS_DV, age: 0, n: 4 - S.me.missiles, told: false});
+  S.gunFlash = 1; beep(120, 0.3);
+  say(`Ракета ${4 - S.me.missiles} пошла. До цели ${Math.round(d)} км.`);
+}
+function hurt(who, n, what) {
+  who.hull = Math.max(0, who.hull - n);
+  if (who === S.me) { S.flashMe = 1; beep(90, 0.6); } else S.flashFoe = 1;
+  if (who.hull <= 0 && !S.over) end(who === S.foe, what);
+}
+function end(won, what) {
+  S.over = won ? 'won' : 'lost';
+  $('title').textContent = won ? 'Цель уничтожена' : 'Корабль потерян';
+  $('lead').textContent = (what ? what + ' ' : '') + `Время боя ${clock(S.t)}. Осталось хода ${Math.round(S.me.dv * 1000)} м/с, залпов ${S.me.volleys}, ракет ${S.me.missiles}; корпус ${S.me.hull} из 6.`;
+  $('go').textContent = 'Ещё раз';
+  setTimeout(() => { $('start').hidden = false; }, won ? 2500 : 1500);
+}
+
+// Closest pass of a shot to a ship within one step, both moving straight.
+function passDist(p, ship, dt, z = 0) {
+  const rx = p.x - ship.x, ry = p.y - ship.y, vx = p.vx - ship.vx, vy = p.vy - ship.vy;
+  const tt = clamp(-(rx * vx + ry * vy) / Math.max(vx * vx + vy * vy, 1e-12), 0, dt);
+  return {d: Math.hypot(rx + vx * tt, ry + vy * tt, z), receding: rx * vx + ry * vy > 0, tti: -(rx * vx + ry * vy) / Math.max(vx * vx + vy * vy, 1e-12)};
+}
+function tick(dt) {
+  S.t += dt;
+  const me = S.me, foe = S.foe;
+  // my engine
+  let ax = 0, ay = 0;
+  const tm = Math.hypot(S.thrust.x, S.thrust.y);
+  me.burn = 0;
+  if (tm > 0 && me.dv > 0) {
+    const v = Math.hypot(me.vx, me.vy), r = Math.hypot(me.x, me.y);
+    const px = me.vx / v, py = me.vy / v, ox = me.x / r, oy = me.y / r;
+    ax = (px * S.thrust.y + ox * S.thrust.x) / tm * ME_ACC; ay = (py * S.thrust.y + oy * S.thrust.x) / tm * ME_ACC;
+    me.dv = Math.max(0, me.dv - ME_ACC * dt); me.head = Math.atan2(ay, ax); me.burn = 1;
+  }
+  // the target's evasion
+  let fx = 0, fy = 0;
+  foe.burn = 0;
+  if (S.t >= foe.react && foe.dodge > 0 && !foe.jink) {
+    foe.react = Infinity;
+    const incoming = S.slugs.some(s => s.vol.mine);
+    if (incoming) {
+      const a = rnd(0, 6.283), dur = Math.min(20, foe.dodge / JINK_ACC);
+      foe.jink = {ax: Math.cos(a) * JINK_ACC, ay: Math.sin(a) * JINK_ACC, until: S.t + dur};
+      say(`Цель дала тягу: уходит из-под залпа. Её запас хода около ${Math.round((foe.dodge - dur * JINK_ACC) * 1000)} м/с.`, 'warn');
+    }
+  }
+  if (foe.jink) {
+    if (S.t >= foe.jink.until || foe.dodge <= 0) foe.jink = null;
+    else { fx = foe.jink.ax; fy = foe.jink.ay; foe.dodge -= JINK_ACC * dt; foe.head = Math.atan2(fy, fx); foe.burn = 1; }
+  }
+  stepBody(me, dt, ax, ay);
+  stepBody(foe, dt, fx, fy);
+  // slugs
+  for (let i = S.slugs.length - 1; i >= 0; i--) {
+    const s = S.slugs[i], target = s.vol.mine ? foe : me;
+    const p = passDist(s, target, dt, s.vz * s.age);
+    s.vol.miss = Math.min(s.vol.miss, p.d);
+    let gone = false;
+    if (p.d < HIT_R) { s.vol.hits++; gone = true; hurt(target, 1, s.vol.mine ? 'Корвет разбит снарядами.' : 'Залп противника накрыл корабль.'); }
+    else if (p.receding || s.age > 900) gone = true;
+    if (gone) { S.slugs.splice(i, 1); s.vol.alive--; continue; }
+    stepBody(s, dt); s.age += dt;
+  }
+  for (const v of S.volleys) {
+    if (v.done || v.alive > 0) continue;
+    v.done = true;
+    const miss = v.miss < 1 ? Math.round(v.miss * 1000) + ' м' : v.miss.toFixed(1) + ' км';
+    if (v.mine) say(v.hits ? `Попадание: ${v.hits} из ${VOLLEY}. Корпус цели ${Math.max(0, foe.hull)} из 5.` : `Залп прошёл мимо. Ближайший снаряд в ${miss} от цели.`, v.hits ? 'good' : '');
+    else say(v.hits ? `ПОПАДАНИЕ ПО НАМ: ${v.hits}. Корпус ${Math.max(0, me.hull)} из 6.` : `Залп противника прошёл мимо, в ${miss}.`, v.hits ? 'bad' : 'good');
+  }
+  // missiles: steer to null the miss, push along the line of sight while slow
+  for (let i = S.missiles.length - 1; i >= 0; i--) {
+    const m = S.missiles[i];
+    const rx = foe.x - m.x, ry = foe.y - m.y, vx = foe.vx - m.vx, vy = foe.vy - m.vy;
+    const r = Math.hypot(rx, ry), closing = -(rx * vx + ry * vy) / r;
+    let mx = 0, my = 0;
+    if (m.dv > 0) {
+      if (closing > 0.05) {
+        const tgo = r / closing;
+        mx = 3 * (rx + vx * tgo) / (tgo * tgo); my = 3 * (ry + vy * tgo) / (tgo * tgo);
+      }
+      if (closing < 2.5 && m.dv > MIS_DV * 0.35) { mx += rx / r * MIS_ACC; my += ry / r * MIS_ACC; }
+      const mag = Math.hypot(mx, my);
+      if (mag > MIS_ACC) { mx *= MIS_ACC / mag; my *= MIS_ACC / mag; }
+      m.dv -= Math.min(mag, MIS_ACC) * dt;
+    }
+    const p = passDist(m, foe, dt);
+    let gone = null;
+    if (p.d < 0.12) { gone = 'hit'; }
+    else if (r < PD_RANGE) {
+      if (!m.told) { m.told = true; say(`Ракета ${m.n} в зоне обороны цели, сближение ${closing.toFixed(1)} км/с.`); }
+      if (Math.random() < 1 - Math.pow(1 - PD_RATE, dt)) gone = 'pd';
+    }
+    if (!gone && ((m.dv <= 0 && p.receding && r > 60) || m.age > 6000)) gone = 'lost';
+    if (gone) {
+      S.missiles.splice(i, 1);
+      if (gone === 'hit') { say(`Ракета ${m.n}: попадание.`, 'good'); hurt(foe, 3, 'Корвет уничтожен ракетой.'); if (foe.hull > 0) say(`Корпус цели ${foe.hull} из 5.`, 'good'); }
+      else if (gone === 'pd') say(`Ракета ${m.n} сбита обороной цели в ${Math.round(r)} км от неё.`, 'warn');
+      else say(`Ракета ${m.n} потеряна: топливо кончилось, цель не достигнута.`, 'warn');
+      continue;
+    }
+    stepBody(m, dt, mx, my); m.age += dt;
+  }
+  // the enemy gunner
+  if (S.t >= foe.nextShot && !S.over) {
+    foe.nextShot = S.t + 20;
+    const range = Math.hypot(foe.x - me.x, foe.y - me.y);
+    if (range < 900 && foe.volleys > 0) {
+      const sol = solution(foe, me, GUN_V, 150);
+      if (sol && sol.chance > 0.08 && fireVolley(foe, me, false)) foe.nextShot = S.t + 110;
+    }
+  }
+  if (Math.hypot(me.x, me.y) < RP + 90 && !S.over) { me.hull = 0; end(false, 'Корабль вошёл в атмосферу.'); }
+}
+// How much the clock may be sped up now: never through a volley in flight.
+function warpCap() {
+  let cap = WARPS.length - 1;
+  const range = Math.hypot(S.foe.x - S.me.x, S.foe.y - S.me.y);
+  if (range < 900) cap = 2;
+  if (S.missiles.length) cap = Math.min(cap, 2);
+  if (range < 250) cap = Math.min(cap, 1);
+  if (S.me.burn) cap = 0;
+  if (S.slugs.length || S.missiles.some(m => Math.hypot(S.foe.x - m.x, S.foe.y - m.y) < 400)) cap = 0;
+  return cap;
+}
+function advance(realDt) {
+  if (S.over) return;
+  S.warp = clamp(S.warp, 0, warpCap());
+  let left = WARPS[S.warp] * realDt;
+  const h = S.slugs.length || S.missiles.length ? 0.1 : 1;
+  for (let n = 0; left > 1e-9 && n < 600 && !S.over; n++) { const dt = Math.min(h, left); tick(dt); left -= dt; }
+}
+
+// ---------- the picture ----------
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, logarithmicDepthBuffer: true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.001, 4e6);
+const world = new THREE.Group();   // everything, shifted so the eye's subject sits at the origin
+scene.add(world);
+scene.add(new THREE.HemisphereLight(0x6f86a8, 0x0a0a10, 0.35));
+const sun = new THREE.DirectionalLight(0xfff4e2, 2.6);
+sun.position.set(1, 0.35, 0.5);
+scene.add(sun);
+{
+  const p = [];
+  for (let i = 0; i < 2500; i++) {
+    const v = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1));
+    if (v.lengthSq() > 1 || v.lengthSq() < 0.01) { i--; continue; }
+    v.normalize().multiplyScalar(2e6); p.push(v.x, v.y, v.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({color: 0xdfe6f2, size: 1.5, sizeAttenuation: false})));
+}
+const planet = (() => {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
+  const g = c.getContext('2d');
+  g.fillStyle = '#28506e'; g.fillRect(0, 0, 2048, 1024);
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = `hsla(${rnd(30, 110)},${rnd(15, 35)}%,${rnd(25, 48)}%,${rnd(0.1, 0.3)})`;
+    g.beginPath(); g.ellipse(rnd(0, 2048), 512 + gauss() * 220, rnd(10, 120), rnd(6, 50), rnd(0, 3), 0, 7); g.fill();
+  }
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = `rgba(240,244,248,${rnd(0.08, 0.3)})`;
+    g.beginPath(); g.ellipse(rnd(0, 2048), rnd(0, 1024), rnd(30, 200), rnd(4, 18), 0, 0, 7); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(RP, 96, 64), new THREE.MeshLambertMaterial({map: t}));
+  world.add(m); return m;
+})();
+function line(color, n) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+  const l = new THREE.Line(g, new THREE.LineBasicMaterial({color, transparent: true, opacity: 0.85}));
+  l.frustumCulled = false; world.add(l); return l;
+}
+function setLine(l, flat) {
+  const a = l.geometry.attributes.position.array, n = Math.min(flat.length / 2, a.length / 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = flat[i * 2]; a[i * 3 + 1] = 0; a[i * 3 + 2] = flat[i * 2 + 1]; }
+  l.geometry.setDrawRange(0, n); l.geometry.attributes.position.needsUpdate = true;
+}
+const lineMe = line(0x7fe9d8, 1400), lineFoe = line(0xff6a5a, 1400);
+function dots(color, size, n) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({color, size, sizeAttenuation: false, depthTest: false}));
+  p.frustumCulled = false; p.renderOrder = 5; world.add(p); return p;
+}
+function setDots(p, list) {
+  const a = p.geometry.attributes.position.array, n = Math.min(list.length, a.length / 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = list[i].x; a[i * 3 + 1] = 0; a[i * 3 + 2] = list[i].y; }
+  p.geometry.setDrawRange(0, n); p.geometry.attributes.position.needsUpdate = true;
+}
+const dotShips = dots(0xffffff, 7, 2), dotMySlugs = dots(0x9ff6ff, 2.5, 400), dotFoeSlugs = dots(0xff8a6a, 2.5, 400), dotMis = dots(0xffd27a, 5, 8), dotCa = dots(0xffb45e, 6, 1);
+// a ship about 120 m long; the nose along +X
+function makeShip(hull, trim) {
+  const g = new THREE.Group();
+  const mh = new THREE.MeshLambertMaterial({color: hull}), mt = new THREE.MeshLambertMaterial({color: trim});
+  const cyl = (r1, r2, len, x, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 14), mat); m.rotation.z = -Math.PI / 2; m.position.x = x; g.add(m); return m; };
+  cyl(0.004, 0.008, 0.05, 0.035, mh); cyl(0.008, 0.008, 0.05, -0.015, mh); cyl(0.005, 0.011, 0.02, -0.05, mt);
+  for (const s of [-1, 1]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.0006, 0.03), new THREE.MeshLambertMaterial({color: 0x30363d, side: THREE.DoubleSide}));
+    r.position.set(-0.012, 0, s * 0.023); g.add(r);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.004), mt);
+    t.position.set(0.03, s * 0.007, 0); g.add(t);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.002, 6, 20), mt);
+  ring.rotation.y = Math.PI / 2; ring.position.x = 0.012; g.add(ring);
+  const glow = m => new THREE.MeshBasicMaterial({color: m, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false});
+  g.plume = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0, 0.09, 12), glow(0x9fd0ff));
+  g.plume.rotation.z = -Math.PI / 2; g.plume.position.x = -0.105; g.add(g.plume);
+  g.flash = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), glow(0xfff0c0));
+  g.flash.position.x = 0.062; g.add(g.flash);
+  g.hit = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), glow(0xffa060));
+  g.add(g.hit);
+  world.add(g); return g;
+}
+const shipMe = makeShip(0x9aa4ae, 0x4f7f86), shipFoe = makeShip(0x8a7068, 0x7a3a30);
+
+const cam = {az: 0.6, el: 0.9, dist: 30000, boom: 0};
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+const feed = $('feed');
+function place(tag, x, y, show = true) {
+  tmp.set(x, 0, y).add(world.position).project(camera);
+  const r = feed.getBoundingClientRect();
+  const on = show && tmp.z < 1 && Math.abs(tmp.x) < 1 && Math.abs(tmp.y) < 1;
+  tag.hidden = !on;
+  if (on) { tag.style.left = (tmp.x + 1) / 2 * r.width + 'px'; tag.style.top = (1 - tmp.y) / 2 * r.height + 'px'; }
+}
+function draw(realDt) {
+  const me = S.me, foe = S.foe, map = S.view === 1;
+  const r = feed.getBoundingClientRect();
+  renderer.setViewport(0, 0, r.width, r.height);
+  camera.aspect = r.width / Math.max(1, r.height);
+  for (const [g, b, f] of [[shipMe, me, S.flashMe], [shipFoe, foe, S.flashFoe]]) {
+    g.position.set(b.x, 0, b.y); g.rotation.y = -b.head;
+    g.plume.material.opacity = b.burn ? 0.8 + rnd(-0.1, 0.1) : 0;
+    g.hit.material.opacity = f; g.hit.scale.setScalar(1 + (1 - f) * 2);
+    g.visible = !map && !(b.hull <= 0 && f < 0.05);
+  }
+  shipMe.flash.material.opacity = S.gunFlash;
+  S.flashMe = Math.max(0, S.flashMe - realDt * 1.2); S.flashFoe = Math.max(0, S.flashFoe - realDt * 0.8); S.gunFlash = Math.max(0, S.gunFlash - realDt * 5);
+  lineMe.visible = lineFoe.visible = dotShips.visible = dotCa.visible = map;
+  if (map) {
+    world.position.set(0, 0, 0);
+    camera.fov = 45; camera.near = 10; camera.far = 4e6; camera.up.set(0, 1, 0);
+    camera.position.set(Math.cos(cam.az) * Math.cos(cam.el), Math.sin(cam.el), Math.sin(cam.az) * Math.cos(cam.el)).multiplyScalar(cam.dist);
+    camera.lookAt(0, 0, 0);
+    setDots(dotShips, [me, foe]);
+    if (S.pred) setDots(dotCa, [S.pred.next]);
+    $('feedname').textContent = 'КАРТА · расчёт без новых манёвров';
+  } else if (S.view === 2) {
+    // a camera on a boom: the ship close, the planet under it
+    world.position.set(-me.x, 0, -me.y);
+    cam.boom += realDt * 0.05;
+    const rr = Math.hypot(me.x, me.y), ux = me.x / rr, uy = me.y / rr;
+    camera.fov = 50; camera.near = 0.002; camera.far = 4e6;
+    camera.up.set(0, 1, 0);
+    const a = me.head + 2.2 + Math.sin(cam.boom) * 0.5, sh = S.flashMe * 0.01;
+    camera.position.set(Math.cos(a) * 0.24 + ux * 0.16 + rnd(-sh, sh), 0.08 + rnd(-sh, sh), Math.sin(a) * 0.24 + uy * 0.16);
+    camera.lookAt(0, 0, 0);
+    $('feedname').textContent = 'КАМ-2 · ШТАНГА, ЛЕВЫЙ БОРТ';
+  } else {
+    // a telescope: a quarter of a degree of sky around the target
+    world.position.set(-me.x, 0, -me.y);
+    const d = Math.hypot(foe.x - me.x, foe.y - me.y);
+    camera.fov = 0.25; camera.near = 1; camera.far = 4e6; camera.up.set(0, 1, 0);
+    camera.position.set(0, 0.02, 0);
+    camera.lookAt(foe.x - me.x + gauss() * d * 2e-6, gauss() * d * 2e-6, foe.y - me.y);
+    $('feedname').textContent = `ТЕЛЕСКОП · ЦЕЛЬ · ${Math.round(d).toLocaleString('ru')} км · поле ${(d * 0.00436).toFixed(1)} км`;
+  }
+  camera.updateProjectionMatrix();
+  feed.className = map ? '' : 'cam';
+  setDots(dotMySlugs, S.slugs.filter(s => s.vol.mine)); setDots(dotFoeSlugs, S.slugs.filter(s => !s.vol.mine)); setDots(dotMis, S.missiles);
+  planet.rotation.y = S.t * 7.27e-5;
+  renderer.render(scene, camera);
+  place($('tagMe'), me.x, me.y, map); place($('tagFoe'), foe.x, foe.y, map);
+  if (S.pred) { $('tagCa').textContent = `сближение ${Math.round(S.pred.next.d)} км`; place($('tagCa'), S.pred.next.x, S.pred.next.y, map); }
+}
+const km = v => Math.round(v).toLocaleString('ru');
+function drawConsole() {
+  const me = S.me, foe = S.foe, em = elements(me), ef = elements(foe);
+  const dx = foe.x - me.x, dy = foe.y - me.y, range = Math.hypot(dx, dy);
+  const closing = -((foe.vx - me.vx) * dx + (foe.vy - me.vy) * dy) / range;
+  const cap = warpCap();
+  $('cTime').innerHTML = `Т+ <b>${clock(S.t)}</b> · время ×<b>${WARPS[S.warp]}</b>` + (cap < WARPS.length - 1 ? ` <span class="warn">(сейчас не быстрее ×${WARPS[cap]})</span>` : '');
+  const bars = (n, of) => '▮'.repeat(Math.max(0, n)) + '▯'.repeat(Math.max(0, of - n));
+  $('cMe').innerHTML = `корпус <b class="${me.hull < 3 ? 'bad' : ''}">${bars(me.hull, 6)}</b> · запас хода <b>${Math.round(me.dv * 1000)} м/с</b><br>орбита <b>${km(em.pe)} × ${km(em.ap)} км</b> · виток ${Math.round(em.period / 60)} мин` +
+    (em.pe < 150 ? '<br><span class="bad">ОРБИТА ЗАДЕВАЕТ АТМОСФЕРУ</span>' : '') + (me.burn ? '<br><span class="warn">двигатель работает</span>' : '');
+  $('cFoe').innerHTML = `дальность <b>${km(range)} км</b> · ${closing >= 0 ? 'сближение' : 'расхождение'} <b>${Math.abs(closing).toFixed(2)} км/с</b><br>орбита ${km(ef.pe)} × ${km(ef.ap)} км · запас хода на уклонение ~${Math.round(Math.max(0, foe.dodge) * 1000)} м/с<br>корпус ${bars(foe.hull, 5)}`;
+  if (S.pred) {
+    const p = S.pred, f = c => `<b>${km(c.d)} км</b> через <b>${clock(c.t - (S.t - p.at))}</b>, встречная скорость ${c.rel.toFixed(2)} км/с`;
+    $('cCa').innerHTML = `ближайшее: ${f(p.next)}` + (p.best.t !== p.next.t ? `<br>лучшее за три витка: ${f(p.best)}` : '');
+  }
+  const s = S.sol;
+  $('cGun').innerHTML = (s ? `решение есть: подлёт <b>${Math.round(s.tof)} с</b>, разброс у цели ${Math.round(s.spread * 1000)} м<br>шанс попасть, если цель не уйдёт: <b>${Math.round(s.chance * 100)}%</b>` : '<span class="warn">решения нет: цель дальше 400 с полёта снаряда</span>') +
+    `<br>залпов <b>${me.volleys}</b> · ракет <b>${me.missiles}</b>` + (S.missiles.length ? ` · в полёте ${S.missiles.length}` : '');
+  $('bFire').disabled = !s || me.volleys <= 0; $('bMis').disabled = me.missiles <= 0;
+  [1, 2, 3].forEach(n => $('bV' + n).classList.toggle('on', S.view === n));
+  // an alarm for a volley on its way to us
+  let tti = Infinity;
+  for (const sl of S.slugs) if (!sl.vol.mine) { const p = passDist(sl, me, 1e9); if (p.tti > 0) tti = Math.min(tti, p.tti); }
+  $('alert').hidden = !isFinite(tti);
+  if (isFinite(tti)) $('alert').textContent = `ЗАЛП ПО НАМ · подлёт ${Math.ceil(tti)} с · дайте тягу (W A S D)`;
+  if (logDirty) {
+    logDirty = false;
+    $('log').innerHTML = S.log.slice(-11).map(l => `<div class="${l.cls}">${clock(l.t)} ${l.text}</div>`).join('');
+  }
+}
+
+// ---------- sound, input, the loop ----------
+let ac = null;
+function beep(freq, dur) {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'square'; o.frequency.value = freq; g.gain.value = 0.05;
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+const keys = {};
+let running = false;
+const act = {
+  fire() { if (running && !S.over) { if (!fireVolley(S.me, S.foe, true)) say('Залп невозможен: нет решения или снарядов.', 'warn'); } },
+  missile() { if (running) fireMissile(); },
+  warp(d) { S.warp = clamp(S.warp + d, 0, warpCap()); },
+  view(n) { S.view = n; },
+};
+addEventListener('keydown', e => {
+  if (!running || e.repeat) { if (running) keys[e.code] = true; return; }
+  keys[e.code] = true;
+  if (e.code === 'KeyG') act.fire();
+  if (e.code === 'KeyM') act.missile();
+  if (e.code === 'Comma') act.warp(-1);
+  if (e.code === 'Period') act.warp(1);
+  if (e.code === 'Digit1') act.view(1);
+  if (e.code === 'Digit2') act.view(2);
+  if (e.code === 'Digit3') act.view(3);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+$('bFire').onclick = act.fire; $('bMis').onclick = act.missile;
+$('bSlow').onclick = () => act.warp(-1); $('bFast').onclick = () => act.warp(1);
+[1, 2, 3].forEach(n => { $('bV' + n).onclick = () => act.view(n); });
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (!drag || S.view !== 1) return;
+  cam.az += (e.clientX - drag.x) * 0.005; cam.el = clamp(cam.el + (e.clientY - drag.y) * 0.005, 0.08, 1.55);
+  drag = {x: e.clientX, y: e.clientY};
+});
+canvas.addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 8000, 120000); }, {passive: false});
+$('go').addEventListener('click', () => {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch { ac = null; }
+  if (S.over) reset();
+  $('start').hidden = true; running = true;
+});
+function resize() { renderer.setSize(innerWidth, innerHeight, false); }
+addEventListener('resize', resize);
+resize();
+reset();
+let last = performance.now(), sinceCalc = 0, sinceUi = 0;
+function refresh() {
+  predict(); S.sol = solution(S.me, S.foe, GUN_V);
+  setLine(lineMe, S.pred.lineMe); setLine(lineFoe, S.pred.lineFoe);
+}
+refresh();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (running && !S.over) {
+    S.thrust.y = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+    S.thrust.x = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    advance(dt);
+  }
+  sinceCalc += dt; sinceUi += dt;
+  if (sinceCalc > 0.35) { sinceCalc = 0; refresh(); }
+  if (sinceUi > 0.1) { sinceUi = 0; drawConsole(); }
+  draw(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// For checks without a hand on the keys.
+window.__orbital = {
+  state: () => ({t: S.t, over: S.over, me: {...S.me}, foe: {...S.foe, jink: !!S.foe.jink}, slugs: S.slugs.length, missiles: S.missiles.length,
+    range: Math.hypot(S.foe.x - S.me.x, S.foe.y - S.me.y), sol: S.sol && {tof: S.sol.tof, chance: S.sol.chance}, pred: S.pred && {next: S.pred.next, best: S.pred.best},
+    energy: (b => (b.vx * b.vx + b.vy * b.vy) / 2 - MU / Math.hypot(b.x, b.y))(S.me), log: S.log.slice(-8).map(l => l.text)}),
+  // run `seconds` of the world in steps of `h`; `thrust` is {x: out from the planet, y: along the orbit}
+  simulate(seconds, {h = 1, thrust = null} = {}) {
+    S.thrust.x = thrust ? thrust.x : 0; S.thrust.y = thrust ? thrust.y : 0;
+    for (let t = 0; t < seconds && !S.over;) { const d = S.slugs.length || S.missiles.length ? Math.min(h, 0.1) : h; tick(d); t += d; }
+    S.thrust.x = S.thrust.y = 0;
+    refresh(); drawConsole(); draw(0.016);
+    return this.state();
+  },
+  fire: () => !!fireVolley(S.me, S.foe, true), missile: fireMissile, view: act.view,
+  start() { $('start').hidden = true; running = true; },
+};
+</script>
