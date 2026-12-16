@@ -271,10 +271,53 @@ After the third playtest:
   skips it. With the box ticked the film records itself to a `.webm` file
   with its sound (the picture and the interface, 1280 × 720).
 
+After the fourth playtest (Миша, voice, 2026-12-17):
+
+- **American voices.** All 46 lines were made again in American English with
+  an expressive speech model (ElevenLabs v4 through Higgsfield): a low, calm
+  captain, a fast navigator, a gunner, an engineer and the operator, each a
+  different voice, spoken as in the middle of a fight. The Russian audio is
+  gone; the subtitles stay Russian. Each line opens and closes with a breath
+  of static, runs over a thin hiss and has a short room behind it.
+- **Music.** One instrumental track (generated once, kept in the page as an
+  mp3) plays under the film and, quietly, under the fight; it drops under
+  every spoken line.
+- **Ships.** The two hulls differ: the frigate «Вереск» is round, with two
+  flat radiators, a ring, missile silos on the back and a sensor mast; the
+  corvet is faceted, with swept radiators, two tanks and flank launchers.
+  Both carry small working parts in the manner of Children of a Dead Earth:
+  a laser dome of the point defence, a close-in gun, the main gun in the
+  nose. The beams and the tracers of the point defence start at those parts.
+- **The window follows the aim.** The large scope at the top left is gone.
+  Look at a mark and its window grows: the picture, the numbers, the X-ray
+  and, under them, a **tactical camera**: a side view rebuilt from radar and
+  lidar that shows our ship on the left, the object on the right, the range
+  and the closing speed between them and the planet's edge below.
+- **Groups.** Marks that stand within 80 px of each other on the wall join
+  into one window (missiles and the corvet that fired them, the corvet and
+  our volley): one header, the pictures side by side, one table, one
+  tactical camera for the whole group. They part again at 124 px.
+- **The table.** The holotable is level, with the orbit map on its glass
+  in the ship's frame and a tilted plot above it: range rings that scale to
+  the fight, the reach of the lasers (250 km) and of the guns (40 km), both
+  ships, the line of sight, the relative velocity, missiles with their
+  tracks, volleys with their miss distance, the planet's limb. Four cards
+  around it give our ship, the target, the threats and the orbit in numbers.
+- **The briefing film, again** (first button), now in the manner of a staff
+  briefing video and 87 s long: black space, the hulls lit white, thin tags,
+  a clock, the captain's words as subtitles in « << … >> ». One unbroken move
+  of the camera: the order types itself out; the orbit on a grid with the
+  station the corvet is after; down to the «Вереск» and around it, part by
+  part; along the line of sight; around the corvet, with its heat picture;
+  up to the plan of the fight, drawn step by step on a 50 km grid; down
+  through the hull into the operator's seat, in colour. The film is the
+  source for a later pass through a video model, so its frames are kept
+  clean: one object, one tag, no noise.
+
 `__orbital.frames(seconds)` plays frames by hand for checks in a hidden tab;
 `__orbital.crew` has `pierce`, `scn`, `confirm`, `fusion`, `drops`, `salvo`,
-`wreck`, `voice`, `scope` and `gaze`; `__orbital.cine` starts, skips and
-reads the film.
+`wreck`, `voice`, `scope` (what the aimed window shows), `groups`, `table`
+and `gaze`; `__orbital.cine` starts, skips and reads the film.
 
 Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
 example `python -m http.server -d apps/greybox/dist 8012`) and open
