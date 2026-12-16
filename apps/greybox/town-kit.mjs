@@ -77,5 +77,81 @@ export function townKit({THREE, scene, S, pick, text, INK}) {
       [a, b, c, e].forEach((t, i) => { if (t) text(g, t, 24, Hd * (0.38 + i * 0.19), fit(t, Hd * 0.115), i === mark ? color : INK.text); });
     });
   }
-  return {K, M, outMat, put, box, seen, tag, person, crowd, walkCrowd, paintBoard};
+
+  // ---------- for the buildings you walk into (the training centre and the market row) ----------
+  // A net of points a person walks along inside one building: `nodes` is {id: {x, z, ...}}, `edges` a list of [id, id] pairs.
+  // A node with `out: true` is the point beyond the doorway: a person standing there is not drawn (a marked simplification).
+  // A node with `sit: true` is a seat, `yaw` the way a person faces there (the way the figure turns: 0 looks south, PI north).
+  // `path(a, b)` is the list of nodes to walk through from a to b (not counting a).
+  function nav(nodes, edges) {
+    const adj = {};
+    for (const id of Object.keys(nodes)) adj[id] = [];
+    for (const [a, b] of edges) { if (!nodes[a] || !nodes[b]) throw new Error(`nav: no node ${nodes[a] ? b : a}`); adj[a].push(b); adj[b].push(a); }
+    const cache = new Map();
+    function path(a, b) {
+      if (a === b) return [];
+      const key = a + '>' + b;
+      if (cache.has(key)) return cache.get(key).slice();
+      const prev = {[a]: null}, q = [a];
+      for (let i = 0; i < q.length && !(b in prev); i++) for (const n of adj[q[i]]) if (!(n in prev)) { prev[n] = q[i]; q.push(n); }
+      const out = [];
+      if (b in prev) for (let n = b; n !== a; n = prev[n]) out.unshift(n);
+      cache.set(key, out);
+      return out.slice();
+    }
+    return {nodes, path};
+  }
+  // a figure of a person with its own paints for legs and skin (inside a building the paints keep their lamp light)
+  function personIn(parent, color, legs, skin) {
+    const g = new THREE.Group();
+    const lg = put(g, 0, 0.41, 0, 0.32, 0.82, 0.2, legs);
+    put(g, 0, 1.18, 0, 0.42, 0.7, 0.26, color);
+    put(g, 0, 1.68, 0, 0.26, 0.26, 0.26, skin);
+    const arms = [-1, 1].map(sx => { const a = new THREE.Group(); a.position.set(sx * 0.27, 1.42, 0); g.add(a); put(a, 0, -0.27, 0, 0.08, 0.56, 0.08, color); return a; });
+    parent.add(g);
+    return {g, arms, legs: lg, phase: 0};
+  }
+  // A walker is a figure that goes along a net: `node` is the last node it reached, `path` the nodes it still has to reach,
+  // `goal` where it is going. It starts at `home` (an `out` node), hidden.
+  function walker(color, what, net, home, paints) {
+    const f = personIn(scene, color, paints.legs, paints.skin);
+    const n = net.nodes[home];
+    f.g.position.set(n.x, 0, n.z); f.g.visible = false;
+    Object.assign(f, {net, node: home, goal: home, path: [], home, pid: null, sitting: false, moving: false, what});
+    tag(f.g, what);
+    return f;
+  }
+  // set where a walker goes; a walker caught between two nodes goes back to the last one first, so it never cuts a wall
+  function send(f, goal) {
+    if (f.goal === goal) return;
+    f.goal = goal;
+    const n = f.net.nodes[f.node], g = f.g.position, between = f.path.length > 0 && Math.hypot(n.x - g.x, n.z - g.z) > 1e-6;
+    f.path = between ? [f.node, ...f.net.path(f.node, goal)] : f.net.path(f.node, goal);
+  }
+  const idle = f => f.node === f.home && f.path.length === 0;   // hidden at the doorway and free for another person
+  const sitDown = (f, on) => { f.sitting = on; f.g.position.y = on ? -0.36 : 0; };
+  // one step of a walker: along its path at a walking pace, then the pose of the place it reached
+  function stepWalker(f, dt, pace, snap) {
+    const nodes = f.net.nodes, g = f.g.position;
+    let left = 1.4 * pace * dt;
+    f.moving = false;
+    if (f.path.length && f.sitting) sitDown(f, false);
+    while (f.path.length) {
+      const n = nodes[f.path[0]], dx = n.x - g.x, dz = n.z - g.z, d = Math.hypot(dx, dz);
+      if (snap || d <= left) { g.x = n.x; g.z = n.z; left -= d; f.node = f.path.shift(); }
+      else { g.x += dx / d * left; g.z += dz / d * left; f.g.rotation.y = Math.atan2(dx, dz); f.moving = true; break; }
+    }
+    const here = nodes[f.node], settled = !f.path.length;
+    f.g.visible = !(here.out && settled);
+    if (settled && !f.moving) {
+      if (here.yaw != null) f.g.rotation.y = here.yaw;
+      if (!!here.sit !== f.sitting) sitDown(f, !!here.sit);
+    }
+    f.phase += dt * (f.moving ? 7 : 3) * pace;
+    const hands = !f.moving && settled && here.hands;
+    f.arms.forEach((a, k) => { a.rotation.x = f.moving ? 0.35 * Math.sin(f.phase + k * Math.PI) : hands ? -(hands + 0.25 * Math.sin(f.phase + k * 1.7)) : -0.05; });
+  }
+  // the answer of a figure to the eyes may change from one person to the next
+  const retag = (f, more) => f.g.traverse(o => { o.userData = {kind: 'town', what: f.what, ...more}; });
+  return {K, M, outMat, put, box, seen, tag, person, crowd, walkCrowd, paintBoard, nav, personIn, walker, send, idle, sitDown, stepWalker, retag};
 }

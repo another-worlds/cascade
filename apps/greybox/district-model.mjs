@@ -59,6 +59,7 @@ export const SHUTTLE_PRICE = 1200, BONUS = 1500;     // the fleet pays for a shu
 export const CREWS_SH_MAX = 3, TEACH_MAX = 3, STALL_MAX = 3;
 export const WAGE_TOWN = {shuttle: 50, school: 70, market: 50};   // credits a day for one person
 export const LEARN_K = 1.2, TRAIN_K = 0.05, REST_K = 1;   // a teacher: newcomers learn 120 % faster and come 0.05 stronger; a stall: off-shift discontent falls 100 % faster
+export const MEAL_PRICE = 6, MEAL_REST = 0.08, MEAL_GAP_H = 4;   // a meal in the canteen of the market row: credits from the worker's wallet, fatigue it takes off, hours between two meals
 export const CAPS = [0, 2, 4], LEVIES = [0, 5, 10, 15];   // the notches of the cap on overtime (hours) and of the levy (per cent)
 export const BOOKS = {gov: 'Губернатор: цели и субсидии', bonus: 'Губернатор: премия за челнок', fleet: 'Флот: оплата челноков', levy: 'Налог на зарплату',
   shop: 'Бюджет цеху', dock: 'Бригады дока', medics: 'Медики', wages: 'Зарплата персонала поселения', pay: 'Доплата цеху'};
@@ -92,7 +93,7 @@ export function createDistrict(seed = 7) {
     // the town: the shuttle works (a pallet at the gate, a hauler, a store, a hull, a pad), the school, the market
     feed: 0,
     works: {crews: 0, queue: 0, trip: null, store: 0, inHull: 0, acc: 0, ready: 0, built: 0, taken: 0, starveH: 0, pickDay: 0, hauled: 0, idleH: 0},
-    school: {teachers: 0}, market: {stalls: 0, boycott: 0},
+    school: {teachers: 0}, market: {stalls: 0, boycott: 0, till: 0, mealAt: null},   // `till`: the takings of the market row (canteen meals), a named place apart from the district budget
     cap: CAPS.at(-1), levy: 0, bonus: null, books: {}, mod: {good: 0, shipped: 0, toWorks: 0}, budget0: 6000, tPrev: 6,
     goal: {from: 'Губернатор', what: 'модулей в сутки флоту', now: 24, target: 36, byDay: 7, state: 'none', n: 1, asked: null},
     chair: null, next: null, took: 0, fresh: false, mentored: false, rule8: false,
@@ -216,6 +217,22 @@ export function createDistrict(seed = 7) {
     say(n ? `Торговый ряд: лотков ${n}, ${n * WAGE_TOWN.market} кр в сутки. После смены людям есть куда потратить зарплату.` : 'Торговый ряд закрыт: торговцы вернулись на биржу труда.');
     d.events.push({type: 'lever', k: 'stalls'});
     return true;
+  }
+  // A meal in the canteen of the market row (self-service, no staff): only the worker on the bench has a wallet (`earned`).
+  // The price moves from the wallet to the till of the market row: nothing is made and nothing is lost. Answers `{ok: true, from, to}`
+  // (fatigue before and after) or `{ok: false, why}` with why 'post' | 'stall' | 'money' | 'gap' (`wait`: hours to the next meal).
+  function buyMeal() {
+    if (d.post !== 'worker' || d.me == null) return {ok: false, why: 'post'};
+    const me = person(d.me);
+    if (!me) return {ok: false, why: 'post'};
+    if (d.market.stalls < 1) return {ok: false, why: 'stall'};
+    if (me.earned < MEAL_PRICE) return {ok: false, why: 'money', have: me.earned};
+    if (d.market.mealAt != null && S.t - d.market.mealAt < MEAL_GAP_H) return {ok: false, why: 'gap', wait: MEAL_GAP_H - (S.t - d.market.mealAt)};
+    const from = me.fatigue;
+    me.earned -= MEAL_PRICE; d.market.till += MEAL_PRICE;
+    me.fatigue = Math.max(0, me.fatigue - MEAL_REST);
+    d.market.mealAt = S.t;
+    return {ok: true, from, to: me.fatigue};
   }
   // the cap on overtime: from above, over the manager's own lever (`rule8`, the old rule, is the cap at none)
   function setCap(c, any = false) {
@@ -593,7 +610,7 @@ export function createDistrict(seed = 7) {
   return {
     shop, d, cand,
     advance, decide, appoint, setPost, setMedics, requestGoal,
-    setFeed, setShCrews, setTeachers, setStalls, setCap, setLevy, ledger, worksPct, worksNeed, pool, newcomers,
+    setFeed, setShCrews, setTeachers, setStalls, setCap, setLevy, buyMeal, ledger, worksPct, worksNeed, pool, newcomers,
     setLever: (k, v) => LEVERS_T[k] ? LEVERS_T[k](v) : false,
     hireCrew: () => d.post === 'mayor' && crew(),
     openCards: () => d.post === 'mayor' ? d.cards.filter(c => c.state === 'open') : [],
