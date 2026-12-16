@@ -467,6 +467,144 @@ const lying = A.crates.filter(m => m.visible).length;
 check(dd.dock.stock > 0 && lying === Math.min(40, dd.dock.stock), 'mayor page: on day 3 crates lie by the gate, as many as the dock left', `${lying} crates; days ${dd.days.map(x => x.made + '/' + x.shipped).join(' ')}`);
 DD.advance(3); tick(5);
 check(dd.dock.crew && A.S.dock.crews[1][0].g.visible, 'dock: the second crew the mayor hired stands at the transport from day 3');
+// ---------- the house of the three posts: three flats for three privileges (Misha, 16.12.2026) ----------
+// The body walks from the avenue to the door, opens it, rides the lift to each floor and stands in each flat.
+page = open('?speed=1'); A = page.api; tick(3);
+{
+  const HM = A.H, F = HM.FLATS, flats = [F.worker, F.shop, F.mayor], P = A.P;
+  const gazeLabel = p => { aimAt(p); return A.label || ''; };
+  const wp3 = o => o.getWorldPosition(new REAL.Vector3());
+  // the plan: the house stands inside its plot, clear of every building of the settlement
+  const plot = {x1: 100, x2: 178, z1: 198, z2: 248}, bx = HM.BX;
+  const clear = Object.values(A.S.B).every(b => bx.x2 <= b.x1 || bx.x1 >= b.x2 || bx.z2 <= b.z1 || bx.z1 >= b.z2);
+  check(bx.x1 >= plot.x1 && bx.x2 <= plot.x2 && bx.z1 >= plot.z1 && bx.z2 <= plot.z2 && bx.x2 < A.S.EDGE.x2 && bx.z2 < A.S.EDGE.z2 && clear,
+    'house: the block stands inside its plot, on free land, inside the edge of the settlement', `x ${bx.x1}..${bx.x2}, z ${bx.z1}..${bx.z2}`);
+  // the privilege, in the model of the scene: area, ceiling, window, furniture
+  const [w, s, m] = flats;
+  check(w.area < s.area && s.area < m.area && Math.abs(w.area - 24) < 1 && Math.abs(s.area - 45) < 1 && Math.abs(m.area - 90) < 1.5,
+    'flats: the worker\'s flat is the smallest, the shop manager\'s is bigger, the mayor\'s the biggest (about 24, 45 and 90 m²)', flats.map(f => f.area.toFixed(1)).join(' < '));
+  check(w.ceil < s.ceil && s.ceil < m.ceil && w.floor < s.floor && s.floor < m.floor, 'flats: the higher the post, the higher the ceiling and the floor', `${w.ceil}, ${s.ceil}, ${m.ceil} m; floors ${w.floor}, ${s.floor}, ${m.floor}`);
+  check(w.glass < s.glass && s.glass < m.glass && w.widest < s.widest && s.widest < m.widest && m.windows.some(x => x.side === 'n') && m.windows.some(x => x.side === 's'),
+    'flats: the window grows with the post (glass, not a picture); the mayor\'s looks both ways', `${w.glass.toFixed(1)}, ${s.glass.toFixed(1)}, ${m.glass.toFixed(1)} m² of glass`);
+  check(w.pieces.length < s.pieces.length && s.pieces.length < m.pieces.length && w.pieces.length >= 5 && m.pieces.length >= 20,
+    'flats: the count of furniture grows with the post', `${w.pieces.length}, ${s.pieces.length}, ${m.pieces.length} pieces`);
+  const has = (f, ...names) => names.every(n => f.pieces.includes(n));
+  check(has(w, 'кровать', 'стол', 'стул', 'шкафчик', 'кухонный уголок') && has(s, 'кровать', 'письменный стол', 'диван', 'стеллаж', 'кухня') && has(m, 'большой стол', 'кровать', 'кресло', 'книжный шкаф', 'диван') && m.pieces.filter(n => n === 'стул').length >= 6,
+    'flats: each flat has what the post asked for (the mayor: a big table with chairs, bookshelves, armchairs)');
+
+  // from the avenue to the door of the block, on foot
+  A.goPlace('gate'); tick(3);
+  const jogH = (...pts) => { A.keys.add('ShiftLeft'); walk(...pts); A.keys.delete('ShiftLeft'); };
+  jogH([5, 60], [5, 196], [14, 201], [124, 201], [128, 214], [128, 222.6]);
+  check(at(128, 222.6, 0.5) && P.pos.y === 0, 'house: the body walks from the avenue along the path to the door of the block', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)})`);
+  const mainDoor = HM.doors.main;
+  aimAt(wp3(mainDoor.leaf));
+  check(A.gazeHit && A.gazeHit.kind === 'homes' && /Входная дверь/.test(A.label), 'house: the eyes read the entrance door and the hand may open it', A.label || '');
+  walk([128, 223.3]);
+  check(P.pos.z < 223.6, 'house: the shut door stops the body');
+  aimAt(wp3(mainDoor.leaf)); press('KeyE'); tick(60);
+  walk([128, 223.3], [127.8, 228]);
+  check(P.pos.z > 227 && P.pos.y === 0 && P.pos.x > HM.lobby.x1 && P.pos.x < HM.lobby.x2, 'house: the door opens by hand and the body is in the lobby', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)})`);
+  check(/Доска жильцов/.test(gazeLabel(wp3(HM.board.mesh))), 'lobby: the board of residents is there', A.label || '');
+  const bt = HM.board.canvas.getContext('2d').texts.join('|');
+  check(/мэр/.test(bt) && /начальник цеха/.test(bt) && /рабочий/.test(bt) && /кв\. 4 /.test(bt) && /кв\. 31/.test(bt) && /кв\. 72/.test(bt), 'lobby: the board lists the three flats by post', bt.slice(0, 120));
+
+  // the lift: called by a panel within reach, it carries the body metre by metre
+  let longest = 0, riding = 0, eyesOk = true;
+  const ride = (k, label) => {
+    const cab = HM.lift;
+    let prev = P.pos.y;
+    for (let i = 0; i < 60 * 60 && Math.abs(HM.L.y - HM.STOPS[k]) > 1e-9; i++) {
+      tick(); longest = Math.max(longest, Math.abs(P.pos.y - prev)); prev = P.pos.y; riding++;
+      eyesOk &&= Math.abs(A.camera.position.y - (P.pos.y + 1.65)) < 1e-9;
+    }
+    return Math.abs(P.pos.y - HM.STOPS[k]) < 1e-9;
+  };
+  walk([126.0, 228.6]);
+  check(/Лифт: кабина здесь/.test(gazeLabel(wp3(HM.lift.calls[0].mesh))), 'lift: at the call panel in the lobby the cabin is here', A.label || '');
+  const goUp = k => {
+    walk([125.5, 226.3], [121.9, 226.3]);
+    const lab = gazeLabel(wp3(HM.lift.btn[k].mesh));
+    press('KeyE');
+    const ok = ride(k);
+    return {lab, ok};
+  };
+  // the way from the door into the room where the furniture stands (the mayor's flat has a hall and doorways)
+  const inWay = {worker: [[133.0, 230.9]], shop: [[133.95, 230.8]], mayor: [[131.9, 231.0], [131.9, 229.0], [134.6, 229.1]]};
+  const bumpAt = {worker: [135.6, 230.2], shop: [133.2, 228.1], mayor: [136.5, 227.1]};
+  const outAt = (f, k) => {
+    // the landing: the nameplate, the door (own flat or not), then in
+    walk([125.5, 226.3], [128.9, f.door.z + 0.5]);
+    const plateLab = gazeLabel(wp3(HM.nameplates[f.key].mesh));
+    const doorLab = gazeLabel(new REAL.Vector3(130.55, f.Y + 1.0, f.door.z + f.door.w / 2 - 0.05));
+    aimAt(wp3(HM.doors['d-' + f.key].leaf)); press('KeyE'); tick(60);
+    walk([129.8, f.door.z + f.door.w / 2], ...inWay[f.key]);
+    return {plateLab, doorLab};
+  };
+  const seen = [];
+  flats.forEach((f, i) => {
+    const k = i + 1, up = goUp(k);
+    check(/Лифт: E — на этаж/.test(up.lab), `lift: in the cabin the eyes find the button of floor ${HM.floorNo[k]}`, up.lab);
+    check(up.ok && P.pos.y === f.Y, `lift: the cabin brings the body to floor ${HM.floorNo[k]}, ${f.Y} m up`, `y ${P.pos.y}`);
+    const o = outAt(f, k);
+    seen.push(o);
+    check(P.pos.x > f.x1 && P.pos.x < f.x2 && P.pos.z > f.z1 && P.pos.z < f.z2 && Math.abs(P.pos.y - f.Y) < 1e-9, `flat: the body stands in ${f.title.toLowerCase()} (${f.area.toFixed(0)} m²)`, `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}, ${P.pos.y})`);
+    check(o.plateLab.startsWith(`${f.title} · кв. ${f.n}`) && o.doorLab.startsWith(`${f.title} · кв. ${f.n}`), 'flat: the eyes read the nameplate and the door', `${o.plateLab} | ${o.doorLab}`);
+    // the furniture says what it is, and a window gives a view
+    const names = [];
+    for (const [px, pz, py] of {worker: [[135.6, 230.2, 0.5], [133.2, 232.7, 0.75]], shop: [[133.2, 228.1, 0.5], [132.5, 233.0, 0.75]], mayor: [[136.5, 227.1, 0.76], [131.3, 227.4, 0.4]]}[f.key]) {
+      names.push(gazeLabel(new REAL.Vector3(px, f.Y + py, pz)));
+    }
+    check(names.every(t => t.endsWith(`кв. ${f.n}`) && t.indexOf(' · ') > 0 && !/^\s*·/.test(t)) && names.every(t => f.pieces.includes(t.split(' · ')[0])), 'flat: the eyes read the furniture by its name', names.join(' | '));
+    if (f.key === 'shop') check(/ваша квартира/.test(o.plateLab) && /ваша квартира/.test(o.doorLab), 'flat: for the shop manager his own door says «ваша квартира»', o.doorLab);
+    else check(!/ваша квартира/.test(o.plateLab + o.doorLab), `flat: the shop manager's eyes do not call ${f.title.toLowerCase()} his own`);
+    // a furniture bump: the body cannot walk through the bed of the flat
+    const bedAt = bumpAt[f.key];
+    const e = new REAL.Vector3(bedAt[0], 0, bedAt[1]);
+    walk(...inWay[f.key]);
+    A.keys.add('KeyW'); P.yaw = Math.atan2(-(bedAt[0] - P.pos.x), -(bedAt[1] - P.pos.z));
+    for (let j = 0; j < 150; j++) { A.keys.add('KeyW'); tick(); }
+    A.keys.delete('KeyW'); tick();
+    check(Math.hypot(P.pos.x - bedAt[0], P.pos.z - bedAt[1]) > 0.3 && P.pos.y === f.Y, `flat: the furniture is a body that stops the body: it does not walk through`, `${Math.hypot(P.pos.x - bedAt[0], P.pos.z - bedAt[1]).toFixed(2)} m from its middle`);
+    // out to the cabin again
+    walk(...inWay[f.key].slice(0, -1).reverse(), [129.8, f.door.z + f.door.w / 2], [127.6, f.door.z + 0.5]);
+  });
+  check(longest < 0.2 && riding > 60 * 10 && eyesOk, 'lift: it moves the body smoothly: no jump in 51 m, the camera stays in the eyes (no teleport, BODY-1)', `${(riding / 60).toFixed(0)} s, the longest step ${longest.toFixed(3)} m per frame`);
+  const uniq = new Set(seen.map(o => o.plateLab));
+  check(uniq.size === 3, 'flat: three flats have three different nameplates');
+  // down again and a call from the lobby
+  walk([125.5, 226.3], [121.9, 226.3]);
+  gazeLabel(wp3(HM.lift.btn[0].mesh)); press('KeyE'); ride(0);
+  check(P.pos.y === 0, 'lift: down to the lobby, the same way back');
+  walk([125.5, 226.3], [126.0, 228.6]);
+  HM.setLift(27); tick(2);
+  const lab1 = gazeLabel(wp3(HM.lift.calls[0].mesh));
+  press('KeyE');
+  let arrived = 0;
+  for (let i = 0; i < 60 * 60 && HM.L.y > 1e-9; i++) { tick(); arrived++; }
+  check(/вызвать/.test(lab1) && HM.L.y === 0 && arrived > 60 * 5, 'lift: the cabin that stands high comes down to a call from the panel in reach', `${lab1}; ${(arrived / 60).toFixed(0)} s`);
+  // the panel out of reach does nothing
+  HM.setLift(27); tick(2);
+  walk([131, 231]);
+  aimAt(wp3(HM.lift.calls[0].mesh)); press('KeyE'); tick(3);
+  check(HM.L.y === 27 && A.gazeHit === null, 'lift: out of reach the eyes read the panel but the hand cannot call', A.label || '');
+  walk([127.6, 229]);
+}
+// the same block for the other two posts: whose flat is whose
+for (const post of ['shop', 'mayor', 'worker']) {
+  page = open(`?speed=1&place=home${post === 'shop' ? '' : '&post=' + post}`); A = page.api; tick(3);
+  const HM = A.H, P = A.P, own = {shop: 'shop', mayor: 'mayor', worker: 'worker'}[post];
+  const labels = Object.fromEntries(['worker', 'shop', 'mayor'].map(k => [k, HM.label(HM.doors['d-' + k].leaf.userData, true)]));
+  check(Object.entries(labels).every(([k, t]) => /ваша квартира/.test(t) === (k === own)), `posts: the ${post} is told «ваша квартира» on his own door and on no other`, Object.values(labels).map(t => t.replace(' · E — открыть дверь', '')).join(' | '));
+  check(P.pos.y === 0 && P.pos.x > HM.lobby.x1 && P.pos.x < HM.lobby.x2 && P.pos.z > HM.lobby.z1 && P.pos.z < HM.lobby.z2, '?place=home: the body starts in the lobby', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)})`);
+  tick(60);
+  const bt = HM.board.canvas.getContext('2d').texts.join('|'), D = A.district.d;
+  const boss = D.chair ? A.shop.s.people.find(p => p.id === D.chair).name : null;
+  if (post === 'worker') check(boss && bt.includes(boss) && bt.includes('вы'), 'board: for the worker the shop manager is a person of the model, and the worker is «вы»', bt.slice(-80));
+  else if (post === 'mayor') check(bt.includes('вы') && bt.includes('не назначен'), 'board: for the mayor himself the mayor is «вы» and the empty chair is not made up', bt.slice(-80));
+  else check(bt.includes('вы') && bt.includes('мэр поселения') && bt.includes('рабочий цеха'), 'board: for the shop manager he is «вы», the others are named by post', bt.slice(-80));
+}
+page = open('?speed=1'); A = page.api; now = 0; tick(3);
 // ---------- the levers, the works, the worker, the way out ----------
 // These parts start the body where they need it (`goPlace`, ?place=: bench only), then it goes on its legs.
 const aimOn = (p, z) => {   // the middle of a zone of a panel in the world

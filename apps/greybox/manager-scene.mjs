@@ -58,6 +58,7 @@ import { createDistrict, CREWS_MAX, MEDICS_MAX, CREW_FEE, MEDIC_FEE } from './di
 import { buildSettlement } from './settlement-scene.mjs';
 import { buildWorks } from './works-scene.mjs';
 import { buildJourney } from './journey-scene.mjs';
+import { buildHomes } from './homes-scene.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas, capital}) {
   const Q = new URLSearchParams(search);
@@ -182,6 +183,10 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // ---------- the works round the benches; the way to the city and the capital ----------
   const works = buildWorks({THREE, scene, solids, S, shop, district, BENCH, camera});
   const J = buildJourney({THREE, scene, solids, floors, blockers, S, panel, text, INK, camera, ui, capital});
+  // the house of the three posts: a flat for the mayor, the shop manager and the worker (`homes-scene.mjs`)
+  const nameOf = id => { const p = shop.s.people.find(q => q.id === id); return p ? p.name : ''; };
+  const HM = buildHomes({THREE, scene, solids, floors, blockers, S, panel, text, INK, post: () => D.post,
+    names: () => ({mayor: mayor() ? 'вы' : 'мэр поселения', shop: boss() ? 'вы' : D.chair ? nameOf(D.chair) : 'не назначен', worker: worker() ? 'вы' : 'рабочий цеха'})});
 
   // ---------- lights: the floor goes dark when nobody works ----------
   scene.add(new THREE.HemisphereLight(0xc9d8e6, 0x3a3e44, 1.6));
@@ -1361,7 +1366,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     }
     ray.setFromCamera(center, camera);
     const targets = [cardPanel.mesh, leverPanel.mesh, knob, reader, ...(scale === 'shop' ? figs : dfigs).values(), ...crates.filter(m => m.visible), ...[...people.values()].map(f => f.g),
-      ...S.pick.filter(m => m.visible), ...works.pick.filter(m => m.visible), ...J.pick, ...(mayorFig.g.visible ? [mayorFig.g] : []), ...blockers];
+      ...S.pick.filter(m => m.visible), ...works.pick.filter(m => m.visible), ...J.pick, ...HM.pick, ...(mayorFig.g.visible ? [mayorFig.g] : []), ...blockers];
     const hit = ray.intersectObjects(targets, true)[0];
     const near = hit && hit.distance <= REACH, u = hit && hit.object.userData || {};
     if (hit && hit.object === cardPanel.mesh && hit.uv) {
@@ -1399,6 +1404,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     } else if (['jpanel', 'portscreen', 'info'].includes(u.kind)) {
       gazeHit = near && u.kind !== 'info' ? {kind: 'journey', u} : null;
       paintLabel(J.label(u, near, P));
+    } else if (['hinfo', 'hflat', 'hlift', 'hdoor'].includes(u.kind)) {
+      gazeHit = near && (u.kind === 'hlift' || u.kind === 'hdoor') ? {kind: 'homes', u} : null;
+      paintLabel(HM.label(u, near));
     } else if (u.id) {
       const p = shop.s.people.find(q => q.id === u.id);
       if (u.kind === 'fig') {
@@ -1467,6 +1475,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     else if (gazeHit.kind === 'lever') pull(gazeHit.z);
     else if (gazeHit.kind === 'wp') { const t = works.use(gazeHit.u); if (t) say(t); }
     else if (gazeHit.kind === 'clock') { const t = works.clock(); if (t) say(t); }
+    else if (gazeHit.kind === 'homes') { const t = HM.use(gazeHit.u); if (t) say(t); }
     else if (gazeHit.kind === 'journey') { const t = J.use(gazeHit.u, P); if (t) say(t); }
     else if (gazeHit.kind === 'watch') shop.watch(gazeHit.id);
     else if (gazeHit.kind === 'home') shop.sendHome(gazeHit.id);
@@ -1610,6 +1619,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     works.tick({dt, pace, snap});
     for (const t of works.notes.splice(0)) say(t, 8);
     J.tick({dt, pace, now});
+    HM.tick({dt, now, P});
     moveBody(dt);
     updatePeople(dt);
     for (const p of [...Object.values(sectorLabels), ...Object.values(dLabels), ...Object.values(dNodeLabels)]) p.mesh.quaternion.copy(camera.quaternion);
@@ -1652,7 +1662,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // Bench only (?place=NAME), for checks and pictures: where the body starts. Not a way to travel.
   const PLACES = {floor: [0, 0, 9, 0], store: [5.2, 0, -3.6, 0.75], plaza: [0, 0, 27, 0], gate: [-3, 0, 16, -0.3], dock: [30, 0, 118, -1.2]};
   function goPlace(name) {
-    const a = PLACES[name], p = a ? {x: a[0], y: a[1], z: a[2], yaw: a[3]} : J.place(name);
+    const a = PLACES[name], p = a ? {x: a[0], y: a[1], z: a[2], yaw: a[3]} : HM.place(name) || J.place(name);
     if (!p) return false;
     P.pos.set(p.x, p.y, p.z); P.yaw = p.yaw; P.pitch = 0; P.vy = 0; P.car = null;
     for (const c of J.cars) { c.sync(); if (c.inside(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z)) { P.car = c; P.local.copy(P.pos).sub(c.pos); } }
@@ -1666,7 +1676,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   layoutFigures(); paintRing(); layoutDistrict(); paintCard(); paintLevers(); paintBoard(); paintVisor(); paintNodes();
   seat(); moveBody(0);
   if (Q.get('place')) goPlace(Q.get('place'));
-  const api = {shop, district, S, works, J, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+  const api = {shop, district, S, works, J, H: HM, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
     key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame,
     visor: {veil, sv, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapMarks: () => mapMarks, mapState, presets, covered: () => covered,
