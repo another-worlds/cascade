@@ -1,6 +1,6 @@
 # Research (Исследования, библиотека практик и вдохновения)
 
-Status: index, 2026-12-16; how it works: [ADR 0047](../decisions/0047-a-living-library-of-practices.md).
+Status: index, 2026-12-16; how it works: [ADR 0048](../decisions/0048-a-living-library-of-practices.md).
 Reviews of industry practice and sources of inspiration, with sources. Each
 review answers one design question and is enough to cite in an ADR; the full
 Russian text is the linked Claude page. Explanation, not norm: rules live in

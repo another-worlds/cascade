@@ -679,7 +679,7 @@ drawScreen(false);
 // a small table with a model of our ship
 addBox(42.6, 0.7, -3.9, 43.5, 0.75, -3.0, M.prop, {kit: {name: 'Столик', code: 'TB-1', facts: []}});
 deco(43.0, 0, -3.5, 43.1, 0.7, -3.4, M.frame);
-deco(42.85, 0.75, -3.52, 43.25, 0.82, -3.38, M.hull, {kit: {name: 'Модель корабля', code: 'S-12 · масштаб 1 : 50', facts: [['Это', 'ваш корабль, только маленький']]}});
+deco(42.85, 0.75, -3.52, 43.25, 0.82, -3.38, M.hull, {kit: {name: 'Модель корабля', code: '«Стриж» СТ-20 · масштаб 1 : 50', facts: [['Это', 'ваш «Стриж», только маленький']]}});
 deco(43.15, 0.75, -3.5, 43.2, 0.79, -3.4, M.glassDoor, {edges: false});
 const inHab = () => { const x = P.pos.x - HOME.x, z = P.pos.z - HOME.z; return x > HAB.x0 - 0.5 && x < HAB.x1 + 0.5 && z > HAB.z0 - 0.5 && z < HAB.z1 && Math.abs(P.pos.y - HOME.y) < 1; };
 
@@ -1095,7 +1095,7 @@ label('Конвейер города', -27.9, RF + 3.4, -29, 0.2);
 label('УРОВЕНЬ 51', 55.2, RF + 3.3, -29.3, 0.5, '#FFB347');
 const BOOTHS = [
   {code: 'Б-13', x0: -24, x1: 10, side: 1, title: 'печать детали'},
-  {code: 'Б-12', x0: 10, x1: 30, side: 1, title: 'ваш бокс', z1: -12.9},
+  {code: 'Б-12', x0: 10, x1: 30, side: 1, title: 'бокс хранения', z1: -12.9},
   {code: 'Б-11', x0: 30, x1: 52, side: 1, title: 'замена модуля'},
   {code: 'Б-16', x0: -14, x1: 8, side: -1, title: 'механик'},
   {code: 'Б-15', x0: 8, x1: 32, side: -1, title: 'свободен, лом'},
@@ -1284,9 +1284,15 @@ const plat = makeMover(RF, [B12.x0 + 0.15, B12.x1 - 0.15, SIDE[1].z0, B12.z1]);
   const f = addBox(B12.x0 + 0.15, RF - 0.3, SIDE[1].z0, B12.x1 - 0.15, RF, B12.z1, M.floor, {kit: {name: 'Пол бокса Б-12', code: 'LP-20 v1', facts: [['Размер', '19,7 × 14 м'], ['Ход вниз', '30 м, в ангар']]}});
   mount(plat, f, f.userData.collider);
 }
-const SHIP_DATA = {name: 'Ваш корабль', code: 'S-12 v1',
+// S-12 is written off and stored in Б-12 (vision, decision 10.5): not the player's ship, and its old optional
+// repair is off the day. The code stays: ?s12repair brings the repair back (the terminal, the hatch, the panel,
+// the locker, the port, the bench, the scrap of Б-15).
+const S12_REPAIR = new URLSearchParams(location.search).has('s12repair');
+const s12 = kit => S12_REPAIR ? kit : {...kit, hint: () => '', use: null, act: null};
+const SHIP_DATA = S12_REPAIR ? {name: 'Корабль S-12', code: 'S-12 v1',
   facts: () => [['Размер', '12 × 10 × 4,8 м'], ['Силовой модуль', S.slot ? MODS[S.slot].code : 'пусто'], ['Предохранитель', S.fuse === 'new' ? 'новый' : S.fuse ? 'сгорел' : 'пусто'], ['Состояние', fixed() ? 'исправен' : 'нет питания']],
-  hint: () => shipHint(), use: () => shipUse()};
+  hint: () => shipHint(), use: () => shipUse()}
+  : {name: 'Корабль S-12', code: 'S-12 v1 · списан', facts: [['Состояние', 'списан, на хранении'], ['Где', 'бокс хранения Б-12']]};
 const SHIP_IN = {name: 'Палуба корабля', code: 'S-12 v1', facts: [['Высота кабины', '2,6 м']]};
 const RAMP = {name: 'Рампа', code: 'S-12 v1', facts: [['Ступени', 'по 10 см']]};
 // S-12 stays in Б-12 today: the day flies «Стриж» from Hangar Т-3 (ADR 0042)
@@ -1294,8 +1300,8 @@ const SEAT = {name: 'Кресло пилота', code: 'S-12 · кабина', f
   hint: () => 'Сегодня вы летите на «Стриже» из Ангара Т-3',
   act: () => toast('S-12 стоит в Б-12. Ваш вылет — на «Стриже» из Ангара Т-3: лифт вниз, уровень ангаров −90 м.')};
 const CONSOLE = {name: 'Пульт корабля', code: 'S-12 · питание', facts: () => [['Силовой модуль', S.slot === 'burnt' ? 'сгорел' : S.slot ? 'в норме' : 'нет'], ['Предохранитель', S.fuse === 'new' ? 'в норме' : 'нет цепи']]};
-const LOCKER = {name: 'Шкафчик корабля', code: 'S-12 · запчасти', facts: [['Внутри', 'запасной предохранитель']], hint: () => lockerS.open ? 'E — закрыть' : 'E — открыть',
-  use: () => { if (!day || day.act({act: lockerS.open ? 'close' : 'open', cover: 'locker_door'})) toggleSlider(lockerS); }};
+const LOCKER = s12({name: 'Шкафчик корабля', code: 'S-12 · запчасти', facts: [['Внутри', 'запасной предохранитель']], hint: () => lockerS.open ? 'E — закрыть' : 'E — открыть',
+  use: () => { if (!day || day.act({act: lockerS.open ? 'close' : 'open', cover: 'locker_door'})) toggleSlider(lockerS); }});
 const PANEL = {name: 'Силовой щит', code: 'S-12 · внутри', facts: () => [['Предохранитель', S.fuse === 'new' ? 'новый' : S.fuse ? 'сгорел' : 'пусто']], hint: () => panelHint(), use: () => panelUse()};
 const ship = buildShip(SHIP.x, RF, SHIP.z, SHIP_DATA, {full: true});
 mount(plat, ship.g);
@@ -1304,22 +1310,22 @@ const lockerS = slider(ship.lockerDoor, 'x', -1.0, null);
 const panelS = slider(ship.panelDoor, 'x', 1.0, null);
 const hatchS = slider(ship.hatch, 'y', -1.0, null);
 const TERM = {name: 'Терминал бокса', code: 'TB-12',
-  facts: () => [['На счету', nf(S.wallet) + ' кр'], ['Модуль PM-3 v2', '320 кр, конвейером'], ['Механик из Б-16', '450 кр, всё сам']],
-  hint: () => termHint(), use: () => termUse(), act: () => termAct()};
+  facts: () => S12_REPAIR ? [['На счету', nf(S.wallet) + ' кр'], ['Модуль PM-3 v2', '320 кр, конвейером'], ['Механик из Б-16', '450 кр, всё сам']] : [['Бокс', 'хранение'], ['Внутри', 'S-12, списан']],
+  hint: () => S12_REPAIR ? termHint() : 'S-12 списан, бокс — хранение', use: () => { if (S12_REPAIR) termUse(); }, act: () => { if (S12_REPAIR) termAct(); }};
 {
   const t = addBox(29.0, RF, -26.4, 29.7, RF + 1.05, -25.6, M.prop, {kit: TERM});
   mount(plat, t, t.userData.collider);
   mount(plat, deco(28.95, RF + 1.05, -26.35, 29.0, RF + 1.5, -25.65, new THREE.MeshBasicMaterial({color: '#8AD6E2'}), {kit: TERM, edges: false, shadow: false}));
 }
-const PORT = {name: 'Приёмный порт', code: 'конвейер · Б-12', facts: [['Привозит', 'заказанные детали'], ['Принимает', 'старые модули в возврат']],
-  hint: () => held && held.userData.kind === 'burnt' ? 'E — сдать сгоревший модуль в возврат (+40 кр)' : '', use: () => returnBurnt()};
+const PORT = s12({name: 'Приёмный порт', code: 'конвейер · Б-12', facts: [['Привозит', 'заказанные детали'], ['Принимает', 'старые модули в возврат']],
+  hint: () => held && held.userData.kind === 'burnt' ? 'E — сдать сгоревший модуль в возврат (+40 кр)' : '', use: () => returnBurnt()});
 const BELT = {x: 27.5, z: B12.z1};
 deco(BELT.x - 0.7, RF + 0.8, BELT.z - 0.03, BELT.x + 0.7, RF + 1.6, BELT.z + 0.01, M.dark, {kit: PORT, edges: false});
 addBox(BELT.x - 0.6, RF + 0.55, BELT.z - 1.5, BELT.x + 0.6, RF + 0.8, BELT.z, M.frame, {kit: PORT});
 label('Приёмный порт', BELT.x, RF + 1.9, BELT.z - 0.15, 0.18);
 mirror(17, 8.5, 20, RF + 7.2, B12.z1 - 0.03, Math.PI, {name: 'Зеркальная стена', code: 'MW-17', facts: [['Размер', '17 × 8,5 м'], ['Зачем', 'бокс кажется больше']], src: 'В сером прототипе зеркало — полированная панель, без отражений.'});
 deco(27.25, RF + 2.42, -27.14, 28.65, RF + 2.5, -27.08, M.path, {edges: false, shadow: false});
-boothFront(B12, {data: {name: 'Дверь бокса Б-12', code: 'ваш бокс', facts: [['Доступ', 'открыт для вас']]}, when: () => S.plat === 'up'});
+boothFront(B12, {data: {name: 'Дверь бокса Б-12', code: 'бокс хранения', facts: [['Внутри', 'S-12, списан'], ['Доступ', 'открыт']]}, when: () => S.plat === 'up'});
 // the light on the critical path: the ship under a warm light, a lit strip from the lift to the booth door
 {
   const l = new THREE.PointLight('#FFE2BC', 18, 30, 1.4);
@@ -1331,8 +1337,8 @@ boothFront(B12, {data: {name: 'Дверь бокса Б-12', code: 'ваш бо�
 // the bench by the west wall: put a module on it and open it up
 const BENCH = {x: 10.75, z: -24.5};
 let benchMod = null;
-const BENCH_DATA = {name: 'Верстак', code: 'WB-4 v1', facts: () => [['Столешница', '0,8 × 4 м'], ['На нём', benchMod ? MODS[benchMod.userData.kind].code : 'пусто']],
-  hint: () => benchMod ? '' : held && !isFuse(held) && held.userData.kind !== 'cup' ? 'E — положить модуль на верстак' : 'Сюда кладут модуль, чтобы вскрыть', use: () => toBench()};
+const BENCH_DATA = s12({name: 'Верстак', code: 'WB-4 v1', facts: () => [['Столешница', '0,8 × 4 м'], ['На нём', benchMod ? MODS[benchMod.userData.kind].code : 'пусто']],
+  hint: () => benchMod ? '' : held && !isFuse(held) && held.userData.kind !== 'cup' ? 'E — положить модуль на верстак' : 'Сюда кладут модуль, чтобы вскрыть', use: () => toBench()});
 {
   const b = addBox(10.35, RF, -26.5, 11.15, RF + 0.9, -22.5, M.prop, {kit: BENCH_DATA});
   mount(plat, b, b.userData.collider);
@@ -1395,7 +1401,7 @@ addBox(16, RF, -43.5, 24, RF + 0.15, -38, M.frame, {kit: SCRAP});
 }
 const SCRAP_DOOR = {name: 'Дверь бокса Б-15', code: 'бокс свободен',
   facts: () => [['Внутри', 'лом без хозяина'], ['Доступ', S.scrap === 'open' ? 'открыт' : 'заперто']],
-  hint: () => scrapHint(), use: () => askPermission(), act: () => hackLock()};
+  hint: () => S12_REPAIR ? scrapHint() : '', use: () => { if (S12_REPAIR) askPermission(); }, act: () => { if (S12_REPAIR) hackLock(); }};
 boothFront(booth('Б-15'), {data: SCRAP_DOOR, locked: () => S.scrap !== 'open'});
 
 // ---------- Б-16: the mechanic and his speeder ----------
@@ -2452,7 +2458,7 @@ function makeModule(kind) {
   m.castShadow = true;
   m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), M.edge));
   m.userData.kind = kind;
-  thing(m, {...MODS[kind], hint: () => moduleHint(m), use: () => moduleUse(m), act: () => moduleAct(m)});
+  thing(m, s12({...MODS[kind], hint: () => moduleHint(m), use: () => moduleUse(m), act: () => moduleAct(m)}));
   return m;
 }
 // Inside the power module PM-3: laid out like the traction inverter of an electric car.
@@ -2585,7 +2591,7 @@ const HOLD_DATA = {name: 'Трюм «Стрижа»', code: 'СТ-20 · 4 SCU',
     toast('Ящик в трюме «Стрижа».');
     if (inHall) setNote('Ящик в трюме. Наряд — на стойке у западной стены.');
   }};
-const STRIZH_SEAT = {name: 'Кресло пилота', code: '«Стриж» · кабина', facts: () => [['Допуск', day && day.v.hall.ship_ready ? 'проверка пройдена' : 'нет']],
+const STRIZH_SEAT = {name: 'Кресло пилота', code: '«Стриж» · кабина', facts: () => [['Допуск', !day ? 'нет' : day.v.hall.ship_ready ? 'проверка пройдена' : day.v.hall.cleared ? 'всё в норме' : 'нет']],
   hint: () => S.flight ? '' : 'F — сесть и взлететь', act: () => sitInStrizh()};
 function strizhThings(sg) {
   const mark = new THREE.Mesh(metricBox(1.1, 0.02, 1.1), M.path);
@@ -2751,10 +2757,12 @@ function shipUse() {
     toggleSlider(hatchS); if (hatchS.open && S.slot === 'burnt') toast('Люк открыт. Внутри силовой модуль: он и искрит.'); }
 }
 function panelHint() {
+  if (!S12_REPAIR) return '';
   if (held && panelS.open && !fuseMesh && isFuse(held)) return 'E — вставить предохранитель';
   return panelS.open ? 'E — закрыть щит' : 'E — открыть щит';
 }
 function panelUse() {
+  if (!S12_REPAIR) return;
   if (mechBusy()) { toast('Механик работает, не мешайте.'); return; }
   if (held && panelS.open && !fuseMesh && isFuse(held)) install('fuse');
   else {
@@ -2897,7 +2905,7 @@ function syncS() {
   slotMesh = m ? meshes.get(m.id) || null : null;
   fuseMesh = f ? meshes.get(f.id) || null : null;
   // Hangar Т-3 cleared «Стриж»: the check passed (ADR 0042)
-  if (day.v.hall.ship_ready && S.marks.fixed === undefined) {
+  if (day.v.hall.cleared && S.marks.fixed === undefined) {
     mark('fixed');
     S.way = 'hands';
     setNote('«Стриж» готов к вылету. Кресло пилота — в кабине, в носу.');
@@ -3135,7 +3143,7 @@ function portWindow() {
 function updateRadio() {
   if (!day || S.ended || !t3) return;
   if (radioS.from === null) {
-    if (day.v.hall.ship_ready && strizhHome0()) {
+    if (day.v.hall.cleared && strizhHome0()) {
       radioS.from = S.clock; radioS.phase = 'open';
       radio('«Стриж», борт 20-04, Ангар Т-3: вылет разрешён. Окно — три минуты: ворота, перрон, коридор 4.');
     }
@@ -3326,7 +3334,7 @@ function paintMfds() {
   const speed = f && f.lastSpeed ? f.lastSpeed : 0;
   const dist = Math.max(0, DOCK_V.distanceTo(p) - 1);
   mfd.paint({powered, phase: f ? f.phase : 'стоянка', speed, height: p.y - GROUND, dist, eta: f && speed > 1 ? Math.round(dist / Math.max(speed, 1)) : 0,
-    module: hv && hv.ship_ready ? 'в норме' : 'не проверен', bus: powered ? 'в норме' : 'отключена',
+    module: hv && hv.cleared ? 'в норме' : 'не в норме', bus: powered ? 'в норме' : 'отключена',
     cargo: day && day.inSpot('ship_hold') ? 'ящик 18 кг' : 'пусто', clearance: stationHall ? 'посадка разрешена' : f && (f.phase === 'hold' || f.phase === 'over') ? 'ждите' : 'нет связи', t: S.clock,
     com: atPort ? {who: 'Диспетчер порта', where: 'Ворота Ангара Т-3', what: !w ? 'нет допуска' : w.open ? `окно: ${mmss(w.left)}` : `ждите: ${mmss(w.left)}`, sub: w ? 'коридор 4' : 'нужна проверка корабля'} : null});
 }
@@ -3556,7 +3564,7 @@ function updateStory(dt) {
   if (!S.seenShip && onFoot(plat, P.pos.x, P.pos.z) && Math.abs(P.pos.y - RF) < 1) {
     S.seenShip = true;
     mark('booth');
-    if (!fixed() && !mech && !S.order) setNote('S-12 в Б-12 без питания, его ремонт — потом. Сегодня ваш «Стриж» — в Ангаре Т-3.');
+    if (!fixed() && !mech && !S.order) setNote(S12_REPAIR ? 'S-12 в Б-12 без питания: починка по желанию.' : 'Бокс хранения Б-12: S-12 списан. Ваш «Стриж» — в Ангаре Т-3.');
   }
   for (const n of nodes.values()) if (n.to && n.t < 1) {
     n.t = Math.min(1, n.t + dt * 2.2);
@@ -4207,7 +4215,7 @@ function frame(now) {
   if (snd.on) {
     const hp = P.pos, inHangar = hp.y < -80 && hp.y > -100 && hp.x > -110 && hp.x < 50 && hp.z > -62 && hp.z < 1;
     snd.update({outdoors: !zoneNow && !inHall && !inHangar, hall: inHall, hangar: inHangar,
-      powered: inHall ? !!t3.api.V().ship_ready : fixed(),
+      powered: inHall ? !!t3.api.V().cleared : fixed(),
       metro: train.state !== 'stop' && Math.abs(hp.x - LINE.x) < 3 && hp.y > HOME.y + HUB - 300 && hp.y < 40,
       flight: !!S.flight, speed: S.flight ? S.flight.lastSpeed || 0 : 0,
       giantDist: eyesNow().getWorldPosition(tmpV).distanceTo(giant.position), moving: Math.hypot(P.vel.x, P.vel.z), dt,
@@ -4250,7 +4258,7 @@ function face(x, y, z) {
     {line: metro, range: [2.2, 4.9]},
     {name: 'Метро · линия 1', sub: 'башня — космопорт, 2 км', at: metro[12], range: [2.9, 4.9], color: INK_CALM},
     {name: 'Космопорт', sub: L(69) + ' · ремонтные цеха', at: [50, 1.6, -50], range: [1.2, 4.6]},
-    {name: 'Бокс Б-12', sub: L(51) + ' · ваш бокс', at: [20, RF + 1.6, -15], range: [1.2, 3.2]},
+    {name: 'Бокс Б-12', sub: L(51) + ' · хранение, S-12 списан', at: [20, RF + 1.6, -15], range: [1.2, 3.2]},
     {name: 'Бокс Б-15', sub: L(51) + ' · лом', at: [20, RF + 1.6, -38], range: [1.2, 2.9]},
     {name: 'Ангар 12', sub: L(43) + ' · выход в город', at: [13, HG + 1.6, -6], range: [1.2, 3.2]},
     {name: 'Ангар Т-3', sub: L(43) + ' · «Стриж», верстак', at: [T3_AT[0], T3_AT[1] + 1.6, T3_AT[2]], range: [1.2, 3.6]},

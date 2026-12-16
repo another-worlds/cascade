@@ -1,4 +1,4 @@
-# 0047. A living library of practices in research/ (Библиотека практик и вдохновения)
+# 0048. A living library of practices in research/ (Библиотека практик и вдохновения)
 
 Status: accepted, 2026-12-16, on Alex's choice of the folder («docs/research»,
 2026-12-16) after his go for the repository («Да, в репозиторий», 2026-12-15).

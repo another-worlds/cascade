@@ -60,8 +60,9 @@ pub const FLOAT_MDEG: i32 = 8_000;
 /// The axis of the bay runs along x at this z; the cart latched at the hatch has its centre at this x.
 const BAY_Z: f64 = 1.0;
 const CART_AT_BAY_X: f64 = -5.0;
-/// A module ordered from the supplier comes up the freight lift this long after the order.
-pub const LIFT_MS: u64 = 30_000;
+/// A module ordered from the supplier comes up the freight lift this long after the order: about 5 s,
+/// as the freight elevators of Star Citizen (vision, decision 10.4).
+pub const LIFT_MS: u64 = 5_000;
 
 /// The tools on the shadow board.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -1733,6 +1734,18 @@ impl Hall {
         ]
     }
 
+    /// All is well (vision, decision 10.1): no problem, the module fitted right and its health green. Then
+    /// the ship flies without a check; the check is wanted only when something is not so.
+    pub fn all_well(&self) -> bool {
+        self.ship_problems().is_empty()
+            && self.module_in_ship().is_some_and(|m| self.health(m) >= 50)
+    }
+
+    /// The ship may fly: all is well, or a check passed since the last change.
+    pub fn cleared(&self) -> bool {
+        self.ship_ready || self.all_well()
+    }
+
     /// What keeps the ship from flying.
     pub fn ship_problems(&self) -> Vec<String> {
         let mut out = vec![];
@@ -2067,6 +2080,8 @@ mod tests {
         assert_eq!(b.hall.checked[2].name, "Питание шины");
         b.go(BREAKER, Act::Breaker { on: true });
         b.go(BREAKER, Act::Guard { open: false });
+        // a new module, fitted right, health green: the ship may fly without a check (vision 10.1)
+        assert!(b.hall.all_well() && b.hall.cleared() && !b.hall.ship_ready);
         b.go(BREAKER, Act::ShipCheck);
         assert!(b.hall.ship_ready, "{:?}", b.hall.log);
         let h: Vec<u8> = b.hall.checked.iter().map(|l| l.health).collect();
@@ -2257,8 +2272,10 @@ mod tests {
         b.take(Socket8);
         b.bolt(HATCH, SHIP, SHIP_HATCH);
         b.go(BREAKER, Act::Breaker { on: true });
+        // health 38 is not green: here the check is wanted before the ship may fly (vision 10.1)
+        assert!(!b.hall.all_well() && !b.hall.cleared());
         b.go(BREAKER, Act::ShipCheck);
-        assert!(b.hall.ship_ready, "{:?}", b.hall.log);
+        assert!(b.hall.ship_ready && b.hall.cleared(), "{:?}", b.hall.log);
         // a used module flies, but its diagnostics and the ready line are yellow: 38 %
         assert_eq!(b.hall.checked[3].health, 38);
         assert_eq!(b.hall.checked[4].health, 38);
