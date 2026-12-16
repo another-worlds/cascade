@@ -7,7 +7,7 @@
 // Each check names what it proves; the exit code is not 0 if one fails.
 import * as REAL from 'three';
 import { createShop, dayOf, KIT_FEE, STORE_CAP, PIECE } from './manager-model.mjs';
-import { createDistrict, DOCK_CAP, grantOf } from './district-model.mjs';
+import { createDistrict, DOCK_CAP, grantOf, HAUL_H } from './district-model.mjs';
 import { SPEC, PIECE_TURNS } from './works-scene.mjs';
 
 let failed = 0;
@@ -792,7 +792,10 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
       if (i > 60 * 3500) break;
     }
     check(far > 95 && far < 110, 'hauler: it drives the modules from the gate of the shop along the road to the lane by the hall of the works', `as far as x ${far.toFixed(0)} m`);
-    check(Math.max(...steps) < 1.2 && loadedSeen && emptyBack, 'hauler: it goes there loaded and comes back empty, with no jump from point to point (no teleport)', `longest step ${Math.max(...steps).toFixed(2)} m of ${steps.length}`);
+    // a step here is 0.02 h of the model and one frame; the hauler stands the last twentieth of the way out at the door, so its speed is
+    // the road over 0.95 of the trip. (Until 16.12.2026 the road was 73 m and the bound a flat 1.2 m; it is 109 m now, so the bound follows the speed.)
+    const perStep = TS.hauled().roadLen / HAUL_H / 0.95 * (0.02 + 1 / 360) + 0.01;
+    check(Math.max(...steps) <= perStep && loadedSeen && emptyBack, 'hauler: it goes there loaded and comes back empty, never further in a step than its speed allows (no teleport)', `longest step ${Math.max(...steps).toFixed(2)} m of ${perStep.toFixed(2)} m, ${steps.length} steps`);
   }
   // the crates: the pallet by the gate shows the queue, the store of the works shows its count, the hauler its load
   {

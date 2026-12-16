@@ -393,9 +393,9 @@ export function buildTown({THREE, scene, solids, floors, blockers, S, panel, tex
   };
   const partLine = li => {
     const L = SPEC.LAYERS[li], step = work4.indexOf(L.key);
-    const fix = L.n ? `крепёж: ${L.n} · ${SPEC.TOOL_NAME[L.tool]}, ${SPEC.HEAD_TEXT[L.tool]}` : 'крепежа нет';
+    const fix = L.n ? `крепёж: ${L.n} · ${SPEC.TOOL_NAME[L.tool]}` : 'крепежа нет';   // (kept short: the visor shrinks a long line)
     const under = L.under.length ? `закрыта: ${L.under.map(j => SPEC.LAYERS[j].name.toLowerCase()).join(', ')}` : 'ничем не закрыта';
-    const job = step >= 0 ? `шаг ${step + 1} из 4 на стенде цеха (замена силового ключа B)` : 'остаётся в корпусе: рабочий стенда её не снимает';
+    const job = step >= 0 ? `шаг ${step + 1} из 4 замены ключа B` : 'остаётся в корпусе';
     return `${L.name} · ${kg(L.g)} кг · ${fix} · ${under} · ${job}`;
   };
   const mealLine = near => {

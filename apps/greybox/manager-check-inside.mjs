@@ -4,7 +4,7 @@
 // Usage (from apps/greybox, after npm ci): node manager-check-inside.mjs [homes] [town] [shuttle]
 // With no name every section runs. Each check names what it proves; the exit code is not 0 if one fails.
 import { harness } from './check-kit.mjs';
-import { createDistrict, STAGES, SHUTTLE_N, WORKS_STORE } from './district-model.mjs';
+import { createDistrict, STAGES, SHUTTLE_N, WORKS_STORE, HAUL_H } from './district-model.mjs';
 import { dayOf } from './manager-model.mjs';
 import { SPEC as SPECS } from './works-scene.mjs';
 
@@ -654,7 +654,7 @@ if (want('shuttle')) {
     check(sawCarry && sawFit, 'shuttle hall: a carrier walks a module from the racks to the hull and a fitter stands at the bay in work', `${sawCarry} ${sawFit}`);
     check(gateDay === 1 && outByGate, 'shuttle hall: in the working hours the gate is rolled up, and the body walks out under it', `gate ${gateDay}, out at z ${outZ.toFixed(1)}`);
     // (a look here is 0.05 h of the model and one frame: the hauler may not move further than its speed allows in that time)
-    const perLook = SW.hauled().roadLen / 2 / 0.95 * (0.05 + 1 / 360) + 0.01;
+    const perLook = SW.hauled().roadLen / HAUL_H / 0.95 * (0.05 + 1 / 360) + 0.01;
     check(sawRoad > 58.5 && sawRoad < 60.5 && Math.max(...steps) <= perLook, 'shuttle hall: the hauler drives down the lane to the receiving door, at its own speed (no jump)', `as far as z ${sawRoad.toFixed(1)}, longest step ${Math.max(...steps).toFixed(2)} m of ${perLook.toFixed(2)} m`);
     // the finished hull goes out by the gate
     let gateOk = true, towSteps = [], q = null, sawTow = false, xOff = 0, twoOnSlip = false;
