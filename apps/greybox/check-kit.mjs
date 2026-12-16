@@ -24,6 +24,8 @@ export async function harness() {
   globalThis.document = {createElement: () => makeCanvas()};
   const stats = {frames: 0, draws: 0};
   class StubRenderer {
+    constructor() { stats.renderer = this; this.shadowMap = {enabled: false}; this.toneMapping = 0; this.toneMappingExposure = 1; }   // (what «хорошая графика» sets, kept so a check can read it back)
+    getDrawingBufferSize(v) { return v.set(1280, 720); }
     setPixelRatio() {} setSize() {}
     render(scene, camera) {
       scene.updateMatrixWorld(); camera.updateMatrixWorld();

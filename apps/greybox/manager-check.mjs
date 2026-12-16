@@ -1874,4 +1874,7 @@ console.log(`\nscene: ${stats.frames} frames, ${stats.draws} draws in the last; 
 // their own that also runs alone: `manager-check-inside.mjs`
 try { execFileSync(process.execPath, ['manager-check-inside.mjs'], {cwd: new URL('.', import.meta.url), stdio: 'inherit'}); }
 catch (e) { console.log('FAIL the checks of the insides (manager-check-inside.mjs) did not pass'); failed++; }
+// «хорошая графика» (G on the bench) has a file of its own too: `gfx-check.mjs`
+try { execFileSync(process.execPath, ['gfx-check.mjs'], {cwd: new URL('.', import.meta.url), stdio: 'inherit'}); }
+catch (e) { console.log('FAIL the checks of the look (gfx-check.mjs) did not pass'); failed++; }
 process.exit(failed ? 1 : 0);

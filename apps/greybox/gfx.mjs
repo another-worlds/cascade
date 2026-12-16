@@ -105,11 +105,10 @@ const FRAG_MAIN = `
 			float grit = gFbm( q * 9.0 ) * gKeep( 18.0, px ) + 0.5 * ( 1.0 - gKeep( 18.0, px ) );
 			alb = 0.84 + blot * 0.24 + ( mid - 0.5 ) * 0.2 + ( grit - 0.5 ) * 0.12;
 			hgt = mid * 0.03 + grit * 0.008;
-		} else if ( kind < 2.5 ) {    // asphalt: coarse grain, worn patches, a crack here and there
-			float blot = gFbm( q * 0.22 + 5.0 ), crack = abs( gNoise( q * 0.55 + 3.0 ) - 0.5 );
-			float c = ( 1.0 - smoothstep( 0.004, 0.004 + px * 0.6, crack ) ) * gKeep( 1.0, px );
-			alb = 0.9 + ( blot - 0.5 ) * 0.22 + ( fine - 0.5 ) * 0.2 - c * 0.3;
-			hgt = fine * 0.004 - c * 0.01;
+		} else if ( kind < 2.5 ) {    // asphalt: coarse grain and worn patches (no cracks: a line of noise reads as a contour map)
+			float blot = gFbm( q * 0.22 + 5.0 ), worn = gFbm( q * 0.04 + 17.0 );
+			alb = 0.9 + ( blot - 0.5 ) * 0.2 + ( worn - 0.5 ) * 0.14 + ( fine - 0.5 ) * 0.2;
+			hgt = fine * 0.004;
 		} else if ( kind < 3.5 ) {    // slabs: a grid of joints, every slab a little its own
 			vec2 id = floor( q / sz + 0.5 );
 			float s = max( gSeam( q.x, sz, 0.008, px ), gSeam( q.y, sz, 0.008, px ) );
@@ -336,5 +335,5 @@ export function makeGfx({THREE, renderer, scene, camera, S, kinds = new Map()}) 
     // the shadow is drawn anew every second frame (it is half the cost of the look), and the light moves only then
     if (state.shadows && (frameN++ & 1) === 0) { placeSun(); sun.shadow.needsUpdate = true; }
   }
-  return {state, set, toggle: () => set(!state.on), update, sweep, adopted, sun, K, stats: () => ({paints: adopted.size, seen})};
+  return {state, set, toggle: () => set(!state.on), update, sweep, adopted, sun, clouds, K, stats: () => ({paints: adopted.size, seen})};
 }

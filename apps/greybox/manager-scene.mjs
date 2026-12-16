@@ -1976,7 +1976,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     return gfx.set(on);
   }
   if (Q.get('gfx') === '1') setGfx(true);
-  const api = {gfx: () => gfx, setGfx, shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+  const api = {gfx: () => gfx, setGfx, scene, shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
     key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame, setSpeed, startStory, storyFacts, debug: debugMenu(),
     get story() { return story; }, quest,

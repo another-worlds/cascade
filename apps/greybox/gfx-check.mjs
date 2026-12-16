@@ -1,0 +1,80 @@
+// Check «хорошая графика» of the manager bench (`gfx.mjs`) in Node, without a browser or a GPU.
+// A shader cannot be compiled here, so this file proves what can be proved without one: that the places
+// `gfx.mjs` hooks into still exist in three's own Lambert shader and in the settlement's `sunlit` paint, that
+// every lit paint of the bench takes the look, that the look changes only the drawing (nothing of the world),
+// and that switching it off gives the old picture back. How it looks is checked by eye in the browser.
+// Usage (from apps/greybox, after npm ci): node gfx-check.mjs   (`manager-check.mjs` runs it at its end)
+import { harness } from './check-kit.mjs';
+import { GFX_ANCHORS, SKY_TERM, SUN_TERM, KIND, gfxKinds } from './gfx.mjs';
+
+const h = await harness();
+const {check, REAL} = h;
+const lambert = REAL.ShaderLib.lambert;
+const count = (s, part) => s.split(part).length - 1;
+
+// ---------- the places the look hooks into ----------
+check(GFX_ANCHORS.vertex.every(a => count(lambert.vertexShader, a) === 1) && GFX_ANCHORS.fragment.every(a => count(lambert.fragmentShader, a) === 1),
+  'anchors: every place gfx.mjs hooks into is in the Lambert shader of this three exactly once',
+  [...GFX_ANCHORS.vertex.map(a => `${a}: ${count(lambert.vertexShader, a)}`), ...GFX_ANCHORS.fragment.map(a => `${a}: ${count(lambert.fragmentShader, a)}`)].join(', '));
+check(count(lambert.fragmentShader, '#include <color_fragment>') === 1 && count(REAL.ShaderLib.basic.fragmentShader, '#include <color_fragment>') === 1 && count(REAL.ShaderLib.basic.vertexShader, '#include <fog_vertex>') === 1,
+  'anchors: the cloud sheet finds its two places in the Basic shader');
+
+// ---------- the bench with the look off: nothing of it exists ----------
+const A0 = h.open('?speed=1&post=mayor&place=pad');
+const count3 = A => { let meshes = 0, lights = 0; A.scene.traverse(o => { if (o.isMesh) meshes++; if (o.isLight) lights++; }); return {meshes, lights}; };
+check(A0.gfx() === null && h.stats.renderer.shadowMap.enabled === false && h.stats.renderer.toneMapping === 0,
+  'off: with no ?gfx and no G the look is not even made; the renderer is as it was');
+const before = count3(A0), solids0 = A0.solids.length;
+
+// ---------- on: every lit paint takes the look ----------
+check(A0.setGfx(true) === true && A0.gfx().state.on, 'on: setGfx(true) (the G key) turns the look on');
+h.tick(4);
+const G = A0.gfx(), R = h.stats.renderer;
+const lit = new Set(); A0.scene.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (m && m.isMeshLambertMaterial) lit.add(m); });
+check(lit.size > 100 && [...lit].every(m => G.adopted.has(m)), 'on: every Lambert paint in the scene is adopted', `${G.adopted.size} of ${lit.size}`);
+// run each paint's hook on the real Lambert shader, as the renderer would
+const compiled = m => { const sh = {uniforms: {}, vertexShader: lambert.vertexShader, fragmentShader: lambert.fragmentShader}; m.onBeforeCompile(sh, null); return sh; };
+const all = [...lit].map(m => [m, compiled(m)]);
+check(all.every(([, sh]) => sh.uniforms.uGfx && sh.uniforms.uGfxK === G.K && /varying vec3 gP/.test(sh.vertexShader) && /uniform vec4 uGfx;/.test(sh.fragmentShader) && count(sh.fragmentShader, 'gBump(') >= 2),
+  'on: each paint gets its own surface word, the shared switch, and the surface code in both shaders');
+const sunlit = all.filter(([, sh]) => /uniform float uSunK/.test(sh.fragmentShader));
+check(sunlit.length >= 10 && sunlit.every(([, sh]) => sh.uniforms.uSunDir && !sh.fragmentShader.includes(SKY_TERM + SUN_TERM) && sh.fragmentShader.includes('uGfxK.z * ' + SUN_TERM)),
+  'on: the settlement\'s sunlit paints keep their own hook, and their flat sun term is the one that steps back for the real light', `${sunlit.length} sunlit paints`);
+const braces = s => count(s, '{') === count(s, '}') && count(s, '(') === count(s, ')');
+check(all.every(([, sh]) => braces(sh.vertexShader) && braces(sh.fragmentShader)), 'on: the patched shaders keep their braces and brackets in pairs');
+const kinds = gfxKinds({S: A0.S, T: A0.T});
+const BIG = ['ground', 'road', 'plaza', 'wall', 'wallDark', 'tower', 'home', 'steel', 'block'];   // what the eye sees most of; a paint with no name is plain paint
+check(kinds.size >= 20 && [...kinds.values()].every(k => KIND[k]) && BIG.every(k => KIND[kinds.get(A0.S.kit.OUT[k])] && kinds.get(A0.S.kit.OUT[k]) !== 'paint'),
+  'kinds: the ground, the roads and the walls of the settlement each have a surface of their own, and every surface named is one gfx.mjs knows', `${kinds.size} paints named`);
+check(R.shadowMap.enabled === true && R.toneMapping === REAL.ACESFilmicToneMapping && G.sun.parent === A0.scene && G.sun.castShadow && G.K.value.x === 1 && G.K.value.z === 0 && G.clouds.parent === A0.scene && G.clouds.visible,
+  'on: the sun is a light with a shadow, the picture is tone-mapped, the flat sun term is off, the clouds are out');
+const after = count3(A0);
+check(after.meshes === before.meshes + 1 && after.lights === before.lights + 1 && A0.solids.length === solids0,
+  'on: the look adds one sheet of clouds and one light, and not one solid', `meshes ${before.meshes} → ${after.meshes}, lights ${before.lights} → ${after.lights}, solids ${solids0}`);
+let cast = 0, flat = 0; A0.scene.traverse(o => { if (o.isMesh && o.castShadow) cast++; if (o.isMesh && o.userData.gfx && !o.castShadow) flat++; });
+check(cast > 500 && flat >= 1, 'on: the lit boxes cast shadows; the ground itself does not', `${cast} cast, ${flat} do not`);
+
+// ---------- day and night ----------
+const hourNow = () => ((A0.shop.s.t % 24) + 24) % 24;
+A0.district.advance((12 - hourNow() + 24) % 24); h.tick(6);
+const noon = {i: G.sun.intensity, w: G.K.value.w, exp: R.toneMappingExposure, y: G.sun.position.y - G.sun.target.position.y};
+A0.district.advance(12); h.tick(6);
+const night = {i: G.sun.intensity, w: G.K.value.w, exp: R.toneMappingExposure, y: G.sun.position.y - G.sun.target.position.y};
+check(noon.i > 1 && noon.y > 0 && night.i > 0 && night.i < noon.i / 2 && night.y > 0 && night.w > noon.w && night.exp > noon.exp,
+  'hours: by day the sun lights the town from above; by night a dim moon does, and the eye opens up',
+  `noon ${noon.i.toFixed(2)} (sky ${noon.w.toFixed(2)}, exposure ${noon.exp.toFixed(2)}), midnight ${night.i.toFixed(2)} (sky ${night.w.toFixed(2)}, exposure ${night.exp.toFixed(2)})`);
+
+// ---------- off again: the old picture ----------
+check(A0.setGfx(false) === false && R.shadowMap.enabled === false && R.toneMapping === 0 && R.toneMappingExposure === 1 && !G.sun.visible && G.K.value.x === 0 && G.K.value.z === 1 && G.K.value.w === 1,
+  'off again: no shadow, no tone curve, the light dark, the flat sun term back in full: the picture is the greybox one');
+check(G.clouds.visible === false, 'off again: the clouds are hidden');
+
+// ---------- the look changes nothing in the world ----------
+{
+  const run = on => { const A = h.open('?speed=1&post=mayor&live=1&seed=7' + (on ? '&gfx=1' : '')); h.hours(6, 0.25, 1); const d = A.district.d; return JSON.stringify({t: A.shop.s.t, budget: d.budget, works: d.works, hulls: d.hulls, dock: d.dock, ledger: A.district.ledger()}); };
+  const a = run(false), b = run(true);
+  check(a === b && a.length > 200, 'world: six hours of the live town give the same state of the model with the look on and off', `${a.length} bytes of state compared`);
+}
+
+console.log(h.failed ? `\n${h.failed} check(s) FAILED` : '\ngfx: all checks passed');
+process.exit(h.failed ? 1 : 0);

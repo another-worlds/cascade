@@ -1771,6 +1771,7 @@ https://claude.ai/artifact/BH9qb8L2kS1ur48QHVjWEc: там тот же стенд
 | `apps/greybox/district-model.mjs` | Модель поселения: мэр, начальник цеха, док; городок: цех челноков, учебный центр, торговый ряд, налог, книги бюджета (заглушка вместо ядра) |
 | `apps/greybox/manager-check.mjs` | Проверка модели и прохождение стенда телом в Node; в конце запускает проверку зданий |
 | `apps/greybox/manager-check-inside.mjs`, `check-kit.mjs` | Проверка зданий изнутри: цех челноков, городок, квартиры, цех корпусов; сюжет, клавиши времени и меню отладки. Запускается и отдельно, по разделам: `node manager-check-inside.mjs shuttle town homes hulls story` |
+| `apps/greybox/gfx.mjs`, `gfx-check.mjs` | «Хорошая графика» стенда (клавиша G или `?gfx=1`): фактуры в шейдере, кромки, тени от солнца и луны, облака. Меняет только картинку. Проверка запускается и отдельно: `node gfx-check.mjs` |
 | `1-office.jpg` … `7-visor-week.jpg` | Кадры уровня начальника цеха |
 | `8-mayor-chair.jpg` … `12-mayor-gate.jpg` | Кадры уровня мэра поселения |
 | `13-avenue.jpg` … `20-mayor-fig.jpg` | Кадры поселения снаружи цеха |
