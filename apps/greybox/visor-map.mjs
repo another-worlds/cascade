@@ -25,7 +25,7 @@
 // - MAP-6, the level of detail goes by `span`, the height of the view in metres: a shop (≤ 80 m), the settlement
 //   (≤ 2 km), the road to the city (≤ 60 km), the whole road to the capital. The footprints of the megacity are
 //   drawn ONCE into cached offscreen canvases (`tools.makeCanvas`) and blitted; they are never looped per frame.
-import { text, INK } from './devices.mjs';
+import { text, INK, setFont, TYPE, corners } from './devices.mjs';
 
 export const MAP_BG = '#070d17';          // the colour of the map; the scene's veil has the same, so side bars never show
 export const PLACES = ['capital', 'city', 'town', 'shop', 'bench'];   // from the large to the small: the places a passport is written for
@@ -39,8 +39,14 @@ const LEVEL = {capital: 'СТОЛИЦА', city: 'ГОРОД', town: 'ПОСЕЛ�
 const SHORT = {capital: 'Столица', city: 'Город', town: 'Поселение', shop: 'Цех'};
 const BNAME = {works: 'Сборочный завод', pool: 'Биржа труда', hall: 'Мэрия', homeW1: 'Жилой блок 1', homeW2: 'Жилой блок 2', homeE: 'Жилой блок 3', home4: 'Жилой блок 4', clinic: 'Медпункт', dock: 'Док', shuttle: 'Цех челноков', school: 'Учебный центр', market: 'Торговый ряд', hulls: 'Цех корпусов'};
 const HERE = ['capital', 'capital', 'city', 'town', 'shop'];   // the place a preset looks at
-const CYAN = '#4fd6ff', AMBER = INK.attention, LINE = 'rgba(150,190,235,0.30)', PANEL = 'rgba(16,28,50,0.62)', WIN = 'rgba(11,20,36,0.94)';
-const FONT = '"IBM Plex Sans", "Segoe UI", Arial, sans-serif';
+let CYAN = '#4fd6ff', AMBER = INK.attention, LINE = 'rgba(150,190,235,0.30)', PANEL = 'rgba(16,28,50,0.62)', WIN = 'rgba(11,20,36,0.94)';
+// the other type of the panels (?ui=eve, a proposal): colder and greyer glass, square thin frames
+let themed = 'plain';
+function retheme() {
+  if (themed === TYPE.name) return;
+  themed = TYPE.name;
+  if (TYPE.name === 'eve') { CYAN = '#9fd0e2'; AMBER = INK.attention; LINE = 'rgba(205,220,228,0.26)'; PANEL = 'rgba(12,16,20,0.70)'; WIN = 'rgba(10,13,16,0.95)'; }
+}
 
 // numbers as the interface writes them: 6 000, −120
 export function fmt(n) {
@@ -55,7 +61,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fade = (v, a, b) => v <= a ? 1 : v >= b ? 0 : 1 - Math.log(v / a) / Math.log(b / a);
 
 function tw(g, s, size, weight = 500) {
-  g.font = `${weight} ${size}px ${FONT}`;
+  setFont(g, weight, size, s);
   return g.measureText ? g.measureText(s).width : String(s).length * size * 0.55;
 }
 // lines of a text inside a width; the last line is cut with «…» when there are more than `max`
@@ -75,9 +81,11 @@ function rrect(g, x, y, w, h, r) {
   g.quadraticCurveTo(x, y + h, x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
 }
 function box(g, x, y, w, h, o = {}) {
-  rrect(g, x, y, w, h, o.r ?? 14);
+  const sq = TYPE.name === 'eve';
+  rrect(g, x, y, w, h, sq ? Math.min(2, o.r ?? 14) : o.r ?? 14);
   g.fillStyle = o.fill ?? PANEL; g.fill();
-  g.strokeStyle = o.line ?? LINE; g.lineWidth = o.lw ?? 1.5; g.stroke();
+  g.strokeStyle = o.line ?? LINE; g.lineWidth = sq ? Math.min(1.2, o.lw ?? 1.5) : o.lw ?? 1.5; g.stroke();
+  if (sq && w > 60 && h > 30) corners(g, x, y, w, h);
 }
 // the mark of how a number is known (MAP-2): ● model, ◌ estimate, ▫ not opened
 function mark(g, x, y, kind) {
@@ -250,6 +258,7 @@ function footImages(f, mk, apron) {
 
 // ---------- the painter ----------
 export function paintMap(g, W, H, s, tools = {}) {
+  retheme();
   const shown = tools.shown, marks = tools.marks, mkCanvas = tools.makeCanvas;
   const rec = item => { if (shown && item && item.id && item.v != null) shown.push({id: item.id, v: item.v}); };
   const markAt = (id, x, y) => { if (marks) marks.push({id, x, y}); };
@@ -282,7 +291,7 @@ export function paintMap(g, W, H, s, tools = {}) {
   const winRects = [];
   if (passPlace) winRects.push(PW);
   // the lens button of the bar
-  let tx = 262;
+  let tx = Math.max(262, 24 + tw(g, 'КАСКАД · КАРТА', 24, 700) + 28);   // after the title (a spaced type is wider)
   const tabBoxes = s.tabs.map(t => { const w = tw(g, t.t, 20, 600) + 32, r = {x: tx, y: 12, w, h: 42, t}; tx += w + 8; return r; });
   const lensBtn = {x: tx + 12, y: 12, w: tw(g, `Линза: ${LENS_NAME[s.lens]} ▾`, 20, 600) + 36, h: 42};
   const LM = {x: lensBtn.x, y: BAR + 4, w: 420, h: 50 + 4 * 64 + 8};

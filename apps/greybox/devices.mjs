@@ -14,6 +14,41 @@ export const INK = {
   glass: 'rgba(8, 18, 24, 0.62)', line: 'rgba(143, 211, 224, 0.35)',
 };
 const FONT = '"Segoe UI", "IBM Plex Sans", Inter, Arial, sans-serif';
+// The type of the panels. One more look for the manager bench (Миша, 16.12.2026: «интерфейс со шрифтами как в eve
+// online», a proposal, ?ui=eve): a squarish technical sans (Exo 2, free, with Cyrillic; the font of that game is its
+// own and is not used), labels in capitals spaced wide, lighter weights, a colder and more neutral ink. «Первый день»
+// never calls setType and keeps the old type.
+export const TYPE = {name: 'plain', family: FONT, track: 0, light: false};
+const INK0 = {...INK};   // the colours of the plain type, to come back to
+const TYPES = {
+  plain: {family: FONT, track: 0, light: false, ink: INK0},
+  eve: {family: '"Exo 2", "Segoe UI", Arial, sans-serif', track: 0.13, light: true,
+    ink: {calm: '#a9cbd8', dim: '#7c8a92', text: '#e3e7ea', glass: 'rgba(9, 12, 15, 0.74)', line: 'rgba(210, 224, 230, 0.24)'}},
+};
+export function setType(name) {
+  const t = TYPES[name];
+  if (!t) return false;
+  Object.assign(TYPE, {name, family: t.family, track: t.track, light: t.light});
+  if (t.ink) Object.assign(INK, t.ink);
+  return true;
+}
+// a label in capitals (two letters or more, no lower case) is spaced wide in a type that asks for it
+const caps = s => /[A-ZА-ЯЁ].*[A-ZА-ЯЁ]/.test(s) && s === s.toUpperCase();
+// the corner ticks of a window in the other type: a frame is drawn thin, its corners a little brighter
+export function corners(g, x, y, w, h, len = 7, color = 'rgba(225,235,240,0.55)') {
+  g.strokeStyle = color; g.lineWidth = 1.5; g.beginPath();
+  for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+    g.moveTo(cx, cy + dy * len); g.lineTo(cx, cy); g.lineTo(cx + dx * len, cy);
+  }
+  g.stroke();
+}
+// a frame of a panel gets its corner ticks only in the type that has them
+export function ticks(g, x, y, w, h) { if (TYPE.name === 'eve' && w > 40 && h > 24) corners(g, x, y, w, h, Math.min(10, w / 8, h / 4)); }
+// the font of a canvas for a text, with its spacing: the same for drawing and for measuring
+export function setFont(g, weight, size, s = '') {
+  g.font = `${TYPE.light ? (weight >= 600 ? 600 : 400) : weight} ${size}px ${TYPE.family}`;
+  if ('letterSpacing' in g) g.letterSpacing = TYPE.track && caps(String(s)) ? `${(size * TYPE.track).toFixed(1)}px` : '0px';
+}
 
 // A flat panel with its own canvas. paint(fn) draws it; the texture follows.
 export function panel(THREE, w, h, px = 512, o = {}) {
@@ -47,7 +82,7 @@ function scan(g, W, H) {
   for (let i = 0; i < W * H / 900; i++) g.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5);
 }
 export function text(g, s, x, y, size, color = INK.text, o = {}) {
-  g.font = `${o.weight || 500} ${size}px ${FONT}`;
+  setFont(g, o.weight || 500, size, s);
   g.fillStyle = color;
   g.textAlign = o.align || 'left';
   g.textBaseline = o.base || 'alphabetic';
