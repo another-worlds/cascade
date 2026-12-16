@@ -379,7 +379,8 @@ if (want('shuttle')) {
         if (shown(w.mods) !== W.inHull) bad = bad || `bays ${shown(w.mods)} for ${W.inHull}`;
         if (!w.parts.every(p => p.m.visible === (pct + 1e-9 >= p.at))) bad = bad || `parts at ${pct}`;
         if (!SW.kit.every(k => k.g.visible === (!full && st < k.st))) bad = bad || `kit at stage ${st}`;
-        if (SW.slot.visible !== !full || (!full && SW.slot.userData.i !== W.inHull)) bad = bad || `slot ${SW.slot.userData.i} for ${W.inHull}`;
+        const open = !full && w.g.visible;   // (the next cradle is not on the slip while the finished shuttle is still in the hall)
+        if (SW.slot.visible !== open || (open && SW.slot.userData.i !== W.inHull)) bad = bad || `slot ${SW.slot.userData.i} for ${W.inHull}`;
       }
       SW.kit.forEach(k => { if (!k.g.visible) kitGone.add(k.st); });
       if (shown(SW.storeCrates) !== W.store) bad = bad || `racks ${shown(SW.storeCrates)} for ${W.store}`;
@@ -396,19 +397,20 @@ if (want('shuttle')) {
     const perLook = SW.hauled().roadLen / 2 / 0.95 * (0.05 + 1 / 360) + 0.01;
     check(sawRoad > 58.5 && sawRoad < 60.5 && Math.max(...steps) <= perLook, 'shuttle hall: the hauler drives down the lane to the receiving door, at its own speed (no jump)', `as far as z ${sawRoad.toFixed(1)}, longest step ${Math.max(...steps).toFixed(2)} m of ${perLook.toFixed(2)} m`);
     // the finished hull goes out by the gate
-    let gateOk = true, towSteps = [], q = null, sawTow = false, xOff = 0;
+    let gateOk = true, towSteps = [], q = null, sawTow = false, xOff = 0, twoOnSlip = false;
     const done = A.T.hulls.find(x => x.state === 'tow');
     for (let i = 0; i < 400 && done && done.state === 'tow'; i++) {
       A.district.advance(0.01); h.tick(1); sawTow = true;
       const p = done.g.position;
       if (p.z > 44 && p.z < 56) { if (SW.gate.k < 1) gateOk = false; xOff = Math.max(xOff, Math.abs(p.x - LD.slip.x)); }
+      if (p.z > LD.hall.z1 && SW.pad().work.g.visible) twoOnSlip = true;
       if (q) towSteps.push(Math.hypot(p.x - q.x, p.z - q.z));
       q = {x: p.x, z: p.z};
     }
     const slotOf = done && LD.slots[done.slot];
     check(sawTow && gateOk && xOff < 0.01 && Math.max(...towSteps) < 1.5 && done.state === 'ready' && Math.abs(done.g.position.x - slotOf.x) < 0.01 && Math.abs(done.g.position.z - slotOf.z) < 0.01 && Math.abs(done.g.rotation.y) < 1e-6,
       'shuttle hall: the finished shuttle is towed out through the open gate to its place on the pad, with no jump, and a new hull starts on the slip', `longest step ${towSteps.length ? Math.max(...towSteps).toFixed(2) : '—'} m, gate ${gateOk}`);
-    check(SW.pad().work !== done && SW.pad().work.state === 'work' && inHall(SW.pad().work.g.position.x, SW.pad().work.g.position.z), 'shuttle hall: the next hull is on the slip');
+    check(SW.pad().work !== done && SW.pad().work.state === 'work' && inHall(SW.pad().work.g.position.x, SW.pad().work.g.position.z) && SW.pad().work.g.visible && !twoOnSlip, 'shuttle hall: the cradle of the next hull is on the slip once the finished shuttle has left the hall, and not before', `two on the slip at once: ${twoOnSlip}`);
     // the plan board follows the model
     A.district.advance(0.3); h.tick(40);
     const t = h.texts(SW.planBoard), eta = A.district.worksEta(), hold = A.district.worksHold();

@@ -218,6 +218,9 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
     }
     const pct = district.worksPct();
     if (work.state === 'work' && (Math.abs(work.pct - pct) > 1e-6 || work.n !== W.inHull)) showHull(work, pct, W.inHull);
+    // the cradle of the next hull is rolled onto the slip when the finished shuttle has left the hall
+    const clear = !hulls.some(h => h.state === 'tow' && h.g.position.z > H.z1 - 8);
+    if (work.g.visible !== clear) { work.g.visible = clear; placeHull(work, SL.x, SL.z, 0, Math.PI / 2); }
   }
   // a bench started with a pad already holding shuttles (`?at=`): they stand where they should
   for (let k = 0; k < W.ready; k++) { const h = idleHull(); h.state = 'ready'; h.g.visible = true; h.slot = k; readyHulls.push(h); showHull(h, 1, SHUTTLE_N); placeHull(h, LAND.slots[k].x, LAND.slots[k].z); }
@@ -246,9 +249,9 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   // ---------- the foreman's corner and the plan board ----------
   ob(144.2, 0, 51.0, 147.2, 0.78, 52.2, I.bench);
   ob(145.2, 0, 52.9, 145.9, 0.5, 53.6, I.steel);
-  const planBoard = plate(7.2, 3.6, 720, IX2 - 0.02, 3.3, 54.6, 'w');   // (a canvas of 1440 × 720: the third number is its height)
+  const planBoard = plate(9.6, 4.8, 720, IX2 - 0.02, 4.1, 55.6, 'w');   // (a canvas of 1440 × 720: the third number is its height)
   set(planBoard.mesh, {what: 'plan'});
-  sign('ГРАФИК СБОРКИ', 7.2, 0.6, IX2 - 0.02, 5.6, 54.6, 'w', INK.dim);
+  sign('ГРАФИК СБОРКИ', 9.6, 0.7, IX2 - 0.02, 6.95, 55.6, 'w', INK.dim);
 
   // ---------- the bridge crane: it stands over the bay in work ----------
   many([[IX1, 10.4, IZ1, IX1 + 0.5, 10.9, IZ2], [IX2 - 0.5, 10.4, IZ1, IX2, 10.9, IZ2]], I.steel);
@@ -364,7 +367,7 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   }
 
   // ---------- the module in the hand ----------
-  const inHand = put(camera, 0.02, -0.5, -0.78, 0.5, 0.42, 0.5, I.crate);
+  const inHand = put(camera, 0, -0.62, -0.82, 0.5, 0.4, 0.5, I.crate);   // held low before the body, so the eyes see over it
   inHand.visible = false;
   const full = () => W.inHull >= SHUTTLE_N;
   const can = u => u.what === 'store' ? (W.inHands ? W.store < WORKS_STORE : W.store > 0 && !full())
@@ -486,7 +489,7 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
     const st = district.worksStage(), done = full();
     for (const k of KIT) { const on = !done && st < k.st; if (k.g.visible !== on) { k.g.visible = on; k.solid.y2 = on ? k.top : -9; k.solid.y1 = on ? 0 : -9; } }
     bayMarks.forEach((m, i) => { m.material = i < W.inHull ? I.ok : i === W.inHull ? I.warn : I.off; });
-    const open = !done && work.state === 'work';
+    const open = !done && work.state === 'work' && work.g.visible;
     seen(slot, open);
     if (open) { const b = bayWorld(W.inHull); slot.position.set(b.x, 1.15, b.z); slot.userData.i = W.inHull; }
     // the lamp of the test stand: for a while after a batch it shows what the test found
