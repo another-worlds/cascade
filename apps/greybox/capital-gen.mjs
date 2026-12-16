@@ -110,6 +110,8 @@ export async function capture(pkg = '') {
   }
   function walk(o) {
     if (!o.visible || o.isCamera || o.isLight || o.userData.keep) return;
+    // the freighter that crosses over the city moves; the bench flies its own (settlement-scene.mjs)
+    if (o === G.giant) { skipped.moving++; return; }
     if (o.isLine || o.isPoints) skipped.outlines++;
     else if (o.isSprite) {
       const rec = o.material.map && o.material.map.image && o.material.map.image.__rec;
