@@ -1,6 +1,7 @@
 // The settlement outside the shop gate, for the manager bench (Misha's slice, a proposal). The shop is
-// one hall of a works; an avenue runs south from its gate to the megacity of «Первый день», 16 km away
-// on the horizon, where the governor sits. Along the avenue stand the nodes the mayor runs, at real
+// one hall of a works; an avenue runs south from its gate to a city, 16 km away on the horizon. Beyond the
+// city, 400 km on, is the capital: the megacity of «Первый день», where the governor sits; from here only
+// the thread of its lift to the station shows. Along the avenue stand the nodes the mayor runs, at real
 // scale and huge, in the format of Hangar T-3: the labour exchange, the clinic, the town hall (a tower
 // with the mayor's office at 150 m and a glass lift), the dock (a hall with a fleet transport inside)
 // and the housing blocks the shifts walk home to.
@@ -8,10 +9,61 @@
 // `manager-scene.mjs` builds the shop and calls this for everything outside it. Frame: metres, y up,
 // +z south; the shop gate is at (0, 0, 12).
 //
+// The dock's transport is the daily cargo ship: it lifts off through the roof at 06:00 and the next one
+// comes down at 16:00. The trucks and the loader between the shop and the dock are in `works-scene.mjs`;
+// the tram to the city, the ship to the capital and the capital itself, in `journey-scene.mjs`.
+//
 // Greybox simplifications, marked: the nodes are numbers of the stand-in model, drawn as buildings;
-// only the dock and the mayor's office have an inside; the megacity is a silhouette of the landmarks of
-// «Первый день» without depth; the sun keeps to the south so the city is lit from behind all day; the
-// loaders make as many trips a day as the dock shipped yesterday, they are a picture, not the model.
+// only the dock and the mayor's office have an inside; the city is a silhouette of plain towers; the sun
+// keeps to the south so the city is lit from behind all day; the cargo ship flies in bench seconds, not in
+// game hours, so that a lift-off can be watched.
+
+// A skyline: towers as boxes in the frame of `parent`, tinted into the haze of the hour by their distance
+// from the eyes (`tint`), so the same towers stand as a far silhouette and as a city you have come to.
+export function skyline(THREE, parent, {tiers, glows, tops}) {
+  const unit = new THREE.BoxGeometry(1, 1, 1), t = new THREE.Object3D();
+  const inst = (list, mat) => {
+    const im = new THREE.InstancedMesh(unit, mat, list.length);
+    list.forEach(([x1, y1, z1, x2, y2, z2], i) => {
+      t.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); t.scale.set(x2 - x1, y2 - y1, z2 - z1); t.updateMatrix();
+      im.setMatrixAt(i, t.matrix); im.setColorAt(i, new THREE.Color(1, 1, 1));
+    });
+    im.frustumCulled = false; parent.add(im);
+    return im;
+  };
+  const city = inst(tiers.map(t => [t.x - t.w / 2, t.y0, t.z - t.d / 2, t.x + t.w / 2, t.y1, t.z + t.d / 2]), new THREE.MeshBasicMaterial({color: 0xffffff, fog: false}));
+  const lights = inst(glows.map(g => [g.x - g.w / 2, g.y0, g.z - 1.5, g.x + g.w / 2, g.y1, g.z + 1.5]), new THREE.MeshBasicMaterial({color: 0xffffff, fog: false}));
+  const beacons = inst(tops.map(t => [t.x - 16, t.y, t.z - 16, t.x + 16, t.y + 30, t.z + 16]), new THREE.MeshBasicMaterial({color: 0xff4030, fog: false}));
+  const tmp = new THREE.Color(), glowC = new THREE.Color();
+  const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  return {city, lights, beacons, tiers,
+    // litC: the tone of a lit wall at this hour; hor: the haze; lit: 0 by day .. 1 by night; (cx, cz): the eyes in the frame of `parent`
+    tint(litC, hor, lit, cx, cz) {
+      tiers.forEach((t, n) => {
+        const dist = Math.hypot(t.x - cx, t.z - cz), top = (t.y0 + t.y1) / 2;
+        const haze = Math.min(0.92, smooth(dist / 9000) * (0.36 + 0.24 * (1 - smooth((top - 200) / 1600))) + 0.36 * Math.max(0, Math.min(1, (dist - 10800) / 17500)));
+        city.setColorAt(n, tmp.copy(litC).lerp(hor, haze));
+      });
+      city.instanceColor.needsUpdate = true;
+      glows.forEach((g, n) => lights.setColorAt(n, tmp.copy(litC).lerp(hor, 0.62 * smooth(Math.hypot(g.x - cx, g.z - cz) / 9000)).lerp(glowC.set(g.c), lit)));
+      lights.instanceColor.needsUpdate = true;
+    }};
+}
+// Towers scattered over a field, for a skyline. `face`: the side the lit windows are on (−1: north, 1: south, 0: both).
+export function scatter(rnd, n, {x0, x1, z0, z1, hMax, face = -1}, tiers = [], glows = []) {
+  for (let i = 0; i < n; i++) {
+    const x = x0 + (rnd() + rnd() + rnd()) / 3 * (x1 - x0), z = z0 + rnd() * (z1 - z0), mid = Math.max(0, 1 - Math.abs(x - (x0 + x1) / 2) / ((x1 - x0) * 0.6));
+    const w = 130 + rnd() * 330, d = w * (0.7 + rnd() * 0.5), h = 160 + rnd() * rnd() * hMax * (0.35 + mid);
+    tiers.push({x, z, w, d, y0: 0, y1: h});
+    if (rnd() < 0.2) tiers.push({x, z, w: w * 0.5, d: w * 0.5, y0: h, y1: h * 1.3});
+    const k = 1 + Math.floor(rnd() * 3);
+    for (let j = 0; j < k; j++) {
+      const gy = 30 + rnd() * (h - 60), c = rnd(), side = face || (j % 2 ? 1 : -1);
+      glows.push({x: x + (rnd() - 0.5) * w * 0.5, z: z + side * (d / 2 + 1.5), w: w * (0.2 + rnd() * 0.4), y0: gy, y1: gy + 10 + rnd() * 34, c: c < 0.7 ? 0xffc27a : c < 0.9 ? 0xbfe3f2 : 0x3e8c96});
+    }
+  }
+  return {tiers, glows};
+}
 
 export function buildSettlement({THREE, scene, solids, floors, blockers, panel, text, INK, camera, makeCanvas}) {
   const V3 = THREE.Vector3;
@@ -102,6 +154,12 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   };
   const EDGE = {x1: -100, x2: 180, z2: 250};
   const CITY = {z: 16000};
+  // The capital is the megacity of «Первый день». Its frame (x east, z north out of the hab's window) stands
+  // in this one turned half a circle: a point (x, y, z) of «Первый день» is at (CAP.x − x, CAP.y + y, CAP.z − z)
+  // here. CAP.y lifts its zero level (240 m under its origin) to this ground. The lift of the capital is then
+  // due south of the avenue, 388 km away; the hab the day starts in, 412 km away and 560 m up.
+  const CAP = {x: 3000, y: 240, z: 410000};
+  const toCap = (x, y, z) => new V3(CAP.x - x, CAP.y + y, CAP.z - z);
 
   // ---------- the ground, the plaza, the avenue ----------
   // The ground is a sheet cut into cells: one face tens of kilometres wide cannot keep a road 4 cm above
@@ -142,12 +200,16 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   for (const [x1, z1, x2, z2] of [[EDGE.x1 - 0.6, 12.3, EDGE.x1, EDGE.z2], [EDGE.x2, 12.3, EDGE.x2 + 0.6, EDGE.z2], [EDGE.x1, EDGE.z2, -14, EDGE.z2 + 0.6], [14, EDGE.z2, EDGE.x2, EDGE.z2 + 0.6]]) {
     deco(x1, 0, z1, x2, 1.2, z2, OUT.fence); wall(x1, 0, z1, x2, 400, z2);
   }
-  for (let x = -12.5; x < 13; x += 5) ob(x, 0, EDGE.z2, x + 3, 1.1, EDGE.z2 + 1.2, OUT.block);
+  // the road goes on to the city: the tram and the trucks pass, a body on foot does not (the bench is not built there)
+  for (const x of [-2.5, 2.5]) ob(x, 0, EDGE.z2, x + 3, 1.1, EDGE.z2 + 1.2, OUT.block);
   wall(-14, 0, EDGE.z2 + 1.2, 14, 400, EDGE.z2 + 1.4);
-  sign('ДАЛЬШЕ СТЕНД НЕ ПОСТРОЕН · ДО ГОРОДА 16 КМ', 16, 1.2, 0, 2.2, EDGE.z2 + 0.5, 'n', INK.attention);
+  for (const x of [-14.2, 13.8]) deco(x, 0, EDGE.z2 + 0.3, x + 0.4, 7, EDGE.z2 + 0.7, OUT.steel);
+  deco(-14.2, 6.9, EDGE.z2 + 0.3, 14.2, 7.2, EDGE.z2 + 0.7, OUT.steel);
+  sign('ПЕШКОМ ДАЛЬШЕ ХОДА НЕТ · В ГОРОД ИДЁТ ТРАМВАЙ, 10 КМ', 20, 1.2, 0, 6.2, EDGE.z2 + 0.28, 'n', INK.attention);
   wall(EDGE.x1 - 0.6, 0, 11, B.works.x1, 400, 12.3); wall(B.works.x2, 0, 11, EDGE.x2 + 0.6, 400, 12.3);
 
   // ---------- the works: the shop is hall 1 of a long building ----------
+  const CARGO = {x1: 5.6, x2: 8.4, h: 3.8};
   {
     const w = B.works;
     ob(w.x1, 0, w.z1, -15.3, w.h, w.z2, OUT.wall);
@@ -158,7 +220,10 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     for (let x = w.x1; x <= w.x2; x += 13.5) rib.push([x - 0.5, 0, w.z2, x + 0.5, w.h, w.z2 + 0.6]);
     many(rib, OUT.wallDark);
     deco(w.x1, w.h, w.z1, w.x2, w.h + 1.2, w.z2 + 0.6, OUT.wallDark);
-    deco(-15.3, 0, w.z2, -1.6, 9.2, w.z2 + 0.2, OUT.wall); deco(1.6, 0, w.z2, 15.3, 9.2, w.z2 + 0.2, OUT.wall); deco(-1.6, 3, w.z2, 1.6, 9.2, w.z2 + 0.2, OUT.wall);
+    deco(-15.3, 0, w.z2, -1.6, 9.2, w.z2 + 0.2, OUT.wall); deco(-1.6, 3, w.z2, 1.6, 9.2, w.z2 + 0.2, OUT.wall);
+    // the cargo gate east of the people's gate: the loader passes here
+    deco(1.6, 0, w.z2, CARGO.x1, 9.2, w.z2 + 0.2, OUT.wall); deco(CARGO.x2, 0, w.z2, 15.3, 9.2, w.z2 + 0.2, OUT.wall); deco(CARGO.x1, CARGO.h, w.z2, CARGO.x2, 9.2, w.z2 + 0.2, OUT.wall);
+    sign('ГРУЗОВЫЕ ВОРОТА', 2.6, 0.5, (CARGO.x1 + CARGO.x2) / 2, CARGO.h + 0.45, w.z2 + 0.26, 's', INK.dim);
     sign('СБОРОЧНЫЙ ЗАВОД · ЦЕХ 1', 22, 2.6, 0, 6.2, w.z2 + 0.28, 's');
     deco(-2.4, 3.2, w.z2, 2.4, 3.5, w.z2 + 0.5, NIGHT.lamp);
     for (const [x, n] of [[-67, 4], [-40, 3], [41, 2]]) {   // the other halls are shut: not built on the bench
@@ -316,15 +381,27 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   }
 
   // ---------- the dock: a hall of 150 × 110 m, 48 m high, a door of 60 × 32 m, a fleet transport inside ----------
-  const dockState = {pile: [], carts: [], crews: [[], []], launched: 0, arrived: 0, day: -1};
+  // The transport is the daily cargo ship. It lifts off through a hatch in the roof at 06:00 with what the
+  // crews have loaded, and the next one comes down at 16:00. The ramp is the dock's own and stays.
+  const dockState = {pile: [], carts: [], crews: [[], []], arrived: 0};
+  const HATCH = {x1: 54, x2: 166, z1: 111, z2: 159};
+  const ship = new THREE.Group(); scene.add(ship);
+  const SHIP = {state: 'docked', u: 0, y: 0, z: 0, solids: [], flights: 0, landings: 0, leaves: [], jets: []};
+  const rampGate = {x1: 59.6, x2: 60, z1: 128, z2: 142, y1: -9, y2: -9};
+  solids.push(rampGate);
+  const jet = new THREE.MeshBasicMaterial({color: 0x9fe8ff, fog: false});
   {
-    const d = B.dock, T = 1.2, DZ = [105, 165], DH = 32;
+    const d = B.dock, T = 1.2, DZ = [105, 165], DH = 32, Hh = HATCH;
     deco(d.x1, -0.06, d.z1, d.x2, -0.015, d.z2, IN.floor);
     ob(d.x1, 0, d.z1, d.x2, d.h, d.z1 + T, OUT.wall); ob(d.x1, 0, d.z2 - T, d.x2, d.h, d.z2, OUT.wall); ob(d.x2 - T, 0, d.z1, d.x2, d.h, d.z2, OUT.wall);
     ob(d.x1, 0, d.z1, d.x1 + T, d.h, DZ[0], OUT.wall); ob(d.x1, 0, DZ[1], d.x1 + T, d.h, d.z2, OUT.wall);
     ob(d.x1, DH, DZ[0], d.x1 + T, d.h, DZ[1], OUT.wall);
     deco(d.x1 - 1.4, DH - 1.6, DZ[0], d.x1, DH, DZ[1], OUT.steel);                 // the door, rolled up into a drum
-    deco(d.x1, d.h, d.z1, d.x2, d.h + 1.5, d.z2, OUT.wallDark);
+    // the roof, with a hatch over the berth: two leaves slide apart for the ship
+    deco(d.x1, d.h, d.z1, d.x2, d.h + 1.5, Hh.z1, OUT.wallDark); deco(d.x1, d.h, Hh.z2, d.x2, d.h + 1.5, d.z2, OUT.wallDark);
+    deco(d.x1, d.h, Hh.z1, Hh.x1, d.h + 1.5, Hh.z2, OUT.wallDark); deco(Hh.x2, d.h, Hh.z1, d.x2, d.h + 1.5, Hh.z2, OUT.wallDark);
+    const mid = (Hh.z1 + Hh.z2) / 2;
+    SHIP.leaves = [[Hh.z1, mid, -1], [mid, Hh.z2, 1]].map(([z1, z2, dir]) => { const m = deco(Hh.x1 - 1, d.h + 1.5, z1, Hh.x2 + 1, d.h + 2.1, z2, OUT.steel); m.userData = {z0: m.position.z, dir}; return m; });
     deco(d.x1 + T, 0, d.z1 + T, d.x2 - T, d.h - 4.4, d.z1 + T + 0.1, IN.wall); deco(d.x1 + T, 0, d.z2 - T - 0.1, d.x2 - T, d.h - 4.4, d.z2 - T, IN.wall);
     deco(d.x2 - T - 0.1, 0, d.z1 + T, d.x2 - T, d.h - 4.4, d.z2 - T, IN.wall);
     deco(d.x1 + T, 0, d.z1 + T, d.x1 + T + 0.1, d.h - 4.4, DZ[0], IN.wall); deco(d.x1 + T, 0, DZ[1], d.x1 + T + 0.1, d.h - 4.4, d.z2 - T, IN.wall); deco(d.x1 + T, DH, DZ[0], d.x1 + T + 0.1, d.h - 4.4, DZ[1], IN.wall);
@@ -332,9 +409,10 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     boards.dock = plate(11, 2.9, 220, d.x1 - 0.1, 3.4, 96, 'w');
     const truss = [], lamps = [], rib = [];
     for (let z = d.z1 + 10; z < d.z2; z += 10) {
-      truss.push([d.x1 + T, d.h - 4, z - 0.25, d.x2 - T, d.h - 3.5, z + 0.25], [d.x1 + T, d.h - 0.6, z - 0.25, d.x2 - T, d.h, z + 0.25]);
-      for (let x = d.x1 + 4; x < d.x2; x += 6) truss.push([x, d.h - 3.5, z - 0.1, x + 0.2, d.h - 0.6, z + 0.1]);
-      for (let x = d.x1 + 20; x < d.x2; x += 28) lamps.push([x - 1.6, d.h - 4.3, z - 0.4, x + 1.6, d.h - 4.1, z + 0.4]);
+      const open = z > Hh.z1 && z < Hh.z2;   // over the berth the trusses stop at the hatch
+      for (const [xa, xb] of open ? [[d.x1 + T, Hh.x1], [Hh.x2, d.x2 - T]] : [[d.x1 + T, d.x2 - T]]) truss.push([xa, d.h - 4, z - 0.25, xb, d.h - 3.5, z + 0.25], [xa, d.h - 0.6, z - 0.25, xb, d.h, z + 0.25]);
+      for (let x = d.x1 + 4; x < d.x2; x += 6) if (!open || x < Hh.x1 - 0.2 || x > Hh.x2) truss.push([x, d.h - 3.5, z - 0.1, x + 0.2, d.h - 0.6, z + 0.1]);
+      for (let x = d.x1 + 20; x < d.x2; x += 28) if (!open || x < Hh.x1 || x > Hh.x2) lamps.push([x - 1.6, d.h - 4.3, z - 0.4, x + 1.6, d.h - 4.1, z + 0.4]);
     }
     for (let z = d.z1; z <= d.z2; z += 11) rib.push([d.x1 - 0.7, 0, z - 0.5, d.x1, d.h, z + 0.5]);
     many(truss, IN.truss); many(lamps, lampIn); many(rib.filter(r => r[2] < DZ[0] - 1 || r[2] > DZ[1]), OUT.wallDark);
@@ -342,24 +420,55 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     const rect = (x1, z1, x2, z2, w = 0.3) => mark.push([x1, -0.015, z1, x2, -0.008, z1 + w], [x1, -0.015, z2 - w, x2, -0.008, z2], [x1, -0.015, z1, x1 + w, -0.008, z2], [x2 - w, -0.015, z1, x2, -0.008, z2]);
     rect(54, 113, 166, 157); rect(32, 126, 48, 144);
     many(mark, line);
-    // the transport: 102 m long, on legs 6 m off the floor, its cargo ramp down toward the door
-    const hull = [[60, 6, 121, 150, 22, 149], [150, 8, 126, 162, 20, 144], [118, 22, 129, 140, 27, 141]];
-    for (const h of hull) ob(...h, IN.hull);
-    ob(132, 9, 113, 158, 17, 121, IN.hullDark); ob(132, 9, 149, 158, 17, 157, IN.hullDark);
-    deco(158, 10, 114.5, 159, 16, 119.5, NIGHT.red); deco(158, 10, 150.5, 159, 16, 155.5, NIGHT.red);
-    deco(59.9, 13.2, 120.9, 150.1, 14.4, 149.1, IN.accent);
-    for (const x of [70, 105, 140]) for (const z of [124, 146]) ob(x - 1, 0, z - 1, x + 1, 6, z + 1, IN.steel);
+    // the transport: 102 m long, on legs 6 m off the floor; its parts hang in `ship` and fly with it
+    const part = (x1, y1, z1, x2, y2, z2, mat, solid = true) => {
+      const m = new THREE.Mesh(unit, mat); m.scale.set(x2 - x1, y2 - y1, z2 - z1); m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); ship.add(m);
+      if (solid) { const s = {x1, x2, y1, y2, z1, z2, y0: y1, h: y2 - y1}; solids.push(s); SHIP.solids.push(s); blockers.push(m); }
+      return m;
+    };
+    for (const h of [[60, 6, 121, 150, 22, 149], [150, 8, 126, 162, 20, 144], [118, 22, 129, 140, 27, 141]]) part(...h, IN.hull);
+    part(132, 9, 113, 158, 17, 121, IN.hullDark); part(132, 9, 149, 158, 17, 157, IN.hullDark);
+    part(158, 10, 114.5, 159, 16, 119.5, NIGHT.red, false); part(158, 10, 150.5, 159, 16, 155.5, NIGHT.red, false);
+    part(59.9, 13.2, 120.9, 150.1, 14.4, 149.1, IN.accent, false);
+    for (const x of [70, 105, 140]) for (const z of [124, 146]) part(x - 1, 0, z - 1, x + 1, 6, z + 1, IN.steel);
+    part(59.9, 6, 128, 60, 13, 142, IN.hullDark, false);   // the hold is shut on the bench
+    SHIP.jets = [80, 105, 130].map(x => part(x - 5, 5.2, 130, x + 5, 6, 140, jet, false));
+    ship.add(sign('ТФ-7 · ТРАНСПОРТ ФЛОТА', 26, 2.6, 105, 17.4, 120.9, 'n', INK.dim).mesh);
+    // the ramp to the hold is the dock's: it stays when the ship is away, with a bar across its top
     const ramp = new THREE.Mesh(unit, IN.hullDark);
     ramp.scale.set(17.1, 0.4, 14); ramp.position.set(52, 3, 135); ramp.rotation.z = Math.atan2(6, 16); scene.add(ramp);
     floors.push({x1: 44, x2: 60, z1: 128, z2: 142, h: x => Math.max(0, (x - 44) / 16 * 6)});
-    deco(59.9, 6, 128, 60, 13, 142, IN.hullDark);   // the hold is shut on the bench
-    sign('ТФ-7 · ТРАНСПОРТ ФЛОТА', 26, 2.6, 105, 17.4, 120.9, 'n', INK.dim);
+    SHIP.bar = deco(59.7, 6.9, 128, 59.9, 7.1, 142, IN.accent);
     for (let i = 0; i < 48; i++) {
       const m = new THREE.Mesh(unit, IN.crate);
       m.scale.set(0.9, 0.7, 0.9);
       m.position.set(33.5 + (i % 6) * 1.05, 0.35 + Math.floor(i / 24) * 0.72, 127.5 + (Math.floor(i / 6) % 4) * 1.05);
       m.visible = false; m.userData = {kind: 'dockpile'}; scene.add(m); dockState.pile.push(m);
     }
+  }
+  // The cargo ship keeps the clock: off at 06:00, the next one down at 16:00. The flight itself runs in
+  // bench seconds: the hatch opens in 5, then up with 2 m/s² and, from the ninth second, south with 12 m/s².
+  // A landing is the same film backwards. With the bench time at ×5 and more the ship is where the hour says.
+  const FLY_S = 36, OPEN_S = 5;
+  function moveShip(dt, pace, hour, snap) {
+    const away = hour >= 6 && hour < 16;
+    if (SHIP.state === 'docked' && away) { SHIP.state = 'leaving'; SHIP.u = 0; SHIP.flights++; dockState.arrived = 0; }
+    else if (SHIP.state === 'away' && !away) { SHIP.state = 'arriving'; SHIP.u = FLY_S + OPEN_S; }
+    if (snap && SHIP.state === 'leaving') SHIP.state = 'away';
+    if (snap && SHIP.state === 'arriving') { SHIP.state = 'docked'; SHIP.landings++; }
+    if (SHIP.state === 'leaving') { SHIP.u += dt * pace; if (SHIP.u >= FLY_S + OPEN_S) SHIP.state = 'away'; }
+    if (SHIP.state === 'arriving') { SHIP.u -= dt * pace; if (SHIP.u <= 0) { SHIP.state = 'docked'; SHIP.landings++; } }
+    const flying = SHIP.state === 'leaving' || SHIP.state === 'arriving', t = flying ? Math.max(0, SHIP.u - OPEN_S) : 0;
+    SHIP.y = t * t; SHIP.z = t > 8 ? 6 * (t - 8) * (t - 8) : 0;
+    ship.visible = SHIP.state !== 'away'; SHIP.g = ship;
+    ship.position.set(0, SHIP.y, SHIP.z);
+    const open = SHIP.state === 'docked' ? 0 : flying ? Math.min(1, SHIP.u / OPEN_S) : 1;
+    for (const m of SHIP.leaves) m.position.z = m.userData.z0 + m.userData.dir * 24 * open;
+    for (const m of SHIP.jets) m.visible = t > 0;
+    const gone = SHIP.state === 'away' || SHIP.y > 60;
+    for (const s of SHIP.solids) { s.y1 = gone ? -9 : s.y0 + SHIP.y; s.y2 = gone ? -9 : s.y1 + s.h; }
+    const here = SHIP.state === 'docked';
+    rampGate.y1 = here ? -9 : 6; rampGate.y2 = here ? -9 : 7.2; SHIP.bar.visible = !here;
   }
   // dockers: two crews of four at the pile; the second works only when the mayor hired it
   function docker(x, z, crew, i) {
@@ -375,42 +484,8 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   }
   [[32, 126.2], [35.5, 125.6], [39, 126.2], [41.4, 129]].forEach(([x, z], i) => docker(x, z, 0, i));
   [[32, 132.6], [35.5, 133.2], [39, 132.6], [41.4, 131]].forEach(([x, z], i) => docker(x, z, 1, i));
-  // loaders between the shop gate and the dock
-  const CART_PATH = [[3.4, 15], [7, 30], [7, 134], [22, 134], [31, 131.5]].map(([x, z]) => new V3(x, 0, z));
-  const CART_LEN = CART_PATH.slice(1).map((p, i) => p.distanceTo(CART_PATH[i]));
-  const CART_TOTAL = CART_LEN.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < 2; i++) {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(unit, IN.accent); body.scale.set(1.1, 0.45, 1.8); body.position.y = 0.42; g.add(body);
-    const load = new THREE.Mesh(unit, IN.crate); load.scale.set(0.9, 0.7, 0.9); load.position.y = 1.0; g.add(load);
-    const lampM = new THREE.Mesh(unit, NIGHT.lamp); lampM.scale.set(0.9, 0.08, 0.08); lampM.position.set(0, 0.6, 0.92); g.add(lampM);
-    g.position.copy(CART_PATH[0]).setX(CART_PATH[0].x + i * 1.6);
-    g.userData = {kind: 'cart'}; g.traverse(o => { o.userData = g.userData; });
-    scene.add(g);
-    dockState.carts.push({g, load, s: 0, dir: 0, home: i * 1.6});
-    load.visible = false;
-  }
-  function cartAt(c) {
-    let s = c.s * CART_TOTAL, i = 0;
-    while (i < CART_LEN.length - 1 && s > CART_LEN[i]) s -= CART_LEN[i++];
-    const a = CART_PATH[i], b = CART_PATH[i + 1], k = Math.min(1, s / CART_LEN[i]);
-    c.g.position.set(a.x + (b.x - a.x) * k + (c.s < 0.02 ? c.home * (1 - c.s / 0.02) : 0), 0, a.z + (b.z - a.z) * k);
-    c.g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + (c.dir < 0 ? Math.PI : 0);
-  }
+  // what the truck brought lies by the ramp (`dockState.arrived`, counted by `works-scene.mjs`); the crews load it
   function moveDock(dt, pace, st) {
-    const day = Math.floor((st.t - 6) / 24), frac = (((st.t - 6) % 24) + 24) % 24 / 24;
-    if (day !== dockState.day) { dockState.day = day; dockState.launched = dockState.arrived = 0; }
-    const due = Math.floor(frac * st.rate);
-    if (due - dockState.launched > 3) { dockState.arrived += due - dockState.launched - 3; dockState.launched = due - 3; }
-    dockState.carts.forEach((c, i) => {
-      if (!c.dir && due > dockState.launched && (i === 0 || st.crew)) { c.dir = 1; c.load.visible = true; dockState.launched++; }
-      if (c.dir) {
-        c.s += c.dir * 2.6 * pace * dt / CART_TOTAL;
-        if (c.s >= 1) { c.s = 1; c.dir = -1; c.load.visible = false; dockState.arrived++; }
-        if (c.s <= 0) { c.s = 0; c.dir = 0; }
-        cartAt(c);
-      }
-    });
     dockState.pile.forEach((m, i) => { m.visible = i < dockState.arrived; });
     dockState.crews.forEach((crew, k) => crew.forEach(w => {
       w.g.visible = k === 0 || st.crew;
@@ -419,7 +494,7 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     }));
   }
 
-  // ---------- the sky, the sun and the megacity on the horizon ----------
+  // ---------- the sky, the sun, the city on the horizon and the thread of the capital's lift ----------
   const SKY_R = 900;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(SKY_R, 48, 24), new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false}));
   sky.renderOrder = -300; sky.frustumCulled = false;
@@ -437,53 +512,36 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   })();
   scene.fog = new THREE.FogExp2(0x2e2a35, 0.00026);
 
-  // The megacity of «Первый день», seen from outside: its landmarks by name and size, and towers
-  // between them. Painted far to near with no depth, in the haze colour of the hour.
-  const cityMat = new THREE.MeshBasicMaterial({color: 0xffffff, fog: false, depthTest: false, depthWrite: false});
-  const cityGlow = new THREE.MeshBasicMaterial({color: 0xffffff, fog: false, depthTest: false, depthWrite: false});
-  const tiers = [], glows = [];
-  const tier = (x, z, w, d, y0, y1) => tiers.push({x, z: CITY.z + z, w, d, y0, y1});
-  tier(0, 12000, 18000, 400, 0, 900);                                                             // «Стена», behind everything
-  for (let i = 0; i < 360; i++) {
-    const x = (rnd() + rnd() + rnd() - 1.5) * 9000, z = -5200 + rnd() * 15500, mid = Math.max(0, 1 - Math.abs(x) / 11000);
-    const w = 130 + rnd() * 330, h = 160 + rnd() * rnd() * 1000 * (0.35 + mid);
-    tier(x, z, w, w * (0.7 + rnd() * 0.5), 0, h);
-    if (rnd() < 0.2) tier(x, z, w * 0.5, w * 0.5, h, h * 1.3);
-    const n = 1 + Math.floor(rnd() * 3);
-    for (let k = 0; k < n; k++) { const gy = 30 + rnd() * (h - 60), c = rnd(); glows.push({x: x + (rnd() - 0.5) * w * 0.5, z: CITY.z + z - w * 0.4, w: w * (0.2 + rnd() * 0.4), y0: gy, y1: gy + 10 + rnd() * 34, c: c < 0.7 ? 0xffc27a : c < 0.9 ? 0xbfe3f2 : 0x3e8c96}); }
+  // The city on the horizon: plain towers, a row of slabs in front, one spire. It is a city of its own, not
+  // the megacity of «Первый день»: that one is the capital, 400 km further. The tram runs to its near edge.
+  const skylines = [];   // {sk, x, z, flip}: a skyline and where its frame stands
+  {
+    const {tiers, glows} = scatter(rnd, 360, {x0: -13500, x1: 13500, z0: CITY.z - 5200, z1: CITY.z + 10300, hMax: 1000});
+    for (const [x, w, h] of [[-2600, 850, 520], [-1400, 780, 700], [200, 900, 460], [5600, 820, 640], [6800, 760, 420]]) tiers.push({x, z: CITY.z - 3800, w, d: 170, y0: 0, y1: h});
+    let y = 0;
+    for (const [w, y1] of [[420, 500], [260, 980], [120, 1320], [16, 1460]]) { tiers.push({x: -900, z: CITY.z + 1800, w, d: w, y0: y, y1}); y = y1; }
+    skylines.push({sk: skyline(THREE, scene, {tiers, glows, tops: [{x: -900, z: CITY.z + 1800, y}]}), x: 0, z: 0});
   }
-  const tops = [];
-  const stepped = (x, z, steps) => { let y = 0; for (const [w, d, y1] of steps) { tier(x, z, w, d, y, y1); y = y1; } tops.push({x, z: CITY.z + z, y}); };
-  stepped(1200, 2400, [[700, 700, 140], [380, 380, 1300], [270, 270, 1720], [150, 150, 2000], [14, 14, 2140]]);   // «Центральная башня»
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) stepped(1200 + sx * 250, 2400 + sz * 250, [[190, 190, 620], [120, 120, 940]]);
-  for (const [x, z, base, h, n] of [[-5200, 600, 1400, 1250, 14], [-3400, 1900, 900, 800, 10]]) {                  // the two ziggurats
-    for (let k = 0; k < n; k++) { const s = base * (1 - k / n * 0.82); tier(x, z, s, s, h * k / n, h * (k + 1) / n); }
-    tops.push({x, z: CITY.z + z, y: h + 70});
-  }
-  stepped(-8200, 3600, [[1800, 1100, 520], [1200, 800, 1150], [560, 560, 1750]]);                                   // мегаблок «Литейный»
-  stepped(3600, 800, [[320, 320, 1700], [200, 200, 2600], [40, 40, 2900]]);                                         // «Аркология»
-  for (const [x, w, h] of [[-2600, 850, 520], [-1400, 780, 700], [200, 900, 460], [5600, 820, 640], [6800, 760, 420]]) tier(x, -3800, w, 170, 0, h);   // slabs
-  const LIFTX = 7600, LIFTZ = -1500;
-  stepped(LIFTX, LIFTZ, [[900, 900, 300], [520, 520, 900], [260, 260, 1500]]);                                      // «Опора подъёмника»
-  tiers.sort((a, b) => b.z - a.z);
-  glows.sort((a, b) => b.z - a.z);
-  const city = many(tiers.map(t => [t.x - t.w / 2, t.y0, t.z - t.d / 2, t.x + t.w / 2, t.y1, t.z + t.d / 2]), cityMat, tiers.map(() => new THREE.Color()));
-  city.renderOrder = -200;
-  const cityLights = many(glows.map(g => [g.x - g.w / 2, g.y0, g.z - 2, g.x + g.w / 2, g.y1, g.z]), cityGlow, glows.map(g => new THREE.Color(g.c)));
-  cityLights.renderOrder = -190;
-  const beacons = many(tops.map(t => [t.x - 16, t.y, t.z - 16, t.x + 16, t.y + 30, t.z + 16]), new THREE.MeshBasicMaterial({color: 0xff4030, fog: false, depthTest: false, depthWrite: false}));
-  beacons.renderOrder = -180;
-  // the lift to the station: a tether 400 km up, cabins on it, the ring of the station over the city
+  // The lift of the capital to the station: a tether 400 km up and the ring of the station over it. From the
+  // settlement it is 388 km away, so the tether is drawn twice: as a body (seen from the capital) and as a
+  // hair of one pixel (seen from here). A freighter of 670 m crosses over the capital, as in «Первый день».
   const far = c => new THREE.MeshBasicMaterial({color: c, fog: false, depthTest: false, depthWrite: false});
+  const LIFT = toCap(3000, 0, 22000);
   const tether = [[1500, 9000, 80, 0.3], [9000, 50000, 70, 0.55], [50000, 400000, 140, 0.8]].map(([y0, y1, w, o]) => {
     const m = new THREE.Mesh(unit, far(0xe9eef3)); m.userData.lit = o;
-    m.scale.set(w, y1 - y0, w); m.position.set(LIFTX, (y0 + y1) / 2, CITY.z + LIFTZ); m.renderOrder = -185; m.frustumCulled = false; scene.add(m);
+    m.scale.set(w, y1 - y0, w); m.position.set(LIFT.x, LIFT.y + (y0 + y1) / 2, LIFT.z); m.renderOrder = -185; m.frustumCulled = false; scene.add(m);
     return m;
   });
+  const hairMat = new THREE.LineBasicMaterial({color: 0x9aa4ad, fog: false, depthTest: false, depthWrite: false})   // opaque: it is drawn first, behind everything;
+  {
+    const p = [LIFT.x, 0, LIFT.z, LIFT.x, LIFT.y + 400000, LIFT.z];
+    for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; p.push(LIFT.x + Math.cos(a) * 30000, LIFT.y + 400000, LIFT.z + Math.sin(a) * 30000); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const l = new THREE.Line(g, hairMat); l.renderOrder = -187; l.frustumCulled = false; scene.add(l);
+  }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(30000, 1400, 6, 96), far(0xe9eef3));
-  ring.rotation.x = Math.PI / 2; ring.position.set(LIFTX, 400000, CITY.z + LIFTZ); ring.renderOrder = -186; ring.frustumCulled = false; scene.add(ring);
+  ring.rotation.x = Math.PI / 2; ring.position.set(LIFT.x, LIFT.y + 400000, LIFT.z); ring.renderOrder = -186; ring.frustumCulled = false; scene.add(ring);
   const cabins = [0, 1, 2].map(i => { const m = new THREE.Mesh(unit, far(0xfff3dc)); m.scale.set(90, 140, 90); m.renderOrder = -184; m.frustumCulled = false; scene.add(m); return {m, k: i / 3}; });
-  // a freighter of 670 m crosses over the city, as in «Первый день»
   const freighter = new THREE.Group();
   { const b = new THREE.Mesh(unit, far(0x2a313b)); b.scale.set(670, 90, 110); freighter.add(b);
     for (const x of [-320, 0, 320]) { const l = new THREE.Mesh(unit, far(x ? 0xff4030 : 0xfff3dc)); l.scale.set(18, 14, 18); l.position.set(x, -50, 0); freighter.add(l); } }
@@ -501,14 +559,15 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     [20.6, C(0x060b16), C(0x141c30), C(0x5a3a30), C(0x9fb0d8), 0.04],
     [24, C(0x03060c), C(0x0b1322), C(0x2e2a35), C(0x8fa6d0), 0],
   ];
-  const now = {zen: C(0), mid: C(0), hor: C(0), light: C(0), day: 0, sun: new V3(), hour: -1};
+  const now = {zen: C(0), mid: C(0), hor: C(0), light: C(0), day: 0, sun: new V3(), hour: -1, eye: new V3(1e9, 0, 0)};
   const white = C(0xe9eef3), amber = C(0xff7a3a), noonSun = C(0xfffbea), litC = C(0), glowC = C(0);
   const tmpC = new THREE.Color(), tmpV = new V3(), sunCol = C(0xffd9a0), warmGlow = C(0x5a3a30), nightCity = C(0x12151d), dayCity = C(0x62788f);
   const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   function setDay(hour) {
     hour = ((hour % 24) + 24) % 24;
-    if (Math.abs(hour - now.hour) < 0.02) return;
-    now.hour = hour;
+    // again when the hour has moved, or the eyes have (the haze on a skyline goes by its distance)
+    if (Math.abs(hour - now.hour) < 0.02 && now.eye.distanceToSquared(camera.position) < 150 * 150) return;
+    now.hour = hour; now.eye.copy(camera.position);
     let i = 0; while (KEYS[i + 1][0] < hour) i++;
     const a = KEYS[i], b = KEYS[i + 1], k = smooth((hour - a[0]) / (b[0] - a[0]));
     now.zen.copy(a[1]).lerp(b[1], k); now.mid.copy(a[2]).lerp(b[2], k); now.hor.copy(a[3]).lerp(b[3], k); now.light.copy(a[4]).lerp(b[4], k);
@@ -542,18 +601,11 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     for (const m of [...Object.values(OUT), line]) m.color.copy(m.userData.base).multiply(now.light).multiplyScalar(f);
     pools.material.color.setScalar(0.5 * smooth(night * 1.6));
     for (const m of Object.values(NIGHT)) m.color.copy(m.userData.base).multiplyScalar(0.035 + 0.965 * smooth(night * 1.6));
-    // the city: every tier goes from its lit tone into the haze of the hour with distance and with depth in the haze
+    // the skylines: every tower goes from its lit tone into the haze of the hour with its distance from the eyes
     litC.copy(nightCity).lerp(dayCity, now.day).lerp(sunCol, 0.25 * (1 - Math.abs(now.day - 0.45) / 0.55) * up);
-    tiers.forEach((t, n) => {
-      const far01 = Math.max(0, Math.min(1, (t.z - CITY.z + 5200) / 17500)), top = (t.y0 + t.y1) / 2;
-      const haze = Math.min(0.92, 0.36 + 0.36 * far01 + 0.24 * (1 - smooth((top - 200) / 1600)));
-      city.setColorAt(n, tmpC.copy(litC).lerp(now.hor, haze));
-    });
-    city.instanceColor.needsUpdate = true;
-    const lit = smooth(night * 1.5);
-    glows.forEach((g, n) => cityLights.setColorAt(n, tmpC.copy(litC).lerp(now.hor, 0.62).lerp(glowC.set(g.c), lit)));
-    cityLights.instanceColor.needsUpdate = true;
+    for (const {sk, x, z, flip} of skylines) { const k = flip ? -1 : 1; sk.tint(litC, now.hor, smooth(night * 1.5), k * (camera.position.x - x), k * (camera.position.z - z)); }   // flip: a frame turned half a circle
     for (const m of tether) m.material.color.copy(m.userData.lit < 0.5 ? now.hor : now.mid).lerp(white, m.userData.lit * (0.5 + 0.5 * now.day));
+    hairMat.color.copy(now.mid).lerp(white, 0.55 + 0.25 * night);
     ring.material.color.copy(now.zen).lerp(white, 0.3 + 0.25 * night);
     freighter.children[0].material.color.copy(litC).lerp(now.hor, 0.45);
   }
@@ -614,17 +666,18 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   // where a person stands on the platform at the works: getting on and getting off
   const stopAt = id => new V3(TRAM.x + 2.3 + (id % 2) * 0.8, 0, 17.5 + (id * 7 % 19));
 
-  function tick({dt, hour, t, pace, P, crew, rate, bounds, now: ms}) {
+  function tick({dt, hour, t, pace, P, crew, bounds, now: ms, snap}) {
     setDay(hour);
+    moveShip(dt, pace, hour, snap);
     sky.position.copy(camera.position);
     stars.position.copy(camera.position);
     sunMesh.position.copy(camera.position).addScaledVector(now.sun, SKY_R * 0.97);
     moveLift(dt, P);
     moveTram(t, bounds, P);
-    moveDock(dt, pace, {t, crew, rate});
-    for (const c of cabins) { const k = (c.k + ms / 240000) % 1; c.m.position.set(LIFTX, 1500 + k * 58000, CITY.z + LIFTZ - 60); }
+    moveDock(dt, pace, {t, crew});
+    for (const c of cabins) { const k = (c.k + ms / 240000) % 1; c.m.position.set(LIFT.x, LIFT.y + 1500 + k * 58000, LIFT.z - 60); }
     const fk = (ms / 246000) % 1;
-    freighter.position.set(-16000 + 32000 * fk, 1250, CITY.z - 3200);
+    freighter.position.set(CAP.x - 16000 + 32000 * fk, CAP.y + 2600, CAP.z - 9000);
   }
 
   // the sun in the frame of the eyes, set as the frame is drawn (the sky is drawn first)
@@ -633,8 +686,10 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   placeLift();
   setDay(6);
   return {
-    B, DOOR, OFF, L, EDGE, CITY, tick, setDay, useLift, liftLabel, setLift, paintBoards, stopAt, TRAM,
-    pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.carts.map(c => c.g), ...dockState.pile, ...tram.children],
-    dock: dockState, sky: now, stats: () => ({tiers: tiers.length, glows: glows.length, windows: windows.length}),
+    B, DOOR, OFF, L, EDGE, CITY, CAP, toCap, CARGO, HATCH, SHIP, tick, setDay, useLift, liftLabel, setLift, paintBoards, stopAt, TRAM,
+    pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.pile, ...tram.children],
+    dock: dockState, sky: now, skylines, stats: () => ({tiers: skylines[0].sk.tiers.length, windows: windows.length}),
+    // the builders of this file, for the files that build on in the same world
+    kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth},
   };
 }

@@ -7,7 +7,10 @@ import { run } from './manager-scene.mjs';
 
 const $ = s => document.querySelector(s);
 const canvas = $('#view');
-const ui = { cross(on) { $('#cross').hidden = !on; } };
+const ui = { cross(on) { $('#cross').hidden = !on; }, day1: false, open(url) { location.href = url; } };
+// «Первый день» is a page beside this one in the full build and absent in a one-file copy: the wall screen
+// of the hab stand-in opens it only where it is there (a seam of the bench, see `journey-scene.mjs`).
+try { fetch('./day1.html', {method: 'HEAD'}).then(r => { ui.day1 = r.ok; }, () => {}); } catch { /* no fetch here */ }
 const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const game = run({THREE, canvas, ui, size: () => [innerWidth, innerHeight], search: location.search,
   pixelRatio: globalThis.devicePixelRatio || 1, makeCanvas});
@@ -35,17 +38,22 @@ addEventListener('mouseup', () => { dragging = false; });
 const lock = () => {
   try { const r = canvas.requestPointerLock?.(); if (r?.catch) r.catch(() => {}); } catch { /* the frame refuses: drag to look */ }
 };
-// The post is chosen once, at the first entry (bench only); after that both buttons only continue.
+// The post is chosen once, at the first entry (bench only); after that the one button left only continues.
 let entered = false;
 const enter = post => {
-  if (!entered && post === 'mayor') game.api.setPost('mayor');
+  if (!entered && post !== 'shop') game.api.setPost(post, {boss: new URLSearchParams(location.search).get('boss') || 'push'});
   entered = true;
-  $('#go').textContent = 'Продолжить'; $('#go2').hidden = true; $('#posts').hidden = true;
+  for (const id of ['#go', '#go2', '#go3']) $(id).hidden = true;
+  $('#go').hidden = false; $('#go').textContent = 'Продолжить'; $('#posts').hidden = true;
   started = true; $('#start').hidden = true; lock();
 };
 $('#go').onclick = () => enter('shop');
 $('#go2').onclick = () => enter('mayor');
-if (game.api.district.d.post === 'mayor') { $('#go').hidden = true; }
+$('#go3').onclick = () => enter('worker');
+{ // a post given in the address (?post=) leaves only its own button
+  const post = game.api.district.d.post;
+  if (post !== 'shop') for (const [id, p] of [['#go', 'shop'], ['#go2', 'mayor'], ['#go3', 'worker']]) $(id).hidden = p !== post;
+}
 canvas.addEventListener('click', () => { if (started && lockWorks && !locked()) lock(); });
 document.addEventListener('pointerlockchange', () => {
   if (locked()) { lockWorks = true; return; }

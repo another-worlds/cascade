@@ -11,6 +11,13 @@
 // The goal comes from the post above, the district mayor (`district-model.mjs`). A person the mayor puts in the
 // manager's chair leaves the bench (state 'manager'): the shop loses a pair of hands.
 //
+// Beside the cards (one-off events and decisions that come up now and then) the manager has levers that
+// are always there: the pace of work, the hours of overtime, the daily order of kits. The benches eat
+// kits from a store; a truck brings the order once a day. A fast pace and long hours give more modules
+// and more injuries; an injured person is in the clinic for days. The shop has one standing goal; when
+// its day has come the manager may ask the mayor for a new goal with a new budget: that is the progress.
+// A person with `byHand` is the player at a bench: the model keeps the hours, the hands make the modules.
+//
 // Time: hours since 00:00 of day 1; the day turns at 06:00. Rates are per game hour.
 
 export const RATE = 0.25;      // modules an hour from a rested worker of skill 1
@@ -19,12 +26,25 @@ export const TRIAL_H = 16;     // worked hours before a newcomer's strength is k
 export const HIRE_FEE = 300;   // credits to search and sign one person
 export const WAGE = 40;        // credits a day for 8 hours
 export const SHIFTS = ['A', 'B', 'C'];
-// windows on the 06:00..30:00 axis of one working day
-export const REGIMES = {
-  '3x8': {A: [6, 14], B: [14, 22], C: [22, 30]},
-  '2x12': {A: [6, 18], B: [18, 30], C: [22, 30]},
+// the levers: [least, most, step, where it stands at the start]
+export const LEVERS = {
+  pace: {min: 0.8, max: 1.3, step: 0.1, start: 1},     // the speed of work, a share of the norm
+  over: {min: 0, max: 4, step: 1, start: 0},           // hours of overtime after the eighth, shifts A and B
+  order: {min: 0, max: 54, step: 6, start: 24},        // kits (a hull and its parts) ordered for each day
 };
-export const REGIME_NAME = {'3x8': 'три смены по 8 часов', '2x12': 'две смены по 12 часов'};
+export const KIT_FEE = 5;      // credits for one kit
+export const STORE_CAP = 84;   // kits the store under the office holds
+export const PALLET = 6;       // kits on one pallet
+export const SUPPLY_H = 7;     // the truck with kits comes at 07:00
+export const UNLOAD_H = 0.2;   // hours a loader needs for one pallet
+export const INJ = 0.0005;     // injuries per worked hour at the norm, rested, inside the eight hours
+export const PIECE = 4;        // credits for a module made by the player's own hands
+// Windows on the 06:00..30:00 axis of one working day. Overtime lengthens shifts A and B: with four hours
+// they are two shifts of 12; the third shift keeps its night.
+export function windowsOf(over) { return {A: [6, 14 + over], B: [14 + over, Math.min(30, 22 + 2 * over)], C: [22, 30]}; }
+export function regimeName(over) {
+  return over === 0 ? 'три смены по 8 часов' : over === 4 ? 'две смены по 12 часов' : `смены по ${8 + over} часов`;
+}
 
 const VETERANS = ['Ирина Волкова', 'Артём Соколов', 'Геннадий Климов', 'Максим Нечаев', 'Ольга Ким', 'Руслан Ахмедов',
   'Лена Орлова', 'Пётр Зуев', 'Дина Шарипова', 'Олег Бойко', 'Света Лунина', 'Тимур Галиев'];
@@ -50,19 +70,26 @@ export function clockOf(t) {
 
 export function createShop(seed = 7) {
   const r = rng(seed);
+  const ri = rng(seed ^ 0x51ed27);   // injuries draw from their own stream: a lever does not reshuffle the scrap
   let nextId = 1;
   const person = (name, o) => ({id: nextId++, name, shift: 'A', state: 'staff', skill: 1, potential: 1, known: true, isNew: false,
     fatigue: 0, mood: 0.12, blockH: 0, workedH: 0, acc: 0, bench: -1, duty: false, off: false, planShift: null, planOff: false,
-    arrivesAt: 0, ...o});
+    arrivesAt: 0, kit: false, healAt: 0, byHand: false, pieces: 0, earned: 0, ...o});
   const s = {
-    t: 6, regime: '3x8', fund: 9000, seed,
-    people: [], cards: [], inForce: [], log: [], days: [], today: {made: 0, scrap: 0, overtimeH: 0},
-    goal: {from: 'Мэр поселения', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open'},
+    t: 6, fund: 9000, seed,
+    pace: LEVERS.pace.start, over: LEVERS.over.start, order: LEVERS.order.start, overMax: LEVERS.over.max,
+    stock: 30, supply: null, supplyDay: 0, healK: 1, injuries: 0,
+    people: [], cards: [], inForce: [], log: [], days: [], today: {made: 0, scrap: 0, overtimeH: 0, injuries: 0, idleH: 0},
+    goal: {from: 'Мэр поселения', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open', n: 1, budget: 9000, asked: null},
     events: [], shown: {}, quits: 0,
   };
+  // the old name of the overtime lever: '3x8' is no overtime, '2x12' is four hours of it
+  Object.defineProperty(s, 'regime', {enumerable: true,
+    get: () => s.over === 0 ? '3x8' : s.over === 4 ? '2x12' : '3x' + (8 + s.over),
+    set: v => { s.over = v === '2x12' ? Math.min(4, s.overMax) : 0; }});
   VETERANS.forEach((name, i) => {
     const skill = 0.85 + r() * 0.35;
-    s.people.push(person(name, {shift: i < 6 ? 'A' : 'B', skill, potential: skill, fatigue: r() * 0.08, acc: r()}));
+    s.people.push(person(name, {shift: i < 6 ? 'A' : 'B', skill, potential: skill, fatigue: r() * 0.08, acc: r(), kit: true}));
   });
   for (const name of POOL) {
     const potential = 0.45 + r() * 1.0;
@@ -74,7 +101,7 @@ export function createShop(seed = 7) {
 
   function onDuty(p, t) {
     if (p.state !== 'staff' || p.off) return false;
-    const [a, b] = REGIMES[s.regime][p.shift] || [0, 0];
+    const [a, b] = windowsOf(s.over)[p.shift] || [0, 0];
     let x = ((t % 24) + 24) % 24;
     if (x < 6) x += 24;
     return x >= a && x < b;
@@ -127,6 +154,10 @@ export function createShop(seed = 7) {
       pay() { s.fund -= 600; for (const p of staff()) p.mood = Math.max(0, p.mood - 0.25); say('Доплата за переработки: −600 кр.'); },
       refuse() { for (const p of staff()) p.mood = Math.min(1, p.mood + 0.1); say('В доплате отказано. В цеху недовольны.'); },
     },
+    stock: {
+      more(c) { setOrder(c.need); },
+      keep() { say('Заказ сырья оставлен прежним.'); },
+    },
     back: {
       yes() { s.regime = '3x8'; s.inForce.push({title: 'Снова три смены по 8 часов', day: dayOf(s.t)}); say('Новые люди на местах: снова три смены по 8 часов.'); },
       later() { say('Пока держим 12 часов.'); },
@@ -143,7 +174,7 @@ export function createShop(seed = 7) {
       const p = s.people.find(q => q.id === c.person);
       if (key === 'release' && p && p.state === 'staff') { p.state = 'pool'; p.duty = false; p.bench = -1; say(`${p.name} уходит после пробной смены. Ищем замену.`); hire(1); }
       else if (p) say(`${p.name} остаётся в цеху.`);
-    } else (EFFECT[c.kind] || {})[key]?.();
+    } else (EFFECT[c.kind] || {})[key]?.(c);
     s.events.push({type: 'decided', id, key});
     return true;
   }
@@ -151,7 +182,7 @@ export function createShop(seed = 7) {
   // the plan on the table: a person moves to another shift or takes a day off, from the next 06:00
   function plan(id, target) {
     const p = s.people.find(q => q.id === id);
-    if (!p || (p.state !== 'staff' && p.state !== 'coming')) return false;
+    if (!p || (p.state !== 'staff' && p.state !== 'coming' && p.state !== 'clinic')) return false;
     if (target === 'rest') { p.planOff = true; p.planShift = null; }
     else if (SHIFTS.includes(target)) { p.planShift = target === p.shift ? null : target; p.planOff = false; }
     else return false;
@@ -163,36 +194,48 @@ export function createShop(seed = 7) {
   function turnDay() {
     const d = dayOf(s.t) - 1;
     const good = s.today.made - s.today.scrap;
-    s.days.push({day: d, made: s.today.made, scrap: s.today.scrap, good});
-    // wages: 8 hours a day each, the hours past 8 at one and a half
-    const wages = staff().length * WAGE + Math.round(s.today.overtimeH * WAGE / 8 * 1.5);
+    const made = s.today.made;
+    s.days.push({day: d, made, scrap: s.today.scrap, good, injuries: s.today.injuries, idleH: s.today.idleH, stock: s.stock});
+    // wages: 8 hours a day each, the hours past 8 at one and a half; a person in the clinic is paid too
+    const wages = s.people.filter(p => p.state === 'staff' || p.state === 'clinic').length * WAGE + Math.round(s.today.overtimeH * WAGE / 8 * 1.5);
     s.fund -= wages;
-    say(`День ${d}: ${good} годных модулей, брак ${s.today.scrap}. Зарплата ${wages} кр.`);
-    s.today = {made: 0, scrap: 0, overtimeH: 0};
+    say(`День ${d}: ${good} годных модулей, брак ${s.today.scrap}${s.today.injuries ? ', травм ' + s.today.injuries : ''}. Зарплата ${wages} кр.`);
+    if (s.today.idleH > 1) say(`Станки стояли без корпусов ${Math.round(s.today.idleH)} ч: склад был пуст.`);
+    s.today = {made: 0, scrap: 0, overtimeH: 0, injuries: 0, idleH: 0};
     for (const p of staff()) {
       p.off = p.planOff; p.planOff = false;
       if (p.planShift) { p.shift = p.planShift; p.planShift = null; }
       if (p.mood > 0.85 && r() < 0.35) { p.state = 'pool'; p.duty = false; p.bench = -1; s.quits++; say(`${p.name} уволился: «Хватит».`); s.events.push({type: 'quit', id: p.id}); }
     }
+    // the goal is a rate: it is judged by the day it is due and the day before, so one bad hour does not decide it
     if (s.goal.state === 'open' && d >= s.goal.byDay) {
-      s.goal.state = good >= s.goal.target ? 'done' : 'failed';
-      say(s.goal.state === 'done' ? `Цель выполнена: ${good} из ${s.goal.target}.` : `Цель не выполнена: ${good} из ${s.goal.target}.`);
+      const rate = (good + (s.days.at(-2)?.good ?? good)) / 2;
+      s.goal.state = rate >= s.goal.target ? 'done' : 'failed';
+      say(`Цель ${s.goal.state === 'done' ? 'выполнена' : 'не выполнена'}: ${rate} в сутки за два дня из ${s.goal.target}.`);
       s.events.push({type: 'goal', state: s.goal.state});
     }
     const avg = (k) => { const a = staff(); return a.length ? a.reduce((x, p) => x + p[k], 0) / a.length : 0; };
     const ago = (k) => dayOf(s.t) - (s.shown[k] ?? -99);
-    if (s.regime === '2x12' && avg('fatigue') > 0.42 && ago('tired') > 2) card({id: 'tired-' + d, kind: 'tired', from: 'Мастер смены Б', title: 'Люди валятся с ног',
+    // the store: what is left after tomorrow's truck and a day like this one
+    if (s.stock + s.order - made < made / 2 && s.order < LEVERS.order.max && ago('stock') > 1) {
+      const need = Math.min(LEVERS.order.max, Math.ceil((made + 4) / LEVERS.order.step) * LEVERS.order.step);
+      card({id: 'stock-' + d, kind: 'stock', need, from: 'Кладовщик', title: 'Корпуса кончаются',
+        text: `На складе ${s.stock} комплектов, заказ ${s.order} в сутки, а цех вчера собрал ${made}. Без корпусов станки встанут.`,
+        options: [{key: 'more', label: `Заказывать ${need} в сутки`, pros: 'Станки не встанут', cons: `${need * KIT_FEE} кр в сутки из фонда`},
+          {key: 'keep', label: `Оставить ${s.order}`, pros: 'Фонд цел', cons: 'Часть смены люди простоят'}]});
+    }
+    if (s.over > 0 && avg('fatigue') > 0.42 && ago('tired') > 2) card({id: 'tired-' + d, kind: 'tired', from: 'Мастер смены Б', title: 'Люди валятся с ног',
       text: `Средняя усталость ${Math.round(avg('fatigue') * 100)} %, брак растёт. Что делаем?`,
       options: [{key: 'back', label: 'Вернуть 3 × 8', pros: 'Люди отдохнут', cons: 'Выпуск сразу упадёт'},
         {key: 'rest', label: 'Выходной уставшим', pros: 'Самые уставшие отдохнут сутки', cons: 'Завтра меньше рук'},
-        {key: 'hold', label: 'Держать 12 часов', pros: 'Выпуск пока держится', cons: 'Усталость и недовольство растут'}]});
+        {key: 'hold', label: 'Держать переработку', pros: 'Выпуск пока держится', cons: 'Усталость и недовольство растут'}]});
     if (avg('mood') > 0.45 && ago('pay') > 2) card({id: 'pay-' + d, kind: 'pay', from: 'Цех', title: 'Требуют доплату',
       text: `Недовольство ${Math.round(avg('mood') * 100)} %. Люди просят доплату за тяжёлые смены.`,
       options: [{key: 'pay', label: 'Доплатить', pros: 'Недовольство спадёт', cons: '−600 кр из фонда'},
         {key: 'refuse', label: 'Отказать', pros: 'Фонд цел', cons: 'Недовольство растёт, кто-то может уйти'}]});
     const coming = s.people.some(p => p.state === 'coming');
     const third = staff().filter(p => p.shift === 'C').length;
-    if (s.regime === '2x12' && !coming && third >= 4 && ago('back') > 1) card({id: 'back-' + d, kind: 'back', from: 'Мастер смены C', title: 'Новые люди на местах',
+    if (s.over > 0 && !coming && third >= 4 && ago('back') > 1) card({id: 'back-' + d, kind: 'back', from: 'Мастер смены C', title: 'Новые люди на местах',
       text: `В третьей смене ${third} человек. Вернуть три смены по 8 часов?`,
       options: [{key: 'yes', label: 'Да, 3 × 8', pros: 'Усталость уйдёт', cons: 'Новички пока слабее'}, {key: 'later', label: 'Позже', pros: 'Выпуск выше сейчас', cons: 'Люди устают'}]});
   }
@@ -217,6 +260,35 @@ export function createShop(seed = 7) {
       say(`${p.name} пришёл в цех, смена ${p.shift}. Сила пока неизвестна.`);
       s.events.push({type: 'arrive', id: p.id});
     }
+    for (const p of s.people) if (p.state === 'clinic' && s.t >= p.healAt) {
+      p.state = 'staff';
+      say(`${p.name}: из медпункта снова в цех.`);
+      s.events.push({type: 'healed', id: p.id});
+    }
+    // the truck with kits: once a day, as many as ordered and as the store can take; a loader carries a pallet at a time
+    const day = dayOf(s.t);
+    if (s.supplyDay !== day && s.t >= 24 * (day - 1) + SUPPLY_H - 1e-9) {
+      s.supplyDay = day;
+      const want = Math.max(0, Math.min(s.order, STORE_CAP - s.stock));
+      const n = Math.min(want, Math.max(0, Math.floor(s.fund / KIT_FEE)));   // kits are not sold on credit
+      if (n < want) say(n ? `Фонда хватило только на ${n} комплектов из ${want}.` : 'Фонд пуст: машина с сырьём не пришла.');
+      if (n > 0) {
+        s.fund -= n * KIT_FEE;
+        s.supply = {left: n, n, acc: 0};
+        say(`Машина с сырьём: ${n} комплектов, −${n * KIT_FEE} кр.`);
+        s.events.push({type: 'truck', n});
+      } else if (s.order > 0 && !want) say('Склад полон: машина с сырьём сегодня не нужна.');
+    }
+    if (s.supply) {
+      s.supply.acc += dt;
+      while (s.supply && s.supply.acc >= UNLOAD_H) {
+        s.supply.acc -= UNLOAD_H;
+        const k = Math.min(PALLET, s.supply.left);
+        s.supply.left -= k; s.stock += k;
+        s.events.push({type: 'pallet', k});
+        if (s.supply.left <= 0) { s.supply = null; s.events.push({type: 'truckdone'}); }
+      }
+    }
     const all = staff();
     for (const p of all) p.duty = onDuty(p, s.t);
     // benches: who already stands at one keeps it, the rest take free ones, the others wait
@@ -231,32 +303,30 @@ export function createShop(seed = 7) {
       if (p.duty) {
         p.blockH += dt;
         const over = p.blockH > 8;
-        p.fatigue = Math.min(1, p.fatigue + dt * (over ? 0.06 : 0.012));
+        p.fatigue = Math.min(1, p.fatigue + dt * (over ? 0.06 : 0.012) * (0.6 + 0.4 * s.pace * s.pace));
         if (over) { p.mood = Math.min(1, p.mood + dt * 0.025); s.today.overtimeH += dt; }
         if (p.fatigue > 0.5) p.mood = Math.min(1, p.mood + dt * 0.004);
         if (p.bench < 0) { p.mood = Math.min(1, p.mood + dt * 0.006); continue; }
         p.workedH += dt;
+        // an injury at the bench: the faster the pace, the more tired the hands and the later the hour, the likelier
+        if (ri() < INJ * s.pace ** 6 * (1 + 5 * p.fatigue * p.fatigue) * (over ? 2 : 1) * dt) { injure(p); continue; }
         if (p.isNew) {
           p.skill = Math.min(p.potential, p.skill + dt * (mentor[p.shift] ? 0.012 : 0.003));
-          if (!p.known && p.workedH >= TRIAL_H) {
-            p.known = true;
-            const stars = Math.max(1, Math.min(5, Math.round(p.potential * 3.4 - 0.4)));
-            say(`${p.name}: пробная смена позади, сила ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}.`);
-            s.events.push({type: 'known', id: p.id});
-            if (p.potential < 0.75) card({id: 'weak-' + p.id, kind: 'weak', person: p.id, from: 'Мастер смены ' + p.shift,
-              title: `${p.name}: слабая пробная`, text: 'Работает медленно и с браком. Оставить или отпустить и искать другого?',
-              options: [{key: 'keep', label: 'Оставить', pros: 'Научится, особенно рядом с сильным', cons: 'Пока тянет выпуск вниз'},
-                {key: 'release', label: 'Отпустить', pros: 'Место снова ищем', cons: `${HIRE_FEE} кр и ещё дни поиска`}]});
-          }
+          if (!p.known && p.workedH >= TRIAL_H) reveal(p, 'пробная смена позади');
         }
-        const eff = 1 - 0.6 * p.fatigue * p.fatigue;
-        p.acc += RATE * p.skill * eff * dt;
+        if (p.byHand) continue;   // the player's own hands make the modules (`handMade`)
+        // a module starts with a kit from the store; with no kit the bench stands
+        if (!p.kit) { if (s.stock > 0) { s.stock--; p.kit = true; } else { s.today.idleH += dt; p.mood = Math.min(1, p.mood + dt * 0.004); continue; } }
+        // tired hands are slow; so are the hands of a person who has had enough
+        const eff = (1 - 0.6 * p.fatigue * p.fatigue) * (1 - 0.3 * Math.max(0, p.mood - 0.3));
+        p.acc += RATE * p.skill * eff * s.pace * dt;
         while (p.acc >= 1) {
-          p.acc -= 1;
+          p.acc -= 1; p.kit = false;
           const scrapP = 0.03 + 0.3 * p.fatigue * p.fatigue + (p.isNew && !p.known ? 0.05 : 0);
           const scrap = r() < scrapP;
           s.today.made++; if (scrap) s.today.scrap++;
           s.events.push({type: 'made', bench: p.bench, scrap, id: p.id});
+          if (s.stock > 0) { s.stock--; p.kit = true; } else { p.acc = 0; break; }
         }
       } else {
         p.blockH = 0;
@@ -264,6 +334,107 @@ export function createShop(seed = 7) {
         p.mood = Math.max(0, p.mood - dt * 0.002);
       }
     }
+  }
+
+  // a newcomer's strength becomes known: after the trial hours, or at once when the manager stands by and watches
+  function reveal(p, how) {
+    p.known = true;
+    const stars = Math.max(1, Math.min(5, Math.round(p.potential * 3.4 - 0.4)));
+    say(`${p.name}: ${how}, сила ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}.`);
+    s.events.push({type: 'known', id: p.id});
+    if (p.potential < 0.75) card({id: 'weak-' + p.id, kind: 'weak', person: p.id, from: 'Мастер смены ' + p.shift,
+      title: `${p.name}: слабая пробная`, text: 'Работает медленно и с браком. Оставить или отпустить и искать другого?',
+      options: [{key: 'keep', label: 'Оставить', pros: 'Научится, особенно рядом с сильным', cons: 'Пока тянет выпуск вниз'},
+        {key: 'release', label: 'Отпустить', pros: 'Место снова ищем', cons: `${HIRE_FEE} кр и ещё дни поиска`}]});
+  }
+  // ---------- the manager on the floor: what only a body next to a person can do ----------
+  function watch(id) {
+    const p = s.people.find(q => q.id === id);
+    if (!p || p.state !== 'staff' || p.known || p.byHand || !p.duty || p.bench < 0) return false;
+    reveal(p, 'вы постояли рядом и посмотрели на руки');
+    return true;
+  }
+  // home now, till the next 06:00: the bench is free for the one who waits, the started hull goes back to the store
+  function sendHome(id) {
+    const p = s.people.find(q => q.id === id);
+    if (!p || p.state !== 'staff' || p.byHand || !p.duty) return false;
+    if (p.kit) { p.kit = false; p.acc = 0; s.stock++; }
+    p.off = true; p.mood = Math.max(0, p.mood - 0.05);
+    integrate(0);
+    say(`${p.name}: отпущен домой до завтрашних 06:00.`);
+    s.events.push({type: 'plan', id: p.id});
+    return true;
+  }
+
+  function injure(p) {
+    const days = 1 + Math.floor(ri() * 3);
+    p.state = 'clinic'; p.duty = false; p.bench = -1; p.healAt = s.t + 24 * days * s.healK;
+    if (p.kit && !p.byHand) { p.kit = false; p.acc = 0; s.stock++; }   // the hull he had started goes back to the store
+    s.injuries++; s.today.injuries++;
+    for (const q of staff()) q.mood = Math.min(1, q.mood + 0.02);
+    say(`${p.name}: травма у станка. В медпункте до дня ${dayOf(p.healAt)}.`);
+    s.events.push({type: 'injury', id: p.id});
+  }
+
+  // ---------- the levers: always on the table ----------
+  const notch = (k, v) => { const L = LEVERS[k]; return Math.round(Math.max(L.min, Math.min(L.max, v)) / L.step) * L.step; };
+  function setPace(v) {
+    v = Math.round(notch('pace', v) * 10) / 10;
+    if (v === s.pace) return false;
+    s.pace = v;
+    say(`Темп работы: ${Math.round(v * 100)} % нормы.`);
+    s.events.push({type: 'lever', k: 'pace'});
+    return true;
+  }
+  function setOver(v, title) {
+    v = Math.min(s.overMax, notch('over', v));
+    if (v === s.over) return false;
+    s.over = v;
+    title = title || (v ? `Переработка: ${v} ч сверх восьми, ${regimeName(v)}` : 'Без переработки: три смены по 8 часов');
+    s.inForce.push({title, day: dayOf(s.t)});
+    say(title + '.');
+    s.events.push({type: 'lever', k: 'over'});
+    return true;
+  }
+  function setOrder(v) {
+    v = notch('order', v);
+    if (v === s.order) return false;
+    s.order = v;
+    say(`Заказ сырья: ${v} комплектов в сутки, ${v * KIT_FEE} кр.`);
+    s.events.push({type: 'lever', k: 'order'});
+    return true;
+  }
+  // The standing goal: when its day has come (met or not), the manager may ask the post above for a new one.
+  function requestGoal() {
+    if (s.goal.state !== 'done' && s.goal.state !== 'failed') return false;
+    if (s.goal.asked != null) return false;
+    s.goal.asked = s.t;
+    say('Запрос мэру: новая цель и бюджет под неё.');
+    s.events.push({type: 'ask'});
+    return true;
+  }
+
+  // ---------- the player at a bench ----------
+  function join(name = 'Вы', shift = 'A') {
+    const p = person(name, {shift, isNew: true, known: false, byHand: true, mood: 0.05});
+    s.people.push(p);
+    integrate(0);
+    return p;
+  }
+  // a kit from the store into the player's hands; a module from the player's hands into the count
+  function takeKit(id) {
+    const p = s.people.find(q => q.id === id);
+    if (!p || !p.byHand || p.kit || s.stock < 1) return false;
+    s.stock--; p.kit = true;
+    return true;
+  }
+  function handMade(id, scrap = false) {
+    const p = s.people.find(q => q.id === id);
+    if (!p || !p.byHand || !p.kit) return false;
+    p.kit = false; p.pieces++; p.earned += PIECE; s.fund -= PIECE;
+    s.today.made++; if (scrap) s.today.scrap++;
+    s.events.push({type: 'made', bench: p.bench, scrap, id: p.id, hand: true});
+    return true;
   }
 
   // ---------- orders from the post above (the district mayor) ----------
@@ -274,18 +445,15 @@ export function createShop(seed = 7) {
     s.goal.state = 'none';
     s.events.push({type: 'decided', id: 'goal', key: null});
   }
-  function setGoal(g) {
-    Object.assign(s.goal, g, {state: 'open'});
+  // a new goal; `grant` is the budget that comes with it; `plain` puts no card: the way is already chosen
+  function setGoal(g, {grant = 0, plain = false} = {}) {
+    Object.assign(s.goal, g, {state: 'open', asked: null});
+    if (grant) { s.fund += grant; s.goal.budget = grant; }
     s.cards = s.cards.filter(x => x.id !== 'goal');
-    card(GOAL());
+    if (plain) { say(`Новая цель: ${s.goal.target} в сутки к ${s.goal.byDay}-му дню${grant ? ', бюджет +' + grant + ' кр' : ''}.`); s.events.push({type: 'newgoal'}); }
+    else card(GOAL());
   }
-  function setRegime(regime, title) {
-    if (s.regime === regime) return false;
-    s.regime = regime;
-    s.inForce.push({title, day: dayOf(s.t)});
-    say(title + '.');
-    return true;
-  }
+  const setRegime = (regime, title) => setOver(regime === '2x12' ? 4 : 0, title);
   // the manager's chair: the person leaves the bench for the office, or comes back to it
   function toOffice(id) {
     const p = s.people.find(q => q.id === id);
@@ -305,13 +473,16 @@ export function createShop(seed = 7) {
     s,
     advance(dh) { if (dh > 0) stepTo(s.t + dh); },
     decide, plan, hire, withdrawGoal, setGoal, setRegime, toOffice, toFloor,
+    setPace, setOver, setOrder, requestGoal, join, takeKit, handMade, watch, sendHome,
+    windows: () => windowsOf(s.over),
+    regimeName: () => regimeName(s.over),
     openCards: () => s.cards.filter(c => c.state === 'open'),
     staff,
     day: () => dayOf(s.t),
     clock: () => clockOf(s.t),
     drain() { const e = s.events; s.events = []; return e; },
     stars: p => p.known ? Math.max(1, Math.min(5, Math.round(p.skill * 3.4 - 0.4))) : 0,
-    window: shift => REGIMES[s.regime][shift],
+    window: shift => windowsOf(s.over)[shift],
     total: () => s.people.length,
   };
   return api;

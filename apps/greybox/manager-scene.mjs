@@ -29,20 +29,34 @@
 // - The mayor's result is on the same floor: the manager he chose stands at the table in the office, and
 //   what the dock did not take lies in crates by the gate.
 //
-// Bench only, marked: which post you hold is a button of the start menu (?post=mayor); the time speed (T: ×1, ×5, ×20, ×60; from ×5 on the floor is a time-lapse: people do not
+// The levers, the works and the way out (`works-scene.mjs`, `journey-scene.mjs`):
+// - East of where you stand is a console with the levers that are always there: the pace of work, the hours
+//   over eight, the daily order of kits, and the request for a new goal with a new budget when the old one's
+//   day has come. The mayor's console holds his own: the dock crews, the medics. The same levers are in the visor.
+// - A third post, a worker: you clock in at the gate and make modules with your own hands at your own bench.
+// - On the floor the manager can do what only a body next to a person can: stand by a newcomer and see his
+//   strength, send a worn-out person home.
+// - Kits come by truck, modules leave by truck to the cargo ship in the dock; a tram runs to the city and a
+//   ship from there to the capital. A car carries the body: you walk inside it while it goes.
+//
+// Bench only, marked: which post you hold is a button of the start menu (?post=mayor, ?post=worker with
+// ?boss=push|care|smart); ?place=NAME starts the body elsewhere, for checks and pictures; the time speed (T: ×1, ×5, ×20, ×60; from ×5 on the floor is a time-lapse: people do not
 // walk, they are where they should be) and ?at=HOURS, ?seed=N. Who gets the strategic
 // view (a grade or a post) is an open question; here the button is simply there.
 import { panel, text, INK } from './devices.mjs';
-import { BENCHES, REGIMES, REGIME_NAME, clockOf, dayOf } from './manager-model.mjs';
-import { createDistrict } from './district-model.mjs';
+import { BENCHES, LEVERS, KIT_FEE, WAGE, clockOf, dayOf } from './manager-model.mjs';
+import { createDistrict, CREWS_MAX, MEDICS_MAX, CREW_FEE, MEDIC_FEE } from './district-model.mjs';
 import { buildSettlement } from './settlement-scene.mjs';
+import { buildWorks } from './works-scene.mjs';
+import { buildJourney } from './journey-scene.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas}) {
   const Q = new URLSearchParams(search);
   const district = createDistrict(Number(Q.get('seed')) || 7);
   const shop = district.shop, D = district.d;
-  const mayor = () => D.post === 'mayor';
+  const mayor = () => D.post === 'mayor', worker = () => D.post === 'worker', boss = () => D.post === 'shop';
   if (Q.get('post') === 'mayor') district.setPost('mayor');
+  else if (Q.get('post') === 'worker') district.setPost('worker', {boss: Q.get('boss') || 'push'});
   const SPEEDS = [1, 5, 20, 60];
   let speed = SPEEDS.includes(Number(Q.get('speed'))) ? Number(Q.get('speed')) : 1;
   const HOUR_S = 6;                      // real seconds in a game hour at ×1
@@ -91,7 +105,6 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   box(X1, 0, Z1 - 0.3, X2, HALL_H, Z1, M.wall);
   // the south wall with the gate (проходная) in the middle: two posts and a passage out to the settlement
   box(X1, 0, Z2, -1.6, HALL_H, Z2 + 0.3, M.wall);
-  box(1.6, 0, Z2, X2, HALL_H, Z2 + 0.3, M.wall);
   deco(-1.6, 3, Z2, 1.6, HALL_H, Z2 + 0.3, M.wall);
   box(-1.6, 0, Z2 - 0.45, -0.9, 1.0, Z2 - 0.3, M.steel);
   box(0.9, 0, Z2 - 0.45, 1.6, 1.0, Z2 - 0.3, M.steel);
@@ -136,6 +149,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
 
   // ---------- everything outside the gate: the settlement, the town hall, the megacity on the horizon ----------
   const S = buildSettlement({THREE, scene, solids, floors, blockers, panel, text, INK, camera, makeCanvas});
+  // the south wall east of the people's gate, with the cargo gate the loader uses
+  box(1.6, 0, Z2, S.CARGO.x1, HALL_H, Z2 + 0.3, M.wall); box(S.CARGO.x2, 0, Z2, X2, HALL_H, Z2 + 0.3, M.wall); deco(S.CARGO.x1, S.CARGO.h, Z2, S.CARGO.x2, HALL_H, Z2 + 0.3, M.wall);
+  // the reader at the gate: a worker opens and closes the shift here
+  const reader = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.1), new THREE.MeshLambertMaterial({color: 0x2f7f86, emissive: 0x0d3a40}));
+  reader.position.set(1.25, 1.16, Z2 - 0.375); reader.userData = {kind: 'clock'}; scene.add(reader);
 
   // ---------- the benches ----------
   const BX = [-10.5, -3.5, 3.5, 10.5], BZ = [1, 7];
@@ -143,7 +161,6 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const x = BX[b % 4], z = BZ[Math.floor(b / 4)];
     box(x - 1, 0, z - 0.4, x + 1, 0.86, z + 0.4, M.bench);
     deco(x - 1.02, 0.86, z - 0.42, x + 1.02, 0.9, z + 0.42, M.benchTop);
-    deco(x - 0.5, 0.9, z + 0.2, x - 0.1, 1.15, z + 0.38, M.steel);          // a fixture
     const tray = [];
     for (let i = 0; i < 10; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.14), M.module);
@@ -152,6 +169,10 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     }
     return {x, z, stand: new THREE.Vector3(x, 0, z - 0.85), tray, count: 0, who: 0};
   });
+
+  // ---------- the works round the benches; the way to the city and the capital ----------
+  const works = buildWorks({THREE, scene, solids, S, shop, district, BENCH, camera});
+  const J = buildJourney({THREE, scene, solids, floors, blockers, S, panel, text, INK, camera, ui});
 
   // ---------- lights: the floor goes dark when nobody works ----------
   scene.add(new THREE.HemisphereLight(0xc9d8e6, 0x3a3e44, 1.6));
@@ -169,7 +190,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // Both are there always; the live part (hologram, ring, figurines, lever, the stack) hangs in `kit`,
   // which stands in the office of the post you hold. Inside the kit the numbers are those of the shop office.
   const TB = {x: 0, z: -8.5, r: 1.15, top: OF.y + 0.95};
-  const LEC = {x: -1.5, z: -9.75};
+  const LEC = {x: -1.5, z: -9.75}, LEV = {x: 1.1, z: -9.75};   // the stack of decisions; the console of levers
   const KO = new THREE.Vector3(S.OFF.x - TB.x, S.OFF.y - OF.y, S.OFF.z - TB.z);   // from the shop office to the mayor's
   const kit = new THREE.Group(); scene.add(kit);
   for (const o of [new THREE.Vector3(), KO]) {
@@ -180,8 +201,10 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const rim = new THREE.Mesh(new THREE.TorusGeometry(TB.r, 0.012, 6, 64), M.holo);
     rim.rotation.x = Math.PI / 2; rim.position.set(TB.x, TB.top, TB.z).add(o); scene.add(rim);
     solids.push({x1: TB.x - 1.05 + o.x, x2: TB.x + 1.05 + o.x, y1: OF.y + o.y, y2: TB.top + o.y, z1: TB.z - 1.05 + o.z, z2: TB.z + 1.05 + o.z});
-    deco(LEC.x - 0.05 + o.x, OF.y + o.y, LEC.z - 0.05 + o.z, LEC.x + 0.05 + o.x, OF.y + 1.05 + o.y, LEC.z + 0.05 + o.z, M.steel);
-    solids.push({x1: LEC.x - 0.3 + o.x, x2: LEC.x + 0.3 + o.x, y1: OF.y + o.y, y2: OF.y + 1.2 + o.y, z1: LEC.z - 0.3 + o.z, z2: LEC.z + 0.3 + o.z});
+    for (const L of [LEC, LEV]) {
+      deco(L.x - 0.05 + o.x, OF.y + o.y, L.z - 0.05 + o.z, L.x + 0.05 + o.x, OF.y + 1.05 + o.y, L.z + 0.05 + o.z, M.steel);
+      solids.push({x1: L.x - 0.3 + o.x, x2: L.x + 0.3 + o.x, y1: OF.y + o.y, y2: OF.y + 1.2 + o.y, z1: L.z - 0.3 + o.z, z2: L.z + 0.3 + o.z});
+    }
   }
   const holoLight = new THREE.PointLight(0x4fd6ff, 2, 3.5, 1.5);
   holoLight.position.set(TB.x, TB.top + 0.4, TB.z); kit.add(holoLight);
@@ -272,9 +295,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     dholo.add(new THREE.LineSegments(g, M.holoLine));
   }
-  // what the dock did not take, as a column by the shop gate; the loaders on the avenue; you
+  // what the dock did not take, as a column by the shop gate; the trucks and the loader; you
   const dPile = dblock({x1: 3, x2: 11, z1: 14, z2: 22, h: 4}, holoBright(0xf2b33d));
-  const dCarts = S.dock.carts.map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.014), new THREE.MeshBasicMaterial({color: 0xffffff})); dholo.add(m); return m; });
+  const dCarts = works.vehicles.map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.014), new THREE.MeshBasicMaterial({color: 0xffffff})); dholo.add(m); return m; });
   const dYou = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({color: 0xffffff}));
   dholo.add(dYou);
   // the names of the nodes over the plan: [block, height of the label over the table, shift east]
@@ -335,6 +358,15 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const stackMesh = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.58, 1), new THREE.MeshLambertMaterial({color: 0x2f5560, emissive: 0x0a2a33}));
   lectern.add(stackMesh);
   kit.add(lectern);
+  // the console of levers on its own stand, east of where you stand: what is always in the hands of the post
+  const leverPanel = panel(THREE, 0.9, 0.62, 640, {depthTest: true, order: 3});
+  const consoleG = new THREE.Group();
+  consoleG.position.set(LEV.x, OF.y + 1.22, LEV.z);
+  consoleG.rotation.order = 'YXZ';
+  consoleG.rotation.set(-0.6, Math.atan2(START.x - LEV.x, START.z - LEV.z), 0);
+  consoleG.add(leverPanel.mesh);
+  { const back = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.66, 0.03), M.dark); back.position.z = -0.02; consoleG.add(back); }
+  kit.add(consoleG);
 
   // ---------- people on the floor ----------
   const FACE = 64;
@@ -425,7 +457,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
 
   // ---------- the body ----------
-  const P = {pos: new THREE.Vector3(START.x, OF.y, START.z), vy: 0, yaw: 2.72, pitch: -0.3};
+  const P = {pos: new THREE.Vector3(START.x, OF.y, START.z), vy: 0, yaw: 2.72, pitch: -0.3, car: null, local: new THREE.Vector3()};
   const R = 0.3, EYE = 1.65, WALK = 2.6, RUN = 5.2, REACH = 2.1;
   const keys = new Set();
   function groundAt(x, z, feet) {
@@ -433,8 +465,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     for (const f of floors) if (x >= f.x1 && x <= f.x2 && z >= f.z1 && z <= f.z2) { const y = f.h(x, z); if (y <= feet + 0.55 && y > g) g = y; }
     return g === -Infinity ? 0 : g;
   }
-  function collide(p, feet) {
-    for (const s of solids) {
+  function collide(p, feet, list = solids) {
+    for (const s of list) {
       if (s.y2 <= feet + 0.35 || s.y1 >= feet + 1.8) continue;
       const cx = Math.max(s.x1, Math.min(p.x, s.x2)), cz = Math.max(s.z1, Math.min(p.z, s.z2));
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
@@ -446,18 +478,30 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       }
     }
   }
+  // In a car (the tram, the ship) the body stands on the car's floor, meets only the car's own walls and
+  // goes where the car goes; it steps in and out through the open door like through any other.
   function moveBody(dt) {
     const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     if ((f || s) && proj.on) closeProjection('Шаг — проекция свёрнута.');
     const sp = keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN : WALK;
     const len = Math.hypot(f, s) || 1;
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
-    const n = {x: P.pos.x + (fx * f + rx * s) / len * sp * dt, z: P.pos.z + (fz * f + rz * s) / len * sp * dt};
-    collide(n, P.pos.y);
-    const g = groundAt(n.x, n.z, P.pos.y);
-    P.pos.x = n.x; P.pos.z = n.z;
-    if (g >= P.pos.y - 0.02) { P.pos.y = g; P.vy = 0; }
-    else { P.vy -= 9.81 * dt; P.pos.y = Math.max(g, P.pos.y + P.vy * dt); if (P.pos.y === g) P.vy = 0; }
+    const dx = (fx * f + rx * s) / len * sp * dt, dz = (fz * f + rz * s) / len * sp * dt;
+    if (P.car) {
+      const c = P.car, l = P.local, n = {x: l.x + dx, z: l.z + dz};
+      collide(n, l.y, c.solids);
+      l.set(n.x, c.floor, n.z); P.vy = 0;
+      P.pos.set(c.pos.x + l.x, c.pos.y + l.y, c.pos.z + l.z);
+      if (!c.inside(l.x, l.y, l.z)) P.car = null;
+    } else {
+      const n = {x: P.pos.x + dx, z: P.pos.z + dz};
+      collide(n, P.pos.y);
+      const g = groundAt(n.x, n.z, P.pos.y);
+      P.pos.x = n.x; P.pos.z = n.z;
+      if (g >= P.pos.y - 0.02) { P.pos.y = g; P.vy = 0; }
+      else { P.vy -= 9.81 * dt; P.pos.y = Math.max(g, P.pos.y + P.vy * dt); if (P.pos.y === g) P.vy = 0; }
+      for (const c of J.cars) if (!c.run && c.inside(P.pos.x - c.pos.x, P.pos.y - c.pos.y, P.pos.z - c.pos.z)) { P.car = c; P.local.copy(P.pos).sub(c.pos); }
+    }
     camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
     camera.rotation.set(P.pitch, P.yaw, 0);
   }
@@ -491,7 +535,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (proj.on) return;
     if (held) dropFigure(null);
     proj.on = true; proj.cx = 0.5; proj.cy = 0.5; proj.opened++; ui.cross(false);
-    proj.view = mayor() ? 'district' : 'shop';
+    proj.view = mayor() ? 'district' : worker() ? 'me' : 'shop';
     dirty.proj = true;
     say('Стратегический вид: проекция визора на сетчатку.');
   }
@@ -516,12 +560,15 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
   function where(p) {
     if (p.state === 'manager') return 'начальник цеха, в кабинете';
+    if (p.state === 'clinic') return 'в медпункте до дня ' + dayOf(p.healAt);
     if (p.state === 'coming') return 'в пути';
     if (p.off) return 'выходной';
     if (p.duty) return p.bench >= 0 ? 'у станка ' + (p.bench + 1) : 'ждёт станка';
     return 'дома';
   }
   const place = p => p.planOff ? 'rest' : p.planShift ? p.planShift : p.off ? 'rest' : p.shift;
+  const onBooks = p => p.state === 'staff' || p.state === 'coming' || p.state === 'clinic';   // the people of the shop, at the bench or not
+  const shipText = () => ({docked: 'грузится, вылет в 06:00', leaving: 'взлетает', away: 'в рейсе, следующий сядет в 16:00', arriving: 'садится'})[S.SHIP.state];
   function wrap(g, s, x, y, w, lh, size, color) {
     let line = '', yy = y;
     for (const word of String(s).split(' ')) {
@@ -552,6 +599,80 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     });
     return cols ? yy + bh : yy + c.options.length * (bh + 10);
   }
+  // ---------- the levers: always in the hands of the post, on the console by the table and in the visor ----------
+  const steps = L => Array.from({length: Math.round((L.max - L.min) / L.step) + 1}, (_, i) => Math.round((L.min + i * L.step) * 10) / 10);
+  const LEVER = {
+    pace: {name: 'Темп работы', cells: steps(LEVERS.pace), cur: () => shop.s.pace, show: v => Math.round(v * 100) + ' %', can: () => true,
+      note: () => 'быстрее: больше модулей и больше травм'},
+    over: {name: 'Переработка', cells: steps(LEVERS.over), cur: () => shop.s.over, show: v => v ? '+' + v + ' ч' : 'нет', can: v => v <= shop.s.overMax,
+      note: () => shop.s.overMax ? 'больше модулей и травм; падают настроение и руки' : 'запрещена правилом поселения'},
+    order: {name: 'Заказ сырья', cells: steps(LEVERS.order), cur: () => shop.s.order, show: v => String(v), can: () => true,
+      note: () => `комплектов в сутки · ${shop.s.order * KIT_FEE} кр · на складе ${shop.s.stock}`},
+    crews: {name: 'Бригады дока', cells: [1, 2, 3].slice(0, CREWS_MAX), cur: () => D.dock.crews, show: v => String(v), can: v => v === D.dock.crews + 1 && D.dock.crewAt == null,
+      note: () => D.dock.crewAt != null ? `ещё одна выйдет в день ${dayOf(D.dock.crewAt)}` : `ещё одна: ${CREW_FEE} кр, через двое суток`},
+    medics: {name: 'Медики', cells: [1, 2, 3].slice(0, MEDICS_MAX), cur: () => D.clinic.medics, show: v => String(v), can: () => true,
+      note: () => `сверх первого — ${MEDIC_FEE} кр в сутки; лечат быстрее`},
+  };
+  // the rows of the post `who` ('shop' or 'district') with their notches, then the standing goal; `live`: the notches answer
+  function drawLevers(g, x, y, w, zones, hover, k, live, who) {
+    const rows = who === 'district' ? ['crews', 'medics'] : ['pace', 'over', 'order'], rh = 58 * k;
+    rows.forEach((key, r) => {
+      const L = LEVER[key], cur = L.cur(), yy = y + r * rh, note = L.note(), nameW = L.name.length * 19 * k * 0.58;
+      text(g, L.name, x, yy + 20 * k, 19 * k, INK.text, {weight: 600});
+      text(g, note, x + w, yy + 20 * k, Math.min(14 * k, (w - nameW - 12) / (note.length * 0.52)), INK.dim, {align: 'right'});
+      const cw = w / L.cells.length;
+      L.cells.forEach((v, i) => {
+        const bx = x + i * cw, by = yy + 27 * k, bw = cw - 4, bh = 24 * k;
+        const on = Math.abs(v - cur) < 1e-6, can = live && L.can(v), hot = hover && hover.lever === key && Math.abs(hover.v - v) < 1e-6;
+        g.fillStyle = on ? INK.calm : hot ? 'rgba(242,179,61,0.45)' : can ? 'rgba(143,211,224,0.14)' : 'rgba(143,211,224,0.04)';
+        g.fillRect(bx, by, bw, bh);
+        if (hot) { g.strokeStyle = INK.attention; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh); }
+        text(g, L.show(v), bx + bw / 2, by + bh * 0.74, Math.min(15 * k, bw * 0.36), on ? '#0b1117' : can ? INK.text : INK.dim, {align: 'center', weight: 600});
+        if (can && !on) zones.push({x: bx, y: by, w: bw, h: bh, lever: key, v, label: `${L.name.toLowerCase()}: ${L.show(v)}`});
+      });
+    });
+    const yy = y + rows.length * rh + 4 * k, G = who === 'district' ? D.goal : shop.s.goal, up = who === 'district' ? 'губернатора' : 'мэра', bh = 34 * k;
+    const ready = live && (G.state === 'done' || G.state === 'failed') && G.asked == null;
+    const t = G.state === 'none' ? 'Цель ещё не спущена' : G.state === 'open' ? `Цель ${G.n || 1}: ${G.target} в сутки к дню ${G.byDay} · новую можно запросить после срока`
+      : G.asked != null ? `Запрос у ${up}: ответ придёт через пару часов` : `Цель ${G.state === 'done' ? 'выполнена' : 'не выполнена'} · запросить у ${up} новую цель и бюджет`;
+    const hot = hover && hover.ask;
+    g.fillStyle = ready ? (hot ? 'rgba(242,179,61,0.4)' : 'rgba(242,179,61,0.16)') : 'rgba(143,211,224,0.05)'; g.fillRect(x, yy, w, bh);
+    g.strokeStyle = ready ? INK.attention : INK.line; g.lineWidth = 2; g.strokeRect(x, yy, w, bh);
+    text(g, t, x + w / 2, yy + bh * 0.68, Math.min(18 * k, (w - 20) / (t.length * 0.54)), ready ? INK.attention : INK.dim, {align: 'center', weight: 600});
+    if (ready) zones.push({x, y: yy, w, h: bh, ask: true, label: `запросить у ${up} новую цель и бюджет`});
+    return yy + bh;
+  }
+  function pull(z) {
+    if (z.ask) { if (mayor()) district.requestGoal(); else if (boss()) shop.requestGoal(); }
+    else if (z.lever === 'crews') district.hireCrew();
+    else if (z.lever === 'medics') district.setMedics(z.v);
+    else if (!boss()) return;
+    else if (z.lever === 'pace') shop.setPace(z.v);
+    else if (z.lever === 'over') shop.setOver(z.v);
+    else if (z.lever === 'order') shop.setOrder(z.v);
+    dirty.lever = dirty.proj = dirty.card = true;
+  }
+  let leverZones = [], leverHover = null;
+  function paintLevers() {
+    leverZones = [];
+    leverPanel.paint((g, W, H) => {
+      g.fillStyle = 'rgba(8,18,24,0.88)'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = INK.line; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
+      text(g, mayor() ? 'РЫЧАГИ МЭРА · всегда под рукой' : worker() ? 'РЫЧАГИ НАЧАЛЬНИКА ЦЕХА · только смотреть' : 'РЫЧАГИ НАЧАЛЬНИКА ЦЕХА · всегда под рукой', 30, 50, 26, INK.dim, {weight: 600});
+      const end = drawLevers(g, 30, 70, W - 60, leverZones, leverHover, mayor() ? 2.5 : 1.75, !worker(), mayor() ? 'district' : 'shop');
+      const s = shop.s, cash = mayor() ? D.budget : s.fund;
+      text(g, mayor() ? `бюджет поселения ${cash} кр · у ворот цеха ${D.dock.stock} · в медпункте ${s.people.filter(p => p.state === 'clinic').length}`
+        : `фонд цеха ${cash} кр · травм сегодня ${s.today.injuries}, всего ${s.injuries} · станки стояли ${Math.round(s.today.idleH)} ч`, 30, end + 46, mayor() ? 28 : 24, cash < 0 ? INK.danger : INK.text);
+    });
+  }
+  // what the manager says when the mayor comes down and asks: each tells it his own way
+  function report(p) {
+    const c = district.cand.find(q => q.id === p.id), s = shop.s, d = s.days.at(-1), fat = district.avg('fatigue'), who = (p.name.split(' ')[1] || p.name) + ': ';
+    if (!d) return who + 'первый день, цифр ещё нет.';
+    if (c && c.style === 'push') return who + `вчера ${d.good}. Темп ${pct(s.pace)}, смены ${shop.regimeName()}. План важнее.`;
+    if (c && c.style === 'care') return who + `вчера ${d.good}. Усталость ${pct(fat)}, травм ${s.injuries}. Людей берегу, быстрее не будет.`;
+    return who + `вчера ${d.good}, брак ${d.scrap}, травм ${s.injuries}, на складе ${s.stock}. ${D.dock.stock ? 'У ворот лежит ' + D.dock.stock + ': нужен док.' : 'Док успевает.'}`;
+  }
   const stack = () => mayor() ? district : shop;   // the stack of the post you hold
   let cardZones = [], cardHover = null;
   function paintCard() {
@@ -568,7 +689,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         text(g, open.length > 1 ? `в стопке ещё ${open.length - 1}` : 'последняя в стопке', W - 30, H - 24, 20, INK.dim, {align: 'right'});
       }
       const f = (mayor() ? D : shop.s).inForce.at(-1);
-      text(g, f ? `В силе: ${f.title}, с дня ${f.day}` : mayor() ? `В силе: док вывозит ${D.dock.cap} в сутки` : 'В силе: ' + REGIME_NAME[shop.s.regime], 30, H - 24, 20, INK.calm);
+      text(g, f ? `В силе: ${f.title}, с дня ${f.day}` : mayor() ? `В силе: док вывозит ${D.dock.cap} в сутки` : 'В силе: ' + shop.regimeName(), 30, H - 24, 20, INK.calm);
     });
     const thick = Math.max(0.002, 0.012 * stack().openCards().length);
     stackMesh.scale.z = thick;
@@ -580,12 +701,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       g.fillStyle = '#0b1117'; g.fillRect(0, 0, W, H);
       text(g, 'СБОРОЧНЫЙ ЦЕХ', 40, 70, 46, INK.calm, {weight: 600});
       text(g, `ДЕНЬ ${shop.day()} · ${shop.clock()}`, 40, 150, 58, INK.text, {weight: 600});
-      text(g, REGIME_NAME[s.regime].toUpperCase(), 40, 230, 34, s.regime === '2x12' ? INK.attention : INK.dim, {weight: 600});
+      text(g, `${shop.regimeName().toUpperCase()} · ТЕМП ${Math.round(s.pace * 100)} %`, 40, 230, 34, s.over > 0 || s.pace > 1 ? INK.attention : INK.dim, {weight: 600});
       text(g, 'СЕГОДНЯ', 760, 70, 34, INK.dim, {weight: 600});
       text(g, `${s.today.made - s.today.scrap}`, 760, 190, 120, INK.text, {weight: 600});
       text(g, s.goal.state === 'none' ? '/ —' : `/ ${s.goal.target}`, 960, 190, 60, INK.dim, {weight: 600});
       const sr = s.today.scrap / Math.max(1, s.today.made);
-      text(g, `брак ${Math.round(sr * 100)} %${D.dock.stock ? ' · у ворот ' + D.dock.stock : ''}`, 760, 250, 32, sr > 0.1 ? INK.danger : D.dock.stock ? INK.attention : INK.dim);
+      text(g, `брак ${Math.round(sr * 100)} % · склад ${s.stock}${D.dock.stock ? ' · у ворот ' + D.dock.stock : ''}`, 760, 250, 32, sr > 0.1 ? INK.danger : D.dock.stock || s.stock < 6 ? INK.attention : INK.dim);
       text(g, 'ВЧЕРА', 1300, 70, 34, INK.dim, {weight: 600});
       text(g, d ? String(d.good) : '—', 1300, 190, 120, INK.text, {weight: 600});
       const on = shop.staff().filter(p => p.duty), wait = on.filter(p => p.bench < 0).length;
@@ -594,17 +715,17 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
   // the boards on the nodes of the settlement: the same numbers the mayor sees, on the wall of each node
   function paintNodes() {
-    const dd = D.days.at(-1), fat = district.avg('fatigue');
+    const dd = D.days.at(-1), fat = district.avg('fatigue'), sick = shop.s.people.filter(p => p.state === 'clinic').length;
     S.paintBoards({
-      dock: [`ДОК · ВЫВОЗИТ ${D.dock.cap} В СУТКИ`, `вчера вывезено ${dd ? dd.shipped : '—'} · у ворот цеха ${D.dock.stock}`,
-        `вторая бригада: ${D.dock.crew ? 'работает' : D.dock.crewAt != null ? 'выйдет в день ' + dayOf(D.dock.crewAt) : 'нет'}`, D.dock.stock >= 6 ? INK.attention : INK.dim],
+      dock: [`ДОК · ВЫВОЗИТ ${D.dock.cap} В СУТКИ`, `вчера вывезено ${dd ? dd.shipped : '—'} · у ворот цеха ${D.dock.stock} · бригад ${D.dock.crews}${D.dock.crewAt != null ? ', ещё одна с дня ' + dayOf(D.dock.crewAt) : ''}`,
+        `грузовой корабль: ${shipText()}`, D.dock.stock >= 6 ? INK.attention : INK.dim],
       pool: ['БИРЖА ТРУДА', `свободно ${district.free()} человек`, shop.s.quits ? `из сборочного цеха ушли: ${shop.s.quits}` : 'из сборочного цеха никто не уходил', shop.s.quits ? INK.attention : INK.dim],
-      clinic: ['МЕДПУНКТ', fat > 0.5 ? 'идут из сборочного цеха' : 'жалоб нет', `средняя усталость в цеху ${pct(fat)}`, fat > 0.5 ? INK.attention : INK.dim],
+      clinic: ['МЕДПУНКТ', sick ? `лежат с травмой: ${sick}` : fat > 0.5 ? 'идут из сборочного цеха' : 'жалоб нет', `медиков ${D.clinic.medics} · травм в цеху всего ${shop.s.injuries} · усталость ${pct(fat)}`, sick || fat > 0.5 ? INK.attention : INK.dim],
     });
   }
   function paintRing() {
     const count = {A: 0, B: 0, C: 0, rest: 0};
-    for (const p of shop.s.people) if (p.state === 'staff' || p.state === 'coming') count[place(p)]++;
+    for (const p of shop.s.people) if (onBooks(p)) count[place(p)]++;
     for (const k of Object.keys(SECTOR)) sectorLabels[k].paint((g, W, H) => {
       g.fillStyle = 'rgba(8,18,24,0.72)'; g.fillRect(0, 0, W, H);
       text(g, k === 'rest' ? 'Отдых' : `${k} · ${shiftWindow(k) || '—'}`, 14, H * 0.7, 44, hex(k), {weight: 600});
@@ -660,7 +781,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
   function layoutFigures() {
     const groups = {A: [], B: [], C: [], rest: []};
-    for (const p of shop.s.people) if (p.state === 'staff' || p.state === 'coming') groups[place(p)].push(p);
+    for (const p of shop.s.people) if (onBooks(p)) groups[place(p)].push(p);
     const seen = new Set();
     for (const [k, list] of Object.entries(groups)) {
       const a = SECTOR[k], n = list.length;
@@ -675,7 +796,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
           m.add(mark); m.userData.mark = mark;
           kit.add(m); figs.set(p.id, m);
         }
-        m.material.color.set(p.state === 'coming' ? 0x5d8794 : p.isNew ? 0xd9822b : 0x8fd3e0).lerp(new THREE.Color(0xff5a4a), p.fatigue * 0.8);
+        m.material.color.set(p.state === 'clinic' ? 0x8a3a34 : p.state === 'coming' ? 0x5d8794 : p.isNew ? 0xd9822b : 0x8fd3e0).lerp(new THREE.Color(0xff5a4a), p.fatigue * 0.8);
         m.userData.mark.visible = !!(p.planShift || p.planOff);
         m.visible = scale === 'shop';
         if (held && held.id === p.id && held.kind !== 'dfig') return;
@@ -688,7 +809,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     }
     for (const [id, m] of figs) if (!seen.has(id)) { kit.remove(m); figs.delete(id); }
   }
-  function paintShopView(g, W, H, zones) {
+  function paintShopView(g, W, H, zones, live) {
     const s = shop.s;
     // the goal and the week
     text(g, s.goal.from.toUpperCase() + ' · ЦЕЛЬ', 30, 112, 19, INK.dim, {weight: 600});
@@ -711,12 +832,10 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const today = s.today.made - s.today.scrap, hn = ch * today / max, ix = Math.min(7, days.length), tx = cx + 7 + ix * bw;
     g.fillStyle = 'rgba(242,179,61,0.6)'; g.fillRect(tx, cy - hn, bw - 14, hn);
     text(g, 'сейчас', tx + (bw - 14) / 2, cy + 22, 16, INK.attention, {align: 'center'});
-    text(g, 'В СИЛЕ', 30, 474, 19, INK.dim, {weight: 600});
-    let yy = 506;
-    text(g, '• ' + REGIME_NAME[s.regime], 30, yy, 21, INK.text); yy += 30;
-    for (const x of s.inForce.slice(-3)) { text(g, `• ${x.title}, с дня ${x.day}`, 30, yy, 19, INK.calm); yy += 28; }
-    text(g, 'ЖУРНАЛ', 30, 668, 19, INK.dim, {weight: 600});
-    yy = 698;
+    text(g, 'РЫЧАГИ · всегда под рукой', 30, 462, 19, INK.dim, {weight: 600});
+    drawLevers(g, 30, 468, 430, zones, proj.hover, 0.9, live, 'shop');
+    text(g, 'ЖУРНАЛ', 30, 686, 19, INK.dim, {weight: 600});
+    let yy = 714;
     for (const l of s.log.slice(-5).reverse()) { yy = wrap(g, `д${dayOf(l.t)} ${clockOf(l.t)} ${l.text}`, 30, yy, 440, 22, 17, INK.text) + 2; if (yy > 850) break; }
     // the stack of decisions
     text(g, 'СТОПКА РЕШЕНИЙ', 500, 112, 19, INK.dim, {weight: 600});
@@ -732,7 +851,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     // people
     text(g, 'ЛЮДИ · СМЕНЫ · с завтрашних 06:00', 1030, 112, 19, INK.dim, {weight: 600});
     text(g, 'усталость', 1300, 132, 15, INK.dim); text(g, 'недовольство', 1380, 132, 15, INK.dim);
-    const list = s.people.filter(p => p.state === 'staff' || p.state === 'coming');
+    const list = s.people.filter(onBooks);
     const rh = Math.min(40, 720 / Math.max(1, list.length));
     list.forEach((p, i) => {
       const y = 142 + i * rh;
@@ -753,7 +872,38 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       });
     });
   }
-  function paintDistrictView(g, W, H, zones) {
+  function paintWorkerView(g) {
+    const s = shop.s, p = works.me(), wp = works.wp, hm = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:00`;
+    if (!p) return;
+    const w = shop.window(p.shift), chief = s.people.find(q => q.id === D.chair);
+    text(g, 'МОЯ СМЕНА', 30, 112, 19, INK.dim, {weight: 600});
+    text(g, `Смена ${p.shift} · ${hm(w[0])}–${hm(w[1])}`, 30, 148, 29, INK.text, {weight: 600});
+    const st = p.state === 'clinic' ? `больничный до дня ${dayOf(p.healAt)}` : p.duty ? (works.H.clocked ? `на смене, станок ${p.bench + 1}` : `станок ${p.bench + 1} · отметьтесь у ворот цеха`) : 'не на смене';
+    text(g, st, 30, 180, 21, p.state === 'clinic' ? INK.danger : p.duty && !works.H.clocked ? INK.attention : INK.calm);
+    text(g, `Сдано модулей: ${p.pieces} · сдельно ${p.earned} кр`, 30, 226, 21, INK.text);
+    text(g, `ставка ${WAGE} кр в сутки · сдельно за свои модули`, 30, 252, 16, INK.dim);
+    text(g, 'усталость', 30, 292, 17, INK.dim); bar(g, 150, 278, 300, 16, p.fatigue, heat(p.fatigue));
+    text(g, 'недовольство', 30, 322, 17, INK.dim); bar(g, 150, 308, 300, 16, p.mood, heat(p.mood));
+    text(g, `один винт: ${works.turnS(false).toFixed(1).replace('.', ',')} с · уставшие руки медленнее`, 30, 354, 17, INK.dim);
+    text(g, 'ПОРЯДОК РАБОТЫ', 30, 402, 19, INK.dim, {weight: 600});
+    const done = [works.H.clocked, wp.hull, wp.parts.every(Boolean), wp.cover, wp.tight.every(Boolean), false];
+    ['Отметиться у ворот цеха: считыватель', 'Корпус со стойки справа — в оснастку', 'Из лотков: плата, блок питания, радиатор', 'Закрыть крышкой', 'Отвёртка: держать E на каждом винте', 'Сдать модуль: E на собранном']
+      .forEach((t, i) => text(g, `${done[i] ? '✓' : i + 1}  ${t}`, 30, 434 + i * 30, 18, done[i] ? INK.ok : INK.text));
+    text(g, 'Разобрать — тем же путём назад.', 30, 624, 17, INK.dim);
+    text(g, 'ЧТО РЕШИЛ НАЧАЛЬНИК ЦЕХА', 500, 112, 19, INK.dim, {weight: 600});
+    text(g, chief ? chief.name : '—', 500, 148, 27, INK.text, {weight: 600});
+    drawLevers(g, 500, 170, 500, [], null, 1, false, 'shop');
+    text(g, 'ОБЪЯВЛЕНИЯ В ЦЕХУ', 500, 420, 19, INK.dim, {weight: 600});
+    let yy = 450;
+    for (const l of s.log.slice(-8).reverse()) { yy = wrap(g, `д${dayOf(l.t)} ${clockOf(l.t)} ${l.text}`, 500, yy, 500, 22, 17, INK.text) + 2; if (yy > 840) break; }
+    text(g, 'ЦЕХ СЕГОДНЯ', 1030, 112, 19, INK.dim, {weight: 600});
+    text(g, String(s.today.made - s.today.scrap), 1030, 216, 96, INK.text, {weight: 600});
+    [`цель: ${s.goal.state === 'none' ? 'ещё не спущена' : s.goal.target + ' в сутки к дню ' + s.goal.byDay}`, `склад: ${s.stock} комплектов · заказ ${s.order} в сутки`,
+      `травм сегодня ${s.today.injuries}, всего ${s.injuries} · в медпункте ${s.people.filter(q => q.state === 'clinic').length}`,
+      `на смене ${shop.staff().filter(q => q.duty).length} · станков ${BENCHES}`, `грузовой корабль: ${shipText()}`]
+      .forEach((t, i) => text(g, t, 1030, 268 + i * 32, 21, INK.text));
+  }
+  function paintDistrictView(g, W, H, zones, live) {
     const me = mayor(), S = shop.s;
     text(g, D.goal.from.toUpperCase() + ' · ЦЕЛЬ', 30, 112, 19, INK.dim, {weight: 600});
     text(g, `${D.goal.target} ${D.goal.what}`, 30, 148, 27, INK.text, {weight: 600});
@@ -778,12 +928,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       text(g, 'д' + d.day, bx + half, cy + 22, 16, INK.dim, {align: 'center'});
     });
     text(g, 'бледное — дал цех · яркое — вывез док', cx, cy + 46, 16, INK.dim);
-    text(g, 'В СИЛЕ', 30, 494, 19, INK.dim, {weight: 600});
-    let yy = 524;
-    text(g, `• док вывозит ${D.dock.cap} в сутки${D.dock.crewAt != null ? ', вторая бригада выйдет в день ' + dayOf(D.dock.crewAt) : ''}`, 30, yy, 19, INK.text); yy += 28;
-    for (const x of D.inForce.slice(-3)) { text(g, `• ${x.title}, с дня ${x.day}`, 30, yy, 19, INK.calm); yy += 28; }
-    text(g, 'ЖУРНАЛ ПОСЕЛЕНИЯ', 30, 668, 19, INK.dim, {weight: 600});
-    yy = 698;
+    text(g, 'РЫЧАГИ МЭРА · всегда под рукой', 30, 488, 19, INK.dim, {weight: 600});
+    drawLevers(g, 30, 494, 430, zones, proj.hover, 0.9, live, 'district');
+    text(g, `док вывозит ${D.dock.cap} в сутки · грузовой корабль: ${shipText()}`, 30, 662, 17, INK.calm);
+    text(g, 'ЖУРНАЛ ПОСЕЛЕНИЯ', 30, 690, 19, INK.dim, {weight: 600});
+    let yy = 718;
     for (const l of D.log.slice(-5).reverse()) { yy = wrap(g, `д${dayOf(l.t)} ${clockOf(l.t)} ${l.text}`, 30, yy, 440, 22, 17, INK.text) + 2; if (yy > 850) break; }
     // the mayor's stack
     text(g, 'СТОПКА РЕШЕНИЙ МЭРА', 500, 112, 19, INK.dim, {weight: 600});
@@ -811,13 +960,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       return end;
     };
     let ny = node(132, 'Сборочный цех', `начальник: ${D.chair ? S.people.find(p => p.id === D.chair).name : me ? 'кресло пусто' : 'вы'} · вчера ${sd ? sd.good : '—'}`,
-      `людей ${staff.length}${coming ? ', в пути ' + coming : ''}${S.quits ? ', уволились ' + S.quits : ''} · ${REGIME_NAME[S.regime]}`, INK.dim, 26);
+      `людей ${staff.length}${coming ? ', в пути ' + coming : ''}${S.quits ? ', уволились ' + S.quits : ''} · ${shop.regimeName()} · темп ${pct(S.pace)}`, INK.dim, 26);
     text(g, 'усталость', 1030, ny - 12, 15, INK.dim); bar(g, 1110, ny - 23, 150, 12, fat, heat(fat));
     text(g, 'недовольство', 1290, ny - 12, 15, INK.dim); bar(g, 1396, ny - 23, 150, 12, mood, heat(mood));
-    ny = node(ny, 'Док', `вывозит ${D.dock.cap} в сутки · вчера ${dd ? dd.shipped : '—'} · вторая бригада: ${D.dock.crew ? 'работает' : D.dock.crewAt != null ? 'выйдет в день ' + dayOf(D.dock.crewAt) : 'нет'}`,
+    ny = node(ny, 'Док', `вывозит ${D.dock.cap} в сутки · вчера ${dd ? dd.shipped : '—'} · бригад ${D.dock.crews}${D.dock.crewAt != null ? ', ещё одна с дня ' + dayOf(D.dock.crewAt) : ''}`,
       D.dock.stock ? `у ворот цеха лежит ${D.dock.stock}` : 'у ворот цеха пусто', D.dock.stock >= 6 ? INK.attention : INK.dim);
     ny = node(ny, 'Биржа труда', `свободно ${district.free()} человек`, '');
-    node(ny, 'Медпункт', fat > 0.5 ? 'идут из сборочного цеха' : 'жалоб нет', '');
+    node(ny, 'Медпункт', `медиков ${D.clinic.medics} · лежат с травмой ${S.people.filter(p => p.state === 'clinic').length} · травм всего ${S.injuries}`, '');
     text(g, 'КРЕСЛО ЦЕХА · кто может его занять', 1030, 516, 19, INK.dim, {weight: 600});
     district.cand.forEach((c, i) => {
       const p = S.people.find(q => q.id === c.id), seat = district.seat(c.id), y = 536 + i * 76;
@@ -837,21 +986,22 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     sv.paint((g, W, H) => {
       g.fillStyle = 'rgba(6,14,20,0.74)'; g.fillRect(0, 0, W, H);
       g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12);
-      const view = proj.view, mine = view === (mayor() ? 'district' : 'shop');
+      const view = proj.view, mine = view === (mayor() ? 'district' : worker() ? 'me' : 'shop');
       text(g, 'СТРАТЕГИЧЕСКИЙ ВИД', 30, 52, 32, INK.calm, {weight: 700});
-      [['shop', 'ЦЕХ'], ['district', 'ПОСЕЛЕНИЕ']].forEach(([k, t], i) => {
-        const bx = 430 + i * 122, by = 24, bw = i ? 160 : 112, bh = 38, cur = view === k, hot = proj.hover && proj.hover.tab === k;
+      const tabs = worker() ? [['me', 'МОЯ СМЕНА', 430, 170], ['shop', 'ЦЕХ', 608, 100], ['district', 'ПОСЕЛЕНИЕ', 716, 160]] : [['shop', 'ЦЕХ', 430, 112], ['district', 'ПОСЕЛЕНИЕ', 552, 160]];
+      for (const [k, t, bx, bw] of tabs) {
+        const by = 24, bh = 38, cur = view === k, hot = proj.hover && proj.hover.tab === k;
         g.fillStyle = cur ? 'rgba(79,214,255,0.28)' : hot ? 'rgba(242,179,61,0.3)' : 'rgba(143,211,224,0.08)'; g.fillRect(bx, by, bw, bh);
         g.strokeStyle = hot ? INK.attention : INK.line; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
         text(g, t, bx + bw / 2, by + 27, 21, cur ? INK.text : INK.calm, {align: 'center', weight: 600});
         proj.zones.push({x: bx, y: by, w: bw, h: bh, tab: k, label: 'вид: ' + t.toLowerCase()});
-      });
-      text(g, mine ? 'ваша должность' : 'чужая: только смотреть', 728, 52, 20, mine ? INK.dim : INK.attention);
+      }
+      text(g, mine ? 'ваша должность' : 'чужая: только смотреть', worker() ? 892 : 728, 52, 20, mine ? INK.dim : INK.attention);
       const cash = view === 'district' ? D.budget : shop.s.fund;
       text(g, `День ${shop.day()} · ${shop.clock()} · ×${speed} · ${view === 'district' ? 'бюджет поселения' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
       g.fillStyle = INK.line; g.fillRect(24, 72, W - 48, 2);
       const zones = mine ? proj.zones : [];
-      if (view === 'district') paintDistrictView(g, W, H, zones); else paintShopView(g, W, H, zones);
+      if (view === 'district') paintDistrictView(g, W, H, zones, mine); else if (view === 'me') paintWorkerView(g); else paintShopView(g, W, H, zones, mine);
       if (tNow < noteUntil) text(g, noteText, W / 2, H - 20, 22, INK.attention, {align: 'center', weight: 600});
       else text(g, 'Глаза — мышь · E или клик — выбрать · V — свернуть · шаг или человек рядом сворачивают проекцию · тело остаётся в мире, время идёт', W / 2, H - 20, 18, INK.dim, {align: 'center'});
       // the point of the eyes
@@ -865,9 +1015,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const s = shop.s, d = s.days.at(-1);
     lens.paint((g, W, H) => {
       g.fillStyle = 'rgba(8,18,24,0.55)'; g.fillRect(0, 0, W, H);
-      text(g, `ВИЗОР · ${mayor() ? 'мэр · ' : ''}день ${shop.day()} · ${shop.clock()} · ×${speed}`, 18, H * 0.7, 36, INK.calm, {weight: 600});
+      text(g, `ВИЗОР · ${mayor() ? 'мэр · ' : worker() ? 'рабочий · ' : ''}день ${shop.day()} · ${shop.clock()} · ×${speed}`, 18, H * 0.7, 36, INK.calm, {weight: 600});
+      const me = works.me();
       const dd = D.days.at(-1);
-      const right = mayor() ? `флоту ${D.goal.target} к дню ${D.goal.byDay} · вчера вывезено ${dd ? dd.shipped : '—'} · у ворот ${D.dock.stock}`
+      const right = me ? (me.state === 'clinic' ? `больничный до дня ${dayOf(me.healAt)}` : me.duty ? `станок ${me.bench + 1}` : `смена ${me.shift} ${shiftWindow(me.shift)}`) + ` · сдано ${me.pieces} · ${me.earned} кр · усталость ${pct(me.fatigue)}`
+        : mayor() ? `флоту ${D.goal.target} к дню ${D.goal.byDay} · вчера вывезено ${dd ? dd.shipped : '—'} · у ворот ${D.dock.stock}`
         : s.goal.state === 'none' ? `вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`
         : `цель ${s.goal.target} к дню ${s.goal.byDay} · вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`;
       text(g, right, W - 18, H * 0.7, 34, INK.text, {align: 'right'});
@@ -907,7 +1059,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const heldSector = () => held.kind === 'dfig' ? sectorAt(held.m.position.x, held.m.position.z, DSECTOR, DSPAN) : sectorAt(held.m.position.x, held.m.position.z);
   function gaze() {
     gazeHit = null;
-    let hover = null;
+    let hover = null, lhover = null;
     if (proj.on) {
       const x = proj.cx * PW, y = proj.cy * PH;
       const h = proj.zones.find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) || null;
@@ -928,44 +1080,66 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       return;
     }
     ray.setFromCamera(center, camera);
-    const targets = [cardPanel.mesh, knob, ...(scale === 'shop' ? figs : dfigs).values(), ...crates.filter(m => m.visible), ...[...people.values()].map(f => f.g), ...S.pick.filter(m => m.visible), ...(mayorFig.g.visible ? [mayorFig.g] : []), ...blockers];
+    const targets = [cardPanel.mesh, leverPanel.mesh, knob, reader, ...(scale === 'shop' ? figs : dfigs).values(), ...crates.filter(m => m.visible), ...[...people.values()].map(f => f.g),
+      ...S.pick.filter(m => m.visible), ...works.pick.filter(m => m.visible), ...J.pick, ...(mayorFig.g.visible ? [mayorFig.g] : []), ...blockers];
     const hit = ray.intersectObjects(targets, true)[0];
-    const near = hit && hit.distance <= REACH;
+    const near = hit && hit.distance <= REACH, u = hit && hit.object.userData || {};
     if (hit && hit.object === cardPanel.mesh && hit.uv) {
       const x = hit.uv.x * cardPanel.W, y = (1 - hit.uv.y) * cardPanel.H;
       const z = cardZones.find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
-      if (z && near) { hover = z; gazeHit = {kind: 'option', z}; paintLabel(`E — выбрать: ${z.label}`); }
-      else paintLabel(near ? 'Стопка решений' : 'Стопка решений — подойдите ближе');
+      if (z && near && !worker()) { hover = z; gazeHit = {kind: 'option', z}; paintLabel(`E — выбрать: ${z.label}`); }
+      else paintLabel(worker() ? 'Стопка решений начальника цеха' : near ? 'Стопка решений' : 'Стопка решений — подойдите ближе');
+    } else if (hit && hit.object === leverPanel.mesh && hit.uv) {
+      const x = hit.uv.x * leverPanel.W, y = (1 - hit.uv.y) * leverPanel.H;
+      const z = leverZones.find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
+      if (z && near) { lhover = z; gazeHit = {kind: 'lever', z}; paintLabel(`E — ${z.label}`); }
+      else paintLabel(worker() ? 'Рычаги начальника цеха' : !near ? 'Рычаги — подойдите ближе' : mayor() ? 'Рычаги: бригады дока, медики, новая цель' : 'Рычаги: темп, переработка, заказ сырья, новая цель');
     } else if (hit && hit.object === knob) {
       gazeHit = near ? {kind: 'knob'} : null;
       paintLabel(`Рычаг масштаба стола${near ? ': E — ' + (scale === 'shop' ? 'поселение' : 'цех, 1:25') : ' — подойдите ближе'}`);
-    } else if (hit && hit.object.userData && hit.object.userData.kind === 'pile') {
+    } else if (u.kind === 'pile') {
       paintLabel(`У ворот лежит ${D.dock.stock}: док вывозит ${D.dock.cap} в сутки`);
-    } else if (hit && hit.object.userData && hit.object.userData.kind === 'lift') {
-      gazeHit = near ? {kind: 'lift', id: hit.object.userData.id} : null;
-      paintLabel(S.liftLabel(hit.object.userData.id, near));
-    } else if (hit && hit.object.userData && hit.object.userData.kind === 'mayor') {
-      paintLabel('Мэр поселения · цель цеху прислал он, ему её прислал губернатор');
-    } else if (hit && hit.object.userData && hit.object.userData.kind === 'docker') {
-      paintLabel(`Докер · ${hit.object.userData.crew ? 'вторая' : 'первая'} бригада дока`);
-    } else if (hit && hit.object.userData && hit.object.userData.kind === 'tram') {
+    } else if (u.kind === 'lift') {
+      gazeHit = near ? {kind: 'lift', id: u.id} : null;
+      paintLabel(S.liftLabel(u.id, near));
+    } else if (u.kind === 'mayor') {
+      paintLabel('Мэр поселения · цель цеху прислал он, ему её прислал губернатор из столицы');
+    } else if (u.kind === 'docker') {
+      paintLabel(`Докер · ${u.crew ? 'вторая' : 'первая'} бригада дока · грузовой корабль: ${shipText()}`);
+    } else if (u.kind === 'tram') {
       paintLabel('Вахтовый трамвай: возит смены между заводом и жилыми блоками');
-    } else if (hit && hit.object.userData && hit.object.userData.kind === 'cart') {
-      paintLabel('Погрузчик: возит модули от ворот цеха в док');
-    } else if (hit && hit.object.userData && hit.object.userData.kind === 'dockpile') {
-      paintLabel(`У трапа с утра ${S.dock.arrived}: док грузит транспорт флота`);
-    } else if (hit && hit.object.userData && hit.object.userData.id) {
-      const u = hit.object.userData, p = shop.s.people.find(q => q.id === u.id);
+    } else if (u.kind === 'dockpile') {
+      paintLabel(`У трапа ${S.dock.arrived}: бригады грузят грузовой корабль, вылет в 06:00`);
+    } else if (u.kind === 'clock') {
+      gazeHit = near && worker() ? {kind: 'clock'} : null;
+      paintLabel(!worker() ? 'Проходная: считыватель пропусков рабочих' : !near ? 'Считыватель — подойдите ближе' : works.H.clocked ? 'Проходная: E — закрыть смену' : 'Проходная: E — отметиться, открыть смену');
+    } else if (['wp', 'store', 'rack', 'fork', 'truck'].includes(u.kind)) {
+      gazeHit = near && u.kind === 'wp' ? {kind: 'wp', u} : null;
+      paintLabel(works.label(u, near));
+    } else if (['jpanel', 'habscreen', 'info'].includes(u.kind)) {
+      gazeHit = near && u.kind !== 'info' ? {kind: 'journey', u} : null;
+      paintLabel(J.label(u, near, P));
+    } else if (u.id) {
+      const p = shop.s.people.find(q => q.id === u.id);
       if (u.kind === 'fig') {
-        const can = near && !mayor();
+        const can = near && boss();
         gazeHit = can ? {kind: 'fig', id: p.id, m: hit.object} : null;
-        paintLabel(`${p.name} · смена ${p.shift}${p.planShift ? ' → ' + p.planShift : ''} · ${where(p)}${mayor() ? ' · смены ставит начальник цеха' : near ? ' · E — взять фигурку' : ''}`);
+        paintLabel(`${p.name} · смена ${p.shift}${p.planShift ? ' → ' + p.planShift : ''} · ${where(p)}${!boss() ? ' · смены ставит начальник цеха' : near ? ' · E — взять фигурку' : ''}`);
       } else if (u.kind === 'dfig') {
         const seat = district.seat(p.id), can = near && mayor() && seat === 'bench';
         gazeHit = can ? {kind: 'dfig', id: p.id, m: hit.object} : null;
         paintLabel(`${p.name} · ${seatName[seat]}${!mayor() ? ' · назначает мэр' : can ? ' · E — взять фигурку' : ''}`);
-      } else paintLabel(`${p.name} · ${where(p)} · усталость ${pct(p.fatigue)} · недовольство ${pct(p.mood)} · ${starText(p)}`);
+      } else {
+        // on the floor, next to the person: what the post can do only with its body here
+        let act = '';
+        const atWork = near && p.state === 'staff' && p.duty;
+        if (atWork && boss() && !p.known && p.bench >= 0) { gazeHit = {kind: 'watch', id: p.id}; act = ' · E — постоять рядом, посмотреть на руки'; }
+        else if (atWork && boss() && p.fatigue > 0.5) { gazeHit = {kind: 'home', id: p.id}; act = ' · E — отпустить домой до завтра'; }
+        else if (near && mayor() && p.state === 'manager') { gazeHit = {kind: 'report', id: p.id}; act = ' · E — спросить, как дела в цеху'; }
+        paintLabel(`${p.name} · ${where(p)} · усталость ${pct(p.fatigue)} · недовольство ${pct(p.mood)} · ${starText(p)}${act}`);
+      }
     } else paintLabel('');
+    if ((lhover && lhover.label) !== (leverHover && leverHover.label)) { leverHover = lhover; dirty.lever = true; }
     if ((hover && hover.label) !== (cardHover && cardHover.label)) { cardHover = hover; dirty.card = true; }
   }
   function dropFigure(sec) {
@@ -991,6 +1165,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       else if (z.appoint) { district.appoint(z.appoint); layoutDistrict(); dirty.proj = dirty.card = true; }
       else if (z.card) decide(z.card, z.key, z.label);
       else if (z.person) { shop.plan(z.person, z.shift); say(z.label + '.'); layoutFigures(); paintRing(); dirty.proj = true; }
+      else if (z.lever || z.ask) pull(z);
       return;
     }
     if (held) { dropFigure(heldSector()); return; }
@@ -999,24 +1174,36 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     else if (gazeHit.kind === 'knob') setScale(scale === 'shop' ? 'district' : 'shop');
     else if (gazeHit.kind === 'lift') { const t = S.useLift(gazeHit.id); if (t) say(t); }
     else if (gazeHit.kind === 'fig' || gazeHit.kind === 'dfig') held = {id: gazeHit.id, m: gazeHit.m, kind: gazeHit.kind};
+    else if (gazeHit.kind === 'lever') pull(gazeHit.z);
+    else if (gazeHit.kind === 'wp') { const t = works.use(gazeHit.u); if (t) say(t); }
+    else if (gazeHit.kind === 'clock') { const t = works.clock(); if (t) say(t); }
+    else if (gazeHit.kind === 'journey') { const t = J.use(gazeHit.u, P); if (t) say(t); }
+    else if (gazeHit.kind === 'watch') shop.watch(gazeHit.id);
+    else if (gazeHit.kind === 'home') shop.sendHome(gazeHit.id);
+    else if (gazeHit.kind === 'report') say(report(shop.s.people.find(q => q.id === gazeHit.id)), 10);
   }
 
   // ---------- the floor follows the model ----------
-  const dirty = {card: true, proj: true};
+  const dirty = {card: true, proj: true, lever: true};
   function handle(e) {
+    works.onEvent(e);
     if (e.type === 'made') {
       const B = BENCH[e.bench]; if (!B) return;
       const m = B.tray[B.count % 10];
       m.material = e.scrap ? M.scrap : M.module; m.visible = true; B.count++;
-    } else if (e.type === 'card') { const c = shop.s.cards.find(x => x.id === e.id); if (c && c.id !== 'goal' && !mayor()) say(`Новая карточка в стопке: ${c.title}.`, 8); dirty.card = dirty.proj = true; }
-    else if (e.type === 'log') { if (!mayor()) say(e.text, 7); }
-    else if (e.type === 'decided' || e.type === 'plan') dirty.card = dirty.proj = true;
+      return;
+    }
+    if (e.type === 'card') { const c = shop.s.cards.find(x => x.id === e.id); if (c && c.id !== 'goal' && boss()) say(`Новая карточка в стопке: ${c.title}.`, 8); }
+    else if (e.type === 'log') { if (!mayor()) say(e.text, 7); }   // the manager and the worker hear the shop; the mayor reads his own journal
+    dirty.card = dirty.proj = dirty.lever = true;
   }
   // what reaches the mayor: the cards and the journal of the district, not the talk of the shop
   function handleDistrict(e) {
-    if (e.type === 'card') { const c = D.cards.find(x => x.id === e.id); if (c && c.kind !== 'gov' && c.kind !== 'chair') say(`Новая карточка в стопке: ${c.title}.`, 8); }
-    else if (e.type === 'log') say(e.text, 7);
-    dirty.card = dirty.proj = true;
+    if (mayor()) {
+      if (e.type === 'card') { const c = D.cards.find(x => x.id === e.id); if (c && c.kind !== 'gov' && c.kind !== 'chair') say(`Новая карточка в стопке: ${c.title}.`, 8); }
+      else if (e.type === 'log') say(e.text, 7);
+    }
+    dirty.card = dirty.proj = dirty.lever = true;
     layoutDistrict();
   }
   let firstFloor = true;
@@ -1024,6 +1211,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const pace = Math.min(speed, 4);
     let waitN = 0;
     for (const p of shop.s.people) {
+      if (p.id === D.me) continue;   // you are not a figure: your body is the camera
       let f = people.get(p.id);
       const want = p.state === 'manager' ? 'office' : p.state === 'staff' && p.duty ? (p.bench >= 0 ? 'bench' : 'wait') : 'none';
       if (!f && want === 'none') continue;
@@ -1112,25 +1300,29 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
 
   // ---------- the loop ----------
-  let last = null, tCard = -1e9, tBoard = -1e9, tProj = -1e9, tRing = -1e9;
+  let last = null, tCard = -1e9, tBoard = -1e9, tProj = -1e9, tRing = -1e9, tLever = -1e9;
   function frame(now) {
     tNow = now;
     const dt = last === null ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   // a clock that steps back moves nothing
     district.advance(dt * speed / HOUR_S);
     for (const e of shop.drain()) handle(e);
     for (const e of district.drain()) handleDistrict(e);
-    S.tick({dt, now, t: shop.s.t, hour: shop.s.t % 24, pace: Math.min(speed, 4), P, crew: D.dock.crew,
-      bounds: Object.values(REGIMES[shop.s.regime]).map(w => w[0] % 24),
-      rate: Math.min(D.dock.cap, Math.max(1, (shop.s.days.at(-1) ? shop.s.days.at(-1).good : 24) + D.dock.stock))});
+    const pace = Math.min(speed, 4), snap = speed >= 5;
+    S.tick({dt, now, t: shop.s.t, hour: shop.s.t % 24, pace, snap, P, crew: D.dock.crew, bounds: Object.values(shop.windows()).map(w => w[0] % 24)});
+    works.tick({dt, pace, snap});
+    for (const t of works.notes.splice(0)) say(t, 8);
+    J.tick({dt, pace, now});
     moveBody(dt);
     updatePeople(dt);
     for (const p of [...Object.values(sectorLabels), ...Object.values(dLabels), ...Object.values(dNodeLabels)]) p.mesh.quaternion.copy(camera.quaternion);
-    if (scale === 'district') {   // the loaders and you, where they are in the settlement
-      dCarts.forEach((m, i) => { const c = S.dock.carts[i].g.position, [x, z] = onPlan(c.x, c.z); m.position.set(x, 0.01, z); m.visible = S.dock.carts[i].dir !== 0; });
+    if (scale === 'district') {   // the trucks, the loader and you, where they are in the settlement
+      dCarts.forEach((m, i) => { const c = works.vehicles[i].g, [x, z] = onPlan(c.position.x, c.position.z); m.position.set(x, 0.01, z); m.visible = c.visible; });
       const [x, z] = onPlan(P.pos.x, P.pos.z); dYou.position.set(x, 0.012 + P.pos.y * PLAN.ky, z);
     }
     gaze();
+    works.hold(gazeHit && gazeHit.kind === 'wp' ? gazeHit.u : null, keys.has('KeyE') && !proj.on, dt);
     if (dirty.card || now - tCard > 1000) { paintCard(); dirty.card = false; tCard = now; }
+    if (dirty.lever || now - tLever > 1000) { paintLevers(); dirty.lever = false; tLever = now; }
     if (now - tBoard > 500) { paintBoard(); paintVisor(); paintNodes(); tBoard = now; }
     if (now - tRing > 700) { layoutFigures(); paintRing(); layoutDistrict(); if (scale === 'district') paintDistrictTable(); tRing = now; }
     proj.k += ((proj.on ? 1 : 0) - proj.k) * (dt ? Math.min(1, dt * 10) : 1);
@@ -1146,28 +1338,41 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   function seat() {
     kit.position.copy(mayor() ? KO : new THREE.Vector3());
     mayorFig.g.visible = !mayor(); idle[0].visible = mayor(); idle[1].visible = !mayor();
+    if (worker()) { P.pos.set(S.TRAM.x + 2.6, 0, 22); P.yaw = -0.41; P.pitch = 0; return; }   // off the shift tram, at the platform of the works
     if (!mayor()) return;
     P.pos.set(START.x, OF.y, START.z).add(KO);
     S.setLift(S.L.top);
     setScale('district');
   }
-  function setPost(post) {
-    if (!district.setPost(post)) return false;
+  function setPost(post, o) {
+    if (!district.setPost(post, o)) return false;
     seat(); moveBody(0);
-    dirty.card = dirty.proj = true;
+    dirty.card = dirty.proj = dirty.lever = true;
+    return true;
+  }
+  // Bench only (?place=NAME), for checks and pictures: where the body starts. Not a way to travel.
+  const PLACES = {floor: [0, 0, 9, 0], store: [5.2, 0, -3.6, 0.75], plaza: [0, 0, 27, 0], gate: [-3, 0, 16, -0.3], dock: [30, 0, 118, -1.2]};
+  function goPlace(name) {
+    const a = PLACES[name], p = a ? {x: a[0], y: a[1], z: a[2], yaw: a[3]} : J.place(name);
+    if (!p) return false;
+    P.pos.set(p.x, p.y, p.z); P.yaw = p.yaw; P.pitch = 0; P.vy = 0; P.car = null;
+    for (const c of J.cars) { c.sync(); if (c.inside(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z)) { P.car = c; P.local.copy(P.pos).sub(c.pos); } }
+    moveBody(0);
     return true;
   }
 
   resize();
   moveBody(0);
   ui.cross(true);
-  layoutFigures(); paintRing(); layoutDistrict(); paintCard(); paintBoard(); paintVisor(); paintNodes();
+  layoutFigures(); paintRing(); layoutDistrict(); paintCard(); paintLevers(); paintBoard(); paintVisor(); paintNodes();
   seat(); moveBody(0);
-  const api = {shop, district, S, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, BENCH, TB, LEC, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+  if (Q.get('place')) goPlace(Q.get('place'));
+  const api = {shop, district, S, works, J, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+    leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
     key, look, use, openProjection, closeProjection, say, setPost, setScale, frame,
     get scale() { return scale; },
     get speed() { return speed; }, set speed(x) { speed = x; },
-    get held() { return held; }, get gazeHit() { return gazeHit; }, get label() { return labelText; },
+    get held() { return held; }, get gazeHit() { return gazeHit; }, get label() { return labelText; }, get note() { return noteText; },
     sectorAt, place, zones: () => proj.zones,
     stats: () => ({solids: solids.length, blockers: blockers.length, figs: figs.size, people: people.size})};
   return {api, frame, resize};

@@ -6,8 +6,8 @@
 // Usage (from apps/greybox, after npm ci): node manager-check.mjs
 // Each check names what it proves; the exit code is not 0 if one fails.
 import * as REAL from 'three';
-import { createShop, dayOf } from './manager-model.mjs';
-import { createDistrict, DOCK_CAP } from './district-model.mjs';
+import { createShop, dayOf, KIT_FEE, STORE_CAP, PIECE } from './manager-model.mjs';
+import { createDistrict, DOCK_CAP, grantOf } from './district-model.mjs';
 
 let failed = 0;
 const check = (ok, what, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
@@ -28,7 +28,8 @@ check(base.openCards().some(c => c.id === 'goal'), 'base: the goal card is still
 check(base.s.goal.state === 'failed', 'base: the goal of 36 is not met by itself');
 
 // 2. Overtime is fast, then fatigue eats it: output and scrap move the wrong way day after day.
-const ot = run(m => m.decide('goal', 'overtime'), 7);
+// (kits for 42 a day are ordered in these weeks, so the store is not what limits them; the store has its own checks below)
+const ot = run(m => { m.setOrder(42); m.decide('goal', 'overtime'); }, 7);
 const o = good(ot);
 check(o[0] >= 32, 'overtime: day 1 reaches about 36 at once', o.join(' '));
 check(o[6] < o[1] - 5, 'overtime: by day 7 fatigue pulls output down', `${o[1]} → ${o[6]}`);
@@ -38,9 +39,9 @@ check(ot.openCards().some(c => c.kind === 'tired') || ot.s.cards.some(c => c.kin
 
 // 3. Hiring is slow and costly, but it lasts; the newcomers come from the labour pool.
 const total0 = createShop(7).total();
-const hi = run(m => m.decide('goal', 'hire'), 7);
+const hi = run(m => { m.setOrder(42); m.decide('goal', 'hire'); }, 7);
 const h = good(hi);
-const newcomers = hi.staff().filter(p => p.isNew);
+const newcomers = hi.s.people.filter(p => p.isNew && (p.state === 'staff' || p.state === 'clinic'));
 check(h[0] <= 29, 'hire: day 1 has no new hands yet', String(h[0]));
 check(newcomers.length === 6, 'hire: six newcomers are in the shop by day 7', String(newcomers.length));
 check(h[6] > b[6] + 3, 'hire: by day 7 the shop makes more than without a decision', `${b[6]} → ${h[6]}`);
@@ -60,30 +61,97 @@ pl.plan(ira.id, 'rest');
 pl.advance(24);
 check(ira.off === true && ira.fatigue < 0.05, 'plan: a day off rests the person');
 
-// 5. The choice has a good answer: hire and work long hours until the newcomers come, put a strong veteran
-//    in the third shift as a mentor, go back to three shifts of 8 when the new people are in place.
-const smart = createShop(7);
-smart.decide('goal', 'both');
-let mentored = false;
-for (let h = 0; h < 24 * 7; h++) {
-  smart.advance(1);
-  const c = smart.openCards();
-  for (const x of c) if (x.kind === 'back') smart.decide(x.id, 'yes');
-  for (const x of c) if (x.kind === 'tired') smart.decide(x.id, 'rest');
-  for (const x of c) if (x.kind === 'pay') smart.decide(x.id, 'pay');
-  if (!mentored && smart.staff().some(p => p.isNew)) {
-    const vets = smart.staff().filter(p => !p.isNew).sort((a, b) => b.skill - a.skill);
-    smart.plan(vets[0].id, 'C'); smart.plan(vets[1].id, 'C'); mentored = true;
+// 5. The choice has a good answer: order kits for the goal, hire and work long hours until the newcomers come,
+//    put a strong veteran in the third shift as a mentor, go back to three shifts of 8 when the new people are
+//    in place, and then ask rested hands for a pace of 110 %.
+function goodPlan(m, advance = h => m.advance(h), hours = 24 * 7) {
+  m.setOrder(42);
+  m.decide('goal', 'both');
+  let mentored = false;
+  for (let h = 0; h < hours; h++) {
+    advance(1);
+    for (const x of m.openCards()) {
+      if (x.kind === 'back') { m.decide(x.id, 'yes'); m.setPace(1.1); }
+      else if (x.kind === 'tired') m.decide(x.id, 'rest');
+      else if (x.kind === 'pay') m.decide(x.id, 'pay');
+      else if (x.kind === 'stock') m.decide(x.id, 'more');
+    }
+    if (!mentored && m.staff().some(p => p.isNew)) {
+      const vets = m.staff().filter(p => !p.isNew).sort((a, b) => b.skill - a.skill);
+      m.plan(vets[0].id, 'C'); m.plan(vets[1].id, 'C'); mentored = true;
+    }
   }
 }
+const smart = createShop(7);
+goodPlan(smart);
 const sm = good(smart);
-check(smart.s.goal.state === 'done', 'a good plan meets the goal of 36 on day 7', sm.join(' '));
+check(smart.s.fund > 0, 'a good plan stays inside the budget of the goal', `fund ${smart.s.fund}`);
+check(smart.s.goal.state === 'done' && (sm[5] + sm[6]) / 2 >= 36, 'a good plan meets the goal: 36 a day over days 6 and 7', sm.join(' '));
 check(avg(smart, 'fatigue') < 0.35, 'a good plan leaves nobody worn out', avg(smart, 'fatigue').toFixed(2));
 
 // 6. The same seed gives the same week.
 check(JSON.stringify(good(run(m => m.decide('goal', 'both'), 7, 11))) === JSON.stringify(good(run(m => m.decide('goal', 'both'), 7, 11))), 'determinism: one seed, one week');
 
-console.log(`\nbase ${b.join(' ')}\novertime ${o.join(' ')}\nhire ${h.join(' ')}\nboth ${good(run(m => m.decide('goal', 'both'), 7)).join(' ')}\n`);
+console.log(`\nbase ${b.join(' ')}\novertime ${o.join(' ')}\nhire ${h.join(' ')}\nboth ${good(run(m => { m.setOrder(42); m.decide('goal', 'both'); }, 7)).join(' ')}\n`);
+
+// ---------- the levers: always on the table, beside the cards ----------
+const sum = (m, k) => m.s.days.reduce((a, d) => a + d[k], 0);
+const many = (setup, days = 7, seeds = [7, 11, 13, 17, 19, 23]) => seeds.map(seed => run(setup, days, seed));
+const tot = (list, k) => list.reduce((a, m) => a + sum(m, k), 0);
+// 6e. The pace: faster hands give more modules and more injuries; slower hands, fewer of both.
+{
+  const slow = many(m => { m.setOrder(48); m.setPace(0.8); }), norm = many(m => m.setOrder(48)), fast = many(m => { m.setOrder(48); m.setPace(1.3); });
+  check(norm[0].s.days[0].made > slow[0].s.days[0].made + 3 && fast[0].s.days[0].made > norm[0].s.days[0].made + 4, 'pace: on day 1 a faster pace makes more modules',
+    `80 % ${slow[0].s.days[0].made}, 100 % ${norm[0].s.days[0].made}, 130 % ${fast[0].s.days[0].made}`);
+  check(tot(fast, 'injuries') > tot(norm, 'injuries') * 2 && tot(fast, 'injuries') >= 4 && tot(norm, 'injuries') >= tot(slow, 'injuries'), 'pace: and more injuries, over six weeks of six shops',
+    `80 % ${tot(slow, 'injuries')}, 100 % ${tot(norm, 'injuries')}, 130 % ${tot(fast, 'injuries')}`);
+  const hurt = fast.find(m => m.s.injuries > 0), who = hurt.s.people.find(p => p.healAt > 0);
+  check(hurt.total() === createShop(7).total() && who && (who.state === 'clinic' || who.state === 'staff' || who.state === 'pool'), 'injury: the person is in the clinic for days and comes back; people are conserved', `${who.name}`);
+}
+// 6f. Overtime by the hour: more at once; injuries, fatigue and discontent grow; tired and fed-up hands slow down.
+{
+  const two = many(m => { m.setOrder(48); m.setOver(2); }), four = many(m => { m.setOrder(48); m.setOver(4); }), none = many(m => m.setOrder(48));
+  const d1 = l => l[0].s.days[0].made, last = l => l.reduce((a, m) => a + m.s.days[6].made, 0) / l.length;
+  check(d1(two) > d1(none) + 3 && d1(four) > d1(two) + 3, 'overtime lever: every hour of it adds output on day 1', `0 ч ${d1(none)}, 2 ч ${d1(two)}, 4 ч ${d1(four)}`);
+  check(tot(four, 'injuries') > tot(none, 'injuries') * 2, 'overtime lever: and injuries', `0 ч ${tot(none, 'injuries')}, 4 ч ${tot(four, 'injuries')}`);
+  check(avg(four[0], 'mood') > avg(two[0], 'mood') && avg(two[0], 'mood') > avg(none[0], 'mood') && avg(four[0], 'fatigue') > avg(none[0], 'fatigue') + 0.3, 'overtime lever: discontent and fatigue grow with the hours',
+    `discontent ${avg(none[0], 'mood').toFixed(2)} → ${avg(two[0], 'mood').toFixed(2)} → ${avg(four[0], 'mood').toFixed(2)}`);
+  check(last(four) < d1(four) - 8, 'overtime lever: by day 7 the long hours make less than on day 1', `${d1(four)} → ${last(four).toFixed(0)}`);
+  const m = createShop(7); m.setOver(2);
+  check(m.s.regime === '3x10' && m.window('A')[1] === 16 && m.window('B')[0] === 16 && m.window('B')[1] === 26, 'overtime lever: two hours make shifts of 10: A 06–16, B 16–02');
+}
+// 6g. The order of kits: the benches eat from the store, a truck fills it once a day, the fund pays.
+{
+  const m = createShop(7), fund0 = m.s.fund, stock0 = m.s.stock;
+  m.advance(0.9);
+  check(m.s.stock < stock0 && m.s.fund === fund0, 'store: the benches take kits from the store before the truck comes', `${stock0} → ${m.s.stock}`);
+  m.advance(0.2);
+  check(m.s.supply && m.s.supply.n === 24 && m.s.fund === fund0 - 24 * KIT_FEE, 'store: at 07:00 the truck brings the order, and the fund pays for it', `−${24 * KIT_FEE} кр`);
+  const poor = createShop(7); poor.s.fund = 50; poor.advance(1.1);
+  check(poor.s.supply && poor.s.supply.n === 10 && poor.s.fund === 0, 'store: kits are not sold on credit: the truck brings what the fund can pay for');
+  const before = m.s.stock;
+  m.advance(1.5);
+  check(!m.s.supply && m.s.stock > before + 14, 'store: the loaders carry it in pallet by pallet', `${before} → ${m.s.stock}`);
+  const dry = run(m => m.setOrder(12), 7);
+  check(good(dry)[6] <= 13 && dry.s.days[6].idleH > 20 && dry.s.cards.some(c => c.kind === 'stock'), 'store: with a small order the benches stand, and the storekeeper puts a card on the stack', `${good(dry).join(' ')}; idle ${Math.round(dry.s.days[6].idleH)} h`);
+  const full = run(m => m.setOrder(54), 7);
+  check(full.s.stock <= STORE_CAP + 1 && full.s.days.every(d => d.stock <= STORE_CAP + 1), 'store: the truck brings no more than the store holds', `stock ${full.s.stock} of ${STORE_CAP}`);
+  const cardd = run(m => m.decide('goal', 'overtime'), 2);
+  const sc = cardd.openCards().find(c => c.kind === 'stock');
+  check(sc && cardd.decide(sc.id, 'more') && cardd.s.order === sc.need && sc.need >= 36, 'store: the card «Корпуса кончаются» sets the lever when chosen', `order ${cardd.s.order}`);
+}
+// 6h. One standing goal; when its day has come, ask the post above for a new one with a new budget.
+{
+  const D = createDistrict(7), m = D.shop;
+  check(m.requestGoal() === false, 'goal: while the goal is open there is nothing to ask for');
+  goodPlan(m, h => D.advance(h), 24 * 7 + 1);
+  const fund = m.s.fund;
+  check(m.s.goal.state === 'done' && m.requestGoal() && m.s.goal.asked != null && m.requestGoal() === false, 'goal: met on day 7; the manager asks the mayor for a new one, once');
+  D.advance(2.2);
+  check(m.s.goal.state === 'open' && m.s.goal.target === 42 && m.s.goal.n === 2 && m.s.goal.byDay === 14 && m.s.fund >= fund + grantOf('shop', 42, true) - 42 * KIT_FEE, 'goal: two hours later the answer: 42 a day by day 14, step 2, and a new budget',
+    `fund ${fund} → ${m.s.fund}`);
+  check(!m.openCards().some(c => c.id === 'goal'), 'goal: the new goal brings no card: the levers are already in the manager\'s hands');
+}
 
 // ---------- one post above: the mayor of the district ----------
 // A week as the mayor: who takes the chair, what the governor's card gets, and how the mayor answers what rises.
@@ -382,5 +450,260 @@ const lying = A.crates.filter(m => m.visible).length;
 check(dd.dock.stock > 0 && lying === Math.min(40, dd.dock.stock), 'mayor page: on day 3 crates lie by the gate, as many as the dock left', `${lying} crates; days ${dd.days.map(x => x.made + '/' + x.shipped).join(' ')}`);
 DD.advance(3); tick(5);
 check(dd.dock.crew && A.S.dock.crews[1][0].g.visible, 'dock: the second crew the mayor hired stands at the transport from day 3');
+// ---------- the levers, the works, the worker, the way out ----------
+// These parts start the body where they need it (`goPlace`, ?place=: bench only), then it goes on its legs.
+const aimOn = (p, z) => {   // the middle of a zone of a panel in the world
+  const {width, height} = p.mesh.geometry.parameters;
+  p.mesh.updateWorldMatrix(true, false);
+  aimAt(p.mesh.localToWorld(new REAL.Vector3(((z.x + z.w / 2) / p.W - 0.5) * width, (0.5 - (z.y + z.h / 2) / p.H) * height, 0)));
+};
+const lever = (k, v) => A.leverZones().find(z => z.lever === k && Math.abs(z.v - v) < 1e-6);
+const jog = (...points) => { A.keys.add('ShiftLeft'); walk(...points); A.keys.delete('ShiftLeft'); };
+
+// 18. The console of levers by the table, and the same levers in the visor.
+page = open('?speed=1'); A = page.api; tick(3);
+{
+  const s = A.shop.s;
+  aimOn(A.leverPanel, lever('pace', 1.2));
+  check(A.gazeHit && A.gazeHit.kind === 'lever', 'levers: from where the manager stands the eyes find a notch of the pace on the console', A.label || '');
+  press('KeyE');
+  check(s.pace === 1.2, 'levers: E sets the pace of work to 120 %');
+  aimOn(A.leverPanel, lever('over', 2)); press('KeyE');
+  aimOn(A.leverPanel, lever('order', 36)); press('KeyE');
+  check(s.over === 2 && s.order === 36, 'levers: the hours over eight and the daily order of kits are set the same way', `+${s.over} h, ${s.order} kits`);
+  check(!A.leverZones().some(z => z.ask), 'levers: while the goal is open there is no new goal to ask for');
+  press('KeyV'); tick(3);
+  const zv = A.zones().find(z => z.lever === 'pace' && Math.abs(z.v - 1) < 1e-6);
+  A.proj.cx = (zv.x + zv.w / 2) / 1600; A.proj.cy = (zv.y + zv.h / 2) / 900; tick(2);
+  A.look(0, 0); press('KeyE');
+  check(s.pace === 1, 'levers: the same notches are in the strategic view: the eyes point, E sets the pace back to 100 %');
+  press('KeyV');
+  A.shop.decide('goal', 'hire');
+  A.district.advance(6 + 7 * 24 + 1 - s.t); tick(70);
+  const ask = A.leverZones().find(z => z.ask);
+  check((s.goal.state === 'done' || s.goal.state === 'failed') && !!ask, 'levers: when the day of the goal has come, the console offers to ask the mayor for a new one', `the goal is ${s.goal.state}`);
+  const fund = s.fund;
+  aimOn(A.leverPanel, ask); press('KeyE');
+  check(s.goal.asked != null, 'levers: E sends the request to the mayor', A.note);
+  A.district.advance(2.5); tick(3);
+  check(s.goal.state === 'open' && s.goal.byDay > 7 && s.fund > fund, 'levers: two hours later there is a new goal with a new budget', `${s.goal.target} a day by day ${s.goal.byDay}, fund ${fund} → ${s.fund}`);
+
+  // 19. On the floor, next to a person: what the manager can do only with his body there.
+  A.goPlace('floor'); tick(900);
+  const row = () => A.shop.staff().filter(q => q.duty && q.bench >= 0 && q.bench < 4).map(q => ({q, f: A.people.get(q.id)})).filter(({f}) => f && f.state === 'bench' && !f.path.length);
+  const goTo = ({f}) => { const g = f.g.position; walk([0, 4], [g.x + 1.4, 4], [g.x + 1.4, g.z - 1.2], [g.x + 0.9, g.z - 0.7]); aimAt(new REAL.Vector3(g.x, 1.2, g.z)); };
+  const one = row()[0];
+  one.q.known = false;   // the check makes him a stranger to the manager
+  goTo(one);
+  check(A.gazeHit && A.gazeHit.kind === 'watch', 'floor: next to a person whose strength is not known, the hand offers to stand by and watch', A.label || '');
+  press('KeyE');
+  check(one.q.known && /постояли рядом/.test(A.note), 'floor: E — the manager stood by, the strength is known at once', A.note);
+  const two = row().find(x => x.q.id !== one.q.id);
+  two.q.fatigue = 0.7;   // the check wears him out
+  goTo(two);
+  check(A.gazeHit && A.gazeHit.kind === 'home', 'floor: next to a worn-out person the hand offers to send him home', A.label || '');
+  press('KeyE'); tick(2);
+  check(two.q.off && !two.q.duty, 'floor: E — he is off till tomorrow and his bench is free', A.note);
+}
+
+// 20. The works: kits come in by truck and loader, modules go out by truck to the dock; the cargo ship.
+page = open('?speed=1'); A = page.api; tick(3);
+{
+  const W = A.works.W, S = A.S, s = A.shop.s;
+  tick(40);
+  check(S.SHIP.state === 'leaving' && S.SHIP.flights === 1, 'dock: at 06:00 the cargo ship leaves, once a day');
+  let top = 0, parked = false, lag = false, onRoad = false;
+  const until = h => { while (s.t < h) {
+    tick(20); top = Math.max(top, S.SHIP.y);
+    if (W.supply.state === 'parked') parked = true;
+    if (W.pending > 0 && A.works.kits.count === s.stock - W.pending) lag = true;
+    if (W.out.state === 'out') onRoad = true;
+  } };
+  until(13.5);
+  check(top > 1000 && S.SHIP.state === 'away' && !S.SHIP.g.visible, 'dock: it rises through the open roof and is gone', `as high as ${Math.round(top)} m`);
+  check(parked && W.trips >= 1 && W.pending === 0 && W.supply.left === 0, 'works: the truck with kits came to the plaza, the loader carried them through the cargo gate to the store', `${W.trips} trips of the loader`);
+  check(lag && A.works.kits.count === s.stock, 'works: the kits show in the store when the loader has brought them, and then as many as the model counts', `${s.stock} kits`);
+  until(20);
+  const good = s.today.made - s.today.scrap, seen = W.rack + (W.fork.what === 'mods' ? W.fork.carry : 0) + W.out.load + S.dock.arrived;
+  check(W.loaders >= 1 && onRoad && W.runs >= 1 && S.dock.arrived > 0, 'works: the loader took finished modules to the truck, the truck took them to the dock', `${W.runs} runs, ${S.dock.arrived} at the ramp`);
+  check(seen === good, 'works: every good module of the day is on the rack, on the loader, on the truck or at the ramp', `${good} made, ${seen} seen`);
+  until(23.3);
+  check(S.SHIP.state === 'docked' && S.SHIP.landings === 1 && S.SHIP.y === 0 && S.SHIP.g.visible, 'dock: the next cargo ship lands at 16:00 and is loaded till 06:00');
+  A.speed = 20; tick(30);
+  check(W.out.state === 'parked' && W.fork.g.position.distanceTo(A.works.N.home) < 0.01 && A.works.kits.count === s.stock, 'works: in a time-lapse the vehicles stand and the store shows the count of the model');
+  A.speed = 1;
+}
+
+// 21. The post of a worker: clock in, make a module by hand, take one apart.
+page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
+{
+  const Wk = A.works, s = A.shop.s, me = Wk.me(), H = Wk.H, wp = Wk.wp;
+  check(A.district.d.post === 'worker' && !!me && me.byHand && me.duty && me.bench >= 0 && !A.people.has(me.id) && A.P.pos.z > 12 && A.P.pos.y === 0,
+    'worker: you start outside the gate with a bench of your own; no figure of you walks the floor', `shift ${me.shift}, bench ${me.bench + 1}`);
+  const b = Wk.mine(), K = Wk.benchKit[b], B = A.BENCH[b];
+  const eyeOn = m => { aimAt(wpos(m)); return A.gazeHit && A.gazeHit.kind === 'wp' ? A.gazeHit.u.what : ''; };
+  walk([-3, 16], [0, 14.5], [0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
+  aimAt(wpos(K.hulls[2])); press('KeyE');
+  check(H.hand === null && !me.kit && /отметьтесь на проходной/.test(A.label || ''), 'worker: at the bench before clocking in, the hands do nothing', A.label || '');
+  walk([B.x + 1.35, B.stand.z], [B.x + 1.35, 4], [0, 4], [0, 11.2]);
+  aimAt(A.reader.position);
+  check(A.gazeHit && A.gazeHit.kind === 'clock', 'worker: at the gate the eyes find the reader', A.label || '');
+  press('KeyE');
+  check(H.clocked, 'worker: E opens the shift', A.note);
+  walk([0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
+  // the count of the store is read in the same instant as the hand moves: other benches eat from it too
+  const tap = () => { const n = s.stock; A.key('KeyE', true); const d = s.stock - n; tick(); A.key('KeyE', false); tick(); return d; };
+  const w0 = eyeOn(K.hulls[2]), l0 = A.label;
+  const took = tap();
+  check(w0 === 'hulls' && H.hand === 'hull' && took === -1 && me.kit, 'worker: E takes an empty hull from the stand: one kit less in the store', l0);
+  eyeOn(K.spot); press('KeyE');
+  check(wp.hull && H.hand === null, 'worker: the hull goes into the fixture');
+  eyeOn(K.bins[5]); press('KeyE');
+  eyeOn(K.hull); press('KeyE');
+  check(H.hand === 2 && !wp.parts[2] && /Сначала плата/.test(A.note), 'worker: the cooler does not go in before the board', A.note);
+  eyeOn(K.bins[5]); press('KeyE');
+  const putIn = i => { const w = eyeOn(K.bins[2 * i + 1]); press('KeyE'); const had = H.hand === i; eyeOn(K.hull); press('KeyE'); return w === 'bin' + i && had && wp.parts[i] && H.hand === null; };
+  const p0 = putIn(0), p1 = putIn(1), p2 = putIn(2);
+  check(p0 && p1 && p2, 'worker: the board, the power unit and the cooler go from the bins into the hull, one by one', `${p0} ${p1} ${p2}`);
+  const cover = () => { eyeOn(K.covers); press('KeyE'); const had = H.hand === 'cover'; eyeOn(K.hull); press('KeyE'); return had && wp.cover && H.hand === null; };
+  check(cover(), 'worker: the cover closes the hull');
+  const n = Math.ceil(Wk.turnS(false) * 60) + 3;
+  const turn = (i, frames) => { const w = eyeOn(K.bolts[i]); A.key('KeyE', true); tick(frames); A.key('KeyE', false); tick(1); return w; };
+  turn(0, n);
+  check(!wp.tight[0] && /нужна отвёртка/.test(A.label || ''), 'worker: a screw does not turn by a bare hand', A.label || '');
+  const wt = eyeOn(K.tool); press('KeyE');
+  check(wt === 'tool' && H.tool, 'worker: the driver comes off its holder onto the belt');
+  turn(0, Math.floor(n / 2));
+  check(!wp.tight[0], 'worker: let go of E early and the turn is lost');
+  const wb = [0, 1, 2, 3].map(i => turn(i, n));
+  check(wp.tight.every(Boolean), 'worker: E held on each of the four screws drives it in', `${wb.join(' ')}, ${Wk.turnS(false).toFixed(2)} s a screw`);
+  const made = s.today.made, fund = s.fund, rack = Wk.W.rack;
+  const wc = eyeOn(K.cover), lc = A.label;
+  press('KeyE'); tick(2);
+  check(wc === 'cover' && me.pieces === 1 && s.today.made >= made + 1 && s.fund === fund - PIECE && !wp.hull && Wk.W.rack >= rack + 1 && B.count >= 1,
+    'worker: E on the finished module hands it in: it is in the count of the shop, on the rack, and paid by the piece', `${lc} → ${A.note}`);
+  // a second one as far as one screw, and all the way back
+  eyeOn(K.hulls[2]); press('KeyE'); eyeOn(K.spot); press('KeyE');
+  putIn(0); putIn(1); putIn(2); cover(); turn(0, n);
+  eyeOn(K.cover); press('KeyE');
+  check(wp.tight[0] && wp.cover && /Не затянуто/.test(A.note), 'worker: a module with screws not driven is not handed in', A.note);
+  turn(0, Math.ceil(Wk.turnS(true) * 60) + 3);
+  check(!wp.tight.some(Boolean), 'worker: E held on a driven screw takes it out');
+  eyeOn(K.cover); press('KeyE');
+  const offCover = H.hand === 'cover' && !wp.cover;
+  eyeOn(K.covers); press('KeyE');
+  aimAt(wpos(K.g).add(new REAL.Vector3(0, 0.111, -0.125))); press('KeyE');   // the free edge of the board
+  check(offCover && wp.parts[0] && /Сначала снимите/.test(A.note), 'worker: the cover comes off; the board does not come out from under the parts on it', A.note);
+  const takeOut = i => { eyeOn(K.parts[i]); press('KeyE'); const had = H.hand === i; eyeOn(K.bins[2 * i + 1]); press('KeyE'); return had && !wp.parts[i] && H.hand === null; };
+  const t2 = takeOut(2), t1 = takeOut(1), t0 = takeOut(0);
+  eyeOn(K.hull); press('KeyE');
+  const hullOut = H.hand === 'hull' && !wp.hull;
+  eyeOn(K.hulls[2]);
+  const gave = tap();
+  check(t2 && t1 && t0 && hullOut && H.hand === null && !me.kit && gave === 1, 'worker: the module comes apart the same way back, down to the hull on the stand; the kit is in the store again', `${t2} ${t1} ${t0} ${hullOut}, hand ${H.hand}, kit ${me.kit}, store ${gave > 0 ? "+" : ""}${gave} · ${A.label}`);
+  press('KeyV'); tick(3);
+  check(A.proj.on && A.proj.view === 'me' && !A.zones().some(z => z.lever || z.ask || z.person), 'worker: the visor opens on «Моя смена»; the levers of the manager are there to read, not to pull');
+  press('KeyV');
+  walk([B.x + 1.35, B.stand.z], [B.x + 1.35, 4], [0, 4], [0, 11.2]);
+  aimAt(A.reader.position); press('KeyE');
+  check(!H.clocked && /Смена закрыта/.test(A.note), 'worker: at the reader E closes the shift', A.note);
+}
+
+// 22. The way out: the tram to the city, the ship to the capital, the berth, the room.
+page = open('?speed=1&place=plaza'); A = page.api; tick(3);
+{
+  const J = A.J, tram = J.tram, ship = J.ship, TX = tram.pos.x, V = new REAL.Vector3();
+  jog([-3.2, 30], [-3.2, J.STOP.town - 8], [TX + 2.6, J.STOP.town]);
+  check(at(TX + 2.6, J.STOP.town, 0.4) && tram.at === 'town', 'tram: the body walks from the plaza down the avenue to the stop; the tram to the city waits there');
+  walk([TX + 0.4, J.STOP.town]);
+  check(A.P.car === tram && Math.abs(A.P.pos.y - 0.3) < 0.01, 'tram: the body steps in through the open door');
+  walk([TX + 0.2, J.STOP.town + 7.2]);
+  aimAt(wpos(tram.panel.mesh));
+  check(A.gazeHit && A.gazeHit.kind === 'journey' && /ехать в город/.test(A.label || ''), 'tram: inside, the eyes find its panel', A.label || '');
+  press('KeyE');
+  let vmax = 0, step = 0, inCar = true, n = 0, walked = 0;
+  const prev = A.P.pos.clone();
+  while (tram.run && n < 60 * 120) {
+    if (n === 1200) { A.P.yaw = 0; A.keys.add('KeyW'); walked = A.P.local.z; }
+    if (n === 1260) { A.keys.delete('KeyW'); walked -= A.P.local.z; }
+    tick(); n++;
+    step = Math.max(step, A.P.pos.distanceTo(prev)); prev.copy(A.P.pos);
+    vmax = Math.max(vmax, tram.v); inCar = inCar && A.P.car === tram;
+  }
+  check(!tram.run && tram.at === 'city' && inCar && Math.abs(tram.pos.z - J.STOP.city) < 0.01 && A.P.pos.z > J.STOP.city, 'tram: it really rides the 10 km to the hub at the edge of the city, with the body inside',
+    `${Math.round(n / 60)} s, up to ${Math.round(vmax * 3.6)} km/h`);
+  check(step <= vmax / 60 + 0.2 && walked > 1.5, 'tram: no jump on the way (WORLD-2), and the body walks in the car while it goes', `the longest step ${step.toFixed(2)} m, walked ${walked.toFixed(1)} m`);
+  walk([TX + 0.3, J.STOP.city], [TX + 2.6, J.STOP.city]);
+  check(A.P.car === null && A.P.pos.y === 0, 'hub: the body steps out at the transfer hub');
+  walk([20, J.STOP.city], [ship.pos.x - 2.4, J.STOP.city]);
+  check(A.P.car === ship, 'hub: across the square and into the ship to the capital');
+  walk([ship.pos.x, ship.pos.z + 6.2]);
+  aimAt(wpos(ship.panel.mesh));
+  const ls = A.label;
+  press('KeyE');
+  const fly = () => {
+    const vs = [], phases = [], prev = A.P.pos.clone();
+    let inCar = true, step = 0, ymax = 0;
+    while (ship.run && vs.length < 60 * 120) {
+      tick();
+      if (J.state.phase && phases.at(-1)?.[0] !== J.state.phase) phases.push([J.state.phase, vs.length]);
+      vs.push(ship.v); step = Math.max(step, A.P.pos.distanceTo(prev)); prev.copy(A.P.pos); ymax = Math.max(ymax, ship.pos.y); inCar = inCar && A.P.car === ship;
+    }
+    const top = Math.max(...vs), at = vs.indexOf(top), up = phases.find(p => p[0] === 'разгон')?.[1] ?? 0, down = phases.find(p => p[0] !== 'разгон' && p[0] !== 'торможение' && p[1] > at)?.[1] ?? vs.length;
+    let rise = true, fall = true;
+    for (let i = up + 1; i < at; i++) if (vs[i] < vs[i - 1] - 1) rise = false;
+    for (let i = at + 1; i < down - 1; i++) if (vs[i] > vs[i - 1] + 1) fall = false;
+    return {vs, phases: phases.map(p => p[0]).join(' → '), top, at, mid: (up + down) / 2, rise, fall, inCar, step, ymax};
+  };
+  const z0 = A.P.pos.z, F = fly();
+  check(/лететь в столицу/.test(ls || '') && !ship.run && ship.at === 'capital' && F.inCar && ship.pos.distanceTo(J.BERTH) < 0.01 && A.P.pos.z - z0 > 390000,
+    'ship: it flies the 400 km to the capital with the body inside and comes down on the berth of the home tower', `${(F.vs.length / 60).toFixed(0)} s, ${Math.round((A.P.pos.z - z0) / 1000)} km, as high as ${Math.round(F.ymax)} m`);
+  check(F.phases === 'взлёт → разгон → торможение → заход на причал' && F.rise && F.fall && F.top > 24000 && F.top <= 25000 * 1.001 && Math.abs(F.at - F.mid) < 0.03 * F.vs.length,
+    'ship: first it speeds up, then it slows down; the top speed is 25 km/s, in the middle of the dash', `${F.phases}; top ${(F.top / 1000).toFixed(1)} km/s, ${Math.round(F.at / 60)} s after the start`);
+  check(F.step <= F.top / 60 * 1.001, 'ship: no jump on the way: the longest step of a frame is the top speed (WORLD-2)', `${Math.round(F.step)} m`);
+  const hb = (x, z) => { const p = J.hab(x, 0, z); return [p.x, p.z]; };
+  walk([ship.pos.x - 2.4, ship.pos.z], [ship.pos.x - 5, ship.pos.z]);
+  check(A.P.car === null && Math.abs(A.P.pos.y - J.H.y) < 0.01, 'berth: the body steps out onto the berth, 560 m over the zero level');
+  walk(hb(38.6, 3), hb(38.6, -11), hb(41.9, -11), hb(41.9, -7.6), hb(41.6, -4.4));
+  check(at(...hb(41.6, -4.4), 0.4) && Math.abs(A.P.pos.y - J.H.y) < 0.01, 'hab: from the berth along the passage and the corridor, in at the door of the room «Первый день» starts in');
+  aimAt(V.set(J.H.x - 40.03, J.H.y + 1.6, J.H.z + 4.4));
+  const lh = A.label;
+  press('KeyE');
+  check(/Экран хаба/.test(lh || '') && J.state.seam === 1 && /Первый день/.test(A.note), 'hab: the wall screen is the seam to the page with the real room, and says so', `${lh} → ${A.note}`);
+}
+// the way back: from the berth to the hub
+page = open('?speed=1&place=capital'); A = page.api; tick(3);
+{
+  const J = A.J, ship = J.ship;
+  check(ship.at === 'capital' && A.P.car === null && Math.abs(A.P.pos.y - J.H.y) < 0.01, 'bench: ?place=capital starts the body on the berth, the ship beside it');
+  walk([ship.pos.x - 5, ship.pos.z], [ship.pos.x - 2.4, ship.pos.z], [ship.pos.x, ship.pos.z + 6.2]);
+  aimAt(wpos(ship.panel.mesh)); press('KeyE');
+  let n = 0, top = 0;
+  const seen = [];
+  while (ship.run && n < 60 * 120) { tick(); n++; top = Math.max(top, ship.v); if (J.state.phase && seen.at(-1) !== J.state.phase) seen.push(J.state.phase); }
+  check(ship.at === 'city' && A.P.car === ship && ship.pos.y === 0 && Math.abs(ship.pos.z - J.STOP.city) < 0.01 && top > 24000, 'ship: and back the same way, to the hub at the edge of the city', seen.join(' → '));
+}
+
+// 23. The mayor's own levers, and a word with the manager.
+page = open('?speed=1&post=mayor'); A = page.api; tick(3);
+{
+  const D = A.district, d = D.d;
+  aimOn(A.leverPanel, lever('medics', 2));
+  const lm = A.label;
+  press('KeyE');
+  check(/медики/.test(lm || '') && d.clinic.medics === 2, 'mayor levers: on the mayor\'s console E hires a second medic', lm || '');
+  const budget = d.budget;
+  aimOn(A.leverPanel, lever('crews', 2)); press('KeyE');
+  check(d.dock.crewAt != null && d.budget < budget, 'mayor levers: and one more dock crew, for the budget of the settlement', `budget ${budget} → ${d.budget}`);
+  const boss = D.cand[0];
+  D.appoint(boss.id); D.advance(1.2); tick(600);
+  A.goPlace('floor');
+  walk([0, 4], [14.2, 4], [14.2, -9.0], [14.3, -11.25], [7.0, -11.2], [4.8, -11.0], [2.9, -9.2]);
+  const f = A.people.get(boss.id);
+  aimAt(new REAL.Vector3(f.g.position.x, f.g.position.y + 1.2, f.g.position.z));
+  check(A.gazeHit && A.gazeHit.kind === 'report', 'mayor: in the shop office the hand offers to ask the manager how things are', A.label || '');
+  press('KeyE');
+  check(/первый день|вчера/.test(A.note), 'mayor: he answers in his own way', A.note);
+}
 console.log(`\nscene: ${stats.frames} frames, ${stats.draws} draws in the last; ${JSON.stringify(A.stats())}`);
 process.exit(failed ? 1 : 0);
