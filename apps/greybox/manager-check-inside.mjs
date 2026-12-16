@@ -1250,7 +1250,19 @@ if (want('ui')) {
   check(TYPE.name === 'plain' && /^500 20px "Segoe UI"/.test(plainFont) && plainGap === '0px', 'ui: with no ?ui the panels keep the plain type, with no spacing', `${plainFont} · ${plainGap}`);
   const zonesOf = A => { A.openProjection(); tick(90); const out = {}; for (const v of ['shop', 'district', 'map']) { A.proj.view = v; tick(30); out[v] = A.proj.zones.length; } A.closeProjection(); tick(30); return out; };
   const z0 = zonesOf(h.open('?speed=1&post=mayor'));
+  // the windows of the other type (Миша: «ещё более по их образу … с этими окошками»): drawn by a recording canvas
+  const {win, ticks, WIN} = await import('./devices.mjs');
+  const rec = () => { const r = {fills: []}; r.g = {fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect(x, y, w, hh) { r.fills.push({c: this.fillStyle, x, y, w, h: hh}); }, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}}; return r; };
+  const p0 = rec(), w0 = win(p0.g, 10, 20, 300, 200); p0.g.strokeStyle = INK.line; ticks(p0.g, 10, 20, 120, 30);
   check(setType('eve') && TYPE.name === 'eve' && !setType('nothing'), 'ui: the type «eve» is there, an unknown one is refused', TYPE.name);
+  {
+    const p1 = rec(), w1 = win(p1.g, 10, 20, 300, 200, {hh: 32});
+    const lit = p1.fills.some(f => f.c === WIN.lit && f.x === 10 && f.y === 20 && f.w === 300 && f.h === 2), band = p1.fills.some(f => f.c === WIN.head && f.y === 20 && f.h === 32);
+    const b1 = rec(), b2 = rec(); b1.g.strokeStyle = INK.line; b2.g.strokeStyle = INK.attention; ticks(b1.g, 10, 20, 120, 30); ticks(b2.g, 10, 20, 120, 30);
+    const bar = (r, c) => r.fills.some(f => f.c === c && f.x === 10 && f.y === 20 && f.w === 3 && f.h === 30);
+    check(w0 === false && !p0.fills.length && w1 === true && lit && band && bar(b1, WIN.lit) && bar(b2, INK.attention), 'ui eve: a part of a panel is a window with a header band and a lit top edge; a button has a lit bar on its left, amber under the eyes; the plain type draws none of it',
+      JSON.stringify({w0, plain: p0.fills.length, w1, lit, band}));
+  }
   setFont(g, 500, 20, 'СТРАТЕГИЧЕСКИЙ ВИД'); const capsGap = g.letterSpacing, capsFont = g.font;
   setFont(g, 500, 20, 'Стратегический вид'); const lowGap = g.letterSpacing;
   check(/"Exo 2"/.test(capsFont) && capsGap !== '0px' && lowGap === '0px', 'ui eve: Exo 2; a label in capitals is spaced wide, a line of words is not', `${capsFont} · ${capsGap} · ${lowGap}`);

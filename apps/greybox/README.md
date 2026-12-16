@@ -128,9 +128,10 @@ ADR 0038). `?story=1` (or the button «Сюжет» of the menu) starts the stor
 shop manager and a deputy of the mayor to the mayor, then out of the closed
 settlement by the tram and the ship to the capital. `?ui=eve` (or the link
 of the menu) paints the panels and the page in another type, a proposal: a
-squarish open font with Cyrillic (Exo 2), labels in spaced capitals, thin
-square frames with corner ticks, in the spirit of the EVE Online interface;
-no font or picture of that game is used.
+squarish open font with Cyrillic (Exo 2), labels in spaced capitals, and
+every part of a panel a window of its own (a header band, a lit top edge,
+tabs as underlined words, buttons with a lit bar on the left), in the spirit
+of the EVE Online interface; no font or picture of that game is used.
 
 ```sh
 node apps/greybox/manager-check.mjs

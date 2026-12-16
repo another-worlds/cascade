@@ -25,7 +25,7 @@
 // - MAP-6, the level of detail goes by `span`, the height of the view in metres: a shop (≤ 80 m), the settlement
 //   (≤ 2 km), the road to the city (≤ 60 km), the whole road to the capital. The footprints of the megacity are
 //   drawn ONCE into cached offscreen canvases (`tools.makeCanvas`) and blitted; they are never looped per frame.
-import { text, INK, setFont, TYPE, corners } from './devices.mjs';
+import { text, INK, setFont, TYPE, WIN as EW, win, tab } from './devices.mjs';
 
 export const MAP_BG = '#070d17';          // the colour of the map; the scene's veil has the same, so side bars never show
 export const PLACES = ['capital', 'city', 'town', 'shop', 'bench'];   // from the large to the small: the places a passport is written for
@@ -85,7 +85,7 @@ function box(g, x, y, w, h, o = {}) {
   rrect(g, x, y, w, h, sq ? Math.min(2, o.r ?? 14) : o.r ?? 14);
   g.fillStyle = o.fill ?? PANEL; g.fill();
   g.strokeStyle = o.line ?? LINE; g.lineWidth = sq ? Math.min(1.2, o.lw ?? 1.5) : o.lw ?? 1.5; g.stroke();
-  if (sq && w > 60 && h > 30) corners(g, x, y, w, h);
+  if (sq && o.bar) { g.fillStyle = o.bar; g.fillRect(x, y, 3, h); }   // (the other type: a lit bar on the left of a button)
 }
 // the mark of how a number is known (MAP-2): ● model, ◌ estimate, ▫ not opened
 function mark(g, x, y, kind) {
@@ -259,6 +259,7 @@ function footImages(f, mk, apron) {
 // ---------- the painter ----------
 export function paintMap(g, W, H, s, tools = {}) {
   retheme();
+  const sq = TYPE.name === 'eve';   // the other type (?ui=eve)
   const shown = tools.shown, marks = tools.marks, mkCanvas = tools.makeCanvas;
   const rec = item => { if (shown && item && item.id && item.v != null) shown.push({id: item.id, v: item.v}); };
   const markAt = (id, x, y) => { if (marks) marks.push({id, x, y}); };
@@ -749,10 +750,12 @@ export function paintMap(g, W, H, s, tools = {}) {
 
   // ===== the thin bar at the top: the title, the tabs, the lens, the clock =====
   g.fillStyle = 'rgba(7,13,23,0.9)'; g.fillRect(0, 0, W, BAR); g.fillStyle = 'rgba(150,190,235,0.22)'; g.fillRect(0, BAR - 1, W, 1);
+  if (sq) { g.fillStyle = EW.head; g.fillRect(0, 0, W, BAR); g.fillStyle = EW.lit; g.fillRect(0, 0, W, 2); }   // (the bar is the header of the map's window)
   text(g, 'КАСКАД · КАРТА', 24, 42, 24, INK.text, {weight: 700});
   for (const r of tabBoxes) {
     const cur = s.view === r.t.k, z = {x: r.x, y: r.y, w: r.w, h: r.h, tab: r.t.k, label: 'вид: ' + r.t.t.toLowerCase()};
     zones.bar.push(z);
+    if (sq) { tab(g, r.t.t, r.x, r.y, r.h, cur, hot(z), 20); continue; }
     box(g, r.x, r.y, r.w, r.h, {fill: cur ? 'rgba(79,214,255,0.22)' : hot(z) ? 'rgba(242,179,61,0.28)' : 'rgba(150,190,235,0.06)', line: hot(z) ? AMBER : cur ? CYAN : LINE, r: 12, lw: cur ? 2.2 : 1.5});
     text(g, r.t.t, r.x + r.w / 2, r.y + 29, 20, cur ? INK.text : INK.calm, {align: 'center', weight: 600});
   }
@@ -769,7 +772,8 @@ export function paintMap(g, W, H, s, tools = {}) {
   s.presets.forEach((p, i) => {
     const y = stripY + i * 62, lit = presetNear === i, z = {x: stripX, y, w: stripW, h: 54, preset: i, label: 'масштаб: ' + p.name.toLowerCase()};
     zones.strip.push(z);
-    box(g, stripX, y, stripW, 54, {fill: lit ? 'rgba(79,214,255,0.24)' : hot(z) ? 'rgba(242,179,61,0.24)' : 'rgba(10,20,38,0.82)', line: hot(z) ? AMBER : lit ? CYAN : LINE, r: 12, lw: lit ? 2.4 : 1.5});
+    box(g, stripX, y, stripW, 54, {fill: lit ? (sq ? EW.sel : 'rgba(79,214,255,0.24)') : hot(z) ? 'rgba(242,179,61,0.24)' : 'rgba(10,20,38,0.82)', line: hot(z) ? AMBER : lit ? CYAN : LINE, r: 12, lw: lit ? 2.4 : 1.5,
+      bar: hot(z) ? AMBER : lit ? EW.lit : null});
     text(g, p.name, stripX + stripW / 2, y + 34, 19, lit ? INK.text : INK.calm, {align: 'center', weight: 700});
   });
 
@@ -792,11 +796,12 @@ export function paintMap(g, W, H, s, tools = {}) {
   const shell = (r, title, what, sub) => {
     const x = {x: r.x + r.w - 46, y: r.y + 8, w: 38, h: 38, close: what, label: 'закрыть окно'};
     zones.win.push(x);
-    box(g, r.x, r.y, r.w, r.h, {fill: WIN, line: 'rgba(150,190,235,0.5)', r: 16, lw: 2});
-    text(g, title, r.x + 20, r.y + 33, 16, CYAN, {weight: 700});
+    if (!win(g, r.x, r.y, r.w, r.h, {hh: 50, body: WIN})) box(g, r.x, r.y, r.w, r.h, {fill: WIN, line: 'rgba(150,190,235,0.5)', r: 16, lw: 2});
+    text(g, title, r.x + 20, r.y + 33, 16, sq ? INK.text : CYAN, {weight: 700});
     if (sub) text(g, sub, r.x + 20 + tw(g, title, 16, 700) + 14, r.y + 33, 16, INK.dim);
-    box(g, x.x, x.y, x.w, x.h, {fill: hot(x) ? 'rgba(242,179,61,0.3)' : 'rgba(150,190,235,0.08)', line: hot(x) ? AMBER : LINE, r: 10});
-    text(g, '✕', x.x + x.w / 2, x.y + 27, 20, INK.text, {align: 'center', weight: 700});
+    if (sq) { if (hot(x)) { g.fillStyle = 'rgba(242,179,61,0.3)'; g.fillRect(x.x, x.y, x.w, x.h); } }   // (the other type: a bare ✕ in the header, as there)
+    else box(g, x.x, x.y, x.w, x.h, {fill: hot(x) ? 'rgba(242,179,61,0.3)' : 'rgba(150,190,235,0.08)', line: hot(x) ? AMBER : LINE, r: 10});
+    text(g, '✕', x.x + x.w / 2, x.y + 27, 20, hot(x) ? AMBER : INK.text, {align: 'center', weight: 700});
     return {x: r.x, y: r.y, w: r.w, h: r.h, win: true, label: 'окно: ' + title.toLowerCase()};
   };
   if (open === 'lens') {
@@ -804,7 +809,7 @@ export function paintMap(g, W, H, s, tools = {}) {
     LENSES.forEach((l, i) => {
       const y = LM.y + 50 + i * 64, cur = s.lens === l, z = {x: LM.x + 10, y, w: LM.w - 20, h: 58, lens: l, label: 'линза: ' + LENS_NAME[l].toLowerCase()};
       zones.win.push(z);
-      box(g, z.x, z.y, z.w, z.h, {fill: cur ? 'rgba(215,230,234,0.14)' : hot(z) ? 'rgba(242,179,61,0.22)' : 'rgba(150,190,235,0.04)', line: hot(z) ? AMBER : cur ? INK.text : LINE, r: 12, lw: cur ? 2.2 : 1.5});
+      box(g, z.x, z.y, z.w, z.h, {fill: cur ? 'rgba(215,230,234,0.14)' : hot(z) ? 'rgba(242,179,61,0.22)' : 'rgba(150,190,235,0.04)', line: hot(z) ? AMBER : cur ? INK.text : LINE, r: 12, lw: cur ? 2.2 : 1.5, bar: hot(z) ? AMBER : cur ? EW.lit : null});
       text(g, LENS_NAME[l], z.x + 18, z.y + 26, 21, cur ? INK.text : INK.calm, {weight: 700});
       text(g, LENS_HINT[l], z.x + 18, z.y + 48, 16, INK.dim);
     });
@@ -815,7 +820,7 @@ export function paintMap(g, W, H, s, tools = {}) {
     cards.forEach((c, n) => {
       const y = LK.y + 50 + n * 102, col = SEV_COLOR[c.sev], z = {x: LK.x + 10, y, w: LK.w - 20, h: 94, look: c.place, label: 'карточка: ' + c.title.toLowerCase()};
       zones.win.push(z);
-      box(g, z.x, z.y, z.w, z.h, {fill: hot(z) ? 'rgba(242,179,61,0.14)' : 'rgba(16,28,50,0.7)', line: hot(z) ? AMBER : col, r: 12, lw: c.sev === 'bad' ? 2.4 : 1.6});
+      box(g, z.x, z.y, z.w, z.h, {fill: hot(z) ? 'rgba(242,179,61,0.14)' : 'rgba(16,28,50,0.7)', line: hot(z) ? AMBER : col, r: 12, lw: c.sev === 'bad' ? 2.4 : 1.6, bar: hot(z) ? AMBER : col});
       text(g, c.tag, z.x + 16, z.y + 26, 16, col, {weight: 700});
       text(g, c.title, z.x + 16, z.y + 53, 20, INK.text, {weight: 700});
       lines(g, c.body, z.w - 32, 16, 1).forEach(l => text(g, l, z.x + 16, z.y + 78, 16, INK.calm));

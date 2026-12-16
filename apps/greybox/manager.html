@@ -53,6 +53,14 @@ body.eve .start button{font:600 14px "Exo 2",sans-serif;text-transform:uppercase
 body.eve kbd,body.eve .keys kbd{font:500 12px "Exo 2",sans-serif;border-radius:1px}
 body.eve .dbg .row b{font:600 11px "Exo 2",sans-serif;letter-spacing:.16em}
 body.eve .dbg button{font:500 13px "Exo 2",sans-serif;border-radius:1px;background:rgba(32,40,47,.9)}
+/* the windows of the other type: the top edge lit, the title in a band of the header, a button a dark plate with a lit bar on its left */
+body.eve .start>div,body.eve .dbg{box-shadow:inset 0 2px 0 #5BB6D8,0 0 0 1px rgba(0,0,0,.4);background:linear-gradient(rgba(91,182,216,.14),rgba(91,182,216,0) 18px),rgba(13,16,19,.95)}
+body.eve .start h1{margin:-26px -28px 16px;padding:16px 28px 12px;background:rgba(255,255,255,.05);border-bottom:1px solid var(--line);font-size:22px}
+body.eve .dbg h2{margin:-14px -16px 10px;padding:12px 16px 9px;background:rgba(255,255,255,.05);border-bottom:1px solid var(--line);font-size:18px}
+body.eve .start button{background:rgba(32,40,47,.95);color:var(--ink);border:1px solid var(--line);border-left:3px solid #5BB6D8}
+body.eve .start button:first-of-type{border-left-color:var(--signal)}
+body.eve .start button:hover,body.eve .dbg button:hover{background:rgba(91,182,216,.2)}
+body.eve .dbg button{border-left:3px solid #5BB6D8}
 </style>
 
 <canvas id="view"></canvas>
