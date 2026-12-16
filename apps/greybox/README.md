@@ -234,15 +234,47 @@ centre:
   filter with hiss, crackle and dropouts.
 - **The scenario «Внезапная атака»** (first button of the start card). The
   player is the junior sensor operator, not the captain: the alarm, the walk
-  to the capsule, then the corvet appears 300 km behind. The player has small
+  to the capsule, then the corvet appears 300 km ahead, in front of the
+  eyes (at first it was behind, and our own hull stood between the eye and
+  the fight). The player has small
   jobs (walls to cameras, confirm a track with F); the crew fight. A volley
   hits the ship, the second slug passes through the capsule above the crew,
   molten metal hangs along its path; the captain burns the engine and the
   drops drift aft and set on the wall. Then a group of missiles: lasers, then
   guns. Last, our own volley ends the corvet.
 
+After the third playtest:
+
+- **Voices.** The crew speak: about forty lines made once with ElevenLabs
+  voices (through Higgsfield) and kept inside the page as small mp3 files.
+  Rough male voices for the captain Руденко and the engineer Ося, a male
+  gunner Тимур, a female navigator Ким, and the player-operator's own lines
+  («Захват подтверждаю»). They play one at a time through a light radio
+  filter, and the subtitle shows while the line plays; the short calls of a
+  fight («Ракеты противника!», «Лазер взял ракету», «Сбили!») follow the log.
+- **The scope.** In the scenario a large window at the top left shows the
+  one object the fight is about: the corvet in the telescope, a missile under
+  the point defence seen from the side (rebuilt from radar and lidar, so the
+  beams and the tracers show), the wreck in the heat camera. The eye turns to
+  it by itself unless the mouse moved in the last seconds.
+- **The kill.** A hit that ends the corvet no longer just removes it: the
+  slugs go through the hull, it splits into five pieces that drift and turn,
+  the stern breaks away, the reactor flashes, then the pieces cool until the
+  heat camera loses them («ТЕПЛОВОЙ СЛЕД ПОТЕРЯН»). The crew close the task
+  («Задача выполнена. Отбой боевой тревоги. Продолжаем курс.») and only then
+  the end card comes. This works in free play too.
+- **The briefing film** (first button). About a minute, made in the engine
+  for a future interactive video: the mission on the map, one long move down
+  to the «Вереск» and around it with tags on its systems, the corvet, then a
+  model of the fight: the corvet fires, our hull takes hits from outside, the
+  same seen from the sensor seat; the title; then the scenario starts. Space
+  skips it. With the box ticked the film records itself to a `.webm` file
+  with its sound (the picture and the interface, 1280 × 720).
+
 `__orbital.frames(seconds)` plays frames by hand for checks in a hidden tab;
-`__orbital.crew` has `pierce`, `scn`, `confirm`, `fusion`, `drops` and `salvo`.
+`__orbital.crew` has `pierce`, `scn`, `confirm`, `fusion`, `drops`, `salvo`,
+`wreck`, `voice`, `scope` and `look`; `__orbital.cine` starts, skips and
+reads the film.
 
 Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
 example `python -m http.server -d apps/greybox/dist 8012`) and open
