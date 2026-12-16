@@ -31,7 +31,32 @@ requestAnimationFrame(loop);
 let started = false, dragging = false, lockWorks = false;
 const locked = () => document.pointerLockElement === canvas;
 const menu = () => { game.api.keys.clear(); $('#start').hidden = false; started = false; };
+// The menu of the debug (Ё or F2): a bench tool beside the system menu (EX-1); the world goes on behind it. The mouse is
+// free while it is open; the keys of the bench clock still work, the body stands.
+let dbgOpen = false;
+const TIME_KEYS = ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'BracketLeft', 'BracketRight', 'KeyT'];
+{
+  const all = game.api.debug.list();
+  for (const g of [...new Set(all.map(a => a.g))]) {
+    const row = document.createElement('div'); row.className = 'row';
+    const h = document.createElement('b'); h.textContent = g; row.append(h);
+    for (const a of all.filter(x => x.g === g)) {
+      const b = document.createElement('button'); b.textContent = a.t;
+      b.onclick = () => { const why = game.api.debug.run(a.id); $('#dbgOut').textContent = why || 'Сделано: ' + a.t; };
+      row.append(b);
+    }
+    $('#dbgList').append(row);
+  }
+}
+const debug = on => {
+  dbgOpen = on; $('#dbg').hidden = !on; game.api.keys.clear(); $('#dbgOut').textContent = '';
+  if (on) { if (locked()) document.exitPointerLock(); }
+  else if (started) lock();
+};
+$('#dbgClose').onclick = () => debug(false);
 document.addEventListener('keydown', e => {
+  if (e.code === 'Backquote' || e.code === 'F2') { e.preventDefault(); debug(!dbgOpen); return; }
+  if (dbgOpen) { if (e.code === 'Escape') debug(false); else if (TIME_KEYS.includes(e.code)) game.api.key(e.code, true); return; }
   if (!started) return;
   if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.code === 'Escape' && !locked()) { menu(); return; }
@@ -52,21 +77,23 @@ const lock = () => {
 // The post is chosen once, at the first entry (bench only); after that the one button left only continues.
 let entered = false;
 const enter = post => {
-  if (!entered && post !== 'shop') game.api.setPost(post, {boss: new URLSearchParams(location.search).get('boss') || 'push'});
+  if (!entered && post === 'story') game.api.startStory();
+  else if (!entered && post !== 'shop') game.api.setPost(post, {boss: new URLSearchParams(location.search).get('boss') || 'push'});
   entered = true;
-  for (const id of ['#go', '#go2', '#go3']) $(id).hidden = true;
-  $('#go').hidden = false; $('#go').textContent = 'Продолжить'; $('#posts').hidden = true;
+  for (const id of ['#go', '#go2', '#go3', '#go4']) $(id).hidden = true;
+  $('#go').hidden = false; $('#go').textContent = 'Продолжить'; $('#posts').hidden = true; $('#storyNote').hidden = true;
   started = true; $('#start').hidden = true; lock();
 };
 $('#go').onclick = () => enter('shop');
 $('#go2').onclick = () => enter('mayor');
 $('#go3').onclick = () => enter('worker');
-{ // a post given in the address (?post=) leaves only its own button
-  const post = game.api.district.d.post;
-  if (post !== 'shop') for (const [id, p] of [['#go', 'shop'], ['#go2', 'mayor'], ['#go3', 'worker']]) $(id).hidden = p !== post;
+$('#go4').onclick = () => enter('story');
+{ // a post given in the address (?post=, ?story=1) leaves only its own button
+  const post = game.api.story ? 'story' : game.api.district.d.post;
+  if (post !== 'shop') for (const [id, p] of [['#go', 'shop'], ['#go2', 'mayor'], ['#go3', 'worker'], ['#go4', 'story']]) $(id).hidden = p !== post;
 }
 canvas.addEventListener('click', () => { if (started && lockWorks && !locked()) lock(); });
 document.addEventListener('pointerlockchange', () => {
   if (locked()) { lockWorks = true; return; }
-  if (started) menu();
+  if (started && !dbgOpen) menu();
 });

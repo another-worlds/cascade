@@ -90,6 +90,9 @@ export const HSTAGES = [{at: 0, name: 'раскрой листа'}, {at: 0.17, n
 export const WORKS_FLEET = [{name: 'Нина Ершова', role: 'приёмщик флота'}, {name: 'Тимур Алиев', role: 'крановщик флота'}];
 export const HULL_STAFF = [{name: 'Глеб Сомов', role: 'мастер'}, {name: 'Ринат Юсупов', role: 'резчик'}, {name: 'Олег Данилов', role: 'гибщик'},
   {name: 'Вера Котова', role: 'сварщик'}, {name: 'Саша Мельник', role: 'сварщик'}, {name: 'Люба Зорина', role: 'крановщик'}, {name: 'Егор Панин', role: 'водитель транспортёра'}];
+// The deputy of the mayor (a step of the story of the bench, `story.mjs`; a proposal, Миша 16.12.2026): the levers of the
+// nodes and the cards that rise from them. The policies of the settlement, the dock and the governor stay the mayor's.
+export const NODE_LEVERS = ['feed', 'shcrews', 'teachers', 'stalls', 'medics'], DEPUTY_CARDS = ['chair', 'shuttle', 'modask', 'teacher'];
 export const REJECT_ASK = 3;                         // returns in two days that put a card on the mayor's stack
 export const CREWS_SH_MAX = 3, TEACH_MAX = 3, STALL_MAX = 3;
 export const WAGE_TOWN = {shuttle: 50, school: 70, market: 50};   // credits a day for one person
@@ -182,7 +185,7 @@ export function createDistrict(seed = 7) {
       {key: 'both', label: 'И то и другое', pros: 'Цель цеху сейчас, док через 2 дня', cons: `${CREW_FEE} кр, и за цехом придётся смотреть`},
     ]});
   const chairCard = () => ({id: 'chair-' + d.cards.length, kind: 'chair', from: 'Сборочный цех',
-    title: d.chair ? `Кто поведёт цех вместо ${person(d.chair).name}` : 'Ваше кресло в цеху пусто',
+    title: d.chair ? `Кто поведёт цех вместо ${person(d.chair).name}` : d.post === 'deputy' ? 'Кто поведёт цех после вас' : 'Ваше кресло в цеху пусто',
     text: 'Вы знаете этих людей по работе у станков. Как каждый поведёт цех, покажет время. Станок назначенного опустеет.',
     options: cand.filter(c => c.id !== d.chair && person(c.id).state === 'staff').map(c => ({key: 'p' + c.id, label: c.name, pros: c.pros, cons: c.cons}))});
   const ALARM = [
@@ -208,7 +211,7 @@ export function createDistrict(seed = 7) {
   // the levers of the mayor: a crew more at the dock (above), a medic more or less at the clinic
   function setMedics(n, any = false) {
     n = Math.max(1, Math.min(MEDICS_MAX, Math.round(n)));
-    if ((d.post !== 'mayor' && !any) || n === d.clinic.medics) return false;
+    if (!mine(any, 'medics') || n === d.clinic.medics) return false;
     if (!staffTo('clinic', n - 1)) { say('Биржа труда: свободных людей нет, медика взять негде.'); return false; }
     d.clinic.medics = n; S.healK = HEAL_K[n - 1];
     say(`Медпункт: медиков ${n}${n > 1 ? ', ' + (n - 1) * MEDIC_FEE + ' кр в сутки' : ''}. Травмированные вернутся ${n > 1 ? 'быстрее' : 'как прежде'}.`);
@@ -216,13 +219,14 @@ export function createDistrict(seed = 7) {
     return true;
   }
   // ---------- the levers of the town: the shuttle works, the school, the market, the policies ----------
-  // `any`: the mayor the player does not see pulls them too; the player's hand needs his chair
-  const mine = any => d.post === 'mayor' || any;
+  // `any`: the mayor the player does not see pulls them too; the player's hand needs his chair. The deputy of the story of
+  // the bench (`promote` below) holds the levers of the nodes; the policies (the cap, the levy) and the dock stay the mayor's.
+  const mine = (any, k) => d.post === 'mayor' || any || (d.post === 'deputy' && NODE_LEVERS.includes(k));
   const notch = (v, list) => list.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
   const staffless = what => say(`Биржа труда: свободных людей нет, ${what} взять негде.`);
   function setFeed(v, any = false) {
     v = Math.max(0, Math.min(FEED_MAX, Math.round(v / FEED_STEP) * FEED_STEP));
-    if (!mine(any) || v === d.feed) return false;
+    if (!mine(any, 'feed') || v === d.feed) return false;
     d.feed = v;
     say(v ? `Цеху челноков: ${v} модулей в сутки; остальное — доку для флота.` : 'Цеху челноков модули больше не идут: всё доку для флота.');
     d.events.push({type: 'lever', k: 'feed'});
@@ -230,7 +234,7 @@ export function createDistrict(seed = 7) {
   }
   function setShCrews(n, any = false) {
     n = Math.max(0, Math.min(CREWS_SH_MAX, Math.round(n)));
-    if (!mine(any) || n === d.works.crews) return false;
+    if (!mine(any, 'shcrews') || n === d.works.crews) return false;
     if (!staffTo('shuttle', n * CREW_PEOPLE)) { staffless('людей в бригаду цеха челноков'); return false; }
     d.works.crews = n;
     say(n ? `Цех челноков: бригад ${n}, людей ${n * CREW_PEOPLE}, ${n * CREW_PEOPLE * WAGE_TOWN.shuttle} кр в сутки. Собирает до ${n * CREW_RATE} модулей в сутки.` : 'Цех челноков закрыт: бригады вернулись на биржу труда.');
@@ -240,7 +244,7 @@ export function createDistrict(seed = 7) {
   function applyLearn() { S.learnK = 1 + LEARN_K * d.school.teachers; S.trainK = TRAIN_K * d.school.teachers; }
   function setTeachers(n, any = false) {
     n = Math.max(0, Math.min(TEACH_MAX, Math.round(n)));
-    if (!mine(any) || n === d.school.teachers) return false;
+    if (!mine(any, 'teachers') || n === d.school.teachers) return false;
     if (!staffTo('school', n)) { staffless('преподавателя'); return false; }
     d.school.teachers = n; applyLearn();
     say(n ? `Учебный центр: преподавателей ${n}, ${n * WAGE_TOWN.school} кр в сутки. Новички учатся быстрее и приходят сильнее.` : 'Учебный центр закрыт: преподаватели вернулись на биржу труда.');
@@ -251,7 +255,7 @@ export function createDistrict(seed = 7) {
   function applyRest() { S.restK = 1 + (dayOf(S.t) < d.market.boycott ? 0 : REST_K * d.market.stalls); }
   function setStalls(n, any = false) {
     n = Math.max(0, Math.min(STALL_MAX, Math.round(n)));
-    if (!mine(any) || n === d.market.stalls) return false;
+    if (!mine(any, 'stalls') || n === d.market.stalls) return false;
     if (!staffTo('market', n)) { staffless('торговца'); return false; }
     d.market.stalls = n; applyRest();
     say(n ? `Торговый ряд: лотков ${n}, ${n * WAGE_TOWN.market} кр в сутки. После смены людям есть куда потратить зарплату.` : 'Торговый ряд закрыт: торговцы вернулись на биржу труда.');
@@ -277,7 +281,7 @@ export function createDistrict(seed = 7) {
   // the cap on overtime: from above, over the manager's own lever (`rule8`, the old rule, is the cap at none)
   function setCap(c, any = false) {
     c = notch(c, CAPS);
-    if (!mine(any) || c === d.cap) return false;
+    if (!mine(any, 'cap') || c === d.cap) return false;
     d.cap = c; d.rule8 = c === 0; S.overMax = c;
     const words = c === 0 ? 'смены не длиннее 8 часов' : c === CAPS.at(-1) ? 'без потолка: переработка до 4 часов' : `переработка не больше ${c} ч`;
     force(`Правило поселения: ${words}`);
@@ -288,7 +292,7 @@ export function createDistrict(seed = 7) {
   }
   function setLevy(r, any = false) {
     r = notch(r, LEVIES);
-    if (!mine(any) || r === d.levy) return false;
+    if (!mine(any, 'levy') || r === d.levy) return false;
     d.levy = r; S.levy = r / 100;
     say(r ? `Налог на зарплату: ${r} %. Бюджет получит его с каждой выплаты, а недовольство растёт.` : 'Налог на зарплату отменён.');
     d.events.push({type: 'lever', k: 'levy'});
@@ -378,8 +382,8 @@ export function createDistrict(seed = 7) {
     },
   };
   function decide(id, key) {
-    if (d.post !== 'mayor') return false;
-    const c = d.cards.find(x => x.id === id && x.state === 'open');
+    if (d.post !== 'mayor' && d.post !== 'deputy') return false;
+    const c = d.cards.find(x => x.id === id && x.state === 'open' && (d.post === 'mayor' || DEPUTY_CARDS.includes(x.kind)));
     if (!c || !c.options.some(o => o.key === key)) return false;
     c.state = 'done'; c.chosen = key; c.doneAt = S.t;
     EFFECT[c.kind](key);
@@ -390,7 +394,7 @@ export function createDistrict(seed = 7) {
   // ---------- the chair of the shop manager ----------
   // The order is given now; the person takes over in an hour (a hand on the table changes the plan, people do it).
   function appoint(id) {
-    if (d.post !== 'mayor' || !cand.some(c => c.id === id) || id === d.chair || (d.next && d.next.id === id)) return false;
+    if ((d.post !== 'mayor' && d.post !== 'deputy') || !cand.some(c => c.id === id) || id === d.chair || (d.next && d.next.id === id)) return false;
     if (person(id).state !== 'staff') return false;
     d.next = {id, at: S.t + HANDOVER_H};
     for (const c of d.cards) if (c.kind === 'chair' && c.state === 'open') { c.state = 'done'; c.chosen = 'p' + id; c.doneAt = S.t; }
@@ -459,6 +463,7 @@ export function createDistrict(seed = 7) {
 
   // ---------- what rises to the mayor by other roads ----------
   function alarms() {
+    if (d.post === 'deputy') { townCards(true); return; }   // the deputy hears the nodes; the shop, the dock and the governor go to the mayor
     if (d.post !== 'mayor') return;
     const boss = d.chair ? person(d.chair).name : 'Цех без начальника';
     if (S.quits > d.quitsSeen) {
@@ -486,7 +491,7 @@ export function createDistrict(seed = 7) {
     townCards();
   }
   // what rises from the town: the fleet, the shuttle works, the school, the traders, the governor
-  function townCards() {
+  function townCards(deputy = false) {
     const W = d.works, day = dayOf(S.t), pct = Math.round(worksPct() * 100);
     if (W.crews === 0 && W.built === 0 && day >= 3 && ago('shuttle') > 4 && pool().length >= CREW_PEOPLE) card({id: 'shuttle-' + day, kind: 'shuttle', from: 'Флот',
       title: 'Флоту нужны челноки', text: `Флот берёт челноки и платит ${SHUTTLE_PRICE} кр за каждый. Челнок — ${SHUTTLE_N} модулей сборочного цеха и работа бригады. Свободных на бирже труда: ${pool().length}.`,
@@ -503,6 +508,7 @@ export function createDistrict(seed = 7) {
       title: 'Учебному центру нужен преподаватель', text: `В цеху новичков: ${newcomers()}, сила многих ещё неизвестна. Преподавателей сейчас ${d.school.teachers}. Каждый ещё ускоряет учёбу и присылает новичков сильнее.`,
       options: [{key: 'hire', label: 'Взять преподавателя', pros: 'Новички учатся быстрее и приходят сильнее', cons: `${WAGE_TOWN.school} кр в сутки из бюджета, человек уходит с биржи труда`},
         {key: 'no', label: 'Обойдёмся', pros: 'Бюджет цел', cons: 'Новички учатся сами, дольше'}]});
+    if (deputy) return;   // the levy, the returns (a policy) and the governor's rush are the mayor's
     if (d.levy >= 10 && d.market.stalls >= 1 && day >= d.market.boycott && ago('levy') > 3) card({id: 'levy-' + day, kind: 'levy', from: 'Торговый ряд',
       title: 'Торговцы просят снизить налог', text: `Налог на зарплату ${d.levy} %: у людей остаётся меньше, лотки пустеют. Торговцы просят вернуть ${LEVIES[Math.max(0, LEVIES.indexOf(d.levy) - 1)]} %.`,
       options: [{key: 'lower', label: `Снизить до ${LEVIES[Math.max(0, LEVIES.indexOf(d.levy) - 1)]} %`, pros: 'Меньше недовольства, торговля живёт', cons: 'Бюджет получает меньше'},
@@ -669,17 +675,17 @@ export function createDistrict(seed = 7) {
       d.events.push({type: 'shuttle', n: W.built});
     }
     // the fleet comes at 18:00 and takes what stands on the pad, and pays
-    if (hourOf(S.t) >= FLEET_H && W.pickDay !== dayOf(S.t)) {
-      W.pickDay = dayOf(S.t);
-      if (W.ready) {
-        const n = W.ready;
-        W.ready = 0; W.taken += n;
-        book('fleet', n * SHUTTLE_PRICE);
-        say(`Флот забрал челноков: ${n}, заплатил ${n * SHUTTLE_PRICE} кр.`);
-        if (d.bonus) { book('bonus', d.bonus.sum); say(`Губернатор: премия ${d.bonus.sum} кр за быстрый челнок.`); d.bonus = null; }
-        d.events.push({type: 'fleet', n});
-      }
-    }
+    if (hourOf(S.t) >= FLEET_H && W.pickDay !== dayOf(S.t)) { W.pickDay = dayOf(S.t); fleetTakes(); }
+  }
+  function fleetTakes() {
+    const W = d.works;
+    if (!W.ready) return;
+    const n = W.ready;
+    W.ready = 0; W.taken += n;
+    book('fleet', n * SHUTTLE_PRICE);
+    say(`Флот забрал челноков: ${n}, заплатил ${n * SHUTTLE_PRICE} кр.`);
+    if (d.bonus) { book('bonus', d.bonus.sum); say(`Губернатор: премия ${d.bonus.sum} кр за быстрый челнок.`); d.bonus = null; }
+    d.events.push({type: 'fleet', n});
   }
   // The mayor the player does not see keeps the town by a simple rule, once a day: the fleet first; what the dock
   // cannot take goes to the shuttle works; a teacher for a crowd of newcomers, a stall for discontent; the cap on
@@ -689,10 +695,14 @@ export function createDistrict(seed = 7) {
     if (d.rulesDay === day) return;
     d.rulesDay = day;
     const rich = d.budget >= 2500;
+    if (d.post === 'deputy') { townPolicies(); return; }   // the nodes are the deputy's now
     if (rich && d.dock.stock >= 12 && day >= 2 && pool().length >= CREW_PEOPLE) { setShCrews(Math.max(1, W.crews), true); setFeed(worksNeed(), true); }
     else if (d.feed > 0 && d.dock.stock < 3 && d.goal.state === 'open' && (d.days.at(-1)?.shipped ?? 0) < d.goal.target) setFeed(0, true);
     if (newcomers() >= 3 && d.school.teachers < 1 && d.budget >= 2000 && pool().length >= 1) setTeachers(1, true);
     if (avg('mood') > 0.35 && d.market.stalls < 2 && d.budget >= 2000 && pool().length >= 1) setStalls(d.market.stalls + 1, true);
+    townPolicies();
+  }
+  function townPolicies() {
     if (S.quits >= 4 && d.cap > 0) setCap(0, true); else if (S.quits >= 2 && d.cap > 2) setCap(2, true);
     if (d.budget < 1500 && d.levy === 0) setLevy(5, true); else if (d.budget > 5000 && d.levy > 0) setLevy(0, true);
   }
@@ -804,15 +814,76 @@ export function createDistrict(seed = 7) {
     return true;
   }
 
+  // ---------- the story of the bench (`story.mjs`): one body, one post after another ----------
+  // Миша, 16.12.2026: «начинаем за рабочего и поднимаемся до мэра». The player starts at a bench (post 'worker') and is
+  // moved up while the town goes on: to the shop office, to the deputy of the mayor, to the mayor. Bench only, a proposal:
+  // which of these steps is a grade and which a position in the game is not decided. Every person stays a person of the
+  // model (ADR 0004): the one who held the post goes back to his bench, or to the capital (the mayor, whom nobody sees).
+  // Returns '' when the post changed, or why it did not.
+  function promote(post) {
+    const me = person(d.me);
+    if (post === 'shop' && d.post === 'worker') {
+      if (!me) return 'нет рабочего';
+      if (me.state === 'clinic') return 'вы на больничном';
+      if (me.state !== 'staff') return 'вы не в штате цеха';
+      const old = d.chair;
+      shop.toOffice(me.id);
+      if (old) shop.toFloor(old);   // the bench you leave needs hands: the manager over you goes back to his
+      d.chair = null; d.next = null; d.fresh = false; d.post = 'shop';
+      // the shop's standing goal comes to the new manager with its card: how to reach it is his to choose now
+      const g = S.goal, day = dayOf(S.t);
+      shop.setGoal({from: 'Мэр поселения', now: S.days.at(-1)?.good ?? g.now, target: g.state === 'done' ? g.target + GOAL_STEP : g.target, byDay: day + GOAL_DAYS - 1, n: g.n || 1});
+      say(`Начальник цеха — вы.${old ? ` ${person(old).name} возвращается к станку.` : ''}`);
+      d.events.push({type: 'post', post});
+      return '';
+    }
+    if (post === 'deputy' && d.post === 'shop') {
+      if (me) { me.state = 'town'; me.job = 'hall'; me.duty = false; me.bench = -1; }   // from the shop office to the town hall
+      d.post = 'deputy'; d.chair = null; d.next = null;
+      card(chairCard());
+      say('Вы — заместитель мэра по хозяйству поселения. Цех без начальника, пока вы не назначите преемника.');
+      d.events.push({type: 'post', post});
+      return '';
+    }
+    if (post === 'mayor' && d.post === 'deputy') {
+      // the mayor before you goes to the capital; the governor sends his goal to you
+      const day = dayOf(S.t), last = d.days.slice(-2), now = last.length ? Math.round(last.reduce((a, x) => a + x.shipped, 0) / last.length) : d.goal.now;
+      Object.assign(d.goal, {now, target: Math.max(d.goal.target, Math.ceil((now + GOAL_STEP) / GOAL_STEP) * GOAL_STEP), byDay: day + GOAL_DAYS, state: 'open', asked: null});
+      d.post = 'mayor'; d.seenDays = S.days.length; d.quitsSeen = S.quits;
+      d.cards = d.cards.filter(c => c.id !== 'gov');
+      card(govCard());
+      say('Вы — мэр поселения. Губернатор прислал цель.');
+      d.events.push({type: 'post', post});
+      return '';
+    }
+    return 'так не повышают';
+  }
+
+  // bench only, for the menu of the debug: the doors the day uses, opened now. Metal comes by its train (a named source),
+  // the fleet takes and pays as at 18:00: nothing appears or goes outside the books.
+  const debug = {
+    train() {
+      const H = d.hulls;
+      if (H.train) return 'Поезд уже идёт или стоит у склада.';
+      if (METAL_YARD - H.yard < TRAIN_CAP) return 'На складе металла нет места под целый состав.';
+      const t0 = S.t + TRAIN_RUN_H;
+      H.train = {n: TRAIN_CAP, left: TRAIN_CAP, tc: S.t, t0, t1: t0 + TRAIN_STAY_H, t2: t0 + TRAIN_STAY_H + TRAIN_RUN_H};
+      H.came += TRAIN_CAP; H.trains++;
+      say(`Поезд с металлом вызван: ${TRAIN_CAP} т, будет у склада через час.`);
+      return '';
+    },
+    fleet() { if (!d.works.ready) return 'На площадке нет готового челнока.'; fleetTakes(); return ''; },
+  };
+
   return {
-    shop, d, cand,
+    shop, d, cand, promote, debug,
     advance, decide, appoint, setPost, setMedics, requestGoal,
     setFeed, setShCrews, setTeachers, setStalls, setCap, setLevy, buyMeal, ledger, weakLedger, worksPct, worksNeed, worksStage, worksHold, worksEta, handTake, handFit, handBack, pool, newcomers,
     metalLedger, hullsPct, hullsStage, hullsHold, hullNo,
     staffOf: job => jobOf(job),
     setLever: (k, v) => LEVERS_T[k] ? LEVERS_T[k](v) : false,
     hireCrew: () => d.post === 'mayor' && crew(),
-    openCards: () => d.post === 'mayor' ? d.cards.filter(c => c.state === 'open') : [],
+    openCards: () => d.post === 'mayor' ? d.cards.filter(c => c.state === 'open') : d.post === 'deputy' ? d.cards.filter(c => c.state === 'open' && DEPUTY_CARDS.includes(c.kind)) : [],
     drain() { const e = d.events; d.events = []; return e; },
     seat: id => id === d.chair ? 'chair' : d.next && d.next.id === id ? 'next' : 'bench',
     avg,

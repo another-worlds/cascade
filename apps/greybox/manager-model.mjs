@@ -276,18 +276,7 @@ export function createShop(seed = 7) {
     }
     // the truck with kits: once a day, as many as ordered and as the store can take; a loader carries a pallet at a time
     const day = dayOf(s.t);
-    if (s.supplyDay !== day && s.t >= 24 * (day - 1) + SUPPLY_H - 1e-9) {
-      s.supplyDay = day;
-      const want = Math.max(0, Math.min(s.order, STORE_CAP - s.stock));
-      const n = Math.min(want, Math.max(0, Math.floor(s.fund / KIT_FEE)));   // kits are not sold on credit
-      if (n < want) say(n ? `Фонда хватило только на ${n} комплектов из ${want}.` : 'Фонд пуст: машина с сырьём не пришла.');
-      if (n > 0) {
-        s.fund -= n * KIT_FEE;
-        s.supply = {left: n, n, acc: 0};
-        say(`Машина с сырьём: ${n} комплектов, −${n * KIT_FEE} кр.`);
-        s.events.push({type: 'truck', n});
-      } else if (s.order > 0 && !want) say('Склад полон: машина с сырьём сегодня не нужна.');
-    }
+    if (s.supplyDay !== day && s.t >= 24 * (day - 1) + SUPPLY_H - 1e-9) { s.supplyDay = day; truck(); }
     if (s.supply) {
       s.supply.acc += dt;
       while (s.supply && s.supply.acc >= UNLOAD_H) {
@@ -378,6 +367,18 @@ export function createShop(seed = 7) {
     return true;
   }
 
+  // the truck with kits: as many as ordered and as the store can take, paid from the fund (kits are not sold on credit)
+  function truck() {
+    const want = Math.max(0, Math.min(s.order, STORE_CAP - s.stock));
+    const n = Math.min(want, Math.max(0, Math.floor(s.fund / KIT_FEE)));   // kits are not sold on credit
+    if (n < want) say(n ? `Фонда хватило только на ${n} комплектов из ${want}.` : 'Фонд пуст: машина с сырьём не пришла.');
+    if (n > 0) {
+      s.fund -= n * KIT_FEE;
+      s.supply = {left: n, n, acc: 0};
+      say(`Машина с сырьём: ${n} комплектов, −${n * KIT_FEE} кр.`);
+      s.events.push({type: 'truck', n});
+    } else if (s.order > 0 && !want) say('Склад полон: машина с сырьём сегодня не нужна.');
+  }
   function injure(p) {
     const days = 1 + Math.floor(ri() * 3);
     p.state = 'clinic'; p.duty = false; p.bench = -1; p.healAt = s.t + 24 * days * s.healK;
@@ -496,6 +497,12 @@ export function createShop(seed = 7) {
     advance(dh) { if (dh > 0) stepTo(s.t + dh); },
     decide, plan, hire, withdrawGoal, setGoal, setRegime, toOffice, toFloor,
     setPace, setOver, setOrder, requestGoal, join, takeKit, handMade, watch, sendHome, rest,
+    // bench only, for the menu of the debug: the same doors the day uses, opened now
+    debug: {
+      // today's truck, now (or one more, when today's has come and gone)
+      truck() { if (s.supply) return 'Машина с сырьём уже разгружается.'; s.supplyDay = dayOf(s.t); truck(); return ''; },
+      injure() { const a = staff().filter(p => p.duty && !p.byHand); if (!a.length) return 'Никого у станков нет.'; injure(a[Math.floor(ri() * a.length)]); return ''; },
+    },
     windows: () => windowsOf(s.over),
     regimeName: () => regimeName(s.over),
     openCards: () => s.cards.filter(c => c.state === 'open'),

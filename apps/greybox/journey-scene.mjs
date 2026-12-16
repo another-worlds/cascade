@@ -248,10 +248,14 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
   // ---------- going ----------
   const tramLeg = line(new V3(TX, 0, STOP.town), new V3(TX, 0, STOP.city), 90);
   const state = {tramTrips: 0, flights: 0, phase: '', seam: 0};
+  // The story of the bench (`story.mjs`) closes the settlement: `gate(car)` says why a car may not go, or nothing.
+  let gate = () => '';
+  const shut = c => !c.run && gate(c) || '';
   function go(c, P) {
     if (c.run) return 'Уже в пути.';
     if (P.car !== c) return c === tram ? 'Войдите в вагон.' : 'Войдите в корабль.';
     if (c === ship && !FLIGHT) return NO_CAP;
+    if (shut(c)) return shut(c);
     const back = c.at === (c === tram ? 'city' : 'capital');
     c.run = {t: 0, back, i: 0}; c.shut(true); c.at = '';
     return c === tram ? (back ? 'Трамвай идёт в поселение.' : 'Трамвай идёт в город: 10 км.') : (back ? 'Корабль идёт в город.' : 'Корабль идёт в столицу: 400 км.');
@@ -291,8 +295,9 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
         text(g, `${Math.round(tram.v * 3.6)} км/ч`, 24, 118, 64, INK.text, {weight: 600});
         text(g, `до ${tram.run.back ? 'поселения' : 'пересадочного узла'} ${km(left)}`, 24, 164, 28, INK.dim);
       } else {
-        text(g, tram.at === 'town' ? 'E — ехать в город' : 'E — ехать в поселение', 24, 112, 46, INK.attention, {weight: 600});
-        text(g, tram.at === 'town' ? '10 км · у края города пересадка на корабль в столицу' : '10 км · завод, док, мэрия', 24, 158, 24, INK.dim);
+        if (shut(tram)) { text(g, 'ВЫЕЗД ПО ПРОПУСКУ', 24, 112, 46, INK.danger || INK.attention, {weight: 600}); const why = shut(tram); text(g, why, 24, 158, Math.min(22, (W - 48) / (why.length * 0.5)), INK.dim); }
+        else text(g, tram.at === 'town' ? 'E — ехать в город' : 'E — ехать в поселение', 24, 112, 46, INK.attention, {weight: 600});
+        if (!shut(tram)) text(g, tram.at === 'town' ? '10 км · у края города пересадка на корабль в столицу' : '10 км · завод, док, мэрия', 24, 158, 24, INK.dim);
       }
     });
     ship.panel.paint((g, W, H) => {
@@ -343,6 +348,7 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
     if (c.run) return c === tram ? `В пути: ${Math.round(tram.v * 3.6)} км/ч` : `В полёте: ${state.phase}`;
     if (P.car !== c) return c === tram ? 'Трамвай в город — войдите в вагон' : 'Челнок в столицу — войдите';
     if (!near) return 'Пульт — подойдите ближе';
+    if (shut(c)) return shut(c);
     return c === tram ? (c.at === 'town' ? 'E — ехать в город' : 'E — ехать в поселение') : !FLIGHT ? NO_CAP : (c.at === 'city' ? 'E — лететь в столицу' : 'E — лететь в город');
   }
   function use(u, P) {
@@ -364,5 +370,5 @@ export function buildJourney({THREE, scene, solids, floors, blockers, S, panel, 
     return {x: cap.term.x, y: PORT.y, z: cap.term.z + 1.6, yaw: 0};
   }
   tram.sync(); ship.sync(); paint();
-  return {cars: [tram, ship], tram, ship, tick, pick, label, use, go, place, state, STOP, HUB, PORT, FLIGHT, cap, capG, tramLeg};
+  return {cars: [tram, ship], tram, ship, tick, pick, label, use, go, place, state, setGate(f) { gate = f || (() => ''); tPaint = -1e9; }, STOP, HUB, PORT, FLIGHT, cap, capG, tramLeg};
 }

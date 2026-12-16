@@ -1,7 +1,7 @@
 // Check the insides of the settlement on the manager bench, in Node, without a browser or a GPU: the flats of
 // the house of the three posts, the training centre, the market row, the shuttle works and the hull shop. The page is played
 // by the body, as in `manager-check.mjs`, which runs this file at its end; alone it takes a minute or two.
-// Usage (from apps/greybox, after npm ci): node manager-check-inside.mjs [homes] [town] [shuttle] [hulls]
+// Usage (from apps/greybox, after npm ci): node manager-check-inside.mjs [homes] [town] [shuttle] [hulls] [story]
 // With no name every section runs. Each check names what it proves; the exit code is not 0 if one fails.
 import { harness } from './check-kit.mjs';
 import { createDistrict, STAGES, SHUTTLE_N, WORKS_STORE, HAUL_H, UNLOAD_H, HULL_METAL, METAL_YARD, TRAIN_CAP, TRAIN_AT, HULL_READY_MAX, HULL_TRIP_H, HSTAGES, HULL_STAFF } from './district-model.mjs';
@@ -1126,6 +1126,116 @@ if (want('hulls')) {
     check(evening[0] > 0 && evening.every((n, k) => k === 0 || n <= evening[k - 1]) && evening.at(-1) === 0, 'hull shop people: after the shift the people are seen walking to the person door one after another, and then they are gone', `in view in the evening: ${evening.filter((_, k) => k % 6 === 0).join(' ')}`);
     check(!clump && apart > 0, 'hull shop people: in the morning they come in by the door one after another, and no two of them walk as one figure', clump || `${apart} pairs of walkers seen, each apart`);
   }
+}
+
+// ---------- the story of the bench «Пропуск», the keys of the bench clock, the menu of the debug ----------
+// (Миша, 16.12.2026: time faster and slower by keys; a menu that calls events for the debug; a story from the worker up
+// to the mayor, then out of the closed settlement to the city and the capital.) The steps are done by the model's own
+// doors where they are cheap (the reader, the cards, the levers, the plan, the visits); the long ones (two modules by hand,
+// a goal met over days, a shuttle taken, the flight) are marked by the menu of the debug, the same door a tester uses.
+if (want('story')) {
+  const {KIT_FEE} = await import('./manager-model.mjs');
+  const {ACTS} = await import('./story.mjs');
+  const {tick, press, texts} = h;
+  const A = h.open('?story=1&speed=1'), st = A.story, d = A.district.d, s = A.shop.s, J = A.J, P = A.P;
+  const facts = () => A.storyFacts();
+  const board = () => tick(40);   // the story is read with the boards, twice a second
+  const people = () => s.people.length, money = () => s.fund + d.budget;
+  const meP = () => s.people.find(p => p.id === d.me);
+  board();
+  check(d.post === 'worker' && st && st.act().id === 'worker' && /СЮЖЕТ · I из 5 · РАБОЧИЙ/.test(texts(A.quest)) && texts(A.quest).includes(ACTS[0].steps[0].text),
+    'story: ?story=1 starts at a bench as a worker, and the step to do is at the top of the visor', texts(A.quest).slice(0, 160));
+  // the settlement is closed: no pass, no tram out and no ship from the hub
+  const gateNo = J.go(J.tram, {car: J.tram});
+  tick(60);   // the panel of the tram is painted now and then
+  check(/Пропуск/.test(gateNo) && !J.tram.run && J.tram.at === 'town' && /ВЫЕЗД ПО ПРОПУСКУ/.test(texts(J.tram.panel)),
+    'story: before the pass the tram does not leave the settlement and says why', gateNo);
+  // the keys of the bench clock: + and − step through ×1..×60, never below ×1 (no pause, WORLD-3)
+  const seen = [];
+  for (let i = 0; i < 7; i++) { press('Equal'); seen.push(A.speed); }
+  for (let i = 0; i < 8; i++) { press('Minus'); seen.push(A.speed); }
+  press('BracketRight'); seen.push(A.speed); press('BracketLeft'); seen.push(A.speed);
+  check(seen.join(',') === '2,5,10,20,60,60,60,20,10,5,2,1,1,1,1,2,1', 'bench clock: + and − (and ] [) step the speed up and down, ×1 to ×60, never to a stop', seen.join(','));
+
+  // act I: the worker. The reader at the gate is the works' own door; the two modules are marked by the menu
+  A.works.clock(); board();
+  const sI = st.s.done['worker.clock'];
+  A.debug.run('step'); A.debug.run('step'); board();
+  const before = {people: people(), money: money(), boss: s.people.find(p => p.state === 'manager')};
+  A.openProjection(); tick(90); A.proj.view = 'me'; board(); A.closeProjection(); tick(60);
+  const me = meP(), old = before.boss && s.people.find(p => p.id === before.boss.id);
+  check(sI && d.post === 'shop' && st.act().id === 'shop' && me.state === 'manager' && old && old.state === 'staff',
+    'story act I: clocked in, two modules, the tab of the shift seen: the worker becomes the shop manager, the one over him goes back to his bench', `${d.post}, me ${me.state}, old ${old && old.state}`);
+  check(people() === before.people && money() === before.money && A.shop.openCards().some(c => c.id === 'goal' && c.state === 'open'),
+    'story act I: the post changes nothing in the books (the people, the fund and the budget are the same) and the new manager gets the goal card', `${before.people}→${people()}, ${before.money}→${money()}`);
+
+  // act II: the shop manager. The office is seen, the card, a lever and a person on the ring are the shop's own doors
+  P.pos.set(A.OF.x1 + 2, A.OF.y, A.OF.z1 + 2); board();
+  A.shop.decide('goal', A.shop.openCards().find(c => c.id === 'goal').options[0].key);
+  A.shop.setPace(s.pace > 1 ? 1 : 1.1);
+  const move = s.people.find(p => p.state === 'staff' && p.id !== d.me);
+  A.shop.plan(move.id, move.shift === 'A' ? 'B' : 'A');
+  board();
+  const sII = ACTS[1].steps.slice(0, 4).every(x => st.s.done['shop.' + x.id]);
+  A.debug.run('step');   // the goal of the shop, met over days
+  const b2 = {people: people(), money: money()};
+  P.pos.set(30, 0, 118); board();   // (from the dock: the body is out of both offices)
+  check(sII && d.post === 'deputy' && st.act().id === 'deputy' && meP().state === 'town' && !d.chair,
+    'story act II: the office, the card, a lever, a person moved: the shop manager becomes the deputy of the mayor and the shop waits for his heir', `${d.post}, me ${meP().state}`);
+  check(people() === b2.people && money() === b2.money && A.district.openCards().length > 0 && A.district.openCards().every(c => ['chair', 'shuttle', 'modask', 'teacher'].includes(c.kind)),
+    'story act II: the post changes nothing in the books, and only the cards of the nodes rise to the deputy', A.district.openCards().map(c => c.kind).join(','));
+  const cap0 = d.cap, t0 = d.school.teachers;
+  check(!A.district.setCap(cap0 === 2 ? 4 : 2) && d.cap === cap0 && A.district.setTeachers(t0 + 1) && d.school.teachers === t0 + 1,
+    'story act III: the deputy holds the levers of the nodes, not the policies of the mayor (the cap of the overtime stays)', `cap ${cap0}→${d.cap}, teachers ${t0}→${d.school.teachers}`);
+
+  // act III: the deputy. The heir by the card, the nodes by the levers and by the legs
+  const chair = A.district.openCards().find(c => c.kind === 'chair');
+  A.district.decide(chair.id, chair.options[0].key);
+  const visit = (x, z, y = 0) => { P.pos.set(x, y, z); board(); };
+  const B = A.S.B, L = A.T.LAND || null;
+  visit((B.clinic.x1 + B.clinic.x2) / 2, B.clinic.z1 - 4); A.district.setMedics(d.clinic.medics === 1 ? 2 : 1);
+  visit(84, 62); A.district.setStalls(d.market.stalls + 1);
+  visit(167, 64); A.district.setFeed(d.feed === 0 ? 6 : 0);
+  visit(162, 23); visit(127, 62); visit(60, 130);
+  board();
+  const sIII = ACTS[2].steps.slice(0, 7).map(x => (st.s.done['deputy.' + x.id] ? '+' : '-') + x.id).join(' ');
+  check(!sIII.includes('-'), 'story act III: the heir appointed, the clinic, the school, the market, the hull shop, the shuttle works and the dock visited and set', sIII);
+  A.debug.run('step');   // a shuttle taken by the fleet
+  const stood = P.pos.clone();
+  board();
+  check(d.post === 'mayor' && st.act().id === 'mayor' && A.district.openCards().some(c => c.id === 'gov') && d.goal.state === 'open' && d.goal.byDay > A.shop.day() && A.kit.position.distanceTo(A.KO) < 1e-6 && P.pos.distanceTo(stood) < 1e-6,
+    'story act III: the deputy becomes the mayor where he stands, the governor sends his goal, and the desk of the office stands in the tower (moved while nobody looked)', `${d.post}, goal ${d.goal.target} by ${d.goal.byDay}`);
+
+  // act IV: the mayor. The tower, the governor's card; the goal met over days is marked
+  visit(A.S.OFF.x, A.S.OFF.z, A.S.OFF.y);
+  A.district.decide('gov', 'push'); board();
+  const sIV = st.s.done['mayor.tower'] && st.s.done['mayor.gov'];
+  A.debug.run('step'); board();
+  check(sIV && st.pass && st.act().id === 'road', 'story act IV: the tower, the governor\'s card, his goal: the pass is given', `pass ${st.pass}`);
+  const ride = J.go(J.tram, {car: J.tram});
+  check(!!J.tram.run && /город/.test(ride), 'story act V: with the pass the tram goes to the city', ride);
+
+  // act V: the road. The hub (the place of the bench, the ride is ten minutes); the flight needs the capital, absent here
+  J.tram.run = null; J.tram.shut(false);
+  A.goPlace('city'); board();
+  A.debug.run('step'); board();
+  check(st.s.done['road.tram'] && st.end && /пройден/.test(st.view(facts()).line), 'story act V: at the hub and then in the capital the story ends', st.view(facts()).line);
+
+  // the menu of the debug: the doors of the day opened now, nothing outside the books
+  const D2 = h.open('?speed=1'), s2 = D2.shop.s, d2 = D2.district.d;
+  const list = D2.debug.list();
+  check(['Время', 'События', 'Сюжет', 'Места'].every(g => list.some(a => a.g === g)), 'debug menu: time, events, story and places', list.map(a => a.id).join(','));
+  const f0 = s2.fund, day0 = s2.supplyDay;
+  const tr = D2.debug.run('truck'), n = s2.supply && s2.supply.n;
+  check(tr === '' && n > 0 && f0 - s2.fund === n * KIT_FEE && D2.debug.run('truck') !== '', 'debug menu: the truck with kits comes now and is paid from the fund, kit by kit; a second one waits for the first', `${n} kits, ${f0}→${s2.fund}, day ${day0}→${s2.supplyDay}`);
+  const came = d2.hulls.came, tr2 = D2.debug.run('train');
+  check(tr2 === '' ? d2.hulls.came - came === 24 && !!d2.hulls.train : !!d2.hulls.train && d2.hulls.came === came, 'debug menu: the metal train comes by its rail, counted as it comes, or says it is already on the way', tr2 || `+${d2.hulls.came - came} t`);
+  const fl = D2.debug.run('fleet'), tk = d2.works.taken;
+  check(d2.works.ready ? fl === '' : fl !== '' && d2.works.taken === tk, 'debug menu: the fleet takes only a shuttle that is there', fl);
+  const tt = s2.t; D2.debug.run('h1');
+  check(Math.abs(s2.t - tt - 1) < 1e-9 && D2.debug.run('nothing') !== '', 'debug menu: +1 hour moves the bench clock by one hour; an unknown line does nothing', `${tt}→${s2.t}`);
+  const cl = s2.people.filter(p => p.state === 'clinic').length, inj = D2.debug.run('injury');
+  check(inj === '' ? s2.people.filter(p => p.state === 'clinic').length === cl + 1 : true, 'debug menu: an injury sends one person from a bench to the clinic', inj || `${cl}→${cl + 1}`);
 }
 
 console.log(`\ninside: ${h.stats.frames} frames, ${h.stats.draws} draws in the last`);

@@ -190,7 +190,8 @@ function passport(s, k) {
 function lookCards(s, here) {
   const T = s.town, S = s.shop, tr = s.trip, G = T.goal, out = [];
   const add = (sev, tag, title, body, place, at) => out.push({sev, tag, title, body, place, at});
-  if (s.decisions > 0) add('warn', s.post === 'mayor' ? 'РЕШЕНИЕ · ПОСЕЛЕНИЕ' : 'РЕШЕНИЕ · ЦЕХ', 'Ждёт решения', `карточек в стопке: ${s.decisions}`, s.post === 'mayor' ? 'town' : 'shop', s.post === 'mayor' ? 'hall' : 'office');
+  const town = s.post === 'mayor' || s.post === 'deputy';   // (the deputy of the story of the bench holds the cards of the nodes)
+  if (s.decisions > 0) add('warn', town ? 'РЕШЕНИЕ · ПОСЕЛЕНИЕ' : 'РЕШЕНИЕ · ЦЕХ', 'Ждёт решения', `карточек в стопке: ${s.decisions}`, town ? 'town' : 'shop', town ? 'hall' : 'office');
   if (S.goal.state === 'open' && S.lastGood != null && S.lastGood < S.goal.target)
     add('bad', 'РАСХОДИТСЯ · ЦЕХ', 'Цель и темп не сходятся', `цель ${fmt(S.goal.target)} в сутки к ${S.goal.byDay}-му дню, вчера ${fmt(S.lastGood)} (${fmt(S.lastGood - S.goal.target)})`, 'shop', 'floor');
   if (T.goal.state === 'open' && T.shipped != null && T.shipped < T.goal.target)

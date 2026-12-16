@@ -269,7 +269,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
   const mine = () => { const p = me(); return p && p.state === 'staff' && p.duty && p.bench >= 0 ? p.bench : -1; };
   const wp = blank();   // the module in your hands
   // The hands: a tool (`tool`) or a part (`hand`, the layer, in `wp.at`), never both; the belt takes the tools.
-  const H = {tool: null, at: Object.fromEntries(TOOLS.map(t => [t, 'board'])), turn: 0, lock: false, clocked: false, made: 0, serial: 0,
+  const H = {tool: null, at: Object.fromEntries(TOOLS.map(t => [t, 'board'])), turn: 0, lock: false, clocked: false, made: 0, serial: 0, total: 0, everClocked: false,
     get hand() { const i = wp.at.indexOf('hand'); return i < 0 ? null : i; },
     get belt() { return TOOLS.filter(t => H.at[t] === 'belt'); }};
   // in the first-person view: the part in the hand (scaled to a hand), the tool in the hand, the tools on the belt
@@ -372,7 +372,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       LAYERS.forEach((L, i) => { if (wp.at[i] !== 'mod') bad.push(`нет: ${L.name.toLowerCase()}`); else if (wp.tight[i].some(t => !t)) bad.push(`не затянуто: ${L.name.toLowerCase()}`); });
       if (bad.length) return `Стенд верстака: не годен — ${bad.join('; ')}`;
       if (!shop.handMade(p.id)) return '';
-      const name = modName(); Object.assign(wp, blank()); H.made++;
+      const name = modName(); Object.assign(wp, blank()); H.made++; H.total++;   // (`total`: all the modules your hands made, for the story of the bench)
       return `Стенд верстака: ${name} — выход 100 %, годен. Модуль сдан. За смену: ${H.made}.`;
     }
     if (w === 'board') return H.tool ? `Повесьте ${TOOL_NAME[H.tool]} на его контур.` : '';
@@ -438,7 +438,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     const p = me(); if (!p) return '';
     if (H.clocked) { H.clocked = false; return `Смена закрыта. Собрано модулей: ${H.made}, сдельно ${H.made * PIECE} кр.`; }
     if (p.state === 'clinic') return 'У вас больничный: в цех пока нельзя.';
-    H.clocked = true; H.made = 0;
+    H.clocked = true; H.made = 0; H.everClocked = true;
     return p.duty ? `Смена открыта. Ваш станок — ${p.bench + 1}.` : `Отмечено. Ваша смена ${p.shift} начнётся в ${hm(shop.window(p.shift)[0])}.`;
   }
   // for the card «Моя смена» in the visor: the order of the work with the marks, and what the hands hold

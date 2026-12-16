@@ -62,22 +62,27 @@
 import { panel, text, INK } from './devices.mjs';
 import { BENCHES, LEVERS, KIT_FEE, STORE_CAP, WAGE, clockOf, dayOf } from './manager-model.mjs';
 import { paintMap, MAP_BG, PRESETS, LENSES, SPAN_MIN, SPAN_MAX } from './visor-map.mjs';
-import { createDistrict, SHUTTLE_N, CREWS_MAX, MEDICS_MAX, CREW_FEE, MEDIC_FEE, FEED_MAX, FEED_STEP, CREWS_SH_MAX, TEACH_MAX, STALL_MAX, CREW_PEOPLE, WAGE_TOWN, BOOKS, CAPS, LEVIES } from './district-model.mjs';
+import { createDistrict, SHUTTLE_N, CREWS_MAX, MEDICS_MAX, CREW_FEE, MEDIC_FEE, FEED_MAX, FEED_STEP, CREWS_SH_MAX, TEACH_MAX, STALL_MAX, CREW_PEOPLE, WAGE_TOWN, BOOKS, CAPS, LEVIES, NODE_LEVERS } from './district-model.mjs';
 import { buildSettlement } from './settlement-scene.mjs';
 import { buildWorks } from './works-scene.mjs';
 import { buildJourney } from './journey-scene.mjs';
 import { buildHomes } from './homes-scene.mjs';
 import { buildTown, LAND } from './town-scene.mjs';
 import { buildTransit } from './transit-scene.mjs';
+import { createStory, PREMISE } from './story.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas, capital}) {
   const Q = new URLSearchParams(search);
   const district = createDistrict(Number(Q.get('seed')) || 7);
   const shop = district.shop, D = district.d;
-  const mayor = () => D.post === 'mayor', worker = () => D.post === 'worker', boss = () => D.post === 'shop';
+  const mayor = () => D.post === 'mayor', worker = () => D.post === 'worker', boss = () => D.post === 'shop', deputy = () => D.post === 'deputy';
+  // ?story=1: the story of the bench (`story.mjs`): the player starts as a worker and rises to the mayor
   if (Q.get('post') === 'mayor') district.setPost('mayor');
-  else if (Q.get('post') === 'worker') district.setPost('worker', {boss: Q.get('boss') || 'push'});
-  const SPEEDS = [1, 5, 20, 60];
+  else if (Q.get('post') === 'worker' || Q.get('story') === '1') district.setPost('worker', {boss: Q.get('boss') || 'push'});
+  // The speed of the bench clock (a bench tool, WORLD-3: never a pause, ×1 is the least). T steps through four of them as
+  // before; + and − (or ] and [) step up and down one at a time (Миша, 16.12.2026: «время ускорять хоткеями и обратно»).
+  const SPEEDS = [1, 2, 5, 10, 20, 60], T_STEPS = [1, 5, 20, 60];
+  let story = null, kitWant = null;   // the story of the bench and where its office furniture is to stand (see `startStory`)
   let speed = SPEEDS.includes(Number(Q.get('speed'))) ? Number(Q.get('speed')) : 1;
   // «A decision stops the time» (Misha, 16.12.2026: at a high speed the decisions fly past). A new card for the
   // player's post holds the bench clock until the card is answered, or T lets the time go on. Key P switches the
@@ -589,6 +594,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   note.mesh.position.set(0, -0.165, -0.3); visor.add(note.mesh);
   const label = panel(THREE, 0.32, 0.02, 80, {order: 1700});
   label.mesh.position.set(0, -0.07, -0.3); visor.add(label.mesh);
+  // the story of the bench (`story.mjs`): the step to do, at the top of the visor; the whole story is a tab of the strategic view
+  const quest = panel(THREE, 0.36, 0.03, 120, {order: 1700});
+  quest.mesh.position.set(0, 0.172, -0.3); visor.add(quest.mesh); quest.mesh.visible = false;
   let noteText = '', noteUntil = 0, labelText = null;
   const say = (t, s = 6) => { noteText = t; noteUntil = tNow + s * 1000; };
 
@@ -602,7 +610,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // view in metres; it eases toward `to` (`fl` is the flight under way). `open` is the drop-down or window open (lens, look, legend),
   // `place` the place whose passport is open, `walk` «пройти срез».
   const mp = {view: {x: 0, z: 0, span: 40}, to: {x: 0, z: 0, span: 40}, fl: null, lens: LENSES[0], open: null, place: null, walk: null,
-    you: () => worker() ? 'bench' : mayor() ? 'town' : 'shop', startAt: () => worker() || boss() ? 4 : 3};   // a post opens the map on its own scale: the shop at the shop, the mayor at the settlement
+    you: () => worker() ? 'bench' : mayor() || deputy() ? 'town' : 'shop', startAt: () => worker() || boss() ? 4 : 3};   // a post opens the map on its own scale: the shop at the shop, the mayor at the settlement
   const COVER = new THREE.Color(MAP_BG);
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({color: COVER, transparent: true, opacity: 1, depthTest: false, depthWrite: false}));
   veil.renderOrder = 1500; veil.position.z = -0.2; veil.visible = false; visor.add(veil);
@@ -711,7 +719,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     proj.k = show ? 1 : 0;
     veil.visible = sv.mesh.visible = show;
     veil.material.opacity = sv.mesh.material.opacity = 1;
-    lens.mesh.visible = !covered;
+    lens.mesh.visible = !covered; quest.mesh.visible = !!story && !covered;
     note.mesh.visible = tNow < noteUntil && !covered; label.mesh.visible = !!labelText && !covered;
     placeLids(); placeHand();
   }
@@ -803,13 +811,14 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   function drawRows(g, x, y, w, zones, hover, k, live, rows, fs = 999) {
     const rh = 58 * k;
     rows.forEach((key, r) => {
-      const L = LEVER[key], cur = L.cur(), yy = y + r * rh, note = L.note(), ns = Math.min(19 * k, fs), nameW = L.name.length * ns * 0.58;
-      text(g, L.name, x, yy + Math.min(20 * k, ns * 1.05), ns, INK.text, {weight: 600});
+      const theirs = deputy() && !NODE_LEVERS.includes(key);   // (a lever of the mayor, seen by his deputy)
+      const L = LEVER[key], cur = L.cur(), yy = y + r * rh, note = theirs ? 'решает мэр' : L.note(), ns = Math.min(19 * k, fs), nameW = L.name.length * ns * 0.58;
+      text(g, L.name, x, yy + Math.min(20 * k, ns * 1.05), ns, theirs ? INK.dim : INK.text, {weight: 600});
       text(g, note, x + w, yy + Math.min(20 * k, ns * 1.05), Math.min(14 * k, fs * 0.72, (w - nameW - 12) / (note.length * 0.52)), INK.dim, {align: 'right'});
       const cw = w / L.cells.length;
       L.cells.forEach((v, i) => {
         const bx = x + i * cw, by = yy + 27 * k, bw = cw - 4, bh = 24 * k;
-        const on = Math.abs(v - cur) < 1e-6, can = live && L.can(v), hot = hover && hover.lever === key && Math.abs(hover.v - v) < 1e-6;
+        const on = Math.abs(v - cur) < 1e-6, can = live && L.can(v) && !theirs, hot = hover && hover.lever === key && Math.abs(hover.v - v) < 1e-6;
         g.fillStyle = on ? INK.calm : hot ? 'rgba(242,179,61,0.45)' : can ? 'rgba(143,211,224,0.14)' : 'rgba(143,211,224,0.04)';
         g.fillRect(bx, by, bw, bh);
         if (hot) { g.strokeStyle = INK.attention; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh); }
@@ -860,7 +869,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         drawRows(g, 30, 70, cw, leverZones, leverHover, k, true, TOWN_ROWS.slice(0, 4), fs);
         drawRows(g, 60 + cw, 70, cw, leverZones, leverHover, k, true, TOWN_ROWS.slice(4), fs);
         end = drawAsk(g, 30, 70 + 4 * 58 * k + 2, W - 60, leverZones, leverHover, 1.1, true, 'district');
-      } else end = drawLevers(g, 30, 70, W - 60, leverZones, leverHover, 1.75, !worker(), 'shop');
+      } else end = drawLevers(g, 30, 70, W - 60, leverZones, leverHover, 1.75, boss(), 'shop');
       const s = shop.s, cash = mayor() ? D.budget : s.fund;
       text(g, mayor() ? `бюджет поселения ${cash} кр · у ворот цеха ${D.dock.stock} · на бирже свободно ${district.free()} · в медпункте ${s.people.filter(p => p.state === 'clinic').length}`
         : `фонд цеха ${cash} кр · травм сегодня ${s.today.injuries}, всего ${s.injuries} · станки стояли ${Math.round(s.today.idleH)} ч`, 30, end + (mayor() ? 40 : 46), mayor() ? 20 : 24, cash < 0 ? INK.danger : INK.text);
@@ -874,7 +883,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (c && c.style === 'care') return who + `вчера ${d.good}. Усталость ${pct(fat)}, травм ${s.injuries}. Людей берегу, быстрее не будет.`;
     return who + `вчера ${d.good}, брак ${d.scrap}, травм ${s.injuries}, на складе ${s.stock}. ${D.dock.stock ? 'У ворот лежит ' + D.dock.stock + ': нужен док.' : 'Док успевает.'}`;
   }
-  const stack = () => mayor() ? district : shop;   // the stack of the post you hold
+  const stack = () => mayor() || deputy() ? district : shop;   // the stack of the post you hold
   let cardZones = [], cardHover = null;
   function paintCard() {
     cardZones = [];
@@ -1153,9 +1162,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     let yy = 682;
     for (const l of D.log.slice(-3).reverse()) { yy = wrap(g, `д${dayOf(l.t)} ${clockOf(l.t)} ${l.text}`, 30, yy, 440, 17, 14, INK.text); if (yy > 684) break; }
     // the mayor's stack
-    text(g, 'СТОПКА РЕШЕНИЙ МЭРА', 500, 112, 19, INK.dim, {weight: 600});
+    text(g, deputy() ? 'СТОПКА ЗАМЕСТИТЕЛЯ · карточки узлов' : 'СТОПКА РЕШЕНИЙ МЭРА', 500, 112, 19, INK.dim, {weight: 600});
     const open = district.openCards().slice().reverse();
-    if (!me) wrap(g, 'Стопку поселения ведёт мэр. К вам его решения приходят карточками на ваш пюпитр.', 500, 160, 480, 32, 23, INK.text);
+    if (!me && !deputy()) wrap(g, 'Стопку поселения ведёт мэр. К вам его решения приходят карточками на ваш пюпитр.', 500, 160, 480, 32, 23, INK.text);
     else if (!open.length) text(g, 'Решений нет: всё, что пришло, решено.', 500, 160, 23, INK.text);
     else {
       const end = drawCard(g, open[0], 500, 118, 500, zones, proj.hover, 'rows', 0.86);
@@ -1177,7 +1186,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       g.fillStyle = INK.line; g.fillRect(1030, end, 540, 1);
       return end;
     };
-    let ny = node(124, 'Сборочный цех', `начальник: ${D.chair ? S.people.find(p => p.id === D.chair).name : me ? 'кресло пусто' : 'вы'} · вчера ${sd ? sd.good : '—'}`,
+    let ny = node(124, 'Сборочный цех', `начальник: ${D.chair ? S.people.find(p => p.id === D.chair).name : me || deputy() ? (D.next ? 'назначен, примет дела' : 'кресло пусто') : 'вы'} · вчера ${sd ? sd.good : '—'}`,
       `людей ${staff.length}${coming ? ', в пути ' + coming : ''}${S.quits ? ', уволились ' + S.quits : ''} · ${shop.regimeName()} · темп ${pct(S.pace)}`, INK.dim, 24);
     text(g, 'усталость', 1030, ny - 10, 14, INK.dim); bar(g, 1100, ny - 20, 150, 11, fat, heat(fat));
     text(g, 'недовольство', 1290, ny - 10, 14, INK.dim); bar(g, 1386, ny - 20, 150, 11, mood, heat(mood));
@@ -1196,16 +1205,16 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       D.market.boycott ? `торговцы недовольны: лотки вполсилы до дня ${D.market.boycott}` : S.restK > 1 ? `после смены недовольство спадает в ${S.restK.toFixed(1).replace('.', ',')} раза быстрее` : 'недовольство спадает как обычно', D.market.boycott ? INK.attention : INK.dim);
     // the levers of the post, in a band under the columns (the same notches as on the console)
     g.fillStyle = INK.line; g.fillRect(24, 698, W - 48, 1);
-    text(g, 'РЫЧАГИ МЭРА · всегда под рукой · те же, что на пульте у стола', 30, 718, 17, INK.dim, {weight: 600});
+    text(g, deputy() ? 'РЫЧАГИ ЗАМЕСТИТЕЛЯ · узлы поселения; док, потолок переработки и налог — у мэра' : 'РЫЧАГИ МЭРА · всегда под рукой · те же, что на пульте у стола', 30, 718, 17, INK.dim, {weight: 600});
     const col = 530, k = 0.84;
     drawRows(g, 30, 726, 490, zones, proj.hover, k, live, TOWN_ROWS.slice(0, 3), 17);
     drawRows(g, 30 + col, 726, 490, zones, proj.hover, k, live, TOWN_ROWS.slice(3, 6), 17);
     drawRows(g, 30 + 2 * col, 726, 490, zones, proj.hover, k, live, TOWN_ROWS.slice(6), 17);
-    drawAsk(g, 30 + 2 * col, 726 + 2 * 58 * k + 4, 490, zones, proj.hover, k * 0.9, live, 'district');
+    drawAsk(g, 30 + 2 * col, 726 + 2 * 58 * k + 4, 490, zones, proj.hover, k * 0.9, live && mayor(), 'district');   // (the governor's goal is asked by the mayor)
   }
   // the tabs of the strategic view, КАРТА first for every post; their widths are fixed so the header keeps its shape
-  const TAB_W = {map: 120, me: 176, shop: 100, district: 164};
-  const tabsOf = () => [['map', 'КАРТА'], ...(worker() ? [['me', 'МОЯ СМЕНА']] : []), ['shop', 'ЦЕХ'], ['district', 'ПОСЕЛЕНИЕ']].map(([k, t]) => ({k, t, w: TAB_W[k]}));
+  const TAB_W = {map: 120, me: 176, shop: 100, district: 164, story: 120};
+  const tabsOf = () => [['map', 'КАРТА'], ...(worker() ? [['me', 'МОЯ СМЕНА']] : []), ['shop', 'ЦЕХ'], ['district', 'ПОСЕЛЕНИЕ'], ...(story ? [['story', 'СЮЖЕТ']] : [])].map(([k, t]) => ({k, t, w: TAB_W[k]}));
   // ---------- the map: the world it draws, and the snapshot of the live models it gets (MAP-1) ----------
   const clampSpan = v => Math.max(SPAN_MIN, Math.min(SPAN_MAX, v));
   // The footprints of the megacity in the bench's metres, ONCE: the solid boxes of the copy (`J.cap.boxes` indexes the page's
@@ -1342,7 +1351,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       } else {
         g.fillStyle = MAP_BG; g.fillRect(0, 0, W, H);
         g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12);
-        const view = proj.view, mine = view === (mayor() ? 'district' : worker() ? 'me' : 'shop');
+        const view = proj.view, mine = view === (mayor() || deputy() ? 'district' : worker() ? 'me' : 'shop');
         text(g, 'СТРАТЕГИЧЕСКИЙ ВИД', 30, 52, 32, INK.calm, {weight: 700});
         let bx = 430;
         for (const t of tabsOf()) {
@@ -1355,10 +1364,10 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         }
         const cash = view === 'district' ? D.budget : shop.s.fund;
         text(g, `День ${shop.day()} · ${shop.clock()} · ${speedText()} · ${view === 'district' ? 'бюджет поселения' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
-        text(g, mine ? 'ваша должность' : 'чужая: только смотреть', W - 30, 72, 17, mine ? INK.dim : INK.attention, {align: 'right'});
+        if (view !== 'story') text(g, mine ? 'ваша должность' : 'чужая: только смотреть', W - 30, 72, 17, mine ? INK.dim : INK.attention, {align: 'right'});
         g.fillStyle = INK.line; g.fillRect(24, 80, W - 48, 2);
         const zones = mine ? proj.zones : [];
-        if (view === 'district') paintDistrictView(g, W, H, zones, mine); else if (view === 'me') paintWorkerView(g); else paintShopView(g, W, H, zones, mine);
+        if (view === 'district') paintDistrictView(g, W, H, zones, mine); else if (view === 'me') paintWorkerView(g); else if (view === 'story') paintStoryView(g, W); else paintShopView(g, W, H, zones, mine);
         if (tNow < noteUntil) text(g, noteText, W / 2, H - 20, 22, INK.attention, {align: 'center', weight: 600});
         else text(g, 'Глаза — мышь · E или клик — выбрать · V — свернуть · шаг или человек рядом сворачивают проекцию · тело остаётся в мире, время идёт', W / 2, H - 20, 18, INK.dim, {align: 'center'});
       }
@@ -1420,12 +1429,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const s = shop.s, d = s.days.at(-1);
     lens.paint((g, W, H) => {
       g.fillStyle = 'rgba(8,18,24,0.55)'; g.fillRect(0, 0, W, H);
-      const left = `ВИЗОР · ${mayor() ? 'мэр · ' : worker() ? 'рабочий · ' : ''}день ${shop.day()} · ${shop.clock()} · ${speedText()}`;
+      const left = `ВИЗОР · ${mayor() ? 'мэр · ' : deputy() ? 'заместитель мэра · ' : worker() ? 'рабочий · ' : ''}день ${shop.day()} · ${shop.clock()} · ${speedText()}`;
       text(g, left, 18, H * 0.7, 36, dStop ? INK.attention : INK.calm, {weight: 600});
-      const me = works.me();
+      const me = worker() ? works.me() : null;
       const dd = D.days.at(-1);
       const right = me ? (me.state === 'clinic' ? `больничный до дня ${dayOf(me.healAt)}` : me.duty ? `станок ${me.bench + 1}` : `смена ${me.shift} ${shiftWindow(me.shift)}`) + ` · сдано ${me.pieces} · ${me.earned} кр · усталость ${pct(me.fatigue)}`
         : mayor() ? `флоту ${D.goal.target} к дню ${D.goal.byDay} · вчера вывезено ${dd ? dd.shipped : '—'} · у ворот ${D.dock.stock}`
+        : deputy() ? `челноков построено ${D.works.built} · флот забрал ${D.works.taken} · на бирже ${district.free()} · бюджет ${D.budget} кр`
         : s.goal.state === 'none' ? `вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`
         : `цель ${s.goal.target} к дню ${s.goal.byDay} · вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`;
       // the two halves of the line never run into each other: the right one shrinks to the room the left one leaves
@@ -1640,7 +1650,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
   const heldOpen = () => dStop && (dStop.who === 'shop' ? shop.s.cards : D.cards).some(c => c.id === dStop.id && c.state === 'open');
   function handleDistrict(e) {
-    if (mayor()) {
+    if (mayor() || deputy()) {
       if (e.type === 'card') { const c = D.cards.find(x => x.id === e.id); if (c && c.kind !== 'gov' && c.kind !== 'chair') say(`Новая карточка в стопке: ${c.title}.`, 8); decisionCame('district', c); }
       else if (e.type === 'log') say(e.text, 7);
     }
@@ -1739,10 +1749,20 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (code === 'KeyV') { if (proj.on) closeProjection('Проекция свёрнута.'); else openProjection(); }
     if (code === 'KeyT') {
       if (dStop) { dStop = null; say(`Время стенда пущено, ×${speed}. Решение ждёт в стопке.`); }
-      else { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; say(`Время стенда ×${speed} (только для проверки).`); }
+      else { speed = T_STEPS.find(v => v > speed) || T_STEPS[0]; say(`Время стенда ×${speed} (только для проверки).`); }
       dirty.proj = true;
     }
+    const faster = ['Equal', 'NumpadAdd', 'BracketRight'].includes(code), slower = ['Minus', 'NumpadSubtract', 'BracketLeft'].includes(code);
+    if (faster || slower) setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + (faster ? 1 : -1)))]);
     if (code === 'KeyP') { dMode = DECIDE[(DECIDE.indexOf(dMode) + 1) % DECIDE.length]; if (dMode !== 'stop') dStop = null; say(`Настройка стенда: ${DECIDE_NAME[dMode]}.`, 8); dirty.proj = true; }
+  }
+  // a new speed of the bench clock; a decision that held the clock lets it go, as T does
+  function setSpeed(v) {
+    if (!SPEEDS.includes(v)) return false;
+    const held = !!dStop; dStop = null; speed = v;
+    say(`Время стенда ×${speed}${held ? '. Решение ждёт в стопке' : ''} · + и − меняют скорость.`);
+    dirty.proj = true;
+    return true;
   }
   function look(dx, dy) {
     if (proj.on) {   // the eyes run over the projection; the head stays
@@ -1760,8 +1780,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     tNow = now;
     const dt = last === null ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   // a clock that steps back moves nothing
     district.advance(dt * eff() / HOUR_S);
-    for (const e of shop.drain()) handle(e);
-    for (const e of district.drain()) handleDistrict(e);
+    for (const e of shop.drain()) { handle(e); if (story) story.event('shop', e); }
+    for (const e of district.drain()) { handleDistrict(e); if (story) story.event('district', e); }
     if (dStop && !heldOpen()) { dStop = null; say('Решение принято: время стенда снова идёт.', 5); dirty.proj = true; }
     frames++;
     const pace = Math.min(eff(), 4), snap = eff() >= 5;
@@ -1783,7 +1803,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     works.hold(gazeHit && gazeHit.kind === 'wp' ? gazeHit.u : null, keys.has('KeyE') && !proj.on, dt);
     if (dirty.card || now - tCard > 1000) { paintCard(); dirty.card = false; tCard = now; }
     if (dirty.lever || now - tLever > 1000) { paintLevers(); dirty.lever = false; tLever = now; }
-    if (now - tBoard > 500) { paintBoard(); paintVisor(); paintNodes(); tBoard = now; }
+    if (now - tBoard > 500) { if (story) story.tick(storyFacts()); paintBoard(); paintVisor(); paintNodes(); paintQuest(); tBoard = now; }
+    if (kitWant && !kit.position.equals(kitWant) && !inOffice(P.pos) && !inTower(P.pos)) kit.position.copy(kitWant);   // the desk moves only unseen
     if (now - tRing > 700) { layoutFigures(); paintRing(); layoutDistrict(); if (scale === 'district') paintDistrictTable(); tRing = now; }
     stepProjection(dt);
     if (proj.phase === 'live') {
@@ -1823,15 +1844,131 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     return true;
   }
 
+  // ---------- the story of the bench (?story=1 or the menu, `story.mjs`) ----------
+  // The body is the same all along: a new post changes the plan, not the place (WORLD-2). The office furniture of the bench
+  // is one set (the desk, the lectern, the console): it moves to the office of the new post only while the eyes are in
+  // neither office, so nobody sees it go (a seam of the bench: one desk for two offices).
+  const inOffice = v => v.y > OF.y - 0.6 && v.y < OF.top && v.x > OF.x1 && v.x < OF.x2 && v.z > OF.z1 && v.z < OF.z2;
+  const inTower = v => v.y > S.OFF.y - 1 && v.x > S.B.hall.x1 && v.x < S.B.hall.x2 && v.z > S.B.hall.z1 && v.z < S.B.hall.z2;
+  const inBox = (v, b, m = 0, top = 16) => v.y < top && v.x > b.x1 - m && v.x < b.x2 + m && v.z > b.z1 - m && v.z < b.z2 + m;
+  function storyFacts() {
+    const v = P.pos, near = (a, r) => a && Math.hypot(v.x - a.x, v.z - a.z) < r;
+    return {t: shop.s.t, clocked: works.H.everClocked, handed: works.H.total, benchBusy: !!works.wp.mod,
+      tab: proj.on && proj.phase === 'live' ? proj.view : null,
+      at: {office: inOffice(v), tower: inTower(v), works: inBox(v, LAND.hall), hulls: inBox(v, LAND.hulls), school: inBox(v, LAND.school, 6) || inBox(v, LAND.yard),
+        market: inBox(v, LAND.market, 6) || inBox(v, LAND.row), clinic: inBox(v, S.B.clinic, 8), dock: inBox(v, S.B.dock, 0, 30),
+        hub: J.tram.at === 'city' && !J.tram.run && (P.car === J.tram || near({x: v.x, z: J.STOP.city}, 400)),
+        apron: J.ship.at === 'capital' && !J.ship.run && !!J.PORT && near(J.PORT, 600)},
+      shopGoal: shop.s.goal, govGoal: D.goal, taken: D.works.taken, ready: D.works.ready, medics: D.clinic.medics, free: district.free()};
+  }
+  function promoted() {
+    kitWant = mayor() ? KO.clone() : new THREE.Vector3();
+    mayorFig.g.visible = !mayor(); idle[0].visible = mayor(); idle[1].visible = !mayor();
+    if (mayor()) { S.setLift(S.L.top); setScale('district'); }
+    if (proj.on && !tabsOf().some(t => t.k === proj.view)) proj.view = 'story';
+    layoutFigures(); paintRing(); layoutDistrict();
+    dirty.card = dirty.proj = dirty.lever = true;
+  }
+  function startStory() {
+    if (story) return false;
+      if (!worker()) { if (!district.setPost('worker', {boss: Q.get('boss') || 'push'})) return false; seat(); moveBody(0); }
+    story = createStory({say: t => say(t, 12), promote: post => { const why = district.promote(post); if (!why) promoted(); return why; }});
+    // the settlement is closed: the tram out and the ship from the hub go only with the pass
+    J.setGate(c => story && !story.pass && ((c === J.tram && J.tram.at === 'town') || (c === J.ship && J.ship.at === 'city'))
+      ? 'Пропуск выдаёт мэрия: его дают мэру, когда губернатор зовёт его в столицу' : '');
+    kitWant = kit.position.clone();
+    dirty.proj = true;
+    return true;
+  }
+  function paintQuest() {
+    if (!story) return;
+    const v = story.view(storyFacts());
+    quest.paint((g, W, H) => {
+      g.fillStyle = 'rgba(8,18,24,0.62)'; g.fillRect(0, 0, W, H);
+      g.fillStyle = v.end ? INK.ok : INK.attention; g.fillRect(0, 0, 8, H);
+      const head = `СЮЖЕТ · ${['I', 'II', 'III', 'IV', 'V'][v.n - 1]} из ${v.of} · ${v.title.toUpperCase()} · ${v.sub}`;
+      text(g, head, 24, H * 0.32, fit(head, W * 0.9, 30), INK.calm, {weight: 600});
+      const line = v.line + (v.hint ? ' — ' + v.hint : '');
+      text(g, line, 24, H * 0.78, fit(line, W - 48, 38), v.end ? INK.ok : INK.text, {weight: 600});
+    });
+  }
+  // the tab СЮЖЕТ of the strategic view: the five acts, the steps of this one, what was said
+  function paintStoryView(g, W) {
+    const v = story.view(storyFacts());
+    text(g, 'ПРОПУСК · от станка до столицы', 30, 128, 30, INK.text, {weight: 600});
+    let y = 160;
+    y = wrap(g, PREMISE, 30, y, 600, 28, 21, INK.dim) + 14;
+    v.acts.forEach((a, i) => {
+      const c = a.state === 'done' ? INK.ok : a.state === 'now' ? INK.attention : INK.dim;
+      text(g, `${['I', 'II', 'III', 'IV', 'V'][i]}. ${a.title}`, 30, y + 30, 26, c, {weight: 600});
+      text(g, a.state === 'done' ? 'пройдено' : a.state === 'now' ? 'сейчас' : a.sub, 330, y + 30, 19, c);
+      y += 46;
+    });
+    text(g, v.pass ? 'Пропуск на выезд: выписан' : 'Пропуск на выезд: нет', 30, y + 34, 22, v.pass ? INK.ok : INK.attention, {weight: 600});
+    text(g, `${v.title.toUpperCase()} · ${v.sub}`, 700, 128, 26, INK.attention, {weight: 600});
+    let yy = wrap(g, story.act().intro, 700, 160, 860, 26, 20, INK.dim) - 10;
+    for (const st of v.steps) {
+      text(g, st.done ? '✓' : '○', 700, yy + 30, 26, st.done ? INK.ok : INK.dim, {weight: 700});
+      yy = wrap(g, st.text, 740, yy + 30, 820, 28, 22, st.done ? INK.dim : INK.text) + 8;
+    }
+    if (v.hint) { text(g, 'ПОДСКАЗКА', 700, yy + 26, 17, INK.dim, {weight: 600}); yy = wrap(g, v.hint, 700, yy + 54, 860, 26, 21, INK.calm) + 6; }
+    text(g, 'СКАЗАНО', 700, yy + 34, 17, INK.dim, {weight: 600});
+    yy += 62;
+    for (const t of story.s.log.slice(-5)) { if (yy > 820) break; yy = wrap(g, t, 700, yy, 860, 24, 18, INK.dim) + 6; }
+  }
+
+  // ---------- the menu of the debug (bench only, Миша 16.12.2026: «меню вызывать какие-то ивенты для дебага») ----------
+  // Outside the game, like the system menu (EX-1) and the bench clock: each line opens a door the day itself uses (the
+  // truck, the train, the fleet, an injury) now instead of at its hour, or moves the bench clock on. The places are the
+  // ones of ?place=, a jump of the bench, not a way to travel. Nothing appears outside the books: the truck is paid from
+  // the fund, the metal is the train's, the fleet pays for what it takes.
+  function debugMenu() {
+    const nextMorning = () => { const h = shop.s.t % 24; return (h < 6 ? 6 - h : 30 - h); };
+    const jump = h => { if (h > 0.01) district.advance(h); say(`Отладка: время стенда +${Math.round(h * 10) / 10} ч, день ${shop.day()}, ${shop.clock()}.`, 8); return ''; };
+    const need = () => story ? '' : 'сюжет не начат';
+    const A = [
+      ['Время', 'h1', '+1 час', () => jump(1)],
+      ['Время', 'h6', '+6 часов', () => jump(6)],
+      ['Время', 'morning', 'до 06:00 следующего утра', () => jump(nextMorning())],
+      ['Время', 'x1', 'скорость ×1', () => (setSpeed(1), '')],
+      ['Время', 'x20', 'скорость ×20', () => (setSpeed(20), '')],
+      ['Время', 'x60', 'скорость ×60', () => (setSpeed(60), '')],
+      ['События', 'truck', 'машина с сырьём к цеху', () => shop.debug.truck()],
+      ['События', 'injury', 'травма у станка', () => shop.debug.injure()],
+      ['События', 'train', 'поезд с металлом к цеху корпусов', () => district.debug.train()],
+      ['События', 'fleet', 'флот забирает готовый челнок', () => district.debug.fleet()],
+      ['Сюжет', 'story', 'начать сюжет «Пропуск»', () => story ? 'сюжет уже идёт' : startStory() ? '' : 'сюжет начинается только с начала стенда: должность уже выбрана'],
+      ['Сюжет', 'step', 'отметить текущий шаг', () => need() || (story.skipStep(storyFacts()), '')],
+      ['Сюжет', 'act', 'пройти акт (повышение)', () => need() || (story.skipAct(storyFacts()), story.s.wait)],
+      ['Сюжет', 'pass', 'выдать пропуск на выезд', () => need() || (story.s.pass ? 'пропуск уже есть' : (story.s.pass = true, say('Отладка: пропуск выдан.', 8), ''))],
+      ...[['floor', 'цех'], ['store', 'склад цеха'], ['plaza', 'площадь у цеха'], ['gate', 'проходная'], ['dock', 'док'], ['town', 'городок'], ['pad', 'площадка челноков'],
+        ['school', 'учебный центр'], ['market', 'торговый ряд'], ['hulls', 'цех корпусов'], ['stop', 'остановка трамвая'], ['city', 'пересадочный узел'], ['port', 'космопорт столицы']]
+        .map(([n, t]) => ['Места', 'go:' + n, t, () => goPlace(n) ? '' : 'нет такого места']),
+    ].map(([g, id, t, run]) => ({g, id, t, run}));
+    return {
+      list: () => A.map(({g, id, t}) => ({g, id, t})),
+      run(id) {
+        const a = A.find(x => x.id === id);
+        if (!a) return 'нет такого действия';
+        const why = a.run() || '';
+        dirty.proj = dirty.card = dirty.lever = true;
+        if (why) say('Отладка: ' + why, 6);
+        return why;
+      },
+    };
+  }
+
   resize();
   moveBody(0);
   ui.cross(true);
   layoutFigures(); paintRing(); layoutDistrict(); paintCard(); paintLevers(); paintBoard(); paintVisor(); paintNodes();
   seat(); moveBody(0);
+  if (Q.get('story') === '1') startStory();
   if (Q.get('place')) goPlace(Q.get('place'));
   const api = {shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
-    key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame,
+    key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame, setSpeed, startStory, storyFacts, debug: debugMenu(),
+    get story() { return story; }, quest,
     visor: {veil, sv, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapMarks: () => mapMarks, mapState, presets, covered: () => covered,
     get scale() { return scale; },
     get speed() { return speed; }, set speed(x) { speed = x; },

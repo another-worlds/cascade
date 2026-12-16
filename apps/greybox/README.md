@@ -65,7 +65,8 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 | `transit-scene.mjs` | For the manager bench: tram line 1 of the settlement (two tracks down the avenue, six stops with arrival boards, two cars that run by themselves and carry the shifts) and the cart the body drives (W S A D, a real turning radius, collisions) |
 | `homes-scene.mjs` | For the manager bench: a residential block with a lobby, a lift and three flats by post: the worker's, the shop manager's and the mayor's, different in size and furniture. In each flat a clock, a light switch, seats and a bed for the body, the papers of the post painted from the models, and a resident at home after the shift |
 | `manager-check.mjs` | Checks the shop and settlement models and plays the bench by the body in Node, as the shop manager, the mayor and a worker: the stack, the table, the levers, the visor, the walk through the gate, the lift, a module made and taken apart by hand, the supply and the cargo ship, the tram ride and the flight to the capital. At its end it runs `manager-check-inside.mjs` |
-| `manager-check-inside.mjs`, `check-kit.mjs` | The insides of the buildings, played by the body the same way: the shuttle works, the town, the flats. Runs on its own too, by section: `node manager-check-inside.mjs shuttle town homes` |
+| `story.mjs` | For the manager bench: the story «Пропуск», a proposal. Five acts from a worker to the mayor and the road to the capital; each step is a fact of the world the scene reports (a module handed in, the body at the clinic, a lever moved); a promotion goes through the district model's own door (`promote`). A stand-in in JS |
+| `manager-check-inside.mjs`, `check-kit.mjs` | The insides of the buildings, played by the body the same way: the shuttle works, the town, the flats, the hull shop, and the story with the keys of the bench clock and the menu of the debug. Runs on its own too, by section: `node manager-check-inside.mjs shuttle town homes hulls story` |
 
 The 3D is drawn at 1080 lines and stretched to the screen; `?h=1440` on the
 address tries another height. Levels of detail are tuned in `LOD` in `day1.html` (ADR 0014).
@@ -105,7 +106,11 @@ node apps/greybox/hangar-check.mjs apps/greybox/dist/pkg
 A proposal on a test bench, not yet in the plan: Misha's slice, in `main`
 only with Alex's and Misha's yes. What it shows, the pictures and the rules
 check are in [docs/design/manager-level/](../../docs/design/manager-level/README.md).
-T changes the bench time (×1, ×5, ×20, ×60); a new decision for your post
+T changes the bench time (×1, ×5, ×20, ×60), and `+` and `−` (or `]` and
+`[`) step it up and down through ×1, ×2, ×5, ×10, ×20, ×60, never to a stop;
+`Ё` (Backquote) or `F2` opens the menu of the debug over the view (time, the
+events of the day called now through the model's own doors, the story, the
+places of `?place=`; the world goes on behind it); a new decision for your post
 holds the bench clock until it is answered (P or `?decide=stop|slow|none`
 changes that; a bench tool, the game has no pause); `?at=HOURS` starts later;
 `?post=mayor` enters as the mayor of the settlement, in the office on top of
@@ -118,7 +123,10 @@ the city and a ship flies from there to the capital: the megacity of «Перв�
 `?place=stop|tram|city|ship|capital|port` starts the body at a point of that
 way, `?place=home|town|pad|school|market|line|cart` at the house with the
 flats, in the mayor's town, at a tram stop or by the cart (a debug start,
-ADR 0038).
+ADR 0038). `?story=1` (or the button «Сюжет» of the menu) starts the story
+«Пропуск» (`story.mjs`, a proposal): from a worker at a bench through the
+shop manager and a deputy of the mayor to the mayor, then out of the closed
+settlement by the tram and the ship to the capital.
 
 ```sh
 node apps/greybox/manager-check.mjs
