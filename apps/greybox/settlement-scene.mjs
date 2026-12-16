@@ -2,8 +2,8 @@
 // one hall of a works; an avenue runs south from its gate to a city, 16 km away on the horizon. Beyond the
 // city, 400 km on, is the capital: the megacity of «Первый день», where the governor sits; from here only
 // the thread of its lift to the station shows. Along the avenue stand the nodes the mayor runs, at real
-// scale and huge, in the format of Hangar T-3: the labour exchange, the clinic, the town hall (a tower
-// with the mayor's office at 150 m and a glass lift), the dock (a hall with a fleet transport inside)
+// scale and huge, in the format of Hangar T-3: the labour exchange, the clinic, the town hall (four storeys
+// with the mayor's office on its roof and a glass lift; a tower of 150 m until 17.12.2026), the dock (a hall with a fleet transport inside)
 // and the housing blocks the shifts walk home to.
 //
 // `manager-scene.mjs` builds the shop and calls this for everything outside it. Frame: metres, y up,
