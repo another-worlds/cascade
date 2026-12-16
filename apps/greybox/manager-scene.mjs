@@ -53,7 +53,7 @@
 // view (a grade or a post) is an open question; here the button is simply there.
 import { panel, text, INK } from './devices.mjs';
 import { BENCHES, LEVERS, KIT_FEE, STORE_CAP, WAGE, clockOf, dayOf } from './manager-model.mjs';
-import { paintMap, MAP_BG, RUNGS, LENSES, LENS_NAME } from './visor-map.mjs';
+import { paintMap, MAP_BG, PRESETS, LENSES, SPAN_MIN, SPAN_MAX } from './visor-map.mjs';
 import { createDistrict, CREWS_MAX, MEDICS_MAX, CREW_FEE, MEDIC_FEE } from './district-model.mjs';
 import { buildSettlement } from './settlement-scene.mjs';
 import { buildWorks } from './works-scene.mjs';
@@ -532,7 +532,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // shut, the map goes, the lids open onto the world). `lid` is how shut the eyes are, 0 open .. 1 shut.
   const T_RAISE = 0.45, T_PRESS = 0.3, T_SHUT = 0.14, T_OPEN = 0.22, T_CLOSE = 0.12, T_OPEN_BACK = 0.2, T_DROP = 0.3;
   const proj = {on: false, paints: 0, phase: 'off', pt: 0, stage: 0, lid: 0, hand: 0, k: 0, cx: 0.5, cy: 0.5, zones: [], hover: null, opened: 0, closed: 0, why: '', view: 'shop'};
-  const mp = {focus: 'shop', lens: LENSES[0], walk: null, pulse: null, you: () => worker() ? 'bench' : mayor() ? 'town' : 'shop'};   // the map's own state: the place and the lens in focus
+  // The map's own state. `view` is what the screen shows: {x, z, span}, the centre in the bench's metres and the height of the
+  // view in metres; it eases toward `to` (`fl` is the flight under way). `open` is the drop-down or window open (lens, look, legend),
+  // `place` the place whose passport is open, `walk` «пройти срез».
+  const mp = {view: {x: 0, z: 0, span: 40}, to: {x: 0, z: 0, span: 40}, fl: null, lens: LENSES[0], open: null, place: null, walk: null,
+    you: () => worker() ? 'bench' : mayor() ? 'town' : 'shop', startAt: () => worker() || boss() ? 4 : 3};   // a post opens the map on its own scale: the shop at the shop, the mayor at the settlement
   const COVER = new THREE.Color(MAP_BG);
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({color: COVER, transparent: true, opacity: 1, depthTest: false, depthWrite: false}));
   veil.renderOrder = 1500; veil.position.z = -0.2; veil.visible = false; visor.add(veil);
@@ -607,13 +611,14 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     proj.on = true; proj.cx = 0.5; proj.cy = 0.5; proj.opened++; setCovered(false); ui.cross(false);   // (asked again while the lids were still shutting: the interface waits for the next cover)
     proj.phase = 'raise'; proj.pt = 0; proj.stage = 0;
     proj.view = 'map';
-    mp.focus = mp.you(); mp.lens = LENSES[0]; mp.walk = null; mp.pulse = null;
+    mp.lens = LENSES[0]; mp.walk = null; mp.open = null; mp.place = null; mp.fl = null;
+    mp.view = {...presets()[mp.startAt()]}; mp.to = {...mp.view};
     dirty.proj = true;
   }
   function closeProjection(why) {
     if (!proj.on) return;
     proj.on = false; proj.hover = null; proj.closed++; proj.why = why || '';
-    mp.walk = null; mp.pulse = null;
+    mp.walk = null; mp.fl = null;
     if (proj.phase === 'raise') { proj.phase = 'off'; if (!covered) ui.cross(true); }   // the map never showed: only the hand goes down
     else { proj.phase = 'closing'; proj.stage = 0; }
     if (why) say(why);
@@ -1084,33 +1089,121 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // the tabs of the strategic view, КАРТА first for every post; their widths are fixed so the header keeps its shape
   const TAB_W = {map: 120, me: 176, shop: 100, district: 164};
   const tabsOf = () => [['map', 'КАРТА'], ...(worker() ? [['me', 'МОЯ СМЕНА']] : []), ['shop', 'ЦЕХ'], ['district', 'ПОСЕЛЕНИЕ']].map(([k, t]) => ({k, t, w: TAB_W[k]}));
+  // ---------- the map: the world it draws, and the snapshot of the live models it gets (MAP-1) ----------
+  const clampSpan = v => Math.max(SPAN_MIN, Math.min(SPAN_MAX, v));
+  // The footprints of the megacity in the bench's metres, ONCE: the solid boxes of the copy (`J.cap.boxes` indexes the page's
+  // floats `J.cap.f`; a point of the page is at (CAP.x − x, CAP.z − z) here), sorted by their top so the painter can shade by
+  // height. The stars of the page and the slabs larger than 3 km are not a city; the far 0.4 % at each end are cut from the bounds.
+  let footC;
+  function footprints() {
+    if (footC !== undefined) return footC;
+    const c = J.cap, Cp = S.CAP, rows = [];
+    footC = null;
+    if (!c) return footC;
+    const f = c.f;
+    for (const k of c.boxes) {
+      const cy = f[k + 1], w = f[k + 3], d = f[k + 5];
+      if (cy > 1e5 || w > 3000 || d > 3000 || !(w > 0) || !(d > 0)) continue;
+      rows.push([Cp.x - f[k], Cp.z - f[k + 2], w, d, cy + f[k + 4] / 2]);
+    }
+    if (!rows.length) return footC;
+    const q = (a, t) => a[Math.min(a.length - 1, Math.max(0, Math.floor(t * a.length)))];
+    const xs = rows.map(r => r[0]).sort((u, v) => u - v), zs = rows.map(r => r[1]).sort((u, v) => u - v);
+    const x1 = q(xs, 0.004), x2 = q(xs, 0.996), z1 = q(zs, 0.004), z2 = q(zs, 0.996);
+    const keep = rows.filter(r => r[0] >= x1 && r[0] <= x2 && r[1] >= z1 && r[1] <= z2).sort((u, v) => u[4] - v[4]);
+    const r = new Float32Array(keep.length * 5); keep.forEach((v, i) => r.set(v, i * 5));
+    footC = {r, n: keep.length, x1, x2, z1, z2, t0: keep[Math.floor(keep.length * 0.02)][4], t1: keep[Math.floor(keep.length * 0.98)][4]};
+    return footC;
+  }
+  // what the world already has, in one place: the buildings, the shop and its store, the road, the hub, the routes the dots follow
+  let worldC = null;
+  function worldStatic() {
+    if (worldC) return worldC;
+    const E = S.EDGE, B = S.B, hub = J.HUB, N = works.N, DR = S.DOOR, m4 = new THREE.Matrix4();
+    let sx1 = 1e9, sx2 = -1e9, sz1 = 1e9, sz2 = -1e9;   // the store: where the works placed its pallets (read from its instanced kits)
+    for (let i = 0; i < STORE_CAP; i++) { works.kits.getMatrixAt(i, m4); const e = m4.elements; sx1 = Math.min(sx1, e[12]); sx2 = Math.max(sx2, e[12]); sz1 = Math.min(sz1, e[14]); sz2 = Math.max(sz2, e[14]); }
+    const store = {x1: sx1 - 0.21, x2: sx2 + 0.21, z1: sz1 - 0.31, z2: sz2 + 0.31};
+    const mid = r => ({x: (r.x1 + r.x2) / 2, z: (r.z1 + r.z2) / 2});
+    const hubC = {x: (hub.x1 + hub.x2) / 2, z: (hub.z1 + hub.z2) / 2}, depth = S.CITY.z - (hub.z2 + 40);
+    const pt = v => [v.x, v.z];
+    worldC = {
+      edge: {x1: E.x1, x2: E.x2, z1: B.works.z1, z2: E.z2},
+      blds: Object.entries(B).map(([id, b]) => ({id, ...b})),
+      shop: {x1: X1, x2: X2, z1: Z1, z2: Z2, office: {x1: OF.x1, x2: OF.x2, z1: OF.z1, z2: OF.z2}, gate: [-1.6, 1.6], cargo: [S.CARGO.x1, S.CARGO.x2], store,
+        rack: {x: N.rack.x, z: N.rack.z}, benches: BENCH.map(b => ({x: b.x, z: b.z}))},
+      plaza: {x1: B.works.x1, x2: B.works.x2, z1: 12.3, z2: 40},
+      avenue: {z1: 12.3},
+      shift: {x: S.TRAM.x, z0: S.TRAM.z0, z1: S.TRAM.z1},
+      tram: {x: S.TRAM.x, town: J.STOP.town, city: J.STOP.city},
+      hub, hubC, city: {x1: hubC.x - depth, x2: hubC.x + depth, z1: hub.z2 + 40, z2: S.CITY.z},   // the city at the settlement: only its edge is built
+      capital: {x: S.CAP.x, z: S.CAP.z},
+      // the lanes of the trucks (works-scene.mjs: the supply lane x 11.5, the way to the dock down x 7) and the loader's points (works.N)
+      routes: {
+        kits: [[11.5, E.z2], [11.5, N.sup.z], pt(N.sup), pt(N.lane), pt(N.gout), pt(N.gin), pt(N.a1), pt(N.a2), pt(N.store)],
+        mods: [pt(N.rack), pt(N.lane), pt(N.mod), [7, 31], [7, 134], [26, 134], [30.5, 136], [60, 135]],
+        budget: [[B.hall.x2, mid(B.hall).z], [0, mid(B.hall).z], [0, Z2], [0, OF.z2]],
+        people: [[DR.homeW1.x, DR.homeW1.z], [0, DR.homeW1.z], [0, Z2]],
+      },
+      pins: {office: mid(OF), store: mid(store), floor: {x: 0, z: 2}, dock: mid(B.dock), hall: mid(B.hall), hub: hubC},
+    };
+    return worldC;
+  }
+  // the cargo ship in the dock: its footprint in the frame of its group, read from the boxes it was built of
+  let shipBoxC = null;
+  function cargoBox() {
+    if (shipBoxC) return shipBoxC;
+    const b = {x1: 1e9, x2: -1e9, z1: 1e9, z2: -1e9};
+    for (const m of S.SHIP.g.children) if (m.geometry === S.kit.unit) {
+      b.x1 = Math.min(b.x1, m.position.x - m.scale.x / 2); b.x2 = Math.max(b.x2, m.position.x + m.scale.x / 2);
+      b.z1 = Math.min(b.z1, m.position.z - m.scale.z / 2); b.z2 = Math.max(b.z2, m.position.z + m.scale.z / 2);
+    }
+    return shipBoxC = b;
+  }
+  // The five scales of the strip: the whole road, the capital, the city at the settlement (the hub), the settlement, the shop.
+  let presetC = null;
+  function presets() {
+    if (presetC) return presetC;
+    const f = footprints(), E = S.EDGE, B = S.B, hub = J.HUB, asp = PW / PH;
+    const cap = f ? {x: (f.x1 + f.x2) / 2, z: (f.z1 + f.z2) / 2, span: Math.max(f.z2 - f.z1, (f.x2 - f.x1) / asp) * 1.12} : {x: S.CAP.x, z: S.CAP.z, span: 28000};
+    const zLo = B.works.z1, zHi = f ? f.z2 : S.CAP.z;
+    return presetC = [{x: S.CAP.x / 2, z: (zLo + zHi) / 2, span: (zHi - zLo) * 1.2}, cap, {x: (hub.x1 + hub.x2) / 2, z: hub.z1 + 60, span: 1800},
+      {x: (E.x1 + E.x2) / 2, z: (B.works.z1 + E.z2) / 2, span: (E.z2 - B.works.z1) * 1.25}, {x: 0, z: 0, span: 40}]
+      .map((q, i) => ({k: PRESETS[i][0], name: PRESETS[i][1], x: q.x, z: q.z, span: clampSpan(q.span)}));
+  }
+  const mapShown = [], mapMarks = [];
   // the snapshot of the live models for the map (MAP-1: every number is read here, from the objects the scene holds)
-  const mapShown = [];
   function mapState() {
     const s = shop.s, sd = s.days.at(-1), dd = D.days.at(-1), me = works.me(), staff = shop.staff();
-    const run = (c, T) => ({at: c.at, run: !!c.run, back: !!(c.run && c.run.back), frac: c.run ? Math.max(0, Math.min(1, c.run.t / T)) : 0, T});
+    const run = (c, T) => ({at: c.at, run: !!c.run, back: !!(c.run && c.run.back), frac: c.run ? Math.max(0, Math.min(1, c.run.t / T)) : 0, T, x: c.pos.x, z: c.pos.z});
     const tram = {...run(J.tram, J.tramLeg.T), trips: J.state.tramTrips};
     // without the copy of the capital there is no flight (journey-scene.mjs): the map says so and does not guess a road
-    const ship = {...run(J.ship, J.FLIGHT ? J.FLIGHT.total : 1), T: J.FLIGHT ? J.FLIGHT.total : null, trips: J.state.flights};
+    const ship = {...run(J.ship, J.FLIGHT ? J.FLIGHT.total : 1), T: J.FLIGHT ? J.FLIGHT.total : null, trips: J.state.flights, y: J.ship.pos.y};
     const km = (a, b) => Math.round(Math.hypot(a.x - b.x, a.z - b.z) / 1000);
     const road = {tram: km(J.tramLeg.a, J.tramLeg.b), ship: J.PORT ? km(J.HUB.pad, J.PORT) : null};
     road.all = road.ship == null ? null : road.tram + road.ship;   // from the settlement to the capital
-    const cap = J.cap ? {things: J.cap.drawn, signs: J.cap.signs, apron: J.cap.apron ? J.cap.apron.name : 'космопорт', hall: J.cap.hall} : null;
+    const f = footprints();
+    const path = J.FLIGHT ? [...J.FLIGHT.legs.map(l => l[1].a), J.FLIGHT.legs.at(-1)[1].b].map(v => ({x: v.x, z: v.z})).filter((v, i, a) => !i || v.x !== a[i - 1].x || v.z !== a[i - 1].z) : null;
+    const cap = J.cap ? {things: J.cap.drawn, signs: J.cap.signs, apron: J.cap.apron ? J.cap.apron.name : 'космопорт', hall: J.cap.hall, foot: f, path,
+      apronRect: J.cap.apron ? {x1: J.cap.apron.x1, x2: J.cap.apron.x2, z1: J.cap.apron.z1, z2: J.cap.apron.z2} : null, port: J.PORT ? {x: J.PORT.x, z: J.PORT.z} : null,
+      centre: f ? {x: (f.x1 + f.x2) / 2, z: (f.z1 + f.z2) / 2} : {x: S.CAP.x, z: S.CAP.z}} : null;
+    const byId = new Map(s.people.map(q => [q.id, q]));
+    const folks = []; for (const [id, fg] of people) { const q = byId.get(id); folks.push({x: fg.g.position.x, z: fg.g.position.z, fat: q ? q.fatigue : 0}); }
     return {
-      post: D.post, focus: mp.focus, lens: mp.lens, view: proj.view, tabs: tabsOf(), hover: proj.hover, pulse: mp.pulse, t: tNow / 1000,
+      post: D.post, lens: mp.lens, view: proj.view, tabs: tabsOf(), hover: proj.hover, t: tNow / 1000,
+      cam: mp.view, presets: presets(), win: {open: mp.open, place: mp.place}, flying: !!mp.fl, decisions: worker() ? 0 : stack().openCards().length,
+      body: {x: P.pos.x, z: P.pos.z, yaw: P.yaw, car: P.car ? P.car.name : null},
       clock: `День ${shop.day()} · ${shop.clock()} · ×${speed}`, note: tNow < noteUntil ? noteText : '', you: mp.you(),
       dims: {shopW: X2 - X1, shopD: Z2 - Z1, benchW: 2, benchD: 0.8, townW: S.EDGE.x2 - S.EDGE.x1, townD: S.EDGE.z2 - S.B.works.z1},
-      plan: {
-        edge: {x1: S.EDGE.x1, x2: S.EDGE.x2, z1: S.B.works.z1, z2: S.EDGE.z2},
-        town: Object.entries(S.B).map(([k, b]) => ({...b, k: k.startsWith('home') ? 'home' : k})),
-        shop: {x1: X1, x2: X2, z1: Z1, z2: Z2, office: {x1: OF.x1, x2: OF.x2, z1: OF.z1, z2: OF.z2}, benches: BENCH.map((b, i) => ({x: b.x, z: b.z, busy: staff.some(p => p.duty && p.bench === i)}))},
-      },
+      world: {...worldStatic(), shop: {...worldStatic().shop, benches: worldStatic().shop.benches.map((bq, i) => ({...bq, busy: staff.some(q => q.duty && q.bench === i)}))}},
+      live: {people: folks, shift: {x: S.TRAM.x, z: S.TRAM.z, half: S.TRAM.half, here: S.TRAM.here},
+        veh: works.vehicles.map((m, i) => ({k: ['supply', 'out', 'fork'][i], x: m.g.position.x, z: m.g.position.z, yaw: m.g.rotation.y, hw: m.half[0], hl: m.half[1], on: m.g.visible, load: [m.left, m.load, m.carry][i] || 0})),
+        cargo: {state: S.SHIP.state, y: S.SHIP.y, z: S.SHIP.z, ...cargoBox()}},
       shop: {fund: s.fund, goal: {state: s.goal.state, target: s.goal.target, byDay: s.goal.byDay}, lastGood: sd ? sd.good : null, today: s.today.made - s.today.scrap,
-        stock: s.stock, storeCap: STORE_CAP, order: s.order, pace: s.pace, people: staff.length, onShift: staff.filter(p => p.duty).length, benches: BENCHES,
-        busy: staff.filter(p => p.duty && p.bench >= 0).length, fatigue: district.avg('fatigue'), injuries: s.injuries, quits: s.quits,
-        coming: s.people.filter(p => p.state === 'coming').length, wage: WAGE, scrap: s.today.scrap, regime: shop.regimeName()},
+        stock: s.stock, storeCap: STORE_CAP, order: s.order, pace: s.pace, people: staff.length, onShift: staff.filter(q => q.duty).length, benches: BENCHES,
+        busy: staff.filter(q => q.duty && q.bench >= 0).length, fatigue: district.avg('fatigue'), injuries: s.injuries, quits: s.quits,
+        coming: s.people.filter(q => q.state === 'coming').length, wage: WAGE, scrap: s.today.scrap, regime: shop.regimeName()},
       town: {budget: D.budget, dockCap: D.dock.cap, dockStock: D.dock.stock, crews: D.dock.crews, free: district.free(), medics: D.clinic.medics,
-        sick: s.people.filter(p => p.state === 'clinic').length, shipped: dd ? dd.shipped : null, shipText: shipText(),
+        sick: s.people.filter(q => q.state === 'clinic').length, shipped: dd ? dd.shipped : null, shipText: shipText(),
         goal: {state: D.goal.state, target: D.goal.target, byDay: D.goal.byDay, from: D.goal.from}},
       me: me ? {bench: me.bench, pieces: me.pieces, earned: me.earned, fatigue: me.fatigue, turn: works.turnS(false)} : null,
       trip: {tram, ship}, road, cap,
@@ -1120,8 +1213,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     proj.zones = []; proj.paints++;
     sv.paint((g, W, H) => {
       if (proj.view === 'map') {
-        mapShown.length = 0;
-        proj.zones = paintMap(g, W, H, mapState(), {shown: mapShown});
+        mapShown.length = 0; mapMarks.length = 0;
+        proj.zones = paintMap(g, W, H, mapState(), {shown: mapShown, marks: mapMarks, makeCanvas});
       } else {
         g.fillStyle = MAP_BG; g.fillRect(0, 0, W, H);
         g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12);
@@ -1152,21 +1245,52 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       g.beginPath(); g.moveTo(ex - 18, ey); g.lineTo(ex - 6, ey); g.moveTo(ex + 6, ey); g.lineTo(ex + 18, ey); g.stroke();
     });
   }
-  // the focus and the lens of the map, and «пройти срез»: the focus walks down the ladder, rung by rung
-  const WALK_S = 1.6;
-  function mapMove(kind, d) {
-    stopWalk();
-    if (kind === 'rung') mp.focus = RUNGS[Math.max(0, Math.min(RUNGS.length - 1, RUNGS.indexOf(mp.focus) + d))];
-    else mp.lens = LENSES[(LENSES.indexOf(mp.lens) + d + LENSES.length) % LENSES.length];
+  // The view of the map: it eases toward `mp.to`. A flight goes by the logarithm of the span (so 400 km → 30 m reads as one
+  // swoop) and the centre by the same share of the way as the span: the point that stays still on the screen is the same all along,
+  // as in a zoom toward a point. The eyes (proj.cx, proj.cy) are that point for the wheel.
+  function flyTo(to, dur = 0.6) {
+    to = {x: to.x, z: to.z, span: clampSpan(to.span)};
+    mp.to = to;
+    if (dur <= 0) { mp.view = {...to}; mp.fl = null; } else mp.fl = {a: {...mp.view}, b: to, t: 0, dur};
     dirty.proj = true;
   }
-  function startWalk() { mp.walk = {i: 0, t: 0}; mp.focus = RUNGS[0]; mp.pulse = 0; dirty.proj = true; say('Пройти срез: от столицы к рабочему месту.', 4); }
-  function stopWalk() { if (mp.walk) { mp.walk = null; mp.pulse = null; dirty.proj = true; } }
+  function stepView(dt) {
+    const f = mp.fl; if (!f) return;
+    f.t += dt;
+    const u = Math.min(1, f.t / f.dur), e = u * u * (3 - 2 * u);
+    const span = Math.exp(Math.log(f.a.span) + (Math.log(f.b.span) - Math.log(f.a.span)) * e), d = f.a.span - f.b.span;
+    const r = Math.abs(d) > 1e-6 * f.a.span ? (span - f.b.span) / d : 1 - e;
+    mp.view = {x: f.b.x + (f.a.x - f.b.x) * r, z: f.b.z + (f.a.z - f.b.z) * r, span};
+    if (u >= 1) { mp.view = {...f.b}; mp.fl = null; }
+    dirty.proj = true;
+  }
+  const panBy = (dx, dz) => flyTo({x: mp.to.x - dx * mp.to.span * PW / PH / 3, z: mp.to.z + dz * mp.to.span / 3, span: mp.to.span}, 0.25);   // → moves the view to the right, which is −x
+  function zoomAt(factor) {   // toward the point under the eyes: it stays where it is on the screen
+    const t = mp.to, span = clampSpan(t.span * factor), sx = proj.cx * PW, sy = proj.cy * PH, k0 = PH / t.span, k1 = PH / span;
+    const px = t.x - (sx - PW / 2) / k0, pz = t.z - (sy - PH / 2) / k0;
+    flyTo({x: px + (sx - PW / 2) / k1, z: pz + (sy - PH / 2) / k1, span}, 0.18);
+  }
+  function wheel(dy) {   // true when the map took it (the page then must not scroll)
+    if (!proj.on || proj.phase !== 'live' || proj.view !== 'map') return false;
+    stopWalk();
+    zoomAt(Math.exp(dy * 0.0022));
+    return true;
+  }
+  const cycleLens = () => { mp.lens = LENSES[(LENSES.indexOf(mp.lens) + 1) % LENSES.length]; dirty.proj = true; };
+  const PLACE_PRESET = {capital: 1, city: 2, town: 3, shop: 4};
+  function flyToPlace(k) { if (PLACE_PRESET[k] != null) flyTo(presets()[PLACE_PRESET[k]], 0.7); }
+  // «пройти срез»: the five scales one after another, from the whole road down to the shop
+  const WALK_S = 1.7;
+  function startWalk() { mp.walk = {i: 0, t: 0}; flyTo(presets()[0], 0.6); say('Пройти срез: от края дороги к цеху.', 4); }
+  function stopWalk() { if (mp.walk) { mp.walk = null; dirty.proj = true; } }
   function stepWalk(dt) {
     if (!mp.walk) return;
     mp.walk.t += dt;
-    if (mp.walk.t >= WALK_S) { mp.walk.t -= WALK_S; mp.walk.i++; mp.focus = RUNGS[mp.walk.i]; if (mp.walk.i >= RUNGS.length - 1) { mp.walk = null; mp.pulse = null; return; } }
-    mp.pulse = mp.walk.i + mp.walk.t / WALK_S;
+    if (mp.walk.t >= WALK_S) {
+      mp.walk.t -= WALK_S; mp.walk.i++;
+      if (mp.walk.i >= PRESETS.length) { mp.walk = null; return; }
+      flyTo(presets()[mp.walk.i], 0.6);
+    }
   }
   function paintVisor() {
     const s = shop.s, d = s.days.at(-1);
@@ -1320,9 +1444,14 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       const z = proj.hover;
       if (!z) return;
       if (z.tab) { proj.view = z.tab; proj.hover = null; dirty.proj = true; }
-      else if (z.rung) { mp.focus = z.rung; dirty.proj = true; }
-      else if (z.lens) { mp.lens = z.lens; dirty.proj = true; }
-      else if (z.look) { mp.focus = z.look; dirty.proj = true; }
+      else if (z.close) { if (z.close === 'passport') mp.place = null; else mp.open = null; dirty.proj = true; }
+      else if (z.open) { mp.open = mp.open === z.open ? null : z.open; dirty.proj = true; }
+      else if (z.preset != null) flyTo(presets()[z.preset], 0.6);
+      else if (z.lens) { mp.lens = z.lens; mp.open = null; dirty.proj = true; }
+      else if (z.look) { mp.place = z.look; mp.open = null; flyToPlace(z.look); dirty.proj = true; }   // a card or a pin: the map flies to the place and its passport opens
+      else if (z.place) { mp.place = z.place; mp.open = null; dirty.proj = true; }
+      else if (z.map) { mp.open = null; mp.place = null; dirty.proj = true; }                            // the empty map closes the windows
+      else if (z.win) { /* the body of a window: nothing falls through it */ }
       else if (z.appoint) { district.appoint(z.appoint); layoutDistrict(); dirty.proj = dirty.card = true; }
       else if (z.card) decide(z.card, z.key, z.label);
       else if (z.person) { shop.plan(z.person, z.shift); say(z.label + '.'); layoutFigures(); paintRing(); dirty.proj = true; }
@@ -1446,11 +1575,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (keys.has(code)) return;
     keys.add(code);
     if (proj.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(code)) closeProjection('Шаг — проекция свёрнута.');
-    if (proj.on && proj.phase === 'live' && proj.view === 'map') {   // the map: ↑↓ one rung, ←→ one lens, Space walks the slice
-      if (code === 'ArrowUp') { mapMove('rung', -1); return; }
-      if (code === 'ArrowDown') { mapMove('rung', 1); return; }
-      if (code === 'ArrowLeft') { mapMove('lens', -1); return; }
-      if (code === 'ArrowRight') { mapMove('lens', 1); return; }
+    if (proj.on && proj.phase === 'live' && proj.view === 'map') {   // the map: arrows pan by a third of the view, 1–5 the scales, L the lens, Space walks the slice
+      const pan = {ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0]}[code];
+      if (pan) { stopWalk(); panBy(pan[0], pan[1]); return; }
+      if (/^Digit[1-5]$/.test(code)) { stopWalk(); flyTo(presets()[Number(code[5]) - 1], 0.6); return; }
+      if (code === 'KeyL') { stopWalk(); cycleLens(); return; }
       if (code === 'Space') { if (mp.walk) stopWalk(); else startWalk(); return; }
     }
     if (proj.on && code !== 'KeyV') stopWalk();   // any other input stops the walk (the mouse eyes do not: they only look)
@@ -1496,7 +1625,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (now - tRing > 700) { layoutFigures(); paintRing(); layoutDistrict(); if (scale === 'district') paintDistrictTable(); tRing = now; }
     stepProjection(dt);
     if (proj.phase === 'live') {
-      stepWalk(dt);
+      stepWalk(dt); stepView(dt);
       const map = proj.view === 'map';
       if (dirty.proj || now - tProj > (map ? 70 : 150)) { paintProjection(); dirty.proj = false; tProj = now; }
     }
@@ -1539,8 +1668,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   if (Q.get('place')) goPlace(Q.get('place'));
   const api = {shop, district, S, works, J, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
-    key, look, use, openProjection, closeProjection, say, setPost, setScale, frame,
-    visor: {veil, sv, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapState, covered: () => covered,
+    key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame,
+    visor: {veil, sv, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapMarks: () => mapMarks, mapState, presets, covered: () => covered,
     get scale() { return scale; },
     get speed() { return speed; }, set speed(x) { speed = x; },
     get held() { return held; }, get gazeHit() { return gazeHit; }, get label() { return labelText; }, get note() { return noteText; },

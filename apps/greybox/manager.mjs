@@ -41,6 +41,8 @@ canvas.addEventListener('mousedown', e => {
   else if (started && e.button === 0) dragging = true;
 });
 addEventListener('mouseup', () => { dragging = false; });
+// the wheel zooms the map of the strategic view toward the eyes; the page does not scroll while the map is live
+addEventListener('wheel', e => { if (started && game.api.wheel(e.deltaY)) e.preventDefault(); }, {passive: false});
 const lock = () => {
   try { const r = canvas.requestPointerLock?.(); if (r?.catch) r.catch(() => {}); } catch { /* the frame refuses: drag to look */ }
 };

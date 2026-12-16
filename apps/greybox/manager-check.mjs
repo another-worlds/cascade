@@ -755,13 +755,20 @@ page = open('?speed=1&post=mayor'); A = page.api; tick(3);
   const sayTexts = () => A.visor.sv.canvas.getContext('2d').texts;
   const zoneOf = (key, val) => A.zones().find(z => z[key] === val);
   const eyesAt = z => { A.proj.cx = (z.x + z.w / 2) / 1600; A.proj.cy = (z.y + z.h / 2) / 900; tick(2); };
+  const eyesXY = (x, y) => { A.proj.cx = x / 1600; A.proj.cy = y / 900; tick(2); };
   const repaint = () => { const n = A.proj.paints; for (let i = 0; i < 40 && A.proj.paints === n; i++) tick(); };   // stops right after a paint: the models have not moved since
   const num = id => (A.mapNumbers().find(x => x.id === id) || {}).v;
+  const mk = id => A.mapMarks().find(m => m.id === id);
+  const rel = (a, b, t) => Math.abs(a - b) <= t * Math.max(1, Math.abs(b));
+  const atPreset = i => { const v = A.map.view, p = A.presets()[i]; return rel(v.x, p.x, 1e-4) && rel(v.z, p.z, 1e-4) && rel(v.span, p.span, 1e-4); };
+  const preset = i => { press('Digit' + (i + 1)); tick(60); repaint(); };
+  const choose = z => { eyesAt(z); press('KeyE'); tick(2); repaint(); };
   const seen = [];
 
   // V runs raise → shut → live; the map is not drawn before 'live'
   onPost('?speed=1');
   check(A.proj.phase === 'off' && !A.proj.on && sayTexts().length === 0, 'act: before V the view is off and nothing of the map is drawn');
+  check(A.wheel(300) === false && A.map.to.span === A.presets()[4].span, 'wheel: before the view is live the wheel is not taken, the page may scroll');
   A.key('KeyV', true); tick(); A.key('KeyV', false);
   check(A.proj.on && A.proj.phase === 'raise', 'act: V asks for the view at once (proj.on) and the hand starts to rise', A.proj.phase);
   const frames = {raise: 0, shut: 0}; let handSeen = false, glintSeen = false, lidMax = 0, drawnEarly = false, soonVisible = false;
@@ -790,71 +797,210 @@ page = open('?speed=1&post=mayor'); A = page.api; tick(3);
   check(!V.lens.mesh.visible && !V.note.mesh.visible && !V.label.mesh.visible && crossOn === false && immersed === true, 'live: the visor strip, the message, the gaze label, the crosshair and the key hints are hidden');
   tick(30);
   check(A.proj.lid === 0 && !V.hand.visible && !V.lids[0].visible, 'live: the lids have opened onto the map and the hand is down');
-  check(A.proj.view === 'map' && sayTexts().includes('КАСКАД · СРЕЗ') && sayTexts().includes('КАРТА') && Math.min(...A.visor.sv.canvas.getContext('2d').sizes) >= 16, 'live: the map is drawn, nothing on it is smaller than 16 px', `smallest ${Math.min(...A.visor.sv.canvas.getContext('2d').sizes)} px`);
-  check(sayTexts().some(t => t === 'ЦЕХ') && sayTexts().some(t => t === 'ПОСЕЛЕНИЕ') && A.zones()[0].tab === 'map', 'live: the tabs after КАРТА are the old ones, КАРТА is first');
+  check(A.proj.view === 'map' && sayTexts().includes('КАСКАД · КАРТА') && sayTexts().includes('КАРТА'), 'live: the map is drawn, with its thin bar');
+  check(sayTexts().some(t => t === 'ЦЕХ') && sayTexts().some(t => t === 'ПОСЕЛЕНИЕ') && A.zones()[0].tab === 'map' || A.zones().filter(z => z.tab)[0].tab === 'map', 'live: the tabs after КАРТА are the old ones, КАРТА is first');
 
-  // the first tab for every post
-  for (const [post, search] of [['shop', '?speed=1'], ['mayor', '?speed=1&post=mayor'], ['worker', '?speed=1&post=worker&boss=push']]) {
-    onPost(search); press('KeyV'); toLive();
+  // the first tab and the first scale of every post; by default there is no window on the map, only the map itself
+  for (const [post, search, start] of [['shop', '?speed=1', 4], ['mayor', '?speed=1&post=mayor', 3], ['worker', '?speed=1&post=worker&boss=push', 4]]) {
+    onPost(search); press('KeyV'); toLive(); tick(4); repaint();
     const tabs = A.zones().filter(z => z.tab).map(z => z.tab);
     check(A.proj.view === 'map' && tabs[0] === 'map' && tabs.includes(post === 'worker' ? 'me' : 'shop') && tabs.includes('district'), `map: КАРТА is the first tab and the one the view opens on, for the ${post}`, tabs.join(' '));
-    check(A.map.focus === ({shop: 'shop', mayor: 'town', worker: 'bench'})[post] && sayTexts().includes('вы здесь'), `map: the focus starts on the ${post}'s own post, marked «вы здесь»`, A.map.focus);
+    check(atPreset(start) && !A.map.fl, `map: the ${post} opens it on the scale of the post (${A.presets()[start].name})`, JSON.stringify(A.map.view));
+    const T = sayTexts();
+    check(A.map.open === null && A.map.place === null && !A.zones().some(z => z.win || z.close) && !T.some(t => /^ПАСПОРТ|^КРАЙ ЗНАНИЯ|^ПОДПИСЬ|^СТОИТ ВЗГЛЯНУТЬ$|^ЛИНЗА$|^УСЛОВНЫЕ/.test(t)),
+      `map: by default no window is drawn for the ${post}: no passport, no cards, no legend, no ladder`, T.filter(t => /ПАСПОРТ|СТОИТ/.test(t)).join('|'));
+    check(A.zones().some(z => z.place) && T.some(t => /^вы/.test(t)) && T.some(t => /^Линза: /.test(t)) && A.zones().some(z => z.preset === start && true) && Math.min(...A.visor.sv.canvas.getContext('2d').sizes) >= 16,
+      `map: the map itself draws the places and «вы», with the bar, the strip and the lens button; nothing under 16 px (${post})`, `smallest ${Math.min(...A.visor.sv.canvas.getContext('2d').sizes)} px, place zones ${A.zones().filter(z => z.place).length}, вы ${T.includes('вы')}, lens ${T.some(t => /^Линза: /.test(t))}, preset ${A.zones().some(z => z.preset === start)}; ${[...new Set(T)].slice(0, 40).join('|')}`);
   }
 
-  // choosing a rung and a lens; the arrows; the walk
+  // the five scales: by key, by the strip; nothing under 16 px at any of them, with a window open too
   onPost('?speed=1'); press('KeyV'); toLive(); tick(4);
-  eyesAt(zoneOf('rung', 'city')); press('KeyE');
-  check(A.map.focus === 'city' && sayTexts().includes('Город у поселения'), 'map: the eyes on a rung and E move the focus to it', A.map.focus);
-  eyesAt(zoneOf('lens', 'money')); press('KeyE');
-  check(A.map.lens === 'money', 'map: the eyes on a lens and E change the lens', A.map.lens);
-  const lz = A.zones().filter(z => z.look).find(z => z.look !== A.map.focus);
-  eyesAt(lz); press('KeyE');
-  check(lz && A.map.focus === lz.look, 'map: a card of «Стоит взглянуть» takes the focus to the place it speaks of', lz && lz.look);
-  eyesAt(zoneOf('rung', 'city')); press('KeyE');
-  press('ArrowUp');
-  check(A.map.focus === 'capital', 'map: ↑ moves the focus one rung up', A.map.focus);
-  press('ArrowUp');
-  check(A.map.focus === 'capital', 'map: ↑ stops at the top rung');
-  press('ArrowDown'); press('ArrowDown');
-  check(A.map.focus === 'town', 'map: ↓ moves it one rung down', A.map.focus);
-  press('ArrowLeft'); const l1 = A.map.lens; press('ArrowRight'); press('ArrowRight');
-  check(l1 === 'cargo' && A.map.lens === 'people', 'map: ← and → go one lens back and forward', `${l1} ${A.map.lens}`);
+  const sizeOk = [];
+  for (let i = 0; i < 5; i++) {
+    preset(i);
+    check(atPreset(i) && !A.map.fl, `scales: the key ${i + 1} flies to «${A.presets()[i].name}»`, JSON.stringify(A.map.view));
+    A.map.open = 'look'; repaint(); const s1 = Math.min(...A.visor.sv.canvas.getContext('2d').sizes); A.map.open = null;
+    A.map.place = 'shop'; repaint(); const s2 = Math.min(...A.visor.sv.canvas.getContext('2d').sizes); A.map.place = null; repaint();
+    sizeOk.push(Math.min(s1, s2, ...A.visor.sv.canvas.getContext('2d').sizes));
+  }
+  check(sizeOk.every(v => v >= 16), 'scales: at each of the five scales nothing on the canvas is smaller than 16 px, with a window open or not', sizeOk.join(' '));
+  const stripZ = A.zones().filter(z => z.preset != null);
+  check(stripZ.length === 5 && ['Край', 'Столица', 'Город', 'Поселение', 'Цех'].every(n => sayTexts().includes(n)), 'scales: the strip at the left edge has the five presets, named');
+  eyesAt(stripZ[1]); press('KeyE'); tick(60);
+  check(atPreset(1), 'scales: the eyes on «Столица» in the strip and E fly there', JSON.stringify(A.map.view));
+  const flyStart = {...A.map.view}; A.key('Digit3', true); tick(); A.key('Digit3', false); tick(18);
+  const mid = A.map.view;
+  check(A.map.fl && mid.span < flyStart.span && mid.span > A.presets()[2].span, 'scales: a flight is eased and takes about 0.6 s: in the middle of it the view is between the two', `${Math.round(flyStart.span)} → ${Math.round(mid.span)} → ${Math.round(A.presets()[2].span)}`);
+  tick(30);
+  check(atPreset(2) && !A.map.fl, 'scales: and it lands exactly on the preset');
+
+  // the wheel zooms toward the eyes: the point of the world under the eyes stays under them
+  preset(3);
+  {
+    const under = (c, sx, sy) => { const k = 900 / c.span; return {x: c.x - (sx - 800) / k, z: c.z - (sy - 450) / k}; };
+    A.proj.cx = 0.7; A.proj.cy = 0.3; tick(2);
+    const before = {...A.map.to}, w0 = under(before, 0.7 * 1600, 0.3 * 900);
+    check(A.wheel(-400) === true, 'wheel: while the map is live the wheel is taken (the page does not scroll)');
+    const after = {...A.map.to}, w1 = under(after, 0.7 * 1600, 0.3 * 900);
+    check(after.span < before.span && Math.hypot(w1.x - w0.x, w1.z - w0.z) < 1e-6 * before.span, 'wheel: forward zooms in toward the point under the eyes, which stays where it is on the screen', `span ${Math.round(before.span)} → ${Math.round(after.span)}`);
+    tick(30);
+    check(rel(A.map.view.span, after.span, 1e-6) && A.map.view.span < before.span, 'wheel: the view follows (the eased flight is short)');
+    A.wheel(400); A.wheel(400); tick(30);
+    check(A.map.to.span > after.span, 'wheel: backward zooms out');
+    for (let i = 0; i < 60; i++) A.wheel(-3000); tick(30);
+    const lo = A.map.view.span; for (let i = 0; i < 60; i++) A.wheel(3000); tick(30);
+    check(lo >= 12 - 1e-6 && lo < 12.5 && A.map.view.span <= 520000 + 1e-6 && A.map.view.span > 500000, 'wheel: the scale is clamped to 12 m … 520 km', `${lo.toFixed(2)} … ${Math.round(A.map.view.span)}`);
+  }
+
+  // the arrows pan by a third of the view; the right arrow moves the view to the right, which is −x (the map is not mirrored)
+  preset(3);
+  {
+    const a = {...A.map.to}; press('ArrowRight'); const b = {...A.map.to}; press('ArrowUp'); const c = {...A.map.to}; press('ArrowDown'); press('ArrowDown'); press('ArrowLeft');
+    check(rel(b.x - a.x, -a.span * 16 / 9 / 3, 1e-9) && b.z === a.z && rel(c.z - b.z, a.span / 3, 1e-9) && c.x === b.x && rel(A.map.to.z, a.z - a.span / 3, 1e-9) && rel(A.map.to.x, a.x, 1e-9) && A.map.to.span === a.span,
+      'arrows: each moves the view by a third of it (→ to −x, ↑ to +z) and ← and ↓ come back', `${(b.x - a.x).toFixed(1)} ${(c.z - b.z).toFixed(1)}`);
+    tick(30);
+  }
+
+  // a window opens only when asked, and closes with its ✕; the empty map closes them all
+  preset(3);
+  const lensBtn = zoneOf('open', 'lens'), lookBtn = zoneOf('open', 'look'), legBtn = zoneOf('open', 'legend');
+  check(lensBtn && lookBtn && legBtn && sayTexts().some(t => /^Стоит взглянуть · \d+$/.test(t)) && sayTexts().includes('?'), 'windows: the bar has the lens button, the bottom the two chips «Стоит взглянуть · N» and «?»', `${!!lensBtn} ${!!lookBtn} ${!!legBtn} ${sayTexts().filter(t => /Стоит|\?/.test(t)).join('|')}`);
+  choose(lensBtn);
+  const lensRows = A.zones().filter(z => z.lens);
+  check(A.map.open === 'lens' && lensRows.length === 4 && A.zones().some(z => z.close === 'open'), 'lens: the lens button opens a drop-down of the four lenses, with a ✕', `${lensRows.length}`);
+  choose(lensRows.find(z => z.lens === 'money'));
+  check(A.map.lens === 'money' && A.map.open === null && !A.zones().some(z => z.close), 'lens: choosing one sets it and closes the list', A.map.lens);
+  const lens0 = A.map.lens; press('KeyL');
+  const order = ['overview', 'cargo', 'money', 'people'], n1 = A.map.lens; press('KeyL'); press('KeyL'); press('KeyL');
+  check(lens0 === 'money' && n1 !== lens0 && A.map.lens === lens0, 'lens: L goes through the four lenses and round', `${lens0} → ${n1} → … → ${A.map.lens}`);
+  A.map.lens = 'overview';
+  choose(legBtn);
+  check(A.map.open === 'legend' && sayTexts().includes('УСЛОВНЫЕ ЗНАКИ'), 'legend: «?» opens the legend window');
+  choose(zoneOf('close', 'open'));
+  check(A.map.open === null && !sayTexts().includes('УСЛОВНЫЕ ЗНАКИ'), 'windows: ✕ closes the window');
+
+  // the passport of a place: when a place is chosen; ✕ closes it; the empty map closes everything
+  preset(3);
+  choose(zoneOf('place', 'shop'));
+  {
+    const T = sayTexts();
+    check(A.map.place === 'shop' && T.includes('ПАСПОРТ · ЦЕХ') && T.includes('КРАЙ ЗНАНИЯ') && T.includes('ПОДПИСЬ') && T.includes('ЧТО ВНУТРИ') && T.includes('СВЯЗИ'),
+      'passport: choosing a place opens its passport: signature, inside, links and the edge of knowledge', T.filter(t => /ПАСПОРТ/.test(t)).join('|'));
+    const w = A.zones().find(z => z.win && z.w > 300);
+    check(w && w.w >= 370 && w.w <= 400 && w.x + w.w > 1500, 'passport: a window about 380 px wide at the right');
+    choose(zoneOf('close', 'passport'));
+    check(A.map.place === null && !sayTexts().includes('ПАСПОРТ · ЦЕХ'), 'passport: ✕ closes it');
+  }
+  for (const [pk, head] of [['town', 'ПАСПОРТ · ПОСЕЛЕНИЕ'], ['city', 'ПАСПОРТ · ГОРОД'], ['capital', 'ПАСПОРТ · СТОЛИЦА'], ['bench', 'ПАСПОРТ · РАБОЧЕЕ МЕСТО']]) {
+    A.map.place = pk; repaint();
+    check(sayTexts().includes(head) && sayTexts().includes('КРАЙ ЗНАНИЯ'), `passport: ${pk} has its passport with the edge of knowledge`, head);
+  }
+  A.map.place = null; A.map.open = null;
+  preset(0);
+  A.map.place = 'capital'; A.map.open = 'lens'; repaint();
+  check(A.zones().some(z => z.win) && A.zones().some(z => z.close), 'windows: a passport and a drop-down together are both windows');
+  choose({x: 300, y: 300, w: 2, h: 2});
+  check(A.map.place === null && A.map.open === null && !A.zones().some(z => z.win), 'windows: choosing the empty map closes them all');
+
+  // «Стоит взглянуть»: a short list above its chip; choosing a card flies the view to the place and opens its passport
+  preset(0);
+  choose(zoneOf('open', 'look'));
+  const cards = A.zones().filter(z => z.look && /^карточка/.test(z.label));
+  check(A.map.open === 'look' && cards.length >= 1 && cards.length <= 3, 'look: the chip opens a list of at most three cards', `${cards.length}`);
+  {
+    const c = cards[0], pi = ({capital: 1, city: 2, town: 3, shop: 4})[c.look];
+    choose(c); tick(60);
+    check(A.map.place === c.look && A.map.open === null && (pi == null || atPreset(pi)), 'look: choosing a card flies the view to that place and opens its passport', `${c.look}`);
+  }
+  A.map.place = null;
+
+  // «пройти срез»: Space flies Край → Столица → Город → Поселение → Цех, and any other input stops it
+  press('Digit5'); tick(60);
   press('Space');
-  check(A.map.walk && A.map.focus === 'capital', 'map: Space starts «пройти срез» from the capital');
-  tick(Math.round(60 * 1.7));
-  check(A.map.focus === 'city' && A.map.pulse > 1 && A.map.pulse < 2, 'map: the focus steps down a rung in about 1.6 s with a pulse on the line', `${A.map.focus} pulse ${A.map.pulse && A.map.pulse.toFixed(2)}`);
+  check(A.map.walk && A.map.to.span === A.presets()[0].span, 'walk: Space starts «пройти срез» from the edge');
+  tick(Math.round(60 * 1.8));
+  check(A.map.walk && atPreset(1) || (A.map.walk && A.map.to.span === A.presets()[1].span), 'walk: after about 1.7 s the view steps on to the capital', JSON.stringify(A.map.to));
   press('KeyQ');
-  check(!A.map.walk && A.map.pulse === null, 'map: any other input stops the walk');
-  press('Space'); tick(60 * 7);
-  check(!A.map.walk && A.map.focus === 'bench', 'map: left alone the walk ends on the workplace', A.map.focus);
+  check(!A.map.walk, 'walk: any other input stops the walk');
+  press('Space'); tick(60 * 11);
+  check(!A.map.walk && atPreset(4), 'walk: left alone the walk ends at the shop', JSON.stringify(A.map.view));
+  press('Space'); A.wheel(-100);
+  check(!A.map.walk, 'walk: the wheel stops it too');
+
+  // the map is not mirrored: up is +z, right is −x
+  preset(4);
+  {
+    const st = A.mapState(), bz = A.zones().filter(z => z.place === 'bench' && z.w < 200), B = st.world.shop.benches.map((b, i) => ({...b, i}));
+    const bs = [...B].sort((p, q) => q.z - p.z || q.x - p.x), zs = [...bz].sort((p, q) => p.y - q.y || p.x - q.x);
+    let ok = bz.length === 8;
+    for (let i = 0; i < Math.min(bs.length, zs.length); i++) {   // the nearest row (larger z) is higher, and within a row the larger x is further left
+      ok = ok && bs.every((b, j) => !(b.z > bs[i].z) || zs[j].y < zs[i].y + 1) && bs.every((b, j) => !(b.z === bs[i].z && b.x > bs[i].x) || zs[j].x < zs[i].x);
+    }
+    check(ok, 'north: in the shop the benches are drawn with larger z higher and larger x further left (not mirrored)', `${bz.length} bench zones`);
+  }
+  preset(0);
+  {
+    const p = mk('port'), h = mk('hub');
+    check(p && h && p.y < h.y - 1 && p.x < h.x, 'north: on the whole road the capital (larger z) is up, and its apron (x 3 km) is left of the hub (x 24 m)', p && h ? `port ${p.x.toFixed(1)},${p.y.toFixed(1)} hub ${h.x.toFixed(1)},${h.y.toFixed(1)}` : 'no marks');
+  }
+
+  // «вы»: the arrow is at the body's real place; in the tram it goes with the tram
+  preset(4);
+  {
+    const st = A.mapState(), k = 900 / A.map.view.span, y = mk('you');
+    check(y && Math.abs(y.x - (800 - (st.body.x - A.map.view.x) * k)) < 2 && Math.abs(y.y - (450 - (st.body.z - A.map.view.z) * k)) < 2, 'you: the mark is at the body\'s own place on the map', y ? `${y.x.toFixed(1)}, ${y.y.toFixed(1)}` : 'none');
+  }
+  {
+    const A0 = A; onPost('?speed=1&place=plaza');
+    const J = A.J, tram = J.tram, TX = tram.pos.x, V3 = new REAL.Vector3();
+    jog([-3.2, 30], [-3.2, J.STOP.town - 8], [TX + 2.6, J.STOP.town]); walk([TX + 0.4, J.STOP.town]); walk([TX + 0.2, J.STOP.town + 7.2]);
+    aimAt(wpos(tram.panel.mesh)); press('KeyE'); tick(60 * 25);
+    check(tram.run && A.P.car === tram, 'you: the body rides the tram to the city', `z ${tram.pos.z.toFixed(0)}`);
+    press('KeyV'); toLive(); tick(4);
+    A.map.view = {x: -7, z: 5000, span: 12000}; A.map.to = {...A.map.view}; A.map.fl = null; repaint();
+    const you1 = mk('you'), tr1 = mk('tram'), z1 = A.mapState().body.z, k = 900 / 12000;
+    check(you1 && tr1 && Math.abs(you1.y - (450 - (z1 - 5000) * k)) < 2 && Math.hypot(you1.x - tr1.x, you1.y - tr1.y) < 4, 'you: with the body in the tram the mark is on the tram, at the body\'s z', you1 ? `${you1.y.toFixed(1)} vs tram ${tr1 && tr1.y.toFixed(1)}` : 'none');
+    check(A.mapState().trip.tram.run && A.mapState().trip.tram.z > J.STOP.town && A.mapState().trip.tram.z < J.STOP.city && Math.abs(A.mapState().trip.tram.x - A.S.TRAM.x) < 1e-6, 'tram: a tram under way is on its line between the two stops');
+    tick(60 * 3); repaint();
+    const you2 = mk('you'), z2 = A.mapState().body.z;
+    check(you2 && z2 > z1 + 20 && you2.y < you1.y - 5 && Math.abs(you2.y - (450 - (z2 - 5000) * k)) < 2, 'you: and it moves with the tram as it goes (z grows, up the screen)', `body z ${z1.toFixed(0)} → ${z2.toFixed(0)}`);
+    check(sayTexts().some(t => /^трамвай в пути \d+ %$/.test(t)), 'map: a tram under way is marked on its line', sayTexts().filter(t => /в пути/.test(t)).join(' | '));
+    void A0; void V3;
+  }
 
   // the numbers of the map are the numbers of the models, at that instant
-  A.map.focus = 'town'; A.map.lens = 'overview';
+  onPost('?speed=1'); press('KeyV'); toLive(); tick(4);
+  preset(3);
+  A.map.lens = 'money';
   A.district.d.budget -= 530; A.shop.s.fund -= 1234;
   repaint();
   const D = A.district.d, s = A.shop.s;
   check(num('town.budget') === D.budget && sayTexts().some(t => t.includes(fmt(D.budget))), 'truth: the settlement budget on the map is the district model\'s', `${num('town.budget')} = ${D.budget}`);
-  check(num('town.dockStock') === D.dock.stock && num('shop.today') === s.today.made - s.today.scrap, 'truth: the modules at the gate and today\'s output are the models\'', `${num('town.dockStock')}, ${num('shop.today')}`);
-  A.map.focus = 'shop'; repaint();
   check(num('shop.fund') === s.fund && s.fund < 9000 && sayTexts().some(t => t.includes(fmt(s.fund))), 'truth: the shop fund on the map follows the model when the model moves', `${num('shop.fund')} = ${s.fund}`);
-  check(num('shop.lastGood') === (s.days.at(-1) ? s.days.at(-1).good : null) || num('shop.lastGood') === undefined, 'truth: yesterday\'s output is the shop model\'s (or not shown before the first day)');
-  A.map.focus = 'capital'; A.map.lens = 'cargo'; repaint();
-  check(sayTexts().filter(t => t === 'не открыто').length >= 3, 'truth: where the models know nothing (the capital, the city) the map says «не открыто»', String(sayTexts().filter(t => t === 'не открыто').length));
+  A.map.lens = 'cargo'; repaint();
+  check(num('town.dockStock') === D.dock.stock, 'truth: the modules at the gate on the map are the district model\'s', `${num('town.dockStock')} = ${D.dock.stock}`);
+  A.map.lens = 'overview'; repaint();
+  check(num('shop.today') === s.today.made - s.today.scrap, 'truth: today\'s output on the map is the shop model\'s', `${num('shop.today')}`);
+  A.map.place = 'shop'; repaint();
+  check(num('shop.lastGood') === (s.days.at(-1) ? s.days.at(-1).good : null) || num('shop.lastGood') === undefined, 'truth: yesterday\'s output in the passport is the shop model\'s (or not shown before the first day)');
+  A.map.place = null;
+  A.map.place = 'capital'; preset(1); A.map.place = 'capital'; A.map.lens = 'cargo'; repaint();
+  check(sayTexts().filter(t => t === 'не открыто').length >= 2, 'truth: where the models know nothing (the capital) the map says «не открыто»', String(sayTexts().filter(t => t === 'не открыто').length));
 
   // the capital on the map is what the copy knows; the roads are measured in the scene
   {
     const J = A.J, st = A.mapState();
-    A.map.focus = 'capital'; A.map.lens = 'overview'; repaint();
+    A.map.lens = 'overview'; repaint();
     const all = sayTexts().join(' ');
-    const shipKm = Math.round(Math.hypot(J.PORT.x - J.HUB.pad.x, J.PORT.z - J.HUB.pad.z) / 1000), tramKm = Math.round(Math.abs(J.STOP.city - J.STOP.town) / 1000);
-    check(st.road.ship === shipKm && st.road.tram === tramKm && all.includes(`корабль ≈ ${shipKm} км`) && all.includes(`трамвай ${tramKm} км`),
-      'truth: the roads on the map are measured in the scene (the tram stops, the hub, the apron)', `${st.road.tram} km and ${st.road.ship} km`);
     check(st.cap.things === J.cap.drawn && all.includes(fmt(J.cap.drawn)) && all.includes('Перрон') && !/[Пп]ричал/.test(all),
       'truth: the capital on the map is the copy of «Первый день»: its count of bodies and the apron the ship lands on', fmt(J.cap.drawn));
+    const shipKm = Math.round(Math.hypot(J.PORT.x - J.HUB.pad.x, J.PORT.z - J.HUB.pad.z) / 1000), tramKm = Math.round(Math.abs(J.STOP.city - J.STOP.town) / 1000);
+    A.map.place = null; preset(0); const e = sayTexts().join(' ');
+    preset(3); const t = sayTexts().join(' ');
+    check(st.road.ship === shipKm && st.road.tram === tramKm && e.includes(`корабль ≈ ${shipKm} км`) && t.includes(`трамвай ${tramKm} км`),
+      'truth: the roads on the map are measured in the scene (the tram stops, the hub, the apron)', `${st.road.tram} km and ${st.road.ship} km`);
+    check(Math.abs(A.mapState().cap.port.x - J.PORT.x) < 1e-6 && A.mapState().cap.apronRect.x1 === J.cap.apron.x1, 'truth: the apron on the map is the copy\'s apron, not a guess');
   }
-  A.J.tram.run = {t: 40, back: false}; A.map.focus = 'city'; A.map.lens = 'overview'; repaint();
-  check(sayTexts().some(t => /^трамвай в пути \d+ %$/.test(t)), 'map: a tram under way is marked on its link', sayTexts().filter(t => /в пути/.test(t)).join(' | '));
-  A.J.tram.run = null; repaint();
 
   // closing runs through the lids; a step still folds the view
   A.key('KeyV', true); tick(); A.key('KeyV', false);
@@ -875,9 +1021,12 @@ page = open('?speed=1&post=mayor'); A = page.api; tick(3);
 {
   page = open('?speed=1', null); A = page.api; now = 0; tick(3);
   press('KeyV'); toLive(); tick(3);
+  press('Digit1'); tick(60);
   const all = A.visor.sv.canvas.getContext('2d').texts.join(' ');
-  check(A.proj.phase === 'live' && A.mapState().road.ship === null && all.includes('корабль не летит') && all.includes('копии столицы в сборке нет'),
-    'map: without the copy of the capital the map opens and says the ship does not fly');
+  check(A.proj.phase === 'live' && A.mapState().road.ship === null && all.includes('корабль не летит') && all.includes('копии столицы в сборке нет') && !all.includes('Перрон'),
+    'map: without the copy of the capital the map opens and says the ship does not fly', `${A.proj.phase} ${A.mapState().road.ship} ${all.includes('корабль не летит')} ${all.includes('копии столицы в сборке нет')} ${JSON.stringify(A.map.view)}`);
+  press('Digit4'); tick(60);
+  check(A.map.view.span > 100 && A.zones().some(z => z.place === 'town'), 'map: and the settlement and the shop are still a map without the capital');
   page = open('?speed=1'); A = page.api; now = 0; tick(3);
 }
 console.log(`\nscene: ${stats.frames} frames, ${stats.draws} draws in the last; ${JSON.stringify(A.stats())}`);
