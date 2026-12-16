@@ -40,6 +40,19 @@ button:disabled{opacity:.4;cursor:default}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px;touch-action:none}
 .pad button{min-height:40px;padding:6px 4px;font-size:11px;user-select:none;-webkit-user-select:none;touch-action:none}
 .pad button.on{background:#5a3b14;border-color:var(--amber);color:#ffe3bd}
+/* the first-person layer: the quarters, the corridor, the capsule */
+#crew{position:fixed;inset:0;z-index:3;pointer-events:none}
+body:not(.fp) #crew{display:none} body.fp #feed,body.fp #console{display:none}
+#eyes{position:absolute;inset:0;background:#000;opacity:1}
+#flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,236,200,.9),rgba(255,120,40,.5) 60%,rgba(120,20,0,.6));opacity:0}
+#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(230,240,245,.65)}
+#prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:7px 16px;background:rgba(10,16,22,.78);border:1px solid var(--line);font:15px/1.4 system-ui,sans-serif;white-space:nowrap}
+#prompt.bad{border-color:var(--red);background:rgba(60,10,8,.85);color:#ffd0c8;top:44px}
+#sub{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);width:min(820px,90%);text-align:center;font:17px/1.45 system-ui,sans-serif;text-shadow:0 0 6px #000,0 0 3px #000,0 0 2px #000}
+#sub i{color:var(--teal);font-style:normal;font-weight:600} #sub .bad{color:#ffb0a4} #sub .warn{color:#ffd8a8}
+#hint{position:absolute;left:16px;bottom:12px;color:var(--muted);font-size:12px;text-shadow:0 0 4px #000}
+#aim{position:absolute;transform:translate(-8px,-50%);color:var(--red);white-space:nowrap;text-shadow:0 0 4px #000}
+.start button.alt{background:#2a3a46;color:var(--ink);margin-left:8px}
 #bPermit{border-color:var(--amber);color:#ffd8a8}
 #bPermit.on{background:#4a3010}
 #burnbar{height:5px;background:#16222c;margin-top:5px;border-radius:3px;overflow:hidden}
@@ -78,12 +91,15 @@ button:disabled{opacity:.4;cursor:default}
 <section id="sThrust"><h2>ТЯГА · ДЕРЖАТЬ</h2><div class="pad"><span></span><button id="tPro">W по ходу</button><span></span><button id="tIn">A к планете</button><button id="tRetro">S против хода</button><button id="tOut">D от планеты</button></div><div id="burnbar"><i></i></div></section>
 <section id="sGun"><h2>ОРУЖИЕ</h2><div id="cGun"></div>
 <div class="row"><button id="bFire">G залп</button><button id="bMis">M ракета</button></div></section>
-<section id="sView"><h2>ВИД</h2><div class="row"><button id="bV1">1 карта</button><button id="bV2">2 камера на штанге</button><button id="bV3">3 телескоп</button></div></section>
+<section id="sView"><h2>ВИД</h2><div class="row"><button id="bV1">1 карта</button><button id="bV2">2 камера на штанге</button><button id="bV3">3 телескоп</button><button id="bCaps">Tab в капсулу</button></div></section>
 </div>
+<div id="crew"><div id="flash"></div><div id="eyes"></div><div id="dot" hidden></div><div id="aim" hidden></div><div id="prompt" hidden></div><div id="sub"></div><div id="hint"></div></div>
 <div class="start" id="start"><div>
 <h1 id="title">Бой, срез Б: орбита</h1>
-<p id="lead">Вы командуете кораблём на орбите 700 км. Корвет противника идёт по вытянутой орбите 500 × 2500 км, и ваши пути пересекаются. Врага вы не увидите глазами: только отметку на карте, пятнышко в телескопе и цифры. Всё движется по законам орбиты, и ничего сверх них.</p>
+<p id="lead">Вы — капитан корабля «Вереск» на орбите 700 км, и вы спите в кубрике. Тревога поднимет вас с койки: дойдите по коридору до бронекапсулы в середине корабля и займите кресло командира. Корвет противника идёт по вытянутой орбите 500 × 2500 км, и ваши пути пересекаются. Врага вы не увидите глазами: только отметку на карте, пятнышко в телескопе и цифры. Всё движется по законам орбиты, и ничего сверх них.</p>
 <ul>
+<li>На ногах: мышь — смотреть (щелчок по экрану захватывает мышь, <kbd>Esc</kbd> отпускает), <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> — идти, <kbd>Shift</kbd> — быстрее, <kbd>E</kbd> — сесть в кресло.</li>
+<li>В кресле: <kbd>Tab</kbd> — тактический вид во весь пульт и обратно. <kbd>V</kbd> — убрать стены капсулы: они станут одним экраном с камер корпуса, и мостик будто повиснет в космосе. Попадание трясёт капсулу, выбивает камеры (их кусок экрана сыплется шумом и гаснет) и поджигает обшивку; <kbd>H</kbd> — учебная вводная, имитация попадания.</li>
 <li>Двигатель меняет орбиту, а не «скорость вперёд». Держите кнопку в разделе ТЯГА или <kbd>W</kbd> разгон по ходу орбиты, <kbd>S</kbd> против хода, <kbd>A</kbd> к планете, <kbd>D</kbd> от планеты. Запас хода ограничен. Корабль сперва разворачивается, потом даёт тягу; на карте видна стрелка тяги, и орбита меняется на глазах.</li>
 <li>Карта показывает, где и когда вы сойдётесь с целью. Меняйте орбиту, пока расчёт сближения не станет таким, как вам нужно, и ускоряйте время (<kbd>,</kbd> и <kbd>.</kbd>).</li>
 <li>Орудие (<kbd>G</kbd>) бьёт на сотни километров, снаряды летят десятки секунд. Цель видит залп и уходит манёвром, пока у неё есть запас хода. Чем ближе и чем быстрее сближение, тем меньше у неё времени.</li>
@@ -92,7 +108,7 @@ button:disabled{opacity:.4;cursor:default}
 <li>В бою время идёт не быстрее ×20, а пока летят снаряды — ×1. Бой долгий, поэтому ускорить его можно по особому разрешению: кнопка появится в разделе ВРЕМЯ, когда бой ограничит часы. С разрешением бой идёт до ×100, залп по вам сбрасывает время до ×5.</li>
 <li>Виды: <kbd>1</kbd> карта (тянуть — крутить, колесо или два пальца — приближать), <kbd>2</kbd> камера на штанге вашего корабля, <kbd>3</kbd> телескоп на цель: колесо, два пальца или кнопки + и − приближают вплоть до корабля противника, «цель» даёт его во весь кадр.</li>
 </ul>
-<button id="go">Принять командование</button>
+<button id="go">Проснуться по тревоге</button><button id="goSeat" class="alt">Сразу в кресло командира</button>
 <p class="err" id="err" hidden></p>
 </div></div>
 
@@ -184,6 +200,7 @@ function say(text, cls = '') {
   S.log.push({t: S.t, text, cls});
   if (S.log.length > 60) S.log.shift();
   logDirty = true;
+  onSay(text, cls);
 }
 let logDirty = true;
 
@@ -238,7 +255,7 @@ function fireMissile() {
 }
 function hurt(who, n, what) {
   who.hull = Math.max(0, who.hull - n);
-  if (who === S.me) { S.flashMe = 1; beep(90, 0.6); } else S.flashFoe = 1;
+  if (who === S.me) { S.flashMe = 1; beep(90, 0.6); crewImpact(n, false); } else S.flashFoe = 1;
   if (who.hull <= 0 && !S.over) end(who === S.foe, what);
 }
 function end(won, what) {
@@ -246,6 +263,7 @@ function end(won, what) {
   $('title').textContent = won ? 'Цель уничтожена' : 'Корабль потерян';
   $('lead').textContent = (what ? what + ' ' : '') + `Время боя ${clock(S.t)}. Осталось хода ${Math.round(S.me.dv * 1000)} м/с, залпов ${S.me.volleys}, ракет ${S.me.missiles}; корпус ${S.me.hull} из 6.`;
   $('go').textContent = 'Ещё раз';
+  if (document.pointerLockElement) document.exitPointerLock();
   setTimeout(() => { $('start').hidden = false; }, won ? 2500 : 1500);
 }
 
@@ -638,6 +656,585 @@ function drawConsole() {
   }
 }
 
+// ---------- the crew: a first-person layer around the same fight ----------
+// The captain wakes to the alarm in the crew quarters, walks the corridor to
+// the armoured capsule in the middle of the ship and takes the commander's
+// seat. From the seat: Tab gives the tactical console; V turns the capsule's
+// walls into one screen stitched from the hull cameras, so the bridge seems to
+// hang in space. A hit shakes the capsule, knocks out the cameras on that side
+// (their patch of screen breaks into static and goes dark) and sets the hull
+// burning for a while. Metres here, in the ship's own frame: nose along +X.
+const CC = new THREE.Vector3(12, 0, 0), CR = new THREE.Vector3(4.2, 2.6, 3.2), FLOOR = -1.3, EYE = 1.62;
+const rt = () => performance.now() / 1000;
+const crewScene = new THREE.Scene();
+const crewCam = new THREE.PerspectiveCamera(72, 1, 0.03, 3000);
+crewCam.rotation.order = 'YXZ';
+crewScene.add(crewCam);
+crewScene.add(new THREE.HemisphereLight(0x9aa8b8, 0x1a1c22, 1.2));
+const crewSun = new THREE.DirectionalLight(0xfff4e2, 2.6);
+crewScene.add(crewSun);
+const Lm = c => new THREE.MeshLambertMaterial({color: c});
+const mWall = Lm(0x3a4148), mFloor = Lm(0x22262b), mRib = Lm(0x59626b), mBunk = Lm(0x4a4f45), mSheet = Lm(0x8a9096), mSeat = Lm(0x26292d),
+  mSuit = [Lm(0x3d4a3a), Lm(0x2e3c4c), Lm(0x4a3f33)], mSkin = Lm(0xc9a58a), mPipe = Lm(0x6b5b43), mDesk = Lm(0x30363c);
+const mLamp = new THREE.MeshBasicMaterial({color: 0xbfd6e0}), mRed = new THREE.MeshBasicMaterial({color: 0x501010});
+function box(w, h, d, x, y, z, m, parent = crewScene) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; }
+function label(text, w, h, color = '#d8e4ea', bg = '#1b2630') {
+  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = color; g.font = `600 ${Math.round(c.height * 0.5)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, c.width / 2, c.height / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: t}));
+}
+
+// the crew quarters and the corridor (hidden while the capsule shows the outside)
+const inside = new THREE.Group();
+crewScene.add(inside);
+function shell(x0, x1, z0, z1, y1, ends) {
+  const cx = (x0 + x1) / 2, w = x1 - x0, d = z1 - z0, cz = (z0 + z1) / 2, h = y1 - FLOOR, cy = (FLOOR + y1) / 2;
+  box(w, 0.1, d, cx, FLOOR - 0.05, cz, mFloor, inside); box(w, 0.1, d, cx, y1 + 0.05, cz, mWall, inside);
+  box(w, h, 0.1, cx, cy, z0 - 0.05, mWall, inside); box(w, h, 0.1, cx, cy, z1 + 0.05, mWall, inside);
+  if (ends[0]) box(0.1, h, d, x0 - 0.05, cy, cz, mWall, inside);
+  if (ends[1]) box(0.1, h, d, x1 + 0.05, cy, cz, mWall, inside);
+}
+shell(-30, -19, -2.8, 2.8, 1.2, [true, false]);
+box(0.1, 2.5, 2.0, -18.95, -0.05, -1.8, mWall, inside); box(0.1, 2.5, 2.0, -18.95, -0.05, 1.8, mWall, inside); box(0.1, 0.4, 1.6, -18.95, 1.0, 0, mWall, inside);
+shell(-19, 8.3, -0.8, 0.8, 1.0, [false, false]);
+for (const bx of [-26.5, -22.5]) for (const bz of [-2.2, 2.2]) for (const by of [-0.85, 0.15]) {
+  box(2.1, 0.12, 0.95, bx, by, bz, mBunk, inside); box(2.0, 0.1, 0.85, bx, by + 0.1, bz, mSheet, inside);
+  box(0.08, 2.4, 0.08, bx - 1.02, -0.1, bz + Math.sign(bz) * -0.44, mBunk, inside); box(0.08, 2.4, 0.08, bx + 1.02, -0.1, bz + Math.sign(bz) * -0.44, mBunk, inside);
+}
+for (const lz of [-1.6, -0.9, 0.9, 1.6]) box(0.5, 2.2, 0.62, -29.7, -0.2, lz, mDesk, inside);
+box(1.0, 0.05, 0.7, -20.4, -0.55, -2.3, mDesk, inside);
+for (let x = -17.5; x < 8; x += 2.5) {
+  box(0.15, 2.3, 0.08, x, -0.15, -0.76, mRib, inside); box(0.15, 2.3, 0.08, x, -0.15, 0.76, mRib, inside); box(0.15, 0.08, 1.6, x, 0.96, 0, mRib, inside);
+  box(1.1, 0.03, 0.14, x + 1.25, 0.985, 0, mLamp, inside);
+}
+for (const [py, pr] of [[0.72, 0.05], [0.56, 0.035]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr, 27.3, 8), mPipe); p.rotation.z = Math.PI / 2; p.position.set(-5.35, py, 0.7); inside.add(p); }
+for (const [x, z, ry] of [[-12, -0.74, 0], [-2, 0.74, Math.PI], [5, -0.74, 0]]) { const s = label('БРОНЕКАПСУЛА · МОСТИК ▶', 1.3, 0.26); s.position.set(x, 0.25, z); s.rotation.y = ry; inside.add(s); }
+{ const s = label('КУБРИК 2 · ВЫХОД ▶', 1.2, 0.26); s.position.set(-19.06, 0.95, -1.3); s.rotation.y = -Math.PI / 2; inside.add(s); }
+const alarms = [];
+for (const [x, z] of [[-24.5, 0], [-12, 0], [-1, 0], [6.5, 0]]) {
+  const l = new THREE.PointLight(0xff2a18, 0, 14, 1); l.position.set(x, 0.85, z); inside.add(l);
+  alarms.push({l, lamp: box(0.25, 0.08, 0.25, x, x < -19 ? 1.16 : 0.96, z, mRed, inside)});
+}
+for (const x of [-24.5, -12, -1, 6]) { const l = new THREE.PointLight(0xcfe0ea, 2.2, 10, 1.4); l.position.set(x, 0.8, 0); inside.add(l); }
+
+// the capsule: an oval of armour, each panel of it one hull camera on the screen
+const caps = new THREE.Group();
+caps.position.copy(CC);
+crewScene.add(caps);
+const NW = 16, NH = 8;
+const mArmor = new THREE.MeshLambertMaterial({color: 0x30363d, side: THREE.DoubleSide});
+function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return {c, g: c.getContext('2d'), t}; }
+const scan = canvasTex(4, 8);
+scan.g.clearRect(0, 0, 4, 8); scan.g.fillStyle = 'rgba(200,240,255,1)'; scan.g.fillRect(0, 0, 4, 1); scan.t.needsUpdate = true;
+scan.t.wrapS = scan.t.wrapT = THREE.RepeatWrapping; scan.t.repeat.set(1, 50);
+const matGlass = new THREE.MeshBasicMaterial({map: scan.t, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false, color: 0x9fe8f0});
+const noise = canvasTex(64, 32), fade = canvasTex(64, 32);
+const matStatic = new THREE.MeshBasicMaterial({map: noise.t, side: THREE.DoubleSide, color: 0xd8e0e4});
+const matFade = new THREE.MeshBasicMaterial({map: fade.t, side: THREE.DoubleSide, color: 0xc8d0d4});
+function stir() {
+  for (const [s, black] of [[noise, 0], [fade, 0.7]]) {
+    const im = s.g.createImageData(64, 32), d = im.data;
+    const tear = Math.floor(Math.random() * 32);
+    for (let i = 0; i < 64 * 32; i++) {
+      const row = i >> 6, v = Math.random() < black + (Math.abs(row - tear) < 2 ? -0.5 : 0) ? 0 : Math.random() * 255;
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
+    }
+    s.g.putImageData(im, 0, 0); s.t.needsUpdate = true;
+  }
+}
+const deadMats = new Map();
+function deadMat(n) {
+  if (deadMats.has(n)) return deadMats.get(n);
+  const s = canvasTex(256, 128), g = s.g;
+  g.fillStyle = '#020304'; g.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 26; i++) { g.fillStyle = ['#ff3b30', '#30ff60', '#4060ff', '#ffffff'][i % 4]; g.fillRect(rnd(0, 254) | 0, rnd(0, 126) | 0, 2, 2); }
+  g.fillStyle = 'rgba(120,130,140,.12)'; g.fillRect(0, rnd(20, 100), 256, 6);
+  g.translate(256, 0); g.scale(-1, 1);   // seen from inside the capsule
+  g.fillStyle = '#7a2a24'; g.font = '600 20px ui-monospace,Consolas,monospace'; g.textAlign = 'center';
+  g.fillText(`КАМ ${String(n).padStart(3, '0')}`, 128, 56); g.fillText('НЕТ СИГНАЛА', 128, 82);
+  s.t.needsUpdate = true;
+  const m = new THREE.MeshBasicMaterial({map: s.t, side: THREE.DoubleSide});
+  deadMats.set(n, m); return m;
+}
+const panels = [];
+for (let j = 0; j < NW; j++) for (let i = 0; i < NH; i++) {
+  if (j === 0 && i >= 3 && i <= 5) continue;   // the hatch
+  const ps = (j - 0.5) * 2 * Math.PI / NW, ts = i * Math.PI / NH;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 4, 3, ps, 2 * Math.PI / NW, ts, Math.PI / NH), mArmor);
+  m.scale.copy(CR); caps.add(m);
+  const pm = ps + Math.PI / NW, tm = ts + Math.PI / (2 * NH);
+  const dir = new THREE.Vector3(-Math.cos(pm) * Math.sin(tm), Math.cos(tm), Math.sin(pm) * Math.sin(tm));
+  panels.push({m, dir, n: panels.length + 1, state: 'ok', at: 0, until: 0, delay: (1 - dir.x) * 0.3 + (1 - Math.abs(dir.y)) * 0.1 + rnd(0, 0.12)});
+}
+// the seams between the cameras, seen only when the walls are a screen
+const seams = (() => {
+  const p = [], at = (ph, th) => [-Math.cos(ph) * Math.sin(th) * CR.x, Math.cos(th) * CR.y, Math.sin(ph) * Math.sin(th) * CR.z];
+  for (let j = 0; j < NW; j++) { const ph = (j - 0.5) * 2 * Math.PI / NW; for (let k = 0; k < 24; k++) p.push(...at(ph, k / 24 * Math.PI), ...at(ph, (k + 1) / 24 * Math.PI)); }
+  for (let i = 1; i < NH; i++) { const th = i * Math.PI / NH; for (let k = 0; k < 64; k++) p.push(...at(k / 64 * 2 * Math.PI, th), ...at((k + 1) / 64 * 2 * Math.PI, th)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0x7fe9d8, transparent: true, opacity: 0.16, depthWrite: false}));
+  caps.add(l); return l;
+})();
+// the hatch: a frame and a leaf that slides aside
+const hatch = new THREE.Group();
+caps.add(hatch);
+box(0.3, 2.3, 0.14, -3.95, -0.15, -0.68, mRib, hatch); box(0.3, 2.3, 0.14, -3.95, -0.15, 0.68, mRib, hatch); box(0.3, 0.16, 1.5, -3.95, 1.02, 0, mRib, hatch);
+const door = box(0.14, 2.2, 1.24, -3.98, -0.2, 0, mDesk, hatch);
+box(0.02, 0.06, 0.5, -4.06, 0.3, 0, mLamp, door);
+// the bridge: a platform on dampers, that seems to float once the walls go
+const mounts = new THREE.Group();
+crewScene.add(mounts);
+const deck = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.14, 48), mFloor);
+deck.scale.set(3.55, 1, 2.45); deck.position.set(0, FLOOR - 0.07, 0); caps.add(deck);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.015, 6, 72), new THREE.MeshBasicMaterial({color: 0x5fd8e8}));
+rim.rotation.x = Math.PI / 2; rim.scale.set(3.55, 2.45, 1); rim.position.set(0, FLOOR - 0.15, 0); caps.add(rim);
+for (let k = 0; k < 8; k++) {
+  const a = k / 8 * Math.PI * 2 + 0.2;
+  const p0 = new THREE.Vector3(Math.cos(a) * 3.3, FLOOR - 0.12, Math.sin(a) * 2.25).add(CC);
+  const d = new THREE.Vector3(Math.cos(a) * 0.86, -0.6, Math.sin(a) * 0.86).normalize();
+  const p1 = new THREE.Vector3(d.x * CR.x, d.y * CR.y, d.z * CR.z).add(CC);
+  const geo = new THREE.CylinderGeometry(0.05, 0.08, p0.distanceTo(p1), 8); geo.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(geo, mRib); m.position.copy(p0).add(p1).multiplyScalar(0.5); m.lookAt(p1); mounts.add(m);
+}
+const capLight = new THREE.PointLight(0xcfe6ff, 7, 12, 1); capLight.position.set(12, 2.0, 0); crewScene.add(capLight);
+const redLight = new THREE.PointLight(0xff3020, 0, 10, 1); redLight.position.set(12, 1.4, 0); crewScene.add(redLight);
+
+// seats, consoles and the crew
+const scr = {cmd: canvasTex(640, 360), nav: canvasTex(320, 200), gun: canvasTex(320, 200), eng: canvasTex(320, 200)};
+function station(x, z, yaw, who, tex, suit, high = 0) {
+  const g = new THREE.Group(); g.position.set(x, FLOOR + high, z); g.rotation.y = yaw; crewScene.add(g);
+  box(0.55, 0.1, 0.55, 0, 0.45, 0, mSeat, g); box(0.1, 0.45, 0.1, 0, 0.22, 0, mRib, g); box(0.1, 0.85, 0.55, -0.27, 0.92, 0, mSeat, g);
+  box(0.3, 0.06, 0.7, 0.72, 0.78, 0, mDesk, g); box(0.24, 0.75, 0.46, 0.8, 0.38, 0, mDesk, g);
+  const sw = tex === scr.cmd ? 1.0 : 0.62, sh = tex === scr.cmd ? 0.56 : 0.39;
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({map: tex.t}));
+  s.rotation.order = 'YXZ'; s.rotation.y = -Math.PI / 2; s.rotation.x = -0.35; s.position.set(0.86, 0.8 + sh / 2 + 0.03, 0); g.add(s);
+  if (tex === scr.cmd) { s.scale.setScalar(0.8); s.rotation.x = -0.85; s.position.set(0.8, 0.74, 0); }
+  const st = {g, who};
+  if (who) {
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.4, 4, 10), suit); torso.position.set(-0.07, 0.95, 0); torso.rotation.z = 0.12; g.add(torso);
+    st.head = new THREE.Group(); st.head.position.set(-0.03, 1.42, 0); g.add(st.head);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), mSkin); st.head.add(h);
+    box(0.17, 0.07, 0.25, -0.03, 0.07, 0, mDesk, st.head); box(0.05, 0.1, 0.27, 0, 0, 0, mDesk, st.head);
+    box(0.46, 0.15, 0.34, 0.18, 0.58, 0, suit, g); box(0.13, 0.46, 0.3, 0.42, 0.33, 0, suit, g);
+    for (const sz of [-0.22, 0.22]) { const a = box(0.42, 0.09, 0.09, 0.2, 1.02, sz, suit, g); a.rotation.z = -0.45; }
+  }
+  return st;
+}
+const nav = station(13.3, -0.95, 0, 'Ким', scr.nav, mSuit[1]);
+const gun = station(13.3, 0.95, 0, 'Тимур', scr.gun, mSuit[0]);
+const eng = station(11.5, -1.7, Math.PI / 2, 'Ося', scr.eng, mSuit[2]);
+const cmd = station(10.3, 0, 0, null, scr.cmd, null, 0.3);
+box(1.0, 0.3, 1.0, 10.3, FLOOR + 0.15, 0, mRib);
+const crewMates = [nav, gun, eng];
+const SEAT = {x: 10.3, z: 0, y: FLOOR + 0.3 + 0.5 + 0.8};
+
+// the own ship seen from outside: what the hull cameras see of it
+const ghost = shipMe.clone();
+// the hull cylinders around the capsule are left out: from inside they would only cut the view
+const ghostPairs = shipMe.children.map((c, i) => [c, ghost.children[i]]).filter(([c], i) => !c.isLight && i > 1);
+ghost.children[0].visible = ghost.children[1].visible = false;
+for (const c of [...ghost.children]) if (c.isLight) ghost.remove(c);
+ghost.scale.setScalar(1000);
+crewScene.add(ghost);
+// fire from a breach: hot gas and sparks that leave the hull and fade
+const FX = 500, fxGeo = new THREE.BufferGeometry();
+fxGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(FX * 3), 3));
+fxGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(FX * 3), 3));
+const puff = canvasTex(64, 64);
+{ const r = puff.g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); puff.g.fillStyle = r; puff.g.fillRect(0, 0, 64, 64); puff.t.needsUpdate = true; }
+const fxPts = new THREE.Points(fxGeo, new THREE.PointsMaterial({size: 2.2, map: puff.t, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
+fxPts.frustumCulled = false; crewScene.add(fxPts);
+const fx = Array.from({length: FX}, () => ({x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, spark: false}));
+const fires = [];
+function emit(p, n, speed, spark) {
+  for (const q of fx) {
+    if (n <= 0) break;
+    if (q.life > 0) continue;
+    n--;
+    const s = speed * rnd(0.4, 1);
+    Object.assign(q, {x: p.p.x, y: p.p.y, z: p.p.z, vx: p.n.x * s + rnd(-1, 1) * speed * 0.4, vy: p.n.y * s + rnd(-1, 1) * speed * 0.4, vz: p.n.z * s + rnd(-1, 1) * speed * 0.4,
+      max: spark ? rnd(0.3, 0.7) : rnd(0.5, 1.3), spark});
+    q.life = q.max;
+  }
+}
+
+// ---------- the crew's state, the story and the controls ----------
+const crew = {mode: 'wake', t: 0, x: -26.5, z: -2.2, y: -0.55, yaw: -Math.PI / 2, pitch: 1.35, glass: false, glassAt: -9, alarm: true, door: 0, onBridge: false,
+  trauma: 0, flicker: 0, flash: 0, subs: [], sub: null, from: null, step: 0, klax: 0, script: [], walked: 0};
+function crewSeated() { return crew.mode === 'seat' || crew.mode === 'tac'; }
+function setMode(m) {
+  crew.mode = m;
+  document.body.classList.toggle('fp', m !== 'tac');
+  if (m === 'tac' && document.pointerLockElement) document.exitPointerLock();
+}
+function crewLine(who, text, cls = '') {
+  crew.subs.push({who, text, cls, dur: clamp(text.length * 0.055, 3, 8)});
+  if (crew.subs.length > 3) crew.subs.shift();
+}
+function onSay(text, cls) {
+  if (!crewSeated()) return;
+  let who = 'Ким, штурман';
+  if (/Залп|ЗАЛП|залп|Попадание:|Ракета|снаряд/.test(text)) who = 'Тимур, артиллерист';
+  if (/ПО НАМ|Корпус|корабль|атмосфер/.test(text)) who = 'Ося, инженер';
+  crewLine(who, text, cls);
+}
+function crewStart(kind) {
+  for (const p of panels) p.state = 'ok';
+  for (const q of fx) q.life = 0;
+  fires.length = 0;
+  Object.assign(crew, {t: 0, glass: false, glassAt: -9, trauma: 0, flicker: 0, flash: 0, subs: [], sub: null, script: []});
+  if (kind === 'wake') {
+    Object.assign(crew, {x: -26.5, z: -2.2, y: -0.55, yaw: -Math.PI / 2, pitch: 1.35, alarm: true, door: 0, onBridge: false, klax: 0.4});
+    crew.script = [
+      [0.7, 'Интерком', 'Боевая тревога. Боевая тревога. Экипажу занять места в бронекапсуле.'],
+      [4.2, 'Ким, штурман · интерком', 'Капитан, контакт: корвет на орбите 500 на 2500, наши пути пересекаются. Ближайший проход минут через сорок пять. Ждём вас на мостике.'],
+    ];
+    setMode('wake');
+  } else {
+    Object.assign(crew, {x: SEAT.x, z: SEAT.z, y: SEAT.y, yaw: -Math.PI / 2, pitch: -0.12, alarm: false, door: 1, onBridge: true});
+    setMode('seat');
+    crewLine('Ким, штурман', 'Пульт ваш, капитан. Tab — тактика во весь пульт. V — уберу стены, картинка пойдёт с камер корпуса.');
+  }
+}
+function toggleGlass() {
+  crew.glass = !crew.glass; crew.glassAt = rt();
+  beep(crew.glass ? 1200 : 700, 0.08);
+  crewLine('Ким, штурман', crew.glass ? 'Стены — на камеры корпуса. Сто двадцать пять камер, сшиваю в один вид.' : 'Стены вернула.');
+}
+const nearSeat = () => Math.hypot(crew.x - SEAT.x, crew.z - SEAT.z) < 1.4;
+function sit() {
+  crew.from = {x: crew.x, y: crew.y, z: crew.z, yaw: crew.yaw, pitch: crew.pitch};
+  crew.mode = 'sit'; crew.t = 0; beep(300, 0.1);
+}
+function crewImpact(n, drill) {
+  const T = rt();
+  crew.trauma = 1; crew.flicker = 1.6; crew.flash = 0.55;
+  if (drill) crewLine('Ося, инженер', 'Учебная вводная: попадание кинетикой, правый борт.', 'warn');
+  const dir = new THREE.Vector3(rnd(-1, 1), rnd(-0.6, 0.6), rnd(-1, 1)).normalize();
+  const byAngle = panels.map(p => [p.dir.angleTo(dir), p]).sort((a, b) => a[0] - b[0]);
+  const lost = [];
+  for (const [a, p] of byAngle) {
+    if (p.state === 'dead' || p.state === 'dying') continue;
+    if (a < 0.42 || lost.length < 2 + n) { p.state = 'dying'; p.at = T + rnd(0, 0.3); lost.push(p.n); if (lost.length >= 3 + 2 * n) break; }
+  }
+  for (const [a, p] of byAngle) if (a < 0.95 && p.state === 'ok') { p.state = 'glitch'; p.until = T + rnd(1.5, 5); }
+  // the breach on the hull, where those cameras looked
+  const rad = Math.hypot(dir.y, dir.z);
+  let pt, nrm, where;
+  if (rad > 0.3) {
+    pt = CC.clone().addScaledVector(dir, 8.3 / rad); pt.x = clamp(pt.x, -38, 55);
+    nrm = new THREE.Vector3(0, dir.y, dir.z).normalize(); where = pt.x > 20 ? 'носовой отсек' : pt.x > 0 ? 'средний отсек' : 'кормовой отсек';
+  } else {
+    pt = new THREE.Vector3(dir.x > 0 ? 30 : -12, 0.5, dir.z >= 0 ? 23 : -23); nrm = new THREE.Vector3(0, 1, 0);
+    where = dir.x > 0 ? 'носовая башня' : (dir.z >= 0 ? 'правый радиатор' : 'левый радиатор');
+  }
+  const f = {p: pt, n: nrm, born: T, until: T + rnd(22, 34)};
+  fires.push(f); if (fires.length > 4) fires.shift();
+  emit(f, 90, 14, true);
+  boom(drill ? 0.8 : 1);
+  setTimeout(() => crewLine('Ося, инженер', `${drill ? 'Учебно: ' : ''}пробит ${where}, там горит. Потеряно камер: ${lost.length} (${lost.slice(0, 5).join(', ')}${lost.length > 5 ? '…' : ''}).`, 'bad'), 900);
+}
+function boom(k = 1) {
+  if (!ac) return;
+  const n = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.6), ac.sampleRate), d = n.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  const s = ac.createBufferSource(); s.buffer = n;
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
+  const g = ac.createGain(); g.gain.value = 0.7 * k;
+  s.connect(f).connect(g).connect(ac.destination); s.start();
+  beep(62, 1.0); beep(1730, 0.18);
+}
+
+addEventListener('keydown', e => {
+  if (!running || $('start').hidden === false) return;
+  if (e.code === 'Tab') { e.preventDefault(); if (crew.mode === 'seat') setMode('tac'); else if (crew.mode === 'tac') setMode('seat'); return; }
+  if (e.repeat) return;
+  if (e.code === 'KeyV' && crewSeated()) { if (crew.mode === 'tac') setMode('seat'); toggleGlass(); }
+  if (e.code === 'KeyE' && crew.mode === 'walk' && nearSeat()) sit();
+  if (e.code === 'KeyH' && crewSeated()) crewImpact(1, true);
+}, true);
+addEventListener('mousemove', e => {
+  if (crew.mode !== 'walk' && crew.mode !== 'seat') return;
+  if (document.pointerLockElement !== canvas && !(e.buttons & 1)) return;
+  crew.yaw -= e.movementX * 0.0022; crew.pitch = clamp(crew.pitch - e.movementY * 0.0022, -1.3, 1.3);
+  if (crew.mode === 'seat') { crew.yaw = clamp(crew.yaw, -Math.PI / 2 - 2.3, -Math.PI / 2 + 2.3); crew.pitch = clamp(crew.pitch, -1.1, 1.2); }
+});
+canvas.addEventListener('click', () => {
+  if ((crew.mode === 'walk' || crew.mode === 'seat') && document.pointerLockElement !== canvas) {
+    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* the drag still turns the head */ }
+  }
+});
+let crewSkip = false;
+$('goSeat').onclick = () => { crewSkip = true; $('go').click(); };
+$('bCaps').onclick = () => setMode('seat');
+$('go').addEventListener('click', () => {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  crewStart(S.over || crewSkip || touch ? 'seat' : 'wake');
+  if (touch) setMode('tac');
+  crewSkip = false;
+});
+
+// where a walker may stand: the quarters, the doorway, the corridor, the hatch, the deck
+function free(x, z) {
+  const inB = (x0, x1, z0, z1) => x > x0 && x < x1 && z > z0 && z < z1;
+  if (inB(-29.1, -19.3, -2.5, 2.5)) {
+    for (const bx of [-26.5, -22.5]) if (Math.abs(x - bx) < 1.35 && Math.abs(z) > 1.42) return false;
+    return true;
+  }
+  if (inB(-19.6, -18.4, -0.5, 0.5) || inB(-18.7, 8.0, -0.5, 0.5)) return true;
+  if (inB(7.5, 9.1, -0.5, 0.5)) return crew.door > 0.8;
+  if (((x - 12) / 3.25) ** 2 + (z / 2.15) ** 2 < 1) {
+    for (const [ox, oz, r] of [[13.55, -0.95, 0.62], [13.55, 0.95, 0.62], [11.5, -2.0, 0.6], [10.3, 0, 0.72], [11.1, 0, 0.45]]) if (Math.hypot(x - ox, z - oz) < r) return false;
+    return true;
+  }
+  return false;
+}
+const ease = s => s * s * (3 - 2 * s);
+function crewTick(dt) {
+  const T = rt(), me = S.me;
+  crew.t += dt;
+  crew.trauma = Math.max(me.burn && crewSeated() ? 0.16 : 0, crew.trauma - dt * 0.9, S.gunFlash > 0.6 && crewSeated() ? 0.35 : 0);
+  crew.flicker = Math.max(0, crew.flicker - dt); crew.flash = Math.max(0, crew.flash - dt * 1.4);
+  // the story beats
+  while (crew.script.length && crew.t >= crew.script[0][0]) { const [, who, text] = crew.script.shift(); crewLine(who, text, 'warn'); }
+  if (crew.alarm && ac) { crew.klax -= dt; if (crew.klax <= 0) { crew.klax = 1.6; beep(620, 0.32); setTimeout(() => beep(470, 0.4), 360); } }
+  if (crew.mode === 'wake') {
+    const t = crew.t;
+    $('eyes').style.opacity = t < 1.1 ? 1 : t < 1.6 ? 1 - (t - 1.1) / 0.5 * 0.7 : t < 1.9 ? 0.3 + (t - 1.6) / 0.3 * 0.6 : t < 2.7 ? 0.9 * (1 - (t - 1.9) / 0.8) : 0;
+    const s = ease(clamp((t - 3.0) / 2.4, 0, 1));
+    crew.x = -26.5 + s * 0.9; crew.z = -2.2 + s * 1.1; crew.y = -0.55 + s * (FLOOR + EYE + 0.55); crew.pitch = 1.35 * (1 - s) + Math.sin(t * 1.3) * 0.03 * (1 - s);
+    crew.yaw = -Math.PI / 2 + Math.sin(s * Math.PI) * 0.4;
+    if (t > 5.5) { crew.mode = 'walk'; crew.yaw = -Math.PI / 2; }
+  } else $('eyes').style.opacity = 0;
+  if (crew.mode === 'walk') {
+    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 2.8 : 1.6) * dt / (f && r ? 1.414 : 1);
+    const dx = (-Math.sin(crew.yaw) * f + Math.cos(crew.yaw) * r) * sp, dz = (-Math.cos(crew.yaw) * f - Math.sin(crew.yaw) * r) * sp;
+    if (free(crew.x + dx, crew.z)) crew.x += dx;
+    if (free(crew.x, crew.z + dz)) crew.z += dz;
+    const moving = f || r;
+    if (moving) { crew.step += sp; crew.walked += sp; if (crew.step > 0.75) { crew.step = 0; beep(1500, 0.03); } }
+    crew.y = FLOOR + EYE + (moving ? Math.sin(crew.walked * 8.4) * 0.025 : 0);
+    if (crew.x > 1 && crew.door < 1) { if (crew.door === 0) beep(240, 0.5); crew.door = Math.min(1, crew.door + dt * 0.9); }
+    if (!crew.onBridge && crew.x > 8.8) {
+      crew.onBridge = true; crew.alarm = false;
+      crewLine('Тимур, артиллерист', 'Капитан на мостике!');
+      crewLine('Ким, штурман', 'Ваше кресло — в центре, на возвышении.');
+    }
+  }
+  if (crew.mode === 'sit') {
+    const s = ease(clamp(crew.t / 1.3, 0, 1)), a = crew.from;
+    let dy = -Math.PI / 2 - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    crew.x = a.x + (SEAT.x - a.x) * s; crew.z = a.z + (SEAT.z - a.z) * s; crew.y = a.y + (SEAT.y - a.y) * s - Math.sin(s * Math.PI) * 0.25;
+    crew.yaw = a.yaw + dy * s; crew.pitch = a.pitch + (-0.12 - a.pitch) * s;
+    if (s >= 1) {
+      setMode('seat'); beep(900, 0.05); setTimeout(() => beep(900, 0.05), 120);
+      crewLine('Ким, штурман', 'Ремни. Пульт ваш, капитан. Tab — тактика во весь пульт; V — уберу стены, картинка пойдёт с камер корпуса.');
+    }
+  }
+  door.position.z = crew.door * 1.25;
+  // the cameras: hit ones die, shaken ones flicker, then come back
+  for (const p of panels) {
+    if (p.state === 'dying' && T > p.at + 0.8) p.state = 'dead';
+    if (p.state === 'glitch' && T > p.until) p.state = 'ok';
+  }
+  // the fires: strong at first, then they gutter out
+  for (let i = fires.length - 1; i >= 0; i--) {
+    const f = fires[i], left = (f.until - T) / (f.until - f.born);
+    if (left <= 0) { fires.splice(i, 1); continue; }
+    if (Math.random() < 0.85 * left + 0.1) emit(f, Math.ceil(dt * 90 * left), 4 + 6 * left, false);
+  }
+  const pos = fxGeo.attributes.position.array, col = fxGeo.attributes.color.array;
+  fx.forEach((q, i) => {
+    if (q.life > 0) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
+    const k = clamp(q.life / q.max, 0, 1);
+    pos[i * 3] = q.x; pos[i * 3 + 1] = q.y; pos[i * 3 + 2] = q.z;
+    if (q.spark) { col[i * 3] = k; col[i * 3 + 1] = k * 0.9; col[i * 3 + 2] = k * 0.6; }
+    else { col[i * 3] = k * 1.0; col[i * 3 + 1] = k * k * 0.55; col[i * 3 + 2] = k * k * k * 0.2; }
+  });
+  fxGeo.attributes.position.needsUpdate = true; fxGeo.attributes.color.needsUpdate = true;
+  // the tactical view shakes too
+  const k = crew.mode === 'tac' ? crew.trauma * crew.trauma * 12 : 0;
+  const tr = k > 0.2 ? `translate(${rnd(-k, k).toFixed(1)}px,${rnd(-k, k).toFixed(1)}px)` : '';
+  canvas.style.transform = tr; $('console').style.transform = tr;
+  crewHud(T);
+}
+function crewHud(T) {
+  if (!crew.sub || T > crew.sub.end) { crew.sub = null; const n = crew.subs.shift(); if (n) crew.sub = {...n, end: T + n.dur}; }
+  $('sub').innerHTML = crew.sub && crew.mode !== 'tac' ? `<i>${crew.sub.who}:</i> <span class="${crew.sub.cls}">${crew.sub.text}</span>` : '';
+  let prompt = '', bad = false;
+  if (crew.mode === 'walk') prompt = nearSeat() ? 'E — сесть в кресло командира' : crew.onBridge ? '' : (crew.x < -19 ? 'В коридор и к носу: бронекапсула в середине корабля' : '');
+  if (crew.mode === 'seat' && !$('alert').hidden) { prompt = $('alert').textContent; bad = true; }
+  $('prompt').hidden = !prompt; $('prompt').textContent = prompt; $('prompt').classList.toggle('bad', bad);
+  $('hint').textContent = crew.mode === 'walk' ? 'Мышь — смотреть (щелчок захватывает мышь, Esc отпускает) · W A S D — идти · Shift — быстрее'
+    : crew.mode === 'seat' ? 'Tab — тактика · V — стены ↔ камеры корпуса · W A S D — тяга · G — залп · M — ракета · , . — время · H — учебное попадание' : '';
+  $('flash').style.opacity = crew.flash;
+  $('dot').hidden = crew.mode !== 'walk';
+}
+let scrAt = 0;
+function drawScreens() {
+  const me = S.me, foe = S.foe, range = Math.hypot(foe.x - me.x, foe.y - me.y);
+  const closing = -((foe.vx - me.vx) * (foe.x - me.x) + (foe.vy - me.vy) * (foe.y - me.y)) / range;
+  const alive = panels.filter(p => p.state !== 'dead' && p.state !== 'dying').length;
+  let tti = Infinity;
+  for (const sl of S.slugs) if (!sl.vol.mine) { const p = passDist(sl, me, 1e9); if (p.tti > 0) tti = Math.min(tti, p.tti); }
+  const blink = Math.floor(rt() * 3) % 2;
+  const head = (g, w, title) => { g.fillStyle = '#061016'; g.fillRect(0, 0, w, 400); g.fillStyle = '#7fe9d8'; g.font = '600 16px ui-monospace,Consolas,monospace'; g.fillText(title, 12, 24); g.fillStyle = 'rgba(127,233,216,.25)'; g.fillRect(12, 32, w - 24, 1); };
+  const txt = (g, s, x, y, c = '#cfe0e8', size = 17) => { g.fillStyle = c; g.font = `${size}px ui-monospace,Consolas,monospace`; g.fillText(s, x, y); };
+  // the commander: the whole fight on one screen
+  let g = scr.cmd.g;
+  head(g, 640, `«ВЕРЕСК» · КОМАНДИР · Т+ ${clock(S.t)} · время ×${WARPS[S.warp]}`);
+  const sc = 150 / 9200, cx = 170, cy = 200;
+  g.fillStyle = '#2b5a78'; g.beginPath(); g.arc(cx, cy, RP * sc, 0, 7); g.fill();
+  if (S.pred) for (const [ln, c] of [[S.pred.lineMe, '#7fe9d8'], [S.pred.lineFoe, '#ff6a5a']]) {
+    g.strokeStyle = c; g.lineWidth = 1.5; g.beginPath();
+    for (let i = 0; i < ln.length; i += 2) { const X = cx + ln[i] * sc, Y = cy - ln[i + 1] * sc; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+    g.stroke();
+  }
+  for (const [b, c] of [[me, '#ffffff'], [foe, '#ff6a5a']]) { g.fillStyle = c; g.fillRect(cx + b.x * sc - 3, cy - b.y * sc - 3, 6, 6); }
+  let y = 64;
+  const row = (s, c) => { txt(g, s, 345, y, c); y += 27; };
+  row(`ДАЛЬНОСТЬ  ${km(range)} км`);
+  row(`${closing >= 0 ? 'СБЛИЖЕНИЕ' : 'РАСХОЖД. '}  ${Math.abs(closing).toFixed(2)} км/с`);
+  if (S.pred) row(`ПРОХОД  ${km(S.pred.next.d)} км`), row(`  через ${clock(S.pred.next.t - (S.t - S.pred.at))}`);
+  row(`КОРПУС  ${'▮'.repeat(me.hull)}${'▯'.repeat(6 - me.hull)}`, me.hull < 3 ? '#ff6a5a' : '#cfe0e8');
+  row(`ХОД  ${Math.round(me.dv * 1000)} м/с${me.burn ? '  ТЯГА' : ''}`, me.burn ? '#ffb45e' : '#cfe0e8');
+  row(`КАМЕРЫ  ${alive}/${panels.length}`, alive < panels.length ? '#ffb45e' : '#cfe0e8');
+  if (isFinite(tti) && blink) { g.fillStyle = '#5a1410'; g.fillRect(335, y - 18, 290, 30); txt(g, `ЗАЛП ПО НАМ · ${Math.ceil(tti)} с`, 345, y + 3, '#ffd0c8'); }
+  txt(g, 'Tab — тактика во весь пульт', 345, 345, '#8fa3b0', 14);
+  scr.cmd.t.needsUpdate = true;
+  // the navigator
+  g = scr.nav.g; head(g, 320, 'ШТУРМАН · ОРБИТЫ');
+  const em = elements(me), ef = elements(foe);
+  y = 62;
+  for (const [s, c] of [[`мы   ${km(em.pe)} × ${km(em.ap)}`], [`цель ${km(ef.pe)} × ${km(ef.ap)}`, '#ff9a8a'], [`виток ${Math.round(em.period / 60)} мин`],
+    [S.pred ? `проход ${km(S.pred.next.d)} км` : ''], [foe.jink ? 'ЦЕЛЬ МАНЕВРИРУЕТ' : '', '#ffb45e']]) { txt(g, s, 14, y, c, 16); y += 26; }
+  scr.nav.t.needsUpdate = true;
+  // the gunner
+  g = scr.gun.g; head(g, 320, 'АРТИЛЛЕРИЯ');
+  const s = S.sol;
+  y = 62;
+  for (const [t2, c] of [[s ? `решение: ${Math.round(s.tof)} с` : 'решения нет', s ? '#7fe9d8' : '#ffb45e'], [s ? `шанс ${Math.round(s.chance * 100)}%` : `дальность ${km(range)} км`],
+    [`залпов ${me.volleys} · ракет ${me.missiles}`], [S.slugs.some(q => q.vol.mine) ? 'НАШ ЗАЛП В ПОЛЁТЕ' : '', '#7fe9d8'], [isFinite(tti) ? `ВХОДЯЩИЙ ${Math.ceil(tti)} с` : '', '#ff6a5a']]) { txt(g, t2, 14, y, c, 16); y += 26; }
+  g.strokeStyle = 'rgba(127,233,216,.5)'; g.beginPath(); g.arc(262, 120, 34, 0, 7); g.moveTo(222, 120); g.lineTo(302, 120); g.moveTo(262, 80); g.lineTo(262, 160); g.stroke();
+  scr.gun.t.needsUpdate = true;
+  // the engineer: the cameras of the hull, one cell each
+  g = scr.eng.g; head(g, 320, `ИНЖЕНЕР · КАМЕРЫ ${alive}/${panels.length}`);
+  let k = 0;
+  for (let j = 0; j < NW; j++) for (let i = 0; i < NH; i++) {
+    const X = 14 + j * 18, Y = 44 + i * 13;
+    if (j === 0 && i >= 3 && i <= 5) { g.fillStyle = '#20282e'; g.fillRect(X, Y, 15, 10); continue; }
+    const p = panels[k++];
+    g.fillStyle = p.state === 'dead' ? '#7a1f18' : p.state === 'dying' ? (blink ? '#ff6a5a' : '#300') : p.state === 'glitch' ? '#a06a20' : '#1f5a55';
+    g.fillRect(X, Y, 15, 10);
+  }
+  txt(g, `корпус ${me.hull}/6${fires.length ? ' · ПОЖАР: ' + fires.length : ''}`, 14, 170, fires.length ? '#ff9a5a' : '#cfe0e8', 16);
+  scr.eng.t.needsUpdate = true;
+}
+function drawCrew(dt) {
+  const me = S.me, foe = S.foe, T = rt();
+  for (const [g, b, f] of [[shipMe, me, S.flashMe], [shipFoe, foe, S.flashFoe]]) {
+    g.position.set(b.x, 0, b.y);
+    animateEngine(g, b, dt);
+    g.hit.material.opacity = f; g.hit.scale.setScalar(1 + (1 - f) * 2);
+    g.visible = !(b.hull <= 0 && f < 0.05);
+  }
+  shipMe.flash.material.opacity = S.gunFlash;
+  S.flashMe = Math.max(0, S.flashMe - dt * 1.2); S.flashFoe = Math.max(0, S.flashFoe - dt * 0.8); S.gunFlash = Math.max(0, S.gunFlash - dt * 5);
+  if ((scrAt -= dt) <= 0) { scrAt = 0.2; drawScreens(); }
+  // the eye, and the shake of a hit
+  const q = crew.trauma * crew.trauma;
+  crewCam.position.set(crew.x + rnd(-1, 1) * q * 0.07, crew.y + rnd(-1, 1) * q * 0.07, crew.z + rnd(-1, 1) * q * 0.07);
+  crewCam.rotation.set(crew.pitch + rnd(-1, 1) * q * 0.04, crew.yaw + rnd(-1, 1) * q * 0.04, rnd(-1, 1) * q * 0.1);
+  crewCam.aspect = innerWidth / Math.max(1, innerHeight); crewCam.updateProjectionMatrix(); crewCam.updateMatrixWorld();
+  // lights: the alarm in the corridor, the battle light in the capsule
+  const pulse = Math.pow(0.5 + 0.5 * Math.sin(T * 5.5), 2);
+  for (const a of alarms) { a.l.intensity = crew.alarm ? pulse * 9 : 0; a.lamp.material.color.setRGB(crew.alarm ? 0.3 + pulse * 0.7 : 0.3, 0.05, 0.04); }
+  const incoming = S.slugs.some(sl => !sl.vol.mine);
+  capLight.intensity = crew.flicker > 0 ? (Math.random() < 0.45 ? 0.4 : 7) : 7;
+  redLight.intensity = crew.flicker > 0 || incoming ? pulse * 9 : (crew.alarm ? 2 : 0);
+  for (const [i, m] of crewMates.entries()) {
+    m.head.rotation.y = Math.sin(T * 0.35 + i * 2) * 0.35 + (incoming ? Math.sin(T * 2 + i) * 0.15 : 0);
+    m.g.rotation.z = q * Math.sin(T * 40 + i) * 0.08;
+  }
+  // the walls: armour, or the hull cameras with the dead ones in static and black
+  const showOut = crew.glass || T < crew.glassAt + 0.75;
+  if (showOut) stir();
+  for (const p of panels) {
+    const on = crew.glass ? T > crew.glassAt + p.delay : T < crew.glassAt + p.delay;
+    let m;
+    if (!on) m = mArmor;
+    else if (Math.abs(T - crew.glassAt - p.delay) < 0.07) m = matStatic;
+    else if (p.state === 'dead') m = deadMat(p.n);
+    else if (p.state === 'dying') m = T < p.at ? matGlass : T < p.at + 0.3 ? matStatic : matFade;
+    else if (p.state === 'glitch') m = Math.random() < 0.3 ? matStatic : matGlass;
+    else m = matGlass;
+    p.m.material = m;
+  }
+  inside.visible = !showOut; mounts.visible = !crew.glass; hatch.visible = !crew.glass;
+  seams.visible = ghost.visible = crewSun.visible = fxPts.visible = showOut;
+  // the own hull, as the cameras see it: it shakes and burns
+  for (const [a, b] of ghostPairs) { b.scale.copy(a.scale); b.position.copy(a.position); b.visible = a.visible; }
+  ghost.rotation.set(0, 0, 0);
+  ghost.position.set(rnd(-1, 1) * q * 0.5, rnd(-1, 1) * q * 0.5, rnd(-1, 1) * q * 0.5);
+  fxPts.position.copy(ghost.position);
+  const qs = shipMe.quaternion.clone();
+  tmp.set(1, 0.35, 0.5).normalize().applyQuaternion(qs.clone().invert()).multiplyScalar(100);
+  crewSun.position.copy(tmp);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  if (showOut) {
+    // the outside, from the middle of the ship, turned the way the eye looks
+    world.position.set(-me.x, 0, -me.y);
+    const keep = [lineMe, lineFoe, dotShips, dotCa, arrowMe, arrowFoe, shipMe];
+    for (const o of keep) o.visible = false;
+    camera.fov = crewCam.fov; camera.aspect = crewCam.aspect; camera.near = 0.002; camera.far = 4e6;
+    camera.position.set(0, 0, 0); camera.quaternion.copy(qs).multiply(crewCam.quaternion);
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    setDots(dotMySlugs, S.slugs.filter(s => s.vol.mine)); setDots(dotFoeSlugs, S.slugs.filter(s => !s.vol.mine)); setDots(dotMis, S.missiles);
+    planet.rotation.y = S.t * 7.27e-5;
+    renderer.render(scene, camera);
+    shipMe.visible = true;
+    renderer.autoClear = false; renderer.clearDepth(); renderer.render(crewScene, crewCam); renderer.autoClear = true;
+    // the target marked on the screen
+    tmp.set(foe.x - me.x, 0, foe.y - me.y).project(camera);
+    const on = crew.glass && tmp.z < 1 && Math.abs(tmp.x) < 0.95 && Math.abs(tmp.y) < 0.95;
+    $('aim').hidden = !on;
+    if (on) {
+      $('aim').style.left = (tmp.x + 1) / 2 * innerWidth + 'px'; $('aim').style.top = (1 - tmp.y) / 2 * innerHeight + 'px';
+      $('aim').textContent = `◇ ЦЕЛЬ · ${km(Math.hypot(foe.x - me.x, foe.y - me.y))} км`;
+    }
+  } else {
+    $('aim').hidden = true;
+    renderer.render(crewScene, crewCam);
+  }
+}
+setMode('wake');
+const crewApi = {
+  state: () => ({mode: crew.mode, x: crew.x, z: crew.z, glass: crew.glass, onBridge: crew.onBridge, door: crew.door,
+    dead: panels.filter(p => p.state === 'dead' || p.state === 'dying').length, cameras: panels.length, fires: fires.length, sub: crew.sub && crew.sub.text}),
+  start: crewStart, mode: setMode, glass: toggleGlass, hit: () => crewImpact(1, true), sit,
+  // walk straight to a point, as a player holding W would
+  walkTo(x, z, look = true) {
+    for (let n = 0; n < 4000 && Math.hypot(crew.x - x, crew.z - z) > 0.3; n++) {
+      if (look) crew.yaw = Math.atan2(-(x - crew.x), -(z - crew.z));
+      keys.KeyW = true; crewTick(1 / 60);
+    }
+    keys.KeyW = false; return {x: crew.x, z: crew.z};
+  },
+  look(yaw, pitch) { crew.yaw = yaw; crew.pitch = pitch; },
+  lookAtLost() {
+    const p = panels.find(q => q.state === 'dead' || q.state === 'dying');
+    if (!p) return false;
+    const w = new THREE.Vector3(p.dir.x * CR.x, p.dir.y * CR.y, p.dir.z * CR.z).add(CC).sub(crewCam.position);
+    crew.yaw = Math.atan2(-w.x, -w.z); crew.pitch = Math.atan2(w.y, Math.hypot(w.x, w.z)); return true;
+  },
+  skip(t) { for (let n = 0; n < t * 60; n++) crewTick(1 / 60); },
+};
+
 // ---------- sound, input, the loop ----------
 let ac = null;
 function beep(freq, dur) {
@@ -653,11 +1250,12 @@ const act = {
   fire() { if (running && !S.over) { if (!fireVolley(S.me, S.foe, true)) say('Залп невозможен: нет решения или снарядов.', 'warn'); } },
   missile() { if (running) fireMissile(); },
   warp(d) { S.warp = clamp(S.warp + d, 0, warpCap()); },
-  view(n) { S.view = n; },
+  view(n) { S.view = n; if (crew.mode === 'seat') setMode('tac'); },
 };
 addEventListener('keydown', e => {
   if (!running || e.repeat) { if (running) keys[e.code] = true; return; }
   keys[e.code] = true;
+  if (!crewSeated()) return;
   if (e.code === 'KeyG') act.fire();
   if (e.code === 'KeyM') act.missile();
   if (e.code === 'Comma') act.warp(-1);
@@ -694,6 +1292,7 @@ const ptrs = new Map();
 let pinch = null;
 const spread = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 canvas.addEventListener('pointerdown', e => {
+  if (crew.mode !== 'tac') return;
   ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY}); canvas.setPointerCapture(e.pointerId);
   if (ptrs.size === 2) pinch = {d: spread(), dist: cam.dist, tz: S.tz};
 });
@@ -713,6 +1312,7 @@ canvas.addEventListener('pointermove', e => {
 const lift = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => {
+  if (crew.mode !== 'tac') return;
   e.preventDefault();
   if (S.view === 3) S.tz = clamp(S.tz * Math.exp(e.deltaY * 0.0015), TZ_MIN, TZ_MAX);
   else cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 8000, 120000);
@@ -746,7 +1346,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (running && !S.over) {
-    const held = k => keys[k] || padHeld.has(k);
+    const held = k => crewSeated() && (keys[k] || padHeld.has(k));
     S.thrust.y = (held('KeyW') ? 1 : 0) - (held('KeyS') ? 1 : 0);
     S.thrust.x = (held('KeyD') ? 1 : 0) - (held('KeyA') ? 1 : 0);
     advance(dt);
@@ -755,7 +1355,8 @@ function frame(now) {
   if (sinceCalc > (S.me.burn ? 0.1 : 0.35)) { sinceCalc = 0; refresh(); }
   if (rumble) rumble.gain.value = S.me.burn ? 0.05 : 0;
   if (sinceUi > 0.1) { sinceUi = 0; drawConsole(); }
-  draw(dt);
+  if (running) crewTick(dt);
+  if (crew.mode === 'tac') draw(dt); else drawCrew(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -770,13 +1371,14 @@ window.__orbital = {
     S.thrust.x = thrust ? thrust.x : 0; S.thrust.y = thrust ? thrust.y : 0;
     for (let t = 0; t < seconds && !S.over;) { const d = S.slugs.length || S.missiles.length ? Math.min(h, 0.1) : h; tick(d); t += d; }
     S.thrust.x = S.thrust.y = 0;
-    refresh(); drawConsole(); draw(0.016);
+    refresh(); drawConsole(); if (crew.mode === 'tac') draw(0.016); else drawCrew(0.016);
     return this.state();
   },
   fire: () => !!fireVolley(S.me, S.foe, true), missile: fireMissile, view: act.view,
   permit, cap: () => warpCap(), warp(i) { S.warp = clamp(i, 0, warpCap()); return WARPS[S.warp]; }, advance,
   zoom(fov) { S.tz = clamp(fov, TZ_MIN, TZ_MAX); draw(0.016); return S.tz; }, fit() { $('zFit').click(); draw(0.016); return S.tz; },
   thrustFor(seconds, thrust) { S.thrust.x = thrust.x; S.thrust.y = thrust.y; for (let t = 0; t < seconds; t += 1 / 60) { tick(1 / 60); draw(1 / 60); } return this.state(); },
-  start() { $('start').hidden = true; running = true; },
+  start() { $('start').hidden = true; running = true; crewStart('seat'); setMode('tac'); },
+  crew: crewApi,
 };
 </script>

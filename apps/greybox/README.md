@@ -186,6 +186,24 @@ After the first playtest (Миша, 2026-12-16):
   telescope zoom with two fingers, and the console moves under the view
   in portrait (to the side in landscape) with the controls first.
 
+The crew (Миша, 2026-12-16; for a computer, not a phone): the slice now
+starts in first person. The captain of the «Вереск» wakes to the alarm in
+the crew quarters, walks the corridor to the armoured capsule in the middle
+of the ship, where three of the crew already sit (navigator, gunner,
+engineer), and takes the raised commander's seat. From the seat:
+
+- Tab gives the tactical console (the map, the cameras, the telescope as
+  before) and back; the commander's own screen shows the fight in short.
+- V turns the capsule's walls into one screen stitched from 125 hull
+  cameras: the bridge seems to hang in space, with the own radiators, the
+  ring and the guns around it and the target marked on the screen.
+- A kinetic hit shakes the capsule, flickers the lights, knocks out the
+  cameras on that side (their panel breaks into static, then goes dark
+  with «НЕТ СИГНАЛА») and sets the hull burning there for half a minute.
+  Enemy hits do it for real; H plays a drill hit that costs no hull.
+- The crew speak the log in subtitles. On a touch screen the slice skips
+  straight to the tactical console.
+
 Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
 example `python -m http.server -d apps/greybox/dist 8012`) and open
 `http://localhost:8012/combat-orbital.html`. The keys are on the start card.
