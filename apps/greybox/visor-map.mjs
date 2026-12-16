@@ -37,7 +37,7 @@ const LENS_HINT = {overview: 'одно число на место: чем оно
   money: 'бюджет и грант идут вниз', people: 'смена, трамвай и корабль возят людей'};
 const LEVEL = {capital: 'СТОЛИЦА', city: 'ГОРОД', town: 'ПОСЕЛЕНИЕ', shop: 'ЦЕХ', bench: 'РАБОЧЕЕ МЕСТО'};
 const SHORT = {capital: 'Столица', city: 'Город', town: 'Поселение', shop: 'Цех'};
-const BNAME = {works: 'Сборочный завод', pool: 'Биржа труда', hall: 'Мэрия', homeW1: 'Жилой блок 1', homeW2: 'Жилой блок 2', homeE: 'Жилой блок 3', clinic: 'Медпункт', dock: 'Док'};
+const BNAME = {works: 'Сборочный завод', pool: 'Биржа труда', hall: 'Мэрия', homeW1: 'Жилой блок 1', homeW2: 'Жилой блок 2', homeE: 'Жилой блок 3', home4: 'Жилой блок 4', clinic: 'Медпункт', dock: 'Док', shuttle: 'Цех челноков', school: 'Учебный центр', market: 'Торговый ряд'};
 const HERE = ['capital', 'capital', 'city', 'town', 'shop'];   // the place a preset looks at
 const CYAN = '#4fd6ff', AMBER = INK.attention, LINE = 'rgba(150,190,235,0.30)', PANEL = 'rgba(16,28,50,0.62)', WIN = 'rgba(11,20,36,0.94)';
 const FONT = '"IBM Plex Sans", "Segoe UI", Arial, sans-serif';
@@ -423,25 +423,41 @@ export function paintMap(g, W, H, s, tools = {}) {
     }
     const pl = wr(W0.plaza.x1, W0.plaza.x2, W0.plaza.z1, W0.plaza.z2);
     if (seen(pl)) { g.fillStyle = 'rgba(95,115,150,0.16)'; g.fillRect(pl.x, pl.y, pl.w, pl.h); if (span < 1500) label('площадь завода', X(-50), Y(26), 16, INK.dim, 30, {cands: [[0, 0], [0, -30]]}); }
-    // the shift tram line and its two stops, between the works and the housing
-    const sh = W0.shift, sx = X(sh.x);
+    // line 1 of the settlement: two tracks down the middle of the avenue and its six stops
+    const ln = W0.line;
     if (span < 2500) {
-      g.strokeStyle = 'rgba(190,215,245,0.4)'; g.lineWidth = Math.max(1.5, 1.4 * k); g.beginPath(); g.moveTo(sx, Y(sh.z0 - 12)); g.lineTo(sx, Y(sh.z1 + 12)); g.stroke();
-      for (const [z1, z2, nm] of [[15, 39, 'трамвай · завод'], [174, 198, 'трамвай · жилые блоки']]) {
-        const r = wr(sh.x + 1.6, sh.x + 3.6, z1, z2);
-        if (seen(r)) { g.fillStyle = 'rgba(190,215,245,0.2)'; g.fillRect(r.x, r.y, Math.max(r.w, 3), Math.max(r.h, 3)); }
-        if (span < 600) label(nm, X(sh.x + 2.6) - 96, Y((z1 + z2) / 2), 16, INK.dim, 34, {cands: [[0, 0], [0, 28], [0, -28]]});
+      g.strokeStyle = 'rgba(190,215,245,0.4)'; g.lineWidth = Math.max(1.2, 1.1 * k);
+      for (const x of [ln.xs, ln.xn]) { g.beginPath(); g.moveTo(X(x), Y(ln.stops[0].z - 12)); g.lineTo(X(x), Y(ln.stops.at(-1).z + 12)); g.stroke(); }
+      for (const st of ln.stops) {
+        const r = wr(ln.xs - 2.6, ln.xn + 2.6, st.z - 1.2, st.z + 1.2);
+        if (seen(r)) { g.fillStyle = 'rgba(190,215,245,0.34)'; g.fillRect(r.x, r.y, Math.max(r.w, 7), Math.max(r.h, 3)); }
+        if (span < 700) label(span < 320 ? 'ост. ' + st.name : st.short, X(ln.xn + 3) - (span < 320 ? 110 : 60), Y(st.z), 16, INK.dim, 33, {cands: [[0, 0], [0, 22], [0, -22]]});
+      }
+    }
+    // the pad of the shuttle works: the hull that is being built, by the modules already in it
+    if (W0.pad && span < 2500) {
+      const r = wr(W0.pad.x1, W0.pad.x2, W0.pad.z1, W0.pad.z2), pd = live.pad;
+      if (seen(r) && sA > 0.02) {
+        g.globalAlpha = sA; g.strokeStyle = 'rgba(79,214,255,0.5)'; g.lineWidth = 1.4; if (g.setLineDash) g.setLineDash([6, 5]); g.strokeRect(r.x, r.y, Math.max(r.w, 4), Math.max(r.h, 4)); if (g.setLineDash) g.setLineDash([]);
+        const f = Math.max(0, Math.min(1, pd.inHull / pd.per)), hw = Math.max(r.w * 0.5, 4), hh = Math.max(r.h * 0.34, 3), hx = r.x + r.w * 0.12, hy = r.y + r.h * 0.33;
+        g.fillStyle = 'rgba(79,214,255,0.10)'; g.fillRect(hx, hy, hw, hh); g.fillStyle = pd.crews ? 'rgba(79,214,255,0.55)' : 'rgba(150,175,215,0.4)'; g.fillRect(hx, hy, hw * f, hh);
+        g.globalAlpha = 1;
+        if (span < 900) label(pd.crews ? `челнок: ${pd.inHull} из ${pd.per} мод.${pd.ready ? ` · готовых ${pd.ready}` : ''}` : 'стапель: бригад нет', r.x + r.w / 2, r.y + r.h * 0.82, 16, pd.crews ? CYAN : INK.dim, 50, {cands: [[0, 0], [0, 22]]});
       }
     }
     // the buildings by their footprints
     const COL = {works: [CYAN, 'rgba(79,214,255,0.14)'], hall: [AMBER, 'rgba(242,179,61,0.18)'], dock: ['rgba(79,214,255,0.7)', 'rgba(79,214,255,0.08)'], pool: ['rgba(190,215,245,0.7)', 'rgba(150,190,235,0.10)'],
-      clinic: [INK.ok, 'rgba(111,224,138,0.10)'], home: ['rgba(150,175,215,0.7)', 'rgba(110,140,200,0.10)']};
+      clinic: [INK.ok, 'rgba(111,224,138,0.10)'], home: ['rgba(150,175,215,0.7)', 'rgba(110,140,200,0.10)'],
+      shuttle: ['rgba(79,214,255,0.85)', 'rgba(79,214,255,0.10)'], school: ['rgba(190,215,245,0.7)', 'rgba(150,190,235,0.10)'], market: ['rgba(242,179,61,0.6)', 'rgba(242,179,61,0.07)']};
     for (const b of W0.blds) {
       const r = wr(b.x1, b.x2, b.z1, b.z2); if (!seen(r) || sA <= 0.02) continue;
       const kind = b.id.startsWith('home') ? 'home' : b.id, [line, fill] = COL[kind], w = Math.max(r.w, 4), h = Math.max(r.h, 4);
       g.globalAlpha = sA; g.fillStyle = fill; g.fillRect(r.x, r.y, w, h); g.strokeStyle = line; g.lineWidth = kind === 'works' || kind === 'hall' ? 2.4 : 1.8; g.strokeRect(r.x, r.y, w, h);
       g.globalAlpha = 1;
-      if (span <= 2500 && !(b.id === 'works' && span < 150)) label(BNAME[b.id], r.x + w / 2, r.y + h / 2, 18, kind === 'hall' ? AMBER : INK.text, kind === 'works' || kind === 'hall' || kind === 'dock' ? 72 : 60, {cands: [[0, 0], ...around(w, h, 4)]});
+      // the small houses of the town get a short name while the whole settlement is on the screen, and room above and below
+      const small = b.id === 'school' || b.id === 'market', nm = small && span > 250 ? {school: 'Уч. центр', market: 'Торг. ряд'}[b.id] : BNAME[b.id];
+      if (span <= 2500 && !(b.id === 'works' && span < 150)) label(nm, r.x + w / 2, r.y + h / 2, 18, kind === 'hall' ? AMBER : INK.text, kind === 'works' || kind === 'hall' || kind === 'dock' ? 72 : small || b.id === 'shuttle' ? 62 : 60,
+        {cands: [[0, 0], ...around(w, h, small ? 16 : 4)]});
     }
     // the dock: the cargo ship stands on the berth, or flies over, or is away
     const cs = live.cargo;
@@ -551,10 +567,22 @@ export function paintMap(g, W, H, s, tools = {}) {
     return [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(([lx, lz]) => [X(cx + lx * c + lz * sn), Y(cz - lx * sn + lz * c)]);
   };
   const poly = pts => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
-  // the shift tram of the settlement
-  if (span < 2500) {
-    const sh = live.shift, r = wr(sh.x - 1.45, sh.x + 1.45, sh.z - sh.half, sh.z + sh.half);
-    if (seen(r)) { g.fillStyle = sh.here ? 'rgba(190,215,245,0.5)' : 'rgba(242,179,61,0.65)'; g.fillRect(r.x, r.y, Math.max(r.w, 5), Math.max(r.h, 6)); g.strokeStyle = 'rgba(215,230,234,0.9)'; g.lineWidth = 1.5; g.strokeRect(r.x, r.y, Math.max(r.w, 5), Math.max(r.h, 6)); if (span < 500 && !sh.here) label('трамвай смены', r.x + r.w / 2, r.y + r.h / 2, 16, AMBER, 45, {cands: [[70, 0], [-70, 0]]}); }
+  // the cars of line 1 at their live places: amber on the move, pale at a stop with the doors open
+  if (span < 2500) for (const c of live.cars) {
+    const r = wr(c.x - c.hw, c.x + c.hw, c.z - c.hl, c.z + c.hl); if (!seen(r)) continue;
+    const w = Math.max(r.w, 5), h = Math.max(r.h, 7);
+    g.fillStyle = c.open ? 'rgba(190,215,245,0.55)' : 'rgba(242,179,61,0.7)'; g.fillRect(r.x, r.y, w, h); g.strokeStyle = 'rgba(215,230,234,0.9)'; g.lineWidth = 1.5; g.strokeRect(r.x, r.y, w, h);
+    if (span < 420) label(c.riders ? `трамвай 1 · вахта ${c.riders}` : 'трамвай 1', r.x + w / 2, r.y + h / 2, 16, c.open ? INK.text : AMBER, 44, {cands: [[78, 0], [-78, 0]]});
+  }
+  // the carts where they were left, and the hauler of the shuttle works on its road
+  if (span < 1500) {
+    for (const c of live.carts) {
+      const pts = rot(c.x, c.z, 0.75, 1.3, c.yaw); poly(pts); g.fillStyle = c.on ? AMBER : '#d98a3d'; g.fill(); g.strokeStyle = 'rgba(8,16,30,0.9)'; g.lineWidth = 1; g.stroke();
+      if (span < 260) label(c.on ? 'тачка · вы за рулём' : 'тачка', X(c.x), Y(c.z), 16, INK.dim, 28, {cands: [[44, 0], [-44, 0], [0, 20]]});
+    }
+    const hl = live.hauler;
+    if (hl && hl.on) { const pts = rot(hl.x, hl.z, 1.15, 2.6, hl.yaw); poly(pts); g.fillStyle = '#7fb6c9'; g.fill(); g.strokeStyle = 'rgba(8,16,30,0.9)'; g.lineWidth = 1; g.stroke();
+      if (span < 420) label('тягач с модулями', X(hl.x), Y(hl.z), 16, INK.dim, 30, {cands: [[0, -20], [0, 20]]}); }
   }
   // the vehicles of the works at their live places
   for (const v of live.veh) {

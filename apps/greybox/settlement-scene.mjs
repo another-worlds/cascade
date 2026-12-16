@@ -11,7 +11,8 @@
 //
 // The dock's transport is the daily cargo ship: it lifts off through the roof at 06:00 and the next one
 // comes down at 16:00. The trucks and the loader between the shop and the dock are in `works-scene.mjs`;
-// the tram to the city, the ship to the capital and the capital itself, in `journey-scene.mjs`.
+// the tram to the city, the ship to the capital and the capital itself, in `journey-scene.mjs`; the tram of the
+// settlement along the avenue and the cart, in `transit-scene.mjs`.
 //
 // Greybox simplifications, marked: the nodes are numbers of the stand-in model, drawn as buildings;
 // only the dock and the mayor's office have an inside; the city is a silhouette of plain towers; the sun
@@ -626,55 +627,19 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     });
   }
 
-  // ---------- the shift tram: between the works and the housing blocks ----------
-  // On the bench an hour is 6 seconds, so nobody can walk 200 m home and be back for the next shift:
-  // the shifts ride. The tram keeps the clock of the shop: it stands at the works when a shift changes,
-  // waits 4.5 hours for the shift that left, runs to the housing blocks and is back for the next change.
-  const TRAM = {x: -7, half: 11.5, z0: 27, z1: 186, z: 27, k: 0, here: true};
-  const tram = new THREE.Group(); scene.add(tram);
-  {
-    const part = (x1, y1, z1, x2, y2, z2, mat) => { const m = new THREE.Mesh(unit, mat); m.scale.set(x2 - x1, y2 - y1, z2 - z1); m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); m.userData = {kind: 'tram'}; tram.add(m); return m; };
-    for (const z of [-11.5, 0.3]) {
-      part(-1.4, 0.35, z, 1.4, 3.3, z + 11.2, OUT.tram);
-      part(-1.44, 1.5, z + 0.8, 1.44, 2.5, z + 10.4, NIGHT.lamp);
-      part(-1.43, 0.7, z - 0.03, 1.43, 0.95, z + 11.23, OUT.accent);
-    }
-    part(-0.5, 0.5, -0.3, 0.5, 2.9, 0.3, OUT.steel);
-    for (const z of [-11.56, 11.5]) part(-1.0, 0.6, z, 1.0, 0.9, z + 0.06, NIGHT.lamp);
-  }
-  const tramSolid = {x1: TRAM.x - 1.45, x2: TRAM.x + 1.45, y1: 0, y2: 3.4, z1: 0, z2: 0};
-  solids.push(tramSolid);
-  many([[TRAM.x - 0.78, -0.02, 14, TRAM.x - 0.68, -0.006, 200], [TRAM.x + 0.68, -0.02, 14, TRAM.x + 0.78, -0.006, 200]], OUT.steel);
-  for (const [z1, z2, name] of [[15, 39, 'ТРАМВАЙ · ЗАВОД'], [174, 198, 'ТРАМВАЙ · ЖИЛЫЕ БЛОКИ']]) {
-    deco(TRAM.x + 1.6, -0.02, z1, TRAM.x + 3.6, -0.004, z2, OUT.fence);
-    deco(TRAM.x + 3.5, 0, z1 - 0.1, TRAM.x + 3.7, 3, z1 + 0.1, OUT.steel);
-    sign(name, 5.2, 0.8, TRAM.x + 3.72, 3.3, z1 + 2.4, 'e', INK.dim);
-  }
-  const smoothK = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  function moveTram(t, bounds, P) {
-    const h = ((t % 24) + 24) % 24;
-    let ph = 24;
-    for (const b of bounds) ph = Math.min(ph, (((h - b) % 24) + 24) % 24);
-    TRAM.k = ph < 4.5 ? 0 : ph < 6 ? smoothK((ph - 4.5) / 1.5) : ph < 6.5 ? 1 : 1 - smoothK((ph - 6.5) / 1.5);
-    TRAM.z = TRAM.z0 + (TRAM.z1 - TRAM.z0) * TRAM.k;
-    TRAM.here = TRAM.k < 0.002;
-    tram.position.set(TRAM.x, 0, TRAM.z);
-    tramSolid.z1 = TRAM.z - TRAM.half; tramSolid.z2 = TRAM.z + TRAM.half;
-    // a body on the rails steps aside when the tram comes
-    if (!TRAM.here && P.pos.y < 3.4 && P.pos.x > tramSolid.x1 - 0.32 && P.pos.x < tramSolid.x2 + 0.32 && P.pos.z > tramSolid.z1 - 0.32 && P.pos.z < tramSolid.z2 + 0.32) P.pos.x = tramSolid.x2 + 0.34;
-  }
-  // where a person stands on the platform at the works: getting on and getting off
-  const stopAt = id => new V3(TRAM.x + 2.3 + (id % 2) * 0.8, 0, 17.5 + (id * 7 % 19));
+  // The shift tram is not here any more: the line along the avenue, its stops and its cars are in
+  // `transit-scene.mjs` (two tracks in the middle of the road, x 0 and 4.4). What stays is the axis of the
+  // way to the city, x −7 on the west side of the avenue, where the tram to the city stands (`journey-scene.mjs`).
+  const TRAM = {x: -7};
 
-  function tick({dt, hour, t, pace, P, crew, bounds, now: ms, snap}) {
+  function tick({dt, hour, pace, P, crew, now: ms, snap}) {
     setDay(hour);
     moveShip(dt, pace, hour, snap);
     sky.position.copy(camera.position);
     stars.position.copy(camera.position);
     sunMesh.position.copy(camera.position).addScaledVector(now.sun, SKY_R * 0.97);
     moveLift(dt, P);
-    moveTram(t, bounds, P);
-    moveDock(dt, pace, {t, crew});
+    moveDock(dt, pace, {crew});
     for (const c of cabins) { const k = (c.k + ms / 240000) % 1; c.m.position.set(LIFT.x, LIFT.y + 1500 + k * 58000, LIFT.z - 60); }
     const fk = (ms / 246000) % 1;
     freighter.position.set(CAP.x - 16000 + 32000 * fk, CAP.y + 2600, CAP.z - 9000);
@@ -686,8 +651,8 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   placeLift();
   setDay(6);
   return {
-    B, DOOR, OFF, L, EDGE, CITY, CAP, toCap, CARGO, HATCH, SHIP, tick, setDay, useLift, liftLabel, setLift, paintBoards, stopAt, TRAM,
-    pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.pile, ...tram.children],
+    B, DOOR, OFF, L, EDGE, CITY, CAP, toCap, CARGO, HATCH, SHIP, tick, setDay, useLift, liftLabel, setLift, paintBoards, TRAM,
+    pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.pile],
     dock: dockState, sky: now, skylines, stats: () => ({tiers: skylines[0].sk.tiers.length, windows: windows.length}),
     // the builders of this file, for the files that build on in the same world
     kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth},

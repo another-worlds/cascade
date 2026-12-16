@@ -50,6 +50,10 @@
 //   strength, send a worn-out person home.
 // - Kits come by truck, modules leave by truck to the cargo ship in the dock; a tram runs to the city and a
 //   ship from there to the capital. A car carries the body: you walk inside it while it goes.
+// - Getting about (`transit-scene.mjs`): the tram of the settlement runs along the avenue by itself, line 1,
+//   with stops at the works gate, the labour exchange and clinic, the town hall, the dock, the housing blocks
+//   and «В город»; you step in at a stop and out at another. By the works gate and the town hall stands a cart
+//   (тачка): look at the seat, E, and drive it (W S A D, Space the handbrake, E to get out).
 //
 // Bench only, marked: which post you hold is a button of the start menu (?post=mayor, ?post=worker with
 // ?boss=push|care|smart); ?place=NAME starts the body elsewhere, for checks and pictures; the time speed (T: ×1, ×5, ×20, ×60; from ×5 on the floor is a time-lapse: people do not
@@ -64,6 +68,7 @@ import { buildWorks } from './works-scene.mjs';
 import { buildJourney } from './journey-scene.mjs';
 import { buildHomes } from './homes-scene.mjs';
 import { buildTown, LAND } from './town-scene.mjs';
+import { buildTransit } from './transit-scene.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas, capital}) {
   const Q = new URLSearchParams(search);
@@ -202,6 +207,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const HM = buildHomes({THREE, scene, solids, floors, blockers, S, panel, text, INK, post: () => D.post,
     names: () => ({mayor: mayor() ? 'вы' : 'мэр поселения', shop: boss() ? 'вы' : D.chair ? nameOf(D.chair) : 'не назначен', worker: worker() ? 'вы' : 'рабочий цеха'})});
   const T = buildTown({THREE, scene, solids, S, panel, text, INK, district, shop});   // the shuttle works, the training centre, the market row
+  // the tram of the settlement along the avenue and the cart you drive (`transit-scene.mjs`)
+  const TR = buildTransit({THREE, scene, solids, floors, blockers, S, panel, text, INK});
+  const CARS = [...J.cars, ...TR.cars];   // the cars that carry the body
 
   // ---------- lights: the floor goes dark when nobody works ----------
   scene.add(new THREE.HemisphereLight(0xc9d8e6, 0x3a3e44, 1.6));
@@ -330,9 +338,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const dCarts = works.vehicles.map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.014), new THREE.MeshBasicMaterial({color: 0xffffff})); dholo.add(m); return m; });
   const dYou = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({color: 0xffffff}));
   dholo.add(dYou);
-  // the names of the nodes over the plan: [block, height of the label over the table, shift east]
-  const NODE = {shop: [{x1: X1, x2: X2, z1: Z1, z2: Z2}, 0.24, -0.05], dock: [S.B.dock, 0.17, 0.05], home: [S.B.homeE, 0.253, 0], pool: [S.B.pool, 0.081, 0], clinic: [S.B.clinic, 0.069, 0], hall: [S.B.hall, 0.345, 0],
-    shuttle: [LAND.hall, 0.21, 0], school: [LAND.school, 0.14, -0.02], market: [LAND.market, 0.09, 0]};
+  // The names of the nodes over the plan: [block, height of the label over the table, shift east]. Nine names
+  // over a plan of a metre: the heights are stepped so that no two names cover one another from the places the
+  // mayor looks from (the chair, the console of levers, the lectern, the sides of the table); the steps were
+  // found by projecting the names from those places, and a thin leader ties each name to its block.
+  const NODE = {shop: [{x1: X1, x2: X2, z1: Z1, z2: Z2, h: S.B.works.h + 2}, 0.24, -0.05], dock: [S.B.dock, 0.55, 0.05], home: [S.B.homeE, 0.263, 0], pool: [S.B.pool, 0.081, 0], clinic: [S.B.clinic, 0.069, 0], hall: [S.B.hall, 0.405, 0],
+    shuttle: [LAND.hall, 0.42, 0.12], school: [LAND.school, 0.26, 0.11], market: [LAND.market, 0.07, 0]};
   const dNodeLabels = {};
   for (const [k, [b, y, dx]] of Object.entries(NODE)) {
     const big = k === 'shop' || k === 'dock';   // two lines for the nodes that are simulated, a name for the rest
@@ -343,8 +354,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     p.mesh.visible = false; kit.add(p.mesh); dNodeLabels[k] = p;
   }
   {
-    const [x, z] = onPlan(0, 0), g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([x, (S.B.works.h + 2) * PLAN.ky, z, x - 0.05, 0.24 - 0.066, z], 3));
+    const p = [];
+    for (const [k, [b]] of Object.entries(NODE)) {
+      const [x, z] = onPlan((b.x1 + b.x2) / 2, (b.z1 + b.z2) / 2), m = dNodeLabels[k].mesh;
+      p.push(x, Math.max(0.006, b.h * PLAN.ky), z, m.position.x - dholo.position.x, m.position.y - dholo.position.y - m.geometry.parameters.height / 2, m.position.z - dholo.position.z);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     dholo.add(new THREE.LineSegments(g, M.holoLine));
   }
   // the ring at this scale: the manager's chair and the people at the benches who can take it
@@ -457,11 +472,18 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     return [...via.map(v => v.clone().add(o)), B.stand.clone()];
   }
   const waitSpot = i => new THREE.Vector3(-13.6 + (i % 2) * 0.7, 0, -3 + Math.floor(i / 2) * 0.9);
-  // outside the gate: the platform of the shift tram, which takes the shifts to the housing blocks and back
-  const wayIn = p => [S.stopAt(p.id), GATE_IN.clone().add(lane(p.id))];
-  const wayOut = p => [GATE_IN.clone().add(lane(p.id)), S.stopAt(p.id)];
+  // outside the gate: the platform of the tram at the works gate, which takes the shifts to the housing blocks
+  const wayIn = p => [TR.platform(p.id), TR.gateWay.clone(), GATE_IN.clone().add(lane(p.id))];
+  const wayOut = p => [GATE_IN.clone().add(lane(p.id)), TR.gateWay.clone(), TR.platform(p.id)];
   const inShop = v => Math.abs(v.x) < X2 + 0.4 && v.z < Z2 + 0.4 && v.y < HALL_H;
   const people = new Map();   // id → figure on the floor
+  // what a cart must not drive through and cannot see in the solids: the people on the ground and the dockers
+  const obstacles = () => {
+    const o = [];
+    for (const f of people.values()) if (f.g.position.y < 1) o.push({x: f.g.position.x, z: f.g.position.z, r: 0.35});
+    for (const crew of S.dock.crews) for (const w of crew) if (w.g.visible) o.push({x: w.g.position.x, z: w.g.position.z, r: 0.35});
+    return o;
+  };
   // the manager the mayor appointed stands at the table, on its east side
   const MGR = {x: TB.x + 1.75, z: TB.z + 0.2};
   // The post you do not hold is still held by someone: the mayor stands at his table in the town hall when
@@ -489,7 +511,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
 
   // ---------- the body ----------
-  const P = {pos: new THREE.Vector3(START.x, OF.y, START.z), vy: 0, yaw: 2.72, pitch: -0.3, car: null, local: new THREE.Vector3()};
+  const P = {pos: new THREE.Vector3(START.x, OF.y, START.z), vy: 0, yaw: 2.72, pitch: -0.3, car: null, local: new THREE.Vector3(), eye: 1.65};
   const R = 0.3, EYE = 1.65, WALK = 2.6, RUN = 5.2, REACH = 2.1;
   const keys = new Set();
   function groundAt(x, z, feet) {
@@ -514,7 +536,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // goes where the car goes; it steps in and out through the open door like through any other.
   function moveBody(dt) {
     const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-    if ((f || s) && proj.on) closeProjection('Шаг — проекция свёрнута.');
+    if ((f || s) && proj.on) closeProjection(TR.seat.cart ? 'Руль — проекция свёрнута.' : 'Шаг — проекция свёрнута.');
+    if (TR.seat.cart) {   // in the seat of the cart: it is the cart that moves, the body only sits and looks
+      TR.step(dt, P, {f, s, brake: keys.has('Space')}, tNow);
+      camera.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
+      camera.rotation.set(P.pitch, P.yaw, 0);
+      return;
+    }
     const sp = keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN : WALK;
     const len = Math.hypot(f, s) || 1;
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
@@ -532,9 +560,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       P.pos.x = n.x; P.pos.z = n.z;
       if (g >= P.pos.y - 0.02) { P.pos.y = g; P.vy = 0; }
       else { P.vy -= 9.81 * dt; P.pos.y = Math.max(g, P.pos.y + P.vy * dt); if (P.pos.y === g) P.vy = 0; }
-      for (const c of J.cars) if (!c.run && c.inside(P.pos.x - c.pos.x, P.pos.y - c.pos.y, P.pos.z - c.pos.z)) { P.car = c; P.local.copy(P.pos).sub(c.pos); }
+      for (const c of CARS) if (!c.run && c.inside(P.pos.x - c.pos.x, P.pos.y - c.pos.y, P.pos.z - c.pos.z)) { P.car = c; P.local.copy(P.pos).sub(c.pos); }
     }
-    camera.position.set(P.pos.x, P.pos.y + EYE, P.pos.z);
+    camera.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
     camera.rotation.set(P.pitch, P.yaw, 0);
   }
 
@@ -1199,19 +1227,20 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const pt = v => [v.x, v.z];
     worldC = {
       edge: {x1: E.x1, x2: E.x2, z1: B.works.z1, z2: E.z2},
-      blds: Object.entries(B).map(([id, b]) => ({id, ...b})),
+      blds: [...Object.entries(B).map(([id, b]) => ({id, ...b})), {id: 'home4', ...HM.BX}, {id: 'shuttle', ...LAND.hall}, {id: 'school', ...LAND.school}, {id: 'market', ...LAND.market}],
+      pad: LAND.pad,
       shop: {x1: X1, x2: X2, z1: Z1, z2: Z2, office: {x1: OF.x1, x2: OF.x2, z1: OF.z1, z2: OF.z2}, gate: [-1.6, 1.6], cargo: [S.CARGO.x1, S.CARGO.x2], store,
         rack: {x: N.rack.x, z: N.rack.z}, benches: BENCH.map(b => ({x: b.x, z: b.z}))},
       plaza: {x1: B.works.x1, x2: B.works.x2, z1: 12.3, z2: 40},
       avenue: {z1: 12.3},
-      shift: {x: S.TRAM.x, z0: S.TRAM.z0, z1: S.TRAM.z1},
+      line: {xs: TR.XS, xn: TR.XN, stops: TR.STOPS.map(q => ({name: q.name, short: q.short, z: q.z}))},   // line 1 of the settlement: two tracks, six stops
       tram: {x: S.TRAM.x, town: J.STOP.town, city: J.STOP.city},
       hub, hubC, city: {x1: hubC.x - depth, x2: hubC.x + depth, z1: hub.z2 + 40, z2: S.CITY.z},   // the city at the settlement: only its edge is built
       capital: {x: S.CAP.x, z: S.CAP.z},
-      // the lanes of the trucks (works-scene.mjs: the supply lane x 11.5, the way to the dock down x 7) and the loader's points (works.N)
+      // the lanes of the trucks and the loader's points, read from the scene that drives them (works.lanes, works.N)
       routes: {
-        kits: [[11.5, E.z2], [11.5, N.sup.z], pt(N.sup), pt(N.lane), pt(N.gout), pt(N.gin), pt(N.a1), pt(N.a2), pt(N.store)],
-        mods: [pt(N.rack), pt(N.lane), pt(N.mod), [7, 31], [7, 134], [26, 134], [30.5, 136], [60, 135]],
+        kits: [[works.lanes.supply.gate.x, E.z2], pt(works.lanes.supply.stop), pt(N.sup), pt(N.lane), pt(N.gout), pt(N.gin), pt(N.a1), pt(N.a2), pt(N.store)],
+        mods: [pt(N.rack), pt(N.lane), pt(N.mod), pt(works.lanes.out.park), ...works.lanes.out.dock.map(pt), [60, 135]],
         budget: [[B.hall.x2, mid(B.hall).z], [0, mid(B.hall).z], [0, Z2], [0, OF.z2]],
         people: [[DR.homeW1.x, DR.homeW1.z], [0, DR.homeW1.z], [0, Z2]],
       },
@@ -1266,7 +1295,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       clock: `День ${shop.day()} · ${shop.clock()} · ${speedText()}`, note: tNow < noteUntil ? noteText : '', you: mp.you(),
       dims: {shopW: X2 - X1, shopD: Z2 - Z1, benchW: 2, benchD: 0.8, townW: S.EDGE.x2 - S.EDGE.x1, townD: S.EDGE.z2 - S.B.works.z1},
       world: {...worldStatic(), shop: {...worldStatic().shop, benches: worldStatic().shop.benches.map((bq, i) => ({...bq, busy: staff.some(q => q.duty && q.bench === i)}))}},
-      live: {people: folks, shift: {x: S.TRAM.x, z: S.TRAM.z, half: S.TRAM.half, here: S.TRAM.here},
+      live: {people: folks,
+        cars: TR.cars.map(c => ({x: c.pos.x, z: c.pos.z, hw: TR.HX, hl: TR.HZ, open: c.open > 0.5, riders: c.riders})),
+        carts: TR.carts.map(c => ({x: c.x, z: c.z, yaw: c.yaw, on: c.occupied})),
+        hauler: {x: T.hauler.position.x, z: T.hauler.position.z, yaw: T.hauler.rotation.y, on: T.hauler.visible},
+        pad: {inHull: D.works.inHull, per: SHUTTLE_N, ready: D.works.ready, built: D.works.built, store: D.works.store, crews: D.works.crews},
         veh: works.vehicles.map((m, i) => ({k: ['supply', 'out', 'fork'][i], x: m.g.position.x, z: m.g.position.z, yaw: m.g.rotation.y, hw: m.half[0], hl: m.half[1], on: m.g.visible, load: [m.left, m.load, m.carry][i] || 0})),
         cargo: {state: S.SHIP.state, y: S.SHIP.y, z: S.SHIP.z, ...cargoBox()}},
       shop: {fund: s.fund, goal: {state: s.goal.state, target: s.goal.target, byDay: s.goal.byDay}, lastGood: sd ? sd.good : null, today: s.today.made - s.today.scrap,
@@ -1367,14 +1400,18 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const s = shop.s, d = s.days.at(-1);
     lens.paint((g, W, H) => {
       g.fillStyle = 'rgba(8,18,24,0.55)'; g.fillRect(0, 0, W, H);
-      text(g, `ВИЗОР · ${mayor() ? 'мэр · ' : worker() ? 'рабочий · ' : ''}день ${shop.day()} · ${shop.clock()} · ${speedText()}`, 18, H * 0.7, 36, INK.calm, {weight: 600});
+      const left = `ВИЗОР · ${mayor() ? 'мэр · ' : worker() ? 'рабочий · ' : ''}день ${shop.day()} · ${shop.clock()} · ${speedText()}`;
+      text(g, left, 18, H * 0.7, 36, dStop ? INK.attention : INK.calm, {weight: 600});
       const me = works.me();
       const dd = D.days.at(-1);
       const right = me ? (me.state === 'clinic' ? `больничный до дня ${dayOf(me.healAt)}` : me.duty ? `станок ${me.bench + 1}` : `смена ${me.shift} ${shiftWindow(me.shift)}`) + ` · сдано ${me.pieces} · ${me.earned} кр · усталость ${pct(me.fatigue)}`
         : mayor() ? `флоту ${D.goal.target} к дню ${D.goal.byDay} · вчера вывезено ${dd ? dd.shipped : '—'} · у ворот ${D.dock.stock}`
         : s.goal.state === 'none' ? `вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`
         : `цель ${s.goal.target} к дню ${s.goal.byDay} · вчера ${d ? d.good : '—'} · сегодня ${s.today.made - s.today.scrap}`;
-      text(g, right, W - 18, H * 0.7, 34, INK.text, {align: 'right'});
+      // the two halves of the line never run into each other: the right one shrinks to the room the left one leaves
+      const wide = (t, px, wt) => { if (!g.measureText) return t.length * px * 0.5; g.font = g.font.replace(/^\d+ \d+(\.\d+)?px/, `${wt} ${px}px`); const m = g.measureText(t); return m && m.width ? m.width : t.length * px * 0.5; };
+      const room = W - 36 - wide(left, 36, 600) - 28, rw = wide(right, 34, 500);
+      text(g, right, W - 18, H * 0.7, rw > room ? Math.max(20, 34 * room / rw) : 34, INK.text, {align: 'right'});
     });
     const t = tNow < noteUntil ? noteText : '';
     note.mesh.visible = !!t && !covered;
@@ -1433,7 +1470,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     ray.setFromCamera(center, camera);
     const targets = [cardPanel.mesh, leverPanel.mesh, knob, reader, ...(scale === 'shop' ? figs : dfigs).values(), ...crates.filter(m => m.visible), ...[...people.values()].map(f => f.g),
       ...S.pick.filter(m => m.visible), ...works.pick.filter(m => m.visible), ...T.pick.filter(m => m.visible), ...J.pick, ...HM.pick, ...(mayorFig.g.visible ? [mayorFig.g] : []), ...blockers];
-    const hit = ray.intersectObjects(targets, true)[0];
+    // in the seat of the cart the eyes see the cart's own parts from inside: only its screen is asked
+    const hit = ray.intersectObjects(TR.seat.cart ? [...targets.filter(m => !(m.userData && (m.userData.kind === 'cart' || m.userData.kind === 'cartdash'))), ...TR.targets()] : targets, true)[0];
     const near = hit && hit.distance <= REACH, u = hit && hit.object.userData || {};
     if (hit && hit.object === cardPanel.mesh && hit.uv) {
       const x = hit.uv.x * cardPanel.W, y = (1 - hit.uv.y) * cardPanel.H;
@@ -1459,8 +1497,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       paintLabel('Мэр поселения · цель цеху прислал он, ему её прислал губернатор из столицы');
     } else if (u.kind === 'docker') {
       paintLabel(`Докер · ${u.crew ? 'вторая' : 'первая'} бригада дока · грузовой корабль: ${shipText()}`);
-    } else if (u.kind === 'tram') {
-      paintLabel('Вахтовый трамвай: возит смены между заводом и жилыми блоками');
+    } else if (u.kind === 'cart') {
+      gazeHit = near && !TR.seat.cart ? {kind: 'cart', id: u.id} : null;
+      paintLabel(TR.label(u, near));
+    } else if (u.kind === 'cartdash' || u.kind === 'board' || u.kind === 'transit') {
+      paintLabel(TR.label(u, near));
     } else if (u.kind === 'dockpile') {
       paintLabel(`У трапа ${S.dock.arrived}: бригады грузят грузовой корабль, вылет в 06:00`);
     } else if (u.kind === 'clock') {
@@ -1535,7 +1576,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       return;
     }
     if (held) { dropFigure(heldSector()); return; }
+    if (TR.seat.cart) { const t = TR.leave(P); if (t) say(t); return; }
     if (!gazeHit) return;
+    if (gazeHit.kind === 'cart') { const t = TR.enter(gazeHit.id, P); if (t) say(t); return; }
     if (gazeHit.kind === 'option') decide(gazeHit.z.card, gazeHit.z.key, gazeHit.z.label);
     else if (gazeHit.kind === 'knob') setScale(scale === 'shop' ? 'district' : 'shop');
     else if (gazeHit.kind === 'lift') { const t = S.useLift(gazeHit.id); if (t) say(t); }
@@ -1603,8 +1646,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         if (want === 'bench') f.path = f.state === 'none' ? [...(came || []), ...pathTo(p.bench, p.id)] : [new THREE.Vector3(f.g.position.x, 0, 4).add(o), ...pathTo(p.bench, p.id).slice(2)];
         else if (want === 'wait') f.path = [...(f.state === 'none' && came || []), GATE.clone().add(o), new THREE.Vector3(-13.6, 0, 4).add(o), waitSpot(waitN)];
         else f.path = inShop(f.g.position) ? [new THREE.Vector3(f.g.position.x, 0, 4).add(o), new THREE.Vector3(0, 0, 4).add(o), GATE.clone().add(o), ...wayOut(p)] : wayOut(p).slice(-1);
-        if ((firstFloor || speed >= 5) && want !== 'none' && want !== 'office') { f.g.position.copy(f.path.at(-1)); f.path = []; }
-        if (speed >= 5 && want === 'none') f.path = [f.g.position.clone()];
+        if ((firstFloor || eff() >= 5) && want !== 'none' && want !== 'office') { f.g.position.copy(f.path.at(-1)); f.path = []; }
+        if (eff() >= 5 && want === 'none') f.path = [f.g.position.clone()];
         f.state = want;
       }
       if (want === 'wait') waitN++;
@@ -1616,9 +1659,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         if (d <= v) { pos.x = goal.x; pos.z = goal.z; f.path.shift(); }
         else { pos.x += dx / d * v; pos.z += dz / d * v; f.g.rotation.y = Math.atan2(dx, dz); moving = true; }
       }
-      // at the platform: gets on if the tram stands there, waits for it if it is away
+      // at the platform: gets on if a car stands there with its doors open, waits for the next one if not
       if (!f.path.length && want === 'none') {
-        if (S.TRAM.here || speed >= 5) { scene.remove(f.g); people.delete(p.id); continue; }
+        if (eff() >= 5 || TR.board(TR.worksCar())) { scene.remove(f.g); people.delete(p.id); continue; }
         f.g.rotation.y = -Math.PI / 2;
       }
       const work = want === 'bench' && !moving && !f.path.length;
@@ -1659,7 +1702,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (!down) { keys.delete(code); return; }
     if (keys.has(code)) return;
     keys.add(code);
-    if (proj.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(code)) closeProjection('Шаг — проекция свёрнута.');
+    if (proj.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(code)) closeProjection(TR.seat.cart ? 'Руль — проекция свёрнута.' : 'Шаг — проекция свёрнута.');
     if (proj.on && proj.phase === 'live' && proj.view === 'map') {   // the map: arrows pan by a third of the view, 1–5 the scales, L the lens, Space walks the slice
       const pan = {ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0]}[code];
       if (pan) { stopWalk(); panBy(pan[0], pan[1]); return; }
@@ -1699,12 +1742,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (dStop && !heldOpen()) { dStop = null; say('Решение принято: время стенда снова идёт.', 5); dirty.proj = true; }
     frames++;
     const pace = Math.min(eff(), 4), snap = eff() >= 5;
-    S.tick({dt, now, t: shop.s.t, hour: shop.s.t % 24, pace, snap, P, crew: D.dock.crew, bounds: Object.values(shop.windows()).map(w => w[0] % 24)});
+    S.tick({dt, now, hour: shop.s.t % 24, pace, snap, P, crew: D.dock.crew});
     works.tick({dt, pace, snap});
     for (const t of works.notes.splice(0)) say(t, 8);
     J.tick({dt, pace, now});
     HM.tick({dt, now, P});
     T.tick({dt, pace, snap, now});
+    TR.tick({dt, pace, now, P, obstacles: obstacles()});
     moveBody(dt);
     updatePeople(dt);
     for (const p of [...Object.values(sectorLabels), ...Object.values(dLabels), ...Object.values(dNodeLabels)]) p.mesh.quaternion.copy(camera.quaternion);
@@ -1732,7 +1776,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   function seat() {
     kit.position.copy(mayor() ? KO : new THREE.Vector3());
     mayorFig.g.visible = !mayor(); idle[0].visible = mayor(); idle[1].visible = !mayor();
-    if (worker()) { P.pos.set(S.TRAM.x + 2.6, 0, 22); P.yaw = -0.41; P.pitch = 0; return; }   // off the shift tram, at the platform of the works
+    if (worker()) { P.pos.set(6.9, 0, 24); P.yaw = -0.41; P.pitch = 0; return; }   // off the tram, at the platform of the works gate
     if (!mayor()) return;
     P.pos.set(START.x, OF.y, START.z).add(KO);
     S.setLift(S.L.top);
@@ -1747,10 +1791,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // Bench only (?place=NAME), for checks and pictures: where the body starts. Not a way to travel.
   const PLACES = {floor: [0, 0, 9, 0], store: [5.2, 0, -3.6, 0.75], plaza: [0, 0, 27, 0], gate: [-3, 0, 16, -0.3], dock: [30, 0, 118, -1.2], town: [127, 0, 14, Math.PI], pad: [127, 0, 15.5, Math.PI], school: [84, 0, 30, Math.PI], market: [167, 0, 36, Math.PI]};
   function goPlace(name) {
-    const a = PLACES[name], p = a ? {x: a[0], y: a[1], z: a[2], yaw: a[3]} : HM.place(name) || J.place(name);
+    const a = PLACES[name], p = a ? {x: a[0], y: a[1], z: a[2], yaw: a[3]} : HM.place(name) || J.place(name) || TR.place(name);
     if (!p) return false;
+    TR.release(P);
     P.pos.set(p.x, p.y, p.z); P.yaw = p.yaw; P.pitch = 0; P.vy = 0; P.car = null;
-    for (const c of J.cars) { c.sync(); if (c.inside(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z)) { P.car = c; P.local.copy(P.pos).sub(c.pos); } }
+    for (const c of CARS) { c.sync(); if (c.inside(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z)) { P.car = c; P.local.copy(P.pos).sub(c.pos); } }
     moveBody(0);
     return true;
   }
@@ -1761,7 +1806,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   layoutFigures(); paintRing(); layoutDistrict(); paintCard(); paintLevers(); paintBoard(); paintVisor(); paintNodes();
   seat(); moveBody(0);
   if (Q.get('place')) goPlace(Q.get('place'));
-  const api = {shop, district, S, works, J, H: HM, T, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+  const api = {shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
     key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame,
     visor: {veil, sv, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapMarks: () => mapMarks, mapState, presets, covered: () => covered,

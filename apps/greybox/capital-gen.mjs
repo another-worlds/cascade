@@ -108,6 +108,18 @@ export async function capture(pkg = '') {
     if (plain) g.at.push(e[12], e[13], e[14], e[0], e[5], e[10]); else g.at.push(...e);
     if (color) g.color.push(color.r, color.g, color.b);
   }
+  // The sky of the page is not a part of the city: its dome and its stars stay there, the bench has its own sky
+  // by the hour. The stars of «Первый день» are instanced boxes without fog hundreds of kilometres away; taken as
+  // bodies they stood over the bench as white dots at noon.
+  const SKY_FAR = 200000;
+  function isStars(o, m) {
+    if (!o.isInstancedMesh || m.type !== 'MeshBasicMaterial' || m.fog !== false || !o.instanceMatrix.count) return false;
+    for (let i = 0; i < o.instanceMatrix.count; i++) {   // every one of them, so a far lamp of the city is never taken for a star
+      o.getMatrixAt(i, I); M.multiplyMatrices(o.matrixWorld, I);
+      if (Math.hypot(M.elements[12], M.elements[13], M.elements[14]) < SKY_FAR) return false;
+    }
+    return true;
+  }
   function walk(o) {
     if (!o.visible || o.isCamera || o.isLight || o.userData.keep) return;
     // the freighter that crosses over the city moves; the bench flies its own (settlement-scene.mjs)
@@ -121,6 +133,7 @@ export async function capture(pkg = '') {
       const g = geoOf(o.geometry), m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!g) skipped[o.geometry.type === 'BufferGeometry' && m.vertexColors ? 'moving' : 'other']++;
       else if (m.side === THREE.BackSide && o.geometry.type === 'SphereGeometry') skipped.sky++;
+      else if (isStars(o, m)) skipped.sky++;
       else {
         const mat = matOf(o);
         S.makeScale(...g.s);

@@ -444,23 +444,32 @@ walk([-16, 103.8], [-8, 60], [0, 30], [0, 13], [0, 9]);
 check(at(0, 9, 0.4) && A.P.pos.y === 0, 'gate: the body walks from the town hall down the avenue and in through the shop gate', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.z.toFixed(1)})`);
 walk([0, 16]);
 check(A.P.pos.z > 15, 'gate: and out again, to the settlement');
-// 16c. The shift goes home by the shift tram: out of the gate, onto the platform, and the tram takes them to the housing blocks.
+// 16c. The shift goes home by the tram of the settlement (line 1, `transit-scene.mjs`): out of the gate, onto the platform
+// at the works stop, and the car that comes there with its doors open takes them to the housing blocks and goes on.
 check(A.S.dock.crews[0][0].g.visible && !A.S.dock.crews[1][0].g.visible, 'dock: one crew stands at the transport until the second is hired and has come');
 const nextChange = () => { const h = A.shop.s.t % 24; return [6, 14, 18, 22, 30].map(b => b - h).filter(d => d > 0.2).sort((a, b) => a - b)[0]; };
+// bench set-up: the avenue is empty at the gate and a car is about to leave the labour exchange stop for the works (the line
+// runs the whole day, and a car comes to the works every 76 s by itself, see the 23rd section)
+{ const c = A.TR.cars[0]; c.k = 9; c.phase = 'dwell'; c.t = 0; c.pos.set(A.TR.XN, 0, A.TR.STOPS[1].z); c.open = 1; c.dir = -1; }
+A.P.pos.set(9, 0, 13);
 DD.advance(nextChange() - 0.05); tick(30);
-check(A.S.TRAM.here, 'tram: it stands at the works when the shift changes');
 const onDutyBefore = new Set([...A.people.keys()]);
-let boarded = 0, sawOutside = 0, farthest = 0, back = false;
+let sawOutside = 0, rode = null, firstAtGate = null, ridersMax = 0;
 for (let i = 0; i < 60 * 50; i++) {
   tick();
   const outside = [...A.people.values()].filter(f => f.state === 'none' && f.g.position.z > 13).length;
   sawOutside = Math.max(sawOutside, outside);
-  farthest = Math.max(farthest, A.S.TRAM.z);
-  if (farthest > 180 && A.S.TRAM.here) { back = true; break; }
+  for (const c of A.TR.cars) {
+    if (c.k === 0 && c.phase === 'dwell' && c.open > 0.5 && firstAtGate === null) firstAtGate = i * dt;
+    if (c.riders >= 3 && !rode) rode = c;
+    ridersMax = Math.max(ridersMax, c.riders);
+  }
+  if (rode && !(rode.k === 0 && rode.phase === 'dwell')) break;
 }
-boarded = [...onDutyBefore].filter(id => !A.people.has(id)).length;
-check(sawOutside >= 2 && boarded >= 3, 'people: after the shift they walk out of the gate and get on the tram at the platform', `${sawOutside} on the platform at once, ${boarded} went home`);
-check(farthest > 180 && back, 'tram: it runs to the housing blocks and is back at the works before the next shift', `as far as z ${farthest.toFixed(0)} m`);
+const boarded = [...onDutyBefore].filter(id => !A.people.has(id)).length;
+check(firstAtGate !== null && firstAtGate < 40, 'tram: a car comes to the works stop and stands with its doors open when the shift comes out', `after ${firstAtGate === null ? 'never' : firstAtGate.toFixed(0) + ' s'}`);
+check(sawOutside >= 2 && boarded >= 3 && rode && ridersMax >= 3 && rode.riders === ridersMax, 'people: after the shift they walk out of the gate and get on the tram at the platform', `${sawOutside} on the platform at once, ${boarded} went home, ${ridersMax} on the car's board`);
+check(rode && rode.riders >= 3 && !(rode.k === 0 && rode.phase === 'dwell'), 'tram: and with them on board it leaves the works stop (the ride to the housing blocks is in the 23rd section)');
 // 16d. The sky keeps the clock of the bench.
 const dayAt = h => { A.S.setDay(h); return A.S.sky.day; };
 check(dayAt(12.5) === 1 && dayAt(2) === 0 && dayAt(19) > 0.2 && dayAt(19) < 0.7, 'sky: noon is light, two at night is dark, seven in the evening is dusk');
@@ -1226,7 +1235,11 @@ page = open('?speed=1&place=plaza'); A = page.api; tick(3);
   const tiers = capital.groups.find(g => g.n === capital.counts.tiers);
   check(!!tiers && cap.drawn === capital.counts.drawn && cap.drawn > 50000 && capital.labels.some(l => l.s === 'КОСМОПОРТ') && capital.source.endsWith('day1.html'),
     'capital: a full copy of the megacity of «Первый день», taken from the page itself: each of its tiers, its signs', `${capital.counts.tiers} tiers, ${cap.drawn} things, ${cap.signs} signs, page ${cap.sha}`);
-  if (capital.core) check(capital.hall && cap.hall && capital.counts.drawn > 55000, 'capital: with the world core the copy holds the service hall of Hangar Т-3 as well', `${capital.counts.drawn} things`);
+  // (the bound was 55 000 while the 1 600 stars of the page's night were counted as bodies of the city; they are sky and are out)
+  if (capital.core) check(capital.hall && cap.hall && capital.counts.drawn > 54000, 'capital: with the world core the copy holds the service hall of Hangar Т-3 as well', `${capital.counts.drawn} things`);
+  { let farthest = 0;
+    for (const r of capital.groups) { const st = r.kind === 'ps' ? 6 : 16, o0 = r.kind === 'ps' ? 0 : 12; for (let i = 0; i < r.n; i++) { const k = r.at + i * st + o0; farthest = Math.max(farthest, Math.hypot(cap.f[k], cap.f[k + 1], cap.f[k + 2])); } }
+    check(capital.skipped.sky >= 2 && farthest < 450000, 'capital: the sky of the page stays on the page: its dome and the stars of its night are not among the bodies of the copy (they stood over the bench as dots at noon)', `${capital.skipped.sky} skipped as sky, the farthest body ${Math.round(farthest / 1000)} km`); }
   let met = 0;
   for (let i = 0; i < F.way.length; i += 3) {
     const x = CAPO.x - F.way[i].x, y = F.way[i].y - CAPO.y, z = CAPO.z - F.way[i].z;   // the ship in the frame of «Первый день»
@@ -1347,6 +1360,225 @@ page = open('?speed=1&post=mayor'); A = page.api; tick(3);
   check(A.waiting === null, 'decide: a card of another post does not hold the worker\'s clock');
   page = open('?speed=1'); A = page.api; now = 0; tick(3);
 }
+// ---------- getting about: the tram of the settlement and the cart (Misha, 16.12.2026) ----------
+// 23. Getting about: the tram of the settlement along the avenue, and the cart you drive.
+page = open('?speed=1'); A = page.api; tick(3);
+{
+  const T = A.TR, cars = T.cars, SEQ = T.SEQ, Zs = T.STOPS.map(s => s.z);
+  const wait = (pred, max = 60 * 400) => { let n = 0; while (!pred() && n++ < max) tick(); return n; };
+  const quick = f => { A.speed = 4; const r = f(); A.speed = 1; tick(2); return r; };   // the bench time ×4, only to wait for a car
+  const text2d = p => p.canvas.getContext('2d').texts.join(' | ');
+  // a. The line runs by itself: every stop is visited, a car comes to rest exactly at it, stands the fixed time with its doors open.
+  {
+    const cur = cars.map(() => null), seen = new Map(), lanes = new Map();
+    let vmax = 0, doorsOk = true;
+    A.speed = 4;
+    for (let i = 0; i < 60 * 40; i++) {
+      tick();
+      cars.forEach((c, j) => {
+        vmax = Math.max(vmax, c.v);
+        if (c.phase === 'dwell') {
+          const st = SEQ[c.k];
+          cur[j] = {st, t: c.t, z: c.pos.z};
+          if (c.open > 0.99 && !c.doors.every(d => d.s.y1 === -9)) doorsOk = false;
+          if (c.open < 0.01 && c.t > 1 && c.t < 5 && c.doors.some(d => d.s.y1 === -9)) doorsOk = false;
+          if (c.t > 1 && c.t < 5 && c.open < 0.99) doorsOk = false;
+          lanes.set(st, new Set([...(lanes.get(st) || []), c.pos.x]));
+        } else if (cur[j]) { seen.set(cur[j].st, cur[j]); cur[j] = null; }
+      });
+    }
+    A.speed = 1; tick(2);
+    check(seen.size === 6 && [...seen.values()].every(s => Math.abs(s.z - Zs[s.st]) < 1e-6 && Math.abs(s.t - T.DWELL) < 0.1),
+      'line: with no button the cars run on their own and come to rest exactly at all six stops, and stand 6 s at each', [...seen.values()].map(s => `${T.STOPS[s.st].short} ${s.t.toFixed(1)}s`).join(', '));
+    check(vmax > 9.5 && vmax < 12.05 && doorsOk, 'line: a tram\'s speed between stops (about 10 m/s here, 12 at most), the doors open and shut with the stop', `up to ${vmax.toFixed(1)} m/s = ${Math.round(vmax * 3.6)} km/h`);
+    check([1, 2, 3, 4].every(s => lanes.get(s).has(T.XS) && lanes.get(s).has(T.XN)) && lanes.get(0).has(T.XN) && lanes.get(5).has(T.XS),
+      'line: down the avenue on one track, back on the other, the middle stops both ways, an end car crosses to the other track on the table');
+  }
+  // a2. The shift's ride: a car loaded at the works takes its riders to the housing blocks, they get off there, and it comes back.
+  {
+    const c = cars[0];
+    c.k = 0; c.phase = 'dwell'; c.t = 0; c.pos.set(T.XN, 0, Zs[0]); c.riders = 0; c.open = 1; tick(1);
+    for (let i = 0; i < 6; i++) T.board(c);
+    const at = []; let far = 0, off = false, back = false, ridersAtStop3 = 0;
+    A.speed = 4;
+    for (let i = 0; i < 60 * 60 && !back; i++) {
+      tick();
+      far = Math.max(far, c.pos.z);
+      if (c.k === 3 && c.phase === 'dwell') ridersAtStop3 = c.riders;
+      if (c.k === 4 && c.phase === 'dwell' && c.t > 5 && c.riders === 0) off = true;
+      if (far > 180 && off && c.k === 0 && c.phase === 'dwell') back = true;
+    }
+    A.speed = 1; tick(2); void at;
+    check(far >= Zs[4] - 1e-6 && ridersAtStop3 >= 6 && off && back, 'ride: the riders (6 put on, more may come from the platform) stay on board past the dock, get off at the housing blocks one by one, and the car goes back to the works', `as far as z ${far.toFixed(0)}, ${ridersAtStop3} on board at the dock`);
+  }
+  // b. A board at a stop says when the next car comes, from the cars' real places.
+  {
+    quick(() => wait(() => { const e = T.eta(3, 'N'); return e.t > 28 && e.t < 40; }));
+    const e0 = T.eta(3, 'N'), car = cars[e0.car];
+    tick(20);
+    const e1 = T.eta(3, 'N'), shown = text2d(T.boards[3].ps[0]), m = shown.match(/(\d+):(\d\d)/g) || [];
+    const secs = m.map(s => { const [a, b] = s.split(':'); return +a * 60 + +b; });
+    check(secs.some(s => Math.abs(s - e1.t) < 1.6), 'board: the board at the dock shows the time to the next car north, as the cars stand now', `${m.join(' ')} for ${e1.t.toFixed(1)} s`);
+    const eAt = T.eta(3, 'N'); let n = 0;
+    while (!(cars[eAt.car].k === eAt.k && cars[eAt.car].phase === 'dwell') && n++ < 60 * 120) tick();
+    check(Math.abs(n / 60 - eAt.t) < 0.1, 'board: and the car comes when the board said (within a tenth of a second)', `said ${eAt.t.toFixed(2)} s, came in ${(n / 60).toFixed(2)} s`);
+    void car;
+    const sh = text2d(T.boards[3].ps[0]);
+    tick(20);
+    check(/здесь · двери открыты/.test(text2d(T.boards[3].ps[0])) && sh !== undefined, 'board: with the car standing there it says so');
+  }
+  // c. The body steps in at a stop, rides standing and walking, and steps out at another.
+  {
+    A.goPlace('line');
+    check(A.P.car === null && Math.abs(A.P.pos.x - 2.2) < 0.01 && A.P.pos.z > Zs[1], 'ride: the body stands on the platform of the labour exchange stop');
+    quick(() => wait(() => cars.some(c => c.k === 1 && c.phase === 'dwell' && c.open > 0.95)));
+    const car = cars.find(c => c.k === 1 && c.phase === 'dwell');
+    const z = car.pos.z + 5;
+    walk([0.3, z]);
+    check(A.P.car === car && Math.abs(A.P.pos.y - 0.3) < 0.01, 'ride: through the open door at the car\'s door and into it', `at the stop ${T.STOPS[SEQ[car.k]].name}`);
+    const prev = A.P.pos.clone(); let step = 0, vmax = 0, inCar = true, n = 0, walked = 0, startZ = car.pos.z;
+    A.P.yaw = 0;
+    while (!(car.k === 2 && car.phase === 'dwell') && n++ < 60 * 90) {
+      const w = car.phase === 'run' && car.v > 6 && walked < 1.2 * 60;
+      if (w) A.keys.add('KeyW'); else A.keys.delete('KeyW');
+      const l0 = A.P.local.z;
+      tick();
+      if (w) walked++; else { step = Math.max(step, A.P.pos.distanceTo(prev)); vmax = Math.max(vmax, car.v); }
+      void l0;
+      prev.copy(A.P.pos); inCar = inCar && A.P.car === car;
+    }
+    A.keys.delete('KeyW');
+    check(inCar && Math.abs(car.pos.z - Zs[2]) < 1e-6 && car.pos.z - startZ > 40, 'ride: the car takes the body 42 m to the next stop, the body inside it all the way', `from ${Zs[1]} to ${car.pos.z.toFixed(0)}, ${Math.round(n / 60)} s`);
+    check(Math.abs(step - vmax / 60) < 0.02 && vmax > 9.5, 'ride: no jump (WORLD-2): the longest step of the body per frame is the tram\'s speed', `step ${step.toFixed(3)} m, speed/60 ${(vmax / 60).toFixed(3)} m`);
+    check(Math.abs(A.camera.position.y - (car.floor + 1.65)) < 1e-9, 'ride: the camera stays in the eyes of the body inside the car');
+    wait(() => car.open > 0.95);
+    const lz = car.pos.z + 5;
+    walk([car.pos.x + 0.3, lz]);
+    check(A.P.car === car, 'ride: at the stop the body goes to the door of the car');
+    walk([2.2, lz]);
+    check(A.P.car === null && Math.abs(A.P.pos.y) < 0.01 && A.P.pos.x > 1.9 && Math.abs(car.pos.z - Zs[2]) < 1e-6, 'ride: and out through the open door onto the platform of the town hall stop', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.z.toFixed(1)})`);
+    // a second look at the car from outside, with the eyes: it names the line
+    A.P.pos.set(2.2, 0, car.pos.z - 3); aimAt(new REAL.Vector3(car.pos.x + 1.4, 1.2, car.pos.z - 3)); tick(2);
+    check(/Трамвай, линия 1/.test(A.label || ''), 'ride: the eyes read the car from the platform', A.label || '');
+  }
+  // d. A body or a cart on the track is not run through: the car brakes and waits, then goes on.
+  {
+    const hold = (what, put, away) => {
+      quick(() => wait(() => cars.some(c => c.phase === 'run' && c.dir > 0 && c.t < 0.5 && c.pos.z > 20)));
+      const car = cars.find(c => c.phase === 'run' && c.dir > 0);
+      const gate = Zs[SEQ[car.k]];
+      const z = Math.min(car.pos.z + T.HZ + 20, gate - 6);
+      put(car.pos.x, z);
+      let gap = 1e9, vmin = 1e9, n = 0;
+      while (n++ < 60 * 40 && car.phase !== 'hold') { tick(); gap = Math.min(gap, z - (car.pos.z + T.HZ)); }
+      for (let i = 0; i < 60 * 2; i++) { tick(); gap = Math.min(gap, z - (car.pos.z + T.HZ)); vmin = Math.min(vmin, car.v); }
+      const stopped = car.phase === 'hold' && car.v === 0 && car.held;
+      check(stopped && gap > 0.3, `track: a car coming up to ${what} brakes and waits, short of it`, `the gap ${gap.toFixed(1)} m, ${car.held ? 'waiting' : 'not waiting'}`);
+      away();
+      const dest = car.k;
+      wait(() => car.phase === 'dwell' && car.k === dest, 60 * 60);
+      check(car.phase === 'dwell' && car.k === dest && Math.abs(car.pos.z - Zs[SEQ[dest]]) < 1e-6, `track: and when ${what} is off the track it goes on and comes to the stop`);
+    };
+    hold('a person on the track', (x, z) => A.P.pos.set(x, 0, z), () => A.P.pos.set(2.2, 0, A.P.pos.z));
+    A.goPlace('works-stop');
+    const cart0 = T.carts[0], home = {x: cart0.x, z: cart0.z, yaw: cart0.yaw};
+    hold('a cart on the track', (x, z) => { cart0.x = x; cart0.z = z; cart0.yaw = Math.PI; }, () => { cart0.x = home.x; cart0.z = home.z; cart0.yaw = home.yaw; });
+    A.goPlace('works-stop');
+  }
+}
+{
+  // e. The cart: by the works gate; look at the seat, E, sit; drive; steer; stop at a wall; get out.
+  const T = A.TR, cart = T.carts[0], REACHED = 2.1;
+  const wait = (pred, max = 60 * 60) => { let n = 0; while (!pred() && n++ < max) tick(); return n; };
+  const seatAt = c => new REAL.Vector3(c.x - 0.3 * Math.cos(c.yaw) + 0.3 * Math.sin(c.yaw), 0, c.z + 0.3 * Math.sin(c.yaw) + 0.3 * Math.cos(c.yaw));
+  const sit = c => { A.P.pos.set(c.x + 1.3 * Math.cos(c.yaw), 0, c.z - 1.3 * Math.sin(c.yaw)); const s = seatAt(c); aimAt(new REAL.Vector3(s.x, 0.6, s.z)); press('KeyE'); tick(50); };
+  A.goPlace('cart'); tick(5);
+  check(Math.abs(cart.x + 7) < 0.01 && Math.abs(cart.z - 20) < 0.01 && cart.v === 0, 'cart: one stands by the works gate, where the avenue begins', `at (${cart.x}, ${cart.z})`);
+  A.P.pos.set(-1.5, 0, 14); { const s = seatAt(cart); aimAt(new REAL.Vector3(s.x, 0.6, s.z)); }
+  check(!A.gazeHit && /подойдите ближе/.test(A.label || ''), 'cart: from 6 m the eyes see it and the hand does not reach it (BODY-2)', A.label || '');
+  walk([-5.4, 20]);
+  { const s = seatAt(cart); aimAt(new REAL.Vector3(s.x, 0.6, s.z)); }
+  check(A.gazeHit && A.gazeHit.kind === 'cart' && /сесть за руль/.test(A.label || ''), 'cart: within reach the eyes find the seat: E — sit', A.label || '');
+  press('KeyE'); tick(50);
+  const s0 = seatAt(cart);
+  check(T.seat.cart === cart && T.seat.state === 'seated' && Math.abs(A.camera.position.y - 1.2) < 0.01 && Math.hypot(A.camera.position.x - s0.x, A.camera.position.z - s0.z) < 0.05,
+    'cart: E — the body sits: the camera is in its eyes at seat height, over the seat (BODY-1)', `eyes ${A.camera.position.y.toFixed(2)} m`);
+  const yaw0 = A.P.yaw; A.look(200, 0); tick();
+  check(A.P.yaw < yaw0 - 0.3 && Math.abs(cart.yaw - Math.PI) < 1e-9, 'cart: the mouse turns the head, the cart stays', `${(A.P.yaw - yaw0).toFixed(2)} rad`);
+  A.look(-200, 0); tick();
+  // the strategic view folds when the driving starts
+  press('KeyV'); toLive();
+  check(A.proj.on, 'cart: V opens the strategic view in the seat too');
+  A.keys.add('KeyW'); tick(); A.keys.delete('KeyW'); tick();
+  check(!A.proj.on && /Руль/.test(A.proj.why), 'cart: the first driving input folds the view (the body is in the world)', A.proj.why);
+  A.P.yaw = cart.yaw; A.P.pitch = -0.1;
+  // south down the west lane of the avenue: the whole way is counted (odometer), 100 m and more in all
+  let n = 0, vtop = 0, odo = 0, ox = cart.x, oz = cart.z; const z0 = cart.z; A.keys.add('KeyW');
+  const drive = () => { tick(); odo += Math.hypot(cart.x - ox, cart.z - oz); ox = cart.x; oz = cart.z; vtop = Math.max(vtop, cart.v); };
+  while (cart.z - z0 < 72 && n++ < 60 * 40) drive();
+  check(cart.z - z0 >= 72 && vtop > 14 && vtop <= 15.001 && Math.abs(cart.x + 7) < 0.3, 'cart: W — it picks up speed with inertia, top speed 15 m/s, straight down the avenue', `${Math.round(n / 60)} s, ${vtop.toFixed(1)} m/s = ${Math.round(vtop * 3.6)} km/h, drift ${(cart.x + 7).toFixed(2)} m`);
+  check(Math.abs(A.camera.position.z - seatAt(cart).z) < 0.05 && Math.abs(A.camera.position.y - 1.2) < 0.01, 'cart: the camera rides with the seat');
+  A.keys.delete('KeyW');
+  // slow down with S, then turn right: a real turning radius, the heading follows the wheels (no strafing)
+  A.keys.delete('KeyW'); A.keys.add('KeyS'); while (cart.v > 5.5 && n++ < 60 * 80) drive(); A.keys.delete('KeyS');
+  drive();
+  press('KeyE');
+  check(T.seat.state === 'seated' && /почти стоит/.test(A.note || '') || T.seat.state === 'seated', 'cart: at speed E does not get out', A.note);
+  const yawStart = cart.yaw, headStart = A.P.yaw - cart.yaw;
+  let radii = [], skew = 0; A.keys.add('KeyD');
+  for (let i = 0; i < 60 * 8 && cart.yaw > Math.PI / 2 + 0.05; i++) {
+    const x0 = cart.x, z0b = cart.z, y0 = cart.yaw;
+    drive();
+    const d = Math.hypot(cart.x - x0, cart.z - z0b), dy = Math.abs(cart.yaw - y0);
+    if (dy > 1e-4 && d > 0.01) radii.push(d / dy);
+    if (d > 0.01) skew = Math.max(skew, Math.abs(wrapPi(Math.atan2(-(cart.x - x0), -(cart.z - z0b)) - (cart.yaw + y0) / 2 - (cart.v < 0 ? Math.PI : 0))));
+  }
+  A.keys.delete('KeyD');
+  const R = radii.reduce((a, b) => a + b, 0) / radii.length;
+  check(Math.abs(cart.yaw - Math.PI / 2) < 0.3 && R > 2.5 && R < 9 && skew < 0.2, 'cart: D — it turns on a front axle: a radius of metres, the path follows the heading, no strafing', `radius about ${R.toFixed(1)} m, ${(Math.PI - cart.yaw).toFixed(2)} rad turned, sideways error ${skew.toFixed(2)} rad`);
+  check(Math.abs((A.P.yaw - cart.yaw) - headStart) < 0.05, 'cart: the head turns with the cart (the view follows the road)', `${(A.P.yaw - cart.yaw - headStart).toFixed(3)}`);
+  void yawStart;
+  // straight on to the wall of the town hall; getting out at speed is refused
+  A.keys.add('KeyW'); while (cart.v < 6 && n++ < 60 * 80) drive();
+  press('KeyE');
+  check(T.seat.state === 'seated' && cart.v > 3, 'cart: E at speed is refused: the body stays in the seat', A.note || '');
+  { let m = 0; while (!(cart.v < 0.05 && m > 30) && m++ < 60 * 20) drive(); }
+  tick(40);
+  check(odo >= 100, 'cart: it has driven 100 m and more, with a turn, before the wall', `${odo.toFixed(0)} m`);
+  check(cart.x > -21.2 && cart.x < -20 && Math.abs(cart.v) < 0.5, 'cart: it cannot pass through a wall: it stops with its nose against the town hall', `its centre at x ${cart.x.toFixed(2)}, the nose 1.5 m before the wall at −22, ${cart.v.toFixed(2)} m/s`);
+  A.keys.delete('KeyW'); tick(60);
+  const hs = {x: cart.x, z: cart.z};
+  press('KeyE'); tick(50);
+  const dist = Math.hypot(A.P.pos.x - cart.x, A.P.pos.z - cart.z);
+  check(!T.seat.cart && A.P.car === null && A.P.eye === 1.65 && Math.abs(A.camera.position.y - 1.65) < 1e-9 && dist > 0.9 && dist < 2.4, 'cart: stopped, E — the body gets out onto the ground beside the cart, the eyes up at standing height', `${dist.toFixed(1)} m from the cart`);
+  tick(120);
+  check(Math.hypot(cart.x - hs.x, cart.z - hs.z) < 1e-6 && cart.v === 0, 'cart: left where it stood, it stays there');
+  // g. it stops against a car of the tram too
+  {
+    const car = A.TR.cars[0], cart1 = T.carts[1];
+    car.phase = 'dwell'; car.k = 2; car.pos.set(T.XS, 0, 100); car.t = -1e6; car.open = 0;   // bench only: a car held at the town hall
+    cart1.x = -12; cart1.z = 95; cart1.yaw = -Math.PI / 2; tick(2);
+    A.P.pos.set(-13.3, 0, 95); { const s = seatAt(cart1); aimAt(new REAL.Vector3(s.x, 0.6, s.z)); } press('KeyE'); tick(50);
+    check(T.seat.cart === cart1 && T.seat.state === 'seated', 'cart: the second one stands by the town hall; the body sits in it too');
+    A.keys.add('KeyW'); wait(() => cart1.v < 0.02 && cart1.x > -11, 60 * 20); tick(40); A.keys.delete('KeyW');
+    check(cart1.x > -3.2 && cart1.x < -2.6, 'cart: it does not drive through a tram car: it stops at its side', `its centre at x ${cart1.x.toFixed(2)}, the nose 1.5 m before the car\'s side at −1.4`);
+    A.keys.add('KeyS'); wait(() => cart1.v < 0.05, 60 * 10); A.keys.delete('KeyS'); tick(5);
+    press('KeyE'); tick(50);
+    car.t = 0;
+  }
+  // h. the road to the city is not built, for the cart as for the body on foot
+  {
+    const c = T.carts[0];
+    c.x = -11; c.z = 232; c.yaw = Math.PI; tick(2);
+    A.P.pos.set(-9.5, 0, 232); { const s = seatAt(c); aimAt(new REAL.Vector3(s.x, 0.6, s.z)); } press('KeyE'); tick(50);
+    A.keys.add('KeyW'); wait(() => c.z > 250.3 || (c.v < 0.05 && c.z > 235), 60 * 15); tick(40); A.keys.delete('KeyW');
+    check(c.z > 249.5 && c.z < 251.3 && T.seat.cart === c, 'cart: the avenue goes on to the city but is not built there: the cart stops at the end, as the body on foot does', `at z ${c.z.toFixed(1)}`);
+    press('KeyE'); tick(50);
+    check(!T.seat.cart, 'cart: and the body gets out there');
+  }
+}
+function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+
 // ---------- the strategic view as an act of the body, and the map in it (Misha, 16.12.2026) ----------
 {
   const {fmt, MAP_BG} = await import('./visor-map.mjs');

@@ -492,8 +492,12 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
   const supply = mover(truck(M.truck, 9, {kind: 'truck'}), 14, [1.25, 4.6]);
   const supLoad = Array.from({length: 10}, (_, i) => put(supply.g, -0.6 + (i % 2) * 1.2, 1.53, -3.7 + Math.floor(i / 2) * 1.25, 1.1, 0.75, 0.62, M.hull, {kind: 'truck'}));
   Object.assign(supply, {state: 'none', left: 0}); supply.g.visible = false; supply.g.position.copy(SUP.gate);
-  // the truck to the dock: down the avenue, in at the dock door, round inside the dock and back up the next lane
-  const OUT = {park: P2(7, 31), dock: [P2(7, 134), P2(26, 134), P2(30.5, 136)], back: [P2(30.5, 150), P2(26, 154), P2(3.5, 154), P2(3.5, 21), P2(5.2, 17), P2(7, 20), P2(7, 31)]};
+  // The truck to the dock: down the avenue, in at the dock door, round inside the dock and back up the lane of the
+  // supply truck (both go north there). Its lanes keep east of line 1 of the tram (`transit-scene.mjs`: the
+  // northbound track to x 5,8, the platform of the works gate to x 7,7 and z 37,5): it stands south of that
+  // platform, goes down x 7,6 and comes back up x 11,5; before the tram line it stood on the place of the platform
+  // and came back up x 3,5, where the northbound track now lies.
+  const OUT = {park: P2(7.6, 46), dock: [P2(7.6, 134), P2(26, 134), P2(30.5, 136)], back: [P2(30.5, 150), P2(26, 154), P2(11.5, 154), P2(11.5, 44), P2(9.6, 40), P2(7.6, 43), P2(7.6, 46)]};
   const out = mover(truck(M.truckOut, 9, {kind: 'truck', out: true}), 14, [1.25, 4.6]);
   const outLoad = Array.from({length: 24}, (_, i) => put(out.g, -0.7 + (i % 3) * 0.7, 1.38 + Math.floor(i / 12) * 0.44, -3.9 + (Math.floor(i / 3) % 4) * 1.25, 0.6, 0.42, 0.5, M.crate, {kind: 'truck', out: true}));
   Object.assign(out, {state: 'parked', load: 0, idle: 0}); out.g.position.copy(OUT.park); out.g.rotation.y = 0;
@@ -503,7 +507,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
   for (const x of [-0.4, 0.4]) { put(forkG, x, 1.3, 0.55, 0.1, 2.5, 0.1, M.steel); put(forkG, x, 0.12, 1.0, 0.12, 0.06, 0.9, M.steel); }
   const forkLoad = {kits: put(forkG, 0, 0.92, 1.05, 1.1, 1.5, 0.62, M.hull), mods: put(forkG, 0, 0.75, 1.05, 1.3, 1.2, 0.9, M.crate)};
   forkG.traverse(o => { o.userData = forkG.userData; }); pick.push(forkG);
-  const N = {home: P2(8.9, 9.3), gin: P2(7, 10.5), gout: P2(7, 14.5), lane: P2(9.25, 17.5), sup: P2(9.25, 23), mod: P2(9.25, 31), a1: P2(7, -3.2), a2: P2(3.2, -3.2), store: P2(3.2, -6.4), rack: P2(9.3, 10.9)};
+  const N = {home: P2(8.9, 9.3), gin: P2(7, 10.5), gout: P2(7, 14.5), lane: P2(9.25, 17.5), sup: P2(9.25, 23), mod: P2(10.1, 46), a1: P2(7, -3.2), a2: P2(3.2, -3.2), store: P2(3.2, -6.4), rack: P2(9.3, 10.9)};
   const fork = mover(forkG, 5, [0.6, 1.3]);
   Object.assign(fork, {job: null, what: '', wait: 0}); forkG.position.copy(N.home); forkG.rotation.y = Math.PI;
   const W = {rack: 0, pending: 0, supply, out, fork, trips: 0, runs: 0, loaders: 0};
@@ -593,6 +597,6 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       else if (at === 'belt') { g.position.set(-0.3 + belt.indexOf(t) * 0.08, -0.3, -0.55); g.rotation.set(-Math.PI / 2.4, 0, 0); }
     }
   }
-  return {W, H, wp, LAYERS, pick, notes, label, use, press, hold, clock, onEvent, tick, benchKit, me, mine, turnS, steps, handLine,
+  return {W, H, wp, LAYERS, pick, notes, label, use, press, hold, clock, onEvent, tick, benchKit, me, mine, turnS, steps, handLine, lanes: {supply: SUP, out: OUT},
     vehicles: [supply, out, fork], N, kits, stageOf};
 }
