@@ -207,10 +207,10 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
     hands.use(-16.87, 1.12, -8.4, 'hire', () => G.t3.api.V().mech_hired, 'call the mechanic');
     if (S.wallet !== paidBefore - 450) fail(`The mechanic was not paid 450: ${paidBefore} → ${S.wallet}`);
     hands.walk([-18.6, -6.2], [-20.6, -6.4], [-20.6, -10.6]);
-    until(() => G.day.v.hall.ship_ready && !G.t3.api.V().mech_hired, 600, () => 'the mechanic swaps the module, at step ' + G.t3.api.mech.i + ': ' + JSON.stringify(G.t3.api.mech.plan[G.t3.api.mech.i]?.[0]) + ' ' + (G.t3.api.mech.why || ''));
+    until(() => G.day.v.hall.cleared && !G.t3.api.V().mech_hired, 600, () => 'the mechanic swaps the module, at step ' + G.t3.api.mech.i + ': ' + JSON.stringify(G.t3.api.mech.plan[G.t3.api.mech.i]?.[0]) + ' ' + (G.t3.api.mech.why || ''));
     hands.walk([-20.6, -10.6], [-12, -17], [0, -15.2], [0, -7.4], [0, -4.9], [0, -3.4], [0, -2.2]);
-  } else fieldSwap(hands);
-  if (!G.day.v.hall.ship_ready) fail('Hangar T-3 did not clear «Стриж»');
+  } else fieldSwap(hands, {check: false});   // all is well after the swap: no check is needed (vision 10.1)
+  if (!G.day.v.hall.cleared) fail('Hangar T-3 did not clear «Стриж»');
   here('ready');
   // ---------- the first flight: to the cockpit, into the seat, out through the gate of the hall ----------
   hands.walk([0, -2.2], [0, 2.0], [0, 3.6], [0.6, 4.1]);
@@ -262,7 +262,7 @@ export function walkDay(G, {measure = () => ({}), view = globalThis, mechanic = 
   if (totals().join() !== start.join()) fail(`Money or mass changed: ${start} at the start, ${totals()} at the end`);
   // the debug teleport (ADR 0038) is for development only: a real play of the day has none
   if (G.day.v.warps) fail(`WORLD-2: the day used ${G.day.v.warps} debug teleports (Act::Warp)`);
-  if (!G.day.v.hall.ship_ready || G.day.v.seated) fail('The core does not see «Стриж» cleared and the pilot on foot');
+  if (!G.day.v.hall.cleared || G.day.v.seated) fail('The core does not see «Стриж» cleared and the pilot on foot');
   const c = G.craft.g.position;
   if (Math.hypot(c.x - T[0], c.y - T[1], c.z - T[2]) > 0.01 || G.t3.api.shipGroup.parent !== G.t3.api.group) fail('«Стриж» is not back in Hangar T-3');
   if (!G.inHall) fail('The body did not stand up in Hangar T-3');

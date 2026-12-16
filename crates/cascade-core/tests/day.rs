@@ -317,7 +317,7 @@ fn hall(b: &mut Body, eye: [f64; 3], op: cascade_core::service::Act) {
 /// hatch off, the bus off at the breaker (the cover, then the lever), the connector out and the fixator
 /// open, the dead module out along the rollers onto the latched cart and to the bench, a new module
 /// ordered at the bench terminal (paid by the day) and fetched from the freight lift, rolled into the
-/// bed square behind it, the fixator, the connector, the hatch back, the bus on, the check. Eyes in the
+/// bed square behind it, the fixator, the connector, the hatch back, the bus on: all is well. Eyes in the
 /// hall's frame.
 fn ready_strizh(b: &mut Body) {
     use cascade_core::service::{
@@ -460,8 +460,12 @@ fn ready_strizh(b: &mut Body) {
     turn(b, SHIP_HATCH, false);
     hall(b, BREAKER, H::Breaker { on: true });
     hall(b, BREAKER, H::Guard { open: false });
-    hall(b, BREAKER, H::ShipCheck);
-    assert!(b.day.hall.ship_ready, "{:?}", b.day.hall.log);
+    // a new module fitted right: all is well, no check is needed to fly (vision 10.1)
+    assert!(
+        b.day.hall.cleared() && !b.day.hall.ship_ready,
+        "{:?}",
+        b.day.hall.ship_problems()
+    );
 }
 
 #[test]

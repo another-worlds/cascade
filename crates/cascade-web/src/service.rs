@@ -83,6 +83,7 @@ pub(crate) fn view_of(h: &Hall) -> JsResult<String> {
         Ok(serde_json::to_string(&serde_json::json!({
             "parts": parts, "tools": h.tools, "hand": h.hand, "cart": h.cart,
             "dock": h.dock(), "bus_on": h.bus_on, "ship_ready": h.ship_ready,
+            "cleared": h.cleared(), "all_well": h.all_well(),
             "time_ms": h.time_ms, "log": h.log, "ship_problems": h.ship_problems(),
             "total_g": h.total_g(), "commands": h.journal().len(),
             // the swap by hand (ADR 0043): the latch, the rollers, the fixator, the connector, the
