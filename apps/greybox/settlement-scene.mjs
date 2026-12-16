@@ -170,11 +170,13 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   // ---------- the plan ----------
   const B = {
     works: {x1: -96, x2: 66, z1: -44, z2: 12.3, h: 30},
-    pool: {x1: -72, x2: -22, z1: 46, z2: 72, h: 18},
-    hall: {x1: -58, x2: -22, z1: 86, z2: 122, h: 150},
+    // (17.12.2026, Миша: «давай» to a town hall of four to six storeys and a labour exchange and a clinic of the size of a
+    // settlement of 300; until then 150 m, 50 × 26 × 18 m and 32 × 20 × 12 m. Their doors stay where they were.)
+    pool: {x1: -48, x2: -22, z1: 48, z2: 70, h: 8},
+    hall: {x1: -58, x2: -22, z1: 86, z2: 122, h: 14.4},
     homeW1: {x1: -42, x2: -30, z1: 137, z2: 179, h: 13.4},   // (the three housing blocks were slabs of 96-120 m until 17.12.2026: see «housing»)
     homeW2: {x1: -42, x2: -30, z1: 191, z2: 233, h: 13.4},
-    clinic: {x1: 22, x2: 54, z1: 46, z2: 66, h: 12},
+    clinic: {x1: 22, x2: 42, z1: 45, z2: 67, h: 8},
     dock: {x1: 22, x2: 172, z1: 80, z2: 190, h: 48},
     homeE: {x1: 26, x2: 38, z1: 206, z2: 242, h: 13.4},
   };
@@ -268,18 +270,23 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   function node(k, b, name, face, color, tint) {
     ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.home);
     deco(b.x1 - 0.3, b.h, b.z1 - 0.3, b.x2 + 0.3, b.h + 0.8, b.z2 + 0.3, tint);
-    for (const f of ['n', 's', 'e', 'w']) litFace(b, f, 8.2, 4.5, k === 'clinic' && f === 'w' ? [47.2, 51.8] : null, 2.4);   // (not over the clinic's cross)
     const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, zc = (b.z1 + b.z2) / 2, sx = face === 'e' ? 1 : -1;
+    const off = Math.min(7.5, (b.z2 - b.z1) / 2 - 4.1) * sx;   // the board beside the door, inside the face
+    // two storeys, a ribbon of glass each; on the face of the door the lower one goes round the door and the board,
+    // the upper one round the name (and the clinic's cross)
+    for (const f of ['n', 's', face === 'e' ? 'w' : 'e']) litFace(b, f, 1.0, 3.8, null, 2.2);
+    litFace({...b, h: 4.1}, face, 1.0, 3.8, [Math.min(zc - 2.6, zc + off - 4.1), Math.max(zc + 2.6, zc + off + 4.1)], 2.2);
+    litFace(b, face, 4.8, 3.8, k === 'clinic' ? [zc - 7, b.z2] : [zc - 7, zc + 7], 2.2);
     deco(x - 0.1, 0, zc - 2, x + 0.1, 3.2, zc + 2, OUT.wallDark);                    // the door
     deco(x - 0.1 + sx * 0.3, 3.3, zc - 2.4, x + 0.1 + sx * 0.3, 3.5, zc + 2.4, NIGHT.lamp);
     sign(name, 13, 2, x, 6.2, zc, face, color);
-    boards[k] = plate(7.5, 2, 200, x, 2.3, zc + 7.5 * (face === 'e' ? 1 : -1), face);
+    boards[k] = plate(7.5, 2, 200, x, 2.3, zc + off, face);
     return {x: x + sx * 1.2, z: zc};
   }
   const DOOR = {};
   DOOR.pool = node('pool', B.pool, 'БИРЖА ТРУДА', 'e', undefined, OUT.amber);
   DOOR.clinic = node('clinic', B.clinic, 'МЕДПУНКТ', 'w', INK.ok, OUT.teal);
-  deco(B.clinic.x1 - 0.2, 8.2, 49, B.clinic.x1 - 0.05, 11.2, 50, NIGHT.cool); deco(B.clinic.x1 - 0.2, 9.2, 48, B.clinic.x1 - 0.05, 10.2, 51, NIGHT.cool);
+  deco(B.clinic.x1 - 0.2, 4.2, 64, B.clinic.x1 - 0.05, 7.2, 65, NIGHT.cool); deco(B.clinic.x1 - 0.2, 5.2, 63, B.clinic.x1 - 0.05, 6.2, 66, NIGHT.cool);   // the cross
 
   // ---------- housing: low blocks the shifts walk home to ----------
   // Миша, 17.12.2026: «сделай поменьше жилые блоки. То есть у нас где-то ориентировочно 50-100 человек будет в городе…
@@ -439,23 +446,27 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   HAB.flush([OUT.home]);
   many(solar, OUT.solar);
 
-  // ---------- the town hall: a tower, the mayor's office on top, a glass lift on the avenue side ----------
+  // ---------- the town hall: four storeys, the mayor's office a glass pavilion on the roof, a glass lift on the avenue side ----------
+  // (a tower of 150 m until 17.12.2026: see the plan above)
   const HT = B.hall.h, OFF = {x: -40, y: HT, z: 104, top: HT + 6};
   const L = {x1: -22, x2: -18.4, z1: 102, z2: 105.6, top: HT, y: 0, v: 0, target: 0};
   {
     const h = B.hall;
     ob(h.x1, 0, h.z1, h.x2, HT - 0.02, h.z2, OUT.tower);
     for (const [x, z] of [[h.x1, h.z1], [h.x1, h.z2], [h.x2, h.z1], [h.x2, h.z2]]) deco(x - 0.6, 0, z - 0.6, x + 0.6, HT - 0.02, z + 0.6, OUT.wallDark);   // the fins at the corners (17.12.2026)
-    for (const f of ['n', 's', 'w']) litFace({...h, h: HT - 4}, f, 8, 3.6, null, 2.9);   // glass from floor line to floor line
-    litFace({x1: h.x1, x2: h.x2, z1: h.z1, z2: L.z1 - 1, h: HT - 4}, 'e', 14, 3.6, null, 2.9); litFace({x1: h.x1, x2: h.x2, z1: L.z2 + 1, z2: h.z2, h: HT - 4}, 'e', 14, 3.6, null, 2.9);
-    sign('МЭРИЯ', 12, 2.6, h.x2 + 0.08, 9, 94, 'e');
+    // a ribbon of glass a storey; on the avenue side none behind the name and the lift
+    for (const f of ['n', 's', 'w']) litFace({...h, h: HT + 3}, f, 1.0, 3.6, null, 2.6);
+    const eN = {x1: h.x1, x2: h.x2, z1: h.z1, z2: L.z1 - 1};
+    litFace({...eN, h: 8}, 'e', 1.0, 3.6, null, 2.6); litFace({...eN, h: HT + 3}, 'e', 11.8, 3.6, null, 2.6);
+    litFace({x1: h.x1, x2: h.x2, z1: L.z2 + 1, z2: h.z2, h: HT + 3}, 'e', 1.0, 3.6, null, 2.6);
+    sign('МЭРИЯ', 12, 2.6, h.x2 + 0.08, 9.5, 94, 'e');
     // the office: a floor, glass on four sides, a roof, a crown with a beacon
     deco(h.x1, HT - 0.02, h.z1, h.x2, HT + 0.004, h.z2, IN.office);
     floors.push({x1: h.x1, x2: h.x2, z1: h.z1, z2: h.z2, h: () => HT});
     deco(h.x1 - 0.6, OFF.top, h.z1 - 0.6, h.x2 + 0.6, OFF.top + 1, h.z2 + 0.6, OUT.accent);
-    deco(h.x1 + 6, OFF.top + 1, h.z1 + 6, h.x2 - 6, OFF.top + 20, h.z2 - 6, OUT.tower);
-    deco(OFF.x - 0.5, OFF.top + 20, OFF.z - 0.5, OFF.x + 0.5, OFF.top + 50, OFF.z + 0.5, OUT.steel);
-    deco(OFF.x - 1, OFF.top + 50, OFF.z - 1, OFF.x + 1, OFF.top + 52, OFF.z + 1, NIGHT.red);
+    deco(h.x1 + 10, OFF.top + 1, h.z1 + 10, h.x2 - 10, OFF.top + 3.5, h.z2 - 10, OUT.tower);              // the plant room
+    deco(OFF.x - 0.25, OFF.top + 3.5, OFF.z - 0.25, OFF.x + 0.25, OFF.top + 14, OFF.z + 0.25, OUT.steel);   // the mast
+    deco(OFF.x - 0.6, OFF.top + 14, OFF.z - 0.6, OFF.x + 0.6, OFF.top + 15.2, OFF.z + 0.6, NIGHT.red);
     const mull = [];
     for (const [x1, z1, x2, z2] of [[h.x1, h.z1, h.x2, h.z1], [h.x1, h.z2, h.x2, h.z2], [h.x1, h.z1, h.x1, h.z2], [h.x2, h.z1, h.x2, h.z2]]) {
       const g = new THREE.Mesh(new THREE.PlaneGeometry(36, 6), glass);
@@ -514,12 +525,12 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     const want = id === 'cab' ? (L.y > HT / 2 ? 0 : HT) : id === 'call0' ? 0 : HT;
     if (want === L.target && Math.abs(L.y - want) < 0.01) return id === 'cab' ? '' : 'Кабина уже здесь.';
     L.target = want;
-    return want ? 'Лифт идёт наверх: 150 м, около 20 секунд.' : 'Лифт идёт вниз.';
+    return want ? `Лифт идёт наверх: ${Math.round(HT)} м, около ${Math.round(HT / LIFT_V + 1)} секунд.` : 'Лифт идёт вниз.';
   }
   function liftLabel(id, near) {
     if (!near) return 'Лифт мэрии — подойдите ближе';
     if (Math.abs(L.v) > 0.01) return `Лифт едет · ${Math.round(L.y)} м`;
-    if (id === 'cab') return L.y > HT / 2 ? 'Лифт: E — вниз, на улицу' : 'Лифт: E — наверх, в кабинет мэра, 150 м';
+    if (id === 'cab') return L.y > HT / 2 ? 'Лифт: E — вниз, на улицу' : `Лифт: E — наверх, в кабинет мэра, ${Math.round(HT)} м`;
     return (id === 'call0') === (L.y < HT / 2) ? 'Лифт: кабина здесь, заходите' : 'Лифт: E — вызвать кабину';
   }
   function setLift(y) { L.y = L.target = y; L.v = 0; placeLift(); }
@@ -532,11 +543,12 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     if (atTop) off(gate1); else { gate1.y1 = HT; gate1.y2 = HT + 2.6; }
     paintLift();
   }
+  const LIFT_V = 1.2;   // metres a second: a lift of a low house (9 in the tower of 150 m until 17.12.2026)
   function moveLift(dt, P) {
     const d = L.target - L.y;
     if (Math.abs(d) < 1e-4 && !L.v) return;
     const riding = P.pos.x > L.x1 && P.pos.x < L.x2 && P.pos.z > L.z1 && P.pos.z < L.z2 && Math.abs(P.pos.y - L.y) < 0.7;
-    const vmax = Math.min(9, Math.sqrt(2 * 2.5 * Math.abs(d)) + 0.15);
+    const vmax = Math.min(LIFT_V, Math.sqrt(2 * 2.5 * Math.abs(d)) + 0.15);
     L.v = Math.sign(d) * Math.min(vmax, Math.abs(L.v) + 2.5 * dt);
     const step = L.v * dt;
     if (Math.abs(step) >= Math.abs(d)) { L.y = L.target; L.v = 0; } else L.y += step;
@@ -827,7 +839,8 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
       if (where === 'near') yard.push({x, z, conifer});
     }
     // the yards: lawns, and trees at least 6 m apart
-    const YARDS = [{x1: -98, x2: -19, z1: 126, z2: 247}, {x1: 19, x2: 97, z1: 208, z2: 247}, {x1: -98, x2: -62, z1: 44, z2: 124}];
+    const YARDS = [{x1: -98, x2: -19, z1: 126, z2: 247}, {x1: 19, x2: 97, z1: 208, z2: 247}, {x1: -98, x2: -62, z1: 44, z2: 124},
+      {x1: -62, x2: -51, z1: 44, z2: 76}];   // (the last where the labour exchange stood until 17.12.2026)
     many(YARDS.map(y => [y.x1, -0.06, y.z1, y.x2, -0.03, y.z2]), OUT.lawn);
     for (const y of YARDS) {
       const want = Math.round((y.x2 - y.x1) * (y.z2 - y.z1) / 95);
