@@ -260,7 +260,9 @@ const capFile = nodePath.join(nodeOs.tmpdir(), `cascade-capital-${process.pid}.j
 execFileSync(process.execPath, ['capital-gen.mjs', capFile, ...(process.env.CASCADE_PKG ? [nodePath.resolve(process.env.CASCADE_PKG)] : [])], {cwd: new URL('.', import.meta.url), stdio: 'pipe'});
 const capital = JSON.parse(nodeFs.readFileSync(capFile, 'utf8'));
 nodeFs.unlinkSync(capFile);
-const open = (search, cap = capital) => runPage({THREE, canvas: {}, ui: {cross(on) { crossOn = on; }, immerse(on) { immersed = on; }}, size: () => [1280, 720], search, makeCanvas, capital: cap});
+// The bench tool «a decision stops the time» is off in the checks (?decide=none) unless a check asks for it:
+// they play the world, not the tool. The page's own default is 'stop'; its section is below.
+const open = (search, cap = capital) => runPage({THREE, canvas: {}, ui: {cross(on) { crossOn = on; }, immerse(on) { immersed = on; }}, size: () => [1280, 720], search: /decide=/.test(search) ? search : search + '&decide=none', makeCanvas, capital: cap});
 let page = open('?speed=1');
 let A = page.api;
 let now = 0;
@@ -1285,6 +1287,65 @@ page = open('?speed=1&post=mayor'); A = page.api; tick(3);
   check(A.gazeHit && A.gazeHit.kind === 'report', 'mayor: in the shop office the hand offers to ask the manager how things are', A.label || '');
   press('KeyE');
   check(/первый день|вчера/.test(A.note), 'mayor: he answers in his own way', A.note);
+}
+// ---------- the bench tool: a decision stops the time (Misha, 16.12.2026) ----------
+{
+  // the page's own default: no ?decide in the address
+  page = open('?speed=1&decide=stop'); A = page.api; now = 0; tick(3);
+  const s = A.shop.s, D = A.district.d, lens = () => A.visor.lens.canvas.getContext('2d').texts.join(' ');
+  check(runPage && A.decide === 'stop', 'decide: the setting is «a new decision stops the time» when the address says so');
+  { const p2 = runPage({THREE, canvas: {}, ui: {cross() {}, immerse() {}}, size: () => [1280, 720], search: '?speed=1', makeCanvas, capital}); check(p2.api.decide === 'stop', 'decide: and it is the default of the page'); }
+  const t0 = s.t; tick(20);
+  check(A.waiting === null && s.t > t0 && A.shop.openCards().length >= 1, 'decide: the card the bench starts with holds nothing: the time goes', `${A.shop.openCards().length} open`);
+  // a new card: the store runs dry, the storekeeper asks
+  s.order = 0; s.stock = 0; A.speed = 60;
+  for (let i = 0; i < 1200 && !A.waiting; i++) tick();
+  const card = A.waiting && s.cards.find(c => c.id === A.waiting.id);
+  check(!!card && card.state === 'open' && A.waiting.who === 'shop', 'decide: a new card for the shop manager holds the bench clock', card ? card.title : 'no card came');
+  const t1 = s.t; tick(40);
+  check(s.t === t1 && A.speed === 60, 'decide: while it is held the time stands, and the speed is kept for after', `${s.t.toFixed(2)} h`);
+  check(/Время стенда стоит/.test(A.note), 'decide: the visor says why the time stands and how to let it go', A.note);
+  { const x0 = A.P.pos.x, z0 = A.P.pos.z; let moved = 0;
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { A.P.yaw = yaw; A.keys.add('KeyW'); tick(12); A.keys.delete('KeyW'); tick(); moved = Math.hypot(A.P.pos.x - x0, A.P.pos.z - z0); if (moved > 0.3) break; }
+    check(moved > 0.3 && s.t === t1, 'decide: the body still walks while the clock is held', `${moved.toFixed(2)} m`); }
+  // T lets the time go without an answer; the card stays in the stack
+  press('KeyT'); tick(4);
+  check(A.waiting === null && s.t > t1 && card.state === 'open' && A.speed === 60, 'decide: T lets the time go, the card waits in the stack', `${s.t.toFixed(2)} h`);
+  // the next new card holds again; answering it lets the time go
+  const dry = () => { for (const x of s.cards) if (x.kind === 'stock' && x.state === 'open') A.shop.decide(x.id, x.options[0].key); s.shown.stock = -99; s.order = 0; s.stock = 8; };
+  dry();
+  for (let i = 0; i < 1200 && !A.waiting; i++) tick();
+  const card2 = A.waiting && s.cards.find(c => c.id === A.waiting.id);
+  check(!!card2 && card2.id !== card.id, 'decide: the next new card holds the clock again', card2 ? card2.title : 'no card came');
+  if (card2) {
+    const t2 = s.t; A.shop.decide(card2.id, card2.options[0].key); tick(6);
+    check(A.waiting === null && s.t > t2 && /снова идёт/.test(A.note), 'decide: the answer lets the time go', A.note);
+  }
+  // P switches the setting: 'slow' drops the speed to ×1 and holds nothing
+  A.key('KeyP', true); const said = A.note; A.key('KeyP', false); tick();   // the note is read at once: at ×60 the next event of the shop writes over it
+  check(A.decide === 'slow' && /сбрасывает/.test(said), 'decide: P switches the setting, the visor names it', said);
+  A.speed = 60; dry();
+  const n0 = s.cards.length; for (let i = 0; i < 1200 && s.cards.length === n0; i++) tick();
+  tick(2);
+  check(s.cards.length > n0 && A.waiting === null && A.speed === 1, 'decide: with «slow» a new card drops the speed to ×1 and the time goes on', `×${A.speed}`);
+  press('KeyP'); tick();
+  A.speed = 60; dry();
+  const n1 = s.cards.length; for (let i = 0; i < 1200 && s.cards.length === n1; i++) tick();
+  tick(2);
+  check(A.decide === 'none' && s.cards.length > n1 && A.waiting === null && A.speed === 60, 'decide: with «none» a new card changes nothing');
+  // the mayor: a card of the settlement holds his clock; a card of the shop is the shop manager's and does not
+  page = open('?speed=1&post=mayor&decide=stop'); A = page.api; now = 0; tick(3);
+  A.speed = 60; for (let i = 0; i < 3000 && !A.waiting; i++) tick();
+  const dc = A.waiting && A.district.d.cards.find(x => x.id === A.waiting.id);
+  check(!!dc && A.waiting.who === 'district' && dc.state === 'open', 'decide: a new card of the settlement holds the mayor\'s clock', dc ? `«${dc.title}», день ${A.shop.day()}` : 'no card came');
+  if (dc) { const t3 = A.shop.s.t; tick(30); const same = A.shop.s.t === t3; A.district.decide(dc.id, dc.options[0].key); tick(6);
+    check(same && A.waiting === null && A.shop.s.t > t3, 'decide: the mayor\'s answer lets the time go'); }
+  // the worker has no stack: nothing holds his clock
+  page = open('?speed=1&post=worker&decide=stop'); A = page.api; now = 0; tick(3);
+  A.shop.s.order = 0; A.shop.s.stock = 0; A.speed = 60; const nw = A.shop.s.cards.length;
+  for (let i = 0; i < 1200 && A.shop.s.cards.length === nw; i++) tick();
+  check(A.waiting === null, 'decide: a card of another post does not hold the worker\'s clock');
+  page = open('?speed=1'); A = page.api; now = 0; tick(3);
 }
 // ---------- the strategic view as an act of the body, and the map in it (Misha, 16.12.2026) ----------
 {

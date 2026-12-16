@@ -74,6 +74,15 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   else if (Q.get('post') === 'worker') district.setPost('worker', {boss: Q.get('boss') || 'push'});
   const SPEEDS = [1, 5, 20, 60];
   let speed = SPEEDS.includes(Number(Q.get('speed'))) ? Number(Q.get('speed')) : 1;
+  // «A decision stops the time» (Misha, 16.12.2026: at a high speed the decisions fly past). A new card for the
+  // player's post holds the bench clock until the card is answered, or T lets the time go on. Key P switches the
+  // setting: 'stop' (default), 'slow' (the speed falls back to ×1), 'none'; ?decide=stop|slow|none sets it.
+  // A BENCH TOOL, like the time speed itself: the game has no pause (WORLD-3), and what the game does instead
+  // of it (a decision that waits for its day, a level that runs at its own pace) is not decided.
+  const DECIDE = ['stop', 'slow', 'none'], DECIDE_NAME = {stop: 'новое решение останавливает время стенда', slow: 'новое решение сбрасывает время стенда на ×1', none: 'новое решение время не трогает'};
+  let dMode = DECIDE.includes(Q.get('decide')) ? Q.get('decide') : 'stop', dStop = null, frames = 0;
+  const eff = () => dStop ? 0 : speed;                                  // the speed the clock really has
+  const speedText = () => dStop ? '⏸ ждёт решения' : `×${speed}`;
   const HOUR_S = 6;                      // real seconds in a game hour at ×1
   if (Number(Q.get('at')) > 0) district.advance(Number(Q.get('at')));
   let tNow = 0;
@@ -1254,7 +1263,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       post: D.post, lens: mp.lens, view: proj.view, tabs: tabsOf(), hover: proj.hover, t: tNow / 1000,
       cam: mp.view, presets: presets(), win: {open: mp.open, place: mp.place}, flying: !!mp.fl, decisions: worker() ? 0 : stack().openCards().length,
       body: {x: P.pos.x, z: P.pos.z, yaw: P.yaw, car: P.car ? P.car.name : null},
-      clock: `День ${shop.day()} · ${shop.clock()} · ×${speed}`, note: tNow < noteUntil ? noteText : '', you: mp.you(),
+      clock: `День ${shop.day()} · ${shop.clock()} · ${speedText()}`, note: tNow < noteUntil ? noteText : '', you: mp.you(),
       dims: {shopW: X2 - X1, shopD: Z2 - Z1, benchW: 2, benchD: 0.8, townW: S.EDGE.x2 - S.EDGE.x1, townD: S.EDGE.z2 - S.B.works.z1},
       world: {...worldStatic(), shop: {...worldStatic().shop, benches: worldStatic().shop.benches.map((bq, i) => ({...bq, busy: staff.some(q => q.duty && q.bench === i)}))}},
       live: {people: folks, shift: {x: S.TRAM.x, z: S.TRAM.z, half: S.TRAM.half, here: S.TRAM.here},
@@ -1292,7 +1301,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
           bx += t.w + 10;
         }
         const cash = view === 'district' ? D.budget : shop.s.fund;
-        text(g, `День ${shop.day()} · ${shop.clock()} · ×${speed} · ${view === 'district' ? 'бюджет поселения' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
+        text(g, `День ${shop.day()} · ${shop.clock()} · ${speedText()} · ${view === 'district' ? 'бюджет поселения' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
         text(g, mine ? 'ваша должность' : 'чужая: только смотреть', W - 30, 72, 17, mine ? INK.dim : INK.attention, {align: 'right'});
         g.fillStyle = INK.line; g.fillRect(24, 80, W - 48, 2);
         const zones = mine ? proj.zones : [];
@@ -1358,7 +1367,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     const s = shop.s, d = s.days.at(-1);
     lens.paint((g, W, H) => {
       g.fillStyle = 'rgba(8,18,24,0.55)'; g.fillRect(0, 0, W, H);
-      text(g, `ВИЗОР · ${mayor() ? 'мэр · ' : worker() ? 'рабочий · ' : ''}день ${shop.day()} · ${shop.clock()} · ×${speed}`, 18, H * 0.7, 36, INK.calm, {weight: 600});
+      text(g, `ВИЗОР · ${mayor() ? 'мэр · ' : worker() ? 'рабочий · ' : ''}день ${shop.day()} · ${shop.clock()} · ${speedText()}`, 18, H * 0.7, 36, INK.calm, {weight: 600});
       const me = works.me();
       const dd = D.days.at(-1);
       const right = me ? (me.state === 'clinic' ? `больничный до дня ${dayOf(me.healAt)}` : me.duty ? `станок ${me.bench + 1}` : `смена ${me.shift} ${shiftWindow(me.shift)}`) + ` · сдано ${me.pieces} · ${me.earned} кр · усталость ${pct(me.fatigue)}`
@@ -1551,14 +1560,22 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       m.material = e.scrap ? M.scrap : M.module; m.visible = true; B.count++;
       return;
     }
-    if (e.type === 'card') { const c = shop.s.cards.find(x => x.id === e.id); if (c && c.id !== 'goal' && boss()) say(`Новая карточка в стопке: ${c.title}.`, 8); }
+    if (e.type === 'card') { const c = shop.s.cards.find(x => x.id === e.id); if (c && c.id !== 'goal' && boss()) say(`Новая карточка в стопке: ${c.title}.`, 8); if (boss()) decisionCame('shop', c); }
     else if (e.type === 'log') { if (!mayor()) say(e.text, 7); }   // the manager and the worker hear the shop; the mayor reads his own journal
     dirty.card = dirty.proj = dirty.lever = true;
   }
   // what reaches the mayor: the cards and the journal of the district, not the talk of the shop
+  // a new card for the player's post: the bench clock waits for it, by the setting
+  function decisionCame(who, c) {
+    if (!c || c.state !== 'open' || frames === 0 || dMode === 'none') return;   // the cards the bench starts with hold nothing
+    if (dMode === 'slow') { if (speed > 1) { speed = 1; say(`Новое решение: «${c.title}». Время стенда снова ×1 (P — настройка).`, 10); } return; }
+    if (!dStop) { dStop = {who, id: c.id}; say(`Новое решение: «${c.title}». Время стенда стоит, пока оно не принято. T — пустить время, P — настройка.`, 14); }
+    dirty.proj = true;
+  }
+  const heldOpen = () => dStop && (dStop.who === 'shop' ? shop.s.cards : D.cards).some(c => c.id === dStop.id && c.state === 'open');
   function handleDistrict(e) {
     if (mayor()) {
-      if (e.type === 'card') { const c = D.cards.find(x => x.id === e.id); if (c && c.kind !== 'gov' && c.kind !== 'chair') say(`Новая карточка в стопке: ${c.title}.`, 8); }
+      if (e.type === 'card') { const c = D.cards.find(x => x.id === e.id); if (c && c.kind !== 'gov' && c.kind !== 'chair') say(`Новая карточка в стопке: ${c.title}.`, 8); decisionCame('district', c); }
       else if (e.type === 'log') say(e.text, 7);
     }
     dirty.card = dirty.proj = dirty.lever = true;
@@ -1566,7 +1583,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
   let firstFloor = true;
   function updatePeople(dt) {
-    const pace = Math.min(speed, 4);
+    const pace = Math.min(eff(), 4);
     let waitN = 0;
     for (const p of shop.s.people) {
       if (p.id === D.me) continue;   // you are not a figure: your body is the camera
@@ -1654,7 +1671,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (code === 'KeyE') use();
     if ((code === 'KeyQ' || /^Digit[1-4]$/.test(code)) && worker() && !proj.on) { const t = works.press(code); if (t) say(t); }   // the belt: Q hangs the tool, 1–4 draw one
     if (code === 'KeyV') { if (proj.on) closeProjection('Проекция свёрнута.'); else openProjection(); }
-    if (code === 'KeyT') { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; say(`Время стенда ×${speed} (только для проверки).`); }
+    if (code === 'KeyT') {
+      if (dStop) { dStop = null; say(`Время стенда пущено, ×${speed}. Решение ждёт в стопке.`); }
+      else { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; say(`Время стенда ×${speed} (только для проверки).`); }
+      dirty.proj = true;
+    }
+    if (code === 'KeyP') { dMode = DECIDE[(DECIDE.indexOf(dMode) + 1) % DECIDE.length]; if (dMode !== 'stop') dStop = null; say(`Настройка стенда: ${DECIDE_NAME[dMode]}.`, 8); dirty.proj = true; }
   }
   function look(dx, dy) {
     if (proj.on) {   // the eyes run over the projection; the head stays
@@ -1671,10 +1693,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   function frame(now) {
     tNow = now;
     const dt = last === null ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   // a clock that steps back moves nothing
-    district.advance(dt * speed / HOUR_S);
+    district.advance(dt * eff() / HOUR_S);
     for (const e of shop.drain()) handle(e);
     for (const e of district.drain()) handleDistrict(e);
-    const pace = Math.min(speed, 4), snap = speed >= 5;
+    if (dStop && !heldOpen()) { dStop = null; say('Решение принято: время стенда снова идёт.', 5); dirty.proj = true; }
+    frames++;
+    const pace = Math.min(eff(), 4), snap = eff() >= 5;
     S.tick({dt, now, t: shop.s.t, hour: shop.s.t % 24, pace, snap, P, crew: D.dock.crew, bounds: Object.values(shop.windows()).map(w => w[0] % 24)});
     works.tick({dt, pace, snap});
     for (const t of works.notes.splice(0)) say(t, 8);
@@ -1743,6 +1767,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     visor: {veil, sv, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapMarks: () => mapMarks, mapState, presets, covered: () => covered,
     get scale() { return scale; },
     get speed() { return speed; }, set speed(x) { speed = x; },
+    get waiting() { return dStop; }, get decide() { return dMode; }, set decide(x) { if (DECIDE.includes(x)) { dMode = x; if (x !== 'stop') dStop = null; } },
     get held() { return held; }, get gazeHit() { return gazeHit; }, get label() { return labelText; }, get note() { return noteText; },
     sectorAt, place, zones: () => proj.zones,
     stats: () => ({solids: solids.length, blockers: blockers.length, figs: figs.size, people: people.size})};
