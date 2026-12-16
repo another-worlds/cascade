@@ -7,7 +7,9 @@ import { run } from './manager-scene.mjs';
 
 const $ = s => document.querySelector(s);
 const canvas = $('#view');
-const ui = { cross(on) { $('#cross').hidden = !on; }, day1: false, open(url) { location.href = url; } };
+// `immerse(on)`: the strategic view covers the whole field of view (Миша's decision for this bench, 16.12.2026,
+// see manager-scene.mjs), so the DOM interface goes too: the crosshair and the key hints.
+const ui = { cross(on) { $('#cross').hidden = !on; }, immerse(on) { $('#keys').hidden = on; if (on) $('#cross').hidden = true; }, day1: false, open(url) { location.href = url; } };
 // «Первый день» is a page beside this one in the full build and absent in a one-file copy: the wall screen
 // of the hab stand-in opens it only where it is there (a seam of the bench, see `journey-scene.mjs`).
 try { fetch('./day1.html', {method: 'HEAD'}).then(r => { ui.day1 = r.ok; }, () => {}); } catch { /* no fetch here */ }
@@ -28,7 +30,7 @@ const locked = () => document.pointerLockElement === canvas;
 const menu = () => { game.api.keys.clear(); $('#start').hidden = false; started = false; };
 document.addEventListener('keydown', e => {
   if (!started) return;
-  if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+  if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.code === 'Escape' && !locked()) { menu(); return; }
   game.api.key(e.code, true);
 });

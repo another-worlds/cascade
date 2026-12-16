@@ -29,7 +29,7 @@ rm -rf "$out"
 mkdir -p "$out"
 cp "$here/hangar.mjs" "$here/hangar-scene.mjs" "$here/day-core.mjs" "$here/flight-path.mjs" "$here/devices.mjs" "$here/map.mjs" "$here/sound.mjs" "$here/route.mjs" "$here/hall-route.mjs" "$here/draw-range.mjs" "$here/debug-warp.mjs" "$out/"
 # the manager bench has its own line, so a new file of another page does not collide with it
-cp "$here/manager.mjs" "$here/manager-scene.mjs" "$here/settlement-scene.mjs" "$here/works-scene.mjs" "$here/journey-scene.mjs" "$here/manager-model.mjs" "$here/district-model.mjs" "$out/"
+cp "$here/manager.mjs" "$here/manager-scene.mjs" "$here/settlement-scene.mjs" "$here/works-scene.mjs" "$here/journey-scene.mjs" "$here/visor-map.mjs" "$here/manager-model.mjs" "$here/district-model.mjs" "$out/"
 ./node_modules/.bin/esbuild three-entry.js --bundle --format=esm --minify \
     --target=es2020 --legal-comments=inline --log-level=warning \
     --outfile="$out/three.min.js"

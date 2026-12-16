@@ -225,9 +225,11 @@ console.log(`\nmayor: smart+both ${good7.shipped.join(' ')} | smart, no dock ${n
 
 // ---------- the page, played by the body ----------
 function ctx2d() {
-  const t = {font: '16px a'};
+  const t = {font: '16px a', texts: [], sizes: []};   // what was written since the last clearRect, and in what sizes: a panel's text can be read back
   return new Proxy(t, {
     get(o, k) {
+      if (k === 'fillText') return s => { o.texts.push(String(s)); o.sizes.push(parseFloat((/(\d+(\.\d+)?)px/.exec(o.font) || [])[1]) || 16); };
+      if (k === 'clearRect') return () => { o.texts.length = 0; o.sizes.length = 0; };
       if (k === 'measureText') return s => ({width: String(s).length * (parseFloat((/(\d+(\.\d+)?)px/.exec(o.font) || [])[1]) || 16) * 0.55});
       if (k in o) return o[k];
       return () => {};
@@ -235,7 +237,7 @@ function ctx2d() {
     set(o, k, v) { o[k] = v; return true; },
   });
 }
-const makeCanvas = (w = 0, h = 0) => ({width: w, height: h, getContext: () => ctx2d()});
+const makeCanvas = (w = 0, h = 0) => { const g = ctx2d(); return {width: w, height: h, getContext: () => g}; };
 globalThis.document = {createElement: () => makeCanvas()};
 const stats = {frames: 0, draws: 0};
 class StubRenderer {
@@ -247,7 +249,7 @@ class StubRenderer {
   }
 }
 const THREE = {...REAL, WebGLRenderer: StubRenderer};
-let crossOn = null;
+let crossOn = null, immersed = false;
 const {run: runPage} = await import('./manager-scene.mjs');
 // The capital is taken from day1.html the way build.sh does it (capital-gen.mjs), in a process of its own.
 const {execFileSync} = await import('node:child_process');
@@ -257,7 +259,7 @@ const capFile = nodePath.join(nodeOs.tmpdir(), `cascade-capital-${process.pid}.j
 execFileSync(process.execPath, ['capital-gen.mjs', capFile, ...(process.env.CASCADE_PKG ? [nodePath.resolve(process.env.CASCADE_PKG)] : [])], {cwd: new URL('.', import.meta.url), stdio: 'pipe'});
 const capital = JSON.parse(nodeFs.readFileSync(capFile, 'utf8'));
 nodeFs.unlinkSync(capFile);
-const open = (search, cap = capital) => runPage({THREE, canvas: {}, ui: {cross(on) { crossOn = on; }}, size: () => [1280, 720], search, makeCanvas, capital: cap});
+const open = (search, cap = capital) => runPage({THREE, canvas: {}, ui: {cross(on) { crossOn = on; }, immerse(on) { immersed = on; }}, size: () => [1280, 720], search, makeCanvas, capital: cap});
 let page = open('?speed=1');
 let A = page.api;
 let now = 0;
@@ -281,6 +283,10 @@ function walk(...points) {
   }
 }
 const at = (x, z, d = 0.3) => Math.hypot(A.P.pos.x - x, A.P.pos.z - z) < d;
+// the strategic view is an act of the body now (the hand, the lids): step frames until the map is live, then choose a tab with the eyes
+const toLive = () => { for (let i = 0; i < 120 && A.proj.phase !== 'live'; i++) tick(); };
+const eyesOn = z => { A.proj.cx = (z.x + z.w / 2) / 1600; A.proj.cy = (z.y + z.h / 2) / 900; tick(2); };
+const chooseTab = k => { eyesOn(A.zones().find(z => z.tab === k)); press('KeyE'); tick(12); };
 tick(3);
 
 // 5a. Two posts, two places: you start at the shop table; the mayor stands at his own, 150 m over the settlement.
@@ -325,10 +331,12 @@ check(A.place(vet) === 'C' && A.figs.get(vet.id).userData.mark.visible, 'table: 
 // 9. The strategic view anywhere: V opens it, the eyes choose, a step folds it.
 press('KeyV');
 check(A.proj.on && crossOn === false, 'visor: V opens the projection; the world goes on behind it (WORLD-3)');
+toLive();
 const t0 = A.shop.s.t;
 tick(30);
 check(A.shop.s.t > t0, 'visor: game time runs while the projection is open', `${(A.shop.s.t - t0).toFixed(3)} h`);
 const yaw0 = A.P.yaw;
+chooseTab('shop');
 const target = A.zones().find(z => z.person && z.shift === 'rest');
 A.proj.cx = (target.x + target.w / 2) / 1600; A.proj.cy = (target.y + target.h / 2) / 900; tick(2);
 A.look(0, 0);
@@ -412,8 +420,9 @@ check(!A.gazeHit && /смены ставит начальник цеха/.test(A
 aimAt(wpos(A.knob)); press('KeyE');
 check(A.scale === 'district', 'mayor page: the lever turns it back to the district');
 // 16. The visor: the district view is yours, the shop view is for looking.
-press('KeyV');
-check(A.proj.on && A.proj.view === 'district', 'mayor page: V opens the view of the district');
+press('KeyV'); toLive();
+chooseTab('district');
+check(A.proj.on && A.proj.view === 'district', 'mayor page: the view of the district is there, on its own tab');
 const tabShop = A.zones().find(z => z.tab === 'shop');
 A.proj.cx = (tabShop.x + tabShop.w / 2) / 1600; A.proj.cy = (tabShop.y + tabShop.h / 2) / 900; tick(2);
 press('KeyE'); tick(12);
@@ -480,7 +489,7 @@ page = open('?speed=1'); A = page.api; tick(3);
   aimOn(A.leverPanel, lever('order', 36)); press('KeyE');
   check(s.over === 2 && s.order === 36, 'levers: the hours over eight and the daily order of kits are set the same way', `+${s.over} h, ${s.order} kits`);
   check(!A.leverZones().some(z => z.ask), 'levers: while the goal is open there is no new goal to ask for');
-  press('KeyV'); tick(3);
+  press('KeyV'); toLive(); chooseTab('shop'); tick(3);
   const zv = A.zones().find(z => z.lever === 'pace' && Math.abs(z.v - 1) < 1e-6);
   A.proj.cx = (zv.x + zv.w / 2) / 1600; A.proj.cy = (zv.y + zv.h / 2) / 900; tick(2);
   A.look(0, 0); press('KeyE');
@@ -609,8 +618,8 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   eyeOn(K.hulls[2]);
   const gave = tap();
   check(t2 && t1 && t0 && hullOut && H.hand === null && !me.kit && gave === 1, 'worker: the module comes apart the same way back, down to the hull on the stand; the kit is in the store again', `${t2} ${t1} ${t0} ${hullOut}, hand ${H.hand}, kit ${me.kit}, store ${gave > 0 ? "+" : ""}${gave} · ${A.label}`);
-  press('KeyV'); tick(3);
-  check(A.proj.on && A.proj.view === 'me' && !A.zones().some(z => z.lever || z.ask || z.person), 'worker: the visor opens on «Моя смена»; the levers of the manager are there to read, not to pull');
+  press('KeyV'); toLive(); chooseTab('me'); tick(3);
+  check(A.proj.on && A.proj.view === 'me' && !A.zones().some(z => z.lever || z.ask || z.person), 'worker: the visor has «Моя смена»; the levers of the manager are there to read, not to pull');
   press('KeyV');
   walk([B.x + 1.35, B.stand.z], [B.x + 1.35, 4], [0, 4], [0, 11.2]);
   aimAt(A.reader.position); press('KeyE');
@@ -738,6 +747,138 @@ page = open('?speed=1&post=mayor'); A = page.api; tick(3);
   check(A.gazeHit && A.gazeHit.kind === 'report', 'mayor: in the shop office the hand offers to ask the manager how things are', A.label || '');
   press('KeyE');
   check(/первый день|вчера/.test(A.note), 'mayor: he answers in his own way', A.note);
+}
+// ---------- the strategic view as an act of the body, and the map in it (Misha, 16.12.2026) ----------
+{
+  const {fmt, MAP_BG} = await import('./visor-map.mjs');
+  const onPost = search => { page = open(search); A = page.api; now = 0; tick(3); };
+  const sayTexts = () => A.visor.sv.canvas.getContext('2d').texts;
+  const zoneOf = (key, val) => A.zones().find(z => z[key] === val);
+  const eyesAt = z => { A.proj.cx = (z.x + z.w / 2) / 1600; A.proj.cy = (z.y + z.h / 2) / 900; tick(2); };
+  const repaint = () => { const n = A.proj.paints; for (let i = 0; i < 40 && A.proj.paints === n; i++) tick(); };   // stops right after a paint: the models have not moved since
+  const num = id => (A.mapNumbers().find(x => x.id === id) || {}).v;
+  const seen = [];
+
+  // V runs raise → shut → live; the map is not drawn before 'live'
+  onPost('?speed=1');
+  check(A.proj.phase === 'off' && !A.proj.on && sayTexts().length === 0, 'act: before V the view is off and nothing of the map is drawn');
+  A.key('KeyV', true); tick(); A.key('KeyV', false);
+  check(A.proj.on && A.proj.phase === 'raise', 'act: V asks for the view at once (proj.on) and the hand starts to rise', A.proj.phase);
+  const frames = {raise: 0, shut: 0}; let handSeen = false, glintSeen = false, lidMax = 0, drawnEarly = false, soonVisible = false;
+  for (let i = 0; i < 120 && A.proj.phase !== 'live'; i++) {
+    const ph = A.proj.phase; if (seen[seen.length - 1] !== ph) seen.push(ph);
+    frames[ph]++;
+    handSeen ||= A.visor.hand.visible; glintSeen ||= A.visor.glint.visible; lidMax = Math.max(lidMax, A.proj.lid);
+    drawnEarly ||= sayTexts().length > 0 || A.visor.sv.mesh.visible || A.visor.veil.visible || A.zones().length > 0;
+    soonVisible ||= A.visor.lens.mesh.visible;
+    tick();
+  }
+  seen.push(A.proj.phase); lidMax = Math.max(lidMax, A.proj.lid);   // the lids are shut at the moment the phase turns to live
+  check(seen.join(' ') === 'raise shut live', 'act: the phases run raise → shut → live', seen.join(' '));
+  check(frames.raise >= 25 && frames.raise <= 29 && frames.shut >= 7 && frames.shut <= 11, 'act: the hand takes about 0.45 s, the lids shut in about 0.14 s', `${frames.raise} and ${frames.shut} frames at 60 Hz`);
+  check(handSeen && glintSeen && lidMax >= 1, 'act: the hand is in the view with a glint where it presses; the lids meet in the middle', `lid ${lidMax}`);
+  check(!drawnEarly, 'act: before live the map is not drawn, not shown and takes no input (no zones)');
+  check(soonVisible, 'act: while the hand rises the visor strip is still there (the interface goes with the eyelids)');
+
+  // 'live': the world is fully covered, every other interface is hidden
+  const V = A.visor, hw = 0.2 * Math.tan(A.camera.fov * Math.PI / 360) * A.camera.aspect, hh = 0.2 * Math.tan(A.camera.fov * Math.PI / 360);
+  check(A.proj.phase === 'live' && V.veil.visible && V.veil.material.opacity === 1 && V.veil.geometry.parameters.width / 2 > hw && V.veil.geometry.parameters.height / 2 > hh,
+    'live: the veil is opaque and larger than the whole field of view: nothing of the world shows');
+  check(V.veil.material.color.getHexString() === MAP_BG.slice(1), 'live: the veil has the colour of the map, so the side bars never show');
+  const vH = 2 * 0.32 * Math.tan(A.camera.fov * Math.PI / 360), vW = vH * A.camera.aspect, sc = V.sv.mesh.scale.x;
+  check(V.sv.mesh.visible && sc <= vH + 1e-9 && sc * 16 / 9 <= vW + 1e-9 && (Math.abs(sc - vH) < 1e-9 || Math.abs(sc * 16 / 9 - vW) < 1e-9), 'live: the panel is scaled to fill the view, contain 16:9', `${sc.toFixed(3)} of ${vH.toFixed(3)} × ${vW.toFixed(3)}`);
+  check(!V.lens.mesh.visible && !V.note.mesh.visible && !V.label.mesh.visible && crossOn === false && immersed === true, 'live: the visor strip, the message, the gaze label, the crosshair and the key hints are hidden');
+  tick(30);
+  check(A.proj.lid === 0 && !V.hand.visible && !V.lids[0].visible, 'live: the lids have opened onto the map and the hand is down');
+  check(A.proj.view === 'map' && sayTexts().includes('КАСКАД · СРЕЗ') && sayTexts().includes('КАРТА') && Math.min(...A.visor.sv.canvas.getContext('2d').sizes) >= 16, 'live: the map is drawn, nothing on it is smaller than 16 px', `smallest ${Math.min(...A.visor.sv.canvas.getContext('2d').sizes)} px`);
+  check(sayTexts().some(t => t === 'ЦЕХ') && sayTexts().some(t => t === 'ПОСЕЛЕНИЕ') && A.zones()[0].tab === 'map', 'live: the tabs after КАРТА are the old ones, КАРТА is first');
+
+  // the first tab for every post
+  for (const [post, search] of [['shop', '?speed=1'], ['mayor', '?speed=1&post=mayor'], ['worker', '?speed=1&post=worker&boss=push']]) {
+    onPost(search); press('KeyV'); toLive();
+    const tabs = A.zones().filter(z => z.tab).map(z => z.tab);
+    check(A.proj.view === 'map' && tabs[0] === 'map' && tabs.includes(post === 'worker' ? 'me' : 'shop') && tabs.includes('district'), `map: КАРТА is the first tab and the one the view opens on, for the ${post}`, tabs.join(' '));
+    check(A.map.focus === ({shop: 'shop', mayor: 'town', worker: 'bench'})[post] && sayTexts().includes('вы здесь'), `map: the focus starts on the ${post}'s own post, marked «вы здесь»`, A.map.focus);
+  }
+
+  // choosing a rung and a lens; the arrows; the walk
+  onPost('?speed=1'); press('KeyV'); toLive(); tick(4);
+  eyesAt(zoneOf('rung', 'city')); press('KeyE');
+  check(A.map.focus === 'city' && sayTexts().includes('Город у поселения'), 'map: the eyes on a rung and E move the focus to it', A.map.focus);
+  eyesAt(zoneOf('lens', 'money')); press('KeyE');
+  check(A.map.lens === 'money', 'map: the eyes on a lens and E change the lens', A.map.lens);
+  const lz = A.zones().filter(z => z.look).find(z => z.look !== A.map.focus);
+  eyesAt(lz); press('KeyE');
+  check(lz && A.map.focus === lz.look, 'map: a card of «Стоит взглянуть» takes the focus to the place it speaks of', lz && lz.look);
+  eyesAt(zoneOf('rung', 'city')); press('KeyE');
+  press('ArrowUp');
+  check(A.map.focus === 'capital', 'map: ↑ moves the focus one rung up', A.map.focus);
+  press('ArrowUp');
+  check(A.map.focus === 'capital', 'map: ↑ stops at the top rung');
+  press('ArrowDown'); press('ArrowDown');
+  check(A.map.focus === 'town', 'map: ↓ moves it one rung down', A.map.focus);
+  press('ArrowLeft'); const l1 = A.map.lens; press('ArrowRight'); press('ArrowRight');
+  check(l1 === 'cargo' && A.map.lens === 'people', 'map: ← and → go one lens back and forward', `${l1} ${A.map.lens}`);
+  press('Space');
+  check(A.map.walk && A.map.focus === 'capital', 'map: Space starts «пройти срез» from the capital');
+  tick(Math.round(60 * 1.7));
+  check(A.map.focus === 'city' && A.map.pulse > 1 && A.map.pulse < 2, 'map: the focus steps down a rung in about 1.6 s with a pulse on the line', `${A.map.focus} pulse ${A.map.pulse && A.map.pulse.toFixed(2)}`);
+  press('KeyQ');
+  check(!A.map.walk && A.map.pulse === null, 'map: any other input stops the walk');
+  press('Space'); tick(60 * 7);
+  check(!A.map.walk && A.map.focus === 'bench', 'map: left alone the walk ends on the workplace', A.map.focus);
+
+  // the numbers of the map are the numbers of the models, at that instant
+  A.map.focus = 'town'; A.map.lens = 'overview';
+  A.district.d.budget -= 530; A.shop.s.fund -= 1234;
+  repaint();
+  const D = A.district.d, s = A.shop.s;
+  check(num('town.budget') === D.budget && sayTexts().some(t => t.includes(fmt(D.budget))), 'truth: the settlement budget on the map is the district model\'s', `${num('town.budget')} = ${D.budget}`);
+  check(num('town.dockStock') === D.dock.stock && num('shop.today') === s.today.made - s.today.scrap, 'truth: the modules at the gate and today\'s output are the models\'', `${num('town.dockStock')}, ${num('shop.today')}`);
+  A.map.focus = 'shop'; repaint();
+  check(num('shop.fund') === s.fund && s.fund < 9000 && sayTexts().some(t => t.includes(fmt(s.fund))), 'truth: the shop fund on the map follows the model when the model moves', `${num('shop.fund')} = ${s.fund}`);
+  check(num('shop.lastGood') === (s.days.at(-1) ? s.days.at(-1).good : null) || num('shop.lastGood') === undefined, 'truth: yesterday\'s output is the shop model\'s (or not shown before the first day)');
+  A.map.focus = 'capital'; A.map.lens = 'cargo'; repaint();
+  check(sayTexts().filter(t => t === 'не открыто').length >= 3, 'truth: where the models know nothing (the capital, the city) the map says «не открыто»', String(sayTexts().filter(t => t === 'не открыто').length));
+
+  // the capital on the map is what the copy knows; the roads are measured in the scene
+  {
+    const J = A.J, st = A.mapState();
+    A.map.focus = 'capital'; A.map.lens = 'overview'; repaint();
+    const all = sayTexts().join(' ');
+    const shipKm = Math.round(Math.hypot(J.PORT.x - J.HUB.pad.x, J.PORT.z - J.HUB.pad.z) / 1000), tramKm = Math.round(Math.abs(J.STOP.city - J.STOP.town) / 1000);
+    check(st.road.ship === shipKm && st.road.tram === tramKm && all.includes(`корабль ≈ ${shipKm} км`) && all.includes(`трамвай ${tramKm} км`),
+      'truth: the roads on the map are measured in the scene (the tram stops, the hub, the apron)', `${st.road.tram} km and ${st.road.ship} km`);
+    check(st.cap.things === J.cap.drawn && all.includes(fmt(J.cap.drawn)) && all.includes('Перрон') && !/[Пп]ричал/.test(all),
+      'truth: the capital on the map is the copy of «Первый день»: its count of bodies and the apron the ship lands on', fmt(J.cap.drawn));
+  }
+  A.J.tram.run = {t: 40, back: false}; A.map.focus = 'city'; A.map.lens = 'overview'; repaint();
+  check(sayTexts().some(t => /^трамвай в пути \d+ %$/.test(t)), 'map: a tram under way is marked on its link', sayTexts().filter(t => /в пути/.test(t)).join(' | '));
+  A.J.tram.run = null; repaint();
+
+  // closing runs through the lids; a step still folds the view
+  A.key('KeyV', true); tick(); A.key('KeyV', false);
+  const closing = []; let veilOnWhileShut = false, lidTop = 0;
+  for (let i = 0; i < 120 && A.proj.phase !== 'off'; i++) { const ph = A.proj.phase + A.proj.stage; if (closing[closing.length - 1] !== ph) closing.push(ph); lidTop = Math.max(lidTop, A.proj.lid); veilOnWhileShut ||= A.proj.lid >= 1 && A.visor.veil.visible; tick(); }
+  check(!A.proj.on && closing.join(' ') === 'closing0 closing1' && lidTop >= 1, 'close: V runs through the lids: shut, the map goes, open onto the world', closing.join(' '));
+  check(!A.visor.veil.visible && !A.visor.sv.mesh.visible && !A.covered() && immersed === false && crossOn === true && A.visor.lens.mesh.visible, 'close: after it the world, the visor strip, the crosshair and the key hints are back');
+  press('KeyV'); toLive();
+  A.keys.add('KeyW'); tick(); A.keys.delete('KeyW'); tick();
+  check(!A.proj.on && /Шаг/.test(A.proj.why) && A.proj.phase === 'closing', 'close: a step still folds the view, through the lids');
+  tick(60);
+  const paints = A.proj.paints;
+  press('KeyV'); tick(5);
+  A.keys.add('KeyW'); tick(); A.keys.delete('KeyW'); tick();
+  check(!A.proj.on && A.proj.phase === 'off' && A.proj.paints === paints, 'close: a step while the hand is still rising folds it at once, and the map was never drawn');
+}
+// a build without the copy of the capital: the map opens and says the ship does not fly
+{
+  page = open('?speed=1', null); A = page.api; now = 0; tick(3);
+  press('KeyV'); toLive(); tick(3);
+  const all = A.visor.sv.canvas.getContext('2d').texts.join(' ');
+  check(A.proj.phase === 'live' && A.mapState().road.ship === null && all.includes('корабль не летит') && all.includes('копии столицы в сборке нет'),
+    'map: without the copy of the capital the map opens and says the ship does not fly');
+  page = open('?speed=1'); A = page.api; now = 0; tick(3);
 }
 console.log(`\nscene: ${stats.frames} frames, ${stats.draws} draws in the last; ${JSON.stringify(A.stats())}`);
 process.exit(failed ? 1 : 0);

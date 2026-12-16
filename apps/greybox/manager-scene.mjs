@@ -13,9 +13,17 @@
 //   output»), the options on the card; later cards come from the shop itself (the shift master, the
 //   people). Look at an option and press E (BODY-2: within reach).
 // - The strategic view (V): a retinal projection of the visor, anywhere. The camera stays in the eyes
-//   (BODY-1); the world dims but stays and goes on (WORLD-3); the eyes run over the projection with the
-//   mouse while the head stays; a step or another person close by folds it (the body is still in the
-//   world, BODY-3).
+//   (BODY-1); the world goes on behind it (WORLD-3); the eyes run over the projection with the mouse while
+//   the head stays; a step or another person close by folds it (the body is still in the world).
+//   Turning it on is an act of the body: the right hand comes up to the temple of the visor and presses it,
+//   the eyelids shut, the hand drops, the lids open onto the map; closing runs through the lids again
+//   (`proj.phase`: off, raise, shut, live, closing).
+//   FULL IMMERSION is Миша's decision for this bench (16.12.2026): in 'live' the projection covers the whole
+//   field of view, nothing of the world shows (the veil is opaque, the colour of the map), and every other
+//   interface is hidden: the lens strip, the message, the gaze label, the DOM crosshair and key hints.
+//   It still has to be squared with rule BODY-3 (an interface lives on a device, not over the view): here the
+//   whole view is the device, and the way out is the body's (a step, a person close, V).
+//   The first tab is the map «КАРТА» (`visor-map.mjs`): the places and how they relate, for every post.
 // - The result is down on the floor, after game time: slow arms and bent backs at the benches, drooping
 //   eyelids, scrap in the trays, new people in orange vests at the gate. From the office you see backs;
 //   to see faces, walk down the stairs (WORLD-4: one place, no mode).
@@ -44,7 +52,8 @@
 // walk, they are where they should be) and ?at=HOURS, ?seed=N. Who gets the strategic
 // view (a grade or a post) is an open question; here the button is simply there.
 import { panel, text, INK } from './devices.mjs';
-import { BENCHES, LEVERS, KIT_FEE, WAGE, clockOf, dayOf } from './manager-model.mjs';
+import { BENCHES, LEVERS, KIT_FEE, STORE_CAP, WAGE, clockOf, dayOf } from './manager-model.mjs';
+import { paintMap, MAP_BG, RUNGS, LENSES, LENS_NAME } from './visor-map.mjs';
 import { createDistrict, CREWS_MAX, MEDICS_MAX, CREW_FEE, MEDIC_FEE } from './district-model.mjs';
 import { buildSettlement } from './settlement-scene.mjs';
 import { buildWorks } from './works-scene.mjs';
@@ -517,32 +526,123 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   let noteText = '', noteUntil = 0, labelText = null;
   const say = (t, s = 6) => { noteText = t; noteUntil = tNow + s * 1000; };
 
-  const proj = {on: false, k: 0, cx: 0.5, cy: 0.5, zones: [], hover: null, opened: 0, closed: 0, why: '', view: 'shop'};
-  const veil = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({color: 0x02060a, transparent: true, opacity: 0, depthTest: false, depthWrite: false}));
+  // The strategic view as an act of the body. `on` means «the view is asked for» (true right after V);
+  // `phase` is where the act is: raise (the hand comes up and presses the temple), shut (the lids close, the hand
+  // drops), live (the lids open onto the map; the map is drawn and takes input only here), closing (the lids
+  // shut, the map goes, the lids open onto the world). `lid` is how shut the eyes are, 0 open .. 1 shut.
+  const T_RAISE = 0.45, T_PRESS = 0.3, T_SHUT = 0.14, T_OPEN = 0.22, T_CLOSE = 0.12, T_OPEN_BACK = 0.2, T_DROP = 0.3;
+  const proj = {on: false, paints: 0, phase: 'off', pt: 0, stage: 0, lid: 0, hand: 0, k: 0, cx: 0.5, cy: 0.5, zones: [], hover: null, opened: 0, closed: 0, why: '', view: 'shop'};
+  const mp = {focus: 'shop', lens: LENSES[0], walk: null, pulse: null, you: () => worker() ? 'bench' : mayor() ? 'town' : 'shop'};   // the map's own state: the place and the lens in focus
+  const COVER = new THREE.Color(MAP_BG);
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({color: COVER, transparent: true, opacity: 1, depthTest: false, depthWrite: false}));
   veil.renderOrder = 1500; veil.position.z = -0.2; veil.visible = false; visor.add(veil);
   const PW = 1600, PH = 900;
   const sv = panel(THREE, 16 / 9, 1, PH, {order: 1600});
   sv.mesh.position.z = -0.32; sv.mesh.visible = false; visor.add(sv.mesh);
+  // the eyelids: two black planes from the top and the bottom, in front of everything
+  const lidMat = new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 1, depthTest: false, depthWrite: false});
+  const LID_Z = 0.15;
+  const lids = [1, -1].map(side => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 1), lidMat);
+    m.renderOrder = 1800; m.frustumCulled = false; m.visible = false; m.userData.side = side;
+    m.position.z = -LID_Z; visor.add(m);
+    return m;
+  });
+  // the right hand: a forearm in a sleeve and a hand from boxes, a child of the visor so it is in the first-person view.
+  // The arm's own axis is +y from the elbow to the fingertips; the fingertips are the point of pressing.
+  // lit a little by the scene and never black; drawn over the world (no depth test) in the order of the parts, so a wall close by cannot swallow it
+  const handMat = (color, glow) => new THREE.MeshLambertMaterial({color, emissive: glow, depthTest: false, depthWrite: false});
+  const skinMat = handMat(0xc9a487, 0x7a5a40), sleeveMat = handMat(0x3a4c60, 0x1a2430), cuffMat = handMat(0x7c8fa4, 0x303c4a);
+  const hand = new THREE.Group(); hand.visible = false; visor.add(hand);
+  let partN = 0;
+  const part = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.renderOrder = 1400 + partN++; m.frustumCulled = false; hand.add(m); return m; };
+  part(0.056, 0.34, 0.05, sleeveMat, 0, -0.19, 0);       // the forearm
+  part(0.062, 0.03, 0.056, cuffMat, 0, -0.02, 0);        // the cuff
+  part(0.058, 0.07, 0.034, skinMat, 0, 0.035, 0);        // the palm
+  for (let i = 0; i < 4; i++) part(0.012, 0.052 - (i === 0 || i === 3 ? 0.008 : 0), 0.016, skinMat, -0.02 + i * 0.0135, 0.095, 0);
+  { const th = part(0.014, 0.04, 0.016, skinMat, 0.036, 0.042, 0); th.rotation.z = -0.7; }
+  const glint = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), new THREE.MeshBasicMaterial({color: 0x4fd6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false}));
+  glint.position.set(0, 0.13, 0.0); glint.renderOrder = 1440; glint.visible = false; hand.add(glint);
+  const HAND = {x0: 0.33, y0: -0.3, x1: 0.26, y1: -0.04, z: -0.4};   // where it comes from and where it presses; set to the view in resize()
+  function placeHand() {
+    const e = proj.hand * proj.hand * (3 - 2 * proj.hand);   // smoothstep
+    hand.visible = proj.hand > 0.001;
+    hand.position.set(HAND.x0 + (HAND.x1 - HAND.x0) * e, HAND.y0 + (HAND.y1 - HAND.y0) * e, HAND.z);
+    hand.rotation.set(0.25 * (1 - e), 0, 0.35 * (1 - e) - 0.5 * e);   // the fingertips lean to the temple
+    const press = proj.phase === 'raise' && proj.pt > T_PRESS;
+    glint.visible = press; if (press) glint.scale.setScalar(0.8 + 0.6 * Math.sin((proj.pt - T_PRESS) * 40) ** 2);
+  }
+  let hh = 0.109;   // half of the height of the view at the lids
+  function placeLids() {
+    for (const m of lids) {
+      m.visible = proj.lid > 0.001;
+      const edge = hh * (1 - proj.lid) - (proj.lid >= 1 ? 0.004 : 0);   // where the lid's inner edge is: at the rim of the view when open, over the middle when shut
+      m.position.y = m.userData.side * (edge + 0.5);
+    }
+  }
   function resize() {
     const [w, h] = size();
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
+    // contain, 16:9: the map fills the view as far as the shape of the window allows; the veil is the colour of the map
     const visH = 2 * 0.32 * Math.tan(camera.fov * Math.PI / 360), visW = visH * camera.aspect;
-    const s = Math.min(visH * 0.92, visW * 0.95 / (16 / 9));
+    const s = Math.min(visH, visW / (16 / 9));
     sv.mesh.scale.set(s, s, 1);
+    hh = LID_Z * Math.tan(camera.fov * Math.PI / 360);
+    const hw = hh * camera.aspect * (-HAND.z) / LID_Z, hy = (-HAND.z) * Math.tan(camera.fov * Math.PI / 360);
+    HAND.x0 = hw * 0.95; HAND.x1 = hw * 0.62; HAND.y0 = -hy * 1.5; HAND.y1 = -hy * 0.5;
+    placeLids(); placeHand();
+  }
+  // the interface the body does not carry in the eyes: hidden while the eyes are shut and the map covers the view
+  let covered = false;
+  function setCovered(on) {
+    if (on === covered) return;
+    covered = on;
+    if (ui.immerse) ui.immerse(on);
+    if (!on && !proj.on) ui.cross(true);
   }
   function openProjection() {
     if (proj.on) return;
     if (held) dropFigure(null);
-    proj.on = true; proj.cx = 0.5; proj.cy = 0.5; proj.opened++; ui.cross(false);
-    proj.view = mayor() ? 'district' : worker() ? 'me' : 'shop';
+    proj.on = true; proj.cx = 0.5; proj.cy = 0.5; proj.opened++; setCovered(false); ui.cross(false);   // (asked again while the lids were still shutting: the interface waits for the next cover)
+    proj.phase = 'raise'; proj.pt = 0; proj.stage = 0;
+    proj.view = 'map';
+    mp.focus = mp.you(); mp.lens = LENSES[0]; mp.walk = null; mp.pulse = null;
     dirty.proj = true;
-    say('Стратегический вид: проекция визора на сетчатку.');
   }
   function closeProjection(why) {
     if (!proj.on) return;
-    proj.on = false; proj.hover = null; proj.closed++; proj.why = why || ''; ui.cross(true);
+    proj.on = false; proj.hover = null; proj.closed++; proj.why = why || '';
+    mp.walk = null; mp.pulse = null;
+    if (proj.phase === 'raise') { proj.phase = 'off'; if (!covered) ui.cross(true); }   // the map never showed: only the hand goes down
+    else { proj.phase = 'closing'; proj.stage = 0; }
     if (why) say(why);
+  }
+  // one step of the act, by dt (WORLD-3: the world is not stopped for it)
+  function stepProjection(dt) {
+    const ph = proj.phase;
+    proj.hand = ph === 'raise' ? Math.min(1, proj.hand + dt / T_PRESS) : Math.max(0, proj.hand - dt / T_DROP);
+    if (ph === 'raise') {
+      proj.pt += dt; proj.lid = Math.max(0, proj.lid - dt / T_OPEN_BACK);
+      if (proj.pt >= T_RAISE) { proj.phase = 'shut'; proj.pt = 0; }
+    } else if (ph === 'shut') {
+      setCovered(true);
+      proj.lid = Math.min(1, proj.lid + dt / T_SHUT);
+      if (proj.lid >= 1) { proj.phase = 'live'; proj.pt = 0; dirty.proj = true; paintProjection(); tProj = tNow; }
+    } else if (ph === 'live') {
+      proj.pt += dt; proj.lid = Math.max(0, proj.lid - dt / T_OPEN);
+    } else if (ph === 'closing') {
+      if (proj.stage === 0) { proj.lid = Math.min(1, proj.lid + dt / T_CLOSE); if (proj.lid >= 1) { proj.stage = 1; setCovered(false); } }
+      else { proj.lid = Math.max(0, proj.lid - dt / T_OPEN_BACK); if (proj.lid <= 0) { proj.phase = 'off'; proj.stage = 0; } }
+    } else proj.lid = Math.max(0, proj.lid - dt / T_OPEN_BACK);
+    // the map is on the retina from the moment the lids are shut in 'live' to the moment they are shut in 'closing'
+    const show = proj.phase === 'live' || (proj.phase === 'closing' && proj.stage === 0 && covered);
+    proj.k = show ? 1 : 0;
+    veil.visible = sv.mesh.visible = show;
+    veil.material.opacity = sv.mesh.material.opacity = 1;
+    lens.mesh.visible = !covered;
+    note.mesh.visible = tNow < noteUntil && !covered; label.mesh.visible = !!labelText && !covered;
+    placeLids(); placeHand();
   }
 
   // ---------- painting ----------
@@ -981,35 +1081,92 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       zones.push({x: bx, y: by, w: bwid, h: bh, appoint: c.id, label: `${c.name}: назначить начальником цеха`});
     });
   }
+  // the tabs of the strategic view, КАРТА first for every post; their widths are fixed so the header keeps its shape
+  const TAB_W = {map: 120, me: 176, shop: 100, district: 164};
+  const tabsOf = () => [['map', 'КАРТА'], ...(worker() ? [['me', 'МОЯ СМЕНА']] : []), ['shop', 'ЦЕХ'], ['district', 'ПОСЕЛЕНИЕ']].map(([k, t]) => ({k, t, w: TAB_W[k]}));
+  // the snapshot of the live models for the map (MAP-1: every number is read here, from the objects the scene holds)
+  const mapShown = [];
+  function mapState() {
+    const s = shop.s, sd = s.days.at(-1), dd = D.days.at(-1), me = works.me(), staff = shop.staff();
+    const run = (c, T) => ({at: c.at, run: !!c.run, back: !!(c.run && c.run.back), frac: c.run ? Math.max(0, Math.min(1, c.run.t / T)) : 0, T});
+    const tram = {...run(J.tram, J.tramLeg.T), trips: J.state.tramTrips};
+    // without the copy of the capital there is no flight (journey-scene.mjs): the map says so and does not guess a road
+    const ship = {...run(J.ship, J.FLIGHT ? J.FLIGHT.total : 1), T: J.FLIGHT ? J.FLIGHT.total : null, trips: J.state.flights};
+    const km = (a, b) => Math.round(Math.hypot(a.x - b.x, a.z - b.z) / 1000);
+    const road = {tram: km(J.tramLeg.a, J.tramLeg.b), ship: J.PORT ? km(J.HUB.pad, J.PORT) : null};
+    road.all = road.ship == null ? null : road.tram + road.ship;   // from the settlement to the capital
+    const cap = J.cap ? {things: J.cap.drawn, signs: J.cap.signs, apron: J.cap.apron ? J.cap.apron.name : 'космопорт', hall: J.cap.hall} : null;
+    return {
+      post: D.post, focus: mp.focus, lens: mp.lens, view: proj.view, tabs: tabsOf(), hover: proj.hover, pulse: mp.pulse, t: tNow / 1000,
+      clock: `День ${shop.day()} · ${shop.clock()} · ×${speed}`, note: tNow < noteUntil ? noteText : '', you: mp.you(),
+      dims: {shopW: X2 - X1, shopD: Z2 - Z1, benchW: 2, benchD: 0.8, townW: S.EDGE.x2 - S.EDGE.x1, townD: S.EDGE.z2 - S.B.works.z1},
+      plan: {
+        edge: {x1: S.EDGE.x1, x2: S.EDGE.x2, z1: S.B.works.z1, z2: S.EDGE.z2},
+        town: Object.entries(S.B).map(([k, b]) => ({...b, k: k.startsWith('home') ? 'home' : k})),
+        shop: {x1: X1, x2: X2, z1: Z1, z2: Z2, office: {x1: OF.x1, x2: OF.x2, z1: OF.z1, z2: OF.z2}, benches: BENCH.map((b, i) => ({x: b.x, z: b.z, busy: staff.some(p => p.duty && p.bench === i)}))},
+      },
+      shop: {fund: s.fund, goal: {state: s.goal.state, target: s.goal.target, byDay: s.goal.byDay}, lastGood: sd ? sd.good : null, today: s.today.made - s.today.scrap,
+        stock: s.stock, storeCap: STORE_CAP, order: s.order, pace: s.pace, people: staff.length, onShift: staff.filter(p => p.duty).length, benches: BENCHES,
+        busy: staff.filter(p => p.duty && p.bench >= 0).length, fatigue: district.avg('fatigue'), injuries: s.injuries, quits: s.quits,
+        coming: s.people.filter(p => p.state === 'coming').length, wage: WAGE, scrap: s.today.scrap, regime: shop.regimeName()},
+      town: {budget: D.budget, dockCap: D.dock.cap, dockStock: D.dock.stock, crews: D.dock.crews, free: district.free(), medics: D.clinic.medics,
+        sick: s.people.filter(p => p.state === 'clinic').length, shipped: dd ? dd.shipped : null, shipText: shipText(),
+        goal: {state: D.goal.state, target: D.goal.target, byDay: D.goal.byDay, from: D.goal.from}},
+      me: me ? {bench: me.bench, pieces: me.pieces, earned: me.earned, fatigue: me.fatigue, turn: works.turnS(false)} : null,
+      trip: {tram, ship}, road, cap,
+    };
+  }
   function paintProjection() {
-    proj.zones = [];
+    proj.zones = []; proj.paints++;
     sv.paint((g, W, H) => {
-      g.fillStyle = 'rgba(6,14,20,0.74)'; g.fillRect(0, 0, W, H);
-      g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12);
-      const view = proj.view, mine = view === (mayor() ? 'district' : worker() ? 'me' : 'shop');
-      text(g, 'СТРАТЕГИЧЕСКИЙ ВИД', 30, 52, 32, INK.calm, {weight: 700});
-      const tabs = worker() ? [['me', 'МОЯ СМЕНА', 430, 170], ['shop', 'ЦЕХ', 608, 100], ['district', 'ПОСЕЛЕНИЕ', 716, 160]] : [['shop', 'ЦЕХ', 430, 112], ['district', 'ПОСЕЛЕНИЕ', 552, 160]];
-      for (const [k, t, bx, bw] of tabs) {
-        const by = 24, bh = 38, cur = view === k, hot = proj.hover && proj.hover.tab === k;
-        g.fillStyle = cur ? 'rgba(79,214,255,0.28)' : hot ? 'rgba(242,179,61,0.3)' : 'rgba(143,211,224,0.08)'; g.fillRect(bx, by, bw, bh);
-        g.strokeStyle = hot ? INK.attention : INK.line; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
-        text(g, t, bx + bw / 2, by + 27, 21, cur ? INK.text : INK.calm, {align: 'center', weight: 600});
-        proj.zones.push({x: bx, y: by, w: bw, h: bh, tab: k, label: 'вид: ' + t.toLowerCase()});
+      if (proj.view === 'map') {
+        mapShown.length = 0;
+        proj.zones = paintMap(g, W, H, mapState(), {shown: mapShown});
+      } else {
+        g.fillStyle = MAP_BG; g.fillRect(0, 0, W, H);
+        g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12);
+        const view = proj.view, mine = view === (mayor() ? 'district' : worker() ? 'me' : 'shop');
+        text(g, 'СТРАТЕГИЧЕСКИЙ ВИД', 30, 52, 32, INK.calm, {weight: 700});
+        let bx = 430;
+        for (const t of tabsOf()) {
+          const by = 24, bh = 38, cur = view === t.k, hot = proj.hover && proj.hover.tab === t.k;
+          g.fillStyle = cur ? 'rgba(79,214,255,0.28)' : hot ? 'rgba(242,179,61,0.3)' : 'rgba(143,211,224,0.08)'; g.fillRect(bx, by, t.w, bh);
+          g.strokeStyle = hot ? INK.attention : INK.line; g.lineWidth = 2; g.strokeRect(bx, by, t.w, bh);
+          text(g, t.t, bx + t.w / 2, by + 27, 21, cur ? INK.text : INK.calm, {align: 'center', weight: 600});
+          proj.zones.push({x: bx, y: by, w: t.w, h: bh, tab: t.k, label: 'вид: ' + t.t.toLowerCase()});
+          bx += t.w + 10;
+        }
+        const cash = view === 'district' ? D.budget : shop.s.fund;
+        text(g, `День ${shop.day()} · ${shop.clock()} · ×${speed} · ${view === 'district' ? 'бюджет поселения' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
+        text(g, mine ? 'ваша должность' : 'чужая: только смотреть', W - 30, 72, 17, mine ? INK.dim : INK.attention, {align: 'right'});
+        g.fillStyle = INK.line; g.fillRect(24, 80, W - 48, 2);
+        const zones = mine ? proj.zones : [];
+        if (view === 'district') paintDistrictView(g, W, H, zones, mine); else if (view === 'me') paintWorkerView(g); else paintShopView(g, W, H, zones, mine);
+        if (tNow < noteUntil) text(g, noteText, W / 2, H - 20, 22, INK.attention, {align: 'center', weight: 600});
+        else text(g, 'Глаза — мышь · E или клик — выбрать · V — свернуть · шаг или человек рядом сворачивают проекцию · тело остаётся в мире, время идёт', W / 2, H - 20, 18, INK.dim, {align: 'center'});
       }
-      text(g, mine ? 'ваша должность' : 'чужая: только смотреть', worker() ? 892 : 728, 52, 20, mine ? INK.dim : INK.attention);
-      const cash = view === 'district' ? D.budget : shop.s.fund;
-      text(g, `День ${shop.day()} · ${shop.clock()} · ×${speed} · ${view === 'district' ? 'бюджет поселения' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
-      g.fillStyle = INK.line; g.fillRect(24, 72, W - 48, 2);
-      const zones = mine ? proj.zones : [];
-      if (view === 'district') paintDistrictView(g, W, H, zones, mine); else if (view === 'me') paintWorkerView(g); else paintShopView(g, W, H, zones, mine);
-      if (tNow < noteUntil) text(g, noteText, W / 2, H - 20, 22, INK.attention, {align: 'center', weight: 600});
-      else text(g, 'Глаза — мышь · E или клик — выбрать · V — свернуть · шаг или человек рядом сворачивают проекцию · тело остаётся в мире, время идёт', W / 2, H - 20, 18, INK.dim, {align: 'center'});
       // the point of the eyes
       const ex = proj.cx * W, ey = proj.cy * H;
       g.strokeStyle = INK.attention; g.lineWidth = 2;
       g.beginPath(); g.arc(ex, ey, 10, 0, Math.PI * 2); g.stroke();
       g.beginPath(); g.moveTo(ex - 18, ey); g.lineTo(ex - 6, ey); g.moveTo(ex + 6, ey); g.lineTo(ex + 18, ey); g.stroke();
     });
+  }
+  // the focus and the lens of the map, and «пройти срез»: the focus walks down the ladder, rung by rung
+  const WALK_S = 1.6;
+  function mapMove(kind, d) {
+    stopWalk();
+    if (kind === 'rung') mp.focus = RUNGS[Math.max(0, Math.min(RUNGS.length - 1, RUNGS.indexOf(mp.focus) + d))];
+    else mp.lens = LENSES[(LENSES.indexOf(mp.lens) + d + LENSES.length) % LENSES.length];
+    dirty.proj = true;
+  }
+  function startWalk() { mp.walk = {i: 0, t: 0}; mp.focus = RUNGS[0]; mp.pulse = 0; dirty.proj = true; say('Пройти срез: от столицы к рабочему месту.', 4); }
+  function stopWalk() { if (mp.walk) { mp.walk = null; mp.pulse = null; dirty.proj = true; } }
+  function stepWalk(dt) {
+    if (!mp.walk) return;
+    mp.walk.t += dt;
+    if (mp.walk.t >= WALK_S) { mp.walk.t -= WALK_S; mp.walk.i++; mp.focus = RUNGS[mp.walk.i]; if (mp.walk.i >= RUNGS.length - 1) { mp.walk = null; mp.pulse = null; return; } }
+    mp.pulse = mp.walk.i + mp.walk.t / WALK_S;
   }
   function paintVisor() {
     const s = shop.s, d = s.days.at(-1);
@@ -1025,14 +1182,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       text(g, right, W - 18, H * 0.7, 34, INK.text, {align: 'right'});
     });
     const t = tNow < noteUntil ? noteText : '';
-    lens.mesh.visible = !proj.on;
-    note.mesh.visible = !!t && !proj.on;
+    note.mesh.visible = !!t && !covered;
     if (t) note.paint((g, W, H) => { g.fillStyle = 'rgba(30,22,8,0.72)'; g.fillRect(0, 0, W, H); text(g, t, W / 2, H * 0.7, fit(t, W, 32), INK.attention, {align: 'center', weight: 600}); });
   }
   function paintLabel(t) {
     if (t === labelText) return;
     labelText = t;
-    label.mesh.visible = !!t;
+    label.mesh.visible = !!t && !covered;
     if (t) label.paint((g, W, H) => { g.fillStyle = 'rgba(8,18,24,0.72)'; g.fillRect(0, 0, W, H); text(g, t, W / 2, H * 0.7, fit(t, W, 36), INK.text, {align: 'center'}); });
   }
 
@@ -1060,9 +1216,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   function gaze() {
     gazeHit = null;
     let hover = null, lhover = null;
-    if (proj.on) {
+    if (proj.on) {   // the eyes choose only on the live map; before that and after, nothing is there to choose
       const x = proj.cx * PW, y = proj.cy * PH;
-      const h = proj.zones.find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) || null;
+      const h = proj.phase === 'live' ? proj.zones.find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) || null : null;
       if ((h && h.label) !== (proj.hover && proj.hover.label)) dirty.proj = true;
       proj.hover = h;
       paintLabel('');
@@ -1159,9 +1315,14 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   }
   function use() {
     if (proj.on) {
+      if (proj.phase !== 'live') return;
+      stopWalk();
       const z = proj.hover;
       if (!z) return;
       if (z.tab) { proj.view = z.tab; proj.hover = null; dirty.proj = true; }
+      else if (z.rung) { mp.focus = z.rung; dirty.proj = true; }
+      else if (z.lens) { mp.lens = z.lens; dirty.proj = true; }
+      else if (z.look) { mp.focus = z.look; dirty.proj = true; }
       else if (z.appoint) { district.appoint(z.appoint); layoutDistrict(); dirty.proj = dirty.card = true; }
       else if (z.card) decide(z.card, z.key, z.label);
       else if (z.person) { shop.plan(z.person, z.shift); say(z.label + '.'); layoutFigures(); paintRing(); dirty.proj = true; }
@@ -1285,6 +1446,14 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (keys.has(code)) return;
     keys.add(code);
     if (proj.on && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(code)) closeProjection('Шаг — проекция свёрнута.');
+    if (proj.on && proj.phase === 'live' && proj.view === 'map') {   // the map: ↑↓ one rung, ←→ one lens, Space walks the slice
+      if (code === 'ArrowUp') { mapMove('rung', -1); return; }
+      if (code === 'ArrowDown') { mapMove('rung', 1); return; }
+      if (code === 'ArrowLeft') { mapMove('lens', -1); return; }
+      if (code === 'ArrowRight') { mapMove('lens', 1); return; }
+      if (code === 'Space') { if (mp.walk) stopWalk(); else startWalk(); return; }
+    }
+    if (proj.on && code !== 'KeyV') stopWalk();   // any other input stops the walk (the mouse eyes do not: they only look)
     if (code === 'KeyE') use();
     if (code === 'KeyV') { if (proj.on) closeProjection('Проекция свёрнута.'); else openProjection(); }
     if (code === 'KeyT') { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; say(`Время стенда ×${speed} (только для проверки).`); }
@@ -1325,11 +1494,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (dirty.lever || now - tLever > 1000) { paintLevers(); dirty.lever = false; tLever = now; }
     if (now - tBoard > 500) { paintBoard(); paintVisor(); paintNodes(); tBoard = now; }
     if (now - tRing > 700) { layoutFigures(); paintRing(); layoutDistrict(); if (scale === 'district') paintDistrictTable(); tRing = now; }
-    proj.k += ((proj.on ? 1 : 0) - proj.k) * (dt ? Math.min(1, dt * 10) : 1);
-    veil.material.opacity = 0.6 * proj.k;
-    veil.visible = sv.mesh.visible = proj.k > 0.02;
-    sv.mesh.material.opacity = proj.k;
-    if (proj.on && (dirty.proj || now - tProj > 150)) { paintProjection(); dirty.proj = false; tProj = now; }
+    stepProjection(dt);
+    if (proj.phase === 'live') {
+      stepWalk(dt);
+      const map = proj.view === 'map';
+      if (dirty.proj || now - tProj > (map ? 70 : 150)) { paintProjection(); dirty.proj = false; tProj = now; }
+    }
     renderer.render(scene, camera);
   }
 
@@ -1370,6 +1540,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const api = {shop, district, S, works, J, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
     key, look, use, openProjection, closeProjection, say, setPost, setScale, frame,
+    visor: {veil, sv, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapState, covered: () => covered,
     get scale() { return scale; },
     get speed() { return speed; }, set speed(x) { speed = x; },
     get held() { return held; }, get gazeHit() { return gazeHit; }, get label() { return labelText; }, get note() { return noteText; },
