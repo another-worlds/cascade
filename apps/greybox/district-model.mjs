@@ -113,13 +113,13 @@ export const CANDIDATES = [
 ];
 // how each style answers the cards of the shop; 'ask' sends the question up to the mayor
 const POLICY = {
-  push: {goal: r8 => r8 ? 'hire' : 'overtime', tired: 'hold', pay: 'refuse', back: 'later', weak: 'release', stock: 'more'},
-  care: {goal: () => 'hire', tired: 'back', pay: 'ask', back: 'yes', weak: 'keep', stock: 'more'},
-  smart: {goal: r8 => r8 ? 'hire' : 'both', tired: 'rest', pay: 'ask', back: 'yes', weak: 'keep', stock: 'more'},
+  push: {goal: r8 => r8 ? 'hire' : 'overtime', tired: 'hold', pay: 'refuse', back: 'later', weak: 'release', stock: 'more', drive: 'keep'},
+  care: {goal: () => 'hire', tired: 'back', pay: 'ask', back: 'yes', weak: 'keep', stock: 'more', drive: 'bonus'},
+  smart: {goal: r8 => r8 ? 'hire' : 'both', tired: 'rest', pay: 'ask', back: 'yes', weak: 'keep', stock: 'more', drive: 'bonus'},
 };
 const TOLD = {overtime: 'две смены по 12 часов', hire: 'найм, третья смена', both: 'найм и две смены по 12 часов',
   back: 'вернул три смены по 8 часов', rest: 'дал выходной самым уставшим', yes: 'вернул три смены по 8 часов',
-  keep: 'оставил слабого новичка учиться', more: 'заказал больше корпусов'};
+  keep: 'оставил слабого новичка учиться', more: 'заказал больше корпусов', bonus: 'выписал цеху премию: люди взялись за работу'};
 
 export function createDistrict(seed = 7) {
   const shop = createShop(seed);

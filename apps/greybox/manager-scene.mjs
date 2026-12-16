@@ -1061,7 +1061,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     }
     // people
     text(g, 'ЛЮДИ · СМЕНЫ · с завтрашних 06:00', 1030, 112, 19, INK.dim, {weight: 600});
-    text(g, 'усталость', 1300, 132, 15, INK.dim); text(g, 'недовольство', 1380, 132, 15, INK.dim);
+    text(g, 'устал.', 1290, 132, 15, INK.dim); text(g, 'недов.', 1348, 132, 15, INK.dim); text(g, 'мотив.', 1406, 132, 15, INK.dim);
     const list = s.people.filter(onBooks);
     const rh = Math.min(40, 720 / Math.max(1, list.length));
     list.forEach((p, i) => {
@@ -1069,8 +1069,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       text(g, p.name, 1030, y + rh * 0.52, Math.min(19, rh * 0.48), p.isNew ? '#f0a35e' : INK.text, {weight: 600});
       text(g, `${p.planOff ? 'отдых завтра' : p.planShift ? p.shift + ' → ' + p.planShift : 'смена ' + p.shift} · ${where(p)}`, 1030, y + rh * 0.92, Math.min(14, rh * 0.36), INK.dim);
       text(g, starText(p), 1206, y + rh * 0.6, Math.min(15, rh * 0.38), p.known ? INK.attention : INK.dim);
-      bar(g, 1300, y + rh * 0.34, 70, rh * 0.3, p.fatigue, heat(p.fatigue));
-      bar(g, 1380, y + rh * 0.34, 70, rh * 0.3, p.mood, heat(p.mood));
+      bar(g, 1290, y + rh * 0.34, 52, rh * 0.3, p.fatigue, heat(p.fatigue));
+      bar(g, 1348, y + rh * 0.34, 52, rh * 0.3, p.mood, heat(p.mood));
+      bar(g, 1406, y + rh * 0.34, 52, rh * 0.3, p.drive, heat(1 - p.drive));   // motivation: full and calm is good, low is red
       ['A', 'B', 'C', 'О'].forEach((k, j) => {
         const key = k === 'О' ? 'rest' : k, bx = 1462 + j * 27, by = y + rh * 0.12, bwid = 24, bhgt = rh * 0.74;
         const cur = place(p) === key;
@@ -1095,6 +1096,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     text(g, `ставка ${WAGE} кр в сутки · сдельно за свои модули`, 30, 252, 16, INK.dim);
     text(g, 'усталость', 30, 292, 17, INK.dim); bar(g, 150, 278, 300, 16, p.fatigue, heat(p.fatigue));
     text(g, 'недовольство', 30, 322, 17, INK.dim); bar(g, 150, 308, 300, 16, p.mood, heat(p.mood));
+    text(g, 'мотивация', 470, 292, 17, INK.dim); bar(g, 570, 278, 200, 16, p.drive, heat(1 - p.drive));
     text(g, `винт T20: ${works.turnS(false, 'torx_t20').toFixed(2).replace('.', ',')} с, ключ 10: ${works.turnS(false, 'socket10').toFixed(2).replace('.', ',')} с · уставшие руки медленнее`, 30, 354, 17, INK.dim);
     text(g, 'ПОРЯДОК РАБОТЫ', 30, 402, 19, INK.dim, {weight: 600});
     let wy = 432;
@@ -1329,7 +1331,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         hauler: {x: T.hauler.position.x, z: T.hauler.position.z, yaw: T.hauler.rotation.y, on: T.hauler.visible},
         pad: {inHull: D.works.inHull, per: SHUTTLE_N, ready: D.works.ready, built: D.works.built, store: D.works.store, crews: D.works.crews, pct: district.worksPct(), back: D.works.rejected,
           out: T.hulls.filter(h => h.state === 'tow' || h.state === 'ready').map(h => ({x: h.g.position.x, z: h.g.position.z, yaw: h.g.rotation.y}))},
-        veh: works.vehicles.map((m, i) => ({k: ['supply', 'out', 'fork'][i], x: m.g.position.x, z: m.g.position.z, yaw: m.g.rotation.y, hw: m.half[0], hl: m.half[1], on: m.g.visible, load: [m.left, m.load, m.carry][i] || 0})),
+        veh: works.vehicles.map((m, i) => ({k: ['supply', 'out', 'fork', 'tug'][i], x: m.g.position.x, z: m.g.position.z, yaw: m.g.rotation.y, hw: m.half[0], hl: m.half[1], on: m.g.visible, load: [m.left, m.load, m.carry, m.stage === 'run' ? m.load.reduce((a, x) => a + x.k, 0) : 0][i] || 0})),
         cargo: {state: S.SHIP.state, y: S.SHIP.y, z: S.SHIP.z, ...cargoBox()}},
       shop: {fund: s.fund, goal: {state: s.goal.state, target: s.goal.target, byDay: s.goal.byDay}, lastGood: sd ? sd.good : null, today: s.today.made - s.today.scrap,
         stock: s.stock, storeCap: STORE_CAP, order: s.order, pace: s.pace, people: staff.length, onShift: staff.filter(q => q.duty).length, benches: BENCHES,
@@ -1538,7 +1540,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     } else if (u.kind === 'clock') {
       gazeHit = near && worker() ? {kind: 'clock'} : null;
       paintLabel(!worker() ? 'Проходная: считыватель пропусков рабочих' : !near ? 'Считыватель — подойдите ближе' : works.H.clocked ? 'Проходная: E — закрыть смену' : 'Проходная: E — отметиться, открыть смену');
-    } else if (['wp', 'store', 'rack', 'fork', 'truck'].includes(u.kind)) {
+    } else if (['wp', 'store', 'rack', 'fork', 'truck', 'tug'].includes(u.kind)) {
       gazeHit = near && u.kind === 'wp' ? {kind: 'wp', u} : null;
       paintLabel(works.label(u, near));
     } else if (['jpanel', 'portscreen', 'info'].includes(u.kind)) {
@@ -1564,7 +1566,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         if (atWork && boss() && !p.known && p.bench >= 0) { gazeHit = {kind: 'watch', id: p.id}; act = ' · E — постоять рядом, посмотреть на руки'; }
         else if (atWork && boss() && p.fatigue > 0.5) { gazeHit = {kind: 'home', id: p.id}; act = ' · E — отпустить домой до завтра'; }
         else if (near && mayor() && p.state === 'manager') { gazeHit = {kind: 'report', id: p.id}; act = ' · E — спросить, как дела в цеху'; }
-        paintLabel(`${p.name} · ${where(p)} · усталость ${pct(p.fatigue)} · недовольство ${pct(p.mood)} · ${starText(p)}${act}`);
+        paintLabel(`${p.name} · ${where(p)} · усталость ${pct(p.fatigue)} · недовольство ${pct(p.mood)} · мотивация ${pct(p.drive)} · ${starText(p)}${act}`);
       }
     } else paintLabel('');
     if ((lhover && lhover.label) !== (leverHover && leverHover.label)) { leverHover = lhover; dirty.lever = true; }

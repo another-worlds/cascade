@@ -1,7 +1,9 @@
 // The works around the benches, for the manager bench (Misha's slice, a proposal): where the kits come
 // from, how a module is made, where it goes.
 // - A truck brings the daily order of kits from the city to the plaza; a loader carries them through the
-//   cargo gate to the store under the office, four pallets a trip. The benches eat kits from the store.
+//   cargo gate to the store under the office, four pallets a trip. A runner on an electric tug takes kits
+//   from the store to the crate beside each bench where someone works (Миша: «детали именно к рабочему
+//   столу»); a bench eats kits only from its own crate.
 // - On every bench lies the module in work: Alex's power module СМ-4 of Hangar Т-3 (`hangar-scene.mjs`), the
 //   same look, built from the same numbers (the spec below; `manager-check.mjs` binds it to his file). It comes
 //   from the kit closed, with everything inside but the power stage B, which lies in the tray of the kit. At the
@@ -24,7 +26,7 @@
 // the core is not on this page, so the page repeats its rules and its words; the numbers are checked
 // against Alex's files by `manager-check.mjs`. The layers that stay in the hull (stages A and C, caps,
 // sensor, cold plate) are drawn and their screws are real, but the bench does not take them out.
-import { PALLET, STORE_CAP, KIT_FEE, SUPPLY_H, PIECE } from './manager-model.mjs';
+import { PALLET, STORE_CAP, KIT_FEE, SUPPLY_H, PIECE, CRATE } from './manager-model.mjs';
 
 // ---------- Alex's module СМ-4: the spec ----------
 // Copied from `hangar-scene.mjs` (inside the closure of `run`, so it cannot be imported). When he changes his
@@ -106,7 +108,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
   const V3 = THREE.Vector3, unit = S.kit.unit, D = district.d;
   const lam = c => new THREE.MeshLambertMaterial({color: c});
   const M = {hull: lam(0x9aa7b3), dark: lam(0x1d2329), pallet: lam(0x7a5a3a), fork: lam(0xd8b23a), truck: lam(0x3f6f8f), truckOut: lam(0xb8552a),
-    glass: lam(0x1a2630), crate: lam(0xb8c7d3), kit: lam(0x7d8a5c), hit: new THREE.MeshBasicMaterial({visible: false}), ledOff: lam(COLOR.ledOff)};
+    glass: lam(0x1a2630), crate: lam(0xb8c7d3), kit: lam(0x7d8a5c), tug: lam(0x3f8f6a), hit: new THREE.MeshBasicMaterial({visible: false}), ledOff: lam(COLOR.ledOff)};
   for (const k of ['steel', 'black', 'alu', 'copper', 'pcb', 'blue', 'yellow', 'red', 'accent', 'foam']) M[k] = lam(COLOR[k]);
   // a box by its centre and size, under `parent`
   const put = (parent, x, y, z, w, h, d, mat, data) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); if (data) m.userData = data; parent.add(m); return m; };
@@ -236,9 +238,11 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     // the crate of kits on its pallet
     put(g, -1.4, -0.84, -0.8, 1.0, 0.12, 0.7, M.pallet);
     const crate = at(0.9, 0.45, 0.6, -1.4, -0.555, -0.8, M.kit, 'kit');
+    // the kits the runner brought lie on the crate, one box each (as many as the model has in it)
+    const inCrate = Array.from({length: CRATE}, (_, i) => at(0.26, 0.2, 0.4, -1.4 + (i - 1) * 0.29, -0.23, -0.8, M.hull, 'kit'));
     sign('КОМПЛЕКТ СМ-4', 0.5, 0.1, B.x - 0.947, 0.9 - 0.55, B.z - 0.8, 'e', 0.5);
     solids.push({x1: B.x - 1.9, x2: B.x - 0.9, y1: 0, y2: 0.6, z1: B.z - 1.15, z2: B.z - 0.45});
-    return {g, spot, tray, ktray, button, table, shelf, modG, layers, heads, hole, board, crate, last: null};
+    return {g, spot, tray, ktray, button, table, shelf, modG, layers, heads, hole, board, crate, inCrate, last: null};
   });
   // a layer: where it lies, in the frame of the bench (position, yaw), or null
   const layerPose = (li, w) => w === 'mod' ? [modPt(SLOT_BOX[LAYERS[li].key][0]), YAW] : w === 'stand' ? [STAND[li], 0] : w === 'kit' ? [KITAT, 0] : null;
@@ -308,6 +312,8 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     if (u.kind === 'store') return `Склад: ${shop.s.stock} комплектов · заказ ${shop.s.order} в сутки, машина в ${hm(SUPPLY_H)} · комплект ${KIT_FEE} кр`;
     if (u.kind === 'rack') return `Готовые модули ждут машину в док: ${W.rack}`;
     if (u.kind === 'fork') return W.fork.carry ? `Погрузчик: везёт ${W.fork.what === 'kits' ? 'комплекты на склад' : 'модули к машине'}` : 'Погрузчик';
+    if (u.kind === 'tug') return tug.load.length ? `Развозчик: везёт ${tug.load.reduce((a, x) => a + x.k, 0)} комплектов к станкам ${tug.load.map(x => x.bench + 1).join(', ')}` : `Развозчик комплектов: раз в час подвозит со склада к станкам, где работают · привёз за всё время ${shop.s.fed}`;
+    if (u.kind === 'wp' && u.what === 'kit' && (!me() || u.b !== mine())) return `Ящик у станка ${u.b + 1}: ${crateSeen(u.b)} из ${CRATE} комплектов · развозчик подвозит со склада`;
     if (u.kind === 'truck') return u.out ? `Машина в док: в кузове ${W.out.load} модулей` : `Машина с сырьём: в кузове ${W.supply.left} комплектов`;
     const p = me(), b = mine(), who = shop.staff().find(q => q.duty && q.bench === u.b && !q.byHand);
     if (!p) return who ? `Станок ${u.b + 1}: ${who.name}, модуль готов на ${Math.round(who.acc * 100)} %` : `Станок ${u.b + 1}`;
@@ -319,7 +325,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     const w = u.what, h = H.hand;
     if (w === 'kit') {
       if (H.tool || h !== null) return `Комплекты СМ-4 · рука занята: ${held()}`;
-      if (!wp.mod) return shop.s.stock < 1 && !p.kit ? 'Комплекты СМ-4: на складе пусто' : 'Комплекты СМ-4: E — подать комплект на верстак (корпус закрыт, силовой ключ B в лотке)';
+      if (!wp.mod) return shop.s.stock < 1 && shop.s.crate[b] < 1 && !p.kit ? 'Комплекты СМ-4: ящик пуст, на складе пусто' : `Ящик у станка: ${shop.s.crate[b]} из ${CRATE}. Комплекты СМ-4: E — подать комплект на верстак (корпус закрыт, силовой ключ B в лотке)`;
       return isKit(wp) ? 'Комплект СМ-4 собран как пришёл: E — вернуть на стойку' : 'Комплекты СМ-4 · на верстаке модуль в работе';
     }
     if (w === 'test') return 'Кнопка «Тест» стенда верстака · Проверяет модуль на верстаке под нагрузкой';
@@ -358,12 +364,12 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       if (H.tool) return `рука занята: ${TOOL_NAME[H.tool]} — повесьте на пояс или на щит`;
       if (h !== null) return `рука занята: ${pname(h)}`;
       if (!wp.mod) {
-        if (!shop.takeKit(p.id)) return 'Комплектов нет: склад пуст. Машина с сырьём приходит в 07:00.';
+        if (!shop.takeKit(p.id)) return 'Комплектов нет: ящик у станка и склад пусты. Машина с сырьём приходит в 07:00.';
         Object.assign(wp, kitState()); H.serial = (b + 1) * 100 + p.pieces + 1;
         return '';
       }
       if (!isKit(wp)) return 'Комплект возвращают таким, каким он пришёл: корпус закрыт, силовой ключ B в лотке.';
-      Object.assign(wp, blank()); p.kit = false; shop.s.stock++;
+      shop.putBack(p.id); Object.assign(wp, blank());
       return '';
     }
     if (w === 'test') {
@@ -510,7 +516,54 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
   const N = {home: P2(8.9, 9.3), gin: P2(7, 10.5), gout: P2(7, 14.5), lane: P2(9.25, 17.5), sup: P2(9.25, 23), mod: P2(10.1, 46), a1: P2(7, -3.2), a2: P2(3.2, -3.2), store: P2(3.2, -6.4), rack: P2(9.3, 10.9)};
   const fork = mover(forkG, 5, [0.6, 1.3]);
   Object.assign(fork, {job: null, what: '', wait: 0}); forkG.position.copy(N.home); forkG.rotation.y = Math.PI;
-  const W = {rack: 0, pending: 0, supply, out, fork, trips: 0, runs: 0, loaders: 0};
+  // the runner's tug: a small electric tractor with a flat trailer; it waits by the store, loads there and drives the
+  // lanes in front of the benches (row 1 at z −0.9, row 2 at z 5.0, joined by the aisle at x −7), stopping by each
+  // crate it brings kits to. Off the ways the body walks (the gate, the aisle at z 4, the stairs).
+  const tugG = new THREE.Group(); tugG.userData = {kind: 'tug'}; scene.add(tugG);
+  put(tugG, 0, 0.45, 0.45, 0.8, 0.6, 0.7, M.tug); put(tugG, 0, 1.0, 0.25, 0.7, 0.05, 0.5, M.dark); put(tugG, 0, 0.7, 0.62, 0.5, 0.35, 0.05, M.glass);
+  put(tugG, 0, 0.3, -0.45, 0.8, 0.08, 1.0, M.steel);
+  for (const [x, z] of [[-0.38, 0.55], [0.38, 0.55], [-0.38, -0.7], [0.38, -0.7]]) put(tugG, x, 0.16, z, 0.1, 0.32, 0.32, M.dark);
+  const tugLoad = Array.from({length: 6}, (_, i) => put(tugG, -0.2 + (i % 2) * 0.4, 0.5, -0.8 + Math.floor(i / 2) * 0.32, 0.36, 0.3, 0.28, M.hull));
+  tugG.traverse(o => { o.userData = tugG.userData; }); pick.push(tugG);
+  const T = {home: P2(-1.6, -7.2), load: P2(-1.6, -8.2), lane1: -0.9, lane2: 5.0, cross: -7};
+  const tug = mover(tugG, 3, [0.45, 0.95]);
+  Object.assign(tug, {queue: [], load: [], wait: 0, stage: 'home'});
+  tugG.position.copy(T.home); tugG.rotation.y = Math.PI;
+  const pend = Array(BENCH.length).fill(0);   // kits the model put in a crate that the tug has not brought yet
+  const crateSeen = b => Math.max(0, shop.s.crate[b] - pend[b]);
+  const crateAt = b => P2(BENCH[b].x - 1.4, b < 4 ? T.lane1 : T.lane2);
+  // a loop from the store past the crates of `load` (row 1 west to east, then row 2) and back to the store
+  function tugRoute(load) {
+    const r1 = load.filter(x => x.bench < 4).sort((a, b) => BENCH[a.bench].x - BENCH[b.bench].x), r2 = load.filter(x => x.bench >= 4).sort((a, b) => BENCH[a.bench].x - BENCH[b.bench].x);
+    const legs = [];
+    let at = P2(T.home.x, T.lane1);
+    legs.push({path: [at.clone()], drop: null});
+    for (const x of r1) { const p = crateAt(x.bench); legs.push({path: [p], drop: x}); at = p; }
+    if (r2.length) {
+      legs.push({path: [P2(T.cross, T.lane1), P2(T.cross, T.lane2)], drop: null});
+      for (const x of r2) { const p = crateAt(x.bench); legs.push({path: [p], drop: x}); }
+      legs.push({path: [P2(T.cross, T.lane2), P2(T.cross, T.lane1)], drop: null});
+    }
+    legs.push({path: [P2(T.home.x, T.lane1), T.home.clone()], drop: null});
+    return legs;
+  }
+  function moveTug(dt) {
+    if (tug.wait > 0) { tug.wait -= dt; return; }
+    if (tug.stage === 'home') {
+      if (!tug.queue.length) return;
+      tug.stage = 'loading'; tug.path = [T.load.clone()]; return;
+    }
+    if (tug.stage === 'loading') {
+      if (!go(tug, dt)) return;
+      tug.load = tug.queue.splice(0, tug.queue.length); tug.legs = tugRoute(tug.load); tug.stage = 'run'; tug.path = tug.legs[0].path.map(v => v.clone()); tug.wait = 0.6; return;
+    }
+    if (!go(tug, dt)) return;
+    const leg = tug.legs.shift();
+    if (leg.drop) { pend[leg.drop.bench] = Math.max(0, pend[leg.drop.bench] - leg.drop.k); tug.load = tug.load.filter(x => x !== leg.drop); tug.wait = 0.5; W.feeds++; }
+    if (tug.legs.length) tug.path = tug.legs[0].path.map(v => v.clone());
+    else { tug.stage = 'home'; tugG.rotation.y = Math.PI; }
+  }
+  const W = {rack: 0, pending: 0, supply, out, fork, tug, trips: 0, runs: 0, loaders: 0, feeds: 0};
   const notes = [];   // lines for the visor of a worker: the bell of the shift
   const cp = list => list.map(v => v.clone());
   // what the loader does next: kits first, then modules to the truck, then home
@@ -551,6 +604,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       Object.assign(supply, {state: 'coming', left: e.n, path: [SUP.stop.clone()]});
       supply.g.visible = true; supply.g.position.copy(SUP.gate); supply.g.rotation.y = Math.PI;
     } else if (e.type === 'made' && !e.scrap) W.rack++;
+    else if (e.type === 'feed') { pend[e.bench] += e.k; const q = tug.queue.find(x => x.bench === e.bench); if (q) q.k += e.k; else tug.queue.push({bench: e.bench, k: e.k}); }
   }
   let lastDay = -1;
   function tick({dt, pace, snap}) {
@@ -558,17 +612,22 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     if (day !== lastDay) { lastDay = day; W.rack = 0; }   // what the truck did not take by 06:00 is in the count of the dock
     if (snap) {   // a time-lapse: the vehicles stand, the counts are the model's
       W.pending = 0; supply.left = 0; fork.carry = 0; fork.job = null; fork.g.position.copy(N.home);
+      pend.fill(0); tug.queue = []; tug.load = []; tug.legs = []; tug.path = []; tug.stage = 'home'; tug.wait = 0; tugG.position.copy(T.home); tugG.rotation.y = Math.PI;
       if (supply.state !== 'none') { supply.state = 'none'; supply.g.visible = false; }
       if (out.state !== 'parked') { out.state = 'parked'; out.g.position.copy(OUT.park); out.g.rotation.y = 0; }
       S.dock.arrived = S.SHIP.state === 'docked' ? Math.min(48, D.dock.cap, shop.s.today.made - shop.s.today.scrap) : 0;
       out.load = 0; W.rack = 0;
-      place(supply); place(out); place(fork);
-    } else { moveFork(dt * pace); moveTrucks(dt * pace); }
+      place(supply); place(out); place(fork); place(tug);
+    } else { moveFork(dt * pace); moveTrucks(dt * pace); moveTug(dt * pace); }
     kits.count = Math.max(0, Math.min(STORE_CAP, shop.s.stock - W.pending));
     rackBoxes.forEach((m, i) => { m.visible = i < W.rack; });
     supLoad.forEach((m, i) => { m.visible = i < Math.ceil(supply.left / PALLET); });
     outLoad.forEach((m, i) => { m.visible = i < out.load; });
     forkLoad.kits.visible = fork.carry > 0 && fork.what === 'kits'; forkLoad.mods.visible = fork.carry > 0 && fork.what === 'mods';
+    const onTug = tug.stage === 'run' ? tug.load.reduce((a, x) => a + x.k, 0) : 0;
+    tugLoad.forEach((m, i) => { m.visible = i < Math.min(6, onTug); });
+    // the crates by the benches: as high as the kits in them (an empty one is a low tray the eyes still find)
+    benchKit.forEach((K, b) => { const n = crateSeen(b); K.inCrate.forEach((m, i) => { m.visible = i < n; }); });
     const p = me();
     if (p) {
       const on = p.state === 'staff' && p.duty;
@@ -598,5 +657,5 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     }
   }
   return {W, H, wp, LAYERS, pick, notes, label, use, press, hold, clock, onEvent, tick, benchKit, me, mine, turnS, steps, handLine, lanes: {supply: SUP, out: OUT},
-    vehicles: [supply, out, fork], N, kits, stageOf};
+    vehicles: [supply, out, fork, tug], N, kits, stageOf, crateSeen};
 }

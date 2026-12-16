@@ -6,7 +6,7 @@
 // Usage (from apps/greybox, after npm ci): node manager-check.mjs
 // Each check names what it proves; the exit code is not 0 if one fails.
 import * as REAL from 'three';
-import { createShop, dayOf, KIT_FEE, STORE_CAP, PIECE } from './manager-model.mjs';
+import { createShop, dayOf, KIT_FEE, STORE_CAP, PIECE, DRIVE0, DRIVE_FEE, CRATE, driveK } from './manager-model.mjs';
 import { createDistrict, DOCK_CAP, grantOf, HAUL_H } from './district-model.mjs';
 import { SPEC, PIECE_TURNS } from './works-scene.mjs';
 
@@ -123,9 +123,9 @@ const tot = (list, k) => list.reduce((a, m) => a + sum(m, k), 0);
 }
 // 6g. The order of kits: the benches eat from the store, a truck fills it once a day, the fund pays.
 {
-  const m = createShop(7), fund0 = m.s.fund, stock0 = m.s.stock;
+  const m = createShop(7), fund0 = m.s.fund, stock0 = m.s.stock + m.near();   // (the store and the crates by the benches the runner fills from it)
   m.advance(0.9);
-  check(m.s.stock < stock0 && m.s.fund === fund0, 'store: the benches take kits from the store before the truck comes', `${stock0} → ${m.s.stock}`);
+  check(m.s.stock + m.near() < stock0 && m.s.fund === fund0, 'store: the benches use kits from the store (through their crates) before the truck comes', `${stock0} → ${m.s.stock + m.near()}`);
   m.advance(0.2);
   check(m.s.supply && m.s.supply.n === 24 && m.s.fund === fund0 - 24 * KIT_FEE, 'store: at 07:00 the truck brings the order, and the fund pays for it', `−${24 * KIT_FEE} кр`);
   const poor = createShop(7); poor.s.fund = 50; poor.advance(1.1);
@@ -140,6 +140,57 @@ const tot = (list, k) => list.reduce((a, m) => a + sum(m, k), 0);
   const cardd = run(m => m.decide('goal', 'overtime'), 2);
   const sc = cardd.openCards().find(c => c.kind === 'stock');
   check(sc && cardd.decide(sc.id, 'more') && cardd.s.order === sc.need && sc.need >= 36, 'store: the card «Корпуса кончаются» sets the lever when chosen', `order ${cardd.s.order}`);
+}
+// 6g2. Kits to the table (Миша, 16.12.2026): a runner brings kits from the store to the crate beside each bench
+// where someone works; a bench takes its next kit only from its own crate. No kit appears or disappears on the way.
+{
+  const m = createShop(7), s = m.s, busy = () => new Set(m.staff().filter(p => p.duty && p.bench >= 0).map(p => p.bench));
+  const b0 = busy();
+  check(b0.size > 0 && [...b0].every(b => s.crate[b] === CRATE) && s.crate.every((k, b) => b0.has(b) || k === 0) && s.stock === 30 - CRATE * b0.size,
+    'runner: at the start the crates of the benches in work are full, the free benches get nothing, the kits came from the store', `crates ${s.crate.join(' ')}, store ${s.stock}`);
+  const fed = s.fed; m.advance(1.1);
+  check(s.fed > fed && s.runs >= 2, 'runner: an hour later it comes round again and tops the crates up', `${s.runs} rounds, ${s.fed} kits brought`);
+  // conservation: what came in = what is in the store, in the crates, in hands and made into modules
+  const c = createShop(7), cs = c.s, start = cs.stock + cs.crate.reduce((a, k) => a + k, 0) + cs.people.filter(p => p.kit).length;
+  let came = 0; for (let h = 0; h < 72; h++) { c.advance(1); for (const e of c.drain()) if (e.type === 'truck') came += e.n; }
+  const made = cs.days.reduce((a, d) => a + d.made, 0) + cs.today.made, end = cs.stock + c.near() + cs.people.filter(p => p.kit).length;
+  check(start + came === end + made, 'runner: over three days every kit is in the store, in a crate, in hands or in a module', `${start} + ${came} = ${end} + ${made}`);
+  // a bench with an empty crate stands, even with kits in the store, till the runner comes; then it works
+  const d = createShop(7), ds = d.s, p = d.staff().find(q => q.duty && q.bench >= 0);
+  ds.crate[p.bench] = 0; p.kit = false; ds.runAt = ds.t + 1; const idle0 = ds.today.idleH, acc0 = p.acc;
+  d.advance(0.5);
+  check(ds.stock > 0 && !p.kit && p.acc === acc0 && ds.today.idleH > idle0, 'runner: a bench with an empty crate stands, though the store has kits', `store ${ds.stock}, idle ${ds.today.idleH.toFixed(2)} h`);
+  d.advance(0.6);
+  check(p.kit || p.acc > acc0, 'runner: when it has been round, the bench works again', `crate ${ds.crate[p.bench]}`);
+}
+// 6g3. Motivation (Миша, 16.12.2026): a number of its own beside fatigue and discontent; long hours, an empty
+// bench and a refused bonus take it down, rest, a bonus and a goal met bring it back; low motivation slows the hands.
+{
+  const plain = run(() => {}, 7), four = run(m => m.setOver(4), 7), two = run(m => m.setOver(2), 7);
+  check(Math.abs(avg(plain, 'drive') - DRIVE0) < 0.03 && Math.abs(avg(two, 'drive') - DRIVE0) < 0.03 && avg(four, 'drive') < 0.7, 'motivation: three shifts of 8 and two hours of overtime keep it; a week of four hours over takes it down', `${avg(plain, 'drive').toFixed(2)}, ${avg(two, 'drive').toFixed(2)}, ${avg(four, 'drive').toFixed(2)}`);
+  check(driveK({drive: DRIVE0}) === 1 && Math.abs(driveK({drive: 0.3}) - 0.75) < 1e-9 && driveK({drive: 1}) > 1, 'motivation: the hands work at the norm with the motivation a person comes with, a quarter slower at 30 %, a little faster above it');
+  // the same shop, the same seed: only the motivation differs, the hands make fewer modules
+  const hi = createShop(7), lo = createShop(7);
+  for (const p of lo.s.people) p.drive = 0.3;
+  hi.advance(8); lo.advance(8);
+  check(lo.s.today.made < hi.s.today.made, 'motivation: a shop without motivation makes fewer modules in the same hours', `${hi.s.today.made} vs ${lo.s.today.made}`);
+  // the pay card moves it both ways
+  const pay = createShop(7), refuse = createShop(7);
+  for (const m of [pay, refuse]) { for (const p of m.staff()) { p.mood = 0.6; p.drive = 0.5; } m.advance(24); }
+  const cp = pay.openCards().find(c => c.kind === 'pay'), cr = refuse.openCards().find(c => c.kind === 'pay');
+  const d0 = avg(pay, 'drive'), r0 = avg(refuse, 'drive');
+  check(cp && cr && pay.decide(cp.id, 'pay') && refuse.decide(cr.id, 'refuse') && avg(pay, 'drive') > d0 + 0.1 && avg(refuse, 'drive') < r0 - 0.05, 'motivation: a paid bonus lifts it, a refused one takes it down', `${d0.toFixed(2)} → ${avg(pay, 'drive').toFixed(2)}; ${r0.toFixed(2)} → ${avg(refuse, 'drive').toFixed(2)}`);
+  // when it is low the foreman puts a card on the stack; the bonus is paid from the fund
+  const low = createShop(7); for (const p of low.s.people) p.drive = 0.2; low.advance(24);
+  const cd = low.openCards().find(c => c.kind === 'drive'), f0 = low.s.fund, l0 = avg(low, 'drive');
+  check(!!cd && low.decide(cd.id, 'bonus') && low.s.fund === f0 - DRIVE_FEE && avg(low, 'drive') > l0 + 0.2, 'motivation: low motivation brings the card «Люди работают без огонька»; the bonus comes from the fund and lifts it', cd ? cd.text : 'no card');
+  // an empty bench takes it down; rest brings it back to where it was, not above
+  const idle = createShop(7), ip = idle.staff().find(q => q.duty && q.bench >= 0);
+  idle.s.stock = 0; idle.s.crate.fill(0); for (const p of idle.s.people) p.kit = false;
+  const i0 = ip.drive; idle.advance(4);
+  check(ip.drive < i0, 'motivation: hours at a bench with nothing on it take it down', `${i0.toFixed(2)} → ${ip.drive.toFixed(2)}`);
+  idle.advance(48);
+  check(idle.staff().every(p => p.drive <= DRIVE0 + 1e-9), 'motivation: rest brings it back no higher than a person came with');
 }
 // 6h. One standing goal; when its day has come, ask the post above for a new one with a new budget.
 {
@@ -1002,7 +1053,7 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   const top = li => li === 2 ? K.layers[2].localToWorld(new REAL.Vector3(-0.16, 0.01, 0)) : li === 4 ? K.layers[4].localToWorld(new REAL.Vector3(0, 0.03, 0)) : K.layers[li].children.at(-1);
   const E = () => { press('KeyE'); if (H.tool && H.hand !== null) mixed++; };
   walk([-3, 16], [0, 14.5], [0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
-  const store = () => s.stock;
+  const store = () => s.stock + s.crate[b];   // the kits for this bench: in its crate and in the store (the runner brings them from one to the other)
   const tapKit = () => { const n = store(); eyeOn(K.crate); const l = A.label; A.key('KeyE', true); const d = store() - n; tick(); A.key('KeyE', false); tick(); return [d, l]; };
   const [d0, l0] = tapKit();
   check(!wp.mod && !me.kit && d0 === 0 && /отметьтесь на проходной/.test(l0 || ''), 'worker: at the bench before clocking in, the hands do nothing', l0 || '');
@@ -1016,7 +1067,7 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   const [d1, l1] = tapKit();
   const atK = li => wp.at[li];
   check(l1 && /Комплекты СМ-4/.test(l1) && d1 === -1 && me.kit && wp.mod && wp.at.every((w, i) => w === (i === 4 ? 'kit' : 'mod')) && wp.tight.every((t, i) => t.every(x => x === (i !== 4))),
-    'worker: E on the crate puts a kit on the bench: one kit less in the store, the module closed with all its layers but the stage B, which lies in the tray of the kit', l1);
+    'worker: E on the crate puts a kit on the bench: one kit less in the crate and the store, the module closed with all its layers but the stage B, which lies in the tray of the kit', l1);
   tick(30);
   // it is Alex's module: every layer where his SLOT_BOX puts it, every tight head where his FASTEN puts it, in his materials
   const look = Kx => {
@@ -1164,7 +1215,7 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   const bwd = BWD.map(doit);
   bare();
   const [d2, l3] = tapKit();
-  check(bwd.every(Boolean) && wp.mod === false && !me.kit && d2 === 1 && me.pieces === pieces + 1, 'worker: the module comes apart the same way back, the stage B is in the tray again, and the kit is back on the stand: one kit more in the store', `${bwd.join(' ')}, kit ${me.kit}, store ${d2 > 0 ? '+' : ''}${d2} · ${l3}`);
+  check(bwd.every(Boolean) && wp.mod === false && !me.kit && d2 === 1 && me.pieces === pieces + 1, 'worker: the module comes apart the same way back, the stage B is in the tray again, and the kit is back on the stand: one kit more in the crate and the store', `${bwd.join(' ')}, kit ${me.kit}, store ${d2 > 0 ? '+' : ''}${d2} · ${l3}`);
   // the people of the model show the same module in their own steps
   {
     const p = A.shop.staff().find(q => q.duty && q.bench >= 0 && !q.byHand), Kp = Wk.benchKit[p.bench];
