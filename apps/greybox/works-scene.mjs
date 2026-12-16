@@ -2,12 +2,16 @@
 // from, how a module is made, where it goes.
 // - A truck brings the daily order of kits from the city to the plaza; a loader carries them through the
 //   cargo gate to the store under the office, four pallets a trip. The benches eat kits from the store.
-// - On every bench lies the module in work: a hull, then a board, a power unit and a cooler in it, then a
-//   cover on four screws. At the benches of other people it follows their progress in the model. At your
-//   own bench (the post of a worker) you make it by hand: take a hull, put it in the fixture, mount the
-//   parts, close the cover, drive the screws with the driver (hold E), hand the module in. Every step
-//   also goes backwards: screws out, cover off, parts out. This is the way of Hangar T-3, where a module
-//   is taken apart with tools layer by layer (BODY-2: every action is by a hand within reach).
+// - On every bench lies the module in work: Alex's power module СМ-4 of Hangar Т-3 (`hangar-scene.mjs`), the
+//   same look, built from the same numbers (the spec below; `manager-check.mjs` binds it to his file). It comes
+//   from the kit closed, with everything inside but the power stage B, which lies in the tray of the kit. At the
+//   benches of other people it follows their progress in the model. At your own bench (the post of a worker)
+//   you work it with Alex's hands, tools and rules: the screwdriver T20 from the shadow board, the 8 screws of
+//   the cover (hold E on each), the cover onto the stand, the key 10 for the 4 nuts of the busbar, the busbar
+//   and the driver board off, the stage B into its slot and its 2 screws, everything back in the opposite
+//   order, then E on the test panel of the bench; the module goes on to the rack. Every step also goes
+//   backwards: the same steps in reverse take the stage out again, and the kit goes back to the stand.
+//   A tool or a part is in the hand, never both; the belt takes tools (Q hangs, 1–4 draw).
 // - The loader carries finished modules from the rack by the cargo gate to a truck; the truck takes them
 //   to the dock, to the pile by the ramp of the cargo ship.
 //
@@ -15,24 +19,100 @@
 // loader and the trucks are a picture of them that runs in bench seconds, while an hour of the bench is six
 // seconds: the truck that came at 07:00 is unloaded by noon, and the store on the floor fills later than the
 // number on the board. With the bench time at ×5 and more the vehicles stand and the
-// counts jump. A kit is one box here: the hull and its three parts are not counted apart.
+// counts jump. A kit is one crate here. The work on the module is a JS stand-in for the rules of the world
+// core (`crates/cascade-core/src/service.rs`: `turn`, `take_out`, `put_in`, `covered`, `module_problems`):
+// the core is not on this page, so the page repeats its rules and its words; the numbers are checked
+// against Alex's files by `manager-check.mjs`. The layers that stay in the hull (stages A and C, caps,
+// sensor, cold plate) are drawn and their screws are real, but the bench does not take them out.
 import { PALLET, STORE_CAP, KIT_FEE, SUPPLY_H, PIECE } from './manager-model.mjs';
 
-export const PARTS = [
-  {name: 'плата', color: 0x2f8f5b, size: [0.42, 0.03, 0.28], at: [0, 0.095, 0]},
-  {name: 'блок питания', color: 0xd8b23a, size: [0.14, 0.11, 0.2], at: [-0.12, 0.165, 0]},
-  {name: 'радиатор', color: 0x7fb7d9, size: [0.2, 0.09, 0.2], at: [0.1, 0.155, 0]},
+// ---------- Alex's module СМ-4: the spec ----------
+// Copied from `hangar-scene.mjs` (inside the closure of `run`, so it cannot be imported). When he changes his
+// module the check in `manager-check.mjs` («Alex's module changed in hangar-scene.mjs: update the bench») fails.
+export const MOD = {w: 0.9, d: 0.6, h: 0.4};   // hangar-scene.mjs `MOD`: origin at the bottom centre, x along 0.9 m, z across, y up
+export const SLOT_BOX = {   // hangar-scene.mjs `SLOT_BOX`: [x, y, z] centre, [sx, sy, sz], material
+  cover: [[0, 0.41, 0], [0.9, 0.02, 0.6], 'alu'],
+  driver: [[-0.13, 0.19, -0.065], [0.5, 0.012, 0.17], 'pcb'],
+  busbar: [[-0.08, 0.15, -0.2], [0.62, 0.02, 0.06], 'copper'],
+  stage_a: [[-0.26, 0.105, -0.12], [0.15, 0.05, 0.2], 'black'],
+  stage_b: [[-0.08, 0.105, -0.12], [0.15, 0.05, 0.2], 'black'],
+  stage_c: [[0.10, 0.105, -0.12], [0.15, 0.05, 0.2], 'black'],
+  caps: [[0.31, 0.17, 0.02], [0.2, 0.18, 0.4], 'blue'],
+  sensor: [[-0.33, 0.11, 0.16], [0.1, 0.06, 0.08], 'black'],
+  plate: [[0, 0.06, 0], [0.84, 0.04, 0.54], 'alu']
+};
+export const FASTEN = {   // hangar-scene.mjs `FASTEN`: fastener positions on top of each slot, module frame
+  cover: [[-0.42, 0.42, -0.27], [0, 0.42, -0.27], [0.42, 0.42, -0.27], [0.42, 0.42, 0], [0.42, 0.42, 0.27], [0, 0.42, 0.27], [-0.42, 0.42, 0.27], [-0.42, 0.42, 0]],
+  driver: [],
+  busbar: [[-0.34, 0.16, -0.2], [-0.14, 0.16, -0.2], [0.06, 0.16, -0.2], [0.2, 0.16, -0.2]],
+  stage_a: [[-0.26, 0.13, -0.2], [-0.26, 0.13, -0.04]],
+  stage_b: [[-0.08, 0.13, -0.2], [-0.08, 0.13, -0.04]],
+  stage_c: [[0.10, 0.13, -0.2], [0.10, 0.13, -0.04]],
+  caps: [[0.31, 0.09, -0.2], [0.31, 0.09, 0.24]],
+  sensor: [[-0.33, 0.14, 0.16]],
+  plate: [[-0.4, 0.08, -0.25], [0.4, 0.08, -0.25], [0.4, 0.08, 0.25], [-0.4, 0.08, 0.25]]
+};
+export const HEAD = {socket8: 0.0075, socket10: 0.009, socket13: 0.0115, torx_t20: 0.0075};   // hangar-scene.mjs `HEAD`: head radii, drawn 1.5 × real
+export const TOOL_NAME = {socket8: 'Ключ 8', socket10: 'Ключ 10', socket13: 'Ключ 13', torx_t20: 'Отвёртка T20'};   // hangar-scene.mjs `TOOL_NAME` (his tester and probe stay in the hall: nothing is charged here, nothing to diagnose)
+export const TOOL_SPEED = {socket8: 0.55, socket10: 0.7, socket13: 0.95, torx_t20: 0.45};   // hangar-scene.mjs `TOOL_SPEED`: seconds per fastener; loosening takes ×1.2
+// service.rs `MODULE_SLOTS` (the layers in his order: key, name, tool, fasteners, `under`) and `Kind::own_g` (grams)
+export const LAYERS = [
+  {key: 'cover', name: 'Крышка', tool: 'torx_t20', n: 8, under: [], g: 3200},
+  {key: 'driver', name: 'Плата драйверов', tool: null, n: 0, under: [0], g: 400},
+  {key: 'busbar', name: 'Шина постоянного тока', tool: 'socket10', n: 4, under: [0], g: 2600},
+  {key: 'stage_a', name: 'Силовой ключ A', tool: 'torx_t20', n: 2, under: [1, 2], g: 1100},
+  {key: 'stage_b', name: 'Силовой ключ B', tool: 'torx_t20', n: 2, under: [1, 2], g: 1100},
+  {key: 'stage_c', name: 'Силовой ключ C', tool: 'torx_t20', n: 2, under: [1, 2], g: 1100},
+  {key: 'caps', name: 'Конденсаторная батарея', tool: 'socket13', n: 2, under: [2], g: 6500},
+  {key: 'sensor', name: 'Датчик тока', tool: 'torx_t20', n: 1, under: [2], g: 300},
+  {key: 'plate', name: 'Плита охлаждения', tool: 'socket10', n: 4, under: [3, 4, 5, 6], g: 9000},
 ];
-export const TURN_S = 0.5;   // seconds to drive one screw with rested hands; loosening takes 1.2 of it, as in Hangar T-3
+export const HEAD_TEXT = {socket8: 'головка 8 мм', socket10: 'головка 10 мм', socket13: 'головка 13 мм', torx_t20: 'шлиц T20'};   // service.rs `Tool::head`: what a refusal says
+export const MODULE_G = 18000;   // service.rs `Kind::own_g`, PowerModule
+// the colours of his materials (hangar-scene.mjs `M`)
+export const COLOR = {steel: 0x56616c, black: 0x24282d, alu: 0xb4bcc4, copper: 0xc27a45, pcb: 0x2f7d4f, blue: 0x3f6fb0, yellow: 0xe6c440, red: 0xc8402e, accent: 0xe0783a, foam: 0x30363d, ledOff: 0x3a2a2a};
+export const SPEC = {MOD, SLOT_BOX, FASTEN, HEAD, TOOL_NAME, TOOL_SPEED, LAYERS, HEAD_TEXT, MODULE_G, COLOR};
+
+// the layers the bench takes out and puts back; the others stay in the hull
+const KI = Object.fromEntries(LAYERS.map((l, i) => [l.key, i])), SB = KI.stage_b, WORK = [KI.cover, KI.driver, KI.busbar, SB];
+export const TOOLS = ['socket8', 'socket10', 'socket13', 'torx_t20'];   // the shadow board of the bench: his four tools with a head to turn
+const YAW = 0;                     // the module stands as in its own frame: the rows of the work (busbar, stages) on the side of the worker, the nameplates away
+const MX = -0.5;                   // the centre of the module along the bench, from the middle of the bench
+// The module in work, as a state: where each layer is ('mod' in the hull, 'stand', 'kit', 'hand', 'none') and which
+// screws are tight (per slot, as in the core). The same for a bench of the model and for your hands.
+const blank = () => ({mod: false, at: LAYERS.map(() => 'none'), tight: LAYERS.map(l => Array(l.n).fill(false))});
+const kitState = () => ({mod: true, at: LAYERS.map((_, i) => i === SB ? 'kit' : 'mod'), tight: LAYERS.map((l, i) => Array(l.n).fill(i !== SB))});
+const isKit = s => s.mod && s.at.every((w, i) => w === (i === SB ? 'kit' : 'mod')) && s.tight.every((t, i) => t.every(x => x === (i !== SB)));
+const clone = s => ({mod: s.mod, at: [...s.at], tight: s.tight.map(t => [...t])});
+// The steps of a piece, in order: the people of the model follow them by their progress, your hands do them one by one.
+const STEPS = [];
+for (let n = 0; n < 8; n++) STEPS.push(['t', KI.cover, n]);
+STEPS.push(['at', KI.cover, 'stand']);
+for (let n = 0; n < 4; n++) STEPS.push(['t', KI.busbar, n]);
+STEPS.push(['at', KI.busbar, 'stand'], ['at', KI.driver, 'stand'], ['at', SB, 'mod'], ['t', SB, 0], ['t', SB, 1], ['at', KI.driver, 'mod'], ['at', KI.busbar, 'mod']);
+for (let n = 0; n < 4; n++) STEPS.push(['t', KI.busbar, n]);
+STEPS.push(['at', KI.cover, 'mod']);
+for (let n = 0; n < 8; n++) STEPS.push(['t', KI.cover, n]);
+const STATES = [kitState()];
+export const PIECE_TURNS = {n: 0, s: 0};   // fastener turns in one piece, and their seconds with rested hands at ×1
+for (const [k, i, v] of STEPS) {
+  const s = clone(STATES.at(-1));
+  if (k === 't') { PIECE_TURNS.n++; PIECE_TURNS.s += TOOL_SPEED[LAYERS[i].tool] * (s.tight[i][v] ? 1.2 : 1); s.tight[i][v] = !s.tight[i][v]; } else s.at[i] = v;
+  STATES.push(s);
+}
+const BLANK = blank();
 
 export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, camera}) {
   const V3 = THREE.Vector3, unit = S.kit.unit, D = district.d;
   const lam = c => new THREE.MeshLambertMaterial({color: c});
-  const M = {hull: lam(0x9aa7b3), cover: lam(0xc4cdd6), dark: lam(0x1d2329), steel: lam(0x6b7177), pallet: lam(0x7a5a3a), part: PARTS.map(p => lam(p.color)),
-    tight: lam(0xe9eef3), loose: lam(0xf2b33d), tool: lam(0xe0783a), fork: lam(0xd8b23a), truck: lam(0x3f6f8f), truckOut: lam(0xb8552a), glass: lam(0x1a2630), crate: lam(0xb8c7d3)};
+  const M = {hull: lam(0x9aa7b3), dark: lam(0x1d2329), pallet: lam(0x7a5a3a), fork: lam(0xd8b23a), truck: lam(0x3f6f8f), truckOut: lam(0xb8552a),
+    glass: lam(0x1a2630), crate: lam(0xb8c7d3), kit: lam(0x7d8a5c), hit: new THREE.MeshBasicMaterial({visible: false}), ledOff: lam(COLOR.ledOff)};
+  for (const k of ['steel', 'black', 'alu', 'copper', 'pcb', 'blue', 'yellow', 'red', 'accent', 'foam']) M[k] = lam(COLOR[k]);
   // a box by its centre and size, under `parent`
   const put = (parent, x, y, z, w, h, d, mat, data) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); if (data) m.userData = data; parent.add(m); return m; };
   const pick = [];   // what the eyes can find
+  // a group is seen and aimed at together: the raycaster does not look at the flag of a parent
+  const show = (g, on) => { g.visible = on; g.traverse(o => { o.visible = on; }); };
 
   // ---------- the store under the office: 14 pallets of 6 kits ----------
   const palletAt = i => [-4.2 + (i % 7) * 1.4, i < 7 ? -10.9 : -9.3];
@@ -60,48 +140,169 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
   });
 
   // ---------- the benches: what each is fed from, and the module in work on it ----------
+  // The frame of a bench (`g`): the middle of the bench, y 0 at the top of its top; the worker stands at z −0.85 and
+  // looks to +z. To his right hand (west) are the stand of the taken-off layers and the crate of kits; the east end is free.
+  const modPt = ([x, y, z]) => [MX + x * Math.cos(YAW) + z * Math.sin(YAW), y, -x * Math.sin(YAW) + z * Math.cos(YAW)];
+  // where a layer lies on the stand (the centre of its box): the cover on the high shelf, the rest on the table
+  const STAND = {[KI.cover]: [-1.5, 0.43, 0.25], [KI.busbar]: [-1.5, 0.01, -0.36], [KI.driver]: [-1.5, 0.006, -0.2], [SB]: [-1.2, 0.025, 0.05]};
+  const KITAT = [0.88, 0.045, -0.23];    // the stage B in the tray of the kit
+  // hangar-scene.mjs: the magnetic tray, a cell for each place in the module
+  const trayAt = (li, n) => [0.15 + (li % 3) * 0.2 + (n % 4) * 0.025, 0.027, -0.33 + Math.floor(li / 3) * 0.13 + Math.floor(n / 4) * 0.03];
+  const headGeo = new THREE.CylinderGeometry(1, 1, 1, 6), hitGeo = new THREE.SphereGeometry(0.03, 6, 4), capGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12);
+  // one layer of the module, as `buildPart` of Alex's hall draws it: the box of the slot and what is on it
+  function buildLayer(li, u) {
+    const L = LAYERS[li], [, s, mat] = SLOT_BOX[L.key], g = new THREE.Group();
+    const add = (sx, sy, sz, x, y, z, m) => { const o = put(g, x, y, z, sx, sy, sz, m, u); if (u) pick.push(o); return o; };
+    add(s[0], s[1], s[2], 0, 0, 0, M[mat]);
+    if (L.key === 'cover') add(0.3, 0.004, 0.1, 0.2, 0.012, 0.1, M.yellow);
+    if (L.key === 'caps') for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(capGeo, M.alu); c.position.set(-0.05 + (i % 2) * 0.1, 0.1, -0.13 + Math.floor(i / 2) * 0.13); if (u) { c.userData = u; pick.push(c); } g.add(c); }
+    if (L.key.startsWith('stage')) { add(0.15, 0.006, 0.02, 0, 0.028, -0.08, M.copper); add(0.15, 0.006, 0.02, 0, 0.028, 0.08, M.copper); }
+    if (L.key === 'driver') for (let i = 0; i < 5; i++) add(0.04, 0.01, 0.03, -0.18 + i * 0.09, 0.01, 0.03, M.black);
+    if (L.key === 'busbar') add(0.06, 0.02, 0.06, 0.28, 0, 0, M.copper);
+    if (L.key === 'plate') { for (let i = 0; i < 6; i++) add(0.8, 0.02, 0.012, 0, -0.025, -0.2 + i * 0.08, M.alu); add(0.04, 0.03, 0.04, 0.44, 0, 0.2, M.blue); add(0.04, 0.03, 0.04, 0.44, 0, -0.2, M.red); }
+    return g;
+  }
+  // a tool, as `buildTool` of his hall draws it
+  function buildTool(tool, u) {
+    const g = new THREE.Group();
+    const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; if (u) { m.userData = u; pick.push(m); } g.add(m); return m; };
+    if (tool.startsWith('socket')) {
+      const s = {socket8: 0.8, socket10: 0.9, socket13: 1.0}[tool];
+      add(new THREE.BoxGeometry(0.022, 0.016, 0.2 * s), M.red, 0, 0, 0.09 * s);
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 12), M.steel, 0, 0, 0);
+      add(new THREE.CylinderGeometry(0.011 * s + 0.004, 0.011 * s + 0.004, 0.045, 12), M.alu, 0, -0.03, 0);
+    } else {
+      add(new THREE.CylinderGeometry(0.014, 0.016, 0.1, 10), M.yellow, 0, 0, 0.05, Math.PI / 2);
+      add(new THREE.CylinderGeometry(0.003, 0.003, 0.1, 6), M.steel, 0, 0, -0.05, Math.PI / 2);
+    }
+    return g;
+  }
+  // a small plate with a line on it (a sign of the bench)
+  const sign = (t, w, h, x, y, z, face, size = 0.5, color = '#d9dde0', bg = 'rgba(11,17,23,0.92)') => {
+    const p = S.kit.plate(w, h, 96, x, y, z, face);
+    p.paint((g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = color; g.font = `600 ${Math.round(H * size)}px "IBM Plex Mono", monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, W / 2, H / 2); });
+    return p;
+  };
+
   const benchKit = BENCH.map((B, b) => {
     const u = what => ({kind: 'wp', b, what});
-    const g = new THREE.Group(); g.position.set(B.x - 0.45, 0.9, B.z - 0.05); scene.add(g);
-    const spot = put(g, 0, 0.004, 0, 0.58, 0.008, 0.42, M.dark, u('spot'));
-    const hull = put(g, 0, 0.04, 0, 0.5, 0.08, 0.34, M.hull, u('hull'));
-    const parts = PARTS.map((p, i) => put(g, p.at[0], p.at[1], p.at[2], ...p.size, M.part[i], u('part' + i)));
-    const cover = put(g, 0, 0.19, 0, 0.52, 0.22, 0.36, M.cover, u('cover'));
-    const bolts = [[-0.21, -0.13], [0.21, -0.13], [-0.21, 0.13], [0.21, 0.13]].map(([x, z], i) => put(g, x, 0.312, z, 0.045, 0.03, 0.045, M.loose, u('bolt' + i)));
-    // a stand at the west end, to the right of the one who works: empty hulls on its far half, covers on the
-    // near one; on the bench top, three bins of parts on a riser behind the fixture, and the driver on its holder
-    put(scene, B.x - 1.42, 0.4, B.z - 0.3, 0.6, 0.8, 0.9, M.steel); solids.push({x1: B.x - 1.72, x2: B.x - 1.12, y1: 0, y2: 1.1, z1: B.z - 0.75, z2: B.z + 0.15});   // within reach from where you work
-    const hulls = [0, 1, 2].map(i => put(scene, B.x - 1.42, 0.84 + i * 0.085, B.z - 0.08, 0.5, 0.08, 0.34, M.hull, u('hulls')));
-    put(scene, B.x - 0.58, 0.96, B.z + 0.27, 0.86, 0.12, 0.24, M.steel);   // a riser, so the module in work does not hide the bins
-    const bins = PARTS.map((p, i) => [put(scene, B.x - 0.86 + i * 0.28, 1.075, B.z + 0.27, 0.24, 0.11, 0.22, M.dark, u('bin' + i)), put(scene, B.x - 0.86 + i * 0.28, 1.14, B.z + 0.27, 0.18, 0.03, 0.16, M.part[i], u('bin' + i))]).flat();
-    const covers = put(scene, B.x - 1.42, 0.91, B.z - 0.52, 0.52, 0.22, 0.36, M.cover, u('covers'));
-    const holder = put(scene, B.x + 0.02, 0.93, B.z - 0.3, 0.1, 0.06, 0.1, M.steel, u('tool'));
-    const tool = put(scene, B.x + 0.02, 1.07, B.z - 0.3, 0.04, 0.22, 0.04, M.tool, u('tool'));
-    pick.push(spot, hull, ...parts, cover, ...bolts, ...hulls, ...bins, covers, tool, holder);
-    return {g, spot, hull, parts, cover, bolts, tool, hulls, bins, covers};
+    const g = new THREE.Group(); g.position.set(B.x, 0.9, B.z); scene.add(g);
+    const at = (w, h, d, x, y, z, mat, what) => { const m = put(g, x, y, z, w, h, d, mat, what ? u(what) : undefined); if (what) pick.push(m); return m; };
+    // the back board of the bench: the test panel over the module, the shadow board of tools to the east
+    at(2.0, 0.9, 0.04, 0, 0.45, 0.4, M.foam);
+    sign('ВЕРСТАК · СТЕНД ПРОВЕРКИ', 1.1, 0.12, B.x - 0.3, 1.0 + 0.9 - 0.14, B.z + 0.378, 'n', 0.45);
+    at(0.34, 0.2, 0.02, MX, 0.56, 0.37, M.black, 'test');
+    const button = at(0.07, 0.07, 0.03, MX, 0.6, 0.35, M.accent, 'test');
+    at(0.88, 0.5, 0.016, 0.58, 0.45, 0.372, M.dark, 'board');
+    sign('ЩИТ ИНСТРУМЕНТА', 0.7, 0.06, B.x + 0.58, 0.9 + 0.76, B.z + 0.378, 'n', 0.55);
+    const board = TOOLS.map((tool, i) => {
+      const x = 0.2 + i * 0.2, ut = u('T' + tool);
+      const outline = put(g, x, 0.5, 0.362, 0.17, 0.3, 0.004, M.black, ut); pick.push(outline);   // the outline painted on the board
+      const model = buildTool(tool, ut); model.position.set(x, 0.58, 0.345); model.rotation.x = Math.PI / 2; g.add(model);
+      sign(TOOL_NAME[tool], 0.18, 0.04, B.x + x, 0.9 + 0.27, B.z + 0.3615, 'n', 0.55);
+      return {tool, outline, model};
+    });
+    // the fixture where the module lies, the tray of screws, the tray of the kit
+    const spot = at(0.98, 0.008, 0.66, MX, 0.004, 0, M.dark, 'mod');
+    const tray = at(0.6, 0.02, 0.4, 0.4, 0.01, -0.18, M.black, 'tray');
+    const ktray = at(0.24, 0.02, 0.32, KITAT[0], 0.01, KITAT[2], M.dark, 'ktray');
+    // the module: the hull as `buildPart` draws a power module, the layers each on its own
+    const modG = new THREE.Group(); modG.position.set(MX, 0, 0); modG.rotation.y = YAW; g.add(modG);
+    const hull = (sx, sy, sz, x, y, z, mat, what) => { const m = put(modG, x, y, z, sx, sy, sz, mat, what ? u(what) : undefined); if (what) pick.push(m); return m; };
+    hull(MOD.w, 0.04, MOD.d, 0, 0.02, 0, M.steel, 'mod');
+    hull(MOD.w, 0.12, 0.02, 0, 0.1, -MOD.d / 2 + 0.01, M.steel, 'mod'); hull(MOD.w, 0.12, 0.02, 0, 0.1, MOD.d / 2 - 0.01, M.steel, 'mod');
+    hull(0.02, 0.12, MOD.d - 0.04, -MOD.w / 2 + 0.01, 0.1, 0, M.steel, 'mod'); hull(0.02, 0.12, MOD.d - 0.04, MOD.w / 2 - 0.01, 0.1, 0, M.steel, 'mod');
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) hull(0.04, MOD.h - 0.04, 0.04, x * (MOD.w / 2 - 0.02), 0.22, z * (MOD.d / 2 - 0.02), M.steel);
+    for (const sx of [-1, 1]) { hull(0.03, 0.03, 0.22, sx * 0.47, 0.14, 0, M.black); hull(0.03, 0.06, 0.03, sx * 0.47, 0.14, -0.1, M.black); hull(0.03, 0.06, 0.03, sx * 0.47, 0.14, 0.1, M.black); }
+    for (const [t, x] of [['СМ-4', 0.2], ['600 В ⚡', -0.2]]) { const p = sign(t, 0.24, 0.06, 0, 0, 0, 's', 0.5, '#1a1a1a', '#d9dde0'); p.mesh.position.set(x, 0.1, MOD.d / 2 + 0.002); modG.add(p.mesh); }
+    hull(0.02, 0.02, 0.01, 0, 0.1, MOD.d / 2 + 0.005, M.ledOff);
+    const layers = LAYERS.map((_, li) => { const lg = buildLayer(li, u('L' + li)); g.add(lg); return lg; });
+    const heads = LAYERS.map((L, li) => Array.from({length: L.n}, (_, n) => {
+      const mesh = new THREE.Mesh(headGeo, L.tool === 'torx_t20' ? M.black : M.steel), r = HEAD[L.tool];
+      mesh.scale.set(r, r * 0.8, r); g.add(mesh);
+      const hit = new THREE.Mesh(hitGeo, M.hit); hit.userData = u(`F${li}.${n}`); g.add(hit); pick.push(hit);
+      return {mesh, hit, spin: 0, lift: 0, busy: false, cur: null};
+    }));
+    // the empty place of the stage B: the eyes find it when it is empty
+    const hole = new THREE.Mesh(unit, M.hit); hole.scale.set(...SLOT_BOX.stage_b[1]); hole.scale.y = 0.05; hole.userData = u('hole' + SB); g.add(hole); pick.push(hole);
+    // the stand of the taken-off layers, to the right of the one who works: a table and a shelf over it for the cover
+    const table = at(0.96, 0.04, 0.9, -1.5, -0.02, 0, M.steel, 'stand');
+    for (const [x, z] of [[-1.97, -0.42], [-1.03, -0.42], [-1.97, 0.42], [-1.03, 0.42]]) put(g, x, -0.45, z, 0.05, 0.88, 0.05, M.steel);
+    for (const x of [-1.97, -1.03]) put(g, x, 0.2, 0.55, 0.05, 0.64, 0.05, M.steel);
+    const shelf = at(0.96, 0.03, 0.66, -1.5, 0.405, 0.25, M.steel, 'stand');
+    put(g, -1.5, 0.6, 0.57, 0.96, 0.28, 0.02, M.foam);
+    sign('СТЕНД РАЗБОРКИ', 0.6, 0.06, B.x - 1.5, 0.9 + 0.6, B.z + 0.558, 'n', 0.55);
+    solids.push({x1: B.x - 2.0, x2: B.x - 1.0, y1: 0, y2: 1.0, z1: B.z - 0.45, z2: B.z + 0.6});
+    // the crate of kits on its pallet
+    put(g, -1.4, -0.84, -0.8, 1.0, 0.12, 0.7, M.pallet);
+    const crate = at(0.9, 0.45, 0.6, -1.4, -0.555, -0.8, M.kit, 'kit');
+    sign('КОМПЛЕКТ СМ-4', 0.5, 0.1, B.x - 0.947, 0.9 - 0.55, B.z - 0.8, 'e', 0.5);
+    solids.push({x1: B.x - 1.9, x2: B.x - 0.9, y1: 0, y2: 0.6, z1: B.z - 1.15, z2: B.z - 0.45});
+    return {g, spot, tray, ktray, button, table, shelf, modG, layers, heads, hole, board, crate, last: null};
   });
-  // the module in work, as a state: the same for a bench of the model and for your hands
-  const blank = () => ({hull: false, parts: [false, false, false], cover: false, tight: [false, false, false, false]});
-  function draw(b, st) {
-    const k = benchKit[b];
-    k.hull.visible = st.hull; k.cover.visible = st.cover;
-    k.parts.forEach((m, i) => { m.visible = st.parts[i]; });
-    k.bolts.forEach((m, i) => { m.visible = st.cover; m.material = st.tight[i] ? M.tight : M.loose; m.position.y = st.tight[i] ? 0.306 : 0.318; });
+  // a layer: where it lies, in the frame of the bench (position, yaw), or null
+  const layerPose = (li, w) => w === 'mod' ? [modPt(SLOT_BOX[LAYERS[li].key][0]), YAW] : w === 'stand' ? [STAND[li], 0] : w === 'kit' ? [KITAT, 0] : null;
+  // draw the module in work on a bench from its state; `own`: your bench, the screws run to their places
+  function draw(b, st, dt, own) {
+    const K = benchKit[b], on = st.mod, k = 1 - Math.exp(-dt * 10), fresh = on && !K.on;   // a module that has just come is all in its places
+    K.on = on;
+    show(K.modG, on);
+    LAYERS.forEach((L, li) => {
+      const pose = on ? layerPose(li, st.at[li]) : null, lg = K.layers[li];
+      show(lg, !!pose);
+      if (pose) { lg.position.set(...pose[0]); lg.rotation.y = pose[1]; }
+      K.heads[li].forEach((f, n) => {
+        const hole = modPt(FASTEN[L.key][n]), tight = st.tight[li][n], occupied = on && st.at[li] === 'mod';
+        const to = tight || f.busy ? hole : trayAt(li, n);   // a screw being driven is in its hole
+        if (!f.cur || !own || fresh) f.cur = [...to]; else for (let i = 0; i < 3; i++) f.cur[i] += (to[i] - f.cur[i]) * k;
+        f.mesh.visible = on; f.mesh.position.set(f.cur[0], f.cur[1] + f.lift, f.cur[2]); f.mesh.rotation.y = f.spin;
+        f.hit.visible = occupied; f.hit.position.set(...hole);
+      });
+    });
+    K.hole.visible = on && st.at[SB] !== 'mod'; K.hole.position.set(...modPt(SLOT_BOX.stage_b[0]));
   }
-  // a person of the model at a bench: the progress of his module shows as its steps
-  const stageOf = p => !p || !p.kit ? blank() : {hull: true, parts: [p.acc > 0.2, p.acc > 0.42, p.acc > 0.62], cover: p.acc > 0.8, tight: [0.84, 0.88, 0.92, 0.96].map(x => p.acc > x)};
+  // the module in work, as a state: a person of the model at a bench: the progress of his module shows as its steps
+  const stageOf = p => !p || !p.kit ? BLANK : STATES[Math.min(STATES.length - 1, Math.floor(p.acc * STATES.length))];
 
   // ---------- your own hands at your own bench (the post of a worker) ----------
   const me = () => D.me ? shop.s.people.find(p => p.id === D.me) : null;
   const mine = () => { const p = me(); return p && p.state === 'staff' && p.duty && p.bench >= 0 ? p.bench : -1; };
-  const wp = blank();
-  const H = {hand: null, tool: false, turn: 0, lock: false, clocked: false, made: 0};   // hand: null, 'hull', 'cover' or a part number
-  const handG = new THREE.Group(); handG.position.set(0.25, -0.27, -0.6); camera.add(handG);
-  const inHand = {hull: put(handG, 0, 0, 0, 0.5, 0.08, 0.34, M.hull), cover: put(handG, 0, 0.05, 0, 0.52, 0.22, 0.36, M.cover), 0: put(handG, 0, 0, 0, ...PARTS[0].size, M.part[0]), 1: put(handG, 0, 0, 0, ...PARTS[1].size, M.part[1]), 2: put(handG, 0, 0, 0, ...PARTS[2].size, M.part[2])};
-  const belt = put(camera, -0.3, -0.3, -0.55, 0.03, 0.16, 0.03, M.tool); belt.rotation.z = 0.5;
-  const full = () => wp.parts.every(Boolean), allTight = () => wp.tight.every(Boolean), noneTight = () => !wp.tight.some(Boolean);
-  const turnS = (loosen) => TURN_S * (loosen ? 1.2 : 1) * (1 + (me()?.fatigue || 0));
+  const wp = blank();   // the module in your hands
+  // The hands: a tool (`tool`) or a part (`hand`, the layer, in `wp.at`), never both; the belt takes the tools.
+  const H = {tool: null, at: Object.fromEntries(TOOLS.map(t => [t, 'board'])), turn: 0, lock: false, clocked: false, made: 0, serial: 0,
+    get hand() { const i = wp.at.indexOf('hand'); return i < 0 ? null : i; },
+    get belt() { return TOOLS.filter(t => H.at[t] === 'belt'); }};
+  // in the first-person view: the part in the hand (scaled to a hand), the tool in the hand, the tools on the belt
+  const inHand = new Map(WORK.map(li => {
+    const g = buildLayer(li), [, s] = SLOT_BOX[LAYERS[li].key], k = Math.min(1, 0.42 / Math.max(...s));
+    g.scale.setScalar(k); g.position.set(0.2, -0.3, -0.7); g.rotation.x = 0.2; camera.add(g); show(g, false);
+    return [li, g];
+  }));
+  const carried = Object.fromEntries(TOOLS.map(t => { const g = buildTool(t); camera.add(g); show(g, false); return [t, g]; }));
+  const turnS = (loosen, tool = H.tool || 'torx_t20') => TOOL_SPEED[tool] * (loosen ? 1.2 : 1) * (1 + (me()?.fatigue || 0));
   const hm = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:00`;
+  const kg = g => (g / 1000).toFixed(1).replace('.', ',');
+  const pname = li => `${LAYERS[li].name} (№${H.serial})`;
+  const modName = () => `Силовой модуль СМ-4 №${H.serial}`;
+  // what covers a layer (the core's `covered`), what the refusal of a turn says
+  const coveredWhy = li => { const j = LAYERS[li].under.find(x => wp.at[x] === 'mod'); return j === undefined ? null : `сначала снимите: ${pname(j)}`; };
+  const turnWhy = li => {
+    const L = LAYERS[li];
+    if (!H.tool) return 'нужен инструмент в руке';
+    if (H.tool !== L.tool) return `${TOOL_NAME[H.tool]} не садится: тут ${HEAD_TEXT[L.tool]}`;
+    if (wp.at[li] !== 'mod') return `в месте «${L.name}» пусто`;
+    return coveredWhy(li);
+  };
+  const putWhy = li => !wp.mod ? 'на верстаке нет модуля' : (coveredWhy(li) || '').replace('сначала снимите', 'мешает') || null;
+  const takeWhy = li => {
+    if (wp.at[li] !== 'mod') return null;
+    const cov = coveredWhy(li); if (cov) return cov;
+    const left = wp.tight[li].filter(Boolean).length; if (left) return `держит крепёж: ещё ${left}`;
+    if (!WORK.includes(li)) return 'Заводской узел: на верстаке не снимается.';
+    return null;
+  };
+  const held = () => H.tool ? TOOL_NAME[H.tool] : H.hand !== null ? pname(H.hand) : 'пусто';
+  const modMass = () => MODULE_G + LAYERS.reduce((a, L, i) => a + (wp.at[i] === 'mod' ? L.g : 0), 0);
   // what the eyes read on a thing of a bench, and whether E does something there
   function label(u, near) {
     if (u.kind === 'store') return `Склад: ${shop.s.stock} комплектов · заказ ${shop.s.order} в сутки, машина в ${hm(SUPPLY_H)} · комплект ${KIT_FEE} кр`;
@@ -116,63 +317,121 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     if (!H.clocked) return 'Ваш станок. Сначала отметьтесь на проходной';
     if (!near) return 'Ваш станок — подойдите ближе';
     const w = u.what, h = H.hand;
-    if (w === 'hulls') return h === 'hull' ? 'E — вернуть корпус в стопку' : h !== null ? 'Корпуса · рука занята' : wp.hull ? 'Корпус уже в оснастке' : shop.s.stock < 1 && !p.kit ? 'Корпусов нет: склад пуст' : 'E — взять пустой корпус';
-    if (w === 'tool') return H.tool ? 'E — повесить отвёртку на место' : 'Отвёртка: E — взять на пояс';
-    if (w === 'covers') return h === 'cover' ? 'E — положить крышку обратно' : h !== null ? 'Крышки · рука занята' : 'Крышка: E — взять';
-    if (w.startsWith('bin')) { const i = Number(w[3]); return h === i ? `E — положить обратно: ${PARTS[i].name}` : h !== null ? `${PARTS[i].name} · рука занята` : wp.parts[i] ? `${PARTS[i].name} уже в корпусе` : `E — взять деталь: ${PARTS[i].name}`; }
-    if (w === 'spot' || w === 'hull') {
-      if (!wp.hull) return h === 'hull' ? 'E — поставить корпус в оснастку' : 'Оснастка пуста: возьмите корпус со стойки справа';
-      if (typeof h === 'number') return i0(h) ? `Сначала плата, потом ${PARTS[h].name}` : `E — поставить в корпус: ${PARTS[h].name}`;
-      if (h === 'cover') return full() ? 'E — закрыть крышкой' : `Сначала детали: не хватает ${PARTS.filter((_, i) => !wp.parts[i]).map(x => x.name).join(', ')}`;
-      return !wp.parts.some(Boolean) ? 'E — вынуть корпус из оснастки' : `Корпус: деталей ${wp.parts.filter(Boolean).length} из 3`;
+    if (w === 'kit') {
+      if (H.tool || h !== null) return `Комплекты СМ-4 · рука занята: ${held()}`;
+      if (!wp.mod) return shop.s.stock < 1 && !p.kit ? 'Комплекты СМ-4: на складе пусто' : 'Комплекты СМ-4: E — подать комплект на верстак (корпус закрыт, силовой ключ B в лотке)';
+      return isKit(wp) ? 'Комплект СМ-4 собран как пришёл: E — вернуть на стойку' : 'Комплекты СМ-4 · на верстаке модуль в работе';
     }
-    if (w.startsWith('part')) { const i = Number(w[4]); return h !== null ? label({...u, what: 'hull'}, near) : i === 0 && (wp.parts[1] || wp.parts[2]) ? 'Плата держит блок и радиатор: сначала снимите их' : `E — снять деталь: ${PARTS[i].name}`; }
-    if (w.startsWith('bolt')) { const i = Number(w[4]); return !H.tool ? 'Винт: нужна отвёртка, она на держателе слева' : `Винт ${i + 1} ${wp.tight[i] ? 'затянут' : 'не затянут'}: держите E — ${wp.tight[i] ? 'выкрутить' : 'затянуть'}`; }
-    if (w === 'cover') return allTight() ? 'Модуль собран: E — сдать на тележку' : noneTight() ? (h === null ? 'E — снять крышку · винты: держите E на каждом' : 'Крышка · рука занята') : `Не затянуто: винтов ${wp.tight.filter(x => !x).length}`;
+    if (w === 'test') return 'Кнопка «Тест» стенда верстака · Проверяет модуль на верстаке под нагрузкой';
+    if (w === 'board') return `Щит инструмента · У каждого инструмента свой контур: видно, чего не хватает${H.tool ? ` · повесьте ${TOOL_NAME[H.tool]} на его контур` : ''}`;
+    if (w[0] === 'T') {
+      const t = w.slice(1), at = H.at[t];
+      return at === 'board' ? `${TOOL_NAME[t]} · ${H.tool || h !== null ? 'рука занята' : 'E — взять'}` : `Контур: ${TOOL_NAME[t]} · ${at === 'hand' ? 'E — повесить на место' : `на поясе: ${H.belt.indexOf(t) + 1}`}`;
+    }
+    if (w === 'tray') return 'Магнитный лоток · Сюда падают выкрученные винты';
+    if (w === 'ktray') return `Лоток комплекта · ${wp.at[SB] === 'kit' ? `В нём ${pname(SB)}` : 'Пусто'}${h === SB ? ' · E — положить обратно' : ''}`;
+    if (w === 'stand') return `Стенд разборки · Снятые детали лежат по слоям${h !== null ? ' · E — положить на стенд' : ''}`;
+    if (w[0] === 'F') {
+      const [li, n] = w.slice(1).split('.').map(Number), L = LAYERS[li];
+      return `${L.name}: крепёж ${n + 1} из ${L.n} · ${TOOL_NAME[L.tool].replace('Ключ', 'под ключ').replace('Отвёртка', 'под')} · ${wp.tight[li][n] ? 'затянут' : 'выкручен'}`;
+    }
+    const i = w[0] === 'L' ? Number(w.slice(1)) : w.startsWith('hole') ? Number(w.slice(4)) : -1;
+    if (h !== null && i >= 0 && wp.at[i] === 'stand') return `Стенд разборки · E — положить: ${pname(h)}`;
+    if (h !== null && i >= 0 && wp.at[i] === 'kit') return h === SB ? `Лоток комплекта · E — положить: ${pname(h)}` : 'Лоток комплекта · в нём только силовой ключ';
+    if (h !== null) return putWhy(h) || `E — поставить на место: ${pname(h)}`;
+    if (w === 'mod' || w.startsWith('hole')) {
+      if (!wp.mod) return 'Место модуля на верстаке: комплект — на стойке справа';
+      return w.startsWith('hole') ? `Место «${LAYERS[SB].name}»: пусто` : `${modName()} · ${kg(modMass())} кг`;
+    }
+    if (i >= 0) {
+      const state = wp.at[i] === 'mod' ? (takeWhy(i) ? ` · ${takeWhy(i)}` : ' · свободна, можно снять') : '';
+      return `${pname(i)} · ${kg(LAYERS[i].g)} кг${state}`;
+    }
     return '';
   }
-  const i0 = i => i > 0 && !wp.parts[0];
   // E on a thing of your bench; returns a line for the visor, or ''
   function use(u) {
     const p = me(), b = mine();
     if (u.kind !== 'wp' || !p || u.b !== b || !H.clocked) return '';
     const w = u.what, h = H.hand;
-    if (w === 'tool') { H.tool = !H.tool; return H.tool ? 'Отвёртка на поясе.' : ''; }
-    if (w === 'hulls') {
-      if (h === 'hull') { H.hand = null; p.kit = false; shop.s.stock++; return ''; }
-      if (h !== null || wp.hull) return '';
-      if (!shop.takeKit(p.id)) return 'Корпусов нет: склад пуст. Машина с сырьём приходит в 07:00.';
-      H.hand = 'hull'; return '';
-    }
-    if (w === 'covers') { if (h === 'cover') H.hand = null; else if (h === null) H.hand = 'cover'; return ''; }
-    if (w.startsWith('bin')) { const i = Number(w[3]); if (h === i) H.hand = null; else if (h === null && !wp.parts[i]) H.hand = i; return ''; }
-    if (w === 'spot' || w === 'hull' || (w.startsWith('part') && h !== null)) {
-      if (!wp.hull) { if (h === 'hull') { wp.hull = true; H.hand = null; } return ''; }
-      if (typeof h === 'number') { if (i0(h)) return 'Сначала плата: блок и радиатор стоят на ней.'; wp.parts[h] = true; H.hand = null; return ''; }
-      if (h === 'cover') { if (!full()) return 'Сначала все три детали.'; wp.cover = true; H.hand = null; return ''; }
-      if (h === null && !wp.parts.some(Boolean)) { wp.hull = false; H.hand = 'hull'; }
+    if (w === 'kit') {
+      if (H.tool) return `рука занята: ${TOOL_NAME[H.tool]} — повесьте на пояс или на щит`;
+      if (h !== null) return `рука занята: ${pname(h)}`;
+      if (!wp.mod) {
+        if (!shop.takeKit(p.id)) return 'Комплектов нет: склад пуст. Машина с сырьём приходит в 07:00.';
+        Object.assign(wp, kitState()); H.serial = (b + 1) * 100 + p.pieces + 1;
+        return '';
+      }
+      if (!isKit(wp)) return 'Комплект возвращают таким, каким он пришёл: корпус закрыт, силовой ключ B в лотке.';
+      Object.assign(wp, blank()); p.kit = false; shop.s.stock++;
       return '';
     }
-    if (w.startsWith('part')) { const i = Number(w[4]); if (i === 0 && (wp.parts[1] || wp.parts[2])) return 'Сначала снимите блок и радиатор.'; wp.parts[i] = false; H.hand = i; return ''; }
-    if (w === 'cover') {
-      if (allTight()) {
-        if (!shop.handMade(p.id)) return '';
-        Object.assign(wp, blank()); H.made++;
-        return `Модуль сдан. За смену: ${H.made}.`;
-      }
-      if (noneTight() && h === null) { wp.cover = false; H.hand = 'cover'; return ''; }
-      return 'Не затянуто: модуль не сдать.';
+    if (w === 'test') {
+      if (!wp.mod) return 'на верстаке нет модуля';
+      const bad = [];
+      LAYERS.forEach((L, i) => { if (wp.at[i] !== 'mod') bad.push(`нет: ${L.name.toLowerCase()}`); else if (wp.tight[i].some(t => !t)) bad.push(`не затянуто: ${L.name.toLowerCase()}`); });
+      if (bad.length) return `Стенд верстака: не годен — ${bad.join('; ')}`;
+      if (!shop.handMade(p.id)) return '';
+      const name = modName(); Object.assign(wp, blank()); H.made++;
+      return `Стенд верстака: ${name} — выход 100 %, годен. Модуль сдан. За смену: ${H.made}.`;
     }
+    if (w === 'board') return H.tool ? `Повесьте ${TOOL_NAME[H.tool]} на его контур.` : '';
+    if (w[0] === 'T') {
+      const t = w.slice(1);
+      if (H.tool === t) { H.tool = null; H.at[t] = 'board'; return ''; }
+      if (H.tool) return `Это место для: ${TOOL_NAME[t]}. В руке ${TOOL_NAME[H.tool]}.`;
+      if (h !== null) return 'Рука занята деталью.';
+      if (H.at[t] !== 'board') return `${TOOL_NAME[t]} не на щите: он на поясе.`;
+      H.tool = t; H.at[t] = 'hand';
+      return '';
+    }
+    if (w === 'tray') return '';
+    if (w === 'stand' || w === 'ktray') {
+      if (h === null) return '';
+      if (w === 'ktray' && h !== SB) return 'Лоток комплекта: в нём только силовой ключ.';
+      wp.at[h] = w === 'stand' ? 'stand' : 'kit';
+      return '';
+    }
+    if (w[0] === 'F') return turnWhy(Number(w.slice(1).split('.')[0])) || '';
+    // a layer, the hull or the empty place
+    const i = w[0] === 'L' ? Number(w.slice(1)) : w.startsWith('hole') ? Number(w.slice(4)) : -1;
+    if (h !== null) {
+      if (i >= 0 && wp.at[i] === 'stand') wp.at[h] = 'stand';
+      else if (i >= 0 && wp.at[i] === 'kit') { if (h !== SB) return 'Лоток комплекта: в нём только силовой ключ.'; wp.at[h] = 'kit'; }
+      else { const why = putWhy(h); if (why) return why; wp.at[h] = 'mod'; }
+      return '';
+    }
+    if (i < 0) return '';
+    if (H.tool) return `В руке ${TOOL_NAME[H.tool]}: повесьте на пояс (Q), чтобы взять деталь.`;
+    const why = takeWhy(i); if (why) return why;
+    wp.at[i] = 'hand';
     return '';
   }
-  // E held on a screw: the driver turns it; let go early and the turn is lost
+  // Q hangs the tool on the belt; 1–4 draw one from it (the hand lets go of the other first)
+  function press(code) {
+    if (!me() || mine() < 0 || !H.clocked) return '';
+    if (code === 'KeyQ') {
+      if (!H.tool) return H.hand !== null ? 'Деталь не вешают на пояс: положите её.' : '';
+      H.at[H.tool] = 'belt'; H.tool = null;
+      return '';
+    }
+    const t = H.belt[Number(code.slice(5)) - 1];
+    if (!t) return 'На поясе в этом кармане пусто.';
+    if (H.hand !== null) return `рука занята: ${pname(H.hand)}`;
+    if (H.tool) H.at[H.tool] = 'belt';
+    H.tool = t; H.at[t] = 'hand';
+    return '';
+  }
+  // E held on a fastener: the tool turns it for TOOL_SPEED × (tight ? 1 : 1.2) seconds; let go early and the turn is lost
   function hold(u, down, dt) {
-    if (!down) { H.lock = false; H.turn = 0; return; }
-    const i = u && u.kind === 'wp' && u.b === mine() && H.clocked && H.tool && wp.cover && u.what.startsWith('bolt') ? Number(u.what[4]) : -1;
-    if (i < 0 || H.lock) { H.turn = 0; return; }
-    H.turn += dt / turnS(wp.tight[i]);
-    benchKit[u.b].bolts[i].rotation.y += dt * 14;
-    if (H.turn >= 1) { wp.tight[i] = !wp.tight[i]; H.turn = 0; H.lock = true; }
+    const reset = () => { for (const row of benchKit[Math.max(0, mine())].heads) for (const f of row) { f.busy = false; f.lift = 0; } };
+    if (!down) { H.lock = false; H.turn = 0; reset(); return; }
+    const F = u && u.kind === 'wp' && u.b === mine() && H.clocked && /^F\d+\.\d+$/.test(u.what) ? u.what.slice(1).split('.').map(Number) : null;
+    if (!F || H.lock || turnWhy(F[0])) { H.turn = 0; reset(); return; }
+    const [li, n] = F, tight = wp.tight[li][n], f = benchKit[u.b].heads[li][n];
+    H.turn += dt / turnS(tight);
+    f.busy = true; f.spin += dt * (tight ? -14 : 14); f.lift = (tight ? H.turn : 1 - H.turn) * 0.012;
+    if (H.turn >= 1) { wp.tight[li][n] = !tight; H.turn = 0; H.lock = true; f.busy = false; f.lift = 0; }
   }
   // the gate: the shift starts and ends at the reader
   function clock() {
@@ -182,6 +441,19 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     H.clocked = true; H.made = 0;
     return p.duty ? `Смена открыта. Ваш станок — ${p.bench + 1}.` : `Отмечено. Ваша смена ${p.shift} начнётся в ${hm(shop.window(p.shift)[0])}.`;
   }
+  // for the card «Моя смена» in the visor: the order of the work with the marks, and what the hands hold
+  const steps = () => {
+    const inn = wp.at[SB] === 'mod', all = wp.at.every(w => w === 'mod') && wp.tight.every(t => t.every(Boolean));
+    return [
+      ['Отметиться у ворот цеха: считыватель', H.clocked],
+      ['Комплект со стойки справа: E — на верстак', wp.mod],
+      ['Отвёртка T20 со щита, 8 винтов крышки (держать E), крышку на стенд', wp.mod && (wp.at[KI.cover] !== 'mod' || inn)],
+      ['Ключ 10: 4 гайки шины, шину и плату драйверов на стенд', wp.mod && (wp.at[KI.busbar] !== 'mod' || inn)],
+      ['Силовой ключ B из лотка в гнездо, T20: 2 винта', inn && wp.tight[SB].every(Boolean)],
+      ['Плату, шину (4 гайки), крышку (8 винтов) обратно', inn && all],
+      ['Кнопка «Тест» на стенде верстака', false]];
+  };
+  const handLine = () => `В руке: ${held()} · Пояс: ${H.belt.map((t, i) => `${i + 1} ${TOOL_NAME[t]}`).join(' · ') || 'пусто'}`;
 
   // ---------- the loader and the two trucks ----------
   const P2 = (x, z) => new V3(x, 0, z);
@@ -306,13 +578,21 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     const at = {}; for (const p of shop.staff()) if (p.duty && p.bench >= 0 && !p.byHand) at[p.bench] = p;
     const b = mine();
     BENCH.forEach((_, i) => {
-      draw(i, i === b ? wp : stageOf(at[i]));
-      benchKit[i].tool.visible = !(i === b && H.tool);                              // the driver is on your belt
-      benchKit[i].hulls[2].visible = !(i === b && (wp.hull || H.hand === 'hull'));   // the hull you took is off the stack
+      const K = benchKit[i], own = i === b, st = own ? wp : stageOf(at[i]);
+      if (own || st !== K.last) draw(i, st, dt, own);
+      K.last = own ? null : st;
+      for (const t of K.board) show(t.model, !(own && H.at[t.tool] !== 'board'));   // the tool you took is off its board
     });
-    for (const [k, m] of Object.entries(inHand)) m.visible = String(H.hand) === k;
-    belt.visible = H.tool;
+    // what your hands hold, in the first-person view
+    for (const [li, g] of inHand) show(g, H.hand === li);
+    const belt = H.belt;
+    for (const t of TOOLS) {
+      const g = carried[t], at = b >= 0 ? H.at[t] : 'board';
+      show(g, at !== 'board');
+      if (at === 'hand') { g.position.set(0.24, -0.26, -0.5); g.rotation.set(0.2 - H.turn * 0.6, 0, H.turn * 6); }
+      else if (at === 'belt') { g.position.set(-0.3 + belt.indexOf(t) * 0.08, -0.3, -0.55); g.rotation.set(-Math.PI / 2.4, 0, 0); }
+    }
   }
-  return {W, H, wp, PARTS, pick, notes, label, use, hold, clock, onEvent, tick, benchKit, me, mine, turnS,
+  return {W, H, wp, LAYERS, pick, notes, label, use, press, hold, clock, onEvent, tick, benchKit, me, mine, turnS, steps, handLine,
     vehicles: [supply, out, fork], N, kits, stageOf};
 }

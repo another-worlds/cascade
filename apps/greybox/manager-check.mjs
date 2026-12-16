@@ -8,6 +8,7 @@
 import * as REAL from 'three';
 import { createShop, dayOf, KIT_FEE, STORE_CAP, PIECE } from './manager-model.mjs';
 import { createDistrict, DOCK_CAP, grantOf } from './district-model.mjs';
+import { SPEC, PIECE_TURNS } from './works-scene.mjs';
 
 let failed = 0;
 const check = (ok, what, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
@@ -932,73 +933,229 @@ page = open('?speed=1'); A = page.api; tick(3);
   A.speed = 1;
 }
 
-// 21. The post of a worker: clock in, make a module by hand, take one apart.
+// 21. The post of a worker: clock in, work Alex's module СМ-4 with his tools (the screwdriver T20 for the cover, the key 10
+//     for the busbar, the stage B from the kit into its slot), hand it in at the test panel, take another one apart again.
 page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
 {
+  // 21a. The bench is bound to Alex's module: the numbers of his hall are the numbers of the bench.
+  const hangarSrc = nodeFs.readFileSync(new URL('./hangar-scene.mjs', import.meta.url), 'utf8');
+  const literal = (src, name) => { const m = new RegExp(`const ${name} = (\\{[\\s\\S]*?\\});`).exec(src); return m ? new Function('return ' + m[1])() : null; };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const theirs = {MOD: literal(hangarSrc, 'MOD'), SLOT_BOX: literal(hangarSrc, 'SLOT_BOX'), FASTEN: literal(hangarSrc, 'FASTEN'), TOOL_SPEED: literal(hangarSrc, 'TOOL_SPEED'), HEAD: literal(hangarSrc, 'HEAD'), TOOL_NAME: literal(hangarSrc, 'TOOL_NAME')};
+  // his colours: `const M = {... alu: lam(0xb4bcc4), ...}`
+  const mBlock = /const M = \{([\s\S]*?)\n  \};/.exec(hangarSrc);
+  const colours = {}; if (mBlock) for (const m of mBlock[1].matchAll(/(\w+): lam\((0x[0-9a-fA-F]+)/g)) colours[m[1]] = Number(m[2]);
+  theirs.COLOR = Object.fromEntries(Object.keys(SPEC.COLOR).filter(k => k in colours).map(k => [k, colours[k]]));
+  if (theirs.TOOL_NAME) theirs.TOOL_NAME = Object.fromEntries(Object.keys(SPEC.TOOL_NAME).map(k => [k, theirs.TOOL_NAME[k]]));   // his tester and probe stay in the hall
+  const mine = {...SPEC, COLOR: Object.fromEntries(Object.keys(theirs.COLOR).map(k => [k, SPEC.COLOR[k]]))};
+  const drift = Object.keys(theirs).filter(k => !theirs[k] || !same(theirs[k], mine[k]));
+  check(drift.length === 0 && Object.keys(SPEC.COLOR).every(k => k in colours),
+    drift.length ? `Alex's module changed in hangar-scene.mjs: update the bench` : 'bench: the module, its layers, fasteners, heads, tools, colours and speeds are the numbers of Alex\'s hall (hangar-scene.mjs)',
+    drift.length ? `differs: ${drift.join(', ')}` : `${Object.keys(theirs).join(', ')}`);
+  // the rules of the core: the layers, what is under what, the refusals, the masses (service.rs)
+  const rsFile = new URL('../../crates/cascade-core/src/service.rs', import.meta.url);
+  if (nodeFs.existsSync(rsFile)) {
+    const rs = nodeFs.readFileSync(rsFile, 'utf8'), snake = {Socket8: 'socket8', Socket10: 'socket10', Socket13: 'socket13', TorxT20: 'torx_t20'};
+    const blk = /pub const MODULE_SLOTS: \[SlotSpec; \d+\] = \[([\s\S]*?)\n\];/.exec(rs);
+    const slots = blk ? [...blk[1].matchAll(/slot\(\s*"(\w+)",\s*"([^"]+)",\s*\w+,\s*(None|Some\((\w+)\)),\s*(\d+),\s*&\[([\d,\s]*)\],/g)]
+      .map(m => ({key: m[1], name: m[2], tool: m[4] ? snake[m[4]] : null, n: Number(m[5]), under: m[6].split(',').map(x => x.trim()).filter(Boolean).map(Number)})) : [];
+    const fn = name => { const m = new RegExp(`fn ${name}\\(self\\) -> [^{]+\\{\\s*match self \\{([\\s\\S]*?)\\n        \\}`).exec(rs); return m ? m[1] : ''; };
+    const arms = text => Object.fromEntries([...text.matchAll(/(?:Tool::)?(\w+) => ("[^"]*"|[\d_]+),/g)].map(m => [m[1], m[2].startsWith('"') ? m[2].slice(1, -1) : Number(m[2].replace(/_/g, ''))]));
+    const nm = arms(fn('name')), hd = arms(fn('head')), og = arms(fn('own_g'));
+    const kindOf = {cover: 'Cover', driver: 'GateDriver', busbar: 'Busbar', stage_a: 'PowerStage', stage_b: 'PowerStage', stage_c: 'PowerStage', caps: 'CapBank', sensor: 'CurrentSensor', plate: 'ColdPlate'};
+    const ok = same(slots, SPEC.LAYERS.map(({key, name, tool, n, under}) => ({key, name, tool, n, under})))
+      && Object.entries(snake).every(([k, v]) => nm[k] === SPEC.TOOL_NAME[v] && hd[k] === SPEC.HEAD_TEXT[v])
+      && SPEC.LAYERS.every(L => og[kindOf[L.key]] === L.g) && og.PowerModule === SPEC.MODULE_G;
+    check(ok, ok ? 'bench: the layers, what lies under what, the words of a refusal and the masses are those of the core (service.rs)' : `The core's module changed in service.rs: update the bench`, `${slots.length} slots`);
+  }
+
   const Wk = A.works, s = A.shop.s, me = Wk.me(), H = Wk.H, wp = Wk.wp;
+  A.speed = 0;   // the bench's clock stands for this part: a piece by hand is longer than a shift of 48 s at ×1 (see the report of the slice)
   check(A.district.d.post === 'worker' && !!me && me.byHand && me.duty && me.bench >= 0 && !A.people.has(me.id) && A.P.pos.z > 12 && A.P.pos.y === 0,
     'worker: you start outside the gate with a bench of your own; no figure of you walks the floor', `shift ${me.shift}, bench ${me.bench + 1}`);
-  const b = Wk.mine(), K = Wk.benchKit[b], B = A.BENCH[b];
-  const eyeOn = m => { aimAt(wpos(m)); return A.gazeHit && A.gazeHit.kind === 'wp' ? A.gazeHit.u.what : ''; };
+  const b = Wk.mine(), K = Wk.benchKit[b], B = A.BENCH[b], REACH_M = 2.1;
+  let far = 0, mixed = 0, heldFrames = 0, turns = 0;
+  // aim at an object of the bench; the thing the eyes found, and how far the hand has to go (BODY-2)
+  let farWhat = '';
+  const eyeOn = o => { const w = o.isVector3 ? o : wpos(o), d = w.distanceTo(eye()); aimAt(w); const what = A.gazeHit && A.gazeHit.kind === 'wp' ? A.gazeHit.u.what : ''; if (d > far) { far = d; farWhat = what; } return what; };
+  // a place on a layer where no screw is and the eyes can see it from the bench (the driver board hides part of the busbar)
+  const top = li => li === 2 ? K.layers[2].localToWorld(new REAL.Vector3(-0.16, 0.01, 0)) : li === 4 ? K.layers[4].localToWorld(new REAL.Vector3(0, 0.03, 0)) : K.layers[li].children.at(-1);
+  const E = () => { press('KeyE'); if (H.tool && H.hand !== null) mixed++; };
   walk([-3, 16], [0, 14.5], [0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
-  aimAt(wpos(K.hulls[2])); press('KeyE');
-  check(H.hand === null && !me.kit && /отметьтесь на проходной/.test(A.label || ''), 'worker: at the bench before clocking in, the hands do nothing', A.label || '');
+  const store = () => s.stock;
+  const tapKit = () => { const n = store(); eyeOn(K.crate); const l = A.label; A.key('KeyE', true); const d = store() - n; tick(); A.key('KeyE', false); tick(); return [d, l]; };
+  const [d0, l0] = tapKit();
+  check(!wp.mod && !me.kit && d0 === 0 && /отметьтесь на проходной/.test(l0 || ''), 'worker: at the bench before clocking in, the hands do nothing', l0 || '');
   walk([B.x + 1.35, B.stand.z], [B.x + 1.35, 4], [0, 4], [0, 11.2]);
   aimAt(A.reader.position);
   check(A.gazeHit && A.gazeHit.kind === 'clock', 'worker: at the gate the eyes find the reader', A.label || '');
   press('KeyE');
   check(H.clocked, 'worker: E opens the shift', A.note);
   walk([0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
-  // the count of the store is read in the same instant as the hand moves: other benches eat from it too
-  const tap = () => { const n = s.stock; A.key('KeyE', true); const d = s.stock - n; tick(); A.key('KeyE', false); tick(); return d; };
-  const w0 = eyeOn(K.hulls[2]), l0 = A.label;
-  const took = tap();
-  check(w0 === 'hulls' && H.hand === 'hull' && took === -1 && me.kit, 'worker: E takes an empty hull from the stand: one kit less in the store', l0);
-  eyeOn(K.spot); press('KeyE');
-  check(wp.hull && H.hand === null, 'worker: the hull goes into the fixture');
-  eyeOn(K.bins[5]); press('KeyE');
-  eyeOn(K.hull); press('KeyE');
-  check(H.hand === 2 && !wp.parts[2] && /Сначала плата/.test(A.note), 'worker: the cooler does not go in before the board', A.note);
-  eyeOn(K.bins[5]); press('KeyE');
-  const putIn = i => { const w = eyeOn(K.bins[2 * i + 1]); press('KeyE'); const had = H.hand === i; eyeOn(K.hull); press('KeyE'); return w === 'bin' + i && had && wp.parts[i] && H.hand === null; };
-  const p0 = putIn(0), p1 = putIn(1), p2 = putIn(2);
-  check(p0 && p1 && p2, 'worker: the board, the power unit and the cooler go from the bins into the hull, one by one', `${p0} ${p1} ${p2}`);
-  const cover = () => { eyeOn(K.covers); press('KeyE'); const had = H.hand === 'cover'; eyeOn(K.hull); press('KeyE'); return had && wp.cover && H.hand === null; };
-  check(cover(), 'worker: the cover closes the hull');
-  const n = Math.ceil(Wk.turnS(false) * 60) + 3;
-  const turn = (i, frames) => { const w = eyeOn(K.bolts[i]); A.key('KeyE', true); tick(frames); A.key('KeyE', false); tick(1); return w; };
-  turn(0, n);
-  check(!wp.tight[0] && /нужна отвёртка/.test(A.label || ''), 'worker: a screw does not turn by a bare hand', A.label || '');
-  const wt = eyeOn(K.tool); press('KeyE');
-  check(wt === 'tool' && H.tool, 'worker: the driver comes off its holder onto the belt');
-  turn(0, Math.floor(n / 2));
-  check(!wp.tight[0], 'worker: let go of E early and the turn is lost');
-  const wb = [0, 1, 2, 3].map(i => turn(i, n));
-  check(wp.tight.every(Boolean), 'worker: E held on each of the four screws drives it in', `${wb.join(' ')}, ${Wk.turnS(false).toFixed(2)} s a screw`);
-  const made = s.today.made, fund = s.fund, rack = Wk.W.rack;
-  const wc = eyeOn(K.cover), lc = A.label;
-  press('KeyE'); tick(2);
-  check(wc === 'cover' && me.pieces === 1 && s.today.made >= made + 1 && s.fund === fund - PIECE && !wp.hull && Wk.W.rack >= rack + 1 && B.count >= 1,
-    'worker: E on the finished module hands it in: it is in the count of the shop, on the rack, and paid by the piece', `${lc} → ${A.note}`);
-  // a second one as far as one screw, and all the way back
-  eyeOn(K.hulls[2]); press('KeyE'); eyeOn(K.spot); press('KeyE');
-  putIn(0); putIn(1); putIn(2); cover(); turn(0, n);
-  eyeOn(K.cover); press('KeyE');
-  check(wp.tight[0] && wp.cover && /Не затянуто/.test(A.note), 'worker: a module with screws not driven is not handed in', A.note);
-  turn(0, Math.ceil(Wk.turnS(true) * 60) + 3);
-  check(!wp.tight.some(Boolean), 'worker: E held on a driven screw takes it out');
-  eyeOn(K.cover); press('KeyE');
-  const offCover = H.hand === 'cover' && !wp.cover;
-  eyeOn(K.covers); press('KeyE');
-  aimAt(wpos(K.g).add(new REAL.Vector3(0, 0.111, -0.125))); press('KeyE');   // the free edge of the board
-  check(offCover && wp.parts[0] && /Сначала снимите/.test(A.note), 'worker: the cover comes off; the board does not come out from under the parts on it', A.note);
-  const takeOut = i => { eyeOn(K.parts[i]); press('KeyE'); const had = H.hand === i; eyeOn(K.bins[2 * i + 1]); press('KeyE'); return had && !wp.parts[i] && H.hand === null; };
-  const t2 = takeOut(2), t1 = takeOut(1), t0 = takeOut(0);
-  eyeOn(K.hull); press('KeyE');
-  const hullOut = H.hand === 'hull' && !wp.hull;
-  eyeOn(K.hulls[2]);
-  const gave = tap();
-  check(t2 && t1 && t0 && hullOut && H.hand === null && !me.kit && gave === 1, 'worker: the module comes apart the same way back, down to the hull on the stand; the kit is in the store again', `${t2} ${t1} ${t0} ${hullOut}, hand ${H.hand}, kit ${me.kit}, store ${gave > 0 ? "+" : ""}${gave} · ${A.label}`);
+  // the kit comes out of its crate: one kit less in the store, the module lies closed on the bench, the stage B in the tray of the kit
+  const [d1, l1] = tapKit();
+  const atK = li => wp.at[li];
+  check(l1 && /Комплекты СМ-4/.test(l1) && d1 === -1 && me.kit && wp.mod && wp.at.every((w, i) => w === (i === 4 ? 'kit' : 'mod')) && wp.tight.every((t, i) => t.every(x => x === (i !== 4))),
+    'worker: E on the crate puts a kit on the bench: one kit less in the store, the module closed with all its layers but the stage B, which lies in the tray of the kit', l1);
+  tick(30);
+  // it is Alex's module: every layer where his SLOT_BOX puts it, every tight head where his FASTEN puts it, in his materials
+  const look = Kx => {
+    const bad = [];
+    SPEC.LAYERS.forEach((L, li) => {
+      if (!Kx.layers[li].visible || (Kx === K && wp.at[li] !== 'mod')) return;
+      const p = Kx.modG.worldToLocal(wpos(Kx.layers[li])), c = SPEC.SLOT_BOX[L.key][0];
+      if (Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2]) > 1e-4) bad.push('layer ' + L.key);
+      if (Kx.layers[li].children[0].material.color.getHex() !== SPEC.COLOR[SPEC.SLOT_BOX[L.key][2]]) bad.push('colour ' + L.key);
+      Kx.heads[li].forEach((h, n) => { if (!h.mesh.visible) return; const q = Kx.modG.worldToLocal(wpos(h.mesh)), f = SPEC.FASTEN[L.key][n]; if (wp.tight[li] && Kx === K && wp.tight[li][n] && Math.hypot(q.x - f[0], q.y - f[1], q.z - f[2]) > 1e-3) bad.push(`head ${L.key} ${n}`); });
+    });
+    return bad;
+  };
+  const sz = Kx => { Kx.modG.updateWorldMatrix(true, true); const m = new REAL.Box3().setFromObject(Kx.modG.children[0]); return m.getSize(new REAL.Vector3()); };
+  const bad0 = look(K), hull = sz(K);
+  check(bad0.length === 0 && Math.abs(hull.x - SPEC.MOD.w) < 1e-6 && Math.abs(hull.z - SPEC.MOD.d) < 1e-6, 'worker: the module on the bench is built from the numbers of Alex\'s hall: 0,9 × 0,6 m, his layers, heads and colours', bad0.join(', '));
+
+  // the tools
+  const toolObj = t => K.board.find(x => x.tool === t).outline;
+  const frames = sec => Math.ceil(sec * 60) + 2;
+  const ensure = t => {
+    if (H.tool === t) return;
+    if (H.at[t] === 'belt') { press('Digit' + (H.belt.indexOf(t) + 1)); return; }
+    if (H.tool) press('KeyQ');
+    eyeOn(toolObj(t)); E();
+  };
+  const bare = () => { if (H.tool) press('KeyQ'); };
+  const screw = (li, n) => {
+    const was = wp.tight[li][n], w = eyeOn(K.heads[li][n].hit), fr = frames(Wk.turnS(was));
+    A.key('KeyE', true); tick(fr); A.key('KeyE', false); tick(1);
+    heldFrames += fr; turns++;
+    return w === `F${li}.${n}` && wp.tight[li][n] !== was;
+  };
+  const all = (li, want) => { let ok = true; for (let n = 0; n < SPEC.LAYERS[li].n; n++) if (wp.tight[li][n] !== want) ok = screw(li, n) && ok; return ok; };
+  const spot = (li, to) => to === 'hull' ? K.modG.children[0] : to === 'ktray' ? K.ktray : li === 0 ? K.shelf : K.table;
+  const move = (li, to) => { bare(); const w = eyeOn(top(li)); E(); const took = H.hand === li; eyeOn(spot(li, to)); E(); return w === 'L' + li && took && wp.at[li] === (to === 'hull' ? 'mod' : to === 'ktray' ? 'kit' : 'stand'); };
+
+  // the refusals: a bare hand, the wrong tool, a tool in the hand for a part
+  const n1 = frames(Wk.turnS(true, 'torx_t20'));
+  const wBare = eyeOn(K.heads[0][0].hit), lScrew = A.label;
+  A.key('KeyE', true); tick(n1); A.key('KeyE', false); tick(1);
+  check(wBare === 'F0.0' && wp.tight[0][0] && /нужен инструмент в руке/.test(A.note) && lScrew === 'Крышка: крепёж 1 из 8 · под T20 · затянут', 'worker: a screw does not turn by a bare hand; the eyes read it as Alex\'s hall does: «Крышка: крепёж 1 из 8 · под T20 · затянут»', `${lScrew} → ${A.note}`);
+  const l10 = (eyeOn(toolObj('socket10')), A.label);
+  E();
+  check(H.tool === 'socket10' && H.at.socket10 === 'hand' && /Ключ 10/.test(l10), 'worker: E on the outline takes «Ключ 10» from the shadow board into the hand', l10);
+  eyeOn(K.heads[0][0].hit); A.key('KeyE', true); tick(n1); A.key('KeyE', false); tick(1);
+  check(wp.tight[0][0] && A.note === 'Ключ 10 не садится: тут шлиц T20', 'worker: the wrong tool is refused in the words of the core', A.note);
+  eyeOn(toolObj('torx_t20')); E();
+  check(H.tool === 'socket10' && /Это место для: Отвёртка T20\. В руке Ключ 10\./.test(A.note), 'worker: a second tool does not come while one is in the hand', A.note);
+  eyeOn(toolObj('socket10')); E();
+  check(H.tool === null && H.at.socket10 === 'board', 'worker: E on the outline with the tool in the hand hangs it back');
+  ensure('torx_t20');
+  check(H.tool === 'torx_t20', 'worker: «Отвёртка T20» is in the hand');
+  eyeOn(top(0)); E();
+  check(H.hand === null && /В руке Отвёртка T20: повесьте на пояс \(Q\), чтобы взять деталь\./.test(A.note), 'worker: with a tool in the hand a part is not taken: the tool goes on the belt first (Q)', A.note);
+  // the screw: held, it turns for as long as Alex's table says; let go early and the turn is lost
+  const tTurn = Wk.turnS(true);
+  eyeOn(K.heads[0][0].hit); A.key('KeyE', true); tick(Math.floor(tTurn * 60 / 2)); A.key('KeyE', false); tick(1);
+  check(wp.tight[0][0], 'worker: let go of E early and the turn is lost');
+  let fr = 0; eyeOn(K.heads[0][0].hit); A.key('KeyE', true); while (wp.tight[0][0] && fr < 200) { tick(); fr++; } A.key('KeyE', false); tick(1);
+  check(!wp.tight[0][0] && Math.abs(fr / 60 - tTurn) < 0.05 && Math.abs(Wk.turnS(true) / (1 + (me.fatigue || 0)) - SPEC.TOOL_SPEED.torx_t20 * 1.2) < 1e-9,
+    'worker: held E loosens a screw of the cover in 0,45 × 1,2 s (his table), the hands of a tired worker are slower', `${(fr / 60).toFixed(2)} s, ${tTurn.toFixed(2)} s expected`);
+  tick(40);
+  const hh = K.g.worldToLocal(wpos(K.heads[0][0].mesh));
+  check(Math.hypot(hh.x - 0.15, hh.y - 0.027, hh.z + 0.33) < 0.01, 'worker: the loose screw lies in the magnetic tray of the bench', `${hh.x.toFixed(3)} ${hh.y.toFixed(3)} ${hh.z.toFixed(3)}`);
+  const rest = [1, 2, 3, 4, 5, 6].map(n => screw(0, n));
+  check(rest.every(Boolean) && wp.tight[0].filter(Boolean).length === 1, 'worker: E held on each screw takes the cover\'s screws out, one by one', rest.join(' '));
+  bare(); eyeOn(top(0)); E();
+  check(H.hand === null && /держит крепёж: ещё 1/.test(A.note), 'worker: the cover does not come off while a screw holds it', A.note);
+  ensure('torx_t20'); screw(0, 7);
+  check(!wp.tight[0].some(Boolean), 'worker: eight screws of the cover are out');
+  bare();
+  check(H.tool === null && H.belt.join() === 'torx_t20' && H.at.torx_t20 === 'belt', 'worker: Q hangs the screwdriver on the belt');
+  eyeOn(top(0)); E();
+  check(H.hand === 0 && wp.at[0] === 'hand', 'worker: with a free hand E takes the cover');
+  press('Digit1');
+  check(H.tool === null && H.hand === 0 && /рука занята/.test(A.note), 'worker: a part in the hand and a tool never together: the belt does not give a tool to a hand that holds the cover', A.note);
+  eyeOn(K.shelf); E();
+  check(wp.at[0] === 'stand' && H.hand === null, 'worker: the cover goes onto the stand beside the bench');
+  // the layers under the cover: the stage B does not go in while the driver board and the busbar are there
+  eyeOn(top(4)); E();
+  const stageIn = H.hand === 4;
+  eyeOn(K.hole); E();
+  check(stageIn && H.hand === 4 && /мешает: Плата драйверов \(№\d+\)/.test(A.note), 'worker: the stage B from the kit does not go into its slot under the driver board and the busbar', A.note);
+  eyeOn(K.ktray); E();
+  check(wp.at[4] === 'kit' && H.hand === null, 'worker: the tray of the kit takes it back');
+  eyeOn(top(2)); E();
+  check(H.hand === null && /держит крепёж: ещё 4/.test(A.note), 'worker: the busbar is held by its nuts', A.note);
+  press('Digit1');
+  check(H.tool === 'torx_t20' && H.belt.length === 0, 'worker: key 1 draws the screwdriver from the belt');
+  eyeOn(K.heads[2][0].hit); A.key('KeyE', true); tick(frames(Wk.turnS(true))); A.key('KeyE', false); tick(1);
+  check(wp.tight[2][0] && A.note === 'Отвёртка T20 не садится: тут головка 10 мм', 'worker: the nuts of the busbar are not for the screwdriver', A.note);
+  ensure('socket10');
+  check(H.tool === 'socket10' && H.at.torx_t20 === 'belt', 'worker: the key 10 comes from the board; the screwdriver is on the belt');
+  const nuts = all(2, false);
+  check(nuts && !wp.tight[2].some(Boolean), 'worker: «Ключ 10»: four nuts of the busbar are out');
+  const mv1 = move(2, 'stand'), mv2 = move(1, 'stand');
+  check(mv1 && mv2 && wp.at[2] === 'stand' && wp.at[1] === 'stand', 'worker: the busbar and the driver board (latches, no tool) come off onto the stand', `${mv1} ${mv2}`);
+  // the stage B into its slot, two screws
+  const mv3 = move(4, 'hull');
+  check(mv3 && wp.at[4] === 'mod', 'worker: the stage B from the tray of the kit goes into its slot');
+  ensure('torx_t20');
+  check(all(4, true) && wp.tight[4].every(Boolean), 'worker: «Отвёртка T20»: two screws of the stage B are in');
+  // and back, the opposite order
+  const mv4 = move(1, 'hull'), mv5 = move(2, 'hull');
+  check(mv4 && mv5, 'worker: the driver board and the busbar go back in');
+  ensure('socket10');
+  const nuts2 = all(2, true);
+  check(nuts2 && wp.tight[2].every(Boolean), 'worker: four nuts of the busbar are driven with the key 10');
+  const mv6 = move(0, 'hull');
+  check(mv6 && wp.at[0] === 'mod', 'worker: the cover is back on the hull');
+  ensure('torx_t20');
+  check(all(0, true) && wp.tight[0].every(Boolean), 'worker: eight screws of the cover are driven');
+  // the whole piece is Alex's: every layer in the hull, every screw tight; the eyes read the finished module
+  tick(30);
+  const bad1 = look(K);
+  check(bad1.length === 0 && wp.at.every(w => w === 'mod') && wp.tight.every(t => t.every(Boolean)), 'worker: the finished module is Alex\'s module again, layer by layer', bad1.join(', '));
+  // the test panel of the bench
+  const lt = (eyeOn(K.button), A.label);
+  const made = s.today.made, fund = s.fund, rack = Wk.W.rack, pieces = me.pieces, got = [];
+  bare(); E();
+  tick(2);
+  check(/Кнопка «Тест» стенда верстака/.test(lt) && me.pieces === pieces + 1 && s.today.made >= made + 1 && s.fund === fund - PIECE && !wp.mod && Wk.W.rack >= rack + 1 && B.count >= 1
+    && /^Стенд верстака: Силовой модуль СМ-4 №\d+ — выход 100 %, годен\./.test(A.note),
+    'worker: E on the test panel: «Стенд верстака: … — выход 100 %, годен.»; the module is in the count of the shop, on the rack, paid by the piece', `${lt} → ${A.note}`);
+  check(far <= REACH_M && mixed === 0, 'worker: all the work is done from one place within reach of the body; a tool and a part were never in the hands together', `the farthest thing ${far.toFixed(2)} m (${farWhat}), ${mixed} times both`);
+
+  // a second one: a kit, not ready for the test, then driven but not tight, then all the way back and the kit to the store
+  const [, l2] = tapKit();
+  turns = 0; heldFrames = 0;
+  eyeOn(K.button); E();
+  check(wp.mod && me.pieces === pieces + 1 && /не годен — нет: силовой ключ b/.test(A.note), 'worker: the test panel does not pass a module whose stage B lies in the tray of the kit', A.note);
+  const FWD = [['un', 0], ['mv', 0, 'stand'], ['un', 2], ['mv', 2, 'stand'], ['mv', 1, 'stand'], ['mv', 4, 'hull'], ['sc', 4], ['mv', 1, 'hull'], ['mv', 2, 'hull'], ['sc', 2], ['mv', 0, 'hull']];
+  const BWD = [['un', 0], ['mv', 0, 'stand'], ['un', 2], ['mv', 2, 'stand'], ['mv', 1, 'stand'], ['un', 4], ['mv', 4, 'ktray'], ['mv', 1, 'hull'], ['mv', 2, 'hull'], ['sc', 2], ['mv', 0, 'hull'], ['sc', 0]];
+  const doit = ([k, li, to]) => { if (k === 'mv') return move(li, to); ensure(SPEC.LAYERS[li].tool); return all(li, k === 'sc'); };
+  const fwd = FWD.map(doit);
+  check(fwd.every(Boolean), 'worker: the second piece goes the same way (cover, busbar, driver board, stage B, and back)', fwd.join(' '));
+  ensure('torx_t20'); for (let n = 0; n < 7; n++) screw(0, n);
+  bare(); eyeOn(K.button); E();
+  check(me.pieces === pieces + 1 && wp.tight[0].filter(x => !x).length === 1 && /не годен — не затянуто: крышка/.test(A.note), 'worker: a module with a screw not driven is not passed by the test panel', A.note);
+  ensure('torx_t20'); screw(0, 7);
+  const sec2 = heldFrames / 60, exp = PIECE_TURNS.s * (1 + (me.fatigue || 0));
+  check(turns === PIECE_TURNS.n && PIECE_TURNS.n === 26 && sec2 >= exp - 1e-9 && sec2 <= exp + 26 * 3 / 60 && Math.abs(PIECE_TURNS.s - (SPEC.TOOL_SPEED.torx_t20 * (8 * 1.2 + 2 + 8) + SPEC.TOOL_SPEED.socket10 * (4 * 1.2 + 4))) < 1e-9,
+    'worker: one piece is 26 turns of fasteners; the seconds of the hand on them are the table of Alex\'s hall (the loosening ×1,2)', `${turns} turns, ${sec2.toFixed(1)} s held, ${exp.toFixed(1)} s by the table`);
+  const bwd = BWD.map(doit);
+  bare();
+  const [d2, l3] = tapKit();
+  check(bwd.every(Boolean) && wp.mod === false && !me.kit && d2 === 1 && me.pieces === pieces + 1, 'worker: the module comes apart the same way back, the stage B is in the tray again, and the kit is back on the stand: one kit more in the store', `${bwd.join(' ')}, kit ${me.kit}, store ${d2 > 0 ? '+' : ''}${d2} · ${l3}`);
+  // the people of the model show the same module in their own steps
+  {
+    const p = A.shop.staff().find(q => q.duty && q.bench >= 0 && !q.byHand), Kp = Wk.benchKit[p.bench];
+    const seen = [];
+    for (const acc of [0, 0.15, 0.3, 0.45, 0.6, 0.8, 0.99]) { p.kit = true; p.acc = acc; tick(2); seen.push([Kp.modG.visible, Kp.layers[0].position.x < -1 ? 'open' : 'shut', Kp.layers[4].position.x < 0 ? 'B in' : 'B out', Kp.layers[2].position.x < -1 ? 'bus off' : 'bus on']); }
+    const poses = new Set(seen.map(x => x.join()));
+    check(Kp.modG.visible && poses.size >= 5, 'worker: at the benches of other people the same module follows their progress: closed, cover off, stage B in, closed again', [...poses].join(' | '));
+    const badp = look(Kp);
+    check(badp.length === 0, 'worker: the module at another bench is built from the same numbers', badp.join(', '));
+    p.acc = 0.2;
+  }
   press('KeyV'); toLive(); chooseTab('me'); tick(3);
   check(A.proj.on && A.proj.view === 'me' && !A.zones().some(z => z.lever || z.ask || z.person), 'worker: the visor has «Моя смена»; the levers of the manager are there to read, not to pull');
   press('KeyV');

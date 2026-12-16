@@ -1023,7 +1023,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     });
   }
   function paintWorkerView(g) {
-    const s = shop.s, p = works.me(), wp = works.wp, hm = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:00`;
+    const s = shop.s, p = works.me(), hm = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:00`;
     if (!p) return;
     const w = shop.window(p.shift), chief = s.people.find(q => q.id === D.chair);
     text(g, 'МОЯ СМЕНА', 30, 112, 19, INK.dim, {weight: 600});
@@ -1034,12 +1034,13 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     text(g, `ставка ${WAGE} кр в сутки · сдельно за свои модули`, 30, 252, 16, INK.dim);
     text(g, 'усталость', 30, 292, 17, INK.dim); bar(g, 150, 278, 300, 16, p.fatigue, heat(p.fatigue));
     text(g, 'недовольство', 30, 322, 17, INK.dim); bar(g, 150, 308, 300, 16, p.mood, heat(p.mood));
-    text(g, `один винт: ${works.turnS(false).toFixed(1).replace('.', ',')} с · уставшие руки медленнее`, 30, 354, 17, INK.dim);
+    text(g, `винт T20: ${works.turnS(false, 'torx_t20').toFixed(2).replace('.', ',')} с, ключ 10: ${works.turnS(false, 'socket10').toFixed(2).replace('.', ',')} с · уставшие руки медленнее`, 30, 354, 17, INK.dim);
     text(g, 'ПОРЯДОК РАБОТЫ', 30, 402, 19, INK.dim, {weight: 600});
-    const done = [works.H.clocked, wp.hull, wp.parts.every(Boolean), wp.cover, wp.tight.every(Boolean), false];
-    ['Отметиться у ворот цеха: считыватель', 'Корпус со стойки справа — в оснастку', 'Из лотков: плата, блок питания, радиатор', 'Закрыть крышкой', 'Отвёртка: держать E на каждом винте', 'Сдать модуль: E на собранном']
-      .forEach((t, i) => text(g, `${done[i] ? '✓' : i + 1}  ${t}`, 30, 434 + i * 30, 18, done[i] ? INK.ok : INK.text));
-    text(g, 'Разобрать — тем же путём назад.', 30, 624, 17, INK.dim);
+    let wy = 432;
+    for (const [i, [t, ok]] of works.steps().entries()) wy = wrap(g, `${ok ? '✓' : i + 1}  ${t}`, 30, wy, 450, 20, 15, ok ? INK.ok : INK.text) + 5;
+    wy = wrap(g, 'Разобрать — тем же путём назад: ключ B из гнезда в лоток, комплект на стойку.', 30, wy + 2, 450, 20, 14, INK.dim) + 8;
+    wy = wrap(g, works.handLine(), 30, wy, 450, 20, 15, INK.attention);
+    wrap(g, 'Q — повесить инструмент на пояс · 1–4 — взять с пояса', 30, wy + 4, 450, 20, 14, INK.dim);
     text(g, 'ЧТО РЕШИЛ НАЧАЛЬНИК ЦЕХА', 500, 112, 19, INK.dim, {weight: 600});
     text(g, chief ? chief.name : '—', 500, 148, 27, INK.text, {weight: 600});
     drawLevers(g, 500, 170, 500, [], null, 1, false, 'shop');
@@ -1651,6 +1652,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     }
     if (proj.on && code !== 'KeyV') stopWalk();   // any other input stops the walk (the mouse eyes do not: they only look)
     if (code === 'KeyE') use();
+    if ((code === 'KeyQ' || /^Digit[1-4]$/.test(code)) && worker() && !proj.on) { const t = works.press(code); if (t) say(t); }   // the belt: Q hangs the tool, 1–4 draw one
     if (code === 'KeyV') { if (proj.on) closeProjection('Проекция свёрнута.'); else openProjection(); }
     if (code === 'KeyT') { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; say(`Время стенда ×${speed} (только для проверки).`); }
   }
