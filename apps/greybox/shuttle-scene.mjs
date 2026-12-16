@@ -66,12 +66,13 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   deco(PD.x1 - 0.2, 2.4, H.z1 - 0.2, PD.x2 + 0.2, 2.55, H.z1, NIGHT.lamp);
   sign('ЦЕХ ЧЕЛНОКОВ', 24, 2.6, 127.5, 11.4, H.z1 - 0.12, 'n');
   const boardW = plate(11, 3.6, 260, 113, 6.0, H.z1 - 0.12, 'n');   // over the person door and clear of the gate
-  // the light of the hall: strips under the ceiling and one light for all of it (every light costs every paint of the bench)
+  // the light of the hall: strips under the ceiling and two lights, one on each side of the slip, so the sides of the hull are lit
+  // (every light costs every paint of the bench: no more than these two)
   const truss = [], strip = [];
   for (let x = 110; x < IX2; x += 9) { strip.push([x - 0.25, CEIL - 0.1, IZ1 + 2, x + 0.25, CEIL, IZ2 - 2]); truss.push([x + 4.2, CEIL - 0.9, IZ1, x + 4.6, CEIL, IZ2]); }
   const strips = many(strip, lampIn);
   many(truss, I.steel);
-  const hallLight = new THREE.PointLight(0xfff0dc, 0, 90, 1.0); hallLight.position.set(SL.x, CEIL - 1.2, SL.z); scene.add(hallLight);
+  const hallLights = [-13, 13].map(dx => { const l = new THREE.PointLight(0xfff0dc, 0, 70, 1.0); l.position.set(SL.x + dx, 9.5, SL.z); scene.add(l); return l; });
   // the lines on the floor: round the slip, and the way from the receiving door to the racks
   many([[SL.x - 7.2, -0.007, SL.z - 9.8, SL.x + 7.2, -0.003, SL.z - 9.65], [SL.x - 7.2, -0.007, SL.z + 8.25, SL.x + 7.2, -0.003, SL.z + 8.4], [SL.x - 7.2, -0.007, SL.z - 9.8, SL.x - 7.05, -0.003, SL.z + 8.4], [SL.x + 7.05, -0.007, SL.z - 9.8, SL.x + 7.2, -0.003, SL.z + 8.4]], K.line);
 
@@ -245,7 +246,7 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   // ---------- the foreman's corner and the plan board ----------
   ob(144.2, 0, 51.0, 147.2, 0.78, 52.2, I.bench);
   ob(145.2, 0, 52.9, 145.9, 0.5, 53.6, I.steel);
-  const planBoard = plate(7.2, 3.6, 200, IX2 - 0.02, 3.3, 54.6, 'w');
+  const planBoard = plate(7.2, 3.6, 720, IX2 - 0.02, 3.3, 54.6, 'w');   // (a canvas of 1440 × 720: the third number is its height)
   set(planBoard.mesh, {what: 'plan'});
   sign('ГРАФИК СБОРКИ', 7.2, 0.6, IX2 - 0.02, 5.6, 54.6, 'w', INK.dim);
 
@@ -474,7 +475,7 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
     const dH = Math.max(0, shop.s.t - tGate); tGate = shop.s.t;
     if (gate.k !== want) { const step = snap ? 1 : dH / GATE_H; gate.k = want > gate.k ? Math.min(1, gate.k + step) : Math.max(0, gate.k - step); placeGate(); }
     const lit = W.crews > 0 && hour >= WORK_FROM && hour < WORK_TO;
-    hallLight.intensity += ((lit ? 70 : 10) - hallLight.intensity) * Math.min(1, snap ? 1 : dt * 2);
+    for (const l of hallLights) l.intensity += ((lit ? 38 : 6) - l.intensity) * Math.min(1, snap ? 1 : dt * 2);
     const sm = lit ? lampIn : I.off;
     if (strips.material !== sm) strips.material = sm;
     moveCrew(dt, pace, snap, hour);
@@ -502,6 +503,6 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   const place = name => name === 'slip' ? {x: SL.x - 6.5, y: 0, z: SL.z + 2, yaw: -Math.PI / 2} : name === 'racks' ? {x: RK.x + 1, y: 0, z: RK.z + 1.5, yaw: 0} : null;
   placeGate();
   boards();
-  return {tick, label, can, use, place, boards, board: boardW, planBoard, testBoard, ROAD, hauler, hulls, crews: {list: crew}, crew, palletCrates, storeCrates, cageCrates, bayMarks, bayWorld, rackAt, gate, crane, kit: KIT, inHand, slot, hallLight, strips,
+  return {tick, label, can, use, place, boards, board: boardW, planBoard, testBoard, ROAD, hauler, hulls, crews: {list: crew}, crew, palletCrates, storeCrates, cageCrates, bayMarks, bayWorld, rackAt, gate, crane, kit: KIT, inHand, slot, hallLights, strips,
     pad: () => ({work, ready: readyHulls.slice()}), hauled: () => ({roadLen}), inside: {x1: IX1, x2: IX2, z1: IZ1, z2: IZ2}};
 }
