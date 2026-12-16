@@ -15,7 +15,7 @@
 //
 // Greybox simplifications, marked: the floors between the three flats are not built (the walls round them are
 // closed and lit as if they were); the doors are leaves you open by hand and leave open; furniture is boxes.
-export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, text, INK, post, names}) {
+export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, text, INK, shop, district, camera, post, names}) {
   const {lam, OUT, IN, NIGHT, glass, lampIn, ob, deco, wall, many, plate, rnd, WARM, COOL, V3} = S.kit;
   const pick = [];
   const H = 55.4;   // the height of the house
@@ -434,12 +434,16 @@ export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, te
     }
     return '';
   }
-  function use(u) {
+  // for the bench (`manager-scene.mjs`): which things are this file's, and which of them the hand can use within reach
+  const KINDS = new Set(['hinfo', 'hflat', 'hlift', 'hdoor']);
+  const owns = u => KINDS.has(u.kind);
+  const can = u => u.kind === 'hlift' || u.kind === 'hdoor';
+  function use(u, P) {
     if (u.kind === 'hlift') return useLift(u);
     if (u.kind === 'hdoor') return useDoor(u);
     return '';
   }
-  function tick({dt, now, P}) {
+  function tick({dt, now, P, hour, pace, snap}) {
     moveLift(dt, P);
     moveDoors(dt);
     if (now - tNames > 700) { paintNames(); tNames = now; }
@@ -449,5 +453,5 @@ export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, te
   const place = name => name === 'home' ? {x: 127.6, y: 0, z: 230.4, yaw: -2.2} : null;
   placeLift();
   paintNames(true);
-  return {FLATS, STOPS, KEYS, L, BX, doors, lift: {SH, cab, gates, calls, btn}, board, nameplates, pick, label, use, tick, place, setLift, useLift, flatLabel, floorNo, lobby: LB};
+  return {FLATS, STOPS, KEYS, L, BX, doors, lift: {SH, cab, gates, calls, btn}, board, nameplates, pick, label, owns, can, use, tick, place, setLift, useLift, flatLabel, floorNo, lobby: LB};
 }

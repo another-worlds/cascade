@@ -1861,4 +1861,8 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
   page = open('?speed=1'); A = page.api; now = 0; tick(3);
 }
 console.log(`\nscene: ${stats.frames} frames, ${stats.draws} draws in the last; ${JSON.stringify(A.stats())}`);
+// the insides of the settlement (the flats, the training centre, the market row, the shuttle works) have a file of
+// their own that also runs alone: `manager-check-inside.mjs`
+try { execFileSync(process.execPath, ['manager-check-inside.mjs'], {cwd: new URL('.', import.meta.url), stdio: 'inherit'}); }
+catch (e) { console.log('FAIL the checks of the insides (manager-check-inside.mjs) did not pass'); failed++; }
 process.exit(failed ? 1 : 0);

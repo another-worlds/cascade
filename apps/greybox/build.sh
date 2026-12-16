@@ -15,7 +15,7 @@ pkg=${2:-}
 # The page and the bundle must agree: every THREE.Name in the page is
 # exported by three-entry.js.
 missing=""
-for name in $(cat "$here"/*.html "$here/hangar-scene.mjs" "$here/hangar.mjs" "$here/devices.mjs" "$here/map.mjs" "$here/flight-path.mjs" "$here/day-core.mjs" "$here/draw-range.mjs" "$here/debug-warp.mjs" "$here/manager.mjs" "$here/manager-scene.mjs" "$here/settlement-scene.mjs" "$here/works-scene.mjs" "$here/journey-scene.mjs" "$here/homes-scene.mjs" "$here/town-scene.mjs" "$here/transit-scene.mjs" | grep -o 'THREE\.[A-Za-z0-9_]*' | sed 's/THREE\.//' | sort -u); do
+for name in $(cat "$here"/*.html "$here/hangar-scene.mjs" "$here/hangar.mjs" "$here/devices.mjs" "$here/map.mjs" "$here/flight-path.mjs" "$here/day-core.mjs" "$here/draw-range.mjs" "$here/debug-warp.mjs" "$here/manager.mjs" "$here/manager-scene.mjs" "$here/settlement-scene.mjs" "$here/works-scene.mjs" "$here/journey-scene.mjs" "$here/homes-scene.mjs" "$here/town-scene.mjs" "$here/town-kit.mjs" "$here/shuttle-scene.mjs" "$here/transit-scene.mjs" | grep -o 'THREE\.[A-Za-z0-9_]*' | sed 's/THREE\.//' | sort -u); do
     grep -qw "$name" "$here/three-entry.js" || missing="$missing $name"
 done
 if [ -n "$missing" ]; then
@@ -29,7 +29,7 @@ rm -rf "$out"
 mkdir -p "$out"
 cp "$here/hangar.mjs" "$here/hangar-scene.mjs" "$here/day-core.mjs" "$here/flight-path.mjs" "$here/devices.mjs" "$here/map.mjs" "$here/sound.mjs" "$here/route.mjs" "$here/hall-route.mjs" "$here/draw-range.mjs" "$here/debug-warp.mjs" "$out/"
 # the manager bench has its own line, so a new file of another page does not collide with it
-cp "$here/manager.mjs" "$here/manager-scene.mjs" "$here/settlement-scene.mjs" "$here/works-scene.mjs" "$here/journey-scene.mjs" "$here/homes-scene.mjs" "$here/town-scene.mjs" "$here/transit-scene.mjs" "$here/visor-map.mjs" "$here/manager-model.mjs" "$here/district-model.mjs" "$out/"
+cp "$here/manager.mjs" "$here/manager-scene.mjs" "$here/settlement-scene.mjs" "$here/works-scene.mjs" "$here/journey-scene.mjs" "$here/homes-scene.mjs" "$here/town-scene.mjs" "$here/town-kit.mjs" "$here/shuttle-scene.mjs" "$here/transit-scene.mjs" "$here/visor-map.mjs" "$here/manager-model.mjs" "$here/district-model.mjs" "$out/"
 ./node_modules/.bin/esbuild three-entry.js --bundle --format=esm --minify \
     --target=es2020 --legal-comments=inline --log-level=warning \
     --outfile="$out/three.min.js"

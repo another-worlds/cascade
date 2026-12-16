@@ -1,0 +1,81 @@
+// What the scene files of the mayor's town share (Misha's slice, a proposal): the plan of the land, the paints
+// and the small builders. `town-scene.mjs` (the training centre and the market row) and `shuttle-scene.mjs` (the
+// shuttle works) both draw with these, into one list of things the eyes can find (`pick`).
+import { WORK_FROM, WORK_TO } from './district-model.mjs';
+
+// the land, x east, z south: the hall and its pad, the school, the market (all inside x 70..180, z −44..74)
+export const LAND = {
+  pad: {x1: 104, x2: 150, z1: 18, z2: 48}, hall: {x1: 104, x2: 150, z1: 50, z2: 74, h: 14},
+  school: {x1: 72, x2: 96, z1: 52, z2: 72, h: 9}, yard: {x1: 72, x2: 96, z1: 40, z2: 52},
+  market: {x1: 156, x2: 178, z1: 58, z2: 70, h: 8}, row: {x1: 156, x2: 178, z1: 44, z2: 58},
+  bay: {x: 30, z: 23}, berth: {x: 118, z: 33}, slots: [{x: 138, z: 24}, {x: 138, z: 41}], store: {x: 104.6, z: 21.6},
+};
+
+export function townKit({THREE, scene, S, pick, text, INK}) {
+  const K = S.kit, unit = K.unit;
+  // an outside paint: the hour of the day dims it with the rest of the settlement. A surface inside a building
+  // takes a plain `K.lam(colour)` (or one of `K.IN`): it keeps its lamp light
+  const outMat = (name, c) => { const m = K.lam(c); K.sunlit(m); K.OUT[name] = m; return m; };
+  const M = {
+    pad: outMat('tPad', 0x5c6168), frame: outMat('tFrame', 0x39424c), plate: outMat('tPlate', 0x8d97a1), body: outMat('tBody', 0xd5dade), stripe: outMat('tStripe', 0xe0783a),
+    glass: outMat('tGlass', 0x23323f), crate: outMat('tCrate', 0xb8c7d3), hall: outMat('tHall', 0x7a8691), school: outMat('tSchool', 0x8a8f7a), booth: outMat('tBooth', 0x6f7a82),
+    awn: [outMat('tAwn0', 0xc9503c), outMat('tAwn1', 0x3c8fc9), outMat('tAwn2', 0xd8b23a)], shut: outMat('tShut', 0x30363d), haul: outMat('tHaul', 0x4a7a5a),
+    vest: [outMat('tVestC', 0xe0783a), outMat('tVestT', 0x3c8fc9), outMat('tVestM', 0xc9503c)], legs: outMat('tLegs', 0x2a2f36), skin: outMat('tSkin', 0xc9a487),
+  };
+  const put = (parent, x, y, z, w, h, d, mat, data) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); if (data) m.userData = data; parent.add(m); return m; };
+  const box = (parent, [x1, y1, z1, x2, y2, z2], mat, data) => put(parent, (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2, x2 - x1, y2 - y1, z2 - z1, mat, data);
+  // a hidden part of a thing must not be found by the eyes
+  const noHit = () => {}, meshHit = THREE.Mesh.prototype.raycast;
+  const seen = (m, on) => { m.visible = on; m.raycast = on ? meshHit : noHit; };
+  // everything in a group answers the eyes as one thing of the town: `what` is the key of its label
+  const tag = (g, what, more) => { g.traverse(o => { o.userData = {kind: 'town', what, ...more}; }); pick.push(g); };
+
+  function person(parent, color) {
+    const g = new THREE.Group();
+    put(g, 0, 0.41, 0, 0.32, 0.82, 0.2, M.legs);
+    put(g, 0, 1.18, 0, 0.42, 0.7, 0.26, color);
+    put(g, 0, 1.68, 0, 0.26, 0.26, 0.26, M.skin);
+    const arms = [-1, 1].map(sx => { const a = new THREE.Group(); a.position.set(sx * 0.27, 1.42, 0); g.add(a); put(a, 0, -0.27, 0, 0.08, 0.56, 0.08, color); return a; });
+    parent.add(g);
+    return {g, arms, phase: 0};
+  }
+  // a group of people of one post: `spots` where they stand when the post works, `door` where they come from and go back to;
+  // `o.busy()` says whether their hands work now, `o.look(position)` gives the way they face at their spot (by default the road)
+  function crowd(color, n, door, spots, open, what, o = {}) {
+    const list = Array.from({length: n}, (_, i) => {
+      const f = person(scene, color);
+      f.g.position.set(door.x, 0, door.z); f.g.visible = false; f.at = 'home'; f.i = i; f.phase = i * 1.3;
+      tag(f.g, what);
+      return f;
+    });
+    return {list, door, spots, open, what, busy: o.busy || (() => true), look: o.look || (() => Math.PI)};
+  }
+  function walkCrowd(c, dt, pace, snap, hour) {
+    const working = hour >= WORK_FROM && hour < WORK_TO, want = c.open();
+    for (const f of c.list) {
+      const should = working && f.i < want, spot = c.spots[f.i], g = f.g.position;
+      const goal = should ? spot : c.door;
+      const dx = goal.x - g.x, dz = goal.z - g.z, d = Math.hypot(dx, dz), v = 1.4 * pace * dt;
+      f.moving = false;
+      if (snap) { g.x = goal.x; g.z = goal.z; } else if (d <= v) { g.x = goal.x; g.z = goal.z; } else { g.x += dx / d * v; g.z += dz / d * v; f.g.rotation.y = Math.atan2(dx, dz); f.moving = true; }
+      const home = !should && Math.hypot(g.x - c.door.x, g.z - c.door.z) < 0.05;
+      f.g.visible = !home;
+      f.phase += dt * (f.moving ? 7 : 5) * pace;
+      const busy = !f.moving && should && c.busy();
+      if (!f.moving && should) f.g.rotation.y = c.look(g);
+      f.arms.forEach((a, k) => { a.rotation.x = f.moving ? 0.35 * Math.sin(f.phase + k * Math.PI) : busy ? -(0.9 + 0.3 * Math.sin(f.phase + k * 1.7)) : -0.05; });
+    }
+  }
+
+  // a board with live numbers: a title, up to four lines, a colour for the title; `mark` is the line painted in that colour too
+  function paintBoard(p, [title, a, b, c, e, color], mark = -1) {
+    p.paint((g, Wd, Hd) => {
+      g.fillStyle = '#0b1117'; g.fillRect(0, 0, Wd, Hd);
+      g.strokeStyle = INK.line; g.lineWidth = 3; g.strokeRect(3, 3, Wd - 6, Hd - 6);
+      const fit = (t, max) => Math.min(max, (Wd - 50) / (t.length * 0.56));
+      text(g, title, 24, Hd * 0.18, fit(title, Hd * 0.15), color || INK.calm, {weight: 600});
+      [a, b, c, e].forEach((t, i) => { if (t) text(g, t, 24, Hd * (0.38 + i * 0.19), fit(t, Hd * 0.115), i === mark ? color : INK.text); });
+    });
+  }
+  return {K, M, outMat, put, box, seen, tag, person, crowd, walkCrowd, paintBoard};
+}

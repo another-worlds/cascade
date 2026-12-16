@@ -112,6 +112,25 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   }
   const deco = (x1, y1, z1, x2, y2, z2, mat) => ob(x1, y1, z1, x2, y2, z2, mat, {solid: false, block: false});
   const wall = (x1, y1, z1, x2, y2, z2) => solids.push({x1, x2, y1, y2, z1, z2});   // a wall you do not see
+  // A thin wall with holes in it, for a building you walk into. Axis 'z': the wall runs along z from a to b and is
+  // thin in x (c1..c2); axis 'x': it runs along x and is thin in z. `holes` is a list of {a1, a2, y1, y2} along the
+  // wall (a door, a gate, a window); `o` as for `ob` (`{solid: false}` for a skin the body does not meet).
+  function holed(axis, c1, c2, a, b, y1, y2, mat, holes = [], o = {}) {
+    const us = [a, b, ...holes.flatMap(h => [h.a1, h.a2])].filter(v => v >= a - 1e-9 && v <= b + 1e-9).sort((p, q) => p - q);
+    for (let i = 0; i + 1 < us.length; i++) {
+      const ua = us[i], ub = us[i + 1];
+      if (ub - ua < 1e-6) continue;
+      const col = holes.filter(h => h.a1 <= ua + 1e-6 && h.a2 >= ub - 1e-6);
+      const ys = [y1, y2, ...col.flatMap(h => [h.y1, h.y2])].filter(v => v >= y1 && v <= y2).sort((p, q) => p - q);
+      for (let j = 0; j + 1 < ys.length; j++) {
+        const ya = ys[j], yb = ys[j + 1];
+        if (yb - ya < 1e-6 || col.some(h => h.y1 <= ya + 1e-6 && h.y2 >= yb - 1e-6)) continue;
+        if (axis === 'z') ob(c1, ya, ua, c2, yb, ub, mat, o); else ob(ua, ya, c1, ub, yb, c2, mat, o);
+      }
+    }
+  }
+  // the same with doorways only: `open` is a list of [from, to] along the wall, each open from the floor up to `door` metres
+  const wallRun = (axis, c1, c2, a, b, y1, y2, mat, open = [], door = 2.2) => holed(axis, c1, c2, a, b, y1, y2, mat, open.map(([a1, a2]) => ({a1, a2, y1, y2: y1 + door})));
   function many(list, mat, colors) {
     const im = new THREE.InstancedMesh(unit, mat, list.length);
     const t = new THREE.Object3D();
@@ -655,6 +674,6 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.pile],
     dock: dockState, sky: now, skylines, stats: () => ({tiers: skylines[0].sk.tiers.length, windows: windows.length}),
     // the builders of this file, for the files that build on in the same world
-    kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth},
+    kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, holed, wallRun, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth},
   };
 }

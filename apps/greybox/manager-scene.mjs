@@ -204,9 +204,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const J = buildJourney({THREE, scene, solids, floors, blockers, S, panel, text, INK, camera, ui, capital});
   // the house of the three posts: a flat for the mayor, the shop manager and the worker (`homes-scene.mjs`)
   const nameOf = id => { const p = shop.s.people.find(q => q.id === id); return p ? p.name : ''; };
-  const HM = buildHomes({THREE, scene, solids, floors, blockers, S, panel, text, INK, post: () => D.post,
+  const HM = buildHomes({THREE, scene, solids, floors, blockers, S, panel, text, INK, shop, district, camera, post: () => D.post,
     names: () => ({mayor: mayor() ? 'вы' : 'мэр поселения', shop: boss() ? 'вы' : D.chair ? nameOf(D.chair) : 'не назначен', worker: worker() ? 'вы' : 'рабочий цеха'})});
-  const T = buildTown({THREE, scene, solids, S, panel, text, INK, district, shop});   // the shuttle works, the training centre, the market row
+  const T = buildTown({THREE, scene, solids, floors, blockers, S, panel, text, INK, district, shop, camera});   // the shuttle works, the training centre, the market row
   // the tram of the settlement along the avenue and the cart you drive (`transit-scene.mjs`)
   const TR = buildTransit({THREE, scene, solids, floors, blockers, S, panel, text, INK});
   const CARS = [...J.cars, ...TR.cars];   // the cars that carry the body
@@ -532,11 +532,21 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       }
     }
   }
+  // A seat is a pose of the body a scene file sets (`P.seat = {x, y, z, eye, out: {x, y, z}, what}`): where it sits or
+  // lies, how high its eyes are, and where it stands when it gets up.
+  function stand() {
+    const s = P.seat; if (!s) return;
+    P.seat = null; P.eye = EYE; P.pos.set(s.out.x, s.out.y, s.out.z); P.vy = 0;
+  }
   // In a car (the tram, the ship) the body stands on the car's floor, meets only the car's own walls and
   // goes where the car goes; it steps in and out through the open door like through any other.
   function moveBody(dt) {
     const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     if ((f || s) && proj.on) closeProjection(TR.seat.cart ? 'Руль — проекция свёрнута.' : 'Шаг — проекция свёрнута.');
+    if (P.seat) {   // on a chair, a bench or a bed (a scene file put the body there): it stays until a step or E stands it up
+      if (f || s) stand();
+      else { P.pos.set(P.seat.x, P.seat.y, P.seat.z); P.vy = 0; P.eye = P.seat.eye; camera.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z); camera.rotation.set(P.pitch, P.yaw, 0); return; }
+    }
     if (TR.seat.cart) {   // in the seat of the cart: it is the cart that moves, the body only sits and looks
       TR.step(dt, P, {f, s, brake: keys.has('Space')}, tNow);
       camera.position.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
@@ -1487,6 +1497,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       gazeHit = near ? {kind: 'knob'} : null;
       paintLabel(`Рычаг масштаба стола${near ? ': E — ' + (scale === 'shop' ? 'поселение' : 'цех, 1:25') : ' — подойдите ближе'}`);
     } else if (u.kind === 'town') {
+      gazeHit = near && T.can(u) ? {kind: 'town', u} : null;
       paintLabel(T.label(u, near));
     } else if (u.kind === 'pile') {
       paintLabel(`У ворот лежит ${D.dock.stock}: док вывозит ${D.dock.cap} в сутки`);
@@ -1513,8 +1524,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     } else if (['jpanel', 'portscreen', 'info'].includes(u.kind)) {
       gazeHit = near && u.kind !== 'info' ? {kind: 'journey', u} : null;
       paintLabel(J.label(u, near, P));
-    } else if (['hinfo', 'hflat', 'hlift', 'hdoor'].includes(u.kind)) {
-      gazeHit = near && (u.kind === 'hlift' || u.kind === 'hdoor') ? {kind: 'homes', u} : null;
+    } else if (HM.owns(u)) {
+      gazeHit = near && HM.can(u) ? {kind: 'homes', u} : null;
       paintLabel(HM.label(u, near));
     } else if (u.id) {
       const p = shop.s.people.find(q => q.id === u.id);
@@ -1577,6 +1588,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     }
     if (held) { dropFigure(heldSector()); return; }
     if (TR.seat.cart) { const t = TR.leave(P); if (t) say(t); return; }
+    if (P.seat) { stand(); moveBody(0); return; }
     if (!gazeHit) return;
     if (gazeHit.kind === 'cart') { const t = TR.enter(gazeHit.id, P); if (t) say(t); return; }
     if (gazeHit.kind === 'option') decide(gazeHit.z.card, gazeHit.z.key, gazeHit.z.label);
@@ -1586,7 +1598,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     else if (gazeHit.kind === 'lever') pull(gazeHit.z);
     else if (gazeHit.kind === 'wp') { const t = works.use(gazeHit.u); if (t) say(t); }
     else if (gazeHit.kind === 'clock') { const t = works.clock(); if (t) say(t); }
-    else if (gazeHit.kind === 'homes') { const t = HM.use(gazeHit.u); if (t) say(t); }
+    else if (gazeHit.kind === 'homes') { const t = HM.use(gazeHit.u, P); if (t) say(t); }
+    else if (gazeHit.kind === 'town') { const t = T.use(gazeHit.u, P); if (t) say(t); }
     else if (gazeHit.kind === 'journey') { const t = J.use(gazeHit.u, P); if (t) say(t); }
     else if (gazeHit.kind === 'watch') shop.watch(gazeHit.id);
     else if (gazeHit.kind === 'home') shop.sendHome(gazeHit.id);
@@ -1746,8 +1759,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     works.tick({dt, pace, snap});
     for (const t of works.notes.splice(0)) say(t, 8);
     J.tick({dt, pace, now});
-    HM.tick({dt, now, P});
-    T.tick({dt, pace, snap, now});
+    HM.tick({dt, now, P, pace, snap, hour: ((shop.s.t % 24) + 24) % 24});
+    T.tick({dt, pace, snap, now, P});
     TR.tick({dt, pace, now, P, obstacles: obstacles()});
     moveBody(dt);
     updatePeople(dt);
@@ -1791,9 +1804,9 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // Bench only (?place=NAME), for checks and pictures: where the body starts. Not a way to travel.
   const PLACES = {floor: [0, 0, 9, 0], store: [5.2, 0, -3.6, 0.75], plaza: [0, 0, 27, 0], gate: [-3, 0, 16, -0.3], dock: [30, 0, 118, -1.2], town: [127, 0, 14, Math.PI], pad: [127, 0, 15.5, Math.PI], school: [84, 0, 30, Math.PI], market: [167, 0, 36, Math.PI]};
   function goPlace(name) {
-    const a = PLACES[name], p = a ? {x: a[0], y: a[1], z: a[2], yaw: a[3]} : HM.place(name) || J.place(name) || TR.place(name);
+    const a = PLACES[name], p = a ? {x: a[0], y: a[1], z: a[2], yaw: a[3]} : HM.place(name) || T.place(name) || J.place(name) || TR.place(name);
     if (!p) return false;
-    TR.release(P);
+    TR.release(P); stand();
     P.pos.set(p.x, p.y, p.z); P.yaw = p.yaw; P.pitch = 0; P.vy = 0; P.car = null;
     for (const c of CARS) { c.sync(); if (c.inside(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z)) { P.car = c; P.local.copy(P.pos).sub(c.pos); } }
     moveBody(0);
