@@ -183,6 +183,7 @@ export function gfxKinds({S, T}) {
   const set = (m, name) => { for (const x of [m].flat()) if (x) k.set(x, name); };
   set(OUT.ground, 'soil'); set(OUT.road, 'asphalt'); set(OUT.plaza, 'pavers'); set([OUT.wall, OUT.wallDark], 'panels'); set([OUT.tower, OUT.home, OUT.block], 'block');
   set(OUT.steel, 'ribbed'); set(OUT.tram, 'plates');
+  set([OUT.lawn, OUT.meadow, OUT.land], 'soil'); set(OUT.pane, 'smooth');   // (17.12.2026: the yards, the meadows and the land round them; the panes of the houses)
   set(IN.floor, 'floor'); set(IN.wall, 'panels'); set([IN.hull, IN.hullDark], 'plates'); set(IN.crate, 'planks'); set([IN.vest, IN.legs, IN.skin], 'cloth'); set([IN.office, IN.table], 'smooth');
   set(M.pad, 'slabs'); set([M.plate, M.body], 'plates'); set([M.hall, M.booth], 'ribbed'); set(M.school, 'panels'); set([M.crate, M.bad], 'planks'); set(M.glass, 'smooth');
   set([M.vest, M.legs, M.skin, M.awn], 'cloth');
@@ -250,7 +251,8 @@ export function makeGfx({THREE, renderer, scene, camera, S, kinds = new Map()}) 
         o.userData.gfx = 1;
         const s = o.scale, wide = Math.max(s.x, s.z);
         o.receiveShadow = true;
-        o.castShadow = !(wide > 400 && s.y < 3);   // the ground itself casts nothing
+        o.castShadow = !(wide > 400 && s.y < 3) && !(o.isInstancedMesh && o.count > 1000);   // the ground itself casts nothing; nor does
+        // the forest round the settlement (thousands of trees in one mesh, most of them far off: its shadow would draw them all twice)
       }
     });
     seen = n;

@@ -90,8 +90,15 @@ check(G.clouds.visible === false, 'off again: the clouds are hidden');
       `${lf.filter(d => d < 10).length} left out nearer than 10 m, the nearest ${n2.toFixed(1)} m away`);
     A.goPlace('plaza');
   }
+  {   // the forest round the settlement: «Производительность» draws its belt along the fence, not the groves further off
+    const F = A.S.GREEN.far, full = F.trunk.instanceMatrix.count;
+    check(F.trunk.count === A.S.GREEN.belt && F.trunk.count > 100 && F.trunk.count < full / 2 && F.round.count + F.cone.count === F.trunk.count,
+      'modes: «Производительность» draws the belt of trees along the fence and leaves out the groves further off', `${F.trunk.count} of ${full} trees`);
+  }
   A.quality.set('balance'); h.tick(30);
   const lb = left();
+  check(['round', 'cone', 'trunk'].every(k => A.S.GREEN.far[k].count === A.S.GREEN.far[k].instanceMatrix.count), 'modes: «Баланс» draws the whole forest again',
+    `${A.S.GREEN.far.trunk.count} trees`);
   check(Rq.getPixelRatio() === 1 && cam.far === far0 && A.scene.fog === fog0 && A.gfx().state.on && !A.gfx().state.shadows && Rq.shadowMap.enabled === false && A.gfx().clouds.visible && lb.length > 0 && lb.length < lp.length,
     'modes: «Баланс» draws the full pixels of the page, as far as before, with the look and its clouds but without the sun\'s shadows, and leaves out fewer things',
     `${lb.length} things left out`);

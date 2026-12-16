@@ -8,12 +8,13 @@
 // - the draw distance: past it nothing is drawn and a haze hides the edge, as in the light mode of
 //   «Первый день» (ADR 0037);
 // - the look of `gfx.mjs`: off, on without the sun's shadows (the shadows draw the world twice), or whole;
+// - the forest round the settlement: whole, or only its belt along the fence, with no groves further off;
 // - how often the boards, the visor and the strategic view are painted anew.
 // Off (no mode chosen), the page is drawn as before. The checks in Node choose none.
 
 export const MODES = {
-  perf: {name: 'Производительность', scale: 0.75, cullPx: 3, range: 1500, look: 'off', slow: 2,
-    note: 'чёткость 75 %, мелочь вдали не рисуется, дальность 1,5 км, без фактур и теней'},
+  perf: {name: 'Производительность', scale: 0.75, cullPx: 3, range: 1500, look: 'off', slow: 2, groves: false,
+    note: 'чёткость 75 %, мелочь вдали не рисуется, дальность 1,5 км, без фактур, теней и дальних рощ'},
   balance: {name: 'Баланс', scale: 1, cullPx: 1.5, range: 0, look: 'lite', slow: 1,
     note: 'чёткость 100 %, фактуры и облака без теней, мелочь дальше пары пикселей не рисуется'},
   quality: {name: 'Качество', scale: 2, cullPx: 0, range: 0, look: 'full', slow: 1,
@@ -24,7 +25,7 @@ const FAR_LAYER = 7;   // a thing too small to see: not drawn (the camera sees l
 const NEAR = 2.5;      // metres: what is this near is drawn whatever its size, the hands work on it
 const SLOW_FPS = 22;   // under this a few seconds long, the visor says once that a lighter mode is there
 
-export function makeQuality({THREE, renderer, scene, camera, pixelRatio = 1, resize, setGfx, gfx, say, store}) {
+export function makeQuality({THREE, renderer, scene, camera, pixelRatio = 1, resize, setGfx, gfx, say, store, forest = null}) {
   const pageFog = scene.fog, pageFar = camera.far;
   const haze = new THREE.Fog(pageFog ? pageFog.color.getHex() : 0x2e2a35, 0, 1);
   let mode = null, cullPx = 0, things = [], tList = -1e9, tCull = -1e9;
@@ -71,6 +72,7 @@ export function makeQuality({THREE, renderer, scene, camera, pixelRatio = 1, res
     resize();
     range(m);
     cullPx = m.cullPx; tCull = -1e9;
+    if (forest) forest.groves(m.groves !== false);
     if (look) {
       if (m.look === 'off') setGfx(false);
       else {

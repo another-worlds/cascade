@@ -1990,7 +1990,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // one (`manager.mjs`), the checks do not. ?gfx=0 keeps the look off in any mode.
   let store = null;
   try { store = globalThis.localStorage || null; } catch { /* a frame without storage */ }
-  const quality = makeQuality({THREE, renderer, scene, camera, pixelRatio, resize, setGfx, gfx: () => gfx, say, store});
+  const quality = makeQuality({THREE, renderer, scene, camera, pixelRatio, resize, setGfx, gfx: () => gfx, say, store, forest: S.GREEN});
   if (Q.get('q')) quality.set(Q.get('q'), {look: Q.get('gfx') !== '0'});
   const api = {gfx: () => gfx, setGfx, quality, scene, shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,

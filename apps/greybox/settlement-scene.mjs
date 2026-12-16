@@ -741,6 +741,7 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
         if (inOut(x, z)) tree(x, z, g() < 0.55, 'far', false);
       }
     }
+    const belt = {round: L.far.round.length, cone: L.far.cone.length, trunk: L.far.trunk.length};   // (the belt is made first: these are its trees)
     const area = OUTS.map(o => (o.x2 - o.x1) * (o.z2 - o.z1)), all = area.reduce((a, b) => a + b, 0);
     for (let k = 0; k < 220; k++) {
       let u = g() * all, i = 0; while (u > area[i]) u -= area[i++];
@@ -763,7 +764,10 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
       const l = L[w];
       GREEN[w] = {round: inst(round, OUT.leaf, l.round, l.c), cone: inst(cone, OUT.pine, l.cone, l.cc), trunk: inst(unit, OUT.bark, l.trunk), n: l.trunk.length};
     }
-    GREEN.yard = yard; GREEN.keep = keep; GREEN.yards = YARDS; GREEN.outs = OUTS;
+    GREEN.yard = yard; GREEN.keep = keep; GREEN.yards = YARDS; GREEN.outs = OUTS; GREEN.belt = belt.trunk;
+    // the light mode of the picture (`quality.mjs`) draws the belt along the fence and leaves out the groves further off; the trees are
+    // the same, only fewer of them are drawn
+    GREEN.groves = on => { for (const k of ['round', 'cone', 'trunk']) GREEN.far[k].count = on ? L.far[k].length : belt[k]; return on; };
   }
 
   // The shift tram is not here any more: the line along the avenue, its stops and its cars are in
