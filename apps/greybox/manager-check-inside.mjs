@@ -529,10 +529,14 @@ if (want('town')) {
     const box3 = o => new REAL.Box3().setFromObject(o);
     // (since the hull shop: east of the fence at x 180.5 there is the strip of its rail, to x 190. Only the gantry over the rail
     // may reach into it, and only the train may be on it; the train runs the rail from far off, so its z is free)
+    // (since 17.12.2026 the train is unloaded till 13:00, and this look falls in those hours: the crane operator then sits in
+    // the cab of the gantry, at x 181.5. A person may be over the strip only so, the whole figure inside the box of the gantry)
     const sensible = T.pick.filter(o => o.visible && !['pallet', 'hauler', 'store'].includes(o.userData.what));
+    const gantry = sensible.filter(o => o.userData.what === 'hs_gantry').map(o => box3(o).expandByScalar(0.05));
     const out = sensible.filter(o => {
       const b = box3(o), w = o.userData.what;
       if (w === 'hs_train') return b.min.x < 180.5 || b.max.x > 190;
+      if (w === 'hs_staff' && b.max.x > 180.5 && gantry.some(g => g.containsBox(b))) return b.max.x > 190;
       return b.min.x < 69.5 || b.max.x > (w === 'hs_gantry' ? 190 : 180.5) || b.min.z < -44 || b.max.z > 74;
     });
     check(sensible.length > 60 && out.length === 0, 'town: with everybody in, everything the eyes can find is inside x 69.5..180.5, z −44..74; the gantry and the train of the hull shop keep to the strip of the rail, x 180.5..190', `${sensible.length} things; outside: ${out.map(o => o.userData.what).join(',')}`);
@@ -795,14 +799,17 @@ if (want('shuttle')) {
   {
     const {WORKS_FLEET, WORK_FROM, WORK_TO, CREW_PEOPLE} = await import('./district-model.mjs');
     const hr = t => ((t % 24) + 24) % 24, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), inStrip = (p, sx) => Math.abs(p.x - sx) <= 3.6 && p.z >= 53 && p.z <= 69;
-    // (people walk at a human pace, a model hour is six seconds at ×1: the bench runs at ×3 here, which is the same walk per model hour and a third of the frames)
+    // (people walk at a human pace, a model hour is thirty seconds at ×1: the bench runs at ×4 here, which is the same walk per model hour and
+    // a quarter of the frames; ×5 and more would be the time-lapse, where people snap. Until 17.12.2026 the hour was six seconds, the bench ran
+    // at ×3 and the watches below were bounded by frames: 11 520 frames were four days of the model, 4 800 frames forty hours. Now they are
+    // bounded by those hours of the model, not by frames)
     // with no crew nobody of the fleet comes
     {
       const B = h.open('?speed=1&post=mayor');
       B.district.advance((12 - hr(B.shop.s.t) + 24) % 24); h.tick(5);
       check(B.district.d.works.crews === 0 && B.T.works.fleet.length === 2 && B.T.works.fleet.every(f => !f.g.visible), 'shuttle fleet: with no crew in the works the people of the fleet are not there at noon', `${B.T.works.fleet.map(f => f.g.visible).join(' ')}`);
     }
-    const Z = h.open('?speed=1&post=mayor'); Z.speed = 3;
+    const Z = h.open('?speed=1&post=mayor'); Z.speed = 4;
     const S = Z.T.works, D = Z.district, Wk = D.d.works, SLx = Z.T.LAND.slip.x, SLz = Z.T.LAND.slip.z;
     D.setShCrews(2); D.setFeed(12);
     const R = {frames: 0, both: false, named: [false, false], night: null, insp: false, inspLabel: '', unl: false, unlAfter: false, bad: '', rules: '', rest: '', jump: '', leave: {}, carry: {}, carryEnd: {}, reach: 0, low: 99, nearLot: {}, nearHull: {}, loadOn: 0,
@@ -856,7 +863,7 @@ if (want('shuttle')) {
       if (D.d.hulls.trip && !D.d.hulls.trip.in) { const x = S.fleet.find(f => f.g.visible && inStrip(f.g.position, SLx)); if (x) R.fleetStrip = R.fleetStrip || `${x.name} at ${x.g.position.x.toFixed(1)}, ${x.g.position.z.toFixed(1)}`; }
     };
     const done = () => [3, 4, 5].every(k => R.carryEnd[k] != null) && R.night != null && R.insp && R.unl && R.unlAfter && R.sparkSeen && Wk.built >= 1 && Wk.hull === 1 && R.stripFrames > 30 && !S.craneState().carrying;
-    for (let i = 0; i < 24 * 120 * 4 && !done(); i++) { h.tick(1); look(); }
+    for (const t0 = Z.shop.s.t; Z.shop.s.t < t0 + 96 && !done();) { h.tick(1); look(); }
     const cs0 = S.craneState();
     check(R.both && R.named[0] && R.named[1] && R.fleetPick, 'shuttle fleet: with two crews in the working hours both people of the fleet are in the hall, named on the label with their role and what they do, and the eyes can pick them', `${R.both} ${R.named} ${S.fleet.map(f => f.doing).join(' | ')}`);
     check(R.night === true, 'shuttle fleet: at night, before the shift, nobody of the fleet is in the hall', `${R.night}`);
@@ -876,14 +883,14 @@ if (want('shuttle')) {
   {
     // ----- the crews with no hull for a long while (the hull shop is made to be late): they wait west of the slip, facing the gate -----
     const {CREW_PEOPLE} = await import('./district-model.mjs');
-    const Z = h.open('?speed=1&post=mayor'); Z.speed = 3;
+    const Z = h.open('?speed=1&post=mayor'); Z.speed = 4;
     const S = Z.T.works, D = Z.district, Wk = D.d.works, SLx = Z.T.LAND.slip.x;
     D.setShCrews(2); D.setFeed(12);
     for (let i = 0; i < 24 * 20 * 3 && !Wk.working; i++) { D.advance(0.05); h.tick(1); }
     // (the check sets the stage itself: the last module is about to be fitted, and the hull shop has nothing ready and nothing in the jig)
     Wk.store = Math.max(Wk.store, 4); Wk.inHull = 11; Wk.acc = 0.9; D.d.hulls.ready = 0; D.d.hulls.work = 0;
     let t1 = null, bad = '', inStrip = 0;
-    for (let i = 0; i < 24 * 200 && !(t1 != null && Z.shop.s.t - t1 > 7.5); i++) {
+    for (const t0 = Z.shop.s.t; Z.shop.s.t < t0 + 40 && !(t1 != null && Z.shop.s.t - t1 > 7.5);) {
       h.tick(1);
       if (t1 == null && Wk.built >= 1) t1 = Z.shop.s.t;
       if (t1 != null && Z.shop.s.t - t1 > 0.3 && !Wk.hull) for (const f of [...S.crew, ...S.fleet]) if (f.g.visible && Math.abs(f.g.position.x - SLx) <= 3.6 && f.g.position.z >= 53 && f.g.position.z <= 69) { inStrip++; bad = bad || `${f.doing} at ${f.g.position.x.toFixed(1)}, ${f.g.position.z.toFixed(1)}`; }

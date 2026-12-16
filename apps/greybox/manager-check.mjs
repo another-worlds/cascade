@@ -504,16 +504,19 @@ const nextChange = () => {
   const h = A.shop.s.t % 24, ends = A.shop.s.people.filter(p => p.duty).map(p => A.shop.window(p.shift)[1]);
   return (ends.length ? ends : [6, 14, 18, 22, 30]).flatMap(b => [b - 24, b, b + 24]).map(b => b - h).filter(d => d > 0.2).sort((a, b) => a - b)[0];
 };
-// bench set-up: the avenue is empty at the gate and a car is about to leave the labour exchange stop for the works (the line
-// runs the whole day, and a car comes to the works every 76 s by itself, see the 23rd section)
-{ const c = A.TR.cars[0]; c.k = 9; c.phase = 'dwell'; c.t = 0; c.pos.set(A.TR.XN, 0, A.TR.STOPS[1].z); c.open = 1; c.dir = -1; }
+// bench set-up: the avenue is empty at the gate and, when the first of the shift is out of the gate, a car is about to leave the
+// labour exchange stop for the works (the line runs the whole day, and a car comes to the works every 76 s by itself, see the 23rd
+// section). Until 17.12.2026 the car was set there before the end of the shift; at a game hour of 30 s the shift then comes out
+// later than at 6 s, and the car (at the works in 12.6 s) has gone before the people walk the 15-20 s from the benches to the platform
+const setCar = () => { const c = A.TR.cars[0]; c.k = 9; c.phase = 'dwell'; c.t = 0; c.pos.set(A.TR.XN, 0, A.TR.STOPS[1].z); c.open = 1; c.dir = -1; };
 A.P.pos.set(9, 0, 13);
 DD.advance(nextChange() - 0.05); tick(30);
 const onDutyBefore = new Set([...A.people.keys()]);
-let sawOutside = 0, rode = null, firstAtGate = null, ridersMax = 0;
+let sawOutside = 0, rode = null, firstAtGate = null, ridersMax = 0, carSet = false;
 for (let i = 0; i < 60 * 50; i++) {
   tick();
   const outside = [...A.people.values()].filter(f => f.state === 'none' && f.g.position.z > 13).length;
+  if (outside > 0 && !carSet) { setCar(); carSet = true; }
   sawOutside = Math.max(sawOutside, outside);
   for (const c of A.TR.cars) {
     if (c.k === 0 && c.phase === 'dwell' && c.open > 0.5 && firstAtGate === null) firstAtGate = i * dt;
