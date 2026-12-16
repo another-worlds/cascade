@@ -106,7 +106,66 @@ export function hallHands({A, tick, heard, check, look = () => {}}) {
   return {A, heard, check, tick, V, ticks, where, face, walk, aim, press, use, pos, part, tight, turn, turnAll, inHand, toolAt, takeTool, returnTool, draw, pushCart};
 }
 
-// The field swap of the power module of «Стриж» by hand (ADR 0043), from the shadow board to the check
+// The field swap of «Стриж» at an ordinary port, the first day (vision 10.3, ADR 0050): a new module ordered at the
+// bench terminal first (it comes up the freight lift in 5 s); the hatch panel off its quick latches by hand, which
+// cuts the bay's power by itself, onto the shelf; the cart onto the latch at the hatch and the dead module No. 17
+// rolled out onto it by hand (the bed lets it go), to the bench; the cart to the freight lift and the new No. 31
+// onto it, back to the hatch; rolled in until the bay's magnets take it over the last 15 cm, fix it and connect
+// it; the panel back, the power back by itself. Starts anywhere a straight walk reaches the board from; ends at
+// the hatch, on the floor.
+export function fieldSwap(h) {
+  const {A, V, walk, use, pushCart, pos, part, inHand, check, ticks} = h;
+  const ids = Object.fromEntries(V().parts.map(p => [p.name, p.id]));
+  const HATCH = ids['Панель сервисного люка'];
+  const M17 = ids['Силовой модуль СМ-4 №17'], M31 = ids['Силовой модуль СМ-4 №31'];
+  check(M17 && M31 && HATCH, 'parts by name');
+  check(V().profile === 'port', `the bay is not an ordinary port: ${V().profile}`);
+  function hold(x, y, z, type, ok, what) {
+    h.aim(x, y, z, type);
+    h.heard.text = '';
+    A.key('KeyE', true);
+    for (let i = 0; i < 60 * 12 && !ok(); i++) h.tick();
+    A.key('KeyE', false);
+    ticks(5);
+    check(ok(), `${what}: ${h.heard.text || 'not done'} (from ${h.where()})`);
+  }
+  walk([-20.6, -6.4], [-18.6, -6.2], [-17.0, -7.15]);
+  use(-16.54, 1.12, -8.4, 'order', () => V().order_at != null, 'order a module');
+  const HATCH_SPOT = [-5.0, 1.0];
+  walk([-18.6, -6.2], [-20.6, -6.4], [-20.6, -10.6], [-8, -10.6], HATCH_SPOT);
+  // the panel off by hand: the power of the bay goes off by itself
+  use(-4.03, 1.45, 1.4, 'part', () => inHand()?.part === HATCH, 'take the hatch panel off its latches');
+  check(!V().powered, 'the hatch is open but the bay still has power');
+  walk([-8, -1.5], [-18.7, -4.2]);
+  use(-20.1, 1.4, -4.4, 'place', () => part(HATCH).place.at === 'shelf', 'the panel on the shelf');
+  // the cart onto the latch at the hatch; the dead module out onto it, the bed lets it go
+  pushCart('bay', [-16.0, 0.6], [-5, 1], [-14, 1.0], [-6.25, 1.0]);
+  check(V().cart_latched, 'the cart is on the latch at the hatch');
+  hold(-3.55, 1.31, 1.0, 'part', () => part(M17).place.at === 'cart' && !V().slide, 'roll the dead module out');
+  pushCart('bench', [-6.25, 1.0], [-17, -6.6], [-12, -3], [-14.5, -5.2], [-15.75, -6.1]);
+  use(...pos(M17).map((v, i) => v + [0, 0.41, 0][i] + [0.1, 0, 0][i]), 'part', () => part(M17).place.at === 'bench', 'the module onto the bench');
+  // the new module from the freight lift
+  check(part(M31).place.at === 'lift', `the ordered module is not on the freight lift: ${part(M31).place.at}`);
+  pushCart('lift', [-15.75, -6.1], [-26, 6.0], [-15.8, -4.5], [-16.5, 3.0], [-21.0, 6.0], [-23.3, 6.0]);
+  walk([-23.6, 7.3], [-25.4, 7.2]);
+  use(-26.6, 0.5, 6.0, 'part', () => part(M31).place.at === 'cart', 'the new module from the lift onto the cart');
+  walk([-23.6, 7.3]);
+  pushCart('bay', [-22.8, 6.0], [-5, 1], [-20.0, 5.0], [-14.0, 1.0], [-6.25, 1.0]);
+  // in along the rollers: the guide takes it as it comes, the magnets the last 15 cm
+  hold(-5.0, 1.41, 1.0, 'part', () => part(M31).place.at === 'slot', 'roll the new module in');
+  check(V().fixed && V().plugged, 'the bed did not fix and connect the module');
+  // the panel back: the power comes back by itself
+  walk([-8, -1.5], [-18.7, -4.2]);
+  use(...pos(HATCH), 'part', () => inHand()?.part === HATCH, 'the panel from the shelf');
+  walk([-8, -1.5], [-6.2, -1.0], [-5.0, -0.3]);
+  use(-4.0, 1.45, 1.0, 'hole', () => part(HATCH).place.at === 'slot', 'the panel into the opening');
+  check(V().powered, 'the hatch is closed but the bay has no power');
+  check(!V().ship_problems.length, `«Стриж» has problems after the swap: ${V().ship_problems.join('; ')}`);
+  return {M17, M31, HATCH};
+}
+
+// The frontier's swap (ADR 0043, 0050: a damaged bay, no gravity or a non-standard module raise the port a step),
+// by hand from the shadow board to the check
 // that clears the ship: a new module ordered at the bench terminal first (it comes up the freight lift in
 // 5 s); the hatch panel off with the 8 mm key and onto the shelf; in the ship the cover of the breaker up
 // and the bus off; at the bed the connector out, then the fixator open; the cart onto the latch at the
@@ -115,7 +174,7 @@ export function hallHands({A, tick, heard, check, look = () => {}}) {
 // the connector, the hatch back, the bus on, the cover down, the check. Starts anywhere a straight walk
 // reaches the board from; ends at the breaker, on the deck.
 // opts.check: press «Проверка» at the end (optional when all is well, vision 10.1)
-export function fieldSwap(h, {check: pressCheck = true} = {}) {
+export function fieldSwapFrontier(h, {check: pressCheck = true} = {}) {
   const {A, V, walk, use, press, draw, turnAll, takeTool, pushCart, pos, part, inHand, check, ticks} = h;
   const ids = Object.fromEntries(V().parts.map(p => [p.name, p.id]));
   const SHIP = 0, HATCH = ids['Панель сервисного люка'];

@@ -45,7 +45,7 @@ const tick = (n = 1) => { for (let i = 0; i < n; i++) { now += 1000 * dt; game.f
 tick(2);
 
 // ---------- the body: the hands of the hall, shared with the route bot of «Первый день» ----------
-const { hallHands, fieldSwap } = await import('./hall-route.mjs');
+const { hallHands, fieldSwap, fieldSwapFrontier } = await import('./hall-route.mjs');
 const h = hallHands({ A, tick: () => tick(), heard, check: (ok, message) => assert.ok(ok, message) });
 const { walk, use, press, draw, turnAll, takeTool, returnTool, pos, part, inHand } = h;
 // a power stage: aim beside its two screws, at its body
@@ -53,13 +53,12 @@ const body = id => { const [x, y, z] = pos(id); return [x + 0.05, y + 0.02, z]; 
 const kid = (m, slot) => V().parts.find(p => p.place.at === 'slot' && p.place.asm === m && p.place.slot === slot).id;
 
 const t0 = performance.now();
-// ---------- field: swap the module (hall-route.mjs) ----------
+// ---------- field: swap the module at an ordinary port, the first day (hall-route.mjs, ADR 0050) ----------
 const { M17 } = fieldSwap(h);
 const field = { seconds: Math.round(V().time_ms / 1000), commands: V().commands };
 
 // ---------- bench: open the dead module in layers ----------
-walk([0, -2.2], [0, -3.4], [0, -4.9], [0, -7.4], [0, -15.2], [-12, -17], [-20.6, -10.6], [-20.6, -6.4]);
-returnTool('socket8');
+walk([-8, -1.5], [-12, -3], [-20.6, -6.4]);
 for (const t of ['torx_t20', 'socket10', 'tester', 'probe']) takeTool(t);
 const BENCH = [-17.0, -7.15];
 walk([-18.6, -6.2], BENCH);
@@ -135,7 +134,19 @@ const again = new core.ServiceHall(saved);
 again.advance(kept);
 assert.equal(reload.api.hall.view(), again.view(), 'a reload is the same hall at the kept time');
 tick(30);
+
+// ---------- the frontier: a damaged bay raises the port a step; the manual swap of ADR 0043 still plays ----------
+const store2 = new Map();
+const storage2 = { getItem: k => store2.get(k) ?? null, setItem: (k, v) => store2.set(k, String(v)), removeItem: k => store2.delete(k) };
+const far = await run({ THREE, ServiceHall: core.ServiceHall, canvas: {}, ui, storage: storage2, size: () => [1280, 720], conditions: { bay_damaged: true } });
+let now2 = 0;
+const tick2 = () => { now2 += 1000 * dt; far.frame(now2); };
+tick2(); tick2();
+assert.equal(far.api.V().profile, 'frontier', 'a damaged bay is the frontier');
+const h2 = hallHands({ A: far.api, tick: tick2, heard, check: (ok, message) => assert.ok(ok, message) });
+fieldSwapFrontier(h2);
+const frontier = { seconds: Math.round(far.api.V().time_ms / 1000), commands: far.api.V().commands };
 console.log(JSON.stringify({
-  field, bench: { seconds: Math.round(V().time_ms / 1000) - field.seconds, commands: V().commands - field.commands },
+  field, bench: { seconds: Math.round(V().time_ms / 1000) - field.seconds, commands: V().commands - field.commands }, frontier,
   meshesDrawn: stats.draws, frames: stats.frames, counts: A.counts(), wallMs: Math.round(performance.now() - t0)
 }, null, 2));

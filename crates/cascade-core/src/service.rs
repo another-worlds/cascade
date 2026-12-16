@@ -57,6 +57,45 @@ pub const CATCH_MDEG: i32 = 3_500;
 /// How far the module floats on the cart's rollers between their side rails.
 pub const FLOAT_MM: i32 = 120;
 pub const FLOAT_MDEG: i32 = 8_000;
+/// How a module goes into a bay (vision, decision 10.3, ADR 0050). Each bay has one, as data; hard conditions —
+/// a non-standard module, a damaged bay, no gravity — raise it a step.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Profile {
+    /// A hub: a tractor beam or «out and in», an automatic latch, seconds.
+    Hub,
+    /// An ordinary port: the cart on its latch, a guide, a magnetic pull-in over the last 15 cm, automatic
+    /// fixing and a connector that mates by itself, no bolts; the bay's power goes off while its hatch is open.
+    Port,
+    /// The frontier: the bolts, the breaker, the fixator and the connector by hand, the exact tolerance of the
+    /// guides (a crane where there is one): here the work is hard.
+    Frontier,
+}
+
+impl Profile {
+    pub fn raised(self) -> Profile {
+        match self {
+            Profile::Hub => Profile::Port,
+            Profile::Port | Profile::Frontier => Profile::Frontier,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Profile::Hub => "центр",
+            Profile::Port => "обычный порт",
+            Profile::Frontier => "фронтир",
+        }
+    }
+}
+
+/// The install profile of each bay: the kind of the assembly, the slot, the profile. «Стриж» in Hangar Т-3 is
+/// serviced as at an ordinary port (the first day).
+pub const BAY_PROFILES: [(Kind, u8, Profile); 1] = [(Kind::Ship, SHIP_BAY, Profile::Port)];
+/// The magnetic pull-in of a port takes the module over its last stretch into the bed, millimetres.
+pub const PULL_MM: i32 = 150;
+
 /// The axis of the bay runs along x at this z; the cart latched at the hatch has its centre at this x.
 const BAY_Z: f64 = 1.0;
 const CART_AT_BAY_X: f64 = -5.0;
@@ -495,6 +534,8 @@ pub struct Part {
     pub certified: bool,
     /// What has happened to the part: its wear is the sum of these, and nothing else (vision 10.2, ADR 0049).
     pub history: Vec<WearEvent>,
+    /// Built to the standard: a non-standard part raises the install profile of its bay a step (ADR 0050).
+    pub standard: bool,
 }
 
 /// An event in a part's history that wore it: an overheat, a hit, a hard landing (vision, decision 10.2).
@@ -638,6 +679,10 @@ pub struct Hall {
     pub bay_worked: bool,
     /// The lines of the last preflight check, as the screen of «Стриж» shows them.
     pub checked: Vec<CheckLine>,
+    /// The install profile of the bay, from `BAY_PROFILES`; hard conditions raise it a step (ADR 0050).
+    pub bay_profile: Profile,
+    pub bay_damaged: bool,
+    pub zero_g: bool,
     /// The mechanic is called and has not finished; what his hand holds.
     pub mech_hired: bool,
     pub mech_hand: Option<Held>,
@@ -685,6 +730,12 @@ impl Hall {
             order_at: None,
             bay_worked: false,
             checked: vec![],
+            bay_profile: BAY_PROFILES
+                .iter()
+                .find(|(k, s, _)| *k == Kind::Ship && *s == SHIP_BAY)
+                .map_or(Profile::Frontier, |b| b.2),
+            bay_damaged: false,
+            zero_g: false,
             mech_hired: false,
             mech_hand: None,
             kit: false,
@@ -737,6 +788,7 @@ impl Hall {
             charge_mv: 0,
             certified: false,
             history: vec![],
+            standard: true,
         });
         id
     }
@@ -761,7 +813,12 @@ impl Hall {
     }
 
     pub fn replay(commands: &[Command]) -> Result<Self> {
-        let mut hall = Self::new();
+        Self::replay_from(Self::new(), commands)
+    }
+
+    /// Replay a journal from a hall set up otherwise (hard conditions of its bay, ADR 0050).
+    pub fn replay_from(start: Hall, commands: &[Command]) -> Result<Self> {
+        let mut hall = start;
         for (i, c) in commands.iter().enumerate() {
             hall.apply(*c)
                 .map_err(|e| format!("команда {i} не повторилась: {e}"))?;
@@ -856,9 +913,10 @@ impl Hall {
         match self.parts[id as usize].place {
             Place::Slot { asm, slot } => {
                 self.covered(asm, slot).is_none()
-                    && self.parts[asm as usize].tight[slot as usize]
-                        .iter()
-                        .all(|t| !t)
+                    && (!self.bolted(asm, slot)
+                        || self.parts[asm as usize].tight[slot as usize]
+                            .iter()
+                            .all(|t| !t))
             }
             _ => true,
         }
@@ -890,10 +948,43 @@ impl Hall {
         Self::reach(eye, self.site_of(id), REACH, &self.parts[id as usize].name)
     }
 
+    /// The install profile of the bay now: its own, a step higher under a hard condition — a damaged bay, no
+    /// gravity, a non-standard module in the bed or on the cart at its hatch.
+    pub fn profile(&self) -> Profile {
+        let base = self.bay_profile;
+        let at_bay = |p: &Part| {
+            p.kind == PowerModule
+                && (p.place
+                    == (Place::Slot {
+                        asm: SHIP,
+                        slot: SHIP_BAY,
+                    })
+                    || (p.place == Place::Cart && self.dock() == Some(Dock::Bay)))
+        };
+        let odd = self.parts.iter().any(|p| at_bay(p) && !p.standard);
+        if self.bay_damaged || self.zero_g || odd {
+            base.raised()
+        } else {
+            base
+        }
+    }
+
+    /// The bay has power: the bus is on and, below the frontier, the hatch is closed — opening it cuts the
+    /// power by itself (ADR 0050).
+    pub fn powered(&self) -> bool {
+        self.bus_on
+            && (self.profile() == Profile::Frontier || self.occupant(SHIP, SHIP_HATCH).is_some())
+    }
+
+    /// The bolts of the hatch count only at the frontier: below it the panel sits on quick latches.
+    fn bolted(&self, asm: PartId, slot: u8) -> bool {
+        !(asm == SHIP && slot == SHIP_HATCH && self.profile() != Profile::Frontier)
+    }
+
     /// The slot is on the ship's live bus.
     fn live(&self, asm: PartId, slot: u8) -> bool {
         let spec = &self.parts[asm as usize].kind.slots()[slot as usize];
-        spec.hazard == Hazard::Bus && self.bus_on
+        spec.hazard == Hazard::Bus && self.powered()
     }
 
     /// Is a module wired to the live bus?
@@ -903,7 +994,7 @@ impl Hall {
                 asm: SHIP,
                 slot: SHIP_BAY,
             })
-            && self.bus_on
+            && self.powered()
             && self.plugged
     }
 
@@ -1058,10 +1149,18 @@ impl Hall {
                         self.mass_g(part) / 1000
                     ));
                 }
+                let hatch = self.parts[part as usize].place
+                    == (Place::Slot {
+                        asm: SHIP,
+                        slot: SHIP_HATCH,
+                    });
                 self.take_out(part)?;
                 self.touch_ship(part);
                 self.parts[part as usize].place = Place::Hand;
                 self.hand = Some(Held::Part { part });
+                if hatch && self.profile() != Profile::Frontier && self.bus_on {
+                    self.say("Люк открыт: питание отсека отключено автоматически.");
+                }
             }
             Act::Put { to } => {
                 let part = match self.hand {
@@ -1080,6 +1179,14 @@ impl Hall {
                 self.put_in(part, to, eye)?;
                 self.hand = None;
                 self.touch_ship(part);
+                let hatch = to
+                    == (Place::Slot {
+                        asm: SHIP,
+                        slot: SHIP_HATCH,
+                    });
+                if hatch && self.profile() != Profile::Frontier && self.bus_on {
+                    self.say("Люк закрыт: питание отсека снова включено.");
+                }
             }
             Act::Haul { part, to } => self.haul(eye, part, to)?,
             Act::Roll { x, z } => {
@@ -1114,6 +1221,7 @@ impl Hall {
             } => self.push(eye, part, s_mm, yaw_mdeg)?,
             Act::Fix { on } => {
                 Self::reach(eye, Site::Hatch.local(), REACH, "фиксатор ложа")?;
+                self.by_hand_here("фиксатор")?;
                 self.hand_free()?;
                 let m = self.module_in_ship().ok_or("в ложе нет модуля")?;
                 if self.fixed == on {
@@ -1137,6 +1245,7 @@ impl Hall {
             }
             Act::Plug { on } => {
                 Self::reach(eye, Site::Hatch.local(), REACH, "разъём отсека")?;
+                self.by_hand_here("разъём")?;
                 self.hand_free()?;
                 let m = self.module_in_ship().ok_or("в ложе нет модуля")?;
                 if self.plugged == on {
@@ -1151,7 +1260,7 @@ impl Hall {
                     return Err("сначала фиксатор: модуль не держится в ложе".into());
                 }
                 // every dangerous state has a safe way out, and the refusal says where it is
-                if self.bus_on {
+                if self.powered() {
                     return Err("разъём под напряжением не трогают: «Отключить» — рубильник шины в отсеке систем, в корабле".into());
                 }
                 self.plugged = on;
@@ -1378,6 +1487,12 @@ impl Hall {
             return Err("нет такого крепежа".into());
         }
         let need = spec.fastener.ok_or("тут нет винтов — защёлки")?;
+        if !self.bolted(asm, slot) {
+            return Err(format!(
+                "{}: панель люка на быстрых защёлках, болтов нет — снимите её рукой",
+                self.profile().name()
+            ));
+        }
         // the mechanic's own kit has the key that fits
         let tool = if self.kit {
             need
@@ -1418,9 +1533,10 @@ impl Hall {
             if let Some(why) = self.covered(asm, slot) {
                 return Err(why);
             }
-            if self.parts[asm as usize].tight[slot as usize]
-                .iter()
-                .any(|t| *t)
+            if self.bolted(asm, slot)
+                && self.parts[asm as usize].tight[slot as usize]
+                    .iter()
+                    .any(|t| *t)
             {
                 let left = self.parts[asm as usize].tight[slot as usize]
                     .iter()
@@ -1499,9 +1615,35 @@ impl Hall {
             );
         }
         if site == Site::Hatch {
-            return Err(
-                "в отсек модуль не переносят: его вкатывают по роликам руками (E на модуле)".into(),
-            );
+            let bed = Place::Slot {
+                asm: SHIP,
+                slot: SHIP_BAY,
+            };
+            if self.profile() != Profile::Hub {
+                return Err(
+                    "в отсек модуль не переносят: его вкатывают по роликам руками (E на модуле)"
+                        .into(),
+                );
+            }
+            // a hub: the beam takes it in or out at once, and the bed fixes and connects it by itself
+            if let Some(why) = self.covered(SHIP, SHIP_BAY) {
+                return Err(why);
+            }
+            if self.powered() {
+                return Err("модуль под напряжением: сначала отключите питание".into());
+            }
+            let ok = (from == Place::Cart && to == bed && self.module_in_ship().is_none())
+                || (from == bed
+                    && to == Place::Cart
+                    && !self.parts.iter().any(|p| p.place == Place::Cart));
+            if !ok {
+                return Err("центр: модуль переходит только между тележкой и ложем".into());
+            }
+            self.parts[part as usize].place = to;
+            self.fixed = to == bed;
+            self.plugged = to == bed;
+            self.touch_ship(part);
+            return Ok(());
         }
         let at_dock = |place: Place| match place {
             Place::Bench => site == Site::Bench,
@@ -1529,6 +1671,18 @@ impl Hall {
         self.put_in(part, to, eye)?;
         self.touch_ship(part);
         Ok(())
+    }
+
+    /// The fixator and the connector are worked by hand only at the frontier; below it they work themselves.
+    fn by_hand_here(&self, what: &str) -> Result<()> {
+        if self.profile() == Profile::Frontier {
+            Ok(())
+        } else {
+            Err(format!(
+                "{}: {what} срабатывает сам, когда модуль встаёт в ложе или выходит из него",
+                self.profile().name()
+            ))
+        }
     }
 
     /// The latch of a dock: closing it pulls the cart onto its mark and holds it there.
@@ -1586,17 +1740,25 @@ impl Hall {
         // the hands are on the module's near handle
         let handle = [CART_AT_BAY_X + f64::from(from) / 1000.0 - 0.35, 1.2, BAY_Z];
         Self::reach(eye, handle, REACH, "ручка модуля")?;
+        let profile = self.profile();
+        let manual = profile == Profile::Frontier;
         if from == RUN_MM {
-            // out of the bed: the hatch off, the connector out, the fixator open
+            // out of the bed: the hatch off; at the frontier the connector out and the fixator open by hand,
+            // below it the bed lets go by itself (the power is off with the hatch open)
             if let Some(why) = self.covered(SHIP, SHIP_BAY) {
                 return Err(why);
             }
-            if self.plugged {
+            if self.powered() {
+                return Err("модуль под напряжением: сначала отключите питание".into());
+            }
+            if manual && self.plugged {
                 return Err("разъём подключён: сначала отключите его".into());
             }
-            if self.fixed {
+            if manual && self.fixed {
                 return Err("модуль держит фиксатор: откройте его".into());
             }
+            self.fixed = false;
+            self.plugged = false;
             self.parts[part as usize].place = Place::Cart;
             self.touch_ship(part);
         }
@@ -1613,7 +1775,8 @@ impl Hall {
             if self.module_in_ship().is_some() {
                 return Err("ложе занято".into());
             }
-            if dx.abs() > CATCH_MM || yaw.abs() > CATCH_MDEG {
+            // the exact tolerance is the frontier's; a port's guide funnels whatever the rollers let float
+            if manual && (dx.abs() > CATCH_MM || yaw.abs() > CATCH_MDEG) {
                 return Err(format!(
                     "модуль упёрся в направляющие: смещение {} мм, поворот {:.1}° — они ловят до {} мм и {:.1}°; встаньте ровно за модулем",
                     dx.abs(),
@@ -1630,13 +1793,19 @@ impl Hall {
             dx = 0;
             yaw = 0;
         }
-        if s_mm == RUN_MM {
+        // below the frontier the bay's magnets take the module over its last 15 cm, fix it and mate its connector
+        let pulled = !manual && s_mm > from && s_mm >= RUN_MM - PULL_MM;
+        if s_mm == RUN_MM || pulled {
             self.slide = None;
             self.parts[part as usize].place = bed;
-            self.fixed = false;
-            self.plugged = false;
+            self.fixed = !manual;
+            self.plugged = !manual;
             self.touch_ship(part);
-            self.say("Модуль в ложе. Теперь фиксатор, потом разъём.");
+            self.say(if manual {
+                "Модуль в ложе. Теперь фиксатор, потом разъём."
+            } else {
+                "Магнитный довод: модуль в ложе, автофиксация, разъём состыкован."
+            });
         } else if s_mm == 0 {
             self.slide = None;
         } else {
@@ -1767,12 +1936,13 @@ impl Hall {
         let ship = &self.parts[SHIP as usize];
         let hatch = match self.occupant(SHIP, SHIP_HATCH) {
             None => 0,
+            Some(_) if !self.bolted(SHIP, SHIP_HATCH) => 100,
             Some(_) => {
                 let t = &ship.tight[SHIP_HATCH as usize];
                 (t.iter().filter(|x| **x).count() * 100 / t.len().max(1)) as u8
             }
         };
-        let bus = if self.bus_on { 100 } else { 0 };
+        let bus = if self.powered() { 100 } else { 0 };
         let diag = m.map_or(0, |m| self.health(m));
         let ready = bed.min(hatch).min(bus).min(diag);
         vec![
@@ -1784,11 +1954,13 @@ impl Hall {
         ]
     }
 
-    /// All is well (vision, decision 10.1): no problem, the module fitted right and its health green. Then
-    /// the ship flies without a check; the check is wanted only when something is not so.
+    /// All is well (vision, decision 10.1): no problem, a standard module fitted right and its health
+    /// green. Then the ship flies without a check; the check is wanted only when something is not so.
     pub fn all_well(&self) -> bool {
         self.ship_problems().is_empty()
-            && self.module_in_ship().is_some_and(|m| self.health(m) >= 50)
+            && self
+                .module_in_ship()
+                .is_some_and(|m| self.parts[m as usize].standard && self.health(m) >= 50)
     }
 
     /// The ship may fly: all is well, or a check passed since the last change.
@@ -1815,7 +1987,7 @@ impl Hall {
             }
         }
         if self.occupant(SHIP, SHIP_HATCH).is_none()
-            || ship.tight[SHIP_HATCH as usize].iter().any(|t| !t)
+            || (self.bolted(SHIP, SHIP_HATCH) && ship.tight[SHIP_HATCH as usize].iter().any(|t| !t))
         {
             out.push("сервисный люк открыт".into());
         }
@@ -1983,9 +2155,13 @@ mod tests {
         (m17, m31)
     }
 
+    /// The frontier (ADR 0050): a damaged bay raises the port a step; the swap is the manual one of ADR 0043 —
+    /// the bolts, the breaker in two movements, the connector and the fixator by hand, the exact tolerance.
     #[test]
     fn full_routes() {
         let mut b = Body::new();
+        b.hall.bay_damaged = true;
+        assert_eq!(b.hall.profile(), Profile::Frontier);
         let total = b.hall.total_g();
         let (m17, m31) = module_ids(&b.hall);
 
@@ -2247,8 +2423,10 @@ mod tests {
         // Nothing was lost: the burnt stage is in the bin.
         assert_eq!(b.hall.parts[burnt as usize].place, Place::Bin);
 
-        // The journal replays to the same hall.
-        let replay = Hall::replay(b.hall.journal()).unwrap();
+        // The journal replays to the same hall, from the same damaged bay.
+        let mut start = Hall::new();
+        start.bay_damaged = true;
+        let replay = Hall::replay_from(start, b.hall.journal()).unwrap();
         assert_eq!(replay.parts, b.hall.parts);
         assert_eq!(replay.time_ms, b.hall.time_ms);
         let _ = m31;
@@ -2269,16 +2447,9 @@ mod tests {
             .unwrap()
             .id;
         assert_eq!(b.hall.parts[m8 as usize].place, Place::Scrap);
-        b.take(Socket8);
-        b.unbolt(HATCH, SHIP, SHIP_HATCH);
-        b.go(BOARD, Act::ReturnTool);
         let hatch = b.hall.occupant(SHIP, SHIP_HATCH).unwrap();
         b.go(HATCH, Act::Pick { part: hatch });
         b.go([-19.0, 1.65, -3.0], Act::Put { to: Place::Shelf });
-        b.go(BREAKER, Act::Guard { open: true });
-        b.go(BREAKER, Act::Breaker { on: false });
-        b.go(HATCH, Act::Plug { on: false });
-        b.go(HATCH, Act::Fix { on: false });
         b.unlatch();
         b.roll_to(Dock::Bay);
         b.latch();
@@ -2307,8 +2478,6 @@ mod tests {
         b.roll_to(Dock::Bay);
         b.latch();
         b.push(m8, RUN_MM, 0.0, 0);
-        b.go(HATCH, Act::Fix { on: true });
-        b.go(HATCH, Act::Plug { on: true });
         b.go([-19.0, 1.65, -3.0], Act::Pick { part: hatch });
         b.go(
             HATCH,
@@ -2319,9 +2488,6 @@ mod tests {
                 },
             },
         );
-        b.take(Socket8);
-        b.bolt(HATCH, SHIP, SHIP_HATCH);
-        b.go(BREAKER, Act::Breaker { on: true });
         // health 38 is not green: here the check is wanted before the ship may fly (vision 10.1)
         assert!(!b.hall.all_well() && !b.hall.cleared());
         b.go(BREAKER, Act::ShipCheck);
@@ -2331,6 +2497,164 @@ mod tests {
         assert_eq!(b.hall.checked[4].health, 38);
         invariants(&b.hall, total);
         assert_eq!(Hall::replay(b.hall.journal()).unwrap(), b.hall);
+    }
+
+    /// An ordinary port, the first day (vision 10.3, ADR 0050): no bolts and no breaker — the hatch opens on
+    /// quick latches and cuts the bay's power by itself; the bed lets the dead module go by itself; the guide
+    /// funnels a module 6 cm off and turned 5°, the magnets pull it in over the last 15 cm, fix and connect it.
+    #[test]
+    fn at_a_port_the_swap_has_no_bolts_no_breaker_and_a_pull_in() {
+        let mut b = Body::new();
+        let total = b.hall.total_g();
+        let (m17, m31) = module_ids(&b.hall);
+        assert_eq!(b.hall.profile(), Profile::Port);
+        b.go(TERMINAL, Act::Order);
+        b.take(Socket8);
+        let err = b
+            .try_do(
+                HATCH,
+                Act::Turn {
+                    asm: SHIP,
+                    slot: SHIP_HATCH,
+                    n: 0,
+                },
+            )
+            .unwrap_err();
+        assert!(err.contains("защёлках"), "{err}");
+        b.go(BOARD, Act::ReturnTool);
+        let hatch = b.hall.occupant(SHIP, SHIP_HATCH).unwrap();
+        assert!(b.hall.powered());
+        b.go(HATCH, Act::Pick { part: hatch });
+        assert!(
+            !b.hall.powered() && b.hall.bus_on,
+            "the hatch open cuts the power"
+        );
+        b.go([-19.0, 1.65, -3.0], Act::Put { to: Place::Shelf });
+        let err = b.try_do(HATCH, Act::Fix { on: false }).unwrap_err();
+        assert!(err.contains("сам"), "{err}");
+        b.unlatch();
+        b.roll_to(Dock::Bay);
+        b.latch();
+        b.push(m17, 0, 0.0, 0);
+        assert_eq!(b.hall.parts[m17 as usize].place, Place::Cart);
+        assert!(
+            !b.hall.fixed && !b.hall.plugged,
+            "the bed let it go by itself"
+        );
+        b.unlatch();
+        b.roll_to(Dock::Bench);
+        b.latch();
+        b.go(
+            BENCH,
+            Act::Haul {
+                part: m17,
+                to: Place::Bench,
+            },
+        );
+        b.wait(LIFT_MS);
+        b.hall.advance(b.t);
+        b.unlatch();
+        b.roll_to(Dock::Lift);
+        b.latch();
+        b.go(
+            LIFT,
+            Act::Haul {
+                part: m31,
+                to: Place::Cart,
+            },
+        );
+        b.unlatch();
+        b.roll_to(Dock::Bay);
+        b.latch();
+        b.push(m31, RUN_MM - PULL_MM - 200, 0.06, 5_000);
+        assert!(
+            b.hall.slide.is_some(),
+            "6 cm off and 5° turned, in the guide all the same"
+        );
+        b.go(
+            [-6.3, 1.65, BAY_Z],
+            Act::Push {
+                part: m31,
+                s_mm: RUN_MM - PULL_MM,
+                yaw_mdeg: 0,
+            },
+        );
+        assert_eq!(
+            b.hall.module_in_ship(),
+            Some(m31),
+            "the magnets pulled it in"
+        );
+        assert!(
+            b.hall.fixed && b.hall.plugged,
+            "fixed and connected by itself"
+        );
+        b.go([-19.0, 1.65, -3.0], Act::Pick { part: hatch });
+        b.go(
+            HATCH,
+            Act::Put {
+                to: Place::Slot {
+                    asm: SHIP,
+                    slot: SHIP_HATCH,
+                },
+            },
+        );
+        assert!(b.hall.powered(), "the hatch closed: the power is back");
+        assert!(
+            b.hall.ship_problems().is_empty(),
+            "{:?}",
+            b.hall.ship_problems()
+        );
+        assert!(b.hall.all_well(), "a new standard module: no check needed");
+        b.hall.parts[m31 as usize].standard = false;
+        assert!(
+            !b.hall.all_well() && !b.hall.cleared(),
+            "a non-standard module asks for the check (vision 10.1)"
+        );
+        b.hall.parts[m31 as usize].standard = true;
+        invariants(&b.hall, total);
+        assert_eq!(Hall::replay(b.hall.journal()).unwrap(), b.hall);
+    }
+
+    /// Hard conditions raise the profile a step; a hub takes the module in and out at once (ADR 0050).
+    #[test]
+    fn conditions_raise_the_profile_and_a_hub_beams_the_module() {
+        let mut h = Hall::new();
+        assert_eq!(h.profile(), Profile::Port);
+        h.zero_g = true;
+        assert_eq!(h.profile(), Profile::Frontier, "no gravity");
+        h.zero_g = false;
+        let (m17, _) = module_ids(&h);
+        h.parts[m17 as usize].standard = false;
+        assert_eq!(
+            h.profile(),
+            Profile::Frontier,
+            "a non-standard module in the bed"
+        );
+        h.parts[m17 as usize].standard = true;
+        assert_eq!(Profile::Hub.raised(), Profile::Port);
+        // a hub: the beam out onto the cart and back into the bed, fixed and connected at once
+        let mut b = Body::new();
+        b.hall.bay_profile = Profile::Hub;
+        let hatch = b.hall.occupant(SHIP, SHIP_HATCH).unwrap();
+        b.go(HATCH, Act::Pick { part: hatch });
+        b.go([-19.0, 1.65, -3.0], Act::Put { to: Place::Shelf });
+        b.unlatch();
+        b.roll_to(Dock::Bay);
+        b.latch();
+        b.go(
+            HATCH,
+            Act::Haul {
+                part: m17,
+                to: Place::Cart,
+            },
+        );
+        assert_eq!(b.hall.parts[m17 as usize].place, Place::Cart);
+        let bed = Place::Slot {
+            asm: SHIP,
+            slot: SHIP_BAY,
+        };
+        b.go(HATCH, Act::Haul { part: m17, to: bed });
+        assert!(b.hall.fixed && b.hall.plugged);
     }
 
     /// The mechanic for 450 кр (ADR 0046): called at the bench terminal, he does the same swap with his
@@ -2351,16 +2675,11 @@ mod tests {
             .unwrap_err();
         assert!(err.contains("свой инструмент"), "{err}");
         b.go(TERMINAL, Act::Order);
-        b.unbolt(HATCH, SHIP, SHIP_HATCH);
         let hatch = b.hall.occupant(SHIP, SHIP_HATCH).unwrap();
         b.go(HATCH, Act::Pick { part: hatch });
         assert_eq!(b.hall.hand, None, "the player's hand stays free");
         assert_eq!(b.hall.mech_hand, Some(Held::Part { part: hatch }));
         b.go([-19.0, 1.65, -3.0], Act::Put { to: Place::Shelf });
-        b.go(BREAKER, Act::Guard { open: true });
-        b.go(BREAKER, Act::Breaker { on: false });
-        b.go(HATCH, Act::Plug { on: false });
-        b.go(HATCH, Act::Fix { on: false });
         b.unlatch();
         b.roll_to(Dock::Bay);
         b.latch();
@@ -2391,8 +2710,6 @@ mod tests {
         b.roll_to(Dock::Bay);
         b.latch();
         b.push(m31, RUN_MM, 0.0, 0);
-        b.go(HATCH, Act::Fix { on: true });
-        b.go(HATCH, Act::Plug { on: true });
         b.go([-19.0, 1.65, -3.0], Act::Pick { part: hatch });
         b.go(
             HATCH,
@@ -2403,9 +2720,6 @@ mod tests {
                 },
             },
         );
-        b.bolt(HATCH, SHIP, SHIP_HATCH);
-        b.go(BREAKER, Act::Breaker { on: true });
-        b.go(BREAKER, Act::Guard { open: false });
         b.go(BREAKER, Act::ShipCheck);
         assert!(b.hall.ship_ready, "{:?}", b.hall.log);
         assert!(!b.hall.mech_hired, "the job is done");
