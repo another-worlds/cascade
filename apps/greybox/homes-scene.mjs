@@ -1,5 +1,5 @@
 // The house of the three posts, for the manager bench (Misha's slice, a proposal). One residential block on the
-// free land east of the housing block 3, at real scale: a greybox block of four storeys with lit windows (it was a tower of
+// free land east of the housing block 3, at real scale: a greybox block of four storeys in the look of the other housing (it was a tower of
 // 55 m with the flats on floors 3, 10 and 18 until 17.12.2026, when Миша asked for a small settlement of 200-300 people), a paved way to it
 // from the avenue, an entrance door, a lobby with a board of residents and a lift, and on three floors three
 // flats of the three posts the bench lets you hold. The privilege is seen at a glance, in four things:
@@ -109,8 +109,7 @@ export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, te
   faceWall(BX.z1, BX.z1 + 0.12, BX.x1, BX.x2, 0, H, outer, holesN, false); faceWall(BX.z1 + 0.12, IZ1, BX.x1, BX.x2, 0, H, inner, holesN, true);
   faceWall(IZ2, BX.z2 - 0.12, BX.x1, BX.x2, 0, H, inner, holesS, true); faceWall(BX.z2 - 0.12, BX.z2, BX.x1, BX.x2, 0, H, outer, holesS, false);
   for (const [xa, xb, mat, sol] of [[BX.x1, BX.x1 + 0.12, outer, false], [BX.x1 + 0.12, IX1, inner, true], [IX2, BX.x2 - 0.12, inner, true], [BX.x2 - 0.12, BX.x2, outer, false]]) (sol ? solid : body)(xa, 0, IZ1, xb, H, IZ2, mat);
-  solid(BX.x1 - 0.2, H - 0.6, BX.z1 - 0.2, BX.x2 + 0.2, H, BX.z2 + 0.2, OUT.wallDark);                 // the roof
-  body(BX.x1 + 3, H, BX.z1 + 2, BX.x2 - 3, H + 3, BX.z2 - 2, OUT.wall);                                // the machinery on it
+  solid(BX.x1 - 0.2, H - 0.6, BX.z1 - 0.2, BX.x2 + 0.2, H, BX.z2 + 0.2, OUT.violet);                   // the roof, its edge in the house's colour
   // glass and frames in the holes of the outer walls
   for (const [list, zIn, zOut] of [[holesN, IZ1, BX.z1], [holesS, IZ2, BX.z2]]) for (const h of list) {
     if (h.y1 === 0) continue;                                                                          // (the door of the house has no glass)
@@ -119,26 +118,56 @@ export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, te
     for (let x = h.x1; x <= h.x2 + 0.01; x += (h.x2 - h.x1) > 4 ? 2.2 : (h.x2 - h.x1)) deco(x - 0.04, h.y1, zc - 0.05, x + 0.04, h.y2, zc + 0.05, OUT.steel);
     deco(h.x1, h.y1 - 0.05, zc - 0.08, h.x2, h.y1, zc + 0.08, OUT.steel); deco(h.x1, h.y2, zc - 0.08, h.x2, h.y2 + 0.05, zc + 0.08, OUT.steel);
   }
-  // windows lit from outside (dark by day, as the other housing): where there is no real window
+  // ---------- the look outside (17.12.2026: as the other housing, a habitat of modules, see `settlement-scene.mjs`) ----------
+  // Round ends at the west and the east; a ribbon of glass on every storey, cut where a flat has its real window (there
+  // the glass is real and the flat is seen through it), lit in places by night; a band of the house's colour over the
+  // lobby with a lit line; a glasshouse, solar panels and a mast with a beacon on the roof; a glass porch at the door.
   {
-    const hN = [...holesN, {x1: 122.9, x2: 133.1, y1: 4.2, y2: 5.8}];   // the door and the name over it
-    const list = [], cols = [], inHole = (x1, y1, x2, y2, hs) => hs.some(h => x2 > h.x1 - 0.5 && x1 < h.x2 + 0.5 && y2 > h.y1 - 0.5 && y1 < h.y2 + 0.5);
-    for (let a = BX.x1 + 2; a < BX.x2 - 3; a += 4.4) for (let y = 4; y < H - 3; y += 3.6) {
-      if (rnd() > 0.38) continue;
-      const c = rnd() < 0.78 ? WARM : COOL;
-      if (!inHole(a, y, a + 2.6, y + 1.8, hN)) { list.push([a, y, BX.z1 - 0.12, a + 2.6, y + 1.8, BX.z1]); cols.push(c); }
-      if (!inHole(a, y, a + 2.6, y + 1.8, holesS)) { list.push([a, y, BX.z2, a + 2.6, y + 1.8, BX.z2 + 0.12]); cols.push(c); }
+    const K = S.kit, HB = K.batch(), ZC = (BX.z1 + BX.z2) / 2, RR = (BX.z2 - BX.z1) / 2, tint = OUT.violet;
+    K.habSolid('x', ZC, BX.x1, BX.x2, RR, 0, H, {mid: false});
+    K.hab(HB, outer, 'x', ZC, BX.x1, BX.x2, RR, 0, H - 0.6, {mid: false});
+    K.hab(HB, tint, 'x', ZC, BX.x1, BX.x2, RR + 0.2, H - 0.6, H, {mid: false});
+    K.hab(HB, tint, 'x', ZC, BX.x1, BX.x2, RR + 0.1, 5.9, 6.25, {band: true});
+    K.hab(HB, NIGHT.cool, 'x', ZC, BX.x1, BX.x2, RR + 0.1, 6.25, 6.31, {band: true});
+    const PORCH = [125.0, 131.0];
+    // the parts of a long face between `x1` and `x2` left by the holes that cross y1..y2 (and by `extra`)
+    const cut = (holes, y1, y2, extra = []) => {
+      const hs = [...holes.filter(h => h.y2 > y1 && h.y1 < y2).map(h => [h.x1, h.x2]), ...extra].sort((p, q) => p[0] - q[0]), out = [];
+      let u = BX.x1;
+      for (const [g1, g2] of hs) { if (g1 > u) out.push([u, g1]); u = Math.max(u, g2); }
+      if (BX.x2 > u) out.push([u, BX.x2]);
+      return out;
+    };
+    const list = [], cols = [];
+    for (const [y1, y2] of [[0.9, 3.7], [6.7, 8.4], [9.9, 11.9], [13.2, 16.6]]) {
+      for (const [holes, za, zb] of [[holesN, BX.z1 - 0.06, BX.z1], [holesS, BX.z2, BX.z2 + 0.06]]) {
+        const parts = cut(holes, y1, y2, holes === holesN && y1 < 3.3 ? [PORCH] : []);
+        for (const [u1, u2] of parts) {
+          HB.box(OUT.pane, u1, y1, za, u2, y2, zb);
+          for (let u = u1 + 0.5; u + 3 <= u2 - 0.3; u += 3.6) {
+            if (rnd() > 0.38) continue;
+            list.push(holes === holesN ? [u, y1 + 0.1, za - 0.04, u + 3, y2 - 0.1, za] : [u, y1 + 0.1, zb, u + 3, y2 - 0.1, zb + 0.04]); cols.push(rnd() < 0.78 ? WARM : COOL);
+          }
+        }
+      }
+      K.hab(HB, OUT.pane, 'x', ZC, BX.x1, BX.x2, RR, y1, y2, {mid: false, band: true});
     }
-    for (let a = BX.z1 + 1.5; a < BX.z2 - 3; a += 4.4) for (let y = 4; y < H - 3; y += 3.6) {
-      if (rnd() > 0.38) continue;
-      const c = rnd() < 0.78 ? WARM : COOL;
-      list.push([BX.x2, y, a, BX.x2 + 0.12, y + 1.8, a + 2.6], [BX.x1 - 0.12, y, a, BX.x1, y + 1.8, a + 2.6]); cols.push(c, c);
-    }
-    many(list, NIGHT.win, cols);
+    K.litBands.push(many(list, NIGHT.win, cols));
+    // the roof
+    K.glasshouse(HB, 'x', ZC, BX.x1 + 1.5, BX.x1 + 15.5, 2.8, H);
+    const sol = [];
+    for (let x = BX.x1 + 17.5; x + 1.8 < BX.x2 + 2; x += 2.3) for (const dz of [-3.4, -1.7, 0, 1.7, 3.4]) sol.push([x, H + 0.5, ZC + dz - 0.75, x + 1.8, H + 0.58, ZC + dz + 0.75]);
+    many(sol, OUT.solar);
+    deco(BX.x2 + 2.4 - 0.08, H, ZC - 0.08, BX.x2 + 2.4 + 0.08, H + 7, ZC + 0.08, OUT.steel);
+    deco(BX.x2 + 2.4 - 0.22, H + 7, ZC - 0.22, BX.x2 + 2.4 + 0.22, H + 7.4, ZC + 0.22, NIGHT.red);
+    // the porch at the door: glass at the sides, a roof with an edge of the house's colour, a lit line and a lamp
+    HB.box(outer, PORCH[0], 3.0, BX.z1 - 2.4, PORCH[1], 3.25, BX.z1);
+    HB.box(tint, PORCH[0], 3.0, BX.z1 - 2.5, PORCH[1], 3.25, BX.z1 - 2.4);
+    HB.box(NIGHT.cool, PORCH[0], 2.94, BX.z1 - 2.5, PORCH[1], 3.0, BX.z1 - 2.4);
+    HB.box(NIGHT.lamp, 126.5, 2.94, BX.z1 - 1.6, 129.5, 3.0, BX.z1 - 0.6);
+    for (const x of PORCH) { HB.box(OUT.rail, x - 0.03, 0, BX.z1 - 2.4, x + 0.03, 3.0, BX.z1); wall(x - 0.05, 0, BX.z1 - 2.4, x + 0.05, 3.0, BX.z1); }
+    HB.flush([outer]);
   }
-  // the door of the house: a canopy, a lamp, the name
-  deco(125.6, 3.1, BX.z1 - 1.6, 130.4, 3.3, BX.z1, OUT.wallDark);
-  deco(126.0, 3.0, BX.z1 - 1.5, 130.0, 3.1, BX.z1 - 0.1, NIGHT.lamp);
   { const p = plate(10, 1.6, 128, 128, 5.0, BX.z1 - 0.13, 'n'); p.paint((g, W, Hh) => { g.fillStyle = 'rgba(11,17,23,0.92)'; g.fillRect(0, 0, W, Hh); text(g, 'ЖИЛОЙ БЛОК 4', W / 2, Hh * 0.68, Hh * 0.6, INK.text, {align: 'center', weight: 600}); }); p.mesh.userData = {kind: 'hinfo', text: 'Жилой блок 4 · три квартиры на трёх этажах: рабочего, начальника цеха, мэра'}; pick.push(p.mesh); }
 
   // ---------- the way from the avenue ----------

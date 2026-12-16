@@ -87,11 +87,16 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   // outside surfaces: the day dims and tints them (`setDay`); inside ones keep their lamp light
   const OUT = {
     ground: lam(0x7d7568), road: lam(0x464b52), plaza: lam(0x6f747a), wall: lam(0x7f8b97), wallDark: lam(0x525d68),
-    tower: lam(0x8f9ba8), home: lam(0x9a9fa6), steel: lam(0x56616c), block: lam(0xa4a9ae), fence: lam(0x666b72),
-    tram: lam(0xc9ced2), accent: lam(0xe0783a), pane: lam(0x3a434d),
+    tower: lam(0xd3d9de), home: lam(0xdfe3e5), steel: lam(0x56616c), block: lam(0xa4a9ae), fence: lam(0x666b72),
+    tram: lam(0xc9ced2), accent: lam(0xe0783a), pane: lam(0x6a8aa1),
+    teal: lam(0x2f9e95), amber: lam(0xe0b43a), violet: lam(0x7068c8), solar: lam(0x1e2b45),
     land: lam(0x7a8060), leaf: lam(0x6f8f4e), pine: lam(0x45654a), bark: lam(0x5e5044), lawn: lam(0x74845a), meadow: lam(0x7f8a5c),
   };
   Object.values(OUT).forEach(sunlit);
+  // the glass of the porches, the terrace rails and the glasshouses on the roofs (17.12.2026): tinted, half seen through
+  for (const [k, c, o] of [['rail', 0x9cc9d3, 0.32], ['hothouse', 0xc2e8cf, 0.38]]) {
+    const m = lam(c); m.transparent = true; m.opacity = o; m.depthWrite = false; sunlit(m); OUT[k] = m;
+  }
   const IN = {
     floor: lam(0x8d9296), wall: lam(0x6f7a86), hull: lam(0xc4cacf), hullDark: lam(0x858e97), accent: lam(0xe0783a), steel: lam(0x56616c),
     truss: lam(0x4a545e), office: lam(0x2b333c), table: lam(0x232a31), crate: lam(0xb8c7d3), vest: lam(0xc9d23a), legs: lam(0x2a2f36), skin: lam(0xc9a487),
@@ -253,11 +258,17 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     }
   }
 
+  // the lit windows, the ribbons of glass, the solar panels and the ways to the entrances of the buildings below
+  const windows = [], wcol = [], ribbons = [], solar = [], ways = [];
+  const litBands = [];   // the lit windows on the ribbons of glass: shown by night only (by day the glass is seen)
+  const WARM = new THREE.Color(0xffc27a), COOL = new THREE.Color(0xbfe3f2);
+
   // ---------- small nodes: the labour exchange and the clinic ----------
   const boards = {};
-  function node(k, b, name, face, color) {
-    ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.wall);
-    deco(b.x1 - 0.3, b.h, b.z1 - 0.3, b.x2 + 0.3, b.h + 0.8, b.z2 + 0.3, OUT.wallDark);
+  function node(k, b, name, face, color, tint) {
+    ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.home);
+    deco(b.x1 - 0.3, b.h, b.z1 - 0.3, b.x2 + 0.3, b.h + 0.8, b.z2 + 0.3, tint);
+    for (const f of ['n', 's', 'e', 'w']) litFace(b, f, 8.2, 4.5, k === 'clinic' && f === 'w' ? [47.2, 51.8] : null, 2.4);   // (not over the clinic's cross)
     const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, zc = (b.z1 + b.z2) / 2, sx = face === 'e' ? 1 : -1;
     deco(x - 0.1, 0, zc - 2, x + 0.1, 3.2, zc + 2, OUT.wallDark);                    // the door
     deco(x - 0.1 + sx * 0.3, 3.3, zc - 2.4, x + 0.1 + sx * 0.3, 3.5, zc + 2.4, NIGHT.lamp);
@@ -266,8 +277,8 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     return {x: x + sx * 1.2, z: zc};
   }
   const DOOR = {};
-  DOOR.pool = node('pool', B.pool, 'БИРЖА ТРУДА', 'e');
-  DOOR.clinic = node('clinic', B.clinic, 'МЕДПУНКТ', 'w', INK.ok);
+  DOOR.pool = node('pool', B.pool, 'БИРЖА ТРУДА', 'e', undefined, OUT.amber);
+  DOOR.clinic = node('clinic', B.clinic, 'МЕДПУНКТ', 'w', INK.ok, OUT.teal);
   deco(B.clinic.x1 - 0.2, 8.2, 49, B.clinic.x1 - 0.05, 11.2, 50, NIGHT.cool); deco(B.clinic.x1 - 0.2, 9.2, 48, B.clinic.x1 - 0.05, 10.2, 51, NIGHT.cool);
 
   // ---------- housing: low blocks the shifts walk home to ----------
@@ -277,58 +288,156 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   // 12 m deep, with an entrance (подъезд) every 14 m on the side of the avenue and three flats a landing: blocks 1 and 2
   // have three entrances (36 flats each), block 3 two (24), and block 4, the house of the three posts (`homes-scene.mjs`),
   // 16: some 110 flats, 250-300 people with the families. Greybox: no inside, the flats are not counted by the model.
-  const STOREY = 3, FLOORS = 4, PLINTH = 0.9, ENTRY = 14;
-  const windows = [], wcol = [], panes = [], ways = [];
-  const WARM = new THREE.Color(0xffc27a), COOL = new THREE.Color(0xbfe3f2);
-  // the windows of a tall wall: lit slots only (the town hall, the old housing; `homes-scene.mjs` has its own)
-  function litFace(b, face, y0 = 6) {
+  // Миша, the same day, later: «совковые многоэтажки — это немного кринжово… чтобы не было совкового вайба. У нас чисто
+  // игра про какое-то будущее, типа освоение Солнечной системы». So a block is no longer a slab of panels with rows of
+  // windows but a habitat of factory-made modules, as a freighter would bring them to a settlement of the colonies (a
+  // proposal): a long body with round ends; three storeys, each with a ribbon of glass all round; a fourth set back
+  // behind a terrace with a glass rail; at the terrace a band of the block's own colour, with a lit line under it by
+  // night; solar panels, a glasshouse and a mast with a beacon on the roof; glass porches at the entrances. The
+  // footprints, the entrances and the doors the people walk to are as before.
+  const STOREY = 3, PLINTH = 0.9, ENTRY = 14, R = 6, INSET = 1.6;
+  // the windows of a tall wall: a ribbon of glass a storey, lit in places by night (the town hall, the labour exchange
+  // and the clinic; until 17.12.2026 rows of separate windows). `skip` [a1, a2]: a part of the wall left bare
+  function litFace(b, face, y0 = 6, step = 3.6, skip = null, hh = 1.8) {
     const along = face === 'e' || face === 'w' ? [b.z1, b.z2] : [b.x1, b.x2];
-    for (let a = along[0] + 2; a < along[1] - 3; a += 4.4) for (let y = y0; y < b.h - 3; y += 3.6) {
-      if (rnd() > 0.38) continue;
-      const c = rnd() < 0.78 ? WARM : COOL;
-      if (face === 'e') windows.push([b.x2, y, a, b.x2 + 0.12, y + 1.8, a + 2.6]);
-      else if (face === 'w') windows.push([b.x1 - 0.12, y, a, b.x1, y + 1.8, a + 2.6]);
-      else if (face === 'n') windows.push([a, y, b.z1 - 0.12, a + 2.6, y + 1.8, b.z1]);
-      else windows.push([a, y, b.z2, a + 2.6, y + 1.8, b.z2 + 0.12]);
-      wcol.push(c);
-    }
-  }
-  // the windows of a low block: a pane of 1.5 m in every bay of 3.5 m on every storey (dark by day), a lit one on about
-  // two in five by night; none over an entrance, where the stairs are
-  function houseFace(b, face, doors = []) {
-    const ew = face === 'e' || face === 'w', a0 = ew ? b.z1 : b.x1, a1 = ew ? b.z2 : b.x2;
-    const n = Math.floor((a1 - a0 - 1.5) / 3.5), pad = (a1 - a0 - n * 3.5) / 2;
-    const at = (a, y, d) => face === 'e' ? [b.x2 + d, y, a, b.x2 + d + 0.06, y + 1.5, a + 1.5] : face === 'w' ? [b.x1 - d - 0.06, y, a, b.x1 - d, y + 1.5, a + 1.5]
-      : face === 'n' ? [a, y, b.z1 - d - 0.06, a + 1.5, y + 1.5, b.z1 - d] : [a, y, b.z2 + d, a + 1.5, y + 1.5, b.z2 + d + 0.06];
-    for (let i = 0; i < n; i++) {
-      const a = a0 + pad + i * 3.5 + 1;
-      if (doors.some(d => Math.abs(a + 0.75 - d) < 1.9)) continue;
-      for (let k = 0; k < FLOORS; k++) {
-        const y = PLINTH + 0.8 + k * STOREY;
-        panes.push(at(a, y, 0));
-        if (rnd() < 0.42) { windows.push(at(a, y, 0.06)); wcol.push(rnd() < 0.78 ? WARM : COOL); }
+    const at = (a1, a2, y1, y2, d) => face === 'e' ? [b.x2 + d, y1, a1, b.x2 + d + 0.06, y2, a2] : face === 'w' ? [b.x1 - d - 0.06, y1, a1, b.x1 - d, y2, a2]
+      : face === 'n' ? [a1, y1, b.z1 - d - 0.06, a2, y2, b.z1 - d] : [a1, y1, b.z2 + d, a2, y2, b.z2 + d + 0.06];
+    const parts = skip ? [[along[0] + 1, skip[0]], [skip[1], along[1] - 1]] : [[along[0] + 1, along[1] - 1]];
+    for (let y = y0; y < b.h - 3; y += step) {
+      for (const [p1, p2] of parts) if (p2 - p1 > 1) ribbons.push(at(p1, p2, y, y + hh, 0));
+      for (let a = along[0] + 1.4; a + 3 < along[1] - 1; a += 4.4) {
+        if (skip && a + 3 > skip[0] && a < skip[1]) continue;
+        if (rnd() > 0.38) continue;
+        windows.push(at(a, a + 3, y + 0.15, y + hh - 0.15, 0.06)); wcol.push(rnd() < 0.78 ? WARM : COOL);
       }
     }
   }
-  function home(k, b, n, face) {
-    ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.home);
-    deco(b.x1 - 0.12, 0, b.z1 - 0.12, b.x2 + 0.12, PLINTH, b.z2 + 0.12, OUT.wallDark);                 // the plinth
-    deco(b.x1 - 0.2, b.h, b.z1 - 0.2, b.x2 + 0.2, b.h + 0.5, b.z2 + 0.2, OUT.wallDark);               // the edge of the flat roof
-    const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, sx = face === 'e' ? 1 : -1, len = b.z2 - b.z1;
-    const m = Math.max(1, Math.round(len / ENTRY)), doors = Array.from({length: m}, (_, i) => b.z1 + len * (i + 0.5) / m);
+  // Pieces of one paint drawn as one mesh (the round ends, bands and porches of the houses): `put` a geometry moved into
+  // place, `flush` merges them, one mesh a paint; the meshes of the paints in `block` stop the gaze, as a wall does. The
+  // texture coordinates go along: the look of `gfx.mjs` draws the edges of a box face by them.
+  function batch() {
+    const by = new Map();
+    const put = (mat, geo) => { const g = geo.index ? geo.toNonIndexed() : geo; if (!by.has(mat)) by.set(mat, []); by.get(mat).push(g); };
+    const box = (mat, x1, y1, z1, x2, y2, z2) => { const g = new THREE.BoxGeometry(x2 - x1, y2 - y1, z2 - z1); g.translate((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); put(mat, g); };
+    function flush(block = []) {
+      for (const [mat, list] of by) {
+        const n = list.reduce((t, g) => t + g.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2);
+        let o = 0;
+        for (const g of list) {
+          P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3);
+          if (g.attributes.uv) U.set(g.attributes.uv.array, o * 2);
+          o += g.attributes.position.count;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+        geo.computeBoundingSphere();
+        const m = new THREE.Mesh(geo, mat); scene.add(m);
+        if (block.includes(mat)) blockers.push(m);
+      }
+      by.clear();
+    }
+    return {put, box, flush};
+  }
+  // A stadium (a long body with half-round ends) put in the batch `bt`: along `axis` ('z': its centre line is x = c and it
+  // runs from z a to b; 'x': z = c, from x a to b), `r` half its width, y1..y2. `mid: false` leaves out the straight part
+  // (for a house with walls of its own there); `band: true` makes it a skin 6 cm thick, open at the top and the bottom,
+  // with `gaps` [[u1, u2]] along the axis on the long side `side` (+1 or -1 across the axis).
+  function hab(bt, mat, axis, c, a, b, r, y1, y2, {mid = true, band = false, gaps = [], side = 0} = {}) {
+    const h = y2 - y1, ym = (y1 + y2) / 2, at = (u, v) => axis === 'z' ? [c + v, u] : [u, c + v];
+    const box = (u1, u2, v1, v2) => {
+      const [xa, za] = at(u1, v1), [xb, zb] = at(u2, v2);
+      bt.box(mat, Math.min(xa, xb), y1, Math.min(za, zb), Math.max(xa, xb), y2, Math.max(za, zb));
+    };
+    if (mid && b > a) {
+      if (!band) box(a, b, -r, r);
+      else for (const sd of [-1, 1]) {
+        let u = a;
+        for (const [g1, g2] of (sd === side ? gaps : []).slice().sort((p, q) => p[0] - q[0])) { if (g1 > u) box(u, Math.min(g1, b), sd * r, sd * (r + 0.06)); u = Math.max(u, g2); }
+        if (b > u) box(u, b, sd * r, sd * (r + 0.06));
+      }
+    }
+    for (const [u, dir] of [[a, -1], [b, 1]]) {
+      const rr = band ? r + 0.03 : r, start = axis === 'z' ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
+      const g = new THREE.CylinderGeometry(rr, rr, h, 16, 1, band, start, Math.PI);
+      const [x, z] = at(u, 0); g.translate(x, ym, z); bt.put(mat, g);
+    }
+  }
+  // the same stadium for the body: the straight part, and each round end as five slices inside it
+  function habSolid(axis, c, a, b, r, y1, y2, {mid = true} = {}) {
+    const push = (u1, u2, v1, v2) => solids.push(axis === 'z' ? {x1: c + v1, x2: c + v2, y1, y2, z1: u1, z2: u2} : {x1: u1, x2: u2, y1, y2, z1: c + v1, z2: c + v2});
+    if (mid && b > a) push(a, b, -r, r);
+    for (let i = 0; i < 5; i++) {
+      const w = r * Math.sqrt(1 - ((i + 0.5) / 5) ** 2), d1 = r * i / 5, d2 = r * (i + 1) / 5;
+      push(b + d1, b + d2, -w, w); push(a - d2, a - d1, -w, w);
+    }
+  }
+  // a glasshouse on a roof: a half-round vault of glass along `axis`, beds of green inside
+  function glasshouse(bt, axis, c, a, b, r, y) {
+    const g = new THREE.CylinderGeometry(r, r, b - a, 14, 1, false, Math.PI / 2, Math.PI);
+    if (axis === 'z') { g.rotateX(Math.PI / 2); g.translate(c, y, (a + b) / 2); } else { g.rotateZ(Math.PI / 2); g.translate((a + b) / 2, y, c); }
+    bt.put(OUT.hothouse, g);
+    for (let u = a + 0.9; u < b - 0.9; u += 1.5) for (const v of [-r * 0.45, r * 0.45]) {
+      const [x, z] = axis === 'z' ? [c + v, u] : [u, c + v];
+      bt.box(OUT.leaf, x - 0.45, y, z - 0.5, x + 0.45, y + 0.6 + 0.3 * rnd(), z + 0.5);
+    }
+  }
+  const HAB = batch();
+  function home(k, b, n, face, tint) {
+    const cx = (b.x1 + b.x2) / 2, a = b.z1 + R, e = b.z2 - R, sx = face === 'e' ? 1 : -1, x = cx + sx * (R + 0.08);
+    const yT = PLINTH + 3 * STOREY, yR = b.h - 0.25;    // the terrace, and the roof of the fourth storey
+    const m = Math.max(1, Math.round((b.z2 - b.z1) / ENTRY)), doors = Array.from({length: m}, (_, i) => a + (e - a) * (i + 0.5) / m);
+    const atDoors = {side: sx, gaps: doors.map(d => [d - 1.9, d + 1.9])};
+    habSolid('z', cx, a, e, R, 0, b.h);
+    hab(HAB, OUT.home, 'z', cx, a, e, R, 0, yT);                                            // three storeys
+    hab(HAB, OUT.wallDark, 'z', cx, a, e, R + 0.08, 0, PLINTH, {band: true, ...atDoors});   // the plinth
+    hab(HAB, tint, 'z', cx, a, e, R + 0.12, yT, yT + 0.4);                                  // the terrace, its edge in the block's colour
+    hab(HAB, NIGHT.cool, 'z', cx, a, e, R + 0.12, yT - 0.12, yT - 0.04, {band: true});      // a lit line under it
+    hab(HAB, OUT.rail, 'z', cx, a, e, R - 0.08, yT + 0.4, yT + 1.4, {band: true});          // the glass rail
+    hab(HAB, OUT.home, 'z', cx, a, e, R - INSET, yT + 0.4, yR);                             // the fourth storey, set back
+    hab(HAB, OUT.wallDark, 'z', cx, a, e, R - INSET + 0.15, yR, b.h);                       // its roof
+    // a ribbon of glass a storey, lit in places by night (none where the porches are)
+    for (let st = 0; st < 4; st++) {
+      const top = st === 3, rr = top ? R - INSET : R, y = top ? yT + 0.8 : PLINTH + 0.55 + st * STOREY, hh = top ? 2.1 : 1.9;
+      hab(HAB, OUT.pane, 'z', cx, a, e, rr, y, y + hh, {band: true, ...(st === 0 ? atDoors : {})});
+      for (const sd of [-1, 1]) for (let u = a + 0.6; u + 3 <= e - 0.4; u += 3.6) {
+        if (st === 0 && sd === sx && doors.some(d => Math.abs(u + 1.5 - d) < 3.5)) continue;
+        if (rnd() > 0.42) continue;
+        const xa = cx + sd * (rr + 0.07), xb = cx + sd * (rr + 0.1);
+        windows.push([Math.min(xa, xb), y + 0.1, u, Math.max(xa, xb), y + hh - 0.1, u + 3]); wcol.push(rnd() < 0.78 ? WARM : COOL);
+      }
+    }
+    // the seams between the modules the block is put together from, on its long sides
+    const nm = Math.round((e - a) / 7);
+    for (let i = 1; i < nm; i++) for (const sd of [-1, 1]) {
+      const u = a + (e - a) * i / nm, xa = cx + sd * R, xb = cx + sd * (R + 0.14);
+      if (sd === sx && doors.some(d => Math.abs(u - d) < 2.2)) continue;
+      HAB.box(OUT.wallDark, Math.min(xa, xb), PLINTH, u - 0.1, Math.max(xa, xb), yT, u + 0.1);
+    }
+    // the roof: a glasshouse on the north half, solar panels on the south one, a mast with a beacon over the south end
+    const gl = (e - a) * 0.45;
+    glasshouse(HAB, 'z', cx, a + 0.5, a + 0.5 + gl, 2.6, b.h);
+    for (let z = a + 1.5 + gl; z + 1.8 < e + 1; z += 2.3) for (const dx of [-2.6, -0.85, 0.85, 2.6]) solar.push([cx + dx - 0.75, b.h + 0.5, z, cx + dx + 0.75, b.h + 0.58, z + 1.8]);
+    deco(cx - 0.08, b.h, e + 2.4 - 0.08, cx + 0.08, b.h + 7, e + 2.4 + 0.08, OUT.steel);
+    deco(cx - 0.22, b.h + 7, e + 2.4 - 0.22, cx + 0.22, b.h + 7.4, e + 2.4 + 0.22, NIGHT.red);
+    // the porches: glass at the sides, open toward the avenue, a roof with an edge of the block's colour and a lit line
     for (const zc of doors) {
+      const x0 = cx + sx * R, x1 = x0 + sx * 2.4, xa = Math.min(x0, x1), xb = Math.max(x0, x1), xf = Math.min(x1, x1 + sx * 0.1), xg = Math.max(x1, x1 + sx * 0.1);
       ways.push({x1: Math.min(x, sx * -18), x2: Math.max(x, sx * -18), z1: zc - 2.6, z2: zc + 2.6});
-      deco(x - 0.1, 0, zc - 0.8, x + 0.1, 2.3, zc + 0.8, OUT.wallDark);                                  // the door
-      deco(Math.min(x, x + sx * 1.6), 2.6, zc - 1.4, Math.max(x, x + sx * 1.6), 2.8, zc + 1.4, OUT.steel); // the canopy over it
-      deco(Math.min(x, x + sx * 1.2), 2.45, zc - 0.3, Math.max(x, x + sx * 1.2), 2.6, zc + 0.3, NIGHT.lamp);
+      HAB.box(OUT.home, xa, 2.9, zc - 1.7, xb, 3.15, zc + 1.7);
+      HAB.box(tint, xf, 2.9, zc - 1.7, xg, 3.15, zc + 1.7);
+      HAB.box(NIGHT.cool, xf, 2.84, zc - 1.7, xg, 2.9, zc + 1.7);
+      HAB.box(NIGHT.lamp, Math.min(x0, x0 + sx * 1.6), 2.84, zc - 0.5, Math.max(x0, x0 + sx * 1.6), 2.9, zc + 0.5);
+      for (const sd of [-1, 1]) { HAB.box(OUT.rail, xa, 0, zc + sd * 1.6 - 0.03, xb, 2.9, zc + sd * 1.6 + 0.03); wall(xa, 0, zc + sd * 1.6 - 0.05, xb, 2.9, zc + sd * 1.6 + 0.05); }
+      deco(x - 0.1, 0, zc - 0.8, x + 0.1, 2.3, zc + 0.8, OUT.wallDark);                    // the door
     }
     const zm = doors[(m - 1) >> 1];
     sign(`ЖИЛОЙ БЛОК ${n}`, 6, 0.9, x + sx * 0.02, 4.1, zm, face, INK.dim);
-    houseFace(b, face, doors); houseFace(b, face === 'e' ? 'w' : 'e'); houseFace(b, 'n'); houseFace(b, 's');
     DOOR[k] = {x: x + sx * 1.2, z: zm};
   }
-  home('homeW1', B.homeW1, 1, 'e'); home('homeW2', B.homeW2, 2, 'e'); home('homeE', B.homeE, 3, 'w');
-  many(panes, OUT.pane);
+  home('homeW1', B.homeW1, 1, 'e', OUT.accent); home('homeW2', B.homeW2, 2, 'e', OUT.teal); home('homeE', B.homeE, 3, 'w', OUT.amber);
+  HAB.flush([OUT.home]);
+  many(solar, OUT.solar);
 
   // ---------- the town hall: a tower, the mayor's office on top, a glass lift on the avenue side ----------
   const HT = B.hall.h, OFF = {x: -40, y: HT, z: 104, top: HT + 6};
@@ -336,13 +445,14 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   {
     const h = B.hall;
     ob(h.x1, 0, h.z1, h.x2, HT - 0.02, h.z2, OUT.tower);
-    litFace({...h, h: HT - 4}, 'n', 8); litFace({...h, h: HT - 4}, 's', 8); litFace({...h, h: HT - 4}, 'w', 8);
-    litFace({x1: h.x1, x2: h.x2, z1: h.z1, z2: L.z1 - 1, h: HT - 4}, 'e', 14); litFace({x1: h.x1, x2: h.x2, z1: L.z2 + 1, z2: h.z2, h: HT - 4}, 'e', 14);
+    for (const [x, z] of [[h.x1, h.z1], [h.x1, h.z2], [h.x2, h.z1], [h.x2, h.z2]]) deco(x - 0.6, 0, z - 0.6, x + 0.6, HT - 0.02, z + 0.6, OUT.wallDark);   // the fins at the corners (17.12.2026)
+    for (const f of ['n', 's', 'w']) litFace({...h, h: HT - 4}, f, 8, 3.6, null, 2.9);   // glass from floor line to floor line
+    litFace({x1: h.x1, x2: h.x2, z1: h.z1, z2: L.z1 - 1, h: HT - 4}, 'e', 14, 3.6, null, 2.9); litFace({x1: h.x1, x2: h.x2, z1: L.z2 + 1, z2: h.z2, h: HT - 4}, 'e', 14, 3.6, null, 2.9);
     sign('МЭРИЯ', 12, 2.6, h.x2 + 0.08, 9, 94, 'e');
     // the office: a floor, glass on four sides, a roof, a crown with a beacon
     deco(h.x1, HT - 0.02, h.z1, h.x2, HT + 0.004, h.z2, IN.office);
     floors.push({x1: h.x1, x2: h.x2, z1: h.z1, z2: h.z2, h: () => HT});
-    deco(h.x1 - 0.6, OFF.top, h.z1 - 0.6, h.x2 + 0.6, OFF.top + 1, h.z2 + 0.6, OUT.wallDark);
+    deco(h.x1 - 0.6, OFF.top, h.z1 - 0.6, h.x2 + 0.6, OFF.top + 1, h.z2 + 0.6, OUT.accent);
     deco(h.x1 + 6, OFF.top + 1, h.z1 + 6, h.x2 - 6, OFF.top + 20, h.z2 - 6, OUT.tower);
     deco(OFF.x - 0.5, OFF.top + 20, OFF.z - 0.5, OFF.x + 0.5, OFF.top + 50, OFF.z + 0.5, OUT.steel);
     deco(OFF.x - 1, OFF.top + 50, OFF.z - 1, OFF.x + 1, OFF.top + 52, OFF.z + 1, NIGHT.red);
@@ -655,6 +765,7 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     for (const m of [...Object.values(OUT), line]) m.color.copy(m.userData.base).multiply(now.light).multiplyScalar(f);
     pools.material.color.setScalar(0.5 * smooth(night * 1.6));
     for (const m of Object.values(NIGHT)) m.color.copy(m.userData.base).multiplyScalar(0.035 + 0.965 * smooth(night * 1.6));
+    for (const m of litBands) m.visible = smooth(night * 1.6) > 0.15;
     // the skylines: every tower goes from its lit tone into the haze of the hour with its distance from the eyes
     litC.copy(nightCity).lerp(dayCity, now.day).lerp(sunCol, 0.25 * (1 - Math.abs(now.day - 0.45) / 0.55) * up);
     for (const {sk, x, z, flip} of skylines) { const k = flip ? -1 : 1; sk.tint(litC, now.hor, smooth(night * 1.5), k * (camera.position.x - x), k * (camera.position.z - z)); }   // flip: a frame turned half a circle
@@ -786,7 +897,8 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
 
   // the sun in the frame of the eyes, set as the frame is drawn (the sky is drawn first)
   sky.onBeforeRender = (r, s, cam) => { sunU.uSunDir.value.copy(now.sun).transformDirection(cam.matrixWorldInverse); };
-  many(windows, NIGHT.win, wcol);
+  litBands.push(many(windows, NIGHT.win, wcol));
+  many(ribbons, OUT.pane);
   placeLift();
   setDay(6);
   return {
@@ -794,6 +906,6 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.pile],
     dock: dockState, sky: now, skylines, stats: () => ({tiers: skylines[0].sk.tiers.length, windows: windows.length}),
     // the builders of this file, for the files that build on in the same world
-    kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, holed, wallRun, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth},
+    kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, holed, wallRun, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth, batch, hab, habSolid, glasshouse, litBands},
   };
 }
