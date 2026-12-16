@@ -179,7 +179,9 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   onSlip(work);
   let seenBuilt = W.built, seenTaken = W.taken;
   const readyHulls = [];   // in the order they were finished
-  const idleHull = () => hulls.find(h => h.state === 'idle');
+  // (four hulls are enough for the model: two on the pad, one in work, one more lifting off; should a count ever jump past
+  // that, the one already in the sky is taken again rather than the scene stopping)
+  const idleHull = () => hulls.find(h => h.state === 'idle') || hulls.find(h => h.state === 'lift') || readyHulls.shift() || hulls.find(h => h !== work);
   // the tow: out through the gate to the line of the place, then along it, turning the nose to the east
   function towAt(h, k) {
     // (the tug hooks on while the gate rolls up: the hull does not move for the first `GATE_H`)
