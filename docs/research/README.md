@@ -30,7 +30,7 @@ by deep web research with sources, never from memory (Alex, 2026-12-12).
 6. **«What we take» is a proposal** until Alex's word or an ADR; then the
    link goes both ways (the ADR names the review, the review names the ADR).
 7. **One domain per review,** plus at most two «also» domains and tags from
-   the list in the Claude page. No subfolders by domain: the table «By
+   the closed list in [Tags](#tags) below. No subfolders by domain: the table «By
    domain» below groups them. A domain past 10 reviews gets an overview
    review; the list of domains is reviewed after every 10 new reviews.
 8. **Language:** this index and a summary in English with the Russian name in
@@ -39,6 +39,29 @@ by deep web research with sources, never from memory (Alex, 2026-12-12).
 
 The standard with its reasons: the Claude page «Cascade: стандарт библиотеки
 практик», https://claude.ai/artifact/LzsnSFnx2CYqMdbWv6MYQe.
+
+## Tags
+
+Only from this list; a new tag is proposed in a report and Alex decides. A tag
+names the topic, not the thread or study a review came from.
+
+| Tag | What it covers |
+| --- | --- |
+| body-and-hands (тело-и-руки) | First-person actions by hand and with tools; BODY rules (the player is always in the character's body) |
+| world-and-travel (мир-и-перемещение) | Scale, roads, lifts, flight without loading screens; WORLD rules |
+| cargo-and-logistics (груз-и-логистика) | Carrying, lifting, loading, warehouses, delivery |
+| repair-and-modules (ремонт-и-модули) | Opening up, swapping parts, workshop, machines, how things are built inside |
+| ships (корабли) | The ship as a machine and a home: layout, boarding, landing, upkeep |
+| stations-and-cities (станции-и-города) | Hangars, stations, districts, life around the player |
+| economy (экономика) | Simulated economy, prices, blueprints, trade |
+| law-and-politics (закон-и-политика) | Patrols, detectors, smuggling, power, levels of government |
+| combat (бой) | Weapons, damage, enemies, hybrids |
+| interface-and-help (интерфейс-и-справка) | In-world interface, visor, hints, teaching |
+| feel (ощущение) | Touch, sound, light, material, feedback |
+| visual-style (визуальный-стиль) | Image, silhouettes, palette, artist references |
+| vision-and-scale (видение-и-масштаб) | Project ambition, genre, risks of scale |
+| tech (техника) | Code architecture, engine, performance |
+| process-and-agents (процесс-и-агенты) | How we work: documents, ADRs, handing work to agents |
 
 ## Index
 
