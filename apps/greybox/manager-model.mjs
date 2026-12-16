@@ -75,7 +75,7 @@ export function createShop(seed = 7) {
   let nextId = 1;
   const person = (name, o) => ({id: nextId++, name, shift: 'A', state: 'staff', skill: 1, potential: 1, known: true, isNew: false,
     fatigue: 0, mood: 0.12, blockH: 0, workedH: 0, acc: 0, bench: -1, duty: false, off: false, planShift: null, planOff: false,
-    arrivesAt: 0, kit: false, healAt: 0, byHand: false, pieces: 0, earned: 0, ...o});
+    arrivesAt: 0, kit: false, healAt: 0, byHand: false, pieces: 0, earned: 0, rest: 1, ...o});
   const s = {
     t: 6, fund: 9000, seed,
     pace: LEVERS.pace.start, over: LEVERS.over.start, order: LEVERS.order.start, overMax: LEVERS.over.max,
@@ -337,7 +337,7 @@ export function createShop(seed = 7) {
         }
       } else {
         p.blockH = 0;
-        p.fatigue = Math.max(0, p.fatigue - dt * 0.018);
+        p.fatigue = Math.max(0, p.fatigue - dt * 0.018 * p.rest);   // off shift: lying down at home (`rest`, 1..3) rests faster
         p.mood = Math.max(0, p.mood - dt * 0.002 * s.restK);   // off shift: the market of the settlement helps it down
       }
     }
@@ -430,6 +430,14 @@ export function createShop(seed = 7) {
     integrate(0);
     return p;
   }
+  // how well a person rests off shift: the share of the usual fall of fatigue (1 is the usual; a bed at home gives more).
+  // Set by the scene that puts the body in a bed; the world keeps the number (the scene never writes it by hand).
+  function rest(id, k) {
+    const p = s.people.find(q => q.id === id);
+    if (!p) return false;
+    p.rest = Math.max(1, Math.min(3, Number.isFinite(k) ? k : 1));
+    return true;
+  }
   // a kit from the store into the player's hands; a module from the player's hands into the count
   function takeKit(id) {
     const p = s.people.find(q => q.id === id);
@@ -482,7 +490,7 @@ export function createShop(seed = 7) {
     s,
     advance(dh) { if (dh > 0) stepTo(s.t + dh); },
     decide, plan, hire, withdrawGoal, setGoal, setRegime, toOffice, toFloor,
-    setPace, setOver, setOrder, requestGoal, join, takeKit, handMade, watch, sendHome,
+    setPace, setOver, setOrder, requestGoal, join, takeKit, handMade, watch, sendHome, rest,
     windows: () => windowsOf(s.over),
     regimeName: () => regimeName(s.over),
     openCards: () => s.cards.filter(c => c.state === 'open'),
