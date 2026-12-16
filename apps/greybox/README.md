@@ -169,6 +169,23 @@ map, a speck in the telescope, numbers and a log. Three views: the strategic
 map, a camera on a boom of your own ship, a telescope on the target. Time can
 be sped up to ×500, never through a volley in flight.
 
+After the first playtest (Миша, 2026-12-16):
+
+- The telescope zooms from two degrees of sky down to the enemy hull: the
+  wheel, two fingers, or + and − held; «цель» fits the hull in the frame.
+- Time in a fight: without leave the clock is held to ×20 near the enemy and
+  ×1 while shots fly. A fight is long, so the console offers a special
+  permission for this fight: up to ×100, a burn up to ×20, and a volley at
+  us drops the clock to ×5 instead of ×1. The permission lapses when the
+  ships part.
+- Thrust you can see: the hull turns toward the burn at about 40°/s with
+  thrusters puffing, the plume breathes, exhaust leaves the nozzle, the
+  engine lights the hull and rumbles; on the map an arrow shows each
+  ship's burn and the orbit line redraws ten times a second while burning.
+- A phone: the thrust is a pad of buttons to hold, the map and the
+  telescope zoom with two fingers, and the console moves under the view
+  in portrait (to the side in landscape) with the controls first.
+
 Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
 example `python -m http.server -d apps/greybox/dist 8012`) and open
 `http://localhost:8012/combat-orbital.html`. The keys are on the start card.
