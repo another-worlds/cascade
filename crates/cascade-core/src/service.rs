@@ -493,7 +493,17 @@ pub struct Part {
     pub charge_mv: i64,
     /// Passed the bench test since its last change (modules only).
     pub certified: bool,
-    /// How worn a module is, per cent: its health is what is left (ADR 0044).
+    /// What has happened to the part: its wear is the sum of these, and nothing else (vision 10.2, ADR 0049).
+    pub history: Vec<WearEvent>,
+}
+
+/// An event in a part's history that wore it: an overheat, a hit, a hard landing (vision, decision 10.2).
+/// Parts do not age with time; a new standard part has none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct WearEvent {
+    /// What happened, where and when, as the inspection reads it.
+    pub what: String,
+    /// The wear it left, per cent.
     pub wear_pct: u8,
 }
 
@@ -695,8 +705,15 @@ impl Hall {
         // the spare is not lying ready: it is ordered and comes up the freight lift; a used one, sound
         // but worn, lies on the shelf of big scrap (the review of the «Стриж» loop)
         hall.module("Силовой модуль СМ-4 №31", Place::Supplier);
+        // its wear is its history: three events, 62 % in all, health 38
         let m8 = hall.module("Силовой модуль СМ-4 №8, б/у", Place::Scrap);
-        hall.parts[m8 as usize].wear_pct = 62;
+        for (what, pct) in [
+            ("перегрев шины, рейс 2290", 22),
+            ("жёсткая посадка, Кольцо-9", 25),
+            ("осколок в корпус, рейс 3104", 15),
+        ] {
+            hall.record(m8, what, pct);
+        }
         hall.add(PowerStage, "Силовой ключ, запасной", Place::Shelf);
         hall.say("Наряд: «Стриж» не готов — нет выхода силового модуля.");
         hall
@@ -719,7 +736,7 @@ impl Hall {
             measured: false,
             charge_mv: 0,
             certified: false,
-            wear_pct: 0,
+            history: vec![],
         });
         id
     }
@@ -1640,9 +1657,24 @@ impl Hall {
             PowerModule => {
                 let bad = self.module_problems(id);
                 if bad.is_empty() {
+                    // the inspection reads the history: what wore it, and by how much
+                    let history = if p.history.is_empty() {
+                        "износа нет".to_string()
+                    } else {
+                        format!(
+                            "износ {} %: {}",
+                            self.wear(id),
+                            p.history
+                                .iter()
+                                .map(|e| format!("{} −{} %", e.what, e.wear_pct))
+                                .collect::<Vec<_>>()
+                                .join("; ")
+                        )
+                    };
                     format!(
-                        "Тестер, {}: выход 100 %, конденсаторы {} В.",
+                        "Тестер, {}: выход {} %, конденсаторы {} В; {history}.",
                         p.name,
+                        self.health(id),
                         p.charge_mv / 1000
                     )
                 } else if self.deep_damage(id) {
@@ -1698,7 +1730,25 @@ impl Hall {
         if self.parts[m as usize].kind != PowerModule || !self.module_problems(m).is_empty() {
             return 0;
         }
-        100 - self.parts[m as usize].wear_pct.min(100)
+        100 - self.wear(m)
+    }
+
+    /// A part's wear, per cent: the sum of the events in its history, at most 100.
+    pub fn wear(&self, id: PartId) -> u8 {
+        let sum: u32 = self.parts[id as usize]
+            .history
+            .iter()
+            .map(|e| u32::from(e.wear_pct))
+            .sum();
+        sum.min(100) as u8
+    }
+
+    /// Write an event into a part's history: the only way a part wears (vision 10.2).
+    pub fn record(&mut self, id: PartId, what: &str, wear_pct: u8) {
+        self.parts[id as usize].history.push(WearEvent {
+            what: what.into(),
+            wear_pct,
+        });
     }
 
     /// The five lines of the preflight check (the tactile slice): the module in its bed, the hatch
@@ -2364,6 +2414,29 @@ mod tests {
         // done: he may not act any more (a refusal moves only the clock)
         let err = b.try_do(HATCH, Act::Fix { on: false }).unwrap_err();
         assert!(err.contains("не вызывали"), "{err}");
+    }
+
+    /// Wear is the sum of events in a module's history, never time (vision 10.2, ADR 0049).
+    #[test]
+    fn wear_is_the_sum_of_events_in_the_history() {
+        let mut h = Hall::new();
+        let (_, m31) = module_ids(&h);
+        let m8 = h.parts.iter().find(|p| p.name.contains("№8")).unwrap().id;
+        assert_eq!((h.wear(m31), h.health(m31)), (0, 100), "a new module");
+        assert_eq!(
+            h.parts[m8 as usize].history.len(),
+            3,
+            "the used one has a history"
+        );
+        assert_eq!((h.wear(m8), h.health(m8)), (62, 38));
+        // a day, a year: time alone wears nothing
+        h.advance(400_000_000);
+        assert_eq!((h.wear(m31), h.wear(m8)), (0, 62));
+        // an event does
+        h.record(m31, "жёсткая посадка, ST-400", 10);
+        assert_eq!((h.wear(m31), h.health(m31)), (10, 90));
+        h.record(m31, "попадание", 200);
+        assert_eq!((h.wear(m31), h.health(m31)), (100, 0), "wear stops at 100");
     }
 
     /// No work in the bay: the check is one line, ready or not (ADR 0044).

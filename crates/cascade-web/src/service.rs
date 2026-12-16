@@ -76,7 +76,7 @@ pub(crate) fn view_of(h: &Hall) -> JsResult<String> {
                     "mass_g": h.mass_g(p.id), "free": h.free(p.id),
                     "damaged": p.measured && p.damaged, "measured": p.measured,
                     "charge_mv": p.charge_mv, "certified": p.certified,
-                    "health": h.health(p.id),
+                    "health": h.health(p.id), "wear": h.wear(p.id), "history": p.history,
                 })
             })
             .collect();
