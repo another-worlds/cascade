@@ -20,13 +20,45 @@ body{margin:0;background:#05070b;color:var(--ink);font:15px/1.45 system-ui,"Sego
 .start kbd{font:600 12px ui-monospace,Consolas,monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 5px;white-space:nowrap}
 .start button{font:600 17px system-ui,sans-serif;color:#1C2733;background:var(--signal);border:0;border-radius:8px;padding:12px 22px;min-height:46px;cursor:pointer}
 .start .err{color:#F2A0A0}
+/* the phone: two sticks and two buttons; the switches stay in the cockpit, pressed by a finger on the panel */
+#touch{position:fixed;inset:0;z-index:3;pointer-events:none}
+#touch .stick{position:absolute;bottom:max(16px,env(safe-area-inset-bottom,0px));width:148px;height:148px;border-radius:50%;border:2px solid rgba(127,233,216,.35);background:rgba(8,18,26,.22);pointer-events:auto;touch-action:none}
+#stickL{left:max(16px,env(safe-area-inset-left,0px))}
+#stickR{right:max(16px,env(safe-area-inset-right,0px))}
+#touch .knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:rgba(127,233,216,.3);border:2px solid rgba(127,233,216,.75)}
+#touch .lbl{position:absolute;left:-20px;right:-20px;top:-20px;text-align:center;font:600 11px ui-monospace,Consolas,monospace;color:rgba(127,233,216,.85);letter-spacing:.06em}
+#touch .btn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:grid;place-items:center;font:700 12px ui-monospace,Consolas,monospace;color:#fff;user-select:none;-webkit-user-select:none;letter-spacing:.04em}
+#touch .btn.on{filter:brightness(1.8)}
+#fire{left:calc(max(16px,env(safe-area-inset-left,0px)) + 164px);bottom:max(22px,env(safe-area-inset-bottom,0px));width:86px;height:86px;background:rgba(255,90,60,.3);border:2px solid rgba(255,130,100,.85)}
+#boost{left:calc(max(16px,env(safe-area-inset-left,0px)) + 4px);bottom:calc(max(16px,env(safe-area-inset-bottom,0px)) + 178px);width:62px;height:62px;background:rgba(255,180,94,.22);border:2px solid rgba(255,180,94,.8);font-size:10px}
+#pause{left:max(12px,env(safe-area-inset-left,0px));top:max(12px,env(safe-area-inset-top,0px));width:44px;height:44px;border-radius:10px;background:rgba(8,18,26,.5);border:1px solid rgba(127,233,216,.45)}
+#rotate{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(8,11,17,.94);padding:24px;text-align:center;color:var(--muted)}
+#rotate b{display:block;color:var(--ink);font-size:20px;margin-bottom:8px}
+#rotate button{margin-top:16px;font:600 15px system-ui,sans-serif;color:var(--ink);background:#2A3A4A;border:1px solid var(--line);border-radius:8px;padding:10px 18px}
+.start ul{margin:0 0 16px;padding-left:20px;color:var(--muted);font-size:15px}
+@media (max-width:560px){#fire{left:50%;margin-left:-43px;bottom:calc(max(16px,env(safe-area-inset-bottom,0px)) + 168px)}}
+@media (max-height:500px){.start>div{padding:16px 20px}.start h1{font-size:24px}.start p{font-size:14px}}
 </style>
 
 <canvas id="view"></canvas>
+<div id="touch" hidden>
+<div class="stick" id="stickL"><div class="lbl">ТЯГА · КРЕН</div><div class="knob"></div></div>
+<div class="stick" id="stickR"><div class="lbl">НОС КОРАБЛЯ</div><div class="knob"></div></div>
+<div class="btn" id="fire">ОГОНЬ</div>
+<div class="btn" id="boost">ФОРСАЖ</div>
+<div class="btn" id="pause">II</div>
+</div>
+<div id="rotate" hidden><div><b>Поверните телефон</b>Кабина рассчитана на горизонтальный экран.<br><button id="rotateGo">Играть вертикально</button></div></div>
 <div class="start" id="start"><div>
 <h1 id="title">Бой, срез А: кабина</h1>
 <p id="lead">Вы пилот лёгкого корабля. У обломков станции кружат четыре дрона. Всё, что вы знаете о бое, вы видите глазами: через остекление, на визоре шлема и на приборах перед собой. Оружие стоит на предохранителе: его снимают рукой, тумблером на панели.</p>
-<table>
+<ul id="touchHelp" hidden>
+<li>Левый джойстик: вверх и вниз прибавляет и убавляет тягу, вбок даёт крен. Правый джойстик ведёт нос корабля.</li>
+<li>Кнопка ОГОНЬ рядом с левым джойстиком, ФОРСАЖ над ним.</li>
+<li>Предохранитель, энергия и выбор цели не на экране, а на панели кабины: нажмите пальцем прямо на тумблер. Красный снимает оружие с предохранителя.</li>
+<li>II в углу ставит бой на паузу.</li>
+</ul>
+<table id="keyHelp">
 <tr><td><kbd>мышь</kbd></td><td>нос корабля</td><td><kbd>Q</kbd> <kbd>E</kbd></td><td>крен</td></tr>
 <tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>тяга больше, меньше; <kbd>X</kbd> ноль</td><td><kbd>A</kbd> <kbd>D</kbd> <kbd>Пробел</kbd> <kbd>C</kbd></td><td>смещение вбок, вверх, вниз</td></tr>
 <tr><td><kbd>Shift</kbd></td><td>форсаж</td><td><kbd>левая кнопка</kbd></td><td>огонь</td></tr>
@@ -56,8 +88,12 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const canvas = $('view');
+// A phone or a tablet: sticks on the screen, a finger on the switches of the panel.
+// `?touch` in the address turns it on for a check on a computer.
+let TOUCH = /[?&]touch\b/.test(location.search) || matchMedia('(pointer: coarse)').matches;
+let LOOK0 = 0, TS = 1, VS = 1;   // the head tipped down a little, text and visor size on a small screen
 const renderer = new THREE.WebGLRenderer({canvas, antialias: true, logarithmicDepthBuffer: true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TOUCH ? 1.25 : 1.5));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(78, 16 / 9, 0.05, 400000);
 
@@ -239,7 +275,10 @@ const buttons = ['arm', 'w', 's', 'e', 'tgt'].map((id, i) => {
   panelMesh.add(m);
   m.position.set(-0.3125 + i * 0.156, -0.025, 0.015);
   m.rotation.x = Math.PI / 2;
-  return {id, m, mat, down: 0};
+  // a larger, unseen pad around each switch, for a fingertip
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.17), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false}));
+  pad.userData.id = id; m.add(pad);
+  return {id, m, mat, down: 0, pad};
 });
 const BUTTON_NAME = {arm: 'предохранитель оружия', w: 'энергию на оружие', s: 'энергию на щит', e: 'энергию на двигатели', tgt: 'следующую цель'};
 
@@ -339,7 +378,7 @@ function reset() {
     const p = WRECK.clone().add(V(Math.cos(a) * 700, rnd(-120, 120), Math.sin(a) * 700));
     drones.push({g: makeDrone(), p, v: V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(120), hp: 6, state: 'patrol', timer: rnd(2, 5), cd: 0, away: V(), name: 'ДРОН-' + (i + 1), jit: V()});
   }
-  say('ОРУЖИЕ НА ПРЕДОХРАНИТЕЛЕ: ДЕРЖИТЕ F, ВЗГЛЯД НА ТУМБЛЕР, ЩЕЛЧОК', 9);
+  say(TOUCH ? 'ОРУЖИЕ НА ПРЕДОХРАНИТЕЛЕ: НАЖМИТЕ КРАСНЫЙ ТУМБЛЕР НА ПАНЕЛИ' : 'ОРУЖИЕ НА ПРЕДОХРАНИТЕЛЕ: ДЕРЖИТЕ F, ВЗГЛЯД НА ТУМБЛЕР, ЩЕЛЧОК', 9);
 }
 function say(text, life = 3) { S.msgs.push({text, life}); if (S.msgs.length > 3) S.msgs.shift(); }
 
@@ -412,7 +451,8 @@ function step(dt, inp) {
     S.look.yaw *= Math.exp(-dt * 9); S.look.pitch *= Math.exp(-dt * 9);
   }
   const maxRate = 1.5;
-  const wantYaw = clamp(S.debt.yaw * 7, -maxRate, maxRate), wantPitch = clamp(S.debt.pitch * 7, -maxRate, maxRate);
+  let wantYaw = clamp(S.debt.yaw * 7, -maxRate, maxRate), wantPitch = clamp(S.debt.pitch * 7, -maxRate, maxRate);
+  if (inp.stick) { wantYaw = -inp.stick.x * maxRate; wantPitch = -inp.stick.y * maxRate; S.debt.yaw = S.debt.pitch = 0; }
   const k = 1 - Math.exp(-dt * 10);
   S.rate.y += (wantYaw - S.rate.y) * k;
   S.rate.x += (wantPitch - S.rate.x) * k;
@@ -467,7 +507,7 @@ function step(dt, inp) {
       // a little help from the gun mounts: near the lead mark they finish the aim
       const d = drones[S.target], lp = d && leadPoint(d, V());
       let dir = fwd2.clone().multiplyScalar(600).add(ship.position).sub(from).normalize();
-      if (lp) { const to = lp.sub(from).normalize(); if (to.angleTo(fwd2) < 0.05) dir = to; }
+      if (lp) { const to = lp.sub(from).normalize(); if (to.angleTo(fwd2) < (TOUCH ? 0.09 : 0.05)) dir = to; }
       S.bolts.push({p: from, v: dir.multiplyScalar(BOLT_V).add(S.vel), life: 2.2});
       muzzle[S.gun].material.opacity = 1;
       S.trauma = Math.min(1, S.trauma + 0.05);
@@ -573,16 +613,17 @@ function toVisor(worldPoint, out) {
   const d = t1.copy(worldPoint).sub(headPos).applyQuaternion(headInv);
   out.behind = d.z > -0.01;
   const z = Math.max(0.01, -d.z);
-  out.x = 512 + (d.x / z * VIS_D - visorMesh.position.x) / VIS_W * 1024;
-  out.y = 288 - (d.y / z * VIS_D - visorMesh.position.y) / VIS_H * 576;
+  out.x = 512 + (d.x / z * VIS_D - visorMesh.position.x) / (VIS_W * VS) * 1024;
+  out.y = 288 - (d.y / z * VIS_D - visorMesh.position.y) / (VIS_H * VS) * 576;
   out.on = !out.behind && out.x > 20 && out.x < 1004 && out.y > 20 && out.y < 556;
   return out;
 }
 const vp = {}, vq = {};
+const MONO = px => `600 ${Math.round(px * TS)}px ui-monospace,Consolas,monospace`;
 function drawVisor(free) {
   const g = visor.g;
   g.clearRect(0, 0, 1024, 576);
-  g.lineWidth = 2; g.font = '600 17px ui-monospace,Consolas,monospace'; g.textAlign = 'center';
+  g.lineWidth = 2; g.font = MONO(17); g.textAlign = 'center';
   // the edge of the glass
   g.strokeStyle = 'rgba(127,233,216,.22)';
   g.beginPath(); g.roundRect(6, 6, 1012, 564, 60); g.stroke();
@@ -627,10 +668,10 @@ function drawVisor(free) {
   });
   // the numbers of the body and the ship, low on the glass
   g.lineWidth = 2; g.textAlign = 'left'; g.fillStyle = g.strokeStyle = TEAL;
-  g.font = '600 30px ui-monospace,Consolas,monospace';
+  g.font = MONO(30);
   g.fillText(String(Math.round(S.vel.length())).padStart(3, ' '), 92, 400);
-  g.font = '600 15px ui-monospace,Consolas,monospace';
-  g.fillText('м/с', 152, 400); g.fillText('ТЯГА', 92, 424);
+  g.font = MONO(15);
+  g.fillText('м/с', 92 + 62 * TS, 400); g.fillText('ТЯГА', 92, 424);
   g.strokeRect(62, 320, 14, 110); g.fillRect(64, 428 - 106 * S.throttle, 10, 106 * S.throttle);
   g.fillStyle = AMBER; g.fillRect(48, 428 - 106 * S.boost, 6, 106 * S.boost);
   g.textAlign = 'right'; g.fillStyle = TEAL;
@@ -641,15 +682,15 @@ function drawVisor(free) {
   g.fillText('НАГРЕВ', 940, 424); g.strokeRect(952, 320, 14, 110); g.fillRect(954, 428 - 106 * Math.min(1, S.heat), 10, 106 * Math.min(1, S.heat));
   g.textAlign = 'center';
   g.fillStyle = S.armed ? AMBER : 'rgba(127,233,216,.6)';
-  g.fillText(S.armed ? 'ОРУЖИЕ БОЕВОЕ' : 'ПРЕДОХРАНИТЕЛЬ', 512, 130);
-  if (S.alert && Math.floor(S.t * 4) % 2) { g.fillStyle = RED; g.fillText('ПОД ОГНЁМ', 512, 156); }
+  g.fillText(S.armed ? 'ОРУЖИЕ БОЕВОЕ' : 'ПРЕДОХРАНИТЕЛЬ', 512, 52 + 3 * 22 * TS + 6);
+  if (S.alert && Math.floor(S.t * 4) % 2) { g.fillStyle = RED; g.fillText('ПОД ОГНЁМ', 512, 52 + 4 * 22 * TS + 10); }
   S.msgs.forEach((m, i) => {
     g.fillStyle = `rgba(255,180,94,${clamp(m.life, 0, 1)})`;
-    g.font = '600 19px ui-monospace,Consolas,monospace';
-    g.fillText(m.text, 512, 60 + i * 26);
+    g.font = MONO(19);
+    g.fillText(m.text, 512, 48 + i * 22 * TS);
   });
   if (free) {
-    g.fillStyle = TEAL; g.font = '600 15px ui-monospace,Consolas,monospace';
+    g.fillStyle = TEAL; g.font = MONO(15);
     g.beginPath(); g.arc(512, 288, 3, 0, 7); g.fill();
     g.fillText(S.focus ? 'ЩЕЛЧОК: ' + BUTTON_NAME[S.focus].toUpperCase() : 'РУКА СВОБОДНА', 512, 320);
   }
@@ -753,7 +794,7 @@ function draw(free) {
   // the head: free look, a lean into the turn, the push of the seat, the shake
   const sh = S.trauma * S.trauma;
   head.rotation.order = 'YXZ';
-  head.rotation.set(S.look.pitch + S.rate.x * 0.05 + rnd(-1, 1) * sh * 0.02, S.look.yaw + S.rate.y * 0.07 + rnd(-1, 1) * sh * 0.02, -S.rate.z * 0.03 + S.rate.y * 0.025);
+  head.rotation.set(LOOK0 + S.look.pitch + S.rate.x * 0.05 + rnd(-1, 1) * sh * 0.02, S.look.yaw + S.rate.y * 0.07 + rnd(-1, 1) * sh * 0.02, -S.rate.z * 0.03 + S.rate.y * 0.025);
   head.position.copy(EYE).add(S.headOff);
   visorMesh.position.set(-S.rate.y * 0.006 + S.headOff.x * 0.15, S.rate.x * 0.006 + S.headOff.y * 0.15, -VIS_D);
   stick.rotation.set(-S.rate.x * 0.22, 0, S.rate.y * 0.22 + S.rate.z * 0.1);
@@ -799,7 +840,7 @@ function draw(free) {
   drawVisor(free);
   if (S.t - lastScreens > 0.1 || S.t < lastScreens) { lastScreens = S.t; drawScreens(); }
   if (engGain) {
-    engGain.gain.value = 0.02 + S.throttle * 0.05 + (keys.ShiftLeft ? 0.03 : 0);
+    engGain.gain.value = 0.02 + S.throttle * 0.05 + (keys.ShiftLeft || hold.boost ? 0.03 : 0);
     engOsc.frequency.value = 42 + S.vel.length() * 0.22;
   }
   renderer.render(scene, camera);
@@ -836,22 +877,93 @@ $('go').addEventListener('click', () => {
   audioStart();
   if (S.over) reset();
   $('start').hidden = true; running = true;
+  if (TOUCH) {
+    // the whole screen for the cockpit, if the browser lets us
+    const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    if (fs && fs.then) fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+    return;
+  }
   const p = canvas.requestPointerLock && canvas.requestPointerLock();
   if (p && p.catch) p.catch(() => {});
 });
+function pauseFight() {
+  if (!running || S.over) return;
+  running = false; mouse.fire = false; hold.fire = hold.boost = false;
+  $('title').textContent = 'Бой стоит'; $('go').textContent = 'Вернуться в кабину'; $('start').hidden = false;
+}
+// Two sticks that spring back to the middle; x and y from -1 to 1, a dead zone, a soft middle.
+function makeStick(el) {
+  const st = {x: 0, y: 0, id: null}, knob = el.querySelector('.knob');
+  const set = e => {
+    const r = el.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R;
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    knob.style.transform = `translate(${x * R * 0.62}px,${y * R * 0.62}px)`;
+    const soft = v => (Math.abs(v) < 0.08 ? 0 : Math.sign(v) * (Math.abs(v) - 0.08) / 0.92);
+    st.x = soft(x); st.y = soft(y);
+    st.x *= 0.45 + 0.55 * Math.abs(st.x); st.y *= 0.45 + 0.55 * Math.abs(st.y);
+  };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); st.id = e.pointerId; el.setPointerCapture(e.pointerId); set(e); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === st.id) set(e); });
+  const up = e => { if (e.pointerId !== st.id) return; st.id = null; st.x = st.y = 0; knob.style.transform = ''; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  return st;
+}
+const stickL = makeStick($('stickL')), stickR = makeStick($('stickR'));
+const hold = {fire: false, boost: false};
+for (const id of ['fire', 'boost']) {
+  const el = $(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); hold[id] = true; el.classList.add('on'); });
+  const up = () => { hold[id] = false; el.classList.remove('on'); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+$('pause').addEventListener('pointerdown', e => { e.preventDefault(); pauseFight(); });
+// A short tap on the cockpit presses the switch under the finger.
+const ray = new THREE.Raycaster(), tapAt = new THREE.Vector2();
+let tap = null;
+canvas.addEventListener('pointerdown', e => { if (TOUCH || e.pointerType === 'touch') tap = {x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId}; });
+canvas.addEventListener('pointerup', e => {
+  if (!tap || e.pointerId !== tap.id) return;
+  const ok = performance.now() - tap.t < 450 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 16;
+  tap = null;
+  if (!ok || !running || S.over) return;
+  const r = canvas.getBoundingClientRect();
+  tapAt.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(tapAt, camera);
+  const hit = ray.intersectObjects(buttons.map(b => b.pad), false)[0];
+  if (hit) press(hit.object.userData.id);
+});
+function setTouch(on) {
+  TOUCH = on;
+  LOOK0 = on ? -0.14 : 0; TS = on ? 1.6 : 1; VS = on ? 1.3 : 1;
+  visorMesh.scale.setScalar(VS);
+  $('touch').hidden = !on; $('touchHelp').hidden = !on; $('keyHelp').hidden = on;
+  checkRotate();
+}
+let rotateOk = false;
+function checkRotate() { $('rotate').hidden = !(TOUCH && !rotateOk && innerHeight > innerWidth * 1.05); }
+$('rotateGo').addEventListener('click', () => { rotateOk = true; checkRotate(); });
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !TOUCH) setTouch(true); }, true);
 function readInput() {
   const k = (a, b) => (keys[a] ? 1 : 0) - (keys[b] ? 1 : 0);
-  const inp = {dx: mouse.dx, dy: mouse.dy, roll: k('KeyQ', 'KeyE'), thr: k('KeyW', 'KeyS'), zero: !!keys.KeyX, sx: k('KeyD', 'KeyA'), sy: k('Space', 'KeyC'),
-    boost: !!keys.ShiftLeft, fire: mouse.fire, free: !!keys.KeyF};
+  const inp = {dx: mouse.dx, dy: mouse.dy, roll: k('KeyQ', 'KeyE') - stickL.x, thr: k('KeyW', 'KeyS') - stickL.y, zero: !!keys.KeyX, sx: k('KeyD', 'KeyA'), sy: k('Space', 'KeyC'),
+    boost: !!keys.ShiftLeft || hold.boost, fire: mouse.fire || hold.fire, free: !!keys.KeyF,
+    stick: stickR.id !== null ? {x: stickR.x, y: stickR.y} : null};
+  inp.roll = clamp(inp.roll, -1, 1); inp.thr = clamp(inp.thr, -1, 1);
   mouse.dx = mouse.dy = 0;
   return inp;
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / h;
+  // keep at least 75° across the view, so the dash fits on a narrow screen
+  camera.fov = Math.min(118, Math.max(78, 2 * Math.atan(Math.tan(37.5 * Math.PI / 180) / camera.aspect) * 180 / Math.PI));
+  camera.updateProjectionMatrix();
+  checkRotate();
 }
 addEventListener('resize', resize);
+setTouch(TOUCH);
 resize();
 reset();
 let last = performance.now();
@@ -871,6 +983,10 @@ window.__arcade = {
   state: () => ({t: S.t, hull: S.hull, shield: S.shield, kills: S.kills, drones: drones.length, armed: S.armed, power: S.power, over: S.over,
     speed: S.vel.length(), shots: S.shots, hits: S.hits, focus: S.focus, pos: ship.position.toArray()}),
   press,
+  // where on the screen a switch is, in CSS pixels, for a tap in a check
+  switchAt(id) { draw(false); const b = buttons.find(x => x.id === id), v = b.m.getWorldPosition(new THREE.Vector3()).project(camera), r = canvas.getBoundingClientRect();
+    return {x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height}; },
+  touch: () => TOUCH,
   look(yaw, pitch) { S.look.yaw = yaw; S.look.pitch = pitch; draw(true); return S.focus; },
   simulate(seconds, {pilot = false, fire = false} = {}) {
     for (let i = 0; i < seconds * 60 && !S.over; i++) {

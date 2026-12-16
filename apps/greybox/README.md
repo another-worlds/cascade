@@ -163,6 +163,14 @@ safety: hold F, look at the switch on the panel, click. The head leans against
 the push of the seat and shakes on a hit; the visor cracks as the hull goes.
 Four drones circle a wreck in a field of rocks.
 
+On a phone or a tablet (a coarse pointer, or `?touch` in the address) two
+sticks appear: the left one adds or takes throttle and rolls, the right one
+steers the nose. FIRE sits beside the left stick, BOOST above it, II pauses.
+The switches are not buttons on the screen: a finger presses them on the
+cockpit panel itself. The head tips down a little so the panel is in view,
+and the text on the visor grows. The page is made for a landscape screen and
+says so in portrait.
+
 Run it: `sh apps/greybox/build.sh`, then serve `apps/greybox/dist` (for
 example `python -m http.server -d apps/greybox/dist 8011`) and open
 `http://localhost:8011/combat-arcade.html`. The keys are on the start card.
