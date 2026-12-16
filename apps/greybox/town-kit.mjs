@@ -8,15 +8,20 @@ export const LAND = {
   pad: {x1: 104, x2: 150, z1: 18, z2: 48}, hall: {x1: 104, x2: 150, z1: 50, z2: 74, h: 14},
   school: {x1: 72, x2: 96, z1: 52, z2: 72, h: 9}, yard: {x1: 72, x2: 96, z1: 40, z2: 52},
   market: {x1: 156, x2: 178, z1: 58, z2: 70, h: 8}, row: {x1: 156, x2: 178, z1: 44, z2: 58},
-  bay: {x: 30, z: 23}, slots: [{x: 138, z: 26}, {x: 138, z: 41}],   // (the first place stands clear of the north road: a hull passes there)
+  bay: {x: 30, z: 23}, slots: [{x: 138, z: 27}, {x: 138, z: 41}],   // (the first place stands clear of the north road: a hull passes there)
   // inside the hall of the shuttle works: the slip (the hull stands on it nose to the north), the gate and the person door in
   // the north wall, the receiving door in the west wall, the first column of the racks of the store
   slip: {x: 127, z: 62}, gate: {x1: 119, x2: 135, h: 8}, door: {x1: 105, x2: 106.4}, recv: {z1: 58.5, z2: 61.5, h: 3.2}, store: {x: 107.1, z: 51.2},
   // the hull shop in the north-east corner: the hall, the yard of metal between it and the east fence, the rail beyond the
-  // fence (a through line, north to south; the wagons stop by the yard), the jig where a hull is welded (nose to the west,
-  // to the gate in the west wall), and the north road the transporter takes to the lane of the gate of the shuttle works
+  // fence (a through line, north to south; the wagons stop by the yard). In the hall three hulls lie side by side, nose to
+  // the west: the jig where a hull is welded by the south wall, and two places for finished hulls north of it; the
+  // northern one is on the line of the gate in the west wall, and there the transporter takes a hull up. From the gate the
+  // north road leads to the lane of the gate of the shuttle works (`hway`: a hull turns its nose from the west to the north
+  // at the corner and backs down the lane to the slip).
   hulls: {x1: 152.5, x2: 172, z1: 12.6, z2: 34, h: 11}, metal: {x1: 172, x2: 179.6, z1: 13, z2: 34}, rail: {x: 186, z1: -600, z2: 1600, stop: {z1: 14, z2: 38}},
-  jig: {x: 161.5, z: 15.9}, hgate: {z1: 12.9, z2: 18.9, h: 6}, back: {x: 35, z: 23},   // `back`: the returns of the shuttle works, by the pallet at the shop
+  jig: {x: 161.5, z: 29.2}, hready: [{x: 161.5, z: 22.8}, {x: 161.5, z: 16.4}], hgate: {z1: 12.9, z2: 19.9, h: 6}, hdoor: {x1: 153.2, x2: 154.6},
+  hway: [[161.5, 16.4], [127, 16.4], [127, 62]], hroad: {x1: 119, x2: 152.5, z1: 13, z2: 19.8},
+  back: {x: 35, z: 23},   // the returns of the shuttle works, by the pallet at the shop
 };
 // The hull of a shuttle, of boxes: x along the hull, nose at +x, `[part, box, paint]`. The hull shop makes the parts
 // from 'skid' to 'roof' (the stages of its model, `HSTAGES`); the shuttle works adds 'wing', 'tail' and 'cabin'.

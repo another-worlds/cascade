@@ -84,6 +84,10 @@ export const HULL_RATE = 18, HULL_READY_MAX = 2, HULL_TRIP_H = 1.5;
 export const HSTAGES = [{at: 0, name: 'раскрой листа'}, {at: 0.17, name: 'киль и полозья'}, {at: 0.33, name: 'шпангоуты'}, {at: 0.5, name: 'палуба'},
   {at: 0.67, name: 'борта'}, {at: 0.84, name: 'крыша'}, {at: 0.96, name: 'контроль швов'}];
 // the people of the hull shop: its own staff, on the books of the fleet
+// the people of the fleet at the shuttle works: the fleet pays for the shuttles, so its own inspector tests every module at
+// the door and its crane operator hangs what the fleet supplies (wings, tail, cabin). Like the staff of the hull shop they
+// are not of the labour exchange and not on the budget of the settlement; they are there when the works has a crew.
+export const WORKS_FLEET = [{name: 'Нина Ершова', role: 'приёмщик флота'}, {name: 'Тимур Алиев', role: 'крановщик флота'}];
 export const HULL_STAFF = [{name: 'Глеб Сомов', role: 'мастер'}, {name: 'Ринат Юсупов', role: 'резчик'}, {name: 'Олег Данилов', role: 'гибщик'},
   {name: 'Вера Котова', role: 'сварщик'}, {name: 'Саша Мельник', role: 'сварщик'}, {name: 'Люба Зорина', role: 'крановщик'}, {name: 'Егор Панин', role: 'водитель транспортёра'}];
 export const REJECT_ASK = 3;                         // returns in two days that put a card on the mayor's stack
