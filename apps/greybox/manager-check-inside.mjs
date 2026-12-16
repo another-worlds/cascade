@@ -1,10 +1,10 @@
 // Check the insides of the settlement on the manager bench, in Node, without a browser or a GPU: the flats of
-// the house of the three posts, the training centre, the market row and the shuttle works. The page is played
+// the house of the three posts, the training centre, the market row, the shuttle works and the hull shop. The page is played
 // by the body, as in `manager-check.mjs`, which runs this file at its end; alone it takes a minute or two.
-// Usage (from apps/greybox, after npm ci): node manager-check-inside.mjs [homes] [town] [shuttle]
+// Usage (from apps/greybox, after npm ci): node manager-check-inside.mjs [homes] [town] [shuttle] [hulls]
 // With no name every section runs. Each check names what it proves; the exit code is not 0 if one fails.
 import { harness } from './check-kit.mjs';
-import { createDistrict, STAGES, SHUTTLE_N, WORKS_STORE, HAUL_H } from './district-model.mjs';
+import { createDistrict, STAGES, SHUTTLE_N, WORKS_STORE, HAUL_H, UNLOAD_H, HULL_METAL, METAL_YARD, TRAIN_CAP, TRAIN_AT, HULL_READY_MAX, HULL_TRIP_H, HSTAGES, HULL_STAFF } from './district-model.mjs';
 import { dayOf } from './manager-model.mjs';
 import { SPEC as SPECS } from './works-scene.mjs';
 
@@ -545,7 +545,7 @@ if (want('shuttle')) {
     let bad = '', sawCard = null;
     const each = D => {
       const L = D.ledger(), Q = D.weakLedger(), W = D.d.works;
-      if (L.sum !== L.good) bad = bad || 'modules ' + JSON.stringify(L);
+      if (L.sum !== L.good || L.back !== L.cage + L.backRoad + L.backGate) bad = bad || 'modules ' + JSON.stringify(L);
       if (Q.sum !== Q.made) bad = bad || 'faults ' + JSON.stringify(Q);
       if (W.store + W.inHull + W.built * SHUTTLE_N + W.inHands + W.rejected !== W.hauled || W.tested !== W.hauled) bad = bad || `door ${W.hauled} in, ${W.tested} tested`;
       sawCard = sawCard || D.openCards().find(c => c.kind === 'reject') || null;
@@ -555,10 +555,26 @@ if (want('shuttle')) {
     const push = run(chair(0), 9, each), W = push.d.works;
     const weak = D => D.shop.s.days.reduce((a, d) => a + d.weak, 0), good = D => D.shop.s.days.reduce((a, d) => a + d.good, 0);
     check(weak(push) > weak(calm) * 2 && weak(push) / good(push) > weak(calm) / good(calm), 'shuttle model: a shop pressed for the plan leaves more hidden faults in its good modules than a calm one', `pressed ${weak(push)} of ${good(push)}, calm ${weak(calm)} of ${good(calm)}`);
-    check(!bad, 'shuttle model: every module and every hidden fault is somewhere at every hour (gate, pallet, road, store, hull, built, returned, fleet)', bad);
+    check(!bad, 'shuttle model: every module and every hidden fault is somewhere at every hour (gate, pallet, road, store, hull, built, returned, fleet), and every return is in the cage, on the hauler going back or at the gate of the shop', bad);
+    check(push.d.dock.back > 0 && push.d.dock.back + W.cage + (W.trip && W.trip.in ? W.trip.back : 0) === W.rejected, 'shuttle model: the returns ride back to the gate of the assembly shop on the empty hauler and lie there', `${push.d.dock.back} at the gate, ${W.cage} in the cage, ${W.rejected} returned`);
     check(W.rejected > 0 && W.rejected <= W.tested && push.weakLedger().back === W.rejected, 'shuttle model: the works tests every module at its door, and one with a hidden fault goes to the returns and not into a hull', `tested ${W.tested}, returned ${W.rejected}, built ${W.built}`);
     check(sawCard && !calmCard && /усталость \d+ %/.test(sawCard.text) && sawCard.options.some(o => o.key === 'cap'), 'shuttle model: when the returns pile up a card rises to the mayor and names the tired shop; a calm shop raises none', sawCard ? sawCard.text.slice(0, 110) : 'no card');
     check(push.d.mod.weakShipped > 0, 'shuttle model: the faults that go by the dock reach the fleet untested (a gap named in the design note)', `${push.d.mod.weakShipped} went to the fleet`);
+  }
+  {
+    // the unloading: the hauler stands at the door, and the modules leave its bed one by one through the test
+    const D = createDistrict(7); D.setPost('mayor'); D.setShCrews(1); D.setFeed(12);
+    const W = D.d.works; let seen = [], t1 = null, tin = null, bad = '';
+    for (let i = 0; i < 24 * 100 * 3 && tin == null; i++) {
+      D.advance(0.01);
+      const T = W.trip, L = D.ledger();
+      if (L.sum !== L.good) bad = bad || JSON.stringify(L);
+      if (T && T.done != null && !T.in) { t1 = t1 ?? D.shop.s.t; if (seen.at(-1) !== T.done) seen.push(T.done); if (L.road !== T.n - T.done) bad = bad || `road ${L.road}`; }
+      if (T && T.in && t1 != null) tin = D.shop.s.t;
+    }
+    const T = W.trip;
+    check(!bad && T && seen.length >= T.n && seen.every((v, k) => k === 0 || v === seen[k - 1] + 1) && Math.abs(tin - t1 - UNLOAD_H) < 0.03 && Math.abs(T.t2 - T.tu - HAUL_H) < 1e-9 && W.tested === W.hauled && W.hauled === T.n,
+      'shuttle model: the hauler stands half an hour at the receiving door; its modules are tested one after another, each is on the bed or past the test and never in both, and only then it turns back', bad || `${seen.length} looks at the bed, unloaded in ${(tin - t1).toFixed(2)} h`);
   }
   {
     // the card: a cap on overtime is a lever of the mayor, and a word to the shop manager depends on who he is
@@ -584,9 +600,13 @@ if (want('shuttle')) {
       if (eta != null && W.built > b0) t1 = D.shop.s.t;
     }
     check(eta != null && t1 != null && Math.abs(t1 - eta) < 0.11, 'shuttle model: the forecast on the plan board is the hour the shuttle is really done when the store does not run dry', `forecast ${eta && eta.toFixed(2)} h, done ${t1 && t1.toFixed(2)} h`);
-    check(STAGES.every((s, k) => stages.includes(k) || k === STAGES.length - 1) && STAGES[0].at === 0 && STAGES.every((s, k) => k === 0 || s.at > STAGES[k - 1].at), 'shuttle model: a shuttle goes through its stages in order, from the keel to the cabin', stages.join(' '));
-    // the hand
-    const W = D.d.works; W.store = Math.max(W.store, 3);   // (the check stocks the store itself: three modules more, named in the ledger below)
+    check(STAGES.every((s, k) => stages.includes(k) || k === STAGES.length - 1) && STAGES[0].at === 0 && STAGES.every((s, k) => k === 0 || s.at > STAGES[k - 1].at), 'shuttle model: a shuttle goes through its stages in order, from the hull on the slip to the cabin', stages.join(' '));
+    // the hand (the shuttle above has just left the slip: the hand waits, as the crews do, for the next hull)
+    const W = D.d.works;
+    const noHull = W.hull === 0 && !D.handTake();
+    for (let i = 0; i < 400 && !W.hull; i++) D.advance(0.05);
+    check(noHull && W.hull === 1, 'shuttle model: with no hull on the slip a hand takes no module; the next hull comes from the hull shop', `hull ${W.hull}`);
+    W.store = Math.max(W.store, 3);   // (the check stocks the store itself: three modules more, named in the ledger below)
     D.d.mod.good += 0;
     const L0 = D.ledger(), h0 = W.inHull, s0 = W.store;
     const took = D.handTake(), again = D.handTake(), L1 = D.ledger();
@@ -609,7 +629,7 @@ if (want('shuttle')) {
     const inDoor = h.walk([105.7, 47], [105.7, 51.6], [106.1, 54.6], [121, 54.6], [123.3, 62]);
     check(inDoor && inHall(A.P.pos.x, A.P.pos.z), 'shuttle hall: the person door is open at any hour: on the legs from the pad to the side of the hull', `${A.P.pos.x.toFixed(1)}, ${A.P.pos.z.toFixed(1)}`);
     h.aimAt(new REAL.Vector3(LD.slip.x - 2.4, 0.5, 62));
-    check(/Стапель: челнок № 1, этап «стапель и киль», 0 %/.test(A.label || '') && /бригад нет/.test(A.label || ''), 'shuttle hall: the eyes find the hull on the slip and the visor reads its stage, its percent and why it stands', A.label || '');
+    check(/Стапель: челнок № 1, этап «корпус на стапеле», 0 %/.test(A.label || '') && /бригад нет/.test(A.label || ''), 'shuttle hall: the eyes find the hull on the slip and the visor reads its stage, its percent and why it stands', A.label || '');
     const out = h.walk([123.3, 60], [106.5, 60], [101.5, 60]);
     check(out && A.P.pos.x < LD.hall.x1, 'shuttle hall: and out by the receiving door in the west wall, to the lane where the hauler stops', `${A.P.pos.x.toFixed(1)}, ${A.P.pos.z.toFixed(1)}`);
   }
@@ -638,7 +658,7 @@ if (want('shuttle')) {
       if (w.state === 'work') {
         if (shown(w.mods) !== W.inHull) bad = bad || `bays ${shown(w.mods)} for ${W.inHull}`;
         if (!w.parts.every(p => p.m.visible === (pct + 1e-9 >= p.at))) bad = bad || `parts at ${pct}`;
-        if (!SW.kit.every(k => k.g.visible === (!full && st < k.st))) bad = bad || `kit at stage ${st}`;
+        if (!SW.kit.every(k => k.g.visible === (W.hull === 1 && !full && st < k.st))) bad = bad || `kit at stage ${st}`;   // (no hull on the slip, nothing laid out for it)
         const open = !full && w.g.visible;   // (the next cradle is not on the slip while the finished shuttle is still in the hall)
         if (SW.slot.visible !== open || (open && SW.slot.userData.i !== W.inHull)) bad = bad || `slot ${SW.slot.userData.i} for ${W.inHull}`;
       }
@@ -650,7 +670,7 @@ if (want('shuttle')) {
       prev = {x: hp.x, z: hp.z}; sawRoad = Math.max(sawRoad, hp.z);
     }
     check(W.built === 1 && !bad, 'shuttle hall: while a shuttle is built the bays show the modules of the model, the hull its stage, the racks its store, and the kit by the wall leaves lot by lot', bad || `${n} looks`);
-    check(kitGone.size === 7, 'shuttle hall: every lot of the hull kit (ribs, deck, sides, roof, wings, tail, cabin) was fitted before the shuttle was done', [...kitGone].join(' '));
+    check(kitGone.size === 3, 'shuttle hall: every lot of what is hung on the hull (wings, tail, cabin) was fitted before the shuttle was done', [...kitGone].join(' '));
     check(sawCarry && sawFit, 'shuttle hall: a carrier walks a module from the racks to the hull and a fitter stands at the bay in work', `${sawCarry} ${sawFit}`);
     check(gateDay === 1 && outByGate, 'shuttle hall: in the working hours the gate is rolled up, and the body walks out under it', `gate ${gateDay}, out at z ${outZ.toFixed(1)}`);
     // (a look here is 0.05 h of the model and one frame: the hauler may not move further than its speed allows in that time)
@@ -669,8 +689,14 @@ if (want('shuttle')) {
     }
     const slotOf = done && LD.slots[done.slot];
     check(sawTow && gateOk && xOff < 0.01 && Math.max(...towSteps) < 1.5 && done.state === 'ready' && Math.abs(done.g.position.x - slotOf.x) < 0.01 && Math.abs(done.g.position.z - slotOf.z) < 0.01 && Math.abs(done.g.rotation.y) < 1e-6,
-      'shuttle hall: the finished shuttle is towed out through the open gate to its place on the pad, with no jump, and a new hull starts on the slip', `longest step ${towSteps.length ? Math.max(...towSteps).toFixed(2) : '—'} m, gate ${gateOk}`);
-    check(SW.pad().work !== done && SW.pad().work.state === 'work' && inHall(SW.pad().work.g.position.x, SW.pad().work.g.position.z) && SW.pad().work.g.visible && !twoOnSlip, 'shuttle hall: the cradle of the next hull is on the slip once the finished shuttle has left the hall, and not before', `two on the slip at once: ${twoOnSlip}`);
+      'shuttle hall: the finished shuttle is towed out through the open gate to its place on the pad, with no jump', `longest step ${towSteps.length ? Math.max(...towSteps).toFixed(2) : '—'} m, gate ${gateOk}`);
+    // the slip is empty until the transporter of the hull shop has brought the next hull (the model's `hull`)
+    const emptyAfterTow = W.hull === 0 && !SW.pad().work.g.visible && SW.slipPlate.visible;
+    h.aimAt(new REAL.Vector3(LD.slip.x, 0.04, LD.slip.z)); const emptyLabel = A.label || '';
+    for (let i = 0; i < 400 && !W.hull; i++) { A.district.advance(0.01); h.tick(1); if (SW.pad().work.g.visible && !W.hull) twoOnSlip = true; }
+    h.tick(2);
+    check(emptyAfterTow && /Стапель пуст: корпус № 2 везут из цеха корпусов/.test(emptyLabel) && SW.pad().work !== done && SW.pad().work.state === 'work' && inHall(SW.pad().work.g.position.x, SW.pad().work.g.position.z) && SW.pad().work.g.visible && !SW.slipPlate.visible && !twoOnSlip,
+      'shuttle hall: the slip stands empty after the finished shuttle has left, the eyes read why, and the next hull is on it only when the transporter of the hull shop has brought it', `empty ${emptyAfterTow} · ${emptyLabel} · two on the slip at once: ${twoOnSlip}`);
     // the plan board follows the model
     A.district.advance(0.3); h.tick(40);
     const t = h.texts(SW.planBoard), eta = A.district.worksEta(), hold = A.district.worksHold();
@@ -688,7 +714,9 @@ if (want('shuttle')) {
     SW = A.T.works; W = A.district.d.works; LD = A.T.LAND;
     A.district.setShCrews(1); A.district.setFeed(12);
     let seenStore = false;
-    for (let i = 0; i < 24 * 20 * 8 && !(W.store >= 2 && W.inHull < 10); i++) { A.district.advance(0.05); h.tick(1); }
+    // (not while the hauler is unloaded at the door: then the racks fill module by module under the hand)
+    const unloading = () => !!W.trip && !W.trip.in && W.trip.done != null;
+    for (let i = 0; i < 24 * 20 * 8 && !(W.store >= 2 && W.inHull < 10 && !unloading()); i++) { A.district.advance(0.05); h.tick(1); }
     seenStore = W.store >= 2;
     A.goPlace('racks'); h.tick(2);
     const s0 = W.store, h0 = W.inHull, L0 = A.district.ledger();
@@ -729,19 +757,98 @@ if (want('shuttle')) {
     A = h.open('?speed=1&post=mayor');
     SW = A.T.works; W = A.district.d.works;
     chair(0)(A.district);
-    for (let i = 0; i < 24 * 10 * 10 && W.rejected < 3; i++) { A.district.advance(0.1); h.tick(1); }
+    // (the cage holds what waits for the hauler; the board counts all that was ever returned)
+    for (let i = 0; i < 24 * 10 * 10 && !(W.rejected >= 3 && W.cage >= 1); i++) { A.district.advance(0.1); h.tick(1); }
     A.district.advance(0.05); h.tick(40);
     const cage = SW.cageCrates.filter(m => m.visible).length, tb = h.texts(SW.testBoard);
-    check(W.rejected >= 3 && cage === Math.min(12, W.rejected) && tb.includes(`возврат ${W.rejected}: скрытый брак`) && tb.includes(`проверено ${W.tested}`), 'shuttle returns: the cage by the receiving door holds what the test returned, and the board of the test stand counts it', `${cage} in the cage · ${tb}`);
+    check(W.rejected >= 3 && W.cage >= 1 && cage === Math.min(12, W.cage) && tb.includes(`возврат ${W.rejected}: скрытый брак`) && tb.includes(`проверено ${W.tested}`), 'shuttle returns: the cage by the receiving door holds what the test returned and the hauler has not yet taken, and the board of the test stand counts all the returns', `${cage} in the cage of ${W.rejected} returned · ${tb}`);
     h.aimAt(h.mid(SW.cageCrates[0]));
     const viaWall = A.label || '';
     A.goPlace('slip'); h.walk([123.4, 62], [110, 62], [108.6, 66]);
     h.aimAt(h.mid(SW.cageCrates[0]));
-    check(/Возврат в сборочный цех: \d+ со скрытым браком/.test(A.label || '') && !/Возврат/.test(viaWall), 'shuttle returns: the eyes read the cage from inside the hall, and not through its wall', A.label || '');
+    check(/Возврат в сборочный цех: в клетке \d+, всего возвращено \d+/.test(A.label || '') && !/Возврат/.test(viaWall), 'shuttle returns: the eyes read the cage from inside the hall, and not through its wall', A.label || '');
+    // the way back: the next hauler takes the cage to the gate of the assembly shop
+    const Dk = A.district.d.dock, shown = list => list.filter(m => m.visible).length, gate0 = Dk.back;
+    let rode = null;
+    for (let i = 0; i < 24 * 4 * 20 && Dk.back === gate0; i++) {
+      A.district.advance(0.05); h.tick(1);
+      if (W.trip && W.trip.in && W.trip.back > 0 && !rode) rode = {n: W.trip.back, load: shown(SW.load), red: SW.load.filter(m => m.visible).every(m => m.material === A.T.TK.M.bad)};
+    }
+    h.tick(2);
+    check(rode && rode.load === rode.n && rode.red && Dk.back === gate0 + rode.n && shown(SW.backCrates) === Math.min(18, Dk.back), 'shuttle returns: the hauler carries what the cage held back along the road (red crates on its bed), and they lie by the pallet at the gate of the assembly shop: as many as the model counts',
+      rode ? `${rode.n} rode back, ${rode.load} shown; at the gate ${Dk.back}, shown ${shown(SW.backCrates)}` : 'no return trip seen');
+    h.aimAt(h.mid(SW.backCrates[0]));
+    A.goPlace('plaza'); h.walk([20, 27], [33, 27]);
+    h.aimAt(h.mid(SW.backCrates[0]));
+    check(/Возврат цеха челноков: \d+ модулей со скрытым браком лежат у ворот сборочного цеха/.test(A.label || ''), 'shuttle returns: the eyes read the heap of returns at the gate of the shop', A.label || '');
   }
 }
 
 
+
+
+// ---------- the hull shop: metal by rail, a hull in the jig, the transporter to the slip ----------
+if (want('hulls')) {
+  // ----- the model -----
+  const hourOf = t => ((t % 24) + 24) % 24;
+  const town = setup => { const D = createDistrict(7); D.setPost('mayor'); D.decide(D.openCards().find(c => c.kind === 'chair').id, 'p' + D.cand.find(c => c.style === 'smart').id); D.decide('gov', 'both'); if (setup) setup(D); return D; };
+  {
+    // every tonne is somewhere at every step, in three towns: untouched, two crews, three crews
+    let bad = '', steps = 0;
+    const walk = (D, days) => { for (let i = 0; i < 24 * 4 * days; i++) { D.advance(0.25); steps++; const M = D.metalLedger(); if (M.sum !== M.came || !Object.values(M).every(Number.isInteger) || Object.values(M).some(v => v < 0)) bad = bad || JSON.stringify(M); } return D; };
+    const still = walk(town(), 6), two = walk(town(D => { D.setShCrews(2); D.setFeed(12); }), 9), three = walk(town(D => { D.setShCrews(3); D.setFeed(18); }), 9);
+    check(!bad && steps > 2000, 'hulls model: every tonne of metal is somewhere at every step (on the train, in the yard, in the jig, in a hull that waits, on the road, on the slip, in a shuttle built): whole tonnes, none lost and none made', bad || `${steps} steps`);
+    const H = still.d.hulls;
+    check(H.ready === HULL_READY_MAX && H.work === HULL_METAL && still.hullsHold() === 'готовые корпуса некуда ставить' && H.yard <= METAL_YARD && H.yard > METAL_YARD - TRAIN_CAP && still.d.works.hull === 1 && H.sent === 1,
+      'hulls model: with the shuttle works shut the hull shop fills its two places for finished hulls and stands; the trains stop when the yard has no room for one', `ready ${H.ready}, jig ${H.work}, yard ${H.yard}, trains ${H.trains}`);
+    check(Object.keys(still.d.books).every(k => ['gov', 'dock', 'shop', 'pay', 'medics', 'wages', 'levy', 'fleet', 'bonus'].includes(k)) && !still.shop.s.people.some(p => p.state === 'town') && !still.shop.s.people.some(p => HULL_STAFF.some(q => q.name === p.name)),
+      'hulls model: the hull shop is on the books of the fleet: no credit of the settlement moves for it and nobody leaves the labour exchange for it', Object.keys(still.d.books).join(' '));
+    const W2 = two.d.works, W3 = three.d.works;
+    check(W2.built >= 5 && W3.built >= 7 && two.d.hulls.sent === W2.built + W2.hull && three.d.hulls.sent === W3.built + W3.hull, 'hulls model: with the works open a hull leaves for the slip for every shuttle, and the hull shop keeps up with three crews', `two crews: ${W2.built} shuttles, ${two.d.hulls.sent} hulls sent; three crews: ${W3.built}, ${three.d.hulls.sent}`);
+  }
+  {
+    // the train of the first morning: ordered at 06:00, at the yard at 07:00, unloaded tonne by tonne until 09:00, gone at 10:00
+    const D = town(), H = D.d.hulls;
+    D.advance(0.25);
+    const T = H.train, y0 = H.yard, seen = [];
+    let mono = true, last = H.yard, gone = null;
+    for (let i = 0; i < 24 * 20 && gone == null; i++) {
+      D.advance(0.05);
+      if (H.yard < last - 1) mono = false;   // (the shop takes a tonne now and then; the crane only adds)
+      last = H.yard;
+      if (H.train) seen.push([D.shop.s.t, H.train.left]); else gone = D.shop.s.t;
+    }
+    const at = t => seen.filter(x => x[0] <= t + 1e-9).at(-1);
+    check(T && T.n === TRAIN_CAP && hourOf(T.t0) === TRAIN_AT && at(T.t0 - 0.1)[1] === TRAIN_CAP && at((T.t0 + T.t1) / 2)[1] > 0 && at((T.t0 + T.t1) / 2)[1] < TRAIN_CAP && at(T.t1)[1] === 0 && gone != null && Math.abs(gone - T.t2) < 0.06 && mono,
+      'hulls model: the train with metal stops at 07:00 with 24 t, the crane takes it off tonne by tonne for two hours, and the train is gone an hour later', T ? `at ${hourOf(T.t0)}:00, ${T.n} t, half way ${at((T.t0 + T.t1) / 2)[1]} t left, gone at ${gone && hourOf(gone).toFixed(2)}` : 'no train');
+    check(H.came === 2 * HULL_METAL + TRAIN_CAP && D.metalLedger().sum === H.came && y0 === HULL_METAL, 'hulls model: the bench opens with one hull on the slip and 12 t in the yard; everything else came by rail', `came ${H.came}`);
+  }
+  {
+    // one hull: its stages in order, working hours only, and the way to the slip
+    const D = town(D => { D.setShCrews(2); D.setFeed(24); }), H = D.d.hulls, W = D.d.works;
+    const stages = []; let night = false, madeAt = null, m0 = H.made;
+    for (let i = 0; i < 24 * 20 * 3 && H.made < m0 + 2; i++) {
+      const w0 = H.work, h = hourOf(D.shop.s.t + 0.025);
+      const st = D.hullsStage(); if (stages.at(-1) !== st) stages.push(st);
+      D.advance(0.05);
+      if (H.work > w0 && (h < 6 || h >= 22)) night = true;
+      if (H.made > m0 && madeAt == null) madeAt = D.shop.s.t;
+    }
+    check(HSTAGES.every((s, k) => stages.includes(k) || k === HSTAGES.length - 1) && HSTAGES[0].at === 0 && HSTAGES.every((s, k) => k === 0 || s.at > HSTAGES[k - 1].at) && !night,
+      'hulls model: a hull goes through its stages in order, from the cutting of the sheet to the roof, and only in the working hours', stages.join(' '));
+    // the slip empties when the shuttle is built; the transporter brings the next hull an hour and a half later, and only then the crews go on
+    let t0 = null, t1 = null, fitted = false, hold = '', no = null;
+    for (let i = 0; i < 24 * 20 * 6 && t1 == null; i++) {
+      const b0 = W.built, in0 = W.inHull;
+      D.advance(0.05);
+      if (W.built > b0 && t0 == null) { t0 = D.shop.s.t; }
+      else if (t0 != null && !W.hull) { if (W.inHull > in0) fitted = true; hold = hold || D.worksHold(); no = no ?? (H.trip && !H.trip.in ? H.sent + 1 : null); }
+      else if (t0 != null && W.hull) t1 = D.shop.s.t;
+    }
+    check(t0 != null && t1 != null && Math.abs(t1 - t0 - HULL_TRIP_H) < 0.11 && !fitted && /корпус везут из цеха корпусов|нет корпуса/.test(hold) && no === W.built + 1 && H.sent === W.built + 1,
+      'hulls model: when a shuttle is built the slip is empty; the next hull comes on the transporter in an hour and a half, nothing is fitted meanwhile, and the hull has the number of its shuttle', `empty for ${t0 && t1 ? (t1 - t0).toFixed(2) : '—'} h · ${hold} · hull № ${no}`);
+  }
+}
 
 console.log(`\ninside: ${h.stats.frames} frames, ${h.stats.draws} draws in the last`);
 process.exit(h.failed ? 1 : 0);

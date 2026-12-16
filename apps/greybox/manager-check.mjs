@@ -795,7 +795,7 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
     // a step here is 0.02 h of the model and one frame; the hauler stands the last twentieth of the way out at the door, so its speed is
     // the road over 0.95 of the trip. (Until 16.12.2026 the road was 73 m and the bound a flat 1.2 m; it is 109 m now, so the bound follows the speed.)
     const perStep = TS.hauled().roadLen / HAUL_H / 0.95 * (0.02 + 1 / 360) + 0.01;
-    check(Math.max(...steps) <= perStep && loadedSeen && emptyBack, 'hauler: it goes there loaded and comes back empty, never further in a step than its speed allows (no teleport)', `longest step ${Math.max(...steps).toFixed(2)} m of ${perStep.toFixed(2)} m, ${steps.length} steps`);
+    check(Math.max(...steps) <= perStep && loadedSeen && emptyBack, 'hauler: it goes there loaded and comes back without the modules, never further in a step than its speed allows (no teleport)', `longest step ${Math.max(...steps).toFixed(2)} m of ${perStep.toFixed(2)} m, ${steps.length} steps`);
   }
   // the crates: the pallet by the gate shows the queue, the store of the works shows its count, the hauler its load
   {
@@ -822,7 +822,7 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
       if (sawLift && !TS2.hulls.some(h => h.state === 'lift' || h.state === 'ready')) gone = true;
     }
     const lo = stages.filter(s => s[0] < 20).map(s => s[1]), hi = stages.filter(s => s[0] > 80).map(s => s[1]);
-    check(lo.length && hi.length && Math.max(...lo) < Math.min(...hi) && stages.every((s, i) => i === 0 || s[0] < stages[i - 1][0] || s[1] >= stages[i - 1][1]), 'pad: the hull in work grows with its percent: a cradle and a keel first, the shell and wings last', `parts ${Math.min(...lo)}..${Math.max(...lo)} at <20 %, ${Math.min(...hi)}..${Math.max(...hi)} at >80 %`);
+    check(lo.length && hi.length && Math.max(...lo) < Math.min(...hi) && stages.every((s, i) => i === 0 || s[0] < stages[i - 1][0] || s[1] >= stages[i - 1][1]), 'pad: the hull in work grows with its percent: the hull from the hull shop first, the wings, the tail and the cabin last', `parts ${Math.min(...lo)}..${Math.max(...lo)} at <20 %, ${Math.min(...hi)}..${Math.max(...hi)} at >80 %`);
     check(sawTow && sawReady && sawLift && gone, 'pad: a finished shuttle is towed to its berth, stands there until the fleet takes it, and then lifts off and is gone', `${sawTow} ${sawReady} ${sawLift} ${gone}`);
     check(W2.taken >= 1 && readyUntil !== null && Math.floor(readyUntil % 24) === 18, 'pad: the fleet takes it at 18:00 (and not before): it lifts off then', `taken at ${readyUntil && readyUntil.toFixed(1)} h`);
     // the eyes read the slip (since 16.12.2026 the hull in work stands inside the hall; the checks of the hall are in manager-check-inside.mjs)

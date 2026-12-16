@@ -8,11 +8,31 @@ export const LAND = {
   pad: {x1: 104, x2: 150, z1: 18, z2: 48}, hall: {x1: 104, x2: 150, z1: 50, z2: 74, h: 14},
   school: {x1: 72, x2: 96, z1: 52, z2: 72, h: 9}, yard: {x1: 72, x2: 96, z1: 40, z2: 52},
   market: {x1: 156, x2: 178, z1: 58, z2: 70, h: 8}, row: {x1: 156, x2: 178, z1: 44, z2: 58},
-  bay: {x: 30, z: 23}, slots: [{x: 138, z: 24}, {x: 138, z: 41}],
+  bay: {x: 30, z: 23}, slots: [{x: 138, z: 26}, {x: 138, z: 41}],   // (the first place stands clear of the north road: a hull passes there)
   // inside the hall of the shuttle works: the slip (the hull stands on it nose to the north), the gate and the person door in
   // the north wall, the receiving door in the west wall, the first column of the racks of the store
   slip: {x: 127, z: 62}, gate: {x1: 119, x2: 135, h: 8}, door: {x1: 105, x2: 106.4}, recv: {z1: 58.5, z2: 61.5, h: 3.2}, store: {x: 107.1, z: 51.2},
+  // the hull shop in the north-east corner: the hall, the yard of metal between it and the east fence, the rail beyond the
+  // fence (a through line, north to south; the wagons stop by the yard), the jig where a hull is welded (nose to the west,
+  // to the gate in the west wall), and the north road the transporter takes to the lane of the gate of the shuttle works
+  hulls: {x1: 152.5, x2: 172, z1: 12.6, z2: 34, h: 11}, metal: {x1: 172, x2: 179.6, z1: 13, z2: 34}, rail: {x: 186, z1: -600, z2: 1600, stop: {z1: 14, z2: 38}},
+  jig: {x: 161.5, z: 15.9}, hgate: {z1: 12.9, z2: 18.9, h: 6}, back: {x: 35, z: 23},   // `back`: the returns of the shuttle works, by the pallet at the shop
 };
+// The hull of a shuttle, of boxes: x along the hull, nose at +x, `[part, box, paint]`. The hull shop makes the parts
+// from 'skid' to 'roof' (the stages of its model, `HSTAGES`); the shuttle works adds 'wing', 'tail' and 'cabin'.
+export const HULL_PARTS = [
+  ['skid', [-6.5, 0, -2.6, 6.5, 0.8, -2.2], 'frame'], ['skid', [-6.5, 0, 2.2, 6.5, 0.8, 2.6], 'frame'],
+  ...[-5, 0, 5].map(x => ['skid', [x - 0.2, 0, -2.6, x + 0.2, 0.8, 2.6], 'frame']),
+  ['skid', [-6.5, 1.0, -0.5, 6.5, 1.5, 0.5], 'frame'],
+  ...[-5.5, -3.3, -1.1, 1.1, 3.3, 5.5].map(x => ['rib', [x - 0.12, 1.5, -2.1, x + 0.12, 4.0, 2.1], 'frame']),
+  ['deck', [-6.5, 1.5, -2.2, 6.5, 1.7, 2.2], 'plate'],
+  ['side', [-6.5, 1.7, -2.2, 6.0, 2.9, -2.1], 'plate'], ['side', [-6.5, 1.7, 2.1, 6.0, 2.9, 2.2], 'plate'],
+  ['side2', [-6.0, 2.9, -2.2, 5.5, 4.0, -2.1], 'plate'], ['side2', [-6.0, 2.9, 2.1, 5.5, 4.0, 2.2], 'plate'],
+  ['roof', [-5.8, 4.0, -2.2, 5.0, 4.2, 2.2], 'plate'],
+  ['wing', [-3.5, 2.3, -6.2, 1.5, 2.6, -2.2], 'plate'], ['wing', [-3.5, 2.3, 2.2, 1.5, 2.6, 6.2], 'plate'],
+  ['tail', [-6.6, 4.0, -0.15, -4.2, 6.2, 0.15], 'plate'], ['tail', [-7.4, 1.8, -1.6, -6.5, 3.6, -0.4], 'frame'], ['tail', [-7.4, 1.8, 0.4, -6.5, 3.6, 1.6], 'frame'],
+  ['cabin', [5.5, 1.8, -1.6, 8.0, 3.8, 1.6], 'plate'], ['cabin', [8.0, 2.4, -0.8, 9.0, 3.2, 0.8], 'plate'], ['cabin', [6.0, 3.8, -1.2, 7.6, 4.2, 1.2], 'glass'], ['cabin', [-6.0, 2.9, -2.25, 5.5, 3.2, -2.2], 'stripe'],
+];
 
 export function townKit({THREE, scene, S, pick, text, INK}) {
   const K = S.kit, unit = K.unit;
@@ -22,7 +42,7 @@ export function townKit({THREE, scene, S, pick, text, INK}) {
   const M = {
     pad: outMat('tPad', 0x5c6168), frame: outMat('tFrame', 0x39424c), plate: outMat('tPlate', 0x8d97a1), body: outMat('tBody', 0xd5dade), stripe: outMat('tStripe', 0xe0783a),
     glass: outMat('tGlass', 0x23323f), crate: outMat('tCrate', 0xb8c7d3), hall: outMat('tHall', 0x7a8691), school: outMat('tSchool', 0x8a8f7a), booth: outMat('tBooth', 0x6f7a82),
-    awn: [outMat('tAwn0', 0xc9503c), outMat('tAwn1', 0x3c8fc9), outMat('tAwn2', 0xd8b23a)], shut: outMat('tShut', 0x30363d), haul: outMat('tHaul', 0x4a7a5a),
+    bad: outMat('tBad', 0xc9503c), awn: [outMat('tAwn0', 0xc9503c), outMat('tAwn1', 0x3c8fc9), outMat('tAwn2', 0xd8b23a)], shut: outMat('tShut', 0x30363d), haul: outMat('tHaul', 0x4a7a5a),
     vest: [outMat('tVestC', 0xe0783a), outMat('tVestT', 0x3c8fc9), outMat('tVestM', 0xc9503c)], legs: outMat('tLegs', 0x2a2f36), skin: outMat('tSkin', 0xc9a487),
   };
   const put = (parent, x, y, z, w, h, d, mat, data) => { const m = new THREE.Mesh(unit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); if (data) m.userData = data; parent.add(m); return m; };

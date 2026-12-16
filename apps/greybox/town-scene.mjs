@@ -28,6 +28,7 @@ import { dayOf, clockOf, windowsOf } from './manager-model.mjs';
 import { SPEC } from './works-scene.mjs';
 import { LAND, townKit } from './town-kit.mjs';
 import { buildShuttleWorks } from './shuttle-scene.mjs';
+import { buildHullShop } from './hulls-scene.mjs';
 export { LAND };
 
 const PER_TEACHER = 6, CLASS_N = 6, GUESTS_PER_STALL = 4;   // students to a teacher, how many sit in the classroom, visitors to a stall
@@ -46,6 +47,7 @@ export function buildTown({THREE, scene, solids, floors, blockers, S, panel, tex
   const {M, put, box, seen, tag, crowd, walkCrowd, paintBoard, nav, walker, send, idle, stepWalker, retag} = TK;
   const ctx = {THREE, scene, solids, floors, blockers, S, panel, text, INK, district, shop, camera, TK, pick};
   const SW = buildShuttleWorks(ctx);   // the shuttle works: the hall, the pad, the crews, the hauler
+  const HS = buildHullShop(ctx);       // the hull shop: the hall, the yard of metal, the rail, the transporter
 
   const hourNow = () => ((shop.s.t % 24) + 24) % 24;
   const isWork = h => h >= WORK_FROM && h < WORK_TO;
@@ -410,7 +412,7 @@ export function buildTown({THREE, scene, solids, floors, blockers, S, panel, tex
     return near ? `${head} · E — взять обед` : `${head} · подойдите ближе`;
   };
   function label(u, near) {
-    const t = SW.label(u, near);
+    const t = SW.label(u, near) ?? HS.label(u, near);
     if (t != null) return t;
     switch (u.what) {
       case 'teacher': return `Преподаватель Учебного центра · ${WAGE_TOWN.school} кр в сутки · новички учатся быстрее`;
@@ -431,7 +433,7 @@ export function buildTown({THREE, scene, solids, floors, blockers, S, panel, tex
     }
   }
   // the hand: a seat, a meal; a module at the racks and at the hull of the shuttle works (`shuttle-scene.mjs`)
-  const can = u => u.what === 'seat' ? !seatTakenBy(u.id, curP) : u.what === 'meal' ? D.post === 'worker' : SW.can(u);
+  const can = u => u.what === 'seat' ? !seatTakenBy(u.id, curP) : u.what === 'meal' ? D.post === 'worker' : SW.can(u) || HS.can(u);
   const use = (u, P) => {
     if (u.what === 'seat') {
       const n = nets[u.net].nodes[u.id], o = nets[u.net].nodes[n.up];
@@ -446,15 +448,16 @@ export function buildTown({THREE, scene, solids, floors, blockers, S, panel, tex
       return {post: 'Кошелёк на стенде только у рабочего.', stall: 'Столовая закрыта: в торговом ряду нет ни одного лотка.', money: `Не хватает: обед ${MEAL_PRICE} кр, в кошельке ${r.have} кр.`,
         gap: `Вы уже обедали: следующий обед через ${Math.ceil(r.wait * 60)} мин.`}[r.why];
     }
-    return SW.use(u, P);
+    return SW.use(u, P) || HS.use(u, P);
   };
-  const place = name => name === 'class' ? {x: AISLE, y: 0, z: 59.8, yaw: Math.PI} : name === 'canteen' ? {x: VX, y: 0, z: 64.0, yaw: Math.PI / 2} : SW.place(name);   // bench only (?place=NAME): a start for a check or a picture
+  const place = name => name === 'class' ? {x: AISLE, y: 0, z: 59.8, yaw: Math.PI} : name === 'canteen' ? {x: VX, y: 0, z: 64.0, yaw: Math.PI / 2} : SW.place(name) || HS.place(name);   // bench only (?place=NAME): a start for a check or a picture
 
   // ---------- the loop ----------
   let tBoards = -1e9, curP = null;
   function tick({dt, pace, snap, now, P}) {
     const hour = hourNow();
     SW.tick({dt, pace, snap, now, hour, P});
+    HS.tick({dt, pace, snap, now, hour, P});
     curP = P;
     IS.set(D.school.teachers > 0); IM.set(D.market.stalls > 0);
     sync(P);
@@ -468,7 +471,7 @@ export function buildTown({THREE, scene, solids, floors, blockers, S, panel, tex
   S.sky.hour = -1;   // the sun is applied to the new paints at the next tick
   IS.set(false); IM.set(false);
   sync(null); boards();
-  return {pick, tick, label, can, use, place, LAND, works: SW, ROAD: SW.ROAD, hauler: SW.hauler, hulls: SW.hulls, crews: SW.crews, teachers, traders, stalls, boards,
+  return {pick, tick, label, can, use, place, LAND, TK, works: SW, hullShop: HS, ROAD: SW.ROAD, hauler: SW.hauler, hulls: SW.hulls, crews: SW.crews, teachers, traders, stalls, boards,
     panels: {works: SW.board, school: schoolBoard, market: marketBoard, timetable, lesson: lessonBoard, menu: marketMenu}, palletCrates: SW.palletCrates, storeCrates: SW.storeCrates, pad: SW.pad, hauled: SW.hauled,
     // the insides, for the checks: the rooms, the doorways, the people and what they sit on
     school: {inside: SI, door: SCHOOL_DOOR, rooms: {lobby: {x1: SI.x1, x2: SI.x2, z1: SI.z1, z2: PART_Z - 0.1}, classroom: {x1: SI.x1, x2: CLS_X - 0.1, z1: PART_Z + 0.1, z2: SI.z2}, workshop: {x1: CLS_X + 0.1, x2: SI.x2, z1: PART_Z + 0.1, z2: SI.z2}},

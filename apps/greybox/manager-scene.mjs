@@ -89,6 +89,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const eff = () => dStop ? 0 : speed;                                  // the speed the clock really has
   const speedText = () => dStop ? '⏸ ждёт решения' : `×${speed}`;
   const HOUR_S = 6;                      // real seconds in a game hour at ×1
+  // Bench only (?live=1): the town already at work, on the morning of its second day. The mayor before you opened the
+  // shuttle works the evening before (two crews, 12 modules a day), so the whole chain shows at once: the train with
+  // metal, the hull shop, the hauler with modules, the crews at the hull. The page asks for it unless the address says
+  // ?live=0 (`manager.mjs`); the checks open the bench without it.
+  if (Q.get('live') === '1') { district.advance(23.75); district.setShCrews(2, true); district.setFeed(12, true); district.advance(0.25); }
   if (Number(Q.get('at')) > 0) district.advance(Number(Q.get('at')));
   let tNow = 0;
 

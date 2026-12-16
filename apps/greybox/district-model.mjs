@@ -30,6 +30,15 @@
 //   tested at the door, and one with a hidden fault of the shop (`manager-model.mjs`, tired or untried hands) goes
 //   to the cage of returns instead of the store: the push of the shop shows here, a post away. A hand may take a
 //   module from the store and fit it into the hull (`handTake`, `handFit`): the same count the crews keep.
+//   Worked out further (16.12.2026): a shuttle is a hull and twelve modules. The hull is made next door, in «Цех
+//   корпусов» (`d.hulls`): metal comes by rail (a freight train at 07:00, 24 t), the shop works it into a hull
+//   (12 t, in named stages `HSTAGES`), a transporter takes the hull to the slip. With no hull on the slip the
+//   crews of the shuttle works stand. The hull shop is on the books of the fleet, as the hull kit was before (the
+//   hull is in the price of the shuttle): its people are its own, not the labour exchange's, and the mayor has
+//   no lever on it. Whose it should be is an open question of the design note. Metal is whole tonnes and
+//   conserved (`metalLedger`).
+//   What the test at the door returns goes back to the assembly shop on the empty hauler and lies at its gate
+//   (`d.dock.back`).
 // - Three services, each with staff from the labour exchange and a daily cost, each with an effect the shop
 //   already has a place for: medicine (medics shorten healing), education («Учебный центр»: teachers make
 //   newcomers come stronger and learn faster), commerce («Торговый ряд»: stalls; off shift discontent falls
@@ -58,11 +67,25 @@ export const CREW_PEOPLE = 2, CREW_RATE = 6;         // people in a crew of the 
 export const WORK_FROM = 6, WORK_TO = 22;            // the working hours of the shuttle works
 export const FEED_MAX = 24, FEED_STEP = 6;           // the lever: modules a day to the shuttle works
 export const WORKS_STORE = 36, HAUL_CAP = 12, HAUL_H = 2;   // what the works can hold; a trip of the hauler; hours one way
+export const UNLOAD_H = 0.5;   // the hauler stands this long at the receiving door: the modules go through the test one after another
 export const READY_MAX = 2, FLEET_H = 18;            // shuttles that can stand on the pad; the fleet takes them at 18:00
 export const SHUTTLE_PRICE = 1200, BONUS = 1500;     // the fleet pays for a shuttle; the governor's bonus for a quick one
 // the stages of one shuttle, by the share of its modules already fitted: what the crews do between two modules
-export const STAGES = [{at: 0, name: 'стапель и киль'}, {at: 0.14, name: 'шпангоуты'}, {at: 0.3, name: 'палуба'}, {at: 0.45, name: 'борта'},
-  {at: 0.72, name: 'крыша'}, {at: 0.84, name: 'крылья'}, {at: 0.92, name: 'оперение и двигатели'}, {at: 0.96, name: 'кабина и окраска'}];
+// (the hull itself comes whole from the hull shop: `HSTAGES`)
+export const STAGES = [{at: 0, name: 'корпус на стапеле'}, {at: 0.08, name: 'модули левого борта'}, {at: 0.5, name: 'модули правого борта'},
+  {at: 0.75, name: 'крылья'}, {at: 0.9, name: 'оперение и двигатели'}, {at: 0.96, name: 'кабина и окраска'}];
+// the hull shop: tonnes of metal in one hull, in the yard at most, on one train; the train stops at 07:00, is unloaded
+// for two hours, and takes an hour to come and an hour to go; tonnes worked into hulls in a day (16 working hours);
+// finished hulls that can wait for the slip; hours the transporter takes to the slip, and as many back
+export const HULL_METAL = 12, METAL_YARD = 48, TRAIN_CAP = 24;
+export const TRAIN_AT = 7, TRAIN_STAY_H = 2, TRAIN_RUN_H = 1;
+export const HULL_RATE = 18, HULL_READY_MAX = 2, HULL_TRIP_H = 1.5;
+// the stages of one hull, by the share of its metal already worked in
+export const HSTAGES = [{at: 0, name: 'раскрой листа'}, {at: 0.17, name: 'киль и полозья'}, {at: 0.33, name: 'шпангоуты'}, {at: 0.5, name: 'палуба'},
+  {at: 0.67, name: 'борта'}, {at: 0.84, name: 'крыша'}, {at: 0.96, name: 'контроль швов'}];
+// the people of the hull shop: its own staff, on the books of the fleet
+export const HULL_STAFF = [{name: 'Глеб Сомов', role: 'мастер'}, {name: 'Ринат Юсупов', role: 'резчик'}, {name: 'Олег Данилов', role: 'гибщик'},
+  {name: 'Вера Котова', role: 'сварщик'}, {name: 'Саша Мельник', role: 'сварщик'}, {name: 'Люба Зорина', role: 'крановщик'}, {name: 'Егор Панин', role: 'водитель транспортёра'}];
 export const REJECT_ASK = 3;                         // returns in two days that put a card on the mayor's stack
 export const CREWS_SH_MAX = 3, TEACH_MAX = 3, STALL_MAX = 3;
 export const WAGE_TOWN = {shuttle: 50, school: 70, market: 50};   // credits a day for one person
@@ -96,12 +119,14 @@ export function createDistrict(seed = 7) {
   const S = shop.s;
   const d = {
     post: 'shop', budget: 6000,
-    dock: {cap: DOCK_CAP, stock: 0, weak: 0, crewAt: null, crew: false, crews: 1},
+    dock: {cap: DOCK_CAP, stock: 0, weak: 0, crewAt: null, crew: false, crews: 1, back: 0},   // `back`: returns of the shuttle works, at the gate of the shop
     clinic: {medics: 1},
     // the town: the shuttle works (a pallet at the gate, a hauler, a store, a hull, a pad), the school, the market
     feed: 0,
     works: {crews: 0, queue: 0, trip: null, store: 0, inHull: 0, acc: 0, ready: 0, built: 0, taken: 0, starveH: 0, pickDay: 0, hauled: 0, idleH: 0,
-      queueWeak: 0, tested: 0, rejected: 0, lastIn: null, rejLog: [], inHands: 0, byHand: 0},
+      queueWeak: 0, tested: 0, rejected: 0, lastIn: null, rejLog: [], inHands: 0, byHand: 0, cage: 0, hull: 1, hullWaitH: 0},
+    // the hull shop. At the start one hull stands on the slip and 12 t lie in the yard: the stock the bench opens with (`came`)
+    hulls: {yard: HULL_METAL, work: 0, acc: 0, ready: 0, sent: 1, made: 1, came: 2 * HULL_METAL, train: null, trainDay: 0, trains: 0, trip: null, waitH: 0, starveH: 0, working: false, log: []},
     school: {teachers: 0}, market: {stalls: 0, boycott: 0, till: 0, mealAt: null},   // `till`: the takings of the market row (canteen meals), a named place apart from the district budget
     cap: CAPS.at(-1), levy: 0, bonus: null, books: {}, mod: {good: 0, shipped: 0, toWorks: 0, weak: 0, weakShipped: 0}, budget0: 6000, tPrev: 6,
     goal: {from: 'Губернатор', what: 'модулей в сутки флоту', now: 24, target: 36, byDay: 7, state: 'none', n: 1, asked: null},
@@ -133,7 +158,7 @@ export function createDistrict(seed = 7) {
   }
   const newcomers = () => S.people.filter(p => p.isNew && (p.state === 'staff' || p.state === 'coming')).length;
   const worksNeed = () => d.works.crews * CREW_RATE;   // modules a day the crews can fit
-  const inTransit = () => d.works.trip && !d.works.trip.in ? d.works.trip.n : 0;
+  const inTransit = () => { const T = d.works.trip; return T && !T.in ? T.n - (T.done || 0) : 0; };   // (on the bed of the hauler, not yet through the test)
   // of `n` modules taken from a heap of `total` with `weak` faulty ones in it, how many are faulty: the heap is mixed evenly
   const share = (n, total, weak) => total > 0 ? Math.min(weak, Math.round(n * weak / total)) : 0;
 
@@ -531,30 +556,103 @@ export function createDistrict(seed = 7) {
   // ---------- the shuttle works: the hauler, the crews, the pad, the fleet ----------
   const hourOf = t => ((t % 24) + 24) % 24;
   const worksPct = () => Math.min(1, (d.works.inHull + (d.works.inHull < SHUTTLE_N ? Math.min(1, d.works.acc) : 0)) / SHUTTLE_N);
+  // ---------- the hull shop: the train with metal, the hull in the jig, the transporter to the slip ----------
+  const hullNote = text => { d.hulls.log.push({t: S.t, text}); if (d.hulls.log.length > 12) d.hulls.log.shift(); };
+  const hullsPct = () => { const H = d.hulls; return Math.min(1, (H.work + (H.work < HULL_METAL ? Math.min(1, H.acc) : 0)) / HULL_METAL); };
+  const hullsStage = () => { const p = hullsPct(); let k = 0; HSTAGES.forEach((s, i) => { if (p + 1e-9 >= s.at) k = i; }); return k; };
+  // the number of the hull in the jig: the ones sent to the slip, the one on the road and the ones that wait come before it
+  const hullNo = () => { const H = d.hulls; return H.sent + (H.trip && !H.trip.in ? 1 : 0) + H.ready + 1; };
+  // why the hull shop stands, or '' when it works or may work
+  const hullsHold = () => {
+    const H = d.hulls, h = hourOf(S.t);
+    if (H.work >= HULL_METAL && H.ready >= HULL_READY_MAX) return 'готовые корпуса некуда ставить';
+    if (H.yard === 0 && H.work < HULL_METAL) return 'нет металла';
+    if (h < WORK_FROM || h >= WORK_TO) return 'ночь, цех стоит до 06:00';
+    return '';
+  };
+  function hullShop(dt) {
+    const H = d.hulls, W = d.works, day = dayOf(S.t), dayT = 6 + (day - 1) * 24;
+    // the train is ordered at the start of the day, when the yard has room for a whole one; the metal is on the rails from then on
+    if (H.trainDay !== day) {
+      H.trainDay = day;
+      if (!H.train && METAL_YARD - H.yard >= TRAIN_CAP) {
+        const t0 = dayT + TRAIN_AT - 6;
+        H.train = {n: TRAIN_CAP, left: TRAIN_CAP, tc: t0 - TRAIN_RUN_H, t0, t1: t0 + TRAIN_STAY_H, t2: t0 + TRAIN_STAY_H + TRAIN_RUN_H};
+        H.came += TRAIN_CAP; H.trains++;
+      }
+    }
+    if (H.train) {
+      const T = H.train;
+      // the crane takes the metal off tonne by tonne while the train stands
+      const moved = S.t < T.t0 ? 0 : Math.min(T.n, Math.floor(T.n * (S.t - T.t0) / (T.t1 - T.t0) + 1e-9)), k = moved - (T.n - T.left);
+      if (k > 0) { T.left -= k; H.yard += k; if (T.left === 0) hullNote(`Поезд разгружен: ${T.n} т металла на складе.`); }
+      if (S.t >= T.t2) H.train = null;
+    }
+    // the shop works the hours of the day: metal from the yard into the hull in the jig, tonne by tonne
+    const h = hourOf(S.t - dt / 2), hours = h >= WORK_FROM && h < WORK_TO;
+    const release = () => { if (H.work >= HULL_METAL && H.ready < HULL_READY_MAX) { H.ready++; H.made++; H.work = 0; H.acc = 0; hullNote(`Корпус № ${H.made} готов.`); } };
+    H.working = false;
+    if (hours) {
+      release();
+      if (H.work >= HULL_METAL) H.waitH += dt;
+      else if (H.yard > 0) {
+        H.working = true;
+        H.acc += HULL_RATE / (WORK_TO - WORK_FROM) * dt;
+        while (H.acc >= 1 && H.yard > 0 && H.work < HULL_METAL) { H.acc -= 1; H.yard--; H.work++; }
+        if (H.work >= HULL_METAL) H.acc = 0; else if (H.acc >= 1) H.acc = 0.999;
+        release();
+      } else { H.starveH += dt; H.acc = Math.min(H.acc, 0.999); }
+    }
+    // the transporter: a trip is a state of the model, as the hauler's (out with a hull to the slip, back empty)
+    if (H.trip && !H.trip.in && S.t >= H.trip.t1) { H.trip.in = true; W.hull = 1; H.sent++; hullNote(`Корпус № ${H.sent} на стапеле цеха челноков.`); }
+    if (H.trip && S.t >= H.trip.t2) H.trip = null;
+    if (!H.trip && !W.hull && H.ready > 0 && hours) { H.ready--; H.trip = {t0: S.t, t1: S.t + HULL_TRIP_H, t2: S.t + 2 * HULL_TRIP_H, in: false}; }
+  }
+  // metal is whole tonnes and conserved: what came by rail (and the stock of the start) is on the train, in the yard, in the jig,
+  // in a finished hull that waits, on the road, on the slip, or in a shuttle that was built
+  const metalLedger = () => {
+    const H = d.hulls, W = d.works, l = {came: H.came, rail: H.train ? H.train.left : 0, yard: H.yard, jig: H.work, ready: H.ready * HULL_METAL,
+      road: H.trip && !H.trip.in ? HULL_METAL : 0, slip: W.hull * HULL_METAL, shuttles: W.built * HULL_METAL};
+    l.sum = l.rail + l.yard + l.jig + l.ready + l.road + l.slip + l.shuttles;
+    return l;
+  };
   function town(dt) {
     const W = d.works;
     // the hauler: a trip is a state of the model (loaded out to the works, empty back); the scene draws where it is
     // at the door of the works every module is tested before it goes to the store; one with a hidden fault goes to the cage of returns
-    if (W.trip && !W.trip.in && S.t >= W.trip.t1) {
-      const n = W.trip.n, rej = W.trip.weak || 0;
-      W.store += n - rej; W.rejected += rej; W.tested += n; W.trip.in = true; W.hauled += n;
+    // the hauler stands at the door for `UNLOAD_H` and the modules leave its bed one by one, each through the test
+    const T = W.trip;
+    if (T && !T.in && S.t >= T.t1) {
+      // (what waited in the cage of returns rides back to the shop on the empty hauler; what is returned now waits for the next trip)
+      if (T.done == null) { T.done = 0; T.bad = 0; T.back0 = Math.min(W.cage, HAUL_CAP); }
+      const upTo = Math.min(T.n, Math.floor(T.n * (S.t - T.t1) / UNLOAD_H + 1e-9));
+      while (T.done < upTo) {
+        T.done++; W.tested++; W.hauled++;
+        if (share(T.done, T.n, T.weak || 0) > share(T.done - 1, T.n, T.weak || 0)) { T.bad++; W.rejected++; W.cage++; } else W.store++;
+      }
+    }
+    if (T && !T.in && T.done === T.n) {
+      const n = T.n, rej = T.bad;
+      W.cage -= T.back0; T.back = T.back0; T.in = true;
       W.lastIn = {n, rej, t: S.t};
       if (rej) { W.rejLog.push({day: dayOf(S.t), n: rej, of: n}); say(`Цех челноков: входной контроль вернул ${rej} из ${n} модулей, скрытый брак.`); }
       else W.rejLog.push({day: dayOf(S.t), n: 0, of: n});
       if (W.rejLog.length > 12) W.rejLog.shift();
       d.events.push({type: 'haulIn', n, rej});
     }
-    if (W.trip && S.t >= W.trip.t2) W.trip = null;
+    if (W.trip && S.t >= W.trip.t2) { d.dock.back += W.trip.back || 0; W.trip = null; }
     if (!W.trip && W.queue > 0) {
       const n = Math.min(W.queue, HAUL_CAP), weak = share(n, W.queue, W.queueWeak);
-      W.queue -= n; W.queueWeak -= weak; W.trip = {n, weak, t0: S.t, t1: S.t + HAUL_H, t2: S.t + 2 * HAUL_H, in: false};
+      W.queue -= n; W.queueWeak -= weak; W.trip = {n, weak, t0: S.t, t1: S.t + HAUL_H, tu: S.t + HAUL_H + UNLOAD_H, t2: S.t + 2 * HAUL_H + UNLOAD_H, in: false};
       d.events.push({type: 'haul', n});
     }
     // the crews: they work the hours of the day, fit one module after another into the hull, and stand when the store is empty
     const h = hourOf(S.t - dt / 2);
     W.working = false;
+    hullShop(dt);
     if (W.crews > 0 && h >= WORK_FROM && h < WORK_TO && W.inHull < SHUTTLE_N) {
-      if (W.store > 0) {
+      if (!W.hull) { W.hullWaitH += dt; W.idleH += dt; W.acc = Math.min(W.acc, 0.999); }   // the slip is empty: the hull is on its way, or not made yet
+      else if (W.store > 0) {
         W.starveH = 0; W.working = true;
         W.acc += W.crews * CREW_RATE / (WORK_TO - WORK_FROM) * dt;
         while (W.acc >= 1 && W.store > 0 && W.inHull < SHUTTLE_N) { W.acc -= 1; W.store--; W.inHull++; }
@@ -562,7 +660,7 @@ export function createDistrict(seed = 7) {
       } else { W.starveH += dt; W.idleH += dt; W.acc = Math.min(W.acc, 0.999); }
     }
     if (W.inHull >= SHUTTLE_N && W.ready < READY_MAX) {
-      W.ready++; W.built++; W.inHull = 0; W.acc = 0;
+      W.ready++; W.built++; W.inHull = 0; W.acc = 0; W.hull = 0;   // the hull leaves the slip as a shuttle
       say(`Цех челноков: челнок ${W.built} готов и стоит на площадке, флот заберёт его в ${FLEET_H}:00.`);
       d.events.push({type: 'shuttle', n: W.built});
     }
@@ -596,13 +694,15 @@ export function createDistrict(seed = 7) {
   }
   // modules are whole and conserved: what the shop made good is somewhere here (`back`: in the cage of returns; `hands`: carried by a hand)
   const ledger = () => {
-    const W = d.works, l = {good: d.mod.good, shipped: d.mod.shipped, gate: d.dock.stock, pallet: W.queue, road: inTransit(), store: W.store, hull: W.inHull, built: W.built * SHUTTLE_N, back: W.rejected, hands: W.inHands};
+    const W = d.works, l = {good: d.mod.good, shipped: d.mod.shipped, gate: d.dock.stock, pallet: W.queue, road: inTransit(), store: W.store, hull: W.inHull, built: W.built * SHUTTLE_N, back: W.rejected, hands: W.inHands,
+      // the returns, place by place: in the cage of the works, on the hauler going back, at the gate of the shop (their sum is `back`)
+      cage: W.cage, backRoad: W.trip && W.trip.in ? W.trip.back || 0 : 0, backGate: d.dock.back};
     l.sum = l.shipped + l.gate + l.pallet + l.road + l.store + l.hull + l.built + l.back + l.hands;
     return l;
   };
   // the same for the hidden faults: every one the shop made is at the gate, on the way, returned by the works, or gone to the fleet
   const weakLedger = () => {
-    const W = d.works, l = {made: d.mod.weak, gate: d.dock.weak, pallet: W.queueWeak, road: W.trip && !W.trip.in ? W.trip.weak || 0 : 0, back: W.rejected, fleet: d.mod.weakShipped};
+    const W = d.works, l = {made: d.mod.weak, gate: d.dock.weak, pallet: W.queueWeak, road: W.trip && !W.trip.in ? (W.trip.weak || 0) - (W.trip.bad || 0) : 0, back: W.rejected, fleet: d.mod.weakShipped};
     l.sum = l.gate + l.pallet + l.road + l.back + l.fleet;
     return l;
   };
@@ -612,6 +712,7 @@ export function createDistrict(seed = 7) {
   const worksHold = () => {
     const W = d.works, h = hourOf(S.t);
     if (W.crews === 0) return 'бригад нет';
+    if (!W.hull) return d.hulls.trip && !d.hulls.trip.in ? 'корпус везут из цеха корпусов' : 'нет корпуса';
     if (W.inHull >= SHUTTLE_N) return 'готов, площадка занята';
     if (W.store === 0) return 'нет модулей';
     if (h < WORK_FROM || h >= WORK_TO) return 'ночь, цех стоит до 06:00';
@@ -620,7 +721,7 @@ export function createDistrict(seed = 7) {
   // the hour the shuttle in work is done if modules keep coming, counted in the working hours of the works; null with no crews
   function worksEta() {
     const W = d.works;
-    if (W.crews === 0 || W.inHull >= SHUTTLE_N) return null;
+    if (W.crews === 0 || W.inHull >= SHUTTLE_N || !W.hull) return null;
     let left = (SHUTTLE_N - W.inHull - Math.min(1, W.acc)) / (W.crews * CREW_RATE / (WORK_TO - WORK_FROM)), t = S.t;
     for (let i = 0; i < 24 * 30 && left > 1e-9; i++) {
       const h = hourOf(t), next = Math.floor(t) + 1;
@@ -633,13 +734,13 @@ export function createDistrict(seed = 7) {
   // count is the one the crews keep: the store, the hull; between them the module is in the hand (`inHands`).
   function handTake() {
     const W = d.works;
-    if (W.inHands || W.store < 1 || W.inHull >= SHUTTLE_N) return false;
+    if (W.inHands || W.store < 1 || W.inHull >= SHUTTLE_N || !W.hull) return false;
     W.store--; W.inHands = 1;
     return true;
   }
   function handFit() {
     const W = d.works;
-    if (!W.inHands || W.inHull >= SHUTTLE_N) return false;
+    if (!W.inHands || W.inHull >= SHUTTLE_N || !W.hull) return false;
     W.inHands = 0; W.inHull++; W.byHand++;
     d.events.push({type: 'handFit', n: W.inHull});
     return true;
@@ -703,6 +804,7 @@ export function createDistrict(seed = 7) {
     shop, d, cand,
     advance, decide, appoint, setPost, setMedics, requestGoal,
     setFeed, setShCrews, setTeachers, setStalls, setCap, setLevy, buyMeal, ledger, weakLedger, worksPct, worksNeed, worksStage, worksHold, worksEta, handTake, handFit, handBack, pool, newcomers,
+    metalLedger, hullsPct, hullsStage, hullsHold, hullNo,
     staffOf: job => jobOf(job),
     setLever: (k, v) => LEVERS_T[k] ? LEVERS_T[k](v) : false,
     hireCrew: () => d.post === 'mayor' && crew(),

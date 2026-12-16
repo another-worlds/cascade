@@ -1,13 +1,15 @@
 // The shuttle works of the mayor's town, in the world (Misha's slice, a proposal). The numbers are
 // `district-model.mjs`'s (`d.works`); this file only draws them, reads them out and gives the hand its part.
 // - «Цех челноков» is a hall you walk into (a person door and, in the working hours, the open gate) with a pad in
-//   front of it. Inside, on the slip, stands the hull in work, nose to the gate. It grows by the stages of the
-//   model (`STAGES`: the keel, the ribs, the deck, the sides, the roof, the wings, the tail, the cabin), and under
-//   its deck are twelve bays: each module of the assembly shop that is fitted shows in its bay.
+//   front of it. Inside, on the slip, stands the hull in work, nose to the gate. The hull comes whole from the
+//   hull shop next door (`hulls-scene.mjs`; with none on the slip the crews stand); here it is fitted by the
+//   stages of the model (`STAGES`: the modules of the left side, of the right side, the wings, the tail, the
+//   cabin), and under its deck are twelve bays: each module of the assembly shop that is fitted shows in its bay.
 // - The way of a module: the hauler brings it from the pallet by the shop's cargo gate to the receiving door
 //   (the trip is a state of the model, `d.works.trip`, so the hauler is where the clock says it is); at the door
-//   it is tested; a good one goes to the racks, one with a hidden fault to the cage of returns; a carrier of a
-//   crew takes it from the rack and walks it to the hull, where the crew fits it.
+//   it is tested; a good one goes to the racks, one with a hidden fault to the cage of returns, and from there
+//   back to the gate of the assembly shop on the empty hauler; a carrier of a crew takes a good one from the rack
+//   and walks it to the hull, where the crew fits it.
 // - A finished shuttle is towed out through the gate to a place on the pad and stands there until the fleet
 //   takes it at 18:00 and it lifts off.
 // - The hand: E at the racks takes a module, E at the next empty bay fits it (`handTake`, `handFit`); it is the
@@ -16,15 +18,15 @@
 // - The plan board on the east wall shows the stages, the bays, what the incoming test let through and when the
 //   shuttle will be done; a card rises to the mayor when the cage of returns fills (`reject` in the model).
 //
-// Greybox simplifications, marked: the hull kit (ribs, plates, wings, the cabin) lies staged by the east wall
-// and is not counted by the model (it is the fleet's, in the price of the shuttle); the crews walk at a human
+// Greybox simplifications, marked: what is hung on the hull (the wings, the tail with the engines, the cabin) lies
+// staged by the east wall and is not counted by the model (it is the fleet's, in the price of the shuttle); the crews walk at a human
 // pace while the bench clock runs 600 times faster, so a carrier's trips are not counted one to one with the
 // bays (the bays show the model's count); beyond the person door nobody is drawn; the loader of the assembly
 // shop is not drawn carrying the pallet's modules; the pile at the dock ramp (`S.dock.arrived`) is cut here to
 // what the dock will carry, so the picture does not show more than the model ships.
 import { SHUTTLE_N, CREW_PEOPLE, CREW_RATE, WAGE_TOWN, SHUTTLE_PRICE, FLEET_H, HAUL_H, WORKS_STORE, STAGES, WORK_FROM, WORK_TO } from './district-model.mjs';
 import { dayOf } from './manager-model.mjs';
-import { LAND } from './town-kit.mjs';
+import { LAND, HULL_PARTS } from './town-kit.mjs';
 
 // the hauler's road: from the pallet by the shop's cargo gate along the north road, then down the lane between
 // the training centre and the hall to the receiving door
@@ -85,7 +87,8 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
     gate.m.scale.set(G.x2 - G.x1, h, 0.14); gate.m.position.set((G.x1 + G.x2) / 2, G.h - h / 2, H.z1 + 0.2);
     gate.s.y1 = G.h - h;   // rolled up past the head, it lets the body through
   }
-  const gateWanted = hour => (W.crews > 0 && hour >= WORK_FROM && hour < WORK_TO) || hulls.some(h => h.state === 'tow');
+  // (the gate is up in the working hours, for a tow, and while the transporter of the hull shop is on its trip to the slip and back)
+  const gateWanted = hour => (W.crews > 0 && hour >= WORK_FROM && hour < WORK_TO) || hulls.some(h => h.state === 'tow') || !!D.hulls.trip;
 
   // ---------- the pallet by the cargo gate of the shop, where the modules for the works wait for the hauler ----------
   const B0 = LAND.bay;
@@ -94,6 +97,13 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   deco(B0.x - 0.08, 0, B0.z - 2.3, B0.x + 0.08, 2.9, B0.z - 2.2, M.frame);
   const palletCrates = Array.from({length: 24}, (_, i) => put(scene, B0.x - 1.2 + (i % 4) * 0.85, 0.52 + Math.floor(i / 12) * 0.76, B0.z - 1.0 + (Math.floor(i / 4) % 3) * 0.85, 0.8, 0.7, 0.8, M.crate, {kind: 'town', what: 'pallet'}));
   pick.push(...palletCrates);
+  // the returns of the works: the hauler brings them back and they lie here, beside the pallet
+  const BK = LAND.back;
+  deco(BK.x - 1.6, -0.06, BK.z - 1.6, BK.x + 1.6, 0.12, BK.z + 1.6, M.frame);
+  sign('ВОЗВРАТ ЦЕХА ЧЕЛНОКОВ', 5, 0.7, BK.x, 2.4, BK.z - 1.65, 'n', INK.attention);
+  deco(BK.x - 0.08, 0, BK.z - 1.7, BK.x + 0.08, 2.5, BK.z - 1.6, M.frame);
+  const backCrates = Array.from({length: 18}, (_, i) => put(scene, BK.x - 0.85 + (i % 3) * 0.85, 0.52 + Math.floor(i / 9) * 0.76, BK.z - 0.85 + (Math.floor(i / 3) % 3) * 0.85, 0.8, 0.7, 0.8, M.bad, {kind: 'town', what: 'back'}));
+  pick.push(...backCrates);
 
   // ---------- receiving: the test at the door, the racks of the store, the cage of returns ----------
   // the racks stand along the north wall, west of the gate: twelve columns, three shelves
@@ -131,22 +141,11 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   const cageSign = sign('ВОЗВРАТ В СБОРОЧНЫЙ ЦЕХ', 3.6, 0.5, IX1 + 0.02, 2.9, (CG.z1 + CG.z2) / 2, 'e', INK.attention);
   set(cageSign.mesh, {what: 'cage'});
 
-  // ---------- the shuttles: a hull of boxes that grows by the stages of the model ----------
-  // x along the hull, nose at +x; `st` is the stage of `STAGES` the part comes with; a finished hull takes the paint of the fleet
-  const FRAME = 'frame', PLATE = 'plate', at = k => STAGES[k].at;
-  const PARTS = [
-    [0, [-6.5, 0, -2.6, 6.5, 0.8, -2.2], FRAME], [0, [-6.5, 0, 2.2, 6.5, 0.8, 2.6], FRAME],
-    ...[-5, 0, 5].map(x => [0, [x - 0.2, 0, -2.6, x + 0.2, 0.8, 2.6], FRAME]),
-    [0, [-6.5, 1.0, -0.5, 6.5, 1.5, 0.5], FRAME],
-    ...[-5.5, -3.3, -1.1, 1.1, 3.3, 5.5].map(x => [1, [x - 0.12, 1.5, -2.1, x + 0.12, 4.0, 2.1], FRAME]),
-    [2, [-6.5, 1.5, -2.2, 6.5, 1.7, 2.2], PLATE],
-    [3, [-6.5, 1.7, -2.2, 6.0, 2.9, -2.1], PLATE], [3, [-6.5, 1.7, 2.1, 6.0, 2.9, 2.2], PLATE],
-    [3.5, [-6.0, 2.9, -2.2, 5.5, 4.0, -2.1], PLATE], [3.5, [-6.0, 2.9, 2.1, 5.5, 4.0, 2.2], PLATE],
-    [4, [-5.8, 4.0, -2.2, 5.0, 4.2, 2.2], PLATE],
-    [5, [-3.5, 2.3, -6.2, 1.5, 2.6, -2.2], PLATE], [5, [-3.5, 2.3, 2.2, 1.5, 2.6, 6.2], PLATE],
-    [6, [-6.6, 4.0, -0.15, -4.2, 6.2, 0.15], PLATE], [6, [-7.4, 1.8, -1.6, -6.5, 3.6, -0.4], FRAME], [6, [-7.4, 1.8, 0.4, -6.5, 3.6, 1.6], FRAME],
-    [7, [5.5, 1.8, -1.6, 8.0, 3.8, 1.6], PLATE], [7, [8.0, 2.4, -0.8, 9.0, 3.2, 0.8], PLATE], [7, [6.0, 3.8, -1.2, 7.6, 4.2, 1.2], 'glass'], [7, [-6.0, 2.9, -2.25, 5.5, 3.2, -2.2], 'stripe'],
-  ].map(([st, b, kind]) => [st === 3.5 ? (at(3) + at(4)) / 2 : at(st), b, kind]);   // (the upper sides come between two stages)
+  // ---------- the shuttles: a hull of boxes; what is hung on it comes with the stages of the model ----------
+  // the hull itself comes whole from the hull shop; the wings, the tail and the cabin come with the last three stages of
+  // `STAGES`; a finished shuttle takes the paint of the fleet
+  const HUNG = {wing: STAGES[3].at, tail: STAGES[4].at, cabin: STAGES[5].at};
+  const PARTS = HULL_PARTS.map(([part, b, kind]) => [HUNG[part] || 0, b, kind]);
   // the twelve bays under the deck: six along the left side from the tail to the nose, then six along the right
   const BAY = Array.from({length: SHUTTLE_N}, (_, i) => ({side: i < 6 ? -1 : 1, x: -5 + (i % 6) * 2}));
   const bayWorld = i => ({x: SL.x + BAY[i].side * 1.35, z: SL.z - BAY[i].x});
@@ -221,7 +220,8 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
     const pct = district.worksPct();
     if (work.state === 'work' && (Math.abs(work.pct - pct) > 1e-6 || work.n !== W.inHull)) showHull(work, pct, W.inHull);
     // the cradle of the next hull is rolled onto the slip when the finished shuttle has left the hall
-    const clear = !hulls.some(h => h.state === 'tow' && h.g.position.z > H.z1 - 8);
+    // (and the slip is empty until the transporter of the hull shop has brought the next hull: `W.hull`)
+    const clear = W.hull === 1 && !hulls.some(h => h.state === 'tow' && h.g.position.z > H.z1 - 8);
     if (work.g.visible !== clear) { work.g.visible = clear; placeHull(work, SL.x, SL.z, 0, Math.PI / 2); }
   }
   // a bench started with a pad already holding shuttles (`?at=`): they stand where they should
@@ -232,21 +232,23 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   const slot = set(put(scene, 0, 1.15, 0, 0.8, 0.6, 0.8, I.slot), {what: 'bay', i: 0});
   // the marks of the bays on the cradle: green for a fitted module, amber for the next
   const bayMarks = BAY.map((b, i) => { const w = bayWorld(i); return set(put(scene, SL.x + b.side * 2.63, 0.4, w.z, 0.06, 0.5, 0.7, I.off), {what: 'bay', i}); });
+  // the empty slip: a plate on the floor the eyes can read while the next hull is on its way
+  const slipPlate = set(put(scene, SL.x, 0.02, SL.z - 0.75, 5.2, 0.04, 16.5, I.off), {what: 'slip'});
 
-  // ---------- the hull kit, staged by the east wall: each lot leaves when its stage is reached ----------
+  // ---------- what is hung on the hull, staged by the east wall: each lot leaves when its stage is reached ----------
+  // (the lots are laid out anew for every hull that comes to the slip)
   const KIT = [
-    [1, 'шпангоуты', [[138, 0, 57, 142.2, 0.9, 59.6]]], [2, 'палуба', [[138, 0, 60.6, 144.5, 0.45, 62.8]]], [3, 'листы бортов', [[138, 0, 63.8, 144, 0.9, 66]]],
-    [4, 'листы крыши', [[145, 0, 63.8, 148.8, 0.5, 66]]], [5, 'крылья', [[138, 0.9, 67.2, 143, 1.2, 71.2], [143.6, 0.9, 67.2, 148.6, 1.2, 71.2], [138.4, 0, 68, 138.7, 0.9, 70.4], [142.3, 0, 68, 142.6, 0.9, 70.4], [144, 0, 68, 144.3, 0.9, 70.4], [147.9, 0, 68, 148.2, 0.9, 70.4]]],
-    [6, 'оперение и двигатели', [[145.6, 0, 57, 146.8, 1.8, 59.4], [147.2, 0, 57, 148.4, 1.8, 59.4]]], [7, 'кабина', [[146, 0, 60.4, 148.4, 0.6, 62.8], [146.2, 0.6, 60.6, 148.2, 1.5, 62.6]]],
+    [3, 'крылья', [[138, 0.9, 67.2, 143, 1.2, 71.2], [143.6, 0.9, 67.2, 148.6, 1.2, 71.2], [138.4, 0, 68, 138.7, 0.9, 70.4], [142.3, 0, 68, 142.6, 0.9, 70.4], [144, 0, 68, 144.3, 0.9, 70.4], [147.9, 0, 68, 148.2, 0.9, 70.4]]],
+    [4, 'оперение и двигатели', [[145.6, 0, 57, 146.8, 1.8, 59.4], [147.2, 0, 57, 148.4, 1.8, 59.4]]], [5, 'кабина', [[146, 0, 60.4, 148.4, 0.6, 62.8], [146.2, 0.6, 60.6, 148.2, 1.5, 62.6]]],
   ].map(([st, name, boxes]) => {
     const g = new THREE.Group(); scene.add(g);
-    boxes.forEach((b, k) => box(g, b, st === 7 && k === 1 ? I.glass : b[4] - b[1] < 0.4 || k < 2 ? I.kit : I.steel));
+    boxes.forEach((b, k) => box(g, b, st === 5 && k === 1 ? I.glass : b[4] - b[1] < 0.4 || k < 2 ? I.kit : I.steel));
     tag(g, 'kit', {st, name});
     const bb = boxes.reduce((a, b) => ({x1: Math.min(a.x1, b[0]), x2: Math.max(a.x2, b[3]), z1: Math.min(a.z1, b[2]), z2: Math.max(a.z2, b[5]), top: Math.max(a.top, b[4])}), {x1: 1e9, x2: -1e9, z1: 1e9, z2: -1e9, top: 0});
     const solid = {x1: bb.x1, x2: bb.x2, z1: bb.z1, z2: bb.z2, y1: 0, y2: bb.top}; solids.push(solid);
     return {st, name, g, solid, top: bb.top};
   });
-  sign('КОМПЛЕКТ КОРПУСА · ПОСТАВКА ФЛОТА', 7, 0.5, 143.2, 4.4, IZ2 - 0.02, 'n', INK.dim);
+  sign('НАВЕСНОЕ: КРЫЛЬЯ, ОПЕРЕНИЕ, КАБИНА · ПОСТАВКА ФЛОТА', 9, 0.5, 143.2, 4.4, IZ2 - 0.02, 'n', INK.dim);
 
   // ---------- the foreman's corner and the plan board ----------
   ob(144.2, 0, 51.0, 147.2, 0.78, 52.2, I.bench);
@@ -357,13 +359,16 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
     const t = W.trip;
     let s = 0, yaw = Math.atan2(road[1].x - road[0].x, road[1].z - road[0].z), loaded = false;
     if (t) {
-      // (it is at the door a little before the modules are counted in: the last twentieth of the way out it stands and is unloaded)
+      // (it is at the door a little before the first module is tested, and stands there while the modules leave its bed one by one:
+      // `UNLOAD_H` of the model; then it turns and goes back)
       if (!t.in) { const k = Math.max(0, Math.min(1, (shop.s.t - t.t0) / (t.t1 - t.t0) / 0.95)); s = roadLen * k; loaded = true; const a = along(s); yaw = a.yaw; }
-      else { const k = Math.max(0, Math.min(1, (shop.s.t - t.t1) / (t.t2 - t.t1))); s = roadLen * (1 - k); const a = along(s); yaw = a.yaw + Math.PI; }
+      else { const k = Math.max(0, Math.min(1, (shop.s.t - t.tu) / (t.t2 - t.tu))); s = roadLen * (1 - k); const a = along(s); yaw = a.yaw + Math.PI; }
     }
     const a = along(s);
     hauler.position.set(a.x, 0, a.z); hauler.rotation.y = yaw;
-    load.forEach((m, i) => seen(m, loaded && i < t.n));
+    // (out it carries the modules; back, what the cage of returns held: red crates)
+    const nLoad = !t ? 0 : t.in ? t.back || 0 : t.n - (t.done || 0), red = !!t && t.in;
+    load.forEach((m, i) => { seen(m, i < nLoad); const mat = red ? M.bad : M.crate; if (m.material !== mat) m.material = mat; });
     const c = Math.abs(Math.cos(yaw)) > 0.7, hx = c ? 1.3 : 2.6, hz = c ? 2.6 : 1.3;
     Object.assign(haulSolid, {x1: a.x - hx, x2: a.x + hx, z1: a.z - hz, z2: a.z + hz});
   }
@@ -393,7 +398,7 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   let boardKey = '', planKey = '', testKey = '';
   function boards() {
     const pct = Math.round(district.worksPct() * 100), need = district.worksNeed();
-    const onRoad = (W.trip && !W.trip.in ? W.trip.n : 0);
+    const onRoad = (W.trip && !W.trip.in ? W.trip.n - (W.trip.done || 0) : 0);
     const lines = ['ЦЕХ ЧЕЛНОКОВ', `бригад ${W.crews} · людей ${W.crews * CREW_PEOPLE} · ${W.crews * CREW_PEOPLE * WAGE_TOWN.shuttle} кр в сутки`,
       `построено ${W.built} · ждут флот ${W.ready} · в работе ${W.inHull >= SHUTTLE_N ? 'готов, площадка занята' : pct + ' %'}`,
       `модулей в сутки: нужно ${need}, цех даёт ${D.feed}`, `склад ${W.store} · в пути ${onRoad} · у ворот ${W.queue} · флот берёт в ${FLEET_H}:00 по ${SHUTTLE_PRICE} кр`,
@@ -449,6 +454,7 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
         const h = u.hull != null ? hulls[u.hull] : work;
         if (u.what === 'hull' && h !== work) return `Готовый челнок на площадке: флот заберёт в ${FLEET_H}:00 и заплатит ${SHUTTLE_PRICE} кр`;
         if (u.what === 'hull' || h !== work) return h !== work ? 'Модуль СМ-4 в отсеке готового челнока' : `Стапель: челнок № ${W.built + 1}, этап «${stageName()}», ${pct} % · модулей ${W.inHull} из ${SHUTTLE_N} · ${hold ? 'стоит: ' + hold : 'бригады работают'}`;
+        if (!W.hull) return `Отсек ${u.i + 1}: корпуса на стапеле нет`;
         const n = u.i + 1;
         if (u.i < W.inHull) return `Отсек ${n}: модуль СМ-4 стоит`;
         if (u.i > W.inHull) return `Отсек ${n}: пуст, очередь после отсека ${W.inHull + 1}`;
@@ -456,14 +462,16 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
       }
       case 'store': return `Склад модулей цеха челноков: ${W.store} из ${WORKS_STORE}` + (!near ? '' : W.inHands ? ' · E — вернуть модуль' : full() ? ' · корпус полон' : W.store ? ' · E — взять модуль' : '');
       case 'test': return `Входной контроль: проверено ${W.tested}, возврат ${W.rejected}` + (W.lastIn ? ` · последняя партия ${W.lastIn.n}, в возврат ${W.lastIn.rej}` : '');
-      case 'cage': return `Возврат в сборочный цех: ${W.rejected} со скрытым браком. Его дают уставшие и неопытные руки`;
+      case 'slip': return `Стапель пуст: ${D.hulls.trip && !D.hulls.trip.in ? 'корпус № ' + (W.built + 1) + ' везут из цеха корпусов' : D.hulls.ready ? 'корпус готов в цехе корпусов, транспортёр выйдет в рабочие часы' : 'корпус № ' + (W.built + 1) + ' ещё в цехе корпусов, ' + Math.round(district.hullsPct() * 100) + ' %'}`;
+      case 'cage': return `Возврат в сборочный цех: в клетке ${W.cage}, всего возвращено ${W.rejected}. Скрытый брак дают уставшие и неопытные руки; клетку увозит обратный рейс тягача`;
+      case 'back': return `Возврат цеха челноков: ${D.dock.back} модулей со скрытым браком лежат у ворот сборочного цеха. Что с ними делать, на стенде не решено`;
       case 'crew': { const p = names()[u.i], f = crew[u.i]; return `${p ? p.name : 'Сборщик'} · бригада ${Math.floor(u.i / 2) + 1} цеха челноков · ${f.doing} · ${WAGE_TOWN.shuttle} кр в сутки`; }
-      case 'kit': return `Комплект корпуса, ${u.name}: ждёт этапа «${STAGES[u.st].name}» · поставка флота, в цене челнока`;
+      case 'kit': return `Навесное, ${u.name}: ждёт этапа «${STAGES[u.st].name}» · поставка флота, в цене челнока`;
       case 'plan': return `График сборки: челнок № ${W.built + 1}, этап «${stageName()}» · ${etaText()}`;
       case 'crane': return 'Мостовой кран цеха челноков: стоит над отсеком в работе';
       case 'gate': return `Ворота цеха челноков: ${gate.k > 0.5 ? 'открыты' : 'закрыты'}, рабочие часы ${WORK_FROM}:00–${WORK_TO}:00 · рядом дверь для людей`;
       case 'pallet': return `У ворот цеха ждут вывоза для цеха челноков: ${W.queue}`;
-      case 'hauler': return W.trip ? (W.trip.in ? 'Тягач модулей: порожний, едет к воротам цеха' : `Тягач модулей: везёт ${W.trip.n} к цеху челноков, дорога ${HAUL_H} ч`) : 'Тягач модулей: ждёт модулей у ворот цеха';
+      case 'hauler': return W.trip ? (W.trip.in ? (W.trip.back ? `Тягач модулей: везёт ${W.trip.back} возвратов к воротам сборочного цеха` : 'Тягач модулей: порожний, едет к воротам цеха') : W.trip.done != null ? `Тягач модулей: под разгрузкой у приёмной двери, на платформе ${W.trip.n - W.trip.done} из ${W.trip.n}` : `Тягач модулей: везёт ${W.trip.n} к цеху челноков, дорога ${HAUL_H} ч`) : 'Тягач модулей: ждёт модулей у ворот цеха';
       default: return null;
     }
   }
@@ -474,7 +482,8 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
     placeHauler();
     palletCrates.forEach((m, i) => seen(m, i < W.queue));
     storeCrates.forEach((m, i) => seen(m, i < W.store));
-    cageCrates.forEach((m, i) => seen(m, i < W.rejected));
+    cageCrates.forEach((m, i) => seen(m, i < W.cage));
+    backCrates.forEach((m, i) => seen(m, i < D.dock.back));
     // the gate follows the hours of the works, and so does the light of the hall
     const want = gateWanted(hour) ? 1 : 0;
     const dH = Math.max(0, shop.s.t - tGate); tGate = shop.s.t;
@@ -489,8 +498,9 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
     crane.position.z += Math.max(-dt * pace, Math.min(dt * pace, zc - crane.position.z)) * (snap ? 1e3 : 1);
     if (Math.abs(crane.position.z - zc) < 0.02 || snap) crane.position.z = zc;
     const st = district.worksStage(), done = full();
-    for (const k of KIT) { const on = !done && st < k.st; if (k.g.visible !== on) { k.g.visible = on; k.solid.y2 = on ? k.top : -9; k.solid.y1 = on ? 0 : -9; } }
-    bayMarks.forEach((m, i) => { m.material = i < W.inHull ? I.ok : i === W.inHull ? I.warn : I.off; });
+    for (const k of KIT) { const on = W.hull === 1 && !done && st < k.st; if (k.g.visible !== on) { k.g.visible = on; k.solid.y2 = on ? k.top : -9; k.solid.y1 = on ? 0 : -9; } }
+    bayMarks.forEach((m, i) => { m.material = !W.hull ? I.off : i < W.inHull ? I.ok : i === W.inHull ? I.warn : I.off; });
+    seen(slipPlate, !W.hull);
     const open = !done && work.state === 'work' && work.g.visible;
     seen(slot, open);
     if (open) { const b = bayWorld(W.inHull); slot.position.set(b.x, 1.15, b.z); slot.userData.i = W.inHull; }
@@ -508,6 +518,6 @@ export function buildShuttleWorks({THREE, scene, solids, blockers, S, text, INK,
   const place = name => name === 'slip' ? {x: SL.x - 6.5, y: 0, z: SL.z + 2, yaw: -Math.PI / 2} : name === 'racks' ? {x: RK.x + 1, y: 0, z: RK.z + 1.5, yaw: 0} : null;
   placeGate();
   boards();
-  return {tick, label, can, use, place, boards, board: boardW, planBoard, testBoard, ROAD, hauler, hulls, crews: {list: crew}, crew, palletCrates, storeCrates, cageCrates, bayMarks, bayWorld, rackAt, gate, crane, kit: KIT, inHand, slot, hallLights, strips,
+  return {tick, label, can, use, place, boards, board: boardW, planBoard, testBoard, ROAD, hauler, hulls, crews: {list: crew}, crew, palletCrates, storeCrates, cageCrates, backCrates, slipPlate, load, bayMarks, bayWorld, rackAt, gate, crane, kit: KIT, inHand, slot, hallLights, strips,
     pad: () => ({work, ready: readyHulls.slice()}), hauled: () => ({roadLen}), inside: {x1: IX1, x2: IX2, z1: IZ1, z2: IZ2}};
 }

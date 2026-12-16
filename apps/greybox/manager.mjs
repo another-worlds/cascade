@@ -18,7 +18,10 @@ try { fetch('./day1.html', {method: 'HEAD'}).then(r => { ui.day1 = r.ok; }, () =
 let capital = null;
 try { const r = await fetch('./capital.json'); if (r.ok) capital = await r.json(); } catch { /* no copy here */ }
 const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const game = run({THREE, canvas, ui, size: () => [innerWidth, innerHeight], search: location.search,
+// The page opens on the town already at work (`?live=1`, see manager-scene.mjs), unless the address says ?live=0.
+const query = new URLSearchParams(location.search);
+if (!query.has('live')) query.set('live', '1');
+const game = run({THREE, canvas, ui, size: () => [innerWidth, innerHeight], search: '?' + query,
   pixelRatio: globalThis.devicePixelRatio || 1, makeCanvas, capital});
 globalThis.__manager = game.api;
 addEventListener('resize', game.resize);
