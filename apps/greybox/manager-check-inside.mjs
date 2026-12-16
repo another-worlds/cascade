@@ -767,6 +767,8 @@ if (want('shuttle')) {
     // (the cage holds what waits for the hauler; the board counts all that was ever returned)
     for (let i = 0; i < 24 * 10 * 10 && !(W.rejected >= 3 && W.cage >= 1); i++) { A.district.advance(0.1); h.tick(1); }
     A.district.advance(0.05); h.tick(40);
+    // (the boards of the town repaint twice a second while the time goes on: a return in the last half second shows at the next round)
+    h.until(() => h.texts(SW.testBoard).includes(`возврат ${W.rejected}: `), 60);
     const cage = SW.cageCrates.filter(m => m.visible).length, tb = h.texts(SW.testBoard);
     check(W.rejected >= 3 && W.cage >= 1 && cage === Math.min(12, W.cage) && tb.includes(`возврат ${W.rejected}: скрытый брак`) && tb.includes(`проверено ${W.tested}`), 'shuttle returns: the cage by the receiving door holds what the test returned and the hauler has not yet taken, and the board of the test stand counts all the returns', `${cage} in the cage of ${W.rejected} returned · ${tb}`);
     h.aimAt(h.mid(SW.cageCrates[0]));

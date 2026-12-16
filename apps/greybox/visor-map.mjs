@@ -601,11 +601,11 @@ export function paintMap(g, W, H, s, tools = {}) {
   // the vehicles of the works at their live places
   for (const v of live.veh) {
     if (!v.on || span > 1500) continue;
-    const pts = rot(v.x, v.z, v.hw, v.hl, v.yaw), c = {supply: '#4f94c0', out: '#d9703d', fork: '#e8c43c'}[v.k], cx = X(v.x), cy = Y(v.z);
+    const pts = rot(v.x, v.z, v.hw, v.hl, v.yaw), c = {supply: '#4f94c0', out: '#d9703d', fork: '#e8c43c', tug: '#5fcf98'}[v.k], cx = X(v.x), cy = Y(v.z);
     if (!near(cx, cy, 30)) continue;
     if (v.hl * 2 * k < 6) { g.beginPath(); g.arc(cx, cy, 4, 0, Math.PI * 2); g.fillStyle = c; g.fill(); } else { poly(pts); g.fillStyle = c; g.fill(); g.strokeStyle = 'rgba(7,13,23,0.8)'; g.lineWidth = 1.5; g.stroke(); }
     if (span < 300) {
-      const nm = {supply: 'машина с сырьём', out: 'машина в док', fork: 'погрузчик'}[v.k], ld = v.k === 'supply' ? 'компл.' : 'мод.';
+      const nm = {supply: 'машина с сырьём', out: 'машина в док', fork: 'погрузчик', tug: 'развозчик'}[v.k], ld = v.k === 'supply' || v.k === 'tug' ? 'компл.' : 'мод.';
       if (v.load > 0) rec({id: 'veh.' + v.k, v: v.load});
       label(v.load > 0 ? `${nm} · ${fmt(v.load)} ${ld}` : nm, cx, cy, 16, c, 48, {cands: [[0, -26], [0, 26], [90, 0], [-90, 0]]});
     }
