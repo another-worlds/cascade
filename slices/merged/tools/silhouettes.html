@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Силуэты К-12 и пирата, 4 вида</title>
+<meta name="claude:search" content="Чертёжный лист силуэтов двух кораблей игры Каскад: двухпалубный грузовик длиной 64 метра и пиратский корабль 36 метров, каждый в четырёх видах (три четверти спереди, сбоку, сверху, спереди), чёрные массы на светлом фоне с фигурой человека для масштаба.">
+<style>
+body{margin:0;background:#e9e6df;font:15px "IBM Plex Sans",system-ui,sans-serif;color:#15181c}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="../three.min.js"></script>
+<script>
+// Proportion study (HANDOVER item 4, step 1): the masses of the new K-12 (after the Starlancer TAC, Alex 18.12) and of the
+// pirates' ship (after the Cutlass Black), as black silhouettes in four views with a 1.8 m figure for scale. Ship frame:
+// nose -z, up +y, right +x, metres; the floor of the lower deck is y 0. The same masses go into src/02s-ship.js.
+{
+const T = THREE;
+// [w, h, l, x, y, z, taperFrontW, taperFrontH] boxes; a taper scales the -z face
+const SHIPS = {
+  'К-12, 64 м': [
+    [12, 9, 44, 0, 4.5, 4, .92, .95],       // the fuselage: the hold below (4.6 m), the crew deck above (3.4 m)
+    [10.6, 7, 14, 0, 5.6, -25, .32, .42],   // the long nose: the bridge glass at its top, the chin down to the hold
+    [8.4, 2.6, 34, 0, 10.3, 2, .55, .6],    // the spine over the crew deck, with the turrets
+    [7, 6.5, 28, 13, 5, 12, .55, .7],       // the engine pods at the living quarters (the deck plan's two big pods)
+    [7, 6.5, 28, -13, 5, 12, .55, .7],
+    [6, 1.2, 14, 8.5, 5, 10, 1, 1],         // the pylons from the fuselage to the pods
+    [6, 1.2, 14, -8.5, 5, 10, 1, 1],
+    [10, 8, 6, 0, 4.5, 29, 1, 1],           // engineering at the tail, the main exhausts
+    [.6, 5, 9, 0, 13.5, 20, 1, .3],         // the dorsal fin
+    [8, 2, 10, 0, 0, 22, 1, 1],             // the ramp housing under the tail
+  ],
+  'пират, 36 м': [
+    [7, 5.5, 28, 0, 3.5, -2, 1, 1],         // the body: one deck, the troop and cargo bay with side doors
+    [5, 3.6, 8, 0, 4.6, -18, .5, .6],       // the cockpit nose, glass on top
+    [22, .8, 10, 0, 4, 6, .6, 1],           // the wing
+    [3, 3, 14, 7.5, 3.8, 8, .8, .8],        // the two engine booms
+    [3, 3, 14, -7.5, 3.8, 8, .8, .8],
+    [.5, 4, 6, 7.5, 6.4, 11, 1, .4],        // twin fins on the booms
+    [.5, 4, 6, -7.5, 6.4, 11, 1, .4],
+    [4, 2, 6, 0, 1, 11, 1, 1],              // the ramp at the back
+  ],
+};
+const ren = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+ren.setClearColor(0xe9e6df); ren.autoClear = false; ren.clear();
+const black = new T.MeshBasicMaterial({ color: 0x15181c }), man = new T.MeshBasicMaterial({ color: 0xc8322a });
+function build(parts) {
+  const g = new T.Group();
+  for (const [w, h, l, x, y, z, fw, fh] of parts) {
+    const geo = new T.BoxGeometry(w, h, l), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) < 0) { p.setX(i, p.getX(i) * fw); p.setY(i, p.getY(i) * fh); }
+    const m = new T.Mesh(geo, black); m.position.set(x, y, z); g.add(m);
+  }
+  const f = new T.Mesh(new T.BoxGeometry(.5, 1.8, .3), man); f.position.set(0, .9, -40); g.add(f);   // a person, 1.8 m, in front of the nose
+  return g;
+}
+const views = [['три четверти спереди', [1, .55, -1.3]], ['сбоку', [1, 0, 0]], ['сверху', [0, 1, .0001]], ['спереди', [0, 0, -1]]];
+const names = Object.keys(SHIPS), cw = 1920 / 4, ch = 1080 / 2;
+const ctx2 = [];
+names.forEach((n, row) => {
+  const scene = new T.Scene(); scene.add(build(SHIPS[n]));
+  views.forEach(([vn, d], col) => {
+    const half = 40, cam = new T.OrthographicCamera(-half, half, half * ch / cw, -half * ch / cw, .1, 1000);   // the same scale in every cell
+    const dir = new T.Vector3(...d).normalize(); cam.position.copy(dir.multiplyScalar(300)).add(new T.Vector3(0, 5, -4)); cam.up.set(0, d[1] > .9 ? 0 : 1, d[1] > .9 ? -1 : 0); cam.lookAt(0, 5, -4);
+    const x = col * cw, y = 1080 - (row + 1) * ch;
+    ren.setViewport(x, y, cw, ch); ren.setScissor(x, y, cw, ch); ren.setScissorTest(true);
+    ren.render(scene, cam);
+    ctx2.push([n, vn, col * cw, row * ch]);
+  });
+});
+// labels: an overlay canvas
+const o = document.createElement('canvas'); o.width = 1920; o.height = 1080; o.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(o);
+const c = o.getContext('2d'); c.font = '600 20px "IBM Plex Sans", sans-serif'; c.fillStyle = '#15181c';
+for (const [n, vn, x, y] of ctx2) { c.fillText(n + ' · ' + vn, x + 14, y + 28); }
+c.strokeStyle = 'rgba(21,24,28,.25)'; for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(i * cw, 0); c.lineTo(i * cw, 1080); c.stroke(); } c.beginPath(); c.moveTo(0, ch); c.lineTo(1920, ch); c.stroke();
+c.font = '500 16px "IBM Plex Sans", sans-serif'; c.fillText('Масштаб одинаковый в обоих рядах. Красная фигура: человек 1,8 м у носа.', 14, 1066);
+window.__done = true;
+}
+</script>
+</body>
+</html>
