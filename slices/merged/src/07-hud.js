@@ -366,6 +366,7 @@ async function audioProbe(dx = -5) {
   const L = rms(0), R = rms(1); return { L, R, ratio: L / Math.max(1e-9, R) };
 }
 // ================= boot =================
+v2Finish();   // #ship=v2: only the new K-12's skin shows while it is being built (02s5)
 collectPicks();
 {
   const m = /risk=(first|always|never)/.exec(HASH); if (m) S.risk = m[1]; else { try { const r = sessionStorage.getItem('cargoRisk'); if (/^(first|always|never)$/.test(r || '')) S.risk = r; } catch (err) {} }
