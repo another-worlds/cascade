@@ -57,7 +57,7 @@ function drawStandTag(g, w, h, i) {
 function roleName(it) { return typeof weaponRole === 'function' ? weaponRole(it.w, it.c) : ''; }
 function buildStand() {
   MODELS.forEach((spec, i) => { const it = buildModel(spec); standHang(i, it); const hit = box(STAND.w - .1, STAND.dy * .92, .12, HIDE, 0, BENCH.standSlots[i].y - .045, -.26, BENCH.stand, false); pickable(hit, 'stand:' + i, 1); bpick(hit, 'stand:' + i, 1); });
-  bpick(BENCH.stripBtn, 'strip_model', 3);
+  bpick(BENCH.stripBtn, 'strip_model', 3); BENCH.drawer.children.filter(c => c.userData.pick === 'drawer').forEach(c => bpick(c, 'drawer', 1));
 }
 // take a model off the stand into the hands, or hang the one in the hands back on its own peg
 function standAct(i) {

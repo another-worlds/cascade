@@ -31,10 +31,10 @@ const STAND = { slots: 6, w: 1.34, y0: 1.95, dy: .185, x: -7.3, z: -1.38, yaw: .
 // The rack: rows are roles in install order, the first (frames) nearest the player and lowest, each next one a step
 // back and up, a tray tilted toward the player (ПВ-027, «Геометрия многоуровневого верстака»; Treston bin rails).
 const RACK_ROWS = [
-  ['frame', 'Рамы', .17], ['barrel', 'Стволы', .062], ['action', 'Затворы', .06], ['feed', 'Подача', .07], ['power', 'Питание', .07],
-  ['cool', 'Охлаждение', .06], ['logic', 'Логика', .06], ['optic', 'Оптика', .06], ['stock', 'Приклады', .1], ['muzzle', 'Дульные', .06], ['shroud', 'Кожухи', .07],
+  ['frame', 'Рамы', .23], ['barrel', 'Стволы', .062], ['action', 'Затворы', .06], ['feed', 'Подача', .07], ['power', 'Питание', .075],
+  ['cool', 'Охлаждение', .08], ['logic', 'Логика', .06], ['optic', 'Оптика', .06], ['stock', 'Приклады', .1], ['muzzle', 'Дульные', .06], ['shroud', 'Кожухи', .07],
 ];
-const RACK = { x: -4.92, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26 };
+const RACK = { x: -4.92, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26, gap: .014 };
 const STDCAB = { x: -4.02, z: -1.2, yaw: -1.0 };
 
 function buildBench(tier) {
@@ -96,7 +96,7 @@ function buildBench(tier) {
       // the riser down to the next lower row
       bbox(RACK.w, RACK.rise + .02, .01, B.dark, 0, -(RACK.rise + .02) / 2 - .01, -d / 2, row);
       rows.push({ role, name, i, d, g: row, strip, tag, items: [] });
-      z -= d;
+      z -= d + RACK.gap;   // a clear strip between rows: two parts in neighbouring rows never come closer than a centimetre
     });
     bbox(RACK.w + .04, RACK.y0 - .02, .42 - z, B.dark, 0, (RACK.y0 - .02) / 2, (z + .42) / 2, rk);   // the cabinet under the rows
     // a pegboard behind the top row, 25 mm pitch (ПВ-027 «щит-тень»): cable spools, a meter, the tools in outline
@@ -131,6 +131,6 @@ function rackRow(role) { return BENCH.rows.find(r => r.role === role) || BENCH.r
 function benchFramePts() {
   const out = [], v = new T.Vector3();
   if (BENCH.stand) { BENCH.stand.updateMatrixWorld(true); for (const x of [STAND.w / 2 - .02, -STAND.w * .1]) for (const y of [.95, STAND.y0 + .08]) out.push(BENCH.stand.localToWorld(v.set(x, y, -.3)).clone()); }
-  if (BENCH.rack) { BENCH.rack.updateMatrixWorld(true); const zf = .42, zb = .42 - RACK_ROWS.reduce((a, r) => a + r[2], 0); for (const x of [-RACK.w / 2, RACK.w / 2]) for (const [y, z] of [[RACK.y0, zf], [RACK.y0 + RACK_ROWS.length * RACK.rise + .03, zb]]) out.push(BENCH.rack.localToWorld(v.set(x, y, z)).clone()); }
+  if (BENCH.rack) { BENCH.rack.updateMatrixWorld(true); const zf = .42, zb = .42 - RACK_ROWS.reduce((a, r) => a + r[2] + RACK.gap, 0); for (const x of [-RACK.w / 2, RACK.w / 2]) for (const [y, z] of [[RACK.y0, zf], [RACK.y0 + RACK_ROWS.length * RACK.rise + .03, zb]]) out.push(BENCH.rack.localToWorld(v.set(x, y, z)).clone()); }
   return out;
 }

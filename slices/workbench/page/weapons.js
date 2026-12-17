@@ -1094,10 +1094,10 @@ const STAND = { slots: 6, w: 1.34, y0: 1.95, dy: .185, x: -7.3, z: -1.38, yaw: .
 // The rack: rows are roles in install order, the first (frames) nearest the player and lowest, each next one a step
 // back and up, a tray tilted toward the player (ПВ-027, «Геометрия многоуровневого верстака»; Treston bin rails).
 const RACK_ROWS = [
-  ['frame', 'Рамы', .17], ['barrel', 'Стволы', .062], ['action', 'Затворы', .06], ['feed', 'Подача', .07], ['power', 'Питание', .07],
-  ['cool', 'Охлаждение', .06], ['logic', 'Логика', .06], ['optic', 'Оптика', .06], ['stock', 'Приклады', .1], ['muzzle', 'Дульные', .06], ['shroud', 'Кожухи', .07],
+  ['frame', 'Рамы', .23], ['barrel', 'Стволы', .062], ['action', 'Затворы', .06], ['feed', 'Подача', .07], ['power', 'Питание', .075],
+  ['cool', 'Охлаждение', .08], ['logic', 'Логика', .06], ['optic', 'Оптика', .06], ['stock', 'Приклады', .1], ['muzzle', 'Дульные', .06], ['shroud', 'Кожухи', .07],
 ];
-const RACK = { x: -4.92, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26 };
+const RACK = { x: -4.92, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26, gap: .014 };
 const STDCAB = { x: -4.02, z: -1.2, yaw: -1.0 };
 
 function buildBench(tier) {
@@ -1159,7 +1159,7 @@ function buildBench(tier) {
       // the riser down to the next lower row
       bbox(RACK.w, RACK.rise + .02, .01, B.dark, 0, -(RACK.rise + .02) / 2 - .01, -d / 2, row);
       rows.push({ role, name, i, d, g: row, strip, tag, items: [] });
-      z -= d;
+      z -= d + RACK.gap;   // a clear strip between rows: two parts in neighbouring rows never come closer than a centimetre
     });
     bbox(RACK.w + .04, RACK.y0 - .02, .42 - z, B.dark, 0, (RACK.y0 - .02) / 2, (z + .42) / 2, rk);   // the cabinet under the rows
     // a pegboard behind the top row, 25 mm pitch (ПВ-027 «щит-тень»): cable spools, a meter, the tools in outline
@@ -1194,7 +1194,7 @@ function rackRow(role) { return BENCH.rows.find(r => r.role === role) || BENCH.r
 function benchFramePts() {
   const out = [], v = new T.Vector3();
   if (BENCH.stand) { BENCH.stand.updateMatrixWorld(true); for (const x of [STAND.w / 2 - .02, -STAND.w * .1]) for (const y of [.95, STAND.y0 + .08]) out.push(BENCH.stand.localToWorld(v.set(x, y, -.3)).clone()); }
-  if (BENCH.rack) { BENCH.rack.updateMatrixWorld(true); const zf = .42, zb = .42 - RACK_ROWS.reduce((a, r) => a + r[2], 0); for (const x of [-RACK.w / 2, RACK.w / 2]) for (const [y, z] of [[RACK.y0, zf], [RACK.y0 + RACK_ROWS.length * RACK.rise + .03, zb]]) out.push(BENCH.rack.localToWorld(v.set(x, y, z)).clone()); }
+  if (BENCH.rack) { BENCH.rack.updateMatrixWorld(true); const zf = .42, zb = .42 - RACK_ROWS.reduce((a, r) => a + r[2] + RACK.gap, 0); for (const x of [-RACK.w / 2, RACK.w / 2]) for (const [y, z] of [[RACK.y0, zf], [RACK.y0 + RACK_ROWS.length * RACK.rise + .03, zb]]) out.push(BENCH.rack.localToWorld(v.set(x, y, z)).clone()); }
   return out;
 }
 
@@ -2147,10 +2147,10 @@ function layoutTray(sc, o = {}) {
       bunpick(pt.mesh);
       if (fits) { placeAt(pt, row.g, new T.Vector3(x + L.len / 2 - L.rc.x, L.th / 2 - L.rc.y + .001, -L.rc.z - .004), q1, 1, { fromHands: o.fromHands && o.fromHands.has(pt), kind: 'rack', done }); x += L.len + ROW_GAP; row.items.push(pt); pt.drawer = false; }
       else drawerPut(pt, dn++, q1, Object.assign({}, o, { done }));
-      bpick(pt.mesh, 'tray:' + pt.uid, 2);
+      if (!pt.drawer || BENCH.drawerOpen) bpick(pt.mesh, 'tray:' + pt.uid, 2);
     }
   }
-  BENCH.drawerN = dn; mark('bench');
+  BENCH.drawerN = dn; mark('bench'); if (BENCH.drawer) BENCH.drawer.userData.open = !!BENCH.drawerOpen; rackLights();
 }
 // the variants drawer: parts that do not fit their row lie in it on a grid, one layer, never on top of each other
 function drawerPut(pt, n, q1, o = {}) {
@@ -2401,8 +2401,54 @@ function ringMesh(w, sock) {
 function hideRings(w) { for (const k in w.rings) { bunpick(w.rings[k]); const hit = w.rings[k].children[1]; const i = benchPick.indexOf(hit); if (i >= 0) benchPick.splice(i, 1); w.group.remove(w.rings[k]); } w.rings = {}; }
 function showRings() {
   const sc = S.mode; if (!sc) return; const w = S.wpn[sc]; hideRings(w);
-  if (!S.grab || !w.housing) return;
+  if (!w.housing) return;
+  // nothing in hand at the hand bench: every empty socket shows a dim ring to pick, the chosen one a bright one (ТЗ 4.4)
+  if (!S.grab) { if (sc !== 'hand') return; for (const sock of socketsOf(w)) { if (w.parts[sock]) continue; const g = ringMesh(w, sock); if (!g) continue; g.userData.ring.material.color.setHex(S.selSock === sock ? 0xF08A4B : 0x5f8f9b); g.userData.dim = S.selSock !== sock; w.group.add(g); w.rings[sock] = g; } return; }
   for (const sock of socketsOf(w)) { if (w.parts[sock] || !accepts(sock, S.grab)) continue; const g = ringMesh(w, sock); if (g) { w.group.add(g); w.rings[sock] = g; } }
+}
+// which rack rows can fill a socket: the roles of what the socket accepts
+const ACC_ROW = { barrel: 'barrel', emitter: 'barrel', rails: 'barrel', action: 'action', feed: 'feed', power: 'power', cap: 'power', cooler: 'cool', logic: 'logic', optic: 'optic', stock: 'stock', brake: 'muzzle', coil: 'muzzle', lens: 'muzzle', shroud: 'shroud' };
+function rowsFor(sock) { return [...new Set((SOCK[sock] ? SOCK[sock].acc : []).map(a => ACC_ROW[a]).filter(Boolean))]; }
+// Kardex pick-to-light: the chosen socket lights its rows on the rack and dims the rest; the parts that fit it get a lamp
+function selectSocket(sock) {
+  S.selSock = S.selSock === sock ? null : sock; sfx('tick', .8); rackLights(); showRings(); mark('bench', 'goal');
+  if (!S.selSock) return say('Гнездо снято с выбора.');
+  const w = S.wpn.hand, fit = S.tray.hand.filter(p => !p.held && accepts(sock, p) && (sock !== 'barrel' || !(p.type === 'barrel' || p.type === 'rails') || p.p.len <= housingDef('hand', w.housing.p.size).max + 1e-6));
+  say(`${SOCK[sock].name[0].toUpperCase() + SOCK[sock].name.slice(1)}: на стойке горят ряды «${rowsFor(sock).map(r => rackRow(r).name).join('», «')}», подходят ${fit.length} ${fit.length === 1 ? 'деталь' : fit.length < 5 && fit.length ? 'детали' : 'деталей'}${fit.some(p => p.drawer) ? ', часть в ящике' : ''}. Нажми на деталь — рука поднесёт её сюда.`);
+}
+const ROW_LIT = new T.MeshBasicMaterial({ color: 0x9fe9f7 }), ROW_DIM = new T.MeshBasicMaterial({ color: 0x3c5a63 }), ROW_OFF = new T.MeshBasicMaterial({ color: 0x1b2328 });
+const FIT_LAMP = new T.MeshBasicMaterial({ color: 0xF08A4B, transparent: true, opacity: .85, depthWrite: false });
+function rackLights() {
+  const sel = S.mode === 'hand' && S.selSock ? rowsFor(S.selSock) : null;
+  for (const r of BENCH.rows) r.strip.material = !sel ? ROW_DIM : sel.includes(r.role) ? ROW_LIT : ROW_OFF;
+  for (const pt of S.tray.hand) { const fit = sel && !pt.held && accepts(S.selSock, pt); if (fit && !pt._lamp) { const l = new T.Mesh(new T.PlaneGeometry(.018, .006), FIT_LAMP); l.userData.tag = 1; l.rotation.x = -Math.PI / 2; pt._lamp = l; } if (pt._lamp) { if (fit && pt.mesh.parent && !pt.drawer) { const row = pt.mesh.parent; if (pt._lamp.parent !== row) row.add(pt._lamp); pt._lamp.position.set(pt.mesh.position.x, .0125, (row === pt.mesh.parent ? rackRow(roleOf(pt)).d / 2 : 0) - .002); pt._lamp.visible = true; } else pt._lamp.visible = false; } }
+}
+// hovering a part on the rack: its contour shows on the weapon where it would sit (ТЗ 4.4: голограмма — только контур посадки)
+let rackGhost = null, rackGhostFor = null;
+function rackHover(id) {
+  const w = S.wpn.hand, pt = id && id.startsWith('tray:') && S.mode === 'hand' && !S.grab ? S.tray.hand.find(p => p.uid === +id.slice(5)) : null;
+  const sock = pt && !pt.held && w.housing ? (S.selSock && !w.parts[S.selSock] && accepts(S.selSock, pt) ? S.selSock : socketsOf(w).find(s => !w.parts[s] && accepts(s, pt))) : null;
+  const key = pt && sock ? pt.uid + ':' + sock : null; if (key === rackGhostFor) return;
+  if (rackGhost) { rackGhost.parent && rackGhost.parent.remove(rackGhost); rackGhost = null; } rackGhostFor = key; if (!key) return;
+  rackGhost = pt.std ? buildPartMesh(null, 'hand', pt.std, {}, null, 500, true) : buildPartMesh(pt.type, 'hand', null, pt.p, pt.mat, pt.q, true);
+  rackGhost.traverse(c => { if (c.isMesh) c.material = GHOST_M; }); const s = socketPos(w, sock); rackGhost.position.set(s[0], s[1], s[2]); w.group.add(rackGhost); sfx('tick', .9);
+}
+// for the test: the smallest clear gap between any two parts lying on the rack, worked in the rack's own frame
+function rackGap() {
+  const inv = new T.Matrix4().copy(BENCH.rack.matrixWorld).invert(), q = new T.Box3(), m = new T.Matrix4(); BENCH.rack.updateMatrixWorld(true);
+  const bx = S.tray.hand.filter(p => !p.held && !p.drawer && p.mesh.parent && BENCH.rows.some(r => r.g === p.mesh.parent)).map(p => { const b = new T.Box3(); p.mesh.updateMatrixWorld(true); p.mesh.traverse(c => { if (c.isMesh && c.geometry && !c.userData.tag) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); m.multiplyMatrices(inv, c.matrixWorld); q.copy(c.geometry.boundingBox).applyMatrix4(m); b.union(q); } }); return [p, b]; });
+  let min = 1e9, pair = null; for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) { const a = bx[i][1], b = bx[j][1], g = Math.max(a.min.x - b.max.x, b.min.x - a.max.x, a.min.y - b.max.y, b.min.y - a.max.y, a.min.z - b.max.z, b.min.z - a.max.z); if (g < min) { min = g; pair = [bx[i][0].name, bx[j][0].name]; } }
+  return { n: bx.length, min: +(min * 1000).toFixed(1), pair };
+}
+// the drawer slides out toward the player and its variants can be picked; closed, nothing inside answers a click
+function drawerAct() {
+  BENCH.drawerOpen = !BENCH.drawerOpen; sfx('slide', .5); layoutTray('hand'); mark('bench');
+  say(BENCH.drawerOpen ? `Ящик вариантов открыт: ${BENCH.drawerN || 0} ${(BENCH.drawerN || 0) === 1 ? 'деталь' : 'деталей'}. Нажми на деталь — она встанет в свой ряд стойки, лишняя из ряда уйдёт в ящик.` : 'Ящик закрыт.');
+}
+// a variant from the drawer goes to the front of its row: the row's last one makes room and goes into the drawer
+function fromDrawer(pt) {
+  const L = S.tray.hand, i = L.indexOf(pt); L.splice(i, 1); const first = L.findIndex(p => roleOf(p) === roleOf(pt)); L.splice(first < 0 ? L.length : first, 0, pt);
+  sfx('pick'); layoutTray('hand'); say(`${pt.name} на стойке, в ряду «${rackRow(roleOf(pt)).name}».`);
 }
 // ---------- installing ----------
 // ТЗ 4.2: at the hand bench taking a part from the rack sends it to the weapon by its own arm (centre) and holds it
@@ -2412,6 +2458,8 @@ function presentPose(w, pt, sock) { const s = socketPos(w, sock), u = U(w.scale)
 function backToRack(pt) { pt.held = false; pt.presentSock = null; if (S.grab === pt) S.grab = null; pt._onRack = () => armRelease(pt); layoutTray('hand'); showRings(); hoverGhost(null); mark('bench', 'goal'); }
 function benchClickTray(uid) {
   const sc = S.mode, pt = S.tray[sc].find(p => p.uid === uid); if (!pt) return;
+  // a variant from the drawer: with the drawer shut (a script) it is taken straight from it; open, a click puts it in its row
+  if (sc === 'hand' && pt.drawer && BENCH.drawerOpen && !S.selSock) return fromDrawer(pt);
   if (sc === 'hand' && pt.held) { if (S.grab === pt) return backToRack(pt); S.grab = pt; showRings(); sfx('tick', .6); return say(`${pt.name}: снова в работе. Нажми на кольцо гнезда.`); }
   if (S.grab === pt) { S.grab = null; layoutTray(sc); showRings(); return; }
   if (S.grab && sc !== 'hand') layoutTray(sc);
@@ -2444,11 +2492,12 @@ function installHousing(w, pt) {
   else { pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh); pt.mesh.position.set(0, .8, 0); w.anim.push({ pt, from: pt.mesh.position.clone(), to: new T.Vector3(), t: 0, dur: .8, done: () => sfx('snap_heavy') }); }
   pt.ports = Object.assign({ trig: ['signal', 'out', H.trig[0], H.trig[1], H.trig[2]] }, pt.ports);
   addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
-  flag('vise_' + w.scale); mark('bench', 'goal', 'course');
+  flag('vise_' + w.scale); mark('bench', 'goal', 'course'); showRings();
   say(`${pt.name} ${w.scale === 'hand' ? 'зажат в тисках' : 'на стапеле'}. Гнёзда: ${socketsOf(w).map(s => SOCK[s].name.replace('гнездо ', '')).join(', ')}. Длина ствола до ${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}.`);
 }
 function installTo(sock) {
-  const sc = S.mode, w = S.wpn[sc], pt = S.grab; if (!pt || !w.rings[sock]) return;
+  const sc = S.mode, w = S.wpn[sc], pt = S.grab; if (sc === 'hand' && !pt) return w.housing && socketsOf(w).includes(sock) && !w.parts[sock] ? selectSocket(sock) : undefined;
+  if (!pt || !w.rings[sock]) return;
   const s = socketPos(w, sock), H = housingDef(w.scale, w.housing.p.size);
   if (sock === 'barrel' && (pt.type === 'barrel' || pt.type === 'rails') && pt.p.len > H.max + 1e-6) return say(`Не влезет: ${lc(pt.name)} длиннее, чем держит ${lc(w.housing.name)} (${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}). Нужен корпус крупнее.`, 'error');
   if (sock === 'barrel' && pt.type === 'rails' && w.scale === 'hand' && w.housing.p.size < 2) return say('Рельсы не встанут в пистолетный корпус: им нужно гнездо накопителя. Карабинный или тяжёлый.', 'error');
@@ -2469,7 +2518,7 @@ function seat(w, pt, sock) {
   addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
   // a part above the muzzle socket moves if the barrel changes; a new barrel keeps its muzzle part attached
   if (sock === 'barrel' && w.parts.muzzle) placeMuzzle(w);
-  flag('installed'); flag('installed_' + (pt.std ? STD[pt.std].slot : pt.type));
+  flag('installed'); flag('installed_' + (pt.std ? STD[pt.std].slot : pt.type)); showRings();
   mark('bench', 'goal', 'course');
   const c = compute(w), hint = c.mode ? '' : '';
   say(`${pt.name} в гнезде.${pt.screws.length ? ` ${pt.screws.length} винт${pt.screws.length > 1 ? (pt.screws.length < 5 ? 'а' : 'ов') : ''}: держи ЛКМ на винте и отпусти в зелёной зоне.` : ' Стандарт встаёт защёлкой, без винтов.'}${hint}`);
@@ -2585,7 +2634,7 @@ function uninstall(w, pt) {
   bunpick(pt.mesh); pt.sock = null;
   if (w.scale === 'hand') { armTake(pt, 'off'); armLock(pt, false); pt._onRack = () => armRelease(pt); } else w.group.remove(pt.mesh);
   if (pt.kg > HEAVY_KG) { trayAdd('ship', pt); } else trayAdd(w.scale, pt);
-  mark('bench', 'goal');
+  mark('bench', 'goal'); showRings();
 }
 function quickStrip() {
   if (!S.mode) return; if (!S.skill.screw) return say('Быстрая разборка откроется, когда рука запомнит момент: шесть винтов в зелёную зону.', 'error');
@@ -3126,7 +3175,7 @@ function drawStandTag(g, w, h, i) {
 function roleName(it) { return typeof weaponRole === 'function' ? weaponRole(it.w, it.c) : ''; }
 function buildStand() {
   MODELS.forEach((spec, i) => { const it = buildModel(spec); standHang(i, it); const hit = box(STAND.w - .1, STAND.dy * .92, .12, HIDE, 0, BENCH.standSlots[i].y - .045, -.26, BENCH.stand, false); pickable(hit, 'stand:' + i, 1); bpick(hit, 'stand:' + i, 1); });
-  bpick(BENCH.stripBtn, 'strip_model', 3);
+  bpick(BENCH.stripBtn, 'strip_model', 3); BENCH.drawer.children.filter(c => c.userData.pick === 'drawer').forEach(c => bpick(c, 'drawer', 1));
 }
 // take a model off the stand into the hands, or hang the one in the hands back on its own peg
 function standAct(i) {
@@ -3492,8 +3541,8 @@ function describe(id) {
   if (k === 'mpart') { const p = S.loose[a]; return p ? [`${p.name}, ${lc(MATS[p.mat].name)} Q${p.q}, ${fmt(p.kg, p.kg < 10 ? 2 : 0)} кг`, p.kg > HEAVY_KG ? 'нажми: таль несёт на ложемент' : 'нажми: взять'] : ['', '']; }
   if (k === 'stand') { const sl = BENCH.standSlots[a], it = sl && (sl.item || sl.left); return [it ? it.name + (roleName(it) ? ' · ' + roleName(it) : '') : 'Стенд моделей', sl && sl.item ? (S.hand.length ? 'руки заняты' : 'нажми: взять и пострелять') : handWeapon() && handWeapon().model ? 'нажми: повесить обратно' : it ? 'модель взята: ' + it.where : 'пусто']; }
   if (k === 'rack') { const it = S.rack[a]; return [it ? `${it.name} №${it.no}` : `Пирамида, ячейка ${+a + 1}`, it ? 'нажми: взять' : handWeapon() ? 'нажми: положить' : 'пусто']; }
-  if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, S.grab === pt ? 'нажми: положить обратно' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
-  if (k === 'sock') return [SOCK[a].name[0].toUpperCase() + SOCK[a].name.slice(1), S.grab ? `нажми: вставить ${lc(S.grab.name)}` : ''];
+  if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, pt.drawer ? 'нажми: на стойку, в свой ряд' : S.grab === pt ? 'нажми: вернуть на стойку' : pt.held ? 'ждёт у гнезда · нажми: сделать текущей' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
+  if (k === 'sock') return [SOCK[a].name[0].toUpperCase() + SOCK[a].name.slice(1), S.grab ? `нажми: вставить ${lc(S.grab.name)}` : S.selSock === a ? 'нажми: снять выбор' : 'нажми: подсветить подходящие ряды стойки'];
   if (k === 'screw') { const pt = partByUidAny(+a), s = pt && pt.screws[+b]; return s ? [`Винт ${+b + 1} из ${pt.screws.length} · ${lc(pt.name)}: ${SCREW_WORD[s.state]}${s.state !== 'out' ? ', ' + Math.round(s.t * 100) + '%' : ''}`, S.skill.screw ? 'клик: в зелёную зону · Shift: все винты узла · ПКМ: выкрутить' : 'держи ЛКМ: затянуть · держи ПКМ: выкрутить'] : ['', '']; }
   if (k === 'port') {
     const w = S.wpn[S.mode], pt = partByUid(w, +a); if (!pt) return ['', '']; const [link, dir] = pt.ports[b], to = cableTo(w, +a, b), other = to && partByUid(w, to[0]);
@@ -3568,7 +3617,7 @@ function act(id) {
   if (k === 'stand') return standAct(+a);
   switch (id) {
     case 'bench_small': return benchAct('hand'); case 'cradle': return benchAct('ship'); case 'buffer': return bufferAct(); case 'scrap': return scrapAct();
-    case 'strip_model': return stripModel(); case 'drawer': return say('Ящик вариантов: детали, которым не хватило места на стойке.');
+    case 'strip_model': return stripModel(); case 'drawer': return drawerAct();
     case 'proof': return proofAct(); case 'proofbtn': return proofFire(); case 'stamp': return stampAct();
     case 'pult_test': case 'pult_proof': case 'pult_stamp': return pultAct(id);
   }
@@ -3585,6 +3634,7 @@ function benchPress(id, shift, dir = 1) {
   if (k === 'inst') return benchClickPart(+a);
   if (k === 'stand') return standAct(+a);
   if (id === 'strip_model') return stripModel();
+  if (id === 'drawer') return drawerAct();
 }
 function press(id, shift) {
   if (S.panel) return;
@@ -3788,7 +3838,7 @@ function update(rdt) {
   if (S.hold && S.hold.kind === 'screw') screwTick(dt);
   // slide-in animations on both benches
   flightsTick(rdt); for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; for (let i = w.anim.length - 1; i >= 0; i--) { const a = w.anim[i]; if (a.fly) { if (stepFlight(a, rdt)) { w.anim.splice(i, 1); if (a.pt.screws.length && a.pt.sock) screwLook(a.pt, 0); rebuildCables(w); } continue; } a.t += rdt; const k = clamp(a.t / a.dur, 0, 1); a.pt.mesh.position.lerpVectors(a.from, a.to, backOut(k)); if (k >= 1) { w.anim.splice(i, 1); if (a.done) a.done(); if (a.pt.screws.length) screwLook(a.pt, 0); rebuildCables(w); } } }
-  armsTick(rdt); stripTick(rdt); ghostsTick(); if ((S.cableT = (S.cableT || 0) - rdt) <= 0) { S.cableT = .25; cableHints(); }
+  armsTick(rdt); stripTick(rdt); if (BENCH.drawer) { const d = BENCH.drawer, z0 = d.userData.z0 === undefined ? (d.userData.z0 = d.position.z) : d.userData.z0; d.position.z += (z0 + (BENCH.drawerOpen ? .3 : 0) - d.position.z) * Math.min(1, rdt * 8); } ghostsTick(); if ((S.cableT = (S.cableT || 0) - rdt) <= 0) { S.cableT = .25; cableHints(); }
   if (driverT > 0) { driverT -= rdt; if (driverT <= 0 && !S.hold) driverHome(); }
   machinesTick(dt); craneTick(dt);
   // trigger
@@ -3815,7 +3865,7 @@ function update(rdt) {
   if (S.mode) { const w = S.wpn[S.mode]; for (const k in w.rings) w.rings[k].userData.ring.material.opacity = .55 + .35 * Math.sin(S.clock * 6); hoverGhost(focusId && focusId.startsWith('sock:') ? focusId.slice(5) : null); }
   cableDangle();
   courseTick();
-  pickT -= rdt; if (pickT <= 0) { pickT = .05; const nf = (hw && inBooth() && !S.mode) ? null : pick(); if (nf !== focusId) { focusId = nf; showFocus(); portGlow(focusId); } }
+  pickT -= rdt; if (pickT <= 0) { pickT = .05; const nf = (hw && inBooth() && !S.mode) ? null : pick(); if (nf !== focusId) { focusId = nf; showFocus(); portGlow(focusId); rackHover(focusId); } }
   boardT -= rdt; if (boardT <= 0) { boardT = .12; flush(); }
   if (TEST) return;
   if (sayTimer > 0) { sayTimer -= rdt; if (sayTimer <= 0) $('say').className = 'say'; }
@@ -4082,7 +4132,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

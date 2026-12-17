@@ -305,10 +305,10 @@ function layoutTray(sc, o = {}) {
       bunpick(pt.mesh);
       if (fits) { placeAt(pt, row.g, new T.Vector3(x + L.len / 2 - L.rc.x, L.th / 2 - L.rc.y + .001, -L.rc.z - .004), q1, 1, { fromHands: o.fromHands && o.fromHands.has(pt), kind: 'rack', done }); x += L.len + ROW_GAP; row.items.push(pt); pt.drawer = false; }
       else drawerPut(pt, dn++, q1, Object.assign({}, o, { done }));
-      bpick(pt.mesh, 'tray:' + pt.uid, 2);
+      if (!pt.drawer || BENCH.drawerOpen) bpick(pt.mesh, 'tray:' + pt.uid, 2);
     }
   }
-  BENCH.drawerN = dn; mark('bench');
+  BENCH.drawerN = dn; mark('bench'); if (BENCH.drawer) BENCH.drawer.userData.open = !!BENCH.drawerOpen; rackLights();
 }
 // the variants drawer: parts that do not fit their row lie in it on a grid, one layer, never on top of each other
 function drawerPut(pt, n, q1, o = {}) {
@@ -559,8 +559,54 @@ function ringMesh(w, sock) {
 function hideRings(w) { for (const k in w.rings) { bunpick(w.rings[k]); const hit = w.rings[k].children[1]; const i = benchPick.indexOf(hit); if (i >= 0) benchPick.splice(i, 1); w.group.remove(w.rings[k]); } w.rings = {}; }
 function showRings() {
   const sc = S.mode; if (!sc) return; const w = S.wpn[sc]; hideRings(w);
-  if (!S.grab || !w.housing) return;
+  if (!w.housing) return;
+  // nothing in hand at the hand bench: every empty socket shows a dim ring to pick, the chosen one a bright one (ТЗ 4.4)
+  if (!S.grab) { if (sc !== 'hand') return; for (const sock of socketsOf(w)) { if (w.parts[sock]) continue; const g = ringMesh(w, sock); if (!g) continue; g.userData.ring.material.color.setHex(S.selSock === sock ? 0xF08A4B : 0x5f8f9b); g.userData.dim = S.selSock !== sock; w.group.add(g); w.rings[sock] = g; } return; }
   for (const sock of socketsOf(w)) { if (w.parts[sock] || !accepts(sock, S.grab)) continue; const g = ringMesh(w, sock); if (g) { w.group.add(g); w.rings[sock] = g; } }
+}
+// which rack rows can fill a socket: the roles of what the socket accepts
+const ACC_ROW = { barrel: 'barrel', emitter: 'barrel', rails: 'barrel', action: 'action', feed: 'feed', power: 'power', cap: 'power', cooler: 'cool', logic: 'logic', optic: 'optic', stock: 'stock', brake: 'muzzle', coil: 'muzzle', lens: 'muzzle', shroud: 'shroud' };
+function rowsFor(sock) { return [...new Set((SOCK[sock] ? SOCK[sock].acc : []).map(a => ACC_ROW[a]).filter(Boolean))]; }
+// Kardex pick-to-light: the chosen socket lights its rows on the rack and dims the rest; the parts that fit it get a lamp
+function selectSocket(sock) {
+  S.selSock = S.selSock === sock ? null : sock; sfx('tick', .8); rackLights(); showRings(); mark('bench', 'goal');
+  if (!S.selSock) return say('Гнездо снято с выбора.');
+  const w = S.wpn.hand, fit = S.tray.hand.filter(p => !p.held && accepts(sock, p) && (sock !== 'barrel' || !(p.type === 'barrel' || p.type === 'rails') || p.p.len <= housingDef('hand', w.housing.p.size).max + 1e-6));
+  say(`${SOCK[sock].name[0].toUpperCase() + SOCK[sock].name.slice(1)}: на стойке горят ряды «${rowsFor(sock).map(r => rackRow(r).name).join('», «')}», подходят ${fit.length} ${fit.length === 1 ? 'деталь' : fit.length < 5 && fit.length ? 'детали' : 'деталей'}${fit.some(p => p.drawer) ? ', часть в ящике' : ''}. Нажми на деталь — рука поднесёт её сюда.`);
+}
+const ROW_LIT = new T.MeshBasicMaterial({ color: 0x9fe9f7 }), ROW_DIM = new T.MeshBasicMaterial({ color: 0x3c5a63 }), ROW_OFF = new T.MeshBasicMaterial({ color: 0x1b2328 });
+const FIT_LAMP = new T.MeshBasicMaterial({ color: 0xF08A4B, transparent: true, opacity: .85, depthWrite: false });
+function rackLights() {
+  const sel = S.mode === 'hand' && S.selSock ? rowsFor(S.selSock) : null;
+  for (const r of BENCH.rows) r.strip.material = !sel ? ROW_DIM : sel.includes(r.role) ? ROW_LIT : ROW_OFF;
+  for (const pt of S.tray.hand) { const fit = sel && !pt.held && accepts(S.selSock, pt); if (fit && !pt._lamp) { const l = new T.Mesh(new T.PlaneGeometry(.018, .006), FIT_LAMP); l.userData.tag = 1; l.rotation.x = -Math.PI / 2; pt._lamp = l; } if (pt._lamp) { if (fit && pt.mesh.parent && !pt.drawer) { const row = pt.mesh.parent; if (pt._lamp.parent !== row) row.add(pt._lamp); pt._lamp.position.set(pt.mesh.position.x, .0125, (row === pt.mesh.parent ? rackRow(roleOf(pt)).d / 2 : 0) - .002); pt._lamp.visible = true; } else pt._lamp.visible = false; } }
+}
+// hovering a part on the rack: its contour shows on the weapon where it would sit (ТЗ 4.4: голограмма — только контур посадки)
+let rackGhost = null, rackGhostFor = null;
+function rackHover(id) {
+  const w = S.wpn.hand, pt = id && id.startsWith('tray:') && S.mode === 'hand' && !S.grab ? S.tray.hand.find(p => p.uid === +id.slice(5)) : null;
+  const sock = pt && !pt.held && w.housing ? (S.selSock && !w.parts[S.selSock] && accepts(S.selSock, pt) ? S.selSock : socketsOf(w).find(s => !w.parts[s] && accepts(s, pt))) : null;
+  const key = pt && sock ? pt.uid + ':' + sock : null; if (key === rackGhostFor) return;
+  if (rackGhost) { rackGhost.parent && rackGhost.parent.remove(rackGhost); rackGhost = null; } rackGhostFor = key; if (!key) return;
+  rackGhost = pt.std ? buildPartMesh(null, 'hand', pt.std, {}, null, 500, true) : buildPartMesh(pt.type, 'hand', null, pt.p, pt.mat, pt.q, true);
+  rackGhost.traverse(c => { if (c.isMesh) c.material = GHOST_M; }); const s = socketPos(w, sock); rackGhost.position.set(s[0], s[1], s[2]); w.group.add(rackGhost); sfx('tick', .9);
+}
+// for the test: the smallest clear gap between any two parts lying on the rack, worked in the rack's own frame
+function rackGap() {
+  const inv = new T.Matrix4().copy(BENCH.rack.matrixWorld).invert(), q = new T.Box3(), m = new T.Matrix4(); BENCH.rack.updateMatrixWorld(true);
+  const bx = S.tray.hand.filter(p => !p.held && !p.drawer && p.mesh.parent && BENCH.rows.some(r => r.g === p.mesh.parent)).map(p => { const b = new T.Box3(); p.mesh.updateMatrixWorld(true); p.mesh.traverse(c => { if (c.isMesh && c.geometry && !c.userData.tag) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); m.multiplyMatrices(inv, c.matrixWorld); q.copy(c.geometry.boundingBox).applyMatrix4(m); b.union(q); } }); return [p, b]; });
+  let min = 1e9, pair = null; for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) { const a = bx[i][1], b = bx[j][1], g = Math.max(a.min.x - b.max.x, b.min.x - a.max.x, a.min.y - b.max.y, b.min.y - a.max.y, a.min.z - b.max.z, b.min.z - a.max.z); if (g < min) { min = g; pair = [bx[i][0].name, bx[j][0].name]; } }
+  return { n: bx.length, min: +(min * 1000).toFixed(1), pair };
+}
+// the drawer slides out toward the player and its variants can be picked; closed, nothing inside answers a click
+function drawerAct() {
+  BENCH.drawerOpen = !BENCH.drawerOpen; sfx('slide', .5); layoutTray('hand'); mark('bench');
+  say(BENCH.drawerOpen ? `Ящик вариантов открыт: ${BENCH.drawerN || 0} ${(BENCH.drawerN || 0) === 1 ? 'деталь' : 'деталей'}. Нажми на деталь — она встанет в свой ряд стойки, лишняя из ряда уйдёт в ящик.` : 'Ящик закрыт.');
+}
+// a variant from the drawer goes to the front of its row: the row's last one makes room and goes into the drawer
+function fromDrawer(pt) {
+  const L = S.tray.hand, i = L.indexOf(pt); L.splice(i, 1); const first = L.findIndex(p => roleOf(p) === roleOf(pt)); L.splice(first < 0 ? L.length : first, 0, pt);
+  sfx('pick'); layoutTray('hand'); say(`${pt.name} на стойке, в ряду «${rackRow(roleOf(pt)).name}».`);
 }
 // ---------- installing ----------
 // ТЗ 4.2: at the hand bench taking a part from the rack sends it to the weapon by its own arm (centre) and holds it
@@ -570,6 +616,8 @@ function presentPose(w, pt, sock) { const s = socketPos(w, sock), u = U(w.scale)
 function backToRack(pt) { pt.held = false; pt.presentSock = null; if (S.grab === pt) S.grab = null; pt._onRack = () => armRelease(pt); layoutTray('hand'); showRings(); hoverGhost(null); mark('bench', 'goal'); }
 function benchClickTray(uid) {
   const sc = S.mode, pt = S.tray[sc].find(p => p.uid === uid); if (!pt) return;
+  // a variant from the drawer: with the drawer shut (a script) it is taken straight from it; open, a click puts it in its row
+  if (sc === 'hand' && pt.drawer && BENCH.drawerOpen && !S.selSock) return fromDrawer(pt);
   if (sc === 'hand' && pt.held) { if (S.grab === pt) return backToRack(pt); S.grab = pt; showRings(); sfx('tick', .6); return say(`${pt.name}: снова в работе. Нажми на кольцо гнезда.`); }
   if (S.grab === pt) { S.grab = null; layoutTray(sc); showRings(); return; }
   if (S.grab && sc !== 'hand') layoutTray(sc);
@@ -602,11 +650,12 @@ function installHousing(w, pt) {
   else { pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh); pt.mesh.position.set(0, .8, 0); w.anim.push({ pt, from: pt.mesh.position.clone(), to: new T.Vector3(), t: 0, dur: .8, done: () => sfx('snap_heavy') }); }
   pt.ports = Object.assign({ trig: ['signal', 'out', H.trig[0], H.trig[1], H.trig[2]] }, pt.ports);
   addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
-  flag('vise_' + w.scale); mark('bench', 'goal', 'course');
+  flag('vise_' + w.scale); mark('bench', 'goal', 'course'); showRings();
   say(`${pt.name} ${w.scale === 'hand' ? 'зажат в тисках' : 'на стапеле'}. Гнёзда: ${socketsOf(w).map(s => SOCK[s].name.replace('гнездо ', '')).join(', ')}. Длина ствола до ${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}.`);
 }
 function installTo(sock) {
-  const sc = S.mode, w = S.wpn[sc], pt = S.grab; if (!pt || !w.rings[sock]) return;
+  const sc = S.mode, w = S.wpn[sc], pt = S.grab; if (sc === 'hand' && !pt) return w.housing && socketsOf(w).includes(sock) && !w.parts[sock] ? selectSocket(sock) : undefined;
+  if (!pt || !w.rings[sock]) return;
   const s = socketPos(w, sock), H = housingDef(w.scale, w.housing.p.size);
   if (sock === 'barrel' && (pt.type === 'barrel' || pt.type === 'rails') && pt.p.len > H.max + 1e-6) return say(`Не влезет: ${lc(pt.name)} длиннее, чем держит ${lc(w.housing.name)} (${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}). Нужен корпус крупнее.`, 'error');
   if (sock === 'barrel' && pt.type === 'rails' && w.scale === 'hand' && w.housing.p.size < 2) return say('Рельсы не встанут в пистолетный корпус: им нужно гнездо накопителя. Карабинный или тяжёлый.', 'error');
@@ -627,7 +676,7 @@ function seat(w, pt, sock) {
   addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
   // a part above the muzzle socket moves if the barrel changes; a new barrel keeps its muzzle part attached
   if (sock === 'barrel' && w.parts.muzzle) placeMuzzle(w);
-  flag('installed'); flag('installed_' + (pt.std ? STD[pt.std].slot : pt.type));
+  flag('installed'); flag('installed_' + (pt.std ? STD[pt.std].slot : pt.type)); showRings();
   mark('bench', 'goal', 'course');
   const c = compute(w), hint = c.mode ? '' : '';
   say(`${pt.name} в гнезде.${pt.screws.length ? ` ${pt.screws.length} винт${pt.screws.length > 1 ? (pt.screws.length < 5 ? 'а' : 'ов') : ''}: держи ЛКМ на винте и отпусти в зелёной зоне.` : ' Стандарт встаёт защёлкой, без винтов.'}${hint}`);
@@ -743,7 +792,7 @@ function uninstall(w, pt) {
   bunpick(pt.mesh); pt.sock = null;
   if (w.scale === 'hand') { armTake(pt, 'off'); armLock(pt, false); pt._onRack = () => armRelease(pt); } else w.group.remove(pt.mesh);
   if (pt.kg > HEAVY_KG) { trayAdd('ship', pt); } else trayAdd(w.scale, pt);
-  mark('bench', 'goal');
+  mark('bench', 'goal'); showRings();
 }
 function quickStrip() {
   if (!S.mode) return; if (!S.skill.screw) return say('Быстрая разборка откроется, когда рука запомнит момент: шесть винтов в зелёную зону.', 'error');

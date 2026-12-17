@@ -101,8 +101,8 @@ function describe(id) {
   if (k === 'mpart') { const p = S.loose[a]; return p ? [`${p.name}, ${lc(MATS[p.mat].name)} Q${p.q}, ${fmt(p.kg, p.kg < 10 ? 2 : 0)} кг`, p.kg > HEAVY_KG ? 'нажми: таль несёт на ложемент' : 'нажми: взять'] : ['', '']; }
   if (k === 'stand') { const sl = BENCH.standSlots[a], it = sl && (sl.item || sl.left); return [it ? it.name + (roleName(it) ? ' · ' + roleName(it) : '') : 'Стенд моделей', sl && sl.item ? (S.hand.length ? 'руки заняты' : 'нажми: взять и пострелять') : handWeapon() && handWeapon().model ? 'нажми: повесить обратно' : it ? 'модель взята: ' + it.where : 'пусто']; }
   if (k === 'rack') { const it = S.rack[a]; return [it ? `${it.name} №${it.no}` : `Пирамида, ячейка ${+a + 1}`, it ? 'нажми: взять' : handWeapon() ? 'нажми: положить' : 'пусто']; }
-  if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, S.grab === pt ? 'нажми: положить обратно' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
-  if (k === 'sock') return [SOCK[a].name[0].toUpperCase() + SOCK[a].name.slice(1), S.grab ? `нажми: вставить ${lc(S.grab.name)}` : ''];
+  if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, pt.drawer ? 'нажми: на стойку, в свой ряд' : S.grab === pt ? 'нажми: вернуть на стойку' : pt.held ? 'ждёт у гнезда · нажми: сделать текущей' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
+  if (k === 'sock') return [SOCK[a].name[0].toUpperCase() + SOCK[a].name.slice(1), S.grab ? `нажми: вставить ${lc(S.grab.name)}` : S.selSock === a ? 'нажми: снять выбор' : 'нажми: подсветить подходящие ряды стойки'];
   if (k === 'screw') { const pt = partByUidAny(+a), s = pt && pt.screws[+b]; return s ? [`Винт ${+b + 1} из ${pt.screws.length} · ${lc(pt.name)}: ${SCREW_WORD[s.state]}${s.state !== 'out' ? ', ' + Math.round(s.t * 100) + '%' : ''}`, S.skill.screw ? 'клик: в зелёную зону · Shift: все винты узла · ПКМ: выкрутить' : 'держи ЛКМ: затянуть · держи ПКМ: выкрутить'] : ['', '']; }
   if (k === 'port') {
     const w = S.wpn[S.mode], pt = partByUid(w, +a); if (!pt) return ['', '']; const [link, dir] = pt.ports[b], to = cableTo(w, +a, b), other = to && partByUid(w, to[0]);
@@ -177,7 +177,7 @@ function act(id) {
   if (k === 'stand') return standAct(+a);
   switch (id) {
     case 'bench_small': return benchAct('hand'); case 'cradle': return benchAct('ship'); case 'buffer': return bufferAct(); case 'scrap': return scrapAct();
-    case 'strip_model': return stripModel(); case 'drawer': return say('Ящик вариантов: детали, которым не хватило места на стойке.');
+    case 'strip_model': return stripModel(); case 'drawer': return drawerAct();
     case 'proof': return proofAct(); case 'proofbtn': return proofFire(); case 'stamp': return stampAct();
     case 'pult_test': case 'pult_proof': case 'pult_stamp': return pultAct(id);
   }
@@ -194,6 +194,7 @@ function benchPress(id, shift, dir = 1) {
   if (k === 'inst') return benchClickPart(+a);
   if (k === 'stand') return standAct(+a);
   if (id === 'strip_model') return stripModel();
+  if (id === 'drawer') return drawerAct();
 }
 function press(id, shift) {
   if (S.panel) return;
@@ -397,7 +398,7 @@ function update(rdt) {
   if (S.hold && S.hold.kind === 'screw') screwTick(dt);
   // slide-in animations on both benches
   flightsTick(rdt); for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; for (let i = w.anim.length - 1; i >= 0; i--) { const a = w.anim[i]; if (a.fly) { if (stepFlight(a, rdt)) { w.anim.splice(i, 1); if (a.pt.screws.length && a.pt.sock) screwLook(a.pt, 0); rebuildCables(w); } continue; } a.t += rdt; const k = clamp(a.t / a.dur, 0, 1); a.pt.mesh.position.lerpVectors(a.from, a.to, backOut(k)); if (k >= 1) { w.anim.splice(i, 1); if (a.done) a.done(); if (a.pt.screws.length) screwLook(a.pt, 0); rebuildCables(w); } } }
-  armsTick(rdt); stripTick(rdt); ghostsTick(); if ((S.cableT = (S.cableT || 0) - rdt) <= 0) { S.cableT = .25; cableHints(); }
+  armsTick(rdt); stripTick(rdt); if (BENCH.drawer) { const d = BENCH.drawer, z0 = d.userData.z0 === undefined ? (d.userData.z0 = d.position.z) : d.userData.z0; d.position.z += (z0 + (BENCH.drawerOpen ? .3 : 0) - d.position.z) * Math.min(1, rdt * 8); } ghostsTick(); if ((S.cableT = (S.cableT || 0) - rdt) <= 0) { S.cableT = .25; cableHints(); }
   if (driverT > 0) { driverT -= rdt; if (driverT <= 0 && !S.hold) driverHome(); }
   machinesTick(dt); craneTick(dt);
   // trigger
@@ -424,7 +425,7 @@ function update(rdt) {
   if (S.mode) { const w = S.wpn[S.mode]; for (const k in w.rings) w.rings[k].userData.ring.material.opacity = .55 + .35 * Math.sin(S.clock * 6); hoverGhost(focusId && focusId.startsWith('sock:') ? focusId.slice(5) : null); }
   cableDangle();
   courseTick();
-  pickT -= rdt; if (pickT <= 0) { pickT = .05; const nf = (hw && inBooth() && !S.mode) ? null : pick(); if (nf !== focusId) { focusId = nf; showFocus(); portGlow(focusId); } }
+  pickT -= rdt; if (pickT <= 0) { pickT = .05; const nf = (hw && inBooth() && !S.mode) ? null : pick(); if (nf !== focusId) { focusId = nf; showFocus(); portGlow(focusId); rackHover(focusId); } }
   boardT -= rdt; if (boardT <= 0) { boardT = .12; flush(); }
   if (TEST) return;
   if (sayTimer > 0) { sayTimer -= rdt; if (sayTimer <= 0) $('say').className = 'say'; }
@@ -691,7 +692,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

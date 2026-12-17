@@ -27,6 +27,11 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
   const W=png.width,H=png.height;let n=0,lw=0,lb=0,x0=W,y0=H,x1=0,y1=0;const lum=(d,i)=>.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,dd=Math.max(Math.abs(png.data[i]-q.data[i]),Math.abs(png.data[i+1]-q.data[i+1]),Math.abs(png.data[i+2]-q.data[i+2]));if(dd>24){n++;lw+=lum(png.data,i);lb+=lum(q.data,i);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}}
   return {px:n,silPct:+(n/(W*H)*100).toFixed(2),rect:[x0,y0,x1,y1],widthPct:+((x1-x0)/W*100).toFixed(1),lumWeapon:n?+(lw/n).toFixed(1):null,lumBehind:n?+(lb/n).toFixed(1):null};}
+ // ---- the whole rack in the frame (ТЗ 4.4): the corners of its rows inside the view and outside every HUD panel
+ const rackIn=()=>ev(()=>{const T=THREE,G=__SLICE,cam=G.camera,vw=innerWidth,vh=innerHeight,R=G.BENCH.rack;R.updateMatrixWorld(true);const b=new T.Box3();for(const r of G.BENCH.rows){r.g.updateMatrixWorld(true);r.g.children.forEach(c=>{if(c.isMesh&&c.geometry){if(!c.geometry.boundingBox)c.geometry.computeBoundingBox();b.union(c.geometry.boundingBox.clone().applyMatrix4(c.matrixWorld));}});}
+  const pts=[];for(const X of [b.min.x,b.max.x])for(const Y of [b.min.y,b.max.y])for(const Z of [b.min.z,b.max.z]){const v=new T.Vector3(X,Y,Z).project(cam);pts.push([(v.x+1)/2*vw,(1-v.y)/2*vh]);}
+  const inView=pts.every(p=>p[0]>=0&&p[0]<=vw&&p[1]>=0&&p[1]<=vh);let under='';for(const id of ['bench','course','pipLens']){const e=document.getElementById(id);if(!e||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width<2)continue;const n=pts.filter(p=>p[0]>r.left&&p[0]<r.right&&p[1]>r.top&&p[1]<r.bottom).length;if(n)under+=id+' '+n+' ';}
+  return {inView,underHud:under.trim(),pts:pts.map(p=>p.map(Math.round))};});
  // ---- the sides of the frame: rays through the outer 14% columns of the 3D view, share that hit the bench (stand, rack, desk, models)
  const sides=()=>ev(()=>{const T=THREE,G=__SLICE,cam=G.camera,sc=G.scene,rc=new T.Raycaster(),B=G.BENCH.g,vw=innerWidth,vh=innerHeight;const dock=document.getElementById('bench').getBoundingClientRect();const yb=dock.height>2?dock.top:vh;
   const inB=o=>{for(;o;o=o.parent)if(o===B||G.STANDING.some(it=>it.group===o))return true;return false;};const out={};
@@ -35,10 +40,11 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
  if(ONLY.includes('bench')){
   for(const k of ['pistol','rifle','railc']){
    await ev(k=>{const G=__SLICE;if(G.S.mode)G.exitBench();if(G.S.wpn.hand.housing){H.bench('hand');G.S.skill.screw=true;G.quickStrip();G.benchClickPart(G.S.wpn.hand.housing.uid);G.exitBench();}H[k]();},k);await frames(40);
-   const png=await shot('bench_'+k);M['bench_'+k]={layout:await layout(),weapon:await weapon('bench_'+k,png),sides:await sides()};}
+   const png=await shot('bench_'+k);M['bench_'+k]={layout:await layout(),weapon:await weapon('bench_'+k,png),sides:await sides(),rack:await rackIn()};}
   for(const k of ['pistol','rifle','railc']){const m=M['bench_'+k],L=m.layout,w=m.weapon,sd=m.sides;
    ok(`1 ${k}: 3D-вид ≥75%, панели не перекрываются`,L.free3d>=75&&!L.overlaps.length,L.free3d+'% '+L.overlaps.join(';'));
    ok(`1 ${k}: бока кадра заняты верстаком (стенд слева, стойка справа) ≥60% лучей`,sd.left>=60&&sd.right>=60,`слева ${sd.left}%, справа ${sd.right}%`);
+   ok(`4 ${k}: оружие и вся стойка в кадре, стойку не закрывают панели`,m.rack.inView&&!m.rack.underHud&&w.px>500,`углы стойки ${m.rack.inView?'в кадре':'за краем'}${m.rack.underHud?', под панелью: '+m.rack.underHud:''}, оружие ${w.px} px`);
    ok(`1 ${k}: оружие темнее фона за ним`,w.lumWeapon!=null&&w.lumWeapon<w.lumBehind,`оружие ${w.lumWeapon}, фон за ним ${w.lumBehind}, ширина ${w.widthPct}%`);
    ok(`5 ${k}: текст: строки ≤24 px, заголовки ≤28, ничего в центральной трети`,!L.big.length&&!L.bigHead.length&&!L.mid.length,`макс. кегль ${L.maxFs}; крупное: ${L.big.join(', ')||'нет'}; в центре: ${L.mid.join(', ')||'нет'}`);}
  }
@@ -69,6 +75,15 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
   await ev(()=>{const G=__SLICE;let k=0;while(G.STRIP.on&&k++<300)G.tick(.05);G.tick(1.5);});await frames(8);await shot('strip_contours');
   M.strip=await ev(()=>({dur:__SLICE.STRIP.dur,ghosts:__SLICE.STRIP.ghosts?Object.keys(__SLICE.STRIP.ghosts.by).length:0,rack:__SLICE.STRIP.plan.parts.every(([,p])=>__SLICE.S.tray.hand.includes(p))}));
   ok('3 разбор модели из 8 деталей в центре 5–10 с, детали на стойке, контуры в гнёздах',M.strip.dur>=5&&M.strip.dur<=10&&M.strip.rack&&M.strip.ghosts===8,JSON.stringify(M.strip));}
+ // ---- the rack full of variants: a socket chosen lights its rows, a hovered variant shows its contour on the weapon
+ if(ONLY.includes('rack')){
+  await ev(()=>{const G=__SLICE,S=G.S;if(S.mode)G.exitBench();while(S.hand.length)G.returnHand();H.bench('hand');if(S.wpn.hand.housing){S.skill.screw=true;G.quickStrip();G.tick(2);G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);}G.exitBench();
+   for(const a of [['mill_s','housing',{size:2}],['mill_s','housing',{size:1}],['lathe_s','barrel',{cal:0,len:.42}],['lathe_s','barrel',{cal:1,len:.2}],['lathe_s','barrel',{cal:2,len:.6}],['mill_s','action',{kind:2}],['mill_s','action',{kind:1}],['mill_s','stock',{len:.3}],['lathe_s','brake',{ports:4}],['lathe_s','brake',{ports:6}],['mill_s','cooler',{fins:6},'copper'],['wind_s','logic',{},'copper']]){H.make(...a);G.benchAct('hand');G.exitBench();}
+   for(const s of ['mag57','mag9','mag127','scope','scope8','cell']){H.std(s);G.benchAct('hand');G.exitBench();}
+   H.bench('hand');const hs=S.tray.hand.find(p=>p.type==='housing'&&p.p.size===2);G.benchClickTray(hs.uid);G.tick(1.6);G.installTo('feed');G.tick(.6);
+   const bar=S.tray.hand.find(p=>p.type==='barrel'&&p.p.cal===0);G.rackHover('tray:'+bar.uid);G.tick(.3);});
+  await frames(20);await shot('rack_variants');M.rack={gap:await ev(()=>__SLICE.rackGap()),lit:await ev(()=>__SLICE.rackLit()),ghost:await ev(()=>__SLICE.rackGhostNow()),layout:await layout()};
+  ok('4 стойка: зазор между деталями ≥1 см, выбранное гнездо зажигает свой ряд, наведение даёт контур',M.rack.gap.min>=10&&M.rack.lit.join()==='feed'&&!!M.rack.ghost,`зазор ${M.rack.gap.min} мм на ${M.rack.gap.n} деталях, горит ${M.rack.lit.join()}, контур ${M.rack.ghost}`);}
  M.log=log.slice(0,30);fs.writeFileSync(OUT+'/metrics.json',JSON.stringify(M,null,1));
  for(const r of R)console.log(r[0],'·',r[1],'·',r[2]===undefined?'':r[2]);const f=R.filter(r=>r[0]==='FAIL').length;console.log(f?`FAILED ${f} of ${R.length}`:`ALL ${R.length} PASS`);
  await b.close();srv.close();process.exit(f?1:0);})().catch(e=>{console.error(e);process.exit(2);});

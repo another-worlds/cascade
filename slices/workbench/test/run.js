@@ -170,6 +170,23 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
   const bar2 = make('lathe_s', 'barrel', { cal: 1, len: .18 }); bench('hand'); const old = W('hand').parts.barrel;
   old.screws.forEach((s, i) => G.torque(old.uid, i, 1, -1)); G.benchClickPart(old.uid); waitAnim(); put(bar2, 'barrel'); screws(bar2);
   const it = G.takeOff(); ok(it === m && it.rev === 2 && it.w.parts.barrel === bar2, 'path 3: the pistol model with a new barrel: rev ' + it.rev + ', ' + it.name); G.returnHand(); }
+// ---- v4 stage 4: the rack and the variants (ТЗ 4.4)
+if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
+{ bench('hand'); if (W('hand').housing) { S.skill.screw = true; G.quickStrip(); waitAnim(); G.benchClickPart(W('hand').housing.uid); waitAnim(); } G.exitBench();
+  // the critique's experiment: forty times ingot → machine → part to the bench (frames of two sizes, barrels, actions by turns); v3 gave up at 13
+  const n0 = S.tray.hand.length, cyc = [['mill_s', 'housing', { size: 1 }], ['mill_s', 'housing', { size: 2 }], ['lathe_s', 'barrel', { cal: 1, len: .2 }], ['mill_s', 'action', { kind: 1 }]];
+  let made = 0, refused = 0; for (let i = 0; i < 40; i++) { const pt = make(...cyc[i % 4]); if (!pt) { refused++; continue; } made++; G.benchAct('hand'); G.exitBench(); }
+  for (let i = 0; i < 40; i++) G.tick(.05);
+  ok(made === 40 && S.tray.hand.length - n0 === 40 && !S.hand.length, `«40 деталей»: ${made} of 40 made and kept at the bench (rack ${S.tray.hand.filter(p => !p.drawer).length}, drawer ${S.tray.hand.filter(p => p.drawer).length}), refused ${refused}`);
+  const gap = G.rackGap(); ok(gap.min >= 10, `parts on the rack never touch: smallest gap ${gap.min} mm over ${gap.n} parts (${(gap.pair || []).join(' / ')})`);
+  ok(G.BENCH.rows.every(r => r.items.length <= 3), 'a row shows 2–3 variants, the rest wait in the drawer');
+  // Kardex: choose the magazine socket, its row lights and the rest go dark; a hovered variant shows its contour on the weapon
+  bench('hand'); const hs = S.tray.hand.find(p => p.type === 'housing' && p.p.size === 2); G.benchClickTray(hs.uid); waitAnim();
+  G.installTo('feed'); ok(S.selSock === 'feed' && G.rackLit().join() === 'feed', 'a chosen socket lights its rows on the rack: ' + G.rackLit().join());
+  const mag = std('mag57'); bench('hand'); const bar = S.tray.hand.find(p => p.type === 'barrel' && !p.held); G.rackHover('tray:' + bar.uid); ok(G.rackGhostNow() === bar.uid + ':barrel', 'hovering a barrel on the rack shows its contour in the barrel socket: ' + G.rackGhostNow()); G.rackHover(null);
+  G.benchClickTray(mag.uid); ok(mag.presentSock === 'feed', 'a part taken while a socket is chosen goes to that socket'); G.installTo('feed'); waitAnim(); ok(W('hand').parts.feed === mag && !S.selSock, 'the magazine is in, the choice is cleared');
+  const dr = S.tray.hand.find(p => p.drawer && p.type === 'barrel'); G.drawerAct(); G.benchClickTray(dr.uid); for (let i = 0; i < 30; i++) G.tick(.05);
+  ok(!dr.drawer && G.BENCH.rows.find(r => r.role === 'barrel').items.includes(dr), 'a variant from the open drawer takes its place in its row'); G.drawerAct(); G.exitBench(); }
 // goal/describe never throw for any id
 ['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
 console.log('goal:', G.goal());
