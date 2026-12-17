@@ -2276,30 +2276,17 @@ function weaponBox(w) {
   const b = new T.Box3(); if (!w.housing) return b; w.group.updateMatrixWorld(true);
   b.expandByObject(w.housing.mesh); for (const k in w.parts) b.expandByObject(w.parts[k].mesh); return b;
 }
+// v4 fix (Alex, 18 Dec: «камера прыгает направо, винт теряется из фокуса»): the frame no longer follows panels that come
+// and go. The lens opened over a hovered screw, the free zone shrank, the camera re-centred and slid the screw out from
+// under the cursor, the lens closed, the camera slid back. The zone is now the canvas less the fixed bottom reserve
+// of the bench; nothing that appears on hover can move the frame.
 function freeZone() {
   const st = TEST ? null : $('stage'); const W = st ? st.clientWidth : 1600, Hh = st ? st.clientHeight : 900;
-  let x0 = 0, x1 = W, y0 = 0, y1 = H_ZONE_BOTTOM(Hh);
-  if (st && st.getBoundingClientRect) try { const sr = st.getBoundingClientRect(); for (const id of ['bench', 'course', 'pipLens']) { const e = $(id); if (!e || !e.getBoundingClientRect || (typeof getComputedStyle === 'function' && (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity < .05))) continue; const r = e.getBoundingClientRect(); if (!r || !(r.width >= 2)) continue; if (r.width > W * .5 && r.top - sr.top > Hh * .5) { y1 = Math.min(y1, r.top - sr.top - 8); continue; } const cx = r.left + r.width / 2 - sr.left; if (cx < W / 2) x0 = Math.max(x0, r.right - sr.left + 8); else x1 = Math.min(x1, r.left - sr.left - 8); } } catch (e) { }
   if (!(W > 10) || !(Hh > 10)) return { W: 1600, H: 900, x0: 0, x1: 1600, y0: 0, y1: 844 };
-  return { W, H: Hh, x0, x1, y0, y1 };
+  return { W, H: Hh, x0: 0, x1: W, y0: 0, y1: Hh - BENCH_RESERVE() };
 }
-// The free part of the screen is not one rectangle: the course card is short, so under it the view runs to the right
-// edge. Two candidate zones, between the panels and under the short ones; the camera takes whichever shows the weapon
-// larger (acceptance of v3: a pistol held to the narrow middle filled 13% of the frame by pixels).
-function freeZones() {
-  const z = freeZone(), out = [z];
-  if (TEST || typeof document === 'undefined') return out;
-  try {
-    const st = $('stage'), sr = st.getBoundingClientRect(); let bottom = 0, any = false, tall = false;
-    for (const id of ['course', 'pipLens', 'pipScope', 'pipCam']) {
-      const e = $(id); if (!e || !e.getBoundingClientRect) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) continue;
-      const r = e.getBoundingClientRect(); if (!(r.width >= 2) || r.left + r.width / 2 - sr.left < z.W / 2) continue; any = true;
-      if (r.bottom - sr.top > z.H * .45) tall = true; bottom = Math.max(bottom, r.bottom - sr.top);
-    }
-    if (any && !tall) out.push({ W: z.W, H: z.H, x0: z.x0, x1: z.W - 16, y0: bottom + 10, y1: z.y1 });
-  } catch (e) { }
-  return out;
-}
+function freeZones() { return [freeZone()]; }
+const BENCH_RESERVE = () => S.mode ? 200 : 56;   // the bottom strip the bench keeps for its readout
 function H_ZONE_BOTTOM(Hh) { return Hh - 56; } // the say line lives in the bottom strip
 const fitCam = new T.PerspectiveCamera(62, 16 / 9, .01, 100);
 // distance at which the box spans `fw` of the screen width or `fh` of its height, whichever comes first
@@ -2395,8 +2382,9 @@ function enterBench(sc) {
   BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .34 : .3; BV.zoom = 1;
   showRings(); mark('bench', 'goal', 'course');
   // the mouse stays with the view at the bench too (tactile slice): the head looks around the vise, Tab gives a hand cursor
-  BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false;
-  if (!TEST) { $('stage').classList.add('atbench'); $('stage').classList.remove('work'); }
+  // v4 (Alex): the bench opens with the free cursor; the right button turns the head
+  BV.hy = 0; BV.hp = 0; BV.zk = 1; BV.zw = 1; WORK.on = true; WORK.rmb = false; mouse.x = AIM.x; mouse.y = AIM.y;
+  if (!TEST) { $('stage').classList.add('atbench'); $('stage').classList.toggle('work', locked); }
   // a long thin gun seen square from the side is a line across the screen: a three-quarter view, the way a gunsmith
   // or an inspect screen shows a rifle, fills more of the frame. Turn only when it gains at least 6% of area.
   BV.yawUser = false; BV.pitch0 = undefined; pickYaw(true); BV.fit = null; BV.target.set(0, 0, 0); benchFit(true); BV.fitT = 0;
@@ -2408,7 +2396,7 @@ function exitBench() {
   hoverChain(null); HI.row = null;
   S.mode = null; S.cable = null; S.hold = null; hideRings(S.wpn[sc]); driverHome(); if (LOOK.explode || LOOK.xT) { LOOK.explode = 0; LOOK.xT = 0; lookCollapse(S.wpn[sc]); }
   if (BV.saved) { P.x = BV.saved.x; P.z = BV.saved.z; P.yaw = BV.saved.yaw; P.pitch = BV.saved.pitch; }
-  BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false; ZH.held = false;
+  BV.hy = 0; BV.hp = 0; BV.zk = 1; BV.zw = 1; WORK.on = false; WORK.rmb = false; ZH.held = false; if (!TEST) $('stage').classList.remove('work');
   if (!TEST) { $('stage').classList.remove('atbench'); $('stage').classList.remove('work'); }
   BV.fit = null; BV.off = 0; if (camera.view) camera.clearViewOffset(); camera.fov = 62; camera.updateProjectionMatrix();
   mark('bench', 'goal');
@@ -4030,7 +4018,7 @@ function fxDispose(o) { scene.remove(o); if (o.userData.shared) return; if (o.ge
 function keysHtml() {
   if (TEST) return; const el = $('keys'); if (!el) return; if (el.classList.contains('hide')) { el.innerHTML = ''; return; }
   el.innerHTML = S.mode
-    ? '<b>Верстак</b><span>Мышь: взгляд, точка: прицел руки</span><span><kbd>ЛКМ</kbd> взять, вставить, затянуть (держать)</span><span><kbd>ПКМ</kbd> на винте: выкрутить; держать: курсор руки</span><span><kbd>Tab</kbd> курсор руки · <kbd>Z</kbd> ближе · <kbd>C</kbd> взгляд в центр</span><span><kbd>A</kbd><kbd>D</kbd> повернуть · <kbd>W</kbd><kbd>S</kbd> наклон · колесо: ближе</span><span><kbd>E</kbd> снять оружие · <kbd>H</kbd> пример · <kbd>X</kbd> разобрать</span><span><kbd>V</kbd> разнесённый вид</span><span><kbd>P</kbd> картинка в картинке · <kbd>J</kbd> паспорта · <kbd>Q</kbd> выйти</span>'
+    ? '<b>Верстак</b><span>Мышь: курсор руки · <kbd>ПКМ</kbd> обзор головой и обратно</span><span><kbd>ЛКМ</kbd> взять, вставить, затянуть (держать)</span><span><kbd>ПКМ</kbd> на винте: выкрутить (держать)</span><span>Колесо: ближе к точке под курсором · <kbd>C</kbd> вернуть взгляд</span><span><kbd>A</kbd><kbd>D</kbd> повернуть тиски · <kbd>V</kbd> разнос · <kbd>E</kbd> снять · <kbd>Q</kbd> выйти</span>'
     : '<b>Мастерская</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> идти · <kbd>Shift</kbd> быстрее</span><span><kbd>ЛКМ</kbd> действие, выстрел · <kbd>ПКМ</kbd> или <kbd>Z</kbd> прицел</span><span><kbd>Q</kbd> положить верхний предмет · <kbd>R</kbd> перезарядка · <kbd>Tab</kbd> курсор руки</span><span><kbd>P</kbd> картинка в картинке · <kbd>J</kbd> паспорта и журнал · <kbd>K</kbd> скрыть подсказку</span>';
 }
 
@@ -4059,6 +4047,15 @@ function setWork(on) {
   WORK.on = on; if (on || WORK.rmb) { mouse.x = AIM.x; mouse.y = AIM.y; }
   if (!TEST) $('stage').classList.toggle('work', workMode());
 }
+// the wheel at the bench narrows the view toward what is under the cursor, the way a map zooms to the pointer: the head
+// turns by the share of the angle that keeps that point under the cursor, 1× to 5×
+function wheelZoom(r) {
+  const z0 = BV.zw || 1, z1 = clamp(z0 * r, 1, 5); if (z1 === z0) return; BV.zw = z1;
+  if (workMode()) { pickRay.setFromCamera(new T.Vector2(mouse.x, mouse.y), camera); const d = pickRay.ray.direction.clone().transformDirection(camera.matrixWorldInverse);
+    pickRay.setFromCamera(new T.Vector2(AIM.x, AIM.y), camera); const c = pickRay.ray.direction.clone().transformDirection(camera.matrixWorldInverse);
+    const ty = Math.atan2(-d.x, -d.z) - Math.atan2(-c.x, -c.z), tp = Math.asin(clamp(d.y, -1, 1)) - Math.asin(clamp(c.y, -1, 1)), f = 1 - z0 / z1, k = benchK(); benchLook(-ty * f / k, -tp * f / k); }
+  if (!S._wheelSaid) { S._wheelSaid = true; say('Колесо: ближе к точке под курсором и обратно. C — вернуть взгляд.'); }
+}
 function zoomStart() {
   if (!S.mode || ZH.held) return; ZH.held = true; ZH.ty = null;
   if (workMode() && Math.hypot(mouse.x - AIM.x, mouse.y - AIM.y) > .02) {
@@ -4073,14 +4070,14 @@ function aimTick(dt) {
   aimPoint(); const wk = workMode();
   if (locked && !wk) { mouse.x = AIM.x; mouse.y = AIM.y; }
   if (S.mode) {
-    const want = ZH.held ? ZH.lv : 1; BV.zk += (want - BV.zk) * (1 - Math.exp(-dt * 9)); if (Math.abs(BV.zk - want) < .002) BV.zk = want;
+    const want = ZH.held ? ZH.lv : (BV.zw || 1); BV.zk += (want - BV.zk) * (1 - Math.exp(-dt * 9)); if (Math.abs(BV.zk - want) < .002) BV.zk = want;
     if (ZH.held && ZH.ty !== null) {
       const e = 1 - Math.exp(-dt * 10), a = ZH.ty * e, b = ZH.tp * e; ZH.ty -= a; ZH.tp -= b; const k = benchK(); benchLook(-a / k, -b / k);
       mouse.x += (AIM.x - mouse.x) * e; mouse.y += (AIM.y - mouse.y) * e; if (Math.abs(ZH.ty) < .002 && Math.abs(ZH.tp) < .002) ZH.ty = null;
     }
   } else if (BV.zk !== 1) BV.zk = 1;
   // the hand cursor resting at an edge turns the view slowly, faster the deeper it sits
-  if (wk && !(ZH.held && ZH.ty !== null)) {
+  if (wk && !S.mode && !(ZH.held && ZH.ty !== null)) {
     const ex = Math.abs(mouse.x) > .88 ? Math.sign(mouse.x) * (Math.abs(mouse.x) - .88) / .1 : 0, ey = Math.abs(mouse.y) > .85 ? Math.sign(mouse.y) * (Math.abs(mouse.y) - .85) / .13 : 0;
     if (ex || ey) { if (S.mode) { const k = benchK(); benchLook(ex * .8 * dt / k, -ey * .5 * dt / k); } else { P.yaw -= ex * .9 * dt; P.pitch = clamp(P.pitch + ey * .6 * dt, -1.35, 1.35); } }
   }
@@ -4124,7 +4121,7 @@ if (!TEST) {
     const plain = () => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(lockFail); } catch (e) { lockFail(); } };
     try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(e => { if (e && e.name === 'NotSupportedError') plain(); else lockFail(); }); } catch (e) { plain(); }
   };
-  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; WORK.on = false; WORK.rmb = false; ZH.held = false; if (locked) everLocked = true; else lockLost = performance.now(); stage.classList.toggle('work', false); stage.classList.toggle('locked', locked); if (!locked) { release(); S.scope = false; Object.keys(keys).forEach(k => keys[k] = false); } });
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; WORK.on = !!S.mode; WORK.rmb = false; ZH.held = false; if (locked) everLocked = true; else lockLost = performance.now(); stage.classList.toggle('work', workMode()); stage.classList.toggle('locked', locked); if (!locked) { release(); S.scope = false; Object.keys(keys).forEach(k => keys[k] = false); } });
   document.addEventListener('pointerlockerror', lockFail); relock = tryLock;
   $('go').addEventListener('click', e => { e.stopPropagation(); audioInit(); started = true; start.classList.add('gone'); if (stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest' }); tryLock(); mark('goal', 'bins', 'range', 'ship', 'pass', 'course', 'cards'); say(`Урок 1: ${LESSONS[0].title}. Слева от входа — материал, за ним станки. Карточка курса справа подскажет каждый шаг.`); });
   const setMouse = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) / r.width * 2 - 1; mouse.y = -(e.clientY - r.top) / r.height * 2 + 1; };
@@ -4135,6 +4132,8 @@ if (!TEST) {
     if (e.button === 2) {
       if (S.mode) { const id = pick(); if (id && id.startsWith('screw:')) return benchPress(id, e.shiftKey, -1); }
       if (locked && !S.mode && handWeapon() && handWeapon().w.parts.optic) { S.scope = true; return; }
+      // v4 (Alex): at the bench the right button switches between the free cursor and turning the head, one press each way
+      if (locked && S.mode) { setWork(!WORK.on); if (!WORK.on) say('Обзор головой: мышь поворачивает взгляд. ПКМ — снова курсор.'); return; }
       if (locked) { WORK.rmb = true; if (!WORK.on) { mouse.x = AIM.x; mouse.y = AIM.y; } stage.classList.add('work'); return; }
       rmb = true; rmbMoved = 0; lastX = e.clientX; lastY = e.clientY; return;
     }
@@ -4165,6 +4164,7 @@ if (!TEST) {
     if (box || S.panel) return;
     if (!S.mode) { const hw = handWeapon(); if (hw && hw.w.parts.optic) S.scope = e.deltaY < 0; return; }
     if (ZH.held) { ZH.lv = clamp(ZH.lv * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 1.5, 6); return; }
+    if (S.mode === 'hand') return wheelZoom(e.deltaY < 0 ? 1.18 : 1 / 1.18);
     BV.zoom = clamp(BV.zoom * (e.deltaY > 0 ? 1.1 : .9), .3, 3);
   }, { passive: false });
   window.addEventListener('keydown', e => {
@@ -4181,7 +4181,7 @@ if (!TEST) {
       if (e.code === 'Tab') { if (locked) setWork(!WORK.on); else tryLock(); }
       if (e.code === 'KeyQ' || (e.code === 'Escape' && !locked && performance.now() - lockLost > 400)) exitBench();
       if (e.code === 'KeyZ') zoomStart();
-      if (e.code === 'KeyC') { BV.hy = 0; BV.hp = 0; BV.yawUser = false; BV.pitch0 = undefined; pickYaw(false); }
+      if (e.code === 'KeyC') { BV.zw = 1; BV.hy = 0; BV.hp = 0; BV.yawUser = false; BV.pitch0 = undefined; pickYaw(false); }
       if (e.code === 'KeyE' || e.code === 'Space') takeOff();
       if (e.code === 'KeyX') quickStrip();
       if (e.code === 'KeyH') showExample(!S.example);

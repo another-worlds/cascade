@@ -349,30 +349,17 @@ function weaponBox(w) {
   const b = new T.Box3(); if (!w.housing) return b; w.group.updateMatrixWorld(true);
   b.expandByObject(w.housing.mesh); for (const k in w.parts) b.expandByObject(w.parts[k].mesh); return b;
 }
+// v4 fix (Alex, 18 Dec: «камера прыгает направо, винт теряется из фокуса»): the frame no longer follows panels that come
+// and go. The lens opened over a hovered screw, the free zone shrank, the camera re-centred and slid the screw out from
+// under the cursor, the lens closed, the camera slid back. The zone is now the canvas less the fixed bottom reserve
+// of the bench; nothing that appears on hover can move the frame.
 function freeZone() {
   const st = TEST ? null : $('stage'); const W = st ? st.clientWidth : 1600, Hh = st ? st.clientHeight : 900;
-  let x0 = 0, x1 = W, y0 = 0, y1 = H_ZONE_BOTTOM(Hh);
-  if (st && st.getBoundingClientRect) try { const sr = st.getBoundingClientRect(); for (const id of ['bench', 'course', 'pipLens']) { const e = $(id); if (!e || !e.getBoundingClientRect || (typeof getComputedStyle === 'function' && (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity < .05))) continue; const r = e.getBoundingClientRect(); if (!r || !(r.width >= 2)) continue; if (r.width > W * .5 && r.top - sr.top > Hh * .5) { y1 = Math.min(y1, r.top - sr.top - 8); continue; } const cx = r.left + r.width / 2 - sr.left; if (cx < W / 2) x0 = Math.max(x0, r.right - sr.left + 8); else x1 = Math.min(x1, r.left - sr.left - 8); } } catch (e) { }
   if (!(W > 10) || !(Hh > 10)) return { W: 1600, H: 900, x0: 0, x1: 1600, y0: 0, y1: 844 };
-  return { W, H: Hh, x0, x1, y0, y1 };
+  return { W, H: Hh, x0: 0, x1: W, y0: 0, y1: Hh - BENCH_RESERVE() };
 }
-// The free part of the screen is not one rectangle: the course card is short, so under it the view runs to the right
-// edge. Two candidate zones, between the panels and under the short ones; the camera takes whichever shows the weapon
-// larger (acceptance of v3: a pistol held to the narrow middle filled 13% of the frame by pixels).
-function freeZones() {
-  const z = freeZone(), out = [z];
-  if (TEST || typeof document === 'undefined') return out;
-  try {
-    const st = $('stage'), sr = st.getBoundingClientRect(); let bottom = 0, any = false, tall = false;
-    for (const id of ['course', 'pipLens', 'pipScope', 'pipCam']) {
-      const e = $(id); if (!e || !e.getBoundingClientRect) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) continue;
-      const r = e.getBoundingClientRect(); if (!(r.width >= 2) || r.left + r.width / 2 - sr.left < z.W / 2) continue; any = true;
-      if (r.bottom - sr.top > z.H * .45) tall = true; bottom = Math.max(bottom, r.bottom - sr.top);
-    }
-    if (any && !tall) out.push({ W: z.W, H: z.H, x0: z.x0, x1: z.W - 16, y0: bottom + 10, y1: z.y1 });
-  } catch (e) { }
-  return out;
-}
+function freeZones() { return [freeZone()]; }
+const BENCH_RESERVE = () => S.mode ? 200 : 56;   // the bottom strip the bench keeps for its readout
 function H_ZONE_BOTTOM(Hh) { return Hh - 56; } // the say line lives in the bottom strip
 const fitCam = new T.PerspectiveCamera(62, 16 / 9, .01, 100);
 // distance at which the box spans `fw` of the screen width or `fh` of its height, whichever comes first
@@ -468,8 +455,9 @@ function enterBench(sc) {
   BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .34 : .3; BV.zoom = 1;
   showRings(); mark('bench', 'goal', 'course');
   // the mouse stays with the view at the bench too (tactile slice): the head looks around the vise, Tab gives a hand cursor
-  BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false;
-  if (!TEST) { $('stage').classList.add('atbench'); $('stage').classList.remove('work'); }
+  // v4 (Alex): the bench opens with the free cursor; the right button turns the head
+  BV.hy = 0; BV.hp = 0; BV.zk = 1; BV.zw = 1; WORK.on = true; WORK.rmb = false; mouse.x = AIM.x; mouse.y = AIM.y;
+  if (!TEST) { $('stage').classList.add('atbench'); $('stage').classList.toggle('work', locked); }
   // a long thin gun seen square from the side is a line across the screen: a three-quarter view, the way a gunsmith
   // or an inspect screen shows a rifle, fills more of the frame. Turn only when it gains at least 6% of area.
   BV.yawUser = false; BV.pitch0 = undefined; pickYaw(true); BV.fit = null; BV.target.set(0, 0, 0); benchFit(true); BV.fitT = 0;
@@ -481,7 +469,7 @@ function exitBench() {
   hoverChain(null); HI.row = null;
   S.mode = null; S.cable = null; S.hold = null; hideRings(S.wpn[sc]); driverHome(); if (LOOK.explode || LOOK.xT) { LOOK.explode = 0; LOOK.xT = 0; lookCollapse(S.wpn[sc]); }
   if (BV.saved) { P.x = BV.saved.x; P.z = BV.saved.z; P.yaw = BV.saved.yaw; P.pitch = BV.saved.pitch; }
-  BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false; ZH.held = false;
+  BV.hy = 0; BV.hp = 0; BV.zk = 1; BV.zw = 1; WORK.on = false; WORK.rmb = false; ZH.held = false; if (!TEST) $('stage').classList.remove('work');
   if (!TEST) { $('stage').classList.remove('atbench'); $('stage').classList.remove('work'); }
   BV.fit = null; BV.off = 0; if (camera.view) camera.clearViewOffset(); camera.fov = 62; camera.updateProjectionMatrix();
   mark('bench', 'goal');

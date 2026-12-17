@@ -472,7 +472,7 @@ function fxDispose(o) { scene.remove(o); if (o.userData.shared) return; if (o.ge
 function keysHtml() {
   if (TEST) return; const el = $('keys'); if (!el) return; if (el.classList.contains('hide')) { el.innerHTML = ''; return; }
   el.innerHTML = S.mode
-    ? '<b>Верстак</b><span>Мышь: взгляд, точка: прицел руки</span><span><kbd>ЛКМ</kbd> взять, вставить, затянуть (держать)</span><span><kbd>ПКМ</kbd> на винте: выкрутить; держать: курсор руки</span><span><kbd>Tab</kbd> курсор руки · <kbd>Z</kbd> ближе · <kbd>C</kbd> взгляд в центр</span><span><kbd>A</kbd><kbd>D</kbd> повернуть · <kbd>W</kbd><kbd>S</kbd> наклон · колесо: ближе</span><span><kbd>E</kbd> снять оружие · <kbd>H</kbd> пример · <kbd>X</kbd> разобрать</span><span><kbd>V</kbd> разнесённый вид</span><span><kbd>P</kbd> картинка в картинке · <kbd>J</kbd> паспорта · <kbd>Q</kbd> выйти</span>'
+    ? '<b>Верстак</b><span>Мышь: курсор руки · <kbd>ПКМ</kbd> обзор головой и обратно</span><span><kbd>ЛКМ</kbd> взять, вставить, затянуть (держать)</span><span><kbd>ПКМ</kbd> на винте: выкрутить (держать)</span><span>Колесо: ближе к точке под курсором · <kbd>C</kbd> вернуть взгляд</span><span><kbd>A</kbd><kbd>D</kbd> повернуть тиски · <kbd>V</kbd> разнос · <kbd>E</kbd> снять · <kbd>Q</kbd> выйти</span>'
     : '<b>Мастерская</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> идти · <kbd>Shift</kbd> быстрее</span><span><kbd>ЛКМ</kbd> действие, выстрел · <kbd>ПКМ</kbd> или <kbd>Z</kbd> прицел</span><span><kbd>Q</kbd> положить верхний предмет · <kbd>R</kbd> перезарядка · <kbd>Tab</kbd> курсор руки</span><span><kbd>P</kbd> картинка в картинке · <kbd>J</kbd> паспорта и журнал · <kbd>K</kbd> скрыть подсказку</span>';
 }
 
@@ -501,6 +501,15 @@ function setWork(on) {
   WORK.on = on; if (on || WORK.rmb) { mouse.x = AIM.x; mouse.y = AIM.y; }
   if (!TEST) $('stage').classList.toggle('work', workMode());
 }
+// the wheel at the bench narrows the view toward what is under the cursor, the way a map zooms to the pointer: the head
+// turns by the share of the angle that keeps that point under the cursor, 1× to 5×
+function wheelZoom(r) {
+  const z0 = BV.zw || 1, z1 = clamp(z0 * r, 1, 5); if (z1 === z0) return; BV.zw = z1;
+  if (workMode()) { pickRay.setFromCamera(new T.Vector2(mouse.x, mouse.y), camera); const d = pickRay.ray.direction.clone().transformDirection(camera.matrixWorldInverse);
+    pickRay.setFromCamera(new T.Vector2(AIM.x, AIM.y), camera); const c = pickRay.ray.direction.clone().transformDirection(camera.matrixWorldInverse);
+    const ty = Math.atan2(-d.x, -d.z) - Math.atan2(-c.x, -c.z), tp = Math.asin(clamp(d.y, -1, 1)) - Math.asin(clamp(c.y, -1, 1)), f = 1 - z0 / z1, k = benchK(); benchLook(-ty * f / k, -tp * f / k); }
+  if (!S._wheelSaid) { S._wheelSaid = true; say('Колесо: ближе к точке под курсором и обратно. C — вернуть взгляд.'); }
+}
 function zoomStart() {
   if (!S.mode || ZH.held) return; ZH.held = true; ZH.ty = null;
   if (workMode() && Math.hypot(mouse.x - AIM.x, mouse.y - AIM.y) > .02) {
@@ -515,14 +524,14 @@ function aimTick(dt) {
   aimPoint(); const wk = workMode();
   if (locked && !wk) { mouse.x = AIM.x; mouse.y = AIM.y; }
   if (S.mode) {
-    const want = ZH.held ? ZH.lv : 1; BV.zk += (want - BV.zk) * (1 - Math.exp(-dt * 9)); if (Math.abs(BV.zk - want) < .002) BV.zk = want;
+    const want = ZH.held ? ZH.lv : (BV.zw || 1); BV.zk += (want - BV.zk) * (1 - Math.exp(-dt * 9)); if (Math.abs(BV.zk - want) < .002) BV.zk = want;
     if (ZH.held && ZH.ty !== null) {
       const e = 1 - Math.exp(-dt * 10), a = ZH.ty * e, b = ZH.tp * e; ZH.ty -= a; ZH.tp -= b; const k = benchK(); benchLook(-a / k, -b / k);
       mouse.x += (AIM.x - mouse.x) * e; mouse.y += (AIM.y - mouse.y) * e; if (Math.abs(ZH.ty) < .002 && Math.abs(ZH.tp) < .002) ZH.ty = null;
     }
   } else if (BV.zk !== 1) BV.zk = 1;
   // the hand cursor resting at an edge turns the view slowly, faster the deeper it sits
-  if (wk && !(ZH.held && ZH.ty !== null)) {
+  if (wk && !S.mode && !(ZH.held && ZH.ty !== null)) {
     const ex = Math.abs(mouse.x) > .88 ? Math.sign(mouse.x) * (Math.abs(mouse.x) - .88) / .1 : 0, ey = Math.abs(mouse.y) > .85 ? Math.sign(mouse.y) * (Math.abs(mouse.y) - .85) / .13 : 0;
     if (ex || ey) { if (S.mode) { const k = benchK(); benchLook(ex * .8 * dt / k, -ey * .5 * dt / k); } else { P.yaw -= ex * .9 * dt; P.pitch = clamp(P.pitch + ey * .6 * dt, -1.35, 1.35); } }
   }
@@ -566,7 +575,7 @@ if (!TEST) {
     const plain = () => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(lockFail); } catch (e) { lockFail(); } };
     try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(e => { if (e && e.name === 'NotSupportedError') plain(); else lockFail(); }); } catch (e) { plain(); }
   };
-  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; WORK.on = false; WORK.rmb = false; ZH.held = false; if (locked) everLocked = true; else lockLost = performance.now(); stage.classList.toggle('work', false); stage.classList.toggle('locked', locked); if (!locked) { release(); S.scope = false; Object.keys(keys).forEach(k => keys[k] = false); } });
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; WORK.on = !!S.mode; WORK.rmb = false; ZH.held = false; if (locked) everLocked = true; else lockLost = performance.now(); stage.classList.toggle('work', workMode()); stage.classList.toggle('locked', locked); if (!locked) { release(); S.scope = false; Object.keys(keys).forEach(k => keys[k] = false); } });
   document.addEventListener('pointerlockerror', lockFail); relock = tryLock;
   $('go').addEventListener('click', e => { e.stopPropagation(); audioInit(); started = true; start.classList.add('gone'); if (stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest' }); tryLock(); mark('goal', 'bins', 'range', 'ship', 'pass', 'course', 'cards'); say(`Урок 1: ${LESSONS[0].title}. Слева от входа — материал, за ним станки. Карточка курса справа подскажет каждый шаг.`); });
   const setMouse = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) / r.width * 2 - 1; mouse.y = -(e.clientY - r.top) / r.height * 2 + 1; };
@@ -577,6 +586,8 @@ if (!TEST) {
     if (e.button === 2) {
       if (S.mode) { const id = pick(); if (id && id.startsWith('screw:')) return benchPress(id, e.shiftKey, -1); }
       if (locked && !S.mode && handWeapon() && handWeapon().w.parts.optic) { S.scope = true; return; }
+      // v4 (Alex): at the bench the right button switches between the free cursor and turning the head, one press each way
+      if (locked && S.mode) { setWork(!WORK.on); if (!WORK.on) say('Обзор головой: мышь поворачивает взгляд. ПКМ — снова курсор.'); return; }
       if (locked) { WORK.rmb = true; if (!WORK.on) { mouse.x = AIM.x; mouse.y = AIM.y; } stage.classList.add('work'); return; }
       rmb = true; rmbMoved = 0; lastX = e.clientX; lastY = e.clientY; return;
     }
@@ -607,6 +618,7 @@ if (!TEST) {
     if (box || S.panel) return;
     if (!S.mode) { const hw = handWeapon(); if (hw && hw.w.parts.optic) S.scope = e.deltaY < 0; return; }
     if (ZH.held) { ZH.lv = clamp(ZH.lv * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 1.5, 6); return; }
+    if (S.mode === 'hand') return wheelZoom(e.deltaY < 0 ? 1.18 : 1 / 1.18);
     BV.zoom = clamp(BV.zoom * (e.deltaY > 0 ? 1.1 : .9), .3, 3);
   }, { passive: false });
   window.addEventListener('keydown', e => {
@@ -623,7 +635,7 @@ if (!TEST) {
       if (e.code === 'Tab') { if (locked) setWork(!WORK.on); else tryLock(); }
       if (e.code === 'KeyQ' || (e.code === 'Escape' && !locked && performance.now() - lockLost > 400)) exitBench();
       if (e.code === 'KeyZ') zoomStart();
-      if (e.code === 'KeyC') { BV.hy = 0; BV.hp = 0; BV.yawUser = false; BV.pitch0 = undefined; pickYaw(false); }
+      if (e.code === 'KeyC') { BV.zw = 1; BV.hy = 0; BV.hp = 0; BV.yawUser = false; BV.pitch0 = undefined; pickYaw(false); }
       if (e.code === 'KeyE' || e.code === 'Space') takeOff();
       if (e.code === 'KeyX') quickStrip();
       if (e.code === 'KeyH') showExample(!S.example);
