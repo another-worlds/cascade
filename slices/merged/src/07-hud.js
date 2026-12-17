@@ -319,7 +319,7 @@ function tick(dt) {
   now += dt;
   for (let i = LATER.length - 1; i >= 0; i--) if (now >= LATER[i].at) { const f = LATER[i].f; LATER.splice(i, 1); f(); }
   S.where = SHIP.position.distanceTo(V(0, 9, 0)) < 700 ? 'hub' : SHIP.position.distanceTo(PORT_AT) < 900 ? 'port' : 'space';
-  const gm = armTick(dt); gantrySet();
+  const gm = armTick(dt); gantrySet(); v2LiftTick(dt);
   if (SNAP) snapTick(dt);
   else if (S.beam) beamTick(dt);
   else if (S.interdict) { flyTick(dt); interdictTick(dt); }

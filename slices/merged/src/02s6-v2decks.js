@@ -1,0 +1,135 @@
+// ================= K-12 v2, step 2: the decks and rooms in the 90 m hull (behind #ship=v2) =================
+// The rooms follow Alex's deck plan from the nose aft (its pixels to metres: z from the nose = (y - 40) * 0.0462) and the
+// side cut-away for the lower deck. Ship frame: the nose at z -50, the hull's bottom 1 m off the ground.
+//   upper deck, floor 8.1, ceiling 13.1: bridge | support stations | escape pods | lift and ladder | rec room |
+//                                        living quarters (a ring corridor round four cabins) | aft lifts | engineering
+//   lower deck, floor 2.7, ceiling 7.8:  forward bay (lockers, the armory) | the mid bay (jump seats, the medical bay) |
+//                                        the cargo hold with the ramp in the tail
+// Lifts join the decks (Starlancer has them; the forward one by the ladder, two aft by the cabins): a platform you stand on,
+// E calls it to the other deck, about 3 s. Every wall is solid (V2.sol), every floor is walkable (V2.walk), the same boxes.
+// Flat colours, no textures. A first pass: rooms as boxes with their main furniture; detail comes in later passes.
+if (V2.on) {
+  const K = SHAPE.k12v2, g = V2.g;
+  const D = V2.D = { low: 2.7, lowTop: 7.8, up: 8.1, upTop: 13.1 };
+  V2.sol = []; V2.walk = []; V2.lifts = [];
+  const C = {
+    wall: std({ color: 0xd8d4cb, roughness: .6, metalness: .1 }), wallD: std({ color: 0x4c535b, roughness: .5, metalness: .35 }),
+    floor: std({ color: 0x3e434a, roughness: .7, metalness: .3 }), ceil: std({ color: 0xcfcbc2, roughness: .7, metalness: .1 }),
+    trim: std({ color: 0x2a2e33, roughness: .45, metalness: .6 }), fabric: std({ color: 0x2c4a55, roughness: .9 }), wood: std({ color: 0x8a6040, roughness: .55 }),
+    orange: std({ color: 0xd8692a, roughness: .55, metalness: .2 }), red: std({ color: 0xb8322b, roughness: .5 }), steel: std({ color: 0x8a9096, roughness: .4, metalness: .7 }),
+    light: glow(0xfff0dc, 1.6), teal: glow(0x63d3d8, 1.5),
+  };
+  V2.C = C;
+  const box2 = (x0, x1, y0, y1, z0, z1, mat, solid = false) => {
+    const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; g.add(m);
+    if (solid) V2.sol.push({ x0, x1, y0, y1, z0, z1 });
+    return m;
+  };
+  // the hull's inner half width at a ship z: the skeleton's rows, less the skin and the frames
+  const hw = z => { const zn = z + 50, R = K.rows; let i = 0; while (i < R.length - 2 && R[i + 1][0] < zn) i++; const [a, , , wa] = R[i], [b, , , wb] = R[i + 1]; const u = clamp((zn - a) / (b - a), 0, 1); return wa + (wb - wa) * u; };
+  const inner = (z0, z1, k = .82) => { let m = 99; for (let z = z0; z <= z1; z += .5) m = Math.min(m, hw(z)); return Math.max(1.2, m * k - .3); };
+  // a room: floor, ceiling, side walls, a light strip; its aft wall with a doorway on the centre line (door 1.8 x 2.5)
+  function room(deck, z0, z1, name, o = {}) {
+    const y0 = deck === 'up' ? D.up : D.low, y1 = deck === 'up' ? D.upTop : D.lowTop, w = o.w || inner(z0, z1, deck === 'up' ? .86 : .78);
+    box2(-w, w, y0 - .25, y0, z0, z1, C.floor);
+    box2(-w, w, y1, y1 + .2, z0, z1, C.ceil);
+    for (const s of [-1, 1]) box2(Math.min(s * w, s * (w + .25)), Math.max(s * w, s * (w + .25)), y0, y1, z0, z1, s < 0 ? C.wall : C.wall, true);
+    ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light });
+    for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
+    V2.walk.push({ x0: -w + .3, x1: w - .3, z0: z0 + .05, z1: z1 - .05, h: y0 });
+    if (name) { const sg = screen(g, Math.min(2.4, w), .32, 256, 40, (c, w2, h2) => label(c, w2, h2, name, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, Math.min(y1 - .4, y0 + 2.9), z1 - .14), Math.PI); sg.castShadow = false; }
+    return { y0, y1, w, z0, z1 };
+  }
+  // a cross wall at z with a doorway of width dw on the centre line
+  function partition(y0, y1, z, w, dw = 1.8) {
+    box2(-w, -dw / 2, y0, y1, z - .15, z + .15, C.wall, true); box2(dw / 2, w, y0, y1, z - .15, z + .15, C.wall, true);
+    box2(-dw / 2, dw / 2, y0 + 2.6, y1, z - .15, z + .15, C.wall, false);
+    for (const s of [-1, 1]) box2(s * (dw / 2 + .04) - .03, s * (dw / 2 + .04) + .03, y0, y0 + 2.6, z - .17, z + .17, C.teal).castShadow = false;
+  }
+  // ---------- upper deck ----------
+  const R = {}, ROOMS = [];
+  R.bridge = room('up', -47.0, -43.0, '', { w: 2.6 });
+  R.support = room('up', -43.0, -35.0, 'МОСТИК ↑ · ПОСТЫ');
+  R.pods = room('up', -35.0, -26.5, 'КАПСУЛЫ');
+  R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП');
+  R.rec = room('up', -21.5, -10.3, 'КАЮТ-КОМПАНИЯ', { light: true });
+  R.quarters = room('up', -10.3, 14.2, 'КАЮТЫ', { w: 10.6, light: true });
+  R.liftA = room('up', 14.2, 16.6, '', { w: 5.6 });
+  R.eng = room('up', 16.6, 28.0, 'МАШИННОЕ ОТДЕЛЕНИЕ', { light: true });   // ends where the roof comes down to the tail
+  box2(-2.6, 2.6, D.up, D.up + 2.6, -47.3, -47.0, C.trim, true);           // the bridge's dash wall under the glass
+  // ---------- lower deck ----------
+  R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ');
+  R.bayM = room('low', -21.5, 6.0, 'ДЕСАНТНЫЙ ОТСЕК · МЕДПОСТ', { light: true });
+  R.hold = room('low', 6.0, 33.0, 'ТРЮМ', { light: true });
+  box2(-R.bayF.w, R.bayF.w, D.low, D.lowTop, -35.8, -35.5, C.wallD, true);   // the forward bay's front wall
+  // the walls across: between two rooms one wall as wide as the wider of them, so no step leaves a gap onto the skin (which is
+  // one-sided); the last room of each deck gets a closed end; the first one's front wall is the dash or the bay's front
+  for (const deck of ['up', 'low']) {
+    const L2 = ROOMS.filter(r => r.deck === deck), y0 = deck === 'up' ? D.up : D.low, y1 = deck === 'up' ? D.upTop : D.lowTop;
+    for (let i = 0; i < L2.length; i++) {
+      const r = L2[i], nx = L2[i + 1];
+      if (nx) { const w = Math.max(r.w, nx.w) + .25; partition(y0, y1, r.z1, w, Math.min(r.door, nx.door)); }
+      else box2(-r.w - .25, r.w + .25, y0, y1, r.z1, r.z1 + .3, C.wallD, true);
+      // and the steps between widths: a short wall along the room's end where the neighbour is wider
+      if (nx && Math.abs(nx.w - r.w) > .05) { const a = Math.min(nx.w, r.w), b = Math.max(nx.w, r.w), z = r.z1; for (const sgn of [-1, 1]) box2(Math.min(sgn * a, sgn * b), Math.max(sgn * a, sgn * b), y1, y1 + .2, z - .15, z + .15, C.ceil); }
+      if (r.light) { const l = new T.PointLight(0xffe8d0, 1.4, Math.max(10, (r.z1 - r.z0) * .9), 1.6); l.position.set(0, y1 - .5, (r.z0 + r.z1) / 2); g.add(l); }
+    }
+  }
+  // ---------- the lifts: a platform in a shaft with a frame; E calls it to the other deck ----------
+  function lift(x, z, wx = 2.2, wz = 2.2) {
+    const L = { x, z, wx, wz, y: D.low, to: D.low, t: 0 };
+    const pl = box2(x - wx / 2, x + wx / 2, -.12, 0, z - wz / 2, z + wz / 2, C.steel); pl.position.y = L.y; L.m = pl;
+    box2(x - wx / 2 - .1, x + wx / 2 + .1, D.lowTop, D.up, z - wz / 2 - .1, z + wz / 2 + .1, C.trim);   // the slab between the decks round the shaft (open in the middle)
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box2(x + dx * wx / 2 - .06, x + dx * wx / 2 + .06, D.low, D.upTop, z + dz * wz / 2 - .06, z + dz * wz / 2 + .06, C.orange, true);
+    const hit = box2(x - wx / 2, x + wx / 2, D.low, D.upTop, z - wz / 2, z + wz / 2, HM.off); hit.userData.pick = 'v2lift:' + V2.lifts.length;
+    V2.lifts.push(L); return L;
+  }
+  lift(2.6, -24.0);                                  // forward, by the ladder (the plan's «Lift»)
+  lift(-4.2, 15.4, 2.0, 2.0); lift(4.2, 15.4, 2.0, 2.0);   // aft, by the cabins (the plan's «Lifts»)
+  // the ladder by the forward lift, decorative (the lift is the way down)
+  for (let y = D.low + .3; y < D.upTop; y += .35) box2(-2.9, -1.9, y - .03, y + .03, -23.2, -23.1, C.steel);
+  // ---------- furniture, first pass ----------
+  // bridge: two seats, consoles each side; support stations: two consoles a side with seats
+  for (const x of [-1.0, 1.0]) { box2(x - .35, x + .35, D.up, D.up + .5, -45.4, -44.8, C.trim, true); box2(x - .35, x + .35, D.up + .5, D.up + 1.4, -44.8, -44.6, C.fabric); }
+  for (const s of [-1, 1]) for (const z of [-41.5, -37.5]) { box2(s * R.support.w - s * .9, s * R.support.w, D.up, D.up + 1.1, z - 1.2, z + 1.2, C.wallD, true); const sc = box2(s * R.support.w - s * .05 - .01, s * R.support.w - s * .05 + .01, D.up + 1.3, D.up + 2.2, z - 1, z + 1, C.teal); sc.castShadow = false; }
+  // escape pods: four orange hatches, two a side
+  for (const s of [-1, 1]) for (const z of [-32.5, -28.8]) box2(Math.min(s * (R.pods.w - .05), s * (R.pods.w - .15)), Math.max(s * (R.pods.w - .05), s * (R.pods.w - .15)), D.up + .2, D.up + 2.4, z - .8, z + .8, C.orange);
+  // rec room: a long table and benches, a galley counter to port, a sofa to starboard
+  box2(-.7, .7, D.up, D.up + .78, -18.5, -13.5, C.wood, true);
+  for (const s of [-1, 1]) box2(Math.min(s * 1.0, s * 1.5), Math.max(s * 1.0, s * 1.5), D.up, D.up + .45, -18.5, -13.5, C.fabric, true);
+  box2(-R.rec.w, -R.rec.w + .7, D.up, D.up + 1.0, -20.5, -12.0, C.wallD, true);
+  box2(R.rec.w - 1.0, R.rec.w, D.up, D.up + .5, -19.5, -14.0, C.fabric, true); box2(R.rec.w - .3, R.rec.w, D.up + .5, D.up + 1.2, -19.5, -14.0, C.fabric);
+  // living quarters: a ring corridor round a block of four cabins (two a side), two seats in the middle aisle
+  { const cx = 6.6, cz0 = -7.5, cz1 = 11.5, aisle = 1.4;
+    for (const s of [-1, 1]) {
+      const xa = s * aisle, xb = s * cx;
+      box2(Math.min(xa, xb), Math.max(xa, xb), D.up, D.upTop, cz0 - .15, cz0 + .15, C.wall, true);   // the block's front wall
+      box2(Math.min(xa, xb), Math.max(xa, xb), D.up, D.upTop, cz1 - .15, cz1 + .15, C.wall, true);   // its back wall
+      box2(xb - .15, xb + .15, D.up, D.upTop, cz0, cz1, C.wall, true);                                  // its outer wall to the ring corridor
+      box2(xa - .15, xa + .15, D.up, D.upTop, cz0, (cz0 + cz1) / 2 - .9, C.wall, true); box2(xa - .15, xa + .15, D.up, D.upTop, (cz0 + cz1) / 2 + .9, cz1, C.wall, true);   // the inner wall, a door into each pair
+      box2(Math.min(xa, xb), Math.max(xa, xb), D.up, D.upTop, (cz0 + cz1) / 2 - .1, (cz0 + cz1) / 2 + .1, C.wall, true);                // the wall between the two cabins
+      for (const z of [cz0 + 2.2, cz1 - 2.2]) { box2(Math.min(s * 3.2, s * 6.2), Math.max(s * 3.2, s * 6.2), D.up, D.up + .5, z - 1.0, z + 1.0, C.trim, true); box2(Math.min(s * 3.25, s * 6.15), Math.max(s * 3.25, s * 6.15), D.up + .5, D.up + .7, z - .95, z + .95, C.fabric); }
+    }
+    for (const z of [-2, 6]) box2(-.5, .5, D.up, D.up + .5, z - .5, z + .5, C.fabric, true);
+  }
+  // engineering: the power plant in the middle (a big cylinder), coolers each side, the five module bays along the walls
+  { const pp = cyl(1.9, 1.9, 3.0, C.steel, 20, g); pp.rotation.x = Math.PI / 2; pp.position.set(0, D.up + 2.2, 25.6); V2.sol.push({ x0: -2.0, x1: 2.0, y0: D.up, y1: D.up + 4.2, z0: 24.0, z1: 27.2 });
+    const core = new T.Mesh(new T.TorusGeometry(1.95, .12, 8, 28), glow(0x7fc8ff, 2)); core.position.set(0, D.up + 2.2, 25.6); g.add(core);
+    for (const s of [-1, 1]) { for (let i = 0; i < 2; i++) box2(Math.min(s * (R.eng.w - 1.4), s * R.eng.w), Math.max(s * (R.eng.w - 1.4), s * R.eng.w), D.up, D.up + 2.2, 17.4 + i * 3.4, 20.2 + i * 3.4, C.wallD, true); } }
+  // forward bay: weapon racks and lockers along the walls; mid bay: eight jump seats a side, two medical beds aft
+  for (const s of [-1, 1]) { for (let z = -34.5; z < -22.5; z += 1.5) box2(Math.min(s * (R.bayF.w - .6), s * R.bayF.w), Math.max(s * (R.bayF.w - .6), s * R.bayF.w), D.low, D.low + 2.2, z, z + 1.2, C.wallD, true); }
+  for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { const z = -19 + i * 1.6; box2(Math.min(s * (R.bayM.w - .7), s * R.bayM.w), Math.max(s * (R.bayM.w - .7), s * R.bayM.w), D.low, D.low + .5, z - .3, z + .3, C.orange, true); box2(Math.min(s * (R.bayM.w - .15), s * R.bayM.w), Math.max(s * (R.bayM.w - .15), s * R.bayM.w), D.low + .5, D.low + 1.5, z - .3, z + .3, C.orange); } }
+  for (const x of [-2.5, 2.5]) { box2(x - .5, x + .5, D.low, D.low + .8, -1, 2, C.ceil, true); box2(x - .45, x + .45, D.low + .8, D.low + .95, -.95, 1.95, std({ color: 0xe9e6df, roughness: .8 })); }
+  // the cargo hold: the mag grid on the floor (four rows of two slots), the ramp in the tail (down when docked: later, step 3)
+  for (const x of [-2.4, 2.4]) for (let i = 0; i < 4; i++) { const z = 9 + i * 5.6; for (const [a, b, c2, d] of [[x - 1.15, x + 1.15, z - 2.4, z - 2.35], [x - 1.15, x + 1.15, z + 2.35, z + 2.4], [x - 1.15, x - 1.1, z - 2.4, z + 2.4], [x + 1.1, x + 1.15, z - 2.4, z + 2.4]]) box2(a, b, D.low, D.low + .01, c2, d, C.teal).castShadow = false; }
+  box2(-3.2, 3.2, D.low - .25, D.low, 33.3, 36.5, C.trim);   // the ramp, up (it is the tail's floor for now)
+  V2.R = R;
+}
+// the lifts: E on one calls it to the other deck; whoever stands on it goes with it (07-hud/05: V2.walk reads its height)
+function v2LiftTick(dt) {
+  if (!V2.on || !V2.lifts) return;
+  for (const L of V2.lifts) {
+    if (Math.abs(L.y - L.to) > .001) { const v = 2.0 * dt; L.y += clamp(L.to - L.y, -v, v); L.m.position.y = L.y; }
+  }
+}
+function v2LiftCall(i) { const L = V2.lifts[i]; if (!L) return; L.to = Math.abs(L.y - V2.D.low) < .1 ? V2.D.up : V2.D.low; play('click'); say(L.to > V2.D.low ? 'Лифт: наверх' : 'Лифт: вниз'); }

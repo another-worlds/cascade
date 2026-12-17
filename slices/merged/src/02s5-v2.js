@@ -96,4 +96,5 @@ if (V2.on) {
 function v2Finish() {
   if (!V2.on) return;
   for (const o of SHIP.children) if (o !== V2.g) o.visible = false;
+  (V2.lifts || []).forEach((L, i) => { LIFE['v2lift:' + i] = () => v2LiftCall(i); LIFE_NAME['v2lift:' + i] = () => 'Лифт: ' + (L.y < V2.D.low + .1 ? 'наверх' : 'вниз'); });
 }
