@@ -145,6 +145,31 @@ G.returnHand(); if (S.mode) G.exitBench(); bench('hand'); if (W('hand').housing)
   ok(G.ARMS.log.some(e => e.ev === 'lock'), 'an arm went rigid under the driver');
   const short = S.moveLog.filter(m => m.dur < .3); ok(S.moveLog.length >= 22 && !short.length, `every part move takes 0.3–0.8 s: ${S.moveLog.length} moves, ${Math.min(...S.moveLog.map(m => m.dur))}–${Math.max(...S.moveLog.map(m => m.dur))} s, too short ${short.length}`);
   S.skill.screw = true; G.quickStrip(); for (let i = 0; i < 40; i++) G.tick(.05); G.benchClickPart(W('hand').housing.uid); for (let i = 0; i < 40; i++) G.tick(.05); ok(G.armsReport().out === 0 && !W('hand').housing, 'stripped back onto the rack, arms home'); G.exitBench(); }
+// ---- v4 stage 3: the stand and the three paths (ТЗ 4.3)
+const waitAnim = (n = 200) => { let k = 0; while ((W('hand').anim.length || S.flights.length) && k++ < n) G.tick(.05); };
+if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
+{ // path 1: take a ready model off the stand and shoot at once, no assembly
+  const slot = G.BENCH.standSlots[0], m = slot.item; G.standAct(0); ok(handW() === m && m.model, 'path 1: model off the stand into the hands: ' + m.name);
+  shootKin(6); ok(m.measured, 'path 1: the model shoots at the range at once, measured ' + JSON.stringify(m.measured && Math.round(m.measured.vel)));
+  G.returnHand(); ok(slot.item === m && !S.hand.length, 'path 1: Q hangs the model back on its own peg'); }
+{ // path 2: a model of 8 parts into the vise, the arms lay it apart (5–10 s), contours show where each goes back, the player rebuilds it
+  bench('hand'); const i = G.MODELS.findIndex(x => x.key === 'rail'), m = G.BENCH.standSlots[i].item; G.standAct(i); waitAnim();
+  ok(W('hand') === m.w && W('hand').housing, 'path 2: the rail model went from the stand into the vise');
+  const n = Object.keys(W('hand').parts).length; S.moveLog.length = 0; G.stripModel(); let k = 0; while (G.STRIP.on && k++ < 400) G.tick(.05); waitAnim();
+  ok(n === 8 && !Object.keys(W('hand').parts).length && W('hand').housing, `path 2: ${n} parts laid apart, the frame stays in the vise`);
+  ok(G.STRIP.dur >= 5 && G.STRIP.dur <= 10, 'path 2: the centre lays an 8-part model apart in 5–10 s: ' + G.STRIP.dur.toFixed(1) + ' s');
+  ok(G.STRIP.plan.parts.every(([, p]) => S.tray.hand.includes(p)), 'path 2: every part went to the rack, none teleported: ' + S.moveLog.length + ' moves, shortest ' + Math.min(...S.moveLog.map(x => x.dur)));
+  ok(G.STRIP.ghosts && Object.keys(G.STRIP.ghosts.by).length === 8, 'path 2: a contour stands in every empty socket');
+  for (const [sock, p] of G.STRIP.plan.parts.filter(x => x[0] !== 'muzzle').concat(G.STRIP.plan.parts.filter(x => x[0] === 'muzzle'))) { G.benchClickTray(p.uid); G.installTo(sock); waitAnim(); }
+  for (const kk in W('hand').parts) screws(W('hand').parts[kk]);
+  for (const c of G.STRIP.plan.cables) { G.portClick(c.a[0], c.a[1]); G.portClick(c.b[0], c.b[1]); }
+  const cc = G.compute(W('hand')); ok(!G.STRIP.ghosts && cc.ready && cc.mode === 'rail', 'path 2: rebuilt by hand, contours gone, the rail carbine is whole again: ' + cc.mode + ' ' + cc.ready);
+  const it = G.takeOff(); ok(it === m && it.rev === 1, 'path 2: the same model, same passport revision: rev ' + it.rev); G.returnHand(); ok(G.BENCH.standSlots[i].item === m, 'path 2: back on the stand'); }
+{ // path 3: start from somebody's model and change what you like
+  bench('hand'); const m = G.BENCH.standSlots[0].item; G.standAct(0); waitAnim(); G.exitBench();
+  const bar2 = make('lathe_s', 'barrel', { cal: 1, len: .18 }); bench('hand'); const old = W('hand').parts.barrel;
+  old.screws.forEach((s, i) => G.torque(old.uid, i, 1, -1)); G.benchClickPart(old.uid); waitAnim(); put(bar2, 'barrel'); screws(bar2);
+  const it = G.takeOff(); ok(it === m && it.rev === 2 && it.w.parts.barrel === bar2, 'path 3: the pistol model with a new barrel: rev ' + it.rev + ', ' + it.name); G.returnHand(); }
 // goal/describe never throw for any id
 ['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
 console.log('goal:', G.goal());

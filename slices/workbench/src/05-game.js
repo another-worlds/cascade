@@ -840,9 +840,10 @@ function takeOff() {
 }
 function mountItem(it) {
   const w = it.w; benchSmall.remove(S.wpn.hand.group); S.wpn.hand = w; it.where = 'на тисках';
-  w.group.position.set(0, 0, 0); w.group.rotation.set(0, 0, 0); w.group.scale.setScalar(1);
-  const H = housingDef('hand', w.housing.p.size); w.group.position.set(0, H.dims[1] / 2 + H.grip[1] * .55 - .03, -H.grip[0] - .008);
-  benchSmall.add(w.group); sfx('vise'); say(`${it.name} №${it.no} снова в тисках. Изменишь сборку — паспорт получит новую редакцию.`);
+  // from the hands into the jaws along a visible path (ТЗ принцип 3), not a jump
+  const H = housingDef('hand', w.housing.p.size), to = new T.Vector3(0, H.dims[1] / 2 + H.grip[1] * .55 - .03, -H.grip[0] - .008);
+  w.group.updateMatrixWorld(true); flyPart({ mesh: w.group, uid: 'item' + it.no, screws: [] }, benchSmall, to, new T.Quaternion(), 1, { list: w.anim, kind: 'item', done: () => sfx('vise') });
+  for (const p of [w.housing, ...Object.values(w.parts)]) { bunpick(p.mesh); bpick(p.mesh, 'inst:' + p.uid, 1); refixPick(p); } w.cables.forEach(c => cableMesh(w, c)); say(`${it.name} №${it.no} снова в тисках. Изменишь сборку — паспорт получит новую редакцию.`);
 }
 function poseInHand(it) {
   const w = it.w, H = housingDef('hand', w.housing.p.size), g = it.group;
@@ -861,7 +862,7 @@ function rackAct(i) {
 function rackPut(i, it) { S.rack[i] = it; it.group.position.set(0, 0, -.2); it.group.rotation.set(0, 0, 0); it.group.scale.setScalar(1); rackSlots[i].add(it.group); it.where = 'в пирамиде'; sfx('clack'); mark('goal'); }
 
 // ---------- range ----------
-const P = { x: 0, z: 5, yaw: 0, pitch: -.04, bob: 0 };
+const P = { x: -1.2, z: 5.2, yaw: .86, pitch: -.06, bob: 0 };   // v4: at the door the stand, the range opening and the bench are in view together
 function inBooth() { return P.x < -12.05 && P.z > RG.z0 && P.z < RG.z1; }
 const ray = new T.Raycaster();
 function rangeFor(it) {

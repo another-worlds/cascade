@@ -57,6 +57,18 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
   await ev(()=>{const G=__SLICE;G.toggleExplode();G.tick(1.5);});M.moves=await ev(()=>{const L=__SLICE.S.moveLog;return {n:L.length,min:Math.min(...L.map(m=>m.dur)),max:Math.max(...L.map(m=>m.dur))};});
   for(const k of ['arms_present','arms_torque','arms_explode'])ok(`2 ${k}: руки закрывают ≤10% маски оружия`,M[k].arms>0&&M[k].weaponPx>2000&&M[k].pct<=10,`${M[k].pct}% (${M[k].hiddenPx} из ${M[k].weaponPx} px), рук ${M[k].arms}`);
   ok('2 перемещения деталей 0,3–0,8 с',M.moves.n>0&&M.moves.min>=.3&&M.moves.max<=.8,`${M.moves.n} перемещений, ${M.moves.min}–${M.moves.max} с`);}
+ // ---- the three paths (ТЗ 4.3): the entry shows the stand, the range and the bench; the strip of a model; its contours
+ if(ONLY.includes('paths')){
+  await ev(()=>{const G=__SLICE,S=G.S;if(S.mode)G.exitBench();while(S.hand.length)G.returnHand();G.go(-1.2,5.2);S.flights.length=0;});
+  await ev(()=>{const G=__SLICE;G.P.yaw=.86;G.P.pitch=-.06;G.tick(.1);});await frames(10);await shot('entry_paths');
+  M.entry=await ev(()=>{const T=THREE,G=__SLICE,cam=G.camera,vw=innerWidth,vh=innerHeight,see=p=>{const v=new T.Vector3(...p).project(cam);return v.z<1&&Math.abs(v.x)<.95&&Math.abs(v.y)<.95;};
+   return {stand:see([-7.3,1.5,-1.38]),range:see([-12.1,1.4,3]),bench:see([-5.95,1.1,-1.42]),overlay:[...document.querySelectorAll('.start:not(.gone),.ledger.show,.mpanel.show')].length};});
+  ok('3 вход: стенд, огневой рубеж и верстак видны в мире, меню на весь экран нет',M.entry.stand&&M.entry.range&&M.entry.bench&&!M.entry.overlay,JSON.stringify(M.entry));
+  await ev(()=>{const G=__SLICE,S=G.S;H.bench('hand');if(S.wpn.hand.housing){S.skill.screw=true;G.quickStrip();G.tick(2);G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);}const i=G.MODELS.findIndex(x=>x.key==='rail');G.standAct(i);G.tick(1.5);G.stripModel();G.tick(3.1);});
+  await frames(8);await shot('strip_model');
+  await ev(()=>{const G=__SLICE;let k=0;while(G.STRIP.on&&k++<300)G.tick(.05);G.tick(1.5);});await frames(8);await shot('strip_contours');
+  M.strip=await ev(()=>({dur:__SLICE.STRIP.dur,ghosts:__SLICE.STRIP.ghosts?Object.keys(__SLICE.STRIP.ghosts.by).length:0,rack:__SLICE.STRIP.plan.parts.every(([,p])=>__SLICE.S.tray.hand.includes(p))}));
+  ok('3 разбор модели из 8 деталей в центре 5–10 с, детали на стойке, контуры в гнёздах',M.strip.dur>=5&&M.strip.dur<=10&&M.strip.rack&&M.strip.ghosts===8,JSON.stringify(M.strip));}
  M.log=log.slice(0,30);fs.writeFileSync(OUT+'/metrics.json',JSON.stringify(M,null,1));
  for(const r of R)console.log(r[0],'·',r[1],'·',r[2]===undefined?'':r[2]);const f=R.filter(r=>r[0]==='FAIL').length;console.log(f?`FAILED ${f} of ${R.length}`:`ALL ${R.length} PASS`);
  await b.close();srv.close();process.exit(f?1:0);})().catch(e=>{console.error(e);process.exit(2);});

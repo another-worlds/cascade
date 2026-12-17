@@ -33,9 +33,14 @@ function buildModel(spec) {
 }
 // a model hangs in profile, muzzle to the left, its middle on the slot's anchor
 function standHang(i, it) {
-  const s = BENCH.standSlots[i]; s.item = it; STANDING[i] = it; const g = it.group; g.scale.setScalar(1); g.rotation.set(0, Math.PI / 2, 0); g.position.set(0, 0, 0);
-  s.anchor.add(g); scene.updateMatrixWorld(true); const b = new T.Box3().setFromObject(g), c = b.getCenter(new T.Vector3()); s.anchor.worldToLocal(c);
-  g.position.set(-c.x, -c.y, .012); it.where = 'на стенде'; standTag(i); mark('goal');
+  const s = BENCH.standSlots[i]; s.item = it; STANDING[i] = it; const g = it.group, q1 = new T.Quaternion().setFromEuler(new T.Euler(0, Math.PI / 2, 0));
+  const was = rooted(g) && g.parent !== s.anchor, keepP = g.position.clone(), keepQ = g.quaternion.clone(), keepPar = g.parent;
+  g.scale.setScalar(1); g.position.set(0, 0, 0); g.quaternion.identity(); const rc = localBox(g).getCenter(new T.Vector3()).applyQuaternion(q1), p1 = new T.Vector3(-rc.x, -rc.y, .012);
+  g.position.copy(keepP); g.quaternion.copy(keepQ);
+  // from the hands or the vise back onto the peg along a visible path; at start-up straight onto it
+  if (was) { if (keepPar) keepPar.add(g); flyPart({ mesh: g, uid: 'model' + it.no, screws: [] }, s.anchor, p1, q1, 1, { kind: 'stand' }); }
+  else { s.anchor.add(g); g.position.copy(p1); g.quaternion.copy(q1); }
+  it.where = 'на стенде'; standTag(i); mark('goal');
 }
 function standTag(i) {
   const s = BENCH.standSlots[i], it = s.item || s.left;
@@ -51,11 +56,13 @@ function drawStandTag(g, w, h, i) {
 // the role a model has in its passport; stage 5 fills it from the parts (weaponRole), until then the class name
 function roleName(it) { return typeof weaponRole === 'function' ? weaponRole(it.w, it.c) : ''; }
 function buildStand() {
-  MODELS.forEach((spec, i) => { const it = buildModel(spec); standHang(i, it); pickable(box(STAND.w - .1, STAND.dy * .92, .12, HIDE, 0, BENCH.standSlots[i].y - .045, -.26, BENCH.stand, false), 'stand:' + i, 1); });
+  MODELS.forEach((spec, i) => { const it = buildModel(spec); standHang(i, it); const hit = box(STAND.w - .1, STAND.dy * .92, .12, HIDE, 0, BENCH.standSlots[i].y - .045, -.26, BENCH.stand, false); pickable(hit, 'stand:' + i, 1); bpick(hit, 'stand:' + i, 1); });
+  bpick(BENCH.stripBtn, 'strip_model', 3);
 }
 // take a model off the stand into the hands, or hang the one in the hands back on its own peg
 function standAct(i) {
   const s = BENCH.standSlots[i], hw = handWeapon();
+  if (S.mode === 'hand') return standToVise(i);
   if (hw && hw.model) {
     const home = STANDING.indexOf(hw) >= 0 ? STANDING.indexOf(hw) : i; if (BENCH.standSlots[home].item) return say('Это место на стенде занято.', 'error');
     S.hand.pop(); handView(); standHang(home, hw); BENCH.standSlots[home].left = null; sfx('clack'); return say(`${hw.name} снова на стенде.`);
@@ -66,6 +73,87 @@ function standAct(i) {
   handPush({ kind: 'weapon', item: it }); sfx('pick'); flag('took_model');
   say(`${it.name}: готовая проверенная модель. Огневой рубеж в левом проёме — стреляй сразу. На верстаке её можно разобрать и собрать.`);
 }
+// at the bench a click on a model sends it from its peg into the empty vise: the arms carry it at the centre
+function standToVise(i) {
+  const s = BENCH.standSlots[i], it = s.item, w = S.wpn.hand;
+  if (!it) return say(s.left ? `${s.left.name}: сейчас ${s.left.where}.` : 'Пустое место на стенде.');
+  if (w.housing) return say('Тиски заняты: сними текущую сборку (рама снимается последней) или выйди и положи её в пирамиду.', 'error');
+  if (S.grab) backToRack(S.grab);
+  s.anchor.updateMatrixWorld(true); benchSmall.remove(w.group); S.wpn.hand = it.w; s.item = null; s.left = it; it.where = 'на тисках'; standTag(i);
+  const H = housingDef('hand', it.w.housing.p.size), to = new T.Vector3(0, H.dims[1] / 2 + H.grip[1] * .55 - .03, -H.grip[0] - .008);
+  const ghost = { mesh: it.group, uid: 'model' + it.no, screws: [] };
+  if (BENCH.tier === 'center') armTake(ghost, 'model', { parent: benchSmall, p: to });
+  flyPart(ghost, benchSmall, to, new T.Quaternion(), 1, { list: it.w.anim, kind: 'model', delay: BENCH.tier === 'center' ? .3 : 0, dur: .8, done: () => { sfx('vise'); armRelease(ghost); } });
+  for (const k in it.w.parts) bpick(it.w.parts[k].mesh, 'inst:' + it.w.parts[k].uid, 1); bpick(it.w.housing.mesh, 'inst:' + it.w.housing.uid, 1); for (const k in it.w.parts) refixPick(it.w.parts[k]); refixPick(it.w.housing);
+  it.w.cables.forEach(c => cableMesh(it.w, c)); flag('model_in_vise'); mark('bench', 'goal', 'course'); BV.fitT = 0;
+  say(`${it.name} со стенда в тисках. ${BENCH.tier === 'center' ? '«Разобрать» у стенда — руки разложат детали по стойке.' : 'Разбирай руками: винты, потом детали.'} Или меняй, что хочешь: это путь 3.`);
+}
 buildStand();
+// the three ways in, written where they are (ТЗ 4.3: видны в мире, без меню на весь экран)
+{ const st = sign('1 · ГОТОВОЕ', 'модель со стенда — сразу на огневой рубеж', 1.3, .2, 0, 2.3, -.3, 0, '#8fd3e0'); BENCH.stand.add(st); st.position.set(0, 2.32, -.33);
+  const b = sign('2 · СОБРАТЬ МОДЕЛЬ  ·  3 · С НУЛЯ', 'модель в тиски и «Разобрать» · или своя сборка от станков', 1.7, .2, -6.05, 2.5, -1.7, 0, '#8fd3e0'); }
 // the standard cabinet holds three of each module, standing on its shelf the way the shop's shelf shows them
 for (const sl of BENCH.stdSlots) for (let k = 0; k < 3; k++) { const m = buildPartMesh(null, 'hand', sl.sid); m.rotation.y = Math.PI / 2; BENCH.stdCab.add(m); const lb = localBox(m); m.position.set(sl.x + (k - 1) * .095, sl.y - lb.min.y + .002, -.14); }
+
+// ---------- path 2 at the centre: «Разобрать» lays the model in the vise apart, one part at a time ----------
+// The automation unclips the cables, the driver takes the screws out, and each part's own arm carries it to its row on
+// the rack, about 0.85 s a part: a model of 8 parts takes about 7 s and the player watches every move (ТЗ 4.3: 5–10 s).
+// The frame stays in the vise. Behind each part the socket keeps a hologram contour of what stood there (ТЗ принцип 2:
+// голограмма только подсказывает место), so the player can put the model back together by hand.
+const STRIP = { on: false, q: [], t: 0, t0: 0, dur: 0, step: .85, ghosts: null };
+function stripModel() {
+  const w = S.wpn.hand;
+  if (S.mode !== 'hand') return say('Сначала положи модель в тиски: нажми на верстак с моделью в руках.', 'error');
+  if (!w.housing || !Object.keys(w.parts).length) return say('В тисках нечего разбирать.', 'error');
+  if (BENCH.tier !== 'center') return say('Здесь автоматики нет: выкрути винты и сними детали сам. Образец висит на стенде.', 'error');
+  if (STRIP.on) return;
+  if (S.grab) backToRack(S.grab);
+  // remember what stood where, for the contours: the part, its socket and the cables between parts
+  STRIP.plan = { parts: Object.keys(w.parts).map(k => [k, w.parts[k]]), cables: w.cables.map(c => ({ a: [...c.a], b: [...c.b], link: c.link })), housing: w.housing.uid };
+  const order = Object.keys(w.parts).sort((a, b) => (a === 'muzzle' ? -1 : b === 'muzzle' ? 1 : 0) || SOCK_ORDER.indexOf(b) - SOCK_ORDER.indexOf(a));
+  STRIP.q = order; STRIP.on = true; STRIP.t = .25; STRIP.t0 = S.clock; LOOK.explode = 0; flag('strip_model'); sfx('detent');
+  say(`Разбираю: ${order.length} ${order.length < 5 ? 'детали' : 'деталей'}, по одной, на стойку по рядам. Рама остаётся в тисках.`);
+}
+const SOCK_ORDER = ['barrel', 'action', 'feed', 'power', 'cap', 'aux', 'cool', 'logic', 'optic', 'stock', 'muzzle', 'shroud'];
+function stripTick(dt) {
+  if (!STRIP.on) return; const w = S.wpn.hand; STRIP.t -= dt; if (STRIP.t > 0) return;
+  const sock = STRIP.q.shift();
+  if (!sock) { STRIP.on = false; STRIP.dur = S.clock - STRIP.t0; flag('stripped_model'); showModelGhosts(); say(`Разобрано за ${fmt(STRIP.dur, 1)} с. Контуры на раме показывают, куда вернуть каждую деталь. Собирай: нажми на деталь на стойке.`); mark('bench', 'goal', 'course'); return; }
+  const pt = w.parts[sock]; if (!pt) { STRIP.t = 0; return; }
+  for (const c of [...w.cables]) if (c.a[0] === pt.uid || c.b[0] === pt.uid) removeCable(w, c);
+  pt.screws.forEach((s, i) => after(i * .1, () => { s.t = 0; s.state = 'out'; screwLook(pt, i); driverTo(pt, i); sfx('tick', .3); }));
+  after(pt.screws.length * .1 + .05, () => { if (w.parts[sock] === pt) { uninstall(w, pt); driverHomeSoon(); sfx('slide', .3); } });
+  STRIP.t = STRIP.step;
+}
+// contours of what stood in each empty socket: the part's own shape, flat cyan, no shadow; gone once the socket is filled
+function showModelGhosts() {
+  clearModelGhosts(); const w = S.wpn.hand, P = STRIP.plan; if (!P || !w.housing || w.housing.uid !== P.housing) return;
+  const g = new T.Group(); g.userData.ghosts = 1; w.group.add(g); STRIP.ghosts = { g, by: {} };
+  for (const [sock, pt] of P.parts) {
+    if (w.parts[sock]) continue; const m = pt.std ? buildPartMesh(null, 'hand', pt.std, {}, null, 500, true) : buildPartMesh(pt.type, 'hand', null, pt.p, pt.mat, pt.q, true); m.traverse(c => { if (c.isMesh) c.material = GHOST_M; });
+    const s = sock === 'muzzle' ? ghostMuzzle(w, P) : socketPos(w, sock); if (!s) continue; m.position.set(s[0], s[1], s[2]); m.userData.ghost = sock; g.add(m); STRIP.ghosts.by[sock] = m;
+  }
+  mark('bench');
+}
+function ghostMuzzle(w, P) { const bar = P.parts.find(x => x[0] === 'barrel'); if (!bar) return null; const tmp = { scale: 'hand', housing: w.housing, parts: { barrel: w.parts.barrel || bar[1] } }; return socketPos(tmp, 'muzzle'); }
+function clearModelGhosts() { if (STRIP.ghosts) { STRIP.ghosts.g.parent && STRIP.ghosts.g.parent.remove(STRIP.ghosts.g); STRIP.ghosts = null; } }
+// each frame: a filled socket drops its contour; with every part back the contours are gone
+function ghostsTick() {
+  const G = STRIP.ghosts; if (!G) return; const w = S.wpn.hand;
+  if (!w.housing || !STRIP.plan || w.housing.uid !== STRIP.plan.housing) return clearModelGhosts();
+  for (const sock in G.by) { const m = G.by[sock]; m.visible = !w.parts[sock]; if (sock === 'muzzle' && m.visible) { const s = ghostMuzzle(w, STRIP.plan); if (s) m.position.set(s[0], s[1], s[2]); } }
+  if (Object.keys(G.by).every(k => w.parts[k])) { clearModelGhosts(); flag('model_rebuilt'); say('Все детали на месте. Подключи кабели, как было, и затяни винты.'); }
+}
+// the cables the model had and the rebuilt one does not: a dashed hologram line between the two ports
+// the contour: cyan, see-through, additive, a hint of the place and never the thing itself (ТЗ принцип 2)
+const GHOST_M = new T.MeshBasicMaterial({ color: 0x6fd6ea, transparent: true, opacity: .3, depthWrite: false, blending: T.AdditiveBlending });
+const GHOST_LINE = new T.LineDashedMaterial({ color: 0x8fd3e0, dashSize: .006, gapSize: .004, transparent: true, opacity: .8, depthTest: false });
+function cableHints() {
+  const w = S.wpn.hand, P = STRIP.plan; if (S.cableHints) { for (const l of S.cableHints) l.parent && l.parent.remove(l); S.cableHints = null; }
+  if (!P || !w.housing || w.housing.uid !== P.housing || S.mode !== 'hand') return; S.cableHints = [];
+  for (const c of P.cables) {
+    const A = partByUid(w, c.a[0]), B = partByUid(w, c.b[0]); if (!A || !B || (A !== w.housing && !A.sock) || !B.sock) continue;
+    if (w.cables.some(x => x.a[0] === c.a[0] && x.a[1] === c.a[1] && x.b[0] === c.b[0] && x.b[1] === c.b[1])) continue;
+    const g = new T.BufferGeometry().setFromPoints([portPos(w, c.a[0], c.a[1]), portPos(w, c.b[0], c.b[1])]), l = new T.Line(g, GHOST_LINE); l.computeLineDistances(); l.renderOrder = 7; l.userData.tag = 1; w.group.add(l); S.cableHints.push(l);
+  }
+}

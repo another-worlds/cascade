@@ -111,6 +111,8 @@ function describe(id) {
   if (k === 'cable') { const w = S.wpn[S.mode], c = w.cables[+a]; return c ? [`Кабель: ${LINKS[c.link].name}`, 'нажми: снять'] : ['', '']; }
   if (k === 'inst') { const pt = partByUidAny(+a); if (!pt) return ['', '']; const w = S.wpn[S.mode]; return [partLine(pt), pt === w.housing ? (Object.keys(w.parts).length ? 'корпус снимается последним' : 'нажми: снять с тисков') : pt.screws.some(s => s.state !== 'out') ? 'держат винты: выкрути их, чтобы снять' : 'нажми: снять на коврик']; }
   switch (id) {
+    case 'strip_model': return ['Кнопка «Разобрать»', S.mode === 'hand' && S.wpn.hand.housing ? 'нажми: руки разложат модель по стойке' : 'положи модель в тиски, потом нажми'];
+    case 'drawer': return ['Ящик вариантов', (BENCH.drawerN || 0) + ' деталей'];
     case 'bench_small': return ['Малый верстак: тиски', handWeapon() ? 'нажми: вернуть оружие в тиски' : S.hand.length ? 'нажми: выложить детали и собирать' : 'нажми: собирать'];
     case 'cradle': return ['Стапель', shipOpen() ? 'нажми: собирать орудие' : 'откроется восьмым уроком'];
     case 'buffer': return ['Ложемент у стапеля', S.hand.length ? 'нажми: выложить детали' : `деталей: ${S.tray.ship.length}`];
@@ -175,6 +177,7 @@ function act(id) {
   if (k === 'stand') return standAct(+a);
   switch (id) {
     case 'bench_small': return benchAct('hand'); case 'cradle': return benchAct('ship'); case 'buffer': return bufferAct(); case 'scrap': return scrapAct();
+    case 'strip_model': return stripModel(); case 'drawer': return say('Ящик вариантов: детали, которым не хватило места на стойке.');
     case 'proof': return proofAct(); case 'proofbtn': return proofFire(); case 'stamp': return stampAct();
     case 'pult_test': case 'pult_proof': case 'pult_stamp': return pultAct(id);
   }
@@ -189,6 +192,8 @@ function benchPress(id, shift, dir = 1) {
   if (k === 'port') return portClick(+a, b);
   if (k === 'cable') return cableClick(+a);
   if (k === 'inst') return benchClickPart(+a);
+  if (k === 'stand') return standAct(+a);
+  if (id === 'strip_model') return stripModel();
 }
 function press(id, shift) {
   if (S.panel) return;
@@ -218,7 +223,7 @@ function benchHtml() {
       <label><input type="checkbox" data-l="auto"${w.logic.auto ? ' checked' : ''}> автоспуск на полном заряде</label></div>`;
     const pr = predictLine(w); if (pr) html += `<p class="pr">Расчёт: ${pr}</p>`;
   } else html += '<div class="col4">';
-  html += `<div class="bb">${w.housing ? `<button data-b="off">${h ? 'Снять оружие' : 'Принять орудие'} <kbd>E</kbd></button>` : ''}${S.skill.screw && w.housing ? '<button data-b="strip">Разобрать <kbd>X</kbd></button>' : ''}${w.housing ? '<button data-b="xp">' + (LOOK.explode ? 'Собрать' : 'Разнести') + ' <kbd>V</kbd></button>' : ''}<button data-b="ex">Пример <kbd>H</kbd></button><button data-b="exit">Выйти <kbd>Q</kbd></button></div></div>`;
+  html += `<div class="bb">${w.housing ? `<button data-b="off">${h ? 'Снять оружие' : 'Принять орудие'} <kbd>E</kbd></button>` : ''}${S.skill.screw && w.housing ? '<button data-b="strip">Разобрать <kbd>X</kbd></button>' : ''}${w.housing ? '<button data-b="xp">' + (LOOK.explode ? 'Собрать' : 'Разнести') + ' <kbd>V</kbd></button>' : ''}${w.housing && Object.keys(w.parts).length && BENCH.tier === 'center' ? '<button data-b="model">Разобрать модель</button>' : ''}<button data-b="ex">Пример <kbd>H</kbd></button><button data-b="exit">Выйти <kbd>Q</kbd></button></div></div>`;
   el.innerHTML = html; drawSchema();
 }
 function drawSchema() {
@@ -392,7 +397,7 @@ function update(rdt) {
   if (S.hold && S.hold.kind === 'screw') screwTick(dt);
   // slide-in animations on both benches
   flightsTick(rdt); for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; for (let i = w.anim.length - 1; i >= 0; i--) { const a = w.anim[i]; if (a.fly) { if (stepFlight(a, rdt)) { w.anim.splice(i, 1); if (a.pt.screws.length && a.pt.sock) screwLook(a.pt, 0); rebuildCables(w); } continue; } a.t += rdt; const k = clamp(a.t / a.dur, 0, 1); a.pt.mesh.position.lerpVectors(a.from, a.to, backOut(k)); if (k >= 1) { w.anim.splice(i, 1); if (a.done) a.done(); if (a.pt.screws.length) screwLook(a.pt, 0); rebuildCables(w); } } }
-  armsTick(rdt);
+  armsTick(rdt); stripTick(rdt); ghostsTick(); if ((S.cableT = (S.cableT || 0) - rdt) <= 0) { S.cableT = .25; cableHints(); }
   if (driverT > 0) { driverT -= rdt; if (driverT <= 0 && !S.hold) driverHome(); }
   machinesTick(dt); craneTick(dt);
   // trigger
@@ -643,7 +648,7 @@ if (!TEST) {
   $('ledgerX').addEventListener('click', e => { e.stopPropagation(); toggleLedger(false); });
   $('all').addEventListener('change', e => { S.allOpen = e.target.checked; mark('course', 'cards', 'goal'); say(S.allOpen ? 'Всё открыто: станки, модули, стапель. Курс идёт дальше, но не держит.' : 'Детали снова открываются по курсу.'); });
   $('nopip').addEventListener('change', e => { S.pip = !e.target.checked; pipShown = 'x'; });
-  $('bench').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.b; if (k === 'off') takeOff(); if (k === 'strip') quickStrip(); if (k === 'ex') showExample(!S.example); if (k === 'xp') toggleExplode(); if (k === 'exit') exitBench(); });
+  $('bench').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.b; if (k === 'off') takeOff(); if (k === 'strip') quickStrip(); if (k === 'model') stripModel(); if (k === 'ex') showExample(!S.example); if (k === 'xp') toggleExplode(); if (k === 'exit') exitBench(); });
   $('bench').addEventListener('mouseover', e => { const r = e.target.closest('.ch[data-chain]'); hoverChain(r ? r.dataset.chain : null); HI.row = r; });
   $('bench').addEventListener('mouseleave', () => { hoverChain(null); HI.row = null; });
   $('bench').addEventListener('change', e => { const k = e.target.dataset.l; if (!k) return; setLogic(k, k === 'auto' ? e.target.checked : +e.target.value); });
@@ -686,7 +691,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P, camera, scene, pick, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },
