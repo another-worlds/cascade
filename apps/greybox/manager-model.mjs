@@ -99,6 +99,9 @@ export function createShop(seed = 7) {
     crate: Array(BENCHES).fill(0), runAt: 6, runs: 0, fed: 0,   // the crates beside the benches; the runner's next round
     // the hooks of the town above (district-model.mjs): the school, the market, the levy on wages; all at rest at the start
     learnK: 1, trainK: 0, restK: 1, levy: 0,
+    // the hooks of the economy of the settlement (colony-model.mjs, 17.12.2026): the hands (power, policies, stability), injuries,
+    // hidden faults, scrap, fatigue at work, discontent an hour, rest off shift, discontent falling off shift; all at rest at the start
+    workK: 1, injK: 1, weakK: 1, scrapK: 1, fatK: 1, moodH: 0, fatRest: 1, restX: 1,
     people: [], cards: [], inForce: [], log: [], days: [], today: {made: 0, scrap: 0, weak: 0, overtimeH: 0, injuries: 0, idleH: 0},
     goal: {from: 'Мэр поселения', what: 'модулей в сутки', now: 24, target: 36, byDay: 7, state: 'open', n: 1, budget: 9000, asked: null},
     events: [], shown: {}, quits: 0,
@@ -338,10 +341,11 @@ export function createShop(seed = 7) {
     const mentor = {};
     for (const p of all) if (p.duty && !p.isNew && p.skill >= 1.1) mentor[p.shift] = true;
     for (const p of all) {
+      if (s.moodH) p.mood = Math.min(1, Math.max(0, p.mood + dt * s.moodH));   // hunger, crowded flats, too few amenities (the settlement)
       if (p.duty) {
         p.blockH += dt;
         const over = p.blockH > 8;
-        p.fatigue = Math.min(1, p.fatigue + dt * (over ? 0.06 : 0.012) * (0.6 + 0.4 * s.pace * s.pace));
+        p.fatigue = Math.min(1, p.fatigue + dt * (over ? 0.06 : 0.012) * (0.6 + 0.4 * s.pace * s.pace) * s.fatK);
         if (over) { p.mood = Math.min(1, p.mood + dt * 0.025); s.today.overtimeH += dt; }
         // the ninth and tenth hour in a row are taken calmly (they are paid at one and a half); past the tenth motivation goes
         if (p.blockH > 10) p.drive = Math.max(0, p.drive - dt * 0.06);
@@ -349,7 +353,7 @@ export function createShop(seed = 7) {
         if (p.bench < 0) { p.mood = Math.min(1, p.mood + dt * 0.006); continue; }
         p.workedH += dt;
         // an injury at the bench: the faster the pace, the more tired the hands and the later the hour, the likelier
-        if (ri() < INJ * s.pace ** 6 * (1 + 5 * p.fatigue * p.fatigue) * (over ? 2 : 1) * dt) { injure(p); continue; }
+        if (ri() < INJ * s.pace ** 6 * (1 + 5 * p.fatigue * p.fatigue) * (over ? 2 : 1) * s.injK * dt) { injure(p); continue; }
         if (p.isNew) {
           p.skill = Math.min(p.potential, p.skill + dt * (mentor[p.shift] ? 0.012 : 0.003) * s.learnK);
           if (!p.known && p.workedH >= TRIAL_H) reveal(p, 'пробная смена позади');
@@ -359,22 +363,22 @@ export function createShop(seed = 7) {
         if (!p.kit) { if (s.crate[p.bench] > 0) { s.crate[p.bench]--; p.kit = true; } else { s.today.idleH += dt; p.mood = Math.min(1, p.mood + dt * 0.004); p.drive = Math.max(0, p.drive - dt * 0.01); continue; } }
         // tired hands are slow; so are the hands of a person who has had enough, and of one who does not want to
         const eff = (1 - 0.6 * p.fatigue * p.fatigue) * (1 - 0.3 * Math.max(0, p.mood - 0.3)) * driveK(p);
-        p.acc += RATE * p.skill * eff * s.pace * dt;
+        p.acc += RATE * p.skill * eff * s.pace * s.workK * dt;
         while (p.acc >= 1) {
           p.acc -= 1; p.kit = false;
           const scrapP = 0.03 + 0.3 * p.fatigue * p.fatigue + (p.isNew && !p.known ? 0.05 : 0) + 0.15 * Math.max(0, DRIVE0 - p.drive);   // through force: careless too
-          const scrap = r() < scrapP;
+          const scrap = r() < scrapP * s.scrapK;
           // a hidden fault: the module passes the bench and counts as good; tired hands and untried hands leave more of them.
           // Nobody in the shop sees it: it shows where the module is tested before it is fitted (the shuttle works)
-          if (!scrap && rq() < WEAK_K * p.fatigue * p.fatigue + (p.isNew && !p.known ? WEAK_NEW : 0)) s.today.weak++;
+          if (!scrap && rq() < (WEAK_K * p.fatigue * p.fatigue + (p.isNew && !p.known ? WEAK_NEW : 0)) * s.weakK) s.today.weak++;
           s.today.made++; if (scrap) s.today.scrap++;
           s.events.push({type: 'made', bench: p.bench, scrap, id: p.id});
           if (s.crate[p.bench] > 0) { s.crate[p.bench]--; p.kit = true; } else { p.acc = 0; break; }
         }
       } else {
         p.blockH = 0;
-        p.fatigue = Math.max(0, p.fatigue - dt * 0.018 * p.rest);   // off shift: lying down at home (`rest`, 1..3) rests faster
-        p.mood = Math.max(0, p.mood - dt * 0.002 * s.restK);   // off shift: the market of the settlement helps it down
+        p.fatigue = Math.max(0, p.fatigue - dt * 0.018 * p.rest * s.fatRest);   // off shift: lying down at home (`rest`, 1..3) rests faster
+        p.mood = Math.max(0, p.mood - dt * 0.002 * s.restK * s.restX);   // off shift: the market of the settlement helps it down
         if (p.drive < DRIVE0) p.drive = Math.min(DRIVE0, p.drive + dt * 0.01 * s.restK);   // rest brings motivation back to where it was
       }
     }
@@ -547,8 +551,17 @@ export function createShop(seed = 7) {
   }
 
   integrate(0);   // who is on duty and at which bench when the shop is first seen
+  // a colonist who came by the train (the settlement's policy «Заселение: открытое», colony-model.mjs): a new person of the labour
+  // exchange, untried; his strength is drawn from a stream of its own, so the arrivals do not reshuffle the shop
+  const ra = rng(seed ^ 0x6c0ffe);
+  function arrive(name) {
+    const potential = 0.45 + ra() * 1.0;
+    const p = person(name, {state: 'pool', skill: potential * 0.7, potential, known: false, isNew: true, mood: 0.05, acc: ra()});
+    s.people.push(p);
+    return p;
+  }
   const api = {
-    s,
+    s, arrive,
     advance(dh) { if (dh > 0) stepTo(s.t + dh); },
     decide, plan, hire, withdrawGoal, setGoal, setRegime, toOffice, toFloor,
     setPace, setOver, setOrder, requestGoal, join, takeKit, putBack, handMade, watch, sendHome, rest,

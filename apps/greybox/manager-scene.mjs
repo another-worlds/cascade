@@ -70,6 +70,7 @@ import { buildHomes } from './homes-scene.mjs';
 import { buildTown, LAND } from './town-scene.mjs';
 import { buildTransit } from './transit-scene.mjs';
 import { createStory, PREMISE } from './story.mjs';
+import { POLICIES, EDICTS, PROJECTS, MARKET, RES_BOOKS, STAB, AMEN, INF_EARLY } from './colony-model.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas, capital}) {
   const Q = new URLSearchParams(search);
@@ -1217,9 +1218,159 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     drawRows(g, 30 + 2 * col, 726, 490, zones, proj.hover, k, live, TOWN_ROWS.slice(6), 17);
     drawAsk(g, 30 + 2 * col, 726 + 2 * 58 * k + 4, 490, zones, proj.hover, k * 0.9, live && mayor(), 'district');   // (the governor's goal is asked by the mayor)
   }
+
+  // ---------- the economy of the settlement (colony-model.mjs, a proposal, 17.12.2026): the bar of the resources as in Stellaris,
+  // the slots of the policies by post as in Civilization, the edicts, the market of the fleet and the projects ----------
+  const econ = {sel: 'energy'};
+  const num = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const mwh = v => (v / 1000).toFixed(1).replace('.', ',');
+  const signed = (v, f = num) => (v > 0 ? '+' : v < 0 ? '−' : '±') + f(Math.abs(v));
+  const fitW = (t, w, max) => Math.min(max, w / (Math.max(1, t.length) * 0.55));
+  function econRes() {
+    const K = district.colony, C = K.C, am = K.amenities(), E = C.res.energy, F = C.res.food, I = C.res.inf;
+    return [
+      {k: 'cr', name: 'Кредиты', v: num(D.budget) + ' кр', net: K.net('cr'), f: num, bad: D.budget < 0},
+      {k: 'energy', name: 'Энергия', v: `${mwh(E.stock)} из ${mwh(E.cap)}`, net: K.net('energy'), f: v => mwh(v) + ' МВт·ч', bad: C.short > 0 || C.cold},
+      {k: 'food', name: 'Провизия', v: `${num(F.stock)} из ${num(F.cap)}`, net: K.net('food'), f: v => num(v) + ' пайков', bad: C.hungry},
+      {k: 'home', name: 'Жильё', v: `${K.residents()} из ${K.places()}`, net: null, note: K.residents() > K.places() ? 'тесно' : `свободно ${K.places() - K.residents()}`, bad: K.residents() > K.places()},
+      {k: 'amen', name: 'Удобства', v: `${am.have} на ${String(am.need).replace('.', ',')}`, net: null, note: am.bal < 0 ? 'не хватает' : 'хватает', bad: am.bal < 0},
+      {k: 'stab', name: 'Стабильность', v: String(C.stab), net: null, note: C.stab >= STAB.high ? 'подъём: руки +5 %' : C.stab < STAB.low ? 'спад: руки −10 %' : 'ровно', bad: C.stab < STAB.low},
+      {k: 'inf', name: 'Влияние', v: `${I.stock} из ${I.cap}`, net: K.net('inf'), f: num, bad: false},
+    ];
+  }
+  function econBreakdown(g, x, y, w) {
+    const K = district.colony, C = K.C, k = econ.sel;
+    const head = {cr: 'КРЕДИТЫ', energy: 'ЭНЕРГИЯ', food: 'ПРОВИЗИЯ', home: 'ЖИЛЬЁ', amen: 'УДОБСТВА', stab: 'СТАБИЛЬНОСТЬ', inf: 'ВЛИЯНИЕ'}[k];
+    text(g, head + ' · ОТКУДА И КУДА', x, y, 19, INK.calm, {weight: 700});
+    const rows = [], line = (t, v, col) => rows.push([t, v, col]);
+    const books = (b, names, f) => { const e = Object.entries(b || {}).filter(([, v]) => v).sort((a, c) => c[1] - a[1]); if (!e.length) line('пока ничего', '', INK.dim); for (const [n, v] of e) line(names[n] || n, signed(v, f), v > 0 ? INK.ok : INK.danger); };
+    const when = (yd) => yd ? 'за вчерашние сутки' : 'с начала суток';
+    if (k === 'cr') { line(when(D.booksYday), '', INK.dim); books(D.booksYday || D.booksDay, BOOKS, num); }
+    else if (k === 'energy' || k === 'food' || k === 'inf') {
+      const R = C.res[k]; line(when(R.yday), '', INK.dim);
+      books(R.yday || R.today, RES_BOOKS[k], k === 'energy' ? v => mwh(v) + ' МВт·ч' : num);
+      if (k === 'energy') line(C.short > 0 ? `сейчас цеха получают ${Math.round(C.powerK * 100)} %` : C.cold ? 'сейчас в квартирах холодно' : 'сейчас энергии хватает', '', C.short > 0 || C.cold ? INK.danger : INK.dim);
+      if (k === 'food') line(`еда в 08, 14 и 20 · поезд в 07:00${C.inbound ? ' привезёт ' + C.inbound : ''}${C.outbound ? ' увезёт ' + C.outbound : ''}`, '', C.hungry ? INK.danger : INK.dim);
+    } else if (k === 'home') {
+      line('жители бенча: цех, биржа, службы', String(shop.s.people.length), INK.text);
+      line('семьи и остальной посёлок', String(C.folk), INK.text);
+      line('мест в жилых модулях', String(K.places()), INK.text);
+      if (C.arrived) line('приехали поездом', String(C.arrived), INK.ok);
+    } else if (k === 'amen') {
+      const am = K.amenities(), NAMES = {park: 'Парк и аллеи', canteen: 'Столовая', stalls: 'Лотки торгового ряда', medics: 'Медпункт', fest: 'Праздник смены', cold: 'Холодные квартиры', save: 'Экономия энергии'};
+      for (const [n, v] of Object.entries(am.parts)) if (v) line(NAMES[n], signed(v), v > 0 ? INK.ok : INK.danger);
+      line(`нужно: один на ${AMEN.per} жителей`, '−' + String(am.need).replace('.', ','), INK.danger);
+    } else {
+      line('50 — ровно; выше 70 руки быстрее, ниже 25 медленнее', '', INK.dim);
+      line('сутки ниже 20 — забастовка', '', INK.dim);
+      const P = C.pol;
+      if (P.ration !== 'normal') line('паёк ' + (P.ration === 'lean' ? 'экономный' : 'усиленный'), P.ration === 'lean' ? '−10' : '+5', P.ration === 'lean' ? INK.danger : INK.ok);
+      if (C.hungry) line('голод', '−20', INK.danger);
+      if (C.cold) line('холодные квартиры', '−10', INK.danger);
+      if (D.levy) line('налог на зарплату', '−' + D.levy / 2, INK.danger);
+      if (K.edictOn('fest')) line('праздник смены', '+10', INK.ok);
+      if (K.edictOn('storm')) line('аврал', '−10', INK.danger);
+      if (C.calmTo > shop.s.t) line('мэр вышел к людям', '+' + STAB.calm, INK.ok);
+      line('и недовольство людей у станков, удобства, теснота', '', INK.dim);
+    }
+    rows.slice(0, 14).forEach(([t, v, col], i) => {
+      const yy = y + 34 + i * 30;
+      text(g, t, x, yy, fitW(t, v ? w - 130 : w, 18), col === INK.dim ? INK.dim : INK.text);
+      if (v) text(g, v, x + w, yy, 18, col, {align: 'right', weight: 600});
+    });
+  }
+  // a button of the economy: `z` goes to the zones when it can be pressed
+  function econBtn(g, x, y, w, h, t, state, z, zones) {
+    const hot = z && proj.hover && proj.hover.econ === z.econ && proj.hover.k === z.k && proj.hover.v === z.v;
+    g.fillStyle = state === 'on' ? INK.calm : hot ? 'rgba(242,179,61,0.45)' : z ? 'rgba(143,211,224,0.14)' : 'rgba(143,211,224,0.04)';
+    g.fillRect(x, y, w, h);
+    if (hot) { g.strokeStyle = INK.attention; g.lineWidth = 2; g.strokeRect(x, y, w, h); }
+    text(g, t, x + w / 2, y + h * 0.68, fitW(t, w - 10, 15), state === 'on' ? '#0b1117' : z ? INK.text : INK.dim, {align: 'center', weight: 600});
+    if (z) zones.push({x, y, w, h, ...z});
+  }
+  function paintEconView(g, W, H, zones, live) {
+    const K = district.colony, C = K.C, t = shop.s.t;
+    // the bar: seven resources; the eyes choose one, its books open below
+    const tiles = econRes(), tw = (W - 60 - 6 * 8) / 7;
+    tiles.forEach((r, i) => {
+      const x = 30 + i * (tw + 8), y = 92, h = 84, hot = proj.hover && proj.hover.econ === 'res' && proj.hover.k === r.k, cur = econ.sel === r.k;
+      g.fillStyle = cur ? 'rgba(79,214,255,0.2)' : hot ? 'rgba(242,179,61,0.22)' : 'rgba(143,211,224,0.07)'; g.fillRect(x, y, tw, h);
+      g.strokeStyle = r.bad ? INK.danger : cur ? INK.calm : INK.line; g.lineWidth = 2; g.strokeRect(x, y, tw, h);
+      text(g, r.name, x + 10, y + 22, 16, INK.dim, {weight: 600});
+      text(g, r.v, x + 10, y + 52, fitW(r.v, tw - 20, 25), r.bad ? INK.danger : INK.text, {weight: 700});
+      const n = r.net == null ? r.note : `${signed(r.net, r.f)} за сутки`;
+      text(g, n, x + 10, y + 75, fitW(n, tw - 20, 15), r.net == null ? (r.bad ? INK.danger : INK.dim) : r.net < 0 ? INK.danger : r.net > 0 ? INK.ok : INK.dim);
+      zones.push({x, y, w: tw, h, econ: 'res', k: r.k, label: 'хозяйство: ' + r.name.toLowerCase()});
+    });
+    g.fillStyle = INK.line; g.fillRect(24, 188, W - 48, 1);
+    econBreakdown(g, 30, 220, 470);
+    // the policies, by post: one option in each slot
+    let y = 220;
+    const px = 540, pw = 500;
+    for (const [who, head] of [['shop', 'ПРАВИЛА ЦЕХА'], ['mayor', 'ПОЛИТИКА ПОСЕЛЕНИЯ']]) {
+      const mine = live && K.canPost(who);
+      text(g, head, px, y, 19, INK.calm, {weight: 700});
+      text(g, mine ? 'ваши: ' + (who === 'shop' ? 'начальник цеха' : 'мэр') : who === 'shop' ? 'решает начальник цеха' : 'решает мэр', px + pw, y, 15, mine ? INK.dim : INK.attention, {align: 'right'});
+      y += 14;
+      for (const [k, P] of Object.entries(POLICIES).filter(([, P]) => P.post === who)) {
+        const lock = K.lockedTill(k), cur = C.pol[k], o = P.opts.find(o => o.k === cur);
+        text(g, P.name, px, y + 22, 17, INK.text, {weight: 600});
+        const note = lock ? (who === 'mayor' ? `до дня ${dayOf(lock)} · досрочно ${INF_EARLY} влияния` : `держится до дня ${dayOf(lock)}`) : 'можно сменить';
+        text(g, note, px + pw, y + 22, 14, lock ? INK.attention : INK.dim, {align: 'right'});
+        const bw = pw / P.opts.length;
+        P.opts.forEach((op, i) => {
+          const can = mine && op.k !== cur && (!lock || who === 'mayor');
+          econBtn(g, px + i * bw, y + 30, bw - 4, 30, op.name, op.k === cur ? 'on' : '', can ? {econ: 'policy', k, v: op.k, label: `${P.name.toLowerCase()}: ${op.name.toLowerCase()} — ${op.what}`} : null, zones);
+        });
+        text(g, o.what, px, y + 80, fitW(o.what, pw, 15), INK.dim);
+        y += 94;
+      }
+      y += 16;
+    }
+    // the edicts, the market of the fleet, the projects
+    const rx = 1080, rw = W - 30 - rx;
+    let ry = 220;
+    text(g, 'УКАЗЫ · НА СУТКИ', rx, ry, 19, INK.calm, {weight: 700}); ry += 12;
+    for (const [k, E] of Object.entries(EDICTS)) {
+      const st = C.edict[k], inForce = st && st.until > t, cool = st && st.coolTo > t, mine = live && K.canPost(E.post);
+      const cost = [E.cr && E.cr + ' кр', E.food && E.food + ' пайков', E.inf && E.inf + ' влияния'].filter(Boolean).join(' · ') || 'даром';
+      const lab = inForce ? `в силе до ${clockOf(st.until)}` : cool ? `снова с дня ${dayOf(st.coolTo)}` : `${E.name} · ${cost}`;
+      econBtn(g, rx, ry + 8, rw, 32, lab, inForce ? 'on' : '', mine && !cool ? {econ: 'edict', k, v: k, label: `указ: ${E.name.toLowerCase()} — ${E.what}`} : null, zones);
+      ry = wrap(g, (inForce ? E.name + ': ' : '') + E.what + (E.post === 'mayor' ? ' · даёт мэр' : ' · дают заместитель и мэр'), rx, ry + 60, rw, 18, 14, INK.dim) - 6;
+    }
+    ry += 14;
+    text(g, 'РЫНОК ФЛОТА · ЦЕНА ОТ СДЕЛОК', rx, ry, 19, INK.calm, {weight: 700}); ry += 12;
+    const trader = live && K.canPost('deputy');
+    for (const k of ['food', 'energy']) {
+      const M = MARKET[k], buy = Math.round(M.lot * C.price[k] * 1.1), sell = Math.round(M.lot * C.price[k] * 0.9), lot = k === 'food' ? M.lot + ' пайков' : mwh(M.lot) + ' МВт·ч';
+      const half = (rw - 6) / 2;
+      econBtn(g, rx, ry + 8, half, 32, `Купить ${lot} · ${buy} кр`, '', trader ? {econ: 'trade', k, v: 1, label: `рынок флота: купить ${lot} за ${buy} кр`} : null, zones);
+      econBtn(g, rx + half + 6, ry + 8, half, 32, `Продать ${lot} · ${sell} кр`, '', trader ? {econ: 'trade', k, v: -1, label: `рынок флота: продать ${lot} за ${sell} кр`} : null, zones);
+      ry += 44;
+    }
+    text(g, trader ? 'каждая сделка двигает цену; флот берёт десятую долю' : 'торгуют заместитель мэра и мэр', rx, ry + 12, 14, INK.dim);
+    ry += 38;
+    text(g, 'СТРОЙКА', rx, ry, 19, INK.calm, {weight: 700}); ry += 12;
+    for (const [k, P] of Object.entries(PROJECTS)) {
+      const b = C.building.find(b => b.k === k), done = C.built[k], full = done >= P.max, mine = live && K.canPost('mayor');
+      const lab = b ? `${P.name}: ${Math.round(100 * (t - b.from) / (b.at - b.from))} %` : full ? `${P.name}: построено ${done}` : `${P.name} · ${P.cr} кр · ${P.days} сут.${done ? ' · есть ' + done : ''}`;
+      econBtn(g, rx, ry + 8, rw, 30, lab, b ? 'on' : '', mine && !b && !full ? {econ: 'build', k, v: k, label: `стройка: ${P.name.toLowerCase()} — ${P.what}`} : null, zones);
+      ry += 38;
+    }
+  }
+  function econUse(z) {
+    const n = D.log.length;
+    if (z.econ === 'res') econ.sel = z.k;
+    else if (z.econ === 'policy') district.setPolicy(z.k, z.v);
+    else if (z.econ === 'edict') district.edict(z.k);
+    else if (z.econ === 'trade') district.trade(z.k, z.v);
+    else if (z.econ === 'build') district.build(z.k);
+    if (D.log.length > n) say(D.log.at(-1).text, 7);
+    dirty.proj = dirty.lever = true;
+  }
   // the tabs of the strategic view, КАРТА first for every post; their widths are fixed so the header keeps its shape
-  const TAB_W = {map: 120, me: 176, shop: 100, district: 164, story: 120};
-  const tabsOf = () => [['map', 'КАРТА'], ...(worker() ? [['me', 'МОЯ СМЕНА']] : []), ['shop', 'ЦЕХ'], ['district', 'ПОСЕЛЕНИЕ'], ...(story ? [['story', 'СЮЖЕТ']] : [])].map(([k, t]) => ({k, t, w: TAB_W[k]}));
+  const TAB_W = {map: 110, me: 160, shop: 90, district: 150, econ: 160, story: 110};
+  const tabsOf = () => [['map', 'КАРТА'], ...(worker() ? [['me', 'МОЯ СМЕНА']] : []), ['shop', 'ЦЕХ'], ['district', 'ПОСЕЛЕНИЕ'], ['econ', 'ХОЗЯЙСТВО'], ...(story ? [['story', 'СЮЖЕТ']] : [])].map(([k, t]) => ({k, t, w: TAB_W[k]}));
   // ---------- the map: the world it draws, and the snapshot of the live models it gets (MAP-1) ----------
   const clampSpan = v => Math.max(SPAN_MIN, Math.min(SPAN_MAX, v));
   // The footprints of the megacity in the bench's metres, ONCE: the solid boxes of the copy (`J.cap.boxes` indexes the page's
@@ -1356,23 +1507,23 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       } else {
         g.fillStyle = MAP_BG; g.fillRect(0, 0, W, H);
         g.strokeStyle = INK.line; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12);
-        const view = proj.view, mine = view === (mayor() || deputy() ? 'district' : worker() ? 'me' : 'shop');
+        const view = proj.view, mine = view === 'econ' ? !worker() : view === (mayor() || deputy() ? 'district' : worker() ? 'me' : 'shop');
         text(g, 'СТРАТЕГИЧЕСКИЙ ВИД', 30, 52, 32, INK.calm, {weight: 700});
-        let bx = 430;
+        let bx = 400;
         for (const t of tabsOf()) {
           const by = 24, bh = 38, cur = view === t.k, hot = proj.hover && proj.hover.tab === t.k;
           g.fillStyle = cur ? 'rgba(79,214,255,0.28)' : hot ? 'rgba(242,179,61,0.3)' : 'rgba(143,211,224,0.08)'; g.fillRect(bx, by, t.w, bh);
           g.strokeStyle = hot ? INK.attention : INK.line; g.lineWidth = 2; g.strokeRect(bx, by, t.w, bh);
-          text(g, t.t, bx + t.w / 2, by + 27, 21, cur ? INK.text : INK.calm, {align: 'center', weight: 600});
+          text(g, t.t, bx + t.w / 2, by + 27, Math.min(21, (t.w - 12) / (t.t.length * 0.62)), cur ? INK.text : INK.calm, {align: 'center', weight: 600});
           proj.zones.push({x: bx, y: by, w: t.w, h: bh, tab: t.k, label: 'вид: ' + t.t.toLowerCase()});
           bx += t.w + 10;
         }
-        const cash = view === 'district' ? D.budget : shop.s.fund;
-        text(g, `День ${shop.day()} · ${shop.clock()} · ${speedText()} · ${view === 'district' ? 'бюджет поселения' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 23, cash < 0 ? INK.danger : INK.text, {align: 'right'});
+        const cash = view === 'district' || view === 'econ' ? D.budget : shop.s.fund;
+        text(g, `День ${shop.day()} · ${shop.clock()} · ${speedText()} · ${view === 'district' || view === 'econ' ? 'бюджет' : 'фонд цеха'} ${cash} кр`, W - 30, 52, 19, cash < 0 ? INK.danger : INK.text, {align: 'right'});
         if (view !== 'story') text(g, mine ? 'ваша должность' : 'чужая: только смотреть', W - 30, 72, 17, mine ? INK.dim : INK.attention, {align: 'right'});
         g.fillStyle = INK.line; g.fillRect(24, 80, W - 48, 2);
         const zones = mine ? proj.zones : [];
-        if (view === 'district') paintDistrictView(g, W, H, zones, mine); else if (view === 'me') paintWorkerView(g); else if (view === 'story') paintStoryView(g, W); else paintShopView(g, W, H, zones, mine);
+        if (view === 'district') paintDistrictView(g, W, H, zones, mine); else if (view === 'econ') paintEconView(g, W, H, zones, mine); else if (view === 'me') paintWorkerView(g); else if (view === 'story') paintStoryView(g, W); else paintShopView(g, W, H, zones, mine);
         if (tNow < noteUntil) text(g, noteText, W / 2, H - 20, 22, INK.attention, {align: 'center', weight: 600});
         else text(g, 'Глаза — мышь · E или клик — выбрать · V — свернуть · шаг или человек рядом сворачивают проекцию · тело остаётся в мире, время идёт', W / 2, H - 20, 18, INK.dim, {align: 'center'});
       }
@@ -1609,6 +1760,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       else if (z.card) decide(z.card, z.key, z.label);
       else if (z.person) { shop.plan(z.person, z.shift); say(z.label + '.'); layoutFigures(); paintRing(); dirty.proj = true; }
       else if (z.lever || z.ask) pull(z);
+      else if (z.econ) econUse(z);
       return;
     }
     if (held) { dropFigure(heldSector()); return; }

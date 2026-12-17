@@ -8,6 +8,7 @@
 import * as REAL from 'three';
 import { createShop, dayOf, KIT_FEE, STORE_CAP, PIECE, DRIVE0, DRIVE_FEE, CRATE, driveK } from './manager-model.mjs';
 import { createDistrict, DOCK_CAP, grantOf, HAUL_H } from './district-model.mjs';
+import { STAB, INF_EARLY, MARKET, FEE, DRIFT, PLACES, FAMILY, BATTERY, BATTERY_ADD, AMEN, MEALS } from './colony-model.mjs';
 import { SPEC, PIECE_TURNS } from './works-scene.mjs';
 
 let failed = 0;
@@ -925,6 +926,218 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
     check(d3.feed === 18 && d3.market.stalls === 1 && d3.levy === 5 && d3.cap === 4, 'town levers: the eyes point and E sets them in the visor too', `${d3.feed}/${d3.market.stalls}/${d3.levy}/${d3.cap}`);
     const all = A.visor.sv.canvas.getContext('2d').texts.join(' | ');
     check(/Цех челноков/.test(all) && /Учебный центр/.test(all) && /Торговый ряд/.test(all) && /деньги с начала/.test(all), 'town levers: the tab also shows the three new nodes of the settlement and where the money came from');
+    press('KeyV');
+  }
+}
+// ---------- the economy of the settlement: resources and the policies of the posts (Миша, 17.12.2026: «больше менеджмента
+// ресурсов и политик для руководящих позиций», «за прототип ресурсов бери Стелларис и Цивилизацию»; a proposal) ----------
+// colony-model.mjs. Energy, provisions and influence are whole and each unit has a name; with nothing touched the shop does not
+// feel the economy; each post has its own policies; a shortage starts at an empty store and the posts choose who pays for it.
+{
+  const mayorD = (o = {}) => {
+    const D = createDistrict(o.seed || 7);
+    D.setPost('mayor');
+    D.decide(D.openCards().find(c => c.kind === 'chair').id, 'p' + D.cand.find(c => c.style === 'smart').id);
+    D.decide('gov', 'both');
+    return D;
+  };
+  const answer = D => { for (const c of D.openCards()) if (c.kind !== 'strike') D.decide(c.id, c.kind === 'payask' ? 'give' : c.options[0].key); };
+  const atRest = S => S.workK === 1 && S.injK === 1 && S.weakK === 1 && S.scrapK === 1 && S.fatK === 1 && S.moodH === 0 && S.fatRest === 1 && S.restX === 1;
+  const ledgers = D => ['energy', 'food', 'inf'].every(k => D.colony.ledgerOf(k).ok) && Object.values(D.d.books).reduce((a, b) => a + b, 0) === D.d.budget - D.d.budget0;
+  const hourOf = D => Math.round(D.shop.s.t) % 24;
+  // E1. Untouched, nothing moves: the hooks of the shop stay at rest, nothing runs short, no credit moves through the new books
+  {
+    const D = mayorD(), C = D.colony.C;
+    let rest = true, band = true, led = true, lo = 100, hi = 0;
+    for (let h = 0; h < 24 * 7; h++) {
+      D.advance(1); answer(D);
+      rest = rest && atRest(D.shop.s) && D.d.powerK === 1;
+      band = band && C.stab >= STAB.low && C.stab < STAB.high && !C.hungry && !C.short && !C.cold;
+      led = led && ledgers(D); lo = Math.min(lo, C.stab); hi = Math.max(hi, C.stab);
+    }
+    check(rest, 'economy: with nothing touched every hook of the shop stays at rest for a week: the shop and the district run as before');
+    check(band, 'economy: and nothing runs short: no hunger, no cut of power, stability between 25 and 70', `stability ${lo}..${hi}`);
+    check(led, 'economy: energy (whole kWh), provisions and influence are whole, the start and the named books give the stock every hour; so do the credits');
+    check(!['food', 'energy', 'grid', 'edicts', 'build'].some(k => k in D.d.books) && D.colony.C.res.inf.stock === 5 + 7 - (D.d.goal.state === 'failed' ? 2 : 0) + (D.d.goal.state === 'done' ? 3 : 0),
+      'economy: no credit went through the new books; influence grew by a point a day in office (and the goal of day 7 counted)', `inf ${D.colony.C.res.inf.stock}, goal ${D.d.goal.state}`);
+  }
+  // E2. The sun by day, the batteries by night
+  {
+    const D = mayorD(), R = D.colony.C.res.energy;
+    D.advance(24);   // 06:00 of day 2
+    let night = 0, day = 0, low = {v: Infinity, h: -1};
+    for (let h = 0; h < 24; h++) {
+      const s0 = R.books.solar || 0;
+      D.advance(1); answer(D);
+      const got = (R.books.solar || 0) - s0, at = (hourOf(D) + 23) % 24;   // the hour just lived, by its start
+      if (at >= 20 || at < 6) night += got; else if (at >= 10 && at < 16) day += got;
+      if (R.stock < low.v) low = {v: R.stock, h: hourOf(D)};
+    }
+    check(night === 0 && day > 20000, 'energy: the solar rows give nothing from 20:00 to 06:00 and most of the day around noon', `night ${night} kWh, 10–16 h ${day} kWh`);
+    check(low.h >= 3 && low.h <= 9 && low.v > 0, 'energy: the batteries carry the night: they are lowest about dawn, and not empty', `lowest ${low.v} kWh at ${low.h}:00`);
+  }
+  // E3. A shortage: the batteries sold at 20:00 three evenings running; the mayor's policy says who is cut at night
+  {
+    const night = pol => {
+      const D = mayorD(), C = D.colony.C, S = D.shop.s;
+      D.setPolicy('power', pol);
+      let sold = 0, minK = 1, minW = 1, coldAm = 0, led = true, stabCold = 100;
+      for (let h = 0; h < 72; h++) {
+        D.advance(1); answer(D);
+        if (hourOf(D) === 20) while (D.trade('energy', -1)) sold++;
+        minK = Math.min(minK, C.powerK); minW = Math.min(minW, S.workK);
+        if (C.cold) { coldAm = Math.min(coldAm, D.colony.amenities().parts.cold); stabCold = Math.min(stabCold, C.stab); }
+        led = led && ledgers(D);
+      }
+      return {D, C, sold, minK, minW, coldAm, led, stabCold};
+    };
+    const a = night('homes'), b = night('shops'), c = night('buy');
+    check(a.sold >= 3 && a.D.d.books.energy > 0 && a.led && b.led && c.led, 'energy: the deputy or the mayor sells the batteries to the market of the fleet for credits; every kWh and credit has its book', `${a.sold} lots, +${a.D.d.books.energy} кр`);
+    check(a.C.shortH > 4 && a.minK < 0.5 && a.minW < 0.5 && a.C.coldH === 0, 'energy: «Жильё первым»: at night the flats keep their power and the shops get what is left: the hands slow down', `${a.C.shortH} h short, power ${a.minK.toFixed(2)}`);
+    check(b.C.coldH > 4 && b.minK > 0.9 && b.coldAm === AMEN.cold && b.stabCold < a.C.stab, 'energy: «Цеха первыми»: the shops keep theirs, the flats are cold: amenities −4 and stability lower', `${b.C.coldH} h cold, stability ${b.stabCold}`);
+    check(c.C.shortH === 0 && c.C.coldH === 0 && c.C.gridKWh > 0 && c.D.d.books.grid < 0 && c.C.res.energy.books.grid === c.C.gridKWh,
+      'energy: «Докупать у флота»: nobody is cut; the budget pays the grid of the fleet for every missing kWh', `${c.C.gridKWh} kWh for ${-c.D.d.books.grid} кр`);
+  }
+  // E4. Provisions: three meals at 08, 14 and 20; rich rations eat the store; an empty store is hunger; what is bought comes by the train at 07:00
+  {
+    const D = mayorD(), C = D.colony.C, F = C.res.food, S = D.shop.s;
+    D.setPolicy('ration', 'rich');
+    const at = [];
+    for (let h = 0; h < 24; h++) { const m0 = F.books.meals || 0; D.advance(1); answer(D); if ((F.books.meals || 0) !== m0) at.push(hourOf(D)); }   // (a meal is eaten as the clock reaches its hour)
+    at.sort((a, b) => a - b);
+    check(JSON.stringify(at) === JSON.stringify(MEALS), 'provisions: the settlement eats three times a day, at 08, 14 and 20', at.join(', '));
+    check(-F.books.meals === Math.round(D.colony.residents() * 1.25) * 3, 'provisions: «Усиленный» паёк: a ration and a quarter for every resident at every meal', `${-F.books.meals}`);
+    while (D.trade('food', -1));
+    const left = F.stock, mood0 = S.people.filter(p => p.state === 'staff').reduce((a, p) => a + p.mood, 0);
+    while ((hourOf(D) + 24 - 8) % 24 !== 23) { D.advance(1); answer(D); }   // to 07:00, the meals of the day eaten
+    D.advance(2); answer(D);   // the meal of 08:00
+    const mood1 = S.people.filter(p => p.state === 'staff').reduce((a, p) => a + p.mood, 0);
+    check(left < MARKET.food.lot && C.hungry && C.hungerMeals > 0 && S.moodH >= 0.01 && F.stock === 0, 'provisions: sold to the last lot, the store runs empty: the settlement goes hungry and discontent climbs', `left ${left}, meals short ${C.hungerMeals}`);
+    check(C.stab < STAB.base && mood1 > mood0, 'provisions: hunger takes stability down', `stability ${C.stab}`);
+    D.trade('food', 1); D.trade('food', 1); D.trade('food', 1); D.trade('food', 1);
+    const s0 = F.stock;
+    while (hourOf(D) !== 6) { D.advance(1); answer(D); }
+    const before = F.stock;
+    D.advance(1.5); answer(D);
+    check(C.inbound === 0 && before <= s0 + 1000 && (F.books.market || 0) === 400 && ledgers(D), 'provisions: what the deputy buys comes by the train at 07:00, not before', `market ${F.books.market}`);
+  }
+  // E5. The market of the fleet: a lot bought moves the price up a step, a lot sold down; the fleet's share; the price creeps back by day
+  {
+    const D = mayorD(), C = D.colony.C;
+    const p0 = C.price.food; D.trade('food', 1); D.trade('food', 1); const p1 = C.price.food;
+    const buy = Math.round(MARKET.food.lot * p1 * (1 + FEE)), sell = Math.round(MARKET.food.lot * p1 * (1 - FEE));
+    D.advance(24); answer(D);   // through the turn of the day at 06:00
+    const p2 = C.price.food;
+    check(p1 > p0 && buy > sell && Math.abs((p2 - MARKET.food.base) - (p1 - MARKET.food.base) * (1 - DRIFT)) < 1e-9, 'market: two lots bought push the price up; the fleet buys cheaper than it sells; a day takes the price a quarter of the way back',
+      `${p0} → ${p1.toFixed(3)} → ${p2.toFixed(3)}`);
+  }
+  // E6. Each post its own: the shop manager the rules of the shop; the deputy the edicts of the nodes and the market; the mayor the policies, his edict, the projects
+  {
+    const S1 = createDistrict(7);   // the player runs the shop
+    check(S1.setPolicy('pay', 'piece') && !S1.setPolicy('ration', 'lean') && !S1.trade('food', 1) && !S1.edict('fest') && !S1.build('battery'),
+      'posts: the shop manager sets the rules of his shop, and only them');
+    const M = mayorD();
+    check(!M.setPolicy('safety', 'strict') && M.setPolicy('settle', 'open') && M.edict('storm') && M.trade('energy', -1) && M.build('battery'),
+      'posts: the mayor does not set the rules of the shop; he sets the policies of the settlement, his edict, trades and builds');
+    const Dp = createDistrict(7);
+    Dp.setPost('worker'); Dp.promote('shop'); Dp.promote('deputy');
+    check(Dp.d.post === 'deputy' && Dp.edict('fest') && Dp.trade('food', 1) && !Dp.setPolicy('ration', 'rich') && !Dp.edict('storm') && !Dp.build('hab'),
+      'posts: the deputy gives the edicts of the nodes and trades; the policies, the mayor\'s edict and the projects stay the mayor\'s', Dp.d.post);
+  }
+  // E7. A policy changed holds: the shop's a day; the mayor's two days, early for influence; a new goal from above frees them
+  {
+    const S1 = createDistrict(7);
+    S1.setPolicy('pay', 'piece');
+    const held = !S1.setPolicy('pay', 'quality');
+    S1.advance(24);
+    check(held && S1.setPolicy('pay', 'quality'), 'policies: a rule of the shop holds for a day, then it can change');
+    const M = mayorD(), I = M.colony.C.res.inf;
+    M.setPolicy('ration', 'rich');
+    const i0 = I.stock, early = M.setPolicy('ration', 'lean'), i1 = I.stock, again = M.setPolicy('ration', 'normal');
+    check(early && i0 - i1 === INF_EARLY && !again && M.colony.C.pol.ration === 'lean', 'policies: the mayor\'s holds two days; he may change it early for 3 influence, and not with less', `${i0} → ${i1}`);
+    // a new goal from the governor (as a new civic in Civilization) frees the mayor's slots
+    while (M.d.goal.state === 'open') { M.advance(1); answer(M); }
+    M.setPolicy('power', 'buy');
+    const lockedBefore = M.colony.lockedTill('power') != null;
+    M.requestGoal(); M.advance(3); answer(M);
+    const i2 = I.stock;
+    check(lockedBefore && M.colony.lockedTill('power') == null && M.setPolicy('power', 'homes') && I.stock === i2, 'policies: a new goal with its budget frees the mayor\'s slots: a change costs nothing then');
+  }
+  // E8. The rules of the shop do what they say (the same seed, the same week, one rule apart)
+  {
+    const twin = (k, v, o = {}) => { const D = createDistrict(7); if (o.pace) D.shop.setPace(o.pace); if (o.over != null) D.shop.setOver(o.over); if (o.order) D.shop.setOrder(o.order); if (k) D.setPolicy(k, v); D.advance(24 * (o.days || 3)); return D.shop.s; };
+    const long = {over: 4, order: 54, days: 4};   // (long shifts: tired hands leave hidden faults to count; kits enough not to hold the hands)
+    const base = twin(null, null, long), piece = twin('pay', 'piece', long), qual = twin('pay', 'quality', long);
+    const sum = (s, k) => s.days.reduce((a, d) => a + d[k], 0);
+    check(sum(piece, 'good') > sum(base, 'good') && sum(piece, 'weak') > sum(base, 'weak'), 'shop rules: «Сдельная»: more modules, and more hidden faults', `good ${sum(base, 'good')} → ${sum(piece, 'good')}, hidden ${sum(base, 'weak')} → ${sum(piece, 'weak')}`);
+    check(sum(qual, 'weak') < sum(base, 'weak') && sum(qual, 'good') < sum(base, 'good'), 'shop rules: «За качество»: fewer hidden faults, and fewer modules', `good ${sum(qual, 'good')}, hidden ${sum(qual, 'weak')}`);
+    const hard = {pace: 1.3, over: 4, days: 7}, n = twin(null, null, hard), st = twin('safety', 'strict', hard), lax = twin('safety', 'lax', hard);
+    check(st.injuries < n.injuries && lax.injuries > n.injuries, 'shop rules: «Строгая» охрана труда: fewer injuries; «Ослабленная»: more', `${st.injuries} < ${n.injuries} < ${lax.injuries}`);
+  }
+  // E9. «Заселение: открытое»: a family comes with the train every day while there are places; one of them for the labour exchange
+  {
+    const M = mayorD(), C = M.colony.C, S = M.shop.s;
+    const n0 = S.people.length, r0 = M.colony.residents();
+    M.setPolicy('settle', 'open');
+    M.advance(24 * 3); answer(M);
+    check(S.people.length === n0 + 3 && M.colony.residents() === r0 + 3 * FAMILY && C.arrived === 3 * FAMILY && S.people.slice(-3).every(p => p.state === 'pool' && p.isNew && !p.known),
+      'settling: three trains, three families: residents grow and the labour exchange gets untried people', `${r0} → ${M.colony.residents()}`);
+    M.advance(24 * 14); answer(M);
+    check(M.colony.residents() <= M.colony.places() && M.colony.places() - M.colony.residents() < FAMILY, 'settling: they come while there are places, and stop', `${M.colony.residents()} of ${M.colony.places()}`);
+  }
+  // E10. Projects: paid at once, ready after their days
+  {
+    const M = mayorD(), C = M.colony.C;
+    const b0 = M.d.budget;
+    M.build('battery'); M.build('hab');
+    const paid = b0 - M.d.budget;
+    M.advance(25);
+    const bat = C.res.energy.cap, pl1 = M.colony.places();
+    M.advance(48);
+    check(paid === 4000 && M.d.books.build === -4000 && bat === BATTERY + BATTERY_ADD && pl1 === PLACES && M.colony.places() === PLACES + 24,
+      'projects: paid at once from the budget; the batteries are ready in a day, the habitat module in three', `${bat} kWh, ${M.colony.places()} places`);
+  }
+  // E11. A strike: stability under 20 for a day; the mayor who does not give in loses four hours of the shop
+  {
+    const M = mayorD(), C = M.colony.C, S = M.shop.s;
+    M.setPolicy('ration', 'lean'); M.setLever('levy', 15);
+    let card = null;
+    for (let h = 0; h < 24 * 6 && !card; h++) {
+      M.advance(1);
+      for (const c of M.openCards()) if (c.kind === 'strike') card = c; else if (c.kind === 'levy') M.decide(c.id, 'keep'); else M.decide(c.id, c.kind === 'payask' ? 'give' : c.options[0].key);
+      if (hourOf(M) === 9) while (M.trade('food', -1));   // the store sold every morning: the settlement goes hungry
+    }
+    check(card && card.options.map(o => o.key).join() === 'talk,fest,hold', 'stability: a day under 20 puts a strike on the mayor\'s stack', card ? `at stability ${C.stab}` : `stability ${C.stab}`);
+    if (card) {
+      M.decide(card.id, 'hold');
+      M.advance(0.25);
+      const stood = S.workK === 0;
+      M.advance(4);
+      check(stood && S.workK > 0, 'stability: «Не уступать»: the assembly shop stands four hours, then works again');
+    }
+  }
+  // E12. In the visor: the tab «ХОЗЯЙСТВО» with the bar of seven resources; the mayor's slots answer his eyes and E, the shop's
+  // rules are there to see; the eyes on a resource open its books; the worker sees it all and has nothing to press
+  {
+    page = open('?speed=1&post=mayor'); A = page.api; tick(3);
+    press('KeyV'); toLive(); chooseTab('econ');
+    const all = A.visor.sv.canvas.getContext('2d').texts.join(' | ');
+    check(A.proj.view === 'econ' && ['Кредиты', 'Энергия', 'Провизия', 'Жильё', 'Удобства', 'Стабильность', 'Влияние'].every(t => all.includes(t)),
+      'economy in the visor: the tab «ХОЗЯЙСТВО» opens on the bar of seven resources', A.proj.view);
+    const pz = A.zones().filter(z => z.econ === 'policy');
+    check(['ration', 'power', 'settle'].every(k => pz.some(z => z.k === k)) && !pz.some(z => z.k === 'pay' || z.k === 'safety') && A.zones().some(z => z.econ === 'edict' && z.k === 'storm') && A.zones().some(z => z.econ === 'build'),
+      'economy in the visor: the mayor\'s policies, his edict and the projects answer his eyes; the rules of the shop are there to see, not to press');
+    eyesOn(pz.find(z => z.k === 'ration' && z.v === 'rich')); press('KeyE'); tick(3);
+    check(A.district.colony.C.pol.ration === 'rich', 'economy in the visor: the eyes on «Усиленный» and E: the ration of the settlement changes');
+    eyesOn(A.zones().find(z => z.econ === 'res' && z.k === 'energy')); press('KeyE'); tick(12);
+    const t2 = A.visor.sv.canvas.getContext('2d').texts.join(' | ');
+    check(t2.includes('ЭНЕРГИЯ · ОТКУДА И КУДА') && t2.includes('Реактор') && t2.includes('Жильё: жизнеобеспечение'), 'economy in the visor: the eyes on a resource open its books: where it came from and where it went');
+    press('KeyV');
+  }
+  {
+    page = open('?speed=1&post=worker'); A = page.api; tick(3);
+    press('KeyV'); toLive(); chooseTab('econ');
+    check(A.proj.view === 'econ' && !A.zones().some(z => z.econ), 'economy in the visor: the worker sees the economy of the settlement and has nothing in it to press');
     press('KeyV');
   }
 }
