@@ -79,13 +79,15 @@ function pageSchema(g, W, H, r) {
   reg(r, W, H, 0, 0, W, H, 'item', [weaponClass(w, c) + (role ? ' · ' + role : ''), (pr ? 'расчёт верстака: ' + pr + '. ' : '') + (c.issues.length ? '! ' + c.issues[0][1] : 'стенд проверит расчёт')]);
 }
 // ---- the control strip: a pictogram per action, the key under it small; the logic board's settings as switches
-const MFD_BTNS = [['off', 'снять', 'E'], ['xp', 'разнос', 'V'], ['model', 'разбор', ''], ['ex', 'пример', 'H'], ['exit', 'выйти', 'Q']];
+const MFD_BTNS = [['off', 'снять', 'E'], ['xp', 'разнос', 'V'], ['model', 'разобрать', ''], ['all', 'всё', ''], ['undo', 'откат', ''], ['ex', 'пример', 'H'], ['exit', 'выйти', 'Q']];
 function icon(g, id, x, y, s, col) {
   g.strokeStyle = col; g.fillStyle = col; g.lineWidth = s * .12; g.lineCap = 'round'; g.beginPath();
   if (id === 'off') { g.moveTo(x, y + s * .5); g.lineTo(x, y - s * .45); g.moveTo(x - s * .35, y - s * .1); g.lineTo(x, y - s * .45); g.lineTo(x + s * .35, y - s * .1); }
   else if (id === 'xp') { for (const [dx, dy] of [[-.45, -.3], [.45, -.3], [-.45, .3], [.45, .3]]) g.rect(x + dx * s - s * .14, y + dy * s - s * .14, s * .28, s * .28); }
   else if (id === 'model') { g.moveTo(x - s * .5, y - s * .2); g.lineTo(x + s * .5, y - s * .2); g.moveTo(x - s * .5, y + s * .2); g.lineTo(x + s * .1, y + s * .2); g.moveTo(x + s * .2, y + s * .05); g.lineTo(x + s * .45, y + s * .35); }
   else if (id === 'ex') { g.setLineDash([s * .12, s * .1]); g.rect(x - s * .45, y - s * .25, s * .9, s * .5); }
+  else if (id === 'all') { for (const dy of [-.3, 0, .3]) { g.moveTo(x - s * .45, y + dy * s); g.lineTo(x + s * .45, y + dy * s); } g.moveTo(x + s * .25, y - s * .5); g.lineTo(x + s * .45, y - s * .3); }
+  else if (id === 'undo') { g.arc(x, y, s * .38, Math.PI * 1.1, Math.PI * 2.6); g.moveTo(x - s * .38, y - s * .13); g.lineTo(x - s * .5, y + s * .1); g.moveTo(x - s * .38, y - s * .13); g.lineTo(x - s * .15, y - s * .05); }
   else if (id === 'exit') { g.rect(x - s * .3, y - s * .45, s * .45, s * .9); g.moveTo(x + s * .05, y); g.lineTo(x + s * .55, y); g.moveTo(x + s * .35, y - s * .2); g.lineTo(x + s * .55, y); g.lineTo(x + s * .35, y + s * .2); }
   g.stroke(); g.setLineDash([]);
 }
@@ -93,8 +95,8 @@ function drawControls(g, W, H, r) {
   // the legend plate over the real controls: each pictogram stands right above its button, the logic board's three
   // controls on the right with their state drawn small; clicking the plate works like the button under it
   const k = mfdInk(), w = S.wpn.hand, L = w.parts.logic, Wm = 1.36; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
-  const fx = x => (x + Wm / 2) / Wm * W, fs = H * .15, live = { off: !!w.housing, xp: !!w.housing, model: BENCH.tier === 'center' && !!w.housing && Object.keys(w.parts).length > 0, ex: BENCH.tier === 'center', exit: true };
-  MFD_BTNS.forEach(([id, label, key], i) => { const cx = fx(-Wm / 2 + (i + .5) * (Wm * .62 / 5) + .01), bw = W * .62 / 5, hot = MFD.hot === id, on = id === 'xp' && LOOK.explode;
+  const fx = x => (x + Wm / 2) / Wm * W, fs = H * .15, live = mechLive(w);
+  const nb = MFD_BTNS.length; MFD_BTNS.forEach(([id, label, key], i) => { const cx = fx(-Wm / 2 + (i + .5) * (Wm * .62 / nb) + .01), bw = W * .62 / nb, hot = MFD.hot === id, on = id === 'xp' && LOOK.explode;
     icon(g, id, cx, H * .38, H * .34, !live[id] ? '#3d4853' : on || hot ? '#F08A4B' : k.ink); txt(g, label + (key ? ' · ' + key : ''), cx, H * .8, fs, live[id] ? k.dim : '#3d4853', 500, FONT, 'center');
     reg(r, W, H, cx - bw / 2, 0, cx + bw / 2, H, 'btn:' + id, [label[0].toUpperCase() + label.slice(1) + (key ? ` (${key})` : ''), live[id] ? 'нажми (или кнопку под надписью)' : 'сейчас нечего']); });
   const lx = Wm * .5 - Wm * .19; g.strokeStyle = '#2a3642'; g.lineWidth = 2; g.strokeRect(fx(lx - .15), H * .06, fx(lx + .2) - fx(lx - .15), H * .88);
@@ -299,7 +301,7 @@ function buildMechanics() {
   const ap = BENCH.apron, B = BM[BENCH.tier] || BM.center, W = 1.36, w = S.wpn.hand; if (MFD.mech) { for (const o of MFD.mech.all) { bunpick(o); ap.remove(o); } }
   const all = [], capM = std({ color: 0x2b333c, roughness: .4, metalness: .6 }), ringOff = new T.MeshBasicMaterial({ color: 0x2a3642 }), ringOn = new T.MeshBasicMaterial({ color: 0x8fd3e0 });
   const M3 = { btn: {}, ring: {}, ringOn, ringOff, all };
-  const items = ['off', 'xp', 'model', 'ex', 'exit'];
+  const items = MFD_BTNS.map(b => b[0]);
   items.forEach((id, i) => { const x = -W / 2 + (i + .5) * (W * .62 / items.length) + .01, y = -.085;
     const base = cyl(.024, .008, B.trim, x, y, .024, 'z', ap, 20); const cap = cyl(.019, .012, capM, x, y, .032, 'z', ap, 20); const ring = new T.Mesh(new T.TorusGeometry(.021, .0018, 6, 24), ringOff); ring.position.set(x, y, .03); ap.add(ring);
     bpick(cap, 'btn3d:' + id, 4); M3.btn[id] = cap; M3.ring[id] = ring; all.push(base, cap, ring); });
@@ -313,8 +315,10 @@ function buildMechanics() {
   MFD.mech = M3; mechSync();
 }
 // the mechanics follow the state: lamps of the buttons that act now, the knob on its detent, the slide at the cut-off, the lever
+// which buttons act now: their rings light, their pictograms are drawn bright
+function mechLive(w) { const R = revertPlan(); return { off: !!w.housing, xp: !!w.housing, model: !!w.housing && Object.keys(w.parts).length > 0, all: !!w.housing, undo: !!R && !(w.item && w.item.sig === signature(w)), ex: BENCH.tier === 'center', exit: true }; }
 function mechSync() {
-  const M3 = MFD.mech; if (!M3) return; const w = S.wpn.hand, L = !!w.parts.logic, live = { off: !!w.housing, xp: !!w.housing, model: BENCH.tier === 'center' && !!w.housing && Object.keys(w.parts).length > 0, ex: BENCH.tier === 'center', exit: true };
+  const M3 = MFD.mech; if (!M3) return; const w = S.wpn.hand, L = !!w.parts.logic, live = mechLive(w);
   for (const id in M3.ring) { M3.ring[id].material = live[id] ? (MFD.hot === id || (id === 'xp' && LOOK.explode) ? M3.ringOn : M3.ringOn) : M3.ringOff; M3.ring[id].visible = live[id]; }
   M3.knob.visible = M3.slide.visible = M3.lever.visible = L; M3.cover.visible = !L;
   if (L) { M3.knob.rotation.z = .6 - w.logic.mode * .6; M3.slide.position.x = M3.track - .045 + .09 * (w.logic.cut / 95); M3.lever.rotation.z = w.logic.auto ? -.6 : .6; }
@@ -322,7 +326,7 @@ function mechSync() {
 function mechPress(id) {
   const M3 = MFD.mech, cap = M3 && M3.btn[id]; if (cap) { cap.position.z -= .004; after(.12, () => { cap.position.z += .004; }); }
   sfx(id.startsWith('l:') ? 'detent' : 'click'); const w = S.wpn.hand;
-  if (id === 'off') takeOff(); else if (id === 'xp') toggleExplode(); else if (id === 'model') stripModel(); else if (id === 'ex') showExample(!S.example); else if (id === 'exit') exitBench();
+  if (id === 'off') takeOff(); else if (id === 'xp') toggleExplode(); else if (id === 'model') stripModel(); else if (id === 'all') stripModel(true); else if (id === 'undo') revertBuild(); else if (id === 'ex') showExample(!S.example); else if (id === 'exit') exitBench();
   else if (id === 'l:mode' && w.parts.logic) setLogic('mode', (w.logic.mode + 1) % 3); else if (id === 'l:cut' && w.parts.logic) setLogic('cut', [0, 60, 80, 95][([0, 60, 80, 95].indexOf(w.logic.cut) + 1) % 4]); else if (id === 'l:auto' && w.parts.logic) setLogic('auto', !w.logic.auto);
   mechSync(); mark('bench');
 }

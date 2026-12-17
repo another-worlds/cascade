@@ -29,7 +29,7 @@ function buildModel(spec) {
   for (const [a, ap, b, bp] of spec.cables || []) { const A = a === '$trig' ? hs : w.parts[a], Bp = w.parts[b]; const c = { a: [A.uid, ap], b: [Bp.uid, bp], link: (A.ports[ap] || [])[0], mesh: null }; w.cables.push(c); cableMesh(w, c); }
   const c = compute(w), it = { no: spec.no, model: spec.key, scale: 'hand', rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), role: weaponRole(w, c), rows: statRows(c, 'hand'), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine); it.mag = c.st.mag || 0; it.ammo = it.mag; it.wear = 0;
-  it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; it.serial = 'КС4-М' + (spec.no - 100); w.item = it;
+  it.plan = snapPlan(w); it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; it.serial = 'КС4-М' + (spec.no - 100); w.item = it;
   return it;
 }
 // a model hangs in profile, muzzle to the left, its middle on the slot's anchor
@@ -127,12 +127,14 @@ for (const sl of BENCH.stdSlots) for (let k = 0; k < 3; k++) { const m = buildPa
 // The frame stays in the vise. Behind each part the socket keeps a hologram contour of what stood there (ТЗ принцип 2:
 // голограмма только подсказывает место), so the player can put the model back together by hand.
 const STRIP = { on: false, q: [], t: 0, t0: 0, dur: 0, step: .85, ghosts: null };
-function stripModel() {
+// v4.2 (Alex, 18 Dec: «нужен способ обратно всё собрать… кнопка полного разбора и полного отката»): «разобрать» works on any
+// build, not only a model; `full` takes the frame out of the vise too. At the frontier it is the player's own hands, slower.
+function stripModel(full) {
   const w = S.wpn.hand;
-  if (S.mode !== 'hand') return say('Сначала положи модель в тиски: нажми на верстак с моделью в руках.', 'error');
-  if (!w.housing || !Object.keys(w.parts).length) return say('В тисках нечего разбирать.', 'error');
-  if (BENCH.tier !== 'center') return say('Здесь автоматики нет: выкрути винты и сними детали сам. Образец висит на стенде.', 'error');
-  if (STRIP.on) return;
+  if (S.mode !== 'hand') return say('Сначала положи сборку в тиски.', 'error');
+  if (!w.housing || (!full && !Object.keys(w.parts).length)) return say('В тисках нечего разбирать.', 'error');
+  if (STRIP.on || REV.on) return; STRIP.full = !!full; STRIP.step = BENCH.tier === 'center' ? .85 : 1.2;
+  if (w.item && w.item.plan) S.lastPlan = { item: w.item, plan: w.item.plan };
   if (S.grab) backToRack(S.grab);
   // remember what stood where, for the contours: the part, its socket and the cables between parts
   STRIP.plan = { parts: Object.keys(w.parts).map(k => [k, w.parts[k]]), cables: w.cables.map(c => ({ a: [...c.a], b: [...c.b], link: c.link })), housing: w.housing.uid };
@@ -144,6 +146,7 @@ const SOCK_ORDER = ['barrel', 'action', 'feed', 'power', 'cap', 'aux', 'cool', '
 function stripTick(dt) {
   if (!STRIP.on) return; const w = S.wpn.hand; STRIP.t -= dt; if (STRIP.t > 0) return;
   const sock = STRIP.q.shift();
+  if (!sock && STRIP.full && w.housing) { STRIP.full = false; benchClickPart(w.housing.uid); STRIP.t = STRIP.step; return; }
   if (!sock) { STRIP.on = false; STRIP.dur = S.clock - STRIP.t0; flag('stripped_model'); showModelGhosts(); say(`Разобрано за ${fmt(STRIP.dur, 1)} с. Контуры на раме показывают, куда вернуть каждую деталь. Собирай: нажми на деталь на стойке.`); mark('bench', 'goal', 'course'); return; }
   const pt = w.parts[sock]; if (!pt) { STRIP.t = 0; return; }
   for (const c of [...w.cables]) if (c.a[0] === pt.uid || c.b[0] === pt.uid) removeCable(w, c);
@@ -151,6 +154,31 @@ function stripTick(dt) {
   after(pt.screws.length * .1 + .05, () => { if (w.parts[sock] === pt) { uninstall(w, pt); driverHomeSoon(); sfx('slide', .3); } });
   STRIP.t = STRIP.step;
 }
+// ---------- «откат»: back to how the build was when it last left the vise (a model: as it hangs on the stand) ----------
+// The item keeps a plan at every take-off: which part in which socket, the cables, the board's settings. The undo takes
+// the parts that do not belong out, brings the plan's own parts back from the rack or the drawer one by one (flights,
+// arms at the centre), tightens them to the green zone, wires them as they were. A part that is gone (scrapped, or in
+// another weapon) is named, and the rest is still put back.
+const REV = { on: false, q: [], t: 0 };
+function snapPlan(w) { return { housing: w.housing, parts: Object.keys(w.parts).map(k => [k, w.parts[k]]), cables: w.cables.map(c => [c.a[0], c.a[1], c.b[0], c.b[1], c.link]), logic: Object.assign({}, w.logic) }; }
+function revertPlan() { const w = S.wpn.hand; return (w.item && w.item.plan && { item: w.item, plan: w.item.plan }) || (!w.housing && S.lastPlan) || null; }
+function revertBuild() {
+  const w = S.wpn.hand, R = revertPlan(); if (S.mode !== 'hand') return; if (STRIP.on || REV.on) return;
+  if (!R) return say('Откатывать не к чему: эта сборка ещё не снималась с тисков.', 'error');
+  const P = R.plan; if (w.housing && w.housing !== P.housing) return say('В тисках другая рама: сначала разбери всё (кнопка «всё»).', 'error');
+  if (S.grab) backToRack(S.grab); clearModelGhosts(); STRIP.plan = null;
+  const q = [], step = BENCH.tier === 'center' ? .45 : .8;
+  if (!w.housing) q.push(() => { if (!S.tray.hand.includes(P.housing)) return say('Рамы этой сборки нет на стойке.', 'error'); trayRemove(P.housing); installHousing(w, P.housing); if (R.item) { w.item = R.item; } });
+  q.push(() => { for (const k of Object.keys(w.parts)) { const pt = w.parts[k]; if (!P.parts.some(([s, p]) => s === k && p === pt)) { for (const c of [...w.cables]) if (c.a[0] === pt.uid || c.b[0] === pt.uid) removeCable(w, c); pt.screws.forEach(s => { s.t = 0; s.state = 'out'; }); uninstall(w, pt); } } });
+  const missing = [];
+  for (const [sock, pt] of P.parts.filter(x => x[0] !== 'shroud').concat(P.parts.filter(x => x[0] === 'shroud'))) q.push(() => {
+    if (w.parts[sock] === pt) return; if (!S.tray.hand.includes(pt)) { missing.push(lc(pt.name)); return; }
+    pt.held = false; pt.presentSock = null; trayRemove(pt); seat(w, pt, sock); pt.screws.forEach((s, i) => { s.t = .87; s.state = 'ok'; after(.4 + i * .08, () => { screwLook(pt, i); sfx('seat', .4); }); }); after(.6, () => armRelease(pt)); });
+  q.push(() => { for (const [a, ap, b, bp, link] of P.cables) { const A = partByUid(w, a), B = partByUid(w, b); if (!A || !B || w.cables.some(c => c.a[0] === a && c.a[1] === ap && c.b[0] === b && c.b[1] === bp)) continue; const c = { a: [a, ap], b: [b, bp], link, mesh: null }; w.cables.push(c); cableMesh(w, c); } Object.assign(w.logic, P.logic); if (!w.item && R.item) w.item = R.item; sfx('ok'); flag('reverted'); mark('bench', 'goal', 'course');
+    say(missing.length ? `Откат: всё на месте, кроме ${missing.join(', ')} — этих деталей нет у верстака.` : `Откат готов: сборка как была${R.item ? ` (${R.item.name}${R.item.model ? ', со стенда' : ' №' + R.item.no})` : ''}.`); });
+  REV.q = q; REV.on = true; REV.t = .1; REV.step = step; say('Откат: возвращаю сборку, как она была при последнем снятии с тисков.');
+}
+function revTick(dt) { if (!REV.on) return; REV.t -= dt; if (REV.t > 0) return; const f = REV.q.shift(); if (!f) { REV.on = false; return; } f(); REV.t = REV.step; }
 // contours of what stood in each empty socket: the part's own shape, flat cyan, no shadow; gone once the socket is filled
 function showModelGhosts() {
   clearModelGhosts(); const w = S.wpn.hand, P = STRIP.plan; if (!P || !w.housing || w.housing.uid !== P.housing) return;

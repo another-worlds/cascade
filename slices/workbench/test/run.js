@@ -242,6 +242,19 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
   G.setTier('frontier'); G.benchAct('hand'); let k = 0; while (W('hand').anim.length && k++ < 100) G.tick(.05); G.exitBench(); const m2 = std('mag9'); bench('hand'); G.benchClickPart(m1.uid); waitAnim(); put(m2, 'feed');
   const it2 = G.takeOff(), pm2 = G.passportMeta(it2); ok(it2 === it && it2.rev === 2 && !pm2.serial && pm2.why === 'изменено на фронтире', `changed at the frontier: rev ${it2.rev}, ${pm2.serial || 'без номера'} (${pm2.why})`);
   G.scrapAct(); G.setTier('center'); }
+// ---- v4.2: the way back: «разобрать» for any build, «всё» with the frame, «откат» to how it last left the vise
+{ if (S.mode) G.exitBench(); while (S.hand.length) G.scrapAct(); G.setTier('center'); bench('hand'); if (W('hand').housing) { S.skill.screw = true; G.quickStrip(); waitAnim(); if (W('hand').parts.shroud) { G.benchClickPart(W('hand').parts.shroud.uid); waitAnim(); } G.benchClickPart(W('hand').housing.uid); waitAnim(); } S.skill.screw = false;
+  const run = () => { let k = 0; while ((G.STRIP.on || G.REV.on || W('hand').anim.length || S.flights.length) && k++ < 600) G.tick(.05); };
+  const i = G.MODELS.findIndex(x => x.key === 'automat'), m = G.BENCH.standSlots[i].item, sig0 = m.sig; G.standAct(i); run();
+  G.stripModel(); run(); ok(!Object.keys(W('hand').parts).length, 'the automat model is laid apart');
+  G.revertBuild(); run(); const it1 = G.takeOff(); ok(it1 === m && it1.rev === 1 && it1.sig === sig0, 'undo puts the model back exactly as it hangs on the stand: rev ' + it1.rev); G.returnHand();
+  // own build: change the barrel, undo brings the old one back
+  G.exitBench(); const p = [make('mill_s', 'housing', { size: 1 }), make('lathe_s', 'barrel', { cal: 1, len: .12 }), make('mill_s', 'action', { kind: 1 })], mg = std('mag9'); bench('hand'); put(p[0]); waitAnim(); put(p[1], 'barrel'); put(p[2], 'action'); put(mg, 'feed'); screwAll('hand');
+  const own = G.takeOff(); G.benchAct('hand'); run(); G.exitBench(); const b2 = make('lathe_s', 'barrel', { cal: 1, len: .18 }); bench('hand'); p[1].screws.forEach((s, j) => G.torque(p[1].uid, j, 1, -1)); G.benchClickPart(p[1].uid); waitAnim(); put(b2, 'barrel');
+  ok(W('hand').parts.barrel === b2, 'own build: the barrel is changed'); G.revertBuild(); run(); ok(W('hand').parts.barrel === p[1] && G.compute(W('hand')).ready, 'undo brings the old barrel back and the build fires again');
+  // «всё»: the frame leaves the vise too; undo brings the frame and every part back
+  G.stripModel(true); run(); ok(!W('hand').housing && S.tray.hand.includes(p[0]), 'full strip: the frame is on the rack, the vise is empty');
+  G.revertBuild(); run(); const it2 = G.takeOff(); ok(it2 === own && it2.sig === own.sig && it2.rev === 1, 'undo after a full strip rebuilds it from the rack: same passport revision ' + it2.rev); G.scrapAct(); }
 // goal/describe never throw for any id
 ['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
 console.log('goal:', G.goal());

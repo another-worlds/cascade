@@ -2823,7 +2823,7 @@ function takeOff() {
   let it = w.item; const sig = signature(w);
   if (!it) { it = { no: S.serial++, scale: sc, rev: 1, sig, log: [] }; S.items.push(it); }
   else if (it.sig !== sig) { it.rev++; it.sig = sig; it.measured = null; it.proof = null; it.stamp = null; it.broken = null; journal(`${it.name} №${it.no}: изменена сборка, редакция ${it.rev}.`); }
-  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c);
+  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c); it.plan = snapPlan(w);
   // the registry: a centre build gets the station's number once; a frontier build has none, and a registered thing changed at the frontier loses it
   if (!it.model) { const t = sc === 'ship' ? 'center' : BENCH.tier; if (t === 'frontier') { if (it.serial) { it.offReg = 'изменено на фронтире'; journal(`${it.name} №${it.no}: собран заново на фронтире, номер снят.`); } it.serial = null; it.tier = 'frontier'; } else if (!it.tier || it.tier === 'center') { it.tier = 'center'; if (!it.serial && !it.offReg) it.serial = 'КС4-' + pad(it.no); } } it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
@@ -3257,7 +3257,7 @@ function buildModel(spec) {
   for (const [a, ap, b, bp] of spec.cables || []) { const A = a === '$trig' ? hs : w.parts[a], Bp = w.parts[b]; const c = { a: [A.uid, ap], b: [Bp.uid, bp], link: (A.ports[ap] || [])[0], mesh: null }; w.cables.push(c); cableMesh(w, c); }
   const c = compute(w), it = { no: spec.no, model: spec.key, scale: 'hand', rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), role: weaponRole(w, c), rows: statRows(c, 'hand'), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine); it.mag = c.st.mag || 0; it.ammo = it.mag; it.wear = 0;
-  it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; it.serial = 'КС4-М' + (spec.no - 100); w.item = it;
+  it.plan = snapPlan(w); it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; it.serial = 'КС4-М' + (spec.no - 100); w.item = it;
   return it;
 }
 // a model hangs in profile, muzzle to the left, its middle on the slot's anchor
@@ -3355,12 +3355,14 @@ for (const sl of BENCH.stdSlots) for (let k = 0; k < 3; k++) { const m = buildPa
 // The frame stays in the vise. Behind each part the socket keeps a hologram contour of what stood there (ТЗ принцип 2:
 // голограмма только подсказывает место), so the player can put the model back together by hand.
 const STRIP = { on: false, q: [], t: 0, t0: 0, dur: 0, step: .85, ghosts: null };
-function stripModel() {
+// v4.2 (Alex, 18 Dec: «нужен способ обратно всё собрать… кнопка полного разбора и полного отката»): «разобрать» works on any
+// build, not only a model; `full` takes the frame out of the vise too. At the frontier it is the player's own hands, slower.
+function stripModel(full) {
   const w = S.wpn.hand;
-  if (S.mode !== 'hand') return say('Сначала положи модель в тиски: нажми на верстак с моделью в руках.', 'error');
-  if (!w.housing || !Object.keys(w.parts).length) return say('В тисках нечего разбирать.', 'error');
-  if (BENCH.tier !== 'center') return say('Здесь автоматики нет: выкрути винты и сними детали сам. Образец висит на стенде.', 'error');
-  if (STRIP.on) return;
+  if (S.mode !== 'hand') return say('Сначала положи сборку в тиски.', 'error');
+  if (!w.housing || (!full && !Object.keys(w.parts).length)) return say('В тисках нечего разбирать.', 'error');
+  if (STRIP.on || REV.on) return; STRIP.full = !!full; STRIP.step = BENCH.tier === 'center' ? .85 : 1.2;
+  if (w.item && w.item.plan) S.lastPlan = { item: w.item, plan: w.item.plan };
   if (S.grab) backToRack(S.grab);
   // remember what stood where, for the contours: the part, its socket and the cables between parts
   STRIP.plan = { parts: Object.keys(w.parts).map(k => [k, w.parts[k]]), cables: w.cables.map(c => ({ a: [...c.a], b: [...c.b], link: c.link })), housing: w.housing.uid };
@@ -3372,6 +3374,7 @@ const SOCK_ORDER = ['barrel', 'action', 'feed', 'power', 'cap', 'aux', 'cool', '
 function stripTick(dt) {
   if (!STRIP.on) return; const w = S.wpn.hand; STRIP.t -= dt; if (STRIP.t > 0) return;
   const sock = STRIP.q.shift();
+  if (!sock && STRIP.full && w.housing) { STRIP.full = false; benchClickPart(w.housing.uid); STRIP.t = STRIP.step; return; }
   if (!sock) { STRIP.on = false; STRIP.dur = S.clock - STRIP.t0; flag('stripped_model'); showModelGhosts(); say(`Разобрано за ${fmt(STRIP.dur, 1)} с. Контуры на раме показывают, куда вернуть каждую деталь. Собирай: нажми на деталь на стойке.`); mark('bench', 'goal', 'course'); return; }
   const pt = w.parts[sock]; if (!pt) { STRIP.t = 0; return; }
   for (const c of [...w.cables]) if (c.a[0] === pt.uid || c.b[0] === pt.uid) removeCable(w, c);
@@ -3379,6 +3382,31 @@ function stripTick(dt) {
   after(pt.screws.length * .1 + .05, () => { if (w.parts[sock] === pt) { uninstall(w, pt); driverHomeSoon(); sfx('slide', .3); } });
   STRIP.t = STRIP.step;
 }
+// ---------- «откат»: back to how the build was when it last left the vise (a model: as it hangs on the stand) ----------
+// The item keeps a plan at every take-off: which part in which socket, the cables, the board's settings. The undo takes
+// the parts that do not belong out, brings the plan's own parts back from the rack or the drawer one by one (flights,
+// arms at the centre), tightens them to the green zone, wires them as they were. A part that is gone (scrapped, or in
+// another weapon) is named, and the rest is still put back.
+const REV = { on: false, q: [], t: 0 };
+function snapPlan(w) { return { housing: w.housing, parts: Object.keys(w.parts).map(k => [k, w.parts[k]]), cables: w.cables.map(c => [c.a[0], c.a[1], c.b[0], c.b[1], c.link]), logic: Object.assign({}, w.logic) }; }
+function revertPlan() { const w = S.wpn.hand; return (w.item && w.item.plan && { item: w.item, plan: w.item.plan }) || (!w.housing && S.lastPlan) || null; }
+function revertBuild() {
+  const w = S.wpn.hand, R = revertPlan(); if (S.mode !== 'hand') return; if (STRIP.on || REV.on) return;
+  if (!R) return say('Откатывать не к чему: эта сборка ещё не снималась с тисков.', 'error');
+  const P = R.plan; if (w.housing && w.housing !== P.housing) return say('В тисках другая рама: сначала разбери всё (кнопка «всё»).', 'error');
+  if (S.grab) backToRack(S.grab); clearModelGhosts(); STRIP.plan = null;
+  const q = [], step = BENCH.tier === 'center' ? .45 : .8;
+  if (!w.housing) q.push(() => { if (!S.tray.hand.includes(P.housing)) return say('Рамы этой сборки нет на стойке.', 'error'); trayRemove(P.housing); installHousing(w, P.housing); if (R.item) { w.item = R.item; } });
+  q.push(() => { for (const k of Object.keys(w.parts)) { const pt = w.parts[k]; if (!P.parts.some(([s, p]) => s === k && p === pt)) { for (const c of [...w.cables]) if (c.a[0] === pt.uid || c.b[0] === pt.uid) removeCable(w, c); pt.screws.forEach(s => { s.t = 0; s.state = 'out'; }); uninstall(w, pt); } } });
+  const missing = [];
+  for (const [sock, pt] of P.parts.filter(x => x[0] !== 'shroud').concat(P.parts.filter(x => x[0] === 'shroud'))) q.push(() => {
+    if (w.parts[sock] === pt) return; if (!S.tray.hand.includes(pt)) { missing.push(lc(pt.name)); return; }
+    pt.held = false; pt.presentSock = null; trayRemove(pt); seat(w, pt, sock); pt.screws.forEach((s, i) => { s.t = .87; s.state = 'ok'; after(.4 + i * .08, () => { screwLook(pt, i); sfx('seat', .4); }); }); after(.6, () => armRelease(pt)); });
+  q.push(() => { for (const [a, ap, b, bp, link] of P.cables) { const A = partByUid(w, a), B = partByUid(w, b); if (!A || !B || w.cables.some(c => c.a[0] === a && c.a[1] === ap && c.b[0] === b && c.b[1] === bp)) continue; const c = { a: [a, ap], b: [b, bp], link, mesh: null }; w.cables.push(c); cableMesh(w, c); } Object.assign(w.logic, P.logic); if (!w.item && R.item) w.item = R.item; sfx('ok'); flag('reverted'); mark('bench', 'goal', 'course');
+    say(missing.length ? `Откат: всё на месте, кроме ${missing.join(', ')} — этих деталей нет у верстака.` : `Откат готов: сборка как была${R.item ? ` (${R.item.name}${R.item.model ? ', со стенда' : ' №' + R.item.no})` : ''}.`); });
+  REV.q = q; REV.on = true; REV.t = .1; REV.step = step; say('Откат: возвращаю сборку, как она была при последнем снятии с тисков.');
+}
+function revTick(dt) { if (!REV.on) return; REV.t -= dt; if (REV.t > 0) return; const f = REV.q.shift(); if (!f) { REV.on = false; return; } f(); REV.t = REV.step; }
 // contours of what stood in each empty socket: the part's own shape, flat cyan, no shadow; gone once the socket is filled
 function showModelGhosts() {
   clearModelGhosts(); const w = S.wpn.hand, P = STRIP.plan; if (!P || !w.housing || w.housing.uid !== P.housing) return;
@@ -3494,13 +3522,15 @@ function pageSchema(g, W, H, r) {
   reg(r, W, H, 0, 0, W, H, 'item', [weaponClass(w, c) + (role ? ' · ' + role : ''), (pr ? 'расчёт верстака: ' + pr + '. ' : '') + (c.issues.length ? '! ' + c.issues[0][1] : 'стенд проверит расчёт')]);
 }
 // ---- the control strip: a pictogram per action, the key under it small; the logic board's settings as switches
-const MFD_BTNS = [['off', 'снять', 'E'], ['xp', 'разнос', 'V'], ['model', 'разбор', ''], ['ex', 'пример', 'H'], ['exit', 'выйти', 'Q']];
+const MFD_BTNS = [['off', 'снять', 'E'], ['xp', 'разнос', 'V'], ['model', 'разобрать', ''], ['all', 'всё', ''], ['undo', 'откат', ''], ['ex', 'пример', 'H'], ['exit', 'выйти', 'Q']];
 function icon(g, id, x, y, s, col) {
   g.strokeStyle = col; g.fillStyle = col; g.lineWidth = s * .12; g.lineCap = 'round'; g.beginPath();
   if (id === 'off') { g.moveTo(x, y + s * .5); g.lineTo(x, y - s * .45); g.moveTo(x - s * .35, y - s * .1); g.lineTo(x, y - s * .45); g.lineTo(x + s * .35, y - s * .1); }
   else if (id === 'xp') { for (const [dx, dy] of [[-.45, -.3], [.45, -.3], [-.45, .3], [.45, .3]]) g.rect(x + dx * s - s * .14, y + dy * s - s * .14, s * .28, s * .28); }
   else if (id === 'model') { g.moveTo(x - s * .5, y - s * .2); g.lineTo(x + s * .5, y - s * .2); g.moveTo(x - s * .5, y + s * .2); g.lineTo(x + s * .1, y + s * .2); g.moveTo(x + s * .2, y + s * .05); g.lineTo(x + s * .45, y + s * .35); }
   else if (id === 'ex') { g.setLineDash([s * .12, s * .1]); g.rect(x - s * .45, y - s * .25, s * .9, s * .5); }
+  else if (id === 'all') { for (const dy of [-.3, 0, .3]) { g.moveTo(x - s * .45, y + dy * s); g.lineTo(x + s * .45, y + dy * s); } g.moveTo(x + s * .25, y - s * .5); g.lineTo(x + s * .45, y - s * .3); }
+  else if (id === 'undo') { g.arc(x, y, s * .38, Math.PI * 1.1, Math.PI * 2.6); g.moveTo(x - s * .38, y - s * .13); g.lineTo(x - s * .5, y + s * .1); g.moveTo(x - s * .38, y - s * .13); g.lineTo(x - s * .15, y - s * .05); }
   else if (id === 'exit') { g.rect(x - s * .3, y - s * .45, s * .45, s * .9); g.moveTo(x + s * .05, y); g.lineTo(x + s * .55, y); g.moveTo(x + s * .35, y - s * .2); g.lineTo(x + s * .55, y); g.lineTo(x + s * .35, y + s * .2); }
   g.stroke(); g.setLineDash([]);
 }
@@ -3508,8 +3538,8 @@ function drawControls(g, W, H, r) {
   // the legend plate over the real controls: each pictogram stands right above its button, the logic board's three
   // controls on the right with their state drawn small; clicking the plate works like the button under it
   const k = mfdInk(), w = S.wpn.hand, L = w.parts.logic, Wm = 1.36; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
-  const fx = x => (x + Wm / 2) / Wm * W, fs = H * .15, live = { off: !!w.housing, xp: !!w.housing, model: BENCH.tier === 'center' && !!w.housing && Object.keys(w.parts).length > 0, ex: BENCH.tier === 'center', exit: true };
-  MFD_BTNS.forEach(([id, label, key], i) => { const cx = fx(-Wm / 2 + (i + .5) * (Wm * .62 / 5) + .01), bw = W * .62 / 5, hot = MFD.hot === id, on = id === 'xp' && LOOK.explode;
+  const fx = x => (x + Wm / 2) / Wm * W, fs = H * .15, live = mechLive(w);
+  const nb = MFD_BTNS.length; MFD_BTNS.forEach(([id, label, key], i) => { const cx = fx(-Wm / 2 + (i + .5) * (Wm * .62 / nb) + .01), bw = W * .62 / nb, hot = MFD.hot === id, on = id === 'xp' && LOOK.explode;
     icon(g, id, cx, H * .38, H * .34, !live[id] ? '#3d4853' : on || hot ? '#F08A4B' : k.ink); txt(g, label + (key ? ' · ' + key : ''), cx, H * .8, fs, live[id] ? k.dim : '#3d4853', 500, FONT, 'center');
     reg(r, W, H, cx - bw / 2, 0, cx + bw / 2, H, 'btn:' + id, [label[0].toUpperCase() + label.slice(1) + (key ? ` (${key})` : ''), live[id] ? 'нажми (или кнопку под надписью)' : 'сейчас нечего']); });
   const lx = Wm * .5 - Wm * .19; g.strokeStyle = '#2a3642'; g.lineWidth = 2; g.strokeRect(fx(lx - .15), H * .06, fx(lx + .2) - fx(lx - .15), H * .88);
@@ -3714,7 +3744,7 @@ function buildMechanics() {
   const ap = BENCH.apron, B = BM[BENCH.tier] || BM.center, W = 1.36, w = S.wpn.hand; if (MFD.mech) { for (const o of MFD.mech.all) { bunpick(o); ap.remove(o); } }
   const all = [], capM = std({ color: 0x2b333c, roughness: .4, metalness: .6 }), ringOff = new T.MeshBasicMaterial({ color: 0x2a3642 }), ringOn = new T.MeshBasicMaterial({ color: 0x8fd3e0 });
   const M3 = { btn: {}, ring: {}, ringOn, ringOff, all };
-  const items = ['off', 'xp', 'model', 'ex', 'exit'];
+  const items = MFD_BTNS.map(b => b[0]);
   items.forEach((id, i) => { const x = -W / 2 + (i + .5) * (W * .62 / items.length) + .01, y = -.085;
     const base = cyl(.024, .008, B.trim, x, y, .024, 'z', ap, 20); const cap = cyl(.019, .012, capM, x, y, .032, 'z', ap, 20); const ring = new T.Mesh(new T.TorusGeometry(.021, .0018, 6, 24), ringOff); ring.position.set(x, y, .03); ap.add(ring);
     bpick(cap, 'btn3d:' + id, 4); M3.btn[id] = cap; M3.ring[id] = ring; all.push(base, cap, ring); });
@@ -3728,8 +3758,10 @@ function buildMechanics() {
   MFD.mech = M3; mechSync();
 }
 // the mechanics follow the state: lamps of the buttons that act now, the knob on its detent, the slide at the cut-off, the lever
+// which buttons act now: their rings light, their pictograms are drawn bright
+function mechLive(w) { const R = revertPlan(); return { off: !!w.housing, xp: !!w.housing, model: !!w.housing && Object.keys(w.parts).length > 0, all: !!w.housing, undo: !!R && !(w.item && w.item.sig === signature(w)), ex: BENCH.tier === 'center', exit: true }; }
 function mechSync() {
-  const M3 = MFD.mech; if (!M3) return; const w = S.wpn.hand, L = !!w.parts.logic, live = { off: !!w.housing, xp: !!w.housing, model: BENCH.tier === 'center' && !!w.housing && Object.keys(w.parts).length > 0, ex: BENCH.tier === 'center', exit: true };
+  const M3 = MFD.mech; if (!M3) return; const w = S.wpn.hand, L = !!w.parts.logic, live = mechLive(w);
   for (const id in M3.ring) { M3.ring[id].material = live[id] ? (MFD.hot === id || (id === 'xp' && LOOK.explode) ? M3.ringOn : M3.ringOn) : M3.ringOff; M3.ring[id].visible = live[id]; }
   M3.knob.visible = M3.slide.visible = M3.lever.visible = L; M3.cover.visible = !L;
   if (L) { M3.knob.rotation.z = .6 - w.logic.mode * .6; M3.slide.position.x = M3.track - .045 + .09 * (w.logic.cut / 95); M3.lever.rotation.z = w.logic.auto ? -.6 : .6; }
@@ -3737,7 +3769,7 @@ function mechSync() {
 function mechPress(id) {
   const M3 = MFD.mech, cap = M3 && M3.btn[id]; if (cap) { cap.position.z -= .004; after(.12, () => { cap.position.z += .004; }); }
   sfx(id.startsWith('l:') ? 'detent' : 'click'); const w = S.wpn.hand;
-  if (id === 'off') takeOff(); else if (id === 'xp') toggleExplode(); else if (id === 'model') stripModel(); else if (id === 'ex') showExample(!S.example); else if (id === 'exit') exitBench();
+  if (id === 'off') takeOff(); else if (id === 'xp') toggleExplode(); else if (id === 'model') stripModel(); else if (id === 'all') stripModel(true); else if (id === 'undo') revertBuild(); else if (id === 'ex') showExample(!S.example); else if (id === 'exit') exitBench();
   else if (id === 'l:mode' && w.parts.logic) setLogic('mode', (w.logic.mode + 1) % 3); else if (id === 'l:cut' && w.parts.logic) setLogic('cut', [0, 60, 80, 95][([0, 60, 80, 95].indexOf(w.logic.cut) + 1) % 4]); else if (id === 'l:auto' && w.parts.logic) setLogic('auto', !w.logic.auto);
   mechSync(); mark('bench');
 }
@@ -4345,7 +4377,7 @@ function update(rdt) {
   if (S.hold && S.hold.kind === 'screw') screwTick(dt);
   // slide-in animations on both benches
   flightsTick(rdt); for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; for (let i = w.anim.length - 1; i >= 0; i--) { const a = w.anim[i]; if (a.fly) { if (stepFlight(a, rdt)) { w.anim.splice(i, 1); if (a.pt.screws.length && a.pt.sock) screwLook(a.pt, 0); rebuildCables(w); } continue; } a.t += rdt; const k = clamp(a.t / a.dur, 0, 1); a.pt.mesh.position.lerpVectors(a.from, a.to, backOut(k)); if (k >= 1) { w.anim.splice(i, 1); if (a.done) a.done(); if (a.pt.screws.length) screwLook(a.pt, 0); rebuildCables(w); } } }
-  armsTick(rdt); stripTick(rdt); if (BENCH.drawer) { const d = BENCH.drawer, z0 = d.userData.z0 === undefined ? (d.userData.z0 = d.position.z) : d.userData.z0; d.position.z += (z0 + (BENCH.drawerOpen ? .3 : 0) - d.position.z) * Math.min(1, rdt * 8); } ghostsTick(); if ((S.cableT = (S.cableT || 0) - rdt) <= 0) { S.cableT = .25; cableHints(); }
+  armsTick(rdt); stripTick(rdt); revTick(rdt); if (BENCH.drawer) { const d = BENCH.drawer, z0 = d.userData.z0 === undefined ? (d.userData.z0 = d.position.z) : d.userData.z0; d.position.z += (z0 + (BENCH.drawerOpen ? .3 : 0) - d.position.z) * Math.min(1, rdt * 8); } ghostsTick(); if ((S.cableT = (S.cableT || 0) - rdt) <= 0) { S.cableT = .25; cableHints(); }
   if (driverT > 0) { driverT -= rdt; if (driverT <= 0 && !S.hold) driverHome(); }
   machinesTick(dt); craneTick(dt);
   // trigger
@@ -4652,7 +4684,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, osbPress, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },
