@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Свернуть в блок: от грунта до орбиты</title>
+<meta name="claude:search" content="Трёхмерная демо-игра про экономику: промышленник строит добычу и переработку на планете, запускает груз на орбиту и продаёт. Сделай раз — поручи; когда участок работает ровно, его можно свернуть в один блок «вход → выход» и подняться на уровень выше: планета, потом система. Похоже на Factorio и планетарную промышленность в EVE Online. Рядом боты-игроки торгуют, копируют проекты и пиратствуют.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#05070a;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#d8f4ff}
+canvas{display:block}
+#cross{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid rgba(190,246,255,.9);border-radius:50%;box-shadow:0 0 3px #000;pointer-events:none}
+#cross::after{content:"";position:absolute;left:5px;top:5px;width:4px;height:4px;border-radius:50%;background:#fff}
+#card{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,9,.55);cursor:pointer}
+#card .box{max-width:600px;padding:28px 34px;background:rgba(4,14,19,.94);border:1px solid #4fd8f2;border-radius:10px;box-shadow:0 0 30px rgba(60,200,240,.25)}
+#card h1{margin:0 0 14px;font-size:26px;color:#7fe8ff}
+#card p{margin:8px 0;font-size:17px;line-height:1.4}
+#card .go{margin-top:18px;font-size:20px;font-weight:700;color:#041014;background:#5ee6ff;display:inline-block;padding:8px 22px;border-radius:6px}
+#card .keys{margin-top:14px;font-size:14px;color:#8fc4d2;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="cross"></div>
+<div id="card"><div class="box">
+<div id="cardStart">
+<h1>Свернуть в блок: от грунта до орбиты</h1>
+<p>Ты — промышленник. Поставь добычу на участке, отправь груз на орбиту и продай. Сделай раз — поручи.</p>
+<p>Когда участок работает ровно, сверни его в блок «вход → выход» и поднимись на уровень выше: планета, потом система.</p>
+<p>Рядом другие игроки: торгуют, копируют проекты, пиратствуют.</p>
+<div class="keys">Мышь — взгляд (у края экрана камера ползёт, C — вернуть) · клик — выбрать и строить · колесо — масштаб голограммы<br>1–7 постройки · L связь · X снести · Esc отмена · F1–F3 или Q/E — уровни · двойной клик — вглубь</div>
+<div class="go">Клик — начать</div>
+</div>
+<div id="cardEnd" style="display:none"></div>
+</div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* window.__demo — отладочный интерфейс (для автотестов), подписи:
+   state (getter), sim, ui
+   step(sec)                        — прокрутить мир на sec игровых секунд
+   place(type,cx,cy,siteId?)        — type: drill smelter melter cracker factory store pad; клетка 14x9
+   link(idA,idB) · demolish(id) · upgradeHQ(siteId?) · setDesc(siteId,good,on)
+   launchManual(siteId?) · delegateLaunch(siteId?,on?)
+   sell(planet,good,n) · autoSell(planet,good,keepN|null)   — «продавать излишек, когда больше N»
+   fold(siteId?) · unfold(siteId?) · copyProject(projectId,planet,slotId|index) · sellProject(projectId)
+   buyLicence(planet,slotId|index) · buildLift(planet,'catapult'|'lift') · foldPlanet(planet) · unfoldPlanet(planet)
+   buyShip(type,base) · sendTrip(from,to,good,n,shipId|type?,escort?)
+   makeRoute(from,to,good,rule,shipId?,escort?)  rule: 'full' | {kind:'keep',n} | 'keep:N'
+   setEscort(routeId,on?) · acceptContract(id) · setLevel(1|2|3)
+   money() · rates() · prices(planet) · nodes() {actual,expanded} · milestones() · snapshot()
+   Планеты: taiga kremen yar capital. Товары: ore ice gas metal water polymer parts. */
+
+// SIM-BEGIN
+// Чистая симуляция: без THREE и DOM. Время в игровых секундах. Все товары и деньги — целые.
+const DRILL = 12, DT = 0.5, UPK = 0.25, HCAP = 2000, GW = 14, GH = 9, OUTCAP = 20, INCAP = 24, PADCAP = 60;
+const GOODS = ['ore', 'ice', 'gas', 'metal', 'water', 'polymer', 'parts'];
+const GN = { ore: 'руда', ice: 'лёд', gas: 'газ', metal: 'металл', water: 'вода', polymer: 'полимер', parts: 'детали' };
+const BASE = { ore: 2, ice: 2, gas: 3, metal: 16, water: 12, polymer: 22, parts: 80 };
+const PIDS = ['taiga', 'kremen', 'yar', 'capital'];
+const PN = { taiga: 'Тайга', kremen: 'Кремень', yar: 'Ярь', capital: 'Столица' };
+const MULT = { taiga: { polymer: 1.4, parts: 1.1, metal: 0.8, water: 0.8 }, kremen: { water: 1.8, metal: 0.9 }, yar: { parts: 1.6, metal: 1.4, water: 0.6, polymer: 0.7 }, capital: { parts: 1.2 } };
+const TAX = { taiga: { r: 0.10, o: 'Вега' }, kremen: { r: 0.08, o: 'Ирма К.' }, yar: { r: 0, o: null }, capital: { r: 0, o: null } };
+const SELLK = { taiga: 400, kremen: 400, yar: 400, capital: 2000 };
+const LANE = { 'taiga-kremen': 3, 'taiga-capital': 4, 'kremen-capital': 3, 'taiga-yar': 6, 'yar-capital': 7, 'kremen-yar': 5 };
+const laneMin = (a, b) => LANE[a + '-' + b] || LANE[b + '-' + a] || 0;
+const SHIPS = { tug: { name: 'Буксир', cap: 60, spd: 1, cost: 800, fuel: 20 }, truck: { name: 'Грузовик', cap: 200, spd: 1.2, cost: 3000, fuel: 60 },
+  bulk: { name: 'Балкер', cap: 800, spd: 0.9, cost: 12000, fuel: 150 }, convoy: { name: 'Автоконвой', cap: 2000, spd: 1.1, cost: 40000, fuel: 300 } };
+const SHIP_KEYS = ['tug', 'truck', 'bulk', 'convoy'];
+const BT = {
+  hq: { name: 'Командный пункт', cost: 0, en: 0, hub: 1, cap: 50 },
+  drill: { name: 'Бур', cost: 150, en: 2 },
+  smelter: { name: 'Плавильня', cost: 300, en: 3, in: { ore: 2 }, out: { metal: 1 }, bpm: 12 },
+  melter: { name: 'Растопка', cost: 250, en: 2, in: { ice: 2 }, out: { water: 1 }, bpm: 12 },
+  cracker: { name: 'Крекинг', cost: 350, en: 3, in: { gas: 2 }, out: { polymer: 1 }, bpm: 12 },
+  factory: { name: 'Цех деталей', cost: 700, en: 5, in: { metal: 2, polymer: 1 }, out: { parts: 1 }, bpm: 7 },
+  store: { name: 'Склад', cost: 200, en: 1, hub: 1, cap: 200 },
+  pad: { name: 'Стартовый стол', cost: 400, en: 2, cap: PADCAP },
+};
+const BUILD_KEYS = ['drill', 'smelter', 'melter', 'cracker', 'factory', 'store', 'pad'];
+const HQ_EN = [12, 24, 40, 64], HQ_UP = [0, 700, 2500, 8000];
+const LCAP = [0, 20, 40], LINK_COST = 10, LINK_EN = 0.25, LINK_MAX = 7, LINK_UP = 100;
+const MS_NAMES = ['Первый груз на орбите', 'Запуски поручены', 'Первая продажа', 'Участок свёрнут в блок', 'Копия проекта на другом слоте', 'Первый межпланетный рейс',
+  'Маршрут вместо рейса', 'Первые детали', 'Катапульта', 'Планета свёрнута', 'Заказ флота ×3', 'Орбитальный лифт'];
+const DEP_NAME = { ore: 'руда', ice: 'лёд', gas: 'газ' };
+const PROJ_T = [
+  { name: 'Крекинг-2', in: {}, out: { polymer: 8 }, needs: ['gas'], en: 8, build: 1100, price: 1500, owner: 'Ирма К.' },
+  { name: 'Плавильня-3', in: {}, out: { metal: 9 }, needs: ['ore'], en: 8, build: 1100, price: 1400, owner: 'Вега' },
+  { name: 'Растопка-2', in: {}, out: { water: 8 }, needs: ['ice'], en: 6, build: 900, price: 1100, owner: 'Тихон' },
+  { name: 'Цех-2', in: { metal: 6, polymer: 3 }, out: { parts: 3 }, needs: [], en: 7, build: 1600, price: 2200, owner: 'Артель «Яр»' },
+];
+const LIFT_COST = { catapult: 3000, lift: 16000 }, CAT_UNITS = 40, CAT_CD = 15, CAT_FEE = 8, LIFT_RATE = 400, ROCKET_FEE = 30, MANUAL_FEE = 30, CAPS = 20, CAPS_CD = 40, CAPS_FLY = 20;
+const DK = Math.pow(0.5, DT / 300);
+const BOT_NAMES = ['Вега', 'Ирма К.', 'Тихон', 'Артель «Яр»', 'Мара', 'Синдикат', 'Патруль Кольца'];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const zero = () => ({ ore: 0, ice: 0, gas: 0, metal: 0, water: 0, polymer: 0, parts: 0 });
+const total = inv => { let s = 0; for (const g of GOODS) s += inv[g] || 0; return s; };
+function rngMake(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function rnd(S) { S.rs = (S.rs + 0x6D2B79F5) | 0; let t = Math.imul(S.rs ^ (S.rs >>> 15), 1 | S.rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+// окна: 12 корзин по 5 секунд = 60 секунд
+function mkWin() { return { d: Array.from({ length: 12 }, () => ({})), i: 0, t0: 0, nt: 5 }; }
+function wAdd(w, g, n) { w.d[w.i][g] = (w.d[w.i][g] || 0) + n; }
+function wTick(w, t) { if (t >= w.nt) { w.i = (w.i + 1) % 12; w.d[w.i] = {}; w.nt += 5; } }
+function wRate(w, g, t) { let s = 0; for (let i = 0; i < 12; i++) s += w.d[i][g] || 0; return s / Math.min(60, Math.max(10, t - w.t0)) * 60; }
+function note(S, text, kind) { S.log.unshift({ t: S.t, text, kind: kind || 'info' }); if (S.log.length > 40) S.log.length = 40; }
+function fxAdd(S, o) { o.t = S.t; S.fx.push(o); if (S.fx.length > 60) S.fx.shift(); S.fxN++; }
+function earn(S, a) { a = Math.round(a); S.money += a; wAdd(S.finW, 'in', a); return a; }
+function spend(S, a) { a = Math.round(a); S.money -= a; wAdd(S.finW, 'out', a); }
+function ms(S, i) { if (S.ms[i]) return; S.ms[i] = true; S.msT[i] = S.t; note(S, 'Цель ' + i + ': ' + MS_NAMES[i - 1], 'good'); if (i === 12) { S.ended = true; fxAdd(S, { k: 'end' }); } }
+
+// ---------- участок ----------
+function genGrid(seed, types, rich) {
+  const r = rngMake(seed), cells = new Array(GW * GH).fill(null);
+  for (const ty of types) for (let k = 0; k < 2; k++) {
+    let cx, cy;
+    if (k === 0) { const a = r() * 6.283, d = 3 + r() * 2.2; cx = Math.round(7 + Math.cos(a) * d * 1.3); cy = Math.round(4 + Math.sin(a) * d * 0.8); }
+    else { cx = 1 + Math.floor(r() * 12); cy = 1 + Math.floor(r() * 7); }
+    cx = clamp(cx, 1, GW - 2); cy = clamp(cy, 1, GH - 2);
+    const want = k === 0 ? 7 : 5; let n = 0, tries = 0;
+    while (n < want && tries++ < 80) {
+      const i = cy * GW + cx;
+      if (!cells[i] && !(cx === 7 && cy === 4)) { cells[i] = { t: ty, r: Math.round(clamp(rich + (r() - 0.5) * 0.7, 0.5, 1.5) * 10) / 10 }; n++; }
+      const d = Math.floor(r() * 4); cx = clamp(cx + (d === 0 ? 1 : d === 1 ? -1 : 0), 0, GW - 1); cy = clamp(cy + (d === 2 ? 1 : d === 3 ? -1 : 0), 0, GH - 1);
+    }
+  }
+  return cells;
+}
+const mkB = (S, type, cx, cy) => ({ id: S.nextId++, type, cx, cy, inv: {}, prog: 0, st: 'wait', why: '', lastWork: -99, lastMove: -99, lastLaunch: -99, cd: 0, deleg: false, dt: null, rich: 0 });
+function createSite(S, slot) {
+  const st = { id: S.nextId++, slot: slot.id, planet: slot.planet, name: PN[slot.planet] + '-' + (slot.i + 1), cells: genGrid(slot.seed, slot.types, slot.rich), b: [], links: [],
+    folded: false, block: null, lastEdit: 0, hqLvl: 0, desc: {}, manual: false, stableT: 0, idle: false, upAcc: 0, dcd: 0, ver: 1, rr: 0, win: { padIn: mkWin(), cons: mkWin() }, nodesExp: 0 };
+  st.b.push(mkB(S, 'hq', 7, 4)); slot.site = st.id; S.sites.push(st); return st;
+}
+const siteById = (S, id) => S.sites.find(s => s.id === id);
+const curSite = S => siteById(S, S.cur) || S.sites[0];
+const bAt = (st, cx, cy) => st.b.find(b => b.cx === cx && b.cy === cy);
+const bById = (st, id) => st.b.find(b => b.id === id);
+function siteOfB(S, id) { for (const s of S.sites) if (s.b.some(b => b.id === id)) return s; return null; }
+const linkLen = (a, b) => Math.max(1, Math.ceil(Math.hypot(a.cx - b.cx, a.cy - b.cy) - 1e-9));
+function energyCap(st) { return HQ_EN[st.hqLvl]; }
+function energyUsed(st) { let e = 0, L = 0; for (const b of st.b) e += BT[b.type].en; for (const l of st.links) L += l.len; return e + Math.ceil(L * LINK_EN - 1e-9); }
+function siteSpent(st) { let c = 0; for (const b of st.b) c += BT[b.type].cost; for (const l of st.links) c += l.len * LINK_COST; return c; }
+function canPlace(S, st, type, cx, cy) {
+  if (!st || st.folded) return 'Участок свёрнут';
+  if (!BT[type] || type === 'hq') return 'Так нельзя';
+  if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) return 'Вне участка';
+  if (bAt(st, cx, cy)) return 'Клетка занята';
+  if (type === 'drill' && !st.cells[cy * GW + cx]) return 'Бур — только на залежь';
+  if (type === 'pad' && st.b.some(b => b.type === 'pad')) return 'Стол на участке один';
+  if (S.money < BT[type].cost) return 'Не хватает кр: ' + BT[type].cost;
+  if (energyUsed(st) + BT[type].en > energyCap(st)) return 'Не хватает энергии';
+  return null;
+}
+function place(S, type, cx, cy, siteId) {
+  const st = siteId == null ? curSite(S) : siteById(S, siteId), e = canPlace(S, st, type, cx, cy); if (e) return { error: e };
+  spend(S, BT[type].cost); const b = mkB(S, type, cx, cy);
+  if (type === 'drill') { const c = st.cells[cy * GW + cx]; b.dt = c.t; b.rich = c.r; }
+  st.b.push(b); st.ver++; st.lastEdit = S.t; return b;
+}
+function link(S, idA, idB) {
+  const st = siteOfB(S, idA); if (!st || st.folded) return { error: 'Нет такого здания' };
+  const a = bById(st, idA), b = bById(st, idB); if (!b || a === b) return { error: 'Нужны два разных здания' };
+  if (st.links.some(l => (l.a === idA && l.b === idB) || (l.a === idB && l.b === idA))) return { error: 'Связь уже есть' };
+  const len = linkLen(a, b); if (len > LINK_MAX) return { error: 'Длиннее ' + LINK_MAX + ' клеток' };
+  if (S.money < len * LINK_COST) return { error: 'Не хватает кр: ' + len * LINK_COST };
+  let L = len; for (const l of st.links) L += l.len;
+  if (st.b.reduce((s, x) => s + BT[x.type].en, 0) + Math.ceil(L * LINK_EN - 1e-9) > energyCap(st)) return { error: 'Не хватает энергии' };
+  spend(S, len * LINK_COST); const l = { id: S.nextId++, a: idA, b: idB, len, lv: 1, bud: 0, fl: 0, lg: null, dir: 1 };
+  st.links.push(l); st.ver++; st.lastEdit = S.t; return l;
+}
+function upgradeLink(S, idA, idB) {
+  const st = siteOfB(S, idA); if (!st) return { error: 'Нет связи' };
+  const l = st.links.find(l => (l.a === idA && l.b === idB) || (l.a === idB && l.b === idA)); if (!l) return { error: 'Нет связи' };
+  if (l.lv >= 2) return { error: 'Уже ×2' }; if (S.money < LINK_UP) return { error: 'Не хватает кр: ' + LINK_UP };
+  spend(S, LINK_UP); l.lv = 2; return l;
+}
+function unlink(S, idA, idB) {
+  const st = siteOfB(S, idA); if (!st) return { error: 'Нет связи' };
+  const i = st.links.findIndex(l => (l.a === idA && l.b === idB) || (l.a === idB && l.b === idA)); if (i < 0) return { error: 'Нет связи' };
+  earn(S, Math.floor(st.links[i].len * LINK_COST / 2)); st.links.splice(i, 1); st.ver++; st.lastEdit = S.t; return { ok: true };
+}
+function demolish(S, id) {
+  const st = siteOfB(S, id); if (!st || st.folded) return { error: 'Нет здания' };
+  const b = bById(st, id); if (b.type === 'hq') return { error: 'Командный пункт не сносят' };
+  let back = Math.floor(BT[b.type].cost / 2);
+  for (let i = st.links.length - 1; i >= 0; i--) { const l = st.links[i]; if (l.a === id || l.b === id) { back += Math.floor(l.len * LINK_COST / 2); st.links.splice(i, 1); } }
+  st.b.splice(st.b.indexOf(b), 1); st.ver++; st.lastEdit = S.t; earn(S, back); return { ok: true, back };
+}
+function upgradeHQ(S, siteId) {
+  const st = siteId == null ? curSite(S) : siteById(S, siteId); if (!st || st.folded) return { error: 'Участок свёрнут' };
+  if (st.hqLvl >= 3) return { error: 'Уже максимум' }; const c = HQ_UP[st.hqLvl + 1]; if (S.money < c) return { error: 'Не хватает кр: ' + c };
+  spend(S, c); st.hqLvl++; note(S, st.name + ': энергия ' + energyCap(st), 'good'); return { ok: true };
+}
+function rebuildAdj(st) {
+  st._adj = {}; for (const b of st.b) st._adj[b.id] = [];
+  for (const l of st.links) { const a = bById(st, l.a), b = bById(st, l.b); if (!a || !b) continue; st._adj[a.id].push({ l, o: b }); st._adj[b.id].push({ l, o: a }); }
+  st._adjVer = st.ver;
+}
+function accepts(st, o, src, g) {
+  const T = BT[o.type];
+  if (T.in) return T.in[g] && (o.inv[g] || 0) < INCAP ? 0 : -1;
+  if (o.type === 'store') return !BT[src.type].hub && total(o.inv) < T.cap ? 2 : -1;
+  if (o.type === 'hq') return !BT[src.type].hub && total(o.inv) < T.cap ? 3 : -1;
+  if (o.type === 'pad') return total(o.inv) < PADCAP && !(BT[src.type].hub && st.desc[g]) ? 1 : -1;
+  return -1;
+}
+function pushGood(S, st, b, g, adj) {
+  for (let it = 0; it < 4 && (b.inv[g] || 0) >= 1; it++) {
+    let best = null, bs = 1e9;
+    for (let i = 0; i < adj.length; i++) {
+      const e = adj[i]; if (e.l.bud < 1) continue;
+      const c = accepts(st, e.o, b, g); if (c < 0) continue;
+      const sc = c * 1000 + ((e.o.inv[g] || 0) + total(e.o.inv) * 0.01); if (sc < bs) { bs = sc; best = e; }
+    }
+    if (!best) return;
+    best.l.bud -= 1; b.inv[g]--; best.o.inv[g] = (best.o.inv[g] || 0) + 1; best.l.fl += 1; best.l.lg = g; best.l.dir = best.l.a === b.id ? 1 : -1; b.lastMove = S.t;
+    if (best.o.type === 'pad') { wAdd(st.win.padIn, g, 1); wAdd(S.planets[st.planet].win.inflow, g, 1); best.o.lastWork = S.t; }
+  }
+}
+function flowSite(S, st) {
+  if (st._adjVer !== st.ver) rebuildAdj(st);
+  for (const l of st.links) { l.bud = Math.min(2, l.bud + LCAP[l.lv] * DT / 60); l.fl *= 0.97; }
+  const n = st.b.length; st.rr = (st.rr + 1) % n;
+  for (let k = 0; k < n; k++) {
+    const b = st.b[(k + st.rr) % n], T = BT[b.type], adj = st._adj[b.id]; if (!adj || !adj.length) continue;
+    if (T.hub) { for (const g of GOODS) if ((b.inv[g] || 0) >= 1) pushGood(S, st, b, g, adj); }
+    else if (b.type === 'drill') { if ((b.inv[b.dt] || 0) >= 1) pushGood(S, st, b, b.dt, adj); }
+    else if (T.out) for (const g in T.out) if ((b.inv[g] || 0) >= 1) pushGood(S, st, b, g, adj);
+  }
+}
+function outTotal(b) { const T = BT[b.type]; if (b.type === 'drill') return b.inv[b.dt] || 0; let s = 0; if (T.out) for (const g in T.out) s += b.inv[g] || 0; return s; }
+function stepSite(S, st) {
+  const t = S.t;
+  wTick(st.win.padIn, t); wTick(st.win.cons, t);
+  st.upAcc += energyUsed(st) * UPK * DT / 60;
+  if (st.upAcc >= 1) {
+    const k = Math.floor(st.upAcc);
+    if (S.money >= k) { spend(S, k); st.upAcc -= k; if (st.idle) st.idle = false; }
+    else { if (!st.idle) { st.idle = true; note(S, st.name + ': денег нет, участок простаивает', 'bad'); } st.upAcc = Math.min(st.upAcc, k + 1); }
+  }
+  if (st.idle) { for (const b of st.b) { b.st = 'bad'; b.why = 'нет денег'; } st.stableT = 0; return; }
+  for (const b of st.b) {
+    const T = BT[b.type];
+    if (b.type === 'drill') {
+      const have = b.inv[b.dt] || 0;
+      if (have < OUTCAP) { b.prog += DRILL * b.rich * DT / 60; if (b.prog >= 1) { const k = Math.min(Math.floor(b.prog), OUTCAP - have); b.inv[b.dt] = have + k; b.prog -= k; b.lastWork = t; } if (b.prog > 1.5) b.prog = 1.5; }
+    } else if (T.in) {
+      let can = outTotal(b) < OUTCAP; for (const g in T.in) if ((b.inv[g] || 0) < T.in[g]) can = false;
+      if (can) { b.prog += T.bpm * DT / 60; if (b.prog >= 1) { b.prog -= 1; for (const g in T.in) { b.inv[g] -= T.in[g]; wAdd(st.win.cons, g, T.in[g]); } for (const g in T.out) b.inv[g] = (b.inv[g] || 0) + T.out[g]; b.lastWork = t; } }
+    }
+  }
+  flowSite(S, st);
+  let bad = false;
+  for (const b of st.b) {
+    const T = BT[b.type]; let s = 'ok', why = '';
+    if (b.type === 'drill' || T.in) {
+      const full = outTotal(b) >= OUTCAP;
+      if (full) { if (t - b.lastMove < 12) { s = 'wait'; why = 'выход частично забит'; } else { s = 'bad'; why = 'выход забит: некуда отдать'; } }
+      else if (b.type === 'drill') { s = 'ok'; }
+      else if (t - b.lastWork < 60 / T.bpm + 8) s = 'ok';
+      else { s = 'wait'; why = 'ждёт сырьё'; }
+    } else if (b.type === 'pad') {
+      const tt = total(b.inv);
+      if (tt >= PADCAP - 5 && t - b.lastLaunch > 50) { s = 'bad'; why = b.deleg ? 'забит: подъём не успевает' : 'забит: запусти или поручи'; }
+      else if (tt === 0) { s = 'wait'; why = 'ждёт груз'; } else if (tt >= PADCAP - 5) { s = 'wait'; why = 'почти полон'; }
+    } else if (total(b.inv) >= T.cap) { s = 'wait'; why = 'полон'; }
+    b.st = s; b.why = why; if (s === 'bad') bad = true;
+  }
+  if (bad) st.stableT = 0; else st.stableT += DT;
+}
+function descCost(P) { return P.tier === 'rocket' ? ROCKET_FEE : P.tier === 'catapult' ? CAT_FEE : 0; }
+function stepDescent(S, st) {
+  if (st.idle) return; const P = S.planets[st.planet], hq = st.b[0];
+  st.dcd -= DT; if (st.dcd > 0) return;
+  let any = false; for (const g of GOODS) if (st.desc[g]) any = true; if (!any) { st.dcd = 0; return; }
+  let did = false, cost = descCost(P);
+  for (const g of GOODS) {
+    if (!st.desc[g] || P.hangar[g] < 1) continue; const room = Math.min(CAPS, 50 - total(hq.inv)); if (room < 1) break;
+    if ((hq.inv[g] || 0) >= 20) continue;
+    const n = Math.min(room, 20 - (hq.inv[g] || 0), P.hangar[g]); if (n < 1) continue;
+    if (!did) { if (S.money < cost) { st.dcd = 5; return; } spend(S, cost); did = true; }
+    P.hangar[g] -= n; hq.inv[g] = (hq.inv[g] || 0) + n; fxAdd(S, { k: 'down', planet: st.planet, slot: st.slot });
+  }
+  st.dcd = did ? (P.tier === 'rocket' ? CAPS_CD : P.tier === 'catapult' ? CAT_CD : 3) : 3;
+}
+// ---------- подъём на орбиту ----------
+function takeFrom(buf, n, out) { let k = 0; for (const g of GOODS) { const a = Math.min(buf[g] || 0, n - k); if (a > 0) { buf[g] -= a; out[g] = (out[g] || 0) + a; k += a; } if (k >= n) break; } return k; }
+function hangarSpace(P) { return HCAP - total(P.hangar) - P.fl; }
+function launchCaps(S, P, buf, n, fee, manual, slot, cdHolder, fly) {
+  const goods = {}, k = takeFrom(buf, n, goods); P.fl += k;
+  S.caps.push({ id: S.nextId++, planet: P.id, goods, n: k, t0: S.t, t1: S.t + fly, manual: !!manual, slot, big: fee === CAT_FEE });
+  if (fee) spend(S, fee); fxAdd(S, { k: 'launch', planet: P.id, slot, n: k });
+  return k;
+}
+function arriveCap(S, c) {
+  const P = S.planets[c.planet]; P.fl -= c.n;
+  for (const g in c.goods) { const n = c.goods[g]; P.hangar[g] += n; wAdd(P.win.lifted, g, n); if (g === 'parts') { ms(S, 8); if (!S.order.active) { S.order.active = true; S.order.end = S.t + 600; note(S, 'Столица ждёт детали: заказ флота ' + S.order.n, 'good'); } } }
+  if (c.manual) ms(S, 1);
+}
+function stepUp(S, P) {
+  const srcs = []; // {buf, pad|blk}
+  for (const st of S.sites) if (st.planet === P.id && !st.folded && !st.idle) for (const b of st.b) if (b.type === 'pad') srcs.push({ buf: b.inv, o: b, pad: true, site: st.id, slot: st.slot });
+  for (const k of S.blocks) if (k.planet === P.id && k.state === 'run' && !k.idle) srcs.push({ buf: k.gbuf, o: k, pad: false, site: k.siteId || 0, slot: k.slot });
+  if (!srcs.length) { P.cat.wait = 0; return; }
+  if (P.tier === 'rocket') {
+    for (const s of srcs) {
+      s.o.cd = Math.max(0, s.o.cd - DT);
+      if ((s.pad ? s.o.deleg : true) && s.o.cd <= 0 && total(s.buf) >= CAPS && hangarSpace(P) >= CAPS && S.money >= ROCKET_FEE) {
+        launchCaps(S, P, s.buf, CAPS, ROCKET_FEE, false, s.slot, null, CAPS_FLY); s.o.cd = CAPS_CD; if (s.pad) s.o.lastLaunch = S.t; else s.o.lastLaunch = S.t;
+      }
+    }
+  } else if (P.tier === 'catapult') {
+    P.cat.cd = Math.max(0, P.cat.cd - DT); let av = 0; for (const s of srcs) if (!s.pad || s.o.deleg) av += total(s.buf);
+    P.cat.wait = av > 0 ? P.cat.wait + DT : 0;
+    if (P.cat.cd <= 0 && (av >= 20 || (av > 0 && P.cat.wait >= 60)) && hangarSpace(P) >= 1 && S.money >= CAT_FEE) {
+      let left = Math.min(CAT_UNITS, hangarSpace(P)); const goods = {}; let k = 0;
+      for (const s of srcs) { if (s.pad && !s.o.deleg) continue; const a = takeFrom(s.buf, left, goods); k += a; left -= a; s.o.lastLaunch = S.t; if (left <= 0) break; }
+      if (k > 0) { P.fl += k; S.caps.push({ id: S.nextId++, planet: P.id, goods, n: k, t0: S.t, t1: S.t + 8, manual: false, slot: srcs[0].slot, big: true }); spend(S, CAT_FEE); fxAdd(S, { k: 'launch', planet: P.id, slot: srcs[0].slot, n: k, big: 1 }); P.cat.cd = CAT_CD; P.cat.wait = 0; }
+    }
+  } else {
+    P.lb = Math.min(10, P.lb + LIFT_RATE * DT / 60); P.liftOn = false;
+    for (const s of srcs) {
+      if (s.pad && !s.o.deleg) continue; const room = Math.min(Math.floor(P.lb), hangarSpace(P)); if (room < 1) break;
+      const goods = {}, k = takeFrom(s.buf, room, goods);
+      if (k > 0) { P.lb -= k; s.o.lastLaunch = S.t; P.liftOn = true; for (const g in goods) { P.hangar[g] += goods[g]; wAdd(P.win.lifted, g, goods[g]); if (g === 'parts') { ms(S, 8); if (!S.order.active) { S.order.active = true; S.order.end = S.t + 600; } } } }
+    }
+  }
+}
+function launchManual(S, siteId) {
+  const st = siteId == null ? curSite(S) : siteById(S, siteId); if (!st || st.folded) return { error: 'Участок свёрнут' };
+  const pad = st.b.find(b => b.type === 'pad'); if (!pad) return { error: 'Нужен Стартовый стол' };
+  const P = S.planets[st.planet]; if (pad.cd > 0) return { error: 'Стол остывает: ' + Math.ceil(pad.cd) + ' с' };
+  if (total(pad.inv) < 1) return { error: 'На столе пусто' }; if (S.money < MANUAL_FEE) return { error: 'Не хватает кр: ' + MANUAL_FEE };
+  if (hangarSpace(P) < 1) return { error: 'Ангар полон' };
+  const k = launchCaps(S, P, pad.inv, Math.min(CAPS, hangarSpace(P)), MANUAL_FEE, true, st.slot, null, CAPS_FLY); pad.cd = CAPS_CD; pad.lastLaunch = S.t; st.manual = true;
+  if (st.id === S.sites[0].id) note(S, 'Капсула ушла. Теперь можно поручить запуски.', 'good');
+  return { ok: true, n: k };
+}
+function delegateLaunch(S, siteId, on) {
+  const st = siteId == null ? curSite(S) : siteById(S, siteId); if (!st || st.folded) return { error: 'Участок свёрнут' };
+  if (!st.manual) return { error: 'Сначала запусти капсулу руками' };
+  const pad = st.b.find(b => b.type === 'pad'); if (!pad) return { error: 'Нужен Стартовый стол' };
+  pad.deleg = on === false ? false : true; if (pad.deleg) ms(S, 2); return { ok: true };
+}
+function setDesc(S, siteId, good, on) { const st = siteById(S, siteId); if (!st || st.folded) return { error: 'Участок свёрнут' }; st.desc[good] = on == null ? !st.desc[good] : !!on; return { ok: true }; }
+// ---------- рынок ----------
+const baseP = (p, g) => BASE[g] * ((MULT[p] || {})[g] || 1);
+const price = (S, p, g) => baseP(p, g) / (1 + S.planets[p].sold[g] / SELLK[p]);
+function trend(S, p, g) { const pv = S.planets[p].prev[g] || price(S, p, g), c = price(S, p, g); return c > pv * 1.02 ? 1 : c < pv * 0.98 ? -1 : 0; }
+function revenue(S, p, g, n) { const K = SELLK[p], s = S.planets[p].sold[g]; return Math.floor(baseP(p, g) * K * Math.log((K + s + n) / (K + s))); }
+function sell(S, p, g, n) {
+  const P = S.planets[p]; if (!P || !GOODS.includes(g)) return { error: 'Нет такого товара' };
+  n = Math.min(Math.floor(n), P.hangar[g]); if (n < 1) return { error: 'В ангаре нет: ' + GN[g] };
+  const rev = revenue(S, p, g, n), tax = Math.floor(rev * TAX[p].r), net = rev - tax;
+  P.hangar[g] -= n; P.sold[g] += n; earn(S, net); S.stat.sold += net; S.stat.units += n; ms(S, 3);
+  return { ok: true, n, rev: net, tax };
+}
+function autoSell(S, p, g, keep) { const P = S.planets[p]; if (!P) return { error: 'Нет планеты' }; if (!S.stat.sold && !S.ms[3]) return { error: 'Сначала продай руками' }; if (keep == null) delete P.auto[g]; else P.auto[g] = Math.max(0, Math.floor(keep)); return { ok: true }; }
+// ---------- свёртка ----------
+function foldChecks(S, st) {
+  const pad = st.b.find(b => b.type === 'pad'), out = {}, inn = {}; let val = 0, any = false, bad = 0;
+  for (const g of GOODS) { const r = Math.round(wRate(st.win.padIn, g, S.t)); if (r > 0) { out[g] = r; val += r * BASE[g]; any = true; } if (st.desc[g]) { const c = Math.round(wRate(st.win.cons, g, S.t)); if (c > 0) { inn[g] = c; val -= c * BASE[g]; } } }
+  for (const b of st.b) if (b.st === 'bad') bad++;
+  const upk = energyUsed(st) * UPK, net = val - upk;
+  const c = { stable: st.stableT >= 60, stableT: Math.min(60, st.stableT), deleg: !!(pad && pad.deleg), net: any && net > 0, netV: Math.round(net), bad, out, in: inn, upk, drills: st.b.filter(b => b.type === 'drill').length };
+  c.settled = S.t - st.lastEdit >= 120; c.ok = c.stable && c.deleg && c.net && c.settled && !st.folded; return c;
+}
+function foldSite(S, siteId) {
+  const st = siteId == null ? curSite(S) : siteById(S, siteId); if (!st || st.folded) return { error: 'Уже свёрнут' };
+  const c = foldChecks(S, st); if (!c.stable || !c.settled) return { error: 'Нужно 60 с без красных зданий и без правок' }; if (!c.deleg) return { error: 'Сначала поручи запуски' }; if (!c.net) return { error: 'Выпуск должен быть больше нуля' };
+  const before = nodes(S), slot = S.slots.find(s => s.id === st.slot), needs = []; for (const b of st.b) if (b.type === 'drill' && !needs.includes(b.dt)) needs.push(b.dt);
+  const pass = { in: c.in, out: c.out, en: energyUsed(st), upk: Math.round(energyUsed(st) * UPK * 10) / 10 };
+  st.nodesExp = st.b.length + st.links.length;
+  const pr = { id: S.nextId++, name: 'Проект «' + st.name + '»', pass, needs, buildCost: siteSpent(st), rich: slot.rich, nodesExp: st.nodesExp, planet: st.planet, sold: false, bought: false, site: st.id };
+  S.projects.push(pr);
+  const blk = { id: S.nextId++, project: pr.id, slot: slot.id, planet: st.planet, name: pr.name, pass, rich: slot.rich, srcRich: slot.rich, state: 'run', readyAt: 0, gbuf: {}, cd: 0, accIn: {}, accOut: {}, upAcc: 0, idle: false, eff: 1, siteId: st.id, nodesExp: st.nodesExp, own: true, lastLaunch: -99 };
+  const pad = st.b.find(b => b.type === 'pad'); for (const g of GOODS) if (pad && pad.inv[g]) blk.gbuf[g] = pad.inv[g];
+  S.blocks.push(blk); st.folded = true; st.block = blk.id; S.stat.folds++;
+  const after = nodes(S); S.foldNodes = { before: before.expanded, after: after.actual, first: S.foldNodes ? S.foldNodes.first : { before: before.expanded, after: after.actual } };
+  note(S, st.name + ' свёрнут в блок: узлов было ' + before.expanded + ' → стало ' + after.actual, 'good'); ms(S, 4); fxAdd(S, { k: 'fold', site: st.id });
+  return { ok: true, block: blk, project: pr };
+}
+function unfoldSite(S, siteId) {
+  const st = siteId == null ? curSite(S) : siteById(S, siteId); if (!st || !st.folded) return { error: 'Участок не свёрнут' };
+  const blk = S.blocks.find(b => b.id === st.block), pr = S.projects.find(p => p.id === (blk && blk.project));
+  if (pr && pr.sold) return { error: 'Проект продан: назад не развернуть' };
+  const slot = S.planets[st.planet]; if (slot.folded) return { error: 'Сначала разверни планету' };
+  const pad = st.b.find(b => b.type === 'pad'); if (blk && pad) for (const g of GOODS) if (blk.gbuf[g]) pad.inv[g] = (pad.inv[g] || 0) + blk.gbuf[g];
+  S.blocks.splice(S.blocks.indexOf(blk), 1); if (pr) S.projects.splice(S.projects.indexOf(pr), 1);
+  st.folded = false; st.block = null; st.stableT = 0; note(S, st.name + ' развёрнут: можно менять', 'info'); return { ok: true };
+}
+function copyProject(S, projectId, planet, slotId) {
+  const pr = S.projects.find(p => p.id === projectId); if (!pr || pr.sold) return { error: 'Проекта нет или он продан' };
+  const P = S.planets[planet]; if (!P || planet === 'capital') return { error: 'Нет такой планеты' }; if (P.folded) return { error: 'Планета свёрнута: разверни её' };
+  const slot = typeof slotId === 'string' ? S.slots.find(s => s.id === slotId) : S.slots.find(s => s.planet === planet && s.i === slotId);
+  if (!slot || slot.planet !== planet) return { error: 'Нет такого слота' }; if (slot.owner) return { error: 'Слот занят: ' + slot.owner };
+  for (const n of pr.needs) if (!slot.types.includes(n)) return { error: 'Нужна залежь: ' + DEP_NAME[n] };
+  const cost = Math.round(pr.buildCost * 0.9) + slot.lic; if (S.money < cost) return { error: 'Не хватает кр: ' + cost };
+  spend(S, cost); slot.owner = 'player'; slot.lic = 0;
+  const origin = pr.planet || 'taiga', dur = 90;
+  const blk = { id: S.nextId++, project: pr.id, slot: slot.id, planet, name: pr.name, pass: pr.pass, rich: slot.rich, srcRich: pr.rich, state: 'building', readyAt: S.t + dur, gbuf: {}, cd: 0, accIn: {}, accOut: {}, upAcc: 0, idle: false, eff: 1, siteId: 0, nodesExp: pr.nodesExp, own: false, lastLaunch: -99 };
+  S.blocks.push(blk); slot.block = blk.id; S.convoys.push({ id: S.nextId++, from: origin, to: planet, t0: S.t, t1: S.t + dur, block: blk.id });
+  note(S, 'Колонна строителей идёт на ' + PN[planet] + ': 90 с, копия «' + pr.name + '»', 'info'); return { ok: true, block: blk, cost };
+}
+function sellProject(S, projectId) {
+  const pr = S.projects.find(p => p.id === projectId); if (!pr || pr.sold) return { error: 'Проекта нет' };
+  const m = earn(S, pr.buildCost * 2); pr.sold = true; S.pending.push({ t: S.t + 120, k: 'botcopy', p: pr.id }); S.pending.push({ t: S.t + 300, k: 'botcopy', p: pr.id });
+  note(S, 'Проект продан за ' + m + ' кр. Боты построят две копии и продадут то же: рынок станет теснее.', 'bad'); return { ok: true, money: m };
+}
+function buyLicence(S, planet, slotId) {
+  const slot = typeof slotId === 'string' ? S.slots.find(s => s.id === slotId) : S.slots.find(s => s.planet === planet && s.i === slotId);
+  if (!slot || slot.planet !== planet) return { error: 'Нет такого слота' }; if (slot.owner) return { error: 'Слот занят: ' + slot.owner };
+  if (S.planets[planet].folded) return { error: 'Планета свёрнута' }; if (S.money < slot.lic) return { error: 'Не хватает кр: ' + slot.lic };
+  spend(S, slot.lic); slot.lic = 0; slot.owner = 'player'; const st = createSite(S, slot); note(S, 'Лицензия куплена: участок ' + st.name, 'good'); return { ok: true, site: st };
+}
+function buildLift(S, planet, tier) {
+  const P = S.planets[planet]; if (!P || planet === 'capital') return { error: 'Нет такой планеты' }; if (tier === 'rocket') return { error: 'Ракета уже есть' };
+  if (tier === 'catapult' && P.tier !== 'rocket') return { error: 'Катапульта уже есть' }; if (tier === 'lift' && P.tier === 'lift') return { error: 'Лифт уже есть' };
+  if (!LIFT_COST[tier]) return { error: 'Нет такого подъёма' };
+  if (!S.slots.some(s => s.planet === planet && s.owner === 'player')) return { error: 'На планете у тебя нет слотов' };
+  if (S.money < LIFT_COST[tier]) return { error: 'Не хватает кр: ' + LIFT_COST[tier] };
+  spend(S, LIFT_COST[tier]); P.tier = tier; P.stableT = 0; P.lb = 0; note(S, PN[planet] + ': ' + (tier === 'catapult' ? 'катапульта' : 'орбитальный лифт') + ' построен', 'good'); ms(S, tier === 'catapult' ? 9 : 12);
+  if (tier === 'lift') ms(S, 9); return { ok: true };
+}
+function planetChecks(S, planet) {
+  const P = S.planets[planet], mine = S.sites.filter(s => s.planet === planet && S.slots.find(x => x.id === s.slot).owner === 'player');
+  const open = mine.filter(s => !s.folded && s.b.length > 1).length, blocks = S.blocks.filter(b => b.planet === planet && b.state === 'run').length;
+  const c = { open, blocks, stableT: Math.min(90, P.stableT), stable: P.stableT >= 90, folded: P.folded };
+  c.tier = P.tier !== 'rocket'; c.many = blocks >= 2; c.ok = !P.folded && open === 0 && c.many && c.tier && c.stable; return c;
+}
+function foldPlanet(S, planet) {
+  const c = planetChecks(S, planet); if (planet === 'capital') return { error: 'Столица не сворачивается' }; if (c.folded) return { error: 'Уже свёрнута' };
+  if (c.open) return { error: 'Сначала сверни все участки: ' + c.open }; if (!c.many) return { error: 'Нужно минимум 2 блока на планете' }; if (!c.tier) return { error: 'Нужна катапульта или лифт' }; if (!c.stable) return { error: 'Подъём должен быть ровным 90 с' };
+  const before = nodes(S); S.planets[planet].folded = true; S.stat.pfolds++; const after = nodes(S);
+  S.foldNodes = { before: before.expanded, after: after.actual, first: S.foldNodes ? S.foldNodes.first : { before: before.expanded, after: after.actual } };
+  note(S, PN[planet] + ' свёрнута в блок: узлов было ' + before.expanded + ' → стало ' + after.actual, 'good'); ms(S, 10); return { ok: true };
+}
+function unfoldPlanet(S, planet) { const P = S.planets[planet]; if (!P || !P.folded) return { error: 'Не свёрнута' }; P.folded = false; P.stableT = 0; return { ok: true }; }
+function nodes(S) {
+  let act = 0, exp = 0;
+  for (const st of S.sites) if (!st.folded) { const n = st.b.length + st.links.length; act += n; exp += n; }
+  for (const b of S.blocks) { if (S.planets[b.planet].folded) exp += b.nodesExp; else { act += 1; exp += b.state === 'run' ? b.nodesExp : 1; } }
+  for (const p of PIDS) if (S.planets[p].folded) act += 1;
+  for (const s of S.slots) if (s.owner && s.owner !== 'player') { act += 1; exp += 14; }
+  return { actual: act, expanded: exp };
+}
+// ---------- блоки ----------
+function stepBlock(S, b) {
+  if (b.state === 'building') { if (S.t >= b.readyAt) { b.state = 'run'; S.stat.copies++; note(S, 'Копия «' + b.name + '» заработала на ' + PN[b.planet], 'good'); ms(S, 5); const sl = S.slots.find(s => s.id === b.slot); fxAdd(S, { k: 'built', planet: b.planet, slot: sl.id }); } return; }
+  const P = S.planets[b.planet], r = b.rich / b.srcRich;
+  b.upAcc += b.pass.upk * DT / 60;
+  if (b.upAcc >= 1) { const k = Math.floor(b.upAcc); if (S.money >= k) { spend(S, k); b.upAcc -= k; b.idle = false; } else { b.idle = true; b.upAcc = Math.min(b.upAcc, k + 1); } }
+  if (b.idle) { b.eff = 0; return; }
+  let f = total(b.gbuf) >= PADCAP ? 0 : 1; const dc = P.tier === 'rocket' ? ROCKET_FEE / CAPS : P.tier === 'catapult' ? CAT_FEE / CAT_UNITS : 0;
+  for (const g in b.pass.in) { const need = b.pass.in[g] * r * DT / 60; f = Math.min(f, ((b.accIn[g] || 0) + P.hangar[g]) / need); }
+  f = Math.min(1, f);
+  if (f > 0) for (const g in b.pass.in) {
+    const use = b.pass.in[g] * r * DT / 60 * f; let a = b.accIn[g] || 0;
+    if (a < use) { let take = Math.min(P.hangar[g], Math.ceil(use - a)); const c = Math.ceil(take * dc); if (c > 0) { if (S.money >= c) spend(S, c); else take = 0; } P.hangar[g] -= take; a += take; }
+    if (a < use - 1e-9) { b.accIn[g] = a; f = 0; break; } b.accIn[g] = a - use;
+  }
+  b.eff += (f - b.eff) * 0.05;
+  if (f > 0) for (const g in b.pass.out) { const a = (b.accOut[g] || 0) + b.pass.out[g] * r * f * DT / 60, k = Math.floor(a); b.accOut[g] = a - k; if (k > 0) { b.gbuf[g] = (b.gbuf[g] || 0) + k; wAdd(P.win.inflow, g, k); } }
+}
+// ---------- корабли ----------
+function shipUnlocked(S, type) { return type === 'tug' || (type === 'truck' && S.stat.trips >= 3) || (type === 'bulk' && S.stat.pfolds >= 1) || (type === 'convoy' && S.order.done >= 1); }
+function shipUnlockText(type) { return { truck: 'после 3 рейсов', bulk: 'после первой свёртки планеты', convoy: 'после первого заказа флота' }[type] || ''; }
+function buyShip(S, type, base) {
+  const T = SHIPS[type]; if (!T) return { error: 'Нет такого корабля' }; if (!shipUnlocked(S, type)) return { error: 'Откроется ' + shipUnlockText(type) };
+  base = base || 'taiga'; if (!PIDS.includes(base)) return { error: 'Нет такой базы' }; if (S.money < T.cost) return { error: 'Не хватает кр: ' + T.cost };
+  spend(S, T.cost); const sh = { id: S.nextId++, type, base, trip: null, busy: 0 }; S.ships.push(sh); note(S, T.name + ' куплен, база: ' + PN[base], 'good'); return sh;
+}
+const liesYar = (a, b) => a === 'yar' || b === 'yar';
+function cargoValue(g, n) { return BASE[g] * n; }
+function depart(S, sh, from, to, g, n, escort, routeId) {
+  const T = SHIPS[sh.type], dur = laneMin(from, to) * 60 / T.spd, esc = escort ? Math.ceil(cargoValue(g, n) * 0.15) : 0, fuel = T.fuel;
+  if (S.money < fuel + esc) return { error: 'Не хватает кр: ' + (fuel + esc) };
+  spend(S, fuel + esc); S.planets[from].hangar[g] -= n; S.planets[to].inb = (S.planets[to].inb || 0) + n;
+  const lost = liesYar(from, to) && !escort && rnd(S) < 0.25;
+  const tr = { id: S.nextId++, ship: sh.id, from, to, g, n, t0: S.t, t1: S.t + dur, t2: S.t + dur * 2, lost, escort: !!escort, route: routeId || 0, arrived: false, cost: fuel + esc };
+  sh.trip = tr.id; S.trips.push(tr); S.stat.sent = (S.stat.sent || 0) + 1; if (escort) S.stat.escort += esc; return tr;
+}
+function findShip(S, from, ship) {
+  if (typeof ship === 'number') { const sh = S.ships.find(s => s.id === ship); return sh && !sh.trip && sh.base === from ? sh : null; }
+  return S.ships.find(s => !s.trip && s.base === from && (!ship || s.type === ship)) || null;
+}
+function sendTrip(S, from, to, g, n, ship, escort) {
+  if (!PIDS.includes(from) || !PIDS.includes(to) || from === to) return { error: 'Нужны две разные планеты' }; if (!GOODS.includes(g)) return { error: 'Нет такого товара' };
+  const sh = findShip(S, from, ship); if (!sh) return { error: 'Нет свободного корабля на базе: ' + PN[from] };
+  n = Math.floor(Math.min(n, SHIPS[sh.type].cap, S.planets[from].hangar[g], HCAP - total(S.planets[to].hangar) - (S.planets[to].inb || 0))); if (n < 1) return { error: 'Нечего везти или нет места' };
+  return depart(S, sh, from, to, g, n, escort, 0);
+}
+function parseRule(r, n) { if (r && typeof r === 'object') return { kind: r.kind === 'keep' ? 'keep' : 'full', n: Math.max(1, Math.floor(r.n || 100)) }; if (typeof r === 'string' && r.startsWith('keep')) return { kind: 'keep', n: Math.max(1, Math.floor(parseInt(r.split(':')[1]) || n || 100)) }; return { kind: 'full', n: 0 }; }
+function makeRoute(S, from, to, g, rule, ship, escort) {
+  if (!PIDS.includes(from) || !PIDS.includes(to) || from === to) return { error: 'Нужны две разные планеты' };
+  const sh = findShip(S, from, ship) || S.ships.find(s => s.base === from && (typeof ship !== 'number' || s.id === ship)); if (!sh) return { error: 'Нет корабля на базе: ' + PN[from] };
+  if (S.routes.some(r => r.ships.includes(sh.id))) return { error: 'Корабль уже на маршруте' };
+  const r = { id: S.nextId++, from, to, g, rule: parseRule(rule), ships: [sh.id], escort: !!escort, ev: [], t0: S.t, wait: false };
+  S.routes.push(r); ms(S, 7); note(S, 'Маршрут: ' + GN[g] + ' ' + PN[from] + ' → ' + PN[to], 'good'); return r;
+}
+function assignShip(S, routeId, shipId) {
+  const r = S.routes.find(x => x.id === routeId), sh = S.ships.find(s => s.id === shipId); if (!r || !sh) return { error: 'Нет такого' };
+  if (sh.base !== r.from) return { error: 'База корабля: ' + PN[sh.base] }; if (S.routes.some(x => x.ships.includes(sh.id))) return { error: 'Корабль уже занят' }; r.ships.push(sh.id); return { ok: true };
+}
+function setEscort(S, routeId, on) { const r = S.routes.find(x => x.id === routeId); if (!r) return { error: 'Нет маршрута' }; r.escort = on == null ? !r.escort : !!on; return { ok: true }; }
+function setRouteRule(S, routeId, rule) { const r = S.routes.find(x => x.id === routeId); if (!r) return { error: 'Нет маршрута' }; r.rule = parseRule(rule); return { ok: true }; }
+function removeRoute(S, routeId) { const i = S.routes.findIndex(x => x.id === routeId); if (i < 0) return { error: 'Нет маршрута' }; S.routes.splice(i, 1); return { ok: true }; }
+function stepRoutes(S) {
+  for (const r of S.routes) {
+    for (let i = r.ev.length - 1; i >= 0; i--) if (r.ev[i][0] < S.t - 300) r.ev.splice(i, 1);
+    for (const id of r.ships) {
+      const sh = S.ships.find(s => s.id === id); if (!sh || sh.trip) continue; const cap = SHIPS[sh.type].cap, src = S.planets[r.from], dst = S.planets[r.to];
+      const space = HCAP - total(dst.hangar) - (dst.inb || 0); let n = 0;
+      if (r.rule.kind === 'full') { if (src.hangar[r.g] >= cap) n = Math.min(cap, space); }
+      else { const need = Math.max(0, r.rule.n - dst.hangar[r.g] - 0); const q = Math.min(cap, need, src.hangar[r.g], space); if (q >= Math.min(cap * 0.5, need) && q >= 1) n = q; }
+      if (n >= 1) { const t = depart(S, sh, r.from, r.to, r.g, Math.floor(n), r.escort, r.id); if (t.error) { if (!r.wait) { r.wait = true; note(S, 'Маршрут стоит: ' + t.error, 'bad'); } } else r.wait = false; }
+    }
+  }
+}
+function stepTrips(S) {
+  for (let i = S.trips.length - 1; i >= 0; i--) {
+    const tr = S.trips[i], sh = S.ships.find(s => s.id === tr.ship);
+    if (!tr.arrived && S.t >= tr.t1) {
+      tr.arrived = true; const D = S.planets[tr.to]; D.inb -= tr.n;
+      if (tr.lost) { S.stat.lost++; S.stat.lostV += cargoValue(tr.g, tr.n); note(S, 'Пираты Синдиката взяли груз: ' + tr.n + ' ' + GN[tr.g] + ' на линии ' + PN[tr.from] + ' — ' + PN[tr.to], 'bad'); fxAdd(S, { k: 'pirate', from: tr.from, to: tr.to }); }
+      else {
+        D.hangar[tr.g] += tr.n; if (tr.to === 'capital' && tr.g === 'parts' && S.order.active) S.order.got += tr.n; S.stat.trips++; S.stat.hauled += tr.n; ms(S, 6);
+        if (tr.route) { const r = S.routes.find(x => x.id === tr.route); if (r) r.ev.push([S.t, tr.n, tr.cost]); }
+        if (tr.g === 'parts') { ms(S, 8); }
+      }
+      if (tr.lost && tr.route) { const r = S.routes.find(x => x.id === tr.route); if (r) r.ev.push([S.t, 0, tr.cost]); }
+    }
+    if (S.t >= tr.t2) { if (sh) sh.trip = null; S.trips.splice(i, 1); }
+  }
+  for (const sh of S.ships) sh.busy += ((sh.trip ? 1 : 0) - sh.busy) * DT / 120;
+}
+function routeStats(S, r) {
+  let n = 0, c = 0; for (const e of r.ev) { n += e[1]; c += e[2]; }
+  const span = Math.min(300, Math.max(30, S.t - r.t0)), busy = r.ships.reduce((s, id) => { const sh = S.ships.find(x => x.id === id); return s + (sh ? sh.busy : 0); }, 0) / Math.max(1, r.ships.length);
+  return { thr: Math.round(n / span * 60), busy, cpu: n > 0 ? c / n : null, lane: laneMin(r.from, r.to) };
+}
+// ---------- заказ флота ----------
+function stepOrder(S) {
+  const o = S.order; if (!o.active) return;
+  if (o.got >= o.n) { const bonus = o.n * 80; earn(S, bonus); o.done++; note(S, 'Заказ флота выполнен: ' + o.n + ' деталей, премия ' + bonus + ' кр', 'good'); o.n *= 2; o.got = 0; o.end = S.t + 600; if (o.done >= 3) ms(S, 11); }
+  else if (S.t >= o.end) { note(S, 'Заказ флота не успели: ' + o.got + ' из ' + o.n + '. Новый цикл.', 'bad'); o.got = 0; o.end = S.t + 600; }
+}
+// ---------- боты, контракты, мир ----------
+const BOT_GOOD = { ore: 'metal', ice: 'water', gas: 'polymer' };
+function addStream(S, bot, planet, good, rate, slot) { S.streams.push({ bot, planet, good, rate, slot: slot || null }); }
+function mkSlots() {
+  const L = [], add = (planet, i, types, rich, lic, owner) => L.push({ id: planet + '-' + i, planet, i, types, rich, lic, owner: owner || null, site: null, block: null, seed: 1000 + PIDS.indexOf(planet) * 100 + i * 7, label: '', pos: i });
+  add('taiga', 0, ['ore', 'ice'], 1.0, 0, 'player'); add('taiga', 1, ['ore'], 1.2, 0); add('taiga', 2, ['ice'], 0.9, 0); add('taiga', 3, ['ore', 'ice'], 1.3, 0, 'Вега'); add('taiga', 4, ['ice'], 1.1, 0, 'Тихон'); add('taiga', 5, ['ore'], 0.8, 0);
+  add('kremen', 0, ['ore', 'gas'], 1.0, 600); add('kremen', 1, ['gas'], 1.3, 600); add('kremen', 2, ['ore'], 0.9, 600); add('kremen', 3, ['gas'], 1.1, 600, 'Ирма К.'); add('kremen', 4, ['ore', 'gas'], 0.9, 600, 'Мара');
+  add('yar', 0, ['ice', 'gas'], 1.4, 350); add('yar', 1, ['gas'], 1.6, 350); add('yar', 2, ['ice'], 1.2, 350); add('yar', 3, ['ice'], 1.0, 350, 'Артель «Яр»'); add('yar', 4, ['gas'], 1.5, 350);
+  return L;
+}
+function botCapture(S, name, slot) {
+  slot.owner = name; const g = BOT_GOOD[slot.types[0]], rate = Math.max(2, Math.round(slot.rich * 1.5)); addStream(S, name, slot.planet, g, rate, slot.id); slot.label = GN[g] + ' ' + rate + '/мин';
+}
+function genContract(S) {
+  const r = rnd(S), id = S.nextId++, P3 = ['taiga', 'kremen', 'yar'];
+  if (r < 0.28 && S.contracts.filter(c => c.kind === 'project').length === 0) {
+    const t = PROJ_T[Math.floor(rnd(S) * PROJ_T.length)], g = Object.keys(t.out)[0];
+    return { id, kind: 'project', t: t, text: t.owner + ' продаёт проект «' + t.name + '» за ' + t.price + ' кр', sub: (Object.keys(t.in).length ? Object.keys(t.in).map(k => GN[k] + ' ' + t.in[k]).join('+') + ' → ' : (t.needs.length ? DEP_NAME[t.needs[0]] + ' → ' : '')) + GN[g] + ' ' + t.out[g] + '/мин', reward: -t.price, exp: S.t + 900 };
+  }
+  if (r < 0.62) {
+    const mine = []; for (const b of S.blocks) for (const o in b.pass.out) if (!mine.includes(o)) mine.push(o);
+    const p = rnd(S) < 0.5 ? 'taiga' : P3[Math.floor(rnd(S) * 3)], gs = mine.length && rnd(S) < 0.7 ? mine : ['metal', 'water', 'polymer'], g = gs[Math.floor(rnd(S) * gs.length)], n = 60 + Math.floor(rnd(S) * 9) * 20, pr = Math.max(2, Math.round(baseP(p, g) * (2 + rnd(S) * 0.6)));
+    const who = p === 'taiga' ? 'Вега' : p === 'kremen' ? 'Ирма К.' : 'Артель «Яр»';
+    return { id, kind: 'buy', p, g, n, text: who + ' купит ' + n + ' ' + GN[g] + ' на орбите ' + PN[p] + ' по ' + pr + ' кр', sub: 'платёж ' + n * pr + ' кр · 10 мин', reward: n * pr, exp: S.t + 600 };
+  }
+  const p = rnd(S) < 0.5 ? 'yar' : 'kremen', gs = ['water', 'metal', 'polymer'], g = gs[Math.floor(rnd(S) * 3)], n = 100 + Math.floor(rnd(S) * 3) * 50, rw = Math.round(n * baseP(p, g) * 2.6 / 10) * 10;
+  return { id, kind: 'haul', p, g, n, text: 'Артель «Яр»: доставить ' + n + ' ' + GN[g] + ' на ' + PN[p] + ' — ' + rw + ' кр', sub: 'груз берётся из твоего ангара на месте · 15 мин', reward: rw, exp: S.t + 900 };
+}
+function acceptContract(S, id) {
+  const c = S.contracts.find(x => x.id === id); if (!c) return { error: 'Нет такого заказа' };
+  if (c.kind === 'project') {
+    if (S.money < c.t.price) return { error: 'Не хватает кр: ' + c.t.price };
+    spend(S, c.t.price); const pr = { id: S.nextId++, name: c.t.name, pass: { in: c.t.in, out: c.t.out, en: c.t.en, upk: Math.round(c.t.en * UPK * 10) / 10 }, needs: c.t.needs, buildCost: c.t.build, rich: 1.0, nodesExp: 10, planet: 'taiga', sold: false, bought: true };
+    S.projects.push(pr); note(S, 'Куплен проект «' + c.t.name + '»: поставь блок на подходящий слот', 'good');
+  } else {
+    const H = S.planets[c.p].hangar; if (H[c.g] < c.n) return { error: 'В ангаре ' + PN[c.p] + ' нужно ' + c.n + ' ' + GN[c.g] + ', есть ' + H[c.g] };
+    H[c.g] -= c.n; earn(S, c.reward); S.stat.contracts++; note(S, 'Заказ выполнен: +' + c.reward + ' кр', 'good');
+  }
+  S.contracts.splice(S.contracts.indexOf(c), 1); S.cNext = S.t + 20; return { ok: true };
+}
+function stepWorld(S) {
+  const t = S.t;
+  for (const s of S.streams) S.planets[s.planet].sold[s.good] += s.rate * DT / 60;
+  for (const p of PIDS) { const P = S.planets[p]; for (const g of GOODS) P.sold[g] *= DK; wTick(P.win.inflow, t); wTick(P.win.lifted, t); }
+  wTick(S.finW, t);
+  if (t >= S.mktT) { S.mktT = t + 30; for (const p of PIDS) for (const g of GOODS) S.planets[p].prev[g] = S.planets[p].pc[g] || price(S, p, g), S.planets[p].pc[g] = price(S, p, g); }
+  if (t >= S.nextPlayer) {
+    S.nextPlayer = t + 170 + rnd(S) * 120; S.nPlayers++; const cols = ['taiga', 'kremen', 'yar'], p = cols[Math.floor(rnd(S) * 3)];
+    const gs = p === 'taiga' ? ['metal', 'water'] : p === 'kremen' ? ['polymer', 'metal', 'water'] : ['water', 'polymer'], g = gs[Math.floor(rnd(S) * gs.length)];
+    addStream(S, 'новичок', p, g, 0.2 + rnd(S) * 0.3); if (S.nPlayers % 3 === 0) note(S, 'В системе новый игрок: теперь нас ' + S.nPlayers + '. На рынке ' + PN[p] + ' больше ' + GN[g], 'info');
+  }
+  if (t >= S.nextCapture) {
+    S.nextCapture = t + 600 + rnd(S) * 300; const free = S.slots.filter(s => !s.owner && s.planet !== 'capital' && !s.site);
+    const byP = p => free.filter(s => s.planet === p).length; const cand = free.filter(s => byP(s.planet) >= 3);
+    if (cand.length) { const s = cand[Math.floor(rnd(S) * cand.length)], nm = ['Мара', 'Тихон', 'Ося', 'Нина', 'Юзеф'][Math.floor(rnd(S) * 5)]; botCapture(S, nm, s); note(S, nm + ' заняла слот на ' + PN[s.planet] + ' (' + s.types.map(x => DEP_NAME[x]).join('+') + ')', 'info'); }
+  }
+  for (let i = S.pending.length - 1; i >= 0; i--) {
+    const e = S.pending[i]; if (t < e.t) continue; S.pending.splice(i, 1);
+    if (e.k === 'botcopy') { const pr = S.projects.find(p => p.id === e.p); if (!pr) continue; const nm = ['Тихон', 'Мара'][Math.floor(rnd(S) * 2)]; for (const g in pr.pass.out) addStream(S, nm, pr.planet || 'taiga', g, Math.max(1, Math.round(pr.pass.out[g] * 0.5))); note(S, nm + ' построил копию проекта «' + pr.name + '»: ' + PN[pr.planet || 'taiga'] + ' завален тем же товаром', 'bad'); }
+  }
+  if (!S.copyNote && S.stat.folds > 0 && t > S.stat.t1 + 700 && S.projects.some(p => !p.sold && p.site)) { S.copyNote = true; const pr = S.projects.find(p => !p.sold && p.site); for (const g in pr.pass.out) addStream(S, 'Тихон', pr.planet, g, Math.max(1, Math.round(pr.pass.out[g] * 0.3))); note(S, 'Тихон скопировал похожий проект: рынок немного теснее', 'bad'); }
+  S.contracts = S.contracts.filter(c => c.exp > t); if (S.contracts.length < 3 && t >= S.cNext) { S.contracts.push(genContract(S)); S.cNext = t + 25; }
+  if (t >= S.autoT) { S.autoT = t + 2; for (const p of PIDS) { const P = S.planets[p]; for (const g in P.auto) { const keep = S.money < 60 ? 0 : P.auto[g]; if (P.hangar[g] > keep) sell(S, p, g, P.hangar[g] - keep); } } }
+  if (S.money < MANUAL_FEE && t > S.rescueT) {
+    let v = 0; for (const p of PIDS) for (const g of GOODS) v += S.planets[p].hangar[g] * BASE[g]; for (const c of S.caps) v += c.n;
+    if (v < 40 && S.trips.length === 0) { S.rescueT = t + 400; earn(S, 150); note(S, 'Столица выдала подъёмные: 150 кр, чтобы не встать насмерть', 'info'); }
+  }
+}
+function createState(seed) {
+  const S = { rs: (seed || 20261218) | 0, t: 0, money: 2000, nextId: 1, log: [], fx: [], fxN: 0, caps: [], trips: [], convoys: [], ships: [], routes: [], sites: [], blocks: [], projects: [], slots: mkSlots(), planets: {}, contracts: [], cNext: 30, streams: [], pending: [],
+    nPlayers: 8, nextPlayer: 160, nextCapture: 900, ms: {}, msT: {}, stat: { sold: 0, units: 0, trips: 0, hauled: 0, lost: 0, lostV: 0, folds: 0, pfolds: 0, copies: 0, escort: 0, contracts: 0, t1: 0 },
+    order: { n: 20, got: 0, end: 0, active: false, done: 0 }, ended: false, finW: mkWin(), mktT: 30, autoT: 2, rescueT: 0, cur: 0, foldNodes: null, copyNote: false, tick: 0 };
+  for (const p of PIDS) S.planets[p] = { id: p, tier: 'rocket', hangar: zero(), sold: zero(), prev: zero(), pc: zero(), auto: {}, folded: false, stableT: 0, fl: 0, lb: 0, liftOn: false, cat: { cd: 0, wait: 0 }, win: { inflow: mkWin(), lifted: mkWin() } };
+  for (const s of S.slots) if (s.owner && s.owner !== 'player') botCapture(S, s.owner, s);
+  const st = createSite(S, S.slots[0]); S.cur = st.id;
+  note(S, 'Поставь Бур на залежь, Плавильню и Стартовый стол, соедини связями.', 'info');
+  addStream(S, 'фон', 'taiga', 'water', 0.5); addStream(S, 'фон', 'kremen', 'metal', 0.5); addStream(S, 'фон', 'yar', 'water', 0.5);
+  S.contracts.push({ id: S.nextId++, kind: 'buy', p: 'taiga', g: 'metal', n: 60, text: 'Вега купит 60 металла на орбите Тайги по 13 кр', sub: 'платёж 780 кр · 15 мин', reward: 780, exp: 900 }, { id: S.nextId++, kind: 'buy', p: 'taiga', g: 'water', n: 80, text: 'Тихон купит 80 воды на орбите Тайги по 10 кр', sub: 'платёж 800 кр · 15 мин', reward: 800, exp: 900 }); S.contracts.push(genContract(S));
+  return S;
+}
+function tick(S) {
+  S.t += DT; S.tick++;
+  for (const st of S.sites) if (!st.folded) { stepSite(S, st); stepDescent(S, st); }
+  for (const b of S.blocks) stepBlock(S, b);
+  for (const p of PIDS) { if (p === 'capital') continue; const P = S.planets[p]; stepUp(S, P);
+    let mx = 0; for (const st of S.sites) if (st.planet === p && !st.folded) for (const b of st.b) if (b.type === 'pad') mx = Math.max(mx, total(b.inv));
+    for (const b of S.blocks) if (b.planet === p) mx = Math.max(mx, total(b.gbuf));
+    const ok = mx < 45 && !S.blocks.some(b => b.planet === p && b.idle); P.stableT = ok ? P.stableT + DT : 0; }
+  for (let i = S.caps.length - 1; i >= 0; i--) if (S.t >= S.caps[i].t1) { arriveCap(S, S.caps[i]); S.caps.splice(i, 1); }
+  for (let i = S.convoys.length - 1; i >= 0; i--) if (S.t >= S.convoys[i].t1) S.convoys.splice(i, 1);
+  stepRoutes(S); stepTrips(S); stepOrder(S); stepWorld(S);
+  if (!S.stat.t1 && S.stat.folds) S.stat.t1 = S.t;
+}
+function stepSeconds(S, sec) { const n = Math.round(sec / DT); for (let i = 0; i < n; i++) tick(S); }
+function rates(S) {
+  const r = { income: Math.round(wRate(S.finW, 'in', S.t)), expense: Math.round(wRate(S.finW, 'out', S.t)), lifted: {}, inflow: {} };
+  for (const p of PIDS) { let a = 0, b = 0; for (const g of GOODS) { a += wRate(S.planets[p].win.lifted, g, S.t); b += wRate(S.planets[p].win.inflow, g, S.t); } r.lifted[p] = Math.round(a); r.inflow[p] = Math.round(b); }
+  return r;
+}
+const SIM = { DRILL, DT, GW, GH, GOODS, GN, BASE, PIDS, PN, MULT, TAX, SELLK, SHIPS, SHIP_KEYS, BT, BUILD_KEYS, HQ_EN, HQ_UP, MS_NAMES, DEP_NAME, LIFT_COST, HCAP, PADCAP, CAPS, UPK, LCAP, LINK_UP, MANUAL_FEE,
+  clamp, zero, total, createState, tick, stepSeconds, curSite, siteById, bAt, bById, energyCap, energyUsed, siteSpent, canPlace, place, link, upgradeLink, unlink, demolish, upgradeHQ, launchManual, delegateLaunch, setDesc,
+  price, baseP, trend, revenue, sell, autoSell, foldChecks, foldSite, unfoldSite, copyProject, sellProject, buyLicence, buildLift, planetChecks, foldPlanet, unfoldPlanet, nodes,
+  shipUnlocked, shipUnlockText, buyShip, sendTrip, makeRoute, assignShip, setEscort, setRouteRule, removeRoute, routeStats, acceptContract, rates, laneMin, wRate, descCost, hangarSpace, linkLen, outTotal, siteOfB };
+// SIM-END
+
+// ===================== ВИД =====================
+// Весь интерфейс — на экранах внутри комнаты (BODY-3). HTML: только прицел и карточка старта/конца.
+let S = SIM.createState(20261218);
+const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
+const fm = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const pct = x => Math.round(x * 100) + ' %';
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+const gcol = { ore: 0xd9783a, ice: 0xa8d8ff, gas: 0xb4e04a, metal: 0xc4cedb, water: 0x4fb8ff, polymer: 0xe36bff, parts: 0xffe27a };
+const hex = n => '#' + n.toString(16).padStart(6, '0');
+const PCOL = { taiga: 0x3fbf8a, kremen: 0xc98a4a, yar: 0xbfe6ff, capital: 0xffd479 };
+const NOW = () => performance.now() / 1000;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+renderer.setSize(innerWidth, innerHeight);
+renderer.localClippingEnabled = true;
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+const canvasEl = renderer.domElement;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05070a);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 40);
+camera.position.set(0, 1.7, 1.38); camera.rotation.order = 'YXZ';
+const BASEP = -0.45, LIM = 0.87; let yaw = 0, pitch = BASEP;
+
+// ---------- комната ----------
+const room = new THREE.Mesh(new THREE.BoxGeometry(8, 3.6, 6), new THREE.MeshLambertMaterial({ color: 0x1a2129, side: THREE.BackSide })); room.position.set(0, 1.8, 0.2); scene.add(room);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshLambertMaterial({ color: 0x0c0f13 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.01, 0.2); scene.add(floor);
+const amb = new THREE.AmbientLight(0x7a8aa0, 0.9); scene.add(amb);
+const lamp = new THREE.PointLight(0x5ee6ff, 1.2, 8, 1.5); lamp.position.set(0, 2.4, 0); scene.add(lamp);
+{
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.08, 2.0), new THREE.MeshLambertMaterial({ color: 0x1d252e })); top.position.set(0, 0.91, 0); scene.add(top);
+  const legs = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const g = new THREE.BoxGeometry(0.12, 0.87, 0.12); g.translate(sx * 1.38, 0.435, sz * 0.88); legs.push(g); }
+  scene.add(new THREE.Mesh(mergeGeometries(legs), new THREE.MeshLambertMaterial({ color: 0x14191f })));
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.02, 2.04), new THREE.MeshBasicMaterial({ color: 0x2aa6c0 })); rim.position.set(0, 0.87, 0); scene.add(rim);
+  const inlay = new THREE.Mesh(new THREE.PlaneGeometry(2.94, 1.94), new THREE.MeshBasicMaterial({ color: 0x03141a })); inlay.rotation.x = -Math.PI / 2; inlay.position.set(0, 0.952, 0); scene.add(inlay);
+}
+// окно: небо планеты и полосы капсул
+const skyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const streaks = [];
+{
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 200; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 200); gr.addColorStop(0, '#16213a'); gr.addColorStop(0.55, '#4a6a86'); gr.addColorStop(1, '#c9a070');
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 200);
+  g.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 60; i++) g.fillRect((i * 389) % 1024, (i * 53) % 90, 2, 2);
+  g.fillStyle = 'rgba(255,232,190,.9)'; g.beginPath(); g.arc(800, 70, 22, 0, 7); g.fill();
+  g.fillStyle = '#2a2a30'; g.beginPath(); g.moveTo(0, 200); g.lineTo(0, 158); g.lineTo(140, 150); g.lineTo(260, 162); g.lineTo(520, 148); g.lineTo(700, 160); g.lineTo(900, 146); g.lineTo(1024, 156); g.lineTo(1024, 200); g.fill();
+  skyMat.map = new THREE.CanvasTexture(c); skyMat.map.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.0), skyMat); sky.position.set(0, 1.55, -2.79); scene.add(sky);
+  const fr = []; const fb = (w, h, x, y) => { const q = new THREE.BoxGeometry(w, h, 0.06); q.translate(x, y, 0); fr.push(q); };
+  fb(5.3, 0.06, 0, 2.08); fb(5.3, 0.06, 0, 1.02); fb(0.06, 1.1, -2.62, 1.55); fb(0.06, 1.1, 2.62, 1.55); fb(0.05, 1.1, -0.87, 1.55); fb(0.05, 1.1, 0.87, 1.55);
+  const fmesh = new THREE.Mesh(mergeGeometries(fr), new THREE.MeshLambertMaterial({ color: 0x0d1115 })); fmesh.position.z = -2.77; scene.add(fmesh);
+  for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.34, 0.01), new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.9 })); m.visible = false; m.position.z = -2.76; scene.add(m); streaks.push({ m, t0: -9, x: 0 }); }
+}
+
+// ---------- голограмма ----------
+const clip = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 1.5), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1.5), new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.0), new THREE.Plane(new THREE.Vector3(0, 0, 1), 1.0)];
+const holo = new THREE.Group(); holo.position.set(0, 0.97, -0.12); scene.add(holo);
+let zoom = 1, zoomT = 1;
+function bm(color, o) { o = o || {}; const m = new THREE.MeshBasicMaterial({ color, transparent: o.op != null, opacity: o.op != null ? o.op : 1, wireframe: !!o.wire, depthWrite: o.dw != null ? o.dw : o.op == null, side: o.dbl ? THREE.DoubleSide : THREE.FrontSide, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending }); m.clippingPlanes = clip; return m; }
+function lm(color, op) { const m = new THREE.LineBasicMaterial({ color, transparent: op != null, opacity: op == null ? 1 : op }); m.clippingPlanes = clip; return m; }
+const gL1 = new THREE.Group(), gL2 = new THREE.Group(), gL3 = new THREE.Group(); holo.add(gL1, gL2, gL3);
+const UP = new THREE.Vector3(0, 1, 0), mt = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vector3(), sc = new THREE.Vector3(), cc = new THREE.Color();
+function Bx(w, h, d, x, y, z) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); return g; }
+function Cy(rt, rb, h, x, y, z, s) { const g = new THREE.CylinderGeometry(rt, rb, h, s || 6); g.translate(x, y + h / 2, z); return g; }
+const setM = (mesh, i, x, y, z, sx, sy, sz, yw) => { pp.set(x, y, z); qq.setFromAxisAngle(UP, yw || 0); sc.set(sx, sy, sz); mt.compose(pp, qq, sc); mesh.setMatrixAt(i, mt); };
+
+// ----- Уровень 1: участок -----
+const CS = 1.7, X0 = -(GW - 1) / 2 * CS, Z0 = -(GH - 1) / 2 * CS;
+const cxX = cx => X0 + cx * CS, cyZ = cy => Z0 + cy * CS;
+const xCx = x => Math.round((x - X0) / CS), zCy = z => Math.round((z - Z0) / CS);
+const terrain = (() => {
+  const W = GW * CS, H = GH * CS, g = new THREE.PlaneGeometry(W, H); g.rotateX(-Math.PI / 2);
+  const fill = new THREE.Mesh(g, bm(0x07262f, { op: 0.78, dw: false })); fill.position.y = 0.1;
+  const pts = []; for (let i = 0; i <= GW; i++) { const x = -W / 2 + i * CS; pts.push(x, 0, -H / 2, x, 0, H / 2); } for (let j = 0; j <= GH; j++) { const z = -H / 2 + j * CS; pts.push(-W / 2, 0, z, W / 2, 0, z); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const wire = new THREE.LineSegments(lg, lm(0x3cc4e0, 0.55)); wire.position.y = 0.115;
+  return { g, fill, wire };
+})();
+gL1.add(terrain.fill, terrain.wire);
+function terrainSeed() { /* ровная плита: ничего не меняем */ }
+const plate = new THREE.Mesh(new THREE.PlaneGeometry(GW * CS, GH * CS), new THREE.MeshBasicMaterial({ visible: false })); plate.rotation.x = -Math.PI / 2; plate.position.y = 0.17; plate.userData = { type: 'plate' }; gL1.add(plate);
+const depMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.72, 0.72, 0.05, 6).translate(0, 0.025, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), GW * GH); depMesh.material.clippingPlanes = clip; depMesh.frustumCulled = false; depMesh.count = 0; depMesh.setColorAt(0, cc.setHex(0)); depMesh.position.y = 0.12; gL1.add(depMesh);
+const depGlow = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.0, 1.0, 0.01, 6).translate(0, 0.005, 0), bm(0xffffff, { op: 0.22, add: true, dw: false }), GW * GH); depGlow.frustumCulled = false; depGlow.count = 0; depGlow.setColorAt(0, cc.setHex(0)); depGlow.position.y = 0.118; gL1.add(depGlow);
+const dome = () => new THREE.SphereGeometry(0.72, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.25, 0);
+const SHAPES = {
+  hq: () => [Cy(0.9, 1.0, 0.3, 0, 0, 0, 8), Cy(0.2, 0.45, 2.4, 0, 0.3, 0, 6), Cy(0.05, 0.05, 0.7, 0, 2.7, 0, 4), Bx(0.4, 0.4, 0.4, 0.6, 0.3, 0.5)],
+  drill: () => [Bx(0.8, 0.15, 0.8, 0, 0, 0), Cy(0.04, 0.42, 2.0, 0, 0.15, 0, 4), Bx(0.7, 0.1, 0.1, 0, 1.85, 0), Bx(0.35, 0.35, 0.35, 0.5, 0.15, 0.3)],
+  smelter: () => [Bx(1.3, 0.7, 1.1, 0, 0, 0), Cy(0.2, 0.26, 1.6, 0.4, 0.7, -0.2, 8), Cy(0.15, 0.2, 1.1, -0.2, 0.7, -0.25, 8), Bx(0.5, 0.3, 0.4, -0.4, 0.7, 0.3)],
+  melter: () => [Cy(0.8, 0.8, 0.25, 0, 0, 0, 10), dome(), Cy(0.05, 0.05, 0.55, 0, 0.95, 0, 4)],
+  cracker: () => [Bx(1.5, 0.15, 1.0, 0, 0, 0), Cy(0.3, 0.34, 2.4, -0.42, 0.15, 0, 8), Cy(0.26, 0.3, 1.8, 0.42, 0.15, 0, 8), Bx(0.9, 0.12, 0.18, 0, 1.3, 0)],
+  factory: () => [Bx(1.6, 0.75, 1.3, 0, 0, 0), Bx(1.6, 0.3, 0.3, 0, 0.75, -0.45), Bx(1.6, 0.45, 0.3, 0, 0.75, 0), Bx(1.6, 0.3, 0.3, 0, 0.75, 0.45), Cy(0.1, 0.12, 1.1, -0.65, 0.75, 0.45, 6)],
+  store: () => [Bx(0.7, 0.55, 0.7, -0.4, 0, -0.3), Bx(0.7, 0.55, 0.7, 0.4, 0, -0.25), Bx(0.7, 0.55, 0.7, -0.05, 0, 0.45), Bx(0.62, 0.45, 0.62, 0, 0.55, -0.05)],
+  pad: () => [Cy(0.78, 0.85, 0.12, 0, 0, 0, 10), Cy(0.13, 0.13, 0.9, 0, 0.12, 0, 8), Cy(0.0, 0.13, 0.36, 0, 1.02, 0, 8), Bx(0.6, 0.2, 0.05, 0, 0.12, 0), Bx(0.05, 0.2, 0.6, 0, 0.12, 0)],
+};
+const BCOL = { hq: 0x5ee6ff, drill: 0xe6edf2, smelter: 0xff9a55, melter: 0x6fb8ff, cracker: 0xb8f06a, factory: 0xffd9a0, store: 0xaab8c8, pad: 0xffe27a };
+const bMesh = {}; for (const k in SHAPES) { const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x39434f }); mat.clippingPlanes = clip; const m = new THREE.InstancedMesh(mergeGeometries(SHAPES[k]()), mat, 40); m.frustumCulled = false; m.count = 0; m.setColorAt(0, cc.setHex(0)); gL1.add(m); bMesh[k] = m; }
+const ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(1.0, 1.15, 20).rotateX(-Math.PI / 2), bm(0xffffff, { op: 0.95, dbl: true, dw: false }), 64); ringMesh.frustumCulled = false; ringMesh.count = 0; ringMesh.setColorAt(0, cc.setHex(0)); gL1.add(ringMesh);
+const linkGeo = new THREE.BufferGeometry(); linkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(120 * 3), 3)); linkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(120 * 3), 3));
+const linkMat = new THREE.LineBasicMaterial({ vertexColors: true }); linkMat.clippingPlanes = clip; const linkLines = new THREE.LineSegments(linkGeo, linkMat); linkLines.frustumCulled = false; gL1.add(linkLines);
+const dotMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), 360); dotMesh.material.clippingPlanes = clip; dotMesh.frustumCulled = false; dotMesh.count = 0; dotMesh.setColorAt(0, cc.setHex(0)); gL1.add(dotMesh);
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.4).translate(0, 0.8, 0), bm(0x55ff88, { op: 0.35, dw: false })); ghost.visible = false; gL1.add(ghost);
+const cellFrame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CS, 0.1, CS)), lm(0xffffff, 0.9)); cellFrame.visible = false; gL1.add(cellFrame);
+const blockMesh = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 4.2).translate(0, 1.6, 0), bm(0x7fe8ff, { op: 0.4, add: true, dw: false })); const blockEdge = new THREE.LineSegments(new THREE.EdgesGeometry(blockMesh.geometry), lm(0xbff6ff, 1)); blockMesh.add(blockEdge); blockMesh.visible = false; gL1.add(blockMesh);
+const streakMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 2.6, 0.16), new THREE.MeshBasicMaterial({ color: 0xffe9b0 }), 24); streakMesh.material.clippingPlanes = clip; streakMesh.frustumCulled = false; streakMesh.count = 0; streakMesh.setColorAt(0, cc.setHex(0)); gL1.add(streakMesh);
+const view1 = { sid: -1, ver: -1, fold: -1, adjKey: '' };
+const STC = { ok: 0x55ff88, wait: 0xffc24a, bad: 0xff4b4b };
+function rebuildSite(st) {
+  view1.sid = st.id; view1.ver = st.ver; view1.fold = st.folded ? 1 : 0; terrainSeed(st.id);
+  let n = 0; for (let i = 0; i < st.cells.length; i++) { const c = st.cells[i]; if (!c) continue; const cx = i % GW, cy = (i / GW) | 0; const k = 0.75 + 0.3 * (c.r - 0.5); setM(depMesh, n, cxX(cx), 0, cyZ(cy), k, 1, k); setM(depGlow, n, cxX(cx), 0, cyZ(cy), k, 1, k); cc.setHex(gcol[c.t]).multiplyScalar(0.4 + 0.6 * (c.r - 0.5)); depMesh.setColorAt(n, cc); cc.setHex(gcol[c.t]); depGlow.setColorAt(n, cc); n++; }
+  depMesh.count = n; depMesh.instanceMatrix.needsUpdate = true; depMesh.instanceColor.needsUpdate = true; depGlow.count = n; depGlow.instanceMatrix.needsUpdate = true; depGlow.instanceColor.needsUpdate = true;
+  const pos = linkGeo.attributes.position, col = linkGeo.attributes.color; let k = 0;
+  for (const l of st.links) { const a = SIM.bById(st, l.a), b = SIM.bById(st, l.b); if (!a || !b || k >= 59) continue; const y = 0.4; pos.setXYZ(k * 2, cxX(a.cx), y, cyZ(a.cy)); pos.setXYZ(k * 2 + 1, cxX(b.cx), y, cyZ(b.cy)); const c = l.lv === 2 ? [1, 0.8, 0.3] : [0.4, 0.9, 1]; col.setXYZ(k * 2, ...c); col.setXYZ(k * 2 + 1, ...c); k++; }
+  linkGeo.setDrawRange(0, k * 2); pos.needsUpdate = true; col.needsUpdate = true; view1.nl = k;
+}
+function placeBuildings(st, fk) {
+  const cnt = {}; let r = 0;
+  for (const b of st.b) {
+    const m = bMesh[b.type], i = cnt[b.type] || 0; cnt[b.type] = i + 1; if (i >= 40) continue;
+    const s = 1 - fk, x = cxX(b.cx) * s, z = cyZ(b.cy) * s, y = 0.17;
+    setM(m, i, x, y, z, Math.max(0.001, s), Math.max(0.001, s), Math.max(0.001, s), 0);
+    cc.setHex(BCOL[b.type]);
+    m.setColorAt(i, cc);
+    if (r < 64) { setM(ringMesh, r, x, 0.2, z, Math.max(0.001, s), 1, Math.max(0.001, s), 0); cc.setHex(STC[b.st] || 0x55ff88); ringMesh.setColorAt(r, cc); r++; }
+  }
+  for (const k in bMesh) { bMesh[k].count = cnt[k] || 0; bMesh[k].instanceMatrix.needsUpdate = true; if (bMesh[k].instanceColor) bMesh[k].instanceColor.needsUpdate = true; }
+  ringMesh.count = r; ringMesh.instanceMatrix.needsUpdate = true; ringMesh.instanceColor.needsUpdate = true;
+}
+function recolorRings(st) { let r = 0; for (const b of st.b) { if (r >= 64) break; cc.setHex(STC[b.st] || 0x55ff88); ringMesh.setColorAt(r++, cc); } ringMesh.instanceColor.needsUpdate = true; }
+
+// ----- Уровень 2: планета -----
+const GLOBE_R = 2.4, GLOBE_C = new THREE.Vector3(0, 3.4, 0);
+const globe = new THREE.Mesh(new THREE.SphereGeometry(GLOBE_R, 28, 18), bm(0x3fbf8a, { op: 0.85, dw: true })); globe.position.copy(GLOBE_C); globe.userData = { type: 'globe' }; gL2.add(globe);
+const globeWire = new THREE.Mesh(new THREE.SphereGeometry(GLOBE_R * 1.07, 24, 14), bm(0x9ff3ff, { op: 0.13, add: true, dw: false })); globeWire.position.copy(GLOBE_C); gL2.add(globeWire);
+const ORB_R = 4.1;
+const orbitRing = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(Math.cos(i / 64 * 6.2832) * ORB_R, 0, Math.sin(i / 64 * 6.2832) * ORB_R))), lm(0x5ee6ff, 0.7)); orbitRing.position.copy(GLOBE_C); orbitRing.rotation.x = 0.35; gL2.add(orbitRing);
+const station = new THREE.Mesh(mergeGeometries([Bx(1.1, 0.5, 0.7, 0, -0.25, 0), Bx(2.2, 0.08, 0.5, 0, 0, 0), Cy(0.2, 0.2, 0.7, 0, 0.2, 0, 6)]), bm(0xffe27a, { op: 0.9, add: true, dw: false })); station.userData = { type: 'station' }; station.scale.setScalar(0.6); gL2.add(station);
+const stationPick = new THREE.Mesh(new THREE.SphereGeometry(1.4, 6, 4), new THREE.MeshBasicMaterial({ visible: false })); stationPick.userData = { type: 'station' }; station.add(stationPick);
+const SLOT_DIR = [[-0.62, 0.42, 0.66], [0.6, 0.44, 0.66], [0, 0.9, 0.44], [-0.8, -0.1, 0.6], [0.8, -0.1, 0.6], [0, -0.5, 0.86]].map(a => new THREE.Vector3(...a).normalize());
+const slotPos = i => SLOT_DIR[i].clone().multiplyScalar(GLOBE_R).add(GLOBE_C);
+const markers = [];
+for (let i = 0; i < 6; i++) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.17, 0.55, 8).translate(0, 0.27, 0), bm(0x888888, { op: 0.9, dw: false })); m.position.copy(slotPos(i)); m.quaternion.setFromUnitVectors(UP, SLOT_DIR[i]);
+  m.userData = { type: 'slot', i }; gL2.add(m);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 20), bm(0xffffff, { op: 0.0, dbl: true, dw: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; m.add(ring);
+  markers.push({ m, ring, label: null });
+}
+const railGeo = new THREE.BufferGeometry(); railGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(120 * 3), 3)); const railLine = new THREE.LineSegments(railGeo, lm(0xffe27a, 1)); railLine.frustumCulled = false; gL2.add(railLine);
+const cableGeo = new THREE.BufferGeometry(); cableGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); const cableLine = new THREE.Line(cableGeo, lm(0x9ff3ff, 1)); cableLine.frustumCulled = false; gL2.add(cableLine);
+const capMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.26, 0.08), new THREE.MeshBasicMaterial({ color: 0xffe9b0 }), 32); capMesh.material.clippingPlanes = clip; capMesh.frustumCulled = false; capMesh.count = 0; capMesh.setColorAt(0, cc.setHex(0xffe9b0)); gL2.add(capMesh);
+
+// ----- Уровень 3: система -----
+const star = new THREE.Mesh(new THREE.SphereGeometry(1.9, 18, 12), new THREE.MeshBasicMaterial({ color: 0xfff2b0 })); star.material.clippingPlanes = clip; star.position.y = 0.9; gL3.add(star);
+const starHalo = new THREE.Mesh(new THREE.SphereGeometry(3.1, 16, 10), bm(0xffc040, { op: 0.16, add: true, dw: false })); star.add(starHalo);
+const starRays = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.OctahedronGeometry(3.6, 0)), lm(0xffe9a0, 0.7)); star.add(starRays);
+const ORB3 = { taiga: { r: 5.6, a: 0.6, w: 0.020, rad: 0.85 }, kremen: { r: 8.6, a: 2.4, w: 0.014, rad: 0.8 }, yar: { r: 11.6, a: 4.2, w: 0.010, rad: 0.75 }, capital: { r: 14.2, a: 5.4, w: 0.007, rad: 1.25 } };
+const pMesh = {}, pPos = {};
+for (const p of SIM.PIDS) {
+  const o = ORB3[p]; const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(Math.cos(i / 64 * 6.2832) * o.r, 0.4, Math.sin(i / 64 * 6.2832) * o.r * 0.62))), lm(0x2fb8d8, 0.3)); gL3.add(ring);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(o.rad, 16, 12), bm(PCOL[p], { op: 0.85, dw: true })); m.userData = { type: 'planet', id: p }; gL3.add(m); pMesh[p] = m; pPos[p] = new THREE.Vector3();
+  if (p === 'capital') { const r2 = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 24), bm(0xffd479, { op: 0.7, dbl: true, dw: false })); r2.rotation.x = -Math.PI / 2; m.add(r2); }
+}
+const gate = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.15, 6, 20), bm(0x667788, { op: 0.8, dw: false })); gate.position.set(-12.8, 1.5, -7.2); gate.rotation.x = 0.5; gate.userData = { type: 'gate' }; gL3.add(gate);
+const LANES = [['taiga', 'kremen'], ['taiga', 'capital'], ['kremen', 'capital'], ['taiga', 'yar'], ['yar', 'capital'], ['kremen', 'yar']];
+const laneLines = LANES.map(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(21 * 3), 3)); const l = new THREE.Line(g, lm(0x2fb8d8, 0.25)); l.frustumCulled = false; gL3.add(l); return l; });
+const routeLines = []; for (let i = 0; i < 8; i++) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(21 * 3), 3)); const l = new THREE.Line(g, lm(0xffffff, 1)); l.frustumCulled = false; l.visible = false; l.userData = { type: 'rline', i }; gL3.add(l); routeLines.push(l); }
+const shipMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.35, 0.7), new THREE.MeshBasicMaterial({ color: 0xffffff }), 48); shipMesh.material.clippingPlanes = clip; shipMesh.frustumCulled = false; shipMesh.count = 0; shipMesh.setColorAt(0, cc.setHex(0xffffff)); gL3.add(shipMesh);
+const flashes = []; for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.9, 20), bm(0xff3030, { op: 0.9, dbl: true, dw: false })); m.rotation.x = -Math.PI / 2; m.visible = false; gL3.add(m); flashes.push({ m, t0: -9 }); }
+function arcPt(a, b, u, out) {
+  const A = pPos[a], B = pPos[b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, h = 2.2 + A.distanceTo(B) * 0.12, v = 1 - u;
+  out.x = v * v * A.x + 2 * v * u * mx + u * u * B.x; out.z = v * v * A.z + 2 * v * u * mz + u * u * B.z; out.y = v * v * A.y + 2 * v * u * (Math.max(A.y, B.y) + h) + u * u * B.y; return out;
+}
+const tv = new THREE.Vector3();
+function updateLanes() {
+  const tt = NOW();
+  for (const p of SIM.PIDS) { const o = ORB3[p], a = o.a + tt * o.w; pPos[p].set(Math.cos(a) * o.r, 0.9, Math.sin(a) * o.r * 0.62); pMesh[p].position.copy(pPos[p]); }
+  LANES.forEach(([a, b], i) => { const pa = laneLines[i].geometry.attributes.position; for (let k = 0; k <= 20; k++) { arcPt(a, b, k / 20, tv); pa.setXYZ(k, tv.x, tv.y, tv.z); } pa.needsUpdate = true; });
+  S.routes.forEach((r, i) => { const l = routeLines[i]; if (!l) return; l.visible = true; l.material.color.setHex(r.escort ? 0x6bff9e : gcol[r.g]); l.userData.rid = r.id; const pa = l.geometry.attributes.position; for (let k = 0; k <= 20; k++) { arcPt(r.from, r.to, k / 20, tv); tv.y += 0.1 * (i % 3); pa.setXYZ(k, tv.x, tv.y, tv.z); } pa.needsUpdate = true; });
+  for (let i = S.routes.length; i < 8; i++) routeLines[i].visible = false;
+}
+
+// ---------- экраны (канвас-текстуры) ----------
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function makeScreen(W, H, pw, ph, transparent) {
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d'); const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: !!transparent });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat);
+  const hl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
+  hl.position.z = 0.003; hl.visible = false; mesh.add(hl);
+  const scr = { W, H, pw, ph, canvas, ctx, tex, mesh, hl, buttons: [], key: '', hoverBtn: null };
+  mesh.userData = { type: 'screen', scr }; return scr;
+}
+const tx = (x, y, t, s, c, a, w, m) => ({ k: 't', x, y, t: String(t), s: s || 22, c: c || '#d8f4ff', a: a || 'left', w: w || 500, m: m || 0 });
+const br = (x, y, w, h, f, c) => ({ k: 'b', x, y, w, h, f: Math.round(SIM.clamp(f, 0, 1) * 100) / 100, c: c || '#5ee6ff' });
+const bt = (x, y, w, h, t, on, o) => { o = o || {}; return { k: 'x', x, y, w, h, t, on, en: o.en !== false, act: !!o.act, s: o.s || 22, c: o.c || '', sub: o.sub || '' }; };
+const bg = (c, f) => ({ k: 'g', c: c || '#4fd8f2', f: f || 'rgba(5,16,22,0.94)', r: 0 });
+const fontSet = (ctx, s, w) => { ctx.font = `${w} ${s}px ${FONT}`; };
+function paint(scr, items) {
+  const { ctx, W, H } = scr; ctx.clearRect(0, 0, W, H); let i0 = 0;
+  const g = items[0] && items[0].k === 'g' ? items[0] : bg(); if (items[0] && items[0].k === 'g') i0 = 1;
+  ctx.fillStyle = g.f; if (g.r) { rr(ctx, 1, 1, W - 2, H - 2, g.r); ctx.fill(); } else ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = g.c; ctx.lineWidth = 4; if (g.r) { rr(ctx, 2, 2, W - 4, H - 4, g.r); ctx.stroke(); } else ctx.strokeRect(2, 2, W - 4, H - 4);
+  for (let i = i0; i < items.length; i++) {
+    const o = items[i];
+    if (o.k === 't') { let s = o.s; fontSet(ctx, s, o.w); if (o.m) while (s > 14 && ctx.measureText(o.t).width > o.m) { s--; fontSet(ctx, s, o.w); } ctx.fillStyle = o.c; ctx.textAlign = o.a; ctx.textBaseline = 'middle'; ctx.fillText(o.t, o.x, o.y); }
+    else if (o.k === 'b') { ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(o.x, o.y, o.w, o.h); ctx.fillStyle = o.c; ctx.fillRect(o.x, o.y, o.w * o.f, o.h); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1); }
+    else if (o.k === 'x') {
+      ctx.fillStyle = !o.en ? 'rgba(30,40,46,0.9)' : o.act ? 'rgba(30,150,170,0.95)' : (o.c || 'rgba(18,84,104,0.9)'); rr(ctx, o.x, o.y, o.w, o.h, 8); ctx.fill();
+      ctx.strokeStyle = !o.en ? '#3a4a52' : o.act ? '#bff6ff' : '#4fd8f2'; ctx.lineWidth = 2; ctx.stroke();
+      const ty = o.sub ? o.y + o.h * 0.34 : o.y + o.h / 2; let s = o.s; fontSet(ctx, s, 600); while (s > 14 && ctx.measureText(o.t).width > o.w - 14) { s--; fontSet(ctx, s, 600); }
+      ctx.fillStyle = !o.en ? '#74868f' : '#f0fcff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.t, o.x + o.w / 2, ty);
+      if (o.sub) { let s2 = 17; fontSet(ctx, s2, 500); while (s2 > 13 && ctx.measureText(o.sub).width > o.w - 14) { s2--; fontSet(ctx, s2, 500); } ctx.fillStyle = !o.en ? '#74868f' : '#a8e6f5'; ctx.fillText(o.sub, o.x + o.w / 2, o.y + o.h * 0.72); }
+    }
+  }
+  scr.tex.needsUpdate = true;
+}
+function refresh(scr, items) { scr.buttons = items.filter(o => o.k === 'x' && o.en); const key = JSON.stringify(items); if (key !== scr.key) { scr.key = key; paint(scr, items); } }
+function setHover(scr, px, py) {
+  let b = null; if (px != null) for (const o of scr.buttons) if (px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h) { b = o; break; }
+  scr.hoverBtn = b;
+  if (b) { scr.hl.visible = true; scr.hl.scale.set(b.w / scr.W * scr.pw, b.h / scr.H * scr.ph, 1); scr.hl.position.x = (b.x + b.w / 2) / scr.W * scr.pw - scr.pw / 2; scr.hl.position.y = scr.ph / 2 - (b.y + b.h / 2) / scr.H * scr.ph; } else scr.hl.visible = false;
+  return b;
+}
+const scrA = makeScreen(800, 500, 0.52, 0.325), scrB = makeScreen(800, 500, 0.52, 0.325), scrC = makeScreen(540, 300, 0.34, 0.189);
+for (const [s, x] of [[scrA, -0.47], [scrB, 0.47]]) { s.mesh.position.set(x, 1.04, 0.92); s.mesh.rotation.set(-0.95, -Math.sign(x) * 0.42, 0, 'YXZ'); scene.add(s.mesh); }
+scrC.mesh.position.set(0, 1.01, 0.98); scrC.mesh.rotation.set(-1.0, 0, 0, 'YXZ'); scene.add(scrC.mesh);
+const scrW = makeScreen(1600, 560, 3.2, 1.12), scrM = makeScreen(1600, 560, 3.2, 1.12);
+scrW.mesh.position.set(-1.75, 2.55, -2.74); scrM.mesh.position.set(1.75, 2.55, -2.74); scrW.mesh.rotation.y = 0.14; scrM.mesh.rotation.y = -0.14; scene.add(scrW.mesh, scrM.mesh);
+for (const x of [-1.75, 1.75]) { const f = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.2, 0.04), new THREE.MeshLambertMaterial({ color: 0x0d1115 })); f.position.set(x, 2.55, -2.78); f.rotation.y = x < 0 ? 0.14 : -0.14; scene.add(f); }
+
+// ---------- состояние интерфейса ----------
+const ui = { level: 1, planet: 'taiga', sel: null, tool: null, linkA: null, msg: '', msgT: 0, tip: '', speed: 1, bTab: 0, base: 'taiga', p3: { from: null, to: null }, trip: { g: null, n: 60, shipI: 0, escort: false, rule: 'full' }, ghost: null, foldK: 0, foldT: 0 };
+const say = t => { ui.msg = t; ui.msgT = NOW() + 5; };
+const siteNow = () => SIM.curSite(S);
+const clockStr = () => { const m = Math.floor(S.t / 60), s = Math.floor(S.t % 60); return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); };
+const goodsList = o => Object.keys(o).map(g => GN[g] + ' ' + o[g]).join(', ') || '—';
+function setLevel(n) { ui.level = n; ui.sel = null; ui.tool = null; ui.linkA = null; gL1.visible = n === 1; gL2.visible = n === 2; gL3.visible = n === 3; if (n === 2 && !ui.planet) ui.planet = 'taiga'; }
+function setTool(k) { ui.tool = ui.tool === k ? null : k; ui.linkA = null; if (ui.tool) ui.sel = null; }
+function nextHint() {
+  const st = siteNow(), pad = st.b.find(b => b.type === 'pad');
+  if (!S.ms[1]) {
+    if (!st.b.some(b => b.type === 'drill')) return 'Шаг 1: поставь Бур на цветную залежь (клавиша 1)';
+    if (!st.b.some(b => BT[b.type].in)) return 'Шаг 2: рядом Плавильня (клавиша 2)';
+    if (!pad) return 'Шаг 3: Стартовый стол (клавиша 7)';
+    if (st.links.length < 2) return 'Шаг 4: связи. L, клик на здание, клик на другое';
+    if (!pad.inv || SIM.total(pad.inv) < 1) return 'Жди: груз идёт на стол. Клик по столу — карточка';
+    return 'Клик по столу и «Запустить вручную»';
+  }
+  if (!S.ms[2]) return 'Теперь «Поручить: запускать, когда полон» (клик по столу)';
+  if (!S.ms[3]) return 'Продай груз: вкладка «Планета» (F2), кнопка «Прод.»';
+  if (!S.ms[4]) return 'Держи всё зелёным 60 с — тогда «Свернуть в блок»';
+  if (!S.ms[5]) return 'Скопируй проект на другой слот (Планета, F2)';
+  if (!S.ms[6]) return 'Купи Буксир и отправь рейс (Система, F3)';
+  if (!S.ms[7]) return 'Сделай рейс маршрутом';
+  if (!S.ms[8]) return 'Цель: детали. Нужны металл и полимер (газ с Кремня)';
+  return '';
+}
+
+// ---------- модели экранов ----------
+function modelC() {
+  const it = [bg('#5ee6ff', 'rgba(3,12,17,0.96)')];
+  ['Участок', 'Планета', 'Система'].forEach((n, i) => it.push(bt(8 + i * 178, 8, 170, 54, n, () => setLevel(i + 1), { act: ui.level === i + 1, s: 24, sub: 'F' + (i + 1) })));
+  [1, 3, 10].forEach((v, i) => it.push(bt(8 + i * 76, 74, 70, 46, '×' + v, () => { ui.speed = v; }, { act: ui.speed === v, s: 24 })));
+  it.push(tx(250, 88, fm(S.money) + ' кр', 36, S.money < 100 ? '#ff8a6b' : '#ffd479', 'left', 700, 280));
+  it.push(tx(250, 118, 'время ' + clockStr() + ' · игроков ' + S.nPlayers, 19, '#9fe9ff', 'left', 500, 280));
+  const m = NOW() < ui.msgT ? ui.msg : ui.tip || '';
+  it.push(tx(10, 150, m, 20, NOW() < ui.msgT ? '#ffd479' : '#a8e6f5', 'left', 500, 520));
+  const h = nextHint(); it.push(tx(10, 184, h, 19, '#8fe05a', 'left', 500, 520));
+  const n = SIM.nodes(S); it.push(tx(10, 220, 'Узлов в симуляции: было ' + n.expanded + ' → стало ' + n.actual, 20, '#e8fbff', 'left', 600, 520));
+  it.push(tx(10, 252, n.actual < n.expanded ? 'Свёрнутые заводы почти ничего не стоят серверу' : 'Сверни устойчивый участок: сервер скажет спасибо', 17, '#9fe9ff', 'left', 500, 520));
+  it.push(tx(10, 282, 'Колесо — масштаб · двойной клик — вглубь · Esc — отмена', 16, '#7fa8b4', 'left', 400, 520));
+  return it;
+}
+const statusRu = { ok: 'работает', wait: 'ждёт', bad: 'стоит' };
+function modelB1() {
+  const st = siteNow(), it = [];
+  it.push(tx(24, 28, 'Постройки · ' + st.name, 28, '#7fe8ff', 'left', 700, 500));
+  const eu = SIM.energyUsed(st), ec = SIM.energyCap(st);
+  it.push(tx(776, 28, 'энергия ' + eu + '/' + ec, 22, eu > ec - 2 ? '#ffb36b' : '#9fe9ff', 'right', 600));
+  const lab = { drill: 'Бур', smelter: 'Плавильня', melter: 'Растопка', cracker: 'Крекинг', factory: 'Цех деталей', store: 'Склад', pad: 'Стартовый стол' };
+  SIM.BUILD_KEYS.forEach((k, i) => { const T = BT[k]; it.push(bt(20 + (i % 2) * 392, 60 + Math.floor(i / 2) * 74, 380, 66, (i + 1) + '  ' + lab[k], () => setTool(k), { act: ui.tool === k, en: !st.folded, s: 24, sub: T.cost + ' кр · ' + T.en + ' эн' + (k === 'drill' ? ' · на залежь' : '') })); });
+  it.push(bt(412, 282, 380, 66, 'L  Связь', () => setTool('link'), { act: ui.tool === 'link', en: !st.folded, s: 24, sub: '10 кр на клетку · до 7 · ×2 за 100 кр' }));
+  it.push(bt(20, 362, 380, 56, 'X  Снести', () => setTool('demolish'), { act: ui.tool === 'demolish', en: !st.folded, s: 22, sub: 'вернёт половину' }));
+  it.push(bt(412, 362, 380, 56, 'Esc  Отмена', () => { ui.tool = null; ui.linkA = null; ui.sel = null; }, { s: 22 }));
+  const g = ui.ghost; it.push(tx(24, 450, st.folded ? 'Участок свёрнут в блок: правь через «Развернуть»' : ui.tool === 'link' ? (ui.linkA ? 'Кликни второе здание' : 'Кликни первое здание') : g ? g.msg : ui.tool ? 'Наведи на клетку' : 'Выбери постройку или кликни по зданию', 21, g && !g.ok && ui.tool ? '#ff8a6b' : '#a8e6f5', 'left', 500, 760));
+  it.push(tx(24, 482, 'Поток сам идёт по связям: переработка → склад → стол', 18, '#7fa8b4', 'left', 400, 760));
+  return it;
+}
+const AUTO_STEPS = [null, 20, 50, 100, 200];
+function modelB2() {
+  const P = S.planets[ui.planet], it = [], tax = SIM.TAX[ui.planet];
+  it.push(bt(20, 10, 56, 44, '‹', () => cyclePlanet(-1), { s: 28 })); it.push(bt(84, 10, 56, 44, '›', () => cyclePlanet(1), { s: 28 }));
+  it.push(tx(156, 32, 'Орбита: ' + PN[ui.planet], 28, '#7fe8ff', 'left', 700, 400));
+  it.push(tx(24, 76, ui.planet === 'capital' ? 'Глубокий рынок ядра, налога нет' : tax.o ? 'налог ' + Math.round(tax.r * 100) + '% — получает ' + tax.o + ' (игрок)' : 'станция без хозяина, налога нет', 20, '#9fe9ff', 'left', 500, 760));
+  SIM.GOODS.forEach((g, i) => {
+    const y = 104 + i * 49, pr = SIM.price(S, ui.planet, g), tr = SIM.trend(S, ui.planet, g), n = P.hangar[g], auto = P.auto[g];
+    it.push(tx(20, y + 22, cap1(GN[g]), 22, hex(gcol[g]), 'left', 600, 150)); it.push(tx(172, y + 22, 'в ангаре ' + fm(n), 20, '#d8f4ff', 'left', 500, 160));
+    it.push(tx(338, y + 22, (pr >= 10 ? Math.round(pr) : pr.toFixed(1)) + ' кр ' + (tr > 0 ? '▲' : tr < 0 ? '▼' : '►'), 21, tr > 0 ? '#8fe05a' : tr < 0 ? '#ff8a6b' : '#d8f4ff', 'left', 600, 150));
+    it.push(bt(488, y, 84, 44, '10', () => doSell(g, 10), { en: n > 0, s: 21 })); it.push(bt(578, y, 84, 44, 'Всё', () => doSell(g, n), { en: n > 0, s: 21 }));
+    it.push(bt(668, y, 118, 44, auto == null ? 'Авто' : '≥ ' + auto, () => { const i2 = (AUTO_STEPS.indexOf(auto == null ? null : auto) + 1) % AUTO_STEPS.length; const r = SIM.autoSell(S, ui.planet, g, AUTO_STEPS[i2]); if (r.error) say(r.error); else say(AUTO_STEPS[i2] == null ? 'Авто-продажа выключена' : 'Поручено: продавать, когда больше ' + AUTO_STEPS[i2]); }, { act: auto != null, s: 20 }));
+  });
+  it.push(tx(24, 466, 'Ангар ' + fm(SIM.total(P.hangar)) + ' / ' + SIM.HCAP + ' · «10»/«Всё» — рукой, «Авто» — поручить', 19, '#7fa8b4', 'left', 400, 760));
+  it.push(tx(24, 490, 'Первую продажу сделай рукой — потом можно поручить', 18, '#7fa8b4', 'left', 400, 760));
+  return it;
+}
+function cyclePlanet(d) { const l = SIM.PIDS; ui.planet = l[(l.indexOf(ui.planet) + d + l.length) % l.length]; ui.sel = null; view2.key = ''; }
+function doSell(g, n) { const r = SIM.sell(S, ui.planet, g, n); say(r.error || 'Продано ' + r.n + ' ' + GN[g] + ': +' + fm(r.rev) + ' кр' + (r.tax ? ' (налог ' + r.tax + ')' : '')); }
+function modelB3() {
+  const it = [];
+  it.push(bt(20, 10, 190, 48, 'Заказы', () => { ui.bTab = 0; }, { act: ui.bTab === 0, s: 24 })); it.push(bt(220, 10, 190, 48, 'Флот', () => { ui.bTab = 1; }, { act: ui.bTab === 1, s: 24 }));
+  it.push(tx(776, 34, 'ангар ' + PN[ui.planet] + ': ' + fm(SIM.total(S.planets[ui.planet].hangar)), 18, '#7fa8b4', 'right', 400, 360));
+  if (ui.bTab === 0) {
+    if (!S.contracts.length) it.push(tx(24, 120, 'Новые заказы скоро появятся', 22));
+    S.contracts.slice(0, 3).forEach((c, i) => {
+      const y = 70 + i * 140, left = Math.max(0, Math.round((c.exp - S.t) / 60)), col = c.kind === 'project' ? '#e36bff' : c.kind === 'haul' ? '#ffc24b' : '#8fe05a';
+      it.push(tx(24, y + 16, (c.kind === 'project' ? 'ПРОЕКТ' : c.kind === 'haul' ? 'РЕЙС' : 'ПОКУПКА') + ' · ещё ' + left + ' мин', 18, col, 'left', 700));
+      it.push(tx(24, y + 50, c.text, 21, '#e8fbff', 'left', 600, 560)); it.push(tx(24, y + 84, c.sub, 18, '#9fe9ff', 'left', 500, 560));
+      it.push(bt(600, y + 28, 180, 64, c.kind === 'project' ? 'Купить' : 'Выполнить', () => { const r = SIM.acceptContract(S, c.id); say(r.error || 'Готово'); }, { s: 22, sub: c.kind === 'project' ? '−' + fm(c.t.price) + ' кр' : '+' + fm(c.reward) + ' кр' }));
+    });
+  } else {
+    it.push(bt(20, 66, 500, 44, 'База нового корабля: ' + PN[ui.base] + '  ▸', () => { const l = SIM.PIDS; ui.base = l[(l.indexOf(ui.base) + 1) % l.length]; }, { s: 21 }));
+    SIM.SHIP_KEYS.forEach((k, i) => {
+      const T = SIM.SHIPS[k], ok = SIM.shipUnlocked(S, k), y = 120 + i * 72, own = S.ships.filter(s => s.type === k).length;
+      it.push(tx(20, y + 20, T.name + ' · ' + T.cap + ' ед · ×' + T.spd, 22, ok ? '#e8fbff' : '#74868f', 'left', 600, 480)); it.push(tx(20, y + 48, ok ? 'топливо ' + T.fuel + ' кр за рейс · есть: ' + own : 'откроется ' + SIM.shipUnlockText(k), 18, ok ? '#9fe9ff' : '#74868f', 'left', 500, 480));
+      it.push(bt(560, y, 224, 62, 'Купить', () => { const r = SIM.buyShip(S, k, ui.base); say(r.error || T.name + ' куплен: база ' + PN[ui.base]); }, { en: ok, s: 22, sub: fm(T.cost) + ' кр' }));
+    });
+    const idle = S.ships.filter(s => !s.trip).length; it.push(tx(24, 430, 'Кораблей: ' + S.ships.length + ' · свободных ' + idle, 20, '#d8f4ff', 'left', 500, 700));
+    it.push(tx(24, 462, 'Корабль привязан к базе и возвращается на неё', 18, '#7fa8b4', 'left', 400, 760));
+  }
+  return it;
+}
+function modelB() { return ui.level === 1 ? modelB1() : ui.level === 2 ? modelB2() : modelB3(); }
+
+function listRates(o) { const a = Object.keys(o).map(g => GN[g] + ' ' + o[g] + '/мин'); return a.length ? a.join(', ') : '—'; }
+function blockCard(st, it) {
+  const blk = S.blocks.find(b => b.id === st.block), pr = blk && S.projects.find(p => p.id === blk.project); if (!blk) return;
+  it.push(tx(24, 34, 'Блок: ' + st.name, 28, '#7fe8ff', 'left', 700, 750));
+  it.push(tx(24, 76, 'Вход: ' + listRates(blk.pass.in), 22, '#ffd479', 'left', 600, 750)); it.push(tx(24, 108, 'Выход: ' + listRates(blk.pass.out), 22, '#8fe05a', 'left', 600, 750));
+  it.push(tx(24, 140, 'Энергия ' + blk.pass.en + ' · содержание ' + blk.pass.upk + ' кр/мин', 20, '#d8f4ff', 'left', 500, 750));
+  it.push(tx(24, 172, 'Узлов: ' + st.nodesExp + ' → 1 · сделано за ' + fm(pr ? pr.buildCost : 0) + ' кр', 20, '#9fe9ff', 'left', 500, 750));
+  it.push(tx(24, 204, 'Работает на ' + pct(blk.eff) + (blk.idle ? ' · нет денег' : ''), 20, blk.eff < 0.6 ? '#ff8a6b' : '#d8f4ff', 'left', 500, 750));
+  it.push(bt(20, 240, 760, 56, 'Копировать на слот…', () => { ui.planet = st.planet; setLevel(2); say('Выбери свободный слот и «Копия»'); }, { s: 24, en: !!pr && !pr.sold, sub: 'за ' + fm(pr ? Math.round(pr.buildCost * 0.9) : 0) + ' кр · колонна идёт 90 с' }));
+  it.push(bt(20, 306, 760, 56, 'Продать проект', () => { const r = SIM.sellProject(S, pr.id); say(r.error || '+' + fm(r.money) + ' кр. Боты построят две копии'); }, { s: 24, en: !!pr && !pr.sold, sub: 'сейчас ' + fm(pr ? pr.buildCost * 2 : 0) + ' кр, но рынок станет теснее' }));
+  it.push(bt(20, 372, 760, 56, 'Развернуть', () => { const r = SIM.unfoldSite(S, st.id); say(r.error || 'Развёрнут: можно править'); }, { s: 24, en: !!pr && !pr.sold, sub: pr && pr.sold ? 'проект продан — назад нельзя' : 'вернуть здания и править' }));
+}
+function modelA1() {
+  const st = siteNow(), it = [], pad = st.b.find(b => b.type === 'pad');
+  if (st.folded) { blockCard(st, it); return it; }
+  const sb = ui.sel && ui.sel.k === 'b' ? SIM.bById(st, ui.sel.id) : null;
+  if (sb) {
+    const T = BT[sb.type]; it.push(tx(24, 34, T.name, 30, '#7fe8ff', 'left', 700, 560));
+    const col = sb.st === 'ok' ? '#6bff9e' : sb.st === 'wait' ? '#ffc24a' : '#ff6b6b'; it.push(tx(776, 34, statusRu[sb.st] || '', 24, col, 'right', 700));
+    let y = 76; if (sb.why) { it.push(tx(24, y, sb.why, 20, col, 'left', 600, 750)); y += 34; }
+    if (sb.type === 'drill') it.push(tx(24, y, cap1(GN[sb.dt]) + ', богатство ×' + sb.rich + ' → ' + (SIM.DRILL * sb.rich).toFixed(1).replace('.', ',') + ' в мин', 20, '#ffd479', 'left', 500, 750));
+    else if (T.in) it.push(tx(24, y, Object.keys(T.in).map(g => T.in[g] + ' ' + GN[g]).join(' + ') + ' → ' + Object.keys(T.out).map(g => T.out[g] + ' ' + GN[g]).join(', ') + ' · до ' + T.bpm + ' раз в мин', 19, '#ffd479', 'left', 500, 750));
+    y += 36; const inv = GOODS.filter(g => (sb.inv[g] || 0) > 0); it.push(tx(24, y, 'Внутри: ' + (inv.length ? inv.map(g => GN[g] + ' ' + sb.inv[g]).join(', ') : 'пусто'), 20, '#d8f4ff', 'left', 500, 750)); y += 40;
+    if (sb.type === 'pad') {
+      const cd = Math.ceil(sb.cd);
+      it.push(bt(20, y, 760, 54, st.manual ? 'Запустить вручную' : 'Запустить вручную: первый раз', () => { const r = SIM.launchManual(S, st.id); say(r.error || 'Капсула ушла: ' + r.n + ' ед.'); }, { s: 24, en: SIM.total(sb.inv) > 0 && cd <= 0, sub: cd > 0 ? 'остывает ' + cd + ' с' : SIM.MANUAL_FEE + ' кр · капсула до 20 ед · полёт 20 с' }));
+      it.push(bt(20, y + 64, 760, 54, sb.deleg ? 'Запуски поручены (выкл)' : 'Поручить: запускать, когда полон', () => { const r = SIM.delegateLaunch(S, st.id, !sb.deleg); say(r.error || (sb.deleg ? 'Поручено: капсула уйдёт сама' : 'Запуски снова вручную')); }, { s: 24, act: sb.deleg, en: st.manual, sub: st.manual ? 'стол сам шлёт 20 ед. по 30 кр' : 'откроется после первого ручного запуска' }));
+      it.push(tx(24, y + 142, 'Сейчас: ' + (S.planets[st.planet].tier === 'rocket' ? 'ракеты' : S.planets[st.planet].tier === 'catapult' ? 'катапульта' : 'лифт') + ' · на столе ' + SIM.total(sb.inv) + ' / ' + SIM.PADCAP, 19, '#9fe9ff', 'left', 500, 750));
+    } else if (sb.type === 'hq') {
+      it.push(tx(24, y, 'Спускать с орбиты в этот участок:', 20, '#ffd479', 'left', 600, 750));
+      GOODS.forEach((g, i) => it.push(bt(20 + (i % 4) * 192, y + 14 + Math.floor(i / 4) * 54, 184, 48, (st.desc[g] ? '✓ ' : '') + GN[g], () => SIM.setDesc(S, st.id, g), { act: !!st.desc[g], s: 21 })));
+      const nx = st.hqLvl < 3 ? SIM.HQ_UP[st.hqLvl + 1] : 0;
+      it.push(bt(20, y + 130, 760, 52, st.hqLvl < 3 ? 'Энергия ' + SIM.energyCap(st) + ' → ' + SIM.HQ_EN[st.hqLvl + 1] : 'Энергия: максимум ' + SIM.energyCap(st), () => { const r = SIM.upgradeHQ(S, st.id); say(r.error || 'Энергия выросла'); }, { s: 23, en: st.hqLvl < 3 && S.money >= nx, sub: st.hqLvl < 3 ? fm(nx) + ' кр' : '' }));
+      it.push(tx(24, y + 204, 'Спуск стоит как запуск: ' + SIM.descCost(S.planets[st.planet]) + ' кр за капсулу', 18, '#7fa8b4', 'left', 400, 750));
+    } else { it.push(tx(24, y, T.hub ? 'Принимает всё и раздаёт дальше, не в другой склад' : 'Берёт груз по связям', 19, '#9fe9ff', 'left', 500, 750)); }
+    it.push(bt(560, 436, 220, 48, 'Снести', () => { const r = SIM.demolish(S, sb.id); ui.sel = null; say(r.error || 'Снесено: +' + r.back + ' кр'); }, { en: sb.type !== 'hq', s: 21 }));
+    return it;
+  }
+  // карточка участка
+  const c = SIM.foldChecks(S, st), eu = SIM.energyUsed(st), ec = SIM.energyCap(st);
+  it.push(tx(24, 34, 'Участок ' + st.name, 30, '#7fe8ff', 'left', 700, 560)); it.push(tx(776, 34, 'энергия ' + eu + '/' + ec, 22, '#9fe9ff', 'right', 600));
+  const mk = (ok, t) => ({ ok, t }); const rows = [mk(c.stable, 'Всё зелёное или жёлтое 60 с (' + Math.round(c.stableT) + ' с)'), mk(c.settled, 'Без правок 2 мин'), mk(c.deleg, 'Запуски поручены'), mk(c.net, 'Выпуск больше нуля (' + (c.netV >= 0 ? '+' : '') + c.netV + ' кр/мин)')];
+  rows.forEach((r, i) => it.push(tx(24, 84 + i * 36, (r.ok ? '✓ ' : '○ ') + r.t, 21, r.ok ? '#8fe05a' : '#d8f4ff', 'left', 500, 750)));
+  it.push(tx(24, 236, 'Выпуск: ' + listRates(c.out), 20, '#ffd479', 'left', 500, 750)); it.push(tx(24, 266, 'Вход с орбиты: ' + listRates(c.in), 20, '#ffd479', 'left', 500, 750));
+  it.push(bt(20, 296, 760, 62, 'Свернуть в блок', () => { const r = SIM.foldSite(S, st.id); say(r.error || 'Свёрнуто'); }, { s: 26, en: c.ok, act: c.ok, sub: c.ok ? 'станет одним узлом «вход → выход»' : 'условия выше ещё не выполнены' }));
+  const nx = st.hqLvl < 3 ? SIM.HQ_UP[st.hqLvl + 1] : 0;
+  it.push(bt(20, 368, 760, 50, st.hqLvl < 3 ? 'Командный пункт: энергия ' + ec + ' → ' + SIM.HQ_EN[st.hqLvl + 1] : 'Энергия: максимум', () => { const r = SIM.upgradeHQ(S, st.id); say(r.error || 'Энергия выросла'); }, { s: 22, en: st.hqLvl < 3 && S.money >= nx, sub: st.hqLvl < 3 ? fm(nx) + ' кр' : '' }));
+  it.push(tx(24, 446, 'Клик по зданию — его карточка', 19, '#9fe9ff', 'left', 500, 750)); it.push(tx(24, 476, 'Красное кольцо — здание встало', 19, '#ff8a8a', 'left', 500, 750));
+  return it;
+}
+function slotInfo(sl) { return sl.types.map(t => SIM.DEP_NAME[t]).join(' + ') + ' · богатство ×' + sl.rich; }
+function modelA2() {
+  const it = [], P = S.planets[ui.planet], sl = ui.sel && ui.sel.k === 'slot' ? S.slots.find(s => s.id === ui.sel.id) : null;
+  if (sl && sl.planet === ui.planet) {
+    it.push(tx(24, 34, 'Слот ' + PN[sl.planet] + '-' + (sl.i + 1), 28, '#7fe8ff', 'left', 700)); it.push(tx(24, 72, slotInfo(sl), 21, '#ffd479', 'left', 600, 750));
+    const mine = sl.owner === 'player', st = mine && sl.site ? SIM.siteById(S, sl.site) : null, blk = S.blocks.find(b => b.slot === sl.id);
+    if (!sl.owner) {
+      it.push(tx(24, 106, 'Свободен' + (sl.lic ? ' · лицензия ' + fm(sl.lic) + ' кр' : ' · лицензия не нужна'), 21, '#d8f4ff', 'left', 500, 750));
+      it.push(bt(20, 130, 760, 54, sl.lic ? 'Купить лицензию: свой участок' : 'Занять слот: свой участок', () => { const r = SIM.buyLicence(S, sl.planet, sl.id); say(r.error || 'Участок твой: двойной клик — вглубь'); }, { s: 23, en: !P.folded, sub: 'потом строить руками (уровень «Участок»)' }));
+      let y = 196; const prs = S.projects.filter(p => !p.sold).slice(-3);
+      if (!prs.length) it.push(tx(24, y + 20, 'Проектов нет: сверни участок или купи проект', 19, '#9fe9ff', 'left', 500, 750));
+      prs.forEach(p => { const ok = p.needs.every(n => sl.types.includes(n)); const cost = Math.round(p.buildCost * 0.9) + sl.lic; it.push(bt(20, y, 760, 56, 'Копия: ' + p.name, () => { const r = SIM.copyProject(S, p.id, sl.planet, sl.id); say(r.error || 'Колонна ушла: 90 с'); }, { s: 22, en: ok && !P.folded, sub: (ok ? '' : 'нужна залежь: ' + p.needs.map(n => SIM.DEP_NAME[n]).join('+') + ' · ') + fm(cost) + ' кр · ' + listRates(p.pass.out) })); y += 64; });
+    } else if (mine && blk) {
+      it.push(tx(24, 106, blk.state === 'building' ? 'Строится: ещё ' + Math.max(0, Math.ceil(blk.readyAt - S.t)) + ' с' : 'Мой блок · ' + pct(blk.eff), 22, '#ffd479', 'left', 600, 750));
+      it.push(tx(24, 142, 'Вход: ' + listRates(blk.pass.in), 20, '#d8f4ff', 'left', 500, 750)); it.push(tx(24, 172, 'Выход: ' + listRates(Object.fromEntries(Object.keys(blk.pass.out).map(g => [g, Math.round(blk.pass.out[g] * blk.rich / blk.srcRich)]))), 20, '#8fe05a', 'left', 500, 750));
+      it.push(tx(24, 202, blk.rich !== blk.srcRich ? 'Богатство слота ×' + sl.rich + ' меняет выпуск' : '', 18, '#9fe9ff', 'left', 500, 750));
+      if (st) it.push(bt(20, 240, 760, 56, 'Открыть участок', () => { S.cur = st.id; setLevel(1); }, { s: 23 }));
+    } else if (mine && st) {
+      it.push(tx(24, 106, 'Мой участок: ' + (st.folded ? 'свёрнут' : 'строится руками'), 22, '#ffd479', 'left', 600, 750));
+      it.push(bt(20, 140, 760, 56, 'Открыть участок', () => { S.cur = st.id; setLevel(1); }, { s: 24 }));
+    } else { it.push(tx(24, 112, 'Хозяин: ' + sl.owner + ' (игрок)', 22, '#d8f4ff', 'left', 600, 750)); it.push(tx(24, 148, sl.label ? 'Блок: ' + sl.label : '', 21, '#9fe9ff', 'left', 500, 750)); it.push(tx(24, 190, 'Боты занимают свободные слоты со временем', 19, '#7fa8b4', 'left', 400, 750)); }
+    it.push(bt(560, 436, 220, 48, 'К планете', () => { ui.sel = null; }, { s: 21 }));
+    return it;
+  }
+  const ch = SIM.planetChecks(S, ui.planet), pl = P.tier, rt = SIM.rates(S);
+  it.push(tx(24, 34, PN[ui.planet], 30, '#7fe8ff', 'left', 700, 400));
+  if (ui.planet === 'capital') { it.push(tx(24, 84, 'Ядро цивилизации: слотов для игроков нет.', 22, '#d8f4ff', 'left', 500, 750)); it.push(tx(24, 122, 'Глубокий рынок. Здесь же «Заказ флота»:', 22, '#d8f4ff', 'left', 500, 750)); it.push(tx(24, 160, 'детали — раз в 10 минут, всё вдвое больше.', 22, '#d8f4ff', 'left', 500, 750)); return it; }
+  it.push(tx(776, 34, pl === 'rocket' ? 'подъём: ракеты' : pl === 'catapult' ? 'подъём: катапульта' : 'подъём: лифт', 21, '#ffe27a', 'right', 600));
+  const inf = rt.inflow[ui.planet], up = rt.lifted[ui.planet], bott = inf > 4 && up < inf * 0.85;
+  it.push(tx(24, 76, 'на орбиту уходит ' + up + '/мин, на столах готово ' + inf + '/мин', 21, '#d8f4ff', 'left', 500, 750));
+  it.push(tx(24, 108, bott ? 'Узкое место: подъём' : inf > 0 ? 'Подъём справляется' : 'Пока ничего не поднимается', 22, bott ? '#ff8a6b' : '#8fe05a', 'left', 700, 750));
+  it.push(bt(20, 134, 370, 56, 'Катапульта', () => { const r = SIM.buildLift(S, ui.planet, 'catapult'); say(r.error || 'Катапульта построена'); }, { s: 23, en: pl === 'rocket' && S.money >= SIM.LIFT_COST.catapult, act: pl !== 'rocket', sub: pl !== 'rocket' ? 'есть' : fm(SIM.LIFT_COST.catapult) + ' кр · 40 ед. раз в 15 с · 8 кр' }));
+  it.push(bt(410, 134, 370, 56, 'Орбитальный лифт', () => { const r = SIM.buildLift(S, ui.planet, 'lift'); say(r.error || 'Лифт построен'); }, { s: 23, en: pl !== 'lift' && S.money >= SIM.LIFT_COST.lift, act: pl === 'lift', sub: pl === 'lift' ? 'есть' : fm(SIM.LIFT_COST.lift) + ' кр · 400 в мин · бесплатно' }));
+  const done = P.folded;
+  it.push(tx(24, 214, (ch.open === 0 ? '✓ ' : '○ ') + 'Все участки свёрнуты' + (ch.open ? ' (осталось ' + ch.open + ')' : ''), 20, ch.open === 0 ? '#8fe05a' : '#d8f4ff', 'left', 500, 750));
+  it.push(tx(24, 246, (ch.many ? '✓ ' : '○ ') + 'Минимум 2 блока (' + ch.blocks + ')', 20, ch.many ? '#8fe05a' : '#d8f4ff', 'left', 500, 750));
+  it.push(tx(24, 278, (ch.tier ? '✓ ' : '○ ') + 'Катапульта или лифт', 20, ch.tier ? '#8fe05a' : '#d8f4ff', 'left', 500, 750));
+  it.push(tx(24, 310, (ch.stable ? '✓ ' : '○ ') + 'Подъём ровный 90 с (' + Math.round(ch.stableT) + ')', 20, ch.stable ? '#8fe05a' : '#d8f4ff', 'left', 500, 750));
+  it.push(bt(20, 342, 760, 60, done ? 'Развернуть планету' : 'Свернуть планету', () => { const r = done ? SIM.unfoldPlanet(S, ui.planet) : SIM.foldPlanet(S, ui.planet); say(r.error || (done ? 'Развёрнута' : 'Планета теперь один блок')); }, { s: 25, en: done || ch.ok, act: ch.ok && !done, sub: done ? 'блоки внутри работают сами' : 'на уровне системы — один блок «вход → выход»' }));
+  it.push(tx(24, 428, 'Клик по маркеру слота — карточка. Двойной клик — вглубь.', 19, '#9fe9ff', 'left', 500, 750));
+  it.push(tx(24, 458, 'Золотой — твой, цветной — игрок, серый — свободен.', 19, '#9fe9ff', 'left', 500, 750));
+  return it;
+}
+function tripForm(it) {
+  const f = ui.p3.from, t = ui.p3.to, H = S.planets[f].hangar, tr = ui.trip, lane = SIM.laneMin(f, t), yarRisk = f === 'yar' || t === 'yar';
+  const goods = GOODS.filter(g => H[g] > 0); if (!tr.g || !goods.includes(tr.g)) tr.g = goods[0] || null;
+  const ships = S.ships.filter(s => !s.trip && s.base === f); const sh = ships[tr.shipI % Math.max(1, ships.length)];
+  it.push(tx(24, 30, 'Рейс: ' + PN[f] + ' → ' + PN[t], 28, '#7fe8ff', 'left', 700, 750));
+  it.push(tx(24, 64, lane + ' мин в пути' + (sh ? ' · ' + (lane / SIM.SHIPS[sh.type].spd).toFixed(1).replace('.', ',') + ' мин на этом корабле' : '') + (yarRisk ? ' · пираты 25%' : ''), 19, yarRisk ? '#ffb36b' : '#9fe9ff', 'left', 500, 750));
+  it.push(bt(20, 86, 760, 46, tr.g ? 'Груз: ' + GN[tr.g] + ' (в ангаре ' + H[tr.g] + ')  ▸' : 'В ангаре ' + PN[f] + ' пусто', () => { tr.g = goods[(goods.indexOf(tr.g) + 1) % goods.length]; }, { s: 22, en: goods.length > 1 }));
+  const cap = sh ? SIM.SHIPS[sh.type].cap : 60, mx = tr.g ? Math.min(cap, H[tr.g]) : 0; tr.n = SIM.clamp(tr.n, 1, Math.max(1, cap));
+  it.push(bt(20, 140, 90, 46, '−10', () => { tr.n = Math.max(1, tr.n - 10); }, { s: 22 })); it.push(tx(210, 163, String(Math.min(tr.n, Math.max(1, mx))) + ' ед.', 28, '#fff', 'center', 700, 160)); it.push(bt(310, 140, 90, 46, '+10', () => { tr.n = Math.min(cap, tr.n + 10); }, { s: 22 })); it.push(bt(410, 140, 130, 46, 'Макс.', () => { tr.n = cap; }, { s: 22 }));
+  it.push(bt(20, 194, 760, 46, sh ? 'Корабль: ' + SIM.SHIPS[sh.type].name + ' · ' + cap + ' ед.  ▸' : 'Нет свободного корабля на базе ' + PN[f], () => { tr.shipI++; }, { s: 22, en: ships.length > 1 }));
+  if (yarRisk) it.push(bt(20, 248, 760, 46, 'Конвой силовиков: ' + (tr.escort ? 'вкл' : 'выкл') + ' · 15% груза, риска нет', () => { tr.escort = !tr.escort; }, { s: 21, act: tr.escort })); else it.push(tx(24, 270, 'Линия спокойная: конвой не нужен', 19, '#7fa8b4', 'left', 400, 750));
+  it.push(bt(20, 302, 760, 58, 'Отправить рейс', () => { const q = SIM.sendTrip(S, f, t, tr.g, Math.min(tr.n, mx), sh ? sh.id : null, tr.escort); say(q.error || 'Рейс ушёл: ' + q.n + ' ' + GN[q.g]); }, { s: 25, en: !!sh && mx > 0, sub: sh ? 'топливо ' + SIM.SHIPS[sh.type].fuel + ' кр' : '' }));
+  const sent = (S.stat.sent || 0) > 0;
+  it.push(bt(20, 368, 760, 46, tr.rule === 'full' ? 'Правило: возить, когда на складе ≥ вместимости  ▸' : 'Правило: держать у получателя ≥ ' + tr.n + '  ▸', () => { tr.rule = tr.rule === 'full' ? 'keep' : 'full'; }, { s: 21 }));
+  it.push(bt(20, 422, 760, 58, 'Сделать маршрутом', () => { const q = SIM.makeRoute(S, f, t, tr.g, tr.rule === 'full' ? 'full' : { kind: 'keep', n: tr.n }, sh ? sh.id : null, tr.escort); if (q.error) say(q.error); else { say('Маршрут создан: теперь возит сам'); ui.sel = { k: 'route', id: q.id }; ui.p3 = { from: null, to: null }; } }, { s: 25, en: sent && !!sh && !!tr.g, act: sent, sub: sent ? 'повторять рейс без тебя' : 'откроется после первого рейса' }));
+}
+function modelA3() {
+  const it = [];
+  if (ui.sel && ui.sel.k === 'route') {
+    const r = S.routes.find(x => x.id === ui.sel.id); if (r) {
+      const st = SIM.routeStats(S, r);
+      it.push(tx(24, 34, 'Маршрут: ' + GN[r.g] + ' · ' + PN[r.from] + ' → ' + PN[r.to], 26, '#7fe8ff', 'left', 700, 750));
+      it.push(tx(24, 76, 'Правило: ' + (r.rule.kind === 'full' ? 'возить, когда на складе ≥ вместимости' : 'держать у получателя ≥ ' + r.rule.n), 20, '#ffd479', 'left', 500, 750));
+      it.push(tx(24, 112, 'Пропуск ' + st.thr + '/мин · занят ' + pct(st.busy) + ' · ' + (st.cpu == null ? '—' : st.cpu.toFixed(1).replace('.', ',') + ' кр/ед'), 21, '#d8f4ff', 'left', 500, 750));
+      it.push(tx(24, 146, 'Кораблей: ' + r.ships.length + ' · ' + r.ships.map(id => { const s = S.ships.find(x => x.id === id); return s ? SIM.SHIPS[s.type].name : ''; }).join(', '), 19, '#9fe9ff', 'left', 500, 750));
+      const yr = r.from === 'yar' || r.to === 'yar'; it.push(tx(24, 180, yr ? 'Пираты Синдиката: 25% потерять груз за рейс' : 'Линия спокойная', 20, yr ? '#ffb36b' : '#8fe05a', 'left', 600, 750));
+      it.push(bt(20, 206, 760, 52, 'Конвой силовиков «Патруль Кольца»: ' + (r.escort ? 'вкл' : 'выкл'), () => SIM.setEscort(S, r.id), { s: 21, act: r.escort, sub: '15% стоимости груза, риск снят' }));
+      it.push(bt(20, 268, 370, 52, r.rule.kind === 'full' ? 'Правило ▸ держать' : 'Правило ▸ полный', () => SIM.setRouteRule(S, r.id, r.rule.kind === 'full' ? { kind: 'keep', n: 100 } : 'full'), { s: 21 }));
+      if (r.rule.kind === 'keep') { it.push(bt(410, 268, 70, 52, '−20', () => SIM.setRouteRule(S, r.id, { kind: 'keep', n: Math.max(20, r.rule.n - 20) }), { s: 20 })); it.push(tx(560, 294, String(r.rule.n), 24, '#fff', 'center', 700, 100)); it.push(bt(640, 268, 70, 52, '+20', () => SIM.setRouteRule(S, r.id, { kind: 'keep', n: r.rule.n + 20 }), { s: 20 })); }
+      const free = S.ships.filter(s => !s.trip && s.base === r.from && !S.routes.some(x => x.ships.includes(s.id)));
+      it.push(bt(20, 330, 370, 52, 'Добавить корабль', () => { const q = SIM.assignShip(S, r.id, free[0].id); say(q.error || 'Корабль добавлен'); }, { s: 21, en: free.length > 0, sub: free.length ? 'свободных: ' + free.length : 'купи на вкладке «Флот»' }));
+      it.push(bt(410, 330, 370, 52, 'Удалить маршрут', () => { SIM.removeRoute(S, r.id); ui.sel = null; }, { s: 21 }));
+      it.push(bt(560, 436, 220, 48, 'Закрыть', () => { ui.sel = null; }, { s: 21 })); return it;
+    }
+  }
+  if (ui.p3.from && ui.p3.to) { tripForm(it); it.push(bt(660, 440, 120, 40, 'Сброс', () => { ui.p3 = { from: null, to: null }; }, { s: 18 })); return it; }
+  const p = ui.p3.from || (ui.sel && ui.sel.k === 'planet' ? ui.sel.id : null);
+  if (p) {
+    const tax = SIM.TAX[p], info = { taiga: 'закон: высокий · руда, лёд', kremen: 'закон: средний · руда, газ · лицензия 600', yar: 'ледяная луна, граница · лёд, богатый газ · лицензия 350 · пираты', capital: 'город-мир: ядро экономики, слотов нет, Заказ флота' };
+    it.push(tx(24, 34, PN[p], 30, '#7fe8ff', 'left', 700)); it.push(tx(24, 78, info[p], 20, '#ffd479', 'left', 500, 750));
+    it.push(tx(24, 112, tax.o ? 'Станция: ' + tax.o + ' (игрок), налог ' + Math.round(tax.r * 100) + '%' : p === 'capital' ? 'Станция Столицы, налога нет' : 'Станция без хозяина, налога нет', 20, '#d8f4ff', 'left', 500, 750));
+    const mine = S.slots.filter(s => s.planet === p && s.owner === 'player').length, bots = S.slots.filter(s => s.planet === p && s.owner && s.owner !== 'player').length, fr = S.slots.filter(s => s.planet === p && !s.owner).length;
+    if (p !== 'capital') it.push(tx(24, 146, 'Слоты: твоих ' + mine + ' · чужих ' + bots + ' · свободных ' + fr, 20, '#d8f4ff', 'left', 500, 750));
+    it.push(tx(24, 180, 'Ангар: ' + (GOODS.filter(g => S.planets[p].hangar[g] > 0).map(g => GN[g] + ' ' + S.planets[p].hangar[g]).join(', ') || 'пусто'), 19, '#9fe9ff', 'left', 500, 750));
+    it.push(bt(20, 216, 760, 54, 'Открыть планету', () => { ui.planet = p; setLevel(2); }, { s: 23 }));
+    it.push(tx(24, 306, ui.p3.from ? 'Теперь кликни планету назначения.' : 'Кликни планету-источник, потом назначение:', 21, '#8fe05a', 'left', 600, 750));
+    it.push(tx(24, 340, 'так собирается рейс.', 21, '#8fe05a', 'left', 600, 750));
+    it.push(bt(20, 380, 370, 50, 'Начать рейс отсюда', () => { ui.p3 = { from: p, to: null }; ui.sel = null; }, { s: 21, en: !ui.p3.from }));
+    it.push(bt(410, 380, 370, 50, 'Сбросить', () => { ui.p3 = { from: null, to: null }; ui.sel = null; }, { s: 21 }));
+    return it;
+  }
+  it.push(tx(24, 34, 'Система', 30, '#7fe8ff', 'left', 700)); it.push(tx(24, 84, 'Четыре мира, шесть линий.', 22));
+  it.push(tx(24, 122, 'Кликни планету, потом вторую —', 22)); it.push(tx(24, 156, 'откроется рейс. Рейс → маршрут.', 22));
+  it.push(tx(24, 210, 'Тайга: безопасно, налог 10%', 20, '#8fe05a', 'left', 500, 750)); it.push(tx(24, 242, 'Кремень: газ, вода дорога', 20, '#8fe05a', 'left', 500, 750));
+  it.push(tx(24, 274, 'Ярь: дёшево, но пираты 25%', 20, '#ffb36b', 'left', 500, 750)); it.push(tx(24, 306, 'Столица: глубокий рынок, Заказ флота', 20, '#ffd479', 'left', 500, 750));
+  it.push(tx(24, 360, 'Врата на краю: следующая система —', 19, '#7fa8b4', 'left', 400, 750)); it.push(tx(24, 388, 'следующий уровень Каскада, в демке нет.', 19, '#7fa8b4', 'left', 400, 750));
+  S.routes.slice(0, 4).forEach((r, i) => it.push(bt(20 + (i % 2) * 392, 420 + Math.floor(i / 2) * 36, 380, 32, GN[r.g] + ' ' + PN[r.from] + '→' + PN[r.to], () => { ui.sel = { k: 'route', id: r.id }; }, { s: 17 })));
+  return it;
+}
+function modelA() { return ui.level === 1 ? modelA1() : ui.level === 2 ? modelA2() : modelA3(); }
+
+function modelW() {
+  const it = [bg('#5ee6ff', 'rgba(3,12,17,0.96)')]; it.push(tx(40, 44, 'ЦЕЛИ', 38, '#7fe8ff', 'left', 700));
+  const done = Object.keys(S.ms).length; it.push(tx(1560, 44, done + ' из 12', 32, '#ffd479', 'right', 700));
+  SIM.MS_NAMES.forEach((n, i) => { const col = Math.floor(i / 6), row = i % 6, x = 40 + col * 780, y = 100 + row * 50, ok = !!S.ms[i + 1]; it.push(tx(x, y, (ok ? '✓ ' : '○ ') + (i + 1) + '  ' + n, 31, ok ? '#8fe05a' : '#d8f4ff', 'left', ok ? 600 : 500, 740)); });
+  const o = S.order; it.push(tx(40, 428, 'ЗАКАЗ ФЛОТА: ' + o.n + ' деталей в Столицу за 10 мин', 30, '#ffd479', 'left', 700, 1000));
+  it.push(br(40, 448, 1000, 26, o.active ? o.got / o.n : 0, '#ffd479')); it.push(tx(1060, 462, o.active ? o.got + ' / ' + o.n + ' · ещё ' + Math.max(0, Math.round((o.end - S.t) / 60)) + ' мин' : 'ждёт первых деталей', 26, '#d8f4ff', 'left', 600, 500));
+  it.push(tx(40, 502, 'Премия ' + fm(o.n * 80) + ' кр · выполнено ' + o.done + ' · дальше ×2', 24, '#9fe9ff', 'left', 500, 740));
+  if (S.log[0]) it.push(tx(40, 534, S.log[0].text, 25, S.log[0].kind === 'bad' ? '#ff8a6b' : S.log[0].kind === 'good' ? '#8fe05a' : '#9fe9ff', 'left', 500, 1500));
+  return it;
+}
+function modelM() {
+  const it = [bg('#5ee6ff', 'rgba(3,12,17,0.96)')]; it.push(tx(40, 40, 'РЫНКИ (кр за ед.)', 34, '#7fe8ff', 'left', 700));
+  const cols = ['taiga', 'kremen', 'yar', 'capital']; cols.forEach((p, i) => it.push(tx(330 + i * 150, 40, PN[p], 28, '#ffd479', 'center', 700, 140)));
+  GOODS.forEach((g, r) => { const y = 88 + r * 44; it.push(tx(40, y, cap1(GN[g]), 28, hex(gcol[g]), 'left', 600, 260)); cols.forEach((p, i) => { const pr = SIM.price(S, p, g), tr = SIM.trend(S, p, g); it.push(tx(330 + i * 150, y, (pr >= 10 ? Math.round(pr) : pr.toFixed(1)) + (tr > 0 ? ' ▲' : tr < 0 ? ' ▼' : ' ►'), 28, tr > 0 ? '#8fe05a' : tr < 0 ? '#ff8a6b' : '#d8f4ff', 'center', 600, 140)); }); });
+  const n = SIM.nodes(S), rt = SIM.rates(S);
+  it.push(tx(960, 40, 'ИГРОКОВ В СИСТЕМЕ: ' + S.nPlayers, 32, '#e8fbff', 'left', 700, 600)); it.push(tx(960, 86, 'узлов в симуляции: было ' + n.expanded + ' → стало ' + n.actual, 28, '#ffd479', 'left', 700, 620));
+  it.push(tx(960, 124, 'Свёрнутый завод почти ничего не стоит серверу,', 22, '#9fe9ff', 'left', 500, 620)); it.push(tx(960, 154, 'поэтому тысячи игроков могут держать такие блоки.', 22, '#9fe9ff', 'left', 500, 620));
+  it.push(tx(960, 200, 'Доход ' + fm(rt.income) + ' кр/мин · расход ' + fm(rt.expense) + ' кр/мин', 24, '#d8f4ff', 'left', 500, 620));
+  S.log.slice(0, 7).forEach((l, i) => it.push(tx(960, 246 + i * 40, Math.floor(l.t / 60) + 'м ' + l.text, 22, l.kind === 'bad' ? '#ff8a6b' : l.kind === 'good' ? '#8fe05a' : '#9fe9ff', 'left', 500, 620)));
+  return it;
+}
+
+// ---------- метки в мире ----------
+const view2 = { key: '' };
+function mkLabel(w, h, pw, ph) { const s = makeScreen(w, h, pw, ph, true); s.mesh.material.depthTest = false; s.mesh.renderOrder = 9; return s; }
+markers.forEach((m, i) => { m.label = mkLabel(300, 72, 2.2, 0.53); m.label.mesh.userData = { type: 'slot', i }; gL2.add(m.label.mesh); });
+const pLabels = {}; for (const p of SIM.PIDS) { const l = mkLabel(280, 72, 2.1, 0.54); l.mesh.userData = { type: 'planet', id: p }; gL3.add(l.mesh); pLabels[p] = l; }
+const gateLabel = mkLabel(340, 72, 2.5, 0.53); gateLabel.mesh.userData = { type: 'gate' }; gateLabel.mesh.position.set(-12.8, 3.2, -7.2); gL3.add(gateLabel.mesh);
+const rLabels = []; for (let i = 0; i < 8; i++) { const l = mkLabel(360, 80, 2.7, 0.6); l.mesh.userData = { type: 'rlabel', i }; l.mesh.visible = false; gL3.add(l.mesh); rLabels.push(l); }
+const BOTCOL = {}; const botCol = n => BOTCOL[n] || (BOTCOL[n] = [0xff7a7a, 0x7ab8ff, 0xc47aff, 0xff9ad0, 0x7affd0, 0xffb06a, 0xa8ff7a][Object.keys(BOTCOL).length % 7]);
+function slotsOf(p) { return S.slots.filter(s => s.planet === p); }
+function labelSlot(sl, blk) {
+  const it = [bg(sl.owner === 'player' ? '#ffd479' : sl.owner ? '#' + botCol(sl.owner).toString(16).padStart(6, '0') : '#6a7a82', 'rgba(3,14,20,0.9)')]; it[0].r = 10;
+  if (!sl.owner) { it.push(tx(150, 25, 'свободен', 30, '#d8f4ff', 'center', 700, 280)); it.push(tx(150, 53, sl.types.map(t => SIM.DEP_NAME[t]).join(' + '), 21, '#a8e6f5', 'center', 500, 280)); }
+  else if (sl.owner === 'player') { const b = blk || S.blocks.find(x => x.slot === sl.id); it.push(tx(150, 25, b ? (b.state === 'building' ? 'строится' : 'мой блок') : 'мой участок', 30, '#ffd479', 'center', 700, 280)); it.push(tx(150, 53, b ? Object.keys(b.pass.out).map(g => GN[g] + ' ' + Math.round(b.pass.out[g] * b.rich / b.srcRich)).join(', ') : 'строй руками', 21, '#e8fbff', 'center', 500, 280)); }
+  else { it.push(tx(150, 25, sl.owner, 30, '#e8fbff', 'center', 700, 280)); it.push(tx(150, 53, sl.label || '', 21, '#a8e6f5', 'center', 500, 280)); }
+  return it;
+}
+function tickLabels() {
+  if (ui.level === 2) {
+    const sl = slotsOf(ui.planet);
+    markers.forEach((m, i) => {
+      const s = sl[i]; m.m.visible = !!s && ui.planet !== 'capital'; m.label.mesh.visible = m.m.visible; if (!s) return;
+      m.m.material.color.setHex(s.owner === 'player' ? 0xffd479 : s.owner ? botCol(s.owner) : 0x7a8a92);
+      refresh(m.label, labelSlot(s));
+    });
+  } else if (ui.level === 3) {
+    for (const p of SIM.PIDS) { const tax = SIM.TAX[p], it = [bg('#' + PCOL[p].toString(16).padStart(6, '0'), 'rgba(3,14,20,0.85)')]; it[0].r = 10; it.push(tx(140, 25, PN[p], 32, '#e8fbff', 'center', 700, 260)); it.push(tx(140, 54, p === 'yar' ? 'пираты' : p === 'capital' ? 'ядро' : 'налог ' + Math.round(tax.r * 100) + '%', 21, p === 'yar' ? '#ffb36b' : '#a8e6f5', 'center', 500, 260)); refresh(pLabels[p], it); }
+    const g = [bg('#667788', 'rgba(3,14,20,0.9)'), tx(170, 25, 'Врата', 30, '#c8d4dc', 'center', 700, 320), tx(170, 53, 'следующая система, в демке нет', 19, '#8fa0aa', 'center', 500, 320)]; g[0].r = 10; refresh(gateLabel, g);
+    S.routes.forEach((r, i) => { const l = rLabels[i]; if (!l) return; const st = SIM.routeStats(S, r), sel = ui.sel && ui.sel.k === 'route' && ui.sel.id === r.id, yr = r.from === 'yar' || r.to === 'yar'; const it = [bg(sel ? '#ffffff' : '#' + gcol[r.g].toString(16).padStart(6, '0'), 'rgba(3,14,20,0.9)')]; it[0].r = 10;
+      it.push(tx(180, 26, GN[r.g] + ' ' + PN[r.from] + '→' + PN[r.to], 25, '#e8fbff', 'center', 700, 340)); it.push(tx(180, 58, st.thr + '/мин · занят ' + pct(st.busy) + (yr ? (r.escort ? ' · конвой' : ' · пираты') : ''), 20, yr && !r.escort ? '#ffb36b' : '#9fe9ff', 'center', 500, 340)); refresh(l, it); l.mesh.visible = true; });
+    for (let i = S.routes.length; i < 8; i++) rLabels[i].mesh.visible = false;
+  }
+}
+// ---------- ввод ----------
+const cardEl = document.getElementById('card'), cross = document.getElementById('cross'), cardStart = document.getElementById('cardStart'), cardEnd = document.getElementById('cardEnd');
+let started = false, noLock = false, wasLocked = false, endShown = false;
+const mouse = new THREE.Vector2(0, 0), ctr0 = new THREE.Vector2(0, 0);
+const isLocked = () => document.pointerLockElement === canvasEl;
+function startGame() {
+  started = true; cardEl.style.display = 'none'; cardStart.style.display = ''; cardEnd.style.display = 'none';
+  try { const p = canvasEl.requestPointerLock && canvasEl.requestPointerLock(); if (p && typeof p.catch === 'function') p.catch(() => setNoLock()); } catch (e) { setNoLock(); }
+}
+function setNoLock() { noLock = true; cross.style.display = 'none'; cardEl.style.display = 'none'; }
+cardEl.addEventListener('click', startGame);
+document.addEventListener('pointerlockerror', setNoLock);
+document.addEventListener('pointerlockchange', () => { if (isLocked()) { wasLocked = true; noLock = false; cross.style.display = ''; } else if (started && wasLocked && !noLock) { wasLocked = false; cardEl.style.display = 'flex'; } });
+addEventListener('mousemove', e => { if (isLocked()) { yaw = SIM.clamp(yaw - e.movementX * 0.0022, -LIM, LIM); pitch = SIM.clamp(pitch - e.movementY * 0.0022, BASEP - LIM, BASEP + LIM * 0.4); } else if (noLock) mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); });
+addEventListener('wheel', e => { e.preventDefault(); zoomT = SIM.clamp(zoomT * (e.deltaY > 0 ? 0.92 : 1.087), 0.7, 1.7); }, { passive: false });
+addEventListener('mousedown', e => { if (e.button !== 0 || !started || cardEl.style.display !== 'none') return; if (!isLocked() && !noLock) return; onClick(); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('keydown', e => {
+  if (!started) return; const k = e.key;
+  if (k === 'F1' || k === 'F2' || k === 'F3') { e.preventDefault(); setLevel(+k[1]); return; }
+  if (k === 'q' || k === 'Q') { setLevel(Math.max(1, ui.level - 1)); return; } if (k === 'e' || k === 'E') { setLevel(Math.min(3, ui.level + 1)); return; }
+  if (ui.level === 1) {
+    if (k >= '1' && k <= '7') setTool(SIM.BUILD_KEYS[+k - 1]); else if (k === 'l' || k === 'L') setTool('link'); else if (k === 'x' || k === 'X') setTool('demolish');
+  }
+  if (k === 'Home' || k === 'c' || k === 'C') { yaw = 0; pitch = BASEP; return; }
+  if (k === 'Escape') { ui.tool = null; ui.linkA = null; ui.sel = null; ui.p3 = { from: null, to: null }; }
+});
+const ray = new THREE.Raycaster(); ray.params.Line.threshold = 0.45;
+const tgtL2 = [globe, stationPick, ...markers.map(m => m.m), ...markers.map(m => m.label.mesh)];
+function targets() {
+  const a = [scrA.mesh, scrB.mesh, scrC.mesh];
+  if (ui.level === 1) a.push(plate);
+  else if (ui.level === 2) { for (const t of tgtL2) if (t.visible) a.push(t); }
+  else { for (const p of SIM.PIDS) a.push(pMesh[p], pLabels[p].mesh); a.push(gate, gateLabel.mesh); S.routes.forEach((r, i) => { a.push(routeLines[i], rLabels[i].mesh); }); }
+  return a;
+}
+function pick() { ray.setFromCamera(noLock && !isLocked() ? mouse : ctr0, camera); const hits = ray.intersectObjects(targets(), false); return hits[0] || null; }
+const uvPx = (h, scr) => [h.uv.x * scr.W, (1 - h.uv.y) * scr.H];
+const lv = new THREE.Vector3();
+function aimCell(h) { lv.copy(h.point); holo.worldToLocal(lv); const cx = xCx(lv.x), cy = zCy(lv.z); return cx >= 0 && cy >= 0 && cx < GW && cy < GH ? { cx, cy } : null; }
+let lastClick = { t: 0, key: '' };
+function onClick() {
+  const h = pick(); if (!h) return; const u = h.object.userData, now = performance.now();
+  if (u.type === 'screen') { const [px, py] = uvPx(h, u.scr), b = u.scr.buttons.find(o => px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h); if (b) { b.on(); tickScreens(true); } return; }
+  const key = u.type + (u.id || u.i || ''), dbl = lastClick.key === key && now - lastClick.t < 380; lastClick = { t: now, key };
+  if (ui.level === 1) {
+    const st = siteNow(), c = aimCell(h); if (!c || st.folded) return; const b = SIM.bAt(st, c.cx, c.cy);
+    if (ui.tool === 'link') { if (!b) { say('Кликни здание'); return; } if (!ui.linkA) { ui.linkA = b.id; return; } if (ui.linkA === b.id) { ui.linkA = null; return; } const A = ui.linkA; let r = SIM.link(S, A, b.id); if (r.error === 'Связь уже есть') { r = SIM.upgradeLink(S, A, b.id); say(r.error || 'Связь ×2: 40 в минуту'); } else say(r.error || 'Связь готова'); ui.linkA = null; }
+    else if (ui.tool === 'demolish') { if (!b) return; const r = SIM.demolish(S, b.id); say(r.error || 'Снесено: +' + r.back + ' кр'); }
+    else if (ui.tool) { const r = SIM.place(S, ui.tool, c.cx, c.cy, st.id); say(r.error || BT[ui.tool].name + ' поставлен'); }
+    else ui.sel = b ? { k: 'b', id: b.id } : null;
+  } else if (ui.level === 2) {
+    if (u.type === 'slot') { const s = slotsOf(ui.planet)[u.i]; if (!s) return; ui.sel = { k: 'slot', id: s.id }; if (dbl && s.owner === 'player' && s.site) { S.cur = s.site; setLevel(1); } }
+    else ui.sel = null;
+  } else {
+    if (u.type === 'planet') { if (dbl && !ui.p3.from) { ui.planet = u.id; setLevel(2); return; } if (!ui.p3.from) { ui.p3 = { from: u.id, to: null }; ui.sel = null; } else if (ui.p3.from !== u.id) { ui.p3.to = u.id; ui.trip.shipI = 0; ui.trip.g = null; } else ui.p3 = { from: null, to: null }; }
+    else if (u.type === 'rlabel') { const r = S.routes[u.i]; if (r) { ui.sel = { k: 'route', id: r.id }; ui.p3 = { from: null, to: null }; } }
+    else if (u.type === 'rline') { const r = S.routes[u.i]; if (r) ui.sel = { k: 'route', id: r.id }; }
+    else if (u.type === 'gate') say('Врата в соседнюю систему: следующий уровень Каскада, в демке нет');
+  }
+  tickScreens(true);
+}
+function updateHover() {
+  const h = pick(); ui.tip = ''; setHover(scrA, null); setHover(scrB, null); setHover(scrC, null); ui.ghost = null; ghost.visible = false; cellFrame.visible = false;
+  if (!h) return; const u = h.object.userData;
+  if (u.type === 'screen') { if (u.scr === scrA || u.scr === scrB || u.scr === scrC) { const [px, py] = uvPx(h, u.scr); setHover(u.scr, px, py); } return; }
+  if (ui.level === 1) {
+    const st = siteNow(), c = aimCell(h); if (!c || st.folded) { if (st.folded) ui.tip = 'Участок свёрнут: один блок'; return; }
+    const b = SIM.bAt(st, c.cx, c.cy), dep = st.cells[c.cy * GW + c.cx]; cellFrame.visible = true; cellFrame.position.set(cxX(c.cx), 0.2, cyZ(c.cy));
+    if (b) ui.tip = BT[b.type].name + ': ' + (statusRu[b.st] || '') + (b.why ? ' · ' + b.why : ''); else if (dep) ui.tip = 'Залежь: ' + SIM.DEP_NAME[dep.t] + ' ×' + dep.r + ' · бур даёт ' + (SIM.DRILL * dep.r).toFixed(1).replace('.', ',') + ' в мин';
+    if (ui.tool && SIM.BUILD_KEYS.includes(ui.tool)) { const e = SIM.canPlace(S, st, ui.tool, c.cx, c.cy); ui.ghost = { ok: !e, msg: e || 'Поставить: ' + BT[ui.tool].name + ' · ' + BT[ui.tool].cost + ' кр' }; ghost.visible = true; ghost.position.set(cxX(c.cx), 0.15, cyZ(c.cy)); ghost.material.color.setHex(e ? 0xff4b4b : 0x55ff88); }
+  } else if (ui.level === 2) { if (u.type === 'slot') { const s = slotsOf(ui.planet)[u.i]; if (s) ui.tip = 'Слот: ' + slotInfo(s) + (s.owner ? ' · ' + (s.owner === 'player' ? 'твой' : s.owner) : ' · свободен'); } else if (u.type === 'station') ui.tip = 'Станция ' + PN[ui.planet]; }
+  else if (u.type === 'planet') ui.tip = PN[u.id] + ': клик — выбрать'; else if (u.type === 'rlabel' || u.type === 'rline') ui.tip = 'Маршрут: клик — настроить'; else if (u.type === 'gate') ui.tip = 'Врата: следующий уровень Каскада';
+}
+// ---------- кадр ----------
+let fxSeen = 0;
+function drainFx() {
+  while (fxSeen < S.fxN) { const e = S.fx[S.fx.length - (S.fxN - fxSeen)]; fxSeen++; if (!e) continue;
+    if (e.k === 'launch') { const pl = ui.level === 1 ? siteNow().planet : ui.planet; if (e.planet === pl || ui.level === 3) { const s = streaks.find(x => NOW() - x.t0 > 3); if (s) { s.t0 = NOW(); s.x = (Math.random() - 0.5) * 3.6; } } }
+    else if (e.k === 'pirate') { const f = flashes.find(x => NOW() - x.t0 > 1.6); if (f) { f.t0 = NOW(); f.a = e.from; f.b = e.to; } }
+    else if (e.k === 'end') showEnd(); }
+}
+function showEnd() {
+  if (endShown) return; endShown = true; const n = SIM.nodes(S), fnn = S.foldNodes || { before: n.expanded, after: n.actual };
+  cardEnd.innerHTML = '<h1>Лифт построен: цепочка замкнулась</h1><p>Деньги: <b>' + fm(S.money) + ' кр</b> · блоков: <b>' + S.blocks.length + '</b> · планет свёрнуто: <b>' + SIM.PIDS.filter(p => S.planets[p].folded).length + '</b></p><p>Узлов в симуляции: было <b>' + fnn.before + '</b> → стало <b>' + fnn.after + '</b></p><p>Игроков в системе: <b>' + S.nPlayers + '</b> · время: <b>' + clockStr() + '</b></p><p style="color:#9fe9ff">Дальше в Каскаде — врата и соседние системы. Играть можно дальше: заказ флота удваивается.</p><div class="go">Клик — играть дальше</div>';
+  cardStart.style.display = 'none'; cardEnd.style.display = ''; cardEl.style.display = 'flex'; try { document.exitPointerLock(); } catch (e) { /* без захвата */ }
+}
+function tickScreens(force) {
+  refresh(scrA, modelA()); refresh(scrB, modelB()); refresh(scrC, modelC()); refresh(scrW, modelW()); refresh(scrM, modelM()); tickLabels();
+  if (ui.level === 1) { const st = siteNow(); if (!st.folded) recolorRings(st); }
+  if (ui.level === 2) updateGlobeStatic();
+}
+function updateGlobeStatic() {
+  const P = S.planets[ui.planet]; globe.material.color.setHex(PCOL[ui.planet]);
+  const rp = railGeo.attributes.position; let k = 0; const own = slotsOf(ui.planet).map((s, i) => [s, i]).filter(x => x[0].owner === 'player');
+  if (P.tier === 'catapult' && own.length) { const hub = slotPos(5); for (const [, i] of own) { let prev = slotPos(i); for (let j = 1; j <= 5 && k < 59; j++) { const q = slotPos(i).lerp(hub, j / 5).sub(GLOBE_C).normalize().multiplyScalar(GLOBE_R + 0.12).add(GLOBE_C); rp.setXYZ(k * 2, prev.x, prev.y, prev.z); rp.setXYZ(k * 2 + 1, q.x, q.y, q.z); prev = q; k++; } } }
+  railGeo.setDrawRange(0, k * 2); rp.needsUpdate = true; view2.tier = P.tier;
+}
+// без захвата мыши: у края экрана взгляд плавно ползёт (как в стратегиях); в середине камера стоит, курсор свободен
+const edge = v => { const a = Math.abs(v); return a < 0.85 ? 0 : Math.sign(v) * Math.min(1, (a - 0.85) / 0.12); };
+let acc = 0, last = performance.now(), lastTick = 0, frameN = 0, lastFK = -1;
+function frame(now) { requestAnimationFrame(frame); stepFrame(now); }
+function stepFrame(now) {
+  const rdt = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now; const nowS = now / 1000;
+  acc += rdt * ui.speed; let guard = 0; while (acc >= SIM.DT && guard++ < 200) { SIM.tick(S); acc -= SIM.DT; } if (guard >= 200) acc = 0;
+  if (noLock && !isLocked()) { yaw = SIM.clamp(yaw - edge(mouse.x) * rdt * 0.8, -LIM, LIM); pitch = SIM.clamp(pitch + edge(mouse.y) * rdt * 1.0, BASEP - LIM, BASEP + LIM * 0.4); }
+  camera.rotation.set(pitch, yaw, 0);
+  zoom += (zoomT - zoom) * 0.15; holo.scale.setScalar(0.1 * zoom);
+  drainFx();
+  if (now - lastTick > 250) { lastTick = now; tickScreens(); }
+  if (ui.level === 1) {
+    const st = siteNow(); gL1.visible = true;
+    if (view1.sid !== st.id || view1.ver !== st.ver) { rebuildSite(st); lastFK = -1; }
+    ui.foldK += ((st.folded ? 1 : 0) - ui.foldK) * Math.min(1, rdt * 4); if (Math.abs(ui.foldK - (st.folded ? 1 : 0)) < 0.004) ui.foldK = st.folded ? 1 : 0;
+    if (ui.foldK !== lastFK) { lastFK = ui.foldK; placeBuildings(st, ui.foldK); blockMesh.visible = ui.foldK > 0.02; blockMesh.scale.setScalar(Math.max(0.01, ui.foldK)); }
+    updateDots(st, nowS); updateStreaks1(st, nowS);
+  } else if (ui.level === 2) updateL2(nowS); else { updateLanes(); updateL3(nowS); star.rotation.y = nowS * 0.2; starRays.rotation.x = nowS * 0.15; }
+  for (const s of streaks) { const a = nowS - s.t0; s.m.visible = a < 1.6; if (s.m.visible) s.m.position.set(s.x, 0.95 + a * 1.0, -2.76); }
+  for (const m of markers) m.label.mesh.quaternion.copy(camera.quaternion); for (const k in pLabels) pLabels[k].mesh.quaternion.copy(camera.quaternion);
+  gateLabel.mesh.quaternion.copy(camera.quaternion); for (const l of rLabels) l.mesh.quaternion.copy(camera.quaternion);
+  if ((frameN++ % 2) === 0) updateHover();
+  renderer.render(scene, camera);
+}
+function updateDots(st, t) {
+  let n = 0;
+  if (!st.folded) for (const l of st.links) {
+    const a = SIM.bById(st, l.a), b = SIM.bById(st, l.b); if (!a || !b) continue; const rate = l.fl / 33 * 120, k = SIM.clamp(Math.round(rate / 5), 0, 5); if (!k || !l.lg) continue;
+    for (let i = 0; i < k && n < 360; i++) { let u = ((t * 0.7 + i / k) % 1); if (l.dir < 0) u = 1 - u; setM(dotMesh, n, cxX(a.cx) + (cxX(b.cx) - cxX(a.cx)) * u, 1.0, cyZ(a.cy) + (cyZ(b.cy) - cyZ(a.cy)) * u, 1, 1, 1); cc.setHex(gcol[l.lg]); dotMesh.setColorAt(n, cc); n++; }
+  }
+  dotMesh.count = n; dotMesh.instanceMatrix.needsUpdate = true; if (n && dotMesh.instanceColor) dotMesh.instanceColor.needsUpdate = true;
+}
+function updateStreaks1(st, t) {
+  let n = 0; const pad = st.b.find(b => b.type === 'pad'); if (pad && !st.folded) for (const c of S.caps) if (c.slot === st.slot && n < 24) { const p = SIM.clamp((S.t - c.t0) / (c.t1 - c.t0), 0, 1); setM(streakMesh, n++, cxX(pad.cx), 0.5 + p * p * 16, cyZ(pad.cy), 1, 1 + p * 2, 1); }
+  streakMesh.count = n; streakMesh.instanceMatrix.needsUpdate = true;
+}
+const sOrb = new THREE.Vector3(), vw = new THREE.Vector3(), vg = new THREE.Vector3(), vc = new THREE.Vector3();
+function updateL2(t) {
+  const th = t * 0.06 + 0.9, P = S.planets[ui.planet]; sOrb.set(Math.cos(th) * ORB_R, -Math.sin(th) * ORB_R * Math.sin(0.35), Math.sin(th) * ORB_R * Math.cos(0.35)).add(GLOBE_C); station.position.copy(sOrb);
+  globe.rotation.y = 0; globeWire.rotation.y = t * 0.02;
+  markers.forEach((m, i) => { const sl = slotsOf(ui.planet)[i]; if (!sl) return; const blk = S.blocks.find(b => b.slot === sl.id), pulse = blk && blk.state === 'building' ? 0.5 + 0.5 * Math.sin(t * 6) : 0; m.ring.material.opacity = ui.sel && ui.sel.id === sl.id ? 1 : pulse * 0.9; m.ring.material.color.setHex(0xffffff); m.m.scale.setScalar(1 + pulse * 0.3); m.label.mesh.position.copy(slotPos(i)).addScaledVector(SLOT_DIR[i], 0.7); m.label.mesh.position.y += 0.32;
+    holo.localToWorld(vw.copy(slotPos(i))); holo.localToWorld(vg.copy(GLOBE_C)); vc.copy(camera.position).sub(vw); vw.sub(vg); const front = vc.dot(vw) > 0.02 * vw.length() * vc.length();
+    m.m.visible = !!slotsOf(ui.planet)[i] && ui.planet !== 'capital' && front; m.label.mesh.visible = m.m.visible; });
+  let n = 0; const idx = {}; slotsOf(ui.planet).forEach((s, i) => { idx[s.id] = i; });
+  for (const c of S.caps) if (c.planet === ui.planet && idx[c.slot] != null && n < 32) { const p = SIM.clamp((S.t - c.t0) / (c.t1 - c.t0), 0, 1), d = SLOT_DIR[idx[c.slot]]; pp.copy(d).multiplyScalar(GLOBE_R + 0.3 + p * (ORB_R - GLOBE_R)).add(GLOBE_C); qq.setFromUnitVectors(UP, d); sc.set(c.big ? 1.6 : 1, 1, c.big ? 1.6 : 1); mt.compose(pp, qq, sc); capMesh.setMatrixAt(n++, mt); }
+  capMesh.count = n; capMesh.instanceMatrix.needsUpdate = true;
+  const cp = cableGeo.attributes.position; if (P.tier === 'lift') { const b = slotPos(5); cp.setXYZ(0, b.x, b.y, b.z); cp.setXYZ(1, sOrb.x, sOrb.y, sOrb.z); cableLine.visible = true; cableLine.material.color.setHex(P.liftOn && Math.sin(t * 12) > 0 ? 0xffffff : 0x9ff3ff); } else cableLine.visible = false; cp.needsUpdate = true;
+  railLine.visible = P.tier === 'catapult';
+}
+function updateL3(t) {
+  let n = 0; const u = new THREE.Vector3();
+  const put = (a, b, p, hex, sx) => { if (n >= 48) return; arcPt(a, b, p, u); setM(shipMesh, n, u.x, u.y, u.z, sx, 1, sx); cc.setHex(hex); shipMesh.setColorAt(n, cc); n++; };
+  for (const tr of S.trips) { const p = SIM.clamp((S.t - tr.t0) / (tr.t2 - tr.t0), 0, 1); const sh = S.ships.find(s => s.id === tr.ship), big = sh && (sh.type === 'bulk' || sh.type === 'convoy') ? 1.5 : 1; if (p < 0.5) put(tr.from, tr.to, p * 2, tr.lost ? 0xff6b6b : gcol[tr.g], big); else put(tr.to, tr.from, (p - 0.5) * 2, 0x667788, big); }
+  for (const cv of S.convoys) { const p = SIM.clamp((S.t - cv.t0) / (cv.t1 - cv.t0), 0, 1); if (cv.from === cv.to) continue; put(cv.from, cv.to, p, 0xff9a3a, 1.2); }
+  shipMesh.count = n; shipMesh.instanceMatrix.needsUpdate = true; if (n) shipMesh.instanceColor.needsUpdate = true;
+  for (const f of flashes) { const a = t - f.t0; f.m.visible = a < 1.5; if (f.m.visible) { arcPt(f.a, f.b, 0.5, u); f.m.position.copy(u); f.m.scale.setScalar(1 + a * 3); f.m.material.opacity = 1 - a / 1.5; } }
+  SIM.PIDS.forEach(p => { pLabels[p].mesh.position.copy(pPos[p]); pLabels[p].mesh.position.y += ORB3[p].rad + 0.75; });
+  S.routes.forEach((r, i) => { arcPt(r.from, r.to, 0.5, u); rLabels[i].mesh.position.set(u.x, u.y + 0.9 + (i % 3) * 0.7, u.z); });
+  for (const p of SIM.PIDS) pMesh[p].material.opacity = (ui.p3.from === p || ui.p3.to === p) ? 1 : 0.8;
+}
+// ---------- горячее сохранение и отладка ----------
+function snapshotData() { return JSON.parse(JSON.stringify(S, (k, v) => (k[0] === '_' ? undefined : v))); }
+function restoreData(d) { if (!d || !d.sites || !d.planets) return; S = d; view1.sid = -1; fxSeen = S.fxN || 0; ui.sel = null; setLevel(1); }
+try { const hot = window.claude && window.claude.hot; if (hot) { if (typeof hot.snapshot === 'function') hot.snapshot(() => snapshotData()); if (hot.ready) Promise.resolve(hot.ready).then(v => { const d = v && v.sites ? v : (hot.data || hot.state || null); restoreData(d); }).catch(() => {}); } } catch (e) { /* без горячего сохранения */ }
+const pricesOf = p => Object.fromEntries(GOODS.map(g => [g, { price: Math.round(SIM.price(S, p, g) * 100) / 100, trend: SIM.trend(S, p, g) }]));
+window.__demo = {
+  get state() { return S; }, sim: SIM, ui,
+  step(sec) { SIM.stepSeconds(S, sec); }, place(type, cx, cy, siteId) { return SIM.place(S, type, cx, cy, siteId); }, link(a, b) { return SIM.link(S, a, b); },
+  launchManual(siteId) { return SIM.launchManual(S, siteId); }, delegateLaunch(siteId, on) { return SIM.delegateLaunch(S, siteId, on); },
+  sell(p, g, n) { return SIM.sell(S, p, g, n); }, autoSell(p, g, n) { return SIM.autoSell(S, p, g, n); },
+  fold(siteId) { return SIM.foldSite(S, siteId); }, unfold(siteId) { return SIM.unfoldSite(S, siteId); },
+  copyProject(id, planet, slot) { return SIM.copyProject(S, id, planet, slot); }, sellProject(id) { return SIM.sellProject(S, id); },
+  buyLicence(planet, slot) { return SIM.buyLicence(S, planet, slot); }, buildLift(planet, tier) { return SIM.buildLift(S, planet, tier); },
+  foldPlanet(p) { return SIM.foldPlanet(S, p); }, unfoldPlanet(p) { return SIM.unfoldPlanet(S, p); }, buyShip(type, base) { return SIM.buyShip(S, type, base); },
+  sendTrip(from, to, g, n, ship, escort) { return SIM.sendTrip(S, from, to, g, n, ship, escort); }, makeRoute(from, to, g, rule, ship, escort) { return SIM.makeRoute(S, from, to, g, rule, ship, escort); },
+  setEscort(id, on) { return SIM.setEscort(S, id, on); }, acceptContract(id) { return SIM.acceptContract(S, id); }, setLevel(n) { setLevel(n); },
+  upgradeHQ(siteId) { return SIM.upgradeHQ(S, siteId); }, setDesc(siteId, g, on) { return SIM.setDesc(S, siteId, g, on); }, demolish(id) { return SIM.demolish(S, id); },
+  btnPx(w, t) { const q = { A: scrA, B: scrB, C: scrC }[w], b = q.buttons.find(o => o.t.startsWith(t)); if (!b) return null; const v = new THREE.Vector3(((b.x + b.w / 2) / q.W - 0.5) * q.pw, (0.5 - (b.y + b.h / 2) / q.H) * q.ph, 0); q.mesh.updateWorldMatrix(true, false); q.mesh.localToWorld(v); v.project(camera); return { client: [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)], shot: [Math.round((v.x + 1) / 2 * 800), Math.round((1 - v.y) / 2 * 450)] }; },
+  pump(n) { let t = performance.now(); for (let i = 0; i < n; i++) { t += 16; stepFrame(t); } last = performance.now(); return 'ok'; },
+  probe() { const h = pick(); const c = h && ui.level === 1 && h.object.userData.type === 'plate' ? aimCell(h) : null; let sp = null; if (c) { const v = new THREE.Vector3(cxX(c.cx), 0.17, cyZ(c.cy)); holo.localToWorld(v); v.project(camera); sp = [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; } let sc = null; if (h && h.object.userData.type === 'screen') { const q = h.object.userData.scr, [px, py] = uvPx(h, q); const b = q.buttons.find(o => px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h); sc = { which: q === scrA ? 'A' : q === scrB ? 'B' : q === scrC ? 'C' : 'W', px: Math.round(px), py: Math.round(py), btn: b ? b.t : null, nb: q.buttons.length }; }
+    return { sc, mouse: [Math.round((mouse.x + 1) / 2 * innerWidth), Math.round((1 - mouse.y) / 2 * innerHeight)], noLock, pitch: +pitch.toFixed(2), yaw: +yaw.toFixed(2), cell: c, cellScreen: sp, tool: ui.tool, hit: h ? h.object.userData.type : null, ghost: ui.ghost }; },
+  money() { return S.money; }, rates() { return SIM.rates(S); }, prices(p) { return pricesOf(p); }, nodes() { return SIM.nodes(S); },
+  milestones() { return SIM.MS_NAMES.map((n, i) => ({ n: i + 1, name: n, done: !!S.ms[i + 1], t: S.msT[i + 1] == null ? null : S.msT[i + 1] })); }, snapshot: snapshotData,
+};
+setLevel(1); terrainSeed(1); tickScreens();
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+</body>
+</html>
