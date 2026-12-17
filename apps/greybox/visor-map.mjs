@@ -471,6 +471,34 @@ export function paintMap(g, W, H, s, tools = {}) {
       if (span <= 2500 && !(b.id === 'works' && span < 150)) label(nm, r.x + w / 2, r.y + h / 2, 18, kind === 'hall' ? AMBER : INK.text, kind === 'works' || kind === 'hall' || kind === 'dock' ? 72 : small || b.id === 'shuttle' ? 62 : 60,
         {cands: [[0, 0], ...around(w, h, small ? 16 : 4)]});
     }
+    // The flats of the three posts in block 4 (Миша, 17.12.2026: «чтобы было видно, где какая квартира … на карте не видно»). They
+    // lie one over another, floors 2, 3 and 4: a list beside the house, the top floor on top, and a dot where each one is; yours in
+    // amber, «ваша». Close in, the plan of each flat is drawn in the house: yours solid, the others dashed.
+    const home = W0.blds.find(b => b.id === 'home4'), FL = W0.flats || [];
+    if (home && FL.length && span <= 2500 && sA > 0.02) {
+      const hr = wr(home.x1, home.x2, home.z1, home.z2);
+      if (seen(hr)) {
+        const short = w => w === 'мэр поселения' ? 'мэр' : w, rows = [...FL].sort((a, b) => b.floor - a.floor), mine = FL.find(f => f.key === s.post);
+        const others = span <= 420, lineH = 31, x0 = hr.x + Math.max(hr.w, 4) / 2;
+        rows.forEach((f, i) => {
+          const own = f === mine, c = {x: X((f.x1 + f.x2) / 2), y: Y((f.z1 + f.z2) / 2)};
+          if (span <= 160) {
+            const r = wr(f.x1, f.x2, f.z1, f.z2);
+            g.strokeStyle = own ? AMBER : 'rgba(190,215,245,0.7)'; g.lineWidth = own ? 2.4 : 1.4;
+            if (!own && g.setLineDash) g.setLineDash([5, 4]); g.strokeRect(r.x, r.y, r.w, r.h); if (g.setLineDash) g.setLineDash([]);
+          }
+          if (!own && !others) return;
+          g.beginPath(); g.arc(c.x, c.y, own ? 5 : 3.5, 0, Math.PI * 2); g.fillStyle = own ? AMBER : INK.text; g.fill();
+          markAt('flat.' + f.key, c.x, c.y);
+          const t = own ? `ваша квартира · кв. ${f.n}, ${f.floor} этаж` : `кв. ${f.n} · ${short(f.who)} · ${f.floor} этаж`;
+          const dy = others ? (i - 1) * lineH : 0, side = Math.max(Math.max(hr.w, 4), tw(g, BNAME.home4, 18, 600) + 14) / 2 + 14 + tw(g, t, 17, own ? 700 : 600) / 2 + 7;   // clear of the name of the house
+          // under the badges of the lens (93–97), over the names of the houses (60–72)
+          const hh = Math.max(hr.h, 4) / 2;
+          label(t, x0, hr.y + hh, 17, own ? AMBER : INK.text, own ? 90 : 75,
+            {weight: own ? 700 : 600, cands: [[side, dy], [-side, dy], [side, dy + 3 * lineH], [-side, dy + 3 * lineH], [0, -(hh + 16 + (2 - i) * lineH)], [0, hh + 16 + i * lineH]]});
+        });
+      }
+    }
     // the dock: the cargo ship stands on the berth, or flies over, or is away
     const cs = live.cargo;
     if (span <= 6000) {

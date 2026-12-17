@@ -1426,6 +1426,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     worldC = {
       edge: {x1: E.x1, x2: E.x2, z1: B.works.z1, z2: E.z2},
       blds: [...Object.entries(B).map(([id, b]) => ({id, ...b})), {id: 'home4', ...HM.BX}, {id: 'shuttle', ...LAND.hall}, {id: 'school', ...LAND.school}, {id: 'market', ...LAND.market}, {id: 'hulls', ...LAND.hulls}],
+      // the flats of the three posts in block 4, one over another (homes-scene.mjs): their plan, floor, number and holder
+      flats: Object.values(HM.FLATS).map(f => ({key: f.key, n: f.n, floor: f.floor, who: f.who, x1: f.x1, x2: f.x2, z1: f.z1, z2: f.z2})),
       rail: LAND.rail, metal: LAND.metal, hway: LAND.hway,   // the hull shop: the track of its trains, its yard of metal, the way of a hull to the slip
       pad: LAND.pad, slip: {x1: LAND.slip.x - 2.6, x2: LAND.slip.x + 2.6, z1: LAND.slip.z - 9, z2: LAND.slip.z + 7.5},
       shop: {x1: X1, x2: X2, z1: Z1, z2: Z2, office: {x1: OF.x1, x2: OF.x2, z1: OF.z1, z2: OF.z2}, gate: [-1.6, 1.6], cargo: [S.CARGO.x1, S.CARGO.x2], store,
