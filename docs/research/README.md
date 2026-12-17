@@ -23,6 +23,11 @@ by deep web research with sources, never from memory (Alex, 2026-12-12).
    what is outdated and mark it «устарело YYYY-MM-DD → where the newer text
    is». The one-line conclusion does not change: a new main conclusion is a
    new review, and the old one gets the status «superseded by ПВ-NNN».
+   A review is changed only at a conflict: what one review takes («What we
+   take») matches in meaning what another does not take («What we do not
+   take»). Compare by meaning, not by words; the record of the change names
+   both reviews (section «Срезы и общая ветка» in
+   [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 4. **Every addition leaves a trace:** a line in the review's change log, a
    new «checked» date, this row updated.
 5. **A source is a page that was opened.** Facts and our conclusions are
