@@ -422,7 +422,7 @@ function update(rdt) {
   if (S.ship && S.ship.charging) mark('ship'); shipBeamTick();
   if (S.pipProof > 0) S.pipProof -= rdt;
   // rings breathe; the grabbed part's ghost follows the hovered ring
-  if (S.mode) { const w = S.wpn[S.mode]; for (const k in w.rings) w.rings[k].userData.ring.material.opacity = .55 + .35 * Math.sin(S.clock * 6); hoverGhost(focusId && focusId.startsWith('sock:') ? focusId.slice(5) : null); }
+  if (S.mode) { const w = S.wpn[S.mode]; for (const k in w.rings) w.rings[k].userData.ring.material.opacity = .55 + .35 * Math.sin(S.clock * 6); hoverGhost(focusId && focusId.startsWith('sock:') && (S.mode !== 'hand' || BENCH.tier === 'center') ? focusId.slice(5) : null); }
   cableDangle();
   courseTick();
   pickT -= rdt; if (pickT <= 0) { pickT = .05; const nf = (hw && inBooth() && !S.mode) ? null : pick(); if (nf !== focusId) { focusId = nf; showFocus(); portGlow(focusId); rackHover(focusId); } }
@@ -646,6 +646,7 @@ if (!TEST) {
   window.addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); release(); });
   // passports and the shop journal live in the game now (J), the docs are a separate page
   $('ledgerBtn').addEventListener('click', e => { e.stopPropagation(); toggleLedger(); });
+  $('tierBtn').addEventListener('click', e => { e.stopPropagation(); setTier(BENCH.tier === 'center' ? 'frontier' : 'center'); });
   $('ledgerX').addEventListener('click', e => { e.stopPropagation(); toggleLedger(false); });
   $('all').addEventListener('change', e => { S.allOpen = e.target.checked; mark('course', 'cards', 'goal'); say(S.allOpen ? 'Всё открыто: станки, модули, стапель. Курс идёт дальше, но не держит.' : 'Детали снова открываются по курсу.'); });
   $('nopip').addEventListener('change', e => { S.pip = !e.target.checked; pipShown = 'x'; });
@@ -692,7 +693,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

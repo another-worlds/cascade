@@ -100,6 +100,13 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
   M.roles={out:R6.out,pairs:R6.pairs};const mn=R6.pairs.reduce((m,p)=>p.diff<m.diff?p:m);
   ok('5 шесть ролей из деталей, силуэты различимы: попарная разница масок ≥15%',new Set(R6.out.map(o=>o.role)).size===6&&mn.diff>=15,`роли: ${R6.out.map(o=>o.role).join(', ')}; наименьшая разница ${mn.diff}% (${mn.a}–${mn.b})`);
   await ev(()=>{const G=__SLICE,S=G.S;while(S.hand.length)S.hand.pop();H.bench('hand');if(S.wpn.hand.housing){S.skill.screw=true;G.quickStrip();G.tick(2);G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);}H.role('automat');G.tick(1);});await frames(20);await shot('shroud_automat');}
+ // ---- the frontier bench (ТЗ 4.6): the same layout of zones in its own look; a part waits on the pad, no arms, no hologram
+ if(ONLY.includes('frontier')){
+  await ev(()=>{const G=__SLICE,S=G.S;if(S.mode)G.exitBench();while(S.hand.length)S.hand.pop();G.setTier('frontier');H.bench('hand');if(S.wpn.hand.housing){S.skill.screw=true;G.quickStrip();G.tick(2);if(S.wpn.hand.parts.shroud){G.benchClickPart(S.wpn.hand.parts.shroud.uid);G.tick(1);}G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);}
+   const hs=H.make('mill_s','housing',{size:1}),br=H.make('lathe_s','barrel',{cal:1,len:.12}),ac=H.make('mill_s','action',{kind:1}),mg=H.std('mag9');H.bench('hand');H.put(hs);G.tick(1);H.put(br,'barrel');H.put(mg,'feed');G.benchClickTray(ac.uid);G.tick(1);});
+  await frames(30);const png=await shot('frontier_bench');M.frontier={layout:await layout(),weapon:await weapon('frontier_bench',png),sides:await sides(),arms:await ev(()=>__SLICE.armsReport().out)};
+  const f=M.frontier;ok('6 фронтир: 3D ≥75%, бока заняты, оружие темнее фона, рук нет',f.layout.free3d>=75&&!f.layout.overlaps.length&&f.sides.left>=60&&f.sides.right>=60&&f.weapon.lumWeapon<f.weapon.lumBehind&&f.arms===0,`3D ${f.layout.free3d}%, бока ${f.sides.left}/${f.sides.right}%, оружие ${f.weapon.lumWeapon} против ${f.weapon.lumBehind}, рук ${f.arms}`);
+  await ev(()=>{const G=__SLICE;G.installTo('action');G.tick(1);G.setTier('center');G.tick(1);});}
  // one contact sheet of every frame, 640×360 each, for a quick look (full frames stay in OUT)
  if(SHEET.length){const b64=await ev(async L=>{const c=document.createElement('canvas'),cols=3,rows=Math.ceil(L.length/cols);c.width=640*cols;c.height=360*rows;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
    for(let i=0;i<L.length;i++){const im=new Image();im.src='data:image/jpeg;base64,'+L[i][1];await im.decode();const x=(i%cols)*640,y=Math.floor(i/cols)*360;g.drawImage(im,x,y,640,360);g.fillStyle='rgba(0,0,0,.7)';g.fillRect(x,y,260,24);g.fillStyle='#ffd27a';g.font='600 16px monospace';g.fillText(L[i][0],x+6,y+17);}

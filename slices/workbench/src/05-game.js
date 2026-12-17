@@ -552,7 +552,8 @@ function chainScreen() {
 function ringMesh(w, sock) {
   const u = U(w.scale), s = socketPos(w, sock); if (!s) return null;
   const g = new T.Group(), r = new T.Mesh(new T.TorusGeometry(.016 * u, .0022 * u, 6, 28), new T.MeshBasicMaterial({ color: 0x8fd3e0, transparent: true, opacity: .8, depthTest: false }));
-  r.renderOrder = 5; g.add(r); const hit = new T.Mesh(new T.SphereGeometry(.03 * u, 8, 6), HIDE); g.add(hit);
+  r.renderOrder = 5; g.add(r); r.visible = w.scale !== 'hand' || BENCH.tier === 'center';   // frontier: the socket answers a click, nothing glows
+  const hit = new T.Mesh(new T.SphereGeometry(.03 * u, 8, 6), HIDE); g.add(hit);
   g.position.set(s[0] + s[3] * .01 * u, s[1] + s[4] * .01 * u, s[2] + s[5] * .01 * u); r.lookAt(new T.Vector3(s[3], s[4], s[5]).add(r.position));
   hit.userData.pick = 'sock:' + sock; hit.userData.pri = 4; benchPick.push(hit); g.userData.ring = r; return g;
 }
@@ -577,6 +578,7 @@ function selectSocket(sock) {
 const ROW_LIT = new T.MeshBasicMaterial({ color: 0x9fe9f7 }), ROW_DIM = new T.MeshBasicMaterial({ color: 0x3c5a63 }), ROW_OFF = new T.MeshBasicMaterial({ color: 0x1b2328 });
 const FIT_LAMP = new T.MeshBasicMaterial({ color: 0xF08A4B, transparent: true, opacity: .85, depthWrite: false });
 function rackLights() {
+  if (BENCH.tier !== 'center') return;   // the frontier rack has no lights: the player reads the rows by their labels
   const sel = S.mode === 'hand' && S.selSock ? rowsFor(S.selSock) : null;
   for (const r of BENCH.rows) r.strip.material = !sel ? ROW_DIM : sel.includes(r.role) ? ROW_LIT : ROW_OFF;
   for (const pt of S.tray.hand) { const fit = sel && !pt.held && accepts(S.selSock, pt); if (fit && !pt._lamp) { const l = new T.Mesh(new T.PlaneGeometry(.018, .006), FIT_LAMP); l.userData.tag = 1; l.rotation.x = -Math.PI / 2; pt._lamp = l; } if (pt._lamp) { if (fit && pt.mesh.parent && !pt.drawer) { const row = pt.mesh.parent; if (pt._lamp.parent !== row) row.add(pt._lamp); pt._lamp.position.set(pt.mesh.position.x, .0125, (row === pt.mesh.parent ? rackRow(roleOf(pt)).d / 2 : 0) - .002); pt._lamp.visible = true; } else pt._lamp.visible = false; } }
@@ -584,7 +586,7 @@ function rackLights() {
 // hovering a part on the rack: its contour shows on the weapon where it would sit (ТЗ 4.4: голограмма — только контур посадки)
 let rackGhost = null, rackGhostFor = null;
 function rackHover(id) {
-  const w = S.wpn.hand, pt = id && id.startsWith('tray:') && S.mode === 'hand' && !S.grab ? S.tray.hand.find(p => p.uid === +id.slice(5)) : null;
+  const w = S.wpn.hand, pt = id && id.startsWith('tray:') && S.mode === 'hand' && !S.grab && BENCH.tier === 'center' ? S.tray.hand.find(p => p.uid === +id.slice(5)) : null;
   const sock = pt && !pt.held && w.housing ? (S.selSock && !w.parts[S.selSock] && accepts(S.selSock, pt) ? S.selSock : socketsOf(w).find(s => !w.parts[s] && accepts(s, pt))) : null;
   const key = pt && sock ? pt.uid + ':' + sock : null; if (key === rackGhostFor) return;
   if (rackGhost) { rackGhost.parent && rackGhost.parent.remove(rackGhost); rackGhost = null; } rackGhostFor = key; if (!key) return;
@@ -632,7 +634,8 @@ function benchClickTray(uid) {
     if (!free.length) { S.grab = pt; showRings(); S.grab = null; const sock = slotOf(pt); return say(socketsOf(w).some(s => accepts(s, pt)) ? `Гнездо для «${lc(pt.name)}» уже занято или к нему уже поднесена деталь.` : sock === 'muzzle' ? 'Дульное гнездо появится, когда встанет ствол.' : `В этой раме нет гнезда для «${lc(pt.name)}»: ${sock === 'stock' ? 'у пистолетной нет приклада' : sock === 'cap' || sock === 'cooler' ? 'нужна рама крупнее' : 'возьми другую раму'}.`, 'error'); }
     const sock = S.selSock && free.includes(S.selSock) ? S.selSock : free[0];
     pt.held = true; pt.presentSock = sock; S.grab = pt; sfx('pick'); armTake(pt, 'bring', { parent: w.group, p: presentPose(w, pt, sock) }); layoutTray('hand');
-    flyPart(pt, w.group, presentPose(w, pt, sock), new T.Quaternion(), 1, { list: w.anim, delay: BENCH.tier === 'center' ? .3 : 0, kind: 'present' });
+    if (BENCH.tier === 'center') flyPart(pt, w.group, presentPose(w, pt, sock), new T.Quaternion(), 1, { list: w.anim, delay: .3, kind: 'present' });
+    else { lieFlat(pt); const q1 = pt.mesh.quaternion.clone(), L = pt._lie, n = S.tray.hand.filter(q => q.held && q !== pt).length; pt.mesh.quaternion.identity(); flyPart(pt, scene, new T.Vector3(BENCH.pad.x - .3 + (n % 4) * .2 - L.rc.x, SB.y + .01 + L.th / 2 - L.rc.y, BENCH.pad.z - L.rc.z), q1, 1, { list: w.anim, kind: 'present' }); }
     showRings(); mark('bench');
     return say(`${pt.name}: ${BENCH.tier === 'center' ? 'рука подносит к гнезду' : 'кладу у тисков'} (${SOCK[sock].name}). Вставь: нажми на кольцо.`);
   }
@@ -854,7 +857,7 @@ let ghostG = null;
 function showExample(on) {
   S.example = on; const sc = S.mode || 'hand', w = S.wpn[sc];
   if (ghostG) { ghostG.parent && ghostG.parent.remove(ghostG); ghostG = null; }
-  const ex = lessonExample(); if (!on || !ex || ex.scale !== sc) { mark('bench'); return; }
+  const ex = lessonExample(); if (!on || !ex || ex.scale !== sc || (sc === 'hand' && BENCH.tier !== 'center')) { if (on && sc === 'hand' && BENCH.tier !== 'center') say('На фронтире голограмм нет: образец висит на стенде.'); mark('bench'); return; }
   ghostG = new T.Group(); w.group.add(ghostG);
   const size = w.housing ? w.housing.p.size : ex.size, tmp = { scale: sc, housing: { p: { size } }, parts: {} };
   if (!w.housing) ghostG.add(buildPartMesh('housing', sc, null, { size }, 'steel', 500, true));

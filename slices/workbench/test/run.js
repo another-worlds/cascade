@@ -191,6 +191,18 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
     const it = G.takeOff(); roles[k] = it && it.role; console.log('   role', k, '→', it && it.role, '·', it && it.name); G.scrapAct(); }
   S.allOpen = open0;
   ok(Object.values(roles).every(Boolean) && new Set(Object.values(roles)).size === 6, 'six weapons get six roles in their passports, nobody chose them: ' + Object.values(roles).join(', ')); }
+// ---- v4 stage 6: the frontier bench: one script builds the same pistol on both tiers; only the holding differs (ТЗ 4.6)
+{ const pistolOn = tier => { if (S.mode) G.exitBench(); while (S.hand.length) G.scrapAct(); G.setTier(tier); bench('hand'); if (W('hand').housing) { S.skill.screw = true; G.quickStrip(); waitAnim(); if (W('hand').parts.shroud) { G.benchClickPart(W('hand').parts.shroud.uid); waitAnim(); } G.benchClickPart(W('hand').housing.uid); waitAnim(); } G.exitBench(); S.skill.screw = false;
+    const hs = make('mill_s', 'housing', { size: 1 }), br = make('lathe_s', 'barrel', { cal: 1, len: .12 }), ac = make('mill_s', 'action', { kind: 1 }), mg = std('mag9'), sh = std('shroud'); bench('hand'); G.ARMS.log.length = 0;
+    put(hs); waitAnim(); let armsSeen = 0; const step = (p, s) => { G.benchClickTray(p.uid); for (let i = 0; i < 8; i++) { G.tick(.05); armsSeen = Math.max(armsSeen, G.armsReport().out); } G.installTo(s); waitAnim(); };
+    step(br, 'barrel'); step(ac, 'action'); step(mg, 'feed'); screwAll('hand'); step(sh, 'shroud'); G.rackHover('tray:' + S.tray.hand[0].uid);
+    const c = G.compute(W('hand')), ghost = G.rackGhostNow(), rings = Object.values(W('hand').rings).filter(r => r.userData.ring.visible).length, it = G.takeOff();
+    return { ready: c.ready, role: it.role, arms: armsSeen + G.ARMS.log.filter(e => e.ev === 'take').length, ghost, rings }; };
+  const a = pistolOn('center'), b = pistolOn('frontier');
+  ok(a.ready && b.ready && a.role === b.role, `one script builds the same pistol at the centre and at the frontier: ${a.role} / ${b.role}`);
+  ok(a.arms > 0 && b.arms === 0, `only the holding differs: arms at the centre ${a.arms}, at the frontier ${b.arms}`);
+  ok(!b.ghost && !b.rings, 'the frontier shows no hologram: no contour on hover, no glowing socket rings');
+  G.scrapAct(); G.setTier('center'); }
 // ---- v4 stage 4: the rack and the variants (ТЗ 4.4)
 if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
 { bench('hand'); if (W('hand').housing) { S.skill.screw = true; G.quickStrip(); waitAnim(); G.benchClickPart(W('hand').housing.uid); waitAnim(); } G.exitBench();

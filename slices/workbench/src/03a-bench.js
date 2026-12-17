@@ -19,6 +19,15 @@ const BM = {
     standBack: std({ color: 0x77828d, roughness: .9, metalness: 0, emissive: 0x4a5866, emissiveIntensity: .8 }),
     peg: std({ color: 0x2a3038, roughness: .7, metalness: .3, map: null }),
   },
+  // frontier: welded angle iron with old paint, a scarred steel top, plywood, a bare lamp; no light strips, no sockets
+  frontier: {
+    panel: std({ color: 0x4a4038, roughness: .85, metalness: .35 }), trim: std({ color: 0x6e5a46, roughness: .7, metalness: .6 }),
+    top: std({ color: 0x5b5650, roughness: .62, metalness: .7, roughnessMap: null }), dark: std({ color: 0x2b2622, roughness: .9, metalness: .2 }),
+    glow: std({ color: 0x3a332c, roughness: .9, metalness: .1 }), cap: std({ color: 0x5b5650, roughness: .6, metalness: .7 }),
+    back: std({ color: 0x8b7a62, roughness: .95, metalness: 0, emissive: 0x2a2018, emissiveIntensity: .45 }),
+    standBack: std({ color: 0x9a8668, roughness: .95, metalness: 0, emissive: 0x30241a, emissiveIntensity: .5 }),
+    peg: std({ color: 0x6e5a46, roughness: .7, metalness: .6 }), weld: std({ color: 0x3e3631, roughness: .5, metalness: .8 }),
+  },
 };
 // a pegboard texture: dark holes on a 25 mm grid
 function pegMat(w, h) { const t = dataTex(64, 64, (x, y) => { const d = Math.hypot((x % 16) - 8, (y % 16) - 8); return d < 3 ? [14, 17, 20] : [52, 59, 68]; }, true); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / .1, h / .1); return std({ map: t, roughness: .8, metalness: .3 }); }
@@ -52,18 +61,19 @@ function buildBench(tier) {
   // the catch tray under the vise: a shallow lip tray, anything dropped lands here, not on the floor
   bbox(.5, .012, .3, B.dark, VISE.x, SB.y + .006, VISE.z + .08, g, false); for (const s of [-1, 1]) bbox(.5, .03, .01, B.trim, VISE.x, SB.y + .02, VISE.z + .08 + s * .15, g, false);
   // ---- the socket grid: 50 mm pitch, capped holes, behind and beside the vise (Siegmund D16 tables, ref. V5-1) ----
-  BENCH.grid = []; const capGeo = new T.CylinderGeometry(.011, .011, .004, 12), ringGeo = new T.CylinderGeometry(.015, .015, .002, 14);
+  BENCH.grid = []; if (tier !== 'center') { frontierClutter(g, B, X0, X1, Z0, Z1); } else { const capGeo = new T.CylinderGeometry(.011, .011, .004, 12), ringGeo = new T.CylinderGeometry(.015, .015, .002, 14);
   const cells = []; for (let x = X0 + .075; x < X1 - .05; x += .05) for (let z = Z0 + .06; z < Z1 - .08; z += .05) { if (Math.hypot(x - VISE.x, z - VISE.z) < .16) continue; cells.push([x, z]); }
   const caps = new T.InstancedMesh(capGeo, B.cap, cells.length), rings = new T.InstancedMesh(ringGeo, B.dark, cells.length), mm = new T.Matrix4();
   cells.forEach(([x, z], i) => { mm.makeTranslation(x, SB.y + .002, z); rings.setMatrixAt(i, mm); mm.makeTranslation(x, SB.y + .004, z); caps.setMatrixAt(i, mm); BENCH.grid.push({ x, z, i, used: false }); });
-  caps.receiveShadow = true; rings.receiveShadow = true; g.add(rings); g.add(caps); BENCH.caps = caps;
+  caps.receiveShadow = true; rings.receiveShadow = true; g.add(rings); g.add(caps); BENCH.caps = caps; }
   // ---- the backdrop: a calm matte panel curving into the desk, lit softly, lighter than the dark steel in front of it ----
   { const bd = new T.Group(); g.add(bd); BENCH.backdrop = bd;
     bbox(W + .3, 1.12, .03, B.back, CX, SB.y + .56 + .06, Z0 - .01, bd, false);
     const cyc = new T.Mesh(new T.CylinderGeometry(.12, .12, W + .3, 16, 1, true, 0, Math.PI / 2), B.back); cyc.rotation.z = Math.PI / 2; cyc.rotation.y = 0; cyc.position.set(CX, SB.y + .12, Z0 + .11); cyc.material.side = T.DoubleSide; bd.add(cyc);
     for (const s of [-1, 1]) bbox(.03, 1.25, .06, B.trim, CX + s * (W / 2 + .15), SB.y + .62, Z0 - .02, bd); }
   // ---- the beam: light bar, a tool rail with tools hanging in their outlines ----
-  { const y = 2.3, z = -1.78; bbox(3.3, .09, .14, B.panel, -6.0, y, z, g); bbox(3.2, .012, .05, B.glow, -6.0, y - .05, z + .02, g, false);
+  { const y = 2.3, z = -1.78; bbox(3.3, .09, .14, B.panel, -6.0, y, z, g); if (tier === 'center') bbox(3.2, .012, .05, B.glow, -6.0, y - .05, z + .02, g, false);
+    else { cyl(.004, .5, B.dark, VISE.x - .15, y - .25, z + .1, 'y', g, 6); cyl(.09, .07, B.panel, VISE.x - .15, y - .53, z + .1, 'y', g, 16, .05); bbox(.05, .03, .05, std({ color: 0xffe2b0, emissive: 0xffc070, emissiveIntensity: 1.6 }), VISE.x - .15, y - .575, z + .1, g, false); }
     for (const x of [-7.6, -4.4]) bbox(.06, y - .9, .06, B.trim, x, (y + .9) / 2, -1.92, g);
     bbox(2.2, .03, .02, B.trim, -6.0, y - .1, z + .08, g, false);
     const tool = (x, len, r, mat) => { cyl(.004, .05, B.trim, x, y - .13, z + .08, 'y', g, 6); cyl(r, len, mat, x, y - .16 - len / 2, z + .08, 'y', g, 10); };
@@ -121,6 +131,15 @@ function buildBench(tier) {
   // colliders: the player does not walk through the wings
   solid(-8.0, -6.8, -2.1, -1.0); solid(-5.3, -4.3, -1.95, -.85); solid(-4.3, -3.7, -1.55, -.8); solid(-6.8, -5.3, -2.0, -1.05);
   return g;
+}
+// the frontier bench's own things: a rubber pad by the vise where parts wait, C-clamps, rags, a can of bolts, weld beads
+function frontierClutter(g, B, X0, X1, Z0, Z1) {
+  bbox(X1 - X0 - .04, .004, Z1 - Z0 - .06, B.top, (X0 + X1) / 2, SB.y + .002, (Z0 + Z1) / 2, g, false);
+  BENCH.pad = { x: VISE.x - .05, z: VISE.z + .28 }; bbox(.9, .008, .2, M.rubber, VISE.x - .05, SB.y + .006, VISE.z + .28, g, false);
+  for (const [x, z] of [[X0 + .15, Z0 + .12], [X1 - .2, Z0 + .1]]) { bbox(.07, .09, .02, B.trim, x, SB.y + .05, z, g); bbox(.012, .1, .012, B.dark, x + .03, SB.y + .07, z, g); }   // C-clamps
+  bbox(.16, .02, .12, std({ color: 0x7a2e22, roughness: 1 }), X1 - .3, SB.y + .01, Z1 - .2, g, false);   // a rag
+  cyl(.04, .09, B.trim, X0 + .35, SB.y + .045, Z0 + .14, 'y', g, 12);   // a can of bolts
+  for (const x of [X0, X1]) for (const z of [Z0, Z1]) bbox(.03, .03, .03, B.weld, x, SB.y - .04, z, g, false);   // weld beads at the corners
 }
 buildBench('center');
 // the stand's slot anchors in world space (the model hangs muzzle-left in profile, like v3's pyramid hangs it upright)

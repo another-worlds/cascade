@@ -56,9 +56,31 @@ function drawStandTag(g, w, h, i) {
 }
 // the role a model has in its passport; stage 5 fills it from the parts (weaponRole), until then the class name
 function roleName(it) { return weaponRole(it.w, it.c) || ''; }
-function buildStand() {
-  MODELS.forEach((spec, i) => { const it = buildModel(spec); standHang(i, it); const hit = box(STAND.w - .1, STAND.dy * .92, .12, HIDE, 0, BENCH.standSlots[i].y - .045, -.26, BENCH.stand, false); pickable(hit, 'stand:' + i, 1); bpick(hit, 'stand:' + i, 1); });
+function buildStand() { MODELS.forEach((spec, i) => standHang(i, buildModel(spec))); standDress(); }
+// what a freshly built console needs from the game: click targets on the stand, the button, the drawer, the cabinet's modules
+function standDress() {
+  BENCH.standSlots.forEach((s, i) => { const hit = box(STAND.w - .1, STAND.dy * .92, .12, HIDE, 0, s.y - .045, -.26, BENCH.stand, false); pickable(hit, 'stand:' + i, 1); bpick(hit, 'stand:' + i, 1); standTag(i); });
   bpick(BENCH.stripBtn, 'strip_model', 3); BENCH.drawer.children.filter(c => c.userData.pick === 'drawer').forEach(c => bpick(c, 'drawer', 1));
+  for (const sl of BENCH.stdSlots) for (let k = 0; k < 3; k++) { const m = buildPartMesh(null, 'hand', sl.sid); m.rotation.y = Math.PI / 2; BENCH.stdCab.add(m); const lb = localBox(m); m.position.set(sl.x + (k - 1) * .095, sl.y - lb.min.y + .002, -.14); }
+}
+// ---------- the tier: centre or frontier (ТЗ 4.6, принцип 6) ----------
+// One shop, one switch in the slice's menu: the console is rebuilt in the other tier's look and everything on it moves
+// over: the models onto the new pegs, the parts onto the new rack, the build stays in the vise. The player's actions do
+// not change; at the frontier nothing holds a part but the vise and the pad, and no hologram hints anything.
+function setTier(t) {
+  if (t === BENCH.tier) return; if (STRIP.on) return say('Дождись конца разбора.', 'error');
+  for (const a of ARMS.list) if (a.state !== 'idle') { if (a.hole) capOpen(a.hole, false); a.pt = null; a.wasPt = null; a.state = 'idle'; a.g.visible = false; }
+  const old = BENCH.g, inOld = m => { for (let o = m; o; o = o.parent) if (o === old) return true; return false; };
+  for (const b of BATCH.buckets) if (b.mesh && b.list.some(inOld)) batchDissolve(b);
+  for (const s of BENCH.standSlots) if (s.item) s.anchor.remove(s.item.group);
+  for (const pt of S.tray.hand) if (pt.mesh.parent && inOld(pt.mesh)) pt.mesh.parent.remove(pt.mesh);
+  S.flights = S.flights.filter(f => !inOld(f.parent)); unpick(old); bunpick(old); scene.remove(old);
+  const keep = BENCH.standSlots.map(s => [s.item, s.left]); BENCH.tier = t; BENCH.drawerOpen = false; buildBench(t);
+  keep.forEach(([it, left], i) => { const s = BENCH.standSlots[i]; s.left = left; if (it) standHang(i, it); }); standDress();
+  if (S.grab) { S.grab = null; } for (const pt of S.tray.hand) { pt.held = false; pt.presentSock = null; } clearModelGhosts(); if (t !== 'center') STRIP.plan = null; if (ghostG) showExample(false);
+  layoutTray('hand'); rackLights(); showRings(); rackHover(null); mark('bench', 'goal', 'course'); flag('tier_' + t); BV.fitT = 0;
+  if (typeof document !== 'undefined' && !TEST) { const b = $('tierBtn'); if (b) b.textContent = t === 'center' ? 'Верстак: центр' : 'Верстак: фронтир'; }
+  say(t === 'center' ? 'Центральный мир: руки из гнёзд держат детали, голограммы показывают место и порядок.' : 'Фронтир: тиски, зажимы, лампа и твои руки. Рук и голограмм нет, всё остальное то же.');
 }
 // take a model off the stand into the hands, or hang the one in the hands back on its own peg
 function standAct(i) {
@@ -152,7 +174,7 @@ function ghostsTick() {
 const GHOST_M = new T.MeshBasicMaterial({ color: 0x6fd6ea, transparent: true, opacity: .3, depthWrite: false, blending: T.AdditiveBlending });
 const GHOST_LINE = new T.LineDashedMaterial({ color: 0x8fd3e0, dashSize: .006, gapSize: .004, transparent: true, opacity: .8, depthTest: false });
 function cableHints() {
-  const w = S.wpn.hand, P = STRIP.plan; if (S.cableHints) { for (const l of S.cableHints) l.parent && l.parent.remove(l); S.cableHints = null; }
+  const w = S.wpn.hand, P = BENCH.tier === 'center' ? STRIP.plan : null; if (S.cableHints) { for (const l of S.cableHints) l.parent && l.parent.remove(l); S.cableHints = null; }
   if (!P || !w.housing || w.housing.uid !== P.housing || S.mode !== 'hand') return; S.cableHints = [];
   for (const c of P.cables) {
     const A = partByUid(w, c.a[0]), B = partByUid(w, c.b[0]); if (!A || !B || (A !== w.housing && !A.sock) || !B.sock) continue;
