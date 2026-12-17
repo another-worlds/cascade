@@ -657,4 +657,6 @@ function passportMeta(it) {
 const ROLE_COL = { 'Короткоствольное': '#8fd3e0', 'Пистолет-пулемёт': '#6fb0e8', 'Штурмовое': '#9bb85a', 'Карабинное': '#c9b36a', 'Снайперское': '#d98b5f', 'Пулемётное': '#c96a6a', 'Дробовое': '#b58ad6', 'Лучевое': '#e06c9f', 'Рельсовое длинное': '#7f9cff', 'Рельсовое короткое': '#7f9cff', 'Гаусс': '#5fd3b0' };
 const roleColor = role => ROLE_COL[role] || '#56626e';
 const STAT_REF = { ergo: [0, 100], vel: [0, 2000], energy: [2, 5.5, 'log'], dmg: [0, 120], pierce: [0, 60], rate: [0, 900], spread: [12, 0], recoil: [6, 0], beam: [0, 20], dps: [0, 200], over: [0, 12], charge: [6, 0], align: [0, 1], heatkw: [20, 0] };
-function statFrac(key, v) { const R = STAT_REF[key]; if (!R || typeof v !== 'number' || !isFinite(v)) return null; const x = R[2] === 'log' ? Math.log10(Math.max(1, v)) : v; return clamp((x - R[0]) / (R[1] - R[0]), 0, 1); }
+// the ship scale's yardsticks: a 30–40 mm gun's numbers against what ship guns do, not against a pistol
+const STAT_REF_S = { vel: [0, 1500], energy: [4, 8, 'log'], pierce: [0, 120], rate: [0, 700], spread: [80, 0], beam: [0, 4000], over: [0, 12], charge: [6, 0], align: [0, 1], heatkw: [4000, 0] };
+function statFrac(key, v, sc) { const R = (sc === 'ship' ? STAT_REF_S : STAT_REF)[key]; if (!R || typeof v !== 'number' || !isFinite(v)) return null; const x = R[2] === 'log' ? Math.log10(Math.max(1, v)) : v; return clamp((x - R[0]) / (R[1] - R[0]), 0, 1); }

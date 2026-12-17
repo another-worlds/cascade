@@ -240,7 +240,7 @@ function benchHtml() {
   el.innerHTML = html; drawSchema();
 }
 function drawSchema(g0, W0, H0) {
-  if (TEST) return; const cv = g0 ? null : $('schema'); if (!g0 && (!cv || !S.mode)) return; const g = g0 || cv.getContext('2d'), W = g0 ? W0 : cv.width, Hh = g0 ? H0 : cv.height, w = g0 ? S.wpn.hand : S.wpn[S.mode];
+  if (TEST) return; const cv = g0 ? null : $('schema'); if (!g0 && (!cv || !S.mode)) return; const g = g0 || cv.getContext('2d'), W = g0 ? W0 : cv.width, Hh = g0 ? H0 : cv.height, w = g0 ? S.wpn[MFD.cur || 'hand'] : S.wpn[S.mode];
   g.fillStyle = '#0c1218'; g.fillRect(0, 0, W, Hh); g.strokeStyle = 'rgba(110,160,190,.09)'; g.lineWidth = 1; for (let x = 0; x < W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, Hh); g.stroke(); } for (let y = 0; y < Hh; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
   txt(g, 'СХЕМА · вид сбоку', 8, 10, 10, '#6f8696', 600);
   if (!w.housing) { txt(g, 'нет корпуса', W / 2, Hh / 2, 12, GREY, 500, FONT, 'center'); return; }
@@ -467,7 +467,7 @@ function flush() {
     else if (d === 'range') rangeTablo.userData.redraw(); else if (d === 'ship') shipTablo.userData.redraw();
     else if (d === 'pass') { passBoard.userData.redraw(); passportsHtml(); }
     else if (d === 'course') { courseBoard.userData.redraw(); courseBoard2.userData.redraw(); courseHtml(); }
-    else if (d === 'bench') { benchHtml(); if (S.mode === 'hand' || S.flags.bench_hand) { mfdDraw(); mechSync(); } }
+    else if (d === 'bench') { benchHtml(); if (S.mode || S.flags.bench_hand) { mfdDraw(); mechSync(); } }
     else if (d === 'cards') { for (const id in machines) machines[id].disp.userData.redraw(); }
     else if (d === 'goal' && !TEST) { $('goal').textContent = goal(); keysHtml(); }
   }

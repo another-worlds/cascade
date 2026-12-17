@@ -824,7 +824,9 @@ function passportMeta(it) {
 const ROLE_COL = { 'Короткоствольное': '#8fd3e0', 'Пистолет-пулемёт': '#6fb0e8', 'Штурмовое': '#9bb85a', 'Карабинное': '#c9b36a', 'Снайперское': '#d98b5f', 'Пулемётное': '#c96a6a', 'Дробовое': '#b58ad6', 'Лучевое': '#e06c9f', 'Рельсовое длинное': '#7f9cff', 'Рельсовое короткое': '#7f9cff', 'Гаусс': '#5fd3b0' };
 const roleColor = role => ROLE_COL[role] || '#56626e';
 const STAT_REF = { ergo: [0, 100], vel: [0, 2000], energy: [2, 5.5, 'log'], dmg: [0, 120], pierce: [0, 60], rate: [0, 900], spread: [12, 0], recoil: [6, 0], beam: [0, 20], dps: [0, 200], over: [0, 12], charge: [6, 0], align: [0, 1], heatkw: [20, 0] };
-function statFrac(key, v) { const R = STAT_REF[key]; if (!R || typeof v !== 'number' || !isFinite(v)) return null; const x = R[2] === 'log' ? Math.log10(Math.max(1, v)) : v; return clamp((x - R[0]) / (R[1] - R[0]), 0, 1); }
+// the ship scale's yardsticks: a 30–40 mm gun's numbers against what ship guns do, not against a pistol
+const STAT_REF_S = { vel: [0, 1500], energy: [4, 8, 'log'], pierce: [0, 120], rate: [0, 700], spread: [80, 0], beam: [0, 4000], over: [0, 12], charge: [6, 0], align: [0, 1], heatkw: [4000, 0] };
+function statFrac(key, v, sc) { const R = (sc === 'ship' ? STAT_REF_S : STAT_REF)[key]; if (!R || typeof v !== 'number' || !isFinite(v)) return null; const x = R[2] === 'log' ? Math.log10(Math.max(1, v)) : v; return clamp((x - R[0]) / (R[1] - R[0]), 0, 1); }
 
 // ---------- lights ----------
 scene.add(new T.HemisphereLight(0xa9bccf, 0x2b2621, .42));
@@ -3570,9 +3572,9 @@ const MFD_INK = { center: { bg: '#0c1218', bar: '#16202a', ink: '#e9e4d8', dim: 
 const mfdInk = () => MFD_INK[BENCH.tier] || MFD_INK.center;
 // text that never runs past its cell: the size comes down until it fits (but not below 85%, the line norm is checked on the frame)
 function txtFit(g, s, x, y, size, maxW, color, weight = 500, font = FONT, align = 'left') { g.font = `${weight} ${size}px ${font}`; const w = g.measureText(s).width; let z = size; if (w > maxW) z = Math.max(size * .85, size * maxW / w); g.font = `${weight} ${z}px ${font}`; let t = s; while (g.measureText(t).width > maxW && t.length > 3) t = t.slice(0, -2) + '…'; txt(g, t, x, y, z, color, weight, font, align); }
-function mfdMake(key, parent, w, h, ppm, draw, pos, rot, minFont) {
-  const b = board(w, h, ppm, (g, W, H) => { const r = []; draw(g, W, H, r); m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
-  const m = { key, board: b, w, h, regions: [], draw, minFont }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
+function mfdMake(key, parent, w, h, ppm, draw, pos, rot, minFont, sc = 'hand', page = key) {
+  const b = board(w, h, ppm, (g, W, H) => { const r = [], c0 = MFD.cur, k0 = MFD.curKey; MFD.cur = sc; MFD.curKey = page; draw(g, W, H, r); MFD.cur = c0; MFD.curKey = k0; m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
+  const m = { key, board: b, w, h, regions: [], draw, minFont, sc }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
 }
 // a region is [x0, y0, x1, y1] in 0..1 of the canvas (y down), an id and the cursor's words for it
 const reg = (r, W, H, x0, y0, x1, y1, id, words) => r.push({ x0: x0 / W, y0: y0 / H, x1: x1 / W, y1: y1 / H, id, words });
@@ -3596,7 +3598,7 @@ function chainNodes(w, key) {
 const linked = (w, a, b) => !!(a && b && w.cables.some(c => { const A = a.trig ? w.housing.uid : a.uid; return (c.a[0] === A && c.b[0] === b.uid) || (c.b[0] === A && c.a[0] === b.uid); }));
 function pageChains(g, W, H, r) {
   const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
-  const w = S.wpn.hand, c = w.housing ? compute(w) : null, fs = H * .055;
+  const w = S.wpn[MFD.cur || 'hand'], c = w.housing ? compute(w) : null, fs = H * .055;
   txt(g, 'ЦЕПИ', W * .03, H * .06, fs, k.dim, 700); g.fillStyle = c ? (c.ready ? ST_COL.ok : ST_COL.fail) : ST_COL.na; g.fillRect(W * .2, H * .045, W * .77, H * .03);
   txt(g, c ? (c.ready ? 'стреляет' : 'не стреляет') : 'рамы нет', W * .97, H * .1, fs * .85, k.dim, 500, FONT, 'right');
   const rh = H * .165;
@@ -3619,7 +3621,7 @@ function pageChains(g, W, H, r) {
 }
 // ---- «Изделие»: the weapon from the side, its centre of mass against the grip, and its numbers as bars against a yardstick
 function pageSchema(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn.hand, fs = H * .055; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], fs = H * .055; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
   if (!w.housing) { g.strokeStyle = '#3d4853'; g.setLineDash([H * .03, H * .02]); g.lineWidth = H * .008; g.strokeRect(W * .05, H * .3, W * .4, H * .3); g.setLineDash([]); txt(g, 'тиски пусты: рама со стойки, модель со стенда или своя сборка', W * .5, H * .85, fs, k.dim, 500, FONT, 'center'); reg(r, W, H, 0, 0, W, H, 'item', ['Экран «Изделие»', 'покажет оружие, когда в тисках будет рама']); return; }
   const c = compute(w), role = weaponRole(w, c);
   // the role as a coloured band across the top: one colour per role, the same as on the stand's tags
@@ -3652,7 +3654,7 @@ function icon(g, id, x, y, s, col) {
 function drawControls(g, W, H, r) {
   // the legend plate over the real controls: each pictogram stands right above its button, the logic board's three
   // controls on the right with their state drawn small; clicking the plate works like the button under it
-  const k = mfdInk(), w = S.wpn.hand, L = w.parts.logic, Wm = 1.36; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], L = w.parts.logic, Wm = 1.36; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
   const fx = x => (x + Wm / 2) / Wm * W, fs = H * .15, live = mechLive(w);
   const nb = MFD_BTNS.length; MFD_BTNS.forEach(([id, label, key], i) => { const cx = fx(-Wm / 2 + (i + .5) * (Wm * .62 / nb) + .01), bw = W * .62 / nb, hot = MFD.hot === id, on = id === 'xp' && LOOK.explode;
     icon(g, id, cx, H * .38, H * .34, !live[id] ? '#3d4853' : on || hot ? '#F08A4B' : k.ink); txt(g, label + (key ? ' · ' + key : ''), cx, H * .8, fs, live[id] ? k.dim : '#3d4853', 500, FONT, 'center');
@@ -3699,8 +3701,8 @@ function drawRackStock(g, W, H, r) {
 // Each big screen sits in a bezel with physical soft-keys down its sides, the way a fighter's or a Star Citizen ship's MFD
 // pages: a key's label is drawn on the glass next to it, its lamp lit on the page in view. Every page draws the weapon's
 // real numbers; the words are small and come readable when leaning in.
-MFD.page = { item: 'overview', chains: 'chains' };
-const PAGES = { item: [['overview', 'ОБЗОР'], ['ballistics', 'БАЛЛИСТИКА'], ['schema', 'СХЕМА'], ['passport', 'ПАСПОРТ']], chains: [['chains', 'ЦЕПИ'], ['energy', 'ЭНЕРГИЯ'], ['heat', 'ТЕПЛО'], ['torque', 'КРЕПЁЖ']] };
+MFD.page = { item: 'overview', chains: 'chains', itemS: 'overview', chainsS: 'chains' };
+const PAGES = { item: [['overview', 'ОБЗОР'], ['ballistics', 'БАЛЛИСТИКА'], ['schema', 'СХЕМА'], ['passport', 'ПАСПОРТ']], chains: [['chains', 'ЦЕПИ'], ['energy', 'ЭНЕРГИЯ'], ['heat', 'ТЕПЛО'], ['torque', 'КРЕПЁЖ']] }; PAGES.itemS = PAGES.item; PAGES.chainsS = PAGES.chains;
 const SLOT_COL = { housing: '#9fb3c2', barrel: '#8fd3e0', action: '#c9b36a', feed: '#9bb85a', power: '#e0644a', cap: '#e0644a', cool: '#5aa8e8', aux: '#5aa8e8', logic: '#f2c14e', optic: '#b58ad6', stock: '#8a96a2', muzzle: '#6fb0e8', shroud: '#56626e' };
 function grid(g, x, y, w, h, step, col) { g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); for (let i = x; i <= x + w + .1; i += step) { g.moveTo(i, y); g.lineTo(i, y + h); } for (let j = y; j <= y + h + .1; j += step) { g.moveTo(x, j); g.lineTo(x + w, j); } g.stroke(); }
 // the soft-key labels along an edge: a tab on the glass by each key, the page in view lit
@@ -3734,17 +3736,17 @@ function pointCloud(g, x0, y0, w0, h0, w) {
   return { X, Y, k };
 }
 function pageOverview(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn.hand, c = compute(w), role = weaponRole(w, c), fs = H * .056, L = W * .065, R2 = W * .985;
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), role = weaponRole(w, c), fs = H * .056, L = W * .065, R2 = W * .985;
   g.fillStyle = roleColor(role); g.fillRect(L, 0, R2 - L, H * .025);
-  txt(g, weaponClass(w, c), L + W * .01, H * .08, fs * 1.2, k.ink, 700); txt(g, `${role || 'без ствола'} · рама Р-${w.housing.p.size} · ${fmt(c.kg, c.kg < 10 ? 2 : 0)} кг`, R2 - W * .01, H * .08, fs, k.dim, 500, FONT, 'right');
+  txt(g, weaponClass(w, c), L + W * .01, H * .08, fs * 1.2, k.ink, 700); txt(g, `${role || 'без ствола'} · ${w.scale === 'ship' ? 'лафет ' + SC.ship.size[w.housing.p.size - 1] : 'рама Р-' + w.housing.p.size} · ${fmt(c.kg, c.kg < 10 ? 2 : 0)} кг`, R2 - W * .01, H * .08, fs, k.dim, 500, FONT, 'right');
   const bx = L + W * .005, by = H * .15, bw = (R2 - L) * .56, bh = H * .62; grid(g, bx, by, bw, bh, H * .05, 'rgba(110,160,190,.07)');
   const pc = pointCloud(g, bx, by, bw, bh, w);
-  if (pc && c.comZ != null) { const H0 = housingDef('hand', w.housing.p.size), gx = pc.X(H0.grip[0]), cx = pc.X(c.comZ), yb = by + bh - H * .03;
+  if (pc && c.comZ != null) { const H0 = housingDef(w.scale, w.housing.p.size), gx = w.scale === 'hand' ? pc.X(H0.grip[0]) : pc.X(0), cx = pc.X(c.comZ), yb = by + bh - H * .03;
     g.strokeStyle = '#6f8696'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(gx, by + H * .02); g.lineTo(gx, yb); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#e6c440'; g.beginPath(); g.moveTo(cx, yb - H * .045); g.lineTo(cx - H * .025, yb); g.lineTo(cx + H * .025, yb); g.fill(); txt(g, 'ЦТ', cx, yb + H * .03, fs * .8, '#e6c440', 700, FONT, 'center'); txt(g, 'рукоять', gx, by + H * .03, fs * .75, '#6f8696', 500, FONT, 'center'); }
   // six arc gauges: what the weapon does, against the yardstick of the hand scale
-  const rows = c.mode ? statRows(c, 'hand').filter(q => STAT_REF[q[0]] && q[0] !== 'kg').slice(0, 6) : [], gx0 = L + (R2 - L) * .6, gw = (R2 - gx0) / 3, R = Math.min(gw * .32, H * .13);
-  rows.forEach((q, i) => { const cx = gx0 + (i % 3 + .5) * gw, cy = by + H * .14 + Math.floor(i / 3) * H * .34, f = statFrac(q[0], c.st[q[0] === 'heatkw' ? 'heatKw' : q[0]]);
+  const rows = c.mode ? statRows(c, w.scale).filter(q => STAT_REF[q[0]] && q[0] !== 'kg').slice(0, 6) : [], gx0 = L + (R2 - L) * .6, gw = (R2 - gx0) / 3, R = Math.min(gw * .32, H * .13);
+  rows.forEach((q, i) => { const cx = gx0 + (i % 3 + .5) * gw, cy = by + H * .14 + Math.floor(i / 3) * H * .34, f = statFrac(q[0], c.st[q[0] === 'heatkw' ? 'heatKw' : q[0]], w.scale);
     arcGauge(g, cx, cy, R, f, f == null ? '#56626e' : f > .66 ? ST_COL.ok : f > .33 ? k.acc : ST_COL.warn, q[2].split(' ')[0], q[1], fs * .9); });
   // the strip of chain lamps and the prediction under the hologram
   CHAIN_NAMES.forEach(([key, name], i) => { const ch = c.chains[key], x = bx + i * bw / 5; g.fillStyle = ST_COL[ch ? ch.state : 'na']; g.fillRect(x + 2, by + bh + H * .04, bw / 5 - 4, H * .025); txt(g, name.toLowerCase(), x + bw / 10, by + bh + H * .1, fs * .75, k.dim, 500, FONT, 'center'); });
@@ -3754,20 +3756,20 @@ function pageOverview(g, W, H, r) {
 // ballistics, arcade (SC-like): the projectile's drop over range, time of flight at 25/50/100 m, the spread cone; the model
 // of the same role on the stand drawn dashed as the yardstick
 function pageBallistics(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn.hand, c = compute(w), fs = H * .055, L = W * .065, R2 = W * .985; txt(g, 'БАЛЛИСТИКА · снаряд', L + W * .01, H * .07, fs * 1.1, k.ink, 700);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .055, L = W * .065, R2 = W * .985; txt(g, 'БАЛЛИСТИКА · снаряд', L + W * .01, H * .07, fs * 1.1, k.ink, 700);
   if (!c.mode) { txt(g, 'нет ствола', W * .5, H * .5, fs, ST_COL.warn, 600, FONT, 'center'); return; }
   const v = c.st.projV || 1, role = weaponRole(w, c), ref = STANDING.find(it => it && it.role === role && it.w !== w);
   txt(g, `${fmt(v)} м/с${c.mode === 'beam' ? ' · лазерный снаряд' : c.mode === 'rail' ? ' · болванка' : ''}`, R2 - W * .01, H * .07, fs, k.acc, 600, MONO, 'right');
-  const px = L + W * .05, py = H * .16, pw = (R2 - L) * .62, ph = H * .62, D = 150, maxDrop = Math.max(.05, 4.905 * (D / v) ** 2 * 1.25, ref && ref.c.st.projV ? 4.905 * (D / ref.c.st.projV) ** 2 * 1.1 : 0), X = d => px + d / D * pw, Y = dr => py + dr / maxDrop * ph;
+  const px = L + W * .05, py = H * .16, pw = (R2 - L) * .62, ph = H * .62, D = w.scale === 'ship' ? 600 : 150, maxDrop = Math.max(.05, 4.905 * (D / v) ** 2 * 1.25, ref && ref.c.st.projV ? 4.905 * (D / ref.c.st.projV) ** 2 * 1.1 : 0), X = d => px + d / D * pw, Y = dr => py + dr / maxDrop * ph;
   grid(g, px, py, pw, ph, pw / 6, 'rgba(110,160,190,.08)'); g.strokeStyle = '#3d4853'; g.strokeRect(px, py, pw, ph);
-  for (const d of [0, 25, 50, 75, 100, 125, 150]) txt(g, d + ' м', X(d), py + ph + H * .04, fs * .75, k.dim, 500, FONT, 'center');
+  for (const d of [0, 1, 2, 3, 4, 5, 6].map(i => i * D / 6)) txt(g, d + ' м', X(d), py + ph + H * .04, fs * .75, k.dim, 500, FONT, 'center');
   for (let i = 0; i <= 4; i++) { const dr = maxDrop * i / 4; txt(g, fmt(dr * 100, dr < .1 ? 1 : 0) + ' см', px - W * .008, Y(dr), fs * .75, k.dim, 500, FONT, 'right'); }
   const curve = (vv, col, dash) => { g.strokeStyle = col; g.lineWidth = 2.2; g.setLineDash(dash || []); g.beginPath(); for (let d = 0; d <= D; d += 2) { const t = d / vv, dr = Math.min(maxDrop, 4.905 * t * t); d ? g.lineTo(X(d), Y(dr)) : g.moveTo(X(d), Y(dr)); } g.stroke(); g.setLineDash([]); };
   // the spread cone around the line of sight: the bench's spread at 25 m, opening linearly
   g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip();
   const sp = (c.st.spread || 0) / 100, cone = d => sp * d / 25; g.fillStyle = 'rgba(143,211,224,.08)'; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(D), Y(0) - cone(D) / maxDrop * ph / 2); g.lineTo(X(D), Y(0) + cone(D) / maxDrop * ph / 2); g.fill();
   if (ref && ref.c.st.projV) curve(ref.c.st.projV, '#6c7884', [6, 5]); curve(v, k.acc); g.restore();
-  for (const d of [25, 50, 100]) { const t = d / v; g.fillStyle = k.ink; g.beginPath(); g.arc(X(d), Y(Math.min(maxDrop, 4.905 * t * t)), 3.5, 0, 7); g.fill(); txt(g, `${fmt(t * 1000)} мс`, X(d), Y(Math.min(maxDrop, 4.905 * t * t)) - H * .04, fs * .75, k.ink, 600, MONO, 'center'); }
+  for (const d of (w.scale === 'ship' ? [100, 320, 600] : [25, 50, 100])) { const t = d / v; g.fillStyle = k.ink; g.beginPath(); g.arc(X(d), Y(Math.min(maxDrop, 4.905 * t * t)), 3.5, 0, 7); g.fill(); txt(g, `${fmt(t * 1000)} мс`, X(d), Y(Math.min(maxDrop, 4.905 * t * t)) - H * .04, fs * .75, k.ink, 600, MONO, 'center'); }
   // the right column: hits per magazine, energy at range (arcade falloff to 60% at 150 m), the yardstick's name
   const cx = px + pw + W * .04; let y = py + H * .02;
   const row = (a, b) => { txt(g, a, cx, y, fs * .8, k.dim, 500); txt(g, b, R2 - W * .01, y, fs * .85, k.ink, 600, MONO, 'right'); y += H * .085; };
@@ -3777,7 +3779,7 @@ function pageBallistics(g, W, H, r) {
   reg(r, W, H, L, 0, R2, H, 'item', ['Баллистика: ' + fmt(v) + ' м/с', `до 100 м за ${fmt(100 / v * 1000)} мс, падение ${fmt(4.905 * (100 / v) ** 2 * 100)} см; пунктир — модель этой роли со стенда`]);
 }
 function pagePassport(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn.hand, c = compute(w), fs = H * .055, L = W * .065, R2 = W * .985, it = w.item;
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .055, L = W * .065, R2 = W * .985, it = w.item;
   txt(g, 'ПАСПОРТ', L + W * .01, H * .07, fs * 1.1, k.ink, 700);
   const pm = it ? passportMeta(it) : { role: weaponRole(w, c) || '—', frame: `Р-${w.housing.p.size}`, made: BENCH.tier === 'frontier' ? 'фронтир' : 'центр', serial: null, why: 'ещё не снято с тисков' };
   const box = (x, y, ww, label, val, col) => { g.strokeStyle = '#2a3642'; g.strokeRect(x, y, ww, H * .13); txt(g, label, x + W * .008, y + H * .035, fs * .75, k.dim, 500); txt(g, val, x + W * .008, y + H * .09, fs * .95, col || k.ink, 600, MONO); };
@@ -3791,14 +3793,14 @@ function pagePassport(g, W, H, r) {
   reg(r, W, H, L, 0, R2, H, 'item', ['Паспорт: ' + (pm.serial || 'без номера'), `${pm.role} · рама ${pm.frame} · ${pm.made}`]);
 }
 function drawItem(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn.hand; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand']; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
   if (!w.housing) { const L = W * .06; g.strokeStyle = '#3d4853'; g.setLineDash([H * .03, H * .02]); g.lineWidth = H * .008; g.strokeRect(W * .2, H * .3, W * .6, H * .3); g.setLineDash([]); txt(g, 'тиски пусты: рама со стойки, модель со стенда или своя сборка', W * .5, H * .78, H * .05, k.dim, 500, FONT, 'center'); reg(r, W, H, L, 0, W - L, H, 'item', ['Экран «Изделие»', 'покажет оружие, когда в тисках будет рама']); }
-  else { const pg = MFD.page.item; if (pg === 'ballistics') pageBallistics(g, W, H, r); else if (pg === 'schema') { g.save(); g.translate(W * .07, H * .06); drawSchema(g, W * .86, H * .9); g.restore(); reg(r, W, H, W * .06, 0, W * .94, H, 'item', ['Схема сбоку', 'гнёзда, детали, кабели, центр тяжести']); } else if (pg === 'passport') pagePassport(g, W, H, r); else pageOverview(g, W, H, r); }
-  softLabels(g, W, H, 'item', 'L', W * .05);
+  else { const pg = MFD.page[MFD.curKey || 'item']; if (pg === 'ballistics') pageBallistics(g, W, H, r); else if (pg === 'schema') { g.save(); g.translate(W * .07, H * .06); drawSchema(g, W * .86, H * .9); g.restore(); reg(r, W, H, W * .06, 0, W * .94, H, 'item', ['Схема сбоку', 'гнёзда, детали, кабели, центр тяжести']); } else if (pg === 'passport') pagePassport(g, W, H, r); else pageOverview(g, W, H, r); }
+  softLabels(g, W, H, MFD.curKey || 'item', 'L', W * .05);
 }
 // ---- the chains screen's other pages: the power bus with the capacitor's charge, heat under fire, the torque of every screw
 function pageEnergy(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn.hand, c = compute(w), fs = H * .05, L = W * .1; txt(g, 'ЭНЕРГИЯ', L, H * .07, fs * 1.1, k.ink, 700);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .05, L = W * .1; txt(g, 'ЭНЕРГИЯ', L, H * .07, fs * 1.1, k.ink, 700);
   const B = w.parts.barrel, cons = w.parts.muzzle && w.parts.muzzle.type === 'coil' ? w.parts.muzzle : B, pf = cons && powerFrom(w, cons), cell = w.parts.power, cap = w.parts.cap;
   if (!c.mode || c.mode === 'kin') { txt(g, c.mode ? 'кинетике питание не нужно: энергию даёт патрон' : 'нет ствола', W * .55, H * .5, fs * .9, k.dim, 500, FONT, 'center'); reg(r, W, H, L, 0, W, H, 'page', ['Энергия', 'питание не нужно']); return; }
   // the bus: cell → (capacitor) → consumer, a block each with its power or energy, the links lit if wired
@@ -3814,7 +3816,7 @@ function pageEnergy(g, W, H, r) {
   reg(r, W, H, L, 0, W, H, 'page', ['Энергия', c.chains.power ? c.chains.power.text : '']);
 }
 function pageHeat(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn.hand, c = compute(w), fs = H * .05, L = W * .1; txt(g, 'ТЕПЛО · непрерывный огонь', L, H * .07, fs * 1.1, k.ink, 700);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .05, L = W * .1; txt(g, 'ТЕПЛО · непрерывный огонь', L, H * .07, fs * 1.1, k.ink, 700);
   if (!c.mode) { txt(g, 'нет ствола', W * .55, H * .5, fs, k.dim, 500, FONT, 'center'); return; }
   const px = L, py = H * .16, pw = W * .82, ph = H * .6, T = 12; grid(g, px, py, pw, ph, pw / 12, 'rgba(110,160,190,.07)'); g.strokeStyle = '#3d4853'; g.strokeRect(px, py, pw, ph);
   // heat as a share of the limit: beam from its own numbers; a gun warms by its rate, sheds through its cooler
@@ -3828,7 +3830,7 @@ function pageHeat(g, W, H, r) {
   reg(r, W, H, L, 0, W, H, 'page', ['Тепло', c.chains.heat ? c.chains.heat.text : '']);
 }
 function pageTorque(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn.hand, fs = H * .05, L = W * .1; txt(g, 'КРЕПЁЖ · момент винтов', L, H * .07, fs * 1.1, k.ink, 700);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], fs = H * .05, L = W * .1; txt(g, 'КРЕПЁЖ · момент винтов', L, H * .07, fs * 1.1, k.ink, 700);
   const parts = Object.values(w.parts).filter(p => p.screws.length), n = parts.reduce((a, p) => a + p.screws.length, 0);
   if (!n) { txt(g, 'винтов нет: стандарт на защёлке', W * .55, H * .5, fs * .9, k.dim, 500, FONT, 'center'); return; }
   const px = L, py = H * .15, pw = W * .84, ph = H * .62, bw = pw / n; let i = 0;
@@ -3840,29 +3842,29 @@ function pageTorque(g, W, H, r) {
   reg(r, W, H, L, 0, W, H, 'page', ['Крепёж', parts.map(p => shortOf(p) + ' ' + p.screws.map(s => Math.round(s.t * 100) + '%').join('/')).join(' · ')]);
 }
 function drawChains(g, W, H, r) {
-  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const pg = MFD.page.chains;
+  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const pg = MFD.page[MFD.curKey || 'chains'];
   g.save(); g.translate(W * .1, 0); const W2 = W * .9;
   if (pg === 'energy') pageEnergy(g, W2, H, r); else if (pg === 'heat') pageHeat(g, W2, H, r); else if (pg === 'torque') pageTorque(g, W2, H, r); else pageChains(g, W2, H, r);
-  g.restore(); for (const q of r) { q.x0 = .1 + q.x0 * .9; q.x1 = .1 + q.x1 * .9; } softLabels(g, W, H, 'chains', 'L', W * .09);
+  g.restore(); for (const q of r) { q.x0 = .1 + q.x0 * .9; q.x1 = .1 + q.x1 * .9; } softLabels(g, W, H, MFD.curKey || 'chains', 'L', W * .09);
 }
 // the bezel and its soft-keys: a frame around the glass, four keys down the left side, each a pick that turns the page
 function bezel(key, parent, cx, cy, cz, w, h, side) {
-  const B = BM[BENCH.tier] || BM.center; rbox(w + .07, h + .06, .02, B.dark, cx, cy, cz - .012, parent, { r: .01, seam: false });
+  const B = BM[BENCH.tier] || BM.center, u = Math.max(1, h / .42); rbox(w + .07 * u, h + .06 * u, .02 * u, B.dark, cx, cy, cz - .012 * u, parent, { r: .01 * u, seam: false });
   PAGES[key].forEach(([id, label], i) => { const y = cy + h / 2 - h * (.2 + i * .2), x = side === 'L' ? cx - w / 2 - .022 : cx + w / 2 + .022;
-    const b = rbox(.024, .03, .012, B.trim, x, y, cz - .002, parent, { r: .004, seam: false }); b.userData.osb = key + ':' + id; bpick(b, 'osb:' + key + ':' + id, 4);
-    const led = new T.Mesh(new T.BoxGeometry(.004, .016, .002), new T.MeshBasicMaterial({ color: 0x2a3642 })); led.position.set(x + (side === 'L' ? -.008 : .008), y, cz + .005); parent.add(led); (MFD.leds = MFD.leds || []).push([key, id, led]); });
+    const x2 = side === 'L' ? cx - w / 2 - .022 * u : cx + w / 2 + .022 * u, b = rbox(.024 * u, .03 * u, .012 * u, B.trim, x2, y, cz - .002 * u, parent, { r: .004 * u, seam: false }); b.userData.osb = key + ':' + id; bpick(b, 'osb:' + key + ':' + id, 4);
+    const led = new T.Mesh(new T.BoxGeometry(.004 * u, .016 * u, .002 * u), new T.MeshBasicMaterial({ color: 0x2a3642 })); led.position.set(x2 + (side === 'L' ? -.008 : .008) * u, y, cz + .005 * u); parent.add(led); (MFD.leds = MFD.leds || []).push([key, id, led]); });
 }
 // ---- the apron's mechanics: a lit push button under each pictogram, and for a logic board a rotary mode selector with three
 // detents, a slide for the cut-off and a toggle for the auto-release; with no board a blank cover plate. Each answers a click
 // and moves: the button sinks, the knob turns to its detent, the slide runs, the lever flips.
-function buildMechanics() {
-  const ap = BENCH.apron, B = BM[BENCH.tier] || BM.center, W = 1.36, w = S.wpn.hand; if (MFD.mech) { for (const o of MFD.mech.all) { bunpick(o); ap.remove(o); } }
+function buildMechanics(ap = BENCH.apron, sc = 'hand') {
+  MFD.mechs = MFD.mechs || {}; const B = BM[BENCH.tier] || BM.center, W = 1.36, w = S.wpn[sc], old = MFD.mechs[sc]; if (old) { for (const o of old.all) { bunpick(o); if (o.parent) o.parent.remove(o); } }
   const all = [], capM = std({ color: 0x2b333c, roughness: .4, metalness: .6 }), ringOff = new T.MeshBasicMaterial({ color: 0x2a3642 }), ringOn = new T.MeshBasicMaterial({ color: 0x8fd3e0 });
   const M3 = { btn: {}, ring: {}, ringOn, ringOff, all };
   const items = MFD_BTNS.map(b => b[0]);
   items.forEach((id, i) => { const x = -W / 2 + (i + .5) * (W * .62 / items.length) + .01, y = -.085;
     const base = cyl(.024, .008, B.trim, x, y, .024, 'z', ap, 20); const cap = cyl(.019, .012, capM, x, y, .032, 'z', ap, 20); const ring = new T.Mesh(new T.TorusGeometry(.021, .0018, 6, 24), ringOff); ring.position.set(x, y, .03); ap.add(ring);
-    bpick(cap, 'btn3d:' + id, 4); M3.btn[id] = cap; M3.ring[id] = ring; all.push(base, cap, ring); });
+    bpick(cap, 'btn3d:' + id, 4); cap.userData.sc = sc; M3.btn[id] = cap; M3.ring[id] = ring; all.push(base, cap, ring); });
   // the logic board's controls on the right third
   const lx = W * .5 - W * .19;
   const knob = new T.Group(); knob.position.set(lx - .1, -.085, .03); ap.add(knob); cyl(.026, .016, capM, 0, 0, 0, 'z', knob, 24); box(.004, .02, .006, M.yellow, 0, .01, .009, knob, false); bpick(knob, 'btn3d:l:mode', 4); all.push(knob); M3.knob = knob;
@@ -3870,20 +3872,21 @@ function buildMechanics() {
   const track = box(.1, .008, .006, B.dark, lx + .04, -.085, .024, ap, false), slide = box(.014, .022, .012, capM, lx, -.085, .03, ap); bpick(slide, 'btn3d:l:cut', 4); bpick(track, 'btn3d:l:cut', 3); all.push(track, slide); M3.slide = slide; M3.track = lx + .04;
   const lever = new T.Group(); lever.position.set(lx + .15, -.085, .026); ap.add(lever); cyl(.008, .008, B.trim, 0, 0, 0, 'z', lever, 12); const arm = cyl(.0035, .03, M.plate, 0, .012, .008, 'y', lever, 8); arm.rotation.x = .5; bpick(lever, 'btn3d:l:auto', 4); all.push(lever); M3.lever = lever;
   const cover = box(.42, .06, .004, B.dark, lx + .02, -.085, .026, ap, false); all.push(cover); M3.cover = cover;
-  MFD.mech = M3; mechSync();
+  M3.sc = sc; MFD.mechs[sc] = M3; mechSync();
 }
 // the mechanics follow the state: lamps of the buttons that act now, the knob on its detent, the slide at the cut-off, the lever
 // which buttons act now: their rings light, their pictograms are drawn bright
-function mechLive(w) { const R = revertPlan(); return { off: !!w.housing, xp: !!w.housing, model: !!w.housing && Object.keys(w.parts).length > 0, all: !!w.housing, undo: !!R && !(w.item && w.item.sig === signature(w)), ex: BENCH.tier === 'center', exit: true }; }
-function mechSync() {
-  const M3 = MFD.mech; if (!M3) return; const w = S.wpn.hand, L = !!w.parts.logic, live = mechLive(w);
+function mechLive(w) { const R = revertPlan(w.scale); return { off: !!w.housing, xp: !!w.housing, model: !!w.housing && Object.keys(w.parts).length > 0, all: !!w.housing, undo: !!R && !(w.item && w.item.sig === signature(w)), ex: BENCH.tier === 'center', exit: true }; }
+function mechSync() { for (const sc in MFD.mechs || {}) mechSyncOne(MFD.mechs[sc]); }
+function mechSyncOne(M3) {
+  const w = S.wpn[M3.sc], L = !!w.parts.logic, live = mechLive(w);
   for (const id in M3.ring) { M3.ring[id].material = live[id] ? (MFD.hot === id || (id === 'xp' && LOOK.explode) ? M3.ringOn : M3.ringOn) : M3.ringOff; M3.ring[id].visible = live[id]; }
   M3.knob.visible = M3.slide.visible = M3.lever.visible = L; M3.cover.visible = !L;
   if (L) { M3.knob.rotation.z = .6 - w.logic.mode * .6; M3.slide.position.x = M3.track - .045 + .09 * (w.logic.cut / 95); M3.lever.rotation.z = w.logic.auto ? -.6 : .6; }
 }
 function mechPress(id) {
-  const M3 = MFD.mech, cap = M3 && M3.btn[id]; if (cap) { cap.position.z -= .004; after(.12, () => { cap.position.z += .004; }); }
-  sfx(id.startsWith('l:') ? 'detent' : 'click'); const w = S.wpn.hand;
+  const M3 = MFD.mechs && MFD.mechs[S.mode || 'hand'], cap = M3 && M3.btn[id]; if (cap) { cap.position.z -= .004; after(.12, () => { cap.position.z += .004; }); }
+  sfx(id.startsWith('l:') ? 'detent' : 'click'); const w = S.wpn[S.mode || 'hand'];
   if (id === 'off') takeOff(); else if (id === 'xp') toggleExplode(); else if (id === 'model') stripModel(); else if (id === 'all') stripModel(true); else if (id === 'undo') revertBuild(); else if (id === 'ex') showExample(!S.example); else if (id === 'exit') exitBench();
   else if (id === 'l:mode' && w.parts.logic) setLogic('mode', (w.logic.mode + 1) % 3); else if (id === 'l:cut' && w.parts.logic) setLogic('cut', [0, 60, 80, 95][([0, 60, 80, 95].indexOf(w.logic.cut) + 1) % 4]); else if (id === 'l:auto' && w.parts.logic) setLogic('auto', !w.logic.auto);
   mechSync(); mark('bench');
@@ -3894,7 +3897,15 @@ function buildMfds() {
   const top = RACK.y0 + RACK_ROWS.length * RACK.rise, h = 2.0 - top, pz = BENCH.pegZ;
   MFD.leds = []; mfdMake('chains', BENCH.rack, .6, .42, 1100, drawChains, new T.Vector3(-.11, top + h * .5, pz + .022), null, .055 * .75); bezel('chains', BENCH.rack, -.11, top + h * .5, pz + .022, .6, .42, 'L');
   mfdMake('item', BENCH.backdrop, 1.2, .4, 1000, drawItem, new T.Vector3(-6.05, SB.y + .93, -1.93), null, .055 * .75); bezel('item', BENCH.backdrop, -6.05, SB.y + .93, -1.93, 1.2, .4, 'L');
-  osbPress('item', MFD.page.item); osbPress('chains', MFD.page.chains); buildMechanics();
+  // the cradle's screens on its backdrop and its control desk at the rack's left end (v4.3)
+  if (typeof CRB !== 'undefined' && CRB.backdrop) {
+    mfdMake('itemS', CRB.backdrop, 3.0, 1.0, 400, drawItem, new T.Vector3(CR.x - 1.3, 2.62, -2.99), null, .055 * .75, 'ship', 'itemS'); bezel('itemS', CRB.backdrop, CR.x - 1.3, 2.62, -2.99, 3.0, 1.0, 'L');
+    mfdMake('chainsS', CRB.backdrop, 1.6, 1.12, 420, drawChains, new T.Vector3(CR.x + 2.45, 2.62, -2.99), null, .055 * .75, 'ship', 'chainsS'); bezel('chainsS', CRB.backdrop, CR.x + 2.45, 2.62, -2.99, 1.6, 1.12, 'L');
+    if (!CRB.desk) { const d = new T.Group(); d.position.set(RACK_S.x - RACK_S.w / 2 - .85, 0, RACK_S.z + .55); d.rotation.y = .35; CRB.g.add(d); const B = BM[BENCH.tier] || BM.center; rbox(1.46, .95, .5, B.panel, 0, .475, 0, d, { glow: true });
+      const top = new T.Group(); top.position.set(0, 1.02, .05); top.rotation.x = -.55; d.add(top); rbox(1.46, .38, .05, B.dark, 0, 0, -.03, top, { r: .01, seam: false }); CRB.desk = top; }
+    mfdMake('controlsS', CRB.desk, 1.36, .15, 1100, drawControls, new T.Vector3(0, .07, .0215), null, .16, 'ship', 'controlsS'); buildMechanics(CRB.desk, 'ship');
+  }
+  osbPress('item', MFD.page.item); osbPress('chains', MFD.page.chains); if (MFD.by.itemS) { osbPress('itemS', MFD.page.itemS); osbPress('chainsS', MFD.page.chainsS); } buildMechanics();
   mfdMake('standHead', BENCH.stand, 1.3, .12, 1000, drawStandHead, new T.Vector3(0, 2.2, -.33), null, .2 * .85);
   mfdMake('log', BENCH.stand, .9, .26, 1000, drawLog, new T.Vector3(.1, .68, .131), null, .075);
   mfdMake('rackStock', BENCH.rack, .8, .26, 1000, drawRackStock, new T.Vector3(0, .76, .422), null, .064);
@@ -3903,7 +3914,7 @@ function buildMfds() {
 function mfdDraw() { for (const m of MFD.list) m.board.userData.redraw(); }
 // a press on a screen: the region under the cursor decides
 function mfdPress(key, uv) {
-  const q = mfdRegion(key, uv); if (!q) return; const [k, a] = q.id.split(':'), w = S.wpn.hand;
+  const q = mfdRegion(key, uv); if (!q) return; const [k, a] = q.id.split(':'), w = S.wpn[S.mode || 'hand'];
   if (k === 'btn') return mechPress(q.id.slice(4));
   if (k === 'chain') { hoverChain(HI.key === a ? null : a); say(q.words.join('. ')); }
   else if (k === 'btn') {
@@ -4325,7 +4336,7 @@ function benchHtml() {
   el.innerHTML = html; drawSchema();
 }
 function drawSchema(g0, W0, H0) {
-  if (TEST) return; const cv = g0 ? null : $('schema'); if (!g0 && (!cv || !S.mode)) return; const g = g0 || cv.getContext('2d'), W = g0 ? W0 : cv.width, Hh = g0 ? H0 : cv.height, w = g0 ? S.wpn.hand : S.wpn[S.mode];
+  if (TEST) return; const cv = g0 ? null : $('schema'); if (!g0 && (!cv || !S.mode)) return; const g = g0 || cv.getContext('2d'), W = g0 ? W0 : cv.width, Hh = g0 ? H0 : cv.height, w = g0 ? S.wpn[MFD.cur || 'hand'] : S.wpn[S.mode];
   g.fillStyle = '#0c1218'; g.fillRect(0, 0, W, Hh); g.strokeStyle = 'rgba(110,160,190,.09)'; g.lineWidth = 1; for (let x = 0; x < W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, Hh); g.stroke(); } for (let y = 0; y < Hh; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
   txt(g, 'СХЕМА · вид сбоку', 8, 10, 10, '#6f8696', 600);
   if (!w.housing) { txt(g, 'нет корпуса', W / 2, Hh / 2, 12, GREY, 500, FONT, 'center'); return; }
@@ -4552,7 +4563,7 @@ function flush() {
     else if (d === 'range') rangeTablo.userData.redraw(); else if (d === 'ship') shipTablo.userData.redraw();
     else if (d === 'pass') { passBoard.userData.redraw(); passportsHtml(); }
     else if (d === 'course') { courseBoard.userData.redraw(); courseBoard2.userData.redraw(); courseHtml(); }
-    else if (d === 'bench') { benchHtml(); if (S.mode === 'hand' || S.flags.bench_hand) { mfdDraw(); mechSync(); } }
+    else if (d === 'bench') { benchHtml(); if (S.mode || S.flags.bench_hand) { mfdDraw(); mechSync(); } }
     else if (d === 'cards') { for (const id in machines) machines[id].disp.userData.redraw(); }
     else if (d === 'goal' && !TEST) { $('goal').textContent = goal(); keysHtml(); }
   }
