@@ -601,7 +601,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   // the story of the bench (`story.mjs`): the step to do, at the top of the visor; the whole story is a tab of the strategic view
   const quest = panel(THREE, 0.36, 0.03, 120, {order: 1700});
   quest.mesh.position.set(0, 0.172, -0.3); visor.add(quest.mesh); quest.mesh.visible = false;
-  let noteText = '', noteUntil = 0, labelText = null;
+  let noteText = '', noteUntil = 0, labelText = null, noteShown = '';
   const say = (t, s = 6) => { noteText = t; noteUntil = tNow + s * 1000; };
 
   // The strategic view as an act of the body. `on` means «the view is asked for» (true right after V);
@@ -621,6 +621,19 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   const PW = 1600, PH = 900;
   const sv = panel(THREE, 16 / 9, 1, PH, {order: 1600});
   sv.mesh.position.z = -0.32; sv.mesh.visible = false; visor.add(sv.mesh);
+  // The panel fills the view and is never seen from afar: no mipmaps, which cost the upload of every repaint a third more
+  // (Миша, 17.12.2026: «в меню на V … пиздец лагает» on his integrated Radeon; an upload of 1600 × 900 took 20 ms there, 12 without).
+  sv.tex.generateMipmaps = false; sv.tex.minFilter = THREE.LinearFilter;
+  // The point of the eyes is its own small plane over the panel, moved every frame: the panel is not repainted to move it
+  // (until 17.12.2026 it was drawn into the panel, and so it jumped at the rate of the repaints, 7 to 14 times a second).
+  const eyeDot = panel(THREE, 48 / PH, 48 / PH, 48, {order: 1650});
+  eyeDot.paint((g, W) => {
+    const c = W / 2; g.strokeStyle = INK.attention; g.lineWidth = 2;
+    g.beginPath(); g.arc(c, c, 10, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(c - 18, c); g.lineTo(c - 6, c); g.moveTo(c + 6, c); g.lineTo(c + 18, c); g.stroke();
+  });
+  eyeDot.mesh.position.z = 0.001; sv.mesh.add(eyeDot.mesh);
+  const placeEyes = () => eyeDot.mesh.position.set((proj.cx - 0.5) * 16 / 9, 0.5 - proj.cy, 0.001);
   // the eyelids: two black planes from the top and the bottom, in front of everything
   const lidMat = new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 1, depthTest: false, depthWrite: false});
   const LID_Z = 0.15;
@@ -1411,6 +1424,8 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     worldC = {
       edge: {x1: E.x1, x2: E.x2, z1: B.works.z1, z2: E.z2},
       blds: [...Object.entries(B).map(([id, b]) => ({id, ...b})), {id: 'home4', ...HM.BX}, {id: 'shuttle', ...LAND.hall}, {id: 'school', ...LAND.school}, {id: 'market', ...LAND.market}, {id: 'hulls', ...LAND.hulls}],
+      // the flats of the three posts in block 4, one over another (homes-scene.mjs): their plan, floor, number and holder
+      flats: Object.values(HM.FLATS).map(f => ({key: f.key, n: f.n, floor: f.floor, who: f.who, x1: f.x1, x2: f.x2, z1: f.z1, z2: f.z2})),
       rail: LAND.rail, metal: LAND.metal, hway: LAND.hway,   // the hull shop: the track of its trains, its yard of metal, the way of a hull to the slip
       pad: LAND.pad, slip: {x1: LAND.slip.x - 2.6, x2: LAND.slip.x + 2.6, z1: LAND.slip.z - 9, z2: LAND.slip.z + 7.5},
       shop: {x1: X1, x2: X2, z1: Z1, z2: Z2, office: {x1: OF.x1, x2: OF.x2, z1: OF.z1, z2: OF.z2}, gate: [-1.6, 1.6], cargo: [S.CARGO.x1, S.CARGO.x2], store,
@@ -1527,11 +1542,6 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
         if (tNow < noteUntil) text(g, noteText, W / 2, H - 20, 22, INK.attention, {align: 'center', weight: 600});
         else text(g, 'Глаза — мышь · E или клик — выбрать · V — свернуть · шаг или человек рядом сворачивают проекцию · тело остаётся в мире, время идёт', W / 2, H - 20, 18, INK.dim, {align: 'center'});
       }
-      // the point of the eyes
-      const ex = proj.cx * W, ey = proj.cy * H;
-      g.strokeStyle = INK.attention; g.lineWidth = 2;
-      g.beginPath(); g.arc(ex, ey, 10, 0, Math.PI * 2); g.stroke();
-      g.beginPath(); g.moveTo(ex - 18, ey); g.lineTo(ex - 6, ey); g.moveTo(ex + 6, ey); g.lineTo(ex + 18, ey); g.stroke();
     });
   }
   // The view of the map: it eases toward `mp.to`. A flight goes by the logarithm of the span (so 400 km → 30 m reads as one
@@ -1761,6 +1771,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       else if (z.person) { shop.plan(z.person, z.shift); say(z.label + '.'); layoutFigures(); paintRing(); dirty.proj = true; }
       else if (z.lever || z.ask) pull(z);
       else if (z.econ) econUse(z);
+      dirty.proj = true;   // whatever E did shows at once, not at the next slow repaint
       return;
     }
     if (held) { dropFigure(heldSector()); return; }
@@ -1967,9 +1978,24 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (proj.phase === 'live') {
       stepWalk(dt); stepView(dt);
       const map = proj.view === 'map';
-      if (dirty.proj || now - tProj > (map ? 70 : 150)) { paintProjection(); dirty.proj = false; tProj = now; }
+      // a change repaints at once (a choice, the eyes on another zone, a flight of the map); otherwise what moves by itself
+      // (the trams on the map, the clock and the numbers of a tab) five and two times a second; until 17.12.2026 14 and 7
+      const noteNow = tNow < noteUntil ? noteText : '';
+      if (noteNow !== noteShown) { noteShown = noteNow; dirty.proj = true; }   // a message at the foot of the view comes and goes at once
+      if (dirty.proj || now - tProj > (map ? 200 : 500)) { paintProjection(); dirty.proj = false; tProj = now; }
+      placeEyes();
     }
+    if (blind()) seeOnlyVisor(); else renderer.render(scene, camera);
+  }
+  // While the map or the shut lids cover the whole view, the world behind them is not drawn: only the visor is. On Миша's
+  // integrated Radeon the world took 35–60 ms a frame behind an opaque veil (17.12.2026). The world goes on: only its picture waits.
+  const blind = () => (veil.visible && veil.material.opacity >= 1) || proj.lid >= 1;
+  const hidden = [];
+  function seeOnlyVisor() {
+    for (const o of scene.children) if (o !== camera && o.visible && !o.isLight) { o.visible = false; hidden.push(o); }   // the lights stay: no shader is rebuilt
     renderer.render(scene, camera);
+    for (const o of hidden) o.visible = true;
+    hidden.length = 0;
   }
 
   // Bench only: which chair you hold. Who gets it in the game (a grade or a post) is not decided.
@@ -2126,7 +2152,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
     key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame, setSpeed, startStory, storyFacts, debug: debugMenu(),
     get story() { return story; }, quest,
-    visor: {veil, sv, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapMarks: () => mapMarks, mapState, presets, covered: () => covered,
+    visor: {veil, sv, eye: eyeDot, lens, note, label, lids, hand, glint}, map: mp, mapNumbers: () => mapShown, mapMarks: () => mapMarks, mapState, presets, covered: () => covered,
     get scale() { return scale; },
     get speed() { return speed; }, set speed(x) { speed = x; },
     get waiting() { return dStop; }, get decide() { return dMode; }, set decide(x) { if (DECIDE.includes(x)) { dMode = x; if (x !== 'stop') dStop = null; } },
