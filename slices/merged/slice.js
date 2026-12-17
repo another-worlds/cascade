@@ -482,7 +482,9 @@ PAL.forEach((p, i) => putAt(p, HUB, STACK[i]));
 const SHIP = new T.Group(); SHIP.position.set(0, 0, -6); scene.add(SHIP);
 const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: [], nav: [], doors: [], props: {} };
 // the bridge's frame: the cockpit is built in its old coordinates inside CKROOT, which puts it on the upper deck in the nose
-const CK_OFF = V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
+// (#ship=v2, the 90 m K-12 being built: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
+const V2ON = /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
+const CK_OFF = V2ON ? V(0, 6.9, -31.1) : V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {
@@ -764,7 +766,7 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   // the upper deck's floor (4.4) and the seat sits in the new glass nose. SOL gets the shifted boxes (walking is in the ship frame).
   {
     const g = CKROOT, slab = (x0, x1, y0, y1, z0, z1, mat) => slabS(x0, x1, y0, y1, z0, z1, mat, CKROOT);
-    const solidBox = (x0, x1, y0, y1, z0, z1, mat, extra) => { const m = slab(x0, x1, y0, y1, z0, z1, mat), o = CK_OFF; const s = { x0: x0 + o.x, x1: x1 + o.x, y0: y0 + o.y, y1: y1 + o.y, z0: z0 + o.z, z1: z1 + o.z, m }; if (extra) Object.assign(s, extra); SOL.push(s); return m; };
+    const solidBox = (x0, x1, y0, y1, z0, z1, mat, extra) => { const m = slab(x0, x1, y0, y1, z0, z1, mat), o = CK_OFF; const s = { x0: x0 + o.x, x1: x1 + o.x, y0: y0 + o.y, y1: y1 + o.y, z0: z0 + o.z, z1: z1 + o.z, m, ck: true }; if (extra) Object.assign(s, extra); SOL.push(s); return m; };
     // the bridge's own aft bulkhead: an open arch into the upper deck
     solidBox(-3.3, -.75, 1.24, 3.9, -11.6, -11.3, ckB); solidBox(.75, 3.3, 1.24, 3.9, -11.6, -11.3, ckB);
     slab(-.75, .75, 3.55, 3.9, -11.6, -11.3, ckB);
@@ -1148,7 +1150,7 @@ const SKIN = { meshes: [] };
 // The skin is lofted over the skeleton's stations (02s0-shape.js, k12v2): flat faces, flat colours (no textures), the form
 // read by its planes. The section: a flat belly with a chamfer, a strake at the crease, a lower side, a shoulder line,
 // an upper side leaning in, a chamfered roof. Paint above the strake, graphite below; the bridge glass on the nose's roof.
-const V2 = { on: /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : '')), g: null, meshes: [] };
+const V2 = { on: V2ON, g: null, meshes: [] };   // V2ON: 02s
 if (V2.on) {
   const K = SHAPE.k12v2, g = V2.g = new T.Group(); g.name = 'k12v2'; SHIP.add(g);
   const paint = std({ color: 0xe6e4de, metalness: .25, roughness: .4, flatShading: true });
@@ -1167,7 +1169,10 @@ if (V2.on) {
   function matOf(k, j) {
     if (j <= 3) return j === 0 ? 1 : 1;           // belly and lower side: graphite
     if (j === 4) return 3;                         // the strake's top edge: amber
-    if (k >= 1 && k < nose && j >= 7) return 4;    // the bridge glass on the nose's roof
+    // the bridge glass: the whole cone at the nose's tip above the strake, the upper sides beside the seat, the roof aft of it
+    if (k === 0 && j >= 4) return 4;
+    if (k === 1 && j >= 6) return 4;
+    if (k >= 2 && k < nose && j >= 7) return 4;
     if (j === 5) return 2;                         // a mid-grey band above the strake
     return 0;
   }
@@ -1233,13 +1238,17 @@ if (V2.on) {
     const pad = cyl(1.0, 1.1, .2, mid, 16, g); pad.position.set(x, .1, z);
   }
   // ---------- running lights: red port, green starboard on the nose, white strobes on the tail ----------
-  { const n0 = K.body[1]; lamp(g, -n0.w - .05, (n0.yb + n0.yt) / 2, n0.z, 0xe2574c, .9, 4); lamp(g, n0.w + .05, (n0.yb + n0.yt) / 2, n0.z, 0x7fd8a0, .9, 4);
+  { const n0 = K.body[5]; lamp(g, -n0.w - .1, n0.ym, n0.z, 0xe2574c, .7, 4); lamp(g, n0.w + .1, n0.ym, n0.z, 0x7fd8a0, .7, 4);   // aft of the bridge glass, on the strake
     blinker(g, 0, K.body[K.body.length - 2].yt + .4, K.body[K.body.length - 2].z, 0xffffff, 1.3, 0, 1.2); }
 }
 // after every file has built its part of the old ship: hide it, leave only the v2 skin (07-hud calls this at boot)
 function v2Finish() {
   if (!V2.on) return;
-  for (const o of SHIP.children) if (o !== V2.g) o.visible = false;
+  for (const o of SHIP.children) if (o !== V2.g && o !== CKROOT) o.visible = false;
+  // the bridge keeps the old cockpit's working parts (seat, dash, screens, module panel, stick, hologram); its old shell
+  // (canopy, struts, nose, sills, floor plates, the aft arch) goes: the v2 nose has its own glass and walls
+  const shell = new Set([M.hull, M.hullDark, M.glass, M.black, HM.floor]);
+  CKROOT.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.some(m => shell.has(m)) && !o.userData.pick) o.visible = false; });
   (V2.lifts || []).forEach((L, i) => { LIFE['v2lift:' + i] = () => v2LiftCall(i); LIFE_NAME['v2lift:' + i] = () => 'Лифт: ' + (L.y < V2.D.low + .1 ? 'наверх' : 'вниз'); });
 }
 // ================= K-12 v2, step 2: the decks and rooms in the 90 m hull (behind #ship=v2) =================
@@ -1276,10 +1285,12 @@ if (V2.on) {
   function room(deck, z0, z1, name, o = {}) {
     const y0 = deck === 'up' ? D.up : D.low, y1 = deck === 'up' ? D.upTop : D.lowTop, w = o.w || inner(z0, z1, deck === 'up' ? .86 : .78);
     box2(-w, w, y0 - .25, y0, z0, z1, C.floor);
-    box2(-w, w, y1, y1 + .2, z0, z1, C.ceil);
-    for (const s of [-1, 1]) box2(Math.min(s * w, s * (w + .25)), Math.max(s * w, s * (w + .25)), y0, y1, z0, z1, s < 0 ? C.wall : C.wall, true);
+    if (!o.canopy) {   // the bridge has no ceiling or walls of its own: the glass of the nose is its room
+      box2(-w, w, y1, y1 + .2, z0, z1, C.ceil);
+      for (const s of [-1, 1]) box2(Math.min(s * w, s * (w + .25)), Math.max(s * w, s * (w + .25)), y0, y1, z0, z1, C.wall, true);
+    } else for (const s of [-1, 1]) V2.sol.push({ x0: Math.min(s * w, s * (w + .25)), x1: Math.max(s * w, s * (w + .25)), y0, y1: y0 + 2, z0, z1 });
     ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light });
-    for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
+    if (!o.canopy) for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
     V2.walk.push({ x0: -w + .3, x1: w - .3, z0: z0 + .05, z1: z1 - .05, h: y0 });
     if (name) { const sg = screen(g, Math.min(2.4, w), .32, 256, 40, (c, w2, h2) => label(c, w2, h2, name, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, Math.min(y1 - .4, y0 + 2.9), z1 - .14), Math.PI); sg.castShadow = false; }
     return { y0, y1, w, z0, z1 };
@@ -1292,7 +1303,7 @@ if (V2.on) {
   }
   // ---------- upper deck ----------
   const R = {}, ROOMS = [];
-  R.bridge = room('up', -47.0, -43.0, '', { w: 2.6 });
+  R.bridge = room('up', -48.2, -43.0, '', { w: 2.6, canopy: true });
   R.support = room('up', -43.0, -35.0, 'МОСТИК ↑ · ПОСТЫ');
   R.pods = room('up', -35.0, -26.5, 'КАПСУЛЫ');
   R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП');
@@ -1300,7 +1311,6 @@ if (V2.on) {
   R.quarters = room('up', -10.3, 14.2, 'КАЮТЫ', { w: 10.6, light: true });
   R.liftA = room('up', 14.2, 16.6, '', { w: 5.6 });
   R.eng = room('up', 16.6, 28.0, 'МАШИННОЕ ОТДЕЛЕНИЕ', { light: true });   // ends where the roof comes down to the tail
-  box2(-2.6, 2.6, D.up, D.up + 2.6, -47.3, -47.0, C.trim, true);           // the bridge's dash wall under the glass
   // ---------- lower deck ----------
   R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ');
   R.bayM = room('low', -21.5, 6.0, 'ДЕСАНТНЫЙ ОТСЕК · МЕДПОСТ', { light: true });
@@ -2361,6 +2371,7 @@ function walkWorld() {
   if (S.clamped && V2.on) {   // the K-12 v2 being built (02s6): its own decks, walls and lifts instead of the old ship's
     for (const w of V2.walk) A2.push({ o: so, x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, h: w.h });
     for (const b of V2.sol) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
+    for (const b of SOL) if (b.ck && !(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });   // the bridge's consoles and dash (CKROOT)
     for (const L of V2.lifts) {
       A2.push({ o: so, x0: L.x - L.wx / 2 + .1, x1: L.x + L.wx / 2 - .1, z0: L.z - L.wz / 2 + .1, z1: L.z + L.wz / 2 - .1, h: L.y });
       // the shaft is a hole on the deck the platform is not at

@@ -18,6 +18,8 @@ const T = [
   ['combat', [], /COMBAT OK/],
   ['shipvis', [], /SHIPVIS OK/],   // wave 2: ship and hangar (rooms, light groups, airlock, lift, modules)
   ['boarding', [], /BOARDING OK/],   // wave 3: boarding both ways, on foot (06k foot, 06l boarding)
+  // the K-12 v2 being built (#ship=v2, 02s5-02s6): the same checks on its bridge
+  ['view-v2', ['seat'], /VIEW OK/, 'view', { SLICE_HASH: '#ship=v2' }], ['screens-v2', [], /SCREENS OK/, 'screens', { SLICE_HASH: '#ship=v2' }],
 ];
 // The checks are independent (each loads the slice fresh in its own process), so they run side by side: -j N at once,
 // 7 by default (each takes up to ~1.5 GB; a full run is about 4 min, it was about 19 one by one). The slowest start first, so the whole run takes about as long as the slowest
@@ -28,10 +30,10 @@ const only = args.filter((a, i) => !(jI >= 0 && (i === jI || i === jI + 1)));
 const SLOW = ['facesweep', 'facesweep2', 'facesweep3', 'facesweep4', 'boarding', 'combat', 'flow', 'flow2', 'walkmid', 'view'];   // rough order, slowest first
 const todo = T.filter(([n]) => !only.length || only.includes(n)).sort((a, b) => (SLOW.indexOf(a[0]) + 1 || 99) - (SLOW.indexOf(b[0]) + 1 || 99));
 const res = new Map(), t00 = Date.now();
-function runOne([n, args2, ok, file]) {
+function runOne([n, args2, ok, file, env]) {
   return new Promise(done => {
     const t0 = Date.now(); let out = '';
-    const ch = spawn(process.execPath, ['--max-old-space-size=3072', path.join(__dirname, (file || n) + '.js'), ...args2], { cwd: path.join(__dirname, '..') });
+    const ch = spawn(process.execPath, ['--max-old-space-size=3072', path.join(__dirname, (file || n) + '.js'), ...args2], { cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, env || {}) });
     ch.stdout.on('data', d => out += d); ch.stderr.on('data', d => out += d);
     ch.on('close', code => {
       const pass = code === 0 && ok.test(out), m = out.match(ok);

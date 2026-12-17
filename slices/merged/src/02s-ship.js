@@ -8,7 +8,9 @@
 const SHIP = new T.Group(); SHIP.position.set(0, 0, -6); scene.add(SHIP);
 const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: [], nav: [], doors: [], props: {} };
 // the bridge's frame: the cockpit is built in its old coordinates inside CKROOT, which puts it on the upper deck in the nose
-const CK_OFF = V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
+// (#ship=v2, the 90 m K-12 being built: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
+const V2ON = /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
+const CK_OFF = V2ON ? V(0, 6.9, -31.1) : V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {
@@ -290,7 +292,7 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   // the upper deck's floor (4.4) and the seat sits in the new glass nose. SOL gets the shifted boxes (walking is in the ship frame).
   {
     const g = CKROOT, slab = (x0, x1, y0, y1, z0, z1, mat) => slabS(x0, x1, y0, y1, z0, z1, mat, CKROOT);
-    const solidBox = (x0, x1, y0, y1, z0, z1, mat, extra) => { const m = slab(x0, x1, y0, y1, z0, z1, mat), o = CK_OFF; const s = { x0: x0 + o.x, x1: x1 + o.x, y0: y0 + o.y, y1: y1 + o.y, z0: z0 + o.z, z1: z1 + o.z, m }; if (extra) Object.assign(s, extra); SOL.push(s); return m; };
+    const solidBox = (x0, x1, y0, y1, z0, z1, mat, extra) => { const m = slab(x0, x1, y0, y1, z0, z1, mat), o = CK_OFF; const s = { x0: x0 + o.x, x1: x1 + o.x, y0: y0 + o.y, y1: y1 + o.y, z0: z0 + o.z, z1: z1 + o.z, m, ck: true }; if (extra) Object.assign(s, extra); SOL.push(s); return m; };
     // the bridge's own aft bulkhead: an open arch into the upper deck
     solidBox(-3.3, -.75, 1.24, 3.9, -11.6, -11.3, ckB); solidBox(.75, 3.3, 1.24, 3.9, -11.6, -11.3, ckB);
     slab(-.75, .75, 3.55, 3.9, -11.6, -11.3, ckB);

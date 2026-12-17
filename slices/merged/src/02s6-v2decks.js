@@ -32,10 +32,12 @@ if (V2.on) {
   function room(deck, z0, z1, name, o = {}) {
     const y0 = deck === 'up' ? D.up : D.low, y1 = deck === 'up' ? D.upTop : D.lowTop, w = o.w || inner(z0, z1, deck === 'up' ? .86 : .78);
     box2(-w, w, y0 - .25, y0, z0, z1, C.floor);
-    box2(-w, w, y1, y1 + .2, z0, z1, C.ceil);
-    for (const s of [-1, 1]) box2(Math.min(s * w, s * (w + .25)), Math.max(s * w, s * (w + .25)), y0, y1, z0, z1, s < 0 ? C.wall : C.wall, true);
+    if (!o.canopy) {   // the bridge has no ceiling or walls of its own: the glass of the nose is its room
+      box2(-w, w, y1, y1 + .2, z0, z1, C.ceil);
+      for (const s of [-1, 1]) box2(Math.min(s * w, s * (w + .25)), Math.max(s * w, s * (w + .25)), y0, y1, z0, z1, C.wall, true);
+    } else for (const s of [-1, 1]) V2.sol.push({ x0: Math.min(s * w, s * (w + .25)), x1: Math.max(s * w, s * (w + .25)), y0, y1: y0 + 2, z0, z1 });
     ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light });
-    for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
+    if (!o.canopy) for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
     V2.walk.push({ x0: -w + .3, x1: w - .3, z0: z0 + .05, z1: z1 - .05, h: y0 });
     if (name) { const sg = screen(g, Math.min(2.4, w), .32, 256, 40, (c, w2, h2) => label(c, w2, h2, name, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, Math.min(y1 - .4, y0 + 2.9), z1 - .14), Math.PI); sg.castShadow = false; }
     return { y0, y1, w, z0, z1 };
@@ -48,7 +50,7 @@ if (V2.on) {
   }
   // ---------- upper deck ----------
   const R = {}, ROOMS = [];
-  R.bridge = room('up', -47.0, -43.0, '', { w: 2.6 });
+  R.bridge = room('up', -48.2, -43.0, '', { w: 2.6, canopy: true });
   R.support = room('up', -43.0, -35.0, 'МОСТИК ↑ · ПОСТЫ');
   R.pods = room('up', -35.0, -26.5, 'КАПСУЛЫ');
   R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП');
@@ -56,7 +58,6 @@ if (V2.on) {
   R.quarters = room('up', -10.3, 14.2, 'КАЮТЫ', { w: 10.6, light: true });
   R.liftA = room('up', 14.2, 16.6, '', { w: 5.6 });
   R.eng = room('up', 16.6, 28.0, 'МАШИННОЕ ОТДЕЛЕНИЕ', { light: true });   // ends where the roof comes down to the tail
-  box2(-2.6, 2.6, D.up, D.up + 2.6, -47.3, -47.0, C.trim, true);           // the bridge's dash wall under the glass
   // ---------- lower deck ----------
   R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ');
   R.bayM = room('low', -21.5, 6.0, 'ДЕСАНТНЫЙ ОТСЕК · МЕДПОСТ', { light: true });

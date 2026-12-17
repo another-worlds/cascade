@@ -4,7 +4,7 @@
 // The skin is lofted over the skeleton's stations (02s0-shape.js, k12v2): flat faces, flat colours (no textures), the form
 // read by its planes. The section: a flat belly with a chamfer, a strake at the crease, a lower side, a shoulder line,
 // an upper side leaning in, a chamfered roof. Paint above the strake, graphite below; the bridge glass on the nose's roof.
-const V2 = { on: /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : '')), g: null, meshes: [] };
+const V2 = { on: V2ON, g: null, meshes: [] };   // V2ON: 02s
 if (V2.on) {
   const K = SHAPE.k12v2, g = V2.g = new T.Group(); g.name = 'k12v2'; SHIP.add(g);
   const paint = std({ color: 0xe6e4de, metalness: .25, roughness: .4, flatShading: true });
@@ -23,7 +23,10 @@ if (V2.on) {
   function matOf(k, j) {
     if (j <= 3) return j === 0 ? 1 : 1;           // belly and lower side: graphite
     if (j === 4) return 3;                         // the strake's top edge: amber
-    if (k >= 1 && k < nose && j >= 7) return 4;    // the bridge glass on the nose's roof
+    // the bridge glass: the whole cone at the nose's tip above the strake, the upper sides beside the seat, the roof aft of it
+    if (k === 0 && j >= 4) return 4;
+    if (k === 1 && j >= 6) return 4;
+    if (k >= 2 && k < nose && j >= 7) return 4;
     if (j === 5) return 2;                         // a mid-grey band above the strake
     return 0;
   }
@@ -89,12 +92,16 @@ if (V2.on) {
     const pad = cyl(1.0, 1.1, .2, mid, 16, g); pad.position.set(x, .1, z);
   }
   // ---------- running lights: red port, green starboard on the nose, white strobes on the tail ----------
-  { const n0 = K.body[1]; lamp(g, -n0.w - .05, (n0.yb + n0.yt) / 2, n0.z, 0xe2574c, .9, 4); lamp(g, n0.w + .05, (n0.yb + n0.yt) / 2, n0.z, 0x7fd8a0, .9, 4);
+  { const n0 = K.body[5]; lamp(g, -n0.w - .1, n0.ym, n0.z, 0xe2574c, .7, 4); lamp(g, n0.w + .1, n0.ym, n0.z, 0x7fd8a0, .7, 4);   // aft of the bridge glass, on the strake
     blinker(g, 0, K.body[K.body.length - 2].yt + .4, K.body[K.body.length - 2].z, 0xffffff, 1.3, 0, 1.2); }
 }
 // after every file has built its part of the old ship: hide it, leave only the v2 skin (07-hud calls this at boot)
 function v2Finish() {
   if (!V2.on) return;
-  for (const o of SHIP.children) if (o !== V2.g) o.visible = false;
+  for (const o of SHIP.children) if (o !== V2.g && o !== CKROOT) o.visible = false;
+  // the bridge keeps the old cockpit's working parts (seat, dash, screens, module panel, stick, hologram); its old shell
+  // (canopy, struts, nose, sills, floor plates, the aft arch) goes: the v2 nose has its own glass and walls
+  const shell = new Set([M.hull, M.hullDark, M.glass, M.black, HM.floor]);
+  CKROOT.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.some(m => shell.has(m)) && !o.userData.pick) o.visible = false; });
   (V2.lifts || []).forEach((L, i) => { LIFE['v2lift:' + i] = () => v2LiftCall(i); LIFE_NAME['v2lift:' + i] = () => 'Лифт: ' + (L.y < V2.D.low + .1 ? 'наверх' : 'вниз'); });
 }
