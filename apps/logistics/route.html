@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Маршрут: сделай раз — поручи</title>
+<meta name="claude:search" content="A first-person 3D logistics demo of a space colony: carry a crate by hand once, then hand that exact route to robot carts, belts and drones. Most of the play is improving and scaling delivery, in the spirit of Factorio or Satisfactory. Короткая демо-игра от первого лица: один раз несёшь ящик руками, потом поручаешь маршрут роботам, ленте и дронам.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; }
+  canvas { display: block; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
+    background: rgba(255,255,255,.9); box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); pointer-events: none; z-index: 5; }
+  #card { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    background: rgba(8,14,20,.72); color: #eaf2f4; }
+  #card .box { max-width: 640px; padding: 34px 40px; background: rgba(18,32,42,.94); border: 2px solid #3a5560; border-radius: 14px; }
+  #card h1 { margin: 0 0 18px; font-size: 30px; color: #ffc83d; }
+  #card p { margin: 0 0 10px; font-size: 19px; line-height: 1.4; }
+  #card .keys { margin-top: 18px; font-size: 15px; color: #9fb3bb; }
+  #card .go { margin-top: 22px; font-size: 24px; font-weight: 700; color: #46d27f; }
+  #card .note { display: none; margin-top: 10px; font-size: 15px; color: #ffb02e; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="cross"></div>
+<div id="card">
+  <div class="box">
+    <h1>Маршрут: сделай раз — поручи</h1>
+    <p>Отнеси ящик руды с шахты в плавильню.</p>
+    <p>У приёмки появится табло маршрута — поручи этот путь роботу.</p>
+    <p>Дальше думай, как возить быстрее и больше.</p>
+    <div class="keys">WASD — ходьба · Shift — бег · мышь — взгляд · E — взять / положить · 1 2 3 — выбор на табло, на которое смотришь</div>
+    <div class="note" id="cardnote">Мир продолжает работать, пока мышь свободна.</div>
+    <div class="go">Клик — начать</div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+//#SIM-BEGIN
+// ============================================================================
+// СИМУЛЯЦИЯ (без three.js и DOM): фиксированный шаг, всё состояние в одном объекте
+// ============================================================================
+const DT = 1 / 30;
+const CAP = 12;            // вместимость стеков
+const MAXM = 36;           // максимум машин в здании
+const MAXC = 16;           // максимум перевозчиков на маршруте
+const REACH = 2.5;         // досягаемость до площадок
+const REACH_SCREEN = 3.0;  // досягаемость до табло
+const PR = 0.4;            // радиус игрока
+const PRICE = 20;          // оплата за модуль
+const DRONE_H = 12;
+const ITEM_RU = { ore: 'Руда', metal: 'Металл', module: 'Модуль' };
+
+const PLACES = [
+  { id: 'mine',    name: 'Шахта',     out: 'ore',    inItem: null,    cycle: 3, mach: 'бур',    machBase: 30, grow: 1.28, pad: [-48, -8], intake: null,     h: 3.2 },
+  { id: 'smelter', name: 'Плавильня', out: 'metal',  inItem: 'ore',   cycle: 4, mach: 'печь',   machBase: 45, grow: 1.28, pad: [1, 12],   intake: [-19, 12], h: 4.0 },
+  { id: 'shop',    name: 'Цех',       out: 'module', inItem: 'metal', cycle: 5, mach: 'станок', machBase: 70, grow: 1.30, pad: [46, -16], intake: [22, -16], h: 4.2 },
+  { id: 'dock',    name: 'Док',       out: null,     inItem: 'module', cycle: 0, mach: '',      machBase: 0,  grow: 1,    pad: null,      intake: [48, 26],  h: 4.5 },
+];
+const BUILD = [[-58, -8, 10, 8], [-8, 12, 12, 9], [34, -16, 14, 10], [60, 26, 14, 10]];
+const RIDGE = [[-34, -40, 7, 20, 8], [-35, -22, 6, 16, 6], [-34, -4, 7, 22, 9], [-33, 26, 6, 18, 7], [-34, 42, 7, 16, 8]];
+const COLL_EXTRA = [
+  [8, 1, 7, 5], [47, 5, 9, 9], [-20, -30, 10, 6], [-6, -30, 8, 6], [30, 35, 16, 6], [10, -35, 5, 5],
+  [-50, 30, 11, 11], [22, 40, 9, 9], [-8, 6, 13, 2.2], [-66, -8, 4, 4], [60, 40, 3.2, 3.2], [-62, 6, 6, 2.6],
+  [43.5, -18.5, 0.6, 0.6], [43.5, -13.5, 0.6, 0.6],
+  [-19, 15.6, 0.4, 0.4], [22, -12.4, 0.4, 0.4], [48, 29.6, 0.4, 0.4],
+];
+const COLL = BUILD.map(b => [b[0], b[1], b[2], b[3]]).concat(RIDGE.map(r => [r[0], r[1], r[2], r[3]]), COLL_EXTRA);
+
+const TIERS = [
+  { id: 'cart',  name: 'Тележка',    one: 'тележка',    speed: 1.5, cap: 1, base: 14, unlock: 0, info: '1,5 м/с · 1 ящик' },
+  { id: 'car',   name: 'Электрокар', one: 'электрокар', speed: 4,   cap: 2, base: 30, unlock: 1, info: '4 м/с · 2 ящика' },
+  { id: 'belt',  name: 'Лента',      one: 'лента',      speed: 3,   cap: 1, base: 0,  unlock: 2, info: '3 м/с · ящик раз в 1,2 с' },
+  { id: 'drone', name: 'Дроны',      one: 'дрон',       speed: 10,  cap: 1, base: 40, unlock: 3, info: '10 м/с по прямой, высота 12 м' },
+];
+const BELT_SPEED = 3, BELT_GAP_T = 1.2;
+
+function mulberry32(a) {
+  return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+function dp(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop();
+    const ax = pts[a][0], az = pts[a][1], dx = pts[b][0] - ax, dz = pts[b][1] - az, l2 = dx * dx + dz * dz;
+    let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const px = pts[i][0], pz = pts[i][1]; let d;
+      if (l2 < 1e-9) d = Math.hypot(px - ax, pz - az);
+      else { let t = ((px - ax) * dx + (pz - az) * dz) / l2; t = Math.max(0, Math.min(1, t)); d = Math.hypot(px - (ax + t * dx), pz - (az + t * dz)); }
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > eps) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+function cumOf(p) { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return c; }
+
+// положение на ломаной: [x, z, tx, tz]; s вне [0, L] экстраполируется по крайним отрезкам
+function pathAt(route, s) {
+  const p = route.path, c = route.cum, L = c[c.length - 1];
+  let i = 0;
+  if (s >= L) i = p.length - 2; else if (s > 0) { while (i < c.length - 2 && c[i + 1] < s) i++; }
+  const a = p[i], b = p[i + 1], sl = (c[i + 1] - c[i]) || 1e-6;
+  const dx = (b[0] - a[0]) / sl, dz = (b[1] - a[1]) / sl, t = s - c[i];
+  return [a[0] + dx * t, a[1] + dz * t, dx, dz];
+}
+
+function makeState(seed) {
+  const S = {
+    seed: seed || 7, t: 0, money: 40, freeUsed: false,
+    order: { idx: 0, hold: 0 },
+    places: PLACES.map((d, i) => ({ i, machines: d.cycle ? [{ t: 0, done: false }] : [], intake: 0, out: 0, inLog: [], outLog: [] })),
+    routes: [0, 1, 2].map(r => ({
+      r, path: null, cum: null, len: 0, time: 0, tier: 0, carriers: [], belt: { crates: [], timer: 0 }, pending: null, ver: 0, nextId: 0,
+      dist: Math.hypot(PLACES[r].pad[0] - PLACES[r + 1].intake[0], PLACES[r].pad[1] - PLACES[r + 1].intake[1]),
+    })),
+    player: { x: -44, z: 2, yaw: 0.38, pitch: -0.12, carry: null, rec: null, auto: null, in: { f: 0, s: 0, run: false } },
+    msg: { text: '', t: -99 },
+  };
+  S.rng = mulberry32(S.seed);
+  return S;
+}
+
+function say(S, text) { S.msg = { text, t: S.t }; return false; }
+function rate(S, log) { const lim = S.t - 60; while (log.length && log[0] <= lim) log.shift(); return log.length; }
+function orderTarget(S) { return 4 * Math.pow(2, S.order.idx); }
+function needOf(S, placeIdx) {           // мощность потребителя, шт/мин
+  if (placeIdx === 3) return orderTarget(S);
+  return Math.round(S.places[placeIdx].machines.length * 60 / PLACES[placeIdx].cycle);
+}
+function tierOpen(S, k) { return S.order.idx >= TIERS[k].unlock; }
+
+function deliver(S, i, n) {
+  const p = S.places[i];
+  for (let k = 0; k < n; k++) p.inLog.push(S.t);
+  if (i === 3) S.money += PRICE * n; else p.intake += n;
+}
+function room(S, i) { return i === 3 ? 99 : CAP - S.places[i].intake; }
+
+function lampOf(S, i) {
+  const d = PLACES[i], p = S.places[i];
+  if (i === 3) return p.inLog.length && S.t - p.inLog[p.inLog.length - 1] < 20 ? 'green' : 'amber';
+  if (p.out >= CAP) return 'red';
+  if (d.inItem && p.intake === 0 && !p.machines.some(m => m.t > 0 || m.done)) return 'amber';
+  return 'green';
+}
+
+// ---------------------------------------------------------------- производство
+function stepPlace(S, p, dt) {
+  const d = PLACES[p.i]; if (!d.cycle) return;
+  for (const m of p.machines) {
+    if (m.done) { if (p.out < CAP) { p.out++; m.done = false; p.outLog.push(S.t); } }
+    else if (m.t > 0) { m.t -= dt; if (m.t <= 0) { m.t = 0; m.done = true; } }
+    else if (d.inItem) { if (p.intake > 0) { p.intake--; m.t = d.cycle; } }
+    else if (p.out < CAP) m.t = d.cycle;
+  }
+}
+
+// ---------------------------------------------------------------- перевозчики
+function newCarrier(route) { return { id: route.nextId++, phase: 'wait', s: 0, n: 0, timer: 0 }; }
+function carrierLen(route) { return route.tier === 3 ? route.dist + 2 * DRONE_H : route.len; }
+
+function stepRoute(S, route, dt) {
+  if (!route.path) return;
+  const pad = S.places[route.r], tier = TIERS[route.tier];
+  if (tier.id === 'belt') {
+    const b = route.belt, cr = b.crates; let lim = route.len;
+    for (let i = 0; i < cr.length; i++) { let s = cr[i] + BELT_SPEED * dt; if (s > lim) s = lim; cr[i] = s; lim = s - 0.6; }
+    while (cr.length && cr[0] >= route.len - 1e-6 && room(S, route.r + 1) > 0) { deliver(S, route.r + 1, 1); cr.shift(); }
+    if (b.timer < BELT_GAP_T) b.timer += dt;
+    if (b.timer >= BELT_GAP_T && pad.out > 0 && (!cr.length || cr[cr.length - 1] >= 0.6)) { pad.out--; cr.push(0); b.timer -= BELT_GAP_T; }
+    return;
+  }
+  const L = carrierLen(route);
+  for (const c of route.carriers) {
+    switch (c.phase) {
+      case 'wait':
+        if (pad.out > 0) { c.n = Math.min(tier.cap, pad.out); pad.out -= c.n; c.phase = 'load'; c.timer = 0.5; }
+        break;
+      case 'load': c.timer -= dt; if (c.timer <= 0) c.phase = 'out'; break;
+      case 'out': c.s += tier.speed * dt; if (c.s >= L) { c.s = L; c.phase = 'unload'; c.timer = 0.5; } break;
+      case 'unload':
+        c.timer -= dt;
+        if (c.timer <= 0) {
+          const k = Math.min(c.n, room(S, route.r + 1));
+          if (k > 0) { deliver(S, route.r + 1, k); c.n -= k; }
+          if (c.n === 0) c.phase = 'back';
+        }
+        break;
+      case 'back': c.s -= tier.speed * dt; if (c.s <= 0) { c.s = 0; c.phase = 'wait'; } break;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- игрок
+function collide(P) {
+  for (const b of COLL) {
+    const hx = b[2] / 2 + PR, hz = b[3] / 2 + PR, dx = P.x - b[0], dz = P.z - b[1];
+    if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
+      const px = hx - Math.abs(dx), pz = hz - Math.abs(dz);
+      if (px < pz) P.x = b[0] + (dx < 0 ? -hx : hx); else P.z = b[1] + (dz < 0 ? -hz : hz);
+    }
+  }
+  P.x = Math.max(-68.4, Math.min(68.4, P.x)); P.z = Math.max(-48.4, Math.min(48.4, P.z));
+}
+function movePlayer(S, dt) {
+  const P = S.player; let mx = 0, mz = 0, run = false;
+  if (P.auto) {
+    const tg = P.auto.pts[P.auto.i], dx = tg[0] - P.x, dz = tg[1] - P.z, d = Math.hypot(dx, dz);
+    if (d < 0.35) { P.auto.i++; if (P.auto.i >= P.auto.pts.length) { P.auto = null; return; } }
+    else { mx = dx / d; mz = dz / d; }
+  } else {
+    const f = P.in.f, s = P.in.s;
+    if (f || s) {
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+      mx = fx * f + rx * s; mz = fz * f + rz * s; const l = Math.hypot(mx, mz); mx /= l; mz /= l;
+    }
+    run = P.in.run;
+  }
+  const sp = P.carry ? 3 : (run ? 6 : 4);
+  P.x += mx * sp * dt; collide(P);
+  P.z += mz * sp * dt; collide(P);
+  if (P.rec) {
+    P.rec.time += dt;
+    if (Math.hypot(P.x - P.rec.last[0], P.z - P.rec.last[1]) >= 0.5) { P.rec.pts.push([P.x, P.z]); P.rec.last = [P.x, P.z]; }
+  }
+}
+
+function setPath(route, path, time) {
+  const oldLen = route.len; route.path = path; route.cum = cumOf(path); route.len = route.cum[route.cum.length - 1]; route.time = time; route.ver++;
+  if (oldLen > 0) {
+    const k = route.len / oldLen;
+    if (route.tier !== 3) for (const c of route.carriers) c.s *= k;
+    route.belt.crates = route.belt.crates.map(s => s * k);
+  }
+}
+function closeRoute(S, r, rec) {
+  const route = S.routes[r], pad = PLACES[r].pad, it = PLACES[r + 1].intake;
+  const raw = [pad.slice()].concat(rec.pts, [it.slice()]), clean = [raw[0]];
+  for (let i = 1; i < raw.length; i++) { const l = clean[clean.length - 1]; if (Math.hypot(raw[i][0] - l[0], raw[i][1] - l[1]) > 0.05) clean.push(raw[i]); }
+  if (clean.length < 2) clean.push(it.slice());
+  const path = dp(clean, 0.3), len = cumOf(path).pop();
+  if (!route.path) { setPath(route, path, rec.time); say(S, 'Путь записан: ' + Math.round(len) + ' м'); }
+  else if (len < route.len - 0.5) {
+    if (!route.pending || len < route.pending.len) route.pending = { path, len, time: rec.time };
+    say(S, 'Новый путь короче: ' + Math.round(route.len) + ' → ' + Math.round(len) + ' м');
+  } else say(S, 'Путь не короче: ' + Math.round(len) + ' м');
+}
+
+function take(S) {
+  const P = S.player; if (P.carry) return say(S, 'Руки заняты');
+  let best = -1, bd = 1e9;
+  for (let i = 0; i < 3; i++) { const d = Math.hypot(P.x - PLACES[i].pad[0], P.z - PLACES[i].pad[1]); if (d <= REACH && d < bd) { bd = d; best = i; } }
+  if (best < 0) return say(S, 'Рядом нечего брать');
+  const p = S.places[best]; if (p.out <= 0) return say(S, PLACES[best].name + ': ящиков пока нет');
+  p.out--; P.carry = PLACES[best].out; P.rec = { from: best, pts: [[P.x, P.z]], last: [P.x, P.z], time: 0 };
+  say(S, ITEM_RU[P.carry] + ' в руках — неси в приёмку'); return true;
+}
+function put(S) {
+  const P = S.player; if (!P.carry) return false;
+  const i = PLACES.findIndex(d => d.inItem === P.carry), d = PLACES[i];
+  if (Math.hypot(P.x - d.intake[0], P.z - d.intake[1]) > REACH) return say(S, 'Неси к приёмке: ' + d.name);
+  if (room(S, i) <= 0) return say(S, 'Приёмка полна');
+  deliver(S, i, 1);
+  const rec = P.rec; P.carry = null; P.rec = null;
+  if (rec && rec.from === i - 1) closeRoute(S, i - 1, rec); else say(S, 'Положено');
+  return true;
+}
+function interact(S) { return S.player.carry ? put(S) : take(S); }
+
+const DEFAULT_WP = [[[-40, 12]], [[2, -5]], [[54, 0], [54, 14]]];
+function walkDeliver(S, from, to, wps) {
+  const P = S.player;
+  if (to !== from + 1 || from < 0 || from > 2) return { ok: false, reason: 'только соседние звенья' };
+  if (P.carry) return { ok: false, reason: 'руки заняты' };
+  P.auto = null; P.x = PLACES[from].pad[0] + 1.5; P.z = PLACES[from].pad[1];
+  if (!take(S)) return { ok: false, reason: S.msg.text };
+  P.auto = { pts: (wps || DEFAULT_WP[from]).concat([PLACES[to].intake]), i: 0 };
+  let g = 0; while (P.auto && g++ < 40000) tick(S, DT);
+  const ok = put(S), route = S.routes[from];
+  return { ok, len: route.len, pending: route.pending ? route.pending.len : null, time: route.time };
+}
+
+// ---------------------------------------------------------------- табло и покупки
+function carrierCost(S, route) {
+  if (route.tier === 0 && !S.freeUsed) return 0;
+  return Math.round(TIERS[route.tier].base * Math.pow(1.12, route.carriers.length));
+}
+function switchCost(S, route, k) {
+  if (k === 1) return 70;
+  if (k === 2) return Math.round(40 + 4 * route.len);
+  return 150;
+}
+function short(n) { return 'нужно ещё ' + n + ' кр'; }
+function boardOptions(S, r) {
+  const route = S.routes[r], tier = TIERS[route.tier], o = [];
+  // 1
+  if (!route.path) o.push({ key: 1, label: 'Поручить роботу', cost: 0, ok: false, reason: 'Сначала отнеси ящик руками' });
+  else if (tier.id === 'belt') o.push({ key: 1, label: 'Лента едет сама', cost: 0, ok: false, reason: 'Больше перевозчиков не нужно' });
+  else {
+    const cost = carrierCost(S, route);
+    const label = tier.id === 'cart' ? 'Поручить роботу' : tier.id === 'car' ? 'Ещё электрокар' : 'Ещё дрон';
+    let reason = '';
+    if (route.carriers.length >= MAXC) reason = 'Максимум ' + MAXC;
+    else if (S.money < cost) reason = short(cost - S.money);
+    o.push({ key: 1, label, cost, ok: !reason, reason });
+  }
+  // 2
+  const next = TIERS[route.tier + 1];
+  if (!next) o.push({ key: 2, label: 'Быстрее', cost: 0, ok: false, reason: 'Быстрее уже некуда' });
+  else {
+    const k = route.tier + 1, cost = route.path ? switchCost(S, route, k) : 0;
+    let reason = '';
+    if (!route.path) reason = 'Сначала отнеси ящик руками';
+    else if (!tierOpen(S, k)) reason = 'Откроется с заказом ' + (next.unlock + 1);
+    else if (S.money < cost) reason = short(cost - S.money);
+    o.push({ key: 2, label: 'Быстрее: ' + next.name, cost, ok: !reason, reason, info: next.info });
+  }
+  // 3
+  if (route.pending) o.push({ key: 3, label: 'Новый путь короче: ' + Math.round(route.len) + ' → ' + Math.round(route.pending.len) + ' м — принять', cost: 0, ok: true, reason: '' });
+  return o;
+}
+function boardAction(S, r, key) {
+  const route = S.routes[r], o = boardOptions(S, r).find(x => x.key === Number(key));
+  if (!o) return false;
+  if (!o.ok) return say(S, o.reason);
+  if (o.key === 1) {
+    S.money -= o.cost; if (route.tier === 0) S.freeUsed = true;
+    route.carriers.push(newCarrier(route)); return say(S, 'Поручено: ' + TIERS[route.tier].one) || true;
+  }
+  if (o.key === 2) {
+    S.money -= o.cost; const old = route.carriers.length, k = route.tier + 1;
+    for (const c of route.carriers) S.places[r].out = Math.min(CAP, S.places[r].out + c.n);
+    route.carriers = []; route.belt = { crates: [], timer: 0 }; route.tier = k; route.ver++;
+    if (k !== 2) for (let i = 0; i < Math.max(1, old); i++) route.carriers.push(newCarrier(route));
+    say(S, 'Теперь: ' + TIERS[k].name); return true;
+  }
+  if (o.key === 3) {
+    const pd = route.pending; route.pending = null; setPath(route, pd.path, pd.time); say(S, 'Принят путь ' + Math.round(route.len) + ' м'); return true;
+  }
+  return false;
+}
+function prodCost(S, i) { const d = PLACES[i]; return Math.round(d.machBase * Math.pow(d.grow, S.places[i].machines.length - 1)); }
+function prodOption(S, i) {
+  const d = PLACES[i], n = S.places[i].machines.length, cost = prodCost(S, i); let reason = '';
+  if (n >= MAXM) reason = 'Больше некуда ставить'; else if (S.money < cost) reason = short(cost - S.money);
+  return { key: 1, label: '+1 ' + d.mach, cost, ok: !reason, reason };
+}
+function prodAction(S, i) {
+  const o = prodOption(S, i); if (!o.ok) return say(S, o.reason);
+  S.money -= o.cost; S.places[i].machines.push({ t: 0, done: false }); say(S, PLACES[i].name + ': +1 ' + PLACES[i].mach); return true;
+}
+function linkInfo(S, r) {
+  const route = S.routes[r], d = rate(S, S.places[r + 1].inLog), need = needOf(S, r + 1), goal = Math.min(need, orderTarget(S));
+  const st = !route.path ? 'none' : d >= goal * 0.95 ? 'ok' : d >= goal * 0.5 ? 'warn' : 'bad';
+  let hint;
+  if (!route.path) hint = 'Отнеси ящик руками — путь запишется';
+  else if (st === 'ok') hint = 'Хватает для заказа';
+  else if (r + 1 < 3 && S.places[r + 1].intake >= CAP) hint = 'Приёмка забита: потребитель не успевает';
+  else if (S.places[r].out === 0) hint = 'Источник пуст: мало добычи';
+  else hint = 'Возим мало: нужен транспорт';
+  return { d, need, goal, st, hint };
+}
+
+// ---------------------------------------------------------------- шаг
+function tick(S, dt) {
+  movePlayer(S, dt);
+  for (const p of S.places) stepPlace(S, p, dt);
+  for (const r of S.routes) stepRoute(S, r, dt);
+  const o = S.order;
+  if (rate(S, S.places[3].inLog) >= orderTarget(S)) {
+    o.hold += dt;
+    if (o.hold >= 60) { o.idx++; o.hold = 0; say(S, 'Заказ выполнен! Новый заказ: ' + orderTarget(S) + ' в минуту'); }
+  } else o.hold = 0;
+  S.t += dt;
+}
+function advance(S, seconds) { const n = Math.round(seconds / DT); for (let i = 0; i < n; i++) tick(S, DT); }
+//#SIM-END
+
+// ============================================================================
+// ПОЛЬЗОВАТЕЛЬСКАЯ ЧАСТЬ: сцена, табло, ввод
+// ============================================================================
+const S = makeState(7);
+const P = S.player;
+
+// ---------- рендерер ----------
+const renderer = new THREE.WebGLRenderer({ antialias: window.devicePixelRatio < 1.5, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 600);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+scene.fog = new THREE.Fog(0xdcc4a0, 90, 380);
+const ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+const rng = mulberry32(12345);   // для оформления сцены
+
+scene.add(new THREE.HemisphereLight(0xfff1dd, 0xb08860, 1.5));
+const sun = new THREE.DirectionalLight(0xfff6e8, 2.0); sun.position.set(-40, 80, 30); scene.add(sun);
+
+function canvasTex(w, h, fn, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------- небо, земля ----------
+{
+  const skyTex = canvasTex(8, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#5f93c2'); gr.addColorStop(0.42, '#a9c4d0'); gr.addColorStop(0.5, '#e6d0ac'); gr.addColorStop(0.6, '#d8b98c'); gr.addColorStop(1, '#b89a72');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 24, 16), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false }));
+  sky.renderOrder = -10; scene.add(sky);
+  const moonTex = canvasTex(128, 128, (g) => {
+    const gr = g.createRadialGradient(64, 64, 6, 64, 64, 60); gr.addColorStop(0, '#fff8ea'); gr.addColorStop(0.85, '#f1e3c8'); gr.addColorStop(1, 'rgba(241,227,200,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = 'rgba(180,160,130,.35)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(30 + rng() * 70, 30 + rng() * 70, 5 + rng() * 9, 0, 6.3); g.fill(); }
+  });
+  const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, fog: false, depthWrite: false }));
+  moon.scale.set(70, 70, 1); moon.position.set(-210, 170, -300); scene.add(moon);
+
+  const dust = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#c79a68'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2200; i++) { const v = rng(); g.fillStyle = v < 0.5 ? 'rgba(120,80,45,.13)' : 'rgba(240,210,160,.12)'; const r = 1 + rng() * 3; g.fillRect(rng() * w, rng() * h, r, r); }
+  });
+  dust.wrapS = dust.wrapT = THREE.RepeatWrapping; dust.repeat.set(110, 110); dust.anisotropy = ANISO;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ map: dust }));
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const plates = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#d9c6a4'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { g.fillStyle = rng() < 0.5 ? 'rgba(130,100,60,.10)' : 'rgba(255,240,210,.10)'; g.fillRect(rng() * w, rng() * h, 2, 2); }
+    g.strokeStyle = 'rgba(110,85,55,.55)'; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2);
+  });
+  plates.wrapS = plates.wrapT = THREE.RepeatWrapping; plates.repeat.set(14, 10); plates.anisotropy = ANISO;
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(140, 100), new THREE.MeshLambertMaterial({ map: plates }));
+  yard.rotation.x = -Math.PI / 2; yard.position.y = 0.02; scene.add(yard);
+}
+
+// ---------- сборщик статической геометрии (один draw call) ----------
+const BOXG = new THREE.BoxGeometry(1, 1, 1), CYLG = new THREE.CylinderGeometry(1, 1, 1, 14), CONEG = new THREE.ConeGeometry(1, 1, 10),
+  SPHG = new THREE.SphereGeometry(1, 14, 10), HEMIG = new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+class GeoBuilder {
+  constructor() { this.p = []; this.n = []; this.c = []; this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3(); this._col = new THREE.Color(); }
+  add(geo, x, y, z, sx, sy, sz, color, rx = 0, ry = 0, rz = 0) {
+    this._e.set(rx, ry, rz, 'YXZ'); this._q.setFromEuler(this._e);
+    this._m.compose(this._v.set(x, y, z), this._q, this._s.set(sx, sy, sz));
+    const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(this._m);
+    const pa = g.attributes.position.array, na = g.attributes.normal.array; this._col.set(color);
+    for (let i = 0; i < pa.length; i++) { this.p.push(pa[i]); this.n.push(na[i]); }
+    for (let i = 0; i < pa.length / 3; i++) this.c.push(this._col.r, this._col.g, this._col.b);
+    g.dispose();
+  }
+  box(x, y, z, sx, sy, sz, color, ry = 0, rx = 0, rz = 0) { this.add(BOXG, x, y, z, sx, sy, sz, color, rx, ry, rz); }
+  cyl(x, y, z, r, h, color, rx = 0, ry = 0, rz = 0) { this.add(CYLG, x, y, z, r, h, r, color, rx, ry, rz); }
+  cone(x, y, z, r, h, color) { this.add(CONEG, x, y, z, r, h, r, color); }
+  sph(x, y, z, a, b, c, color) { this.add(SPHG, x, y, z, a, b, c, color); }
+  hemi(x, y, z, r, color) { this.add(HEMIG, x, y, z, r, r, r, color); }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.computeBoundingSphere(); return g;
+  }
+}
+const COL = { white: 0xe9ecee, light: 0xcfd5d9, mid: 0x9aa5ad, dark: 0x39424a, orange: 0xe8873a, blue: 0x3f78b5, teal: 0x2ea39a, yellow: 0xf2c230, green: 0x2fbf5a, win: 0x1d3a52, rust: 0x9c5a3c, glow: 0xff9a3c, frame: 0x20282e };
+const ACCENT = [0xe8873a, 0xd9552b, 0x3f78b5, 0x2ea39a];
+const G = new GeoBuilder();
+const D = new GeoBuilder();   // купола (прозрачные)
+
+function building(i) {
+  const [cx, cz, sx, sz] = BUILD[i], h = PLACES[i].h, a = ACCENT[i];
+  G.box(cx, h / 2, cz, sx, h, sz, COL.white);
+  G.box(cx, 0.55, cz, sx + 0.12, 1.1, sz + 0.12, a);                 // цветной цоколь
+  G.box(cx, h + 0.1, cz, sx + 0.3, 0.2, sz + 0.3, COL.mid);           // карниз
+  for (const sgn of [-1, 1]) {                                          // боковые окна
+    G.box(cx + sgn * (sx / 2 + 0.02), 2.2, cz - 1.8, 0.06, 0.7, 2.6, COL.win);
+    G.box(cx + sgn * (sx / 2 + 0.02), 2.2, cz + 1.8, 0.06, 0.7, 2.6, COL.win);
+  }
+  G.box(cx, 2.2, cz - sz / 2 - 0.02, sx * 0.6, 0.7, 0.06, COL.win);      // окна на северной стене
+}
+function padDecal(x, z) {
+  G.box(x, 0.04, z, 2.5, 0.08, 2.5, 0x3b4046);
+  const c = COL.yellow;
+  G.box(x, 0.08, z - 1.2, 2.5, 0.06, 0.12, c); G.box(x, 0.08, z + 1.2, 2.5, 0.06, 0.12, c);
+  G.box(x - 1.2, 0.08, z, 0.12, 0.06, 2.5, c); G.box(x + 1.2, 0.08, z, 0.12, 0.06, 2.5, c);
+  lampPost(x + 1.7, z + 1.7);
+}
+function intakeDecal(x, z) {
+  G.box(x, 0.04, z, 2.5, 0.08, 2.5, 0x2e3a33);
+  const c = COL.green;
+  G.box(x, 0.08, z - 1.2, 2.5, 0.06, 0.14, c); G.box(x, 0.08, z + 1.2, 2.5, 0.06, 0.14, c);
+  G.box(x - 1.2, 0.08, z, 0.14, 0.06, 2.5, c); G.box(x + 1.2, 0.08, z, 0.14, 0.06, 2.5, c);
+  lampPost(x - 1.7, z - 1.7);
+}
+function lampPost(x, z) { G.cyl(x, 1.2, z, 0.06, 2.4, COL.dark); G.box(x, 2.45, z, 0.4, 0.14, 0.4, 0xfff0b0); }
+
+// --- здания
+for (let i = 0; i < 4; i++) building(i);
+// Шахта: буровая вышка, бур, куча породы, контейнеры
+{
+  const tx = -66, tz = -8;
+  for (const ax of [-1.6, 1.6]) for (const az of [-1.6, 1.6]) G.box(tx + ax, 4.5, tz + az, 0.25, 9, 0.25, COL.orange);
+  for (const y of [2, 4.5, 7]) { G.box(tx, y, tz - 1.6, 3.4, 0.18, 0.18, COL.mid); G.box(tx, y, tz + 1.6, 3.4, 0.18, 0.18, COL.mid); G.box(tx - 1.6, y, tz, 0.18, 0.18, 3.4, COL.mid); G.box(tx + 1.6, y, tz, 0.18, 0.18, 3.4, COL.mid); }
+  G.box(tx, 9.3, tz, 3.8, 0.6, 3.8, COL.dark); G.cyl(tx, 5, tz, 0.35, 10, COL.dark); G.cyl(tx, 8.3, tz, 1.0, 1.0, COL.mid);
+  G.cyl(-60.5, 2.4, -8, 0.35, 5.2, COL.mid, 0, 0, Math.PI / 2);                                     // труба к зданию
+  G.box(-51.2, 0.35, -8, 3.2, 0.7, 1.6, 0xb5702f);                                                    // лоток к площадке
+  for (let k = 0; k < 7; k++) G.sph(-70 + rng() * 5, 0.1, -14 + rng() * 5, 0.9 + rng() * 1.1, 0.6 + rng() * 0.7, 0.9 + rng() * 1.1, 0x8a6a52);
+  G.box(-62, 1.3, 5.4, 6, 2.6, 2.6, 0xc9703c); G.box(-62, 1.3, 6.6, 5.9, 0.12, 0.05, COL.dark);
+}
+// Плавильня: трубы, баки, труба-обвязка
+{
+  for (const x of [-11, -5]) { G.cyl(x, 4.4, 6, 0.9, 8.8, 0xb7bcc0); G.cyl(x, 8.8, 6, 1.0, 0.4, COL.dark); }
+  G.cyl(-8, 1.6, 4.6, 1.5, 3.2, COL.mid); G.box(-8, 3.4, 4.6, 5.4, 0.3, 0.3, COL.mid);
+  G.box(-14.05, 2.2, 12, 0.1, 1.4, 6.4, COL.glow);                      // светящаяся створка у приёмки
+  G.box(-2.05, 2.2, 12, 0.1, 1.4, 6.4, COL.glow);
+}
+// Цех: рольставни, портал-кран у площадки
+{
+  G.box(26.95, 1.8, -16, 0.1, 3.0, 4.2, COL.dark);
+  for (const z of [-18.5, -13.5]) G.box(43.5, 2.5, z, 0.35, 5, 0.35, COL.blue);
+  G.box(43.5, 5.1, -16, 0.5, 0.4, 5.8, COL.blue); G.box(43.5, 4.6, -16, 0.3, 0.6, 0.3, COL.dark);
+}
+// Док: ангар, посадочный круг, корабль, контейнеры
+{
+  G.cyl(60, 0.06, 40, 6.6, 0.12, 0x3b4046); G.cyl(60, 0.13, 40, 5.4, 0.06, COL.yellow); G.cyl(60, 0.16, 40, 4.9, 0.06, 0x3b4046);
+  G.cyl(60, 1.7, 40, 1.2, 3.4, COL.light); G.cone(60, 4.2, 40, 1.2, 1.8, COL.orange);
+  for (let k = 0; k < 3; k++) { const a = k * 2.094; G.box(60 + Math.cos(a) * 1.5, 0.9, 40 + Math.sin(a) * 1.5, 1.4, 0.15, 0.7, COL.teal, -a, 0, 0.5); }
+  for (let k = 0; k < 4; k++) G.box(66.5, 0.6 + (k % 2) * 1.2, 36 + (k >> 1) * 2.8, 2.4, 1.1, 2.4, [COL.orange, COL.teal, COL.blue, COL.rust][k]);
+}
+// Хребет с одним проходом
+for (const [x, z, sx, sz, h] of RIDGE) {
+  G.box(x, h / 2, z, sx, h, sz, 0x9a6e52);
+  for (let k = 0; k < Math.ceil(sz / 4); k++) {
+    const rz = z - sz / 2 + 2 + k * 4 + (rng() - 0.5), hh = h * (0.5 + rng() * 0.5);
+    G.box(x + (rng() - 0.5) * 2, h + hh / 2 - 0.4, rz, sx * (0.5 + rng() * 0.3), hh, 3 + rng() * 2, [0xa97b5b, 0x8a5f46, 0xb08463][k % 3], rng() * 1.2, 0, (rng() - 0.5) * 0.2);
+  }
+  G.box(x - sx / 2 - 0.5, 1.2, z, 1.4, 2.4, sz * 0.9, 0x875c43, 0, 0, 0.0);
+}
+// Колония: жилые трубы, склад, водонапорка, солнечное поле, антенна
+{
+  for (const [cx, cz, len] of [[-20, -30, 10], [-6, -30, 8]]) {
+    for (const dz of [-1.4, 1.4]) { G.cyl(cx, 0, cz + dz, 1.55, len, COL.white, 0, 0, Math.PI / 2); G.cyl(cx - len / 2, 0, cz + dz, 1.6, 0.2, COL.mid, 0, 0, Math.PI / 2); G.cyl(cx + len / 2, 0, cz + dz, 1.6, 0.2, COL.mid, 0, 0, Math.PI / 2); }
+    G.box(cx, 1.3, cz, 1.4, 2.6, 2.4, COL.light); G.box(cx, 1.5, cz - 1.45, len * 0.5, 0.4, 0.06, COL.win);
+  }
+  G.box(8, 1.5, 1, 7, 3.0, 5, COL.light); G.box(8, 0.5, 1, 7.1, 1.0, 5.1, COL.teal); G.box(8, 3.1, 1, 7.4, 0.2, 5.4, COL.mid); G.box(8, 1.7, 3.55, 3, 1.4, 0.06, COL.win);
+  for (const [ax, az] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) G.box(10 + ax, 2.2, -35 + az, 0.2, 4.4, 0.2, COL.mid);
+  G.cyl(10, 5.7, -35, 2.4, 3.2, COL.white); G.hemi(10, 7.3, -35, 2.4, COL.light); G.cyl(10, 5.2, -35, 2.45, 0.35, COL.teal);
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
+    const x = 30 - 6.25 + col * 2.5, z = 35 - 2 + row * 2;
+    G.box(x, 0.9, z, 2.3, 0.08, 1.6, 0x1f3b66, 0, -0.55, 0); G.box(x, 0.4, z + 0.25, 0.12, 0.8, 0.12, COL.mid);
+  }
+  G.cyl(-60, 7, 40, 0.15, 14, COL.mid); G.box(-60, 12.5, 40, 1.6, 0.1, 0.1, COL.mid); G.box(-60, 10.5, 40, 2.4, 0.1, 0.1, COL.mid); G.sph(-60, 14.2, 40, 0.4, 0.4, 0.4, 0xff5a4f);
+}
+// Купола с зеленью
+function dome(cx, cz, r) {
+  D.add(HEMIG, cx, 0, cz, r, r * 0.9, r, 0xaad8e8);
+  G.cyl(cx, 0.15, cz, r + 0.15, 0.3, COL.mid);
+  G.cyl(cx, 0.35, cz, r * 0.82, 0.3, 0x5a4636);
+  for (let k = 0; k < 7; k++) {
+    const a = rng() * 6.28, d = rng() * r * 0.6, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+    if (k % 2) { G.cyl(x, 0.9, z, 0.12, 1.2, 0x6b4a2f); G.sph(x, 1.9, z, 0.8, 0.9, 0.8, [0x4a9d5b, 0x6ab86a, 0x3f8a52][k % 3]); }
+    else { G.cone(x, 1.0, z, 0.6, 1.6, [0x3f8a52, 0x56b06a][k % 2]); G.sph(x + 0.4, 0.55, z + 0.3, 0.25, 0.2, 0.25, 0xf2c230); }
+  }
+  for (let k = 0; k < 6; k++) { const a = k * 1.047; G.sph(cx + Math.cos(a) * r * 0.45, 0.55, cz + Math.sin(a) * r * 0.45, 0.45, 0.3, 0.45, 0x6ab86a); }
+}
+dome(47, 5, 4.4); dome(-50, 30, 5.4); dome(22, 40, 4.4);
+// Подсветка площадок и забор
+padDecal(...PLACES[0].pad); padDecal(...PLACES[1].pad); padDecal(...PLACES[2].pad);
+intakeDecal(...PLACES[1].intake); intakeDecal(...PLACES[2].intake); intakeDecal(...PLACES[3].intake);
+for (let x = -69; x <= 69; x += 6) for (const z of [-49.2, 49.2]) G.box(x, 0.6, z, 0.2, 1.2, 0.2, COL.mid);
+for (let z = -49; z <= 49; z += 6) for (const x of [-69.2, 69.2]) G.box(x, 0.6, z, 0.2, 1.2, 0.2, COL.mid);
+for (const z of [-49.2, 49.2]) G.box(0, 1.0, z, 138, 0.1, 0.1, COL.light);
+for (const x of [-69.2, 69.2]) G.box(x, 1.0, 0, 0.1, 0.1, 98, COL.light);
+// Дальние холмы
+for (let k = 0; k < 26; k++) {
+  const a = (k / 26) * 6.283 + rng() * 0.2, d = 130 + rng() * 120, r = 25 + rng() * 40;
+  G.sph(Math.cos(a) * d, 0, Math.sin(a) * d, r, r * (0.3 + rng() * 0.3), r * (0.8 + rng() * 0.4), [0xa86a4a, 0x9a6a5a, 0xb98258, 0x8f5f56][k % 4]);
+}
+
+// ---------- табло (экраны в мире) ----------
+const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
+const C = { bg: '#0f1a22', panel: '#17272f', text: '#eaf2f4', dim: '#8ea0a8', acc: '#ffc83d', ok: '#46d27f', warn: '#ffb02e', bad: '#ff5b4f' };
+function T(g, s, x, y, size, color, align, weight) { g.font = (weight || '600') + ' ' + size + 'px ' + FONT; g.fillStyle = color; g.textAlign = align || 'left'; g.textBaseline = 'alphabetic'; g.fillText(s, x, y); }
+function RR(g, x, y, w, h, r, fill, stroke, lw) {
+  g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h);
+  if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.lineWidth = lw || 2; g.strokeStyle = stroke; g.stroke(); }
+}
+const stCol = st => st === 'ok' ? C.ok : st === 'warn' ? C.warn : st === 'bad' ? C.bad : C.dim;
+const stText = st => st === 'ok' ? 'Хватает' : st === 'warn' ? 'Не хватает' : st === 'bad' ? 'Сильно не хватает' : 'Нет пути';
+function carrierText(route) {
+  const n = route.carriers.length, t = TIERS[route.tier];
+  if (!route.path) return 'нет';
+  if (t.id === 'belt') return 'Лента (' + t.info + ')';
+  if (n === 0) return 'никого — поручи роботу';
+  return n + ' × ' + (t.id === 'drone' ? 'Дрон' : t.name) + ' · ' + t.info;
+}
+
+const screens = [], screenMeshes = [];
+function mountScreen(kind, id, w, h, cw, ch, x, y, z, theta, model, paint, post) {
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = ANISO;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  mesh.position.set(x, y, z); mesh.rotation.y = theta; mesh.userData = { kind, id }; scene.add(mesh);
+  const nx = Math.sin(theta), nz = Math.cos(theta);
+  G.box(x - nx * 0.05, y, z - nz * 0.05, w + 0.14, h + 0.14, 0.08, COL.frame, theta);
+  if (post) G.box(x - nx * 0.12, (y - h / 2) / 2, z - nz * 0.12, 0.14, y - h / 2, 0.14, COL.dark, theta);
+  const sc = { kind, id, mesh, cv, g: cv.getContext('2d'), tex, model, paint, last: '' };
+  screens.push(sc); if (kind !== 'order') screenMeshes.push(mesh); return sc;
+}
+const focusOf = (kind, id) => focus && focus.kind === kind && focus.id === id;
+
+// Табло маршрута
+function paintBoard(g, w, h, m) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  g.lineWidth = m.focus ? 9 : 4; g.strokeStyle = m.focus ? C.acc : '#3a5560'; g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
+  T(g, m.title, 20, 44, 30, C.text, 'left', '700');
+  T(g, m.money + ' кр', w - 20, 44, 28, C.acc, 'right', '700');
+  if (!m.has) {
+    T(g, 'Путь не записан', 20, 100, 24, C.warn, 'left', '700');
+    T(g, 'Отнеси ящик руками — путь запишется', 20, 130, 20, C.dim);
+  } else {
+    T(g, 'Путь ' + m.len + ' м · пешком за ' + m.walk + ' с', 20, 82, 21, C.dim);
+    T(g, 'Возит: ' + m.carrier, 20, 110, 21, C.text);
+  }
+  const col = stCol(m.st);
+  RR(g, 20, 124, w - 40, 54, 8, '#1d313a', col, 3);
+  T(g, 'Доставлено ' + m.d + '/мин · нужно ' + m.need + '/мин', 34, 160, 24, C.text, 'left', '700');
+  T(g, stText(m.st) + (m.has ? ' — ' + m.hint : ''), 20, 202, 19, col, 'left', '600');
+  let y = 214;
+  g.globalAlpha = m.focus ? 1 : 0.5;
+  for (const o of m.opts) {
+    const c = o.ok ? C.text : C.dim;
+    RR(g, 20, y + 6, 34, 34, 6, o.ok ? C.acc : '#33444c');
+    T(g, String(o.key), 37, y + 32, 24, o.ok ? '#101820' : C.dim, 'center', '800');
+    T(g, o.label, 64, y + 32, 22, c, 'left', '700');
+    if (o.ok && o.key !== 3) T(g, o.cost ? o.cost + ' кр' : 'бесплатно', w - 20, y + 32, 22, C.acc, 'right', '700');
+    else if (o.key === 3) T(g, '', w - 20, y + 32, 22, C.acc, 'right', '700');
+    else if (o.cost) T(g, o.cost + ' кр', w - 20, y + 32, 22, '#5e6e76', 'right', '700');
+    const sub = o.ok ? (o.info || '') : o.reason;
+    if (sub) T(g, sub, 64, y + 54, 17, o.ok ? C.dim : C.warn, 'left', '500');
+    y += 68;
+  }
+  g.globalAlpha = 1;
+  if (!m.focus) T(g, 'Подойди и посмотри на табло', w / 2, h - 8, 17, C.acc, 'center', '600');
+}
+function boardModel(r) {
+  const route = S.routes[r], li = linkInfo(S, r);
+  return { focus: !!focusOf('board', r), title: PLACES[r].name + ' → ' + PLACES[r + 1].name, money: Math.floor(S.money), has: !!route.path, len: Math.round(route.len), walk: Math.round(route.time),
+    carrier: carrierText(route), d: li.d, need: li.need, st: li.st, hint: li.hint, opts: boardOptions(S, r).map(o => ({ key: o.key, label: o.label, cost: o.cost, ok: o.ok, reason: o.reason, info: o.info || '' })) };
+}
+// Экран здания
+function paintProd(g, w, h, m) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  g.lineWidth = m.focus ? 9 : 4; g.strokeStyle = m.focus ? C.acc : '#3a5560'; g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
+  T(g, m.name, 20, 44, 30, C.text, 'left', '700');
+  g.fillStyle = m.lamp === 'green' ? C.ok : m.lamp === 'amber' ? C.warn : C.bad; g.beginPath(); g.arc(w - 36, 32, 14, 0, 6.3); g.fill();
+  T(g, m.mach + ': ' + m.n + ' · даёт до ' + m.perMin + '/мин', 20, 86, 22, C.text);
+  T(g, (m.hasIn ? 'Вход ' + m.in + '/12 · ' : '') + 'Выход ' + m.out + '/12', 20, 116, 22, C.dim);
+  T(g, m.lamp === 'green' ? 'Работает' : m.lamp === 'amber' ? 'Нет сырья' : 'Выход полон', 20, 150, 24, m.lamp === 'green' ? C.ok : m.lamp === 'amber' ? C.warn : C.bad, 'left', '700');
+  T(g, m.money + ' кр', w - 20, 150, 24, C.acc, 'right', '700');
+  const o = m.o; g.globalAlpha = m.focus ? 1 : 0.5;
+  RR(g, 20, 176, 34, 34, 6, o.ok ? C.acc : '#33444c'); T(g, '1', 37, 202, 24, o.ok ? '#101820' : C.dim, 'center', '800');
+  T(g, o.label, 64, 202, 24, o.ok ? C.text : C.dim, 'left', '700');
+  T(g, o.cost + ' кр', w - 20, 202, 24, o.ok ? C.acc : '#5e6e76', 'right', '700');
+  if (!o.ok) T(g, o.reason, 64, 232, 18, C.warn, 'left', '500');
+  g.globalAlpha = 1;
+  if (!m.focus) T(g, 'Подойди и посмотри на экран', w / 2, h - 12, 17, C.acc, 'center', '600');
+}
+function prodModel(i) {
+  const d = PLACES[i], p = S.places[i], o = prodOption(S, i);
+  return { focus: !!focusOf('prod', i), name: d.name, mach: d.mach, n: p.machines.length, perMin: Math.round(p.machines.length * 60 / d.cycle), hasIn: !!d.inItem, in: p.intake, out: p.out, lamp: lampOf(S, i), money: Math.floor(S.money), o: { label: o.label, cost: o.cost, ok: o.ok, reason: o.reason } };
+}
+// Большой экран заказа
+function paintOrder(g, w, h, m) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  g.lineWidth = 8; g.strokeStyle = '#3a5560'; g.strokeRect(4, 4, w - 8, h - 8);
+  T(g, 'Заказ флота № ' + m.n, 40, 90, 64, C.acc, 'left', '800');
+  T(g, m.money + ' кр', w - 40, 90, 56, C.text, 'right', '800');
+  T(g, 'Нужно: ' + m.target + ' модулей в минуту', 40, 175, 46, C.text, 'left', '700');
+  T(g, 'Сейчас: ' + m.rate + ' в минуту (за последние 60 с)', 40, 232, 38, m.rate >= m.target ? C.ok : C.warn, 'left', '700');
+  RR(g, 40, 256, w - 80, 34, 8, '#1d313a'); RR(g, 40, 256, Math.max(8, (w - 80) * Math.min(1, m.rate / m.target)), 34, 8, m.rate >= m.target ? C.ok : C.warn);
+  T(g, m.rate >= m.target ? 'Держи ещё: ' + Math.max(0, 60 - m.hold) + ' с' : 'Держать норму надо 60 секунд подряд', 40, 345, 38, C.text, 'left', '700');
+  RR(g, 40, 366, w - 80, 34, 8, '#1d313a'); RR(g, 40, 366, Math.max(8, (w - 80) * m.hold / 60), 34, 8, C.acc);
+  T(g, 'Каждый модуль в доке — ' + PRICE + ' кр', 40, 450, 34, C.dim, 'left', '600');
+  T(g, 'Открыто: ' + m.open, 40, 510, 32, C.text, 'left', '600');
+  T(g, m.next, 40, 565, 30, C.warn, 'left', '600');
+}
+function orderModel() {
+  const open = TIERS.filter((t, k) => tierOpen(S, k)).map(t => t.name).join(', ');
+  const nx = TIERS.findIndex((t, k) => !tierOpen(S, k));
+  return { n: S.order.idx + 1, target: orderTarget(S), rate: rate(S, S.places[3].inLog), hold: Math.floor(S.order.hold), money: Math.floor(S.money), open,
+    next: nx < 0 ? 'Всё открыто — дальше только растём' : 'Заказ ' + (TIERS[nx].unlock + 1) + ' откроет: ' + TIERS[nx].name };
+}
+
+const BOARD_POS = [[PLACES[1].intake[0], PLACES[1].intake[1] + 3.6], [PLACES[2].intake[0], PLACES[2].intake[1] + 3.6], [PLACES[3].intake[0], PLACES[3].intake[1] + 3.6]];
+for (let r = 0; r < 3; r++) {
+  mountScreen('board', r, 1.9, 1.27, 650, 435, BOARD_POS[r][0], 1.72, BOARD_POS[r][1], -Math.PI / 2, () => boardModel(r), paintBoard, true);
+}
+for (let i = 0; i < 3; i++) {
+  const [cx, cz] = BUILD[i];
+  mountScreen('prod', i, 1.3, 0.87, 520, 348, cx, 1.9, cz + BUILD[i][3] / 2 + 0.05, 0, () => prodModel(i), paintProd, false);
+}
+mountScreen('order', 3, 5.2, 3.12, 1040, 624, BUILD[3][0] - BUILD[3][2] / 2 - 0.06, 3.2, BUILD[3][1], -Math.PI / 2, orderModel, paintOrder, false);
+
+// Вывески на крышах
+const NAMES = PLACES.map(p => p.name);
+for (let i = 0; i < 4; i++) {
+  const [cx, cz, sx] = BUILD[i], h = PLACES[i].h, x = cx - sx / 2 + 0.2;
+  const tex = canvasTex(512, 128, (g, w, hh) => {
+    g.fillStyle = '#' + ACCENT[i].toString(16).padStart(6, '0'); g.fillRect(0, 0, w, hh);
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, w, 10); g.fillRect(0, hh - 10, w, 10);
+    T(g, NAMES[i].toUpperCase(), w / 2, 88, 64, '#ffffff', 'center', '800');
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  m.position.set(x, h + 1.7, cz); m.rotation.y = -Math.PI / 2; scene.add(m);
+  G.box(x + 0.08, h + 1.7, cz, 0.1, 1.6, 6.1, COL.frame); G.box(x + 0.15, h + 0.7, cz - 2.6, 0.1, 1.2, 0.1, COL.dark); G.box(x + 0.15, h + 0.7, cz + 2.6, 0.1, 1.2, 0.1, COL.dark);
+}
+
+// собираем статику
+const sceneryMesh = new THREE.Mesh(G.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); scene.add(sceneryMesh);
+const domeMesh = new THREE.Mesh(D.build(), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })); scene.add(domeMesh);
+
+// ---------- динамика: ящики, машины, перевозчики ----------
+const ITEMCOL = { ore: new THREE.Color(0x7d6a58), metal: new THREE.Color(0x5f86b0), module: new THREE.Color(0xe8873a) };
+const CAPN = 900;
+const crates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshLambertMaterial(), CAPN);
+crates.setColorAt(0, new THREE.Color(1, 1, 1)); crates.frustumCulled = false; crates.count = 0; scene.add(crates);
+
+const MCOL = { idle: new THREE.Color(0x4a5560), blocked: new THREE.Color(0xd9433a), work: [new THREE.Color(0xffb84a), new THREE.Color(0xff6a2a), new THREE.Color(0x4aa8ff)] };
+const machMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshLambertMaterial(), 3 * MAXM);
+machMesh.setColorAt(0, new THREE.Color(1, 1, 1)); machMesh.frustumCulled = false; machMesh.count = 0; scene.add(machMesh);
+
+function cartGeo() {
+  const b = new GeoBuilder();
+  b.box(0, 0.32, 0, 0.8, 0.26, 1.1, 0xd7dde0); b.box(0, 0.47, 0.35, 0.82, 0.06, 0.2, COL.orange); b.box(0, 0.52, 0, 0.62, 0.05, 0.62, 0x58636b); b.box(0, 0.62, -0.5, 0.12, 0.2, 0.12, COL.orange);
+  for (const sx of [-0.43, 0.43]) for (const sz of [-0.38, 0.38]) b.cyl(sx, 0.17, sz, 0.17, 0.12, 0x20262b, 0, 0, Math.PI / 2);
+  return b.build();
+}
+function carGeo() {
+  const b = new GeoBuilder();
+  b.box(0, 0.5, 0, 1.1, 0.4, 2.1, COL.blue); b.box(0, 0.95, 0.65, 0.95, 0.55, 0.8, 0xe9ecee); b.box(0, 1.0, 1.06, 0.8, 0.3, 0.05, COL.win); b.box(0, 0.74, -0.45, 0.95, 0.08, 1.0, 0x58636b);
+  for (const sx of [-0.58, 0.58]) for (const sz of [-0.7, 0.7]) b.cyl(sx, 0.28, sz, 0.28, 0.16, 0x20262b, 0, 0, Math.PI / 2);
+  b.box(0, 0.96, -0.9, 0.2, 0.2, 0.1, COL.yellow);
+  return b.build();
+}
+function droneGeo() {
+  const b = new GeoBuilder();
+  b.box(0, 0, 0, 0.5, 0.16, 0.5, 0x2b3238); b.box(0, 0.02, 0, 1.2, 0.05, 0.08, 0x58636b, Math.PI / 4); b.box(0, 0.02, 0, 1.2, 0.05, 0.08, 0x58636b, -Math.PI / 4);
+  for (const sx of [-0.42, 0.42]) for (const sz of [-0.42, 0.42]) b.cyl(sx, 0.1, sz, 0.28, 0.03, 0xb6c4cc);
+  b.box(0, -0.1, 0.2, 0.12, 0.06, 0.1, COL.yellow);
+  return b.build();
+}
+const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const cartMesh = new THREE.InstancedMesh(cartGeo(), vcMat, 64), carMesh = new THREE.InstancedMesh(carGeo(), vcMat, 64), droneMesh = new THREE.InstancedMesh(droneGeo(), vcMat, 64);
+for (const m of [cartMesh, carMesh, droneMesh]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
+
+// лампы
+const lampMats = PLACES.map(() => new THREE.MeshBasicMaterial({ color: 0x46d27f }));
+PLACES.forEach((p, i) => {
+  const [cx, cz, sx, sz] = BUILD[i], m = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), lampMats[i]);
+  m.position.set(cx + sx / 2 - 0.5, p.h + 0.55, cz + sz / 2 - 0.5); scene.add(m);
+});
+const LAMPC = { green: 0x46d27f, amber: 0xffb02e, red: 0xff3b30 };
+
+// ленты и линии маршрутов
+function ribbonGeo(path, width, y) {
+  const n = path.length, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), idx = [], cum = cumOf(path);
+  for (let i = 0; i < n; i++) {
+    let n0 = null, n1 = null;
+    if (i > 0) { const dx = path[i][0] - path[i - 1][0], dz = path[i][1] - path[i - 1][1], l = Math.hypot(dx, dz) || 1; n0 = [-dz / l, dx / l]; }
+    if (i < n - 1) { const dx = path[i + 1][0] - path[i][0], dz = path[i + 1][1] - path[i][1], l = Math.hypot(dx, dz) || 1; n1 = [-dz / l, dx / l]; }
+    let nx, nz, sc = 1;
+    if (n0 && n1) { nx = n0[0] + n1[0]; nz = n0[1] + n1[1]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; sc = 1 / Math.max(0.6, nx * n0[0] + nz * n0[1]); }
+    else { const q = n0 || n1; nx = q[0]; nz = q[1]; }
+    const hw = width / 2 * sc;
+    pos.set([path[i][0] + nx * hw, y, path[i][1] + nz * hw, path[i][0] - nx * hw, y, path[i][1] - nz * hw], i * 6);
+    uv.set([0, cum[i], 1, cum[i]], i * 4);
+    if (i < n - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+  return g;
+}
+const beltTex = canvasTex(64, 64, (g, w, h) => {
+  g.fillStyle = '#2c3338'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#e0b030'; g.fillRect(0, 0, 7, h); g.fillRect(w - 7, 0, 7, h);
+  g.strokeStyle = '#5a6870'; g.lineWidth = 6; g.beginPath(); g.moveTo(10, 8); g.lineTo(w / 2, 26); g.lineTo(w - 10, 8); g.stroke();
+  g.beginPath(); g.moveTo(10, 40); g.lineTo(w / 2, 58); g.lineTo(w - 10, 40); g.stroke();
+});
+beltTex.wrapT = THREE.RepeatWrapping; beltTex.wrapS = THREE.ClampToEdgeWrapping; beltTex.anisotropy = ANISO;
+const beltMat = new THREE.MeshLambertMaterial({ map: beltTex, side: THREE.DoubleSide });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false });
+const routeViz = S.routes.map(() => {
+  const belt = new THREE.Mesh(new THREE.BufferGeometry(), beltMat), line = new THREE.Mesh(new THREE.BufferGeometry(), lineMat);
+  belt.visible = line.visible = false; belt.frustumCulled = line.frustumCulled = false; scene.add(belt, line); return { belt, line, key: '' };
+});
+function syncRoutes() {
+  S.routes.forEach((route, r) => {
+    const v = routeViz[r], key = route.ver + '|' + route.tier; if (v.key === key) return; v.key = key;
+    if (!route.path) { v.belt.visible = v.line.visible = false; return; }
+    v.line.geometry.dispose(); v.belt.geometry.dispose();
+    v.line.geometry = ribbonGeo(route.path, 0.28, 0.07); v.belt.geometry = ribbonGeo(route.path, 1.0, 0.1);
+    v.line.visible = route.tier <= 1; v.belt.visible = route.tier === 2;
+  });
+}
+// след записи пути
+const TRAIL_MAX = 2000, trailPos = new Float32Array(TRAIL_MAX * 3);
+const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3)); trailGeo.setDrawRange(0, 0);
+const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0x6ee7ff })); trail.frustumCulled = false; trail.visible = false; scene.add(trail);
+
+// ящик в руках
+const handMat = new THREE.MeshLambertMaterial({ color: 0x7d6a58 });
+const hand = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), handMat);
+hand.position.set(0.3, -0.34, -0.7); hand.rotation.set(0.15, 0.5, 0); hand.visible = false; camera.add(hand);
+
+// надпись, на которую смотришь (спрайт)
+const gazeCv = document.createElement('canvas'); gazeCv.width = 512; gazeCv.height = 112;
+const gazeTex = new THREE.CanvasTexture(gazeCv); gazeTex.colorSpace = THREE.SRGBColorSpace;
+const gaze = new THREE.Sprite(new THREE.SpriteMaterial({ map: gazeTex, depthTest: false, transparent: true, fog: false }));
+gaze.scale.set(1.9, 0.415, 1); gaze.renderOrder = 999; gaze.visible = false; scene.add(gaze);
+let gazeKey = '', gazeAt = -9;
+function paintGaze(l1, l2, col) {
+  const g = gazeCv.getContext('2d'); g.clearRect(0, 0, 512, 112);
+  RR(g, 4, 4, 504, 104, 16, 'rgba(15,26,34,.88)', col, 3);
+  T(g, l1, 256, 48, 30, '#ffffff', 'center', '700'); T(g, l2, 256, 88, 25, col, 'center', '700'); gazeTex.needsUpdate = true;
+}
+
+// ---------- кадр ----------
+const dummy = new THREE.Object3D(), tmpC = new THREE.Color();
+let focus = null;
+const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(0, 0);
+function slot(k) { const lv = k >= 6 ? 1 : 0, i = k % 6; return [((i % 3) - 1) * 0.62, 0.34 + lv * 0.52, ((i / 3 | 0) - 0.5) * 0.62]; }
+
+function updateDynamic() {
+  let n = 0;
+  const putCrate = (x, y, z, item, ry) => {
+    if (n >= CAPN) return; dummy.position.set(x, y, z); dummy.rotation.set(0, ry || 0, 0); dummy.updateMatrix();
+    crates.setMatrixAt(n, dummy.matrix); crates.setColorAt(n, ITEMCOL[item]); n++;
+  };
+  for (let i = 0; i < 3; i++) { const p = S.places[i], pd = PLACES[i].pad; for (let k = 0; k < p.out; k++) { const s = slot(k); putCrate(pd[0] + s[0], s[1], pd[1] + s[2], PLACES[i].out, Math.sin(k * 7.3) * 0.15); } }
+  for (let i = 1; i < 3; i++) { const p = S.places[i], it = PLACES[i].intake; for (let k = 0; k < p.intake; k++) { const s = slot(k); putCrate(it[0] + s[0], s[1], it[1] + s[2], PLACES[i].inItem, Math.sin(k * 3.1) * 0.15); } }
+
+  let nc = 0, ne = 0, nd = 0;
+  S.routes.forEach((route, r) => {
+    if (!route.path) return;
+    const item = PLACES[r].out, tier = TIERS[route.tier];
+    if (tier.id === 'belt') {
+      for (const s of route.belt.crates) { const q = pathAt(route, s); putCrate(q[0], 0.37, q[1], item, Math.atan2(q[2], q[3])); }
+      return;
+    }
+    let qi = 0;
+    for (const c of route.carriers) {
+      const waiting = c.phase === 'wait' || c.phase === 'load', back = c.phase === 'back';
+      if (tier.id === 'drone') {
+        const pad = PLACES[r].pad, it = PLACES[r + 1].intake, Dd = route.dist, H = DRONE_H, s = c.s;
+        let h, y;
+        if (s < H) { h = 0; y = 0.6 + s * (H - 0.6) / H; } else if (s < H + Dd) { h = s - H; y = H; } else { h = Dd; y = H - (s - H - Dd) * (H - 0.6) / H; }
+        const k = Dd ? h / Dd : 0, dx = (it[0] - pad[0]) / Dd, dz = (it[1] - pad[1]) / Dd;
+        let x = pad[0] + (it[0] - pad[0]) * k, z = pad[1] + (it[1] - pad[1]) * k;
+        if (waiting) { x += dz * ((qi % 5) - 2) * 0.9 - dx * (qi / 5 | 0) * 1.0; z += -dx * ((qi % 5) - 2) * 0.9 - dz * (qi / 5 | 0) * 1.0; qi++; }
+        else { const side = back ? -0.6 : 0.6; x += dz * side; z += -dx * side; y += Math.sin(S.t * 6 + c.id) * 0.06; }
+        if (nd < 64) { dummy.position.set(x, y, z); dummy.rotation.set(0, Math.atan2(back ? -dx : dx, back ? -dz : dz), 0); dummy.updateMatrix(); droneMesh.setMatrixAt(nd++, dummy.matrix); }
+        if (c.n > 0) putCrate(x, y - 0.42, z, item, 0);
+        continue;
+      }
+      const q = pathAt(route, c.s); let x = q[0], z = q[1]; const tx = q[2], tz = q[3], nx = -tz, nz = tx, lane = tier.id === 'car' ? 0.65 : 0.5;
+      if (waiting) { const lat = ((qi % 4) - 1.5) * (lane * 1.7), bk = (qi / 4 | 0) * 1.4 + (tier.id === 'car' ? 0.5 : 0); x += nx * lat - tx * bk; z += nz * lat - tz * bk; qi++; }
+      else { const side = back ? -lane : lane; x += nx * side; z += nz * side; }
+      const yaw = Math.atan2(back ? -tx : tx, back ? -tz : tz);
+      dummy.position.set(x, 0, z); dummy.rotation.set(0, yaw, 0); dummy.updateMatrix();
+      if (tier.id === 'cart') { if (nc < 64) cartMesh.setMatrixAt(nc++, dummy.matrix); } else if (ne < 64) carMesh.setMatrixAt(ne++, dummy.matrix);
+      if (c.n > 0) {
+        const top = (tier.id === 'cart' ? 0.55 : 0.78) + 0.25;
+        for (let k = 0; k < c.n; k++) { const off = tier.id === 'car' ? -0.7 + k * 0.5 : 0; putCrate(x + Math.sin(yaw) * off, top, z + Math.cos(yaw) * off, item, yaw); }
+      }
+    }
+  });
+  cartMesh.count = nc; carMesh.count = ne; droneMesh.count = nd;
+  for (const m of [cartMesh, carMesh, droneMesh]) m.instanceMatrix.needsUpdate = true;
+  crates.count = n; crates.instanceMatrix.needsUpdate = true; if (crates.instanceColor) crates.instanceColor.needsUpdate = true;
+
+  // машины на крышах
+  let nm = 0;
+  for (let i = 0; i < 3; i++) {
+    const [cx, cz] = BUILD[i], p = S.places[i];
+    p.machines.forEach((m, k) => {
+      dummy.position.set(cx + ((k % 6) - 2.5) * 1.3, PLACES[i].h + 0.55, cz + ((k / 6 | 0) - 2.5) * 1.1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+      machMesh.setMatrixAt(nm, dummy.matrix);
+      machMesh.setColorAt(nm, m.done ? MCOL.blocked : m.t > 0 ? MCOL.work[i] : MCOL.idle); nm++;
+    });
+  }
+  machMesh.count = nm; machMesh.instanceMatrix.needsUpdate = true; if (machMesh.instanceColor) machMesh.instanceColor.needsUpdate = true;
+  for (let i = 0; i < 4; i++) lampMats[i].color.setHex(LAMPC[lampOf(S, i)]);
+
+  // след
+  if (P.rec) {
+    const pts = P.rec.pts, m = Math.min(pts.length, TRAIL_MAX - 1);
+    for (let i = 0; i < m; i++) { const q = pts[pts.length - m + i]; trailPos[i * 3] = q[0]; trailPos[i * 3 + 1] = 0.14; trailPos[i * 3 + 2] = q[1]; }
+    trailPos[m * 3] = P.x; trailPos[m * 3 + 1] = 0.14; trailPos[m * 3 + 2] = P.z;
+    trailGeo.attributes.position.needsUpdate = true; trailGeo.setDrawRange(0, m + 1); trail.visible = true;
+  } else trail.visible = false;
+}
+
+function updateFocusAndGaze() {
+  camera.position.set(P.x, 1.7, P.z); camera.rotation.set(P.pitch, P.yaw, 0); camera.updateMatrixWorld();
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObjects(screenMeshes, false)[0];
+  focus = hit && hit.distance <= REACH_SCREEN ? { kind: hit.object.userData.kind, id: hit.object.userData.id } : null;
+  // надпись у площадок
+  let best = null, bd = 1e9; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  const cand = [];
+  for (let i = 0; i < 3; i++) cand.push({ type: 'pad', i, p: PLACES[i].pad });
+  for (let i = 1; i < 4; i++) cand.push({ type: 'in', i, p: PLACES[i].intake });
+  for (const c of cand) {
+    const dx = c.p[0] - P.x, dz = c.p[1] - P.z, d = Math.hypot(dx, dz);
+    if (d <= REACH && d < bd && (dx * fx + dz * fz) / (d || 1) > 0.3) { bd = d; best = c; }
+  }
+  let l1 = '', l2 = '', col = '#ffc83d', at = null;
+  if (best) {
+    const d = PLACES[best.i], pl = S.places[best.i]; at = best.p;
+    if (best.type === 'pad') {
+      l1 = ITEM_RU[d.out] + ' · ' + pl.out + '/' + CAP; l2 = P.carry ? 'Руки заняты' : pl.out > 0 ? '[E] взять ящик' : 'Ящиков пока нет'; col = '#ffc83d';
+    } else {
+      l1 = best.i === 3 ? 'Приёмка дока · +' + PRICE + ' кр' : 'Приёмка: ' + ITEM_RU[d.inItem].toLowerCase() + ' ' + pl.intake + '/' + CAP;
+      l2 = P.carry === d.inItem ? '[E] положить ящик' : P.carry ? 'Не то: нужен ' + ITEM_RU[d.inItem].toLowerCase() : 'Сюда несут: ' + ITEM_RU[d.inItem].toLowerCase(); col = '#46d27f';
+    }
+  }
+  const msgOn = S.t - S.msg.t < 2.2 && S.msg.text;
+  if (msgOn) { l1 = S.msg.text; l2 = best ? l2 : ''; col = '#ffb02e'; }
+  if (l1) {
+    const key = l1 + '|' + l2 + '|' + col;
+    if (key !== gazeKey && performance.now() - gazeAt > 250) { gazeKey = key; gazeAt = performance.now(); paintGaze(l1, l2, col); }
+    if (at) gaze.position.set(at[0], 2.0, at[1]);
+    else gaze.position.set(P.x - Math.sin(P.yaw) * 2.2, 1.35, P.z - Math.cos(P.yaw) * 2.2);
+    gaze.visible = true;
+  } else gaze.visible = false;
+}
+
+let screenAcc = 0;
+function updateScreens(dt, force) {
+  screenAcc += dt; if (!force && screenAcc < 0.25) return; screenAcc = 0;
+  for (const sc of screens) {
+    const m = sc.model(), s = JSON.stringify(m);
+    if (s === sc.last) continue; sc.last = s; sc.paint(sc.g, sc.cv.width, sc.cv.height, m); sc.tex.needsUpdate = true;
+  }
+}
+
+// ---------- ввод ----------
+const keys = {};
+const card = document.getElementById('card'), cardNote = document.getElementById('cardnote');
+let started = false, wasLocked = false, lockFailed = false, dragging = false;
+function showCard() { card.style.display = 'flex'; cardNote.style.display = 'block'; document.getElementById('cross').style.display = 'none'; }
+function hideCard() { card.style.display = 'none'; document.getElementById('cross').style.display = 'block'; }
+function tryLock() {
+  try { const r = canvas.requestPointerLock(); if (r && typeof r.catch === 'function') r.catch(() => { lockFailed = true; }); }
+  catch (e) { lockFailed = true; }
+}
+card.addEventListener('click', () => { started = true; lockFailed = false; hideCard(); tryLock(); });
+canvas.addEventListener('click', () => { if (started && !lockFailed && document.pointerLockElement !== canvas) tryLock(); });
+document.addEventListener('pointerlockerror', () => { lockFailed = true; hideCard(); });
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) { wasLocked = true; hideCard(); }
+  else if (wasLocked) { wasLocked = false; showCard(); }
+});
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === canvas || dragging) {
+    P.yaw -= (e.movementX || 0) * 0.0022; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - (e.movementY || 0) * 0.0022));
+  }
+});
+canvas.addEventListener('mousedown', e => { if (e.button === 0 && started && document.pointerLockElement !== canvas) dragging = true; });
+window.addEventListener('mouseup', () => { dragging = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; dragging = false; });
+window.addEventListener('keydown', e => {
+  const c = e.code; if (e.repeat) { if (/^(Key[WASDE]|Digit[123]|Numpad[123])$/.test(c)) e.preventDefault(); return; }
+  keys[c] = true;
+  if (c === 'KeyE') { interact(S); e.preventDefault(); }
+  const dm = /^(?:Digit|Numpad)([123])$/.exec(c);
+  if (dm) {
+    e.preventDefault();
+    if (focus && focus.kind === 'board') boardAction(S, focus.id, dm[1]);
+    else if (focus && focus.kind === 'prod' && dm[1] === '1') prodAction(S, focus.id);
+    updateScreens(0, true);
+  }
+  if (/^(KeyW|KeyA|KeyS|KeyD|ShiftLeft|ShiftRight|Space)$/.test(c)) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+// ---------- цикл ----------
+let last = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.25, (now - last) / 1000); last = now; acc += dt;
+  P.in.f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0); P.in.s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); P.in.run = !!(keys.ShiftLeft || keys.ShiftRight);
+  while (acc >= DT) { tick(S, DT); acc -= DT; }
+  beltTex.offset.y -= BELT_SPEED * dt; beltTex.offset.y %= 1;
+  updateFocusAndGaze(); syncRoutes(); updateDynamic(); updateScreens(dt, false);
+  hand.visible = !!P.carry; if (P.carry) handMat.color.copy(ITEMCOL[P.carry]);
+  renderer.render(scene, camera);
+}
+syncRoutes(); updateFocusAndGaze(); updateScreens(0, true);
+requestAnimationFrame(frame);
+
+// ---------- для тестов и отладки ----------
+window.__demo = {
+  state: S, THREE_VERSION: THREE.REVISION,
+  step(seconds) { advance(S, seconds); updateScreens(0, true); return S.t; },
+  walkDeliver(from, to, waypoints) { const r = walkDeliver(S, from, to, waypoints); updateScreens(0, true); return r; },
+  take() { return take(S); }, put() { return put(S); }, interact() { return interact(S); },
+  boardAction(route, key) { return boardAction(S, route, key); }, boardOptions(route) { return boardOptions(S, route); },
+  prodAction(place) { return prodAction(S, place); }, prodOption(place) { return prodOption(S, place); },
+  setPlayer(x, z, yaw) { P.x = x; P.z = z; if (yaw !== undefined) P.yaw = yaw; P.auto = null; },
+  rates() { return { links: [0, 1, 2].map(r => linkInfo(S, r)), dock: rate(S, S.places[3].inLog), orderTarget: orderTarget(S), hold: S.order.hold, orderLevel: S.order.idx + 1 }; },
+  stacks() { return S.places.map(p => ({ out: p.out, intake: p.intake, machines: p.machines.length })); },
+  routes() { return S.routes.map(r => ({ tier: TIERS[r.tier].id, len: r.len, carriers: r.carriers.length, pending: r.pending ? r.pending.len : null, hasPath: !!r.path })); },
+  money() { return S.money; },
+  consts: { PLACES, TIERS, CAP, DT },
+};
+try {
+  window.claude?.hot?.snapshot?.(() => JSON.parse(JSON.stringify({
+    money: Math.floor(S.money),
+    routes: S.routes.map(r => ({ path: r.path, len: Math.round(r.len * 10) / 10, carriers: r.carriers.length })),
+    tiers: S.routes.map(r => TIERS[r.tier].id),
+    orderLevel: S.order.idx + 1,
+  })));
+} catch (e) { /* необязательно */ }
+</script>
+</body>
+</html>

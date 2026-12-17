@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Диспетчерская: только решения</title>
+<meta name="claude:search" content="Трёхмерная демо-игра: диспетчер логистики космической колонии у голографического стола. Отправь один рейс, сделай его постоянным маршрутом с правилами, потом улучшай перевозку: тележки, грузовики, монорельс и дроны. Похоже на расписания поездов из Factorio или Mini Metro: игрок принимает решения, а не таскает груз руками.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#05070a;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#d8f4ff}
+canvas{display:block}
+#cross{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid rgba(190,246,255,.9);border-radius:50%;box-shadow:0 0 3px #000;pointer-events:none}
+#cross::after{content:"";position:absolute;left:5px;top:5px;width:4px;height:4px;border-radius:50%;background:#fff}
+#card{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,9,.55);cursor:pointer}
+#card .box{max-width:560px;padding:28px 34px;background:rgba(4,14,19,.94);border:1px solid #4fd8f2;border-radius:10px;box-shadow:0 0 30px rgba(60,200,240,.25)}
+#card h1{margin:0 0 14px;font-size:26px;color:#7fe8ff}
+#card p{margin:8px 0;font-size:17px;line-height:1.4}
+#card .go{margin-top:18px;font-size:20px;font-weight:700;color:#041014;background:#5ee6ff;display:inline-block;padding:8px 22px;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="cross"></div>
+<div id="card"><div class="box">
+<h1>Диспетчерская: только решения</h1>
+<p>Ты у голостола диспетчера.</p>
+<p>Отправь первый рейс руды в плавильню, потом сделай его маршрутом.</p>
+<p>Дальше — правила, типы перевозки и узкие места.</p>
+<p style="color:#9fe9ff">Мышь — взгляд, клик — выбрать, колесо — масштаб голограммы.</p>
+<div class="go">Клик — начать</div>
+</div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ==SIM-START==
+const DT = 0.005, TAU = 12, WAIT_TIMEOUT = 2.0, PRICE = 20, REPAIR_COST = 30, ORDER_BASE = 10, HOUSE_DEMAND = 0.8, WINDOW_H = 24;
+function rngMake(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ITEM_NAME = { ore: 'руда', metal: 'металл', module: 'модули', food: 'еда' };
+const ITEM_KEYS = Object.keys(ITEM_NAME);
+const KINDS = {
+  mine: { sup: ['ore'], req: [], cap: { ore: 30 } },
+  smelter: { sup: ['metal'], req: ['ore'], cap: { ore: 24, metal: 30 } },
+  shop: { sup: ['module'], req: ['metal'], cap: { metal: 24, module: 30 } },
+  dock: { sup: [], req: ['module'], cap: { module: 999 } },
+  farm: { sup: ['food'], req: [], cap: { food: 30 } },
+  housing: { sup: [], req: ['food'], cap: { food: 30 } },
+  warehouse: { sup: ITEM_KEYS, req: ITEM_KEYS, cap: { ore: 60, metal: 60, module: 60, food: 60 } },
+};
+const NODE_DEFS = [
+  { id: 'mine1', name: 'Шахта руды', kind: 'mine', x: -10, z: -4, rate: 1.5, unlock: 1 },
+  { id: 'mine2', name: 'Шахта-2', kind: 'mine', x: -12.5, z: -8, rate: 2.4, unlock: 3 },
+  { id: 'smelter', name: 'Плавильня', kind: 'smelter', x: -3, z: -2, rate: 2.0, unlock: 1 },
+  { id: 'shop', name: 'Цех', kind: 'shop', x: 4, z: -3.5, rate: 1.2, unlock: 1 },
+  { id: 'dock', name: 'Док', kind: 'dock', x: 11, z: 0, unlock: 1 },
+  { id: 'farm', name: 'Ферма', kind: 'farm', x: -10, z: 5, rate: 1.5, unlock: 1 },
+  { id: 'housing', name: 'Жильё', kind: 'housing', x: -2, z: 5.5, unlock: 1 },
+  { id: 'warehouse', name: 'Склад', kind: 'warehouse', x: 4, z: 4.5, unlock: 4 },
+];
+const TYPES = {
+  cart: { id: 'cart', name: 'Тележки', many: 'Тележек', mode: 'road', load: 4, speed: 6, cost: 30, up: 3, dwell: 0.15, unlock: 1, max: 12 },
+  truck: { id: 'truck', name: 'Грузовики', many: 'Грузовиков', mode: 'road', load: 24, speed: 9, cost: 90, up: 6, depot: 120, dwell: 0.3, unlock: 2, max: 12 },
+  mono: { id: 'mono', name: 'Монорельс', many: 'Вагонов', mode: 'flow', speed: 24, cost: 40, up: 2, perKm: 35, flow: 3, unlock: 3, max: 8 },
+  drone: { id: 'drone', name: 'Дроны', many: 'Дронов', mode: 'air', load: 4, speed: 16, cost: 50, up: 5, dwell: 0.1, unlock: 4, max: 12 },
+};
+const TYPE_KEYS = ['cart', 'truck', 'mono', 'drone'];
+const capOf = (n, item) => KINDS[n.kind].cap[item] || 0;
+const roomOf = (n, item) => n.kind === 'dock' ? 1e9 : capOf(n, item) - n.stock[item] - n.inbound[item];
+const orderTarget = o => ORDER_BASE * Math.pow(2, o - 1);
+const orderReward = o => 50 * o;
+const upgradeCost = n => 100 * Math.pow(2, n.lvl);
+const canUpgrade = n => ['mine', 'smelter', 'shop', 'farm'].includes(n.kind) && n.lvl < 3;
+const zeros = () => ({ ore: 0, metal: 0, module: 0, food: 0 });
+
+function createState(seed) {
+  const S = { seed, rnd: rngMake(seed), t: 6, day: 1, money: 120, order: 1, win: 0, modLog: [], modRate: 0, fed: 1, nodes: {}, routes: [], trips: [],
+    depots: {}, nextId: 1, version: 0, log: [], stormUntil: 0, storm: false, nextEvent: 0, fin: { inc: 0, exp: 0, time: 0 }, totalMods: 0, tick: 0, _mod: 0 };
+  for (const d of NODE_DEFS) S.nodes[d.id] = { id: d.id, def: d, kind: d.kind, stock: zeros(), inbound: zeros(), lvl: 0, rate: 0, bad: 0, why: '', locked: d.unlock > 1 };
+  S.nodes.mine1.stock.ore = 12; S.nodes.smelter.stock.ore = 4; S.nodes.smelter.stock.metal = 4;
+  S.nodes.shop.stock.metal = 6; S.nodes.shop.stock.module = 2; S.nodes.housing.stock.food = 10; S.nodes.farm.stock.food = 6;
+  S.nextEvent = S.t + 24 * (2.3 + S.rnd());
+  note(S, 'Смена началась. Отправь первый рейс.', 'info');
+  return S;
+}
+function note(S, text, kind) { S.log.unshift({ t: S.t, text, kind: kind || 'info' }); if (S.log.length > 8) S.log.length = 8; }
+function earn(S, a) { S.money += a; S.fin.inc += a; }
+function spend(S, a) { S.money -= a; S.fin.exp += a; }
+function isUnlocked(S, type) { return S.order >= TYPES[type].unlock; }
+function refreshUnlocks(S) {
+  for (const id in S.nodes) { const n = S.nodes[id]; const lk = n.def.unlock > S.order; if (n.locked && !lk) note(S, 'Открыто: ' + n.def.name, 'good'); n.locked = lk; }
+}
+function commonItems(S, from, to) {
+  const A = S.nodes[from], B = S.nodes[to];
+  if (!A || !B || from === to) return [];
+  return KINDS[A.kind].sup.filter(i => KINDS[B.kind].req.includes(i));
+}
+function buildPath(a, b, type, side) {
+  const N = 20, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, nx = -dz / d, nz = dx / d;
+  const f = (type === 'cart' || type === 'truck') ? 0.18 : type === 'mono' ? 0.05 : 0.03;
+  const off = f * d * side;
+  const cx = (a.x + b.x) / 2 + nx * off * 2, cz = (a.z + b.z) / 2 + nz * off * 2;
+  const y = type === 'drone' ? 2.2 : type === 'mono' ? 0.8 : 0.12;
+  const pts = [], cum = [0];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, u = 1 - t;
+    pts.push([u * u * a.x + 2 * u * t * cx + t * t * b.x, y, u * u * a.z + 2 * u * t * cz + t * t * b.z]);
+    if (i > 0) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
+  }
+  return { pts, cum, L: cum[N] };
+}
+function pointAt(path, s, out) {
+  const { pts, cum } = path, N = pts.length - 1;
+  s = clamp(s, 0, cum[N]);
+  let i = 1; while (i < N && cum[i] < s) i++;
+  const seg = cum[i] - cum[i - 1] || 1, u = (s - cum[i - 1]) / seg, p = pts[i - 1], q = pts[i];
+  out.x = p[0] + (q[0] - p[0]) * u; out.y = p[1] + (q[1] - p[1]) * u; out.z = p[2] + (q[2] - p[2]) * u;
+  out.yaw = Math.atan2(q[0] - p[0], q[2] - p[2]);
+  return out;
+}
+function normRule(r) {
+  if (r == null || r === 'always') return { mode: 'always', n: 8 };
+  if (typeof r === 'number') return { mode: 'below', n: Math.max(1, Math.round(r)) };
+  if (typeof r === 'string' && r.startsWith('below')) return { mode: 'below', n: Math.max(1, parseInt(r.split(':')[1]) || 8) };
+  return { mode: r.mode === 'below' ? 'below' : 'always', n: Math.max(1, Math.round(r.n || 8)) };
+}
+function routeCost(S, from, to, type, count) {
+  const T = TYPES[type], A = S.nodes[from], B = S.nodes[to];
+  const path = buildPath(A.def, B.def, type, 1);
+  return count * T.cost + (T.depot && !S.depots[from] ? T.depot : 0) + (T.perKm ? Math.round(T.perKm * path.L) : 0);
+}
+function addRoute(S, from, to, type, count, rule, prio, item) {
+  const A = S.nodes[from], B = S.nodes[to], T = TYPES[type];
+  if (!A || !B || !T) return { error: 'Нет такого узла или типа' };
+  if (A.locked || B.locked) return { error: 'Узел ещё закрыт' };
+  if (!isUnlocked(S, type)) return { error: 'Этот тип ещё закрыт' };
+  const items = commonItems(S, from, to);
+  if (!items.length) return { error: 'Эта пара не связана' };
+  if (!items.includes(item)) item = items[0];
+  count = clamp(Math.round(count || 1), 1, T.max);
+  const same = S.routes.filter(r => r.from === from && r.to === to).length;
+  const side = same === 0 ? 1 : (same % 2 ? -1 : 1) * (1 + Math.floor((same + 1) / 2));
+  const path = buildPath(A.def, B.def, type, side);
+  const cost = count * T.cost + (T.depot && !S.depots[from] ? T.depot : 0) + (T.perKm ? Math.round(T.perKm * path.L) : 0);
+  if (S.money < cost) return { error: 'Не хватает кредитов: нужно ' + cost };
+  spend(S, cost);
+  if (T.depot) S.depots[from] = true;
+  const r = { id: S.nextId++, from, to, item, type, count, rule: normRule(rule), prio: prio == null ? 1 : clamp(prio, 0, 2), path, L: path.L, side,
+    carriers: [], flight: [], buf: 0, bufT: 0, broken: false, total: 0, acc: { loaded: 0, idle: 0, other: 0, delivered: 0, time: 0, cost: 0 } };
+  if (T.mode !== 'flow') for (let i = 0; i < count; i++) r.carriers.push(makeCarrier(i));
+  S.routes.push(r); S.version++;
+  note(S, 'Маршрут: ' + A.def.name + ' → ' + B.def.name, 'good');
+  return r;
+}
+function makeCarrier(i) { return { idx: i, state: 'wait', s: 0, prevS: 0, load: 0, timer: 0, waitT: 0 }; }
+function routeById(S, id) { return S.routes.find(r => r.id === id); }
+function setCount(S, r, n) {
+  const T = TYPES[r.type]; n = clamp(Math.round(n), 1, T.max);
+  if (n === r.count) return { ok: true };
+  if (n > r.count) {
+    const need = (n - r.count) * T.cost;
+    if (S.money < need) return { error: 'Не хватает кредитов: нужно ' + need };
+    spend(S, need);
+    if (T.mode !== 'flow') for (let i = r.count; i < n; i++) r.carriers.push(makeCarrier(i));
+  } else {
+    const k = r.count - n;
+    for (let j = 0; j < k; j++) {
+      if (T.mode === 'flow') break;
+      let idx = r.carriers.findLastIndex(c => c.state === 'wait'); if (idx < 0) idx = r.carriers.length - 1;
+      const c = r.carriers[idx]; dropLoad(S, r, c.load); r.carriers.splice(idx, 1);
+    }
+    earn(S, Math.round(k * T.cost * 0.5));
+  }
+  r.count = n; S.version++;
+  return { ok: true };
+}
+function dropLoad(S, r, amt) {
+  if (!(amt > 0)) return;
+  const src = S.nodes[r.from], dst = S.nodes[r.to];
+  dst.inbound[r.item] = Math.max(0, dst.inbound[r.item] - amt);
+  src.stock[r.item] = Math.min(capOf(src, r.item), src.stock[r.item] + amt);
+}
+function removeRoute(S, id) {
+  const r = routeById(S, id); if (!r) return { error: 'Нет маршрута' };
+  for (const c of r.carriers) dropLoad(S, r, c.load);
+  for (const f of r.flight) dropLoad(S, r, f.amt);
+  dropLoad(S, r, r.buf);
+  earn(S, Math.round(r.count * TYPES[r.type].cost * 0.5));
+  S.routes.splice(S.routes.indexOf(r), 1); S.version++;
+  return { ok: true };
+}
+function setRule(S, r, rule) { r.rule = normRule(rule); }
+function setPrio(S, r, p) { r.prio = clamp(p, 0, 2); }
+function repairRoute(S, r) {
+  if (!r.broken) return { error: 'Дорога цела' };
+  if (S.money < REPAIR_COST) return { error: 'Не хватает кредитов: нужно ' + REPAIR_COST };
+  spend(S, REPAIR_COST); r.broken = false; note(S, 'Дорога починена', 'good'); return { ok: true };
+}
+function upgradeNode(S, id) {
+  const n = S.nodes[id]; if (!n || !canUpgrade(n)) return { error: 'Расширять нечего' };
+  const c = upgradeCost(n); if (S.money < c) return { error: 'Не хватает кредитов: нужно ' + c };
+  spend(S, c); n.lvl++; note(S, n.def.name + ': уровень ' + (n.lvl + 1), 'good'); return { ok: true };
+}
+function sendTrip(S, from, to, item) {
+  const A = S.nodes[from], B = S.nodes[to];
+  const items = commonItems(S, from, to);
+  if (!items.length) return { error: 'Эта пара не связана' };
+  if (!items.includes(item)) item = items[0];
+  if (A.locked || B.locked) return { error: 'Узел ещё закрыт' };
+  if (S.trips.length >= 20) return { error: 'Слишком много рейсов сразу' };
+  const take = Math.min(TYPES.cart.load, A.stock[item], roomOf(B, item));
+  if (take < 1) return { error: A.stock[item] < 1 ? 'У источника нет груза' : 'Получателю некуда класть' };
+  A.stock[item] -= take; B.inbound[item] += take;
+  const path = buildPath(A.def, B.def, 'cart', 1);
+  const tr = { id: S.nextId++, from, to, item, load: take, path, L: path.L, s: 0, prevS: 0 };
+  S.trips.push(tr);
+  return tr;
+}
+function routeStats(S, r) {
+  const a = r.acc, T = TYPES[r.type], tot = a.loaded + a.idle + a.other, ready = a.time > 0.5;
+  return { ready, thr: ready ? a.delivered / a.time : 0, util: tot > 0 ? a.loaded / tot : 0, idle: tot > 0 ? a.idle / tot : 0,
+    costPerUnit: a.delivered > 0.05 ? a.cost / a.delivered : null, upkeepDay: r.count * T.up };
+}
+function put(S, dst, item, amt) {
+  if (dst.kind === 'dock' && item === 'module') {
+    earn(S, amt * PRICE); S._mod += amt; S.totalMods += amt; S.modLog.push([S.t, amt]); S.win += amt;
+    if (S.win >= orderTarget(S.order) - 1e-9) completeOrder(S);
+  } else dst.stock[item] = Math.min(capOf(dst, item), dst.stock[item] + amt);
+}
+function completeOrder(S) {
+  const k = S.order; earn(S, orderReward(k));
+  note(S, 'Заказ №' + k + ' выполнен! Премия +' + orderReward(k) + ' кр', 'good');
+  S.order++; S.win = 0; S.modLog.length = 0;
+  const u = { 2: 'Открыт тип: Грузовики', 3: 'Открыты: Монорельс и вторая шахта', 4: 'Открыты: Дроны и Склад' }[S.order];
+  if (u) note(S, u, 'good');
+  refreshUnlocks(S);
+}
+function deliver(S, r, amt) {
+  const dst = S.nodes[r.to];
+  dst.inbound[r.item] = Math.max(0, dst.inbound[r.item] - amt);
+  r.acc.delivered += amt; r.total += amt;
+  put(S, dst, r.item, amt);
+}
+function fireEvent(S) {
+  const roads = S.routes.filter(r => (r.type === 'cart' || r.type === 'truck') && !r.broken);
+  if (roads.length && S.rnd() < 0.55) {
+    const r = roads[Math.floor(S.rnd() * roads.length)]; r.broken = true;
+    note(S, 'Поломка дороги: ' + S.nodes[r.from].def.name + ' → ' + S.nodes[r.to].def.name, 'bad');
+  } else { S.stormUntil = S.t + 6; note(S, 'Пыльная буря: дроны на земле 6 ч, дороги −50 %', 'bad'); }
+  S.nextEvent = S.t + 24 * (2 + S.rnd() * 2);
+}
+function tryDepart(S, r, c) {
+  const T = TYPES[r.type], src = S.nodes[r.from], dst = S.nodes[r.to], item = r.item;
+  if (r.rule.mode === 'below' && dst.stock[item] + dst.inbound[item] >= r.rule.n) return;
+  const take = Math.min(T.load, src.stock[item], roomOf(dst, item));
+  if (take >= T.load - 1e-9 || (c.waitT >= WAIT_TIMEOUT && take >= 1)) {
+    src.stock[item] -= take; dst.inbound[item] += take;
+    c.load = take; c.state = 'load'; c.timer = T.dwell; c.s = 0; c.prevS = 0;
+  }
+}
+function flowStep(S, r, T, dt) {
+  const a = r.acc, src = S.nodes[r.from], dst = S.nodes[r.to], cap = r.count * T.flow;
+  while (r.flight.length && r.flight[0].at <= S.t) { const f = r.flight.shift(); deliver(S, r, f.amt); }
+  if (r.buf === 0) r.bufT = 0;
+  let amt = 0;
+  if (r.rule.mode !== 'below' || dst.stock[r.item] + dst.inbound[r.item] < r.rule.n) {
+    amt = Math.min(cap * dt, src.stock[r.item], roomOf(dst, r.item));
+    if (amt > 1e-9) { src.stock[r.item] -= amt; dst.inbound[r.item] += amt; r.buf += amt; } else amt = 0;
+  }
+  a.loaded += amt / cap; a.idle += dt - amt / cap;
+  r.bufT += dt;
+  if (r.buf >= 0.3 || (r.buf > 0 && r.bufT >= 0.25)) { r.flight.push({ amt: r.buf, at: S.t + r.L / T.speed, t0: S.t }); r.buf = 0; r.bufT = 0; }
+}
+function stepSim(S) {
+  const dt = DT; S.t += dt; S.tick++;
+  const k = Math.exp(-dt / TAU), k24 = Math.exp(-dt / 24);
+  const hod = S.t % 24, storm = S.t < S.stormUntil; S.storm = storm;
+  S.day = Math.floor(S.t / 24) + 1;
+  if (S.t >= S.nextEvent) fireEvent(S);
+  S.fin.inc *= k24; S.fin.exp *= k24; S.fin.time = S.fin.time * k24 + dt;
+  // жильё
+  const hs = S.nodes.housing, eve = hod >= 18 && hod < 23;
+  const need = HOUSE_DEMAND * (eve ? 1.6 : 1) * dt, took = Math.min(need, hs.stock.food);
+  hs.stock.food -= took; hs.rate = HOUSE_DEMAND * (eve ? 1.6 : 1);
+  S.fed += ((need > 0 ? took / need : 1) - S.fed) * 0.02;
+  S.fed = clamp(S.fed, 0.1, 1);
+  hs.why = S.fed < 0.6 ? 'starve' : ''; hs.bad = hs.why ? hs.bad + dt : 0;
+  // производство
+  for (const id in S.nodes) {
+    const n = S.nodes[id]; if (n.locked) continue;
+    const m = 1 + n.lvl, d = n.def; let made = 0, why = '';
+    if (n.kind === 'mine' || n.kind === 'farm') {
+      const item = KINDS[n.kind].sup[0], want = d.rate * m * dt, space = capOf(n, item) - n.stock[item];
+      made = Math.min(want, space); n.stock[item] += made; if (space < want) why = 'full';
+    } else if (n.kind === 'smelter') {
+      const want = d.rate * m * S.fed * dt, space = capOf(n, 'metal') - n.stock.metal;
+      made = Math.min(want, n.stock.ore, space);
+      if (n.stock.ore < want) why = 'starve'; else if (space < want) why = 'full';
+      n.stock.ore -= made; n.stock.metal += made;
+    } else if (n.kind === 'shop') {
+      const want = d.rate * m * S.fed * dt, space = capOf(n, 'module') - n.stock.module;
+      made = Math.min(want, n.stock.metal / 2, space);
+      if (n.stock.metal / 2 < want) why = 'starve'; else if (space < want) why = 'full';
+      n.stock.metal -= made * 2; n.stock.module += made;
+    } else continue;
+    n.rate += (made / dt - n.rate) * dt;
+    n.why = why; n.bad = why ? n.bad + dt : 0;
+  }
+  // маршруты
+  const waiting = [], rs = S.routes.slice().sort((a, b) => b.prio - a.prio);
+  for (const r of rs) {
+    const T = TYPES[r.type], a = r.acc;
+    a.loaded *= k; a.idle *= k; a.other *= k; a.delivered *= k; a.cost *= k; a.time = a.time * k + dt;
+    const up = r.count * T.up / 24 * dt; a.cost += up; spend(S, up);
+    if (T.mode === 'flow') { flowStep(S, r, T, dt); continue; }
+    const frozen = r.broken || (T.mode === 'air' && storm), v = T.speed * ((T.mode === 'road' && storm) ? 0.5 : 1);
+    for (const c of r.carriers) {
+      c.prevS = c.s;
+      if (c.state === 'wait') { a.idle += dt; c.waitT += dt; if (!frozen) waiting.push([r, c]); continue; }
+      if (frozen) { a.idle += dt; continue; }
+      if (c.state === 'load') { a.other += dt; c.timer -= dt; if (c.timer <= 0) c.state = 'out'; }
+      else if (c.state === 'out') {
+        a.loaded += dt; c.s += v * dt;
+        if (c.s >= r.L) { c.s = r.L; deliver(S, r, c.load); c.load = 0; c.state = 'unload'; c.timer = T.dwell; }
+      } else if (c.state === 'unload') { a.other += dt; c.timer -= dt; if (c.timer <= 0) c.state = 'back'; }
+      else if (c.state === 'back') { a.other += dt; c.s -= v * dt; if (c.s <= 0) { c.s = 0; c.state = 'wait'; c.waitT = 0; } }
+    }
+  }
+  waiting.sort((x, y) => y[0].prio - x[0].prio || y[1].waitT - x[1].waitT);
+  for (const [r, c] of waiting) tryDepart(S, r, c);
+  // ручные рейсы
+  const tv = TYPES.cart.speed * (storm ? 0.5 : 1);
+  for (let i = S.trips.length - 1; i >= 0; i--) {
+    const tr = S.trips[i]; tr.prevS = tr.s; tr.s += tv * dt;
+    if (tr.s >= tr.L) {
+      const dst = S.nodes[tr.to]; dst.inbound[tr.item] = Math.max(0, dst.inbound[tr.item] - tr.load);
+      put(S, dst, tr.item, tr.load); S.trips.splice(i, 1);
+    }
+  }
+  // окно заказа
+  while (S.modLog.length && S.modLog[0][0] < S.t - WINDOW_H) { S.win -= S.modLog[0][1]; S.modLog.shift(); }
+  if (S.win < 0 || !S.modLog.length) S.win = Math.max(0, S.modLog.reduce((s, e) => s + e[1], 0));
+  S.modRate += (S._mod / dt - S.modRate) * dt / 4; S._mod = 0;
+}
+function stepHours(S, hours) { const n = Math.round(hours / DT); for (let i = 0; i < n; i++) stepSim(S); }
+function finStats(S) { const f = S.fin; return f.time > 0.5 ? { inc: f.inc / f.time * 24, exp: f.exp / f.time * 24 } : { inc: 0, exp: 0 }; }
+const SIM = { DT, TYPES, TYPE_KEYS, KINDS, NODE_DEFS, ITEM_NAME, ITEM_KEYS, PRICE, REPAIR_COST, createState, stepSim, stepHours, addRoute, removeRoute, setCount, setRule, setPrio, repairRoute,
+  upgradeNode, sendTrip, routeStats, commonItems, routeCost, orderTarget, orderReward, upgradeCost, canUpgrade, pointAt, buildPath, capOf, roomOf, isUnlocked, refreshUnlocks, routeById, finStats, normRule };
+// ==SIM-END==
+
+// ===================== ВИД =====================
+const S = createState(20261217);
+const { TYPES: TY, ITEM_NAME: IN } = SIM;
+const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
+const n1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+const pct = x => Math.round(x * 100) + ' %';
+const nm = id => S.nodes[id].def.name;
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.localClippingEnabled = true;
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+const canvasEl = renderer.domElement;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070a);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 40);
+camera.position.set(0, 1.7, 1.35);
+camera.rotation.order = 'YXZ';
+const BASEP = -0.45, LIM = 0.87;
+let yaw = 0, pitch = BASEP;
+
+// ---------- комната ----------
+const roomMat = new THREE.MeshLambertMaterial({ color: 0x1a2129, side: THREE.BackSide });
+const room = new THREE.Mesh(new THREE.BoxGeometry(8, 3.6, 6), roomMat); room.position.set(0, 1.8, 0.2); scene.add(room);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshLambertMaterial({ color: 0x0c0f13 }));
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.01, 0.2); scene.add(floor);
+const amb = new THREE.AmbientLight(0x7a8aa0, 0.9); scene.add(amb);
+const lamp = new THREE.PointLight(0x5ee6ff, 1.2, 8, 1.5); lamp.position.set(0, 2.4, 0); scene.add(lamp);
+const tableTop = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.08, 2.0), new THREE.MeshLambertMaterial({ color: 0x1d252e }));
+tableTop.position.set(0, 0.91, 0); scene.add(tableTop);
+{
+  const legs = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const g = new THREE.BoxGeometry(0.12, 0.87, 0.12); g.translate(sx * 1.38, 0.435, sz * 0.88); legs.push(g); }
+  scene.add(new THREE.Mesh(mergeGeometries(legs), new THREE.MeshLambertMaterial({ color: 0x14191f })));
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.02, 2.04), new THREE.MeshBasicMaterial({ color: 0x2aa6c0 })); rim.position.set(0, 0.87, 0); scene.add(rim);
+  const inlay = new THREE.Mesh(new THREE.PlaneGeometry(2.94, 1.94), new THREE.MeshBasicMaterial({ color: 0x03141a })); inlay.rotation.x = -Math.PI / 2; inlay.position.set(0, 0.952, 0); scene.add(inlay);
+}
+// окно
+const skyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+{
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 200; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 200); gr.addColorStop(0, '#5b4a66'); gr.addColorStop(0.55, '#c9855a'); gr.addColorStop(1, '#e0b07a');
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 200);
+  g.fillStyle = 'rgba(255,232,190,.9)'; g.beginPath(); g.arc(760, 112, 26, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,220,170,.25)'; for (let i = 0; i < 18; i++) g.fillRect((i * 97) % 1024, 40 + (i * 37) % 90, 140, 3);
+  g.fillStyle = '#3a2a2e'; g.beginPath(); g.moveTo(0, 200); g.lineTo(0, 150); g.lineTo(90, 148); g.lineTo(120, 120); g.lineTo(210, 118); g.lineTo(240, 152); g.lineTo(420, 156);
+  g.lineTo(470, 132); g.lineTo(560, 130); g.lineTo(590, 158); g.lineTo(800, 160); g.lineTo(840, 126); g.lineTo(930, 126); g.lineTo(960, 154); g.lineTo(1024, 152); g.lineTo(1024, 200); g.fill();
+  skyMat.map = new THREE.CanvasTexture(c); skyMat.map.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.0), skyMat); sky.position.set(0, 1.55, -2.79); scene.add(sky);
+  const fr = []; const fb = (w, h, x, y) => { const q = new THREE.BoxGeometry(w, h, 0.06); q.translate(x, y, 0); fr.push(q); };
+  fb(5.3, 0.06, 0, 2.08); fb(5.3, 0.06, 0, 1.02); fb(0.06, 1.1, -2.62, 1.55); fb(0.06, 1.1, 2.62, 1.55); fb(0.05, 1.1, -0.87, 1.55); fb(0.05, 1.1, 0.87, 1.55);
+  const fm = new THREE.Mesh(mergeGeometries(fr), new THREE.MeshLambertMaterial({ color: 0x0d1115 })); fm.position.z = -2.77; scene.add(fm);
+}
+
+// ---------- голограмма ----------
+const clip = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 1.5), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1.5), new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.0), new THREE.Plane(new THREE.Vector3(0, 0, 1), 1.0)];
+const holo = new THREE.Group(); holo.position.set(0, 0.97, 0); scene.add(holo);
+let zoom = 1, zoomT = 1;
+const holoCol = new THREE.Color(0x5ee6ff);
+const hMats = []; // материалы, окрашиваемые цветом голограммы
+function hMat(o, k) { const m = o.line ? new THREE.LineBasicMaterial({ color: 0x5ee6ff, transparent: true, opacity: o.opacity ?? 1 }) : new THREE.MeshBasicMaterial({ color: 0x5ee6ff, transparent: true, opacity: o.opacity ?? 0.5, depthWrite: !!o.dw, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, wireframe: !!o.wire, side: THREE.DoubleSide });
+  m.clippingPlanes = clip; hMats.push({ m, k: k || 1 }); return m; }
+const plate = new THREE.Mesh(new THREE.PlaneGeometry(30, 20), hMat({ opacity: 0.22, add: true }, 0.5));
+plate.rotation.x = -Math.PI / 2; plate.userData = { type: 'plate' }; holo.add(plate);
+{ // рельеф
+  const g = new THREE.PlaneGeometry(30, 20, 30, 20); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, 0.04 + 0.16 * (Math.sin(x * 0.7 + 1.3) * Math.cos(z * 0.9) + Math.sin(x * 0.23 - z * 0.31) * 0.8)); }
+  holo.add(new THREE.Mesh(g, hMat({ opacity: 0.2, wire: true }, 0.7)));
+  const e = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()); e.visible = false;
+  const fr = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-15, -10], [15, -10], [15, 10], [-15, 10]].map(a => new THREE.Vector3(a[0], 0.06, a[1]))), hMat({ line: true, opacity: 0.9 }, 1));
+  holo.add(fr);
+  const gp = []; for (let x = -15; x <= 15; x += 5) gp.push(x, 0.03, -10, x, 0.03, 10); for (let z = -10; z <= 10; z += 5) gp.push(-15, 0.03, z, 15, 0.03, z);
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
+  holo.add(new THREE.LineSegments(gg, hMat({ line: true, opacity: 0.18 }, 0.8)));
+  const links = [['mine1', 'smelter'], ['smelter', 'shop'], ['shop', 'dock'], ['farm', 'housing'], ['housing', 'smelter'], ['mine2', 'mine1'], ['warehouse', 'shop'], ['warehouse', 'housing'], ['dock', 'warehouse']];
+  const rp = []; for (const [a, b] of links) { const A = SIM.NODE_DEFS.find(d => d.id === a), B = SIM.NODE_DEFS.find(d => d.id === b); rp.push(A.x, 0.07, A.z, B.x, 0.07, B.z); }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+  holo.add(new THREE.LineSegments(rg, hMat({ line: true, opacity: 0.38 }, 0.9)));
+}
+// здания
+function Bx(w, h, d, x, y, z) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); return g; }
+function Cy(rt, rb, h, x, y, z, s) { const g = new THREE.CylinderGeometry(rt, rb, h, s || 6); g.translate(x, y + h / 2, z); return g; }
+const SHAPES = {
+  mine: () => [Cy(0.1, 1.3, 1.7, 0, 0.05, 0, 5), Bx(1.2, 0.5, 0.9, 1.4, 0.05, 0.3), Bx(0.3, 1.6, 0.3, -1.2, 0.05, -0.4)],
+  smelter: () => [Bx(2.2, 0.9, 1.4, 0, 0.05, 0), Cy(0.25, 0.3, 1.8, 0.7, 0.95, -0.2), Cy(0.2, 0.25, 1.4, -0.2, 0.95, -0.3)],
+  shop: () => [Bx(2.4, 0.8, 1.5, 0, 0.05, 0), Bx(1.2, 0.4, 0.9, 0.3, 0.85, 0), Bx(0.4, 0.3, 2, -1, 0.05, 0)],
+  dock: () => [Bx(2.6, 0.3, 2.0, 0, 0.05, 0), Bx(1.0, 0.9, 0.8, -0.6, 0.35, 0), Bx(0.15, 1.8, 0.15, 0.9, 0.35, -0.6), Bx(1.6, 0.12, 0.15, 0.2, 2.15, -0.6)],
+  farm: () => [Bx(2.6, 0.12, 1.8, 0, 0.05, 0), Bx(1.0, 0.7, 0.7, -0.7, 0.17, 0), Cy(0.35, 0.35, 0.9, 0.7, 0.17, 0.2, 6)],
+  housing: () => [Bx(0.9, 1.1, 0.9, -0.9, 0.05, -0.4), Bx(0.9, 1.4, 0.9, 0.1, 0.05, -0.3), Bx(0.9, 0.9, 0.9, 1.0, 0.05, -0.4), Bx(2.8, 0.1, 1.0, 0.1, 0.05, 0.7)],
+  warehouse: () => [Bx(2.4, 0.9, 1.5, 0, 0.05, 0), Bx(2.5, 0.15, 1.6, 0, 0.95, 0)],
+};
+const COL = { ore: 0xd98a4a, metal: 0xaab8c8, module: 0xf2f7ff, food: 0x8fe05a };
+const nvis = {}, nodePicks = [];
+for (const d of SIM.NODE_DEFS) {
+  const grp = new THREE.Group(); grp.position.set(d.x, 0, d.z); holo.add(grp);
+  const geo = mergeGeometries(SHAPES[d.kind]());
+  const mat = hMat({ opacity: 0.42, add: true, dw: false }, 1);
+  const body = new THREE.Mesh(geo, mat); grp.add(body);
+  const em = new THREE.LineBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: 0.95 }); em.clippingPlanes = clip;
+  grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), em));
+  const pick = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, 2.6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.y = 1.2;
+  pick.userData = { type: 'node', id: d.id }; grp.add(pick); nodePicks.push(pick);
+  nvis[d.id] = { grp, mat, em, label: null };
+}
+// колонки запасов
+const MAXC = 32;
+const colGeo = new THREE.BoxGeometry(1, 1, 1);
+const colMesh = new THREE.InstancedMesh(colGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), MAXC);
+colMesh.material.clippingPlanes = clip; colMesh.frustumCulled = false; colMesh.setColorAt(0, new THREE.Color()); holo.add(colMesh);
+const ghostMesh = new THREE.InstancedMesh(colGeo, new THREE.MeshBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: 0.12, depthWrite: false }), MAXC);
+ghostMesh.material.clippingPlanes = clip; ghostMesh.frustumCulled = false; holo.add(ghostMesh);
+const COLY = 2.6, COLH = 2.0;
+const colSlots = []; // {id,item,x,z}
+for (const d of SIM.NODE_DEFS) { const items = Object.keys(SIM.KINDS[d.kind].cap).filter(i => d.kind !== 'dock'); items.forEach((it, i) => colSlots.push({ id: d.id, item: it, x: d.x + (i - (items.length - 1) / 2) * 0.8, z: d.z })); }
+// кольца
+function ring(c) { const g = new THREE.RingGeometry(1.9, 2.25, 40); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })); m.position.y = 0.12; m.visible = false; m.material.clippingPlanes = clip; holo.add(m); return m; }
+const ringSrc = ring(0x6bff9e), ringDst = ring(0xffa24a), ringHov = ring(0xffffff);
+// транспорт
+const MAXV = 400;
+const veh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), MAXV);
+veh.material.clippingPlanes = clip; veh.frustumCulled = false; veh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); veh.setColorAt(0, new THREE.Color()); holo.add(veh);
+const ROUTE_COL = { cart: 0xffc24b, truck: 0xff8a3d, mono: 0xb48cff, drone: 0x9dff6b };
+
+// ---------- экраны (канвас-текстуры) ----------
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function makeScreen(W, H, pw, ph, transparent) {
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d'); const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: !!transparent });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat);
+  const hl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
+  hl.position.z = 0.003; hl.visible = false; mesh.add(hl);
+  const scr = { W, H, pw, ph, canvas, ctx, tex, mesh, hl, buttons: [], key: '', last: 0, hoverBtn: null };
+  mesh.userData = { type: 'screen', scr };
+  return scr;
+}
+const tx = (x, y, t, s, c, a, w, m) => ({ k: 't', x, y, t: String(t), s: s || 22, c: c || '#d8f4ff', a: a || 'left', w: w || 500, m: m || 0 });
+const br = (x, y, w, h, f, c) => ({ k: 'b', x, y, w, h, f: Math.round(clamp(f, 0, 1) * 100) / 100, c: c || '#5ee6ff' });
+const bt = (x, y, w, h, t, on, o) => { o = o || {}; return { k: 'x', x, y, w, h, t, on, en: o.en !== false, act: !!o.act, s: o.s || 22, c: o.c || '', sub: o.sub || '' }; };
+const bg = (c, f) => ({ k: 'g', c: c || '#4fd8f2', f: f || 'rgba(5,16,22,0.94)', r: 0 });
+function fontSet(ctx, s, w) { ctx.font = `${w} ${s}px ${FONT}`; }
+function paint(scr, items) {
+  const { ctx, W, H } = scr; ctx.clearRect(0, 0, W, H);
+  let i0 = 0;
+  const g = items[0] && items[0].k === 'g' ? items[0] : bg(); if (items[0] && items[0].k === 'g') i0 = 1;
+  ctx.fillStyle = g.f; if (g.r) { rr(ctx, 1, 1, W - 2, H - 2, g.r); ctx.fill(); } else ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = g.c; ctx.lineWidth = 4; if (g.r) { rr(ctx, 2, 2, W - 4, H - 4, g.r); ctx.stroke(); } else ctx.strokeRect(2, 2, W - 4, H - 4);
+  for (let i = i0; i < items.length; i++) {
+    const o = items[i];
+    if (o.k === 't') {
+      let s = o.s; fontSet(ctx, s, o.w); if (o.m) while (s > 16 && ctx.measureText(o.t).width > o.m) { s--; fontSet(ctx, s, o.w); }
+      ctx.fillStyle = o.c; ctx.textAlign = o.a; ctx.textBaseline = 'middle'; ctx.fillText(o.t, o.x, o.y);
+    } else if (o.k === 'b') {
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.fillStyle = o.c; ctx.fillRect(o.x, o.y, o.w * o.f, o.h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1);
+    } else if (o.k === 'x') {
+      ctx.fillStyle = !o.en ? 'rgba(30,40,46,0.9)' : o.act ? 'rgba(30,150,170,0.95)' : (o.c || 'rgba(18,84,104,0.9)');
+      rr(ctx, o.x, o.y, o.w, o.h, 8); ctx.fill();
+      ctx.strokeStyle = !o.en ? '#3a4a52' : o.act ? '#bff6ff' : '#4fd8f2'; ctx.lineWidth = 2; ctx.stroke();
+      const col = !o.en ? '#74868f' : '#f0fcff';
+      const ty = o.sub ? o.y + o.h * 0.35 : o.y + o.h / 2;
+      let s = o.s; fontSet(ctx, s, 600); while (s > 16 && ctx.measureText(o.t).width > o.w - 14) { s--; fontSet(ctx, s, 600); }
+      ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.t, o.x + o.w / 2, ty);
+      if (o.sub) { let s2 = 18; fontSet(ctx, s2, 500); while (s2 > 16 && ctx.measureText(o.sub).width > o.w - 14) { s2--; fontSet(ctx, s2, 500); } ctx.fillStyle = !o.en ? '#74868f' : '#a8e6f5'; ctx.fillText(o.sub, o.x + o.w / 2, o.y + o.h * 0.72); }
+    }
+  }
+  scr.tex.needsUpdate = true;
+}
+function refresh(scr, items) {
+  scr.buttons = items.filter(o => o.k === 'x' && o.en);
+  const key = JSON.stringify(items);
+  if (key !== scr.key) { scr.key = key; paint(scr, items); }
+}
+function setHover(scr, px, py) {
+  let b = null;
+  if (px != null) for (const o of scr.buttons) if (px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h) { b = o; break; }
+  scr.hoverBtn = b;
+  if (b) { scr.hl.visible = true; scr.hl.scale.set(b.w / scr.W * scr.pw, b.h / scr.H * scr.ph, 1); scr.hl.position.x = (b.x + b.w / 2) / scr.W * scr.pw - scr.pw / 2; scr.hl.position.y = scr.ph / 2 - (b.y + b.h / 2) / scr.H * scr.ph; }
+  else scr.hl.visible = false;
+  return b;
+}
+const scrA = makeScreen(800, 500, 0.64, 0.4), scrB = makeScreen(800, 500, 0.64, 0.4), scrW = makeScreen(1500, 500, 3.0, 1.0);
+for (const [s, x] of [[scrA, -0.5], [scrB, 0.5]]) { s.mesh.position.set(x, 1.04, 0.9); s.mesh.rotation.set(-0.95, -Math.sign(x) * 0.18, 0, 'YXZ'); scene.add(s.mesh); }
+scrW.mesh.position.set(0, 2.5, -2.74); scene.add(scrW.mesh);
+const frameBack = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.1, 0.04), new THREE.MeshLambertMaterial({ color: 0x0d1115 })); frameBack.position.set(0, 2.5, -2.78); scene.add(frameBack);
+
+// ---------- состояние интерфейса ----------
+const ui = { src: null, dst: null, item: null, route: null, bld: null, msg: '', msgT: 0 };
+const say = t => { ui.msg = t; ui.msgT = performance.now() + 4500; };
+const hod = () => S.t % 24;
+function clockStr() { const h = hod(), hh = Math.floor(h), mm = Math.floor((h % 1) * 6) * 10; return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
+function ruleText(r) { return r.mode === 'below' ? 'если у получателя < ' + r.n : 'возить всегда'; }
+function nodeStock(n) { return Object.keys(SIM.KINDS[n.kind].cap).filter(i => n.kind !== 'dock').map(i => [i, n.stock[i], SIM.capOf(n, i)]); }
+function nodeStatus(n) {
+  if (n.kind === 'housing') return n.why ? 'Голодают: нет еды, цеха замедлены' : '';
+  if (n.why === 'starve') return n.kind === 'shop' ? 'Стоит: мало металла' : n.kind === 'smelter' ? 'Стоит: мало руды' : '';
+  if (n.why === 'full') return 'Стоит: склад полон, вывози';
+  return '';
+}
+
+function modelA() {
+  const it = [], now = performance.now();
+  const route = ui.route != null ? SIM.routeById(S, ui.route) : null;
+  if (route) {
+    const st = SIM.routeStats(S, route), T = TY[route.type];
+    it.push(tx(24, 34, nm(route.from) + ' → ' + nm(route.to), 28, '#7fe8ff', 'left', 700, 750));
+    it.push(tx(24, 76, cap1(IN[route.item]) + ' · ' + T.name + ' ×' + route.count, 24, '#ffd479', 'left', 600, 750));
+    it.push(tx(24, 108, ruleText(route.rule) + ' · приоритет ' + ['низкий', 'обычный', 'высокий'][route.prio], 20, '#9fe9ff', 'left', 500, 750));
+    it.push(tx(24, 160, 'Пропуск: ' + (st.ready ? n1(st.thr) + ' ед/ч' : 'считаю…'), 24));
+    it.push(tx(24, 206, 'Занято с грузом', 22)); it.push(br(250, 194, 380, 24, st.util, '#6bff9e')); it.push(tx(650, 206, pct(st.util), 22));
+    it.push(tx(24, 248, 'Простой', 22)); it.push(br(250, 236, 380, 24, st.idle, '#ff8a6b')); it.push(tx(650, 248, pct(st.idle), 22));
+    it.push(tx(24, 296, 'Цена за единицу: ' + (st.costPerUnit == null ? '—' : n1(st.costPerUnit) + ' кр'), 22));
+    it.push(tx(24, 334, 'Содержание: ' + st.upkeepDay + ' кр/сут · всего довезено ' + Math.round(route.total), 22, '#d8f4ff', 'left', 500, 750));
+    it.push(tx(24, 372, 'Путь: ' + n1(route.L) + ' км', 22));
+    if (route.broken) it.push(tx(24, 416, 'ПОЛОМКА: стоит. Чини на метке маршрута или справа.', 22, '#ff6b6b', 'left', 700, 750));
+    else if (S.storm && (T.mode === 'air')) it.push(tx(24, 416, 'Буря: дроны на земле', 22, '#ffb36b', 'left', 700));
+    else if (S.storm && T.mode === 'road') it.push(tx(24, 416, 'Буря: скорость −50 %', 22, '#ffb36b', 'left', 700));
+    it.push(bt(24, 440, 200, 46, 'Закрыть', () => { ui.route = null; }));
+  } else if (ui.src && ui.dst) {
+    const A = S.nodes[ui.src], B = S.nodes[ui.dst], items = SIM.commonItems(S, ui.src, ui.dst);
+    if (!items.includes(ui.item)) ui.item = items[0];
+    const item = ui.item, L = SIM.buildPath(A.def, B.def, 'cart', 1).L;
+    it.push(tx(24, 34, 'Рейс или маршрут', 28, '#7fe8ff', 'left', 700));
+    it.push(tx(24, 78, cap1(IN[item]) + ': ' + A.def.name + ' → ' + B.def.name, 24, '#ffd479', 'left', 600, 750));
+    it.push(tx(24, 114, 'Путь ≈ ' + n1(L) + ' км · тележка идёт ≈ ' + n1(L / TY.cart.speed) + ' ч (' + Math.round(L / TY.cart.speed * 10) + ' с)', 20, '#9fe9ff', 'left', 500, 750));
+    it.push(tx(24, 150, 'У источника: ' + Math.floor(A.stock[item]) + ' · у получателя: ' + Math.floor(B.stock[item]) + (B.kind === 'dock' ? '' : ' из ' + SIM.capOf(B, item)), 22, '#d8f4ff', 'left', 500, 750));
+    if (items.length > 1) it.push(bt(24, 176, 360, 44, 'Груз: ' + IN[item] + '  ▸', () => { ui.item = items[(items.indexOf(item) + 1) % items.length]; }, { s: 22 }));
+    const can = A.stock[item] >= 1 && SIM.roomOf(B, item) >= 1;
+    it.push(bt(24, 236, 750, 56, 'Отправить рейс (1 тележка, ' + Math.min(4, Math.floor(A.stock[item])) + ' ед.)', () => {
+      const r = SIM.sendTrip(S, ui.src, ui.dst, ui.item); say(r.error ? r.error : 'Рейс ушёл. Один раз — потом снова руками.');
+    }, { en: can, s: 24 }));
+    it.push(bt(24, 304, 750, 56, 'Сделать маршрутом', () => {
+      ui.bld = ui.bld ? null : { type: 'cart', count: 1, mode: 'always', n: 8, prio: 1 };
+    }, { act: !!ui.bld, s: 24 }));
+    it.push(bt(24, 372, 360, 46, 'Сбросить выбор', () => { ui.src = ui.dst = null; ui.bld = null; }));
+    it.push(tx(24, 450, 'Рейс — один раз. Маршрут возит сам.', 22, '#9fe9ff'));
+  } else if (ui.src) {
+    const n = S.nodes[ui.src];
+    it.push(tx(24, 34, n.def.name, 30, '#7fe8ff', 'left', 700, 750));
+    let y = 78;
+    if (n.kind === 'mine' || n.kind === 'farm') it.push(tx(24, y, 'Выпуск: ' + n1(n.rate) + ' ед/ч · уровень ' + (n.lvl + 1), 22, '#ffd479'));
+    else if (n.kind === 'smelter') it.push(tx(24, y, 'Руда → металл: ' + n1(n.rate) + '/ч · уровень ' + (n.lvl + 1), 22, '#ffd479', 'left', 500, 750));
+    else if (n.kind === 'shop') it.push(tx(24, y, '2 металла → модуль: ' + n1(n.rate) + '/ч · ур. ' + (n.lvl + 1), 22, '#ffd479', 'left', 500, 750));
+    else if (n.kind === 'dock') it.push(tx(24, y, 'Модуль → ' + SIM.PRICE + ' кр. Продано: ' + Math.round(S.totalMods), 22, '#ffd479', 'left', 500, 750));
+    else if (n.kind === 'housing') it.push(tx(24, y, 'Едят ' + n1(n.rate) + '/ч · сыты ' + pct(S.fed) + (hod() >= 18 && hod() < 23 ? ' · вечер' : ''), 22, '#ffd479', 'left', 500, 750));
+    else it.push(tx(24, y, 'Хранит всё, отдаёт и принимает', 22, '#ffd479'));
+    y = 128;
+    for (const [i, v, c] of nodeStock(n)) {
+      it.push(tx(24, y + 12, cap1(IN[i]), 22)); it.push(br(190, y, 400, 24, v / c, '#' + COL[i].toString(16).padStart(6, '0'))); it.push(tx(610, y + 12, Math.floor(v) + ' / ' + c, 22)); y += 40;
+    }
+    if (n.kind === 'dock') it.push(tx(24, y + 12, 'Принимает модули без лимита', 22, '#9fe9ff'));
+    const st = nodeStatus(n); if (st) it.push(tx(24, 338, st, 22, '#ff6b6b', 'left', 700, 750));
+    if (SIM.canUpgrade(n)) { const c = SIM.upgradeCost(n); it.push(bt(24, 364, 750, 50, 'Расширить до ур. ' + (n.lvl + 2) + ': ' + c + ' кр (+100 %)', () => { const r = SIM.upgradeNode(S, ui.src); say(r.error || 'Расширено'); }, { en: S.money >= c, s: 22 })); }
+    it.push(tx(24, 440, 'Теперь кликни получателя.', 22, '#9fe9ff'));
+    it.push(bt(560, 436, 216, 44, 'Сбросить', () => { ui.src = ui.dst = null; }));
+  } else {
+    it.push(tx(24, 34, 'Карточка узла', 28, '#7fe8ff', 'left', 700));
+    it.push(tx(24, 100, 'Наведи взгляд на узел голограммы', 22)); it.push(tx(24, 134, 'и кликни. Сначала источник,', 22)); it.push(tx(24, 168, 'потом получатель.', 22));
+    it.push(tx(24, 226, 'Путь груза:', 22, '#ffd479', 'left', 700));
+    it.push(tx(24, 262, 'Шахта → Плавильня → Цех → Док', 22, '#d8f4ff', 'left', 500, 750));
+    it.push(tx(24, 298, 'Ферма → Жильё (едят — иначе цеха стоят)', 22, '#d8f4ff', 'left', 500, 750));
+    it.push(tx(24, 350, 'Красная пульсация — узел встал.', 22, '#ff8a8a'));
+    it.push(tx(24, 394, 'Колесо — масштаб голограммы.', 22, '#9fe9ff'));
+  }
+  if (now < ui.msgT) it.push(tx(24, 478, ui.msg, 22, '#ffd479', 'left', 700, 750));
+  return it;
+}
+
+function countRow(it, y, T, count, onSet, enable) {
+  it.push(tx(24, y + 22, T.many + ':', 22, '#d8f4ff', 'left', 600));
+  it.push(bt(220, y, 56, 44, '−', () => onSet(count - 1), { en: count > 1, s: 28 }));
+  it.push(tx(318, y + 22, String(count), 28, '#fff', 'center', 700));
+  it.push(bt(360, y, 56, 44, '+', () => onSet(count + 1), { en: count < T.max && enable, s: 28 }));
+  if (T.mode === 'flow') it.push(tx(440, y + 22, 'поток ' + count * T.flow + ' ед/ч', 20, '#9fe9ff'));
+  else it.push(tx(440, y + 22, 'за раз ' + T.load + ' ед. · ' + T.speed + ' км/ч', 20, '#9fe9ff', 'left', 500, 340));
+}
+function ruleRows(it, y, rule, setR, prio, setP) {
+  it.push(bt(24, y, 190, 46, 'Возить всегда', () => setR({ mode: 'always', n: rule.n }), { act: rule.mode === 'always', s: 20 }));
+  it.push(bt(224, y, 330, 46, 'Если у получателя меньше', () => setR({ mode: 'below', n: rule.n }), { act: rule.mode === 'below', s: 20 }));
+  if (rule.mode === 'below') {
+    it.push(bt(566, y, 52, 46, '−', () => setR({ mode: 'below', n: Math.max(1, rule.n - 1) }), { s: 26 }));
+    it.push(tx(656, y + 23, String(rule.n), 26, '#fff', 'center', 700));
+    it.push(bt(694, y, 52, 46, '+', () => setR({ mode: 'below', n: rule.n + 1 }), { s: 26 }));
+  }
+  const names = ['Низкий', 'Обычный', 'Высокий'];
+  it.push(tx(24, y + 82, 'Приоритет:', 22, '#d8f4ff', 'left', 600));
+  names.forEach((nme, i) => it.push(bt(170 + i * 200, y + 60, 190, 44, nme, () => setP(i), { act: prio === i, s: 22 })));
+}
+function modelB() {
+  const it = [];
+  const route = ui.route != null ? SIM.routeById(S, ui.route) : null;
+  if (ui.bld && ui.src && ui.dst && !route) {
+    const b = ui.bld; it.push(tx(24, 28, 'Новый маршрут', 26, '#7fe8ff', 'left', 700));
+    TYPE_ORDER.forEach((t, i) => {
+      const T = TY[t], ok = SIM.isUnlocked(S, t), x = 20 + (i % 2) * 392, y = 52 + Math.floor(i / 2) * 76;
+      const sub = !ok ? 'закрыто: заказ №' + T.unlock : T.mode === 'flow' ? 'поток ' + T.flow + '/ч · ' + T.cost + ' кр + ' + T.perKm + ' кр/км' : T.load + ' ед · ' + T.speed + ' км/ч · ' + T.cost + ' кр' + (T.depot ? ' + депо' : '');
+      it.push(bt(x, y, 380, 68, T.name, () => { b.type = t; b.count = Math.min(b.count, T.max); }, { en: ok, act: b.type === t, s: 24, sub }));
+    });
+    const T = TY[b.type];
+    countRow(it, 210, T, b.count, v => { b.count = clamp(v, 1, T.max); }, true);
+    ruleRows(it, 266, { mode: b.mode, n: b.n }, r => { b.mode = r.mode; b.n = r.n; }, b.prio, p => { b.prio = p; });
+    const cost = SIM.routeCost(S, ui.src, ui.dst, b.type, b.count), okm = S.money >= cost;
+    it.push(tx(24, 408, 'Стоит ' + cost + ' кр', 26, okm ? '#ffd479' : '#ff6b6b', 'left', 700));
+    it.push(tx(24, 442, 'Есть ' + Math.floor(S.money) + ' кр', 20, okm ? '#9fe9ff' : '#ff6b6b'));
+    it.push(bt(250, 396, 340, 80, 'Создать маршрут', () => {
+      const r = SIM.addRoute(S, ui.src, ui.dst, b.type, b.count, { mode: b.mode, n: b.n }, b.prio, ui.item);
+      if (r.error) say(r.error); else { ui.route = r.id; ui.bld = null; ui.src = ui.dst = null; say('Маршрут создан'); }
+    }, { en: okm, s: 26 }));
+    it.push(bt(606, 396, 170, 80, 'Отмена', () => { ui.bld = null; }, { s: 22 }));
+  } else if (route) {
+    const T = TY[route.type];
+    it.push(tx(24, 28, 'Маршрут: ' + T.name, 26, '#7fe8ff', 'left', 700, 700));
+    countRow(it, 52, T, route.count, v => { const r = SIM.setCount(S, route, v); if (r.error) say(r.error); }, true);
+    ruleRows(it, 112, route.rule, r => SIM.setRule(S, route, r), route.prio, p => SIM.setPrio(S, route, p));
+    it.push(tx(24, 300, 'Изменения действуют сразу.', 20, '#9fe9ff'));
+    if (route.broken) it.push(bt(24, 330, 400, 60, 'Починить: ' + SIM.REPAIR_COST + ' кр', () => { const r = SIM.repairRoute(S, route); if (r.error) say(r.error); }, { en: S.money >= SIM.REPAIR_COST, s: 24, c: 'rgba(150,40,40,0.95)' }));
+    it.push(bt(24, 410, 300, 60, 'Удалить маршрут', () => { SIM.removeRoute(S, route.id); ui.route = null; say('Маршрут удалён, часть денег вернулась'); }, { s: 22 }));
+    it.push(bt(340, 410, 200, 60, 'Закрыть', () => { ui.route = null; }, { s: 22 }));
+  } else {
+    it.push(tx(24, 28, 'Маршруты (' + S.routes.length + ')', 26, '#7fe8ff', 'left', 700));
+    if (!S.routes.length) { it.push(tx(24, 100, 'Маршрутов пока нет.', 22)); it.push(tx(24, 136, 'Выбери источник и получателя', 22)); it.push(tx(24, 170, 'на голограмме, потом', 22)); it.push(tx(24, 204, '«Сделать маршрутом».', 22)); }
+    S.routes.slice(0, 8).forEach((r, i) => {
+      const st = SIM.routeStats(S, r), y = 52 + i * 54;
+      it.push(bt(20, y, 760, 48, nm(r.from) + ' → ' + nm(r.to) + ' · ' + TY[r.type].name + ' ×' + r.count + (r.broken ? ' · ПОЛОМКА' : ' · ' + (st.ready ? pct(st.util) : '…')), () => { ui.route = r.id; ui.bld = null; }, { s: 21, c: r.broken ? 'rgba(150,40,40,0.95)' : '' }));
+    });
+    if (S.routes.length > 8) it.push(tx(24, 490, 'и ещё ' + (S.routes.length - 8) + '…', 20));
+  }
+  return it;
+}
+const TYPE_ORDER = ['cart', 'truck', 'mono', 'drone'];
+
+function modelW() {
+  const it = [bg('#5ee6ff', 'rgba(3,12,17,0.96)')];
+  const tgt = SIM.orderTarget(S.order), rate = S.modRate * 24, fin = SIM.finStats(S);
+  it.push(tx(40, 50, 'ЗАКАЗ ФЛОТА №' + S.order, 42, '#7fe8ff', 'left', 700));
+  it.push(tx(40, 104, 'Доставить ' + tgt + ' модулей за 24 часа', 30, '#d8f4ff', 'left', 600, 680));
+  it.push(br(40, 130, 640, 46, S.win / tgt, '#5ee6ff')); it.push(tx(360, 154, Math.floor(S.win) + ' / ' + tgt, 32, '#031014', 'center', 700));
+  it.push(tx(40, 212, 'Награда: +' + SIM.orderReward(S.order) + ' кр', 28, '#ffd479', 'left', 600));
+  it.push(tx(40, 252, 'Сейчас: ' + Math.round(rate) + ' модулей в сутки', 28, '#d8f4ff', 'left', 500, 680));
+  it.push(tx(40, 292, 'Следом: №' + (S.order + 1) + ', ' + tgt * 2 + ' модулей', 26, '#9fe9ff', 'left', 500, 680));
+  const un = { 1: 'Откроется: Грузовики', 2: 'Откроется: Монорельс и Шахта-2', 3: 'Откроется: Дроны и Склад' }[S.order];
+  it.push(tx(40, 332, un || 'Всё открыто. Заказы растут вдвое.', 26, '#8fe05a', 'left', 600, 680));
+  S.log.slice(0, 3).forEach((l, i) => it.push(tx(40, 392 + i * 36, l.text, 26, l.kind === 'bad' ? '#ff8a6b' : l.kind === 'good' ? '#8fe05a' : '#9fe9ff', 'left', 500, 700)));
+  it.push(tx(740, 50, 'Кредиты', 28, '#9fe9ff', 'left', 600));
+  it.push(tx(740, 112, Math.floor(S.money) + ' кр', 64, S.money < 0 ? '#ff6b6b' : '#ffd479', 'left', 700, 330));
+  it.push(tx(740, 176, 'Приход: +' + Math.round(fin.inc) + ' кр/сут', 26, '#8fe05a', 'left', 500, 330));
+  it.push(tx(740, 214, 'Расход: −' + Math.round(fin.exp) + ' кр/сут', 26, '#ff8a6b', 'left', 500, 330));
+  it.push(tx(740, 262, 'Маршрутов: ' + S.routes.length, 26, '#d8f4ff', 'left', 500, 330));
+  it.push(tx(740, 300, 'Сыты: ' + pct(S.fed), 26, S.fed < 0.7 ? '#ff6b6b' : '#d8f4ff', 'left', 500, 330));
+  const h = hod(), phase = h >= 6 && h < 18 ? 'день' : h < 23 && h >= 18 ? 'вечер' : 'ночь';
+  it.push(tx(1110, 50, 'Сутки ' + S.day, 28, '#9fe9ff', 'left', 600));
+  it.push(tx(1110, 112, clockStr(), 64, '#d8f4ff', 'left', 700));
+  it.push(tx(1110, 170, phase + (phase === 'вечер' ? ': жильё ест больше' : ''), 24, '#9fe9ff', 'left', 500, 370));
+  const broken = S.routes.filter(r => r.broken).length;
+  if (S.storm) it.push(tx(1110, 232, 'ПЫЛЬНАЯ БУРЯ: ещё ' + Math.ceil(S.stormUntil - S.t) + ' ч', 26, '#ff8a6b', 'left', 700, 370)), it.push(tx(1110, 268, 'дроны стоят, дороги −50 %', 24, '#ffb36b', 'left', 500, 370));
+  else it.push(tx(1110, 232, 'Погода спокойная', 24, '#8fe05a', 'left', 500, 370));
+  if (broken) it.push(tx(1110, 316, 'Сломано дорог: ' + broken, 26, '#ff6b6b', 'left', 700, 370)), it.push(tx(1110, 352, 'чини на метке маршрута', 24, '#ffb36b', 'left', 500, 370));
+  return it;
+}
+
+// ---------- метки узлов и маршрутов ----------
+for (const d of SIM.NODE_DEFS) {
+  const scr = makeScreen(400, 112, 4.0, 1.12, true); scr.mesh.position.set(d.x, 4.8, d.z);
+  scr.mesh.material.depthTest = false; scr.mesh.renderOrder = 8; scr.mesh.userData = { type: 'nlabel', id: d.id }; holo.add(scr.mesh); nvis[d.id].label = scr;
+}
+function modelNode(n) {
+  const it = [bg(n.bad > 0.3 ? '#ff4b4b' : '#5ee6ff', 'rgba(3,16,22,0.8)')]; it[0].r = 12;
+  it.push(tx(200, 32, n.def.name, 28, '#e8fbff', 'center', 700, 380));
+  const st = nodeStock(n);
+  const line = n.kind === 'dock' ? 'Продано: ' + Math.round(S.totalMods) : st.map(([i, v]) => IN[i] + ' ' + Math.floor(v)).join(' · ');
+  it.push(tx(200, 78, line, 22, '#9fe9ff', 'center', 500, 380));
+  return it;
+}
+const rvis = {};
+function makeRouteVis(r) {
+  const T = TY[r.type], N = r.path.pts.length, w = r.type === 'mono' ? 0.5 : r.type === 'drone' ? 0.16 : 0.34;
+  const pos = [], idx = [];
+  for (let i = 0; i < N; i++) {
+    const p = r.path.pts[i], q = r.path.pts[Math.min(N - 1, i + 1)], o = r.path.pts[Math.max(0, i - 1)];
+    let dx = q[0] - o[0], dz = q[2] - o[2]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    pos.push(p[0] - dz * w, p[1], p[2] + dx * w, p[0] + dz * w, p[1], p[2] - dx * w);
+    if (i < N - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeBoundingSphere();
+  const mat = new THREE.MeshBasicMaterial({ color: ROUTE_COL[r.type], transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }); mat.clippingPlanes = clip;
+  const mesh = new THREE.Mesh(g, mat); mesh.userData = { type: 'route', id: r.id }; holo.add(mesh);
+  const mid = r.path.pts[Math.floor(N / 2)];
+  const label = makeScreen(540, 150, 5.4, 1.5, true); label.mesh.position.set(mid[0], mid[1] + 2.4, mid[2]);
+  label.mesh.material.depthTest = false; label.mesh.renderOrder = 9; label.mesh.userData = { type: 'rlabel', id: r.id, scr: label }; holo.add(label.mesh);
+  rvis[r.id] = { mesh, mat, label, base: ROUTE_COL[r.type] };
+}
+function modelRoute(r) {
+  const st = SIM.routeStats(S, r), T = TY[r.type], sel = ui.route === r.id;
+  const it = [bg(r.broken ? '#ff4b4b' : sel ? '#ffffff' : '#' + ROUTE_COL[r.type].toString(16).padStart(6, '0'), 'rgba(3,14,20,0.86)')]; it[0].r = 12;
+  it.push(tx(14, 26, nm(r.from) + ' → ' + nm(r.to), 22, '#e8fbff', 'left', 700, 510));
+  it.push(tx(14, 56, T.name + ' ×' + r.count + ' · ' + IN[r.item] + ' · ' + (r.rule.mode === 'below' ? '< ' + r.rule.n : 'всегда'), 20, '#9fe9ff', 'left', 500, 510));
+  if (r.broken) {
+    it.push(bt(10, 74, 520, 36, 'ПОЛОМКА — починить: ' + SIM.REPAIR_COST + ' кр', () => { const q = SIM.repairRoute(S, r); if (q.error) say(q.error); }, { en: true, s: 22, c: 'rgba(170,40,40,0.95)' }));
+    it.push(tx(14, 130, 'Стоит, пока не починишь', 20, '#ff8a6b', 'left', 500, 510));
+  } else {
+    it.push(tx(14, 90, st.ready ? n1(st.thr) + '/ч · занято ' + pct(st.util) + ' · простой ' + pct(st.idle) : 'считаю…', 20, '#e8fbff', 'left', 600, 510));
+    it.push(tx(14, 122, 'Цена: ' + (st.costPerUnit == null ? '—' : n1(st.costPerUnit) + ' кр/ед') + ' · ' + st.upkeepDay + ' кр/сут', 20, '#ffd479', 'left', 500, 510));
+  }
+  return it;
+}
+function syncRoutes() {
+  for (const id in rvis) if (!SIM.routeById(S, +id)) { const v = rvis[id]; holo.remove(v.mesh, v.label.mesh); v.mesh.geometry.dispose(); v.mat.dispose(); v.label.tex.dispose(); v.label.mesh.geometry.dispose(); delete rvis[id]; }
+  for (const r of S.routes) if (!rvis[r.id]) makeRouteVis(r);
+}
+
+// ---------- ввод ----------
+const card = document.getElementById('card'), cross = document.getElementById('cross');
+let started = false, noLock = false, wasLocked = false;
+const mouse = new THREE.Vector2(0, 0); // для режима без захвата
+const isLocked = () => document.pointerLockElement === canvasEl;
+function startGame() {
+  started = true; card.style.display = 'none';
+  try {
+    const p = canvasEl.requestPointerLock && canvasEl.requestPointerLock();
+    if (p && typeof p.catch === 'function') p.catch(() => setNoLock());
+  } catch (e) { setNoLock(); }
+}
+function setNoLock() { noLock = true; cross.style.display = 'none'; card.style.display = 'none'; }
+card.addEventListener('click', startGame);
+document.addEventListener('pointerlockerror', setNoLock);
+document.addEventListener('pointerlockchange', () => {
+  if (isLocked()) { wasLocked = true; noLock = false; cross.style.display = ''; }
+  else if (started && wasLocked && !noLock) { wasLocked = false; card.style.display = 'flex'; }
+});
+addEventListener('mousemove', e => {
+  if (isLocked()) { yaw = clamp(yaw - e.movementX * 0.0022, -LIM, LIM); pitch = clamp(pitch - e.movementY * 0.0022, BASEP - LIM, BASEP + LIM * 0.4); }
+  else if (noLock) { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); }
+});
+addEventListener('wheel', e => { e.preventDefault(); zoomT = clamp(zoomT * (e.deltaY > 0 ? 0.92 : 1.087), 0.7, 1.6); }, { passive: false });
+addEventListener('mousedown', e => {
+  if (e.button !== 0 || !started) return;
+  if (card.style.display !== 'none') return;
+  if (!isLocked() && !noLock) return;
+  onClick();
+});
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+const ray = new THREE.Raycaster();
+function targets() {
+  const a = [plate, scrA.mesh, scrB.mesh, scrW.mesh];
+  for (const p of nodePicks) if (!S.nodes[p.userData.id].locked) a.push(p);
+  for (const id in rvis) { a.push(rvis[id].mesh, rvis[id].label.mesh); }
+  return a;
+}
+function pick() {
+  ray.setFromCamera(noLock && !isLocked() ? mouse : ctr0, camera);
+  const hits = ray.intersectObjects(targets(), false);
+  return hits[0] || null;
+}
+const ctr0 = new THREE.Vector2(0, 0);
+function uvPx(h, scr) { return [h.uv.x * scr.W, (1 - h.uv.y) * scr.H]; }
+function nodeClick(id) {
+  ui.route = null;
+  if (ui.dst || !ui.src) { ui.src = id; ui.dst = null; ui.bld = null; return; }
+  if (ui.src === id) { ui.src = null; return; }
+  let items = SIM.commonItems(S, ui.src, id);
+  if (items.length) { ui.dst = id; ui.item = items[0]; return; }
+  items = SIM.commonItems(S, id, ui.src);
+  if (items.length) { ui.dst = ui.src; ui.src = id; ui.item = items[0]; return; }
+  ui.src = id; say('Эта пара не связана: нужен источник и потребитель.');
+}
+function onClick() {
+  const h = pick(); if (!h) return;
+  const u = h.object.userData;
+  if (u.type === 'node') nodeClick(u.id);
+  else if (u.type === 'nlabel') nodeClick(u.id);
+  else if (u.type === 'route') { ui.route = u.id; ui.bld = null; ui.src = ui.dst = null; }
+  else if (u.type === 'rlabel') {
+    const [px, py] = uvPx(h, u.scr), b = u.scr.buttons.find(o => px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h);
+    if (b) b.on(); else { ui.route = u.id; ui.bld = null; ui.src = ui.dst = null; }
+  } else if (u.type === 'screen') {
+    const [px, py] = uvPx(h, u.scr), b = u.scr.buttons.find(o => px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h);
+    if (b) b.on();
+  } else if (u.type === 'plate') { ui.src = ui.dst = null; ui.route = null; ui.bld = null; }
+}
+let hover = null;
+function updateHover() {
+  const h = pick(); hover = null;
+  let hn = null;
+  setHover(scrA, null); setHover(scrB, null);
+  for (const id in rvis) rvis[id].hov = false;
+  if (h) {
+    const u = h.object.userData;
+    if (u.type === 'node' || u.type === 'nlabel') { hn = u.id; hover = u; }
+    else if (u.type === 'route') { rvis[u.id].hov = true; hover = u; }
+    else if (u.type === 'rlabel') { rvis[u.id].hov = true; hover = u; }
+    else if (u.type === 'screen' && (u.scr === scrA || u.scr === scrB)) { const [px, py] = uvPx(h, u.scr); setHover(u.scr, px, py); }
+  }
+  const place = (m, id) => { if (id && !S.nodes[id].locked) { m.visible = true; m.position.set(S.nodes[id].def.x, 0.12, S.nodes[id].def.z); } else m.visible = false; };
+  place(ringSrc, ui.src); place(ringDst, ui.dst); place(ringHov, hn && hn !== ui.src && hn !== ui.dst ? hn : null);
+}
+
+// ---------- кадр ----------
+const mt = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vector3(), sc = new THREE.Vector3(), cc = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0), tmp = { x: 0, y: 0, z: 0, yaw: 0 };
+let vi = 0;
+function putV(x, y, z, yw, w, h, l, hex, f) {
+  if (vi >= MAXV) return; pp.set(x, y + h / 2, z); qq.setFromAxisAngle(UP, yw); sc.set(w, h, l); mt.compose(pp, qq, sc);
+  veh.setMatrixAt(vi, mt); cc.setHex(hex).multiplyScalar(f); veh.setColorAt(vi, cc); vi++;
+}
+function putOn(path, s, lat, back, w, h, l, hex, f, lift) {
+  SIM.pointAt(path, s, tmp); const yw = tmp.yaw + (back ? Math.PI : 0);
+  putV(tmp.x + Math.cos(tmp.yaw) * lat, tmp.y + (lift || 0), tmp.z - Math.sin(tmp.yaw) * lat, yw, w, h, l, hex, f);
+}
+function updateVehicles(alpha, tnow) {
+  vi = 0;
+  for (const r of S.routes) {
+    const T = TY[r.type];
+    if (T.mode === 'flow') {
+      for (const f of r.flight) { const u = clamp((S.t + alpha * SIM.DT - f.t0) / (f.at - f.t0), 0, 1); putOn(r.path, u * r.L, 0, false, 0.4, 0.35, 0.6, 0xffffff, 1, 0.25); }
+      continue;
+    }
+    for (const c of r.carriers) {
+      const s = c.prevS + (c.s - c.prevS) * alpha, lat = ((c.idx % 3) - 1) * 0.3, loaded = c.state === 'out' || c.state === 'unload' || c.state === 'load', back = c.state === 'back';
+      const f = loaded && c.load > 0 ? 1 : 0.55;
+      if (T.mode === 'air') putOn(r.path, s, lat, back, 0.45, 0.3, 0.45, 0x9dff6b, f, 0.1 + Math.sin(tnow * 6 + c.idx) * 0.08);
+      else if (r.type === 'truck') putOn(r.path, s, lat, back, 0.7, 0.5, 1.5, 0xff8a3d, f);
+      else putOn(r.path, s, lat, back, 0.5, 0.35, 0.8, 0xffc24b, f);
+    }
+  }
+  for (const tr of S.trips) putOn(tr.path, tr.prevS + (tr.s - tr.prevS) * alpha, 0, false, 0.55, 0.4, 0.9, 0xff5fd2, 1);
+  veh.count = vi; veh.instanceMatrix.needsUpdate = true; if (veh.instanceColor) veh.instanceColor.needsUpdate = true;
+}
+function updateColumns() {
+  for (let i = 0; i < colSlots.length; i++) {
+    const sl = colSlots[i], n = S.nodes[sl.id], cp = SIM.capOf(n, sl.item), f = n.locked ? 0 : clamp(n.stock[sl.item] / cp, 0, 1), h = Math.max(0.04, f * COLH);
+    pp.set(sl.x, COLY + h / 2, sl.z); qq.identity(); sc.set(0.5, h, 0.5); mt.compose(pp, qq, sc); colMesh.setMatrixAt(i, mt); cc.setHex(COL[sl.item]); colMesh.setColorAt(i, cc);
+    pp.set(sl.x, COLY + COLH / 2, sl.z); sc.set(0.58, COLH, 0.58); mt.compose(pp, qq, sc); ghostMesh.setMatrixAt(i, mt);
+    if (n.locked) { sc.set(0.001, 0.001, 0.001); mt.compose(pp, qq, sc); colMesh.setMatrixAt(i, mt); ghostMesh.setMatrixAt(i, mt); }
+  }
+  colMesh.count = ghostMesh.count = colSlots.length;
+  colMesh.instanceMatrix.needsUpdate = ghostMesh.instanceMatrix.needsUpdate = true; colMesh.instanceColor.needsUpdate = true;
+}
+const day = new THREE.Color(0x5ee6ff), night = new THREE.Color(0x4f7dff), red = new THREE.Color(0xff3b3b);
+function dayFactor() { const c = 0.5 + 0.5 * Math.cos((hod() - 13) / 24 * Math.PI * 2); return clamp((c - 0.25) / 0.5, 0, 1); }
+function updateTint(tnow) {
+  const d = dayFactor();
+  holoCol.copy(night).lerp(day, d);
+  const k = 0.6 + 0.4 * d;
+  for (const { m, k: kk } of hMats) { m.color.copy(holoCol).multiplyScalar(kk * k); }
+  for (const id in nvis) {
+    const n = S.nodes[id], v = nvis[id]; v.grp.visible = !n.locked; v.label.mesh.visible = !n.locked;
+    if (n.locked) continue;
+    const pulse = n.bad > 0.3 ? 0.5 + 0.5 * Math.sin(tnow * 7) : 0;
+    v.mat.color.copy(holoCol).multiplyScalar(k).lerp(red, pulse); v.em.color.set(0x9ff3ff).lerp(red, pulse);
+  }
+  skyMat.color.setRGB(0.12 + 0.88 * d, 0.16 + 0.84 * d, 0.32 + 0.68 * d);
+  amb.intensity = 0.45 + 0.45 * d; lamp.intensity = 0.9 + 0.5 * d;
+  scene.background.setRGB(0.02, 0.03, 0.04);
+}
+function tickScreens() {
+  syncRoutes();
+  refresh(scrA, modelA()); refresh(scrB, modelB()); refresh(scrW, modelW());
+  for (const id in nvis) if (!S.nodes[id].locked) refresh(nvis[id].label, modelNode(S.nodes[id]));
+  for (const r of S.routes) { const v = rvis[r.id]; if (v) refresh(v.label, modelRoute(r)); }
+  for (const id in rvis) {
+    const v = rvis[id], r = SIM.routeById(S, +id), sel = ui.route === r.id;
+    v.mat.color.setHex(r.broken ? 0xff4b4b : sel || v.hov ? 0xffffff : v.base); v.mat.opacity = sel || v.hov ? 1 : 0.8;
+  }
+}
+
+let acc = 0, last = performance.now(), lastTick = 0, frameN = 0;
+const lookT = new THREE.Vector2();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const rdt = Math.min(0.25, (now - last) / 1000); last = now;
+  acc += rdt / 10; let guard = 0;
+  while (acc >= SIM.DT && guard++ < 400) { SIM.stepSim(S); acc -= SIM.DT; }
+  const alpha = acc / SIM.DT;
+  if (noLock && !isLocked()) { lookT.set(-mouse.x * LIM * 0.35, BASEP + mouse.y * LIM * 0.3); yaw += (lookT.x - yaw) * 0.08; pitch += (lookT.y - pitch) * 0.08; }
+  camera.rotation.set(pitch, yaw, 0);
+  zoom += (zoomT - zoom) * 0.15; holo.scale.setScalar(0.1 * zoom);
+  for (const id in nvis) nvis[id].label.mesh.quaternion.copy(camera.quaternion);
+  for (const id in rvis) rvis[id].label.mesh.quaternion.copy(camera.quaternion);
+  if (now - lastTick > 250) { lastTick = now; tickScreens(); }
+  updateTint(now / 1000); updateColumns(); updateVehicles(alpha, now / 1000);
+  scene.updateMatrixWorld();
+  if ((frameN++ % 2) === 0) updateHover();
+  renderer.render(scene, camera);
+}
+tickScreens();
+
+// ---------- горячее сохранение и отладочный интерфейс ----------
+function snapshotData() {
+  return JSON.parse(JSON.stringify({ money: Math.floor(S.money), orderLevel: S.order,
+    routes: S.routes.map(r => ({ from: r.from, to: r.to, item: r.item, type: r.type, count: r.count, rule: r.rule, prio: r.prio })) }));
+}
+function restoreData(d) {
+  if (!d || typeof d.money !== 'number' || !Array.isArray(d.routes)) return;
+  S.order = Math.max(1, d.orderLevel | 0 || 1); SIM.refreshUnlocks(S);
+  const m = S.money; S.money = 1e9;
+  for (const r of d.routes) SIM.addRoute(S, r.from, r.to, r.type, r.count, r.rule, r.prio, r.item);
+  S.money = d.money; S.fin.exp = 0; S.fin.inc = 0;
+}
+try {
+  const hot = window.claude && window.claude.hot;
+  if (hot) {
+    if (typeof hot.snapshot === 'function') hot.snapshot(() => snapshotData());
+    if (hot.ready) Promise.resolve(hot.ready).then(v => { const d = v && v.money !== undefined ? v : (hot.data || hot.state || null); restoreData(d); }).catch(() => {});
+  }
+} catch (e) { /* без горячего сохранения */ }
+
+window.__demo = {
+  state: S, sim: SIM,
+  step(seconds) { SIM.stepHours(S, seconds / 10); },
+  addRoute(from, to, type, count, rule, prio, item) { return SIM.addRoute(S, from, to, type, count, rule, prio, item); },
+  sendTrip(from, to, item) { return SIM.sendTrip(S, from, to, item); },
+  removeRoute(id) { return SIM.removeRoute(S, id); },
+  setCount(id, n) { return SIM.setCount(S, SIM.routeById(S, id), n); },
+  setRule(id, rule) { SIM.setRule(S, SIM.routeById(S, id), rule); },
+  setPrio(id, p) { SIM.setPrio(S, SIM.routeById(S, id), p); },
+  repair(id) { return SIM.repairRoute(S, SIM.routeById(S, id)); },
+  upgrade(nodeId) { return SIM.upgradeNode(S, nodeId); },
+  stock(nodeId, item) { return S.nodes[nodeId].stock[item]; },
+  money() { return S.money; },
+  rates() { const f = SIM.finStats(S); return { modulesPerDay: S.modRate * 24, window: S.win, target: SIM.orderTarget(S.order), order: S.order, income: f.inc, expense: f.exp, fed: S.fed }; },
+  routeStats(id) { return SIM.routeStats(S, SIM.routeById(S, id)); },
+  utilisation(id) { return SIM.routeStats(S, SIM.routeById(S, id)).util; },
+  snapshot: snapshotData,
+};
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+</body>
+</html>
