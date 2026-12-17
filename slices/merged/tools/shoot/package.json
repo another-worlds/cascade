@@ -1,0 +1,1 @@
+{ "name": "slice-shoot", "private": true, "description": "headless Full HD shots of the merged slice", "dependencies": { "playwright-core": "1.57" } }

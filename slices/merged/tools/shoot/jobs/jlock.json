@@ -1,0 +1,7 @@
+[{"name": "lock", "url": "http://127.0.0.1:8731/#dev", "wait": 6000, "full": true, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; for(let i=0;i<4;i++) d.tick(1/60); const s=d.SHIP, L=(x,y,z)=>s.localToWorld(new THREE.Vector3(x,y,z)); d.camera.position.copy(L(1.6,4.4,-31.5)); d.camera.lookAt(L(-2.4,4.0,-29.6)); d.camera.fov=70; d.camera.updateProjectionMatrix(); d.frameNow(); 'a'", "wait": 400, "shot": "door"},
+ {"js": "const d=__dev, s=d.SHIP, L=(x,y,z)=>s.localToWorld(new THREE.Vector3(x,y,z)); d.camera.position.copy(L(1.3,4.3,-34)); d.camera.lookAt(L(-1.75,5.8,-25)); d.frameNow(); 'b'", "wait": 400, "shot": "stair-low"},
+ {"js": "const d=__dev, s=d.SHIP, L=(x,y,z)=>s.localToWorld(new THREE.Vector3(x,y,z)); d.camera.position.copy(L(1.2,9.9,-21.9)); d.camera.lookAt(L(-1.75,7.5,-25.5)); d.frameNow(); 'c'", "wait": 400, "shot": "stair-up"},
+ {"js": "const d=__dev, s=d.SHIP, L=(x,y,z)=>s.localToWorld(new THREE.Vector3(x,y,z)); d.camera.position.copy(L(-3.2,4.4,-29.0)); d.camera.lookAt(L(-5.2,3.8,-30)); d.frameNow(); 'e'", "wait": 400, "shot": "inlock"},
+ {"js": "const d=__dev, s=d.SHIP, L=(x,y,z)=>s.localToWorld(new THREE.Vector3(x,y,z)); d.camera.position.copy(L(-22,6,-18)); d.camera.lookAt(L(-4,4,-30)); d.frameNow(); 'f'", "wait": 400, "shot": "outside"}
+], "shot": false}]

@@ -1,0 +1,6 @@
+[{"name": "ramp", "url": "http://127.0.0.1:8731/#dev&cp=v2", "wait": 5000, "full": true, "steps": [
+ {"js": "__dev.begin(); 'c'", "wait": 2000},
+ {"js": "const d=__dev; window.__freeze=1; d.SH.ramp=1; d.RAMP.target=1; for(let i=0;i<3;i++) d.tick(1/60); const s=d.SHIP; d.camera.position.copy(s.localToWorld(new THREE.Vector3(22,6,70))); d.camera.lookAt(s.localToWorld(new THREE.Vector3(0,5,34))); d.frameNow(); 'open'", "wait": 300, "shot": "open"},
+ {"js": "const d=__dev; d.SH.ramp=0; d.RAMP.target=0; for(let i=0;i<3;i++) d.tick(1/60); const s=d.SHIP; d.camera.position.copy(s.localToWorld(new THREE.Vector3(22,6,70))); d.camera.lookAt(s.localToWorld(new THREE.Vector3(0,5,34))); d.frameNow(); 'closed'", "wait": 300, "shot": "closed"},
+ {"js": "const d=__dev; d.SH.ramp=1; d.RAMP.target=1; for(let i=0;i<3;i++) d.tick(1/60); const s=d.SHIP; d.camera.position.copy(s.localToWorld(new THREE.Vector3(0,4.4,44))); d.camera.lookAt(s.localToWorld(new THREE.Vector3(0,4,20))); d.frameNow(); 'in'", "wait": 300, "shot": "inside"}
+], "shot": false}]

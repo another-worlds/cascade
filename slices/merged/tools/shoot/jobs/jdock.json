@@ -1,0 +1,10 @@
+[{"name": "hub", "url": "http://127.0.0.1:8731/#dev", "wait": 6000, "full": true, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; for(let i=0;i<4;i++) d.tick(1/60); d.camera.position.set(-30,9,16); d.camera.lookAt(0,6,-30); d.frameNow(); 'h1'", "wait": 400, "shot": "back"},
+ {"js": "const d=__dev; d.camera.position.set(25,14,-150); d.camera.lookAt(0,8,-40); d.frameNow(); 'h2'", "wait": 400, "shot": "mouth"},
+ {"js": "const d=__dev; d.camera.position.set(-33,1.7,-60); d.camera.lookAt(0,5,-30); d.frameNow(); 'h3'", "wait": 400, "shot": "floor"}
+], "shot": false},
+{"name": "port", "url": "http://127.0.0.1:8731/#dev&cp=unload", "wait": 6000, "full": true, "steps": [
+ {"js": "const d=__dev; window.__freeze=1; for(let i=0;i<4;i++) d.tick(1/60); d.frameNow(); 'p0'", "wait": 400, "shot": "player"},
+ {"js": "const d=__dev; const P=d.PORT_AT; d.camera.position.set(P.x+20,P.y+12,P.z+160); d.camera.lookAt(P.x,P.y+8,P.z); d.frameNow(); 'p1'", "wait": 400, "shot": "mouth"},
+ {"js": "const d=__dev; const P=d.PORT_AT; d.camera.position.set(P.x+36,P.y+3,P.z+26); d.camera.lookAt(P.x,P.y+6,P.z-30); d.frameNow(); 'p2'", "wait": 400, "shot": "inside"}
+], "shot": false}]
