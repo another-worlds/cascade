@@ -18,7 +18,11 @@ const typeOpen = t => S.allOpen || TYPES[t].unlock <= S.course.i + 1;
 const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= S.course.i + 1;
 const shipOpen = () => S.allOpen || S.course.i >= 8;
 // a flag keeps the time it was last raised: a lesson counts only what happened after it began
-function flag(f) { S.flags[f] = S.clock || 1e-6; mark('course', 'goal'); }
+// the bench's log (v4.1): a few flags become events with a short line, for the log screen on the stand's base
+const EV_TEXT = { installed: f => 'деталь в гнезде: ' + (f.split('_')[1] || ''), screwed: () => 'узел затянут', cable: f => 'кабель: ' + ({ power: 'питание', signal: 'сигнал', heat: 'тепло' }[f.split('_')[1]] || ''), took_off: () => 'оружие снято с тисков', stripped_model: () => 'модель разобрана', measured: f => 'замер на рубеже', shroud: () => 'кожух на раме', tier_frontier: () => 'верстак: фронтир', tier_center: () => 'верстак: центр', stamped: () => 'клеймо', proof_any: () => 'проба 125%' };
+function flag(f) { S.flags[f] = S.clock || 1e-6; mark('course', 'goal');
+  const key = Object.keys(EV_TEXT).find(k => f === k || (f.startsWith(k + '_') && (k === 'installed' || k === 'cable')));
+  if (key && !(key === 'installed' && f === 'installed') && !(key === 'cable' && f === 'cable')) { (S.events = S.events || []).push({ kind: key.split('_')[0] === 'took' ? 'took' : key.split('_')[0] === 'stripped' ? 'strip' : key.split('_')[0], text: EV_TEXT[key](f), t: S.clock }); if (S.events.length > 30) S.events.shift(); mark('bench'); } }
 
 // ---------- messages ----------
 let sayTimer = 0;
@@ -359,7 +363,7 @@ function freeZone() {
   return { W, H: Hh, x0: 0, x1: W, y0: 0, y1: Hh - BENCH_RESERVE() };
 }
 function freeZones() { return [freeZone()]; }
-const BENCH_RESERVE = () => S.mode ? 200 : 56;   // the bottom strip the bench keeps for its readout
+const BENCH_RESERVE = () => 56;   // v4.1: the bench's readout lives on its screens; only the message line keeps the bottom strip
 function H_ZONE_BOTTOM(Hh) { return Hh - 56; } // the say line lives in the bottom strip
 const fitCam = new T.PerspectiveCamera(62, 16 / 9, .01, 100);
 // distance at which the box spans `fw` of the screen width or `fh` of its height, whichever comes first
@@ -423,7 +427,7 @@ function benchFit(now) {
   // an exploded view leaves room on each side only for the numbered tags beside the parts (about 84 px: at 72 the pistol spread sat at 68–73% of the frame depending on dust and shadow noise in the pixel mask), so the
   // camera comes as close as the spread allows (second acceptance: the camera stood too far back on the spread)
   const ex = LOOK.explode || LOOK.xT > .01, padPx = 84;
-  for (const q of freeZones()) { const zw = q.x1 - q.x0, zh = q.y1 - q.y0, mw = ex ? Math.max(.5, 1 - 2 * padPx / zw) : .99, mh = ex ? Math.max(.5, 1 - 2 * padPx / zh) : .92;
+  for (const q of freeZones()) { const zw = q.x1 - q.x0, zh = q.y1 - q.y0, mw = ex ? Math.max(.5, 1 - 2 * padPx / zw) : whole ? .95 : .99, mh = ex ? Math.max(.5, 1 - 2 * padPx / zh) : whole ? .9 : .92;
     const g = fitPoints(pts, camDir(), zw / q.W * mw, zh / q.H * mh, q.W / q.H, BENCH_FOV); if (g && (!f || g.d < f.d * .97)) { f = g; z = q; } }
   if (!f) { BV.fit = null; return; }
   BV.fit = { d: f.d, c: f.c, off: ((z.x0 + z.x1) / 2 - z.W / 2), offY: ((z.y0 + z.y1) / 2 - z.H / 2), W: z.W, H: z.H, z };

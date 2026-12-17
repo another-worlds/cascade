@@ -48,11 +48,15 @@ function standTag(i) {
   if (!s.tag) { s.tag = board(.34, .044, 900, (g, w, h) => drawStandTag(g, w, h, i), BENCH.stand); s.tag.position.set(STAND.w / 2 - .2, s.y - .1, -.315); }
   s.tag.userData.redraw();
 }
+// the model's card: its role's colour, three bars of what it does (hit, rate, accuracy), the name and calibre small
 function drawStandTag(g, w, h, i) {
-  const s = BENCH.standSlots[i], it = s.item || s.left; g.fillStyle = '#15191e'; g.fillRect(0, 0, w, h); g.fillStyle = s.item ? '#8fd3e0' : '#5a6672'; g.fillRect(0, 0, h * .1, h);
-  if (!it) return; const cal = it.w.parts.barrel && it.w.parts.barrel.type === 'barrel' ? calName('hand', it.w.parts.barrel.p.cal) : it.mode === 'beam' ? 'луч' : it.mode === 'rail' ? 'болванка' : '';
-  g.fillStyle = s.item ? '#e9e4d8' : '#7d8a95'; g.font = `600 ${h * .44}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(`${it.name}`, h * .3, h * .33);
-  g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .3}px ${MONO}`; g.fillText(`${roleName(it) || ''}${cal ? ' · ' + cal : ''}${s.item ? '' : ' · взята'}`, h * .3, h * .74);
+  const s = BENCH.standSlots[i], it = s.item || s.left; g.fillStyle = '#10161c'; g.fillRect(0, 0, w, h); if (!it) return;
+  const col = roleColor(it.role), st = it.c.st, cal = it.w.parts.barrel && it.w.parts.barrel.type === 'barrel' ? calName('hand', it.w.parts.barrel.p.cal) : it.mode === 'beam' ? 'луч' : 'болванка';
+  g.fillStyle = s.item ? col : '#33404c'; g.fillRect(0, 0, h * .14, h);
+  const bars = [statFrac('energy', st.energy || (st.beam || 0) * 1000), statFrac('rate', st.rate || 0), statFrac('spread', st.spread)];
+  bars.forEach((f, j) => { const y = h * (.18 + j * .27); g.fillStyle = '#26303b'; g.fillRect(w * .62, y, w * .34, h * .16); g.fillStyle = s.item ? col : '#56626e'; g.fillRect(w * .62, y, w * .34 * (f || 0), h * .16); });
+  g.fillStyle = s.item ? '#e9e4d8' : '#7d8a95'; g.font = `600 ${h * .3}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(it.name, h * .3, h * .34);
+  g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .22}px ${MONO}`; g.fillText(`${it.role} · ${cal}`, h * .3, h * .72);
 }
 // the role a model has in its passport; stage 5 fills it from the parts (weaponRole), until then the class name
 function roleName(it) { return weaponRole(it.w, it.c) || ''; }
@@ -78,7 +82,7 @@ function setTier(t) {
   const keep = BENCH.standSlots.map(s => [s.item, s.left]); BENCH.tier = t; BENCH.drawerOpen = false; buildBench(t);
   keep.forEach(([it, left], i) => { const s = BENCH.standSlots[i]; s.left = left; if (it) standHang(i, it); }); standDress();
   if (S.grab) { S.grab = null; } for (const pt of S.tray.hand) { pt.held = false; pt.presentSock = null; } clearModelGhosts(); if (t !== 'center') STRIP.plan = null; if (ghostG) showExample(false);
-  layoutTray('hand'); rackLights(); showRings(); rackHover(null); mark('bench', 'goal', 'course'); flag('tier_' + t); BV.fitT = 0;
+  layoutTray('hand'); rackLights(); showRings(); rackHover(null); buildMfds(); mark('bench', 'goal', 'course'); flag('tier_' + t); BV.fitT = 0;
   if (typeof document !== 'undefined' && !TEST) { const b = $('tierBtn'); if (b) b.textContent = t === 'center' ? 'Верстак: центр' : 'Верстак: фронтир'; }
   say(t === 'center' ? 'Центральный мир: руки из гнёзд держат детали, голограммы показывают место и порядок.' : 'Фронтир: тиски, зажимы, лампа и твои руки. Рук и голограмм нет, всё остальное то же.');
 }
@@ -113,8 +117,7 @@ function standToVise(i) {
 }
 buildStand();
 // the three ways in, written where they are (ТЗ 4.3: видны в мире, без меню на весь экран)
-{ const st = sign('1 · ГОТОВОЕ', 'модель со стенда — сразу на огневой рубеж', 1.3, .2, 0, 2.3, -.3, 0, '#8fd3e0'); BENCH.stand.add(st); st.position.set(0, 2.32, -.33);
-  const b = sign('2 · СОБРАТЬ МОДЕЛЬ  ·  3 · С НУЛЯ', 'модель в тиски и «Разобрать» · или своя сборка от станков', 1.7, .2, -6.05, 2.5, -1.7, 0, '#8fd3e0'); }
+{   const b = sign('2 · СОБРАТЬ МОДЕЛЬ  ·  3 · С НУЛЯ', 'модель в тиски и «Разобрать» · или своя сборка от станков', 1.7, .2, -6.05, 2.5, -1.7, 0, '#8fd3e0'); }
 // the standard cabinet holds three of each module, standing on its shelf the way the shop's shelf shows them
 for (const sl of BENCH.stdSlots) for (let k = 0; k < 3; k++) { const m = buildPartMesh(null, 'hand', sl.sid); m.rotation.y = Math.PI / 2; BENCH.stdCab.add(m); const lb = localBox(m); m.position.set(sl.x + (k - 1) * .095, sl.y - lb.min.y + .002, -.14); }
 

@@ -649,3 +649,8 @@ function passportMeta(it) {
   return { role: it.role || (w ? weaponRole(w) : null) || '—', frame: H ? (sc === 'hand' ? `Р-${H.p.size}, ${SC.hand.size[H.p.size - 1]}` : `лафет ${SC.ship.size[H.p.size - 1]}`) : '—',
     made: it.tier === 'frontier' ? 'фронтир' : 'центр, станция «Каскад-4»', serial: it.serial || null, why: it.offReg || (it.tier === 'frontier' ? 'собрано на фронтире' : '') };
 }
+// role colours and the yardsticks of the hand scale, shared by the bench's screens and the stand's cards
+const ROLE_COL = { 'Короткоствольное': '#8fd3e0', 'Пистолет-пулемёт': '#6fb0e8', 'Штурмовое': '#9bb85a', 'Карабинное': '#c9b36a', 'Снайперское': '#d98b5f', 'Пулемётное': '#c96a6a', 'Дробовое': '#b58ad6', 'Лучевое': '#e06c9f', 'Рельсовое длинное': '#7f9cff', 'Рельсовое короткое': '#7f9cff', 'Гаусс': '#5fd3b0' };
+const roleColor = role => ROLE_COL[role] || '#56626e';
+const STAT_REF = { ergo: [0, 100], vel: [0, 2000], energy: [2, 5.5, 'log'], dmg: [0, 120], pierce: [0, 60], rate: [0, 900], spread: [12, 0], recoil: [6, 0], beam: [0, 20], dps: [0, 200], over: [0, 12], charge: [6, 0], align: [0, 1], heatkw: [20, 0] };
+function statFrac(key, v) { const R = STAT_REF[key]; if (!R || typeof v !== 'number' || !isFinite(v)) return null; const x = R[2] === 'log' ? Math.log10(Math.max(1, v)) : v; return clamp((x - R[0]) / (R[1] - R[0]), 0, 1); }

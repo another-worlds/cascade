@@ -240,6 +240,16 @@ html,body{height:100%;overflow:hidden}
 .stage.atbench #pipLens{bottom:206px}.stage.atbench #pipCam,.stage.atbench #pipScope{bottom:206px}
 .stage.atbench .focus{bottom:206px}
 .stage.atbench .course{max-height:240px}
+/* v4.1: the bench readout moved onto the console's screens (05d-mfd.js); the window keeps the message line and the
+   label at the cursor, which says what is under it and what a click does */
+.stage.atbench .bench,.stage.atbench .bench.show{display:none}
+.stage.atbench .focus{left:var(--hx,50%);top:var(--hy,50%);right:auto;bottom:auto;transform:translate(20px,18px);max-width:360px;white-space:normal;text-align:left}
+.stage.atbench .say{bottom:16px}
+/* at the bench the course card shrinks to the lesson and its current step, top left over the stand's top: the screens on the right stay clear */
+.stage.atbench .course{left:16px;right:auto;top:46px;width:min(440px,30vw);max-height:120px;padding:6px 10px}
+.stage.atbench .course .why,.stage.atbench .course .pr,.stage.atbench .course .cb,.stage.atbench .course li:not(.now){display:none}
+.stage.atbench .keys{top:auto;bottom:16px}
+.stage.atbench #pipLens{bottom:72px;left:16px;right:auto}
 #heroCard .hs{font-size:28px}#heroCard .hn{font-size:16px}
 </style>
 </head>

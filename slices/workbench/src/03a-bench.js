@@ -31,6 +31,19 @@ const BM = {
 };
 // a pegboard texture: dark holes on a 25 mm grid
 function pegMat(w, h) { const t = dataTex(64, 64, (x, y) => { const d = Math.hypot((x % 16) - 8, (y % 16) - 8); return d < 3 ? [14, 17, 20] : [52, 59, 68]; }, true); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / .1, h / .1); return std({ map: t, roughness: .8, metalness: .3 }); }
+// elegant bodies (Alex, 18 Dec: «корпуса элегантнее»): a softly rounded box (radius 1.2 cm, bevelled, so the edge catches
+// a highlight), a recessed seam a third of the way down, and a thin light line along the top front edge in the centre tier
+const _rbCache = new Map();
+function rbox(w, h, d, mat, x, y, z, parent, opt = {}) {
+  const r = Math.min(opt.r || .012, w / 4, h / 4), key = [w, h, d, r].map(v => v.toFixed(3)).join(); let geo = _rbCache.get(key);
+  if (!geo) { const sh = new T.Shape(), a = w / 2 - r, b = h / 2 - r; sh.moveTo(-a, -h / 2); sh.lineTo(a, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -b); sh.lineTo(w / 2, b); sh.quadraticCurveTo(w / 2, h / 2, a, h / 2); sh.lineTo(-a, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, b); sh.lineTo(-w / 2, -b); sh.quadraticCurveTo(-w / 2, -h / 2, -a, -h / 2);
+    geo = new T.ExtrudeGeometry(sh, { depth: d - r * .8, bevelEnabled: true, bevelThickness: r * .4, bevelSize: r * .4, bevelSegments: 2, curveSegments: 4 }); geo.translate(0, 0, -(d - r * .8) / 2); geo.computeVertexNormals(); _rbCache.set(key, geo); }
+  const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m);
+  const B = BM[BENCH.tier] || BM.center;
+  if (opt.seam !== false) { const sm = new T.Mesh(new T.BoxGeometry(w * .94, .003, .002), B.dark); sm.position.set(x, y + h * .18, z + d / 2 + .0005); parent.add(sm); }
+  if (opt.glow && BENCH.tier === 'center') { const gl = new T.Mesh(new T.BoxGeometry(w * .9, .0025, .003), B.glow); gl.position.set(x, y + h / 2 - .006, z + d / 2 + .0008); parent.add(gl); }
+  return m;
+}
 // a box in a parent, with the material of the tier
 function bbox(w, h, d, mat, x, y, z, parent, shadow = true) { return box(w, h, d, mat, x, y, z, parent, shadow); }
 
@@ -52,8 +65,8 @@ function buildBench(tier) {
   const X0 = -6.8, X1 = -5.3, Z0 = -1.95, Z1 = -1.05, W = X1 - X0, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2;
   bbox(W, .06, Z1 - Z0, B.top, CX, SB.y - .03, CZ, g);
   bbox(W + .02, .02, .03, B.trim, CX, SB.y - .005, Z1 + .005, g, false);   // front edge trim
-  { const f = bbox(W, .36, .04, B.panel, CX, SB.y - .24, Z1 - .06, g); f.rotation.x = -.22; }
-  bbox(W - .1, .52, .7, B.dark, CX, .26, CZ - .05, g);
+  { const f = bbox(W, .36, .04, B.panel, CX, SB.y - .24, Z1 - .06, g); f.rotation.x = -.22; BENCH.apron = f; }
+  rbox(W - .1, .52, .7, B.panel, CX, .26, CZ - .05, g, { glow: true });
   // the variants drawer under the desk front: a face, a handle, a cool strip; it slides out (stage 4)
   { const d = new T.Group(); d.position.set(CX + .35, .52, Z1 - .16); g.add(d); BENCH.drawer = d;
     bbox(.78, .16, .5, B.panel, 0, 0, -.25, d); bbox(.8, .17, .02, B.trim, 0, 0, .005, d); bbox(.22, .018, .03, B.dark, 0, .03, .025, d, false); bbox(.5, .006, .01, B.glow, 0, -.055, .017, d, false);
@@ -80,7 +93,7 @@ function buildBench(tier) {
     tool(-6.85, .16, .008, M.plate); tool(-6.75, .12, .011, B.dark); tool(-5.25, .2, .006, M.plate); tool(-5.15, .09, .013, M.yellow); }
   // ---- left wing: the model stand ----
   { const st = new T.Group(); st.position.set(STAND.x, 0, STAND.z); st.rotation.y = STAND.yaw; g.add(st); BENCH.stand = st;
-    bbox(STAND.w + .06, .86, .5, B.dark, 0, .43, -.12, st); bbox(STAND.w + .08, .03, .52, B.top, 0, .875, -.12, st);
+    rbox(STAND.w + .06, .86, .5, B.panel, 0, .43, -.12, st, { glow: true }); rbox(STAND.w + .08, .03, .52, B.top, 0, .875, -.12, st, { r: .008, seam: false });
     bbox(STAND.w + .06, 1.24, .04, B.panel, 0, 1.5, -.36, st); bbox(STAND.w - .02, 1.16, .01, B.standBack, 0, 1.5, -.335, st, false);
     for (const s of [-1, 1]) bbox(.04, 1.26, .06, B.trim, s * (STAND.w / 2 + .03), 1.5, -.32, st);
     BENCH.standSlots = [];
@@ -108,20 +121,22 @@ function buildBench(tier) {
       rows.push({ role, name, i, d, g: row, strip, tag, items: [] });
       z -= d + RACK.gap;   // a clear strip between rows: two parts in neighbouring rows never come closer than a centimetre
     });
-    bbox(RACK.w + .04, RACK.y0 - .02, .42 - z, B.dark, 0, (RACK.y0 - .02) / 2, (z + .42) / 2, rk);   // the cabinet under the rows
+    rbox(RACK.w + .04, RACK.y0 - .02, .42 - z, B.panel, 0, (RACK.y0 - .02) / 2, (z + .42) / 2, rk, { glow: true });   // the cabinet under the rows
     // a pegboard behind the top row, 25 mm pitch (ПВ-027 «щит-тень»): cable spools, a meter, the tools in outline
     { const top = RACK.y0 + RACK_ROWS.length * RACK.rise, h = 2.0 - top, pz = z - .02;
       bbox(RACK.w + .04, h, .02, B.panel, 0, top + h / 2, pz, rk); const pb = bbox(RACK.w - .04, h - .06, .004, pegMat(RACK.w - .04, h - .06), 0, top + h / 2, pz + .012, rk, false);
-      [['power', -.3], ['heat', -.14], ['signal', .02]].forEach(([k, dx]) => { const c = LINKS[k].col; cyl(.045, .05, std({ color: c, roughness: .5, metalness: .1 }), dx, top + h * .72, pz + .05, 'z', rk, 18); cyl(.012, .07, B.trim, dx, top + h * .72, pz + .035, 'z', rk, 8); });
-      bbox(.16, .1, .04, B.dark, .26, top + h * .7, pz + .03, rk); bbox(.1, .05, .005, B.glow, .26, top + h * .72, pz + .052, rk, false);
-      for (const [x, l] of [[-.3, .14], [-.2, .18], [-.1, .1], [.05, .16], [.18, .12]]) { bbox(.01, l, .006, B.trim, x, top + h * .32, pz + .02, rk, false); }
+      // the «Цепи» screen takes the left of the board (05d-mfd.js); the cable spools stand in a column on the right, each
+      // with its word: the legend of the cable colours the player wires with (v4.1: no screen that means nothing)
+      BENCH.pegZ = pz; bbox(.63, .44, .025, B.dark, -.13, top + h * .5, pz + .004, rk);
+      [['power', 'ПИТАНИЕ'], ['signal', 'СИГНАЛ'], ['heat', 'ТЕПЛО']].forEach(([k, word], i) => { const c = LINKS[k].col, y = top + h * (.78 - i * .25); cyl(.036, .045, std({ color: c, roughness: .5, metalness: .1 }), .3, y, pz + .04, 'z', rk, 18); cyl(.01, .06, B.trim, .3, y, pz + .03, 'z', rk, 8);
+        const t = board(.14, .03, 900, signDraw(word, null, '#e9e4d8', '#15191e', LINKS[k].css), rk); t.position.set(.3, y - .055, pz + .015); });
     }
     for (const s of [-1, 1]) bbox(.02, .44, .42 - z, B.trim, s * (RACK.w / 2 + .012), RACK.y0 + .2, (z + .42) / 2, rk);
   }
   // ---- beyond the rack: a cabinet of standard modules within reach (ПВ-027: the shelf 6,5 m away moves to the bench's
   // right end; the shop's own shelf stays). It closes the right side of the frame the way the stand closes the left.
   { const cb = new T.Group(); cb.position.set(STDCAB.x, 0, STDCAB.z); cb.rotation.y = STDCAB.yaw; g.add(cb); BENCH.stdCab = cb;
-    bbox(.74, 2.04, .42, B.dark, 0, 1.02, -.21, cb); bbox(.7, 1.96, .01, B.standBack, 0, 1.04, -.405, cb, false);
+    rbox(.74, 2.04, .42, B.panel, 0, 1.02, -.21, cb, { r: .02, glow: true }); bbox(.7, 1.96, .01, B.standBack, 0, 1.04, -.405, cb, false);
     for (const s of [-1, 1]) bbox(.03, 2.06, .44, B.trim, s * .37, 1.03, -.2, cb);
     BENCH.stdSlots = [];
     STD_HAND.forEach((sid, i) => { const y = 1.78 - Math.floor(i / 2) * .3, x = (i % 2 ? .17 : -.17); bbox(.32, .012, .3, B.top, x, y - .012, -.15, cb); bbox(.3, .003, .006, B.glow, x, y - .004, .005, cb, false);

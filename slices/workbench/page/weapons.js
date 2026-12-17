@@ -816,6 +816,11 @@ function passportMeta(it) {
   return { role: it.role || (w ? weaponRole(w) : null) || '—', frame: H ? (sc === 'hand' ? `Р-${H.p.size}, ${SC.hand.size[H.p.size - 1]}` : `лафет ${SC.ship.size[H.p.size - 1]}`) : '—',
     made: it.tier === 'frontier' ? 'фронтир' : 'центр, станция «Каскад-4»', serial: it.serial || null, why: it.offReg || (it.tier === 'frontier' ? 'собрано на фронтире' : '') };
 }
+// role colours and the yardsticks of the hand scale, shared by the bench's screens and the stand's cards
+const ROLE_COL = { 'Короткоствольное': '#8fd3e0', 'Пистолет-пулемёт': '#6fb0e8', 'Штурмовое': '#9bb85a', 'Карабинное': '#c9b36a', 'Снайперское': '#d98b5f', 'Пулемётное': '#c96a6a', 'Дробовое': '#b58ad6', 'Лучевое': '#e06c9f', 'Рельсовое длинное': '#7f9cff', 'Рельсовое короткое': '#7f9cff', 'Гаусс': '#5fd3b0' };
+const roleColor = role => ROLE_COL[role] || '#56626e';
+const STAT_REF = { ergo: [0, 100], vel: [0, 2000], energy: [2, 5.5, 'log'], dmg: [0, 120], pierce: [0, 60], rate: [0, 900], spread: [12, 0], recoil: [6, 0], beam: [0, 20], dps: [0, 200], over: [0, 12], charge: [6, 0], align: [0, 1], heatkw: [20, 0] };
+function statFrac(key, v) { const R = STAT_REF[key]; if (!R || typeof v !== 'number' || !isFinite(v)) return null; const x = R[2] === 'log' ? Math.log10(Math.max(1, v)) : v; return clamp((x - R[0]) / (R[1] - R[0]), 0, 1); }
 
 // ---------- lights ----------
 scene.add(new T.HemisphereLight(0xa9bccf, 0x2b2621, .42));
@@ -1160,6 +1165,19 @@ const BM = {
 };
 // a pegboard texture: dark holes on a 25 mm grid
 function pegMat(w, h) { const t = dataTex(64, 64, (x, y) => { const d = Math.hypot((x % 16) - 8, (y % 16) - 8); return d < 3 ? [14, 17, 20] : [52, 59, 68]; }, true); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / .1, h / .1); return std({ map: t, roughness: .8, metalness: .3 }); }
+// elegant bodies (Alex, 18 Dec: «корпуса элегантнее»): a softly rounded box (radius 1.2 cm, bevelled, so the edge catches
+// a highlight), a recessed seam a third of the way down, and a thin light line along the top front edge in the centre tier
+const _rbCache = new Map();
+function rbox(w, h, d, mat, x, y, z, parent, opt = {}) {
+  const r = Math.min(opt.r || .012, w / 4, h / 4), key = [w, h, d, r].map(v => v.toFixed(3)).join(); let geo = _rbCache.get(key);
+  if (!geo) { const sh = new T.Shape(), a = w / 2 - r, b = h / 2 - r; sh.moveTo(-a, -h / 2); sh.lineTo(a, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -b); sh.lineTo(w / 2, b); sh.quadraticCurveTo(w / 2, h / 2, a, h / 2); sh.lineTo(-a, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, b); sh.lineTo(-w / 2, -b); sh.quadraticCurveTo(-w / 2, -h / 2, -a, -h / 2);
+    geo = new T.ExtrudeGeometry(sh, { depth: d - r * .8, bevelEnabled: true, bevelThickness: r * .4, bevelSize: r * .4, bevelSegments: 2, curveSegments: 4 }); geo.translate(0, 0, -(d - r * .8) / 2); geo.computeVertexNormals(); _rbCache.set(key, geo); }
+  const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m);
+  const B = BM[BENCH.tier] || BM.center;
+  if (opt.seam !== false) { const sm = new T.Mesh(new T.BoxGeometry(w * .94, .003, .002), B.dark); sm.position.set(x, y + h * .18, z + d / 2 + .0005); parent.add(sm); }
+  if (opt.glow && BENCH.tier === 'center') { const gl = new T.Mesh(new T.BoxGeometry(w * .9, .0025, .003), B.glow); gl.position.set(x, y + h / 2 - .006, z + d / 2 + .0008); parent.add(gl); }
+  return m;
+}
 // a box in a parent, with the material of the tier
 function bbox(w, h, d, mat, x, y, z, parent, shadow = true) { return box(w, h, d, mat, x, y, z, parent, shadow); }
 
@@ -1181,8 +1199,8 @@ function buildBench(tier) {
   const X0 = -6.8, X1 = -5.3, Z0 = -1.95, Z1 = -1.05, W = X1 - X0, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2;
   bbox(W, .06, Z1 - Z0, B.top, CX, SB.y - .03, CZ, g);
   bbox(W + .02, .02, .03, B.trim, CX, SB.y - .005, Z1 + .005, g, false);   // front edge trim
-  { const f = bbox(W, .36, .04, B.panel, CX, SB.y - .24, Z1 - .06, g); f.rotation.x = -.22; }
-  bbox(W - .1, .52, .7, B.dark, CX, .26, CZ - .05, g);
+  { const f = bbox(W, .36, .04, B.panel, CX, SB.y - .24, Z1 - .06, g); f.rotation.x = -.22; BENCH.apron = f; }
+  rbox(W - .1, .52, .7, B.panel, CX, .26, CZ - .05, g, { glow: true });
   // the variants drawer under the desk front: a face, a handle, a cool strip; it slides out (stage 4)
   { const d = new T.Group(); d.position.set(CX + .35, .52, Z1 - .16); g.add(d); BENCH.drawer = d;
     bbox(.78, .16, .5, B.panel, 0, 0, -.25, d); bbox(.8, .17, .02, B.trim, 0, 0, .005, d); bbox(.22, .018, .03, B.dark, 0, .03, .025, d, false); bbox(.5, .006, .01, B.glow, 0, -.055, .017, d, false);
@@ -1209,7 +1227,7 @@ function buildBench(tier) {
     tool(-6.85, .16, .008, M.plate); tool(-6.75, .12, .011, B.dark); tool(-5.25, .2, .006, M.plate); tool(-5.15, .09, .013, M.yellow); }
   // ---- left wing: the model stand ----
   { const st = new T.Group(); st.position.set(STAND.x, 0, STAND.z); st.rotation.y = STAND.yaw; g.add(st); BENCH.stand = st;
-    bbox(STAND.w + .06, .86, .5, B.dark, 0, .43, -.12, st); bbox(STAND.w + .08, .03, .52, B.top, 0, .875, -.12, st);
+    rbox(STAND.w + .06, .86, .5, B.panel, 0, .43, -.12, st, { glow: true }); rbox(STAND.w + .08, .03, .52, B.top, 0, .875, -.12, st, { r: .008, seam: false });
     bbox(STAND.w + .06, 1.24, .04, B.panel, 0, 1.5, -.36, st); bbox(STAND.w - .02, 1.16, .01, B.standBack, 0, 1.5, -.335, st, false);
     for (const s of [-1, 1]) bbox(.04, 1.26, .06, B.trim, s * (STAND.w / 2 + .03), 1.5, -.32, st);
     BENCH.standSlots = [];
@@ -1237,20 +1255,22 @@ function buildBench(tier) {
       rows.push({ role, name, i, d, g: row, strip, tag, items: [] });
       z -= d + RACK.gap;   // a clear strip between rows: two parts in neighbouring rows never come closer than a centimetre
     });
-    bbox(RACK.w + .04, RACK.y0 - .02, .42 - z, B.dark, 0, (RACK.y0 - .02) / 2, (z + .42) / 2, rk);   // the cabinet under the rows
+    rbox(RACK.w + .04, RACK.y0 - .02, .42 - z, B.panel, 0, (RACK.y0 - .02) / 2, (z + .42) / 2, rk, { glow: true });   // the cabinet under the rows
     // a pegboard behind the top row, 25 mm pitch (ПВ-027 «щит-тень»): cable spools, a meter, the tools in outline
     { const top = RACK.y0 + RACK_ROWS.length * RACK.rise, h = 2.0 - top, pz = z - .02;
       bbox(RACK.w + .04, h, .02, B.panel, 0, top + h / 2, pz, rk); const pb = bbox(RACK.w - .04, h - .06, .004, pegMat(RACK.w - .04, h - .06), 0, top + h / 2, pz + .012, rk, false);
-      [['power', -.3], ['heat', -.14], ['signal', .02]].forEach(([k, dx]) => { const c = LINKS[k].col; cyl(.045, .05, std({ color: c, roughness: .5, metalness: .1 }), dx, top + h * .72, pz + .05, 'z', rk, 18); cyl(.012, .07, B.trim, dx, top + h * .72, pz + .035, 'z', rk, 8); });
-      bbox(.16, .1, .04, B.dark, .26, top + h * .7, pz + .03, rk); bbox(.1, .05, .005, B.glow, .26, top + h * .72, pz + .052, rk, false);
-      for (const [x, l] of [[-.3, .14], [-.2, .18], [-.1, .1], [.05, .16], [.18, .12]]) { bbox(.01, l, .006, B.trim, x, top + h * .32, pz + .02, rk, false); }
+      // the «Цепи» screen takes the left of the board (05d-mfd.js); the cable spools stand in a column on the right, each
+      // with its word: the legend of the cable colours the player wires with (v4.1: no screen that means nothing)
+      BENCH.pegZ = pz; bbox(.63, .44, .025, B.dark, -.13, top + h * .5, pz + .004, rk);
+      [['power', 'ПИТАНИЕ'], ['signal', 'СИГНАЛ'], ['heat', 'ТЕПЛО']].forEach(([k, word], i) => { const c = LINKS[k].col, y = top + h * (.78 - i * .25); cyl(.036, .045, std({ color: c, roughness: .5, metalness: .1 }), .3, y, pz + .04, 'z', rk, 18); cyl(.01, .06, B.trim, .3, y, pz + .03, 'z', rk, 8);
+        const t = board(.14, .03, 900, signDraw(word, null, '#e9e4d8', '#15191e', LINKS[k].css), rk); t.position.set(.3, y - .055, pz + .015); });
     }
     for (const s of [-1, 1]) bbox(.02, .44, .42 - z, B.trim, s * (RACK.w / 2 + .012), RACK.y0 + .2, (z + .42) / 2, rk);
   }
   // ---- beyond the rack: a cabinet of standard modules within reach (ПВ-027: the shelf 6,5 m away moves to the bench's
   // right end; the shop's own shelf stays). It closes the right side of the frame the way the stand closes the left.
   { const cb = new T.Group(); cb.position.set(STDCAB.x, 0, STDCAB.z); cb.rotation.y = STDCAB.yaw; g.add(cb); BENCH.stdCab = cb;
-    bbox(.74, 2.04, .42, B.dark, 0, 1.02, -.21, cb); bbox(.7, 1.96, .01, B.standBack, 0, 1.04, -.405, cb, false);
+    rbox(.74, 2.04, .42, B.panel, 0, 1.02, -.21, cb, { r: .02, glow: true }); bbox(.7, 1.96, .01, B.standBack, 0, 1.04, -.405, cb, false);
     for (const s of [-1, 1]) bbox(.03, 2.06, .44, B.trim, s * .37, 1.03, -.2, cb);
     BENCH.stdSlots = [];
     STD_HAND.forEach((sid, i) => { const y = 1.78 - Math.floor(i / 2) * .3, x = (i % 2 ? .17 : -.17); bbox(.32, .012, .3, B.top, x, y - .012, -.15, cb); bbox(.3, .003, .006, B.glow, x, y - .004, .005, cb, false);
@@ -1945,7 +1965,11 @@ const typeOpen = t => S.allOpen || TYPES[t].unlock <= S.course.i + 1;
 const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= S.course.i + 1;
 const shipOpen = () => S.allOpen || S.course.i >= 8;
 // a flag keeps the time it was last raised: a lesson counts only what happened after it began
-function flag(f) { S.flags[f] = S.clock || 1e-6; mark('course', 'goal'); }
+// the bench's log (v4.1): a few flags become events with a short line, for the log screen on the stand's base
+const EV_TEXT = { installed: f => 'деталь в гнезде: ' + (f.split('_')[1] || ''), screwed: () => 'узел затянут', cable: f => 'кабель: ' + ({ power: 'питание', signal: 'сигнал', heat: 'тепло' }[f.split('_')[1]] || ''), took_off: () => 'оружие снято с тисков', stripped_model: () => 'модель разобрана', measured: f => 'замер на рубеже', shroud: () => 'кожух на раме', tier_frontier: () => 'верстак: фронтир', tier_center: () => 'верстак: центр', stamped: () => 'клеймо', proof_any: () => 'проба 125%' };
+function flag(f) { S.flags[f] = S.clock || 1e-6; mark('course', 'goal');
+  const key = Object.keys(EV_TEXT).find(k => f === k || (f.startsWith(k + '_') && (k === 'installed' || k === 'cable')));
+  if (key && !(key === 'installed' && f === 'installed') && !(key === 'cable' && f === 'cable')) { (S.events = S.events || []).push({ kind: key.split('_')[0] === 'took' ? 'took' : key.split('_')[0] === 'stripped' ? 'strip' : key.split('_')[0], text: EV_TEXT[key](f), t: S.clock }); if (S.events.length > 30) S.events.shift(); mark('bench'); } }
 
 // ---------- messages ----------
 let sayTimer = 0;
@@ -2286,7 +2310,7 @@ function freeZone() {
   return { W, H: Hh, x0: 0, x1: W, y0: 0, y1: Hh - BENCH_RESERVE() };
 }
 function freeZones() { return [freeZone()]; }
-const BENCH_RESERVE = () => S.mode ? 200 : 56;   // the bottom strip the bench keeps for its readout
+const BENCH_RESERVE = () => 56;   // v4.1: the bench's readout lives on its screens; only the message line keeps the bottom strip
 function H_ZONE_BOTTOM(Hh) { return Hh - 56; } // the say line lives in the bottom strip
 const fitCam = new T.PerspectiveCamera(62, 16 / 9, .01, 100);
 // distance at which the box spans `fw` of the screen width or `fh` of its height, whichever comes first
@@ -2350,7 +2374,7 @@ function benchFit(now) {
   // an exploded view leaves room on each side only for the numbered tags beside the parts (about 84 px: at 72 the pistol spread sat at 68–73% of the frame depending on dust and shadow noise in the pixel mask), so the
   // camera comes as close as the spread allows (second acceptance: the camera stood too far back on the spread)
   const ex = LOOK.explode || LOOK.xT > .01, padPx = 84;
-  for (const q of freeZones()) { const zw = q.x1 - q.x0, zh = q.y1 - q.y0, mw = ex ? Math.max(.5, 1 - 2 * padPx / zw) : .99, mh = ex ? Math.max(.5, 1 - 2 * padPx / zh) : .92;
+  for (const q of freeZones()) { const zw = q.x1 - q.x0, zh = q.y1 - q.y0, mw = ex ? Math.max(.5, 1 - 2 * padPx / zw) : whole ? .95 : .99, mh = ex ? Math.max(.5, 1 - 2 * padPx / zh) : whole ? .9 : .92;
     const g = fitPoints(pts, camDir(), zw / q.W * mw, zh / q.H * mh, q.W / q.H, BENCH_FOV); if (g && (!f || g.d < f.d * .97)) { f = g; z = q; } }
   if (!f) { BV.fit = null; return; }
   BV.fit = { d: f.d, c: f.c, off: ((z.x0 + z.x1) / 2 - z.W / 2), offY: ((z.y0 + z.y1) / 2 - z.H / 2), W: z.W, H: z.H, z };
@@ -3248,11 +3272,15 @@ function standTag(i) {
   if (!s.tag) { s.tag = board(.34, .044, 900, (g, w, h) => drawStandTag(g, w, h, i), BENCH.stand); s.tag.position.set(STAND.w / 2 - .2, s.y - .1, -.315); }
   s.tag.userData.redraw();
 }
+// the model's card: its role's colour, three bars of what it does (hit, rate, accuracy), the name and calibre small
 function drawStandTag(g, w, h, i) {
-  const s = BENCH.standSlots[i], it = s.item || s.left; g.fillStyle = '#15191e'; g.fillRect(0, 0, w, h); g.fillStyle = s.item ? '#8fd3e0' : '#5a6672'; g.fillRect(0, 0, h * .1, h);
-  if (!it) return; const cal = it.w.parts.barrel && it.w.parts.barrel.type === 'barrel' ? calName('hand', it.w.parts.barrel.p.cal) : it.mode === 'beam' ? 'луч' : it.mode === 'rail' ? 'болванка' : '';
-  g.fillStyle = s.item ? '#e9e4d8' : '#7d8a95'; g.font = `600 ${h * .44}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(`${it.name}`, h * .3, h * .33);
-  g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .3}px ${MONO}`; g.fillText(`${roleName(it) || ''}${cal ? ' · ' + cal : ''}${s.item ? '' : ' · взята'}`, h * .3, h * .74);
+  const s = BENCH.standSlots[i], it = s.item || s.left; g.fillStyle = '#10161c'; g.fillRect(0, 0, w, h); if (!it) return;
+  const col = roleColor(it.role), st = it.c.st, cal = it.w.parts.barrel && it.w.parts.barrel.type === 'barrel' ? calName('hand', it.w.parts.barrel.p.cal) : it.mode === 'beam' ? 'луч' : 'болванка';
+  g.fillStyle = s.item ? col : '#33404c'; g.fillRect(0, 0, h * .14, h);
+  const bars = [statFrac('energy', st.energy || (st.beam || 0) * 1000), statFrac('rate', st.rate || 0), statFrac('spread', st.spread)];
+  bars.forEach((f, j) => { const y = h * (.18 + j * .27); g.fillStyle = '#26303b'; g.fillRect(w * .62, y, w * .34, h * .16); g.fillStyle = s.item ? col : '#56626e'; g.fillRect(w * .62, y, w * .34 * (f || 0), h * .16); });
+  g.fillStyle = s.item ? '#e9e4d8' : '#7d8a95'; g.font = `600 ${h * .3}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(it.name, h * .3, h * .34);
+  g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .22}px ${MONO}`; g.fillText(`${it.role} · ${cal}`, h * .3, h * .72);
 }
 // the role a model has in its passport; stage 5 fills it from the parts (weaponRole), until then the class name
 function roleName(it) { return weaponRole(it.w, it.c) || ''; }
@@ -3278,7 +3306,7 @@ function setTier(t) {
   const keep = BENCH.standSlots.map(s => [s.item, s.left]); BENCH.tier = t; BENCH.drawerOpen = false; buildBench(t);
   keep.forEach(([it, left], i) => { const s = BENCH.standSlots[i]; s.left = left; if (it) standHang(i, it); }); standDress();
   if (S.grab) { S.grab = null; } for (const pt of S.tray.hand) { pt.held = false; pt.presentSock = null; } clearModelGhosts(); if (t !== 'center') STRIP.plan = null; if (ghostG) showExample(false);
-  layoutTray('hand'); rackLights(); showRings(); rackHover(null); mark('bench', 'goal', 'course'); flag('tier_' + t); BV.fitT = 0;
+  layoutTray('hand'); rackLights(); showRings(); rackHover(null); buildMfds(); mark('bench', 'goal', 'course'); flag('tier_' + t); BV.fitT = 0;
   if (typeof document !== 'undefined' && !TEST) { const b = $('tierBtn'); if (b) b.textContent = t === 'center' ? 'Верстак: центр' : 'Верстак: фронтир'; }
   say(t === 'center' ? 'Центральный мир: руки из гнёзд держат детали, голограммы показывают место и порядок.' : 'Фронтир: тиски, зажимы, лампа и твои руки. Рук и голограмм нет, всё остальное то же.');
 }
@@ -3313,8 +3341,7 @@ function standToVise(i) {
 }
 buildStand();
 // the three ways in, written where they are (ТЗ 4.3: видны в мире, без меню на весь экран)
-{ const st = sign('1 · ГОТОВОЕ', 'модель со стенда — сразу на огневой рубеж', 1.3, .2, 0, 2.3, -.3, 0, '#8fd3e0'); BENCH.stand.add(st); st.position.set(0, 2.32, -.33);
-  const b = sign('2 · СОБРАТЬ МОДЕЛЬ  ·  3 · С НУЛЯ', 'модель в тиски и «Разобрать» · или своя сборка от станков', 1.7, .2, -6.05, 2.5, -1.7, 0, '#8fd3e0'); }
+{   const b = sign('2 · СОБРАТЬ МОДЕЛЬ  ·  3 · С НУЛЯ', 'модель в тиски и «Разобрать» · или своя сборка от станков', 1.7, .2, -6.05, 2.5, -1.7, 0, '#8fd3e0'); }
 // the standard cabinet holds three of each module, standing on its shelf the way the shop's shelf shows them
 for (const sl of BENCH.stdSlots) for (let k = 0; k < 3; k++) { const m = buildPartMesh(null, 'hand', sl.sid); m.rotation.y = Math.PI / 2; BENCH.stdCab.add(m); const lb = localBox(m); m.position.set(sl.x + (k - 1) * .095, sl.y - lb.min.y + .002, -.14); }
 
@@ -3382,6 +3409,175 @@ function cableHints() {
     const g = new T.BufferGeometry().setFromPoints([portPos(w, c.a[0], c.a[1]), portPos(w, c.b[0], c.b[1])]), l = new T.Line(g, GHOST_LINE); l.computeLineDistances(); l.renderOrder = 7; l.userData.tag = 1; w.group.add(l); S.cableHints.push(l);
   }
 }
+
+// ---------- the bench's screens: the interface moves onto the console (v4.1, решение Лёши 18 дек: «максимально на MFD») ----------
+// Star Citizen keeps a ship's state on its MFDs and the interaction label at the pointer, not in a strip across the view.
+// The bench does the same. «Цепи» on the pegboard over the rack: the five chains, a row lit lights its parts on the weapon.
+// «Изделие» on the backdrop over the vise: name, role, mass and balance, the side schema, the bench's prediction and the
+// numbers. The control strip on the desk's front apron: take off, explode, lay apart, example, leave, and the logic board's
+// settings when a board stands in the frame. A screen answers the hand cursor by the region under it (the ray's uv).
+// Line height on the final frame is held to the text norm of ПВ-026 (18–24 px); the test measures it.
+const MFD = { list: [], by: {} };
+const MFD_INK = { center: { bg: '#0c1218', bar: '#16202a', ink: '#e9e4d8', dim: '#8fa0ad', acc: '#8fd3e0', line: 'rgba(110,160,190,.12)' },
+  frontier: { bg: '#15110c', bar: '#221a12', ink: '#f0c98a', dim: '#a38a66', acc: '#f2b45a', line: 'rgba(200,150,90,.12)' } };
+const mfdInk = () => MFD_INK[BENCH.tier] || MFD_INK.center;
+// text that never runs past its cell: the size comes down until it fits (but not below 85%, the line norm is checked on the frame)
+function txtFit(g, s, x, y, size, maxW, color, weight = 500, font = FONT, align = 'left') { g.font = `${weight} ${size}px ${font}`; const w = g.measureText(s).width; let z = size; if (w > maxW) z = Math.max(size * .85, size * maxW / w); g.font = `${weight} ${z}px ${font}`; let t = s; while (g.measureText(t).width > maxW && t.length > 3) t = t.slice(0, -2) + '…'; txt(g, t, x, y, z, color, weight, font, align); }
+function mfdMake(key, parent, w, h, ppm, draw, pos, rot, minFont) {
+  const b = board(w, h, ppm, (g, W, H) => { const r = []; draw(g, W, H, r); m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
+  const m = { key, board: b, w, h, regions: [], draw, minFont }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
+}
+// a region is [x0, y0, x1, y1] in 0..1 of the canvas (y down), an id and the cursor's words for it
+const reg = (r, W, H, x0, y0, x1, y1, id, words) => r.push({ x0: x0 / W, y0: y0 / H, x1: x1 / W, y1: y1 / H, id, words });
+function mfdRegion(key, uv) { const m = MFD.by[key]; if (!m || !uv) return null; const x = uv.x, y = 1 - uv.y; return m.regions.find(q => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) || null; }
+// ---- one picture at every distance (Alex, 18 Dec): the drawing carries the real state and reads from the overview; the words
+// are small and come readable when the player leans in (wheel or Z). Text sizes are fractions of the canvas, about 10 px on
+// the overview frame and 25–50 px at 2.5–5× zoom.
+const ST_COL = { ok: '#7fc89a', warn: '#f2b45a', fail: '#e0644a', na: '#3d4853' };
+const SHORT = { housing: 'рама', barrel: 'ствол', emitter: 'эмиттер', rails: 'рельсы', action: 'затвор', feed: 'подача', power: 'ячейка', cap: 'конденсатор', cooler: 'радиатор', logic: 'плата', optic: 'прицел', stock: 'приклад', brake: 'тормоз', coil: 'катушка', lens: 'фокусер', shroud: 'кожух' };
+const shortOf = p => p ? (p.std ? SHORT[STD[p.std].slot] || STD[p.std].name : SHORT[p.type] || p.type) : '';
+// the parts of a chain in the order the energy, the round or the heat goes through them; null = a place with nothing in it yet
+function chainNodes(w, key) {
+  const P = w.parts, B = P.barrel, cool = P.cool || (P.aux && P.aux.type === 'cooler' ? P.aux : null), cons = P.muzzle && P.muzzle.type === 'coil' ? P.muzzle : B;
+  if (key === 'mount') return [w.housing, ...Object.values(P)];
+  if (key === 'feed') return [P.feed || null, P.action || null, B || null];
+  if (key === 'power') return [P.power || null, ...(P.cap ? [P.cap] : []), cons || null];
+  if (key === 'signal') return [{ trig: true }, ...(P.logic ? [P.logic] : []), (B && B.type === 'rails' ? P.cap : cons) || null];
+  if (key === 'heat') return [B || null, cool || null];
+  return [];
+}
+const linked = (w, a, b) => !!(a && b && w.cables.some(c => { const A = a.trig ? w.housing.uid : a.uid; return (c.a[0] === A && c.b[0] === b.uid) || (c.b[0] === A && c.a[0] === b.uid); }));
+function drawChains(g, W, H, r) {
+  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
+  const w = S.wpn.hand, c = w.housing ? compute(w) : null, fs = H * .055;
+  txt(g, 'ЦЕПИ', W * .03, H * .06, fs, k.dim, 700); g.fillStyle = c ? (c.ready ? ST_COL.ok : ST_COL.fail) : ST_COL.na; g.fillRect(W * .2, H * .045, W * .77, H * .03);
+  txt(g, c ? (c.ready ? 'стреляет' : 'не стреляет') : 'рамы нет', W * .97, H * .1, fs * .85, k.dim, 500, FONT, 'right');
+  const rh = H * .165;
+  CHAIN_NAMES.forEach(([key, name], i) => {
+    const y = H * .15 + i * rh, cy = y + rh * .5, ch = c && c.chains[key], st = ch ? ch.state : 'na', col = ST_COL[st];
+    g.fillStyle = HI.key === key ? 'rgba(240,138,75,.16)' : 'rgba(255,255,255,.025)'; g.fillRect(W * .02, y + rh * .08, W * .96, rh * .84);
+    g.fillStyle = col; g.fillRect(W * .02, y + rh * .08, W * .012, rh * .84);
+    txt(g, name, W * .045, y + rh * .26, fs * .8, k.dim, 600);
+    const nodes = c ? chainNodes(w, key) : [], x0 = W * .06, x1 = W * .95;
+    if (key === 'mount') {   // every part a square, coloured by its screws: the fastening at a glance
+      const n = Math.max(1, nodes.length), sw = Math.min(W * .06, (x1 - x0) / n * .7);
+      nodes.forEach((p, j) => { const x = x0 + (j + .5) * (x1 - x0) / n, ss = p ? screwState(p) : 'out'; g.fillStyle = ss === 'ok' ? ST_COL.ok : ss === 'loose' ? ST_COL.warn : '#56626e'; g.fillRect(x - sw / 2, cy - sw * .35, sw, sw * .7); txt(g, shortOf(p), x, cy + sw * .55, fs * .75, k.dim, 500, FONT, 'center'); });
+    } else if (st !== 'na' && nodes.length) {   // the path: a node per part, a line per cable, hollow where a part is missing
+      const n = nodes.length, xs = nodes.map((_, j) => x0 + W * .05 + j * (x1 - x0 - W * .1) / Math.max(1, n - 1));
+      for (let j = 0; j < n - 1; j++) { const ok = key === 'feed' ? !!(nodes[j] && nodes[j + 1]) : linked(w, nodes[j], nodes[j + 1]); g.strokeStyle = ok ? col : '#3d4853'; g.lineWidth = H * (ok ? .012 : .006); g.setLineDash(ok ? [] : [H * .02, H * .015]); g.beginPath(); g.moveTo(xs[j], cy); g.lineTo(xs[j + 1], cy); g.stroke(); g.setLineDash([]); }
+      nodes.forEach((p, j) => { g.beginPath(); g.arc(xs[j], cy, H * .026, 0, 7); if (p) { g.fillStyle = col; g.fill(); } else { g.strokeStyle = '#56626e'; g.lineWidth = H * .006; g.stroke(); } txt(g, p && p.trig ? 'спуск' : p ? shortOf(p) : 'нет', xs[j], cy + H * .055, fs * .75, p ? k.dim : '#56626e', 500, FONT, 'center'); });
+    } else txt(g, ch ? 'не нужна этому оружию' : '—', W * .5, cy, fs * .7, '#56626e', 500, FONT, 'center');
+    reg(r, W, H, 0, y, W, y + rh, 'chain:' + key, [name[0] + name.slice(1).toLowerCase() + ': ' + (ch ? { ok: 'норма', warn: 'замечание', fail: 'не работает', na: 'не нужна' }[st] : 'нет рамы'), (ch ? ch.text : '') + ' · нажми: подсветить детали цепи']);
+  });
+}
+// ---- «Изделие»: the weapon from the side, its centre of mass against the grip, and its numbers as bars against a yardstick
+function drawItem(g, W, H, r) {
+  const k = mfdInk(), w = S.wpn.hand, fs = H * .055; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
+  if (!w.housing) { g.strokeStyle = '#3d4853'; g.setLineDash([H * .03, H * .02]); g.lineWidth = H * .008; g.strokeRect(W * .05, H * .3, W * .4, H * .3); g.setLineDash([]); txt(g, 'тиски пусты: рама со стойки, модель со стенда или своя сборка', W * .5, H * .85, fs, k.dim, 500, FONT, 'center'); reg(r, W, H, 0, 0, W, H, 'item', ['Экран «Изделие»', 'покажет оружие, когда в тисках будет рама']); return; }
+  const c = compute(w), role = weaponRole(w, c);
+  // the role as a coloured band across the top: one colour per role, the same as on the stand's tags
+  g.fillStyle = roleColor(role); g.fillRect(0, 0, W, H * .035);
+  txt(g, weaponClass(w, c), W * .02, H * .1, fs * 1.15, k.ink, 700); txt(g, (role || 'без ствола') + ' · рама Р-' + w.housing.p.size + ' · ' + fmt(c.kg, c.kg < 10 ? 2 : 0) + ' кг', W * .53, H * .1, fs * .9, k.dim, 500, FONT, 'right');
+  g.save(); g.translate(W * .01, H * .16); drawSchema(g, W * .53, H * .8); g.restore();
+  // bars: what the bench predicts, against the yardstick of the hand scale
+  const rows = c.mode ? statRows(c, 'hand').filter(q => q[0] !== 'kg' && STAT_REF[q[0]]) .slice(0, 7) : [], bx = W * .57, bw = W * .4, rh2 = H * .8 / Math.max(5, rows.length);
+  rows.forEach((q, i) => { const y = H * .17 + i * rh2, f = statFrac(q[0], c.st[q[0] === 'heatkw' ? 'heatKw' : q[0] === 'energy' && c.mode === 'rail' ? 'energy' : q[0]]);
+    txt(g, q[1], bx, y + rh2 * .25, fs * .78, k.dim, 500); txt(g, q[2], bx + bw, y + rh2 * .25, fs * .78, k.ink, 600, MONO, 'right');
+    g.fillStyle = '#1f2a35'; g.fillRect(bx, y + rh2 * .52, bw, rh2 * .28); if (f != null) { g.fillStyle = f > .66 ? ST_COL.ok : f > .33 ? k.acc : ST_COL.warn; g.fillRect(bx, y + rh2 * .52, bw * f, rh2 * .28); } });
+  if (!c.mode) txt(g, 'нет ствола: стрелять нечем', bx, H * .5, fs, ST_COL.warn, 600);
+  if (c.issues.length) { g.fillStyle = c.issues[0][0] === 'fail' ? ST_COL.fail : ST_COL.warn; g.beginPath(); g.arc(W * .97, H * .1, H * .03, 0, 7); g.fill(); }
+  const pr = predictLine(w);
+  reg(r, W, H, 0, 0, W, H, 'item', [weaponClass(w, c) + (role ? ' · ' + role : ''), (pr ? 'расчёт верстака: ' + pr + '. ' : '') + (c.issues.length ? '! ' + c.issues[0][1] : 'стенд проверит расчёт')]);
+}
+// ---- the control strip: a pictogram per action, the key under it small; the logic board's settings as switches
+const MFD_BTNS = [['off', 'снять', 'E'], ['xp', 'разнос', 'V'], ['model', 'разбор', ''], ['ex', 'пример', 'H'], ['exit', 'выйти', 'Q']];
+function icon(g, id, x, y, s, col) {
+  g.strokeStyle = col; g.fillStyle = col; g.lineWidth = s * .12; g.lineCap = 'round'; g.beginPath();
+  if (id === 'off') { g.moveTo(x, y + s * .5); g.lineTo(x, y - s * .45); g.moveTo(x - s * .35, y - s * .1); g.lineTo(x, y - s * .45); g.lineTo(x + s * .35, y - s * .1); }
+  else if (id === 'xp') { for (const [dx, dy] of [[-.45, -.3], [.45, -.3], [-.45, .3], [.45, .3]]) g.rect(x + dx * s - s * .14, y + dy * s - s * .14, s * .28, s * .28); }
+  else if (id === 'model') { g.moveTo(x - s * .5, y - s * .2); g.lineTo(x + s * .5, y - s * .2); g.moveTo(x - s * .5, y + s * .2); g.lineTo(x + s * .1, y + s * .2); g.moveTo(x + s * .2, y + s * .05); g.lineTo(x + s * .45, y + s * .35); }
+  else if (id === 'ex') { g.setLineDash([s * .12, s * .1]); g.rect(x - s * .45, y - s * .25, s * .9, s * .5); }
+  else if (id === 'exit') { g.rect(x - s * .3, y - s * .45, s * .45, s * .9); g.moveTo(x + s * .05, y); g.lineTo(x + s * .55, y); g.moveTo(x + s * .35, y - s * .2); g.lineTo(x + s * .55, y); g.lineTo(x + s * .35, y + s * .2); }
+  g.stroke(); g.setLineDash([]);
+}
+function drawControls(g, W, H, r) {
+  const k = mfdInk(), w = S.wpn.hand; g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const L = w.parts.logic;
+  const items = MFD_BTNS.filter(b => b[0] !== 'model' || (BENCH.tier === 'center' && w.housing && Object.keys(w.parts).length)).filter(b => b[0] !== 'ex' || BENCH.tier === 'center');
+  if (L) items.push(['l:mode', 'режим', ['один', 'очередь', 'авто'][w.logic.mode]], ['l:cut', 'отсечка', w.logic.cut ? w.logic.cut + '%' : 'выкл'], ['l:auto', 'автоспуск', w.logic.auto ? 'вкл' : 'выкл']);
+  const bw = W / items.length, fs = H * .16;
+  items.forEach(([id, label, key], i) => {
+    const x = i * bw, cx = x + bw / 2, logic = id.startsWith('l:'), hot = MFD.hot === id, on = id === 'xp' && LOOK.explode;
+    g.fillStyle = hot ? 'rgba(240,138,75,.22)' : '#121a22'; g.fillRect(x + W * .005, H * .1, bw - W * .01, H * .8);
+    const col = on || hot ? '#F08A4B' : logic ? k.acc : k.ink;
+    if (logic) { const s = id.slice(2); if (s === 'mode') for (let j = 0; j < 3; j++) { g.fillStyle = j <= w.logic.mode ? k.acc : '#33404c'; g.fillRect(cx - H * .25 + j * H * .18, H * .3, H * .13, H * .22); }
+      else if (s === 'cut') { const f = w.logic.cut / 100; g.fillStyle = '#33404c'; g.fillRect(cx - H * .4, H * .36, H * .8, H * .1); g.fillStyle = f ? k.acc : '#33404c'; g.fillRect(cx - H * .4, H * .36, H * .8 * f, H * .1); }
+      else { g.fillStyle = w.logic.auto ? k.acc : '#33404c'; g.fillRect(cx - H * .25, H * .3, H * .5, H * .22); g.fillStyle = k.bg; g.fillRect(w.logic.auto ? cx + H * .02 : cx - H * .22, H * .33, H * .2, H * .16); } }
+    else icon(g, id, cx, H * .42, H * .36, col);
+    txt(g, label + (key ? ' · ' + key : ''), cx, H * .78, fs, k.dim, 500, FONT, 'center');
+    reg(r, W, H, x, 0, x + bw, H, 'btn:' + id, [label[0].toUpperCase() + label.slice(1) + (logic ? ': ' + key : key ? ` (${key})` : ''), logic ? 'плата управления: нажми, чтобы переключить' : 'нажми']);
+  });
+}
+// ---- the stand's header: six places, each a tile in its role's colour; on the peg, in the hands, in the vise, at a glance
+function drawStandHead(g, W, H, r) {
+  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const n = BENCH.standSlots.length, tw = W / n, fs = H * .2;
+  BENCH.standSlots.forEach((s, i) => { const it = s.item || s.left, x = i * tw, where = s.item ? 'на стенде' : it ? it.where : 'пусто', col = it ? roleColor(it.role) : '#33404c';
+    g.fillStyle = s.item ? col : 'rgba(255,255,255,.05)'; g.fillRect(x + tw * .06, H * .14, tw * .88, H * .42); if (!s.item && it) { g.strokeStyle = col; g.lineWidth = H * .04; g.strokeRect(x + tw * .06, H * .14, tw * .88, H * .42); }
+    txt(g, it ? it.role : '—', x + tw / 2, H * .7, fs, k.ink, 600, FONT, 'center'); txt(g, where, x + tw / 2, H * .88, fs * .85, s.item ? k.dim : '#f2b45a', 500, FONT, 'center');
+    reg(r, W, H, x, 0, x + tw, H, 'slot:' + i, [it ? it.name + ' · ' + it.role : 'Пустое место', s.item ? 'на стенде · нажми на модель: взять или в тиски' : it ? 'сейчас: ' + where : '']); });
+}
+// ---- the bench's log on the stand's base, bottom left: the last things done, a glyph each, the words small
+const EV_ICON = { installed: ['+', '#8fd3e0'], screwed: ['◎', '#7fc89a'], cable: ['~', '#f2c14e'], took: ['↑', '#F08A4B'], strip: ['⇶', '#c9b36a'], measured: ['◉', '#7fc89a'], shroud: ['▭', '#9bb85a'], tier: ['◆', '#b58ad6'], stamped: ['✦', '#2f8fd8'], proof: ['!', '#e0644a'] };
+function drawLog(g, W, H, r) {
+  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const fs = H * .075, L = (S.events || []).slice(-6).reverse();
+  txt(g, 'журнал верстака', W * .03, H * .09, fs, k.dim, 600);
+  L.forEach((e, i) => { const y = H * .25 + i * H * .125, [ic, col] = EV_ICON[e.kind] || ['·', k.dim]; g.fillStyle = col; g.globalAlpha = 1 - i * .12; g.fillRect(W * .03, y - H * .05, H * .1, H * .1); g.globalAlpha = 1;
+    txt(g, ic, W * .03 + H * .05, y, H * .085, k.bg, 700, FONT, 'center'); txt(g, e.text, W * .03 + H * .15, y, fs, k.dim, 500); });
+  if (!L.length) txt(g, 'пока пусто', W * .03, H * .3, fs, '#56626e', 500);
+  reg(r, W, H, 0, 0, W, H, 'log', ['Журнал верстака', L.length ? L.map(e => e.text).join(' · ') : 'что сделано у верстака']);
+}
+// ---- under the rack, bottom right: how many parts each row holds, on the rack and in the drawer, a bar per role
+function drawRackStock(g, W, H, r) {
+  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const rows = BENCH.rows, n = rows.length, bw = W * .92 / n, fs = H * .08;
+  const cnt = {}; for (const p of S.tray.hand) { const ro = roleOf(p); cnt[ro] = cnt[ro] || [0, 0]; cnt[ro][p.drawer ? 1 : 0]++; }
+  const max = Math.max(4, ...Object.values(cnt).map(v => v[0] + v[1]));
+  txt(g, 'на стойке · в ящике', W * .04, H * .09, fs, k.dim, 600); txt(g, `всего ${S.tray.hand.length}`, W * .96, H * .09, fs, k.dim, 600, FONT, 'right');
+  rows.forEach((ro, i) => { const [a, b] = cnt[ro.role] || [0, 0], x = W * .04 + i * bw, base = H * .82, hh = H * .6, lit = S.selSock && rowsFor(S.selSock).includes(ro.role);
+    g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(x + bw * .12, base - hh, bw * .76, hh);
+    g.fillStyle = lit ? '#F08A4B' : k.acc; g.fillRect(x + bw * .12, base - hh * a / max, bw * .76, hh * a / max);
+    g.fillStyle = '#56626e'; g.fillRect(x + bw * .12, base - hh * (a + b) / max, bw * .76, hh * b / max);
+    txt(g, ro.name.slice(0, 4).toLowerCase(), x + bw / 2, H * .91, fs * .8, k.dim, 500, FONT, 'center');
+    reg(r, W, H, x, 0, x + bw, H, 'row:' + ro.role, [ro.name + `: ${a} на стойке, ${b} в ящике`, 'ряд стойки']); });
+}
+function buildMfds() {
+  for (const m of MFD.list) { bunpick(m.board); if (m.board.parent) m.board.parent.remove(m.board); const i = boards.indexOf(m.board); if (i >= 0) boards.splice(i, 1); } MFD.list = []; MFD.by = {};
+  const top = RACK.y0 + RACK_ROWS.length * RACK.rise, h = 2.0 - top, pz = BENCH.pegZ;
+  mfdMake('chains', BENCH.rack, .6, .42, 1100, drawChains, new T.Vector3(-.13, top + h * .5, pz + .018), null, .055 * .75);
+  mfdMake('item', BENCH.backdrop, 1.2, .4, 1000, drawItem, new T.Vector3(-6.05, SB.y + .93, -1.944), null, .055 * .78);
+  mfdMake('standHead', BENCH.stand, 1.3, .12, 1000, drawStandHead, new T.Vector3(0, 2.2, -.33), null, .2 * .85);
+  mfdMake('log', BENCH.stand, .9, .26, 1000, drawLog, new T.Vector3(.1, .68, .131), null, .075);
+  mfdMake('rackStock', BENCH.rack, .8, .26, 1000, drawRackStock, new T.Vector3(0, .76, .422), null, .064);
+  const ap = BENCH.apron; mfdMake('controls', ap, 1.36, .15, 1100, drawControls, new T.Vector3(0, .07, .0215), null, .16);
+}
+function mfdDraw() { for (const m of MFD.list) m.board.userData.redraw(); }
+// a press on a screen: the region under the cursor decides
+function mfdPress(key, uv) {
+  const q = mfdRegion(key, uv); if (!q) return; const [k, a] = q.id.split(':'), w = S.wpn.hand;
+  if (k === 'chain') { hoverChain(HI.key === a ? null : a); say(q.words.join('. ')); }
+  else if (k === 'btn') {
+    sfx('click'); tap && tap();
+    if (a === 'off') takeOff(); else if (a === 'xp') toggleExplode(); else if (a === 'model') stripModel(); else if (a === 'ex') showExample(!S.example); else if (a === 'exit') exitBench();
+    else if (a === 'l') { const s = q.id.split(':')[2]; if (s === 'mode') setLogic('mode', (w.logic.mode + 1) % 3); if (s === 'cut') setLogic('cut', [0, 60, 80, 95][([0, 60, 80, 95].indexOf(w.logic.cut) + 1) % 4]); if (s === 'auto') setLogic('auto', !w.logic.auto); }
+  }
+  mark('bench');
+}
+// what the cursor says over a screen, and the chain row it lights while it rests there
+function mfdHover(id, uv) {
+  if (!id || !id.startsWith('mfd:')) { if (MFD.hot) { MFD.hot = null; mark('bench'); } if (HI.fromMfd) { HI.fromMfd = false; hoverChain(null); } return null; }
+  const q = mfdRegion(id.slice(4), uv); const hot = q ? q.id.replace(/^btn:/, '') : null; if (hot !== MFD.hot) { MFD.hot = hot; mark('bench'); }
+  if (q && q.id.startsWith('chain:')) { const ch = q.id.slice(6); if (HI.key !== ch) { hoverChain(ch); HI.fromMfd = true; mark('bench'); } } else if (HI.fromMfd) { HI.fromMfd = false; hoverChain(null); mark('bench'); }
+  return q ? q.words : null;
+}
+buildMfds();
 
 // ---------- the master's course: eight lessons, then a free workshop ----------
 // Each lesson says why, lists steps the game checks by itself, can show a ghost example on the sockets (H),
@@ -3646,6 +3842,7 @@ function describe(id) {
   if (k === 'hstd') return [STD[a].name + ` · ${STD[a].kg} кг`, shipOpen() ? 'нажми: таль несёт на ложемент' : 'откроется восьмым уроком'];
   if (k === 'mach') { const m = machines[a]; return [MACHINES[a].name, m.job ? `работает: ${lc(m.job.name)}` : top && top.kind === 'ingot' ? 'нажми: выбрать деталь и параметры' : `делает: ${MACHINES[a].makes.map(t => lc(TYPES[t].name)).join(', ')}`]; }
   if (k === 'mpart') { const p = S.loose[a]; return p ? [`${p.name}, ${lc(MATS[p.mat].name)} Q${p.q}, ${fmt(p.kg, p.kg < 10 ? 2 : 0)} кг`, p.kg > HEAVY_KG ? 'нажми: таль несёт на ложемент' : 'нажми: взять'] : ['', '']; }
+  if (k === 'mfd') { const q = mfdRegion(a, S.pickUv); return q ? q.words : ['Экран верстака', '']; }
   if (k === 'stand') { const sl = BENCH.standSlots[a], it = sl && (sl.item || sl.left); return [it ? it.name + (roleName(it) ? ' · ' + roleName(it) : '') : 'Стенд моделей', sl && sl.item ? (S.hand.length ? 'руки заняты' : 'нажми: взять и пострелять') : handWeapon() && handWeapon().model ? 'нажми: повесить обратно' : it ? 'модель взята: ' + it.where : 'пусто']; }
   if (k === 'rack') { const it = S.rack[a]; return [it ? `${it.name} №${it.no}` : `Пирамида, ячейка ${+a + 1}`, it ? 'нажми: взять' : handWeapon() ? 'нажми: положить' : 'пусто']; }
   if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, pt.drawer ? 'нажми: на стойку, в свой ряд' : S.grab === pt ? 'нажми: вернуть на стойку' : pt.held ? 'ждёт у гнезда · нажми: сделать текущей' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
@@ -3678,10 +3875,12 @@ const pickRay = new T.Raycaster(), ndc = new T.Vector2();
 let locked = false; const mouse = { x: 0, y: 0 };
 function pick() {
   if (S.mode) {
-    ndc.set(mouse.x, mouse.y); pickRay.setFromCamera(ndc, camera); const hits = pickRay.intersectObjects(benchPick, false); if (!hits.length) return null;
+    // only what is in the scene answers: a build that left the vise keeps its socket rings in the list, and their stale
+    // matrices once caught the cursor over a screw of the new build (v4.1 fix)
+    ndc.set(mouse.x, mouse.y); pickRay.setFromCamera(ndc, camera); const hits = pickRay.intersectObjects(benchPick, false).filter(h => rooted(h.object)); if (!hits.length) { S.pickUv = null; return null; }
     let best = hits[0]; const near = hits[0].distance, tol = .015 * U(S.mode);
     for (const h of hits) { if (h.distance > near + tol) break; if ((h.object.userData.pri || 0) > (best.object.userData.pri || 0)) best = h; }
-    return best.object.userData.pick;
+    S.pickUv = best.uv || null; return best.object.userData.pick;
   }
   if ((locked && !workMode()) || TEST) ndc.set(0, 0); else ndc.set(mouse.x, mouse.y);
   pickRay.setFromCamera(ndc, camera); const hits = pickRay.intersectObjects(pickables, false); if (!hits.length) return null;
@@ -3739,6 +3938,7 @@ function benchPress(id, shift, dir = 1) {
   if (k === 'port') return portClick(+a, b);
   if (k === 'cable') return cableClick(+a);
   if (k === 'inst') return benchClickPart(+a);
+  if (k === 'mfd') return mfdPress(a, S.pickUv);
   if (k === 'stand') return standAct(+a);
   if (id === 'strip_model') return stripModel();
   if (id === 'drawer') return drawerAct();
@@ -3774,8 +3974,8 @@ function benchHtml() {
   html += `<div class="bb">${w.housing ? `<button data-b="off">${h ? 'Снять оружие' : 'Принять орудие'} <kbd>E</kbd></button>` : ''}${S.skill.screw && w.housing ? '<button data-b="strip">Разобрать <kbd>X</kbd></button>' : ''}${w.housing ? '<button data-b="xp">' + (LOOK.explode ? 'Собрать' : 'Разнести') + ' <kbd>V</kbd></button>' : ''}${w.housing && Object.keys(w.parts).length && BENCH.tier === 'center' ? '<button data-b="model">Разобрать модель</button>' : ''}<button data-b="ex">Пример <kbd>H</kbd></button><button data-b="exit">Выйти <kbd>Q</kbd></button></div></div>`;
   el.innerHTML = html; drawSchema();
 }
-function drawSchema() {
-  if (TEST) return; const cv = $('schema'); if (!cv || !S.mode) return; const g = cv.getContext('2d'), W = cv.width, Hh = cv.height, w = S.wpn[S.mode];
+function drawSchema(g0, W0, H0) {
+  if (TEST) return; const cv = g0 ? null : $('schema'); if (!g0 && (!cv || !S.mode)) return; const g = g0 || cv.getContext('2d'), W = g0 ? W0 : cv.width, Hh = g0 ? H0 : cv.height, w = g0 ? S.wpn.hand : S.wpn[S.mode];
   g.fillStyle = '#0c1218'; g.fillRect(0, 0, W, Hh); g.strokeStyle = 'rgba(110,160,190,.09)'; g.lineWidth = 1; for (let x = 0; x < W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, Hh); g.stroke(); } for (let y = 0; y < Hh; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
   txt(g, 'СХЕМА · вид сбоку', 8, 10, 10, '#6f8696', 600);
   if (!w.housing) { txt(g, 'нет корпуса', W / 2, Hh / 2, 12, GREY, 500, FONT, 'center'); return; }
@@ -3972,7 +4172,7 @@ function update(rdt) {
   if (S.mode) { const w = S.wpn[S.mode]; for (const k in w.rings) w.rings[k].userData.ring.material.opacity = .55 + .35 * Math.sin(S.clock * 6); hoverGhost(focusId && focusId.startsWith('sock:') && (S.mode !== 'hand' || BENCH.tier === 'center') ? focusId.slice(5) : null); }
   cableDangle();
   courseTick();
-  pickT -= rdt; if (pickT <= 0) { pickT = .05; const nf = (hw && inBooth() && !S.mode) ? null : pick(); if (nf !== focusId) { focusId = nf; showFocus(); portGlow(focusId); rackHover(focusId); } }
+  pickT -= rdt; if (pickT <= 0) { pickT = .05; const nf = (hw && inBooth() && !S.mode) ? null : pick(); const mw = S.mode === 'hand' ? mfdHover(nf, S.pickUv) : null; if (nf !== focusId || (mw && mw[0] !== S._mfdW)) { S._mfdW = mw && mw[0]; focusId = nf; showFocus(); portGlow(focusId); rackHover(focusId); } }
   boardT -= rdt; if (boardT <= 0) { boardT = .12; flush(); }
   if (TEST) return;
   if (sayTimer > 0) { sayTimer -= rdt; if (sayTimer <= 0) $('say').className = 'say'; }
@@ -4002,7 +4202,7 @@ function flush() {
     else if (d === 'range') rangeTablo.userData.redraw(); else if (d === 'ship') shipTablo.userData.redraw();
     else if (d === 'pass') { passBoard.userData.redraw(); passportsHtml(); }
     else if (d === 'course') { courseBoard.userData.redraw(); courseBoard2.userData.redraw(); courseHtml(); }
-    else if (d === 'bench') benchHtml();
+    else if (d === 'bench') { benchHtml(); if (S.mode === 'hand' || S.flags.bench_hand) mfdDraw(); }
     else if (d === 'cards') { for (const id in machines) machines[id].disp.userData.redraw(); }
     else if (d === 'goal' && !TEST) { $('goal').textContent = goal(); keysHtml(); }
   }
@@ -4083,7 +4283,7 @@ function aimTick(dt) {
   }
   const st = $('stage'), r = canvas.getBoundingClientRect(), px = v => ((v + 1) / 2 * r.width).toFixed(0) + 'px', py = v => ((1 - v) / 2 * r.height).toFixed(0) + 'px';
   const ax = px(AIM.x), ay = py(AIM.y), hx = px(mouse.x), hy = py(mouse.y), key = ax + ay + hx + hy;
-  if (st._aim !== key) { st._aim = key; st.style.setProperty('--ax', ax); st.style.setProperty('--ay', ay); st.style.setProperty('--hx', locked ? hx : ax); st.style.setProperty('--hy', locked ? hy : ay); }
+  if (st._aim !== key) { st._aim = key; st.style.setProperty('--ax', ax); st.style.setProperty('--ay', ay); st.style.setProperty('--hx', locked || S.mode ? hx : ax); st.style.setProperty('--hy', locked || S.mode ? hy : ay); }
 }
 // the panels are in the window, not in the world, so the hand cursor presses them too: what is under it gets the click
 function domAt() {
@@ -4252,7 +4452,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },
