@@ -1,8 +1,8 @@
 # First-day vision intake (Реестр ввода видения: первый день)
 
-Status: open, 2026-12-17; temporary. It serves the assembly of the first day
-and closes when Alex and Misha say the day is assembled; then it is frozen
-and kept as it is. The rule: section «Срезы и общая ветка», the same text in
+Status: open, 2026-12-17; temporary. It serves the assembly of the first day;
+Alex closes it together with the stage, alone, and then it is frozen and kept
+as it is. The rule: section «Срезы и общая ветка», the same text in
 [AGENTS.md](../../../AGENTS.md) and [CONTRIBUTING.md](../../../CONTRIBUTING.md).
 In Russian, for Alex and Misha.
 
@@ -32,9 +32,13 @@ In Russian, for Alex and Misha.
    принята или ушла в архив.
 8. **Статус всегда с датой:** «открыта», «принята» (оба ОК), «перенесена»
    (ссылка на PR переноса), «в архиве» (не принята за 2 недели).
-9. **PR, который меняет только этот реестр** (записи и скриншоты), агент
-   сливает при зелёных проверках без двух ОК. Перенос — отдельный PR, после
-   обоих ОК.
+9. **PR, где только новые записи** (и их скриншоты), агент сливает сам при
+   зелёных проверках. Всё остальное — смена статуса, ОК, архив, перенос —
+   ждёт устного ОК Лёши и Миши.
+10. **Закрытие.** Этап первого дня вместе с реестром закрывает Лёша один, без
+    ОК Миши. Закрывая, в строку статуса этого файла и в строку «Этап первого
+    дня» раздела «Срезы и общая ветка» (в `AGENTS.md` и `CONTRIBUTING.md`)
+    пишут дату, кто закрыл и почему.
 
 ## Шаблон записи
 
