@@ -81,5 +81,49 @@ function until(C, cond, max, o) { let st; for (let k = 0; k < max; k++) { st = C
   let inst = 0; s.scene.traverse(o => { if (o.isInstancedMesh && o.userData.cb) inst++; });
   ok(inst === 2, 'bolts drawn by 2 instanced meshes');
 }
+// 5) ПВ-033 П0-7: the guns answer the trigger in the first 3 s of a fight with no hint; the presets change the pools
+{
+  const { s, S, C } = start();
+  for (let k = 0; k < 40 && C.state().ph === 'warn'; k++) C.simulate(1, { pilot: false, choice: 'none' });
+  ok(C.state().ph === 'fight' && !s.CMB.armed, 'the time ran out: the fight is on, the guns still on safety');
+  const shots0 = s.CMB.shots, t0 = s.now();
+  C.FIRE.down = true; let firstAt = null;
+  for (let i = 0; i < 180 && firstAt === null; i++) { s.tick(1 / 60); if (s.CMB.shots > shots0) firstAt = s.now() - t0; }
+  C.FIRE.down = false;
+  ok(firstAt !== null && firstAt < 3, 'the trigger alone arms the guns and the first bolt leaves in ' + (firstAt === null ? 'never' : firstAt.toFixed(2) + ' s'));
+  ok(s.CMB.pw === 'b' && s.CMB.pip.w === 2 && s.CMB.pip.s === 2 && s.CMB.pip.e === 2, 'power starts balanced 2·2·2');
+  s.onKey('Digit1'); ok(s.CMB.pw === 'w' && s.CMB.pip.w === 4 && s.CMB.pip.e === 0, 'key 1: the fight preset, weapons 4');
+  s.onKey('Digit1'); ok(s.CMB.pw === 'b' && s.CMB.pip.w === 2, 'key 1 again: back to balance');
+  s.onKey('Digit3'); ok(s.CMB.pip.e === 4 && s.CMB.pip.w === 0, 'key 3: the run preset, engine 4 and the guns cold');
+  const n = s.CMB.shots; C.FIRE.down = true; for (let i = 0; i < 30; i++) s.tick(1 / 60); C.FIRE.down = false;
+  ok(s.CMB.shots === n, 'with no weapon pips the guns do not fire');
+  s.onKey('KeyP'); ok(!s.CMB.armed, 'P puts the guns back on safety'); s.onKey('KeyP'); ok(s.CMB.armed, 'P arms them');
+}
+// 6) ПВ-033 П0-5: in bot fights a pirate is always either in the frame (a bracket) or on its edge (an arrow); the hit
+//    kinds all happen; the fight stays near
+{
+  let always = true, frames = 0, kinds = new Set(), dists = [];
+  for (let run = 0; run < 3; run++) {
+    const { s, S, C } = start();
+    s.act('cbArm'); s.act('cbArm');
+    const hm = s.CMB.hm;
+    for (let k = 0; k < 60; k++) {
+      const st = C.simulate(.5, { pilot: true, choice: 'fight' });
+      if (hm.k) kinds.add(hm.k);
+      if (st.ph === 'fight') {
+        frames++;
+        const armed = s.PIRS.filter(p => ['attack', 'break', 'dock', 'hold', 'arrive'].includes(p.st));
+        if (armed.length && !armed.some(p => p.vis === 'frame' || p.vis === 'arrow')) always = false;
+        for (const p of armed) if (p.st === 'attack' && p.id !== 'tug') dists.push(p.pos.distanceTo(s.SHIP.position));
+      }
+      if (st.outcome) break;
+    }
+  }
+  dists.sort((a, b) => a - b);
+  ok(always && frames > 10, 'a pirate in the frame or an arrow on its edge at every check of 3 fights (' + frames + ' checks)');
+  ok(kinds.has('shield') && (kinds.has('hull') || kinds.has('sys')), 'hit markers of several kinds came up: ' + [...kinds].join(', '));
+  console.log('     attack range of the fighters: median ' + Math.round(dists[dists.length >> 1] || 0) + ' m');
+}
+
 console.log(fails.length ? 'COMBAT FAIL ' + fails.length : 'COMBAT OK');
 process.exitCode = fails.length ? 1 : 0;

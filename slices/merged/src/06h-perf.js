@@ -278,6 +278,9 @@ function perfDetailList() {
   PERF.detail = [];
   scene.traverse(o => {
     if (!(o.isMesh) || o.layers.mask !== 1 || !o.geometry || o.isInstancedMesh) return;
+    // people on foot come and go: the pass runs every 8th frame, so a man who just stepped in would stay «far» and unseen for
+    // up to 8 frames (ПВ-033 А-5: boarders in the doorway not drawn). They are few; they are always drawn.
+    if (o.userData.bd) return;
     const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m || m.visible === false) return;
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 2) return;

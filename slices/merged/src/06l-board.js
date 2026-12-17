@@ -281,7 +281,7 @@ function bdDocked() {
   bdLog('docked');
 }
 function bdCrewPut(m, node, st, zones) {
-  const n = BRD_NAV.nodes[BRD_NI[node]]; m.pos.copy(n.w); m.hp = m.hp0; m.alert = false; m.sees = false; m.retreated = false; m.path = []; m.goalN = -1; m.burst = 0; m.token = false;
+  const n = BRD_NAV.nodes[BRD_NI[node]]; m.pos.copy(n.w); m.lastSeen.copy(n.w); m.lastSeenAt = -99; m.hp = m.hp0; m.alert = false; m.sees = false; m.retreated = false; m.path = []; m.goalN = -1; m.burst = 0; m.token = false;
   m.reloadT = 0; m.fireCd = 1; m.flinch = 0; m.fall = 0; m.st = st; m.idle = 'stand'; m.zones = zones; m.g.visible = true; m.mag = 1; m.busy = false; m.onArrive = null; m.faceYaw = undefined; m.hips.position.y = .93;
 }
 function bdCrewAttack() {
@@ -707,7 +707,7 @@ function bdBot(o, dt) {
 if (typeof window !== 'undefined') window.__boarding = {
   state: bdState, BRD, FOOT, LOOT, CREW: BRD_CREW, NAV: BRD_NAV,
   accept: () => bdAccept(), stand: () => bdStand(), sit: () => bdSit(), use: () => bdUse(), decline: () => bdDecline('key'),
-  world: () => bdWorld(), checkpoint: cp => boardCheckpoint(cp),
+  world: () => bdWorld(), checkpoint: cp => boardCheckpoint(cp), alert: (m, why, from) => fmAlert(m, why, from), now: () => now,
   // the walk world at a point of the freighter's frame: floor height (null: none) and whether a body of 28 cm fits there
   probe(x, z) { const W = bdWorld(), p = bdW(x, 1.25, z), h = floorAt(W, p.x, p.z, p.y); return { floor: h === null ? null : +(h - SHIP.position.y).toFixed(2), blocked: h !== null && blockedAt(W, p.x, p.z, h) }; },
   bot: BOT,

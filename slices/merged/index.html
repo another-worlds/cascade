@@ -157,6 +157,11 @@ code,kbd{font:13px "IBM Plex Mono",monospace;background:rgba(255,255,255,.06);bo
 .comms{max-width:min(50vw,560px)} .comms b{font-size:20px} .comms p{font-size:21px}
 .wp span{font-size:20px;left:-60px;width:120px} .pip span{font-size:20px}
 .charge b{font-size:20px} .fly span{font-size:20px} .keys,.keys button{font-size:20px}
+/* ПВ-033 П0: the scene takes the whole window (a 1920x1080 screen gives 1920x1080, not 1920x820), and the helmet visor is
+   its own layer drawn pixel for pixel over the frame (src/06j-combat.js, «the visor») */
+.stage{height:100vh;height:100svh;max-height:none}
+#visor{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#visor[hidden]{display:none}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -164,6 +169,7 @@ code,kbd{font:13px "IBM Plex Mono",monospace;background:rgba(255,255,255,.06);bo
 
 <div class="stage">
   <canvas id="view" aria-label="Док 2 кольца СТ-400: грузовик К-12 на захватах, доска заказов, манипулятор под потолком, за створом космос и газовый гигант"></canvas>
+  <canvas id="visor" hidden aria-hidden="true"></canvas>
   <div class="flash" id="flash"></div>
   <div class="cross" id="cross"></div>
   <div class="focus" id="focus" hidden></div>

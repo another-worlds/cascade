@@ -554,11 +554,14 @@ function fmBark(m, kind, force) {
   if (kind === 'down') { const dn = FOOT.men.find(q => q.st === 'down' && q.downAt > now - 1.5); s = s.replace('{n}', dn ? dn.name : 'Наш'); }
   FM_BARK.t = now; m.barkT = now; radio(m.who, s);
 }
-function fmAlert(m, why) {
+function fmAlert(m, why, from) {
   if (m.st === 'down' || m.st === 'off' || m.st === 'yield') return;
   const was = m.alert; m.alert = true;
+  // raised by a mate on the radio: he says where the intruder was, so the man goes there and not to a stale point (before
+  // ПВ-033 П0 nobody set it and the help ran to the world's origin)
+  if (why === 'radio' && from && from.lastSeenAt > m.lastSeenAt) { m.lastSeen.copy(from.lastSeen); m.lastSeenAt = from.lastSeenAt; }
   if (m.st === 'idle' || m.st === 'goto') { m.st = 'fight'; m.reT = 0; m.fireCd = .4 + Math.random() * .6; }
-  if (!was) { fmBark(m, why === 'hear' ? 'hear' : 'spot'); for (const o of FOOT.men) if (o !== m && o.st !== 'off' && o.st !== 'down' && !o.alert && o.pos.distanceTo(m.pos) < 14) later(.6 + Math.random(), () => fmAlert(o, 'radio')); }
+  if (!was) { fmBark(m, why === 'hear' ? 'hear' : 'spot'); for (const o of FOOT.men) if (o !== m && o.st !== 'off' && o.st !== 'down' && !o.alert && o.pos.distanceTo(m.pos) < 14) later(.6 + Math.random(), () => fmAlert(o, 'radio', m)); }
 }
 function fmHear(m) { if (!m.alert) { m.lastSeen.copy(P.pos); m.lastSeenAt = now - 3; fmAlert(m, 'hear'); } }
 function fmSee(m) {
@@ -651,17 +654,22 @@ function fmShoot(m) {
 function fmHit(m, zone, dmg, at) {
   if (m.st === 'down' || m.st === 'off') return;
   const k = zone === 'head' ? 2 : zone === 'legs' ? .7 : 1, d = dmg * k;
+  const wasYield = m.st === 'yield';
   m.hp -= d; m.flinch = Math.min(.4, d / 80 + .12); m.hitF = 1; m.burst = 0; m.token = false;
   FOOT.hits++; FOOT.mark = .16; FOOT.seen.add(m);
   footPuff(at, 0x9a2a1a, .22, .25); footSfx('hitthem', at);
   m.lastSeen.copy(P.pos); m.lastSeenAt = now;
-  if (m.hp <= 0) return fmDown(m);
+  if (m.hp <= 0) return fmDown(m, wasYield);
   if (!m.alert) fmAlert(m, 'hit');
   if (m.st === 'yield') return;
   if (d > 8 && Math.random() < .5) fmBark(m, 'hurt');
   if (m.canYield && m.hp < m.hp0 * .35 && !FOOT.men.some(o => o !== m && (o.st === 'fight' || o.st === 'idle' || o.st === 'goto'))) fmYield(m);
 }
-function fmDown(m) {
+// a man who had surrendered and was shot anyway: allowed and not punished, they are wanted men (CrimeStat in Star Citizen);
+// mercy pays better: one who surrendered gives the tug's hold code and a tip (ПВ-033, decisions on the six questions, П1).
+// The fact goes to the ship's log either way.
+function fmDown(m, wasYield) {
+  if (wasYield) WEAR.push({ t: now, mod: 'enemy', dmg: 0, h: 0, src: 'добит сдавшийся: ' + m.name });
   m.st = 'down'; m.hp = 0; m.fall = 0; m.fallDir = Math.random() < .5 ? 1 : -1; m.downAt = now; m.path = []; m.token = false;
   FOOT.kills++; FOOT.markKill = .3; footSfx('body', m.pos);
   const mate = FOOT.men.find(o => o !== m && o.st === 'fight'); if (mate) later(.7, () => fmBark(mate, 'down'));

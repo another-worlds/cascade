@@ -337,6 +337,8 @@ function holoKey() {
 function drawHolo(c, w, h) {
   c.clearRect(0, 0, w, h);
   const A = '#63d3d8', Am = 'rgba(99,211,216,.6)', Y = '#f0b22e';
+  // in a fight the visor (06j) carries the radio as its own band low in the frame: the holo's line would sit on top of it
+  if (cmbOn()) return;
   // 1) the status line: two rows at most, on a dark cut-out so nothing crosses the letters
   { let st; try { st = holoStatus(); } catch (err) { st = { s: '', col: A }; }   // the first draw runs while the HUD module is still loading
     c.font = '600 ' + HF + 'px ' + FT; const words = st.s.split(' '), rows = []; let l = '';

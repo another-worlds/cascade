@@ -137,6 +137,7 @@ function stand() {
 function onKey(c) {
   if (S.ended) return;
   if (c === 'KeyN') return readPaper();
+  if (c === 'KeyH') { hud.keysT = now; $('keys').classList.remove('fade'); return; }   // the key hints on request (ПВ-033 Б-6): they fade again in 6 s
   if (c === 'KeyV') { PIP.off = !PIP.off; play('click'); return say(PIP.off ? 'Угловая камера скрыта. V: вернуть' : 'Угловая камера: показывать, когда нужна'); }
   if (c === 'KeyF') { if (P.mode === 'seat' && flying()) return;   // in flight F is held to look around (free look, 06d)
     if (P.mode === 'seat') return stand(); if (P.mode === 'cart') { P.mode = 'walk'; play('click'); say('Пульт на ручке тележки'); return; } }

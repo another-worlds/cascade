@@ -109,6 +109,27 @@ const loc = (s, p) => p.clone().sub(s.SHIP.position);
   B.simulate(7, { pilot: false });
   ok(!S.interdict && S.cor, 'the corridor comes back');
 }
+// 6) ПВ-033 П0-6 (а): a mate raised on the radio comes for the player, not for the world's origin; the boarders render
+{
+  const ctx = H.load(), s = ctx.__slice, S = s.S, B = ctx.__boarding;
+  s.applyCheckpoint('board-lose');
+  let b = until(B, x => x.ph === 'fight', 25, { pilot: false });
+  B.simulate(3, { pilot: false });
+  ok(B.CREW.every(m => m.st === 'off' || m.lastSeen.length() > 100), 'a boarder put aboard knows no stale point at the origin: ' + B.CREW.map(m => m.name + ' ' + m.lastSeen.length().toFixed(0)).join(', '));
+  B.stand();
+  const live = B.CREW.filter(m => m.st !== 'off' && m.st !== 'down' && m.st !== 'yield');
+  const spot = live[0], mates = live.filter(m => m !== spot && m.pos.distanceTo(spot.pos) < 14);
+  spot.lastSeen.copy(s.P.pos); spot.lastSeenAt = B.now(); B.alert(spot, 'spot');
+  B.simulate(2, { pilot: false, fire: false });
+  const raised = mates.filter(m => m.alert);
+  ok(raised.length >= 1 && raised.every(m => m.lastSeen.distanceTo(s.P.pos) < 2), 'mates raised on the radio know where the player is: ' + raised.map(m => m.name + ' ' + m.lastSeen.distanceTo(s.P.pos).toFixed(1) + ' м').join(', '));
+  const d0 = raised.map(m => m.pos.distanceTo(s.P.pos));
+  B.simulate(4, { pilot: false, fire: false });
+  ok(raised.some((m, i) => m.st === 'down' || m.sees || m.pos.distanceTo(s.P.pos) < d0[i] - 1), 'and they come for the player: ' + raised.map((m, i) => m.name + ' ' + d0[i].toFixed(1) + ' → ' + m.pos.distanceTo(s.P.pos).toFixed(1) + ' м' + (m.sees ? ', видит' : '')).join(', '));
+  // the detail pass never takes a man off the main layer (a man stepping into a doorway is drawn at once)
+  const off = []; for (const m of B.CREW) m.g.traverse(o => { if (o.isMesh && o.layers.mask !== 1) off.push(m.name); });
+  ok(!off.length, 'every boarder mesh is on the drawn layer: ' + (off.join(', ') || 'all'));
+}
 
 console.log(fails.length ? '\nFAILED ' + fails.length : '\nBOARDING OK');
 process.exit(fails.length ? 1 : 0);

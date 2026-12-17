@@ -120,7 +120,8 @@ function hud(dt) {
   if (LINE_UNTIL && now > LINE_UNTIL) { $('line').hidden = true; LINE_UNTIL = 0; }
   commsTick();
   const mode = flying() || (P.mode === 'seat' && (S.cor || S.beam)) ? 'fly' : P.mode === 'seat' ? 'seat' : P.mode === 'walk' && TB.on ? 'tbeam' : P.mode;
-  // the key hints show for a few seconds after each change of mode, then fade out so they never sit over the screens
+  // the key hints show for a few seconds after each change of mode, then fade out so they never sit over the screens;
+  // H shows them again (06-flow onKey)
   const kb = $('keys'); if (hud.keysT === undefined) hud.keysT = now;
   if (mode !== hud.mode) { hud.keysT = now; kb.classList.remove('fade'); }
   else if (now - hud.keysT > 6) kb.classList.add('fade');
@@ -131,7 +132,7 @@ function hud(dt) {
       tbeam: '<b>тяговый луч</b> <b>клик</b> поднять, поставить у зелёного контура <b>колесо</b> ближе, дальше <b>G</b> убрать <b>WASD</b> идти',
       cart: '<b>пульт</b> <b>W/S</b> вдоль направляющей <b>мышь</b> камера мачты <b>клик</b> магнитный захват <b>F</b> вернуть пульт',
       seat: '<b>клик</b> тумблеры на планке под экранами <b>R</b> диспетчер <b>F</b> встать <b>мышь</b> оглядеться',
-      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b>, <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>1/2/3</b> питание <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера'
+      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b>, <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера'
     }[mode] || '';
   }
   // flight readout and the virtual stick
