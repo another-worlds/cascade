@@ -15,21 +15,21 @@ const MODELS = [
     cables: [['power', 'pout', 'cap', 'pin'], ['cap', 'pout', 'barrel', 'pin'], ['$trig', 'trig', 'logic', 'sin'], ['logic', 'sout', 'cap', 'sig'], ['barrel', 'hout', 'cool', 'hin']] },
 ];
 const STANDING = [];   // the models, by stand slot
-function buildModel(spec) {
-  const w = { scale: 'hand', housing: null, parts: {}, cables: [], logic: Object.assign({ mode: 1, cut: 0, auto: false }, spec.logic || {}), group: new T.Group(), item: null, rings: {}, anim: [] };
-  const hs = makePart('housing', { size: spec.size }, 'steel', 1, 'hand'); w.housing = hs; hs.where = 'bench'; w.group.add(hs.mesh);
-  const H = housingDef('hand', spec.size); hs.ports = Object.assign({ trig: ['signal', 'out', H.trig[0], H.trig[1], H.trig[2]] }, hs.ports); addFixtures(w, hs);
+function buildModel(spec, sc = 'hand') {
+  const w = { scale: sc, housing: null, parts: {}, cables: [], logic: Object.assign({ mode: 1, cut: 0, auto: false }, spec.logic || {}), group: new T.Group(), item: null, rings: {}, anim: [] };
+  const hs = makePart('housing', { size: spec.size }, 'steel', 1, sc); w.housing = hs; hs.where = 'bench'; w.group.add(hs.mesh);
+  const H = housingDef(sc, spec.size); hs.ports = Object.assign({ trig: ['signal', 'out', H.trig[0], H.trig[1], H.trig[2]] }, hs.ports); addFixtures(w, hs);
   for (const [sock, type, p, x, gi] of spec.parts) {
-    const pt = type ? makePart(type, p, x || 'steel', gi === undefined ? 1 : gi, 'hand') : makeStd(x);
+    const pt = type ? makePart(type, p, x || 'steel', gi === undefined ? 1 : gi, sc) : makeStd(x);
     pt.screws.forEach(s => { s.state = 'ok'; s.t = .87; });
     w.parts[sock] = pt; pt.where = 'bench'; pt.sock = sock; w.group.add(pt.mesh); const so = socketPos(w, sock); pt.mesh.position.set(so[0], so[1], so[2]); addFixtures(w, pt);
   }
   if (w.parts.barrel && w.parts.muzzle) { const so = socketPos(w, 'muzzle'); w.parts.muzzle.mesh.position.set(so[0], so[1], so[2]); }
   if (w.parts.shroud) refitShroud(w);
   for (const [a, ap, b, bp] of spec.cables || []) { const A = a === '$trig' ? hs : w.parts[a], Bp = w.parts[b]; const c = { a: [A.uid, ap], b: [Bp.uid, bp], link: (A.ports[ap] || [])[0], mesh: null }; w.cables.push(c); cableMesh(w, c); }
-  const c = compute(w), it = { no: spec.no, model: spec.key, scale: 'hand', rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), role: weaponRole(w, c), rows: statRows(c, 'hand'), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
+  const c = compute(w), it = { no: spec.no, model: spec.key, scale: sc, rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), role: weaponRole(w, c), rows: statRows(c, sc), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine); it.mag = c.st.mag || 0; it.ammo = it.mag; it.wear = 0;
-  it.plan = snapPlan(w); it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; it.serial = 'КС4-М' + (spec.no - 100); w.item = it;
+  it.plan = snapPlan(w); it.proof = { ok: true, model: true }; it.stamp = (sc === 'ship' ? 'СТ-К-СМ' : 'СТ-К-М') + (spec.no % 100); it.where = 'на стенде'; it.tier = 'center'; it.serial = (sc === 'ship' ? 'КС4-СМ' : 'КС4-М') + (spec.no % 100); w.item = it;
   return it;
 }
 // a model hangs in profile, muzzle to the left, its middle on the slot's anchor
@@ -116,6 +116,43 @@ function standToVise(i) {
   say(`${it.name} со стенда в тисках. ${BENCH.tier === 'center' ? '«Разобрать» у стенда — руки разложат детали по стойке.' : 'Разбирай руками: винты, потом детали.'} Или меняй, что хочешь: это путь 3.`);
 }
 buildStand();
+// ---------- the cradle's models (v4.3): three ship guns on the wall left of the cradle; the hoist sets one on the cradle ----------
+// A ship gun is not carried in the hands: at the cradle a click on a model sends the hoist for it; on the cradle it is
+// accepted as it is, so the pult's ИСПЫТАНИЕ fires it at the hulk at once (path 1); «разобрать» lays it on the rack (path 2).
+const SHIP_MODELS = [
+  { key: 'cannon', no: 201, size: 1, parts: [['barrel', 'barrel', { cal: 1, len: 2.6 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'belt']] },
+  { key: 'battery', no: 202, size: 2, parts: [['barrel', 'emitter', { turns: 6 }, 'copper'], ['cool', 'cooler', { fins: 8 }, 'copper'], ['logic', 'logic', {}, 'copper'], ['power', null, null, 'cellS2'], ['muzzle', 'lens', {}, 'ceram']],
+    cables: [['power', 'pout', 'barrel', 'pin'], ['$trig', 'trig', 'logic', 'sin'], ['logic', 'sout', 'barrel', 'sig'], ['barrel', 'hout', 'cool', 'hin']], logic: { cut: 80 } },
+  { key: 'railgun', no: 203, size: 2, parts: [['barrel', 'rails', { len: 3.0 }, 'wcu'], ['action', 'action', { kind: 1 }], ['feed', null, null, 'cass'], ['cap', 'cap', { size: 3 }, 'copper', 2], ['power', null, null, 'cellS2'], ['cool', 'cooler', { fins: 6 }, 'copper'], ['logic', 'logic', {}, 'copper']],
+    cables: [['power', 'pout', 'cap', 'pin'], ['cap', 'pout', 'barrel', 'pin'], ['$trig', 'trig', 'logic', 'sin'], ['logic', 'sout', 'cap', 'sig'], ['barrel', 'hout', 'cool', 'hin']] },
+];
+const SHIP_STANDING = [];
+function shipHang(i, it) {
+  const s = CRB.standSlots[i]; s.item = it; SHIP_STANDING[i] = it; const g = it.group, q1 = new T.Quaternion().setFromEuler(new T.Euler(0, Math.PI / 2, 0));
+  g.scale.setScalar(1); g.position.set(0, 0, 0); g.quaternion.identity(); const rc = localBox(g).getCenter(new T.Vector3()).applyQuaternion(q1);
+  if (g.parent) g.parent.remove(g); s.anchor.add(g); g.position.set(-rc.x, -rc.y, .2); g.quaternion.copy(q1); it.where = 'на стенде у стапеля'; mark('goal');
+}
+function shipStandAct(i) {
+  const s = CRB.standSlots[i], it = s.item;
+  if (!it) return say(s.left ? `${s.left.name}: сейчас ${s.left.where}.` : 'Пустое место на стенде.');
+  if (S.mode !== 'ship') return say(`${it.name}: ${fmt(it.kg)} кг, руками не унести. Нажми на стапель, потом на модель — таль поставит её.`);
+  const w = S.wpn.ship; if (w.housing) return say('Стапель занят: разбери орудие или прими его и сними.', 'error');
+  if (craneBusy()) return say('Таль занята.', 'error');
+  s.anchor.updateMatrixWorld(true); const src = it.group.getWorldPosition(new T.Vector3()); s.item = null; s.left = it; it.where = 'на тали';
+  const ghost = { mesh: it.group }; scene.attach(it.group);
+  crane.anim = [{ x: src.x, z: src.z, y: 4.6 }, { x: src.x, z: src.z, y: src.y + 1.0, then: () => { scene.remove(it.group); craneGrab(ghost); } }, { x: src.x, z: src.z, y: 4.6 }, { x: CR.x, z: CR.z, y: 4.6 },
+    { x: CR.x, z: CR.z, y: 3.2, then: () => { craneLoad.remove(it.group); crane.load = null; shipMount(it); } }, { x: CR.x, z: CR.z, y: 4.6 }];
+  say(`${it.name}: таль снимает модель со стенда и ставит на стапель.`); mark('goal');
+}
+function shipMount(it) {
+  const w = it.w; benchMed.remove(S.wpn.ship.group); S.wpn.ship = w; it.where = 'на стапеле';
+  const H = housingDef('ship', w.housing.p.size); w.group.position.set(0, H.dims[1] * 1.95, 0); w.group.rotation.set(0, 0, 0); w.group.scale.setScalar(1); benchMed.add(w.group);
+  for (const p of [w.housing, ...Object.values(w.parts)]) { bunpick(p.mesh); bpick(p.mesh, 'inst:' + p.uid, 1); refixPick(p); } w.cables.forEach(c => cableMesh(w, c));
+  w.item = it; it.sig = signature(w); S.shipItem = it; sfx('snap_heavy'); flag('ship_model_on'); mark('bench', 'goal', 'ship', 'course'); BV.fitT = 0;
+  say(`${it.name} на стапеле и принят: пульт у стенда — ИСПЫТАНИЕ по остову. Или «разобрать» на пульте стапеля.`);
+}
+SHIP_MODELS.forEach((spec, i) => { const it = buildModel(spec, 'ship'); shipHang(i, it); const s = CRB.standSlots[i]; const hit = box(STAND_S.w - .3, .9, .6, HIDE, 0, s.y + .1, 0, CRB.stand, false); pickable(hit, 'sstand:' + i, 1); bpick(hit, 'sstand:' + i, 1);
+  s.tag = board(1.2, .16, 600, (g, w, h) => { const it2 = s.item || s.left; g.fillStyle = '#10161c'; g.fillRect(0, 0, w, h); if (!it2) return; g.fillStyle = roleColor(it2.role); g.fillRect(0, 0, h * .14, h); g.fillStyle = '#e9e4d8'; g.font = `600 ${h * .32}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(it2.name, h * .3, h * .35); g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .22}px ${MONO}`; g.fillText(`${fmt(it2.kg)} кг · ${s.item ? 'на стенде' : it2.where}`, h * .3, h * .72); }, CRB.stand); s.tag.position.set(STAND_S.w / 2 - .7, s.y - .42, -.22); });
 // the three ways in, written where they are (ТЗ 4.3: видны в мире, без меню на весь экран)
 {   const b = sign('2 · СОБРАТЬ МОДЕЛЬ  ·  3 · С НУЛЯ', 'модель в тиски и «Разобрать» · или своя сборка от станков', 1.7, .2, -6.05, 2.5, -1.7, 0, '#8fd3e0'); }
 // the standard cabinet holds three of each module, standing on its shelf the way the shop's shelf shows them

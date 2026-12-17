@@ -255,6 +255,12 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
   // «всё»: the frame leaves the vise too; undo brings the frame and every part back
   G.stripModel(true); run(); ok(!W('hand').housing && S.tray.hand.includes(p[0]), 'full strip: the frame is on the rack, the vise is empty');
   G.revertBuild(); run(); const it2 = G.takeOff(); ok(it2 === own && it2.sig === own.sig && it2.rev === 1, 'undo after a full strip rebuilds it from the rack: same passport revision ' + it2.rev); G.scrapAct(); }
+// ---- medium bench (v4.3): a ship model off the wall: the hoist sets it on the cradle, the pult fires it at the hulk at once
+{ if (S.mode) G.exitBench(); while (S.hand.length) G.scrapAct(); const open0 = S.allOpen; S.allOpen = true; bench('ship');
+  if (W('ship').housing) { for (const k in W('ship').parts) { const p = W('ship').parts[k]; p.screws.forEach((s, j) => G.torque(p.uid, j, 1, -1)); } for (const k of Object.keys(W('ship').parts)) G.benchClickPart(W('ship').parts[k].uid); for (let j = 0; j < 400 && (G.crane.load || (G.crane.anim && G.crane.anim.length) || S.flights.length); j++) G.tick(.1); G.benchClickPart(W('ship').housing.uid); G.tick(1); }
+  const m = G.SHIP_STANDING[0]; G.shipStandAct(0); let k = 0; while ((G.crane.load || (G.crane.anim && G.crane.anim.length)) && k++ < 600) G.tick(.1);
+  ok(W('ship') === m.w && W('ship').housing, 'the hoist set the ship model from the wall onto the cradle: ' + m.name);
+  G.exitBench(); G.pultAct('pult_test'); G.tick(16); ok(m.measured, 'path 1 at the cradle: the model fires at the hulk at once ' + JSON.stringify(m.measured && Math.round(m.measured.vel || m.measured.beam || 0))); S.allOpen = open0; }
 // goal/describe never throw for any id
 ['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
 console.log('goal:', G.goal());
