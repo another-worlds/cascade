@@ -1895,6 +1895,7 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
   // V runs raise → shut → live; the map is not drawn before 'live'
   onPost('?speed=1');
   check(A.proj.phase === 'off' && !A.proj.on && sayTexts().length === 0, 'act: before V the view is off and nothing of the map is drawn');
+  const worldDraws = stats.draws;
   check(A.wheel(300) === false && A.map.to.span === A.presets()[4].span, 'wheel: before the view is live the wheel is not taken, the page may scroll');
   A.key('KeyV', true); tick(); A.key('KeyV', false);
   check(A.proj.on && A.proj.phase === 'raise', 'act: V asks for the view at once (proj.on) and the hand starts to rise', A.proj.phase);
@@ -1924,6 +1925,23 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
   check(!V.lens.mesh.visible && !V.note.mesh.visible && !V.label.mesh.visible && crossOn === false && immersed === true, 'live: the visor strip, the message, the gaze label, the crosshair and the key hints are hidden');
   tick(30);
   check(A.proj.lid === 0 && !V.hand.visible && !V.lids[0].visible, 'live: the lids have opened onto the map and the hand is down');
+  // (Миша, 17.12.2026: «в меню на V … пиздец лагает». On his integrated Radeon the world behind the opaque map took 35–60 ms a frame,
+  // an upload of the 1600 × 900 panel 12–20 ms, and the point of the eyes was drawn into the panel, so it jumped at its repaints.)
+  const back = A.camera.parent.children.filter(o => o !== A.camera && !o.isLight && o.visible).length;   // (the camera is a child of the scene)
+  check(stats.draws < 40 && worldDraws > 300 && back > 100, 'live: behind the opaque map the world is not drawn, only the visor; the world is still there and visible again after the frame',
+    `${stats.draws} draws while the map is on, ${worldDraws} before V; ${back} things of the world visible between frames`);
+  {
+    A.proj.cx = 0.97; A.proj.cy = 0.97; tick(2);
+    const p0 = A.proj.paints, e0 = V.eye.mesh.position.clone();
+    A.proj.cx = 0.95; A.proj.cy = 0.955; tick(2);
+    const e1 = V.eye.mesh.position, ok = Math.abs(e1.x - 0.45 * 16 / 9) < 1e-9 && Math.abs(e1.y + 0.455) < 1e-9 && e0.distanceTo(e1) > 0.02;
+    check(ok && A.proj.paints === p0 && V.eye.mesh.parent === V.sv.mesh && V.eye.mesh.renderOrder > V.sv.mesh.renderOrder,
+      'live: the point of the eyes is its own plane over the map: it follows the eyes every frame, and the map is not repainted for it', `${A.proj.paints - p0} repaints; at ${e1.x.toFixed(3)}, ${e1.y.toFixed(3)}`);
+    const count = view => { A.proj.view = view; repaint(); const p = A.proj.paints; tick(120); return A.proj.paints - p; };
+    const nMap = count('map'), nTab = count('shop'); A.proj.view = 'map'; repaint();
+    check(nMap >= 8 && nMap <= 10 && nTab >= 3 && nTab <= 4 && !V.sv.tex.generateMipmaps,
+      'live: with nothing changing, the map repaints five times a second and a tab twice (14 and 7 before); a change repaints at once; the panel has no mipmaps', `${nMap} and ${nTab} repaints in 2 s`);
+  }
   check(A.proj.view === 'map' && sayTexts().includes('КАСКАД · КАРТА') && sayTexts().includes('КАРТА'), 'live: the map is drawn, with its thin bar');
   check(sayTexts().some(t => t === 'ЦЕХ') && sayTexts().some(t => t === 'ПОСЕЛЕНИЕ') && A.zones()[0].tab === 'map' || A.zones().filter(z => z.tab)[0].tab === 'map', 'live: the tabs after КАРТА are the old ones, КАРТА is first');
 
@@ -2135,6 +2153,7 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
   for (let i = 0; i < 120 && A.proj.phase !== 'off'; i++) { const ph = A.proj.phase + A.proj.stage; if (closing[closing.length - 1] !== ph) closing.push(ph); lidTop = Math.max(lidTop, A.proj.lid); veilOnWhileShut ||= A.proj.lid >= 1 && A.visor.veil.visible; tick(); }
   check(!A.proj.on && closing.join(' ') === 'closing0 closing1' && lidTop >= 1, 'close: V runs through the lids: shut, the map goes, open onto the world', closing.join(' '));
   check(!A.visor.veil.visible && !A.visor.sv.mesh.visible && !A.covered() && immersed === false && crossOn === true && A.visor.lens.mesh.visible, 'close: after it the world, the visor strip, the crosshair and the key hints are back');
+  check(stats.draws > 300, 'close: and the world is drawn again', `${stats.draws} draws`);
   press('KeyV'); toLive();
   A.keys.add('KeyW'); tick(); A.keys.delete('KeyW'); tick();
   check(!A.proj.on && /Шаг/.test(A.proj.why) && A.proj.phase === 'closing', 'close: a step still folds the view, through the lids');
