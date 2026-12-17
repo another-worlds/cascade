@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каскад · слитый срез: рейс, бой, абордаж</title>
+<meta name="claude:search" content="Играбельный срез игры Каскад от первого лица: грузовой рейс между станцией у газового гиганта и базой в поясе астероидов, по пути перехват пиратов. Пилот снимает орудия с предохранителя рукой на пульте, делит энергию между оружием, щитом и двигателем, видит цели на визоре шлема. Серый 3D-прототип космического симулятора в духе Star Citizen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141b25;--band:#1b2430;--panel:rgba(22,29,40,.84);--ink:#F3F1EC;--muted:#B7C2CA;--line:#2e3a4a;--glass:#6DB3C0;--signal:#F08A4B;--ok:#7fd8a0;--red:#e2574c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.6vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3vw,34px);font-weight:600;margin-bottom:14px}
+h3{font-size:19px;font-weight:600;margin-bottom:6px}
+a{color:var(--glass)}
+p{margin:0 0 12px;max-width:70ch}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+/* scene */
+.stage{position:relative;height:min(82vh,820px);min-height:460px;background:#0b0f15;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+.cross{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;pointer-events:none;border:1.5px solid transparent;transition:border-color .08s,transform .08s}
+.cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(243,241,236,.75)}
+.cross.on{border-color:rgba(243,241,236,.85);transform:scale(1.15)}
+.cross.on::after{background:transparent}
+.focus{position:absolute;left:50%;top:calc(50% + 22px);transform:translateX(-50%);font:500 14px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:rgba(11,15,21,.55);padding:3px 9px;border-radius:3px;white-space:nowrap;pointer-events:none}
+.focus.say{color:#ffd9bf;background:rgba(40,22,10,.66)}
+.keys{position:absolute;left:16px;bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font:13px "IBM Plex Mono",monospace;color:var(--muted);background:var(--panel);padding:8px 12px;border-radius:4px}
+.keys b{color:var(--ink);font-weight:600}
+.keys{transition:opacity 1.2s}
+.keys.fade{opacity:0}
+.keys.fade:hover{opacity:1}
+.keys button{font:500 13px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:3px;padding:6px 10px;min-height:36px;cursor:pointer}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(11,15,21,.25),rgba(11,15,21,.78))}
+.start[hidden],.keys[hidden]{display:none}
+.card{max-width:520px;margin:16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:24px 26px;backdrop-filter:blur(6px)}
+.card .tag{font:600 13px "IBM Plex Sans Condensed",sans-serif;color:var(--signal);margin-bottom:8px}
+.card h1{margin-bottom:12px}
+.card p{color:var(--muted);font-size:15px}
+.go{font:600 17px "IBM Plex Sans Condensed",sans-serif;color:#1b1209;background:var(--signal);border:0;border-radius:4px;padding:12px 20px;min-height:48px;cursor:pointer;margin-top:6px}
+.go:focus-visible,.keys button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hint{font-size:13px;color:var(--muted);margin-top:12px}
+.faults button{font:500 13px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:3px;padding:6px 9px;min-height:36px;cursor:pointer;margin:4px 2px 0 0}
+.faults button.cur{border-color:var(--signal);color:var(--signal)}
+/* sections */
+section{padding:52px 0;border-top:1px solid var(--line)}
+section:nth-of-type(even){background:var(--band)}
+.lead{font-size:clamp(20px,2.4vw,26px);line-height:1.35;max-width:46ch;font-family:"IBM Plex Sans Condensed",sans-serif;font-weight:500}
+.lead em{font-style:normal;color:var(--signal)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+.grid>div{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+ul{margin:0;padding-left:20px}
+li{margin-bottom:6px}
+li b{color:var(--ink)}
+.muted{color:var(--muted)}
+.lamps{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 18px}
+.lamp{display:flex;align-items:center;gap:8px;font-size:15px}
+.lamp i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.sw{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 4px}
+.sw span{display:flex;flex-direction:column;justify-content:flex-end;width:118px;height:70px;border-radius:4px;padding:6px 8px;font-size:12px;line-height:1.25;color:#10131a}
+.sw span.d{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 14px "IBM Plex Sans Condensed",sans-serif;color:var(--muted)}
+.bars>div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px;font-size:15px}
+.bars i{display:block;height:12px;background:var(--glass);border-radius:2px}
+.bars i.s{background:var(--signal)}
+.lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.lv>div{border-top:3px solid var(--glass);background:rgba(255,255,255,.025);padding:14px 16px;border-radius:0 0 6px 6px}
+.lv>div:nth-child(2){border-color:var(--signal)}
+.lv>div:nth-child(3){border-color:var(--red)}
+.lv h3 small{font:500 13px "IBM Plex Sans",sans-serif;color:var(--muted);display:block;margin-top:2px}
+.refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
+.ref{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.ref h3{font-size:17px;margin:0}
+.ref .k{font:600 12px "IBM Plex Sans Condensed",sans-serif;color:var(--muted)}
+.ref .take{color:#ffd9bf}
+.ref a{font-size:13px;margin-top:auto;overflow-wrap:anywhere}
+.scroll{display:flex;gap:16px;overflow-x:auto;padding:12px 0;font:500 14px "IBM Plex Sans Condensed",sans-serif;white-space:nowrap}
+.scroll a{flex:none;color:var(--muted);text-decoration:none}
+.scroll a:hover{color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted)}.bars>div{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.cross{transition:none}}
+footer{padding:30px 0 50px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+/* part two: hints, the inset camera, the radio, the visor line */
+.lockhint{position:absolute;left:50%;top:50%;transform:translate(-50%,28px);font:500 15px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:rgba(11,15,21,.7);padding:6px 12px;border-radius:3px;pointer-events:none}
+.lockhint[hidden],.pip[hidden],.comms[hidden],.line[hidden]{display:none}
+.pip{position:absolute;right:16px;bottom:16px;width:min(22vw,232px);top:auto;background:#000;opacity:.96;aspect-ratio:1.6;border:1px solid rgba(243,241,236,.28);border-radius:3px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.pip span{position:absolute;left:6px;top:4px;font:500 11px "IBM Plex Mono",monospace;color:rgba(243,241,236,.8);text-shadow:0 1px 2px #000}
+.comms{display:flex;gap:10px;align-items:flex-start;position:absolute;right:16px;top:16px;max-width:min(46vw,420px);background:rgba(11,15,21,.78);border-left:3px solid var(--signal);padding:8px 12px;border-radius:3px;opacity:0;transform:translateY(-6px);transition:opacity .5s,transform .5s;pointer-events:none}
+.comms.on{opacity:1;transform:none}
+.comms b{display:block;font:600 12px "IBM Plex Mono",monospace;color:var(--signal);margin-bottom:3px}
+.comms p{margin:0;font:500 15px "IBM Plex Sans Condensed",sans-serif;color:var(--ink)}
+.line{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);max-width:min(80vw,680px);text-align:center;font:500 15px "IBM Plex Sans Condensed",sans-serif;color:#ffd9bf;background:rgba(40,22,10,.6);padding:4px 12px;border-radius:3px;pointer-events:none}
+.go.alt{background:transparent;color:var(--ink);border:1px solid var(--line);margin-left:8px}
+.obj{position:absolute;left:16px;top:16px;max-width:min(44vw,400px);background:rgba(11,15,21,.72);border-left:3px solid #f0b22e;padding:7px 12px 8px;border-radius:3px;pointer-events:none}
+.obj[hidden],.wp[hidden]{display:none}
+.obj small{display:block;font:600 11px "IBM Plex Mono",monospace;color:#f0b22e;letter-spacing:.04em;margin-bottom:3px}
+.obj b{display:block;font:600 16px "IBM Plex Sans Condensed",sans-serif;color:var(--ink)}
+.obj i{display:block;font:500 13px "IBM Plex Sans Condensed",sans-serif;font-style:normal;color:var(--muted);margin-top:2px}
+.obj.new{animation:objIn 1.4s ease-out}
+@keyframes objIn{0%{background:rgba(240,178,46,.45)}100%{background:rgba(11,15,21,.72)}}
+.wp{position:absolute;width:0;height:0;pointer-events:none}
+.wp::before{content:"";position:absolute;left:-7px;top:-7px;width:12px;height:12px;border:1.5px solid #f0b22e;transform:rotate(45deg);box-shadow:0 0 6px rgba(240,178,46,.6)}
+.wp span{position:absolute;left:-30px;top:10px;width:60px;text-align:center;font:600 11px "IBM Plex Mono",monospace;color:#f0b22e;text-shadow:0 1px 2px #000}
+.wp.edge::before{background:rgba(240,178,46,.35)}
+@media(prefers-reduced-motion:reduce){.obj.new{animation:none}}
+.cpl{font:500 13px "IBM Plex Sans Condensed",sans-serif;color:var(--muted)}
+.cpl select{font:500 13px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:#0f141b;border:1px solid var(--line);border-radius:3px;padding:6px 8px;min-height:36px;margin-left:4px}
+.card-cp{display:block;margin-top:12px}
+.go[hidden]{display:none}
+@media (max-width:700px){.pip{width:34vw}.comms{max-width:70vw}}
+
+/* cargo slice additions */
+.fly{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);font:600 22px "IBM Plex Mono",monospace;color:var(--ink);text-shadow:0 1px 3px #000;pointer-events:none;text-align:center;white-space:nowrap}
+.fly span{display:block;font:500 12px "IBM Plex Mono",monospace;color:var(--muted)}
+.stick{position:absolute;right:22px;bottom:84px;width:76px;height:76px;border:1px solid rgba(243,241,236,.3);border-radius:50%;pointer-events:none}
+.stick::before{content:"";position:absolute;left:50%;top:6px;bottom:6px;border-left:1px dashed rgba(243,241,236,.18)}
+.stick::after{content:"";position:absolute;top:50%;left:6px;right:6px;border-top:1px dashed rgba(243,241,236,.18)}
+.stick i{position:absolute;left:31px;top:31px;width:14px;height:14px;border-radius:50%;background:var(--glass);box-shadow:0 0 8px var(--glass)}
+.charge{position:absolute;left:50%;top:64px;transform:translateX(-50%);width:min(60vw,420px);pointer-events:none;text-align:center}
+.charge b{display:block;font:600 12px "IBM Plex Mono",monospace;color:#f0b22e;margin-bottom:4px;letter-spacing:.05em}
+.charge div{height:8px;background:rgba(11,15,21,.7);border:1px solid rgba(243,241,236,.25);border-radius:2px;overflow:hidden}
+.charge div i{display:block;height:100%;width:0;background:#f0b22e;transition:width .1s linear}
+.charge.in b{color:var(--ok)} .charge.in div i{background:var(--ok)}
+.charge.tele b{color:var(--red);animation:blink .25s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,160,90,.0) 30%,rgba(255,90,40,.9));opacity:0;pointer-events:none}
+.fly[hidden],.stick[hidden],.charge[hidden],.end[hidden]{display:none}
+.end{position:absolute;inset:0;display:grid;place-items:center;background:rgba(11,15,21,.72)}
+.end .card{max-width:560px}
+.rc{margin:6px 0 14px;font-size:15px}
+.rc td{padding:6px 4px}
+.rc td:last-child{text-align:end;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.rc tr.tot td{font-weight:600;color:var(--ink);border-bottom:0}
+.opts{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:12px}
+.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:10px;max-width:90ch}
+.steps li{counter-increment:s;display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:10px;margin:0}
+.steps li::before{content:counter(s);font:600 18px "IBM Plex Sans Condensed",sans-serif;color:var(--signal);text-align:end}
+.steps li b{display:block;font-family:"IBM Plex Sans Condensed",sans-serif;font-size:17px}
+code,kbd{font:13px "IBM Plex Mono",monospace;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:3px;padding:1px 5px}
+.comms canvas{width:62px;height:62px;flex:none;border-radius:2px;border:1px solid rgba(243,241,236,.18)}
+.pip::after{content:"";position:absolute;right:7px;top:7px;width:7px;height:7px;border-radius:50%;background:#e2574c;animation:rec 1.2s steps(2) infinite}
+@keyframes rec{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.pip::after{animation:none}}
+.crit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+.crit>div{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.crit b{display:block;margin-bottom:4px}
+.crit .was{color:var(--muted);font-size:15px}
+.crit .now{margin-top:6px}
+/* wave 1 (combat): every in-game text on the HUD is 20-24 px at 1920x1080, as on the visor (src/06j-combat.js, VF) */
+.line,.focus,.lockhint{font-size:20px}
+.obj{max-width:min(46vw,540px)} .obj small{font-size:20px} .obj b{font-size:22px} .obj i{font-size:20px}
+.comms{max-width:min(50vw,560px)} .comms b{font-size:20px} .comms p{font-size:21px}
+.wp span{font-size:20px;left:-60px;width:120px} .pip span{font-size:20px}
+.charge b{font-size:20px} .fly span{font-size:20px} .keys,.keys button{font-size:20px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<div class="stage">
+  <canvas id="view" aria-label="Док 2 кольца СТ-400: грузовик К-12 на захватах, доска заказов, манипулятор под потолком, за створом космос и газовый гигант"></canvas>
+  <div class="flash" id="flash"></div>
+  <div class="cross" id="cross"></div>
+  <div class="focus" id="focus" hidden></div>
+  <div class="keys" id="keys" hidden>
+    <span id="kctx"><b>WASD</b> идти</span>
+    <label class="cpl">Этап <select id="cp" aria-label="Перейти к этапу"></select></label>
+    <button id="again" type="button">Начать заново</button>
+  </div>
+  <div class="lockhint" id="lockHint" hidden></div>
+  <div class="line" id="line" hidden></div>
+  <div class="obj" id="obj" hidden></div>
+  <div class="wp" id="wp" hidden><span id="wpL"></span></div>
+  <div class="comms" id="comms" hidden><canvas id="commsC" width="88" height="88" aria-hidden="true"></canvas><div><b id="commsW"></b><p id="commsT"></p></div></div>
+  <div class="pip" id="pip" hidden><span id="pipL"></span></div>
+  <div class="charge" id="charge" hidden><b id="chargeL"></b><div><i id="chargeFill"></i></div></div>
+  <div class="fly" id="fly" hidden></div>
+  <div class="stick" id="stick" hidden><i id="stickDot"></i></div>
+  <div class="end" id="end" hidden>
+    <div class="card">
+      <div class="tag">Рейс 4471 закрыт</div>
+      <h1>Фильтры в Ковше</h1>
+      <div id="endB"></div>
+      <button class="go" id="endAgain" type="button">Ещё рейс</button>
+    </div>
+  </div>
+  <div class="start" id="start">
+    <div class="card">
+      <div class="tag">Кольцо СТ-400 · док 2 · грузовик К-12</div>
+      <h1>Фильтры для Ковша</h1>
+      <p>В порту «Ковш» кончаются фильтры воды, на доске дефицита их цена 312 против обычных 188. Возьми заказ, забери накладную, загрузи четыре контейнера, долети коридором и сдай груз на склад водоочистки.</p>
+      <p>Подписей на предметах нет. Слева вверху всегда видно, какой сейчас шаг рейса; ромб с расстоянием стоит на нужной вещи. Клик захватывает мышь, Esc отпускает. В кресле мышь работает как ручка управления.</p>
+      <button class="go" id="go" type="button">В док</button><button class="go alt" id="go2" type="button">Сразу в кресло</button>
+      <label class="cpl card-cp">Или начать с этапа: <select id="cp0" aria-label="Начать с этапа"></select></label>
+      <div class="opts">
+        <label class="cpl">Перехват <select id="risk" aria-label="Перехват в коридоре"><option value="first">первый рейс всегда, обратный иногда</option><option value="always">всегда</option><option value="never">никогда</option></select></label>
+        <label class="cpl">Пломбы <select id="seal" aria-label="Пломбы"><option value="">одна может быть нарушена</option><option value="none">все целы</option></select></label>
+      </div>
+      <div class="hint">Со звуком лучше. Весь рейс туда и обратно занимает 10–15 минут. Сцена показывает цикл и тон, это не уровень игры.</div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <nav class="scroll" aria-label="Разделы">
+    <a href="#review">Разбор сборки</a><a href="#loop">Цикл по шагам</a><a href="#play">Управление</a><a href="#decisions">37 решений</a><a href="#rules">Правила видения</a><a href="#not">Чего тут нет</a><a href="#docs">Документы</a>
+  </nav>
+</div>
+
+<section id="review"><div class="wrap">
+  <h2>Разбор сборки: что было плохо и что стало</h2>
+  <p class="lead">Первая версия честно показывала цикл, но ощущалась как схема: коробка-трюм, мёртвая кабина, пустые доки. Вот что я нашёл, разбирая её, и что сделал во второй версии.</p>
+  <div class="crit">
+    <div><b>Корабль без жизни</b><p class="was">Трюм и узкий проход по борту в кабину. Негде жить, не за что зацепиться.</p><p class="now">К-12 «Дом»: из трюма дверь в носовой переборке ведёт в коридор жилого модуля. Слева каюта и камбуз, справа душ, скафандровая и столовая, впереди рубка.</p></div>
+    <div><b>Панель на всё стекло</b><p class="was">Верх носовой обшивки стоял ровно на высоте глаз в кресле и закрывал половину обзора (288 из 576 контрольных лучей).</p><p class="now">Нос пересобран: ниже приборной доски ничего не поднимается к глазу, фонарь только из стекла сверху и по бокам. Проверено лучами из кресла в доке, в коридоре и на подходе.</p></div>
+    <div><b>Невидимые стены</b><p class="was">Стены рисовались одними коробками, а столкновения считались по другим. Упирался в воздух у перегородок.</p><p class="now">Каждая стена и каждый предмет мебели теперь одна вещь и для глаза, и для столкновения. Двери отдельные: открыты, значит проходимы.</p></div>
+    <div><b>Накладную не убрать</b><p class="was">Поднял к глазам и носишь перед носом до конца рейса.</p><p class="now"><kbd>N</kbd> по кругу: над браслетом, крупно перед глазами, свернуть на браслет, снова над ним.</p></div>
+    <div><b>Кабина без ритуала</b><p class="was">Сел, нажал R, полетел. Борт не отличался от меню.</p><p class="now">Холодный старт: поднять красный колпачок, щёлкнуть тумблер, борт загружается, свет и экраны встают по очереди. Связь с диспетчером жёлтой кнопкой на доске или R.</p></div>
+    <div><b>Слепая посадка</b><p class="was">Что под брюхом и кто сзади, не видно вовсе.</p><p class="now">Живые камеры: в рубке экран трюма и экран днища или кормы, угловое окошко для манипулятора и для пирата за кормой.</p></div>
+    <div><b>Голос без лица</b><p class="was">Радио было строкой текста.</p><p class="now">В панели связи портрет говорящего и полоски голоса. У диспетчеров лицо в гарнитуре, у бортового компьютера кольцо, у пирата только помехи.</p></div>
+    <div><b>Пустые станции</b><p class="was">Док и ангар без людей и движения.</p><p class="now">Диспетчерская дока с оператором у окна, докеры, сервисные дроны со сканером, бегущие огни к створу, пар из решёток, пыль в лучах света, реклама, сварщик в Ковше, корабли на дальних трассах.</p></div>
+  </div>
+  <h3 style="margin-top:26px">Прототип 2: по твоим комментариям к странице</h3>
+  <div class="crit">
+    <div><b>Двери закрывали проход</b><p class="was">Створки были собраны зеркально и при открытии выезжали в сам проём.</p><p class="now">Створки уезжают в стены по обе стороны. Проверено: открытый проём от края до края свободен, и у трюма, и у рубки.</p></div>
+    <div><b>Кокпит как у грузовиков Star Citizen</b><p class="was">Одна длинная полоса экрана на доске и два экрана камер по разным углам.</p><p class="now">Экраны сгруппированы по делу: слева «Корабль» (схема борта и пиктограммы систем) и «Связь» (журнал эфира), по центру «Навигация» (обзор с целью и станциями) и «Груз» (карточки контейнеров), справа две камеры. Сверху пульт со светом кабины и посадочными огнями, под руками ручка и РУД, которые двигаются вместе с управлением.</p></div>
+    <div><b>Оверлей стал вещью</b><p class="was">Скорость, ручка и заряд коридора висели текстом поверх экрана.</p><p class="now">Проектор на доске бросает голограмму в воздух перед креслом: перекрестье носа, вектор скорости, линия горизонта, ромб цели, скорость, масса, тяга, заряд коридора. Повернёшь голову, и она остаётся на месте, потому что принадлежит кораблю.</p></div>
+    <div><b>Головой можно вертеть</b><p class="was">В полёте мышь была только ручкой, взгляд всегда вперёд.</p><p class="now">Держи <kbd>Z</kbd> или правую кнопку мыши: мышь вертит головой, отпустил и взгляд возвращается к носу. Тело чуть отстаёт от разгона.</p></div>
+    <div><b>Трюм и корпус</b><p class="was">Серая коробка, проход сбоку.</p><p class="now">Двухцветные стены с рёбрами и раскосами, бирюзовая полоса, тёплые вставки света, проход посередине с шевроном и огнями. Снаружи пинстрайп, фаски, кили, светящиеся кольца двигателей.</p></div>
+    <div><b>Контейнеры как в Star Citizen</b><p class="was">Ящики на паллетах.</p><p class="now">Двухметровые контейнеры по 8 ЕГ с рамой, жёлтыми узлами и магнитной пластиной, на маг-платформах в сетке трюма. На двери электронная пломба: «ЗАМОК» или «ВСКРЫТА».</p></div>
+    <div><b>Никакой бумаги</b><p class="was">Накладная и расчёт печатались на листе.</p><p class="now">Э-накладная и расчёт приходят на браслет: прикладываешь руку к площадке у терминала, над запястьем встаёт голограмма. Подпись цифровая.</p></div>
+    <div><b>Камеры показывали пустоту и закрывали обзор</b><p class="was">Большое окно в середине справа, часто с небом или полом под днищем.</p><p class="now">Угловое окошко маленькое, в правом нижнем углу, и только когда без него не обойтись: манипулятор над трюмом во время погрузки, пират за кормой в перехвате. <kbd>V</kbd> прячет его. Остальное ушло на экраны рубки, а второй экран показывает днище только над площадкой, иначе корму с двигателями.</p></div>
+    <div><b>Тележка закрывала всё</b><p class="was">Стоишь за тележкой, а контейнер на ней в полтора человеческих роста.</p><p class="now">Тележку ведёшь с пульта, вид с её мачты высоко за грузом. Мышь поворачивает мачту. Тяговый луч как в Star Citizen я оставил на потом, объяснение ниже в решениях.</p></div>
+    <div><b>Чёрные полигоны на входе в док</b><p class="was">Склон астероида стоял прямо в проёме ангара, и камера при подлёте влетала в него.</p><p class="now">В скале вырезан котлован под ангар. Проверено лучами через проём: было 739 из 924 лучей в скалу, стало 0.</p></div>
+  </div>
+  <h3 style="margin-top:26px">Прототип 3: по комментарию про тумблеры, трафик и эскорт</h3>
+  <div class="crit">
+    <div><b>Тумблер за экраном</b><p class="was">Питание стояло за правым экраном, его не было видно из кресла.</p><p class="now">Всё управление на одной планке прямо под экранами: слева жёлтая «Диспетчер», в середине свет кабины, посадочные огни и шесть сигнальных ламп, справа «Питание» под красным колпачком. Видно, если опустить взгляд.</p></div>
+    <div><b>Экраны разнесены и режутся о стены</b><p class="was">Шесть крупных экранов широкой стеной, часть уходила в стойки и корпус.</p><p class="now">Четыре экрана 38 на 24 см дугой в 80 см от глаза, как в рубках Star Citizen: «Корабль и связь», «Навигация», «Груз», «Камера». Тест прогоняет лучи через все 41 экран сцены: ни один не входит в предмет.</p></div>
+    <div><b>Камеры</b><p class="was">Два экрана камер и угловое окошко.</p><p class="now">Один экран камеры и кнопки под ним: трюм, брюхо, корма, эскорт, авто. «Авто» само выбирает вид по ситуации. Клик по экрану листает виды.</p></div>
+    <div><b>Невидимая стена в середине трюма</b><p class="was">Проход по центру трюма упирался в воздух.</p><p class="now">Стену давала убранная платформа, которая продолжала считаться препятствием. Теперь проход по центру свободен от рампы до кресла, это проверяет тест.</p></div>
+    <div><b>Трюм и жильё без уюта</b><p class="was">Гладкие стены, засвеченные солнцем изнутри корпуса.</p><p class="now">Панели с фасками и заклёпками, в трюме трубы и кабельные лотки, шкафчики, верстак с инструментами, огнетушитель, разметка. В жилом модуле свет под потолком, поручни, таблички, плакат, растение, коврик. Солнце больше не светит сквозь корпус в жилой модуль.</p></div>
+    <div><b>Пустой космос</b><p class="was">Несколько точек на дальних трассах.</p><p class="now">22 корабля на 11 трассах с огнями по авиационным правилам (красный слева, зелёный справа, белые стробы), буи вдоль трасс, вспышки прыжков. Звено «Сокол» встречает за доком, говорит по радио и связывает пирата боем.</p></div>
+    <div><b>Зачем лететь</b><p class="was">Был только заказ на доске.</p><p class="now">Короткий сюжет по радио: на Ковше встала водоочистка, вчера в Д-2 пропал тягач с водой, тебе дают звено. Название главы меняется по ходу рейса.</p></div>
+  </div>
+  <h3 style="margin-top:26px">Волна 4: кадр и свет (по критике ПВ-024)</h3>
+  <div class="crit">
+    <div><b>Обзор из кресла</b><p class="was">Стекло около 60% высоты кадра, приборная доска поднималась до 40% от низа, поверх стекла висели две плашки подсказок.</p><p class="now">Стекло 66% высоты кадра, плашек на стекле нет. Нос опущен, приборная доска и козырёк ниже, фонарь доходит ниже: глухая полоса снизу 19–20% высоты кадра при цели 25% (было 34%). Мерено стендом приёмки по кадру одного корабля на пурпурном фоне.</p></div>
+    <div><b>Свет экранов</b><p class="was">Экраны светились плоско и не давали света на консоль.</p><p class="now">Ореол 8–12 px, под экранами по лампе: консоль под включёнными экранами на 42–73% светлее, чем без питания, лишних вызовов отрисовки 4.</p></div>
+    <div><b>Скорость</b><p class="was">Порт 697 вызовов отрисовки, трюм 502, коридор 275, хаб 1061.</p><p class="now">Порт 308, космический коридор 148, коридор внутри корабля 181, трюм 231, хаб 465, рубка 306. Текстур в кадре 30–47 при пороге 60, в кресле пик вызовов 1,05 от медианы при пороге 1,25. Закрытая дверь прячет отсек за ней, рубку тоже; корпус прячет станцию; огни пола в хабе одним вызовом; повторы текстур упакованы в атлас.</p></div>
+    <div><b>Трюм и контейнеры</b><p class="was">Тёмный металл с огромным номером во всю стенку.</p><p class="now">Светлая крашеная сталь: средняя яркость стенок 0,46 при закрытой аппарели. Номер около 8% высоты стенки, контейнер одним мешем и одним материалом.</p></div>
+    <div><b>Текст</b><p class="was">На экранах рубки строчные 5–7 px, на голограмме 11 px, вывеска «КОВШ · ПОРТ» обрезана.</p><p class="now">Экраны переписаны крупно и коротко, подписи кнопок стали значками: строчные 20 px в покое и 16 px при взгляде вниз на 1600×738. Голограмма была 14,1 px по замеру приёмки, с тех пор шрифт крупнее на 7%. Вывеска видна целиком.</p></div>
+    <div><b>Коридор к рубке</b><p class="was">Один материал на 81% кадра.</p><p class="now">Стена 42%, мягкая обивка 29%, металлическая дверь 20%. Пола в этом ракурсе нет: его закрывает дверь в двух метрах.</p></div>
+    <div><b>Станция и пол</b><p class="was">Пол у причала и в хабе выгорал в белое, номер причала мелкий.</p><p class="now">Ни одного пикселя пола ярче 0,9 вне пятна света, цифра номера причала 127 px, 17% высоты кадра при подлёте, теневая сторона скалы с зерном вместо чёрной заливки.</p></div>
+    <div><b>Руки и звук</b><p class="was">Рука из коробок, тумблер щёлкал мгновенно, звук без направления.</p><p class="now">Рука из капсул, тумблер доходит до середины за 37 мс с перебегом 8%, дверь слева слышна левым ухом в 13 раз громче.</p></div>
+  </div>
+  <h3 style="margin-top:26px">После твоей игры 17 декабря</h3>
+  <div class="crit">
+    <div><b>Истребители задом наперёд</b><p class="was">Поворот истребителя затирался собственным креном, и «Сокол» смотрел носом назад, на тебя.</p><p class="now">В строю оба истребителя идут носом по курсу; при встрече заходят сзади уже развёрнутыми.</p></div>
+    <div><b>Прыжок наоборот</b><p class="was">Полосы коридора улетали от корабля вперёд.</p><p class="now">Полосы идут спереди и проносятся мимо кабины.</p></div>
+    <div><b>Бой внутри прыжка</b><p class="was">Реплики боя стояли в очереди и звучали уже в коридоре, будто пират ещё рядом.</p><p class="now">Реплики боя снимаются с очереди, как только ты ушёл из поля глушителя; текущая обрывается. Реплики эскорта и диспетчеров короче, каждая на экране от 3 до 6,5 секунды.</p></div>
+    <div><b>Крупный текст на Full HD</b><p class="was">Буквы на экранах кабины 52 px на холсте, на голограмме 64: на Full HD около 40 px.</p><p class="now">Экраны 28 px, голограмма 48: около 22 px на экране 1920×1080, не меньше 18 при взгляде вниз. Освободившееся место отдано журналу связи.</p></div>
+  </div>
+  <h3 style="margin-top:22px">Что ещё слабо</h3>
+  <ul>
+    <li>Картинку я смотрю снимками из браузера с программной отрисовкой, без видеокарты: свет и скорость на твоей машине будут другими. Плюс тесты: весь рейс, проходы по кораблю, экраны, луч, трафик. Если что-то выглядит криво, скажи, где.</li>
+    <li>Голограмма и четыре экрана рубки перерисовываются, только когда ты рядом с креслом. Замер на семи видах (рубка, трюм, коридор, жильё) в браузере без видеокарты: вызовов отрисовки в среднем 1219 было, 401 стало; кадр 1201 мс было, 809 мс стало. На настоящей видеокарте абсолютные цифры другие, я их не мерил.</li>
+    <li>Камера рубки рисует сцену второй раз, по четверти за кадр в запасной буфер, и не рисует вовсе, когда рубка за закрытой дверью.</li>
+    <li>Волна 4, не дотянуто: хаб 465 вызовов отрисовки (у порта порог 350, у хаба своего порога нет); пола в кадре коридора с позы из критики нет; порт снаружи по-прежнему тёмный и далёк от референса; three.js не обновлялся. Цифры волны 4 мерены стендом приёмки; повторная приёмка 17 декабря прошла, 9 из 9. Хаб и тёмный порт снаружи ушли в волну 5.</li>
+    <li>Люди пока манекены из простых форм с маятниковой походкой.</li>
+    <li>Жилой модуль только для ощущения: кофе, душ и шкафчик ничего не дают в цикле. Позже кровать может стать сохранением и пропуском времени.</li>
+  </ul>
+</div></section>
+
+<section id="loop"><div class="wrap">
+  <h2>Цикл по шагам</h2>
+  <p class="lead">Груз здесь не цифра в меню. Это <em>четыре контейнера</em>, которые видно, слышно в массе корабля и можно потерять по своей вине.</p>
+  <ol class="steps" style="margin-top:22px">
+    <li><div><b>Заказ</b>Доска дефицита на стене дока показывает, чего не хватает в Ковше и почём. Терминал под ней выдаёт э-накладную, её забирают на браслет, приложив руку к площадке.</div></li>
+    <li><div><b>Погрузка</b>На пульте дока одна кнопка. Манипулятор открывает верхний люк К-12 и ставит две маг-платформы в сетку трюма. Пока он работает, можно обойти контейнеры и осмотреть пломбы. Можно и самому: тяговый луч в руке (<kbd>G</kbd>) поднимает платформу и ставит в подсвеченное место трюма.</div></li>
+    <li><div><b>Приёмка</b>Подпись на пульте: «без замечаний» или «с оговоркой». Если пломба перекушена и ты это заметил, оговорка снимает с тебя вычет.</div></li>
+    <li><div><b>Вылет</b>По рампе в трюм, через дверь в носовой переборке и коридор жилого модуля в рубку. Колпачок, тумблер питания, борт загружается. Запрос диспетчеру, захваты отпускают, вылет из дока руками. За доком встречает звено «Сокол».</div></li>
+    <li><div><b>Коридор</b>Маяк в 700 м по оси дока. Прыжок только когда нос на оси и скорость не выше 120. Полёт в коридоре около 30 секунд.</div></li>
+    <li><div><b>Перехват</b>Глушилка выбрасывает из коридора. Держи нос на зелёном кольце, пока заряд не наберётся, и уходи стрейфом, когда пират берёт на прицел. Попадание пробивает контейнер, а не корабль.</div></li>
+    <li><div><b>Досмотр и посадка</b>Запрос посадки открывает поле ангара. Створ досмотра сверяет пломбы с накладной. Посадка руками на площадку 3 или посадочным лучом с 250 м.</div></li>
+    <li><div><b>Разгрузка</b>Тележка на магнитной направляющей сама держит ряд трюма. Ведёшь её с пульта, вид с мачты над грузом: под платформу, захват, к лифту, лифт уносит на склад. Две платформы, без болтов. Или тяговым лучом: прямо из трюма на лифт.</div></li>
+    <li><div><b>Расчёт и последствия</b>Терминал выдаёт расчёт на браслет строками. За окном оживает водоочистка, цена фильтров на доске порта падает, диспетчер предлагает обратный груз.</div></li>
+    <li><div><b>Обратный рейс</b>Две платформы отработанных картриджей лифтом и тележкой в трюм, или вылет пустым. Коридор на СТ-400, док по запросу, луч берёт с 250 м. На доске СТ-400 появляется новая цена Ковша, которую привёз твой борт.</div></li>
+  </ol>
+</div></section>
+
+<section id="play"><div class="wrap">
+  <h2>Управление</h2>
+  <table class="stack">
+    <thead><tr><th>Где</th><th>Клавиши</th><th>Что делают</th></tr></thead>
+    <tbody>
+      <tr><td>Пешком</td><td><kbd>WASD</kbd> <kbd>Shift</kbd>, мышь, <kbd>N</kbd></td><td>Идти, бежать, смотреть. Клик или <kbd>E</kbd> по экрану, кнопке, площадке браслета, пломбе, креслу. <kbd>N</kbd> по кругу: накладная над браслетом, крупно, свернуть.</td></tr>
+      <tr><td>На борту</td><td>клик</td><td>Двери открываются сами, когда подходишь. Кофемашина и кружка (клик в пустоту: глоток), душ, шкафчик со скафандром, лампа в каюте, экран борта в столовой листается кликом.</td></tr>
+      <tr><td>В кресле на стоянке</td><td>клик, <kbd>R</kbd> <kbd>F</kbd></td><td>Опусти взгляд: под экранами планка. Справа красный колпачок и тумблер «Питание», слева жёлтая «Диспетчер» (или <kbd>R</kbd>), в середине свет кабины и посадочные огни. Под экраном камеры кнопки видов, под левым экраном «Корабль», «Связь», «Авто». <kbd>F</kbd> встать.</td></tr>
+      <tr><td>В полёте</td><td><kbd>W</kbd> <kbd>S</kbd>, мышь, <kbd>A</kbd> <kbd>D</kbd>, <kbd>Space</kbd> <kbd>C</kbd>, <kbd>Q</kbd> <kbd>E</kbd>, <kbd>Z</kbd> или ПКМ</td><td>Тяга вперёд и назад, ручка, стрейф, вверх и вниз, крен. Корабль сам гасит снос. Всё, что нужно в полёте, на голограмме перед креслом. Держи <kbd>Z</kbd> или правую кнопку: мышь вертит головой.</td></tr>
+      <tr><td>Навигация</td><td><kbd>R</kbd> <kbd>J</kbd> <kbd>L</kbd> <kbd>V</kbd></td><td>Диспетчер, прыжок в коридор у маяка, посадочный луч с 250 м после разрешения, спрятать или вернуть угловую камеру.</td></tr>
+      <tr><td>Тяговый луч</td><td><kbd>G</kbd>, клик, колесо</td><td>Взять или убрать луч. Наведи на платформу и кликни: она всплывает и идёт за взглядом, тяжёлая отстаёт. Колесо ближе или дальше. Зелёный контур показывает, куда встанет; клик ставит. Работает в доке СТ-400 и в ангаре Ковша.</td></tr>
+      <tr><td>Тележка</td><td>клик по ручке, <kbd>W</kbd> <kbd>S</kbd>, мышь, клик, <kbd>F</kbd></td><td>Снять пульт с ручки, вести вдоль направляющей к кораблю и к лифту, вид с мачты поворачивает мышь, клик: магнитный захват, <kbd>F</kbd>: вернуть пульт. Кнопка лифта на стойке рядом.</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin-top:14px">Этапы на стартовой карточке и в нижней панели переносят прямо в нужное место: к погрузке, в кресло, к маяку, в перехват, к подходу, к разгрузке, к расчёту или в обратный рейс.</p>
+</div></section>
+
+<section id="decisions"><div class="wrap">
+  <h2>37 решений, принятых для среза</h2>
+  <p>Ты просил сделать срез без обсуждения, поэтому открытые вопросы я решил сам. Каждое решение записано в ПВ-020 вместе с тем, откуда оно взято; любое можно поменять.</p>
+  <table class="stack" style="margin-top:10px">
+    <thead><tr><th>№</th><th>Вопрос</th><th>Решение в срезе</th></tr></thead>
+    <tbody>
+<tr><td>1</td><td>Две станции</td><td>Кольцо СТ-400, большой центр с доком и манипулятором, и порт «Ковш» в скале, ангар с площадкой. Разные профили установки груза видны на одном рейсе.</td></tr>
+<tr><td>2</td><td>Откуда работа</td><td>Доска дефицита на СТ-400: в Ковше не хватает фильтров воды, цена 312 против 188 обычной. Заказ появляется потому, что в мире чего-то не хватает.</td></tr>
+<tr><td>3</td><td>Контракт</td><td>Э-накладная от терминала: номер заказа, номера контейнеров и электронных пломб, ставка и норма срока. Её забирают на браслет и открывают клавишей N. Подпись при приёмке цифровая.</td></tr>
+<tr><td>4</td><td>Единица груза</td><td>Четыре двухметровых контейнера по 8 ЕГ (единица груза, как SCU в Star Citizen) на двух маг-платформах. Платформа движется целиком: манипулятором, тележкой, лифтом.</td></tr>
+<tr><td>5</td><td>Погрузка в центре</td><td>Док-манипулятор сам ставит платформы через верхний люк, около 20 секунд. В центре рутина быстрая, как в Star Citizen.</td></tr>
+<tr><td>6</td><td>Пломбы</td><td>Проверять необязательно. Одна пломба может прийти перекушенной. Заметил и записал оговорку при приёмке, вычета нет; не заметил, вычет 600.</td></tr>
+<tr><td>7</td><td>Масса</td><td>Разгон равен тяге, делённой на массу; масса и разгон видны на приборе. Полный трюм разгоняется и поворачивает тяжелее, пустой легче.</td></tr>
+<tr><td>8</td><td>Путь</td><td>Ручной вылет из дока, маяк коридора, прыжок только с допуском по оси (до 5°) и скорости (до 120), около 30 секунд в коридоре, ручной подход.</td></tr>
+<tr><td>9</td><td>Риск</td><td>Один перехват посреди коридора: держать нос на зелёном кольце, пока двигатель коридора набирает заряд, и уходить стрейфом от залпов. Провал бьёт по контейнеру, а не убивает.</td></tr>
+<tr><td>10</td><td>Частота риска</td><td>Первый рейс всегда с перехватом, обратный примерно каждый третий. На стартовой карточке можно выбрать «всегда» или «никогда».</td></tr>
+<tr><td>11</td><td>Закон</td><td>Досмотр порта на подходе сверяет пломбы с накладной. Закон работает через датчик, а не через полицейского.</td></tr>
+<tr><td>12</td><td>Прибытие</td><td>Запрос диспетчеру по радио, клавиша R. Без разрешения поле ангара закрыто. Площадка 3, магнитные захваты сами срабатывают на малой скорости; посадочный луч по запросу.</td></tr>
+<tr><td>13</td><td>Разгрузка в порту</td><td>Тележка на магнитной направляющей сама держит ряд, лифт около 5 секунд уносит платформу на склад водоочистки. Профиль порта: тележка и магнит, без болтов.</td></tr>
+<tr><td>14</td><td>Повреждения</td><td>Только от событий: удар быстрее 6 м/с или попадание при перехвате. Без старения и износа по времени.</td></tr>
+<tr><td>15</td><td>Оплата</td><td>Квитанция строками: ставка, надбавка за срок, каждый вычет отдельной строкой с причиной.</td></tr>
+<tr><td>16</td><td>Таймер</td><td>Жёсткого срока нет. Есть норма 15 минут от подписи до склада, в неё укладываешься и получаешь надбавку.</td></tr>
+<tr><td>17</td><td>Последствие</td><td>Водоочистка Ковша оживает за окном, цена фильтров на доске порта падает до 188, появляется обратный груз. Новую цену СТ-400 узнаёт только тогда, когда её привёз твой борт.</td></tr>
+<tr><td>18</td><td>Путь в рубку</td><td>Через центр: дверь в носовой переборке трюма, коридор жилого модуля, дверь рубки. Как в грузовиках Star Citizen, дом пилота стоит между грузом и креслом.</td></tr>
+<tr><td>19</td><td>Питание</td><td>В доке жильё на береговом питании, рубка спит. Колпачок и тумблер будят борт; этап «В кресле» начинается с выключенным бортом, чтобы ритуал было видно.</td></tr>
+<tr><td>20</td><td>Двери</td><td>Открываются сами при подходе, без кнопок: рутина не должна стоить кликов.</td></tr>
+<tr><td>21</td><td>Быт на борту</td><td>Кофе, душ, шкафчик, лампа и экран борта не дают бонусов. Они только про ощущение дома.</td></tr>
+<tr><td>22</td><td>Картинка в картинке</td><td>Угловое окошко маленькое и только по делу: манипулятор при погрузке, пират в перехвате; <kbd>V</kbd> прячет его. В рубке один экран камеры с выбором вида (решение 32). Пустой картинки нет.</td></tr>
+<tr><td>23</td><td>Лица в эфире</td><td>У каждого голоса свой портрет в панели связи. Пират без лица, только помехи.</td></tr>
+<tr><td>24</td><td>Жизнь станций</td><td>Люди, дроны и корабли на трассах ходят по своим маршрутам и не мешают игроку. Это фон, не механика.</td></tr>
+<tr><td>25</td><td>Рубка</td><td>Четыре экрана компактной дугой в 80 см от глаза: «Корабль и связь», «Навигация», «Груз», «Камера». У каждого корпус, цветная полоса и кнопки снизу. Ни один не входит в стойки и корпус, это проверяет тест.</td></tr>
+<tr><td>26</td><td>Полётный оверлей</td><td>Голограмма от проектора на доске, а не текст на экране. Она в кабине: смотришь в сторону, и она остаётся впереди. Без питания её нет.</td></tr>
+<tr><td>27</td><td>Обзор головой</td><td>В полёте <kbd>Z</kbd> или правая кнопка мыши переключают мышь с ручки на голову, как свободный взгляд в Star Citizen. Отпустил, взгляд плавно возвращается.</td></tr>
+<tr><td>28</td><td>Тележка или луч</td><td>Оба, по твоему слову. Тяговый луч в руке, как в Star Citizen: <kbd>G</kbd>, навёл, клик, платформа всплывает и становится полупрозрачной, чтобы не закрывать вид; зелёный контур показывает место. Работает и в доке СТ-400 (вместо манипулятора), и в Ковше (вместо тележки, можно ставить прямо на лифт). Тележка с пультом и манипулятор остаются. Рейс засчитывается любым способом.</td></tr>
+<tr><td>29</td><td>Бумага</td><td>Её нет. Документы на браслете, пломбы электронные, подпись цифровая.</td></tr>
+<tr><td>30</td><td>Ангар Ковша</td><td>Скала вокруг входа вынута котлованом: подлёт в ангар чистый, камера не входит в породу.</td></tr>
+<tr><td>31</td><td>Тумблеры</td><td>Всё физическое управление на одной планке прямо под экранами, на виду из кресла: «Диспетчер», свет кабины, посадочные огни, шесть сигнальных ламп (шины питания, жизнеобеспечение, транспондер, захваты, рампа), «Питание» под колпачком. За экранами ничего нет.</td></tr>
+<tr><td>32</td><td>Камеры</td><td>Один экран, пять видов: трюм, брюхо, корма, эскорт, авто. «Авто» показывает то, что важно сейчас: корму при перехвате, брюхо над площадкой, трюм при погрузке, эскорт, когда звено рядом. Одна камера рендера на все виды.</td></tr>
+<tr><td>33</td><td>Трафик</td><td>11 трасс с буями, 22 корабля с огнями по авиационным правилам, вспышки прыжков, дальний трафик точками. Всё вместе 7 вызовов отрисовки, на кадр почти не влияет.</td></tr>
+<tr><td>34</td><td>Эскорт</td><td>Звено «Сокол» из двух истребителей встречает за доком, идёт строем впереди, говорит по радио, в перехвате связывает пирата боем и уходит у порта. Обратно идёт снова.</td></tr>
+<tr><td>35</td><td>Сюжет</td><td>Минимальный, по радио: на Ковше встала водоочистка, в Д-2 пропал тягач с водой, тебе дают звено. Главы: «Фильтры для Ковша», «Звено Сокол», «Засада в Д-2», «Вода для Ковша», «Домой».</td></tr>
+<tr><td>36</td><td>Интерьер</td><td>Жильё светлое и мягкое, трюм рабочий: открытые трубы, лотки, шкафчики, верстак, разметка. Боковые пульты рубки с подсвеченными кнопками, кружка с паром, фото на стойке, брелок над стеклом. Источники в ПВ-020.</td></tr>
+<tr><td>37</td><td>Кадр</td><td>Неподвижные детали с общим материалом слиты (605 в 86); если код двигает или прячет деталь, её пачка сама распадается обратно. Вместо 16 ламп в шейдере всегда 6 ближайших к камере. Тени обновляются 30 раз в секунду и только рядом с источником. Плотность пикселей не выше 1,5. Итог на семи видах: вызовов отрисовки в 3 раза меньше, кадр на треть быстрее.</td></tr>
+
+    </tbody>
+  </table>
+</div></section>
+
+<section id="rules"><div class="wrap">
+  <h2>Как срез держит правила видения</h2>
+  <div class="grid">
+    <div><h3>Всегда в теле</h3><p>Заказ, накладная на браслете, пломбы, кресло, тумблеры, тележка с пульта и кнопка лифта работают руками в мире, оверлей полёта тоже предмет в кабине. Меню груза нет.</p></div>
+    <div><h3>Один мир</h3><p>Обе станции на одной сцене, между ними 14 км и коридор. Нет загрузок и телепорта, этапы только для быстрой проверки.</p></div>
+    <div><h3>Цена приходит с грузом</h3><p>СТ-400 знает старую цену Ковша шестидневной давности. Новая появляется на доске, когда её привёз твой борт.</p></div>
+    <div><h3>Рутина быстрая, трудное в событиях</h3><p>Погрузка и разгрузка без болтов и без проверок, как договорились 16 декабря. Сложность в перехвате, пломбах, посадке и массе.</p></div>
+  </div>
+</div></section>
+
+<section id="not"><div class="wrap">
+  <h2>Чего тут нет</h2>
+  <ul>
+    <li>Чужих кораблей в доках и людей, с которыми можно поговорить: эскорт и трафик говорят по радио, но ответить им нельзя.</li>
+    <li>Выбора заказов: на доске один дефицит. Рынок с несколькими товарами и ценами, которые двигают другие перевозчики, это следующий шаг.</li>
+    <li>Ремонта контейнеров, страховки, ареста за нарушенную пломбу и пиратства самому.</li>
+    <li>Фронтирного профиля погрузки с краном и болтами: в срезе показаны центр (манипулятор или луч) и порт (тележка и лифт или луч).</li>
+    <li>Готовых моделей, записанных звуков и запечённого света: всё собрано из простых форм и синтезировано в браузере.</li>
+  </ul>
+</div></section>
+
+<section id="docs"><div class="wrap">
+  <h2>Документы</h2>
+  <ul>
+    <li><a href="https://claude.ai/artifact/W8erQSdiLsbwzH96MnV18X">ПВ-020 · Грузовой цикл между двумя станциями</a>: разбор Star Citizen, Elite, EVE, Death Stranding и других, идеи для видения, решения и открытые вопросы. Пополнен разделом «Прототип 3, арты и примеры»: рубка Star Citizen 3.24, жилая палуба Starfarer, Ностромо, авиационные огни, слияние мешей.</li>
+    <li><a href="https://claude.ai/artifact/Bjd9RHUXuEszCMUXpgUYM7">ПВ-010</a>: пополнен разделом об обращении с грузом в грузовом цикле.</li>
+  </ul>
+</div></section>
+
+<footer><div class="wrap">Срез сделан на three.js, звук синтезируется в браузере. Каскад · грузовой цикл · 16 декабря 2026.</div></footer>
+
+<script>
+(() => { const s = document.getElementById('seal'); const m = /seal=(\w+)/.exec(location.hash); if (m && m[1] === 'none') s.value = 'none';
+  s.addEventListener('change', () => { const h = location.hash.replace(/&?seal=\w+/, '').replace(/^#&/, '#'); const nh = (h && h !== '#' ? h.replace(/^#/, '') + '&' : '') + (s.value ? 'seal=none' : 'seal=any'); try { sessionStorage.setItem('cargoHash', '#' + nh); } catch (e) {} location.hash = nh; location.reload(); }); })();
+</script>
+<script src="three.min.js"></script>
+<script src="slice.js"></script>
+</body>
+</html>
