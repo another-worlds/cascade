@@ -462,6 +462,10 @@ function compute(w) {
     st.mag = F && STD[F.std].slug ? STD[F.std].cap : 0;
   }
   if (mode === 'kin' || mode === 'hyb') { if (!out.chains.power) chain('power', 'na', ''); }
+  // arcade flight speed of the projectile (Alex, 18 Dec: SC-like arcade weapons; lasers are bolts too, rails much faster):
+  // what the screens draw the trajectory with. Bullets keep their speed; a laser bolt 1200–1500 m/s by the emitter's turns;
+  // a rail slug twice and a half its muzzle speed
+  if (mode) st.projV = mode === 'beam' ? 1200 + 40 * (B.p.turns || 0) : mode === 'rail' ? (st.vel || 0) * 2.5 : st.vel;
   out.ready = Object.values(out.chains).every(c => c.state !== 'fail') && !out.issues.some(i => i[0] === 'fail');
   return out;
 }

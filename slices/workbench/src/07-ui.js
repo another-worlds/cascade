@@ -101,6 +101,8 @@ function describe(id) {
   if (k === 'mach') { const m = machines[a]; return [MACHINES[a].name, m.job ? `работает: ${lc(m.job.name)}` : top && top.kind === 'ingot' ? 'нажми: выбрать деталь и параметры' : `делает: ${MACHINES[a].makes.map(t => lc(TYPES[t].name)).join(', ')}`]; }
   if (k === 'mpart') { const p = S.loose[a]; return p ? [`${p.name}, ${lc(MATS[p.mat].name)} Q${p.q}, ${fmt(p.kg, p.kg < 10 ? 2 : 0)} кг`, p.kg > HEAVY_KG ? 'нажми: таль несёт на ложемент' : 'нажми: взять'] : ['', '']; }
   if (k === 'mfd') { const q = mfdRegion(a, S.pickUv); return q ? q.words : ['Экран верстака', '']; }
+  if (k === 'btn3d') { const m = id.slice(6), L = { off: 'Снять оружие (E)', xp: 'Разнос (V)', model: 'Разобрать модель', ex: 'Пример (H)', exit: 'Выйти (Q)', 'l:mode': 'Плата: режим огня', 'l:cut': 'Плата: отсечка по нагреву', 'l:auto': 'Плата: автоспуск' }[m]; return [L || m, m.startsWith('l:') ? 'нажми: переключить' : 'нажми']; }
+  if (k === 'osb') { const pg = (PAGES[a] || []).find(p => p[0] === b); return [`Кнопка экрана: ${pg ? pg[1] : b}`, MFD.page[a] === b ? 'эта страница на экране' : 'нажми: открыть страницу']; }
   if (k === 'stand') { const sl = BENCH.standSlots[a], it = sl && (sl.item || sl.left); return [it ? it.name + (roleName(it) ? ' · ' + roleName(it) : '') : 'Стенд моделей', sl && sl.item ? (S.hand.length ? 'руки заняты' : 'нажми: взять и пострелять') : handWeapon() && handWeapon().model ? 'нажми: повесить обратно' : it ? 'модель взята: ' + it.where : 'пусто']; }
   if (k === 'rack') { const it = S.rack[a]; return [it ? `${it.name} №${it.no}` : `Пирамида, ячейка ${+a + 1}`, it ? 'нажми: взять' : handWeapon() ? 'нажми: положить' : 'пусто']; }
   if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, pt.drawer ? 'нажми: на стойку, в свой ряд' : S.grab === pt ? 'нажми: вернуть на стойку' : pt.held ? 'ждёт у гнезда · нажми: сделать текущей' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
@@ -197,6 +199,8 @@ function benchPress(id, shift, dir = 1) {
   if (k === 'cable') return cableClick(+a);
   if (k === 'inst') return benchClickPart(+a);
   if (k === 'mfd') return mfdPress(a, S.pickUv);
+  if (k === 'osb') return osbPress(a, b);
+  if (k === 'btn3d') return mechPress(id.slice(6));
   if (k === 'stand') return standAct(+a);
   if (id === 'strip_model') return stripModel();
   if (id === 'drawer') return drawerAct();
@@ -460,7 +464,7 @@ function flush() {
     else if (d === 'range') rangeTablo.userData.redraw(); else if (d === 'ship') shipTablo.userData.redraw();
     else if (d === 'pass') { passBoard.userData.redraw(); passportsHtml(); }
     else if (d === 'course') { courseBoard.userData.redraw(); courseBoard2.userData.redraw(); courseHtml(); }
-    else if (d === 'bench') { benchHtml(); if (S.mode === 'hand' || S.flags.bench_hand) mfdDraw(); }
+    else if (d === 'bench') { benchHtml(); if (S.mode === 'hand' || S.flags.bench_hand) { mfdDraw(); mechSync(); } }
     else if (d === 'cards') { for (const id in machines) machines[id].disp.userData.redraw(); }
     else if (d === 'goal' && !TEST) { $('goal').textContent = goal(); keysHtml(); }
   }
@@ -710,7 +714,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, osbPress, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },
