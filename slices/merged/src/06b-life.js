@@ -117,13 +117,7 @@ function lifeTick(dt) {
     for (const l of d.leaves) l.position.x = l.userData.s * .74 * k;
     for (const l of SH.doorLights.slice(i * 2, i * 2 + 2)) l.material.color.set(k > .1 ? 0x7fd8a0 : 0x63d3d8).multiplyScalar(2);
   });
-  // the paper slides up into the hand and down into the pocket
-  if (PAPER.stowed) {
-    if (PAPER.anim === -1) PAPER.anim = 1;
-    PAPER.anim = Math.max(0, (PAPER.anim || 0) - dt * 4); PAPER.hand.visible = PAPER.anim > .02;
-  } else if (PAPER.hand.visible) PAPER.anim = Math.min(1, (PAPER.anim === undefined ? 1 : PAPER.anim) + dt * 4);
-  { const k = smooth(clamp(PAPER.anim === undefined ? 1 : PAPER.anim, 0, 1)); PAPER.hand.position.set(.27 + (1 - k) * .08, -.26 - (1 - k) * .34, -.5); }
-  { const r = P.mode === 'cart' ? 1e-4 : 1; PAPER.hand.scale.setScalar(P.mode === 'seat' ? 1e-4 : r); CUPH.scale.setScalar(r); }   // the mast camera sees no hands; in the seat they hold the stick
+  { const r = P.mode === 'cart' ? 1e-4 : 1; CUPH.scale.setScalar(r); }   // the mast camera sees no hands
   // the guard, the switch, the comm button
   POWER.guardT = lerp(POWER.guardT, POWER.guard, 1 - Math.exp(-dt * 14)); SH.props.guard.rotation.x = -POWER.guardT * 1.9;
   POWER.swT = lerp(POWER.swT, POWER.sw, 1 - Math.exp(-dt * 22)); SH.props.sw.rotation.x = lerp(.5, -.5, POWER.swT);
@@ -198,7 +192,7 @@ function pipRender() {
   if (mfdOn && SH.doors && SH.doors[1] && !(SH.doors[1].open > .02) && SHIP.worldToLocal(V().copy(camera.position)).z > SH.doors[1].z) mfdOn = false;
   if (mfdOn) { _pf.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); mfdOn = _pf.intersectsObject(SH.mfd[0]); }
   if (!kind && !mfdOn) { if (PIP.kind) { el.hidden = true; PIP.kind = null; } return; }
-  const hide = [PAPER.hand, PAPER.big, CUPH, CK.holo, CK.beam, ...SH.mfd], vis = hide.map(o => o.visible);
+  const hide = [CUPH, CK.holo, CK.beam, ...SH.mfd], vis = hide.map(o => o.visible);
   hide.forEach(o => { o.visible = false; });
   const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
   const sp = sky.position.clone();

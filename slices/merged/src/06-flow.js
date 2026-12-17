@@ -69,6 +69,7 @@ function armTick(dt) {
 
 // ---------- clicks ----------
 function click() {
+  if (wristClick()) return;   // the band is up: the click is on its panel (06n)
   if (P.mode === 'cart') return cartClick();
   if (P.mode === 'walk' && TB.on) return tbClick();
   if (P.mode === 'seat') { if (FOCUS) return act(FOCUS.id); if (S.clamped && !flying()) say('F: встать'); return; }
@@ -82,7 +83,6 @@ function act(id) {
   if (id.startsWith('btn:')) return button(id.slice(4));
   if (id.startsWith('seal:')) return seal(id.slice(5));
   if (LIFE[id]) return LIFE[id]();
-  if (id === 'paper') return takePaper();
   if (id === 'seat') return sit();
   if (id === 'cart') return grabCart();
   if (id === 'liftBtn') return liftButton();
@@ -93,8 +93,8 @@ function act(id) {
 function button(b) {
   play('click');
   if (b === 'take' && !S.manifest) {
-    S.manifest = 1; PAPER.kind = 'manifest'; paperRedraw(); putPaper(HUB, PAPER_HUB); play('print');
-    say('Накладная готова: приложи браслет к площадке под экраном');
+    S.manifest = 2; wristRedraw(); play('chime');   // the contract and its e-manifest go straight to the wristband (06n), as in mobiGlas
+    say('Заказ 4471 принят. Накладная на браслете: Tab, вкладка «Груз»');
   } else if (b === 'load' && S.manifest === 2 && S.loading === 0) {
     S.loading = 1;
     radio('dock', 'Док 2: К-12, открываю тебе верхний люк, манипулятор пошёл.');
@@ -103,10 +103,10 @@ function button(b) {
       radio('dock', 'Док 2: две платформы в трюме, люк закрыт. Подпиши приёмку на пульте.');
     });
   } else if ((b === 'clean' || b === 'clause') && S.loading === 2) {
-    S.accept = b; S.loading = 3; S.tAccept = now; paperRedraw(); play('chime');
+    S.accept = b; S.loading = 3; S.tAccept = now; wristRedraw(); play('chime');
     const br = CONT.find(c => c.broken);
     radio('dock', b === 'clause' ? `Док 2: принято с оговоркой по пломбе ${br.id}. Груз твой, К-12.` : 'Док 2: принято без замечаний. Груз твой, К-12.');
-    say('Накладная подписана цифровой подписью, N: открыть на браслете');
+    say('Приёмка подписана цифровой подписью К-12. Накладная на браслете');
   } else if (b === 'pay' && S.unloaded >= palNeed() && !S.receipt) pay();
   else if (b === 'back' && S.receipt && !S.backTaken) {
     S.backTaken = true;
@@ -119,22 +119,6 @@ function seal(id) {
   const late = S.loading === 3 ? ' Приёмка уже подписана.' : '';
   say(c.broken ? `Э-пломба ${c.seal}: в журнале вскрытие без кода, замок открывали в пути со склада. В накладной она целая.${late}` : `Э-пломба ${c.seal}: замок закрыт, журнал чистый, номер сходится с накладной.`);
   redrawAll();
-}
-function putPaper(parent, pos) { if (PAPER.slot.parent) PAPER.slot.parent.remove(PAPER.slot); parent.add(PAPER.slot); PAPER.slot.position.copy(pos); PAPER.slot.visible = true; }
-function takePaper() {
-  // taken papers go straight onto the wristband: the hands stay empty until N brings them up
-  PAPER.slot.visible = false; PAPER.stowed = true; PAPER.hand.visible = false; PAPER.anim = 0; play('paper');
-  if (PAPER.kind === 'manifest') { S.manifest = 2; say('Накладная на браслете, руки свободны. N: достать, ещё раз N: к глазам'); }
-  else { S.receiptTaken = true; say('Расчёт на браслете, руки свободны. N: достать, ещё раз N: к глазам'); }
-  redrawAll();
-}
-// N cycles the paper: in hand -> up to the eyes -> in the pocket -> in hand
-function hasPaper() { return PAPER.hand.visible || PAPER.big.visible || PAPER.stowed; }
-function readPaper() {
-  if (!hasPaper()) return;
-  if (PAPER.big.visible) { PAPER.big.visible = false; PAPER.stowed = true; PAPER.anim = -1; play('paper'); say((PAPER.kind === 'receipt' ? 'Расчёт' : 'Накладная') + ' свёрнута на браслет. N: открыть'); return; }
-  if (PAPER.stowed) { PAPER.stowed = false; PAPER.hand.visible = true; PAPER.anim = 0; play('paper'); return; }
-  PAPER.big.visible = true; PAPER.hand.visible = false; play('paper');
 }
 function sit() {
   if (P.mode !== 'walk') return;
@@ -154,7 +138,8 @@ function onKey(c) {
   if (S.ended) return;
   if (mfdKey(c)) return;   // Left Alt + arrows, Q, E: the screens (06d, rule К-6)
   if (c === 'KeyZ' && P.mode === 'seat') { CKV.z = !CKV.z; play('click'); return; }   // free look on and off (rule К-1)
-  if (c === 'KeyN') return readPaper();
+  if (c === 'Tab') return wristToggle();   // the wristband in every mode (06n)
+  if (c === 'Escape' && FOOT.wristOn) return wristToggle(false);
   if (c === 'KeyH') { hud.keysT = now; $('keys').classList.remove('fade'); return; }   // the key hints on request (ПВ-033 Б-6): they fade again in 6 s
   if (c === 'KeyV') { PIP.off = !PIP.off; play('click'); return say(PIP.off ? 'Угловая камера скрыта. V: вернуть' : 'Угловая камера: показывать, когда нужна'); }
   if (c === 'KeyF') { if (P.mode === 'seat' && flying()) return;   // in flight F is held for the interaction cursor (06d)
@@ -542,9 +527,9 @@ function liftTick(dt) {
 // ---------- the receipt and what the haul changes ----------
 function pay() {
   S.receipt = calcReceipt(); S.wallet += S.receipt.total;
-  PAPER.kind = 'receipt'; PAPER.hand.visible = false; PAPER.big.visible = false; PAPER.stowed = false; paperRedraw(); putPaper(PORT, PAPER_PORT); play('print');
+  S.receiptTaken = true; S.receiptSeen = false; wristRedraw(); play('chime');   // the settlement goes to the wristband's contract tab (06n)
   S.after = 1; S.afterT = now;
-  say('Расчёт готов: приложи браслет к площадке терминала');
+  say('Расчёт на браслете: Tab, вкладка «Контракт»');
   later(2.5, () => radio('plant', 'Водоочистка Ковша: фильтры в стойках, запускаем контуры.'));
   later(9, () => radio('plant', 'Вода пошла. Спасибо, К-12. Цену на доске порта пересчитали.'));
 }

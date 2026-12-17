@@ -225,7 +225,7 @@ function flying() { return P.mode === 'seat' && !S.clamped && !S.beam; }
 if (!TEST) {
   addEventListener('keydown', e => {
     if (!started) return;
-    if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC'].includes(e.code)) e.preventDefault();
+    if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Tab'].includes(e.code)) e.preventDefault();
     if (!K[e.code]) onKey(e.code);
     K[e.code] = true;
   });
@@ -239,21 +239,23 @@ if (!TEST) {
     if (!started) return;
     audioStart();
     if (!locked && !lockFailed) { askLock(); return; }
-    if (e.button === 2) { e.preventDefault(); if (seatFocus()) return; CK.rmb = true; return; }   // in F the right button focuses (06d)
+    if (locked && e.button === 0 && wristClick()) return;   // the band is up: the click is on its panel (06n)
+    if (e.button === 2) { e.preventDefault(); if (FOOT.wristOn) return; if (seatFocus()) return; CK.rmb = true; return; }   // in F the right button focuses (06d)
     if (locked) { if (e.button === 0) { if (flying() && !freeLook()) FIRE.down = true; else click(); } return; }   // in flight the left button fires (06j)
     down = { x: e.clientX, y: e.clientY, b: e.button };
   });
   addEventListener('mouseup', e => { if (e.button === 2) CK.rmb = false; if (e.button === 0) FIRE.down = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('wheel', e => { if (started && seatWheel(e.deltaY)) e.preventDefault(); }, { passive: false });   // F: zoom by steps (06d)
+  canvas.addEventListener('wheel', e => { if (started && (wristWheel(e.deltaY) || seatWheel(e.deltaY))) e.preventDefault(); }, { passive: false });   // the band's tabs (06n)   // F: zoom by steps (06d)
   addEventListener('mouseup', e => {
     if (!down) return; const d = down; down = null;
     if (d.b === 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) click();
   });
-  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; const lh = $('lockHint'); lh.textContent = 'Клик: вернуть обзор мышью'; lh.hidden = !(started && !locked && !S.ended); });
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; const lh = $('lockHint'); lh.textContent = 'Клик: вернуть обзор мышью'; lh.hidden = !(started && !locked && !S.ended); if (!locked && FOOT.wristOn) wristToggle(false); });   // Esc lowers the band (the browser takes Esc for the lock)
   document.addEventListener('mousemove', e => {
     if (!locked && !(lockFailed && (e.buttons & 3))) return;
     const mx = e.movementX || 0, my = e.movementY || 0;
+    if (wristMouse(mx, my)) return;   // the band is up: the mouse moves its cursor, the view stays (06n)
     if (flying() && !freeLook()) { STICK.x = clamp(STICK.x + mx * .0028, -1, 1); STICK.y = clamp(STICK.y + my * .0028, -1, 1); return; }
     if (P.mode === 'seat') { seatMouse(mx, my); return; }   // the head or the F cursor (06d)
     if (P.mode === 'cart') { RCAM.yaw = clamp(RCAM.yaw - mx * .003, -1.3, 1.3); RCAM.pitch = clamp(RCAM.pitch - my * .004, -1.2, 1.5); return; }
@@ -268,7 +270,7 @@ const ray = new T.Raycaster();
 let FOCUS = null;
 const BTN_NAME = { take: 'Взять заказ', load: 'Погрузить', clean: 'Принять без замечаний', clause: 'Принять с оговоркой', pay: 'Получить расчёт', back: 'Взять обратный груз' };
 function pickUnder() {
-  if (P.mode === 'read' || P.mode === 'cart' || (flying() && !freeLook())) return null;   // in flight, only in F or while looking around (06d)
+  if (FOOT.wristOn || P.mode === 'cart' || (flying() && !freeLook())) return null;   // nothing in the world while the band is up (06n)   // in flight, only in F or while looking around (06d)
   if (TB.on && P.mode === 'walk') return TB.focus;
   // in F (06d) the ray goes from the cursor and reaches only as far as an arm (rule К-3); elsewhere from the centre
   if (fMode()) { ray.setFromCamera({ x: CKV.cx, y: CKV.cy }, camera); ray.far = 1.3; } else { ray.setFromCamera({ x: 0, y: 0 }, camera); ray.far = 3.6; }
@@ -285,5 +287,5 @@ function pickName(id) {
   if (LIFE_NAME[id]) return LIFE_NAME[id]();
   if (id.startsWith('seal:')) return 'Осмотреть пломбу ' + id.slice(5);
   return ({ kiosk: 'Терминал заказов', console: 'Пульт дока 2', portTerm: 'Терминал приёмки', seat: 'Сесть в кресло пилота', cart: 'Взяться за тележку',
-    liftBtn: S.lift.busy ? 'Лифт в работе' : 'Кнопка лифта', paper: PAPER.kind === 'receipt' ? 'Приложить браслет: расчёт' : 'Приложить браслет: накладная' })[id] || id;
+    liftBtn: S.lift.busy ? 'Лифт в работе' : 'Кнопка лифта' })[id] || id;
 }

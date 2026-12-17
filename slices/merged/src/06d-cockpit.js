@@ -582,7 +582,7 @@ function cockpitTick(dt) {
   mpTick(dt);
   CK.lens.material.color.set(S.power ? 0x63d3d8 : 0x0c1416).multiplyScalar(S.power ? 2 + Math.sin(CK.t * 9) * .3 : 1);
   // the hologram: on with power once the computer is up, only with someone in the seat
-  const on = seat && S.power && POWER.k > .95;
+  const on = seat && S.power && POWER.k > .95 && !FOOT.wristOn;   // the wristband's panel (06n) takes its place while it is up
   CK.holo.visible = on; CK.beam.visible = on;
   if (on) {
     { const k = CK.t * 7.3; CK.holo.material.opacity = .84 + .05 * Math.sin(k) * Math.sin(k * 2.71) - (Math.sin(CK.t * .9) > .995 ? .35 : 0); }   // flicker from game time: the same tick gives the same frame

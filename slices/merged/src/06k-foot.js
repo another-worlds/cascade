@@ -164,7 +164,8 @@ const FOPT = (() => {
   root.position.copy(o.hip);
   FVM.gun = o;
 })();
-// the wrist computer on the left forearm (fps4 pip.js), up on Tab
+// the wrist computer on the left forearm (fps4 pip.js), up on Tab in every mode; its screen and the holo panel above it are
+// drawn by 06n (the wristband for the whole game)
 (function fvBuildWrist() {
   const M_ = FVM_M, wr = fvGrp(FVM.core, -.1, -.42, -.3); wr.rotation.set(.95, .35, .18); wr.visible = false;
   const fa = fvGrp(wr);
@@ -174,45 +175,12 @@ const FOPT = (() => {
   fvBox(.024, .026, .05, M_.glove, .04, -.03, -.12, fa).rotation.y = .5;
   fvBox(.088, .02, .132, M_.dark, 0, .026, .06, fa);
   for (const zz of [-.012, .132]) { const st = fvCyl(.05, .05, .022, M_.cuff, 0, -.012, zz, fa); st.scale.set(1.02, .9, 1); fvBox(.06, .006, .022, M_.dark, 0, .03, zz, fa); }
-  const tex = canvasTex(1024, 640, (c, w, h) => footWristDraw(c, w, h));
-  const ws = new T.Mesh(new T.PlaneGeometry(.118, .074), new T.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false }));
+  const ws = new T.Mesh(new T.PlaneGeometry(.118, .074), new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
   ws.rotation.x = -Math.PI / 2; ws.rotation.z = Math.PI / 2; ws.position.set(0, .043, .06); fa.add(ws);
   const led = new T.Mesh(new T.BoxGeometry(.008, .004, .008), M_.cyan); led.position.set(.055, .044, .15); fa.add(led);
-  FVM.wrist = { g: wr, tex, led, t: 0 };
+  FVM.wrist = { g: wr, screen: ws, led, t: 0 };
 })();
 FVM.core.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-
-// ---------- the wrist face: body and armour, magazines, the plan of where you are, what you carry ----------
-function footWristDraw(c, w, h) {
-  c.setTransform(2, 0, 0, 2, 0, 0);
-  c.fillStyle = '#04080b'; c.fillRect(0, 0, 512, 320);
-  c.strokeStyle = 'rgba(95,224,255,0.25)'; c.lineWidth = 2; c.strokeRect(4, 4, 504, 312);
-  const hk = FOOT.hp / 100, col = hk > .6 ? '#7fd8a0' : hk > .3 ? '#e8c46a' : '#ff6a5a';
-  c.globalAlpha = .85; c.fillStyle = col;
-  c.beginPath(); c.arc(70, 46, 16, 0, 7); c.fill(); c.fillRect(50, 66, 40, 70); c.fillRect(30, 68, 16, 62); c.fillRect(94, 68, 16, 62); c.fillRect(52, 140, 16, 72); c.fillRect(72, 140, 16, 72);
-  c.globalAlpha = 1; c.strokeStyle = '#5fe0ff'; c.lineWidth = 3; c.strokeRect(47, 63, 46, 76 * FOOT.armor / 50 + .01);
-  c.font = '600 17px ' + FM; c.fillStyle = '#9fdcef';
-  c.fillText('ЗДОРОВЬЕ ' + Math.ceil(FOOT.hp), 16, 240); c.fillText('БРОНЯ ' + Math.ceil(FOOT.armor), 16, 262);
-  c.fillText(FGUN.name, 140, 28);
-  let x = 140; for (let i = 0; i < FOOT.mags; i++) { c.fillStyle = '#d7ecf5'; c.fillRect(x, 40, 10, 18); x += 14; }
-  c.fillStyle = '#ffc080'; c.fillText(FOOT.ammo + ' в магазине', x + 8, 54);
-  // the plan of the current arena (06l gives the rooms), you, the pirates you have seen, the loot
-  let plan = null; if (FOOT.on) try { plan = bdPlan(); } catch (e) { plan = null; }   // drawn once at load too, before 06l exists
-  if (plan) {
-    const ox = 140, oy = 74, W_ = 360, H_ = 200, sx = W_ / (plan.x1 - plan.x0), sz = H_ / (plan.z1 - plan.z0), s = Math.min(sx, sz);
-    const mp = (px, pz) => [ox + (px - plan.x0) * s, oy + (pz - plan.z0) * s];
-    c.strokeStyle = 'rgba(95,224,255,0.55)'; c.lineWidth = 1.5;
-    for (const r of plan.rooms) { const a = mp(r[0], r[1]), b = mp(r[2], r[3]); c.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
-    for (const l of plan.loot) { const q = mp(l.x, l.z); c.fillStyle = '#7fd8a0'; c.fillRect(q[0] - 3, q[1] - 3, 6, 6); }
-    for (const m of FOOT.men) { if (m.st === 'off' || !FOOT.seen.has(m)) continue; const q = mp(m.lx, m.lz); c.fillStyle = m.st === 'down' ? '#5f6b70' : m.st === 'yield' ? '#e8c46a' : '#ff6a5a'; c.beginPath(); c.arc(q[0], q[1], 3.5, 0, 7); c.fill(); }
-    const me = mp(plan.mx, plan.mz); c.fillStyle = '#ffa040'; c.beginPath(); c.arc(me[0], me[1], 4, 0, 7); c.fill();
-    c.strokeStyle = '#ffa040'; c.beginPath(); c.moveTo(me[0], me[1]); c.lineTo(me[0] - Math.sin(P.yaw) * 12, me[1] - Math.cos(P.yaw) * 12); c.stroke();
-    c.font = '600 14px ' + FM; c.fillStyle = '#5f8796'; c.fillText(plan.name, 140, 296);
-  }
-  c.font = '600 14px ' + FM; c.fillStyle = '#9fdcef';
-  let lt = ''; if (FOOT.on) try { lt = bdLootLine(); } catch (e) { lt = ''; } if (lt) c.fillText(lt, 16, 296);
-  c.setTransform(1, 0, 0, 1, 0, 0);
-}
 
 // ---------- the on-screen layer: ammo, health, hit marker, the red vignette, the black of a knock-out (DOM, 20-24 px) ----------
 const FHUD = (() => {
@@ -446,7 +414,6 @@ function footTick(dt) {
   if (!FOOT.down) footMove(dt); else P.v.multiplyScalar(Math.exp(-dt * 8));
   const wantAds = FOOT.adsWant && !FOOT.sprint && FOOT.reload <= 0 && !FOOT.wristOn && !FOOT.down;
   FOOT.ads = clamp(FOOT.ads + (wantAds ? 1 : -1) * dt / .18, 0, 1);
-  FOOT.wrist = clamp(FOOT.wrist + (FOOT.wristOn ? 1 : -1) * dt / .2, 0, 1);
   if (!FOOT.down) footGunTick(dt);
   FOOT.hurtT += dt; FOOT.hitF = Math.max(0, FOOT.hitF - dt * 1.6); FOOT.hurtK = Math.max(0, FOOT.hurtK - dt * 1.2);
   FOOT.trauma = Math.max(0, FOOT.trauma - dt * .9); FOOT.mark = Math.max(0, FOOT.mark - dt); FOOT.markKill = Math.max(0, FOOT.markKill - dt);
@@ -475,14 +442,7 @@ function footVmTick(dt) {
   FVM.fill.intensity = FOOT.flash > 0 ? 2.5 : 0;
   FOPT.mat.uniforms.uOn.value = smooth(clamp((FOOT.ads - .4) / .6, 0, 1));
   FOPT.mat.uniforms.uGlass.value = FGUN.zoom <= 1.5 ? 1 : 0;
-  // the wrist: from below into view, the screen redrawn 8 times a second while up
-  const W = FVM.wrist, wk = 1 - Math.exp(-dt * 12);
-  W.g.visible = FOOT.wrist > .01;
-  W.g.position.y = lerp(W.g.position.y, FOOT.wristOn ? -.085 + Math.sin(now * 1.3) * .003 : -.42, wk);
-  W.g.position.x = lerp(W.g.position.x, FOOT.wristOn ? -.13 : -.1, wk);
-  W.g.rotation.x = lerp(W.g.rotation.x, FOOT.wristOn ? 1.2 : .95, wk);
-  if (FOOT.wristOn && (W.t -= dt) <= 0) { W.t = .125; W.tex.redraw(); }
-  W.led.material.emissiveIntensity = 1 + Math.sin(now * 6);
+  // the wrist's pose is set every frame in every mode by wristTick (06n)
 }
 // the second pass: the sight's picture (every other frame while it is up), then the arms and the gun over the world
 function footVmRender(r) {
@@ -494,6 +454,7 @@ function footVmRender(r) {
     r.setRenderTarget(FOPT.rt); r.autoClear = true; r.render(scene, C_);
   }
   r.setRenderTarget(tgt); r.autoClear = false; r.clearDepth();
+  o.g.visible = FOOT.on;   // walking or in the seat only the wrist is drawn, no gun
   FVM.cam.aspect = camera.aspect; FVM.cam.updateProjectionMatrix();
   if (!FVM.scene.environment && scene.environment) FVM.scene.environment = scene.environment;
   r.render(FVM.scene, FVM.cam);
@@ -501,7 +462,7 @@ function footVmRender(r) {
 }
 if (!TEST && renderer) {
   scene.onAfterRender = (r, s, cam) => {
-    if (cam !== camera || !FOOT.on || FVM.busy) return;
+    if (cam !== camera || !(FOOT.on || FOOT.wrist > .01) || FVM.busy) return;
     FVM.busy = true; try { footVmRender(r); } finally { FVM.busy = false; }
   };
 }

@@ -551,8 +551,8 @@ function boardFrame(dt) {
   // the tug's outside is not drawn while you look from the lock, the tube or its inside (its hull would close the hatch)
   if (tug) { const c = bdL(camera.position); tug.g.visible = !(BRD.docked && c.x < .9 && c.z > -17.5 && c.z < -1.8 && (c.x < -.5 || Math.abs(c.z - BRD_ALZ) < 1.6)) && tug.st !== 'gone'; }
   // the hands, the screen
-  // nothing from the seat or the old hands while the gun is up (the paper and the cup are camera children)
-  { const k = FOOT.on ? 1e-4 : 1; if (FOOT.on) FOCUS = null; PAPER.hand.scale.setScalar(k); CUPH.scale.setScalar(k); }
+  // nothing from the seat or the old hands while the gun is up (the cup is a camera child)
+  { const k = FOOT.on ? 1e-4 : 1; if (FOOT.on) FOCUS = null; CUPH.scale.setScalar(k); }
   FOOT.prompt = bdPrompt();
   if (!TEST) {
     $('charge').style.display = bdActive() ? 'none' : '';
@@ -626,19 +626,19 @@ if (!TEST) {
     if (!started || S.ended) return;
     if (e.code === 'KeyK' && BRD.ph === 'offer' && !e.repeat) { bdAccept(); return; }
     if (FOOT.on) {
-      if (['KeyE', 'KeyR', 'KeyF', 'Tab', 'KeyN', 'KeyG'].includes(e.code)) {
+      if (['KeyE', 'KeyR', 'KeyF', 'Tab', 'KeyG'].includes(e.code)) {
         e.preventDefault(); e.stopPropagation();
         if (e.repeat) return;
-        if (e.code === 'KeyE') bdUse();
+        if (e.code === 'KeyE') { if (!FOOT.wristOn) bdUse(); }
         else if (e.code === 'KeyR') footReload();
-        else if (e.code === 'Tab') { FOOT.wristOn = !FOOT.wristOn; footSfx('wrist'); if (FOOT.wristOn) FVM.wrist.tex.redraw(); }
+        else if (e.code === 'Tab') wristToggle();   // the one wristband of the game (06n)
         else if (e.code === 'KeyF') bdSit();
       }
     } else if (e.code === 'KeyF' && P.mode === 'seat' && bdActive() && !e.repeat) { if (bdStand()) { e.preventDefault(); e.stopPropagation(); } }
   }, true);
   addEventListener('mousedown', e => {
     if (!FOOT.on || !locked) return;
-    if (e.button === 0) FOOT.fire = true; else if (e.button === 2) FOOT.adsWant = true;
+    if (e.button === 0) { if (!wristClick()) FOOT.fire = true; } else if (e.button === 2 && !FOOT.wristOn) FOOT.adsWant = true;   // with the band up the left button presses on it (06n)
     e.preventDefault(); e.stopPropagation();
   }, true);
   addEventListener('mouseup', e => { if (e.button === 0) FOOT.fire = false; else if (e.button === 2) FOOT.adsWant = false; }, true);

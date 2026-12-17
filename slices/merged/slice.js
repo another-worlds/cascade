@@ -2124,7 +2124,7 @@ function drawKiosk(c, w, h) {
     txt(c, 'Ставка платится при сдаче в порту, по приёмке', 24, 262, 20, '#7d8a96');
   } else {
     txt(c, 'Заказ 4471 · К-12', 24, 54, 30, '#7fd8a0', 600);
-    txt(c, S.manifest === 1 ? 'Приложи браслет к площадке под экраном' : 'Накладная на браслете (N — открыть)', 24, 96, 26, '#F3F1EC');
+    txt(c, 'Накладная на браслете: Tab', 24, 96, 26, '#F3F1EC');
     txt(c, 'Дальше: пульт дока 2, за кормой корабля', 24, 140, 24, '#B7C2CA');
   }
 }
@@ -2152,8 +2152,7 @@ function drawConsole(c, w, h) {
     const bad = CONT.filter(x => x.broken && S.sealSeen[x.id]);
     const seen = Object.keys(S.sealSeen).length;
     txt(c, 'Пломбы осмотрены: ' + seen + ' из 4' + (bad.length ? ' · нарушена: ' + bad.map(x => x.id).join(', ') : ''), 24, 90, 22, bad.length ? '#f08a4b' : '#B7C2CA');
-    btn(c, tex, 24, 140, (w - 60) / 2, 84, 'Принять без замечаний', 'clean', true, !bad.length);
-    btn(c, tex, 36 + (w - 60) / 2, 140, (w - 60) / 2, 84, bad.length ? 'Принять с оговоркой' : 'Оговорок нет', 'clause', !!bad.length, !!bad.length);
+    txt(c, 'Подпись на браслете: Tab, вкладка «Груз»', 24, 150, 26, '#f0b22e', 600);
     txt(c, 'Подпись переносит ответственность за груз на борт', 24, 246, 20, '#7d8a96');
   } else {
     txt(c, S.accept === 'clause' ? 'Принято с оговоркой' : 'Принято без замечаний', 24, 58, 30, '#7fd8a0', 600);
@@ -2222,37 +2221,6 @@ function drawDash(c, w, h) {
   }
   for (const b of BACK) if (b.where === 'hold') { const X = 696 + (i % 2) * 160, Y = 40 + Math.floor(i / 2) * 64; i++; c.fillStyle = '#1f2a33'; c.fillRect(X, Y, 150, 56); txt(c, 'картриджи', X + 8, Y + 14, 22, '#B7C2CA', 600); }
 }
-// paper: the manifest and the receipt
-function drawPaper(c, w, h, kind) {
-  { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(8,34,42,.96)'); g.addColorStop(1, 'rgba(4,18,24,.96)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(99,211,216,.7)'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12); }
-  const r = rng(kind === 'receipt' ? 3 : 7); for (let y = 0; y < h; y += 4) { c.fillStyle = 'rgba(99,211,216,.035)'; c.fillRect(0, y, w, 1); } r();
-  const t = (s, x, y, sz, col = '#e6f6f7', wt = 500, f = FM) => txt(c, s, x, y, sz, col, wt, f);
-  if (kind === 'manifest') {
-    t('Э-НАКЛАДНАЯ № 4471', 30, 26, 34, '#63d3d8', 700, FT);
-    t('Отправитель: склад СТ-400, док 2', 30, 76, 19); t('Получатель: Ковш, водоочистка', 30, 102, 19); t('Перевозчик: борт К-12', 30, 128, 19);
-    t('Груз: фильтры воды ФВ-9, 4 конт. по 8 ЕГ', 30, 166, 19, '#e6f6f7', 600);
-    let y = 204; t('Конт.   Э-пломба     Масса', 30, y, 17, '#6fa3ab'); y += 28;
-    for (const x of CONT) { t(x.id + '    ' + x.seal + '   6 100 кг', 30, y, 19); y += 28; }
-    y += 10; t('Ставка: ' + fmt(RATE) + ' кр · норма срока: 15 мин', 30, y, 18); y += 28;
-    t('Риск в пути: на перевозчике', 30, y, 18); y += 40;
-    c.strokeStyle = '#6fa3ab'; c.lineWidth = 1; c.beginPath(); c.moveTo(30, y); c.lineTo(w - 30, y); c.stroke(); y += 14;
-    if (S.accept) {
-      t('Принято бортом К-12:', 30, y, 19, '#e6f6f7', 600); y += 28;
-      t(S.accept === 'clause' ? 'С ОГОВОРКОЙ: пломба ' + CONT.find(x => x.broken).id : 'без замечаний', 30, y, 22, S.accept === 'clause' ? '#f08a4b' : '#e6f6f7', 700);
-      t('цифровая подпись К-12 · ключ 4F2A-91C7 · ' + mmss(S.tAccept || 0), 30, y + 34, 15, '#63d3d8', 500);
-    } else t('Приёмка: ещё не подписана', 30, y, 19, '#6fa3ab');
-  } else {
-    const R = S.receipt || calcReceipt();
-    t('КОВШ · РАСЧЁТ ПО Э-НАКЛАДНОЙ 4471', 30, 26, 26, '#63d3d8', 700, FT);
-    t('Борт К-12 · фильтры ФВ-9 · 4 конт. по 8 ЕГ', 30, 70, 19);
-    let y = 116;
-    for (const l of R.lines) { t(l[0], 30, y, 18, l[1] < 0 ? '#f08a4b' : '#e6f6f7'); const s = (l[1] > 0 ? '+' : l[1] < 0 ? '−' : '') + fmt(Math.abs(l[1])); c.textAlign = 'right'; t(s, w - 30, y, 20, l[1] < 0 ? '#f08a4b' : '#e6f6f7', 600); c.textAlign = 'left'; y += 34; }
-    c.strokeStyle = '#e6f6f7'; c.lineWidth = 2; c.beginPath(); c.moveTo(30, y); c.lineTo(w - 30, y); c.stroke(); y += 14;
-    t('ИТОГО', 30, y, 26, '#e6f6f7', 700, FT); c.textAlign = 'right'; t(fmt(R.total) + ' кр', w - 30, y, 28, '#e6f6f7', 700); c.textAlign = 'left'; y += 52;
-    t('Время рейса: ' + mmss(R.time) + ' (норма 15:00)', 30, y, 18, '#6fa3ab'); y += 28;
-    t('Остаток на счёте К-12: ' + fmt(S.wallet) + ' кр', 30, y, 18, '#6fa3ab');
-  }
-}
 function mmss(s) { return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
 function calcReceipt() {
   const lines = [['Ставка за 4 контейнера по 8 ЕГ', RATE]];
@@ -2282,34 +2250,9 @@ SCR.hubBoard = screen(HUB, 10.2, 5.7, 1024, 572, (c, w, h) => drawHubBoard(c, w,
   SCR.console.userData.pick = 'console';
   lamp(d, 0, 1.9, -.2, 0x6db3c0, .5, 2);
 }
-// the documents live on the wrist: a holo pad on the terminal hands them over, the bracelet shows a small projection,
-// N opens it big in front of the eyes. There is no paper anywhere: names stay PAPER.* in the code for the old flow.
-const PAPER = { kind: 'manifest', read: false };
-PAPER.tex = canvasTex(512, 720, (c, w, h) => drawPaper(c, w, h, PAPER.kind));
-const holoMat = (map, o = .9) => new T.MeshBasicMaterial({ map, transparent: true, opacity: o, depthWrite: false, toneMapped: false, side: T.DoubleSide });
-PAPER.padTex = canvasTex(256, 256, (c, w, h) => {
-  c.clearRect(0, 0, w, h); c.strokeStyle = '#63d3d8'; c.lineWidth = 6;
-  c.beginPath(); for (let i = 0; i < 7; i++) { const a = i / 6 * Math.PI * 2; c.lineTo(w / 2 + Math.cos(a) * 100, h / 2 + Math.sin(a) * 100); } c.stroke();
-  c.fillStyle = 'rgba(99,211,216,.18)'; c.fill(); c.fillStyle = '#e6f6f7'; c.font = '700 30px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(PAPER.kind === 'receipt' ? 'РАСЧЁТ' : '№ 4471', w / 2, h / 2 - 16); c.font = '500 20px ' + FM; c.fillText('браслет сюда', w / 2, h / 2 + 22);
-});
-PAPER.slot = new T.Group(); PAPER.slot.visible = false;
-{ const pad = new T.Mesh(new T.PlaneGeometry(.26, .26), holoMat(PAPER.padTex, .95)); pad.rotation.x = -Math.PI / 2; pad.position.y = .012; PAPER.slot.add(pad); PAPER.pad = pad;
-  const holo = new T.Mesh(new T.PlaneGeometry(.2, .28), holoMat(PAPER.tex, .55)); holo.position.set(0, .2, 0); PAPER.slot.add(holo); PAPER.slotHolo = holo;
-  const hit = new T.Mesh(new T.BoxGeometry(.3, .4, .3), new T.MeshBasicMaterial({ visible: false })); hit.position.y = .15; hit.userData.pick = 'paper'; PAPER.slot.add(hit); }
-const PAPER_HUB = V(-15.42, 1.06, 12), PAPER_PORT = V(19.2 + PW, 1.03, 13);
-HUB.add(PAPER.slot); PAPER.slot.position.copy(PAPER_HUB);
-// the bracelet on the left wrist, bottom left of the view, with a small projection above it
-PAPER.hand = new T.Group(); PAPER.hand.position.set(.27, -.26, -.5); PAPER.hand.visible = false; camera.add(PAPER.hand);
-{ const arm = new T.Group(); arm.rotation.set(-.9, .5, .2); PAPER.hand.add(arm);
-  const sleeve = new T.Mesh(new T.CylinderGeometry(.04, .05, .32, 16), new T.MeshStandardMaterial({ color: 0x2c4a55, roughness: .9 })); sleeve.position.set(0, -.2, 0); arm.add(sleeve);
-  const cuff = new T.Mesh(new T.CylinderGeometry(.047, .047, .05, 20, 1, true), new T.MeshStandardMaterial({ color: 0x23282f, metalness: .8, roughness: .3, side: T.DoubleSide })); cuff.position.y = -.05; arm.add(cuff);
-  const led = new T.Mesh(new T.CylinderGeometry(.048, .048, .006, 20, 1, true), new T.MeshBasicMaterial({ color: 0x63d3d8, side: T.DoubleSide })); led.position.y = -.027; arm.add(led);
-  const proj = new T.Mesh(new T.PlaneGeometry(.15, .21), holoMat(PAPER.tex, .82)); proj.position.set(-.03, .07, .02); proj.rotation.set(.5, -.2, 0); PAPER.hand.add(proj); }
-PAPER.big = new T.Mesh(new T.PlaneGeometry(.36, .51), holoMat(PAPER.tex, .94));
-PAPER.big.position.set(0, -.02, -.5); PAPER.big.visible = false; camera.add(PAPER.big);
-function paperRedraw() { PAPER.tex.redraw(); PAPER.padTex.redraw(); }
-function redrawAll() { for (const k of ['hubBoard', 'kiosk', 'console', 'portTerm', 'portBoard']) SCR[k].userData.tex.redraw(); paperRedraw(); }
+// the documents (the e-manifest, the settlement) live on the wristband (06n)
+function paperRedraw() { wristRedraw(); }
+function redrawAll() { for (const k of ['hubBoard', 'kiosk', 'console', 'portTerm', 'portBoard']) SCR[k].userData.tex.redraw(); wristRedraw(); }
 
 // ================= sound: all synthesized, started on the first click =================
 const A = { ctx: null, master: null, loops: {} };
@@ -2537,7 +2480,7 @@ function flying() { return P.mode === 'seat' && !S.clamped && !S.beam; }
 if (!TEST) {
   addEventListener('keydown', e => {
     if (!started) return;
-    if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC'].includes(e.code)) e.preventDefault();
+    if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Tab'].includes(e.code)) e.preventDefault();
     if (!K[e.code]) onKey(e.code);
     K[e.code] = true;
   });
@@ -2551,21 +2494,23 @@ if (!TEST) {
     if (!started) return;
     audioStart();
     if (!locked && !lockFailed) { askLock(); return; }
-    if (e.button === 2) { e.preventDefault(); if (seatFocus()) return; CK.rmb = true; return; }   // in F the right button focuses (06d)
+    if (locked && e.button === 0 && wristClick()) return;   // the band is up: the click is on its panel (06n)
+    if (e.button === 2) { e.preventDefault(); if (FOOT.wristOn) return; if (seatFocus()) return; CK.rmb = true; return; }   // in F the right button focuses (06d)
     if (locked) { if (e.button === 0) { if (flying() && !freeLook()) FIRE.down = true; else click(); } return; }   // in flight the left button fires (06j)
     down = { x: e.clientX, y: e.clientY, b: e.button };
   });
   addEventListener('mouseup', e => { if (e.button === 2) CK.rmb = false; if (e.button === 0) FIRE.down = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('wheel', e => { if (started && seatWheel(e.deltaY)) e.preventDefault(); }, { passive: false });   // F: zoom by steps (06d)
+  canvas.addEventListener('wheel', e => { if (started && (wristWheel(e.deltaY) || seatWheel(e.deltaY))) e.preventDefault(); }, { passive: false });   // the band's tabs (06n)   // F: zoom by steps (06d)
   addEventListener('mouseup', e => {
     if (!down) return; const d = down; down = null;
     if (d.b === 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) click();
   });
-  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; const lh = $('lockHint'); lh.textContent = 'Клик: вернуть обзор мышью'; lh.hidden = !(started && !locked && !S.ended); });
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; const lh = $('lockHint'); lh.textContent = 'Клик: вернуть обзор мышью'; lh.hidden = !(started && !locked && !S.ended); if (!locked && FOOT.wristOn) wristToggle(false); });   // Esc lowers the band (the browser takes Esc for the lock)
   document.addEventListener('mousemove', e => {
     if (!locked && !(lockFailed && (e.buttons & 3))) return;
     const mx = e.movementX || 0, my = e.movementY || 0;
+    if (wristMouse(mx, my)) return;   // the band is up: the mouse moves its cursor, the view stays (06n)
     if (flying() && !freeLook()) { STICK.x = clamp(STICK.x + mx * .0028, -1, 1); STICK.y = clamp(STICK.y + my * .0028, -1, 1); return; }
     if (P.mode === 'seat') { seatMouse(mx, my); return; }   // the head or the F cursor (06d)
     if (P.mode === 'cart') { RCAM.yaw = clamp(RCAM.yaw - mx * .003, -1.3, 1.3); RCAM.pitch = clamp(RCAM.pitch - my * .004, -1.2, 1.5); return; }
@@ -2580,7 +2525,7 @@ const ray = new T.Raycaster();
 let FOCUS = null;
 const BTN_NAME = { take: 'Взять заказ', load: 'Погрузить', clean: 'Принять без замечаний', clause: 'Принять с оговоркой', pay: 'Получить расчёт', back: 'Взять обратный груз' };
 function pickUnder() {
-  if (P.mode === 'read' || P.mode === 'cart' || (flying() && !freeLook())) return null;   // in flight, only in F or while looking around (06d)
+  if (FOOT.wristOn || P.mode === 'cart' || (flying() && !freeLook())) return null;   // nothing in the world while the band is up (06n)   // in flight, only in F or while looking around (06d)
   if (TB.on && P.mode === 'walk') return TB.focus;
   // in F (06d) the ray goes from the cursor and reaches only as far as an arm (rule К-3); elsewhere from the centre
   if (fMode()) { ray.setFromCamera({ x: CKV.cx, y: CKV.cy }, camera); ray.far = 1.3; } else { ray.setFromCamera({ x: 0, y: 0 }, camera); ray.far = 3.6; }
@@ -2597,7 +2542,7 @@ function pickName(id) {
   if (LIFE_NAME[id]) return LIFE_NAME[id]();
   if (id.startsWith('seal:')) return 'Осмотреть пломбу ' + id.slice(5);
   return ({ kiosk: 'Терминал заказов', console: 'Пульт дока 2', portTerm: 'Терминал приёмки', seat: 'Сесть в кресло пилота', cart: 'Взяться за тележку',
-    liftBtn: S.lift.busy ? 'Лифт в работе' : 'Кнопка лифта', paper: PAPER.kind === 'receipt' ? 'Приложить браслет: расчёт' : 'Приложить браслет: накладная' })[id] || id;
+    liftBtn: S.lift.busy ? 'Лифт в работе' : 'Кнопка лифта' })[id] || id;
 }
 
 // ================= the haul: what each click and key does =================
@@ -2670,6 +2615,7 @@ function armTick(dt) {
 
 // ---------- clicks ----------
 function click() {
+  if (wristClick()) return;   // the band is up: the click is on its panel (06n)
   if (P.mode === 'cart') return cartClick();
   if (P.mode === 'walk' && TB.on) return tbClick();
   if (P.mode === 'seat') { if (FOCUS) return act(FOCUS.id); if (S.clamped && !flying()) say('F: встать'); return; }
@@ -2683,7 +2629,6 @@ function act(id) {
   if (id.startsWith('btn:')) return button(id.slice(4));
   if (id.startsWith('seal:')) return seal(id.slice(5));
   if (LIFE[id]) return LIFE[id]();
-  if (id === 'paper') return takePaper();
   if (id === 'seat') return sit();
   if (id === 'cart') return grabCart();
   if (id === 'liftBtn') return liftButton();
@@ -2694,8 +2639,8 @@ function act(id) {
 function button(b) {
   play('click');
   if (b === 'take' && !S.manifest) {
-    S.manifest = 1; PAPER.kind = 'manifest'; paperRedraw(); putPaper(HUB, PAPER_HUB); play('print');
-    say('Накладная готова: приложи браслет к площадке под экраном');
+    S.manifest = 2; wristRedraw(); play('chime');   // the contract and its e-manifest go straight to the wristband (06n), as in mobiGlas
+    say('Заказ 4471 принят. Накладная на браслете: Tab, вкладка «Груз»');
   } else if (b === 'load' && S.manifest === 2 && S.loading === 0) {
     S.loading = 1;
     radio('dock', 'Док 2: К-12, открываю тебе верхний люк, манипулятор пошёл.');
@@ -2704,10 +2649,10 @@ function button(b) {
       radio('dock', 'Док 2: две платформы в трюме, люк закрыт. Подпиши приёмку на пульте.');
     });
   } else if ((b === 'clean' || b === 'clause') && S.loading === 2) {
-    S.accept = b; S.loading = 3; S.tAccept = now; paperRedraw(); play('chime');
+    S.accept = b; S.loading = 3; S.tAccept = now; wristRedraw(); play('chime');
     const br = CONT.find(c => c.broken);
     radio('dock', b === 'clause' ? `Док 2: принято с оговоркой по пломбе ${br.id}. Груз твой, К-12.` : 'Док 2: принято без замечаний. Груз твой, К-12.');
-    say('Накладная подписана цифровой подписью, N: открыть на браслете');
+    say('Приёмка подписана цифровой подписью К-12. Накладная на браслете');
   } else if (b === 'pay' && S.unloaded >= palNeed() && !S.receipt) pay();
   else if (b === 'back' && S.receipt && !S.backTaken) {
     S.backTaken = true;
@@ -2720,22 +2665,6 @@ function seal(id) {
   const late = S.loading === 3 ? ' Приёмка уже подписана.' : '';
   say(c.broken ? `Э-пломба ${c.seal}: в журнале вскрытие без кода, замок открывали в пути со склада. В накладной она целая.${late}` : `Э-пломба ${c.seal}: замок закрыт, журнал чистый, номер сходится с накладной.`);
   redrawAll();
-}
-function putPaper(parent, pos) { if (PAPER.slot.parent) PAPER.slot.parent.remove(PAPER.slot); parent.add(PAPER.slot); PAPER.slot.position.copy(pos); PAPER.slot.visible = true; }
-function takePaper() {
-  // taken papers go straight onto the wristband: the hands stay empty until N brings them up
-  PAPER.slot.visible = false; PAPER.stowed = true; PAPER.hand.visible = false; PAPER.anim = 0; play('paper');
-  if (PAPER.kind === 'manifest') { S.manifest = 2; say('Накладная на браслете, руки свободны. N: достать, ещё раз N: к глазам'); }
-  else { S.receiptTaken = true; say('Расчёт на браслете, руки свободны. N: достать, ещё раз N: к глазам'); }
-  redrawAll();
-}
-// N cycles the paper: in hand -> up to the eyes -> in the pocket -> in hand
-function hasPaper() { return PAPER.hand.visible || PAPER.big.visible || PAPER.stowed; }
-function readPaper() {
-  if (!hasPaper()) return;
-  if (PAPER.big.visible) { PAPER.big.visible = false; PAPER.stowed = true; PAPER.anim = -1; play('paper'); say((PAPER.kind === 'receipt' ? 'Расчёт' : 'Накладная') + ' свёрнута на браслет. N: открыть'); return; }
-  if (PAPER.stowed) { PAPER.stowed = false; PAPER.hand.visible = true; PAPER.anim = 0; play('paper'); return; }
-  PAPER.big.visible = true; PAPER.hand.visible = false; play('paper');
 }
 function sit() {
   if (P.mode !== 'walk') return;
@@ -2755,7 +2684,8 @@ function onKey(c) {
   if (S.ended) return;
   if (mfdKey(c)) return;   // Left Alt + arrows, Q, E: the screens (06d, rule К-6)
   if (c === 'KeyZ' && P.mode === 'seat') { CKV.z = !CKV.z; play('click'); return; }   // free look on and off (rule К-1)
-  if (c === 'KeyN') return readPaper();
+  if (c === 'Tab') return wristToggle();   // the wristband in every mode (06n)
+  if (c === 'Escape' && FOOT.wristOn) return wristToggle(false);
   if (c === 'KeyH') { hud.keysT = now; $('keys').classList.remove('fade'); return; }   // the key hints on request (ПВ-033 Б-6): they fade again in 6 s
   if (c === 'KeyV') { PIP.off = !PIP.off; play('click'); return say(PIP.off ? 'Угловая камера скрыта. V: вернуть' : 'Угловая камера: показывать, когда нужна'); }
   if (c === 'KeyF') { if (P.mode === 'seat' && flying()) return;   // in flight F is held for the interaction cursor (06d)
@@ -3143,9 +3073,9 @@ function liftTick(dt) {
 // ---------- the receipt and what the haul changes ----------
 function pay() {
   S.receipt = calcReceipt(); S.wallet += S.receipt.total;
-  PAPER.kind = 'receipt'; PAPER.hand.visible = false; PAPER.big.visible = false; PAPER.stowed = false; paperRedraw(); putPaper(PORT, PAPER_PORT); play('print');
+  S.receiptTaken = true; S.receiptSeen = false; wristRedraw(); play('chime');   // the settlement goes to the wristband's contract tab (06n)
   S.after = 1; S.afterT = now;
-  say('Расчёт готов: приложи браслет к площадке терминала');
+  say('Расчёт на браслете: Tab, вкладка «Контракт»');
   later(2.5, () => radio('plant', 'Водоочистка Ковша: фильтры в стойках, запускаем контуры.'));
   later(9, () => radio('plant', 'Вода пошла. Спасибо, К-12. Цену на доске порта пересчитали.'));
 }
@@ -3274,13 +3204,7 @@ function lifeTick(dt) {
     for (const l of d.leaves) l.position.x = l.userData.s * .74 * k;
     for (const l of SH.doorLights.slice(i * 2, i * 2 + 2)) l.material.color.set(k > .1 ? 0x7fd8a0 : 0x63d3d8).multiplyScalar(2);
   });
-  // the paper slides up into the hand and down into the pocket
-  if (PAPER.stowed) {
-    if (PAPER.anim === -1) PAPER.anim = 1;
-    PAPER.anim = Math.max(0, (PAPER.anim || 0) - dt * 4); PAPER.hand.visible = PAPER.anim > .02;
-  } else if (PAPER.hand.visible) PAPER.anim = Math.min(1, (PAPER.anim === undefined ? 1 : PAPER.anim) + dt * 4);
-  { const k = smooth(clamp(PAPER.anim === undefined ? 1 : PAPER.anim, 0, 1)); PAPER.hand.position.set(.27 + (1 - k) * .08, -.26 - (1 - k) * .34, -.5); }
-  { const r = P.mode === 'cart' ? 1e-4 : 1; PAPER.hand.scale.setScalar(P.mode === 'seat' ? 1e-4 : r); CUPH.scale.setScalar(r); }   // the mast camera sees no hands; in the seat they hold the stick
+  { const r = P.mode === 'cart' ? 1e-4 : 1; CUPH.scale.setScalar(r); }   // the mast camera sees no hands
   // the guard, the switch, the comm button
   POWER.guardT = lerp(POWER.guardT, POWER.guard, 1 - Math.exp(-dt * 14)); SH.props.guard.rotation.x = -POWER.guardT * 1.9;
   POWER.swT = lerp(POWER.swT, POWER.sw, 1 - Math.exp(-dt * 22)); SH.props.sw.rotation.x = lerp(.5, -.5, POWER.swT);
@@ -3355,7 +3279,7 @@ function pipRender() {
   if (mfdOn && SH.doors && SH.doors[1] && !(SH.doors[1].open > .02) && SHIP.worldToLocal(V().copy(camera.position)).z > SH.doors[1].z) mfdOn = false;
   if (mfdOn) { _pf.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); mfdOn = _pf.intersectsObject(SH.mfd[0]); }
   if (!kind && !mfdOn) { if (PIP.kind) { el.hidden = true; PIP.kind = null; } return; }
-  const hide = [PAPER.hand, PAPER.big, CUPH, CK.holo, CK.beam, ...SH.mfd], vis = hide.map(o => o.visible);
+  const hide = [CUPH, CK.holo, CK.beam, ...SH.mfd], vis = hide.map(o => o.visible);
   hide.forEach(o => { o.visible = false; });
   const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
   const sp = sky.position.clone();
@@ -4198,7 +4122,7 @@ function cockpitTick(dt) {
   mpTick(dt);
   CK.lens.material.color.set(S.power ? 0x63d3d8 : 0x0c1416).multiplyScalar(S.power ? 2 + Math.sin(CK.t * 9) * .3 : 1);
   // the hologram: on with power once the computer is up, only with someone in the seat
-  const on = seat && S.power && POWER.k > .95;
+  const on = seat && S.power && POWER.k > .95 && !FOOT.wristOn;   // the wristband's panel (06n) takes its place while it is up
   CK.holo.visible = on; CK.beam.visible = on;
   if (on) {
     { const k = CK.t * 7.3; CK.holo.material.opacity = .84 + .05 * Math.sin(k) * Math.sin(k * 2.71) - (Math.sin(CK.t * .9) > .995 ? .35 : 0); }   // flicker from game time: the same tick gives the same frame
@@ -6788,7 +6712,8 @@ const FOPT = (() => {
   root.position.copy(o.hip);
   FVM.gun = o;
 })();
-// the wrist computer on the left forearm (fps4 pip.js), up on Tab
+// the wrist computer on the left forearm (fps4 pip.js), up on Tab in every mode; its screen and the holo panel above it are
+// drawn by 06n (the wristband for the whole game)
 (function fvBuildWrist() {
   const M_ = FVM_M, wr = fvGrp(FVM.core, -.1, -.42, -.3); wr.rotation.set(.95, .35, .18); wr.visible = false;
   const fa = fvGrp(wr);
@@ -6798,45 +6723,12 @@ const FOPT = (() => {
   fvBox(.024, .026, .05, M_.glove, .04, -.03, -.12, fa).rotation.y = .5;
   fvBox(.088, .02, .132, M_.dark, 0, .026, .06, fa);
   for (const zz of [-.012, .132]) { const st = fvCyl(.05, .05, .022, M_.cuff, 0, -.012, zz, fa); st.scale.set(1.02, .9, 1); fvBox(.06, .006, .022, M_.dark, 0, .03, zz, fa); }
-  const tex = canvasTex(1024, 640, (c, w, h) => footWristDraw(c, w, h));
-  const ws = new T.Mesh(new T.PlaneGeometry(.118, .074), new T.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false }));
+  const ws = new T.Mesh(new T.PlaneGeometry(.118, .074), new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
   ws.rotation.x = -Math.PI / 2; ws.rotation.z = Math.PI / 2; ws.position.set(0, .043, .06); fa.add(ws);
   const led = new T.Mesh(new T.BoxGeometry(.008, .004, .008), M_.cyan); led.position.set(.055, .044, .15); fa.add(led);
-  FVM.wrist = { g: wr, tex, led, t: 0 };
+  FVM.wrist = { g: wr, screen: ws, led, t: 0 };
 })();
 FVM.core.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-
-// ---------- the wrist face: body and armour, magazines, the plan of where you are, what you carry ----------
-function footWristDraw(c, w, h) {
-  c.setTransform(2, 0, 0, 2, 0, 0);
-  c.fillStyle = '#04080b'; c.fillRect(0, 0, 512, 320);
-  c.strokeStyle = 'rgba(95,224,255,0.25)'; c.lineWidth = 2; c.strokeRect(4, 4, 504, 312);
-  const hk = FOOT.hp / 100, col = hk > .6 ? '#7fd8a0' : hk > .3 ? '#e8c46a' : '#ff6a5a';
-  c.globalAlpha = .85; c.fillStyle = col;
-  c.beginPath(); c.arc(70, 46, 16, 0, 7); c.fill(); c.fillRect(50, 66, 40, 70); c.fillRect(30, 68, 16, 62); c.fillRect(94, 68, 16, 62); c.fillRect(52, 140, 16, 72); c.fillRect(72, 140, 16, 72);
-  c.globalAlpha = 1; c.strokeStyle = '#5fe0ff'; c.lineWidth = 3; c.strokeRect(47, 63, 46, 76 * FOOT.armor / 50 + .01);
-  c.font = '600 17px ' + FM; c.fillStyle = '#9fdcef';
-  c.fillText('ЗДОРОВЬЕ ' + Math.ceil(FOOT.hp), 16, 240); c.fillText('БРОНЯ ' + Math.ceil(FOOT.armor), 16, 262);
-  c.fillText(FGUN.name, 140, 28);
-  let x = 140; for (let i = 0; i < FOOT.mags; i++) { c.fillStyle = '#d7ecf5'; c.fillRect(x, 40, 10, 18); x += 14; }
-  c.fillStyle = '#ffc080'; c.fillText(FOOT.ammo + ' в магазине', x + 8, 54);
-  // the plan of the current arena (06l gives the rooms), you, the pirates you have seen, the loot
-  let plan = null; if (FOOT.on) try { plan = bdPlan(); } catch (e) { plan = null; }   // drawn once at load too, before 06l exists
-  if (plan) {
-    const ox = 140, oy = 74, W_ = 360, H_ = 200, sx = W_ / (plan.x1 - plan.x0), sz = H_ / (plan.z1 - plan.z0), s = Math.min(sx, sz);
-    const mp = (px, pz) => [ox + (px - plan.x0) * s, oy + (pz - plan.z0) * s];
-    c.strokeStyle = 'rgba(95,224,255,0.55)'; c.lineWidth = 1.5;
-    for (const r of plan.rooms) { const a = mp(r[0], r[1]), b = mp(r[2], r[3]); c.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
-    for (const l of plan.loot) { const q = mp(l.x, l.z); c.fillStyle = '#7fd8a0'; c.fillRect(q[0] - 3, q[1] - 3, 6, 6); }
-    for (const m of FOOT.men) { if (m.st === 'off' || !FOOT.seen.has(m)) continue; const q = mp(m.lx, m.lz); c.fillStyle = m.st === 'down' ? '#5f6b70' : m.st === 'yield' ? '#e8c46a' : '#ff6a5a'; c.beginPath(); c.arc(q[0], q[1], 3.5, 0, 7); c.fill(); }
-    const me = mp(plan.mx, plan.mz); c.fillStyle = '#ffa040'; c.beginPath(); c.arc(me[0], me[1], 4, 0, 7); c.fill();
-    c.strokeStyle = '#ffa040'; c.beginPath(); c.moveTo(me[0], me[1]); c.lineTo(me[0] - Math.sin(P.yaw) * 12, me[1] - Math.cos(P.yaw) * 12); c.stroke();
-    c.font = '600 14px ' + FM; c.fillStyle = '#5f8796'; c.fillText(plan.name, 140, 296);
-  }
-  c.font = '600 14px ' + FM; c.fillStyle = '#9fdcef';
-  let lt = ''; if (FOOT.on) try { lt = bdLootLine(); } catch (e) { lt = ''; } if (lt) c.fillText(lt, 16, 296);
-  c.setTransform(1, 0, 0, 1, 0, 0);
-}
 
 // ---------- the on-screen layer: ammo, health, hit marker, the red vignette, the black of a knock-out (DOM, 20-24 px) ----------
 const FHUD = (() => {
@@ -7070,7 +6962,6 @@ function footTick(dt) {
   if (!FOOT.down) footMove(dt); else P.v.multiplyScalar(Math.exp(-dt * 8));
   const wantAds = FOOT.adsWant && !FOOT.sprint && FOOT.reload <= 0 && !FOOT.wristOn && !FOOT.down;
   FOOT.ads = clamp(FOOT.ads + (wantAds ? 1 : -1) * dt / .18, 0, 1);
-  FOOT.wrist = clamp(FOOT.wrist + (FOOT.wristOn ? 1 : -1) * dt / .2, 0, 1);
   if (!FOOT.down) footGunTick(dt);
   FOOT.hurtT += dt; FOOT.hitF = Math.max(0, FOOT.hitF - dt * 1.6); FOOT.hurtK = Math.max(0, FOOT.hurtK - dt * 1.2);
   FOOT.trauma = Math.max(0, FOOT.trauma - dt * .9); FOOT.mark = Math.max(0, FOOT.mark - dt); FOOT.markKill = Math.max(0, FOOT.markKill - dt);
@@ -7099,14 +6990,7 @@ function footVmTick(dt) {
   FVM.fill.intensity = FOOT.flash > 0 ? 2.5 : 0;
   FOPT.mat.uniforms.uOn.value = smooth(clamp((FOOT.ads - .4) / .6, 0, 1));
   FOPT.mat.uniforms.uGlass.value = FGUN.zoom <= 1.5 ? 1 : 0;
-  // the wrist: from below into view, the screen redrawn 8 times a second while up
-  const W = FVM.wrist, wk = 1 - Math.exp(-dt * 12);
-  W.g.visible = FOOT.wrist > .01;
-  W.g.position.y = lerp(W.g.position.y, FOOT.wristOn ? -.085 + Math.sin(now * 1.3) * .003 : -.42, wk);
-  W.g.position.x = lerp(W.g.position.x, FOOT.wristOn ? -.13 : -.1, wk);
-  W.g.rotation.x = lerp(W.g.rotation.x, FOOT.wristOn ? 1.2 : .95, wk);
-  if (FOOT.wristOn && (W.t -= dt) <= 0) { W.t = .125; W.tex.redraw(); }
-  W.led.material.emissiveIntensity = 1 + Math.sin(now * 6);
+  // the wrist's pose is set every frame in every mode by wristTick (06n)
 }
 // the second pass: the sight's picture (every other frame while it is up), then the arms and the gun over the world
 function footVmRender(r) {
@@ -7118,6 +7002,7 @@ function footVmRender(r) {
     r.setRenderTarget(FOPT.rt); r.autoClear = true; r.render(scene, C_);
   }
   r.setRenderTarget(tgt); r.autoClear = false; r.clearDepth();
+  o.g.visible = FOOT.on;   // walking or in the seat only the wrist is drawn, no gun
   FVM.cam.aspect = camera.aspect; FVM.cam.updateProjectionMatrix();
   if (!FVM.scene.environment && scene.environment) FVM.scene.environment = scene.environment;
   r.render(FVM.scene, FVM.cam);
@@ -7125,7 +7010,7 @@ function footVmRender(r) {
 }
 if (!TEST && renderer) {
   scene.onAfterRender = (r, s, cam) => {
-    if (cam !== camera || !FOOT.on || FVM.busy) return;
+    if (cam !== camera || !(FOOT.on || FOOT.wrist > .01) || FVM.busy) return;
     FVM.busy = true; try { footVmRender(r); } finally { FVM.busy = false; }
   };
 }
@@ -7923,8 +7808,8 @@ function boardFrame(dt) {
   // the tug's outside is not drawn while you look from the lock, the tube or its inside (its hull would close the hatch)
   if (tug) { const c = bdL(camera.position); tug.g.visible = !(BRD.docked && c.x < .9 && c.z > -17.5 && c.z < -1.8 && (c.x < -.5 || Math.abs(c.z - BRD_ALZ) < 1.6)) && tug.st !== 'gone'; }
   // the hands, the screen
-  // nothing from the seat or the old hands while the gun is up (the paper and the cup are camera children)
-  { const k = FOOT.on ? 1e-4 : 1; if (FOOT.on) FOCUS = null; PAPER.hand.scale.setScalar(k); CUPH.scale.setScalar(k); }
+  // nothing from the seat or the old hands while the gun is up (the cup is a camera child)
+  { const k = FOOT.on ? 1e-4 : 1; if (FOOT.on) FOCUS = null; CUPH.scale.setScalar(k); }
   FOOT.prompt = bdPrompt();
   if (!TEST) {
     $('charge').style.display = bdActive() ? 'none' : '';
@@ -7998,19 +7883,19 @@ if (!TEST) {
     if (!started || S.ended) return;
     if (e.code === 'KeyK' && BRD.ph === 'offer' && !e.repeat) { bdAccept(); return; }
     if (FOOT.on) {
-      if (['KeyE', 'KeyR', 'KeyF', 'Tab', 'KeyN', 'KeyG'].includes(e.code)) {
+      if (['KeyE', 'KeyR', 'KeyF', 'Tab', 'KeyG'].includes(e.code)) {
         e.preventDefault(); e.stopPropagation();
         if (e.repeat) return;
-        if (e.code === 'KeyE') bdUse();
+        if (e.code === 'KeyE') { if (!FOOT.wristOn) bdUse(); }
         else if (e.code === 'KeyR') footReload();
-        else if (e.code === 'Tab') { FOOT.wristOn = !FOOT.wristOn; footSfx('wrist'); if (FOOT.wristOn) FVM.wrist.tex.redraw(); }
+        else if (e.code === 'Tab') wristToggle();   // the one wristband of the game (06n)
         else if (e.code === 'KeyF') bdSit();
       }
     } else if (e.code === 'KeyF' && P.mode === 'seat' && bdActive() && !e.repeat) { if (bdStand()) { e.preventDefault(); e.stopPropagation(); } }
   }, true);
   addEventListener('mousedown', e => {
     if (!FOOT.on || !locked) return;
-    if (e.button === 0) FOOT.fire = true; else if (e.button === 2) FOOT.adsWant = true;
+    if (e.button === 0) { if (!wristClick()) FOOT.fire = true; } else if (e.button === 2 && !FOOT.wristOn) FOOT.adsWant = true;   // with the band up the left button presses on it (06n)
     e.preventDefault(); e.stopPropagation();
   }, true);
   addEventListener('mouseup', e => { if (e.button === 0) FOOT.fire = false; else if (e.button === 2) FOOT.adsWant = false; }, true);
@@ -8440,6 +8325,329 @@ function shipIntTick(dt) { lgTick(dt); alTick(dt); engTick(dt); hoistTick(dt); }
 // for tests (TEST mode: window is the vm context)
 if (typeof window !== 'undefined') window.__shipvis = { LG, lgWant, lgTick, AL, alCycle, alTick, ENG, fuseBlow, fuseFix, relayFlip, modToggle, HOIST, hoistGo, HGL, hgLiftCall, hgLiftTick, SHIPVIS, SHIPANCHOR, shipScar, HG_SOLID, shipIntTick, SH, HUB, get MODS() { return typeof MODS !== 'undefined' ? MODS : null; }, get WEAR() { return typeof WEAR !== 'undefined' ? WEAR : null; } };
 
+// ================= the wristband on the left forearm, Tab in every mode (mobiGlas in Star Citizen) =================
+// One device for the whole game: walking, in the pilot's seat and in the fight on foot. Tab raises the left forearm into
+// view (06k builds it in the viewmodel scene) and the device projects a holo panel above it; Tab again, or Esc, lowers it.
+// While it is up the mouse moves a cursor over the panel instead of turning the view, the left button presses what is
+// under the cursor and the wheel steps through the tabs. The tabs: the contract, the cargo (the e-manifest with the seals
+// and the signature of acceptance, which used to be a paper on N), the route, the ship, the fight. The small text is for
+// Full HD (rule 6): 13-20 px of a 640 x 400 layout drawn about 1.1 times on a 1920 x 1080 screen.
+// Decided by the agent after Star Citizen's mobiGlas, Alex has not seen it (DECISIONS.md, «Браслет»).
+
+const WR_TABS = [['contract', 'КОНТРАКТ'], ['cargo', 'ГРУЗ'], ['route', 'МАРШРУТ'], ['ship', 'КОРАБЛЬ'], ['fight', 'БОЙ']];
+const WR = { tab: 'route', u: .5, v: .55, hot: null, regions: [], t: 0, ctx: '', W: 640, H: 400, dirty: false };
+const WR_COL = { bg: 'rgba(3,13,19,0.95)', line: 'rgba(95,224,255,0.35)', cyan: '#5fe0ff', text: '#d7ecf5', dim: '#7fa3b0', faint: '#5d7d89', green: '#7fd8a0', amber: '#e8c46a', red: '#ff6a5a', orange: '#f08a4b' };
+
+// the holo panel: in the viewmodel scene, left of centre, above the raised forearm; the device's own screen shows the same picture
+(function wrBuild() {
+  const tex = canvasTex(1280, 800, (c, w, h) => wristDraw(c, w, h));
+  const mat = new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, toneMapped: false, fog: false });
+  const holo = new T.Mesh(new T.PlaneGeometry(.30, .1875), mat); holo.position.set(-.045, .012, -.42); holo.rotation.set(-.04, .1, 0); holo.renderOrder = 10;
+  holo.visible = false; FVM.core.add(holo);
+  // the cursor: a small ring and a dot on the panel
+  const cm = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+  const cur = new T.Group(); cur.renderOrder = 11; holo.add(cur);
+  const ring = new T.Mesh(new T.RingGeometry(.0022, .0032, 20), cm); ring.renderOrder = 11; cur.add(ring);
+  const dot = new T.Mesh(new T.CircleGeometry(.0009, 10), cm); dot.renderOrder = 11; cur.add(dot);
+  // the device's screen on the forearm shows the same canvas
+  if (FVM.wrist && FVM.wrist.screen) { FVM.wrist.screen.material.map = tex; FVM.wrist.screen.material.needsUpdate = true; }
+  Object.assign(WR, { tex, holo, cur });
+  holo.traverse(o => { o.frustumCulled = false; });
+})();
+
+function wristUp() { return FOOT.wristOn; }
+function wristRedraw() { if (WR.tex) WR.tex.redraw(); }
+// which tab to open: the one the moment asks for when the moment changed since the last time, else the last one used
+function wrAutoTab() {
+  const ctx = S.loading === 2 && !S.accept ? 'cargo' : FOOT.on ? 'fight' : S.interdict ? 'ship' : S.receipt && !S.receiptSeen ? 'contract' : !S.manifest ? 'contract' : '';
+  if (ctx && ctx !== WR.ctx) { WR.ctx = ctx; return ctx; }
+  return WR.tab;
+}
+function wristToggle(on) {
+  if (on === undefined) on = !FOOT.wristOn;
+  if (on === FOOT.wristOn) return;
+  if (on && P.mode === 'cart') { say('Пульт тележки в руках. F: вернуть пульт'); play('deny'); return; }
+  if (on && S.ended) return;
+  FOOT.wristOn = on; footSfx('wrist');
+  if (on) { WR.tab = wrAutoTab(); WR.u = .5; WR.v = .55; if (WR.tab === 'contract' && S.receipt) S.receiptSeen = true; }
+  else { WR.hot = null; FOOT.fire = false; }
+  wristRedraw();
+}
+function wristTab(id) { if (!WR_TABS.some(t => t[0] === id)) return; if (WR.tab !== id) play('click'); WR.tab = id; if (id === 'contract' && S.receipt) S.receiptSeen = true; wristRedraw(); }
+// the mouse while the band is up: the cursor, not the head (true: the move is taken)
+function wristMouse(mx, my) {
+  if (!FOOT.wristOn) return false;
+  WR.u = clamp(WR.u + mx / 760, 0, 1); WR.v = clamp(WR.v + my / 475, 0, 1);
+  const h = wrHit(); if (h !== WR.hot) { WR.hot = h; WR.dirty = true; }
+  return true;
+}
+function wrHit() { const x = WR.u * WR.W, y = WR.v * WR.H; for (const r of WR.regions) if (r.on && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r.id; return null; }
+function wristClick() {
+  if (!FOOT.wristOn) return false;
+  const id = wrHit(); if (id) wristPress(id);
+  return true;   // a click never goes past the raised band (no shot, no press in the world)
+}
+function wristWheel(dy) {
+  if (!FOOT.wristOn) return false;
+  const i = WR_TABS.findIndex(t => t[0] === WR.tab), n = WR_TABS.length;
+  wristTab(WR_TABS[(i + (dy > 0 ? 1 : -1) + n) % n][0]);
+  return true;
+}
+function wristPress(id) {
+  if (id.startsWith('tab:')) return wristTab(id.slice(4));
+  if (id === 'sign:clean' || id === 'sign:clause') { button(id.slice(5)); wristRedraw(); return; }
+  if (id === 'close') return wristToggle(false);
+}
+
+// ---------- the tick: the arm up or down in any mode, the panel fades in once the arm is up ----------
+function wristTick(dt) {
+  if (FOOT.wristOn && (P.mode === 'cart' || S.ended)) wristToggle(false);
+  FOOT.wrist = clamp(FOOT.wrist + (FOOT.wristOn ? 1 : -1) * dt / .2, 0, 1);
+  const W = FVM.wrist, wk = 1 - Math.exp(-dt * 12);
+  W.g.visible = FOOT.wrist > .01;
+  W.g.position.y = lerp(W.g.position.y, FOOT.wristOn ? -.085 + Math.sin(now * 1.3) * .003 : -.42, wk);
+  W.g.position.x = lerp(W.g.position.x, FOOT.wristOn ? -.13 : -.1, wk);
+  W.g.rotation.x = lerp(W.g.rotation.x, FOOT.wristOn ? 1.2 : .95, wk);
+  W.led.material.emissiveIntensity = 1 + Math.sin(now * 6);
+  const k = smooth(clamp((FOOT.wrist - .45) / .55, 0, 1));
+  WR.holo.visible = k > .01; WR.holo.material.opacity = k;
+  WR.holo.scale.set(.92 + .08 * k, .6 + .4 * k, 1);
+  if (!TEST && VIS.c) { const o = FOOT.wristOn ? '0' : ''; if (VIS.c.style.opacity !== o) VIS.c.style.opacity = o; const cr = $('cross'), cv = FOOT.wristOn ? 'hidden' : ''; if (cr && cr.style.visibility !== cv) cr.style.visibility = cv; }   // the helmet's visor (06j) is a layer over the frame: it goes while the panel is up
+  WR.cur.position.set((WR.u - .5) * .30, (.5 - WR.v) * .1875, .001); WR.cur.visible = FOOT.wristOn;
+  if (FOOT.wristOn && ((WR.t -= dt) <= 0 || WR.dirty)) { WR.t = .25; WR.dirty = false; wristRedraw(); }
+}
+
+// ---------- drawing: a 640 x 400 layout on a 1280 x 800 canvas ----------
+function wrTxt(c, s, x, y, size, col, wt, font, align) { c.fillStyle = col || WR_COL.text; c.font = (wt || 500) + ' ' + size + 'px ' + (font || FT); c.textBaseline = 'top'; c.textAlign = align || 'left'; c.fillText(s, x, y); c.textAlign = 'left'; }
+function wrWrap(c, s, x, y, w, size, col, wt, lh) {
+  c.font = (wt || 500) + ' ' + size + 'px ' + FT; const words = String(s).split(' '); let line = '', n = 0;
+  for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (line && (c.measureText(t).width || t.length * size * .5) > w) { wrTxt(c, line, x, y + n * (lh || size * 1.3), size, col, wt); n++; line = wd; } else line = t; }
+  if (line) { wrTxt(c, line, x, y + n * (lh || size * 1.3), size, col, wt); n++; }
+  return n * (lh || size * 1.3);
+}
+function wrBar(c, x, y, w, h, k, col) { c.fillStyle = 'rgba(95,224,255,0.1)'; c.fillRect(x, y, w, h); c.fillStyle = col; c.fillRect(x, y, w * clamp(k, 0, 1), h); }
+function wrBtn(c, x, y, w, h, label, id, on, hotCol) {
+  const hot = WR.hot === id && on;
+  c.fillStyle = !on ? 'rgba(40,52,60,0.5)' : hot ? (hotCol || WR_COL.orange) : 'rgba(95,224,255,0.12)'; c.fillRect(x, y, w, h);
+  c.strokeStyle = !on ? 'rgba(79,107,118,0.6)' : hot ? '#ffe0c8' : (hotCol || WR_COL.cyan); c.lineWidth = 1.5; c.strokeRect(x + .75, y + .75, w - 1.5, h - 1.5);
+  wrTxt(c, label, x + w / 2, y + h / 2 - 8, 15, !on ? WR_COL.faint : hot ? '#10161a' : WR_COL.text, 600, FT, 'center');
+  WR.regions.push({ x, y, w, h, id, on });
+}
+function wristDraw(c, w, h) {
+  WR.regions = [];
+  c.setTransform(w / WR.W, 0, 0, h / WR.H, 0, 0);
+  c.clearRect(0, 0, WR.W, WR.H);
+  c.fillStyle = WR_COL.bg; c.fillRect(0, 0, WR.W, WR.H);
+  for (let y = 0; y < WR.H; y += 3) { c.fillStyle = 'rgba(95,224,255,0.025)'; c.fillRect(0, y, WR.W, 1); }
+  c.strokeStyle = WR_COL.line; c.lineWidth = 2; c.strokeRect(1, 1, WR.W - 2, WR.H - 2);
+  // the tab strip
+  const tw = WR.W / WR_TABS.length;
+  WR_TABS.forEach(([id, name], i) => {
+    const x = i * tw, act = WR.tab === id, hot = WR.hot === 'tab:' + id;
+    c.fillStyle = act ? 'rgba(95,224,255,0.2)' : hot ? 'rgba(95,224,255,0.1)' : 'rgba(0,0,0,0)'; c.fillRect(x + 2, 2, tw - 4, 34);
+    if (act) { c.fillStyle = WR_COL.cyan; c.fillRect(x + 2, 33, tw - 4, 3); }
+    wrTxt(c, name, x + tw / 2, 11, 15, act ? '#ffffff' : hot ? WR_COL.text : WR_COL.dim, act ? 700 : 600, FT, 'center');
+    WR.regions.push({ x, y: 0, w: tw, h: 38, id: 'tab:' + id, on: true });
+  });
+  c.fillStyle = WR_COL.line; c.fillRect(0, 38, WR.W, 1);
+  // the page
+  c.save(); c.beginPath(); c.rect(0, 40, WR.W, 336); c.clip();
+  try { ({ contract: wrContract, cargo: wrCargo, route: wrRoute, ship: wrShip, fight: wrFight })[WR.tab](c); } catch (e) { wrTxt(c, '—', 20, 60, 15, WR_COL.dim); }
+  c.restore();
+  // the foot line: the clock and the keys
+  c.fillStyle = WR_COL.line; c.fillRect(0, 376, WR.W, 1);
+  wrTxt(c, 'К-12 · счёт ' + fmt(S.wallet) + ' кр', 14, 382, 13, WR_COL.faint, 500, FM);
+  wrTxt(c, 'колесо: вкладки · ЛКМ: нажать · Tab: опустить', WR.W - 14, 382, 13, WR_COL.faint, 500, FT, 'right');
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+function wrRows(c, rows, x, y, kw, size, gap) {
+  for (const r of rows) { wrTxt(c, r[0], x, y, size - 1, WR_COL.dim); wrTxt(c, r[1], x + kw, y, size, r[2] || WR_COL.text, 600); y += gap; }
+  return y;
+}
+// the contract: the order, the pay, the time; the port's settlement once paid
+function wrContract(c) {
+  if (!S.manifest) {
+    wrTxt(c, 'Активного контракта нет', 20, 56, 20, WR_COL.text, 600);
+    wrWrap(c, 'Заказы на вывоз висят на доске грузового терминала СТ-400. Контракт берут на терминале под доской, у стены дока 2: накладная сразу придёт сюда.', 20, 92, 360, 15, WR_COL.dim);
+    wrTxt(c, 'ВАЖНЫЙ ЗАКАЗ', 410, 56, 13, WR_COL.orange, 700); wrTxt(c, 'Ковш · водоочистка', 410, 76, 16, WR_COL.text, 600); wrTxt(c, 'фильтры ФВ-9 · ' + fmt(RATE) + ' кр', 410, 98, 15, WR_COL.dim);
+    return;
+  }
+  wrTxt(c, 'ЗАКАЗ 4471', 20, 52, 13, WR_COL.cyan, 700);
+  wrTxt(c, 'Фильтры воды для Ковша', 20, 70, 20, WR_COL.text, 600);
+  const signed = S.loading === 3 && S.tAccept !== undefined, el = signed ? (S.tDone || now) - S.tAccept : 0;
+  let y = wrRows(c, [
+    ['заказчик', 'Ковш, водоочистка'], ['отправитель', 'склад СТ-400, док 2'], ['груз', '4 конт. по 8 ЕГ · 24 т'],
+    ['ставка', fmt(RATE) + ' кр · +400 в норму'], ['норма срока', '15:00'],
+    ['в пути', signed ? mmss(el) : 'с подписи приёмки', signed ? (el > NORM ? WR_COL.amber : WR_COL.green) : WR_COL.dim],
+    ['риск в пути', 'на перевозчике'],
+  ], 20, 104, 110, 15, 25);
+  if (!S.receipt) { wrTxt(c, 'Оплата при сдаче в порту, по приёмке', 20, y + 8, 13, WR_COL.faint); return; }
+  // the settlement, right column
+  const R = S.receipt, X = 340, X2 = 620;
+  c.fillStyle = 'rgba(95,224,255,0.06)'; c.fillRect(X - 12, 50, X2 - X + 26, 318);
+  wrTxt(c, 'РАСЧЁТ КОВША', X, 58, 13, WR_COL.cyan, 700);
+  y = 80;
+  for (const l of R.lines.slice(0, 7)) {
+    const col = l[1] < 0 ? WR_COL.orange : WR_COL.text, s = (l[1] > 0 ? '+' : l[1] < 0 ? '−' : '') + fmt(Math.abs(l[1]));
+    c.font = '500 13px ' + FT; let t = l[0]; while (t.length > 8 && (c.measureText(t).width || t.length * 6.5) > 200) t = t.slice(0, -2); if (t !== l[0]) t += '…';
+    wrTxt(c, t, X, y, 13, col); wrTxt(c, s, X2, y, 14, col, 600, FM, 'right'); y += 22;
+  }
+  c.fillStyle = WR_COL.text; c.fillRect(X, y + 2, X2 - X, 1); y += 10;
+  wrTxt(c, 'ИТОГО', X, y, 16, WR_COL.text, 700); wrTxt(c, fmt(R.total) + ' кр', X2, y, 17, WR_COL.green, 700, FM, 'right'); y += 30;
+  wrTxt(c, 'рейс ' + mmss(R.time) + ' · норма 15:00', X, y, 13, WR_COL.dim); y += 20;
+  wrTxt(c, 'на счёте К-12: ' + fmt(S.wallet) + ' кр', X, y, 13, WR_COL.dim);
+  if (S.backTaken) wrTxt(c, 'Обратный груз: картриджи → СТ-400 · 1 400 кр', 20, y + 4, 13, WR_COL.amber, 600);
+}
+// the cargo: the e-manifest, each container's seal as read from its lock's log, the signature of acceptance
+const WR_WHERE = { stack: 'стеллаж', rack: 'стеллаж', arm: 'кран', hold: 'трюм', ramp: 'рампа', floor: 'пол ангара', lift: 'лифт', cart: 'тележка', beam: 'луч', plant: 'сдан', dropped: 'сброшен', pirates: 'у пиратов', taken: 'забрали' };
+function wrCargo(c) {
+  if (!S.manifest) { wrTxt(c, 'Накладных нет', 20, 56, 20, WR_COL.text, 600); wrTxt(c, 'Э-накладная придёт сюда с контрактом', 20, 90, 15, WR_COL.dim); return; }
+  wrTxt(c, 'Э-НАКЛАДНАЯ № 4471', 20, 50, 15, WR_COL.cyan, 700);
+  wrTxt(c, 'СТ-400, док 2 → Ковш, водоочистка · борт К-12', 200, 52, 13, WR_COL.dim);
+  const cols = [20, 92, 214, 300, 404], y0 = 78;
+  ['конт.', 'э-пломба', 'масса', 'где', 'пломба по журналу'].forEach((s, i) => wrTxt(c, s, cols[i], y0, 13, WR_COL.faint, 600));
+  let y = y0 + 22;
+  for (const x of CONT) {
+    const p = PAL.find(q => q.cs.includes(x)), seen = S.sealSeen[x.id] || S.scan === 2;
+    const st = !seen ? ['не осмотрена', WR_COL.faint] : x.broken ? ['вскрыта в пути', WR_COL.red] : ['цела', WR_COL.green];
+    if (x.broken && seen) { c.fillStyle = 'rgba(255,106,90,0.1)'; c.fillRect(14, y - 4, 612, 24); }
+    wrTxt(c, x.id, cols[0], y, 15, WR_COL.text, 700); wrTxt(c, x.seal, cols[1], y, 14, WR_COL.text, 500, FM); wrTxt(c, '6 100 кг', cols[2], y, 14, WR_COL.dim, 500, FM);
+    wrTxt(c, p ? (WR_WHERE[p.where] || p.where) : '—', cols[3], y, 14, WR_COL.text); wrTxt(c, st[0], cols[4], y, 14, st[1], 600);
+    if (x.cond < .95) wrTxt(c, Math.round(x.cond * 100) + '%', 610, y, 13, WR_COL.amber, 600, FM, 'right');
+    y += 26;
+  }
+  y += 6; c.fillStyle = WR_COL.line; c.fillRect(20, y, 600, 1); y += 12;
+  // acceptance
+  if (S.accept) {
+    const br = CONT.find(x => x.broken);
+    wrTxt(c, 'ПРИНЯТО БОРТОМ К-12', 20, y, 13, WR_COL.green, 700);
+    wrTxt(c, S.accept === 'clause' ? 'с оговоркой: пломба ' + (br ? br.id : '') + ' вскрыта до погрузки' : 'без замечаний: пломбы считаются целыми', 20, y + 20, 16, S.accept === 'clause' ? WR_COL.orange : WR_COL.text, 600);
+    wrTxt(c, 'цифровая подпись К-12 · ключ 4F2A-91C7 · ' + mmss(S.tAccept || 0), 20, y + 46, 13, WR_COL.cyan, 500, FM);
+  } else if (S.loading === 2 && S.where === 'hub') {
+    const bad = CONT.filter(x => x.broken && S.sealSeen[x.id]), seen = Object.keys(S.sealSeen).length;
+    wrTxt(c, 'ПРИЁМКА: груз в трюме, подпись переносит ответственность на борт', 20, y, 13, WR_COL.amber, 700);
+    wrTxt(c, 'осмотрено пломб: ' + seen + ' из ' + CONT.length + (bad.length ? ' · вскрыта: ' + bad.map(x => x.id).join(', ') : ''), 20, y + 20, 14, bad.length ? WR_COL.orange : WR_COL.dim);
+    wrBtn(c, 20, y + 46, 290, 38, 'Принять без замечаний', 'sign:clean', true, WR_COL.green);
+    wrBtn(c, 330, y + 46, 290, 38, bad.length ? 'Принять с оговоркой по пломбе' : 'Оговорок нет: пломбы не вскрыты', 'sign:clause', !!bad.length, WR_COL.orange);
+  } else wrTxt(c, S.loading < 2 ? 'Приёмка: подпись здесь, когда груз будет в трюме' : 'Приёмка не подписана', 20, y, 14, WR_COL.dim);
+  if (S.backTaken) { const n = BACK.filter(b => b.where === 'hold').length; wrTxt(c, 'Обратный груз: картриджи, 2 платформы → СТ-400 · в трюме ' + n + ' из 2', 20, 350, 13, WR_COL.amber, 600); }
+}
+// the route: the steps of the run, the one you are on, the next thing to do and how far
+const WR_STEPS = ['заказ', 'погрузка, приёмка', 'вылет', 'коридор на Ковш', 'подход к Ковшу', 'разгрузка', 'расчёт', 'последствия', 'обратный рейс', 'возвращение'];
+function wrRoute(c) {
+  const o = objective(), n = parseInt(o.s, 10) || 0;
+  wrTxt(c, 'РЕЙС СТ-400 → КОВШ → СТ-400', 20, 50, 13, WR_COL.cyan, 700);
+  WR_STEPS.forEach((s, i) => {
+    const y = 74 + i * 29, k = i + 1, cur = k === n, done = n && k < n;
+    if (cur) { c.fillStyle = 'rgba(95,224,255,0.16)'; c.fillRect(14, y - 5, 214, 26); c.fillStyle = WR_COL.cyan; c.fillRect(14, y - 5, 3, 26); }
+    c.fillStyle = done ? WR_COL.green : cur ? WR_COL.cyan : 'rgba(95,224,255,0.25)'; c.beginPath(); c.arc(34, y + 8, 5, 0, 7); c.fill();
+    if (i < WR_STEPS.length - 1) { c.fillStyle = 'rgba(95,224,255,0.2)'; c.fillRect(33, y + 14, 2, 17); }
+    wrTxt(c, k + ' · ' + s, 48, y, 15, cur ? '#ffffff' : done ? WR_COL.dim : WR_COL.faint, cur ? 700 : 500);
+  });
+  const X = 256, W = 364;
+  wrTxt(c, (o.s || '').toUpperCase(), X, 74, 13, WR_COL.dim, 600);
+  let y = 94 + wrWrap(c, o.t, X, 94, W, 20, '#ffffff', 600, 25);
+  if (o.i) y += 6 + wrWrap(c, o.i, X, y + 6, W, 15, WR_COL.text, 500, 20);
+  if (o.at) {
+    const d = o.at.distanceTo(camera.position);
+    wrTxt(c, 'до цели', X, y + 20, 13, WR_COL.dim); wrTxt(c, d > 2000 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', X, y + 38, 26, WR_COL.amber, 700, FM);
+  }
+  // the map line at the bottom: the hub, the corridor, the port
+  const yy = 336, x0 = X, x1 = X + W, legOut = S.trip === 'out';
+  c.fillStyle = 'rgba(95,224,255,0.3)'; c.fillRect(x0 + 8, yy + 6, x1 - x0 - 16, 2);
+  const at = S.where === 'hub' ? 0 : S.where === 'port' ? 1 : S.cor ? clamp(S.cor.u || .5, .1, .9) : .5, f = legOut ? at : 1 - at;
+  for (const [u, nm] of [[0, 'СТ-400'], [1, 'Ковш']]) { c.fillStyle = WR_COL.cyan; c.fillRect(x0 + 8 + u * (x1 - x0 - 16) - 4, yy + 3, 8, 8); wrTxt(c, nm, x0 + 8 + u * (x1 - x0 - 16), yy + 16, 13, WR_COL.dim, 600, FT, u ? 'right' : 'left'); }
+  wrTxt(c, 'коридор 14 км', (x0 + x1) / 2, yy + 16, 13, WR_COL.faint, 500, FT, 'center');
+  c.fillStyle = '#ffa040'; c.beginPath(); c.arc(x0 + 8 + f * (x1 - x0 - 16), yy + 7, 5, 0, 7); c.fill();
+}
+// the ship: shield, hull, the five standard modules, power and mass
+function wrShip(c) {
+  const fight = CMB.on, sh = fight ? CMB.shield : 100 * MODS.shield.h, hull = CMB.hull;
+  wrTxt(c, 'К-12 · СОСТОЯНИЕ', 20, 50, 13, WR_COL.cyan, 700);
+  const hc = k => k > .6 ? WR_COL.green : k > .3 ? WR_COL.amber : WR_COL.red;
+  wrTxt(c, 'ЩИТ', 20, 76, 14, WR_COL.dim, 600); wrBar(c, 86, 80, 200, 10, sh / 100, WR_COL.cyan); wrTxt(c, Math.round(sh) + '', 300, 75, 15, WR_COL.text, 700, FM);
+  wrTxt(c, 'КОРПУС', 20, 102, 14, WR_COL.dim, 600); wrBar(c, 86, 106, 200, 10, hull / 100, hc(hull / 100)); wrTxt(c, Math.round(hull) + '', 300, 101, 15, WR_COL.text, 700, FM);
+  wrTxt(c, 'МОДУЛИ', 20, 136, 13, WR_COL.faint, 700);
+  MOD_KEYS.forEach((k, i) => {
+    const m = MODS[k], y = 158 + i * 34;
+    wrTxt(c, m.name, 20, y, 14, m.h <= 0 ? WR_COL.red : WR_COL.text, 600);
+    wrBar(c, 20, y + 19, 266, 6, m.h, hc(m.h)); wrTxt(c, m.h <= 0 ? 'ОТКАЗ' : Math.round(m.h * 100) + '%', 300, y + 12, 14, hc(m.h), 700, FM);
+  });
+  const X = 360;
+  wrRows(c, [
+    ['питание', S.power ? 'основная шина' : 'береговое', S.power ? WR_COL.green : WR_COL.amber],
+    ['масса', shipMass().toFixed(1).replace('.', ',') + ' т'],
+    ['разгон', (THRUST / shipMass() * cmbThrustK()).toFixed(1).replace('.', ',') + ' м/с²'],
+    ['захваты', S.clamped ? 'на стоянке' : 'в полёте'],
+    ['трюм', PAL.filter(p => p.where === 'hold').length + BACK.filter(b => b.where === 'hold').length + ' платф. из 8'],
+  ], X, 76, 96, 15, 26);
+  if (fight) {
+    wrTxt(c, 'ЭНЕРГИЯ', X, 222, 13, WR_COL.faint, 700);
+    [['оружие', 'w'], ['щит', 's'], ['двигатель', 'e']].forEach(([n, k], i) => {
+      const y = 244 + i * 24; wrTxt(c, n, X, y, 14, WR_COL.dim);
+      for (let j = 0; j < 4; j++) { c.fillStyle = j < (CMB.pip[k] || 0) ? WR_COL.cyan : 'rgba(95,224,255,0.15)'; c.fillRect(X + 100 + j * 22, y + 3, 18, 10); }
+    });
+  }
+  if (WEAR.length) { const w = WEAR[WEAR.length - 1]; wrTxt(c, 'журнал: ' + (MODS[w.mod] ? MODS[w.mod].short : w.mod) + ' · ' + w.src, X, 334, 13, WR_COL.amber); }
+}
+// the fight: body and armour, the gun and its magazines, the plan of where you are (the ship's deck, the tug's rooms)
+function wrPlan() {
+  if (FOOT.on && typeof bdPlan === 'function') { try { const p = bdPlan(); if (p && /Жадный/.test(p.name)) return p; } catch (e) { /* not in a boarding */ } }   // the tug's rooms; our own decks below, with names
+  if (!V2ON || !V2.R || P.mode === 'cart') return null;
+  const l = P.mode === 'seat' ? SEAT_EYE.clone() : SHIP.worldToLocal(V(P.pos.x, P.pos.y + .2, P.pos.z));
+  if (Math.abs(l.x) > 12 || l.z < -50 || l.z > 36 || l.y < -1 || l.y > 9) return null;
+  const up = l.y > (V2.D.low + V2.D.up) / 2, rs = Object.entries(V2.R).filter(([, r]) => (r.y0 > 5) === up);
+  const NM = { bridge: 'мостик', support: 'посты', pods: 'капсулы', liftF: 'лифт', rec: 'кают-комп.', quarters: 'каюты', eng: 'машинное', bayF: 'оружейная', bayM: 'десантный', hold: 'трюм' };
+  return { name: up ? 'К-12 · верхняя палуба' : 'К-12 · нижняя палуба', x0: -6, x1: 6, z0: -49, z1: 35, rooms: rs.map(([k, r]) => [-r.w, r.z0, r.w, r.z1, NM[k] || '']), mx: l.x, mz: l.z, loot: [] };
+}
+function wrFight(c) {
+  const hk = FOOT.hp / 100, col = hk > .6 ? WR_COL.green : hk > .3 ? WR_COL.amber : WR_COL.red;
+  // the body, its colour from health, the armour as the frame round the chest
+  c.globalAlpha = .85; c.fillStyle = col;
+  const bx = 40, by = 60; c.beginPath(); c.arc(bx + 30, by + 14, 12, 0, 7); c.fill(); c.fillRect(bx + 14, by + 30, 32, 56); c.fillRect(bx, by + 32, 11, 50); c.fillRect(bx + 49, by + 32, 11, 50); c.fillRect(bx + 15, by + 89, 13, 58); c.fillRect(bx + 32, by + 89, 13, 58);
+  c.globalAlpha = 1; c.strokeStyle = WR_COL.cyan; c.lineWidth = 2.5; c.strokeRect(bx + 11, by + 27, 38, 62 * FOOT.armor / 50 + .01);
+  let y = 226;
+  wrTxt(c, 'ЗДОРОВЬЕ', 20, y, 13, WR_COL.dim, 600); wrBar(c, 20, y + 18, 120, 6, hk, col); wrTxt(c, Math.ceil(FOOT.hp) + '', 150, y + 10, 15, WR_COL.text, 700, FM);
+  y += 38; wrTxt(c, 'БРОНЯ', 20, y, 13, WR_COL.dim, 600); wrBar(c, 20, y + 18, 120, 6, FOOT.armor / 50, WR_COL.cyan); wrTxt(c, Math.ceil(FOOT.armor) + '', 150, y + 10, 15, WR_COL.text, 700, FM);
+  y += 40;
+  if (FOOT.on) {
+    wrTxt(c, FGUN.name, 20, y, 14, WR_COL.text, 600);
+    let x = 20; for (let i = 0; i < FOOT.mags; i++) { c.fillStyle = WR_COL.text; c.fillRect(x, y + 22, 7, 14); x += 11; }
+    wrTxt(c, FOOT.ammo + ' в магазине', x + 6, y + 21, 14, '#ffc080', 600, FM);
+  } else wrWrap(c, 'Оружие в оружейной у шлюза. В бою на борту выдаётся ПП-7', 20, y, 170, 13, WR_COL.dim);
+  // the plan
+  const plan = wrPlan(), ox = 220, oy = 56, W_ = 400, H_ = 290;
+  c.strokeStyle = 'rgba(95,224,255,0.18)'; c.lineWidth = 1; c.strokeRect(ox - 6, oy - 6, W_ + 12, H_ + 12);
+  if (!plan) { wrTxt(c, 'План отсеков: на борту К-12 или «Жадного»', ox + W_ / 2, oy + H_ / 2 - 8, 14, WR_COL.faint, 500, FT, 'center'); return; }
+  // ship plans are long along z: draw z across, x down, so the deck fills the panel
+  const across = (plan.z1 - plan.z0) > (plan.x1 - plan.x0) * 1.6;
+  const spanA = across ? plan.z1 - plan.z0 : plan.x1 - plan.x0, spanB = across ? plan.x1 - plan.x0 : plan.z1 - plan.z0;
+  const s = Math.min(W_ / spanA, (H_ - 24) / spanB), offA = ox + (W_ - spanA * s) / 2, offB = oy + 4 + (H_ - 24 - spanB * s) / 2;
+  const mp = (px, pz) => across ? [offA + (pz - plan.z0) * s, offB + (px - plan.x0) * s] : [offA + (px - plan.x0) * s, offB + (pz - plan.z0) * s];
+  c.strokeStyle = 'rgba(95,224,255,0.6)'; c.lineWidth = 1.5;
+  for (const r of plan.rooms) {
+    const a = mp(r[0], r[1]), b = mp(r[2], r[3]), x = Math.min(a[0], b[0]), yy = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]);
+    c.fillStyle = 'rgba(95,224,255,0.05)'; c.fillRect(x, yy, w, h); c.strokeRect(x, yy, w, h);
+    if (r[4] && w > 34) wrTxt(c, r[4], x + w / 2, yy + h / 2 - 7, 12, WR_COL.dim, 500, FT, 'center');
+  }
+  for (const l of plan.loot || []) { const q = mp(l.x, l.z); c.fillStyle = WR_COL.green; c.fillRect(q[0] - 3, q[1] - 3, 6, 6); }
+  if (FOOT.on) for (const m of FOOT.men) { if (m.st === 'off' || !FOOT.seen.has(m)) continue; const q = mp(m.lx, m.lz); c.fillStyle = m.st === 'down' ? '#5f6b70' : m.st === 'yield' ? WR_COL.amber : WR_COL.red; c.beginPath(); c.arc(q[0], q[1], 4, 0, 7); c.fill(); }
+  const me = mp(plan.mx, plan.mz), yaw = P.mode === 'seat' ? 0 : P.yaw - (SHIP ? new T.Euler().setFromQuaternion(SHIP.quaternion, 'YXZ').y : 0);
+  c.fillStyle = '#ffa040'; c.beginPath(); c.arc(me[0], me[1], 5, 0, 7); c.fill();
+  const dx = -Math.sin(yaw), dz = -Math.cos(yaw), d2 = across ? [dz, dx] : [dx, dz];
+  c.strokeStyle = '#ffa040'; c.lineWidth = 2; c.beginPath(); c.moveTo(me[0], me[1]); c.lineTo(me[0] + d2[0] * 14, me[1] + d2[1] * 14); c.stroke();
+  wrTxt(c, plan.name, ox, oy + H_ - 14, 13, WR_COL.dim, 600);
+  if (FOOT.on && typeof bdLootLine === 'function') { const lt = bdLootLine(); if (lt) wrTxt(c, lt, ox + W_, oy + H_ - 14, 13, WR_COL.green, 600, FT, 'right'); }
+}
+
+// the test hook (window.__slice.wrist) and the debug one
+const WRIST_API = {
+  open: tab => { wristToggle(true); if (tab) wristTab(tab); return WR.tab; }, close: () => wristToggle(false),
+  press: id => { if (!FOOT.wristOn) return false; wristRedraw(); const r = WR.regions.find(q => q.id === id); if (!r || !r.on) return false; wristPress(id); return true; },
+  state: () => ({ up: FOOT.wristOn, k: +FOOT.wrist.toFixed(2), tab: WR.tab, regions: WR.regions.filter(r => r.on).map(r => r.id) }),
+  tab: wristTab, wheel: wristWheel, mouse: wristMouse, click: wristClick, WR,
+};
+
 // ================= radio, the visor line, the objective, the waypoint =================
 const WHO = { esc1: 'СОКОЛ-1 · ЭСКОРТ', esc2: 'СОКОЛ-2 · ЭСКОРТ', traf: 'ОБЩИЙ КАНАЛ', hub: 'ДИСПЕТЧЕР СТ-400', dock: 'ДОК 2 · СТ-400', port: 'ДИСПЕТЧЕР КОВША', scan: 'ДОСМОТР КОВША', plant: 'ВОДООЧИСТКА КОВША', pirate: 'НЕИЗВЕСТНЫЙ БОРТ', pirB: 'БОЦМАН · «ЖАДНЫЙ»', pirS: 'ШНЫРЬ', pirR: 'РЖАВЫЙ', self: 'К-12' };
 const COMMS = { q: [], cur: null, until: 0, at: 0 }, RLOG = [], SLOG = [];
@@ -8500,11 +8708,10 @@ function objective() {
   { const b = bdObjective(); if (b) return b; }   // wave 3: the boarding, on foot or in the seat (06l)
   if (S.trip === 'out' && !S.landed) {
     if (!S.manifest) return { s: '1 · заказ', t: 'Возьми заказ на фильтры для Ковша', i: 'Терминал под доской заказов, кнопка на экране', at: V(-15.55, 1.55, 12) };
-    if (S.manifest === 1) return { s: '1 · заказ', t: 'Приложи браслет: накладная', i: 'Светится площадка под экраном терминала', at: PAPER_HUB };
     if (S.loading === 0) return TB.on ? { s: '2 · погрузка', t: 'Лучом: платформа со стеллажа', i: 'Стеллаж справа от корабля. Или G: убрать луч, пульт дока', at: V(12.1, 1.5, -1) } : { s: '2 · погрузка', t: 'Пульт дока 2: погрузка', i: 'Пульт за кормой корабля. Или G: тяговый луч, грузишь сам', at: V(-5.6, 1.4, 12.75) };
     if (S.loading === 1 && S.beamLoad) { const n = PAL.filter(p => p.where === 'hold').length; return TB.load ? { s: '2 · погрузка', t: 'Неси в свободный ряд трюма', i: 'В трюме ' + n + ' из 2. Клик у зелёного контура', at: holdW() } : { s: '2 · погрузка', t: TB.on ? 'Лучом: следующая платформа со стеллажа' : 'G: тяговый луч', i: 'В трюме ' + n + ' из 2', at: V(12.1, 1.5, -1) }; }
     if (S.loading === 1) return { s: '2 · погрузка', t: 'Манипулятор грузит через верхний люк', i: 'Пока он работает, можно осмотреть пломбы на дверях контейнеров', at: null };
-    if (S.loading === 2) return { s: '2 · приёмка', t: 'Подпиши приёмку на пульте', i: 'Нарушенную пломбу можно записать оговоркой, если её заметил', at: V(-5.6, 1.4, 12.75) };
+    if (S.loading === 2) return { s: '2 · приёмка', t: 'Подпиши приёмку на браслете', i: 'Tab, вкладка «Груз». Нарушенную пломбу можно записать оговоркой, если её заметил', at: null };
     if (P.mode !== 'seat') return { s: '3 · вылет', t: 'В рубку: рампа, дверь в носу трюма, жилой модуль', i: 'Клик по креслу: сесть', at: seatAt() };
     if (!S.power) return { s: '3 · вылет', t: 'Включи питание борта', i: 'Под экранами, справа на пульте: подними красный колпачок, щёлкни тумблер', at: SHIP.localToWorld(V(.37, 2.18, -14.57)) };
     if (S.clamped) return { s: '3 · вылет', t: S.clear ? 'Захваты отпускают' : 'R или жёлтая кнопка: запрос диспетчеру', i: S.clear ? '' : 'Мышь: оглядеться', at: null };
@@ -8515,8 +8722,7 @@ function objective() {
   if (S.trip === 'out') {
     if (S.unloaded < palNeed()) { if (P.mode === 'seat') return { s: '6 · разгрузка', t: 'F: встать', i: 'Рампа опущена, тележка у лифта', at: null }; return cartSteps(false); }
     if (!S.receipt) return { s: '7 · расчёт', t: 'Терминал приёмки: получить расчёт', i: 'У стены справа от лифта', at: port(19.45 + PW, 1.5, 13) };
-    if (PAPER.slot.visible) return { s: '7 · расчёт', t: 'Приложи браслет: расчёт', i: '', at: port(PAPER_PORT.x, PAPER_PORT.y, PAPER_PORT.z) };
-    if (S.after < 2) return { s: '8 · последствия', t: 'Водоочистка за окном слева, доска цен справа', i: 'N: прочитать расчёт', at: port(-22 - PW, 8, -6) };
+    if (S.after < 2) return { s: '8 · последствия', t: 'Водоочистка за окном слева, доска цен справа', i: 'Расчёт на браслете: Tab, вкладка «Контракт»', at: port(-22 - PW, 8, -6) };
     if (S.backTaken && S.backLoaded < 2 && BACK.some(b => b.where !== 'hold')) return cartSteps(true);
     if (P.mode !== 'seat') return { s: '9 · обратный рейс', t: S.backTaken ? 'В кабину, кресло' : 'Взять обратный груз или лететь пустым', i: S.backTaken ? '' : 'Терминал приёмки, или кресло и R', at: S.backTaken ? seatAt() : port(19.45 + PW, 1.5, 13) };
     return { s: '9 · обратный рейс', t: S.clear ? 'Захваты отпускают' : 'R: запросить выход у Ковша', i: '', at: null };
@@ -8545,7 +8751,7 @@ function hud(dt) {
   { const inSeat = P.mode === 'seat'; $('obj').hidden = inSeat; $('comms').style.visibility = inSeat ? 'hidden' : '';   // in the seat the task and the radio live on the hologram and the comm screen, never on the glass
     if (inSeat !== hud.seatWas) { hud.seatWas = inSeat; if (!inSeat) OBJ_KEY = ''; } }
   const wp = $('wp');
-  if (o.at && !S.ended && P.mode !== 'read') {
+  if (o.at && !S.ended && !FOOT.wristOn) {   // the band's route tab has the distance while it is up
     const st = $('view').getBoundingClientRect ? $('view').getBoundingClientRect() : { width: 1280, height: 720 };
     _v.copy(o.at).project(camera); let x = _v.x, y = _v.y; const behind = _v.z > 1;
     if (behind) { x = -x; y = -y; }
@@ -8569,16 +8775,16 @@ function hud(dt) {
   if (mode !== hud.mode) {
     hud.mode = mode;
     $('kctx').innerHTML = {
-      walk: '<b>WASD</b> идти <b>Shift</b> быстрее <b>клик</b> или <b>E</b> взять, нажать <b>N</b> браслет: открыть, свернуть <b>G</b> тяговый луч',
+      walk: '<b>WASD</b> идти <b>Shift</b> быстрее <b>клик</b> или <b>E</b> взять, нажать <b>Tab</b> браслет <b>G</b> тяговый луч',
       tbeam: '<b>тяговый луч</b> <b>клик</b> поднять, поставить у зелёного контура <b>колесо</b> ближе, дальше <b>G</b> убрать <b>WASD</b> идти',
       cart: '<b>пульт</b> <b>W/S</b> вдоль направляющей <b>мышь</b> камера мачты <b>клик</b> магнитный захват <b>F</b> вернуть пульт',
-      seat: '<b>клик</b> тумблеры на планке под экранами <b>R</b> диспетчер <b>F</b> встать <b>мышь</b> оглядеться',
-      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера'
+      seat: '<b>клик</b> тумблеры на планке под экранами <b>R</b> диспетчер <b>F</b> встать <b>мышь</b> оглядеться <b>Tab</b> браслет',
+      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера <b>Tab</b> браслет'
     }[mode] || '';
   }
   // flight readout and the virtual stick
   const fl = $('fly'), sk = $('stick');
-  if (P.mode === 'seat' && !S.clamped && !holoOn()) {
+  if (P.mode === 'seat' && !S.clamped && !holoOn() && !FOOT.wristOn) {
     fl.hidden = false; sk.hidden = !flying();
     const m = shipMass(), sp = S.cor && S.cor.ph === 'travel' ? '—' : SH.vel.length().toFixed(0);
     fl.innerHTML = `<b>${sp}</b> м/с <span>масса ${m.toFixed(1).replace('.', ',')} т · разгон ${(THRUST / m).toFixed(1).replace('.', ',')} м/с²</span>`;
@@ -8603,8 +8809,8 @@ function endCard() {
 
 // ================= checkpoints =================
 const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'У маяка коридора'], ['jump', 'Прыжок в коридор'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'К-12: осмотр в космосе']];
-function cpLoaded() { PAL.forEach((p, i) => { putAt(p, SHIP, HOLD[i]); p.where = 'hold'; p.slot = i; }); S.manifest = 2; PAPER.slot.visible = false; PAPER.stowed = true; S.loading = 2; }
-function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept = now - 120; paperRedraw(); }
+function cpLoaded() { PAL.forEach((p, i) => { putAt(p, SHIP, HOLD[i]); p.where = 'hold'; p.slot = i; }); S.manifest = 2; S.loading = 2; }
+function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept = now - 120; }
 function cpFly(pos) { S.clamped = false; S.clear = true; RAMP.target = 0; SH.ramp = 0; P.mode = 'seat'; SHIP.position.copy(pos); SHIP.quaternion.identity(); }
 function cpAtPort() {
   cpAccepted(); S.corDone.out = true; S.intDone.out = true; S.scan = 2; S.landClear = true; S.landed = true; S.clamped = true; S.clear = false;
@@ -8614,7 +8820,7 @@ function cpAtPort() {
 }
 function applyCheckpoint(cp) {
   if (TB.load) { tbSee(TB.load, false); TB.load = null; } tbOff();
-  if (cp === 'load') { S.manifest = 2; PAPER.stowed = true; P.pos.set(-5.6, 0, 15.3); P.yaw = 0; P.pitch = -.25; }
+  if (cp === 'load') { S.manifest = 2; P.pos.set(-5.6, 0, 15.3); P.yaw = 0; P.pitch = -.25; }
   else if (cp === 'seat') { cpAccepted(); P.mode = 'seat'; }
   else if (cp === 'corr') { cpAccepted(); cpFly(V(0, 9, -480)); SH.vel.set(0, 0, -25); }
   else if (cp === 'jump') {
@@ -8642,7 +8848,7 @@ function applyCheckpoint(cp) {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now - 200;
     S.receipt = calcReceipt(); S.wallet += S.receipt.total; S.after = 2; PLANT.k = 1; S.backTaken = true;
     BACK.forEach((b, i) => { putAt(b, SHIP, HOLD[i]); b.where = 'hold'; b.slot = i; }); S.backLoaded = 2;
-    PAPER.kind = 'receipt'; paperRedraw(); PAPER.stowed = true; S.receiptTaken = true; P.mode = 'seat';
+    S.receiptTaken = true; S.receiptSeen = true; P.mode = 'seat';
   }
   if (!['start', 'load', 'seat'].includes(cp)) { S.power = true; POWER.sw = 1; POWER.swT = 1; POWER.guard = POWER.guardT = 1; }
   if (P.mode === 'seat') { P.look.yaw = 0; P.look.pitch = S.power ? SEAT_REST : SEAT_DARK; }
@@ -8779,6 +8985,7 @@ function tick(dt) {
   FOCUS = pickUnder();
   cockpitTick(dt);
   combatFrame(dt);
+  wristTick(dt);   // the band on the left forearm, Tab in every mode (06n)
   trafficTick(dt); storyTick(dt); interiorTick(dt); perfWatch();
   fx(dt); hud(dt); faceTick(); sound(gm, cm, lm);
 }
@@ -8829,10 +9036,10 @@ collectPicks();
     addEventListener('resize', resize); resize();
     placeCamera(0); redrawAll();
     requestAnimationFrame(frame);
-    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
+    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, wrist: WRIST_API, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
   } else {
     started = true;
-    window.__slice = { V2, DOCKOFF, AL_OFF, walkWorld: () => walkWorld(), floorAt, blockedAt, plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, PAPER, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
+    window.__slice = { V2, DOCKOFF, AL_OFF, walkWorld: () => walkWorld(), floorAt, blockedAt, plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, wrist: WRIST_API, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
       tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, act, button, onKey, click, cartClick, liftButton, corCheck, objective, applyCheckpoint, fwd, shipMass, calcReceipt,
       focus: () => FOCUS, now: () => now, picks: () => PICKS, camera, scene, PIRS, CMB, MODS, WEAR, FIRE, palNeed, LIFE };
   }

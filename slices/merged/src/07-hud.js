@@ -59,11 +59,10 @@ function objective() {
   { const b = bdObjective(); if (b) return b; }   // wave 3: the boarding, on foot or in the seat (06l)
   if (S.trip === 'out' && !S.landed) {
     if (!S.manifest) return { s: '1 · заказ', t: 'Возьми заказ на фильтры для Ковша', i: 'Терминал под доской заказов, кнопка на экране', at: V(-15.55, 1.55, 12) };
-    if (S.manifest === 1) return { s: '1 · заказ', t: 'Приложи браслет: накладная', i: 'Светится площадка под экраном терминала', at: PAPER_HUB };
     if (S.loading === 0) return TB.on ? { s: '2 · погрузка', t: 'Лучом: платформа со стеллажа', i: 'Стеллаж справа от корабля. Или G: убрать луч, пульт дока', at: V(12.1, 1.5, -1) } : { s: '2 · погрузка', t: 'Пульт дока 2: погрузка', i: 'Пульт за кормой корабля. Или G: тяговый луч, грузишь сам', at: V(-5.6, 1.4, 12.75) };
     if (S.loading === 1 && S.beamLoad) { const n = PAL.filter(p => p.where === 'hold').length; return TB.load ? { s: '2 · погрузка', t: 'Неси в свободный ряд трюма', i: 'В трюме ' + n + ' из 2. Клик у зелёного контура', at: holdW() } : { s: '2 · погрузка', t: TB.on ? 'Лучом: следующая платформа со стеллажа' : 'G: тяговый луч', i: 'В трюме ' + n + ' из 2', at: V(12.1, 1.5, -1) }; }
     if (S.loading === 1) return { s: '2 · погрузка', t: 'Манипулятор грузит через верхний люк', i: 'Пока он работает, можно осмотреть пломбы на дверях контейнеров', at: null };
-    if (S.loading === 2) return { s: '2 · приёмка', t: 'Подпиши приёмку на пульте', i: 'Нарушенную пломбу можно записать оговоркой, если её заметил', at: V(-5.6, 1.4, 12.75) };
+    if (S.loading === 2) return { s: '2 · приёмка', t: 'Подпиши приёмку на браслете', i: 'Tab, вкладка «Груз». Нарушенную пломбу можно записать оговоркой, если её заметил', at: null };
     if (P.mode !== 'seat') return { s: '3 · вылет', t: 'В рубку: рампа, дверь в носу трюма, жилой модуль', i: 'Клик по креслу: сесть', at: seatAt() };
     if (!S.power) return { s: '3 · вылет', t: 'Включи питание борта', i: 'Под экранами, справа на пульте: подними красный колпачок, щёлкни тумблер', at: SHIP.localToWorld(V(.37, 2.18, -14.57)) };
     if (S.clamped) return { s: '3 · вылет', t: S.clear ? 'Захваты отпускают' : 'R или жёлтая кнопка: запрос диспетчеру', i: S.clear ? '' : 'Мышь: оглядеться', at: null };
@@ -74,8 +73,7 @@ function objective() {
   if (S.trip === 'out') {
     if (S.unloaded < palNeed()) { if (P.mode === 'seat') return { s: '6 · разгрузка', t: 'F: встать', i: 'Рампа опущена, тележка у лифта', at: null }; return cartSteps(false); }
     if (!S.receipt) return { s: '7 · расчёт', t: 'Терминал приёмки: получить расчёт', i: 'У стены справа от лифта', at: port(19.45 + PW, 1.5, 13) };
-    if (PAPER.slot.visible) return { s: '7 · расчёт', t: 'Приложи браслет: расчёт', i: '', at: port(PAPER_PORT.x, PAPER_PORT.y, PAPER_PORT.z) };
-    if (S.after < 2) return { s: '8 · последствия', t: 'Водоочистка за окном слева, доска цен справа', i: 'N: прочитать расчёт', at: port(-22 - PW, 8, -6) };
+    if (S.after < 2) return { s: '8 · последствия', t: 'Водоочистка за окном слева, доска цен справа', i: 'Расчёт на браслете: Tab, вкладка «Контракт»', at: port(-22 - PW, 8, -6) };
     if (S.backTaken && S.backLoaded < 2 && BACK.some(b => b.where !== 'hold')) return cartSteps(true);
     if (P.mode !== 'seat') return { s: '9 · обратный рейс', t: S.backTaken ? 'В кабину, кресло' : 'Взять обратный груз или лететь пустым', i: S.backTaken ? '' : 'Терминал приёмки, или кресло и R', at: S.backTaken ? seatAt() : port(19.45 + PW, 1.5, 13) };
     return { s: '9 · обратный рейс', t: S.clear ? 'Захваты отпускают' : 'R: запросить выход у Ковша', i: '', at: null };
@@ -104,7 +102,7 @@ function hud(dt) {
   { const inSeat = P.mode === 'seat'; $('obj').hidden = inSeat; $('comms').style.visibility = inSeat ? 'hidden' : '';   // in the seat the task and the radio live on the hologram and the comm screen, never on the glass
     if (inSeat !== hud.seatWas) { hud.seatWas = inSeat; if (!inSeat) OBJ_KEY = ''; } }
   const wp = $('wp');
-  if (o.at && !S.ended && P.mode !== 'read') {
+  if (o.at && !S.ended && !FOOT.wristOn) {   // the band's route tab has the distance while it is up
     const st = $('view').getBoundingClientRect ? $('view').getBoundingClientRect() : { width: 1280, height: 720 };
     _v.copy(o.at).project(camera); let x = _v.x, y = _v.y; const behind = _v.z > 1;
     if (behind) { x = -x; y = -y; }
@@ -128,16 +126,16 @@ function hud(dt) {
   if (mode !== hud.mode) {
     hud.mode = mode;
     $('kctx').innerHTML = {
-      walk: '<b>WASD</b> идти <b>Shift</b> быстрее <b>клик</b> или <b>E</b> взять, нажать <b>N</b> браслет: открыть, свернуть <b>G</b> тяговый луч',
+      walk: '<b>WASD</b> идти <b>Shift</b> быстрее <b>клик</b> или <b>E</b> взять, нажать <b>Tab</b> браслет <b>G</b> тяговый луч',
       tbeam: '<b>тяговый луч</b> <b>клик</b> поднять, поставить у зелёного контура <b>колесо</b> ближе, дальше <b>G</b> убрать <b>WASD</b> идти',
       cart: '<b>пульт</b> <b>W/S</b> вдоль направляющей <b>мышь</b> камера мачты <b>клик</b> магнитный захват <b>F</b> вернуть пульт',
-      seat: '<b>клик</b> тумблеры на планке под экранами <b>R</b> диспетчер <b>F</b> встать <b>мышь</b> оглядеться',
-      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера'
+      seat: '<b>клик</b> тумблеры на планке под экранами <b>R</b> диспетчер <b>F</b> встать <b>мышь</b> оглядеться <b>Tab</b> браслет',
+      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера <b>Tab</b> браслет'
     }[mode] || '';
   }
   // flight readout and the virtual stick
   const fl = $('fly'), sk = $('stick');
-  if (P.mode === 'seat' && !S.clamped && !holoOn()) {
+  if (P.mode === 'seat' && !S.clamped && !holoOn() && !FOOT.wristOn) {
     fl.hidden = false; sk.hidden = !flying();
     const m = shipMass(), sp = S.cor && S.cor.ph === 'travel' ? '—' : SH.vel.length().toFixed(0);
     fl.innerHTML = `<b>${sp}</b> м/с <span>масса ${m.toFixed(1).replace('.', ',')} т · разгон ${(THRUST / m).toFixed(1).replace('.', ',')} м/с²</span>`;
@@ -162,8 +160,8 @@ function endCard() {
 
 // ================= checkpoints =================
 const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'У маяка коридора'], ['jump', 'Прыжок в коридор'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'К-12: осмотр в космосе']];
-function cpLoaded() { PAL.forEach((p, i) => { putAt(p, SHIP, HOLD[i]); p.where = 'hold'; p.slot = i; }); S.manifest = 2; PAPER.slot.visible = false; PAPER.stowed = true; S.loading = 2; }
-function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept = now - 120; paperRedraw(); }
+function cpLoaded() { PAL.forEach((p, i) => { putAt(p, SHIP, HOLD[i]); p.where = 'hold'; p.slot = i; }); S.manifest = 2; S.loading = 2; }
+function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept = now - 120; }
 function cpFly(pos) { S.clamped = false; S.clear = true; RAMP.target = 0; SH.ramp = 0; P.mode = 'seat'; SHIP.position.copy(pos); SHIP.quaternion.identity(); }
 function cpAtPort() {
   cpAccepted(); S.corDone.out = true; S.intDone.out = true; S.scan = 2; S.landClear = true; S.landed = true; S.clamped = true; S.clear = false;
@@ -173,7 +171,7 @@ function cpAtPort() {
 }
 function applyCheckpoint(cp) {
   if (TB.load) { tbSee(TB.load, false); TB.load = null; } tbOff();
-  if (cp === 'load') { S.manifest = 2; PAPER.stowed = true; P.pos.set(-5.6, 0, 15.3); P.yaw = 0; P.pitch = -.25; }
+  if (cp === 'load') { S.manifest = 2; P.pos.set(-5.6, 0, 15.3); P.yaw = 0; P.pitch = -.25; }
   else if (cp === 'seat') { cpAccepted(); P.mode = 'seat'; }
   else if (cp === 'corr') { cpAccepted(); cpFly(V(0, 9, -480)); SH.vel.set(0, 0, -25); }
   else if (cp === 'jump') {
@@ -201,7 +199,7 @@ function applyCheckpoint(cp) {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now - 200;
     S.receipt = calcReceipt(); S.wallet += S.receipt.total; S.after = 2; PLANT.k = 1; S.backTaken = true;
     BACK.forEach((b, i) => { putAt(b, SHIP, HOLD[i]); b.where = 'hold'; b.slot = i; }); S.backLoaded = 2;
-    PAPER.kind = 'receipt'; paperRedraw(); PAPER.stowed = true; S.receiptTaken = true; P.mode = 'seat';
+    S.receiptTaken = true; S.receiptSeen = true; P.mode = 'seat';
   }
   if (!['start', 'load', 'seat'].includes(cp)) { S.power = true; POWER.sw = 1; POWER.swT = 1; POWER.guard = POWER.guardT = 1; }
   if (P.mode === 'seat') { P.look.yaw = 0; P.look.pitch = S.power ? SEAT_REST : SEAT_DARK; }
@@ -338,6 +336,7 @@ function tick(dt) {
   FOCUS = pickUnder();
   cockpitTick(dt);
   combatFrame(dt);
+  wristTick(dt);   // the band on the left forearm, Tab in every mode (06n)
   trafficTick(dt); storyTick(dt); interiorTick(dt); perfWatch();
   fx(dt); hud(dt); faceTick(); sound(gm, cm, lm);
 }
@@ -388,10 +387,10 @@ collectPicks();
     addEventListener('resize', resize); resize();
     placeCamera(0); redrawAll();
     requestAnimationFrame(frame);
-    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
+    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, wrist: WRIST_API, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
   } else {
     started = true;
-    window.__slice = { V2, DOCKOFF, AL_OFF, walkWorld: () => walkWorld(), floorAt, blockedAt, plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, PAPER, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
+    window.__slice = { V2, DOCKOFF, AL_OFF, walkWorld: () => walkWorld(), floorAt, blockedAt, plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, wrist: WRIST_API, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
       tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, act, button, onKey, click, cartClick, liftButton, corCheck, objective, applyCheckpoint, fwd, shipMass, calcReceipt,
       focus: () => FOCUS, now: () => now, picks: () => PICKS, camera, scene, PIRS, CMB, MODS, WEAR, FIRE, palNeed, LIFE };
   }

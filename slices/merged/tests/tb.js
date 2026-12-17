@@ -13,7 +13,7 @@ function carry(p, at, standAt, kind){ // grab p (aim at its middle), walk to sta
   s.tbClick(); flush(); obj();
 }
 s.wposOf = p => p.g.getWorldPosition(V());
-s.act('btn:take'); s.act('paper'); flush(); obj();
+s.act('btn:take'); if(S.manifest!==2){ console.log('FAIL manifest on the band'); process.exit(1); } flush(); obj();
 stand(V(12.1,0,6),0); s.onKey('KeyG'); run(.2); flush(); obj();
 const sw = s.SHIP.position;
 // where to stand in the hold: on its floor, aft of the slots (the old K-12: z 9 and 10 at 1.25; v2: its hold at 2.7, slots at z 25.8)
@@ -24,7 +24,7 @@ for (const i of [0,1]) {
   stand(V(12.1,0,6),0);
 }
 log('hub loading', S.loading, s.PAL.map(p=>p.where+p.slot));
-s.onKey('KeyG'); for(const c of s.CONT) s.act('seal:'+c.id); const br=s.CONT.find(c=>c.broken); s.act('btn:'+(br?'clause':'clean')); flush(); log('accepted', S.loading);
+s.onKey('KeyG'); for(const c of s.CONT) s.act('seal:'+c.id); const br=s.CONT.find(c=>c.broken); s.wrist.open('cargo'); if(!s.wrist.press('sign:'+(br?'clause':'clean'))){ console.log('FAIL sign on the band'); process.exit(1); } s.wrist.close(); flush(); log('accepted', S.loading);
 // port
 s.applyCheckpoint('unload'); run(.5); flush(); obj(); log('PAL', s.PAL.map(p=>p.where+p.slot));
 s.onKey('KeyG'); run(.2); obj();
@@ -40,7 +40,7 @@ const lift = s.PORT_AT.clone().add(V(15,.65,22));
   stand(s.SHIP.localToWorld(V(0,0,HZ+4.5)), s.SHIP.position.y+HF);
   carry(p, lift, {p: s.PORT_AT.clone().add(V(10,0,25)), y: s.PORT_AT.y}, 'lift');
   s.onKey('KeyG'); s.liftButton(); flush(); run(12, ()=>!S.lift.busy); log('unloaded', S.unloaded); obj(); }
-s.act('btn:pay'); s.act('paper'); run(20); flush(); s.act('btn:back'); flush(); obj();
+s.act('btn:pay'); if(!S.receiptTaken){ console.log('FAIL settlement on the band'); process.exit(1); } run(20); flush(); s.act('btn:back'); flush(); obj();
 for (let k=0;k<2;k++){ s.liftButton(); run(12, ()=>!S.lift.busy); flush(); s.onKey('KeyG'); obj();
   const b=S.lift.load; stand(s.PORT_AT.clone().add(V(10,0,25)), s.PORT_AT.y);
   const i=[0,1].find(j=>!s.PAL.concat(s.BACK).some(q=>q.where==='hold'&&q.slot===j));

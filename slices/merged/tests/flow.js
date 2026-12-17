@@ -9,12 +9,13 @@ function fly(target,stop,max=200,speed=true){ // simple autopilot: aim and push 
   s.K.KeyW=s.K.KeyS=false; flush(); return false;
 }
 S.risk = process.argv[2]||'first';
-obj(); s.act('btn:take'); flush(); obj(); s.act('paper'); flush(); obj();
+const W=s.wrist; function wcheck(c,what){ if(!c){ console.log('FAIL wrist '+what, JSON.stringify(W.state())); process.exit(1); } }
+obj(); s.act('btn:take'); flush(); obj(); wcheck(S.manifest===2,'manifest on the band'); W.open(); wcheck(W.state().up && W.state().regions.includes('tab:cargo'),'open'); W.tab('cargo'); W.close(); wcheck(!W.state().up,'close'); obj();
 s.act('btn:load'); flush(); obj();
 const ok1=run(80,()=>S.loading===2); log('loaded',ok1, s.PAL.map(p=>p.where+p.slot)); obj();
 for(const c of s.CONT) s.act('seal:'+c.id); flush();
-const br=s.CONT.find(c=>c.broken); s.act('btn:'+(br?'clause':'clean')); flush(); obj();
-s.act('seat'); flush(); obj(); s.onKey('KeyR'); flush(); s.act('power'); s.act('power'); flush(); run(4); obj(); s.act('comm'); flush(); run(3); obj(); log('clamped',S.clamped,'mass',s.shipMass().toFixed(1));
+const br=s.CONT.find(c=>c.broken); wcheck(W.open()==='cargo','opens on cargo for the signature'); wcheck(W.press('sign:'+(br?'clause':'clean')),'sign'); W.close(); wcheck(S.loading===3,'signed'); flush(); obj();
+s.act('seat'); flush(); obj(); s.onKey('Tab'); wcheck(W.state().up && s.P.mode==='seat','Tab in the seat'); s.tick(1/60,30); wcheck(W.press('tab:ship') && W.state().tab==='ship','ship tab in the seat'); s.onKey('Tab'); wcheck(!W.state().up,'Tab lowers it in the seat'); s.onKey('KeyN'); wcheck(!W.state().up,'N does nothing'); s.onKey('KeyR'); flush(); s.act('power'); s.act('power'); flush(); run(4); obj(); s.act('comm'); flush(); run(3); obj(); log('clamped',S.clamped,'mass',s.shipMass().toFixed(1));
 // fly to the beacon
 fly(s.BEACON_HUB, ()=>s.SHIP.position.distanceTo(s.BEACON_HUB)<300 ); log('near beacon',s.SHIP.position.toArray().map(Math.round),'v',s.SH.vel.length().toFixed(1)); 
 aim(s.DROP_PORT.clone().sub(s.BEACON_HUB)); s.SH.vel.multiplyScalar(.3); log('cor',JSON.stringify(s.corCheck())); obj();
@@ -39,7 +40,7 @@ for(let k=0;k<2;k++){
   s.K.KeyW=true; run(3,()=>s.CART.s>3.2); s.K.KeyW=false; run(.5); s.liftButton(); flush(); run(9,()=>!S.lift.busy && S.lift.y===0 && run(0)); run(9); obj();
 }
 log('unloaded',S.unloaded); s.onKey('KeyF'); s.act('btn:pay'); flush(); obj(); log('receipt',JSON.stringify(S.receipt));
-s.act('paper'); flush(); obj(); run(16); obj(); log('portPrice',S.portPrice.filt,'plant',S.after);
+wcheck(S.receiptTaken,'settlement on the band'); wcheck(W.open()==='contract','opens on the contract with the settlement'); W.close(); flush(); obj(); run(16); obj(); log('portPrice',S.portPrice.filt,'plant',S.after);
 s.act('btn:back'); flush(); obj();
 for(let k=0;k<2;k++){
   s.liftButton(); flush(); run(9); obj(); s.act('cart'); s.K.KeyS=true; run(20,()=>s.CART.s<=.3); s.K.KeyS=false; s.cartClick(); flush();

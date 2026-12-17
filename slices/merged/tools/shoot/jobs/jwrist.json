@@ -1,0 +1,15 @@
+[
+ {"name": "wrist-walk", "url": "http://127.0.0.1:8731/#dev&cp=load", "wait": 6000, "full": true, "shot": false, "steps": [
+  {"js": "const d=__dev; d.begin(); window.__freeze=1; const S=d.S; S.loading=2; S.sealSeen={}; for(const c of d.CONT) S.sealSeen[c.id]=true; d.P.yaw=0.9; d.P.pitch=-0.05; d.wrist.open('cargo'); for(let i=0;i<40;i++) d.tick(1/60); d.wrist.WR.u=0.73; d.wrist.WR.v=0.82; d.wrist.mouse(0,0); for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); JSON.stringify(d.wrist.state())", "wait": 500, "shot": "cargo"},
+  {"js": "const d=__dev; d.wrist.tab('route'); for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<3;i++) d.frameNow(); 'route'", "wait": 300, "shot": "route"},
+  {"js": "const d=__dev; d.wrist.tab('fight'); for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<3;i++) d.frameNow(); 'fight'", "wait": 300, "shot": "fightwalk"},
+  {"js": "const d=__dev; d.wrist.close(); for(let i=0;i<30;i++) d.tick(1/60); for(let i=0;i<3;i++) d.frameNow(); JSON.stringify(d.wrist.state())", "wait": 300, "shot": "down"}
+ ]},
+ {"name": "wrist-seat", "url": "http://127.0.0.1:8731/#dev&cp=corr", "wait": 6000, "full": true, "shot": false, "steps": [
+  {"js": "const d=__dev; d.begin(); window.__freeze=1; for(let i=0;i<20;i++) d.tick(1/60); d.wrist.open('ship'); for(let i=0;i<40;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); JSON.stringify(d.wrist.state())", "wait": 500, "shot": "ship"},
+  {"js": "const d=__dev; d.wrist.tab('contract'); for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<3;i++) d.frameNow(); 'contract'", "wait": 300, "shot": "contract"}
+ ]},
+ {"name": "wrist-foot", "url": "http://127.0.0.1:8731/#dev&cp=board-win", "wait": 6000, "full": true, "shot": false, "steps": [
+  {"js": "const d=__dev, B=window.__boarding; d.begin(); window.__freeze=1; for(let i=0;i<60*25 && !['tube','fight'].includes(B.state().ph);i++) d.tick(1/60); for(let i=0;i<60*12 && B.state().ph!=='fight';i++) d.tick(1/60); const st=B.stand(); for(let i=0;i<30;i++) d.tick(1/60); d.wrist.open(); for(let i=0;i<40;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); JSON.stringify({ph:B.state().ph, st, mode:d.P.mode, w:d.wrist.state()})", "wait": 500, "shot": "fight"}
+ ]}
+]

@@ -31,6 +31,15 @@ const loc = (s, p) => p.clone().sub(s.SHIP.position).sub(s.AL_OFF);   // in the 
   ok(B.probe(-13.45, -10).blocked || B.probe(-13.45, -10).floor === null, 'the tug\'s outer wall is solid');
   ok(s.P.mode === 'seat', 'still in the seat until F');
   ok(B.stand() && s.P.mode === 'foot', 'F: on foot, the SMG in hand');
+  { // the one wristband (06n): Tab on foot opens it on the fight tab with the plan, a click on it never fires, Tab lowers it
+    const W = s.wrist, shots = B.FOOT.shots;
+    ok(W.open() === 'fight' && W.state().up, 'Tab on foot: the band opens on the fight tab');
+    for (let i = 0; i < 30; i++) s.tick(1 / 60);
+    ok(W.state().k === 1 && W.press('tab:ship') && W.state().tab === 'ship', 'its tabs answer a click: ' + W.state().tab);
+    ok(W.click() && B.FOOT.shots === shots && !B.FOOT.fire, 'the left button with the band up presses on it, no shot');
+    W.close(); for (let i = 0; i < 20; i++) s.tick(1 / 60);
+    ok(!W.state().up && W.state().k === 0, 'Tab again lowers it');
+  }
   let inTug = false, maxDepth = 0;
   for (let k = 0; k < 90; k++) {
     b = B.simulate(1, {});

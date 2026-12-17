@@ -48,7 +48,7 @@ function drawKiosk(c, w, h) {
     txt(c, 'Ставка платится при сдаче в порту, по приёмке', 24, 262, 20, '#7d8a96');
   } else {
     txt(c, 'Заказ 4471 · К-12', 24, 54, 30, '#7fd8a0', 600);
-    txt(c, S.manifest === 1 ? 'Приложи браслет к площадке под экраном' : 'Накладная на браслете (N — открыть)', 24, 96, 26, '#F3F1EC');
+    txt(c, 'Накладная на браслете: Tab', 24, 96, 26, '#F3F1EC');
     txt(c, 'Дальше: пульт дока 2, за кормой корабля', 24, 140, 24, '#B7C2CA');
   }
 }
@@ -76,8 +76,7 @@ function drawConsole(c, w, h) {
     const bad = CONT.filter(x => x.broken && S.sealSeen[x.id]);
     const seen = Object.keys(S.sealSeen).length;
     txt(c, 'Пломбы осмотрены: ' + seen + ' из 4' + (bad.length ? ' · нарушена: ' + bad.map(x => x.id).join(', ') : ''), 24, 90, 22, bad.length ? '#f08a4b' : '#B7C2CA');
-    btn(c, tex, 24, 140, (w - 60) / 2, 84, 'Принять без замечаний', 'clean', true, !bad.length);
-    btn(c, tex, 36 + (w - 60) / 2, 140, (w - 60) / 2, 84, bad.length ? 'Принять с оговоркой' : 'Оговорок нет', 'clause', !!bad.length, !!bad.length);
+    txt(c, 'Подпись на браслете: Tab, вкладка «Груз»', 24, 150, 26, '#f0b22e', 600);
     txt(c, 'Подпись переносит ответственность за груз на борт', 24, 246, 20, '#7d8a96');
   } else {
     txt(c, S.accept === 'clause' ? 'Принято с оговоркой' : 'Принято без замечаний', 24, 58, 30, '#7fd8a0', 600);
@@ -146,37 +145,6 @@ function drawDash(c, w, h) {
   }
   for (const b of BACK) if (b.where === 'hold') { const X = 696 + (i % 2) * 160, Y = 40 + Math.floor(i / 2) * 64; i++; c.fillStyle = '#1f2a33'; c.fillRect(X, Y, 150, 56); txt(c, 'картриджи', X + 8, Y + 14, 22, '#B7C2CA', 600); }
 }
-// paper: the manifest and the receipt
-function drawPaper(c, w, h, kind) {
-  { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(8,34,42,.96)'); g.addColorStop(1, 'rgba(4,18,24,.96)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(99,211,216,.7)'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12); }
-  const r = rng(kind === 'receipt' ? 3 : 7); for (let y = 0; y < h; y += 4) { c.fillStyle = 'rgba(99,211,216,.035)'; c.fillRect(0, y, w, 1); } r();
-  const t = (s, x, y, sz, col = '#e6f6f7', wt = 500, f = FM) => txt(c, s, x, y, sz, col, wt, f);
-  if (kind === 'manifest') {
-    t('Э-НАКЛАДНАЯ № 4471', 30, 26, 34, '#63d3d8', 700, FT);
-    t('Отправитель: склад СТ-400, док 2', 30, 76, 19); t('Получатель: Ковш, водоочистка', 30, 102, 19); t('Перевозчик: борт К-12', 30, 128, 19);
-    t('Груз: фильтры воды ФВ-9, 4 конт. по 8 ЕГ', 30, 166, 19, '#e6f6f7', 600);
-    let y = 204; t('Конт.   Э-пломба     Масса', 30, y, 17, '#6fa3ab'); y += 28;
-    for (const x of CONT) { t(x.id + '    ' + x.seal + '   6 100 кг', 30, y, 19); y += 28; }
-    y += 10; t('Ставка: ' + fmt(RATE) + ' кр · норма срока: 15 мин', 30, y, 18); y += 28;
-    t('Риск в пути: на перевозчике', 30, y, 18); y += 40;
-    c.strokeStyle = '#6fa3ab'; c.lineWidth = 1; c.beginPath(); c.moveTo(30, y); c.lineTo(w - 30, y); c.stroke(); y += 14;
-    if (S.accept) {
-      t('Принято бортом К-12:', 30, y, 19, '#e6f6f7', 600); y += 28;
-      t(S.accept === 'clause' ? 'С ОГОВОРКОЙ: пломба ' + CONT.find(x => x.broken).id : 'без замечаний', 30, y, 22, S.accept === 'clause' ? '#f08a4b' : '#e6f6f7', 700);
-      t('цифровая подпись К-12 · ключ 4F2A-91C7 · ' + mmss(S.tAccept || 0), 30, y + 34, 15, '#63d3d8', 500);
-    } else t('Приёмка: ещё не подписана', 30, y, 19, '#6fa3ab');
-  } else {
-    const R = S.receipt || calcReceipt();
-    t('КОВШ · РАСЧЁТ ПО Э-НАКЛАДНОЙ 4471', 30, 26, 26, '#63d3d8', 700, FT);
-    t('Борт К-12 · фильтры ФВ-9 · 4 конт. по 8 ЕГ', 30, 70, 19);
-    let y = 116;
-    for (const l of R.lines) { t(l[0], 30, y, 18, l[1] < 0 ? '#f08a4b' : '#e6f6f7'); const s = (l[1] > 0 ? '+' : l[1] < 0 ? '−' : '') + fmt(Math.abs(l[1])); c.textAlign = 'right'; t(s, w - 30, y, 20, l[1] < 0 ? '#f08a4b' : '#e6f6f7', 600); c.textAlign = 'left'; y += 34; }
-    c.strokeStyle = '#e6f6f7'; c.lineWidth = 2; c.beginPath(); c.moveTo(30, y); c.lineTo(w - 30, y); c.stroke(); y += 14;
-    t('ИТОГО', 30, y, 26, '#e6f6f7', 700, FT); c.textAlign = 'right'; t(fmt(R.total) + ' кр', w - 30, y, 28, '#e6f6f7', 700); c.textAlign = 'left'; y += 52;
-    t('Время рейса: ' + mmss(R.time) + ' (норма 15:00)', 30, y, 18, '#6fa3ab'); y += 28;
-    t('Остаток на счёте К-12: ' + fmt(S.wallet) + ' кр', 30, y, 18, '#6fa3ab');
-  }
-}
 function mmss(s) { return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
 function calcReceipt() {
   const lines = [['Ставка за 4 контейнера по 8 ЕГ', RATE]];
@@ -206,31 +174,6 @@ SCR.hubBoard = screen(HUB, 10.2, 5.7, 1024, 572, (c, w, h) => drawHubBoard(c, w,
   SCR.console.userData.pick = 'console';
   lamp(d, 0, 1.9, -.2, 0x6db3c0, .5, 2);
 }
-// the documents live on the wrist: a holo pad on the terminal hands them over, the bracelet shows a small projection,
-// N opens it big in front of the eyes. There is no paper anywhere: names stay PAPER.* in the code for the old flow.
-const PAPER = { kind: 'manifest', read: false };
-PAPER.tex = canvasTex(512, 720, (c, w, h) => drawPaper(c, w, h, PAPER.kind));
-const holoMat = (map, o = .9) => new T.MeshBasicMaterial({ map, transparent: true, opacity: o, depthWrite: false, toneMapped: false, side: T.DoubleSide });
-PAPER.padTex = canvasTex(256, 256, (c, w, h) => {
-  c.clearRect(0, 0, w, h); c.strokeStyle = '#63d3d8'; c.lineWidth = 6;
-  c.beginPath(); for (let i = 0; i < 7; i++) { const a = i / 6 * Math.PI * 2; c.lineTo(w / 2 + Math.cos(a) * 100, h / 2 + Math.sin(a) * 100); } c.stroke();
-  c.fillStyle = 'rgba(99,211,216,.18)'; c.fill(); c.fillStyle = '#e6f6f7'; c.font = '700 30px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(PAPER.kind === 'receipt' ? 'РАСЧЁТ' : '№ 4471', w / 2, h / 2 - 16); c.font = '500 20px ' + FM; c.fillText('браслет сюда', w / 2, h / 2 + 22);
-});
-PAPER.slot = new T.Group(); PAPER.slot.visible = false;
-{ const pad = new T.Mesh(new T.PlaneGeometry(.26, .26), holoMat(PAPER.padTex, .95)); pad.rotation.x = -Math.PI / 2; pad.position.y = .012; PAPER.slot.add(pad); PAPER.pad = pad;
-  const holo = new T.Mesh(new T.PlaneGeometry(.2, .28), holoMat(PAPER.tex, .55)); holo.position.set(0, .2, 0); PAPER.slot.add(holo); PAPER.slotHolo = holo;
-  const hit = new T.Mesh(new T.BoxGeometry(.3, .4, .3), new T.MeshBasicMaterial({ visible: false })); hit.position.y = .15; hit.userData.pick = 'paper'; PAPER.slot.add(hit); }
-const PAPER_HUB = V(-15.42, 1.06, 12), PAPER_PORT = V(19.2 + PW, 1.03, 13);
-HUB.add(PAPER.slot); PAPER.slot.position.copy(PAPER_HUB);
-// the bracelet on the left wrist, bottom left of the view, with a small projection above it
-PAPER.hand = new T.Group(); PAPER.hand.position.set(.27, -.26, -.5); PAPER.hand.visible = false; camera.add(PAPER.hand);
-{ const arm = new T.Group(); arm.rotation.set(-.9, .5, .2); PAPER.hand.add(arm);
-  const sleeve = new T.Mesh(new T.CylinderGeometry(.04, .05, .32, 16), new T.MeshStandardMaterial({ color: 0x2c4a55, roughness: .9 })); sleeve.position.set(0, -.2, 0); arm.add(sleeve);
-  const cuff = new T.Mesh(new T.CylinderGeometry(.047, .047, .05, 20, 1, true), new T.MeshStandardMaterial({ color: 0x23282f, metalness: .8, roughness: .3, side: T.DoubleSide })); cuff.position.y = -.05; arm.add(cuff);
-  const led = new T.Mesh(new T.CylinderGeometry(.048, .048, .006, 20, 1, true), new T.MeshBasicMaterial({ color: 0x63d3d8, side: T.DoubleSide })); led.position.y = -.027; arm.add(led);
-  const proj = new T.Mesh(new T.PlaneGeometry(.15, .21), holoMat(PAPER.tex, .82)); proj.position.set(-.03, .07, .02); proj.rotation.set(.5, -.2, 0); PAPER.hand.add(proj); }
-PAPER.big = new T.Mesh(new T.PlaneGeometry(.36, .51), holoMat(PAPER.tex, .94));
-PAPER.big.position.set(0, -.02, -.5); PAPER.big.visible = false; camera.add(PAPER.big);
-function paperRedraw() { PAPER.tex.redraw(); PAPER.padTex.redraw(); }
-function redrawAll() { for (const k of ['hubBoard', 'kiosk', 'console', 'portTerm', 'portBoard']) SCR[k].userData.tex.redraw(); paperRedraw(); }
+// the documents (the e-manifest, the settlement) live on the wristband (06n)
+function paperRedraw() { wristRedraw(); }
+function redrawAll() { for (const k of ['hubBoard', 'kiosk', 'console', 'portTerm', 'portBoard']) SCR[k].userData.tex.redraw(); wristRedraw(); }
