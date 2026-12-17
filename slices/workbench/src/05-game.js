@@ -4,7 +4,7 @@ const S = {
   hand: [], stock: {}, uid: 1, serial: 1, items: [], rack: [null, null, null, null, null, null],
   tray: { hand: [], ship: [] }, mode: null, grab: null, cable: null, hold: null, trig: null,
   proof: { item: null, busy: false }, range: null, ship: null, allOpen: false, slow: 1, slowT: 0,
-  skill: { good: 0, screw: false }, flags: {}, course: { i: 0, doneT: 0 }, example: false, pip: true,
+  skill: { good: 0, screw: false }, flags: {}, course: { i: 0, doneT: 0, track: 'small' }, example: false, pip: true,
   door: 0, doorT: 0, timers: [], clock: 0, log: [], loose: {}, recoil: 0, shake: 0, scope: false,
 };
 MAT_ORDER.forEach(m => { S.stock[m + ':2'] = GRADES[2].lim; });
@@ -14,9 +14,11 @@ const pad = n => String(n).padStart(4, '0');
 const dirty = new Set();
 const mark = (...b) => b.forEach(x => dirty.add(x));
 const STD_UNLOCK = { mag9: 3, shroud: 3, mag57: 4, mag127: 4, scope: 4, scope8: 4, cell: 5, cell2: 6, magS: 6, belt: 9, cass: 9, cellS: 9, cellS2: 9, dir: 9 };   // v4: by the new lessons; the ship after the course
-const typeOpen = t => S.allOpen || TYPES[t].unlock <= S.course.i + 1;
-const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= S.course.i + 1;
-const shipOpen = () => S.allOpen || S.course.i >= 8;
+// v4.3: the course has tracks (small bench, cradle, both); the cradle's course opens what the cradle needs from its start
+const courseLevel = () => S.course.track === 'medium' ? 99 : S.course.i + 1;
+const typeOpen = t => S.allOpen || TYPES[t].unlock <= courseLevel();
+const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= courseLevel();
+const shipOpen = () => S.allOpen || courseLevel() >= 9;
 // a flag keeps the time it was last raised: a lesson counts only what happened after it began
 // the bench's log (v4.1): a few flags become events with a short line, for the log screen on the stand's base
 const EV_TEXT = { installed: f => 'деталь в гнезде: ' + (f.split('_')[1] || ''), screwed: () => 'узел затянут', cable: f => 'кабель: ' + ({ power: 'питание', signal: 'сигнал', heat: 'тепло' }[f.split('_')[1]] || ''), took_off: () => 'оружие снято с тисков', stripped_model: () => 'модель разобрана', measured: f => 'замер на рубеже', shroud: () => 'кожух на раме', tier_frontier: () => 'верстак: фронтир', tier_center: () => 'верстак: центр', stamped: () => 'клеймо', proof_any: () => 'проба 125%' };
@@ -526,9 +528,142 @@ function benchCamera(dt) {
   // centre the weapon in the free zone between the panels, not in the middle of the whole window
   if (BV.fit && !TEST) { const f = BV.fit; BV.off += (-f.off - BV.off) * ease2(dt, .12); BV.offY = (BV.offY || 0) + (-f.offY - (BV.offY || 0)) * ease2(dt, .12); camera.setViewOffset(f.W, f.H, BV.off, BV.offY, f.W, f.H); }
   camera.updateMatrixWorld();
-  const head = sc === 'hand' ? viseHead : cradleHead; head.rotation.y = lerp(head.rotation.y, BV.swivel, Math.min(1, dt * 10));
+  tableTick(sc, dt);
 }
-function swivel(dir) { BV.swivel += dir * Math.PI / 12; sfx('detent'); flag('swivel'); }
+// ---------- the turn table (v4.3): the weapon turns about its own middle and never through the console ----------
+// Alex: a long weapon passed through the console when it turned. Now a cross slide first brings the weapon's middle over
+// the axis (the turn circle is half its length, not the whole length from the grip), the cradle's column lifts the gun
+// clear of its pads, and every 3° of the way is checked against the boxes of the console (exact box-box test, SAT).
+// Where the weapon would touch, the table does not move: a hard stop with a clunk, as on a machine's travel limit.
+const TABLE = { hand: { s: new T.Vector3(), a: 0 }, ship: { s: new T.Vector3(), a: 0 }, step: Math.PI / 12, log: [] };
+const tableHead = sc => sc === 'hand' ? viseHead : cradleHead, tableSlide = sc => sc === 'hand' ? viseSlide : cradleSlide;
+// a box: centre, three unit axes, three half sizes
+function obbOf(m, inv, pad) {
+  const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, mw = inv ? new T.Matrix4().multiplyMatrices(inv, m.matrixWorld) : m.matrixWorld;
+  const c = bb.getCenter(new T.Vector3()).applyMatrix4(mw), h = bb.getSize(new T.Vector3()).multiplyScalar(.5), e = mw.elements, ax = [];
+  for (let i = 0; i < 3; i++) { const v = new T.Vector3(e[i * 4], e[i * 4 + 1], e[i * 4 + 2]), l = v.length() || 1; ax.push(v.divideScalar(l)); h.setComponent(i, h.getComponent(i) * l + pad); }
+  return { c, ax, h: [h.x, h.y, h.z] };
+}
+// the separating axis test of two boxes (Gottschalk et al. 1996, «OBBTree»): 15 axes; true when they overlap
+function obbHit(A, B) {
+  const t = new T.Vector3().subVectors(B.c, A.c), R = [], AR = [];
+  for (let i = 0; i < 3; i++) { R[i] = []; AR[i] = []; for (let j = 0; j < 3; j++) { R[i][j] = A.ax[i].dot(B.ax[j]); AR[i][j] = Math.abs(R[i][j]) + 1e-6; } }
+  const ta = [t.dot(A.ax[0]), t.dot(A.ax[1]), t.dot(A.ax[2])], a = A.h, b = B.h;
+  for (let i = 0; i < 3; i++) if (Math.abs(ta[i]) > a[i] + b[0] * AR[i][0] + b[1] * AR[i][1] + b[2] * AR[i][2]) return false;
+  for (let j = 0; j < 3; j++) if (Math.abs(ta[0] * R[0][j] + ta[1] * R[1][j] + ta[2] * R[2][j]) > a[0] * AR[0][j] + a[1] * AR[1][j] + a[2] * AR[2][j] + b[j]) return false;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const i1 = (i + 1) % 3, i2 = (i + 2) % 3, j1 = (j + 1) % 3, j2 = (j + 2) % 3;
+    if (Math.abs(ta[i2] * R[i1][j] - ta[i1] * R[i2][j]) > a[i1] * AR[i2][j] + a[i2] * AR[i1][j] + b[j1] * AR[i][j2] + b[j2] * AR[i][j1]) return false;
+  }
+  return true;
+}
+const TABLE_WORD = () => [[BENCH.backdrop, 'задник'], [BENCH.rack, 'стеллаж деталей'], [BENCH.stand, 'стенд моделей'], [BENCH.stdCab, 'шкаф стандарта'], [BENCH.g, 'консоль верстака'],
+  [CRB.backdrop, 'задник стапеля'], [CRB.stand, 'стенд моделей'], [CRB.rack, 'стеллаж стапеля'], [CRB.g, 'консоль стапеля']];
+function tableWord(m) { const W = TABLE_WORD(); for (let o = m; o; o = o.parent) for (const [g, w] of W) if (g && o === g) return w; return 'стойку цеха'; }
+// what the weapon may not pass through: every visible mesh within reach of the axis, but the weapon, the table itself, the arms
+function tableObstacles(sc, R) {
+  const head = tableHead(sc), ax = head.getWorldPosition(new T.Vector3()), skip = new Set(), merged = new Set(BATCH.buckets.map(b => b.mesh));
+  head.traverse(o => skip.add(o)); for (const a of ARMS.list) a.g.traverse(o => skip.add(o));
+  if (sc === 'hand') { skip.add(viseBase); skip.add(visePost); }
+  for (const pt of S.tray[sc]) if (pt.held || pt === S.grab) pt.mesh.traverse(o => skip.add(o));
+  for (const f of S.flights || []) if (f.pt && f.pt.mesh) f.pt.mesh.traverse(o => skip.add(o));
+  scene.updateMatrixWorld(); const out = [], wb = new T.Box3();
+  scene.traverse(o => {
+    if (!o.isMesh || skip.has(o) || merged.has(o) || !o.geometry || !o.geometry.attributes.position || o.isInstancedMesh) return;
+    const mt = o.material; if (!mt || mt.visible === false || (mt.transparent && mt.opacity < .6)) return;
+    for (let a = o; a; a = a.parent) if (!a.visible || skip.has(a)) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); wb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    const sz = wb.getSize(new T.Vector3()); if (Math.max(sz.x, sz.z) > 9 || Math.hypot(Math.max(wb.min.x - ax.x, 0, ax.x - wb.max.x), Math.max(wb.min.z - ax.z, 0, ax.z - wb.max.z)) > R) return;
+    out.push({ m: o, B: obbOf(o, null, 0), wb: wb.clone() });
+  });
+  return out;
+}
+// the weapon's boxes in the head's frame with the slide taken out: the shape the table carries
+function tableShape(sc) {
+  const w = S.wpn[sc], head = tableHead(sc), sl = tableSlide(sc); if (!w || !w.housing) return null;
+  head.updateMatrixWorld(true); const inv = new T.Matrix4().copy(head.matrixWorld).invert(), pad = sc === 'hand' ? .004 : .02, list = [], bb = new T.Box3();
+  w.group.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || !o.visible || (o.material && o.material.visible === false)) return; const B = obbOf(o, inv, pad); B.c.sub(sl.position);
+    B.r = Math.hypot(B.h[0], B.h[1], B.h[2]); if (B.r < .012 * U(sc)) return; list.push(B);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const sy of [-1, 1]) bb.expandByPoint(B.c.clone().addScaledVector(B.ax[0], sx * B.h[0]).addScaledVector(B.ax[1], sy * B.h[1]).addScaledVector(B.ax[2], sz * B.h[2])); });
+  if (!list.length) return null;
+  const mid = bb.getCenter(new T.Vector3()); let R = 0; for (const B of list) R = Math.max(R, Math.hypot(B.c.x - mid.x, B.c.z - mid.z) + Math.hypot(B.h[0], B.h[1], B.h[2]));
+  return { list, mid, R, low: bb.min.y, high: bb.max.y };
+}
+// the first obstacle the shape touches with the table at angle a, the slide at s; null when clear
+function tableHit(sc, shape, obs, a, s) {
+  const head = tableHead(sc), q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a), hp = head.getWorldPosition(new T.Vector3());
+  const moved = shape.list.map(B => ({ c: B.c.clone().add(s).applyQuaternion(q).add(hp), ax: B.ax.map(v => v.clone().applyQuaternion(q)), h: B.h, r: B.r }));
+  for (const o of obs) { const wb = o.wb;
+    for (const B of moved) { const c = B.c, r = B.r; if (c.x + r < wb.min.x || c.x - r > wb.max.x || c.y + r < wb.min.y || c.y - r > wb.max.y || c.z + r < wb.min.z || c.z - r > wb.max.z) continue; if (obbHit(B, o.B)) return o.m; } }
+  return null;
+}
+// a planned move from the slide at s0 and angle a0 to s and a1; the order is the plan's: 'together' (the slide follows the
+// turn), 'slide' (slide out, then turn), 'turn' (turn, then slide). Returns the first obstacle on the way, or null.
+function tablePath(sc, shape, obs, pl) {
+  const n = Math.max(2, Math.ceil(Math.abs(pl.a1 - pl.a0) / (Math.PI / 60))), m = 4, seq = [];
+  if (pl.mode === 'together') for (let k = 1; k <= n; k++) seq.push([pl.s0.clone().lerp(pl.s, k / n), pl.a0 + (pl.a1 - pl.a0) * k / n]);
+  else if (pl.mode === 'slide') { for (let k = 1; k <= m; k++) seq.push([pl.s0.clone().lerp(pl.s, k / m), pl.a0]); for (let k = 1; k <= n; k++) seq.push([pl.s, pl.a0 + (pl.a1 - pl.a0) * k / n]); }
+  else { for (let k = 1; k <= n; k++) seq.push([pl.s0, pl.a0 + (pl.a1 - pl.a0) * k / n]); for (let k = 1; k <= m; k++) seq.push([pl.s0.clone().lerp(pl.s, k / m), pl.a1]); }
+  for (const [sk, ak] of seq) { const hit = tableHit(sc, shape, obs, ak, sk); if (hit) return hit; }
+  return null;
+}
+// where the slide goes for a turn: the weapon's middle over the axis, the column up by `lift` (ship only)
+const tableMid = (shape, lift) => new T.Vector3(-shape.mid.x, lift, -shape.mid.z);
+// at rest the slide is home; at the cradle the column holds the gun's lowest point above the carriage plate (10 cm)
+// a gun too long for its place slides back toward its middle until it is clear of the door and the stand (S3 with a 4.4 m barrel)
+function tableRest(sc, shape, obs, a = 0) {
+  const y = sc === 'ship' && shape ? Math.max(0, .12 - shape.low) : 0; if (!shape || sc === 'hand') return new T.Vector3(0, y, 0);   // the vise holds the grip: it never slides at rest
+  obs = obs || tableObstacles(sc, shape.R + Math.hypot(shape.mid.x, shape.mid.z) + .05);
+  for (let k = 0; k <= 8; k++) { const s = new T.Vector3(-shape.mid.x * k / 8, y, -shape.mid.z * k / 8); if (!tableHit(sc, shape, obs, a, s)) return s; }
+  return new T.Vector3(0, y, 0);
+}
+function tableLog(e) { TABLE.log.push(e); if (TABLE.log.length > 200) TABLE.log.shift(); }
+function swivel(dir) {
+  const sc = S.mode; if (!sc) return; const T0 = TABLE[sc], shape = tableShape(sc), head = tableHead(sc), sl = tableSlide(sc);
+  // a full circle counts as home: the angles are taken back into one turn so they never pile up
+  const TAU = Math.PI * 2; if (Math.abs(BV.swivel) > TAU - 1e-6 && Math.abs(head.rotation.y - BV.swivel) < 1e-3) { BV.swivel -= Math.sign(BV.swivel) * TAU; head.rotation.y = BV.swivel; }
+  let a1 = Math.round((BV.swivel + dir * TABLE.step) / TABLE.step) * TABLE.step; const a0 = head.rotation.y, s0 = sl.position.clone(), home = Math.abs(a1 % TAU) < 1e-6;
+  if (!shape) { T0.pl = { mode: 'turn', s0, s: new T.Vector3(), a0, a1 }; BV.swivel = a1; sfx('detent'); flag('swivel'); return; }
+  const obs = tableObstacles(sc, shape.R + Math.hypot(shape.mid.x, shape.mid.z) + .05), rest = tableRest(sc, shape, obs, a1), plans = [];
+  if (home) plans.push(...['together', 'turn', 'slide'].map(mode => ({ mode, s0, s: rest, a0, a1 })));
+  else for (const lift of sc === 'ship' ? [rest.y, rest.y + .15, rest.y + .3, rest.y + .5, rest.y + .8, rest.y + 1.1] : [0]) {
+    // the slide goes to the middle, or only as far toward it as this angle needs (a gun longer than the bay), or stays
+    const s = tableMid(shape, lift), sr = rest.clone().setY(lift); plans.push({ mode: 'together', s0, s, a0, a1 }, { mode: 'slide', s0, s, a0, a1 }, { mode: 'turn', s0, s: new T.Vector3(s0.x, Math.max(s0.y, lift), s0.z), a0, a1 });
+    if (sr.distanceTo(s) > .01) plans.push({ mode: 'together', s0, s: sr, a0, a1 }, { mode: 'slide', s0, s: sr, a0, a1 });
+  }
+  let why = null;
+  for (const pl of plans) { const hit = tablePath(sc, shape, obs, pl); if (!hit) return tableGo(sc, pl, a1); why = why || hit; }
+  // home is always allowed: it is the pose the weapon was put in
+  if (home) return tableGo(sc, plans[0], a1, 'forced');
+  tableLog({ sc, a: a1, ok: false, why: tableWord(why) }); sfx('stop'); flag('swivel_stop');
+  say(`Упор: дальше оружие задело бы ${tableWord(why)}. Длинное поворачивается не на полный круг; обойти его можно взглядом (мышь).`, 'error');
+}
+function tableGo(sc, pl, a1, note) {
+  const T0 = TABLE[sc]; T0.pl = pl; BV.swivel = a1; sfx('detent'); flag('swivel'); flag('swivel_' + sc); let n = 0; S.wpn[sc].group.traverse(o => { if (o.isMesh) n++; }); T0.n = n;
+  tableLog({ sc, a: a1, lift: pl.s.y, mode: pl.mode, ok: true, note });
+}
+// the table moves the way it was planned; the slide's place follows the turn's progress, so the path is the checked one
+function tableTick(sc, dt) {
+  const head = tableHead(sc), sl = tableSlide(sc), T0 = TABLE[sc], k = Math.min(1, dt * 10);
+  if (!T0.pl) T0.pl = { mode: 'slide', s0: sl.position.clone(), s: sl.position.clone(), a0: head.rotation.y, a1: head.rotation.y };
+  const pl = T0.pl;
+  const span = pl.a1 - pl.a0, f = () => Math.abs(span) < 1e-9 ? 1 : clamp((head.rotation.y - pl.a0) / span, 0, 1), turn = () => { head.rotation.y = lerp(head.rotation.y, pl.a1, k); if (Math.abs(head.rotation.y - pl.a1) < .002) head.rotation.y = pl.a1; };
+  if (pl.mode === 'together') { turn(); sl.position.copy(pl.s0).lerp(pl.s, f()); }
+  else if (pl.mode === 'slide') { sl.position.lerp(pl.s, k); if (sl.position.distanceTo(pl.s) < .002 * U(sc)) { sl.position.copy(pl.s); turn(); } }
+  else { turn(); if (head.rotation.y === pl.a1) { sl.position.lerp(pl.s, k); if (sl.position.distanceTo(pl.s) < .001) sl.position.copy(pl.s); } }
+  if (sc === 'ship') { const y = Math.max(.001, sl.position.y); cradleCol.scale.y = y; cradleCol.visible = y > .01; }
+  // a part added while the table is turned can make the weapon reach the console: then the table goes home by itself;
+  // at home the column follows the gun's lowest point as parts come and go
+  T0.t = (T0.t || 0) - dt; if (T0.t > 0 || head.rotation.y !== pl.a1) return; T0.t = .5;
+  let n = 0; S.wpn[sc].group.traverse(o => { if (o.isMesh) n++; }); if (n === T0.n) return; T0.n = n;
+  const shape = tableShape(sc), s0 = sl.position.clone(), a0 = head.rotation.y, rest = tableRest(sc, shape, null, Math.round(a0 / (Math.PI * 2)) * Math.PI * 2);
+  if (Math.abs(BV.swivel % (Math.PI * 2)) < 1e-6) { if (s0.distanceTo(rest) > .005) T0.pl = { mode: 'slide', s0, s: rest, a0, a1: a0 }; return; }
+  if (!shape) return; const obs = tableObstacles(sc, shape.R + Math.hypot(shape.mid.x, shape.mid.z) + .05);
+  if (!tableHit(sc, shape, obs, a0, s0)) return;
+  const aH = Math.round(a0 / (Math.PI * 2)) * Math.PI * 2, cand = ['together', 'turn', 'slide'].map(mode => ({ mode, s0, s: rest, a0, a1: aH }));
+  T0.pl = cand.find(c => !tablePath(sc, shape, obs, c)) || cand[0]; BV.swivel = aH; sfx('detent');
+  say('Стол вернулся в ноль: с новой деталью оружие на этом угле задело бы консоль.');
+}
 // ---------- hovering a chain row lights its parts on the model (critique §4.6, ref. Gunsmith/Teardown highlights) ----------
 // one accent, #F08A4B, on the parts and cables of that chain; empty sockets of the chain show as thin outlines
 const CHAIN_SOCKS = { mount: null, feed: ['feed', 'action'], power: ['power'], signal: ['logic'], heat: ['cool', 'barrel'] };
@@ -789,7 +924,7 @@ function screwRelease() {
   screwLook(h.pt, h.i); afterScrew(h.pt);
 }
 function afterScrew(pt) {
-  if (pt.screws.length && pt.screws.every(s => s.state === 'ok')) { flag('screwed'); if (armsOf(pt).length && !(S.hold && S.hold.pt === pt)) { armLock(pt, false); after(.2, () => { if (screwState(pt) === 'ok' && pt.where === 'bench') armRelease(pt); }); } }
+  if (pt.screws.length && pt.screws.every(s => s.state === 'ok')) { flag('screwed'); flag('screwed_' + pt.scale); if (armsOf(pt).length && !(S.hold && S.hold.pt === pt)) { armLock(pt, false); after(.2, () => { if (screwState(pt) === 'ok' && pt.where === 'bench') armRelease(pt); }); } }
   if (S.mode) { const w = S.wpn[S.mode]; const c = compute(w); if (c.chains.mount && c.chains.mount.state === 'ok' && Object.keys(w.parts).length) flag('mount_ok'); if (c.mode === 'rail' && c.st.align >= .8) flag('aligned'); }
   if (pt.where === 'bench') rebuildCables(S.wpn[pt.scale]); driverHomeSoon(); mark('bench', 'course', 'goal');
 }
@@ -1153,7 +1288,7 @@ function pultAct(id) {
     [.4, .8, 1.2].forEach(t => after(t, () => sfx('beep')));
     after(1.6, () => {
       const r = proofEval(w, c); it.proof = r; S.ship.busy = false; muzzleFlash(shipMuzzle(), 4, 0xffc070); sfx(r.ok ? 'boom' : 'fail'); S.shake = .35; S.slow = .25; S.slowT = .8;
-      if (r.ok) { S.ship.phase = 'Проба выдержана'; say('Проба 125%: выдержало. Дальше КЛЕЙМО.'); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
+      if (r.ok) { flag('ship_proof_ok'); S.ship.phase = 'Проба выдержана'; say('Проба 125%: выдержало. Дальше КЛЕЙМО.'); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
       else { S.ship.phase = 'Брак'; it.broken = r.why; burnPart(it, r.uid); spark(shipMuzzle(), 20, 0xffa040); say(`Брак: ${r.why}. Замени деталь на стапеле и прими орудие заново.`, 'error'); journal(`${it.name} №${it.no}: брак на пробе, ${r.why}.`); }
       mark('ship', 'pass', 'goal');
     });

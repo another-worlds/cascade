@@ -194,7 +194,7 @@ function stripTick(dt) {
   if (!STRIP.on) return; const w = S.wpn[STRIP.sc || 'hand']; STRIP.t -= dt; if (STRIP.t > 0 || (STRIP.sc === 'ship' && craneBusy())) return;
   const sock = STRIP.q.shift();
   if (!sock && STRIP.full && w.housing) { STRIP.full = false; benchClickPart(w.housing.uid); STRIP.t = STRIP.step; return; }
-  if (!sock) { STRIP.on = false; STRIP.dur = S.clock - STRIP.t0; flag('stripped_model'); showModelGhosts(); say(`Разобрано за ${fmt(STRIP.dur, 1)} с. Контуры на раме показывают, куда вернуть каждую деталь. Собирай: нажми на деталь на стойке.`); mark('bench', 'goal', 'course'); return; }
+  if (!sock) { STRIP.on = false; STRIP.dur = S.clock - STRIP.t0; flag('stripped_model'); flag('stripped_model_' + STRIP.sc); showModelGhosts(); say(`Разобрано за ${fmt(STRIP.dur, 1)} с. Контуры на раме показывают, куда вернуть каждую деталь. Собирай: нажми на деталь на стойке.`); mark('bench', 'goal', 'course'); return; }
   const pt = w.parts[sock]; if (!pt) { STRIP.t = 0; return; }
   for (const c of [...w.cables]) if (c.a[0] === pt.uid || c.b[0] === pt.uid) removeCable(w, c);
   pt.screws.forEach((s, i) => after(i * .1, () => { s.t = 0; s.state = 'out'; screwLook(pt, i); driverTo(pt, i); sfx('tick', .3); }));
@@ -221,7 +221,7 @@ function revertBuild() {
   for (const [sock, pt] of P.parts.filter(x => x[0] !== 'shroud').concat(P.parts.filter(x => x[0] === 'shroud'))) q.push(() => {
     if (w.parts[sock] === pt) return; if (!tray.includes(pt)) { missing.push(lc(pt.name)); return; }
     pt.held = false; pt.presentSock = null; if (sc === 'ship' && pt.kg > HEAVY_KG) { const src = pt.mesh.getWorldPosition(new T.Vector3()); trayRemove(pt); craneInstall(w, pt, sock, src); pt.screws.forEach(s => { s.t = .87; s.state = 'ok'; }); return; } trayRemove(pt); seat(w, pt, sock); pt.screws.forEach((s, i) => { s.t = .87; s.state = 'ok'; after(.4 + i * .08, () => { screwLook(pt, i); sfx('seat', .4); }); }); after(.6, () => armRelease(pt)); });
-  q.push(() => { for (const [a, ap, b, bp, link] of P.cables) { const A = partByUid(w, a), B = partByUid(w, b); if (!A || !B || w.cables.some(c => c.a[0] === a && c.a[1] === ap && c.b[0] === b && c.b[1] === bp)) continue; const c = { a: [a, ap], b: [b, bp], link, mesh: null }; w.cables.push(c); cableMesh(w, c); } Object.assign(w.logic, P.logic); if (!w.item && R.item) w.item = R.item; sfx('ok'); flag('reverted'); mark('bench', 'goal', 'course');
+  q.push(() => { for (const [a, ap, b, bp, link] of P.cables) { const A = partByUid(w, a), B = partByUid(w, b); if (!A || !B || w.cables.some(c => c.a[0] === a && c.a[1] === ap && c.b[0] === b && c.b[1] === bp)) continue; const c = { a: [a, ap], b: [b, bp], link, mesh: null }; w.cables.push(c); cableMesh(w, c); } Object.assign(w.logic, P.logic); if (!w.item && R.item) w.item = R.item; sfx('ok'); flag('reverted'); flag('reverted_' + (STRIP.sc || S.mode || 'hand')); mark('bench', 'goal', 'course');
     say(missing.length ? `Откат: всё на месте, кроме ${missing.join(', ')} — этих деталей нет у верстака.` : `Откат готов: сборка как была${R.item ? ` (${R.item.name}${R.item.model ? ', со стенда' : ' №' + R.item.no})` : ''}.`); });
   REV.q = q; REV.on = true; REV.t = .1; REV.step = step; say('Откат: возвращаю сборку, как она была при последнем снятии с тисков.');
 }
@@ -245,7 +245,7 @@ function ghostsTick() {
   const G = STRIP.ghosts; if (!G) return; const w = S.wpn[STRIP.sc || 'hand'];
   if (!w.housing || !STRIP.plan || w.housing.uid !== STRIP.plan.housing) return clearModelGhosts();
   for (const sock in G.by) { const m = G.by[sock]; m.visible = !w.parts[sock]; if (sock === 'muzzle' && m.visible) { const s = ghostMuzzle(w, STRIP.plan); if (s) m.position.set(s[0], s[1], s[2]); } }
-  if (Object.keys(G.by).every(k => w.parts[k])) { clearModelGhosts(); flag('model_rebuilt'); say('Все детали на месте. Подключи кабели, как было, и затяни винты.'); }
+  if (Object.keys(G.by).every(k => w.parts[k])) { clearModelGhosts(); flag('model_rebuilt'); flag('model_rebuilt_' + w.scale); say('Все детали на месте. Подключи кабели, как было, и затяни винты.'); }
 }
 // the cables the model had and the rebuilt one does not: a dashed hologram line between the two ports
 // the contour: cyan, see-through, additive, a hint of the place and never the thing itself (ТЗ принцип 2)

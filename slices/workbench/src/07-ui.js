@@ -588,7 +588,7 @@ if (!TEST) {
   };
   document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; WORK.on = !!S.mode; WORK.rmb = false; ZH.held = false; if (locked) everLocked = true; else lockLost = performance.now(); stage.classList.toggle('work', workMode()); stage.classList.toggle('locked', locked); if (!locked) { release(); S.scope = false; Object.keys(keys).forEach(k => keys[k] = false); } });
   document.addEventListener('pointerlockerror', lockFail); relock = tryLock;
-  $('go').addEventListener('click', e => { e.stopPropagation(); audioInit(); started = true; start.classList.add('gone'); if (stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest' }); tryLock(); mark('goal', 'bins', 'range', 'ship', 'pass', 'course', 'cards'); say(`Урок 1: ${LESSONS[0].title}. Слева от входа — материал, за ним станки. Карточка курса справа подскажет каждый шаг.`); });
+  $('go').addEventListener('click', e => { e.stopPropagation(); { const r = document.querySelector && document.querySelector('#track input:checked'); if (r && r.value !== S.course.track) { S.course.track = r.value; LESSONS = TRACKS[r.value]; } } audioInit(); started = true; start.classList.add('gone'); if (stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest' }); tryLock(); mark('goal', 'bins', 'range', 'ship', 'pass', 'course', 'cards'); say(`Урок 1: ${LESSONS[0].title}. Слева от входа — материал, за ним станки. Карточка курса справа подскажет каждый шаг.`); });
   const setMouse = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) / r.width * 2 - 1; mouse.y = -(e.clientY - r.top) / r.height * 2 + 1; };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('mousedown', e => {
@@ -678,7 +678,7 @@ if (!TEST) {
   $('bench').addEventListener('mouseover', e => { const r = e.target.closest('.ch[data-chain]'); hoverChain(r ? r.dataset.chain : null); HI.row = r; });
   $('bench').addEventListener('mouseleave', () => { hoverChain(null); HI.row = null; });
   $('bench').addEventListener('change', e => { const k = e.target.dataset.l; if (!k) return; setLogic(k, k === 'auto' ? e.target.checked : +e.target.value); });
-  $('course').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.c; if (k === 'min') { S.courseMin = !S.courseMin; courseHtml(); } if (k === 'ex') { if (S.mode) showExample(!S.example); else { S.example = !S.example; courseHtml(); } } if (k === 'skip') skipLesson(); });
+  $('course').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.c; if (k === 'min') { S.courseMin = !S.courseMin; courseHtml(); } if (k === 'ex') { if (S.mode) showExample(!S.example); else { S.example = !S.example; courseHtml(); } } if (k === 'skip') skipLesson(); if (k && k.startsWith('track:')) { setTrack(k.slice(6)); courseHtml(); } });
   $('mpanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !S.panel) return; const pn = S.panel, sc = MACHINES[pn.mid].scale;
     if (b.dataset.t) { pn.type = b.dataset.t; pn.p = defaultParams(pn.type, sc); sfx('detent'); showMachinePanel(); }
@@ -717,7 +717,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, CRB, SHIP_STANDING, shipStandAct, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, setTrack, TRACKS, lessonNow: () => lesson(), LOOK, S, P: P, CRB, SHIP_STANDING, shipStandAct, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },
@@ -725,7 +725,7 @@ window.__SLICE = {
   torque(uid, i, sec, dir = 1) { screwPress(uid, i, dir, false); for (let t = 0; t < sec; t += 1 / 60) update(1 / 60); if (S.hold) release(); },
   aim(x, y, z) { const dx = x - P.x, dy = y - 1.66, dz = z - P.z; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); update(0); },
   go(x, z) { P.x = x; P.z = z; update(0); },
-  fwdFree, BV, BATCH, portGlow, rebuildCables, hoverChain: k => { hoverChain(k); HI.row = k && typeof document !== 'undefined' ? document.querySelector(`.ch[data-chain="${k}"]`) : null; }, HI, holdFor, heroTarget: () => HERO.obj, heroCam, heroEnd, HERO, weaponBox, freeZone, freeZones, weaponPts, fitPoints, camDir, explodeReport, proofLook,
+  fwdFree, BV, TABLE, tableShape, tableObstacles, tableHit, obbHit, obbOf, BATCH, portGlow, rebuildCables, hoverChain: k => { hoverChain(k); HI.row = k && typeof document !== 'undefined' ? document.querySelector(`.ch[data-chain="${k}"]`) : null; }, HI, holdFor, heroTarget: () => HERO.obj, heroCam, heroEnd, HERO, weaponBox, freeZone, freeZones, weaponPts, fitPoints, camDir, explodeReport, proofLook,
   // the operator's place behind the blast shield, looking through the slit at the chamber door
   standAtDesk() { const dx = PC.x - PCD.x, dz = (PC.z - .62) - PCD.z, l = Math.hypot(dx, dz); P.x = PCD.x - dx / l * 1.15; P.z = PCD.z - dz / l * 1.15; P.yaw = Math.atan2(-dx, -dz); P.pitch = -.2; update(0); },
 };

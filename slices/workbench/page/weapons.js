@@ -838,7 +838,7 @@ function spot(color, inten, p, t, angle, shadow, dist = 26, pen = .5) {
   return s;
 }
 { const bl = spot(0xffd9a8, 8, [-6, 3.3, -.9], [-6, .9, -1.6], .35, true, 12); bl.shadow.camera.near = .3; bl.shadow.camera.far = 3; }            // watchmaker lamp, small bench
-spot(0xd8e8ff, 60, [6.5, 5.6, .2], [6.5, 1, -1.2], .75, true, 16);           // cradle
+spot(0xd8e8ff, 60, [6.5, 5.6, 1.4], [6.5, 1, 0], .75, true, 16);           // cradle
 spot(0xe6eef8, 30, [0, 5.4, -3.5], [0, 1, -6.4], .8, false, 14);             // rack and shelves
 spot(0xe6eef8, 26, [-6, 5.4, -3.6], [-6, 1, -5.6], .8, false, 12);           // small machines
 spot(0xe6eef8, 34, [4.5, 5.6, -3.8], [4.5, .8, -5.6], .8, false, 14);        // big machines
@@ -868,7 +868,7 @@ for (let z = -7.5; z <= 7.5; z += 3) { box(24, .3, .2, M.frame, 0, ROOM.h - .15,
 box(24, .25, .5, M.paint, 0, 1.1, -8.95); // a dado band
 // floor markings
 function floorLine(x0, x1, z0, z1, mat = M.yellow) { const w = Math.abs(x1 - x0) || .07, d = Math.abs(z1 - z0) || .07; box(w, .006, d, mat, (x0 + x1) / 2, .004, (z0 + z1) / 2, scene, false); }
-floorLine(3.6, 10.6, -2.6, -2.6); floorLine(3.6, 10.6, .6, .6); floorLine(3.6, 3.6, -2.6, .6); floorLine(10.6, 10.6, -2.6, .6);
+floorLine(3.6, 10.6, -1.4, -1.4); floorLine(3.6, 10.6, 1.8, 1.8); floorLine(3.6, 3.6, -1.4, 1.8); floorLine(10.6, 10.6, -1.4, 1.8);
 floorLine(-11.9, -11.9, 1, 5); floorLine(8, 12, -4, -4); floorLine(8, 12, 3, 3);
 sign('ОРУЖЕЙНАЯ МАСТЕРСКАЯ', 'станция «Каскад-4» · цех 2', 4.6, .7, 0, 4.6, -8.83);   // in front of the wall columns, not behind them (critique §4.10)
 
@@ -878,11 +878,14 @@ const SB = { x: -6, z: -1.5, y: .92 };
 const VISE = { x: -5.95, z: -1.42, y: SB.y + .38 };
 const viseBase = cyl(.11, .03, M.frame, VISE.x, SB.y + .05, VISE.z, 'y', scene, 24), visePost = cyl(.035, .26, M.plate, VISE.x, SB.y + .19, VISE.z);
 const viseHead = new T.Group(); viseHead.position.set(VISE.x, VISE.y, VISE.z); scene.add(viseHead);
-const viseBlock = box(.09, .05, .12, M.frame, 0, -.06, 0, viseHead);
-const jawL = box(.016, .05, .1, M.black, -.03, -.03, 0, viseHead), jawR = box(.016, .05, .1, M.black, .03, -.03, 0, viseHead);
-const viseHandle = cyl(.006, .16, M.plate, .07, -.06, 0, 'x', viseHead, 8);
-const benchSmall = new T.Group(); viseHead.add(benchSmall); benchSmall.rotation.y = Math.PI / 2;
-pickable(box(1.7, .3, .9, HIDE, SB.x, SB.y + .2, SB.z + .02, scene, false), 'bench_small', 0);
+// v4.3: a cross slide between the swivel and the jaws: before a turn it brings the weapon's middle over the axis (05-game.js «стол»)
+box(.34, .012, .03, M.plate, 0, -.088, 0, viseHead);
+const viseSlide = new T.Group(); viseHead.add(viseSlide);
+const viseBlock = box(.09, .05, .12, M.frame, 0, -.06, 0, viseSlide);
+const jawL = box(.016, .05, .1, M.black, -.03, -.03, 0, viseSlide), jawR = box(.016, .05, .1, M.black, .03, -.03, 0, viseSlide);
+const viseHandle = cyl(.006, .16, M.plate, .07, -.06, 0, 'x', viseSlide, 8);
+const benchSmall = new T.Group(); viseSlide.add(benchSmall); benchSmall.rotation.y = Math.PI / 2;
+pickable(box(2.6, .3, 1.3, HIDE, SB.x - .05, SB.y + .2, SB.z - .2, scene, false), 'bench_small', 0);
 // v3's rubber mat is gone: parts lie on the rack (03a-bench.js); traySpot stays only for the ship buffer below
 const traySpot = {};
 // torque driver: lies on the console's front ledge, flies to the screw while torquing
@@ -897,13 +900,17 @@ pickable(cyl(.34, .8, HIDE, SCRAP.x, .4, SCRAP.z, 'y', scene, 8), 'scrap', 0); s
 sign('ЛОМ', 'материал обратно на стеллаж', .7, .2, SCRAP.x, 1.05, SCRAP.z + .34);
 
 // ---------- medium bench: the cradle (стапель) and its buffer table ----------
-const CR = { x: 6.5, z: -1, y: 1.28 };
+const CR = { x: 6.5, z: .2, y: 1.28 };   // v4.3: 1.2 m further from the backdrop, so a 6 m gun turns a full circle
 box(4.6, .18, 1.4, M.yellow, CR.x, .09, CR.z); box(4.4, .12, 1.2, M.black, CR.x, .24, CR.z, scene, false);
 for (const dx of [-1.6, 0, 1.6]) { box(.22, .62, 1.1, M.frame, CR.x + dx, .58, CR.z); box(.5, .08, .9, M.rubber, CR.x + dx, .92, CR.z, scene, false); }
 // a turntable clamp in the middle
 const cradleHead = new T.Group(); cradleHead.position.set(CR.x, .96, CR.z); scene.add(cradleHead);
 cyl(.45, .06, M.frame, 0, .03, 0, 'y', cradleHead, 28);
-const benchMed = new T.Group(); cradleHead.add(benchMed); benchMed.rotation.y = -Math.PI / 2;
+// v4.3: a lifting column and a cross slide: the gun rises clear of the cradle's pads and turns about its own middle
+const cradleCol = cyl(.2, 1, M.plate, 0, .5, 0, 'y', cradleHead, 20); cradleCol.scale.y = .001; cradleCol.visible = false;
+const cradleSlide = new T.Group(); cradleHead.add(cradleSlide);
+box(1.2, .04, .1, M.frame, 0, .08, 0, cradleSlide);
+const benchMed = new T.Group(); cradleSlide.add(benchMed); benchMed.rotation.y = -Math.PI / 2;
 pickable(box(4.6, 1.6, 1.6, HIDE, CR.x, .8, CR.z, scene, false), 'cradle', 0);
 solid(CR.x - 2.3, CR.x + 2.3, CR.z - .7, CR.z + .7);
 const BUF = { x: 5.6, z: 1.65 };
@@ -1019,8 +1026,8 @@ sign('СРЕДНИЙ ВЕРСТАК · СТАПЕЛЬ', 'корабельные 
 
 // ---------- bridge crane (таль) ----------
 const crane = { hx: 9.5, hz: -1, hy: 4.6, load: null, anim: null, park: [9.8, 1.0] };
-box(10.5, .25, .25, M.yellow, 6.5, 5.7, -7.4, scene, false); box(10.5, .25, .25, M.yellow, 6.5, 5.7, 2.4, scene, false);
-const craneBridge = box(.3, .32, 10, M.yellow, 9.5, 5.55, -2.5); const craneTrolley = box(.6, .3, .5, M.black, 9.5, 5.3, -1);
+box(10.5, .25, .25, M.yellow, 6.5, 5.7, -7.4, scene, false); box(10.5, .25, .25, M.yellow, 6.5, 5.7, 4.2, scene, false);
+const craneBridge = box(.3, .32, 11.8, M.yellow, 9.5, 5.55, -1.6); const craneTrolley = box(.6, .3, .5, M.black, 9.5, 5.3, -1);
 const craneCable = cyl(.012, 1, M.black, 9.5, 5, -1, 'y', scene, 6); const craneHook = new T.Group(); scene.add(craneHook);
 box(.22, .12, .1, M.yellow, 0, 0, 0, craneHook); cyl(.05, .02, M.frame, 0, -.1, 0, 'x', craneHook, 12, .05);
 const craneLoad = new T.Group(); craneHook.add(craneLoad); craneLoad.position.y = -.2;
@@ -1186,20 +1193,21 @@ function bbox(w, h, d, mat, x, y, z, parent, shadow = true) { return box(w, h, d
 
 // The stand: models hang in profile on pegs, one above another, each under its own light strip, a tag under it.
 // The panel faces the player; slot 0 is the top one.
-const STAND = { slots: 6, w: 1.34, y0: 1.95, dy: .185, x: -7.3, z: -1.38, yaw: .98 };
+const STAND = { slots: 6, w: 1.34, y0: 1.95, dy: .185, x: -7.75, z: -1.38, yaw: .98 };   // v4.3: the wings stand .45 m further out, so a rifle turns clear
 // The rack: rows are roles in install order, the first (frames) nearest the player and lowest, each next one a step
 // back and up, a tray tilted toward the player (ПВ-027, «Геометрия многоуровневого верстака»; Treston bin rails).
 const RACK_ROWS = [
   ['frame', 'Рамы', .23], ['barrel', 'Стволы', .062], ['action', 'Затворы', .06], ['feed', 'Подача', .07], ['power', 'Питание', .075],
   ['cool', 'Охлаждение', .08], ['logic', 'Логика', .06], ['optic', 'Оптика', .06], ['stock', 'Приклады', .1], ['muzzle', 'Дульные', .06], ['shroud', 'Кожухи', .07],
 ];
-const RACK = { x: -4.92, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26, gap: .014 };
-const STDCAB = { x: -4.02, z: -1.2, yaw: -1.0 };
+const RACK = { x: -4.47, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26, gap: .014 };
+const STDCAB = { x: -3.57, z: -1.2, yaw: -1.0 };
 
 function buildBench(tier) {
   const B = BM[tier] || BM.center, g = new T.Group(); g.name = 'bench-' + tier; scene.add(g); BENCH.g = g;
   // ---- the desk: a top, a slanted front fascia, a plinth; legs hidden behind the fascia ----
-  const X0 = -6.8, X1 = -5.3, Z0 = -1.95, Z1 = -1.05, W = X1 - X0, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2;
+  // v4.3: 2.4 × 1.3 m (was 1.5 × 0.9): a 1.8 m rifle lies clear of the wings and turns a full circle on the vise
+  const X0 = -7.25, X1 = -4.85, Z0 = -2.35, Z1 = -1.05, W = X1 - X0, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2; BENCH.Z0 = Z0;
   bbox(W, .06, Z1 - Z0, B.top, CX, SB.y - .03, CZ, g);
   bbox(W + .02, .02, .03, B.trim, CX, SB.y - .005, Z1 + .005, g, false);   // front edge trim
   { const f = bbox(W, .36, .04, B.panel, CX, SB.y - .24, Z1 - .06, g); f.rotation.x = -.22; BENCH.apron = f; }
@@ -1222,9 +1230,9 @@ function buildBench(tier) {
     const cyc = new T.Mesh(new T.CylinderGeometry(.12, .12, W + .3, 16, 1, true, 0, Math.PI / 2), B.back); cyc.rotation.z = Math.PI / 2; cyc.rotation.y = 0; cyc.position.set(CX, SB.y + .12, Z0 + .11); cyc.material.side = T.DoubleSide; bd.add(cyc);
     for (const s of [-1, 1]) bbox(.03, 1.25, .06, B.trim, CX + s * (W / 2 + .15), SB.y + .62, Z0 - .02, bd); }
   // ---- the beam: light bar, a tool rail with tools hanging in their outlines ----
-  { const y = 2.3, z = -1.78; bbox(3.3, .09, .14, B.panel, -6.0, y, z, g); if (tier === 'center') bbox(3.2, .012, .05, B.glow, -6.0, y - .05, z + .02, g, false);
+  { const y = 2.3, z = -2.0; bbox(4.2, .09, .14, B.panel, -6.0, y, z, g); if (tier === 'center') bbox(4.1, .012, .05, B.glow, -6.0, y - .05, z + .02, g, false);
     else { cyl(.004, .5, B.dark, VISE.x - .15, y - .25, z + .1, 'y', g, 6); cyl(.09, .07, B.panel, VISE.x - .15, y - .53, z + .1, 'y', g, 16, .05); bbox(.05, .03, .05, std({ color: 0xffe2b0, emissive: 0xffc070, emissiveIntensity: 1.6 }), VISE.x - .15, y - .575, z + .1, g, false); }
-    for (const x of [-7.6, -4.4]) bbox(.06, y - .9, .06, B.trim, x, (y + .9) / 2, -1.92, g);
+    for (const x of [-8.05, -3.95]) bbox(.06, y - .9, .06, B.trim, x, (y + .9) / 2, -2.3, g);
     bbox(2.2, .03, .02, B.trim, -6.0, y - .1, z + .08, g, false);
     const tool = (x, len, r, mat) => { cyl(.004, .05, B.trim, x, y - .13, z + .08, 'y', g, 6); cyl(r, len, mat, x, y - .16 - len / 2, z + .08, 'y', g, 10); };
     tool(-6.85, .16, .008, M.plate); tool(-6.75, .12, .011, B.dark); tool(-5.25, .2, .006, M.plate); tool(-5.15, .09, .013, M.yellow); }
@@ -1281,7 +1289,7 @@ function buildBench(tier) {
       BENCH.stdSlots.push({ sid, x, y }); pickable(bbox(.32, .26, .3, HIDE, x, y + .12, -.12, cb, false), 'shelf:' + sid, 1); });
     const t = board(.6, .07, 900, signDraw('СТАНДАРТ', 'модули Q500, на защёлке', '#e9e4d8', '#15191e', '#9bb85a'), cb); t.position.set(0, 1.97, .006); }
   // colliders: the player does not walk through the wings
-  solid(-8.0, -6.8, -2.1, -1.0); solid(-5.3, -4.3, -1.95, -.85); solid(-4.3, -3.7, -1.55, -.8); solid(-6.8, -5.3, -2.0, -1.05);
+  solid(-8.45, -7.25, -2.1, -1.0); solid(-4.85, -3.85, -1.95, -.85); solid(-3.85, -3.25, -1.55, -.8); solid(-7.25, -4.85, -2.4, -1.05);
   return g;
 }
 // the frontier bench's own things: a rubber pad by the vise where parts wait, C-clamps, rags, a can of bolts, weld beads
@@ -1301,7 +1309,7 @@ function rackRow(role) { return BENCH.rows.find(r => r.role === role) || BENCH.r
 // points that the bench camera keeps in the frame besides the weapon: the inner part of the stand, the whole rack
 function benchFramePts() {
   const out = [], v = new T.Vector3();
-  if (BENCH.stand) { BENCH.stand.updateMatrixWorld(true); for (const x of [STAND.w / 2 - .02, -STAND.w * .1]) for (const y of [.95, STAND.y0 + .08]) out.push(BENCH.stand.localToWorld(v.set(x, y, -.3)).clone()); }
+  if (BENCH.stand) { BENCH.stand.updateMatrixWorld(true); for (const x of [STAND.w / 2 - .02, STAND.w * .12]) for (const y of [.95, STAND.y0 + .08]) out.push(BENCH.stand.localToWorld(v.set(x, y, -.3)).clone()); }
   if (BENCH.rack) { BENCH.rack.updateMatrixWorld(true); const zf = .42, zb = .42 - RACK_ROWS.reduce((a, r) => a + r[2] + RACK.gap, 0); for (const x of [-RACK.w / 2, RACK.w / 2]) for (const [y, z] of [[RACK.y0, zf], [RACK.y0 + RACK_ROWS.length * RACK.rise + .03, zb]]) out.push(BENCH.rack.localToWorld(v.set(x, y, z)).clone()); }
   return out;
 }
@@ -1394,7 +1402,7 @@ for (const id in machines) {
   const shaftMat = new T.MeshBasicMaterial({ color: 0xffe9d6, transparent: true, opacity: .045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
   const cone = (top, r, h, x, y, z, col) => { const g = new T.CylinderGeometry(top, r, h, 24, 1, true); const m = new T.Mesh(g, col ? shaftMat.clone() : shaftMat); if (col) m.material.color.setHex(col); m.position.set(x, y, z); scene.add(m); LOOK.shafts.push(m); return m; };
   cone(.1, .62, 1.9, SB.x - .38, SB.y + .7 - .95 + .05, SB.z - .2);
-  cone(.3, 1.9, 4.6, CR.x, 5.6 - 2.3, -.5, 0xd8e8ff);
+  cone(.3, 1.9, 4.6, CR.x, 5.6 - 2.3, CR.z + .5, 0xd8e8ff);
   cone(.25, 1.4, 3.8, -9.5, 4.4 - 1.9, 6.2, 0xfff0dc);
   // dust in the bench light
   const n = TEST ? 4 : 140, pos = new Float32Array(n * 3); LOOK.moteV = new Float32Array(n);
@@ -1779,7 +1787,8 @@ const ARM_M = {
 };
 const ARM_G = { col: new T.CylinderGeometry(.01, .013, 1, 12), boomO: new T.CylinderGeometry(.0085, .0085, 1, 12), boomI: new T.CylinderGeometry(.0058, .0058, 1, 10), ball: new T.SphereGeometry(.016, 14, 10), finger: new T.BoxGeometry(.005, .009, .034), collar: new T.CylinderGeometry(.012, .012, .016, 14) };
 // the holes an arm may use: behind the weapon (further from the camera than the vise), so it never comes between
-function armHoles(sc = 'hand') { return sc === 'ship' ? CRB.grid.map(h => (h.sc = 'ship', h)) : BENCH.grid.filter(h => h.z < VISE.z - .09); }
+// v4.3: not right under the vise either, so a boom never passes through its base
+function armHoles(sc = 'hand') { return sc === 'ship' ? CRB.grid.map(h => (h.sc = 'ship', h)) : BENCH.grid.filter(h => h.z < VISE.z - .09 && Math.hypot(h.x - VISE.x, h.z - VISE.z) > .3 && Math.abs(h.x - VISE.x) < .7); }
 // the cradle's arms are the same tool four times the size: industrial manipulators from the floor (v4.3, С2)
 const ARM_GS = { col: new T.CylinderGeometry(.04, .055, 1, 14), boomO: new T.CylinderGeometry(.034, .034, 1, 14), boomI: new T.CylinderGeometry(.023, .023, 1, 12), ball: new T.SphereGeometry(.065, 14, 10), finger: new T.BoxGeometry(.02, .036, .14), collar: new T.CylinderGeometry(.048, .048, .064, 14) };
 function makeArm(sc = 'hand') {
@@ -1800,14 +1809,15 @@ function armTake(pt, why, dest) {
   const used = new Set(ARMS.list.filter(a => a.pt).map(a => a.hole));
   pt.mesh.updateMatrixWorld(true);
   for (const z of zs) {
-    const gl = new T.Vector3(b.max.x + .002, b.min.y + sz.y * .35, z), gw = dest ? (dest.parent.updateMatrixWorld(true), dest.parent.localToWorld(gl.clone().applyQuaternion(dest.q || new T.Quaternion()).add(dest.p))) : gl.clone().applyMatrix4(pt.mesh.matrixWorld);
+    // the grip on the part's far side from the player: local +x at the vise, local -x at the cradle (its build group faces the other way)
+    const gl = new T.Vector3(sc === 'ship' ? b.min.x - .002 : b.max.x + .002, b.min.y + sz.y * .35, z), gw = dest ? (dest.parent.updateMatrixWorld(true), dest.parent.localToWorld(gl.clone().applyQuaternion(dest.q || new T.Quaternion()).add(dest.p))) : gl.clone().applyMatrix4(pt.mesh.matrixWorld);
     let best = null, bd = 1e9; for (const h of armHoles(sc)) { if (used.has(h)) continue; const d = Math.hypot(h.x - gw.x, h.z - gw.z) + (sc === 'hand' ? Math.max(0, h.z - (VISE.z - .15)) * 2 : 0); if (d < bd) { bd = d; best = h; } }
     if (!best) break; used.add(best);
     let a = ARMS.list.find(x => !x.pt && x.state === 'idle' && x.sc === sc); if (!a) { a = makeArm(sc); ARMS.list.push(a); }
-    a.pt = pt; a.hole = best; a.grip.copy(gl); a.state = 'rise'; a.t = 0; a.k = 0; a.open = 1; a.lock = false; a.why = why || ''; a.g.visible = true;
+    a.pt = pt; a.hole = best; a.grip.copy(gl); a.state = 'rise'; a.t = 0; a.k = 0; a.open = 1; a.lock = false; a.why = why || ''; a.near = undefined; a.g.visible = true;
     capOpen(best, true); out.push(a);
   }
-  if (out.length) { sfx('slide', .35); ARMS.log.push({ t: S.clock, uid: pt.uid, ev: 'take', n: out.length }); }
+  if (out.length) { sfx('slide', .35); ARMS.log.push({ t: S.clock, uid: pt.uid, ev: 'take', n: out.length }); armsTick(0); }   // posed at once: no frame drawn in an old pose
   return out;
 }
 // let the part go: fingers open, the arm sinks into its socket, the cap closes behind it
@@ -1836,9 +1846,14 @@ function armsTick(dt) {
     // the wrist goes to the grip point on the part (or, sinking, back down to its hole)
     const pt = a.pt || a.wasPt; let gw;
     if (pt && pt.mesh) { pt.mesh.updateMatrixWorld(true); gw = _aw.copy(a.grip).applyMatrix4(pt.mesh.matrixWorld); } else gw = _aw.set(h.x, floor + (ship ? .4 : .12), h.z);
-    const shoulderY = ship ? Math.min(gw.y - .3, 1.1) : Math.min(gw.y - .05, SB.y + .26), top = new T.Vector3(h.x, floor + (shoulderY - floor) * a.k, h.z);
+    // v4.3: an arm reaches only so far from its socket (hand 0.6 m, cradle 2.4 m): a part further away (still on the rack,
+    // or on its way there) travels alone and the arm waits in its socket, then meets it; no boom across the rack's walls
+    const far = Math.hypot(gw.x - h.x, gw.z - h.z) > (ship ? 2.4 : .6) || gw.y < floor + (ship ? .3 : .05); a.near = (a.near === undefined ? (far ? 0 : 1) : a.near); a.near += ((far ? 0 : 1) - a.near) * Math.min(1, dt * 9);
+    const kk = a.k * a.near; a.g.visible = kk > .02;
+    // by the vise the shoulder rises over the jaws, so the boom comes down onto the part instead of through the jaws
+    const byVise = !ship && Math.hypot(gw.x - VISE.x, gw.z - VISE.z) < .3, shoulderY = ship ? Math.min(gw.y - .3, 1.1) : byVise ? Math.max(gw.y + .04, VISE.y + .06) : Math.min(gw.y - .05, SB.y + .26), top = new T.Vector3(h.x, floor + (shoulderY - floor) * kk, h.z);
     const wrist = gw.clone().add(ship ? new T.Vector3(0, -.05, -.14) : new T.Vector3(0, -.012, -.034));
-    const reach = top.clone().lerp(wrist, ease(a.k));
+    const reach = top.clone().lerp(wrist, ease(byVise ? clamp((kk - .5) * 2, 0, 1) : kk));   // by the vise: up first, then in
     armSeg(a.col, base, top, .008); a.sh.position.copy(top);
     const mid = top.clone().lerp(reach, .45); armSeg(a.bo, top, mid, .0065); armSeg(a.bi, mid, reach, .0042);
     a.wr.position.copy(reach); a.wr.lookAt(gw); a.open += ((a.state === 'hold' && a.k >= 1 ? 0 : 1) - a.open) * Math.min(1, dt * 12);
@@ -1861,9 +1876,9 @@ function explodeArms(on) {
 // Parts here are two to four metres long and up to 220 kg, so a rack row holds a group of roles in install order:
 // frames; barrels; actions and feed; power, heat and logic; aiming and muzzle.
 const CRB = { g: null, stand: null, standSlots: [], rack: null, rows: [], grid: [], backdrop: null, bay: null };
-const STAND_S = { x: 2.55, z: -1.1, yaw: Math.PI / 2 - .42, w: 5.8, levels: [1.0, 2.05, 3.1] };
+const STAND_S = { x: 2.55, z: -.5, yaw: Math.PI / 2 - .42, w: 5.8, levels: [1.0, 2.05, 3.1] };
 const RACK_S_ROWS = [['frame', 'Лафеты', .42], ['barrel', 'Стволы', .34], ['mech', 'Затворы · подача', .42], ['energy', 'Питание · тепло · логика', .42], ['top', 'Наводка · дульные', .36]];
-const RACK_S = { x: CR.x + .7, z: 1.65, yaw: 0, w: 5.2, rise: .17, y0: .22, gap: .06, tilt: .12 };   // in front of the cradle, low: the player looks over it at the gun
+const RACK_S = { x: CR.x + .7, z: 2.85, yaw: 0, w: 5.2, rise: .17, y0: .22, gap: .06, tilt: .12 };   // in front of the cradle, low: the player looks over it at the gun
 const ROW_OF_S = { frame: 'frame', barrel: 'barrel', action: 'mech', feed: 'mech', power: 'energy', cool: 'energy', logic: 'energy', optic: 'top', muzzle: 'top', shroud: 'top', stock: 'top' };
 function buildCradle(tier) {
   const B = BM[tier] || BM.center, g = new T.Group(); g.name = 'cradle-' + tier; scene.add(g); CRB.g = g;
@@ -1872,10 +1887,10 @@ function buildCradle(tier) {
   const back = tier === 'center' ? std({ color: 0x47505a, roughness: .95, metalness: 0, emissive: 0x1a2028, emissiveIntensity: .4 }) : B.back;
   { const bd = new T.Group(); g.add(bd); CRB.backdrop = bd; bbox(7.6, 3.6, .06, back, CR.x + .4, 2.0, -3.05, bd, false); for (const s of [-1, 1]) bbox(.08, 3.7, .1, B.trim, CR.x + .4 + s * 3.84, 2.0, -3.0, bd); bbox(7.8, .12, .14, B.panel, CR.x + .4, 3.86, -3.0, bd); }
   // the socket floor behind the gun: 25 cm pitch, capped; heavy arms rise from it (С2)
-  { const cells = []; for (let x = CR.x - 2.6; x <= CR.x + 3.4; x += .25) for (let z = -2.55; z <= -1.75; z += .25) cells.push([x, z]);
+  { const cells = []; for (let x = CR.x - 2.6; x <= CR.x + 3.4; x += .25) for (let z = -1.45; z <= -.65; z += .25) cells.push([x, z]);
     const caps = new T.InstancedMesh(new T.CylinderGeometry(.05, .05, .012, 14), B.cap, cells.length), mm = new T.Matrix4(); CRB.grid = [];
     cells.forEach(([x, z], i) => { mm.makeTranslation(x, .006, z); caps.setMatrixAt(i, mm); CRB.grid.push({ x, z, i, used: false }); }); caps.receiveShadow = true; g.add(caps); CRB.caps = caps;
-    rbox(6.4, .02, 1.0, B.top, CR.x + .4, .0, -2.15, g, { r: .006, seam: false }); }
+    rbox(6.4, .02, 1.0, B.top, CR.x + .4, .0, -1.05, g, { r: .006, seam: false }); }
   // left: the ship models' wall, three levels, each a pair of cradle arms and a light strip; turned toward the player
   { const st = new T.Group(); st.position.set(STAND_S.x, 0, STAND_S.z); st.rotation.y = STAND_S.yaw; g.add(st); CRB.stand = st;
     rbox(STAND_S.w + .1, .5, .7, B.panel, 0, .25, .05, st, { glow: true }); rbox(STAND_S.w + .1, 3.4, .1, B.panel, 0, 2.15, -.3, st, { r: .02 }); bbox(STAND_S.w - .1, 3.2, .02, B.standBack, 0, 2.15, -.24, st, false);
@@ -1892,7 +1907,7 @@ function buildCradle(tier) {
     // the bay: a marked floor pallet at the rack's right end for what does not fit a row (the ship scale's drawer)
     const bay = new T.Group(); bay.position.set(RACK_S.w / 2 + .9, 0, .2); rk.add(bay); CRB.bay = bay; bbox(1.4, .1, 1.8, M.wood, 0, .05, 0, bay); }
   // the light over it all: two long panels under the crane girders
-  for (const x of [CR.x - 1.5, CR.x + 2.0]) { bbox(2.4, .05, .3, B.panel, x, 4.9, -1.2, g, false); bbox(2.3, .012, .22, B.glow.isMeshBasicMaterial ? new T.MeshBasicMaterial({ color: 0xe8f2ff }) : B.glow, x, 4.87, -1.2, g, false); }
+  for (const x of [CR.x - 1.5, CR.x + 2.0]) { bbox(2.4, .05, .3, B.panel, x, 4.9, 0, g, false); bbox(2.3, .012, .22, B.glow.isMeshBasicMaterial ? new T.MeshBasicMaterial({ color: 0xe8f2ff }) : B.glow, x, 4.87, 0, g, false); }
   solid(STAND_S.x - .6, STAND_S.x + .6, STAND_S.z - 2.8, STAND_S.z + 2.8); solid(RACK_S.x - 2.5, RACK_S.x + 2.5, RACK_S.z - 1.0, RACK_S.z + 1.0);
   return g;
 }
@@ -2007,7 +2022,7 @@ const S = {
   hand: [], stock: {}, uid: 1, serial: 1, items: [], rack: [null, null, null, null, null, null],
   tray: { hand: [], ship: [] }, mode: null, grab: null, cable: null, hold: null, trig: null,
   proof: { item: null, busy: false }, range: null, ship: null, allOpen: false, slow: 1, slowT: 0,
-  skill: { good: 0, screw: false }, flags: {}, course: { i: 0, doneT: 0 }, example: false, pip: true,
+  skill: { good: 0, screw: false }, flags: {}, course: { i: 0, doneT: 0, track: 'small' }, example: false, pip: true,
   door: 0, doorT: 0, timers: [], clock: 0, log: [], loose: {}, recoil: 0, shake: 0, scope: false,
 };
 MAT_ORDER.forEach(m => { S.stock[m + ':2'] = GRADES[2].lim; });
@@ -2017,9 +2032,11 @@ const pad = n => String(n).padStart(4, '0');
 const dirty = new Set();
 const mark = (...b) => b.forEach(x => dirty.add(x));
 const STD_UNLOCK = { mag9: 3, shroud: 3, mag57: 4, mag127: 4, scope: 4, scope8: 4, cell: 5, cell2: 6, magS: 6, belt: 9, cass: 9, cellS: 9, cellS2: 9, dir: 9 };   // v4: by the new lessons; the ship after the course
-const typeOpen = t => S.allOpen || TYPES[t].unlock <= S.course.i + 1;
-const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= S.course.i + 1;
-const shipOpen = () => S.allOpen || S.course.i >= 8;
+// v4.3: the course has tracks (small bench, cradle, both); the cradle's course opens what the cradle needs from its start
+const courseLevel = () => S.course.track === 'medium' ? 99 : S.course.i + 1;
+const typeOpen = t => S.allOpen || TYPES[t].unlock <= courseLevel();
+const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= courseLevel();
+const shipOpen = () => S.allOpen || courseLevel() >= 9;
 // a flag keeps the time it was last raised: a lesson counts only what happened after it began
 // the bench's log (v4.1): a few flags become events with a short line, for the log screen on the stand's base
 const EV_TEXT = { installed: f => 'деталь в гнезде: ' + (f.split('_')[1] || ''), screwed: () => 'узел затянут', cable: f => 'кабель: ' + ({ power: 'питание', signal: 'сигнал', heat: 'тепло' }[f.split('_')[1]] || ''), took_off: () => 'оружие снято с тисков', stripped_model: () => 'модель разобрана', measured: f => 'замер на рубеже', shroud: () => 'кожух на раме', tier_frontier: () => 'верстак: фронтир', tier_center: () => 'верстак: центр', stamped: () => 'клеймо', proof_any: () => 'проба 125%' };
@@ -2529,9 +2546,142 @@ function benchCamera(dt) {
   // centre the weapon in the free zone between the panels, not in the middle of the whole window
   if (BV.fit && !TEST) { const f = BV.fit; BV.off += (-f.off - BV.off) * ease2(dt, .12); BV.offY = (BV.offY || 0) + (-f.offY - (BV.offY || 0)) * ease2(dt, .12); camera.setViewOffset(f.W, f.H, BV.off, BV.offY, f.W, f.H); }
   camera.updateMatrixWorld();
-  const head = sc === 'hand' ? viseHead : cradleHead; head.rotation.y = lerp(head.rotation.y, BV.swivel, Math.min(1, dt * 10));
+  tableTick(sc, dt);
 }
-function swivel(dir) { BV.swivel += dir * Math.PI / 12; sfx('detent'); flag('swivel'); }
+// ---------- the turn table (v4.3): the weapon turns about its own middle and never through the console ----------
+// Alex: a long weapon passed through the console when it turned. Now a cross slide first brings the weapon's middle over
+// the axis (the turn circle is half its length, not the whole length from the grip), the cradle's column lifts the gun
+// clear of its pads, and every 3° of the way is checked against the boxes of the console (exact box-box test, SAT).
+// Where the weapon would touch, the table does not move: a hard stop with a clunk, as on a machine's travel limit.
+const TABLE = { hand: { s: new T.Vector3(), a: 0 }, ship: { s: new T.Vector3(), a: 0 }, step: Math.PI / 12, log: [] };
+const tableHead = sc => sc === 'hand' ? viseHead : cradleHead, tableSlide = sc => sc === 'hand' ? viseSlide : cradleSlide;
+// a box: centre, three unit axes, three half sizes
+function obbOf(m, inv, pad) {
+  const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, mw = inv ? new T.Matrix4().multiplyMatrices(inv, m.matrixWorld) : m.matrixWorld;
+  const c = bb.getCenter(new T.Vector3()).applyMatrix4(mw), h = bb.getSize(new T.Vector3()).multiplyScalar(.5), e = mw.elements, ax = [];
+  for (let i = 0; i < 3; i++) { const v = new T.Vector3(e[i * 4], e[i * 4 + 1], e[i * 4 + 2]), l = v.length() || 1; ax.push(v.divideScalar(l)); h.setComponent(i, h.getComponent(i) * l + pad); }
+  return { c, ax, h: [h.x, h.y, h.z] };
+}
+// the separating axis test of two boxes (Gottschalk et al. 1996, «OBBTree»): 15 axes; true when they overlap
+function obbHit(A, B) {
+  const t = new T.Vector3().subVectors(B.c, A.c), R = [], AR = [];
+  for (let i = 0; i < 3; i++) { R[i] = []; AR[i] = []; for (let j = 0; j < 3; j++) { R[i][j] = A.ax[i].dot(B.ax[j]); AR[i][j] = Math.abs(R[i][j]) + 1e-6; } }
+  const ta = [t.dot(A.ax[0]), t.dot(A.ax[1]), t.dot(A.ax[2])], a = A.h, b = B.h;
+  for (let i = 0; i < 3; i++) if (Math.abs(ta[i]) > a[i] + b[0] * AR[i][0] + b[1] * AR[i][1] + b[2] * AR[i][2]) return false;
+  for (let j = 0; j < 3; j++) if (Math.abs(ta[0] * R[0][j] + ta[1] * R[1][j] + ta[2] * R[2][j]) > a[0] * AR[0][j] + a[1] * AR[1][j] + a[2] * AR[2][j] + b[j]) return false;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const i1 = (i + 1) % 3, i2 = (i + 2) % 3, j1 = (j + 1) % 3, j2 = (j + 2) % 3;
+    if (Math.abs(ta[i2] * R[i1][j] - ta[i1] * R[i2][j]) > a[i1] * AR[i2][j] + a[i2] * AR[i1][j] + b[j1] * AR[i][j2] + b[j2] * AR[i][j1]) return false;
+  }
+  return true;
+}
+const TABLE_WORD = () => [[BENCH.backdrop, 'задник'], [BENCH.rack, 'стеллаж деталей'], [BENCH.stand, 'стенд моделей'], [BENCH.stdCab, 'шкаф стандарта'], [BENCH.g, 'консоль верстака'],
+  [CRB.backdrop, 'задник стапеля'], [CRB.stand, 'стенд моделей'], [CRB.rack, 'стеллаж стапеля'], [CRB.g, 'консоль стапеля']];
+function tableWord(m) { const W = TABLE_WORD(); for (let o = m; o; o = o.parent) for (const [g, w] of W) if (g && o === g) return w; return 'стойку цеха'; }
+// what the weapon may not pass through: every visible mesh within reach of the axis, but the weapon, the table itself, the arms
+function tableObstacles(sc, R) {
+  const head = tableHead(sc), ax = head.getWorldPosition(new T.Vector3()), skip = new Set(), merged = new Set(BATCH.buckets.map(b => b.mesh));
+  head.traverse(o => skip.add(o)); for (const a of ARMS.list) a.g.traverse(o => skip.add(o));
+  if (sc === 'hand') { skip.add(viseBase); skip.add(visePost); }
+  for (const pt of S.tray[sc]) if (pt.held || pt === S.grab) pt.mesh.traverse(o => skip.add(o));
+  for (const f of S.flights || []) if (f.pt && f.pt.mesh) f.pt.mesh.traverse(o => skip.add(o));
+  scene.updateMatrixWorld(); const out = [], wb = new T.Box3();
+  scene.traverse(o => {
+    if (!o.isMesh || skip.has(o) || merged.has(o) || !o.geometry || !o.geometry.attributes.position || o.isInstancedMesh) return;
+    const mt = o.material; if (!mt || mt.visible === false || (mt.transparent && mt.opacity < .6)) return;
+    for (let a = o; a; a = a.parent) if (!a.visible || skip.has(a)) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); wb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    const sz = wb.getSize(new T.Vector3()); if (Math.max(sz.x, sz.z) > 9 || Math.hypot(Math.max(wb.min.x - ax.x, 0, ax.x - wb.max.x), Math.max(wb.min.z - ax.z, 0, ax.z - wb.max.z)) > R) return;
+    out.push({ m: o, B: obbOf(o, null, 0), wb: wb.clone() });
+  });
+  return out;
+}
+// the weapon's boxes in the head's frame with the slide taken out: the shape the table carries
+function tableShape(sc) {
+  const w = S.wpn[sc], head = tableHead(sc), sl = tableSlide(sc); if (!w || !w.housing) return null;
+  head.updateMatrixWorld(true); const inv = new T.Matrix4().copy(head.matrixWorld).invert(), pad = sc === 'hand' ? .004 : .02, list = [], bb = new T.Box3();
+  w.group.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || !o.visible || (o.material && o.material.visible === false)) return; const B = obbOf(o, inv, pad); B.c.sub(sl.position);
+    B.r = Math.hypot(B.h[0], B.h[1], B.h[2]); if (B.r < .012 * U(sc)) return; list.push(B);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const sy of [-1, 1]) bb.expandByPoint(B.c.clone().addScaledVector(B.ax[0], sx * B.h[0]).addScaledVector(B.ax[1], sy * B.h[1]).addScaledVector(B.ax[2], sz * B.h[2])); });
+  if (!list.length) return null;
+  const mid = bb.getCenter(new T.Vector3()); let R = 0; for (const B of list) R = Math.max(R, Math.hypot(B.c.x - mid.x, B.c.z - mid.z) + Math.hypot(B.h[0], B.h[1], B.h[2]));
+  return { list, mid, R, low: bb.min.y, high: bb.max.y };
+}
+// the first obstacle the shape touches with the table at angle a, the slide at s; null when clear
+function tableHit(sc, shape, obs, a, s) {
+  const head = tableHead(sc), q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a), hp = head.getWorldPosition(new T.Vector3());
+  const moved = shape.list.map(B => ({ c: B.c.clone().add(s).applyQuaternion(q).add(hp), ax: B.ax.map(v => v.clone().applyQuaternion(q)), h: B.h, r: B.r }));
+  for (const o of obs) { const wb = o.wb;
+    for (const B of moved) { const c = B.c, r = B.r; if (c.x + r < wb.min.x || c.x - r > wb.max.x || c.y + r < wb.min.y || c.y - r > wb.max.y || c.z + r < wb.min.z || c.z - r > wb.max.z) continue; if (obbHit(B, o.B)) return o.m; } }
+  return null;
+}
+// a planned move from the slide at s0 and angle a0 to s and a1; the order is the plan's: 'together' (the slide follows the
+// turn), 'slide' (slide out, then turn), 'turn' (turn, then slide). Returns the first obstacle on the way, or null.
+function tablePath(sc, shape, obs, pl) {
+  const n = Math.max(2, Math.ceil(Math.abs(pl.a1 - pl.a0) / (Math.PI / 60))), m = 4, seq = [];
+  if (pl.mode === 'together') for (let k = 1; k <= n; k++) seq.push([pl.s0.clone().lerp(pl.s, k / n), pl.a0 + (pl.a1 - pl.a0) * k / n]);
+  else if (pl.mode === 'slide') { for (let k = 1; k <= m; k++) seq.push([pl.s0.clone().lerp(pl.s, k / m), pl.a0]); for (let k = 1; k <= n; k++) seq.push([pl.s, pl.a0 + (pl.a1 - pl.a0) * k / n]); }
+  else { for (let k = 1; k <= n; k++) seq.push([pl.s0, pl.a0 + (pl.a1 - pl.a0) * k / n]); for (let k = 1; k <= m; k++) seq.push([pl.s0.clone().lerp(pl.s, k / m), pl.a1]); }
+  for (const [sk, ak] of seq) { const hit = tableHit(sc, shape, obs, ak, sk); if (hit) return hit; }
+  return null;
+}
+// where the slide goes for a turn: the weapon's middle over the axis, the column up by `lift` (ship only)
+const tableMid = (shape, lift) => new T.Vector3(-shape.mid.x, lift, -shape.mid.z);
+// at rest the slide is home; at the cradle the column holds the gun's lowest point above the carriage plate (10 cm)
+// a gun too long for its place slides back toward its middle until it is clear of the door and the stand (S3 with a 4.4 m barrel)
+function tableRest(sc, shape, obs, a = 0) {
+  const y = sc === 'ship' && shape ? Math.max(0, .12 - shape.low) : 0; if (!shape || sc === 'hand') return new T.Vector3(0, y, 0);   // the vise holds the grip: it never slides at rest
+  obs = obs || tableObstacles(sc, shape.R + Math.hypot(shape.mid.x, shape.mid.z) + .05);
+  for (let k = 0; k <= 8; k++) { const s = new T.Vector3(-shape.mid.x * k / 8, y, -shape.mid.z * k / 8); if (!tableHit(sc, shape, obs, a, s)) return s; }
+  return new T.Vector3(0, y, 0);
+}
+function tableLog(e) { TABLE.log.push(e); if (TABLE.log.length > 200) TABLE.log.shift(); }
+function swivel(dir) {
+  const sc = S.mode; if (!sc) return; const T0 = TABLE[sc], shape = tableShape(sc), head = tableHead(sc), sl = tableSlide(sc);
+  // a full circle counts as home: the angles are taken back into one turn so they never pile up
+  const TAU = Math.PI * 2; if (Math.abs(BV.swivel) > TAU - 1e-6 && Math.abs(head.rotation.y - BV.swivel) < 1e-3) { BV.swivel -= Math.sign(BV.swivel) * TAU; head.rotation.y = BV.swivel; }
+  let a1 = Math.round((BV.swivel + dir * TABLE.step) / TABLE.step) * TABLE.step; const a0 = head.rotation.y, s0 = sl.position.clone(), home = Math.abs(a1 % TAU) < 1e-6;
+  if (!shape) { T0.pl = { mode: 'turn', s0, s: new T.Vector3(), a0, a1 }; BV.swivel = a1; sfx('detent'); flag('swivel'); return; }
+  const obs = tableObstacles(sc, shape.R + Math.hypot(shape.mid.x, shape.mid.z) + .05), rest = tableRest(sc, shape, obs, a1), plans = [];
+  if (home) plans.push(...['together', 'turn', 'slide'].map(mode => ({ mode, s0, s: rest, a0, a1 })));
+  else for (const lift of sc === 'ship' ? [rest.y, rest.y + .15, rest.y + .3, rest.y + .5, rest.y + .8, rest.y + 1.1] : [0]) {
+    // the slide goes to the middle, or only as far toward it as this angle needs (a gun longer than the bay), or stays
+    const s = tableMid(shape, lift), sr = rest.clone().setY(lift); plans.push({ mode: 'together', s0, s, a0, a1 }, { mode: 'slide', s0, s, a0, a1 }, { mode: 'turn', s0, s: new T.Vector3(s0.x, Math.max(s0.y, lift), s0.z), a0, a1 });
+    if (sr.distanceTo(s) > .01) plans.push({ mode: 'together', s0, s: sr, a0, a1 }, { mode: 'slide', s0, s: sr, a0, a1 });
+  }
+  let why = null;
+  for (const pl of plans) { const hit = tablePath(sc, shape, obs, pl); if (!hit) return tableGo(sc, pl, a1); why = why || hit; }
+  // home is always allowed: it is the pose the weapon was put in
+  if (home) return tableGo(sc, plans[0], a1, 'forced');
+  tableLog({ sc, a: a1, ok: false, why: tableWord(why) }); sfx('stop'); flag('swivel_stop');
+  say(`Упор: дальше оружие задело бы ${tableWord(why)}. Длинное поворачивается не на полный круг; обойти его можно взглядом (мышь).`, 'error');
+}
+function tableGo(sc, pl, a1, note) {
+  const T0 = TABLE[sc]; T0.pl = pl; BV.swivel = a1; sfx('detent'); flag('swivel'); flag('swivel_' + sc); let n = 0; S.wpn[sc].group.traverse(o => { if (o.isMesh) n++; }); T0.n = n;
+  tableLog({ sc, a: a1, lift: pl.s.y, mode: pl.mode, ok: true, note });
+}
+// the table moves the way it was planned; the slide's place follows the turn's progress, so the path is the checked one
+function tableTick(sc, dt) {
+  const head = tableHead(sc), sl = tableSlide(sc), T0 = TABLE[sc], k = Math.min(1, dt * 10);
+  if (!T0.pl) T0.pl = { mode: 'slide', s0: sl.position.clone(), s: sl.position.clone(), a0: head.rotation.y, a1: head.rotation.y };
+  const pl = T0.pl;
+  const span = pl.a1 - pl.a0, f = () => Math.abs(span) < 1e-9 ? 1 : clamp((head.rotation.y - pl.a0) / span, 0, 1), turn = () => { head.rotation.y = lerp(head.rotation.y, pl.a1, k); if (Math.abs(head.rotation.y - pl.a1) < .002) head.rotation.y = pl.a1; };
+  if (pl.mode === 'together') { turn(); sl.position.copy(pl.s0).lerp(pl.s, f()); }
+  else if (pl.mode === 'slide') { sl.position.lerp(pl.s, k); if (sl.position.distanceTo(pl.s) < .002 * U(sc)) { sl.position.copy(pl.s); turn(); } }
+  else { turn(); if (head.rotation.y === pl.a1) { sl.position.lerp(pl.s, k); if (sl.position.distanceTo(pl.s) < .001) sl.position.copy(pl.s); } }
+  if (sc === 'ship') { const y = Math.max(.001, sl.position.y); cradleCol.scale.y = y; cradleCol.visible = y > .01; }
+  // a part added while the table is turned can make the weapon reach the console: then the table goes home by itself;
+  // at home the column follows the gun's lowest point as parts come and go
+  T0.t = (T0.t || 0) - dt; if (T0.t > 0 || head.rotation.y !== pl.a1) return; T0.t = .5;
+  let n = 0; S.wpn[sc].group.traverse(o => { if (o.isMesh) n++; }); if (n === T0.n) return; T0.n = n;
+  const shape = tableShape(sc), s0 = sl.position.clone(), a0 = head.rotation.y, rest = tableRest(sc, shape, null, Math.round(a0 / (Math.PI * 2)) * Math.PI * 2);
+  if (Math.abs(BV.swivel % (Math.PI * 2)) < 1e-6) { if (s0.distanceTo(rest) > .005) T0.pl = { mode: 'slide', s0, s: rest, a0, a1: a0 }; return; }
+  if (!shape) return; const obs = tableObstacles(sc, shape.R + Math.hypot(shape.mid.x, shape.mid.z) + .05);
+  if (!tableHit(sc, shape, obs, a0, s0)) return;
+  const aH = Math.round(a0 / (Math.PI * 2)) * Math.PI * 2, cand = ['together', 'turn', 'slide'].map(mode => ({ mode, s0, s: rest, a0, a1: aH }));
+  T0.pl = cand.find(c => !tablePath(sc, shape, obs, c)) || cand[0]; BV.swivel = aH; sfx('detent');
+  say('Стол вернулся в ноль: с новой деталью оружие на этом угле задело бы консоль.');
+}
 // ---------- hovering a chain row lights its parts on the model (critique §4.6, ref. Gunsmith/Teardown highlights) ----------
 // one accent, #F08A4B, on the parts and cables of that chain; empty sockets of the chain show as thin outlines
 const CHAIN_SOCKS = { mount: null, feed: ['feed', 'action'], power: ['power'], signal: ['logic'], heat: ['cool', 'barrel'] };
@@ -2792,7 +2942,7 @@ function screwRelease() {
   screwLook(h.pt, h.i); afterScrew(h.pt);
 }
 function afterScrew(pt) {
-  if (pt.screws.length && pt.screws.every(s => s.state === 'ok')) { flag('screwed'); if (armsOf(pt).length && !(S.hold && S.hold.pt === pt)) { armLock(pt, false); after(.2, () => { if (screwState(pt) === 'ok' && pt.where === 'bench') armRelease(pt); }); } }
+  if (pt.screws.length && pt.screws.every(s => s.state === 'ok')) { flag('screwed'); flag('screwed_' + pt.scale); if (armsOf(pt).length && !(S.hold && S.hold.pt === pt)) { armLock(pt, false); after(.2, () => { if (screwState(pt) === 'ok' && pt.where === 'bench') armRelease(pt); }); } }
   if (S.mode) { const w = S.wpn[S.mode]; const c = compute(w); if (c.chains.mount && c.chains.mount.state === 'ok' && Object.keys(w.parts).length) flag('mount_ok'); if (c.mode === 'rail' && c.st.align >= .8) flag('aligned'); }
   if (pt.where === 'bench') rebuildCables(S.wpn[pt.scale]); driverHomeSoon(); mark('bench', 'course', 'goal');
 }
@@ -3156,7 +3306,7 @@ function pultAct(id) {
     [.4, .8, 1.2].forEach(t => after(t, () => sfx('beep')));
     after(1.6, () => {
       const r = proofEval(w, c); it.proof = r; S.ship.busy = false; muzzleFlash(shipMuzzle(), 4, 0xffc070); sfx(r.ok ? 'boom' : 'fail'); S.shake = .35; S.slow = .25; S.slowT = .8;
-      if (r.ok) { S.ship.phase = 'Проба выдержана'; say('Проба 125%: выдержало. Дальше КЛЕЙМО.'); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
+      if (r.ok) { flag('ship_proof_ok'); S.ship.phase = 'Проба выдержана'; say('Проба 125%: выдержало. Дальше КЛЕЙМО.'); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
       else { S.ship.phase = 'Брак'; it.broken = r.why; burnPart(it, r.uid); spark(shipMuzzle(), 20, 0xffa040); say(`Брак: ${r.why}. Замени деталь на стапеле и прими орудие заново.`, 'error'); journal(`${it.name} №${it.no}: брак на пробе, ${r.why}.`); }
       mark('ship', 'pass', 'goal');
     });
@@ -3503,7 +3653,7 @@ function stripTick(dt) {
   if (!STRIP.on) return; const w = S.wpn[STRIP.sc || 'hand']; STRIP.t -= dt; if (STRIP.t > 0 || (STRIP.sc === 'ship' && craneBusy())) return;
   const sock = STRIP.q.shift();
   if (!sock && STRIP.full && w.housing) { STRIP.full = false; benchClickPart(w.housing.uid); STRIP.t = STRIP.step; return; }
-  if (!sock) { STRIP.on = false; STRIP.dur = S.clock - STRIP.t0; flag('stripped_model'); showModelGhosts(); say(`Разобрано за ${fmt(STRIP.dur, 1)} с. Контуры на раме показывают, куда вернуть каждую деталь. Собирай: нажми на деталь на стойке.`); mark('bench', 'goal', 'course'); return; }
+  if (!sock) { STRIP.on = false; STRIP.dur = S.clock - STRIP.t0; flag('stripped_model'); flag('stripped_model_' + STRIP.sc); showModelGhosts(); say(`Разобрано за ${fmt(STRIP.dur, 1)} с. Контуры на раме показывают, куда вернуть каждую деталь. Собирай: нажми на деталь на стойке.`); mark('bench', 'goal', 'course'); return; }
   const pt = w.parts[sock]; if (!pt) { STRIP.t = 0; return; }
   for (const c of [...w.cables]) if (c.a[0] === pt.uid || c.b[0] === pt.uid) removeCable(w, c);
   pt.screws.forEach((s, i) => after(i * .1, () => { s.t = 0; s.state = 'out'; screwLook(pt, i); driverTo(pt, i); sfx('tick', .3); }));
@@ -3530,7 +3680,7 @@ function revertBuild() {
   for (const [sock, pt] of P.parts.filter(x => x[0] !== 'shroud').concat(P.parts.filter(x => x[0] === 'shroud'))) q.push(() => {
     if (w.parts[sock] === pt) return; if (!tray.includes(pt)) { missing.push(lc(pt.name)); return; }
     pt.held = false; pt.presentSock = null; if (sc === 'ship' && pt.kg > HEAVY_KG) { const src = pt.mesh.getWorldPosition(new T.Vector3()); trayRemove(pt); craneInstall(w, pt, sock, src); pt.screws.forEach(s => { s.t = .87; s.state = 'ok'; }); return; } trayRemove(pt); seat(w, pt, sock); pt.screws.forEach((s, i) => { s.t = .87; s.state = 'ok'; after(.4 + i * .08, () => { screwLook(pt, i); sfx('seat', .4); }); }); after(.6, () => armRelease(pt)); });
-  q.push(() => { for (const [a, ap, b, bp, link] of P.cables) { const A = partByUid(w, a), B = partByUid(w, b); if (!A || !B || w.cables.some(c => c.a[0] === a && c.a[1] === ap && c.b[0] === b && c.b[1] === bp)) continue; const c = { a: [a, ap], b: [b, bp], link, mesh: null }; w.cables.push(c); cableMesh(w, c); } Object.assign(w.logic, P.logic); if (!w.item && R.item) w.item = R.item; sfx('ok'); flag('reverted'); mark('bench', 'goal', 'course');
+  q.push(() => { for (const [a, ap, b, bp, link] of P.cables) { const A = partByUid(w, a), B = partByUid(w, b); if (!A || !B || w.cables.some(c => c.a[0] === a && c.a[1] === ap && c.b[0] === b && c.b[1] === bp)) continue; const c = { a: [a, ap], b: [b, bp], link, mesh: null }; w.cables.push(c); cableMesh(w, c); } Object.assign(w.logic, P.logic); if (!w.item && R.item) w.item = R.item; sfx('ok'); flag('reverted'); flag('reverted_' + (STRIP.sc || S.mode || 'hand')); mark('bench', 'goal', 'course');
     say(missing.length ? `Откат: всё на месте, кроме ${missing.join(', ')} — этих деталей нет у верстака.` : `Откат готов: сборка как была${R.item ? ` (${R.item.name}${R.item.model ? ', со стенда' : ' №' + R.item.no})` : ''}.`); });
   REV.q = q; REV.on = true; REV.t = .1; REV.step = step; say('Откат: возвращаю сборку, как она была при последнем снятии с тисков.');
 }
@@ -3554,7 +3704,7 @@ function ghostsTick() {
   const G = STRIP.ghosts; if (!G) return; const w = S.wpn[STRIP.sc || 'hand'];
   if (!w.housing || !STRIP.plan || w.housing.uid !== STRIP.plan.housing) return clearModelGhosts();
   for (const sock in G.by) { const m = G.by[sock]; m.visible = !w.parts[sock]; if (sock === 'muzzle' && m.visible) { const s = ghostMuzzle(w, STRIP.plan); if (s) m.position.set(s[0], s[1], s[2]); } }
-  if (Object.keys(G.by).every(k => w.parts[k])) { clearModelGhosts(); flag('model_rebuilt'); say('Все детали на месте. Подключи кабели, как было, и затяни винты.'); }
+  if (Object.keys(G.by).every(k => w.parts[k])) { clearModelGhosts(); flag('model_rebuilt'); flag('model_rebuilt_' + w.scale); say('Все детали на месте. Подключи кабели, как было, и затяни винты.'); }
 }
 // the cables the model had and the rebuilt one does not: a dashed hologram line between the two ports
 // the contour: cyan, see-through, additive, a hint of the place and never the thing itself (ТЗ принцип 2)
@@ -3583,9 +3733,10 @@ const MFD_INK = { center: { bg: '#0c1218', bar: '#16202a', ink: '#e9e4d8', dim: 
 const mfdInk = () => MFD_INK[BENCH.tier] || MFD_INK.center;
 // text that never runs past its cell: the size comes down until it fits (but not below 85%, the line norm is checked on the frame)
 function txtFit(g, s, x, y, size, maxW, color, weight = 500, font = FONT, align = 'left') { g.font = `${weight} ${size}px ${font}`; const w = g.measureText(s).width; let z = size; if (w > maxW) z = Math.max(size * .85, size * maxW / w); g.font = `${weight} ${z}px ${font}`; let t = s; while (g.measureText(t).width > maxW && t.length > 3) t = t.slice(0, -2) + '…'; txt(g, t, x, y, z, color, weight, font, align); }
-function mfdMake(key, parent, w, h, ppm, draw, pos, rot, minFont, sc = 'hand', page = key) {
-  const b = board(w, h, ppm, (g, W, H) => { const r = [], c0 = MFD.cur, k0 = MFD.curKey, kk = MFD.k; MFD.cur = sc; MFD.curKey = page; MFD.k = sc === 'ship' ? 1.35 : 1; draw(g, W, H, r); MFD.cur = c0; MFD.curKey = k0; MFD.k = kk; m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
-  const m = { key, board: b, w, h, regions: [], draw, minFont: minFont * (sc === 'ship' ? 1.35 : 1), sc }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
+function mfdMake(key, parent, w, h, ppm, draw, pos, rot, minFont, sc = 'hand', page = key, kf) {
+  const K = kf || (sc === 'ship' ? 1.35 : 1);
+  const b = board(w, h, ppm, (g, W, H) => { const r = [], c0 = MFD.cur, k0 = MFD.curKey, kk = MFD.k; MFD.cur = sc; MFD.curKey = page; MFD.k = K; draw(g, W, H, r); MFD.cur = c0; MFD.curKey = k0; MFD.k = kk; m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
+  const m = { key, board: b, w, h, regions: [], draw, minFont: minFont * K, sc }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
 }
 // a region is [x0, y0, x1, y1] in 0..1 of the canvas (y down), an id and the cursor's words for it
 const reg = (r, W, H, x0, y0, x1, y1, id, words) => r.push({ x0: x0 / W, y0: y0 / H, x1: x1 / W, y1: y1 / H, id, words });
@@ -3906,11 +4057,11 @@ function osbPress(key, id) { MFD.page[key] = id; sfx('click'); tap && tap(); for
 function buildMfds() {
   for (const m of MFD.list) { bunpick(m.board); if (m.board.parent) m.board.parent.remove(m.board); const i = boards.indexOf(m.board); if (i >= 0) boards.splice(i, 1); } MFD.list = []; MFD.by = {};
   const top = RACK.y0 + RACK_ROWS.length * RACK.rise, h = 2.0 - top, pz = BENCH.pegZ;
-  MFD.leds = []; mfdMake('chains', BENCH.rack, .6, .42, 1100, drawChains, new T.Vector3(-.11, top + h * .5, pz + .022), null, .055 * .75); bezel('chains', BENCH.rack, -.11, top + h * .5, pz + .022, .6, .42, 'L');
-  mfdMake('item', BENCH.backdrop, 1.2, .4, 1000, drawItem, new T.Vector3(-6.05, SB.y + .93, -1.93), null, .055 * .75); bezel('item', BENCH.backdrop, -6.05, SB.y + .93, -1.93, 1.2, .4, 'L');
+  MFD.leds = []; mfdMake('chains', BENCH.rack, .6, .42, 1100, drawChains, new T.Vector3(-.11, top + h * .5, pz + .022), null, .055 * .75, 'hand', 'chains', 1.12); bezel('chains', BENCH.rack, -.11, top + h * .5, pz + .022, .6, .42, 'L');
+  mfdMake('item', BENCH.backdrop, 1.5, .5, 900, drawItem, new T.Vector3(-6.05, SB.y + .88, BENCH.Z0 + .02), null, .055 * .75); bezel('item', BENCH.backdrop, -6.05, SB.y + .88, BENCH.Z0 + .02, 1.5, .5, 'L');   // v4.3: on the backdrop, which stands 40 cm further back
   // the cradle's screens on its backdrop and its control desk at the rack's left end (v4.3)
   if (typeof CRB !== 'undefined' && CRB.backdrop) {
-    mfdMake('itemS', CRB.backdrop, 3.0, 1.0, 400, drawItem, new T.Vector3(CR.x - 1.3, 2.62, -2.99), null, .055 * .75, 'ship', 'itemS'); bezel('itemS', CRB.backdrop, CR.x - 1.3, 2.62, -2.99, 3.0, 1.0, 'L');
+    mfdMake('itemS', CRB.backdrop, 3.0, 1.0, 400, drawItem, new T.Vector3(CR.x - 1.3, 2.62, -2.99), null, .055 * .75, 'ship', 'itemS', 1.6); bezel('itemS', CRB.backdrop, CR.x - 1.3, 2.62, -2.99, 3.0, 1.0, 'L');
     mfdMake('chainsS', CRB.backdrop, 1.6, 1.12, 420, drawChains, new T.Vector3(CR.x + 2.45, 2.62, -2.99), null, .055 * .75, 'ship', 'chainsS'); bezel('chainsS', CRB.backdrop, CR.x + 2.45, 2.62, -2.99, 1.6, 1.12, 'L');
     if (!CRB.desk) { const d = new T.Group(); d.position.set(RACK_S.x - RACK_S.w / 2 - .85, 0, RACK_S.z + .55); d.rotation.y = .35; CRB.g.add(d); const B = BM[BENCH.tier] || BM.center; rbox(1.46, .95, .5, B.panel, 0, .475, 0, d, { glow: true });
       const top = new T.Group(); top.position.set(0, 1.02, .05); top.rotation.x = -.55; d.add(top); rbox(1.46, .38, .05, B.dark, 0, 0, -.03, top, { r: .01, seam: false }); CRB.desk = top; }
@@ -3919,7 +4070,7 @@ function buildMfds() {
   osbPress('item', MFD.page.item); osbPress('chains', MFD.page.chains); if (MFD.by.itemS) { osbPress('itemS', MFD.page.itemS); osbPress('chainsS', MFD.page.chainsS); } buildMechanics();
   mfdMake('standHead', BENCH.stand, 1.3, .12, 1000, drawStandHead, new T.Vector3(0, 2.2, -.33), null, .2 * .85);
   mfdMake('log', BENCH.stand, .9, .26, 1000, drawLog, new T.Vector3(.1, .68, .131), null, .075);
-  mfdMake('rackStock', BENCH.rack, .8, .26, 1000, drawRackStock, new T.Vector3(0, .76, .422), null, .064);
+  mfdMake('rackStock', BENCH.rack, .8, .26, 1000, drawRackStock, new T.Vector3(0, .76, .422), null, .064, 'hand', 'rackStock', 1.12);
   const ap = BENCH.apron; mfdMake('controls', ap, 1.36, .15, 1100, drawControls, new T.Vector3(0, .07, .0215), null, .16);   // the legend over the buttons below
 }
 function mfdDraw() { for (const m of MFD.list) m.board.userData.redraw(); }
@@ -3957,7 +4108,7 @@ function railPowerOk(w) { const B = w.parts.barrel; if (!B || B.type !== 'rails'
 // a model laid apart and rebuilt at the centre (path 2), an own build from the machines (path 3), then the depth of the
 // old course, and last the frontier bench: «the same, but you hold it yourself».
 const modelBack = () => { const w = HW(); return !!(w.item && w.item.model && w.housing && compute(w).ready && !STRIP.ghosts); };
-const LESSONS = [
+const HAND_LESSONS = [
   { title: 'Готовое в руки', scale: 'hand',
     why: 'Самое быстрое интересное: готовая проверенная модель. Слева от верстака стенд: на каждой бирке имя, роль и калибр. Возьми любую и стреляй, ничего не собирая.',
     steps: [
@@ -3974,7 +4125,7 @@ const LESSONS = [
       ['Винты в зелёную зону, кабели как были (пунктир)', () => modelBack() || since('model_hung')],
       ['Сними модель (E) и повесь на стенд (Q)', () => since('model_hung') && since('stripped_model')],
     ], ex: null },
-  { title: 'С нуля: рама и первый выстрел', scale: 'hand',
+  { title: 'С нуля: рама и первый выстрел', scale: 'hand', mode: 'kin',
     why: 'Своё оружие начинается с рамы: она решает только класс размера, гнёзда и длину ствола, роль даёт то, что в неё встанет. Ствол, затвор и магазин — самая короткая цепочка выстрела. Кожух ставится последним и снимает мерку с рамы.',
     steps: [
       ['Слиток стали со стеллажа, фрезерный станок МФ: «Рама», малая', () => since('made_housing')],
@@ -3986,7 +4137,7 @@ const LESSONS = [
       ['Кожух СТ-К последним: он раскроется по раме', () => since('shroud')],
       ['Сними оружие (E): роль в паспорте посчитает игра. Огневой рубеж', () => since('measured_kin')],
     ], ex: { scale: 'hand', size: 1, parts: [['barrel', 'barrel', { cal: 1, len: .12 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9'], ['shroud', null, null, 'shroud']] } },
-  { title: 'Длина и баланс', scale: 'hand',
+  { title: 'Длина и баланс', scale: 'hand', mode: 'kin',
     why: 'Длинный ствол дольше разгоняет пулю, но тянет центр тяжести вперёд. Приклад и дульный тормоз возвращают управляемость, прицел показывает кучность. Можно начать с чужой модели: положи «Автомат 5,7» в тиски и меняй, что хочешь.',
     steps: [
       ['Средняя рама (Р-2) в тисках', () => (HW().housing && HW().housing.p.size >= 2) || since('measured_kin_2')],
@@ -3995,7 +4146,7 @@ const LESSONS = [
       ['Прицел СТ-4 или СТ-8', () => since('installed_optic')],
       ['Стенд: замер карабина. Прицел: ПКМ или Z', () => since('measured_kin_2')],
     ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'barrel', { cal: 0, len: .5 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag57'], ['stock', 'stock', { len: .28 }], ['muzzle', 'brake', { ports: 4 }], ['optic', null, null, 'scope']] } },
-  { title: 'Энергия, тепло и логика', scale: 'hand',
+  { title: 'Энергия, тепло и логика', scale: 'hand', mode: 'beam',
     why: 'Лазеру нужны ток, команда и отвод тепла: эти связи проводишь ты. Красный кабель — питание, жёлтый — сигнал, синий — тепло, от выхода (крупный шар) ко входу (малый). Плата между спуском и эмиттером снимает сигнал раньше перегрева.',
     steps: [
       ['Эмиттер на намоточном станке, радиатор на фрезерном', () => since('made_emitter') && since('made_cooler')],
@@ -4005,7 +4156,7 @@ const LESSONS = [
       ['Отсечка 80% на панели верстака', () => since('logic_cut')],
       ['Стенд: держи луч, пока плата не снимет сигнал', () => since('cutoff_fired') && since('measured_beam_logic')],
     ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'emitter', { turns: 6 }], ['power', null, null, 'cell'], ['cool', 'cooler', { fins: 8 }], ['logic', 'logic', {}], ['muzzle', 'lens', {}]] } },
-  { title: 'Конденсатор и рельсы', scale: 'hand',
+  { title: 'Конденсатор и рельсы', scale: 'hand', mode: 'rail',
     why: 'Рельсам нужен удар тока, которого ячейка не даёт сразу. Конденсатор копит заряд и отдаёт его разом. Сведение рельс — это ровная затяжка четырёх винтов: криво затянул — болванка уходит в сторону и теряет энергию.',
     steps: [
       ['Рельсы (вольфрам-медь лучше всего) и конденсатор на 5–6 секций', () => since('made_rails') && since('made_cap')],
@@ -4016,7 +4167,7 @@ const LESSONS = [
       ['Пробей сталь 40 мм полным зарядом', () => since('pierced_rail')],
       ['Стенд: 3 выстрела, один полным зарядом', () => since('measured_rail')],
     ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'rails', { len: .7 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'magS'], ['cap', 'cap', { size: 6 }], ['power', null, null, 'cell2'], ['cool', 'cooler', { fins: 6 }], ['logic', 'logic', {}]] } },
-  { title: 'Проба и паспорт', scale: 'hand',
+  { title: 'Проба и паспорт', scale: 'hand', mode: 'any',
     why: 'Проба стреляет на 125% давления. Если узел не выдержит, сгорит именно он, и паспорт назовёт его. Клеймо СТ-К ставят только после пробы: тогда оружие становится вещью стандарта с историей.',
     steps: [
       ['Неси испытанное оружие в камеру пробы у левой стены', () => since('proof_loaded')],
@@ -4024,7 +4175,7 @@ const LESSONS = [
       ['Брак? Верни на тиски, замени названную деталь, испытай снова', () => since('proof_ok')],
       ['Клеймо на прессе рядом', () => since('stamped')],
     ], ex: null },
-  { title: 'Фронтир: держишь сам', scale: 'hand',
+  { title: 'Фронтир: держишь сам', scale: 'hand', mode: 'any',
     why: 'Чем дальше от центра, тем меньше помогает верстак. На фронтире нет рук и голограмм: тиски, зажимы, лампа, коврик у тисков. Нормального рынка нет, мастера собирают и для себя, и для других. Действия те же.',
     steps: [
       ['Меню среза вверху: «Верстак: фронтир»', () => since('tier_frontier')],
@@ -4032,6 +4183,52 @@ const LESSONS = [
       ['Огневой рубеж: замер. В паспорте: «собрано на фронтире, без номера»', () => since('measured_frontier')],
     ], ex: null },
 ];
+// v4.3: the cradle's own course (Alex: «переключалка для среднего или малого верстака для обучения»): the same three
+// paths at ship scale (a ready model, a model laid apart and put back, an own S1 build), then the test bay
+const SHIP_LESSONS = [
+  { title: 'Стапель: готовое орудие', scale: 'ship',
+    why: 'Средний верстак — стапель для корабельных орудий S1–S3. Детали тяжелее 25 кг носит таль, держат их большие руки из пола. Начни с готовой модели со стенда у стапеля и проверь её в испытательном створе.',
+    steps: [
+      ['Подойди к стапелю справа и нажми на него', () => since('bench_ship')],
+      ['Нажми на модель на стенде у стапеля: таль поставит её', () => since('ship_model_on')],
+      ['Поверни стол: A и D. Колонна поднимет орудие, каретка выведет середину на ось', () => since('swivel_ship')],
+      ['«Принять орудие» на пульте стапеля: заявленное ляжет в паспорт', () => since('ship_accepted')],
+      ['Створ за правыми воротами: на пульте за стеклом «НА СТЕНД», потом «ИСПЫТАНИЕ»', () => since('ship_measured')],
+    ], ex: null },
+  { title: 'Модель: разобрать и откатить', scale: 'ship',
+    why: 'Корабельное орудие разбирается так же, как ручное, только тяжелее: руки снимают детали, таль уносит то, что тяжелее 25 кг, ряды стеллажа стоят в порядке установки. «Откат» возвращает всё как было: детали, винты, кабели.',
+    steps: [
+      ['Модель на стапеле: на пульте стапеля «разобрать» или «всё»', () => since('stripped_model_ship')],
+      ['Смотри, куда уходит каждая деталь: ряды стеллажа, поддон, таль', () => since('stripped_model_ship'), 'hint'],
+      ['«Откат»: детали вернутся на места, с винтами и кабелями', () => since('reverted_ship') || since('model_rebuilt_ship')],
+    ], ex: null },
+  { title: 'Своё орудие S1', scale: 'ship',
+    why: 'Своё корабельное орудие начинается с рамы S1 на большом токарном станке. Ствол 30 мм и затвор — там же, ленту СТ-Л даёт склад у тали. Каждую деталь подносит таль или рука, винты тянешь ты.',
+    steps: [
+      ['Большой токарный станок: рама S1', () => since('made_ship_housing')],
+      ['Там же ствол 30 мм и затвор', () => since('made_ship_barrel') && since('made_ship_action')],
+      ['Рама на стапель: нажми на неё на стеллаже стапеля', () => since('vise_ship')],
+      ['Ствол, затвор и лента СТ-Л со склада у тали', () => { const w = S.wpn.ship; return !!(w.housing && !(w.item && w.item.model) && w.parts.barrel && w.parts.action && w.parts.feed) || since('ship_own_accepted'); }],
+      ['Винты в зелёную зону: рука стапеля держит деталь, пока тянешь', () => since('screwed_ship')],
+      ['«Принять орудие»', () => since('ship_own_accepted')],
+    ], ex: { scale: 'ship', size: 1, parts: [['barrel', 'barrel', { cal: 1, len: 2.6 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'belt']] } },
+  { title: 'Створ: испытание, проба, клеймо', scale: 'ship', mode: 'any',
+    why: 'Корабельное орудие испытывают в створе: таль ставит его в гнездо стенда, как на корабле, ворота измеряют скорость снаряда, остов «Борей» в 320 м показывает кучность. Проба идёт на 125%; клеймо делает орудие модулем стандарта.',
+    steps: [
+      ['Своё орудие на стенд, «ИСПЫТАНИЕ»: скорость в воротах, кучность по остову', () => since('ship_own_measured')],
+      ['«ПРОБА 125%»: если узел не выдержит, паспорт назовёт его', () => since('ship_proof_ok')],
+      ['«КЛЕЙМО»: орудие становится модулем стандарта', () => since('ship_stamp')],
+    ], ex: null },
+];
+const TRACKS = { small: HAND_LESSONS, medium: SHIP_LESSONS, both: HAND_LESSONS.concat(SHIP_LESSONS) };
+const TRACK_NAME = { small: 'малый верстак', medium: 'средний верстак', both: 'оба подряд' };
+let LESSONS = TRACKS[S.course.track] || HAND_LESSONS;
+// the course switch: a new track starts at its first lesson; what was already done stays credited (steps read the flags)
+function setTrack(t) {
+  if (!TRACKS[t] || t === S.course.track) return; S.course.track = t; LESSONS = TRACKS[t]; S.course.i = 0; S.course.doneT = 0; S.course.t0 = S.clock; S.course.got = {};
+  if (S.example) showExample(false); sfx('ok'); mark('course', 'goal', 'cards', 'shelf');
+  say(`Курс: ${TRACK_NAME[t]}. Урок 1: ${LESSONS[0].title}.`); journal(`Курс мастера: ${TRACK_NAME[t]}.`);
+}
 const FREE = { title: 'Свободная мастерская', scale: 'hand',
   why: 'Чертежей нет: любая сборка, которую держат гнёзда и физика. Катушка-ускоритель и стапель открыты. Испытания ниже — для тех, кто хочет проверить руку.',
   steps: [
@@ -4075,17 +4272,16 @@ function predictLine(w) {
   if (c.mode === 'beam') return `луч ${fmtP(s.beam)}, до перегрева ${s.over === Infinity ? 'не перегреется' : fmt(s.over, 1) + ' с'}${s.cut ? `, отсечка ${s.cut}%` : ''}`;
   return `энергия ${fmtE(s.energy)}, пробитие ${fmt(s.pierce)} мм, сведение ${fmt(s.align, 2)}`;
 }
-const LESSON_MODE = [null, null, 'kin', 'kin', 'beam', 'rail', 'any', 'any'];
 function coursePredict() {
-  const L = lesson(); if (L.free) return null; const want = LESSON_MODE[S.course.i]; if (!want) return null;
+  const L = lesson(); if (L.free) return null; const want = L.mode; if (!want) return null;
   const hw = handWeapon(), w = hw ? hw.w : S.wpn[L.scale]; if (!w || !w.housing) return null;
   const m = compute(w).mode; if (!m || (want !== 'any' && m !== want)) return null; return predictLine(w);
 }
 function drawCourse(g, w, h) {
   const L = lesson(), n = LESSONS.length;
-  panel(g, w, h, L.free ? 'СВОБОДНАЯ МАСТЕРСКАЯ' : `КУРС МАСТЕРА · УРОК ${S.course.i + 1} ИЗ ${n}`, '#9bb85a', L.free ? 'чертежей нет' : L.title);
+  panel(g, w, h, L.free ? 'СВОБОДНАЯ МАСТЕРСКАЯ' : `КУРС · ${TRACK_NAME[S.course.track].toUpperCase()} · УРОК ${S.course.i + 1} ИЗ ${n}`, '#9bb85a', L.free ? 'чертежей нет' : L.title);
   // progress pips
-  for (let i = 0; i < n; i++) { g.fillStyle = i < S.course.i ? '#7fc89a' : i === S.course.i ? '#f2b45a' : '#2c3640'; g.fillRect(w * .03 + i * w * .118, h * .16, w * .1, h * .018); }
+  const pw = w * .94 / n; for (let i = 0; i < n; i++) { g.fillStyle = i < S.course.i ? '#7fc89a' : i === S.course.i ? '#f2b45a' : '#2c3640'; g.fillRect(w * .03 + i * pw, h * .16, pw * .86, h * .018); }
   if (!L.free) txt(g, L.title, w * .03, h * .25, h * .065, INK, 600);
   // why, wrapped
   g.font = `500 ${h * .038}px ${FONT}`; const words = L.why.split(' '); let line = '', y = L.free ? h * .26 : h * .33; const lines = [];
@@ -4100,7 +4296,9 @@ function drawCourse(g, w, h) {
 function courseHtml() {
   if (TEST) return; const el = $('course'); if (!el) return; const L = lesson(), first = firstOpen(L);
   const pr = coursePredict();
+  const tr = Object.keys(TRACKS).map(t => `<button data-c="track:${t}" class="${S.course.track === t ? 'on' : ''}">${t === 'small' ? 'Малый' : t === 'medium' ? 'Средний' : 'Оба'}</button>`).join('');
   el.innerHTML = `<div class="ch"><b>${L.free ? 'Свободная мастерская' : `Урок ${S.course.i + 1} из ${LESSONS.length} · ${L.title}`}</b><button data-c="min">${S.courseMin ? '▾' : '▴'}</button></div>`
+    + (S.courseMin ? '' : `<div class="tr">Курс: ${tr}</div>`)
     + (S.courseMin ? '' : `<p class="why">${L.why}</p><ol>${L.steps.map((s, i) => `<li class="${stepOk(L, i) ? 'ok' : i === first ? 'now' : isHint(s) ? 'hint' : ''}">${s[0]}${isHint(s) ? ' <i>по желанию</i>' : ''}</li>`).join('')}</ol>`
     + (pr ? `<p class="pr">Расчёт верстака: ${pr}. Стенд проверит.</p>` : '')
     + `<div class="cb">${L.ex ? `<button data-c="ex">${S.example ? 'Скрыть пример' : 'Пример на гнёздах'} (H)</button>` : ''}${L.free ? '' : '<button data-c="skip">Пропустить урок</button>'}</div>`);
@@ -4695,7 +4893,7 @@ if (!TEST) {
   };
   document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; WORK.on = !!S.mode; WORK.rmb = false; ZH.held = false; if (locked) everLocked = true; else lockLost = performance.now(); stage.classList.toggle('work', workMode()); stage.classList.toggle('locked', locked); if (!locked) { release(); S.scope = false; Object.keys(keys).forEach(k => keys[k] = false); } });
   document.addEventListener('pointerlockerror', lockFail); relock = tryLock;
-  $('go').addEventListener('click', e => { e.stopPropagation(); audioInit(); started = true; start.classList.add('gone'); if (stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest' }); tryLock(); mark('goal', 'bins', 'range', 'ship', 'pass', 'course', 'cards'); say(`Урок 1: ${LESSONS[0].title}. Слева от входа — материал, за ним станки. Карточка курса справа подскажет каждый шаг.`); });
+  $('go').addEventListener('click', e => { e.stopPropagation(); { const r = document.querySelector && document.querySelector('#track input:checked'); if (r && r.value !== S.course.track) { S.course.track = r.value; LESSONS = TRACKS[r.value]; } } audioInit(); started = true; start.classList.add('gone'); if (stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest' }); tryLock(); mark('goal', 'bins', 'range', 'ship', 'pass', 'course', 'cards'); say(`Урок 1: ${LESSONS[0].title}. Слева от входа — материал, за ним станки. Карточка курса справа подскажет каждый шаг.`); });
   const setMouse = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) / r.width * 2 - 1; mouse.y = -(e.clientY - r.top) / r.height * 2 + 1; };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('mousedown', e => {
@@ -4785,7 +4983,7 @@ if (!TEST) {
   $('bench').addEventListener('mouseover', e => { const r = e.target.closest('.ch[data-chain]'); hoverChain(r ? r.dataset.chain : null); HI.row = r; });
   $('bench').addEventListener('mouseleave', () => { hoverChain(null); HI.row = null; });
   $('bench').addEventListener('change', e => { const k = e.target.dataset.l; if (!k) return; setLogic(k, k === 'auto' ? e.target.checked : +e.target.value); });
-  $('course').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.c; if (k === 'min') { S.courseMin = !S.courseMin; courseHtml(); } if (k === 'ex') { if (S.mode) showExample(!S.example); else { S.example = !S.example; courseHtml(); } } if (k === 'skip') skipLesson(); });
+  $('course').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.c; if (k === 'min') { S.courseMin = !S.courseMin; courseHtml(); } if (k === 'ex') { if (S.mode) showExample(!S.example); else { S.example = !S.example; courseHtml(); } } if (k === 'skip') skipLesson(); if (k && k.startsWith('track:')) { setTrack(k.slice(6)); courseHtml(); } });
   $('mpanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !S.panel) return; const pn = S.panel, sc = MACHINES[pn.mid].scale;
     if (b.dataset.t) { pn.type = b.dataset.t; pn.p = defaultParams(pn.type, sc); sfx('detent'); showMachinePanel(); }
@@ -4824,7 +5022,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, CRB, SHIP_STANDING, shipStandAct, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, setTrack, TRACKS, lessonNow: () => lesson(), LOOK, S, P: P, CRB, SHIP_STANDING, shipStandAct, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },
@@ -4832,7 +5030,7 @@ window.__SLICE = {
   torque(uid, i, sec, dir = 1) { screwPress(uid, i, dir, false); for (let t = 0; t < sec; t += 1 / 60) update(1 / 60); if (S.hold) release(); },
   aim(x, y, z) { const dx = x - P.x, dy = y - 1.66, dz = z - P.z; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); update(0); },
   go(x, z) { P.x = x; P.z = z; update(0); },
-  fwdFree, BV, BATCH, portGlow, rebuildCables, hoverChain: k => { hoverChain(k); HI.row = k && typeof document !== 'undefined' ? document.querySelector(`.ch[data-chain="${k}"]`) : null; }, HI, holdFor, heroTarget: () => HERO.obj, heroCam, heroEnd, HERO, weaponBox, freeZone, freeZones, weaponPts, fitPoints, camDir, explodeReport, proofLook,
+  fwdFree, BV, TABLE, tableShape, tableObstacles, tableHit, obbHit, obbOf, BATCH, portGlow, rebuildCables, hoverChain: k => { hoverChain(k); HI.row = k && typeof document !== 'undefined' ? document.querySelector(`.ch[data-chain="${k}"]`) : null; }, HI, holdFor, heroTarget: () => HERO.obj, heroCam, heroEnd, HERO, weaponBox, freeZone, freeZones, weaponPts, fitPoints, camDir, explodeReport, proofLook,
   // the operator's place behind the blast shield, looking through the slit at the chamber door
   standAtDesk() { const dx = PC.x - PCD.x, dz = (PC.z - .62) - PCD.z, l = Math.hypot(dx, dz); P.x = PCD.x - dx / l * 1.15; P.z = PCD.z - dz / l * 1.15; P.yaw = Math.atan2(-dx, -dz); P.pitch = -.2; update(0); },
 };

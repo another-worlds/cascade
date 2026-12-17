@@ -12,9 +12,10 @@ const MFD_INK = { center: { bg: '#0c1218', bar: '#16202a', ink: '#e9e4d8', dim: 
 const mfdInk = () => MFD_INK[BENCH.tier] || MFD_INK.center;
 // text that never runs past its cell: the size comes down until it fits (but not below 85%, the line norm is checked on the frame)
 function txtFit(g, s, x, y, size, maxW, color, weight = 500, font = FONT, align = 'left') { g.font = `${weight} ${size}px ${font}`; const w = g.measureText(s).width; let z = size; if (w > maxW) z = Math.max(size * .85, size * maxW / w); g.font = `${weight} ${z}px ${font}`; let t = s; while (g.measureText(t).width > maxW && t.length > 3) t = t.slice(0, -2) + '…'; txt(g, t, x, y, z, color, weight, font, align); }
-function mfdMake(key, parent, w, h, ppm, draw, pos, rot, minFont, sc = 'hand', page = key) {
-  const b = board(w, h, ppm, (g, W, H) => { const r = [], c0 = MFD.cur, k0 = MFD.curKey, kk = MFD.k; MFD.cur = sc; MFD.curKey = page; MFD.k = sc === 'ship' ? 1.35 : 1; draw(g, W, H, r); MFD.cur = c0; MFD.curKey = k0; MFD.k = kk; m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
-  const m = { key, board: b, w, h, regions: [], draw, minFont: minFont * (sc === 'ship' ? 1.35 : 1), sc }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
+function mfdMake(key, parent, w, h, ppm, draw, pos, rot, minFont, sc = 'hand', page = key, kf) {
+  const K = kf || (sc === 'ship' ? 1.35 : 1);
+  const b = board(w, h, ppm, (g, W, H) => { const r = [], c0 = MFD.cur, k0 = MFD.curKey, kk = MFD.k; MFD.cur = sc; MFD.curKey = page; MFD.k = K; draw(g, W, H, r); MFD.cur = c0; MFD.curKey = k0; MFD.k = kk; m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
+  const m = { key, board: b, w, h, regions: [], draw, minFont: minFont * K, sc }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
 }
 // a region is [x0, y0, x1, y1] in 0..1 of the canvas (y down), an id and the cursor's words for it
 const reg = (r, W, H, x0, y0, x1, y1, id, words) => r.push({ x0: x0 / W, y0: y0 / H, x1: x1 / W, y1: y1 / H, id, words });
@@ -335,11 +336,11 @@ function osbPress(key, id) { MFD.page[key] = id; sfx('click'); tap && tap(); for
 function buildMfds() {
   for (const m of MFD.list) { bunpick(m.board); if (m.board.parent) m.board.parent.remove(m.board); const i = boards.indexOf(m.board); if (i >= 0) boards.splice(i, 1); } MFD.list = []; MFD.by = {};
   const top = RACK.y0 + RACK_ROWS.length * RACK.rise, h = 2.0 - top, pz = BENCH.pegZ;
-  MFD.leds = []; mfdMake('chains', BENCH.rack, .6, .42, 1100, drawChains, new T.Vector3(-.11, top + h * .5, pz + .022), null, .055 * .75); bezel('chains', BENCH.rack, -.11, top + h * .5, pz + .022, .6, .42, 'L');
-  mfdMake('item', BENCH.backdrop, 1.2, .4, 1000, drawItem, new T.Vector3(-6.05, SB.y + .93, -1.93), null, .055 * .75); bezel('item', BENCH.backdrop, -6.05, SB.y + .93, -1.93, 1.2, .4, 'L');
+  MFD.leds = []; mfdMake('chains', BENCH.rack, .6, .42, 1100, drawChains, new T.Vector3(-.11, top + h * .5, pz + .022), null, .055 * .75, 'hand', 'chains', 1.12); bezel('chains', BENCH.rack, -.11, top + h * .5, pz + .022, .6, .42, 'L');
+  mfdMake('item', BENCH.backdrop, 1.5, .5, 900, drawItem, new T.Vector3(-6.05, SB.y + .88, BENCH.Z0 + .02), null, .055 * .75); bezel('item', BENCH.backdrop, -6.05, SB.y + .88, BENCH.Z0 + .02, 1.5, .5, 'L');   // v4.3: on the backdrop, which stands 40 cm further back
   // the cradle's screens on its backdrop and its control desk at the rack's left end (v4.3)
   if (typeof CRB !== 'undefined' && CRB.backdrop) {
-    mfdMake('itemS', CRB.backdrop, 3.0, 1.0, 400, drawItem, new T.Vector3(CR.x - 1.3, 2.62, -2.99), null, .055 * .75, 'ship', 'itemS'); bezel('itemS', CRB.backdrop, CR.x - 1.3, 2.62, -2.99, 3.0, 1.0, 'L');
+    mfdMake('itemS', CRB.backdrop, 3.0, 1.0, 400, drawItem, new T.Vector3(CR.x - 1.3, 2.62, -2.99), null, .055 * .75, 'ship', 'itemS', 1.6); bezel('itemS', CRB.backdrop, CR.x - 1.3, 2.62, -2.99, 3.0, 1.0, 'L');
     mfdMake('chainsS', CRB.backdrop, 1.6, 1.12, 420, drawChains, new T.Vector3(CR.x + 2.45, 2.62, -2.99), null, .055 * .75, 'ship', 'chainsS'); bezel('chainsS', CRB.backdrop, CR.x + 2.45, 2.62, -2.99, 1.6, 1.12, 'L');
     if (!CRB.desk) { const d = new T.Group(); d.position.set(RACK_S.x - RACK_S.w / 2 - .85, 0, RACK_S.z + .55); d.rotation.y = .35; CRB.g.add(d); const B = BM[BENCH.tier] || BM.center; rbox(1.46, .95, .5, B.panel, 0, .475, 0, d, { glow: true });
       const top = new T.Group(); top.position.set(0, 1.02, .05); top.rotation.x = -.55; d.add(top); rbox(1.46, .38, .05, B.dark, 0, 0, -.03, top, { r: .01, seam: false }); CRB.desk = top; }
@@ -348,7 +349,7 @@ function buildMfds() {
   osbPress('item', MFD.page.item); osbPress('chains', MFD.page.chains); if (MFD.by.itemS) { osbPress('itemS', MFD.page.itemS); osbPress('chainsS', MFD.page.chainsS); } buildMechanics();
   mfdMake('standHead', BENCH.stand, 1.3, .12, 1000, drawStandHead, new T.Vector3(0, 2.2, -.33), null, .2 * .85);
   mfdMake('log', BENCH.stand, .9, .26, 1000, drawLog, new T.Vector3(.1, .68, .131), null, .075);
-  mfdMake('rackStock', BENCH.rack, .8, .26, 1000, drawRackStock, new T.Vector3(0, .76, .422), null, .064);
+  mfdMake('rackStock', BENCH.rack, .8, .26, 1000, drawRackStock, new T.Vector3(0, .76, .422), null, .064, 'hand', 'rackStock', 1.12);
   const ap = BENCH.apron; mfdMake('controls', ap, 1.36, .15, 1100, drawControls, new T.Vector3(0, .07, .0215), null, .16);   // the legend over the buttons below
 }
 function mfdDraw() { for (const m of MFD.list) m.board.userData.redraw(); }

@@ -17,7 +17,8 @@ const ARM_M = {
 };
 const ARM_G = { col: new T.CylinderGeometry(.01, .013, 1, 12), boomO: new T.CylinderGeometry(.0085, .0085, 1, 12), boomI: new T.CylinderGeometry(.0058, .0058, 1, 10), ball: new T.SphereGeometry(.016, 14, 10), finger: new T.BoxGeometry(.005, .009, .034), collar: new T.CylinderGeometry(.012, .012, .016, 14) };
 // the holes an arm may use: behind the weapon (further from the camera than the vise), so it never comes between
-function armHoles(sc = 'hand') { return sc === 'ship' ? CRB.grid.map(h => (h.sc = 'ship', h)) : BENCH.grid.filter(h => h.z < VISE.z - .09); }
+// v4.3: not right under the vise either, so a boom never passes through its base
+function armHoles(sc = 'hand') { return sc === 'ship' ? CRB.grid.map(h => (h.sc = 'ship', h)) : BENCH.grid.filter(h => h.z < VISE.z - .09 && Math.hypot(h.x - VISE.x, h.z - VISE.z) > .3 && Math.abs(h.x - VISE.x) < .7); }
 // the cradle's arms are the same tool four times the size: industrial manipulators from the floor (v4.3, С2)
 const ARM_GS = { col: new T.CylinderGeometry(.04, .055, 1, 14), boomO: new T.CylinderGeometry(.034, .034, 1, 14), boomI: new T.CylinderGeometry(.023, .023, 1, 12), ball: new T.SphereGeometry(.065, 14, 10), finger: new T.BoxGeometry(.02, .036, .14), collar: new T.CylinderGeometry(.048, .048, .064, 14) };
 function makeArm(sc = 'hand') {
@@ -38,14 +39,15 @@ function armTake(pt, why, dest) {
   const used = new Set(ARMS.list.filter(a => a.pt).map(a => a.hole));
   pt.mesh.updateMatrixWorld(true);
   for (const z of zs) {
-    const gl = new T.Vector3(b.max.x + .002, b.min.y + sz.y * .35, z), gw = dest ? (dest.parent.updateMatrixWorld(true), dest.parent.localToWorld(gl.clone().applyQuaternion(dest.q || new T.Quaternion()).add(dest.p))) : gl.clone().applyMatrix4(pt.mesh.matrixWorld);
+    // the grip on the part's far side from the player: local +x at the vise, local -x at the cradle (its build group faces the other way)
+    const gl = new T.Vector3(sc === 'ship' ? b.min.x - .002 : b.max.x + .002, b.min.y + sz.y * .35, z), gw = dest ? (dest.parent.updateMatrixWorld(true), dest.parent.localToWorld(gl.clone().applyQuaternion(dest.q || new T.Quaternion()).add(dest.p))) : gl.clone().applyMatrix4(pt.mesh.matrixWorld);
     let best = null, bd = 1e9; for (const h of armHoles(sc)) { if (used.has(h)) continue; const d = Math.hypot(h.x - gw.x, h.z - gw.z) + (sc === 'hand' ? Math.max(0, h.z - (VISE.z - .15)) * 2 : 0); if (d < bd) { bd = d; best = h; } }
     if (!best) break; used.add(best);
     let a = ARMS.list.find(x => !x.pt && x.state === 'idle' && x.sc === sc); if (!a) { a = makeArm(sc); ARMS.list.push(a); }
-    a.pt = pt; a.hole = best; a.grip.copy(gl); a.state = 'rise'; a.t = 0; a.k = 0; a.open = 1; a.lock = false; a.why = why || ''; a.g.visible = true;
+    a.pt = pt; a.hole = best; a.grip.copy(gl); a.state = 'rise'; a.t = 0; a.k = 0; a.open = 1; a.lock = false; a.why = why || ''; a.near = undefined; a.g.visible = true;
     capOpen(best, true); out.push(a);
   }
-  if (out.length) { sfx('slide', .35); ARMS.log.push({ t: S.clock, uid: pt.uid, ev: 'take', n: out.length }); }
+  if (out.length) { sfx('slide', .35); ARMS.log.push({ t: S.clock, uid: pt.uid, ev: 'take', n: out.length }); armsTick(0); }   // posed at once: no frame drawn in an old pose
   return out;
 }
 // let the part go: fingers open, the arm sinks into its socket, the cap closes behind it
@@ -74,9 +76,14 @@ function armsTick(dt) {
     // the wrist goes to the grip point on the part (or, sinking, back down to its hole)
     const pt = a.pt || a.wasPt; let gw;
     if (pt && pt.mesh) { pt.mesh.updateMatrixWorld(true); gw = _aw.copy(a.grip).applyMatrix4(pt.mesh.matrixWorld); } else gw = _aw.set(h.x, floor + (ship ? .4 : .12), h.z);
-    const shoulderY = ship ? Math.min(gw.y - .3, 1.1) : Math.min(gw.y - .05, SB.y + .26), top = new T.Vector3(h.x, floor + (shoulderY - floor) * a.k, h.z);
+    // v4.3: an arm reaches only so far from its socket (hand 0.6 m, cradle 2.4 m): a part further away (still on the rack,
+    // or on its way there) travels alone and the arm waits in its socket, then meets it; no boom across the rack's walls
+    const far = Math.hypot(gw.x - h.x, gw.z - h.z) > (ship ? 2.4 : .6) || gw.y < floor + (ship ? .3 : .05); a.near = (a.near === undefined ? (far ? 0 : 1) : a.near); a.near += ((far ? 0 : 1) - a.near) * Math.min(1, dt * 9);
+    const kk = a.k * a.near; a.g.visible = kk > .02;
+    // by the vise the shoulder rises over the jaws, so the boom comes down onto the part instead of through the jaws
+    const byVise = !ship && Math.hypot(gw.x - VISE.x, gw.z - VISE.z) < .3, shoulderY = ship ? Math.min(gw.y - .3, 1.1) : byVise ? Math.max(gw.y + .04, VISE.y + .06) : Math.min(gw.y - .05, SB.y + .26), top = new T.Vector3(h.x, floor + (shoulderY - floor) * kk, h.z);
     const wrist = gw.clone().add(ship ? new T.Vector3(0, -.05, -.14) : new T.Vector3(0, -.012, -.034));
-    const reach = top.clone().lerp(wrist, ease(a.k));
+    const reach = top.clone().lerp(wrist, ease(byVise ? clamp((kk - .5) * 2, 0, 1) : kk));   // by the vise: up first, then in
     armSeg(a.col, base, top, .008); a.sh.position.copy(top);
     const mid = top.clone().lerp(reach, .45); armSeg(a.bo, top, mid, .0065); armSeg(a.bi, mid, reach, .0042);
     a.wr.position.copy(reach); a.wr.lookAt(gw); a.open += ((a.state === 'hold' && a.k >= 1 ? 0 : 1) - a.open) * Math.min(1, dt * 12);

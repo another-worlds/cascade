@@ -49,20 +49,21 @@ function bbox(w, h, d, mat, x, y, z, parent, shadow = true) { return box(w, h, d
 
 // The stand: models hang in profile on pegs, one above another, each under its own light strip, a tag under it.
 // The panel faces the player; slot 0 is the top one.
-const STAND = { slots: 6, w: 1.34, y0: 1.95, dy: .185, x: -7.3, z: -1.38, yaw: .98 };
+const STAND = { slots: 6, w: 1.34, y0: 1.95, dy: .185, x: -7.75, z: -1.38, yaw: .98 };   // v4.3: the wings stand .45 m further out, so a rifle turns clear
 // The rack: rows are roles in install order, the first (frames) nearest the player and lowest, each next one a step
 // back and up, a tray tilted toward the player (ПВ-027, «Геометрия многоуровневого верстака»; Treston bin rails).
 const RACK_ROWS = [
   ['frame', 'Рамы', .23], ['barrel', 'Стволы', .062], ['action', 'Затворы', .06], ['feed', 'Подача', .07], ['power', 'Питание', .075],
   ['cool', 'Охлаждение', .08], ['logic', 'Логика', .06], ['optic', 'Оптика', .06], ['stock', 'Приклады', .1], ['muzzle', 'Дульные', .06], ['shroud', 'Кожухи', .07],
 ];
-const RACK = { x: -4.92, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26, gap: .014 };
-const STDCAB = { x: -4.02, z: -1.2, yaw: -1.0 };
+const RACK = { x: -4.47, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26, gap: .014 };
+const STDCAB = { x: -3.57, z: -1.2, yaw: -1.0 };
 
 function buildBench(tier) {
   const B = BM[tier] || BM.center, g = new T.Group(); g.name = 'bench-' + tier; scene.add(g); BENCH.g = g;
   // ---- the desk: a top, a slanted front fascia, a plinth; legs hidden behind the fascia ----
-  const X0 = -6.8, X1 = -5.3, Z0 = -1.95, Z1 = -1.05, W = X1 - X0, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2;
+  // v4.3: 2.4 × 1.3 m (was 1.5 × 0.9): a 1.8 m rifle lies clear of the wings and turns a full circle on the vise
+  const X0 = -7.25, X1 = -4.85, Z0 = -2.35, Z1 = -1.05, W = X1 - X0, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2; BENCH.Z0 = Z0;
   bbox(W, .06, Z1 - Z0, B.top, CX, SB.y - .03, CZ, g);
   bbox(W + .02, .02, .03, B.trim, CX, SB.y - .005, Z1 + .005, g, false);   // front edge trim
   { const f = bbox(W, .36, .04, B.panel, CX, SB.y - .24, Z1 - .06, g); f.rotation.x = -.22; BENCH.apron = f; }
@@ -85,9 +86,9 @@ function buildBench(tier) {
     const cyc = new T.Mesh(new T.CylinderGeometry(.12, .12, W + .3, 16, 1, true, 0, Math.PI / 2), B.back); cyc.rotation.z = Math.PI / 2; cyc.rotation.y = 0; cyc.position.set(CX, SB.y + .12, Z0 + .11); cyc.material.side = T.DoubleSide; bd.add(cyc);
     for (const s of [-1, 1]) bbox(.03, 1.25, .06, B.trim, CX + s * (W / 2 + .15), SB.y + .62, Z0 - .02, bd); }
   // ---- the beam: light bar, a tool rail with tools hanging in their outlines ----
-  { const y = 2.3, z = -1.78; bbox(3.3, .09, .14, B.panel, -6.0, y, z, g); if (tier === 'center') bbox(3.2, .012, .05, B.glow, -6.0, y - .05, z + .02, g, false);
+  { const y = 2.3, z = -2.0; bbox(4.2, .09, .14, B.panel, -6.0, y, z, g); if (tier === 'center') bbox(4.1, .012, .05, B.glow, -6.0, y - .05, z + .02, g, false);
     else { cyl(.004, .5, B.dark, VISE.x - .15, y - .25, z + .1, 'y', g, 6); cyl(.09, .07, B.panel, VISE.x - .15, y - .53, z + .1, 'y', g, 16, .05); bbox(.05, .03, .05, std({ color: 0xffe2b0, emissive: 0xffc070, emissiveIntensity: 1.6 }), VISE.x - .15, y - .575, z + .1, g, false); }
-    for (const x of [-7.6, -4.4]) bbox(.06, y - .9, .06, B.trim, x, (y + .9) / 2, -1.92, g);
+    for (const x of [-8.05, -3.95]) bbox(.06, y - .9, .06, B.trim, x, (y + .9) / 2, -2.3, g);
     bbox(2.2, .03, .02, B.trim, -6.0, y - .1, z + .08, g, false);
     const tool = (x, len, r, mat) => { cyl(.004, .05, B.trim, x, y - .13, z + .08, 'y', g, 6); cyl(r, len, mat, x, y - .16 - len / 2, z + .08, 'y', g, 10); };
     tool(-6.85, .16, .008, M.plate); tool(-6.75, .12, .011, B.dark); tool(-5.25, .2, .006, M.plate); tool(-5.15, .09, .013, M.yellow); }
@@ -144,7 +145,7 @@ function buildBench(tier) {
       BENCH.stdSlots.push({ sid, x, y }); pickable(bbox(.32, .26, .3, HIDE, x, y + .12, -.12, cb, false), 'shelf:' + sid, 1); });
     const t = board(.6, .07, 900, signDraw('СТАНДАРТ', 'модули Q500, на защёлке', '#e9e4d8', '#15191e', '#9bb85a'), cb); t.position.set(0, 1.97, .006); }
   // colliders: the player does not walk through the wings
-  solid(-8.0, -6.8, -2.1, -1.0); solid(-5.3, -4.3, -1.95, -.85); solid(-4.3, -3.7, -1.55, -.8); solid(-6.8, -5.3, -2.0, -1.05);
+  solid(-8.45, -7.25, -2.1, -1.0); solid(-4.85, -3.85, -1.95, -.85); solid(-3.85, -3.25, -1.55, -.8); solid(-7.25, -4.85, -2.4, -1.05);
   return g;
 }
 // the frontier bench's own things: a rubber pad by the vise where parts wait, C-clamps, rags, a can of bolts, weld beads
@@ -164,7 +165,7 @@ function rackRow(role) { return BENCH.rows.find(r => r.role === role) || BENCH.r
 // points that the bench camera keeps in the frame besides the weapon: the inner part of the stand, the whole rack
 function benchFramePts() {
   const out = [], v = new T.Vector3();
-  if (BENCH.stand) { BENCH.stand.updateMatrixWorld(true); for (const x of [STAND.w / 2 - .02, -STAND.w * .1]) for (const y of [.95, STAND.y0 + .08]) out.push(BENCH.stand.localToWorld(v.set(x, y, -.3)).clone()); }
+  if (BENCH.stand) { BENCH.stand.updateMatrixWorld(true); for (const x of [STAND.w / 2 - .02, STAND.w * .12]) for (const y of [.95, STAND.y0 + .08]) out.push(BENCH.stand.localToWorld(v.set(x, y, -.3)).clone()); }
   if (BENCH.rack) { BENCH.rack.updateMatrixWorld(true); const zf = .42, zb = .42 - RACK_ROWS.reduce((a, r) => a + r[2] + RACK.gap, 0); for (const x of [-RACK.w / 2, RACK.w / 2]) for (const [y, z] of [[RACK.y0, zf], [RACK.y0 + RACK_ROWS.length * RACK.rise + .03, zb]]) out.push(BENCH.rack.localToWorld(v.set(x, y, z)).clone()); }
   return out;
 }

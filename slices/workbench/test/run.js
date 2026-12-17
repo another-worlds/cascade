@@ -267,6 +267,12 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
   ok(S.tray.ship.filter(p => p.kg > 25).every(p => p.mesh.parent && p.mesh.parent !== G.scene || p.drawer), 'heavy parts lie on the rack rows or the bay, carried by the hoist');
   G.revertBuild(); k2 = 0; while (busy() && k2++ < 3000) G.tick(.1); const it3 = G.takeOff(); ok(it3 === m && it3.sig === sig0, 'undo at the cradle puts the model back as it was: ' + (it3 && it3.name));
   S.allOpen = open0; }
+// ---- v4.3: the course switch: small bench, the cradle, or both in a row; work already done stays credited
+{ const i0 = S.course.i, tr0 = S.course.track; G.setTrack('medium'); G.tick(.2);
+  ok(G.lessonNow().title === 'Стапель: готовое орудие' && S.course.i === 0, 'the cradle course starts at its first lesson: ' + G.lessonNow().title);
+  ok(S.course.got['0:0'] && S.course.got['0:1'], 'what was done at the cradle before is credited (bench, a model on the cradle)');
+  G.setTrack('both'); G.tick(.2); ok(G.TRACKS.both.length === G.TRACKS.small.length + G.TRACKS.medium.length && G.lessonNow().title === G.TRACKS.small[0].title, 'both: the small bench first, then the cradle: ' + G.TRACKS.both.length + ' lessons');
+  G.setTrack(tr0); S.course.i = i0; }
 // goal/describe never throw for any id
 ['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
 console.log('goal:', G.goal());

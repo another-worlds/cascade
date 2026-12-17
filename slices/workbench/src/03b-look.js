@@ -87,7 +87,7 @@ for (const id in machines) {
   const shaftMat = new T.MeshBasicMaterial({ color: 0xffe9d6, transparent: true, opacity: .045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
   const cone = (top, r, h, x, y, z, col) => { const g = new T.CylinderGeometry(top, r, h, 24, 1, true); const m = new T.Mesh(g, col ? shaftMat.clone() : shaftMat); if (col) m.material.color.setHex(col); m.position.set(x, y, z); scene.add(m); LOOK.shafts.push(m); return m; };
   cone(.1, .62, 1.9, SB.x - .38, SB.y + .7 - .95 + .05, SB.z - .2);
-  cone(.3, 1.9, 4.6, CR.x, 5.6 - 2.3, -.5, 0xd8e8ff);
+  cone(.3, 1.9, 4.6, CR.x, 5.6 - 2.3, CR.z + .5, 0xd8e8ff);
   cone(.25, 1.4, 3.8, -9.5, 4.4 - 1.9, 6.2, 0xfff0dc);
   // dust in the bench light
   const n = TEST ? 4 : 140, pos = new Float32Array(n * 3); LOOK.moteV = new Float32Array(n);

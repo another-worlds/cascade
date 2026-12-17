@@ -121,6 +121,8 @@ footer{padding:30px 0 50px;color:var(--muted);font-size:14px;border-top:1px soli
 /* while the lens is open the lesson card shrinks to its title and current step, so the 3D view keeps three quarters of the screen */
 .stage.lensOn .course .why,.stage.lensOn .course .pr,.stage.lensOn .course .cb,.stage.lensOn .course li:not(.now){display:none}
 .course .pr{font:500 13px "IBM Plex Mono",monospace;color:#8fd3e0;margin:6px 0}
+.course .tr{display:flex;align-items:center;gap:4px;margin:6px 0 2px;font-size:12px;color:var(--muted)}.course .tr button{font:600 12px "IBM Plex Sans Condensed",sans-serif;color:var(--muted);background:none;border:1px solid var(--line);border-radius:3px;padding:2px 8px;cursor:pointer}.course .tr button.on{color:#cfe3a0;border-color:#9bb85a;background:rgba(155,184,90,.12)}
+.start .track{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:10px 0 4px;font-size:14px}.start .track span{color:var(--muted)}.start .track label{cursor:pointer}.start .track i{font-style:normal;color:var(--muted);font-size:12px}
 .course .cb{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .course .cb button,.bench button,.mpanel button{font:600 13px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:3px;padding:6px 10px;min-height:34px;cursor:pointer}
 .course .cb button:hover,.bench button:hover,.mpanel button:hover{border-color:var(--glass)}
@@ -295,6 +297,7 @@ html,body{height:100%;overflow:hidden}
       <h1>Собери что угодно, если выдержит физика</h1>
       <p>Чертежей нет. Есть корпус с гнёздами, станки, материалы и твои руки. Ствол, эмиттер или рельсы, затвор, конденсатор, плата, радиатор: каждая деталь встаёт в своё гнездо, держится на винтах с настоящим моментом затяжки, а питание, сигнал и тепло ты проводишь кабелями. Верстак предсказывает, стенд меряет, проба 125% называет слабую деталь.</p>
       <p>Три пути к интересному, по порядку: возьми готовую модель со стенда и стреляй; положи модель в тиски, пусть руки верстака разложат её по стойке, и собери обратно; собери своё с нуля от станков или от чужой модели. Курс из восьми уроков идёт этим путём и кончается на фронтире, где верстак не помогает.</p>
+      <div class="track" id="track"><span>Курс:</span><label><input type="radio" name="track" value="small" checked> малый верстак <i>ручное оружие</i></label><label><input type="radio" name="track" value="medium"> средний верстак <i>стапель, корабельные орудия</i></label><label><input type="radio" name="track" value="both"> оба подряд</label></div>
       <button class="go" id="go" type="button">Войти в мастерскую</button>
       <div class="hint">Мышь захватывается для обзора. Если не захватывается (бывает во встроенном окне), смотри, зажав правую кнопку, и кликай по предметам курсором. За верстаком курсор свободен.</div>
       <div class="hint">Как играть, курс, физика и решения лежат на <a href="https://claude.ai/artifact/9eQKw73wr6iVTgkhDC4Tbf" target="_blank" rel="noopener">отдельной странице</a>.</div>

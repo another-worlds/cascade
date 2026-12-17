@@ -6,9 +6,9 @@
 // Parts here are two to four metres long and up to 220 kg, so a rack row holds a group of roles in install order:
 // frames; barrels; actions and feed; power, heat and logic; aiming and muzzle.
 const CRB = { g: null, stand: null, standSlots: [], rack: null, rows: [], grid: [], backdrop: null, bay: null };
-const STAND_S = { x: 2.55, z: -1.1, yaw: Math.PI / 2 - .42, w: 5.8, levels: [1.0, 2.05, 3.1] };
+const STAND_S = { x: 2.55, z: -.5, yaw: Math.PI / 2 - .42, w: 5.8, levels: [1.0, 2.05, 3.1] };
 const RACK_S_ROWS = [['frame', 'Лафеты', .42], ['barrel', 'Стволы', .34], ['mech', 'Затворы · подача', .42], ['energy', 'Питание · тепло · логика', .42], ['top', 'Наводка · дульные', .36]];
-const RACK_S = { x: CR.x + .7, z: 1.65, yaw: 0, w: 5.2, rise: .17, y0: .22, gap: .06, tilt: .12 };   // in front of the cradle, low: the player looks over it at the gun
+const RACK_S = { x: CR.x + .7, z: 2.85, yaw: 0, w: 5.2, rise: .17, y0: .22, gap: .06, tilt: .12 };   // in front of the cradle, low: the player looks over it at the gun
 const ROW_OF_S = { frame: 'frame', barrel: 'barrel', action: 'mech', feed: 'mech', power: 'energy', cool: 'energy', logic: 'energy', optic: 'top', muzzle: 'top', shroud: 'top', stock: 'top' };
 function buildCradle(tier) {
   const B = BM[tier] || BM.center, g = new T.Group(); g.name = 'cradle-' + tier; scene.add(g); CRB.g = g;
@@ -17,10 +17,10 @@ function buildCradle(tier) {
   const back = tier === 'center' ? std({ color: 0x47505a, roughness: .95, metalness: 0, emissive: 0x1a2028, emissiveIntensity: .4 }) : B.back;
   { const bd = new T.Group(); g.add(bd); CRB.backdrop = bd; bbox(7.6, 3.6, .06, back, CR.x + .4, 2.0, -3.05, bd, false); for (const s of [-1, 1]) bbox(.08, 3.7, .1, B.trim, CR.x + .4 + s * 3.84, 2.0, -3.0, bd); bbox(7.8, .12, .14, B.panel, CR.x + .4, 3.86, -3.0, bd); }
   // the socket floor behind the gun: 25 cm pitch, capped; heavy arms rise from it (С2)
-  { const cells = []; for (let x = CR.x - 2.6; x <= CR.x + 3.4; x += .25) for (let z = -2.55; z <= -1.75; z += .25) cells.push([x, z]);
+  { const cells = []; for (let x = CR.x - 2.6; x <= CR.x + 3.4; x += .25) for (let z = -1.45; z <= -.65; z += .25) cells.push([x, z]);
     const caps = new T.InstancedMesh(new T.CylinderGeometry(.05, .05, .012, 14), B.cap, cells.length), mm = new T.Matrix4(); CRB.grid = [];
     cells.forEach(([x, z], i) => { mm.makeTranslation(x, .006, z); caps.setMatrixAt(i, mm); CRB.grid.push({ x, z, i, used: false }); }); caps.receiveShadow = true; g.add(caps); CRB.caps = caps;
-    rbox(6.4, .02, 1.0, B.top, CR.x + .4, .0, -2.15, g, { r: .006, seam: false }); }
+    rbox(6.4, .02, 1.0, B.top, CR.x + .4, .0, -1.05, g, { r: .006, seam: false }); }
   // left: the ship models' wall, three levels, each a pair of cradle arms and a light strip; turned toward the player
   { const st = new T.Group(); st.position.set(STAND_S.x, 0, STAND_S.z); st.rotation.y = STAND_S.yaw; g.add(st); CRB.stand = st;
     rbox(STAND_S.w + .1, .5, .7, B.panel, 0, .25, .05, st, { glow: true }); rbox(STAND_S.w + .1, 3.4, .1, B.panel, 0, 2.15, -.3, st, { r: .02 }); bbox(STAND_S.w - .1, 3.2, .02, B.standBack, 0, 2.15, -.24, st, false);
@@ -37,7 +37,7 @@ function buildCradle(tier) {
     // the bay: a marked floor pallet at the rack's right end for what does not fit a row (the ship scale's drawer)
     const bay = new T.Group(); bay.position.set(RACK_S.w / 2 + .9, 0, .2); rk.add(bay); CRB.bay = bay; bbox(1.4, .1, 1.8, M.wood, 0, .05, 0, bay); }
   // the light over it all: two long panels under the crane girders
-  for (const x of [CR.x - 1.5, CR.x + 2.0]) { bbox(2.4, .05, .3, B.panel, x, 4.9, -1.2, g, false); bbox(2.3, .012, .22, B.glow.isMeshBasicMaterial ? new T.MeshBasicMaterial({ color: 0xe8f2ff }) : B.glow, x, 4.87, -1.2, g, false); }
+  for (const x of [CR.x - 1.5, CR.x + 2.0]) { bbox(2.4, .05, .3, B.panel, x, 4.9, 0, g, false); bbox(2.3, .012, .22, B.glow.isMeshBasicMaterial ? new T.MeshBasicMaterial({ color: 0xe8f2ff }) : B.glow, x, 4.87, 0, g, false); }
   solid(STAND_S.x - .6, STAND_S.x + .6, STAND_S.z - 2.8, STAND_S.z + 2.8); solid(RACK_S.x - 2.5, RACK_S.x + 2.5, RACK_S.z - 1.0, RACK_S.z + 1.0);
   return g;
 }

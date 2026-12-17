@@ -9,7 +9,7 @@ function spot(color, inten, p, t, angle, shadow, dist = 26, pen = .5) {
   return s;
 }
 { const bl = spot(0xffd9a8, 8, [-6, 3.3, -.9], [-6, .9, -1.6], .35, true, 12); bl.shadow.camera.near = .3; bl.shadow.camera.far = 3; }            // watchmaker lamp, small bench
-spot(0xd8e8ff, 60, [6.5, 5.6, .2], [6.5, 1, -1.2], .75, true, 16);           // cradle
+spot(0xd8e8ff, 60, [6.5, 5.6, 1.4], [6.5, 1, 0], .75, true, 16);           // cradle
 spot(0xe6eef8, 30, [0, 5.4, -3.5], [0, 1, -6.4], .8, false, 14);             // rack and shelves
 spot(0xe6eef8, 26, [-6, 5.4, -3.6], [-6, 1, -5.6], .8, false, 12);           // small machines
 spot(0xe6eef8, 34, [4.5, 5.6, -3.8], [4.5, .8, -5.6], .8, false, 14);        // big machines
@@ -39,7 +39,7 @@ for (let z = -7.5; z <= 7.5; z += 3) { box(24, .3, .2, M.frame, 0, ROOM.h - .15,
 box(24, .25, .5, M.paint, 0, 1.1, -8.95); // a dado band
 // floor markings
 function floorLine(x0, x1, z0, z1, mat = M.yellow) { const w = Math.abs(x1 - x0) || .07, d = Math.abs(z1 - z0) || .07; box(w, .006, d, mat, (x0 + x1) / 2, .004, (z0 + z1) / 2, scene, false); }
-floorLine(3.6, 10.6, -2.6, -2.6); floorLine(3.6, 10.6, .6, .6); floorLine(3.6, 3.6, -2.6, .6); floorLine(10.6, 10.6, -2.6, .6);
+floorLine(3.6, 10.6, -1.4, -1.4); floorLine(3.6, 10.6, 1.8, 1.8); floorLine(3.6, 3.6, -1.4, 1.8); floorLine(10.6, 10.6, -1.4, 1.8);
 floorLine(-11.9, -11.9, 1, 5); floorLine(8, 12, -4, -4); floorLine(8, 12, 3, 3);
 sign('ОРУЖЕЙНАЯ МАСТЕРСКАЯ', 'станция «Каскад-4» · цех 2', 4.6, .7, 0, 4.6, -8.83);   // in front of the wall columns, not behind them (critique §4.10)
 
@@ -49,11 +49,14 @@ const SB = { x: -6, z: -1.5, y: .92 };
 const VISE = { x: -5.95, z: -1.42, y: SB.y + .38 };
 const viseBase = cyl(.11, .03, M.frame, VISE.x, SB.y + .05, VISE.z, 'y', scene, 24), visePost = cyl(.035, .26, M.plate, VISE.x, SB.y + .19, VISE.z);
 const viseHead = new T.Group(); viseHead.position.set(VISE.x, VISE.y, VISE.z); scene.add(viseHead);
-const viseBlock = box(.09, .05, .12, M.frame, 0, -.06, 0, viseHead);
-const jawL = box(.016, .05, .1, M.black, -.03, -.03, 0, viseHead), jawR = box(.016, .05, .1, M.black, .03, -.03, 0, viseHead);
-const viseHandle = cyl(.006, .16, M.plate, .07, -.06, 0, 'x', viseHead, 8);
-const benchSmall = new T.Group(); viseHead.add(benchSmall); benchSmall.rotation.y = Math.PI / 2;
-pickable(box(1.7, .3, .9, HIDE, SB.x, SB.y + .2, SB.z + .02, scene, false), 'bench_small', 0);
+// v4.3: a cross slide between the swivel and the jaws: before a turn it brings the weapon's middle over the axis (05-game.js «стол»)
+box(.34, .012, .03, M.plate, 0, -.088, 0, viseHead);
+const viseSlide = new T.Group(); viseHead.add(viseSlide);
+const viseBlock = box(.09, .05, .12, M.frame, 0, -.06, 0, viseSlide);
+const jawL = box(.016, .05, .1, M.black, -.03, -.03, 0, viseSlide), jawR = box(.016, .05, .1, M.black, .03, -.03, 0, viseSlide);
+const viseHandle = cyl(.006, .16, M.plate, .07, -.06, 0, 'x', viseSlide, 8);
+const benchSmall = new T.Group(); viseSlide.add(benchSmall); benchSmall.rotation.y = Math.PI / 2;
+pickable(box(2.6, .3, 1.3, HIDE, SB.x - .05, SB.y + .2, SB.z - .2, scene, false), 'bench_small', 0);
 // v3's rubber mat is gone: parts lie on the rack (03a-bench.js); traySpot stays only for the ship buffer below
 const traySpot = {};
 // torque driver: lies on the console's front ledge, flies to the screw while torquing
@@ -68,13 +71,17 @@ pickable(cyl(.34, .8, HIDE, SCRAP.x, .4, SCRAP.z, 'y', scene, 8), 'scrap', 0); s
 sign('ЛОМ', 'материал обратно на стеллаж', .7, .2, SCRAP.x, 1.05, SCRAP.z + .34);
 
 // ---------- medium bench: the cradle (стапель) and its buffer table ----------
-const CR = { x: 6.5, z: -1, y: 1.28 };
+const CR = { x: 6.5, z: .2, y: 1.28 };   // v4.3: 1.2 m further from the backdrop, so a 6 m gun turns a full circle
 box(4.6, .18, 1.4, M.yellow, CR.x, .09, CR.z); box(4.4, .12, 1.2, M.black, CR.x, .24, CR.z, scene, false);
 for (const dx of [-1.6, 0, 1.6]) { box(.22, .62, 1.1, M.frame, CR.x + dx, .58, CR.z); box(.5, .08, .9, M.rubber, CR.x + dx, .92, CR.z, scene, false); }
 // a turntable clamp in the middle
 const cradleHead = new T.Group(); cradleHead.position.set(CR.x, .96, CR.z); scene.add(cradleHead);
 cyl(.45, .06, M.frame, 0, .03, 0, 'y', cradleHead, 28);
-const benchMed = new T.Group(); cradleHead.add(benchMed); benchMed.rotation.y = -Math.PI / 2;
+// v4.3: a lifting column and a cross slide: the gun rises clear of the cradle's pads and turns about its own middle
+const cradleCol = cyl(.2, 1, M.plate, 0, .5, 0, 'y', cradleHead, 20); cradleCol.scale.y = .001; cradleCol.visible = false;
+const cradleSlide = new T.Group(); cradleHead.add(cradleSlide);
+box(1.2, .04, .1, M.frame, 0, .08, 0, cradleSlide);
+const benchMed = new T.Group(); cradleSlide.add(benchMed); benchMed.rotation.y = -Math.PI / 2;
 pickable(box(4.6, 1.6, 1.6, HIDE, CR.x, .8, CR.z, scene, false), 'cradle', 0);
 solid(CR.x - 2.3, CR.x + 2.3, CR.z - .7, CR.z + .7);
 const BUF = { x: 5.6, z: 1.65 };
@@ -190,8 +197,8 @@ sign('СРЕДНИЙ ВЕРСТАК · СТАПЕЛЬ', 'корабельные 
 
 // ---------- bridge crane (таль) ----------
 const crane = { hx: 9.5, hz: -1, hy: 4.6, load: null, anim: null, park: [9.8, 1.0] };
-box(10.5, .25, .25, M.yellow, 6.5, 5.7, -7.4, scene, false); box(10.5, .25, .25, M.yellow, 6.5, 5.7, 2.4, scene, false);
-const craneBridge = box(.3, .32, 10, M.yellow, 9.5, 5.55, -2.5); const craneTrolley = box(.6, .3, .5, M.black, 9.5, 5.3, -1);
+box(10.5, .25, .25, M.yellow, 6.5, 5.7, -7.4, scene, false); box(10.5, .25, .25, M.yellow, 6.5, 5.7, 4.2, scene, false);
+const craneBridge = box(.3, .32, 11.8, M.yellow, 9.5, 5.55, -1.6); const craneTrolley = box(.6, .3, .5, M.black, 9.5, 5.3, -1);
 const craneCable = cyl(.012, 1, M.black, 9.5, 5, -1, 'y', scene, 6); const craneHook = new T.Group(); scene.add(craneHook);
 box(.22, .12, .1, M.yellow, 0, 0, 0, craneHook); cyl(.05, .02, M.frame, 0, -.1, 0, 'x', craneHook, 12, .05);
 const craneLoad = new T.Group(); craneHook.add(craneLoad); craneLoad.position.y = -.2;
