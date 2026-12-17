@@ -73,11 +73,11 @@ function objective() {
   }
   if (S.trip === 'out') {
     if (S.unloaded < palNeed()) { if (P.mode === 'seat') return { s: '6 · разгрузка', t: 'F: встать', i: 'Рампа опущена, тележка у лифта', at: null }; return cartSteps(false); }
-    if (!S.receipt) return { s: '7 · расчёт', t: 'Терминал приёмки: получить расчёт', i: 'У стены справа от лифта', at: port(19.45, 1.5, 13) };
+    if (!S.receipt) return { s: '7 · расчёт', t: 'Терминал приёмки: получить расчёт', i: 'У стены справа от лифта', at: port(19.45 + PW, 1.5, 13) };
     if (PAPER.slot.visible) return { s: '7 · расчёт', t: 'Приложи браслет: расчёт', i: '', at: port(PAPER_PORT.x, PAPER_PORT.y, PAPER_PORT.z) };
-    if (S.after < 2) return { s: '8 · последствия', t: 'Водоочистка за окном слева, доска цен справа', i: 'N: прочитать расчёт', at: port(-22, 8, -6) };
+    if (S.after < 2) return { s: '8 · последствия', t: 'Водоочистка за окном слева, доска цен справа', i: 'N: прочитать расчёт', at: port(-22 - PW, 8, -6) };
     if (S.backTaken && S.backLoaded < 2 && BACK.some(b => b.where !== 'hold')) return cartSteps(true);
-    if (P.mode !== 'seat') return { s: '9 · обратный рейс', t: S.backTaken ? 'В кабину, кресло' : 'Взять обратный груз или лететь пустым', i: S.backTaken ? '' : 'Терминал приёмки, или кресло и R', at: S.backTaken ? seatAt() : port(19.45, 1.5, 13) };
+    if (P.mode !== 'seat') return { s: '9 · обратный рейс', t: S.backTaken ? 'В кабину, кресло' : 'Взять обратный груз или лететь пустым', i: S.backTaken ? '' : 'Терминал приёмки, или кресло и R', at: S.backTaken ? seatAt() : port(19.45 + PW, 1.5, 13) };
     return { s: '9 · обратный рейс', t: S.clear ? 'Захваты отпускают' : 'R: запросить выход у Ковша', i: '', at: null };
   }
   if (!S.clamped || S.beam || SNAP) {
@@ -191,7 +191,7 @@ function applyCheckpoint(cp) {
   else if (cp === 'unload') { cpAtPort(); P.mode = 'walk'; P.pos.copy(port(11.8, 0, 26.6)); P.yaw = 0; P.pitch = -.2; }
   else if (cp === 'receipt') {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now;
-    P.mode = 'walk'; P.pos.copy(port(17.3, 0, 13)); P.yaw = -Math.PI / 2; P.pitch = -.15;
+    P.mode = 'walk'; P.pos.copy(port(17.3 + PW, 0, 13)); P.yaw = -Math.PI / 2; P.pitch = -.15;
   }
   else if (cp === 'v2') {   // the K-12 v2 being built (#ship=v2): held still in open space, the pilot on the bridge; F stands up, the decks
     // and the lifts can be walked (the ship counts as clamped: nothing flies), the docks are not built for it yet
@@ -301,7 +301,7 @@ function remoteCam(dt) {
   const back = dir.clone().negate().applyAxisAngle(V(0, 1, 0), RCAM.yaw);
   const inside = c.z < 13.6, hgt = (inside ? 3.9 : 4.6) + RCAM.pitch;
   const want = c.clone().addScaledVector(back, inside ? 3.0 : 3.8); want.y = c.y + hgt;
-  if (inside) { want.y = Math.min(want.y, 5.5); want.x = clamp(want.x, -3.3, 3.3); want.z = Math.max(want.z, -1.5); }
+  if (inside) { want.y = Math.min(want.y, V2ON ? 7.2 : 5.5); want.x = clamp(want.x, -3.3, 3.3); want.z = Math.max(want.z, -1.5); }
   const look = c.clone().addScaledVector(dir, 3.2); look.y = c.y + .7;
   const w = PORT_AT.clone().add(want), l = PORT_AT.clone().add(look);
   if (!RCAM.pos) { RCAM.pos = w.clone(); RCAM.look.copy(l); }
@@ -392,7 +392,7 @@ collectPicks();
     if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
   } else {
     started = true;
-    window.__slice = { plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, PAPER, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
+    window.__slice = { V2, DOCKOFF, plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, PAPER, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
       tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, act, button, onKey, click, cartClick, liftButton, corCheck, objective, applyCheckpoint, fwd, shipMass, calcReceipt,
       focus: () => FOCUS, now: () => now, picks: () => PICKS, camera, scene, PIRS, CMB, MODS, WEAR, FIRE, palNeed, LIFE };
   }

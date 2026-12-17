@@ -37,7 +37,7 @@ function armJob(jobs, done) {
     v2in ? { k: 'call', f: () => { release(j.p, HUB, HUB.worldToLocal(w.clone()), 'ramp', -1); } } : { k: 'call', f: () => { release(j.p, j.parent, j.pos, j.where, j.slot); ARM.done++; redrawAll(); } }, { k: 'wait', d: .4 });
     if (v2in) st.push({ k: 'slide', p: j.p, dur: 3.2, pts: [V(j.pos.x, .02, V2.anchor.rampFoot.z), V(j.pos.x, 3.35, 34), j.pos.clone()], end: () => { j.p.where = 'hold'; j.p.slot = j.slot; play('clunk'); ARM.done++; redrawAll(); } });
   }
-  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: -6 }, { k: 'call', f: () => { ROOF.target = 0; if (V2ON) RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
+  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: GPARK }, { k: 'call', f: () => { ROOF.target = 0; if (V2ON) RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
   ARM.q = st; ARM.step = null; ARM.done = 0; ARM.busy = true; ARM.after = done;
 }
 function armTick(dt) {
@@ -233,19 +233,19 @@ function flyTick(dt) {
   moveShip(dt);
 }
 function floorUnder(p) {
-  if (p.x > -12 && p.x < 12 && p.z > -42 && p.z < 7 && p.y < 12 && Math.hypot(p.x, p.y - 9) < 60) return 0;
+  if (Math.abs(p.x) < BAY.cx + .5 && p.z > BAY.z0 - 2 && p.z < BAY.cz + .7 && p.y < 12 && Math.hypot(p.x, p.y - 9) < 60) return 0;
   const l = p.clone().sub(PORT_AT);
-  if (l.x > -14 && l.x < 14 && l.z > -16 && l.z < 40 && l.y < 13) return PORT_AT.y;
+  if (Math.abs(l.x) < PG.cx && l.z > PG.cz0 + .5 && l.z < 40 && l.y < 13) return PORT_AT.y;
   return -1e9;
 }
 function solid(p) {
-  if (p.z > -46 && p.z < 225 && Math.hypot(p.x, p.y - 9) < 55) {
-    const inBay = p.x > -11.5 && p.x < 11.5 && p.y > -.02 && p.y < 10.8 && p.z < 6.3;
+  if (p.z > BAY.z0 - 6 && p.z < 225 && Math.hypot(p.x, p.y - 9) < 55) {
+    const inBay = Math.abs(p.x) < BAY.cx && p.y > -.02 && p.y < BAY.cy && p.z < BAY.cz;
     if (!inBay) return 'hub';
   }
   const l = p.clone().sub(PORT_AT);
-  const inHangar = l.x > -14 && l.x < 14 && l.y > -.02 && l.y < 12.2 && l.z > -16.5 && l.z < 17;
-  const inMouth = l.x > -9.4 && l.x < 9.4 && l.y > -.02 && l.y < 9.4 && l.z >= 17 && l.z < 80;
+  const inHangar = Math.abs(l.x) < PG.cx && l.y > -.02 && l.y < PG.cy && l.z > PG.cz0 && l.z < 17;
+  const inMouth = Math.abs(l.x) < PG.mcx && l.y > -.02 && l.y < PG.mcy && l.z >= 17 && l.z < 80;
   if (inHangar || inMouth) {
     if (!S.landClear && l.z < 30 && l.z > 17) return 'field';
     return null;
@@ -283,8 +283,8 @@ function hard(what, v) {
 
 // ---------- docking: clamps catch a slow ship over the spot; a beam on request ----------
 function landingSpot() {
-  if (S.trip === 'out' && S.landClear && !S.landed) return { at: PORT_AT.clone().add(DOCKOFF), name: 'port', mid: PORT_AT.clone().add(V(0, 5, 70)).add(DOCKOFF), em: PORT_AT.clone().add(V(0, 18.5, 28)).add(DOCKOFF) };
-  if (S.trip === 'back' && S.dockReq && !S.docked) return { at: V(0, 0, -6).add(DOCKOFF), name: 'hub', mid: V(0, 4, -75).add(DOCKOFF), em: V(0, 17, -36).add(DOCKOFF) };
+  if (S.trip === 'out' && S.landClear && !S.landed) return { at: PORT_AT.clone().add(DOCKOFF), ref: PORT_AT.clone(), name: 'port', mid: PORT_AT.clone().add(V(0, 5, 70)).add(DOCKOFF), em: PORT_AT.clone().add(V(0, 18.5, 28)).add(DOCKOFF) };
+  if (S.trip === 'back' && S.dockReq && !S.docked) return { at: HUBDOCK.clone(), ref: V(0, 0, -6), name: 'hub', mid: HUBDOCK.clone().add(V(0, 4, -69)), em: HUBDOCK.clone().add(V(0, 17, -30)) };
   return null;
 }
 function dockTick() {
@@ -295,13 +295,13 @@ function dockTick() {
   // the port's pad is the whole ring of red lamps (9.4 m): anywhere inside it the clamps catch the ship and pull it to the centre
   const r = sp.name === 'port' ? 8.6 : 5, h = Math.hypot(d.x, d.z);
   if (h < r && d.y < 1.6 && SH.vel.length() < 2.6) clampDown(sp);
-  else if (sp.name === 'hub' && SHIP.position.distanceTo(sp.at) < 245 && SH.vel.length() < 60) beamStart(true);
+  else if (sp.name === 'hub' && SHIP.position.distanceTo(sp.ref) < 245 && SH.vel.length() < 60) beamStart(true);
 }
 function beamStart(auto) {
   if (S.clamped || S.beam || S.cor) return;
   const sp = landingSpot();
   if (!sp) return say(S.trip === 'out' && !S.landClear ? 'Луч дают после разрешения на посадку: R' : 'Луча здесь нет');
-  const d = SHIP.position.distanceTo(sp.at);
+  const d = SHIP.position.distanceTo(sp.ref);   // the beam's range counts from the dock's mouth side, the same for either ship
   if (d > 260) { if (!auto) say('Луч берёт с 250 м, сейчас ' + Math.round(d) + ' м'); return; }
   S.beam = { t: 0, dur: clamp(6 + d / 40, 6, 13), p0: SHIP.position.clone(), q0: SHIP.quaternion.clone(), sp };
   SH.vel.set(0, 0, 0); play('mag');
@@ -318,8 +318,8 @@ function beamTick(dt) {
 function padHint() {
   if (S.trip !== 'out' || S.landed) return;
   const l = SHIP.position.clone().sub(PORT_AT);
-  if (!(l.x > -14 && l.x < 14 && l.z > -16.5 && l.z < 17 && l.y < 1.6)) return;
-  const v = SH.vel.length(), h = Math.hypot(l.x, l.z);
+  if (!(Math.abs(l.x) < PG.cx && l.z > PG.cz0 && l.z < 17 && l.y < 1.6)) return;
+  const v = SH.vel.length(), h = Math.hypot(l.x - DOCKOFF.x, l.z - DOCKOFF.z);   // to the pad's centre
   if (S.padHintAt && now - S.padHintAt < 4) return;
   let msg = '';
   if (!S.landClear) msg = 'Захваты не работают без разрешения: R, запрос посадки';

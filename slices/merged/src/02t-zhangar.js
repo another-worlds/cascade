@@ -66,15 +66,16 @@ function hangarDress(g, o) {
 {
   hangarDress(HUB, {
     seed: 11,
-    stacks: [[-16.2, 18.2, 4], [15.8, -9, 3], [-15.6, -26, 5]],
+    stacks: [[-16.2, 18.2, 4], [15.8 + BAY.x1 - 18, -9, 3], [-15.6 + BAY.x0 + 18, -26, 5]],   // v2: the two by the ship's flanks go out to the walls
     cones: [[-6.6, -22.6], [6.6, -22.6], [-7.6, 3], [16.6, 12.4], [16.6, 11.6], [12.0, 12.6]],
-    walks: [[-17.4, 19.4, 5.6, 19.4, 5.2, -1], [16.6, -30, 16.6, 10, 5.2, 1]], solid: HG_SOLID,
+    walks: [[-17.4, 19.4, 5.6, 19.4, 5.2, -1], [BAY.x1 - 1.4, BAY.z0 + 10, BAY.x1 - 1.4, 10, 5.2, 1]], solid: HG_SOLID,
     drums: [[-8.2, -18.5]], loaders: [[12.2, -15.5, .4]],
-    columns: [[-17.15, -4, Math.PI / 2], [17.15, -20, -Math.PI / 2]],
-    floorNum: [[0, -34, Math.PI, 9]], floorWalk: [[-9, 14, Math.PI / 2], [9, -14, Math.PI / 2]], floorWarn: [[12.1, 2.1, 0]],
-    haze: [[0, .35, -10, 34, 56, 0xbfd0e0, .05], [0, 1.6, -36, 34, 10, 0x8fb4ff, .06]],
-    beams: [[0, 17.8, -39.6, 30, 18, 0, -.5, 0x8fb4ff, .07]],   // the ceiling shafts are 06c's; this is the cold spill from the mouth
-    edge: [[-5.6, -21.4, -5.6, 9.4, 30, 0xf0b22e], [5.6, -21.4, 5.6, 9.4, 30, 0xf0b22e], [-5.6, 9.6, 5.6, 9.6, 10, 0xf0b22e], [-5.6, -21.6, 5.6, -21.6, 10, 0xf0b22e]],
+    columns: [[BAY.x0 + .85, -4, Math.PI / 2], [BAY.x1 - .85, -20, -Math.PI / 2]],
+    floorNum: [[0, BAY.z0 + 6, Math.PI, 9]], floorWalk: [[-9, 14, Math.PI / 2], [9, -14, Math.PI / 2]], floorWarn: [[12.1, 2.1, 0]],
+    haze: [[0, .35, BZ, BW - 2, BD - 4, 0xbfd0e0, .05], [0, 1.6, BAY.z0 + 4, BW - 2, 10, 0x8fb4ff, .06]],
+    beams: [[0, BAY.y1 - .2, BAY.z0 + .4, BW - 6, BAY.y1, 0, -.5, 0x8fb4ff, .07]],   // the ceiling shafts are 06c's; this is the cold spill from the mouth
+    edge: (() => { const c = HUBDOCK.z, L = V2ON ? 36 : 15.4, Wd = V2ON ? 9.2 : 5.6, n = V2ON ? 60 : 30;   // round the cradle outline (02-world)
+      return [[-Wd, c - L, -Wd, c + L, n, 0xf0b22e], [Wd, c - L, Wd, c + L, n, 0xf0b22e], [-Wd, c + L + .2, Wd, c + L + .2, 10, 0xf0b22e], [-Wd, c - L - .2, Wd, c - L - .2, 10, 0xf0b22e]]; })(),
   });
   HG_SOLID.push({ g: HUB, x0: 11.3, x1: 13.1, z0: -17.1, z1: -13.9, y0: -1, y1: 3 }, { g: HUB, x0: -8.6, x1: -7.8, z0: -18.9, z1: -18.1, y0: -1, y1: 1 });
   // the freight elevator in the back corner: a 3.2 x 4 m deck that rises 5.2 m to the store gallery on the back wall in 5 s and

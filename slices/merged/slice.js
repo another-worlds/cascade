@@ -17,6 +17,16 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const smooth = t => t * t * (3 - 2 * t);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+// #ship=v2: the 90 m K-12 (02s5, 02s6). Its docks grow round it: the hub's bay and the port's hangar (02-world, 03-port)
+const V2ON = /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
+// where the ship stands in a dock, relative to the old K-12's spot. At the port the 90 m v2 stands 24.7 m further in, so the foot
+// of its ramp (hold floor 2.7, hinge at z 34, 7.9 m at 20°) lands where the old ramp's foot was (z 16.75): the cart's guide and
+// the lift keep their places. At the hub it stands 15.2 m further still, its tail at z -4, so the crane's stacks stay behind it
+const DOCKOFF = V2ON ? V(0, 0, 16.75 - (34 + 7.9 * Math.cos(20 * Math.PI / 180))) : V(0, 0, 0);
+const HUBDOCK = V(0, 0, -6).add(DOCKOFF).add(V(0, 0, V2ON ? -15.2 : 0));
+// the port hangar's inside: half-width, height, back wall; the mouth's half-width and lintel; the ship's centre limits inside
+const PG = V2ON ? { x: 42, y: 28, z0: -86, mx: 38, my: 25, cx: 11.6, cy: 7.6, cz0: -36, mcx: 7.6, mcy: 6.6 } : { x: 22, y: 20, z0: -30, mx: 16, my: 17, cx: 14, cy: 12.2, cz0: -16.5, mcx: 9.4, mcy: 9.4 };
+const PW = PG.x - 22;   // how far the side walls (and what hangs on them) moved out
 function rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 let now = 0;
 const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
@@ -240,36 +250,38 @@ function label(c, w, h, txt, o = {}) {
 // ================= Station ST-400: the hub spindle with dock 2, the ring around it =================
 // world frame: dock bay x[-18,18] y[0,18] z[-40,20], open toward -z (space). The ship docks at (0,0,-6), nose to -z.
 const HUB = new T.Group(); scene.add(HUB);
-const BAY = { x0: -18, x1: 18, y1: 18, z0: -40, z1: 20 };
+// v2: 80 x 26 m and 124 m deep, the 90 m ship's nose 8 m inside the mouth; cx/cy/cz: where the ship's centre may be inside
+const BAY = V2ON ? { x0: -40, x1: 40, y1: 26, z0: -104, z1: 20, cx: 9.6, cy: 7.6, cz: -22 } : { x0: -18, x1: 18, y1: 18, z0: -40, z1: 20, cx: 11.5, cy: 10.8, cz: 6.3 };
+const BW = BAY.x1 - BAY.x0, BD = BAY.z1 - BAY.z0, BZ = (BAY.z0 + BAY.z1) / 2;
 const bayLights = [];
 const HUB_CLAMPS = [];
 const HUBFF = {}, HUBRING = {};
 {
   const g = HUB;
-  const floor = box(36, .4, 60, M.floor, 0, -.2, -10, g);
+  const floor = box(BW, .4, BD, M.floor, 0, -.2, BZ, g);
   floor.material = M.floor;
-  box(36, .4, 60, M.wall, 0, 18.2, -10, g);
-  box(.4, 18.4, 60, M.wall, -18.2, 9, -10, g);
-  box(.4, 18.4, 60, M.wall, 18.2, 9, -10, g);
-  box(36.8, 18.4, .4, M.wall, 0, 9, 20.2, g);
+  box(BW, .4, BD, M.wall, 0, BAY.y1 + .2, BZ, g);
+  box(.4, BAY.y1 + .4, BD, M.wall, BAY.x0 - .2, BAY.y1 / 2, BZ, g);
+  box(.4, BAY.y1 + .4, BD, M.wall, BAY.x1 + .2, BAY.y1 / 2, BZ, g);
+  box(BW + .8, BAY.y1 + .4, .4, M.wall, 0, BAY.y1 / 2, BAY.z1 + .2, g);
   // ribs along the walls and ceiling
   const stripM = glow(0xfff0d8, 2.2);   // one material for every strip, so the batcher merges them into one draw
-  for (let z = -36; z <= 16; z += 8) {
-    box(.8, 18, .9, M.hullDark, -17.6, 9, z, g); box(.8, 18, .9, M.hullDark, 17.6, 9, z, g);
-    box(36, .9, .9, M.hullDark, 0, 17.5, z, g);
+  for (let z = BAY.z0 + 4; z <= BAY.z1 - 4; z += 8) {
+    box(.8, BAY.y1, .9, M.hullDark, BAY.x0 + .4, BAY.y1 / 2, z, g); box(.8, BAY.y1, .9, M.hullDark, BAY.x1 - .4, BAY.y1 / 2, z, g);
+    box(BW, .9, .9, M.hullDark, 0, BAY.y1 - .5, z, g);
     // a light strip between ribs
-    const ls = box(.3, .12, 5.2, stripM, -8, 17.0, z + 4, g); ls.castShadow = false;
-    const ls2 = box(.3, .12, 5.2, stripM, 8, 17.0, z + 4, g); ls2.castShadow = false;
+    for (const x of V2ON ? [-24, -8, 8, 24] : [-8, 8]) { const ls = box(.3, .12, 5.2, stripM, x, BAY.y1 - 1, z + 4, g); ls.castShadow = false; }
   }
   // floor markings: the docking cradle outline and walkways
   const mark = (w, d, x, z, c = 0xe3b021) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshStandardMaterial({ color: c, roughness: .6 })); m.rotation.x = -Math.PI / 2; m.position.set(x, .005, z); g.add(m); };
-  mark(.25, 30, -5.4, -6); mark(.25, 30, 5.4, -6); mark(11, .25, 0, 9.2); mark(11, .25, 0, -21.2);
+  { const c = HUBDOCK.z, L = V2ON ? 72 : 30, Wd = V2ON ? 9 : 5.4;   // the cradle outline round the ship's spot
+    mark(.25, L, -Wd, c); mark(.25, L, Wd, c); mark(2 * Wd + .25, .25, 0, c + L / 2); mark(2 * Wd + .25, .25, 0, c - L / 2); }
   mark(.2, 24, -9, 8, 0x6db3c0); mark(.2, 12, 9, 6, 0x6db3c0);
   const two = new T.Mesh(new T.PlaneGeometry(6, 6), new T.MeshBasicMaterial({ map: canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(227,176,33,.85)'; c.font = '700 220px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('2', w / 2, h / 2 + 10); }), transparent: true, depthWrite: false }));
   two.rotation.x = -Math.PI / 2; two.position.set(0, .01, 12.6); g.add(two);
   // the docking cradle: yellow clamp arms that hold the ship's skids
-  for (const [x, z] of [[-3.6, -14], [3.6, -14], [-3.6, 2], [3.6, 2]]) {
-    const c = new T.Group(); c.position.set(x, 0, z); g.add(c);
+  for (const [x, z] of V2ON ? [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]] : [[-3.6, -8], [3.6, -8], [-3.6, 8], [3.6, 8]]) {   // under the skids (v2: the gear, 02s5)
+    const c = new T.Group(); c.position.set(x, 0, z + HUBDOCK.z); g.add(c);
     box(1.4, .5, 1.8, M.yellow, 0, .25, 0, c); box(.6, 1.1, .6, M.dark, x < 0 ? -.4 : .4, .8, 0, c);
     HUB_CLAMPS.push(c);
   }
@@ -277,7 +289,7 @@ const HUBFF = {}, HUBRING = {};
   const sign = new T.Mesh(new T.PlaneGeometry(8, 2.2), new T.MeshBasicMaterial({ map: canvasTex(512, 140, (c, w, h) => { c.fillStyle = '#121820'; c.fillRect(0, 0, w, h); c.fillStyle = '#e3b021'; c.fillRect(0, h - 14, w, 14); c.fillStyle = '#F3F1EC'; c.font = '700 86px ' + FT; c.textBaseline = 'middle'; c.fillText('СТ-400 · ДОК 2', 22, 62); }) }));
   sign.position.set(0, 14.2, 19.95); sign.rotation.y = Math.PI; g.add(sign);
   // the force field across the mouth: faint, cold, shimmering at the edges
-  const ff = new T.Mesh(new T.PlaneGeometry(36, 18), new T.ShaderMaterial({
+  const ff = new T.Mesh(new T.PlaneGeometry(BW, BAY.y1), new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
     uniforms: { t: { value: 0 }, c: { value: new T.Color(0x6db3c0) }, a: { value: .22 } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
@@ -285,21 +297,23 @@ const HUBFF = {}, HUBRING = {};
       void main(){ vec2 e = min(vU, 1.-vU); float edge = smoothstep(.06,.0,min(e.x*2.,e.y)); float sc = .5+.5*sin(vU.y*220.+t*3.);
       float w = .5+.5*sin(vU.x*13.+t*.7+sin(vU.y*7.+t)); gl_FragColor = vec4(c, a*(.12 + .18*w*sc + edge*.9)); }`
   }));
-  ff.position.set(0, 9, -39.8); ff.rotation.y = Math.PI; g.add(ff); HUBFF.m = ff;
+  ff.position.set(0, BAY.y1 / 2, BAY.z0 + .2); ff.rotation.y = Math.PI; g.add(ff); HUBFF.m = ff;
   // the spindle outside: a long cylinder, a front cap with the mouth cut in it, banks of lights
   const R = 46, cy = 9;
-  const sp = new T.Mesh(new T.CylinderGeometry(R, R, 260, 48, 1, true), M.hull); sp.rotation.x = Math.PI / 2; sp.position.set(0, cy, 90); g.add(sp);
+  const spL = 220 - (BAY.z0 - 2);   // from the front cap to z 220
+  const sp = new T.Mesh(new T.CylinderGeometry(R, R, spL, 48, 1, true), M.hull); sp.rotation.x = Math.PI / 2; sp.position.set(0, cy, 220 - spL / 2); g.add(sp);
   const sh = new T.Shape(); sh.absarc(0, 0, R, 0, Math.PI * 2, false);
-  const hole = new T.Path(); hole.moveTo(-18, -cy); hole.lineTo(18, -cy); hole.lineTo(18, 18 - cy); hole.lineTo(-18, 18 - cy); hole.lineTo(-18, -cy); sh.holes.push(hole);
+  const hole = new T.Path(); hole.moveTo(BAY.x0, -cy); hole.lineTo(BAY.x1, -cy); hole.lineTo(BAY.x1, BAY.y1 - cy); hole.lineTo(BAY.x0, BAY.y1 - cy); hole.lineTo(BAY.x0, -cy); sh.holes.push(hole);
   const cap = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false, curveSegments: 48 }), M.hullDark);
-  cap.position.set(0, cy, -42); g.add(cap);
+  cap.position.set(0, cy, BAY.z0 - 2); g.add(cap);
   // mouth frame with hazard stripes
-  box(40, 1.2, 1.4, M.hazard, 0, -.6, -41.2, g); box(40, 1.2, 1.4, M.hazard, 0, 18.6, -41.2, g);
-  box(1.2, 20, 1.4, M.hazard, -18.6, 9, -41.2, g); box(1.2, 20, 1.4, M.hazard, 18.6, 9, -41.2, g);
-  for (let i = 0; i < 10; i++) { blinker(g, -19.5, -1 + i * 2.2, -42.5, 0x7fd8a0, 2.4, i * .12, 1.6); blinker(g, 19.5, -1 + i * 2.2, -42.5, 0xe2574c, 2.4, i * .12, 1.6); }
+  { const z = BAY.z0 - 1.2;
+    box(BW + 4, 1.2, 1.4, M.hazard, 0, -.6, z, g); box(BW + 4, 1.2, 1.4, M.hazard, 0, BAY.y1 + .6, z, g);
+    box(1.2, BAY.y1 + 2, 1.4, M.hazard, BAY.x0 - .6, BAY.y1 / 2, z, g); box(1.2, BAY.y1 + 2, 1.4, M.hazard, BAY.x1 + .6, BAY.y1 / 2, z, g);
+    for (let i = 0; i < Math.round(BAY.y1 / 1.8); i++) { blinker(g, BAY.x0 - 1.5, -1 + i * 2.2, z - 1.3, 0x7fd8a0, 2.4, i * .12, 1.6); blinker(g, BAY.x1 + 1.5, -1 + i * 2.2, z - 1.3, 0xe2574c, 2.4, i * .12, 1.6); } }
   // windows and service lights scattered over the spindle
   const r = rng(9);
-  for (let i = 0; i < 70; i++) { const a = r() * Math.PI * 2, z = -30 + r() * 240; lamp(g, Math.cos(a) * (R + .6), cy + Math.sin(a) * (R + .6), z, r() < .7 ? 0xffd9a8 : 0x9fd6ff, 2.2 + r() * 2, 2.5); }
+  for (let i = 0; i < 70; i++) { const a = r() * Math.PI * 2, z = BAY.z0 + 10 + r() * (210 - BAY.z0); lamp(g, Math.cos(a) * (R + .6), cy + Math.sin(a) * (R + .6), z, r() < .7 ? 0xffd9a8 : 0x9fd6ff, 2.2 + r() * 2, 2.5); }
   // the ring: slow, huge, lit windows; four spokes
   const ring = new T.Group(); ring.position.set(0, cy, 150); g.add(ring); HUBRING.g = ring;
   const winTex = canvasTex(1024, 64, (c, w, h) => { c.fillStyle = '#4a5058'; c.fillRect(0, 0, w, h); const rr = rng(3); for (let x = 4; x < w; x += 9) for (let y = 14; y < 50; y += 13) { if (rr() < .55) { c.fillStyle = rr() < .8 ? '#ffd9a0' : '#bfe6ff'; c.fillRect(x, y, 5, 7); } } c.fillStyle = '#2a2e34'; for (let x = 0; x < w; x += 128) c.fillRect(x, 0, 6, h); });
@@ -310,17 +324,19 @@ const HUBFF = {}, HUBRING = {};
   for (let i = 0; i < 24; i++) blinker(ring, Math.cos(i / 24 * Math.PI * 2) * 356, Math.sin(i / 24 * Math.PI * 2) * 356, 0, 0xe2574c, 2, i * .08, 9);
   // bay lighting: warm overhead, a cold spill from the mouth, one shadow lamp over the stack and the ship's tail
   const sl = new T.SpotLight(0xffe7c8, 3.2, 70, .75, .55, 1.2); sl.position.set(4, 17, 6); sl.target.position.set(4, 0, 0); sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -.0004; g.add(sl); g.add(sl.target);
-  for (const [x, z] of [[-9, -20], [9, -20], [-10, 10], [0, -6]]) { const p = new T.PointLight(0xffe2bf, 1.6, 34, 1.5); p.position.set(x, 15.5, z); g.add(p); bayLights.push(p); }
-  const cold = new T.PointLight(0x8fb4ff, 1.2, 50, 1.6); cold.position.set(0, 9, -34); g.add(cold);
+  for (const [x, z] of V2ON ? [[-22, -80], [22, -80], [-22, -46], [22, -46], [-22, -14], [22, -14], [-10, 10], [10, 10]] : [[-9, -20], [9, -20], [-10, 10], [0, -6]]) { const p = new T.PointLight(0xffe2bf, 1.6, V2ON ? 44 : 34, 1.5); p.position.set(x, BAY.y1 - 2.5, z); g.add(p); bayLights.push(p); }
+  const cold = new T.PointLight(0x8fb4ff, 1.2, 50, 1.6); cold.position.set(0, 9, BAY.z0 + 6); g.add(cold);
 }
 
 // gantry: rails high on both walls, a bridge running along z, a trolley along x, a spreader on four cables
-const GANTRY = { z: -6, x: 0, h: 13, open: 0, grip: false };
+// v2: the rails go up 6.5 m (the ship is 18 m tall) and out to the walls; the bridge parks behind the ship's tail (z -4)
+const GY = V2ON ? 6.5 : 0, GPARK = V2ON ? 6 : -6;
+const GANTRY = { z: GPARK, x: 0, h: 13, open: 0, grip: false };
 {
   const g = HUB;
-  box(.8, .8, 44, M.yellow, -17.4, 15.2, -4, g); box(.8, .8, 44, M.yellow, 17.4, 15.2, -4, g);
-  const br = GANTRY.bridge = new T.Group(); g.add(br);
-  box(35, 1.1, 1.4, M.yellow, 0, 15.9, 0, br); box(35, .4, .4, M.dark, 0, 15.1, .55, br); box(35, .4, .4, M.dark, 0, 15.1, -.55, br);
+  box(.8, .8, 44, M.yellow, BAY.x0 + .6, 15.2 + GY, -4, g); box(.8, .8, 44, M.yellow, BAY.x1 - .6, 15.2 + GY, -4, g);
+  const br = GANTRY.bridge = new T.Group(); br.position.y = GY; g.add(br);
+  box(BW - 1, 1.1, 1.4, M.yellow, 0, 15.9, 0, br); box(BW - 1, .4, .4, M.dark, 0, 15.1, .55, br); box(BW - 1, .4, .4, M.dark, 0, 15.1, -.55, br);
   const tr = GANTRY.trolley = new T.Group(); br.add(tr);
   box(3.2, 1.2, 2.4, M.dark, 0, 15.0, 0, tr); lamp(tr, 0, 14.3, 1.3, 0xf08a4b, 1, 3);
   const sp = GANTRY.spreader = new T.Group(); tr.add(sp);
@@ -331,8 +347,8 @@ const GANTRY = { z: -6, x: 0, h: 13, open: 0, grip: false };
   for (const [x, z] of [[-1, -2], [1, -2], [-1, 2], [1, 2]]) { const c = cyl(.04, .04, 1, M.dark, 6, tr); c.position.set(x, 0, z); c.castShadow = false; GANTRY.cables.push(c); }
 }
 function gantrySet() {
-  GANTRY.bridge.position.z = GANTRY.z; GANTRY.trolley.position.x = GANTRY.x; GANTRY.spreader.position.y = GANTRY.h;
-  for (const c of GANTRY.cables) { const L = Math.max(.1, 14.4 - GANTRY.h); c.scale.y = L; c.position.y = GANTRY.h + L / 2 + .1; }
+  GANTRY.bridge.position.z = GANTRY.z; GANTRY.trolley.position.x = GANTRY.x; GANTRY.spreader.position.y = GANTRY.h - GY;   // the spreader's y is in the bridge's frame
+  for (const c of GANTRY.cables) { const L = Math.max(.1, 14.4 - GANTRY.h + GY); c.scale.y = L; c.position.y = GANTRY.h - GY + L / 2 + .1; }
   for (const m of GANTRY.mags) m.material.color.set(GANTRY.grip ? 0x7fd8a0 : 0xf08a4b).multiplyScalar(3);
 }
 
@@ -479,17 +495,11 @@ PAL.forEach((p, i) => putAt(p, HUB, STACK[i]));
 //             (wave 2: the airlock sits where the pirates' tug docks in 06j, port side at z -6; SHIPANCHOR at the end of this file)
 //   cockpit   z[-15.9, -11.6] the seat, the dash, two consoles, the canopy
 // Every wall and every piece of furniture you can walk into is made by solidBox(): the same box is the mesh and the collision.
-const SHIP = new T.Group(); SHIP.position.set(0, 0, -6); scene.add(SHIP);
+const SHIP = new T.Group(); SHIP.position.copy(HUBDOCK); scene.add(SHIP);
 const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: [], nav: [], doors: [], props: {} };
 // the bridge's frame: the cockpit is built in its old coordinates inside CKROOT, which puts it on the upper deck in the nose
 // (#ship=v2, the 90 m K-12 being built: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
-const V2ON = /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
 const CK_OFF = V2ON ? V(0, 6.9, -31.1) : V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
-// where the ship stands in a dock, relative to the old K-12's spot: the 90 m v2 stands 24.7 m further in, so the foot of its
-// ramp (hold floor 2.7, hinge at z 34, 7.9 m at 20°) lands where the old ramp's foot was (z 16.75): the docks' cargo lanes,
-// the port's cart and lift and the hub's crane keep their places behind the ship
-const DOCKOFF = V2ON ? V(0, 0, 16.75 - (34 + 7.9 * Math.cos(20 * Math.PI / 180))) : V(0, 0, 0);
-SHIP.position.add(DOCKOFF);
 if (V2ON) { HOLD[0].set(-2.4, 3.35, 25.8); HOLD[1].set(2.4, 3.35, 25.8); }   // v2: the two slots by the ramp in its hold (02s6)
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
@@ -1727,15 +1737,16 @@ function hangarDress(g, o) {
 {
   hangarDress(HUB, {
     seed: 11,
-    stacks: [[-16.2, 18.2, 4], [15.8, -9, 3], [-15.6, -26, 5]],
+    stacks: [[-16.2, 18.2, 4], [15.8 + BAY.x1 - 18, -9, 3], [-15.6 + BAY.x0 + 18, -26, 5]],   // v2: the two by the ship's flanks go out to the walls
     cones: [[-6.6, -22.6], [6.6, -22.6], [-7.6, 3], [16.6, 12.4], [16.6, 11.6], [12.0, 12.6]],
-    walks: [[-17.4, 19.4, 5.6, 19.4, 5.2, -1], [16.6, -30, 16.6, 10, 5.2, 1]], solid: HG_SOLID,
+    walks: [[-17.4, 19.4, 5.6, 19.4, 5.2, -1], [BAY.x1 - 1.4, BAY.z0 + 10, BAY.x1 - 1.4, 10, 5.2, 1]], solid: HG_SOLID,
     drums: [[-8.2, -18.5]], loaders: [[12.2, -15.5, .4]],
-    columns: [[-17.15, -4, Math.PI / 2], [17.15, -20, -Math.PI / 2]],
-    floorNum: [[0, -34, Math.PI, 9]], floorWalk: [[-9, 14, Math.PI / 2], [9, -14, Math.PI / 2]], floorWarn: [[12.1, 2.1, 0]],
-    haze: [[0, .35, -10, 34, 56, 0xbfd0e0, .05], [0, 1.6, -36, 34, 10, 0x8fb4ff, .06]],
-    beams: [[0, 17.8, -39.6, 30, 18, 0, -.5, 0x8fb4ff, .07]],   // the ceiling shafts are 06c's; this is the cold spill from the mouth
-    edge: [[-5.6, -21.4, -5.6, 9.4, 30, 0xf0b22e], [5.6, -21.4, 5.6, 9.4, 30, 0xf0b22e], [-5.6, 9.6, 5.6, 9.6, 10, 0xf0b22e], [-5.6, -21.6, 5.6, -21.6, 10, 0xf0b22e]],
+    columns: [[BAY.x0 + .85, -4, Math.PI / 2], [BAY.x1 - .85, -20, -Math.PI / 2]],
+    floorNum: [[0, BAY.z0 + 6, Math.PI, 9]], floorWalk: [[-9, 14, Math.PI / 2], [9, -14, Math.PI / 2]], floorWarn: [[12.1, 2.1, 0]],
+    haze: [[0, .35, BZ, BW - 2, BD - 4, 0xbfd0e0, .05], [0, 1.6, BAY.z0 + 4, BW - 2, 10, 0x8fb4ff, .06]],
+    beams: [[0, BAY.y1 - .2, BAY.z0 + .4, BW - 6, BAY.y1, 0, -.5, 0x8fb4ff, .07]],   // the ceiling shafts are 06c's; this is the cold spill from the mouth
+    edge: (() => { const c = HUBDOCK.z, L = V2ON ? 36 : 15.4, Wd = V2ON ? 9.2 : 5.6, n = V2ON ? 60 : 30;   // round the cradle outline (02-world)
+      return [[-Wd, c - L, -Wd, c + L, n, 0xf0b22e], [Wd, c - L, Wd, c + L, n, 0xf0b22e], [-Wd, c + L + .2, Wd, c + L + .2, 10, 0xf0b22e], [-Wd, c - L - .2, Wd, c - L - .2, 10, 0xf0b22e]]; })(),
   });
   HG_SOLID.push({ g: HUB, x0: 11.3, x1: 13.1, z0: -17.1, z1: -13.9, y0: -1, y1: 3 }, { g: HUB, x0: -8.6, x1: -7.8, z0: -18.9, z1: -18.1, y0: -1, y1: 1 });
   // the freight elevator in the back corner: a 3.2 x 4 m deck that rises 5.2 m to the store gallery on the back wall in 5 s and
@@ -1846,7 +1857,7 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
     const k = .78 + h2 * .5 + h3 * .4 + (w > .55 ? .08 : 0); rc[i * 3] = k * 1.04; rc[i * 3 + 1] = k; rc[i * 3 + 2] = k * .94;   // lighter ridges, darker hollows
     // carve a pit for the hangar: no rock face stands in front of the mouth (port z 31), so the approach and the mouth stay clear
     const pz = v.z - 150, dr = Math.hypot(v.x, v.y - 9);
-    if (pz > -40) { const k = 1 - clamp((dr - 40) / 30, 0, 1); v.z = 150 + lerp(pz, -40, k * k * (3 - 2 * k)); }   // a pit the hangar sits in
+    { const pd = PG.z0 - 10, pr = V2ON ? PG.x + 4 : 40; if (pz > pd) { const k = 1 - clamp((dr - pr) / 30, 0, 1); v.z = 150 + lerp(pz, pd, k * k * (3 - 2 * k)); } }   // a pit the hangar sits in (v2: deeper and wider)
     p.setXYZ(i, v.x, v.y, v.z);
   }
   ag.computeVertexNormals();
@@ -1865,35 +1876,39 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
     for (let i = 0; i < 12; i++) { const q = hitAt(-40 + i * 7, 95 - Math.abs(i - 6) * 3); if (q) lamp(g, q.x, q.y, q.z + 1.5, 0xe2574c, 2.6, 4); } }
   for (let i = 0; i < 18; i++) { const s = new T.Mesh(new T.IcosahedronGeometry(6 + r() * 26, 1), M.rock); s.position.set((r() - .5) * 700, (r() - .5) * 300, -150 + (r() - .5) * 700); if (s.position.length() < 260) s.position.multiplyScalar(2.2); s.rotation.set(r() * 6, r() * 6, 0); g.add(s); }
   // hangar shell outside: concrete and hull, the mouth framed in hazard paint
-  box(48, 2, 64, M.concrete, 0, -1, 0, g); box(48, 2, 64, M.concrete, 0, 21, 0, g);
-  box(2, 24, 64, M.concrete, -24, 10, 0, g); box(2, 24, 64, M.concrete, 24, 10, 0, g);
-  box(48, 24, 2, M.concrete, 0, 10, -32, g);
-  box(8, 22, 2, M.hullDark, -20, 10, 31, g); box(8, 22, 2, M.hullDark, 20, 10, 31, g); box(48, 5, 2, M.hullDark, 0, 19.5, 31, g);
-  box(34, 1, 1.5, M.hazard, 0, 16.6, 32, g); box(1, 17, 1.5, M.hazard, -16.6, 8.3, 32, g); box(1, 17, 1.5, M.hazard, 16.6, 8.3, 32, g);
-  const nm = screen(g, 18, 4, 512, 114, (c, w, h) => { c.fillStyle = '#16120e'; c.fillRect(0, 0, w, h); c.fillStyle = '#f08a4b'; c.font = '700 92px ' + FT; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText('КОВШ · ПОРТ', w / 2, h / 2 + 6); }, V(0, 19.5, 32.1), 0);
+  // the hangar's size is PG (01-base): 44 x 20 x 61 m, or 84 x 28 x 117 m round the 90 m K-12 v2
+  const OW = 2 * PG.x + 4, OD = 34 - PG.z0, OZ = (30 + PG.z0) / 2, OH = PG.y + 4;
+  box(OW, 2, OD, M.concrete, 0, -1, OZ, g); box(OW, 2, OD, M.concrete, 0, PG.y + 1, OZ, g);
+  box(2, OH, OD, M.concrete, -PG.x - 2, PG.y / 2, OZ, g); box(2, OH, OD, M.concrete, PG.x + 2, PG.y / 2, OZ, g);
+  box(OW, OH, 2, M.concrete, 0, PG.y / 2, PG.z0 - 2, g);
+  { const pw = PG.x + 2 - PG.mx, ph = PG.y + 2 - PG.my;   // the pillars and the lintel round the mouth
+    box(pw, PG.y + 2, 2, M.hullDark, -PG.mx - pw / 2, PG.y / 2, 31, g); box(pw, PG.y + 2, 2, M.hullDark, PG.mx + pw / 2, PG.y / 2, 31, g); box(OW, ph, 2, M.hullDark, 0, PG.my + ph / 2, 31, g); }
+  box(2 * PG.mx, 1, 1.5, M.hazard, 0, PG.my - .4, 32, g); box(1, PG.my, 1.5, M.hazard, -PG.mx - .6, PG.my / 2 - .2, 32, g); box(1, PG.my, 1.5, M.hazard, PG.mx + .6, PG.my / 2 - .2, 32, g);
+  const nm = screen(g, 18, 4, 512, 114, (c, w, h) => { c.fillStyle = '#16120e'; c.fillRect(0, 0, w, h); c.fillStyle = '#f08a4b'; c.font = '700 92px ' + FT; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText('КОВШ · ПОРТ', w / 2, h / 2 + 6); }, V(0, PG.my + (PG.y + 2 - PG.my) / 2, 32.1), 0);
   // the berth number, 16 m tall on the left pillar: from the approach it fills about a fifth of the frame
   { const t = canvasTex(256, 512, (c, w, h) => { c.clearRect(0, 0, w, h); c.font = '700 640px ' + FT; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
       // the digit itself fills 90% of the plate's height (condensed to fit): the figure, not the plate, is a fifth of the frame on approach
       const mt = c.measureText('3'), gh = (mt.actualBoundingBoxAscent || 448) + (mt.actualBoundingBoxDescent || 0), k = h * .9 / gh;
       c.save(); c.translate(w / 2, h / 2 + (gh / 2 - (mt.actualBoundingBoxDescent || 0)) * k); c.scale(.62 * k, k); c.lineWidth = 18 / k; c.strokeStyle = '#16120e'; c.strokeText('3', 0, 0); c.fillStyle = '#e3b021'; c.fillText('3', 0, 0); c.restore(); });
-    const bn = new T.Mesh(new T.PlaneGeometry(7, 16), std({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35, roughness: .7 })); bn.position.set(-20.5, 10, 32.06); g.add(bn); PORT.berthNo = bn; }
-  for (let i = 0; i < 8; i++) { blinker(g, -17.5, 1 + i * 2.1, 33, 0xf08a4b, 2, i * .1, 1.4); blinker(g, 17.5, 1 + i * 2.1, 33, 0xf08a4b, 2, i * .1, 1.4); }
+    const bn = new T.Mesh(new T.PlaneGeometry(7, 16), std({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35, roughness: .7 })); bn.position.set(-(PG.mx + (PG.x + 2 - PG.mx) / 2 + .5), 10, 32.06); g.add(bn); PORT.berthNo = bn; }
+  for (let i = 0; i < Math.round(PG.my / 2.1); i++) { blinker(g, -PG.mx - 1.5, 1 + i * 2.1, 33, 0xf08a4b, 2, i * .1, 1.4); blinker(g, PG.mx + 1.5, 1 + i * 2.1, 33, 0xf08a4b, 2, i * .1, 1.4); }
   // inside
-  const fl = box(44, .2, 60, M.floor, 0, -.1, 0, g);
+  const IW = 2 * PG.x, ID = 30 - PG.z0, IZ = (30 + PG.z0) / 2;
+  const fl = box(IW, .2, ID, M.floor, 0, -.1, IZ, g);
   const iw = M.concrete;
-  box(.4, 20, 60, iw, 22.2, 10, 0, g); box(44, .4, 60, M.wall, 0, 20.2, 0, g); box(44, 20, .4, iw, 0, 10, -30.2, g);
-  for (let z = -26; z <= 26; z += 8) { box(44, .8, .8, M.hullDark, 0, 19.5, z, g); const ls = box(.25, .12, 4, glow(0xffb86b, 1.8), 0, 19.0, z + 4, g); ls.castShadow = false; }
-  for (const [x, z] of [[-12, -12], [12, -12], [-12, 14], [12, 14]]) { const pl = new T.PointLight(0xffb070, 1.5, 34, 1.5); pl.position.set(x, 17, z); g.add(pl); portLights.push(pl); }
+  box(.4, PG.y, ID, iw, PG.x + .2, PG.y / 2, IZ, g); box(IW, .4, ID, M.wall, 0, PG.y + .2, IZ, g); box(IW, PG.y, .4, iw, 0, PG.y / 2, PG.z0 - .2, g);
+  for (let z = PG.z0 + 4; z <= 26; z += 8) { box(IW, .8, .8, M.hullDark, 0, PG.y - .5, z, g); for (const x of V2ON ? [-20, 0, 20] : [0]) { const ls = box(.25, .12, 4, glow(0xffb86b, 1.8), x, PG.y - 1, z + 4, g); ls.castShadow = false; } }
+  for (const [x, z] of V2ON ? [[-24, -66], [24, -66], [-24, -32], [24, -32], [-24, 0], [24, 0], [-12, 16], [12, 16]] : [[-12, -12], [12, -12], [-12, 14], [12, 14]]) { const pl = new T.PointLight(0xffb070, 1.5, V2ON ? 44 : 34, 1.5); pl.position.set(x, PG.y - 3, z); g.add(pl); portLights.push(pl); }
   const sl = new T.SpotLight(0xffd0a0, 3, 60, .8, .6, 1.2); sl.position.set(6, 19, 16); sl.target.position.set(6, 0, 16); sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -.0004; g.add(sl); g.add(sl.target);
   // pad 3
   const pad = new T.Mesh(new T.CircleGeometry(9, 48), std({ map: canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#3a3e44'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e3b021'; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 14, 0, Math.PI * 2); c.stroke(); c.lineWidth = 4; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 40, 0, Math.PI * 2); c.stroke(); c.fillStyle = 'rgba(227,176,33,.8)'; c.font = '700 220px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('3', w / 2, h / 2 + 14); }), roughness: .7, metalness: .3 }));
-  pad.rotation.x = -Math.PI / 2; pad.position.set(0, .01, 0); g.add(pad);
+  pad.rotation.x = -Math.PI / 2; pad.position.set(DOCKOFF.x, .01, DOCKOFF.z); g.add(pad);   // under the ship's spot
   PADL.list = [];
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; PADL.list.push(lamp(g, Math.cos(a) * 9.4, .15, Math.sin(a) * 9.4, 0xe2574c, .9, 3)); }
-  for (const [x, z] of [[-3.6, -6], [3.6, -6], [-3.6, 10], [3.6, 10]]) { const c = new T.Group(); c.position.set(x, 0, z); g.add(c); box(1.2, .4, 1.4, M.dark, 0, .2, 0, c); box(.5, .9, .5, M.yellow, x < 0 ? -.35 : .35, .6, 0, c); PADL.clamps.push(c); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; PADL.list.push(lamp(g, Math.cos(a) * 9.4 + DOCKOFF.x, .15, Math.sin(a) * 9.4 + DOCKOFF.z, 0xe2574c, .9, 3)); }
+  for (const [x, z] of V2ON ? [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]] : [[-3.6, -6], [3.6, -6], [-3.6, 10], [3.6, 10]]) { const c = new T.Group(); c.position.set(x + DOCKOFF.x, 0, z + DOCKOFF.z); g.add(c); box(1.2, .4, 1.4, M.dark, 0, .2, 0, c); box(.5, .9, .5, M.yellow, x < 0 ? -.35 : .35, .6, 0, c); PADL.clamps.push(c); }
   // the magnetic guide: a blue line on the floor from the lift to both lanes, up to the ramp's foot
   const gl = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0); const m = new T.Mesh(new T.PlaneGeometry(.18, L), glow(0x6db3c0, 1.6)); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(x1 - x0, z1 - z0); m.position.set((x0 + x1) / 2, .02, (z0 + z1) / 2); g.add(m); return m; };
-  GUIDE.push(gl(-1.5, 22, 15, 22), gl(-1.5, 22, -1.5, 16.8), gl(1.5, 22, 1.5, 16.8));
+  { const L = V2ON ? 2.4 : 1.5; GUIDE.push(gl(-L, 22, 15, 22), gl(-L, 22, -L, 16.8), gl(L, 22, L, 16.8)); }   // to the hold's lanes (v2: ±2.4)
   // painted paths (decals): a worn amber walkway beside the cart guide, chevrons and a ЛИФТ stencil pointing to the lift
   { const ct = canvasTex(512, 128, (c, w, h) => {
       c.clearRect(0, 0, w, h); const r = rng(77);
@@ -1928,20 +1943,21 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   CARTG.mag = lamp(cg, 0, .62, -2.7, 0xf08a4b, .6, 3);
   CARTG.fwd = lamp(cg, 0, .5, -2.8, 0x6db3c0, .4, 0);
   // board and terminal on the right wall
-  SCR.portBoard = screen(g, 9, 5, 1024, 568, (c, w, h) => drawPortBoard(c, w, h), V(21.95, 8, 9), -Math.PI / 2);
-  const kiosk = new T.Group(); kiosk.position.set(19.6, 0, 13); g.add(kiosk);
+  SCR.portBoard = screen(g, 9, 5, 1024, 568, (c, w, h) => drawPortBoard(c, w, h), V(21.95 + PW, 8, 9), -Math.PI / 2);
+  const kiosk = new T.Group(); kiosk.position.set(19.6 + PW, 0, 13); g.add(kiosk);
   box(.7, 1.1, 1.1, M.dark, 0, .55, 0, kiosk); const kh = box(.5, .7, 1.0, M.dark, .1, 1.4, 0, kiosk); kh.rotation.z = -.3;
   SCR.portTerm = screen(kiosk, .9, .58, 512, 330, (c, w, h) => drawPortTerm(c, w, h), V(-.17, 1.47, 0), -Math.PI / 2, -.3);
   SCR.portTerm.userData.pick = 'portTerm';
   SCR.portSlot = box(.5, .02, .2, M.black, -.38, 1.0, 0, kiosk);
   // the water plant behind a long window on the left wall: tanks that go dark or blue
-  const win = new T.Mesh(new T.PlaneGeometry(30, 10), M.glass); win.position.set(-21.9, 8, -6); win.rotation.y = Math.PI / 2; g.add(win);
-  box(.5, .6, 31, M.hullDark, -21.8, 2.9, -6, g); box(.5, .6, 31, M.hullDark, -21.8, 13.2, -6, g);
+  const win = new T.Mesh(new T.PlaneGeometry(30, 10), M.glass); win.position.set(-21.9 - PW, 8, -6); win.rotation.y = Math.PI / 2; g.add(win);
+  box(.5, .6, 31, M.hullDark, -21.8 - PW, 2.9, -6, g); box(.5, .6, 31, M.hullDark, -21.8 - PW, 13.2, -6, g);
   // cut the wall where the window is: rebuild the left wall in pieces
-  box(.4, 20, 15, iw, -22.2, 10, 22.5, g); box(.4, 20, 9, iw, -22.2, 10, -25.5, g); box(.4, 3, 30, iw, -22.2, 1.5, -6, g); box(.4, 7, 30, iw, -22.2, 16.5, -6, g);
-  const hall = new T.Mesh(new T.BoxGeometry(26, 20, 34), M.concrete.clone()); hall.material.side = T.BackSide; hall.position.set(-35.4, 10, -6); g.add(hall);
+  { const x = -22.2 - PW, bz = (PG.z0 - 21) / 2, bd = -21 - PG.z0;
+    box(.4, PG.y, 15, iw, x, PG.y / 2, 22.5, g); box(.4, PG.y, bd, iw, x, PG.y / 2, bz, g); box(.4, 3, 30, iw, x, 1.5, -6, g); box(.4, PG.y - 13, 30, iw, x, (PG.y + 13) / 2, -6, g); }
+  const hall = new T.Mesh(new T.BoxGeometry(26, 20, 34), M.concrete.clone()); hall.material.side = T.BackSide; hall.position.set(-35.4 - PW, 10, -6); g.add(hall);
   for (const z of [-17, -6, 5]) {
-    const tk = new T.Group(); tk.position.set(-34, 0, z); g.add(tk);
+    const tk = new T.Group(); tk.position.set(-34 - PW, 0, z); g.add(tk);
     cyl(3.6, 3.6, 13, M.steel, 28, tk).position.y = 6.5;
     const core = new T.Mesh(new T.CylinderGeometry(3.3, 3.3, 9, 28, 1, true), new T.MeshBasicMaterial({ color: 0x0b2030, transparent: true, opacity: .9 })); core.position.y = 6.5; core.material.side = T.DoubleSide;
     // a window band in the tank that shows the water
@@ -1950,10 +1966,10 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
     PLANT.tanks.push(wb);
     for (let k = 0; k < 4; k++) box(.4, .4, 6, M.dark, 4, 2 + k * 3, 0, tk);
   }
-  PLANT.light = new T.PointLight(0x48b8f0, 0, 40, 1.4); PLANT.light.position.set(-30, 9, -6); g.add(PLANT.light);
+  PLANT.light = new T.PointLight(0x48b8f0, 0, 40, 1.4); PLANT.light.position.set(-30 - PW, 9, -6); g.add(PLANT.light);
   {
     const n = 300, ps = new Float32Array(n * 3), r2 = rng(5);
-    for (let i = 0; i < n; i++) ps.set([-34 + 3.6 + .02, 3 + r2() * 7, [-17, -6, 5][i % 3] + (r2() - .5) * 4], i * 3);
+    for (let i = 0; i < n; i++) ps.set([-34 - PW + 3.6 + .02, 3 + r2() * 7, [-17, -6, 5][i % 3] + (r2() - .5) * 4], i * 3);
     const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(ps, 3));
     PLANT.bubbles = new T.Points(bg, new T.PointsMaterial({ color: 0xbfe6ff, size: .12, transparent: true, opacity: 0, depthWrite: false }));
     g.add(PLANT.bubbles);
@@ -1961,10 +1977,11 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   // outside on the rock: tanks, an antenna, the mouth field and the scan gate on the approach
   for (const [x, z] of [[-60, -40], [-80, -10], [60, -50]]) { const t = cyl(10, 10, 26, M.steel, 24, g); t.position.set(x, 22, z); lamp(g, x, 36, z, 0xe2574c, 3, 4); }
   const ant = cyl(.6, .9, 60, M.steel, 8, g); ant.position.set(30, 50, -30); blinker(g, 30, 81, -30, 0xe2574c, 1.5, 0, 6);
-  const ff = new T.Mesh(new T.PlaneGeometry(32, 16), HUBFF.m.material.clone()); ff.material.uniforms = T.UniformsUtils.clone(HUBFF.m.material.uniforms); ff.material.uniforms.c.value = new T.Color(0xe2574c); ff.position.set(0, 8, 31.2); g.add(ff); PADL.ff = ff;
-  const gate = new T.Mesh(new T.TorusGeometry(30, 1.6, 10, 64), M.hullDark); gate.position.set(0, 9, 320); g.add(gate); SCANG.g = gate;
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; SCANG.l.push(blinker(g, Math.cos(a) * 30, 9 + Math.sin(a) * 30, 322, 0x6db3c0, 2.4, i / 12, 4)); }
-  SCANG.sweep = new T.Mesh(new T.CircleGeometry(29, 48), new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); SCANG.sweep.position.set(0, 9, 320); g.add(SCANG.sweep);
+  const ff = new T.Mesh(new T.PlaneGeometry(2 * PG.mx, PG.my - 1), HUBFF.m.material.clone()); ff.material.uniforms = T.UniformsUtils.clone(HUBFF.m.material.uniforms); ff.material.uniforms.c.value = new T.Color(0xe2574c); ff.position.set(0, (PG.my - 1) / 2, 31.2); g.add(ff); PADL.ff = ff;
+  const GR = V2ON ? 44 : 30;   // the scan gate: the 60 m wide v2 passes with room
+  const gate = new T.Mesh(new T.TorusGeometry(GR, 1.6, 10, 64), M.hullDark); gate.position.set(0, 9, 320); g.add(gate); SCANG.g = gate;
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; SCANG.l.push(blinker(g, Math.cos(a) * GR, 9 + Math.sin(a) * GR, 322, 0x6db3c0, 2.4, i / 12, 4)); }
+  SCANG.sweep = new T.Mesh(new T.CircleGeometry(GR - 1, 48), new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); SCANG.sweep.position.set(0, 9, 320); g.add(SCANG.sweep);
   // a few service lights on the rock and around the mouth, the warm sodium of a frontier port
   const r3 = rng(31); for (let i = 0; i < 40; i++) { const v = V(r3() - .5, r3() * .6 - .1, r3() * .5 + .2).normalize().multiplyScalar(140 + r3() * 30); lamp(g, v.x, v.y, v.z - 150, 0xffb070, 3 + r3() * 4, 3); }
 }
@@ -1974,14 +1991,14 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
 // spill of light through the mouth. The lift (5 s down, 3 s up, 06-flow) stays as it was.
 hangarDress(PORT, {
   seed: 23, floorText: 'ПЛОЩАДКА 3', solid: HG_SOLID,
-  stacks: [[-17.5, 24, 4], [17.2, -24, 3], [-17.6, -27.2, 2]],
+  stacks: [[-17.5, 24, 4], [17.2 + PW, -24, 3], [-17.6 - PW, PG.z0 + 2.8, 2]],
   cones: [[12.6, 26.2], [17.6, 26.2], [-6.2, 12.4], [6.2, 12.4]],
-  walks: [[21.0, -26, 21.0, 3, 6, 1], [-21.0, -29.4, 12, -29.4, 6, 1]],
+  walks: [[21.0 + PW, PG.z0 + 4, 21.0 + PW, 3, 6, 1], [-21.0 - PW, PG.z0 + .6, 12, PG.z0 + .6, 6, 1]],
   drums: [[-11, -4]], loaders: [[-15, 16, .3]],
-  columns: [[21.97, -12, -Math.PI / 2]],
+  columns: [[21.97 + PW, -12, -Math.PI / 2]],
   floorNum: [[0, -12.5, 0, 8]], floorWalk: [[9, 21.6, 0]], floorWarn: [[-7, 18, 0]],
-  haze: [[0, .3, 0, 40, 58, 0xffc890, .045], [0, 1.4, 27, 30, 8, 0xffb070, .05]],
-  beams: [[0, 16, 30.2, 28, 16, Math.PI, -.5, 0xffc890, .06]],
+  haze: [[0, .3, (30 + PG.z0) / 2, 2 * PG.x - 4, 28 - PG.z0, 0xffc890, .045], [0, 1.4, 27, 30, 8, 0xffb070, .05]],
+  beams: [[0, PG.y - 4, 30.2, 2 * PG.mx - 4, PG.my - 1, Math.PI, -.5, 0xffc890, .06]],
 });
 HG_SOLID.push({ g: PORT, x0: -16.1, x1: -13.9, z0: 14.5, z1: 17.5, y0: -1, y1: 3 }, { g: PORT, x0: -11.4, x1: -10.6, z0: -4.4, z1: -3.6, y0: -1, y1: 1 });
 
@@ -2230,7 +2247,7 @@ PAPER.slot = new T.Group(); PAPER.slot.visible = false;
 { const pad = new T.Mesh(new T.PlaneGeometry(.26, .26), holoMat(PAPER.padTex, .95)); pad.rotation.x = -Math.PI / 2; pad.position.y = .012; PAPER.slot.add(pad); PAPER.pad = pad;
   const holo = new T.Mesh(new T.PlaneGeometry(.2, .28), holoMat(PAPER.tex, .55)); holo.position.set(0, .2, 0); PAPER.slot.add(holo); PAPER.slotHolo = holo;
   const hit = new T.Mesh(new T.BoxGeometry(.3, .4, .3), new T.MeshBasicMaterial({ visible: false })); hit.position.y = .15; hit.userData.pick = 'paper'; PAPER.slot.add(hit); }
-const PAPER_HUB = V(-15.42, 1.06, 12), PAPER_PORT = V(19.2, 1.03, 13);
+const PAPER_HUB = V(-15.42, 1.06, 12), PAPER_PORT = V(19.2 + PW, 1.03, 13);
 HUB.add(PAPER.slot); PAPER.slot.position.copy(PAPER_HUB);
 // the bracelet on the left wrist, bottom left of the view, with a small projection above it
 PAPER.hand = new T.Group(); PAPER.hand.position.set(.27, -.26, -.5); PAPER.hand.visible = false; camera.add(PAPER.hand);
@@ -2384,13 +2401,15 @@ function shown(o) { for (let p = o; p; p = p.parent) if (!p.visible) return fals
 function walkWorld() {
   const A2 = [], B = [];
   const hub = HUB.position, po = PORT.position, so = SHIP.position;
-  A2.push({ o: hub, x0: -17.3, x1: 17.3, z0: -39.2, z1: 19.6, h: 0 });
-  A2.push({ o: po, x0: -21.3, x1: 21.3, z0: -29.3, z1: 29.5, h: 0 });
+  A2.push({ o: hub, x0: BAY.x0 + .7, x1: BAY.x1 - .7, z0: BAY.z0 + .8, z1: BAY.z1 - .4, h: 0 });
+  A2.push({ o: po, x0: -PG.x + .7, x1: PG.x - .7, z0: PG.z0 + .7, z1: 29.5, h: 0 });
   B.push({ o: hub, x0: -16.4, x1: -15.4, z0: 11.3, z1: 12.7, y0: -1, y1: 3 }, { o: hub, x0: -6.4, x1: -4.8, z0: 12.1, z1: 13.1, y0: -1, y1: 3 });
-  B.push({ o: po, x0: 19.1, x1: 20.1, z0: 12.3, z1: 13.7, y0: -1, y1: 3 }, { o: po, x0: 17.7, x1: 18.3, z0: 19.2, z1: 19.8, y0: -1, y1: 3 });
+  B.push({ o: po, x0: 19.1 + PW, x1: 20.1 + PW, z0: 12.3, z1: 13.7, y0: -1, y1: 3 }, { o: po, x0: 17.7, x1: 18.3, z0: 19.2, z1: 19.8, y0: -1, y1: 3 });
   if (S.lift.y < -.05) B.push({ o: po, x0: 13.4, x1: 16.6, z0: 19, z1: 25, y0: -1, y1: 3 });
   if (S.clamped && V2.on) {   // the K-12 v2 being built (02s6): its own decks, walls and lifts instead of the old ship's
     for (const w of V2.walk) A2.push({ o: so, x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, h: w.h });
+    // from outside: the belly (its keel is 1-1.6 m up) and the nacelles' undersides; under the ramp's hinge the ramp itself
+    B.push({ o: so, x0: -7.2, x1: 7.2, z0: -44, z1: 33.6, y0: -1, y1: .95 }, { o: so, x0: -24, x1: -14, z0: -16, z1: 42.2, y0: -1, y1: .95 }, { o: so, x0: 14, x1: 24, z0: -16, z1: 42.2, y0: -1, y1: .95 });
     for (const b of V2.sol) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
     for (const b of SOL) if (b.ck && !(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });   // the bridge's consoles and dash (CKROOT)
     // the ramp, when it is down: from the hold's floor (2.7 at z 34) to the hangar floor at 20°
@@ -2569,7 +2588,7 @@ function armJob(jobs, done) {
     v2in ? { k: 'call', f: () => { release(j.p, HUB, HUB.worldToLocal(w.clone()), 'ramp', -1); } } : { k: 'call', f: () => { release(j.p, j.parent, j.pos, j.where, j.slot); ARM.done++; redrawAll(); } }, { k: 'wait', d: .4 });
     if (v2in) st.push({ k: 'slide', p: j.p, dur: 3.2, pts: [V(j.pos.x, .02, V2.anchor.rampFoot.z), V(j.pos.x, 3.35, 34), j.pos.clone()], end: () => { j.p.where = 'hold'; j.p.slot = j.slot; play('clunk'); ARM.done++; redrawAll(); } });
   }
-  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: -6 }, { k: 'call', f: () => { ROOF.target = 0; if (V2ON) RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
+  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: GPARK }, { k: 'call', f: () => { ROOF.target = 0; if (V2ON) RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
   ARM.q = st; ARM.step = null; ARM.done = 0; ARM.busy = true; ARM.after = done;
 }
 function armTick(dt) {
@@ -2765,19 +2784,19 @@ function flyTick(dt) {
   moveShip(dt);
 }
 function floorUnder(p) {
-  if (p.x > -12 && p.x < 12 && p.z > -42 && p.z < 7 && p.y < 12 && Math.hypot(p.x, p.y - 9) < 60) return 0;
+  if (Math.abs(p.x) < BAY.cx + .5 && p.z > BAY.z0 - 2 && p.z < BAY.cz + .7 && p.y < 12 && Math.hypot(p.x, p.y - 9) < 60) return 0;
   const l = p.clone().sub(PORT_AT);
-  if (l.x > -14 && l.x < 14 && l.z > -16 && l.z < 40 && l.y < 13) return PORT_AT.y;
+  if (Math.abs(l.x) < PG.cx && l.z > PG.cz0 + .5 && l.z < 40 && l.y < 13) return PORT_AT.y;
   return -1e9;
 }
 function solid(p) {
-  if (p.z > -46 && p.z < 225 && Math.hypot(p.x, p.y - 9) < 55) {
-    const inBay = p.x > -11.5 && p.x < 11.5 && p.y > -.02 && p.y < 10.8 && p.z < 6.3;
+  if (p.z > BAY.z0 - 6 && p.z < 225 && Math.hypot(p.x, p.y - 9) < 55) {
+    const inBay = Math.abs(p.x) < BAY.cx && p.y > -.02 && p.y < BAY.cy && p.z < BAY.cz;
     if (!inBay) return 'hub';
   }
   const l = p.clone().sub(PORT_AT);
-  const inHangar = l.x > -14 && l.x < 14 && l.y > -.02 && l.y < 12.2 && l.z > -16.5 && l.z < 17;
-  const inMouth = l.x > -9.4 && l.x < 9.4 && l.y > -.02 && l.y < 9.4 && l.z >= 17 && l.z < 80;
+  const inHangar = Math.abs(l.x) < PG.cx && l.y > -.02 && l.y < PG.cy && l.z > PG.cz0 && l.z < 17;
+  const inMouth = Math.abs(l.x) < PG.mcx && l.y > -.02 && l.y < PG.mcy && l.z >= 17 && l.z < 80;
   if (inHangar || inMouth) {
     if (!S.landClear && l.z < 30 && l.z > 17) return 'field';
     return null;
@@ -2815,8 +2834,8 @@ function hard(what, v) {
 
 // ---------- docking: clamps catch a slow ship over the spot; a beam on request ----------
 function landingSpot() {
-  if (S.trip === 'out' && S.landClear && !S.landed) return { at: PORT_AT.clone().add(DOCKOFF), name: 'port', mid: PORT_AT.clone().add(V(0, 5, 70)).add(DOCKOFF), em: PORT_AT.clone().add(V(0, 18.5, 28)).add(DOCKOFF) };
-  if (S.trip === 'back' && S.dockReq && !S.docked) return { at: V(0, 0, -6).add(DOCKOFF), name: 'hub', mid: V(0, 4, -75).add(DOCKOFF), em: V(0, 17, -36).add(DOCKOFF) };
+  if (S.trip === 'out' && S.landClear && !S.landed) return { at: PORT_AT.clone().add(DOCKOFF), ref: PORT_AT.clone(), name: 'port', mid: PORT_AT.clone().add(V(0, 5, 70)).add(DOCKOFF), em: PORT_AT.clone().add(V(0, 18.5, 28)).add(DOCKOFF) };
+  if (S.trip === 'back' && S.dockReq && !S.docked) return { at: HUBDOCK.clone(), ref: V(0, 0, -6), name: 'hub', mid: HUBDOCK.clone().add(V(0, 4, -69)), em: HUBDOCK.clone().add(V(0, 17, -30)) };
   return null;
 }
 function dockTick() {
@@ -2827,13 +2846,13 @@ function dockTick() {
   // the port's pad is the whole ring of red lamps (9.4 m): anywhere inside it the clamps catch the ship and pull it to the centre
   const r = sp.name === 'port' ? 8.6 : 5, h = Math.hypot(d.x, d.z);
   if (h < r && d.y < 1.6 && SH.vel.length() < 2.6) clampDown(sp);
-  else if (sp.name === 'hub' && SHIP.position.distanceTo(sp.at) < 245 && SH.vel.length() < 60) beamStart(true);
+  else if (sp.name === 'hub' && SHIP.position.distanceTo(sp.ref) < 245 && SH.vel.length() < 60) beamStart(true);
 }
 function beamStart(auto) {
   if (S.clamped || S.beam || S.cor) return;
   const sp = landingSpot();
   if (!sp) return say(S.trip === 'out' && !S.landClear ? 'Луч дают после разрешения на посадку: R' : 'Луча здесь нет');
-  const d = SHIP.position.distanceTo(sp.at);
+  const d = SHIP.position.distanceTo(sp.ref);   // the beam's range counts from the dock's mouth side, the same for either ship
   if (d > 260) { if (!auto) say('Луч берёт с 250 м, сейчас ' + Math.round(d) + ' м'); return; }
   S.beam = { t: 0, dur: clamp(6 + d / 40, 6, 13), p0: SHIP.position.clone(), q0: SHIP.quaternion.clone(), sp };
   SH.vel.set(0, 0, 0); play('mag');
@@ -2850,8 +2869,8 @@ function beamTick(dt) {
 function padHint() {
   if (S.trip !== 'out' || S.landed) return;
   const l = SHIP.position.clone().sub(PORT_AT);
-  if (!(l.x > -14 && l.x < 14 && l.z > -16.5 && l.z < 17 && l.y < 1.6)) return;
-  const v = SH.vel.length(), h = Math.hypot(l.x, l.z);
+  if (!(Math.abs(l.x) < PG.cx && l.z > PG.cz0 && l.z < 17 && l.y < 1.6)) return;
+  const v = SH.vel.length(), h = Math.hypot(l.x - DOCKOFF.x, l.z - DOCKOFF.z);   // to the pad's centre
   if (S.padHintAt && now - S.padHintAt < 4) return;
   let msg = '';
   if (!S.landClear) msg = 'Захваты не работают без разрешения: R, запрос посадки';
@@ -4238,9 +4257,9 @@ function tbFloorAt(pos) {
   // bare hangar floor at the Ковш, clear of the ship and the lift shaft
   if (tbStation() !== 'port') return null;
   const l = pos.clone().sub(PORT_AT);
-  if (l.x < -19 || l.x > 19 || l.z < -27 || l.z > 27) return null;
+  if (l.x < -19 - PW || l.x > 19 + PW || l.z < PG.z0 + 3 || l.z > 27) return null;
   const s = SHIP.worldToLocal(pos.clone());
-  if (s.x > -8 && s.x < 8 && s.z > -20 && s.z < 18) return null;
+  if (V2ON ? (s.x > -24.5 && s.x < 24.5 && s.z > -51 && s.z < 43) : (s.x > -8 && s.x < 8 && s.z > -20 && s.z < 18)) return null;   // under the ship (v2: its nacelles too)
   if (l.x > 12.5 && l.x < 17.5 && l.z > 18.5 && l.z < 25.5) return null;
   return V(pos.x, PORT_AT.y, pos.z);
 }
@@ -8407,11 +8426,11 @@ function objective() {
   }
   if (S.trip === 'out') {
     if (S.unloaded < palNeed()) { if (P.mode === 'seat') return { s: '6 · разгрузка', t: 'F: встать', i: 'Рампа опущена, тележка у лифта', at: null }; return cartSteps(false); }
-    if (!S.receipt) return { s: '7 · расчёт', t: 'Терминал приёмки: получить расчёт', i: 'У стены справа от лифта', at: port(19.45, 1.5, 13) };
+    if (!S.receipt) return { s: '7 · расчёт', t: 'Терминал приёмки: получить расчёт', i: 'У стены справа от лифта', at: port(19.45 + PW, 1.5, 13) };
     if (PAPER.slot.visible) return { s: '7 · расчёт', t: 'Приложи браслет: расчёт', i: '', at: port(PAPER_PORT.x, PAPER_PORT.y, PAPER_PORT.z) };
-    if (S.after < 2) return { s: '8 · последствия', t: 'Водоочистка за окном слева, доска цен справа', i: 'N: прочитать расчёт', at: port(-22, 8, -6) };
+    if (S.after < 2) return { s: '8 · последствия', t: 'Водоочистка за окном слева, доска цен справа', i: 'N: прочитать расчёт', at: port(-22 - PW, 8, -6) };
     if (S.backTaken && S.backLoaded < 2 && BACK.some(b => b.where !== 'hold')) return cartSteps(true);
-    if (P.mode !== 'seat') return { s: '9 · обратный рейс', t: S.backTaken ? 'В кабину, кресло' : 'Взять обратный груз или лететь пустым', i: S.backTaken ? '' : 'Терминал приёмки, или кресло и R', at: S.backTaken ? seatAt() : port(19.45, 1.5, 13) };
+    if (P.mode !== 'seat') return { s: '9 · обратный рейс', t: S.backTaken ? 'В кабину, кресло' : 'Взять обратный груз или лететь пустым', i: S.backTaken ? '' : 'Терминал приёмки, или кресло и R', at: S.backTaken ? seatAt() : port(19.45 + PW, 1.5, 13) };
     return { s: '9 · обратный рейс', t: S.clear ? 'Захваты отпускают' : 'R: запросить выход у Ковша', i: '', at: null };
   }
   if (!S.clamped || S.beam || SNAP) {
@@ -8525,7 +8544,7 @@ function applyCheckpoint(cp) {
   else if (cp === 'unload') { cpAtPort(); P.mode = 'walk'; P.pos.copy(port(11.8, 0, 26.6)); P.yaw = 0; P.pitch = -.2; }
   else if (cp === 'receipt') {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now;
-    P.mode = 'walk'; P.pos.copy(port(17.3, 0, 13)); P.yaw = -Math.PI / 2; P.pitch = -.15;
+    P.mode = 'walk'; P.pos.copy(port(17.3 + PW, 0, 13)); P.yaw = -Math.PI / 2; P.pitch = -.15;
   }
   else if (cp === 'v2') {   // the K-12 v2 being built (#ship=v2): held still in open space, the pilot on the bridge; F stands up, the decks
     // and the lifts can be walked (the ship counts as clamped: nothing flies), the docks are not built for it yet
@@ -8635,7 +8654,7 @@ function remoteCam(dt) {
   const back = dir.clone().negate().applyAxisAngle(V(0, 1, 0), RCAM.yaw);
   const inside = c.z < 13.6, hgt = (inside ? 3.9 : 4.6) + RCAM.pitch;
   const want = c.clone().addScaledVector(back, inside ? 3.0 : 3.8); want.y = c.y + hgt;
-  if (inside) { want.y = Math.min(want.y, 5.5); want.x = clamp(want.x, -3.3, 3.3); want.z = Math.max(want.z, -1.5); }
+  if (inside) { want.y = Math.min(want.y, V2ON ? 7.2 : 5.5); want.x = clamp(want.x, -3.3, 3.3); want.z = Math.max(want.z, -1.5); }
   const look = c.clone().addScaledVector(dir, 3.2); look.y = c.y + .7;
   const w = PORT_AT.clone().add(want), l = PORT_AT.clone().add(look);
   if (!RCAM.pos) { RCAM.pos = w.clone(); RCAM.look.copy(l); }
@@ -8726,7 +8745,7 @@ collectPicks();
     if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
   } else {
     started = true;
-    window.__slice = { plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, PAPER, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
+    window.__slice = { V2, DOCKOFF, plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, PAPER, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
       tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, act, button, onKey, click, cartClick, liftButton, corCheck, objective, applyCheckpoint, fwd, shipMass, calcReceipt,
       focus: () => FOCUS, now: () => now, picks: () => PICKS, camera, scene, PIRS, CMB, MODS, WEAR, FIRE, palNeed, LIFE };
   }

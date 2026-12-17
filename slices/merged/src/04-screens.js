@@ -221,7 +221,7 @@ PAPER.slot = new T.Group(); PAPER.slot.visible = false;
 { const pad = new T.Mesh(new T.PlaneGeometry(.26, .26), holoMat(PAPER.padTex, .95)); pad.rotation.x = -Math.PI / 2; pad.position.y = .012; PAPER.slot.add(pad); PAPER.pad = pad;
   const holo = new T.Mesh(new T.PlaneGeometry(.2, .28), holoMat(PAPER.tex, .55)); holo.position.set(0, .2, 0); PAPER.slot.add(holo); PAPER.slotHolo = holo;
   const hit = new T.Mesh(new T.BoxGeometry(.3, .4, .3), new T.MeshBasicMaterial({ visible: false })); hit.position.y = .15; hit.userData.pick = 'paper'; PAPER.slot.add(hit); }
-const PAPER_HUB = V(-15.42, 1.06, 12), PAPER_PORT = V(19.2, 1.03, 13);
+const PAPER_HUB = V(-15.42, 1.06, 12), PAPER_PORT = V(19.2 + PW, 1.03, 13);
 HUB.add(PAPER.slot); PAPER.slot.position.copy(PAPER_HUB);
 // the bracelet on the left wrist, bottom left of the view, with a small projection above it
 PAPER.hand = new T.Group(); PAPER.hand.position.set(.27, -.26, -.5); PAPER.hand.visible = false; camera.add(PAPER.hand);

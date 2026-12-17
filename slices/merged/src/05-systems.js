@@ -139,13 +139,15 @@ function shown(o) { for (let p = o; p; p = p.parent) if (!p.visible) return fals
 function walkWorld() {
   const A2 = [], B = [];
   const hub = HUB.position, po = PORT.position, so = SHIP.position;
-  A2.push({ o: hub, x0: -17.3, x1: 17.3, z0: -39.2, z1: 19.6, h: 0 });
-  A2.push({ o: po, x0: -21.3, x1: 21.3, z0: -29.3, z1: 29.5, h: 0 });
+  A2.push({ o: hub, x0: BAY.x0 + .7, x1: BAY.x1 - .7, z0: BAY.z0 + .8, z1: BAY.z1 - .4, h: 0 });
+  A2.push({ o: po, x0: -PG.x + .7, x1: PG.x - .7, z0: PG.z0 + .7, z1: 29.5, h: 0 });
   B.push({ o: hub, x0: -16.4, x1: -15.4, z0: 11.3, z1: 12.7, y0: -1, y1: 3 }, { o: hub, x0: -6.4, x1: -4.8, z0: 12.1, z1: 13.1, y0: -1, y1: 3 });
-  B.push({ o: po, x0: 19.1, x1: 20.1, z0: 12.3, z1: 13.7, y0: -1, y1: 3 }, { o: po, x0: 17.7, x1: 18.3, z0: 19.2, z1: 19.8, y0: -1, y1: 3 });
+  B.push({ o: po, x0: 19.1 + PW, x1: 20.1 + PW, z0: 12.3, z1: 13.7, y0: -1, y1: 3 }, { o: po, x0: 17.7, x1: 18.3, z0: 19.2, z1: 19.8, y0: -1, y1: 3 });
   if (S.lift.y < -.05) B.push({ o: po, x0: 13.4, x1: 16.6, z0: 19, z1: 25, y0: -1, y1: 3 });
   if (S.clamped && V2.on) {   // the K-12 v2 being built (02s6): its own decks, walls and lifts instead of the old ship's
     for (const w of V2.walk) A2.push({ o: so, x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, h: w.h });
+    // from outside: the belly (its keel is 1-1.6 m up) and the nacelles' undersides; under the ramp's hinge the ramp itself
+    B.push({ o: so, x0: -7.2, x1: 7.2, z0: -44, z1: 33.6, y0: -1, y1: .95 }, { o: so, x0: -24, x1: -14, z0: -16, z1: 42.2, y0: -1, y1: .95 }, { o: so, x0: 14, x1: 24, z0: -16, z1: 42.2, y0: -1, y1: .95 });
     for (const b of V2.sol) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
     for (const b of SOL) if (b.ck && !(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });   // the bridge's consoles and dash (CKROOT)
     // the ramp, when it is down: from the hold's floor (2.7 at z 34) to the hangar floor at 20°

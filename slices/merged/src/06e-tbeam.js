@@ -72,9 +72,9 @@ function tbFloorAt(pos) {
   // bare hangar floor at the Ковш, clear of the ship and the lift shaft
   if (tbStation() !== 'port') return null;
   const l = pos.clone().sub(PORT_AT);
-  if (l.x < -19 || l.x > 19 || l.z < -27 || l.z > 27) return null;
+  if (l.x < -19 - PW || l.x > 19 + PW || l.z < PG.z0 + 3 || l.z > 27) return null;
   const s = SHIP.worldToLocal(pos.clone());
-  if (s.x > -8 && s.x < 8 && s.z > -20 && s.z < 18) return null;
+  if (V2ON ? (s.x > -24.5 && s.x < 24.5 && s.z > -51 && s.z < 43) : (s.x > -8 && s.x < 8 && s.z > -20 && s.z < 18)) return null;   // under the ship (v2: its nacelles too)
   if (l.x > 12.5 && l.x < 17.5 && l.z > 18.5 && l.z < 25.5) return null;
   return V(pos.x, PORT_AT.y, pos.z);
 }

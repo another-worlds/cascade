@@ -38,7 +38,7 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
     const k = .78 + h2 * .5 + h3 * .4 + (w > .55 ? .08 : 0); rc[i * 3] = k * 1.04; rc[i * 3 + 1] = k; rc[i * 3 + 2] = k * .94;   // lighter ridges, darker hollows
     // carve a pit for the hangar: no rock face stands in front of the mouth (port z 31), so the approach and the mouth stay clear
     const pz = v.z - 150, dr = Math.hypot(v.x, v.y - 9);
-    if (pz > -40) { const k = 1 - clamp((dr - 40) / 30, 0, 1); v.z = 150 + lerp(pz, -40, k * k * (3 - 2 * k)); }   // a pit the hangar sits in
+    { const pd = PG.z0 - 10, pr = V2ON ? PG.x + 4 : 40; if (pz > pd) { const k = 1 - clamp((dr - pr) / 30, 0, 1); v.z = 150 + lerp(pz, pd, k * k * (3 - 2 * k)); } }   // a pit the hangar sits in (v2: deeper and wider)
     p.setXYZ(i, v.x, v.y, v.z);
   }
   ag.computeVertexNormals();
@@ -57,35 +57,39 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
     for (let i = 0; i < 12; i++) { const q = hitAt(-40 + i * 7, 95 - Math.abs(i - 6) * 3); if (q) lamp(g, q.x, q.y, q.z + 1.5, 0xe2574c, 2.6, 4); } }
   for (let i = 0; i < 18; i++) { const s = new T.Mesh(new T.IcosahedronGeometry(6 + r() * 26, 1), M.rock); s.position.set((r() - .5) * 700, (r() - .5) * 300, -150 + (r() - .5) * 700); if (s.position.length() < 260) s.position.multiplyScalar(2.2); s.rotation.set(r() * 6, r() * 6, 0); g.add(s); }
   // hangar shell outside: concrete and hull, the mouth framed in hazard paint
-  box(48, 2, 64, M.concrete, 0, -1, 0, g); box(48, 2, 64, M.concrete, 0, 21, 0, g);
-  box(2, 24, 64, M.concrete, -24, 10, 0, g); box(2, 24, 64, M.concrete, 24, 10, 0, g);
-  box(48, 24, 2, M.concrete, 0, 10, -32, g);
-  box(8, 22, 2, M.hullDark, -20, 10, 31, g); box(8, 22, 2, M.hullDark, 20, 10, 31, g); box(48, 5, 2, M.hullDark, 0, 19.5, 31, g);
-  box(34, 1, 1.5, M.hazard, 0, 16.6, 32, g); box(1, 17, 1.5, M.hazard, -16.6, 8.3, 32, g); box(1, 17, 1.5, M.hazard, 16.6, 8.3, 32, g);
-  const nm = screen(g, 18, 4, 512, 114, (c, w, h) => { c.fillStyle = '#16120e'; c.fillRect(0, 0, w, h); c.fillStyle = '#f08a4b'; c.font = '700 92px ' + FT; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText('КОВШ · ПОРТ', w / 2, h / 2 + 6); }, V(0, 19.5, 32.1), 0);
+  // the hangar's size is PG (01-base): 44 x 20 x 61 m, or 84 x 28 x 117 m round the 90 m K-12 v2
+  const OW = 2 * PG.x + 4, OD = 34 - PG.z0, OZ = (30 + PG.z0) / 2, OH = PG.y + 4;
+  box(OW, 2, OD, M.concrete, 0, -1, OZ, g); box(OW, 2, OD, M.concrete, 0, PG.y + 1, OZ, g);
+  box(2, OH, OD, M.concrete, -PG.x - 2, PG.y / 2, OZ, g); box(2, OH, OD, M.concrete, PG.x + 2, PG.y / 2, OZ, g);
+  box(OW, OH, 2, M.concrete, 0, PG.y / 2, PG.z0 - 2, g);
+  { const pw = PG.x + 2 - PG.mx, ph = PG.y + 2 - PG.my;   // the pillars and the lintel round the mouth
+    box(pw, PG.y + 2, 2, M.hullDark, -PG.mx - pw / 2, PG.y / 2, 31, g); box(pw, PG.y + 2, 2, M.hullDark, PG.mx + pw / 2, PG.y / 2, 31, g); box(OW, ph, 2, M.hullDark, 0, PG.my + ph / 2, 31, g); }
+  box(2 * PG.mx, 1, 1.5, M.hazard, 0, PG.my - .4, 32, g); box(1, PG.my, 1.5, M.hazard, -PG.mx - .6, PG.my / 2 - .2, 32, g); box(1, PG.my, 1.5, M.hazard, PG.mx + .6, PG.my / 2 - .2, 32, g);
+  const nm = screen(g, 18, 4, 512, 114, (c, w, h) => { c.fillStyle = '#16120e'; c.fillRect(0, 0, w, h); c.fillStyle = '#f08a4b'; c.font = '700 92px ' + FT; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText('КОВШ · ПОРТ', w / 2, h / 2 + 6); }, V(0, PG.my + (PG.y + 2 - PG.my) / 2, 32.1), 0);
   // the berth number, 16 m tall on the left pillar: from the approach it fills about a fifth of the frame
   { const t = canvasTex(256, 512, (c, w, h) => { c.clearRect(0, 0, w, h); c.font = '700 640px ' + FT; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
       // the digit itself fills 90% of the plate's height (condensed to fit): the figure, not the plate, is a fifth of the frame on approach
       const mt = c.measureText('3'), gh = (mt.actualBoundingBoxAscent || 448) + (mt.actualBoundingBoxDescent || 0), k = h * .9 / gh;
       c.save(); c.translate(w / 2, h / 2 + (gh / 2 - (mt.actualBoundingBoxDescent || 0)) * k); c.scale(.62 * k, k); c.lineWidth = 18 / k; c.strokeStyle = '#16120e'; c.strokeText('3', 0, 0); c.fillStyle = '#e3b021'; c.fillText('3', 0, 0); c.restore(); });
-    const bn = new T.Mesh(new T.PlaneGeometry(7, 16), std({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35, roughness: .7 })); bn.position.set(-20.5, 10, 32.06); g.add(bn); PORT.berthNo = bn; }
-  for (let i = 0; i < 8; i++) { blinker(g, -17.5, 1 + i * 2.1, 33, 0xf08a4b, 2, i * .1, 1.4); blinker(g, 17.5, 1 + i * 2.1, 33, 0xf08a4b, 2, i * .1, 1.4); }
+    const bn = new T.Mesh(new T.PlaneGeometry(7, 16), std({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35, roughness: .7 })); bn.position.set(-(PG.mx + (PG.x + 2 - PG.mx) / 2 + .5), 10, 32.06); g.add(bn); PORT.berthNo = bn; }
+  for (let i = 0; i < Math.round(PG.my / 2.1); i++) { blinker(g, -PG.mx - 1.5, 1 + i * 2.1, 33, 0xf08a4b, 2, i * .1, 1.4); blinker(g, PG.mx + 1.5, 1 + i * 2.1, 33, 0xf08a4b, 2, i * .1, 1.4); }
   // inside
-  const fl = box(44, .2, 60, M.floor, 0, -.1, 0, g);
+  const IW = 2 * PG.x, ID = 30 - PG.z0, IZ = (30 + PG.z0) / 2;
+  const fl = box(IW, .2, ID, M.floor, 0, -.1, IZ, g);
   const iw = M.concrete;
-  box(.4, 20, 60, iw, 22.2, 10, 0, g); box(44, .4, 60, M.wall, 0, 20.2, 0, g); box(44, 20, .4, iw, 0, 10, -30.2, g);
-  for (let z = -26; z <= 26; z += 8) { box(44, .8, .8, M.hullDark, 0, 19.5, z, g); const ls = box(.25, .12, 4, glow(0xffb86b, 1.8), 0, 19.0, z + 4, g); ls.castShadow = false; }
-  for (const [x, z] of [[-12, -12], [12, -12], [-12, 14], [12, 14]]) { const pl = new T.PointLight(0xffb070, 1.5, 34, 1.5); pl.position.set(x, 17, z); g.add(pl); portLights.push(pl); }
+  box(.4, PG.y, ID, iw, PG.x + .2, PG.y / 2, IZ, g); box(IW, .4, ID, M.wall, 0, PG.y + .2, IZ, g); box(IW, PG.y, .4, iw, 0, PG.y / 2, PG.z0 - .2, g);
+  for (let z = PG.z0 + 4; z <= 26; z += 8) { box(IW, .8, .8, M.hullDark, 0, PG.y - .5, z, g); for (const x of V2ON ? [-20, 0, 20] : [0]) { const ls = box(.25, .12, 4, glow(0xffb86b, 1.8), x, PG.y - 1, z + 4, g); ls.castShadow = false; } }
+  for (const [x, z] of V2ON ? [[-24, -66], [24, -66], [-24, -32], [24, -32], [-24, 0], [24, 0], [-12, 16], [12, 16]] : [[-12, -12], [12, -12], [-12, 14], [12, 14]]) { const pl = new T.PointLight(0xffb070, 1.5, V2ON ? 44 : 34, 1.5); pl.position.set(x, PG.y - 3, z); g.add(pl); portLights.push(pl); }
   const sl = new T.SpotLight(0xffd0a0, 3, 60, .8, .6, 1.2); sl.position.set(6, 19, 16); sl.target.position.set(6, 0, 16); sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -.0004; g.add(sl); g.add(sl.target);
   // pad 3
   const pad = new T.Mesh(new T.CircleGeometry(9, 48), std({ map: canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#3a3e44'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e3b021'; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 14, 0, Math.PI * 2); c.stroke(); c.lineWidth = 4; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 40, 0, Math.PI * 2); c.stroke(); c.fillStyle = 'rgba(227,176,33,.8)'; c.font = '700 220px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('3', w / 2, h / 2 + 14); }), roughness: .7, metalness: .3 }));
-  pad.rotation.x = -Math.PI / 2; pad.position.set(0, .01, 0); g.add(pad);
+  pad.rotation.x = -Math.PI / 2; pad.position.set(DOCKOFF.x, .01, DOCKOFF.z); g.add(pad);   // under the ship's spot
   PADL.list = [];
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; PADL.list.push(lamp(g, Math.cos(a) * 9.4, .15, Math.sin(a) * 9.4, 0xe2574c, .9, 3)); }
-  for (const [x, z] of [[-3.6, -6], [3.6, -6], [-3.6, 10], [3.6, 10]]) { const c = new T.Group(); c.position.set(x, 0, z); g.add(c); box(1.2, .4, 1.4, M.dark, 0, .2, 0, c); box(.5, .9, .5, M.yellow, x < 0 ? -.35 : .35, .6, 0, c); PADL.clamps.push(c); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; PADL.list.push(lamp(g, Math.cos(a) * 9.4 + DOCKOFF.x, .15, Math.sin(a) * 9.4 + DOCKOFF.z, 0xe2574c, .9, 3)); }
+  for (const [x, z] of V2ON ? [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]] : [[-3.6, -6], [3.6, -6], [-3.6, 10], [3.6, 10]]) { const c = new T.Group(); c.position.set(x + DOCKOFF.x, 0, z + DOCKOFF.z); g.add(c); box(1.2, .4, 1.4, M.dark, 0, .2, 0, c); box(.5, .9, .5, M.yellow, x < 0 ? -.35 : .35, .6, 0, c); PADL.clamps.push(c); }
   // the magnetic guide: a blue line on the floor from the lift to both lanes, up to the ramp's foot
   const gl = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0); const m = new T.Mesh(new T.PlaneGeometry(.18, L), glow(0x6db3c0, 1.6)); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(x1 - x0, z1 - z0); m.position.set((x0 + x1) / 2, .02, (z0 + z1) / 2); g.add(m); return m; };
-  GUIDE.push(gl(-1.5, 22, 15, 22), gl(-1.5, 22, -1.5, 16.8), gl(1.5, 22, 1.5, 16.8));
+  { const L = V2ON ? 2.4 : 1.5; GUIDE.push(gl(-L, 22, 15, 22), gl(-L, 22, -L, 16.8), gl(L, 22, L, 16.8)); }   // to the hold's lanes (v2: ±2.4)
   // painted paths (decals): a worn amber walkway beside the cart guide, chevrons and a ЛИФТ stencil pointing to the lift
   { const ct = canvasTex(512, 128, (c, w, h) => {
       c.clearRect(0, 0, w, h); const r = rng(77);
@@ -120,20 +124,21 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   CARTG.mag = lamp(cg, 0, .62, -2.7, 0xf08a4b, .6, 3);
   CARTG.fwd = lamp(cg, 0, .5, -2.8, 0x6db3c0, .4, 0);
   // board and terminal on the right wall
-  SCR.portBoard = screen(g, 9, 5, 1024, 568, (c, w, h) => drawPortBoard(c, w, h), V(21.95, 8, 9), -Math.PI / 2);
-  const kiosk = new T.Group(); kiosk.position.set(19.6, 0, 13); g.add(kiosk);
+  SCR.portBoard = screen(g, 9, 5, 1024, 568, (c, w, h) => drawPortBoard(c, w, h), V(21.95 + PW, 8, 9), -Math.PI / 2);
+  const kiosk = new T.Group(); kiosk.position.set(19.6 + PW, 0, 13); g.add(kiosk);
   box(.7, 1.1, 1.1, M.dark, 0, .55, 0, kiosk); const kh = box(.5, .7, 1.0, M.dark, .1, 1.4, 0, kiosk); kh.rotation.z = -.3;
   SCR.portTerm = screen(kiosk, .9, .58, 512, 330, (c, w, h) => drawPortTerm(c, w, h), V(-.17, 1.47, 0), -Math.PI / 2, -.3);
   SCR.portTerm.userData.pick = 'portTerm';
   SCR.portSlot = box(.5, .02, .2, M.black, -.38, 1.0, 0, kiosk);
   // the water plant behind a long window on the left wall: tanks that go dark or blue
-  const win = new T.Mesh(new T.PlaneGeometry(30, 10), M.glass); win.position.set(-21.9, 8, -6); win.rotation.y = Math.PI / 2; g.add(win);
-  box(.5, .6, 31, M.hullDark, -21.8, 2.9, -6, g); box(.5, .6, 31, M.hullDark, -21.8, 13.2, -6, g);
+  const win = new T.Mesh(new T.PlaneGeometry(30, 10), M.glass); win.position.set(-21.9 - PW, 8, -6); win.rotation.y = Math.PI / 2; g.add(win);
+  box(.5, .6, 31, M.hullDark, -21.8 - PW, 2.9, -6, g); box(.5, .6, 31, M.hullDark, -21.8 - PW, 13.2, -6, g);
   // cut the wall where the window is: rebuild the left wall in pieces
-  box(.4, 20, 15, iw, -22.2, 10, 22.5, g); box(.4, 20, 9, iw, -22.2, 10, -25.5, g); box(.4, 3, 30, iw, -22.2, 1.5, -6, g); box(.4, 7, 30, iw, -22.2, 16.5, -6, g);
-  const hall = new T.Mesh(new T.BoxGeometry(26, 20, 34), M.concrete.clone()); hall.material.side = T.BackSide; hall.position.set(-35.4, 10, -6); g.add(hall);
+  { const x = -22.2 - PW, bz = (PG.z0 - 21) / 2, bd = -21 - PG.z0;
+    box(.4, PG.y, 15, iw, x, PG.y / 2, 22.5, g); box(.4, PG.y, bd, iw, x, PG.y / 2, bz, g); box(.4, 3, 30, iw, x, 1.5, -6, g); box(.4, PG.y - 13, 30, iw, x, (PG.y + 13) / 2, -6, g); }
+  const hall = new T.Mesh(new T.BoxGeometry(26, 20, 34), M.concrete.clone()); hall.material.side = T.BackSide; hall.position.set(-35.4 - PW, 10, -6); g.add(hall);
   for (const z of [-17, -6, 5]) {
-    const tk = new T.Group(); tk.position.set(-34, 0, z); g.add(tk);
+    const tk = new T.Group(); tk.position.set(-34 - PW, 0, z); g.add(tk);
     cyl(3.6, 3.6, 13, M.steel, 28, tk).position.y = 6.5;
     const core = new T.Mesh(new T.CylinderGeometry(3.3, 3.3, 9, 28, 1, true), new T.MeshBasicMaterial({ color: 0x0b2030, transparent: true, opacity: .9 })); core.position.y = 6.5; core.material.side = T.DoubleSide;
     // a window band in the tank that shows the water
@@ -142,10 +147,10 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
     PLANT.tanks.push(wb);
     for (let k = 0; k < 4; k++) box(.4, .4, 6, M.dark, 4, 2 + k * 3, 0, tk);
   }
-  PLANT.light = new T.PointLight(0x48b8f0, 0, 40, 1.4); PLANT.light.position.set(-30, 9, -6); g.add(PLANT.light);
+  PLANT.light = new T.PointLight(0x48b8f0, 0, 40, 1.4); PLANT.light.position.set(-30 - PW, 9, -6); g.add(PLANT.light);
   {
     const n = 300, ps = new Float32Array(n * 3), r2 = rng(5);
-    for (let i = 0; i < n; i++) ps.set([-34 + 3.6 + .02, 3 + r2() * 7, [-17, -6, 5][i % 3] + (r2() - .5) * 4], i * 3);
+    for (let i = 0; i < n; i++) ps.set([-34 - PW + 3.6 + .02, 3 + r2() * 7, [-17, -6, 5][i % 3] + (r2() - .5) * 4], i * 3);
     const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(ps, 3));
     PLANT.bubbles = new T.Points(bg, new T.PointsMaterial({ color: 0xbfe6ff, size: .12, transparent: true, opacity: 0, depthWrite: false }));
     g.add(PLANT.bubbles);
@@ -153,10 +158,11 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   // outside on the rock: tanks, an antenna, the mouth field and the scan gate on the approach
   for (const [x, z] of [[-60, -40], [-80, -10], [60, -50]]) { const t = cyl(10, 10, 26, M.steel, 24, g); t.position.set(x, 22, z); lamp(g, x, 36, z, 0xe2574c, 3, 4); }
   const ant = cyl(.6, .9, 60, M.steel, 8, g); ant.position.set(30, 50, -30); blinker(g, 30, 81, -30, 0xe2574c, 1.5, 0, 6);
-  const ff = new T.Mesh(new T.PlaneGeometry(32, 16), HUBFF.m.material.clone()); ff.material.uniforms = T.UniformsUtils.clone(HUBFF.m.material.uniforms); ff.material.uniforms.c.value = new T.Color(0xe2574c); ff.position.set(0, 8, 31.2); g.add(ff); PADL.ff = ff;
-  const gate = new T.Mesh(new T.TorusGeometry(30, 1.6, 10, 64), M.hullDark); gate.position.set(0, 9, 320); g.add(gate); SCANG.g = gate;
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; SCANG.l.push(blinker(g, Math.cos(a) * 30, 9 + Math.sin(a) * 30, 322, 0x6db3c0, 2.4, i / 12, 4)); }
-  SCANG.sweep = new T.Mesh(new T.CircleGeometry(29, 48), new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); SCANG.sweep.position.set(0, 9, 320); g.add(SCANG.sweep);
+  const ff = new T.Mesh(new T.PlaneGeometry(2 * PG.mx, PG.my - 1), HUBFF.m.material.clone()); ff.material.uniforms = T.UniformsUtils.clone(HUBFF.m.material.uniforms); ff.material.uniforms.c.value = new T.Color(0xe2574c); ff.position.set(0, (PG.my - 1) / 2, 31.2); g.add(ff); PADL.ff = ff;
+  const GR = V2ON ? 44 : 30;   // the scan gate: the 60 m wide v2 passes with room
+  const gate = new T.Mesh(new T.TorusGeometry(GR, 1.6, 10, 64), M.hullDark); gate.position.set(0, 9, 320); g.add(gate); SCANG.g = gate;
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; SCANG.l.push(blinker(g, Math.cos(a) * GR, 9 + Math.sin(a) * GR, 322, 0x6db3c0, 2.4, i / 12, 4)); }
+  SCANG.sweep = new T.Mesh(new T.CircleGeometry(GR - 1, 48), new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); SCANG.sweep.position.set(0, 9, 320); g.add(SCANG.sweep);
   // a few service lights on the rock and around the mouth, the warm sodium of a frontier port
   const r3 = rng(31); for (let i = 0; i < 40; i++) { const v = V(r3() - .5, r3() * .6 - .1, r3() * .5 + .2).normalize().multiplyScalar(140 + r3() * 30); lamp(g, v.x, v.y, v.z - 150, 0xffb070, 3 + r3() * 4, 3); }
 }
@@ -166,14 +172,14 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
 // spill of light through the mouth. The lift (5 s down, 3 s up, 06-flow) stays as it was.
 hangarDress(PORT, {
   seed: 23, floorText: 'ПЛОЩАДКА 3', solid: HG_SOLID,
-  stacks: [[-17.5, 24, 4], [17.2, -24, 3], [-17.6, -27.2, 2]],
+  stacks: [[-17.5, 24, 4], [17.2 + PW, -24, 3], [-17.6 - PW, PG.z0 + 2.8, 2]],
   cones: [[12.6, 26.2], [17.6, 26.2], [-6.2, 12.4], [6.2, 12.4]],
-  walks: [[21.0, -26, 21.0, 3, 6, 1], [-21.0, -29.4, 12, -29.4, 6, 1]],
+  walks: [[21.0 + PW, PG.z0 + 4, 21.0 + PW, 3, 6, 1], [-21.0 - PW, PG.z0 + .6, 12, PG.z0 + .6, 6, 1]],
   drums: [[-11, -4]], loaders: [[-15, 16, .3]],
-  columns: [[21.97, -12, -Math.PI / 2]],
+  columns: [[21.97 + PW, -12, -Math.PI / 2]],
   floorNum: [[0, -12.5, 0, 8]], floorWalk: [[9, 21.6, 0]], floorWarn: [[-7, 18, 0]],
-  haze: [[0, .3, 0, 40, 58, 0xffc890, .045], [0, 1.4, 27, 30, 8, 0xffb070, .05]],
-  beams: [[0, 16, 30.2, 28, 16, Math.PI, -.5, 0xffc890, .06]],
+  haze: [[0, .3, (30 + PG.z0) / 2, 2 * PG.x - 4, 28 - PG.z0, 0xffc890, .045], [0, 1.4, 27, 30, 8, 0xffb070, .05]],
+  beams: [[0, PG.y - 4, 30.2, 2 * PG.mx - 4, PG.my - 1, Math.PI, -.5, 0xffc890, .06]],
 });
 HG_SOLID.push({ g: PORT, x0: -16.1, x1: -13.9, z0: 14.5, z1: 17.5, y0: -1, y1: 3 }, { g: PORT, x0: -11.4, x1: -10.6, z0: -4.4, z1: -3.6, y0: -1, y1: 1 });
 

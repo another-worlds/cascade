@@ -2,36 +2,38 @@
 // ================= Station ST-400: the hub spindle with dock 2, the ring around it =================
 // world frame: dock bay x[-18,18] y[0,18] z[-40,20], open toward -z (space). The ship docks at (0,0,-6), nose to -z.
 const HUB = new T.Group(); scene.add(HUB);
-const BAY = { x0: -18, x1: 18, y1: 18, z0: -40, z1: 20 };
+// v2: 80 x 26 m and 124 m deep, the 90 m ship's nose 8 m inside the mouth; cx/cy/cz: where the ship's centre may be inside
+const BAY = V2ON ? { x0: -40, x1: 40, y1: 26, z0: -104, z1: 20, cx: 9.6, cy: 7.6, cz: -22 } : { x0: -18, x1: 18, y1: 18, z0: -40, z1: 20, cx: 11.5, cy: 10.8, cz: 6.3 };
+const BW = BAY.x1 - BAY.x0, BD = BAY.z1 - BAY.z0, BZ = (BAY.z0 + BAY.z1) / 2;
 const bayLights = [];
 const HUB_CLAMPS = [];
 const HUBFF = {}, HUBRING = {};
 {
   const g = HUB;
-  const floor = box(36, .4, 60, M.floor, 0, -.2, -10, g);
+  const floor = box(BW, .4, BD, M.floor, 0, -.2, BZ, g);
   floor.material = M.floor;
-  box(36, .4, 60, M.wall, 0, 18.2, -10, g);
-  box(.4, 18.4, 60, M.wall, -18.2, 9, -10, g);
-  box(.4, 18.4, 60, M.wall, 18.2, 9, -10, g);
-  box(36.8, 18.4, .4, M.wall, 0, 9, 20.2, g);
+  box(BW, .4, BD, M.wall, 0, BAY.y1 + .2, BZ, g);
+  box(.4, BAY.y1 + .4, BD, M.wall, BAY.x0 - .2, BAY.y1 / 2, BZ, g);
+  box(.4, BAY.y1 + .4, BD, M.wall, BAY.x1 + .2, BAY.y1 / 2, BZ, g);
+  box(BW + .8, BAY.y1 + .4, .4, M.wall, 0, BAY.y1 / 2, BAY.z1 + .2, g);
   // ribs along the walls and ceiling
   const stripM = glow(0xfff0d8, 2.2);   // one material for every strip, so the batcher merges them into one draw
-  for (let z = -36; z <= 16; z += 8) {
-    box(.8, 18, .9, M.hullDark, -17.6, 9, z, g); box(.8, 18, .9, M.hullDark, 17.6, 9, z, g);
-    box(36, .9, .9, M.hullDark, 0, 17.5, z, g);
+  for (let z = BAY.z0 + 4; z <= BAY.z1 - 4; z += 8) {
+    box(.8, BAY.y1, .9, M.hullDark, BAY.x0 + .4, BAY.y1 / 2, z, g); box(.8, BAY.y1, .9, M.hullDark, BAY.x1 - .4, BAY.y1 / 2, z, g);
+    box(BW, .9, .9, M.hullDark, 0, BAY.y1 - .5, z, g);
     // a light strip between ribs
-    const ls = box(.3, .12, 5.2, stripM, -8, 17.0, z + 4, g); ls.castShadow = false;
-    const ls2 = box(.3, .12, 5.2, stripM, 8, 17.0, z + 4, g); ls2.castShadow = false;
+    for (const x of V2ON ? [-24, -8, 8, 24] : [-8, 8]) { const ls = box(.3, .12, 5.2, stripM, x, BAY.y1 - 1, z + 4, g); ls.castShadow = false; }
   }
   // floor markings: the docking cradle outline and walkways
   const mark = (w, d, x, z, c = 0xe3b021) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshStandardMaterial({ color: c, roughness: .6 })); m.rotation.x = -Math.PI / 2; m.position.set(x, .005, z); g.add(m); };
-  mark(.25, 30, -5.4, -6); mark(.25, 30, 5.4, -6); mark(11, .25, 0, 9.2); mark(11, .25, 0, -21.2);
+  { const c = HUBDOCK.z, L = V2ON ? 72 : 30, Wd = V2ON ? 9 : 5.4;   // the cradle outline round the ship's spot
+    mark(.25, L, -Wd, c); mark(.25, L, Wd, c); mark(2 * Wd + .25, .25, 0, c + L / 2); mark(2 * Wd + .25, .25, 0, c - L / 2); }
   mark(.2, 24, -9, 8, 0x6db3c0); mark(.2, 12, 9, 6, 0x6db3c0);
   const two = new T.Mesh(new T.PlaneGeometry(6, 6), new T.MeshBasicMaterial({ map: canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(227,176,33,.85)'; c.font = '700 220px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('2', w / 2, h / 2 + 10); }), transparent: true, depthWrite: false }));
   two.rotation.x = -Math.PI / 2; two.position.set(0, .01, 12.6); g.add(two);
   // the docking cradle: yellow clamp arms that hold the ship's skids
-  for (const [x, z] of [[-3.6, -14], [3.6, -14], [-3.6, 2], [3.6, 2]]) {
-    const c = new T.Group(); c.position.set(x, 0, z); g.add(c);
+  for (const [x, z] of V2ON ? [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]] : [[-3.6, -8], [3.6, -8], [-3.6, 8], [3.6, 8]]) {   // under the skids (v2: the gear, 02s5)
+    const c = new T.Group(); c.position.set(x, 0, z + HUBDOCK.z); g.add(c);
     box(1.4, .5, 1.8, M.yellow, 0, .25, 0, c); box(.6, 1.1, .6, M.dark, x < 0 ? -.4 : .4, .8, 0, c);
     HUB_CLAMPS.push(c);
   }
@@ -39,7 +41,7 @@ const HUBFF = {}, HUBRING = {};
   const sign = new T.Mesh(new T.PlaneGeometry(8, 2.2), new T.MeshBasicMaterial({ map: canvasTex(512, 140, (c, w, h) => { c.fillStyle = '#121820'; c.fillRect(0, 0, w, h); c.fillStyle = '#e3b021'; c.fillRect(0, h - 14, w, 14); c.fillStyle = '#F3F1EC'; c.font = '700 86px ' + FT; c.textBaseline = 'middle'; c.fillText('СТ-400 · ДОК 2', 22, 62); }) }));
   sign.position.set(0, 14.2, 19.95); sign.rotation.y = Math.PI; g.add(sign);
   // the force field across the mouth: faint, cold, shimmering at the edges
-  const ff = new T.Mesh(new T.PlaneGeometry(36, 18), new T.ShaderMaterial({
+  const ff = new T.Mesh(new T.PlaneGeometry(BW, BAY.y1), new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
     uniforms: { t: { value: 0 }, c: { value: new T.Color(0x6db3c0) }, a: { value: .22 } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
@@ -47,21 +49,23 @@ const HUBFF = {}, HUBRING = {};
       void main(){ vec2 e = min(vU, 1.-vU); float edge = smoothstep(.06,.0,min(e.x*2.,e.y)); float sc = .5+.5*sin(vU.y*220.+t*3.);
       float w = .5+.5*sin(vU.x*13.+t*.7+sin(vU.y*7.+t)); gl_FragColor = vec4(c, a*(.12 + .18*w*sc + edge*.9)); }`
   }));
-  ff.position.set(0, 9, -39.8); ff.rotation.y = Math.PI; g.add(ff); HUBFF.m = ff;
+  ff.position.set(0, BAY.y1 / 2, BAY.z0 + .2); ff.rotation.y = Math.PI; g.add(ff); HUBFF.m = ff;
   // the spindle outside: a long cylinder, a front cap with the mouth cut in it, banks of lights
   const R = 46, cy = 9;
-  const sp = new T.Mesh(new T.CylinderGeometry(R, R, 260, 48, 1, true), M.hull); sp.rotation.x = Math.PI / 2; sp.position.set(0, cy, 90); g.add(sp);
+  const spL = 220 - (BAY.z0 - 2);   // from the front cap to z 220
+  const sp = new T.Mesh(new T.CylinderGeometry(R, R, spL, 48, 1, true), M.hull); sp.rotation.x = Math.PI / 2; sp.position.set(0, cy, 220 - spL / 2); g.add(sp);
   const sh = new T.Shape(); sh.absarc(0, 0, R, 0, Math.PI * 2, false);
-  const hole = new T.Path(); hole.moveTo(-18, -cy); hole.lineTo(18, -cy); hole.lineTo(18, 18 - cy); hole.lineTo(-18, 18 - cy); hole.lineTo(-18, -cy); sh.holes.push(hole);
+  const hole = new T.Path(); hole.moveTo(BAY.x0, -cy); hole.lineTo(BAY.x1, -cy); hole.lineTo(BAY.x1, BAY.y1 - cy); hole.lineTo(BAY.x0, BAY.y1 - cy); hole.lineTo(BAY.x0, -cy); sh.holes.push(hole);
   const cap = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false, curveSegments: 48 }), M.hullDark);
-  cap.position.set(0, cy, -42); g.add(cap);
+  cap.position.set(0, cy, BAY.z0 - 2); g.add(cap);
   // mouth frame with hazard stripes
-  box(40, 1.2, 1.4, M.hazard, 0, -.6, -41.2, g); box(40, 1.2, 1.4, M.hazard, 0, 18.6, -41.2, g);
-  box(1.2, 20, 1.4, M.hazard, -18.6, 9, -41.2, g); box(1.2, 20, 1.4, M.hazard, 18.6, 9, -41.2, g);
-  for (let i = 0; i < 10; i++) { blinker(g, -19.5, -1 + i * 2.2, -42.5, 0x7fd8a0, 2.4, i * .12, 1.6); blinker(g, 19.5, -1 + i * 2.2, -42.5, 0xe2574c, 2.4, i * .12, 1.6); }
+  { const z = BAY.z0 - 1.2;
+    box(BW + 4, 1.2, 1.4, M.hazard, 0, -.6, z, g); box(BW + 4, 1.2, 1.4, M.hazard, 0, BAY.y1 + .6, z, g);
+    box(1.2, BAY.y1 + 2, 1.4, M.hazard, BAY.x0 - .6, BAY.y1 / 2, z, g); box(1.2, BAY.y1 + 2, 1.4, M.hazard, BAY.x1 + .6, BAY.y1 / 2, z, g);
+    for (let i = 0; i < Math.round(BAY.y1 / 1.8); i++) { blinker(g, BAY.x0 - 1.5, -1 + i * 2.2, z - 1.3, 0x7fd8a0, 2.4, i * .12, 1.6); blinker(g, BAY.x1 + 1.5, -1 + i * 2.2, z - 1.3, 0xe2574c, 2.4, i * .12, 1.6); } }
   // windows and service lights scattered over the spindle
   const r = rng(9);
-  for (let i = 0; i < 70; i++) { const a = r() * Math.PI * 2, z = -30 + r() * 240; lamp(g, Math.cos(a) * (R + .6), cy + Math.sin(a) * (R + .6), z, r() < .7 ? 0xffd9a8 : 0x9fd6ff, 2.2 + r() * 2, 2.5); }
+  for (let i = 0; i < 70; i++) { const a = r() * Math.PI * 2, z = BAY.z0 + 10 + r() * (210 - BAY.z0); lamp(g, Math.cos(a) * (R + .6), cy + Math.sin(a) * (R + .6), z, r() < .7 ? 0xffd9a8 : 0x9fd6ff, 2.2 + r() * 2, 2.5); }
   // the ring: slow, huge, lit windows; four spokes
   const ring = new T.Group(); ring.position.set(0, cy, 150); g.add(ring); HUBRING.g = ring;
   const winTex = canvasTex(1024, 64, (c, w, h) => { c.fillStyle = '#4a5058'; c.fillRect(0, 0, w, h); const rr = rng(3); for (let x = 4; x < w; x += 9) for (let y = 14; y < 50; y += 13) { if (rr() < .55) { c.fillStyle = rr() < .8 ? '#ffd9a0' : '#bfe6ff'; c.fillRect(x, y, 5, 7); } } c.fillStyle = '#2a2e34'; for (let x = 0; x < w; x += 128) c.fillRect(x, 0, 6, h); });
@@ -72,17 +76,19 @@ const HUBFF = {}, HUBRING = {};
   for (let i = 0; i < 24; i++) blinker(ring, Math.cos(i / 24 * Math.PI * 2) * 356, Math.sin(i / 24 * Math.PI * 2) * 356, 0, 0xe2574c, 2, i * .08, 9);
   // bay lighting: warm overhead, a cold spill from the mouth, one shadow lamp over the stack and the ship's tail
   const sl = new T.SpotLight(0xffe7c8, 3.2, 70, .75, .55, 1.2); sl.position.set(4, 17, 6); sl.target.position.set(4, 0, 0); sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -.0004; g.add(sl); g.add(sl.target);
-  for (const [x, z] of [[-9, -20], [9, -20], [-10, 10], [0, -6]]) { const p = new T.PointLight(0xffe2bf, 1.6, 34, 1.5); p.position.set(x, 15.5, z); g.add(p); bayLights.push(p); }
-  const cold = new T.PointLight(0x8fb4ff, 1.2, 50, 1.6); cold.position.set(0, 9, -34); g.add(cold);
+  for (const [x, z] of V2ON ? [[-22, -80], [22, -80], [-22, -46], [22, -46], [-22, -14], [22, -14], [-10, 10], [10, 10]] : [[-9, -20], [9, -20], [-10, 10], [0, -6]]) { const p = new T.PointLight(0xffe2bf, 1.6, V2ON ? 44 : 34, 1.5); p.position.set(x, BAY.y1 - 2.5, z); g.add(p); bayLights.push(p); }
+  const cold = new T.PointLight(0x8fb4ff, 1.2, 50, 1.6); cold.position.set(0, 9, BAY.z0 + 6); g.add(cold);
 }
 
 // gantry: rails high on both walls, a bridge running along z, a trolley along x, a spreader on four cables
-const GANTRY = { z: -6, x: 0, h: 13, open: 0, grip: false };
+// v2: the rails go up 6.5 m (the ship is 18 m tall) and out to the walls; the bridge parks behind the ship's tail (z -4)
+const GY = V2ON ? 6.5 : 0, GPARK = V2ON ? 6 : -6;
+const GANTRY = { z: GPARK, x: 0, h: 13, open: 0, grip: false };
 {
   const g = HUB;
-  box(.8, .8, 44, M.yellow, -17.4, 15.2, -4, g); box(.8, .8, 44, M.yellow, 17.4, 15.2, -4, g);
-  const br = GANTRY.bridge = new T.Group(); g.add(br);
-  box(35, 1.1, 1.4, M.yellow, 0, 15.9, 0, br); box(35, .4, .4, M.dark, 0, 15.1, .55, br); box(35, .4, .4, M.dark, 0, 15.1, -.55, br);
+  box(.8, .8, 44, M.yellow, BAY.x0 + .6, 15.2 + GY, -4, g); box(.8, .8, 44, M.yellow, BAY.x1 - .6, 15.2 + GY, -4, g);
+  const br = GANTRY.bridge = new T.Group(); br.position.y = GY; g.add(br);
+  box(BW - 1, 1.1, 1.4, M.yellow, 0, 15.9, 0, br); box(BW - 1, .4, .4, M.dark, 0, 15.1, .55, br); box(BW - 1, .4, .4, M.dark, 0, 15.1, -.55, br);
   const tr = GANTRY.trolley = new T.Group(); br.add(tr);
   box(3.2, 1.2, 2.4, M.dark, 0, 15.0, 0, tr); lamp(tr, 0, 14.3, 1.3, 0xf08a4b, 1, 3);
   const sp = GANTRY.spreader = new T.Group(); tr.add(sp);
@@ -93,8 +99,8 @@ const GANTRY = { z: -6, x: 0, h: 13, open: 0, grip: false };
   for (const [x, z] of [[-1, -2], [1, -2], [-1, 2], [1, 2]]) { const c = cyl(.04, .04, 1, M.dark, 6, tr); c.position.set(x, 0, z); c.castShadow = false; GANTRY.cables.push(c); }
 }
 function gantrySet() {
-  GANTRY.bridge.position.z = GANTRY.z; GANTRY.trolley.position.x = GANTRY.x; GANTRY.spreader.position.y = GANTRY.h;
-  for (const c of GANTRY.cables) { const L = Math.max(.1, 14.4 - GANTRY.h); c.scale.y = L; c.position.y = GANTRY.h + L / 2 + .1; }
+  GANTRY.bridge.position.z = GANTRY.z; GANTRY.trolley.position.x = GANTRY.x; GANTRY.spreader.position.y = GANTRY.h - GY;   // the spreader's y is in the bridge's frame
+  for (const c of GANTRY.cables) { const L = Math.max(.1, 14.4 - GANTRY.h + GY); c.scale.y = L; c.position.y = GANTRY.h - GY + L / 2 + .1; }
   for (const m of GANTRY.mags) m.material.color.set(GANTRY.grip ? 0x7fd8a0 : 0xf08a4b).multiplyScalar(3);
 }
 
