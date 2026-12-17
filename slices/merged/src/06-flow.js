@@ -130,7 +130,7 @@ function sit() {
 }
 function stand() {
   if (!S.clamped || S.beam || SNAP) { say('Встать можно на стоянке, когда сработали захваты'); play('deny'); return; }
-  P.mode = 'walk'; P.pos.copy(SHIP.localToWorld(V(0, 1.25, -12.5))); P.yaw = Math.PI; P.pitch = -.05; P.v.set(0, 0, 0); play('seat');
+  P.mode = 'walk'; P.pos.copy(SHIP.localToWorld(V(0, 1.25, -12.5).add(CK_OFF))); P.yaw = Math.PI; P.pitch = -.05; P.v.set(0, 0, 0); play('seat');   // behind the seat on the bridge (CKROOT)
 }
 
 // ---------- keys ----------

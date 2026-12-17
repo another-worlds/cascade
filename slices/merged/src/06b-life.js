@@ -193,7 +193,7 @@ function pipRender() {
   PIP.n++;
   const kind = started && !S.ended ? pipKind() : null, el = $('pip');
   // the camera screen is only fed when it is on, near, and actually in the frame; and at most every 66 ms (15 fps is plenty for a monitor)
-  let mfdOn = S.power && POWER.k > .5 && camera.position.distanceTo(SHIP.localToWorld(V(0, 2.5, -14))) < 10;
+  let mfdOn = S.power && POWER.k > .5 && camera.position.distanceTo(SHIP.localToWorld(V(0, 2.5, -14).add(CK_OFF))) < 10 && SH.mfd[0].visible;   // the bridge (CKROOT); only on the camera page
   // and not from behind the shut cockpit door: the screens are in the room past it
   if (mfdOn && SH.doors && SH.doors[1] && !(SH.doors[1].open > .02) && SHIP.worldToLocal(V().copy(camera.position)).z > SH.doors[1].z) mfdOn = false;
   if (mfdOn) { _pf.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); mfdOn = _pf.intersectsObject(SH.mfd[0]); }

@@ -122,7 +122,7 @@ function lockMouse(fail) {
 // ================= the player =================
 const P = { pos: V(-11, 0, 15), yaw: 1.05, pitch: -.04, mode: 'walk', v: V(), bob: 0, step: 0, look: { yaw: 0, pitch: 0 } };
 const EYE = 1.68;
-const SEAT_EYE = V(0, 2.75, -14.08);
+const SEAT_EYE_LOCAL = V(0, 2.75, -14.08), SEAT_EYE = SEAT_EYE_LOCAL.clone().add(CK_OFF);   // the eye in the bridge's own frame (CKROOT, 02s) and in the ship's
 const SEAT_REST = -.18, SEAT_DARK = -.72;   // dark board: the eyes go down to the screens and the switch strip under them   // the eyes rest a little low: the canopy, all four screens and the switch strip are in one frame
 {
   const h = new T.Mesh(new T.BoxGeometry(1, 1.8, 1.2), new T.MeshBasicMaterial({ visible: false })); h.position.set(0, .9, 0); h.userData.pick = 'seat'; SH.seat.add(h);
@@ -149,7 +149,16 @@ function walkWorld() {
     B.push({ o: so, x0: -4.6, x1: 4.6, z0: -18.7, z1: 12.25, y0: -1, y1: .95 });
     B.push({ o: so, x0: -7.1, x1: -4.1, z0: 3.8, z1: 13.2, y0: -1, y1: .95 }, { o: so, x0: 4.1, x1: 7.1, z0: 3.8, z1: 13.2, y0: -1, y1: .95 });
     // inside: one floor from the ramp to the dash; every wall and table is a solid box, the very one you see
-    A2.push({ o: so, x0: -3.3, x1: 3.3, z0: -15.0, z1: 11.85, h: 1.25 });   // 0.35 m off the hull ribs, so the face never presses into a wall
+    A2.push({ o: so, x0: -3.3, x1: 3.3, z0: DECK.fwd + .35, z1: 11.85, h: 1.25 });   // the lower deck, from engineering to the ramp (02s3)
+    // the upper deck (02s3): the stair, the deck round its hole, the bridge (the old cockpit floor, carried by CKROOT)
+    { const S2 = DECK.stair, U = DECK.up + .05;
+      A2.push({ o: so, x0: S2.x0 + .05, x1: S2.x1 - .05, z0: S2.zt - .3, z1: S2.zb, h: (x, z) => stairH(z) });
+      A2.push({ o: so, x0: -3.0, x1: 3.0, z0: DECK.bridge + .3, z1: DECK.lobby[0], h: U });
+      A2.push({ o: so, x0: -3.0, x1: S2.x0 - .1, z0: DECK.lobby[0], z1: DECK.lobby[1], h: U }, { o: so, x0: S2.x1 + .1, x1: 3.0, z0: DECK.lobby[0], z1: DECK.lobby[1], h: U });
+      A2.push({ o: so, x0: -3.0, x1: 3.0, z0: DECK.lobby[1], z1: -2.95, h: U });
+      A2.push({ o: so, x0: -2.55, x1: 2.55, z0: -15.9 + CK_OFF.z, z1: -11.3 + CK_OFF.z, h: U });
+      // nobody walks under the stair: a low block where its treads are over head height from the lobby floor
+      B.push({ o: so, x0: S2.x0, x1: S2.x1, z0: S2.zt, z1: S2.zb - .5 / 3.2 * (S2.zb - S2.zt), y0: 1.0, y1: 1.5 }); }
     for (const b of SOL) if (!(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
     B.push({ o: so, x0: -.42, x1: .42, z0: -14.17, z1: -13.42, y0: 1, y1: 3 });
     // the ramp frame posts (02s, x ±3.0..4.3, z 12.0..12.3), padded 5 cm so the eye never comes within 30 cm of them

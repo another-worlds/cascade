@@ -63,61 +63,64 @@ const INT = { charm: null, charmA: V(), steam: null, t: 0 };
     if (ms.some(m => INT.mats.has(m))) metreUV(o);
   });
 
-  // ---------- the cockpit ----------
-  const matte = std({ color: 0x0c0e11, roughness: .92, metalness: .1 });
-  // a matte black glareshield on the console and a matte floor in the glass nose: no bright hull under the eye, as in every real cockpit
-  { const gs = slab(-1.62, 1.62, 1.64, 1.7, -15.9, -15.0, matte); gs.castShadow = false;
-    for (const sx of [-1, 1]) { const w = slab(Math.min(sx * 1.62, sx * 2.55), Math.max(sx * 1.62, sx * 2.55), 1.64, 1.66, -15.9, -15.0, matte); w.castShadow = false; }
-    // the floor of the glass nose: it slopes down with the dropped nose (1.21 at the dash to .77 at the glass), under the eye's 29-degree line
-    { const a = Math.atan2(.44, 1.2), fl = new T.Mesh(new T.PlaneGeometry(3.4, Math.hypot(.44, 1.2)), matte); fl.rotation.x = -Math.PI / 2 - a; fl.position.set(0, .99, -16.5); SHIP.add(fl); }
-    const edge = slab(-1.62, 1.62, 1.7, 1.71, -15.08, -15.0, glow(0x63d3d8, .9)); edge.castShadow = false; }
-  // the side consoles get lit button fields (map and emissive from one canvas: only the lit caps glow)
-  const field = (seed, side) => canvasTex(512, 1024, (c, w, h) => {
-    const r = rng(seed); c.fillStyle = '#161a1f'; c.fillRect(0, 0, w, h);
-    for (let b = 0; b < 5; b++) {
-      const y0 = 40 + b * 196; c.fillStyle = '#0e1114'; c.fillRect(24, y0, w - 48, 170); c.strokeStyle = '#2d343c'; c.lineWidth = 3; c.strokeRect(24, y0, w - 48, 170);
-      c.fillStyle = '#7d8a96'; c.font = '600 20px ' + FM; c.fillText(['ЩИТЫ', 'ТОПЛИВО', 'ЖИЗНЕОБЕСП.', 'СВЯЗЬ', 'ГРУЗ'][(b + side) % 5], 40, y0 + 30);
-      for (let i = 0; i < 12; i++) {
-        const x = 44 + (i % 6) * 72, y = y0 + 52 + Math.floor(i / 6) * 58, lit = r() < .45, col = ['#f0b22e', '#63d3d8', '#7fd8a0', '#e2574c'][Math.floor(r() * 4)];
-        c.fillStyle = '#262c33'; c.fillRect(x, y, 56, 40); c.fillStyle = lit ? col : '#3a424b'; c.fillRect(x + 6, y + 6, 44, 10);
+  // the cockpit details go with the bridge into CKROOT (02s): built in the cockpit's old coordinates
+  { const g = CKROOT, slab = (x0, x1, y0, y1, z0, z1, mat) => slabS(x0, x1, y0, y1, z0, z1, mat, CKROOT);
+    // ---------- the cockpit ----------
+    const matte = std({ color: 0x0c0e11, roughness: .92, metalness: .1 });
+    // a matte black glareshield on the console and a matte floor in the glass nose: no bright hull under the eye, as in every real cockpit
+    { const gs = slab(-1.62, 1.62, 1.64, 1.7, -15.9, -15.0, matte); gs.castShadow = false;
+      for (const sx of [-1, 1]) { const w = slab(Math.min(sx * 1.62, sx * 2.55), Math.max(sx * 1.62, sx * 2.55), 1.64, 1.66, -15.9, -15.0, matte); w.castShadow = false; }
+      // the floor of the glass nose: it slopes down with the dropped nose (1.21 at the dash to .77 at the glass), under the eye's 29-degree line
+      { const a = Math.atan2(.44, 1.2), fl = new T.Mesh(new T.PlaneGeometry(3.4, Math.hypot(.44, 1.2)), matte); fl.rotation.x = -Math.PI / 2 - a; fl.position.set(0, .99, -16.5); SHIP.add(fl); }
+      const edge = slab(-1.62, 1.62, 1.7, 1.71, -15.08, -15.0, glow(0x63d3d8, .9)); edge.castShadow = false; }
+    // the side consoles get lit button fields (map and emissive from one canvas: only the lit caps glow)
+    const field = (seed, side) => canvasTex(512, 1024, (c, w, h) => {
+      const r = rng(seed); c.fillStyle = '#161a1f'; c.fillRect(0, 0, w, h);
+      for (let b = 0; b < 5; b++) {
+        const y0 = 40 + b * 196; c.fillStyle = '#0e1114'; c.fillRect(24, y0, w - 48, 170); c.strokeStyle = '#2d343c'; c.lineWidth = 3; c.strokeRect(24, y0, w - 48, 170);
+        c.fillStyle = '#7d8a96'; c.font = '600 20px ' + FM; c.fillText(['ЩИТЫ', 'ТОПЛИВО', 'ЖИЗНЕОБЕСП.', 'СВЯЗЬ', 'ГРУЗ'][(b + side) % 5], 40, y0 + 30);
+        for (let i = 0; i < 12; i++) {
+          const x = 44 + (i % 6) * 72, y = y0 + 52 + Math.floor(i / 6) * 58, lit = r() < .45, col = ['#f0b22e', '#63d3d8', '#7fd8a0', '#e2574c'][Math.floor(r() * 4)];
+          c.fillStyle = '#262c33'; c.fillRect(x, y, 56, 40); c.fillStyle = lit ? col : '#3a424b'; c.fillRect(x + 6, y + 6, 44, 10);
+        }
       }
+    });
+    INT.cons = {};
+    for (const s of [-1, 1]) {
+      const tx = field(s < 0 ? 31 : 37, s < 0 ? 0 : 2);
+      // a console top block over the old tilted slab (which sank into the console at its inner edge): tilted less, lit field on top
+      { const old = g.getObjectByName('consoleTop' + (s < 0 ? 'L' : 'R')); if (old) old.visible = false; }
+      const top = std({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: .55, roughness: .5, metalness: .3 });
+      const piv = new T.Group(); piv.position.set(s * 1.95, 2.0, -13.8); piv.rotation.z = s * .2; g.add(piv);
+      const m = new T.Mesh(new T.BoxGeometry(1.16, .2, 2.36), [HM.wallD, HM.wallD, top, HM.wallD, HM.wallD, HM.wallD]); m.position.y = -.06; piv.add(m); m.receiveShadow = true; INT.cons[s] = piv;
+      // amber footwell strip at the console's base
+      const fw = slab(s > 0 ? 1.33 : -1.37, s > 0 ? 1.37 : -1.33, 1.26, 1.3, -14.9, -12.7, glow(0xffb45a, 1.3)); fw.castShadow = false;
     }
-  });
-  INT.cons = {};
-  for (const s of [-1, 1]) {
-    const tx = field(s < 0 ? 31 : 37, s < 0 ? 0 : 2);
-    // a console top block over the old tilted slab (which sank into the console at its inner edge): tilted less, lit field on top
-    { const old = g.getObjectByName('consoleTop' + (s < 0 ? 'L' : 'R')); if (old) old.visible = false; }
-    const top = std({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: .55, roughness: .5, metalness: .3 });
-    const piv = new T.Group(); piv.position.set(s * 1.95, 2.0, -13.8); piv.rotation.z = s * .2; g.add(piv);
-    const m = new T.Mesh(new T.BoxGeometry(1.16, .2, 2.36), [HM.wallD, HM.wallD, top, HM.wallD, HM.wallD, HM.wallD]); m.position.y = -.06; piv.add(m); m.receiveShadow = true; INT.cons[s] = piv;
-    // amber footwell strip at the console's base
-    const fw = slab(s > 0 ? 1.33 : -1.37, s > 0 ? 1.37 : -1.33, 1.26, 1.3, -14.9, -12.7, glow(0xffb45a, 1.3)); fw.castShadow = false;
+    // personal things: a mug on the right console, a photo on the left canopy strut, a pre-flight card, a charm on a string
+    { const mug = new T.Group(); mug.position.set(-.36, .04, .75); INT.cons[1].add(mug);
+      const b = cyl(.045, .04, .1, std({ color: 0xd8532f, roughness: .45 }), 16, mug); b.position.y = .05;
+      const hd = new T.Mesh(new T.TorusGeometry(.03, .008, 6, 12, Math.PI), b.material); hd.position.set(.05, .05, 0); hd.rotation.z = -Math.PI / 2; mug.add(hd);
+      const cf = new T.Mesh(new T.CircleGeometry(.04, 14), std({ color: 0x2a170c, roughness: .25 })); cf.rotation.x = -Math.PI / 2; cf.position.y = .092; mug.add(cf);
+      if (!TEST) { INT.steam = lamp(mug, 0, .2, 0, 0xffffff, .12, .25); } }
+    { const ph = screen(g, .13, .09, 128, 90, (c, w, h) => {
+        const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f2b27a'); gr.addColorStop(1, '#5b7fa6'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#20232a'; c.fillRect(0, h * .72, w, h * .28);
+        c.beginPath(); c.arc(w * .35, h * .55, 10, 0, 7); c.fill(); c.fillRect(w * .35 - 11, h * .6, 22, 30);
+        c.beginPath(); c.arc(w * .6, h * .58, 9, 0, 7); c.fill(); c.fillRect(w * .6 - 10, h * .62, 20, 26);
+        c.fillRect(w * .76, h * .78, 22, 9); c.beginPath(); c.arc(w * .8, h * .76, 6, 0, 7); c.fill();
+        c.strokeStyle = '#f4efe4'; c.lineWidth = 8; c.strokeRect(0, 0, w, h);
+      }, D(-2.16, 2.72, -14.3), Math.PI / 2, 0);
+      ph.rotation.z = .08; }
+    { const card = screen(INT.cons[-1], .16, .22, 128, 176, (c, w, h) => {
+        c.fillStyle = '#ece6d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#e2574c'; c.fillRect(0, 0, w, 18);
+        c.fillStyle = '#f4efe4'; c.font = '700 12px ' + FM; c.fillText('ПЕРЕД ВЫЛЕТОМ', 8, 13);
+        c.fillStyle = '#1d2328'; c.font = '500 12px ' + FM;
+        ['1 ПИТАНИЕ ВКЛ', '2 ЗАПРОС ДИСП.', '3 ЗАХВАТЫ СНЯТЫ', '4 ТЯГА ПЛАВНО', '5 ЭСКОРТ НА СВЯЗИ'].forEach((t, i) => { c.fillText('□ ' + t, 8, 40 + i * 26); });
+      }, D(.32, .048, .7), 0, -Math.PI / 2); }
+    { const piv = new T.Group(); piv.position.set(0, 3.76, -14.9); g.add(piv); INT.charm = piv;
+      const str = box(.004, .16, .004, M.black, 0, -.08, 0, piv); str.castShadow = false;
+      const ch = new T.Mesh(new T.OctahedronGeometry(.028), std({ color: 0xf0b22e, metalness: .6, roughness: .3 })); ch.position.y = -.18; piv.add(ch); }
   }
-  // personal things: a mug on the right console, a photo on the left canopy strut, a pre-flight card, a charm on a string
-  { const mug = new T.Group(); mug.position.set(-.36, .04, .75); INT.cons[1].add(mug);
-    const b = cyl(.045, .04, .1, std({ color: 0xd8532f, roughness: .45 }), 16, mug); b.position.y = .05;
-    const hd = new T.Mesh(new T.TorusGeometry(.03, .008, 6, 12, Math.PI), b.material); hd.position.set(.05, .05, 0); hd.rotation.z = -Math.PI / 2; mug.add(hd);
-    const cf = new T.Mesh(new T.CircleGeometry(.04, 14), std({ color: 0x2a170c, roughness: .25 })); cf.rotation.x = -Math.PI / 2; cf.position.y = .092; mug.add(cf);
-    if (!TEST) { INT.steam = lamp(mug, 0, .2, 0, 0xffffff, .12, .25); } }
-  { const ph = screen(g, .13, .09, 128, 90, (c, w, h) => {
-      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f2b27a'); gr.addColorStop(1, '#5b7fa6'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#20232a'; c.fillRect(0, h * .72, w, h * .28);
-      c.beginPath(); c.arc(w * .35, h * .55, 10, 0, 7); c.fill(); c.fillRect(w * .35 - 11, h * .6, 22, 30);
-      c.beginPath(); c.arc(w * .6, h * .58, 9, 0, 7); c.fill(); c.fillRect(w * .6 - 10, h * .62, 20, 26);
-      c.fillRect(w * .76, h * .78, 22, 9); c.beginPath(); c.arc(w * .8, h * .76, 6, 0, 7); c.fill();
-      c.strokeStyle = '#f4efe4'; c.lineWidth = 8; c.strokeRect(0, 0, w, h);
-    }, D(-2.16, 2.72, -14.3), Math.PI / 2, 0);
-    ph.rotation.z = .08; }
-  { const card = screen(INT.cons[-1], .16, .22, 128, 176, (c, w, h) => {
-      c.fillStyle = '#ece6d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#e2574c'; c.fillRect(0, 0, w, 18);
-      c.fillStyle = '#f4efe4'; c.font = '700 12px ' + FM; c.fillText('ПЕРЕД ВЫЛЕТОМ', 8, 13);
-      c.fillStyle = '#1d2328'; c.font = '500 12px ' + FM;
-      ['1 ПИТАНИЕ ВКЛ', '2 ЗАПРОС ДИСП.', '3 ЗАХВАТЫ СНЯТЫ', '4 ТЯГА ПЛАВНО', '5 ЭСКОРТ НА СВЯЗИ'].forEach((t, i) => { c.fillText('□ ' + t, 8, 40 + i * 26); });
-    }, D(.32, .048, .7), 0, -Math.PI / 2); }
-  { const piv = new T.Group(); piv.position.set(0, 3.76, -14.9); g.add(piv); INT.charm = piv;
-    const str = box(.004, .16, .004, M.black, 0, -.08, 0, piv); str.castShadow = false;
-    const ch = new T.Mesh(new T.OctahedronGeometry(.028), std({ color: 0xf0b22e, metalness: .6, roughness: .3 })); ch.position.y = -.18; piv.add(ch); }
 
   // ---------- the living deck: warm cove light, rails, door signs, a poster, a plant, a rug ----------
   for (const s of [-1, 1]) { const cv = slab(s * .72 - .02, s * .72 + .02, 3.78, 3.82, -11.1, -2.5, glow(0xffc98a, 1.6)); cv.castShadow = false; }

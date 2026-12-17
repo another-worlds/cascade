@@ -51,10 +51,10 @@ const AMB = { hi: '#ffc46e', mid: '#f29b38', lo: '#8a5520', dim: '#3a2410', bg: 
 // letters on a 512 px MFD canvas: 15 and 18 px come out at about 10 and 12 px on Full HD at rest, two times smaller than
 // before (Лёша: «шрифт меньше в 2-3 раза»); a focused screen (F, right button) fills 70 % of the frame and reads easily
 const MFL = 15, MFM = 18, MFB = 26;
-// a point at yaw, pitch (degrees) and distance r from the eye, in the ship's frame
+// a point at yaw, pitch (degrees) and distance r from the eye, in the cockpit's own frame (CKROOT)
 function mfdAt(yawDeg, pitchDeg, r = MFD.R) {
-  const a = yawDeg * Math.PI / 180, b = pitchDeg * Math.PI / 180, hd = r * Math.cos(b);
-  return V(SEAT_EYE.x - hd * Math.sin(a), SEAT_EYE.y + r * Math.sin(b), SEAT_EYE.z - hd * Math.cos(a));
+  const a = yawDeg * Math.PI / 180, b = pitchDeg * Math.PI / 180, hd = r * Math.cos(b), E = SEAT_EYE_LOCAL;
+  return V(E.x - hd * Math.sin(a), E.y + r * Math.sin(b), E.z - hd * Math.cos(a));
 }
 // a value from a file that loads later (06j, 06l): null until that file has run (a const is out of reach before it)
 function late(n) { try { return n === 'CMB' ? CMB : n === 'MODS' ? MODS : n === 'PIRS' ? PIRS : n === 'LOOT' ? LOOT : null; } catch (err) { return null; } }
@@ -67,9 +67,9 @@ function mfdKeyOn(slot, id) {
 }
 
 (function buildCockpit() {
-  const g = SHIP, D = (x, y, z) => V(x, y, z);
+  const g = CKROOT, D = (x, y, z) => V(x, y, z);   // built in the cockpit's own frame, carried to the bridge by CKROOT (02s)
   const bezM = std({ color: 0x1d1b18, metalness: .55, roughness: .5 }), keyM = std({ color: 0x2b2824, metalness: .4, roughness: .6 });   // Drake's dark gunmetal
-  const look = (p, k = 1) => { const e = SEAT_EYE.clone().sub(p); return [Math.atan2(e.x, e.z) * k, -Math.atan2(e.y, Math.hypot(e.x, e.z))]; };
+  const look = (p, k = 1) => { const e = SEAT_EYE_LOCAL.clone().sub(p); return [Math.atan2(e.x, e.z) * k, -Math.atan2(e.y, Math.hypot(e.x, e.z))]; };
   // ---------- the four screens, after Drake's Cutter (Лёша's reference, 18.12) and rule К-5 of ПВ-031 ----------
   // Four MFDs of one size, each in its own slot: none over another, none over the middle of the glass, none over the
   // module panel. Left СВОЁ (state, cargo, radio), right ЦЕЛЬ (target, camera), the radar under the glass in the middle,
@@ -110,7 +110,7 @@ function mfdKeyOn(slot, id) {
   // the old names other files read
   CK.ship = CK.mfd.self.m; CK.nav = CK.mfd.radar.m; CK.cargo = CK.mfd.power.m; CK.radio = CK.mfd.self.m;
   // a warm pool of light from each pair of screens onto the console under them
-  CK.pools = [[25, 0xffb868], [-25, 0xffa850]].map(([yaw, c]) => { const l = new T.PointLight(c, 0, .9, 2); const p = mfdAt(yaw, -36); l.position.set(p.x * .9, p.y - .06, SEAT_EYE.z + (p.z - SEAT_EYE.z) * .8); g.add(l); return l; });
+  CK.pools = [[25, 0xffb868], [-25, 0xffa850]].map(([yaw, c]) => { const l = new T.PointLight(c, 0, .9, 2); const p = mfdAt(yaw, -36); l.position.set(p.x * .9, p.y - .06, SEAT_EYE_LOCAL.z + (p.z - SEAT_EYE_LOCAL.z) * .8); g.add(l); return l; });
   // the console under them: a low shelf that continues the dash toward the pilot (the screens' arms go into it)
   { const shelfM = std({ color: 0x1f1c19, metalness: .55, roughness: .45 });
     const sh = slab(-.62, .62, 2.08, 2.15, -14.95, -14.36, shelfM); sh.castShadow = false;
@@ -161,7 +161,7 @@ function mfdKeyOn(slot, id) {
   { const pj = new T.Group(); pj.position.set(0, 1.76, -15.58); g.add(pj);
     cyl(.09, .11, .05, bezM, 18, pj).position.y = .025;
     CK.lens = cyl(.05, .05, .012, glow(0x63d3d8, 2.4), 18, pj); CK.lens.position.y = .056;
-    const hz = HOLO.Z - pj.position.z, hy = SEAT_EYE.y - pj.position.y - .056;
+    const hz = HOLO.Z - pj.position.z, hy = SEAT_EYE_LOCAL.y - pj.position.y - .056;
     const cg = new T.ConeGeometry(1, 1, 4, 1, true); cg.rotateY(Math.PI / 4); cg.translate(0, -.5, 0);
     CK.beam = new T.Mesh(cg, new T.MeshBasicMaterial({ color: 0x63d3d8, transparent: true, opacity: .012, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
     CK.beam.position.set(0, .056, 0); const len = Math.hypot(hz, hy);
@@ -169,7 +169,7 @@ function mfdKeyOn(slot, id) {
     // drawn in a 1024x568 layout, stored at 768x426: three quarters of the pixels to upload, still sharp at the hologram's size on screen
     CK.holoTex = canvasTex(768, 426, (c, w, h) => { c.save(); c.scale(w / 1024, h / 568); drawHolo(c, 1024, 568); c.restore(); });
     CK.holo = new T.Mesh(new T.PlaneGeometry(HOLO.W, HOLO.H), new T.MeshBasicMaterial({ map: CK.holoTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide, opacity: .9 }));
-    CK.holo.position.set(0, SEAT_EYE.y, HOLO.Z); CK.holo.renderOrder = 6; CK.holo.visible = false; g.add(CK.holo);
+    CK.holo.position.set(0, SEAT_EYE_LOCAL.y, HOLO.Z); CK.holo.renderOrder = 6; CK.holo.visible = false; g.add(CK.holo);
   }
 })();
 
@@ -464,7 +464,7 @@ function seatView(dt) {
   if (CKV.focus && f) {
     // turn to the object; zoom so it fills 70 % of the frame's height
     const c = new T.Box3().setFromObject(CKV.focus), ctr = c.getCenter(V()), sz = c.getSize(V()).length() * .62;
-    const e = SHIP.worldToLocal(ctr.clone()).sub(SEAT_EYE), d = e.length();
+    const e = CKROOT.worldToLocal(ctr.clone()).sub(SEAT_EYE_LOCAL), d = e.length();
     const wy = Math.atan2(-e.x, -e.z), wp = Math.atan2(e.y, Math.hypot(e.x, e.z));
     P.look.yaw = lerp(P.look.yaw, wy, 1 - Math.exp(-dt * 14)); P.look.pitch = lerp(P.look.pitch, wp, 1 - Math.exp(-dt * 14));
     CKV.fovT = clamp(2 * Math.atan(sz / .7 / 2 / d) * 180 / Math.PI, 10, CKV.fov0);
@@ -494,7 +494,7 @@ function seatView(dt) {
 const _hv = V(), _hq = new T.Quaternion();
 function holoPt(dirLocal) {     // a ship-local direction from the eye onto the projected plane, in canvas pixels
   if (dirLocal.z > -.02) return null;
-  const k = (HOLO.Z - SEAT_EYE.z) / dirLocal.z;
+  const k = (HOLO.Z - SEAT_EYE_LOCAL.z) / dirLocal.z;
   return [512 + dirLocal.x * k / HOLO.W * 1024, 284 - dirLocal.y * k / HOLO.H * 568];
 }
 // the hologram: four elements only, all big enough to read at a glance (the Dead Space rule: the interface lives in the world,
@@ -573,7 +573,7 @@ function drawHolo(c, w, h) {
 // ---------- per frame: moving parts, redraws, the overlay, the lean ----------
 function cockpitTick(dt) {
   CK.t += dt;
-  const seat = P.mode === 'seat', near = seat || camera.position.distanceTo(SHIP.localToWorld(V(0, 2.5, -14))) < 6;
+  const seat = P.mode === 'seat', near = seat || camera.position.distanceTo(SHIP.localToWorld(V(0, 2.5, -14).add(CK_OFF))) < 6;
   // stick and throttle follow the input; the gloves only exist with a pilot in the seat
   CK.stick.rotation.set(-STICK.y * .32, 0, -STICK.x * .32);
   CK.thr.rotation.x = .35 - clamp(SH.thr, 0, 1) * .75;

@@ -168,12 +168,12 @@ function blastAt(p, size, dur, col) {
 
 // ---------- the guns: two fixed forward S1 mounts on the nose cheeks, visible on the hull ----------
 // ship frame: nose -z; the cockpit walls end at x ±2.95, the nose tapers from z -17.25
-const MUZ = [V(-3.12, 1.5, -17.05), V(3.12, 1.5, -17.05)];
+const MUZ = [V(-3.12, 1.5, -17.05).add(CK_OFF), V(3.12, 1.5, -17.05).add(CK_OFF)];   // on the bridge's nose cheeks (CKROOT, 02s)
 const GUNS = [];
 {
   const base = std({ color: 0x3a4148, metalness: .7, roughness: .4 }), dark = std({ color: 0x15181b, metalness: .6, roughness: .5 });
   for (const [i, s] of [-1, 1].entries()) {
-    const m = new T.Group(); m.position.set(s * 3.12, 1.5, -14.6); SHIP.add(m);
+    const m = new T.Group(); m.position.set(s * 3.12, 1.5, -14.6).add(CK_OFF); SHIP.add(m);
     box(.18, .9, 1.6, base, -s * .09, 0, 0, m);                             // the mount plate on the hull wall: the S1 hardpoint
     const ring = cyl(.34, .34, .16, dark, 14, m); ring.rotation.z = Math.PI / 2; ring.position.x = s * .1;   // the gimbal ring
     box(.42, .42, 1.3, base, s * .2, 0, -.5, m);                           // the housing
@@ -185,11 +185,12 @@ const GUNS = [];
 }
 // ---------- the shield bubble: a back-faced ellipsoid around the hull that flashes when it takes a bolt ----------
 const BUBBLE = new T.Mesh(new T.SphereGeometry(1, 24, 16), new T.MeshBasicMaterial({ color: 0x63d3d8, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.BackSide, toneMapped: false }));
-BUBBLE.scale.set(9, 7, 18); BUBBLE.position.set(0, 3, -2); BUBBLE.visible = false; BUBBLE.userData.cb = 1; BUBBLE.renderOrder = 4; SHIP.add(BUBBLE);
+BUBBLE.scale.set(15, 9, 34); BUBBLE.position.set(0, 4, -14);   // round the two-deck hull and its pods (02s3) BUBBLE.visible = false; BUBBLE.userData.cb = 1; BUBBLE.renderOrder = 4; SHIP.add(BUBBLE);
 // where bolts hit the freighter: three spheres along the hull, each with the modules it can reach
 const ZONES = [
-  { p: V(0, 2.5, -13), r: 6, mods: [['gun', .55], ['life', .45]] },
-  { p: V(0, 3, -3), r: 6.5, mods: [['shield', .6], ['life', .4]] },
+  { p: V(0, 5.7, -33), r: 6, mods: [['gun', .55], ['life', .45]] },         // the bridge and its nose (02s3)
+  { p: V(0, 3.5, -20), r: 7, mods: [['shield', .55], ['life', .45]] },      // engineering under the support stations
+  { p: V(0, 3.5, -6), r: 6.5, mods: [['shield', .6], ['life', .4]] },
   { p: V(0, 3, 8), r: 7, mods: [['engine', .85], ['shield', .15]] },
 ];
 const ZW = ZONES.map(() => V());
@@ -268,7 +269,7 @@ const BORE = V();
 function boreAt(out) {
   const t = CMB.tgt, D = t && pirAlive(t) && t.st !== 'disabled' ? clamp(t.pos.distanceTo(SHIP.position), 120, 1500) : 600;
   SHIP.updateMatrixWorld();
-  return out.set(0, 1.5, -17.05 - D).applyMatrix4(SHIP.matrixWorld);
+  return out.set(0, 1.5, -17.05 - D).add(CK_OFF).applyMatrix4(SHIP.matrixWorld);
 }
 // a direction on the screen toward a world point, also for points behind the eye: the angle in screen terms (0 is right,
 // y down) and whether the point is inside the frame
@@ -840,7 +841,7 @@ function cmbGuns(dt) {
   const f = _c.copy(fwd());
   boreAt(BORE);
   if (t && t.st !== 'disabled' && pirAlive(t)) {
-    SHIP.localToWorld(_b.set(0, 1.5, -17.05));
+    SHIP.localToWorld(_b.set(0, 1.5, -17.05).add(CK_OFF));
     leadPoint(_b, SH.vel, t.pos, t.vel, BOLT_V, CMB_LEAD); CMB.lead = true;
     CMB.leadAng = _e.copy(BORE).sub(_b).normalize().angleTo(_a.copy(CMB_LEAD).sub(_b).normalize()); CMB.onBore = CMB.leadAng < CMB_GIMBAL;
   }
@@ -1007,7 +1008,7 @@ function cmbState() {
 if (typeof window !== 'undefined') window.__combat = {
   state: cmbState, CMB, MODS, WEAR, EVENTS: WEAR, PIRS, FIRE, BOLTS, VIS,
   // probes for the checks: the convergence point, a world point in visor pixels, the guns' muzzle centre
-  bore: () => boreAt(V()), visPt: p => { const o = [0, 0]; return visPt(p, o) ? o : null; }, muzzle: () => SHIP.localToWorld(V(0, 1.5, -17.05)),
+  bore: () => boreAt(V()), visPt: p => { const o = [0, 0]; return visPt(p, o) ? o : null; }, muzzle: () => SHIP.localToWorld(V(0, 1.5, -17.05).add(CK_OFF)),
   press: id => act(id), power: k => cmbPower(k), drop: () => cmbDrop(), target: () => cmbTarget(true),
   simulate(sec = 10, o = {}) {
     const opts = Object.assign({ pilot: true, choice: 'fight', fire: true }, o);

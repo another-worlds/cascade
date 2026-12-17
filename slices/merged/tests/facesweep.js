@@ -10,7 +10,7 @@ let y0=ctx.floorAt(W,start.x,start.z,start.y); console.log('start floor',y0);
 const q=[[start.x,start.z,y0]], seen=new Set([key(start.x,start.z)]), spots=[];
 while(q.length){ const [x,z,y]=q.shift(); spots.push([x,z,y]);
   for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){ const nx=x+dx,nz=z+dz,k=key(nx,nz); if(seen.has(k)) continue;
-    const f=ctx.floorAt(W,nx,nz,y); if(f===null||ctx.blockedAt(W,nx,nz,f)) continue; const l=s.SHIP.worldToLocal(new T.Vector3(nx,f,nz)); if(Math.abs(l.x)>3.8||l.z<-15.2||l.z>12) continue; seen.add(k); q.push([nx,nz,f]); } }
+    const f=ctx.floorAt(W,nx,nz,y); if(f===null||ctx.blockedAt(W,nx,nz,f)) continue; const l=s.SHIP.worldToLocal(new T.Vector3(nx,f,nz)); if(Math.abs(l.x)>3.8||l.z<-36||l.z>12) continue; seen.add(k); q.push([nx,nz,f]); } }
 // a shard: node tests/facesweep.js seat i/n checks every n-th spot from the i-th (run.js runs the shards side by side)
 { const m=/^(\d+)\/(\d+)$/.exec(process.argv[3]||''); if(m){ const i=+m[1], n=+m[2]; const keep=spots.filter((_,k)=>k%n===i); spots.length=0; spots.push(...keep); } }
 console.log('spots',spots.length);

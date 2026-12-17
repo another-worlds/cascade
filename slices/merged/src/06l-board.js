@@ -21,7 +21,7 @@ const LOOT = [];
 S.cargoLoot = LOOT; S.loot = S.loot || [];
 const _ba = V(), _bb = V(), _bc = V(), _bq = new T.Quaternion();
 const BRD_AL = (typeof SHIPANCHOR !== 'undefined' && SHIPANCHOR.airlock) ? SHIPANCHOR.airlock.clone() : V(-2.1, 1.24, -6.18);
-const BRD_SEAT = (typeof SHIPANCHOR !== 'undefined' && SHIPANCHOR.cockpit) ? V(0, 1.25, -12.6) : V(0, 1.25, -12.6);
+const BRD_SEAT = V(0, 1.25, -12.6).add(CK_OFF);   // behind the seat on the bridge (CKROOT, 02s)
 const BRD_ALZ = BRD_AL.z;
 
 // ---------- «Жадный» from inside: three rooms in one merged shell per material, every solid box is also a wall to walk into ----------
@@ -151,7 +151,10 @@ const BRD_MAN = Object.fromEntries(BRD_CREW.map(m => [m.key, m]));
 
 // ---------- the nav graph: our ship, the airlock and tube, the tug ----------
 const BRD_NODES = [
-  ['ck', 0, -12.6, 'ship', 1], ['c1', 0, -10.0, 'ship'], ['c2', 0, -8.0, 'ship'], ['c3', 0, -6.18, 'ship'], ['c4', 0, -3.8, 'ship'],
+  // the new decks (02s3): the lobby, the stair, the upper deck, the bridge (the captain goes for the seat there), engineering
+  ['l0', 0, -12.6, 'ship', 1], ['sf', 1.67, -11.95, 'ship'], ['st', 1.67, -16.5, 'ship', 0, 4.45], ['d1', 0, -18.5, 'ship', 0, 4.45], ['d2', 0, -24.5, 'ship', 1, 4.45],
+  ['d3', 0, -29.6, 'ship', 0, 4.45], ['ck', 0, -32.4, 'ship', 1, 4.45], ['dd', 0, -11.0, 'ship', 0, 4.45], ['rd', -1.6, -10.4, 'ship', 0, 4.45], ['rr', -1.9, -7.5, 'ship', 1, 4.45], ['e1', 0, -19.5, 'ship'], ['e2', 0, -24.5, 'ship', 1],
+  ['c1', 0, -10.0, 'ship'], ['c2', 0, -8.0, 'ship'], ['c3', 0, -6.18, 'ship'], ['c4', 0, -3.8, 'ship'],
   ['h0', 0, -.9, 'ship'], ['hL', -2.3, .6, 'ship', 1], ['hR', 2.3, .6, 'ship', 1], ['hP1', -1.75, 2.4, 'ship', 1], ['hP2', 1.75, 2.4, 'ship', 1],
   ['h1', 0, 2.4, 'ship'], ['h2', 0, 5.5, 'ship'], ['h3', 0, 8.6, 'ship'], ['hA1', -2.4, 9.6, 'ship', 1], ['hA2', 2.4, 9.6, 'ship', 1],
   ['g1', -1.9, -10.3, 'ship', 1], ['s1', 1.3, -10.2, 'ship', 1],
@@ -160,11 +163,11 @@ const BRD_NODES = [
   ['m0', -9.6, -9.0, 'tug'], ['m1', -8.0, -10.8, 'tug'], ['m2', -8.0, -12.5, 'tug'], ['m3', -12.0, -9.4, 'tug', 1], ['m4', -12.0, -12.4, 'tug', 1],
   ['b0', -8.0, -13.8, 'tug'], ['b1', -9.5, -14.6, 'tug'], ['b2', -12.0, -14.8, 'tug', 1], ['b3', -6.9, -15.2, 'tug', 1],
 ];
-const BRD_EDGES = 'ck-c1 c1-c2 c1-g1 c1-s1 c2-c3 c3-c4 c3-a1 c4-h0 h0-hL h0-hR h0-h1 hL-hP1 hR-hP2 h1-hP1 h1-hP2 h1-h2 h2-h3 h3-hA1 h3-hA2 ' +
+const BRD_EDGES = 'l0-c1 l0-sf sf-st st-d1 d1-d2 d2-d3 d3-ck d1-dd dd-rd rd-rr l0-e1 e1-e2 c1-c2 c1-g1 c1-s1 c2-c3 c3-c4 c3-a1 c4-h0 h0-hL h0-hR h0-h1 hL-hP1 hR-hP2 h1-hP1 h1-hP2 h1-h2 h2-h3 h3-hA1 h3-hA2 ' +
   'a1-a2 a2-t1 t1-u0 u0-u1 u0-u2 u0-u5 u1-u3 u2-u3 u2-u4 u2-u5 u4-u5 u5-m0 m0-m1 m0-m3 m1-m2 m3-m4 m4-m2 m2-b0 b0-b1 b0-b3 b1-b2';
 const BRD_NI = Object.fromEntries(BRD_NODES.map((n, i) => [n[0], i]));
 const BRD_NAV = (() => {
-  const nodes = BRD_NODES.map(([id, x, z, zone, cover]) => ({ id, l: V(x, 1.25, z), w: V(x, 1.25, z), zone, cover: !!cover }));
+  const nodes = BRD_NODES.map(([id, x, z, zone, cover, y = 1.25]) => ({ id, l: V(x, y, z), w: V(x, y, z), zone, cover: !!cover }));
   const adj = nodes.map(() => []);
   for (const e of BRD_EDGES.split(' ')) { const [a, b] = e.split('-').map(k => BRD_NI[k]); adj[a].push(b); adj[b].push(a); }
   return { nodes, adj };
@@ -314,13 +317,13 @@ function bdBoardersGo() {
 }
 function bdStand() {
   if (!bdActive() || P.mode !== 'seat' || BRD.ph === 'offer' || BRD.ph === 'dock' || BRD.ph === 'ko' || BRD.ph === 'undock') return false;
-  footEnter(SHIP.localToWorld(_ba.set(0, 1.25, -12.5)), Math.PI, -.05);
+  footEnter(SHIP.localToWorld(_ba.set(0, 1.25, -12.5).add(CK_OFF)), Math.PI, -.05);
   if (BRD.kind === 'defense' && FOOT.shots === 0) say('ПП-7 из-под кресла. ЛКМ огонь, ПКМ прицел, R перезарядка, Tab браслет');
   BRD.kctx = false; return true;
 }
 function bdSit() {
   if (!FOOT.on || FOOT.down) return false;
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2)) > 1.9) return false;
+  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) > 1.9) return false;
   footExit(); P.mode = 'seat'; P.look.yaw = 0; P.look.pitch = SEAT_REST; SEATMOVE.from.copy(camera.position); SEATMOVE.q.copy(camera.quaternion); SEATMOVE.t = 0; play('seat');
   if (BRD.docked && (BRD.ph === 'clear' || BRD.ph === 'fight' || BRD.ph === 'tube' || BRD.ph === 'cut')) {
     const aboard = BRD_CREW.some(m => (m.st === 'fight' || m.st === 'idle' || m.st === 'goto') && bdL(m.pos).x > -5.6);
@@ -411,7 +414,7 @@ function bdUse() {
     if (best) return bdTag(best);
   }
   for (const m of BRD_CREW) if (m.st === 'down' && m.mag && m.pos.distanceTo(P.pos) < 1.6) { m.mag = 0; FOOT.mags++; play('locker'); say('Магазин с пирата: ' + FOOT.mags + ' запасных'); return true; }
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2)) < 1.9) return bdSit();
+  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) < 1.9) return bdSit();
   if (BRD.ph === 'fight' && LOOT.some(l => l.where === 'tug' && l.g.getWorldPosition(_bb).distanceTo(P.pos) < 1.9)) { say('Сначала зачистить буксир'); play('deny'); }
   return false;
 }
@@ -548,7 +551,7 @@ function bdPrompt() {
   if (!FOOT.on || FOOT.down) return '';
   if (BRD.ph === 'clear' || (BRD.kind === 'defense' && BRD.ph === 'done')) for (const l of LOOT) if (l.where === 'tug' && l.g.getWorldPosition(_bb).distanceTo(P.pos) < 1.9) return 'E: магнитная метка, в трюм К-12';
   for (const m of BRD_CREW) if (m.st === 'down' && m.mag && m.pos.distanceTo(P.pos) < 1.6) return 'E: снять магазин';
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2)) < 1.9) return BRD.docked ? 'E: в кресло, отстыковка' : 'E: в кресло';
+  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) < 1.9) return BRD.docked ? 'E: в кресло, отстыковка' : 'E: в кресло';
   return '';
 }
 
@@ -685,7 +688,7 @@ function bdBot(o, dt) {
   else if (BRD.ph === 'clear' || (BRD.kind === 'defense' && BRD.ph === 'done')) {
     const l = LOOT.filter(q => q.where === 'tug').sort((a, b) => a.g.getWorldPosition(_ba).distanceTo(P.pos) - b.g.getWorldPosition(_bb).distanceTo(P.pos))[0];
     if (l && o.loot !== false) { goalP = l.g.getWorldPosition(V()); use = true; }
-    else { goalP = SHIP.localToWorld(V(0, 1.25, -13.0)); use = true; }
+    else { goalP = SHIP.localToWorld(V(0, 1.25, -13.0).add(CK_OFF)); use = true; }
   }
   if (!goalP) return;
   const dGoal = Math.hypot(goalP.x - P.pos.x, goalP.z - P.pos.z);

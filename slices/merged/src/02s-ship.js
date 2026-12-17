@@ -7,6 +7,8 @@
 // Every wall and every piece of furniture you can walk into is made by solidBox(): the same box is the mesh and the collision.
 const SHIP = new T.Group(); SHIP.position.set(0, 0, -6); scene.add(SHIP);
 const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: [], nav: [], doors: [], props: {} };
+// the bridge's frame: the cockpit is built in its old coordinates inside CKROOT, which puts it on the upper deck in the nose
+const CK_OFF = V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {
@@ -31,6 +33,7 @@ function slab(x0, x1, y0, y1, z0, z1, mat, parent = SHIP) {
   const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
   m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 }
+const slabS = (...a) => slab(...a);   // the one slab, for blocks that shadow its name (the bridge, CKROOT)
 function solidBox(x0, x1, y0, y1, z0, z1, mat, extra) {
   const m = slab(x0, x1, y0, y1, z0, z1, mat); const s = { x0, x1, y0, y1, z0, z1, m }; if (extra) Object.assign(s, extra); SOL.push(s); return m;
 }
@@ -112,7 +115,7 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   slab(-3.3, 3.3, 1.2, 1.24, -11.3, -2.3, HM.floor);                                       // floor
   slab(-3.9, 3.9, 3.9, 4.35, -11.75, -2.3, FACES(M.hull, M.hull, M.hull, HM.wall, M.hull, M.hull));  // roof, ceiling underneath
   // a fairing from the habitat roof up to the hold's top, so the step reads as one hull
-  { const f = box(8.0, .25, 3.6, M.hull, 0, 0, 0, g); f.position.set(0, 5.55, -3.55); f.rotation.x = -Math.atan2(2.4, 2.5); }
+  // (the fairing from here to the hold's top went with the upper deck, 02s3)
   // corridor: walls with doorways, door headers, a light strip, floor glow
   const cw = (x0, x1, z0, z1) => solidBox(x0, x1, 1.24, 3.9, z0, z1, HM.wall);
   cw(-.86, -.74, -3.55, -2.3); cw(-.86, -.74, -5.6, -4.75); cw(-.86, -.74, -7.5, -6.75); cw(-.86, -.74, -11.3, -10.7);   // port: cabin door z[-4.75,-3.55], airlock door z[-6.75,-5.6], galley open z[-10.7,-7.5]
@@ -282,58 +285,68 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   solidBox(-3.3, -.75, 1.24, 3.9, -11.6, -11.3, ckB); solidBox(.75, 3.3, 1.24, 3.9, -11.6, -11.3, ckB);
   slab(-.75, .75, 3.55, 3.9, -11.6, -11.3, ckB);
   for (const s of [-1, 1]) { const l = slab(s * .78 - .04, s * .78 + .04, 1.25, 3.57, -11.29, -11.25, glow(0x63d3d8, 2)); l.castShadow = false; SH.doorLights.push(l); }
-  // floor, under-hull, side sills, lower nose ahead of the dash
-  slab(-2.9, 2.9, .55, 1.2, -15.95, -11.6, M.hullDark);
-  slab(-2.55, 2.55, 1.2, 1.24, -15.9, -11.6, HM.floor);
-  solidBox(-2.95, -2.55, .55, 2.25, -15.95, -11.6, FACES(HM.wallD, M.hull, HM.trim, M.hull, M.hull, M.hull));
-  solidBox(2.55, 2.95, .55, 2.25, -15.95, -11.6, FACES(M.hull, HM.wallD, HM.trim, M.hull, M.hull, M.hull));
-  // the nose drops away like a helicopter's: from the floor line (1.2) at the dash to .2 at the tip, so from the seat everything
-  // opaque ahead of the screens sits more than 29 degrees under the eye and the glass runs down past the screens (bottom band under 25% of the frame)
-  { const n = new T.Mesh(taper(5.9, 1.0, 2.6, .55, .1, -.55), M.hull); n.position.set(0, .7, -17.25); n.castShadow = true; g.add(n); }
-  // consoles and the dash: their tops stay well under the eye
-  for (const s of [-1, 1]) {
-    solidBox(s > 0 ? 1.35 : -2.55, s > 0 ? 2.55 : -1.35, 1.24, 1.9, -15.0, -12.6, HM.wallD);
-    const top = slab(-.6, .6, -.03, .03, -1.2, 1.2, HM.trim); top.position.set(s * 1.95, 1.98, -13.8); top.rotation.z = s * .35; top.name = 'consoleTop' + (s < 0 ? 'L' : 'R');
-  }
-  // the dash stays low (top at 1.76): from the seat everything opaque in front sits more than 27 degrees under the eye
-  solidBox(-2.55, 2.55, 1.24, 1.64, -15.9, -15.0, HM.wallD);
-  const dash = new T.Group(); dash.position.set(0, 1.58, -15.3); g.add(dash);
-  box(3.4, .12, .9, HM.trim, 0, 0, 0, dash);   // the dash top: flat and low, under the matte glareshield
-  // (the old full-width dash display is gone: the four screen islands and the hologram carry everything it showed)
-  SH.mfd = [];   // the camera screens are built with the rest of the cockpit (06d)
-  // the power switch on the right of the dash: lift the guard, flip the switch. The comm button on the left one.
-  const pw = SH.props.power = new T.Group(); pw.position.set(1.95, 2.01, -15.1); pw.rotation.x = .3; g.add(pw);
-  box(.16, .03, .22, HM.trim, 0, 0, 0, pw);
-  const sw = SH.props.sw = new T.Group(); sw.position.set(0, .02, 0); pw.add(sw);
-  box(.025, .1, .025, HM.chrome, 0, .05, 0, sw); box(.04, .03, .04, HM.red, 0, .1, 0, sw);
-  const gd = SH.props.guard = new T.Group(); gd.position.set(0, .02, .1); pw.add(gd);
-  box(.1, .13, .02, std({ color: 0xd23a2a, roughness: .4, transparent: true, opacity: .85 }), 0, .06, -.1, gd).geometry.translate(0, 0, 0);
-  box(.1, .02, .2, std({ color: 0xd23a2a, roughness: .4, transparent: true, opacity: .85 }), 0, .13, -.01, gd);
-  SH.props.pwLamp = box(.03, .01, .03, glow(0xe2574c, 2), .06, .02, -.08, pw);
-  { const h = box(.2, .2, .26, HM.off, 0, .08, 0, pw); h.userData.pick = 'power'; }
-  const cb = SH.props.comm = new T.Group(); cb.position.set(-1.95, 2.01, -15.1); cb.rotation.x = .3; g.add(cb);
-  box(.18, .03, .18, HM.trim, 0, 0, 0, cb);
-  SH.props.commCap = cyl(.055, .055, .04, glow(0xf0b22e, 1.2), 18, cb); SH.props.commCap.position.y = .03;
-  { const h = box(.2, .16, .2, HM.off, 0, .06, 0, cb); h.userData.pick = 'comm'; }
-  // pilot seat
-  const seat = SH.seat = new T.Group(); seat.position.set(0, 1.25, -13.8); g.add(seat);
-  box(.7, .5, .7, M.dark, 0, .25, 0, seat); box(.72, .18, .7, HM.fabric, 0, .55, 0, seat); box(.7, .95, .16, HM.fabric, 0, 1.08, .32, seat); box(.4, .28, .14, HM.fabric, 0, 1.68, .34, seat);
-  box(.74, .05, .05, HM.teal, 0, 1.56, .4, seat);
-  for (const s of [-1, 1]) { box(.12, .12, .5, M.dark, s * .42, .86, -.05, seat); box(.12, .1, .14, M.black, s * .42, .95, -.3, seat); }
-  // the canopy: glass on the sides, top and front only (never a sheet under the eye), dark struts on its edges
-  { const geo = taper(5.4, 2.2, 5.6, .62, 1.477, -.925);   // the front pane runs from the dropped nose (.75) up to 4.0: its top frame is 24 degrees over the eye, out of the resting frame
-    const cn = new T.Mesh(geo, [M.glass, M.glass, M.glass, HM.off, HM.off, M.glass]); cn.position.set(0, 3.3, -14.3); cn.renderOrder = 2; g.add(cn);
-    M.glass.side = T.DoubleSide;
-    const P = (x, y, z) => V(x, y, z);
-    const c = [P(-2.7, 2.2, -11.5), P(2.7, 2.2, -11.5), P(-2.7, 4.4, -11.5), P(2.7, 4.4, -11.5), P(-1.67, .75, -17.1), P(1.67, .75, -17.1), P(-1.67, 4.0, -17.1), P(1.67, 4.0, -17.1)];
-    const strut = (a, b, t = .04) => { const d = b.clone().sub(a), m = new T.Mesh(new T.BoxGeometry(t, t, d.length()), M.black); g.add(m); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize()); return m; };
-    // thin struts (4 cm) as on Elite's and Star Citizen's bubble canopies: each is a hairline in the frame, never a pillar
-    strut(c[0], c[4]); strut(c[1], c[5]); strut(c[2], c[6], .07); strut(c[3], c[7], .07); strut(c[4], c[5]); strut(c[6], c[7], .07); strut(c[4], c[6]); strut(c[5], c[7]);
-    strut(P(0, 4.4, -11.5), P(0, 4.0, -17.1));
-    for (const s of [-1, 1]) strut(P(s * 2.2, 2.2, -14.3), P(s * 2.2 * .99, 3.95, -14.3));
+  // ---------- the bridge: the old cockpit, moved whole onto the upper deck in the nose (CKROOT, 18.12) ----------
+  // Everything below keeps the cockpit's old coordinates; CKROOT carries it 3.2 m up and 19.8 m forward, so its floor (1.2) is
+  // the upper deck's floor (4.4) and the seat sits in the new glass nose. SOL gets the shifted boxes (walking is in the ship frame).
+  {
+    const g = CKROOT, slab = (x0, x1, y0, y1, z0, z1, mat) => slabS(x0, x1, y0, y1, z0, z1, mat, CKROOT);
+    const solidBox = (x0, x1, y0, y1, z0, z1, mat, extra) => { const m = slab(x0, x1, y0, y1, z0, z1, mat), o = CK_OFF; const s = { x0: x0 + o.x, x1: x1 + o.x, y0: y0 + o.y, y1: y1 + o.y, z0: z0 + o.z, z1: z1 + o.z, m }; if (extra) Object.assign(s, extra); SOL.push(s); return m; };
+    // the bridge's own aft bulkhead: an open arch into the upper deck
+    solidBox(-3.3, -.75, 1.24, 3.9, -11.6, -11.3, ckB); solidBox(.75, 3.3, 1.24, 3.9, -11.6, -11.3, ckB);
+    slab(-.75, .75, 3.55, 3.9, -11.6, -11.3, ckB);
+    // floor, under-hull, side sills, lower nose ahead of the dash
+    slab(-2.9, 2.9, .55, 1.2, -15.95, -11.6, M.hullDark);
+    slab(-2.55, 2.55, 1.2, 1.24, -15.9, -11.6, HM.floor);
+    solidBox(-2.95, -2.55, .55, 2.25, -15.95, -11.6, FACES(HM.wallD, M.hull, HM.trim, M.hull, M.hull, M.hull));
+    solidBox(2.55, 2.95, .55, 2.25, -15.95, -11.6, FACES(M.hull, HM.wallD, HM.trim, M.hull, M.hull, M.hull));
+    // the nose drops away like a helicopter's: from the floor line (1.2) at the dash to .2 at the tip, so from the seat everything
+    // opaque ahead of the screens sits more than 29 degrees under the eye and the glass runs down past the screens (bottom band under 25% of the frame)
+    { const n = new T.Mesh(taper(5.9, 1.0, 2.6, .55, .1, -.55), M.hull); n.position.set(0, .7, -17.25); n.castShadow = true; g.add(n); }
+    // consoles and the dash: their tops stay well under the eye
+    for (const s of [-1, 1]) {
+      solidBox(s > 0 ? 1.35 : -2.55, s > 0 ? 2.55 : -1.35, 1.24, 1.9, -15.0, -12.6, HM.wallD);
+      const top = slab(-.6, .6, -.03, .03, -1.2, 1.2, HM.trim); top.position.set(s * 1.95, 1.98, -13.8); top.rotation.z = s * .35; top.name = 'consoleTop' + (s < 0 ? 'L' : 'R');
+    }
+    // the dash stays low (top at 1.76): from the seat everything opaque in front sits more than 27 degrees under the eye
+    solidBox(-2.55, 2.55, 1.24, 1.64, -15.9, -15.0, HM.wallD);
+    const dash = new T.Group(); dash.position.set(0, 1.58, -15.3); g.add(dash);
+    box(3.4, .12, .9, HM.trim, 0, 0, 0, dash);   // the dash top: flat and low, under the matte glareshield
+    // (the old full-width dash display is gone: the four screen islands and the hologram carry everything it showed)
+    SH.mfd = [];   // the camera screens are built with the rest of the cockpit (06d)
+    // the power switch on the right of the dash: lift the guard, flip the switch. The comm button on the left one.
+    const pw = SH.props.power = new T.Group(); pw.position.set(1.95, 2.01, -15.1); pw.rotation.x = .3; g.add(pw);
+    box(.16, .03, .22, HM.trim, 0, 0, 0, pw);
+    const sw = SH.props.sw = new T.Group(); sw.position.set(0, .02, 0); pw.add(sw);
+    box(.025, .1, .025, HM.chrome, 0, .05, 0, sw); box(.04, .03, .04, HM.red, 0, .1, 0, sw);
+    const gd = SH.props.guard = new T.Group(); gd.position.set(0, .02, .1); pw.add(gd);
+    box(.1, .13, .02, std({ color: 0xd23a2a, roughness: .4, transparent: true, opacity: .85 }), 0, .06, -.1, gd).geometry.translate(0, 0, 0);
+    box(.1, .02, .2, std({ color: 0xd23a2a, roughness: .4, transparent: true, opacity: .85 }), 0, .13, -.01, gd);
+    SH.props.pwLamp = box(.03, .01, .03, glow(0xe2574c, 2), .06, .02, -.08, pw);
+    { const h = box(.2, .2, .26, HM.off, 0, .08, 0, pw); h.userData.pick = 'power'; }
+    const cb = SH.props.comm = new T.Group(); cb.position.set(-1.95, 2.01, -15.1); cb.rotation.x = .3; g.add(cb);
+    box(.18, .03, .18, HM.trim, 0, 0, 0, cb);
+    SH.props.commCap = cyl(.055, .055, .04, glow(0xf0b22e, 1.2), 18, cb); SH.props.commCap.position.y = .03;
+    { const h = box(.2, .16, .2, HM.off, 0, .06, 0, cb); h.userData.pick = 'comm'; }
+    // pilot seat
+    const seat = SH.seat = new T.Group(); seat.position.set(0, 1.25, -13.8); g.add(seat);
+    box(.7, .5, .7, M.dark, 0, .25, 0, seat); box(.72, .18, .7, HM.fabric, 0, .55, 0, seat); box(.7, .95, .16, HM.fabric, 0, 1.08, .32, seat); box(.4, .28, .14, HM.fabric, 0, 1.68, .34, seat);
+    box(.74, .05, .05, HM.teal, 0, 1.56, .4, seat);
+    for (const s of [-1, 1]) { box(.12, .12, .5, M.dark, s * .42, .86, -.05, seat); box(.12, .1, .14, M.black, s * .42, .95, -.3, seat); }
+    // the canopy: glass on the sides, top and front only (never a sheet under the eye), dark struts on its edges
+    { const geo = taper(5.4, 2.2, 5.6, .62, 1.477, -.925);   // the front pane runs from the dropped nose (.75) up to 4.0: its top frame is 24 degrees over the eye, out of the resting frame
+      const cn = new T.Mesh(geo, [M.glass, M.glass, M.glass, HM.off, HM.off, M.glass]); cn.position.set(0, 3.3, -14.3); cn.renderOrder = 2; g.add(cn);
+      M.glass.side = T.DoubleSide;
+      const P = (x, y, z) => V(x, y, z);
+      const c = [P(-2.7, 2.2, -11.5), P(2.7, 2.2, -11.5), P(-2.7, 4.4, -11.5), P(2.7, 4.4, -11.5), P(-1.67, .75, -17.1), P(1.67, .75, -17.1), P(-1.67, 4.0, -17.1), P(1.67, 4.0, -17.1)];
+      const strut = (a, b, t = .04) => { const d = b.clone().sub(a), m = new T.Mesh(new T.BoxGeometry(t, t, d.length()), M.black); g.add(m); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize()); return m; };
+      // thin struts (4 cm) as on Elite's and Star Citizen's bubble canopies: each is a hairline in the frame, never a pillar
+      strut(c[0], c[4]); strut(c[1], c[5]); strut(c[2], c[6], .07); strut(c[3], c[7], .07); strut(c[4], c[5]); strut(c[6], c[7], .07); strut(c[4], c[6]); strut(c[5], c[7]);
+      strut(P(0, 4.4, -11.5), P(0, 4.0, -17.1));
+      for (const s of [-1, 1]) strut(P(s * 2.2, 2.2, -14.3), P(s * 2.2 * .99, 3.95, -14.3));
+    }
+    SH.cockLight = new T.PointLight(0x9fd6ff, .25, 5.5, 2); SH.cockLight.position.set(0, 3.2, -13.6); g.add(SH.cockLight);
   }
   slab(-2.75, 2.75, 3.9, 4.45, -11.75, -11.45, M.hull);
-  SH.cockLight = new T.PointLight(0x9fd6ff, .25, 5.5, 2); SH.cockLight.position.set(0, 3.2, -13.6); g.add(SH.cockLight);
 
   // ---------- doors: two leaves that slide into the walls ----------
   const mkDoor = (z, h) => {
@@ -349,10 +362,7 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   };
   mkDoor(-2.15, 2.36); mkDoor(-11.45, 2.3);
 
-  // ---------- outside: the habitat's spine, radiators, antenna, lights ----------
-  slab(-.55, .55, 4.35, 4.85, -10.8, -2.8, M.hullDark);
-  for (let z = -3.2; z >= -10.4; z -= .45) for (const s of [-1, 1]) slab(s * .58, s * 1.45, 4.4, 4.75, z - .04, z + .04, M.steel);
-  { const ant = cyl(.03, .03, 1.6, M.steel, 6, g); ant.position.set(-.9, 5.15, -9.6); const dome = new T.Mesh(new T.SphereGeometry(.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.hullDark); dome.position.set(1.0, 4.35, -10.4); g.add(dome); }
+  // ---------- outside: (the habitat's spine, radiators, antenna and dome went: the upper deck sits on its roof now, 02s3) ----------
   for (const s of [-1, 1]) for (const [z0, z1] of s < 0 ? [[-11.35, -6.95], [-5.4, -2.55]] : [[-11.35, -2.55]]) box(.06, .5, z1 - z0, M.paint, s * 3.78, 2.2, (z0 + z1) / 2, g);   // port: the airlock collar breaks the band
   { const kh = new T.Mesh(new T.PlaneGeometry(2.4, .5), new T.MeshStandardMaterial({ map: canvasTex(256, 54, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#1a1c20'; c.font = '700 40px ' + FT; c.textBaseline = 'middle'; c.fillText('К-12 · ДОМ', 6, 30); }), transparent: true, roughness: .5 })); kh.position.set(3.765, 3.5, -5.3); kh.rotation.y = Math.PI / 2; g.add(kh); }
   // ---------- exterior: a cleaner silhouette ----------

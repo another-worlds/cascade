@@ -503,6 +503,8 @@ PAL.forEach((p, i) => putAt(p, HUB, STACK[i]));
 // Every wall and every piece of furniture you can walk into is made by solidBox(): the same box is the mesh and the collision.
 const SHIP = new T.Group(); SHIP.position.set(0, 0, -6); scene.add(SHIP);
 const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: [], nav: [], doors: [], props: {} };
+// the bridge's frame: the cockpit is built in its old coordinates inside CKROOT, which puts it on the upper deck in the nose
+const CK_OFF = V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {
@@ -527,6 +529,7 @@ function slab(x0, x1, y0, y1, z0, z1, mat, parent = SHIP) {
   const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
   m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 }
+const slabS = (...a) => slab(...a);   // the one slab, for blocks that shadow its name (the bridge, CKROOT)
 function solidBox(x0, x1, y0, y1, z0, z1, mat, extra) {
   const m = slab(x0, x1, y0, y1, z0, z1, mat); const s = { x0, x1, y0, y1, z0, z1, m }; if (extra) Object.assign(s, extra); SOL.push(s); return m;
 }
@@ -608,7 +611,7 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   slab(-3.3, 3.3, 1.2, 1.24, -11.3, -2.3, HM.floor);                                       // floor
   slab(-3.9, 3.9, 3.9, 4.35, -11.75, -2.3, FACES(M.hull, M.hull, M.hull, HM.wall, M.hull, M.hull));  // roof, ceiling underneath
   // a fairing from the habitat roof up to the hold's top, so the step reads as one hull
-  { const f = box(8.0, .25, 3.6, M.hull, 0, 0, 0, g); f.position.set(0, 5.55, -3.55); f.rotation.x = -Math.atan2(2.4, 2.5); }
+  // (the fairing from here to the hold's top went with the upper deck, 02s3)
   // corridor: walls with doorways, door headers, a light strip, floor glow
   const cw = (x0, x1, z0, z1) => solidBox(x0, x1, 1.24, 3.9, z0, z1, HM.wall);
   cw(-.86, -.74, -3.55, -2.3); cw(-.86, -.74, -5.6, -4.75); cw(-.86, -.74, -7.5, -6.75); cw(-.86, -.74, -11.3, -10.7);   // port: cabin door z[-4.75,-3.55], airlock door z[-6.75,-5.6], galley open z[-10.7,-7.5]
@@ -778,58 +781,68 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   solidBox(-3.3, -.75, 1.24, 3.9, -11.6, -11.3, ckB); solidBox(.75, 3.3, 1.24, 3.9, -11.6, -11.3, ckB);
   slab(-.75, .75, 3.55, 3.9, -11.6, -11.3, ckB);
   for (const s of [-1, 1]) { const l = slab(s * .78 - .04, s * .78 + .04, 1.25, 3.57, -11.29, -11.25, glow(0x63d3d8, 2)); l.castShadow = false; SH.doorLights.push(l); }
-  // floor, under-hull, side sills, lower nose ahead of the dash
-  slab(-2.9, 2.9, .55, 1.2, -15.95, -11.6, M.hullDark);
-  slab(-2.55, 2.55, 1.2, 1.24, -15.9, -11.6, HM.floor);
-  solidBox(-2.95, -2.55, .55, 2.25, -15.95, -11.6, FACES(HM.wallD, M.hull, HM.trim, M.hull, M.hull, M.hull));
-  solidBox(2.55, 2.95, .55, 2.25, -15.95, -11.6, FACES(M.hull, HM.wallD, HM.trim, M.hull, M.hull, M.hull));
-  // the nose drops away like a helicopter's: from the floor line (1.2) at the dash to .2 at the tip, so from the seat everything
-  // opaque ahead of the screens sits more than 29 degrees under the eye and the glass runs down past the screens (bottom band under 25% of the frame)
-  { const n = new T.Mesh(taper(5.9, 1.0, 2.6, .55, .1, -.55), M.hull); n.position.set(0, .7, -17.25); n.castShadow = true; g.add(n); }
-  // consoles and the dash: their tops stay well under the eye
-  for (const s of [-1, 1]) {
-    solidBox(s > 0 ? 1.35 : -2.55, s > 0 ? 2.55 : -1.35, 1.24, 1.9, -15.0, -12.6, HM.wallD);
-    const top = slab(-.6, .6, -.03, .03, -1.2, 1.2, HM.trim); top.position.set(s * 1.95, 1.98, -13.8); top.rotation.z = s * .35; top.name = 'consoleTop' + (s < 0 ? 'L' : 'R');
-  }
-  // the dash stays low (top at 1.76): from the seat everything opaque in front sits more than 27 degrees under the eye
-  solidBox(-2.55, 2.55, 1.24, 1.64, -15.9, -15.0, HM.wallD);
-  const dash = new T.Group(); dash.position.set(0, 1.58, -15.3); g.add(dash);
-  box(3.4, .12, .9, HM.trim, 0, 0, 0, dash);   // the dash top: flat and low, under the matte glareshield
-  // (the old full-width dash display is gone: the four screen islands and the hologram carry everything it showed)
-  SH.mfd = [];   // the camera screens are built with the rest of the cockpit (06d)
-  // the power switch on the right of the dash: lift the guard, flip the switch. The comm button on the left one.
-  const pw = SH.props.power = new T.Group(); pw.position.set(1.95, 2.01, -15.1); pw.rotation.x = .3; g.add(pw);
-  box(.16, .03, .22, HM.trim, 0, 0, 0, pw);
-  const sw = SH.props.sw = new T.Group(); sw.position.set(0, .02, 0); pw.add(sw);
-  box(.025, .1, .025, HM.chrome, 0, .05, 0, sw); box(.04, .03, .04, HM.red, 0, .1, 0, sw);
-  const gd = SH.props.guard = new T.Group(); gd.position.set(0, .02, .1); pw.add(gd);
-  box(.1, .13, .02, std({ color: 0xd23a2a, roughness: .4, transparent: true, opacity: .85 }), 0, .06, -.1, gd).geometry.translate(0, 0, 0);
-  box(.1, .02, .2, std({ color: 0xd23a2a, roughness: .4, transparent: true, opacity: .85 }), 0, .13, -.01, gd);
-  SH.props.pwLamp = box(.03, .01, .03, glow(0xe2574c, 2), .06, .02, -.08, pw);
-  { const h = box(.2, .2, .26, HM.off, 0, .08, 0, pw); h.userData.pick = 'power'; }
-  const cb = SH.props.comm = new T.Group(); cb.position.set(-1.95, 2.01, -15.1); cb.rotation.x = .3; g.add(cb);
-  box(.18, .03, .18, HM.trim, 0, 0, 0, cb);
-  SH.props.commCap = cyl(.055, .055, .04, glow(0xf0b22e, 1.2), 18, cb); SH.props.commCap.position.y = .03;
-  { const h = box(.2, .16, .2, HM.off, 0, .06, 0, cb); h.userData.pick = 'comm'; }
-  // pilot seat
-  const seat = SH.seat = new T.Group(); seat.position.set(0, 1.25, -13.8); g.add(seat);
-  box(.7, .5, .7, M.dark, 0, .25, 0, seat); box(.72, .18, .7, HM.fabric, 0, .55, 0, seat); box(.7, .95, .16, HM.fabric, 0, 1.08, .32, seat); box(.4, .28, .14, HM.fabric, 0, 1.68, .34, seat);
-  box(.74, .05, .05, HM.teal, 0, 1.56, .4, seat);
-  for (const s of [-1, 1]) { box(.12, .12, .5, M.dark, s * .42, .86, -.05, seat); box(.12, .1, .14, M.black, s * .42, .95, -.3, seat); }
-  // the canopy: glass on the sides, top and front only (never a sheet under the eye), dark struts on its edges
-  { const geo = taper(5.4, 2.2, 5.6, .62, 1.477, -.925);   // the front pane runs from the dropped nose (.75) up to 4.0: its top frame is 24 degrees over the eye, out of the resting frame
-    const cn = new T.Mesh(geo, [M.glass, M.glass, M.glass, HM.off, HM.off, M.glass]); cn.position.set(0, 3.3, -14.3); cn.renderOrder = 2; g.add(cn);
-    M.glass.side = T.DoubleSide;
-    const P = (x, y, z) => V(x, y, z);
-    const c = [P(-2.7, 2.2, -11.5), P(2.7, 2.2, -11.5), P(-2.7, 4.4, -11.5), P(2.7, 4.4, -11.5), P(-1.67, .75, -17.1), P(1.67, .75, -17.1), P(-1.67, 4.0, -17.1), P(1.67, 4.0, -17.1)];
-    const strut = (a, b, t = .04) => { const d = b.clone().sub(a), m = new T.Mesh(new T.BoxGeometry(t, t, d.length()), M.black); g.add(m); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize()); return m; };
-    // thin struts (4 cm) as on Elite's and Star Citizen's bubble canopies: each is a hairline in the frame, never a pillar
-    strut(c[0], c[4]); strut(c[1], c[5]); strut(c[2], c[6], .07); strut(c[3], c[7], .07); strut(c[4], c[5]); strut(c[6], c[7], .07); strut(c[4], c[6]); strut(c[5], c[7]);
-    strut(P(0, 4.4, -11.5), P(0, 4.0, -17.1));
-    for (const s of [-1, 1]) strut(P(s * 2.2, 2.2, -14.3), P(s * 2.2 * .99, 3.95, -14.3));
+  // ---------- the bridge: the old cockpit, moved whole onto the upper deck in the nose (CKROOT, 18.12) ----------
+  // Everything below keeps the cockpit's old coordinates; CKROOT carries it 3.2 m up and 19.8 m forward, so its floor (1.2) is
+  // the upper deck's floor (4.4) and the seat sits in the new glass nose. SOL gets the shifted boxes (walking is in the ship frame).
+  {
+    const g = CKROOT, slab = (x0, x1, y0, y1, z0, z1, mat) => slabS(x0, x1, y0, y1, z0, z1, mat, CKROOT);
+    const solidBox = (x0, x1, y0, y1, z0, z1, mat, extra) => { const m = slab(x0, x1, y0, y1, z0, z1, mat), o = CK_OFF; const s = { x0: x0 + o.x, x1: x1 + o.x, y0: y0 + o.y, y1: y1 + o.y, z0: z0 + o.z, z1: z1 + o.z, m }; if (extra) Object.assign(s, extra); SOL.push(s); return m; };
+    // the bridge's own aft bulkhead: an open arch into the upper deck
+    solidBox(-3.3, -.75, 1.24, 3.9, -11.6, -11.3, ckB); solidBox(.75, 3.3, 1.24, 3.9, -11.6, -11.3, ckB);
+    slab(-.75, .75, 3.55, 3.9, -11.6, -11.3, ckB);
+    // floor, under-hull, side sills, lower nose ahead of the dash
+    slab(-2.9, 2.9, .55, 1.2, -15.95, -11.6, M.hullDark);
+    slab(-2.55, 2.55, 1.2, 1.24, -15.9, -11.6, HM.floor);
+    solidBox(-2.95, -2.55, .55, 2.25, -15.95, -11.6, FACES(HM.wallD, M.hull, HM.trim, M.hull, M.hull, M.hull));
+    solidBox(2.55, 2.95, .55, 2.25, -15.95, -11.6, FACES(M.hull, HM.wallD, HM.trim, M.hull, M.hull, M.hull));
+    // the nose drops away like a helicopter's: from the floor line (1.2) at the dash to .2 at the tip, so from the seat everything
+    // opaque ahead of the screens sits more than 29 degrees under the eye and the glass runs down past the screens (bottom band under 25% of the frame)
+    { const n = new T.Mesh(taper(5.9, 1.0, 2.6, .55, .1, -.55), M.hull); n.position.set(0, .7, -17.25); n.castShadow = true; g.add(n); }
+    // consoles and the dash: their tops stay well under the eye
+    for (const s of [-1, 1]) {
+      solidBox(s > 0 ? 1.35 : -2.55, s > 0 ? 2.55 : -1.35, 1.24, 1.9, -15.0, -12.6, HM.wallD);
+      const top = slab(-.6, .6, -.03, .03, -1.2, 1.2, HM.trim); top.position.set(s * 1.95, 1.98, -13.8); top.rotation.z = s * .35; top.name = 'consoleTop' + (s < 0 ? 'L' : 'R');
+    }
+    // the dash stays low (top at 1.76): from the seat everything opaque in front sits more than 27 degrees under the eye
+    solidBox(-2.55, 2.55, 1.24, 1.64, -15.9, -15.0, HM.wallD);
+    const dash = new T.Group(); dash.position.set(0, 1.58, -15.3); g.add(dash);
+    box(3.4, .12, .9, HM.trim, 0, 0, 0, dash);   // the dash top: flat and low, under the matte glareshield
+    // (the old full-width dash display is gone: the four screen islands and the hologram carry everything it showed)
+    SH.mfd = [];   // the camera screens are built with the rest of the cockpit (06d)
+    // the power switch on the right of the dash: lift the guard, flip the switch. The comm button on the left one.
+    const pw = SH.props.power = new T.Group(); pw.position.set(1.95, 2.01, -15.1); pw.rotation.x = .3; g.add(pw);
+    box(.16, .03, .22, HM.trim, 0, 0, 0, pw);
+    const sw = SH.props.sw = new T.Group(); sw.position.set(0, .02, 0); pw.add(sw);
+    box(.025, .1, .025, HM.chrome, 0, .05, 0, sw); box(.04, .03, .04, HM.red, 0, .1, 0, sw);
+    const gd = SH.props.guard = new T.Group(); gd.position.set(0, .02, .1); pw.add(gd);
+    box(.1, .13, .02, std({ color: 0xd23a2a, roughness: .4, transparent: true, opacity: .85 }), 0, .06, -.1, gd).geometry.translate(0, 0, 0);
+    box(.1, .02, .2, std({ color: 0xd23a2a, roughness: .4, transparent: true, opacity: .85 }), 0, .13, -.01, gd);
+    SH.props.pwLamp = box(.03, .01, .03, glow(0xe2574c, 2), .06, .02, -.08, pw);
+    { const h = box(.2, .2, .26, HM.off, 0, .08, 0, pw); h.userData.pick = 'power'; }
+    const cb = SH.props.comm = new T.Group(); cb.position.set(-1.95, 2.01, -15.1); cb.rotation.x = .3; g.add(cb);
+    box(.18, .03, .18, HM.trim, 0, 0, 0, cb);
+    SH.props.commCap = cyl(.055, .055, .04, glow(0xf0b22e, 1.2), 18, cb); SH.props.commCap.position.y = .03;
+    { const h = box(.2, .16, .2, HM.off, 0, .06, 0, cb); h.userData.pick = 'comm'; }
+    // pilot seat
+    const seat = SH.seat = new T.Group(); seat.position.set(0, 1.25, -13.8); g.add(seat);
+    box(.7, .5, .7, M.dark, 0, .25, 0, seat); box(.72, .18, .7, HM.fabric, 0, .55, 0, seat); box(.7, .95, .16, HM.fabric, 0, 1.08, .32, seat); box(.4, .28, .14, HM.fabric, 0, 1.68, .34, seat);
+    box(.74, .05, .05, HM.teal, 0, 1.56, .4, seat);
+    for (const s of [-1, 1]) { box(.12, .12, .5, M.dark, s * .42, .86, -.05, seat); box(.12, .1, .14, M.black, s * .42, .95, -.3, seat); }
+    // the canopy: glass on the sides, top and front only (never a sheet under the eye), dark struts on its edges
+    { const geo = taper(5.4, 2.2, 5.6, .62, 1.477, -.925);   // the front pane runs from the dropped nose (.75) up to 4.0: its top frame is 24 degrees over the eye, out of the resting frame
+      const cn = new T.Mesh(geo, [M.glass, M.glass, M.glass, HM.off, HM.off, M.glass]); cn.position.set(0, 3.3, -14.3); cn.renderOrder = 2; g.add(cn);
+      M.glass.side = T.DoubleSide;
+      const P = (x, y, z) => V(x, y, z);
+      const c = [P(-2.7, 2.2, -11.5), P(2.7, 2.2, -11.5), P(-2.7, 4.4, -11.5), P(2.7, 4.4, -11.5), P(-1.67, .75, -17.1), P(1.67, .75, -17.1), P(-1.67, 4.0, -17.1), P(1.67, 4.0, -17.1)];
+      const strut = (a, b, t = .04) => { const d = b.clone().sub(a), m = new T.Mesh(new T.BoxGeometry(t, t, d.length()), M.black); g.add(m); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize()); return m; };
+      // thin struts (4 cm) as on Elite's and Star Citizen's bubble canopies: each is a hairline in the frame, never a pillar
+      strut(c[0], c[4]); strut(c[1], c[5]); strut(c[2], c[6], .07); strut(c[3], c[7], .07); strut(c[4], c[5]); strut(c[6], c[7], .07); strut(c[4], c[6]); strut(c[5], c[7]);
+      strut(P(0, 4.4, -11.5), P(0, 4.0, -17.1));
+      for (const s of [-1, 1]) strut(P(s * 2.2, 2.2, -14.3), P(s * 2.2 * .99, 3.95, -14.3));
+    }
+    SH.cockLight = new T.PointLight(0x9fd6ff, .25, 5.5, 2); SH.cockLight.position.set(0, 3.2, -13.6); g.add(SH.cockLight);
   }
   slab(-2.75, 2.75, 3.9, 4.45, -11.75, -11.45, M.hull);
-  SH.cockLight = new T.PointLight(0x9fd6ff, .25, 5.5, 2); SH.cockLight.position.set(0, 3.2, -13.6); g.add(SH.cockLight);
 
   // ---------- doors: two leaves that slide into the walls ----------
   const mkDoor = (z, h) => {
@@ -845,10 +858,7 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   };
   mkDoor(-2.15, 2.36); mkDoor(-11.45, 2.3);
 
-  // ---------- outside: the habitat's spine, radiators, antenna, lights ----------
-  slab(-.55, .55, 4.35, 4.85, -10.8, -2.8, M.hullDark);
-  for (let z = -3.2; z >= -10.4; z -= .45) for (const s of [-1, 1]) slab(s * .58, s * 1.45, 4.4, 4.75, z - .04, z + .04, M.steel);
-  { const ant = cyl(.03, .03, 1.6, M.steel, 6, g); ant.position.set(-.9, 5.15, -9.6); const dome = new T.Mesh(new T.SphereGeometry(.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.hullDark); dome.position.set(1.0, 4.35, -10.4); g.add(dome); }
+  // ---------- outside: (the habitat's spine, radiators, antenna and dome went: the upper deck sits on its roof now, 02s3) ----------
   for (const s of [-1, 1]) for (const [z0, z1] of s < 0 ? [[-11.35, -6.95], [-5.4, -2.55]] : [[-11.35, -2.55]]) box(.06, .5, z1 - z0, M.paint, s * 3.78, 2.2, (z0 + z1) / 2, g);   // port: the airlock collar breaks the band
   { const kh = new T.Mesh(new T.PlaneGeometry(2.4, .5), new T.MeshStandardMaterial({ map: canvasTex(256, 54, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#1a1c20'; c.font = '700 40px ' + FT; c.textBaseline = 'middle'; c.fillText('К-12 · ДОМ', 6, 30); }), transparent: true, roughness: .5 })); kh.position.set(3.765, 3.5, -5.3); kh.rotation.y = Math.PI / 2; g.add(kh); }
   // ---------- exterior: a cleaner silhouette ----------
@@ -887,6 +897,135 @@ const SHIPANCHOR = {
   cockpit: V(0, 1.25, -13.8), engineering: V(0, 1.26, 10),
 };
 if (typeof window !== 'undefined') window.SHIPANCHOR = SHIPANCHOR;
+// ================= the new K-12, step 2: two decks after the Starlancer TAC (Alex, 18.12; HANDOVER item 4) =================
+// The hold (z -2..12) with its ramp and roof, and the living deck (z -11.3..-2.3) stay where they were: the cargo loop, the docks
+// and the run's tests stand on them. The ship grows forward and up:
+//   lower deck, floor 1.2:  the companionway lobby z[-16, -11.6] (the old cockpit's place), engineering z[-27, -16]
+//   upper deck, floor 4.4:  the rec room over the living deck z[-11.6, -2.3], the stair's head z[-16, -11.6], the open deck
+//                           z[-22, -16], the escape pods z[-27, -22], the support stations z[-31.4, -27], the bridge in the
+//                           glass nose z[-35.7, -31.4] (the old cockpit, moved whole by CKROOT, 02s)
+// The decks are joined by a companionway: a ship's stair at 40 degrees on the starboard side of the lobby, walked like any
+// floor by the player and by the boarders (a lift can come later; a stair needs no machinery to be fought over).
+// Every wall you can walk into is a solidBox(), as in 02s.
+const DECK = { up: 4.4, top: 7.6, low: 1.2, fwd: -27, bridge: -31.4, lobby: [-16, -11.6], stair: { x0: 1.0, x1: 2.35, zb: -12.1, zt: -15.95 } };
+// the stair's floor height at (x, z) in the ship's frame: 1.25 at its foot, 4.45 at its head
+function stairH(z) { const S2 = DECK.stair; return 1.25 + 3.2 * clamp((S2.zb - z) / (S2.zb - S2.zt), 0, 1); }
+{
+  const g = SHIP;
+  const wallIn = FACES(HM.wall, HM.wall, HM.wall, HM.wall, HM.wall, HM.wall);
+  const shell = s => s < 0 ? FACES(HM.wall, M.hull, HM.wall, HM.wall, HM.wall, HM.wall) : FACES(M.hull, HM.wall, HM.wall, HM.wall, HM.wall, HM.wall);
+  // ---------- the hull around the forward lower deck and the whole upper deck ----------
+  for (const s of [-1, 1]) {
+    solidBox(Math.min(s * 3.3, s * 3.75), Math.max(s * 3.3, s * 3.75), .55, 4.4, DECK.fwd, DECK.lobby[1], shell(s));                // lower deck, forward of the living deck
+    solidBox(Math.min(s * 3.3, s * 3.75), Math.max(s * 3.3, s * 3.75), 4.4, DECK.top, DECK.bridge, -2.3, shell(s));               // upper deck
+    // the outer skin: a wider plate below the upper deck's windows, so the side reads as one hull with the hold
+    // (on the port side it breaks round the airlock's outer hatch, z -6.75..-5.6, where the pirates dock)
+    for (const [z0, z1] of s < 0 ? [[-31.6, -7.0], [-5.35, -2.2]] : [[-31.6, -2.2]]) {
+      box(.3, 7.4, z1 - z0, M.hull, s * 3.9, 4.25, (z0 + z1) / 2, g);
+      box(.08, .9, z1 - z0, M.paint, s * 4.07, 2.4, (z0 + z1) / 2, g);
+      box(.03, .06, z1 - z0, HM.tealGlow, s * 4.06, 4.9, (z0 + z1) / 2, g);
+    }
+    if (s < 0) { box(.3, 3.9, 1.65, M.hull, s * 3.9, 5.75, -6.175, g); box(.3, .7, 1.65, M.hull, s * 3.9, .9, -6.175, g); }   // over and under the hatch
+  }
+  slab(-3.75, 3.75, .55, 1.2, DECK.fwd, DECK.lobby[1], M.hullDark);                       // under the forward lower deck
+  slab(-3.3, 3.3, 1.2, 1.24, DECK.fwd, DECK.lobby[1], HM.floor);                            // its floor
+  // the upper deck's floor: over the living deck's roof (02s, 3.9-4.35) and over the forward lower deck, with the stair's hole
+  const S2 = DECK.stair;
+  slab(-3.3, 3.3, 4.35, 4.4, DECK.bridge, DECK.lobby[0], HM.floor);
+  slab(-3.3, S2.x0, 4.35, 4.4, DECK.lobby[0], DECK.lobby[1], HM.floor); slab(S2.x1, 3.3, 4.35, 4.4, DECK.lobby[0], DECK.lobby[1], HM.floor);
+  slab(-3.3, 3.3, 4.35, 4.4, DECK.lobby[1], -2.3, HM.floor);
+  slab(-3.3, 3.3, 3.9, 4.35, DECK.fwd, DECK.lobby[0], FACES(HM.wall, HM.wall, HM.wall, HM.wall, HM.wall, HM.wall));   // the lower deck's ceiling, forward
+  slab(-3.3, S2.x0, 3.9, 4.35, DECK.lobby[0], DECK.lobby[1], HM.wall); slab(S2.x1, 3.3, 3.9, 4.35, DECK.lobby[0], DECK.lobby[1], HM.wall);
+  // the roof over the upper deck, its ceiling, and the spine with the turret rings on top (the silhouette's third mass)
+  slab(-3.9, 3.9, DECK.top, DECK.top + .4, DECK.bridge - .3, -2.0, FACES(M.hull, M.hull, M.hull, HM.wall, M.hull, M.hull));
+  { const sp = new T.Mesh(taper(5.2, 1.6, 26, .55, .6), M.hullDark); sp.position.set(0, DECK.top + 1.2, -16); sp.castShadow = true; g.add(sp);
+    for (const z of [-22, -10]) { const r = cyl(1.1, 1.3, .5, M.steel, 20, g); r.position.set(0, DECK.top + 2.2, z); const b = box(.3, .3, 2.2, M.dark, 0, DECK.top + 2.6, z - 1, g); b.castShadow = false; } }
+  // the upper deck's back wall over the hold's front bulkhead, up to the roof
+  solidBox(-3.75, 3.75, 4.4, DECK.top, -2.6, -2.3, FACES(M.hull, M.hull, M.hull, M.hull, M.hull, HM.wall));
+  // ---------- lower deck: the lobby (the stair) and engineering ----------
+  // the stair: treads every 25 cm, two rails, an amber edge on each tread; under it a solid block so nobody walks under it
+  { const n = 13, dz = (S2.zb - S2.zt) / n, tread = std({ color: 0x3a3f45, metalness: .6, roughness: .5 });
+    for (let i = 0; i < n; i++) {
+      const z1 = S2.zb - i * dz, z0 = z1 - dz, y = 1.25 + 3.2 * (i + 1) / n;
+      slab(S2.x0, S2.x1, y - .06, y, z0, z1, tread);
+      slab(S2.x0, S2.x1, y - .005, y + .005, z1 - .04, z1, glow(0xf0b22e, 1.1)).castShadow = false;
+    }
+    for (const x of [S2.x0 - .03, S2.x1 + .03]) { const d = V(0, 3.2, S2.zt - S2.zb), r = new T.Mesh(new T.BoxGeometry(.05, .05, d.length()), HM.chrome); r.position.set(x, 1.25 + 1.6 + .95, (S2.zb + S2.zt) / 2); r.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize()); g.add(r); }
+    // the wall between the stair and the rest of the lobby, low at its foot
+    solidBox(S2.x0 - .12, S2.x0 - .02, 1.24, 2.3, S2.zt, S2.zb - .8, HM.wallD);
+  }
+  // the lobby's forward bulkhead into engineering: a doorway in the middle (no leaves: engineering is a room you walk through)
+  solidBox(-3.3, -.75, 1.24, 3.9, DECK.lobby[0] - .3, DECK.lobby[0], wallIn); solidBox(.75, S2.x0 - .12, 1.24, 3.9, DECK.lobby[0] - .3, DECK.lobby[0], wallIn);
+  slab(-.75, .75, 3.3, 3.9, DECK.lobby[0] - .3, DECK.lobby[0], wallIn);
+  { const sign = screen(g, 1.4, .3, 256, 54, (c, w, h) => label(c, w, h, 'МАШИННОЕ ОТДЕЛЕНИЕ', { size: 22, bg: '#1d2328', fg: '#f0b22e' }), V(0, 3.62, DECK.lobby[0] + .02), Math.PI); sign.castShadow = false;
+    const sg = screen(g, 1.2, .3, 256, 64, (c, w, h) => label(c, w, h, 'ТРАП ↑ ВЕРХНЯЯ ПАЛУБА', { size: 20, bg: '#1d2328', fg: '#63d3d8' }), V(S2.x0 - .13, 2.7, (S2.zb + S2.zt) / 2), -Math.PI / 2); sg.castShadow = false; }
+  // engineering: a walkway down the middle, five bays along the sides behind low rails (the modules move here in step 4),
+  // pipes overhead and a warm working light
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const z0 = DECK.fwd + .4 + i * 3.5, z1 = z0 + 3.0;
+      solidBox(Math.min(s * 3.3, s * 1.9), Math.max(s * 3.3, s * 1.9), 1.24, 1.5, z0, z1, HM.wallD);                       // the bay's plinth
+      box(.05, .9, z1 - z0, HM.chrome, s * 1.85, 1.95, (z0 + z1) / 2, g).castShadow = false;                                   // its rail
+      slab(Math.min(s * 3.28, s * 1.95), Math.max(s * 3.28, s * 1.95), 1.5, 1.52, z0 + .1, z1 - .1, glow(0xf0b22e, .6)).castShadow = false;
+    }
+    { const p = cyl(.12, .12, 10.6, M.steel, 10, g); p.rotation.x = Math.PI / 2; p.position.set(s * 2.6, 3.6, DECK.fwd + 5.5); }
+  }
+  SH.engLight = new T.PointLight(0xffc890, .9, 12, 1.6); SH.engLight.position.set(0, 3.3, DECK.fwd + 5.5); g.add(SH.engLight);
+  // ---------- upper deck: rooms from the stair forward to the bridge, the rec room aft ----------
+  // the rail round the stair's hole
+  for (const [x0, x1, z0, z1] of [[S2.x0 - .05, S2.x0, DECK.lobby[0], DECK.lobby[1] - .3], [S2.x0, S2.x1, DECK.lobby[1] - .35, DECK.lobby[1] - .3]]) solidBox(x0, x1, 4.4, 5.45, z0, z1, HM.trim);
+  // escape pods: four hatches in the side walls, two each side, with a red band and a lit sign
+  for (const s of [-1, 1]) for (const z of [-25.8, -23.4]) {
+    const h = slab(Math.min(s * 3.28, s * 3.24), Math.max(s * 3.28, s * 3.24), 4.6, 6.6, z - .6, z + .6, std({ color: 0xd8692a, roughness: .55, metalness: .2 }));
+    h.castShadow = false;
+    const w = new T.Mesh(new T.CircleGeometry(.14, 18), HM.darkGlass); w.position.set(s * 3.235, 6.1, z); w.rotation.y = -s * Math.PI / 2; g.add(w);
+    const l = screen(g, .9, .2, 200, 44, (c, w2, h2) => label(c, w2, h2, 'КАПСУЛА', { size: 22, bg: '#3a0f08', fg: '#ff9a6a' }), V(s * 3.23, 6.85, z), -s * Math.PI / 2); l.castShadow = false;
+  }
+  // support stations: a console each side facing inboard, a seat at each
+  for (const s of [-1, 1]) {
+    solidBox(Math.min(s * 3.3, s * 2.4), Math.max(s * 3.3, s * 2.4), 4.4, 5.4, -30.6, -28.2, HM.wallD);
+    const scr = screen(g, 1.6, .7, 384, 168, (c, w, h) => { c.fillStyle = '#0c0703'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a5520'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12); txt(c, s < 0 ? '// СВЯЗЬ И СКАНЕР' : '// ИНЖЕНЕР', 18, 16, 20, '#f29b38', 600, FM); for (let i = 0; i < 5; i++) { c.fillStyle = '#3a2410'; c.fillRect(18, 56 + i * 20, w - 36, 10); c.fillStyle = '#f29b38'; c.fillRect(18, 56 + i * 20, (w - 36) * (.3 + .13 * i), 10); } },
+      V(s * 3.27, 5.95, -29.4), -s * Math.PI / 2);
+    scr.castShadow = false;
+    const st = new T.Group(); st.position.set(s * 1.8, 4.4, -29.4); g.add(st);
+    box(.55, .45, .55, M.dark, 0, .22, 0, st); box(.58, .14, .58, HM.fabric, 0, .52, 0, st); box(.14, .8, .58, HM.fabric, -s * .3, .95, 0, st);
+  }
+  // the rec room over the living deck: a long table with benches, a sofa against the aft wall, a big screen, a window each side
+  solidBox(-.6, .6, 4.4, 5.15, -9.6, -5.2, HM.wood);
+  for (const s of [-1, 1]) solidBox(Math.min(s * .9, s * 1.3), Math.max(s * .9, s * 1.3), 4.4, 4.85, -9.6, -5.2, HM.fabric);
+  solidBox(-2.6, 2.6, 4.4, 4.95, -3.4, -2.6, HM.fabric); slab(-2.6, 2.6, 4.95, 5.6, -2.85, -2.6, HM.fabric);
+  { const big = screen(g, 2.2, 1.0, 512, 232, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1a2a38'); gr.addColorStop(1, '#3a2418'); c.fillStyle = gr; c.fillRect(0, 0, w, h); txt(c, 'К-12 · КАЮТ-КОМПАНИЯ', 24, 24, 30, '#ffd9a6', 700, FT); txt(c, 'рейс СТ-400 → Ковш', 24, 70, 24, '#B7C2CA', 500, FT); }, V(-3.27, 6.0, -7.4), Math.PI / 2); big.castShadow = false; }
+  for (const s of [-1, 1]) for (const z of [-9.2, -5.6]) {
+    const w = new T.Mesh(new T.PlaneGeometry(1.4, .7), HM.darkGlass); w.position.set(s * 3.29, 6.1, z); w.rotation.y = -s * Math.PI / 2; g.add(w);
+    const o = new T.Mesh(new T.PlaneGeometry(1.3, .6), glow(0xffcf8a, 1.2)); o.position.set(s * 4.06, 6.1, z); o.rotation.y = s * Math.PI / 2; g.add(o);
+  }
+  // partitions: the deck plan's rooms, each with a doorway on the centre line (bridge | stations | pods | stair hall | rec room)
+  for (const z of [-27, -22, -11.6]) {
+    solidBox(-3.3, -.8, 4.4, DECK.top, z - .15, z + .15, wallIn); solidBox(.8, 3.3, 4.4, DECK.top, z - .15, z + .15, wallIn);
+    slab(-.8, .8, 6.75, DECK.top, z - .15, z + .15, wallIn);
+    for (const s of [-1, 1]) slab(s * .83 - .03, s * .83 + .03, 4.42, 6.75, z + .16, z + .18, glow(0xffc98a, 1.4)).castShadow = false;
+  }
+  { const rs = [[-11.6, 'КАЮТ-КОМПАНИЯ'], [-22, 'ТРАП · ВНИЗ'], [-27, 'КАПСУЛЫ'], [DECK.bridge + .2, 'МОСТИК']];
+    for (const [z, t] of rs) { const m = screen(g, 1.5, .28, 256, 48, (c, w, h) => label(c, w, h, t, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, 7.05, z + .19), 0); m.castShadow = false; } }
+  // light: a warm cove the length of the deck, three lamps
+  for (const s of [-1, 1]) slab(s * 3.0 - .02, s * 3.0 + .02, DECK.top - .06, DECK.top - .02, DECK.bridge + .5, -2.8, glow(0xffd4a0, 1.4)).castShadow = false;
+  SH.upLights = [];
+  for (const z of [-29.2, -24.5, -17, -7]) { const l = new T.PointLight(0xffe2c2, 1.1, 9, 1.7); l.position.set(0, DECK.top - .5, z); g.add(l); SH.upLights.push(l); }
+  // ---------- the chin under the bridge and the long nose (the bridge's own glass nose rides in CKROOT) ----------
+  { const ch = new T.Mesh(taper(5.6, 3.3, 8.6, .5, .55, .6), M.hull); ch.position.set(0, 2.2, -31.4 - 4.3 + .1); ch.castShadow = true; g.add(ch);
+    const kl = new T.Mesh(taper(4.2, .7, 8, .4, 1), M.hullDark); kl.position.set(0, .65, -31.2); kl.castShadow = true; g.add(kl); }
+  // ---------- the engine pods on their pylons (the deck plan's two big pods), alongside the hold: forward of z -2 the port
+  // side is the pirates' docking space at the airlock (06l), so the pods start aft of it ----------
+  for (const s of [-1, 1]) {
+    const pod = new T.Mesh(taper(5.4, 5.0, 20, .6, .7), M.hullDark); pod.position.set(s * 10.2, 4.2, 8); pod.castShadow = true; g.add(pod);
+    const cap = new T.Mesh(taper(5.6, 1.2, 18, .6, 1), M.hull); cap.position.set(s * 10.2, 7.0, 7.5); cap.castShadow = true; g.add(cap);
+    const py = box(5.4, .9, 8, M.hull, s * 7.3, 4.4, 7, g); py.castShadow = true;
+    const ring = new T.Mesh(new T.TorusGeometry(1.9, .14, 10, 32), glow(0x7fc8ff, 2.0)); ring.position.set(s * 10.2, 4.2, 18.05); g.add(ring);
+    const nz = new T.Mesh(new T.CircleGeometry(1.8, 28), new T.MeshBasicMaterial({ color: 0x0 })); nz.position.set(s * 10.2, 4.2, 18.02); g.add(nz);
+    for (let k = 0; k < 4; k++) { const rb = box(5.5, .12, .3, M.steel, s * 10.2, 6.55, 0 + k * 4, g); rb.castShadow = false; }
+    blinker(g, s * 13.0, 4.2, 3, s < 0 ? 0xe2574c : 0x7fd8a0, 1.6, s < 0 ? 0 : .5, 1.1);
+  }
+}
 // ================= wave 2: the freighter from outside — wear, panel lines, a cargo read, greeble, lights, hit scars =================
 // Research: cascade/merged-ship/research/2026-12-17-ship-hangar-beauty-tactile.md (techniques are numbered as there, «Т№»).
 // Nothing here moves the hull's walls: it dresses them. Everything static is merged per material (one draw per kind of thing),
@@ -1846,7 +1985,7 @@ function lockMouse(fail) {
 // ================= the player =================
 const P = { pos: V(-11, 0, 15), yaw: 1.05, pitch: -.04, mode: 'walk', v: V(), bob: 0, step: 0, look: { yaw: 0, pitch: 0 } };
 const EYE = 1.68;
-const SEAT_EYE = V(0, 2.75, -14.08);
+const SEAT_EYE_LOCAL = V(0, 2.75, -14.08), SEAT_EYE = SEAT_EYE_LOCAL.clone().add(CK_OFF);   // the eye in the bridge's own frame (CKROOT, 02s) and in the ship's
 const SEAT_REST = -.18, SEAT_DARK = -.72;   // dark board: the eyes go down to the screens and the switch strip under them   // the eyes rest a little low: the canopy, all four screens and the switch strip are in one frame
 {
   const h = new T.Mesh(new T.BoxGeometry(1, 1.8, 1.2), new T.MeshBasicMaterial({ visible: false })); h.position.set(0, .9, 0); h.userData.pick = 'seat'; SH.seat.add(h);
@@ -1873,7 +2012,16 @@ function walkWorld() {
     B.push({ o: so, x0: -4.6, x1: 4.6, z0: -18.7, z1: 12.25, y0: -1, y1: .95 });
     B.push({ o: so, x0: -7.1, x1: -4.1, z0: 3.8, z1: 13.2, y0: -1, y1: .95 }, { o: so, x0: 4.1, x1: 7.1, z0: 3.8, z1: 13.2, y0: -1, y1: .95 });
     // inside: one floor from the ramp to the dash; every wall and table is a solid box, the very one you see
-    A2.push({ o: so, x0: -3.3, x1: 3.3, z0: -15.0, z1: 11.85, h: 1.25 });   // 0.35 m off the hull ribs, so the face never presses into a wall
+    A2.push({ o: so, x0: -3.3, x1: 3.3, z0: DECK.fwd + .35, z1: 11.85, h: 1.25 });   // the lower deck, from engineering to the ramp (02s3)
+    // the upper deck (02s3): the stair, the deck round its hole, the bridge (the old cockpit floor, carried by CKROOT)
+    { const S2 = DECK.stair, U = DECK.up + .05;
+      A2.push({ o: so, x0: S2.x0 + .05, x1: S2.x1 - .05, z0: S2.zt - .3, z1: S2.zb, h: (x, z) => stairH(z) });
+      A2.push({ o: so, x0: -3.0, x1: 3.0, z0: DECK.bridge + .3, z1: DECK.lobby[0], h: U });
+      A2.push({ o: so, x0: -3.0, x1: S2.x0 - .1, z0: DECK.lobby[0], z1: DECK.lobby[1], h: U }, { o: so, x0: S2.x1 + .1, x1: 3.0, z0: DECK.lobby[0], z1: DECK.lobby[1], h: U });
+      A2.push({ o: so, x0: -3.0, x1: 3.0, z0: DECK.lobby[1], z1: -2.95, h: U });
+      A2.push({ o: so, x0: -2.55, x1: 2.55, z0: -15.9 + CK_OFF.z, z1: -11.3 + CK_OFF.z, h: U });
+      // nobody walks under the stair: a low block where its treads are over head height from the lobby floor
+      B.push({ o: so, x0: S2.x0, x1: S2.x1, z0: S2.zt, z1: S2.zb - .5 / 3.2 * (S2.zb - S2.zt), y0: 1.0, y1: 1.5 }); }
     for (const b of SOL) if (!(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
     B.push({ o: so, x0: -.42, x1: .42, z0: -14.17, z1: -13.42, y0: 1, y1: 3 });
     // the ramp frame posts (02s, x ±3.0..4.3, z 12.0..12.3), padded 5 cm so the eye never comes within 30 cm of them
@@ -2119,7 +2267,7 @@ function sit() {
 }
 function stand() {
   if (!S.clamped || S.beam || SNAP) { say('Встать можно на стоянке, когда сработали захваты'); play('deny'); return; }
-  P.mode = 'walk'; P.pos.copy(SHIP.localToWorld(V(0, 1.25, -12.5))); P.yaw = Math.PI; P.pitch = -.05; P.v.set(0, 0, 0); play('seat');
+  P.mode = 'walk'; P.pos.copy(SHIP.localToWorld(V(0, 1.25, -12.5).add(CK_OFF))); P.yaw = Math.PI; P.pitch = -.05; P.v.set(0, 0, 0); play('seat');   // behind the seat on the bridge (CKROOT)
 }
 
 // ---------- keys ----------
@@ -2721,7 +2869,7 @@ function pipRender() {
   PIP.n++;
   const kind = started && !S.ended ? pipKind() : null, el = $('pip');
   // the camera screen is only fed when it is on, near, and actually in the frame; and at most every 66 ms (15 fps is plenty for a monitor)
-  let mfdOn = S.power && POWER.k > .5 && camera.position.distanceTo(SHIP.localToWorld(V(0, 2.5, -14))) < 10;
+  let mfdOn = S.power && POWER.k > .5 && camera.position.distanceTo(SHIP.localToWorld(V(0, 2.5, -14).add(CK_OFF))) < 10 && SH.mfd[0].visible;   // the bridge (CKROOT); only on the camera page
   // and not from behind the shut cockpit door: the screens are in the room past it
   if (mfdOn && SH.doors && SH.doors[1] && !(SH.doors[1].open > .02) && SHIP.worldToLocal(V().copy(camera.position)).z > SH.doors[1].z) mfdOn = false;
   if (mfdOn) { _pf.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); mfdOn = _pf.intersectsObject(SH.mfd[0]); }
@@ -3038,10 +3186,10 @@ const AMB = { hi: '#ffc46e', mid: '#f29b38', lo: '#8a5520', dim: '#3a2410', bg: 
 // letters on a 512 px MFD canvas: 15 and 18 px come out at about 10 and 12 px on Full HD at rest, two times smaller than
 // before (Лёша: «шрифт меньше в 2-3 раза»); a focused screen (F, right button) fills 70 % of the frame and reads easily
 const MFL = 15, MFM = 18, MFB = 26;
-// a point at yaw, pitch (degrees) and distance r from the eye, in the ship's frame
+// a point at yaw, pitch (degrees) and distance r from the eye, in the cockpit's own frame (CKROOT)
 function mfdAt(yawDeg, pitchDeg, r = MFD.R) {
-  const a = yawDeg * Math.PI / 180, b = pitchDeg * Math.PI / 180, hd = r * Math.cos(b);
-  return V(SEAT_EYE.x - hd * Math.sin(a), SEAT_EYE.y + r * Math.sin(b), SEAT_EYE.z - hd * Math.cos(a));
+  const a = yawDeg * Math.PI / 180, b = pitchDeg * Math.PI / 180, hd = r * Math.cos(b), E = SEAT_EYE_LOCAL;
+  return V(E.x - hd * Math.sin(a), E.y + r * Math.sin(b), E.z - hd * Math.cos(a));
 }
 // a value from a file that loads later (06j, 06l): null until that file has run (a const is out of reach before it)
 function late(n) { try { return n === 'CMB' ? CMB : n === 'MODS' ? MODS : n === 'PIRS' ? PIRS : n === 'LOOT' ? LOOT : null; } catch (err) { return null; } }
@@ -3054,9 +3202,9 @@ function mfdKeyOn(slot, id) {
 }
 
 (function buildCockpit() {
-  const g = SHIP, D = (x, y, z) => V(x, y, z);
+  const g = CKROOT, D = (x, y, z) => V(x, y, z);   // built in the cockpit's own frame, carried to the bridge by CKROOT (02s)
   const bezM = std({ color: 0x1d1b18, metalness: .55, roughness: .5 }), keyM = std({ color: 0x2b2824, metalness: .4, roughness: .6 });   // Drake's dark gunmetal
-  const look = (p, k = 1) => { const e = SEAT_EYE.clone().sub(p); return [Math.atan2(e.x, e.z) * k, -Math.atan2(e.y, Math.hypot(e.x, e.z))]; };
+  const look = (p, k = 1) => { const e = SEAT_EYE_LOCAL.clone().sub(p); return [Math.atan2(e.x, e.z) * k, -Math.atan2(e.y, Math.hypot(e.x, e.z))]; };
   // ---------- the four screens, after Drake's Cutter (Лёша's reference, 18.12) and rule К-5 of ПВ-031 ----------
   // Four MFDs of one size, each in its own slot: none over another, none over the middle of the glass, none over the
   // module panel. Left СВОЁ (state, cargo, radio), right ЦЕЛЬ (target, camera), the radar under the glass in the middle,
@@ -3097,7 +3245,7 @@ function mfdKeyOn(slot, id) {
   // the old names other files read
   CK.ship = CK.mfd.self.m; CK.nav = CK.mfd.radar.m; CK.cargo = CK.mfd.power.m; CK.radio = CK.mfd.self.m;
   // a warm pool of light from each pair of screens onto the console under them
-  CK.pools = [[25, 0xffb868], [-25, 0xffa850]].map(([yaw, c]) => { const l = new T.PointLight(c, 0, .9, 2); const p = mfdAt(yaw, -36); l.position.set(p.x * .9, p.y - .06, SEAT_EYE.z + (p.z - SEAT_EYE.z) * .8); g.add(l); return l; });
+  CK.pools = [[25, 0xffb868], [-25, 0xffa850]].map(([yaw, c]) => { const l = new T.PointLight(c, 0, .9, 2); const p = mfdAt(yaw, -36); l.position.set(p.x * .9, p.y - .06, SEAT_EYE_LOCAL.z + (p.z - SEAT_EYE_LOCAL.z) * .8); g.add(l); return l; });
   // the console under them: a low shelf that continues the dash toward the pilot (the screens' arms go into it)
   { const shelfM = std({ color: 0x1f1c19, metalness: .55, roughness: .45 });
     const sh = slab(-.62, .62, 2.08, 2.15, -14.95, -14.36, shelfM); sh.castShadow = false;
@@ -3148,7 +3296,7 @@ function mfdKeyOn(slot, id) {
   { const pj = new T.Group(); pj.position.set(0, 1.76, -15.58); g.add(pj);
     cyl(.09, .11, .05, bezM, 18, pj).position.y = .025;
     CK.lens = cyl(.05, .05, .012, glow(0x63d3d8, 2.4), 18, pj); CK.lens.position.y = .056;
-    const hz = HOLO.Z - pj.position.z, hy = SEAT_EYE.y - pj.position.y - .056;
+    const hz = HOLO.Z - pj.position.z, hy = SEAT_EYE_LOCAL.y - pj.position.y - .056;
     const cg = new T.ConeGeometry(1, 1, 4, 1, true); cg.rotateY(Math.PI / 4); cg.translate(0, -.5, 0);
     CK.beam = new T.Mesh(cg, new T.MeshBasicMaterial({ color: 0x63d3d8, transparent: true, opacity: .012, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
     CK.beam.position.set(0, .056, 0); const len = Math.hypot(hz, hy);
@@ -3156,7 +3304,7 @@ function mfdKeyOn(slot, id) {
     // drawn in a 1024x568 layout, stored at 768x426: three quarters of the pixels to upload, still sharp at the hologram's size on screen
     CK.holoTex = canvasTex(768, 426, (c, w, h) => { c.save(); c.scale(w / 1024, h / 568); drawHolo(c, 1024, 568); c.restore(); });
     CK.holo = new T.Mesh(new T.PlaneGeometry(HOLO.W, HOLO.H), new T.MeshBasicMaterial({ map: CK.holoTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide, opacity: .9 }));
-    CK.holo.position.set(0, SEAT_EYE.y, HOLO.Z); CK.holo.renderOrder = 6; CK.holo.visible = false; g.add(CK.holo);
+    CK.holo.position.set(0, SEAT_EYE_LOCAL.y, HOLO.Z); CK.holo.renderOrder = 6; CK.holo.visible = false; g.add(CK.holo);
   }
 })();
 
@@ -3451,7 +3599,7 @@ function seatView(dt) {
   if (CKV.focus && f) {
     // turn to the object; zoom so it fills 70 % of the frame's height
     const c = new T.Box3().setFromObject(CKV.focus), ctr = c.getCenter(V()), sz = c.getSize(V()).length() * .62;
-    const e = SHIP.worldToLocal(ctr.clone()).sub(SEAT_EYE), d = e.length();
+    const e = CKROOT.worldToLocal(ctr.clone()).sub(SEAT_EYE_LOCAL), d = e.length();
     const wy = Math.atan2(-e.x, -e.z), wp = Math.atan2(e.y, Math.hypot(e.x, e.z));
     P.look.yaw = lerp(P.look.yaw, wy, 1 - Math.exp(-dt * 14)); P.look.pitch = lerp(P.look.pitch, wp, 1 - Math.exp(-dt * 14));
     CKV.fovT = clamp(2 * Math.atan(sz / .7 / 2 / d) * 180 / Math.PI, 10, CKV.fov0);
@@ -3481,7 +3629,7 @@ function seatView(dt) {
 const _hv = V(), _hq = new T.Quaternion();
 function holoPt(dirLocal) {     // a ship-local direction from the eye onto the projected plane, in canvas pixels
   if (dirLocal.z > -.02) return null;
-  const k = (HOLO.Z - SEAT_EYE.z) / dirLocal.z;
+  const k = (HOLO.Z - SEAT_EYE_LOCAL.z) / dirLocal.z;
   return [512 + dirLocal.x * k / HOLO.W * 1024, 284 - dirLocal.y * k / HOLO.H * 568];
 }
 // the hologram: four elements only, all big enough to read at a glance (the Dead Space rule: the interface lives in the world,
@@ -3560,7 +3708,7 @@ function drawHolo(c, w, h) {
 // ---------- per frame: moving parts, redraws, the overlay, the lean ----------
 function cockpitTick(dt) {
   CK.t += dt;
-  const seat = P.mode === 'seat', near = seat || camera.position.distanceTo(SHIP.localToWorld(V(0, 2.5, -14))) < 6;
+  const seat = P.mode === 'seat', near = seat || camera.position.distanceTo(SHIP.localToWorld(V(0, 2.5, -14).add(CK_OFF))) < 6;
   // stick and throttle follow the input; the gloves only exist with a pilot in the seat
   CK.stick.rotation.set(-STICK.y * .32, 0, -STICK.x * .32);
   CK.thr.rotation.x = .35 - clamp(SH.thr, 0, 1) * .75;
@@ -4248,61 +4396,64 @@ const INT = { charm: null, charmA: V(), steam: null, t: 0 };
     if (ms.some(m => INT.mats.has(m))) metreUV(o);
   });
 
-  // ---------- the cockpit ----------
-  const matte = std({ color: 0x0c0e11, roughness: .92, metalness: .1 });
-  // a matte black glareshield on the console and a matte floor in the glass nose: no bright hull under the eye, as in every real cockpit
-  { const gs = slab(-1.62, 1.62, 1.64, 1.7, -15.9, -15.0, matte); gs.castShadow = false;
-    for (const sx of [-1, 1]) { const w = slab(Math.min(sx * 1.62, sx * 2.55), Math.max(sx * 1.62, sx * 2.55), 1.64, 1.66, -15.9, -15.0, matte); w.castShadow = false; }
-    // the floor of the glass nose: it slopes down with the dropped nose (1.21 at the dash to .77 at the glass), under the eye's 29-degree line
-    { const a = Math.atan2(.44, 1.2), fl = new T.Mesh(new T.PlaneGeometry(3.4, Math.hypot(.44, 1.2)), matte); fl.rotation.x = -Math.PI / 2 - a; fl.position.set(0, .99, -16.5); SHIP.add(fl); }
-    const edge = slab(-1.62, 1.62, 1.7, 1.71, -15.08, -15.0, glow(0x63d3d8, .9)); edge.castShadow = false; }
-  // the side consoles get lit button fields (map and emissive from one canvas: only the lit caps glow)
-  const field = (seed, side) => canvasTex(512, 1024, (c, w, h) => {
-    const r = rng(seed); c.fillStyle = '#161a1f'; c.fillRect(0, 0, w, h);
-    for (let b = 0; b < 5; b++) {
-      const y0 = 40 + b * 196; c.fillStyle = '#0e1114'; c.fillRect(24, y0, w - 48, 170); c.strokeStyle = '#2d343c'; c.lineWidth = 3; c.strokeRect(24, y0, w - 48, 170);
-      c.fillStyle = '#7d8a96'; c.font = '600 20px ' + FM; c.fillText(['ЩИТЫ', 'ТОПЛИВО', 'ЖИЗНЕОБЕСП.', 'СВЯЗЬ', 'ГРУЗ'][(b + side) % 5], 40, y0 + 30);
-      for (let i = 0; i < 12; i++) {
-        const x = 44 + (i % 6) * 72, y = y0 + 52 + Math.floor(i / 6) * 58, lit = r() < .45, col = ['#f0b22e', '#63d3d8', '#7fd8a0', '#e2574c'][Math.floor(r() * 4)];
-        c.fillStyle = '#262c33'; c.fillRect(x, y, 56, 40); c.fillStyle = lit ? col : '#3a424b'; c.fillRect(x + 6, y + 6, 44, 10);
+  // the cockpit details go with the bridge into CKROOT (02s): built in the cockpit's old coordinates
+  { const g = CKROOT, slab = (x0, x1, y0, y1, z0, z1, mat) => slabS(x0, x1, y0, y1, z0, z1, mat, CKROOT);
+    // ---------- the cockpit ----------
+    const matte = std({ color: 0x0c0e11, roughness: .92, metalness: .1 });
+    // a matte black glareshield on the console and a matte floor in the glass nose: no bright hull under the eye, as in every real cockpit
+    { const gs = slab(-1.62, 1.62, 1.64, 1.7, -15.9, -15.0, matte); gs.castShadow = false;
+      for (const sx of [-1, 1]) { const w = slab(Math.min(sx * 1.62, sx * 2.55), Math.max(sx * 1.62, sx * 2.55), 1.64, 1.66, -15.9, -15.0, matte); w.castShadow = false; }
+      // the floor of the glass nose: it slopes down with the dropped nose (1.21 at the dash to .77 at the glass), under the eye's 29-degree line
+      { const a = Math.atan2(.44, 1.2), fl = new T.Mesh(new T.PlaneGeometry(3.4, Math.hypot(.44, 1.2)), matte); fl.rotation.x = -Math.PI / 2 - a; fl.position.set(0, .99, -16.5); SHIP.add(fl); }
+      const edge = slab(-1.62, 1.62, 1.7, 1.71, -15.08, -15.0, glow(0x63d3d8, .9)); edge.castShadow = false; }
+    // the side consoles get lit button fields (map and emissive from one canvas: only the lit caps glow)
+    const field = (seed, side) => canvasTex(512, 1024, (c, w, h) => {
+      const r = rng(seed); c.fillStyle = '#161a1f'; c.fillRect(0, 0, w, h);
+      for (let b = 0; b < 5; b++) {
+        const y0 = 40 + b * 196; c.fillStyle = '#0e1114'; c.fillRect(24, y0, w - 48, 170); c.strokeStyle = '#2d343c'; c.lineWidth = 3; c.strokeRect(24, y0, w - 48, 170);
+        c.fillStyle = '#7d8a96'; c.font = '600 20px ' + FM; c.fillText(['ЩИТЫ', 'ТОПЛИВО', 'ЖИЗНЕОБЕСП.', 'СВЯЗЬ', 'ГРУЗ'][(b + side) % 5], 40, y0 + 30);
+        for (let i = 0; i < 12; i++) {
+          const x = 44 + (i % 6) * 72, y = y0 + 52 + Math.floor(i / 6) * 58, lit = r() < .45, col = ['#f0b22e', '#63d3d8', '#7fd8a0', '#e2574c'][Math.floor(r() * 4)];
+          c.fillStyle = '#262c33'; c.fillRect(x, y, 56, 40); c.fillStyle = lit ? col : '#3a424b'; c.fillRect(x + 6, y + 6, 44, 10);
+        }
       }
+    });
+    INT.cons = {};
+    for (const s of [-1, 1]) {
+      const tx = field(s < 0 ? 31 : 37, s < 0 ? 0 : 2);
+      // a console top block over the old tilted slab (which sank into the console at its inner edge): tilted less, lit field on top
+      { const old = g.getObjectByName('consoleTop' + (s < 0 ? 'L' : 'R')); if (old) old.visible = false; }
+      const top = std({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: .55, roughness: .5, metalness: .3 });
+      const piv = new T.Group(); piv.position.set(s * 1.95, 2.0, -13.8); piv.rotation.z = s * .2; g.add(piv);
+      const m = new T.Mesh(new T.BoxGeometry(1.16, .2, 2.36), [HM.wallD, HM.wallD, top, HM.wallD, HM.wallD, HM.wallD]); m.position.y = -.06; piv.add(m); m.receiveShadow = true; INT.cons[s] = piv;
+      // amber footwell strip at the console's base
+      const fw = slab(s > 0 ? 1.33 : -1.37, s > 0 ? 1.37 : -1.33, 1.26, 1.3, -14.9, -12.7, glow(0xffb45a, 1.3)); fw.castShadow = false;
     }
-  });
-  INT.cons = {};
-  for (const s of [-1, 1]) {
-    const tx = field(s < 0 ? 31 : 37, s < 0 ? 0 : 2);
-    // a console top block over the old tilted slab (which sank into the console at its inner edge): tilted less, lit field on top
-    { const old = g.getObjectByName('consoleTop' + (s < 0 ? 'L' : 'R')); if (old) old.visible = false; }
-    const top = std({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: .55, roughness: .5, metalness: .3 });
-    const piv = new T.Group(); piv.position.set(s * 1.95, 2.0, -13.8); piv.rotation.z = s * .2; g.add(piv);
-    const m = new T.Mesh(new T.BoxGeometry(1.16, .2, 2.36), [HM.wallD, HM.wallD, top, HM.wallD, HM.wallD, HM.wallD]); m.position.y = -.06; piv.add(m); m.receiveShadow = true; INT.cons[s] = piv;
-    // amber footwell strip at the console's base
-    const fw = slab(s > 0 ? 1.33 : -1.37, s > 0 ? 1.37 : -1.33, 1.26, 1.3, -14.9, -12.7, glow(0xffb45a, 1.3)); fw.castShadow = false;
+    // personal things: a mug on the right console, a photo on the left canopy strut, a pre-flight card, a charm on a string
+    { const mug = new T.Group(); mug.position.set(-.36, .04, .75); INT.cons[1].add(mug);
+      const b = cyl(.045, .04, .1, std({ color: 0xd8532f, roughness: .45 }), 16, mug); b.position.y = .05;
+      const hd = new T.Mesh(new T.TorusGeometry(.03, .008, 6, 12, Math.PI), b.material); hd.position.set(.05, .05, 0); hd.rotation.z = -Math.PI / 2; mug.add(hd);
+      const cf = new T.Mesh(new T.CircleGeometry(.04, 14), std({ color: 0x2a170c, roughness: .25 })); cf.rotation.x = -Math.PI / 2; cf.position.y = .092; mug.add(cf);
+      if (!TEST) { INT.steam = lamp(mug, 0, .2, 0, 0xffffff, .12, .25); } }
+    { const ph = screen(g, .13, .09, 128, 90, (c, w, h) => {
+        const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f2b27a'); gr.addColorStop(1, '#5b7fa6'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#20232a'; c.fillRect(0, h * .72, w, h * .28);
+        c.beginPath(); c.arc(w * .35, h * .55, 10, 0, 7); c.fill(); c.fillRect(w * .35 - 11, h * .6, 22, 30);
+        c.beginPath(); c.arc(w * .6, h * .58, 9, 0, 7); c.fill(); c.fillRect(w * .6 - 10, h * .62, 20, 26);
+        c.fillRect(w * .76, h * .78, 22, 9); c.beginPath(); c.arc(w * .8, h * .76, 6, 0, 7); c.fill();
+        c.strokeStyle = '#f4efe4'; c.lineWidth = 8; c.strokeRect(0, 0, w, h);
+      }, D(-2.16, 2.72, -14.3), Math.PI / 2, 0);
+      ph.rotation.z = .08; }
+    { const card = screen(INT.cons[-1], .16, .22, 128, 176, (c, w, h) => {
+        c.fillStyle = '#ece6d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#e2574c'; c.fillRect(0, 0, w, 18);
+        c.fillStyle = '#f4efe4'; c.font = '700 12px ' + FM; c.fillText('ПЕРЕД ВЫЛЕТОМ', 8, 13);
+        c.fillStyle = '#1d2328'; c.font = '500 12px ' + FM;
+        ['1 ПИТАНИЕ ВКЛ', '2 ЗАПРОС ДИСП.', '3 ЗАХВАТЫ СНЯТЫ', '4 ТЯГА ПЛАВНО', '5 ЭСКОРТ НА СВЯЗИ'].forEach((t, i) => { c.fillText('□ ' + t, 8, 40 + i * 26); });
+      }, D(.32, .048, .7), 0, -Math.PI / 2); }
+    { const piv = new T.Group(); piv.position.set(0, 3.76, -14.9); g.add(piv); INT.charm = piv;
+      const str = box(.004, .16, .004, M.black, 0, -.08, 0, piv); str.castShadow = false;
+      const ch = new T.Mesh(new T.OctahedronGeometry(.028), std({ color: 0xf0b22e, metalness: .6, roughness: .3 })); ch.position.y = -.18; piv.add(ch); }
   }
-  // personal things: a mug on the right console, a photo on the left canopy strut, a pre-flight card, a charm on a string
-  { const mug = new T.Group(); mug.position.set(-.36, .04, .75); INT.cons[1].add(mug);
-    const b = cyl(.045, .04, .1, std({ color: 0xd8532f, roughness: .45 }), 16, mug); b.position.y = .05;
-    const hd = new T.Mesh(new T.TorusGeometry(.03, .008, 6, 12, Math.PI), b.material); hd.position.set(.05, .05, 0); hd.rotation.z = -Math.PI / 2; mug.add(hd);
-    const cf = new T.Mesh(new T.CircleGeometry(.04, 14), std({ color: 0x2a170c, roughness: .25 })); cf.rotation.x = -Math.PI / 2; cf.position.y = .092; mug.add(cf);
-    if (!TEST) { INT.steam = lamp(mug, 0, .2, 0, 0xffffff, .12, .25); } }
-  { const ph = screen(g, .13, .09, 128, 90, (c, w, h) => {
-      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f2b27a'); gr.addColorStop(1, '#5b7fa6'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#20232a'; c.fillRect(0, h * .72, w, h * .28);
-      c.beginPath(); c.arc(w * .35, h * .55, 10, 0, 7); c.fill(); c.fillRect(w * .35 - 11, h * .6, 22, 30);
-      c.beginPath(); c.arc(w * .6, h * .58, 9, 0, 7); c.fill(); c.fillRect(w * .6 - 10, h * .62, 20, 26);
-      c.fillRect(w * .76, h * .78, 22, 9); c.beginPath(); c.arc(w * .8, h * .76, 6, 0, 7); c.fill();
-      c.strokeStyle = '#f4efe4'; c.lineWidth = 8; c.strokeRect(0, 0, w, h);
-    }, D(-2.16, 2.72, -14.3), Math.PI / 2, 0);
-    ph.rotation.z = .08; }
-  { const card = screen(INT.cons[-1], .16, .22, 128, 176, (c, w, h) => {
-      c.fillStyle = '#ece6d6'; c.fillRect(0, 0, w, h); c.fillStyle = '#e2574c'; c.fillRect(0, 0, w, 18);
-      c.fillStyle = '#f4efe4'; c.font = '700 12px ' + FM; c.fillText('ПЕРЕД ВЫЛЕТОМ', 8, 13);
-      c.fillStyle = '#1d2328'; c.font = '500 12px ' + FM;
-      ['1 ПИТАНИЕ ВКЛ', '2 ЗАПРОС ДИСП.', '3 ЗАХВАТЫ СНЯТЫ', '4 ТЯГА ПЛАВНО', '5 ЭСКОРТ НА СВЯЗИ'].forEach((t, i) => { c.fillText('□ ' + t, 8, 40 + i * 26); });
-    }, D(.32, .048, .7), 0, -Math.PI / 2); }
-  { const piv = new T.Group(); piv.position.set(0, 3.76, -14.9); g.add(piv); INT.charm = piv;
-    const str = box(.004, .16, .004, M.black, 0, -.08, 0, piv); str.castShadow = false;
-    const ch = new T.Mesh(new T.OctahedronGeometry(.028), std({ color: 0xf0b22e, metalness: .6, roughness: .3 })); ch.position.y = -.18; piv.add(ch); }
 
   // ---------- the living deck: warm cove light, rails, door signs, a poster, a plant, a rug ----------
   for (const s of [-1, 1]) { const cv = slab(s * .72 - .02, s * .72 + .02, 3.78, 3.82, -11.1, -2.5, glow(0xffc98a, 1.6)); cv.castShadow = false; }
@@ -4881,8 +5032,9 @@ function texPack() {
 // inside, the station and the traffic only while one of those openings is. Meshes only (a hidden group would switch its
 // lights off), set before the main frame and put back right after it, so the camera screens still see everything.
 const PORTAL = { on: false, inv: new T.Matrix4(), inner: [], outer: [], room: [], hid: [], fr: new T.Frustum(), m4: new T.Matrix4(), box: new T.Box3(), n: 0,
-  hull: { x: 3.9, y0: -.5, y1: 6.2, z0: -16, z1: 13 },
-  gates: [{ b: [-2.4, .7, -18.2, 2.4, 4.8, -13.6] }, { b: [-3.1, -.6, 11.2, 3.1, 5.2, 17], open: () => SH.ramp > .04 }, { b: [-3.7, 5, -1.6, 3.7, 7.5, 11.6], open: () => SH.roofA > .04 }] };
+  hull: { x: 3.9, y0: -.5, y1: 8.1, z0: -36.5, z1: 13 },   // two decks since 02s3
+  gates: [{ b: [-2.4, 3.9, -38.0, 2.4, 8.0, -33.4] },   // the bridge's canopy (CKROOT)
+  { b: [-3.1, -.6, 11.2, 3.1, 5.2, 17], open: () => SH.ramp > .04 }, { b: [-3.7, 5, -1.6, 3.7, 7.5, 11.6], open: () => SH.roofA > .04 }] };
 function portalInit() {
   if (!renderer) return;
   SHIP.updateMatrixWorld(true); const inv = SHIP.matrixWorld.clone().invert(), bb = new T.Box3(), H = PORTAL.hull;
@@ -4895,12 +5047,12 @@ function portalInit() {
     bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
     // the cockpit's own pieces past its door (the seat and switches people click, the nose shell) stay put, so a shut door hides
     // them from the corridor too; handles elsewhere move (carts) and the hull is seen from outside, so those stay out of the lists
-    if ((pick || hull) && bb.max.z < -11.5 && bb.min.z > -20.5 && bb.min.x > -3.9 && bb.max.x < 3.9) { o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.room.push(o); return; }
+    if ((pick || hull) && bb.max.z < -31.3 && bb.min.z > -40.3 && bb.min.x > -3.9 && bb.max.x < 3.9) { o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.room.push(o); return; }   // the bridge (CKROOT)
     if (pick || hull) return;
     // fully inside the hull, behind the cockpit bulkhead (the cockpit stays: it is seen through the canopy all the time)
-    if (bb.min.x > -3.75 && bb.max.x < 3.75 && bb.min.y > -.3 && bb.max.y < 6.05 && bb.min.z > -13.9 && bb.max.z < 12.3) PORTAL.inner.push(o);
+    if (bb.min.x > -3.75 && bb.max.x < 3.75 && bb.min.y > -.3 && bb.max.y < 7.65 && bb.min.z > -33.9 && bb.max.z < 12.3) PORTAL.inner.push(o);
     // every compartment piece, the cockpit included: a shut door hides the room behind it
-    if (bb.min.x > -3.75 && bb.max.x < 3.75 && bb.min.y > -.3 && bb.max.y < 6.05 && bb.min.z > -18.6 && bb.max.z < 12.3) { o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.room.push(o); }
+    if (bb.min.x > -3.75 && bb.max.x < 3.75 && bb.min.y > -.3 && bb.max.y < 4.3 && bb.min.z > -27.5 && bb.max.z < 12.3) { o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.room.push(o); }   // the lower deck's rooms only: the doors are there
   });
   const ship = new Set(); SHIP.traverse(o => ship.add(o));
   scene.traverse(o => {
@@ -4928,14 +5080,14 @@ function portalHide(cam = camera) {
   // hides what lies wholly past it, and an opening counts only if the camera's room reaches it through open doors.
   const D = SH.doors, open0 = D[0] && D[0].open > .02, open1 = D[1] && D[1].open > .02;
   const room = c.z < D[1].z ? 2 : c.z < D[0].z ? 1 : 0;   // 0 hold, 1 living deck, 2 cockpit
-  if (inside) {
+  if (inside && c.y < DECK.up - .1) {   // the doors are on the lower deck; the upper deck is one open space
     const cut = []; if (room === 0 && !open0) cut.push([-99, D[0].z + .05]); if (room <= 1 && !(room === 0 ? open0 && open1 : open1)) cut.push([-99, D[1].z + .05]);
     if (room === 2 && !open1) cut.push([D[1].z - .05, 99]); if (room >= 1 && !(room === 2 ? open1 && open0 : open0)) cut.push([D[0].z - .05, 99]);
     if (cut.length) for (const o of PORTAL.room) { if (!o.visible) continue; const z = o.userData.pz;
       if (cut.some(([lo, hi]) => (lo < -50 ? z[1] < hi : z[0] > lo))) { o.visible = false; PORTAL.hid.push(o); } }
   }
   const reach = (r) => room === r || (Math.abs(room - r) === 1 ? (Math.min(room, r) === 0 ? open0 : open1) : open0 && open1);
-  if (inside && c.z < -13.6) { PORTAL.n = PORTAL.hid.length; return; }
+  if (inside && c.z < -33.4) { PORTAL.n = PORTAL.hid.length; return; }   // on the bridge the canopy fills the view
   for (const [i, g] of PORTAL.gates.entries()) if ((!g.open || g.open()) && (!inside || reach(i === 0 ? 2 : 0)) && portalSees(g.b)) { PORTAL.n = PORTAL.hid.length; return; }
   // only what stays put: a container carried out of the hold, a cart rolled in, a ship passing by are always drawn
   if (inside) { PORTAL.inv.copy(SHIP.matrixWorld).invert(); for (const o of PORTAL.outer) { if (!o.visible) continue; const e = o.matrixWorld.elements, a = o.userData.portalAt;
@@ -5175,12 +5327,12 @@ function blastAt(p, size, dur, col) {
 
 // ---------- the guns: two fixed forward S1 mounts on the nose cheeks, visible on the hull ----------
 // ship frame: nose -z; the cockpit walls end at x ±2.95, the nose tapers from z -17.25
-const MUZ = [V(-3.12, 1.5, -17.05), V(3.12, 1.5, -17.05)];
+const MUZ = [V(-3.12, 1.5, -17.05).add(CK_OFF), V(3.12, 1.5, -17.05).add(CK_OFF)];   // on the bridge's nose cheeks (CKROOT, 02s)
 const GUNS = [];
 {
   const base = std({ color: 0x3a4148, metalness: .7, roughness: .4 }), dark = std({ color: 0x15181b, metalness: .6, roughness: .5 });
   for (const [i, s] of [-1, 1].entries()) {
-    const m = new T.Group(); m.position.set(s * 3.12, 1.5, -14.6); SHIP.add(m);
+    const m = new T.Group(); m.position.set(s * 3.12, 1.5, -14.6).add(CK_OFF); SHIP.add(m);
     box(.18, .9, 1.6, base, -s * .09, 0, 0, m);                             // the mount plate on the hull wall: the S1 hardpoint
     const ring = cyl(.34, .34, .16, dark, 14, m); ring.rotation.z = Math.PI / 2; ring.position.x = s * .1;   // the gimbal ring
     box(.42, .42, 1.3, base, s * .2, 0, -.5, m);                           // the housing
@@ -5192,11 +5344,12 @@ const GUNS = [];
 }
 // ---------- the shield bubble: a back-faced ellipsoid around the hull that flashes when it takes a bolt ----------
 const BUBBLE = new T.Mesh(new T.SphereGeometry(1, 24, 16), new T.MeshBasicMaterial({ color: 0x63d3d8, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.BackSide, toneMapped: false }));
-BUBBLE.scale.set(9, 7, 18); BUBBLE.position.set(0, 3, -2); BUBBLE.visible = false; BUBBLE.userData.cb = 1; BUBBLE.renderOrder = 4; SHIP.add(BUBBLE);
+BUBBLE.scale.set(15, 9, 34); BUBBLE.position.set(0, 4, -14);   // round the two-deck hull and its pods (02s3) BUBBLE.visible = false; BUBBLE.userData.cb = 1; BUBBLE.renderOrder = 4; SHIP.add(BUBBLE);
 // where bolts hit the freighter: three spheres along the hull, each with the modules it can reach
 const ZONES = [
-  { p: V(0, 2.5, -13), r: 6, mods: [['gun', .55], ['life', .45]] },
-  { p: V(0, 3, -3), r: 6.5, mods: [['shield', .6], ['life', .4]] },
+  { p: V(0, 5.7, -33), r: 6, mods: [['gun', .55], ['life', .45]] },         // the bridge and its nose (02s3)
+  { p: V(0, 3.5, -20), r: 7, mods: [['shield', .55], ['life', .45]] },      // engineering under the support stations
+  { p: V(0, 3.5, -6), r: 6.5, mods: [['shield', .6], ['life', .4]] },
   { p: V(0, 3, 8), r: 7, mods: [['engine', .85], ['shield', .15]] },
 ];
 const ZW = ZONES.map(() => V());
@@ -5275,7 +5428,7 @@ const BORE = V();
 function boreAt(out) {
   const t = CMB.tgt, D = t && pirAlive(t) && t.st !== 'disabled' ? clamp(t.pos.distanceTo(SHIP.position), 120, 1500) : 600;
   SHIP.updateMatrixWorld();
-  return out.set(0, 1.5, -17.05 - D).applyMatrix4(SHIP.matrixWorld);
+  return out.set(0, 1.5, -17.05 - D).add(CK_OFF).applyMatrix4(SHIP.matrixWorld);
 }
 // a direction on the screen toward a world point, also for points behind the eye: the angle in screen terms (0 is right,
 // y down) and whether the point is inside the frame
@@ -5847,7 +6000,7 @@ function cmbGuns(dt) {
   const f = _c.copy(fwd());
   boreAt(BORE);
   if (t && t.st !== 'disabled' && pirAlive(t)) {
-    SHIP.localToWorld(_b.set(0, 1.5, -17.05));
+    SHIP.localToWorld(_b.set(0, 1.5, -17.05).add(CK_OFF));
     leadPoint(_b, SH.vel, t.pos, t.vel, BOLT_V, CMB_LEAD); CMB.lead = true;
     CMB.leadAng = _e.copy(BORE).sub(_b).normalize().angleTo(_a.copy(CMB_LEAD).sub(_b).normalize()); CMB.onBore = CMB.leadAng < CMB_GIMBAL;
   }
@@ -6014,7 +6167,7 @@ function cmbState() {
 if (typeof window !== 'undefined') window.__combat = {
   state: cmbState, CMB, MODS, WEAR, EVENTS: WEAR, PIRS, FIRE, BOLTS, VIS,
   // probes for the checks: the convergence point, a world point in visor pixels, the guns' muzzle centre
-  bore: () => boreAt(V()), visPt: p => { const o = [0, 0]; return visPt(p, o) ? o : null; }, muzzle: () => SHIP.localToWorld(V(0, 1.5, -17.05)),
+  bore: () => boreAt(V()), visPt: p => { const o = [0, 0]; return visPt(p, o) ? o : null; }, muzzle: () => SHIP.localToWorld(V(0, 1.5, -17.05).add(CK_OFF)),
   press: id => act(id), power: k => cmbPower(k), drop: () => cmbDrop(), target: () => cmbTarget(true),
   simulate(sec = 10, o = {}) {
     const opts = Object.assign({ pilot: true, choice: 'fight', fire: true }, o);
@@ -6798,7 +6951,7 @@ const LOOT = [];
 S.cargoLoot = LOOT; S.loot = S.loot || [];
 const _ba = V(), _bb = V(), _bc = V(), _bq = new T.Quaternion();
 const BRD_AL = (typeof SHIPANCHOR !== 'undefined' && SHIPANCHOR.airlock) ? SHIPANCHOR.airlock.clone() : V(-2.1, 1.24, -6.18);
-const BRD_SEAT = (typeof SHIPANCHOR !== 'undefined' && SHIPANCHOR.cockpit) ? V(0, 1.25, -12.6) : V(0, 1.25, -12.6);
+const BRD_SEAT = V(0, 1.25, -12.6).add(CK_OFF);   // behind the seat on the bridge (CKROOT, 02s)
 const BRD_ALZ = BRD_AL.z;
 
 // ---------- «Жадный» from inside: three rooms in one merged shell per material, every solid box is also a wall to walk into ----------
@@ -6928,7 +7081,10 @@ const BRD_MAN = Object.fromEntries(BRD_CREW.map(m => [m.key, m]));
 
 // ---------- the nav graph: our ship, the airlock and tube, the tug ----------
 const BRD_NODES = [
-  ['ck', 0, -12.6, 'ship', 1], ['c1', 0, -10.0, 'ship'], ['c2', 0, -8.0, 'ship'], ['c3', 0, -6.18, 'ship'], ['c4', 0, -3.8, 'ship'],
+  // the new decks (02s3): the lobby, the stair, the upper deck, the bridge (the captain goes for the seat there), engineering
+  ['l0', 0, -12.6, 'ship', 1], ['sf', 1.67, -11.95, 'ship'], ['st', 1.67, -16.5, 'ship', 0, 4.45], ['d1', 0, -18.5, 'ship', 0, 4.45], ['d2', 0, -24.5, 'ship', 1, 4.45],
+  ['d3', 0, -29.6, 'ship', 0, 4.45], ['ck', 0, -32.4, 'ship', 1, 4.45], ['dd', 0, -11.0, 'ship', 0, 4.45], ['rd', -1.6, -10.4, 'ship', 0, 4.45], ['rr', -1.9, -7.5, 'ship', 1, 4.45], ['e1', 0, -19.5, 'ship'], ['e2', 0, -24.5, 'ship', 1],
+  ['c1', 0, -10.0, 'ship'], ['c2', 0, -8.0, 'ship'], ['c3', 0, -6.18, 'ship'], ['c4', 0, -3.8, 'ship'],
   ['h0', 0, -.9, 'ship'], ['hL', -2.3, .6, 'ship', 1], ['hR', 2.3, .6, 'ship', 1], ['hP1', -1.75, 2.4, 'ship', 1], ['hP2', 1.75, 2.4, 'ship', 1],
   ['h1', 0, 2.4, 'ship'], ['h2', 0, 5.5, 'ship'], ['h3', 0, 8.6, 'ship'], ['hA1', -2.4, 9.6, 'ship', 1], ['hA2', 2.4, 9.6, 'ship', 1],
   ['g1', -1.9, -10.3, 'ship', 1], ['s1', 1.3, -10.2, 'ship', 1],
@@ -6937,11 +7093,11 @@ const BRD_NODES = [
   ['m0', -9.6, -9.0, 'tug'], ['m1', -8.0, -10.8, 'tug'], ['m2', -8.0, -12.5, 'tug'], ['m3', -12.0, -9.4, 'tug', 1], ['m4', -12.0, -12.4, 'tug', 1],
   ['b0', -8.0, -13.8, 'tug'], ['b1', -9.5, -14.6, 'tug'], ['b2', -12.0, -14.8, 'tug', 1], ['b3', -6.9, -15.2, 'tug', 1],
 ];
-const BRD_EDGES = 'ck-c1 c1-c2 c1-g1 c1-s1 c2-c3 c3-c4 c3-a1 c4-h0 h0-hL h0-hR h0-h1 hL-hP1 hR-hP2 h1-hP1 h1-hP2 h1-h2 h2-h3 h3-hA1 h3-hA2 ' +
+const BRD_EDGES = 'l0-c1 l0-sf sf-st st-d1 d1-d2 d2-d3 d3-ck d1-dd dd-rd rd-rr l0-e1 e1-e2 c1-c2 c1-g1 c1-s1 c2-c3 c3-c4 c3-a1 c4-h0 h0-hL h0-hR h0-h1 hL-hP1 hR-hP2 h1-hP1 h1-hP2 h1-h2 h2-h3 h3-hA1 h3-hA2 ' +
   'a1-a2 a2-t1 t1-u0 u0-u1 u0-u2 u0-u5 u1-u3 u2-u3 u2-u4 u2-u5 u4-u5 u5-m0 m0-m1 m0-m3 m1-m2 m3-m4 m4-m2 m2-b0 b0-b1 b0-b3 b1-b2';
 const BRD_NI = Object.fromEntries(BRD_NODES.map((n, i) => [n[0], i]));
 const BRD_NAV = (() => {
-  const nodes = BRD_NODES.map(([id, x, z, zone, cover]) => ({ id, l: V(x, 1.25, z), w: V(x, 1.25, z), zone, cover: !!cover }));
+  const nodes = BRD_NODES.map(([id, x, z, zone, cover, y = 1.25]) => ({ id, l: V(x, y, z), w: V(x, y, z), zone, cover: !!cover }));
   const adj = nodes.map(() => []);
   for (const e of BRD_EDGES.split(' ')) { const [a, b] = e.split('-').map(k => BRD_NI[k]); adj[a].push(b); adj[b].push(a); }
   return { nodes, adj };
@@ -7091,13 +7247,13 @@ function bdBoardersGo() {
 }
 function bdStand() {
   if (!bdActive() || P.mode !== 'seat' || BRD.ph === 'offer' || BRD.ph === 'dock' || BRD.ph === 'ko' || BRD.ph === 'undock') return false;
-  footEnter(SHIP.localToWorld(_ba.set(0, 1.25, -12.5)), Math.PI, -.05);
+  footEnter(SHIP.localToWorld(_ba.set(0, 1.25, -12.5).add(CK_OFF)), Math.PI, -.05);
   if (BRD.kind === 'defense' && FOOT.shots === 0) say('ПП-7 из-под кресла. ЛКМ огонь, ПКМ прицел, R перезарядка, Tab браслет');
   BRD.kctx = false; return true;
 }
 function bdSit() {
   if (!FOOT.on || FOOT.down) return false;
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2)) > 1.9) return false;
+  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) > 1.9) return false;
   footExit(); P.mode = 'seat'; P.look.yaw = 0; P.look.pitch = SEAT_REST; SEATMOVE.from.copy(camera.position); SEATMOVE.q.copy(camera.quaternion); SEATMOVE.t = 0; play('seat');
   if (BRD.docked && (BRD.ph === 'clear' || BRD.ph === 'fight' || BRD.ph === 'tube' || BRD.ph === 'cut')) {
     const aboard = BRD_CREW.some(m => (m.st === 'fight' || m.st === 'idle' || m.st === 'goto') && bdL(m.pos).x > -5.6);
@@ -7188,7 +7344,7 @@ function bdUse() {
     if (best) return bdTag(best);
   }
   for (const m of BRD_CREW) if (m.st === 'down' && m.mag && m.pos.distanceTo(P.pos) < 1.6) { m.mag = 0; FOOT.mags++; play('locker'); say('Магазин с пирата: ' + FOOT.mags + ' запасных'); return true; }
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2)) < 1.9) return bdSit();
+  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) < 1.9) return bdSit();
   if (BRD.ph === 'fight' && LOOT.some(l => l.where === 'tug' && l.g.getWorldPosition(_bb).distanceTo(P.pos) < 1.9)) { say('Сначала зачистить буксир'); play('deny'); }
   return false;
 }
@@ -7325,7 +7481,7 @@ function bdPrompt() {
   if (!FOOT.on || FOOT.down) return '';
   if (BRD.ph === 'clear' || (BRD.kind === 'defense' && BRD.ph === 'done')) for (const l of LOOT) if (l.where === 'tug' && l.g.getWorldPosition(_bb).distanceTo(P.pos) < 1.9) return 'E: магнитная метка, в трюм К-12';
   for (const m of BRD_CREW) if (m.st === 'down' && m.mag && m.pos.distanceTo(P.pos) < 1.6) return 'E: снять магазин';
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2)) < 1.9) return BRD.docked ? 'E: в кресло, отстыковка' : 'E: в кресло';
+  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) < 1.9) return BRD.docked ? 'E: в кресло, отстыковка' : 'E: в кресло';
   return '';
 }
 
@@ -7462,7 +7618,7 @@ function bdBot(o, dt) {
   else if (BRD.ph === 'clear' || (BRD.kind === 'defense' && BRD.ph === 'done')) {
     const l = LOOT.filter(q => q.where === 'tug').sort((a, b) => a.g.getWorldPosition(_ba).distanceTo(P.pos) - b.g.getWorldPosition(_bb).distanceTo(P.pos))[0];
     if (l && o.loot !== false) { goalP = l.g.getWorldPosition(V()); use = true; }
-    else { goalP = SHIP.localToWorld(V(0, 1.25, -13.0)); use = true; }
+    else { goalP = SHIP.localToWorld(V(0, 1.25, -13.0).add(CK_OFF)); use = true; }
   }
   if (!goalP) return;
   const dGoal = Math.hypot(goalP.x - P.pos.x, goalP.z - P.pos.z);
