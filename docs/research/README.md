@@ -92,7 +92,14 @@ tech (техника), process (процесс).
 ПВ-001, 002, 003, 005, 017 and 018 (documents and ADRs; architecture; risks
 of ambitious space games; handing a repository to an agent; the path of
 slices; classifying review findings) are kept in the Claude project folder
-and are not copied here yet. Next free ID: ПВ-020.
+and are not copied here yet.
+
+ПВ-020 to ПВ-035 are taken too: those reviews are in the shared Claude
+project folder (its index `cascade/practices/README.md`) and are not copied
+here yet (Alex, 2026-12-18). Do not give these numbers to new reviews here. A
+review from the project folder is copied under its own number when a decision
+cites it ([ADR 0048](../decisions/0048-a-living-library-of-practices.md)).
+Next free ID: ПВ-036.
 
 ## By domain
 
