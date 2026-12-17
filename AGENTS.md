@@ -26,6 +26,27 @@ Code is in `crates/` (the core in Rust), `apps/` (the pages;
 `apps/greybox/day1.html` is the scene «Первый день») and `schema/`
 (generated; never edit by hand).
 
+<!-- shared:slices — the same text stands in AGENTS.md and CONTRIBUTING.md; change both, CI compares them -->
+## Срезы и общая ветка
+
+Правило Алекса и Миши, слова Алекса (17 декабря 2026): «У нас разные ветки, и
+мы не сливаем наши срезы. Мы работаем в своих срезах и сливаем видение в
+документы, а не код. Код сливаем отдельно, только если он уже одобрен нами
+двоими, но этот код пишется не исходя из наших веток, а исходя из общей ветки,
+какое в ней видение».
+
+1. Каждый работает в своей ветке и своём срезе. Срезы друг в друга и в общую
+   ветку (`main`) не сливаются.
+2. В общее сливается видение, то есть документы, а не код.
+3. Код в общую ветку попадает, только когда его одобрили оба, Лёша и Миша.
+4. Этот код пишется заново по видению в общей ветке, а не переносится из
+   личных веток.
+
+Видение — это то, что записано в общей ветке (`docs/vision.md` в `main`).
+Что есть только в личной ветке или срезе — предложение, пока оно не слито в
+документы видения.
+<!-- /shared:slices -->
+
 ## Where things are
 
 Start at [docs/README.md](docs/README.md), the map of every document. Rules
@@ -66,8 +87,10 @@ Alex sets the product request; agents decide how, inside rules and decisions.
   every stage.
 - **Claude** is the producer, the technical director and, since
   2026-12-15, the only agent that writes code here: stages, statuses,
-  checkpoints, ADRs, and the work itself. Claude merges its own pull requests
-  when every check is green (see "Merging").
+  checkpoints, ADRs, and the work itself. Claude does not merge code on its
+  own (see "Merging").
+- **Misha (Миша)** works in his own branch and slice. With Alex he approves
+  the code that goes into `main` (section «Срезы и общая ветка»).
 - **Codex** reviews pull requests when asked and writes draft specs (ТЗ) for
   Alex or Claude to use. It does not open code pull requests.
 
@@ -158,9 +181,11 @@ other's way (ADR 0016).
 
 ## Merging
 
-- Claude merges its own pull request when every check is green on a branch
-  rebased on the newest `main`, after reading the whole diff once more.
-  Squash, so one step is one commit and one `git revert` undoes it.
+- Code goes into `main` only when Alex and Misha have both approved it
+  (section «Срезы и общая ветка»); Claude does not merge code on its own.
+  Before any merge the branch is rebased on the newest `main`, every check is
+  green, and the whole diff is read once more. Squash, so one step is one
+  commit and one `git revert` undoes it.
 - Alex's yes is needed to merge a change to the vision (`docs/vision.md`,
   `docs/design/vision/`), to adopt or change a rule (`docs/rules/`), and to
   close a stage. Open those pull requests and ask him.
