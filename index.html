@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>Ферма и рынок</title>
+<meta name="claude:search" content="Интерактивный прототип игрового мира: поселение из 120 влагоферм с рынком воды, где каждая вещь раскрывается в детали со своими паспортами. Можно спуститься от поселения до одной мембраны, поставить мембрану лучше, продать проект всем фермам и проверить, что после 10 000 сворачиваний мир не потерял ни грамма. Похоже на инженерную консоль осмотра и экономический симулятор.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday work: a live prototype for a showing; calm, engineered, exact
+   IDEA an inspection console of the 25th-century standard: every thing opens into parts, every number carries its label
+   PICTURE the live cascade: a map of 120 farm plots that zooms down to one membrane, beside a ladder of passports where a change climbs to the price
+   COLOUR ground haze #EFE6D6, ink soot #26211E, glass #3F7F8C for the new membrane, dust and ochre for old farms, signal #E86A2A for the player's change; night orbit #1C2733
+   TYPE IBM Plex Sans Condensed display + IBM Plex Sans text + IBM Plex Mono for passport numbers, as on the moodboard
+   LAYOUT laptop: title and memory meter; ladder | picture with the steps under it | market. 720px: crumbs, picture, then market and steps. Phone: title, sticky price, crumbs, picture, steps, market */
+:root{color-scheme:light dark;--bg:light-dark(#EFE6D6,#1C2733);--panel:light-dark(#F7F2E9,#223142);--ink:light-dark(#26211E,#F3F1EC);--muted:light-dark(#5E5650,#AEB9C2);--rule:light-dark(#CFC5B5,#3A4B5E);--glass:light-dark(#3F7F8C,#6DB3C0);--glass-soft:light-dark(#D3E3E2,#22424A);--dust:light-dark(#E3D4B9,#2A3848);--ochre:light-dark(#B7864D,#C99B60);--signal:light-dark(#D45B1E,#F08A4B);--signal-soft:light-dark(#F6D5BE,#5B3624);--steel:light-dark(#A9B4BC,#7D8B97)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:9}
+h1,h2,h3{font-family:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;font-weight:600;margin:0}
+h1{font-size:clamp(40px,5vw,52px);line-height:1.05;letter-spacing:-.02em}
+h2{font-size:21px;line-height:1.2;margin-bottom:12px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+a{color:var(--glass)}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.head{padding-block:30px 22px}
+.headgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:18px 48px;align-items:end}
+.lede{margin:12px 0 0;max-width:70ch;font-size:17px;color:var(--muted)}
+.memline{margin:0;font-size:15px}
+.memline b{font:600 30px/1 "IBM Plex Sans Condensed",sans-serif;margin-right:4px}
+.membar{height:6px;margin:8px 0;border-radius:3px;background:var(--rule);overflow:hidden}
+.membar i{display:block;height:100%;width:0;background:var(--glass);transition:width .4s}
+.mem p.small{margin:0;font-size:14px;color:var(--muted)}
+.pricebar{display:none}
+.stage{display:grid;gap:20px 26px;grid-template-columns:220px minmax(0,1fr) 340px;grid-template-areas:"ladder view side" "ladder steps side";align-items:start;padding-block:4px 48px}
+.ladder{grid-area:ladder;display:flex;flex-direction:column;position:sticky;top:calc(16px + env(safe-area-inset-top,0px))}
+.view{grid-area:view;display:grid;gap:14px}
+.side{grid-area:side;position:sticky;top:calc(16px + env(safe-area-inset-top,0px))}
+.steps{grid-area:steps}
+.rung{display:grid;gap:1px;position:relative;text-align:left;background:none;border:0;border-left:2px solid var(--rule);border-radius:0 6px 6px 0;padding:10px 8px 16px 18px}
+.rung::before{content:"";position:absolute;left:-8px;top:15px;width:14px;height:14px;border-radius:50%;box-sizing:border-box;background:var(--bg);border:2px solid var(--rule)}
+.rung.changed::before{background:var(--signal);border-color:var(--signal)}
+.rung.here::before{border-color:var(--ink)}
+.rung.here:not(.changed)::before{background:var(--ink)}
+.rung .rl{font-size:13px;color:var(--muted)}
+.rung .rt{font:600 19px/1.2 "IBM Plex Sans Condensed",sans-serif}
+.rung .rv{font:500 15px/1.4 "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.rung .rv s{color:var(--muted);margin-right:8px}
+.rung .rh{font-size:13px;color:var(--muted)}
+.rung:not(.empty):hover .rt{text-decoration:underline}
+.rung.empty{cursor:default;color:var(--muted)}
+.rung.empty .rt{font-weight:600;opacity:.7}
+.wave{animation:wave 1.6s ease both;animation-delay:var(--d)}
+@keyframes wave{0%{background:transparent}18%{background:var(--signal-soft)}100%{background:transparent}}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:18px}
+.focus{display:grid;gap:10px;padding:14px 16px}
+.fhead{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
+.fhead b{font:600 25px/1.15 "IBM Plex Sans Condensed",sans-serif}
+.code{font:500 13px "IBM Plex Mono",monospace;color:var(--muted)}
+.tag{font-style:normal;font-size:13px;font-weight:600;color:var(--signal);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px 22px}
+.chip{display:grid}
+.chip small{font-size:13px;color:var(--muted)}
+.chip span{font:500 16px "IBM Plex Mono",monospace;white-space:nowrap}
+.stock{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px;color:var(--muted)}
+.stock b{font:500 14px "IBM Plex Mono",monospace;color:var(--ink);white-space:nowrap}
+.hint{margin:0;font-size:15px;color:var(--muted)}
+.lab{font:400 13px/1.4 "IBM Plex Sans",sans-serif;font-style:normal;padding:0 7px;border:1px solid currentColor;border-radius:10px;white-space:nowrap;vertical-align:1px}
+.lab.measured{background:var(--glass);border-color:var(--glass);color:#fff}
+.lab.estimate{color:var(--muted)}
+.lab.vision{color:var(--ochre);border-style:dashed}
+.pic{position:relative;min-height:320px}
+.zin{animation:zin .36s cubic-bezier(.2,.7,.2,1)}
+.zout{animation:zout .36s cubic-bezier(.2,.7,.2,1)}
+@keyframes zin{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:none}}
+@keyframes zout{from{opacity:0;transform:scale(1.3)}to{opacity:1;transform:none}}
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,25%);gap:6px}
+.field{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;align-content:start}
+.blocks{display:grid;grid-template-rows:3fr 2fr;gap:6px}
+.plot{aspect-ratio:1;position:relative;padding:0;border:0;border-radius:4px;background:var(--dust)}
+.plot i{position:absolute;inset:16%;border-radius:50%;background:var(--ochre);transition:background .5s,transform .15s}
+.plot.new i{background:var(--glass)}
+.plot.half i{background:conic-gradient(var(--glass) 0 50%,var(--ochre) 50% 100%)}
+.plot.home{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--signal)}
+.plot:hover i{transform:scale(1.15)}
+.block{display:flex;flex-direction:column;justify-content:flex-end;gap:1px;padding:10px;text-align:left;background:var(--panel);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.block svg{width:40px;height:40px;margin-bottom:auto}
+.block b{font:600 17px/1.2 "IBM Plex Sans Condensed",sans-serif}
+.block .num{font-size:14px;white-space:nowrap}
+.block small{font-size:13px;color:var(--muted)}
+.block:hover{border-color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:50%;vertical-align:-1px;background:var(--ochre)}
+.legend i.new{background:var(--glass)}
+.legend i.half{background:conic-gradient(var(--glass) 0 50%,var(--ochre) 50% 100%)}
+.legend i.home{background:none;box-shadow:inset 0 0 0 2px var(--signal)}
+svg.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15.5em),1fr));gap:12px}
+.card{display:grid;grid-template-columns:46px minmax(0,1fr);gap:2px 14px;align-content:start;padding:14px;text-align:left;background:var(--panel);border:1px solid var(--rule);border-radius:8px}
+.card svg{grid-row:1/span 4;width:46px;height:46px}
+.card .cn{font:600 20px/1.2 "IBM Plex Sans Condensed",sans-serif}
+.card .ch{font-size:14px;color:var(--muted)}
+.card .ch b{font:500 17px "IBM Plex Mono",monospace;color:var(--ink);margin-right:4px;white-space:nowrap}
+.card .go{margin-top:6px;font-size:14px;font-weight:600;color:var(--glass)}
+.card.changed{border-color:var(--signal)}
+.card.changed .go{color:var(--signal)}
+.card:hover{border-color:var(--ink)}
+.passport{display:grid;gap:14px;padding:20px 22px}
+.passport header{display:grid;grid-template-columns:64px minmax(0,1fr);gap:16px;align-items:center}
+.passport svg{width:64px;height:64px}
+.passport h3{font-size:30px;line-height:1.1}
+.scroll{overflow-x:auto}
+.ptable{width:100%;border-collapse:collapse;font-size:15px}
+.ptable td{padding:9px 0;border-top:1px solid var(--rule)}
+.ptable td.v{padding:9px 12px;text-align:right;white-space:nowrap;font:500 17px "IBM Plex Mono",monospace}
+.ptable td.l{width:1%;text-align:right}
+.act{justify-self:start;min-height:46px;padding:11px 20px;border:0;border-radius:6px;background:var(--signal);color:#fff;font-weight:600}
+.act:disabled{background:var(--glass-soft);color:var(--ink);cursor:default}
+.note{margin:0;font-size:14px;color:var(--muted);max-width:60ch}
+.fail{padding:20px;border:1px solid var(--signal);border-radius:8px;color:var(--signal)}
+.price{display:flex;align-items:baseline;gap:8px;margin-top:-4px}
+.price b{font:600 clamp(56px,6vw,72px)/1 "IBM Plex Sans Condensed",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.price span{font-size:18px;color:var(--muted)}
+.delta{margin:6px 0 10px;font-size:15px;color:var(--muted)}
+.delta.down{color:var(--glass);font-weight:600}
+.chart{position:relative;height:128px;margin-bottom:12px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.chart .area{fill:var(--glass-soft)}
+.chart .line{fill:none;stroke:var(--glass);stroke-width:2.5;stroke-linejoin:round}
+.chart .base{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4}
+.chart .axis{stroke:var(--rule)}
+.chart .dot{fill:var(--glass)}
+.chart text{font:500 13px "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.chart text.tx{font-family:"IBM Plex Sans",sans-serif;fill:var(--muted)}
+.flow{display:grid;grid-template-columns:5.6em minmax(0,1fr) auto;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.flow .bar{height:10px;border-radius:5px;background:var(--rule);overflow:hidden}
+.flow .bar i{display:block;height:100%;width:0;background:var(--ochre);transition:width .4s}
+.flow.s .bar i{background:var(--steel)}
+.flow .num{white-space:nowrap}
+.bill,.adopt{margin:12px 0 0;font-size:15px}
+.bill b{white-space:nowrap}
+.formula{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--rule);font-size:13px;color:var(--muted)}
+.steps ol{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--rule);counter-increment:s}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;font:600 15px "IBM Plex Sans Condensed",sans-serif}
+.steps li.done::before{content:"";border-color:var(--glass);background:var(--glass) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.steps li b{display:block;font-weight:600}
+.steps li span{display:block;font-size:14px;color:var(--muted)}
+.steps li button{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);border-radius:6px;background:none;font-weight:600;white-space:nowrap}
+.steps li button.primary{background:var(--ink);color:var(--bg)}
+.steps li button:disabled{opacity:.45;cursor:default}
+.progress{display:grid;gap:6px;margin-top:6px;font-size:14px;color:var(--muted)}
+.pbar{height:8px;border-radius:4px;background:var(--rule);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--glass)}
+.report{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;margin-top:10px;padding:14px 16px;border-radius:8px;background:var(--glass-soft)}
+.report b{font:600 56px/1 "IBM Plex Sans Condensed",sans-serif;white-space:nowrap}
+.report p{margin:0;font-size:15px}
+.report.bad{background:var(--signal-soft)}
+.reset{min-height:44px;margin-top:8px;padding:8px 0;border:0;background:none;font-size:14px;color:var(--muted);text-decoration:underline}
+.journal{padding-block:30px;border-top:1px solid var(--rule)}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
+.log li span{font:500 13px "IBM Plex Mono",monospace;color:var(--muted);padding-top:3px}
+.log li p{margin:0;max-width:80ch}
+.log li.err p{color:var(--signal)}
+.about{padding-block:30px 44px;background:var(--panel);border-top:1px solid var(--rule)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px}
+.cols h3{font-size:19px;margin-bottom:6px}
+.cols p{margin:0;font-size:15px;color:var(--muted)}
+@media(max-width:1099px){.headgrid{grid-template-columns:minmax(0,1fr)}.mem{max-width:460px}.ladder,.side{position:static}.side{align-self:stretch}.side>.panel{height:100%}.steps li{grid-template-columns:30px minmax(0,1fr)}.steps li button{grid-column:2;justify-self:start}.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"ladder ladder" "view view" "side steps"}.ladder{flex-direction:row;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 2px 4px}.rung{flex:0 0 auto;min-width:170px;max-width:230px;scroll-snap-align:start;border-left:0;border-top:2px solid var(--rule);border-radius:0 0 6px 6px;padding:16px 12px 8px 2px}.rung::before{left:0;top:-8px}.rung.empty{display:none}}
+@media(max-width:699px){.headgrid,.stage{grid-template-columns:minmax(0,1fr)}.stage{grid-template-areas:"ladder" "view" "steps" "side"}.pricebar{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;position:sticky;top:env(safe-area-inset-top,0px);z-index:8;padding-block:10px;background:var(--bg);border-bottom:1px solid var(--rule)}.pricebar b{font:600 22px "IBM Plex Sans Condensed",sans-serif}.pricebar span{font-size:14px;color:var(--muted)}.map{grid-template-columns:minmax(0,1fr)}.blocks{order:-1;grid-template-rows:none;grid-template-columns:1fr 1fr}.block svg{width:32px;height:32px;margin-bottom:6px}.field{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:599px){.ptable tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--rule)}.ptable td,.ptable td.v{padding:0;border:0}.ptable td:first-child{grid-column:1/-1;font-size:14px;color:var(--muted)}.ptable td.v{text-align:left}.ptable td.l{width:auto}}
+@media(max-width:440px){.steps li{grid-template-columns:30px minmax(0,1fr)}.steps li button{grid-column:2;justify-self:start}}
+@media(prefers-reduced-motion:reduce){.zin,.zout,.wave{animation:none}.plot i,.membar i,.flow .bar i{transition:none}}
+</style>
+
+<header class="band head">
+  <div class="wrap headgrid">
+    <div>
+      <h1>Ферма и рынок</h1>
+      <p class="lede">Каждая вещь в «Каскаде» — паспорт для уровня выше и целая система для уровня ниже. Спуститесь от поселения до одной мембраны, улучшите её и посмотрите, как изменение поднимется до цены воды.</p>
+    </div>
+    <div class="mem">
+      <p class="memline"><b id="memIn">—</b> из <span id="memTotal">—</span> в памяти</p>
+      <div class="membar"><i id="memBar"></i></div>
+      <p class="small">Нетронутые детали ядро достраивает из зерна, когда на них смотрят. Изменённые хранит всегда.</p>
+    </div>
+  </div>
+</header>
+
+<div class="band pricebar" aria-hidden="true"><span>Цена воды</span><b id="pbPrice">—</b><span id="pbDelta"></span></div>
+
+<main class="band">
+  <div class="wrap stage">
+    <nav class="ladder" id="ladder" aria-label="Путь по каскаду"></nav>
+    <section class="view" aria-label="Уровень каскада">
+      <div class="panel focus" id="focus" hidden></div>
+      <div class="pic" id="pic"><p class="hint">Загружаем ядро мира…</p></div>
+    </section>
+    <aside class="side">
+      <section class="panel" aria-label="Рынок воды">
+        <h2>Рынок воды</h2>
+        <div class="price"><b id="price" aria-live="polite">—</b><span>кр/л</span></div>
+        <p class="delta" id="delta">&nbsp;</p>
+        <div class="chart" id="chart"></div>
+        <div class="flow"><span>Спрос</span><div class="bar"><i id="dBar"></i></div><span class="num" id="dVal"></span></div>
+        <div class="flow s"><span>Поставки</span><div class="bar"><i id="sBar"></i></div><span class="num" id="sVal"></span></div>
+        <p class="bill" id="bill"></p>
+        <p class="adopt" id="adopt"></p>
+        <p class="formula">Цена = 0,40 кр/л × спрос ÷ поставки. Спрос: вода, которую теряют фермы, и потребление города. Поставки привозят ледовозы.</p>
+      </section>
+    </aside>
+    <section class="panel steps" aria-label="Четыре шага">
+      <h2>Четыре шага</h2>
+      <ol>
+        <li id="st-down"><div><b>Спуститесь к мембране</b><span>Поселение, ваша ферма, очиститель, блок рассола, мембрана.</span></div><button id="bDown">Спуститься</button></li>
+        <li id="st-fit"><div><b>Поставьте мембрану 98 %</b><span>Её испытают на стенде, и изменение поднимется до цены воды.</span></div><button id="bFit">Поставить</button></li>
+        <li id="st-sell"><div><b>Продайте проект всем фермам</b><span>Каждая из 120 ферм поставит мембрану в оба очистителя.</span></div><button id="bSell">Продать</button></li>
+        <li id="st-fold"><div><b>Сверните и разверните мир 10 000 раз</b><span>Потом ядро развернёт всё и сверит каждую деталь с тем, что было.</span></div><button id="bFold">Запустить</button></li>
+      </ol>
+      <div class="progress" id="progress" hidden><div class="pbar"><i id="pFill"></i></div><span id="pText"></span></div>
+      <div class="report" id="report" hidden></div>
+      <button class="reset" id="bReset">Начать заново</button>
+    </section>
+  </div>
+</main>
+
+<section class="band journal" aria-label="Что произошло">
+  <div class="wrap">
+    <h2>Что произошло</h2>
+    <ol class="log" id="log"></ol>
+  </div>
+</section>
+
+<footer class="band about">
+  <div class="wrap cols">
+    <div><h3>Настоящее ядро</h3><p>Страница ничего не считает сама. Все числа даёт ядро игры на Rust, собранное в WebAssembly. Тот же код проходит тесты в <a href="https://github.com/another-worlds/cascade">репозитории</a>.</p></div>
+    <div><h3>Метки на числах</h3><p>Испытано: проверено на стенде. Рассчитано: получено моделью. Заявлено: слово автора. Число из нескольких чисел получает самую слабую метку.</p></div>
+    <div><h3>Откуда 98 %</h3><p>На МКС установка очистки возвращала 93–94 % воды, а с блоком переработки рассола — 98 % (NASA, 2023). Остальные числа — игровые оценки.</p></div>
+  </div>
+</footer>
+
+<script type="module">
+import init, { Demo } from './pkg/cascade_web.js';
+{
+const SEED = 42, MEMBRANE = 'home_farm/purifier_a/brine/membrane', CYCLES = 10000, NEW_BP = 9800;
+const $ = s => document.querySelector(s);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const nf = (v, d = 0) => Number(v).toLocaleString('ru-RU', {minimumFractionDigits: d, maximumFractionDigits: d});
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const frame = () => new Promise(r => requestAnimationFrame(() => r()));
+const msg = e => (e && e.message) || String(e);
+const pr = m => nf(m.price.value / 10000, 4);
+const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const bare = r => fmt(r).replace(/\s[^\d\s,]+$/, '');
+
+const KIND = {settlement: 'Поселение', moisture_farm: 'Влагоферма', water_purifier: 'Очиститель воды', brine_unit: 'Блок рассола', membrane: 'Мембрана', fan: 'Вентилятор', heater: 'Нагреватель', tank: 'Бак', pump: 'Насос', power_cell: 'Энергоячейка', cistern: 'Цистерна', city_core: 'Ядро города', ice_haulers: 'Ледовозы'};
+const LEVEL = {material: 'Материал', part: 'Деталь', component: 'Компонент', module: 'Модуль', platform: 'Платформа', room: 'Помещение', object: 'Объект', settlement: 'Поселение', body: 'Небесное тело', star_system: 'Звёздная система', jump_network: 'Сеть прыжков', space: 'Космос', person: 'Человек', crew: 'Экипаж', authority: 'Власть', company: 'Компания', faction: 'Фракция', empire: 'Империя', civilization: 'Цивилизация'};
+const DEPTH = ['Поселение', 'Объект', 'Модуль', 'Компонент', 'Деталь'];
+const LABEL = {measured: 'испытано', estimate: 'рассчитано', vision: 'заявлено'};
+const HEAD = {settlement: 'water_price', moisture_farm: 'water_demand_l_day', water_purifier: 'water_demand_l_day', brine_unit: 'recovery_bp', membrane: 'recovery_bp', fan: 'power_w', heater: 'power_w', tank: 'capacity_l', pump: 'throughput_l_day', power_cell: 'capacity_wh', cistern: 'capacity_l', city_core: 'water_demand_l_day', ice_haulers: 'water_supply_l_day'};
+const RNAME = {recovery_bp: 'Возврат воды', throughput_l_day: 'Производительность', power_w: 'Мощность', water_supply_l_day: 'Поставки воды', water_price: 'Цена воды', life_h: 'Ресурс', capacity_l: 'Ёмкость', capacity_wh: 'Запас энергии'};
+const ICON = {
+  moisture_farm: '<path d="M18 44V14l6-8 6 8v30M12 44h24M18 21h12M18 29h12M18 37h12"/>',
+  water_purifier: '<rect x="10" y="10" width="28" height="30" rx="3"/><path d="M3 18h7M38 32h7M24 17c-4 5-6 8-6 10.5a6 6 0 0 0 12 0C30 25 28 22 24 17z"/>',
+  cistern: '<ellipse cx="24" cy="14" rx="17" ry="5"/><path d="M7 14v19c0 3 8 6 17 6s17-3 17-6V14M7 24c0 3 8 6 17 6s17-3 17-6"/>',
+  tank: '<ellipse cx="24" cy="9" rx="10" ry="3.5"/><path d="M14 9v29c0 2 4.5 3.5 10 3.5s10-1.5 10-3.5V9M14 24c0 2 4.5 3.5 10 3.5s10-1.5 10-3.5"/>',
+  brine_unit: '<rect x="7" y="9" width="34" height="30" rx="3"/><path d="M7 17h34M13 25h8M13 31h12"/><circle cx="33" cy="28" r="4.5"/>',
+  membrane: '<rect x="7" y="7" width="34" height="34" rx="2"/><path d="M12 16q3-3 6 0t6 0 6 0 6 0M12 24q3-3 6 0t6 0 6 0 6 0M12 32q3-3 6 0t6 0 6 0 6 0"/>',
+  pump: '<circle cx="20" cy="26" r="12"/><path d="M32 21h11v9H32M20 26l7-5M20 26l-2 8M20 26l-7-4"/>',
+  power_cell: '<rect x="10" y="12" width="28" height="30" rx="3"/><path d="M19 7h10v5H19zM26 17l-6 10h8l-6 10"/>',
+  fan: '<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="3"/><path d="M24 21c-1-7 4-10 8-8M27 25c6 3 5 9 1 11M21 26c-6 3-10-1-9-5"/>',
+  heater: '<rect x="7" y="11" width="34" height="26" rx="3"/><path d="M13 31V17l4 14 4-14 4 14 4-14 4 14 2-14"/>',
+  city_core: '<path d="M4 44h40M8 44V24h8v20M18 44V6h9v38M29 44V16h8v28M39 44V30h4M21 12h3M21 18h3M21 24h3"/>',
+  ice_haulers: '<path d="M4 31h32l8-8H13zM13 23v-9h15v9M18 14v-4h6v4M10 31v6M30 31v6"/>'
+};
+const icon = kind => `<svg class="ic" viewBox="0 0 48 48" aria-hidden="true">${ICON[kind] || '<rect x="8" y="8" width="32" height="32" rx="4"/>'}</svg>`;
+const rname = (kind, n) => n === 'water_demand_l_day' ? (kind === 'settlement' ? 'Спрос на воду' : kind === 'city_core' ? 'Потребление воды' : 'Докупает воды') : (RNAME[n] || n);
+const level = p => LEVEL[p.level] || p.level;
+const lab = r => `<i class="lab ${esc(r.label)}">${esc(LABEL[r.label] || r.label)}</i>`;
+const fitted = p => { const r = p.ratings.recovery_bp; return !!r && r.label === 'measured' && r.value >= NEW_BP; };
+const order = p => Object.entries(p.ratings).sort(([a], [b]) => (b === HEAD[p.kind]) - (a === HEAD[p.kind]) || a.localeCompare(b));
+function fmt(r) {
+  const v = r.value;
+  switch (r.unit) {
+    case 'bp': return nf(v / 100, 2) + ' %';
+    case 'cr/10kL': return nf(v / 10000, 4) + ' кр/л';
+    case 'L/day': return nf(v) + ' л/сутки';
+    case 'W': return nf(v) + ' Вт';
+    case 'h': return nf(v) + ' ч';
+    case 'L': return nf(v) + ' л';
+    case 'Wh': return nf(v) + ' Вт·ч';
+    default: return nf(v) + ' ' + r.unit;
+  }
+}
+function title(it) {
+  const k = it.key;
+  if (k === '') return 'Поселение';
+  if (k === 'home_farm') return 'Ваша ферма';
+  if (/^farm_\d+$/.test(k)) return 'Ферма ' + k.slice(5);
+  return {purifier_a: 'Очиститель A', purifier_b: 'Очиститель B'}[k] || KIND[it.passport.kind] || it.passport.name;
+}
+function stockHTML(s) {
+  const kwh = s.energy_j / 3.6e6;
+  return `<span>Вода <b>${esc(nf(s.water_g / 1000))} л</b></span><span>Сухая масса <b>${esc(nf(s.dry_g / 1000))} кг</b></span><span>Энергия <b>${esc(nf(kwh, kwh < 100 ? 1 : 0))} кВт·ч</b></span>`;
+}
+
+let demo, S;
+const fresh = () => ({path: '', view: null, market: null, start: null, history: [], log: [], wave: null, done: {down: false, fit: false, fold: false}, homeFitted: false, busy: false, n: 0, report: null});
+
+function load(path) {
+  S.view = JSON.parse(demo.view(path));
+  S.market = JSON.parse(demo.market());
+  S.path = path;
+}
+function note(text, err = false) { S.log.unshift({n: ++S.n, text, err}); }
+
+function go(path, from) {
+  const depth = p => p ? p.split('/').length : 0;
+  const z = depth(path) > depth(S.path) ? 'zin' : depth(path) < depth(S.path) ? 'zout' : '';
+  const rect = from ? from.getBoundingClientRect() : null;
+  try { load(path); } catch (e) { note('Ядро отказало: ' + msg(e), true); render(); return; }
+  S.wave = null;
+  if (/\/membrane$/.test(path)) S.done.down = true;
+  render();
+  const pic = $('#pic');
+  if (!z || reduce) return;
+  const box = pic.getBoundingClientRect();
+  pic.style.transformOrigin = rect ? `${rect.left + rect.width / 2 - box.left}px ${rect.top + rect.height / 2 - box.top}px` : '50% 30%';
+  pic.classList.remove('zin', 'zout');
+  void pic.offsetWidth;
+  pic.classList.add(z);
+}
+
+function renderMemory() {
+  const m = S.view.memory;
+  $('#memIn').textContent = nf(m.in_memory);
+  $('#memTotal').textContent = nf(m.total) + (m.total % 10 === 1 && m.total % 100 !== 11 ? ' детали' : ' деталей');
+  $('#memBar').style.width = (100 * m.in_memory / m.total).toFixed(1) + '%';
+}
+
+function renderLadder() {
+  const c = S.view.crumbs, last = c.length - 1;
+  let h = c.map((it, i) => {
+    const p = it.passport, n = HEAD[p.kind], r = p.ratings[n], old = S.wave && S.wave[it.path];
+    const cls = 'rung' + (i === last ? ' here' : '') + (it.changed ? ' changed' : '') + (old ? ' wave' : '');
+    const top = i === 0 ? 'Верх каскада' : level(p);
+    const val = r ? `<span class="rv">${old ? `<s>${esc(old)}</s>` : ''}${esc(fmt(r))}</span><span class="rh">${esc(rname(p.kind, n))} ${lab(r)}</span>` : '';
+    return `<button class="${cls}" data-path="${esc(it.path)}" style="--d:${(last - i) * 260}ms"${i === last ? ' aria-current="true"' : ''}><span class="rl">${esc(top)} · ${esc(p.design)}</span><span class="rt">${esc(title(it))}</span>${val}</button>`;
+  }).join('');
+  if (!c[last].leaf) for (let i = c.length; i < DEPTH.length; i++) h += `<div class="rung empty" aria-hidden="true"><span class="rl">Уровень ниже</span><span class="rt">${DEPTH[i]}</span></div>`;
+  const lad = $('#ladder');
+  lad.innerHTML = h;
+  lad.scrollLeft = lad.scrollWidth;
+}
+
+function mapHTML(v) {
+  const plots = [], blocks = [];
+  let half = false;
+  for (const it of v.children) {
+    const p = it.passport;
+    if (p.kind === 'moisture_farm') {
+      const isNew = fitted(p);
+      half = half || (!isNew && it.changed);
+      const tip = `${title(it)}: возврат воды ${fmt(p.ratings.recovery_bp)}, докупает ${fmt(p.ratings.water_demand_l_day)}`;
+      plots.push(`<button class="plot${isNew ? ' new' : it.changed ? ' half' : ''}${it.key === 'home_farm' ? ' home' : ''}" data-path="${esc(it.path)}" title="${esc(tip)}" aria-label="${esc(tip)}"><i></i></button>`);
+    } else {
+      const n = HEAD[p.kind], r = p.ratings[n];
+      blocks.push(`<button class="block" data-path="${esc(it.path)}">${icon(p.kind)}<b>${esc(title(it))}</b>${r ? `<small>${it.key === 'city' ? 'потребляет' : 'привозят'}</small><span class="num">${esc(fmt(r))}</span>` : ''}</button>`);
+    }
+  }
+  return `<div class="map"><div class="field">${plots.join('')}</div><div class="blocks">${blocks.join('')}</div></div><p class="legend"><span><i></i>мембраны 93–94 %</span>${half ? '<span><i class="half"></i>одна мембрана 98 %</span>' : ''}<span><i class="new"></i>все мембраны 98 %</span><span><i class="home"></i>ваша ферма</span><span>Нажмите на ферму, чтобы открыть её.</span></p>`;
+}
+
+function cardsHTML(v) {
+  return `<div class="cards">${v.children.map(it => {
+    const p = it.passport, n = HEAD[p.kind], r = p.ratings[n];
+    return `<button class="card${it.changed ? ' changed' : ''}" data-path="${esc(it.path)}">${icon(p.kind)}<span class="cn">${esc(title(it))}</span><span class="code">${esc(p.design)} · ${esc(level(p).toLowerCase())}</span>${r ? `<span class="ch"><b>${esc(fmt(r))}</b>${esc(rname(p.kind, n).toLowerCase())} ${lab(r)}</span>` : ''}<span class="go">${it.leaf ? 'Паспорт детали' : 'Открыть'}${it.changed ? ', изменено' : ''}</span></button>`;
+  }).join('')}</div>`;
+}
+
+function passportHTML(me) {
+  const p = me.passport;
+  const rows = order(p).map(([n, r]) => `<tr><td>${esc(rname(p.kind, n))}</td><td class="v">${esc(fmt(r))}</td><td class="l">${lab(r)}</td></tr>`).join('');
+  let act = '<p class="note">В этом прототипе здесь хранится только паспорт: глубже в каскаде ничего нет.</p>';
+  if (p.kind === 'membrane') {
+    const done = fitted(p);
+    act = `<button class="act" id="bFitHere"${done || S.busy ? ' disabled' : ''}>${done ? 'Новая мембрана стоит и испытана' : 'Поставить мембрану 98 % и испытать'}</button><p class="note">Испытание на стенде меняет метку числа с «рассчитано» на «испытано». Ядро сразу пересчитает всё, что выше.</p>`;
+  }
+  return `<article class="panel passport"><header>${icon(p.kind)}<div><h3>${esc(title(me))}</h3><span class="code">${esc(p.design)} · ${esc(level(p).toLowerCase())}</span>${me.changed ? ' <em class="tag">изменено игроком</em>' : ''}</div></header><div class="scroll"><table class="ptable"><tbody>${rows}</tbody></table></div><div class="stock">${stockHTML(p.stock)}</div>${act}</article>`;
+}
+
+function renderView() {
+  const v = S.view, me = v.crumbs[v.crumbs.length - 1], p = me.passport, f = $('#focus');
+  f.hidden = me.leaf || me.key === '';
+  if (!f.hidden) {
+    const chips = `<div class="chips">${order(p).map(([n, r]) => `<div class="chip"><small>${esc(rname(p.kind, n))}</small><span>${esc(fmt(r))} ${lab(r)}</span></div>`).join('')}</div>`;
+    f.innerHTML = `<div class="fhead"><b>${esc(title(me))}</b><span class="code">${esc(p.design)} · ${esc(level(p).toLowerCase())}</span>${me.changed ? '<em class="tag">изменено игроком</em>' : ''}</div>${chips}<div class="stock">${stockHTML(p.stock)}</div>`;
+  }
+  $('#pic').innerHTML = v.path === '' ? mapHTML(v) : me.leaf ? passportHTML(me) : cardsHTML(v);
+}
+
+function renderMarket() {
+  const m = S.market, s0 = S.start.price.value, ch = (m.price.value - s0) / s0 * 100, moved = Math.abs(ch) >= 0.005;
+  const sign = ch < 0 ? '−' : '+';
+  $('#price').textContent = pr(m);
+  $('#pbPrice').textContent = pr(m) + ' кр/л';
+  $('#pbDelta').textContent = moved ? `${sign}${nf(Math.abs(ch), 2)} % с начала` : '';
+  $('#delta').textContent = moved ? `${sign}${nf(Math.abs(ch), 2)} % с начала показа` : 'Цена на старте показа';
+  $('#delta').className = 'delta' + (moved && ch < 0 ? ' down' : '');
+  const top = Math.max(m.demand.value, m.supply.value, 1);
+  $('#dBar').style.width = (100 * m.demand.value / top) + '%';
+  $('#sBar').style.width = (100 * m.supply.value / top) + '%';
+  $('#dVal').textContent = nf(m.demand.value) + ' л/сутки';
+  $('#sVal').textContent = nf(m.supply.value) + ' л/сутки';
+  $('#bill').innerHTML = `Ваша ферма докупает <b>${esc(nf(m.home_demand.value))} л/сутки</b> и платит за них <b>${esc(nf(m.home_demand.value * m.price.value / 10000, 2))} кр</b> в сутки.`;
+  $('#adopt').textContent = `Новая мембрана во всех очистителях: ${nf(m.adopted)} из ${nf(m.farms)} ферм.`;
+}
+
+function drawChart() {
+  const el = $('#chart'), W = el.clientWidth, H = el.clientHeight, h = S ? S.history : [];
+  if (!W || !h.length) { el.innerHTML = ''; return; }
+  const L = 2, R = 64, T = 20, B = 22, max = Math.max(...h) * 1.1;
+  const x = i => L + (h.length < 2 ? 1 : i / (h.length - 1)) * (W - L - R);
+  const y = v => T + (1 - v / max) * (H - T - B);
+  let d = `M${L},${y(h[0])}`;
+  for (let i = 1; i < h.length; i++) d += `H${x(i)}V${y(h[i])}`;
+  if (h.length < 2) d += `H${W - R}`;
+  const xe = h.length < 2 ? W - R : x(h.length - 1), ye = y(h[h.length - 1]);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="area" d="${d}V${H - B}H${L}Z"/><line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/><line class="base" x1="${L}" x2="${W - R}" y1="${y(h[0])}" y2="${y(h[0])}"/><path class="line" d="${d}"/><circle class="dot" cx="${xe}" cy="${ye}" r="4.5"/><text x="${xe + 9}" y="${ye + 4}">${esc(nf(h[h.length - 1] / 10000, 4))}</text><text class="tx" x="${L}" y="${y(h[0]) - 7}">на старте ${esc(nf(h[0] / 10000, 4))}</text><text class="tx" x="${L}" y="${H - 4}">начало показа</text><text class="tx" x="${W - R}" y="${H - 4}" text-anchor="end">сейчас</text></svg>`;
+}
+
+function renderSteps() {
+  const m = S.market, sold = m.adopted === m.farms, cur = S.view.crumbs[S.view.crumbs.length - 1].passport;
+  const st = {down: S.done.down, fit: S.done.fit || sold, sell: sold, fold: S.done.fold};
+  const next = ['down', 'fit', 'sell', 'fold'].find(k => !st[k]);
+  const canFit = (cur.kind === 'membrane' && !fitted(cur)) || !S.homeFitted;
+  for (const k of ['down', 'fit', 'sell', 'fold']) {
+    $('#st-' + k).classList.toggle('done', st[k]);
+    const b = $('#st-' + k + ' button');
+    b.disabled = S.busy || (k === 'sell' && sold) || (k === 'fit' && !canFit);
+    b.classList.toggle('primary', k === next);
+  }
+  $('#bFit').textContent = canFit ? 'Поставить' : 'Стоит';
+  $('#bSell').textContent = sold ? 'Продано' : 'Продать';
+  $('#bReset').disabled = S.busy;
+}
+
+function renderReport() {
+  const r = S.report, el = $('#report');
+  el.hidden = !r;
+  if (!r) return;
+  const lost = r.lost_water_g + r.lost_dry_g, ok = r.identical && r.differ === 0 && lost === 0 && r.lost_energy_j === 0;
+  el.className = 'report' + (ok ? '' : ' bad');
+  el.innerHTML = `<b>${esc(nf(lost))} г</b><p><strong>потеряно за ${esc(nf(r.cycles))} циклов.</strong> Ядро развернуло весь мир и сверило ${esc(nf(r.nodes))} ${plural(r.nodes, 'деталь', 'детали', 'деталей')}: ${r.differ ? 'отличаются ' + esc(nf(r.differ)) : 'совпали все'}. Энергия: ${esc(nf(r.lost_energy_j))} Дж потерь. Время: ${esc(nf(r.secs, 1))} с.</p>`;
+}
+
+function renderLog() {
+  $('#log').innerHTML = S.log.map(e => `<li${e.err ? ' class="err"' : ''}><span>№ ${e.n}</span><p>${esc(e.text)}</p></li>`).join('');
+}
+
+function render() { renderMemory(); renderLadder(); renderView(); renderMarket(); renderSteps(); renderReport(); renderLog(); drawChart(); }
+
+async function descend(target) {
+  const segs = target.split('/');
+  if (!(S.path === '' || target === S.path || target.startsWith(S.path + '/'))) { go(''); await wait(reduce ? 0 : 320); }
+  for (let i = 1; i <= segs.length; i++) {
+    const p = segs.slice(0, i).join('/');
+    if (p.length <= S.path.length) continue;
+    go(p, document.querySelector(`#pic [data-path="${CSS.escape(p)}"]`));
+    await wait(reduce ? 0 : 440);
+  }
+}
+
+async function down() {
+  if (S.busy) return;
+  S.busy = true; renderSteps();
+  await descend(MEMBRANE);
+  S.busy = false; render();
+}
+
+async function fit() {
+  if (S.busy) return;
+  const cur = S.view.crumbs[S.view.crumbs.length - 1].passport;
+  const at = cur.kind === 'membrane' && !fitted(cur) ? S.path : MEMBRANE;
+  if (at === MEMBRANE && S.homeFitted) return;
+  S.busy = true; renderSteps();
+  try {
+    if (S.path !== at) await descend(at);
+    const before = S.view.crumbs, m0 = S.market;
+    demo.fitMembrane(at);
+    load(at);
+    S.wave = {};
+    S.view.crumbs.forEach((c, i) => {
+      const n = HEAD[c.passport.kind], o = before[i] && before[i].passport.ratings[n], r = c.passport.ratings[n];
+      if (o && r && (o.value !== r.value || o.label !== r.label)) S.wave[c.path] = bare(o);
+    });
+    S.done.fit = S.done.down = true;
+    if (at === MEMBRANE) S.homeFitted = true;
+    S.history.push(S.market.price.value);
+    const farm = S.view.crumbs[1], d0 = before[1].passport.ratings.water_demand_l_day.value, d1 = farm.passport.ratings.water_demand_l_day.value;
+    note(`Мембрана 98 % испытана на стенде: ${title(farm).toLowerCase()}, очиститель ${at.split('/')[1] === 'purifier_b' ? 'B' : 'A'}. Ферма докупает ${nf(d1)} л/сутки вместо ${nf(d0)}. Цена воды ${pr(m0)} → ${pr(S.market)} кр/л.`);
+  } catch (e) { note('Ядро отказало: ' + msg(e), true); }
+  S.busy = false; render();
+}
+
+async function sell() {
+  if (S.busy || S.market.adopted === S.market.farms) return;
+  S.busy = true;
+  const m0 = S.market, n = demo.farmCount();
+  try {
+    if (S.path !== '') { go(''); await wait(reduce ? 0 : 360); }
+    let next = 0, core = 0;
+    while (next < n) {
+      const t = performance.now();
+      next = demo.adopt(next, reduce ? n : 3);
+      core += performance.now() - t;
+      load('');
+      S.history.push(S.market.price.value);
+      render();
+      await wait(reduce ? 0 : 45);
+    }
+    S.homeFitted = S.done.fit = true;
+    note(`Все ${nf(n)} ферм поставили новую мембрану в оба очистителя. Спрос на воду ${nf(m0.demand.value)} → ${nf(S.market.demand.value)} л/сутки. Цена воды ${pr(m0)} → ${pr(S.market)} кр/л. Ядро пересчитало ${nf(2 * n)} мембран за ${nf(core / 1000, 2)} с.`);
+  } catch (e) { note('Ядро отказало: ' + msg(e), true); }
+  S.busy = false; render();
+}
+
+async function fold() {
+  if (S.busy) return;
+  S.busy = true; S.report = null; render();
+  $('#progress').hidden = false;
+  const n = demo.farmCount(), t0 = performance.now();
+  try {
+    demo.beginCycles();
+    let done = 0;
+    while (done < CYCLES) {
+      const t = performance.now();
+      do { done = demo.cycles(Math.min(50, CYCLES - done)); } while (done < CYCLES && performance.now() - t < 30);
+      const i = (done - 1) % n, farm = i === 0 ? 'ваша ферма' : 'ферма ' + String(i).padStart(3, '0');
+      $('#pFill').style.width = (100 * done / CYCLES) + '%';
+      $('#pText').textContent = `Цикл ${nf(done)} из ${nf(CYCLES)}: ${farm}, очиститель ${Math.floor((done - 1) / n) % 2 ? 'B' : 'A'}, мембрана.`;
+      await frame();
+    }
+    const r = JSON.parse(demo.endCycles());
+    S.report = {...r, secs: (performance.now() - t0) / 1000};
+    S.done.fold = r.identical && r.differ === 0;
+    load(S.path);
+    note(`${nf(r.cycles)} раз свернули и развернули мир. Сверили ${nf(r.nodes)} ${plural(r.nodes, 'деталь', 'детали', 'деталей')}: отличий ${nf(r.differ)}. Потеряно ${nf(r.lost_water_g)} г воды, ${nf(r.lost_dry_g)} г сухой массы и ${nf(r.lost_energy_j)} Дж энергии.`, !S.done.fold);
+  } catch (e) {
+    note('Ядро отказало: ' + msg(e), true);
+    try { load(S.path); } catch (e2) { note('Ядро отказало: ' + msg(e2), true); }
+  }
+  $('#progress').hidden = true;
+  S.busy = false; render();
+}
+
+function start() {
+  if (demo) demo.free();
+  demo = new Demo(SEED);
+  S = fresh();
+  load('');
+  S.start = S.market;
+  S.history = [S.market.price.value];
+  note(`Мир собран из зерна ${SEED}: ${nf(S.market.farms)} влагоферм, ядро города и ледовозы. Цена воды ${pr(S.market)} кр/л.`);
+  render();
+}
+
+document.addEventListener('click', e => {
+  if (!S) return;
+  const t = e.target.closest('button');
+  if (!t || S.busy) return;
+  if (t.dataset.path !== undefined) go(t.dataset.path, t);
+  else if (t.id === 'bDown') down();
+  else if (t.id === 'bFit' || t.id === 'bFitHere') fit();
+  else if (t.id === 'bSell') sell();
+  else if (t.id === 'bFold') fold();
+  else if (t.id === 'bReset') start();
+});
+const chartObserver = new ResizeObserver(() => { if (S) drawChart(); });
+chartObserver.observe($('#chart'));
+
+try {
+  await init();
+  start();
+} catch (e) {
+  $('#pic').innerHTML = `<p class="fail">Ядро мира не запустилось в этом браузере: ${esc(msg(e))}</p>`;
+}
+}
+</script>
+</body>
+</html>
