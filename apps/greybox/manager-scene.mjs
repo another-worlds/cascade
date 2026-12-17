@@ -70,6 +70,8 @@ import { buildHomes } from './homes-scene.mjs';
 import { buildTown, LAND } from './town-scene.mjs';
 import { buildTransit } from './transit-scene.mjs';
 import { createStory, PREMISE } from './story.mjs';
+import { makeGfx, gfxKinds } from './gfx.mjs';
+import { makeQuality } from './quality.mjs';
 import { POLICIES, EDICTS, PROJECTS, MARKET, RES_BOOKS, STAB, AMEN, INF_EARLY } from './colony-model.mjs';
 
 export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeCanvas, capital}) {
@@ -1622,6 +1624,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
 
   // ---------- gaze and hands ----------
   const ray = new THREE.Raycaster();
+  ray.layers.enableAll();   // the eyes find a thing the mode of the picture leaves out as too small to draw (quality.mjs)
   const center = new THREE.Vector2(0, 0);
   let held = null, gazeHit = null;
   const tableY = TB.top + 0.047;
@@ -1915,6 +1918,7 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     if (code === 'KeyE') use();
     if ((code === 'KeyQ' || /^Digit[1-4]$/.test(code)) && worker() && !proj.on) { const t = works.press(code); if (t) say(t); }   // the belt: Q hangs the tool, 1–4 draw one
     if (code === 'KeyV') { if (proj.on) closeProjection('Проекция свёрнута.'); else openProjection(); }
+    if (code === 'KeyG') { const m = quality.MODES[quality.next()]; say(`Графика: ${m.name} — ${m.note} (G — следующий режим).`, 6); }
     if (code === 'KeyT') {
       if (dStop) { dStop = null; say(`Время стенда пущено, ×${speed}. Решение ждёт в стопке.`); }
       else { speed = T_STEPS.find(v => v > speed) || T_STEPS[0]; say(`Время стенда ×${speed} (только для проверки).`); }
@@ -1969,11 +1973,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     }
     gaze();
     works.hold(gazeHit && gazeHit.kind === 'wp' ? gazeHit.u : null, keys.has('KeyE') && !proj.on, dt);
-    if (dirty.card || now - tCard > 1000) { paintCard(); dirty.card = false; tCard = now; }
-    if (dirty.lever || now - tLever > 1000) { paintLevers(); dirty.lever = false; tLever = now; }
-    if (now - tBoard > 500) { if (story) story.tick(storyFacts()); paintBoard(); paintVisor(); paintNodes(); paintQuest(); tBoard = now; }
+    const slow = quality.slow();   // a lighter mode of the picture paints the boards and the views less often
+    if (dirty.card || now - tCard > 1000 * slow) { paintCard(); dirty.card = false; tCard = now; }
+    if (dirty.lever || now - tLever > 1000 * slow) { paintLevers(); dirty.lever = false; tLever = now; }
+    if (now - tBoard > 500 * slow) { if (story) story.tick(storyFacts()); paintBoard(); paintVisor(); paintNodes(); paintQuest(); tBoard = now; }
     if (kitWant && !kit.position.equals(kitWant) && !inOffice(P.pos) && !inTower(P.pos)) kit.position.copy(kitWant);   // the desk moves only unseen
-    if (now - tRing > 700) { layoutFigures(); paintRing(); layoutDistrict(); if (scale === 'district') paintDistrictTable(); tRing = now; }
+    if (now - tRing > 700 * slow) { layoutFigures(); paintRing(); layoutDistrict(); if (scale === 'district') paintDistrictTable(); tRing = now; }
     stepProjection(dt);
     if (proj.phase === 'live') {
       stepWalk(dt); stepView(dt);
@@ -1982,9 +1987,11 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
       // (the trams on the map, the clock and the numbers of a tab) five and two times a second; until 17.12.2026 14 and 7
       const noteNow = tNow < noteUntil ? noteText : '';
       if (noteNow !== noteShown) { noteShown = noteNow; dirty.proj = true; }   // a message at the foot of the view comes and goes at once
-      if (dirty.proj || now - tProj > (map ? 200 : 500)) { paintProjection(); dirty.proj = false; tProj = now; }
+      if (dirty.proj || now - tProj > (map ? 200 : 500) * slow) { paintProjection(); dirty.proj = false; tProj = now; }
       placeEyes();
     }
+    if (gfx) gfx.update({now});
+    quality.tick(now);
     if (blind()) seeOnlyVisor(); else renderer.render(scene, camera);
   }
   // While the map or the shut lids cover the whole view, the world behind them is not drawn: only the visor is. On Миша's
@@ -2148,7 +2155,22 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
   seat(); moveBody(0);
   if (Q.get('story') === '1') startStory();
   if (Q.get('place')) goPlace(Q.get('place'));
-  const api = {shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
+  // «Хорошая графика» (G or ?gfx=1): the same world drawn with surfaces, edges and shadows (`gfx.mjs`). Made on demand,
+  // in the browser only: the checks in Node draw nothing.
+  let gfx = null;
+  function setGfx(on) {
+    if (!gfx) { if (!on) return false; gfx = makeGfx({THREE, renderer, scene, camera, S, kinds: gfxKinds({S, T})}); }
+    return gfx.set(on);
+  }
+  if (Q.get('gfx') === '1') setGfx(true);
+  // The mode of the picture (G, the menu, ?q=perf|balance|quality): sharpness, small things far away, draw distance,
+  // the look and the pace of the boards (`quality.mjs`). With no mode the page is drawn as before; the page asks for
+  // one (`manager.mjs`), the checks do not. ?gfx=0 keeps the look off in any mode.
+  let store = null;
+  try { store = globalThis.localStorage || null; } catch { /* a frame without storage */ }
+  const quality = makeQuality({THREE, renderer, scene, camera, pixelRatio, resize, setGfx, gfx: () => gfx, say, store, forest: S.GREEN});
+  if (Q.get('q')) quality.set(Q.get('q'), {look: Q.get('gfx') !== '0'});
+  const api = {gfx: () => gfx, setGfx, quality, scene, shop, district, S, works, J, H: HM, T, TR, kit, KO, mayorFig, P, camera, proj, figs, dfigs, people, crates, knob, reader, BENCH, TB, LEC, LEV, START, OF, MGR, keys, cardPanel, cardZones: () => cardZones,
     leverPanel, leverZones: () => leverZones, pull, goPlace, solids, floors,
     key, look, use, wheel, openProjection, closeProjection, say, setPost, setScale, frame, setSpeed, startStory, storyFacts, debug: debugMenu(),
     get story() { return story; }, quest,

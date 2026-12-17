@@ -66,6 +66,7 @@ export function buildHullShop({THREE, scene, solids, blockers, S, text, INK, dis
   // inside paints keep their lamp light; the outside ones (`M`, `outMat`) follow the hour of the day
   const I = {wall: lam(0x8a949e), floor: lam(0x6c7278), steel: lam(0x4a545e), frame: lam(0x39424c), plate: lam(0x8d97a1), bench: lam(0x7a6a55), crane: lam(0xd8b23a),
     stripe: lam(0xe0783a), glass: lam(0x23323f), off: lam(0x2a3036), legs: lam(0x2a2f36), skin: lam(0xc9a487), sheet: lam(0xaab4bd), spark: basic(0xffb347), mark: lam(0x59626b)};
+  for (const [k, w] of [['wall', 'panels'], ['floor', 'floor'], ['steel', 'plates'], ['plate', 'plates'], ['sheet', 'plates'], ['frame', 'ribbed'], ['bench', 'planks'], ['legs', 'cloth'], ['skin', 'cloth']]) I[k].userData.gfx = w;   // (the surface each paint is, for the look of gfx.mjs; it changes nothing while that look is off)
   const O = {rail: outMat('hsRail', 0x5a5f66), ballast: outMat('hsBallast', 0x6d665b), sleeper: outMat('hsSleeper', 0x4b4338), loco: outMat('hsLoco', 0x8a3b2e), wagon: outMat('hsWagon', 0x4a545e),
     sheet: outMat('hsSheet', 0xaab4bd), gantry: outMat('hsGantry', 0xd8b23a), gate: outMat('hsGate', 0x56616c), rack: outMat('hsRack', 0x4a545e), trans: outMat('hsTrans', 0xd8b23a),
     frame: M.frame, plate: M.plate, glass: M.glass, dark: outMat('hsDark', 0x2a2f36)};

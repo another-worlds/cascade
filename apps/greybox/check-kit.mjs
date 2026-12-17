@@ -24,7 +24,9 @@ export async function harness() {
   globalThis.document = {createElement: () => makeCanvas()};
   const stats = {frames: 0, draws: 0};
   class StubRenderer {
-    setPixelRatio() {} setSize() {}
+    constructor() { stats.renderer = this; this.shadowMap = {enabled: false}; this.toneMapping = 0; this.toneMappingExposure = 1; this.info = {render: {calls: 0, triangles: 0}}; }   // (what «хорошая графика» sets, kept so a check can read it back)
+    getDrawingBufferSize(v) { return v.set(1280, 720); }
+    setPixelRatio(v) { this.pixelRatio = v; } getPixelRatio() { return this.pixelRatio; } setSize() {}   // (the mode of the picture sets it: a check reads it back)
     render(scene, camera) {
       scene.updateMatrixWorld(); camera.updateMatrixWorld();
       let d = 0; scene.traverseVisible(o => { if (o.isMesh || o.isLine) d++; });
