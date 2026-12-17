@@ -195,70 +195,11 @@ const ZONES = [
 const ZW = ZONES.map(() => V());
 const ENGINE_PT = V(0, 3, 11);
 
-// ---------- the weapons panel by the pilot's right knee: the safety, the power split, the cargo drop ----------
-// a small panel on a post, to the right of the switch strip and under the camera screen; it faces the eye. Text on it is
-// sized for its distance (~1 m): 38 px on its 512 px canvas, about 20 px on a Full HD screen (the MF rule in 06d).
+// ---------- the weapons and power controls ----------
+// Since the cockpit after Drake's Cutter (18.12) there is no panel at the knee (ПВ-033: none on the first day): the safety
+// with its red cover, the cargo drop and the power presets are big buttons on the module panel low on the right (06d,
+// MPANEL), the presets also on the power screen's keys; P and 1-4 do the same from the keyboard.
 const PW_NAME = { b: 'БАЛАНС', w: 'БОЙ', s: 'ЩИТ', e: 'БЕГ' }, PW_LONG = { b: 'баланс 2·2·2', w: 'бой: оружие 4, щит 2', s: 'щит 4, оружие и двигатель по 1', e: 'бег: двигатель 4, щит 2, оружие без питания' };
-const WP = { g: null, face: null, arm: null, guardM: null, btn: {}, dropG: null, key: '' };
-{
-  const g = new T.Group(); g.position.set(.72, 2.04, -14.3);
-  const e = SEAT_EYE.clone().sub(g.position); g.rotation.set(-Math.atan2(e.y, Math.hypot(e.x, e.z)), Math.atan2(e.x, e.z), 0, 'YXZ'); SHIP.add(g); WP.g = g;
-  const bez = std({ color: 0x15191d, metalness: .5, roughness: .5 }), key = std({ color: 0x262b31, metalness: .4, roughness: .6 });
-  box(.42, .24, .04, bez, 0, 0, -.02, g);
-  { const post = box(.05, .5, .05, bez, 0, -.32, -.06, g); post.castShadow = false; }
-  box(.42, .008, .008, glow(0xe2574c, 1.6), 0, .121, .001, g);
-  const L = (px, py) => V((px / 512 - .5) * .4, (.5 - py / 282) * .22, 0);
-  WP.face = screen(g, .4, .22, 512, 282, (c, w, h) => drawWeapPanel(c, w, h), V(0, 0, .0015), 0);
-  WP.face.material.color.setScalar(1.6);
-  // the safety: a red flip cover over a lever (Misha's arming switch)
-  { const p = L(66, 104), s = new T.Group(); s.position.copy(p); g.add(s);
-    box(.05, .05, .012, key, 0, 0, .006, s);
-    WP.arm = new T.Group(); WP.arm.position.z = .012; s.add(WP.arm); WP.arm.userData.cb = 1;
-    const lv = box(.012, .012, .045, HM.chrome, 0, 0, .022, WP.arm); lv.userData.cb = 1; const tip = box(.018, .018, .014, HM.red, 0, 0, .045, WP.arm); tip.userData.cb = 1;
-    WP.guardM = new T.Group(); WP.guardM.position.set(0, .03, .014); s.add(WP.guardM); WP.guardM.userData.cb = 1;
-    const cv = box(.056, .06, .05, new T.MeshStandardMaterial({ color: 0xc8322a, roughness: .45, transparent: true, opacity: .82 }), 0, -.03, .025, WP.guardM); cv.userData.cb = 1;
-    const hit = box(.11, .11, .09, HM.off, 0, 0, .04, s); hit.userData.pick = 'cbArm'; }
-  // the cargo drop: a yellow-black guarded push button
-  { const p = L(446, 104), s = new T.Group(); s.position.copy(p); g.add(s);
-    box(.05, .05, .01, M.hazard, 0, 0, .005, s);
-    WP.dropB = box(.03, .03, .014, M.yellow, 0, 0, .014, s); WP.dropB.userData.cb = 1;
-    const hit = box(.1, .1, .08, HM.off, 0, 0, .04, s); hit.userData.pick = 'cbDrop'; }
-  // the power split: three square keys that light from the face plate under them
-  for (const [k, px] of [['w', 92], ['s', 256], ['e', 420]]) {
-    const p = L(px, 182), b = box(.06, .034, .012, key, p.x, p.y, .007, g); b.userData.cb = 1; WP.btn[k] = b;
-    const hit = box(.11, .06, .07, HM.off, p.x, p.y, .03, g); hit.userData.pick = 'cbPw:' + k;
-  }
-  // rounded edges like everything else in reach of the pilot (the pass in 06g ran before this panel existed)
-  g.traverse(o => {
-    if (!o.isMesh || o.geometry.type !== 'BoxGeometry' || o.material.visible === false || !plainBox(o.geometry)) return;
-    const pr = o.geometry.parameters, mn = Math.min(pr.width, pr.height, pr.depth);
-    const ng = roundBoxGeo(pr.width, pr.height, pr.depth, Math.min(.012, mn * .3), mn > .02 ? 2 : 1); boxUV(ng, o, .5); o.geometry = ng;
-  });
-}
-function drawWeapPanel(c, w, h) {
-  c.fillStyle = '#10151a'; c.fillRect(0, 0, w, h);
-  if (!S.power) return;
-  fitTxt(c, 'ОРУЖИЕ · P', 150, 10, 200, 38, '#e2574c', 700, FT, 30);
-  // the safety's caption: the state in its colour, big
-  fitTxt(c, CMB.armed ? 'БОЕВОЕ' : CMB.guard ? 'КОЛПАЧОК' : 'ПРЕДОХР.', 118, 84, 250, 38, CMB.armed ? '#ff6a4a' : CMB.guard ? '#f0b22e' : '#7fd8a0', 700, FT, 30);
-  fitTxt(c, 'СБРОС', 446, 136, 130, 34, '#f0b22e', 700, FT, 28, 'center');
-  // the heat strip along the top right
-  c.fillStyle = '#1d252c'; c.fillRect(372, 22, 128, 14); c.fillStyle = CMB.hot ? '#ff5a3a' : '#f0b22e'; c.fillRect(372, 22, 128 * clamp(CMB.heat, 0, 1), 14);
-  for (const [k, px] of [['w', 92], ['s', 256], ['e', 420]]) {
-    const on = CMB.pw === k;
-    c.fillStyle = on ? (k === 'w' ? '#a03a2a' : k === 's' ? '#2a7f86' : '#9a7a22') : '#1a2026'; c.fillRect(px - 64, 160, 128, 44);
-    // the pips of this key's system over it: weapons, shield, engine
-    const n = CMB.pip[k]; for (let j = 0; j < 4; j++) { c.fillStyle = j < n ? (k === 'w' ? '#ff6a4a' : k === 's' ? '#63d3d8' : '#f0b22e') : '#26303a'; c.fillRect(px - 60 + j * 31, 146, 27, 9); }
-    fitTxt(c, PW_NAME[k], px, 214, 150, 38, on ? '#F3F1EC' : '#7d8a96', 700, FT, 30, 'center');
-  }
-}
-function wpKey() { return [S.power ? 1 : 0, CMB.armed, CMB.guard, CMB.pw, CMB.pip.w, CMB.pip.s, CMB.pip.e, Math.round(CMB.heat * 20), CMB.hot].join('|'); }
-function wpTick(dt) {
-  const k = wpKey(); if (k !== WP.key) { WP.key = k; WP.face.userData.tex.redraw(); }
-  WP.guardM.rotation.x = lerp(WP.guardM.rotation.x, CMB.guard || CMB.armed ? -1.9 : 0, 1 - Math.exp(-dt * 18));
-  WP.arm.rotation.x = lerp(WP.arm.rotation.x, CMB.armed ? -.55 : .55, 1 - Math.exp(-dt * 25));
-  for (const k2 in WP.btn) WP.btn[k2].position.z = CMB.pw === k2 ? .003 : .007;
-}
 const LIFE_CB = {
   cbArm() {
     if (!S.power) { play('deny'); return say('Борт обесточен'); }
@@ -273,12 +214,12 @@ const LIFE_CB = {
     cmbDrop();
   },
 };
-for (const k of ['w', 's', 'e']) LIFE_CB['cbPw:' + k] = () => cmbPower(k);
+for (const k of ['w', 's', 'e', 'b']) LIFE_CB['cbPw:' + k] = () => cmbPower(k);
 Object.assign(LIFE, LIFE_CB);
 Object.assign(LIFE_NAME, {
   cbArm: () => CMB.armed ? 'Оружие: на предохранитель' : CMB.guard ? 'Оружие: боевой режим' : 'Предохранитель оружия: поднять колпачок',
   cbDrop: () => CMB.dropArm ? 'Сбросить платформу пиратам' : 'Сброс груза: снять защиту',
-  'cbPw:w': () => 'Питание: бой (1)', 'cbPw:s': () => 'Питание: щит (2)', 'cbPw:e': () => 'Питание: бег (3)',
+  'cbPw:w': () => 'Питание: бой (1)', 'cbPw:s': () => 'Питание: щит (2)', 'cbPw:e': () => 'Питание: бег (3)', 'cbPw:b': () => 'Питание: баланс (4)',
 });
 function cmbPower(k) {
   if (!S.power) { play('deny'); return; }
@@ -295,7 +236,8 @@ function cmbPower(k) {
 // pixel, so a 20 px letter is 20 px on the screen: the old plane at .4 m stretched a 1024x576 canvas 1.32 times and the
 // letters came out 27-32 px (ПВ-033 Б-6). Layout after Star Citizen's HUD: own ship left of the centre, the target right
 // of it, the centre holds only the sight (the cross where the guns converge, the lead, the hit marker, the damage arcs);
-// the ultimatum and the run charge on top, the radio as one band low in the frame. No text in the centre third.
+// the ultimatum and the run charge on top, the radio as one band under them. No text in the centre third, nothing over
+// the cockpit's screens (06d).
 // Sizes go with the frame height (u = 1 at 1080 px): letters 20-26 px at Full HD, never under 18 (ПВ-026).
 const VIS = { c: null, g: null, w: 1920, h: 1080, on: false, u: 1 };
 if (!TEST) { VIS.c = document.getElementById('visor'); VIS.g = VIS.c ? VIS.c.getContext('2d') : null; }
@@ -426,7 +368,7 @@ function visHitMarker(c, x, y, u) {
 }
 // own ship, left of the centre third: speed and throttle, the guns, the shield faces, the hull, the modules, the power
 function visOwn(c, w, h, u) {
-  const pw = 300 * u, x = w / 2 - w / 6 - 24 * u - pw, y0 = h * .45;
+  const pw = 300 * u, x = w / 2 - w / 6 - 24 * u - pw, y0 = h * .3;   // above the cockpit's screens (06d), never over them
   const sp = SH.vel.length();
   let y = y0;
   vpanel(c, x - 12 * u, y - 10 * u, pw + 24 * u, 330 * u);
@@ -476,7 +418,7 @@ function visOwn(c, w, h, u) {
 // the target, right of the centre third: name, range, shield, hull, its engine; «дрейф» once it is out of action
 function visTarget(c, w, h, u) {
   const t = CMB.tgt; if (!t || !pirAlive(t)) return;
-  const pw = 300 * u, x = w / 2 + w / 6 + 24 * u, y0 = h * .45, d = t.pos.distanceTo(camera.position);
+  const pw = 300 * u, x = w / 2 + w / 6 + 24 * u, y0 = h * .3, d = t.pos.distanceTo(camera.position);
   vpanel(c, x - 12 * u, y0 - 10 * u, pw + 24 * u, 196 * u);
   vtxt(c, t.name, x, y0, 24, VC.red, 'left', 700, FT);
   vtxt(c, d > 1500 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', x + pw, y0 + 2 * u, 22, VC.ink, 'right', 600, FM);
@@ -525,10 +467,11 @@ function visTop(c, w, h, u) {
     if (on) vtxt(c, side + ' БУКСИР НА СТЫКОВКУ ' + side, cx, y, 22, VC.red, 'center', 700, FT);
   }
 }
-// the radio: one band low in the frame, who in amber, the line in white; one line, cut with … if it is too long
+// the radio: one band high in the frame under the ultimatum, above the centre third and the cockpit's screens; who in
+// amber, the line in white; one line, cut with … if it is too long
 function visRadio(c, w, h, u) {
   const m = COMMS.cur; if (!m) return;
-  const y = h * .80, maxW = Math.min(w * .5, 960 * u), who = (WHO[m.who] || '').toUpperCase() + ': ';
+  const y = h * .265, maxW = Math.min(w * .5, 960 * u), who = (WHO[m.who] || '').toUpperCase() + ': ';
   c.font = '700 ' + vf(22) + 'px ' + FT; const ww = c.measureText(who).width;
   c.font = '500 ' + vf(22) + 'px ' + FT; let s = m.text;
   while (s.length > 8 && ww + c.measureText(s).width > maxW) s = s.slice(0, -2);
@@ -538,10 +481,10 @@ function visRadio(c, w, h, u) {
   c.fillStyle = VC.amber; c.font = '700 ' + vf(22) + 'px ' + FT; c.textBaseline = 'top'; c.fillText(who, x0, y);
   c.fillStyle = VC.ink; c.font = '500 ' + vf(22) + 'px ' + FT; c.fillText(s, x0 + ww, y);
 }
-// the outcome: one line high in the frame, above the centre third
+// the outcome: one line high in the frame, above the radio and the centre third
 function visBanner(c) {
   if (CMB.bigT <= 0 || !CMB.big) return;
-  const u = VIS.u, y = VIS.h * .2;
+  const u = VIS.u, y = VIS.h * .205;
   c.font = '700 ' + vf(24) + 'px ' + FT; const tw = c.measureText(CMB.big).width;
   vpanel(c, VIS.w / 2 - tw / 2 - 18 * u, y - 10 * u, tw + 36 * u, vf(24) + 20 * u);
   vtxt(c, CMB.big, VIS.w / 2, y, 24, '#F3F1EC', 'center', 700, FT);
@@ -957,7 +900,6 @@ function boltsTick(dt) {
 
 // ---------- per tick, from tick() in 07-hud ----------
 function combatFrame(dt) {
-  wpTick(dt);
   for (const [i, gn] of GUNS.entries()) { gn.k = Math.max(0, gn.k - dt * 14); gn.fl.visible = gn.k > .05; if (gn.fl.visible) { const s = .2 + gn.k * 2.2; gn.fl.scale.set(s, s, 1); } }
   for (const b of BLAST) if (b.s.visible) { b.t += dt; const u = b.t / b.dur; if (u >= 1) b.s.visible = false; else { const s = b.size * (.5 + u); b.s.scale.set(s, s, 1); b.s.material.opacity = 1 - u; } }
   CMB.trauma = Math.max(0, CMB.trauma - dt * .9); CMB.hitF = Math.max(0, CMB.hitF - dt * 2.2); CMB.shF = Math.max(0, CMB.shF - dt * 3);
@@ -1037,20 +979,6 @@ function cmbKey(c) {
   if (c === 'KeyB') { LIFE.cbDrop(); return true; }
   return false;
 }
-// the left screen's combat page: the five modules, one row each, colour first
-function drawModsMfd(c, w, h) {
-  mfdHead(c, w, 'МОДУЛИ', CMB.on ? 'бой' : '', '#e2574c');
-  const rowH = Math.floor((h - MF - 30) / 5);
-  MOD_KEYS.forEach((k, i) => {
-    const m = MODS[k], y = MF + 22 + i * rowH, col = m.h <= 0 ? '#ff5a3a' : m.h < .5 ? '#f0b22e' : '#7fd8a0';
-    c.fillStyle = '#0d151b'; c.fillRect(10, y, w - 20, rowH - 6);
-    c.fillStyle = col; c.fillRect(10, y, 7, rowH - 6);
-    fitTxt(c, m.short, 26, y + 4, 120, MF, '#F3F1EC', 700, FT, MF);
-    c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(150, y + 12, 220, 14); c.fillStyle = col; c.fillRect(150, y + 12, 220 * m.h, 14);
-    fitTxt(c, m.h <= 0 ? 'выбит' : Math.round(m.h * 100) + '%', w - 16, y + 4, 120, MF, col, 700, FT, MF, 'right');
-  });
-}
-
 // ---------- the headless pilot for __combat.simulate (after Misha's __arcade.simulate) ----------
 const _cpq = new T.Quaternion(), _cpm = new T.Matrix4();
 function cmbPilot(dt) {

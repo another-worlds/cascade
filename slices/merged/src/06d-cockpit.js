@@ -3,13 +3,13 @@
 // of the seat (left: ship and radio pages, centre: flight and cargo, right: one camera with a view selector); every switch
 // is on one strip at the console lip in front of the pilot; a real stick and throttle on the armrests; the flight overlay is
 // a hologram that a projector on the dash throws into the air in front of the seat.
-const CK = { scr: [], holo: null, beam: null, light: true, land: true, rmb: false, lean: V(), pv: null, t: 0, ts: 0, feed: '', sw: {}, camSel: 'auto', page: 'auto', pageNow: 'ship', radioN: 0, radioT: -99 };
+const CK = { scr: [], holo: null, beam: null, light: true, land: true, rmb: false, lean: V(), pv: null, t: 0, ts: 0, feed: '', camSel: 'auto', sel: 'self', rdR: 1 };
 // Text size, decided Dec 17 on Лёша's word that the text was too big at Full HD (not yet seen by him). On a 1920x1080 screen
 // the browser shows the stage about 800 px tall (the page caps it at 820). There a letter's body height (descender to
 // ascender) is about 22 px for the seated eye at rest and never under 18 px, XAG 101's floor for PC, when looking down at
 // the side screens. A screen canvas pixel is ~0.79 frame px at rest and ~0.63 looking down; a hologram pixel ~0.47.
 const MF = 28;   // the smallest letter on a cockpit screen, in canvas px (see the note over mfdHead)
-const HF = 48;   // the hologram's letter, in px on its 1024x568 canvas: about 23 px in that frame
+const HF = 32;   // the hologram's letter, in px on its 1024x568 canvas: about 15 px in a 1080 px frame (was 48, ~23 px: Лёша, «текст меньше»)
 // the camera screen's views: one render target, one camera, a selector on the soft keys (auto picks what matters now)
 const CAMK = ['hold', 'belly', 'rear', 'escort', 'auto'], CAMKN = { hold: 'ТРЮМ', belly: 'БРЮХО', rear: 'КОРМА', escort: 'ЭСКОРТ', auto: 'АВТО' };
 const CAMV = { hold: 'ТРЮМ', belly: 'ПОД БРЮХОМ', rear: 'КОРМА', escort: 'ЭСКОРТ', lift: 'ЛИФТ' };
@@ -23,105 +23,124 @@ function camFeed() {
   return 'rear';
 }
 const HOLO = { W: 1.8, H: 1.0, Z: -16.55 };          // the projected plane, ship-local, centred on the pilot's eye line
-function freeLook() { return !!(K.KeyZ || CK.rmb || (K.KeyF && flying())); }   // F held in flight: look around to reach the weapons panel (06j)
 function holoOn() { return !!(CK.holo && CK.holo.visible); }
+
+// ---------- the screens' slots and pages (rule К-5 of ПВ-031, after Drake's Cutter) ----------
+// One MFD size, 18 by 13.5 cm at 60 cm from the eye. A slot is an angle from the eye: yaw (to the left +), pitch (down -).
+// Their outlines with the bezels never overlap each other or the module panel, and in the middle of the frame nothing comes higher than
+// 30 degrees under the eye, so the glass stays open (tests/screens.js and tests/view.js check both).
+const MFD = { W: .18, H: .135, R: .6, px: 512 };
+const MFD_ORDER = ['self', 'radar', 'target', 'power'];
+const MFD_SLOTS = { self: [30, -29], radar: [0, -38], target: [-30, -29], power: [0, -59] };
+const MFD_PAGES = { self: ['state', 'cargo', 'comms'], radar: ['radar'], target: ['target', 'cam'], power: ['power'] };
+const MFD_NAME = { state: 'СОСТОЯНИЕ', cargo: 'ГРУЗ', comms: 'СВЯЗЬ', radar: 'РАДАР', target: 'ЦЕЛЬ', cam: 'КАМЕРА', power: 'МОЩНОСТЬ' };
+// five keys under each screen: [pick id, caption]; a page key, a power preset, the camera's view
+const MFD_KEYS = {
+  self: [['pg:self:state', 'СОСТ'], ['pg:self:cargo', 'ГРУЗ'], ['pg:self:comms', 'СВЯЗЬ'], null, null],
+  radar: [['rd:range', 'ДАЛЬН'], null, null, null, null],
+  target: [['pg:target:target', 'ЦЕЛЬ'], ['pg:target:cam', 'КАМ'], ['camNext', 'ВИД'], ['tgtNext', 'СЛЕД'], null],
+  power: [['cbPw:w', 'БОЙ'], ['cbPw:s', 'ЩИТ'], ['cbPw:e', 'БЕГ'], ['cbPw:b', 'БАЛ'], null],
+};
+// the module panel, low on the right: its centre 54 degrees right and 47 down (rule К-5: within 60 and 50), under the
+// target screen; two rows of five, the props and the guarded weapons button on the outer side
+const MPANEL = { yaw: -54, pitch: -47, R: .6, W: .2, H: .13,
+  BTN: [['ckLight', 'СВЕТ', '#ffd9a0', 0, 0], ['ckLand', 'ОГНИ', '#ffd9a0', 0, 1], ['cbDrop', 'СБРОС', '#f0b22e', 0, 2], ['comm', 'ДИСП', '#f0b22e', 0, 3], ['power', 'ПИТ', '#e2574c', 0, 4],
+    ['cbPw:w', 'БОЙ', '#ff6a4a', 1, 0], ['cbPw:s', 'ЩИТ', '#63d3d8', 1, 1], ['cbPw:e', 'БЕГ', '#f0b22e', 1, 2], ['cbPw:b', 'БАЛ', '#e8e2d4', 1, 3], ['cbArm', 'ОРУЖ', '#ff5a3a', 1, 4]] };
+// Drake's amber: one hue in three strengths, red for danger
+const AMB = { hi: '#ffc46e', mid: '#f29b38', lo: '#8a5520', dim: '#3a2410', bg: '#0c0703', red: '#ff5a3a', ink: '#ffe6c2' };
+// letters on a 512 px MFD canvas: 15 and 18 px come out at about 10 and 12 px on Full HD at rest, two times smaller than
+// before (Лёша: «шрифт меньше в 2-3 раза»); a focused screen (F, right button) fills 70 % of the frame and reads easily
+const MFL = 15, MFM = 18, MFB = 26;
+// a point at yaw, pitch (degrees) and distance r from the eye, in the ship's frame
+function mfdAt(yawDeg, pitchDeg, r = MFD.R) {
+  const a = yawDeg * Math.PI / 180, b = pitchDeg * Math.PI / 180, hd = r * Math.cos(b);
+  return V(SEAT_EYE.x - hd * Math.sin(a), SEAT_EYE.y + r * Math.sin(b), SEAT_EYE.z - hd * Math.cos(a));
+}
+// a value from a file that loads later (06j, 06l): null until that file has run (a const is out of reach before it)
+function late(n) { try { return n === 'CMB' ? CMB : n === 'MODS' ? MODS : n === 'PIRS' ? PIRS : n === 'LOOT' ? LOOT : null; } catch (err) { return null; } }
+function mfdKeyOn(slot, id) {
+  const R = CK.mfd && CK.mfd[slot]; if (!R) return false;
+  if (id.startsWith('pg:')) return R.page === id.split(':')[2];
+  if (id.startsWith('cbPw:')) return late('CMB') && CMB.pw === id.slice(5);
+  if (id === 'rd:range') return true;
+  return false;
+}
 
 (function buildCockpit() {
   const g = SHIP, D = (x, y, z) => V(x, y, z);
-  const bezM = std({ color: 0x15191d, metalness: .5, roughness: .5 }), keyM = std({ color: 0x262b31, metalness: .4, roughness: .6 });
-  // one display unit: a housing with soft keys under the glass, a coloured group strip on top, the screen. The housing sits
-  // on a short arm that goes down into the console, so nothing floats and nothing pokes through anything.
-  function unit(w, h, pos, rotY, rotX, group, col, draw, px = 512) {
-    const py = Math.round(px * h / w);
-    const u = new T.Group(); u.position.copy(pos); u.rotation.set(rotX, rotY, 0, 'YXZ'); g.add(u);
-    box(w + .06, h + .1, .05, bezM, 0, -.012, -.03, u);                                 // housing
-    box(w + .03, h + .07, .012, keyM, 0, -.012, -.011, u);                              // inner lip
-    box(w + .02, .012, .012, glow(new T.Color(col).getHex(), 1.8), 0, h / 2 + .03, -.002, u);
-    u.keys = [];
-    for (let i = 0; i < 5; i++) u.keys.push(box(.07, .022, .016, keyM, -w / 2 + w * (i + .5) / 5, -h / 2 - .036, .0, u));
-    { const arm = box(.06, .16, .05, bezM, 0, -h / 2 - .1, -.05, u); arm.castShadow = false; }
-    let m;
-    if (draw) { m = screen(u, w, h, px, py, draw, D(0, 0, .002), 0); m.userData.group = group; CK.scr.push(m); }
-    else { m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: 0x050708, toneMapped: false })); m.position.z = .002; u.add(m); }
-    m.userData.unit = u; u.userData.screenOf = m;
-    return { u, m };
-  }
+  const bezM = std({ color: 0x1d1b18, metalness: .55, roughness: .5 }), keyM = std({ color: 0x2b2824, metalness: .4, roughness: .6 });   // Drake's dark gunmetal
   const look = (p, k = 1) => { const e = SEAT_EYE.clone().sub(p); return [Math.atan2(e.x, e.z) * k, -Math.atan2(e.y, Math.hypot(e.x, e.z))]; };
-  const place = (p) => { const [ry, rx] = look(p); return [p, ry, rx]; };
-  // four screens in one tight arc in front of the pilot, as in Star Citizen's medium ships: everything is within a glance,
-  // nothing sits out at the canopy sides. Each is 80 cm from the eye, 38 by 24 cm, and faces it.
-  const W = .34, H = .22, R = .7, PITCH = 40 * Math.PI / 180;   // islands under the glass, as on the Hercules bridge concept: tops 27+ degrees under the eye
-  const at = (yawDeg) => { const a = yawDeg * Math.PI / 180, hd = R * Math.cos(PITCH); return D(SEAT_EYE.x - hd * Math.sin(a), SEAT_EYE.y - R * Math.sin(PITCH), SEAT_EYE.z - hd * Math.cos(a)); };
-  CK.units = {};
-  // the console that carries them: a low shelf that continues the dash toward the pilot, with a sloped switch strip at its lip
-  { const shelfM = std({ color: 0x1a1f24, metalness: .55, roughness: .42 });
-    const sh = slab(-1.0, 1.0, 2.08, 2.17, -15.0, -14.43, shelfM); sh.castShadow = false;
-    const lip = slab(-1.0, 1.0, 2.13, 2.19, -14.47, -14.42, HM.trim); lip.castShadow = false;
-    const st = slab(-.98, .98, 2.165, 2.172, -14.95, -14.48, std({ color: 0x23292f, metalness: .35, roughness: .6 })); st.castShadow = false;
-    // a thin warm light line under the lip: the console glows a little at night
-    const ln = slab(-.95, .95, 2.075, 2.085, -14.44, -14.43, glow(0xffc77a, 1.2)); ln.castShadow = false; CK.lipLight = ln;
-  }
-  { const [p, ry, rx] = place(at(52)); const r = unit(W, H, p, ry, rx, 'ship', '#63d3d8', (c, w, h) => mfdGate(c, w, h, drawLeftMfd)); CK.ship = CK.radio = r.m; CK.units.left = r.u; }
-  { const [p, ry, rx] = place(at(17.5)); const r = unit(W, H, p, ry, rx, 'mission', '#f0b22e', (c, w, h) => mfdGate(c, w, h, drawNav, true)); CK.nav = r.m; CK.units.nav = r.u; }
-  { const [p, ry, rx] = place(at(-17.5)); const r = unit(W, H, p, ry, rx, 'mission', '#f0b22e', (c, w, h) => mfdGate(c, w, h, drawCargoMfd)); CK.cargo = r.m; CK.units.cargo = r.u; }
-  // the one camera screen, with a view selector on its soft keys
+  // ---------- the four screens, after Drake's Cutter (Лёша's reference, 18.12) and rule К-5 of ПВ-031 ----------
+  // Four MFDs of one size, each in its own slot: none over another, none over the middle of the glass, none over the
+  // module panel. Left СВОЁ (state, cargo, radio), right ЦЕЛЬ (target, camera), the radar under the glass in the middle,
+  // МОЩНОСТЬ low in the middle. More to show means another page on the same screen (‹ page › on its bottom bar), never a
+  // screen over a screen. Amber on black as on Drake's MFDs. Text is small (rule К-4: a glance shows colour and bars, the
+  // words are read by focusing the screen with F and the right button).
+  CK.units = {}; CK.mfd = {};
   SH.mfd = []; CK.camLab = [];
-  { const [p, ry, rx] = place(at(-52)); const r = unit(W, H, p, ry, rx, 'cams', '#e2574c', null); CK.units.cam = r.u;
-    SH.mfd.push(r.m); r.m.userData.pick = 'camNext';
-    const lab = screen(r.u, W, .066, 512, 100, (c, w, h) => { const f = camFeed(); c.fillStyle = 'rgba(20,12,12,.82)'; c.fillRect(0, 0, w, h); fitTxt(c, CAMV[f] + (CK.camSel === 'auto' ? ' · авто' : ''), w / 2, (h - MF) / 2 - 2, w - 24, MF, '#f08a7a', 700, FT, MF, 'center'); }, D(0, H / 2 - .033, .004), 0);
-    CK.camLab.push(lab);
-    const keys = screen(r.u, W, .022, 512, 24, (c, w, h) => { c.fillStyle = '#0b0f13'; c.fillRect(0, 0, w, h); CAMK.forEach((k, i) => keyIcon(c, k, w * (i + .5) / 5, h / 2, h * .8, CK.camSel === k ? '#e2574c' : '#9aa6ad')); }, D(0, -H / 2 - .06, .004), 0);
-    CK.camLab.push(keys);
-    r.u.keys.forEach((k, i) => { k.userData.pick = 'cam:' + CAMK[i]; });
-    if (!TEST) { const rec = lamp(r.u, W / 2 - .02, H / 2 - .02, .006, 0xe2574c, .04, 3); blinkers.push({ b: rec, per: 1.2, ph: 0 }); }
+  const lipM = std({ color: 0x2a2621, metalness: .6, roughness: .45 }), boltM = std({ color: 0x6e6658, metalness: .8, roughness: .35 });
+  for (const slot of MFD_ORDER) {
+    const [yaw, pitch] = MFD_SLOTS[slot], p = mfdAt(yaw, pitch), [ry, rx] = look(p);
+    const u = new T.Group(); u.position.copy(p); u.rotation.set(rx, ry, 0, 'YXZ'); g.add(u);
+    const W = MFD.W, H = MFD.H;
+    // a chunky bezel with four bolts and a row of five keys under the glass, on a stub arm into the console (Drake's MFD box)
+    box(W + .05, H + .075, .045, bezM, 0, -.012, -.028, u);
+    box(W + .022, H + .05, .01, lipM, 0, -.012, -.007, u);
+    for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) box(.008, .008, .006, boltM, sx * (W / 2 + .014), -.012 + sy * (H / 2 + .024), -.002, u);
+    box(W * .6, .006, .006, glow(0xf29b38, 1.4), 0, H / 2 + .02, -.001, u);
+    { const arm = box(.05, .14, .045, bezM, 0, -H / 2 - .09, -.05, u); arm.castShadow = false; }
+    const keys = [];
+    for (let i = 0; i < 5; i++) { const k = box(.03, .013, .012, keyM, -W / 2 + W * (i + .5) / 5, -H / 2 - .03, 0, u); keys.push(k); }
+    const m = screen(u, W, H, MFD.px, Math.round(MFD.px * H / W), (c, w, h) => mfdGate(c, w, h, (c2, w2, h2) => drawMfd(slot, c2, w2, h2), slot === 'radar'), D(0, 0, .002), 0);
+    m.userData.group = slot; m.userData.unit = u; u.userData.screenOf = m; m.material.color.setScalar(2.2); CK.scr.push(m);
+    m.userData.pick = 'scr:' + slot;   // a click on the glass turns the page; F + the right button focuses it
+    // the key captions: one thin strip under the glass, painted (one texture, one draw)
+    const kc = screen(u, W, .014, 512, 34, (c, w, h) => { c.fillStyle = '#0a0705'; c.fillRect(0, 0, w, h); MFD_KEYS[slot].forEach((k, i) => { if (k) fitTxt(c, k[1], w * (i + .5) / 5, 4, w / 5 - 8, 24, mfdKeyOn(slot, k[0]) ? AMB.hi : AMB.lo, 700, FT, 18, 'center'); }); }, D(0, -H / 2 - .015, .003), 0);
+    CK.camLab.push(kc);
+    MFD_KEYS[slot].forEach((k, i) => { if (!k) return; const hit = box(.042, .03, .03, HM.off, keys[i].position.x, keys[i].position.y, .012, u); hit.userData.pick = k[0]; keys[i].userData.key = k[0]; });
+    const rec = { u, m, keys, kc, page: MFD_PAGES[slot][0] };
+    // the target screen carries the camera too: a second plane over the glass, shown on its КАМЕРА page
+    if (slot === 'target') {
+      const cm = new T.Mesh(new T.PlaneGeometry(W, H * .82), new T.MeshBasicMaterial({ color: 0x050708, toneMapped: false }));
+      cm.position.set(0, H * .09, .0035); cm.visible = false; u.add(cm); cm.userData.unit = u; cm.userData.pick = 'camNext';
+      SH.mfd.push(cm); rec.cam = cm;
+    }
+    CK.units[slot] = u; CK.mfd[slot] = rec;
   }
-  // screens are light sources: their pixels go 2.4 times past white in the HDR frame, so bloom gives each a halo, and a small
-  // pool lamp over each pair throws their colour onto the console under them (cyan on the left pair, amber on the right)
-  [CK.ship, CK.nav, CK.cargo, ...SH.mfd].forEach(m => m.material.color.setScalar(2.4));
-  CK.pools = [[34.75, 0x7fd8e0], [-34.75, 0xffc98a]].map(([yaw, c]) => { const l = new T.PointLight(c, 0, .9, 2); const p = at(yaw); l.position.set(p.x * .9, p.y - .07, SEAT_EYE.z + (p.z - SEAT_EYE.z) * .8); g.add(l); return l; });
-  // the left screen's keys: ship page, radio page, auto
-  { const u = CK.units.left; ['ship', 'radio', 'auto', 'mods', null].forEach((k, i) => { if (k) u.keys[i].userData.pick = 'pg:' + k; });
-    CK.camLab.push(screen(u, W, .022, 512, 24, (c, w, h) => { c.fillStyle = '#0b0f13'; c.fillRect(0, 0, w, h); ['ship', 'radio', 'auto', 'mods'].forEach((k, i) => keyIcon(c, k, w * (i + .5) / 5, h / 2, h * .8, CK.page === k ? '#63d3d8' : '#9aa6ad')); }, D(0, -H / 2 - .06, .004), 0));
+  // the old names other files read
+  CK.ship = CK.mfd.self.m; CK.nav = CK.mfd.radar.m; CK.cargo = CK.mfd.power.m; CK.radio = CK.mfd.self.m;
+  // a warm pool of light from each pair of screens onto the console under them
+  CK.pools = [[25, 0xffb868], [-25, 0xffa850]].map(([yaw, c]) => { const l = new T.PointLight(c, 0, .9, 2); const p = mfdAt(yaw, -36); l.position.set(p.x * .9, p.y - .06, SEAT_EYE.z + (p.z - SEAT_EYE.z) * .8); g.add(l); return l; });
+  // the console under them: a low shelf that continues the dash toward the pilot (the screens' arms go into it)
+  { const shelfM = std({ color: 0x1f1c19, metalness: .55, roughness: .45 });
+    const sh = slab(-.62, .62, 2.08, 2.15, -14.95, -14.36, shelfM); sh.castShadow = false;
+    const ln = slab(-.58, .58, 2.075, 2.085, -14.37, -14.36, glow(0xffc77a, 1.2)); ln.castShadow = false; CK.lipLight = ln;
   }
 
-  // ---------- the switch strip on the console lip: every physical control is in front of the pilot ----------
-  // left to right: dispatcher call, cabin light, landing lights, a block of annunciator lamps, the guarded power switch.
-  // it sits just under the screen islands (70 degrees under the eye, half a metre away), on a bracket from the console shelf;
-  // 70 cm wide, so its ends stay under the centre screens and never cross the side ones
-  { const o = new T.Group(); o.position.set(0, 2.2, -14.27); const [ry, rx] = look(o.position); o.rotation.set(rx, 0, 0, 'YXZ'); g.add(o); CK.strip = o;
-    { const br = slab(-.06, .06, 1.98, 2.16, -14.43, -14.35, bezM); br.castShadow = false; }
-    box(.7, .15, .02, bezM, 0, 0, -.012, o); box(.7, .006, .006, glow(0x63d3d8, 1.4), 0, .076, -.002, o);
-    // every caption and the annunciator lamps are painted on one face plate (one texture, one draw), redrawn when a lamp changes
-    const CAPS = [], LAMPN = ['ШИНА А', 'ШИНА Б', 'ЖО', 'ТРАНСП.', 'ЗАХВАТЫ', 'РАМПА'];
-    const cap = (txtS, x, col = '#e8e2d4') => CAPS.push([txtS, x, col]);
-    CK.lit = [0, 0, 0, 0, 0, 0];
-    CK.face = screen(o, .7, .15, 896, 192, (c, w, h) => {
-      const px = (x) => (x + .35) / .7 * w, py = (y) => (.075 - y) / .15 * h;
-      c.fillStyle = '#12171c'; c.fillRect(0, 0, w, h);
-      c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(0, 0, w, 3);
-      for (const [t, x, col] of CAPS) fitTxt(c, t, px(x), py(-.055) + 7, 136, 17, col, 600, FM, 11, 'center');
-      LAMPN.forEach((n, i) => {
-        const x = .04 + (i % 3) * .062, y = i < 3 ? .035 : -.012, on = CK.lit[i];
-        const col = i < 2 ? '#7fd8a0' : i < 4 ? '#63d3d8' : '#f0b22e';
-        c.fillStyle = on ? col : '#2a1f1a'; c.fillRect(px(x - .027), py(y + .015), .054 / .7 * w, .03 / .15 * h);
-        if (on) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(px(x - .027), py(y + .015), .054 / .7 * w, 3); }
-        fitTxt(c, n, px(x), py(y) + 5, .05 / .7 * w, 13, on ? '#0b0f13' : '#8a949b', 700, FM, 9, 'center');
-      });
-    }, D(0, 0, .0006), 0);
-    CK.face.material.color.setScalar(1.5);
-    const mkSw = (id, x, name) => {
-      const s = new T.Group(); s.position.set(x, .012, .0); o.add(s);
-      box(.06, .06, .016, keyM, 0, 0, -.004, s);
-      const lev = new T.Group(); s.add(lev); box(.014, .014, .055, HM.chrome, 0, 0, .028, lev); box(.022, .022, .016, HM.red, 0, 0, .056, lev);
-      cap(name, x);
-      const hit = box(.13, .12, .12, HM.off, 0, 0, .04, s); hit.userData.pick = id;
-      CK.sw[id] = { lev, k: 1, to: 1 };
-    };
-    // the dispatcher call and the power switch are the ship's own props (02s): bring them onto the strip
-    const cb = SH.props.comm; o.add(cb); cb.position.set(-.29, .012, .012); cb.rotation.set(Math.PI / 2, 0, 0); cb.scale.setScalar(.7); cap('ДИСПЕТЧЕР', -.29, '#f0b22e');
-    mkSw('ckLight', -.175, 'СВЕТ'); mkSw('ckLand', -.065, 'ОГНИ');
-    const pw = SH.props.power; o.add(pw); pw.position.set(.29, -.01, .012); pw.rotation.set(Math.PI / 2 - .25, 0, 0); pw.scale.setScalar(.7); cap('ПИТАНИЕ', .29, '#f08a7a');
-    CK.face.userData.tex.redraw();
+  // ---------- the module panel, low on the right (rules К-5 and К-7) ----------
+  // Big buttons with 3-5 letter names, lit when on, each press seen (the button goes in) and heard (a click). Nothing stands
+  // between it and the eye: from the seat its centre lies 54 degrees to the right and 47 degrees down. It replaces the switch
+  // strip and the weapons panel at the knee (ПВ-033: no knee panel on the first day).
+  { const o = new T.Group(); o.position.copy(mfdAt(MPANEL.yaw, MPANEL.pitch, MPANEL.R)); const [ry, rx] = look(o.position); o.rotation.set(rx, ry, 0, 'YXZ'); g.add(o); CK.mpanel = o;
+    box(MPANEL.W + .03, MPANEL.H + .03, .04, bezM, 0, 0, -.022, o);
+    for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) box(.008, .008, .006, boltM, sx * (MPANEL.W / 2 + .006), sy * (MPANEL.H / 2 + .006), -.001, o);
+    // the captions and the lit frames are painted on the face plate; the buttons are real boxes in front of it
+    CK.mface = screen(o, MPANEL.W, MPANEL.H, 640, Math.round(640 * MPANEL.H / MPANEL.W), (c, w, h) => drawModPanel(c, w, h), D(0, 0, .0005), 0);
+    CK.mface.material.color.setScalar(1.5);
+    CK.mbtn = {};
+    MPANEL.BTN.forEach(([id, name, col, row, i]) => {
+      const x = -MPANEL.W / 2 + MPANEL.W * (i + .5) / 5, y = row ? -.026 : .03;
+      if (id === 'comm' || id === 'power') {   // the ship's own props (02s): the dispatcher call and the guarded master switch
+        const pr = SH.props[id]; o.add(pr); pr.position.set(x, y, .006); pr.rotation.set(Math.PI / 2, 0, 0); pr.scale.setScalar(.36);
+        CK.mbtn[id] = { b: null, col }; return;
+      }
+      const b = box(.032, .028, .014, std({ color: 0x2b2622, metalness: .4, roughness: .55, emissive: new T.Color(col), emissiveIntensity: 0 }), x, y, .008, o);
+      const hit = box(.039, .046, .05, HM.off, x, y, .02, o); hit.userData.pick = id;
+      CK.mbtn[id] = { b, col, z: .008, on: -1 };
+    });
+    // the weapons button has a red flip cover, as the knee panel had (Misha's arming switch, now in reach)
+    { const B = CK.mbtn.cbArm.b, cv = new T.Group(); cv.position.set(B.position.x, B.position.y + .017, .016); o.add(cv); CK.mbtn.cbArm.cover = cv;
+      box(.038, .034, .008, new T.MeshStandardMaterial({ color: 0xc8322a, roughness: .45, transparent: true, opacity: .8 }), 0, -.018, .004, cv); }
   }
 
   // ---------- the stick on the right armrest, the throttle on the left, gloved hands on both ----------
@@ -154,153 +173,321 @@ function holoOn() { return !!(CK.holo && CK.holo.visible); }
   }
 })();
 
-function drawLeftMfd(c, w, h) { return CK.pageNow === 'radio' ? drawRadioMfd(c, w, h) : CK.pageNow === 'mods' ? drawModsMfd(c, w, h) : drawShipMfd(c, w, h); }
+// ---------- the screens' keys and pages ----------
 const LIFE_CK = {
-  camNext() { const i = CAMK.indexOf(CK.camSel); CK.camSel = CAMK[(i + 1) % CAMK.length]; play('click'); camRelabel(); },
-  pgSet(k) { CK.page = k; play('click'); camRelabel(); },
-  ckLight() { CK.light = !CK.light; swFlip(CK.sw.ckLight, CK.light ? 1 : 0, true); say(CK.light ? 'Свет в кабине' : 'Кабина в темноте: снаружи лучше видно'); },
-  ckLand() { CK.land = !CK.land; swFlip(CK.sw.ckLand, CK.land ? 1 : 0, true); say(CK.land ? 'Посадочные огни: авто у станций' : 'Посадочные огни выключены'); },
+  camNext() { const i = CAMK.indexOf(CK.camSel); CK.camSel = CAMK[(i + 1) % CAMK.length]; play('click'); camRelabel(); say('Камера: ' + (CK.camSel === 'auto' ? 'авто, по обстановке' : CAMV[CK.camSel].toLowerCase())); },
+  ckLight() { CK.light = !CK.light; say(CK.light ? 'Свет в кабине' : 'Кабина в темноте: снаружи лучше видно'); },
+  ckLand() { CK.land = !CK.land; say(CK.land ? 'Посадочные огни: авто у станций' : 'Посадочные огни выключены'); },
+  'rd:range'() { CK.rdR = (CK.rdR + 1) % 3; play('click'); },
+  tgtNext() { if (typeof cmbTarget === 'function') cmbTarget(true); },
 };
-for (const k of CAMK) LIFE_CK['cam:' + k] = () => { CK.camSel = k; play('click'); camRelabel(); say('Камера: ' + (k === 'auto' ? 'авто, по обстановке' : CAMV[k].toLowerCase())); };
-for (const k of ['ship', 'radio', 'auto', 'mods']) LIFE_CK['pg:' + k] = () => LIFE_CK.pgSet(k);
-function camRelabel() { for (const l of CK.camLab) l.userData.tex.redraw(); }
+for (const slot of MFD_ORDER) for (const pg of MFD_PAGES[slot]) LIFE_CK['pg:' + slot + ':' + pg] = () => mfdPage(slot, pg);
+for (const slot of MFD_ORDER) LIFE_CK['scr:' + slot] = () => { const P2 = MFD_PAGES[slot], R = CK.mfd[slot]; CK.sel = slot; if (P2.length > 1) mfdPage(slot, P2[(P2.indexOf(R.page) + 1) % P2.length]); else play('click'); };
+function mfdPage(slot, pg) {
+  const R = CK.mfd[slot]; if (!R || R.page === pg) return; R.page = pg; play('click');
+  if (R.cam) R.cam.visible = pg === 'cam';
+  R.m.userData.tex.redraw(); R.kc.userData.tex.redraw();
+}
+// Left Alt + arrows picks a screen, Left Alt + Q / E turns its pages (Star Citizen 4.10.2, rule К-6)
+function mfdKey(c) {
+  if (!K.AltLeft || P.mode !== 'seat') return false;
+  if (c === 'ArrowLeft' || c === 'ArrowRight' || c === 'ArrowUp' || c === 'ArrowDown') {
+    CK.sel = c === 'ArrowLeft' ? 'self' : c === 'ArrowRight' ? 'target' : c === 'ArrowUp' ? 'radar' : 'power'; play('click');
+    for (const s of MFD_ORDER) CK.mfd[s].m.userData.tex.redraw(); return true;
+  }
+  if (c === 'KeyQ' || c === 'KeyE') { const P2 = MFD_PAGES[CK.sel], R = CK.mfd[CK.sel], j = P2.indexOf(R.page); mfdPage(CK.sel, P2[(j + (c === 'KeyE' ? 1 : P2.length - 1)) % P2.length]); return true; }
+  return false;
+}
+function camRelabel() { for (const l of CK.camLab) l.userData.tex.redraw(); if (CK.mfd && CK.mfd.target) CK.mfd.target.m.userData.tex.redraw(); }
 Object.assign(LIFE, LIFE_CK);
-for (const k of CAMK) LIFE_NAME['cam:' + k] = () => 'Камера: ' + CAMKN[k].toLowerCase();
-Object.assign(LIFE_NAME, { camNext: () => 'Камера: следующий вид', 'pg:ship': () => 'Экран: корабль', 'pg:radio': () => 'Экран: связь', 'pg:auto': () => 'Экран: авто', 'pg:mods': () => 'Экран: модули корабля' });
-Object.assign(LIFE_NAME, { ckLight: () => CK.light ? 'Выключить свет в кабине' : 'Включить свет в кабине', ckLand: () => CK.land ? 'Посадочные огни: выключить' : 'Посадочные огни: включить' });
+for (const slot of MFD_ORDER) for (const pg of MFD_PAGES[slot]) LIFE_NAME['pg:' + slot + ':' + pg] = () => 'Экран: ' + MFD_NAME[pg].toLowerCase();
+for (const slot of MFD_ORDER) LIFE_NAME['scr:' + slot] = () => 'Экран «' + MFD_NAME[CK.mfd[slot].page].toLowerCase() + '»' + (MFD_PAGES[slot].length > 1 ? ': клик листает' : '') + ', ПКМ фокус';
+Object.assign(LIFE_NAME, { camNext: () => 'Камера: следующий вид', 'rd:range': () => 'Радар: дальность', tgtNext: () => 'Следующая цель (T)',
+  ckLight: () => CK.light ? 'Выключить свет в кабине' : 'Включить свет в кабине', ckLand: () => CK.land ? 'Посадочные огни: выключить' : 'Посадочные огни: включить' });
 
 // ---------- drawing: every screen goes dark without power and shows the boot on the way up ----------
 function mfdGate(c, w, h, draw, boot) {
-  if (!S.power) { c.fillStyle = '#030405'; c.fillRect(0, 0, w, h); if ((now % 1.6) < .8) { c.fillStyle = '#5a1712'; c.fillRect(w - 22, 12, 9, 9); } return; }
+  if (!S.power) { c.fillStyle = '#030303'; c.fillRect(0, 0, w, h); if ((now % 1.6) < .8) { c.fillStyle = '#5a1712'; c.fillRect(w - 22, 12, 9, 9); } return; }
   if (POWER.boot >= 0 && POWER.boot < 3) {
-    c.fillStyle = '#05080c'; c.fillRect(0, 0, w, h);
+    c.fillStyle = AMB.bg; c.fillRect(0, 0, w, h);
     if (boot) {
       const L = ['К-12 · БОРТОВОЙ КОМПЬЮТЕР', 'реактор ......... 100 %', 'шина А, шина Б .. норма', 'жизнеобесп. ..... норма', 'связь, транспондер норма', 'камеры .......... норма', 'двигатели ...... прогрев'];
       const n = Math.floor(POWER.boot / 3 * (L.length + 1));
-      for (let i = 0; i < Math.min(n, L.length); i++) txt(c, L[i], 18, 14 + i * 28, 20, i === 0 ? '#6DB3C0' : '#B7C2CA', 500, FM);
-    } else { txt(c, 'К-12', w / 2 - 40, h / 2 - 30, 40, '#2b4a52', 700); }
-    c.fillStyle = '#6DB3C0'; c.fillRect(18, h - 14, (w - 36) * clamp(POWER.boot / 3, 0, 1), 4);
+      for (let i = 0; i < Math.min(n, L.length); i++) txt(c, L[i], 16, 14 + i * 24, MFM, i === 0 ? AMB.hi : AMB.mid, 500, FM);
+    } else { txt(c, 'К-12', w / 2 - 30, h / 2 - 20, 30, AMB.dim, 700); }
+    c.fillStyle = AMB.mid; c.fillRect(16, h - 12, (w - 32) * clamp(POWER.boot / 3, 0, 1), 3);
     return;
   }
-  c.fillStyle = '#060a0e'; c.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 3) { c.fillStyle = 'rgba(255,255,255,.016)'; c.fillRect(0, y, w, 1); }
+  c.fillStyle = AMB.bg; c.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 3) { c.fillStyle = 'rgba(255,170,80,.018)'; c.fillRect(0, y, w, 1); }
   draw(c, w, h);
 }
-// Screen type: nothing on a screen is smaller than MF px on its 512x331 canvas. The screens are 34 cm wide, about 70 cm from
-// the eye, so MF px letters come out at a body height of about 22 px on a Full HD screen (see the note over MF). A pilot reads a
-// screen at a glance: few words per line, colour first; the details live on the holo and in the radio log.
-function mfdHead(c, w, title, right, col) {
-  c.fillStyle = col; c.fillRect(0, 0, w, 5);
-  c.font = '700 ' + MF + 'px ' + FT; const tw = c.measureText(title).width;
-  txt(c, title, 14, 8, MF, col, 700, FT);
-  if (right) { c.font = '600 ' + MF + 'px ' + FT; if (c.measureText(right).width < w - tw - 44) { c.textAlign = 'right'; txt(c, right, w - 14, 8, MF, '#9aa6ad', 600, FT); c.textAlign = 'left'; } }
-  c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, MF + 16, w, 2);
+// the frame every page shares: corner ticks, the slot's small header on the left, a note on the right, and the bottom bar
+// with ‹ PAGE › (Drake's «‹ SELF STATUS ›»); the screen picked by Left Alt + arrows has its bar lit
+function mfdFrame(c, w, h, slot, page, note) {
+  c.strokeStyle = AMB.lo; c.lineWidth = 2;
+  for (const [x, y, sx, sy] of [[6, 6, 1, 1], [w - 6, 6, -1, 1], [6, h - 34, 1, -1], [w - 6, h - 34, -1, -1]]) { c.beginPath(); c.moveTo(x, y + sy * 16); c.lineTo(x, y); c.lineTo(x + sx * 16, y); c.stroke(); }
+  txt(c, '// ' + ({ self: 'СВОЁ', radar: 'НАВ', target: 'ЦЕЛЬ', power: 'ПИТ' })[slot], 16, 12, MFL, AMB.mid, 600, FM);
+  if (note) { c.textAlign = 'right'; txt(c, note + ' //', w - 16, 12, MFL, AMB.mid, 600, FM); c.textAlign = 'left'; }
+  const sel = CK.sel === slot, n = MFD_PAGES[slot].length;
+  c.fillStyle = sel ? '#3a2208' : '#1a0f05'; c.fillRect(0, h - 28, w, 28); c.fillStyle = sel ? AMB.mid : AMB.dim; c.fillRect(0, h - 28, w, 2);
+  fitTxt(c, (n > 1 ? '‹  ' : '') + MFD_NAME[page] + (n > 1 ? '  ›' : ''), w / 2, h - 23, w - 40, MFM, sel ? AMB.hi : AMB.mid, 700, FT, MFL, 'center');
 }
-// left wing, front: a top-down schematic of K-12 and a block of pictograms (colour first, no small words)
-function drawShipMfd(c, w, h) {
-  mfdHead(c, w, 'К-12', S.clamped ? 'захваты' : 'полёт', '#63d3d8');
-  const ok = '#7fd8a0', warn = '#f0b22e', off = '#3b4650', bad = '#f08a4b';
-  // the hull, nose up: cockpit, habitat, hold with two sled slots, ramp; engines on the sides
-  const X = 30, Y = MF + 26, s = 8.4, px = x => X + 72 + x * s, py = z => Y + (z + 16) * s;
-  c.strokeStyle = '#6fa3ab'; c.lineWidth = 2;
-  const r = (x0, x1, z0, z1, fill) => { c.fillStyle = fill; c.fillRect(px(x0), py(z0), (x1 - x0) * s, (z1 - z0) * s); c.strokeRect(px(x0), py(z0), (x1 - x0) * s, (z1 - z0) * s); };
-  r(-2.6, 2.6, -16, -11.6, '#0f2a30'); r(-3.3, 3.3, -11.3, -2.3, '#0d1c22'); r(-3.9, 3.9, -2.1, 12, '#0b151b');
-  for (const [i, sx] of [-1.75, 1.75].entries()) {
-    const full = PAL.some(p => p.where === 'hold' && p.slot === i) || BACK.some(b => b.where === 'hold' && b.slot === i);
-    c.fillStyle = full ? '#3f9a7c' : '#16222a'; c.fillRect(px(sx - 1.05), py(3.2), 2.1 * s, 4.6 * s);
+function drawMfd(slot, c, w, h) {
+  const R = CK.mfd && CK.mfd[slot], page = R ? R.page : MFD_PAGES[slot][0];
+  if (page === 'state') return mfdState(c, w, h);
+  if (page === 'cargo') return mfdCargo(c, w, h);
+  if (page === 'comms') return mfdComms(c, w, h);
+  if (page === 'radar') return mfdRadar(c, w, h);
+  if (page === 'target') return mfdTarget(c, w, h);
+  if (page === 'cam') return mfdCam(c, w, h);
+  if (page === 'power') return mfdPower(c, w, h);
+}
+// a bar with its label on the left and its value on the right, amber; red under a third
+function mbar(c, x, y, w, k, lab, val, warnAt = .35) {
+  const col = k < warnAt ? AMB.red : AMB.mid;
+  txt(c, lab, x, y, MFL, AMB.hi, 600, FT);
+  if (val !== undefined) { c.textAlign = 'right'; txt(c, val, x + w, y, MFL, col, 600, FM); c.textAlign = 'left'; }
+  c.fillStyle = AMB.dim; c.fillRect(x, y + 20, w, 7); c.fillStyle = col; c.fillRect(x, y + 20, w * clamp(k, 0, 1), 7);
+}
+// the four number boxes under an outline, as Drake's «2133 2133 23 23»
+function mboxes(c, x, y, w, vals) {
+  const bw = (w - (vals.length - 1) * 8) / vals.length;
+  vals.forEach(([v, bad], i) => { const X = x + i * (bw + 8); c.fillStyle = bad ? '#3a0f08' : '#2a1606'; c.fillRect(X, y, bw, 30); c.strokeStyle = bad ? AMB.red : AMB.mid; c.lineWidth = 2; c.strokeRect(X + 1, y + 1, bw - 2, 28); fitTxt(c, String(v), X + bw / 2, y + 6, bw - 8, MFM, bad ? AMB.red : AMB.hi, 700, FM, MFL, 'center'); });
+}
+// СВОЁ · СОСТОЯНИЕ: the ship from above in its shield ring, the hull and the modules, the ship's own states as pictograms
+function mfdState(c, w, h) {
+  const inC = late('CMB') && CMB.on;
+  mfdFrame(c, w, h, 'self', 'state', S.clamped ? 'захваты' : inC ? 'бой' : 'полёт');
+  const cx = 120, cy = 140, sh = inC ? CMB.shield / 100 : 1;
+  // the shield ring: four faces, lit where the last bolts landed
+  for (const [f, a] of [['f', -Math.PI / 2], ['r', 0], ['b', Math.PI / 2], ['l', Math.PI]]) {
+    const fl = inC ? CMB.face[f] : 0;
+    c.strokeStyle = fl > .05 ? AMB.ink : sh <= 0 ? AMB.dim : AMB.mid; c.lineWidth = 6 + fl * 4; c.beginPath(); c.arc(cx, cy, 86, a - .6, a + .6); c.stroke();
   }
-  const ramp = SH.ramp; c.fillStyle = ramp > .05 ? warn : off; c.fillRect(px(-2.2), py(12.2), 4.4 * s, Math.max(2, ramp * 3.2 * s));
-  SH.doors.forEach(d => { c.fillStyle = d.open > .5 ? ok : '#6fa3ab'; c.fillRect(px(-.75), py(d.z) - 2, 1.5 * s, 4); });
-  if (SH.roofA > .05) { c.strokeStyle = warn; c.setLineDash([5, 4]); c.strokeRect(px(-3.6), py(-1.5), 7.2 * s, 13 * s); c.setLineDash([]); }
-  for (const e of [-1, 1]) { const k = clamp(SH.thr, 0, 1); c.fillStyle = S.power ? `rgba(127,200,255,${.25 + k * .75})` : off; c.fillRect(px(e * 5.6) - 6, py(10), 12, 3.8 * s); }
-  if (S.clamped) { c.fillStyle = warn; for (const [x, z] of [[-3.4, -8], [3.4, -8], [-3.4, 8], [3.4, 8]]) { c.beginPath(); c.arc(px(x), py(z), 5, 0, 7); c.fill(); } }
-  // the pictograms: power, life support, ramp, clamps, cabin light, radio
-  const icons = [
-    [S.power ? ok : bad, (x, y) => { c.beginPath(); c.moveTo(x + 6, y - 22); c.lineTo(x - 11, y + 3); c.lineTo(x + 1, y + 3); c.lineTo(x - 6, y + 23); c.lineTo(x + 13, y - 5); c.lineTo(x + 1, y - 5); c.closePath(); c.fill(); }],
-    [S.power ? ok : warn, (x, y) => { c.beginPath(); c.arc(x, y, 20, 0, 7); c.stroke(); for (let i = 0; i < 3; i++) { const a = now * 3 + i * 2.1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 18, y + Math.sin(a) * 18); c.stroke(); } }],
-    [ramp > .05 ? warn : ok, (x, y) => { c.beginPath(); c.moveTo(x - 22, y + 18); c.lineTo(x + 22, y + 18); c.lineTo(x + 22, y + 18 - 36 * (1 - ramp)); c.closePath(); c.fill(); }],
-    [S.clamped ? warn : ok, (x, y) => { c.strokeRect(x - 18, y - 18, 36, 36); if (S.clamped) { c.beginPath(); c.moveTo(x - 18, y); c.lineTo(x + 18, y); c.stroke(); } }],
-    [CK.light ? ok : off, (x, y) => { c.beginPath(); c.arc(x, y - 4, 15, Math.PI, 0); c.lineTo(x + 9, y + 15); c.lineTo(x - 9, y + 15); c.closePath(); c.fill(); }],
-    [S.power ? ok : off, (x, y) => { for (let i = 1; i < 4; i++) { c.beginPath(); c.arc(x - 14, y + 12, i * 11, -1.1, -.2); c.stroke(); } }],
-  ];
-  icons.forEach(([col, f], i) => {
-    const x = 266 + (i % 2) * 120, y = MF + 28 + Math.floor(i / 2) * 82;
-    c.fillStyle = '#0d151b'; c.fillRect(x, y, 110, 74);
-    c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 4; f(x + 55, y + 37);
+  // the hull from above: nose up
+  c.strokeStyle = AMB.hi; c.fillStyle = 'rgba(242,155,56,.16)'; c.lineWidth = 2.5; c.beginPath();
+  for (const [x, y] of [[0, -62], [16, -40], [20, -10], [30, 0], [30, 40], [20, 56], [-20, 56], [-30, 40], [-30, 0], [-20, -10], [-16, -40]]) c.lineTo(cx + x, cy + y);
+  c.closePath(); c.fill(); c.stroke();
+  for (const e of [-1, 1]) { const k = clamp(SH.thr, 0, 1); c.fillStyle = S.power ? `rgba(255,196,110,${.3 + k * .7})` : AMB.dim; c.fillRect(cx + e * 34 - 4, cy + 30, 8, 26); }
+  // the right column: shield, hull, then the five modules
+  const X = 236, BW = w - X - 20;
+  if (inC) { mbar(c, X, 40, BW, CMB.shield / 100, 'ЩИТ', Math.round(CMB.shield)); mbar(c, X, 78, BW, CMB.hull / 100, 'КОРПУС', Math.round(CMB.hull)); }
+  else { mbar(c, X, 40, BW, S.power ? 1 : 0, 'ПИТАНИЕ', S.power ? 'есть' : 'нет'); mbar(c, X, 78, BW, 1 - SH.ramp, 'РАМПА', SH.ramp > .05 ? 'открыта' : 'закрыта', -1); }
+  if (late('MODS')) MOD_KEYS.forEach((k, i) => {
+    const m = MODS[k], y = 124 + i * 30;
+    txt(c, m.short, X, y, MFL, m.h <= 0 ? AMB.red : AMB.hi, 600, FT);
+    c.fillStyle = AMB.dim; c.fillRect(X + 64, y + 6, BW - 116, 7); c.fillStyle = m.h < .35 ? AMB.red : AMB.mid; c.fillRect(X + 64, y + 6, (BW - 116) * m.h, 7);
+    c.textAlign = 'right'; txt(c, m.h <= 0 ? 'выбит' : Math.round(m.h * 100) + '%', w - 20, y, MFL, m.h <= 0 ? AMB.red : AMB.mid, 600, FM); c.textAlign = 'left';
+  });
+  // the boxes: speed, mass, cargo in the hold, the hull
+  const sp = S.cor && S.cor.ph === 'travel' ? '—' : Math.round(SH.vel.length());
+  mboxes(c, 20, h - 72, 196, [[sp + ' м/с'], [shipMass().toFixed(1).replace('.', ',') + ' т'], [PAL.filter(p => p.where === 'hold').length + '/2', S.clamped && !S.clear]]);
+}
+// СВОЁ · ГРУЗ: one card per container in the hold, number and state
+function mfdCargo(c, w, h) {
+  mfdFrame(c, w, h, 'self', 'cargo', shipMass().toFixed(1).replace('.', ',') + ' т');
+  const cards = [];
+  for (const p of PAL) if (p.where === 'hold') for (const x of p.cs) cards.push([x.id, x.broken ? 'вскрыт' : Math.round(x.cond * 100) + ' %', x.broken || x.cond < .6]);
+  for (const b of BACK) if (b.where === 'hold') cards.push(['картриджи', 'обратный груз', false]);
+  if (late('LOOT')) for (const l of LOOT) if (l.where === 'ours') cards.push([l.id, 'трофей', false]);
+  if (!cards.length) txt(c, 'трюм пуст', 20, 48, MFM, AMB.lo, 600, FT);
+  cards.slice(0, 6).forEach(([id, st, bad], i) => {
+    const X = 20 + (i % 2) * ((w - 52) / 2 + 12), Y = 40 + Math.floor(i / 2) * 92, CW = (w - 52) / 2;
+    c.fillStyle = bad ? '#3a0f08' : '#22130a'; c.fillRect(X, Y, CW, 80); c.fillStyle = bad ? AMB.red : AMB.mid; c.fillRect(X, Y, 5, 80);
+    fitTxt(c, id, X + 16, Y + 12, CW - 24, MFB, AMB.hi, 700, FT, MFM); fitTxt(c, st, X + 16, Y + 48, CW - 24, MFM, bad ? AMB.red : AMB.mid, 600, FT, MFL);
   });
 }
-// wrap words into lines no wider than maxW at the current font
-function wrapPx(c, s, maxW) { const o = []; let l = ''; for (const wd of s.split(' ')) { const t = l ? l + ' ' + wd : wd; if (l && c.measureText(t).width > maxW) { o.push(l); l = wd; } else l = t; } if (l) o.push(l); return o; }
-// left wing, side: the radio log, newest at the bottom, in big type (the whole exchange is also on the holo while it is spoken)
-function drawRadioMfd(c, w, h) {
-  mfdHead(c, w, 'СВЯЗЬ', '121,5', '#63d3d8');
-  const lines = RLOG.slice(-6), rows = [], R = Math.floor((h - MF - 34) / (MF + 8));
-  c.font = '500 ' + MF + 'px ' + FT;
-  for (let i = lines.length - 1; i >= 0 && rows.length < R; i--) {
-    const [who, ...rest] = lines[i].split(': '), ws = wrapPx(c, rest.join(': ') || who, w - 28);
-    for (let j = ws.length - 1; j >= 0 && rows.length < R; j--) rows.unshift([ws[j], i === lines.length - 1 ? '#e8eef2' : '#7d8a96']);
+// СВОЁ · СВЯЗЬ: the radio log, newest at the bottom
+function mfdComms(c, w, h) {
+  mfdFrame(c, w, h, 'self', 'comms', '121,5');
+  const lines = RLOG.slice(-9), rows = [], N = Math.floor((h - 80) / (MFL + 7));
+  c.font = '500 ' + MFL + 'px ' + FT;
+  for (let i = lines.length - 1; i >= 0 && rows.length < N; i--) {
+    const ws = wrapPx(c, lines[i], w - 40);
+    for (let j = ws.length - 1; j >= 0 && rows.length < N; j--) rows.unshift([ws[j], i === lines.length - 1 ? AMB.ink : AMB.mid]);
   }
-  rows.forEach(([s2, col], i) => txt(c, s2, 14, MF + 26 + i * (MF + 8), MF, col, 500, FT));
-  if (!lines.length) txt(c, 'эфир пуст', 14, MF + 30, MF, '#4b5a64', 500, FT);
+  rows.forEach(([s2, col], i) => txt(c, s2, 20, 40 + i * (MFL + 7), MFL, col, 500, FT));
+  if (!lines.length) txt(c, 'эфир пуст', 20, 44, MFM, AMB.lo, 500, FT);
 }
-// centre left: the scope, the target, the corridor
-function drawNav(c, w, h) {
-  const t = navTarget(), cs = corridorState();
-  mfdHead(c, w, 'НАВИГАЦИЯ', '', '#f0b22e');
-  const cx = 96, cy = 160, R = 78, qi = SHIP.quaternion.clone().invert();
-  const far = S.where === 'space' || S.cor, range = far ? 12000 : 1500;
-  c.strokeStyle = '#1f3a42'; c.lineWidth = 2;
-  for (const k of [1, .66, .33]) { c.beginPath(); c.arc(cx, cy, R * k, 0, 7); c.stroke(); }
-  c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
+// НАВ · РАДАР: the scope (heading up), the target, the corridor; three ranges on its key
+const RD_R = [1500, 12000, 50000];
+function mfdRadar(c, w, h) {
+  const t = navTarget(), cs = corridorState(), range = RD_R[CK.rdR];
+  mfdFrame(c, w, h, 'radar', 'radar', range >= 1e4 ? range / 1000 + ' км' : range + ' м');
+  const cx = 150, cy = 182, Rr = 128, qi = SHIP.quaternion.clone().invert();
+  c.strokeStyle = AMB.dim; c.lineWidth = 2;
+  for (const k of [1, .66, .33]) { c.beginPath(); c.arc(cx, cy, Rr * k, 0, 7); c.stroke(); }
+  c.beginPath(); c.moveTo(cx - Rr, cy); c.lineTo(cx + Rr, cy); c.moveTo(cx, cy - Rr); c.lineTo(cx, cy + Rr); c.stroke();
   const blip = (p, col, shape) => {
-    const d = p.clone().sub(SHIP.position).applyQuaternion(qi); let x = d.x / range * R, y = d.z / range * R; const L = Math.hypot(x, y);
-    const edge = L > R; if (edge) { x *= R / L; y *= R / L; }
-    c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2.5;
-    if (shape === 'd') { c.beginPath(); c.moveTo(cx + x, cy + y - 9); c.lineTo(cx + x + 9, cy + y); c.lineTo(cx + x, cy + y + 9); c.lineTo(cx + x - 9, cy + y); c.closePath(); edge ? c.stroke() : c.fill(); }
-    else { c.beginPath(); c.arc(cx + x, cy + y, 6, 0, 7); edge ? c.stroke() : c.fill(); }
+    const d = p.clone().sub(SHIP.position).applyQuaternion(qi); let x = d.x / range * Rr, y = d.z / range * Rr; const L = Math.hypot(x, y);
+    const edge = L > Rr; if (edge) { x *= Rr / L; y *= Rr / L; }
+    c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2;
+    if (shape === 'd') { c.beginPath(); c.moveTo(cx + x, cy + y - 7); c.lineTo(cx + x + 7, cy + y); c.lineTo(cx + x, cy + y + 7); c.lineTo(cx + x - 7, cy + y); c.closePath(); edge ? c.stroke() : c.fill(); }
+    else { c.beginPath(); c.arc(cx + x, cy + y, 5, 0, 7); edge ? c.stroke() : c.fill(); }
   };
-  blip(V(0, 9, 0), '#63d3d8'); blip(PORT_AT, '#63d3d8');
-  for (const p of PIRS) if (p.g.visible && p.st !== 'gone') blip(p.pos, p.st === 'disabled' ? '#9aa6ad' : '#e2574c', 'o');
-  if (t) blip(t.at, '#f0b22e', 'd');
-  c.fillStyle = '#F3F1EC'; c.beginPath(); c.moveTo(cx, cy - 11); c.lineTo(cx + 8, cy + 8); c.lineTo(cx - 8, cy + 8); c.closePath(); c.fill();
-  // the right column: target, distance, speed; under the scope, the corridor or the beam when one holds the ship
-  const X = 196, CW = w - X - 12;
-  fitTxt(c, t ? t.name : 'цели нет', X, MF + 24, CW, MF, t ? '#F3F1EC' : '#6b7883', 600, FT, MF);
-  if (t) { const d = t.at.distanceTo(SHIP.position); fitTxt(c, d > 2000 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', X, MF * 2 + 32, CW, MF, '#f0b22e', 700, FT, MF); }
+  blip(V(0, 9, 0), AMB.mid); blip(PORT_AT, AMB.mid);
+  if (late('PIRS')) for (const p of PIRS) if (p.g.visible && p.st !== 'gone') blip(p.pos, p.st === 'disabled' ? AMB.lo : AMB.red, 'o');
+  if (t) blip(t.at, AMB.hi, 'd');
+  c.fillStyle = AMB.ink; c.beginPath(); c.moveTo(cx, cy - 9); c.lineTo(cx + 6, cy + 6); c.lineTo(cx - 6, cy + 6); c.closePath(); c.fill();
+  const X = 300, CW = w - X - 20;
+  fitTxt(c, t ? t.name : 'цели нет', X, 44, CW, MFM, t ? AMB.ink : AMB.lo, 600, FT, MFL);
+  if (t) { const d = t.at.distanceTo(SHIP.position); fitTxt(c, d > 2000 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', X, 70, CW, MFB, AMB.hi, 700, FM, MFM); }
   const sp = SH.vel.length();
-  if (S.interdict) { fitTxt(c, 'ПЕРЕХВАТ', X, MF * 3 + 40, CW, MF, '#e2574c', 700, FT, MF); c.fillStyle = '#e2574c'; c.fillRect(X, MF * 4 + 46, CW * S.interdict.charge, 8); }
-  else fitTxt(c, (S.cor && S.cor.ph === 'travel' ? '—' : sp.toFixed(sp < 10 ? 1 : 0).replace('.', ',')) + ' м/с', X, MF * 3 + 40, CW, MF, '#B7C2CA', 600, FT, MF);
-  if (S.cor || S.beam) fitTxt(c, S.cor ? 'коридор' : 'луч', X, MF * 4 + 48, CW, MF, cs.col || '#f0b22e', 600, FT, MF);
+  fitTxt(c, (S.cor && S.cor.ph === 'travel' ? '—' : sp.toFixed(sp < 10 ? 1 : 0).replace('.', ',')) + ' м/с', X, 112, CW, MFM, AMB.mid, 600, FM, MFL);
+  if (S.interdict) { fitTxt(c, 'ПЕРЕХВАТ', X, 146, CW, MFM, AMB.red, 700, FT, MFL); c.fillStyle = AMB.red; c.fillRect(X, 172, CW * S.interdict.charge, 6); }
+  else if (S.cor || S.beam) fitTxt(c, S.cor ? 'коридор' : 'луч', X, 146, CW, MFM, AMB.hi, 600, FT, MFL);
 }
-// centre right: the containers in the hold, one card each: number and state, nothing smaller
-function drawCargoMfd(c, w, h) {
-  const m = shipMass();
-  mfdHead(c, w, 'ГРУЗ', m.toFixed(1).replace('.', ',') + ' т', '#f0b22e');
-  const cargo = PAL.filter(p => p.where === 'hold'), CH = (h - MF - 30) / 2 - 6;
-  let i = 0;
-  const card = () => { const X = 10 + (i % 2) * 248, Y = MF + 24 + Math.floor(i / 2) * (CH + 8); i++; return [X, Y]; };
-  for (const p of cargo) for (const x of p.cs) {
-    if (i >= 4) break;
-    const [X, Y] = card(), col = x.broken ? '#f08a4b' : x.cond > .95 ? '#7fd8a0' : x.cond > .6 ? '#f0b22e' : '#f08a4b';
-    c.fillStyle = x.broken ? '#40201a' : x.cond > .95 ? '#16302a' : x.cond > .6 ? '#35301a' : '#40201a'; c.fillRect(X, Y, 240, CH);
-    c.fillStyle = col; c.fillRect(X, Y, 7, CH);
-    fitTxt(c, x.id, X + 18, Y + 6, 214, MF, '#F3F1EC', 700, FT, MF);
-    fitTxt(c, x.broken ? 'вскрыт' : Math.round(x.cond * 100) + ' %', X + 18, Y + MF + 6, 214, MF, col, 600, FT, MF);
+// ЦЕЛЬ · ЦЕЛЬ: the target in a frame with its shield, hull and engine, or Drake's empty «NO TARGET» frame
+function mfdTarget(c, w, h) {
+  const t = late('CMB') ? CMB.tgt : null, live = t && pirAlive(t);
+  mfdFrame(c, w, h, 'target', 'target', live ? (t.st === 'disabled' ? 'дрейф' : 'захват') : '');
+  if (!live) {
+    c.strokeStyle = AMB.lo; c.lineWidth = 2; c.strokeRect(w / 2 - 110, h / 2 - 54, 220, 70);
+    fitTxt(c, 'НЕТ ЦЕЛИ', w / 2, h / 2 - 32, 200, MFM, AMB.mid, 700, FT, MFL, 'center'); return;
   }
-  for (const b of BACK) if (b.where === 'hold' && i < 4) { const [X, Y] = card(); c.fillStyle = '#18242c'; c.fillRect(X, Y, 240, CH); fitTxt(c, 'картриджи', X + 14, Y + 6, 220, MF, '#B7C2CA', 600, FT, MF); }
-  if (!i) txt(c, 'трюм пуст', 14, MF + 30, MF, '#4b5a64', 600, FT);
+  const d = t.pos.distanceTo(SHIP.position);
+  fitTxt(c, t.name, 20, 40, w - 160, MFB, AMB.red, 700, FT, MFM);
+  c.textAlign = 'right'; txt(c, d > 1500 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', w - 20, 44, MFM, AMB.hi, 600, FM); c.textAlign = 'left';
+  // a box outline of the target, turned as it is turned to us
+  const cx = 110, cy = 170; c.strokeStyle = AMB.mid; c.lineWidth = 2;
+  const q = SHIP.quaternion.clone().invert().multiply(t.g.quaternion), sz = t.r * 4;
+  const pts = [[-1, -.5, -2], [1, -.5, -2], [1, .5, -2], [-1, .5, -2], [-1, -.5, 2], [1, -.5, 2], [1, .5, 2], [-1, .5, 2]].map(([x, y, z]) => { const v = V(x, y, z).multiplyScalar(sz).applyQuaternion(q); return [cx + v.x * 1.3, cy - v.y * 1.3 + v.z * .35]; });
+  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) { c.beginPath(); c.moveTo(pts[a][0], pts[a][1]); c.lineTo(pts[b][0], pts[b][1]); c.stroke(); }
+  const X = 230, BW = w - X - 20;
+  mbar(c, X, 92, BW, t.sh / t.sh0, 'ЩИТ', Math.round(t.sh));
+  mbar(c, X, 134, BW, (t.hp - t.hp0 * .2) / (t.hp0 * .8), 'КОРПУС', Math.max(0, Math.round((t.hp - t.hp0 * .2) / (t.hp0 * .8) * 100)) + '%');
+  mbar(c, X, 176, BW, t.sys / t.sys0, 'ДВИГАТЕЛЬ', Math.round(t.sys / t.sys0 * 100) + '%');
+  mboxes(c, 20, h - 72, w - 40, [[Math.round(t.sh)], [Math.max(0, Math.round(t.hp))], [Math.round(t.sys)], [Math.round(d)]]);
 }
-// soft-key pictograms: the keys under a screen carry pictures, not words (a word big enough to read from the seat does not fit a key)
-function keyIcon(c, k, x, y, s, col) {
-  c.strokeStyle = c.fillStyle = col; c.lineWidth = Math.max(2, s * .12); c.beginPath();
-  if (k === 'hold') { c.strokeRect(x - s * .5, y - s * .35, s, s * .7); c.moveTo(x - s * .5, y); c.lineTo(x + s * .5, y); c.stroke(); }
-  else if (k === 'belly') { c.moveTo(x - s * .55, y - s * .2); c.lineTo(x + s * .55, y - s * .2); c.stroke(); c.beginPath(); c.moveTo(x, y - s * .1); c.lineTo(x - s * .3, y + s * .3); c.lineTo(x + s * .3, y + s * .3); c.closePath(); c.fill(); }
-  else if (k === 'rear') { c.moveTo(x + s * .5, y); c.lineTo(x - s * .3, y); c.stroke(); c.beginPath(); c.moveTo(x - s * .55, y); c.lineTo(x - s * .2, y - s * .3); c.lineTo(x - s * .2, y + s * .3); c.closePath(); c.fill(); }
-  else if (k === 'escort') { c.moveTo(x, y - s * .45); c.lineTo(x + s * .45, y + s * .35); c.lineTo(x, y + s * .15); c.lineTo(x - s * .45, y + s * .35); c.closePath(); c.fill(); }
-  else if (k === 'auto') { c.arc(x, y, s * .36, -2.6, 1.9); c.stroke(); c.beginPath(); const a = 1.9, ex = x + Math.cos(a) * s * .36, ey = y + Math.sin(a) * s * .36; c.moveTo(ex - s * .2, ey - s * .02); c.lineTo(ex + s * .08, ey - s * .22); c.lineTo(ex + s * .12, ey + s * .12); c.closePath(); c.fill(); }
-  else if (k === 'ship') { c.moveTo(x, y - s * .5); c.lineTo(x + s * .3, y - s * .1); c.lineTo(x + s * .3, y + s * .45); c.lineTo(x - s * .3, y + s * .45); c.lineTo(x - s * .3, y - s * .1); c.closePath(); c.stroke(); }
-  else if (k === 'mods') { c.strokeRect(x - s * .4, y - s * .3, s * .8, s * .6); c.moveTo(x - s * .4, y); c.lineTo(x + s * .4, y); c.moveTo(x, y - s * .3); c.lineTo(x, y + s * .3); c.stroke(); }
-  else if (k === 'radio') { for (let i = 1; i < 4; i++) { c.beginPath(); c.arc(x - s * .4, y + s * .3, i * s * .22, -1.2, -.15); c.stroke(); } }
+// ЦЕЛЬ · КАМЕРА: the camera plane covers the glass above the bar; the canvas gives the view's name in its corner
+function mfdCam(c, w, h) {
+  mfdFrame(c, w, h, 'target', 'cam', CAMV[camFeed()] + (CK.camSel === 'auto' ? ' · авто' : ''));
+}
+// ПИТ · МОЩНОСТЬ: three columns of four pips, the preset, the guns' state and heat (ПВ-033 Б-7)
+function mfdPower(c, w, h) {
+  const C = late('CMB');
+  mfdFrame(c, w, h, 'power', 'power', C ? PW_NAME[C.pw] : '');
+  if (!C) return;
+  [['w', 'ОРУЖ'], ['s', 'ЩИТ'], ['e', 'ДВИГ']].forEach(([k, n], i) => {
+    const X = 40 + i * 110, on = C.pip[k];
+    for (let j = 0; j < 4; j++) { c.fillStyle = j < on ? AMB.hi : AMB.dim; c.fillRect(X, 190 - j * 36, 70, 28); }
+    fitTxt(c, n, X + 35, 222, 100, MFM, on ? AMB.hi : AMB.lo, 700, FT, MFL, 'center');
+  });
+  const X = 372, BW = w - X - 20;
+  txt(c, 'ОРУЖИЕ', X, 50, MFL, AMB.mid, 600, FT);
+  fitTxt(c, !C.armed ? 'ПРЕДОХР.' : C.pip.w <= 0 ? 'НЕТ ПИТ.' : C.hot ? 'ПЕРЕГРЕВ' : 'БОЕВОЕ', X, 72, BW, MFM, C.armed && C.pip.w > 0 ? AMB.red : AMB.hi, 700, FT, MFL);
+  mbar(c, X, 110, BW, C.heat, 'НАГРЕВ', Math.round(C.heat * 100) + '%', -1);
+  txt(c, 'P · ОРУЖ', X, 160, MFL, AMB.lo, 600, FM); txt(c, '1 2 3 · 4', X, 184, MFL, AMB.lo, 600, FM);
+}
+// the module panel's face: a caption under each button, a lit frame round each one that is on
+function drawModPanel(c, w, h) {
+  c.fillStyle = '#16130f'; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(0, 0, w, 3);
+  const px = x => (x + MPANEL.W / 2) / MPANEL.W * w, py = y => (MPANEL.H / 2 - y) / MPANEL.H * h;
+  for (const [id, name, col, row, i] of MPANEL.BTN) {
+    const x = -MPANEL.W / 2 + MPANEL.W * (i + .5) / 5, y = row ? -.026 : .03, on = mpOn(id);
+    c.strokeStyle = on ? col : '#3a3530'; c.lineWidth = on ? 4 : 2;
+    c.strokeRect(px(x - .0185), py(y + .018), .037 / MPANEL.W * w, .036 / MPANEL.H * h);
+    fitTxt(c, name, px(x), py(y - .019) + 3, .04 / MPANEL.W * w, 28, on ? col : '#b8ab98', 700, FT, 16, 'center');
+  }
+}
+function mpOn(id) {
+  const C = late('CMB');
+  if (id === 'ckLight') return CK.light; if (id === 'ckLand') return CK.land; if (id === 'power') return S.power;
+  if (id === 'comm') return S.clamped && !S.clear && S.power;
+  if (!C) return false;
+  if (id === 'cbArm') return C.armed; if (id === 'cbDrop') return !!C.dropArm || (C.on && C.ph !== 'over');
+  if (id.startsWith('cbPw:')) return C.pw === id.slice(5);
+  return false;
+}
+// the buttons light from the state and go in when pressed (a 0.12 s travel); the face is redrawn only when a light changes
+function mpTick(dt) {
+  if (!CK.mbtn) return;
+  // once, after every file has added its actions: a press on a panel button travels and clicks before the action runs
+  if (!CK.mwrap) { CK.mwrap = true; for (const [id] of MPANEL.BTN) { const f = LIFE[id]; if (f && CK.mbtn[id].b) LIFE[id] = (...a) => { mpPress(id); return f(...a); }; } }
+  let key = '';
+  for (const id in CK.mbtn) {
+    const B = CK.mbtn[id], on = mpOn(id); key += on ? 1 : 0;
+    if (!B.b) continue;
+    B.press = Math.max(0, (B.press || 0) - dt / .12);
+    B.b.position.z = B.z - .006 * Math.sin(Math.min(1, B.press) * Math.PI);
+    B.b.material.emissiveIntensity = on && S.power ? 1.6 : 0;
+  }
+  if (CK.mbtn.cbArm.cover) CK.mbtn.cbArm.cover.rotation.x = lerp(CK.mbtn.cbArm.cover.rotation.x, late('CMB') && (CMB.guard || CMB.armed) ? -1.9 : 0, 1 - Math.exp(-dt * 18));
+  if (key !== CK.mkey) { CK.mkey = key; CK.mface.userData.tex.redraw(); }
+}
+// a press on the panel: the button travels and clicks, then its action runs
+function mpPress(id) { const B = CK.mbtn && CK.mbtn[id]; if (B && B.b) { B.press = 1; play('click'); } }
+function wrapPx(c, s, maxW) { const o = []; let l = ''; for (const wd of s.split(' ')) { const t = l ? l + ' ' + wd : wd; if (l && c.measureText(t).width > maxW) { o.push(l); l = wd; } else l = t; } if (l) o.push(l); return o; }
+
+// ---------- three ways to look (rules К-1…К-4) ----------
+// Flight: the mouse is the stick. Free look: the right button held or Z toggled; the mouse turns only the head, ±110° to
+// the sides, 60° up, 70° down. Interaction: F held in flight; a cursor moves inside 60 % of the frame and turns the head
+// when it reaches the edge; what is in arm's reach under it lights up; the left button presses, the wheel zooms the eye
+// (field of view 36° → 23° → 14° vertical, that is 60 → 40 → 25° across a 16:9 frame), the right button focuses on what is
+// under the cursor (a screen then fills 70 % of the frame). In both modes the ship keeps its course and thrust. Let go and
+// the eye comes back to the nose in a quarter second.
+const CKV = { z: false, cx: 0, cy: 0, zoom: 0, focus: null, box: null, was: false, fov0: 62 };
+const ZOOM_V = [0, 36, 23.1, 14.2], LOOK_LIM = { yaw: 110 * Math.PI / 180, up: 60 * Math.PI / 180, down: -70 * Math.PI / 180 };
+function fMode() { return P.mode === 'seat' && flying() && !!K.KeyF; }
+function freeLook() { return P.mode === 'seat' && !!(CKV.z || CK.rmb || fMode()); }   // the head is free in both
+// the mouse in the seat: the stick, the head, or the cursor
+function seatMouse(mx, my) {
+  if (fMode()) {
+    CKV.focus = null;
+    const k = .0016 * (CKV.zoom ? ZOOM_V[CKV.zoom] / CKV.fov0 : 1);
+    CKV.cx += mx * k * 1.2; CKV.cy -= my * k * 1.2;
+    // the cursor stops at 60 % of the frame; past it the head turns
+    const L = .6, ox = CKV.cx - clamp(CKV.cx, -L, L), oy = CKV.cy - clamp(CKV.cy, -L, L);
+    CKV.cx = clamp(CKV.cx, -L, L); CKV.cy = clamp(CKV.cy, -L, L);
+    if (ox || oy) headTurn(-ox * 1.6, oy * 1.0);
+    return true;
+  }
+  if (freeLook()) { headTurn(-mx * .0022, -my * .0022); return true; }
+  if (P.mode === 'seat' && !flying()) { headTurn(-mx * .0022, -my * .0022); return true; }   // on the clamps the head is free
+  return false;
+}
+function headTurn(dy, dp) { P.look.yaw = clamp(P.look.yaw + dy, -LOOK_LIM.yaw, LOOK_LIM.yaw); P.look.pitch = clamp(P.look.pitch + dp, LOOK_LIM.down, LOOK_LIM.up); }
+// the wheel in F: zoom by steps
+function seatWheel(dy) { if (!fMode()) return false; CKV.zoom = clamp(CKV.zoom + (dy > 0 ? -1 : 1), 0, ZOOM_V.length - 1); play('click'); return true; }
+// the right button in F: focus on what is under the cursor
+function seatFocus() {
+  if (!fMode()) return false;
+  const f = pickUnder(); if (!f) return true;
+  let o = f.obj; for (let p = o; p; p = p.parent) if (p.userData.screenOf || p === CK.mpanel) { o = p.userData.screenOf || p; break; }
+  CKV.focus = o; CKV.cx = CKV.cy = 0; play('click'); return true;
+}
+// per frame, from placeCamera: where the head goes and how wide the eye is
+function seatView(dt) {
+  const f = fMode();
+  if (CKV.focus && f) {
+    // turn to the object; zoom so it fills 70 % of the frame's height
+    const c = new T.Box3().setFromObject(CKV.focus), ctr = c.getCenter(V()), sz = c.getSize(V()).length() * .62;
+    const e = SHIP.worldToLocal(ctr.clone()).sub(SEAT_EYE), d = e.length();
+    const wy = Math.atan2(-e.x, -e.z), wp = Math.atan2(e.y, Math.hypot(e.x, e.z));
+    P.look.yaw = lerp(P.look.yaw, wy, 1 - Math.exp(-dt * 14)); P.look.pitch = lerp(P.look.pitch, wp, 1 - Math.exp(-dt * 14));
+    CKV.fovT = clamp(2 * Math.atan(sz / .7 / 2 / d) * 180 / Math.PI, 10, CKV.fov0);
+  } else {
+    if (!f) CKV.focus = null;
+    CKV.fovT = f && CKV.zoom ? ZOOM_V[CKV.zoom] : CKV.fov0;
+  }
+  if (!f) { CKV.zoom = 0; CKV.cx = lerp(CKV.cx, 0, 1 - Math.exp(-dt * 14)); CKV.cy = lerp(CKV.cy, 0, 1 - Math.exp(-dt * 14)); }
+  // the eye's width: 0.2 s from one step to the next
+  if (Math.abs(camera.fov - CKV.fovT) > .01) { camera.fov = lerp(camera.fov, CKV.fovT, 1 - Math.exp(-dt * 16)); if (Math.abs(camera.fov - CKV.fovT) < .02) camera.fov = CKV.fovT; camera.updateProjectionMatrix(); }
+  // back to the nose in a quarter second once nothing holds the head (flight only: on the clamps the head stays where it is)
+  if (flying() && !freeLook()) { const k = 1 - Math.exp(-dt * 12); P.look.yaw = lerp(P.look.yaw, 0, k); P.look.pitch = lerp(P.look.pitch, SEAT_REST, k); }
+  // the cursor on the screen and the box round what it would press
+  if (!TEST) {
+    const cr = $('cross'), on = f;
+    if (on !== CKV.was) { CKV.was = on; cr.classList.toggle('fcur', on); if (!on) { cr.style.left = ''; cr.style.top = ''; } }
+    if (on) { cr.style.left = (50 + CKV.cx * 50) + '%'; cr.style.top = (50 - CKV.cy * 50) + '%'; }
+    const fo = $('focus'); if (on) { fo.style.left = (50 + CKV.cx * 50) + '%'; fo.style.top = 'calc(' + (50 - CKV.cy * 50) + '% + 22px)'; } else if (fo.style.left) { fo.style.left = ''; fo.style.top = ''; }
+  }
+  if (!CKV.box) { CKV.box = new T.Box3Helper(new T.Box3(), new T.Color(0xffc46e)); CKV.box.material.depthTest = false; CKV.box.material.transparent = true; CKV.box.renderOrder = 998; CKV.box.visible = false; scene.add(CKV.box); }
+  const hl = f && FOCUS && FOCUS.obj ? FOCUS.obj : null;
+  CKV.box.visible = !!hl;
+  if (hl) { CKV.box.box.setFromObject(hl); CKV.box.box.expandByScalar(.004); }
 }
 
 // ---------- the hologram ----------
@@ -391,14 +578,8 @@ function cockpitTick(dt) {
   CK.stick.rotation.set(-STICK.y * .32, 0, -STICK.x * .32);
   CK.thr.rotation.x = .35 - clamp(SH.thr, 0, 1) * .75;
   for (const hnd of CK.hands) hnd.visible = seat;
-  for (const id in CK.sw) { const s = CK.sw[id], on = id === 'ckLight' ? CK.light : CK.land; if (s.to !== (on ? 1 : 0)) swFlip(s, on ? 1 : 0); s.k = swAt(s, now * 1000); s.lev.rotation.x = -.5 + s.k; }
-  const up = S.power && POWER.k > .9, lit = [S.power, S.power, up, up, up && S.clamped, up && SH.ramp > .05];
-  { const k = S.power ? clamp(POWER.k, 0, 1) : 0; CK.pools.forEach((l, i) => { l.intensity = (i ? 3.4 : 5.6) * k; }); }
-  if (lit.some((v, i) => !!v !== !!CK.lit[i])) { CK.lit = lit.map(v => v ? 1 : 0); CK.face.userData.tex.redraw(); }
-  // the left screen: the radio page comes up by itself for a few seconds after a new line, unless a page is pinned
-  if (RLOG.length !== CK.radioN) { CK.radioN = RLOG.length; CK.radioT = CK.t; }
-  const pg = CK.page !== 'auto' ? CK.page : CMB.on ? 'mods' : CK.t - CK.radioT < 9 ? 'radio' : 'ship';
-  if (pg !== CK.pageNow) { CK.pageNow = pg; CK.ship.userData.tex.redraw(); }
+  { const k = S.power ? clamp(POWER.k, 0, 1) : 0; CK.pools.forEach(l => { l.intensity = 4.2 * k; }); }
+  mpTick(dt);
   CK.lens.material.color.set(S.power ? 0x63d3d8 : 0x0c1416).multiplyScalar(S.power ? 2 + Math.sin(CK.t * 9) * .3 : 1);
   // the hologram: on with power once the computer is up, only with someone in the seat
   const on = seat && S.power && POWER.k > .95;
@@ -407,14 +588,14 @@ function cockpitTick(dt) {
     { const k = CK.t * 7.3; CK.holo.material.opacity = .84 + .05 * Math.sin(k) * Math.sin(k * 2.71) - (Math.sin(CK.t * .9) > .995 ? .35 : 0); }   // flicker from game time: the same tick gives the same frame
     if ((CK.ts -= dt) <= 0) { CK.ts = .05; const k = holoKey(); if (k !== CK.holoK) { CK.holoK = k; CK.holoTex.redraw(); } }   // redrawn only when what it shows has changed
   }
-  // the screens: the centre pair often, the wings less often, nothing when nobody's near
+  // the screens: the radar and the target often, the others less often, nothing when nobody's near
   if (near && (CK.tr = (CK.tr || 0) - dt) <= 0) {
     CK.tr = .12; CK.n = (CK.n || 0) + 1;
-    CK.nav.userData.tex.redraw(); CK.cargo.userData.tex.redraw();
-    if (CK.n % 3 === 0 || (CMB.on && CK.pageNow === 'mods')) CK.ship.userData.tex.redraw();
+    CK.mfd.radar.m.userData.tex.redraw(); CK.mfd.target.m.userData.tex.redraw();
+    if (CK.n % 2 === 0 || cmbOn()) { CK.mfd.self.m.userData.tex.redraw(); CK.mfd.power.m.userData.tex.redraw(); }
   }
   const f = camFeed();
-  if (f !== CK.feed) { CK.feed = f; CK.camLab[0].userData.tex.redraw(); }
+  if (f !== CK.feed) { CK.feed = f; CK.mfd.target.m.userData.tex.redraw(); }
   // the lean: the body lags behind the ship's acceleration, a few centimetres
   const lv = SH.vel.clone().applyQuaternion(SHIP.quaternion.clone().invert());
   if (CK.pv && dt > 0 && seat && !S.clamped) {

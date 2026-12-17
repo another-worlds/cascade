@@ -40,4 +40,22 @@ const span = Math.max(...ang) - Math.min(...ang) + 34;
 console.log('screens checked', screens.length, 'clipping', clip); clipList.slice(0, 12).forEach(l => console.log('  CLIP', l));
 console.log('cockpit screens', ck.length, 'hidden', hid); hidList.forEach(l => console.log('  HID', l));
 console.log('cockpit arc span', span.toFixed(0) + '°', 'yaws', ang.map(a => a.toFixed(0)).join(' '));
-console.log(clip === 0 && hid === 0 && span < 140 ? 'SCREENS OK' : 'SCREENS FAIL');
+// rule К-8 of ПВ-031 (the cockpit after Drake's Cutter): seen from the eye, no screen's outline overlaps another's or the
+// module panel's; the panel's centre is within 60° right and 50° down and nothing hides it; every key and button is in
+// arm's reach (1.3 m) and inside the head's turn (±110°, +60°/−70°)
+const inv = s.SHIP.quaternion.clone().invert();
+const angE = p => { const l = p.clone().sub(eye).applyQuaternion(inv); return [Math.atan2(-l.x, -l.z) * 180 / Math.PI, Math.atan2(l.y, Math.hypot(l.x, l.z)) * 180 / Math.PI]; };
+const quad = (o, w, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => angE(o.localToWorld(new T.Vector3(x * w / 2, y * h / 2, 0))));
+const sat = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % 4], nx = y2 - y1, ny = x1 - x2;
+  const pa = A.map(([x, y]) => x * nx + y * ny), pb = B.map(([x, y]) => x * nx + y * ny); if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return false; } return true; };
+const outl = s.CK.scr.map(m => ({ n: m.userData.group, q: quad(m.userData.unit, m.geometry.parameters.width + .05, m.geometry.parameters.height + .075) }));
+const mp = s.CK.mpanel, MP = s.CK.mface.geometry.parameters; outl.push({ n: 'module panel', q: quad(mp, MP.width + .03, MP.height + .03) });
+const over = []; for (let i = 0; i < outl.length; i++) for (let j = i + 1; j < outl.length; j++) if (sat(outl[i].q, outl[j].q)) over.push(outl[i].n + ' × ' + outl[j].n);
+const mc = angE(mp.getWorldPosition(new T.Vector3()));
+let mpHid = 0; for (const [x, y] of [[-.4, -.4], [.4, -.4], [.4, .4], [-.4, .4], [0, 0]]) { const p = mp.localToWorld(new T.Vector3(x * MP.width, y * MP.height, .02)), d = eye.distanceTo(p);
+  ray.set(eye, p.clone().sub(eye).normalize()); ray.far = d; const h = ray.intersectObjects(scene.children, true).filter(solid).find(h => !under(h.object, mp) && h.distance < d - .01); if (h) mpHid++; }
+const reach = []; scene.traverse(o => { const id = o.userData && o.userData.pick; if (!id || !(under(o, mp) || s.CK.scr.some(m => under(o, m.userData.unit)))) return;
+  const p = o.getWorldPosition(new T.Vector3()), [yw, pt] = angE(p), d = eye.distanceTo(p); if (d > 1.3 || Math.abs(yw) > 110 || pt < -70 || pt > 60) reach.push(id + ' ' + d.toFixed(2) + ' м ' + yw.toFixed(0) + '° ' + pt.toFixed(0) + '°'); });
+console.log('outlines overlapping', over.length, over.join(', ')); console.log('module panel centre', mc.map(v => v.toFixed(0) + '°').join(' '), 'hidden samples', mpHid); console.log('out of reach', reach.length, reach.slice(0, 6).join(', '));
+const k8 = !over.length && mc[0] >= -60 && mc[1] >= -50 && !mpHid && !reach.length;
+console.log(clip === 0 && hid === 0 && span < 140 && k8 ? 'SCREENS OK' : 'SCREENS FAIL');

@@ -132,7 +132,7 @@ function hud(dt) {
       tbeam: '<b>тяговый луч</b> <b>клик</b> поднять, поставить у зелёного контура <b>колесо</b> ближе, дальше <b>G</b> убрать <b>WASD</b> идти',
       cart: '<b>пульт</b> <b>W/S</b> вдоль направляющей <b>мышь</b> камера мачты <b>клик</b> магнитный захват <b>F</b> вернуть пульт',
       seat: '<b>клик</b> тумблеры на планке под экранами <b>R</b> диспетчер <b>F</b> встать <b>мышь</b> оглядеться',
-      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b>, <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера'
+      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера'
     }[mode] || '';
   }
   // flight readout and the virtual stick
@@ -271,7 +271,7 @@ function placeCamera(dt) {
   SHIP.updateMatrixWorld();
   if (P.mode === 'seat') {
     camera.position.copy(SHIP.localToWorld(SEAT_EYE.clone()));
-    if (flying() && !freeLook()) { P.look.yaw *= Math.exp(-dt * 3); P.look.pitch = lerp(P.look.pitch, SEAT_REST, 1 - Math.exp(-dt * 3)); }
+    seatView(dt);   // free look, F with its cursor, zoom and focus, the way back to the nose (06d)
     camera.position.add(CK.lean.clone().add(V(Math.sin(P.look.yaw) * .07, 0, -Math.abs(Math.sin(P.look.yaw)) * .03)).applyQuaternion(SHIP.quaternion));
     camera.quaternion.copy(SHIP.quaternion).multiply(new T.Quaternion().setFromEuler(new T.Euler(P.look.pitch, P.look.yaw, 0, 'YXZ')));
     cmbHead(dt);
@@ -383,7 +383,7 @@ collectPicks();
     addEventListener('resize', resize); resize();
     placeCamera(0); redrawAll();
     requestAnimationFrame(frame);
-    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, sit: () => act('seat'), now: () => now };
+    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
   } else {
     started = true;
     window.__slice = { plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, PAPER, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,

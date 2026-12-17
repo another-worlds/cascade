@@ -136,10 +136,12 @@ function stand() {
 // ---------- keys ----------
 function onKey(c) {
   if (S.ended) return;
+  if (mfdKey(c)) return;   // Left Alt + arrows, Q, E: the screens (06d, rule К-6)
+  if (c === 'KeyZ' && P.mode === 'seat') { CKV.z = !CKV.z; play('click'); return; }   // free look on and off (rule К-1)
   if (c === 'KeyN') return readPaper();
   if (c === 'KeyH') { hud.keysT = now; $('keys').classList.remove('fade'); return; }   // the key hints on request (ПВ-033 Б-6): they fade again in 6 s
   if (c === 'KeyV') { PIP.off = !PIP.off; play('click'); return say(PIP.off ? 'Угловая камера скрыта. V: вернуть' : 'Угловая камера: показывать, когда нужна'); }
-  if (c === 'KeyF') { if (P.mode === 'seat' && flying()) return;   // in flight F is held to look around (free look, 06d)
+  if (c === 'KeyF') { if (P.mode === 'seat' && flying()) return;   // in flight F is held for the interaction cursor (06d)
     if (P.mode === 'seat') return stand(); if (P.mode === 'cart') { P.mode = 'walk'; play('click'); say('Пульт на ручке тележки'); return; } }
   if (c === 'KeyG' && P.mode === 'walk') return tbToggle();
   if (c === 'KeyE' && P.mode === 'walk') return act(FOCUS && FOCUS.id);

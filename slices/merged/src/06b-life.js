@@ -129,7 +129,7 @@ function lifeTick(dt) {
   POWER.swT = lerp(POWER.swT, POWER.sw, 1 - Math.exp(-dt * 22)); SH.props.sw.rotation.x = lerp(.5, -.5, POWER.swT);
   SH.props.pwLamp.material.color.set(S.power ? 0x7fd8a0 : 0xe2574c).multiplyScalar(S.power ? 2.4 : (t % 1.2 < .6 ? 2.4 : .4));
   COMM_T = Math.max(0, COMM_T - dt); SH.props.commCap.position.y = COMM_T > 0 ? .012 : .03;
-  SH.props.commCap.material.color.set(0xf0b22e).multiplyScalar(S.power ? 1.2 + .8 * Math.max(0, Math.sin(t * 3)) * (S.clamped && !S.clear ? 1 : 0) : .15);
+  SH.props.commCap.material.color.set(0xf0b22e).multiplyScalar(S.power ? .55 + 1.2 * Math.max(0, Math.sin(t * 3)) * (S.clamped && !S.clear ? 1 : 0) : .12);   // dim unless the dispatcher waits
   // the boot: lights come up one after another
   if (POWER.boot >= 0 && POWER.boot < 3) POWER.boot += dt;
   POWER.k = S.power ? (POWER.boot < 0 || POWER.boot >= 3 ? 1 : clamp(POWER.boot / 2.2, 0, 1)) : 0;

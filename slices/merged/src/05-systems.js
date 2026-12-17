@@ -215,12 +215,13 @@ if (!TEST) {
     if (!started) return;
     audioStart();
     if (!locked && !lockFailed) { askLock(); return; }
-    if (e.button === 2) { CK.rmb = true; e.preventDefault(); return; }
+    if (e.button === 2) { e.preventDefault(); if (seatFocus()) return; CK.rmb = true; return; }   // in F the right button focuses (06d)
     if (locked) { if (e.button === 0) { if (flying() && !freeLook()) FIRE.down = true; else click(); } return; }   // in flight the left button fires (06j)
     down = { x: e.clientX, y: e.clientY, b: e.button };
   });
   addEventListener('mouseup', e => { if (e.button === 2) CK.rmb = false; if (e.button === 0) FIRE.down = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', e => { if (started && seatWheel(e.deltaY)) e.preventDefault(); }, { passive: false });   // F: zoom by steps (06d)
   addEventListener('mouseup', e => {
     if (!down) return; const d = down; down = null;
     if (d.b === 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) click();
@@ -230,7 +231,7 @@ if (!TEST) {
     if (!locked && !(lockFailed && (e.buttons & 3))) return;
     const mx = e.movementX || 0, my = e.movementY || 0;
     if (flying() && !freeLook()) { STICK.x = clamp(STICK.x + mx * .0028, -1, 1); STICK.y = clamp(STICK.y + my * .0028, -1, 1); return; }
-    if (P.mode === 'seat') { P.look.yaw = clamp(P.look.yaw - mx * .0022, -2.2, 2.2); P.look.pitch = clamp(P.look.pitch - my * .0022, -1.1, 1.0); return; }
+    if (P.mode === 'seat') { seatMouse(mx, my); return; }   // the head or the F cursor (06d)
     if (P.mode === 'cart') { RCAM.yaw = clamp(RCAM.yaw - mx * .003, -1.3, 1.3); RCAM.pitch = clamp(RCAM.pitch - my * .004, -1.2, 1.5); return; }
     P.yaw -= mx * .0022; P.pitch = clamp(P.pitch - my * .0022, -1.45, 1.45);
   });
@@ -243,9 +244,10 @@ const ray = new T.Raycaster();
 let FOCUS = null;
 const BTN_NAME = { take: 'Взять заказ', load: 'Погрузить', clean: 'Принять без замечаний', clause: 'Принять с оговоркой', pay: 'Получить расчёт', back: 'Взять обратный груз' };
 function pickUnder() {
-  if (P.mode === 'read' || P.mode === 'cart' || (flying() && !freeLook())) return null;   // in flight, only while looking around (hold F or the right button)
+  if (P.mode === 'read' || P.mode === 'cart' || (flying() && !freeLook())) return null;   // in flight, only in F or while looking around (06d)
   if (TB.on && P.mode === 'walk') return TB.focus;
-  ray.setFromCamera({ x: 0, y: 0 }, camera); ray.far = 3.6;
+  // in F (06d) the ray goes from the cursor and reaches only as far as an arm (rule К-3); elsewhere from the centre
+  if (fMode()) { ray.setFromCamera({ x: CKV.cx, y: CKV.cy }, camera); ray.far = 1.3; } else { ray.setFromCamera({ x: 0, y: 0 }, camera); ray.far = 3.6; }
   const hits = ray.intersectObjects(PICKS, false).filter(h => shown(h.object));
   if (!hits.length) return null;
   const h = hits[0], id = h.object.userData.pick;
