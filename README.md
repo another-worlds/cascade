@@ -25,6 +25,9 @@ mass, water and energy stay exact, and every change a player made survives.
 | 1. Foundation | 1.1 Two servers pass write authority without loss | later |
 
 All checkpoints: [docs/checkpoints.md](docs/checkpoints.md).
+Features and the roadmap: [the project board](https://github.com/users/MikeEgorshev/projects/3)
+(issues from `docs/plans` and `docs/design`; status идея / в работе / готово,
+priority важно / потом, weekly sprints).
 
 ## Try it
 
