@@ -48,30 +48,29 @@ if (V2.on) {
   }
   for (const sx of [-1, 1]) loft2(K.body, sx, sec2, matOf);
   // ---------- the side nacelles: eight-sided boxes on their own centre line, intake forward, exhausts aft ----------
-  const secN = st => { const hw = st.w, hh = (st.yt - st.yb) / 2, cy = (st.yb + st.yt) / 2, c = Math.min(hw, hh) * .35;
-    return [[0, -hh], [hw - c, -hh], [hw, -hh + c], [hw, hh - c], [hw - c, hh], [0, hh]].map(([x, y]) => [x, y + cy]); };
+  const secN = st => { const r = st.w, cy = (st.yb + st.yt) / 2, n = 6; const P = [];
+    for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + i / n * Math.PI; P.push([Math.cos(a) * r, Math.sin(a) * r + cy]); } return P; };   // a half of a twelve-sided ring
   for (const sx of [-1, 1]) for (const half of [-1, 1]) {
-    // each nacelle is two halves (inboard, outboard) lofted about its centre line
-    const st2 = K.nacelle.map(st => Object.assign({}, st));
-    const m = loft2(st2, half, secN, (k, j) => j === 0 ? 1 : j >= 3 ? 0 : 2);
-    m.position.x = sx * st2[2].x;
+    const m = loft2(K.nacelle, half, secN, (k, j) => j <= 1 ? 1 : j === 2 ? 2 : 0);
+    m.position.x = sx * K.nacelle[2].x;
   }
   for (const sx of [-1, 1]) {
-    const last = K.nacelle[K.nacelle.length - 1], cx = sx * last.x, cy = (last.yb + last.yt) / 2;
-    // two exhaust bells side by side in each nacelle's tail, with their glow
-    for (const dy of [-1.7, 1.7]) {
-      const bell = new T.Mesh(new T.CylinderGeometry(1.5, 1.2, 1.2, 20, 1, true), dark); bell.rotation.x = Math.PI / 2; bell.position.set(cx, cy + dy, last.z + .5); g.add(bell);
-      const ring = new T.Mesh(new T.TorusGeometry(1.35, .1, 8, 28), glow(0x7fc8ff, 2.0)); ring.position.set(cx, cy + dy, last.z + 1.05); g.add(ring);
-      const thr = new T.Mesh(new T.CircleGeometry(1.3, 20), new T.MeshBasicMaterial({ color: 0x0 })); thr.position.set(cx, cy + dy, last.z + 1.0); g.add(thr);
-    }
-    const first = K.nacelle[0];
-    const ink = new T.Mesh(new T.CircleGeometry(2.2, 8), dark); ink.position.set(sx * first.x, (first.yb + first.yt) / 2, first.z - .02); ink.rotation.y = Math.PI; g.add(ink);
-    // the wing from the hull to the nacelle: a thin swept plate at the nacelle's mid height, graphite under, paint on top
-    const wing = new T.Shape(); const wz0 = -8, wz1 = 26, xin = 10.5, xout = 15;
-    wing.moveTo(xin, wz0); wing.lineTo(xout, wz0 + 4); wing.lineTo(xout, wz1); wing.lineTo(xin, wz1); wing.closePath();
-    const wg = new T.ExtrudeGeometry(wing, { depth: .7, bevelEnabled: false }); wg.rotateX(Math.PI / 2);
-    const wm = new T.Mesh(wg, [paint, dark]); wm.scale.x = sx; wm.position.y = 8.9; wm.castShadow = true; g.add(wm);
-    blinker(g, sx * 30.2, 8.4, -6, sx < 0 ? 0xe2574c : 0x7fd8a0, 1.6, sx < 0 ? 0 : .5, 1.4);
+    const N0 = K.nacelle[0], NL = K.nacelle[K.nacelle.length - 1], cx = sx * NL.x, cy = (NL.yb + NL.yt) / 2;
+    // one big round exhaust: a bell, its glowing ring, a dark throat; a round intake with a grey lip forward
+    const bell = new T.Mesh(new T.CylinderGeometry(3.6, 3.0, 1.8, 24, 1, true), dark); bell.rotation.x = Math.PI / 2; bell.position.set(cx, cy, NL.z + .8); g.add(bell);
+    const ring = new T.Mesh(new T.TorusGeometry(3.2, .18, 10, 36), glow(0x7fc8ff, 2.0)); ring.position.set(cx, cy, NL.z + 1.6); g.add(ring);
+    const thr = new T.Mesh(new T.CircleGeometry(3.1, 24), new T.MeshBasicMaterial({ color: 0x0 })); thr.position.set(cx, cy, NL.z + 1.55); g.add(thr);
+    const lip = new T.Mesh(new T.TorusGeometry(2.1, .3, 8, 24), mid); lip.position.set(sx * N0.x, (N0.yb + N0.yt) / 2, N0.z - .1); g.add(lip);
+    const ink = new T.Mesh(new T.CircleGeometry(2.0, 24), dark); ink.position.set(sx * N0.x, (N0.yb + N0.yt) / 2, N0.z - .05); ink.rotation.y = Math.PI; g.add(ink);
+    // the wing from the hull's side to the nacelle, a thin swept plate at mid height
+    const plate = (pts, y, t) => { const sh = new T.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) sh.lineTo(p[0], p[1]); sh.closePath();
+      const geo = new T.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); geo.rotateX(Math.PI / 2); const m = new T.Mesh(geo, [paint, dark]); m.scale.x = sx; m.position.y = y + t / 2; m.castShadow = true; g.add(m); return m; };
+    plate([[10.5, -9], [15.2, -6], [15.2, 26], [10.5, 26]], 8.4, .9);
+    // the blade outboard of the nacelle: a thin trapezoid to the 60 m span, swept back, amber on its tip
+    const B = K.blade;
+    plate([[B.x0, B.z0], [B.x1, B.z0 + B.sweep], [B.x1, B.z1], [B.x0, B.z1 - 2]], B.y, B.t);
+    { const tip = slab(Math.min(sx * B.x1, sx * (B.x1 + .15)), Math.max(sx * B.x1, sx * (B.x1 + .15)), B.y - B.t / 2, B.y + B.t / 2, B.z0 + B.sweep, B.z1, amber); tip.castShadow = false; g.add(tip); }
+    blinker(g, sx * (B.x1 + .3), B.y, B.z0 + B.sweep + 1, sx < 0 ? 0xe2574c : 0x7fd8a0, 1.6, sx < 0 ? 0 : .5, 1.4);
   }
   // ---------- the main engine: a wide oval in the tail above the ramp ----------
   { const tail = K.body[K.body.length - 2];

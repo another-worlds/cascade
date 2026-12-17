@@ -38,8 +38,11 @@ const SHAPE = (() => {
       const Z0 = -50, Y0 = 1.0;
       const secV2 = ([z, t, b, w]) => { const h = t - b; return { z: z + Z0, w, yb: b + Y0, yt: t + Y0, cb: Math.min(w * .5, h * .14), ct: Math.min(w * .45, h * .16), ym: b + Y0 + h * .42, s: Math.min(.5, w * .04) }; };
       // the side nacelles of the plan: 37..88 m from the nose, x 14.3..30 m, about 9 m tall around y 7 (the cut-away's aft engine)
-      const nac = (z, w, h, x) => ({ z: z + Z0, x, w, yb: 7.4 - h / 2 + Y0, yt: 7.4 + h / 2 + Y0 });
-      return { rows: ROWS, body: ROWS.map(secV2), nacelle: [nac(37, 3.0, 3.0, 20.5), nac(40, 6.6, 7.2, 22.0), nac(46, 7.85, 9.0, 22.2), nac(80, 7.85, 9.0, 22.2), nac(86, 7.0, 8.2, 22.2), nac(88.5, 6.2, 7.2, 22.2)],
+      // (round in section, as the cut-away's aft engine and the reference views show: a thick cylinder with a round intake
+      // forward and a big round exhaust aft; the plan's 60 m span is the nacelle plus a thin blade outboard of it)
+      const nac = (z, r) => ({ z: z + Z0, x: 19, w: r, yb: 7.4 - r + Y0, yt: 7.4 + r + Y0 });
+      return { rows: ROWS, body: ROWS.map(secV2), nacelle: [nac(37, 2.4), nac(39.5, 3.9), nac(44, 4.5), nac(80, 4.5), nac(85.5, 4.2), nac(88.5, 3.7)],
+        blade: { x0: 23.3, x1: 30, z0: 46 + Z0, z1: 82 + Z0, sweep: 7, t: .6, y: 7.4 + Y0 },
         turrets: [34 + Z0, 61 + Z0], decks: { low: 1.7 + Y0, lowTop: 6.8 + Y0, up: 7.1 + Y0, upTop: 12.3 + Y0 }, size: [90, 60, 20] };
     })(),
   };
