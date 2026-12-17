@@ -11,6 +11,12 @@ const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: []
 // (#ship=v2, the 90 m K-12 being built: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
 const V2ON = /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
 const CK_OFF = V2ON ? V(0, 6.9, -31.1) : V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
+// where the ship stands in a dock, relative to the old K-12's spot: the 90 m v2 stands 24.7 m further in, so the foot of its
+// ramp (hold floor 2.7, hinge at z 34, 7.9 m at 20°) lands where the old ramp's foot was (z 16.75): the docks' cargo lanes,
+// the port's cart and lift and the hub's crane keep their places behind the ship
+const DOCKOFF = V2ON ? V(0, 0, 16.75 - (34 + 7.9 * Math.cos(20 * Math.PI / 180))) : V(0, 0, 0);
+SHIP.position.add(DOCKOFF);
+if (V2ON) { HOLD[0].set(-2.4, 3.35, 25.8); HOLD[1].set(2.4, 3.35, 25.8); }   // v2: the two slots by the ramp in its hold (02s6)
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {

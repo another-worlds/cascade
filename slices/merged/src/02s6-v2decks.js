@@ -36,7 +36,7 @@ if (V2.on) {
       box2(-w, w, y1, y1 + .2, z0, z1, C.ceil);
       for (const s of [-1, 1]) box2(Math.min(s * w, s * (w + .25)), Math.max(s * w, s * (w + .25)), y0, y1, z0, z1, C.wall, true);
     } else for (const s of [-1, 1]) V2.sol.push({ x0: Math.min(s * w, s * (w + .25)), x1: Math.max(s * w, s * (w + .25)), y0, y1: y0 + 2, z0, z1 });
-    ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light });
+    ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light, tail: o.tail });
     if (!o.canopy) for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
     V2.walk.push({ x0: -w + .3, x1: w - .3, z0: z0 - .02, z1: z1 + .02, h: y0 });   // floors meet under the walls: no gap to fall into
     if (name) { const sg = screen(g, Math.min(2.4, w), .32, 256, 40, (c, w2, h2) => label(c, w2, h2, name, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, Math.min(y1 - .4, y0 + 2.9), z1 - .14), Math.PI); sg.castShadow = false; }
@@ -61,7 +61,7 @@ if (V2.on) {
   // ---------- lower deck ----------
   R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ');
   R.bayM = room('low', -21.5, 6.0, 'ДЕСАНТНЫЙ ОТСЕК · МЕДПОСТ', { light: true });
-  R.hold = room('low', 6.0, 33.0, 'ТРЮМ', { light: true });
+  R.hold = room('low', 6.0, 34.0, 'ТРЮМ', { light: true, tail: true });   // open at the back for the ramp
   box2(-R.bayF.w, R.bayF.w, D.low, D.lowTop, -35.8, -35.5, C.wallD, true);   // the forward bay's front wall
   // the walls across: between two rooms one wall as wide as the wider of them, so no step leaves a gap onto the skin (which is
   // one-sided); the last room of each deck gets a closed end; the first one's front wall is the dash or the bay's front
@@ -70,6 +70,9 @@ if (V2.on) {
     for (let i = 0; i < L2.length; i++) {
       const r = L2[i], nx = L2[i + 1];
       if (nx) { const w = Math.max(r.w, nx.w) + .25; partition(y0, y1, r.z1, w, Math.min(r.door, nx.door)); }
+      else if (r.tail) { const dw = 6.6, dh = 5.0;   // the ramp's opening, 6.6 x 5 m, framed in amber
+        box2(-r.w - .25, -dw / 2, y0, y1, r.z1 - .3, r.z1, C.wallD, true); box2(dw / 2, r.w + .25, y0, y1, r.z1 - .3, r.z1, C.wallD, true); box2(-dw / 2, dw / 2, y0 + dh, y1, r.z1 - .3, r.z1, C.wallD);
+        for (const sx of [-1, 1]) box2(sx * dw / 2 - .08, sx * dw / 2 + .08, y0, y0 + dh, r.z1 - .32, r.z1 + .02, C.orange); }
       else box2(-r.w - .25, r.w + .25, y0, y1, r.z1, r.z1 + .3, C.wallD, true);
       // and the steps between widths: a short wall along the room's end where the neighbour is wider
       if (nx && Math.abs(nx.w - r.w) > .05) { const a = Math.min(nx.w, r.w), b = Math.max(nx.w, r.w), z = r.z1; for (const sgn of [-1, 1]) box2(Math.min(sgn * a, sgn * b), Math.max(sgn * a, sgn * b), y1, y1 + .2, z - .15, z + .15, C.ceil); }
@@ -123,12 +126,18 @@ if (V2.on) {
   for (const x of [-2.5, 2.5]) { box2(x - .5, x + .5, D.low, D.low + .8, -1, 2, C.ceil, true); box2(x - .45, x + .45, D.low + .8, D.low + .95, -.95, 1.95, std({ color: 0xe9e6df, roughness: .8 })); }
   // the cargo hold: the mag grid on the floor (four rows of two slots), the ramp in the tail (down when docked: later, step 3)
   for (const x of [-2.4, 2.4]) for (let i = 0; i < 4; i++) { const z = 9 + i * 5.6; for (const [a, b, c2, d] of [[x - 1.15, x + 1.15, z - 2.4, z - 2.35], [x - 1.15, x + 1.15, z + 2.35, z + 2.4], [x - 1.15, x - 1.1, z - 2.4, z + 2.4], [x + 1.1, x + 1.15, z - 2.4, z + 2.4]]) box2(a, b, D.low, D.low + .01, c2, d, C.teal).castShadow = false; }
-  box2(-3.2, 3.2, D.low - .25, D.low, 33.3, 36.5, C.trim);   // the ramp, up (it is the tail's floor for now)
+  // the ramp: hinged at the hold's floor edge (z 34), 7.9 m long, 20° down to the hangar floor when open, upright when shut;
+  // it follows SH.ramp as the old ship's did, so opening it on the pad and shutting it before take-off work unchanged
+  { const rp = V2.rampPiv = new T.Group(); rp.position.set(0, D.low, 34); g.add(rp);
+    const deck = new T.Mesh(new T.BoxGeometry(6.4, .25, 7.9), C.trim); deck.position.set(0, -.125, 3.95); deck.castShadow = deck.receiveShadow = true; rp.add(deck);
+    for (const x of [-2.8, 2.8]) { const st = new T.Mesh(new T.BoxGeometry(.25, .3, 7.9), C.orange); st.position.set(x, .02, 3.95); rp.add(st); } }
+  V2.anchor = { rampHinge: V(0, D.low, 34), rampFoot: V(0, 0, 34 + 7.9 * Math.cos(20 * Math.PI / 180)), slotZ: 25.8, lanes: [-2.4, 2.4] };
   V2.R = R;
 }
 // the lifts: E on one calls it to the other deck; whoever stands on it goes with it (07-hud/05: V2.walk reads its height)
 function v2LiftTick(dt) {
   if (!V2.on || !V2.lifts) return;
+  if (V2.rampPiv) V2.rampPiv.rotation.x = lerp(-Math.PI / 2, 20 * Math.PI / 180, clamp(SH.ramp, 0, 1));   // shut upright .. open 20° down
   for (const L of V2.lifts) {
     if (Math.abs(L.y - L.to) > .001) { const v = 2.0 * dt; L.y += clamp(L.to - L.y, -v, v); L.m.position.y = L.y; }
   }

@@ -485,6 +485,12 @@ const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: []
 // (#ship=v2, the 90 m K-12 being built: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
 const V2ON = /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
 const CK_OFF = V2ON ? V(0, 6.9, -31.1) : V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
+// where the ship stands in a dock, relative to the old K-12's spot: the 90 m v2 stands 24.7 m further in, so the foot of its
+// ramp (hold floor 2.7, hinge at z 34, 7.9 m at 20°) lands where the old ramp's foot was (z 16.75): the docks' cargo lanes,
+// the port's cart and lift and the hub's crane keep their places behind the ship
+const DOCKOFF = V2ON ? V(0, 0, 16.75 - (34 + 7.9 * Math.cos(20 * Math.PI / 180))) : V(0, 0, 0);
+SHIP.position.add(DOCKOFF);
+if (V2ON) { HOLD[0].set(-2.4, 3.35, 25.8); HOLD[1].set(2.4, 3.35, 25.8); }   // v2: the two slots by the ramp in its hold (02s6)
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {
@@ -914,6 +920,7 @@ const SHAPE = (() => {
         [18.7, 11.3, .9, 4.0], [22.1, 11.2, .25, 4.9], [25.5, 11.8, 0, 5.4], [28.5, 13.9, 0, 5.9], [34.2, 13.6, 0, 6.9], [39.7, 13.7, .4, 8.5],
         [42, 14.0, .6, 11.5], [50, 14.3, .6, 12.5], [57.5, 14.7, .6, 12.0], [64, 15.0, .6, 11.8], [66.5, 15.1, .6, 7.0], [71, 15.2, .8, 6.8],
         [72.7, 12.9, 1.2, 6.6], [78, 12.4, 2.0, 6.3], [84, 11.0, 1.8, 6.5], [89, 8.4, 5.2, 4.0]];
+      // (the hold ends at z 34 = 84 m from the nose, where the ramp drops out of the open tail: 02s5 cuts the body there)
       const Z0 = -50, Y0 = 1.0;
       const secV2 = ([z, t, b, w]) => { const h = t - b; return { z: z + Z0, w, yb: b + Y0, yt: t + Y0, cb: Math.min(w * .5, h * .14), ct: Math.min(w * .45, h * .16), ym: b + Y0 + h * .42, s: Math.min(.5, w * .04) }; };
       // the side nacelles of the plan: 37..88 m from the nose, x 14.3..30 m, about 9 m tall around y 7 (the cut-away's aft engine)
@@ -1178,7 +1185,7 @@ if (V2.on) {
   }
   const MATS = [paint, dark, mid, amber, glassV];
   // a loft for one side through the stations; the faces are sorted into the materials; flat shading
-  function loft2(stations, sx, section, matFn, caps = true) {
+  function loft2(stations, sx, section, matFn, caps = true, capB = caps) {
     const S = stations.map(st => section(st).map(([x, y]) => V(sx * x, y, st.z)));
     const tris = MATS.map(() => []);
     const add = (mi, a, b, c) => tris[mi].push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
@@ -1186,7 +1193,7 @@ if (V2.on) {
       const a = S[k][j], b = S[k][j + 1], c = S[k + 1][j + 1], d = S[k + 1][j], mi = matFn(k, j);
       if (sx < 0) { add(mi, a, d, c); add(mi, a, c, b); } else { add(mi, a, b, c); add(mi, a, c, d); }   // faces point out
     }
-    if (caps) for (const [R, back] of [[S[0], false], [S[S.length - 1], true]]) {
+    for (const [R, back] of [[S[0], false], [S[S.length - 1], true]]) { if (back ? !capB : !caps) continue;
       const c = R.reduce((v, p) => v.add(p), V()).divideScalar(R.length);
       for (let j = 0; j < R.length - 1; j++) { const [a, b] = (back === (sx < 0)) ? [R[j], R[j + 1]] : [R[j + 1], R[j]]; add(back ? 1 : 0, c, a, b); }
     }
@@ -1195,7 +1202,12 @@ if (V2.on) {
     geo.setAttribute('position', new T.Float32BufferAttribute(all, 3)); geo.computeVertexNormals();
     const m = new T.Mesh(geo, MATS); m.castShadow = m.receiveShadow = true; g.add(m); V2.meshes.push(m); return m;
   }
-  for (const sx of [-1, 1]) loft2(K.body, sx, sec2, matOf);
+  // the body to the hold's aft end (z 34) is open at the back: the ramp drops out of it; over the opening the tail's upper
+  // half carries the main engine (the rows from z 34 on, cut at the hold's ceiling)
+  const iT = K.body.findIndex(st => st.z >= 34 - .01), BODY = K.body.slice(0, iT + 1);
+  for (const sx of [-1, 1]) loft2(BODY, sx, sec2, matOf, true, false);
+  { const TAIL = K.body.slice(iT).map(st => { const yb = Math.max(st.yb, 8.0), h = st.yt - yb; return Object.assign({}, st, { yb, cb: Math.min(st.cb, h * .2), ym: yb + h * .3 }); });
+    for (const sx of [-1, 1]) loft2(TAIL, sx, sec2, (k, j) => j <= 3 ? 1 : j === 4 ? 3 : 0, true, true); }
   // ---------- the side nacelles: eight-sided boxes on their own centre line, intake forward, exhausts aft ----------
   const secN = st => { const r = st.w, cy = (st.yb + st.yt) / 2, n = 6; const P = [];
     for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + i / n * Math.PI; P.push([Math.cos(a) * r, Math.sin(a) * r + cy]); } return P; };   // a half of a twelve-sided ring
@@ -1289,7 +1301,7 @@ if (V2.on) {
       box2(-w, w, y1, y1 + .2, z0, z1, C.ceil);
       for (const s of [-1, 1]) box2(Math.min(s * w, s * (w + .25)), Math.max(s * w, s * (w + .25)), y0, y1, z0, z1, C.wall, true);
     } else for (const s of [-1, 1]) V2.sol.push({ x0: Math.min(s * w, s * (w + .25)), x1: Math.max(s * w, s * (w + .25)), y0, y1: y0 + 2, z0, z1 });
-    ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light });
+    ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light, tail: o.tail });
     if (!o.canopy) for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
     V2.walk.push({ x0: -w + .3, x1: w - .3, z0: z0 - .02, z1: z1 + .02, h: y0 });   // floors meet under the walls: no gap to fall into
     if (name) { const sg = screen(g, Math.min(2.4, w), .32, 256, 40, (c, w2, h2) => label(c, w2, h2, name, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, Math.min(y1 - .4, y0 + 2.9), z1 - .14), Math.PI); sg.castShadow = false; }
@@ -1314,7 +1326,7 @@ if (V2.on) {
   // ---------- lower deck ----------
   R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ');
   R.bayM = room('low', -21.5, 6.0, 'ДЕСАНТНЫЙ ОТСЕК · МЕДПОСТ', { light: true });
-  R.hold = room('low', 6.0, 33.0, 'ТРЮМ', { light: true });
+  R.hold = room('low', 6.0, 34.0, 'ТРЮМ', { light: true, tail: true });   // open at the back for the ramp
   box2(-R.bayF.w, R.bayF.w, D.low, D.lowTop, -35.8, -35.5, C.wallD, true);   // the forward bay's front wall
   // the walls across: between two rooms one wall as wide as the wider of them, so no step leaves a gap onto the skin (which is
   // one-sided); the last room of each deck gets a closed end; the first one's front wall is the dash or the bay's front
@@ -1323,6 +1335,9 @@ if (V2.on) {
     for (let i = 0; i < L2.length; i++) {
       const r = L2[i], nx = L2[i + 1];
       if (nx) { const w = Math.max(r.w, nx.w) + .25; partition(y0, y1, r.z1, w, Math.min(r.door, nx.door)); }
+      else if (r.tail) { const dw = 6.6, dh = 5.0;   // the ramp's opening, 6.6 x 5 m, framed in amber
+        box2(-r.w - .25, -dw / 2, y0, y1, r.z1 - .3, r.z1, C.wallD, true); box2(dw / 2, r.w + .25, y0, y1, r.z1 - .3, r.z1, C.wallD, true); box2(-dw / 2, dw / 2, y0 + dh, y1, r.z1 - .3, r.z1, C.wallD);
+        for (const sx of [-1, 1]) box2(sx * dw / 2 - .08, sx * dw / 2 + .08, y0, y0 + dh, r.z1 - .32, r.z1 + .02, C.orange); }
       else box2(-r.w - .25, r.w + .25, y0, y1, r.z1, r.z1 + .3, C.wallD, true);
       // and the steps between widths: a short wall along the room's end where the neighbour is wider
       if (nx && Math.abs(nx.w - r.w) > .05) { const a = Math.min(nx.w, r.w), b = Math.max(nx.w, r.w), z = r.z1; for (const sgn of [-1, 1]) box2(Math.min(sgn * a, sgn * b), Math.max(sgn * a, sgn * b), y1, y1 + .2, z - .15, z + .15, C.ceil); }
@@ -1376,12 +1391,18 @@ if (V2.on) {
   for (const x of [-2.5, 2.5]) { box2(x - .5, x + .5, D.low, D.low + .8, -1, 2, C.ceil, true); box2(x - .45, x + .45, D.low + .8, D.low + .95, -.95, 1.95, std({ color: 0xe9e6df, roughness: .8 })); }
   // the cargo hold: the mag grid on the floor (four rows of two slots), the ramp in the tail (down when docked: later, step 3)
   for (const x of [-2.4, 2.4]) for (let i = 0; i < 4; i++) { const z = 9 + i * 5.6; for (const [a, b, c2, d] of [[x - 1.15, x + 1.15, z - 2.4, z - 2.35], [x - 1.15, x + 1.15, z + 2.35, z + 2.4], [x - 1.15, x - 1.1, z - 2.4, z + 2.4], [x + 1.1, x + 1.15, z - 2.4, z + 2.4]]) box2(a, b, D.low, D.low + .01, c2, d, C.teal).castShadow = false; }
-  box2(-3.2, 3.2, D.low - .25, D.low, 33.3, 36.5, C.trim);   // the ramp, up (it is the tail's floor for now)
+  // the ramp: hinged at the hold's floor edge (z 34), 7.9 m long, 20° down to the hangar floor when open, upright when shut;
+  // it follows SH.ramp as the old ship's did, so opening it on the pad and shutting it before take-off work unchanged
+  { const rp = V2.rampPiv = new T.Group(); rp.position.set(0, D.low, 34); g.add(rp);
+    const deck = new T.Mesh(new T.BoxGeometry(6.4, .25, 7.9), C.trim); deck.position.set(0, -.125, 3.95); deck.castShadow = deck.receiveShadow = true; rp.add(deck);
+    for (const x of [-2.8, 2.8]) { const st = new T.Mesh(new T.BoxGeometry(.25, .3, 7.9), C.orange); st.position.set(x, .02, 3.95); rp.add(st); } }
+  V2.anchor = { rampHinge: V(0, D.low, 34), rampFoot: V(0, 0, 34 + 7.9 * Math.cos(20 * Math.PI / 180)), slotZ: 25.8, lanes: [-2.4, 2.4] };
   V2.R = R;
 }
 // the lifts: E on one calls it to the other deck; whoever stands on it goes with it (07-hud/05: V2.walk reads its height)
 function v2LiftTick(dt) {
   if (!V2.on || !V2.lifts) return;
+  if (V2.rampPiv) V2.rampPiv.rotation.x = lerp(-Math.PI / 2, 20 * Math.PI / 180, clamp(SH.ramp, 0, 1));   // shut upright .. open 20° down
   for (const L of V2.lifts) {
     if (Math.abs(L.y - L.to) > .001) { const v = 2.0 * dt; L.y += clamp(L.to - L.y, -v, v); L.m.position.y = L.y; }
   }
@@ -2372,6 +2393,8 @@ function walkWorld() {
     for (const w of V2.walk) A2.push({ o: so, x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, h: w.h });
     for (const b of V2.sol) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
     for (const b of SOL) if (b.ck && !(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });   // the bridge's consoles and dash (CKROOT)
+    // the ramp, when it is down: from the hold's floor (2.7 at z 34) to the hangar floor at 20°
+    if (SH.ramp > .98) A2.push({ o: so, x0: -3.0, x1: 3.0, z0: 33.9, z1: V2.anchor.rampFoot.z, h: (x, z) => Math.max(0, V2.D.low - (z - 34) * Math.tan(20 * Math.PI / 180)) });
     for (const L of V2.lifts) {
       A2.push({ o: so, x0: L.x - L.wx / 2 + .1, x1: L.x + L.wx / 2 - .1, z0: L.z - L.wz / 2 + .1, z1: L.z + L.wz / 2 - .1, h: L.y, prio: true });   // in the shaft the platform is the floor
       // the shaft is a hole on the deck the platform is not at
@@ -2533,10 +2556,20 @@ function grip(p) { ARM.carry = p; GANTRY.grip = true; putAt(p, HUB, V(GANTRY.x, 
 function release(p, parent, pos, where, slot) { ARM.carry = null; GANTRY.grip = false; putAt(p, parent, pos); p.where = where; p.slot = slot; play('clunk'); }
 function armJob(jobs, done) {
   const st = [{ k: 'call', f: () => { ROOF.target = 1; } }, { k: 'wait', d: 2.4 }];
-  for (const j of jobs) st.push(
+  if (V2ON) st[0] = { k: 'call', f: () => { RAMP.target = 1; } };   // v2 has no roof hatch: the ramp
+  for (const j of jobs) {
+    // v2: to the ship the crane sets the pallet at the ramp's foot and the ramp draws it in; from the ship the ramp brings it out
+    const v2in = V2ON && j.where === 'hold', v2out = V2ON && j.parent === HUB && j.from.y > 1;
+    const foot = j2 => SHIP.localToWorld(V(j2.x, .0, V2.anchor.rampFoot.z));
+    if (v2out) { const L = j.from.clone(), ll = SHIP.worldToLocal(L.clone()); st.push({ k: 'slide', p: j.p, dur: 3.2, pts: [ll.clone(), V(ll.x, 3.35, 34), V(ll.x, .02, V2.anchor.rampFoot.z)] }); j.from = foot(ll); }
+    const w = v2in ? foot(j.pos) : j.w;
+    st.push(
     { k: 'move', h: 13.5 }, { k: 'move', x: j.from.x, z: j.from.z }, { k: 'move', h: j.from.y + 2.45 }, { k: 'call', f: () => grip(j.p) }, { k: 'wait', d: .5 },
-    { k: 'move', h: 13.5 }, { k: 'move', x: j.w.x, z: j.w.z }, { k: 'move', h: j.w.y + 2.45 }, { k: 'call', f: () => { release(j.p, j.parent, j.pos, j.where, j.slot); ARM.done++; redrawAll(); } }, { k: 'wait', d: .4 });
-  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: -6 }, { k: 'call', f: () => { ROOF.target = 0; } }, { k: 'wait', d: 2.2 });
+    { k: 'move', h: 13.5 }, { k: 'move', x: w.x, z: w.z }, { k: 'move', h: w.y + 2.45 },
+    v2in ? { k: 'call', f: () => { release(j.p, HUB, HUB.worldToLocal(w.clone()), 'ramp', -1); } } : { k: 'call', f: () => { release(j.p, j.parent, j.pos, j.where, j.slot); ARM.done++; redrawAll(); } }, { k: 'wait', d: .4 });
+    if (v2in) st.push({ k: 'slide', p: j.p, dur: 3.2, pts: [V(j.pos.x, .02, V2.anchor.rampFoot.z), V(j.pos.x, 3.35, 34), j.pos.clone()], end: () => { j.p.where = 'hold'; j.p.slot = j.slot; play('clunk'); ARM.done++; redrawAll(); } });
+  }
+  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: -6 }, { k: 'call', f: () => { ROOF.target = 0; if (V2ON) RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
   ARM.q = st; ARM.step = null; ARM.done = 0; ARM.busy = true; ARM.after = done;
 }
 function armTick(dt) {
@@ -2556,6 +2589,12 @@ function armTick(dt) {
     }
     if (done) ARM.step = null;
   } else if (st.k === 'wait' && st.t >= st.d) ARM.step = null;
+  else if (st.k === 'slide') {   // v2: the ramp's mag strip draws a pallet up into its slot (or out of it), ship-local points
+    const u = clamp(st.t / st.dur, 0, 1), n = st.pts.length - 1, f = u * n, i = Math.min(n - 1, Math.floor(f));
+    if (st.p.g.parent !== SHIP) putAt(st.p, SHIP, st.pts[0]);
+    st.p.g.position.copy(st.pts[i]).lerp(st.pts[i + 1], f - i); moving = 1;
+    if (u >= 1) { if (st.end) st.end(); ARM.step = null; }
+  }
   if (ARM.carry) ARM.carry.g.position.set(GANTRY.x, GANTRY.h - 2.45, GANTRY.z);
   return moving;
 }
@@ -2776,8 +2815,8 @@ function hard(what, v) {
 
 // ---------- docking: clamps catch a slow ship over the spot; a beam on request ----------
 function landingSpot() {
-  if (S.trip === 'out' && S.landClear && !S.landed) return { at: PORT_AT.clone(), name: 'port', mid: PORT_AT.clone().add(V(0, 5, 70)), em: PORT_AT.clone().add(V(0, 18.5, 28)) };
-  if (S.trip === 'back' && S.dockReq && !S.docked) return { at: V(0, 0, -6), name: 'hub', mid: V(0, 4, -75), em: V(0, 17, -36) };
+  if (S.trip === 'out' && S.landClear && !S.landed) return { at: PORT_AT.clone().add(DOCKOFF), name: 'port', mid: PORT_AT.clone().add(V(0, 5, 70)).add(DOCKOFF), em: PORT_AT.clone().add(V(0, 18.5, 28)).add(DOCKOFF) };
+  if (S.trip === 'back' && S.dockReq && !S.docked) return { at: V(0, 0, -6).add(DOCKOFF), name: 'hub', mid: V(0, 4, -75).add(DOCKOFF), em: V(0, 17, -36).add(DOCKOFF) };
   return null;
 }
 function dockTick() {
@@ -2942,7 +2981,8 @@ function scanTick() {
 
 // ---------- the port: cart on a magnetic guide, a lift down to the plant's store ----------
 function cartPath(L) {
-  const pts = [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 1.25, 12), V(L, 1.25, 5.5)], seg = []; let tot = 0;
+  // v2: up its ramp to the hold floor at 2.7 (ship-local hinge z 34, slot z 25.8, shifted by DOCKOFF into the port's frame)
+  const pts = V2ON ? [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 2.7, 34 + DOCKOFF.z), V(L, 2.7, 25.8 + DOCKOFF.z)] : [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 1.25, 12), V(L, 1.25, 5.5)], seg = []; let tot = 0;
   for (let i = 0; i < 4; i++) { const len = pts[i].distanceTo(pts[i + 1]); seg.push({ a: pts[i], b: pts[i + 1], len, s0: tot }); tot += len; }
   return { L, seg, tot };
 }
@@ -8461,7 +8501,7 @@ function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept
 function cpFly(pos) { S.clamped = false; S.clear = true; RAMP.target = 0; SH.ramp = 0; P.mode = 'seat'; SHIP.position.copy(pos); SHIP.quaternion.identity(); }
 function cpAtPort() {
   cpAccepted(); S.corDone.out = true; S.intDone.out = true; S.scan = 2; S.landClear = true; S.landed = true; S.clamped = true; S.clear = false;
-  SHIP.position.copy(PORT_AT); SHIP.quaternion.identity(); SH.ramp = 1; RAMP.target = 1; S.tAccept = now - 300;
+  SHIP.position.copy(PORT_AT).add(DOCKOFF); SHIP.quaternion.identity(); SH.ramp = 1; RAMP.target = 1; S.tAccept = now - 300;
   for (const l of PADL.list) l.material.color.set(0x7fd8a0).multiplyScalar(3);
   PADL.ff.material.uniforms.c.value.set(0x7fd8a0);
 }

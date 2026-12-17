@@ -167,7 +167,7 @@ function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept
 function cpFly(pos) { S.clamped = false; S.clear = true; RAMP.target = 0; SH.ramp = 0; P.mode = 'seat'; SHIP.position.copy(pos); SHIP.quaternion.identity(); }
 function cpAtPort() {
   cpAccepted(); S.corDone.out = true; S.intDone.out = true; S.scan = 2; S.landClear = true; S.landed = true; S.clamped = true; S.clear = false;
-  SHIP.position.copy(PORT_AT); SHIP.quaternion.identity(); SH.ramp = 1; RAMP.target = 1; S.tAccept = now - 300;
+  SHIP.position.copy(PORT_AT).add(DOCKOFF); SHIP.quaternion.identity(); SH.ramp = 1; RAMP.target = 1; S.tAccept = now - 300;
   for (const l of PADL.list) l.material.color.set(0x7fd8a0).multiplyScalar(3);
   PADL.ff.material.uniforms.c.value.set(0x7fd8a0);
 }

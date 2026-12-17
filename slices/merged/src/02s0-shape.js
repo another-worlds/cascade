@@ -35,6 +35,7 @@ const SHAPE = (() => {
         [18.7, 11.3, .9, 4.0], [22.1, 11.2, .25, 4.9], [25.5, 11.8, 0, 5.4], [28.5, 13.9, 0, 5.9], [34.2, 13.6, 0, 6.9], [39.7, 13.7, .4, 8.5],
         [42, 14.0, .6, 11.5], [50, 14.3, .6, 12.5], [57.5, 14.7, .6, 12.0], [64, 15.0, .6, 11.8], [66.5, 15.1, .6, 7.0], [71, 15.2, .8, 6.8],
         [72.7, 12.9, 1.2, 6.6], [78, 12.4, 2.0, 6.3], [84, 11.0, 1.8, 6.5], [89, 8.4, 5.2, 4.0]];
+      // (the hold ends at z 34 = 84 m from the nose, where the ramp drops out of the open tail: 02s5 cuts the body there)
       const Z0 = -50, Y0 = 1.0;
       const secV2 = ([z, t, b, w]) => { const h = t - b; return { z: z + Z0, w, yb: b + Y0, yt: t + Y0, cb: Math.min(w * .5, h * .14), ct: Math.min(w * .45, h * .16), ym: b + Y0 + h * .42, s: Math.min(.5, w * .04) }; };
       // the side nacelles of the plan: 37..88 m from the nose, x 14.3..30 m, about 9 m tall around y 7 (the cut-away's aft engine)

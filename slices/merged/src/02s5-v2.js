@@ -32,7 +32,7 @@ if (V2.on) {
   }
   const MATS = [paint, dark, mid, amber, glassV];
   // a loft for one side through the stations; the faces are sorted into the materials; flat shading
-  function loft2(stations, sx, section, matFn, caps = true) {
+  function loft2(stations, sx, section, matFn, caps = true, capB = caps) {
     const S = stations.map(st => section(st).map(([x, y]) => V(sx * x, y, st.z)));
     const tris = MATS.map(() => []);
     const add = (mi, a, b, c) => tris[mi].push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
@@ -40,7 +40,7 @@ if (V2.on) {
       const a = S[k][j], b = S[k][j + 1], c = S[k + 1][j + 1], d = S[k + 1][j], mi = matFn(k, j);
       if (sx < 0) { add(mi, a, d, c); add(mi, a, c, b); } else { add(mi, a, b, c); add(mi, a, c, d); }   // faces point out
     }
-    if (caps) for (const [R, back] of [[S[0], false], [S[S.length - 1], true]]) {
+    for (const [R, back] of [[S[0], false], [S[S.length - 1], true]]) { if (back ? !capB : !caps) continue;
       const c = R.reduce((v, p) => v.add(p), V()).divideScalar(R.length);
       for (let j = 0; j < R.length - 1; j++) { const [a, b] = (back === (sx < 0)) ? [R[j], R[j + 1]] : [R[j + 1], R[j]]; add(back ? 1 : 0, c, a, b); }
     }
@@ -49,7 +49,12 @@ if (V2.on) {
     geo.setAttribute('position', new T.Float32BufferAttribute(all, 3)); geo.computeVertexNormals();
     const m = new T.Mesh(geo, MATS); m.castShadow = m.receiveShadow = true; g.add(m); V2.meshes.push(m); return m;
   }
-  for (const sx of [-1, 1]) loft2(K.body, sx, sec2, matOf);
+  // the body to the hold's aft end (z 34) is open at the back: the ramp drops out of it; over the opening the tail's upper
+  // half carries the main engine (the rows from z 34 on, cut at the hold's ceiling)
+  const iT = K.body.findIndex(st => st.z >= 34 - .01), BODY = K.body.slice(0, iT + 1);
+  for (const sx of [-1, 1]) loft2(BODY, sx, sec2, matOf, true, false);
+  { const TAIL = K.body.slice(iT).map(st => { const yb = Math.max(st.yb, 8.0), h = st.yt - yb; return Object.assign({}, st, { yb, cb: Math.min(st.cb, h * .2), ym: yb + h * .3 }); });
+    for (const sx of [-1, 1]) loft2(TAIL, sx, sec2, (k, j) => j <= 3 ? 1 : j === 4 ? 3 : 0, true, true); }
   // ---------- the side nacelles: eight-sided boxes on their own centre line, intake forward, exhausts aft ----------
   const secN = st => { const r = st.w, cy = (st.yb + st.yt) / 2, n = 6; const P = [];
     for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + i / n * Math.PI; P.push([Math.cos(a) * r, Math.sin(a) * r + cy]); } return P; };   // a half of a twelve-sided ring
