@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Город цехов: от модуля до орбиты</title>
+<meta name="claude:search" content="Трёхмерная демо-игра: мэр стоит в стеклянном кабинете на вершине башни у голостола и строит город цехов — жильё, биржу труда, сборочный цех модулей, цех корпусов с поездом металла, цех челноков, космодром. Решаешь на столе — за стеклом в настоящем городе растут стройки, едут тягачи и поезда, ходят люди, взлетают челноки. Дороги и рельсы рисуешь мышью. Сделай раз — поручи. Продаёшь модули и челноки флоту и на орбите, свои челноки возят груз на другие планеты; устойчивый город сворачивается в один блок, из него строится второе поселение. Похоже на Factorio и планетарную промышленность EVE Online.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#05070a;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#d8f4ff}
+canvas{display:block}
+#cross{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid rgba(190,246,255,.9);border-radius:50%;box-shadow:0 0 3px #000;pointer-events:none}
+#cross::after{content:"";position:absolute;left:5px;top:5px;width:4px;height:4px;border-radius:50%;background:#fff}
+#card{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,9,.55);cursor:pointer}
+#card .box{max-width:620px;padding:28px 34px;background:rgba(4,14,19,.94);border:1px solid #4fd8f2;border-radius:10px;box-shadow:0 0 30px rgba(60,200,240,.25)}
+#card h1{margin:0 0 14px;font-size:26px;color:#7fe8ff}
+#card p{margin:8px 0;font-size:17px;line-height:1.4}
+#card .go{margin-top:18px;font-size:20px;font-weight:700;color:#041014;background:#5ee6ff;display:inline-block;padding:8px 22px;border-radius:6px}
+#card .keys{margin-top:14px;font-size:14px;color:#8fc4d2;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="cross"></div>
+<div id="card"><div class="box">
+<div id="cardStart">
+<h1>Город цехов: от модуля до орбиты</h1>
+<p>Ты мэр. Кабинет на вершине башни, на столе план поселения, за стеклом — сам город.</p>
+<p>Ставь жильё и цеха, рисуй дороги и рельсы. Сделай рейс раз — поручи. Модули, корпуса, челноки — флоту, на орбиту и на другие планеты.</p>
+<p>Город работает ровно — сверни его в блок и строй второе поселение.</p>
+<div class="keys">Мышь — взгляд (без захвата: у края экрана взгляд ползёт) · WASD — ходить по кабинету · клик — выбрать и строить<br>1–0 постройки · R дорога, T рельсы — зажми и тяни от здания к зданию · X снести · Esc отмена<br>F1–F3 или Q/E — Город / Планета / Система · колесо — масштаб стола · M — звук</div>
+<div class="go">Клик — начать</div>
+</div>
+<div id="cardEnd" style="display:none"></div>
+</div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* window.__demo — отладочный интерфейс для автотестов. Время — игровые секунды: сутки = 300 с (при ×1 это 5 минут).
+   state (getter) · sim · ui
+   step(sec)                              — прокрутить мир на sec игровых секунд (без кадра)
+   pump(n)                                — n кадров по 16 мс (если панель скрыта и кадры не идут)
+   place(type, plotId | x, z)             — type: house exchange assembly hulls shuttle yard store pad school market; участки A1..E7
+   drawPath(kind, fromId, toId, points?)  — kind 'road' (здание → здание) | 'rail' (fromId 'main' → двор металла); points [[x,z],…] в метрах города
+   sendTrip(routeId | 'train')            — один рейс руками (тягач по дороге или вызов поезда)
+   delegate(target, rule)                 — target: routeId | 'train' | 'handover' | 'launch' | 'kremen' | 'yar' | 'capital'
+                                            rule: {n} порог «везти/запускать, когда ≥ n» · {per:1|2} поездов в сутки · {keep:N} держать N перевозчиков · {n, escort}
+   setCrew(buildingId, n) · setOvertime(buildingId, on) · demolish(id) · removeRoute(id) · addVehicle(routeId)
+   sell(where, good, n)                   — where 'fleet' | 'orbit'; good 'module' | 'shuttle'
+   handOver(shuttleId?) · keepShuttle(shuttleId?) · launch(n?) · sendCarrier(to, good, n, escort?)
+   fold() · unfold() · foundSettlement(planet, slotId|index) · acceptContract(id) · setLevel(1|2|3)
+   money() · rates() · nodes() {actual, expanded} · milestones() · snapshot()
+   Планеты: taiga (дом) kremen yar capital. Товары: module metal hull, shuttle. */
+
+// SIM-BEGIN
+// Чистая симуляция: без THREE и DOM. Время — игровые секунды, сутки = 300 с. Товары, люди и деньги — целые.
+const DT = 0.5, DAY = 300, HOUR = DAY / 24, T0 = 8 * HOUR;
+const GOODS = ['module', 'metal', 'hull'];
+const GN = { module: 'модули', metal: 'металл', hull: 'корпус' };
+const VEH = { module: { name: 'Тягач', cap: 12, spd: 6 }, metal: { name: 'Погрузчик', cap: 12, spd: 6 }, hull: { name: 'Транспортёр', cap: 1, spd: 4 } };
+const LOAD_T = 4, ROAD_KR = 1, RAIL_KR = 2, TURN_KR = 5, TURN_T = 1.5, VEH_KR = 150, VEH_MAX = 3;
+const RAIL_X = 172, TRAIN_T = 24, TRAIN_SPD = 5, TRAIN_RUN = 12, METAL_KR = 10, KIT_KR = 10, SHUTTLE_KR = 1200;
+const ROCKET_CAP = 12, ROCKET_KR = 60, CARRIER_CAP = 24, CARRIER_KR = 10, FLY_UP = 20, PAD_CD = 6, ORB_CAP = 400, RES_HOUSE = 30;
+const SETTLE_KR = 2000, SETTLE_LOADS = 4, SETTLE_LOAD = 16, FOLD_T = 90;
+const BT = {
+  hall: { name: 'Мэрия', cost: 0, crew: 0, bt: 0 },
+  dock: { name: 'Док флота', cost: 0, crew: 0, bt: 0, in: ['module'] },
+  house: { name: 'Жилой блок', cost: 200, crew: 0, bt: 18, short: '+30 жителей' },
+  exchange: { name: 'Биржа труда', cost: 150, crew: 2, bt: 12, one: true, short: 'полные смены' },
+  assembly: { name: 'Сборочный цех', cost: 500, crew: 10, bt: 22, out: ['module'], cap: { module: 24 }, short: 'люди → модули' },
+  hulls: { name: 'Цех корпусов', cost: 550, crew: 8, bt: 26, in: ['metal'], out: ['hull'], cap: { metal: 24, hull: 2 }, short: '12 т → корпус' },
+  shuttle: { name: 'Цех челноков', cost: 700, crew: 8, bt: 30, in: ['module', 'hull'], cap: { module: 24, hull: 1 }, short: 'корпус + 12 → челнок' },
+  yard: { name: 'Двор металла', cost: 250, crew: 2, bt: 12, out: ['metal'], cap: { metal: 48 }, one: true, short: 'поезд 24 т' },
+  store: { name: 'Склад', cost: 250, crew: 2, bt: 12, in: ['module', 'metal'], out: ['module', 'metal'], cap: { module: 60, metal: 60 }, short: 'запас' },
+  pad: { name: 'Космодром', cost: 700, crew: 4, bt: 26, in: ['module'], cap: { module: 48 }, one: true, short: 'груз на орбиту' },
+  school: { name: 'Учебный центр', cost: 450, crew: 3, bt: 18, one: true, short: 'учатся быстрее' },
+  market: { name: 'Торговый ряд', cost: 300, crew: 3, bt: 12, one: true, short: 'меньше усталости' },
+};
+const BUILD_KEYS = ['house', 'exchange', 'assembly', 'hulls', 'shuttle', 'yard', 'store', 'pad', 'school', 'market'];
+const PROD = ['assembly', 'hulls', 'shuttle'];
+const RATE = { assembly: 6 / 60, hulls: 1 / 70, shuttle: 1 / 60 };   // в секунду при полной смене
+const MK = { fleet: { name: 'Док флота', base: 45, K: 300 }, taiga: { name: 'Орбита Тайги', base: 62, K: 400 }, kremen: { name: 'Кремень', base: 88, K: 300 }, yar: { name: 'Ярь', base: 115, K: 250 }, capital: { name: 'Столица', base: 78, K: 1500 } };
+const MKS = Object.keys(MK);
+const PIDS = ['taiga', 'kremen', 'yar', 'capital'];
+const PN = { taiga: 'Тайга', kremen: 'Кремень', yar: 'Ярь', capital: 'Столица' };
+const LANE = { taiga: 25, kremen: 45, yar: 70, capital: 60 };   // секунд в одну сторону от орбиты Тайги; taiga — другой слот той же планеты
+const MS_NAMES = ['Первые модули', 'Первый рейс тягача', 'Маршрут поручен', 'Первый корпус', 'Первый челнок', 'Груз на орбите', 'Свой челнок — перевозчик',
+  'Торговля с другой планетой', 'Город свёрнут в блок', 'Второе поселение', 'Заказ флота: 3 челнока'];
+const MS_HINT = ['Жилой блок (1) и Сборочный цех (3) на свободные участки', 'Цех челноков (5), потом R: тяни дорогу от сборочного к цеху челноков; клик по дороге — «Рейс»',
+  'Клик по дороге — «Поручить»', 'Двор металла (6) у рельсов, T: ветка, Цех корпусов (4), дорога металла, вызови поезд',
+  'Корпус и 12 модулей в цех челноков; корпус везёт транспортёр — нужна дорога', 'Космодром (8) на северной площадке, дорога модулей, «Запуск»',
+  'Клик по цеху челноков — «Оставить себе»', 'Вкладка «Система» (F3): перевозчик с модулями на Кремень', 'Всё поручено и ровно минуту — «Свернуть в блок» (клик по мэрии)',
+  'Вкладка «Планета» (F2): свободный слот — «Основать»', 'Сдай флоту 3 челнока за двое суток'];
+const DKAY = Math.pow(0.5, DT / 300);
+const PX = [-150, -100, -50, 0, 50, 100, 150], PZ = [-90, -45, 0, 45, 90], PW = 40, PD = 30;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function rnd(S) { S.rs = (S.rs + 0x6D2B79F5) | 0; let t = Math.imul(S.rs ^ (S.rs >>> 15), 1 | S.rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+// окно в одни сутки: 12 корзин по 25 с
+function mkWin(t) { return { d: Array.from({ length: 12 }, () => ({})), i: 0, nt: t + 25, t0: t }; }
+function wAdd(w, g, n) { w.d[w.i][g] = (w.d[w.i][g] || 0) + n; }
+function wTick(w, t) { while (t >= w.nt) { w.i = (w.i + 1) % 12; w.d[w.i] = {}; w.nt += 25; } }
+function wDay(w, g, t) { let s = 0; for (let i = 0; i < 12; i++) s += w.d[i][g] || 0; return s / Math.min(DAY, Math.max(60, t - w.t0)) * DAY; }
+function note(S, text, kind) { S.log.unshift({ t: S.t, text, kind: kind || 'info' }); if (S.log.length > 30) S.log.length = 30; }
+function fxAdd(S, o) { o.t = S.t; S.fx.push(o); if (S.fx.length > 80) S.fx.shift(); S.fxN++; }
+function earn(S, a) { a = Math.round(a); if (a <= 0) return 0; S.money += a; wAdd(S.win, 'in', a); return a; }
+function spend(S, a) { a = Math.round(a); S.money -= a; wAdd(S.win, 'out', a); }
+function ms(S, i) { if (S.ms[i]) return; S.ms[i] = true; S.msT[i] = S.t; note(S, 'Цель: ' + MS_NAMES[i - 1], 'good'); fxAdd(S, { k: 'goal', i }); if (i === 11) { S.ended = true; fxAdd(S, { k: 'end' }); } }
+const hourOf = S => (S.t % DAY) / HOUR, dayOf = S => Math.floor(S.t / DAY) + 1;
+const built = b => b.bp >= 1;
+const bById = (S, id) => S.b.find(b => b.id === id) || null;
+const has = (S, type) => S.b.some(b => b.type === type && built(b) && (BT[type].crew === 0 || b.crew > 0));
+
+// ---------- участки ----------
+function mkPlots() { const L = []; PZ.forEach((z, r) => PX.forEach((x, c) => { if (x === 0 && z >= 0) return; L.push({ id: 'ABCDE'[r] + (c + 1), x, z, apron: z === -90 && Math.abs(x) <= 50, b: 0 }); })); return L; }
+const plotById = (S, id) => S.plots.find(p => p.id === id) || null;
+function plotAt(S, x, z) { return S.plots.find(p => Math.abs(p.x - x) <= PW / 2 && Math.abs(p.z - z) <= PD / 2) || null; }
+function mkB(S, type, x, z, plot) {
+  const T = BT[type];
+  return { id: S.nextId++, type, plot: plot || null, x, z, gx: x, gz: z + PD / 2, bp: T.bt ? 0 : 1, crew: 0, want: T.crew, skill: 0.7, fat: 0, ot: false,
+    inv: { module: 0, metal: 0, hull: 0 }, inb: { module: 0, metal: 0, hull: 0 }, work: 0, busy: false, st: T.bt ? 'build' : 'ok', why: T.bt ? 'Строится' : '', apron: [], made: 0 };
+}
+function canPlace(S, type, plot) {
+  if (S.town.folded) return 'Город свёрнут: сначала «Развернуть»';
+  const T = BT[type]; if (!T || !T.cost) return 'Так нельзя';
+  if (!plot) return 'Ставь на участок';
+  if (plot.b) return 'Участок занят';
+  if (type === 'pad' && !plot.apron) return 'Космодром — только на северной площадке';
+  if (type !== 'pad' && plot.apron) return 'Здесь только космодром';
+  if (T.one && S.b.some(b => b.type === type)) return T.name + ' уже есть';
+  if (S.money < T.cost) return 'Не хватает: ' + T.cost + ' кр';
+  return null;
+}
+function place(S, type, a, b) {
+  const plot = typeof a === 'string' ? plotById(S, a) : (typeof a === 'number' && typeof b === 'number' ? plotAt(S, a, b) : null);
+  const e = canPlace(S, type, plot); if (e) return { error: e };
+  spend(S, BT[type].cost); const bl = mkB(S, type, plot.x, plot.z, plot.id); plot.b = bl.id; S.b.push(bl); S.town.lastEdit = S.t;
+  fxAdd(S, { k: 'build', id: bl.id }); return bl;
+}
+function demolish(S, id) {
+  if (S.town.folded) return { error: 'Город свёрнут' };
+  const b = bById(S, id); if (!b || !b.plot || b.type === 'dock') return { error: 'Это не снести' };
+  if (b.apron.length) return { error: 'Сначала сдай или забери челноки' };
+  let back = Math.floor(BT[b.type].cost / 2);
+  for (const r of S.routes.slice()) if (r.a === id || r.b === id) back += dropRoute(S, r);
+  if (S.rail && S.rail.b === id) { back += Math.floor(S.rail.cost / 2); S.rail = null; if (S.train.st !== 'none') { S.train.st = 'none'; S.train.n = 0; } }
+  plotById(S, b.plot).b = 0; S.b.splice(S.b.indexOf(b), 1); S.town.lastEdit = S.t; earn(S, back); return { ok: true, back };
+}
+function setCrew(S, id, n) { const b = bById(S, id); if (!b || !BT[b.type].crew) return { error: 'Тут нет смены' }; b.want = clamp(Math.round(n), 0, BT[b.type].crew); return { ok: true, want: b.want }; }
+function setOvertime(S, id, on) { const b = bById(S, id); if (!b || !PROD.includes(b.type)) return { error: 'Переработка — только в цехах' }; b.ot = on == null ? !b.ot : !!on; return { ok: true, ot: b.ot }; }
+
+// ---------- дороги и рельсы ----------
+function linkGood(A, B) { const o = BT[A.type].out || [], i = BT[B.type].in || []; for (const g of ['hull', 'module', 'metal']) if (o.includes(g) && i.includes(g)) return g; return null; }
+function capOf(b, g) { if (b.type === 'dock') return 1e9; const c = BT[b.type].cap; return (c && c[g]) || 0; }
+const space = (b, g) => capOf(b, g) - b.inv[g] - b.inb[g];
+function dpSimplify(p, eps) {
+  if (p.length < 3) return p.slice();
+  let im = 0, dm = 0; const [ax, az] = p[0], [bx, bz] = p[p.length - 1], L = Math.hypot(bx - ax, bz - az) || 1e-9;
+  for (let i = 1; i < p.length - 1; i++) { const d = Math.abs((bx - ax) * (az - p[i][1]) - (ax - p[i][0]) * (bz - az)) / L; if (d > dm) { dm = d; im = i; } }
+  if (dm <= eps) return [p[0], p[p.length - 1]];
+  const a = dpSimplify(p.slice(0, im + 1), eps), b = dpSimplify(p.slice(im), eps); return a.slice(0, -1).concat(b);
+}
+function measure(p) {
+  let len = 0, turns = 0;
+  for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+  for (let i = 1; i < p.length - 1; i++) { const ax = p[i][0] - p[i - 1][0], az = p[i][1] - p[i - 1][1], bx = p[i + 1][0] - p[i][0], bz = p[i + 1][1] - p[i][1]; const c = (ax * bx + az * bz) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1); if (c < 0.866) turns++; }
+  return { len: Math.round(len), turns };
+}
+function cleanPath(full) {
+  const p = []; for (const q of full) { const l = p[p.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) >= 3) p.push([Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]); }
+  const last = full[full.length - 1]; if (p.length < 2 || p[p.length - 1] !== last) { if (p.length >= 2 && Math.hypot(p[p.length - 1][0] - last[0], p[p.length - 1][1] - last[1]) < 3) p.pop(); p.push([last[0], last[1]]); }
+  let s = dpSimplify(p, 3.5); if (s.length > 40) s = dpSimplify(p, 8); return s;
+}
+function pathCost(kind, m) { return Math.ceil(m.len * (kind === 'rail' ? RAIL_KR : ROAD_KR)) + m.turns * TURN_KR; }
+function drawPath(S, kind, fromId, toId, pts) {
+  if (S.town.folded) return { error: 'Город свёрнут' };
+  pts = (pts || []).filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map(p => [clamp(+p[0], -185, 185), clamp(+p[1], -130, 130)]);
+  if (kind === 'rail') {
+    const Y = bById(S, toId) || S.b.find(b => b.type === 'yard');
+    if (!Y || Y.type !== 'yard') return { error: 'Рельсы ведут к двору металла' };
+    const mid = pts.filter(p => p[0] < RAIL_X - 4), z0 = mid.length ? mid[0][1] : Y.gz;
+    const full = cleanPath([[RAIL_X, clamp(z0, -125, 125)], ...mid, [Y.gx, Y.gz]]), m = measure(full), cost = pathCost('rail', m), refund = S.rail ? Math.floor(S.rail.cost / 2) : 0;
+    if (S.money + refund < cost) return { error: 'Не хватает: ' + cost + ' кр' };
+    if (S.train.st !== 'none' && S.train.st !== 'coming') return { error: 'Поезд на ветке: подожди' };
+    if (refund) earn(S, refund); spend(S, cost);
+    S.rail = { id: S.nextId++, kind: 'rail', b: Y.id, pts: full, len: m.len, turns: m.turns, cost }; S.town.lastEdit = S.t; fxAdd(S, { k: 'path', kind });
+    note(S, 'Ветка ' + m.len + ' м: ' + cost + ' кр', 'info'); return S.rail;
+  }
+  const A = bById(S, fromId), B = bById(S, toId);
+  if (!A || !B || A === B) return { error: 'Тяни от здания к другому зданию' };
+  const g = linkGood(A, B); if (!g) return { error: BT[A.type].name + ' → ' + BT[B.type].name + ': нечего возить' };
+  const old = S.routes.find(r => r.a === A.id && r.b === B.id);
+  const full = cleanPath([[A.gx, A.gz], ...pts, [B.gx, B.gz]]), m = measure(full), cost = pathCost('road', m), refund = old ? Math.floor(old.cost / 2) : 0;
+  if (S.money + refund < cost) return { error: 'Не хватает: ' + cost + ' кр' };
+  if (refund) earn(S, refund); spend(S, cost); S.town.lastEdit = S.t;
+  if (old) { const k = m.len / Math.max(1, old.len); for (const v of old.veh) v.s *= k; Object.assign(old, { pts: full, len: m.len, turns: m.turns, cost, ver: old.ver + 1 }); fxAdd(S, { k: 'path', kind }); note(S, 'Дорога перерисована: ' + m.len + ' м', 'info'); return old; }
+  const r = { id: S.nextId++, kind: 'road', a: A.id, b: B.id, g, pts: full, len: m.len, turns: m.turns, cost, veh: [], deleg: false, rule: g === 'hull' ? 1 : 12, manDone: false, trips: 0, got: 0, why: '', ver: 1 };
+  r.veh.push(mkVeh(S, r)); S.routes.push(r); fxAdd(S, { k: 'path', kind });
+  note(S, VEH[g].name + ': ' + BT[A.type].name + ' → ' + BT[B.type].name + ', ' + m.len + ' м', 'info'); return r;
+}
+const mkVeh = (S, r) => ({ id: S.nextId++, st: 'idle', s: 0, t: 0, n: 0, man: false });
+function dropRoute(S, r) {
+  const A = bById(S, r.a), B = bById(S, r.b);
+  for (const v of r.veh) if (v.n) { if (B && (v.st === 'unload' || v.st === 'go')) B.inb[r.g] -= v.n; if (A) A.inv[r.g] += v.n; else S.stat.lostGoods += v.n; v.n = 0; }
+  S.routes.splice(S.routes.indexOf(r), 1); return Math.floor(r.cost / 2);
+}
+function removeRoute(S, id) { if (S.town.folded) return { error: 'Город свёрнут' }; const r = S.routes.find(x => x.id === id); if (!r) return { error: 'Нет дороги' }; const back = dropRoute(S, r); earn(S, back); S.town.lastEdit = S.t; return { ok: true, back }; }
+function addVehicle(S, id) {
+  const r = S.routes.find(x => x.id === id); if (!r) return { error: 'Нет дороги' }; if (r.veh.length >= VEH_MAX) return { error: 'На дороге уже ' + VEH_MAX };
+  if (S.money < VEH_KR) return { error: 'Не хватает: ' + VEH_KR + ' кр' }; spend(S, VEH_KR); r.veh.push(mkVeh(S, r)); return { ok: true, n: r.veh.length };
+}
+const vSpeed = r => r.len / (r.len / VEH[r.g].spd + r.turns * TURN_T);
+const tripTime = r => Math.round((r.len / vSpeed(r)) * 2 + LOAD_T * 2);
+function departV(S, r, v, n, man) { const A = bById(S, r.a), B = bById(S, r.b); A.inv[r.g] -= n; B.inb[r.g] += n; v.n = n; v.st = 'load'; v.t = LOAD_T; v.man = !!man; }
+function sendTrip(S, id) {
+  if (id === 'train') return callTrain(S);
+  if (S.town.folded) return { error: 'Город свёрнут' };
+  const r = S.routes.find(x => x.id === id); if (!r) return { error: 'Нет дороги' };
+  const A = bById(S, r.a), B = bById(S, r.b);
+  if (!built(A) || !built(B)) return { error: 'Здания ещё строятся' };
+  const v = r.veh.find(x => x.st === 'idle'); if (!v) return { error: VEH[r.g].name + ' в пути' };
+  const n = Math.min(VEH[r.g].cap, A.inv[r.g], space(B, r.g));
+  if (A.inv[r.g] < 1) return { error: 'Нечего везти: ' + GN[r.g] + ' 0' };
+  if (n < 1) return { error: 'У получателя нет места' };
+  departV(S, r, v, n, true); return { ok: true, n };
+}
+function stepRoutes(S) {
+  for (const r of S.routes) {
+    const A = bById(S, r.a), B = bById(S, r.b), cap = VEH[r.g].cap, sp = vSpeed(r); r.why = '';
+    for (const v of r.veh) {
+      if (v.st === 'idle') {
+        if (!r.deleg) continue; if (!built(A) || !built(B)) { r.why = 'Здания строятся'; continue; }
+        const need = Math.min(r.rule, cap), sp2 = space(B, r.g);
+        if (A.inv[r.g] < need) { r.why = 'Ждёт ' + need + ' у ворот'; continue; } if (sp2 < need) { r.why = 'У получателя нет места'; continue; }
+        departV(S, r, v, Math.min(cap, A.inv[r.g], sp2), false);
+      } else if (v.st === 'load') { v.t -= DT; if (v.t <= 0) { v.st = 'go'; v.s = 0; } }
+      else if (v.st === 'go') { v.s += sp * DT; if (v.s >= r.len) { v.s = r.len; v.st = 'unload'; v.t = LOAD_T; } }
+      else if (v.st === 'unload') {
+        v.t -= DT; if (v.t > 0) continue;
+        B.inb[r.g] -= v.n; r.trips++; r.got += v.n; S.stat.trips++;
+        if (B.type === 'dock') { const rev = sellAt(S, 'fleet', v.n); S.stat.sold += v.n; wAdd(S.win, 'exp', v.n); fxAdd(S, { k: 'sale', rev }); }
+        else B.inv[r.g] += v.n;
+        if (v.man && !r.manDone) { r.manDone = true; ms(S, 2); }
+        v.n = 0; v.man = false; v.st = 'back';
+      } else if (v.st === 'back') { v.s -= sp * DT; if (v.s <= 0) { v.s = 0; v.st = 'idle'; } }
+    }
+  }
+}
+// ---------- поезд ----------
+function callTrain(S) {
+  if (S.town.folded) return { error: 'Город свёрнут' };
+  const Y = S.b.find(b => b.type === 'yard'); if (!Y || !built(Y)) return { error: 'Нужен двор металла' };
+  if (!S.rail) return { error: 'Нужна ветка: T — рельсы от края к двору' };
+  if (S.train.st !== 'none') return { error: 'Поезд уже в пути' };
+  if (space(Y, 'metal') < 12) return { error: 'Во дворе нет места' };
+  if (S.money < 120) return { error: 'Металл стоит 10 кр за тонну: нужно хотя бы 120 кр' };
+  Object.assign(S.train, { st: 'coming', t: 0, s: 0, n: TRAIN_T, acc: 0, man: true, wait: 0 }); fxAdd(S, { k: 'horn' }); return { ok: true };
+}
+function stepTrain(S) {
+  const T = S.train, Y = S.b.find(b => b.type === 'yard');
+  const h = Math.floor(hourOf(S)); if (h !== S.lastH) { S.lastH = h;
+    if (T.deleg && T.st === 'none' && (h === 7 || (T.per === 2 && h === 19))) { if (!Y || !S.rail) note(S, 'Поезд не пришёл: нет двора или ветки', 'bad'); else if (space(Y, 'metal') < 12) note(S, 'Поезд не заказан: двор полон', 'info'); else if (S.money < 120) note(S, 'Поезд не заказан: нет денег на металл', 'bad'); else { Object.assign(T, { st: 'coming', t: 0, s: 0, n: TRAIN_T, acc: 0, wait: 0 }); fxAdd(S, { k: 'horn' }); } } }
+  if (T.st === 'none') return;
+  if (!S.rail || !Y) { T.st = 'none'; T.n = 0; return; }
+  const L = S.rail.len;
+  if (T.st === 'coming') { T.t += DT; if (T.t >= TRAIN_RUN) { T.st = 'in'; T.s = 0; } }
+  else if (T.st === 'in') { T.s += TRAIN_SPD * DT; if (T.s >= L) { T.s = L; T.st = 'unload'; } }
+  else if (T.st === 'unload') {
+    T.acc += DT * (Y.crew > 0 ? 2 : 0.5);
+    while (T.acc >= 1 && T.n > 0) {
+      if (space(Y, 'metal') < 1) { T.wait += 1; break; } if (S.money < METAL_KR) { note(S, 'Поезд ушёл: нет денег на металл', 'bad'); T.n = 0; break; }
+      spend(S, METAL_KR); T.n--; Y.inv.metal++; T.acc -= 1; S.stat.metal++; wAdd(S.win, 'metal', 1);
+    }
+    if (T.acc > 2) T.acc = 2;
+    if (T.n <= 0 || T.wait > 60) { if (T.n > 0) note(S, 'Поезд ушёл: двор полон, ' + T.n + ' т увёз', 'info'); T.n = 0; T.st = 'out'; if (!T.done) T.done = 0; T.done++; }
+  } else if (T.st === 'out') { T.s -= TRAIN_SPD * DT; if (T.s <= 0) { T.s = 0; T.st = 'leave'; T.t = 0; } }
+  else if (T.st === 'leave') { T.t += DT; if (T.t >= TRAIN_RUN) T.st = 'none'; }
+}
+// ---------- люди и цеха ----------
+function stepPeople(S) {
+  const cap = S.b.filter(b => b.type === 'house' && built(b)).length * RES_HOUSE; S.pop.cap = cap;
+  if (S.pop.n < cap) { S.pop.acc += DT; while (S.pop.acc >= 1 && S.pop.n < cap) { S.pop.n++; S.pop.acc -= 1; } } else { S.pop.acc = 0; if (S.pop.n > cap) S.pop.n = cap; }
+  let used = 0; for (const b of S.b) used += b.crew;
+  for (let i = S.b.length - 1; i >= 0 && used > S.pop.n; i--) { const b = S.b[i]; const k = Math.min(b.crew, used - S.pop.n); b.crew -= k; used -= k; }
+  const ex = has(S, 'exchange'), sch = has(S, 'school');
+  S.hireAcc = Math.min(4, S.hireAcc + (ex ? 2 : 0.25) * DT);
+  for (const b of S.b) {
+    const T = BT[b.type]; if (!T.crew || !built(b)) continue;
+    const lim = ex || b.type === 'exchange' ? b.want : Math.min(b.want, Math.ceil(T.crew / 2));
+    if (b.crew > lim) { used -= b.crew - lim; b.crew = lim; }
+    while (b.crew < lim && used < S.pop.n && S.hireAcc >= 1) { const k0 = sch ? 0.9 : 0.7; b.skill = (b.skill * b.crew + k0) / (b.crew + 1); b.crew++; used++; S.hireAcc -= 1; }
+    b.skill += ((sch ? 1.1 : 1) - b.skill) * DT / (sch ? 40 : 90);
+    const mkt = has(S, 'market'); b.fat = clamp(b.fat + (b.ot ? DT / 150 * (mkt ? 0.6 : 1) : -DT / 90 * (mkt ? 2 : 1)), 0, 1);
+  }
+  S.pop.work = used;
+}
+const fatF = f => f < 0.5 ? 1 : 1 - 0.8 * (f - 0.5);
+function eff(b) { const T = BT[b.type]; return T.crew ? b.crew / T.crew * b.skill * (b.ot ? 1.4 : 1) * fatF(b.fat) : 1; }
+function setSt(b, st, why) { b.st = st; b.why = why; }
+function stepShops(S) {
+  const ex = has(S, 'exchange');
+  for (const b of S.b) {
+    const T = BT[b.type];
+    if (!built(b)) { b.bp = Math.min(1, b.bp + DT / T.bt); setSt(b, 'build', 'Строится ' + Math.floor(b.bp * 100) + '%'); if (built(b)) { setSt(b, 'ok', ''); fxAdd(S, { k: 'done', id: b.id }); note(S, T.name + ': построен', 'good'); } continue; }
+    if (T.crew && b.crew < 1) { setSt(b, 'bad', b.want === 0 ? 'Смена снята' : S.pop.cap === 0 ? 'Нет людей: нужен Жилой блок' : 'Нет свободных людей: ещё жильё'); continue; }
+    const e = eff(b), half = !ex && b.type !== 'exchange' && b.crew < b.want ? ' · без биржи полсмены' : '', tired = b.fat > 0.85 ? ' · люди вымотаны' : '';
+    if (b.type === 'assembly') {
+      if (b.inv.module >= capOf(b, 'module')) { setSt(b, 'wait', 'Ворота полны: вывези модули'); continue; }
+      b.work += RATE.assembly * e * DT;
+      if (b.work >= 1) { if (S.money < KIT_KR) { b.work = 1; setSt(b, 'bad', 'Нет денег на детали (' + KIT_KR + ' кр)'); continue; } spend(S, KIT_KR); b.work -= 1; b.inv.module++; b.made++; S.stat.mods++; ms(S, 1); }
+      setSt(b, half || tired ? 'wait' : 'ok', 'Модули ' + (RATE.assembly * e * 60).toFixed(1).replace('.', ',') + ' в мин' + half + tired);
+    } else if (b.type === 'hulls') {
+      if (!b.busy) { if (b.inv.hull >= 2) { setSt(b, 'wait', 'Корпуса некуда ставить'); continue; } if (b.inv.metal >= 12) { b.inv.metal -= 12; b.busy = true; b.work = 0; } else { setSt(b, 'wait', 'Ждёт металл: ' + b.inv.metal + ' из 12 т'); continue; } }
+      b.work += RATE.hulls * e * DT; if (b.work >= 1) { b.busy = false; b.work = 0; b.inv.hull++; b.made++; S.stat.hulls++; ms(S, 4); fxAdd(S, { k: 'hull', id: b.id }); }
+      setSt(b, half || tired ? 'wait' : 'ok', 'Корпус ' + Math.floor(b.work * 100) + '%' + half + tired);
+    } else if (b.type === 'shuttle') {
+      if (!b.busy) { if (b.apron.length >= 3) { setSt(b, 'wait', 'Площадка полна: сдай или забери челноки'); continue; } if (b.inv.hull >= 1 && b.inv.module >= 12) { b.inv.hull--; b.inv.module -= 12; b.busy = true; b.work = 0; } else { setSt(b, 'wait', b.inv.hull < 1 ? 'Ждёт корпус' + (b.inv.module ? ' · модулей ' + b.inv.module : '') : 'Ждёт модули: ' + b.inv.module + ' из 12'); continue; } }
+      b.work += RATE.shuttle * e * DT;
+      if (b.work >= 1) { b.busy = false; b.work = 0; b.made++; S.stat.shuttles++; wAdd(S.win, 'shut', 1); const sh = { id: S.nextId++, st: 'apron', shop: b.id, busyT: 0, trip: 0 }; S.shuttles.push(sh); b.apron.push(sh.id); ms(S, 5); fxAdd(S, { k: 'shuttle', id: b.id }); note(S, 'Челнок №' + S.stat.shuttles + ' готов', 'good'); }
+      setSt(b, half || tired ? 'wait' : 'ok', 'Челнок ' + Math.floor(b.work * 100) + '%' + half + tired);
+    } else if (b.type === 'yard') { setSt(b, S.rail ? 'ok' : 'bad', S.rail ? 'Металл ' + b.inv.metal + ' т' : 'Нет ветки: T — рельсы'); }
+    else if (b.type === 'pad') setSt(b, b.inv.module ? 'ok' : 'wait', b.inv.module ? 'На столе ' + b.inv.module : 'Ждёт модули');
+    else if (b.type === 'exchange') setSt(b, 'ok', 'Нанимает: свободно ' + Math.max(0, S.pop.n - S.pop.work));
+    else setSt(b, 'ok', '');
+  }
+}
+// ---------- челноки, запуски, перевозчики ----------
+const carriers = S => S.shuttles.filter(s => s.st === 'carrier');
+const freeCarrier = S => carriers(S).find(c => !c.trip && S.t >= c.busyT) || null;
+function apronShuttle(S, id) { const sh = id == null ? S.shuttles.find(s => s.st === 'apron') : S.shuttles.find(s => s.id === id && s.st === 'apron'); return sh || null; }
+function offApron(S, sh) { const b = bById(S, sh.shop); if (b) b.apron.splice(b.apron.indexOf(sh.id), 1); }
+function countHanded(S, k) { S.stat.handed += k; if (S.fleetq && S.t <= S.fleetq.end) S.fleetq.got += k; if (S.order.active) S.order.got += k; }
+function handOver(S, id) {
+  const sh = apronShuttle(S, id); if (!sh) return { error: 'На площадке нет челнока' };
+  offApron(S, sh); sh.st = 'gone'; earn(S, SHUTTLE_KR); S.hand.man = true; countHanded(S, 1); fxAdd(S, { k: 'shOff', id: sh.shop }); fxAdd(S, { k: 'sale', rev: SHUTTLE_KR });
+  S.shuttles.splice(S.shuttles.indexOf(sh), 1); return { ok: true, rev: SHUTTLE_KR };
+}
+function keepShuttle(S, id) {
+  const sh = apronShuttle(S, id); if (!sh) return { error: 'На площадке нет челнока' };
+  offApron(S, sh); sh.st = 'carrier'; sh.busyT = S.t + 15; S.stat.kept++; ms(S, 7); fxAdd(S, { k: 'shUp', id: sh.shop }); note(S, 'Челнок №' + sh.id + ' — твой перевозчик: 24 модуля, без аренды', 'good'); return { ok: true, id: sh.id };
+}
+function launch(S, n) {
+  if (S.town.folded) return { error: 'Город свёрнут: запуски идут в блоке' };
+  const P = S.b.find(b => b.type === 'pad'); if (!P || !built(P)) return { error: 'Нужен космодром' };
+  if (S.t < S.padBusy) return { error: 'Стол остывает' }; if (P.inv.module < 1) return { error: 'На столе нет груза' };
+  const c = freeCarrier(S), cap = c ? CARRIER_CAP : ROCKET_CAP, fee = c ? CARRIER_KR : ROCKET_KR;
+  if (S.money < fee) return { error: 'Нужно ' + fee + ' кр' };
+  const k = Math.min(n || cap, cap, P.inv.module, ORB_CAP - S.orb.module - S.flights.reduce((s, f) => s + f.n, 0)); if (k < 1) return { error: 'Ангар на орбите полон' };
+  spend(S, fee); P.inv.module -= k; S.flights.push({ id: S.nextId++, n: k, t0: S.t, t1: S.t + FLY_UP, car: c ? c.id : 0 }); if (c) c.busyT = S.t + FLY_UP * 1.6;
+  S.padBusy = S.t + PAD_CD; S.launch.man = true; S.stat.launched = (S.stat.launched || 0) + 1; wAdd(S.win, 'exp', k); fxAdd(S, { k: 'launch', car: !!c }); return { ok: true, n: k, carrier: !!c };
+}
+function stepFlights(S) {
+  for (let i = S.flights.length - 1; i >= 0; i--) { const f = S.flights[i]; if (S.t < f.t1) continue; S.orb.module += f.n; S.stat.lifted += f.n; ms(S, 6); S.flights.splice(i, 1); }
+  const P = S.b.find(b => b.type === 'pad');
+  if (S.launch.deleg && P && built(P) && !S.town.folded && P.inv.module >= S.launch.n && S.t >= S.padBusy) launch(S);
+  if (S.hand.deleg && !S.town.folded) for (const sh of S.shuttles.slice()) if (sh.st === 'apron') { if (carriers(S).length < S.hand.keep) keepShuttle(S, sh.id); else handOver(S, sh.id); }
+}
+function sendCarrier(S, to, good, n, escort) {
+  if (!PIDS.includes(to) || to === 'taiga') return { error: 'Куда: Кремень, Ярь или Столица' };
+  if (good && good !== 'module') return { error: 'Перевозчик берёт модули' };
+  const c = freeCarrier(S); if (!c) return { error: carriers(S).length ? 'Все перевозчики заняты' : 'Нет перевозчика: оставь себе челнок' };
+  const k = Math.min(n || CARRIER_CAP, CARRIER_CAP, S.orb.module); if (k < 1) return { error: 'На орбите нет модулей: сначала запуск' };
+  const fee = CARRIER_KR + (escort ? Math.ceil(k * price(S, to) * 0.15) : 0); if (S.money < fee) return { error: 'Нужно ' + fee + ' кр' };
+  spend(S, fee); S.orb.module -= k; return departC(S, c, to, 'sell', k, !!escort, 0);
+}
+function departC(S, c, to, kind, n, escort, blk) {
+  const d = LANE[to], lost = to === 'yar' && !escort && rnd(S) < 0.25;
+  const tr = { id: S.nextId++, car: c.id, to, kind, n, t0: S.t, t1: S.t + d, t2: S.t + d * 2, lost, escort, arrived: false, blk };
+  c.trip = tr.id; S.ctrips.push(tr); if (kind === 'sell') S.cman[to] = true; fxAdd(S, { k: 'cGo', to }); return { ok: true, trip: tr };
+}
+function stepCarriers(S) {
+  for (let i = S.ctrips.length - 1; i >= 0; i--) {
+    const tr = S.ctrips[i];
+    if (!tr.arrived && S.t >= tr.t1) {
+      tr.arrived = true; const blk = S.blocks.find(b => b.id === tr.blk);
+      if (tr.lost) { S.stat.lost += tr.n; note(S, 'Пираты Синдиката взяли груз: ' + tr.n + ' модулей у Яри', 'bad'); fxAdd(S, { k: 'pirate', to: tr.to }); if (blk) blk.inFl--; }
+      else if (tr.kind === 'sell') { const rev = sellAt(S, tr.to, tr.n); S.stat.other++; note(S, PN[tr.to] + ': ' + tr.n + ' модулей проданы за ' + rev + ' кр', 'good'); ms(S, 8); fxAdd(S, { k: 'sale', rev }); }
+      else if (blk) { blk.inFl--; blk.got++; if (blk.got >= blk.need) { blk.state = 'run'; S.stat.settles++; note(S, blk.name + ' на ' + PN[blk.planet] + ' заработало', 'good'); ms(S, 10); fxAdd(S, { k: 'settled', slot: blk.slot }); } }
+    }
+    if (S.t >= tr.t2) { const c = S.shuttles.find(s => s.id === tr.car); if (c) c.trip = 0; S.ctrips.splice(i, 1); }
+  }
+  for (;;) {
+    const c = freeCarrier(S); if (!c) break; let go = false;
+    const blk = S.blocks.find(b => b.state === 'building' && b.got + b.inFl < b.need);
+    if (blk && S.orb.module >= SETTLE_LOAD) { S.orb.module -= SETTLE_LOAD; blk.inFl++; departC(S, c, blk.planet, 'kit', SETTLE_LOAD, blk.planet === 'yar', blk.id); go = true; }
+    else for (const r of S.croutes) if (S.orb.module >= r.n) { const fee = CARRIER_KR + (r.escort ? Math.ceil(r.n * price(S, r.to) * 0.15) : 0); if (S.money < fee) continue; spend(S, fee); S.orb.module -= r.n; departC(S, c, r.to, 'sell', r.n, r.escort, 0); go = true; break; }
+    if (!go) break;
+  }
+}
+// ---------- рынок ----------
+const price = (S, m) => MK[m].base / (1 + S.sold[m] / MK[m].K);
+const revenue = (S, m, n) => Math.floor(MK[m].base * MK[m].K * Math.log((MK[m].K + S.sold[m] + n) / (MK[m].K + S.sold[m])));
+function sellAt(S, m, n) { const r = revenue(S, m, n); S.sold[m] += n; return earn(S, r); }
+function trend(S, m) { const pv = S.prev[m] || price(S, m), c = price(S, m); return c > pv * 1.02 ? 1 : c < pv * 0.98 ? -1 : 0; }
+function townStock(S) { let n = 0; for (const b of S.b) if (b.type === 'store' || b.type === 'assembly') n += b.inv.module; return n; }
+function takeStock(S, n) { let k = 0; for (const t of ['store', 'assembly']) for (const b of S.b) if (b.type === t && k < n) { const a = Math.min(b.inv.module, n - k); b.inv.module -= a; k += a; } return k; }
+function sell(S, where, good, n) {
+  n = Math.floor(n || 0);
+  if (good === 'shuttle') { let k = 0, rev = 0; for (let i = 0; i < Math.max(1, n); i++) { const r = handOver(S); if (r.error) break; k++; rev += r.rev; } return k ? { ok: true, n: k, rev } : { error: 'На площадке нет челнока' }; }
+  if (good !== 'module') return { error: 'Продаются модули и челноки' };
+  if (where === 'fleet') { const k = takeStock(S, Math.min(n, townStock(S))); if (k < 1) return { error: 'В городе нет модулей (склад и ворота сборочного)' }; const rev = sellAt(S, 'fleet', k); S.stat.sold += k; wAdd(S.win, 'exp', k); fxAdd(S, { k: 'sale', rev }); return { ok: true, n: k, rev }; }
+  if (where === 'orbit' || where === 'taiga') { const k = Math.min(n, S.orb.module); if (k < 1) return { error: 'На орбите нет модулей' }; S.orb.module -= k; const rev = sellAt(S, 'taiga', k); fxAdd(S, { k: 'sale', rev }); return { ok: true, n: k, rev }; }
+  return { error: 'Где продать: fleet или orbit' };
+}
+// ---------- поручения ----------
+function delegate(S, target, rule) {
+  rule = rule || {};
+  if (target === 'train') { if (!S.train.man) return { error: 'Сначала вызови поезд руками' }; S.train.deleg = rule.off ? false : true; S.train.per = rule.per === 2 ? 2 : 1; ms(S, 3); return { ok: true }; }
+  if (target === 'handover') { if (!S.hand.man) return { error: 'Сначала сдай челнок руками' }; S.hand.deleg = !rule.off; S.hand.keep = Math.max(0, Math.floor(rule.keep || 0)); ms(S, 3); return { ok: true }; }
+  if (target === 'launch') { if (!S.launch.man) return { error: 'Сначала запусти руками' }; S.launch.deleg = !rule.off; S.launch.n = clamp(Math.floor(rule.n || 12), 1, 24); ms(S, 3); return { ok: true }; }
+  if (typeof target === 'string' && PIDS.includes(target)) {
+    if (!S.cman[target]) return { error: 'Сначала один рейс руками' };
+    const i = S.croutes.findIndex(r => r.to === target); if (rule.off) { if (i >= 0) S.croutes.splice(i, 1); return { ok: true }; }
+    const r = { id: i >= 0 ? S.croutes[i].id : S.nextId++, to: target, n: clamp(Math.floor(rule.n || 24), 1, CARRIER_CAP), escort: !!rule.escort }; if (i >= 0) S.croutes[i] = r; else S.croutes.push(r); ms(S, 3); return { ok: true, route: r };
+  }
+  const r = S.routes.find(x => x.id === target); if (!r) return { error: 'Нет такой дороги' };
+  if (!r.manDone) return { error: 'Сначала один рейс руками' };
+  r.deleg = !rule.off; if (rule.n) r.rule = clamp(Math.floor(rule.n), 1, VEH[r.g].cap); ms(S, 3); return { ok: true };
+}
+// ---------- свёртка ----------
+function foldChecks(S) {
+  const sh = S.b.filter(b => PROD.includes(b.type)), pad = S.b.find(b => b.type === 'pad'), yard = S.b.find(b => b.type === 'yard');
+  const c = { prod: ['assembly', 'hulls', 'shuttle'].every(t => sh.some(b => b.type === t && built(b))), stableT: Math.min(FOLD_T, S.town.stableT), stable: S.town.stableT >= FOLD_T,
+    settled: S.t - S.town.lastEdit >= FOLD_T, settledT: Math.min(FOLD_T, S.t - S.town.lastEdit),
+    deleg: S.routes.length > 0 && S.routes.every(r => r.deleg) && (!yard || S.train.deleg) && S.hand.deleg && (!pad || S.launch.deleg),
+    mod: Math.round(wDay(S.win, 'exp', S.t)), shut: Math.round(wDay(S.win, 'shut', S.t)), metal: Math.round(wDay(S.win, 'metal', S.t)), people: S.pop.work || 0 };
+  c.out = c.shut >= 1 && c.mod >= 1; c.ok = !S.town.folded && c.prod && c.stable && c.settled && c.deleg && c.out; return c;
+}
+function townNodes(S) { let v = 0; for (const r of S.routes) v += r.veh.length; return S.b.length + S.routes.length + v + (S.rail ? 2 : 0) + (S.pop.work || 0); }
+function fold(S) {
+  if (S.town.folded) return { error: 'Уже свёрнут' };
+  const c = foldChecks(S); if (!c.prod) return { error: 'Нужны сборочный цех, цех корпусов и цех челноков' };
+  if (!c.deleg) return { error: 'Сначала поручи всё: дороги, поезд, сдачу челноков, запуски' }; if (!c.stable) return { error: 'Нужно ' + FOLD_T + ' с без красных цехов' }; if (!c.settled) return { error: 'Нужно ' + FOLD_T + ' с без правок' }; if (!c.out) return { error: 'За сутки нужен хотя бы челнок и модули на вывоз' };
+  const before = nodes(S), pad = S.b.find(b => b.type === 'pad');
+  const pass = { mod: c.mod, shut: c.shut, metal: c.metal, people: c.people, toOrbit: !!(pad && S.launch.deleg) };
+  S.town.nodesExp = townNodes(S); S.town.folded = true;
+  const pr = { id: S.nextId++, name: 'Город цехов', pass, nodesExp: S.town.nodesExp, own: true };
+  if (!S.projects.some(p => p.own)) S.projects.push(pr); else Object.assign(S.projects.find(p => p.own), { pass, nodesExp: S.town.nodesExp });
+  const blk = { id: S.nextId++, name: 'Город-1', planet: 'taiga', slot: 'taiga-0', pass, state: 'run', need: 0, got: 0, inFl: 0, am: 0, as: 0, idle: false, own: 'town', nodesExp: S.town.nodesExp, mk: 'fleet' };
+  S.blocks.push(blk); S.town.block = blk.id; S.stat.folds++;
+  const after = nodes(S); S.foldNodes = { before: before.expanded, after: after.actual, town: S.town.nodesExp };
+  note(S, 'Город свёрнут: ' + S.town.nodesExp + ' узлов → 1 блок', 'good'); ms(S, 9); fxAdd(S, { k: 'fold' });
+  S.pending.push({ t: S.t + 240, k: 'copycat' });
+  return { ok: true, block: blk, project: pr };
+}
+function unfold(S) {
+  if (!S.town.folded) return { error: 'Город не свёрнут' };
+  const i = S.blocks.findIndex(b => b.id === S.town.block); if (i >= 0) S.blocks.splice(i, 1);
+  S.town.folded = false; S.town.block = 0; S.town.stableT = 0; S.town.lastEdit = S.t; note(S, 'Город развёрнут: можно править', 'info'); fxAdd(S, { k: 'unfold' }); return { ok: true };
+}
+function stepBlock(S, blk) {
+  if (blk.state !== 'run') return;
+  const p = blk.pass; blk.am += p.mod / DAY * DT; blk.as += p.shut / DAY * DT; blk.idle = false;
+  while (blk.am >= 1) {
+    const c = KIT_KR + (p.toOrbit ? 3 : 0); if (S.money < c) { blk.idle = true; blk.am = 1; break; }
+    spend(S, c); blk.am -= 1; S.stat.mods++;
+    if (blk.own === 'town' && p.toOrbit && S.orb.module < ORB_CAP) { S.orb.module++; S.stat.lifted++; } else { sellAt(S, blk.mk, 1); S.stat.sold++; }
+  }
+  while (blk.as >= 1) {
+    const c = 12 * METAL_KR + 12 * KIT_KR; if (S.money < c) { blk.idle = true; blk.as = 1; break; }
+    spend(S, c); blk.as -= 1; S.stat.shuttles++;
+    if (S.hand.keep > carriers(S).length) { S.shuttles.push({ id: S.nextId++, st: 'carrier', shop: 0, busyT: S.t + 15, trip: 0 }); S.stat.kept++; ms(S, 7); fxAdd(S, { k: 'shUp', id: 0 }); }
+    else { earn(S, SHUTTLE_KR); countHanded(S, 1); fxAdd(S, { k: 'shOff', id: 0, blk: blk.id }); }
+  }
+}
+function foundSettlement(S, planet, slotId) {
+  if (!S.projects.length) return { error: 'Нужен проект: сверни город в блок' };
+  if (S.blocks.some(b => b.state === 'building')) return { error: 'Одно поселение уже строится' };
+  const slot = typeof slotId === 'string' ? S.slots.find(s => s.id === slotId) : S.slots.find(s => s.planet === planet && s.i === slotId);
+  if (!slot || slot.planet !== planet) return { error: 'Нет такого слота' }; if (slot.owner) return { error: 'Слот занят: ' + (slot.owner === 'player' ? 'твой' : slot.owner) };
+  if (!carriers(S).length) return { error: 'Нужен свой челнок-перевозчик: он возит стройку' };
+  if (S.money < SETTLE_KR) return { error: 'Нужно ' + SETTLE_KR + ' кр' };
+  spend(S, SETTLE_KR); slot.owner = 'player'; const pr = S.projects[S.projects.length - 1];
+  const blk = { id: S.nextId++, name: 'Поселение-' + (S.blocks.filter(b => b.own === 'settle').length + 2), planet, slot: slot.id, pass: { ...pr.pass, toOrbit: false }, state: 'building', need: SETTLE_LOADS, got: 0, inFl: 0, am: 0, as: 0, idle: false, own: 'settle', nodesExp: pr.nodesExp, mk: planet === 'taiga' ? 'fleet' : planet };
+  S.blocks.push(blk); note(S, 'Основано ' + blk.name + ': перевозчики везут ' + SETTLE_LOADS + ' партии по ' + SETTLE_LOAD + ' модулей', 'good'); fxAdd(S, { k: 'found', slot: slot.id }); return { ok: true, block: blk };
+}
+function nodes(S) {
+  let act = 0, exp = 0; const tn = townNodes(S);
+  if (S.town.folded) { act += 1; exp += S.town.nodesExp; } else { act += tn; exp += tn; }
+  for (const b of S.blocks) if (b.own !== 'town') { act += 1; exp += b.state === 'run' ? b.nodesExp : 1; }
+  for (const s of S.slots) if (s.owner && s.owner !== 'player') { act += 1; exp += 90; }
+  return { actual: act, expanded: exp };
+}
+// ---------- мир: боты, заказы, контракты ----------
+function mkSlots() {
+  const L = [], add = (planet, i, owner, mod, shut) => L.push({ id: planet + '-' + i, planet, i, owner: owner || null, mod: mod || 0, shut: shut || 0 });
+  add('taiga', 0, 'player'); add('taiga', 1, 'Вега', 30, 0); add('taiga', 2); add('taiga', 3, 'Тихон', 12, 1); add('taiga', 4); add('taiga', 5, 'Мара', 20, 0);
+  add('kremen', 0, 'Ирма К.', 25, 0); add('kremen', 1); add('kremen', 2); add('kremen', 3, 'Синдикат', 0, 1);
+  add('yar', 0, 'Артель «Яр»', 15, 0); add('yar', 1); add('yar', 2);
+  return L;
+}
+const botMk = s => s.planet === 'taiga' ? (s.i % 2 ? 'fleet' : 'taiga') : s.planet;
+function next18(S) { const d = Math.floor(S.t / DAY) * DAY + 18 * HOUR; return S.t > d - 4 * HOUR ? d + DAY : d; }
+function genContract(S) {
+  const r = rnd(S), id = S.nextId++, pad = S.b.some(b => b.type === 'pad');
+  if (S.stat.shuttles >= 1 && r < 0.3 && !S.fleetq && !S.contracts.some(c => c.kind === 'fleetq')) { const n = 2 + Math.floor(rnd(S) * 2), end = next18(S); return { id, kind: 'fleetq', n, prem: n * 600, end, text: 'Флот купит ' + n + ' челнока до 18:00 — премия ' + n * 600, sub: 'считаются челноки, сданные после «Взять»', exp: end - 2 * HOUR }; }
+  if (S.stat.folds >= 1 && r < 0.45 && !S.contracts.some(c => c.kind === 'project')) { const own = ['Тихон', 'Мара', 'Вега'][Math.floor(rnd(S) * 3)], mod = 16 + Math.floor(rnd(S) * 3) * 4, pr = 3000 + mod * 50; return { id, kind: 'project', p: { name: 'Цеха «' + own + '»', pass: { mod, shut: 1, metal: 12, people: 40, toOrbit: false }, nodesExp: 70 }, price: pr, text: own + ' продаёт проект: модули ' + mod + '/сут, челнок 1/сут', sub: 'для нового поселения · ' + pr + ' кр', exp: S.t + 2 * DAY }; }
+  if (pad && S.ms[6] && r < 0.7) { const n = 24 + Math.floor(rnd(S) * 3) * 12, p = Math.round(MK.taiga.base * (1.15 + rnd(S) * 0.25)), who = ['Вега', 'Ирма К.', 'Мара'][Math.floor(rnd(S) * 3)]; return { id, kind: 'orbit', n, reward: n * p, text: who + ' купит ' + n + ' модулей на орбите по ' + p, sub: 'из ангара на орбите · ' + n * p + ' кр', exp: S.t + 2 * DAY }; }
+  const n = [12, 18, 24][Math.floor(rnd(S) * 3)], p = Math.round(MK.fleet.base * (1.25 + rnd(S) * 0.25));
+  return { id, kind: 'mods', n, reward: n * p, text: 'Флот возьмёт ' + n + ' модулей по ' + p, sub: 'со склада и ворот сборочного · ' + n * p + ' кр', exp: S.t + 2 * DAY };
+}
+function acceptContract(S, id) {
+  const c = S.contracts.find(x => x.id === id); if (!c) return { error: 'Нет такого заказа' };
+  if (c.kind === 'mods') { if (townStock(S) < c.n) return { error: 'В городе ' + townStock(S) + ' из ' + c.n + ' модулей' }; takeStock(S, c.n); earn(S, c.reward); S.sold.fleet += c.n * 0.5; S.stat.sold += c.n; wAdd(S.win, 'exp', c.n); fxAdd(S, { k: 'sale', rev: c.reward }); }
+  else if (c.kind === 'orbit') { if (S.orb.module < c.n) return { error: 'На орбите ' + S.orb.module + ' из ' + c.n }; S.orb.module -= c.n; earn(S, c.reward); fxAdd(S, { k: 'sale', rev: c.reward }); }
+  else if (c.kind === 'fleetq') { if (S.fleetq) return { error: 'Один заказ флота за раз' }; S.fleetq = { n: c.n, got: 0, end: c.end, prem: c.prem }; }
+  else if (c.kind === 'project') { if (S.money < c.price) return { error: 'Нужно ' + c.price + ' кр' }; spend(S, c.price); S.projects.push({ id: S.nextId++, name: c.p.name, pass: c.p.pass, nodesExp: c.p.nodesExp, own: false }); note(S, 'Куплен проект ' + c.p.name + ': основывай поселение (F2)', 'good'); }
+  S.stat.contracts = (S.stat.contracts || 0) + 1; S.contracts.splice(S.contracts.indexOf(c), 1); S.cNext = S.t + 30; return { ok: true };
+}
+function stepWorld(S) {
+  const t = S.t;
+  for (const m of MKS) S.sold[m] *= DKAY;
+  for (const s of S.slots) if (s.owner && s.owner !== 'player') S.sold[botMk(s)] += s.mod / DAY * DT;
+  for (const st of S.streams) S.sold[st.m] += st.rate / DAY * DT;
+  wTick(S.win, t);
+  if (t >= S.mktT) { S.mktT = t + 30; for (const m of MKS) { S.prev[m] = S.pc[m] || price(S, m); S.pc[m] = price(S, m); } }
+  if (t >= S.botT) { S.botT = t + 25 + rnd(S) * 30; const own = S.slots.filter(s => s.owner && s.owner !== 'player' && s.planet === 'taiga'); if (own.length) fxAdd(S, { k: 'bot', who: own[Math.floor(rnd(S) * own.length)].owner }); }
+  if (t >= S.nextPlayer) { S.nextPlayer = t + 180 + rnd(S) * 120; S.nPlayers++; const m = ['fleet', 'taiga', 'kremen'][Math.floor(rnd(S) * 3)]; S.streams.push({ m, rate: 3 + Math.floor(rnd(S) * 4) }); if (S.nPlayers % 2 === 0) note(S, 'Новый игрок в системе: нас ' + S.nPlayers + '. Модулей на рынке «' + MK[m].name + '» больше', 'info'); }
+  for (let i = S.pending.length - 1; i >= 0; i--) { const e = S.pending[i]; if (t < e.t) continue; S.pending.splice(i, 1); if (e.k === 'copycat') { S.streams.push({ m: 'fleet', rate: 12 }); note(S, 'Тихон построил такой же город цехов: у дока флота модулей больше', 'bad'); } }
+  S.contracts = S.contracts.filter(c => c.exp > t); if (S.contracts.length < 3 && t >= S.cNext) { S.contracts.push(genContract(S)); S.cNext = t + 45; }
+  if (S.fleetq) { const q = S.fleetq; if (q.got >= q.n) { earn(S, q.prem); note(S, 'Заказ флота выполнен: премия ' + q.prem + ' кр', 'good'); fxAdd(S, { k: 'sale', rev: q.prem }); S.fleetq = null; } else if (t > q.end) { note(S, 'Заказ флота не успели: ' + q.got + ' из ' + q.n, 'bad'); S.fleetq = null; } }
+  const o = S.order; if (!o.active && S.ms[10]) { o.active = true; o.end = t + 2 * DAY; o.got = 0; note(S, 'Флот заказал ' + o.n + ' челнока за двое суток — премия ' + o.prem, 'info'); }
+  if (o.active) { if (o.got >= o.n) { earn(S, o.prem); o.done++; note(S, 'Заказ флота: ' + o.n + ' челноков сданы, премия ' + o.prem + ' кр. Следующий ×2', 'good'); fxAdd(S, { k: 'sale', rev: o.prem }); ms(S, 11); o.n *= 2; o.prem *= 2; o.got = 0; o.end = t + 2 * DAY; } else if (t > o.end) { note(S, 'Заказ флота: ' + o.got + ' из ' + o.n + ', новый срок', 'bad'); o.got = 0; o.end = t + 2 * DAY; } }
+  if (t > S.rescueT && !S.town.folded && ((S.money < BT.house.cost && S.pop.cap === 0 && !S.b.some(b => b.type === 'house')) || (S.money < 60 && wDay(S.win, 'in', t) < 1 && townStock(S) < 12 && S.orb.module < 12 && !S.shuttles.some(s => s.st === 'apron')))) {
+    S.rescueT = t + 400; earn(S, 300); note(S, 'Столица выдала подъёмные: 300 кр — чтобы город не встал', 'info'); }
+}
+function stepTown(S) {
+  const bad = S.b.some(b => (PROD.includes(b.type) || b.type === 'yard' || b.type === 'pad') && (b.st === 'bad' || b.st === 'build'));
+  S.town.stableT = !bad && S.b.some(b => b.type === 'shuttle') ? S.town.stableT + DT : 0;
+}
+function createState(seed) {
+  const S = { rs: (seed || 20261218) | 0, t: T0, money: 3000, nextId: 1, log: [], fx: [], fxN: 0, plots: mkPlots(), b: [], routes: [], rail: null,
+    train: { st: 'none', t: 0, s: 0, n: 0, acc: 0, deleg: false, per: 1, man: false, wait: 0, done: 0 }, pop: { n: 0, acc: 0, cap: 0, work: 0 }, hireAcc: 0,
+    shuttles: [], hand: { man: false, deleg: false, keep: 0 }, launch: { man: false, deleg: false, n: 12 }, padBusy: 0, flights: [], orb: { module: 0 }, ctrips: [], croutes: [], cman: {},
+    sold: { fleet: 0, taiga: 0, kremen: 0, yar: 0, capital: 0 }, prev: {}, pc: {}, mktT: T0, streams: [], pending: [],
+    town: { folded: false, stableT: 0, lastEdit: T0, nodesExp: 0, block: 0 }, blocks: [], projects: [], slots: mkSlots(), contracts: [], cNext: T0 + 60, fleetq: null,
+    order: { n: 3, got: 0, end: 0, active: false, done: 0, prem: 1500 }, nPlayers: 9, nextPlayer: T0 + 200, botT: T0 + 15, rescueT: 0, lastH: 8,
+    ms: {}, msT: {}, stat: { mods: 0, hulls: 0, shuttles: 0, handed: 0, kept: 0, lifted: 0, sold: 0, trips: 0, other: 0, folds: 0, settles: 0, lost: 0, metal: 0, lostGoods: 0 },
+    win: mkWin(T0), foldNodes: null, ended: false, tick: 0 };
+  const hall = mkB(S, 'hall', 0, 0, null); hall.gz = 18; S.b.push(hall);
+  const dp = plotById(S, 'E6'), dock = mkB(S, 'dock', dp.x, dp.z, dp.id); dp.b = dock.id; S.b.push(dock);
+  S.contracts.push({ id: S.nextId++, kind: 'mods', n: 12, reward: 720, text: 'Флот возьмёт 12 модулей по 60', sub: 'со склада и ворот сборочного · 720 кр', exp: T0 + 3 * DAY });
+  note(S, 'Начни с жилья и сборочного цеха', 'info');
+  return S;
+}
+function tick(S) {
+  S.t += DT; S.tick++;
+  if (!S.town.folded) { stepPeople(S); stepShops(S); stepRoutes(S); stepTrain(S); stepTown(S); } else S.lastH = Math.floor(hourOf(S));
+  stepFlights(S); for (const b of S.blocks) stepBlock(S, b); stepCarriers(S); stepWorld(S);
+}
+function stepSeconds(S, sec) { const n = Math.round(sec / DT); for (let i = 0; i < n; i++) tick(S); }
+function rates(S) {
+  return { income: Math.round(wDay(S.win, 'in', S.t) / 5), expense: Math.round(wDay(S.win, 'out', S.t) / 5), modulesPerDay: Math.round(wDay(S.win, 'exp', S.t)), shuttlesPerDay: Math.round(wDay(S.win, 'shut', S.t)),
+    metalPerDay: Math.round(wDay(S.win, 'metal', S.t)), people: S.pop.n, workers: S.pop.work || 0 };
+}
+function milestones(S) { return MS_NAMES.map((n, i) => ({ n: i + 1, name: n, done: !!S.ms[i + 1], t: S.msT[i + 1] == null ? null : Math.round(S.msT[i + 1] - T0) })); }
+const SIM = { DT, DAY, HOUR, T0, GOODS, GN, VEH, BT, BUILD_KEYS, PROD, MK, MKS, PIDS, PN, LANE, MS_NAMES, MS_HINT, PX, PZ, PW, PD, RAIL_X, TRAIN_T, TRAIN_RUN, KIT_KR, METAL_KR, SHUTTLE_KR, ROCKET_KR, ROCKET_CAP, CARRIER_CAP, CARRIER_KR, VEH_KR, VEH_MAX, SETTLE_KR, SETTLE_LOADS, SETTLE_LOAD, FOLD_T, FLY_UP, RES_HOUSE, ORB_CAP,
+  clamp, createState, tick, stepSeconds, hourOf, dayOf, built, bById, plotById, plotAt, canPlace, place, demolish, setCrew, setOvertime, linkGood, capOf, space, measure, cleanPath, pathCost, drawPath, removeRoute, addVehicle,
+  vSpeed, tripTime, sendTrip, callTrain, carriers, freeCarrier, handOver, keepShuttle, launch, sendCarrier, price, revenue, trend, townStock, sell, delegate, foldChecks, fold, unfold, foundSettlement, nodes, townNodes,
+  acceptContract, rates, milestones, eff, has, wDay };
+// SIM-END
+// ===================== ВИД =====================
+// Весь интерфейс — на столе и экранах в кабинете (BODY-3). HTML: только прицел и карточка старта/конца.
+// Стол — уменьшенная копия города за стеклом: у мини-зданий и машин на столе те же матрицы, что у настоящих (масштаб 1:120).
+let S = SIM.createState(20261218);
+const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
+const fm = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const NOW = () => performance.now() / 1000;
+const hex = n => '#' + n.toString(16).padStart(6, '0');
+const OFF = 24, EYE = 1.7, HS = 1 / 120, TAB_Y = OFF + 0.955;
+const PCOL = { taiga: 0x3fbf8a, kremen: 0xc98a4a, yar: 0xbfe6ff, capital: 0xffd479 };
+const STC = { ok: 0x55ff88, wait: 0xffc24a, bad: 0xff4b4b, build: 0x5ee6ff };
+const STX = { ok: '#6bff9e', wait: '#ffc24a', bad: '#ff6b6b', build: '#7fe8ff' };
+const statusRu = { ok: 'работает', wait: 'ждёт', bad: 'стоит', build: 'стройка' };
+const C = { white: 0xdfe3e5, tower: 0xd3d9de, teal: 0x2f9e95, amber: 0xe0b43a, violet: 0x7068c8, solar: 0x1e2b45, accent: 0xe0783a, hall: 0x7a8691, roof: 0x5a646e,
+  steel: 0x56616c, dark: 0x30363d, pad: 0x5c6168, slab: 0x8d9296, green: 0x4f7f3e, lawn: 0x6f9a52, trunk: 0x6e4f33, hot: 0xc2e8cf, crate: 0xb8c7d3, plate: 0x9aa4ad,
+  yellow: 0xd8b23a, red: 0xc9503c, blue: 0x3c8fc9, body: 0xd5dade, frame: 0x39424c, glass: 0x23323f, seam: 0xb8bec2, haul: 0x4a7a5a };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+renderer.setSize(innerWidth, innerHeight);
+renderer.localClippingEnabled = true;
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+const canvasEl = renderer.domElement;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fa6c0);
+scene.fog = new THREE.Fog(0xb7c3cc, 600, 3400);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 7000);
+camera.position.set(0, OFF + EYE, 2.05); camera.rotation.order = 'YXZ';
+let yaw = 0, pitch = -0.36;
+const UP = new THREE.Vector3(0, 1, 0), mt = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vector3(), sc = new THREE.Vector3(), cc = new THREE.Color(), tv = new THREE.Vector3();
+const setM = (mesh, i, x, y, z, sx, sy, sz, yw, pitchX) => { pp.set(x, y, z); if (pitchX) { qq.setFromEuler(eul.set(pitchX, yw || 0, 0, 'YXZ')); } else qq.setFromAxisAngle(UP, yw || 0); sc.set(sx, sy, sz); mt.compose(pp, qq, sc); mesh.setMatrixAt(i, mt); };
+const eul = new THREE.Euler();
+
+// ---------- свет и небо ----------
+const hemi = new THREE.HemisphereLight(0xe4eeff, 0x6a5f50, 1.7); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.0); scene.add(sun); scene.add(sun.target);
+const lampIn = new THREE.PointLight(0xd8f4ff, 14, 9, 2); lampIn.position.set(0, OFF + 3.1, 0); scene.add(lampIn);
+const skyCv = document.createElement('canvas'); skyCv.width = 4; skyCv.height = 256;
+{ const g = skyCv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3d6aa6'); gr.addColorStop(0.42, '#86a9cf'); gr.addColorStop(0.5, '#d9dfe0'); gr.addColorStop(0.53, '#b9b3a6'); gr.addColorStop(1, '#6c6458'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); }
+const skyTex = new THREE.CanvasTexture(skyCv); skyTex.colorSpace = THREE.SRGBColorSpace;
+const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false });
+const sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 24, 14), skyMat); sky.renderOrder = -10; scene.add(sky);
+const sunDisk = new THREE.Mesh(new THREE.SphereGeometry(90, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1d0, fog: false })); scene.add(sunDisk);
+const stars = (() => { const n = 500, a = new Float32Array(n * 3); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { const th = r() * 6.283, ph = Math.acos(0.05 + r() * 0.95); a[i * 3] = Math.cos(th) * Math.sin(ph) * 5500; a[i * 3 + 1] = Math.cos(ph) * 5500; a[i * 3 + 2] = Math.sin(th) * Math.sin(ph) * 5500; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(m); return m; })();
+
+// ---------- сборщик геометрии: коробки и цилиндры с цветом в вершинах (один материал на всё) ----------
+const _c = new THREE.Color();
+function tint(g, col) { const n = g.attributes.position.count, a = new Float32Array(n * 3); _c.set(col); for (let i = 0; i < n; i++) { a[i * 3] = _c.r; a[i * 3 + 1] = _c.g; a[i * 3 + 2] = _c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
+function GB() {
+  const P = [], o = {
+    box(x1, y1, z1, x2, y2, z2, col) { const g = new THREE.BoxGeometry(Math.abs(x2 - x1), Math.abs(y2 - y1), Math.abs(z2 - z1)); g.translate((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); P.push(tint(g, col || 0xffffff)); return o; },
+    cyl(x, y, z, r, h, col, seg, rt, axis) { const g = new THREE.CylinderGeometry(rt == null ? r : rt, r, h, seg || 10); if (axis === 'x') g.rotateZ(Math.PI / 2); else if (axis === 'z') g.rotateX(Math.PI / 2); g.translate(x, y + (axis ? 0 : h / 2), z); P.push(tint(g, col || 0xffffff)); return o; },
+    cone(x, y, z, r, h, col, seg) { const g = new THREE.ConeGeometry(r, h, seg || 7); g.translate(x, y + h / 2, z); P.push(tint(g, col)); return o; },
+    geo() { return P.length ? mergeGeometries(P) : tint(new THREE.BoxGeometry(0.01, 0.01, 0.01), 0); },
+  }; return o;
+}
+const matBody = new THREE.MeshLambertMaterial({ vertexColors: true });
+const matGlass = new THREE.MeshLambertMaterial({ color: 0x6a8aa1, emissive: 0x000000 });
+const slab = (B, w, d, col) => B.box(-w / 2, 0, -d / 2, w / 2, 0.3, d / 2, col || C.slab);
+const tree = (B, x, z, s) => { s = s || 1; B.cyl(x, 0, z, 0.35 * s, 2.4 * s, C.trunk, 5); B.cone(x, 1.8 * s, z, 2.3 * s, 5.6 * s, C.green, 7); };
+function habitat(B, G, x1, z1, x2, z2, y0, floors, band) {   // жилой модуль колонии: круглые торцы, ленты стекла, швы
+  const h = floors * 3.2, r = (z2 - z1) / 2, cz = (z1 + z2) / 2;
+  B.box(x1 + r, y0, z1, x2 - r, y0 + h, z2, C.white); B.cyl(x1 + r, y0, cz, r, h, C.white, 12); B.cyl(x2 - r, y0, cz, r, h, C.white, 12);
+  for (let f = 0; f < floors; f++) { const y = y0 + f * 3.2 + 1.0; G.box(x1 + r, y, z1 - 0.15, x2 - r, y + 1.5, z2 + 0.15); G.cyl(x1 + r, y, cz, r + 0.15, 1.5, 0, 12); G.cyl(x2 - r, y, cz, r + 0.15, 1.5, 0, 12); }
+  B.box(x1 + r, y0 + h - 0.7, z1 - 0.2, x2 - r, y0 + h, z2 + 0.2, band);
+  for (let x = x1 + r + 6; x < x2 - r - 1; x += 6) B.box(x - 0.15, y0, z1 - 0.12, x + 0.15, y0 + h, z2 + 0.12, C.seam);
+}
+function storeys(B, G, x1, z1, x2, z2, n, hh, col, band) { B.box(x1, 0, z1, x2, n * hh, z2, col); for (let f = 0; f < n; f++) G.box(x1 - 0.15, f * hh + 1.1, z1 - 0.15, x2 + 0.15, f * hh + 2.6, z2 + 0.15); B.box(x1 - 0.2, n * hh - 0.6, z1 - 0.2, x2 + 0.2, n * hh, z2 + 0.2, band); }
+const HULL_PARTS = [
+  ['skid', [-6.5, 0, -2.6, 6.5, 0.8, -2.2], 'frame'], ['skid', [-6.5, 0, 2.2, 6.5, 0.8, 2.6], 'frame'], ['skid', [-6.5, 1.0, -0.5, 6.5, 1.5, 0.5], 'frame'],
+  ...[-5.5, -1.1, 3.3].map(x => ['rib', [x - 0.12, 1.5, -2.1, x + 0.12, 4.0, 2.1], 'frame']),
+  ['deck', [-6.5, 1.5, -2.2, 6.5, 1.7, 2.2], 'plate'], ['side', [-6.5, 1.7, -2.2, 6.0, 4.0, -2.1], 'plate'], ['side', [-6.5, 1.7, 2.1, 6.0, 4.0, 2.2], 'plate'], ['roof', [-5.8, 4.0, -2.2, 5.0, 4.2, 2.2], 'plate'],
+  ['wing', [-3.5, 2.3, -6.2, 1.5, 2.6, -2.2], 'plate'], ['wing', [-3.5, 2.3, 2.2, 1.5, 2.6, 6.2], 'plate'],
+  ['tail', [-6.6, 4.0, -0.15, -4.2, 6.2, 0.15], 'plate'], ['tail', [-7.4, 1.8, -1.6, -6.5, 3.6, -0.4], 'frame'], ['tail', [-7.4, 1.8, 0.4, -6.5, 3.6, 1.6], 'frame'],
+  ['cabin', [5.5, 1.8, -1.6, 8.0, 3.8, 1.6], 'plate'], ['cabin', [8.0, 2.4, -0.8, 9.0, 3.2, 0.8], 'plate'], ['cabin', [6.0, 3.8, -1.2, 7.6, 4.2, 1.2], 'glass'], ['cabin', [-6.0, 2.9, -2.25, 5.5, 3.2, -2.2], 'stripe'], ['cabin', [-6.0, 2.9, 2.2, 5.5, 3.2, 2.25], 'stripe'],
+];
+function shipGeo(full, k) { const B = GB(), pc = { frame: C.frame, plate: full ? C.body : 0x8d97a1, glass: C.glass, stripe: C.accent }; for (const [p, b, paint] of HULL_PARTS) { if (!full && (p === 'wing' || p === 'tail' || p === 'cabin')) continue; B.box(b[0] * k, b[1] * k, b[2] * k, b[3] * k, b[4] * k, b[5] * k, pc[paint]); } return B.geo(); }
+
+// ---------- здания: форма и стекло ----------
+const SHAPE = {
+  hall() { const B = GB(), G = GB(); B.box(-24, 0, -18, 24, 0.25, 18, C.pad); storeys(B, G, -7, -6, 7, 6, 6, 4, C.tower, C.amber);
+    B.box(-7.3, OFF - 0.3, -6.3, 7.3, OFF, 6.3, C.dark); B.box(-7.3, OFF + 3.6, -6.3, 7.3, OFF + 4.0, 6.3, C.tower);
+    for (const [x, z] of [[-7, -6], [7, -6], [-7, 6], [7, 6], [0, -6], [0, 6], [-7, 0], [7, 0]]) B.box(x - 0.12, OFF, z - 0.12, x + 0.12, OFF + 3.6, z + 0.12, C.frame);
+    B.box(2, OFF + 4, 2, 2.4, OFF + 10, 2.4, C.steel); B.box(1.9, OFF + 10, 1.9, 2.5, OFF + 10.5, 2.5, C.red); B.box(-4, 10, 6.1, 4, 12, 6.4, C.amber); return { body: B.geo(), glass: G.geo() }; },
+  dock() { const B = GB(), G = GB(); slab(B, 40, 30); B.box(-19, 0, -14, 19, 20, 6, C.hall); B.box(-12, 0, 6, 12, 14, 6.3, C.dark); B.box(-19.2, 16, -14.2, 19.2, 17, 6.2, C.accent); B.box(-19.3, 20, -14.3, 19.3, 21, 6.3, C.roof);
+    for (let x = -15; x <= 15; x += 10) B.box(x - 0.3, 20, -14, x + 0.3, 22, 6, C.steel); G.box(-19.15, 6, -14.15, -12, 9, 6.15); return { body: B.geo(), glass: G.geo() }; },
+  house() { const B = GB(), G = GB(); slab(B, 38, 28); habitat(B, G, -16, -12, 16, -1, 0.3, 3, C.teal); habitat(B, G, -10, -10.2, 10, -2.8, 9.9, 1, C.teal);
+    B.box(-14, 9.9, -11.5, -10.5, 10.4, -1.5, C.green); B.box(10.5, 9.9, -11.5, 14, 10.4, -1.5, C.green); B.cyl(3, 14.1, -6.5, 2.4, 9, C.hot, 10, null, 'x'); B.box(-8, 13.1, -9.6, -2, 13.5, -7.6, C.solar); B.box(-8, 13.1, -5.4, -2, 13.5, -3.4, C.solar);
+    G.box(-2.2, 0.3, -1.2, 2.2, 3.0, 1.6); B.box(-17, 0.3, 2, 17, 0.5, 13.5, C.lawn); B.box(-1.5, 0.31, 1, 1.5, 0.55, 14.5, C.slab); for (const [x, z] of [[-12, 8], [-5, 10], [6, 8], [13, 10]]) tree(B, x, z, 1); return { body: B.geo(), glass: G.geo() }; },
+  exchange() { const B = GB(), G = GB(); slab(B, 38, 28); storeys(B, G, -12, -12, 12, 4, 2, 4, C.tower, C.amber); B.box(4, 0, 5, 10, 4.5, 5.4, C.dark); B.box(4, 4.5, 5, 10, 4.9, 5.4, C.amber);
+    B.box(-16, 0.3, 7, 16, 0.5, 13.5, C.lawn); tree(B, -12, 10, 0.9); tree(B, 12, 10, 0.9); return { body: B.geo(), glass: G.geo() }; },
+  school() { const B = GB(), G = GB(); slab(B, 38, 28); storeys(B, G, -14, -12, 8, 2, 2, 4.5, 0xd8d4c4, C.violet); B.box(9, 0.3, -12, 18, 0.45, 6, 0x5d8f4a); B.box(9.5, 0.45, -11.5, 17.5, 0.5, 5.5, 0x6fae58);
+    B.box(-16, 0.3, 4, 8, 0.5, 13.5, C.lawn); for (const [x, z] of [[-12, 9], [-4, 11], [4, 9]]) tree(B, x, z, 1); return { body: B.geo(), glass: G.geo() }; },
+  market() { const B = GB(), G = GB(); slab(B, 38, 28); const aw = [C.red, C.blue, C.amber];
+    for (let i = 0; i < 6; i++) { const x = -15 + i * 6; B.box(x - 2.4, 0.3, -6, x + 2.4, 1.3, -3.5, 0x9aa0a6); B.box(x - 2.5, 3.2, -6.5, x + 2.5, 3.5, -2.6, aw[i % 3]); B.box(x - 2.4, 0.3, -6.4, x - 2.2, 3.2, -6.2, C.steel); B.box(x + 2.2, 0.3, -6.4, x + 2.4, 3.2, -6.2, C.steel); }
+    B.box(-18, 0.3, -12, 18, 3.5, -8, 0xbfc4c8); G.box(-18.1, 1.2, -8.1, 18.1, 2.8, -7.9); B.box(-17, 0.3, 4, 17, 0.42, 12, 0x9a8f80); tree(B, -14, 8, 0.8); tree(B, 14, 8, 0.8); tree(B, 0, 10, 0.8); return { body: B.geo(), glass: G.geo() }; },
+  assembly() { const B = GB(), G = GB(); slab(B, 38, 28, C.pad); B.box(-17, 0, -13, 17, 10, 7, C.hall);
+    for (let i = 0; i < 4; i++) { const x = -17 + i * 8.5; B.box(x, 10, -13, x + 8.5, 11, 7, C.roof); B.box(x, 11, -13, x + 4.5, 13, 7, C.roof); G.box(x + 4.5, 11, -12.9, x + 4.7, 12.8, 6.9); }
+    B.box(-17.15, 8.2, -13.15, 17.15, 9.0, 7.15, C.accent); G.box(-17.15, 3, -13.15, 17.15, 4.6, 7.15); B.box(-6, 0, 7, 6, 7.5, 7.4, C.dark); B.box(-6.4, 7.5, 7, 6.4, 8.0, 7.5, C.accent);
+    B.cyl(12, 13, -8, 0.8, 4, C.steel, 8); B.cyl(9, 13, -8, 0.8, 3, C.steel, 8); return { body: B.geo(), glass: G.geo() }; },
+  hulls() { const B = GB(), G = GB(); slab(B, 38, 28, C.pad); B.box(-18, 0, -13, 4, 11, 6, 0x8d97a1); B.box(-18.2, 11, -13.2, 4.2, 12, 6.2, C.roof); B.box(-18.15, 9, -13.15, 4.15, 9.8, 6.15, C.accent);
+    G.box(-18.15, 3.5, -13.15, 4.15, 5, 6.15); B.box(-12, 0, 6, -3, 7, 6.4, C.dark);
+    for (const z of [-11, 4]) { B.box(17, 0, z - 0.4, 17.8, 10, z + 0.4, C.yellow); B.box(5, 0, z - 0.4, 5.8, 10, z + 0.4, C.yellow); } B.box(5, 10, -11.5, 17.8, 11, -10.5, C.yellow); B.box(5, 10, 3.5, 17.8, 11, 4.5, C.yellow); B.box(10, 10, -11, 12, 11.5, 4, C.yellow);
+    return { body: B.geo(), glass: G.geo() }; },
+  shuttle() { const B = GB(), G = GB(); slab(B, 40, 30, C.pad); B.box(-18, 0, -15, 18, 14, 1, 0xc4cacf); B.box(-18.2, 14, -15.2, 18.2, 15, 1.2, C.roof); B.box(-18.15, 11, -15.15, 18.15, 12, 1.15, C.accent);
+    G.box(-18.15, 4, -15.15, 18.15, 5.5, 1.15); B.box(-9, 0, 1, 9, 11, 1.4, C.dark); B.box(-18, 0.3, 1.4, 18, 0.4, 14, 0x4c5157);
+    for (const x of [-12, 0, 12]) { B.box(x - 5, 0.41, 2.5, x - 4.6, 0.46, 13, C.yellow); B.box(x + 4.6, 0.41, 2.5, x + 5, 0.46, 13, C.yellow); } return { body: B.geo(), glass: G.geo() }; },
+  yard() { const B = GB(), G = GB(); slab(B, 38, 28, 0x6c6a66);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const x = -14 + c * 7.5, z = -9 + r * 7; B.box(x - 2.6, 0.3, z - 1.4, x + 2.6, 0.7, z + 1.4, C.steel); B.box(x - 2.6, 0.3, z - 1.5, x - 2.3, 2.4, z - 1.2, C.steel); B.box(x + 2.3, 0.3, z - 1.5, x + 2.6, 2.4, z - 1.2, C.steel); }
+    for (const x of [-18, 17]) { B.box(x, 0, -13, x + 0.9, 12, -12, C.yellow); B.box(x, 0, 11, x + 0.9, 12, 12, C.yellow); B.box(x, 12, -13, x + 0.9, 13, 12, C.yellow); } B.box(-18, 12, -1, 17.9, 13.2, 0.2, C.yellow);
+    B.box(10, 0.3, 9, 16, 3.3, 13, 0xd5dade); G.box(9.9, 1.2, 8.9, 16.1, 2.4, 13.1); for (const z of [-14, 14]) B.box(-19, 0.3, z - 0.1, 19, 1.4, z + 0.1, 0x8a8f94); return { body: B.geo(), glass: G.geo() }; },
+  store() { const B = GB(), G = GB(); slab(B, 38, 28, C.pad); B.box(-14, 0, -12, 14, 7, 4, 0xa4a9ae); B.box(-14.2, 7, -12.2, 14.2, 7.6, 4.2, C.roof); B.box(-14.1, 5.6, -12.1, 14.1, 6.2, 4.1, C.teal);
+    for (const x of [-9, 0, 9]) B.box(x - 3, 0, 4, x + 3, 4.8, 4.3, 0x4a545e); B.box(-14, 5, 4, 14, 5.3, 8, C.steel); G.box(-14.1, 3, -12.1, -6, 4.2, -11.9); return { body: B.geo(), glass: G.geo() }; },
+  pad() { const B = GB(), G = GB(); slab(B, 40, 30, 0x7c8085); B.cyl(0, 0.3, -2, 12, 0.8, C.slab, 20); B.box(-3, 1.1, -14, 3, 1.15, 10, C.dark); B.cyl(0, 1.1, -2, 5, 0.12, C.yellow, 16);
+    B.box(8, 0.3, -12, 11, 34, -9, C.red); for (let y = 4; y < 34; y += 6) B.box(7.9, y, -12.1, 11.1, y + 0.8, -8.9, 0xe9eef3); B.box(4, 28, -11.2, 8, 28.6, -9.8, C.red);
+    for (const [x, z] of [[-14, -10], [-14, -4], [-9, -12]]) B.cyl(x, 0.3, z, 2.2, 9, 0xe9eef3, 10); B.box(-16, 0.3, 6, 16, 3.5, 7, C.slab); return { body: B.geo(), glass: G.geo() }; },
+};
+const SH_KEYS = Object.keys(SHAPE), GEO = {};
+for (const k of SH_KEYS) GEO[k] = SHAPE[k]();
+const GEO_CRANE = (() => { const B = GB(); B.box(-0.7, 0, -0.7, 0.7, 30, 0.7, C.yellow); B.box(-7, 29, -0.5, 22, 30.4, 0.5, C.yellow); B.box(-7, 27.4, -1.2, -3.5, 29, 1.2, C.dark); B.box(17.9, 16, -0.08, 18.1, 29, 0.08, C.dark); B.box(17, 15, -0.8, 19, 16, 0.8, C.yellow); return B.geo(); })();
+const GEO_SCAF = (() => { const B = GB(); for (const [x, z] of [[-15, -11], [15, -11], [-15, 5], [15, 5]]) B.box(x - 0.3, 0, z - 0.3, x + 0.3, 12, z + 0.3, 0xc9b27a); B.box(-15.3, 11.7, -11.3, 15.3, 12, 5.3, 0x8a8f94); return B.geo(); })();
+const GEO_TRACTOR = (() => { const B = GB(); B.box(-3, 0.6, -1.3, 3, 1.3, 1.3, C.haul); B.box(1.4, 1.3, -1.2, 3, 3.2, 1.2, 0xd5dade); B.box(1.5, 2.2, -1.25, 3.05, 3.0, 1.25, C.glass); for (const x of [-2, 2]) B.box(x - 0.6, 0, -1.45, x + 0.6, 1.1, 1.45, C.dark); return B.geo(); })();
+const GEO_LOADER = (() => { const B = GB(); B.box(-3, 0.6, -1.3, 3, 1.3, 1.3, C.yellow); B.box(1.4, 1.3, -1.2, 3, 3.2, 1.2, 0xd5dade); B.box(1.5, 2.2, -1.25, 3.05, 3.0, 1.25, C.glass); for (const x of [-2, 2]) B.box(x - 0.6, 0, -1.45, x + 0.6, 1.1, 1.45, C.dark); return B.geo(); })();
+const GEO_TRANSP = (() => { const B = GB(); B.box(-8, 0, -3.6, 7, 1.4, -2.8, C.yellow); B.box(-8, 0, 2.8, 7, 1.4, 3.6, C.yellow); B.box(-8.6, 0, -3.6, -7.8, 6.2, 3.6, C.yellow); B.box(-8.6, 6.2, -3.6, -7.8, 6.8, 3.6, C.dark); B.box(7, 0, -1.6, 9.5, 3.6, 1.6, 0xd5dade); B.box(7.4, 2.2, -1.65, 9.55, 3.3, 1.65, C.glass); return B.geo(); })();
+const GEO_LOCO = (() => { const B = GB(); B.box(-7, 0.7, -1.6, 7, 4.2, 1.6, C.red); B.box(-7, 4.2, -1.4, 7, 4.6, 1.4, C.steel); B.box(4.5, 2.6, -1.65, 7.05, 3.6, 1.65, C.glass); B.box(-7, 0, -1.2, 7, 0.7, 1.2, C.dark); return B.geo(); })();
+const GEO_CAR = (() => { const B = GB(); B.box(-6, 0.6, -1.5, 6, 1.3, 1.5, C.steel); B.box(-6, 0, -1.1, 6, 0.6, 1.1, C.dark); B.box(-6, 1.3, -1.5, -5.8, 2.2, 1.5, C.steel); B.box(5.8, 1.3, -1.5, 6, 2.2, 1.5, C.steel); return B.geo(); })();
+const GEO_ROCKET = (() => { const B = GB(); B.cyl(0, 0, 0, 1.6, 17, 0xe9eef3, 10); B.cone(0, 17, 0, 1.6, 4.5, C.red, 10); B.box(-3, 0, -0.15, 3, 3, 0.15, C.red); B.box(-0.15, 0, -3, 0.15, 3, 3, C.red); return B.geo(); })();
+const GEO_SHUTTLE = shipGeo(true, 0.75), GEO_HULL = shipGeo(false, 0.75);
+const GEO_PERSON = (() => { const B = GB(); B.box(-0.24, 0, -0.15, 0.24, 1.23, 0.15, 0x2a2f36); B.box(-0.32, 1.23, -0.2, 0.32, 2.28, 0.2, 0xffffff); B.box(-0.2, 2.28, -0.2, 0.2, 2.7, 0.2, 0xc9a487); return B.geo(); })();
+const GEO_CRATE = (() => { const B = GB(); B.box(-0.55, 0, -0.55, 0.55, 1.1, 0.55, C.crate); B.box(-0.57, 0.45, -0.57, 0.57, 0.62, 0.57, 0x7a8a96); return B.geo(); })();
+const GEO_PLATE = (() => { const B = GB(); B.box(-1.6, 0, -0.7, 1.6, 0.32, 0.7, C.plate); return B.geo(); })();
+const GEO_TREE = (() => { const B = GB(); tree(B, 0, 0, 1.4); return B.geo(); })();
+const GEO_LAMP = (() => { const B = GB(); B.box(-0.15, 0, -0.15, 0.15, 7, 0.15, C.steel); B.box(-0.15, 6.8, -0.15, 1.6, 7.1, 0.15, C.steel); return B.geo(); })();
+
+// ---------- стол: клип по краю, группы голограммы ----------
+const clip = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 1.56), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1.56), new THREE.Plane(new THREE.Vector3(0, 0, 1), 1.06), new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.06), new THREE.Plane(new THREE.Vector3(0, -1, 0), TAB_Y + 0.5)];
+const holoCity = new THREE.Group(); holoCity.position.set(0, TAB_Y, 0); scene.add(holoCity);
+const gTw = new THREE.Group(); gTw.scale.setScalar(HS); holoCity.add(gTw);
+const holoMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xd6f6ff, emissive: 0x06222a }); holoMat.clippingPlanes = clip;
+function bm(color, o) { o = o || {}; const m = new THREE.MeshBasicMaterial({ color, transparent: o.op != null, opacity: o.op != null ? o.op : 1, depthWrite: o.dw != null ? o.dw : o.op == null, side: o.dbl ? THREE.DoubleSide : THREE.FrontSide, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending }); m.clippingPlanes = clip; return m; }
+function lm(color, op) { const m = new THREE.LineBasicMaterial({ color, transparent: op != null, opacity: op == null ? 1 : op }); m.clippingPlanes = clip; return m; }
+// мир (1:1) + близнец на столе с общими матрицами
+const WM = {};
+function imesh(key, geo, mat, max, twin) {
+  const m = new THREE.InstancedMesh(geo, mat, max); m.count = 0; m.frustumCulled = false; for (let i = 0; i < max; i++) m.setColorAt(i, cc.set(0xffffff)); scene.add(m); WM[key] = m;
+  if (twin) { const t = new THREE.InstancedMesh(geo, twin === true ? holoMat : twin, max); t.instanceMatrix = m.instanceMatrix; t.instanceColor = m.instanceColor; t.count = 0; t.frustumCulled = false; gTw.add(t); m.userData.twin = t; }
+  return m;
+}
+function fin(m, n) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.userData.twin) m.userData.twin.count = n; }
+const BM = {}, GM = {}, BMI = {};
+for (const k of SH_KEYS) { BM[k] = imesh('b_' + k, GEO[k].body, matBody, 36, true); GM[k] = imesh('g_' + k, GEO[k].glass, matGlass, 36, false); BMI[k] = []; }
+imesh('crane', GEO_CRANE, matBody, 14, true); imesh('scaf', GEO_SCAF, matBody, 14, true);
+imesh('tractor', GEO_TRACTOR, matBody, 24, true); imesh('loader', GEO_LOADER, matBody, 24, true); imesh('transp', GEO_TRANSP, matBody, 16, true);
+imesh('loco', GEO_LOCO, matBody, 1, true); imesh('car', GEO_CAR, matBody, 4, true); imesh('rocket', GEO_ROCKET, matBody, 6, true);
+imesh('shuttle', GEO_SHUTTLE, matBody, 40, true); imesh('hull', GEO_HULL, matBody, 30, true); imesh('person', GEO_PERSON, matBody, 220, true);
+imesh('crate', GEO_CRATE, matBody, 700, true); imesh('plate', GEO_PLATE, matBody, 260, true);
+const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+const flames = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 14, 8).rotateX(Math.PI).translate(0, -7, 0), flameMat, 12); flames.count = 0; flames.frustumCulled = false; scene.add(flames);
+
+
+// ---------- земля, площадь, проспект, магистраль, лес, горы, город вдали ----------
+function decal(geo, col, ro, y) { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col, depthWrite: false })); m.renderOrder = ro; m.position.y = y || 0; scene.add(m); return m; }
+const flat = (w, d, x, z) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0, z);
+decal(flat(16000, 16000, 0, 0), 0x7d7568, -8); decal(flat(392, 282, 0, 0), 0x878175, -7, 0.01);
+decal(mergeGeometries([flat(48, 36, 0, 0), flat(14, 3000, 0, 1518)]), 0x5d6268, -6, 0.02);
+decal(mergeGeometries(SIM.PX.flatMap(x => SIM.PZ.filter(z => z === -90 && Math.abs(x) <= 50).map(z => flat(40, 30, x, z)))), 0x8d9296, -6, 0.02);
+decal(flat(5, 9000, SIM.RAIL_X, 0), 0x4e4238, -6, 0.03); decal(mergeGeometries([flat(0.35, 9000, SIM.RAIL_X - 0.8, 0), flat(0.35, 9000, SIM.RAIL_X + 0.8, 0)]), 0xaab2ba, -5, 0.05);
+const plotLineGeo = (() => { const a = []; for (const p of S.plots) { const x1 = p.x - 20, x2 = p.x + 20, z1 = p.z - 15, z2 = p.z + 15; a.push(x1, 0, z1, x2, 0, z1, x2, 0, z1, x2, 0, z2, x2, 0, z2, x1, 0, z2, x1, 0, z2, x1, 0, z1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); return g; })();
+{ const l = new THREE.LineSegments(plotLineGeo, new THREE.LineBasicMaterial({ color: 0xf2ead8, transparent: true, opacity: 0.32, depthWrite: false })); l.position.y = 0.12; scene.add(l); }
+const forest = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, pts = [];
+  while (pts.length < 260) { const x = (r() - 0.5) * 900, z = (r() - 0.5) * 700; if (Math.abs(x) < 200 && Math.abs(z) < 145) continue; if (Math.abs(x) < 16 && z > 0) continue; if (Math.abs(x - SIM.RAIL_X) < 10) continue; pts.push([x, z, 0.8 + r() * 0.7, r() * 6]); }
+  const m = new THREE.InstancedMesh(GEO_TREE, matBody, pts.length); pts.forEach((p, i) => setM(m, i, p[0], 0, p[1], p[2], p[2], p[2], p[3])); m.instanceMatrix.needsUpdate = true; scene.add(m); return m; })();
+const lampHeads = (() => { const posts = new THREE.InstancedMesh(GEO_LAMP, matBody, 24), heads = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 0.25, 0.5), new THREE.MeshBasicMaterial({ color: 0x777777 }), 24); let n = 0;
+  for (let z = 26; z <= 130; z += 26) for (const s of [-1, 1]) { setM(posts, n, s * 9, 0, z, 1, 1, 1, s < 0 ? 0 : Math.PI); setM(heads, n, s * 7.8, 6.85, z, 1, 1, 1, 0); n++; }
+  posts.count = heads.count = n; scene.add(posts, heads); return heads; })();
+{ let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, B = GB(); for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + r() * 0.1, d = 1700 + r() * 700, h = 120 + r() * 260; B.cone(Math.cos(a) * d, -10, Math.sin(a) * d, 180 + r() * 220, h, 0x6d6670, 6); }
+  scene.add(new THREE.Mesh(B.geo(), matBody)); }
+const cityMat = new THREE.MeshBasicMaterial({ color: 0x8796a8, fog: false }), cityGlow = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+{ let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, B = GB(), L = GB(); for (let i = 0; i < 44; i++) { const x = (r() - 0.5) * 900, z = 3100 + r() * 500, w = 30 + r() * 60, h = 60 + Math.pow(r(), 2) * 420; B.box(x - w / 2, 0, z - w / 2, x + w / 2, h, z + w / 2, 0xffffff); L.box(x - w * 0.3, h * 0.2, z - w / 2 - 1, x + w * 0.3, h * 0.85, z - w / 2 - 0.5, 0xffffff); }
+  B.cyl(0, 0, 3300, 6, 6400, 0xffffff, 6); scene.add(new THREE.Mesh(B.geo(), cityMat), new THREE.Mesh(L.geo(), cityGlow)); }
+
+// ---------- кабинет мэра: стекло на четыре стороны, стол посередине ----------
+const OX = 7, OZ = 6, room = new THREE.Group(); scene.add(room);
+{ const lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(OX * 2, OZ * 2).rotateX(-Math.PI / 2), lam(0x1b2128)); f.position.y = OFF + 0.002; room.add(f);
+  const ce = new THREE.Mesh(new THREE.PlaneGeometry(OX * 2, OZ * 2).rotateX(Math.PI / 2), lam(0x252c34)); ce.position.y = OFF + 3.6; room.add(ce);
+  const B = GB(); for (const s of [-1, 1]) { B.box(-OX, OFF, s * OZ - 0.15, OX, OFF + 0.35, s * OZ + 0.15, 0x1d252e); B.box(s * OX - 0.15, OFF, -OZ, s * OX + 0.15, OFF + 0.35, OZ, 0x1d252e); B.box(-OX, OFF + 3.2, s * OZ - 0.15, OX, OFF + 3.6, s * OZ + 0.15, 0x161b21); B.box(s * OX - 0.15, OFF + 3.2, -OZ, s * OX + 0.15, OFF + 3.6, OZ, 0x161b21); }
+  for (let x = -OX; x <= OX + 0.01; x += OX / 3) for (const s of [-1, 1]) B.box(x - 0.06, OFF, s * OZ - 0.08, x + 0.06, OFF + 3.6, s * OZ + 0.08, 0x11151a);
+  for (let z = -OZ; z <= OZ + 0.01; z += OZ / 2.5) for (const s of [-1, 1]) B.box(s * OX - 0.08, OFF, z - 0.06, s * OX + 0.08, OFF + 3.6, z + 0.06, 0x11151a);
+  B.box(-1.6, OFF + 0.87, -1.1, 1.6, OFF + 0.95, 1.1, 0x1d252e); for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.box(sx * 1.45 - 0.06, OFF, sz * 0.95 - 0.06, sx * 1.45 + 0.06, OFF + 0.87, sz * 0.95 + 0.06, 0x14191f);
+  B.box(-1.3, OFF + 3.5, -0.05, 1.3, OFF + 3.58, 0.05, 0xbff6ff); room.add(new THREE.Mesh(B.geo(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.02, 2.22), new THREE.MeshBasicMaterial({ color: 0x2aa6c0 })); rim.position.y = OFF + 0.872; room.add(rim);
+  const inlay = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 2.12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x041a21 })); inlay.position.y = OFF + 0.951; room.add(inlay);
+  const gm = new THREE.MeshBasicMaterial({ color: 0x9fd8e8, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.PlaneGeometry(OX * 2, 2.85), gm); a.position.set(0, OFF + 1.775, s * OZ); room.add(a); const b = new THREE.Mesh(new THREE.PlaneGeometry(OZ * 2, 2.85), gm); b.rotation.y = Math.PI / 2; b.position.set(s * OX, OFF + 1.775, 0); room.add(b); }
+}
+const tablePick = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 2.12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false })); tablePick.position.y = TAB_Y + 0.002; tablePick.userData = { type: 'table' }; scene.add(tablePick);
+
+// ---------- голограмма города: участки, площадь, рельсы, кольца, призрак ----------
+const gCity = new THREE.Group(); gTw.add(gCity);   // то, что видно только на столе
+{ const l = new THREE.LineSegments(plotLineGeo, lm(0x3cc4e0, 0.55)); l.position.y = 0.2; gCity.add(l);
+  const ap = new THREE.Mesh(mergeGeometries(S.plots.filter(p => p.apron).map(p => flat(40, 30, p.x, p.z))), bm(0xffd479, { op: 0.16, dw: false })); ap.position.y = 0.1; gCity.add(ap);
+  const pl = new THREE.Mesh(mergeGeometries([flat(48, 36, 0, 0), flat(14, 112, 0, 72)]), bm(0x5ee6ff, { op: 0.14, dw: false })); pl.position.y = 0.1; gCity.add(pl);
+  const rl = new THREE.Mesh(flat(4, 260, SIM.RAIL_X, 0), bm(0xffb34a, { op: 0.75, dw: false })); rl.position.y = 0.3; gCity.add(rl);
+  const bd = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(372, 0.1, 256)), lm(0x5ee6ff, 0.8)); bd.position.y = 0.15; gCity.add(bd); }
+const ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(14, 17, 24).rotateX(-Math.PI / 2), bm(0xffffff, { op: 0.9, dbl: true, dw: false }), 40); ringMesh.count = 0; ringMesh.frustumCulled = false; for (let i = 0; i < 40; i++) ringMesh.setColorAt(i, cc.set(0xffffff)); ringMesh.position.y = 0.6; gCity.add(ringMesh);
+const plotHi = new THREE.Mesh(flat(40, 30, 0, 0), bm(0x55ff88, { op: 0.28, dw: false })); plotHi.position.y = 0.5; plotHi.visible = false; gCity.add(plotHi);
+const ghostGeo = new THREE.BoxGeometry(34, 12, 24).translate(0, 6, -2);
+const ghostH = new THREE.Mesh(ghostGeo, bm(0x55ff88, { op: 0.4, dw: false })); ghostH.visible = false; gCity.add(ghostH);
+const ghostW = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x55ff88, transparent: true, opacity: 0.3, depthWrite: false })); ghostW.visible = false; scene.add(ghostW);
+const gBlock = new THREE.Group(); gBlock.scale.setScalar(HS); holoCity.add(gBlock);
+const blockBox = new THREE.Mesh(new THREE.BoxGeometry(360, 50, 250).translate(0, 25, 0), bm(0x7fe8ff, { op: 0.28, add: true, dw: false })); blockBox.add(new THREE.LineSegments(new THREE.EdgesGeometry(blockBox.geometry), lm(0xbff6ff, 1))); gBlock.add(blockBox); gBlock.visible = false;
+// дороги и рельсы: одна геометрия на мир и на стол
+function ribbon(pts, w, out) {
+  const n = pts.length; if (n < 2) return; const L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; let k = 1;
+    if (i > 0 && i < n - 1) { const ax = p[0] - a[0], az = p[1] - a[1], bx = b[0] - p[0], bz = b[1] - p[1], c = (ax * bx + az * bz) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1); k = 1 / Math.max(0.45, Math.sqrt((1 + c) / 2)); }
+    L.push([p[0] - dz * w / 2 * k, p[1] + dx * w / 2 * k]); R.push([p[0] + dz * w / 2 * k, p[1] - dx * w / 2 * k]);
+  }
+  for (let i = 0; i < n - 1; i++) out.push(L[i][0], 0, L[i][1], R[i][0], 0, R[i][1], L[i + 1][0], 0, L[i + 1][1], R[i][0], 0, R[i][1], R[i + 1][0], 0, R[i + 1][1], L[i + 1][0], 0, L[i + 1][1]);
+}
+function setRibbons(geo, list) { const a = []; for (const [pts, w] of list) ribbon(pts, w, a); const n = a.length / 3, nr = new Float32Array(n * 3); for (let i = 0; i < n; i++) nr[i * 3 + 1] = 1; geo.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); geo.computeBoundingSphere(); }
+const roadGeo = new THREE.BufferGeometry(), railGeo = new THREE.BufferGeometry(), steelGeo = new THREE.BufferGeometry(), selGeo = new THREE.BufferGeometry(), draftGeo = new THREE.BufferGeometry();
+for (const g of [roadGeo, railGeo, steelGeo, selGeo, draftGeo]) setRibbons(g, []);
+{ const lamD = (c, ro, y) => { const m = new THREE.MeshLambertMaterial({ color: c, depthWrite: false, side: THREE.DoubleSide }); return [m, ro, y]; };
+  for (const [g, [m, ro, y]] of [[roadGeo, lamD(0x3b4047, -4, 0.06)], [railGeo, lamD(0x4e4238, -4, 0.07)], [steelGeo, lamD(0xaab2ba, -3, 0.09)]]) { const w = new THREE.Mesh(g, m); w.renderOrder = ro; w.position.y = y; w.frustumCulled = false; scene.add(w); }
+  const hr = new THREE.Mesh(roadGeo, bm(0x5ee6ff, { op: 0.8, dbl: true, dw: false })); hr.position.y = 0.4; hr.frustumCulled = false; gTw.add(hr);
+  const hl = new THREE.Mesh(railGeo, bm(0xffb34a, { op: 0.85, dbl: true, dw: false })); hl.position.y = 0.45; hl.frustumCulled = false; gTw.add(hl);
+  const hs = new THREE.Mesh(selGeo, bm(0xffffff, { op: 0.6, dbl: true, dw: false })); hs.position.y = 0.5; hs.frustumCulled = false; gTw.add(hs);
+  const hd = new THREE.Mesh(draftGeo, bm(0xffe27a, { op: 0.9, dbl: true, dw: false })); hd.position.y = 0.7; hd.frustumCulled = false; gTw.add(hd);
+  const wd = new THREE.Mesh(draftGeo, new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })); wd.position.y = 0.2; wd.renderOrder = -2; wd.frustumCulled = false; scene.add(wd); }
+let roadKey = '';
+function syncRoads() {
+  const key = S.routes.map(r => r.id + ':' + r.ver).join(',') + '|' + (S.rail ? S.rail.id : 0) + '|' + (ui.sel && ui.sel.k === 'route' ? ui.sel.id : 0);
+  if (key === roadKey) return; roadKey = key;
+  setRibbons(roadGeo, S.routes.map(r => [r.pts, 7]));
+  const rp = S.rail ? [[SIM.RAIL_X, 300], ...S.rail.pts] : null; setRibbons(railGeo, rp ? [[S.rail.pts, 4.5]] : []); setRibbons(steelGeo, rp ? [[offsetPts(S.rail.pts, -0.8), 0.35], [offsetPts(S.rail.pts, 0.8), 0.35]] : []);
+  const sr = ui.sel && ui.sel.k === 'route' ? S.routes.find(r => r.id === ui.sel.id) : null; setRibbons(selGeo, sr ? [[sr.pts, 12]] : []);
+}
+function offsetPts(p, o) { return p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const d = Math.hypot(dx, dz) || 1; return [q[0] - dz / d * o, q[1] + dx / d * o]; }); }
+
+// ---------- голограмма: планета и система (как в planet.html) ----------
+const holoPS = new THREE.Group(); holoPS.position.set(0, TAB_Y, -0.12); scene.add(holoPS);
+const gL2 = new THREE.Group(), gL3 = new THREE.Group(); holoPS.add(gL2, gL3);
+const GLOBE_R = 2.4, GLOBE_C = new THREE.Vector3(0, 3.4, 0), ORB_R = 4.1;
+const globe = new THREE.Mesh(new THREE.SphereGeometry(GLOBE_R, 28, 18), bm(0x3fbf8a, { op: 0.85, dw: true })); globe.position.copy(GLOBE_C); globe.userData = { type: 'globe' }; gL2.add(globe);
+const globeWire = new THREE.Mesh(new THREE.SphereGeometry(GLOBE_R * 1.07, 24, 14), bm(0x9ff3ff, { op: 0.13, add: true, dw: false })); globeWire.position.copy(GLOBE_C); gL2.add(globeWire);
+const orbitRing = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(Math.cos(i / 64 * 6.2832) * ORB_R, 0, Math.sin(i / 64 * 6.2832) * ORB_R))), lm(0x5ee6ff, 0.7)); orbitRing.position.copy(GLOBE_C); orbitRing.rotation.x = 0.35; gL2.add(orbitRing);
+const station = new THREE.Mesh(mergeGeometries([new THREE.BoxGeometry(1.1, 0.5, 0.7), new THREE.BoxGeometry(2.2, 0.08, 0.5), new THREE.CylinderGeometry(0.2, 0.2, 0.7, 6).translate(0, 0.3, 0)]), bm(0xffe27a, { op: 0.9, add: true, dw: false })); station.scale.setScalar(0.6); gL2.add(station);
+const SLOT_DIR = [[-0.62, 0.42, 0.66], [0.6, 0.44, 0.66], [0, 0.9, 0.44], [-0.8, -0.1, 0.6], [0.8, -0.1, 0.6], [0, -0.5, 0.86]].map(a => new THREE.Vector3(...a).normalize());
+const slotPos = i => SLOT_DIR[i].clone().multiplyScalar(GLOBE_R).add(GLOBE_C);
+const markers = [];
+for (let i = 0; i < 6; i++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42).translate(0, 0.21, 0), bm(0x888888, { op: 0.95, dw: true })); m.position.copy(slotPos(i)); m.quaternion.setFromUnitVectors(UP, SLOT_DIR[i]); m.userData = { type: 'slot', i }; gL2.add(m);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.46, 20), bm(0xffffff, { op: 0.0, dbl: true, dw: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; m.add(ring); markers.push({ m, ring, label: null });
+}
+const capMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.3, 0.1), bm(0xffe9b0), 40); capMesh.frustumCulled = false; capMesh.count = 0; gL2.add(capMesh);
+const carMesh2 = new THREE.InstancedMesh(new THREE.BoxGeometry(0.36, 0.16, 0.5), bm(0xffffff), 24); carMesh2.frustumCulled = false; carMesh2.count = 0; carMesh2.setColorAt(0, cc.set(0xffffff)); gL2.add(carMesh2);
+const star = new THREE.Mesh(new THREE.SphereGeometry(1.9, 18, 12), bm(0xfff2b0)); star.position.y = 0.9; gL3.add(star);
+star.add(new THREE.Mesh(new THREE.SphereGeometry(3.1, 16, 10), bm(0xffc040, { op: 0.16, add: true, dw: false })));
+const ORB3 = { taiga: { r: 5.6, a: 0.6, w: 0.020, rad: 0.85 }, kremen: { r: 8.6, a: 2.4, w: 0.014, rad: 0.8 }, yar: { r: 11.6, a: 4.2, w: 0.010, rad: 0.75 }, capital: { r: 14.2, a: 5.4, w: 0.007, rad: 1.25 } };
+const pMesh = {}, pPos = {};
+for (const p of SIM.PIDS) {
+  const o = ORB3[p]; gL3.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(Math.cos(i / 64 * 6.2832) * o.r, 0.4, Math.sin(i / 64 * 6.2832) * o.r * 0.62))), lm(0x2fb8d8, 0.3)));
+  const m = new THREE.Mesh(new THREE.SphereGeometry(o.rad, 16, 12), bm(PCOL[p], { op: 0.88, dw: true })); m.userData = { type: 'planet', id: p }; gL3.add(m); pMesh[p] = m; pPos[p] = new THREE.Vector3();
+  if (p === 'capital') { const r2 = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 24), bm(0xffd479, { op: 0.7, dbl: true, dw: false })); r2.rotation.x = -Math.PI / 2; m.add(r2); }
+}
+const gate = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.15, 6, 20), bm(0x667788, { op: 0.8, dw: false })); gate.position.set(-12.8, 1.5, -7.2); gate.rotation.x = 0.5; gate.userData = { type: 'gate' }; gL3.add(gate);
+const LANES = ['kremen', 'yar', 'capital'];
+const laneLines = LANES.map(p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(21 * 3), 3)); const l = new THREE.Line(g, lm(p === 'yar' ? 0xff8a5a : 0x2fb8d8, p === 'yar' ? 0.6 : 0.35)); l.frustumCulled = false; gL3.add(l); return l; });
+const shipMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.35, 0.7), bm(0xffffff), 40); shipMesh.frustumCulled = false; shipMesh.count = 0; shipMesh.setColorAt(0, cc.set(0xffffff)); gL3.add(shipMesh);
+const flashes = []; for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.9, 20), bm(0xff3030, { op: 0.9, dbl: true, dw: false })); m.rotation.x = -Math.PI / 2; m.visible = false; gL3.add(m); flashes.push({ m, t0: -9, to: 'yar' }); }
+function arcPt(a, b, u, out) { const A = pPos[a], B = pPos[b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, h = 2.2 + A.distanceTo(B) * 0.12, v = 1 - u; out.x = v * v * A.x + 2 * v * u * mx + u * u * B.x; out.z = v * v * A.z + 2 * v * u * mz + u * u * B.z; out.y = v * v * A.y + 2 * v * u * (Math.max(A.y, B.y) + h) + u * u * B.y; return out; }
+
+// ---------- экраны (канвас-текстуры) ----------
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function makeScreen(W, H, pw, ph, transparent) {
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d'), tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: !!transparent, fog: false }));
+  const hl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false, fog: false })); hl.position.z = 0.003; hl.visible = false; mesh.add(hl);
+  const scr = { W, H, pw, ph, canvas, ctx, tex, mesh, hl, buttons: [], key: '', hoverBtn: null }; mesh.userData = { type: 'screen', scr }; return scr;
+}
+const tx = (x, y, t, s, c, a, w, m) => ({ k: 't', x, y, t: String(t), s: s || 22, c: c || '#d8f4ff', a: a || 'left', w: w || 500, m: m || 0 });
+const br = (x, y, w, h, f, c) => ({ k: 'b', x, y, w, h, f: Math.round(SIM.clamp(f, 0, 1) * 100) / 100, c: c || '#5ee6ff' });
+const bt = (x, y, w, h, t, on, o) => { o = o || {}; return { k: 'x', x, y, w, h, t, on, en: o.en !== false, act: !!o.act, s: o.s || 22, c: o.c || '', sub: o.sub || '' }; };
+const bg = (c, f) => ({ k: 'g', c: c || '#4fd8f2', f: f || 'rgba(5,16,22,0.94)', r: 0 });
+const dot = (x, y, r, c) => ({ k: 'd', x, y, r, c });
+const fontSet = (ctx, s, w) => { ctx.font = `${w} ${s}px ${FONT}`; };
+function paint(scr, items) {
+  const { ctx, W, H } = scr; ctx.clearRect(0, 0, W, H); let i0 = 0;
+  const g = items[0] && items[0].k === 'g' ? items[0] : bg(); if (items[0] && items[0].k === 'g') i0 = 1;
+  ctx.fillStyle = g.f; if (g.r) { rr(ctx, 1, 1, W - 2, H - 2, g.r); ctx.fill(); } else ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = g.c; ctx.lineWidth = 4; if (g.r) { rr(ctx, 2, 2, W - 4, H - 4, g.r); ctx.stroke(); } else ctx.strokeRect(2, 2, W - 4, H - 4);
+  for (let i = i0; i < items.length; i++) {
+    const o = items[i];
+    if (o.k === 't') { let s = o.s; fontSet(ctx, s, o.w); if (o.m) while (s > 13 && ctx.measureText(o.t).width > o.m) { s--; fontSet(ctx, s, o.w); } ctx.fillStyle = o.c; ctx.textAlign = o.a; ctx.textBaseline = 'middle'; ctx.fillText(o.t, o.x, o.y); }
+    else if (o.k === 'b') { ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(o.x, o.y, o.w, o.h); ctx.fillStyle = o.c; ctx.fillRect(o.x, o.y, o.w * o.f, o.h); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1); }
+    else if (o.k === 'd') { ctx.fillStyle = o.c; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill(); }
+    else if (o.k === 'x') {
+      ctx.fillStyle = !o.en ? 'rgba(30,40,46,0.9)' : o.act ? 'rgba(30,150,170,0.95)' : (o.c || 'rgba(18,84,104,0.9)'); rr(ctx, o.x, o.y, o.w, o.h, 8); ctx.fill();
+      ctx.strokeStyle = !o.en ? '#3a4a52' : o.act ? '#bff6ff' : '#4fd8f2'; ctx.lineWidth = 2; ctx.stroke();
+      const ty = o.sub ? o.y + o.h * 0.34 : o.y + o.h / 2; let s = o.s; fontSet(ctx, s, 600); while (s > 13 && ctx.measureText(o.t).width > o.w - 14) { s--; fontSet(ctx, s, 600); }
+      ctx.fillStyle = !o.en ? '#74868f' : '#f0fcff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.t, o.x + o.w / 2, ty);
+      if (o.sub) { let s2 = 17; fontSet(ctx, s2, 500); while (s2 > 12 && ctx.measureText(o.sub).width > o.w - 14) { s2--; fontSet(ctx, s2, 500); } ctx.fillStyle = !o.en ? '#74868f' : '#a8e6f5'; ctx.fillText(o.sub, o.x + o.w / 2, o.y + o.h * 0.73); }
+    }
+  }
+  scr.tex.needsUpdate = true;
+}
+function refresh(scr, items) { scr.buttons = items.filter(o => o.k === 'x' && o.en); const key = JSON.stringify(items); if (key !== scr.key) { scr.key = key; paint(scr, items); } }
+function setHover(scr, px, py) {
+  let b = null; if (px != null) for (const o of scr.buttons) if (px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h) { b = o; break; }
+  scr.hoverBtn = b;
+  if (b) { scr.hl.visible = true; scr.hl.scale.set(b.w / scr.W * scr.pw, b.h / scr.H * scr.ph, 1); scr.hl.position.x = (b.x + b.w / 2) / scr.W * scr.pw - scr.pw / 2; scr.hl.position.y = scr.ph / 2 - (b.y + b.h / 2) / scr.H * scr.ph; } else scr.hl.visible = false;
+  return b;
+}
+const scrA = makeScreen(800, 500, 0.6, 0.375), scrB = makeScreen(800, 500, 0.6, 0.375), scrC = makeScreen(540, 300, 0.38, 0.211);
+for (const [s, x] of [[scrA, -0.62], [scrB, 0.62]]) { s.mesh.position.set(x, OFF + 1.0, 1.27); s.mesh.rotation.set(-0.95, -Math.sign(x) * 0.38, 0, 'YXZ'); scene.add(s.mesh); }
+scrC.mesh.position.set(0, OFF + 0.98, 1.34); scrC.mesh.rotation.set(-1.0, 0, 0, 'YXZ'); scene.add(scrC.mesh);
+const scrW = makeScreen(1600, 560, 1.5, 0.525), scrM = makeScreen(1600, 560, 1.5, 0.525);
+scrW.mesh.position.set(-0.79, OFF + 2.06, -1.55); scrM.mesh.position.set(0.79, OFF + 2.06, -1.55); scrW.mesh.rotation.set(-0.1, 0.1, 0, 'YXZ'); scrM.mesh.rotation.set(-0.1, -0.1, 0, 'YXZ'); scene.add(scrW.mesh, scrM.mesh);
+{ const B = GB(); for (const x of [-0.79, 0.79]) { B.box(x - 0.55, OFF + 2.3, -1.6, x - 0.52, OFF + 3.6, -1.57, 0x11151a); B.box(x + 0.52, OFF + 2.3, -1.6, x + 0.55, OFF + 3.6, -1.57, 0x11151a); } const m = new THREE.Mesh(B.geo(), new THREE.MeshLambertMaterial({ vertexColors: true })); scene.add(m); }
+function mkLabel(w, h, pw, ph) { const s = makeScreen(w, h, pw, ph, true); s.mesh.material.depthTest = false; s.mesh.renderOrder = 9; return s; }
+const hoverLbl = mkLabel(420, 96, 0.42, 0.096); scene.add(hoverLbl.mesh); hoverLbl.mesh.visible = false;
+const draftLbl = mkLabel(420, 96, 0.42, 0.096); scene.add(draftLbl.mesh); draftLbl.mesh.visible = false;
+markers.forEach((m, i) => { m.label = mkLabel(300, 72, 2.2, 0.53); m.label.mesh.userData = { type: 'slot', i }; gL2.add(m.label.mesh); });
+const pLabels = {}; for (const p of SIM.PIDS) { const l = mkLabel(280, 72, 2.1, 0.54); l.mesh.userData = { type: 'planet', id: p }; gL3.add(l.mesh); pLabels[p] = l; }
+const gateLabel = mkLabel(340, 72, 2.5, 0.53); gateLabel.mesh.userData = { type: 'gate' }; gateLabel.mesh.position.set(-12.8, 3.2, -7.2); gL3.add(gateLabel.mesh);
+
+
+// ---------- состояние интерфейса ----------
+const ui = { level: 1, sel: null, tool: null, draft: null, msg: '', msgT: 0, tip: '', speed: 1, planet: 'taiga', dest: 'kremen', cn: 24, escort: false, foldK: 0, aim: null, keepN: 0, ruleI: 2 };
+const say = t => { ui.msg = t; ui.msgT = NOW() + 5; };
+const clockStr = () => { const h = SIM.hourOf(S), hh = Math.floor(h), mm = Math.floor((h % 1) * 60); return 'день ' + SIM.dayOf(S) + ' · ' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
+const bName = b => b ? BT[b.type].name : '—';
+const selB = () => ui.sel && ui.sel.k === 'b' ? SIM.bById(S, ui.sel.id) : null;
+const selR = () => ui.sel && ui.sel.k === 'route' ? S.routes.find(r => r.id === ui.sel.id) || null : null;
+function setLevel(n) { ui.level = n; ui.tool = null; ui.draft = null; if (n !== 1 && ui.sel && ui.sel.k !== 'slot') ui.sel = null; holoCity.visible = n === 1; holoPS.visible = n !== 1; gL2.visible = n === 2; gL3.visible = n === 3; }
+function setTool(k) { if (S.town.folded && k) { say('Город свёрнут: «Развернуть» в карточке мэрии'); return; } ui.tool = ui.tool === k ? null : k; ui.draft = null; if (ui.tool) ui.sel = null; }
+const RULES = [1, 6, 12];
+function nextHint() {
+  const g = SIM.MS_NAMES.findIndex((n, i) => !S.ms[i + 1]); if (g < 0) return 'Заказ флота растёт ×2: расширяй город и поселения';
+  const has = t => S.b.some(b => b.type === t), r1 = S.routes.find(r => SIM.bById(S, r.b) && SIM.bById(S, r.b).type === 'shuttle' && r.g === 'module');
+  if (g === 0) { if (!has('house')) return '1 — Жилой блок на любой серый участок'; if (!has('assembly')) return '3 — Сборочный цех'; if (!has('exchange')) return '2 — Биржа труда: без неё полсмены'; return 'Жди: люди заселяются, цех берёт смену'; }
+  if (g === 1) { if (S.routes.some(r => r.g === 'module')) return 'Клик по дороге — «Рейс руками»'; if (!has('shuttle')) return '5 — Цех челноков (или R: дорога к доку флота)'; if (!r1) return 'R — зажми на сборочном и тяни к цеху челноков'; return 'Клик по дороге — «Рейс руками»'; }
+  if (g === 2) return 'Клик по дороге — «Поручить»';
+  if (g === 3) { if (!has('yard')) return '6 — Двор металла ближе к рельсам (восток)'; if (!S.rail) return 'T — тяни рельсы от магистрали к двору'; if (!has('hulls')) return '4 — Цех корпусов'; if (!S.routes.some(r => r.g === 'metal')) return 'R — дорога от двора к цеху корпусов'; if (!S.train.man) return 'Клик по двору — «Вызвать поезд»'; return 'Металл — рейс к цеху корпусов, потом поручи'; }
+  if (g === 4) { if (!S.routes.some(r => r.g === 'hull')) return 'R — дорога от цеха корпусов к цеху челноков'; return 'Корпус и 12 модулей — в цех челноков'; }
+  if (g === 5) { if (!has('pad')) return '8 — Космодром на жёлтой площадке (север)'; if (!S.routes.some(r => SIM.bById(S, r.b) && SIM.bById(S, r.b).type === 'pad')) return 'R — дорога модулей к космодрому'; return 'Клик по космодрому — «Запуск»'; }
+  return SIM.MS_HINT[g];
+}
+
+// ---------- модели экранов ----------
+function modelC() {
+  const it = [bg('#5ee6ff', 'rgba(3,12,17,0.96)')];
+  ['Город', 'Планета', 'Система'].forEach((n, i) => it.push(bt(8 + i * 178, 8, 170, 54, n, () => setLevel(i + 1), { act: ui.level === i + 1, s: 24, sub: 'F' + (i + 1) })));
+  [1, 3, 10].forEach((v, i) => it.push(bt(8 + i * 76, 72, 70, 46, '×' + v, () => { ui.speed = v; }, { act: ui.speed === v, s: 24 })));
+  it.push(tx(250, 88, fm(S.money) + ' кр', 36, S.money < 100 ? '#ff8a6b' : '#ffd479', 'left', 700, 280));
+  it.push(tx(250, 118, clockStr(), 20, '#9fe9ff', 'left', 500, 280));
+  const m = NOW() < ui.msgT ? ui.msg : ui.tip || ''; it.push(tx(10, 152, m, 20, NOW() < ui.msgT ? '#ffd479' : '#a8e6f5', 'left', 500, 520));
+  it.push(tx(10, 188, nextHint(), 20, '#8fe05a', 'left', 600, 520));
+  const n = SIM.nodes(S); it.push(tx(10, 226, 'Узлов в симуляции: ' + n.actual + (n.actual < n.expanded ? ' (было бы ' + n.expanded + ')' : ''), 19, '#e8fbff', 'left', 600, 520));
+  it.push(tx(10, 258, 'WASD — ходить · R дорога · T рельсы · Esc — отмена', 16, '#7fa8b4', 'left', 400, 520));
+  it.push(tx(10, 284, SND.on ? 'M — звук выкл' : 'M — звук вкл', 16, '#7fa8b4', 'left', 400, 520));
+  return it;
+}
+function modelPalette() {
+  const it = [], fold = S.town.folded; it.push(tx(24, 28, fold ? 'Город свёрнут в блок' : 'Строить', 28, '#7fe8ff', 'left', 700, 400));
+  it.push(tx(776, 28, 'жители ' + S.pop.n + ' · свободно ' + Math.max(0, S.pop.n - (S.pop.work || 0)), 20, '#9fe9ff', 'right', 600, 360));
+  SIM.BUILD_KEYS.forEach((k, i) => { const T = BT[k], one = T.one && S.b.some(b => b.type === k); it.push(bt(20 + (i % 2) * 392, 50 + Math.floor(i / 2) * 64, 380, 58, ((i + 1) % 10) + '  ' + T.name, () => setTool(k), { act: ui.tool === k, en: !fold && !one, s: 22, sub: one ? 'уже есть' : T.cost + ' кр · ' + T.short })); });
+  it.push(bt(20, 374, 250, 56, 'R  Дорога', () => setTool('road'), { act: ui.tool === 'road', en: !fold, s: 22, sub: '1 кр за метр' }));
+  it.push(bt(280, 374, 250, 56, 'T  Рельсы', () => setTool('rail'), { act: ui.tool === 'rail', en: !fold, s: 22, sub: 'к двору металла' }));
+  it.push(bt(540, 374, 240, 56, 'X  Снести', () => setTool('demolish'), { act: ui.tool === 'demolish', en: !fold, s: 22, sub: 'вернёт половину' }));
+  const d = ui.draft, gh = ui.ghost;
+  const line = fold ? 'Правки — после «Развернуть» (клик по мэрии)' : d ? (d.drag ? 'Тяни к зданию и отпусти' : 'Кликай точки пути, закончи на здании · Esc — отмена') : ui.tool === 'road' ? 'Зажми на здании и тяни к другому' : ui.tool === 'rail' ? 'Зажми у магистрали (восточный край) и тяни к двору' : ui.tool === 'demolish' ? 'Клик по зданию' : gh ? gh.msg : ui.tool ? 'Наведи на участок' : 'Клик по зданию или дороге — карточка';
+  it.push(tx(24, 452, line, 21, gh && !gh.ok && ui.tool ? '#ff8a6b' : '#a8e6f5', 'left', 500, 760));
+  it.push(tx(24, 484, 'Ставь на столе — за стеклом растёт стройка', 17, '#7fa8b4', 'left', 400, 760));
+  return it;
+}
+function crewRows(b, it, y) {
+  const T = BT[b.type]; if (!T.crew) return y;
+  it.push(tx(24, y + 22, 'Смена ' + b.crew + ' / ' + T.crew + (b.want < T.crew ? ' (нужно ' + b.want + ')' : ''), 22, '#e8fbff', 'left', 600, 300));
+  it.push(bt(300, y, 56, 44, '−', () => { SIM.setCrew(S, b.id, b.want - 1); }, { s: 28, en: b.want > 0 })); it.push(bt(362, y, 56, 44, '+', () => { SIM.setCrew(S, b.id, b.want + 1); }, { s: 28, en: b.want < T.crew }));
+  it.push(tx(440, y + 12, 'умение', 15, '#9fe9ff', 'left', 500)); it.push(br(440, y + 24, 140, 12, b.skill / 1.1, '#8fe05a'));
+  it.push(tx(600, y + 12, 'усталость', 15, '#9fe9ff', 'left', 500)); it.push(br(600, y + 24, 176, 12, b.fat, b.fat > 0.7 ? '#ff6b6b' : '#ffc24a'));
+  if (SIM.PROD.includes(b.type)) it.push(bt(20, y + 52, 760, 46, b.ot ? 'Переработка: ВКЛ' : 'Переработка: выкл', () => { SIM.setOvertime(S, b.id); }, { act: b.ot, s: 21, sub: '+40% выпуска, но люди устают · торговый ряд помогает' }));
+  return y + (SIM.PROD.includes(b.type) ? 108 : 56);
+}
+function modelBuilding(b) {
+  const T = BT[b.type], it = [];
+  if (b.type === 'hall') return modelTown();
+  it.push(bt(20, 10, 70, 40, '‹', () => { ui.sel = null; }, { s: 26 }));
+  it.push(tx(104, 30, T.name, 28, '#7fe8ff', 'left', 700, 470)); it.push(tx(776, 30, statusRu[b.st] || '', 22, STX[b.st] || '#d8f4ff', 'right', 700));
+  it.push(tx(24, 70, b.why || T.short || '', 20, STX[b.st] || '#d8f4ff', 'left', 600, 750));
+  let y = 92;
+  if (SIM.built(b)) y = crewRows(b, it, y);
+  const inv = (g, cap) => GN[g] + ' ' + b.inv[g] + ' / ' + cap;
+  if (b.type === 'assembly') it.push(tx(24, y + 20, 'У ворот: ' + inv('module', 24) + ' · детали ' + SIM.KIT_KR + ' кр за модуль', 20, '#ffd479', 'left', 500, 750));
+  else if (b.type === 'hulls') { it.push(tx(24, y + 20, 'Металл ' + b.inv.metal + ' / 24 т · готовых корпусов ' + b.inv.hull + ' / 2', 20, '#ffd479', 'left', 500, 750)); it.push(br(24, y + 40, 752, 12, b.busy ? b.work : 0, '#ffd479')); }
+  else if (b.type === 'shuttle') {
+    it.push(tx(24, y + 18, 'Модули ' + b.inv.module + ' / 24 · корпус ' + b.inv.hull + ' · на площадке ' + b.apron.length + ' / 3', 20, '#ffd479', 'left', 500, 750)); it.push(br(24, y + 36, 752, 10, b.busy ? b.work : 0, '#ffd479'));
+    const sh = b.apron.length, y2 = y + 56;
+    it.push(bt(20, y2, 374, 58, 'Сдать флоту', () => { const r = SIM.handOver(S, S.shuttles.find(s => s.st === 'apron' && s.shop === b.id)?.id); say(r.error || 'Флот забрал челнок: +' + fm(r.rev) + ' кр'); }, { en: sh > 0, s: 23, sub: '+' + fm(SIM.SHUTTLE_KR) + ' кр' + (S.hand.man ? '' : ' · первый раз руками') }));
+    it.push(bt(406, y2, 374, 58, 'Оставить себе', () => { const r = SIM.keepShuttle(S, S.shuttles.find(s => s.st === 'apron' && s.shop === b.id)?.id); say(r.error || 'Челнок — твой перевозчик'); }, { en: sh > 0, s: 23, sub: 'перевозчик: орбита и планеты' }));
+    it.push(bt(20, y2 + 66, 560, 54, S.hand.deleg ? 'Сдача поручена (выкл)' : 'Поручить: сдавать флоту', () => { const r = SIM.delegate(S, 'handover', S.hand.deleg ? { off: true } : { keep: ui.keepN }); say(r.error || (S.hand.deleg ? 'Поручено: готовый челнок уходит флоту сам' : 'Сдача снова руками')); }, { act: S.hand.deleg, en: S.hand.man, s: 22, sub: S.hand.man ? 'держать себе ' + ui.keepN + ' перевозч.' : 'сначала один раз руками' }));
+    it.push(bt(590, y2 + 66, 190, 54, 'себе: ' + ui.keepN, () => { ui.keepN = (ui.keepN + 1) % 4; if (S.hand.deleg) SIM.delegate(S, 'handover', { keep: ui.keepN }); }, { s: 22, sub: 'перевозчиков' }));
+  } else if (b.type === 'yard') {
+    const T2 = S.train, ts = { none: S.rail ? 'поезда нет' : 'нет ветки — T', coming: 'поезд идёт', in: 'поезд на ветке', unload: 'разгрузка: ' + T2.n + ' т', out: 'поезд уходит', leave: 'поезд ушёл' }[T2.st];
+    it.push(tx(24, y + 18, 'Металл ' + b.inv.metal + ' / 48 т · ' + ts + (S.rail ? ' · ветка ' + S.rail.len + ' м' : ''), 20, '#ffd479', 'left', 500, 750));
+    it.push(bt(20, y + 40, 374, 58, 'Вызвать поезд', () => { const r = SIM.callTrain(S); say(r.error || 'Поезд вызван: 24 т, 10 кр за тонну'); }, { en: T2.st === 'none', s: 23, sub: T2.man ? '24 т сейчас' : 'первый раз руками' }));
+    it.push(bt(406, y + 40, 374, 58, T2.deleg ? 'Поезд поручен (выкл)' : 'Поручить: поезд в 07:00', () => { const r = SIM.delegate(S, 'train', T2.deleg ? { off: true } : { per: 1 }); say(r.error || (T2.deleg ? 'Поручено: поезд сам, если во дворе есть место' : 'Поезд снова руками')); }, { act: T2.deleg, en: T2.man, s: 22, sub: T2.man ? (T2.deleg && T2.per === 2 ? 'и в 19:00' : 'раз в сутки') : 'сначала вызови руками' }));
+    if (T2.deleg) it.push(bt(20, y + 106, 760, 46, T2.per === 2 ? 'Два поезда в сутки (07:00 и 19:00)' : 'Один поезд в сутки — сделать два', () => { SIM.delegate(S, 'train', { per: T2.per === 2 ? 1 : 2 }); }, { s: 21, act: T2.per === 2 }));
+  } else if (b.type === 'pad') {
+    const c = SIM.freeCarrier(S); it.push(tx(24, y + 18, 'На столе ' + b.inv.module + ' / 48 · на орбите ' + S.orb.module + ' · ' + (c ? 'свой челнок: 24 за 10 кр' : 'ракета: 12 за 60 кр'), 20, '#ffd479', 'left', 500, 750));
+    it.push(bt(20, y + 40, 374, 58, 'Запуск', () => { const r = SIM.launch(S); say(r.error || 'Пошёл на орбиту: ' + r.n + (r.carrier ? ' (свой челнок)' : ' (ракета)')); }, { en: b.inv.module > 0 && S.t >= S.padBusy, s: 24, sub: S.launch.man ? 'груз на орбиту, 20 с' : 'первый раз руками' }));
+    it.push(bt(406, y + 40, 374, 58, S.launch.deleg ? 'Запуски поручены (выкл)' : 'Поручить: запуск при ≥ ' + (S.launch.deleg ? S.launch.n : 12), () => { const r = SIM.delegate(S, 'launch', S.launch.deleg ? { off: true } : { n: 12 }); say(r.error || (S.launch.deleg ? 'Поручено: стол запускает сам' : 'Запуски снова руками')); }, { act: S.launch.deleg, en: S.launch.man, s: 22, sub: S.launch.man ? 'стол сам шлёт груз' : 'сначала один раз руками' }));
+  } else if (b.type === 'store') it.push(tx(24, y + 20, 'Модули ' + b.inv.module + ' / 60 · металл ' + b.inv.metal + ' / 60 т', 20, '#ffd479', 'left', 500, 750));
+  else if (b.type === 'dock') it.push(tx(24, y + 20, 'Модули, привезённые сюда, флот покупает сразу · ' + Math.round(SIM.price(S, 'fleet')) + ' кр', 20, '#ffd479', 'left', 500, 750));
+  else if (b.type === 'house') it.push(tx(24, y + 20, 'Жители города: ' + S.pop.n + ' / ' + S.pop.cap + ' · в сменах ' + (S.pop.work || 0), 20, '#ffd479', 'left', 500, 750));
+  else if (b.type === 'exchange') it.push(tx(24, y + 20, 'С биржей — полные смены и быстрый наём', 20, '#ffd479', 'left', 500, 750));
+  else if (b.type === 'school') it.push(tx(24, y + 20, 'Новички приходят сильнее и учатся вдвое быстрее', 20, '#ffd479', 'left', 500, 750));
+  else if (b.type === 'market') it.push(tx(24, y + 20, 'После смены люди отдыхают вдвое быстрее', 20, '#ffd479', 'left', 500, 750));
+  if (b.plot && b.type !== 'dock') it.push(bt(600, 444, 180, 46, 'Снести', () => { const r = SIM.demolish(S, b.id); if (!r.error) ui.sel = null; say(r.error || 'Снесено: +' + r.back + ' кр'); }, { s: 20, en: !S.town.folded }));
+  return it;
+}
+function modelRoute(r) {
+  const it = [], A = SIM.bById(S, r.a), B = SIM.bById(S, r.b), V = VEH[r.g], moving = r.veh.filter(v => v.st !== 'idle');
+  it.push(bt(20, 10, 70, 40, '‹', () => { ui.sel = null; }, { s: 26 }));
+  it.push(tx(104, 30, V.name + ': ' + GN[r.g], 28, '#7fe8ff', 'left', 700, 670));
+  it.push(tx(24, 70, bName(A) + ' → ' + bName(B), 22, '#e8fbff', 'left', 600, 750));
+  it.push(tx(24, 104, r.len + ' м · поворотов ' + r.turns + ' · рейс туда-обратно ' + SIM.tripTime(r) + ' с · машин ' + r.veh.length, 20, '#ffd479', 'left', 500, 750));
+  const st = moving.length ? 'В пути: ' + moving.map(v => v.n ? v.n + ' ' + GN[r.g] : 'порожняком').join(', ') : r.deleg ? (r.why || 'Ждёт груз') : 'Стоит: ждёт приказа';
+  it.push(tx(24, 138, st, 20, moving.length ? '#6bff9e' : r.deleg ? '#ffc24a' : '#d8f4ff', 'left', 600, 750));
+  it.push(bt(20, 166, 374, 62, 'Рейс руками', () => { const x = SIM.sendTrip(S, r.id); say(x.error || V.name + ' поехал: ' + x.n + ' ' + GN[r.g]); }, { s: 24, sub: r.manDone ? 'один рейс сейчас' : 'первый раз — сам' }));
+  it.push(bt(406, 166, 374, 62, r.deleg ? 'Поручено (выкл)' : 'Поручить', () => { const x = SIM.delegate(S, r.id, r.deleg ? { off: true } : { n: r.rule }); say(x.error || (r.deleg ? 'Поручено: везти, когда у ворот ≥ ' + r.rule : 'Снова руками')); }, { act: r.deleg, en: r.manDone, s: 24, sub: r.manDone ? 'везти, когда у ворот ≥ ' + r.rule : 'после первого рейса руками' }));
+  if (r.g !== 'hull') it.push(bt(20, 238, 250, 52, 'Порог: ' + r.rule, () => { const i = (RULES.indexOf(r.rule) + 1) % RULES.length; r.rule = RULES[i < 0 ? 0 : i]; }, { s: 22, sub: '1 · 6 · 12' }));
+  it.push(bt(280, 238, 250, 52, '+ ' + V.name.toLowerCase(), () => { const x = SIM.addVehicle(S, r.id); say(x.error || 'Машин на дороге: ' + x.n); }, { s: 21, en: r.veh.length < SIM.VEH_MAX, sub: SIM.VEH_KR + ' кр' }));
+  it.push(bt(540, 238, 240, 52, 'Перерисовать', () => { ui.tool = 'road'; ui.draft = { kind: 'road', from: r.a, pts: [], drag: false }; ui.sel = null; say('Кликай точки и закончи на «' + bName(B) + '»'); }, { s: 21, en: !S.town.folded, sub: 'короче — быстрее' }));
+  it.push(tx(24, 318, 'Рейсов ' + r.trips + ' · привезено ' + r.got + ' · стоила ' + r.cost + ' кр', 20, '#9fe9ff', 'left', 500, 750));
+  it.push(tx(24, 352, 'Каждый поворот: +1,5 с к рейсу и +5 кр · прямее — быстрее', 17, '#7fa8b4', 'left', 400, 750));
+  it.push(bt(600, 444, 180, 46, 'Убрать', () => { const x = SIM.removeRoute(S, r.id); if (!x.error) ui.sel = null; say(x.error || 'Дорога убрана: +' + x.back + ' кр'); }, { s: 20, en: !S.town.folded }));
+  return it;
+}
+function modelTown() {
+  const it = [];
+  it.push(bt(20, 10, 70, 40, '‹', () => { ui.sel = null; }, { s: 26 }));
+  if (S.town.folded) {
+    const blk = S.blocks.find(b => b.id === S.town.block), p = blk.pass;
+    it.push(tx(104, 30, 'Город-1 — один блок', 28, '#7fe8ff', 'left', 700, 670));
+    it.push(tx(24, 76, 'люди ' + p.people + ' + металл ' + p.metal + ' т/сут →', 24, '#ffd479', 'left', 600, 750));
+    it.push(tx(24, 110, 'модули ' + p.mod + '/сут' + (p.toOrbit ? ' на орбиту' : ' флоту') + ', челноки ' + p.shut + '/сут', 24, '#8fe05a', 'left', 700, 750));
+    it.push(tx(24, 150, 'Узлов в симуляции: ' + S.town.nodesExp + ' → 1', 24, '#e8fbff', 'left', 700, 750));
+    it.push(tx(24, 184, 'Свёрнутый город почти ничего не стоит серверу —', 19, '#9fe9ff', 'left', 500, 750)); it.push(tx(24, 210, 'так тысячи игроков держат свои города разом.', 19, '#9fe9ff', 'left', 500, 750));
+    it.push(tx(24, 244, blk.idle ? 'Стоит: нет денег на металл и детали' : 'Работает: металл и детали оплачиваются сами', 19, blk.idle ? '#ff8a6b' : '#6bff9e', 'left', 600, 750));
+    it.push(bt(20, 280, 374, 62, 'Основать поселение', () => { setLevel(2); say('Выбери свободный слот на глобусе'); }, { s: 23, sub: 'вкладка Планета · ' + SIM.SETTLE_KR + ' кр' }));
+    it.push(bt(406, 280, 374, 62, 'Развернуть', () => { const r = SIM.unfold(S); say(r.error || 'Развёрнут: можно строить'); }, { s: 23, sub: 'снова править цеха' }));
+    return it;
+  }
+  const c = SIM.foldChecks(S);
+  it.push(tx(104, 30, 'Мэрия: город цехов', 28, '#7fe8ff', 'left', 700, 670));
+  const rows = [[c.prod, 'Цеха: сборочный, корпусов, челноков'], [c.deleg, 'Всё поручено: дороги, поезд, сдача, запуски'], [c.stable, 'Ровно ' + SIM.FOLD_T + ' с без красных цехов (' + Math.round(c.stableT) + ')'], [c.settled, 'Без правок ' + SIM.FOLD_T + ' с (' + Math.round(c.settledT) + ')'], [c.out, 'За сутки: челноков ' + c.shut + ', модулей на вывоз ' + c.mod]];
+  rows.forEach(([ok, t], i) => it.push(tx(24, 76 + i * 36, (ok ? '✓ ' : '○ ') + t, 21, ok ? '#8fe05a' : '#d8f4ff', 'left', 500, 750)));
+  it.push(tx(24, 262, 'Сейчас узлов: ' + SIM.townNodes(S) + ' · свёрнутый город = 1 узел', 20, '#ffd479', 'left', 600, 750));
+  it.push(bt(20, 290, 760, 70, 'Свернуть в блок', () => { const r = SIM.fold(S); say(r.error || 'Город свёрнут в блок'); }, { s: 28, en: c.ok, act: c.ok, sub: c.ok ? 'весь город станет одним узлом «вход → выход»' : 'выполни условия выше' }));
+  it.push(tx(24, 396, 'Дальше из блока — второе поселение (вкладка Планета)', 18, '#7fa8b4', 'left', 400, 750));
+  return it;
+}
+function modelA1() { const b = selB(); if (b) return modelBuilding(b); const r = selR(); if (r) return modelRoute(r); return modelPalette(); }
+function modelB1() {
+  const it = [], rt = SIM.rates(S);
+  it.push(tx(24, 28, 'Город', 28, '#7fe8ff', 'left', 700, 300)); it.push(tx(776, 28, 'доход ' + fm(rt.income) + ' · расход ' + fm(rt.expense) + ' кр/мин', 19, '#9fe9ff', 'right', 500, 460));
+  it.push(tx(24, 64, 'Жители ' + S.pop.n + ' / ' + S.pop.cap + ' · в сменах ' + (S.pop.work || 0) + (S.pop.cap === 0 ? ' — нужен Жилой блок' : ''), 20, S.pop.cap === 0 ? '#ffc24a' : '#e8fbff', 'left', 600, 760));
+  const st = SIM.townStock(S), pf = SIM.price(S, 'fleet'), po = SIM.price(S, 'taiga');
+  it.push(tx(24, 108, 'Модули в городе: ' + st, 21, '#ffd479', 'left', 600, 330)); it.push(bt(380, 86, 400, 46, 'Флоту 12 · по ' + Math.round(pf), () => { const r = SIM.sell(S, 'fleet', 'module', 12); say(r.error || 'Флот взял ' + r.n + ': +' + fm(r.rev) + ' кр'); }, { en: st > 0, s: 21 }));
+  it.push(tx(24, 160, 'На орбите: ' + S.orb.module, 21, '#ffd479', 'left', 600, 330)); it.push(bt(380, 138, 400, 46, 'На орбите 12 · по ' + Math.round(po), () => { const r = SIM.sell(S, 'orbit', 'module', 12); say(r.error || 'Продано на орбите ' + r.n + ': +' + fm(r.rev) + ' кр'); }, { en: S.orb.module > 0, s: 21 }));
+  const L = S.b.filter(b => b.plot && b.type !== 'dock' && b.type !== 'house').slice(0, 7);
+  if (!L.length) it.push(tx(24, 220, 'Цехов пока нет', 20, '#9fe9ff', 'left', 500));
+  L.forEach((b, i) => { const y = 214 + i * 38; it.push(dot(32, y, 9, STX[b.st] || '#fff')); it.push(tx(52, y, BT[b.type].name, 20, '#e8fbff', 'left', 600, 230)); it.push(tx(290, y, b.why || statusRu[b.st], 18, STX[b.st] || '#9fe9ff', 'left', 500, 490)); });
+  if (S.town.folded) it.push(tx(24, 480, 'Город свёрнут: цеха живут в блоке', 18, '#7fa8b4', 'left', 400, 760));
+  return it;
+}
+// --- Планета ---
+const slotsOf = p => S.slots.filter(s => s.planet === p);
+function cyclePlanet(d) { const l = ['taiga', 'kremen', 'yar']; ui.planet = l[(l.indexOf(ui.planet) + d + l.length) % l.length]; ui.sel = null; }
+function slotText(s) {
+  if (!s.owner) return ['свободен', 'место для поселения'];
+  if (s.owner === 'player') { const blk = S.blocks.find(b => b.slot === s.id); if (s.id === 'taiga-0') return [S.town.folded ? 'твой блок' : 'твой город', S.town.folded ? 'модули ' + blk.pass.mod + ', челноки ' + blk.pass.shut + '/сут' : 'живые цеха']; if (!blk) return ['твой', '']; return [blk.state === 'building' ? 'стройка ' + blk.got + '/' + blk.need : blk.name, blk.state === 'building' ? 'везут перевозчики' : 'модули ' + blk.pass.mod + ', челноки ' + blk.pass.shut + '/сут']; }
+  return [s.owner, (s.mod ? 'модули ' + s.mod + '/сут' : '') + (s.shut ? (s.mod ? ', ' : '') + 'челноки ' + s.shut + '/сут' : '')];
+}
+function modelA2() {
+  const it = []; it.push(bt(20, 10, 56, 44, '‹', () => cyclePlanet(-1), { s: 28 })); it.push(bt(84, 10, 56, 44, '›', () => cyclePlanet(1), { s: 28 }));
+  it.push(tx(156, 32, 'Планета ' + PN[ui.planet], 28, '#7fe8ff', 'left', 700, 600));
+  const s = ui.sel && ui.sel.k === 'slot' ? S.slots.find(x => x.id === ui.sel.id) : null;
+  if (!s) { it.push(tx(24, 90, 'Кубики на глобусе — города игроков.', 21, '#e8fbff', 'left', 500, 750)); it.push(tx(24, 124, 'Золотой — твой. Серый — свободный слот.', 21, '#e8fbff', 'left', 500, 750)); it.push(tx(24, 168, 'Клик по кубику — карточка слота', 20, '#9fe9ff', 'left', 500, 750));
+    const pr = S.projects.length; it.push(tx(24, 220, pr ? 'Проектов для поселения: ' + pr + ' · основание ' + SIM.SETTLE_KR + ' кр + ' + SIM.SETTLE_LOADS + ' рейса по ' + SIM.SETTLE_LOAD + ' модулей' : 'Проект появится, когда свернёшь город в блок', 19, pr ? '#ffd479' : '#9fe9ff', 'left', 500, 760)); return it; }
+  const [a, b2] = slotText(s); it.push(tx(24, 84, 'Слот ' + (s.i + 1) + ': ' + a, 26, s.owner === 'player' ? '#ffd479' : '#e8fbff', 'left', 700, 750)); it.push(tx(24, 120, b2, 21, '#9fe9ff', 'left', 500, 750));
+  if (!s.owner) {
+    const ok = S.projects.length > 0, car = SIM.carriers(S).length;
+    it.push(bt(20, 160, 760, 72, 'Основать поселение', () => { const r = SIM.foundSettlement(S, ui.planet, s.id); say(r.error || 'Основано: перевозчики повезут стройку'); }, { s: 26, en: ok, sub: ok ? SIM.SETTLE_KR + ' кр + ' + SIM.SETTLE_LOADS + ' рейса по ' + SIM.SETTLE_LOAD + ' модулей с орбиты' : 'сначала сверни город в блок (проект)' }));
+    it.push(tx(24, 262, car ? 'Перевозчиков: ' + car + ' — чем больше, тем быстрее стройка' : 'Нужен свой челнок-перевозчик («Оставить себе»)', 19, car ? '#9fe9ff' : '#ffc24a', 'left', 500, 760));
+    if (ui.planet === 'yar') it.push(tx(24, 292, 'К Яри — через пиратов: каждая партия рискует', 19, '#ffb36b', 'left', 500, 760));
+  } else if (s.owner === 'player' && s.id === 'taiga-0') it.push(bt(20, 160, 760, 60, 'Открыть город', () => { setLevel(1); ui.sel = { k: 'b', id: S.b[0].id }; }, { s: 24 }));
+  return it;
+}
+function modelB2() {
+  const it = [], car = SIM.carriers(S), free = car.filter(c => !c.trip && S.t >= c.busyT).length, po = SIM.price(S, 'taiga'), tr = SIM.trend(S, 'taiga');
+  it.push(tx(24, 30, 'Орбита Тайги', 28, '#7fe8ff', 'left', 700, 400));
+  it.push(tx(24, 72, 'В ангаре ' + S.orb.module + ' / ' + SIM.ORB_CAP + ' модулей', 22, '#ffd479', 'left', 600, 420));
+  it.push(tx(24, 108, 'Цена на орбите ' + Math.round(po) + (tr > 0 ? ' ▲' : tr < 0 ? ' ▼' : ' ►'), 21, tr < 0 ? '#ff8a6b' : '#e8fbff', 'left', 600, 420));
+  it.push(bt(440, 54, 160, 46, 'Продать 12', () => { const r = SIM.sell(S, 'orbit', 'module', 12); say(r.error || '+' + fm(r.rev) + ' кр'); }, { en: S.orb.module > 0, s: 21 }));
+  it.push(bt(610, 54, 170, 46, 'Всё', () => { const r = SIM.sell(S, 'orbit', 'module', S.orb.module); say(r.error || '+' + fm(r.rev) + ' кр'); }, { en: S.orb.module > 0, s: 21 }));
+  it.push(tx(24, 156, 'Перевозчики: ' + car.length + (car.length ? ' · свободно ' + free : ' — оставь себе челнок'), 21, '#e8fbff', 'left', 600, 760));
+  car.slice(0, 5).forEach((c, i) => { const t = S.ctrips.find(x => x.id === c.trip); it.push(tx(40, 192 + i * 32, '№' + c.id + ' — ' + (t ? (t.kind === 'kit' ? 'стройка → ' : 'модули → ') + PN[t.to] + ' (' + Math.max(0, Math.ceil((S.t < t.t1 ? t.t1 : t.t2) - S.t)) + ' с)' + (S.t >= t.t1 ? ' обратно' : '') : S.t < c.busyT ? 'на подъёме' : 'свободен'), 19, '#9fe9ff', 'left', 500, 740)); });
+  const blk = S.blocks.find(b => b.state === 'building'); if (blk) it.push(tx(24, 372, blk.name + ': партий ' + blk.got + ' / ' + blk.need + (S.orb.module < SIM.SETTLE_LOAD ? ' · ждёт ' + SIM.SETTLE_LOAD + ' модулей на орбите' : ''), 20, '#ffd479', 'left', 600, 760));
+  it.push(tx(24, 420, 'Груз на орбиту — космодром города: ракета 12 за 60 кр, свой челнок 24 за 10', 17, '#7fa8b4', 'left', 400, 760));
+  it.push(tx(24, 450, 'Город-1: ' + (S.town.folded ? 'блок' : 'живые цеха') + ' · игроков на планете ' + slotsOf('taiga').filter(s => s.owner && s.owner !== 'player').length, 17, '#7fa8b4', 'left', 400, 760));
+  return it;
+}
+// --- Система ---
+function modelA3() {
+  const it = [], d = ui.dest, ok = !!SIM.freeCarrier(S); it.push(tx(24, 30, 'Рейс перевозчика с орбиты Тайги', 26, '#7fe8ff', 'left', 700, 760));
+  ['kremen', 'yar', 'capital'].forEach((p, i) => it.push(bt(20 + i * 256, 56, 248, 62, PN[p], () => { ui.dest = p; ui.escort = false; }, { act: d === p, s: 23, sub: Math.round(SIM.price(S, p)) + ' кр · ' + SIM.LANE[p] + ' с' + (p === 'yar' ? ' · пираты' : '') })));
+  [12, 24].forEach((n, i) => it.push(bt(20 + i * 130, 130, 120, 48, String(n), () => { ui.cn = n; }, { act: ui.cn === n, s: 22 })));
+  if (d === 'yar') it.push(bt(290, 130, 490, 48, ui.escort ? 'Конвой: да (+15% груза)' : 'Конвой: нет — риск пиратов 25%', () => { ui.escort = !ui.escort; }, { act: ui.escort, s: 20 }));
+  it.push(bt(20, 190, 760, 64, 'Отправить перевозчик', () => { const r = SIM.sendCarrier(S, d, 'module', ui.cn, ui.escort); say(r.error || 'Перевозчик ушёл на ' + PN[d]); }, { s: 25, en: ok && S.orb.module > 0, sub: ok ? 'на орбите ' + S.orb.module + ' · продаст по прибытии' : SIM.carriers(S).length ? 'все перевозчики заняты' : 'нет перевозчика: оставь себе челнок' }));
+  const cr = S.croutes.find(r => r.to === d);
+  it.push(bt(20, 264, 760, 58, cr ? 'Маршрут на ' + PN[d] + ' поручен (снять)' : 'Поручить: возить на ' + PN[d] + ' при ≥ ' + ui.cn, () => { const r = SIM.delegate(S, d, cr ? { off: true } : { n: ui.cn, escort: ui.escort }); say(r.error || (cr ? 'Маршрут снят' : 'Поручено: перевозчик ходит сам')); }, { act: !!cr, en: !!S.cman[d], s: 22, sub: S.cman[d] ? 'свободный перевозчик берёт ' + ui.cn + ' с орбиты' : 'сначала один рейс руками' }));
+  it.push(tx(24, 350, 'Маршруты: ' + (S.croutes.length ? S.croutes.map(r => PN[r.to] + ' ≥' + r.n + (r.escort ? ' конвой' : '')).join(' · ') : 'нет'), 19, '#9fe9ff', 'left', 500, 760));
+  it.push(tx(24, 386, 'Врата в соседнюю систему закрыты: следующий уровень Каскада', 17, '#7fa8b4', 'left', 400, 760));
+  return it;
+}
+function modelB3() {
+  const it = []; it.push(tx(24, 30, 'Рынки модулей', 28, '#7fe8ff', 'left', 700, 400)); it.push(tx(776, 30, 'игроков ' + S.nPlayers, 20, '#9fe9ff', 'right', 600));
+  SIM.MKS.forEach((m, i) => { const y = 74 + i * 40, p = SIM.price(S, m), t = SIM.trend(S, m); it.push(tx(24, y, MK[m].name, 21, '#e8fbff', 'left', 600, 300)); it.push(tx(400, y, Math.round(p) + ' кр' + (t > 0 ? ' ▲' : t < 0 ? ' ▼' : ' ►'), 21, t > 0 ? '#8fe05a' : t < 0 ? '#ff8a6b' : '#d8f4ff', 'left', 600, 160)); it.push(br(560, y - 8, 216, 16, p / MK[m].base, '#5ee6ff')); });
+  it.push(tx(24, 290, 'Чем больше везут все игроки, тем ниже цена', 18, '#7fa8b4', 'left', 400, 760));
+  it.push(tx(24, 330, 'В пути: ' + S.ctrips.length + ' · пираты взяли всего ' + S.stat.lost, 20, '#e8fbff', 'left', 500, 760));
+  S.ctrips.slice(0, 3).forEach((t, i) => it.push(tx(40, 366 + i * 32, (t.kind === 'kit' ? 'стройка' : t.n + ' модулей') + ' → ' + PN[t.to] + (S.t < t.t1 ? ' · ' + Math.ceil(t.t1 - S.t) + ' с' : ' · обратно'), 19, '#9fe9ff', 'left', 500, 740)));
+  return it;
+}
+function modelA() { return ui.level === 1 ? modelA1() : ui.level === 2 ? modelA2() : modelA3(); }
+function modelB() { return ui.level === 1 ? modelB1() : ui.level === 2 ? modelB2() : modelB3(); }
+function modelW() {
+  const it = [bg('#5ee6ff', 'rgba(3,12,17,0.96)')], g = SIM.MS_NAMES.findIndex((n, i) => !S.ms[i + 1]), done = Object.keys(S.ms).length;
+  it.push(tx(40, 46, 'ЦЕЛЬ', 34, '#7fe8ff', 'left', 700)); it.push(tx(1560, 46, done + ' из ' + SIM.MS_NAMES.length, 32, '#ffd479', 'right', 700));
+  it.push(tx(40, 128, g < 0 ? 'Флот растёт: заказ ×2' : (g + 1) + '. ' + SIM.MS_NAMES[g], 58, '#e8fbff', 'left', 700, 1520));
+  it.push(tx(40, 204, nextHint(), 32, '#8fe05a', 'left', 500, 1520));
+  SIM.MS_NAMES.forEach((n, i) => it.push(dot(60 + i * 60, 268, 14, S.ms[i + 1] ? '#8fe05a' : i === g ? '#ffd479' : '#33505a')));
+  const o = S.order, q = S.fleetq; let y = 330;
+  if (o.active) { it.push(tx(40, y, 'ЗАКАЗ ФЛОТА: ' + o.n + ' челноков за двое суток — премия ' + fm(o.prem), 32, '#ffd479', 'left', 700, 1520)); it.push(br(40, y + 26, 1000, 28, o.got / o.n, '#ffd479')); it.push(tx(1060, y + 40, o.got + ' / ' + o.n + ' · ещё ' + Math.max(0, Math.ceil((o.end - S.t) / 60)) + ' мин', 28, '#d8f4ff', 'left', 600, 500)); y += 100; }
+  if (q) { it.push(tx(40, y, 'Флот: ' + q.n + ' челнока до 18:00 — ' + q.got + ' / ' + q.n + ' · премия ' + q.prem, 30, '#ffc24a', 'left', 600, 1520)); y += 50; }
+  if (S.log[0]) it.push(tx(40, 530, S.log[0].text, 28, S.log[0].kind === 'bad' ? '#ff8a6b' : S.log[0].kind === 'good' ? '#8fe05a' : '#9fe9ff', 'left', 500, 1520));
+  return it;
+}
+function modelM() {
+  const it = [bg('#5ee6ff', 'rgba(3,12,17,0.96)')]; it.push(tx(40, 44, 'ЗАКАЗЫ', 34, '#7fe8ff', 'left', 700));
+  const n = SIM.nodes(S); it.push(tx(1560, 44, 'узлов в симуляции: ' + n.actual + (n.actual < n.expanded ? ' (без свёртки ' + n.expanded + ')' : ''), 26, '#ffd479', 'right', 600, 900));
+  if (!S.contracts.length) it.push(tx(40, 120, 'Новые заказы скоро появятся', 30));
+  S.contracts.slice(0, 3).forEach((c, i) => {
+    const y = 86 + i * 118, col = c.kind === 'project' ? '#e36bff' : c.kind === 'fleetq' ? '#ffc24b' : '#8fe05a';
+    it.push(tx(40, y + 24, c.text, 34, '#e8fbff', 'left', 600, 1180)); it.push(tx(40, y + 66, c.sub + ' · ещё ' + Math.max(0, Math.round((c.exp - S.t) / 60)) + ' мин', 26, col, 'left', 500, 1180));
+    it.push(bt(1260, y + 6, 300, 84, c.kind === 'project' ? 'Купить' : c.kind === 'fleetq' ? 'Взять' : 'Выполнить', () => { const r = SIM.acceptContract(S, c.id); say(r.error || 'Готово'); }, { s: 32, sub: c.kind === 'project' ? '−' + fm(c.price) + ' кр' : c.kind === 'fleetq' ? 'премия ' + fm(c.prem) : '+' + fm(c.reward) + ' кр' }));
+  });
+  S.log.slice(1, 3).forEach((l, i) => it.push(tx(40, 462 + i * 40, l.text, 26, l.kind === 'bad' ? '#ff8a6b' : l.kind === 'good' ? '#8fe05a' : '#9fe9ff', 'left', 500, 1520)));
+  return it;
+}
+// ---------- метки на столе ----------
+function labelSlot(s) { const [a, b] = slotText(s), it = [bg(s.owner === 'player' ? '#ffd479' : s.owner ? hex(botCol(s.owner)) : '#6a7a82', 'rgba(3,14,20,0.9)')]; it[0].r = 10; it.push(tx(150, 25, a, 28, s.owner === 'player' ? '#ffd479' : '#e8fbff', 'center', 700, 280)); it.push(tx(150, 53, b, 19, '#a8e6f5', 'center', 500, 284)); return it; }
+const BOTCOL = {}; const botCol = n => BOTCOL[n] || (BOTCOL[n] = [0xff7a7a, 0x7ab8ff, 0xc47aff, 0xff9ad0, 0x7affd0, 0xffb06a, 0xa8ff7a][Object.keys(BOTCOL).length % 7]);
+function tickLabels() {
+  if (ui.level === 2) { const sl = slotsOf(ui.planet); markers.forEach((m, i) => { const s = sl[i]; m.m.visible = !!s; m.label.mesh.visible = !!s; if (!s) return; m.m.material.color.setHex(s.owner === 'player' ? 0xffd479 : s.owner ? botCol(s.owner) : 0x7a8a92); refresh(m.label, labelSlot(s)); }); }
+  else if (ui.level === 3) {
+    for (const p of SIM.PIDS) { const it = [bg(hex(PCOL[p]), 'rgba(3,14,20,0.85)')]; it[0].r = 10; it.push(tx(140, 25, PN[p], 30, '#e8fbff', 'center', 700, 260)); it.push(tx(140, 54, p === 'taiga' ? 'дом · орбита ' + Math.round(SIM.price(S, 'taiga')) : 'модули ' + Math.round(SIM.price(S, p)) + (p === 'yar' ? ' · пираты' : ''), 20, p === 'yar' ? '#ffb36b' : '#a8e6f5', 'center', 500, 264)); refresh(pLabels[p], it); }
+    const g = [bg('#667788', 'rgba(3,14,20,0.9)'), tx(170, 25, 'Врата', 30, '#c8d4dc', 'center', 700, 320), tx(170, 53, 'следующая система — закрыто', 19, '#8fa0aa', 'center', 500, 320)]; g[0].r = 10; refresh(gateLabel, g);
+  }
+}
+
+
+// ---------- звук (WebAudio, без файлов) ----------
+const SND = { on: true, ctx: null, last: {} };
+function audio() {
+  if (SND.ctx) { if (SND.ctx.state === 'suspended') SND.ctx.resume().catch(() => {}); return SND.ctx; }
+  try { const c = new (window.AudioContext || window.webkitAudioContext)(); SND.ctx = c; SND.master = c.createGain(); SND.master.gain.value = 0.32; SND.master.connect(c.destination);
+    const n = Math.floor(c.sampleRate * 3.5), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; SND.noise = buf; } catch (e) { SND.ctx = null; }
+  return SND.ctx;
+}
+function tone(f0, f1, dur, type, vol, delay) {
+  const c = SND.ctx; if (!c || !SND.on) return; const t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(SND.master); o.start(t); o.stop(t + dur + 0.05);
+}
+function hiss(dur, vol, f) {
+  const c = SND.ctx; if (!c || !SND.on || !SND.noise) return; const t = c.currentTime, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = SND.noise; fl.type = 'lowpass'; fl.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.3, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(SND.master); s.start(t); s.stop(t + dur);
+}
+const SFX = {
+  thump() { tone(150, 45, 0.4, 'sine', 0.8); hiss(0.3, 0.25, 500); }, horn() { tone(220, 216, 1.2, 'sawtooth', 0.13); tone(277, 273, 1.2, 'sawtooth', 0.1); },
+  rumble() { hiss(3.2, 0.5, 260); tone(62, 34, 3, 'sine', 0.35); }, chime() { tone(1320, 1316, 0.5, 'sine', 0.2); tone(1760, 1754, 0.6, 'sine', 0.15, 0.09); },
+  click() { tone(900, 620, 0.05, 'square', 0.05); }, bad() { tone(210, 140, 0.32, 'triangle', 0.25); }, goal() { tone(880, 878, 0.3, 'sine', 0.2); tone(1175, 1170, 0.4, 'sine', 0.18, 0.12); tone(1568, 1560, 0.6, 'sine', 0.16, 0.24); },
+};
+function sfx(k, gap) { const t = NOW(); if (t - (SND.last[k] || 0) < (gap || 0.3)) return; SND.last[k] = t; SFX[k](); }
+
+// ---------- мир: здания и стройки ----------
+const VEST = [0xffb070, 0x9fe0d0, 0xffe08a, 0xffffff, 0xa8c8ff, 0xffc0c0];
+for (let i = 0; i < 220; i++) WM.person.setColorAt(i, cc.setHex(VEST[i % VEST.length]));
+WM.person.instanceColor.needsUpdate = true;
+function setME(m, i, x, y, z, s, ex, ey, ez) { pp.set(x, y, z); qq.setFromEuler(eul.set(ex, ey, ez, 'YXZ')); sc.set(s, s, s); mt.compose(pp, qq, sc); m.setMatrixAt(i, mt); }
+const isRing = b => b.type !== 'hall' && b.type !== 'dock' && (b.st !== 'ok' || SIM.PROD.includes(b.type) || b.type === 'yard' || b.type === 'pad');
+function syncBuildings(nowS) {
+  let nc = 0, ns = 0, nr = 0; for (const k of SH_KEYS) BMI[k].length = 0;
+  const sel = ui.sel && ui.sel.k === 'b' ? ui.sel.id : 0, pulse = 0.5 + 0.5 * Math.sin(nowS * 6);
+  for (const b of S.b) {
+    const k = b.type, i = BMI[k].length; if (i >= 36) continue; BMI[k].push(b.id); const done = SIM.built(b), bp = done ? 1 : Math.max(0.04, b.bp);
+    setM(BM[k], i, b.x, 0, b.z, 1, bp, 1, 0); setM(GM[k], i, b.x, 0, b.z, 1, bp, 1, 0);
+    if (!done) { setM(WM.crane, nc++, b.x + 17, 0, b.z - 12, 1, 1, 1, nowS * 0.35 + b.id); setM(WM.scaf, ns++, b.x, 0, b.z, 1, Math.max(0.25, bp * 1.15), 1, 0); }
+    if ((isRing(b) || b.id === sel) && nr < 40) { const s = b.id === sel ? 1.25 : b.st === 'bad' ? 1 + pulse * 0.15 : 1; setM(ringMesh, nr, b.x, 0, b.z, s, 1, s, 0); ringMesh.setColorAt(nr, cc.setHex(b.id === sel ? 0xffffff : STC[b.st] || 0xffffff)); nr++; }
+  }
+  for (const k of SH_KEYS) { fin(BM[k], BMI[k].length); fin(GM[k], BMI[k].length); }
+  fin(WM.crane, nc); fin(WM.scaf, ns); ringMesh.count = nr; ringMesh.instanceMatrix.needsUpdate = true; if (ringMesh.instanceColor) ringMesh.instanceColor.needsUpdate = true;
+}
+// ---------- грузы: ящики у ворот, металл во дворе, корпуса, челноки на площадке ----------
+const CR = 1.5;
+function syncPiles() {
+  let nc = 0, np = 0, nh = 0, nsh = 0, nr = 0;
+  const crate = (x, y, z) => { if (nc < 700) setM(WM.crate, nc++, x, y, z, CR, CR, CR, 0); };
+  const plate = (x, y, z, yw) => { if (np < 260) setM(WM.plate, np++, x, y, z, CR, CR, CR, yw || 0); };
+  const pile = (n, x0, z0, cols, rows, st) => { for (let i = 0; i < n; i++) { const c = i % cols, r = Math.floor(i / cols) % rows, h = Math.floor(i / (cols * rows)); crate(x0 + c * st, 0.3 + h * 1.12 * CR, z0 + r * st); } };
+  const plates = (n, x0, z0, cols, rows) => { for (let i = 0; i < n; i++) { const c = i % cols, r = Math.floor(i / cols) % rows, h = Math.floor(i / (cols * rows)); plate(x0 + c * 5.2, 0.3 + h * 0.5, z0 + r * 2.4, 0); } };
+  const hull = (x, y, z, yw, k) => { if (nh < 30) { setM(WM.hull, nh++, x, y, z, 1, k == null ? 1 : Math.max(0.05, k), 1, yw); } };
+  const ship = (x, y, z, yw) => { if (nsh < 40) setM(WM.shuttle, nsh++, x, y, z, 1, 1, 1, yw); };
+  const padB = S.b.find(b => b.type === 'pad' && SIM.built(b));
+  for (const b of S.b) {
+    if (!SIM.built(b)) continue; const x = b.x, z = b.z, I = b.inv;
+    if (b.type === 'assembly') pile(I.module, x - 7, z + 9.5, 8, 2, 1.9);
+    else if (b.type === 'shuttle') {
+      pile(I.module, x + 12.5, z + 3.2, 4, 3, 1.9); const bays = [x - 12, x, x + 12]; let k = 0;
+      for (let i = 0; i < b.apron.length && k < 3; i++) ship(bays[k++], 0.4, z + 7.5, -Math.PI / 2);
+      if (b.busy && k < 3) hull(bays[k++], 0.4, z + 7.5, -Math.PI / 2, 0.3 + 0.7 * b.work);
+      if (I.hull && k < 3) hull(bays[k++], 0.4, z + 7.5, -Math.PI / 2);
+    } else if (b.type === 'hulls') {
+      const spots = [z - 8.5, z - 3.5, z + 1.5]; let k = 0; if (b.busy) hull(x + 11.5, 0.3, spots[k++], 0, 0.15 + 0.85 * b.work); for (let i = 0; i < I.hull && k < 3; i++) hull(x + 11.5, 0.3, spots[k++], 0);
+      plates(I.metal, x - 15, z + 9, 3, 2);
+    } else if (b.type === 'yard') { for (let i = 0; i < I.metal; i++) { const rk = Math.floor(i / 4) % 12, c = rk % 4, r = Math.floor(rk / 4); plate(x - 14 + c * 7.5, 0.75 + (i % 4) * 0.5, z - 9 + r * 7, 0); } }
+    else if (b.type === 'store') { pile(I.module, x - 13, z + 9.2, 7, 2, 1.9); plates(I.metal, x + 3, z + 9.2, 2, 2); }
+    else if (b.type === 'pad') pile(I.module, x - 17, z + 4, 4, 3, 1.9);
+  }
+  // свои перевозчики на стоянке: у космодрома, иначе на площади
+  const spots = padB ? [[padB.x - 13, padB.z + 10], [padB.x + 13, padB.z + 10], [padB.x - 13, padB.z - 22], [padB.x + 13, padB.z - 22]] : [[-15, 11], [15, 11], [-15, -11], [15, -11]];
+  let si = 0; for (const c of SIM.carriers(S)) { if (c.trip || S.t < c.busyT) continue; if (si < spots.length) { const s = spots[si++]; ship(s[0], padB ? 0.4 : 0.25, s[1], -Math.PI / 2); } }
+  // ракета ждёт на столе
+  if (padB && !SIM.freeCarrier(S) && S.t >= S.padBusy && !S.town.folded) setM(WM.rocket, nr++, padB.x, 1.2, padB.z - 2, 1, 1, 1, 0);
+  VIEW.pile = { nc, np, nh, nsh, nr };
+}
+// ---------- машины, поезд, полёты ----------
+const RTC = {}, PT = { x: 0, z: 0, a: 0 };
+function polyOf(key, pts, ver) { let g = RTC[key]; if (g && g.pts === pts && g.ver === ver) return g; const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); g = { pts, ver, cum, L: cum[cum.length - 1] || 1 }; RTC[key] = g; return g; }
+function along(g, d, out) {
+  const p = g.pts, cum = g.cum; d = SIM.clamp(d, 0, g.L); let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+  const seg = (cum[i] - cum[i - 1]) || 1, u = (d - cum[i - 1]) / seg; out.x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * u; out.z = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * u; out.a = Math.atan2(-(p[i][1] - p[i - 1][1]), p[i][0] - p[i - 1][0]); return out;
+}
+const VMESH = { module: 'tractor', metal: 'loader', hull: 'transp' }, VN = { tractor: 0, loader: 0, transp: 0 };
+const VIEW = { pile: null, fly: [], lastB: 0, lastP: 0, lastS: 0 };
+function syncVehicles(nowS) {
+  VN.tractor = VN.loader = VN.transp = 0; let nc = VIEW.pile ? VIEW.pile.nc : 0, np = VIEW.pile ? VIEW.pile.np : 0, nh = VIEW.pile ? VIEW.pile.nh : 0;
+  const fold = S.town.folded;
+  for (const r of S.routes) {
+    const g = polyOf('r' + r.id, r.pts, r.ver), key = VMESH[r.g], m = WM[key];
+    r.veh.forEach((v, vi) => {
+      if (VN[key] >= m.instanceMatrix.count) return;
+      let d, back = false, n = v.n;
+      if (fold) { const ph = (nowS * 6 * ui.speed + vi * 47 + r.id * 13) % (2 * g.L); if (ph < g.L) { d = ph; n = 1; } else { d = 2 * g.L - ph; back = true; n = 0; } }
+      else if (v.st === 'idle' || v.st === 'load') d = 0; else if (v.st === 'unload') d = g.L; else { d = v.s / Math.max(1, r.len) * g.L; back = v.st === 'back'; }
+      along(g, d, PT); let a = back ? PT.a + Math.PI : PT.a; if ((v.st === 'idle' || v.st === 'load') && !fold) a = PT.a;
+      const lat = (back ? -1 : 1) * 1.8 - (v.st === 'idle' && !fold ? vi * 0 : 0), ox = Math.sin(a) * lat, oz = Math.cos(a) * lat;
+      const x = PT.x + ox + (v.st === 'idle' && !fold ? Math.cos(a) * -vi * 8 : 0), z = PT.z + oz + (v.st === 'idle' && !fold ? -Math.sin(a) * -vi * 8 : 0);
+      setM(m, VN[key]++, x, 0.3, z, 1, 1, 1, a);
+      if (n > 0) {
+        const ca = Math.cos(a), sa = Math.sin(a), lx = (u, w) => x + ca * u + sa * w, lz = (u, w) => z - sa * u + ca * w;
+        if (r.g === 'module') { for (let j = 0; j < Math.min(3, Math.ceil(n / 4)) && nc < 700; j++) setM(WM.crate, nc++, lx(-2.3 + j * 1.15, 0), 1.6, lz(-2.3 + j * 1.15, 0), 1, 1, 1, a); }
+        else if (r.g === 'metal') { for (let j = 0; j < Math.min(3, Math.ceil(n / 4)) && np < 260; j++) setM(WM.plate, np++, lx(-1.2, 0), 1.6 + j * 0.34, lz(-1.2, 0), 0.9, 1, 1, a); }
+        else if (r.g === 'hull' && nh < 30) setM(WM.hull, nh++, lx(-1, 0), 1.0, lz(-1, 0), 1, 1, 1, a);
+      }
+    });
+  }
+  fin(WM.tractor, VN.tractor); fin(WM.loader, VN.loader); fin(WM.transp, VN.transp);
+  // поезд
+  const T = S.train; let nl = 0, ncar = 0;
+  if (S.rail && T.st !== 'none' && !fold) {
+    const z0 = S.rail.pts[0][1], P = polyOf('rail', [[SIM.RAIL_X, -900], ...S.rail.pts], S.rail.id), L0 = z0 + 900, Lb = P.L - L0;
+    let g = P, D;
+    if (T.st === 'coming') D = T.t / SIM.TRAIN_RUN * L0; else if (T.st === 'in' || T.st === 'out') D = L0 + T.s / Math.max(1, S.rail.len) * Lb; else if (T.st === 'unload') D = P.L;
+    else { g = polyOf('leave', [[SIM.RAIL_X, z0 - 70], [SIM.RAIL_X, 900]], z0); D = 70 + T.t / SIM.TRAIN_RUN * (900 - z0); }
+    along(g, D, PT); setM(WM.loco, nl++, PT.x, 0.25, PT.z, 1, 1, 1, PT.a);
+    for (let k = 0; k < 4; k++) { const dk = D - 14 - 13 * k; if (dk < 0) continue; along(g, dk, PT); setM(WM.car, ncar++, PT.x, 0.25, PT.z, 1, 1, 1, PT.a); const tons = SIM.clamp(T.n - k * 6, 0, 6); for (let j = 0; j < Math.ceil(tons / 2) && np < 260; j++) setM(WM.plate, np++, PT.x, 1.55 + j * 0.34, PT.z, 0.9, 1, 1, PT.a + Math.PI / 2); }
+  }
+  fin(WM.loco, nl); fin(WM.car, ncar);
+  // ракеты и челноки в небе
+  let nr = VIEW.pile ? VIEW.pile.nr : 0, nsh = VIEW.pile ? VIEW.pile.nsh : 0, nf = 0;
+  const padB = S.b.find(b => b.type === 'pad'), px = padB ? padB.x : 0, pz = padB ? padB.z - 2 : -60;
+  for (const f of S.flights) {
+    const p = SIM.clamp((S.t - f.t0) / (f.t1 - f.t0), 0, 1), y = 1.2 + p * p * 1400;
+    if (f.car) { if (nsh < 40) setME(WM.shuttle, nsh++, px, y + 6, pz, 1, 0, 0, Math.PI / 2); }
+    else if (nr < 6) setM(WM.rocket, nr++, px, y, pz, 1, 1, 1, 0);
+    if (nf < 12) setM(flames, nf++, px, y + (f.car ? 0 : 0), pz, 1, 0.6 + 0.4 * Math.sin(nowS * 40 + f.id), 1, 0);
+  }
+  for (const c of SIM.carriers(S)) {   // возвращение перевозчика после подъёма или рейса
+    const tr = c.trip ? S.ctrips.find(t => t.id === c.trip) : null; let k = -1;
+    if (tr && S.t < tr.t0 + 10) k = (S.t - tr.t0) / 10; else if (tr && S.t > tr.t2 - 10) k = (tr.t2 - S.t) / 10; else if (!tr && S.t < c.busyT && S.flights.every(f => f.car !== c.id)) k = (c.busyT - S.t) / Math.max(1, SIM.FLY_UP * 0.6);
+    if (k >= 0 && nsh < 40) { k = SIM.clamp(k, 0, 1); setME(WM.shuttle, nsh++, px + 6, 2 + k * k * 900, pz + 14, 1, 0, 0, Math.PI / 2); if (nf < 12 && k > 0.02) setM(flames, nf++, px + 6, 2 + k * k * 900, pz + 14, 0.7, 0.5, 0.7, 0); }
+  }
+  for (let i = VIEW.fly.length - 1; i >= 0; i--) {   // сдача флоту, чужие челноки
+    const f = VIEW.fly[i], a = (nowS - f.t0) / f.dur; if (a >= 1) { VIEW.fly.splice(i, 1); continue; } if (nsh >= 40) continue;
+    if (f.k === 'off') { const up = Math.min(1, a * 3), x = f.x + Math.max(0, a - 0.3) * 1400, y = 1 + up * up * 60 + Math.max(0, a - 0.3) * 500, z = f.z - Math.max(0, a - 0.3) * 900; setME(WM.shuttle, nsh++, x, y, z, 1, 0, Math.atan2(900, 1400) * 0 + 0.55, 0.15 * up); if (nf < 12 && a < 0.5) setM(flames, nf++, x, y, z, 0.6, 0.5, 0.6, 0); }
+    else { const x = f.x0 + (f.x1 - f.x0) * a, z = f.z0 + (f.z1 - f.z0) * a; setME(WM.shuttle, nsh++, x, f.y, z, 1.6, 0, Math.atan2(-(f.z1 - f.z0), f.x1 - f.x0), 0); }
+  }
+  fin(WM.rocket, nr); fin(WM.shuttle, nsh); fin(WM.crate, nc); fin(WM.plate, np); fin(WM.hull, nh); flames.count = nf; flames.instanceMatrix.needsUpdate = true;
+}
+// ---------- люди: смена в 06, 14 и 22, остальные гуляют ----------
+const CUM = new Float32Array(64), SHOPS = [];
+function syncPeople(nowS) {
+  let n = 0; const m = WM.person, h = SIM.hourOf(S), houses = [];
+  for (const b of S.b) if (b.type === 'house' && SIM.built(b)) houses.push(b);
+  for (const b of S.b) if (!SIM.built(b) && n < 200) for (let k = 0; k < 4; k++) { const a = nowS * 0.5 + k * 1.57 + b.id, x = b.x + Math.cos(a) * 9, z = b.z + 9 + Math.sin(a) * 3; setM(m, n++, x, 0.3, z, 1, 1, 1, -a); }
+  const N = S.pop.n; if (houses.length && N > 0) {
+    SHOPS.length = 0; let tot = 0; for (const b of S.b) if (b.crew > 0 && SIM.built(b) && SHOPS.length < 64) { tot += b.crew; CUM[SHOPS.length] = tot; SHOPS.push(b); }
+    const vis = Math.min(N, 150), W = Math.min(N, S.pop.work || 0), wv = Math.round(vis * W / N), mk = S.b.find(b => b.type === 'market' && SIM.built(b)), night = h < 6 || h >= 22;
+    let win = -1, u = 0; for (const c of [6, 14, 22]) if (Math.abs(h - c) < 0.8) { win = c; u = (h - c + 0.8) / 1.6; }
+    for (let i = 0; i < vis && n < 220; i++) {
+      const home = houses[i % houses.length], hx = home.gx + ((i * 7) % 11 - 5) * 1.2, hz = home.gz - 4 - (i % 3) * 1.5;
+      if (i < wv && SHOPS.length) {
+        const q = (i + 0.5) / wv * tot; let s = 0; while (s < SHOPS.length - 1 && CUM[s] < q) s++; const w = SHOPS[s], wx = w.gx + ((i * 5) % 9 - 4) * 1.3, wz = w.gz - 2;
+        if (win >= 0) { const toWork = win === 6 || (win === 14 && i % 2 === 0); { const a0x = toWork ? hx : wx, a0z = toWork ? hz : wz, a1x = toWork ? wx : hx, a1z = toWork ? wz : hz, uu = SIM.clamp(u * 1.15 - (i % 7) * 0.02, 0, 1); setM(m, n++, a0x + (a1x - a0x) * uu, 0.3 + Math.abs(Math.sin(nowS * 9 + i)) * 0.15, a0z + (a1z - a0z) * uu, 1, 1, 1, Math.atan2(-(a1z - a0z), a1x - a0x)); } }
+        else if (!night && i % 4 === 0) setM(m, n++, wx, 0.3, wz + 1, 1, 1, 1, i);
+      } else {
+        if (night && i % 5) continue;
+        const r = i % 10, ax = mk && r < 4 ? mk.x + ((i * 3) % 7 - 3) * 4 : r < 7 ? ((i * 13) % 5 - 2) * 8 : home.gx, az = mk && r < 4 ? mk.z + 1 : r < 7 ? 14 + (i % 4) * 9 : home.gz - 7;
+        const a = nowS * 0.12 * (1 + (i % 3) * 0.3) + i, rad = 2.5 + (i % 4);
+        setM(m, n++, ax + Math.cos(a) * rad, 0.3, az + Math.sin(a) * rad * 0.6, 1, 1, 1, -a + Math.PI);
+      }
+    }
+  }
+  fin(m, n);
+}
+// ---------- небо по часам ----------
+const SKYC = new THREE.Color(), DUSK = new THREE.Color(0xffa070);
+function updateSky() {
+  const h = SIM.hourOf(S), a = (h - 6) / 12 * Math.PI, el = Math.sin(a), day = SIM.clamp((el + 0.15) / 0.45, 0, 1), dusk = SIM.clamp(1 - Math.abs(el) / 0.3, 0, 1) * (h > 4 && h < 21 ? 1 : 0);
+  sun.position.set(Math.cos(a) * 400, Math.max(40, el * 500), -160); sun.intensity = 0.25 + 1.9 * day; hemi.intensity = 0.6 + 1.1 * day;
+  SKYC.setRGB(0.16 + 0.84 * day, 0.2 + 0.8 * day, 0.34 + 0.66 * day).lerp(DUSK, dusk * 0.35); skyMat.color.copy(SKYC);
+  scene.fog.color.setRGB(0.25 + 0.47 * day, 0.29 + 0.47 * day, 0.36 + 0.44 * day);
+  sunDisk.position.set(Math.cos(a) * 5000, el * 5000, -2000); sunDisk.visible = el > -0.08;
+  stars.material.opacity = SIM.clamp(1 - day * 1.6, 0, 1); const night = 1 - day;
+  matGlass.emissive.setRGB(0.85 * night, 0.7 * night, 0.42 * night); lampHeads.material.color.setHex(night > 0.35 ? 0xffe2a0 : 0x8a8f94); cityGlow.color.setRGB(0.9 * night, 0.75 * night, 0.45 * night);
+}
+
+// ---------- голограмма планеты и системы ----------
+let zoom = 1, zoomT = 1;
+const vA = new THREE.Vector3(), vB = new THREE.Vector3();
+function updateL2(t) {
+  globe.material.color.setHex(PCOL[ui.planet] || 0x3fbf8a); globeWire.rotation.y = t * 0.03;
+  const th = t * 0.08; station.position.set(Math.cos(th) * ORB_R, Math.sin(th) * ORB_R * Math.sin(0.35), Math.sin(th) * ORB_R * Math.cos(0.35)).add(GLOBE_C);
+  const sl = slotsOf(ui.planet);
+  markers.forEach((m, i) => { const s = sl[i]; if (!s) return; const blk = S.blocks.find(b => b.slot === s.id), pulse = blk && blk.state === 'building' ? 0.5 + 0.5 * Math.sin(t * 6) : 0;
+    m.ring.material.opacity = ui.sel && ui.sel.k === 'slot' && ui.sel.id === s.id ? 1 : pulse * 0.9; m.m.scale.setScalar(1 + pulse * 0.3); m.label.mesh.position.copy(slotPos(i)).addScaledVector(SLOT_DIR[i], 0.9); m.label.mesh.quaternion.copy(camera.quaternion); });
+  let n = 0; if (ui.planet === 'taiga') for (const f of S.flights) { const p = SIM.clamp((S.t - f.t0) / (f.t1 - f.t0), 0, 1); if (n < 40) { vA.copy(slotPos(0)).lerp(station.position, p); setM(capMesh, n++, vA.x, vA.y, vA.z, f.car ? 1.6 : 1, 1, f.car ? 1.6 : 1, 0); } }
+  capMesh.count = n; capMesh.instanceMatrix.needsUpdate = true;
+  let k = 0; const idx = {}; sl.forEach((s, i) => { idx[s.id] = i; });
+  for (const tr of S.ctrips) { if (k >= 24) break; const blk = S.blocks.find(b => b.id === tr.blk); if (tr.kind !== 'kit' || !blk || idx[blk.slot] == null || tr.to !== ui.planet) continue; const p = SIM.clamp((S.t - tr.t0) / (tr.t1 - tr.t0), 0, 1); if (p >= 1) continue; vA.copy(station.position).lerp(slotPos(idx[blk.slot]), p); setM(carMesh2, k, vA.x, vA.y, vA.z, 1, 1, 1, t); carMesh2.setColorAt(k, cc.setHex(0xe36bff)); k++; }
+  carMesh2.count = k; carMesh2.instanceMatrix.needsUpdate = true; if (k) carMesh2.instanceColor.needsUpdate = true;
+}
+function updateL3(t) {
+  for (const p of SIM.PIDS) { const o = ORB3[p], a = o.a + S.t / SIM.DAY * o.w * 12; pPos[p].set(Math.cos(a) * o.r, 0.4, Math.sin(a) * o.r * 0.62); pMesh[p].position.copy(pPos[p]); pLabels[p].mesh.position.set(pPos[p].x, pPos[p].y + o.rad + 0.75, pPos[p].z); pLabels[p].mesh.quaternion.copy(camera.quaternion); }
+  gateLabel.mesh.quaternion.copy(camera.quaternion); star.rotation.y = t * 0.2;
+  LANES.forEach((p, i) => { const a = laneLines[i].geometry.attributes.position; for (let j = 0; j <= 20; j++) { arcPt('taiga', p, j / 20, vA); a.setXYZ(j, vA.x, vA.y, vA.z); } a.needsUpdate = true; });
+  let n = 0; const put = (a, b, p, hex, s) => { if (n >= 40) return; arcPt(a, b, p, vA); setM(shipMesh, n, vA.x, vA.y, vA.z, s, 1, s, 0); shipMesh.setColorAt(n, cc.setHex(hex)); n++; };
+  for (const tr of S.ctrips) { const p = SIM.clamp((S.t - tr.t0) / (tr.t2 - tr.t0), 0, 1); if (p < 0.5) put('taiga', tr.to, p * 2, tr.lost && p > 0.4 ? 0xff4b4b : tr.kind === 'kit' ? 0xe36bff : 0xffd479, 1.3); else put(tr.to, 'taiga', (p - 0.5) * 2, 0x8899aa, 1); }
+  for (let i = 0; i < 5; i++) { const p = ((t * 0.03 + i * 0.23) % 1), to = LANES[i % 3]; put(i % 2 ? 'taiga' : to, i % 2 ? to : 'taiga', p, 0x66c8e8, 0.8); }
+  shipMesh.count = n; shipMesh.instanceMatrix.needsUpdate = true; if (n) shipMesh.instanceColor.needsUpdate = true;
+  for (const f of flashes) { const a = t - f.t0; f.m.visible = a < 1.6; if (f.m.visible) { arcPt('taiga', f.to, 0.5, vA); f.m.position.copy(vA); f.m.scale.setScalar(1 + a * 3); f.m.material.opacity = 1 - a / 1.6; } }
+}
+
+// ---------- ввод ----------
+const cardEl = document.getElementById('card'), cross = document.getElementById('cross'), cardStart = document.getElementById('cardStart'), cardEnd = document.getElementById('cardEnd');
+let started = false, noLock = false, wasLocked = false, endShown = false;
+const mouse = new THREE.Vector2(0, 0), ctr0 = new THREE.Vector2(0, 0), KEYS = {};
+const isLocked = () => document.pointerLockElement === canvasEl;
+function startGame() {
+  started = true; cardEl.style.display = 'none'; cardStart.style.display = ''; cardEnd.style.display = 'none'; audio();
+  if (noLock) return;
+  try { const p = canvasEl.requestPointerLock && canvasEl.requestPointerLock(); if (p && typeof p.catch === 'function') p.catch(() => setNoLock()); } catch (e) { setNoLock(); }
+}
+function setNoLock() { noLock = true; cross.style.display = 'none'; cardEl.style.display = 'none'; }
+cardEl.addEventListener('click', startGame);
+document.addEventListener('pointerlockerror', setNoLock);
+document.addEventListener('pointerlockchange', () => { if (isLocked()) { wasLocked = true; noLock = false; cross.style.display = ''; } else if (started && wasLocked && !noLock) { wasLocked = false; ui.draft = null; cardEl.style.display = 'flex'; } });
+addEventListener('mousemove', e => {
+  if (isLocked()) { yaw -= e.movementX * 0.0022; pitch = SIM.clamp(pitch - e.movementY * 0.0022, -1.3, 0.75); }
+  else if (noLock) mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1));
+  if (ui.draft) dragMove();
+});
+addEventListener('wheel', e => { if (!started) return; e.preventDefault(); zoomT = SIM.clamp(zoomT * (e.deltaY > 0 ? 0.92 : 1.087), 0.7, 1.6); }, { passive: false });
+addEventListener('contextmenu', e => e.preventDefault());
+const setMouse = e => { if (noLock && !isLocked()) mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); };
+addEventListener('mousedown', e => { if (!started || cardEl.style.display !== 'none') return; setMouse(e); if (!isLocked() && !noLock) { startGame(); return; } audio(); if (e.button === 2) { cancelTool(); return; } if (e.button === 0) onDown(); });
+addEventListener('mouseup', e => { setMouse(e); if (e.button === 0 && started && (isLocked() || noLock)) onUp(); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('keyup', e => { KEYS[e.code] = false; });
+addEventListener('blur', () => { for (const k in KEYS) KEYS[k] = false; });
+function cancelTool() { ui.tool = null; ui.draft = null; ui.demo = 0; }
+addEventListener('keydown', e => {
+  if (!started) return; const k = e.key, c = e.code; KEYS[c] = true;
+  if (k === 'F1' || k === 'F2' || k === 'F3') { e.preventDefault(); setLevel(+k[1]); tickScreens(); return; }
+  if (c === 'KeyQ') { setLevel(Math.max(1, ui.level - 1)); tickScreens(); return; } if (c === 'KeyE') { setLevel(Math.min(3, ui.level + 1)); tickScreens(); return; }
+  if (c === 'KeyM') { SND.on = !SND.on; say(SND.on ? 'Звук включён' : 'Звук выключен'); return; }
+  if (k === 'Escape') { cancelTool(); ui.sel = null; return; }
+  if (ui.level === 1) {
+    if (/^Digit[0-9]$/.test(c)) { const i = (+c[5] + 9) % 10; setTool(SIM.BUILD_KEYS[i]); }
+    else if (c === 'KeyR') setTool('road'); else if (c === 'KeyT') setTool('rail'); else if (c === 'KeyX') setTool('demolish');
+  }
+  if (c === 'Home' || c === 'KeyC') { pitch = -0.36; }
+  tickScreens();
+});
+// ---------- прицел: экран, стол, глобус, система ----------
+const ray = new THREE.Raycaster();
+const tgtL2 = [...markers.map(m => m.m), ...markers.map(m => m.label.mesh), globe];
+function targets() {
+  const a = [scrA.mesh, scrB.mesh, scrC.mesh, scrM.mesh];
+  if (ui.level === 1) a.push(tablePick); else if (ui.level === 2) { for (const t of tgtL2) if (t.visible) a.push(t); }
+  else { for (const p of SIM.PIDS) a.push(pMesh[p], pLabels[p].mesh); a.push(gate, gateLabel.mesh); }
+  return a;
+}
+function pick() { ray.setFromCamera(noLock && !isLocked() ? mouse : ctr0, camera); const hits = ray.intersectObjects(targets(), false); return hits[0] || null; }
+const uvPx = (h, scr) => [h.uv.x * scr.W, (1 - h.uv.y) * scr.H];
+const cityOf = h => ({ x: (h.point.x - holoCity.position.x) / HS, z: (h.point.z - holoCity.position.z) / HS });
+function bAt(x, z) { if (Math.abs(x) <= 24 && Math.abs(z) <= 18) return S.b[0]; const p = SIM.plotAt(S, x, z); return p && p.b ? SIM.bById(S, p.b) : null; }
+function segD(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, u = SIM.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L, 0, 1); return Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u); }
+function routeAt(x, z) { let best = null, bd = 5; for (const r of S.routes) for (let i = 1; i < r.pts.length; i++) { const d = segD(x, z, r.pts[i - 1], r.pts[i]); if (d < bd) { bd = d; best = r; } } return best; }
+const inPlot = (b, p) => b && (b.type === 'hall' ? Math.abs(p[0]) <= 24 && Math.abs(p[1]) <= 18 : Math.abs(p[0] - b.x) <= 20 && Math.abs(p[1] - b.z) <= 15);
+let aimCity = null;
+function onDown() {
+  const h = pick(); if (!h) return; const u = h.object.userData;
+  if (u.type === 'screen') { const [px, py] = uvPx(h, u.scr), b = u.scr.buttons.find(o => px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h); if (b) { sfx('click', 0.05); b.on(); tickScreens(); } return; }
+  if (ui.level === 1) { const p = cityOf(h); aimCity = p; cityClick(p); }
+  else if (ui.level === 2) { if (u.type === 'slot') { const s = slotsOf(ui.planet)[u.i]; if (s) ui.sel = { k: 'slot', id: s.id }; } else ui.sel = null; }
+  else if (u.type === 'planet') { if (u.id === 'taiga') { ui.planet = 'taiga'; setLevel(2); } else ui.dest = u.id; }
+  else if (u.type === 'gate') say('Врата в соседнюю систему: следующий уровень Каскада, в демке закрыты');
+  tickScreens();
+}
+function cityClick(p) {
+  const b = bAt(p.x, p.z), d = ui.draft, tool = ui.tool;
+  if (d) {   // режим кликов: точки пути, конец — на здании
+    if (d.kind === 'road' && b && b.id !== d.from && SIM.linkGood(SIM.bById(S, d.from), b)) { commitDraft(b.id); return; }
+    if (d.kind === 'rail' && b && b.type === 'yard') { commitDraft(b.id); return; }
+    d.pts.push([p.x, p.z]); d.drag = true; d.down = [p.x, p.z]; d.moved = 0; return;
+  }
+  if (tool === 'road') { if (!b || b.type === 'hall') { say('Дорогу начинай на здании: зажми и тяни'); return; } if (!(BT[b.type].out || []).length) { say(BT[b.type].name + ': отсюда нечего возить'); return; } ui.draft = { kind: 'road', from: b.id, pts: [], drag: true, down: [p.x, p.z], moved: 0 }; return; }
+  if (tool === 'rail') { ui.draft = { kind: 'rail', from: 'main', pts: [[p.x, p.z]], drag: true, down: [p.x, p.z], moved: 0 }; return; }
+  if (tool === 'demolish') { if (!b || !b.plot || b.type === 'dock') { say('Кликни по зданию'); return; } if (ui.demo === b.id) { const r = SIM.demolish(S, b.id); say(r.error || 'Снесено: +' + r.back + ' кр'); ui.demo = 0; if (!r.error) { ui.tool = null; sfx('thump'); } } else { ui.demo = b.id; say('Ещё клик — снести «' + BT[b.type].name + '» (+' + Math.floor(BT[b.type].cost / 2) + ' кр)'); } return; }
+  if (tool && BT[tool]) { const r = SIM.place(S, tool, p.x, p.z); if (r.error) { say(r.error); sfx('bad'); } else { say(BT[tool].name + ': стройка пошла — смотри в окно'); ui.tool = null; ui.sel = { k: 'b', id: r.id }; } return; }
+  const r = routeAt(p.x, p.z); if (r && (!b || !inPlot(b, [p.x, p.z]) || segDistMin(r, p) < 3)) { ui.sel = { k: 'route', id: r.id }; return; }
+  ui.sel = b ? { k: 'b', id: b.id } : null;
+}
+function segDistMin(r, p) { let d = 1e9; for (let i = 1; i < r.pts.length; i++) d = Math.min(d, segD(p.x, p.z, r.pts[i - 1], r.pts[i])); return d; }
+function dragMove() {
+  const d = ui.draft; if (!d || !d.drag) return; const h = pick(); if (!h || h.object !== tablePick) return; const p = cityOf(h), l = d.pts[d.pts.length - 1] || d.down;
+  d.moved = Math.max(d.moved, Math.hypot(p.x - d.down[0], p.z - d.down[1])); if (!l || Math.hypot(p.x - l[0], p.z - l[1]) >= 4) d.pts.push([p.x, p.z]);
+}
+function onUp() {
+  const d = ui.draft; if (!d || !d.drag || ui.level !== 1) return; d.drag = false;
+  const h = pick(); if (!h || h.object !== tablePick) return; const p = cityOf(h), b = bAt(p.x, p.z);
+  if (d.kind === 'road' && b && b.id !== d.from && d.moved > 6) { commitDraft(b.id); return; }
+  if (d.kind === 'rail' && b && b.type === 'yard' && d.moved > 6) { commitDraft(b.id); return; }
+  say(d.kind === 'rail' ? 'Кликай точки, закончи на дворе металла · Esc — отмена' : 'Кликай точки, закончи на цели · Esc — отмена');
+}
+function draftPts(d, endId) {
+  const A = d.kind === 'road' ? SIM.bById(S, d.from) : null, B = endId ? SIM.bById(S, endId) : null;
+  return d.pts.filter(q => !inPlot(A, q) && !inPlot(B, q)).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]);
+}
+function commitDraft(toId) {
+  const d = ui.draft, pts = draftPts(d, toId); let r;
+  if (d.kind === 'rail') r = SIM.drawPath(S, 'rail', null, toId, pts); else r = SIM.drawPath(S, 'road', d.from, toId, pts);
+  if (r.error) { say(r.error); sfx('bad'); ui.draft = null; return; }
+  ui.draft = null; ui.tool = null; sfx('thump');
+  if (d.kind === 'rail') say('Ветка ' + r.len + ' м за ' + r.cost + ' кр · клик по двору — «Вызвать поезд»');
+  else { ui.sel = { k: 'route', id: r.id }; say(VEH[r.g].name + ': ' + r.len + ' м, поворотов ' + r.turns + ' · ' + r.cost + ' кр'); }
+}
+// предпросмотр пути и подсказки при наведении
+let draftKey = '';
+function updateDraft(p) {
+  const d = ui.draft; if (!d || ui.level !== 1) { if (draftKey) { setRibbons(draftGeo, []); draftKey = ''; } draftLbl.mesh.visible = false; return; }
+  const b = p ? bAt(p.x, p.z) : null, A = d.kind === 'road' ? SIM.bById(S, d.from) : null;
+  const ok = b && (d.kind === 'road' ? b.id !== d.from && !!(A && SIM.linkGood(A, b)) : b.type === 'yard');
+  const mid = draftPts(d, ok ? b.id : 0), start = d.kind === 'road' ? [A.gx, A.gz] : [SIM.RAIL_X, mid.length ? mid[0][1] : p ? p.z : 0];
+  const end = ok ? [b.gx, b.gz] : p ? [p.x, p.z] : null, full = SIM.cleanPath([start, ...(d.kind === 'rail' ? mid.filter(q => q[0] < SIM.RAIL_X - 4) : mid), ...(end ? [end] : [])]);
+  const key = JSON.stringify(full) + ok; if (key !== draftKey) { draftKey = key; setRibbons(draftGeo, full.length >= 2 ? [[full, d.kind === 'rail' ? 5 : 7]] : []); }
+  const m = SIM.measure(full), cost = SIM.pathCost(d.kind, m);
+  let line2 = ok ? (d.kind === 'rail' ? 'отпусти / клик — ветка готова' : VEH[SIM.linkGood(A, b)].name + ' → ' + BT[b.type].name) : b && d.kind === 'road' && b.id !== d.from ? BT[b.type].name + ': нечего везти' : d.kind === 'rail' ? 'тяни к двору металла' : 'тяни к зданию-получателю';
+  const it = [bg(ok ? '#8fe05a' : '#ffd479', 'rgba(3,14,20,0.9)'), tx(210, 30, m.len + ' м · поворотов ' + m.turns + ' · ' + cost + ' кр', 28, '#ffe27a', 'center', 700, 400), tx(210, 68, line2, 21, ok ? '#8fe05a' : '#a8e6f5', 'center', 500, 400)]; it[0].r = 10;
+  refresh(draftLbl, it); const e = end || start; draftLbl.mesh.visible = true; draftLbl.mesh.position.set(e[0] * HS, TAB_Y + 0.16, e[1] * HS); draftLbl.mesh.quaternion.copy(camera.quaternion);
+}
+function updateHover() {
+  const h = pick(); ui.tip = ''; for (const s of [scrA, scrB, scrC, scrM]) setHover(s, null); ui.ghost = null; plotHi.visible = ghostH.visible = ghostW.visible = false; hoverLbl.mesh.visible = false; aimCity = null;
+  if (h) {
+    const u = h.object.userData;
+    if (u.type === 'screen') { const [px, py] = uvPx(h, u.scr); setHover(u.scr, px, py); }
+    else if (ui.level === 1 && h.object === tablePick) {
+      const p = cityOf(h), b = bAt(p.x, p.z); aimCity = p;
+      if (ui.tool && BT[ui.tool] && !ui.draft) {
+        const pl = SIM.plotAt(S, p.x, p.z);
+        if (pl) { const e = SIM.canPlace(S, ui.tool, pl); ui.ghost = { ok: !e, msg: e || BT[ui.tool].name + ' · ' + BT[ui.tool].cost + ' кр · клик — строить' }; const col = e ? 0xff4b4b : 0x55ff88;
+          plotHi.visible = true; plotHi.position.set(pl.x, 0.5, pl.z); plotHi.material.color.setHex(col); ghostH.visible = !e; ghostH.position.set(pl.x, 0, pl.z); ghostW.visible = !e; ghostW.position.set(pl.x, 0, pl.z); ghostW.material.color.setHex(col); }
+        else ui.ghost = { ok: false, msg: 'Наведи на участок' };
+      } else if (!ui.draft) {
+        const r = !b || !inPlot(b, [p.x, p.z]) ? routeAt(p.x, p.z) : null;
+        if (r) showHover(r.pts[Math.floor(r.pts.length / 2)][0], r.pts[Math.floor(r.pts.length / 2)][1], VEH[r.g].name + ': ' + GN[r.g], r.len + ' м · поворотов ' + r.turns + (r.deleg ? ' · поручено' : ''), r.deleg ? '#8fe05a' : '#ffd479');
+        else if (b) showHover(b.x, b.z, BT[b.type].name, b.type === 'hall' ? 'клик — свернуть город' : b.why || statusRu[b.st] || '', STX[b.st] || '#9fe9ff');
+        else if (S.town.folded) showHover(p.x, p.z, 'Город свёрнут', 'клик по мэрии — развернуть', '#7fe8ff'); else { const pl = SIM.plotAt(S, p.x, p.z); if (pl) showHover(pl.x, pl.z, 'Участок ' + pl.id, pl.apron ? 'только космодром' : 'свободен · 1–0 — постройки', pl.apron ? '#ffd479' : '#9fe9ff'); }
+      }
+    }
+  }
+  updateDraft(aimCity);
+}
+function showHover(x, z, a, b2, col) { const it = [bg(col, 'rgba(3,14,20,0.9)'), tx(210, 30, a, 28, '#e8fbff', 'center', 700, 400), tx(210, 68, b2, 20, col, 'center', 500, 400)]; it[0].r = 10; refresh(hoverLbl, it); hoverLbl.mesh.visible = true; hoverLbl.mesh.position.set(x * HS, TAB_Y + 0.2, z * HS); hoverLbl.mesh.quaternion.copy(camera.quaternion); }
+
+// ---------- события симуляции: звук, полёты, сообщения ----------
+let fxSeen = 0;
+function drainFx() {
+  const nowS = NOW();
+  while (fxSeen < S.fxN) {
+    const e = S.fx[S.fx.length - (S.fxN - fxSeen)]; fxSeen++; if (!e) continue;
+    if (e.k === 'build') sfx('thump'); else if (e.k === 'done') sfx('thump', 0.6); else if (e.k === 'path') sfx('click'); else if (e.k === 'horn') sfx('horn', 2);
+    else if (e.k === 'sale') sfx('chime', 0.5); else if (e.k === 'launch') sfx('rumble', 2); else if (e.k === 'hull' || e.k === 'shUp') sfx('click');
+    else if (e.k === 'shuttle') sfx('chime');
+    else if (e.k === 'shOff') { sfx('rumble', 2); const b = SIM.bById(S, e.id), sb = S.b.find(x => x.type === 'shuttle'); const o = b || sb; if (VIEW.fly.length < 12) VIEW.fly.push({ k: 'off', t0: nowS, dur: 14, x: o ? o.x : 0, z: o ? o.z + 7.5 : 20 }); }
+    else if (e.k === 'bot') { if (VIEW.fly.length < 12) { const s = Math.random() < 0.5 ? 1 : -1; VIEW.fly.push({ k: 'bot', t0: nowS, dur: 26, x0: -1600 * s, z0: -400 + Math.random() * 300, x1: 1600 * s, z1: -900 + Math.random() * 400, y: 260 + Math.random() * 200 }); } }
+    else if (e.k === 'pirate') { sfx('bad', 1); const f = flashes.find(x => nowS - x.t0 > 1.6); if (f) { f.t0 = nowS; f.to = e.to; } say('Пираты у Яри взяли груз: в следующий раз — конвой'); }
+    else if (e.k === 'goal') { sfx('goal', 1); say('Цель выполнена: ' + SIM.MS_NAMES[e.i - 1]); }
+    else if (e.k === 'fold') { sfx('rumble', 2); } else if (e.k === 'settled' || e.k === 'found') sfx('goal', 1);
+    else if (e.k === 'end') showEnd();
+  }
+}
+function showEnd() {
+  if (endShown) return; endShown = true; const n = SIM.nodes(S), fnn = S.foldNodes || { before: n.expanded, after: n.actual };
+  cardEnd.innerHTML = '<h1>Флот получил три челнока</h1><p>От первого модуля до орбиты и второго поселения — за <b>' + Math.round((S.t - SIM.T0) / 60) + ' мин</b> игрового времени (' + clockStr() + ').</p><p>Деньги: <b>' + fm(S.money) + ' кр</b> · блоков: <b>' + S.blocks.length + '</b> · челноков сдано: <b>' + S.stat.handed + '</b></p><p>Узлов в симуляции: было бы <b>' + n.expanded + '</b> → идёт <b>' + n.actual + '</b>. Свёрнутые города почти не стоят серверу.</p><p style="color:#9fe9ff">Играть можно дальше: заказ флота удваивается.</p><div class="go">Клик — играть дальше</div>';
+  cardStart.style.display = 'none'; cardEnd.style.display = ''; cardEl.style.display = 'flex'; try { document.exitPointerLock(); } catch (e) { /* без захвата */ }
+}
+function tickScreens() {
+  refresh(scrA, modelA()); refresh(scrB, modelB()); refresh(scrC, modelC()); refresh(scrW, modelW()); refresh(scrM, modelM()); tickLabels();
+  const f = S.town.folded; gBlock.visible = f; gCity.visible = true;
+  if (f) { const blk = S.blocks.find(b => b.id === S.town.block); if (blk) { const it = [bg('#7fe8ff', 'rgba(3,14,20,0.92)'), tx(210, 26, 'Город-1 — один блок', 26, '#e8fbff', 'center', 700, 400), tx(210, 64, 'модули ' + blk.pass.mod + ' · челноки ' + blk.pass.shut + ' в сутки · узлов ' + S.town.nodesExp + ' → 1', 18, '#ffd479', 'center', 600, 404)]; it[0].r = 10; refresh(blockLbl, it); } }
+  blockLbl.mesh.visible = f && ui.level === 1;
+}
+const blockLbl = mkLabel(420, 96, 0.62, 0.142); blockLbl.mesh.position.set(0, TAB_Y + 0.56, 0); scene.add(blockLbl.mesh); blockLbl.mesh.visible = false;
+
+// ---------- кадр ----------
+const edge = v => { const a = Math.abs(v); return a < 0.86 ? 0 : Math.sign(v) * Math.min(1, (a - 0.86) / 0.12); };
+let acc = 0, last = performance.now(), lastTick = 0, frameN = 0;
+const fwd = new THREE.Vector3(), rgt = new THREE.Vector3();
+function walk(rdt) {
+  const f = (KEYS.KeyW || KEYS.ArrowUp ? 1 : 0) - (KEYS.KeyS || KEYS.ArrowDown ? 1 : 0), r = (KEYS.KeyD || KEYS.ArrowRight ? 1 : 0) - (KEYS.KeyA || KEYS.ArrowLeft ? 1 : 0); if (!f && !r) return;
+  const sp = 2.4 * rdt / (f && r ? 1.414 : 1); fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); rgt.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  let x = camera.position.x + (fwd.x * f + rgt.x * r) * sp, z = camera.position.z + (fwd.z * f + rgt.z * r) * sp;
+  x = SIM.clamp(x, -OX + 0.45, OX - 0.45); z = SIM.clamp(z, -OZ + 0.45, OZ - 0.45);
+  const inT = (X, Z) => Math.abs(X) < 1.95 && Z > -1.45 && Z < 1.75;
+  if (inT(x, z)) { if (!inT(x, camera.position.z)) z = camera.position.z; else if (!inT(camera.position.x, z)) x = camera.position.x; else return; }
+  camera.position.x = x; camera.position.z = z;
+}
+function frame(now) { requestAnimationFrame(frame); stepFrame(now); }
+function stepFrame(now) {
+  const rdt = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now; const nowS = now / 1000;
+  acc += rdt * ui.speed; let guard = 0; while (acc >= SIM.DT && guard++ < 200) { SIM.tick(S); acc -= SIM.DT; } if (guard >= 200) acc = 0;
+  if (noLock && !isLocked() && started) { yaw -= edge(mouse.x) * rdt * 0.9; pitch = SIM.clamp(pitch + edge(mouse.y) * rdt * 0.9, -1.3, 0.75); }
+  if (started) walk(rdt);
+  camera.rotation.set(pitch, yaw, 0);
+  zoom += (zoomT - zoom) * 0.15; holoPS.scale.setScalar(0.1 * zoom);
+  drainFx();
+  if (now - lastTick > 250) { lastTick = now; tickScreens(); updateSky(); syncPiles(); }
+  syncRoads(); syncBuildings(nowS); syncVehicles(nowS); syncPeople(nowS);
+  if (ui.level === 2) updateL2(nowS); else if (ui.level === 3) updateL3(nowS);
+  if ((frameN++ % 2) === 0) updateHover();
+  renderer.render(scene, camera);
+}
+// ---------- горячее сохранение и отладка ----------
+function snapshotData() { return JSON.parse(JSON.stringify(S)); }
+function restoreData(d) { if (!d || !d.plots || !d.b || !d.train) return; S = d; fxSeen = S.fxN || 0; ui.sel = null; ui.draft = null; roadKey = ''; for (const k in RTC) delete RTC[k]; setLevel(1); tickScreens(); }
+try { const hot = window.claude && window.claude.hot; if (hot) { if (typeof hot.snapshot === 'function') hot.snapshot(() => snapshotData()); if (hot.ready) Promise.resolve(hot.ready).then(v => { const d = v && v.plots ? v : (hot.data || hot.state || null); restoreData(d); }).catch(() => {}); } } catch (e) { /* без горячего сохранения */ }
+const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
+window.__demo = {
+  get state() { return S; }, sim: SIM, ui,
+  step(sec) { SIM.stepSeconds(S, sec); drainFx(); tickScreens(); syncPiles(); return { t: Math.round(S.t - SIM.T0), money: S.money }; },
+  pump(n) { let t = performance.now(); for (let i = 0; i < (n || 1); i++) { t += 16; stepFrame(t); } last = performance.now(); return 'ok'; },
+  place(type, a, b) { return SIM.place(S, type, a, b); }, drawPath(kind, from, to, pts) { return SIM.drawPath(S, kind, from, to, pts); },
+  sendTrip(id) { return SIM.sendTrip(S, id); }, delegate(target, rule) { return SIM.delegate(S, target, rule); },
+  setCrew(id, n) { return SIM.setCrew(S, id, n); }, setOvertime(id, on) { return SIM.setOvertime(S, id, on); }, demolish(id) { return SIM.demolish(S, id); },
+  removeRoute(id) { return SIM.removeRoute(S, id); }, addVehicle(id) { return SIM.addVehicle(S, id); },
+  sell(where, good, n) { return SIM.sell(S, where, good, n); }, handOver(id) { return SIM.handOver(S, id); }, keepShuttle(id) { return SIM.keepShuttle(S, id); },
+  launch(n) { return SIM.launch(S, n); }, sendCarrier(to, good, n, escort) { return SIM.sendCarrier(S, to, good, n, escort); },
+  fold() { return SIM.fold(S); }, unfold() { return SIM.unfold(S); }, foundSettlement(planet, slot) { return SIM.foundSettlement(S, planet, slot); },
+  acceptContract(id) { return SIM.acceptContract(S, id); }, setLevel(n) { setLevel(n); tickScreens(); }, select(id) { ui.sel = { k: 'b', id }; tickScreens(); }, selectRoute(id) { ui.sel = { k: 'route', id }; tickScreens(); },
+  setSpeed(v) { ui.speed = v; }, look(y, p, x, z) { yaw = y; pitch = p; if (x != null) camera.position.x = x; if (z != null) camera.position.z = z; camera.rotation.set(pitch, yaw, 0); },
+  aim(x, z) { return toScreen(new THREE.Vector3(x * HS, TAB_Y, z * HS)); },
+  btnPx(w, t) { const q = { A: scrA, B: scrB, C: scrC, M: scrM }[w], b = q.buttons.find(o => o.t.startsWith(t)); if (!b) return null; const v = new THREE.Vector3(((b.x + b.w / 2) / q.W - 0.5) * q.pw, (0.5 - (b.y + b.h / 2) / q.H) * q.ph, 0); q.mesh.updateWorldMatrix(true, false); q.mesh.localToWorld(v); return toScreen(v); },
+  press(w, t) { const q = { A: scrA, B: scrB, C: scrC, M: scrM }[w], b = q.buttons.find(o => o.t.startsWith(t)); if (!b) return 'нет кнопки'; b.on(); tickScreens(); return 'ok'; },
+  probe() { const h = pick(); return { hit: h ? h.object.userData.type : null, city: h && h.object === tablePick ? cityOf(h) : null, tool: ui.tool, draft: ui.draft ? { kind: ui.draft.kind, n: ui.draft.pts.length } : null, sel: ui.sel, ghost: ui.ghost, noLock, yaw: +yaw.toFixed(2), pitch: +pitch.toFixed(2), pos: [+camera.position.x.toFixed(2), +camera.position.z.toFixed(2)], calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
+  money() { return S.money; }, rates() { return SIM.rates(S); }, nodes() { return SIM.nodes(S); }, milestones() { return SIM.milestones(S); }, snapshot: snapshotData,
+};
+setLevel(1); updateSky(); tickScreens(); syncPiles();
+requestAnimationFrame(t => { last = t; frame(t); });
+
+</script>
+</body>
+</html>
