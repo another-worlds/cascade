@@ -136,6 +136,13 @@ export function attachColony(x) {
   function power(dt) {
     const h = ((S.t - dt / 2) % 24 + 24) % 24;
     const sun = h > SUN[0] && h < SUN[1] ? Math.sin(Math.PI * (h - SUN[0]) / (SUN[1] - SUN[0])) : 0;
+    const SHOPS = ['shop', 'hulls', 'works'], HOMES = ['homes', 'services'];
+    // who gets how much is decided on the exact charge: the whole stock, plus the parts of a kWh still waiting in the
+    // carries of the sources, less those owed by the draws, plus what comes in this step. A page steps a frame at a
+    // time, a kWh or two a frame: decided on whole kWh, the shares would jump from frame to frame on the rounding alone
+    const fr = k => C.frac[k] || 0;
+    const inflow = REACTOR * dt + (SOLAR + SOLAR_ROW * C.built.solar) * sun * dt;
+    let have = Math.max(0, C.res.energy.stock + fr('reactor') + fr('solar') - [...SHOPS, ...HOMES].reduce((a, k) => a + fr(k), 0) + inflow);
     flow('energy', 'reactor', whole('reactor', REACTOR * dt));
     flow('energy', 'solar', whole('solar', (SOLAR + SOLAR_ROW * C.built.solar) * sun * dt));
     const benches = S.people.filter(p => p.duty && p.bench >= 0).length;
@@ -146,9 +153,8 @@ export function attachColony(x) {
       homes: DRAW.home * residents() * (on('save') ? 0.7 : 1) * dt,
       services: (DRAW.services + (h >= 20 || h < 6 ? DRAW.lights : 0) + (h >= 6 ? DRAW.tram : 0)) * dt,
     };
-    const SHOPS = ['shop', 'hulls', 'works'], HOMES = ['homes', 'services'];
     const sum = ks => ks.reduce((a, k) => a + need[k], 0);
-    let have = C.res.energy.stock, shopsK = 1, homesK = 1;
+    let shopsK = 1, homesK = 1;
     if (sum([...SHOPS, ...HOMES]) > have) {
       const missing = Math.ceil(sum([...SHOPS, ...HOMES]) - have);
       if (C.pol.power === 'buy') {
@@ -173,7 +179,7 @@ export function attachColony(x) {
     C.powerK = Math.min(1, shopsK); C.short = 1 - C.powerK; C.cold = homesK < 0.999;
     if (C.short > 0) C.shortH += dt; if (C.cold) C.coldH += dt;
     if (C.short > 0 && !wasShort) say(`Энергии не хватает: аккумуляторы пусты, цеха получают ${Math.round(C.powerK * 100)} %.`);
-    if (C.cold && !wasCold) say('Энергии не хватает: цеха первыми, в квартирах холодно.');
+    if (C.cold && !wasCold) say(C.pol.power === 'shops' ? 'Энергии не хватает: цеха первыми, в квартирах холодно.' : 'Энергии не хватает даже жилью: в квартирах холодно.');
     if (!C.short && wasShort) say('Энергии снова хватает цехам.');
   }
 

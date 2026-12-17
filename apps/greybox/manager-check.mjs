@@ -997,6 +997,21 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
     check(b.C.coldH > 4 && b.minK > 0.9 && b.coldAm === AMEN.cold && b.stabCold < a.C.stab, 'energy: «Цеха первыми»: the shops keep theirs, the flats are cold: amenities −4 and stability lower', `${b.C.coldH} h cold, stability ${b.stabCold}`);
     check(c.C.shortH === 0 && c.C.coldH === 0 && c.C.gridKWh > 0 && c.D.d.books.grid < 0 && c.C.res.energy.books.grid === c.C.gridKWh,
       'energy: «Докупать у флота»: nobody is cut; the budget pays the grid of the fleet for every missing kWh', `${c.C.gridKWh} kWh for ${-c.D.d.books.grid} кр`);
+    // the page steps a frame at a time, a few kWh a frame: the night of «Жильё первым» in frames is the same night
+    {
+      const D = mayorD(), C = D.colony.C;
+      while (D.shop.s.t < 20.5) { D.advance(Math.min(1, 20.5 - D.shop.s.t)); answer(D); if (hourOf(D) === 20) while (D.trade('energy', -1)); }
+      const t0 = D.shop.s.t;
+      let lo = 1, hi = 0, cold = 0, steps = 0;
+      for (let i = 0; i < 7200 * 3; i++) {
+        D.advance(1 / 7200);
+        if (C.cold) cold++;
+        if (C.short && i > 7200 * 2) { steps++; lo = Math.min(lo, C.powerK); hi = Math.max(hi, C.powerK); }
+      }
+      const said = D.d.log.filter(m => m.t > t0 && /Энерги/.test(m.text)).map(m => m.text);
+      check(steps > 0 && cold === 0 && hi - lo < 0.01 && said.length === 1 && ledgers(D),
+        'energy: in frames of the page (1/7200 h) the night is the same: the flats keep their power, the shops a steady share, one message', `shops ${lo.toFixed(2)}..${hi.toFixed(2)}, ${said.length} message(s), ${cold} cold frames`);
+    }
   }
   // E4. Provisions: three meals at 08, 14 and 20; rich rations eat the store; an empty store is hunger; what is bought comes by the train at 07:00
   {
