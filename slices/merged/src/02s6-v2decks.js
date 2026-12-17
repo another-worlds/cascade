@@ -25,20 +25,34 @@ if (V2.on) {
     if (solid) V2.sol.push({ x0, x1, y0, y1, z0, z1 });
     return m;
   };
+  // a horizontal slab with a hole [hx0, hx1, hz0, hz1] cut out: four pieces round it
+  const slabHole = (x0, x1, y0, y1, z0, z1, mat, H) => {
+    if (!H) return box2(x0, x1, y0, y1, z0, z1, mat);
+    const [hx0, hx1, hz0, hz1] = H;
+    box2(x0, x1, y0, y1, z0, hz0, mat); box2(x0, x1, y0, y1, hz1, z1, mat); box2(x0, hx0, y0, y1, hz0, hz1, mat); box2(hx1, x1, y0, y1, hz0, hz1, mat);
+  };
   // the hull's inner half width at a ship z: the skeleton's rows, less the skin and the frames
   const hw = z => { const zn = z + 50, R = K.rows; let i = 0; while (i < R.length - 2 && R[i + 1][0] < zn) i++; const [a, , , wa] = R[i], [b, , , wb] = R[i + 1]; const u = clamp((zn - a) / (b - a), 0, 1); return wa + (wb - wa) * u; };
   const inner = (z0, z1, k = .82) => { let m = 99; for (let z = z0; z <= z1; z += .5) m = Math.min(m, hw(z)); return Math.max(1.2, m * k - .3); };
   // a room: floor, ceiling, side walls, a light strip; its aft wall with a doorway on the centre line (door 1.8 x 2.5)
   function room(deck, z0, z1, name, o = {}) {
     const y0 = deck === 'up' ? D.up : D.low, y1 = deck === 'up' ? D.upTop : D.lowTop, w = o.w || inner(z0, z1, deck === 'up' ? .86 : .78);
-    box2(-w, w, y0 - .25, y0, z0, z1, C.floor);
+    slabHole(-w, w, y0 - .25, y0, z0, z1, C.floor, o.holeF);
     if (!o.canopy) {   // the bridge has no ceiling or walls of its own: the glass of the nose is its room
-      box2(-w, w, y1, y1 + .2, z0, z1, C.ceil);
-      for (const s of [-1, 1]) box2(Math.min(s * w, s * (w + .25)), Math.max(s * w, s * (w + .25)), y0, y1, z0, z1, C.wall, true);
+      slabHole(-w, w, y1, y1 + .2, z0, z1, C.ceil, o.holeC);
+      for (const s of [-1, 1]) {
+        const x0 = Math.min(s * w, s * (w + .25)), x1 = Math.max(s * w, s * (w + .25)), d = o.door2 && o.door2[0] === s ? o.door2 : null;
+        if (!d) { box2(x0, x1, y0, y1, z0, z1, C.wall, true); continue; }
+        // a side door [side, z0, z1, height]: the wall in three pieces round it
+        box2(x0, x1, y0, y1, z0, d[1], C.wall, true); box2(x0, x1, y0, y1, d[2], z1, C.wall, true); box2(x0, x1, y0 + d[3], y1, d[1], d[2], C.wall, true);
+      }
     } else for (const s of [-1, 1]) V2.sol.push({ x0: Math.min(s * w, s * (w + .25)), x1: Math.max(s * w, s * (w + .25)), y0, y1: y0 + 2, z0, z1 });
     ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light, tail: o.tail });
     if (!o.canopy) for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
-    V2.walk.push({ x0: -w + .3, x1: w - .3, z0: z0 - .02, z1: z1 + .02, h: y0 });   // floors meet under the walls: no gap to fall into
+    { const W0 = { x0: -w + .3, x1: w - .3, z0: z0 - .02, z1: z1 + .02, h: y0 };   // floors meet under the walls: no gap to fall into
+      if (!o.holeF) V2.walk.push(W0);
+      else { const [hx0, hx1, hz0, hz1] = o.holeF;   // round the stair's well: there the stair is the only floor
+        V2.walk.push(Object.assign({}, W0, { z1: hz0 }), Object.assign({}, W0, { z0: hz1 }), Object.assign({}, W0, { x1: hx0, z0: hz0, z1: hz1 }), Object.assign({}, W0, { x0: hx1, z0: hz0, z1: hz1 })); } }
     if (name) { const sg = screen(g, Math.min(2.4, w), .32, 256, 40, (c, w2, h2) => label(c, w2, h2, name, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, Math.min(y1 - .4, y0 + 2.9), z1 - .14), Math.PI); sg.castShadow = false; }
     return { y0, y1, w, z0, z1 };
   }
@@ -53,13 +67,16 @@ if (V2.on) {
   R.bridge = room('up', -48.2, -43.0, '', { w: 2.6, canopy: true });
   R.support = room('up', -43.0, -35.0, 'МОСТИК ↑ · ПОСТЫ');
   R.pods = room('up', -35.0, -26.5, 'КАПСУЛЫ');
-  R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП');
+  // the stair between the decks, port side of the forward lift: its well cuts the lift room's floor and the forward bay's ceiling
+  const STR = { x0: -2.3, x1: -1.2, zb: -27.6, zt: -22.6 }; V2.stair = STR;
+  R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП', { holeF: [STR.x0, STR.x1, -26.5, STR.zt] });
   R.rec = room('up', -21.5, -10.3, 'КАЮТ-КОМПАНИЯ', { light: true });
   R.quarters = room('up', -10.3, 14.2, 'КАЮТЫ', { w: 10.6, light: true });
   R.liftA = room('up', 14.2, 16.6, '', { w: 5.6 });
   R.eng = room('up', 16.6, 28.0, 'МАШИННОЕ ОТДЕЛЕНИЕ', { light: true });   // ends where the roof comes down to the tail
   // ---------- lower deck ----------
-  R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ');
+  // the airlock's inner door in the port wall (ALROOT, 02s: old z -6.75..-5.6 and 2.01 m tall, carried by AL_OFF)
+  R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ', { holeC: [STR.x0, STR.x1, -26.5, STR.zt], door2: [-1, -6.75 + AL_OFF.z, -5.6 + AL_OFF.z, 2.01] });
   R.bayM = room('low', -21.5, 6.0, 'ДЕСАНТНЫЙ ОТСЕК · МЕДПОСТ', { light: true });
   R.hold = room('low', 6.0, 34.0, 'ТРЮМ', { light: true, tail: true });   // open at the back for the ramp
   box2(-R.bayF.w, R.bayF.w, D.low, D.lowTop, -35.8, -35.5, C.wallD, true);   // the forward bay's front wall
@@ -90,8 +107,28 @@ if (V2.on) {
   }
   lift(2.6, -24.0);                                  // forward, by the ladder (the plan's «Lift»)
   lift(-4.2, 15.4, 2.0, 2.0); lift(4.2, 15.4, 2.0, 2.0);   // aft, by the cabins (the plan's «Lifts»)
-  // the ladder by the forward lift, decorative (the lift is the way down)
-  for (let y = D.low + .3; y < D.upTop; y += .35) box2(-2.9, -1.9, y - .03, y + .03, -23.2, -23.1, C.steel);
+  // the stair: 18 treads, 5.4 m up over 5 m (a ship's stair, steep); a rail round its well on the upper deck; nobody walks under it
+  { const S2 = V2.stair, n = 18, rise = D.up - D.low, run = S2.zt - S2.zb;
+    V2.stairH = z => D.low + rise * clamp((z - S2.zb) / run, 0, 1);
+    for (let i = 1; i <= n; i++) { const z = S2.zb + run * i / n, y = D.low + rise * i / n; box2(S2.x0, S2.x1, y - .06, y, z - run / n, z, C.steel); }
+    for (const x of [S2.x0 - .04, S2.x1 + .04]) { const L = Math.hypot(run, rise), sg = new T.Mesh(new T.BoxGeometry(.06, .3, L), C.trim);
+      sg.scale.z = (L - .5) / L; sg.position.set(x, (D.low + D.up) / 2 - .12, (S2.zb + S2.zt) / 2); sg.rotation.x = -Math.atan2(rise, run); g.add(sg);   // under the treads, clear of both floors
+      const hr = new T.Mesh(new T.BoxGeometry(.05, .05, L), C.orange); hr.position.set(x, (D.low + D.up) / 2 + 1.0, (S2.zb + S2.zt) / 2); hr.rotation.x = -Math.atan2(rise, run); g.add(hr); }
+    V2.walk.push({ x0: S2.x0 + .1, x1: S2.x1 - .1, z0: S2.zb - .02, z1: S2.zt + .3, h: (x, z) => V2.stairH(z) });
+    // under the stair, from where its tread is .5 m up: a box at the deck's floor, so only a climber (always above it) clears it
+    V2.sol.push({ x0: S2.x0, x1: S2.x1, y0: D.low - .1, y1: D.low + .03, z0: S2.zb + .5 / rise * run, z1: S2.zt });
+    // the rail round the well on the upper deck (open at its aft end, where the stair arrives)
+    for (const [x0, x1, z0, z1] of [[S2.x0 - .12, S2.x0, -26.6, S2.zt - .3], [S2.x1, S2.x1 + .12, -26.6, S2.zt - .3], [S2.x0 - .12, S2.x1 + .12, -26.6, -26.48]]) {
+      box2(x0, x1, D.up + 1.0, D.up + 1.06, z0, z1, C.orange); V2.sol.push({ x0, x1, y0: D.up - .1, y1: D.up + 1.0, z0, z1 });
+      for (const z of [z0 + .05, z1 - .05]) box2(x0, x1, D.up, D.up + 1.0, z - .03, z + .03, C.steel); } }
+  // the airlock's room outside the forward bay's port wall: floor, ceiling, end walls, the outer wall round the hatch (the hatch,
+  // the leaves, the bench and the cycle panels are the old lock's, in ALROOT); the room pokes out of the hull like a docking collar
+  { const o = AL_OFF, X0 = -3.48 + o.x, X1 = -.86 + o.x, Z0 = -7.25 + o.z, Z1 = -5.12 + o.z, Y0 = 1.24 + o.y, Y1 = 3.9 + o.y;
+    box2(X0, X1, Y0 - .25, Y0, Z0, Z1, C.floor); box2(X0, X1, Y1, Y1 + .15, Z0, Z1, C.ceil);
+    box2(X0, X1, Y0, Y1, Z0 - .2, Z0, C.wallD, true); box2(X0, X1, Y0, Y1, Z1, Z1 + .2, C.wallD, true);
+    const hz0 = -6.75 + o.z, hz1 = -5.6 + o.z, hy = 3.3 + o.y;
+    box2(X0 - .2, X0, Y0, Y1, Z0, hz0, C.wallD, true); box2(X0 - .2, X0, Y0, Y1, hz1, Z1, C.wallD, true); box2(X0 - .2, X0, hy, Y1, hz0, hz1, C.wallD);
+    V2.walk.push({ x0: X0, x1: X1 + .1, z0: Z0, z1: Z1, h: Y0 }, { x0: X1, x1: -R.bayF.w + .35, z0: hz0 + .05, z1: hz1 - .05, h: Y0 }); }
   // ---------- furniture, first pass ----------
   // bridge: two seats, consoles each side; support stations: two consoles a side with seats
   for (const x of [-1.0, 1.0]) { box2(x - .35, x + .35, D.up, D.up + .5, -45.4, -44.8, C.trim, true); box2(x - .35, x + .35, D.up + .5, D.up + 1.4, -44.8, -44.6, C.fabric); }
@@ -121,7 +158,7 @@ if (V2.on) {
     const core = new T.Mesh(new T.TorusGeometry(1.95, .12, 8, 28), glow(0x7fc8ff, 2)); core.position.set(0, D.up + 2.2, 25.6); g.add(core);
     for (const s of [-1, 1]) { for (let i = 0; i < 2; i++) box2(Math.min(s * (R.eng.w - 1.4), s * R.eng.w), Math.max(s * (R.eng.w - 1.4), s * R.eng.w), D.up, D.up + 2.2, 17.4 + i * 3.4, 20.2 + i * 3.4, C.wallD, true); } }
   // forward bay: weapon racks and lockers along the walls; mid bay: eight jump seats a side, two medical beds aft
-  for (const s of [-1, 1]) { for (let z = -34.5; z < -22.5; z += 1.5) box2(Math.min(s * (R.bayF.w - .6), s * R.bayF.w), Math.max(s * (R.bayF.w - .6), s * R.bayF.w), D.low, D.low + 2.2, z, z + 1.2, C.wallD, true); }
+  for (const s of [-1, 1]) { for (let z = -34.5; z < -22.5; z += 1.5) if (s > 0 || z + 1.2 < -6.95 + AL_OFF.z) box2(Math.min(s * (R.bayF.w - .6), s * R.bayF.w), Math.max(s * (R.bayF.w - .6), s * R.bayF.w), D.low, D.low + 2.2, z, z + 1.2, C.wallD, true); }
   for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { const z = -19 + i * 1.6; box2(Math.min(s * (R.bayM.w - .7), s * R.bayM.w), Math.max(s * (R.bayM.w - .7), s * R.bayM.w), D.low, D.low + .5, z - .3, z + .3, C.orange, true); box2(Math.min(s * (R.bayM.w - .15), s * R.bayM.w), Math.max(s * (R.bayM.w - .15), s * R.bayM.w), D.low + .5, D.low + 1.5, z - .3, z + .3, C.orange); } }
   for (const x of [-2.5, 2.5]) { box2(x - .5, x + .5, D.low, D.low + .8, -1, 2, C.ceil, true); box2(x - .45, x + .45, D.low + .8, D.low + .95, -.95, 1.95, std({ color: 0xe9e6df, roughness: .8 })); }
   // the cargo hold: the mag grid on the floor (four rows of two slots), the ramp in the tail (down when docked: later, step 3)

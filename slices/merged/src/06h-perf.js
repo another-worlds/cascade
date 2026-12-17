@@ -415,7 +415,7 @@ const PORTAL = { on: false, inv: new T.Matrix4(), inner: [], outer: [], room: []
   gates: [{ b: [-2.4, 3.9, -38.0, 2.4, 8.0, -33.4] },   // the bridge's canopy (CKROOT)
   { b: [-3.1, -.6, 11.2, 3.1, 5.2, 17], open: () => SH.ramp > .04 }, { b: [-3.7, 5, -1.6, 3.7, 7.5, 11.6], open: () => SH.roofA > .04 }] };
 function portalInit() {
-  if (!renderer) return;
+  if (!renderer || V2ON) return;   // its rooms, doors and hull box are the old K-12's: on v2 nothing is culled by it (v2's own culling: later)
   SHIP.updateMatrixWorld(true); const inv = SHIP.matrixWorld.clone().invert(), bb = new T.Box3(), H = PORTAL.hull;
   const hullMats = new Set([M.hull, M.hullDark, M.paint]);
   SHIP.traverse(o => {

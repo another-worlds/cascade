@@ -9,18 +9,20 @@
 //         its damage; lose (or sit still) and you are knocked out: they take part of the cargo, you wake in the seat later.
 // Never a death screen: being knocked out costs cargo (or money) and time, logged in WEAR and S.boarding.
 // Coordinates: during a boarding the freighter is held still and level (identity rotation), so everything here is placed in
-// its frame by plain offsets from SHIP.position, as walkWorld (05) does.
+// its frame by plain offsets from SHIP.position, as walkWorld (05) does. The lock, the tube and the tug keep the old ship's
+// numbers in the airlock's frame (ALROOT, 02s: SHIP.position + AL_OFF; the same as the ship's on the old K-12): bdW and bdL
+// work in it. The ship's own rooms (the seat, the nav graph's ship nodes, the hold) are in the ship's frame: bdS.
 // The airlock belongs to 06m (wave 2): its cycle is driven through alCycle(); while a tube is on the lock (BRD.alHold) the
 // inner door is set here after 06m's alTick each frame (see the wrapper below and DECISIONS.md).
 
-const BRD_TUG = { c: V(-9.6, 3.0, -10), q: new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI) };
+const BRD_TUG = { c: V(-9.6, 3.0, -10).add(AL_OFF), q: new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI) };
 const BRD = { ph: '', kind: '', t: 0, O: V(), Q0: new T.Quaternion(), tug0: V(), tugQ0: new T.Quaternion(), dockDur: 6, tube: 0, innerK: 0, tugHatch: 0,
   alHold: false, cutT: 0, koT: 0, offerT: 0, wasDis: false, frozen: false, crew: [], setup: false, log: [], ko: null, kctx: false, lit: 0, hideTug: false };
 const BRD_SOL = [];
 const LOOT = [];
 S.cargoLoot = LOOT; S.loot = S.loot || [];
 const _ba = V(), _bb = V(), _bc = V(), _bq = new T.Quaternion();
-const BRD_AL = (typeof SHIPANCHOR !== 'undefined' && SHIPANCHOR.airlock) ? SHIPANCHOR.airlock.clone() : V(-2.1, 1.24, -6.18);
+const BRD_AL = V(-2.1, 1.24, -6.18);   // the lock's floor centre, in the airlock's frame
 const BRD_SEAT = V(0, 1.25, -12.6).add(CK_OFF);   // behind the seat on the bridge (CKROOT, 02s)
 const BRD_ALZ = BRD_AL.z;
 
@@ -121,7 +123,9 @@ const LOOT_DEF = [
   { id: 'M2', kind: 'module', name: 'Орудие S1 «Оса» (б/у)', tag: 'S1 «ОСА»', value: 1100, at: [-11.9, -6.1], col: 0x6e7168, mod: 'gunL' },
 ];
 // in our hold, along the side walls in front of the pallets (they are not walls to walk into there: see DECISIONS)
-const LOOT_SPOTS = [[-2.75, 1.45, 0], [2.75, 1.45, 0], [-2.75, -1.0, 0], [2.75, -1.0, 0], [-2.75, 1.45, 1.03]];
+// v2: along the hold's side walls just aft of its door, clear of the pallets (z 23..28.6) and the aft lifts (z 14.4..16.4)
+const LOOT_SPOTS = V2ON ? [[-3.5, 8.6, 0], [3.5, 8.6, 0], [-3.5, 10.4, 0], [3.5, 10.4, 0], [-3.5, 8.6, 1.03]] : [[-2.75, 1.45, 0], [2.75, 1.45, 0], [-2.75, -1.0, 0], [2.75, -1.0, 0], [-2.75, 1.45, 1.03]];
+const LOOT_Y = V2ON ? V2.D.low : 1.24;   // the hold's floor
 for (const d of LOOT_DEF) {
   const g = new T.Group(); g.userData.cargoBody = 1; BRD_INT.add(g);
   const mat = std({ color: d.col, roughness: .7, metalness: .35 });
@@ -150,7 +154,9 @@ FOOT.men = BRD_CREW;
 const BRD_MAN = Object.fromEntries(BRD_CREW.map(m => [m.key, m]));
 
 // ---------- the nav graph: our ship, the airlock and tube, the tug ----------
-const BRD_NODES = [
+// the ship's nodes: the old K-12's decks, or v2's (02s6: the lower deck's forward bay with the lock, the stair up, the upper deck
+// forward to the bridge, the mid bay and the hold; y on each). The lock and tug nodes are the same for both, in the lock's frame.
+const BRD_SHIP_OLD = [
   // the new decks (02s3): the lobby, the stair, the upper deck, the bridge (the captain goes for the seat there), engineering
   ['l0', 0, -12.6, 'ship', 1], ['sf', 1.67, -11.95, 'ship'], ['st', 1.67, -16.5, 'ship', 0, 4.45], ['d1', 0, -18.5, 'ship', 0, 4.45], ['d2', 0, -24.5, 'ship', 1, 4.45],
   ['d3', 0, -29.6, 'ship', 0, 4.45], ['ck', 0, -32.4, 'ship', 1, 4.45], ['dd', 0, -11.0, 'ship', 0, 4.45], ['rd', -1.6, -10.4, 'ship', 0, 4.45], ['rr', -1.9, -7.5, 'ship', 1, 4.45], ['e1', 0, -19.5, 'ship'], ['e2', 0, -24.5, 'ship', 1],
@@ -158,30 +164,45 @@ const BRD_NODES = [
   ['h0', 0, -.9, 'ship'], ['hL', -2.3, .6, 'ship', 1], ['hR', 2.3, .6, 'ship', 1], ['hP1', -1.75, 2.4, 'ship', 1], ['hP2', 1.75, 2.4, 'ship', 1],
   ['h1', 0, 2.4, 'ship'], ['h2', 0, 5.5, 'ship'], ['h3', 0, 8.6, 'ship'], ['hA1', -2.4, 9.6, 'ship', 1], ['hA2', 2.4, 9.6, 'ship', 1],
   ['g1', -1.9, -10.3, 'ship', 1], ['s1', 1.3, -10.2, 'ship', 1],
+];
+const D2 = V2ON ? V2.D : null, YL = V2ON ? D2.low + .01 : 0, YU = V2ON ? D2.up + .01 : 0;
+const BRD_SHIP_V2 = V2ON ? [
+  ['c3', -1.3, -30.0, 'ship', 0, YL], ['f0', 0, -33.8, 'ship', 1, YL], ['f1', .3, -27.8, 'ship', 0, YL], ['f2', .3, -23.6, 'ship', 0, YL],
+  ['sb', -1.75, -28.3, 'ship', 0, YL], ['su', -1.75, -22.0, 'ship', 0, YU], ['sq', 0, -22.0, 'ship', 0, YU], ['q1', .2, -24.6, 'ship', 0, YU],
+  ['p1', 0, -30.8, 'ship', 1, YU], ['v1', 0, -39.0, 'ship', 1, YU], ['ck', 0, -12.6 + CK_OFF.z, 'ship', 1, YU], ['r1', -2.8, -20.3, 'ship', 1, YU], ['r2', -2.8, -12.0, 'ship', 1, YU],
+  ['k1', 0, -19.2, 'ship', 0, YL], ['kL', -3.0, -11.0, 'ship', 1, YL], ['kR', 3.0, -11.0, 'ship', 1, YL], ['k2', 0, -8.0, 'ship', 0, YL], ['k3', 0, 3.6, 'ship', 0, YL],
+  ['h0', 0, 8.2, 'ship', 0, YL], ['h1', 0, 13.8, 'ship', 0, YL], ['hL', -3.3, 12.4, 'ship', 1, YL], ['hR', 3.3, 12.4, 'ship', 1, YL], ['h2', 0, 20.6, 'ship', 0, YL],
+  ['hP1', -2.4, 22.0, 'ship', 1, YL], ['hP2', 2.4, 22.0, 'ship', 1, YL],
+] : [];
+const BRD_NODES = (V2ON ? BRD_SHIP_V2 : BRD_SHIP_OLD).concat([
   ['a1', -1.9, -6.18, 'air'], ['a2', -3.45, -6.18, 'air'], ['t1', -4.8, -6.18, 'air'],
   ['u0', -6.6, -6.18, 'tug'], ['u1', -7.2, -3.1, 'tug', 1], ['u2', -9.6, -5.8, 'tug'], ['u3', -9.0, -3.1, 'tug', 1], ['u4', -10.9, -7.6, 'tug', 1], ['u5', -9.6, -7.9, 'tug'],
   ['m0', -9.6, -9.0, 'tug'], ['m1', -8.0, -10.8, 'tug'], ['m2', -8.0, -12.5, 'tug'], ['m3', -12.0, -9.4, 'tug', 1], ['m4', -12.0, -12.4, 'tug', 1],
   ['b0', -8.0, -13.8, 'tug'], ['b1', -9.5, -14.6, 'tug'], ['b2', -12.0, -14.8, 'tug', 1], ['b3', -6.9, -15.2, 'tug', 1],
-];
-const BRD_EDGES = 'l0-c1 l0-sf sf-st st-d1 d1-d2 d2-d3 d3-ck d1-dd dd-rd rd-rr l0-e1 e1-e2 c1-c2 c1-g1 c1-s1 c2-c3 c3-c4 c3-a1 c4-h0 h0-hL h0-hR h0-h1 hL-hP1 hR-hP2 h1-hP1 h1-hP2 h1-h2 h2-h3 h3-hA1 h3-hA2 ' +
+]);
+const BRD_EDGES_SHIP = V2ON ? 'c3-a1 c3-f0 c3-f1 f1-sb f1-f2 sb-su su-sq sq-q1 q1-p1 p1-v1 v1-ck su-r1 sq-r1 r1-r2 f2-k1 k1-kL k1-kR k1-k2 k2-kL k2-kR k2-k3 k3-h0 h0-h1 h1-hL h1-hR h1-h2 h2-hP1 h2-hP2 '
+  : 'l0-c1 l0-sf sf-st st-d1 d1-d2 d2-d3 d3-ck d1-dd dd-rd rd-rr l0-e1 e1-e2 c1-c2 c1-g1 c1-s1 c2-c3 c3-c4 c3-a1 c4-h0 h0-hL h0-hR h0-h1 hL-hP1 hR-hP2 h1-hP1 h1-hP2 h1-h2 h2-h3 h3-hA1 h3-hA2 ';
+const BRD_EDGES = BRD_EDGES_SHIP +
   'a1-a2 a2-t1 t1-u0 u0-u1 u0-u2 u0-u5 u1-u3 u2-u3 u2-u4 u2-u5 u4-u5 u5-m0 m0-m1 m0-m3 m1-m2 m3-m4 m4-m2 m2-b0 b0-b1 b0-b3 b1-b2';
 const BRD_NI = Object.fromEntries(BRD_NODES.map((n, i) => [n[0], i]));
 const BRD_NAV = (() => {
-  const nodes = BRD_NODES.map(([id, x, z, zone, cover, y = 1.25]) => ({ id, l: V(x, y, z), w: V(x, y, z), zone, cover: !!cover }));
+  const nodes = BRD_NODES.map(([id, x, z, zone, cover, y = 1.25]) => { const l = V(x, y, z); if (zone !== 'ship') l.add(AL_OFF); return { id, l, w: l.clone(), zone, cover: !!cover }; });
   const adj = nodes.map(() => []);
   for (const e of BRD_EDGES.split(' ')) { const [a, b] = e.split('-').map(k => BRD_NI[k]); adj[a].push(b); adj[b].push(a); }
   return { nodes, adj };
 })();
 function bdNavPlace() { for (const n of BRD_NAV.nodes) n.w.copy(n.l).add(SHIP.position); FOOT.nav = BRD_NAV; }
-const bdW = (x, y, z) => V(x, y, z).add(SHIP.position);
-const bdL = p => _bc.copy(p).sub(SHIP.position);
+const BRD_OA = V();   // the airlock frame's origin in the world, set by bdWorld
+const bdW = (x, y, z) => V(x, y, z).add(SHIP.position).add(AL_OFF);
+const bdL = p => _bc.copy(p).sub(SHIP.position).sub(AL_OFF);
+const _bs = V(), bdS = p => _bs.copy(p).sub(SHIP.position);
 
 // ---------- the walkable world while boarding: the ship's own (05 walkWorld), the tube, the tug ----------
 function bdWorld() {
   const A_ = SH.al, c0 = S.clamped, io = A_ ? A_.inner.open : 0, oo = A_ ? A_.outer.open : 0;
   S.clamped = true; if (A_) { A_.inner.open = BRD.innerK > .85 ? 1 : 0; A_.outer.open = BRD.tube > .98 && (A_.outer.k || 0) > .95 ? 1 : 0; }
   let W; try { W = walkWorld(); } finally { S.clamped = c0; if (A_) { A_.inner.open = io; A_.outer.open = oo; } }
-  const o = SHIP.position;
+  const o = BRD_OA.copy(SHIP.position).add(AL_OFF);
   if (BRD.tube > .98) {
     W.A.push({ o, x0: -5.95, x1: -3.3, z0: -6.75, z1: -5.6, h: 1.25 });
     W.B.push({ o, x0: -5.95, x1: -3.75, z0: -7.0, z1: -6.75, y0: 1.24, y1: 3.5 }, { o, x0: -5.95, x1: -3.75, z0: -5.6, z1: -5.35, y0: 1.24, y1: 3.5 });
@@ -323,7 +344,7 @@ function bdStand() {
 }
 function bdSit() {
   if (!FOOT.on || FOOT.down) return false;
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) > 1.9) return false;
+  if (bdS(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) > 1.9) return false;
   footExit(); P.mode = 'seat'; P.look.yaw = 0; P.look.pitch = SEAT_REST; SEATMOVE.from.copy(camera.position); SEATMOVE.q.copy(camera.quaternion); SEATMOVE.t = 0; play('seat');
   if (BRD.docked && (BRD.ph === 'clear' || BRD.ph === 'fight' || BRD.ph === 'tube' || BRD.ph === 'cut')) {
     const aboard = BRD_CREW.some(m => (m.st === 'fight' || m.st === 'idle' || m.st === 'goto') && bdL(m.pos).x > -5.6);
@@ -414,7 +435,7 @@ function bdUse() {
     if (best) return bdTag(best);
   }
   for (const m of BRD_CREW) if (m.st === 'down' && m.mag && m.pos.distanceTo(P.pos) < 1.6) { m.mag = 0; FOOT.mags++; play('locker'); say('Магазин с пирата: ' + FOOT.mags + ' запасных'); return true; }
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) < 1.9) return bdSit();
+  if (bdS(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) < 1.9) return bdSit();
   if (BRD.ph === 'fight' && LOOT.some(l => l.where === 'tug' && l.g.getWorldPosition(_bb).distanceTo(P.pos) < 1.9)) { say('Сначала зачистить буксир'); play('deny'); }
   return false;
 }
@@ -423,7 +444,8 @@ function bdTag(l) {
   const slot = LOOT_SPOTS.findIndex((s, i) => !used.includes(i)); if (slot < 0) { say('В трюме нет места'); return false; }
   const p = l.g.getWorldPosition(_bb), from = fmNear(p, ['tug']), path = fmPath(from, BRD_NI.h0) || [];
   const sp = LOOT_SPOTS[slot];
-  l.path = path.map(i => BRD_NAV.nodes[i].l.clone()).concat([V(sp[0] * .6, 1.25, sp[1]), V(sp[0], 1.24 + sp[2], sp[1])]); l.pi = 0;
+  // the sled's path, in BRD_INT's frame (the airlock's): the graph's nodes, then the spot in the hold
+  l.path = path.map(i => BRD_NAV.nodes[i].l.clone()).concat([V(sp[0] * .6, LOOT_Y + .01, sp[1]), V(sp[0], LOOT_Y + sp[2], sp[1])]).map(q => q.sub(AL_OFF)); l.pi = 0;
   l.where = 'moving'; l.slot = slot; l.g.position.y = 1.24 + .12;
   play('mag'); say('Метка на «' + l.name + '»: пошёл в трюм К-12'); bdLog('tag ' + l.id);
   return true;
@@ -434,17 +456,17 @@ function bdLootTick(dt) {
     const g = l.g, tgt = l.path[l.pi];
     if (!tgt) continue;
     const dx = tgt.x - g.position.x, dz = tgt.z - g.position.z, d = Math.hypot(dx, dz), sp = 2.4 * dt;
-    g.position.y = lerp(g.position.y, (l.pi === l.path.length - 1 ? tgt.y : 1.24) + .12 + Math.sin(now * 3 + l.at[0]) * .02, 1 - Math.exp(-dt * 4));
+    g.position.y = lerp(g.position.y, (l.pi === l.path.length - 1 ? tgt.y : tgt.y - .01) + .12 + Math.sin(now * 3 + l.at[0]) * .02, 1 - Math.exp(-dt * 4));
     if (d < sp + .02) { g.position.x = tgt.x; g.position.z = tgt.z; if (++l.pi >= l.path.length) bdLootIn(l); }
     else { g.position.x += dx / d * sp; g.position.z += dz / d * sp; g.rotation.y = lerp(g.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-dt * 3)); }
   }
 }
 function bdLootIn(l) {
   const sp = LOOT_SPOTS[l.slot];
-  SHIP.add(l.g); l.g.position.set(sp[0], 1.24 + sp[2], sp[1]); l.g.rotation.set(0, 0, 0);
+  SHIP.add(l.g); l.g.position.set(sp[0], LOOT_Y + sp[2], sp[1]); l.g.rotation.set(0, 0, 0);
   l.where = 'hold'; l.path = null;
   S.loot.push({ id: l.id, name: l.name, kind: l.kind, src: '«Жадный»', t: +now.toFixed(1), value: l.value, slot: l.slot });
-  play('clunk', SHIP.localToWorld(_bb.set(sp[0], 1.6, sp[1])));
+  play('clunk', SHIP.localToWorld(_bb.set(sp[0], LOOT_Y + .4, sp[1])));
   say(l.name + ': в трюме К-12'); bdLog('in ' + l.id);
 }
 
@@ -474,7 +496,7 @@ function boardFrame(dt) {
     }
     if (P.mode === 'seat') placeCamera(0);
   }
-  BRD_INT.position.copy(SHIP.position); BRD_INT.quaternion.identity();
+  BRD_INT.position.copy(SHIP.position).add(AL_OFF); BRD_INT.quaternion.identity();
   BRD_INT.visible = BRD.docked || BRD.ph === 'undock';
   if (BRD.ph === 'dock' && BRD.t >= BRD.dockDur) bdDocked();
   else if (BRD.ph === 'tube') {
@@ -523,7 +545,7 @@ function boardFrame(dt) {
     if (BRD.kind === 'defense' && BRD.ph === 'clear') { const mo = BRD_MAN.motyl; if (mo.st === 'idle' && fmSee(mo)) fmYield(mo); }
     if (BRD.kind === 'attack' && BRD.ph === 'fight' && FOOT.on && bdL(P.pos).x < -6.2) for (const m of BRD_CREW) if (m.st === 'idle' && m.pos.distanceTo(P.pos) < 9 && fmSee(m)) fmAlert(m, 'spot');
   }
-  for (const m of BRD_CREW) { const l = bdL(m.pos); m.lx = l.x; m.lz = l.z; }
+  for (const m of BRD_CREW) { const l = bdS(m.pos); m.lx = l.x; m.lz = l.z; }   // for the bracelet's plan, ship frame
   bdLootTick(dt);
   footFxTick(dt);
   // the tug's outside is not drawn while you look from the lock, the tube or its inside (its hull would close the hatch)
@@ -551,14 +573,14 @@ function bdPrompt() {
   if (!FOOT.on || FOOT.down) return '';
   if (BRD.ph === 'clear' || (BRD.kind === 'defense' && BRD.ph === 'done')) for (const l of LOOT) if (l.where === 'tug' && l.g.getWorldPosition(_bb).distanceTo(P.pos) < 1.9) return 'E: магнитная метка, в трюм К-12';
   for (const m of BRD_CREW) if (m.st === 'down' && m.mag && m.pos.distanceTo(P.pos) < 1.6) return 'E: снять магазин';
-  if (bdL(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) < 1.9) return BRD.docked ? 'E: в кресло, отстыковка' : 'E: в кресло';
+  if (bdS(P.pos).distanceTo(_bb.set(0, 1.25, -13.2).add(CK_OFF)) < 1.9) return BRD.docked ? 'E: в кресло, отстыковка' : 'E: в кресло';
   return '';
 }
 
 // ---------- the task line, the hologram, the wristband plan ----------
 function bdObjective() {
   if (!bdActive()) return null;
-  const s = 'перехват · абордаж', n = bdCrewLeft(), seat = SHIP.localToWorld(V(0, 2, -13.8)), lock = SHIP.localToWorld(V(-2.0, 2.2, BRD_ALZ));
+  const s = 'перехват · абордаж', n = bdCrewLeft(), seat = SHIP.localToWorld(BRD_SEAT.clone().setY(BRD_SEAT.y + .75)), lock = SHIP.localToWorld(V(-2.0, 2.2, BRD_ALZ).add(AL_OFF));
   const lootLeft = LOOT.filter(l => l.where === 'tug'), nearL = lootLeft[0] ? lootLeft[0].g.getWorldPosition(V()).add(V(0, 1, 0)) : null;
   if (BRD.ph === 'offer') return { s, t: '«Жадный» сдался. K: стыковка', i: 'Забрать то, что они награбили. Через ' + Math.max(0, Math.ceil(BRD.offerT - BRD.t)) + ' с коридор вернётся', at: PIRS[0].pos };
   if (BRD.ph === 'ko') return { s, t: 'Оглушили', i: '', at: null };
@@ -585,11 +607,16 @@ function bdHolo() {
 }
 function bdPlan() {
   if (!bdActive() && BRD.ph !== 'done') return null;
-  const l = bdL(P.pos), inTug = l.x < -5.6;
-  const ship = { name: 'К-12 · рубка, коридор, шлюз, трюм', x0: -4, x1: 4, z0: -16, z1: 12, rooms: [[-2.6, -16, 2.6, -11.5], [-.75, -11.5, .75, -2.2], [-3.3, -7.25, -.86, -5.12], [-3.3, -2.2, 3.3, 11.8]] };
-  const tugP = { name: '«Жадный» · трюм, камбуз, мостик', x0: -14, x1: -3, z0: -17.5, z1: -1.5, rooms: [[-13.3, -8.3, -5.9, -2.4], [-13.3, -13.1, -5.9, -8.3], [-13.3, -16.9, -5.9, -13.1], [-5.9, -6.75, -3.75, -5.6]] };
+  const inTug = bdL(P.pos).x < -5.6, l = bdS(P.pos), o = AL_OFF;   // the plan is drawn in the ship's frame
+  let ship = { name: 'К-12 · рубка, коридор, шлюз, трюм', x0: -4, x1: 4, z0: -16, z1: 12, rooms: [[-2.6, -16, 2.6, -11.5], [-.75, -11.5, .75, -2.2], [-3.3, -7.25, -.86, -5.12], [-3.3, -2.2, 3.3, 11.8]] };
+  if (V2ON) {   // v2: the deck you are on, its rooms from 02s6 (and the lock on the lower deck)
+    const up = l.y > (V2.D.low + V2.D.up) / 2, R = V2.R, rs = Object.values(R).filter(r => (r.y0 > 5) === up);
+    ship = { name: up ? 'К-12 · верхняя палуба: мостик, каюты, машинное' : 'К-12 · нижняя палуба: шлюз, отсеки, трюм', x0: -6, x1: 6, z0: -49, z1: 35,
+      rooms: rs.map(r => [-r.w, r.z0, r.w, r.z1]).concat(up ? [] : [[-3.48 + o.x, -7.25 + o.z, -.86 + o.x, -5.12 + o.z]]) };
+  }
+  const tugP = { name: '«Жадный» · трюм, камбуз, мостик', x0: -14 + o.x, x1: -3 + o.x, z0: -17.5 + o.z, z1: -1.5 + o.z, rooms: [[-13.3, -8.3, -5.9, -2.4], [-13.3, -13.1, -5.9, -8.3], [-13.3, -16.9, -5.9, -13.1], [-5.9, -6.75, -3.75, -5.6]].map(r => [r[0] + o.x, r[1] + o.z, r[2] + o.x, r[3] + o.z]) };
   const p = inTug ? tugP : ship;
-  return Object.assign({}, p, { mx: l.x, mz: l.z, loot: LOOT.filter(q => q.where === 'tug').map(q => ({ x: q.at[0], z: q.at[1] })).filter(q => inTug) });
+  return Object.assign({}, p, { mx: l.x, mz: l.z, loot: LOOT.filter(q => q.where === 'tug').map(q => ({ x: q.at[0] + o.x, z: q.at[1] + o.z })).filter(q => inTug) });
 }
 function bdLootLine() { const n = LOOT.filter(l => l.where === 'hold').length; return n ? 'ДОБЫЧА В ТРЮМЕ: ' + n + ' из ' + LOOT.length : ''; }
 

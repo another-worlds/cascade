@@ -21,6 +21,7 @@ const T = [
   // the K-12 v2 being built (#ship=v2, 02s5-02s6): the same checks on its bridge
   ['view-v2', ['seat'], /VIEW OK/, 'view', { SLICE_HASH: '#ship=v2' }], ['v2walk', [], /V2WALK OK/, 'v2walk', { SLICE_HASH: '#ship=v2' }], ['screens-v2', [], /SCREENS OK/, 'screens', { SLICE_HASH: '#ship=v2' }],
   ['flow-v2', ['first'], /ENDED true wallet \d+/, 'flow', { SLICE_HASH: '#ship=v2' }], ['padland-v2', [], /PADLAND OK/, 'padland', { SLICE_HASH: '#ship=v2' }],   // the v2 docks: loading by the ramp, both landings
+  ['combat-v2', [], /COMBAT OK/, 'combat', { SLICE_HASH: '#ship=v2' }], ['boarding-v2', [], /BOARDING OK/, 'boarding', { SLICE_HASH: '#ship=v2' }],   // the fight round the 90 m hull; the lock in its forward bay, the stair
 ];
 // The checks are independent (each loads the slice fresh in its own process), so they run side by side: -j N at once,
 // 7 by default (each takes up to ~1.5 GB; a full run is about 4 min, it was about 19 one by one). The slowest start first, so the whole run takes about as long as the slowest

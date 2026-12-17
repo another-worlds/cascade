@@ -103,7 +103,7 @@ if (V2.on) {
 // after every file has built its part of the old ship: hide it, leave only the v2 skin (07-hud calls this at boot)
 function v2Finish() {
   if (!V2.on) return;
-  for (const o of SHIP.children) if (o !== V2.g && o !== CKROOT) o.visible = false;
+  for (const o of SHIP.children) if (o !== V2.g && o !== CKROOT && o !== ALROOT) o.visible = false;
   // the bridge keeps the old cockpit's working parts (seat, dash, screens, module panel, stick, hologram); its old shell
   // (canopy, struts, nose, sills, floor plates, the aft arch) goes: the v2 nose has its own glass and walls
   const shell = new Set([M.hull, M.hullDark, M.glass, M.black, HM.floor]);

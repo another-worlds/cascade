@@ -76,7 +76,7 @@ function alCycle(src) {
   const A = SH.al; if (!A) return false;
   if (AL.st === 'depress' || AL.st === 'press') { play('deny'); if (src !== 'auto') say('Шлюз в цикле, подожди'); return false; }
   AL.st = AL.st === 'in' ? 'depress' : 'press'; AL.t = 0; AL.log.push({ st: AL.st, at: now });
-  play('click'); play('warn', SHIP.localToWorld(V(-2.1, 2.3, -6.2)));
+  play('click'); play('warn', SHIP.localToWorld(V(-2.1, 2.3, -6.2).add(AL_OFF)));
   if (src !== 'auto') say(AL.st === 'depress' ? 'Шлюз 1: сброс давления, наружный люк откроется через 5 с' : 'Шлюз 1: люк закрывается, наддув');
   return true;
 }
@@ -97,17 +97,17 @@ function alTick(dt) {
   AL.t += dt; const prev = AL.st;
   if (AL.st === 'depress') {
     if (AL.t > .8) AL.p = Math.max(0, 101 * (1 - smooth(clamp((AL.t - .8) / 3.6, 0, 1))));
-    if (AL.t >= 4.6) { AL.st = 'out'; AL.t = 0; AL.log.push({ st: 'out', at: now }); play('clunk', SHIP.localToWorld(V(-3.5, 2.3, -6.2))); play('door', SHIP.localToWorld(V(-3.5, 2.3, -6.2))); }
+    if (AL.t >= 4.6) { AL.st = 'out'; AL.t = 0; AL.log.push({ st: 'out', at: now }); play('clunk', SHIP.localToWorld(V(-3.5, 2.3, -6.2).add(AL_OFF))); play('door', SHIP.localToWorld(V(-3.5, 2.3, -6.2).add(AL_OFF))); }
   } else if (AL.st === 'press') {
     if (AL.t > 1.6) AL.p = 101 * smooth(clamp((AL.t - 1.6) / 3, 0, 1));
     if (AL.t >= 4.8) { AL.st = 'in'; AL.t = 0; AL.p = 101; AL.log.push({ st: 'in', at: now }); play('chime'); }
   }
   if (AL.st !== prev || ((now * 6) | 0) !== AL.lastDraw) { AL.lastDraw = (now * 6) | 0; for (const p of A.panels) p.scr.userData.tex.redraw(); }
   // the inner door: open for a walking person near it, only while the lock holds air
-  const lp = P.mode === 'walk' ? SHIP.worldToLocal(_alp.copy(P.pos)) : null;
+  const lp = P.mode === 'walk' ? SHIP.worldToLocal(_alp.copy(P.pos)).sub(AL_OFF) : null;   // in the lock's frame (ALROOT)
   const near = lp && Math.abs(lp.x + .8) < 1.5 && Math.abs(lp.z + 6.175) < 1.4 && lp.y > .6 && lp.y < 2.6;
   const want = AL.st === 'in' && near ? 1 : 0;
-  if (want !== A.want) { A.want = want; if (A.inner.open > .02 || want) play('door', SHIP.localToWorld(V(-.8, 2.2, -6.175))); }
+  if (want !== A.want) { A.want = want; if (A.inner.open > .02 || want) play('door', SHIP.localToWorld(V(-.8, 2.2, -6.175).add(AL_OFF))); }
   A.inner.open = clamp(A.inner.open + (want ? 1 : -1) * dt * 2.4, 0, 1);
   { const k = smooth(A.inner.open); for (const l of A.inner.leaves) l.position.z = l.userData.z + l.userData.dir * .56 * k; }
   // the outer hatch: out by .66 m (clear of the EVA collar), then aft by 1.2 m; closing runs it back the same way

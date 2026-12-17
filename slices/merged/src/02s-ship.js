@@ -10,6 +10,10 @@ const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: []
 // the bridge's frame: the cockpit is built in its old coordinates inside CKROOT, which puts it on the upper deck in the nose
 // (#ship=v2, the 90 m K-12 being built: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
 const CK_OFF = V2ON ? V(0, 6.9, -31.1) : V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
+// the airlock's frame, the same trick: v2 carries the old lock (floor 1.24, inner door x -.8, centre z -6.18) to the forward bay's
+// port wall on the lower deck (floor 2.7, the wall's inner face x -2.34 where the old corridor's was -.74, z -30): 06m's cycle, 06l's tube, tug and boarders keep their old numbers
+const AL_OFF = V2ON ? V(-1.6, 1.46, -23.82) : V(0, 0, 0), ALROOT = new T.Group(); ALROOT.position.copy(AL_OFF); SHIP.add(ALROOT);
+const alS = b => Object.assign(b, { x0: b.x0 + AL_OFF.x, x1: b.x1 + AL_OFF.x, y0: b.y0 + AL_OFF.y, y1: b.y1 + AL_OFF.y, z0: b.z0 + AL_OFF.z, z1: b.z1 + AL_OFF.z, al: true });
 if (V2ON) { HOLD[0].set(-2.4, 3.35, 25.8); HOLD[1].set(2.4, 3.35, 25.8); }   // v2: the two slots by the ramp in its hold (02s6)
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
@@ -197,51 +201,56 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   solidBox(-1.9, -1.35, 1.24, 1.95, -9.3, -7.85, HM.wood);
   for (const z of [-7.62, -9.55]) { const st = cyl(.2, .2, .55, HM.teal, 14, g); st.position.set(-1.62, 1.5, z); }
   // ---------- airlock (port, z[-7.25,-5.12]) ----------
-  // Where the pirates' tug docks (06j, ship-local -12, 4, -6). Two leaves slide into the corridor wall; the outer hatch is a plug:
-  // it pushes out, then slides aft along the hull (as on an airliner). EVA orange inside, so the room reads as "outside starts here"
-  // (Starfarer's EVA-orange airlock, research technique 18). Animation and the cycle live in 06m-shipint.js.
-  SH.al = { inner: { open: 0, leaves: [] }, outer: { open: 0 }, st: 'in', t: 0, want: 0 };
-  { const eva = std({ color: 0xd8692a, roughness: .55, metalness: .2 }), grate = std({ color: 0x2b3036, metalness: .7, roughness: .5 });
-    SH.al.eva = eva;
-    for (const [z0, z1, dir] of [[-6.175, -5.6, 1], [-6.75, -6.175, -1]]) {
-      const leaf = slab(-.83, -.77, 1.24, 3.25, z0, z1, FACES(HM.wallD, HM.wallD, HM.trim, HM.trim, HM.wallD, HM.wallD));
-      leaf.userData.cb = 1; leaf.userData.dir = dir; leaf.userData.z = leaf.position.z;
-      slab(-.04, .04, -.75, .75, -.02, .02, eva, leaf).position.set(0, 0, dir > 0 ? -.24 : .24);   // the orange edge stripe on each leaf
-      SH.al.inner.leaves.push(leaf);
-    }
-    SH.al.inner.sol = { x0: -.86, x1: -.74, y0: 1.24, y1: 3.25, z0: -6.75, z1: -5.6, door: SH.al.inner }; SOL.push(SH.al.inner.sol);
-    // the outer hatch: a group at the hatch centre so 06m can push and slide it
-    SH.al.outer.sol = { x0: -3.75, x1: -3.3, y0: 1.24, y1: 3.3, z0: -6.75, z1: -5.6, door: SH.al.outer }; SOL.push(SH.al.outer.sol);
-    const oh = SH.al.outer.g = new T.Group(); oh.position.set(-3.52, 2.27, -6.175); oh.userData.cb = 1; g.add(oh);
-    box(.36, 2.02, 1.12, FACES(M.hullDark, eva, HM.trim, HM.trim, HM.trim, HM.trim), 0, 0, 0, oh);
-    const wheel = new T.Mesh(new T.TorusGeometry(.2, .025, 8, 24), HM.chrome); wheel.rotation.y = Math.PI / 2; wheel.position.set(.2, -.15, 0); oh.add(wheel); SH.al.wheel = wheel;
-    for (let i = 0; i < 3; i++) { const sp = box(.03, .4, .03, HM.chrome, .2, -.15, 0, oh); sp.rotation.x = i * Math.PI / 3; }
-    { const win = new T.Mesh(new T.CircleGeometry(.12, 20), HM.darkGlass); win.rotation.y = Math.PI / 2; win.position.set(.185, .55, 0); oh.add(win);
-      const rim = new T.Mesh(new T.TorusGeometry(.13, .025, 6, 20), HM.trim); rim.rotation.y = Math.PI / 2; rim.position.set(.19, .55, 0); oh.add(rim); }
-    SH.al.hatchSign = screen(oh, .62, .16, 256, 66, (c, w, h) => label(c, w, h, 'ШЛЮЗ 1 · ВЫХОД', { size: 34, bg: '#15181c', fg: '#f0a060', font: FM }), V(.19, .88, 0), Math.PI / 2);
-    // bench, helmet shelf, grab rails, floor grate, the orange band
-    solidBox(-2.95, -1.25, 1.24, 1.7, -5.5, -5.13, HM.fabric);
-    slab(-2.95, -1.25, 1.24, 1.32, -5.52, -5.13, HM.trim);
-    slab(-2.95, -1.25, 2.62, 2.66, -5.42, -5.13, HM.trim);
-    for (const x of [-2.6, -1.95]) { const hm = new T.Mesh(new T.SphereGeometry(.15, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), std({ color: 0xd5cfbf, roughness: .6 })); hm.position.set(x, 2.66, -5.26); g.add(hm);
-      const vz = new T.Mesh(new T.SphereGeometry(.12, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), HM.darkGlass); vz.rotation.x = Math.PI / 2; vz.position.set(x, 2.78, -5.36); g.add(vz); }
-    for (const z of [-6.95, -5.4]) { const r = cyl(.022, .022, 1.2, HM.chrome, 8, g); r.position.set(-3.26, 2.3, z); r.castShadow = false; }
-    slab(-3.28, -.88, 1.245, 1.255, -7.2, -5.16, grate);
-    for (const [x0, x1, z0, z1] of [[-3.29, -3.27, -7.24, -6.78], [-3.29, -3.27, -5.57, -5.13], [-3.28, -.88, -7.25, -7.23], [-3.28, -.88, -5.14, -5.12]]) slab(x0, x1, 1.24, 1.52, z0, z1, eva);
-    // the beacon over the hatch: dark until the cycle, then it turns (06m)
-    const bc = SH.al.beacon = new T.Group(); bc.position.set(-3.1, 3.72, -6.175); bc.userData.cb = 1; g.add(bc);
-    const cap = new T.Mesh(new T.CylinderGeometry(.07, .09, .14, 12), glow(0xff3a1a, .25)); bc.add(cap); SH.al.beaconCap = cap;
-    SH.al.beaconLamp = lamp(bc, 0, 0, .14, 0xff3a1a, .7, 0);
-    SH.al.light = new T.PointLight(0xff9a60, .55, 4.5, 1.8); SH.al.light.position.set(-2.1, 3.45, -6.2); g.add(SH.al.light);
-    // the cycle panel: on the aft partition inside the airlock, and a twin in the corridor by the door
-    SH.al.panels = [];
-    for (const [pos, ry] of [[V(-1.55, 2.25, -7.24), 0], [V(-.735, 2.25, -5.22), Math.PI / 2]]) {
-      const pg = new T.Group(); pg.position.copy(pos); pg.rotation.y = ry; g.add(pg);
-      box(.46, .62, .03, HM.trim, 0, 0, .0, pg);
-      const scr = screen(pg, .4, .3, 256, 192, () => {}, V(0, .1, .018), 0); scr.userData.al = 1;
-      const btn = cyl(.055, .055, .04, glow(0xf0a060, 1.6), 18, pg); btn.rotation.x = Math.PI / 2; btn.position.set(0, -.17, .03); btn.userData.cb = 1; btn.castShadow = false;
-      const hit = box(.44, .6, .08, HM.off, 0, 0, .04, pg); hit.userData.pick = 'alCycle';
-      SH.al.panels.push({ g: pg, scr, btn });
+  // Built in its old coordinates inside ALROOT, as the bridge is in CKROOT: on the old ship ALROOT sits at the origin; on v2 it
+  // carries the lock into the forward bay of the lower deck, port side (02s6). SOL gets the shifted boxes, flagged al.
+  { const g = ALROOT, slab = (x0, x1, y0, y1, z0, z1, mat) => slabS(x0, x1, y0, y1, z0, z1, mat, ALROOT);
+    const solidBox = (x0, x1, y0, y1, z0, z1, mat) => { const m = slab(x0, x1, y0, y1, z0, z1, mat), o = AL_OFF; SOL.push({ x0: x0 + o.x, x1: x1 + o.x, y0: y0 + o.y, y1: y1 + o.y, z0: z0 + o.z, z1: z1 + o.z, m, al: true }); return m; };
+    // Where the pirates' tug docks (06j, ship-local -12, 4, -6). Two leaves slide into the corridor wall; the outer hatch is a plug:
+    // it pushes out, then slides aft along the hull (as on an airliner). EVA orange inside, so the room reads as "outside starts here"
+    // (Starfarer's EVA-orange airlock, research technique 18). Animation and the cycle live in 06m-shipint.js.
+    SH.al = { inner: { open: 0, leaves: [] }, outer: { open: 0 }, st: 'in', t: 0, want: 0 };
+    { const eva = std({ color: 0xd8692a, roughness: .55, metalness: .2 }), grate = std({ color: 0x2b3036, metalness: .7, roughness: .5 });
+      SH.al.eva = eva;
+      for (const [z0, z1, dir] of [[-6.175, -5.6, 1], [-6.75, -6.175, -1]]) {
+        const leaf = slab(-.83, -.77, 1.24, 3.25, z0, z1, FACES(HM.wallD, HM.wallD, HM.trim, HM.trim, HM.wallD, HM.wallD));
+        leaf.userData.cb = 1; leaf.userData.dir = dir; leaf.userData.z = leaf.position.z;
+        slab(-.04, .04, -.75, .75, -.02, .02, eva, leaf).position.set(0, 0, dir > 0 ? -.24 : .24);   // the orange edge stripe on each leaf
+        SH.al.inner.leaves.push(leaf);
+      }
+      SH.al.inner.sol = alS({ x0: -.86, x1: -.74, y0: 1.24, y1: 3.25, z0: -6.75, z1: -5.6, door: SH.al.inner }); SOL.push(SH.al.inner.sol);
+      // the outer hatch: a group at the hatch centre so 06m can push and slide it
+      SH.al.outer.sol = alS({ x0: -3.75, x1: -3.3, y0: 1.24, y1: 3.3, z0: -6.75, z1: -5.6, door: SH.al.outer }); SOL.push(SH.al.outer.sol);
+      const oh = SH.al.outer.g = new T.Group(); oh.position.set(-3.52, 2.27, -6.175); oh.userData.cb = 1; g.add(oh);
+      box(.36, 2.02, 1.12, FACES(M.hullDark, eva, HM.trim, HM.trim, HM.trim, HM.trim), 0, 0, 0, oh);
+      const wheel = new T.Mesh(new T.TorusGeometry(.2, .025, 8, 24), HM.chrome); wheel.rotation.y = Math.PI / 2; wheel.position.set(.2, -.15, 0); oh.add(wheel); SH.al.wheel = wheel;
+      for (let i = 0; i < 3; i++) { const sp = box(.03, .4, .03, HM.chrome, .2, -.15, 0, oh); sp.rotation.x = i * Math.PI / 3; }
+      { const win = new T.Mesh(new T.CircleGeometry(.12, 20), HM.darkGlass); win.rotation.y = Math.PI / 2; win.position.set(.185, .55, 0); oh.add(win);
+        const rim = new T.Mesh(new T.TorusGeometry(.13, .025, 6, 20), HM.trim); rim.rotation.y = Math.PI / 2; rim.position.set(.19, .55, 0); oh.add(rim); }
+      SH.al.hatchSign = screen(oh, .62, .16, 256, 66, (c, w, h) => label(c, w, h, 'ШЛЮЗ 1 · ВЫХОД', { size: 34, bg: '#15181c', fg: '#f0a060', font: FM }), V(.19, .88, 0), Math.PI / 2);
+      // bench, helmet shelf, grab rails, floor grate, the orange band
+      solidBox(-2.95, -1.25, 1.24, 1.7, -5.5, -5.13, HM.fabric);
+      slab(-2.95, -1.25, 1.24, 1.32, -5.52, -5.13, HM.trim);
+      slab(-2.95, -1.25, 2.62, 2.66, -5.42, -5.13, HM.trim);
+      for (const x of [-2.6, -1.95]) { const hm = new T.Mesh(new T.SphereGeometry(.15, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), std({ color: 0xd5cfbf, roughness: .6 })); hm.position.set(x, 2.66, -5.26); g.add(hm);
+        const vz = new T.Mesh(new T.SphereGeometry(.12, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), HM.darkGlass); vz.rotation.x = Math.PI / 2; vz.position.set(x, 2.78, -5.36); g.add(vz); }
+      for (const z of [-6.95, -5.4]) { const r = cyl(.022, .022, 1.2, HM.chrome, 8, g); r.position.set(-3.26, 2.3, z); r.castShadow = false; }
+      slab(-3.28, -.88, 1.245, 1.255, -7.2, -5.16, grate);
+      for (const [x0, x1, z0, z1] of [[-3.29, -3.27, -7.24, -6.78], [-3.29, -3.27, -5.57, -5.13], [-3.28, -.88, -7.25, -7.23], [-3.28, -.88, -5.14, -5.12]]) slab(x0, x1, 1.24, 1.52, z0, z1, eva);
+      // the beacon over the hatch: dark until the cycle, then it turns (06m)
+      const bc = SH.al.beacon = new T.Group(); bc.position.set(-3.1, 3.72, -6.175); bc.userData.cb = 1; g.add(bc);
+      const cap = new T.Mesh(new T.CylinderGeometry(.07, .09, .14, 12), glow(0xff3a1a, .25)); bc.add(cap); SH.al.beaconCap = cap;
+      SH.al.beaconLamp = lamp(bc, 0, 0, .14, 0xff3a1a, .7, 0);
+      SH.al.light = new T.PointLight(0xff9a60, .55, 4.5, 1.8); SH.al.light.position.set(-2.1, 3.45, -6.2); g.add(SH.al.light);
+      // the cycle panel: on the aft partition inside the airlock, and a twin in the corridor by the door
+      SH.al.panels = [];
+      for (const [pos, ry] of [[V(-1.55, 2.25, -7.24), 0], [V(-.735, 2.25, -5.22), Math.PI / 2]]) {
+        const pg = new T.Group(); pg.position.copy(pos); pg.rotation.y = ry; g.add(pg);
+        box(.46, .62, .03, HM.trim, 0, 0, .0, pg);
+        const scr = screen(pg, .4, .3, 256, 192, () => {}, V(0, .1, .018), 0); scr.userData.al = 1;
+        const btn = cyl(.055, .055, .04, glow(0xf0a060, 1.6), 18, pg); btn.rotation.x = Math.PI / 2; btn.position.set(0, -.17, .03); btn.userData.cb = 1; btn.castShadow = false;
+        const hit = box(.44, .6, .08, HM.off, 0, 0, .04, pg); hit.userData.pick = 'alCycle';
+        SH.al.panels.push({ g: pg, scr, btn });
+      }
     }
   }
   // ---------- washroom (starboard, z[-4.2,-2.3]) ----------
@@ -399,7 +408,7 @@ function shipFrame(o) { o.updateMatrixWorld(); }
 // hold: floor centre of the hold between the two slots; ramp: the ramp's hinge at the hold floor; rampFoot: where the ramp meets the
 // hangar floor when down; cockpit: the pilot seat; engineering: floor centre of the engineering bay in the aft hold (06m).
 const SHIPANCHOR = {
-  airlock: V(-2.1, 1.24, -6.18), airlockHatch: V(-3.52, 2.27, -6.175), hold: V(0, 1.26, 5.5), ramp: V(0, 1.2, 12), rampFoot: V(0, 0, 16.75),
+  airlock: V(-2.1, 1.24, -6.18).add(AL_OFF), airlockHatch: V(-3.52, 2.27, -6.175).add(AL_OFF), hold: V(0, 1.26, 5.5), ramp: V(0, 1.2, 12), rampFoot: V(0, 0, 16.75),
   cockpit: V(0, 1.25, -13.8), engineering: V(0, 1.26, 10),
 };
 if (typeof window !== 'undefined') window.SHIPANCHOR = SHIPANCHOR;

@@ -149,7 +149,7 @@ function walkWorld() {
     // from outside: the belly (its keel is 1-1.6 m up) and the nacelles' undersides; under the ramp's hinge the ramp itself
     B.push({ o: so, x0: -7.2, x1: 7.2, z0: -44, z1: 33.6, y0: -1, y1: .95 }, { o: so, x0: -24, x1: -14, z0: -16, z1: 42.2, y0: -1, y1: .95 }, { o: so, x0: 14, x1: 24, z0: -16, z1: 42.2, y0: -1, y1: .95 });
     for (const b of V2.sol) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
-    for (const b of SOL) if (b.ck && !(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });   // the bridge's consoles and dash (CKROOT)
+    for (const b of SOL) if ((b.ck || b.al) && !(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });   // the bridge's consoles and dash (CKROOT)
     // the ramp, when it is down: from the hold's floor (2.7 at z 34) to the hangar floor at 20°
     if (SH.ramp > .98) A2.push({ o: so, x0: -3.0, x1: 3.0, z0: 33.9, z1: V2.anchor.rampFoot.z, h: (x, z) => Math.max(0, V2.D.low - (z - 34) * Math.tan(20 * Math.PI / 180)) });
     for (const L of V2.lifts) {

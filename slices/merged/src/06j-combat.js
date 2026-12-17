@@ -185,16 +185,27 @@ const GUNS = [];
 }
 // ---------- the shield bubble: a back-faced ellipsoid around the hull that flashes when it takes a bolt ----------
 const BUBBLE = new T.Mesh(new T.SphereGeometry(1, 24, 16), new T.MeshBasicMaterial({ color: 0x63d3d8, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.BackSide, toneMapped: false }));
-BUBBLE.scale.set(15, 9, 34); BUBBLE.position.set(0, 4, -14);   // round the two-deck hull and its pods (02s3) BUBBLE.visible = false; BUBBLE.userData.cb = 1; BUBBLE.renderOrder = 4; SHIP.add(BUBBLE);
+// round the two-deck hull and its pods (02s3); v2: round the 90 m hull, its blades (x ±30) and the nacelles' tails (z 42)
+if (V2ON) { BUBBLE.scale.set(40, 15, 62); BUBBLE.position.set(0, 9, -4); } else { BUBBLE.scale.set(15, 9, 34); BUBBLE.position.set(0, 4, -14); }
+BUBBLE.visible = false; BUBBLE.userData.cb = 1; BUBBLE.renderOrder = 4; SHIP.add(BUBBLE);
 // where bolts hit the freighter: three spheres along the hull, each with the modules it can reach
-const ZONES = [
+const ZONES = V2ON ? [   // v2 (02s6): along the body from the bridge to the main engine, and the two nacelles
+  { p: V(0, 10, -44), r: 7, mods: [['gun', .55], ['life', .45]] },          // the bridge and the nose
+  { p: V(0, 8, -30), r: 8, mods: [['life', .6], ['shield', .4]] },          // the support stations, the pods; the forward bay and the lock
+  { p: V(0, 8, -15), r: 8.5, mods: [['life', .5], ['shield', .5]] },        // the rec room, the mid bay
+  { p: V(0, 9, 0), r: 10, mods: [['shield', .6], ['life', .4]] },           // the cabins, the medical post
+  { p: V(0, 9, 18), r: 10, mods: [['engine', .6], ['shield', .4]] },        // engineering (the power plant, the module bays) over the hold
+  { p: V(0, 8, 34), r: 8, mods: [['engine', .85], ['shield', .15]] },       // the main engine over the ramp
+  { p: V(-19, 8, 2), r: 7, mods: [['engine', .7], ['shield', .3]] }, { p: V(19, 8, 2), r: 7, mods: [['engine', .7], ['shield', .3]] },
+  { p: V(-19, 8, 26), r: 7, mods: [['engine', .9], ['shield', .1]] }, { p: V(19, 8, 26), r: 7, mods: [['engine', .9], ['shield', .1]] },
+] : [
   { p: V(0, 5.7, -33), r: 6, mods: [['gun', .55], ['life', .45]] },         // the bridge and its nose (02s3)
   { p: V(0, 3.5, -20), r: 7, mods: [['shield', .55], ['life', .45]] },      // engineering under the support stations
   { p: V(0, 3.5, -6), r: 6.5, mods: [['shield', .6], ['life', .4]] },
   { p: V(0, 3, 8), r: 7, mods: [['engine', .85], ['shield', .15]] },
 ];
 const ZW = ZONES.map(() => V());
-const ENGINE_PT = V(0, 3, 11);
+const ENGINE_PT = V2ON ? V(0, 8, 38) : V(0, 3, 11);
 
 // ---------- the weapons and power controls ----------
 // Since the cockpit after Drake's Cutter (18.12) there is no panel at the knee (ПВ-033: none on the first day): the safety
@@ -727,7 +738,7 @@ function pirTick(p, dt) {
     }
   } else if (p.st === 'dock') {
     // the engine is out: the tug comes alongside the airlock (behind the cabin, on the left)
-    SHIP.localToWorld(_c.set(-12, 4, -6));
+    SHIP.localToWorld(_c.set(-12, 4, -6).add(AL_OFF));
     const d = p.pos.distanceTo(_c);
     _a.copy(_c).sub(p.pos);
     p.vel.lerp(_b.copy(_a).multiplyScalar(d > 200 ? .6 : .9).clampLength(0, 160).add(SH.vel), 1 - Math.exp(-dt * 1.4));

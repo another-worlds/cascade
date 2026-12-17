@@ -6,7 +6,7 @@
 const H = require('./harness.js');
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAIL ') + m); };
 const until = (B, cond, max, o) => { let st; for (let k = 0; k < max; k++) { st = B.simulate(1, o); if (cond(st)) break; } return st; };
-const loc = (s, p) => p.clone().sub(s.SHIP.position);
+const loc = (s, p) => p.clone().sub(s.SHIP.position).sub(s.AL_OFF);   // in the airlock's frame (02s ALROOT; the ship's own on the old K-12)
 
 // 1) the attack, from a real space fight won by the gunner
 {
