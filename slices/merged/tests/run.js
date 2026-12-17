@@ -19,7 +19,7 @@ const T = [
   ['shipvis', [], /SHIPVIS OK/],   // wave 2: ship and hangar (rooms, light groups, airlock, lift, modules)
   ['boarding', [], /BOARDING OK/],   // wave 3: boarding both ways, on foot (06k foot, 06l boarding)
   // the K-12 v2 being built (#ship=v2, 02s5-02s6): the same checks on its bridge
-  ['view-v2', ['seat'], /VIEW OK/, 'view', { SLICE_HASH: '#ship=v2' }], ['screens-v2', [], /SCREENS OK/, 'screens', { SLICE_HASH: '#ship=v2' }],
+  ['view-v2', ['seat'], /VIEW OK/, 'view', { SLICE_HASH: '#ship=v2' }], ['v2walk', [], /V2WALK OK/, 'v2walk', { SLICE_HASH: '#ship=v2' }], ['screens-v2', [], /SCREENS OK/, 'screens', { SLICE_HASH: '#ship=v2' }],
 ];
 // The checks are independent (each loads the slice fresh in its own process), so they run side by side: -j N at once,
 // 7 by default (each takes up to ~1.5 GB; a full run is about 4 min, it was about 19 one by one). The slowest start first, so the whole run takes about as long as the slowest

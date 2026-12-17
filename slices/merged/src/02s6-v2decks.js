@@ -38,7 +38,7 @@ if (V2.on) {
     } else for (const s of [-1, 1]) V2.sol.push({ x0: Math.min(s * w, s * (w + .25)), x1: Math.max(s * w, s * (w + .25)), y0, y1: y0 + 2, z0, z1 });
     ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light });
     if (!o.canopy) for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
-    V2.walk.push({ x0: -w + .3, x1: w - .3, z0: z0 + .05, z1: z1 - .05, h: y0 });
+    V2.walk.push({ x0: -w + .3, x1: w - .3, z0: z0 - .02, z1: z1 + .02, h: y0 });   // floors meet under the walls: no gap to fall into
     if (name) { const sg = screen(g, Math.min(2.4, w), .32, 256, 40, (c, w2, h2) => label(c, w2, h2, name, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, Math.min(y1 - .4, y0 + 2.9), z1 - .14), Math.PI); sg.castShadow = false; }
     return { y0, y1, w, z0, z1 };
   }

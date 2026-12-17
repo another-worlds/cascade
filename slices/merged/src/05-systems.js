@@ -149,7 +149,7 @@ function walkWorld() {
     for (const b of V2.sol) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
     for (const b of SOL) if (b.ck && !(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });   // the bridge's consoles and dash (CKROOT)
     for (const L of V2.lifts) {
-      A2.push({ o: so, x0: L.x - L.wx / 2 + .1, x1: L.x + L.wx / 2 - .1, z0: L.z - L.wz / 2 + .1, z1: L.z + L.wz / 2 - .1, h: L.y });
+      A2.push({ o: so, x0: L.x - L.wx / 2 + .1, x1: L.x + L.wx / 2 - .1, z0: L.z - L.wz / 2 + .1, z1: L.z + L.wz / 2 - .1, h: L.y, prio: true });   // in the shaft the platform is the floor
       // the shaft is a hole on the deck the platform is not at
       for (const [y, at] of [[V2.D.up, L.y > V2.D.up - .05], [V2.D.low, L.y < V2.D.low + .05]]) if (!at) B.push({ o: so, x0: L.x - L.wx / 2, x1: L.x + L.wx / 2, z0: L.z - L.wz / 2, z1: L.z + L.wz / 2, y0: y - .05, y1: y + 1.0 });
     }
@@ -182,6 +182,8 @@ function walkWorld() {
   return { A: A2, B };
 }
 function floorAt(W, x, z, y) {
+  // a floor marked prio (a lift's platform) wins inside its footprint over any deck floor round it
+  for (const a of W.A) if (a.prio) { const lx = x - a.o.x, lz = z - a.o.z; if (lx >= a.x0 && lx <= a.x1 && lz >= a.z0 && lz <= a.z1) { const h = a.o.y + a.h; if (h <= y + .5 && h >= y - 1.3) return h; } }
   let best = null;
   for (const a of W.A) {
     const lx = x - a.o.x, lz = z - a.o.z; if (lx < a.x0 || lx > a.x1 || lz < a.z0 || lz > a.z1) continue;

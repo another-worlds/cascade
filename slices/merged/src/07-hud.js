@@ -161,7 +161,7 @@ function endCard() {
 }
 
 // ================= checkpoints =================
-const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'У маяка коридора'], ['jump', 'Прыжок в коридор'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс']];
+const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'У маяка коридора'], ['jump', 'Прыжок в коридор'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'Новый корабль: осмотр']];
 function cpLoaded() { PAL.forEach((p, i) => { putAt(p, SHIP, HOLD[i]); p.where = 'hold'; p.slot = i; }); S.manifest = 2; PAPER.slot.visible = false; PAPER.stowed = true; S.loading = 2; }
 function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept = now - 120; paperRedraw(); }
 function cpFly(pos) { S.clamped = false; S.clear = true; RAMP.target = 0; SH.ramp = 0; P.mode = 'seat'; SHIP.position.copy(pos); SHIP.quaternion.identity(); }
@@ -192,6 +192,10 @@ function applyCheckpoint(cp) {
   else if (cp === 'receipt') {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now;
     P.mode = 'walk'; P.pos.copy(port(17.3, 0, 13)); P.yaw = -Math.PI / 2; P.pitch = -.15;
+  }
+  else if (cp === 'v2') {   // the K-12 v2 being built (#ship=v2): held still in open space, the pilot on the bridge; F stands up, the decks
+    // and the lifts can be walked (the ship counts as clamped: nothing flies), the docks are not built for it yet
+    cpAccepted(); cpFly(V(0, 9, -1100)); SH.vel.set(0, 0, 0); S.clamped = true; S.landed = false; P.mode = 'seat'; P.look.yaw = 0; P.look.pitch = SEAT_REST;
   }
   else if (cp === 'back') {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now - 200;
@@ -380,6 +384,7 @@ collectPicks();
     const begin = () => { started = true; $('start').hidden = true; $('keys').hidden = false; audioStart(); lockMouse(); };
     $('go').addEventListener('click', begin);
     $('go2').addEventListener('click', () => goHash('cp=seat&risk=' + S.risk + (/seal=\w+/.exec(HASH) ? '&' + /seal=\w+/.exec(HASH)[0] : '')));
+    { const b3 = $('goV2'); if (b3 && b3.addEventListener) b3.addEventListener('click', () => V2.on ? begin() : goHash('ship=v2&cp=v2')); }   // the new ship, being built
     for (const id of ['again', 'endAgain']) $(id).addEventListener('click', () => goHash('risk=' + S.risk + (/seal=\w+/.exec(HASH) ? '&' + /seal=\w+/.exec(HASH)[0] : '')));
     addEventListener('resize', resize); resize();
     placeCamera(0); redrawAll();
