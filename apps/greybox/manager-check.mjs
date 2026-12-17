@@ -1264,16 +1264,16 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   if (nodeFs.existsSync(rsFile)) {
     const rs = nodeFs.readFileSync(rsFile, 'utf8'), snake = {Socket8: 'socket8', Socket10: 'socket10', Socket13: 'socket13', TorxT20: 'torx_t20'};
     const blk = /pub const MODULE_SLOTS: \[SlotSpec; \d+\] = \[([\s\S]*?)\n\];/.exec(rs);
-    const slots = blk ? [...blk[1].matchAll(/slot\(\s*"(\w+)",\s*"([^"]+)",\s*\w+,\s*(None|Some\((\w+)\)),\s*(\d+),\s*&\[([\d,\s]*)\],/g)]
-      .map(m => ({key: m[1], name: m[2], tool: m[4] ? snake[m[4]] : null, n: Number(m[5]), under: m[6].split(',').map(x => x.trim()).filter(Boolean).map(Number)})) : [];
+    const slots = blk ? [...blk[1].matchAll(/slot\(\s*"(\w+)",\s*"([^"]+)",\s*\w+,\s*(None|Some\((\w+)\)),\s*(\d+),\s*&\[([\d,\s]*)\],\s*(\d+),/g)]
+      .map(m => ({key: m[1], name: m[2], tool: m[4] ? snake[m[4]] : null, n: Number(m[5]), under: m[6].split(',').map(x => x.trim()).filter(Boolean).map(Number), depth: Number(m[7])})) : [];
     const fn = name => { const m = new RegExp(`fn ${name}\\(self\\) -> [^{]+\\{\\s*match self \\{([\\s\\S]*?)\\n        \\}`).exec(rs); return m ? m[1] : ''; };
     const arms = text => Object.fromEntries([...text.matchAll(/(?:Tool::)?(\w+) => ("[^"]*"|[\d_]+),/g)].map(m => [m[1], m[2].startsWith('"') ? m[2].slice(1, -1) : Number(m[2].replace(/_/g, ''))]));
     const nm = arms(fn('name')), hd = arms(fn('head')), og = arms(fn('own_g'));
     const kindOf = {cover: 'Cover', driver: 'GateDriver', busbar: 'Busbar', stage_a: 'PowerStage', stage_b: 'PowerStage', stage_c: 'PowerStage', caps: 'CapBank', sensor: 'CurrentSensor', plate: 'ColdPlate'};
-    const ok = same(slots, SPEC.LAYERS.map(({key, name, tool, n, under}) => ({key, name, tool, n, under})))
+    const ok = same(slots, SPEC.LAYERS.map(({key, name, tool, n, under, depth}) => ({key, name, tool, n, under, depth})))
       && Object.entries(snake).every(([k, v]) => nm[k] === SPEC.TOOL_NAME[v] && hd[k] === SPEC.HEAD_TEXT[v])
       && SPEC.LAYERS.every(L => og[kindOf[L.key]] === L.g) && og.PowerModule === SPEC.MODULE_G;
-    check(ok, ok ? 'bench: the layers, what lies under what, the words of a refusal and the masses are those of the core (service.rs)' : `The core's module changed in service.rs: update the bench`, `${slots.length} slots`);
+    check(ok, ok ? 'bench: the layers, what lies under what, their depth (the tier of the stand), the words of a refusal and the masses are those of the core (service.rs)' : `The core's module changed in service.rs: update the bench`, `${slots.length} slots`);
   }
 
   const Wk = A.works, s = A.shop.s, me = Wk.me(), H = Wk.H, wp = Wk.wp;
@@ -1288,7 +1288,10 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   // a place on a layer where no screw is and the eyes can see it from the bench (the driver board hides part of the busbar)
   const top = li => li === 2 ? K.layers[2].localToWorld(new REAL.Vector3(-0.16, 0.01, 0)) : li === 4 ? K.layers[4].localToWorld(new REAL.Vector3(0, 0.03, 0)) : K.layers[li].children.at(-1);
   const E = () => { press('KeyE'); if (H.tool && H.hand !== null) mixed++; };
-  walk([-3, 16], [0, 14.5], [0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
+  // the place of the worker: the mat in front of the module (until 17.12.2026 the middle of the bench, where the people
+  // of the model stand; from there the top tier of the new stand is out of reach)
+  const MATP = [B.x + Wk.MAT[0], B.z + Wk.MAT[1]];
+  walk([-3, 16], [0, 14.5], [0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], MATP);
   const store = () => s.stock + s.crate[b];   // the kits for this bench: in its crate and in the store (the runner brings them from one to the other)
   const tapKit = () => { const n = store(); eyeOn(K.crate); const l = A.label; A.key('KeyE', true); const d = store() - n; tick(); A.key('KeyE', false); tick(); return [d, l]; };
   const [d0, l0] = tapKit();
@@ -1298,7 +1301,7 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   check(A.gazeHit && A.gazeHit.kind === 'clock', 'worker: at the gate the eyes find the reader', A.label || '');
   press('KeyE');
   check(H.clocked, 'worker: E opens the shift', A.note);
-  walk([0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
+  walk([0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], MATP);
   // the kit comes out of its crate: one kit less in the store, the module lies closed on the bench, the stage B in the tray of the kit
   const [d1, l1] = tapKit();
   const atK = li => wp.at[li];
@@ -1338,7 +1341,9 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
     return w === `F${li}.${n}` && wp.tight[li][n] !== was;
   };
   const all = (li, want) => { let ok = true; for (let n = 0; n < SPEC.LAYERS[li].n; n++) if (wp.tight[li][n] !== want) ok = screw(li, n) && ok; return ok; };
-  const spot = (li, to) => to === 'hull' ? K.modG.children[0] : to === 'ktray' ? K.ktray : li === 0 ? K.shelf : K.table;
+  // a tier of the stand: the front of its board, the part the tier above leaves in sight
+  const tierAim = d => { const t = K.tiers[d - 1], p = t.position.clone(); p.y += 0.015; p.z += -t.scale.z / 2 + 0.05; return K.g.localToWorld(p); };
+  const spot = (li, to) => to === 'hull' ? K.modG.children[0] : to === 'ktray' ? K.ktray : tierAim(SPEC.LAYERS[li].depth);
   const move = (li, to) => { bare(); const w = eyeOn(top(li)); E(); const took = H.hand === li; eyeOn(spot(li, to)); E(); return w === 'L' + li && took && wp.at[li] === (to === 'hull' ? 'mod' : to === 'ktray' ? 'kit' : 'stand'); };
 
   // the refusals: a bare hand, the wrong tool, a tool in the hand for a part
@@ -1381,7 +1386,7 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   check(H.hand === 0 && wp.at[0] === 'hand', 'worker: with a free hand E takes the cover');
   press('Digit1');
   check(H.tool === null && H.hand === 0 && /рука занята/.test(A.note), 'worker: a part in the hand and a tool never together: the belt does not give a tool to a hand that holds the cover', A.note);
-  eyeOn(K.shelf); E();
+  eyeOn(spot(0, 'stand')); E();
   check(wp.at[0] === 'stand' && H.hand === null, 'worker: the cover goes onto the stand beside the bench');
   // the layers under the cover: the stage B does not go in while the driver board and the busbar are there
   eyeOn(top(4)); E();
@@ -1463,8 +1468,124 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
     check(badp.length === 0, 'worker: the module at another bench is built from the same numbers', badp.join(', '));
     p.acc = 0.2;
   }
+  // 21b. The techcard and the whole module (Миша, 17.12.2026: «сделай подробный гайд в игре как все разбирается и
+  //      собирается, проверь чтобы можно было до всего дотянуться и просто»). All from the mat in front of the module:
+  //      the eyes find each thing first and within reach; a body that does only what the screen «Техкарта СМ-4» over
+  //      the bench says makes a module from a kit, and again from the whole module taken apart down to the cold plate.
+  {
+    const misses = [], hidden = new Set(), texts = p => p.canvas.getContext('2d').texts.join(' | ');
+    let farG = 0, farGWhat = '', acts = 0, shown = 0, marks = 0;
+    const find = (o, want) => {
+      const w = o.isVector3 ? o : wpos(o), d = w.distanceTo(eye()); aimAt(w);
+      const what = A.gazeHit && A.gazeHit.kind === 'wp' ? A.gazeHit.u.what : '';
+      if (d > farG) { farG = d; farGWhat = String(want); }
+      const ok = (want instanceof RegExp ? want.test(what) : what === want) && d <= REACH_M;
+      if (!ok) misses.push(`${want} → ${what || A.label || 'nothing'} (${d.toFixed(2)} m)`);
+      return ok;
+    };
+    // a point of a layer the eyes see: its top (the middle, then off the middle, clear of a screw on it), then its front face
+    const layerAim = li => {
+      const lg = K.layers[li], [sx, sy, sz] = SPEC.SLOT_BOX[SPEC.LAYERS[li].key][1], t = sy / 2, c = wp.at[li];
+      const pts = [[0, t, -sz / 2 + Math.min(0.04, sz * 0.2)], [0, t, 0], [-sx * 0.4, t, 0], [sx * 0.4, t, 0], [0, t, -sz * 0.3], [0, 0, -sz / 2]];
+      if (c !== 'stand') pts.push(pts.shift());
+      for (const q of pts) { const v = lg.localToWorld(new REAL.Vector3(...q)); aimAt(v); if (A.gazeHit && A.gazeHit.u && A.gazeHit.u.what === 'L' + li) return v; }
+      return lg.localToWorld(new REAL.Vector3(...pts[0]));
+    };
+    check(at(...MATP, 0.3) && !wp.mod, 'worker: the body stands on the mat in front of the module', `at (${A.P.pos.x.toFixed(2)}, ${A.P.pos.z.toFixed(2)})`);
+    const fixed = [[K.crate, 'kit'], ...K.board.map(t => [t.outline, 'T' + t.tool]), [K.ktray, 'ktray'], [K.button, 'test'], [Wk.live.mesh, 'card'], ...[1, 2, 3, 4].map(d => [tierAim(d), 'stand' + d])];
+    const seen = fixed.map(([o, w]) => find(o, w));
+    check(seen.every(Boolean) && fixed.length === 12, 'worker: from the mat the eyes find first and within reach the crate of kits, the four tools of the shadow board, the tray of the kit, the button «Тест», the techcard and the four tiers of the stand',
+      `${misses.join('; ') || 'all found'}; farthest ${farG.toFixed(2)} m (${farGWhat})`);
+    bare(); find(Wk.live.mesh, 'card');
+    check(/^Техкарта СМ-4 · Сейчас: Возьмите комплект: E на ящике у стенда разборки$/.test(A.label || '') && Wk.live.mesh.visible && !Wk.cards[b].visible && Wk.cards.filter(m => m.visible).length === A.BENCH.length - 1,
+      'techcard: over your bench a screen of its own says the next act; the other benches show the order without marks', A.label || '');
+    // a fastener: the eyes on its head, or higher on the place where the hand finds it (a head behind a part: the far
+    // nut of the capacitor bank lies behind the bank, its place reaches over the bank); byPart: E held on the part itself
+    const seenF = new Set();
+    let byPart = 0;
+    const headAim = (li, n) => {
+      const f = K.heads[li][n].hit, c = wpos(f), h = f.scale.y / 2;
+      for (const k of [0, 0.5, 0.8]) { const v = c.clone(); v.y += h * k; aimAt(v); if (A.gazeHit && A.gazeHit.u && A.gazeHit.u.what === `F${li}.${n}`) return v; }
+      return c;
+    };
+    const turnOne = (li, n, part = false) => {
+      const was = wp.tight[li][n];
+      if (part) { find(layerAim(li), 'L' + li); byPart++; }
+      else if (find(headAim(li, n), `F${li}.${n}`)) seenF.add(`F${li}.${n}`);
+      else { misses.pop(); hidden.add(`F${li}.${n}`); find(layerAim(li), 'L' + li); }
+      A.key('KeyE', true); tick(frames(Wk.turnS(was))); A.key('KeyE', false); tick(1);
+      return wp.tight[li][n] !== was;
+    };
+    const toolFor = t => { if (H.tool === t) return; if (H.at[t] === 'belt') { press('Digit' + (H.belt.indexOf(t) + 1)); return; } if (H.tool) { press('KeyQ'); return; } find(K.board.find(x => x.tool === t).outline, 'T' + t); E(); };
+    // one act, as the screen says it: the body reads the screen (its act, its marks), then does that and nothing else
+    const nows = [];
+    let partTurns = false;
+    function act() {
+      const G = Wk.guide(), P = Wk.plan(), tx = texts(Wk.live);
+      acts++; nows.push(G.now);
+      if (tx.includes(G.now.slice(0, 30)) && tx.includes('СЕЙЧАС')) shown++;
+      if (G.cur < 0 || texts(Wk.live).split(' | ').filter(t => t === '✓').length === G.cur) marks++;
+      if (!wp.mod) { if (H.tool) press('KeyQ'); else { find(K.crate, 'kit'); E(); } return; }
+      const hd = H.hand;
+      if (hd !== null) { if (P.do === 'on' && P.li === hd) find(spot(hd, 'hull'), /^(mod|L\d|hole\d)$/); else find(tierAim(SPEC.LAYERS[hd].depth), /^(stand\d|L\d)$/); E(); return; }
+      if (P.do === 'test') { find(K.button, 'test'); E(); return; }
+      const L = SPEC.LAYERS[P.li];
+      if (P.do === 'loosen' || P.do === 'tighten') { if (H.tool !== L.tool) toolFor(L.tool); else turnOne(P.li, wp.tight[P.li].findIndex(t => t !== (P.do === 'tighten')), partTurns && P.li === 6); return; }
+      if (H.tool) { press('KeyQ'); return; }
+      find(layerAim(P.li), 'L' + P.li); E();
+    }
+    // a kit, and the techcard alone to the test
+    let pieces0 = me.pieces, guard = 0;
+    const paints0 = Wk.live.paints;
+    while (me.pieces === pieces0 && guard++ < 300) act();
+    const idle0 = Wk.live.paints; tick(120);
+    const want = ['Возьмите комплект', /^Возьмите отвёртку T20 (со щита|с пояса)/, 'Винты крышки: выкручено', 'Снимите крышку', 'Положите крышку на стенд, слой 1', /^Возьмите ключ 10 (со щита|с пояса)/, 'Гайки шины: выкручено',
+      'Снимите плату драйверов', 'Положите шину на стенд, слой 2', 'Возьмите силовой ключ B из лотка комплекта', 'Поставьте силовой ключ B на место', 'Винты ключа B: затянуто', 'Гайки шины: затянуто', 'Поставьте крышку на место', 'Винты крышки: затянуто', 'Модуль собран: нажмите «Тест»'];
+    const lost = want.filter(w => !nows.some(t => w instanceof RegExp ? w.test(t) : t.startsWith(w)));
+    check(me.pieces === pieces0 + 1 && /годен/.test(A.note) && lost.length === 0 && misses.length === 0 && farG <= REACH_M,
+      'techcard: a body that only does what the screen says takes a kit to a module that passes the test, every thing it names found from the mat within reach', `${acts} acts; ${lost.join(', ') || 'every act named'}; ${misses.join('; ')}; ${A.note}`);
+    check(shown === acts && marks === acts, 'techcard: at every act the screen shows it under «СЕЙЧАС», and the order of the shift is ticked up to it', `${shown}/${marks} of ${acts}`);
+    check(Wk.live.paints - paints0 <= acts && Wk.live.paints === idle0, 'techcard: the screen is painted again only when the work changed (not while the hands wait)', `${Wk.live.paints - paints0} paints for ${acts} acts, ${Wk.live.paints - idle0} in 120 idle frames`);
+    // the whole module apart, down to the cold plate (until 17.12.2026 the layers under the busbar were «Заводской узел»)
+    if (H.tool) press('KeyQ');
+    find(K.crate, 'kit'); E();
+    const deep = () => [...SPEC.LAYERS.keys()].sort((x, y) => SPEC.LAYERS[y].depth - SPEC.LAYERS[x].depth || x - y).find(li => wp.at[li] === 'mod');
+    const freeOne = li => {
+      const c = SPEC.LAYERS[li].under.filter(x => wp.at[x] === 'mod'), cv = c.find(x => wp.tight[x].some(Boolean)) ?? c[0];
+      if (cv !== undefined) return freeOne(cv);
+      const L = SPEC.LAYERS[li];
+      if (wp.tight[li].some(Boolean)) { if (H.tool !== L.tool) return toolFor(L.tool); return turnOne(li, wp.tight[li].findIndex(Boolean)); }
+      if (H.tool) return press('KeyQ');
+      find(layerAim(li), 'L' + li); E();
+      if (H.hand !== null) { find(tierAim(SPEC.LAYERS[H.hand].depth), /^(stand\d|L\d)$/); E(); }
+    };
+    guard = 0;
+    while (deep() !== undefined && guard++ < 300) freeOne(deep());
+    const off = [];
+    SPEC.LAYERS.forEach((L, li) => {
+      if (li === 4) return;
+      const q = K.g.worldToLocal(wpos(K.layers[li])), [p0] = Wk.STAND[li], tierY = Wk.TIER[L.depth - 1].y;
+      if (wp.at[li] !== 'stand' || Math.hypot(q.x - p0[0], q.y - p0[1], q.z - p0[2]) > 1e-3 || q.y < tierY || q.y > tierY + 0.12) off.push(L.key);
+    });
+    check(wp.at[8] === 'stand' && wp.at[4] === 'kit' && off.length === 0 && misses.length === 0,
+      'worker: the whole module comes apart at the bench, as in Alex\'s hall: all eight layers of the kit, the cold plate last, each onto the tier of its depth (the cover on the top tier, the plate on the lowest)', `${wp.at.join()}; ${off.join(', ')}; ${misses.join('; ')}`);
+    const nF = SPEC.LAYERS.reduce((a, L) => a + L.n, 0);
+    check(hidden.size === 0 && seenF.size === nF && nF === 25, 'worker: every screw and nut of the nine layers (25) is found first by the eyes from the mat, within reach; the far nut of the capacitor bank where it reaches over the bank',
+      `${seenF.size} of ${nF} found; hidden: ${[...hidden].join(', ') || 'none'}`);
+    acts = 0; shown = 0; marks = 0; nows.length = 0; pieces0 = me.pieces; guard = 0; farG = 0; partTurns = true;
+    const capsBefore = wp.tight[6].filter(Boolean).length;
+    while (me.pieces === pieces0 && guard++ < 400) act();
+    check(capsBefore === 0 && byPart === 2, 'worker: E held on a part with its tool in the hand turns its next fastener: the two nuts of the capacitor bank are driven with the eyes on the bank', `${byPart} turns by the part`);
+    check(me.pieces === pieces0 + 1 && /годен/.test(A.note) && misses.length === 0 && farG <= REACH_M && shown === acts && nows.some(t => /^Возьмите плиту охлаждения со стенда, слой 4/.test(t)),
+      'techcard: from the whole module apart the screen alone leads back, the plate first and the cover last, to a module that passes the test', `${acts} acts; ${misses.join('; ')}; ${A.note}`);
+  }
   press('KeyV'); toLive(); chooseTab('me'); tick(3);
   check(A.proj.on && A.proj.view === 'me' && !A.zones().some(z => z.lever || z.ask || z.person), 'worker: the visor has «Моя смена»; the levers of the manager are there to read, not to pull');
+  {
+    const vt = A.visor.sv.canvas.getContext('2d').texts;
+    check(vt.some(t => t.startsWith('Сейчас: ') && Wk.guide().now.startsWith(t.slice(8, 30))) && vt.filter(t => /^[✓\d]+  /.test(t)).length >= Wk.SHIFT.length - 2,
+      'worker: «Моя смена» in the visor reads the same techcard: the next act and the order of the shift', vt.filter(t => /^Сейчас|^[✓\d]+  /.test(t)).slice(0, 4).join(' | '));
+  }
   press('KeyV');
   walk([B.x + 1.35, B.stand.z], [B.x + 1.35, 4], [0, 4], [0, 11.2]);
   aimAt(A.reader.position); press('KeyE');
