@@ -1,0 +1,1067 @@
+
+// ---------- state ----------
+const S = {
+  hand: [], stock: {}, uid: 1, serial: 1, items: [], rack: [null, null, null, null, null, null],
+  tray: { hand: [], ship: [] }, mode: null, grab: null, cable: null, hold: null, trig: null,
+  proof: { item: null, busy: false }, range: null, ship: null, allOpen: false, slow: 1, slowT: 0,
+  skill: { good: 0, screw: false }, flags: {}, course: { i: 0, doneT: 0 }, example: false, pip: true,
+  door: 0, doorT: 0, timers: [], clock: 0, log: [], loose: {}, recoil: 0, shake: 0, scope: false,
+};
+MAT_ORDER.forEach(m => { S.stock[m + ':2'] = GRADES[2].lim; });
+function stockLeft(mk, gi) { return GRADES[gi].lim === Infinity ? Infinity : (S.stock[mk + ':' + gi] || 0); }
+const after = (sec, fn) => S.timers.push({ t: S.clock + sec, fn });
+const pad = n => String(n).padStart(4, '0');
+const dirty = new Set();
+const mark = (...b) => b.forEach(x => dirty.add(x));
+const STD_UNLOCK = { mag9: 2, mag57: 3, mag127: 3, scope: 3, scope8: 3, cell: 4, cell2: 6, magS: 6, belt: 8, cass: 8, cellS: 8, cellS2: 8, dir: 8 };
+const typeOpen = t => S.allOpen || TYPES[t].unlock <= S.course.i + 1;
+const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= S.course.i + 1;
+const shipOpen = () => S.allOpen || S.course.i >= 7;
+// a flag keeps the time it was last raised: a lesson counts only what happened after it began
+function flag(f) { S.flags[f] = S.clock || 1e-6; mark('course', 'goal'); }
+
+// ---------- messages ----------
+let sayTimer = 0;
+function say(text, kind = 'info') {
+  S.log.push(text); if (TEST) return;
+  const el = $('say'); el.textContent = text; el.className = 'say show ' + kind; sayTimer = 7 + text.length / 40;
+  if (kind === 'error') sfx('error');
+}
+function journal(text) {
+  if (TEST) return; const ul = $('journal'); if (!ul) return; const li = document.createElement('li');
+  const d = new Date(); li.innerHTML = `<b>${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</b> ${text}`; ul.prepend(li);
+}
+
+// ---------- parts ----------
+// a made part remembers its material, grade and parameters; a standard module only its id
+function makePart(type, p, mat, gi, scale) {
+  const q = GRADES[gi].q, part = { uid: S.uid++, type, p: Object.assign({}, p), mat, gi, q, scale, std: null };
+  part.name = partName(type, p, scale); part.kg = Math.round(partKg(type, p, mat, scale) * 100) / 100;
+  part.mesh = buildPartMesh(type, scale, null, p, mat, q);
+  part.screws = partScrews(type, p, scale).map(s => ({ pos: s, t: 0, state: 'out', mesh: null }));
+  part.ports = partPorts(type, p, scale); return part;
+}
+function makeStd(sid) {
+  const d = STD[sid], part = { uid: S.uid++, type: d.slot, std: sid, p: {}, mat: null, gi: 1, q: 500, scale: d.scale, name: d.name, kg: d.kg };
+  part.mesh = buildPartMesh(null, d.scale, sid); part.screws = partScrews(null, {}, d.scale, sid).map(s => ({ pos: s, t: 0, state: 'out', mesh: null }));
+  part.ports = partPorts(null, {}, d.scale, sid); return part;
+}
+const partLine = pt => pt.std ? `${pt.name}, стандарт Q500` : `${pt.name}, ${lc(MATS[pt.mat].name)} Q${pt.q}`;
+
+// ---------- hands: a stack, up to 25 kg ----------
+const handG = new T.Group(); camera.add(handG);
+const handTop = () => S.hand[S.hand.length - 1] || null;
+const handKg = () => S.hand.reduce((a, h) => a + (h.kind === 'ingot' ? 1 : h.kind === 'part' ? h.part.kg : h.item.kg), 0);
+const handWeapon = () => { const t = handTop(); return t && t.kind === 'weapon' ? t.item : null; };
+function handView() {
+  while (handG.children.length) handG.remove(handG.children[0]);
+  const h = handTop();
+  if (h) {
+    let m;
+    if (h.kind === 'ingot') { m = new T.Mesh(new T.BoxGeometry(.24, .055, .09), matFor(h.mat, GRADES[h.gi].q)); m.position.set(.19, -.19, -.42); m.rotation.set(.2, -.3, .1); }
+    else if (h.kind === 'part') {
+      const pm = h.part.mesh; pm.position.set(0, 0, 0); pm.rotation.set(0, 0, 0); pm.scale.setScalar(1);
+      const s = sizeOf(pm), k = clamp(.26 / Math.max(s.x, s.y, s.z, .01), .02, 3); pm.scale.setScalar(k);
+      m = new T.Group(); m.add(pm); m.position.set(.2, -.19, -.45); m.rotation.set(.15, .5, 0);
+    } else { m = h.item.group; poseInHand(h.item); }
+    handG.add(m);
+  }
+  if (!TEST) { const el = $('hand'); el.innerHTML = S.hand.length ? handLabel() : ''; el.className = S.hand.length ? 'hand show' : 'hand'; }
+  mark('goal', 'range');
+}
+function handLabel() {
+  const name = h => h.kind === 'ingot' ? `${MATS[h.mat].name}, Q${GRADES[h.gi].q}` : h.kind === 'part' ? h.part.name : `${h.item.name} №${h.item.no}`;
+  const top = handTop(), rest = S.hand.slice(0, -1);
+  return `<b>В руке: ${name(top)}</b>${rest.length ? `<span>ещё ${rest.length}: ${rest.map(name).join(', ')}</span>` : ''}<span>${fmt(handKg(), 1)} из ${HAND_KG} кг</span>`;
+}
+function canCarry(kg) {
+  if (handWeapon()) { say('В руках оружие: сначала положи его (Q кладёт в пирамиду).', 'error'); return false; }
+  if (S.hand.length >= 6) { say('Руки заняты: шесть предметов за раз. Q кладёт верхний на место.', 'error'); return false; }
+  if (handKg() + kg > HAND_KG) { say(`Тяжело: в руках ${fmt(handKg(), 1)} кг, а это ещё ${fmt(kg, 1)}. Руками до ${HAND_KG} кг.`, 'error'); return false; }
+  return true;
+}
+function handPush(h) { S.hand.push(h); handView(); }
+function returnHand() {
+  const h = S.hand.pop(); if (!h) return say('В руках пусто.');
+  if (h.kind === 'ingot') { if (h.gi === 2) S.stock[h.mat + ':2']++; mark('bins'); sfx('pick'); say(`${MATS[h.mat].name} вернулась на стеллаж.`); }
+  else if (h.kind === 'part') {
+    if (h.part.std) { sfx('pick'); say(`${h.part.name} вернулся на полку стандарта.`); }
+    else if (trayAdd(h.part.scale, h.part)) { sfx('pick'); say(`${h.part.name} лежит на ${h.part.scale === 'hand' ? 'коврике малого верстака' : 'ложементе у стапеля'}.`); }
+    else { S.hand.push(h); return say('Лоток верстака полон: освободи место или сдай деталь в лом.', 'error'); }
+  } else {
+    const free = S.rack.indexOf(null); if (free < 0) { S.hand.push(h); return say('Пирамида полна.', 'error'); }
+    rackPut(free, h.item); say(`${h.item.name} №${h.item.no} в пирамиде, ячейка ${free + 1}.`);
+  }
+  handView();
+}
+
+// ---------- material, standard shelf, scrap ----------
+function takeBin(mk, gi) {
+  if (stockLeft(mk, gi) <= 0) return say(`Отборная ${lc(MATS[mk].name)} кончилась: ${GRADES[2].lim} слитка на смену.`, 'error');
+  if (!canCarry(1)) return;
+  if (gi === 2) S.stock[mk + ':2']--; mark('bins'); sfx('pick'); flag('took_ingot');
+  handPush({ kind: 'ingot', mat: mk, gi });
+  const M_ = MATS[mk];
+  say(`${M_.name}, Q${GRADES[gi].q} ${GRADES[gi].name}. Прочность ${M_.strength} МПа, ток ${fmt(M_.cond * 100)}%, тепло ${fmt(M_.heat * 100)}%, ${fmt(M_.rho, 1)} г/см³. Неси на станок.`);
+}
+function takeShelf(sid) {
+  if (!stdOpen(sid)) return say(`${STD[sid].name} откроется позже по курсу. Галочка «Открыть всё» снимает ограничения.`, 'error');
+  const pt = makeStd(sid); if (!canCarry(pt.kg)) return;
+  handPush({ kind: 'part', part: pt }); sfx('pick'); flag('took_std');
+  say(`${pt.name}: модуль стандарта, Q500. Ставится без винтов, как в Star Citizen (решение 10).`);
+}
+function takeHeavyStd(sid) {
+  if (!shipOpen()) return say('Корабельный масштаб открывается восьмым уроком курса.', 'error');
+  if (craneBusy()) return say('Таль занята: дождись, пока она закончит.', 'error');
+  if (S.tray.ship.length >= 6) return say('Ложемент у стапеля полон.', 'error');
+  const pt = makeStd(sid), p = heavyG.localToWorld(heavyPos(STD_SHIP.indexOf(sid)).clone()); p.y += .6;
+  craneToBuffer(pt, p); say(`${pt.name}: ${pt.kg} кг, это больше 25 кг для рук. Таль несёт на ложемент у стапеля.`);
+}
+function scrapAct() {
+  if (!S.hand.length) return say('Лом принимает детали и оружие: материал вернётся на стеллаж.');
+  const h = S.hand.pop(); let back = [];
+  const scrapPart = pt => { if (!pt.std) { if (pt.gi === 2) S.stock[pt.mat + ':2']++; back.push(`${lc(MATS[pt.mat].name)} Q${pt.q}`); } };
+  if (h.kind === 'ingot') { if (h.gi === 2) S.stock[h.mat + ':2']++; back.push(lc(MATS[h.mat].name)); }
+  else if (h.kind === 'part') scrapPart(h.part);
+  else { const w = h.item.w; if (w.housing) scrapPart(w.housing); Object.values(w.parts).forEach(scrapPart); h.item.where = 'в ломе'; mark('pass'); journal(`${h.item.name} №${h.item.no} сдан в лом.`); }
+  sfx('heavy'); mark('bins'); handView();
+  say(back.length ? `В лом. На стеллаж вернулось: ${back.join(', ')}.` : 'Модуль стандарта сдан обратно на склад.');
+}
+
+// ---------- machines ----------
+function machineTray(m) { return m.out; }
+function openMachine(mid) {
+  const mc = MACHINES[mid], m = machines[mid];
+  if (mc.scale === 'ship' && !shipOpen()) return say(`${mc.name} делает корабельные детали: откроется восьмым уроком.`, 'error');
+  if (m.job) return say(`${mc.name} занят: ${lc(m.job.name)}, ещё около ${Math.ceil(m.job.dur - m.job.t)} с. Руки свободны.`);
+  const h = handTop();
+  if (!h || h.kind !== 'ingot') return say(`${mc.name} делает: ${mc.makes.map(t => lc(TYPES[t].name)).join(', ')}. Принеси материал со стеллажа.`);
+  if (m.out.length >= (mc.scale === 'ship' ? 4 : 3)) return say('Лоток станка полон: забери готовое.', 'error');
+  const types = mc.makes.filter(typeOpen);
+  if (!types.length) return say(`${mc.name}: по курсу его детали ещё впереди.`, 'error');
+  S.panel = { mid, type: types.includes(S.panel && S.panel.type) ? S.panel.type : types[0], p: null };
+  S.panel.p = defaultParams(S.panel.type, mc.scale);
+  if (!TEST) showMachinePanel();
+}
+function runMachine(mid, type, p) {
+  const mc = MACHINES[mid], m = machines[mid], h = handTop();
+  if (!h || h.kind !== 'ingot') return say('Нужен материал в руке.', 'error');
+  if (!mc.makes.includes(type) || !typeOpen(type)) return say('Этот станок такое не делает.', 'error');
+  if (m.job) return say('Станок занят.', 'error');
+  S.hand.pop(); handView();
+  const params = Object.assign(defaultParams(type, mc.scale), p || {});
+  const dur = machineTime(type, params, mc.scale), q = GRADES[h.gi].q;
+  m.job = { type, p: params, mat: h.mat, gi: h.gi, q, t: 0, dur, name: partName(type, params, mc.scale), snd: loop(m.kind) };
+  m.work.material = matFor(h.mat, q); m.work.visible = true;
+  sfx('click'); mark('mach_' + mid, 'goal'); S.panel = null; if (!TEST) hideMachinePanel();
+  say(`${mc.name}: ${lc(m.job.name)} из ${MATS[h.mat].in}, Q${q}. Около ${dur} с. Пока станок работает, руки свободны.`);
+}
+function machinesTick(dt) {
+  for (const id in machines) {
+    const m = machines[id], j = m.job; if (!j) continue;
+    j.t += dt; m.spin.rotation[m.kind === 'mill' ? 'y' : 'x'] += dt * (m.kind === 'wind' ? 9 : 30);
+    if (m.kind === 'mill') m.work.position.x = Math.sin(S.clock * 1.3) * .2;
+    if (m.kind === 'lathe' && !TEST && rand() < dt * 12) spark(m.g.localToWorld(new T.Vector3(id.endsWith('_s') ? .1 : .3, id.endsWith('_s') ? 1.25 : 1.45, .05)), 1, 0xffc070, true);
+    m.lamp.material = (S.clock * 2 % 1) < .5 ? M.lampO : M.black;
+    if (Math.floor(j.t * 4) !== Math.floor((j.t - dt) * 4)) mark('mach_' + id);
+    if (j.t >= j.dur) {
+      j.snd.stop(); m.job = null; m.lamp.material = M.lampO; m.work.visible = m.kind !== 'wind';
+      const pt = makePart(j.type, j.p, j.mat, j.gi, MACHINES[id].scale); putOnMachine(m, pt); sfx('ok');
+      flag('made_' + j.type); if (pt.scale === 'ship') flag('made_ship_' + j.type);
+      mark('mach_' + id, 'goal');
+      if (Math.hypot(P.x - m.g.position.x, P.z - m.g.position.z) < 9) say(`${MACHINES[id].name}: ${lc(pt.name)} готово, на лотке.`);
+    }
+  }
+}
+function putOnMachine(m, pt) {
+  const i = m.out.length; m.out.push(pt); pt.where = m.id;
+  const pos = m.trayPos(i); pt.mesh.rotation.set(0, Math.PI / 2, 0); pt.mesh.scale.setScalar(1); scene.add(pt.mesh); restOn(pt.mesh, pos.x, pos.y, pos.z);
+  pt.hit = new T.Mesh(new T.BoxGeometry(1, 1, 1), HIDE); scene.add(pt.hit); pickable(pt.hit, 'mpart:' + pt.uid, 2);
+  const s = sizeOf(pt.mesh); pt.hit.scale.set(Math.max(s.x, .25), Math.max(s.y, .2), Math.max(s.z, .25)); pt.hit.position.copy(pt.mesh.position);
+  S.loose[pt.uid] = pt; mark('mach_' + m.id);
+}
+function offMachine(pt) {
+  const m = machines[pt.where]; if (m) { m.out.splice(m.out.indexOf(pt), 1); m.out.forEach((q, i) => { const pos = m.trayPos(i); restOn(q.mesh, pos.x, pos.y, pos.z); q.hit.position.copy(q.mesh.position); }); mark('mach_' + m.id); }
+  scene.remove(pt.mesh); if (pt.hit) { scene.remove(pt.hit); unpick(pt.hit); pt.hit = null; } delete S.loose[pt.uid]; pt.where = null;
+}
+function takeMachinePart(uid) {
+  const pt = S.loose[uid]; if (!pt) return;
+  if (pt.kg > HEAVY_KG) {
+    if (craneBusy()) return say('Таль занята: дождись, пока она закончит.', 'error');
+    if (S.tray.ship.length >= 6) return say('Ложемент у стапеля полон.', 'error');
+    const src = pt.mesh.position.clone(); offMachine(pt); craneToBuffer(pt, src);
+    return say(`${pt.name}: ${pt.kg} кг. Руками до 25 кг, дальше таль: несёт на ложемент у стапеля.`);
+  }
+  if (!canCarry(pt.kg)) return;
+  offMachine(pt); handPush({ kind: 'part', part: pt }); sfx('pick');
+  say(`${partLine(pt)}, ${fmt(pt.kg, 2)} кг. Неси на ${pt.scale === 'hand' ? 'малый верстак' : 'стапель'}.`);
+}
+
+// ---------- the hoist ----------
+function craneBusy() { return !!(crane.anim && crane.anim.length) || !!crane.load; }
+function craneGrab(pt) { crane.load = pt; const mm = pt.mesh; mm.position.set(0, 0, 0); mm.rotation.set(0, Math.PI / 2, 0); craneLoad.add(mm); const s = sizeOf(mm); mm.position.y = -s.y / 2 - .05; sfx('heavy'); }
+function craneToBuffer(pt, src) {
+  const i = S.tray.ship.length, dst = traySpot.ship(i); pt.reserved = true;
+  crane.anim = [
+    { x: src.x, z: src.z, y: 4.6 }, { x: src.x, z: src.z, y: src.y + .6, then: () => craneGrab(pt) },
+    { x: src.x, z: src.z, y: 4.2 }, { x: dst.x, z: dst.z, y: 3.4 },
+    { x: dst.x, z: dst.z, y: dst.y + .9, then: () => { craneLoad.remove(pt.mesh); crane.load = null; pt.reserved = false; trayAdd('ship', pt); sfx('thud'); mark('goal'); } },
+    { x: dst.x, z: dst.z, y: 4.4 },
+  ];
+  mark('goal');
+}
+function craneTick(dt) {
+  if (crane.anim && crane.anim.length) {
+    const w = crane.anim[0], dx = w.x - crane.hx, dz = w.z - crane.hz, dy = w.y - crane.hy, d = Math.hypot(dx, dz, dy), st = dt * 2.6;
+    if (!crane.snd) crane.snd = loop('hoist');
+    if (d <= st) { crane.hx = w.x; crane.hz = w.z; crane.hy = w.y; crane.anim.shift(); if (w.then) w.then(); if (!crane.anim.length) { crane.snd.stop(); crane.snd = null; } }
+    else { crane.hx += dx / d * st; crane.hz += dz / d * st; crane.hy += dy / d * st; }
+  }
+  craneBridge.position.x = crane.hx; craneTrolley.position.set(crane.hx, 5.3, crane.hz);
+  const cl = 5.15 - crane.hy; craneCable.scale.y = Math.max(.01, cl); craneCable.position.set(crane.hx, 5.15 - cl / 2, crane.hz); craneHook.position.set(crane.hx, crane.hy, crane.hz);
+  pendant.position.set(crane.hx + .3, 4.2, crane.hz); pendantBox.position.set(crane.hx + .3, 3.25, crane.hz);
+}
+
+// ---------- benches: the build on the vise or the cradle ----------
+const benchPick = [];
+function bpick(o, id, pri) { o.traverse(c => { if (c.isMesh) { c.userData.pick = id; c.userData.pri = pri; benchPick.push(c); } }); return o; }
+function bunpick(o) { o.traverse(c => { const i = benchPick.indexOf(c); if (i >= 0) benchPick.splice(i, 1); }); }
+function newBuild(scale) {
+  const w = { scale, housing: null, parts: {}, cables: [], logic: { mode: 1, cut: 0, auto: false }, group: new T.Group(), item: null, rings: {}, anim: [] };
+  (scale === 'hand' ? benchSmall : benchMed).add(w.group); return w;
+}
+S.wpn = { hand: newBuild('hand'), ship: newBuild('ship') };
+const U = sc => SC[sc].u;
+function trayAdd(sc, pt) {
+  const t = S.tray[sc]; if (t.length >= (sc === 'hand' ? 12 : 6)) return false;
+  t.push(pt); pt.where = 'tray'; scene.add(pt.mesh); pt.mesh.scale.setScalar(1); layoutTray(sc); mark('bench', 'goal'); return true;
+}
+function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); scene.remove(pt.mesh); layoutTray(pt.scale); pt.where = null; }
+function layoutTray(sc) {
+  S.tray[sc].forEach((pt, i) => {
+    const p = traySpot[sc](i); bunpick(pt.mesh); pt.mesh.rotation.set(0, sc === 'hand' ? Math.PI / 2 : Math.PI / 2, 0);
+    if (pt.mesh.parent !== scene) scene.add(pt.mesh); restOn(pt.mesh, p.x, p.y, p.z); bpick(pt.mesh, 'tray:' + pt.uid, 2);
+  });
+}
+// put whatever of this scale is in the hands onto the bench tray
+function unloadHands(sc) {
+  let n = 0, left = [];
+  for (const h of S.hand) { if (h.kind === 'part' && h.part.scale === sc && trayAdd(sc, h.part)) n++; else left.push(h); }
+  S.hand = left; handView(); return n;
+}
+function benchAct(sc) {
+  if (sc === 'ship' && !shipOpen()) return say('Стапель для корабельных орудий: откроется восьмым уроком курса.', 'error');
+  const it = handWeapon();
+  if (it) {
+    if (it.scale !== sc) return say('Это оружие другого масштаба.', 'error');
+    const w = S.wpn[sc]; if (w.housing) return say('Тиски заняты: сними текущую сборку или сдай её детали.', 'error');
+    S.hand.pop(); handView(); mountItem(it);
+  }
+  const wrong = S.hand.filter(h => h.kind === 'part' && h.part.scale !== sc).length;
+  const n = unloadHands(sc);
+  if (n) { sfx('clack'); say(`${n === 1 ? 'Деталь' : n + ' детали'} на ${sc === 'hand' ? 'коврике' : 'ложементе'}.${wrong ? ' Детали другого масштаба остались в руках.' : ''}`); }
+  enterBench(sc);
+}
+function bufferAct() {
+  if (!shipOpen()) return say('Ложемент для деталей стапеля: откроется восьмым уроком.', 'error');
+  const n = unloadHands('ship'); if (n) { sfx('heavy'); say(`${n === 1 ? 'Деталь' : n + ' детали'} на ложементе. Нажми на стапель, чтобы собирать.`); } else say('Ложемент: сюда таль кладёт тяжёлые детали стапеля, сюда же кладутся лёгкие из рук.');
+}
+// ---------- bench mode: the camera goes to the work, the cursor is free ----------
+const BV = { yaw: 0, pitch: .42, dist: .6, swivel: 0, target: new T.Vector3(), saved: null, zoom: 1, fit: null, fitT: 0, off: 0, hy: 0, hp: 0, zk: 1 };
+// The camera frames the weapon itself, not the vise: the box of the housing and its parts, fitted into the part of the
+// screen that panels leave free (critique ПВ-024 §4.2: the pistol filled 9% of the frame, the vise and the shop the rest).
+function weaponBox(w) {
+  const b = new T.Box3(); if (!w.housing) return b; w.group.updateMatrixWorld(true);
+  b.expandByObject(w.housing.mesh); for (const k in w.parts) b.expandByObject(w.parts[k].mesh); return b;
+}
+function freeZone() {
+  const st = TEST ? null : $('stage'); const W = st ? st.clientWidth : 1600, Hh = st ? st.clientHeight : 900;
+  let x0 = 0, x1 = W, y0 = 0, y1 = H_ZONE_BOTTOM(Hh);
+  if (st && st.getBoundingClientRect) try { const sr = st.getBoundingClientRect(); for (const id of ['bench', 'course', 'pipLens']) { const e = $(id); if (!e || !e.getBoundingClientRect || (typeof getComputedStyle === 'function' && (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity < .05))) continue; const r = e.getBoundingClientRect(); if (!r || !(r.width >= 2)) continue; const cx = r.left + r.width / 2 - sr.left; if (cx < W / 2) x0 = Math.max(x0, r.right - sr.left + 8); else x1 = Math.min(x1, r.left - sr.left - 8); } } catch (e) { }
+  if (!(W > 10) || !(Hh > 10)) return { W: 1600, H: 900, x0: 0, x1: 1600, y0: 0, y1: 844 };
+  return { W, H: Hh, x0, x1, y0, y1 };
+}
+// The free part of the screen is not one rectangle: the course card is short, so under it the view runs to the right
+// edge. Two candidate zones, between the panels and under the short ones; the camera takes whichever shows the weapon
+// larger (acceptance of v3: a pistol held to the narrow middle filled 13% of the frame by pixels).
+function freeZones() {
+  const z = freeZone(), out = [z];
+  if (TEST || typeof document === 'undefined') return out;
+  try {
+    const st = $('stage'), sr = st.getBoundingClientRect(); let bottom = 0, any = false, tall = false;
+    for (const id of ['course', 'pipLens', 'pipScope', 'pipCam']) {
+      const e = $(id); if (!e || !e.getBoundingClientRect) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) continue;
+      const r = e.getBoundingClientRect(); if (!(r.width >= 2) || r.left + r.width / 2 - sr.left < z.W / 2) continue; any = true;
+      if (r.bottom - sr.top > z.H * .45) tall = true; bottom = Math.max(bottom, r.bottom - sr.top);
+    }
+    if (any && !tall) out.push({ W: z.W, H: z.H, x0: z.x0, x1: z.W - 16, y0: bottom + 10, y1: z.y1 });
+  } catch (e) { }
+  return out;
+}
+function H_ZONE_BOTTOM(Hh) { return Hh - 56; } // the say line lives in the bottom strip
+const fitCam = new T.PerspectiveCamera(62, 16 / 9, .01, 100);
+// distance at which the box spans `fw` of the screen width or `fh` of its height, whichever comes first
+function fitDistance(b, dir, fw, fh, aspect, fov) {
+  const c = new T.Vector3(); b.getCenter(c); fitCam.fov = fov || camera.fov; fitCam.aspect = aspect; fitCam.updateProjectionMatrix();
+  let d = Math.max(.15, b.getSize(new T.Vector3()).length() * 1.2);
+  for (let it = 0; it < 3; it++) {
+    fitCam.position.copy(c).addScaledVector(dir, d); fitCam.lookAt(c); fitCam.updateMatrixWorld();
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9; const v = new T.Vector3();
+    for (const X of [b.min.x, b.max.x]) for (const Y of [b.min.y, b.max.y]) for (const Z of [b.min.z, b.max.z]) { v.set(X, Y, Z).project(fitCam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    const sw = (x1 - x0) / 2, sh = (y1 - y0) / 2; d *= Math.max(sw / fw, sh / fh);
+  }
+  return { d, c };
+}
+// The frame is fitted to what is drawn, not to a box: points sampled from the visible meshes of the weapon (socket rings,
+// tags, sprites and hidden helpers left out). A box's corners project far outside a long, thin weapon seen at an angle,
+// so the box said 32% of the frame where the pixels said 13% (acceptance of v3, 17 Dec).
+const _wp = new T.Vector3();
+function drawn(c) { const m = c.material; return c.isMesh && c.geometry && c.geometry.attributes && c.geometry.attributes.position && !(c.userData && (c.userData.tag || c.userData.ring)) && !(m && !Array.isArray(m) && (m.visible === false || m.transparent || m.depthTest === false)); }   // socket rings and ghosts are see-through: they are hints, not the weapon
+function weaponPts(w, root) {
+  const out = []; const roots = root ? [root] : w.housing ? [w.housing.mesh, ...Object.values(w.parts).map(p => p.mesh)] : [];
+  for (const r of roots) { r.updateMatrixWorld(true); r.traverse(c => {
+    if (!drawn(c)) return; for (let o = c; o && o !== r.parent; o = o.parent) if (!o.visible || o.userData.ring || o.userData.tag) return;
+    const pa = c.geometry.attributes.position, step = Math.max(1, Math.floor(pa.count / 160));
+    for (let i = 0; i < pa.count; i += step) out.push(_wp.fromBufferAttribute(pa, i).applyMatrix4(c.matrixWorld).clone());
+  }); }
+  // the grip clamped in the vise jaws does not show in the frame, so it must not widen the fit
+  if (!root && w.scale === 'hand') { const jb = new T.Box3().setFromObject(jawL).union(new T.Box3().setFromObject(jawR)).expandByScalar(.004); return out.filter(v => !jb.containsPoint(v)); }
+  return out;
+}
+// distance and aim point at which the drawn points span `fw` of the screen width or `fh` of its height, whichever comes
+// first, with the rectangle of the points (not the box centre) in the middle of the view
+function fitPoints(pts, dir, fw, fh, aspect, fov) {
+  if (!pts.length) return null;
+  const c = new T.Vector3(); for (const v of pts) c.add(v); c.multiplyScalar(1 / pts.length);
+  fitCam.fov = fov || camera.fov; fitCam.aspect = aspect; fitCam.updateProjectionMatrix();
+  let r = 0; for (const v of pts) r = Math.max(r, v.distanceTo(c)); let d = Math.max(.15, r * 2.4);
+  const v = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3(); let a = 0;
+  for (let it = 0; it < 5; it++) {
+    fitCam.position.copy(c).addScaledVector(dir, d); fitCam.lookAt(c); fitCam.updateMatrixWorld();
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+    for (const p of pts) { v.copy(p).project(fitCam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    const th = Math.tan(fitCam.fov * Math.PI / 360); right.setFromMatrixColumn(fitCam.matrixWorld, 0); up.setFromMatrixColumn(fitCam.matrixWorld, 1);
+    c.addScaledVector(right, (x0 + x1) / 2 * d * th * aspect).addScaledVector(up, (y0 + y1) / 2 * d * th);
+    const k = Math.max((x1 - x0) / 2 / fw, (y1 - y0) / 2 / fh); d *= k; a = (x1 - x0) * (y1 - y0) / 4 / (k * k);
+  }
+  return { d, c, a };
+}
+function camDir() { return new T.Vector3(Math.sin(BV.yaw) * Math.cos(BV.pitch), Math.sin(BV.pitch), Math.cos(BV.yaw) * Math.cos(BV.pitch)); }
+// The bench looks through a longer lens than the walking camera (34° instead of 62°), the way product and inspect
+// shots do: from further back the near end of a long gun no longer swells and the far end no longer shrinks.
+const BENCH_FOV = 34;
+function benchFit(now) {
+  const sc = S.mode, w = S.wpn[sc], pts = weaponPts(w);
+  if (!pts.length) { BV.fit = null; return; }
+  let z = null, f = null;
+  // an exploded view leaves room on each side only for the numbered tags beside the parts (about 84 px: at 72 the pistol spread sat at 68–73% of the frame depending on dust and shadow noise in the pixel mask), so the
+  // camera comes as close as the spread allows (second acceptance: the camera stood too far back on the spread)
+  const ex = LOOK.explode || LOOK.xT > .01, padPx = 84;
+  for (const q of freeZones()) { const zw = q.x1 - q.x0, zh = q.y1 - q.y0, mw = ex ? Math.max(.5, 1 - 2 * padPx / zw) : .99, mh = ex ? Math.max(.5, 1 - 2 * padPx / zh) : .92;
+    const g = fitPoints(pts, camDir(), zw / q.W * mw, zh / q.H * mh, q.W / q.H, BENCH_FOV); if (g && (!f || g.d < f.d * .97)) { f = g; z = q; } }
+  if (!f) { BV.fit = null; return; }
+  BV.fit = { d: f.d, c: f.c, off: ((z.x0 + z.x1) / 2 - z.W / 2), offY: ((z.y0 + z.y1) / 2 - z.H / 2), W: z.W, H: z.H, z };
+  if (now) { BV.target.copy(f.c); BV.dist = f.d * BV.zoom; }
+  return f.a;
+}
+function benchCenter(sc) {
+  if (BV.fit) return BV.fit.c;
+  const w = S.wpn[sc]; const c = new T.Vector3();
+  if (sc === 'hand') { c.set(VISE.x, VISE.y + .02, VISE.z); if (w.housing) { const H = housingDef('hand', w.housing.p.size); c.x += H.so.barrel[2] * .3; } }
+  else c.set(CR.x, 1.9, CR.z);
+  return c;
+}
+// the exploded view is seen almost square from the side (pitch 0.12), like a parts sheet: gaps along the barrel,
+// up to the scope and down to the magazine show at their true length. A higher camera (0.38, 0.55 were tried) lays each
+// part's depth over the gap below it and ate the vertical gaps in the frame (third acceptance); the bench lamp
+// (its head sat dark behind the top parts, its pole crossed the barrel) slides aside out of the frame (lookTick). A three-quarter view (second acceptance)
+// foreshortened the muzzle brake gap to a few pixels.
+const yawKeyOf = w => w.housing ? Object.keys(w.parts).length + ':' + w.housing.p.size + (LOOK.explode ? ':x' : '') : '';
+function pickYaw(now) {
+  const w = S.wpn[S.mode]; if (!w) return; BV.yawKey = yawKeyOf(w);
+  const keep = BV.yaw; let best = 0, by = 0;
+  for (const yw of LOOK.explode ? [0] : S.mode === 'ship' ? [0, .25, -.25, .4, -.4, .55, -.55, .75, -.75] : [0, .25, -.25, .4, -.4, .55, -.55]) { BV.yaw = yw; const a = benchFit(false) || 0; if (a > best * (yw ? 1.06 : 1)) { best = a; by = yw; } }
+  BV.yawT = by; BV.yaw = now ? by : keep; BV.fit = null;
+}
+function enterBench(sc) {
+  S.mode = sc; S.grab = null; S.cable = null; BV.saved = { x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch };
+  const w = S.wpn[sc], size = w.housing ? w.housing.p.size : 1;
+  BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .5 : .3; BV.zoom = 1;
+  showRings(); mark('bench', 'goal', 'course');
+  // the mouse stays with the view at the bench too (tactile slice): the head looks around the vise, Tab gives a hand cursor
+  BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false;
+  if (!TEST) { $('stage').classList.add('atbench'); $('stage').classList.remove('work'); }
+  // a long thin gun seen square from the side is a line across the screen: a three-quarter view, the way a gunsmith
+  // or an inspect screen shows a rifle, fills more of the frame. Turn only when it gains at least 6% of area.
+  BV.yawUser = false; BV.pitch0 = undefined; pickYaw(true); BV.fit = null; BV.target.set(0, 0, 0); benchFit(true); BV.fitT = 0;
+  flag('bench_' + sc);
+}
+function exitBench() {
+  if (!S.mode) return; const sc = S.mode;
+  if (S.grab) { layoutTray(sc); S.grab = null; }
+  hoverChain(null); HI.row = null;
+  S.mode = null; S.cable = null; S.hold = null; hideRings(S.wpn[sc]); driverHome(); if (LOOK.explode || LOOK.xT) { LOOK.explode = 0; LOOK.xT = 0; lookCollapse(S.wpn[sc]); }
+  if (BV.saved) { P.x = BV.saved.x; P.z = BV.saved.z; P.yaw = BV.saved.yaw; P.pitch = BV.saved.pitch; }
+  BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false; ZH.held = false;
+  if (!TEST) { $('stage').classList.remove('atbench'); $('stage').classList.remove('work'); }
+  BV.fit = null; BV.off = 0; if (camera.view) camera.clearViewOffset(); camera.fov = 62; camera.updateProjectionMatrix();
+  mark('bench', 'goal');
+}
+// frame-rate independent smoothing: half the way every `hl` seconds
+const ease2 = (dt, hl) => 1 - Math.pow(2, -dt / hl);
+function benchCamera(dt) {
+  const sc = S.mode;
+  BV.fitT -= dt; if (BV.fitT <= 0) { const w = S.wpn[sc]; if (w && w.housing && !BV.yawUser && BV.yawKey !== yawKeyOf(w)) pickYaw(false); benchFit(false); BV.fitT = .25; }
+  if (BV.yawT !== undefined) BV.yaw += (BV.yawT - BV.yaw) * ease2(dt, .2);
+  // the parts-sheet pitch for the exploded view; the player's own pitch comes back when the parts are put together
+  if (LOOK.explode && !BV.yawUser && BV.pitch0 === undefined) BV.pitch0 = BV.pitch;
+  if (BV.pitch0 !== undefined) { const pT = LOOK.explode && !BV.yawUser ? .12 : BV.pitch0; BV.pitch += (pT - BV.pitch) * ease2(dt, .2); if (!LOOK.explode && Math.abs(BV.pitch - pT) < .002) { BV.pitch = pT; BV.pitch0 = undefined; } }
+  const c = benchCenter(sc); BV.target.lerp(c, BV.target.lengthSq() ? ease2(dt, .12) : 1);
+  const want = BV.fit ? BV.fit.d * BV.zoom : BV.dist * BV.zoom; BV.dist += (want - BV.dist) * ease2(dt, .15);
+  const fovT = BENCH_FOV / (BV.zk || 1); if (Math.abs(camera.fov - fovT) > .01) { camera.fov += (fovT - camera.fov) * Math.min(1, ease2(dt, .1) * 1.5); camera.updateProjectionMatrix(); }
+  const d = BV.dist, x = BV.target.x + Math.sin(BV.yaw) * Math.cos(BV.pitch) * d, y = BV.target.y + Math.sin(BV.pitch) * d, z = BV.target.z + Math.cos(BV.yaw) * Math.cos(BV.pitch) * d;
+  camera.position.set(x, y, z); camera.lookAt(BV.target);
+  // the head: the mouse turns the view around the eye within a reach, the crosshair goes over the parts
+  if (BV.hy || BV.hp) { camera.rotateY(BV.hy); camera.rotateX(BV.hp); }
+  if (S.shake > 0) { const q = S.shake * S.shake * .02 * d, c = S.clock * 31; camera.position.x += (Math.sin(c) + Math.sin(c * 1.73 + 1.3)) * .25 * q; camera.position.y += (Math.sin(c * 1.31 + .7) + Math.sin(c * 2.07 + 2.1)) * .25 * q; }   // trauma², smooth noise (critique §4.8)
+  // centre the weapon in the free zone between the panels, not in the middle of the whole window
+  if (BV.fit && !TEST) { const f = BV.fit; BV.off += (-f.off - BV.off) * ease2(dt, .12); BV.offY = (BV.offY || 0) + (-f.offY - (BV.offY || 0)) * ease2(dt, .12); camera.setViewOffset(f.W, f.H, BV.off, BV.offY, f.W, f.H); }
+  camera.updateMatrixWorld();
+  const head = sc === 'hand' ? viseHead : cradleHead; head.rotation.y = lerp(head.rotation.y, BV.swivel, Math.min(1, dt * 10));
+}
+function swivel(dir) { BV.swivel += dir * Math.PI / 12; sfx('detent'); flag('swivel'); }
+// ---------- hovering a chain row lights its parts on the model (critique §4.6, ref. Gunsmith/Teardown highlights) ----------
+// one accent, #F08A4B, on the parts and cables of that chain; empty sockets of the chain show as thin outlines
+const CHAIN_SOCKS = { mount: null, feed: ['feed', 'action'], power: ['power'], signal: ['logic'], heat: ['cool', 'barrel'] };
+const HI = { key: null, sc: null, swaps: [], rings: [], uids: [] };
+const hiMat = std({ color: 0x4a3a30, metalness: .6, roughness: .4, emissive: 0xf08a4b, emissiveIntensity: .55 });
+const hiCable = std({ color: 0xf08a4b, roughness: .4, metalness: .1, emissive: 0xf08a4b, emissiveIntensity: .6 });
+const hiRingMat = new T.MeshBasicMaterial({ color: 0xf08a4b, transparent: true, opacity: .75, depthTest: false });
+function chainUids(w, key) {
+  const out = new Set(), socks = CHAIN_SOCKS[key];
+  for (const k in w.parts) if (!socks || socks.includes(k)) out.add(w.parts[k].uid);
+  if (key === 'power' || key === 'signal' || key === 'heat') for (const c of w.cables) if (c.link === key) { out.add(c.a[0]); out.add(c.b[0]); }
+  if (key === 'signal' && w.housing) for (const c of w.cables) if (c.a[0] === w.housing.uid || c.b[0] === w.housing.uid) out.add(w.housing.uid);
+  return [...out];
+}
+function hoverChain(key) {
+  if (HI.key === key && HI.sc === S.mode) return;
+  for (const [m, mat] of HI.swaps) m.material = mat; HI.swaps = [];
+  for (const r of HI.rings) { r.parent && r.parent.remove(r); } HI.rings = []; HI.uids = [];
+  HI.key = key; HI.sc = S.mode; if (!key || !S.mode) { HI.key = null; return; }
+  const w = S.wpn[S.mode]; if (!w.housing) return;
+  HI.uids = chainUids(w, key);
+  for (const uid of HI.uids) { const pt = partByUid(w, uid); if (!pt || pt === w.housing) continue; pt.mesh.traverse(c => { if (c.isMesh && !c.userData.tag) { HI.swaps.push([c, c.material]); c.material = hiMat; } }); }
+  for (const c of w.cables) if (c.link === key && c.mesh) { HI.swaps.push([c.mesh, c.mesh.material]); c.mesh.material = hiCable; }
+  const socks = CHAIN_SOCKS[key] || socketsOf(w), u = U(w.scale);
+  for (const sock of socks) {
+    if (w.parts[sock]) continue; const s = socketPos(w, sock); if (!s) continue;
+    const r = new T.Mesh(new T.TorusGeometry(.02 * u, .0012 * u, 6, 32), hiRingMat); r.renderOrder = 6;
+    r.position.set(s[0] + s[3] * .008 * u, s[1] + s[4] * .008 * u, s[2] + s[5] * .008 * u); r.lookAt(new T.Vector3(s[3], s[4], s[5]).add(r.position));
+    w.group.add(r); HI.rings.push(r);
+  }
+  sfx('tick', .7);
+}
+// screen point of a chain's first part, for the callout line from the panel row
+function chainScreen() {
+  if (!HI.key || !S.mode) return null; const w = S.wpn[S.mode];
+  const pt = HI.uids.map(u => partByUid(w, u)).find(p => p && p !== w.housing) || (HI.rings[0] && { mesh: HI.rings[0] });
+  if (!pt) return null; const v = pt.mesh.getWorldPosition(new T.Vector3()).project(camera);
+  return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, empty: !HI.uids.length };
+}
+// sockets show as rings when a part in the hand fits them
+function ringMesh(w, sock) {
+  const u = U(w.scale), s = socketPos(w, sock); if (!s) return null;
+  const g = new T.Group(), r = new T.Mesh(new T.TorusGeometry(.016 * u, .0022 * u, 6, 28), new T.MeshBasicMaterial({ color: 0x8fd3e0, transparent: true, opacity: .8, depthTest: false }));
+  r.renderOrder = 5; g.add(r); const hit = new T.Mesh(new T.SphereGeometry(.03 * u, 8, 6), HIDE); g.add(hit);
+  g.position.set(s[0] + s[3] * .01 * u, s[1] + s[4] * .01 * u, s[2] + s[5] * .01 * u); r.lookAt(new T.Vector3(s[3], s[4], s[5]).add(r.position));
+  hit.userData.pick = 'sock:' + sock; hit.userData.pri = 4; benchPick.push(hit); g.userData.ring = r; return g;
+}
+function hideRings(w) { for (const k in w.rings) { bunpick(w.rings[k]); const hit = w.rings[k].children[1]; const i = benchPick.indexOf(hit); if (i >= 0) benchPick.splice(i, 1); w.group.remove(w.rings[k]); } w.rings = {}; }
+function showRings() {
+  const sc = S.mode; if (!sc) return; const w = S.wpn[sc]; hideRings(w);
+  if (!S.grab || !w.housing) return;
+  for (const sock of socketsOf(w)) { if (w.parts[sock] || !accepts(sock, S.grab)) continue; const g = ringMesh(w, sock); if (g) { w.group.add(g); w.rings[sock] = g; } }
+}
+// ---------- installing ----------
+function benchClickTray(uid) {
+  const sc = S.mode, pt = S.tray[sc].find(p => p.uid === uid); if (!pt) return;
+  if (S.grab === pt) { S.grab = null; layoutTray(sc); showRings(); return; }
+  if (S.grab) layoutTray(sc);
+  const w = S.wpn[sc];
+  if (pt.type === 'housing' && !pt.std) {
+    if (w.housing) return say('В тисках уже есть корпус. Сними его сборку целиком, чтобы поставить другой.', 'error');
+    trayRemove(pt); return installHousing(w, pt);
+  }
+  if (!w.housing) return say(`Сначала корпус: ${sc === 'hand' ? 'фрезерный станок' : 'крупный центр'}. Без корпуса деталям не во что вставать.`, 'error');
+  S.grab = pt; sfx('pick'); pt.mesh.position.y += .035 * U(sc); showRings();
+  const fit = Object.keys(w.rings);
+  if (!fit.length) { const sock = slotOf(pt); say(socketsOf(w).some(s => accepts(s, pt)) ? `Гнездо для «${lc(pt.name)}» уже занято.` : sock === 'muzzle' ? 'Дульное гнездо появится, когда встанет ствол.' : `В этом корпусе нет гнезда для «${lc(pt.name)}»: ${sock === 'stock' ? 'у пистолетного нет приклада' : sock === 'cap' || sock === 'cooler' ? 'нужен корпус крупнее' : 'возьми другой корпус'}.`, 'error'); }
+  else say(`${pt.name}: подходит в ${fit.map(s => SOCK[s].name).join(', ')}. Наведи на кольцо и нажми.`);
+  mark('bench');
+}
+function installHousing(w, pt) {
+  w.housing = pt; pt.where = 'bench'; pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh);
+  const H = housingDef(w.scale, pt.p.size);
+  if (w.scale === 'hand') w.group.position.set(0, H.dims[1] / 2 + H.grip[1] * .55 - .03, -H.grip[0] - .008); else w.group.position.set(0, H.dims[1] * 1.95, 0);
+  pt.mesh.position.set(0, w.scale === 'hand' ? .06 : .8, 0); w.anim.push({ pt, from: pt.mesh.position.clone(), to: new T.Vector3(), t: 0, dur: w.scale === 'hand' ? .3 : .8, done: () => sfx(w.scale === 'hand' ? 'vise' : 'snap_heavy') });
+  pt.ports = Object.assign({ trig: ['signal', 'out', H.trig[0], H.trig[1], H.trig[2]] }, pt.ports);
+  addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
+  flag('vise_' + w.scale); mark('bench', 'goal', 'course');
+  say(`${pt.name} ${w.scale === 'hand' ? 'зажат в тисках' : 'на стапеле'}. Гнёзда: ${socketsOf(w).map(s => SOCK[s].name.replace('гнездо ', '')).join(', ')}. Длина ствола до ${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}.`);
+}
+function installTo(sock) {
+  const sc = S.mode, w = S.wpn[sc], pt = S.grab; if (!pt || !w.rings[sock]) return;
+  const s = socketPos(w, sock), H = housingDef(w.scale, w.housing.p.size);
+  if (sock === 'barrel' && (pt.type === 'barrel' || pt.type === 'rails') && pt.p.len > H.max + 1e-6) return say(`Не влезет: ${lc(pt.name)} длиннее, чем держит ${lc(w.housing.name)} (${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}). Нужен корпус крупнее.`, 'error');
+  if (sock === 'barrel' && pt.type === 'rails' && w.scale === 'hand' && w.housing.p.size < 2) return say('Рельсы не встанут в пистолетный корпус: им нужно гнездо накопителя. Карабинный или тяжёлый.', 'error');
+  const src0 = pt.mesh.position.clone(); S.grab = null; trayRemove(pt); hideRings(w); hoverGhost(null);
+  if (pt.kg > HEAVY_KG) return craneInstall(w, pt, sock, src0);
+  seat(w, pt, sock);
+}
+function seat(w, pt, sock) {
+  const s = socketPos(w, sock), u = U(w.scale);
+  w.parts[sock] = pt; pt.where = 'bench'; pt.sock = sock; pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh);
+  const to = new T.Vector3(s[0], s[1], s[2]), from = to.clone().add(new T.Vector3(s[3], s[4], s[5]).multiplyScalar(.12 * u));
+  pt.mesh.position.copy(from); sfx('slide', .5);
+  const link = sock === 'power' ? 'snap_power' : w.scale === 'ship' ? 'snap_heavy' : sock === 'feed' ? 'clack' : 'snap_mount';
+  w.anim.push({ pt, from, to, t: 0, dur: w.scale === 'hand' ? .32 : .7, done: () => { sfx(link); rumble(40, .3); if (pt.std && pt.screws.length === 0) flag('snap_std'); } });
+  if (pt.std && !pt.screws.length) pt.screws = [];
+  addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
+  // a part above the muzzle socket moves if the barrel changes; a new barrel keeps its muzzle part attached
+  if (sock === 'barrel' && w.parts.muzzle) placeMuzzle(w);
+  flag('installed'); flag('installed_' + (pt.std ? STD[pt.std].slot : pt.type));
+  mark('bench', 'goal', 'course');
+  const c = compute(w), hint = c.mode ? '' : '';
+  say(`${pt.name} в гнезде.${pt.screws.length ? ` ${pt.screws.length} винт${pt.screws.length > 1 ? (pt.screws.length < 5 ? 'а' : 'ов') : ''}: держи ЛКМ на винте и отпусти в зелёной зоне.` : ' Стандарт встаёт защёлкой, без винтов.'}${hint}`);
+}
+function placeMuzzle(w) { const m = w.parts.muzzle, s = socketPos(w, 'muzzle'); if (m && s) { m.mesh.position.set(s[0], s[1], s[2]); rebuildCables(w); } }
+function craneInstall(w, pt, sock, src) {
+  if (craneBusy()) { trayAdd('ship', pt); return say('Таль занята.', 'error'); }
+  const s = socketPos(w, sock); w.group.updateMatrixWorld(true);
+  const dst = w.group.localToWorld(new T.Vector3(s[0], s[1], s[2]));
+  scene.add(pt.mesh); pt.mesh.position.copy(src);
+  crane.anim = [{ x: src.x, z: src.z, y: 3.4 }, { x: src.x, z: src.z, y: src.y + .6, then: () => { scene.remove(pt.mesh); craneGrab(pt); } }, { x: src.x, z: src.z, y: 3.6 }, { x: dst.x, z: dst.z, y: 3.6 },
+    { x: dst.x, z: dst.z, y: dst.y + 1.2, then: () => { craneLoad.remove(pt.mesh); crane.load = null; seat(w, pt, sock); } }, { x: dst.x, z: dst.z, y: 4.4 }];
+  say(`${pt.name}, ${pt.kg} кг: таль поднимает с ложемента и опускает в ${SOCK[sock].name}.`); mark('goal');
+}
+// screws, ports: little meshes on the part, pickable at the bench
+function addFixtures(w, pt) {
+  const u = U(w.scale);
+  pt.screws.forEach((s, i) => {
+    if (s.mesh) pt.mesh.remove(s.mesh);
+    const g = new T.Group(), head = cyl(.0036 * u, .0035 * u, matFor('steel', 860), 0, 0, 0, 'y', g, 6); cyl(.0008 * u, .0036 * u, M.black, 0, .0018 * u, 0, 'x', g, 4);
+    g.position.set(s.pos[0], s.pos[1], s.pos[2]); const n = new T.Vector3(s.pos[3], s.pos[4], s.pos[5]); g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), n);
+    g.userData.base = g.position.clone(); g.userData.n = n; s.mesh = g; pt.mesh.add(g); screwLook(pt, i);
+  });
+  for (const pid in pt.ports) {
+    const [link, dir, x, y, z] = pt.ports[pid], m = new T.Mesh(new T.SphereGeometry((dir === 'out' ? .0042 : .0036) * u, 10, 8), new T.MeshStandardMaterial({ color: LINKS[link].col, roughness: .35, metalness: .3, emissive: LINKS[link].col, emissiveIntensity: .25 }));
+    m.position.set(x, y, z); pt.mesh.add(m); (pt.portMesh = pt.portMesh || {})[pid] = m;
+  }
+}
+function refixPick(pt) {
+  pt.screws.forEach((s, i) => { bunpick(s.mesh); bpick(s.mesh, `screw:${pt.uid}:${i}`, 3); });
+  for (const pid in (pt.portMesh || {})) { bunpick(pt.portMesh[pid]); bpick(pt.portMesh[pid], `port:${pt.uid}:${pid}`, 3); }
+}
+const SCREW_COL = { out: 0x9aa1a9, loose: 0xf2b45a, ok: 0x7fc89a, strip: 0xe0644a };
+function screwLook(pt, i) {
+  const s = pt.screws[i], g = s.mesh, u = U(pt.scale); if (!g) return;
+  const lift = s.state === 'out' ? .006 : s.state === 'strip' ? .003 : clamp(1 - s.t / .87, 0, 1) * .005;
+  g.position.copy(g.userData.base).addScaledVector(g.userData.n, lift * u); g.rotation.y = 0; g.rotateY(s.t * 9);
+  const head = g.children[0]; if (!head.userData.own) { head.material = head.material.clone(); head.userData.own = 1; }
+  head.material.emissive = new T.Color(SCREW_COL[s.state]); head.material.emissiveIntensity = S.mode ? .55 : 0;
+  // a loose part sits a hair proud of its socket: the eye sees it before the panel says it
+  if (pt.sock && pt.where === 'bench') { const w = S.wpn[pt.scale], so = socketPos(w, pt.sock); if (so && !w.anim.some(a => a.pt === pt)) { const off = seatOff(pt) + (S.mode ? LOOK.xT * .07 : 0); pt.mesh.position.set(so[0] + so[3] * off * u, so[1] + so[4] * off * u, so[2] + so[5] * off * u); } }
+}
+function partByUidAny(uid) { for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; if (w.housing && w.housing.uid === uid) return w.housing; for (const k in w.parts) if (w.parts[k].uid === uid) return w.parts[k]; } return null; }
+// ---------- screws: torque by hand ----------
+const TORQ = { ok0: .78, ok1: .96, strip: 1.04 };
+function screwPress(uid, i, dir, all) {
+  const pt = partByUidAny(uid); if (!pt) return; const s = pt.screws[i];
+  if (dir > 0 && s.state === 'strip') return say('Резьба сорвана. Выкрути винт (держи ПКМ): возьму новый из ящика.', 'error');
+  if (dir > 0 && S.skill.screw) {
+    const list = all ? pt.screws.map((x, k) => k).filter(k => pt.screws[k].state !== 'strip') : [i];
+    list.forEach((k, n) => after(n * .12, () => { const x = pt.screws[k]; x.t = .87 + (rand() - .5) * .03; x.state = 'ok'; screwLook(pt, k); sfx('seat'); driverTo(pt, k); afterScrew(pt); }));
+    return;
+  }
+  if (dir < 0 && all) { pt.screws.forEach((x, k) => after(k * .1, () => { x.t = 0; x.state = 'out'; screwLook(pt, k); sfx('tick', .2); afterScrew(pt); })); return; }
+  S.hold = { kind: 'screw', pt, i, dir, t: 0, tick: 0 }; driverTo(pt, i); mark('bench');
+}
+// The screw resists (critique §4.8): it runs free up to 60% of the moment, then turns at 35% of the speed, so the green
+// zone lasts about 0.57 s instead of 0.2 s. The ratchet clicks faster as the moment builds (90 → 35 ms), and the thread
+// can only strip after 1.6 s of holding: a slip is a choice to keep pushing, not a frame missed.
+const TORQ_KNEE = .6, TORQ_SLOW = .35;
+function torqueRate(scale, t, dir) { const b = SC[scale].torque; return dir < 0 ? b * 2 : t < TORQ_KNEE ? b : b * TORQ_SLOW; }
+function holdFor(scale, target) { const b = SC[scale].torque; return target <= TORQ_KNEE ? target / b : TORQ_KNEE / b + (target - TORQ_KNEE) / (b * TORQ_SLOW); }
+function screwTick(dt) {
+  const h = S.hold, s = h.pt.screws[h.i];
+  s.t = clamp(s.t + h.dir * torqueRate(h.pt.scale, s.t, h.dir) * dt, 0, 1.2); h.t += dt;
+  if (s.state === 'out' && s.t > 0) s.state = 'loose';
+  const k = clamp((s.t - TORQ_KNEE) / (TORQ.ok1 - TORQ_KNEE), 0, 1), gap = h.dir < 0 ? .07 : .09 - .055 * k;
+  h.clk = (h.clk || 0) + dt; if (h.clk >= gap) { h.clk = 0; sfx('tick', s.t); (h.clicks || (h.clicks = [])).push(h.t); }
+  // the driver breaks away once at the green line: a sharper click, a 2 mm nudge of the bit, a short rumble
+  if (h.dir > 0 && !h.stop && s.t >= TORQ.ok0) { h.stop = true; sfx('stop'); rumble(25, .5); const off = new T.Vector3(0, -.002 * U(h.pt.scale), 0).applyQuaternion(driver.quaternion); driver.position.add(off); after(.08, () => driver.position.sub(off)); }
+  if (h.dir > 0 && s.t > TORQ.strip && h.t >= 1.6) { S.shake = .3; s.state = 'strip'; s.t = .4; S.hold = null; sfx('strip'); sfx('grind'); rumble(120, .9); screwLook(h.pt, h.i); afterScrew(h.pt); flag('stripped'); return say('Хруст: резьба сорвана. Перетянул. Выкрути винт (держи ПКМ), поставлю новый.', 'error'); }
+  if (h.dir < 0 && s.t <= 0) { s.state = 'out'; S.hold = null; sfx('unplug'); screwLook(h.pt, h.i); afterScrew(h.pt); return; }
+  screwLook(h.pt, h.i); mark('lens');
+}
+function screwRelease() {
+  const h = S.hold; S.hold = null; S.lastClicks = h.clicks || []; const s = h.pt.screws[h.i];
+  if (h.dir < 0) { if (s.state === 'strip') { s.state = 'out'; s.t = 0; say('Сорванный винт выкручен, новый из ящика на полке.'); } afterScrew(h.pt); return; }
+  if (s.t < .05) { s.state = 'out'; s.t = 0; }
+  else if (s.t < TORQ.ok0) { s.state = 'loose'; say(`Недотянут: ${Math.round(s.t * 100)}%. Зелёная зона 78–96%.`); }
+  else { s.state = 'ok'; sfx('seat'); S.shake = Math.max(S.shake, .14); if (s.t > TORQ.ok1) say(`Перетянут: ${Math.round(s.t * 100)}%. Держит, но для рельс неровно.`); else { S.skill.good++; if (S.skill.good === 6 && !S.skill.screw) { S.skill.screw = true; sfx('win'); flag('screw_skill'); say('Рука запомнила момент. Теперь клик довинчивает в зелёную зону сразу, Shift+клик — все винты узла, X — быстрая разборка.'); } } }
+  screwLook(h.pt, h.i); afterScrew(h.pt);
+}
+function afterScrew(pt) {
+  if (pt.screws.length && pt.screws.every(s => s.state === 'ok')) flag('screwed');
+  if (S.mode) { const w = S.wpn[S.mode]; const c = compute(w); if (c.chains.mount && c.chains.mount.state === 'ok' && Object.keys(w.parts).length) flag('mount_ok'); if (c.mode === 'rail' && c.st.align >= .8) flag('aligned'); }
+  if (pt.where === 'bench') rebuildCables(S.wpn[pt.scale]); driverHomeSoon(); mark('bench', 'course', 'goal');
+}
+let driverT = 0;
+function driverTo(pt, i) { const s = pt.screws[i]; if (!s.mesh) return; s.mesh.updateMatrixWorld(true); const p = s.mesh.localToWorld(new T.Vector3(0, .085 * U(pt.scale), 0)); driver.position.copy(p); driver.quaternion.copy(s.mesh.getWorldQuaternion(new T.Quaternion())); driver.scale.setScalar(U(pt.scale)); driverT = 0; }
+function driverHomeSoon() { driverT = 1.2; }
+function driverHome() { driver.position.copy(driverRest); driver.rotation.set(0, 0, Math.PI / 2); driver.scale.setScalar(1); }
+// ---------- removing ----------
+function benchClickPart(uid) {
+  const sc = S.mode, w = S.wpn[sc];
+  if (S.grab) return say('В руке деталь: наведи на кольцо гнезда или нажми на неё на коврике, чтобы положить.', 'error');
+  const pt = w.housing && w.housing.uid === uid ? w.housing : Object.values(w.parts).find(p => p.uid === uid); if (!pt) return;
+  if (pt === w.housing) {
+    if (Object.keys(w.parts).length) return say('Корпус выйдет из тисков последним: сначала сними детали.', 'error');
+    w.group.remove(pt.mesh); bunpick(pt.mesh); w.housing = null; w.cables.forEach(c => { w.group.remove(c.mesh); c.mesh.geometry.dispose(); }); w.cables = []; delete pt.ports.trig; if (pt.portMesh && pt.portMesh.trig) { pt.mesh.remove(pt.portMesh.trig); delete pt.portMesh.trig; }
+    w.item = null; trayAdd(sc, pt); sfx('vise'); return say(`${pt.name} снят с ${sc === 'hand' ? 'тисков' : 'стапеля'}.`);
+  }
+  if (pt.screws.some(s => s.state !== 'out')) return say(`${pt.name} держат винты: выкрути их (держи ПКМ на винте${S.skill.screw ? ', Shift+ПКМ — все' : ''}).`, 'error');
+  if (pt.sock === 'barrel' && w.parts.muzzle) return say(`На стволе стоит ${lc(w.parts.muzzle.name)}: сначала сними его.`, 'error');
+  uninstall(w, pt); sfx('slide', .3);
+}
+function uninstall(w, pt) {
+  delete w.parts[pt.sock]; w.cables = w.cables.filter(c => { const keep = c.a[0] !== pt.uid && c.b[0] !== pt.uid; if (!keep) { w.group.remove(c.mesh); c.mesh.geometry.dispose(); } return keep; });
+  bunpick(pt.mesh); w.group.remove(pt.mesh); pt.sock = null;
+  if (pt.kg > HEAVY_KG) { trayAdd('ship', pt); } else trayAdd(w.scale, pt);
+  mark('bench', 'goal');
+}
+function quickStrip() {
+  if (!S.mode) return; if (!S.skill.screw) return say('Быстрая разборка откроется, когда рука запомнит момент: шесть винтов в зелёную зону.', 'error');
+  const w = S.wpn[S.mode], order = ['muzzle', ...Object.keys(w.parts).filter(k => k !== 'muzzle')];
+  order.forEach(k => { const pt = w.parts[k]; if (!pt) return; pt.screws.forEach(s => { s.t = 0; s.state = 'out'; }); uninstall(w, pt); });
+  sfx('ratchet'); say('Разобрано: все детали на коврике, корпус в тисках.');
+}
+// ---------- cables ----------
+function portClick(uid, pid) {
+  const sc = S.mode, w = S.wpn[sc], pt = partByUid(w, uid); if (!pt) return;
+  const [link, dir] = pt.ports[pid];
+  if (!S.cable) {
+    // a connected input gets unplugged first
+    const had = w.cables.filter(c => (c.a[0] === uid && c.a[1] === pid) || (c.b[0] === uid && c.b[1] === pid));
+    if (had.length && dir === 'in') { had.forEach(c => removeCable(w, c)); sfx('unplug'); }
+    S.cable = { uid, pid, link, dir }; sfx('click');
+    return say(`${LINKS[link].name[0].toUpperCase() + LINKS[link].name.slice(1)}: ${dir === 'out' ? 'выход' : 'вход'} «${lc(pt.name)}». Нажми на ${dir === 'out' ? 'вход' : 'выход'} того же цвета.`);
+  }
+  const a = S.cable; S.cable = null;
+  if (a.uid === uid && a.pid === pid) return say('Отменил.');
+  if (a.link !== link) return say(`Цвета не совпадают: ${LINKS[a.link].name} и ${LINKS[link].name}. Красный к красному, синий к синему, жёлтый к жёлтому.`, 'error');
+  if (a.dir === dir) return say(`Оба порта — ${dir === 'out' ? 'выходы' : 'входы'}. Кабель идёт от выхода (крупный шар) ко входу (малый).`, 'error');
+  if (a.uid === uid) return say('Кабель на самого себя ничего не даст.', 'error');
+  const from = a.dir === 'out' ? [a.uid, a.pid] : [uid, pid], to = a.dir === 'out' ? [uid, pid] : [a.uid, a.pid];
+  w.cables.filter(c => c.b[0] === to[0] && c.b[1] === to[1]).forEach(c => removeCable(w, c));
+  const c = { a: from, b: to, link, mesh: null }; w.cables.push(c); cableMesh(w, c);
+  sfx('snap_' + link); flag('cable_' + link); flag('cable'); mark('bench', 'goal', 'course');
+  const ch = compute(w).chains, key = link === 'power' ? 'power' : link === 'heat' ? 'heat' : 'signal';
+  say(`Кабель ${LINKS[link].name}: ${lc(partByUid(w, from[0]).name)} → ${lc(partByUid(w, to[0]).name)}. ${ch[key] ? ch[key].text : ''}`);
+}
+function removeCable(w, c) { w.cables.splice(w.cables.indexOf(c), 1); bunpick(c.mesh); w.group.remove(c.mesh); c.mesh.geometry.dispose(); rebuildCables(w); mark('bench', 'course'); }
+function portPos(w, uid, pid) { const pt = partByUid(w, uid), [, , x, y, z] = pt.ports[pid]; return new T.Vector3(x, y, z).add(pt.mesh.position); }
+// cables read as cables (critique §4.9): 2.5× thicker, routed in an arc over the housing, not through it, with a plug at each end.
+// One material per kind of link, made once; the old tube is freed when the cable is rebuilt.
+const cableMats = {}, plugGeo = new T.CylinderGeometry(1, 1, 1, 10); plugGeo.rotateX(Math.PI / 2);
+const plugMat = std({ color: 0x1e1f21, roughness: .6, metalness: .4 });
+function cableMesh(w, c) {
+  if (c.mesh) { bunpick(c.mesh); w.group.remove(c.mesh); c.mesh.geometry.dispose(); }
+  const u = U(w.scale), a = portPos(w, c.a[0], c.a[1]), b = portPos(w, c.b[0], c.b[1]), d = a.distanceTo(b), r = LINKS[c.link].r * 2.5 * u;
+  // the arc rises over the top of the housing: half its height plus a little, more for long runs
+  const H = w.housing ? housingDef(w.scale, w.housing.p.size) : null, top = H ? H.dims[1] / 2 : 0;
+  const side = c.link === 'power' ? 1 : c.link === 'heat' ? -1 : .4, lift = Math.max(top + .012 * u, Math.max(a.y, b.y) + .01 * u + d * .12);
+  const a1 = a.clone(), b1 = b.clone(); a1.y += .012 * u; b1.y += .012 * u;
+  const m1 = a.clone().lerp(b, .3), m2 = a.clone().lerp(b, .7); m1.y = m2.y = lift; m1.x += side * .014 * u; m2.x += side * .014 * u;
+  const curve = new T.CatmullRomCurve3([a, a1, m1, m2, b1, b], false, 'centripetal'), geo = new T.TubeGeometry(curve, 40, r, 8, false);
+  const mat = cableMats[c.link] || (cableMats[c.link] = new T.MeshStandardMaterial({ color: LINKS[c.link].col, roughness: .5, metalness: .05 }));
+  c.mesh = new T.Mesh(geo, mat); c.mesh.castShadow = false;   // the plug and the arc read without a shadow; four tubes were four draw calls in every lamp redraw
+  for (const [p, q] of [[a, a1], [b, b1]]) { const pl = new T.Mesh(plugGeo, plugMat); pl.scale.set(r * 1.9, r * 1.9, .012 * u); pl.position.copy(p).lerp(q, .5); pl.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), q.clone().sub(p).normalize()); c.mesh.add(pl); }
+  w.group.add(c.mesh); bpick(c.mesh, 'cable:' + w.cables.indexOf(c), 2);
+}
+function rebuildCables(w) { w.cables.forEach(c => cableMesh(w, c)); }
+function cableClick(i) { const w = S.wpn[S.mode], c = w.cables[i]; if (!c) return; removeCable(w, c); sfx('unplug'); say('Кабель снят.'); }
+function setLogic(k, v) { const w = S.wpn[S.mode || 'hand']; w.logic[k] = v; sfx('detent'); if (k === 'cut' && v) flag('logic_cut'); if (k === 'auto' && v) flag('logic_auto'); if (k === 'mode') flag('logic_mode'); mark('bench', 'course'); }
+// ---------- the example from the course: ghosts on the sockets ----------
+let ghostG = null;
+function showExample(on) {
+  S.example = on; const sc = S.mode || 'hand', w = S.wpn[sc];
+  if (ghostG) { ghostG.parent && ghostG.parent.remove(ghostG); ghostG = null; }
+  const ex = lessonExample(); if (!on || !ex || ex.scale !== sc) { mark('bench'); return; }
+  ghostG = new T.Group(); w.group.add(ghostG);
+  const size = w.housing ? w.housing.p.size : ex.size, tmp = { scale: sc, housing: { p: { size } }, parts: {} };
+  if (!w.housing) ghostG.add(buildPartMesh('housing', sc, null, { size }, 'steel', 500, true));
+  for (const [sock, type, p, sid] of ex.parts) {
+    if (w.parts[sock]) continue;
+    let s; if (sock === 'muzzle') { const bx = ex.parts.find(x => x[0] === 'barrel'); tmp.parts.barrel = w.parts.barrel || { type: bx[1], p: bx[2], scale: sc }; s = socketPos(tmp, 'muzzle'); } else s = socketPos(tmp, sock); if (!s) continue;
+    const m = sid ? buildPartMesh(null, sc, sid, {}, null, 500, true) : buildPartMesh(type, sc, null, p || defaultParams(type, sc), 'steel', 500, true); m.position.set(s[0], s[1], s[2]); ghostG.add(m);
+  }
+  mark('bench');
+}
+// ---------- taking the build off the bench: it becomes a weapon with a passport ----------
+const signature = w => JSON.stringify([w.housing && [w.housing.uid], Object.keys(w.parts).sort().map(k => [k, w.parts[k].uid, w.parts[k].screws.map(s => s.state)]), w.cables.map(c => [c.a, c.b]), w.logic]);
+function takeOff() {
+  const sc = S.mode || 'hand', w = S.wpn[sc];
+  if (!w.housing) return say('На тисках пусто.', 'error');
+  const c = compute(w);
+  if (!c.mode) return say('Стрелять нечем: в гнезде ствола пусто (ствол, эмиттер или рельсы).', 'error');
+  if (S.grab) { layoutTray(sc); S.grab = null; }
+  hideRings(w); if (ghostG) showExample(false);
+  let it = w.item; const sig = signature(w);
+  if (!it) { it = { no: S.serial++, scale: sc, rev: 1, sig, log: [] }; S.items.push(it); }
+  else if (it.sig !== sig) { it.rev++; it.sig = sig; it.measured = null; it.proof = null; it.stamp = null; it.broken = null; journal(`${it.name} №${it.no}: изменена сборка, редакция ${it.rev}.`); }
+  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
+  it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
+  it.mag = c.st.mag || 0; it.ammo = it.ammo === undefined || it.sig !== sig ? it.mag : Math.min(it.ammo, it.mag); it.wear = it.wear || 0;
+  w.item = it; it.group = w.group; mark('pass'); lookCollapse(w); putPlate(it);
+  if (sc === 'ship') { S.shipItem = it; sfx('ok'); flag('ship_accepted'); say(`${it.name} №${it.no} принято: заявленные характеристики в паспорте. Пульт справа: ИСПЫТАНИЕ.`); mark('ship', 'goal'); return it; }
+  if (S.hand.length && !canCarry(c.kg)) return;
+  // the build leaves the vise with its group; a fresh build takes its place
+  benchSmall.remove(w.group); S.wpn.hand = newBuild('hand'); it.where = 'в руках';
+  exitBench(); handPush({ kind: 'weapon', item: it }); sfx('clack'); flag('took_off');
+  const bad = Object.values(c.chains).find(x => x.state === 'fail');
+  say(`${it.name} №${it.no}${it.rev > 1 ? ', ред. ' + it.rev : ''}: ${fmt(c.kg, 2)} кг. ${bad ? 'Внимание: ' + bad.text + '. На рубеже будет сухой щелчок.' : 'Огневой рубеж за проёмом в левой стене.'}`);
+  return it;
+}
+function mountItem(it) {
+  const w = it.w; benchSmall.remove(S.wpn.hand.group); S.wpn.hand = w; it.where = 'на тисках';
+  w.group.position.set(0, 0, 0); w.group.rotation.set(0, 0, 0); w.group.scale.setScalar(1);
+  const H = housingDef('hand', w.housing.p.size); w.group.position.set(0, H.dims[1] / 2 + H.grip[1] * .55 - .03, -H.grip[0] - .008);
+  benchSmall.add(w.group); sfx('vise'); say(`${it.name} №${it.no} снова в тисках. Изменишь сборку — паспорт получит новую редакцию.`);
+}
+function poseInHand(it) {
+  const w = it.w, H = housingDef('hand', w.housing.p.size), g = it.group;
+  g.position.set(.13, -.15 + H.dims[1] / 2 + H.grip[1] * .5 - .05, -.34 - H.grip[0]); g.rotation.set(0, .02, 0); g.scale.setScalar(1); it.hold = g.position.clone();
+}
+function muzzleLocal(w) { const b = w.parts.barrel, s = socketPos(w, 'barrel'); return new T.Vector3(s[0], s[1], s[2] + muzzleZ(b) - (w.parts.muzzle ? partLen(w.parts.muzzle) : 0)); }
+function muzzleWorld(it) { it.group.updateMatrixWorld(true); return it.group.localToWorld(muzzleLocal(it.w)); }
+
+// ---------- weapon rack ----------
+function rackAct(i) {
+  const it = S.rack[i], hw = handWeapon();
+  if (it) { if (S.hand.length) return say('Руки заняты.', 'error'); rackSlots[i].remove(it.group); S.rack[i] = null; it.where = 'в руках'; handPush({ kind: 'weapon', item: it }); sfx('pick'); return say(`${it.name} №${it.no}.`); }
+  if (hw) { S.hand.pop(); rackPut(i, hw); handView(); return say(`${hw.name} №${hw.no} в пирамиде.`); }
+  say('Ячейка пустая.');
+}
+function rackPut(i, it) { S.rack[i] = it; it.group.position.set(0, 0, -.2); it.group.rotation.set(0, 0, 0); it.group.scale.setScalar(1); rackSlots[i].add(it.group); it.where = 'в пирамиде'; sfx('clack'); mark('goal'); }
+
+// ---------- range ----------
+const P = { x: 0, z: 5, yaw: 0, pitch: -.04, bob: 0 };
+function inBooth() { return P.x < -12.05 && P.z > RG.z0 && P.z < RG.z1; }
+const ray = new T.Raycaster();
+function rangeFor(it) {
+  if (!S.range || S.range.item !== it || S.range.rev !== it.rev) S.range = { item: it, rev: it.rev, shots: 0, hits: { p10: 0, p25: 0, p50: 0 }, pts25: [], vels: [], beam: 0, heat: 0, over: 0, cold: true, contT: 0, heatMeas: null, full: 0, energy: [], pierced: 0, misses: 0, done: !!it.measured, last: '', reload: 0 };
+  return S.range;
+}
+const fwd = () => { const v = new T.Vector3(0, 0, -1); v.applyQuaternion(camera.quaternion); return v; };
+function aimDir(radius) { const d = fwdFree(); if (radius > 0) { const r = Math.sqrt(rand()) * radius, a = rand() * 6.283, up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), rt = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); d.addScaledVector(up, Math.sin(a) * r).addScaledVector(rt, Math.cos(a) * r).normalize(); } return d; }
+function castRange(origin, dir) { ray.set(origin, dir); ray.far = 120; return ray.intersectObjects(rangeHit, false); }
+// spread at 25 m plus what the hands add: heavy and badly balanced weapons sway
+function spreadRad(it) { const st = it.c.st, sway = Math.max(0, 55 - (st.ergo || 60)) / 60; return st.spread * (1 + sway) * (S.scope ? .85 : 1) / 100 / 25 / 2; }
+function dryFire(it) {
+  sfx('dry'); const c = it.c, bad = Object.entries(c.chains).find(([k, x]) => x.state === 'fail') || [null, { text: (c.issues.find(i => i[0] === 'fail') || [0, 'сборка не готова'])[1] }];
+  const names = { mount: 'КРЕПЁЖ', feed: 'ПОДАЧА', power: 'ЭНЕРГИЯ', heat: 'ТЕПЛО', signal: 'СИГНАЛ' };
+  say(`Сухой щелчок. ${bad[0] ? names[bad[0]] + ': ' : ''}${bad[1].text}. Верни оружие на тиски: нажми на верстак с ним в руках.`, 'error'); flag('dry');
+}
+function trigDown() {
+  const it = handWeapon(); if (!it) return;
+  if (it.broken) return say(`${it.name} №${it.no} — брак после пробы (${it.broken}). Не стреляет.`, 'error');
+  const R = rangeFor(it), c = it.c;
+  if (R.reload > 0) return;
+  if (!c.ready) return dryFire(it);
+  if (c.mode === 'kin' || c.mode === 'hyb') { S.trig = { kind: 'gun', n: c.st.burst ? 3 : c.st.auto ? 999 : 1, next: 0 }; return; }
+  if (c.mode === 'beam') { if (R.over > 0) return say('Перегрев: эмиттер остывает.', 'error'); S.trig = { kind: 'beam', snd: loop('laser') }; R.cold = R.heat < .05; R.contT = 0; return; }
+  if (c.mode === 'rail') { if (!it.ammo) return reloadHint(it); S.trig = { kind: 'charge', c: 0, snd: loop('charge') }; }
+}
+function trigUp() {
+  const tr = S.trig; if (!tr) return; const it = handWeapon();
+  if (tr.kind === 'gun') { if (tr.n === 999) S.trig = null; return; }
+  S.trig = null; if (tr.snd) tr.snd.stop(); if (!it) return;
+  if (tr.kind === 'charge') { coilGlow(it, 0); if (tr.c < .15) { sfx('dud'); return say('Заряд слишком мал: держи до полного.'); } fireRail(it, rangeFor(it), tr.c); }
+  if (tr.kind === 'beam') beamFx(null);
+}
+function reloadHint(it) { sfx('dry'); say('Пусто. R — перезарядка.'); }
+function reload() {
+  const it = handWeapon(); if (!it || !it.mag) return; const R = rangeFor(it); if (R.reload > 0 || it.ammo === it.mag) return;
+  R.reload = 1.4; sfx('reload'); after(1.4, () => { it.ammo = it.mag; R.reload = 0; mark('range'); }); mark('range');
+}
+function gunTick(dt) {
+  const tr = S.trig, it = handWeapon(); if (!it) return; const R = rangeFor(it), st = it.c.st;
+  tr.next -= dt; if (tr.next > 0) return;
+  if (!it.ammo) { S.trig = null; return reloadHint(it); }
+  fireBullet(it, R); tr.n--; tr.next = 60 / st.rate;
+  if (tr.n <= 0) S.trig = null;
+}
+// bullet holes share two geometries and stay at most 60 on the range: the oldest fades first, so a long session never grows memory
+const HOLE = { geo: [new T.CircleGeometry(.012, 10), new T.CircleGeometry(.03, 10)], list: [] };
+function hitMark(pt, big, col) {
+  const m = new T.Mesh(HOLE.geo[big ? 1 : 0], col ? M.scorch : M.hit); m.userData.shared = true; m.position.copy(pt); m.position.x += .025; m.rotation.y = Math.PI / 2; scene.add(m);
+  const f = { o: m, life: 600, t: 0 }; fx.push(f); HOLE.list.push(f); if (HOLE.list.length > 60) { const old = HOLE.list.shift(); old.t = old.life; } return m;
+}
+function registerHit(R, h) {
+  const id = h.object.userData.target;
+  if (R.hits[id] !== undefined) {
+    R.hits[id]++;
+    if (id === 'p25') { const c = plates.p25.position; R.pts25.push([(h.point.z - c.z) * 100, (h.point.y - c.y) * 100]); }
+    plates[id].material.emissive = new T.Color(0xffa040); plates[id].material.emissiveIntensity = .9; after(.12, () => { plates[id].material.emissiveIntensity = 0; });
+    if (!TEST) setTimeout(() => sfx('clack', .5), Math.abs(h.point.x - P.x) / 340 * 1000);
+  } else R.misses++;
+  return id;
+}
+const LAST = { p10: 'попадание 10 м', p25: 'попадание 25 м', p50: 'попадание 50 м' };
+function fireBullet(it, R) {
+  const st = it.c.st, origin = camera.getWorldPosition(new T.Vector3()), dir = aimDir(spreadRad(it));
+  let hits = castRange(origin, dir), text = 'мимо', end = origin.clone().addScaledVector(dir, 110);
+  R.shots++; it.ammo--; it.wear++; const vel = st.vel * (1 + (rand() - .5) * .016); R.vels.push(vel); R.energy.push(.5 * SC.hand.calM[it.w.parts.barrel.p.cal] * vel * vel);
+  for (const h of hits) {
+    const id = h.object.userData.target; end = h.point.clone();
+    if (id === 'wall') { hitMark(h.point, false, st.pierce < 40); if (st.pierce >= 40) { R.pierced++; text = `пробил 40 мм (${fmt(st.pierce)} мм)`; continue; } text = `не пробил 40 мм: пули хватает на ${fmt(st.pierce)} мм`; break; }
+    if (id === 'witness') { hitMark(h.point, false); continue; }
+    const rid = registerHit(R, h); hitMark(h.point, false); text = LAST[rid] || 'в вал'; break;
+  }
+  R.last = text; const mz = muzzleWorld(it);
+  if (it.c.mode === 'hyb') { tracer(mz, end, 0x7fd0ff, .006, .12); muzzleFlash(mz, .5, 0x9fdcff); coilGlow(it, 1); after(.08, () => coilGlow(it, 0)); coilRipple(it); sfx('crack', .6); }
+  else { muzzleFlash(mz, it.w.parts.muzzle && it.w.parts.muzzle.type === 'brake' ? .9 : .6, 0xffc070); sfx('shot'); }
+  S.recoil = clamp(st.recoil / 3.5, .25, 2.6); chronoBlink(); flag('shot');
+  if (text.startsWith('пробил')) { flag('pierced'); flag('pierced_' + it.c.mode); }
+  mark('range', 'pass'); checkTest(it, R);
+}
+function fireRail(it, R, c) {
+  const st = it.c.st, origin = camera.getWorldPosition(new T.Vector3()), dir = aimDir(spreadRad(it));
+  const full = c >= .98, pierce = st.pierce * Math.sqrt(c); let hits = castRange(origin, dir), end = origin.clone().addScaledVector(dir, 110), text = 'мимо';
+  R.shots++; it.ammo--; it.wear++; if (full) { R.full++; R.energy.push(st.energy * (1 + (rand() - .5) * .02)); R.vels.push(st.vel * (1 + (rand() - .5) * .01)); }
+  for (const h of hits) {
+    const id = h.object.userData.target; end = h.point.clone();
+    if (id === 'wall') { hitMark(h.point, true, pierce < 40); if (pierce >= 40) { R.pierced++; text = `пробил 40 мм (${fmt(pierce)} мм)`; continue; } text = `не пробил: ${fmt(pierce)} мм из 40, заряд ${Math.round(c * 100)}%`; break; }
+    if (id === 'witness') { hitMark(h.point, true); continue; }
+    const rid = registerHit(R, h); hitMark(h.point, true); text = LAST[rid] || 'в вал'; break;
+  }
+  R.last = text; const mz = muzzleWorld(it); tracer(mz, end, 0x7fd0ff, .02 + .02 * c, .5); muzzleFlash(mz, 1.2 * c + .3, 0x9fdcff);
+  sfx(full ? 'crack' : 'zap'); S.recoil = clamp(st.recoil / 2 * c, .3, 2.8); S.shake = .25 * c; chronoBlink(); flag('shot');
+  if (text.startsWith('не пробил')) say(`Не пробил: ${text.slice(11)}.`);
+  if (text.startsWith('пробил')) { flag('pierced'); flag('pierced_rail'); say(`Пробил сталь 40 мм: ${fmt(pierce)} мм. Свидетель за плитой пробит.`); }
+  mark('range', 'pass'); checkTest(it, R);
+}
+function beamTick(it, R, dt) {
+  const st = it.c.st; let heatRate = st.heatKw > st.diss ? (st.heatKw - st.diss) / st.hcap : 0;
+  R.heat += dt * heatRate; R.beam += dt; R.contT += dt; it.wear += dt * 5;
+  if (S.trig.snd) S.trig.snd.set(R.heat * .4);
+  const origin = camera.getWorldPosition(new T.Vector3()), dir = aimDir(spreadRad(it) * .6), hits = castRange(origin, dir), h = hits[0];
+  const end = h ? h.point : origin.clone().addScaledVector(dir, 100);
+  if (h) { const id = h.object.userData.target; R.last = ({ p10: 'луч на 10 м', p25: 'луч на 25 м', p50: 'луч на 50 м', wall: 'луч на стали' })[id] || 'луч мимо'; if (plates[id]) { plates[id].material.emissive = new T.Color(0xff6a2a); plates[id].material.emissiveIntensity = 1.2; after(.1, () => { plates[id].material.emissiveIntensity = 0; }); } }
+  beamFx(muzzleWorld(it), end, st.beam);
+  const cut = st.cut ? st.cut / 100 : 1;
+  if (R.heat >= cut) {
+    if (R.cold) R.heatMeas = R.contT; S.trig.snd.stop(); S.trig = null; beamFx(null);
+    if (st.cut) { R.heat = cut; R.over = .6; sfx('beep'); say(`Отсечка ${st.cut}%: плата сняла сигнал через ${fmt(R.contT, 1)} с. Эмиттер цел.${R.beam < 4 && !it.measured ? " Отпусти и нажми снова: стенду нужно 4 с луча." : ""}`); flag('cutoff_fired'); }
+    else { R.heat = 1; R.over = 2.4; sfx('hiss'); say(`Перегрев через ${fmt(R.contT, 1)} с непрерывного луча. Эмиттер остывает.`); }
+  }
+  flag('beam'); if (R.contT >= 10 && R.heat < .99) flag('beam10'); mark('range'); checkTest(it, R);
+}
+function checkTest(it, R) {
+  if (R.done || it.measured) return;
+  const st = it.c.st, n = (x, k = .01) => x * (1 + (rand() - .5) * 2 * k), avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const grp = () => { let m = 0; const p = R.pts25; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) m = Math.max(m, Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1])); return m; };
+  let meas = null; const md = it.c.mode;
+  if ((md === 'kin' || md === 'hyb') && R.shots >= 5 && R.hits.p25 >= 3) meas = { vel: avg(R.vels), energy: avg(R.energy), rate: n(st.rate), spread: Math.max(grp(), 1) };
+  if (md === 'beam' && R.beam >= 4) meas = { beam: n(st.beam), over: R.heatMeas || (st.over === Infinity ? Infinity : n(st.over, .03)), spread: n(st.spread, .04) };
+  if (md === 'rail' && R.shots >= 3 && R.full >= 1) meas = { energy: avg(R.energy), vel: avg(R.vels), charge: n(st.charge), spread: R.pts25.length >= 3 ? Math.max(grp(), .8) : n(st.spread, .04) };
+  if (meas) {
+    it.measured = meas; R.done = true; sfx('win'); flag('measured'); flag('measured_' + md); if (it.w.housing.p.size >= 2) flag('measured_' + md + '_2'); if (it.w.parts.logic && md === 'beam' && st.cut) flag('measured_beam_logic');
+    const k = md === 'beam' ? 'beam' : 'vel', dev = Math.abs(meas[k] / (md === 'beam' ? st.beam : st.vel) - 1) * 100;
+    mark('pass', 'range', 'goal'); say(`Испытание пройдено. Стенд намерил ${md === 'beam' ? fmtP(meas.beam) : fmt(meas.vel) + ' м/с'}, предсказание ${md === 'beam' ? fmtP(st.beam) : fmt(st.vel) + ' м/с'}: расхождение ${fmt(dev, 1)}%. Дальше камера пробы у левой стены.`);
+    journal(`${it.name} №${it.no}: испытание на стенде пройдено.`);
+  }
+}
+
+// ---------- proof chamber ----------
+function proofAct() {
+  const it = S.proof.item, hw = handWeapon();
+  if (S.proof.busy) return say('Идёт проба.');
+  if (hw) {
+    if (it) return say('В камере уже стоит оружие.', 'error');
+    if (hw.broken) return say('Это брак: верни его на тиски и замени сгоревшую деталь.', 'error');
+    if (!hw.measured) return say(`Сначала испытание на стенде: проба идёт после замеров.`, 'error');
+    if (hw.proof && hw.proof.ok) return say(`${hw.name} №${hw.no} уже прошёл пробу.`);
+    S.hand.pop(); handView(); S.proof.item = hw; hw.group.position.set(0, 0, 0); hw.group.rotation.set(0, 0, 0); pcMount.add(hw.group); hw.where = 'в камере пробы';
+    sfx('clack'); flag('proof_loaded'); mark('goal'); return say('Закреплено в камере. Пульт за щитом, в двух шагах: красная кнопка, выстрел на 125% давления. Смотри в щель или в картинку камеры.');
+  }
+  if (S.hand.length) return say('Руки заняты.', 'error');
+  if (!it) return say('Камера пуста. Принеси оружие после испытания на стенде.');
+  if (!it.proof) return say('Оружие в камере ждёт пробы: красная кнопка на пульте за щитом.');
+  pcMount.remove(it.group); S.proof.item = null; it.where = 'в руках'; handPush({ kind: 'weapon', item: it }); sfx('pick');
+  say(it.broken ? `Брак: ${it.broken}. Верни на тиски, выкрути сгоревшую деталь и поставь новую. Паспорт получит новую редакцию.` : 'Проба выдержана. Дальше клеймо: пресс справа от камеры.');
+}
+const burnt = std({ color: 0x2a1a14, roughness: .9, metalness: .3, emissive: 0x401006, emissiveIntensity: .8 });
+function burnPart(it, uid) { const pt = partByUid(it.w, uid); if (!pt) return; pt.mesh.traverse(c => { if (c.isMesh) c.material = burnt; }); pt.mesh.scale.setScalar(1.08); pt.burnt = true; }
+function proofFire() {
+  const it = S.proof.item;
+  if (!it) return say('Камера пуста.', 'error');
+  if (S.proof.busy) return;
+  if (it.proof) return say('Проба уже была: забери оружие из камеры.');
+  S.proof.busy = true; sfx('hiss'); mark('goal', 'pip'); S.pipProof = 3.2; lookProofLamp(true);
+  [.5, 1, 1.5].forEach(t => after(t, () => sfx('beep')));
+  after(2, () => {
+    const r = proofEval(it.w, it.c); it.proof = r; S.proof.busy = false; it.wear++; after(1.2, () => lookProofLamp(false));
+    S.slow = .2; S.slowT = 1.1; sfx(r.ok ? 'boom' : 'fail'); if (!TEST) { pcFlash.intensity = 40; after(.15, () => { pcFlash.intensity = 2.2; }); }
+    S.shake = .2; flag('proof_any');
+    const mz = muzzleWorld(it); muzzleFlash(mz, 1.4, 0xffb070);
+    if (r.ok) { sfx('ok'); flag('proof_ok'); say(`Проба 125%: выдержал. Забери ${it.name} №${it.no} и неси под клеймо.`); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
+    else { it.broken = r.why; burnPart(it, r.uid); spark(pcMount.getWorldPosition(new T.Vector3()), 14, 0xffa040); say(`Брак: ${r.why}. Проба называет деталь: замени её и испытай снова.`, 'error'); journal(`${it.name} №${it.no}: брак на пробе, ${r.why}.`); flag('proof_fail'); }
+    mark('pass', 'goal');
+  });
+}
+function stampAct() {
+  const it = handWeapon();
+  if (!it) return say('Под клеймо кладут оружие после пробы.', 'error');
+  if (it.stamp) return say(`Уже стоит клеймо ${it.stamp}.`);
+  if (!it.proof) return say(`Клеймо ставят только после пробы 125%. ${it.measured ? 'Камера пробы рядом.' : 'Сначала стенд, потом проба.'}`, 'error');
+  if (!it.proof.ok) return say('Брак клеймо не получает.', 'error');
+  stampRam.position.y = 1.25; after(.25, () => { stampRam.position.y = 1.85; });
+  grantStamp(it); sfx('stamp'); say(`Клеймо ${it.stamp}. ${it.name} №${it.no} теперь вещь стандарта: паспорт на доске у пирамиды.`);
+}
+function grantStamp(it) { it.stamp = 'СТ-К-' + pad(it.no); putProofMark(it); HERO.wait = .2; HERO.at = typeof performance !== 'undefined' && !TEST ? performance.now() + 200 : 0; HERO.next = it; flag('stamped'); if (it.scale === 'ship') { flag('ship_stamp'); flag('ship_stamp_' + it.mode); } mark('pass', 'goal'); journal(`${it.name} №${it.no}: клеймо ${it.stamp}.`); }
+
+// ---------- ship guns: test, proof, stamp from the pult ----------
+function shipGun() { const w = S.wpn.ship, it = w.item; return it && it.sig === signature(w) ? it : null; }
+function doorTo(open, then) {
+  if (S.door === (open ? 1 : 0)) return then && then();
+  const snd = loop('door'); S.doorT = open ? 1 : 0; sfx('hiss');
+  after(2.4, () => { snd.stop(); S.door = S.doorT; sfx('thud'); if (then) then(); });
+}
+function shipMuzzle() { const w = S.wpn.ship; w.group.updateMatrixWorld(true); return w.group.localToWorld(muzzleLocal(w)); }
+function pultAct(id) {
+  if (S.ship && S.ship.busy) return say('Идёт работа с орудием: дождись конца.');
+  const w = S.wpn.ship, it = shipGun();
+  if (!it) return say(w.housing ? (w.item ? 'Сборка изменилась после приёмки: войди в стапель и нажми «Принять орудие» заново.' : 'Орудие не принято: войди в стапель и нажми «Принять орудие».') : 'На стапеле нет орудия.', 'error');
+  const c = it.c, st = c.st;
+  if (id === 'pult_test') {
+    if (it.broken) return say('Это брак после пробы: замени деталь на стапеле.', 'error');
+    if (it.measured) return say('Испытание уже пройдено: замеры в паспорте. Дальше ПРОБА 125%.');
+    if (!c.ready) { sfx('dry'); const bad = Object.values(c.chains).find(x => x.state === 'fail'); return say(`Орудие не готово: ${bad ? bad.text : 'есть ошибка в сборке'}.`, 'error'); }
+    S.ship = { item: it, busy: true, pts: [], vels: [], energy: [], shots: 0, beam: 0, phase: 'Открываю створ' }; mark('ship'); S.pipShip = 1;
+    say(`Испытание ${it.name}: открываю створ, цель — остов «Борей» в 320 м.`);
+    doorTo(true, () => shipSalvo(it, () => {
+      const R = S.ship, avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0; let g = 0;
+      for (let i = 0; i < R.pts.length; i++) for (let j = i + 1; j < R.pts.length; j++) g = Math.max(g, Math.hypot(R.pts[i][0] - R.pts[j][0], R.pts[i][1] - R.pts[j][1]));
+      it.measured = c.mode === 'beam' ? { beam: st.beam * (1 + (rand() - .5) * .02), over: st.over, spread: st.spread } : { energy: avg(R.energy), vel: avg(R.vels), rate: st.rate, charge: st.charge, spread: Math.max(g * 300 / HULK.x, 1) };
+      R.busy = false; R.phase = 'Испытание пройдено'; S.pipShip = 0; sfx('win'); flag('ship_measured'); mark('ship', 'pass', 'goal');
+      say(`Испытание пройдено: ${R.shots || 1} ${c.mode === 'beam' ? 'импульс' : 'выстрелов'}. Дальше ПРОБА 125%.`); journal(`${it.name} №${it.no}: испытание у створа пройдено.`);
+    }));
+    return;
+  }
+  if (id === 'pult_proof') {
+    if (!it.measured) return say('Сначала ИСПЫТАНИЕ: проба идёт после замеров.', 'error');
+    if (it.proof) return say(it.proof.ok ? 'Проба уже выдержана. Дальше КЛЕЙМО.' : 'Проба не выдержана: замени деталь на стапеле.');
+    S.ship = Object.assign(S.ship || {}, { item: it, busy: true, phase: 'Проба 125%' }); mark('ship');
+    say('Проба 125%: один выстрел усиленным зарядом в улавливатель за створом.');
+    [.4, .8, 1.2].forEach(t => after(t, () => sfx('beep')));
+    after(1.6, () => {
+      const r = proofEval(w, c); it.proof = r; S.ship.busy = false; muzzleFlash(shipMuzzle(), 4, 0xffc070); sfx(r.ok ? 'boom' : 'fail'); S.shake = .35; S.slow = .25; S.slowT = .8;
+      if (r.ok) { S.ship.phase = 'Проба выдержана'; say('Проба 125%: выдержало. Дальше КЛЕЙМО.'); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
+      else { S.ship.phase = 'Брак'; it.broken = r.why; burnPart(it, r.uid); spark(shipMuzzle(), 20, 0xffa040); say(`Брак: ${r.why}. Замени деталь на стапеле и прими орудие заново.`, 'error'); journal(`${it.name} №${it.no}: брак на пробе, ${r.why}.`); }
+      mark('ship', 'pass', 'goal');
+    });
+    return;
+  }
+  if (id === 'pult_stamp') {
+    if (it.stamp) return say(`Клеймо уже стоит: ${it.stamp}.`);
+    if (!it.proof || !it.proof.ok) return say('Клеймо ставят только после выдержанной пробы.', 'error');
+    grantStamp(it); sfx('stamp'); crateUp(it); if (S.ship) S.ship.phase = 'Модуль стандарта'; mark('ship');
+    say(`Клеймо ${it.stamp}. «${it.name}» в упаковке модуля стандарта: на корабле его ставят в гнездо ${SC.ship.size[w.housing.p.size - 1]} так же быстро, как любой модуль (решение 10).`);
+  }
+}
+function shipSalvo(it, done) {
+  const c = it.c, st = c.st, R = S.ship;
+  if (c.mode === 'kin' || c.mode === 'hyb') { R.phase = 'Очередь'; mark('ship'); const dt = 60 / Math.min(st.rate, 600), n = 10; for (let i = 0; i < n; i++) after(.5 + i * dt, () => shipShot(it)); after(.5 + n * dt + 1.2, done); }
+  else if (c.mode === 'rail') {
+    let t = .3; const n = 3, ch = Math.min(st.charge, 12);
+    for (let i = 0; i < n; i++) { after(t, () => { R.phase = `Заряд ${i + 1} из 3`; R.charging = { t0: S.clock, dur: ch, snd: loop('charge') }; mark('ship'); }); t += ch; after(t, () => { R.charging.snd.stop(); R.charging = null; shipShot(it); }); t += .7; }
+    after(t + .6, done);
+  } else {
+    R.phase = 'Луч'; const dur = Math.min(3, st.over === Infinity ? 3 : st.over); const snd = loop('laser'); R.beamOn = true;
+    after(dur, () => { snd.stop(); R.beamOn = false; beamFx(null); R.shots = 1; done(); });
+  }
+}
+function shipShot(it) {
+  const st = it.c.st, R = S.ship, mz = shipMuzzle();
+  const rad = (st.spread / 100) / 300 / 2, r = Math.sqrt(rand()) * rad, a = rand() * 6.283;
+  const dy = Math.sin(a) * r * HULK.x, dz = Math.cos(a) * r * HULK.x; R.pts.push([dz * 100, dy * 100]);
+  const hit = new T.Vector3(HULK.x - 1.1, mz.y + dy, mz.z + dz), rail = it.c.mode === 'rail';
+  R.shots++; it.wear++; R.vels.push(st.vel * (1 + (rand() - .5) * .016)); R.energy.push(st.energy * (1 + (rand() - .5) * .02));
+  tracer(mz, hit, rail || it.c.mode === 'hyb' ? 0x7fd0ff : 0xffb060, rail ? .09 : .04, rail ? .7 : .25);
+  muzzleFlash(mz, 3, rail ? 0x9fdcff : 0xffc070); it.group.position.x -= 0; sfx(rail ? 'boom' : 'ap'); S.shake = rail ? .3 : .08;
+  after(HULK.x / st.vel, () => hulkImpact(hit, rail ? 3 : 1.4)); mark('ship');
+}
+function hulkImpact(p, s) {
+  if (TEST) return; const sp = new T.Sprite(new T.SpriteMaterial({ map: spriteTex, color: 0xffd090, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  sp.position.copy(p); sp.scale.setScalar(s * 6); scene.add(sp); fx.push({ o: sp, life: .7, t: 0, grow: 1.5 });
+  const scar = new T.Mesh(new T.CircleGeometry(s * .35, 12), new T.MeshBasicMaterial({ color: 0x1a120d, fog: false })); scar.position.copy(p); scar.position.x -= .01; scar.rotation.y = -Math.PI / 2; scene.add(scar);
+}
+const crateMat = std({ color: 0x55663a, roughness: .7, metalness: .2 }), crateShell = new T.MeshBasicMaterial({ color: 0x9bb85a, transparent: true, opacity: .06, depthWrite: false });
+function crateUp(it) {
+  const w = it.w; w.group.updateMatrixWorld(true); const b = new T.Box3().setFromObject(w.group), s = new T.Vector3(); b.getSize(s); const c = new T.Vector3(); b.getCenter(c); w.group.worldToLocal(c);
+  const g = new T.Group(); g.position.copy(c); const L = Math.max(s.x, s.z), H = s.y;
+  // a transport frame, not a debug box (critique §4.10): twelve painted rails and a faint shell, so it reads as a crate
+  const X = Math.min(s.x, s.z) + .3, Y = H + .3, Z = L + .3, t = .05;
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    box(t, Y, t, crateMat, a * X / 2, 0, b * Z / 2, g, false); box(X, t, t, crateMat, 0, a * Y / 2, b * Z / 2, g, false); box(t, t, Z, crateMat, a * X / 2, b * Y / 2, 0, g, false);
+  }
+  const shell = new T.Mesh(new T.BoxGeometry(X, Y, Z), crateShell); shell.renderOrder = 2; g.add(shell);
+  const lab = board(1.3, .32, 512, signDraw(`МОДУЛЬ СТ · ${it.name}`, `№${it.no} · клеймо ${it.stamp}`, '#ece7dc', '#20281c', '#9bb85a'));
+  lab.position.set(0, H / 2 + .3, 0); lab.rotation.y = Math.PI / 2; g.add(lab); lab.userData.redraw();
+  w.group.add(g); it.crate = g;
+}
+function shipBeamTick() {
+  const R = S.ship; if (!R || !R.beamOn) return; const mz = shipMuzzle(), end = new T.Vector3(HULK.x - 1.1, mz.y, mz.z); beamFx(mz, end, R.item.c.st.beam); if (!TEST && rand() < .2) hulkImpact(end, .6);
+}
+
+// ---------- effects ----------
+const fx = [];
+// one flash light for every shot, made once: adding a light per shot recompiles every shader in the scene (critique §4.12)
+const flashLight = new T.PointLight(0xffc070, 0, 8, 2); scene.add(flashLight); let flashFx = null;
+function muzzleFlash(p, k, col) {
+  if (TEST) return; flashLight.color.setHex(col); flashLight.distance = 6 + 4 * k; flashLight.position.copy(p);
+  if (flashFx) { flashFx.t = 0; flashFx.light = 14 * k; } else { flashFx = { o: flashLight, life: .06, t: 0, light: 14 * k, keep: 1 }; fx.push(flashFx); }
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: spriteTex, color: col, blending: T.AdditiveBlending, depthWrite: false })); sp.position.copy(p); sp.scale.setScalar(.18 * k + .06); scene.add(sp); fx.push({ o: sp, life: .07, t: 0 });
+}
+function tracer(a, b, col, r, life) {
+  if (TEST) return; const len = a.distanceTo(b), g = new T.CylinderGeometry(r, r, len, 6, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, -len / 2);
+  const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  m.position.copy(a); m.lookAt(b); m.rotateY(Math.PI); scene.add(m); fx.push({ o: m, life, t: 0, fade: 1 });
+}
+let beamMesh = null, beamSpot = null;
+function beamFx(a, b, kw) {
+  if (TEST) return;
+  if (!beamMesh) {
+    const g = new T.CylinderGeometry(1, 1, 1, 6, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, -.5);
+    beamMesh = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false, fog: false })); scene.add(beamMesh);
+    beamSpot = new T.Sprite(new T.SpriteMaterial({ map: spriteTex, color: 0xff7a3a, blending: T.AdditiveBlending, depthWrite: false, fog: false })); scene.add(beamSpot);
+    beamSpot.add(new T.PointLight(0xff6a2a, 3, 3, 2));
+  }
+  beamMesh.visible = beamSpot.visible = !!a; if (!a) return;
+  const r = clamp(.003 + Math.sqrt(kw || 3) * .0015, .003, .12);
+  beamMesh.position.copy(a); beamMesh.lookAt(b); beamMesh.rotateY(Math.PI); beamMesh.scale.set(r, r, a.distanceTo(b)); beamSpot.position.copy(b); beamSpot.scale.setScalar((.18 + rand() * .12) * (1 + r * 20));
+}
+function coilGlow(it, c) {
+  railGap(it, c);
+  const pt = it.w.parts.cap || it.w.parts.aux && it.w.parts.aux.type === 'cap' && it.w.parts.aux || it.w.parts.muzzle; if (!pt) return;
+  pt.mesh.traverse(x => { if (x.isMesh && x.material.emissive) { if (!x.userData.own) { x.material = x.material.clone(); x.userData.own = 1; } x.material.emissive.setHex(0x3aa8ff); x.material.emissiveIntensity = c * 2.2; } });
+}
+function spark(p, n, col, quiet) {
+  if (TEST) return; for (let i = 0; i < n; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: spriteTex, color: col, blending: T.AdditiveBlending, depthWrite: false })); s.position.copy(p); s.scale.setScalar(.03); scene.add(s); fx.push({ o: s, life: .35 + rand() * .3, t: 0, v: new T.Vector3((rand() - .5) * 2, rand() * 2, (rand() - .5) * 2), g: 1 }); }
+  if (!quiet) sfx('spark');
+}
+function chronoBlink() { chronoLed.material = M.lampC; after(.08, () => { chronoLed.material = M.lampO; }); }

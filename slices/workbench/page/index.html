@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascade · срез «Оружейный верстак»</title>
+<meta name="claude:search" content="Играбельный 3D-срез Cascade от первого лица, версия 2: свободная сборка оружия без чертежей на малом верстаке и стапеле. Корпус с гнёздами, детали со станков, винты с моментом затяжки, кабели питания, сигнала и тепла, плата логики, курс мастера из восьми уроков, картинка в картинке, стенд, проба 125%, клеймо и паспорт.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141b25;--band:#1b2430;--panel:rgba(22,29,40,.84);--ink:#F3F1EC;--muted:#B7C2CA;--line:#2e3a4a;--glass:#6DB3C0;--signal:#F08A4B;--ok:#7fd8a0;--red:#e2574c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4.2vw,46px);font-weight:700}
+h2{font-size:clamp(24px,3vw,34px);font-weight:600;margin-bottom:14px}
+h3{font-size:19px;font-weight:600;margin-bottom:6px}
+h4{font-size:17px;font-weight:600;margin-bottom:4px}
+a{color:var(--glass)}
+p{margin:0 0 12px;max-width:72ch}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.stage{position:relative;height:min(82vh,820px);min-height:480px;background:#0b0f15;overflow:hidden;user-select:none;overscroll-behavior:contain}
+.course,.bench,.mpanel{overscroll-behavior:contain}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+.stage.free #view{cursor:crosshair}
+.stage.free .cross{display:none}
+.cross{position:absolute;left:var(--ax,50%);top:var(--ay,50%);width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;pointer-events:none;border:1.5px solid rgba(243,241,236,.5)}
+.cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(243,241,236,.8)}
+.focus{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);font:500 14px "IBM Plex Sans Condensed",sans-serif;background:rgba(11,15,21,.62);padding:4px 10px;border-radius:3px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s;text-align:center}
+.focus.show{opacity:1}
+.focus b{display:block;font-weight:600;color:var(--ink)}
+.focus span{display:block;color:var(--muted);font-size:13px}
+.goal{position:absolute;left:16px;top:16px;max-width:min(46vw,440px);background:rgba(11,15,21,.74);border-left:3px solid #f0b22e;padding:7px 12px 8px;border-radius:3px;pointer-events:none;font:500 15px "IBM Plex Sans Condensed",sans-serif}
+.goal:empty{display:none}
+.goal::before{content:"СЕЙЧАС";display:block;font:600 11px "IBM Plex Mono",monospace;color:#f0b22e;letter-spacing:.04em;margin-bottom:2px}
+.hand{position:absolute;right:16px;top:16px;max-width:min(40vw,380px);background:rgba(11,15,21,.74);border-left:3px solid var(--glass);padding:7px 12px;border-radius:3px;pointer-events:none;font:500 15px "IBM Plex Sans Condensed",sans-serif;display:none}
+.hand.show{display:block}
+.hand::before{content:"В РУКАХ · Q вернуть";display:block;font:600 11px "IBM Plex Mono",monospace;color:var(--glass);letter-spacing:.04em;margin-bottom:2px}
+.say{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);max-width:min(84vw,720px);text-align:center;font:500 16px "IBM Plex Sans Condensed",sans-serif;color:#ffd9bf;background:rgba(40,22,10,.7);padding:6px 14px;border-radius:3px;pointer-events:none;opacity:0;transition:opacity .25s}
+.say.show{opacity:1}
+.say.error{color:#ffd0cc;background:rgba(60,14,12,.78)}
+.hold{position:absolute;left:var(--hx,50%);top:var(--hy,50%);width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;pointer-events:none;display:none;background:conic-gradient(var(--signal) calc(var(--p,0)*1%),rgba(243,241,236,.12) 0);-webkit-mask:radial-gradient(circle,transparent 25px,#000 26px);mask:radial-gradient(circle,transparent 25px,#000 26px)}
+.hold.show{display:block}
+.meter{position:absolute;left:50%;bottom:120px;width:min(46vw,320px);height:10px;transform:translateX(-50%);background:rgba(243,241,236,.12);border-radius:2px;pointer-events:none;display:none}
+.meter.show{display:block}
+.meter::before{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--p,0)*1%);background:var(--glass);border-radius:2px}
+.meter.heat::before{background:linear-gradient(90deg,#f0b22e,var(--red))}
+.meter::after{content:attr(data-l);position:absolute;left:0;right:0;top:-20px;text-align:center;font:600 12px "IBM Plex Mono",monospace;color:var(--ink)}
+.keys{position:absolute;left:16px;bottom:16px;display:flex;gap:12px;flex-wrap:wrap;max-width:calc(100% - 32px);font:13px "IBM Plex Mono",monospace;color:var(--muted);background:var(--panel);padding:8px 12px;border-radius:4px;pointer-events:none}
+.keys b{color:var(--ink);font-weight:600}
+.keys.hide{opacity:.15}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(11,15,21,.35),rgba(11,15,21,.82));overflow:auto}
+.start.gone{display:none}
+.card{max-width:560px;margin:16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:24px 26px;backdrop-filter:blur(6px)}
+.card .tag{font:600 13px "IBM Plex Sans Condensed",sans-serif;color:var(--signal);margin-bottom:8px}
+.card h1{margin-bottom:12px}
+.card p{color:var(--muted);font-size:15px}
+.go{font:600 17px "IBM Plex Sans Condensed",sans-serif;color:#1b1209;background:var(--signal);border:0;border-radius:4px;padding:12px 20px;min-height:48px;cursor:pointer;margin-top:6px}
+.go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hint{font-size:13px;color:var(--muted);margin-top:12px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;font:500 16px "IBM Plex Sans Condensed",sans-serif;color:var(--muted);background:#0b0f15}
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:12px 0;font:500 14px "IBM Plex Sans Condensed",sans-serif;color:var(--muted)}
+.bar label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.bar input{width:18px;height:18px;accent-color:var(--signal)}
+.bar a{color:var(--muted)}
+section{padding:48px 0;border-top:1px solid var(--line)}
+section:nth-of-type(even){background:var(--band)}
+.lead{font-size:clamp(19px,2.3vw,25px);line-height:1.35;max-width:50ch;font-family:"IBM Plex Sans Condensed",sans-serif;font-weight:500}
+.lead em{font-style:normal;color:var(--signal)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+.grid>div{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+ol,ul{margin:0;padding-left:22px}
+li{margin-bottom:7px}
+li b{color:var(--ink)}
+.muted{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 14px "IBM Plex Sans Condensed",sans-serif;color:var(--muted)}
+.tw{overflow-x:auto}
+.dec li{margin-bottom:12px}
+.dec li span{display:block;color:var(--muted);font-size:15px}
+#paslist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+.pass{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.pass p{font-size:14px;margin:4px 0 8px}
+.pass table{font-size:14px}
+.pass td,.pass th{padding:5px 8px}
+.tag{display:inline-block;font:600 12px "IBM Plex Mono",monospace;padding:2px 7px;border-radius:3px;border:1px solid var(--line);color:var(--muted);vertical-align:2px;margin-left:6px}
+.tag.ok{color:var(--ok);border-color:rgba(127,216,160,.5)}
+.tag.bad{color:var(--red);border-color:rgba(226,87,76,.5)}
+#journal{font:14px/1.5 "IBM Plex Mono",monospace;color:var(--muted);max-height:420px;overflow:auto;padding-left:0;list-style:none}
+#journal li{border-bottom:1px solid rgba(46,58,74,.6);padding:4px 0;margin:0}
+#journal li:first-child{color:var(--ink)}
+footer{padding:30px 0 50px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:700px){.goal,.hand{max-width:70vw;font-size:13px}.hand{top:auto;bottom:64px;right:8px}.keys{font-size:11px}}
+
+.hold.good{background:conic-gradient(var(--ok) calc(var(--p,0)*1%),rgba(243,241,236,.12) 0)}
+.hold.bad{background:conic-gradient(var(--red) calc(var(--p,0)*1%),rgba(243,241,236,.12) 0)}
+.hold::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 65%,rgba(127,216,160,.55) 65% 80%,transparent 80%);pointer-events:none}
+.meter.ammo::before{background:#c9b36a}
+.stage.atbench #view{cursor:default}.stage.atbench:not(.locked) .cross{display:none}
+/* the hand cursor (Tab or held right button), from the tactile slice: the one orange of things to touch */
+.wcur{position:absolute;left:var(--hx,50%);top:var(--hy,50%);width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #F08A4B;box-shadow:0 0 0 1px rgba(11,15,21,.55);pointer-events:none;display:none;z-index:25}
+.wcur::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#F08A4B}
+.stage.work .wcur{display:block}.stage.work .cross{display:none}
+.stage.tap .cross,.stage.tap .wcur{animation:tapk .12s ease-out}
+@keyframes tapk{0%{transform:scale(.6);border-color:#F08A4B}100%{transform:scale(1)}}
+.stage.atbench .focus{left:auto;right:16px;top:auto;bottom:16px;transform:none;opacity:0}
+.stage.atbench .focus.show{opacity:1}
+.hand{left:16px;right:auto;top:auto;bottom:64px}
+.keys{flex-direction:column;gap:2px;pointer-events:auto}
+.keys span{display:block}.keys kbd,.bench kbd,.course kbd{font:600 11px "IBM Plex Mono",monospace;border:1px solid var(--line);border-radius:3px;padding:0 4px;background:rgba(255,255,255,.06);color:var(--ink)}
+.keys.hide{opacity:1;background:none;padding:0}.keys.hide span,.keys.hide b{display:none}
+.course{position:absolute;right:16px;top:16px;width:min(360px,40vw);max-height:calc(100% - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-left:3px solid #9bb85a;border-radius:4px;padding:10px 12px;font:14px/1.4 "IBM Plex Sans",sans-serif;backdrop-filter:blur(4px)}
+.course .ch{display:flex;justify-content:space-between;align-items:center;gap:8px;font:600 15px "IBM Plex Sans Condensed",sans-serif;color:#cfe3a0}
+.course .ch button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:3px;cursor:pointer;min-width:30px;min-height:28px}
+.course .why{color:var(--muted);font-size:13px;margin:6px 0 8px}
+.course ol{padding-left:20px;margin:0 0 6px}.course li{margin:0 0 4px;color:#9aa6b0}
+.course li.ok{color:#7fa38c;text-decoration:line-through;text-decoration-color:rgba(127,163,140,.5)}
+.course li.now{color:var(--ink);font-weight:600}.course li.now::marker{color:#f2b45a}
+.course li.hint{color:#7d8a95}.course li i{font-style:normal;font-size:12px;color:#7d8a95}
+/* while the lens is open the lesson card shrinks to its title and current step, so the 3D view keeps three quarters of the screen */
+.stage.lensOn .course .why,.stage.lensOn .course .pr,.stage.lensOn .course .cb,.stage.lensOn .course li:not(.now){display:none}
+.course .pr{font:500 13px "IBM Plex Mono",monospace;color:#8fd3e0;margin:6px 0}
+.course .cb{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.course .cb button,.bench button,.mpanel button{font:600 13px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:3px;padding:6px 10px;min-height:34px;cursor:pointer}
+.course .cb button:hover,.bench button:hover,.mpanel button:hover{border-color:var(--glass)}
+.bench{position:absolute;left:16px;top:84px;bottom:110px;width:min(360px,42vw);overflow:auto;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--glass);border-radius:4px;padding:10px 12px;display:none;font:14px/1.4 "IBM Plex Sans",sans-serif;backdrop-filter:blur(4px)}
+.bench.show{display:block}
+#schema{width:100%;height:auto;aspect-ratio:3/2;display:block;border-radius:3px;margin-bottom:8px}
+.bench .bh b{display:block;font:600 17px "IBM Plex Sans Condensed",sans-serif}.bench .bh span{color:var(--muted);font-size:13px}
+.chains{margin:8px 0;display:grid;gap:3px}
+.ch{display:grid;grid-template-columns:18px 70px 1fr;gap:6px;align-items:baseline;font-size:13px}
+.ch i{font-style:normal;font-weight:700;text-align:center}.ch b{font:600 12px "IBM Plex Mono",monospace;color:var(--muted)}
+.ch.ok i{color:var(--ok)}.ch.warn i{color:#f2b45a}.ch.fail i{color:var(--red)}.ch.na i,.ch.na span{color:#6c7884}
+.st{font-size:13px;margin:6px 0}.st td{padding:3px 6px}.st td:last-child{text-align:end;font-family:"IBM Plex Mono",monospace}
+.iss{padding-left:18px;font-size:13px;margin:6px 0}.iss li.warn{color:#f2c98a}.iss li.fail{color:#ffb3aa}.iss li.info{color:var(--muted)}
+.logic{display:grid;gap:6px;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:4px;font-size:13px}
+.logic select{background:#0f151c;color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:3px;margin-left:6px}
+.bench .pr{font:500 13px "IBM Plex Mono",monospace;color:#8fd3e0}
+.bb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pip{position:absolute;display:none;border:1px solid rgba(143,211,224,.6);border-radius:4px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 8px 24px rgba(0,0,0,.4)}
+.pip.show{display:block}
+.pip .lab{position:absolute;left:0;top:-22px;font:600 12px "IBM Plex Mono",monospace;color:#8fd3e0;background:rgba(11,15,21,.8);padding:2px 6px;border-radius:3px;white-space:nowrap}
+#pipLens{right:16px;bottom:64px;width:min(300px,34vw);aspect-ratio:4/3;border-radius:50% / 50%;border:2px solid rgba(143,211,224,.8)}
+#pipLens .lab{left:50%;transform:translateX(-50%);top:-24px}
+#gauge{position:absolute;left:50%;bottom:-62px;transform:translateX(-50%);width:160px;height:80px}
+#pipCam{right:16px;bottom:64px;width:min(320px,34vw);aspect-ratio:4/3}
+#pipCam::after{content:"● REC";position:absolute;right:6px;top:4px;font:600 11px "IBM Plex Mono",monospace;color:#ff6a5a}
+#pipScope{right:calc(min(320px,34vw) + 32px);bottom:64px;width:min(240px,26vw);aspect-ratio:1;border-radius:50%;border:3px solid #1c232c;box-shadow:0 0 0 2px #000,0 0 30px rgba(0,0,0,.7)}
+#pipScope::before,#pipScope::after{content:"";position:absolute;background:rgba(10,10,10,.85)}
+#pipScope::before{left:50%;top:8%;bottom:8%;width:1.5px;margin-left:-.75px}#pipScope::after{top:50%;left:8%;right:8%;height:1.5px;margin-top:-.75px}
+.mpanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,92%);max-height:92%;overflow:auto;background:rgba(16,22,30,.95);border:1px solid var(--line);border-top:3px solid var(--signal);border-radius:5px;padding:14px 16px;display:none;font:14px/1.4 "IBM Plex Sans",sans-serif}
+.mpanel.show{display:block}
+.mpanel .mh b{display:block;font:600 19px "IBM Plex Sans Condensed",sans-serif}.mpanel .mh span{color:var(--muted);font-size:13px}
+.mpanel .types,.mpanel .opts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.mpanel button.on{border-color:var(--signal);background:rgba(240,138,75,.18)}
+.mpanel button:disabled{opacity:.4;cursor:not-allowed}
+.mpanel .row{display:grid;grid-template-columns:90px 1fr 60px;gap:8px;align-items:center;margin:6px 0}
+.mpanel .row .opts{grid-column:2/4;margin:0}
+.mpanel input[type=range]{width:100%;accent-color:var(--signal)}
+.mpanel em{font:600 13px "IBM Plex Mono",monospace;font-style:normal;text-align:end}
+.mpanel .prev{margin:10px 0;padding:8px 10px;background:rgba(255,255,255,.04);border-radius:4px}
+.mpanel .prev b{display:block}.mpanel .prev span{font:500 13px "IBM Plex Mono",monospace;color:var(--muted)}.mpanel .prev p{font-size:13px;color:#f2c98a;margin:4px 0 0}
+.mpanel .mb{display:flex;gap:8px}.mpanel .mb .go{margin:0;font-size:15px;padding:8px 16px;min-height:40px;color:#1b1209;background:var(--signal);border:0}
+.lessons{counter-reset:l;list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.lessons li{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:0}
+.lessons li::before{counter-increment:l;content:"Урок " counter(l);display:block;font:600 12px "IBM Plex Mono",monospace;color:#9bb85a;margin-bottom:4px}
+.lessons li.free::before{content:"После курса"}
+.wires span{display:inline-block;width:26px;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px}
+@media(max-width:700px){.course{width:auto;left:16px;top:auto;bottom:64px;max-height:40%}.bench{width:auto;right:16px;bottom:50%}}
+
+/* game page: the workshop fills the window, nothing to scroll to */
+html,body{height:100%;overflow:hidden}
+.stage{position:fixed;inset:0;height:auto;min-height:0}
+.tools{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;font:500 13px "IBM Plex Sans Condensed",sans-serif;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 8px;z-index:3}
+.tools label{display:flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap}
+.tools input{width:15px;height:15px;accent-color:var(--signal)}
+.tools button,.tools a{font:600 13px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:3px;padding:3px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.tools button.on{border-color:var(--signal);background:rgba(240,138,75,.18)}
+.ledger{position:absolute;left:50%;top:50px;bottom:60px;transform:translateX(-50%);width:min(980px,94%);overflow:auto;overscroll-behavior:contain;background:rgba(16,22,30,.96);border:1px solid var(--line);border-top:3px solid var(--glass);border-radius:5px;padding:14px 18px;display:none;z-index:4;font:14px/1.45 "IBM Plex Sans",sans-serif}
+.ledger.show{display:block}
+.ledger h3{margin:4px 0 10px}.ledger .lx{float:right}
+.ledger #journal{max-height:none}
+@media(max-width:900px){.tools .lt{display:none}}
+/* v3 layout (critique ПВ-024 §4.4): one grid, no panel lies on another, the 3D view keeps ≥75% of the frame.
+   left column: bench card; right column: course (compact at the bench); bottom strip: keys chip, hand, say line;
+   picture-in-picture windows sit in the right column above the bottom strip. */
+.say{bottom:16px;max-width:min(56vw,720px)}
+.hand{left:16px;bottom:56px;max-width:min(30vw,300px)}
+.keys{left:16px;bottom:16px;max-width:min(34vw,420px);z-index:2}
+.keys.hide{background:var(--panel);padding:4px 10px;cursor:pointer}
+.keys.hide::before{content:"? · клавиши";font:600 12px "IBM Plex Mono",monospace;color:var(--muted)}
+.keys:not(.hide){bottom:16px}
+.stage.atbench .goal{display:none}
+.stage.atbench #hand{display:none}
+.bench{top:16px;bottom:auto;max-height:calc(100% - 72px);width:min(284px,32vw)}
+#schema{aspect-ratio:2/1}
+.st{display:grid;grid-template-columns:1fr;gap:0;font-size:12.5px;margin:6px 0}
+.st div{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid rgba(46,58,74,.6);padding:1px 0;min-width:0}
+.st span{color:var(--muted)}.st b{font:500 12.5px "IBM Plex Mono",monospace;white-space:nowrap}
+.stage.atbench .course{width:min(272px,30vw)}
+.stage.atbench .course .why,.stage.atbench .course li.ok{display:none}
+#pipLens{right:16px;bottom:96px;width:min(360px,34vw)}
+#pipLens .lab{top:10px;z-index:1}
+#gauge{bottom:14px;width:150px;height:75px}
+#pipCam{bottom:72px}
+#pipScope{bottom:72px}
+
+/* chain rows light their parts on hover (critique §4.6) */
+.ch[data-chain]{cursor:default}.ch[data-chain]:hover{background:rgba(240,138,75,.12);box-shadow:inset 2px 0 0 #F08A4B}
+/* hero shot after the stamp (critique §4.11) */
+#heroCard{position:absolute;left:48px;bottom:56px;z-index:30;display:none;pointer-events:none;color:#e8e4da;max-width:520px;animation:heroIn .35s ease-out}
+#heroCard.show{display:block}
+#heroCard .hk{font:600 12px "IBM Plex Mono",monospace;letter-spacing:.24em;text-transform:uppercase;color:#F08A4B}
+#heroCard .hs{font:700 54px/1.05 "IBM Plex Sans Condensed","Arial Narrow",sans-serif;letter-spacing:.04em;margin:4px 0 6px;color:#f3efe6;border-left:4px solid #F08A4B;padding-left:14px}
+#heroCard .hn{font:500 17px "IBM Plex Sans Condensed","Arial Narrow",sans-serif;color:#cfc9bc}
+#heroCard .hp{font:400 13px "IBM Plex Mono",monospace;color:#8d97a3;margin-top:4px}
+@keyframes heroIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stage.heroon .goal,.stage.heroon .course,.stage.heroon .keys,.stage.heroon .say,.stage.heroon .tools,.stage.heroon .pip,.stage.heroon .hand,.stage.heroon .meter,.stage.heroon .hint,.stage.heroon .focus,.stage.heroon #focus{visibility:hidden}
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <canvas id="view" aria-label="Оружейная мастерская: малый верстак с тисками, станки, стапель с талью, огневой рубеж за проёмом в левой стене, камера пробы и шлюз с видом на остов"></canvas>
+  <div class="cross"></div>
+  <div class="wcur" id="wcur"></div>
+  <div class="focus" id="focus"></div>
+  <div class="goal" id="goal"></div>
+  <div class="hand" id="hand"></div>
+  <div class="hold" id="hold"></div>
+  <div class="meter" id="meter"></div>
+  <div class="say" id="say"></div>
+  <div id="heroCard"></div>
+  <svg id="callout" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:25;display:none"></svg>
+  <div class="course" id="course"></div>
+  <div class="bench" id="bench"><canvas id="schema" width="672" height="448"></canvas><div id="benchInfo"></div></div>
+  <div class="pip pipLens" id="pipLens"><div class="lab"></div><canvas id="gauge" width="320" height="160"></canvas></div>
+  <div class="pip pipScope" id="pipScope"><div class="lab"></div></div>
+  <div class="pip pipCam" id="pipCam"><div class="lab"></div></div>
+  <div class="mpanel" id="mpanel"></div>
+  <div class="keys hide" id="keys" title="Клавиши: K или ?"></div>
+  <div class="tools" id="tools">
+    <label title="Открыть всё сразу: станки, модули, стапель"><input type="checkbox" id="all"><span class="lt">Открыть всё</span></label>
+    <label title="Без картинки в картинке"><input type="checkbox" id="nopip"><span class="lt">Без PiP</span></label>
+    <button type="button" id="ledgerBtn" title="Паспорта изделий и журнал мастерской (J)">Паспорта и журнал <kbd>J</kbd></button>
+    <a href="https://claude.ai/artifact/9eQKw73wr6iVTgkhDC4Tbf" target="_blank" rel="noopener" title="Как играть, курс, физика и решения: отдельная страница">Документ ↗</a>
+  </div>
+  <div class="ledger" id="ledger">
+    <button type="button" class="lx" id="ledgerX">Закрыть <kbd>J</kbd></button>
+    <h3>Паспорта</h3>
+    <p class="muted">Заполняются по ходу игры: заявлено верстаком, измерено стендом, проба, клеймо, износ, узлы.</p>
+    <div id="paslist"></div>
+    <h3 style="margin-top:18px">Журнал мастерской</h3>
+    <ul id="journal"></ul>
+  </div>
+  <div class="start" id="start">
+    <div class="card">
+      <div class="tag">Cascade · срез · оружейная мастерская · версия 2</div>
+      <h1>Собери что угодно, если выдержит физика</h1>
+      <p>Чертежей нет. Есть корпус с гнёздами, станки, материалы и твои руки. Ствол, эмиттер или рельсы, затвор, конденсатор, плата, радиатор: каждая деталь встаёт в своё гнездо, держится на винтах с настоящим моментом затяжки, а питание, сигнал и тепло ты проводишь кабелями. Верстак предсказывает, стенд меряет, проба 125% называет слабую деталь.</p>
+      <p>Курс мастера из восьми уроков ведёт от пистолета до лазера с отсечкой, рельсового карабина и корабельной автопушки. Карточка справа подсказывает каждый шаг, клавиша H показывает пример прямо на гнёздах.</p>
+      <button class="go" id="go" type="button">Войти в мастерскую</button>
+      <div class="hint">Мышь захватывается для обзора. Если не захватывается (бывает во встроенном окне), смотри, зажав правую кнопку, и кликай по предметам курсором. За верстаком курсор свободен.</div>
+      <div class="hint">Как играть, курс, физика и решения лежат на <a href="https://claude.ai/artifact/9eQKw73wr6iVTgkhDC4Tbf" target="_blank" rel="noopener">отдельной странице</a>.</div>
+      <div class="hint">Со звуком лучше: станки, щелчки момента, защёлки, разряд рельс синтезируются прямо в браузере.</div>
+    </div>
+  </div>
+  <div class="loading" id="loading">Собираю мастерскую…</div>
+</div>
+
+<script src="three.min.js"></script>
+<script>if(!window.THREE)document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>')</script>
+<script src="weapons.js"></script>
+</body>
+</html>

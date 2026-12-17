@@ -1,0 +1,13 @@
+const {launch}=require('./lib');
+(async()=>{const b=await launch();const p=await b.newPage();p.setDefaultTimeout(600000);
+await p.evaluateOnNewDocument(()=>{let _T;Object.defineProperty(window,'THREE',{configurable:true,get(){return _T},set(v){_T=v;let real;Object.defineProperty(v,'WebGLRenderer',{configurable:true,enumerable:true,set(R){real=R;},get(){if(!real)return real;const W=function(...a){const r=new real(...a);if(!window.__R)window.__R=r;return r;};W.prototype=real.prototype;return W;}});}});});
+await p.goto('http://127.0.0.1:8765/weapons/v3/page/index.html',{waitUntil:'load',timeout:120000});await p.waitForFunction(()=>window.__SLICE&&window.__R,{timeout:120000});
+await new Promise(r=>setTimeout(r,8000));const one=()=>p.evaluate(()=>new Promise(res=>{const R=__R;requestAnimationFrame(()=>{R.info.autoReset=false;R.info.reset();requestAnimationFrame(()=>{const c=R.info.render.calls;R.info.autoReset=true;res(c);});});}));
+const all=await one();
+await p.evaluate(()=>{__R.shadowMap.autoUpdate=false;});const noShadow=await one();await p.evaluate(()=>{__R.shadowMap.autoUpdate=true;});
+const r=await p.evaluate(()=>{const sc=__SLICE.scene,cam=__SLICE.camera;const fr=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+ const solo={},why={};const skip=new Set();sc.traverseVisible(o=>{if(!(o.isMesh||o.isLine||o.isPoints||o.isSprite)||o.layers.mask!==1||o.userData.batch)return;if(o.isMesh&&!fr.intersectsObject(o))return;if(o.isSprite&&!fr.intersectsSprite(o))return;
+  const m=o.material;let k=o.type+'/'+(Array.isArray(m)?'multi':m.type)+(m.transparent?'/tr':'')+(m.map?'/map':'');solo[k]=(solo[k]||0)+1;
+  let w='';if(o.isMesh){const g=o.geometry;if(Object.keys(g.attributes).some(k=>!['position','normal','uv'].includes(k)))w='attr';else if(m.transparent)w='transparent';else if(o.renderOrder)w='renderOrder';else w='other';}else w=o.type;why[w]=(why[w]||0)+1;});
+ return {solo,why};});
+console.log(JSON.stringify({all,noShadow,...r}));await b.close();})();

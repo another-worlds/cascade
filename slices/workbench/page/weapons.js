@@ -1,0 +1,3612 @@
+// Cascade slice «Оружейный верстак», версия 2: свободная сборка без чертежей.
+// Small bench builds hand weapons, the cradle builds ship guns, both from the same parts and the same physics.
+// Plain three.js r149 (UMD), Web Audio synthesis. Reasoning: ПВ-022, sections 11–16.
+{
+const T = THREE;
+const TEST = !!window.__SLICE_TEST;
+if (T.ColorManagement) T.ColorManagement.legacyMode = false;
+const $ = id => TEST ? null : document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const backOut = t => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+let seed = 12345;
+const rand = TEST ? () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 : Math.random;
+const fmt = (v, d = 0) => (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d).replace('.', ',');
+const fmtE = j => j >= 1e6 ? fmt(j / 1e6, 2) + ' МДж' : j >= 1e3 ? fmt(j / 1e3, j >= 1e5 ? 0 : 1) + ' кДж' : fmt(j) + ' Дж';
+const fmtP = kw => kw >= 1000 ? fmt(kw / 1000, 2) + ' МВт' : fmt(kw, 1) + ' кВт';
+
+// ---------- materials: one table drives strength, conduction, heat and wear ----------
+// strength: what a pressure part holds, MPa. cond: electrical (rails, emitter, coil). heat: thermal (cooler fins). wear: rail and bore life.
+const MATS = {
+  steel: { name: 'Сталь', in: 'стали', color: 0x737b86, metal: .85, rough: .36, strength: 420, cond: .55, heat: .35, wear: 1, rho: 7.8 },
+  comp: { name: 'Композит', in: 'композита', color: 0x30353b, metal: .15, rough: .72, strength: 170, cond: 0, heat: .05, wear: .5, rho: 1.7 },
+  copper: { name: 'Медь', in: 'меди', color: 0xc0703f, metal: 1, rough: .3, strength: 210, cond: 1, heat: 1, wear: .35, rho: 8.9 },
+  ceram: { name: 'Керамика', in: 'керамики', color: 0xdcd6c9, metal: 0, rough: .42, strength: 300, cond: 0, heat: .1, wear: 1.2, rho: 3.2 },
+  wcu: { name: 'Вольфрам-медь', in: 'вольфрам-меди', color: 0x86604a, metal: .9, rough: .3, strength: 520, cond: .85, heat: .8, wear: 1.6, rho: 15 },
+};
+const MAT_ORDER = ['steel', 'comp', 'copper', 'ceram', 'wcu'];
+const GRADES = [
+  { q: 310, name: 'рядовой', tag: '#9aa1a9', lim: Infinity },
+  { q: 540, name: 'стандарт', tag: '#ece7dc', lim: Infinity },
+  { q: 860, name: 'отборный', tag: '#f2c14e', lim: 4 },
+];
+// quality 500 = shop baseline. Q860 adds about 20% to what the material gives, Q310 takes about 10% off.
+const eff = q => (q - 500) / 360 * .2;
+const qf = q => 1 + eff(q);
+const HEAVY_KG = 25;       // above this a part goes on the hoist, not in the hands (ПВ-010)
+const HAND_KG = 25;        // what the hands carry at once
+
+// machines: kind decides which part types they make; big ones make ship-scale parts
+const MACHINES = {
+  lathe_s: { name: 'Токарный станок', short: 'токарный', scale: 'hand', kind: 'lathe', makes: ['barrel', 'rails', 'brake', 'lens'] },
+  mill_s: { name: 'Фрезерный станок', short: 'фрезерный', scale: 'hand', kind: 'mill', makes: ['housing', 'action', 'cooler', 'stock'] },
+  wind_s: { name: 'Намоточный станок', short: 'намоточный', scale: 'hand', kind: 'wind', makes: ['emitter', 'cap', 'coil', 'logic'] },
+  lathe_b: { name: 'Крупный станочный центр', short: 'крупный центр', scale: 'ship', kind: 'lathe', makes: ['housing', 'barrel', 'rails', 'action', 'cooler', 'brake', 'lens'] },
+  wind_b: { name: 'Крупный намоточный станок', short: 'крупный намоточный', scale: 'ship', kind: 'wind', makes: ['emitter', 'cap', 'coil', 'logic'] },
+};
+
+// ---------- textures ----------
+function mkCanvas(w, h) { if (TEST) return null; const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function canvasTex(c) { if (!c) return null; const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; }
+function dataTex(w, h, fn, srgb, rep) {
+  const d = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = fn(x, y), i = (y * w + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3] === undefined ? 255 : c[3]; }
+  const t = new T.DataTexture(d, w, h); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  if (srgb) t.encoding = T.sRGBEncoding; if (rep) t.repeat.set(rep[0], rep[1]); t.needsUpdate = true; return t;
+}
+function noise2(s, cells) { const g = []; let k = s; for (let i = 0; i < cells * cells; i++) { k = (k * 1664525 + 1013904223) >>> 0; g.push(k / 4294967296); }
+  return (u, v) => { const x = u * cells, y = v * cells, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, at = (a, b) => g[((b % cells + cells) % cells) * cells + ((a % cells + cells) % cells)];
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return lerp(lerp(at(x0, y0), at(x0 + 1, y0), sx), lerp(at(x0, y0 + 1), at(x0 + 1, y0 + 1), sx), sy); }; }
+const concrete = (() => { const a = noise2(3, 6), b = noise2(8, 28); return dataTex(256, 256, (x, y) => { const k = .5 + (a(x / 256, y / 256) - .5) * .3 + (b(x / 256, y / 256) - .5) * .14; return [k * 98, k * 102, k * 106]; }, true, [8, 6]); })();
+const brushed = (() => { const n = noise2(5, 64); return dataTex(128, 128, (x, y) => { const v = clamp(.45 + (n(x / 512, y / 128) - .5) * .5, 0, 1) * 255; return [v, v, v]; }); })();
+const spriteTex = dataTex(64, 64, (x, y) => { const d = Math.hypot(x - 31.5, y - 31.5) / 32, a = clamp(1 - d, 0, 1); return [255, 255, 255, Math.round(Math.pow(a, 2) * 255)]; });
+
+// ---------- materials ----------
+const std = o => new T.MeshStandardMaterial(o);
+const M = {
+  floor: std({ color: 0x8c8a84, map: concrete, roughness: .86, metalness: .05 }),
+  wall: std({ color: 0x8fa89b, roughness: .9, metalness: 0 }),
+  wallLow: std({ color: 0x5f7d6e, roughness: .85, metalness: 0 }),
+  baffle: std({ color: 0x2f3133, roughness: .95, metalness: 0 }),
+  wallDark: std({ color: 0x2a3138, roughness: .85, metalness: .2 }),
+  frame: std({ color: 0x4b5561, roughness: .5, metalness: .7, roughnessMap: brushed }),
+  paint: std({ color: 0x6b7175, roughness: .55, metalness: .55 }),
+  bench: std({ color: 0x2f3a33, roughness: .9, metalness: .05 }),
+  mat: std({ color: 0x2c3530, roughness: 1, metalness: 0 }),   // a grey-green gunsmith mat: the dark weapon reads against it (critique §4.5)
+  wood: std({ color: 0x6b4d33, roughness: .75, metalness: 0 }),
+  yellow: std({ color: 0xf9a900, roughness: .5, metalness: .15 }),
+  orange: std({ color: 0xd05d29, roughness: .5, metalness: .2 }),
+  safeRed: std({ color: 0x9b2423, roughness: .5, metalness: .2 }),
+  black: std({ color: 0x15181c, roughness: .6, metalness: .3 }),
+  rubber: std({ color: 0x1a1c1f, roughness: .95, metalness: 0 }),
+  glass: std({ color: 0x9fd7e6, roughness: .05, metalness: .1, transparent: true, opacity: .25, emissive: 0x3a7d8f, emissiveIntensity: .5 }),
+  plate: std({ color: 0x5d6168, roughness: .45, metalness: .85 }),
+  lampW: new T.MeshBasicMaterial({ color: 0xfff1d6 }),
+  lampC: new T.MeshBasicMaterial({ color: 0xd6ecff }),
+  lampO: new T.MeshBasicMaterial({ color: 0xff9a3c }),
+  red: std({ color: 0xc23a2e, roughness: .4, metalness: .2, emissive: 0x501008, emissiveIntensity: .6 }),
+  stdPaint: std({ color: 0x5f6b3f, roughness: .6, metalness: .25 }),
+  ghost: new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: .16, depthWrite: false }),
+  ghostEdge: new T.LineBasicMaterial({ color: 0x8fd3e0, transparent: true, opacity: .55 }),
+  hit: new T.MeshBasicMaterial({ color: 0x0e0f10 }),
+  scorch: new T.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: .9 }),
+};
+const HIDE = new T.MeshBasicMaterial({ visible: false });
+const nodeMat = {};
+function matFor(key, q) {
+  const k = key + ':' + (q || 0);
+  if (nodeMat[k]) return nodeMat[k];
+  let m;
+  if (key === 'std') m = M.stdPaint;
+  else if (key === 'glass') m = std({ color: 0x7fd6ff, emissive: 0x3aa8ff, emissiveIntensity: 1.4, roughness: .1, metalness: .2 });
+  else if (key === 'lamp') m = std({ color: 0x7fd8a0, emissive: 0x4fd88a, emissiveIntensity: 1.6 });
+  else if (key === 'aper') m = std({ color: 0xff3b30, emissive: 0xff3b30, emissiveIntensity: 1.3, roughness: .1, metalness: .1 });
+  else if (key === 'railgap') return new T.MeshBasicMaterial({ color: 0xd9c8ff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false });
+  else if (key === 'pcb') m = std({ color: 0x1f5a3a, roughness: .5, metalness: .2 });
+  else if (M[key]) m = M[key];
+  else {
+    const d = MATS[key]; const c = new T.Color(d.color);
+    // better material has a cleaner finish: slightly brighter and smoother
+    const f = q ? (q - 500) / 1000 : 0; c.offsetHSL(0, 0, f * .08);
+    m = std({ color: c, metalness: d.metal, roughness: clamp(d.rough - f * .15, .08, 1), roughnessMap: d.metal > .5 ? brushed : null });
+  }
+  nodeMat[k] = m; return m;
+}
+
+// ---------- renderer, scene ----------
+const scene = new T.Scene();
+scene.background = new T.Color(0x070a0f);
+scene.fog = new T.FogExp2(0x0b1119, .012);
+const camera = new T.PerspectiveCamera(62, 16 / 9, .02, 2000);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+let renderer = null;
+const canvas = $('view');
+if (!TEST) {
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const room = new T.Scene();
+  room.add(new T.Mesh(new T.BoxGeometry(14, 7, 14), new T.MeshBasicMaterial({ color: new T.Color(.03, .04, .055), side: T.BackSide })));
+  const pn = (w, h, d, x, y, z, c) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); room.add(m); };
+  pn(2, .1, 2, -2, 3.3, 0, new T.Color(8, 6.4, 4.4)); pn(.1, 2, 5, 6.9, 1, 0, new T.Color(1.2, 1.6, 2.2)); pn(5, 1.5, .1, 0, 1.5, -6.9, new T.Color(1, 1.2, 1.5)); pn(.1, 1, 2, -6.9, 1.4, 2, new T.Color(2, 1, .45));
+  const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(room, .03).texture;
+}
+const pickables = [];
+function pickable(o, id, pri = 1) { o.userData.pick = id; o.userData.pri = pri; pickables.push(o); return o; }
+function unpick(o) { o.traverse(c => { const i = pickables.indexOf(c); if (i >= 0) pickables.splice(i, 1); }); }
+function box(w, h, d, mat, x = 0, y = 0, z = 0, parent = scene, shadow = true) {
+  const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z);
+  if (shadow) { m.castShadow = true; m.receiveShadow = true; } parent.add(m); return m;
+}
+function cyl(r, len, mat, x = 0, y = 0, z = 0, axis = 'y', parent = scene, seg = 20, r2) {
+  const g = new T.CylinderGeometry(r, r2 === undefined ? r : r2, len, seg);
+  if (axis === 'z') g.rotateX(Math.PI / 2); else if (axis === 'x') g.rotateZ(Math.PI / 2);
+  const m = new T.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+// a flat sign with canvas text; redraw(fn) repaints it. All boards draw once the game state exists.
+const boards = [];
+function board(w, h, px, draw, parent = scene) {
+  const c = mkCanvas(Math.round(w * px), Math.round(h * px)); const tex = canvasTex(c);
+  const mat = new T.MeshBasicMaterial({ map: tex, toneMapped: false, color: TEST ? 0x222222 : 0xffffff });
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), mat); parent.add(m);
+  m.userData.redraw = (fn = draw) => { if (!c) return; const g = c.getContext('2d'); g.save(); fn(g, c.width, c.height); g.restore(); tex.needsUpdate = true; };
+  boards.push(m); return m;
+}
+const FONT = '"IBM Plex Sans Condensed", "Arial Narrow", sans-serif', MONO = '"IBM Plex Mono", monospace';
+function signDraw(text, sub, fg = '#e9e4d8', bg = '#1b222b', accent = '#f08a4b') {
+  return (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = accent; g.fillRect(0, 0, h * .12, h);
+    g.fillStyle = fg; g.font = `600 ${h * (sub ? .42 : .55)}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(text, h * .32, sub ? h * .36 : h * .52);
+    if (sub) { g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .26}px ${FONT}`; g.fillText(sub, h * .32, h * .74); } };
+}
+function sign(text, sub, w, h, x, y, z, ry = 0, accent) { const b = board(w, h, 256, signDraw(text, sub, undefined, undefined, accent)); b.position.set(x, y, z); b.rotation.y = ry; return b; }
+
+const lc = s => s.charAt(0).toLowerCase() + s.slice(1);
+// ---------- links between parts: mount and feed by socket, the rest by cable ----------
+const LINKS = {
+  power: { name: 'питание', col: 0xd8452f, css: '#e0644a', r: .0026 },
+  heat: { name: 'тепло', col: 0x3d8fd8, css: '#5aa8e8', r: .0034 },
+  signal: { name: 'сигнал', col: 0xe6c440, css: '#f2c14e', r: .0015 },
+};
+
+// ---------- scales: the same rules, different units ----------
+// hand: a person's weapon on the small bench. ship: a gun on the cradle, parts over 25 kg, all moved by the hoist.
+const SC = {
+  hand: {
+    id: 'hand', u: 1, cal: [5.7, 9, 12.7], calM: [.002, .0075, .042], vInf: [1100, 620, 1150], Lc: [.14, .09, .32], P: [320, 240, 370],
+    barrel: [.06, 1.1, .02], rails: [.3, 1.1, .05], stock: [.12, .36, .02], capU: 25e3, slugM: .02, emitU: 1.2, coolU: .22, heat0: 4, coilU: [400, 1200],
+    rate: [45, 320, 700], torque: .9, spreadAt: 25, chamber: .035, railTau: .4, life: 8000, railLife: 160, size: ['пистолетный', 'карабинный', 'тяжёлый'],
+  },
+  ship: {
+    id: 'ship', u: 4, cal: [20, 30, 40], calM: [.1, .36, .9], vInf: [1100, 1150, 1100], Lc: [.9, 1.3, 1.8], P: [300, 330, 380],
+    barrel: [.8, 4.4, .1], rails: [1.2, 4.6, .2], stock: [0, 0, 0], capU: 4e6, slugM: 2, emitU: 150, coolU: 30, heat0: 600, coilU: [60e3, 200e3],
+    rate: [30, 180, 600], torque: .6, spreadAt: 300, chamber: .3, railTau: 1.6, life: 12000, railLife: 120, size: ['S1', 'S2', 'S3'],
+  },
+};
+const calName = (sc, i) => fmt(SC[sc].cal[i], SC[sc].cal[i] % 1 ? 1 : 0) + ' мм';
+
+// ---------- standard modules: bought, Q500, snap in ----------
+const STD = {
+  mag57: { name: 'Магазин СТ-М5,7', scale: 'hand', slot: 'feed', cal: 0, cap: 30, kg: .2 },
+  mag9: { name: 'Магазин СТ-М9', scale: 'hand', slot: 'feed', cal: 1, cap: 17, kg: .15 },
+  mag127: { name: 'Магазин СТ-М12,7', scale: 'hand', slot: 'feed', cal: 2, cap: 5, kg: .35 },
+  magS: { name: 'Кассета болванок СТ-КБ', scale: 'hand', slot: 'feed', slug: true, cap: 8, kg: .4 },
+  cell: { name: 'Ячейка питания СТ-ЯП', scale: 'hand', slot: 'power', rate: 12, kg: .6 },
+  cell2: { name: 'Ячейка питания СТ-ЯП2', scale: 'hand', slot: 'power', rate: 40, kg: 1.6 },
+  scope: { name: 'Прицел СТ-4', scale: 'hand', slot: 'optic', zoom: 4, kg: .35 },
+  scope8: { name: 'Прицел СТ-8', scale: 'hand', slot: 'optic', zoom: 8, kg: .7 },
+  belt: { name: 'Патронный короб СТ-К', scale: 'ship', slot: 'feed', cal: -1, cap: 120, kg: 140 },
+  cass: { name: 'Кассета болванок СТ-КБ3', scale: 'ship', slot: 'feed', slug: true, cap: 24, kg: 180 },
+  cellS: { name: 'Ячейка питания СТ-ЯП3', scale: 'ship', slot: 'power', rate: 4000, kg: 90 },
+  cellS2: { name: 'Ячейка питания СТ-ЯП4', scale: 'ship', slot: 'power', rate: 12000, kg: 220 },
+  dir: { name: 'Директор наводки СТ-Д', scale: 'ship', slot: 'optic', zoom: 12, kg: 40 },
+};
+const STD_HAND = ['mag57', 'mag9', 'mag127', 'magS', 'cell', 'cell2', 'scope', 'scope8'], STD_SHIP = ['belt', 'cass', 'cellS', 'cellS2', 'dir'];
+
+// ---------- housings: the frame decides which sockets exist and where ----------
+// sockets: pos in housing space, the weapon points to -z; app = the direction a part comes in from.
+const H_LAYOUT = {
+  1: { dims: [.03, .045, .16], grip: [.045, .11], max: .26, trig: [.017, -.035, .022], so: {
+    barrel: [0, .016, -.08, 0, 0, -1], action: [0, .036, -.01, 0, 1, 0], feed: [0, -.06, .045, 0, -1, 0], power: [0, -.024, -.05, 0, -1, 0],
+    logic: [.017, -.002, .025, 1, 0, 0], optic: [0, .052, -.045, 0, 1, 0] } },
+  2: { dims: [.045, .06, .44], grip: [.06, .12], max: .75, trig: [.025, -.045, .035], so: {
+    barrel: [0, .02, -.22, 0, 0, -1], action: [0, .045, -.07, 0, 1, 0], feed: [0, -.03, -.06, 0, -1, 0], power: [0, -.03, .12, 0, -1, 0],
+    cap: [0, -.03, -.17, 0, -1, 0], cool: [0, .03, -.16, 0, 1, 0], logic: [.0235, 0, .02, 1, 0, 0], optic: [0, .062, .03, 0, 1, 0], stock: [0, 0, .22, 0, 0, 1] } },
+  3: { dims: [.06, .08, .72], grip: [.1, .13], max: 1.15, trig: [.032, -.055, .075], so: {
+    barrel: [0, .025, -.36, 0, 0, -1], action: [0, .055, -.12, 0, 1, 0], feed: [0, -.04, -.13, 0, -1, 0], power: [0, -.04, .2, 0, -1, 0],
+    cap: [0, -.04, -.29, 0, -1, 0], aux: [0, -.04, -.01, 0, -1, 0], cool: [0, .04, -.27, 0, 1, 0], logic: [.031, 0, .03, 1, 0, 0],
+    optic: [0, .082, .02, 0, 1, 0], stock: [0, 0, .36, 0, 0, 1] } },
+};
+const SHIP_K = { 1: 3.2, 2: 3.9, 3: 4.6 };
+const SOCK = {
+  barrel: { name: 'гнездо ствола', acc: ['barrel', 'emitter', 'rails'] }, action: { name: 'гнездо затвора', acc: ['action'] },
+  feed: { name: 'гнездо подачи', acc: ['feed'] }, power: { name: 'гнездо питания', acc: ['power'] }, cap: { name: 'гнездо накопителя', acc: ['cap'] },
+  aux: { name: 'нижнее гнездо', acc: ['cap', 'cooler'] }, cool: { name: 'гнездо радиатора', acc: ['cooler'] }, logic: { name: 'гнездо платы', acc: ['logic'] },
+  optic: { name: 'гнездо прицела', acc: ['optic'] }, stock: { name: 'гнездо приклада', acc: ['stock'] }, muzzle: { name: 'дульное гнездо', acc: ['brake', 'coil', 'lens'] },
+};
+function housingDef(scale, size) {
+  if (scale === 'hand') { const L = H_LAYOUT[size]; return { k: 1, dims: L.dims, grip: L.grip, max: L.max, trig: L.trig, so: L.so }; }
+  const L = H_LAYOUT[3], k = SHIP_K[size], so = {};
+  for (const id in L.so) if (id !== 'stock') { const s = L.so[id]; so[id] = [s[0] * k, s[1] * k, s[2] * k, s[3], s[4], s[5]]; }
+  return { k, dims: L.dims.map(v => v * k), grip: null, max: SC.ship.barrel[1], trig: L.trig.map(v => v * k), so };
+}
+
+// ---------- made parts ----------
+// p = params. Every type knows its name, mass, machine time, geometry, screws, ports and what socket it sits in.
+const TYPES = {
+  housing: { name: 'Корпус', slot: null, params: [{ k: 'size', name: 'Размер', opts: [1, 2, 3] }], unlock: 1 },
+  barrel: { name: 'Ствол', slot: 'barrel', params: [{ k: 'cal', name: 'Калибр', opts: [0, 1, 2] }, { k: 'len', name: 'Длина', range: 'barrel' }], unlock: 2 },
+  action: { name: 'Затвор', slot: 'action', params: [{ k: 'kind', name: 'Тип', opts: [0, 1, 2] }], unlock: 2 },
+  brake: { name: 'Дульный тормоз', slot: 'muzzle', params: [{ k: 'ports', name: 'Окна', min: 2, max: 6, step: 1 }], unlock: 3 },
+  stock: { name: 'Приклад', slot: 'stock', params: [{ k: 'len', name: 'Длина', range: 'stock' }], unlock: 3 },
+  emitter: { name: 'Эмиттер', slot: 'barrel', params: [{ k: 'turns', name: 'Витков', min: 2, max: 8, step: 1 }], unlock: 4 },
+  cooler: { name: 'Радиатор', slot: 'cooler', params: [{ k: 'fins', name: 'Рёбер', min: 2, max: 10, step: 1 }], unlock: 4 },
+  lens: { name: 'Фокусер', slot: 'muzzle', params: [], unlock: 4 },
+  logic: { name: 'Плата управления', slot: 'logic', params: [], unlock: 5 },
+  cap: { name: 'Конденсатор', slot: 'cap', params: [{ k: 'size', name: 'Секций', min: 1, max: 6, step: 1 }], unlock: 6 },
+  rails: { name: 'Рельсы', slot: 'barrel', params: [{ k: 'len', name: 'Длина', range: 'rails' }], unlock: 6 },
+  coil: { name: 'Катушка-ускоритель', slot: 'muzzle', params: [{ k: 'turns', name: 'Витков', min: 2, max: 6, step: 1 }], unlock: 9 },
+};
+const ACTION_NAMES = ['ручной', 'полуавтомат', 'автомат'];
+function optLabel(type, k, v, scale) {
+  if (type === 'housing') return SC[scale].size[v - 1];
+  if (k === 'cal') return calName(scale, v);
+  if (k === 'kind') return ACTION_NAMES[v];
+  return String(v);
+}
+function paramRange(type, prm, scale) {
+  if (prm.range) { const r = SC[scale][prm.range]; return { min: r[0], max: r[1], step: r[2] }; }
+  return { min: prm.min, max: prm.max, step: prm.step };
+}
+function defaultParams(type, scale) {
+  const p = {};
+  for (const prm of TYPES[type].params) { if (prm.opts) p[prm.k] = prm.opts[type === 'housing' ? 0 : 1] ; else { const r = paramRange(type, prm, scale); p[prm.k] = prm.range === 'barrel' ? (scale === 'hand' ? .12 : 2.6) : prm.range === 'rails' ? (scale === 'hand' ? .8 : 3.4) : prm.range === 'stock' ? .28 : Math.round((r.min + r.max) / 2); } }
+  if (type === 'barrel') p.cal = 1; if (type === 'action') p.kind = 1;
+  return p;
+}
+function partName(type, p, scale) {
+  const len = v => scale === 'hand' ? Math.round(v * 100) + ' см' : fmt(v, 1) + ' м';
+  switch (type) {
+    case 'housing': return scale === 'hand' ? `Корпус ${SC.hand.size[p.size - 1]}` : `Лафет ${SC.ship.size[p.size - 1]}`;
+    case 'barrel': return `Ствол ${calName(scale, p.cal)}, ${len(p.len)}`;
+    case 'action': return `Затвор ${ACTION_NAMES[p.kind]}`;
+    case 'emitter': return `Эмиттер, ${p.turns} витк${p.turns < 5 ? 'а' : 'ов'}`;
+    case 'rails': return `Рельсы ${len(p.len)}`;
+    case 'cap': return `Конденсатор ${fmtE(capEnergy({ type: 'cap', p, mat: 'copper', q: 500 }, scale))}`;
+    case 'cooler': return `Радиатор, ${p.fins} рёбер`;
+    case 'logic': return 'Плата управления';
+    case 'stock': return `Приклад ${len(p.len)}`;
+    case 'brake': return `Дульный тормоз, ${p.ports} окна`;
+    case 'coil': return `Катушка-ускоритель, ${p.turns} витк${p.turns < 5 ? 'а' : 'ов'}`;
+    case 'lens': return 'Фокусер луча';
+  }
+  return TYPES[type].name;
+}
+function partKg(type, p, mat, scale) {
+  const rho = MATS[mat].rho, s = scale === 'ship';
+  switch (type) {
+    case 'housing': return (s ? [14, 24, 38][p.size - 1] : [.08, .25, .55][p.size - 1]) * rho;
+    case 'barrel': { const c = SC[scale].cal[p.cal] / 1000, ro = c * 1.2, ri = c / 2; return Math.PI * (ro * ro - ri * ri) * p.len * rho * 1000 + (s ? 30 : .04) * rho / 7.8; }
+    case 'action': return (s ? 7 : .03) * rho * [.8, 1, 1.25][p.kind];
+    case 'emitter': return (s ? 1.3 : .02) * p.turns * rho;
+    case 'rails': return (s ? 5.8e-3 : 3.64e-4) * p.len * rho * 1000;
+    case 'cap': return (s ? 60 : .45) * p.size * (rho / 8.9);
+    case 'cooler': return (s ? 6 : .009) * p.fins * rho;
+    case 'logic': return s ? 4 : .08;
+    case 'stock': return p.len * rho * .9;
+    case 'brake': return (s ? 3 : .008) * (2 + p.ports) * rho / 7.8;
+    case 'coil': return (s ? 4 : .022) * p.turns * rho / 8.9;
+    case 'lens': return s ? 6 : .08;
+  }
+  return 1;
+}
+function machineTime(type, p, scale) {
+  const base = { housing: 5, barrel: 4, action: 4, emitter: 5, rails: 5, cap: 4, cooler: 3, logic: 4, stock: 3, brake: 3, coil: 4, lens: 3 }[type] || 4;
+  let t = base + (type === 'barrel' || type === 'rails' ? p.len / SC[scale].barrel[1] * 4 : 0) + (type === 'housing' ? p.size : 0);
+  return Math.round(t * (scale === 'ship' ? 1.6 : 1));
+}
+function matNote(type, mat) {
+  // honest words about a material choice, shown on the machine panel before the cut
+  const M_ = MATS[mat];
+  if (['barrel', 'action'].includes(type)) return mat === 'comp' || mat === 'copper' ? `${M_.name} держит ${M_.strength} МПа: давление выстрела её разорвёт на пробе.` : `${M_.name} держит ${M_.strength} МПа × качество.`;
+  if (type === 'emitter' || type === 'coil') return M_.cond === 0 ? `${M_.name} не проводит ток: обмотка не заработает.` : `Проводимость ${fmt(M_.cond * 100)}% от меди.`;
+  if (type === 'rails') return M_.cond === 0 ? `${M_.name} не проводит ток: рельсы не заработают.` : `Проводимость ${fmt(M_.cond * 100)}%, износостойкость ×${fmt(M_.wear, 1)}, прочность ${M_.strength} МПа.`;
+  if (type === 'cooler') return `Теплопроводность ${fmt(M_.heat * 100)}% от меди.`;
+  if (type === 'housing' || type === 'stock') return `Плотность ${fmt(M_.rho, 1)} г/см³: от неё зависит масса и баланс.`;
+  if (type === 'lens') return mat === 'ceram' ? 'Керамика с оптическим окном: подходит.' : 'Нужна керамика: из этого материала окно мутное, луч рассеется.';
+  if (type === 'cap') return mat === 'ceram' ? 'Керамический диэлектрик: на 15% больше энергии.' : mat === 'copper' ? 'Медные обкладки: базовая ёмкость.' : 'Слабый диэлектрик: ёмкость ниже.';
+  return '';
+}
+
+// ---------- geometry ----------
+// specs: ['b', w,h,d, x,y,z, mat?] box; ['c', r,len, x,y,z, axis, mat?] cylinder; ['t', R,r, x,y,z, axis, mat?] torus. Units are metres.
+function partGeo(type, p, scale, std) {
+  const u = SC[scale].u, g = [];
+  if (std) {
+    const d = STD[std];
+    if (d.slot === 'feed') { const h = (d.slug ? .09 : .05 + Math.min(d.cap, 30) * .0018) * u * (scale === 'ship' ? .5 : 1); g.push(['b', .022 * u * (scale === 'ship' ? 2.4 : 1), h, .034 * u * (scale === 'ship' ? 2 : 1), 0, -h / 2, 0, 'std']); if (d.slug) g.push(['b', .024 * u, .008 * u, .036 * u, 0, -h * .2, 0, 'copper']); }
+    else if (d.slot === 'power') { const big = std === 'cell2' || std === 'cellS2', w = (big ? .055 : .045) * u, h = (big ? .06 : .05) * u, l = (big ? .12 : .09) * u; g.push(['b', w, h, l, 0, -h / 2, 0, 'std'], ['b', w * .6, .004 * u, l * .25, 0, -h - .001 * u, -l * .2, 'lamp']); }
+    else { const l = (std === 'scope8' ? .2 : .14) * u * (scale === 'ship' ? .9 : 1), r = (scale === 'ship' ? .05 : .013 * u); g.push(['c', r, l, 0, r + .012 * u, 0, 'z', 'black'], ['c', r * 1.3, .03 * u, 0, r + .012 * u, -l / 2, 'z', 'black'], ['b', .01 * u, .014 * u, .01 * u, 0, .007 * u, -l * .25, 'steel'], ['b', .01 * u, .014 * u, .01 * u, 0, .007 * u, l * .25, 'steel'], ['c', r * .9, .003 * u, 0, r + .012 * u, -l / 2 - .016 * u, 'z', 'glass']); }
+    return g;
+  }
+  switch (type) {
+    case 'housing': {
+      const H = housingDef(scale, p.size), [w, h, l] = H.dims;
+      g.push(['b', w, h, l, 0, 0, 0]);
+      if (scale === 'hand') {
+        g.push(['b', w * .9, H.grip[1], .038, 0, -h / 2 - H.grip[1] / 2 + .01, H.grip[0] + .008]);
+        g.push(['t', .016, .0026, 0, -h / 2 - .014, H.grip[0] - .028, 'x', 'steel']);
+        g.push(['b', .004, .016, .004, 0, -h / 2 - .008, H.grip[0] - .026, 'steel']);
+        if (p.size > 1) { for (let i = 0; i < Math.round(l * 30); i++) g.push(['b', w * .55, .004, .006, 0, h / 2 + .002, -l * .35 + i * (l * .7) / Math.round(l * 30), 'steel']); }
+      } else {
+        g.push(['c', w * .45, h * 1.2, 0, -h * 1.1, l * .1, 'y', 'steel'], ['b', w * 1.6, h * .3, l * .5, 0, -h * 1.8, l * .1, 'steel']);
+        g.push(['t', w * .5, w * .06, 0, -h * .5, l * .1, 'y', 'black']);
+        for (const z of [-l * .3, l * .3]) g.push(['t', w * .12, w * .035, 0, h / 2 + w * .1, z, 'x', 'yellow']);
+      }
+      g.push(['b', w * 1.02, h * .14, l * .98, 0, -h * .2, 0, 'black']);
+      return g;
+    }
+    case 'barrel': {
+      const c = SC[scale].cal[p.cal] / 1000, ro = c * 1.2 + (scale === 'hand' ? .002 : .01), ch = Math.min(SC[scale].chamber, p.len * .35);
+      g.push(['c', ro, p.len, 0, 0, -p.len / 2, 'z'], ['c', ro * 1.45, ch, 0, 0, -ch / 2, 'z'], ['t', ro * .82, ro * .16, 0, 0, -p.len, 'z', 'black']);
+      return g;
+    }
+    case 'action': {
+      const L = .07 * u, k = p.kind;
+      g.push(['b', .026 * u, .026 * u, L, 0, 0, 0], ['c', .0035 * u, .022 * u, .02 * u, .002 * u, .014 * u, 'x', 'steel'], ['b', .008 * u, .008 * u, .008 * u, .032 * u, .002 * u, .014 * u, 'black']);
+      if (k === 2) g.push(['c', .004 * u, .05 * u, 0, .017 * u, -.04 * u, 'z', 'steel']);
+      if (k === 0) g.push(['c', .006 * u, .006 * u, .032 * u, .002 * u, .014 * u, 'x', 'black']);
+      return g;
+    }
+    case 'emitter': {
+      const len = emitterLen(p, scale);
+      g.push(['c', .015 * u, len, 0, 0, -len / 2, 'z', 'steel']);
+      for (let i = 0; i < p.turns; i++) g.push(['t', .019 * u, .0042 * u, 0, 0, -(.014 * u + i * (len - .028 * u) / Math.max(1, p.turns - 1)), 'z']);
+      g.push(['c', .02 * u, .012 * u, 0, 0, -len + .006 * u, 'z', 'black'], ['c', .01 * u, .002 * u, 0, 0, -len - .001 * u, 'z', 'aper']);
+      for (let i = 0; i < 8; i++) g.push(['b', .0016 * u, .01 * u, len * .4, (i - 3.5) * .0032 * u, .026 * u, -len * .3, 'black']);
+      return g;
+    }
+    case 'rails': {
+      const L = p.len;
+      g.push(['b', .05 * u, .04 * u, .03 * u, 0, 0, -.015 * u, 'steel']);
+      for (const x of [-.014, .014]) g.push(['b', .007 * u, .026 * u, L, x * u, 0, -L / 2]);
+      g.push(['b', .018 * u, .018 * u, L * .98, 0, 0, -L / 2, 'railgap']);
+      for (let z = .12 * u; z < L - .02 * u; z += .16 * u) g.push(['b', .048 * u, .036 * u, .012 * u, 0, 0, -z, 'ceram']);
+      return g;
+    }
+    case 'cap': {
+      const n = p.size, span = n * .024 * u;
+      g.push(['b', .05 * u, .005 * u, span + .01 * u, 0, 0, 0, 'steel']);
+      for (let i = 0; i < n; i++) g.push(['c', .0105 * u, .042 * u, 0, -.013 * u, (i - (n - 1) / 2) * .024 * u, 'x']);
+      g.push(['b', .046 * u, .003 * u, span, 0, -.025 * u, 0, 'black'], ['b', .002 * u, .008 * u, Math.min(span * .5, .03 * u), .0255 * u, -.003 * u, 0, 'yellow']);
+      return g;
+    }
+    case 'cooler': {
+      g.push(['b', .062 * u, .006 * u, .075 * u, 0, 0, 0]);
+      for (let i = 0; i < p.fins; i++) g.push(['b', .044 * u, .0028 * u, .072 * u, 0, (.006 + i * .0062) * u, 0]);
+      return g;
+    }
+    case 'logic': {
+      g.push(['b', .004 * u, .046 * u, .064 * u, .002 * u, 0, 0, 'pcb'], ['b', .003 * u, .012 * u, .016 * u, .005 * u, .006 * u, .012 * u, 'black'], ['b', .003 * u, .008 * u, .01 * u, .005 * u, -.008 * u, -.004 * u, 'black']);
+      return g;
+    }
+    case 'stock': {
+      const L = p.len;
+      g.push(['b', .02 * u, .02 * u, L, 0, .004 * u, L / 2], ['b', .02 * u, .016 * u, L * .9, 0, -.04 * u, L / 2 + L * .05], ['b', .024 * u, .095 * u, .016 * u, 0, -.02 * u, L, 'rubber']);
+      return g;
+    }
+    case 'brake': {
+      const l = (.026 + p.ports * .006) * u, r = .014 * u;
+      g.push(['c', r, l, 0, 0, -l / 2, 'z']);
+      for (let i = 0; i < p.ports; i++) g.push(['b', r * 2.08, r * .55, .0035 * u, 0, 0, -(.008 * u + i * (l - .014 * u) / Math.max(1, p.ports - 1)), 'black']);
+      return g;
+    }
+    case 'coil': {
+      const l = coilLen(p, scale);
+      g.push(['c', .009 * u, l, 0, 0, -l / 2, 'z', 'steel']);
+      for (let i = 0; i < p.turns; i++) g.push(['t', .02 * u, .0055 * u, 0, 0, -(.008 * u + i * (l - .016 * u) / Math.max(1, p.turns - 1)), 'z']);
+      return g;
+    }
+    case 'lens': {
+      g.push(['c', .02 * u, .036 * u, 0, 0, -.018 * u, 'z'], ['c', .015 * u, .004 * u, 0, 0, -.037 * u, 'z', 'glass'], ['t', .02 * u, .003 * u, 0, 0, -.03 * u, 'z', 'black']);
+      return g;
+    }
+  }
+  return g;
+}
+const emitterLen = (p, scale) => (.05 + p.turns * .018) * SC[scale].u;
+const coilLen = (p, scale) => (.016 + p.turns * .012) * SC[scale].u;
+// where the muzzle socket sits on a barrel-slot part
+function muzzleZ(part) {
+  if (!part) return 0;
+  if (part.type === 'barrel' || part.type === 'rails') return -part.p.len;
+  if (part.type === 'emitter') return -emitterLen(part.p, part.scale);
+  return 0;
+}
+function partLen(part) { // forward extent from the socket, for the muzzle of the whole weapon
+  if (!part) return 0;
+  if (part.type === 'brake') return (.026 + part.p.ports * .006) * SC[part.scale].u;
+  if (part.type === 'coil') return coilLen(part.p, part.scale);
+  if (part.type === 'lens') return .04 * SC[part.scale].u;
+  return -muzzleZ(part);
+}
+// screws: [x,y,z, nx,ny,nz] in part space; normal = the way the screw head faces
+function partScrews(type, p, scale, std) {
+  const u = SC[scale].u;
+  if (std) return STD[std].slot === 'optic' ? [[0, .006 * u, 0, 0, 1, 0]] : [];
+  switch (type) {
+    case 'barrel': { const c = SC[scale].cal[p.cal] / 1000, ro = (c * 1.2 + (scale === 'hand' ? .002 : .01)) * 1.45, ch = Math.min(SC[scale].chamber, p.len * .35); return [[0, ro, -ch * .25, 0, 1, 0], [0, ro, -ch * .75, 0, 1, 0]]; }
+    case 'action': return [[-.008 * u, .013 * u, -.026 * u, 0, 1, 0], [-.008 * u, .013 * u, .026 * u, 0, 1, 0]];
+    case 'emitter': return [[-.007 * u, .016 * u, -.006 * u, 0, 1, 0], [.007 * u, .016 * u, -.006 * u, 0, 1, 0]];
+    case 'rails': return [.2, .45, .7, .92].map(f => [0, .018 * u, -p.len * f, 0, 1, 0]);
+    case 'cap': { const span = p.size * .024 * u; return [[.021 * u, .003 * u, span / 2, 0, 1, 0], [.021 * u, .003 * u, -span / 2, 0, 1, 0]]; }
+    case 'cooler': return [[.026 * u, .003 * u, .03 * u, 0, 1, 0], [-.026 * u, .003 * u, -.03 * u, 0, 1, 0]];
+    case 'logic': return [[.004 * u, .019 * u, .028 * u, 1, 0, 0], [.004 * u, -.019 * u, -.028 * u, 1, 0, 0]];
+    case 'stock': return [[0, .015 * u, .012 * u, 0, 1, 0], [0, .015 * u, .04 * u, 0, 1, 0]];
+    case 'brake': return [[0, .014 * u, -.008 * u, 0, 1, 0]];
+    case 'coil': return [[0, .026 * u, -.004 * u, 0, 1, 0], [0, -.026 * u, -.004 * u, 0, -1, 0]];
+    case 'lens': return [[0, .02 * u, -.01 * u, 0, 1, 0]];
+  }
+  return [];
+}
+// ports: id -> [link, dir, x,y,z] in part space
+function partPorts(type, p, scale, std) {
+  const u = SC[scale].u;
+  if (std) { const d = STD[std]; if (d.slot === 'power') { const big = std === 'cell2' || std === 'cellS2'; return { pout: ['power', 'out', (big ? .03 : .025) * u, -.02 * u, -.02 * u] }; } return {}; }
+  switch (type) {
+    case 'emitter': { const len = emitterLen(p, scale); return { pin: ['power', 'in', 0, -.022 * u, -.01 * u], sig: ['signal', 'in', .021 * u, 0, -.012 * u], hout: ['heat', 'out', 0, .023 * u, -len * .55] }; }
+    case 'rails': return { pin: ['power', 'in', 0, -.024 * u, -.012 * u], hout: ['heat', 'out', 0, .022 * u, -p.len * .32] };
+    case 'cap': { const span = p.size * .024 * u; return { pin: ['power', 'in', 0, -.016 * u, span / 2 + .01 * u], pout: ['power', 'out', 0, -.016 * u, -span / 2 - .01 * u], sig: ['signal', 'in', .028 * u, -.012 * u, 0] }; }
+    case 'cooler': return { hin: ['heat', 'in', 0, .003 * u, .042 * u] };
+    case 'logic': return { sin: ['signal', 'in', .006 * u, -.014 * u, .026 * u], sout: ['signal', 'out', .006 * u, -.014 * u, -.026 * u] };
+    case 'coil': return { pin: ['power', 'in', 0, -.028 * u, -.01 * u], sig: ['signal', 'in', .028 * u, 0, -.01 * u] };
+  }
+  return {};
+}
+const slotOf = part => part.std ? STD[part.std].slot : (part.type === 'cooler' ? 'cooler' : TYPES[part.type].slot);
+function accepts(sock, part) { return SOCK[sock] && SOCK[sock].acc.includes(part.std ? STD[part.std].slot : part.type === 'cooler' ? 'cooler' : part.type === 'cap' ? 'cap' : part.type); }
+
+// ---------- physics: everything the weapon does follows from its parts ----------
+function capEnergy(cap, scale) { const mf = { copper: 1, ceram: 1.15, steel: .6, comp: .8, wcu: .9 }[cap.mat]; return SC[scale].capU * cap.p.size * mf * qf(cap.q); }
+const ETA = { copper: .36, wcu: .31, steel: .2, comp: 0, ceram: 0 };
+const RAILK = { wcu: 1, copper: .9, steel: .6, comp: 0, ceram: 0 };
+function cableTo(w, uid, port) { for (const c of w.cables) { if (c.a[0] === uid && c.a[1] === port) return c.b; if (c.b[0] === uid && c.b[1] === port) return c.a; } return null; }
+const partByUid = (w, uid) => { if (w.housing && w.housing.uid === uid) return w.housing; for (const s in w.parts) if (w.parts[s].uid === uid) return w.parts[s]; return null; };
+// where a power input draws from: a cell directly, or a capacitor that is itself fed by a cell
+function powerFrom(w, part, port = 'pin') {
+  const e = cableTo(w, part.uid, port); if (!e) return null; const src = partByUid(w, e[0]); if (!src) return null;
+  if (src.std && STD[src.std].slot === 'power' && e[1] === 'pout') return { cell: src, rate: STD[src.std].rate };
+  if (src.type === 'cap' && e[1] === 'pout') { const up = powerFrom(w, src, 'pin'); return { cap: src, cell: up && up.cell, rate: up ? up.rate : 0 }; }
+  return null;
+}
+// where a signal input comes from: the trigger, or a logic board that hears the trigger
+function signalFrom(w, part, port = 'sig') {
+  const e = cableTo(w, part.uid, port); if (!e) return null; const src = partByUid(w, e[0]); if (!src) return null;
+  if (src === w.housing && e[1] === 'trig') return { trig: true };
+  if (src.type === 'logic' && e[1] === 'sout') { const up = signalFrom(w, src, 'sin'); return up ? { trig: true, logic: src } : { logic: src, dead: true }; }
+  return null;
+}
+function heatTo(w, part) { const e = cableTo(w, part.uid, 'hout'); if (!e) return null; const c = partByUid(w, e[0]); return c && c.type === 'cooler' && e[1] === 'hin' ? c : null; }
+function screwState(part) {
+  if (!part.screws.length) return 'ok';
+  const st = part.screws.map(s => s.state);
+  if (st.every(x => x === 'ok')) return 'ok';
+  if (st.every(x => x === 'out')) return 'out';
+  return 'loose';
+}
+function railAlign(part) { // rails are aligned by even torque on their four screws
+  const t = part.screws.filter(s => s.state !== 'out').map(s => s.t); if (!t.length) return 0;
+  const dev = t.reduce((a, x) => a + Math.abs(x - .87), 0) / part.screws.length + (part.screws.length - t.length) * .25;
+  return clamp(1 - dev / .32, 0, 1);
+}
+function compute(w) {
+  const sc = SC[w.scale], P = w.parts, H = w.housing, out = { mode: null, chains: {}, issues: [], st: {}, kg: 0 };
+  const chain = (id, state, text) => { out.chains[id] = { state, text }; };
+  if (!H) { chain('mount', 'na', 'нет корпуса'); return out; }
+  const all = [H].concat(Object.values(P));
+  // mass and centre of mass (along the weapon)
+  let m = 0, mz = 0; const def = housingDef(w.scale, H.p.size);
+  for (const s in P) { const pt = P[s], so = socketPos(w, s); if (!so) continue; const c = so[2] + (pt.type === 'barrel' || pt.type === 'rails' ? -pt.p.len / 2 : pt.type === 'stock' ? pt.p.len / 2 : 0); m += pt.kg; mz += pt.kg * c; }
+  m += H.kg; out.kg = m; const comZ = m ? mz / m : 0; out.comZ = comZ;
+  // mount chain
+  const bad = Object.values(P).filter(p => screwState(p) !== 'ok');
+  const out_ = bad.filter(p => screwState(p) === 'out');
+  if (out_.length) chain('mount', 'fail', `не закреплено: ${out_.map(p => lc(p.name)).join(', ')}`);
+  else if (bad.length) chain('mount', 'warn', `винты не в зелёной зоне: ${bad.map(p => lc(p.name)).join(', ')}`);
+  else chain('mount', 'ok', `${all.length} узлов, крепёж в норме`);
+  const loose = bad.length > 0;
+  const B = P.barrel, A = P.action, F = P.feed, MZ = P.muzzle, L = P.logic;
+  const coolers = ['cool', 'aux'].map(s => P[s]).filter(p => p && p.type === 'cooler');
+  if (!B) { chain('feed', 'na', 'нет ствола, эмиттера или рельс'); out.mode = null; return out; }
+  out.mode = B.type === 'barrel' ? (MZ && MZ.type === 'coil' ? 'hyb' : 'kin') : B.type === 'emitter' ? 'beam' : 'rail';
+  const mode = out.mode, st = out.st;
+  st.kg = m;
+  if (w.scale === 'hand') {
+    const d = Math.abs(comZ - def.grip[0]); out.balance = comZ - def.grip[0];
+    st.ergo = clamp(100 - 3.2 * m - 90 * d + (P.stock ? 12 : 0) - (H.p.size === 1 && m > 2.5 ? 20 : 0), 5, 100);
+  }
+  const strengthOf = p => MATS[p.mat].strength * qf(p.q);
+  // ----- kinetic and hybrid -----
+  if (mode === 'kin' || mode === 'hyb') {
+    const ci = B.p.cal, mb = sc.calM[ci];
+    if (!A) chain('feed', 'fail', 'нет затвора: патрону не во что встать');
+    else if (!F) chain('feed', 'fail', 'нет магазина');
+    else if (STD[F.std].slug) chain('feed', 'fail', 'в гнезде подачи кассета болванок: ствол стреляет патронами');
+    else if (STD[F.std].cal >= 0 && STD[F.std].cal !== ci) chain('feed', 'fail', `магазин под ${calName(w.scale, STD[F.std].cal)}, а ствол ${calName(w.scale, ci)}`);
+    else chain('feed', 'ok', `${STD[F.std].name}, ${STD[F.std].cap} шт · затвор ${ACTION_NAMES[A.p.kind]}`);
+    let v = sc.vInf[ci] * (1 - Math.exp(-B.p.len / sc.Lc[ci])) * (.96 + .04 * qf(B.q));
+    st.v0 = v; let rate = A ? sc.rate[A.p.kind] * Math.sqrt(qf(A.q)) : 0;
+    if (mode === 'hyb') {
+      const pf = powerFrom(w, MZ), sf = signalFrom(w, MZ), cond = MATS[MZ.mat].cond;
+      if (!pf || !pf.rate) chain('power', 'fail', 'катушка без питания: подведи кабель от ячейки или конденсатора');
+      else chain('power', 'ok', pf.cap ? `конденсатор → катушка, ${fmtE(capEnergy(pf.cap, w.scale))}` : 'ячейка → катушка напрямую: слабый импульс');
+      if (!sf || sf.dead) chain('signal', 'warn', 'катушка не знает, когда пуля в ней: нужен сигнал, лучше через плату');
+      else chain('signal', 'ok', sf.logic ? 'спуск → плата → катушка, импульс в такт пуле' : 'спуск → катушка напрямую: такт неточный');
+      if (pf && pf.rate && sf && !sf.dead && cond > 0) {
+        const Eb = (pf.cap ? Math.min(sc.coilU[1] * MZ.p.turns, capEnergy(pf.cap, w.scale)) : sc.coilU[0] * MZ.p.turns) * qf(MZ.q) * cond;
+        const eta = sf.logic ? .35 : .15; v = Math.sqrt(v * v + 2 * Eb * eta / mb); st.boost = v - st.v0;
+        st.charge = Eb / (pf.rate * 1000); rate = Math.min(rate || 9999, 60 / Math.max(st.charge, .05));
+      } else st.boost = 0;
+      if (cond === 0) out.issues.push(['fail', `${MZ.name} из ${MATS[MZ.mat].in}: не проводит, катушка мёртвая`]);
+    } else { chain('power', 'na', 'кинетике питание не нужно'); chain('signal', 'na', 'спуск механический'); }
+    if (L && mode === 'kin') out.issues.push(['info', 'плата стоит, но кинетике без катушки она не нужна']);
+    if (A && A.p.kind === 2 && L && signalFrom(w, L, 'sin') && w.logic.mode < 2) rate = Math.min(rate, w.logic.mode === 0 ? sc.rate[1] : rate);
+    chain('heat', 'na', 'нагрев ствола в пределах');
+    const E = .5 * mb * v * v; st.vel = v; st.energy = E; if (w.scale === 'hand') st.dmg = 1.4 * Math.sqrt(E); st.pierce = .28 * Math.sqrt(E) * (w.scale === 'hand' ? 1 : .5);
+    st.rate = rate; st.auto = A && A.p.kind === 2 && !(L && w.logic.mode === 0 && signalFrom(w, L, 'sin'));
+    st.burst = A && A.p.kind === 2 && L && w.logic.mode === 1 && !!signalFrom(w, L, 'sin');
+    let J = mb * v * 1.7 * (MZ && MZ.type === 'brake' ? 1 - .06 * MZ.p.ports : 1); st.recoil = J / m * (P.stock ? .7 : 1);
+    st.spread = (w.scale === 'hand' ? (2.2 + 9 / (1 + B.p.len * 8)) : (14 + 60 / (1 + B.p.len))) * (1.12 - .12 * qf(B.q)) * (loose ? 1.5 : 1) * (MZ && MZ.type === 'brake' ? .95 : 1);
+    st.mag = F && !STD[F.std].slug ? STD[F.std].cap : 0;
+    const Pd = sc.P[ci]; st.pNeed = Pd * 1.25; st.pB = strengthOf(B); st.pA = A ? strengthOf(A) : null;
+    st.life = Math.round(sc.life * MATS[B.mat].wear * Math.pow(clamp(st.pB / st.pNeed, .4, 1.6), 2));
+    if (st.pB < st.pNeed) out.issues.push(['warn', `ствол держит ${fmt(st.pB)} МПа, а проба даст ${fmt(st.pNeed)}: на пробе его раздует`]);
+    if (A && st.pA < st.pNeed) out.issues.push(['warn', `затвор держит ${fmt(st.pA)} МПа, проба даст ${fmt(st.pNeed)}: треснет`]);
+  }
+  // ----- beam -----
+  if (mode === 'beam') {
+    const pf = powerFrom(w, B), sf = signalFrom(w, B), hc = heatTo(w, B), eta = ETA[B.mat] * (.96 + .04 * qf(B.q));
+    chain('feed', 'na', 'лучу подача не нужна');
+    if (!pf || !pf.rate) chain('power', 'fail', pf && pf.cap ? 'конденсатор не заряжается: нет кабеля от ячейки' : 'эмиттер без питания: кабель от ячейки к его входу');
+    else chain('power', 'ok', `${pf.cap ? 'ячейка → конденсатор → эмиттер' : 'ячейка → эмиттер'}, ${fmtP(pf.rate)}`);
+    if (!sf || sf.dead) chain('signal', 'fail', sf && sf.dead ? 'плата не слышит спуск: кабель от спуска к её входу' : 'эмиттер не получает сигнал: кабель от спуска');
+    else chain('signal', 'ok', sf.logic ? `спуск → плата → эмиттер, отсечка ${w.logic.cut ? w.logic.cut + '%' : 'выкл'}` : 'спуск → эмиттер');
+    if (eta === 0) out.issues.push(['fail', `${B.name} из ${MATS[B.mat].in}: материал не проводит, генерации не будет`]);
+    const rated = sc.emitU * B.p.turns * qf(B.q), Pin = pf && pf.rate ? Math.min(rated, pf.rate) : 0, beam = Pin * eta, heat = Pin - beam;
+    let diss = sc.coolU * .6; let fins = 0;
+    if (hc) { diss += sc.coolU * hc.p.fins * MATS[hc.mat].heat * qf(hc.q); fins = hc.p.fins; chain('heat', 'ok', `эмиттер → радиатор, отвод ${fmtP(diss)}`); }
+    else chain('heat', coolers.length ? 'warn' : 'warn', coolers.length ? 'радиатор стоит, но шланг не подведён' : 'тепло никуда не уходит: перегрев быстрый');
+    const Hc = sc.heat0 * (1 + B.p.turns * .15 + fins * .12);
+    st.rated = rated; st.pin = Pin; st.beam = beam; st.heatKw = heat; st.diss = diss; st.hcap = Hc;
+    st.over = heat > diss ? Hc / (heat - diss) : Infinity;
+    if (pf && pf.rate && pf.rate < rated) out.issues.push(['info', `ячейка отдаёт ${fmtP(pf.rate)}, эмиттер взял бы ${fmtP(rated)}: упор в питание`]);
+    if (pf && pf.rate && pf.rate > rated * 1.5) out.issues.push(['info', `эмиттер берёт только ${fmtP(rated)}: больше витков дадут мощнее луч`]);
+    const lens = MZ && MZ.type === 'lens' && MZ.mat === 'ceram';
+    st.spread = (lens ? 1.4 : 9) * (w.scale === 'hand' ? 1 : 6) * (loose ? 1.5 : 1); st.lens = lens;
+    if (w.scale === 'hand') st.dps = beam * 9 * (lens ? 1 : .45);
+    st.cut = sf && sf.logic && !sf.dead ? w.logic.cut : 0;
+  }
+  // ----- rails -----
+  if (mode === 'rail') {
+    const pf = powerFrom(w, B), hc = heatTo(w, B), align = railAlign(B); st.align = align;
+    if (!A) chain('feed', 'fail', 'нет затвора: болванку некому дослать');
+    else if (!F) chain('feed', 'fail', 'нет кассеты болванок');
+    else if (!STD[F.std].slug) chain('feed', 'fail', 'в гнезде подачи патронный магазин: рельсам нужна кассета болванок');
+    else chain('feed', 'ok', `${STD[F.std].name}, ${STD[F.std].cap} шт`);
+    let cap = null;
+    if (!pf) chain('power', 'fail', 'рельсы без питания: кабель от конденсатора к их входу');
+    else if (!pf.cap) chain('power', 'fail', 'ячейка не отдаёт такой ток сразу: между ней и рельсами нужен конденсатор');
+    else if (!pf.rate) { chain('power', 'fail', 'конденсатор не заряжается: кабель от ячейки к его входу'); cap = pf.cap; }
+    else { cap = pf.cap; chain('power', 'ok', `ячейка ${fmtP(pf.rate)} → конденсатор ${fmtE(capEnergy(cap, w.scale))} → рельсы`); }
+    const sf = cap ? signalFrom(w, cap) : null;
+    if (!cap) chain('signal', 'fail', 'нет конденсатора: разряжать нечего');
+    else if (!sf || sf.dead) chain('signal', 'fail', sf && sf.dead ? 'плата не слышит спуск' : 'конденсатор не получает команду разряда: кабель от спуска к нему');
+    else chain('signal', 'ok', sf.logic ? `спуск → плата → конденсатор${w.logic.auto ? ', автоспуск на полном заряде' : ''}` : 'спуск → конденсатор');
+    if (hc) chain('heat', 'ok', 'рельсы → радиатор'); else chain('heat', 'warn', 'рельсы без отвода: износ втрое быстрее');
+    const Ecap = cap ? capEnergy(cap, w.scale) : 0, rk = RAILK[B.mat];
+    const eta = .24 * (1 - Math.exp(-B.p.len / sc.railTau)) * rk * align * (.96 + .04 * qf(B.q));
+    const Em = Ecap * eta; st.ecap = Ecap; st.energy = Em; st.vel = Math.sqrt(2 * Em / sc.slugM); st.pierce = .28 * Math.sqrt(Em) * (w.scale === 'hand' ? 1 : .5);
+    st.charge = pf && pf.rate ? Ecap / (pf.rate * 1000) : Infinity; st.rate = 60 / (st.charge + .4);
+    if (w.scale === 'hand') st.dmg = 1.4 * Math.sqrt(Em);
+    st.spread = ((w.scale === 'hand' ? 1.2 : 8) + (w.scale === 'hand' ? 5 : 40) * (1 - align) + (B.p.len < sc.rails[0] * 1.6 ? (w.scale === 'hand' ? .8 : 6) : 0)) * (loose ? 1.5 : 1);
+    st.railLife = Math.round(sc.railLife * MATS[B.mat].wear * (hc ? 1 : .35) * (.4 + .6 * align));
+    st.recoil = sc.slugM * st.vel * 1.1 / m * (P.stock ? .7 : 1);
+    st.stress = 300 * Ecap / (sc.capU * 5); st.pNeed = st.stress * 1.25; st.pB = strengthOf(B);
+    st.auto = !!(sf && sf.logic && !sf.dead && w.logic.auto);
+    if (rk === 0) out.issues.push(['fail', `${B.name} из ${MATS[B.mat].in}: не проводит, ток не пойдёт`]);
+    if (st.pB < st.pNeed) out.issues.push(['warn', `рельсы держат ${fmt(st.pB)} МПа, а разряд на пробе даст ${fmt(st.pNeed)}: их поведёт`]);
+    if (cap && cap.q < 350) out.issues.push(['warn', `конденсатор Q${cap.q}: на пробе 125% вздуется`]);
+    if (align < .8 && B.screws.some(s => s.state !== 'out')) out.issues.push(['warn', `сведение рельс ${fmt(align, 2)}: тяни винты ровно, в зелёную зону`]);
+    st.mag = F && STD[F.std].slug ? STD[F.std].cap : 0;
+  }
+  if (mode === 'kin' || mode === 'hyb') { if (!out.chains.power) chain('power', 'na', ''); }
+  out.ready = Object.values(out.chains).every(c => c.state !== 'fail') && !out.issues.some(i => i[0] === 'fail');
+  return out;
+}
+// what to show for each mode, in order: [key, label, formatter]
+function statRows(c, scale) {
+  const s = c.st, h = scale === 'hand', r = [];
+  const add = (k, label, v, better) => r.push([k, label, v, better]);
+  add('kg', 'Масса', fmt(s.kg, s.kg < 10 ? 2 : 0) + ' кг');
+  if (h && s.ergo != null) add('ergo', 'Эргономика', fmt(s.ergo) + ' из 100');
+  if (c.mode === 'kin' || c.mode === 'hyb') {
+    add('vel', 'Скорость пули', fmt(s.vel) + ' м/с' + (s.boost ? ` (+${fmt(s.boost)} катушка)` : ''));
+    add('energy', 'Энергия', fmtE(s.energy)); if (h) add('dmg', 'Урон', fmt(s.dmg));
+    add('pierce', 'Пробитие стали', fmt(s.pierce) + ' мм');
+    add('rate', 'Темп', fmt(s.rate) + ' выстр/мин' + (s.auto ? ', авто' : s.burst ? ', очередь 3' : ''));
+    add('spread', 'Кучность', fmt(s.spread, 1) + ` см на ${SC[scale].spreadAt} м`);
+    add('recoil', 'Отдача', fmt(s.recoil, 2) + ' м/с');
+    add('mag', 'Магазин', s.mag ? s.mag + ' шт' : '—');
+    add('press', 'Давление на пробе', `${fmt(s.pNeed)} из ${fmt(Math.min(s.pB, s.pA || 1e9))} МПа`);
+    add('life', 'Ресурс ствола', s.life + ' выстр');
+  } else if (c.mode === 'beam') {
+    add('beam', 'Мощность луча', fmtP(s.beam)); if (h) add('dps', 'Урон в секунду', fmt(s.dps));
+    add('heatkw', 'Нагрев', `${fmtP(s.heatKw)}, отвод ${fmtP(s.diss)}`);
+    add('over', 'До перегрева', s.over === Infinity ? 'не перегреется' : fmt(s.over, 1) + ' с');
+    add('spread', 'Пятно', fmt(s.spread, 1) + ` см на ${SC[scale].spreadAt} м`);
+  } else if (c.mode === 'rail') {
+    add('energy', 'Энергия выстрела', fmtE(s.energy) + ` из ${fmtE(s.ecap)}`);
+    add('vel', 'Скорость болванки', fmt(s.vel) + ' м/с'); add('pierce', 'Пробитие стали', fmt(s.pierce) + ' мм');
+    add('charge', 'Заряд', s.charge === Infinity ? '—' : fmt(s.charge, 2) + ' с' + (s.auto ? ', автоспуск' : ''));
+    add('spread', 'Кучность', fmt(s.spread, 1) + ` см на ${SC[scale].spreadAt} м`);
+    add('align', 'Сведение рельс', fmt(s.align, 2));
+    add('press', 'Нагрузка на пробе', `${fmt(s.pNeed)} из ${fmt(s.pB)} МПа`);
+    add('life', 'Ресурс рельс', s.railLife + ' выстр');
+  }
+  return r;
+}
+function weaponClass(w, c) {
+  const H = w.housing, B = w.parts.barrel, h = w.scale === 'hand', sz = H ? H.p.size : 1;
+  if (!c.mode) return h ? 'Заготовка' : 'Лафет';
+  if (!h) return { kin: `Автопушка ${SC.ship.size[sz - 1]} ${calName('ship', B.p.cal)}`, hyb: `Гаусс-пушка ${SC.ship.size[sz - 1]}`, beam: `Лазерная батарея ${SC.ship.size[sz - 1]}`, rail: `Рельсовое орудие ${SC.ship.size[sz - 1]}` }[c.mode];
+  const kind = c.mode === 'beam' ? ['Лазерный пистолет', 'Лазерный карабин', 'Лазерная винтовка'][sz - 1]
+    : c.mode === 'rail' ? ['Рельсовый пистолет', 'Рельсовый карабин', 'Рельсотрон'][sz - 1]
+    : c.mode === 'hyb' ? ['Гаусс-пистолет', 'Гаусс-карабин', 'Гаусс-винтовка'][sz - 1]
+    : (B.p.cal === 2 ? ['Ручная пушка', 'Карабин', 'Винтовка'] : ['Пистолет', w.parts.action && w.parts.action.p.kind === 2 ? 'Автомат' : 'Карабин', 'Винтовка'])[sz - 1];
+  return kind + (c.mode === 'kin' || c.mode === 'hyb' ? ' ' + calName('hand', B.p.cal) : '');
+}
+// proof at 125%: every way it can fail names the part
+function proofEval(w, c) {
+  for (const p of Object.values(w.parts)) if (screwState(p) !== 'ok') return { ok: false, why: `${lc(p.name)} сорвало с креплений`, uid: p.uid };
+  const s = c.st, P = w.parts;
+  if (c.mode === 'kin' || c.mode === 'hyb') {
+    if (s.pB < s.pNeed) return { ok: false, why: `ствол раздуло: держал ${fmt(s.pB)} МПа из ${fmt(s.pNeed)}`, uid: P.barrel.uid };
+    if (P.action && s.pA < s.pNeed) return { ok: false, why: `затвор треснул: держал ${fmt(s.pA)} МПа из ${fmt(s.pNeed)}`, uid: P.action.uid };
+    if (c.mode === 'hyb' && P.muzzle.q < 350) return { ok: false, why: 'катушку пробило: обмотка из рядового материала', uid: P.muzzle.uid };
+  }
+  if (c.mode === 'rail') {
+    if (s.align < .35) return { ok: false, why: `рельсы разошлись: сведение было ${fmt(s.align, 2)}`, uid: P.barrel.uid };
+    if (s.pB < s.pNeed) return { ok: false, why: `рельсы повело: держали ${fmt(s.pB)} МПа из ${fmt(s.pNeed)}`, uid: P.barrel.uid };
+    const cap = powerFrom(w, P.barrel); if (cap && cap.cap && cap.cap.q < 350) return { ok: false, why: 'конденсатор вздулся: Q ниже 350', uid: cap.cap.uid };
+  }
+  if (c.mode === 'beam') {
+    if (P.barrel.q < 350) return { ok: false, why: 'обмотку эмиттера пробило: Q ниже 350', uid: P.barrel.uid };
+    if (!c.st.cut && c.st.over < 2.5) return { ok: false, why: 'эмиттер перегрелся на пробе: нет отсечки и слабый отвод тепла', uid: P.barrel.uid };
+  }
+  return { ok: true };
+}
+function socketPos(w, sock) {
+  if (!w.housing) return null; const H = housingDef(w.scale, w.housing.p.size);
+  if (sock === 'muzzle') { const b = w.parts.barrel, s = H.so.barrel; return b ? [s[0], s[1], s[2] + muzzleZ(b), 0, 0, -1] : null; }
+  return H.so[sock] || null;
+}
+function socketsOf(w) { if (!w.housing) return []; const ids = Object.keys(housingDef(w.scale, w.housing.p.size).so); if (w.parts.barrel) ids.push('muzzle'); return ids; }
+
+// ---------- meshes ----------
+// boxes of a weapon get a 45° chamfer on every edge (critique §4.5, ПВ-023 п. 4): a hard edge catches a highlight line,
+// which is most of what makes a machined part read as machined. Geometry is cached by size, so a hundred bolts share one.
+const chamferCache = new Map();
+function chamferBox(w, h, d) {
+  const k = [w, h, d].map(v => v.toFixed(4)).join(','); if (chamferCache.has(k)) return chamferCache.get(k);
+  const r = Math.min(w, h, d) * .14; let g;
+  if (r < .0006) g = new T.BoxGeometry(w, h, d);
+  else {
+    const sh = new T.Shape(); sh.moveTo(-w / 2 + r, -h / 2 + r); sh.lineTo(w / 2 - r, -h / 2 + r); sh.lineTo(w / 2 - r, h / 2 - r); sh.lineTo(-w / 2 + r, h / 2 - r); sh.closePath();
+    g = new T.ExtrudeGeometry(sh, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 1, curveSegments: 1 });
+    g.translate(0, 0, -(d - 2 * r) / 2); g.computeBoundingBox(); g.computeBoundingSphere();
+  }
+  chamferCache.set(k, g); return g;
+}
+const cylCache = new Map();
+function cylGeo(r, len, axis) { const k = r.toFixed(4) + ',' + len.toFixed(4) + axis; if (cylCache.has(k)) return cylCache.get(k); const g = new T.CylinderGeometry(r, r, len, 18); if (axis === 'z') g.rotateX(Math.PI / 2); else if (axis === 'x') g.rotateZ(Math.PI / 2); cylCache.set(k, g); return g; }
+function geoMesh(s, mat) {
+  let m;
+  if (s[0] === 'b') { m = new T.Mesh(chamferBox(s[1], s[2], s[3]), mat); m.position.set(s[4], s[5], s[6]); }
+  else if (s[0] === 'c') { m = new T.Mesh(cylGeo(s[1], s[2], s[6]), mat); m.position.set(s[3], s[4], s[5]); }
+  else { const g = new T.TorusGeometry(s[1], s[2], 8, 22); if (s[6] === 'x') g.rotateY(Math.PI / 2); else if (s[6] === 'y') g.rotateX(Math.PI / 2); m = new T.Mesh(g, mat); m.position.set(s[3], s[4], s[5]); }
+  const big = s[0] === 'b' ? Math.max(s[1], s[2], s[3]) : s[0] === 'c' ? Math.max(s[1] * 2, s[2]) : s[1] * 2;
+  m.castShadow = big > .02; m.receiveShadow = true; return m;   // pins and screw-sized bits under 2 cm cast no shadow: a shadow pass each for nothing visible
+}
+// the last string in a spec names a fixed material (steel trim, black, glass); else the part's own material
+function specMat(s) { const last = s[s.length - 1]; return typeof last === 'string' && s.length > 7 ? last : null; }
+// A weapon wears three materials and its lamps (critique §4.5, ПВ-023 п. 8): dark parkerized steel, a matte polymer
+// for grips, magazines and standard parts, and one accent for copper and tungsten-copper. Grade shows in the stats, not the paint.
+const WM = {
+  steel: std({ color: 0x3a3d40, metalness: 1, roughness: .38, roughnessMap: brushed, envMapIntensity: 2.4 }),
+  poly: std({ color: 0x1e1f21, metalness: 0, roughness: .85, envMapIntensity: 1.4 }),
+  accent: std({ color: 0x9a5a34, metalness: 1, roughness: .32, envMapIntensity: 2 }),
+};
+function weaponMat(key) {
+  if (key === 'steel' || key === 'frame') return WM.steel;
+  if (key === 'comp' || key === 'black' || key === 'std' || key === 'ceram' || key === 'pcb') return WM.poly;
+  if (key === 'copper' || key === 'wcu') return WM.accent;
+  return matFor(key);
+}
+function buildPartMesh(type, scale, stdId, p, mat, q, ghost) {
+  const g = new T.Group();
+  for (const s of partGeo(type, p, scale, stdId)) {
+    const fixed = specMat(s), m = geoMesh(s, ghost ? M.ghost : weaponMat(fixed || (stdId ? 'std' : mat)));
+    if (ghost) { m.castShadow = false; m.receiveShadow = false; }
+    if (fixed === 'railgap' && !ghost) { m.userData.gap = 1; m.castShadow = false; m.receiveShadow = false; }
+    g.add(m);
+  }
+  return g;
+}
+function sizeOf(o) { const b = new T.Box3().setFromObject(o), v = new T.Vector3(); b.getSize(v); return v; }
+// put an object down so that its lowest point sits at height y (object must have no parent transform yet)
+function restOn(o, x, y, z) { o.position.set(0, 0, 0); o.updateMatrixWorld(true); const b = new T.Box3().setFromObject(o); o.position.set(x - (b.min.x + b.max.x) / 2, y - b.min.y + .002, z - (b.min.z + b.max.z) / 2); return o; }
+
+// ---------- lights ----------
+scene.add(new T.HemisphereLight(0xa9bccf, 0x2b2621, .42));
+const shadowSpots = [];
+function spot(color, inten, p, t, angle, shadow, dist = 26, pen = .5) {
+  const s = new T.SpotLight(color, inten, dist, angle, pen, 1.6); s.position.set(p[0], p[1], p[2]); s.target.position.set(t[0], t[1], t[2]);
+  scene.add(s); scene.add(s.target);
+  if (shadow && !TEST) { s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -.0004; s.shadow.normalBias = .02; shadowSpots.push(s); }
+  return s;
+}
+{ const bl = spot(0xffd9a8, 8, [-6, 3.3, -.9], [-6, .9, -1.6], .35, true, 12); bl.shadow.camera.near = .3; bl.shadow.camera.far = 3; }            // watchmaker lamp, small bench
+spot(0xd8e8ff, 60, [6.5, 5.6, .2], [6.5, 1, -1.2], .75, true, 16);           // cradle
+spot(0xe6eef8, 30, [0, 5.4, -3.5], [0, 1, -6.4], .8, false, 14);             // rack and shelves
+spot(0xe6eef8, 26, [-6, 5.4, -3.6], [-6, 1, -5.6], .8, false, 12);           // small machines
+spot(0xe6eef8, 34, [4.5, 5.6, -3.8], [4.5, .8, -5.6], .8, false, 14);        // big machines
+spot(0xfff0dc, 26, [-9.5, 4.4, 5], [-9.5, .8, 7], .9, false, 10);            // proof and stamp
+spot(0xfff0dc, 18, [-9, 4.4, -4.5], [-11.5, 1.4, -4.6], .9, false, 9);       // rack and passports
+spot(0xf2f6ff, 22, [8.6, 4.6, 4.5], [9.2, .9, 2.4], .7, false, 9);           // pult
+const rangeLight = spot(0xf6f0e2, 40, [-15, 2.9, 3], [-40, .6, 3], .55, false, 70, .8);
+for (const x of [-22, -36, -52]) { const l = new T.PointLight(0xffe9c8, 4, 9, 1.8); l.position.set(x, 2.8, 3); scene.add(l); }
+const sunMat = (c) => new T.MeshBasicMaterial({ color: c, fog: false });
+
+// ---------- room ----------
+const colliders = [];
+function solid(x0, x1, z0, z1) { colliders.push({ x0, x1, z0, z1 }); }
+const ROOM = { x0: -12, x1: 12, z0: -9, z1: 9, h: 6.6 };
+box(24, .1, 18, M.floor, 0, -.05, 0).receiveShadow = true;
+box(24, .2, 18, M.wallDark, 0, ROOM.h + .1, 0, scene, false);
+// back and front walls
+box(24, ROOM.h, .3, M.wall, 0, ROOM.h / 2, -9.15); box(24, ROOM.h, .3, M.wall, 0, ROOM.h / 2, 9.15);
+// left wall with the range opening z 1..5, height 0..3.1
+box(.3, ROOM.h, 10, M.wall, -12.15, ROOM.h / 2, -4); box(.3, ROOM.h, 4, M.wall, -12.15, ROOM.h / 2, 7); box(.3, ROOM.h - 3.1, 4, M.wall, -12.15, 3.1 + (ROOM.h - 3.1) / 2, 3);
+// right wall with the bay door z -4..3, height 0..5
+box(.3, ROOM.h, 5, M.wall, 12.15, ROOM.h / 2, -6.5); box(.3, ROOM.h, 6, M.wall, 12.15, ROOM.h / 2, 6); box(.3, ROOM.h - 5, 7, M.wall, 12.15, 5 + (ROOM.h - 5) / 2, -.5);
+// wall ribs, ceiling beams and light strips
+for (let x = -10.5; x <= 10.5; x += 3) { box(.16, ROOM.h, .16, M.frame, x, ROOM.h / 2, -8.95); box(.16, ROOM.h, .16, M.frame, x, ROOM.h / 2, 8.95); }
+for (let z = -7.5; z <= 7.5; z += 3) { if (z < 1 || z > 5) box(.16, ROOM.h, .16, M.frame, -11.95, ROOM.h / 2, z); if (z < -4 || z > 3) box(.16, ROOM.h, .16, M.frame, 11.95, ROOM.h / 2, z); }
+for (let z = -7.5; z <= 7.5; z += 3) { box(24, .3, .2, M.frame, 0, ROOM.h - .15, z, scene, false); box(18, .05, .14, M.lampC, 0, ROOM.h - .32, z, scene, false); }
+box(24, .25, .5, M.paint, 0, 1.1, -8.95); // a dado band
+// floor markings
+function floorLine(x0, x1, z0, z1, mat = M.yellow) { const w = Math.abs(x1 - x0) || .07, d = Math.abs(z1 - z0) || .07; box(w, .006, d, mat, (x0 + x1) / 2, .004, (z0 + z1) / 2, scene, false); }
+floorLine(3.6, 10.6, -2.6, -2.6); floorLine(3.6, 10.6, .6, .6); floorLine(3.6, 3.6, -2.6, .6); floorLine(10.6, 10.6, -2.6, .6);
+floorLine(-11.9, -11.9, 1, 5); floorLine(8, 12, -4, -4); floorLine(8, 12, 3, 3);
+sign('ОРУЖЕЙНАЯ МАСТЕРСКАЯ', 'станция «Каскад-4» · цех 2', 4.6, .7, 0, 4.6, -8.83);   // in front of the wall columns, not behind them (critique §4.10)
+
+// ---------- small bench: vise, tray, cable spools, torque driver ----------
+const SB = { x: -6, z: -1.5, y: .92 };
+box(2.4, .07, .9, M.wood, SB.x, SB.y, SB.z);
+box(2.3, .012, .8, M.mat, SB.x, SB.y + .041, SB.z, scene, false);
+for (const [dx, dz] of [[-1.12, -.38], [1.12, -.38], [-1.12, .38], [1.12, .38]]) box(.07, SB.y, .07, M.frame, SB.x + dx, SB.y / 2, SB.z + dz);
+box(2.3, .5, .05, M.paint, SB.x, .45, SB.z - .4); box(.5, .6, .8, M.paint, SB.x + .85, .38, SB.z);
+for (let i = 0; i < 4; i++) box(.44, .12, .02, M.frame, SB.x + .85, .16 + i * .15, SB.z + .41, scene, false);
+box(2.4, .4, .05, M.wood, SB.x, SB.y + .24, SB.z - .44); box(2.4, .04, .18, M.wood, SB.x, SB.y + .44, SB.z - .36);
+for (let i = 0; i < 9; i++) box(.18, .07, .14, i % 2 ? M.paint : M.black, SB.x - 1 + i * .25, SB.y + .5, SB.z - .36, scene, false);
+// the vise: a swivel base, a post, two jaws; the build group sits in the jaws
+const VISE = { x: SB.x - .3, z: SB.z + .05, y: SB.y + .38 };
+cyl(.11, .03, M.frame, VISE.x, SB.y + .05, VISE.z, 'y', scene, 24); cyl(.035, .26, M.plate, VISE.x, SB.y + .19, VISE.z);
+const viseHead = new T.Group(); viseHead.position.set(VISE.x, VISE.y, VISE.z); scene.add(viseHead);
+box(.09, .05, .12, M.frame, 0, -.06, 0, viseHead);
+const jawL = box(.016, .05, .1, M.black, -.03, -.03, 0, viseHead), jawR = box(.016, .05, .1, M.black, .03, -.03, 0, viseHead);
+const viseHandle = cyl(.006, .16, M.plate, .07, -.06, 0, 'x', viseHead, 8);
+// the build sits with its grip in the jaws; muzzle to -x (toward the range wall)
+const benchSmall = new T.Group(); viseHead.add(benchSmall); benchSmall.rotation.y = Math.PI / 2;
+pickable(box(2.4, .3, .9, HIDE, SB.x, SB.y + .2, SB.z + .02, scene, false), 'bench_small', 0);
+// tray: a rubber mat on the right of the bench
+box(.95, .006, .7, M.rubber, SB.x + .6, SB.y + .045, SB.z + .03, scene, false);
+const traySpot = { hand: i => new T.Vector3(SB.x + .25 + (i % 4) * .23, SB.y + .05, SB.z - .22 + Math.floor(i / 4) * .2) };
+// cable spools: power, heat, signal
+[['power', -.25], ['heat', -.05], ['signal', .15]].forEach(([k, dx]) => { const c = LINKS[k].col; cyl(.05, .04, std({ color: c, roughness: .5, metalness: .1 }), SB.x + .55 + dx, SB.y + .52, SB.z - .36, 'x', scene, 18); });
+// torque driver: lies on the bench, flies to the screw while torquing
+const driver = new T.Group(); scene.add(driver);
+cyl(.012, .11, std({ color: 0xd9a628, roughness: .4 }), 0, .055, 0, 'y', driver, 12); cyl(.004, .08, M.plate, 0, -.04, 0, 'y', driver, 8);
+const driverRest = new T.Vector3(SB.x + .95, SB.y + .06, SB.z + .32); driver.position.copy(driverRest); driver.rotation.z = Math.PI / 2;
+// lamp arm
+const lampPole = cyl(.025, .7, M.frame, SB.x - .95, SB.y + .35, SB.z - .3), lampArm = cyl(.02, .7, M.frame, SB.x - .7, SB.y + .78, SB.z - .2, 'x');
+const lampHead = cyl(.12, .14, M.black, SB.x - .38, SB.y + .7, SB.z - .2, 'y', scene, 20, .05); const lampFace = box(.16, .01, .16, M.lampW, SB.x - .38, SB.y + .62, SB.z - .2, scene, false);
+const lampSet = [lampPole, lampArm, lampHead, lampFace].map(m => [m, m.position.x]);   // the whole lamp slides aside for the exploded view (lookTick)
+// scrap bin by the bench
+const SCRAP = { x: -8.0, z: -.4 };
+cyl(.32, .7, M.paint, SCRAP.x, .35, SCRAP.z, 'y', scene, 18); cyl(.33, .04, M.yellow, SCRAP.x, .7, SCRAP.z, 'y', scene, 18);
+pickable(cyl(.34, .8, HIDE, SCRAP.x, .4, SCRAP.z, 'y', scene, 8), 'scrap', 0); solid(SCRAP.x - .35, SCRAP.x + .35, SCRAP.z - .35, SCRAP.z + .35);
+sign('ЛОМ', 'материал обратно на стеллаж', .7, .2, SCRAP.x, 1.05, SCRAP.z + .34);
+
+// ---------- medium bench: the cradle (стапель) and its buffer table ----------
+const CR = { x: 6.5, z: -1, y: 1.28 };
+box(4.6, .18, 1.4, M.yellow, CR.x, .09, CR.z); box(4.4, .12, 1.2, M.black, CR.x, .24, CR.z, scene, false);
+for (const dx of [-1.6, 0, 1.6]) { box(.22, .62, 1.1, M.frame, CR.x + dx, .58, CR.z); box(.5, .08, .9, M.rubber, CR.x + dx, .92, CR.z, scene, false); }
+// a turntable clamp in the middle
+const cradleHead = new T.Group(); cradleHead.position.set(CR.x, .96, CR.z); scene.add(cradleHead);
+cyl(.45, .06, M.frame, 0, .03, 0, 'y', cradleHead, 28);
+const benchMed = new T.Group(); cradleHead.add(benchMed); benchMed.rotation.y = -Math.PI / 2;
+pickable(box(4.6, 1.6, 1.6, HIDE, CR.x, .8, CR.z, scene, false), 'cradle', 0);
+solid(CR.x - 2.3, CR.x + 2.3, CR.z - .7, CR.z + .7);
+const BUF = { x: 5.6, z: 1.65 };
+box(4.0, .7, .8, M.frame, BUF.x, .35, BUF.z); box(4.05, .05, .85, M.rubber, BUF.x, .72, BUF.z, scene, false);
+solid(BUF.x - 2.05, BUF.x + 2.05, BUF.z - .45, BUF.z + .45);
+traySpot.ship = i => new T.Vector3(BUF.x - 1.35 + (i % 3) * 1.35, .76, BUF.z - .18 + Math.floor(i / 3) * .36);
+pickable(box(4.0, .9, .9, HIDE, BUF.x, .45, BUF.z, scene, false), 'buffer', 0);
+sign('ЛОЖЕМЕНТ', 'детали для стапеля', 1.4, .26, BUF.x, .55, BUF.z + .41);
+
+// ---------- machines ----------
+const machines = {};
+function machineDisplay(id, w, h) { return board(w, h, 600, (g, W, H) => drawMachine(g, W, H, id)); }
+function buildSmallMachine(id, x) {
+  const kind = MACHINES[id].kind, g = new T.Group(); g.position.set(x, 0, -5.6); scene.add(g);
+  box(1.5, 1.0, .75, M.paint, 0, .5, 0, g); box(1.52, .04, .77, M.frame, 0, 1.0, 0, g);
+  const spin = new T.Group(); g.add(spin); let work;
+  if (kind === 'lathe') {
+    box(1.1, .1, .3, M.frame, 0, 1.08, -.05, g); box(.3, .32, .34, M.paint, -.52, 1.2, -.05, g); box(.18, .2, .2, M.paint, .48, 1.16, -.05, g);
+    spin.position.set(-.33, 1.21, -.05); const chuck = cyl(.09, .08, M.plate, 0, 0, 0, 'x', spin); for (let i = 0; i < 3; i++) { const j = box(.03, .05, .02, M.black, .02, 0, 0, spin); j.position.set(.02, Math.cos(i * 2.1) * .07, Math.sin(i * 2.1) * .07); }
+    work = cyl(.03, .55, M.plate, .3, 0, 0, 'x', spin);
+  } else if (kind === 'mill') {
+    box(.2, .9, .2, M.paint, 0, 1.45, -.27, g); box(.3, .26, .36, M.paint, 0, 1.62, -.12, g);
+    spin.position.set(0, 1.42, -.05); cyl(.025, .12, M.plate, 0, 0, 0, 'y', spin); for (let i = 0; i < 4; i++) { const f = box(.008, .07, .03, M.plate, 0, -.04, 0, spin); f.rotation.y = i * Math.PI / 2; f.position.set(Math.cos(i * Math.PI / 2) * .02, -.04, Math.sin(i * Math.PI / 2) * .02); }
+    work = box(.24, .06, .14, M.plate, 0, 1.06, -.05, g);
+  } else {
+    box(.12, .4, .3, M.paint, -.42, 1.2, -.05, g); box(.12, .4, .3, M.paint, .42, 1.2, -.05, g);
+    spin.position.set(0, 1.22, -.05); cyl(.12, .7, std({ color: 0xb06433, metalness: 1, roughness: .28 }), 0, 0, 0, 'x', spin, 28);
+    for (let i = 0; i < 9; i++) { const r = box(.004, .245, .008, M.black, -.3 + i * .075, 0, 0, spin, false); r.position.z = .121; }
+    work = cyl(.01, .4, std({ color: 0xc07a46, metalness: 1, roughness: .3 }), 0, 1.5, .1, 'y', g);
+  }
+  const shield = box(1.2, .55, .015, M.glass, 0, 1.32, .2, g, false);
+  const tray = box(.9, .05, .32, M.frame, 0, .9, .52, g); box(.9, .08, .02, M.frame, 0, .93, .68, g);
+  const disp = machineDisplay(id, .62, .36); disp.position.set(.46, 1.65, .08); g.add(disp); disp.rotation.x = -.15;
+  const lamp = box(.05, .05, .05, M.lampO, -.68, 1.62, .1, g, false);
+  pickable(box(1.5, 1.7, .9, HIDE, 0, .85, .05, g, false), 'mach:' + id, 0);
+  solid(x - .8, x + .8, -6, -5.1);
+  sign(MACHINES[id].name.toUpperCase(), kind === 'lathe' ? 'точит валы, стволы, рельсы' : kind === 'mill' ? 'фрезерует корпуса и механику' : 'мотает обмотки и батареи', 1.3, .26, x, 2.25, -5.98);
+  machines[id] = { id, g, spin, work, tray, disp, lamp, job: null, out: [], trayPos: (i) => new T.Vector3(x - .3 + i * .3, 1.0, -5.6 + .52), kind };
+}
+buildSmallMachine('lathe_s', -8.4); buildSmallMachine('mill_s', -6.4); buildSmallMachine('wind_s', -4.4);
+function buildBigMachine(id, x) {
+  const kind = MACHINES[id].kind, g = new T.Group(); g.position.set(x, 0, -6.4); scene.add(g);
+  const spin = new T.Group(); g.add(spin); let work;
+  if (kind === 'lathe') {
+    box(2.6, .9, .9, M.paint, 0, .45, 0, g); box(2.4, .14, .5, M.frame, 0, .97, 0, g); box(.6, .9, .8, M.paint, -1.05, 1.35, 0, g); box(.4, .5, .5, M.paint, 1.05, 1.2, 0, g);
+    spin.position.set(-.7, 1.38, 0); cyl(.22, .14, M.plate, 0, 0, 0, 'x', spin, 24); work = cyl(.09, 1.6, M.plate, .85, 0, 0, 'x', spin);
+  } else {
+    box(2.2, .7, 1.1, M.paint, 0, .35, 0, g); box(.25, 1.0, .5, M.paint, -.9, 1.2, 0, g); box(.25, 1.0, .5, M.paint, .9, 1.2, 0, g);
+    spin.position.set(0, 1.35, 0); cyl(.32, 1.5, std({ color: 0xb06433, metalness: 1, roughness: .28 }), 0, 0, 0, 'x', spin, 32);
+    for (let i = 0; i < 14; i++) { const r = box(.006, .65, .01, M.black, -.7 + i * .108, 0, 0, spin, false); r.position.z = .322; }
+    work = cyl(.02, .9, std({ color: 0xc07a46, metalness: 1, roughness: .3 }), 0, 2.2, .3, 'y', g);
+  }
+  const disp = machineDisplay(id, .9, .5); disp.position.set(.5, 2.15, .3); g.add(disp);
+  const lamp = box(.08, .08, .08, M.lampO, -1.2, 2.1, .3, g, false);
+  // output pallet in front
+  box(1.6, .14, 1.0, M.wood, 0, .07, 1.35, g);
+  const tray = box(1.6, .02, 1.0, M.wood, 0, .15, 1.35, g, false);
+  pickable(box(2.6, 2.2, 1.2, HIDE, 0, 1.1, 0, g, false), 'mach:' + id, 0);
+  solid(x - 1.35, x + 1.35, -7, -5.75); solid(x - .8, x + .8, -5.6, -4.5);
+  sign(MACHINES[id].name.toUpperCase(), kind === 'lathe' ? 'крупные стволы, казённики, рельсы' : 'батареи, приводы, контроллеры', 1.8, .3, x, 3.05, -6.9);
+  machines[id] = { id, g, spin, work, tray, disp, lamp, job: null, out: [], trayPos: (i) => new T.Vector3(x - .45 + (i % 2) * .9, .32, -6.4 + 1.2 + Math.floor(i / 2) * .5), kind };
+}
+buildBigMachine('lathe_b', 2.7); buildBigMachine('wind_b', 7.0);
+
+// ---------- material rack and standard shelf ----------
+const bins = {};
+const rackG = new T.Group(); rackG.position.set(0, 0, -7.6); scene.add(rackG);
+box(2.6, 2.1, .7, M.frame, 0, 1.05, -.25, rackG); solid(-1.35, 1.35, -8.3, -7.1);
+for (let gi = 0; gi < 3; gi++) box(2.6, .04, .7, M.paint, 0, .35 + gi * .62, 0, rackG);
+MAT_ORDER.forEach((mk, mi) => GRADES.forEach((gr, gi) => {
+  const x = -1.04 + mi * .52, y = .38 + (2 - gi) * .62;
+  const ing = new T.Group(); ing.position.set(x, y, .1); rackG.add(ing);
+  const n = gi === 2 ? 3 : 5;
+  for (let k = 0; k < n; k++) { const b = box(.34, .07, .12, matFor(mk, gr.q), 0, .04 + Math.floor(k / 2) * .075, (k % 2) * .13 - .06, ing); b.rotation.y = (k * .07) % .1; }
+  const tag = board(.42, .16, 512, (g, w, h) => drawBinTag(g, w, h, mk, gi)); tag.position.set(x, y - .07, .36); rackG.add(tag);
+  pickable(box(.46, .5, .5, HIDE, x, y + .2, .1, rackG, false), `bin:${mk}:${gi}`, 0);
+  bins[mk + ':' + gi] = { ing, tag };
+}));
+sign('МАТЕРИАЛ', 'сорт = качество узла', 1.6, .3, 0, 2.5, -7.6 + .12);
+function drawBinTag(g, w, h, mk, gi) {
+  const gr = GRADES[gi]; g.fillStyle = '#151a20'; g.fillRect(0, 0, w, h); g.fillStyle = gr.tag; g.fillRect(0, 0, w * .06, h);
+  g.fillStyle = '#ece7dc'; g.font = `600 ${h * .38}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(MATS[mk].name, w * .1, h * .32);
+  g.fillStyle = gr.tag; g.font = `600 ${h * .32}px ${MONO}`; const left = stockLeft(mk, gi);
+  g.fillText(`Q${gr.q} ${gr.name}${left === Infinity ? '' : ' · ' + left + ' шт'}`, w * .1, h * .74);
+}
+const shelfG = new T.Group(); shelfG.position.set(-2.9, 0, -7.6); scene.add(shelfG); solid(-4.15, -1.65, -8.3, -7.1);
+box(2.5, 1.9, .6, M.stdPaint, 0, .95, -.2, shelfG); box(2.5, .04, .6, M.frame, 0, 1.0, 0, shelfG); box(2.5, .04, .6, M.frame, 0, 1.5, 0, shelfG);
+const stdShelfMesh = {};
+STD_HAND.forEach((sid, i) => {
+  const x = -.9 + (i % 4) * .6, y = i < 4 ? 1.04 : 1.54; const g = new T.Group(); g.position.set(x, y, .05); shelfG.add(g);
+  for (let k = 0; k < 3; k++) { const m = buildPartMesh(null, 'hand', sid); restOn(m, 0, 0, k * .1 - .1); g.add(m); }
+  pickable(box(.5, .4, .5, HIDE, x, y + .15, .05, shelfG, false), 'shelf:' + sid, 0);
+  const tag = board(.5, .12, 512, signDraw(STD[sid].name.replace(/^.*?(СТ-\S+)/, '$1'), null, '#ece7dc', '#20281c', '#9bb85a')); tag.position.set(x, y - .07, .31); shelfG.add(tag);
+  stdShelfMesh[sid] = g;
+});
+sign('СТАНДАРТ', 'готовые модули, Q500', 1.3, .3, -2.9, 2.15, -7.6 - .45);
+
+// heavy standard modules on a pallet for the hoist
+const heavyG = new T.Group(); heavyG.position.set(10.3, 0, -7.2); scene.add(heavyG); solid(8.8, 11.8, -8.6, -5.9);
+box(3.0, .14, 2.6, M.wood, 0, .07, 0, heavyG);
+const heavyPos = i => new T.Vector3(-1.15 + i * .575, .14, -.3);
+STD_SHIP.forEach((sid, i) => {
+  const p = heavyPos(i), m = buildPartMesh(null, 'ship', sid); restOn(m, p.x, p.y, p.z); heavyG.add(m);
+  const t = board(.55, .16, 512, signDraw(STD[sid].name.replace(/^.*?(СТ-\S+)/, '$1'), STD[sid].kg + ' кг', '#ece7dc', '#20281c', '#9bb85a')); t.position.set(p.x, .9, .25); heavyG.add(t);
+  pickable(box(.55, 1.2, 1.2, HIDE, p.x, .6, -.2, heavyG, false), 'hstd:' + sid, 0);
+});
+sign('СТАНДАРТ · ТЯЖЁЛОЕ', 'больше 25 кг поднимает таль', 2.4, .36, 10.3, 2.2, -8.83);
+
+// ---------- course boards: the lesson in the room ----------
+const courseBoard = board(2.6, 1.5, 420, (g, w, h) => drawCourse(g, w, h)); courseBoard.position.set(SB.x, 2.75, SB.z - .55);
+box(.03, 1.2, .03, M.frame, SB.x - 1.25, 3.4, SB.z - .58, scene, false); box(.03, 1.2, .03, M.frame, SB.x + 1.25, 3.4, SB.z - .58, scene, false);
+const courseBoard2 = board(2.2, 1.27, 420, (g, w, h) => drawCourse(g, w, h)); courseBoard2.position.set(CR.x, 3.2, -3.6);
+box(.03, 1.2, .03, M.frame, CR.x - 1.05, 4.0, -3.63, scene, false); box(.03, 1.2, .03, M.frame, CR.x + 1.05, 4.0, -3.63, scene, false);
+sign('МАЛЫЙ ВЕРСТАК', 'ручное оружие: свободная сборка', 2.2, .32, SB.x, 3.7, SB.z - .55);
+sign('СРЕДНИЙ ВЕРСТАК · СТАПЕЛЬ', 'корабельные орудия, модули стандарта', 2.4, .32, CR.x, 4.05, -3.6);
+
+// ---------- bridge crane (таль) ----------
+const crane = { hx: 9.5, hz: -1, hy: 4.6, load: null, anim: null, park: [9.8, 1.0] };
+box(10.5, .25, .25, M.yellow, 6.5, 5.7, -7.4, scene, false); box(10.5, .25, .25, M.yellow, 6.5, 5.7, 2.4, scene, false);
+const craneBridge = box(.3, .32, 10, M.yellow, 9.5, 5.55, -2.5); const craneTrolley = box(.6, .3, .5, M.black, 9.5, 5.3, -1);
+const craneCable = cyl(.012, 1, M.black, 9.5, 5, -1, 'y', scene, 6); const craneHook = new T.Group(); scene.add(craneHook);
+box(.22, .12, .1, M.yellow, 0, 0, 0, craneHook); cyl(.05, .02, M.frame, 0, -.1, 0, 'x', craneHook, 12, .05);
+const craneLoad = new T.Group(); craneHook.add(craneLoad); craneLoad.position.y = -.2;
+const pendant = cyl(.006, 1.8, M.black, 0, 0, 0, 'y', scene, 4); const pendantBox = box(.08, .16, .06, M.yellow, 0, 0, 0, scene, false);
+
+// ---------- pult and ship tablo ----------
+const PU = { x: 9.2, z: 2.4 };
+box(1.5, .95, .6, M.paint, PU.x, .48, PU.z); const pultTop = box(1.55, .05, .7, M.black, PU.x, 1.0, PU.z - .02); pultTop.rotation.x = .25; solid(PU.x - .8, PU.x + .8, PU.z - .35, PU.z + .35);
+const pultBtns = {};
+[['pult_test', 'ИСПЫТАНИЕ', 0x3c8c5a], ['pult_proof', 'ПРОБА 125%', 0xc23a2e], ['pult_stamp', 'КЛЕЙМО', 0xc9a14a]].forEach(([id, label, col], i) => {
+  const x = PU.x - .45 + i * .45; const m = cyl(.065, .05, std({ color: col, metalness: .3, roughness: .35, emissive: col, emissiveIntensity: .25 }), x, 1.06, PU.z + .02);
+  pickable(m, id); pultBtns[id] = m; const b = board(.38, .07, 512, signDraw(label)); b.position.set(x, 1.04, PU.z + .2); b.rotation.x = -Math.PI / 2 + .25; scene.add(b);
+});
+const shipTablo = board(2.0, .95, 620, (g, w, h) => drawShipTablo(g, w, h)); shipTablo.position.set(PU.x, 2.85, PU.z - .45);
+box(.04, 2, .04, M.frame, PU.x - .9, 1.9, PU.z - .48); box(.04, 2, .04, M.frame, PU.x + .9, 1.9, PU.z - .48);
+
+// ---------- bay door, space, the target hulk ----------
+const bayDoor = box(.2, 5, 7, M.frame, 12.05, 2.5, -.5); for (let i = 0; i < 8; i++) box(.24, .06, 7, M.yellow, 12.05, .3 + i * .6, -.5, scene, false);
+const shieldMat = new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending });
+const bayShield = new T.Mesh(new T.PlaneGeometry(7, 5), shieldMat); bayShield.rotation.y = Math.PI / 2; bayShield.position.set(12.2, 2.5, -.5); scene.add(bayShield);
+sign('СТВОР · ИСПЫТАНИЯ', 'цель: остов «Борей», 320 м', 2.6, .34, 11.95, 5.55, -.5, -Math.PI / 2);
+{
+  const n = TEST ? 10 : 2200, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const u = rand() * 2 - 1, a = rand() * 6.283, r = 1200; const s = Math.sqrt(1 - u * u); pos[i * 3] = Math.abs(Math.cos(a) * s * r) + 200; pos[i * 3 + 1] = u * r; pos[i * 3 + 2] = Math.sin(a) * s * r; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  scene.add(new T.Points(g, new T.PointsMaterial({ color: 0xdfe8ff, size: 1.8, sizeAttenuation: false, fog: false })));
+  const planet = new T.Mesh(new T.SphereGeometry(500, 48, 24), new T.MeshStandardMaterial({ color: 0x2b4a63, roughness: .9, fog: false, emissive: 0x0a1622, emissiveIntensity: .6 }));
+  planet.position.set(1600, -700, 900); scene.add(planet);
+}
+const HULK = { x: 320, y: 1.3, z: -1 };
+const hulk = new T.Group(); hulk.position.set(HULK.x, HULK.y, HULK.z); scene.add(hulk);
+const hulkMat = std({ color: 0x59616b, roughness: .7, metalness: .6, fog: false }), hulkDark = std({ color: 0x2a2f36, roughness: .8, metalness: .4, fog: false });
+const hulkFace = new T.Mesh(new T.BoxGeometry(2, 18, 46), hulkMat); hulk.add(hulkFace);
+[[0, 9, 0, 6, 4, 30], [4, -6, 8, 8, 6, 14], [-2, 2, -18, 5, 10, 8], [3, -2, 20, 4, 8, 10]].forEach(([x, y, z, w, h, d]) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), hulkDark); m.position.set(x, y, z); hulk.add(m); });
+const hulkSun = new T.DirectionalLight(0xfff2dc, 1.2); hulkSun.position.set(200, 300, -200); hulkSun.target = hulk; scene.add(hulkSun);
+const hulkMarks = new T.Group(); hulk.add(hulkMarks);
+
+// ---------- range ----------
+const RG = { lineX: -13.6, z0: 1, z1: 5 };
+box(58, .1, 6, M.floor, -41, -.05, 3); box(58, .2, 6, M.wallDark, -41, 3.3, 3, scene, false);
+box(58, 3.3, .3, M.wall, -41, 1.65, -.15); box(58, 3.3, .3, M.wall, -41, 1.65, 6.15);
+for (let x = -16; x > -70; x -= 4) { box(.12, 3.2, .1, M.frame, x, 1.6, .05, scene, false); box(.12, 3.2, .1, M.frame, x, 1.6, 5.95, scene, false); box(.4, .6, 6, M.wallDark, x, 3.0, 3, scene, false); }
+const backstop = box(.6, 3.2, 6, std({ color: 0x5d4a36, roughness: 1 }), -70, 1.6, 3); // sand berm
+box(.6, 1.05, 4, M.wood, -14.4, .53, 3); box(.66, .05, 4.06, M.black, -14.4, 1.07, 3, scene, false); // firing counter
+box(2.4, 2.6, .08, M.paint, -13.2, 1.3, 1.0); box(2.4, 2.6, .08, M.paint, -13.2, 1.3, 5.0);
+solid(-14.8, -14.1, 1, 5);
+const rangeHit = [];
+function plate(id, x, z, r, label) {
+  cyl(.03, 1.3, M.frame, x + .06, .65, z, 'y'); const p = cyl(r, .03, std({ color: 0xd37a3a, metalness: .5, roughness: .5 }), x, 1.4, z, 'x', scene, 32);
+  p.userData.target = id; rangeHit.push(p); const s = board(.6, .2, 512, signDraw(label)); s.position.set(x + .1, .3, z); s.rotation.y = Math.PI / 2;
+  return p;
+}
+const plates = { p10: plate('p10', -23.6, 1.6, .15, '10 м'), p25: plate('p25', -38.6, 3.0, .2, '25 м · кучность'), p50: plate('p50', -63.6, 2.2, .3, '50 м') };
+const steelWall = box(.04, 1.6, 1.2, M.plate, -28.6, 1.4, 4.5); steelWall.userData.target = 'wall'; rangeHit.push(steelWall);
+box(.3, .8, 1.2, M.frame, -28.6, .4, 4.5); const sw = board(.9, .2, 512, signDraw('СТАЛЬ 40 мм', 'рейлган: только полный заряд')); sw.position.set(-28.55, 2.4, 4.5); sw.rotation.y = Math.PI / 2;
+const witness = box(.01, 1.4, 1.0, std({ color: 0xc9c2b4, roughness: .8 }), -32, 1.4, 4.5); witness.userData.target = 'witness'; rangeHit.push(witness);
+backstop.userData.target = 'backstop'; rangeHit.push(backstop);
+// chronograph frame just downrange
+const chrono = new T.Group(); chrono.position.set(-16.2, 0, 3); scene.add(chrono);
+for (const z of [-1.3, 1.3]) cyl(.02, 1.6, M.frame, 0, .8, z, 'y', chrono); cyl(.015, 2.6, M.frame, 0, 1.6, 0, 'z', chrono); cyl(.015, 2.6, M.frame, -.4, 1.6, 0, 'z', chrono);
+const chronoLed = box(.02, .06, .3, M.lampO, .02, 1.62, 0, chrono, false);
+const rangeTablo = board(2.6, 1.0, 600, (g, w, h) => drawRangeTablo(g, w, h)); rangeTablo.position.set(-15.4, 2.65, 3); rangeTablo.rotation.y = Math.PI / 2;
+sign('ОГНЕВОЙ РУБЕЖ', 'стрельба только отсюда', 2.2, .32, -11.98, 3.4, 3, Math.PI / 2);
+
+// ---------- proof chamber and stamp press ----------
+const PC = { x: -10.4, z: 7.3 };
+// a hollow armoured box: the proof shot happens inside, a camera in the corner films it (critique ПВ-024 §4.3)
+const pcSteel = std({ color: 0x3b444e, metalness: .7, roughness: .45 }), pcInner = std({ color: 0x5a6068, metalness: .3, roughness: .7 });
+{ const cx = PC.x, cy = 1.15, cz = PC.z + .2, w = 1.8, h = 2.3, d = 1.6, t = .06;
+  box(w, h, t, pcSteel, cx, cy, cz + d / 2 - t / 2); box(t, h, d, pcSteel, cx - w / 2 + t / 2, cy, cz); box(t, h, d, pcSteel, cx + w / 2 - t / 2, cy, cz);
+  box(w, t, d, pcSteel, cx, h - t / 2, cz); box(w, t, d, pcSteel, cx, t / 2, cz);
+  box(.3, h, t, pcSteel, cx - .75, cy, cz - d / 2 + t / 2); box(.3, h, t, pcSteel, cx + .75, cy, cz - d / 2 + t / 2); box(1.2, .6, t, pcSteel, cx, 2.0, cz - d / 2 + t / 2); box(1.2, .6, t, pcSteel, cx, .3, cz - d / 2 + t / 2);
+  // inside: pale liner, a backstop with a bullet trap, a strip light under the ceiling
+  box(w - .14, h - .14, .02, pcInner, cx, cy, cz + d / 2 - t - .01, scene, false); box(.9, .9, .12, M.black, cx, 1.25, cz + d / 2 - .16, scene, false);
+  box(1.2, .03, .05, M.lampC, cx, h - .1, cz + .1, scene, false);
+  box(.5, .08, .4, M.frame, cx, 1.1, PC.z - .1, scene, false); }
+solid(PC.x - .95, PC.x + .95, PC.z - .7, PC.z + 1.1);
+const pcDoor = box(1.2, 1.4, .06, M.frame, PC.x, 1.3, PC.z - .62); const pcWin = box(.5, .3, .02, M.glass, PC.x, 1.7, PC.z - .66, scene, false);
+const pcMount = new T.Group(); pcMount.position.set(PC.x, 1.25, PC.z - .1); pcMount.rotation.y = Math.PI / 2; scene.add(pcMount);
+// the chamber light lives inside and reaches no further than its walls; the shot itself flashes it up
+const pcFlash = new T.PointLight(0xffe2c4, 2.2, 1.9, 2); pcFlash.position.set(PC.x - .4, 1.9, PC.z + .3); scene.add(pcFlash);
+pickable(box(1.9, 2.3, 1.8, HIDE, PC.x, 1.15, PC.z + .1, scene, false), 'proof', 0);
+// the control desk stands 2.5 m from the door behind a blast shield with a viewing slit (MIL-STD style test cell);
+// the status lamp on the shield: green ready, red while the chamber is under pressure
+const PCD = { x: PC.x + 1.95, z: PC.z - 2.25 };
+const pcDesk = new T.Group(); pcDesk.position.set(PCD.x, 0, PCD.z); pcDesk.rotation.y = Math.atan2(PC.x - PCD.x, (PC.z - .62) - PCD.z); scene.add(pcDesk);
+{ const g = pcDesk, z = .5, t = .14, sh = std({ color: 0x4a5058, metalness: .6, roughness: .5 });
+  box(.4, 2.1, t, sh, -.5, 1.05, z, g); box(.4, 2.1, t, sh, .5, 1.05, z, g); box(.6, 1.42, t, sh, 0, .71, z, g); box(.6, .48, t, sh, 0, 1.86, z, g);
+  box(.62, .22, .03, M.glass, 0, 1.53, z, g, false);
+  for (const x of [-.3, .3]) box(.04, .22, t + .02, M.safeRed || M.red, x, 1.53, z, g, false);
+  box(.9, .8, .45, sh, 0, .4, -.05, g); const top = box(.95, .04, .5, M.black, 0, .82, -.05, g); top.rotation.x = -.2; }
+const proofBtn = cyl(.055, .05, M.red, 0, .87, -.02, 'y', pcDesk); pickable(proofBtn, 'proofbtn');
+const pcDeskLamp = box(.12, .12, .05, M.lampO, .5, 1.53, .41, pcDesk, false);   // beside the slit, where the eye already is
+solid(PCD.x - .9, PCD.x, PCD.z - .2, PCD.z + .9); solid(PCD.x - .1, PCD.x + .45, PCD.z - .55, PCD.z + .2);
+{ const b = board(.62, .12, 512, signDraw('ПУЛЬТ ПРОБЫ')); b.position.set(0, 1.74, .43); b.rotation.y = Math.PI; pcDesk.add(b); }
+sign('КАМЕРА ПРОБЫ', 'выстрел 125%: держит ли узел давление', 1.9, .32, PC.x, 2.6, PC.z - .63);
+const SP = { x: -7.9, z: 7.8 };
+box(.9, .9, .7, M.paint, SP.x, .45, SP.z); box(.2, 1.6, .5, M.paint, SP.x, 1.6, SP.z + .25); box(.9, .25, .6, M.paint, SP.x, 2.3, SP.z); solid(SP.x - .5, SP.x + .5, SP.z - .4, SP.z + .5);
+const stampRam = box(.16, .4, .16, M.plate, SP.x, 1.85, SP.z - .05); box(.5, .05, .4, M.black, SP.x, .92, SP.z - .05, scene, false);
+pickable(box(1, 2.5, .9, HIDE, SP.x, 1.25, SP.z, scene, false), 'stamp', 0);
+sign('КЛЕЙМО СТ-К', 'после пробы: вещь стандарта', 1.6, .3, SP.x, 2.75, SP.z - .32);
+
+// ---------- weapon rack (pyramid) and passport board ----------
+const rackSlots = [];
+const wr = new T.Group(); wr.position.set(-11.55, 0, -2.6); scene.add(wr); solid(-12, -11.1, -4.4, -.8);
+box(.5, .12, 3.4, M.wood, 0, .5, 0, wr); box(.5, .1, 3.4, M.wood, 0, 1.9, 0, wr); box(.08, 2, 3.4, M.wood, -.2, 1.0, 0, wr);
+for (let i = 0; i < 6; i++) {
+  const z = -1.4 + i * .56; box(.3, .04, .08, M.frame, .05, 1.88, z, wr, false);
+  const anchor = new T.Group(); anchor.position.set(.08, 1.1, z); anchor.rotation.set(Math.PI / 2, 0, 0); wr.add(anchor);
+  pickable(box(.4, 1.5, .5, HIDE, .1, 1.2, z, wr, false), 'rack:' + i, 0); rackSlots.push(anchor);
+}
+sign('ПИРАМИДА', 'готовое оружие', 1.4, .28, -11.97, 2.45, -2.6, Math.PI / 2);
+const passBoard = board(3.4, 1.8, 440, (g, w, h) => drawPassports(g, w, h)); passBoard.position.set(-11.96, 2.0, -6.4); passBoard.rotation.y = Math.PI / 2;
+sign('ПАСПОРТА ВЕЩЕЙ', 'заявлено → измерено → проба → клеймо', 2.4, .3, -11.96, 3.15, -6.4, Math.PI / 2);
+
+// ---------- look (ПВ-023): Birren calm background, ISO 3864 safety colours only where they mean something,
+// a warm work light with a cool fill and a rim, functional markings, data plates, proof marks, exploded view ----------
+const LOOK = { explode: 0, xT: 0, motes: null, moteV: null, shafts: [], proofLamp: null, sodium: [] };
+
+// hazard stripes: yellow and black at 45°, a stripe about as wide as the edge it marks
+const hazardTex = dataTex(64, 64, (x, y) => (Math.floor((x + y) / 16) % 2 ? [0x2b, 0x2b, 0x2c] : [0xf9, 0xa9, 0x00]), true);
+function hazardMat(rx, ry) { const t = hazardTex.clone(); t.needsUpdate = true; t.repeat.set(rx, ry); return std({ map: t, roughness: .6, metalness: .1 }); }
+function hazardStrip(len, x, z, alongX, wid = .12) { const m = hazardMat(Math.max(1, Math.round(len / wid / 2)), 1); const b = box(alongX ? len : wid, .007, alongX ? wid : len, m, x, .006, z, scene, false); if (!alongX && m.map) { m.map.repeat.set(1, Math.max(1, Math.round(len / wid / 2))); } return b; }
+
+// a stencil: plain capitals on a field, the way hardware is marked (no decoration)
+function stencil(text, w, h, fg = '#2b2b2c', bg = '#f9a900', parent = scene) {
+  return board(w, h, 512, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = fg; g.font = `700 ${H * .62}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H * .54); }, parent);
+}
+// a cluster of small grey panels on a third of a surface, the rest left calm
+function greebles(parent, x, y, z, w, h, n, seedK, face = 'z') {
+  let k = seedK; const r = () => ((k = (k * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < n; i++) {
+    const gw = w * (.12 + r() * .3), gh = h * (.1 + r() * .35), d = .008 + r() * .018, px = x + (r() - .5) * (w - gw), py = y + (r() - .5) * (h - gh);
+    const mat = r() < .15 ? M.black : r() < .3 ? M.frame : M.paint;
+    if (face === 'z') box(gw, gh, d, mat, px, py, z + d / 2, parent, false); else box(d, gh, gw, mat, z + d / 2, py, px, parent, false);
+  }
+}
+
+// ---------- room: lower band of the walls darker (Birren: light above eye level, darker band below) ----------
+box(24, 1.2, .04, M.wallLow, 0, .6, -8.99, scene, false); box(24, 1.2, .04, M.wallLow, 0, .6, 8.99, scene, false);
+box(.04, 1.2, 10, M.wallLow, -11.99, .6, -4, scene, false); box(.04, 1.2, 4, M.wallLow, -11.99, .6, 7, scene, false);
+box(.04, 1.2, 5, M.wallLow, 11.99, .6, -6.5, scene, false); box(.04, 1.2, 6, M.wallLow, 11.99, .6, 6, scene, false);
+
+// ---------- crane: trolley orange (moving danger), hook block striped, capacity stencilled on the bridge ----------
+craneTrolley.material = M.orange;
+craneHook.children[0].material = hazardMat(2, 1);
+{ const cap = stencil('5 Т', .5, .24, '#2b2b2c', '#f9a900', craneBridge); cap.position.set(-.16, 0, 1.5); cap.rotation.y = -Math.PI / 2;
+  const cap2 = stencil('5 Т', .5, .24, '#2b2b2c', '#f9a900', craneBridge); cap2.position.set(-.16, 0, -3.5); cap2.rotation.y = -Math.PI / 2; }
+hazardStrip(7, 11.7, -.5, false, .16); // threshold of the bay door
+
+// ---------- proof chamber: red frame, bolted face, relief louvres, status lamp ----------
+{
+  const z = PC.z - .64;
+  box(1.36, .07, .05, M.safeRed, PC.x, 2.03, z, scene, false); box(1.36, .07, .05, M.safeRed, PC.x, .57, z, scene, false);
+  box(.07, 1.5, .05, M.safeRed, PC.x - .65, 1.3, z, scene, false); box(.07, 1.5, .05, M.safeRed, PC.x + .65, 1.3, z, scene, false);
+  for (let i = 0; i < 6; i++) for (const y of [.3, 2.18]) cyl(.018, .02, M.frame, PC.x - .75 + i * .3, y, z - .005, 'z', scene, 8);
+  for (let i = 0; i < 4; i++) box(1.4, .035, .14, M.black, PC.x, 2.24 + i * .02, PC.z + .2 - .45 + i * .3, scene, false); // relief louvres on top
+  LOOK.proofLamp = box(.09, .09, .05, matFor('lamp'), PC.x + .78, 2.12, z - .01, scene, false);
+  const d = stencil('ОПАСНО · ДАВЛЕНИЕ', .9, .13, '#ececE7', '#9b2423'); d.position.set(PC.x, 1.92, z - .035);
+  hazardStrip(1.5, PC.x, PC.z - .82, true, .12);
+}
+const lampReady = new T.MeshBasicMaterial({ color: 0x237f52 }), lampBusy = new T.MeshBasicMaterial({ color: 0x9b2423 });
+function lookProofLamp(busy) { if (LOOK.proofLamp) LOOK.proofLamp.material = busy ? lampBusy : lampReady; pcDeskLamp.material = busy ? lampBusy : lampReady; }
+lookProofLamp(false);
+
+// ---------- stamp press: orange ram, light curtain, two-hand buttons, a striped floor zone ----------
+stampRam.material = M.orange;
+{
+  const curtainMat = std({ color: 0x2b2b2c, roughness: .6, metalness: .3 }), diode = std({ color: 0x9b2423, emissive: 0xff2a20, emissiveIntensity: 1.2 });
+  for (const dx of [-.42, .42]) { box(.04, 1.1, .04, curtainMat, SP.x + dx, 1.5, SP.z - .38, scene, false); for (let i = 0; i < 8; i++) box(.012, .012, .01, diode, SP.x + dx + (dx < 0 ? .022 : -.022), 1.05 + i * .12, SP.z - .38, scene, false); }
+  for (const dx of [-.62, .62]) { box(.08, .85, .08, M.frame, SP.x + dx, .43, SP.z - .55, scene, false); cyl(.045, .04, M.red, SP.x + dx, .88, SP.z - .55, 'y', scene, 16); }
+  hazardStrip(1.5, SP.x, SP.z - .72, true, .12); hazardStrip(1.2, SP.x - .76, SP.z - .1, false, .12); hazardStrip(1.2, SP.x + .76, SP.z - .1, false, .12);
+}
+
+// ---------- machines: a cluster of panels, a high-voltage tag on the winders ----------
+for (const id in machines) {
+  const m = machines[id], big = id.endsWith('_b');
+  greebles(m.g, big ? -.5 : -.35, big ? .45 : .55, big ? .45 : .38, big ? .8 : .5, .35, 7, id.length * 977 + (big ? 3 : 1));
+  if (m.kind === 'wind') { const t = stencil('ВЫСОКОЕ НАПРЯЖЕНИЕ', big ? .9 : .6, big ? .12 : .09); t.position.set(big ? .5 : .32, big ? .55 : .62, big ? .56 : .39); m.g.add(t); }
+  if (big) { const t = stencil('ТОЧКА СТРОПОВКИ', .7, .1); t.position.set(-.6, .82, .46); m.g.add(t); }
+}
+
+// ---------- range: dark absorbing baffles, lane number, light only on the line and the targets ----------
+{
+  const baf = M.baffle;
+  for (let x = -18; x > -68; x -= 4) { box(.5, 2.4, .12, baf, x, 1.3, .2, scene, false); box(.5, 2.4, .12, baf, x, 1.3, 5.8, scene, false); }
+  const lane = board(.9, .9, 256, (g, W, H) => { g.clearRect(0, 0, W, H); g.fillStyle = '#ecece7'; g.font = `700 ${H * .8}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('1', W / 2, H / 2); });
+  lane.material.transparent = true; lane.rotation.x = -Math.PI / 2; lane.rotation.z = Math.PI / 2; lane.position.set(-15.6, .012, 3);
+}
+
+// ---------- light: bench key 5000 K with a cool fill and a warm rim; sodium practicals at the bay door; visible shafts ----------
+{
+  const fill = new T.PointLight(0x9db8d9, 2.2, 6, 2); fill.position.set(SB.x + 1.6, 2.2, SB.z + 1.8); scene.add(fill);
+  const rim = new T.SpotLight(0xffb46b, 9, 6, .5, .7, 1.6); rim.position.set(SB.x - .4, 1.7, SB.z - 1.3); rim.target.position.set(VISE.x, VISE.y, VISE.z); scene.add(rim); scene.add(rim.target);
+  const rim2 = new T.SpotLight(0xffb46b, 18, 10, .55, .7, 1.6); rim2.position.set(CR.x + 2.6, 3.2, CR.z - 2.6); rim2.target.position.set(CR.x, 1.4, CR.z); scene.add(rim2); scene.add(rim2.target);
+  for (const z of [-4.2, 3.2]) {
+    const l = new T.PointLight(0xff9e3d, 5, 9, 1.8); l.position.set(11.6, 4.4, z); scene.add(l); LOOK.sodium.push(l);
+    box(.12, .18, .36, M.frame, 11.9, 4.4, z, scene, false); box(.04, .1, .3, M.lampO, 11.83, 4.4, z, scene, false);
+  }
+  // fake volumetric shafts: additive cones that the fog would light up
+  const shaftMat = new T.MeshBasicMaterial({ color: 0xffe9d6, transparent: true, opacity: .045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+  const cone = (top, r, h, x, y, z, col) => { const g = new T.CylinderGeometry(top, r, h, 24, 1, true); const m = new T.Mesh(g, col ? shaftMat.clone() : shaftMat); if (col) m.material.color.setHex(col); m.position.set(x, y, z); scene.add(m); LOOK.shafts.push(m); return m; };
+  cone(.1, .62, 1.9, SB.x - .38, SB.y + .7 - .95 + .05, SB.z - .2);
+  cone(.3, 1.9, 4.6, CR.x, 5.6 - 2.3, -.5, 0xd8e8ff);
+  cone(.25, 1.4, 3.8, -9.5, 4.4 - 1.9, 6.2, 0xfff0dc);
+  // dust in the bench light
+  const n = TEST ? 4 : 140, pos = new Float32Array(n * 3); LOOK.moteV = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = rand() * 6.283, r = Math.sqrt(rand()) * .5; pos[i * 3] = SB.x - .38 + Math.cos(a) * r; pos[i * 3 + 1] = SB.y + .1 + rand() * 1.4; pos[i * 3 + 2] = SB.z - .2 + Math.sin(a) * r; LOOK.moteV[i] = .02 + rand() * .05; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  LOOK.motes = new T.Points(g, new T.PointsMaterial({ color: 0xffe9d6, size: .009, map: spriteTex, alphaTest: .04, transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false }));
+  scene.add(LOOK.motes);
+}
+
+// ---------- data plate (MFR, P/N, S/N, a Data Matrix square) and the proof mark on the housing ----------
+function drawDataPlate(g, W, H, it) {
+  g.fillStyle = '#c9ccc8'; g.fillRect(0, 0, W, H); g.strokeStyle = '#6b7175'; g.lineWidth = H * .04; g.strokeRect(H * .03, H * .03, W - H * .06, H - H * .06);
+  g.fillStyle = '#2b2b2c'; g.textBaseline = 'top'; g.font = `700 ${H * .16}px ${FONT}`; g.fillText('MFR  КАСКАД-4 · ЦЕХ 2', H * .1, H * .1);
+  g.font = `600 ${H * .14}px ${MONO}`; g.fillText('P/N  ' + (it.name || '').toUpperCase().slice(0, 22), H * .1, H * .36); g.fillText(`S/N  ${pad(it.no)} · РЕД ${it.rev}`, H * .1, H * .58);
+  g.fillText(`${fmt(it.kg || 0, 2)} КГ`, H * .1, H * .78);
+  // a 10×10 matrix from the serial: an L-finder on two sides, cells from a hash
+  const s = H * .74 / 10, ox = W - H * .86, oy = H * .13; let k = it.no * 2654435761 >>> 0;
+  for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) { k = (k * 1664525 + 1013904223) >>> 0; const on = x === 0 || y === 9 || (y === 0 && x % 2 === 0) || (x === 9 && y % 2 === 1) || (x > 0 && y < 9 && k % 2); if (on) g.fillRect(ox + x * s, oy + y * s, s, s); }
+}
+function drawProofMark(g, W, H, it) {
+  g.clearRect(0, 0, W, H); g.strokeStyle = 'rgba(26,28,30,.92)'; g.fillStyle = 'rgba(26,28,30,.92)'; g.lineWidth = H * .07;
+  g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - H * .06, H / 2 - H * .06, 0, 0, 6.283); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${H * .3}px ${MONO}`; g.fillText('СТ-К ◆ +25%', W / 2, H * .38); g.font = `600 ${H * .24}px ${MONO}`; g.fillText(`№${pad(it.no)} · 26`, W / 2, H * .7);
+}
+function housingSide(w) { const H = housingDef(w.scale, w.housing.p.size); return H.dims; }
+function putPlate(it) {
+  const w = it.w; if (!w || !w.housing) return; const mesh = w.housing.mesh, [dw, dh, dl] = housingSide(w);
+  if (mesh.userData.plate) { mesh.remove(mesh.userData.plate); mesh.userData.plate = null; }
+  const pw = Math.min(dl * .36, w.scale === 'hand' ? .06 : .5), ph = Math.min(pw * .42, dh * .55);
+  const p = board(pw, ph, w.scale === 'hand' ? 4200 : 900, (g, W, H) => drawDataPlate(g, W, H, it), mesh); boards.splice(boards.indexOf(p), 1);
+  p.position.set(-dw / 2 - .0006, dh * .08, dl * .22); p.rotation.y = -Math.PI / 2; p.userData.redraw(); mesh.userData.plate = p;
+}
+function putProofMark(it) {
+  const w = it.w; if (!w || !w.housing) return; const mesh = w.housing.mesh, [dw, dh, dl] = housingSide(w);
+  if (mesh.userData.mark) mesh.remove(mesh.userData.mark);
+  const pw = Math.min(dl * .2, w.scale === 'hand' ? .034 : .3), ph = pw * .5;
+  const p = board(pw, ph, w.scale === 'hand' ? 6000 : 1100, (g, W, H) => drawProofMark(g, W, H, it), mesh); boards.splice(boards.indexOf(p), 1);
+  p.material.transparent = true; p.position.set(-dw / 2 - .0007, dh * .1, -dl * .2); p.rotation.y = -Math.PI / 2; p.scale.setScalar(.2); p.userData.redraw(); mesh.userData.mark = p;
+  LOOK.markAnim = { p, t: 0 };
+}
+
+// ---------- gauss: coils light one after another, rear to front ----------
+function coilRipple(it) {
+  const pt = Object.values(it.w.parts).find(p => p.type === 'coil'); if (!pt) return;
+  const rings = []; pt.mesh.traverse(x => { if (x.isMesh && x.geometry.type === 'TorusGeometry') rings.push(x); });
+  rings.sort((a, b) => b.position.z - a.position.z);
+  rings.forEach((r, i) => {
+    if (!r.userData.own) { r.material = r.material.clone(); r.userData.own = 1; }
+    after(i * .018, () => { r.material.emissive.setHex(0x8fd3ff); r.material.emissiveIntensity = 2.6; after(.09, () => { r.material.emissiveIntensity = 0; }); });
+  });
+}
+// rails: the gap between the rails glows violet as the capacitor charges
+function railGap(it, c) { const pt = it.w.parts.barrel; if (!pt || pt.type !== 'rails') return; pt.mesh.traverse(x => { if (x.userData.gap) x.material.opacity = c * .9; }); }
+
+// ---------- exploded view on the bench: parts move out along their sockets ----------
+function toggleExplode() { LOOK.explode = LOOK.explode ? 0 : 1; BV.hy = 0; BV.hp = 0; sfx('detent'); flag('explode'); say(LOOK.explode ? 'Разнесённый вид: детали разошлись по осям гнёзд. V — собрать.' : 'Собрано.'); mark('bench'); }
+function lookTick(dt) {
+  const tgt = S.mode ? LOOK.explode : 0, was = LOOK.xT;
+  LOOK.xT += clamp(tgt - LOOK.xT, -dt * 3, dt * 3);
+  if (LOOK.xT !== was || LOOK.xT > 0) for (const sc of ['hand', 'ship']) {
+    const w = S.wpn[sc]; if (!w.housing || w.anim.length) continue; const u = U(sc), k = ease(LOOK.xT);
+    let n = 0;
+    if (explodeLayout(w) !== false && w._xoKey !== w._liftKey) { w._liftKey = w._xoKey; if (w._gy0 === undefined) w._gy0 = w.group.position.y; w.group.position.y = w._gy0; w.group.updateMatrixWorld(true); w._lift = explodeLift(w); }
+    if (w._gy0 !== undefined) { w.group.position.y = w._gy0 + k * (w._lift || 0); w.group.updateMatrixWorld(true); if (k === 0) { w._gy0 = undefined; w._liftKey = null; } }
+    for (const sock in w.parts) { const pt = w.parts[sock], s = socketPos(w, sock); if (!s) continue; n++; const o0 = seatOff(pt) * u, o = k * (pt._xo || 0), d = pt._xd || new T.Vector3(s[3], s[4], s[5]); pt.mesh.position.set(s[0] + s[3] * o0 + d.x * o, s[1] + s[4] * o0 + d.y * o, s[2] + s[5] * o0 + d.z * o); explodeTag(pt, n, k); }
+    if (k >= .35) explodeTagsPlace(w);
+    if (LOOK.xT !== was) rebuildCables(w);
+  }
+  { const k = ease(S.mode === 'hand' ? LOOK.xT : 0); for (const [m, x0] of lampSet) m.position.x = x0 - k * 1.3; }   // the bench lamp slides along the bench out of the frame: its pole crossed the barrel and its head sat dark behind the top parts
+  if (LOOK.markAnim) { const a = LOOK.markAnim; a.t += dt; a.p.scale.setScalar(Math.min(1, .2 + a.t * 8)); if (a.t > .2) LOOK.markAnim = null; }
+  if (LOOK.motes && !TEST) { const p = LOOK.motes.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + LOOK.moteV[i] * dt; if (y > SB.y + 1.5) y = SB.y + .1; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(S.clock * .7 + i) * .0006); } p.needsUpdate = true; }
+  if (LOOK.shafts[0]) LOOK.shafts[0].visible = !S.mode;   // the bench light cone washed the whole bench view from inside (critique §4.5)
+  for (const l of LOOK.sodium) l.intensity = 5 + Math.sin(S.clock * 50 + l.position.z) * .08;
+}
+// Exploded view, critique ПВ-024 §4.7 as the second acceptance read it: the gap between neighbouring parts is at least
+// the width (thinnest side) of the smaller of the two, and the housing takes part in the layout. A part is not pushed by
+// its own size: the spread stays compact and the camera can come close (ref. Teardown/Gunsmith exploded views).
+// Parts go out along their socket axes in install order; each stops at the first offset where it keeps that gap
+// from the housing and from every part already placed.
+const _eb = new T.Box3(), _ev = new T.Vector3();
+function partExtent(pt, s) {
+  if (!pt._ext) { _eb.makeEmpty(); pt.mesh.updateMatrixWorld(true); const inv = pt.mesh.matrixWorld.clone().invert(); pt.mesh.traverse(o => { if (o.isMesh && o.geometry && !o.userData.tag) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(inv); _eb.union(b); } }); pt._ext = _eb.isEmpty() ? new T.Vector3(.02, .02, .02) : _eb.getSize(new T.Vector3()); }
+  const e = pt._ext; return Math.abs(s[3]) * e.x + Math.abs(s[4]) * e.y + Math.abs(s[5]) * e.z;
+}
+const _xb = new T.Box3(), _xq = new T.Box3();
+function partBox(pt, out) { out.makeEmpty(); pt.mesh.updateMatrixWorld(true); pt.mesh.traverse(o => { if (o.isMesh && o.geometry && o.visible !== false && !o.userData.tag && !(o.userData && o.userData.ring)) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _xq.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); out.union(_xq); } }); return out; }
+const thin = b => { const v = b.getSize(_ev); return Math.min(v.x, v.y, v.z); };
+const vol = b => { const v = b.getSize(_ev); return v.x * v.y * v.z; };
+// the width that sets the gap: the thin side of the smaller of the two parts (a magazine against the housing: the magazine's)
+const gapNeed = (a, b) => thin(vol(a) <= vol(b) ? a : b);
+// the clear distance between two boxes: the largest separation along any axis (0 if they touch or overlap)
+const boxGap = (a, b) => Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x, a.min.y - b.max.y, b.min.y - a.max.y, a.min.z - b.max.z, b.min.z - a.max.z);
+// the gap the eye sees in the side view: only the frame plane (world x and y) counts, a part moved toward the camera stays on top of its neighbour
+const planeGap = (a, b) => Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x, a.min.y - b.max.y, b.min.y - a.max.y);
+// the way a part moves out, in the weapon's own frame: its socket axis, unless that axis points at the camera (world z);
+// then it moves up or down in the frame plane, away from the housing's middle (third acceptance, item 7)
+const _xdirQ = new T.Quaternion();
+function explodeDir(w, s, pt) {
+  const d = new T.Vector3(s[3], s[4], s[5]).normalize(); (pt.mesh.parent || w.group).getWorldQuaternion(_xdirQ); const dw = d.clone().applyQuaternion(_xdirQ);
+  if (Math.abs(dw.z) < .6) return d;
+  const hb = partBox(w.housing, new T.Box3()), pb = partBox(pt, new T.Box3()), up = (pb.min.y + pb.max.y) >= (hb.min.y + hb.max.y) - .001;
+  return new T.Vector3(0, up ? 1 : -1, 0).applyQuaternion(_xdirQ.invert()).normalize();
+}
+function explodeLayout(w) {
+  const key = w.housing.uid + ':' + Object.keys(w.parts).map(k => k + w.parts[k].uid).join(',');
+  if (w._xoKey === key) return; w._xoKey = key;
+  const u = U(w.scale || 'hand'), save = [];
+  for (const sock in w.parts) { const pt = w.parts[sock]; save.push([pt, pt.mesh.position.clone()]); }
+  const placed = [partBox(w.housing, new T.Box3())];   // the housing stays where it is and counts as a neighbour
+  for (const sock in w.parts) {
+    const pt = w.parts[sock], s = socketPos(w, sock); if (!s) { pt._xo = 0; continue; }
+    const p0 = new T.Vector3(s[0], s[1], s[2]); pt.mesh.position.copy(p0); const d = pt._xd = explodeDir(w, s, pt);
+    let o = 0; const b = new T.Box3();
+    for (let it = 0; it < 120; it++) {
+      pt.mesh.position.set(p0.x + d.x * o, p0.y + d.y * o, p0.z + d.z * o); partBox(pt, b);
+      let need = 0; for (const q of placed) { const g = gapNeed(b, q) * 1.4; need = Math.max(need, g - planeGap(b, q)); }
+      if (need <= 0) break; o += Math.max(.002 * u, need * .6);
+    }
+    pt._xo = o; placed.push(b.clone());
+  }
+  for (const [pt, p] of save) { pt.mesh.position.copy(p); pt.mesh.updateMatrixWorld(true); }
+}
+// for the test: the clear gap between every pair (housing included) against the smaller part's width, in millimetres
+function explodeReport(w) {
+  const bx = [['housing', partBox(w.housing, new T.Box3())]];
+  for (const sock in w.parts) bx.push([sock, partBox(w.parts[sock], new T.Box3())]);
+  const pairs = [];
+  for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) { const a = bx[i][1], b = bx[j][1], g = planeGap(a, b), t = gapNeed(a, b); pairs.push({ a: bx[i][0], b: bx[j][0], gapMm: +(g * 1000).toFixed(1), widthMm: +(t * 1000).toFixed(1), ratio: +(g / (t + 1e-9)).toFixed(2) }); }
+  return pairs;
+}
+const tagTex = {};
+function tagTexture(n) {
+  if (tagTex[n]) return tagTex[n]; const c = mkCanvas(64, 64); if (!c) return null; const g = c.getContext('2d');
+  g.fillStyle = '#F08A4B'; g.beginPath(); g.arc(32, 32, 28, 0, 6.283); g.fill(); g.fillStyle = '#16181a'; g.font = `700 34px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 32, 34);
+  return (tagTex[n] = canvasTex(c));
+}
+const tagMats = {}, TAG_S = .042;
+let _leadMat = null;
+function explodeTag(pt, n, k) {
+  if (TEST) return;
+  if (k < .35 || LOOK.hideTags) { if (pt._tag) pt._tag.visible = false; if (pt._lead) pt._lead.visible = false; return; }   // hideTags: the image test shoots the parts without their numbers
+  if (!pt._tag || pt._tagN !== n) {
+    if (pt._tag) pt.mesh.remove(pt._tag);
+    const t = tagTexture(n); if (!t) return;
+    const m = tagMats[n] || (tagMats[n] = new T.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false }));
+    const sp = new T.Sprite(m); sp.userData.tag = 1; sp.renderOrder = 10; pt.mesh.add(sp); pt._tag = sp; pt._tagN = n;
+  }
+  if (!pt._lead) {
+    _leadMat = _leadMat || new T.LineBasicMaterial({ color: 0xF08A4B, depthTest: false, depthWrite: false, transparent: true });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(6), 3));
+    const l = new T.Line(g, _leadMat); l.userData.tag = 1; l.renderOrder = 9; l.frustumCulled = false; pt.mesh.add(l); pt._lead = l;
+  }
+  pt._tag.visible = true; pt._lead.visible = true; pt._tag.scale.setScalar(TAG_S * (.6 + .4 * k));
+}
+// Numbers sit beside their part, never on it (second acceptance: tag 5 hid the muzzle brake, tag 2 the bolt).
+// Worked on screen: a tag goes out from the middle of the spread, past the part's outermost corner in that direction,
+// with a thin leader line from that corner; if that spot leaves the free part of the screen or touches a tag already
+// placed, the next direction round the part is tried. Tags keep one size on screen (about 54 px at 900 px tall).
+const _tp = new T.Vector3(), _tq = new T.Box3(), _tn = new T.Vector2(), _trc = new T.Raycaster();
+function explodeTagsPlace(w) {
+  if (TEST || typeof camera === 'undefined') return;
+  camera.updateMatrixWorld();
+  const key = camera.matrixWorld.elements.map(v => v.toFixed(3)).join() + ':' + LOOK.xT.toFixed(3) + ':' + w._xoKey + ':' + (typeof innerWidth !== 'undefined' ? innerWidth + 'x' + innerHeight : '');
+  if (w._tagKey === key) return; w._tagKey = key;
+  const list = [];
+  for (const sock in w.parts) { const pt = w.parts[sock]; if (pt._tag && pt._tag.visible) list.push({ pt }); }
+  if (!list.length) return;
+  camera.updateMatrixWorld();
+  const VW = (typeof innerWidth !== 'undefined' && innerWidth) || 1600, VH = (typeof innerHeight !== 'undefined' && innerHeight) || 900;
+  const th = Math.tan(camera.fov * Math.PI / 360), r = .875 * (list[0].pt._tag.scale.x / th) * VH / 4;
+  const toS = v => { _tp.copy(v).project(camera); return [(_tp.x + 1) / 2 * VW, (1 - _tp.y) / 2 * VH, _tp.z]; };
+  const z = BV.fit && BV.fit.z, X0 = (z ? z.x0 : 0) + r + 6, X1 = (z ? z.x1 : VW) - r - 6, Y0 = (z ? z.y0 : 0) + r + 6, Y1 = (z ? z.y1 : VH) - r - 6;
+  let mx = 0, my = 0, mn = 0;
+  for (const q of list) {
+    q.pts = []; q.pt.mesh.updateMatrixWorld(true);
+    q.pt.mesh.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.tag || o.userData.ring) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox;
+      for (let i = 0; i < 8; i++) q.pts.push(toS(_tp.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(o.matrixWorld))); });
+    partBox(q.pt, _tq); q.c = toS(_tq.getCenter(new T.Vector3())); mx += q.c[0]; my += q.c[1]; mn++;
+  }
+  { const hb = partBox(w.housing, new T.Box3()), hc = toS(hb.getCenter(new T.Vector3())); mx += hc[0]; my += hc[1]; mn++; }
+  mx /= mn; my /= mn;
+  // a number must not sit on the weapon: a few rays through its circle must miss every part, the housing and the cables
+  const obs = []; w.group.traverse(o => { if (o.isMesh && o.visible !== false && !o.userData.tag) obs.push(o); });
+  const onGun = (x, y) => { for (const [ox, oy] of [[0, 0], [r * .7, 0], [-r * .7, 0], [0, r * .7], [0, -r * .7]]) { _tn.set((x + ox) / VW * 2 - 1, 1 - (y + oy) / VH * 2); _trc.setFromCamera(_tn, camera); if (_trc.intersectObjects(obs, false).length) return true; } return false; };
+  const done = [];
+  for (const q of list) {
+    let a0 = Math.atan2(q.c[1] - my, q.c[0] - mx); if (Math.hypot(q.c[0] - mx, q.c[1] - my) < 4) a0 = -Math.PI / 2;
+    { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of q.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+      if (x1 - x0 > 1.8 * (y1 - y0)) a0 = q.c[1] <= my + 10 ? -Math.PI / 2 : Math.PI / 2; }   // a long part (barrel, stock) gets its number over or under its middle, not at its end next to a neighbour's
+    let best = null;
+    for (const da of [0, .5, -.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, Math.PI]) {
+      const a = a0 + da, dx = Math.cos(a), dy = Math.sin(a);
+      let e = -1e9, ax = q.c[0], ay = q.c[1]; for (const p of q.pts) { const d = (p[0] - q.c[0]) * dx + (p[1] - q.c[1]) * dy; if (d > e) { e = d; ax = p[0]; ay = p[1]; } }
+      const tx = q.c[0] + dx * (e + r + 14), ty = q.c[1] + dy * (e + r + 14);
+      const inside = tx > X0 && tx < X1 && ty > Y0 && ty < Y1, free = done.every(t => Math.hypot(t[0] - tx, t[1] - ty) > 2 * r + 8);
+      const cand = { tx, ty, ax: ax + dx * 2, ay: ay + dy * 2, dx, dy };
+      if (inside && free && !onGun(tx, ty)) { best = cand; break; }
+      if (inside && free && (!best || !best.ok)) { best = cand; best.ok = 1; } else if (!best) best = cand;
+    }
+    done.push([best.tx, best.ty]);
+    const un = (x, y) => new T.Vector3(x / VW * 2 - 1, 1 - y / VH * 2, q.c[2]).unproject(camera);
+    const inv = q.pt.mesh.matrixWorld.clone().invert();
+    q.pt._tag.position.copy(un(best.tx, best.ty).applyMatrix4(inv));
+    const p0 = un(best.ax, best.ay).applyMatrix4(inv), p1 = un(best.tx - best.dx * r, best.ty - best.dy * r).applyMatrix4(inv);
+    const at = q.pt._lead.geometry.attributes.position; at.setXYZ(0, p0.x, p0.y, p0.z); at.setXYZ(1, p1.x, p1.y, p1.z); at.needsUpdate = true;
+  }
+}
+// The pistol and carbine sit in the vise by the grip, so a magazine going down its socket ends up inside the jaws.
+// The exploded view lifts the whole weapon out of the jaws, just enough that the lowest part clears them by its width.
+function explodeLift(w) {
+  if (w.scale !== 'hand' || typeof jawL === 'undefined') return 0;
+  const jb = new T.Box3().setFromObject(jawL).union(new T.Box3().setFromObject(jawR)), top = jb.max.y;
+  let lo = 1e9, gap = .01; const save = [];
+  for (const sock in w.parts) { const pt = w.parts[sock], s = socketPos(w, sock); if (!s) continue; save.push([pt, pt.mesh.position.clone()]); const d = pt._xd || new T.Vector3(s[3], s[4], s[5]); pt.mesh.position.set(s[0] + d.x * pt._xo, s[1] + d.y * pt._xo, s[2] + d.z * pt._xo); const b = partBox(pt, new T.Box3()); if (b.min.y < lo) { lo = b.min.y; gap = thin(b); } }
+  { const b = partBox(w.housing, new T.Box3()); if (b.min.y < lo) { lo = b.min.y; gap = thin(b) * .3; } }
+  for (const [pt, p] of save) { pt.mesh.position.copy(p); pt.mesh.updateMatrixWorld(true); }
+  return Math.max(0, top - lo + gap);
+}
+function lookCollapse(w) {
+  if (!w || !w.housing) return;
+  for (const sock in w.parts) { const pt = w.parts[sock]; if (pt._tag) pt._tag.visible = false; if (pt._lead) pt._lead.visible = false; }
+  const u = U(w.scale);
+  for (const sock in w.parts) { const s = socketPos(w, sock), pt = w.parts[sock]; if (!s) continue; const o = seatOff(pt) * u; pt.mesh.position.set(s[0] + s[3] * o, s[1] + s[4] * o, s[2] + s[5] * o); }
+  rebuildCables(w);
+}
+// how proud of its socket a part sits: a loose part stands a hair above (the same rule as the screw look)
+function seatOff(pt) { const st = screwState(pt); return st === 'ok' ? 0 : st === 'out' ? .006 : .003; }
+
+// ---------- draw-call budget (critique §4.12): static shop meshes merged by material; shadows only inside lamp cones ----------
+// A mesh joins a batch only if it hangs straight off the scene, nothing picks or shoots it, and it keeps still.
+// The originals stay in the scene on a hidden layer; if the game ever moves, swaps or hides one, its batch dissolves
+// back into the originals on the next frame, so a forgotten moving part can never freeze in place.
+const BATCH = { buckets: [], merged: 0, hidden: 31, casters: 0 };
+function inShadowCone(m) {
+  if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+  const c = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld), r = m.geometry.boundingSphere.radius * m.scale.x;
+  for (const s of shadowSpots) {
+    const p = s.position, t = s.target.position, ax = t.clone().sub(p).normalize(), v = c.clone().sub(p), d = v.dot(ax);
+    const far = s.shadow.camera.far < 400 ? s.shadow.camera.far : (s.distance || 30);
+    if (d < -r || d > far + r) continue;
+    const off = Math.sqrt(Math.max(0, v.lengthSq() - d * d)); if (off - r <= Math.tan(s.angle) * Math.max(d, 0) + .05) return true;
+  }
+  return false;
+}
+function mergeGeos(list) {
+  let nv = 0, ni = 0; for (const m of list) { const g = m.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni);
+  const v = new T.Vector3(), nm = new T.Matrix3(); let ov = 0, oi = 0;
+  for (const m of list) {
+    const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, U2 = g.attributes.uv; nm.getNormalMatrix(m.matrixWorld);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); pos.set([v.x, v.y, v.z], (ov + i) * 3);
+      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.set([v.x, v.y, v.z], (ov + i) * 3);
+      if (U2) { uv[(ov + i) * 2] = U2.getX(i); uv[(ov + i) * 2 + 1] = U2.getY(i); }
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx[oi + i] = g.index.getX(i) + ov; else for (let i = 0; i < P.count; i++) idx[oi + i] = i + ov;
+    ov += P.count; oi += g.index ? g.index.count : P.count;
+  }
+  const out = new T.BufferGeometry(); out.setAttribute('position', new T.BufferAttribute(pos, 3)); out.setAttribute('normal', new T.BufferAttribute(nor, 3)); out.setAttribute('uv', new T.BufferAttribute(uv, 2)); out.setIndex(new T.BufferAttribute(idx, 1));
+  out.computeBoundingBox(); out.computeBoundingSphere(); return out;
+}
+function batchChain(m) { const a = []; for (let o = m; o && o !== scene; o = o.parent) a.push(o); return a; }
+function chainVisible(ch) { for (const o of ch) if (!o.visible) return false; return true; }
+// The environment's warm ceiling panel lit every upward matte surface from above and washed the shop to cream.
+// Reflections matter on metal; matte paint, wood and the mat take half (the mat a quarter) of the ambient image.
+function dimMatteEnv() {
+  const seen = new Set();
+  scene.traverse(o => { const m = o.material; if (!m || Array.isArray(m) || seen.has(m) || !m.isMeshStandardMaterial) return; seen.add(m); if (m.metalness < .5 && m.envMapIntensity === 1) m.envMapIntensity = m === M.mat ? .25 : .5; });
+}
+function batchStatics() {
+  if (TEST) return;
+  dimMatteEnv();
+  scene.updateMatrixWorld(true);
+  const skip = new Set([...pickables, ...rangeHit]), groups = new Map();
+  scene.traverse(m => {
+    if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh || m.children.length || Array.isArray(m.material)) return;
+    const ch = batchChain(m); if (ch[ch.length - 1].parent !== scene) return;
+    if (!chainVisible(ch) || ch.some(o => skip.has(o) || o.userData.noBatch || o.isCamera)) return;
+    const g = m.geometry, mat = m.material; if (!g || !g.attributes.position || !g.attributes.normal || Object.keys(g.attributes).some(k => !['position', 'normal', 'uv'].includes(k))) return;
+    if (mat.transparent || mat.userData.noBatch || m.renderOrder || m.layers.mask !== 1) return;
+    const cast = m.castShadow && inShadowCone(m), key = mat.uuid + (cast ? 'c' : '') + (m.receiveShadow ? 'r' : '');
+    if (!groups.has(key)) groups.set(key, { mat, cast, recv: m.receiveShadow, list: [] }); groups.get(key).list.push(m);
+  });
+  for (const b of groups.values()) {
+    if (b.list.length < 2) { if (b.list[0].castShadow && !b.cast) b.list[0].castShadow = false; continue; }
+    const mesh = new T.Mesh(mergeGeos(b.list), b.mat); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.matrixAutoUpdate = false; mesh.userData.batch = 1; scene.add(mesh);
+    b.mesh = mesh; b.chains = b.list.map(batchChain); b.snap = b.list.map(m => m.matrixWorld.elements.slice()); b.mats = b.list.map(m => m.material);
+    for (const m of b.list) m.layers.set(BATCH.hidden);
+    BATCH.buckets.push(b); BATCH.merged += b.list.length;
+  }
+  // whatever still draws alone casts a shadow only inside a shadow lamp's cone
+  scene.traverse(o => { if (o.isMesh && o.castShadow && !o.userData.batch && o.layers.mask === 1 && o.parent === scene && !skip.has(o) && !inShadowCone(o)) o.castShadow = false; });
+  scene.traverse(o => { if (o.isMesh && o.castShadow && o.layers.mask === 1) BATCH.casters++; });
+}
+// runs after the game logic each frame: any move, hide, material swap or re-parent of an original (or of a group above it) dissolves its batch
+function batchWatch() {
+  scene.updateMatrixWorld();
+  for (const b of BATCH.buckets) {
+    if (!b.mesh) { batchRetry(b); continue; }
+    for (let i = 0; i < b.list.length; i++) {
+      const m = b.list[i], ch = b.chains[i], s = b.snap[i], e = m.matrixWorld.elements;
+      let moved = m.material !== b.mats[i] || ch[ch.length - 1].parent !== scene || ch[0].parent !== (ch[1] || scene) || !chainVisible(ch);
+      for (let k = 0; !moved && k < 16; k++) if (Math.abs(e[k] - s[k]) > 1e-6) moved = true;
+      if (moved) { batchDissolve(b); break; }
+    }
+  }
+}
+// A dissolved batch comes back once all its originals have kept still, visible and on their materials for 2 s
+// (a machine finishes its job, a door stops): the shop returns to its budget instead of staying split for good.
+function batchRetry(b) {
+  let still = b.list.every((m, i) => m.material === b.mats[i] && chainVisible(b.chains[i]) && b.chains[i][b.chains[i].length - 1].parent === scene && m.parent === (b.chains[i][1] || scene));
+  if (still && b.prev) for (let i = 0; still && i < b.list.length; i++) { const e = b.list[i].matrixWorld.elements, p = b.prev[i]; for (let k = 0; k < 16; k++) if (Math.abs(e[k] - p[k]) > 1e-6) { still = false; break; } }
+  b.prev = b.list.map(m => m.matrixWorld.elements.slice());
+  b.still = still ? (b.still || 0) + 1 : 0;
+  if (b.still < 120) return;
+  const mesh = new T.Mesh(mergeGeos(b.list), b.mat); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.matrixAutoUpdate = false; mesh.userData.batch = 1; scene.add(mesh);
+  b.mesh = mesh; b.snap = b.prev; b.prev = null; b.still = 0; for (const m of b.list) m.layers.set(BATCH.hidden); BATCH.merged += b.list.length; BATCH.dirty = true; BATCH.rebatched = (BATCH.rebatched || 0) + 1;
+}
+function batchDissolve(b) { BATCH.dirty = true; scene.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh = null; for (const m of b.list) m.layers.set(0); BATCH.merged -= b.list.length; }
+// Shadows redraw only where they can change. Each shadow lamp keeps its last map until something under it moves:
+// the player walks into its pool, a weapon on a bench shifts (signature of the weapon groups), or a batch dissolves.
+function weaponSig(w) {
+  let h = 0; if (!w || !w.group) return 0;
+  w.group.traverse(o => { if (o.isMesh && o.visible) { const e = o.matrixWorld.elements; h += e[12] * 1.3 + e[13] * 2.1 + e[14] * 3.7 + e[0] + e[5] * .7 + e[10] * .3 + 1; } });
+  return Math.round(h * 1e4);
+}
+const _sw = new T.Vector3(), _sb = new T.Box3();
+// A part's shadow is its silhouette: its big pieces cast, the fins, coil turns, pins and cables inside it don't. On the
+// laser carbine 61 meshes cast and a lamp redraw cost 105 draw calls; the shape of the shadow on the mat is the same.
+function trimShadows(w) {
+  if (!w || !w.housing) return;
+  for (const pt of [w.housing, ...Object.values(w.parts)]) {
+    if (!pt || !pt.mesh || pt._shTrim === pt.mesh.children.length) continue; pt._shTrim = pt.mesh.children.length;
+    const list = []; let big = 0;
+    pt.mesh.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.tag || o.userData.ring) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); o.updateMatrixWorld(true); _sb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); const v = _sb.getSize(_sw), d = Math.max(v.x, v.y, v.z); list.push([o, d]); big = Math.max(big, d); });
+    for (const [o, d] of list) if (o.castShadow && d < big * .6) o.castShadow = false;
+  }
+}
+function shadowTick() {
+  if (TEST) return;
+  renderer.shadowMap.autoUpdate = true;
+  // a change on a weapon redraws only the lamps that light that weapon (within 3.5 m of it), not every lamp near the
+  // camera: the laser bench had 250 draw calls in a frame where all nearby shadows redrew (v3 report, 17 Dec)
+  const c = camera.position, near = []; BATCH.sigs = BATCH.sigs || {};
+  for (const k of ['hand', 'ship']) { const w = S.wpn[k]; const sig = weaponSig(w); if (sig !== BATCH.sigs[k]) { BATCH.sigs[k] = sig; trimShadows(w); if (w && w.group) near.push(w.group.getWorldPosition(new T.Vector3())); } }
+  for (const s of shadowSpots) {
+    s.shadow.autoUpdate = false; const t = s.target.position;
+    const walk = (c.x - t.x) ** 2 + (c.z - t.z) ** 2 < 25 && !S.mode && BATCH.lastCam && (Math.abs(c.x - BATCH.lastCam.x) + Math.abs(c.z - BATCH.lastCam.z)) > 1e-4;
+    const lit = near.some(p => (p.x - t.x) ** 2 + (p.z - t.z) ** 2 < 12.25);
+    if (!s.userData.once || BATCH.dirty || walk || lit) { s.shadow.needsUpdate = true; s.userData.once = true; }
+  }
+  BATCH.dirty = false; BATCH.lastCam = c.clone();
+}
+// Small canvas labels are unreadable past 9 m; they stop drawing there (checked every 10 frames).
+const LABELS = { list: null, k: 0 };
+function labelCull() {
+  if (TEST) return;
+  if (!LABELS.list) {
+    LABELS.list = []; const skip = new Set([...pickables, ...rangeHit]);
+    scene.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial && o.material.map && !skip.has(o) && o.layers.mask === 1 && !o.userData.batch) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius * o.getWorldScale(new T.Vector3()).x; if (r < .6) LABELS.list.push(o); } });
+  }
+  if (++LABELS.k % 10) return;
+  const c = camera.position, v = new T.Vector3();
+  for (const o of LABELS.list) { o.getWorldPosition(v); const far = v.distanceToSquared(c) > 81; o.layers.set(far ? BATCH.hidden : 0); }
+}
+
+// ---------- audio: everything synthesized, no files ----------
+const AU = { ctx: null, master: null, verb: null, on: false };
+function audioInit() {
+  if (TEST || AU.ctx) return; const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  const ctx = AU.ctx = new C(); AU.master = ctx.createGain(); AU.master.gain.value = .55; AU.master.connect(ctx.destination);
+  const conv = ctx.createConvolver(), len = ctx.sampleRate * 1.6, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  conv.buffer = buf; AU.verb = ctx.createGain(); AU.verb.gain.value = .25; AU.verb.connect(conv); conv.connect(AU.master);
+  // room tone: ventilation hum
+  const n = noiseSrc(true), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; const g = AU.room = ctx.createGain(); g.gain.value = .05; n.connect(lp); lp.connect(g); g.connect(AU.master); n.start();
+  AU.on = true;
+}
+let noiseBuf = null;
+function noiseSrc(loop) { const ctx = AU.ctx; if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = !!loop; return s; }
+function out(node, wet = .3, vol = 1) { const g = AU.ctx.createGain(); g.gain.value = vol; node.connect(g); g.connect(AU.master); if (wet) { const w = AU.ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(AU.verb); } return g; }
+function env(param, t, a, peak, d, end = .0001) { param.cancelScheduledValues(t); param.setValueAtTime(.0001, t); param.exponentialRampToValueAtTime(peak, t + a); param.exponentialRampToValueAtTime(end, t + a + d); }
+function burst(t, f, q, type, peak, dur, wet, vol, rate = 1) {
+  const ctx = AU.ctx, n = noiseSrc(); n.playbackRate.value = rate; const bp = ctx.createBiquadFilter(); bp.type = type; bp.frequency.value = f; bp.Q.value = q;
+  const g = ctx.createGain(); n.connect(bp); bp.connect(g); out(g, wet, vol); env(g.gain, t, .002, peak, dur); n.start(t); n.stop(t + dur + .05);
+}
+function tone(t, f0, f1, type, peak, dur, wet, vol, a = .003) {
+  const ctx = AU.ctx, o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ctx.createGain(); o.connect(g); out(g, wet, vol); env(g.gain, t, a, peak, dur); o.start(t); o.stop(t + dur + a + .05);
+}
+function sfx(name, v = 1) {
+  if (!AU.on) return; const t = AU.ctx.currentTime + .005;
+  switch (name) {
+    case 'click': burst(t, 3200, 4, 'bandpass', .5 * v, .03, .1, .6); break;
+    case 'clack': burst(t, 2400, 3, 'bandpass', .9 * v, .05, .25, .7); tone(t, 1900, 1700, 'sine', .25 * v, .12, .3, .5); burst(t + .035, 1500, 3, 'bandpass', .5 * v, .04, .2, .6); break;
+    case 'thud': tone(t, 90, 45, 'sine', .9 * v, .25, .2, .9); burst(t, 400, 1, 'lowpass', .6 * v, .12, .2, .7); break;
+    case 'ratchet': for (let i = 0; i < 6; i++) burst(t + i * .045, 2800, 5, 'bandpass', .35 * v, .02, .1, .5); break;
+    case 'shot': burst(t, 1400, .7, 'bandpass', 1, .09, .5, 1); burst(t, 220, 1, 'lowpass', 1, .16, .4, .9); tone(t, 140, 60, 'sine', .8, .12, .3, .7); burst(t + .08, 900, .6, 'bandpass', .25, .5, .8, .5); break;
+    case 'crack': burst(t, 6000, .5, 'highpass', 1, .05, .4, 1); tone(t, 70, 30, 'sine', 1, .5, .3, 1); tone(t, 3100, 2200, 'triangle', .35, .9, .6, .5); burst(t + .02, 1800, .8, 'bandpass', .6, .7, .9, .6); break;
+    case 'dud': burst(t, 600, 1, 'lowpass', .7, .15, .3, .7); tone(t, 300, 120, 'sine', .3, .2, .2, .5); break;
+    case 'ap': burst(t, 700, .6, 'bandpass', 1, .1, .5, 1); tone(t, 75, 38, 'sine', 1, .22, .4, 1); break;
+    case 'boom': tone(t, 55, 24, 'sine', 1, 1.4, .5, 1.2); burst(t, 3500, .4, 'highpass', .9, .08, .6, .9); burst(t, 260, .7, 'lowpass', 1, 1.1, .9, 1); tone(t, 2400, 1500, 'triangle', .3, 1.6, .8, .4); break;
+    case 'stamp': tone(t, 110, 55, 'sine', 1, .3, .3, 1); burst(t, 2600, 6, 'bandpass', .8, .04, .4, .7); tone(t, 2600, 2550, 'sine', .3, 1.1, .6, .4); tone(t, 3900, 3880, 'sine', .15, .9, .6, .3); break;
+    case 'hiss': burst(t, 4500, .6, 'highpass', .5 * v, .6, .3, .6); break;
+    case 'beep': tone(t, 880, 880, 'sine', .3, .12, .2, .6); break;
+    case 'ok': tone(t, 660, 660, 'sine', .3, .12, .2, .6); tone(t + .13, 990, 990, 'sine', .3, .2, .3, .6); break;
+    case 'win': [523, 659, 784, 1046].forEach((f, i) => tone(t + i * .1, f, f, 'triangle', .25, .35, .5, .6)); break;
+    case 'error': tone(t, 240, 170, 'square', .15, .22, .1, .5); break;
+    case 'spark': for (let i = 0; i < 4; i++) burst(t + i * .03 * Math.random(), 5000 + Math.random() * 3000, 3, 'bandpass', .25, .03, .3, .5); break;
+    case 'pick': burst(t, 1800, 2, 'bandpass', .35 * v, .05, .1, .6); tone(t, 600, 900, 'sine', .08, .06, .1, .4); break;
+    case 'heavy': tone(t, 60, 40, 'sine', 1, .4, .3, 1); burst(t, 300, 1, 'lowpass', .8, .3, .4, .8); burst(t + .05, 1200, 4, 'bandpass', .5, .2, .5, .6); break;
+    case 'fail': tone(t, 50, 22, 'sine', 1, 1.2, .5, 1.1); burst(t, 1500, .5, 'bandpass', 1, .5, .8, 1); tone(t + .1, 600, 90, 'sawtooth', .3, .7, .6, .5); break;
+    case 'slide': burst(t, 1200 + 800 * v, 2, 'bandpass', .25, .18, .1, .5, .6); break;
+    case 'snap_mount': burst(t, 2600, 4, 'bandpass', .9 * v, .04, .25, .8); tone(t, 520, 380, 'triangle', .35 * v, .09, .3, .6); burst(t + .05, 900, 2, 'bandpass', .5 * v, .06, .2, .6); break;
+    case 'snap_heavy': tone(t, 80, 50, 'sine', 1, .35, .3, 1); burst(t, 1800, 3, 'bandpass', .8, .06, .4, .8); burst(t + .08, 600, 2, 'bandpass', .5, .12, .4, .7); break;
+    case 'snap_power': burst(t, 3800, 6, 'bandpass', .7 * v, .02, .1, .7); tone(t + .02, 100, 100, 'sawtooth', .12, .18, .1, .5); tone(t + .02, 50, 50, 'sine', .25, .2, .1, .6); break;
+    case 'snap_heat': burst(t, 700, 1.5, 'bandpass', .5, .08, .15, .6); burst(t + .05, 5000, .7, 'highpass', .25, .25, .2, .5); break;
+    case 'snap_signal': burst(t, 5200, 8, 'bandpass', .6 * v, .015, .05, .6); tone(t, 2400, 2400, 'sine', .08, .05, .05, .4); break;
+    case 'unplug': burst(t, 2000, 3, 'bandpass', .5, .03, .1, .6); tone(t, 900, 500, 'sine', .1, .06, .05, .4); break;
+    case 'stop': burst(t, 4200, 9, 'bandpass', .8, .012, .04, .6); burst(t + .018, 1800, 4, 'bandpass', .5, .02, .06, .5); break;   // the driver's breakaway click at green
+    case 'grind': for (let i = 0; i < 9; i++) burst(t + i * .033, 900 + i * 140 + Math.random() * 300, 2.5, 'bandpass', .55 - i * .04, .04, .05, .5); break;   // 300 ms of thread tearing
+    case 'tick': burst(t, 2600 + 2400 * v, 7, 'bandpass', .45, .012, .05, .5); break;
+    case 'seat': burst(t, 3400, 5, 'bandpass', .7, .02, .1, .7); tone(t, 1500, 1500, 'sine', .18, .07, .1, .5); break;
+    case 'strip': burst(t, 1500, .8, 'bandpass', .9, .18, .2, .8); for (let i = 0; i < 5; i++) burst(t + .02 + i * .025, 4000, 3, 'bandpass', .35, .015, .1, .5); break;
+    case 'dry': burst(t, 3000, 5, 'bandpass', .7, .015, .05, .7); burst(t + .03, 1400, 4, 'bandpass', .3, .02, .05, .6); break;
+    case 'vise': for (let i = 0; i < 4; i++) burst(t + i * .06, 1900, 4, 'bandpass', .35, .03, .1, .6); tone(t + .26, 300, 200, 'sine', .3, .1, .2, .6); break;
+    case 'detent': burst(t, 2200, 6, 'bandpass', .5, .02, .1, .6); tone(t, 1300, 1200, 'sine', .08, .05, .1, .4); break;
+    case 'reload': burst(t, 1600, 3, 'bandpass', .5, .05, .1, .6); burst(t + .35, 2400, 4, 'bandpass', .8, .04, .2, .7); tone(t + .35, 700, 600, 'triangle', .2, .08, .2, .5); break;
+    case 'whine': tone(t, 400, 4000, 'sine', .12, .5, .2, .4); break;
+    case 'zap': burst(t, 3000, 1, 'bandpass', .5, .08, .2, .6); tone(t, 1800, 400, 'sawtooth', .15, .1, .2, .4); break;
+  }
+}
+// a sustained sound with a handle: set(p) moves pitch and level, stop() fades out
+function loop(kind) {
+  if (!AU.on) return { set() {}, stop() {} };
+  const ctx = AU.ctx, t = ctx.currentTime, g = ctx.createGain(); g.gain.value = .0001; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2000; lp.connect(g); out(g, .25, 1);
+  const oscs = []; let noise = null;
+  const osc = (type, f, vol) => { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.value = f; og.gain.value = vol; o.connect(og); og.connect(lp); o.start(t); oscs.push(o); return o; };
+  let base = 1, target = .2;
+  if (kind === 'lathe') { osc('sawtooth', 110, .2); osc('sine', 330, .2); noise = noiseSrc(true); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3500; bp.Q.value = 2; const ng = ctx.createGain(); ng.gain.value = .25; noise.connect(bp); bp.connect(ng); ng.connect(lp); noise.start(t); lp.frequency.value = 4000; target = .12; }
+  else if (kind === 'mill') { osc('sawtooth', 160, .25); osc('square', 480, .05); noise = noiseSrc(true); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = 1; const ng = ctx.createGain(); ng.gain.value = .3; noise.connect(bp); bp.connect(ng); ng.connect(lp); noise.start(t); lp.frequency.value = 3000; target = .1; }
+  else if (kind === 'wind') { osc('triangle', 90, .4); osc('sine', 180, .2); lp.frequency.value = 900; target = .14; }
+  else if (kind === 'charge') { osc('sawtooth', 120, .25); osc('sine', 240, .4); lp.frequency.value = 700; target = .2; }
+  else if (kind === 'laser') { osc('sawtooth', 190, .3); osc('sine', 2300, .08); osc('square', 95, .1); lp.frequency.value = 2600; target = .16; }
+  else if (kind === 'hoist') { osc('sawtooth', 70, .3); osc('sine', 420, .15); lp.frequency.value = 900; target = .12; }
+  else if (kind === 'door') { osc('sawtooth', 48, .4); noise = noiseSrc(true); const ng = ctx.createGain(); ng.gain.value = .3; noise.connect(ng); ng.connect(lp); noise.start(t); lp.frequency.value = 400; target = .25; }
+  base = oscs.map(o => o.frequency.value);
+  g.gain.exponentialRampToValueAtTime(target, t + .15);
+  return {
+    set(p, vol) { const now = ctx.currentTime; oscs.forEach((o, i) => o.frequency.setTargetAtTime(base[i] * (1 + p * (kind === 'charge' ? 9 : 1.5)), now, .05)); if (kind === 'charge') lp.frequency.setTargetAtTime(700 + p * 5000, now, .05); if (vol !== undefined) g.gain.setTargetAtTime(Math.max(.0001, target * vol), now, .05); },
+    stop() { const now = ctx.currentTime; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(.0001, now, .08); oscs.forEach(o => o.stop(now + .5)); if (noise) noise.stop(now + .5); },
+  };
+}
+
+// gamepad rumble (critique §4.8): latch 40 ms 0.3, seat 25 ms 0.5, strip 120 ms 0.9; silent where there is no pad
+function rumble(ms, k) {
+  if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
+  for (const g of navigator.getGamepads()) { const a = g && g.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: k, weakMagnitude: Math.min(1, k * 1.2) }).catch(() => {}); }
+}
+
+// a touch ducks the room tone for half a second, so the click of the hand is heard first (tactile slice)
+function duck() { if (!AU.on || !AU.room) return; const t = AU.ctx.currentTime, g = AU.room.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.018, t + .03); g.linearRampToValueAtTime(.05, t + .6); }
+
+// ---------- state ----------
+const S = {
+  hand: [], stock: {}, uid: 1, serial: 1, items: [], rack: [null, null, null, null, null, null],
+  tray: { hand: [], ship: [] }, mode: null, grab: null, cable: null, hold: null, trig: null,
+  proof: { item: null, busy: false }, range: null, ship: null, allOpen: false, slow: 1, slowT: 0,
+  skill: { good: 0, screw: false }, flags: {}, course: { i: 0, doneT: 0 }, example: false, pip: true,
+  door: 0, doorT: 0, timers: [], clock: 0, log: [], loose: {}, recoil: 0, shake: 0, scope: false,
+};
+MAT_ORDER.forEach(m => { S.stock[m + ':2'] = GRADES[2].lim; });
+function stockLeft(mk, gi) { return GRADES[gi].lim === Infinity ? Infinity : (S.stock[mk + ':' + gi] || 0); }
+const after = (sec, fn) => S.timers.push({ t: S.clock + sec, fn });
+const pad = n => String(n).padStart(4, '0');
+const dirty = new Set();
+const mark = (...b) => b.forEach(x => dirty.add(x));
+const STD_UNLOCK = { mag9: 2, mag57: 3, mag127: 3, scope: 3, scope8: 3, cell: 4, cell2: 6, magS: 6, belt: 8, cass: 8, cellS: 8, cellS2: 8, dir: 8 };
+const typeOpen = t => S.allOpen || TYPES[t].unlock <= S.course.i + 1;
+const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= S.course.i + 1;
+const shipOpen = () => S.allOpen || S.course.i >= 7;
+// a flag keeps the time it was last raised: a lesson counts only what happened after it began
+function flag(f) { S.flags[f] = S.clock || 1e-6; mark('course', 'goal'); }
+
+// ---------- messages ----------
+let sayTimer = 0;
+function say(text, kind = 'info') {
+  S.log.push(text); if (TEST) return;
+  const el = $('say'); el.textContent = text; el.className = 'say show ' + kind; sayTimer = 7 + text.length / 40;
+  if (kind === 'error') sfx('error');
+}
+function journal(text) {
+  if (TEST) return; const ul = $('journal'); if (!ul) return; const li = document.createElement('li');
+  const d = new Date(); li.innerHTML = `<b>${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</b> ${text}`; ul.prepend(li);
+}
+
+// ---------- parts ----------
+// a made part remembers its material, grade and parameters; a standard module only its id
+function makePart(type, p, mat, gi, scale) {
+  const q = GRADES[gi].q, part = { uid: S.uid++, type, p: Object.assign({}, p), mat, gi, q, scale, std: null };
+  part.name = partName(type, p, scale); part.kg = Math.round(partKg(type, p, mat, scale) * 100) / 100;
+  part.mesh = buildPartMesh(type, scale, null, p, mat, q);
+  part.screws = partScrews(type, p, scale).map(s => ({ pos: s, t: 0, state: 'out', mesh: null }));
+  part.ports = partPorts(type, p, scale); return part;
+}
+function makeStd(sid) {
+  const d = STD[sid], part = { uid: S.uid++, type: d.slot, std: sid, p: {}, mat: null, gi: 1, q: 500, scale: d.scale, name: d.name, kg: d.kg };
+  part.mesh = buildPartMesh(null, d.scale, sid); part.screws = partScrews(null, {}, d.scale, sid).map(s => ({ pos: s, t: 0, state: 'out', mesh: null }));
+  part.ports = partPorts(null, {}, d.scale, sid); return part;
+}
+const partLine = pt => pt.std ? `${pt.name}, стандарт Q500` : `${pt.name}, ${lc(MATS[pt.mat].name)} Q${pt.q}`;
+
+// ---------- hands: a stack, up to 25 kg ----------
+const handG = new T.Group(); camera.add(handG);
+const handTop = () => S.hand[S.hand.length - 1] || null;
+const handKg = () => S.hand.reduce((a, h) => a + (h.kind === 'ingot' ? 1 : h.kind === 'part' ? h.part.kg : h.item.kg), 0);
+const handWeapon = () => { const t = handTop(); return t && t.kind === 'weapon' ? t.item : null; };
+function handView() {
+  while (handG.children.length) handG.remove(handG.children[0]);
+  const h = handTop();
+  if (h) {
+    let m;
+    if (h.kind === 'ingot') { m = new T.Mesh(new T.BoxGeometry(.24, .055, .09), matFor(h.mat, GRADES[h.gi].q)); m.position.set(.19, -.19, -.42); m.rotation.set(.2, -.3, .1); }
+    else if (h.kind === 'part') {
+      const pm = h.part.mesh; pm.position.set(0, 0, 0); pm.rotation.set(0, 0, 0); pm.scale.setScalar(1);
+      const s = sizeOf(pm), k = clamp(.26 / Math.max(s.x, s.y, s.z, .01), .02, 3); pm.scale.setScalar(k);
+      m = new T.Group(); m.add(pm); m.position.set(.2, -.19, -.45); m.rotation.set(.15, .5, 0);
+    } else { m = h.item.group; poseInHand(h.item); }
+    handG.add(m);
+  }
+  if (!TEST) { const el = $('hand'); el.innerHTML = S.hand.length ? handLabel() : ''; el.className = S.hand.length ? 'hand show' : 'hand'; }
+  mark('goal', 'range');
+}
+function handLabel() {
+  const name = h => h.kind === 'ingot' ? `${MATS[h.mat].name}, Q${GRADES[h.gi].q}` : h.kind === 'part' ? h.part.name : `${h.item.name} №${h.item.no}`;
+  const top = handTop(), rest = S.hand.slice(0, -1);
+  return `<b>В руке: ${name(top)}</b>${rest.length ? `<span>ещё ${rest.length}: ${rest.map(name).join(', ')}</span>` : ''}<span>${fmt(handKg(), 1)} из ${HAND_KG} кг</span>`;
+}
+function canCarry(kg) {
+  if (handWeapon()) { say('В руках оружие: сначала положи его (Q кладёт в пирамиду).', 'error'); return false; }
+  if (S.hand.length >= 6) { say('Руки заняты: шесть предметов за раз. Q кладёт верхний на место.', 'error'); return false; }
+  if (handKg() + kg > HAND_KG) { say(`Тяжело: в руках ${fmt(handKg(), 1)} кг, а это ещё ${fmt(kg, 1)}. Руками до ${HAND_KG} кг.`, 'error'); return false; }
+  return true;
+}
+function handPush(h) { S.hand.push(h); handView(); }
+function returnHand() {
+  const h = S.hand.pop(); if (!h) return say('В руках пусто.');
+  if (h.kind === 'ingot') { if (h.gi === 2) S.stock[h.mat + ':2']++; mark('bins'); sfx('pick'); say(`${MATS[h.mat].name} вернулась на стеллаж.`); }
+  else if (h.kind === 'part') {
+    if (h.part.std) { sfx('pick'); say(`${h.part.name} вернулся на полку стандарта.`); }
+    else if (trayAdd(h.part.scale, h.part)) { sfx('pick'); say(`${h.part.name} лежит на ${h.part.scale === 'hand' ? 'коврике малого верстака' : 'ложементе у стапеля'}.`); }
+    else { S.hand.push(h); return say('Лоток верстака полон: освободи место или сдай деталь в лом.', 'error'); }
+  } else {
+    const free = S.rack.indexOf(null); if (free < 0) { S.hand.push(h); return say('Пирамида полна.', 'error'); }
+    rackPut(free, h.item); say(`${h.item.name} №${h.item.no} в пирамиде, ячейка ${free + 1}.`);
+  }
+  handView();
+}
+
+// ---------- material, standard shelf, scrap ----------
+function takeBin(mk, gi) {
+  if (stockLeft(mk, gi) <= 0) return say(`Отборная ${lc(MATS[mk].name)} кончилась: ${GRADES[2].lim} слитка на смену.`, 'error');
+  if (!canCarry(1)) return;
+  if (gi === 2) S.stock[mk + ':2']--; mark('bins'); sfx('pick'); flag('took_ingot');
+  handPush({ kind: 'ingot', mat: mk, gi });
+  const M_ = MATS[mk];
+  say(`${M_.name}, Q${GRADES[gi].q} ${GRADES[gi].name}. Прочность ${M_.strength} МПа, ток ${fmt(M_.cond * 100)}%, тепло ${fmt(M_.heat * 100)}%, ${fmt(M_.rho, 1)} г/см³. Неси на станок.`);
+}
+function takeShelf(sid) {
+  if (!stdOpen(sid)) return say(`${STD[sid].name} откроется позже по курсу. Галочка «Открыть всё» снимает ограничения.`, 'error');
+  const pt = makeStd(sid); if (!canCarry(pt.kg)) return;
+  handPush({ kind: 'part', part: pt }); sfx('pick'); flag('took_std');
+  say(`${pt.name}: модуль стандарта, Q500. Ставится без винтов, как в Star Citizen (решение 10).`);
+}
+function takeHeavyStd(sid) {
+  if (!shipOpen()) return say('Корабельный масштаб открывается восьмым уроком курса.', 'error');
+  if (craneBusy()) return say('Таль занята: дождись, пока она закончит.', 'error');
+  if (S.tray.ship.length >= 6) return say('Ложемент у стапеля полон.', 'error');
+  const pt = makeStd(sid), p = heavyG.localToWorld(heavyPos(STD_SHIP.indexOf(sid)).clone()); p.y += .6;
+  craneToBuffer(pt, p); say(`${pt.name}: ${pt.kg} кг, это больше 25 кг для рук. Таль несёт на ложемент у стапеля.`);
+}
+function scrapAct() {
+  if (!S.hand.length) return say('Лом принимает детали и оружие: материал вернётся на стеллаж.');
+  const h = S.hand.pop(); let back = [];
+  const scrapPart = pt => { if (!pt.std) { if (pt.gi === 2) S.stock[pt.mat + ':2']++; back.push(`${lc(MATS[pt.mat].name)} Q${pt.q}`); } };
+  if (h.kind === 'ingot') { if (h.gi === 2) S.stock[h.mat + ':2']++; back.push(lc(MATS[h.mat].name)); }
+  else if (h.kind === 'part') scrapPart(h.part);
+  else { const w = h.item.w; if (w.housing) scrapPart(w.housing); Object.values(w.parts).forEach(scrapPart); h.item.where = 'в ломе'; mark('pass'); journal(`${h.item.name} №${h.item.no} сдан в лом.`); }
+  sfx('heavy'); mark('bins'); handView();
+  say(back.length ? `В лом. На стеллаж вернулось: ${back.join(', ')}.` : 'Модуль стандарта сдан обратно на склад.');
+}
+
+// ---------- machines ----------
+function machineTray(m) { return m.out; }
+function openMachine(mid) {
+  const mc = MACHINES[mid], m = machines[mid];
+  if (mc.scale === 'ship' && !shipOpen()) return say(`${mc.name} делает корабельные детали: откроется восьмым уроком.`, 'error');
+  if (m.job) return say(`${mc.name} занят: ${lc(m.job.name)}, ещё около ${Math.ceil(m.job.dur - m.job.t)} с. Руки свободны.`);
+  const h = handTop();
+  if (!h || h.kind !== 'ingot') return say(`${mc.name} делает: ${mc.makes.map(t => lc(TYPES[t].name)).join(', ')}. Принеси материал со стеллажа.`);
+  if (m.out.length >= (mc.scale === 'ship' ? 4 : 3)) return say('Лоток станка полон: забери готовое.', 'error');
+  const types = mc.makes.filter(typeOpen);
+  if (!types.length) return say(`${mc.name}: по курсу его детали ещё впереди.`, 'error');
+  S.panel = { mid, type: types.includes(S.panel && S.panel.type) ? S.panel.type : types[0], p: null };
+  S.panel.p = defaultParams(S.panel.type, mc.scale);
+  if (!TEST) showMachinePanel();
+}
+function runMachine(mid, type, p) {
+  const mc = MACHINES[mid], m = machines[mid], h = handTop();
+  if (!h || h.kind !== 'ingot') return say('Нужен материал в руке.', 'error');
+  if (!mc.makes.includes(type) || !typeOpen(type)) return say('Этот станок такое не делает.', 'error');
+  if (m.job) return say('Станок занят.', 'error');
+  S.hand.pop(); handView();
+  const params = Object.assign(defaultParams(type, mc.scale), p || {});
+  const dur = machineTime(type, params, mc.scale), q = GRADES[h.gi].q;
+  m.job = { type, p: params, mat: h.mat, gi: h.gi, q, t: 0, dur, name: partName(type, params, mc.scale), snd: loop(m.kind) };
+  m.work.material = matFor(h.mat, q); m.work.visible = true;
+  sfx('click'); mark('mach_' + mid, 'goal'); S.panel = null; if (!TEST) hideMachinePanel();
+  say(`${mc.name}: ${lc(m.job.name)} из ${MATS[h.mat].in}, Q${q}. Около ${dur} с. Пока станок работает, руки свободны.`);
+}
+function machinesTick(dt) {
+  for (const id in machines) {
+    const m = machines[id], j = m.job; if (!j) continue;
+    j.t += dt; m.spin.rotation[m.kind === 'mill' ? 'y' : 'x'] += dt * (m.kind === 'wind' ? 9 : 30);
+    if (m.kind === 'mill') m.work.position.x = Math.sin(S.clock * 1.3) * .2;
+    if (m.kind === 'lathe' && !TEST && rand() < dt * 12) spark(m.g.localToWorld(new T.Vector3(id.endsWith('_s') ? .1 : .3, id.endsWith('_s') ? 1.25 : 1.45, .05)), 1, 0xffc070, true);
+    m.lamp.material = (S.clock * 2 % 1) < .5 ? M.lampO : M.black;
+    if (Math.floor(j.t * 4) !== Math.floor((j.t - dt) * 4)) mark('mach_' + id);
+    if (j.t >= j.dur) {
+      j.snd.stop(); m.job = null; m.lamp.material = M.lampO; m.work.visible = m.kind !== 'wind';
+      const pt = makePart(j.type, j.p, j.mat, j.gi, MACHINES[id].scale); putOnMachine(m, pt); sfx('ok');
+      flag('made_' + j.type); if (pt.scale === 'ship') flag('made_ship_' + j.type);
+      mark('mach_' + id, 'goal');
+      if (Math.hypot(P.x - m.g.position.x, P.z - m.g.position.z) < 9) say(`${MACHINES[id].name}: ${lc(pt.name)} готово, на лотке.`);
+    }
+  }
+}
+function putOnMachine(m, pt) {
+  const i = m.out.length; m.out.push(pt); pt.where = m.id;
+  const pos = m.trayPos(i); pt.mesh.rotation.set(0, Math.PI / 2, 0); pt.mesh.scale.setScalar(1); scene.add(pt.mesh); restOn(pt.mesh, pos.x, pos.y, pos.z);
+  pt.hit = new T.Mesh(new T.BoxGeometry(1, 1, 1), HIDE); scene.add(pt.hit); pickable(pt.hit, 'mpart:' + pt.uid, 2);
+  const s = sizeOf(pt.mesh); pt.hit.scale.set(Math.max(s.x, .25), Math.max(s.y, .2), Math.max(s.z, .25)); pt.hit.position.copy(pt.mesh.position);
+  S.loose[pt.uid] = pt; mark('mach_' + m.id);
+}
+function offMachine(pt) {
+  const m = machines[pt.where]; if (m) { m.out.splice(m.out.indexOf(pt), 1); m.out.forEach((q, i) => { const pos = m.trayPos(i); restOn(q.mesh, pos.x, pos.y, pos.z); q.hit.position.copy(q.mesh.position); }); mark('mach_' + m.id); }
+  scene.remove(pt.mesh); if (pt.hit) { scene.remove(pt.hit); unpick(pt.hit); pt.hit = null; } delete S.loose[pt.uid]; pt.where = null;
+}
+function takeMachinePart(uid) {
+  const pt = S.loose[uid]; if (!pt) return;
+  if (pt.kg > HEAVY_KG) {
+    if (craneBusy()) return say('Таль занята: дождись, пока она закончит.', 'error');
+    if (S.tray.ship.length >= 6) return say('Ложемент у стапеля полон.', 'error');
+    const src = pt.mesh.position.clone(); offMachine(pt); craneToBuffer(pt, src);
+    return say(`${pt.name}: ${pt.kg} кг. Руками до 25 кг, дальше таль: несёт на ложемент у стапеля.`);
+  }
+  if (!canCarry(pt.kg)) return;
+  offMachine(pt); handPush({ kind: 'part', part: pt }); sfx('pick');
+  say(`${partLine(pt)}, ${fmt(pt.kg, 2)} кг. Неси на ${pt.scale === 'hand' ? 'малый верстак' : 'стапель'}.`);
+}
+
+// ---------- the hoist ----------
+function craneBusy() { return !!(crane.anim && crane.anim.length) || !!crane.load; }
+function craneGrab(pt) { crane.load = pt; const mm = pt.mesh; mm.position.set(0, 0, 0); mm.rotation.set(0, Math.PI / 2, 0); craneLoad.add(mm); const s = sizeOf(mm); mm.position.y = -s.y / 2 - .05; sfx('heavy'); }
+function craneToBuffer(pt, src) {
+  const i = S.tray.ship.length, dst = traySpot.ship(i); pt.reserved = true;
+  crane.anim = [
+    { x: src.x, z: src.z, y: 4.6 }, { x: src.x, z: src.z, y: src.y + .6, then: () => craneGrab(pt) },
+    { x: src.x, z: src.z, y: 4.2 }, { x: dst.x, z: dst.z, y: 3.4 },
+    { x: dst.x, z: dst.z, y: dst.y + .9, then: () => { craneLoad.remove(pt.mesh); crane.load = null; pt.reserved = false; trayAdd('ship', pt); sfx('thud'); mark('goal'); } },
+    { x: dst.x, z: dst.z, y: 4.4 },
+  ];
+  mark('goal');
+}
+function craneTick(dt) {
+  if (crane.anim && crane.anim.length) {
+    const w = crane.anim[0], dx = w.x - crane.hx, dz = w.z - crane.hz, dy = w.y - crane.hy, d = Math.hypot(dx, dz, dy), st = dt * 2.6;
+    if (!crane.snd) crane.snd = loop('hoist');
+    if (d <= st) { crane.hx = w.x; crane.hz = w.z; crane.hy = w.y; crane.anim.shift(); if (w.then) w.then(); if (!crane.anim.length) { crane.snd.stop(); crane.snd = null; } }
+    else { crane.hx += dx / d * st; crane.hz += dz / d * st; crane.hy += dy / d * st; }
+  }
+  craneBridge.position.x = crane.hx; craneTrolley.position.set(crane.hx, 5.3, crane.hz);
+  const cl = 5.15 - crane.hy; craneCable.scale.y = Math.max(.01, cl); craneCable.position.set(crane.hx, 5.15 - cl / 2, crane.hz); craneHook.position.set(crane.hx, crane.hy, crane.hz);
+  pendant.position.set(crane.hx + .3, 4.2, crane.hz); pendantBox.position.set(crane.hx + .3, 3.25, crane.hz);
+}
+
+// ---------- benches: the build on the vise or the cradle ----------
+const benchPick = [];
+function bpick(o, id, pri) { o.traverse(c => { if (c.isMesh) { c.userData.pick = id; c.userData.pri = pri; benchPick.push(c); } }); return o; }
+function bunpick(o) { o.traverse(c => { const i = benchPick.indexOf(c); if (i >= 0) benchPick.splice(i, 1); }); }
+function newBuild(scale) {
+  const w = { scale, housing: null, parts: {}, cables: [], logic: { mode: 1, cut: 0, auto: false }, group: new T.Group(), item: null, rings: {}, anim: [] };
+  (scale === 'hand' ? benchSmall : benchMed).add(w.group); return w;
+}
+S.wpn = { hand: newBuild('hand'), ship: newBuild('ship') };
+const U = sc => SC[sc].u;
+function trayAdd(sc, pt) {
+  const t = S.tray[sc]; if (t.length >= (sc === 'hand' ? 12 : 6)) return false;
+  t.push(pt); pt.where = 'tray'; scene.add(pt.mesh); pt.mesh.scale.setScalar(1); layoutTray(sc); mark('bench', 'goal'); return true;
+}
+function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); scene.remove(pt.mesh); layoutTray(pt.scale); pt.where = null; }
+function layoutTray(sc) {
+  S.tray[sc].forEach((pt, i) => {
+    const p = traySpot[sc](i); bunpick(pt.mesh); pt.mesh.rotation.set(0, sc === 'hand' ? Math.PI / 2 : Math.PI / 2, 0);
+    if (pt.mesh.parent !== scene) scene.add(pt.mesh); restOn(pt.mesh, p.x, p.y, p.z); bpick(pt.mesh, 'tray:' + pt.uid, 2);
+  });
+}
+// put whatever of this scale is in the hands onto the bench tray
+function unloadHands(sc) {
+  let n = 0, left = [];
+  for (const h of S.hand) { if (h.kind === 'part' && h.part.scale === sc && trayAdd(sc, h.part)) n++; else left.push(h); }
+  S.hand = left; handView(); return n;
+}
+function benchAct(sc) {
+  if (sc === 'ship' && !shipOpen()) return say('Стапель для корабельных орудий: откроется восьмым уроком курса.', 'error');
+  const it = handWeapon();
+  if (it) {
+    if (it.scale !== sc) return say('Это оружие другого масштаба.', 'error');
+    const w = S.wpn[sc]; if (w.housing) return say('Тиски заняты: сними текущую сборку или сдай её детали.', 'error');
+    S.hand.pop(); handView(); mountItem(it);
+  }
+  const wrong = S.hand.filter(h => h.kind === 'part' && h.part.scale !== sc).length;
+  const n = unloadHands(sc);
+  if (n) { sfx('clack'); say(`${n === 1 ? 'Деталь' : n + ' детали'} на ${sc === 'hand' ? 'коврике' : 'ложементе'}.${wrong ? ' Детали другого масштаба остались в руках.' : ''}`); }
+  enterBench(sc);
+}
+function bufferAct() {
+  if (!shipOpen()) return say('Ложемент для деталей стапеля: откроется восьмым уроком.', 'error');
+  const n = unloadHands('ship'); if (n) { sfx('heavy'); say(`${n === 1 ? 'Деталь' : n + ' детали'} на ложементе. Нажми на стапель, чтобы собирать.`); } else say('Ложемент: сюда таль кладёт тяжёлые детали стапеля, сюда же кладутся лёгкие из рук.');
+}
+// ---------- bench mode: the camera goes to the work, the cursor is free ----------
+const BV = { yaw: 0, pitch: .42, dist: .6, swivel: 0, target: new T.Vector3(), saved: null, zoom: 1, fit: null, fitT: 0, off: 0, hy: 0, hp: 0, zk: 1 };
+// The camera frames the weapon itself, not the vise: the box of the housing and its parts, fitted into the part of the
+// screen that panels leave free (critique ПВ-024 §4.2: the pistol filled 9% of the frame, the vise and the shop the rest).
+function weaponBox(w) {
+  const b = new T.Box3(); if (!w.housing) return b; w.group.updateMatrixWorld(true);
+  b.expandByObject(w.housing.mesh); for (const k in w.parts) b.expandByObject(w.parts[k].mesh); return b;
+}
+function freeZone() {
+  const st = TEST ? null : $('stage'); const W = st ? st.clientWidth : 1600, Hh = st ? st.clientHeight : 900;
+  let x0 = 0, x1 = W, y0 = 0, y1 = H_ZONE_BOTTOM(Hh);
+  if (st && st.getBoundingClientRect) try { const sr = st.getBoundingClientRect(); for (const id of ['bench', 'course', 'pipLens']) { const e = $(id); if (!e || !e.getBoundingClientRect || (typeof getComputedStyle === 'function' && (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity < .05))) continue; const r = e.getBoundingClientRect(); if (!r || !(r.width >= 2)) continue; const cx = r.left + r.width / 2 - sr.left; if (cx < W / 2) x0 = Math.max(x0, r.right - sr.left + 8); else x1 = Math.min(x1, r.left - sr.left - 8); } } catch (e) { }
+  if (!(W > 10) || !(Hh > 10)) return { W: 1600, H: 900, x0: 0, x1: 1600, y0: 0, y1: 844 };
+  return { W, H: Hh, x0, x1, y0, y1 };
+}
+// The free part of the screen is not one rectangle: the course card is short, so under it the view runs to the right
+// edge. Two candidate zones, between the panels and under the short ones; the camera takes whichever shows the weapon
+// larger (acceptance of v3: a pistol held to the narrow middle filled 13% of the frame by pixels).
+function freeZones() {
+  const z = freeZone(), out = [z];
+  if (TEST || typeof document === 'undefined') return out;
+  try {
+    const st = $('stage'), sr = st.getBoundingClientRect(); let bottom = 0, any = false, tall = false;
+    for (const id of ['course', 'pipLens', 'pipScope', 'pipCam']) {
+      const e = $(id); if (!e || !e.getBoundingClientRect) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) continue;
+      const r = e.getBoundingClientRect(); if (!(r.width >= 2) || r.left + r.width / 2 - sr.left < z.W / 2) continue; any = true;
+      if (r.bottom - sr.top > z.H * .45) tall = true; bottom = Math.max(bottom, r.bottom - sr.top);
+    }
+    if (any && !tall) out.push({ W: z.W, H: z.H, x0: z.x0, x1: z.W - 16, y0: bottom + 10, y1: z.y1 });
+  } catch (e) { }
+  return out;
+}
+function H_ZONE_BOTTOM(Hh) { return Hh - 56; } // the say line lives in the bottom strip
+const fitCam = new T.PerspectiveCamera(62, 16 / 9, .01, 100);
+// distance at which the box spans `fw` of the screen width or `fh` of its height, whichever comes first
+function fitDistance(b, dir, fw, fh, aspect, fov) {
+  const c = new T.Vector3(); b.getCenter(c); fitCam.fov = fov || camera.fov; fitCam.aspect = aspect; fitCam.updateProjectionMatrix();
+  let d = Math.max(.15, b.getSize(new T.Vector3()).length() * 1.2);
+  for (let it = 0; it < 3; it++) {
+    fitCam.position.copy(c).addScaledVector(dir, d); fitCam.lookAt(c); fitCam.updateMatrixWorld();
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9; const v = new T.Vector3();
+    for (const X of [b.min.x, b.max.x]) for (const Y of [b.min.y, b.max.y]) for (const Z of [b.min.z, b.max.z]) { v.set(X, Y, Z).project(fitCam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    const sw = (x1 - x0) / 2, sh = (y1 - y0) / 2; d *= Math.max(sw / fw, sh / fh);
+  }
+  return { d, c };
+}
+// The frame is fitted to what is drawn, not to a box: points sampled from the visible meshes of the weapon (socket rings,
+// tags, sprites and hidden helpers left out). A box's corners project far outside a long, thin weapon seen at an angle,
+// so the box said 32% of the frame where the pixels said 13% (acceptance of v3, 17 Dec).
+const _wp = new T.Vector3();
+function drawn(c) { const m = c.material; return c.isMesh && c.geometry && c.geometry.attributes && c.geometry.attributes.position && !(c.userData && (c.userData.tag || c.userData.ring)) && !(m && !Array.isArray(m) && (m.visible === false || m.transparent || m.depthTest === false)); }   // socket rings and ghosts are see-through: they are hints, not the weapon
+function weaponPts(w, root) {
+  const out = []; const roots = root ? [root] : w.housing ? [w.housing.mesh, ...Object.values(w.parts).map(p => p.mesh)] : [];
+  for (const r of roots) { r.updateMatrixWorld(true); r.traverse(c => {
+    if (!drawn(c)) return; for (let o = c; o && o !== r.parent; o = o.parent) if (!o.visible || o.userData.ring || o.userData.tag) return;
+    const pa = c.geometry.attributes.position, step = Math.max(1, Math.floor(pa.count / 160));
+    for (let i = 0; i < pa.count; i += step) out.push(_wp.fromBufferAttribute(pa, i).applyMatrix4(c.matrixWorld).clone());
+  }); }
+  // the grip clamped in the vise jaws does not show in the frame, so it must not widen the fit
+  if (!root && w.scale === 'hand') { const jb = new T.Box3().setFromObject(jawL).union(new T.Box3().setFromObject(jawR)).expandByScalar(.004); return out.filter(v => !jb.containsPoint(v)); }
+  return out;
+}
+// distance and aim point at which the drawn points span `fw` of the screen width or `fh` of its height, whichever comes
+// first, with the rectangle of the points (not the box centre) in the middle of the view
+function fitPoints(pts, dir, fw, fh, aspect, fov) {
+  if (!pts.length) return null;
+  const c = new T.Vector3(); for (const v of pts) c.add(v); c.multiplyScalar(1 / pts.length);
+  fitCam.fov = fov || camera.fov; fitCam.aspect = aspect; fitCam.updateProjectionMatrix();
+  let r = 0; for (const v of pts) r = Math.max(r, v.distanceTo(c)); let d = Math.max(.15, r * 2.4);
+  const v = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3(); let a = 0;
+  for (let it = 0; it < 5; it++) {
+    fitCam.position.copy(c).addScaledVector(dir, d); fitCam.lookAt(c); fitCam.updateMatrixWorld();
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+    for (const p of pts) { v.copy(p).project(fitCam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    const th = Math.tan(fitCam.fov * Math.PI / 360); right.setFromMatrixColumn(fitCam.matrixWorld, 0); up.setFromMatrixColumn(fitCam.matrixWorld, 1);
+    c.addScaledVector(right, (x0 + x1) / 2 * d * th * aspect).addScaledVector(up, (y0 + y1) / 2 * d * th);
+    const k = Math.max((x1 - x0) / 2 / fw, (y1 - y0) / 2 / fh); d *= k; a = (x1 - x0) * (y1 - y0) / 4 / (k * k);
+  }
+  return { d, c, a };
+}
+function camDir() { return new T.Vector3(Math.sin(BV.yaw) * Math.cos(BV.pitch), Math.sin(BV.pitch), Math.cos(BV.yaw) * Math.cos(BV.pitch)); }
+// The bench looks through a longer lens than the walking camera (34° instead of 62°), the way product and inspect
+// shots do: from further back the near end of a long gun no longer swells and the far end no longer shrinks.
+const BENCH_FOV = 34;
+function benchFit(now) {
+  const sc = S.mode, w = S.wpn[sc], pts = weaponPts(w);
+  if (!pts.length) { BV.fit = null; return; }
+  let z = null, f = null;
+  // an exploded view leaves room on each side only for the numbered tags beside the parts (about 84 px: at 72 the pistol spread sat at 68–73% of the frame depending on dust and shadow noise in the pixel mask), so the
+  // camera comes as close as the spread allows (second acceptance: the camera stood too far back on the spread)
+  const ex = LOOK.explode || LOOK.xT > .01, padPx = 84;
+  for (const q of freeZones()) { const zw = q.x1 - q.x0, zh = q.y1 - q.y0, mw = ex ? Math.max(.5, 1 - 2 * padPx / zw) : .99, mh = ex ? Math.max(.5, 1 - 2 * padPx / zh) : .92;
+    const g = fitPoints(pts, camDir(), zw / q.W * mw, zh / q.H * mh, q.W / q.H, BENCH_FOV); if (g && (!f || g.d < f.d * .97)) { f = g; z = q; } }
+  if (!f) { BV.fit = null; return; }
+  BV.fit = { d: f.d, c: f.c, off: ((z.x0 + z.x1) / 2 - z.W / 2), offY: ((z.y0 + z.y1) / 2 - z.H / 2), W: z.W, H: z.H, z };
+  if (now) { BV.target.copy(f.c); BV.dist = f.d * BV.zoom; }
+  return f.a;
+}
+function benchCenter(sc) {
+  if (BV.fit) return BV.fit.c;
+  const w = S.wpn[sc]; const c = new T.Vector3();
+  if (sc === 'hand') { c.set(VISE.x, VISE.y + .02, VISE.z); if (w.housing) { const H = housingDef('hand', w.housing.p.size); c.x += H.so.barrel[2] * .3; } }
+  else c.set(CR.x, 1.9, CR.z);
+  return c;
+}
+// the exploded view is seen almost square from the side (pitch 0.12), like a parts sheet: gaps along the barrel,
+// up to the scope and down to the magazine show at their true length. A higher camera (0.38, 0.55 were tried) lays each
+// part's depth over the gap below it and ate the vertical gaps in the frame (third acceptance); the bench lamp
+// (its head sat dark behind the top parts, its pole crossed the barrel) slides aside out of the frame (lookTick). A three-quarter view (second acceptance)
+// foreshortened the muzzle brake gap to a few pixels.
+const yawKeyOf = w => w.housing ? Object.keys(w.parts).length + ':' + w.housing.p.size + (LOOK.explode ? ':x' : '') : '';
+function pickYaw(now) {
+  const w = S.wpn[S.mode]; if (!w) return; BV.yawKey = yawKeyOf(w);
+  const keep = BV.yaw; let best = 0, by = 0;
+  for (const yw of LOOK.explode ? [0] : S.mode === 'ship' ? [0, .25, -.25, .4, -.4, .55, -.55, .75, -.75] : [0, .25, -.25, .4, -.4, .55, -.55]) { BV.yaw = yw; const a = benchFit(false) || 0; if (a > best * (yw ? 1.06 : 1)) { best = a; by = yw; } }
+  BV.yawT = by; BV.yaw = now ? by : keep; BV.fit = null;
+}
+function enterBench(sc) {
+  S.mode = sc; S.grab = null; S.cable = null; BV.saved = { x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch };
+  const w = S.wpn[sc], size = w.housing ? w.housing.p.size : 1;
+  BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .5 : .3; BV.zoom = 1;
+  showRings(); mark('bench', 'goal', 'course');
+  // the mouse stays with the view at the bench too (tactile slice): the head looks around the vise, Tab gives a hand cursor
+  BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false;
+  if (!TEST) { $('stage').classList.add('atbench'); $('stage').classList.remove('work'); }
+  // a long thin gun seen square from the side is a line across the screen: a three-quarter view, the way a gunsmith
+  // or an inspect screen shows a rifle, fills more of the frame. Turn only when it gains at least 6% of area.
+  BV.yawUser = false; BV.pitch0 = undefined; pickYaw(true); BV.fit = null; BV.target.set(0, 0, 0); benchFit(true); BV.fitT = 0;
+  flag('bench_' + sc);
+}
+function exitBench() {
+  if (!S.mode) return; const sc = S.mode;
+  if (S.grab) { layoutTray(sc); S.grab = null; }
+  hoverChain(null); HI.row = null;
+  S.mode = null; S.cable = null; S.hold = null; hideRings(S.wpn[sc]); driverHome(); if (LOOK.explode || LOOK.xT) { LOOK.explode = 0; LOOK.xT = 0; lookCollapse(S.wpn[sc]); }
+  if (BV.saved) { P.x = BV.saved.x; P.z = BV.saved.z; P.yaw = BV.saved.yaw; P.pitch = BV.saved.pitch; }
+  BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false; ZH.held = false;
+  if (!TEST) { $('stage').classList.remove('atbench'); $('stage').classList.remove('work'); }
+  BV.fit = null; BV.off = 0; if (camera.view) camera.clearViewOffset(); camera.fov = 62; camera.updateProjectionMatrix();
+  mark('bench', 'goal');
+}
+// frame-rate independent smoothing: half the way every `hl` seconds
+const ease2 = (dt, hl) => 1 - Math.pow(2, -dt / hl);
+function benchCamera(dt) {
+  const sc = S.mode;
+  BV.fitT -= dt; if (BV.fitT <= 0) { const w = S.wpn[sc]; if (w && w.housing && !BV.yawUser && BV.yawKey !== yawKeyOf(w)) pickYaw(false); benchFit(false); BV.fitT = .25; }
+  if (BV.yawT !== undefined) BV.yaw += (BV.yawT - BV.yaw) * ease2(dt, .2);
+  // the parts-sheet pitch for the exploded view; the player's own pitch comes back when the parts are put together
+  if (LOOK.explode && !BV.yawUser && BV.pitch0 === undefined) BV.pitch0 = BV.pitch;
+  if (BV.pitch0 !== undefined) { const pT = LOOK.explode && !BV.yawUser ? .12 : BV.pitch0; BV.pitch += (pT - BV.pitch) * ease2(dt, .2); if (!LOOK.explode && Math.abs(BV.pitch - pT) < .002) { BV.pitch = pT; BV.pitch0 = undefined; } }
+  const c = benchCenter(sc); BV.target.lerp(c, BV.target.lengthSq() ? ease2(dt, .12) : 1);
+  const want = BV.fit ? BV.fit.d * BV.zoom : BV.dist * BV.zoom; BV.dist += (want - BV.dist) * ease2(dt, .15);
+  const fovT = BENCH_FOV / (BV.zk || 1); if (Math.abs(camera.fov - fovT) > .01) { camera.fov += (fovT - camera.fov) * Math.min(1, ease2(dt, .1) * 1.5); camera.updateProjectionMatrix(); }
+  const d = BV.dist, x = BV.target.x + Math.sin(BV.yaw) * Math.cos(BV.pitch) * d, y = BV.target.y + Math.sin(BV.pitch) * d, z = BV.target.z + Math.cos(BV.yaw) * Math.cos(BV.pitch) * d;
+  camera.position.set(x, y, z); camera.lookAt(BV.target);
+  // the head: the mouse turns the view around the eye within a reach, the crosshair goes over the parts
+  if (BV.hy || BV.hp) { camera.rotateY(BV.hy); camera.rotateX(BV.hp); }
+  if (S.shake > 0) { const q = S.shake * S.shake * .02 * d, c = S.clock * 31; camera.position.x += (Math.sin(c) + Math.sin(c * 1.73 + 1.3)) * .25 * q; camera.position.y += (Math.sin(c * 1.31 + .7) + Math.sin(c * 2.07 + 2.1)) * .25 * q; }   // trauma², smooth noise (critique §4.8)
+  // centre the weapon in the free zone between the panels, not in the middle of the whole window
+  if (BV.fit && !TEST) { const f = BV.fit; BV.off += (-f.off - BV.off) * ease2(dt, .12); BV.offY = (BV.offY || 0) + (-f.offY - (BV.offY || 0)) * ease2(dt, .12); camera.setViewOffset(f.W, f.H, BV.off, BV.offY, f.W, f.H); }
+  camera.updateMatrixWorld();
+  const head = sc === 'hand' ? viseHead : cradleHead; head.rotation.y = lerp(head.rotation.y, BV.swivel, Math.min(1, dt * 10));
+}
+function swivel(dir) { BV.swivel += dir * Math.PI / 12; sfx('detent'); flag('swivel'); }
+// ---------- hovering a chain row lights its parts on the model (critique §4.6, ref. Gunsmith/Teardown highlights) ----------
+// one accent, #F08A4B, on the parts and cables of that chain; empty sockets of the chain show as thin outlines
+const CHAIN_SOCKS = { mount: null, feed: ['feed', 'action'], power: ['power'], signal: ['logic'], heat: ['cool', 'barrel'] };
+const HI = { key: null, sc: null, swaps: [], rings: [], uids: [] };
+const hiMat = std({ color: 0x4a3a30, metalness: .6, roughness: .4, emissive: 0xf08a4b, emissiveIntensity: .55 });
+const hiCable = std({ color: 0xf08a4b, roughness: .4, metalness: .1, emissive: 0xf08a4b, emissiveIntensity: .6 });
+const hiRingMat = new T.MeshBasicMaterial({ color: 0xf08a4b, transparent: true, opacity: .75, depthTest: false });
+function chainUids(w, key) {
+  const out = new Set(), socks = CHAIN_SOCKS[key];
+  for (const k in w.parts) if (!socks || socks.includes(k)) out.add(w.parts[k].uid);
+  if (key === 'power' || key === 'signal' || key === 'heat') for (const c of w.cables) if (c.link === key) { out.add(c.a[0]); out.add(c.b[0]); }
+  if (key === 'signal' && w.housing) for (const c of w.cables) if (c.a[0] === w.housing.uid || c.b[0] === w.housing.uid) out.add(w.housing.uid);
+  return [...out];
+}
+function hoverChain(key) {
+  if (HI.key === key && HI.sc === S.mode) return;
+  for (const [m, mat] of HI.swaps) m.material = mat; HI.swaps = [];
+  for (const r of HI.rings) { r.parent && r.parent.remove(r); } HI.rings = []; HI.uids = [];
+  HI.key = key; HI.sc = S.mode; if (!key || !S.mode) { HI.key = null; return; }
+  const w = S.wpn[S.mode]; if (!w.housing) return;
+  HI.uids = chainUids(w, key);
+  for (const uid of HI.uids) { const pt = partByUid(w, uid); if (!pt || pt === w.housing) continue; pt.mesh.traverse(c => { if (c.isMesh && !c.userData.tag) { HI.swaps.push([c, c.material]); c.material = hiMat; } }); }
+  for (const c of w.cables) if (c.link === key && c.mesh) { HI.swaps.push([c.mesh, c.mesh.material]); c.mesh.material = hiCable; }
+  const socks = CHAIN_SOCKS[key] || socketsOf(w), u = U(w.scale);
+  for (const sock of socks) {
+    if (w.parts[sock]) continue; const s = socketPos(w, sock); if (!s) continue;
+    const r = new T.Mesh(new T.TorusGeometry(.02 * u, .0012 * u, 6, 32), hiRingMat); r.renderOrder = 6;
+    r.position.set(s[0] + s[3] * .008 * u, s[1] + s[4] * .008 * u, s[2] + s[5] * .008 * u); r.lookAt(new T.Vector3(s[3], s[4], s[5]).add(r.position));
+    w.group.add(r); HI.rings.push(r);
+  }
+  sfx('tick', .7);
+}
+// screen point of a chain's first part, for the callout line from the panel row
+function chainScreen() {
+  if (!HI.key || !S.mode) return null; const w = S.wpn[S.mode];
+  const pt = HI.uids.map(u => partByUid(w, u)).find(p => p && p !== w.housing) || (HI.rings[0] && { mesh: HI.rings[0] });
+  if (!pt) return null; const v = pt.mesh.getWorldPosition(new T.Vector3()).project(camera);
+  return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, empty: !HI.uids.length };
+}
+// sockets show as rings when a part in the hand fits them
+function ringMesh(w, sock) {
+  const u = U(w.scale), s = socketPos(w, sock); if (!s) return null;
+  const g = new T.Group(), r = new T.Mesh(new T.TorusGeometry(.016 * u, .0022 * u, 6, 28), new T.MeshBasicMaterial({ color: 0x8fd3e0, transparent: true, opacity: .8, depthTest: false }));
+  r.renderOrder = 5; g.add(r); const hit = new T.Mesh(new T.SphereGeometry(.03 * u, 8, 6), HIDE); g.add(hit);
+  g.position.set(s[0] + s[3] * .01 * u, s[1] + s[4] * .01 * u, s[2] + s[5] * .01 * u); r.lookAt(new T.Vector3(s[3], s[4], s[5]).add(r.position));
+  hit.userData.pick = 'sock:' + sock; hit.userData.pri = 4; benchPick.push(hit); g.userData.ring = r; return g;
+}
+function hideRings(w) { for (const k in w.rings) { bunpick(w.rings[k]); const hit = w.rings[k].children[1]; const i = benchPick.indexOf(hit); if (i >= 0) benchPick.splice(i, 1); w.group.remove(w.rings[k]); } w.rings = {}; }
+function showRings() {
+  const sc = S.mode; if (!sc) return; const w = S.wpn[sc]; hideRings(w);
+  if (!S.grab || !w.housing) return;
+  for (const sock of socketsOf(w)) { if (w.parts[sock] || !accepts(sock, S.grab)) continue; const g = ringMesh(w, sock); if (g) { w.group.add(g); w.rings[sock] = g; } }
+}
+// ---------- installing ----------
+function benchClickTray(uid) {
+  const sc = S.mode, pt = S.tray[sc].find(p => p.uid === uid); if (!pt) return;
+  if (S.grab === pt) { S.grab = null; layoutTray(sc); showRings(); return; }
+  if (S.grab) layoutTray(sc);
+  const w = S.wpn[sc];
+  if (pt.type === 'housing' && !pt.std) {
+    if (w.housing) return say('В тисках уже есть корпус. Сними его сборку целиком, чтобы поставить другой.', 'error');
+    trayRemove(pt); return installHousing(w, pt);
+  }
+  if (!w.housing) return say(`Сначала корпус: ${sc === 'hand' ? 'фрезерный станок' : 'крупный центр'}. Без корпуса деталям не во что вставать.`, 'error');
+  S.grab = pt; sfx('pick'); pt.mesh.position.y += .035 * U(sc); showRings();
+  const fit = Object.keys(w.rings);
+  if (!fit.length) { const sock = slotOf(pt); say(socketsOf(w).some(s => accepts(s, pt)) ? `Гнездо для «${lc(pt.name)}» уже занято.` : sock === 'muzzle' ? 'Дульное гнездо появится, когда встанет ствол.' : `В этом корпусе нет гнезда для «${lc(pt.name)}»: ${sock === 'stock' ? 'у пистолетного нет приклада' : sock === 'cap' || sock === 'cooler' ? 'нужен корпус крупнее' : 'возьми другой корпус'}.`, 'error'); }
+  else say(`${pt.name}: подходит в ${fit.map(s => SOCK[s].name).join(', ')}. Наведи на кольцо и нажми.`);
+  mark('bench');
+}
+function installHousing(w, pt) {
+  w.housing = pt; pt.where = 'bench'; pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh);
+  const H = housingDef(w.scale, pt.p.size);
+  if (w.scale === 'hand') w.group.position.set(0, H.dims[1] / 2 + H.grip[1] * .55 - .03, -H.grip[0] - .008); else w.group.position.set(0, H.dims[1] * 1.95, 0);
+  pt.mesh.position.set(0, w.scale === 'hand' ? .06 : .8, 0); w.anim.push({ pt, from: pt.mesh.position.clone(), to: new T.Vector3(), t: 0, dur: w.scale === 'hand' ? .3 : .8, done: () => sfx(w.scale === 'hand' ? 'vise' : 'snap_heavy') });
+  pt.ports = Object.assign({ trig: ['signal', 'out', H.trig[0], H.trig[1], H.trig[2]] }, pt.ports);
+  addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
+  flag('vise_' + w.scale); mark('bench', 'goal', 'course');
+  say(`${pt.name} ${w.scale === 'hand' ? 'зажат в тисках' : 'на стапеле'}. Гнёзда: ${socketsOf(w).map(s => SOCK[s].name.replace('гнездо ', '')).join(', ')}. Длина ствола до ${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}.`);
+}
+function installTo(sock) {
+  const sc = S.mode, w = S.wpn[sc], pt = S.grab; if (!pt || !w.rings[sock]) return;
+  const s = socketPos(w, sock), H = housingDef(w.scale, w.housing.p.size);
+  if (sock === 'barrel' && (pt.type === 'barrel' || pt.type === 'rails') && pt.p.len > H.max + 1e-6) return say(`Не влезет: ${lc(pt.name)} длиннее, чем держит ${lc(w.housing.name)} (${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}). Нужен корпус крупнее.`, 'error');
+  if (sock === 'barrel' && pt.type === 'rails' && w.scale === 'hand' && w.housing.p.size < 2) return say('Рельсы не встанут в пистолетный корпус: им нужно гнездо накопителя. Карабинный или тяжёлый.', 'error');
+  const src0 = pt.mesh.position.clone(); S.grab = null; trayRemove(pt); hideRings(w); hoverGhost(null);
+  if (pt.kg > HEAVY_KG) return craneInstall(w, pt, sock, src0);
+  seat(w, pt, sock);
+}
+function seat(w, pt, sock) {
+  const s = socketPos(w, sock), u = U(w.scale);
+  w.parts[sock] = pt; pt.where = 'bench'; pt.sock = sock; pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh);
+  const to = new T.Vector3(s[0], s[1], s[2]), from = to.clone().add(new T.Vector3(s[3], s[4], s[5]).multiplyScalar(.12 * u));
+  pt.mesh.position.copy(from); sfx('slide', .5);
+  const link = sock === 'power' ? 'snap_power' : w.scale === 'ship' ? 'snap_heavy' : sock === 'feed' ? 'clack' : 'snap_mount';
+  w.anim.push({ pt, from, to, t: 0, dur: w.scale === 'hand' ? .32 : .7, done: () => { sfx(link); rumble(40, .3); if (pt.std && pt.screws.length === 0) flag('snap_std'); } });
+  if (pt.std && !pt.screws.length) pt.screws = [];
+  addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
+  // a part above the muzzle socket moves if the barrel changes; a new barrel keeps its muzzle part attached
+  if (sock === 'barrel' && w.parts.muzzle) placeMuzzle(w);
+  flag('installed'); flag('installed_' + (pt.std ? STD[pt.std].slot : pt.type));
+  mark('bench', 'goal', 'course');
+  const c = compute(w), hint = c.mode ? '' : '';
+  say(`${pt.name} в гнезде.${pt.screws.length ? ` ${pt.screws.length} винт${pt.screws.length > 1 ? (pt.screws.length < 5 ? 'а' : 'ов') : ''}: держи ЛКМ на винте и отпусти в зелёной зоне.` : ' Стандарт встаёт защёлкой, без винтов.'}${hint}`);
+}
+function placeMuzzle(w) { const m = w.parts.muzzle, s = socketPos(w, 'muzzle'); if (m && s) { m.mesh.position.set(s[0], s[1], s[2]); rebuildCables(w); } }
+function craneInstall(w, pt, sock, src) {
+  if (craneBusy()) { trayAdd('ship', pt); return say('Таль занята.', 'error'); }
+  const s = socketPos(w, sock); w.group.updateMatrixWorld(true);
+  const dst = w.group.localToWorld(new T.Vector3(s[0], s[1], s[2]));
+  scene.add(pt.mesh); pt.mesh.position.copy(src);
+  crane.anim = [{ x: src.x, z: src.z, y: 3.4 }, { x: src.x, z: src.z, y: src.y + .6, then: () => { scene.remove(pt.mesh); craneGrab(pt); } }, { x: src.x, z: src.z, y: 3.6 }, { x: dst.x, z: dst.z, y: 3.6 },
+    { x: dst.x, z: dst.z, y: dst.y + 1.2, then: () => { craneLoad.remove(pt.mesh); crane.load = null; seat(w, pt, sock); } }, { x: dst.x, z: dst.z, y: 4.4 }];
+  say(`${pt.name}, ${pt.kg} кг: таль поднимает с ложемента и опускает в ${SOCK[sock].name}.`); mark('goal');
+}
+// screws, ports: little meshes on the part, pickable at the bench
+function addFixtures(w, pt) {
+  const u = U(w.scale);
+  pt.screws.forEach((s, i) => {
+    if (s.mesh) pt.mesh.remove(s.mesh);
+    const g = new T.Group(), head = cyl(.0036 * u, .0035 * u, matFor('steel', 860), 0, 0, 0, 'y', g, 6); cyl(.0008 * u, .0036 * u, M.black, 0, .0018 * u, 0, 'x', g, 4);
+    g.position.set(s.pos[0], s.pos[1], s.pos[2]); const n = new T.Vector3(s.pos[3], s.pos[4], s.pos[5]); g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), n);
+    g.userData.base = g.position.clone(); g.userData.n = n; s.mesh = g; pt.mesh.add(g); screwLook(pt, i);
+  });
+  for (const pid in pt.ports) {
+    const [link, dir, x, y, z] = pt.ports[pid], m = new T.Mesh(new T.SphereGeometry((dir === 'out' ? .0042 : .0036) * u, 10, 8), new T.MeshStandardMaterial({ color: LINKS[link].col, roughness: .35, metalness: .3, emissive: LINKS[link].col, emissiveIntensity: .25 }));
+    m.position.set(x, y, z); pt.mesh.add(m); (pt.portMesh = pt.portMesh || {})[pid] = m;
+  }
+}
+function refixPick(pt) {
+  pt.screws.forEach((s, i) => { bunpick(s.mesh); bpick(s.mesh, `screw:${pt.uid}:${i}`, 3); });
+  for (const pid in (pt.portMesh || {})) { bunpick(pt.portMesh[pid]); bpick(pt.portMesh[pid], `port:${pt.uid}:${pid}`, 3); }
+}
+const SCREW_COL = { out: 0x9aa1a9, loose: 0xf2b45a, ok: 0x7fc89a, strip: 0xe0644a };
+function screwLook(pt, i) {
+  const s = pt.screws[i], g = s.mesh, u = U(pt.scale); if (!g) return;
+  const lift = s.state === 'out' ? .006 : s.state === 'strip' ? .003 : clamp(1 - s.t / .87, 0, 1) * .005;
+  g.position.copy(g.userData.base).addScaledVector(g.userData.n, lift * u); g.rotation.y = 0; g.rotateY(s.t * 9);
+  const head = g.children[0]; if (!head.userData.own) { head.material = head.material.clone(); head.userData.own = 1; }
+  head.material.emissive = new T.Color(SCREW_COL[s.state]); head.material.emissiveIntensity = S.mode ? .55 : 0;
+  // a loose part sits a hair proud of its socket: the eye sees it before the panel says it
+  if (pt.sock && pt.where === 'bench') { const w = S.wpn[pt.scale], so = socketPos(w, pt.sock); if (so && !w.anim.some(a => a.pt === pt)) { const off = seatOff(pt) + (S.mode ? LOOK.xT * .07 : 0); pt.mesh.position.set(so[0] + so[3] * off * u, so[1] + so[4] * off * u, so[2] + so[5] * off * u); } }
+}
+function partByUidAny(uid) { for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; if (w.housing && w.housing.uid === uid) return w.housing; for (const k in w.parts) if (w.parts[k].uid === uid) return w.parts[k]; } return null; }
+// ---------- screws: torque by hand ----------
+const TORQ = { ok0: .78, ok1: .96, strip: 1.04 };
+function screwPress(uid, i, dir, all) {
+  const pt = partByUidAny(uid); if (!pt) return; const s = pt.screws[i];
+  if (dir > 0 && s.state === 'strip') return say('Резьба сорвана. Выкрути винт (держи ПКМ): возьму новый из ящика.', 'error');
+  if (dir > 0 && S.skill.screw) {
+    const list = all ? pt.screws.map((x, k) => k).filter(k => pt.screws[k].state !== 'strip') : [i];
+    list.forEach((k, n) => after(n * .12, () => { const x = pt.screws[k]; x.t = .87 + (rand() - .5) * .03; x.state = 'ok'; screwLook(pt, k); sfx('seat'); driverTo(pt, k); afterScrew(pt); }));
+    return;
+  }
+  if (dir < 0 && all) { pt.screws.forEach((x, k) => after(k * .1, () => { x.t = 0; x.state = 'out'; screwLook(pt, k); sfx('tick', .2); afterScrew(pt); })); return; }
+  S.hold = { kind: 'screw', pt, i, dir, t: 0, tick: 0 }; driverTo(pt, i); mark('bench');
+}
+// The screw resists (critique §4.8): it runs free up to 60% of the moment, then turns at 35% of the speed, so the green
+// zone lasts about 0.57 s instead of 0.2 s. The ratchet clicks faster as the moment builds (90 → 35 ms), and the thread
+// can only strip after 1.6 s of holding: a slip is a choice to keep pushing, not a frame missed.
+const TORQ_KNEE = .6, TORQ_SLOW = .35;
+function torqueRate(scale, t, dir) { const b = SC[scale].torque; return dir < 0 ? b * 2 : t < TORQ_KNEE ? b : b * TORQ_SLOW; }
+function holdFor(scale, target) { const b = SC[scale].torque; return target <= TORQ_KNEE ? target / b : TORQ_KNEE / b + (target - TORQ_KNEE) / (b * TORQ_SLOW); }
+function screwTick(dt) {
+  const h = S.hold, s = h.pt.screws[h.i];
+  s.t = clamp(s.t + h.dir * torqueRate(h.pt.scale, s.t, h.dir) * dt, 0, 1.2); h.t += dt;
+  if (s.state === 'out' && s.t > 0) s.state = 'loose';
+  const k = clamp((s.t - TORQ_KNEE) / (TORQ.ok1 - TORQ_KNEE), 0, 1), gap = h.dir < 0 ? .07 : .09 - .055 * k;
+  h.clk = (h.clk || 0) + dt; if (h.clk >= gap) { h.clk = 0; sfx('tick', s.t); (h.clicks || (h.clicks = [])).push(h.t); }
+  // the driver breaks away once at the green line: a sharper click, a 2 mm nudge of the bit, a short rumble
+  if (h.dir > 0 && !h.stop && s.t >= TORQ.ok0) { h.stop = true; sfx('stop'); rumble(25, .5); const off = new T.Vector3(0, -.002 * U(h.pt.scale), 0).applyQuaternion(driver.quaternion); driver.position.add(off); after(.08, () => driver.position.sub(off)); }
+  if (h.dir > 0 && s.t > TORQ.strip && h.t >= 1.6) { S.shake = .3; s.state = 'strip'; s.t = .4; S.hold = null; sfx('strip'); sfx('grind'); rumble(120, .9); screwLook(h.pt, h.i); afterScrew(h.pt); flag('stripped'); return say('Хруст: резьба сорвана. Перетянул. Выкрути винт (держи ПКМ), поставлю новый.', 'error'); }
+  if (h.dir < 0 && s.t <= 0) { s.state = 'out'; S.hold = null; sfx('unplug'); screwLook(h.pt, h.i); afterScrew(h.pt); return; }
+  screwLook(h.pt, h.i); mark('lens');
+}
+function screwRelease() {
+  const h = S.hold; S.hold = null; S.lastClicks = h.clicks || []; const s = h.pt.screws[h.i];
+  if (h.dir < 0) { if (s.state === 'strip') { s.state = 'out'; s.t = 0; say('Сорванный винт выкручен, новый из ящика на полке.'); } afterScrew(h.pt); return; }
+  if (s.t < .05) { s.state = 'out'; s.t = 0; }
+  else if (s.t < TORQ.ok0) { s.state = 'loose'; say(`Недотянут: ${Math.round(s.t * 100)}%. Зелёная зона 78–96%.`); }
+  else { s.state = 'ok'; sfx('seat'); S.shake = Math.max(S.shake, .14); if (s.t > TORQ.ok1) say(`Перетянут: ${Math.round(s.t * 100)}%. Держит, но для рельс неровно.`); else { S.skill.good++; if (S.skill.good === 6 && !S.skill.screw) { S.skill.screw = true; sfx('win'); flag('screw_skill'); say('Рука запомнила момент. Теперь клик довинчивает в зелёную зону сразу, Shift+клик — все винты узла, X — быстрая разборка.'); } } }
+  screwLook(h.pt, h.i); afterScrew(h.pt);
+}
+function afterScrew(pt) {
+  if (pt.screws.length && pt.screws.every(s => s.state === 'ok')) flag('screwed');
+  if (S.mode) { const w = S.wpn[S.mode]; const c = compute(w); if (c.chains.mount && c.chains.mount.state === 'ok' && Object.keys(w.parts).length) flag('mount_ok'); if (c.mode === 'rail' && c.st.align >= .8) flag('aligned'); }
+  if (pt.where === 'bench') rebuildCables(S.wpn[pt.scale]); driverHomeSoon(); mark('bench', 'course', 'goal');
+}
+let driverT = 0;
+function driverTo(pt, i) { const s = pt.screws[i]; if (!s.mesh) return; s.mesh.updateMatrixWorld(true); const p = s.mesh.localToWorld(new T.Vector3(0, .085 * U(pt.scale), 0)); driver.position.copy(p); driver.quaternion.copy(s.mesh.getWorldQuaternion(new T.Quaternion())); driver.scale.setScalar(U(pt.scale)); driverT = 0; }
+function driverHomeSoon() { driverT = 1.2; }
+function driverHome() { driver.position.copy(driverRest); driver.rotation.set(0, 0, Math.PI / 2); driver.scale.setScalar(1); }
+// ---------- removing ----------
+function benchClickPart(uid) {
+  const sc = S.mode, w = S.wpn[sc];
+  if (S.grab) return say('В руке деталь: наведи на кольцо гнезда или нажми на неё на коврике, чтобы положить.', 'error');
+  const pt = w.housing && w.housing.uid === uid ? w.housing : Object.values(w.parts).find(p => p.uid === uid); if (!pt) return;
+  if (pt === w.housing) {
+    if (Object.keys(w.parts).length) return say('Корпус выйдет из тисков последним: сначала сними детали.', 'error');
+    w.group.remove(pt.mesh); bunpick(pt.mesh); w.housing = null; w.cables.forEach(c => { w.group.remove(c.mesh); c.mesh.geometry.dispose(); }); w.cables = []; delete pt.ports.trig; if (pt.portMesh && pt.portMesh.trig) { pt.mesh.remove(pt.portMesh.trig); delete pt.portMesh.trig; }
+    w.item = null; trayAdd(sc, pt); sfx('vise'); return say(`${pt.name} снят с ${sc === 'hand' ? 'тисков' : 'стапеля'}.`);
+  }
+  if (pt.screws.some(s => s.state !== 'out')) return say(`${pt.name} держат винты: выкрути их (держи ПКМ на винте${S.skill.screw ? ', Shift+ПКМ — все' : ''}).`, 'error');
+  if (pt.sock === 'barrel' && w.parts.muzzle) return say(`На стволе стоит ${lc(w.parts.muzzle.name)}: сначала сними его.`, 'error');
+  uninstall(w, pt); sfx('slide', .3);
+}
+function uninstall(w, pt) {
+  delete w.parts[pt.sock]; w.cables = w.cables.filter(c => { const keep = c.a[0] !== pt.uid && c.b[0] !== pt.uid; if (!keep) { w.group.remove(c.mesh); c.mesh.geometry.dispose(); } return keep; });
+  bunpick(pt.mesh); w.group.remove(pt.mesh); pt.sock = null;
+  if (pt.kg > HEAVY_KG) { trayAdd('ship', pt); } else trayAdd(w.scale, pt);
+  mark('bench', 'goal');
+}
+function quickStrip() {
+  if (!S.mode) return; if (!S.skill.screw) return say('Быстрая разборка откроется, когда рука запомнит момент: шесть винтов в зелёную зону.', 'error');
+  const w = S.wpn[S.mode], order = ['muzzle', ...Object.keys(w.parts).filter(k => k !== 'muzzle')];
+  order.forEach(k => { const pt = w.parts[k]; if (!pt) return; pt.screws.forEach(s => { s.t = 0; s.state = 'out'; }); uninstall(w, pt); });
+  sfx('ratchet'); say('Разобрано: все детали на коврике, корпус в тисках.');
+}
+// ---------- cables ----------
+function portClick(uid, pid) {
+  const sc = S.mode, w = S.wpn[sc], pt = partByUid(w, uid); if (!pt) return;
+  const [link, dir] = pt.ports[pid];
+  if (!S.cable) {
+    // a connected input gets unplugged first
+    const had = w.cables.filter(c => (c.a[0] === uid && c.a[1] === pid) || (c.b[0] === uid && c.b[1] === pid));
+    if (had.length && dir === 'in') { had.forEach(c => removeCable(w, c)); sfx('unplug'); }
+    S.cable = { uid, pid, link, dir }; sfx('click');
+    return say(`${LINKS[link].name[0].toUpperCase() + LINKS[link].name.slice(1)}: ${dir === 'out' ? 'выход' : 'вход'} «${lc(pt.name)}». Нажми на ${dir === 'out' ? 'вход' : 'выход'} того же цвета.`);
+  }
+  const a = S.cable; S.cable = null;
+  if (a.uid === uid && a.pid === pid) return say('Отменил.');
+  if (a.link !== link) return say(`Цвета не совпадают: ${LINKS[a.link].name} и ${LINKS[link].name}. Красный к красному, синий к синему, жёлтый к жёлтому.`, 'error');
+  if (a.dir === dir) return say(`Оба порта — ${dir === 'out' ? 'выходы' : 'входы'}. Кабель идёт от выхода (крупный шар) ко входу (малый).`, 'error');
+  if (a.uid === uid) return say('Кабель на самого себя ничего не даст.', 'error');
+  const from = a.dir === 'out' ? [a.uid, a.pid] : [uid, pid], to = a.dir === 'out' ? [uid, pid] : [a.uid, a.pid];
+  w.cables.filter(c => c.b[0] === to[0] && c.b[1] === to[1]).forEach(c => removeCable(w, c));
+  const c = { a: from, b: to, link, mesh: null }; w.cables.push(c); cableMesh(w, c);
+  sfx('snap_' + link); flag('cable_' + link); flag('cable'); mark('bench', 'goal', 'course');
+  const ch = compute(w).chains, key = link === 'power' ? 'power' : link === 'heat' ? 'heat' : 'signal';
+  say(`Кабель ${LINKS[link].name}: ${lc(partByUid(w, from[0]).name)} → ${lc(partByUid(w, to[0]).name)}. ${ch[key] ? ch[key].text : ''}`);
+}
+function removeCable(w, c) { w.cables.splice(w.cables.indexOf(c), 1); bunpick(c.mesh); w.group.remove(c.mesh); c.mesh.geometry.dispose(); rebuildCables(w); mark('bench', 'course'); }
+function portPos(w, uid, pid) { const pt = partByUid(w, uid), [, , x, y, z] = pt.ports[pid]; return new T.Vector3(x, y, z).add(pt.mesh.position); }
+// cables read as cables (critique §4.9): 2.5× thicker, routed in an arc over the housing, not through it, with a plug at each end.
+// One material per kind of link, made once; the old tube is freed when the cable is rebuilt.
+const cableMats = {}, plugGeo = new T.CylinderGeometry(1, 1, 1, 10); plugGeo.rotateX(Math.PI / 2);
+const plugMat = std({ color: 0x1e1f21, roughness: .6, metalness: .4 });
+function cableMesh(w, c) {
+  if (c.mesh) { bunpick(c.mesh); w.group.remove(c.mesh); c.mesh.geometry.dispose(); }
+  const u = U(w.scale), a = portPos(w, c.a[0], c.a[1]), b = portPos(w, c.b[0], c.b[1]), d = a.distanceTo(b), r = LINKS[c.link].r * 2.5 * u;
+  // the arc rises over the top of the housing: half its height plus a little, more for long runs
+  const H = w.housing ? housingDef(w.scale, w.housing.p.size) : null, top = H ? H.dims[1] / 2 : 0;
+  const side = c.link === 'power' ? 1 : c.link === 'heat' ? -1 : .4, lift = Math.max(top + .012 * u, Math.max(a.y, b.y) + .01 * u + d * .12);
+  const a1 = a.clone(), b1 = b.clone(); a1.y += .012 * u; b1.y += .012 * u;
+  const m1 = a.clone().lerp(b, .3), m2 = a.clone().lerp(b, .7); m1.y = m2.y = lift; m1.x += side * .014 * u; m2.x += side * .014 * u;
+  const curve = new T.CatmullRomCurve3([a, a1, m1, m2, b1, b], false, 'centripetal'), geo = new T.TubeGeometry(curve, 40, r, 8, false);
+  const mat = cableMats[c.link] || (cableMats[c.link] = new T.MeshStandardMaterial({ color: LINKS[c.link].col, roughness: .5, metalness: .05 }));
+  c.mesh = new T.Mesh(geo, mat); c.mesh.castShadow = false;   // the plug and the arc read without a shadow; four tubes were four draw calls in every lamp redraw
+  for (const [p, q] of [[a, a1], [b, b1]]) { const pl = new T.Mesh(plugGeo, plugMat); pl.scale.set(r * 1.9, r * 1.9, .012 * u); pl.position.copy(p).lerp(q, .5); pl.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), q.clone().sub(p).normalize()); c.mesh.add(pl); }
+  w.group.add(c.mesh); bpick(c.mesh, 'cable:' + w.cables.indexOf(c), 2);
+}
+function rebuildCables(w) { w.cables.forEach(c => cableMesh(w, c)); }
+function cableClick(i) { const w = S.wpn[S.mode], c = w.cables[i]; if (!c) return; removeCable(w, c); sfx('unplug'); say('Кабель снят.'); }
+function setLogic(k, v) { const w = S.wpn[S.mode || 'hand']; w.logic[k] = v; sfx('detent'); if (k === 'cut' && v) flag('logic_cut'); if (k === 'auto' && v) flag('logic_auto'); if (k === 'mode') flag('logic_mode'); mark('bench', 'course'); }
+// ---------- the example from the course: ghosts on the sockets ----------
+let ghostG = null;
+function showExample(on) {
+  S.example = on; const sc = S.mode || 'hand', w = S.wpn[sc];
+  if (ghostG) { ghostG.parent && ghostG.parent.remove(ghostG); ghostG = null; }
+  const ex = lessonExample(); if (!on || !ex || ex.scale !== sc) { mark('bench'); return; }
+  ghostG = new T.Group(); w.group.add(ghostG);
+  const size = w.housing ? w.housing.p.size : ex.size, tmp = { scale: sc, housing: { p: { size } }, parts: {} };
+  if (!w.housing) ghostG.add(buildPartMesh('housing', sc, null, { size }, 'steel', 500, true));
+  for (const [sock, type, p, sid] of ex.parts) {
+    if (w.parts[sock]) continue;
+    let s; if (sock === 'muzzle') { const bx = ex.parts.find(x => x[0] === 'barrel'); tmp.parts.barrel = w.parts.barrel || { type: bx[1], p: bx[2], scale: sc }; s = socketPos(tmp, 'muzzle'); } else s = socketPos(tmp, sock); if (!s) continue;
+    const m = sid ? buildPartMesh(null, sc, sid, {}, null, 500, true) : buildPartMesh(type, sc, null, p || defaultParams(type, sc), 'steel', 500, true); m.position.set(s[0], s[1], s[2]); ghostG.add(m);
+  }
+  mark('bench');
+}
+// ---------- taking the build off the bench: it becomes a weapon with a passport ----------
+const signature = w => JSON.stringify([w.housing && [w.housing.uid], Object.keys(w.parts).sort().map(k => [k, w.parts[k].uid, w.parts[k].screws.map(s => s.state)]), w.cables.map(c => [c.a, c.b]), w.logic]);
+function takeOff() {
+  const sc = S.mode || 'hand', w = S.wpn[sc];
+  if (!w.housing) return say('На тисках пусто.', 'error');
+  const c = compute(w);
+  if (!c.mode) return say('Стрелять нечем: в гнезде ствола пусто (ствол, эмиттер или рельсы).', 'error');
+  if (S.grab) { layoutTray(sc); S.grab = null; }
+  hideRings(w); if (ghostG) showExample(false);
+  let it = w.item; const sig = signature(w);
+  if (!it) { it = { no: S.serial++, scale: sc, rev: 1, sig, log: [] }; S.items.push(it); }
+  else if (it.sig !== sig) { it.rev++; it.sig = sig; it.measured = null; it.proof = null; it.stamp = null; it.broken = null; journal(`${it.name} №${it.no}: изменена сборка, редакция ${it.rev}.`); }
+  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
+  it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
+  it.mag = c.st.mag || 0; it.ammo = it.ammo === undefined || it.sig !== sig ? it.mag : Math.min(it.ammo, it.mag); it.wear = it.wear || 0;
+  w.item = it; it.group = w.group; mark('pass'); lookCollapse(w); putPlate(it);
+  if (sc === 'ship') { S.shipItem = it; sfx('ok'); flag('ship_accepted'); say(`${it.name} №${it.no} принято: заявленные характеристики в паспорте. Пульт справа: ИСПЫТАНИЕ.`); mark('ship', 'goal'); return it; }
+  if (S.hand.length && !canCarry(c.kg)) return;
+  // the build leaves the vise with its group; a fresh build takes its place
+  benchSmall.remove(w.group); S.wpn.hand = newBuild('hand'); it.where = 'в руках';
+  exitBench(); handPush({ kind: 'weapon', item: it }); sfx('clack'); flag('took_off');
+  const bad = Object.values(c.chains).find(x => x.state === 'fail');
+  say(`${it.name} №${it.no}${it.rev > 1 ? ', ред. ' + it.rev : ''}: ${fmt(c.kg, 2)} кг. ${bad ? 'Внимание: ' + bad.text + '. На рубеже будет сухой щелчок.' : 'Огневой рубеж за проёмом в левой стене.'}`);
+  return it;
+}
+function mountItem(it) {
+  const w = it.w; benchSmall.remove(S.wpn.hand.group); S.wpn.hand = w; it.where = 'на тисках';
+  w.group.position.set(0, 0, 0); w.group.rotation.set(0, 0, 0); w.group.scale.setScalar(1);
+  const H = housingDef('hand', w.housing.p.size); w.group.position.set(0, H.dims[1] / 2 + H.grip[1] * .55 - .03, -H.grip[0] - .008);
+  benchSmall.add(w.group); sfx('vise'); say(`${it.name} №${it.no} снова в тисках. Изменишь сборку — паспорт получит новую редакцию.`);
+}
+function poseInHand(it) {
+  const w = it.w, H = housingDef('hand', w.housing.p.size), g = it.group;
+  g.position.set(.13, -.15 + H.dims[1] / 2 + H.grip[1] * .5 - .05, -.34 - H.grip[0]); g.rotation.set(0, .02, 0); g.scale.setScalar(1); it.hold = g.position.clone();
+}
+function muzzleLocal(w) { const b = w.parts.barrel, s = socketPos(w, 'barrel'); return new T.Vector3(s[0], s[1], s[2] + muzzleZ(b) - (w.parts.muzzle ? partLen(w.parts.muzzle) : 0)); }
+function muzzleWorld(it) { it.group.updateMatrixWorld(true); return it.group.localToWorld(muzzleLocal(it.w)); }
+
+// ---------- weapon rack ----------
+function rackAct(i) {
+  const it = S.rack[i], hw = handWeapon();
+  if (it) { if (S.hand.length) return say('Руки заняты.', 'error'); rackSlots[i].remove(it.group); S.rack[i] = null; it.where = 'в руках'; handPush({ kind: 'weapon', item: it }); sfx('pick'); return say(`${it.name} №${it.no}.`); }
+  if (hw) { S.hand.pop(); rackPut(i, hw); handView(); return say(`${hw.name} №${hw.no} в пирамиде.`); }
+  say('Ячейка пустая.');
+}
+function rackPut(i, it) { S.rack[i] = it; it.group.position.set(0, 0, -.2); it.group.rotation.set(0, 0, 0); it.group.scale.setScalar(1); rackSlots[i].add(it.group); it.where = 'в пирамиде'; sfx('clack'); mark('goal'); }
+
+// ---------- range ----------
+const P = { x: 0, z: 5, yaw: 0, pitch: -.04, bob: 0 };
+function inBooth() { return P.x < -12.05 && P.z > RG.z0 && P.z < RG.z1; }
+const ray = new T.Raycaster();
+function rangeFor(it) {
+  if (!S.range || S.range.item !== it || S.range.rev !== it.rev) S.range = { item: it, rev: it.rev, shots: 0, hits: { p10: 0, p25: 0, p50: 0 }, pts25: [], vels: [], beam: 0, heat: 0, over: 0, cold: true, contT: 0, heatMeas: null, full: 0, energy: [], pierced: 0, misses: 0, done: !!it.measured, last: '', reload: 0 };
+  return S.range;
+}
+const fwd = () => { const v = new T.Vector3(0, 0, -1); v.applyQuaternion(camera.quaternion); return v; };
+function aimDir(radius) { const d = fwdFree(); if (radius > 0) { const r = Math.sqrt(rand()) * radius, a = rand() * 6.283, up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), rt = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); d.addScaledVector(up, Math.sin(a) * r).addScaledVector(rt, Math.cos(a) * r).normalize(); } return d; }
+function castRange(origin, dir) { ray.set(origin, dir); ray.far = 120; return ray.intersectObjects(rangeHit, false); }
+// spread at 25 m plus what the hands add: heavy and badly balanced weapons sway
+function spreadRad(it) { const st = it.c.st, sway = Math.max(0, 55 - (st.ergo || 60)) / 60; return st.spread * (1 + sway) * (S.scope ? .85 : 1) / 100 / 25 / 2; }
+function dryFire(it) {
+  sfx('dry'); const c = it.c, bad = Object.entries(c.chains).find(([k, x]) => x.state === 'fail') || [null, { text: (c.issues.find(i => i[0] === 'fail') || [0, 'сборка не готова'])[1] }];
+  const names = { mount: 'КРЕПЁЖ', feed: 'ПОДАЧА', power: 'ЭНЕРГИЯ', heat: 'ТЕПЛО', signal: 'СИГНАЛ' };
+  say(`Сухой щелчок. ${bad[0] ? names[bad[0]] + ': ' : ''}${bad[1].text}. Верни оружие на тиски: нажми на верстак с ним в руках.`, 'error'); flag('dry');
+}
+function trigDown() {
+  const it = handWeapon(); if (!it) return;
+  if (it.broken) return say(`${it.name} №${it.no} — брак после пробы (${it.broken}). Не стреляет.`, 'error');
+  const R = rangeFor(it), c = it.c;
+  if (R.reload > 0) return;
+  if (!c.ready) return dryFire(it);
+  if (c.mode === 'kin' || c.mode === 'hyb') { S.trig = { kind: 'gun', n: c.st.burst ? 3 : c.st.auto ? 999 : 1, next: 0 }; return; }
+  if (c.mode === 'beam') { if (R.over > 0) return say('Перегрев: эмиттер остывает.', 'error'); S.trig = { kind: 'beam', snd: loop('laser') }; R.cold = R.heat < .05; R.contT = 0; return; }
+  if (c.mode === 'rail') { if (!it.ammo) return reloadHint(it); S.trig = { kind: 'charge', c: 0, snd: loop('charge') }; }
+}
+function trigUp() {
+  const tr = S.trig; if (!tr) return; const it = handWeapon();
+  if (tr.kind === 'gun') { if (tr.n === 999) S.trig = null; return; }
+  S.trig = null; if (tr.snd) tr.snd.stop(); if (!it) return;
+  if (tr.kind === 'charge') { coilGlow(it, 0); if (tr.c < .15) { sfx('dud'); return say('Заряд слишком мал: держи до полного.'); } fireRail(it, rangeFor(it), tr.c); }
+  if (tr.kind === 'beam') beamFx(null);
+}
+function reloadHint(it) { sfx('dry'); say('Пусто. R — перезарядка.'); }
+function reload() {
+  const it = handWeapon(); if (!it || !it.mag) return; const R = rangeFor(it); if (R.reload > 0 || it.ammo === it.mag) return;
+  R.reload = 1.4; sfx('reload'); after(1.4, () => { it.ammo = it.mag; R.reload = 0; mark('range'); }); mark('range');
+}
+function gunTick(dt) {
+  const tr = S.trig, it = handWeapon(); if (!it) return; const R = rangeFor(it), st = it.c.st;
+  tr.next -= dt; if (tr.next > 0) return;
+  if (!it.ammo) { S.trig = null; return reloadHint(it); }
+  fireBullet(it, R); tr.n--; tr.next = 60 / st.rate;
+  if (tr.n <= 0) S.trig = null;
+}
+// bullet holes share two geometries and stay at most 60 on the range: the oldest fades first, so a long session never grows memory
+const HOLE = { geo: [new T.CircleGeometry(.012, 10), new T.CircleGeometry(.03, 10)], list: [] };
+function hitMark(pt, big, col) {
+  const m = new T.Mesh(HOLE.geo[big ? 1 : 0], col ? M.scorch : M.hit); m.userData.shared = true; m.position.copy(pt); m.position.x += .025; m.rotation.y = Math.PI / 2; scene.add(m);
+  const f = { o: m, life: 600, t: 0 }; fx.push(f); HOLE.list.push(f); if (HOLE.list.length > 60) { const old = HOLE.list.shift(); old.t = old.life; } return m;
+}
+function registerHit(R, h) {
+  const id = h.object.userData.target;
+  if (R.hits[id] !== undefined) {
+    R.hits[id]++;
+    if (id === 'p25') { const c = plates.p25.position; R.pts25.push([(h.point.z - c.z) * 100, (h.point.y - c.y) * 100]); }
+    plates[id].material.emissive = new T.Color(0xffa040); plates[id].material.emissiveIntensity = .9; after(.12, () => { plates[id].material.emissiveIntensity = 0; });
+    if (!TEST) setTimeout(() => sfx('clack', .5), Math.abs(h.point.x - P.x) / 340 * 1000);
+  } else R.misses++;
+  return id;
+}
+const LAST = { p10: 'попадание 10 м', p25: 'попадание 25 м', p50: 'попадание 50 м' };
+function fireBullet(it, R) {
+  const st = it.c.st, origin = camera.getWorldPosition(new T.Vector3()), dir = aimDir(spreadRad(it));
+  let hits = castRange(origin, dir), text = 'мимо', end = origin.clone().addScaledVector(dir, 110);
+  R.shots++; it.ammo--; it.wear++; const vel = st.vel * (1 + (rand() - .5) * .016); R.vels.push(vel); R.energy.push(.5 * SC.hand.calM[it.w.parts.barrel.p.cal] * vel * vel);
+  for (const h of hits) {
+    const id = h.object.userData.target; end = h.point.clone();
+    if (id === 'wall') { hitMark(h.point, false, st.pierce < 40); if (st.pierce >= 40) { R.pierced++; text = `пробил 40 мм (${fmt(st.pierce)} мм)`; continue; } text = `не пробил 40 мм: пули хватает на ${fmt(st.pierce)} мм`; break; }
+    if (id === 'witness') { hitMark(h.point, false); continue; }
+    const rid = registerHit(R, h); hitMark(h.point, false); text = LAST[rid] || 'в вал'; break;
+  }
+  R.last = text; const mz = muzzleWorld(it);
+  if (it.c.mode === 'hyb') { tracer(mz, end, 0x7fd0ff, .006, .12); muzzleFlash(mz, .5, 0x9fdcff); coilGlow(it, 1); after(.08, () => coilGlow(it, 0)); coilRipple(it); sfx('crack', .6); }
+  else { muzzleFlash(mz, it.w.parts.muzzle && it.w.parts.muzzle.type === 'brake' ? .9 : .6, 0xffc070); sfx('shot'); }
+  S.recoil = clamp(st.recoil / 3.5, .25, 2.6); chronoBlink(); flag('shot');
+  if (text.startsWith('пробил')) { flag('pierced'); flag('pierced_' + it.c.mode); }
+  mark('range', 'pass'); checkTest(it, R);
+}
+function fireRail(it, R, c) {
+  const st = it.c.st, origin = camera.getWorldPosition(new T.Vector3()), dir = aimDir(spreadRad(it));
+  const full = c >= .98, pierce = st.pierce * Math.sqrt(c); let hits = castRange(origin, dir), end = origin.clone().addScaledVector(dir, 110), text = 'мимо';
+  R.shots++; it.ammo--; it.wear++; if (full) { R.full++; R.energy.push(st.energy * (1 + (rand() - .5) * .02)); R.vels.push(st.vel * (1 + (rand() - .5) * .01)); }
+  for (const h of hits) {
+    const id = h.object.userData.target; end = h.point.clone();
+    if (id === 'wall') { hitMark(h.point, true, pierce < 40); if (pierce >= 40) { R.pierced++; text = `пробил 40 мм (${fmt(pierce)} мм)`; continue; } text = `не пробил: ${fmt(pierce)} мм из 40, заряд ${Math.round(c * 100)}%`; break; }
+    if (id === 'witness') { hitMark(h.point, true); continue; }
+    const rid = registerHit(R, h); hitMark(h.point, true); text = LAST[rid] || 'в вал'; break;
+  }
+  R.last = text; const mz = muzzleWorld(it); tracer(mz, end, 0x7fd0ff, .02 + .02 * c, .5); muzzleFlash(mz, 1.2 * c + .3, 0x9fdcff);
+  sfx(full ? 'crack' : 'zap'); S.recoil = clamp(st.recoil / 2 * c, .3, 2.8); S.shake = .25 * c; chronoBlink(); flag('shot');
+  if (text.startsWith('не пробил')) say(`Не пробил: ${text.slice(11)}.`);
+  if (text.startsWith('пробил')) { flag('pierced'); flag('pierced_rail'); say(`Пробил сталь 40 мм: ${fmt(pierce)} мм. Свидетель за плитой пробит.`); }
+  mark('range', 'pass'); checkTest(it, R);
+}
+function beamTick(it, R, dt) {
+  const st = it.c.st; let heatRate = st.heatKw > st.diss ? (st.heatKw - st.diss) / st.hcap : 0;
+  R.heat += dt * heatRate; R.beam += dt; R.contT += dt; it.wear += dt * 5;
+  if (S.trig.snd) S.trig.snd.set(R.heat * .4);
+  const origin = camera.getWorldPosition(new T.Vector3()), dir = aimDir(spreadRad(it) * .6), hits = castRange(origin, dir), h = hits[0];
+  const end = h ? h.point : origin.clone().addScaledVector(dir, 100);
+  if (h) { const id = h.object.userData.target; R.last = ({ p10: 'луч на 10 м', p25: 'луч на 25 м', p50: 'луч на 50 м', wall: 'луч на стали' })[id] || 'луч мимо'; if (plates[id]) { plates[id].material.emissive = new T.Color(0xff6a2a); plates[id].material.emissiveIntensity = 1.2; after(.1, () => { plates[id].material.emissiveIntensity = 0; }); } }
+  beamFx(muzzleWorld(it), end, st.beam);
+  const cut = st.cut ? st.cut / 100 : 1;
+  if (R.heat >= cut) {
+    if (R.cold) R.heatMeas = R.contT; S.trig.snd.stop(); S.trig = null; beamFx(null);
+    if (st.cut) { R.heat = cut; R.over = .6; sfx('beep'); say(`Отсечка ${st.cut}%: плата сняла сигнал через ${fmt(R.contT, 1)} с. Эмиттер цел.${R.beam < 4 && !it.measured ? " Отпусти и нажми снова: стенду нужно 4 с луча." : ""}`); flag('cutoff_fired'); }
+    else { R.heat = 1; R.over = 2.4; sfx('hiss'); say(`Перегрев через ${fmt(R.contT, 1)} с непрерывного луча. Эмиттер остывает.`); }
+  }
+  flag('beam'); if (R.contT >= 10 && R.heat < .99) flag('beam10'); mark('range'); checkTest(it, R);
+}
+function checkTest(it, R) {
+  if (R.done || it.measured) return;
+  const st = it.c.st, n = (x, k = .01) => x * (1 + (rand() - .5) * 2 * k), avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const grp = () => { let m = 0; const p = R.pts25; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) m = Math.max(m, Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1])); return m; };
+  let meas = null; const md = it.c.mode;
+  if ((md === 'kin' || md === 'hyb') && R.shots >= 5 && R.hits.p25 >= 3) meas = { vel: avg(R.vels), energy: avg(R.energy), rate: n(st.rate), spread: Math.max(grp(), 1) };
+  if (md === 'beam' && R.beam >= 4) meas = { beam: n(st.beam), over: R.heatMeas || (st.over === Infinity ? Infinity : n(st.over, .03)), spread: n(st.spread, .04) };
+  if (md === 'rail' && R.shots >= 3 && R.full >= 1) meas = { energy: avg(R.energy), vel: avg(R.vels), charge: n(st.charge), spread: R.pts25.length >= 3 ? Math.max(grp(), .8) : n(st.spread, .04) };
+  if (meas) {
+    it.measured = meas; R.done = true; sfx('win'); flag('measured'); flag('measured_' + md); if (it.w.housing.p.size >= 2) flag('measured_' + md + '_2'); if (it.w.parts.logic && md === 'beam' && st.cut) flag('measured_beam_logic');
+    const k = md === 'beam' ? 'beam' : 'vel', dev = Math.abs(meas[k] / (md === 'beam' ? st.beam : st.vel) - 1) * 100;
+    mark('pass', 'range', 'goal'); say(`Испытание пройдено. Стенд намерил ${md === 'beam' ? fmtP(meas.beam) : fmt(meas.vel) + ' м/с'}, предсказание ${md === 'beam' ? fmtP(st.beam) : fmt(st.vel) + ' м/с'}: расхождение ${fmt(dev, 1)}%. Дальше камера пробы у левой стены.`);
+    journal(`${it.name} №${it.no}: испытание на стенде пройдено.`);
+  }
+}
+
+// ---------- proof chamber ----------
+function proofAct() {
+  const it = S.proof.item, hw = handWeapon();
+  if (S.proof.busy) return say('Идёт проба.');
+  if (hw) {
+    if (it) return say('В камере уже стоит оружие.', 'error');
+    if (hw.broken) return say('Это брак: верни его на тиски и замени сгоревшую деталь.', 'error');
+    if (!hw.measured) return say(`Сначала испытание на стенде: проба идёт после замеров.`, 'error');
+    if (hw.proof && hw.proof.ok) return say(`${hw.name} №${hw.no} уже прошёл пробу.`);
+    S.hand.pop(); handView(); S.proof.item = hw; hw.group.position.set(0, 0, 0); hw.group.rotation.set(0, 0, 0); pcMount.add(hw.group); hw.where = 'в камере пробы';
+    sfx('clack'); flag('proof_loaded'); mark('goal'); return say('Закреплено в камере. Пульт за щитом, в двух шагах: красная кнопка, выстрел на 125% давления. Смотри в щель или в картинку камеры.');
+  }
+  if (S.hand.length) return say('Руки заняты.', 'error');
+  if (!it) return say('Камера пуста. Принеси оружие после испытания на стенде.');
+  if (!it.proof) return say('Оружие в камере ждёт пробы: красная кнопка на пульте за щитом.');
+  pcMount.remove(it.group); S.proof.item = null; it.where = 'в руках'; handPush({ kind: 'weapon', item: it }); sfx('pick');
+  say(it.broken ? `Брак: ${it.broken}. Верни на тиски, выкрути сгоревшую деталь и поставь новую. Паспорт получит новую редакцию.` : 'Проба выдержана. Дальше клеймо: пресс справа от камеры.');
+}
+const burnt = std({ color: 0x2a1a14, roughness: .9, metalness: .3, emissive: 0x401006, emissiveIntensity: .8 });
+function burnPart(it, uid) { const pt = partByUid(it.w, uid); if (!pt) return; pt.mesh.traverse(c => { if (c.isMesh) c.material = burnt; }); pt.mesh.scale.setScalar(1.08); pt.burnt = true; }
+function proofFire() {
+  const it = S.proof.item;
+  if (!it) return say('Камера пуста.', 'error');
+  if (S.proof.busy) return;
+  if (it.proof) return say('Проба уже была: забери оружие из камеры.');
+  S.proof.busy = true; sfx('hiss'); mark('goal', 'pip'); S.pipProof = 3.2; lookProofLamp(true);
+  [.5, 1, 1.5].forEach(t => after(t, () => sfx('beep')));
+  after(2, () => {
+    const r = proofEval(it.w, it.c); it.proof = r; S.proof.busy = false; it.wear++; after(1.2, () => lookProofLamp(false));
+    S.slow = .2; S.slowT = 1.1; sfx(r.ok ? 'boom' : 'fail'); if (!TEST) { pcFlash.intensity = 40; after(.15, () => { pcFlash.intensity = 2.2; }); }
+    S.shake = .2; flag('proof_any');
+    const mz = muzzleWorld(it); muzzleFlash(mz, 1.4, 0xffb070);
+    if (r.ok) { sfx('ok'); flag('proof_ok'); say(`Проба 125%: выдержал. Забери ${it.name} №${it.no} и неси под клеймо.`); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
+    else { it.broken = r.why; burnPart(it, r.uid); spark(pcMount.getWorldPosition(new T.Vector3()), 14, 0xffa040); say(`Брак: ${r.why}. Проба называет деталь: замени её и испытай снова.`, 'error'); journal(`${it.name} №${it.no}: брак на пробе, ${r.why}.`); flag('proof_fail'); }
+    mark('pass', 'goal');
+  });
+}
+function stampAct() {
+  const it = handWeapon();
+  if (!it) return say('Под клеймо кладут оружие после пробы.', 'error');
+  if (it.stamp) return say(`Уже стоит клеймо ${it.stamp}.`);
+  if (!it.proof) return say(`Клеймо ставят только после пробы 125%. ${it.measured ? 'Камера пробы рядом.' : 'Сначала стенд, потом проба.'}`, 'error');
+  if (!it.proof.ok) return say('Брак клеймо не получает.', 'error');
+  stampRam.position.y = 1.25; after(.25, () => { stampRam.position.y = 1.85; });
+  grantStamp(it); sfx('stamp'); say(`Клеймо ${it.stamp}. ${it.name} №${it.no} теперь вещь стандарта: паспорт на доске у пирамиды.`);
+}
+function grantStamp(it) { it.stamp = 'СТ-К-' + pad(it.no); putProofMark(it); HERO.wait = .2; HERO.at = typeof performance !== 'undefined' && !TEST ? performance.now() + 200 : 0; HERO.next = it; flag('stamped'); if (it.scale === 'ship') { flag('ship_stamp'); flag('ship_stamp_' + it.mode); } mark('pass', 'goal'); journal(`${it.name} №${it.no}: клеймо ${it.stamp}.`); }
+
+// ---------- ship guns: test, proof, stamp from the pult ----------
+function shipGun() { const w = S.wpn.ship, it = w.item; return it && it.sig === signature(w) ? it : null; }
+function doorTo(open, then) {
+  if (S.door === (open ? 1 : 0)) return then && then();
+  const snd = loop('door'); S.doorT = open ? 1 : 0; sfx('hiss');
+  after(2.4, () => { snd.stop(); S.door = S.doorT; sfx('thud'); if (then) then(); });
+}
+function shipMuzzle() { const w = S.wpn.ship; w.group.updateMatrixWorld(true); return w.group.localToWorld(muzzleLocal(w)); }
+function pultAct(id) {
+  if (S.ship && S.ship.busy) return say('Идёт работа с орудием: дождись конца.');
+  const w = S.wpn.ship, it = shipGun();
+  if (!it) return say(w.housing ? (w.item ? 'Сборка изменилась после приёмки: войди в стапель и нажми «Принять орудие» заново.' : 'Орудие не принято: войди в стапель и нажми «Принять орудие».') : 'На стапеле нет орудия.', 'error');
+  const c = it.c, st = c.st;
+  if (id === 'pult_test') {
+    if (it.broken) return say('Это брак после пробы: замени деталь на стапеле.', 'error');
+    if (it.measured) return say('Испытание уже пройдено: замеры в паспорте. Дальше ПРОБА 125%.');
+    if (!c.ready) { sfx('dry'); const bad = Object.values(c.chains).find(x => x.state === 'fail'); return say(`Орудие не готово: ${bad ? bad.text : 'есть ошибка в сборке'}.`, 'error'); }
+    S.ship = { item: it, busy: true, pts: [], vels: [], energy: [], shots: 0, beam: 0, phase: 'Открываю створ' }; mark('ship'); S.pipShip = 1;
+    say(`Испытание ${it.name}: открываю створ, цель — остов «Борей» в 320 м.`);
+    doorTo(true, () => shipSalvo(it, () => {
+      const R = S.ship, avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0; let g = 0;
+      for (let i = 0; i < R.pts.length; i++) for (let j = i + 1; j < R.pts.length; j++) g = Math.max(g, Math.hypot(R.pts[i][0] - R.pts[j][0], R.pts[i][1] - R.pts[j][1]));
+      it.measured = c.mode === 'beam' ? { beam: st.beam * (1 + (rand() - .5) * .02), over: st.over, spread: st.spread } : { energy: avg(R.energy), vel: avg(R.vels), rate: st.rate, charge: st.charge, spread: Math.max(g * 300 / HULK.x, 1) };
+      R.busy = false; R.phase = 'Испытание пройдено'; S.pipShip = 0; sfx('win'); flag('ship_measured'); mark('ship', 'pass', 'goal');
+      say(`Испытание пройдено: ${R.shots || 1} ${c.mode === 'beam' ? 'импульс' : 'выстрелов'}. Дальше ПРОБА 125%.`); journal(`${it.name} №${it.no}: испытание у створа пройдено.`);
+    }));
+    return;
+  }
+  if (id === 'pult_proof') {
+    if (!it.measured) return say('Сначала ИСПЫТАНИЕ: проба идёт после замеров.', 'error');
+    if (it.proof) return say(it.proof.ok ? 'Проба уже выдержана. Дальше КЛЕЙМО.' : 'Проба не выдержана: замени деталь на стапеле.');
+    S.ship = Object.assign(S.ship || {}, { item: it, busy: true, phase: 'Проба 125%' }); mark('ship');
+    say('Проба 125%: один выстрел усиленным зарядом в улавливатель за створом.');
+    [.4, .8, 1.2].forEach(t => after(t, () => sfx('beep')));
+    after(1.6, () => {
+      const r = proofEval(w, c); it.proof = r; S.ship.busy = false; muzzleFlash(shipMuzzle(), 4, 0xffc070); sfx(r.ok ? 'boom' : 'fail'); S.shake = .35; S.slow = .25; S.slowT = .8;
+      if (r.ok) { S.ship.phase = 'Проба выдержана'; say('Проба 125%: выдержало. Дальше КЛЕЙМО.'); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
+      else { S.ship.phase = 'Брак'; it.broken = r.why; burnPart(it, r.uid); spark(shipMuzzle(), 20, 0xffa040); say(`Брак: ${r.why}. Замени деталь на стапеле и прими орудие заново.`, 'error'); journal(`${it.name} №${it.no}: брак на пробе, ${r.why}.`); }
+      mark('ship', 'pass', 'goal');
+    });
+    return;
+  }
+  if (id === 'pult_stamp') {
+    if (it.stamp) return say(`Клеймо уже стоит: ${it.stamp}.`);
+    if (!it.proof || !it.proof.ok) return say('Клеймо ставят только после выдержанной пробы.', 'error');
+    grantStamp(it); sfx('stamp'); crateUp(it); if (S.ship) S.ship.phase = 'Модуль стандарта'; mark('ship');
+    say(`Клеймо ${it.stamp}. «${it.name}» в упаковке модуля стандарта: на корабле его ставят в гнездо ${SC.ship.size[w.housing.p.size - 1]} так же быстро, как любой модуль (решение 10).`);
+  }
+}
+function shipSalvo(it, done) {
+  const c = it.c, st = c.st, R = S.ship;
+  if (c.mode === 'kin' || c.mode === 'hyb') { R.phase = 'Очередь'; mark('ship'); const dt = 60 / Math.min(st.rate, 600), n = 10; for (let i = 0; i < n; i++) after(.5 + i * dt, () => shipShot(it)); after(.5 + n * dt + 1.2, done); }
+  else if (c.mode === 'rail') {
+    let t = .3; const n = 3, ch = Math.min(st.charge, 12);
+    for (let i = 0; i < n; i++) { after(t, () => { R.phase = `Заряд ${i + 1} из 3`; R.charging = { t0: S.clock, dur: ch, snd: loop('charge') }; mark('ship'); }); t += ch; after(t, () => { R.charging.snd.stop(); R.charging = null; shipShot(it); }); t += .7; }
+    after(t + .6, done);
+  } else {
+    R.phase = 'Луч'; const dur = Math.min(3, st.over === Infinity ? 3 : st.over); const snd = loop('laser'); R.beamOn = true;
+    after(dur, () => { snd.stop(); R.beamOn = false; beamFx(null); R.shots = 1; done(); });
+  }
+}
+function shipShot(it) {
+  const st = it.c.st, R = S.ship, mz = shipMuzzle();
+  const rad = (st.spread / 100) / 300 / 2, r = Math.sqrt(rand()) * rad, a = rand() * 6.283;
+  const dy = Math.sin(a) * r * HULK.x, dz = Math.cos(a) * r * HULK.x; R.pts.push([dz * 100, dy * 100]);
+  const hit = new T.Vector3(HULK.x - 1.1, mz.y + dy, mz.z + dz), rail = it.c.mode === 'rail';
+  R.shots++; it.wear++; R.vels.push(st.vel * (1 + (rand() - .5) * .016)); R.energy.push(st.energy * (1 + (rand() - .5) * .02));
+  tracer(mz, hit, rail || it.c.mode === 'hyb' ? 0x7fd0ff : 0xffb060, rail ? .09 : .04, rail ? .7 : .25);
+  muzzleFlash(mz, 3, rail ? 0x9fdcff : 0xffc070); it.group.position.x -= 0; sfx(rail ? 'boom' : 'ap'); S.shake = rail ? .3 : .08;
+  after(HULK.x / st.vel, () => hulkImpact(hit, rail ? 3 : 1.4)); mark('ship');
+}
+function hulkImpact(p, s) {
+  if (TEST) return; const sp = new T.Sprite(new T.SpriteMaterial({ map: spriteTex, color: 0xffd090, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  sp.position.copy(p); sp.scale.setScalar(s * 6); scene.add(sp); fx.push({ o: sp, life: .7, t: 0, grow: 1.5 });
+  const scar = new T.Mesh(new T.CircleGeometry(s * .35, 12), new T.MeshBasicMaterial({ color: 0x1a120d, fog: false })); scar.position.copy(p); scar.position.x -= .01; scar.rotation.y = -Math.PI / 2; scene.add(scar);
+}
+const crateMat = std({ color: 0x55663a, roughness: .7, metalness: .2 }), crateShell = new T.MeshBasicMaterial({ color: 0x9bb85a, transparent: true, opacity: .06, depthWrite: false });
+function crateUp(it) {
+  const w = it.w; w.group.updateMatrixWorld(true); const b = new T.Box3().setFromObject(w.group), s = new T.Vector3(); b.getSize(s); const c = new T.Vector3(); b.getCenter(c); w.group.worldToLocal(c);
+  const g = new T.Group(); g.position.copy(c); const L = Math.max(s.x, s.z), H = s.y;
+  // a transport frame, not a debug box (critique §4.10): twelve painted rails and a faint shell, so it reads as a crate
+  const X = Math.min(s.x, s.z) + .3, Y = H + .3, Z = L + .3, t = .05;
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    box(t, Y, t, crateMat, a * X / 2, 0, b * Z / 2, g, false); box(X, t, t, crateMat, 0, a * Y / 2, b * Z / 2, g, false); box(t, t, Z, crateMat, a * X / 2, b * Y / 2, 0, g, false);
+  }
+  const shell = new T.Mesh(new T.BoxGeometry(X, Y, Z), crateShell); shell.renderOrder = 2; g.add(shell);
+  const lab = board(1.3, .32, 512, signDraw(`МОДУЛЬ СТ · ${it.name}`, `№${it.no} · клеймо ${it.stamp}`, '#ece7dc', '#20281c', '#9bb85a'));
+  lab.position.set(0, H / 2 + .3, 0); lab.rotation.y = Math.PI / 2; g.add(lab); lab.userData.redraw();
+  w.group.add(g); it.crate = g;
+}
+function shipBeamTick() {
+  const R = S.ship; if (!R || !R.beamOn) return; const mz = shipMuzzle(), end = new T.Vector3(HULK.x - 1.1, mz.y, mz.z); beamFx(mz, end, R.item.c.st.beam); if (!TEST && rand() < .2) hulkImpact(end, .6);
+}
+
+// ---------- effects ----------
+const fx = [];
+// one flash light for every shot, made once: adding a light per shot recompiles every shader in the scene (critique §4.12)
+const flashLight = new T.PointLight(0xffc070, 0, 8, 2); scene.add(flashLight); let flashFx = null;
+function muzzleFlash(p, k, col) {
+  if (TEST) return; flashLight.color.setHex(col); flashLight.distance = 6 + 4 * k; flashLight.position.copy(p);
+  if (flashFx) { flashFx.t = 0; flashFx.light = 14 * k; } else { flashFx = { o: flashLight, life: .06, t: 0, light: 14 * k, keep: 1 }; fx.push(flashFx); }
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: spriteTex, color: col, blending: T.AdditiveBlending, depthWrite: false })); sp.position.copy(p); sp.scale.setScalar(.18 * k + .06); scene.add(sp); fx.push({ o: sp, life: .07, t: 0 });
+}
+function tracer(a, b, col, r, life) {
+  if (TEST) return; const len = a.distanceTo(b), g = new T.CylinderGeometry(r, r, len, 6, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, -len / 2);
+  const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  m.position.copy(a); m.lookAt(b); m.rotateY(Math.PI); scene.add(m); fx.push({ o: m, life, t: 0, fade: 1 });
+}
+let beamMesh = null, beamSpot = null;
+function beamFx(a, b, kw) {
+  if (TEST) return;
+  if (!beamMesh) {
+    const g = new T.CylinderGeometry(1, 1, 1, 6, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, -.5);
+    beamMesh = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false, fog: false })); scene.add(beamMesh);
+    beamSpot = new T.Sprite(new T.SpriteMaterial({ map: spriteTex, color: 0xff7a3a, blending: T.AdditiveBlending, depthWrite: false, fog: false })); scene.add(beamSpot);
+    beamSpot.add(new T.PointLight(0xff6a2a, 3, 3, 2));
+  }
+  beamMesh.visible = beamSpot.visible = !!a; if (!a) return;
+  const r = clamp(.003 + Math.sqrt(kw || 3) * .0015, .003, .12);
+  beamMesh.position.copy(a); beamMesh.lookAt(b); beamMesh.rotateY(Math.PI); beamMesh.scale.set(r, r, a.distanceTo(b)); beamSpot.position.copy(b); beamSpot.scale.setScalar((.18 + rand() * .12) * (1 + r * 20));
+}
+function coilGlow(it, c) {
+  railGap(it, c);
+  const pt = it.w.parts.cap || it.w.parts.aux && it.w.parts.aux.type === 'cap' && it.w.parts.aux || it.w.parts.muzzle; if (!pt) return;
+  pt.mesh.traverse(x => { if (x.isMesh && x.material.emissive) { if (!x.userData.own) { x.material = x.material.clone(); x.userData.own = 1; } x.material.emissive.setHex(0x3aa8ff); x.material.emissiveIntensity = c * 2.2; } });
+}
+function spark(p, n, col, quiet) {
+  if (TEST) return; for (let i = 0; i < n; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: spriteTex, color: col, blending: T.AdditiveBlending, depthWrite: false })); s.position.copy(p); s.scale.setScalar(.03); scene.add(s); fx.push({ o: s, life: .35 + rand() * .3, t: 0, v: new T.Vector3((rand() - .5) * 2, rand() * 2, (rand() - .5) * 2), g: 1 }); }
+  if (!quiet) sfx('spark');
+}
+function chronoBlink() { chronoLed.material = M.lampC; after(.08, () => { chronoLed.material = M.lampO; }); }
+
+// ---------- hero shot after the stamp (critique §4.11, ref bench_gunsmith_job_complete_hero): ----------
+// two seconds on the finished piece in a dark studio, its stamp in large type, then back to the shop.
+// A separate scene, so the studio lights never touch the shop's shaders.
+const heroScene = new T.Scene(), heroCam = new T.PerspectiveCamera(32, 16 / 9, .01, 200);
+heroScene.background = new T.Color(0x0b0c0e);
+{
+  const key = new T.SpotLight(0xffe2c4, 26, 12, .5, .6, 1.4); key.position.set(-1.4, 2.2, 1.6); heroScene.add(key); heroScene.add(key.target);
+  const rim = new T.DirectionalLight(0x9fc8ff, 1.6); rim.position.set(1.5, 1.2, -2.5); heroScene.add(rim);
+  heroScene.add(new T.HemisphereLight(0x30363d, 0x0a0a0b, .5));
+  const floor = new T.Mesh(new T.CircleGeometry(6, 48), new T.MeshLambertMaterial({ color: 0x0d0e10 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.001; heroScene.add(floor);
+}
+const HERO = { it: null, t: 0, len: 2.2, obj: null, box: null, wait: 0, next: null };
+function heroStart(it) {
+  if (!it || !it.group) return;
+  if (HERO.obj) heroScene.remove(HERO.obj);
+  // three.js copies userData through JSON on clone, and the weapon's nodes carry their game objects there: on a slow
+  // machine the copy took 10 to 35 s (acceptance of v3: the third stamp's hero never came). Clone with userData stripped.
+  const saved = []; it.group.traverse(c => { saved.push([c, c.userData]); c.userData = { tag: c.userData.tag, ring: c.userData.ring }; });
+  let o; try { o = it.group.clone(true); } finally { for (const [c, u] of saved) c.userData = u; }
+  o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.visible = true;
+  // the studio copy keeps only what is drawn: tags, socket rings, sprites and hidden helpers go, so the framing box is the weapon itself
+  const drop = []; o.traverse(c => { const m = c.material; if (c !== o && (c.isSprite || !c.visible || (c.userData && (c.userData.tag || c.userData.ring)) || (m && !Array.isArray(m) && (m.visible === false || (m.transparent && m.opacity < .05))))) drop.push(c); });
+  for (const c of drop) if (c.parent) c.parent.remove(c);
+  heroScene.add(o); o.updateMatrixWorld(true);
+  const b = new T.Box3().setFromObject(o); o.position.y -= b.min.y - .002; o.position.x -= (b.min.x + b.max.x) / 2; o.position.z -= (b.min.z + b.max.z) / 2; o.updateMatrixWorld(true);
+  HERO.box = new T.Box3().setFromObject(o); HERO.pts = weaponPts(null, o); HERO.obj = o; HERO.it = it; HERO.t = 0; heroScene.environment = scene.environment;
+  heroCard(it); heroAim(0);
+}
+function heroAim(k) {
+  if (!HERO.box) return;
+  const sz = HERO.box.getSize(new T.Vector3()), base = sz.x >= sz.z ? 0 : Math.PI / 2;   // look across the weapon's longest horizontal side
+  const a = base - .16 + k * .32, dir = new T.Vector3(Math.sin(a), .18, Math.cos(a)).normalize();   // near profile, slow turn: the silhouette reads, depth doesn't eat the frame
+  const vw = typeof innerWidth === 'number' ? innerWidth : 1600, vh = typeof innerHeight === 'number' ? innerHeight : 900;
+  heroCam.aspect = vw / vh; heroCam.updateProjectionMatrix();
+  const f = (HERO.pts && HERO.pts.length ? fitPoints(HERO.pts, dir, .9, .8, heroCam.aspect, heroCam.fov) : null) || fitDistance(HERO.box, dir, .9, .8, heroCam.aspect, heroCam.fov), d = f.d * (1.04 - .04 * k);
+  heroCam.position.copy(f.c).addScaledVector(dir, d); heroCam.lookAt(f.c); heroCam.updateMatrixWorld();
+}
+function heroCard(it) {
+  if (typeof document === 'undefined') return; const el = document.getElementById('heroCard'); if (!el) return;
+  el.innerHTML = `<div class="hk">Клеймо</div><div class="hs">${it.stamp}</div><div class="hn">${it.name} · №${it.no} · ред. ${it.rev || 1}</div><div class="hp">проба 125% выдержана · паспорт на доске у пирамиды</div>`;
+  el.classList.add('show'); const st = el.parentElement; if (st) st.classList.add('heroon');
+}
+function heroTick(dt) {
+  // real time, not slowed shop time; in the browser the 0.2 s pause runs on the wall clock, because a frame's dt is capped
+  // at 50 ms and on a slow machine four frames can take seconds (acceptance of v3: the third stamp's shot never came)
+  if (HERO.next) { HERO.wait -= dt; const due = HERO.at && typeof performance !== 'undefined' ? performance.now() >= HERO.at : HERO.wait <= 0; if (due || HERO.wait <= 0) { const it = HERO.next; HERO.next = null; HERO.at = 0; try { heroStart(it); } catch (e) { heroEnd(); } } return; }
+  if (!HERO.it) return;
+  HERO.t += dt; heroAim(Math.min(1, HERO.t / HERO.len));
+  if (HERO.t >= HERO.len) heroEnd();
+}
+function heroEnd() {
+  if (HERO.obj) heroScene.remove(HERO.obj); HERO.obj = null; HERO.it = null; HERO.box = null;
+  if (typeof document !== 'undefined') { const el = document.getElementById('heroCard'); if (el) { el.classList.remove('show'); if (el.parentElement) el.parentElement.classList.remove('heroon'); } }
+}
+const heroOn = () => !!HERO.it;
+
+// ---------- the master's course: eight lessons, then a free workshop ----------
+// Each lesson says why, lists steps the game checks by itself, can show a ghost example on the sockets (H),
+// and names a number the bench predicts before the range measures it.
+// A step counts once and for ever: work done before the lesson started (with «Открыть всё» or out of order) is credited,
+// and a step never «un-ticks» when the weapon leaves the vise. Steps marked as hints never hold a lesson back.
+const since = f => S.flags[f] !== undefined;
+const HW = () => S.wpn.hand;
+const sigVia = (w, part) => { const sf = part && signalFrom(w, part); return sf && !sf.dead ? sf : null; };
+function railPowerOk(w) { const B = w.parts.barrel; if (!B || B.type !== 'rails') return false; const pf = powerFrom(w, B); return !!(pf && pf.cap && pf.rate); }
+const LESSONS = [
+  { title: 'Руки и тиски', scale: 'hand',
+    why: 'Всё начинается с корпуса. Он решает, какие гнёзда есть у оружия и какой длины ствол оно удержит. Корпус режут из слитка на фрезерном станке, потом зажимают в тиски.',
+    steps: [
+      ['Возьми слиток стали со стеллажа у задней стены', () => since('took_ingot')],
+      ['Заложи его во фрезерный станок МФ: «Корпус», размер «пистолетный»', () => since('made_housing')],
+      ['Забери корпус с лотка и нажми на малый верстак', () => since('bench_hand')],
+      ['На верстаке нажми на корпус на коврике: он встанет в тиски', () => since('vise_hand')],
+      ['Поверни тиски клавишами A и D, колесо мыши приближает', () => since('swivel'), 'hint'],
+    ], ex: { scale: 'hand', size: 1, parts: [] } },
+  { title: 'Первый выстрел', scale: 'hand',
+    why: 'Ствол, затвор и магазин: самая короткая цепочка выстрела. Каждая деталь встаёт в своё гнездо и держится на винтах. Момент затяжки ты чувствуешь рукой: недотянул — люфт и разброс, перетянул — сорвал резьбу.',
+    steps: [
+      ['Ствол 9 мм на малом токарном станке', () => since('made_barrel')],
+      ['Затвор на фрезерном станке', () => since('made_action')],
+      ['Магазин СТ-М9 с полки стандарта (он встаёт защёлкой)', () => since('installed_feed')],
+      ['Ствол и затвор в гнёзда: деталь в руке, светящееся кольцо, клик', () => since('installed_barrel') && since('installed_action')],
+      ['Винты в зелёную зону: держи ЛКМ на винте, отпусти на 78–96%', () => since('mount_ok')],
+      ['Сними оружие (E) и иди на огневой рубеж в левом проёме', () => since('took_off')],
+      ['Стенд: 5 выстрелов, 3 в плиту 25 м. Сравни с предсказанием', () => since('measured_kin')],
+    ], ex: { scale: 'hand', size: 1, parts: [['barrel', 'barrel', { cal: 1, len: .12 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9']] } },
+  { title: 'Длина и баланс', scale: 'hand',
+    why: 'Длинный ствол дольше разгоняет пулю, но тянет центр тяжести вперёд, и эргономика падает. Приклад и дульный тормоз возвращают управляемость, прицел помогает увидеть кучность.',
+    steps: [
+      ['Карабинный корпус (размер 2) в тисках', () => (HW().housing && HW().housing.p.size >= 2) || since('measured_kin_2')],
+      ['Ствол длиннее 40 см: смотри, как сдвигается баланс на панели', () => (HW().parts.barrel && HW().parts.barrel.type === 'barrel' && HW().parts.barrel.p.len >= .4) || since('measured_kin_2')],
+      ['Приклад и дульный тормоз', () => since('installed_stock') && since('installed_brake')],
+      ['Прицел СТ-4 или СТ-8 с полки', () => since('installed_optic')],
+      ['Стенд: замер карабина. Прицел: ПКМ или Z', () => since('measured_kin_2')],
+    ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'barrel', { cal: 0, len: .5 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag57'], ['stock', 'stock', { len: .28 }], ['muzzle', 'brake', { ports: 4 }], ['optic', null, null, 'scope']] } },
+  { title: 'Энергия и тепло', scale: 'hand',
+    why: 'Лазеру не нужны патроны: ему нужны ток, команда и отвод тепла. Эти три связи проводишь ты сам. Красный кабель — питание, жёлтый — сигнал, синий — тепло. Кабель идёт от выхода (крупный шар) ко входу (малый).',
+    steps: [
+      ['Эмиттер на намоточном станке, медь даёт лучший КПД', () => since('made_emitter')],
+      ['Радиатор на фрезерном станке', () => since('made_cooler')],
+      ['Карабинный корпус: эмиттер в гнездо ствола, ячейка СТ-ЯП в питание, радиатор сверху', () => since('installed_emitter') && since('installed_power') && since('installed_cooler')],
+      ['Красный: выход ячейки → вход эмиттера', () => since('cable_power')],
+      ['Жёлтый: спуск на корпусе → вход сигнала эмиттера', () => since('cable_signal')],
+      ['Синий: эмиттер → радиатор', () => since('cable_heat')],
+      ['Стенд: 4 секунды луча, держи ЛКМ', () => since('measured_beam')],
+    ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'emitter', { turns: 6 }], ['power', null, null, 'cell'], ['cool', 'cooler', { fins: 8 }], ['muzzle', 'lens', {}]] } },
+  { title: 'Логика', scale: 'hand',
+    why: 'Плата встаёт между спуском и потребителем и решает, когда стрелять. Отсечка по нагреву снимает сигнал раньше, чем эмиттер перегреется. У автомата плата даёт очередь по три, у рельс — автоспуск на полном заряде.',
+    steps: [
+      ['Плата управления на намоточном станке', () => since('made_logic')],
+      ['Плата в боковое гнездо корпуса', () => since('installed_logic')],
+      ['Жёлтый: спуск → вход платы, выход платы → эмиттер', () => { const w = HW(), B = w.parts.barrel, sf = sigVia(w, B); return !!(sf && sf.logic) || since('measured_beam_logic'); }],
+      ['Включи отсечку на панели верстака: 80%', () => since('logic_cut')],
+      ['Стенд: держи луч, пока плата не снимет сигнал', () => since('cutoff_fired') && since('measured_beam_logic')],
+    ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'emitter', { turns: 6 }], ['power', null, null, 'cell'], ['cool', 'cooler', { fins: 8 }], ['logic', 'logic', {}], ['muzzle', 'lens', {}]] } },
+  { title: 'Конденсатор и рельсы', scale: 'hand',
+    why: 'Рельсам нужен удар тока, которого ячейка не даёт сразу. Конденсатор копит заряд и отдаёт его разом. Сведение рельс — это ровная затяжка четырёх винтов: криво затянул — болванка уходит в сторону и теряет энергию.',
+    steps: [
+      ['Рельсы (вольфрам-медь лучше всего) и конденсатор на 5–6 секций', () => since('made_rails') && since('made_cap')],
+      ['Корпус от карабинного: рельсы, затвор, кассета СТ-КБ, конденсатор, ячейка СТ-ЯП2', () => since('installed_rails') && since('installed_cap') && since('installed_feed')],
+      ['Красный: ячейка → конденсатор → рельсы', () => railPowerOk(HW()) || since('measured_rail')],
+      ['Жёлтый: спуск → конденсатор, можно через плату', () => { const w = HW(), B = w.parts.barrel; const pf = B && B.type === 'rails' && powerFrom(w, B); return !!(pf && pf.cap && sigVia(w, pf.cap)) || since('measured_rail'); }],
+      ['Сведение 0,80 и выше: все четыре винта ровно в зелёной зоне', () => since('aligned')],
+      ['Пробей сталь 40 мм полным зарядом', () => since('pierced_rail')],
+      ['Стенд: 3 выстрела, один полным зарядом', () => since('measured_rail')],
+    ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'rails', { len: .7 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'magS'], ['cap', 'cap', { size: 6 }], ['power', null, null, 'cell2'], ['cool', 'cooler', { fins: 6 }], ['logic', 'logic', {}]] } },
+  { title: 'Проба и паспорт', scale: 'hand',
+    why: 'Проба стреляет на 125% давления. Если узел не выдержит, сгорит именно он, и паспорт назовёт его. Клеймо СТ-К ставят только после пробы: тогда оружие становится вещью стандарта с историей.',
+    steps: [
+      ['Неси испытанное оружие в камеру пробы у левой стены', () => since('proof_loaded')],
+      ['Пульт за щитом, красная кнопка: проба 125%', () => since('proof_any')],
+      ['Брак? Верни на тиски, замени названную деталь, испытай снова', () => since('proof_ok')],
+      ['Клеймо на прессе рядом', () => since('stamped')],
+    ], ex: null },
+  { title: 'Корабельный калибр', scale: 'ship',
+    why: 'Тот же порядок в масштабе корабля. Детали тяжелее 25 кг носит таль, гнёзда крупнее, проверка идёт у створа по остову в 320 м. После клейма орудие уходит в упаковке модуля стандарта: на корабле его ставят быстро, как любой модуль (решение 10).',
+    steps: [
+      ['Лафет S1 на крупном обрабатывающем центре', () => since('made_ship_housing')],
+      ['Ствол и затвор там же. Таль сама несёт их на ложемент', () => since('made_ship_barrel') && since('made_ship_action')],
+      ['Короб СТ-К с поддона в углу: таль', () => since('installed_feed') && S.wpn.ship.parts.feed],
+      ['Стапель: лафет, ствол, затвор, короб, винты в зелёную зону', () => since('bench_ship') && S.wpn.ship.housing && compute(S.wpn.ship).ready],
+      ['«Принять орудие» на панели стапеля', () => since('ship_accepted')],
+      ['Пульт у створа: ИСПЫТАНИЕ', () => since('ship_measured')],
+      ['Пульт: ПРОБА 125% и КЛЕЙМО', () => since('ship_stamp')],
+    ], ex: { scale: 'ship', size: 1, parts: [['barrel', 'barrel', { cal: 1, len: 2.6 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'belt']] } },
+];
+const FREE = { title: 'Свободная мастерская', scale: 'hand',
+  why: 'Чертежей нет: любая сборка, которую держат гнёзда и физика. Катушка-ускоритель открыта. Испытания ниже — для тех, кто хочет проверить руку.',
+  steps: [
+    ['Гаусс: ствол, катушка на дуле, конденсатор, плата', () => !!S.flags.measured_hyb],
+    ['Лазер, который держит луч 10 с без перегрева', () => !!S.flags.beam10],
+    ['Кинетика, которая пробивает сталь 40 мм', () => !!S.flags.pierced_kin],
+    ['Корабельный рельсотрон или лазерная батарея с клеймом', () => !!(S.flags.ship_stamp_rail || S.flags.ship_stamp_beam)],
+  ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'barrel', { cal: 1, len: .4 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9'], ['muzzle', 'coil', { turns: 4 }], ['cap', 'cap', { size: 3 }], ['power', null, null, 'cell2'], ['logic', 'logic', {}]] }, free: true };
+S.course.t0 = 0;
+const lesson = () => LESSONS[S.course.i] || FREE;
+const lessonExample = () => lesson().ex;
+S.course.got = {};
+function stepOk(L, i) {
+  const key = (L.free ? 'F' : S.course.i) + ':' + i; if (S.course.got[key]) return true;
+  let ok = false; try { ok = !!L.steps[i][1](); } catch (e) { ok = false; }
+  if (ok) S.course.got[key] = S.clock; return ok;
+}
+const isHint = s => s[2] === 'hint';
+function firstOpen(L) { const i = L.steps.findIndex((s, k) => !isHint(s) && !stepOk(L, k)); return i; }
+function lessonStep() { const L = lesson(); if (L.free) return null; const i = firstOpen(L); return i >= 0 ? L.steps[i][0] : null; }
+function courseTick() {
+  const L = lesson(); if (L.free) return;
+  L.steps.forEach((s, k) => stepOk(L, k));
+  if (firstOpen(L) < 0) {
+    if (!S.course.doneT) { S.course.doneT = S.clock; sfx('win'); say(`Урок «${L.title}» пройден.`); mark('course'); }
+    else if (S.clock - S.course.doneT > 1.6) nextLesson();
+  }
+}
+function nextLesson() {
+  S.course.i++; S.course.doneT = 0; S.course.t0 = S.clock; if (S.example) showExample(false);
+  const L = lesson(); sfx('ok'); mark('course', 'goal', 'cards');
+  say(L.free ? 'Курс пройден. Мастерская свободна: катушка-ускоритель открыта, испытания на доске.' : `Урок ${S.course.i + 1}: ${L.title}. ${L.why.split('. ')[0]}.`);
+  journal(L.free ? 'Курс мастера пройден.' : `Урок ${S.course.i + 1}: ${L.title}.`);
+}
+function skipLesson() { if (S.course.i < LESSONS.length) nextLesson(); }
+// the number the bench predicts, in one line; the range then measures it
+function predictLine(w) {
+  const c = compute(w); if (!c.mode) return null; const s = c.st;
+  if (c.mode === 'kin' || c.mode === 'hyb') return `скорость ${fmt(s.vel)} м/с, пробитие ${fmt(s.pierce)} мм, кучность ${fmt(s.spread, 1)} см`;
+  if (c.mode === 'beam') return `луч ${fmtP(s.beam)}, до перегрева ${s.over === Infinity ? 'не перегреется' : fmt(s.over, 1) + ' с'}${s.cut ? `, отсечка ${s.cut}%` : ''}`;
+  return `энергия ${fmtE(s.energy)}, пробитие ${fmt(s.pierce)} мм, сведение ${fmt(s.align, 2)}`;
+}
+const LESSON_MODE = [null, 'kin', 'kin', 'beam', 'beam', 'rail', 'any', 'any'];
+function coursePredict() {
+  const L = lesson(); if (L.free) return null; const want = LESSON_MODE[S.course.i]; if (!want) return null;
+  const hw = handWeapon(), w = hw ? hw.w : S.wpn[L.scale]; if (!w || !w.housing) return null;
+  const m = compute(w).mode; if (!m || (want !== 'any' && m !== want)) return null; return predictLine(w);
+}
+function drawCourse(g, w, h) {
+  const L = lesson(), n = LESSONS.length;
+  panel(g, w, h, L.free ? 'СВОБОДНАЯ МАСТЕРСКАЯ' : `КУРС МАСТЕРА · УРОК ${S.course.i + 1} ИЗ ${n}`, '#9bb85a', L.free ? 'чертежей нет' : L.title);
+  // progress pips
+  for (let i = 0; i < n; i++) { g.fillStyle = i < S.course.i ? '#7fc89a' : i === S.course.i ? '#f2b45a' : '#2c3640'; g.fillRect(w * .03 + i * w * .118, h * .16, w * .1, h * .018); }
+  if (!L.free) txt(g, L.title, w * .03, h * .25, h * .065, INK, 600);
+  // why, wrapped
+  g.font = `500 ${h * .038}px ${FONT}`; const words = L.why.split(' '); let line = '', y = L.free ? h * .26 : h * .33; const lines = [];
+  for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > w * .94) { lines.push(line); line = wd; } else line = t; } lines.push(line);
+  lines.slice(0, 4).forEach(l => { txt(g, l, w * .03, y, h * .038, '#b9c2ca'); y += h * .05; });
+  y += h * .02;
+  const first = firstOpen(L);
+  L.steps.forEach((s, i) => { const ok = stepOk(L, i); const col = ok ? GREEN : i === first ? AMBER : GREY; txt(g, ok ? '✓' : i === first ? '▸' : '○', w * .03, y, h * .045, col, 700); txt(g, s[0], w * .07, y, h * .04, ok ? '#8fa0ad' : i === first ? INK : '#9aa6b0', i === first ? 600 : 500); y += h * .062; });
+  const pr = coursePredict(); if (pr && !L.free) { g.fillStyle = '#1a222c'; g.fillRect(w * .02, h * .9, w * .96, h * .08); txt(g, 'Расчёт верстака: ' + pr, w * .04, h * .94, h * .036, '#8fd3e0', 600); }
+  else if (S.course.doneT) { g.fillStyle = '#24402f'; g.fillRect(w * .02, h * .9, w * .96, h * .08); txt(g, 'Урок пройден', w * .5, h * .94, h * .045, GREEN, 700, FONT, 'center'); }
+}
+function courseHtml() {
+  if (TEST) return; const el = $('course'); if (!el) return; const L = lesson(), first = firstOpen(L);
+  const pr = coursePredict();
+  el.innerHTML = `<div class="ch"><b>${L.free ? 'Свободная мастерская' : `Урок ${S.course.i + 1} из ${LESSONS.length} · ${L.title}`}</b><button data-c="min">${S.courseMin ? '▾' : '▴'}</button></div>`
+    + (S.courseMin ? '' : `<p class="why">${L.why}</p><ol>${L.steps.map((s, i) => `<li class="${stepOk(L, i) ? 'ok' : i === first ? 'now' : isHint(s) ? 'hint' : ''}">${s[0]}${isHint(s) ? ' <i>по желанию</i>' : ''}</li>`).join('')}</ol>`
+    + (pr ? `<p class="pr">Расчёт верстака: ${pr}. Стенд проверит.</p>` : '')
+    + `<div class="cb">${L.ex ? `<button data-c="ex">${S.example ? 'Скрыть пример' : 'Пример на гнёздах'} (H)</button>` : ''}${L.free ? '' : '<button data-c="skip">Пропустить урок</button>'}</div>`);
+}
+
+// ---------- drawing the boards ----------
+function txt(g, s, x, y, size, color = '#d9d4c8', weight = 500, font = FONT, align = 'left') { g.fillStyle = color; g.font = `${weight} ${size}px ${font}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y); g.textAlign = 'left'; }
+function panel(g, w, h, title, accent = '#f08a4b', sub) {
+  g.fillStyle = '#0f151c'; g.fillRect(0, 0, w, h); g.fillStyle = '#1a222c'; g.fillRect(0, 0, w, h * .13); g.fillStyle = accent; g.fillRect(0, 0, w * .012, h);
+  txt(g, title, w * .03, h * .066, h * .075, '#ece7dc', 600); if (sub) txt(g, sub, w * .97, h * .066, h * .05, '#8fa0ad', 500, FONT, 'right');
+}
+function bar(g, x, y, w, h, p, col = '#f08a4b') { g.fillStyle = '#26303b'; g.fillRect(x, y, w, h); g.fillStyle = col; g.fillRect(x, y, w * clamp(p, 0, 1), h); }
+const GREEN = '#7fc89a', AMBER = '#f2b45a', GREY = '#7d8a96', RED = '#e0644a', INK = '#ece7dc';
+// declared against measured, per mode: [key, label, format, better]
+const CMP = {
+  kin: [['vel', 'Скорость, м/с', v => fmt(v), 1], ['energy', 'Энергия', fmtE, 1], ['rate', 'Темп, выстр/мин', v => fmt(v), 1], ['spread', 'Кучность, см', v => fmt(v, 1), -1]],
+  beam: [['beam', 'Луч', fmtP, 1], ['over', 'До перегрева, с', v => v === Infinity ? '∞' : fmt(v, 1), 1], ['spread', 'Пятно, см', v => fmt(v, 1), -1]],
+  rail: [['energy', 'Энергия', fmtE, 1], ['vel', 'Скорость, м/с', v => fmt(v), 1], ['charge', 'Заряд, с', v => fmt(v, 2), -1], ['spread', 'Кучность, см', v => fmt(v, 1), -1]],
+};
+CMP.hyb = CMP.kin;
+const cmpOk = (row, d, m) => m == null ? null : row[3] > 0 ? m >= d * .97 : m <= d * 1.03;
+function drawMachine(g, w, h, id) {
+  const m = machines[id], mc = MACHINES[id]; panel(g, w, h, mc.short.toUpperCase(), '#6db3c0', m && m.out.length ? `лоток: ${m.out.length}` : '');
+  if (!m) return; const L = h * .16;
+  if (m.job) { txt(g, m.job.name, w * .05, h * .32, L * .55, INK, 600); txt(g, `${MATS[m.job.mat].name} Q${m.job.q}`, w * .05, h * .52, L * .5, '#b9c2ca'); bar(g, w * .05, h * .66, w * .9, h * .1, m.job.t / m.job.dur, AMBER); txt(g, `ещё ${Math.ceil(m.job.dur - m.job.t)} с`, w * .95, h * .86, L * .45, AMBER, 500, MONO, 'right'); }
+  else if (m.out.length) { txt(g, 'Готово', w * .05, h * .34, L * .7, GREEN, 600); txt(g, 'забери с лотка', w * .05, h * .56, L * .5, '#b9c2ca'); }
+  else { txt(g, mc.scale === 'ship' && !shipOpen() ? 'Урок 8' : 'Свободен', w * .05, h * .34, L * .7, GREY, 600); txt(g, mc.makes.map(t => lc(TYPES[t].name)).join(', '), w * .05, h * .56, L * .4, '#8fa0ad'); txt(g, 'материал в руке → нажми', w * .05, h * .76, L * .4, '#8fa0ad'); }
+}
+function drawRangeTablo(g, w, h) {
+  const it = handWeapon() || (S.range && S.range.item), R = it && rangeFor(it);
+  panel(g, w, h, 'СТЕНД · ' + (it ? `${it.name} №${it.no}` : 'возьми оружие в руки и встань на рубеж'), '#f2c14e', it ? (it.measured ? 'ИСПЫТАНИЕ ПРОЙДЕНО' : 'идёт испытание') : '');
+  if (!it) { txt(g, 'Кинетика: 5 выстрелов, из них 3 в плиту 25 м.', w * .04, h * .3, h * .06); txt(g, 'Лазер: 4 секунды луча. Рельсы: 3 выстрела, хотя бы один полным зарядом.', w * .04, h * .42, h * .06); txt(g, 'Сталь 40 мм справа: пробитие. Свидетель за ней покажет дыру.', w * .04, h * .54, h * .06); return; }
+  const m = it.measured, L = h * .1, md = it.mode; let y = h * .24;
+  const row = (k, a, b, col = INK) => { txt(g, k, w * .04, y, L * .55, '#b9c2ca'); txt(g, a, w * .38, y, L * .6, col, 600, MONO, 'right'); if (b) txt(g, b, w * .41, y, L * .45, GREY); y += L; };
+  if (md === 'kin' || md === 'hyb') { row('Выстрелов', String(R.shots), it.mag ? `в магазине ${it.ammo}/${it.mag}` : ''); row('Хронограф', R.vels.length ? fmt(R.vels[R.vels.length - 1]) : '—', 'м/с'); row('Плиты 10 / 25 / 50 м', `${R.hits.p10} / ${R.hits.p25} / ${R.hits.p50}`); row('Сталь 40 мм', R.pierced ? `пробита ×${R.pierced}` : 'цела'); row('Последний', R.last || '—'); }
+  if (md === 'beam') { row('Луч всего', fmt(R.beam, 1), 'с'); row('Нагрев', Math.round(R.heat * 100) + '%', R.over > 0 ? 'остывает' : '', R.heat > .8 ? RED : INK); row('Непрерывно', fmt(R.contT, 1), 'с'); row('Перегрев от холодного', R.heatMeas ? fmt(R.heatMeas, 1) : '—', 'с'); row('Последний', R.last || '—'); }
+  if (md === 'rail') { const c = S.trig && S.trig.kind === 'charge' ? S.trig.c : 0; row('Заряд', Math.round(c * 100) + '%', c >= .98 ? 'ПОЛНЫЙ' : '', c >= .98 ? '#7fd0ff' : INK); row('Выстрелов / полных', `${R.shots} / ${R.full}`, `кассета ${it.ammo}/${it.mag}`); row('Хронограф', R.vels.length ? fmt(R.vels[R.vels.length - 1]) : '—', 'м/с'); row('Сталь 40 мм', R.pierced ? `пробита ×${R.pierced}` : 'цела'); row('Последний', R.last || '—'); }
+  const cx = w * .58, cy = h * .58, r = h * .3; g.strokeStyle = '#3c4753'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx + r, cy); g.moveTo(cx, cy - r); g.lineTo(cx, cy + r); g.stroke();
+  txt(g, 'плита 25 м, Ø40 см', cx, cy + r + h * .06, h * .045, GREY, 500, FONT, 'center');
+  for (const p of R.pts25) { g.fillStyle = AMBER; g.beginPath(); g.arc(cx + p[0] / 20 * r, cy - p[1] / 20 * r, h * .014, 0, 7); g.fill(); }
+  let y2 = h * .24; txt(g, 'заявлено', w * .86, h * .17, h * .04, GREY, 500, FONT, 'right'); txt(g, 'измерено', w * .97, h * .17, h * .04, GREY, 500, FONT, 'right');
+  for (const row of CMP[md]) { const dv = it.declared[row[0]], mv = m && m[row[0]], ok = cmpOk(row, dv, mv); txt(g, row[1], w * .69, y2, h * .04, '#b9c2ca'); txt(g, dv == null ? '—' : row[2](dv), w * .86, y2, h * .043, INK, 500, MONO, 'right'); txt(g, mv == null ? '—' : row[2](mv), w * .97, y2, h * .043, ok == null ? GREY : ok ? GREEN : AMBER, 600, MONO, 'right'); y2 += h * .075; }
+  const need = md === 'beam' ? `нужно: 4 с луча (${fmt(Math.min(R.beam, 4), 1)}/4)` : md === 'rail' ? `нужно: 3 выстрела (${Math.min(R.shots, 3)}/3), один полным зарядом (${Math.min(R.full, 1)}/1)` : `нужно: 5 выстрелов (${Math.min(R.shots, 5)}/5), 3 в плиту 25 м (${Math.min(R.hits.p25, 3)}/3)`;
+  g.fillStyle = m ? '#24402f' : '#1a222c'; g.fillRect(w * .02, h * .88, w * .96, h * .1); txt(g, m ? 'Замеры в паспорте. Дальше: камера пробы у левой стены.' : need, w * .5, h * .93, h * .05, m ? GREEN : AMBER, 600, FONT, 'center');
+}
+function drawShipTablo(g, w, h) {
+  const it = S.wpn.ship.item, R = S.ship && S.ship.item === it ? S.ship : null;
+  panel(g, w, h, 'СТВОР · ' + (it ? `${it.name} №${it.no}` : 'на стапеле нет принятого орудия'), '#6db3c0', R ? R.phase : '');
+  if (!it) { txt(g, 'Собери орудие на стапеле и нажми «Принять орудие».', w * .04, h * .3, h * .055); txt(g, 'Пульт ниже: испытание у створа, проба 125%,', w * .04, h * .4, h * .055); txt(g, 'клеймо и упаковка в модуль стандарта.', w * .04, h * .5, h * .055); return; }
+  const m = it.measured; let y = h * .24;
+  txt(g, 'заявлено', w * .5, h * .17, h * .04, GREY, 500, FONT, 'right'); txt(g, 'измерено', w * .64, h * .17, h * .04, GREY, 500, FONT, 'right');
+  for (const row of CMP[it.mode]) { const dv = it.declared[row[0]], mv = m && m[row[0]], ok = cmpOk(row, dv, mv); txt(g, row[1], w * .03, y, h * .045, '#b9c2ca'); txt(g, dv == null ? '—' : row[2](dv), w * .5, y, h * .05, INK, 500, MONO, 'right'); txt(g, mv == null ? '—' : row[2](mv), w * .64, y, h * .05, ok == null ? GREY : ok ? GREEN : AMBER, 600, MONO, 'right'); y += h * .085; }
+  if (R && R.charging) bar(g, w * .03, h * .7, w * .61, h * .05, (S.clock - R.charging.t0) / R.charging.dur, '#7fd0ff');
+  [['Испытание', !!m], ['Проба 125%', it.proof ? (it.proof.ok ? 'ok' : 'брак') : null], ['Клеймо', it.stamp]].forEach(([k, ok], i) => { const x = w * .03 + i * w * .21; txt(g, (ok === 'брак' ? '✕ ' : ok ? '✓ ' : '○ ') + k, x, h * .85, h * .05, ok === 'брак' ? RED : ok ? GREEN : GREY, 600); });
+  const cx = w * .83, cy = h * .52, r = h * .3; g.strokeStyle = '#3c4753'; g.lineWidth = 3; g.strokeRect(cx - r * 1.3, cy - r * .7, r * 2.6, r * 1.4); g.beginPath(); g.arc(cx, cy, r * .5, 0, 7); g.stroke();
+  txt(g, 'остов «Борей», 320 м · круг 1 м', cx, cy + r * .9, h * .04, GREY, 500, FONT, 'center');
+  if (R && R.pts) for (const p of R.pts) { g.fillStyle = it.mode === 'rail' ? '#7fd0ff' : AMBER; g.beginPath(); g.arc(cx + p[0] / 100 * r, cy - p[1] / 100 * r, h * .016, 0, 7); g.fill(); }
+}
+function lifeOf(it) { const s = it.declared; return it.mode === 'rail' ? [s.railLife, 'выстрелов рельс'] : it.mode === 'beam' ? [null, ''] : [s.life, 'выстрелов']; }
+function drawPassport(g, x, y, w, h, it) {
+  g.fillStyle = it.broken ? '#e3d3cc' : '#ebe5d6'; g.fillRect(x, y, w, h); g.strokeStyle = '#b9ae96'; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
+  const dk = '#262320', L = h * .07; txt(g, 'ПАСПОРТ ВЕЩИ' + (it.rev > 1 ? ` · РЕД. ${it.rev}` : ''), x + w * .05, y + L * .9, L * .45, '#7a6f5c', 600);
+  txt(g, `${it.name} №${it.no}`, x + w * .05, y + L * 1.8, L * .62, dk, 700); txt(g, `${fmt(it.kg, it.kg < 10 ? 2 : 0)} кг · ${it.where}`, x + w * .05, y + L * 2.6, L * .45, '#5c5446');
+  const sx = x + w * .84, sy = y + L * 1.8; g.save(); g.translate(sx, sy); g.rotate(-.2);
+  if (it.stamp) { g.strokeStyle = '#2f5ea8'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, L * 1.1, 0, 7); g.stroke(); txt(g, 'СТ-К', 0, -L * .3, L * .5, '#2f5ea8', 700, FONT, 'center'); txt(g, pad(it.no), 0, L * .35, L * .45, '#2f5ea8', 600, MONO, 'center'); }
+  else if (it.broken) { g.strokeStyle = '#b03a2a'; g.lineWidth = 4; g.strokeRect(-L * 1.3, -L * .5, L * 2.6, L); txt(g, 'БРАК', 0, 0, L * .6, '#b03a2a', 700, FONT, 'center'); }
+  else txt(g, 'без клейма', 0, 0, L * .45, '#8a8170', 600, FONT, 'center');
+  g.restore();
+  let yy = y + L * 3.6; txt(g, 'заявлено', x + w * .7, yy, L * .4, '#7a6f5c', 600, FONT, 'right'); txt(g, 'измерено', x + w * .95, yy, L * .4, '#7a6f5c', 600, FONT, 'right'); yy += L * .8;
+  for (const row of CMP[it.mode]) {
+    const dv = it.declared[row[0]], mv = it.measured && it.measured[row[0]], ok = cmpOk(row, dv, mv);
+    txt(g, row[1], x + w * .05, yy, L * .45, dk); txt(g, dv == null ? '—' : row[2](dv), x + w * .7, yy, L * .46, dk, 500, MONO, 'right');
+    txt(g, mv == null ? '—' : row[2](mv), x + w * .95, yy, L * .46, ok == null ? '#8a8170' : ok ? '#2e7a4a' : '#a5601c', 600, MONO, 'right'); yy += L * .72;
+  }
+  yy += L * .2; g.fillStyle = '#c9bea6'; g.fillRect(x + w * .05, yy - L * .4, w * .9, 1.5);
+  txt(g, 'Проба: ' + (it.proof ? (it.proof.ok ? '125% · выдержал' : 'брак, ' + it.proof.why) : '—'), x + w * .05, yy, L * .43, it.proof && !it.proof.ok ? '#b03a2a' : dk); yy += L * .65;
+  const [life, unit] = lifeOf(it); txt(g, life ? `Износ: ${Math.round(it.wear)} из ${life} ${unit} · только от событий` : `Износ: ${Math.round(it.wear)} условных единиц луча · только от событий`, x + w * .05, yy, L * .4, dk); yy += L * .65;
+  txt(g, `Узлов ${it.parts.length}: ${it.parts.slice(1, 4).map(s => s.split(',')[0]).join(', ')}${it.parts.length > 4 ? '…' : ''}`, x + w * .05, yy, L * .4, '#5c5446');
+}
+function drawPassports(g, w, h) {
+  g.fillStyle = '#5b4a36'; g.fillRect(0, 0, w, h); g.fillStyle = '#6a573f'; for (let i = 0; i < 60; i++) g.fillRect((i * 97) % w, (i * 53) % h, 3, 3);
+  const list = S.items.slice().reverse().slice(0, 6);
+  if (!list.length) { txt(g, 'Паспорта появятся здесь, когда снимешь первую сборку с тисков.', w / 2, h / 2, h * .045, '#e9dcc4', 500, FONT, 'center'); return; }
+  const cw = w / 3, ch = h / 2; list.forEach((it, i) => { const x = (i % 3) * cw, y = Math.floor(i / 3) * ch; drawPassport(g, x + 10, y + 10, cw - 20, ch - 20, it); g.fillStyle = '#b8b2a6'; g.beginPath(); g.arc(x + cw / 2, y + 18, 6, 0, 7); g.fill(); });
+}
+function passportsHtml() {
+  if (TEST) return; const el = $('paslist'); if (!el) return;
+  if (!S.items.length) { el.innerHTML = '<p class="muted">Пока пусто: паспорт появится, когда снимешь первую сборку с тисков.</p>'; return; }
+  el.innerHTML = S.items.slice().reverse().map(it => {
+    const rows = CMP[it.mode].map(r => { const dv = it.declared[r[0]], mv = it.measured && it.measured[r[0]]; return `<tr><td>${r[1]}</td><td>${dv == null ? '—' : r[2](dv)}</td><td>${mv == null ? '—' : r[2](mv)}</td></tr>`; }).join('');
+    const status = it.stamp ? `<span class="tag ok">клеймо ${it.stamp}</span>` : it.broken ? `<span class="tag bad">брак: ${it.broken}</span>` : '<span class="tag">без клейма</span>';
+    const [life, unit] = lifeOf(it);
+    return `<div class="pass"><h4>${it.name} №${it.no}${it.rev > 1 ? ` · ред. ${it.rev}` : ''} ${status}</h4><p class="muted">${fmt(it.kg, it.kg < 10 ? 2 : 0)} кг · ${it.where} · износ ${Math.round(it.wear)}${life ? ' из ' + life + ' ' + unit : ''}</p><table><tr><th></th><th>заявлено</th><th>измерено</th></tr>${rows}</table><p class="muted">Узлы: ${it.parts.join('; ')}.</p><p class="muted">Проба: ${it.proof ? (it.proof.ok ? '125%, выдержал' : 'брак, ' + it.proof.why) : '—'}</p></div>`;
+  }).join('');
+}
+
+// ---------- what the player looks at ----------
+const SCREW_WORD = { out: 'не вкручен', loose: 'недотянут', ok: 'в норме', strip: 'резьба сорвана' };
+function describe(id) {
+  if (!id) return ['', '']; const [k, a, b] = id.split(':'), top = handTop();
+  if (k === 'bin') return [`${MATS[a].name}, Q${GRADES[b].q} ${GRADES[b].name}`, `прочность ${MATS[a].strength} МПа · ток ${fmt(MATS[a].cond * 100)}% · тепло ${fmt(MATS[a].heat * 100)}% · нажми: взять`];
+  if (k === 'shelf') return [STD[a].name + ' · стандарт Q500', stdOpen(a) ? 'нажми: взять' : 'откроется по курсу'];
+  if (k === 'hstd') return [STD[a].name + ` · ${STD[a].kg} кг`, shipOpen() ? 'нажми: таль несёт на ложемент' : 'откроется восьмым уроком'];
+  if (k === 'mach') { const m = machines[a]; return [MACHINES[a].name, m.job ? `работает: ${lc(m.job.name)}` : top && top.kind === 'ingot' ? 'нажми: выбрать деталь и параметры' : `делает: ${MACHINES[a].makes.map(t => lc(TYPES[t].name)).join(', ')}`]; }
+  if (k === 'mpart') { const p = S.loose[a]; return p ? [`${p.name}, ${lc(MATS[p.mat].name)} Q${p.q}, ${fmt(p.kg, p.kg < 10 ? 2 : 0)} кг`, p.kg > HEAVY_KG ? 'нажми: таль несёт на ложемент' : 'нажми: взять'] : ['', '']; }
+  if (k === 'rack') { const it = S.rack[a]; return [it ? `${it.name} №${it.no}` : `Пирамида, ячейка ${+a + 1}`, it ? 'нажми: взять' : handWeapon() ? 'нажми: положить' : 'пусто']; }
+  if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, S.grab === pt ? 'нажми: положить обратно' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
+  if (k === 'sock') return [SOCK[a].name[0].toUpperCase() + SOCK[a].name.slice(1), S.grab ? `нажми: вставить ${lc(S.grab.name)}` : ''];
+  if (k === 'screw') { const pt = partByUidAny(+a), s = pt && pt.screws[+b]; return s ? [`Винт ${+b + 1} из ${pt.screws.length} · ${lc(pt.name)}: ${SCREW_WORD[s.state]}${s.state !== 'out' ? ', ' + Math.round(s.t * 100) + '%' : ''}`, S.skill.screw ? 'клик: в зелёную зону · Shift: все винты узла · ПКМ: выкрутить' : 'держи ЛКМ: затянуть · держи ПКМ: выкрутить'] : ['', '']; }
+  if (k === 'port') {
+    const w = S.wpn[S.mode], pt = partByUid(w, +a); if (!pt) return ['', '']; const [link, dir] = pt.ports[b], to = cableTo(w, +a, b), other = to && partByUid(w, to[0]);
+    return [`${LINKS[link].name[0].toUpperCase() + LINKS[link].name.slice(1)}, ${dir === 'out' ? 'выход' : 'вход'} · ${b === 'trig' ? 'спуск корпуса' : lc(pt.name)}`, other ? `соединён: ${lc(other.name)}` : S.cable ? 'нажми: соединить' : 'нажми: начать кабель'];
+  }
+  if (k === 'cable') { const w = S.wpn[S.mode], c = w.cables[+a]; return c ? [`Кабель: ${LINKS[c.link].name}`, 'нажми: снять'] : ['', '']; }
+  if (k === 'inst') { const pt = partByUidAny(+a); if (!pt) return ['', '']; const w = S.wpn[S.mode]; return [partLine(pt), pt === w.housing ? (Object.keys(w.parts).length ? 'корпус снимается последним' : 'нажми: снять с тисков') : pt.screws.some(s => s.state !== 'out') ? 'держат винты: выкрути их, чтобы снять' : 'нажми: снять на коврик']; }
+  switch (id) {
+    case 'bench_small': return ['Малый верстак: тиски', handWeapon() ? 'нажми: вернуть оружие в тиски' : S.hand.length ? 'нажми: выложить детали и собирать' : 'нажми: собирать'];
+    case 'cradle': return ['Стапель', shipOpen() ? 'нажми: собирать орудие' : 'откроется восьмым уроком'];
+    case 'buffer': return ['Ложемент у стапеля', S.hand.length ? 'нажми: выложить детали' : `деталей: ${S.tray.ship.length}`];
+    case 'scrap': return ['Ящик лома', S.hand.length ? 'нажми: сдать верхний предмет, материал вернётся' : 'пусто в руках'];
+    case 'proof': return ['Камера пробы', handWeapon() ? 'нажми: закрепить' : S.proof.item ? 'нажми: забрать' : 'пусто'];
+    case 'proofbtn': return ['Пуск пробы 125%', 'нажми'];
+    case 'stamp': return ['Пресс клейма СТ-К', handWeapon() ? 'нажми: поставить клеймо' : 'нужно оружие после пробы'];
+    case 'pult_test': return ['Пульт: ИСПЫТАНИЕ', 'открыть створ и стрелять по остову'];
+    case 'pult_proof': return ['Пульт: ПРОБА 125%', 'нажми'];
+    case 'pult_stamp': return ['Пульт: КЛЕЙМО', 'клеймо и упаковка в модуль'];
+  }
+  return [id, ''];
+}
+function maxDist(id) { return id === 'cradle' || id === 'buffer' || id.startsWith('hstd') || id.startsWith('mpart') ? 5 : 4; }
+const pickRay = new T.Raycaster(), ndc = new T.Vector2();
+let locked = false; const mouse = { x: 0, y: 0 };
+function pick() {
+  if (S.mode) {
+    ndc.set(mouse.x, mouse.y); pickRay.setFromCamera(ndc, camera); const hits = pickRay.intersectObjects(benchPick, false); if (!hits.length) return null;
+    let best = hits[0]; const near = hits[0].distance, tol = .015 * U(S.mode);
+    for (const h of hits) { if (h.distance > near + tol) break; if ((h.object.userData.pri || 0) > (best.object.userData.pri || 0)) best = h; }
+    return best.object.userData.pick;
+  }
+  if ((locked && !workMode()) || TEST) ndc.set(0, 0); else ndc.set(mouse.x, mouse.y);
+  pickRay.setFromCamera(ndc, camera); const hits = pickRay.intersectObjects(pickables, false); if (!hits.length) return null;
+  let best = hits[0]; const near = hits[0].distance;
+  for (const h of hits) { if (h.distance > near + .7) break; if ((h.object.userData.pri || 0) > (best.object.userData.pri || 0)) best = h; }
+  const id = best.object.userData.pick; return best.distance <= maxDist(id) ? id : null;
+}
+
+// ---------- the next step, always on screen ----------
+function goal() {
+  if (S.mode) {
+    if (S.grab) return `В руке: ${lc(S.grab.name)}. Светящиеся кольца — гнёзда, куда она встанет. Нажми на кольцо.`;
+    if (S.cable) return `Кабель ${LINKS[S.cable.link].name}: нажми на порт того же цвета (${S.cable.dir === 'out' ? 'вход' : 'выход'}).`;
+    const st = lessonStep(); return st ? 'Курс: ' + st : 'Сборка свободная. E — снять оружие, Q — выйти.';
+  }
+  const hw = handWeapon();
+  if (hw) {
+    if (hw.broken) return 'Брак после пробы: нажми на верстак, оружие вернётся в тиски для замены детали.';
+    if (!hw.measured) { if (!inBooth()) return 'Испытание: огневой рубеж за проёмом в левой стене.'; return hw.mode === 'beam' ? 'Держи ЛКМ: луч 4 секунды.' : hw.mode === 'rail' ? 'Держи ЛКМ: заряд. Отпусти на полном. Сталь 40 мм справа.' : 'Стреляй по плитам: 5 выстрелов, 3 в плиту 25 м. R — перезарядка.'; }
+    if (!hw.proof) return 'Проба: камера у левой стены возле проёма, потом красная кнопка.';
+    if (!hw.stamp) return hw.proof.ok ? 'Клеймо: пресс справа от камеры пробы.' : 'Брак: верни на тиски и замени деталь.';
+    const st = lessonStep(); return st ? 'Курс: ' + st : 'Готово. Стреляй на рубеже или положи в пирамиду (Q).';
+  }
+  if (S.proof.item) return S.proof.busy ? 'Идёт проба…' : S.proof.item.proof ? 'Забери оружие из камеры пробы.' : 'Камера пробы: красная кнопка на пульте за щитом.';
+  const top = handTop();
+  if (top && top.kind === 'ingot') return 'Неси материал на станок: нажми на станок, выбери деталь и параметры.';
+  if (top && top.kind === 'part') return `Неси ${lc(top.part.name)} на ${top.part.scale === 'hand' ? 'малый верстак' : 'стапель или ложемент'}.`;
+  const st = lessonStep(); return st ? 'Курс: ' + st : 'Свободная мастерская: собирай что хочешь.';
+}
+
+// ---------- actions ----------
+function act(id) {
+  if (!id) return; const [k, a, b] = id.split(':');
+  if (k === 'bin') return takeBin(a, +b);
+  if (k === 'shelf') return takeShelf(a);
+  if (k === 'hstd') return takeHeavyStd(a);
+  if (k === 'mach') return openMachine(a);
+  if (k === 'mpart') return takeMachinePart(+a);
+  if (k === 'rack') return rackAct(+a);
+  switch (id) {
+    case 'bench_small': return benchAct('hand'); case 'cradle': return benchAct('ship'); case 'buffer': return bufferAct(); case 'scrap': return scrapAct();
+    case 'proof': return proofAct(); case 'proofbtn': return proofFire(); case 'stamp': return stampAct();
+    case 'pult_test': case 'pult_proof': case 'pult_stamp': return pultAct(id);
+  }
+}
+function benchPress(id, shift, dir = 1) {
+  if (!id) { if (S.cable) { S.cable = null; say('Кабель отменён.'); } return; }
+  const [k, a, b] = id.split(':');
+  if (dir < 0) { if (k === 'screw') screwPress(+a, +b, -1, shift); return; }
+  if (k === 'tray') return benchClickTray(+a);
+  if (k === 'sock') return installTo(a);
+  if (k === 'screw') return screwPress(+a, +b, 1, shift);
+  if (k === 'port') return portClick(+a, b);
+  if (k === 'cable') return cableClick(+a);
+  if (k === 'inst') return benchClickPart(+a);
+}
+function press(id, shift) {
+  if (S.panel) return;
+  if (S.mode) return benchPress(id, shift);
+  if (handWeapon() && inBooth()) return trigDown();
+  act(id);
+}
+function release() { if (S.hold && S.hold.kind === 'screw') screwRelease(); trigUp(); }
+
+// ---------- bench panel, schematic, machine panel (HTML) ----------
+const CHAIN_NAMES = [['mount', 'КРЕПЁЖ'], ['feed', 'ПОДАЧА'], ['power', 'ЭНЕРГИЯ'], ['signal', 'СИГНАЛ'], ['heat', 'ТЕПЛО']];
+const CHAIN_ICON = { ok: ['✓', 'ok'], warn: ['!', 'warn'], fail: ['✕', 'fail'], na: ['·', 'na'] };
+function benchHtml() {
+  if (TEST) return; const el = $('benchInfo'); if (!el) return;
+  if (!S.mode) { $('bench').className = 'bench'; return; }
+  $('bench').className = 'bench show m-' + S.mode;
+  const sc = S.mode, w = S.wpn[sc], c = compute(w), h = sc === 'hand';
+  let html = `<div class="bh"><b>${w.housing ? weaponClass(w, c) : h ? 'Тиски пусты' : 'Стапель пуст'}</b><span>${w.housing ? `${fmt(c.kg, c.kg < 10 ? 2 : 0)} кг` + (h && c.balance != null ? ` · центр тяжести ${c.balance < 0 ? fmt(-c.balance * 100) + ' см перед' : fmt(c.balance * 100) + ' см за'} рукоятью` : '') : 'нажми на корпус на ' + (h ? 'коврике' : 'ложементе')}</span></div>`;
+  if (w.housing) {
+    html += '<div class="chains">' + CHAIN_NAMES.map(([k, n]) => { const ch = c.chains[k]; if (!ch) return ''; const [ic, cl] = CHAIN_ICON[ch.state]; return `<div class="ch ${cl}" data-chain="${k}"><i>${ic}</i><b>${n}</b><span>${ch.text}</span></div>`; }).join('') + '</div>';
+    if (c.mode) html += '<div class="st">' + statRows(c, sc).map(r => `<div><span>${r[1]}</span><b>${r[2]}</b></div>`).join('') + '</div>';
+    if (c.issues.length) html += '<ul class="iss">' + c.issues.map(i => `<li class="${i[0]}">${i[1]}</li>`).join('') + '</ul>';
+    if (w.parts.logic) html += `<div class="logic"><b>Плата</b>
+      <label>Режим <select data-l="mode">${['одиночный', 'очередь 3', 'авто'].map((t, i) => `<option value="${i}"${w.logic.mode === i ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Отсечка <select data-l="cut">${[0, 60, 80, 95].map(v => `<option value="${v}"${w.logic.cut === v ? ' selected' : ''}>${v ? v + '% нагрева' : 'выкл'}</option>`).join('')}</select></label>
+      <label><input type="checkbox" data-l="auto"${w.logic.auto ? ' checked' : ''}> автоспуск на полном заряде</label></div>`;
+    const pr = predictLine(w); if (pr) html += `<p class="pr">Расчёт: ${pr}</p>`;
+  }
+  html += `<div class="bb">${w.housing ? `<button data-b="off">${h ? 'Снять оружие' : 'Принять орудие'} <kbd>E</kbd></button>` : ''}${S.skill.screw && w.housing ? '<button data-b="strip">Разобрать <kbd>X</kbd></button>' : ''}${w.housing ? '<button data-b="xp">' + (LOOK.explode ? 'Собрать' : 'Разнести') + ' <kbd>V</kbd></button>' : ''}<button data-b="ex">Пример <kbd>H</kbd></button><button data-b="exit">Выйти <kbd>Q</kbd></button></div>`;
+  el.innerHTML = html; drawSchema();
+}
+function drawSchema() {
+  if (TEST) return; const cv = $('schema'); if (!cv || !S.mode) return; const g = cv.getContext('2d'), W = cv.width, Hh = cv.height, w = S.wpn[S.mode];
+  g.fillStyle = '#0c1218'; g.fillRect(0, 0, W, Hh); g.strokeStyle = 'rgba(110,160,190,.09)'; g.lineWidth = 1; for (let x = 0; x < W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, Hh); g.stroke(); } for (let y = 0; y < Hh; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  txt(g, 'СХЕМА · вид сбоку', 8, 10, 10, '#6f8696', 600);
+  if (!w.housing) { txt(g, 'нет корпуса', W / 2, Hh / 2, 12, GREY, 500, FONT, 'center'); return; }
+  const H = housingDef(w.scale, w.housing.p.size), socks = socketsOf(w);
+  // extent along z: housing, barrel tip, stock
+  let z0 = -H.dims[2] / 2, z1 = H.dims[2] / 2; const B = w.parts.barrel; if (B) z0 = Math.min(z0, H.so.barrel[2] + muzzleZ(B) - (w.parts.muzzle ? partLen(w.parts.muzzle) : 0)); if (w.parts.stock) z1 = Math.max(z1, H.so.stock[2] + w.parts.stock.p.len);
+  const y0 = -H.dims[1] * 1.6, y1 = H.dims[1] * 1.4, k = Math.min((W - 30) / (z1 - z0), (Hh - 34) / (y1 - y0)), ox = 15 - z0 * k, oy = 22 + y1 * k;
+  const X = z => ox + z * k, Y = y => oy - y * k;
+  g.strokeStyle = '#9fb3c2'; g.lineWidth = 1.5; g.strokeRect(X(-H.dims[2] / 2), Y(H.dims[1] / 2), H.dims[2] * k, H.dims[1] * k);
+  const col = pt => ({ ok: GREEN, loose: AMBER, out: '#8a96a2' })[screwState(pt)] || GREEN;
+  for (const s of socks) {
+    const so = socketPos(w, s); if (!so) continue; const pt = w.parts[s];
+    if (!pt) { g.setLineDash([3, 3]); g.strokeStyle = S.grab && accepts(s, S.grab) ? '#8fd3e0' : '#4a5864'; g.beginPath(); g.arc(X(so[2]), Y(so[1]), 6, 0, 7); g.stroke(); g.setLineDash([]); continue; }
+    g.strokeStyle = col(pt); g.fillStyle = 'rgba(255,255,255,.04)';
+    const len = pt.type === 'barrel' || pt.type === 'rails' ? pt.p.len : pt.type === 'emitter' ? emitterLen(pt.p, pt.scale) : s === 'muzzle' ? partLen(pt) : 0;
+    if (len) { const zs = s === 'stock' ? so[2] : so[2] - len, zl = s === 'stock' ? pt.p.len : len; g.fillRect(X(zs), Y(so[1]) - 5, zl * k, 10); g.strokeRect(X(zs), Y(so[1]) - 5, zl * k, 10); }
+    else if (s === 'stock') { g.strokeRect(X(so[2]), Y(so[1]) - 7, pt.p.len * k, 14); }
+    else { g.fillRect(X(so[2]) - 9, Y(so[1]) - 6, 18, 12); g.strokeRect(X(so[2]) - 9, Y(so[1]) - 6, 18, 12); }
+    txt(g, (pt.std ? STD[pt.std].name.replace(/^.*?(СТ-\S+)/, '$1') : TYPES[pt.type].name).slice(0, 14), X(so[2]), Y(so[1]) + (so[4] < 0 ? 16 : -14), 9, '#b9c8d4', 500, FONT, 'center');
+  }
+  // cables
+  const portXY = (uid, pid) => { const pt = partByUid(w, uid); const [, , x, y, z] = pt.ports[pid]; const base = pt === w.housing ? [0, 0, 0] : socketPos(w, pt.sock); return [X(base[2] + z), Y(base[1] + y)]; };
+  for (const c of w.cables) { const a = portXY(c.a[0], c.a[1]), b = portXY(c.b[0], c.b[1]); g.strokeStyle = LINKS[c.link].css; g.lineWidth = 2.4; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo((a[0] + b[0]) / 2, Math.max(a[1], b[1]) + 18, b[0], b[1]); g.stroke(); }
+  // trigger
+  const tp = portXY(w.housing.uid, 'trig'); g.fillStyle = LINKS.signal.css; g.beginPath(); g.arc(tp[0], tp[1], 3.5, 0, 7); g.fill(); txt(g, 'спуск', tp[0] + 6, tp[1] + 8, 9, '#c9b36a');
+  // centre of mass vs grip
+  if (w.scale === 'hand') { const c = compute(w); g.fillStyle = '#e6c440'; g.beginPath(); g.moveTo(X(c.comZ), Y(y0 * .7)); g.lineTo(X(c.comZ) - 5, Y(y0 * .7) + 8); g.lineTo(X(c.comZ) + 5, Y(y0 * .7) + 8); g.fill(); txt(g, 'ЦТ', X(c.comZ), Y(y0 * .7) + 15, 9, '#e6c440', 600, FONT, 'center'); g.strokeStyle = '#6f8696'; g.beginPath(); g.moveTo(X(H.grip[0]), Y(-H.dims[1] / 2)); g.lineTo(X(H.grip[0]), Y(-H.dims[1] / 2 - H.grip[1])); g.stroke(); }
+}
+function showMachinePanel() {
+  if (TEST) return; const pn = S.panel, mc = MACHINES[pn.mid], h = handTop(), el = $('mpanel');
+  if (document.pointerLockElement) document.exitPointerLock();
+  const t = TYPES[pn.type];
+  let html = `<div class="mh"><b>${mc.name}</b><span>материал: ${MATS[h.mat].name}, Q${GRADES[h.gi].q}</span></div><div class="types">`
+    + mc.makes.map(ty => `<button data-t="${ty}" class="${ty === pn.type ? 'on' : ''}"${typeOpen(ty) ? '' : ' disabled title="откроется по курсу"'}>${TYPES[ty].name}</button>`).join('') + '</div><div class="prm">';
+  for (const prm of t.params) {
+    if (prm.opts) html += `<div class="row"><span>${prm.name}</span><div class="opts">${prm.opts.map(v => `<button data-o="${prm.k}:${v}" class="${pn.p[prm.k] === v ? 'on' : ''}">${optLabel(pn.type, prm.k, v, mc.scale)}</button>`).join('')}</div></div>`;
+    else { const r = paramRange(pn.type, prm, mc.scale); html += `<div class="row"><span>${prm.name}</span><input type="range" data-r="${prm.k}" min="${r.min}" max="${r.max}" step="${r.step}" value="${pn.p[prm.k]}"><em id="rv_${prm.k}"></em></div>`; }
+  }
+  html += '</div><div id="mprev" class="prev"></div><div class="mb"><button data-go="1" class="go">Запустить станок</button><button data-x="1">Отмена <kbd>Esc</kbd></button></div>';
+  el.innerHTML = html; el.className = 'mpanel show'; mpanelPreview();
+}
+function mpanelPreview() {
+  const pn = S.panel, mc = MACHINES[pn.mid], h = handTop(); if (!pn || !h) return;
+  for (const prm of TYPES[pn.type].params) { const e = $('rv_' + prm.k); if (e) e.textContent = prm.range ? (mc.scale === 'hand' ? Math.round(pn.p[prm.k] * 100) + ' см' : fmt(pn.p[prm.k], 1) + ' м') : pn.p[prm.k]; }
+  const kg = partKg(pn.type, pn.p, h.mat, mc.scale), note = matNote(pn.type, h.mat);
+  $('mprev').innerHTML = `<b>${partName(pn.type, pn.p, mc.scale)}</b><span>${fmt(kg, kg < 10 ? 2 : 0)} кг · ${machineTime(pn.type, pn.p, mc.scale)} с${kg > HEAVY_KG ? ' · больше 25 кг: понесёт таль' : ''}</span>${note ? `<p>${note}</p>` : ''}`;
+}
+function hideMachinePanel() { if (TEST) return; $('mpanel').className = 'mpanel'; S.panel = null; if (typeof relock === 'function') relock(); }
+let relock = null;
+
+// ---------- picture in picture ----------
+const pipCam = new T.PerspectiveCamera(30, 4 / 3, .004, 3000); pipCam.rotation.order = 'YXZ';
+let hoverG = null, hoverFor = null;
+function hoverGhost(sock) {
+  if (!sock || !S.grab || !S.mode) { if (hoverG) { hoverG.parent && hoverG.parent.remove(hoverG); hoverG = null; hoverFor = null; } return; }
+  if (hoverFor === S.grab.uid + ':' + sock) return; hoverGhost(null);
+  const w = S.wpn[S.mode], s = socketPos(w, sock); if (!s) return; const pt = S.grab;
+  hoverG = pt.std ? buildPartMesh(null, pt.scale, pt.std, {}, null, 500, true) : buildPartMesh(pt.type, pt.scale, null, pt.p, pt.mat, pt.q, true);
+  hoverG.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.opacity = .4; c.material.color.setHex(0x9fe6f2); } });
+  hoverG.position.set(s[0], s[1], s[2]); w.group.add(hoverG); hoverFor = pt.uid + ':' + sock; sfx('tick', .9);
+}
+function lensTarget() {
+  if (!S.mode) return null; let obj = null, n = null, gauge = null;
+  const sid = S.hold && S.hold.kind === 'screw' ? `screw:${S.hold.pt.uid}:${S.hold.i}` : focusId;
+  if (!sid) return null; const [k, a, b] = sid.split(':');
+  if (k === 'screw') { const pt = partByUidAny(+a); const s = pt && pt.screws[+b]; if (!s || !s.mesh) return null; obj = s.mesh; n = s.mesh.userData.n.clone(); gauge = s; }
+  else if (k === 'port') { const pt = partByUid(S.wpn[S.mode], +a); obj = pt && pt.portMesh && pt.portMesh[b]; }
+  else if (k === 'sock') { const r = S.wpn[S.mode].rings[a]; obj = r; }
+  if (!obj) return null; return { obj, n, gauge, label: describe(sid)[0] };
+}
+const _v = new T.Vector3(), _q = new T.Quaternion();
+// the camera in the chamber's corner frames the weapon on its mount: it fills about half the picture (critique §4.3: ≥40%)
+function proofLook() {
+  const it = S.proof.item; pipCam.fov = 50; pipCam.near = .02; const dir = new T.Vector3(.35, .3, .89).normalize();
+  if (!it) { pcMount.getWorldPosition(_v); pipCam.position.copy(_v).addScaledVector(dir, .8); pipCam.lookAt(_v); return; }
+  const b = weaponBox(it.w), f = fitDistance(b, dir, .78, .7, 4 / 3, 50), d = Math.min(f.d, .9);
+  pipCam.position.copy(f.c).addScaledVector(dir, d); pipCam.lookAt(f.c);
+}
+function pipList() {
+  const L = [];
+  if (!S.pip) return L;
+  if (S.mode) { const t = lensTarget(); if (t) L.push({ el: 'pipLens', label: t.label, set: () => {
+    t.obj.getWorldPosition(_v); const u = U(S.mode), dir = camera.getWorldDirection(new T.Vector3());
+    const off = (t.n ? t.n.clone().applyQuaternion(t.obj.parent.getWorldQuaternion(_q)) : dir.clone().negate()).multiplyScalar(.07 * u).add(dir.clone().negate().multiplyScalar(.05 * u)).add(new T.Vector3(0, .02 * u, 0));
+    pipCam.position.copy(_v).add(off); pipCam.lookAt(_v); pipCam.fov = 34; pipCam.near = .002 * u; }, gauge: t.gauge }); return L; }
+  const hw = handWeapon();
+  if (hw && S.scope && hw.w.parts.optic) { const z = STD[hw.w.parts.optic.std].zoom; L.push({ el: 'pipScope', label: `Прицел ×${z}`, set: () => { pipCam.position.copy(camera.getWorldPosition(_v)); const d = fwdFree(); pipCam.lookAt(_v.clone().add(d)); pipCam.fov = 62 / z; pipCam.near = .1; } }); }
+  if (hw && inBooth()) L.push({ el: 'pipCam', label: 'Плита 25 м · камера стенда', set: () => { const p = plates.p25.position; pipCam.position.set(p.x + 2.6, p.y + .5, p.z + .9); pipCam.lookAt(p); pipCam.fov = 22; pipCam.near = .05; } });
+  else if (S.pipProof > 0 || (S.proof.item && Math.hypot(P.x - PCD.x, P.z - PCD.z) < 3.2)) L.push({ el: 'pipCam', label: S.pipProof > 0 ? 'Камера пробы · замедление' : 'Камера пробы · внутри', set: proofLook });
+  else if (S.pipShip > 0) L.push({ el: 'pipCam', label: 'Остов «Борей», 320 м', set: () => { pipCam.position.set(HULK.x - 60, HULK.y + 6, HULK.z + 18); pipCam.lookAt(HULK.x, HULK.y, HULK.z); pipCam.fov = 32; pipCam.near = .5; } });
+  return L;
+}
+let pipShown = '';
+// the callout: a thin accent line from the hovered panel row to the part it names
+function drawCallout() {
+  const svg = $('callout'); if (!svg) return; const p = HI.row && S.mode ? chainScreen() : null;
+  if (!p || !HI.row.isConnected) { if (svg.style.display !== 'none') svg.style.display = 'none'; return; }
+  const st = $('stage').getBoundingClientRect(), r = HI.row.getBoundingClientRect(), x0 = r.right - st.left, y0 = r.top + r.height / 2 - st.top, x1 = p.x * st.width, y1 = p.y * st.height;
+  svg.style.display = 'block'; svg.setAttribute('viewBox', `0 0 ${st.width} ${st.height}`);
+  svg.innerHTML = `<polyline points="${x0},${y0} ${x0 + 24},${y0} ${x1},${y1}" fill="none" stroke="#F08A4B" stroke-width="1.5"/><circle cx="${x1}" cy="${y1}" r="${p.empty ? 7 : 4}" fill="${p.empty ? 'none' : '#F08A4B'}" stroke="#F08A4B" stroke-width="1.5"/><circle cx="${x0}" cy="${y0}" r="2.5" fill="#F08A4B"/>`;
+}
+// hovering a port lights the cable that runs from it, end to end (critique §4.9)
+let glowC = null;
+function portGlow(id) {
+  if (glowC) { if (glowC.mesh && glowC.mesh.material === hiCable) glowC.mesh.material = cableMats[glowC.link]; glowC = null; }
+  if (!id || !S.mode || !String(id).startsWith('port:')) return;
+  const [, uid, pid] = id.split(':'), w = S.wpn[S.mode];
+  const c = w.cables.find(c => (String(c.a[0]) === uid && c.a[1] === pid) || (String(c.b[0]) === uid && c.b[1] === pid));
+  if (c && c.mesh && !HI.key) { c.mesh.material = hiCable; glowC = c; }
+}
+function renderPips() {
+  const L = pipList(), names = L.map(p => p.el).join(',');
+  if (names !== pipShown) { ['pipLens', 'pipScope', 'pipCam'].forEach(id => { $(id).className = 'pip ' + id + (L.some(p => p.el === id) ? ' show' : ''); }); pipShown = names; const lensOn = L.some(p => p.el === 'pipLens'), stg = $('stage'); if (stg) stg.classList.toggle('lensOn', lensOn); }
+  if (!L.length) return;
+  const cr = canvas.getBoundingClientRect(); handG.visible = false; renderer.setScissorTest(true);
+  for (const p of L) {
+    const el = $(p.el), r = el.getBoundingClientRect(), x = r.left - cr.left, y = cr.bottom - r.bottom, w = r.width, h = r.height;
+    el.querySelector('.lab').textContent = p.label; p.set(); pipCam.aspect = w / h; pipCam.updateProjectionMatrix();
+    renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, pipCam);
+    if (p.el === 'pipLens') drawGauge(p.gauge);
+  }
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, cr.width, cr.height); handG.visible = !S.mode;
+}
+function drawGauge(s) {
+  const cv = $('gauge'); if (!cv) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  if (!s) { cv.style.display = 'none'; return; } cv.style.display = 'block';
+  const cx = W / 2, cy = H * .9, r = H * .72, a0 = Math.PI * 1.1, a1 = Math.PI * 1.9, ang = v => a0 + (a1 - a0) * clamp(v / 1.2, 0, 1);
+  g.lineWidth = 9; const seg = (v0, v1, c) => { g.strokeStyle = c; g.beginPath(); g.arc(cx, cy, r, ang(v0), ang(v1)); g.stroke(); };
+  seg(0, .78, 'rgba(242,180,90,.55)'); seg(.78, .96, '#7fc89a'); seg(.96, 1.04, 'rgba(127,200,154,.45)'); seg(1.04, 1.2, '#e0644a');
+  const a = ang(s.t); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r * 1.05, cy + Math.sin(a) * r * 1.05); g.stroke();
+  txt(g, `${Math.round(s.t * 100)}%`, cx, cy - r * .35, 16, s.state === 'strip' ? RED : s.t >= .78 && s.t <= 1.04 ? GREEN : AMBER, 700, MONO, 'center');
+  txt(g, SCREW_WORD[s.state], cx, cy - r * .1, 11, '#b9c2ca', 500, FONT, 'center');
+}
+
+// ---------- frame update ----------
+const keys = {};
+function free(x, z) {
+  const r = .3, inRoom = x > ROOM.x0 + r && x < ROOM.x1 - r && z > ROOM.z0 + r && z < ROOM.z1 - r;
+  const inBoothA = x <= ROOM.x0 + r && x > -14.1 + r && z > RG.z0 + r && z < RG.z1 - r;
+  if (!inRoom && !inBoothA) return false;
+  for (const c of colliders) if (x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return false;
+  return true;
+}
+function walk(dt) {
+  let f = 0, s = 0; if (keys.KeyW || keys.ArrowUp) f++; if (keys.KeyS || keys.ArrowDown) f--; if (keys.KeyD || keys.ArrowRight) s++; if (keys.KeyA || keys.ArrowLeft) s--;
+  if (!f && !s) return; const len = Math.hypot(f, s); f /= len; s /= len;
+  const sp = (keys.ShiftLeft || keys.ShiftRight ? 4.4 : 2.6) * (handKg() > 12 ? .7 : 1);
+  const dx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * s) * sp * dt, dz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * s) * sp * dt;
+  if (free(P.x + dx, P.z)) P.x += dx; if (free(P.x, P.z + dz)) P.z += dz; P.bob += dt * sp * 2.2;
+}
+let boardT = 0, pickT = 0, focusId = null, tempCable = null;
+function update(rdt) {
+  if (S.slowT > 0) S.slowT -= rdt; const dt = rdt * (S.slowT > 0 ? S.slow : 1);
+  S.clock += dt; heroTick(rdt); if (BATCH.buckets.length) batchWatch(); shadowTick(); labelCull();
+  for (let i = S.timers.length - 1; i >= 0; i--) if (S.timers[i].t <= S.clock) { const t = S.timers.splice(i, 1)[0]; t.fn(); }
+  S.recoil = Math.max(0, S.recoil - rdt * 7); S.shake = Math.max(0, S.shake - rdt);
+  lookTick(rdt); aimTick(rdt);
+  if (S.mode) benchCamera(rdt);
+  else {
+    if (!S.panel) walk(rdt);
+    // what the hands carry pulls the eye down a little: 25 kg is 7 cm lower (tactile slice: weight you can see)
+    camera.position.set(P.x + (rand() - .5) * S.shake * .05, 1.66 - Math.min(.07, handKg() * .0028) + Math.sin(P.bob) * .018 + (rand() - .5) * S.shake * .05, P.z);
+    camera.rotation.set(P.pitch + S.recoil * .02, P.yaw, 0); camera.updateMatrixWorld();
+  }
+  handG.visible = !S.mode;
+  const hw = handWeapon(); if (hw && hw.hold) { hw.group.position.z = hw.hold.z + S.recoil * .05; hw.group.rotation.x = S.recoil * .12; hw.group.position.y = hw.hold.y - (S.scope ? .02 : 0); }
+  if (S.hold && S.hold.kind === 'screw') screwTick(dt);
+  // slide-in animations on both benches
+  for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; for (let i = w.anim.length - 1; i >= 0; i--) { const a = w.anim[i]; a.t += rdt; const k = clamp(a.t / a.dur, 0, 1); a.pt.mesh.position.lerpVectors(a.from, a.to, backOut(k)); if (k >= 1) { w.anim.splice(i, 1); if (a.done) a.done(); if (a.pt.screws.length) screwLook(a.pt, 0); rebuildCables(w); } } }
+  if (driverT > 0) { driverT -= rdt; if (driverT <= 0 && !S.hold) driverHome(); }
+  machinesTick(dt); craneTick(dt);
+  // trigger
+  if (S.trig && hw) {
+    const R = rangeFor(hw);
+    if (S.trig.kind === 'gun') gunTick(dt);
+    else if (S.trig.kind === 'beam') beamTick(hw, R, dt);
+    else if (S.trig.kind === 'charge') { S.trig.c = Math.min(1, S.trig.c + dt / hw.c.st.charge); S.trig.snd.set(S.trig.c); coilGlow(hw, S.trig.c); mark('range'); if (S.trig.c >= 1 && hw.c.st.auto) { flag('auto_release'); trigUp(); } }
+  } else if (S.trig) { if (S.trig.snd) S.trig.snd.stop(); S.trig = null; beamFx(null); }
+  if (S.range) { const R = S.range; if (R.reload > 0) R.reload = Math.max(0, R.reload - dt); if (R.over > 0) { R.over -= dt; R.heat = Math.max(0, R.heat - dt / 2.2); if (R.over <= 0) { R.over = 0; R.heat = Math.min(R.heat, .3); } mark('range'); } else if (!S.trig || S.trig.kind !== 'beam') { if (R.heat > 0) { R.heat = Math.max(0, R.heat - dt / 2.5); mark('range'); } } }
+  S.doorView = lerp(S.doorView || 0, S.doorT, Math.min(1, dt * 1.2)); bayDoor.position.y = 2.5 + S.doorView * 4.95; shieldMat.opacity = .12 * S.doorView;
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const e = fx[i]; e.t += dt; const k = e.t / e.life;
+    if (k >= 1) { if (e.keep) { e.o.intensity = 0; if (e === flashFx) flashFx = null; } else fxDispose(e.o); fx.splice(i, 1); continue; }
+    if (e.light) e.o.intensity = e.light * (1 - k);
+    if (e.fade) e.o.material.opacity = .9 * (1 - k);
+    if (e.grow) e.o.scale.multiplyScalar(1 + dt * e.grow);
+    if (e.v) { e.v.y -= dt * 4; e.o.position.addScaledVector(e.v, dt); }
+    if (e.o.isSprite && !e.grow && !e.v) e.o.material.opacity = 1 - k;
+  }
+  if (S.ship && S.ship.charging) mark('ship'); shipBeamTick();
+  if (S.pipProof > 0) S.pipProof -= rdt;
+  // rings breathe; the grabbed part's ghost follows the hovered ring
+  if (S.mode) { const w = S.wpn[S.mode]; for (const k in w.rings) w.rings[k].userData.ring.material.opacity = .55 + .35 * Math.sin(S.clock * 6); hoverGhost(focusId && focusId.startsWith('sock:') ? focusId.slice(5) : null); }
+  cableDangle();
+  courseTick();
+  pickT -= rdt; if (pickT <= 0) { pickT = .05; const nf = (hw && inBooth() && !S.mode) ? null : pick(); if (nf !== focusId) { focusId = nf; showFocus(); portGlow(focusId); } }
+  boardT -= rdt; if (boardT <= 0) { boardT = .12; flush(); }
+  if (TEST) return;
+  if (sayTimer > 0) { sayTimer -= rdt; if (sayTimer <= 0) $('say').className = 'say'; }
+  const hr = $('hold'); if (S.hold && S.hold.kind === 'screw') { const s = S.hold.pt.screws[S.hold.i]; hr.style.setProperty('--p', (s.t / 1.2 * 100).toFixed(1)); hr.className = 'hold show ' + (s.t > TORQ.strip ? 'bad' : s.t >= TORQ.ok0 && s.t <= TORQ.ok1 ? 'good' : ''); } else hr.className = 'hold';
+  const mt = $('meter');
+  if (S.trig && S.trig.kind === 'charge') { mt.className = 'meter show'; mt.style.setProperty('--p', (S.trig.c * 100).toFixed(0)); mt.dataset.l = S.trig.c >= .98 ? 'ПОЛНЫЙ ЗАРЯД' : 'заряд ' + Math.round(S.trig.c * 100) + '%'; }
+  else if (S.range && hw && hw.mode === 'beam' && inBooth()) { mt.className = 'meter show heat'; mt.style.setProperty('--p', (S.range.heat * 100).toFixed(0)); mt.dataset.l = S.range.over > 0 ? 'перегрев' : 'нагрев ' + Math.round(S.range.heat * 100) + '%' + (hw.c.st.cut ? ` · отсечка ${hw.c.st.cut}%` : ''); }
+  else if (S.range && hw && S.range.reload > 0) { mt.className = 'meter show'; mt.style.setProperty('--p', ((1 - S.range.reload / 1.4) * 100).toFixed(0)); mt.dataset.l = 'перезарядка'; }
+  else if (hw && hw.mag && inBooth()) { mt.className = 'meter show ammo'; mt.style.setProperty('--p', (hw.ammo / hw.mag * 100).toFixed(0)); mt.dataset.l = `${hw.ammo} / ${hw.mag}`; }
+  else mt.className = 'meter';
+}
+// a cable being laid hangs from its port to the cursor
+function cableDangle() {
+  if (!S.mode || !S.cable || TEST) { if (tempCable) { tempCable.parent && tempCable.parent.remove(tempCable); tempCable = null; } return; }
+  const w = S.wpn[S.mode], pt = partByUid(w, S.cable.uid); if (!pt) return; w.group.updateMatrixWorld(true);
+  const a = w.group.localToWorld(portPos(w, S.cable.uid, S.cable.pid)); pickRay.setFromCamera(new T.Vector2(mouse.x, mouse.y), camera);
+  const b = pickRay.ray.origin.clone().addScaledVector(pickRay.ray.direction, a.distanceTo(camera.position) * .92), mid = a.clone().lerp(b, .5); mid.y -= .03 * U(S.mode);
+  const geo = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, b), 16, LINKS[S.cable.link].r * 2.5 * U(S.mode), 6, false);
+  if (!tempCable) { tempCable = new T.Mesh(geo, new T.MeshStandardMaterial({ color: LINKS[S.cable.link].col, roughness: .5, emissive: LINKS[S.cable.link].col, emissiveIntensity: .3 })); scene.add(tempCable); }
+  else { tempCable.geometry.dispose(); tempCable.geometry = geo; tempCable.material.color.setHex(LINKS[S.cable.link].col); tempCable.material.emissive.setHex(LINKS[S.cable.link].col); }
+}
+function flush() {
+  if (!dirty.size) return;
+  for (const d of dirty) {
+    if (d.startsWith('mach_')) { const m = machines[d.slice(5)]; if (m) m.disp.userData.redraw(); }
+    else if (d === 'bins') { for (const k in bins) { bins[k].tag.userData.redraw(); const [mk, gi] = k.split(':'); if (gi === '2') bins[k].ing.children.forEach((c, i) => { c.visible = i < stockLeft(mk, 2); }); } }
+    else if (d === 'range') rangeTablo.userData.redraw(); else if (d === 'ship') shipTablo.userData.redraw();
+    else if (d === 'pass') { passBoard.userData.redraw(); passportsHtml(); }
+    else if (d === 'course') { courseBoard.userData.redraw(); courseBoard2.userData.redraw(); courseHtml(); }
+    else if (d === 'bench') benchHtml();
+    else if (d === 'cards') { for (const id in machines) machines[id].disp.userData.redraw(); }
+    else if (d === 'goal' && !TEST) { $('goal').textContent = goal(); keysHtml(); }
+  }
+  dirty.clear();
+}
+function showFocus() {
+  if (TEST) return; const el = $('focus');
+  if (!focusId) { el.className = 'focus'; return; }
+  const [n, a] = describe(focusId); el.innerHTML = `<b>${n}</b>${a ? `<span>${a}</span>` : ''}`; el.className = 'focus show' + (S.mode ? ' bench' : '');
+}
+// effects own their geometry and material (the sprite texture is shared and stays): free them, or the GPU keeps them
+function fxDispose(o) { scene.remove(o); if (o.userData.shared) return; if (o.geometry && !o.isSprite) o.geometry.dispose(); if (o.material) o.material.dispose(); }
+function keysHtml() {
+  if (TEST) return; const el = $('keys'); if (!el) return; if (el.classList.contains('hide')) { el.innerHTML = ''; return; }
+  el.innerHTML = S.mode
+    ? '<b>Верстак</b><span>Мышь: взгляд, точка: прицел руки</span><span><kbd>ЛКМ</kbd> взять, вставить, затянуть (держать)</span><span><kbd>ПКМ</kbd> на винте: выкрутить; держать: курсор руки</span><span><kbd>Tab</kbd> курсор руки · <kbd>Z</kbd> ближе · <kbd>C</kbd> взгляд в центр</span><span><kbd>A</kbd><kbd>D</kbd> повернуть · <kbd>W</kbd><kbd>S</kbd> наклон · колесо: ближе</span><span><kbd>E</kbd> снять оружие · <kbd>H</kbd> пример · <kbd>X</kbd> разобрать</span><span><kbd>V</kbd> разнесённый вид</span><span><kbd>P</kbd> картинка в картинке · <kbd>J</kbd> паспорта · <kbd>Q</kbd> выйти</span>'
+    : '<b>Мастерская</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> идти · <kbd>Shift</kbd> быстрее</span><span><kbd>ЛКМ</kbd> действие, выстрел · <kbd>ПКМ</kbd> или <kbd>Z</kbd> прицел</span><span><kbd>Q</kbd> положить верхний предмет · <kbd>R</kbd> перезарядка · <kbd>Tab</kbd> курсор руки</span><span><kbd>P</kbd> картинка в картинке · <kbd>J</kbd> паспорта и журнал · <kbd>K</kbd> скрыть подсказку</span>';
+}
+
+// ---------- the mouse, from the tactile slice ----------
+// Locked (the default): the mouse turns the view and a dot is the crosshair; a click acts on what is under the dot.
+// At the bench the head turns around the eye within a reach (55° to the sides, 20° up, 26° down); past the reach the
+// body steps around the vise. Tab (or holding the right button) gives a hand cursor that stays inside the screen; resting
+// it at an edge turns the view slowly. Z held looks closer, toward the cursor; the wheel with Z changes how much.
+const WORK = { on: false, rmb: false }, AIM = { x: 0, y: 0 }, ZH = { held: false, lv: 3, ty: null, said: false }, HEAD = { yaw: .95, up: .35, down: .45 };
+const workMode = () => locked && (WORK.on || WORK.rmb);
+// the crosshair sits where the weapon is framed: the middle of the free zone between the panels, not of the window
+function aimPoint() {
+  if (S.mode && BV.fit && BV.fit.z) { const z = BV.fit.z; AIM.x = (z.x0 + z.x1) / z.W - 1; AIM.y = 1 - (z.y0 + z.y1) / z.H; } else { AIM.x = 0; AIM.y = 0; }
+}
+// the bench lens is narrower (34° against 62°), so the head turns slower per pixel: the dot crosses the screen as fast as when walking
+const benchK = () => .0022 * (BENCH_FOV / 62) / (BV.zk || 1);
+function benchLook(dx, dy) {
+  const k = benchK(); let hy = BV.hy - dx * k, hp = BV.hp - dy * k;
+  const oy = hy - clamp(hy, -HEAD.yaw, HEAD.yaw), op = hp - clamp(hp, -HEAD.down, HEAD.up); BV.hy = hy - oy; BV.hp = hp - op;
+  if (oy) { BV.yaw += oy; BV.yawT = undefined; BV.yawUser = true; }
+  if (op) { BV.pitch = clamp(BV.pitch - op, -.2, 1.45); BV.pitch0 = undefined; BV.yawUser = true; }
+}
+function walkLook(dx, dy) { const k = .0022 / (S.scope ? 3 : 1) / (1 + handKg() / 25); P.yaw -= dx * k; P.pitch = clamp(P.pitch - dy * k, -1.35, 1.35); }
+function cursorBy(dx, dy) { const r = canvas.getBoundingClientRect(); mouse.x = clamp(mouse.x + dx / (r.width / 2), -.98, .98); mouse.y = clamp(mouse.y - dy / (r.height / 2), -.98, .98); }
+function setWork(on) {
+  WORK.on = on; if (on || WORK.rmb) { mouse.x = AIM.x; mouse.y = AIM.y; }
+  if (!TEST) $('stage').classList.toggle('work', workMode());
+}
+function zoomStart() {
+  if (!S.mode || ZH.held) return; ZH.held = true; ZH.ty = null;
+  if (workMode() && Math.hypot(mouse.x - AIM.x, mouse.y - AIM.y) > .02) {
+    // turn the head to the point under the cursor while the view narrows; the cursor rides back to the crosshair
+    pickRay.setFromCamera(new T.Vector2(mouse.x, mouse.y), camera); const d = pickRay.ray.direction.clone().transformDirection(camera.matrixWorldInverse);
+    ZH.ty = Math.atan2(-d.x, -d.z); ZH.tp = Math.asin(clamp(d.y, -1, 1)); ZH.done = 0;
+  }
+  if (!ZH.said) { ZH.said = true; say('Z: смотреть ближе. Колесо при зажатой Z: сильнее или слабее.'); }
+}
+function aimTick(dt) {
+  if (TEST) return;
+  aimPoint(); const wk = workMode();
+  if (locked && !wk) { mouse.x = AIM.x; mouse.y = AIM.y; }
+  if (S.mode) {
+    const want = ZH.held ? ZH.lv : 1; BV.zk += (want - BV.zk) * (1 - Math.exp(-dt * 9)); if (Math.abs(BV.zk - want) < .002) BV.zk = want;
+    if (ZH.held && ZH.ty !== null) {
+      const e = 1 - Math.exp(-dt * 10), a = ZH.ty * e, b = ZH.tp * e; ZH.ty -= a; ZH.tp -= b; const k = benchK(); benchLook(-a / k, -b / k);
+      mouse.x += (AIM.x - mouse.x) * e; mouse.y += (AIM.y - mouse.y) * e; if (Math.abs(ZH.ty) < .002 && Math.abs(ZH.tp) < .002) ZH.ty = null;
+    }
+  } else if (BV.zk !== 1) BV.zk = 1;
+  // the hand cursor resting at an edge turns the view slowly, faster the deeper it sits
+  if (wk && !(ZH.held && ZH.ty !== null)) {
+    const ex = Math.abs(mouse.x) > .88 ? Math.sign(mouse.x) * (Math.abs(mouse.x) - .88) / .1 : 0, ey = Math.abs(mouse.y) > .85 ? Math.sign(mouse.y) * (Math.abs(mouse.y) - .85) / .13 : 0;
+    if (ex || ey) { if (S.mode) { const k = benchK(); benchLook(ex * .8 * dt / k, -ey * .5 * dt / k); } else { P.yaw -= ex * .9 * dt; P.pitch = clamp(P.pitch + ey * .6 * dt, -1.35, 1.35); } }
+  }
+  const st = $('stage'), r = canvas.getBoundingClientRect(), px = v => ((v + 1) / 2 * r.width).toFixed(0) + 'px', py = v => ((1 - v) / 2 * r.height).toFixed(0) + 'px';
+  const ax = px(AIM.x), ay = py(AIM.y), hx = px(mouse.x), hy = py(mouse.y), key = ax + ay + hx + hy;
+  if (st._aim !== key) { st._aim = key; st.style.setProperty('--ax', ax); st.style.setProperty('--ay', ay); st.style.setProperty('--hx', locked ? hx : ax); st.style.setProperty('--hy', locked ? hy : ay); }
+}
+// the panels are in the window, not in the world, so the hand cursor presses them too: what is under it gets the click
+function domAt() {
+  if (TEST || !workMode()) return null; const r = canvas.getBoundingClientRect();
+  const el = document.elementFromPoint(r.left + (mouse.x + 1) / 2 * r.width, r.top + (1 - mouse.y) / 2 * r.height);
+  return el && el !== canvas && $('stage').contains(el) ? el : null;
+}
+function domClick() {
+  const el = domAt(); if (!el) return false;
+  const sel = el.closest('select'); if (sel) { sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; }
+  const lab = el.closest('label'), inp = el.closest('input') || (lab && lab.querySelector('input'));
+  if (inp) { inp.click(); return true; }
+  const b = el.closest('button,[data-chain],.keys'); if (b) { b.click(); return true; }
+  return !!el.closest('.bench,.course,.mpanel,.ledger,.keys,.tools,.pip');
+}
+function domHover() {
+  const el = domAt(), row = el ? el.closest('.ch[data-chain]') : null;
+  if (row !== HI.row) { hoverChain(row ? row.dataset.chain : null); HI.row = row; }
+}
+// a touch shows in the same frame as it sounds: the crosshair or the hand cursor pulses
+function tap() { if (TEST) return; duck(); const st = $('stage'); st.classList.remove('tap'); void st.offsetWidth; st.classList.add('tap'); }
+
+// ---------- input ----------
+if (!TEST) {
+  const stage = $('stage'), start = $('start');
+  let started = false, rmb = false, rmbMoved = 0, lockFailed = false, lastX = 0, lastY = 0;
+  const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  window.addEventListener('resize', resize); resize();
+  $('keys').addEventListener('click', e => { e.stopPropagation(); $('keys').classList.toggle('hide'); keysHtml(); });
+  // raw mouse where the browser offers it (no OS acceleration), plain lock otherwise; give up only if it never worked
+  let everLocked = false, lockLost = 0;
+  const lockFail = () => { if (!everLocked) { lockFailed = true; stage.classList.add('free'); } };
+  const tryLock = () => {
+    if (lockFailed || !canvas.requestPointerLock || S.panel || ledgerOpen() || locked) return;
+    const plain = () => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(lockFail); } catch (e) { lockFail(); } };
+    try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(e => { if (e && e.name === 'NotSupportedError') plain(); else lockFail(); }); } catch (e) { plain(); }
+  };
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; WORK.on = false; WORK.rmb = false; ZH.held = false; if (locked) everLocked = true; else lockLost = performance.now(); stage.classList.toggle('work', false); stage.classList.toggle('locked', locked); if (!locked) { release(); S.scope = false; Object.keys(keys).forEach(k => keys[k] = false); } });
+  document.addEventListener('pointerlockerror', lockFail); relock = tryLock;
+  $('go').addEventListener('click', e => { e.stopPropagation(); audioInit(); started = true; start.classList.add('gone'); if (stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest' }); tryLock(); mark('goal', 'bins', 'range', 'ship', 'pass', 'course', 'cards'); say(`Урок 1: ${LESSONS[0].title}. Слева от входа — материал, за ним станки. Карточка курса справа подскажет каждый шаг.`); });
+  const setMouse = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) / r.width * 2 - 1; mouse.y = -(e.clientY - r.top) / r.height * 2 + 1; };
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('mousedown', e => {
+    if (!started) return; if (heroOn() && (e.code === 'Escape' || e.code === 'Space' || e.code === 'KeyE')) { heroEnd(); e.preventDefault(); return; } audioInit(); if (!locked) setMouse(e);
+    if (S.panel) return;
+    if (e.button === 2) {
+      if (S.mode) { const id = pick(); if (id && id.startsWith('screw:')) return benchPress(id, e.shiftKey, -1); }
+      if (locked && !S.mode && handWeapon() && handWeapon().w.parts.optic) { S.scope = true; return; }
+      if (locked) { WORK.rmb = true; if (!WORK.on) { mouse.x = AIM.x; mouse.y = AIM.y; } stage.classList.add('work'); return; }
+      rmb = true; rmbMoved = 0; lastX = e.clientX; lastY = e.clientY; return;
+    }
+    if (e.button !== 0) return;
+    // the first click takes the mouse for the view (at the bench too); it does not press anything
+    if (!locked && !lockFailed) { tryLock(); return; }
+    if (workMode() && domClick()) { tap(); return; }
+    tap();
+    press(S.mode ? pick() : locked || (handWeapon() && inBooth()) ? focusId : pick(), e.shiftKey);
+  });
+  window.addEventListener('mouseup', e => { if (e.button === 2) { rmb = false; if (WORK.rmb) { WORK.rmb = false; if (!WORK.on) mouse.x = AIM.x, mouse.y = AIM.y; stage.classList.toggle('work', workMode()); } if (S.scope && locked) S.scope = false; if (S.hold) release(); } if (e.button === 0) release(); });
+  window.addEventListener('mousemove', e => {
+    if (locked) { const dx = clamp(e.movementX, -300, 300), dy = clamp(e.movementY, -300, 300); if (workMode()) { cursorBy(dx, dy); domHover(); } else if (S.mode) benchLook(dx, dy); else walkLook(dx, dy); return; }
+    setMouse(e);
+    if (rmb) {
+      const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; rmbMoved += Math.abs(dx) + Math.abs(dy);
+      if (S.mode) { BV.yaw -= dx * .006; BV.yawT = undefined; BV.yawUser = true; BV.pitch0 = undefined; BV.pitch = clamp(BV.pitch + dy * .005, -.2, 1.45); }
+      else { P.yaw -= dx * .004; P.pitch = clamp(P.pitch - dy * .004, -1.35, 1.35); }
+    }
+  });
+  // The wheel never scrolls the page while playing: a panel scrolls itself until its end, then the wheel stops at the stage.
+  // On the bench it moves the camera closer, in the shop it switches the scope on a weapon with an optic.
+  stage.addEventListener('wheel', e => {
+    if (!started) return;
+    const box = e.target && e.target.closest ? e.target.closest('.course,.bench,.mpanel,.ledger') : null;
+    if (box && box.scrollHeight > box.clientHeight + 1 && (e.deltaY < 0 ? box.scrollTop > 0 : box.scrollTop + box.clientHeight < box.scrollHeight - 1)) return;
+    e.preventDefault();
+    if (box || S.panel) return;
+    if (!S.mode) { const hw = handWeapon(); if (hw && hw.w.parts.optic) S.scope = e.deltaY < 0; return; }
+    if (ZH.held) { ZH.lv = clamp(ZH.lv * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 1.5, 6); return; }
+    BV.zoom = clamp(BV.zoom * (e.deltaY > 0 ? 1.1 : .9), .3, 3);
+  }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (!started) return; if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.code)) e.preventDefault();
+    if (e.code === 'KeyJ' && !e.repeat) { toggleLedger(); return; }
+    if (ledgerOpen() && e.code === 'Escape') { toggleLedger(false); return; }
+    if (S.panel) { if (e.code === 'Escape') hideMachinePanel(); return; }
+    if (S.mode) {
+      if (e.repeat) return;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') swivel(1); if (e.code === 'KeyD' || e.code === 'ArrowRight') swivel(-1);
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') BV.pitch = clamp(BV.pitch + .15, -.2, 1.45); if (e.code === 'KeyS' || e.code === 'ArrowDown') BV.pitch = clamp(BV.pitch - .15, -.2, 1.45);
+      // Tab: the hand cursor on and off (or takes the mouse back after Esc). Q leaves the bench; Esc too, unless that
+      // same Esc only gave the mouse back to the browser
+      if (e.code === 'Tab') { if (locked) setWork(!WORK.on); else tryLock(); }
+      if (e.code === 'KeyQ' || (e.code === 'Escape' && !locked && performance.now() - lockLost > 400)) exitBench();
+      if (e.code === 'KeyZ') zoomStart();
+      if (e.code === 'KeyC') { BV.hy = 0; BV.hp = 0; BV.yawUser = false; BV.pitch0 = undefined; pickYaw(false); }
+      if (e.code === 'KeyE' || e.code === 'Space') takeOff();
+      if (e.code === 'KeyX') quickStrip();
+      if (e.code === 'KeyH') showExample(!S.example);
+      if (e.code === 'KeyV') toggleExplode();
+      if (e.code === 'KeyP') togglePip();
+      if (e.code === 'KeyK' || e.key === '?') { $('keys').classList.toggle('hide'); keysHtml(); }
+      return;
+    }
+    keys[e.code] = true;
+    if (e.repeat) return;
+    if (e.code === 'KeyQ') returnHand();
+    if (e.code === 'Tab' && locked) setWork(!WORK.on);
+    if (e.code === 'KeyR') reload();
+    if (e.code === 'KeyZ') S.scope = !S.scope && !!(handWeapon() && handWeapon().w.parts.optic);
+    if (e.code === 'KeyP') togglePip();
+    if (e.code === 'KeyH') { S.example = !S.example; say(S.example ? 'Пример покажется на гнёздах, когда подойдёшь к верстаку.' : 'Пример скрыт.'); }
+    if (e.code === 'KeyK' || e.key === '?') { $('keys').classList.toggle('hide'); keysHtml(); }
+    if (e.code === 'KeyF' && !locked) press(pick(), e.shiftKey);
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyZ') { ZH.held = false; ZH.ty = null; } if (e.code === 'KeyF') release(); });
+  window.addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); release(); });
+  // passports and the shop journal live in the game now (J), the docs are a separate page
+  $('ledgerBtn').addEventListener('click', e => { e.stopPropagation(); toggleLedger(); });
+  $('ledgerX').addEventListener('click', e => { e.stopPropagation(); toggleLedger(false); });
+  $('all').addEventListener('change', e => { S.allOpen = e.target.checked; mark('course', 'cards', 'goal'); say(S.allOpen ? 'Всё открыто: станки, модули, стапель. Курс идёт дальше, но не держит.' : 'Детали снова открываются по курсу.'); });
+  $('nopip').addEventListener('change', e => { S.pip = !e.target.checked; pipShown = 'x'; });
+  $('bench').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.b; if (k === 'off') takeOff(); if (k === 'strip') quickStrip(); if (k === 'ex') showExample(!S.example); if (k === 'xp') toggleExplode(); if (k === 'exit') exitBench(); });
+  $('bench').addEventListener('mouseover', e => { const r = e.target.closest('.ch[data-chain]'); hoverChain(r ? r.dataset.chain : null); HI.row = r; });
+  $('bench').addEventListener('mouseleave', () => { hoverChain(null); HI.row = null; });
+  $('bench').addEventListener('change', e => { const k = e.target.dataset.l; if (!k) return; setLogic(k, k === 'auto' ? e.target.checked : +e.target.value); });
+  $('course').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.c; if (k === 'min') { S.courseMin = !S.courseMin; courseHtml(); } if (k === 'ex') { if (S.mode) showExample(!S.example); else { S.example = !S.example; courseHtml(); } } if (k === 'skip') skipLesson(); });
+  $('mpanel').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !S.panel) return; const pn = S.panel, sc = MACHINES[pn.mid].scale;
+    if (b.dataset.t) { pn.type = b.dataset.t; pn.p = defaultParams(pn.type, sc); sfx('detent'); showMachinePanel(); }
+    if (b.dataset.o) { const [k, v] = b.dataset.o.split(':'); pn.p[k] = +v; sfx('detent'); showMachinePanel(); }
+    if (b.dataset.go) runMachine(pn.mid, pn.type, pn.p);
+    if (b.dataset.x) hideMachinePanel();
+  });
+  $('mpanel').addEventListener('input', e => { const k = e.target.dataset.r; if (!k || !S.panel) return; S.panel.p[k] = +e.target.value; sfx('tick', .3 + e.target.value / e.target.max * .6); mpanelPreview(); });
+}
+let ledgerShown = false;
+function ledgerOpen() { return ledgerShown; }
+function toggleLedger(on) {
+  ledgerShown = on === undefined ? !ledgerShown : !!on; if (TEST) return;
+  $('ledger').classList.toggle('show', ledgerShown); $('ledgerBtn').classList.toggle('on', ledgerShown);
+  if (ledgerShown) { passportsHtml(); if (document.pointerLockElement) document.exitPointerLock(); }
+}
+function togglePip() { S.pip = !S.pip; pipShown = 'x'; if (!TEST) $('nopip').checked = !S.pip; say(S.pip ? 'Картинка в картинке включена.' : 'Картинка в картинке выключена.'); }
+// showExample from the course card outside the bench applies when the bench opens
+const _enterBench = enterBench;
+// with no pointer lock, aim through the cursor
+function fwdFree() { if (locked || TEST || S.mode) return fwd(); pickRay.setFromCamera(new T.Vector2(mouse.x, mouse.y), camera); return pickRay.ray.direction.clone(); }
+
+// ---------- boot ----------
+camera.position.set(P.x, 1.66, P.z);
+scene.updateMatrixWorld(true);
+boards.forEach(b => b.userData.redraw());
+batchStatics();
+mark('goal', 'pass', 'course');
+let last = 0;
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; update(dt);
+  if (S.mode && S.example && !ghostG) showExample(true);
+  if (heroOn()) renderer.render(heroScene, heroCam); else { renderer.render(scene, camera); renderPips(); } drawCallout(); requestAnimationFrame(frame);
+}
+if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
+
+// ---------- test hooks (node, no renderer) ----------
+window.__SLICE = {
+  toggleExplode, LOOK, S, P, camera, scene, pick, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
+  portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
+  tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },
+  // hold the driver on a screw for sec seconds, then let go (dir -1 unscrews)
+  torque(uid, i, sec, dir = 1) { screwPress(uid, i, dir, false); for (let t = 0; t < sec; t += 1 / 60) update(1 / 60); if (S.hold) release(); },
+  aim(x, y, z) { const dx = x - P.x, dy = y - 1.66, dz = z - P.z; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); update(0); },
+  go(x, z) { P.x = x; P.z = z; update(0); },
+  fwdFree, BV, BATCH, portGlow, rebuildCables, hoverChain: k => { hoverChain(k); HI.row = k && typeof document !== 'undefined' ? document.querySelector(`.ch[data-chain="${k}"]`) : null; }, HI, holdFor, heroTarget: () => HERO.obj, heroCam, heroEnd, HERO, weaponBox, freeZone, freeZones, weaponPts, fitPoints, camDir, explodeReport, proofLook,
+  // the operator's place behind the blast shield, looking through the slit at the chamber door
+  standAtDesk() { const dx = PC.x - PCD.x, dz = (PC.z - .62) - PCD.z, l = Math.hypot(dx, dz); P.x = PCD.x - dx / l * 1.15; P.z = PCD.z - dz / l * 1.15; P.yaw = Math.atan2(-dx, -dz); P.pitch = -.2; update(0); },
+};
+}

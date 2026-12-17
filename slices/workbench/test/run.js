@@ -1,0 +1,133 @@
+// Scripted playthrough of the v2 slice in node, no renderer: the whole course, then a free build.
+const G = require('./boot.js'), S = G.S;
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m, '| say:', S.log.slice(-3)); } else console.log('ok  ', m); };
+const lastSay = () => S.log[S.log.length - 1];
+const W = sc => S.wpn[sc];
+// machine a part: ingot in hand, machine, wait, take (heavy parts ride the hoist to the buffer)
+function unload() { if (S.hand.length >= 5) { const sc = S.hand[0].part ? S.hand[0].part.scale : 'hand'; G.benchAct(sc); G.exitBench(); } }
+function make(mid, type, p = {}, mat = 'steel', gi = 1) {
+  if (S.mode) G.exitBench(); unload();
+  G.takeBin(mat, gi); G.openMachine(mid); G.runMachine(mid, type, p);
+  const m = G.machines[mid]; let t = 0; while (m.job && t < 200) { G.tick(.5); t += .5; }
+  const pt = m.out[m.out.length - 1]; if (!pt) { console.log('no part', mid, type, lastSay()); return null; }
+  G.takeMachinePart(pt.uid); if (pt.kg > 25) { let k = 0; while (G.crane.load || (G.crane.anim && G.crane.anim.length)) { G.tick(.25); if (++k > 400) break; } }
+  return pt;
+}
+function std(sid) { if (S.mode) G.exitBench(); unload(); G.takeShelf(sid); return S.hand[S.hand.length - 1].part; }
+function heavy(sid) { if (S.mode) G.exitBench(); const n = S.tray.ship.length; G.takeHeavyStd(sid); let k = 0; while (G.crane.load || (G.crane.anim && G.crane.anim.length)) { G.tick(.25); if (++k > 400) break; } return S.tray.ship[n]; }
+function bench(sc) { if (S.mode !== sc) { if (S.mode) G.exitBench(); G.benchAct(sc); } }
+function put(pt, sock) { G.benchClickTray(pt.uid); if (pt.type === 'housing' && !pt.std) { G.tick(.5); return; } G.installTo(sock); let k = 0; while ((W(pt.scale).anim.length || G.crane.load || (G.crane.anim && G.crane.anim.length)) && k++ < 400) G.tick(.1); G.tick(.1); }
+const rate = sc => sc === 'hand' ? .9 : .6;
+const TORQ_OK0 = () => .78, TORQ_OK1 = () => .96;
+function screws(pt) { pt.screws.forEach((s, i) => { if (s.state === 'ok') return; if (S.skill.screw) { G.press(`screw:${pt.uid}:${i}`); G.tick(.2); } else G.torque(pt.uid, i, G.holdFor(pt.scale, .87)); }); G.tick(.2); }
+function screwAll(sc) { for (const k in W(sc).parts) screws(W(sc).parts[k]); }
+function cable(a, b) { G.portClick(a[0].uid, a[1]); G.portClick(b[0].uid, b[1]); }
+const trig = () => W('hand').housing;
+const P25 = [-38.6, 1.4, 3.0], WALL = [-28.6, 1.4, 4.5];
+function booth() { G.go(-13.3, 3); }
+function shootKin(n = 6) { booth(); for (let i = 0; i < n; i++) { G.aim(...P25); G.press(null); G.tick(.05); G.release(); G.tick(.35); if (!handW().ammo) { G.reload(); G.tick(1.6); } } }
+const handW = () => { const t = S.hand[S.hand.length - 1]; return t && t.kind === 'weapon' ? t.item : null; };
+function beam(sec) { booth(); G.aim(...P25); G.press(null); G.tick(sec); G.release(); G.tick(.3); }
+function rail(at, hold) { booth(); G.aim(...at); G.press(null); G.tick(hold); G.release(); G.tick(.4); if (!handW().ammo) { G.reload(); G.tick(1.6); } }
+function next(i) { let k = 0; while (S.course.i < i && k++ < 40) G.tick(.25); ok(S.course.i === i, `lesson ${i} reached (now ${S.course.i})`); }
+function proofStamp() { G.proofAct(); G.proofFire(); G.tick(2.6); const it = S.proof.item; G.proofAct(); console.log('   proof', JSON.stringify(it.proof)); if (it.proof.ok) G.stampAct(); return it; }
+const stepNow = () => G.lessonStep();
+
+// ---- L1 hands and vise
+G.tick(.5);
+let hous = make('mill_s', 'housing', { size: 1 });
+bench('hand'); put(hous, null); G.swivel(1); G.tick(.2);
+ok(W('hand').housing === hous, 'L1 housing in vise'); next(1);
+// ---- L2 first shot
+let bar = make('lathe_s', 'barrel', { cal: 1, len: .12 }), act = make('mill_s', 'action', { kind: 1 }), mag = std('mag9');
+bench('hand'); put(bar, 'barrel'); put(act, 'action'); put(mag, 'feed');
+console.log('   step:', stepNow()); screwAll('hand');
+let c = G.compute(W('hand')); console.log('   pistol', c.mode, c.ready, JSON.stringify(c.chains), G.predictLine(W('hand')));
+{ const m0 = S.mode; S.mode = 'hand'; const w = W('hand'); const before = []; for (const k in w.parts) w.parts[k].mesh.traverse(c => { if (c.isMesh) before.push([c, c.material]); });
+  G.hoverChain('mount'); const lit = before.filter(([c, m]) => c.material !== m).length; ok(lit > 0 && lit === before.length, 'chain hover: mount lights every part mesh ' + lit + '/' + before.length);
+  G.hoverChain('feed'); ok(G.HI.uids.length >= 1, 'chain hover: feed names its parts ' + G.HI.uids.length);
+  G.hoverChain(null); ok(before.every(([c, m]) => c.material === m), 'chain hover restores materials'); S.mode = m0; }
+let it = G.takeOff(); ok(handW() === it, 'L2 pistol in hand'); shootKin(6); ok(it.measured, 'L2 pistol measured ' + JSON.stringify(it.measured) + ' range ' + JSON.stringify(S.range.hits)); next(2);
+ok(S.skill.screw === true || S.skill.good >= 2, 'screw skill progress ' + S.skill.good);
+{ const gaps = []; const c = S.lastClicks || []; for (let i = 1; i < c.length; i++) gaps.push(c[i] - c[i - 1]);
+  const mono = gaps.every((g, i) => i === 0 || g <= gaps[i - 1] + .02); ok(c.length >= 6 && mono && gaps[0] > gaps[gaps.length - 1], 'torque clicks speed up monotonically: ' + c.length + ' clicks, ' + (gaps[0] * 1000).toFixed(0) + '→' + (gaps[gaps.length - 1] * 1000).toFixed(0) + ' ms'); }
+// ---- L3 length and balance
+G.returnHand();
+hous = make('mill_s', 'housing', { size: 2 }); bar = make('lathe_s', 'barrel', { cal: 0, len: .5 }); act = make('mill_s', 'action', { kind: 2 });
+let stock = make('mill_s', 'stock', { len: .28 }), brake = make('lathe_s', 'brake', { ports: 4 }); mag = std('mag57'); let scope = std('scope');
+bench('hand'); put(hous); put(bar, 'barrel'); put(act, 'action'); put(mag, 'feed'); put(stock, 'stock'); put(brake, 'muzzle'); put(scope, 'optic'); screwAll('hand');
+c = G.compute(W('hand')); console.log('   carbine', c.mode, c.ready, c.kg.toFixed(2), 'bal', c.balance, G.predictLine(W('hand')), c.issues);
+console.log('   step3:', stepNow(), JSON.stringify(S.flags)); it = G.takeOff(); shootKin(8); console.log('   step3b:', stepNow()); ok(it.measured, 'L3 carbine measured ' + JSON.stringify(it.measured)); next(3);
+// ---- L4 energy and heat
+G.returnHand();
+hous = make('mill_s', 'housing', { size: 2 }); let em = make('wind_s', 'emitter', { turns: 6 }, 'copper'), cool = make('mill_s', 'cooler', { fins: 8 }, 'copper'), cell = std('cell'), lens = make('lathe_s', 'lens', {}, 'ceram');
+bench('hand'); put(hous); put(em, 'barrel'); put(cell, 'power'); put(cool, 'cool'); put(lens, 'muzzle'); screwAll('hand');
+cable([cell, 'pout'], [em, 'pin']); cable([trig(), 'trig'], [em, 'sig']); cable([em, 'hout'], [cool, 'hin']);
+c = G.compute(W('hand')); console.log('   laser', c.mode, c.ready, JSON.stringify(c.chains), G.predictLine(W('hand')), 'heat', c.st.heatKw, c.st.diss);
+it = G.takeOff(); beam(5); if (!it.measured) { G.tick(3); beam(3); } ok(it.measured, 'L4 laser measured ' + JSON.stringify(it.measured)); next(4);
+// ---- L5 logic
+G.benchAct('hand'); ok(W('hand').item === it, 'L5 laser back in vise'); G.exitBench();
+let lg = make('wind_s', 'logic', {}, 'copper'); bench('hand');
+put(lg, 'logic'); screws(lg); cable([trig(), 'trig'], [lg, 'sin']); cable([lg, 'sout'], [em, 'sig']); G.setLogic('cut', 80);
+c = G.compute(W('hand')); console.log('   laser+logic', c.ready, JSON.stringify(c.chains.signal), G.predictLine(W('hand')), 'cut', c.st.cut, 'heat', c.st.heatKw, c.st.diss);
+console.log('   step:', stepNow());
+it = G.takeOff(); console.log('   rev', it.rev); beam(5); G.tick(1.5); beam(3); if (!S.flags.cutoff_fired) console.log('   no cutoff, heat', S.range.heat);
+ok(S.flags.cutoff_fired, 'L5 cutoff fired'); ok(it.measured, 'L5 laser+logic measured'); next(5);
+// ---- L6 capacitor and rails
+G.returnHand();
+hous = make('mill_s', 'housing', { size: 2 }); let rails = make('lathe_s', 'rails', { len: .7 }, 'wcu', 2), cap = make('wind_s', 'cap', { size: 6 }, 'copper', 2);
+act = make('mill_s', 'action', { kind: 1 }); let magS = std('magS'), cell2 = std('cell2');
+bench('hand'); put(hous); put(rails, 'barrel'); put(act, 'action'); put(magS, 'feed'); put(cap, 'cap'); put(cell2, 'power'); screwAll('hand');
+cable([cell2, 'pout'], [cap, 'pin']); cable([cap, 'pout'], [rails, 'pin']); cable([trig(), 'trig'], [cap, 'sig']);
+c = G.compute(W('hand')); console.log('   rail', c.mode, c.ready, JSON.stringify(c.chains), G.predictLine(W('hand')), 'charge', c.st.charge, 'align', c.st.align);
+console.log('   step:', stepNow());
+it = G.takeOff(); rail(WALL, c.st.charge + .3); console.log('   ', S.range.last); rail(P25, c.st.charge + .3); rail(P25, c.st.charge + .3);
+ok(S.flags.pierced_rail, 'L6 rail pierced'); ok(it.measured, 'L6 rail measured ' + JSON.stringify(it.measured)); next(6);
+// ---- L7 proof and passport
+it = proofStamp(); if (!it.stamp) console.log('   broken:', it.broken);
+ok(it.stamp, 'L7 stamped ' + it.stamp); G.tick(.3); ok(G.HERO.it === it, 'hero shot starts after the stamp'); G.tick(2.4); ok(!G.HERO.it, 'hero shot ends by itself'); next(7);
+// ---- L8 ship calibre
+G.returnHand();
+let sh = make('lathe_b', 'housing', { size: 1 }), sb = make('lathe_b', 'barrel', { cal: 1, len: 2.6 }), sa = make('lathe_b', 'action', { kind: 1 }); let belt = heavy('belt');
+console.log('   ship tray', S.tray.ship.map(p => p.name + ' ' + p.kg));
+bench('ship'); put(sh); put(sb, 'barrel'); put(sa, 'action'); put(belt, 'feed'); screwAll('ship');
+c = G.compute(W('ship')); console.log('   ship', c.mode, c.ready, JSON.stringify(c.chains), G.predictLine(W('ship')));
+let si = G.takeOff(); G.exitBench(); G.pultAct('pult_test'); G.tick(15); ok(si.measured, 'L8 ship measured ' + JSON.stringify(si.measured));
+G.pultAct('pult_proof'); G.tick(2.5); console.log('   ship proof', JSON.stringify(si.proof)); G.pultAct('pult_stamp'); ok(si.stamp, 'L8 ship stamped'); next(8);
+ok(G.lessonStep() === null, 'free workshop');
+// ---- free: gauss hybrid on a carbine
+hous = make('mill_s', 'housing', { size: 2 }); bar = make('lathe_s', 'barrel', { cal: 1, len: .4 }); act = make('mill_s', 'action', { kind: 1 });
+let coil = make('wind_s', 'coil', { turns: 4 }, 'copper'), cap2 = make('wind_s', 'cap', { size: 3 }, 'copper'), lg2 = make('wind_s', 'logic', {}, 'copper'); mag = std('mag9'); cell2 = std('cell2');
+bench('hand'); put(hous); put(bar, 'barrel'); put(act, 'action'); put(mag, 'feed'); put(coil, 'muzzle'); put(cap2, 'cap'); put(cell2, 'power'); put(lg2, 'logic'); screwAll('hand');
+cable([cell2, 'pout'], [cap2, 'pin']); cable([cap2, 'pout'], [coil, 'pin']); cable([trig(), 'trig'], [lg2, 'sin']); cable([lg2, 'sout'], [coil, 'sig']);
+c = G.compute(W('hand')); console.log('   gauss', c.mode, c.ready, JSON.stringify(c.chains), G.predictLine(W('hand')));
+it = G.takeOff(); shootKin(8); ok(S.flags.measured_hyb, 'free gauss measured');
+
+// ---- free: a 12.7 on standard steel fails proof, the named barrel is replaced, rev 2 passes
+G.returnHand();
+hous = make('mill_s', 'housing', { size: 3 }); bar = make('lathe_s', 'barrel', { cal: 2, len: .6 }); act = make('mill_s', 'action', { kind: 1 }, 'wcu'); mag = std('mag127');
+bench('hand'); put(hous); put(bar, 'barrel'); put(act, 'action'); put(mag, 'feed'); screwAll('hand');
+c = G.compute(W('hand')); console.log('   heavy', c.mode, c.ready, c.issues.map(i => i[1]).join(' / '));
+it = G.takeOff(); shootKin(6); ok(it.measured, 'heavy measured'); G.go(-10.4, 5.8); proofStamp(); ok(it.broken && !it.stamp, 'heavy broke on proof: ' + it.broken);
+G.benchAct('hand'); ok(W('hand').item === it, 'broken heavy back in vise'); G.exitBench(); let bar2 = make('lathe_s', 'barrel', { cal: 2, len: .6 }, 'wcu'); bench('hand');
+const old = W('hand').parts.barrel; old.screws.forEach((sc, i) => G.torque(old.uid, i, 1, -1)); G.benchClickPart(old.uid); ok(!W('hand').parts.barrel, 'burnt barrel out');
+put(bar2, 'barrel'); screws(bar2); it = G.takeOff(); ok(it.rev === 2 && !it.broken, 'heavy rev 2 ' + it.rev); shootKin(6); proofStamp(); ok(it.stamp, 'heavy rev 2 stamped');
+// ---- overtorque strips a thread; unscrewing clears it; X strips the build
+G.returnHand(); hous = make('mill_s', 'housing', { size: 1 }); bar = make('lathe_s', 'barrel', { cal: 1, len: .12 }); bench('hand'); put(hous); put(bar, 'barrel');
+S.skill.screw = false; G.torque(bar.uid, 0, 1.4); ok(bar.screws[0].state !== 'strip', 'no strip before 1.6 s of holding');
+{ const s0 = bar.screws[0]; s0.state = 'out'; s0.t = 0; const t0 = G.holdFor('hand', TORQ_OK0()), t1 = G.holdFor('hand', TORQ_OK1()); ok(t1 - t0 > .5, 'green window ≥ 0.5 s: ' + (t1 - t0).toFixed(2)); }
+G.torque(bar.uid, 0, 2.6); ok(bar.screws[0].state === 'strip', 'overtorque strips'); G.torque(bar.uid, 0, .5, -1); ok(bar.screws[0].state === 'out', 'stripped screw out'); S.skill.screw = true;
+G.quickStrip(); ok(!Object.keys(W('hand').parts).length, 'X strips the build');
+G.exitBench(); ok(!S.mode, 'left bench');
+// ---- look: exploded view moves parts out along their sockets and collapses on exit; plates and proof marks
+G.returnHand(); bar = make('lathe_s', 'barrel', { cal: 1, len: .12 }); bench('hand'); if (!W('hand').housing) { G.exitBench(); hous = make('mill_s', 'housing', { size: 1 }); bench('hand'); put(hous); } put(bar, 'barrel');
+const z0 = bar.mesh.position.z; G.toggleExplode(); for (let i = 0; i < 10; i++) G.tick(.05);
+ok(bar.mesh.position.z < z0 - .05, 'exploded: barrel moved forward ' + (z0 - bar.mesh.position.z).toFixed(3)); G.exitBench(); console.log('   collapse', bar.mesh.position.z, z0, G.LOOK.explode, G.LOOK.xT, S.mode); ok(Math.abs(bar.mesh.position.z - z0) < 1e-6 && !G.LOOK.explode, 'exploded view collapses on exit');
+const stamped = S.items.filter(i => i.stamp); ok(stamped.length && stamped.every(i => i.w.housing.mesh.userData.mark), 'every stamped item carries a proof mark');
+ok(S.items.every(i => i.w.housing.mesh.userData.plate), 'every item carries a data plate');
+bench('hand'); G.quickStrip(); G.exitBench();
+// goal/describe never throw for any id
+['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
+console.log('goal:', G.goal());
+console.log('passports:', S.items.map(i => `${i.name} №${i.no} r${i.rev} ${i.stamp || i.broken || '-'} wear ${Math.round(i.wear)}`).join('; '));
+console.log(fails ? `\n${fails} FAILED` : '\nALL OK'); process.exit(fails ? 1 : 0);

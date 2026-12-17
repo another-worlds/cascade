@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascade · срез «Оружейный верстак» · документ</title>
+<meta name="claude:search" content="Документ к играбельному срезу Cascade «Оружейный верстак», версия 2: как играть, курс мастера из восьми уроков, физика, решения и облик по артам. Сама игра на отдельной странице.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141b25;--band:#1b2430;--panel:rgba(22,29,40,.84);--ink:#F3F1EC;--muted:#B7C2CA;--line:#2e3a4a;--glass:#6DB3C0;--signal:#F08A4B;--ok:#7fd8a0;--red:#e2574c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4.2vw,46px);font-weight:700}
+h2{font-size:clamp(24px,3vw,34px);font-weight:600;margin-bottom:14px}
+h3{font-size:19px;font-weight:600;margin-bottom:6px}
+h4{font-size:17px;font-weight:600;margin-bottom:4px}
+a{color:var(--glass)}
+p{margin:0 0 12px;max-width:72ch}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.stage{position:relative;height:min(82vh,820px);min-height:480px;background:#0b0f15;overflow:hidden;user-select:none;overscroll-behavior:contain}
+.course,.bench,.mpanel{overscroll-behavior:contain}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+.stage.free #view{cursor:crosshair}
+.stage.free .cross{display:none}
+.cross{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;pointer-events:none;border:1.5px solid rgba(243,241,236,.5)}
+.cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(243,241,236,.8)}
+.focus{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);font:500 14px "IBM Plex Sans Condensed",sans-serif;background:rgba(11,15,21,.62);padding:4px 10px;border-radius:3px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s;text-align:center}
+.focus.show{opacity:1}
+.focus b{display:block;font-weight:600;color:var(--ink)}
+.focus span{display:block;color:var(--muted);font-size:13px}
+.goal{position:absolute;left:16px;top:16px;max-width:min(46vw,440px);background:rgba(11,15,21,.74);border-left:3px solid #f0b22e;padding:7px 12px 8px;border-radius:3px;pointer-events:none;font:500 15px "IBM Plex Sans Condensed",sans-serif}
+.goal:empty{display:none}
+.goal::before{content:"СЕЙЧАС";display:block;font:600 11px "IBM Plex Mono",monospace;color:#f0b22e;letter-spacing:.04em;margin-bottom:2px}
+.hand{position:absolute;right:16px;top:16px;max-width:min(40vw,380px);background:rgba(11,15,21,.74);border-left:3px solid var(--glass);padding:7px 12px;border-radius:3px;pointer-events:none;font:500 15px "IBM Plex Sans Condensed",sans-serif;display:none}
+.hand.show{display:block}
+.hand::before{content:"В РУКАХ · Q вернуть";display:block;font:600 11px "IBM Plex Mono",monospace;color:var(--glass);letter-spacing:.04em;margin-bottom:2px}
+.say{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);max-width:min(84vw,720px);text-align:center;font:500 16px "IBM Plex Sans Condensed",sans-serif;color:#ffd9bf;background:rgba(40,22,10,.7);padding:6px 14px;border-radius:3px;pointer-events:none;opacity:0;transition:opacity .25s}
+.say.show{opacity:1}
+.say.error{color:#ffd0cc;background:rgba(60,14,12,.78)}
+.hold{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;pointer-events:none;display:none;background:conic-gradient(var(--signal) calc(var(--p,0)*1%),rgba(243,241,236,.12) 0);-webkit-mask:radial-gradient(circle,transparent 25px,#000 26px);mask:radial-gradient(circle,transparent 25px,#000 26px)}
+.hold.show{display:block}
+.meter{position:absolute;left:50%;bottom:120px;width:min(46vw,320px);height:10px;transform:translateX(-50%);background:rgba(243,241,236,.12);border-radius:2px;pointer-events:none;display:none}
+.meter.show{display:block}
+.meter::before{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--p,0)*1%);background:var(--glass);border-radius:2px}
+.meter.heat::before{background:linear-gradient(90deg,#f0b22e,var(--red))}
+.meter::after{content:attr(data-l);position:absolute;left:0;right:0;top:-20px;text-align:center;font:600 12px "IBM Plex Mono",monospace;color:var(--ink)}
+.keys{position:absolute;left:16px;bottom:16px;display:flex;gap:12px;flex-wrap:wrap;max-width:calc(100% - 32px);font:13px "IBM Plex Mono",monospace;color:var(--muted);background:var(--panel);padding:8px 12px;border-radius:4px;pointer-events:none}
+.keys b{color:var(--ink);font-weight:600}
+.keys.hide{opacity:.15}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(11,15,21,.35),rgba(11,15,21,.82));overflow:auto}
+.start.gone{display:none}
+.card{max-width:560px;margin:16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:24px 26px;backdrop-filter:blur(6px)}
+.card .tag{font:600 13px "IBM Plex Sans Condensed",sans-serif;color:var(--signal);margin-bottom:8px}
+.card h1{margin-bottom:12px}
+.card p{color:var(--muted);font-size:15px}
+.go{font:600 17px "IBM Plex Sans Condensed",sans-serif;color:#1b1209;background:var(--signal);border:0;border-radius:4px;padding:12px 20px;min-height:48px;cursor:pointer;margin-top:6px}
+.go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hint{font-size:13px;color:var(--muted);margin-top:12px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;font:500 16px "IBM Plex Sans Condensed",sans-serif;color:var(--muted);background:#0b0f15}
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:12px 0;font:500 14px "IBM Plex Sans Condensed",sans-serif;color:var(--muted)}
+.bar label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.bar input{width:18px;height:18px;accent-color:var(--signal)}
+.bar a{color:var(--muted)}
+section{padding:48px 0;border-top:1px solid var(--line)}
+section:nth-of-type(even){background:var(--band)}
+.lead{font-size:clamp(19px,2.3vw,25px);line-height:1.35;max-width:50ch;font-family:"IBM Plex Sans Condensed",sans-serif;font-weight:500}
+.lead em{font-style:normal;color:var(--signal)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+.grid>div{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+ol,ul{margin:0;padding-left:22px}
+li{margin-bottom:7px}
+li b{color:var(--ink)}
+.muted{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 14px "IBM Plex Sans Condensed",sans-serif;color:var(--muted)}
+.tw{overflow-x:auto}
+.dec li{margin-bottom:12px}
+.dec li span{display:block;color:var(--muted);font-size:15px}
+#paslist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+.pass{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.pass p{font-size:14px;margin:4px 0 8px}
+.pass table{font-size:14px}
+.pass td,.pass th{padding:5px 8px}
+.tag{display:inline-block;font:600 12px "IBM Plex Mono",monospace;padding:2px 7px;border-radius:3px;border:1px solid var(--line);color:var(--muted);vertical-align:2px;margin-left:6px}
+.tag.ok{color:var(--ok);border-color:rgba(127,216,160,.5)}
+.tag.bad{color:var(--red);border-color:rgba(226,87,76,.5)}
+#journal{font:14px/1.5 "IBM Plex Mono",monospace;color:var(--muted);max-height:420px;overflow:auto;padding-left:0;list-style:none}
+#journal li{border-bottom:1px solid rgba(46,58,74,.6);padding:4px 0;margin:0}
+#journal li:first-child{color:var(--ink)}
+footer{padding:30px 0 50px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:700px){.goal,.hand{max-width:70vw;font-size:13px}.hand{top:auto;bottom:64px;right:8px}.keys{font-size:11px}}
+
+.hold.good{background:conic-gradient(var(--ok) calc(var(--p,0)*1%),rgba(243,241,236,.12) 0)}
+.hold.bad{background:conic-gradient(var(--red) calc(var(--p,0)*1%),rgba(243,241,236,.12) 0)}
+.hold::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 65%,rgba(127,216,160,.55) 65% 80%,transparent 80%);pointer-events:none}
+.meter.ammo::before{background:#c9b36a}
+.stage.bench #view{cursor:default}.stage.bench .cross{display:none}
+.stage.bench .focus{left:auto;right:16px;top:auto;bottom:16px;transform:none;opacity:0}
+.stage.bench .focus.show{opacity:1}
+.hand{left:16px;right:auto;top:auto;bottom:64px}
+.keys{flex-direction:column;gap:2px;pointer-events:auto}
+.keys span{display:block}.keys kbd,.bench kbd,.course kbd{font:600 11px "IBM Plex Mono",monospace;border:1px solid var(--line);border-radius:3px;padding:0 4px;background:rgba(255,255,255,.06);color:var(--ink)}
+.keys.hide{opacity:1;background:none;padding:0}.keys.hide span,.keys.hide b{display:none}
+.course{position:absolute;right:16px;top:16px;width:min(360px,40vw);max-height:calc(100% - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-left:3px solid #9bb85a;border-radius:4px;padding:10px 12px;font:14px/1.4 "IBM Plex Sans",sans-serif;backdrop-filter:blur(4px)}
+.course .ch{display:flex;justify-content:space-between;align-items:center;gap:8px;font:600 15px "IBM Plex Sans Condensed",sans-serif;color:#cfe3a0}
+.course .ch button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:3px;cursor:pointer;min-width:30px;min-height:28px}
+.course .why{color:var(--muted);font-size:13px;margin:6px 0 8px}
+.course ol{padding-left:20px;margin:0 0 6px}.course li{margin:0 0 4px;color:#9aa6b0}
+.course li.ok{color:#7fa38c;text-decoration:line-through;text-decoration-color:rgba(127,163,140,.5)}
+.course li.now{color:var(--ink);font-weight:600}.course li.now::marker{color:#f2b45a}
+.course .pr{font:500 13px "IBM Plex Mono",monospace;color:#8fd3e0;margin:6px 0}
+.course .cb{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.course .cb button,.bench button,.mpanel button{font:600 13px "IBM Plex Sans Condensed",sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:3px;padding:6px 10px;min-height:34px;cursor:pointer}
+.course .cb button:hover,.bench button:hover,.mpanel button:hover{border-color:var(--glass)}
+.bench{position:absolute;left:16px;top:84px;bottom:110px;width:min(360px,42vw);overflow:auto;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--glass);border-radius:4px;padding:10px 12px;display:none;font:14px/1.4 "IBM Plex Sans",sans-serif;backdrop-filter:blur(4px)}
+.bench.show{display:block}
+#schema{width:100%;height:auto;aspect-ratio:3/2;display:block;border-radius:3px;margin-bottom:8px}
+.bench .bh b{display:block;font:600 17px "IBM Plex Sans Condensed",sans-serif}.bench .bh span{color:var(--muted);font-size:13px}
+.chains{margin:8px 0;display:grid;gap:3px}
+.ch{display:grid;grid-template-columns:18px 70px 1fr;gap:6px;align-items:baseline;font-size:13px}
+.ch i{font-style:normal;font-weight:700;text-align:center}.ch b{font:600 12px "IBM Plex Mono",monospace;color:var(--muted)}
+.ch.ok i{color:var(--ok)}.ch.warn i{color:#f2b45a}.ch.fail i{color:var(--red)}.ch.na i,.ch.na span{color:#6c7884}
+.st{font-size:13px;margin:6px 0}.st td{padding:3px 6px}.st td:last-child{text-align:end;font-family:"IBM Plex Mono",monospace}
+.iss{padding-left:18px;font-size:13px;margin:6px 0}.iss li.warn{color:#f2c98a}.iss li.fail{color:#ffb3aa}.iss li.info{color:var(--muted)}
+.logic{display:grid;gap:6px;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:4px;font-size:13px}
+.logic select{background:#0f151c;color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:3px;margin-left:6px}
+.bench .pr{font:500 13px "IBM Plex Mono",monospace;color:#8fd3e0}
+.bb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pip{position:absolute;display:none;border:1px solid rgba(143,211,224,.6);border-radius:4px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 8px 24px rgba(0,0,0,.4)}
+.pip.show{display:block}
+.pip .lab{position:absolute;left:0;top:-22px;font:600 12px "IBM Plex Mono",monospace;color:#8fd3e0;background:rgba(11,15,21,.8);padding:2px 6px;border-radius:3px;white-space:nowrap}
+#pipLens{right:16px;bottom:64px;width:min(300px,34vw);aspect-ratio:4/3;border-radius:50% / 50%;border:2px solid rgba(143,211,224,.8)}
+#pipLens .lab{left:50%;transform:translateX(-50%);top:-24px}
+#gauge{position:absolute;left:50%;bottom:-62px;transform:translateX(-50%);width:160px;height:80px}
+#pipCam{right:16px;bottom:64px;width:min(320px,34vw);aspect-ratio:4/3}
+#pipCam::after{content:"● REC";position:absolute;right:6px;top:4px;font:600 11px "IBM Plex Mono",monospace;color:#ff6a5a}
+#pipScope{right:calc(min(320px,34vw) + 32px);bottom:64px;width:min(240px,26vw);aspect-ratio:1;border-radius:50%;border:3px solid #1c232c;box-shadow:0 0 0 2px #000,0 0 30px rgba(0,0,0,.7)}
+#pipScope::before,#pipScope::after{content:"";position:absolute;background:rgba(10,10,10,.85)}
+#pipScope::before{left:50%;top:8%;bottom:8%;width:1.5px;margin-left:-.75px}#pipScope::after{top:50%;left:8%;right:8%;height:1.5px;margin-top:-.75px}
+.mpanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,92%);max-height:92%;overflow:auto;background:rgba(16,22,30,.95);border:1px solid var(--line);border-top:3px solid var(--signal);border-radius:5px;padding:14px 16px;display:none;font:14px/1.4 "IBM Plex Sans",sans-serif}
+.mpanel.show{display:block}
+.mpanel .mh b{display:block;font:600 19px "IBM Plex Sans Condensed",sans-serif}.mpanel .mh span{color:var(--muted);font-size:13px}
+.mpanel .types,.mpanel .opts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.mpanel button.on{border-color:var(--signal);background:rgba(240,138,75,.18)}
+.mpanel button:disabled{opacity:.4;cursor:not-allowed}
+.mpanel .row{display:grid;grid-template-columns:90px 1fr 60px;gap:8px;align-items:center;margin:6px 0}
+.mpanel .row .opts{grid-column:2/4;margin:0}
+.mpanel input[type=range]{width:100%;accent-color:var(--signal)}
+.mpanel em{font:600 13px "IBM Plex Mono",monospace;font-style:normal;text-align:end}
+.mpanel .prev{margin:10px 0;padding:8px 10px;background:rgba(255,255,255,.04);border-radius:4px}
+.mpanel .prev b{display:block}.mpanel .prev span{font:500 13px "IBM Plex Mono",monospace;color:var(--muted)}.mpanel .prev p{font-size:13px;color:#f2c98a;margin:4px 0 0}
+.mpanel .mb{display:flex;gap:8px}.mpanel .mb .go{margin:0;font-size:15px;padding:8px 16px;min-height:40px;color:#1b1209;background:var(--signal);border:0}
+.lessons{counter-reset:l;list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.lessons li{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:0}
+.lessons li::before{counter-increment:l;content:"Урок " counter(l);display:block;font:600 12px "IBM Plex Mono",monospace;color:#9bb85a;margin-bottom:4px}
+.lessons li.free::before{content:"После курса"}
+.wires span{display:inline-block;width:26px;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px}
+@media(max-width:700px){.course{width:auto;left:16px;top:auto;bottom:64px;max-height:40%}.bench{width:auto;right:16px;bottom:50%}}
+
+.top{position:sticky;top:0;z-index:2;background:rgba(20,27,37,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.top .bar a.play{font:600 15px "IBM Plex Sans Condensed",sans-serif;color:#1b1209;background:var(--signal);padding:6px 14px;border-radius:4px;text-decoration:none}
+.hero{padding:40px 0 8px}
+</style>
+</head>
+<body>
+
+<div class="top"><div class="wrap"><div class="bar">
+  <a class="play" href="https://claude.ai/artifact/GCvtJNuKYyciUUj826sxRD" target="_blank" rel="noopener">Играть ↗</a>
+  <a href="#play">Как играть</a><a href="#course-doc">Курс</a><a href="#phys">Физика</a><a href="#dec">Решения</a>
+</div></div></div>
+<div class="wrap hero"><h1>Оружейный верстак: документ к срезу</h1><p class="muted">Сама игра на <a href="https://claude.ai/artifact/GCvtJNuKYyciUUj826sxRD" target="_blank" rel="noopener">отдельной странице</a>. Паспорта изделий и журнал мастерской открываются в игре клавишей J.</p></div>
+
+<section id="play"><div class="wrap">
+  <h2>Как играть</h2>
+  <p class="lead">Оружие не выбирают из списка. Его <em>собирают руками</em> из деталей, которые сам выточил, и у каждого экземпляра есть паспорт: что предсказал верстак, что намерил стенд, выдержал ли пробу, какое клеймо, сколько выстрелов сделано.</p>
+  <div class="grid" style="margin-top:20px">
+    <div><h3>Мастерская</h3><ul>
+      <li><b>WASD</b> идти, <b>Shift</b> быстрее, мышь смотреть, <b>ЛКМ</b> действие.</li>
+      <li>Материал на стеллаже у задней стены, станки за ним. Станок спрашивает, какую деталь и с какими параметрами точить, и работает сам: руки свободны.</li>
+      <li>В руках до шести предметов и до 25 кг. Тяжелее несёт таль. <b>Q</b> кладёт верхний предмет на место.</li>
+      <li><b>J</b> открывает паспорта изделий и журнал мастерской, <b>P</b> включает и выключает картинку в картинке. Наверху экрана: «Открыть всё» и ссылка на этот документ.</li>
+    </ul></div>
+    <div><h3>За верстаком</h3><ul>
+      <li>Нажми на верстак: камера подходит к тискам, мышь остаётся у тебя и поворачивает взгляд, точка в центре это прицел руки. За пределом поворота головы взгляд обходит тиски. <b>Tab</b> или удержание <b>ПКМ</b> даёт курсор руки, у края экрана взгляд поворачивает. Держи <b>Z</b>, чтобы смотреть ближе (колесо с Z меняет кратность), <b>C</b> возвращает взгляд к изделию. <b>A</b>/<b>D</b> поворачивают тиски, <b>W</b>/<b>S</b> наклон, колесо приближает.</li>
+      <li>Нажми на деталь на коврике, потом на светящееся кольцо гнезда.</li>
+      <li>Держи <b>ЛКМ</b> на винте и отпусти в зелёной зоне 78–96%. После 60% момент идёт втрое медленнее, на входе в зелёную зону щёлкает отрыв биты. Резьба срывается, только если держать дольше 1,6 с. <b>ПКМ</b> выкручивает. Линза крупно показывает винт и стрелку момента.</li>
+      <li>Наведи на строку цепочки в карточке верстака (крепёж, подача, энергия, сигнал, тепло): её детали загорятся оранжевым, линия покажет, где они; пустые гнёзда цепочки видны кольцами. Наведи на порт: загорится его кабель.</li>
+      <li>Кабели: нажми на выход (крупный шар) и на вход того же цвета.</li>
+      <li><b>V</b> разносит сборку: оружие поднимается из тисков, лампа уезжает в сторону, детали расходятся от корпуса так, чтобы между соседями был виден просвет, номера с выносками показывают порядок сборки, камера встаёт сбоку. Ещё раз <b>V</b> собирает обратно.</li>
+      <li><b>E</b> снимает готовое оружие, <b>H</b> показывает пример, <b>Q</b> выход. <b>Esc</b> отпускает мышь, клик захватывает её снова.</li>
+    </ul></div>
+    <div><h3>Рубеж, проба, клеймо</h3><ul>
+      <li>Огневой рубеж за проёмом в левой стене: плиты на 10, 25, 50 м и сталь 40 мм со свидетелем. Окно в углу показывает плиту 25 м крупно.</li>
+      <li><b>ПКМ</b> или <b>Z</b> смотрит в прицел, если он стоит. <b>R</b> перезарядка.</li>
+      <li>Камера пробы у левой стены: закрепи оружие внутри, отойди за щит к пульту в двух шагах и нажми красную кнопку. Выстрел на 125% виден в щель и в окне камеры; лампа у щели красная, пока идёт проба. Слабая деталь сгорает, паспорт её называет.</li>
+      <li>Пресс клейма рядом. После удара две секунды показывают изделие крупно с номером клейма (Esc, пробел или E пропускают). Вернуть оружие на тиски: нажми на верстак с ним в руках, правка даёт новую редакцию паспорта.</li>
+    </ul></div>
+    <div><h3>Корабельный масштаб</h3><ul>
+      <li>Крупный станочный центр и намоточный станок у правой стены делают детали по 50–200 кг. Таль сама несёт их на ложемент у стапеля.</li>
+      <li>Модули стандарта (короб, ячейки, директор) стоят на поддоне в углу.</li>
+      <li>Пульт у шлюза: <b>Испытание</b> открывает створ и бьёт по остову в 320 м, потом <b>Проба 125%</b> и <b>Клеймо</b>. Клеймёное орудие упаковывается модулем стандарта.</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section id="course-doc"><div class="wrap">
+  <h2>Курс мастера</h2>
+  <p>Каждый урок объясняет, зачем шаг нужен, и сам проверяет, что ты его сделал. Числа верстака видны до выстрела, стенд их подтверждает. Урок можно пропустить, а галочка «Открыть всё» снимает порядок.</p>
+  <ol class="lessons">
+    <li><b>Руки и тиски.</b> Корпус решает, какие гнёзда есть и какой ствол влезет.</li>
+    <li><b>Первый выстрел.</b> Ствол, затвор, магазин, винты в зелёную зону, стенд.</li>
+    <li><b>Длина и баланс.</b> Длинный ствол быстрее, но тянет центр тяжести вперёд. Приклад, тормоз, прицел.</li>
+    <li><b>Энергия и тепло.</b> Лазер: ячейка, эмиттер, радиатор и три кабеля.</li>
+    <li><b>Логика.</b> Плата между спуском и эмиттером, отсечка по нагреву.</li>
+    <li><b>Конденсатор и рельсы.</b> Цепочка ячейка → конденсатор → рельсы, сведение затяжкой, пробой стали 40 мм.</li>
+    <li><b>Проба и паспорт.</b> 125%, брак называет деталь, клеймо СТ-К.</li>
+    <li><b>Корабельный калибр.</b> Лафет, таль, стапель, испытание по остову, модуль стандарта.</li>
+    <li class="free"><b>Свободная мастерская.</b> Гаусс-катушка открыта, испытания для руки: луч 10 с без перегрева, кинетика сквозь 40 мм, корабельный рельсотрон.</li>
+  </ol>
+</div></section>
+
+<section id="phys"><div class="wrap">
+  <h2>Что считает верстак</h2>
+  <p>Пять цепочек на панели верстака: <b>крепёж</b>, <b>подача</b>, <b>энергия</b>, <b>сигнал</b>, <b>тепло</b>. Каждая горит ✓, ! или ✕ ещё до выстрела, а сухой щелчок на рубеже называет ту, что порвана.</p>
+  <p class="wires"><span style="background:#e0533e"></span>питание &nbsp; <span style="background:#e6c440"></span>сигнал &nbsp; <span style="background:#3d8fe0"></span>тепло &nbsp; кабель идёт от выхода (крупный шар) ко входу (малый).</p>
+  <div class="tw"><table>
+    <tr><th>Что</th><th>От чего зависит</th></tr>
+    <tr><td>Скорость пули</td><td>калибр и длина ствола: длинный разгоняет дольше, но с убывающей отдачей</td></tr>
+    <tr><td>Проба 125%</td><td>прочность материала ствола и затвора против давления калибра. Сталь Q540 держит 5,7 и 9 мм и 20–30 мм; 12,7 мм и 40 мм просят отборный материал или вольфрам-медь</td></tr>
+    <tr><td>Кучность</td><td>длина ствола, затяжка винтов, баланс и прицел. Недотянутая деталь стоит на волос выше гнезда, это видно глазом</td></tr>
+    <tr><td>Луч</td><td>ток ячейки и КПД обмотки эмиттера: медь лучше всего, сталь хуже. Нагрев против отвода радиатора</td></tr>
+    <tr><td>Рельсы</td><td>энергия конденсатора (секции, материал), скорость заряда от ячейки, сведение от ровности затяжки четырёх винтов</td></tr>
+    <tr><td>Масса и эргономика</td><td>масса деталей и положение центра тяжести относительно рукояти</td></tr>
+  </table></div>
+</div></section>
+
+<section id="dec"><div class="wrap">
+  <h2>Принятые решения, версии 2 и 3</h2>
+  <p>Ты попросил убрать чертежи, сделать физику и логику сборки амбициозными, подробное обучение, картинку в картинке и тактильность. Как это сделано, решал я сам; каждое решение можно поменять. Разбор Stormworks, Escape from Tarkov и Star Citizen, на который они опираются, добавлен в ПВ-022.</p>
+  <ol class="dec">
+    <li><b>Чертежей нет: оружие — это корпус с гнёздами и всё, что в них встаёт.</b><span>Имя и класс выводятся из сборки: пистолет, автомат, лазерный карабин, рельсовый карабин, гаусс. Как ресивер со слотами в Tarkov и сетка блоков в Stormworks.</span></li>
+    <li><b>Корпус задаёт возможности.</b><span>Три ручных размера (пистолетный, карабинный, тяжёлый) и три корабельных лафета S1–S3. Размер решает набор гнёзд и предельную длину ствола.</span></li>
+    <li><b>Пять цепочек вместо проверки «по чертежу».</b><span>Крепёж, подача, энергия, сигнал, тепло. Панель показывает состояние каждой до выстрела; сухой щелчок называет порванную.</span></li>
+    <li><b>Питание, сигнал и тепло проводит игрок кабелями.</b><span>Три цвета, выход → вход. Идея логических и электрических связей Stormworks, в масштабе одного оружия.</span></li>
+    <li><b>Плата логики — единственное «программирование».</b><span>Режим огня (одиночный, очередь 3, авто), отсечка по нагреву, автоспуск рельс на полном заряде. Хватает, чтобы почувствовать Stormworks, и не превращается в редактор схем.</span></li>
+    <li><b>Числа выводятся из деталей и проверяются.</b><span>Верстак предсказывает, стенд меряет, паспорт хранит оба числа рядом. Расхождение в пределах процента-двух.</span></li>
+    <li><b>Тактильность через винты.</b><span>Момент набирается, пока держишь кнопку: щелчки трещотки учащаются, стрелка идёт к зелёной зоне 78–96%, выше 104% хруст и сорванная резьба. Недотянутая деталь стоит выше гнезда. Детали въезжают в гнёзда с отскоком, у каждого типа свой звук защёлки.</span></li>
+    <li><b>Рутина не тянется: после шести хороших винтов рука запоминает момент.</b><span>Дальше клик довинчивает сразу, Shift — все винты детали, X — быстрая разборка. В духе решения 10: ежедневная работа быстрая.</span></li>
+    <li><b>Модули стандарта встают защёлкой без винтов.</b><span>Магазины, ячейки, прицелы, короба. Это решение 10 видения: стандарт сразу встаёт и работает, как в Star Citizen.</span></li>
+    <li><b>Курс из восьми уроков, затем свободная мастерская.</b><span>Урок говорит «зачем», сам проверяет шаги, показывает пример-призрак на гнёздах и число, которое предскажет верстак. Можно пропустить или открыть всё.</span></li>
+    <li><b>Картинка в картинке там, где глаз нужен в двух местах.</b><span>Линза у винта или порта с манометром момента; прицел отдельным окном с увеличением; камера у плиты 25 м на рубеже; замедленная камера пробы; камера остова при испытании орудия. P или галочка выключают.</span></li>
+    <li><b>Руки до 25 кг и шести предметов, дальше таль.</b><span>Лестница подъёма ПВ-010. Корабельные детали таль сама несёт на ложемент и ставит в гнездо стапеля.</span></li>
+    <li><b>Проба 125% называет сгоревшую деталь, правка даёт новую редакцию.</b><span>Деталь чернеет, паспорт пишет причину. Вернул на тиски, заменил — замеры и проба заново, паспорт помнит редакции.</span></li>
+    <li><b>Материал и качество видны в цифрах.</b><span>Сталь, композит, медь, керамика, вольфрам-медь; Q310, Q540, Q860 (отборного три слитка). Стандартная сталь держит обычные калибры, тяжёлые калибры требуют лучшего.</span></li>
+    <li><b>Износ только от выстрелов и пробы, в паспорте.</b><span>Ничего не стареет со временем (ADR 0049).</span></li>
+    <li><b>Гаусс-катушка — награда курса.</b><span>Гибрид ствола и катушки открывается в свободной мастерской: он требует всего, чему учил курс.</span></li>
+  </ol>
+  <h3>Облик по артам и примерам</h3>
+  <p>Ты попросил вдохновиться крутыми артами и примерами. Я разобрал 80 страниц об оружии и мастерских в играх, у концепт-художников и в реальных цехах и собрал их в <a href="https://claude.ai/artifact/S452332e5m5QhW8vY414n3">ПВ-023 «Облик оружейной мастерской и оружия»</a>. Из него в срез вошло вот что.</p>
+  <ol class="dec" start="18">
+    <li><b>Спокойный цех, громкая опасность.</b><span>Станки серые, стены светло-зелёные с тёмным нижним поясом, пол бетон: палитра цехов Faber Birren. Жёлтый, оранжевый и красный по ISO 3864 только там, где опасно или где действует рука.</span></li>
+    <li><b>Полосы опасности только у трёх мест.</b><span>Порог ворот, камера пробы и зона удара пресса. Везде больше — и знак перестал бы что-то значить.</span></li>
+    <li><b>Подвижное опасное — оранжевое.</b><span>Тележка крана и ползун пресса. Крюк в жёлтых полосах, на балке «5 Т», точки строповки жёлтые проушины.</span></li>
+    <li><b>У каждой физики свой свет энергии.</b><span>Лазер: красная апертура и чёрные рёбра радиатора. Гаусс: катушки загораются бегущим огнём сзади вперёд. Рейлган: щель между рельсами светится, пока растёт заряд. Свечения мало, около 5% поверхности (DOOM, Brian Sum, Senechal).</span></li>
+    <li><b>Паспортная табличка на каждом изделии.</b><span>Производитель, номер детали, серийный номер, редакция, масса и матрица 10×10 из серийного номера, в духе MIL-STD-130 (стандарт маркировки изделий).</span></li>
+    <li><b>Клеймо пробы на корпусе.</b><span>Знак мастерской, «+25%», номер и год, как ставят пробирные палаты C.I.P. Появляется ударом пресса.</span></li>
+    <li><b>Камера пробы и пресс выглядят как настоящие.</b><span>Камера: красная рама, болты, жалюзи сброса давления, лампа статуса зелёная → красная на выстрел. Пресс: стойки световой завесы с красными диодами и две грибовидные кнопки.</span></li>
+    <li><b>Свет с причиной.</b><span>Тёплая лампа верстака, холодный заполняющий, тёплый контровой сзади, натриевые лампы у ворот. Видимые лучи и пыль в них.</span></li>
+    <li><b>Детали кластерами, надписи по делу.</b><span>«ВЫСОКОЕ НАПРЯЖЕНИЕ», «ТОЧКА СТРОПОВКИ», бирка ВН на конденсаторе. Мелкие «греблы» группой на трети панели, остальное гладко.</span></li>
+    <li><b>Разнесённый вид V.</b><span>Детали расходятся вдоль осей своих гнёзд, как на сборочном чертеже. Выход с верстака собирает обратно.</span></li>
+  </ol>
+  <h3>Волна v3: кадр и свет (17 дек)</h3>
+  <p>По критике ПВ-024, раздел 4. Пункты с пометкой «реф» опираются на новые референсы ПВ-025, которые ты ещё не смотрел. Каждый пункт проверен кадром и числом в браузере без экрана; итоговые числа в отчёте задачи.</p>
+  <ol class="dec" start="28">
+    <li><b>Курс не теряет работу.</b><span>Сделанный шаг остаётся сделанным, даже если потом что-то поменялось. Урок 2 после сборки показывает 5 из 7 шагов, а не 0.</span></li>
+    <li><b>Камера верстака кадрирует оружие, а не тиски.</b><span>Цель — центр сборки, расстояние подбирается под свободную зону между панелями, кадр сдвинут в эту зону. Пересчёт при установке детали и при разносе, сглаживание не зависит от частоты кадров.</span></li>
+    <li><b>Проба видна.</b><span>Камера полая, со светом внутри, окно камеры смотрит изнутри. Пульт за щитом со щелью в двух шагах от двери, лампа у щели: зелёная «готово», красная «идёт проба».</span></li>
+    <li><b>Панели не наезжают, трёхмерный вид не меньше 75% кадра.</b><span>Клавиши свёрнуты в «? · клавиши» (K раскрывает), у верстака скрыта строка «Сейчас», таблица чисел в один столбец.</span></li>
+    <li><b>Форма оружия.</b><span>Фаски на всех коробчатых деталях, три материала: тёмная сталь, матовый полимер для хвата и модулей стандарта, медь-акцент. Коврик верстака тёмный серо-зелёный, чтобы оружие читалось.</span></li>
+    <li><b>(реф) Подсветка цепочек.</b><span>Строка цепочки зажигает свои детали одним оранжевым и тянет к ним линию, пустые гнёзда видны кольцами. Порт зажигает свой кабель.</span></li>
+    <li><b>(реф) Кабели заметные.</b><span>В 2,5 раза толще, дугой над корпусом, с вилками на концах.</span></li>
+    <li><b>Свет и мелочи.</b><span>Лампа верстака мягче, тень короче и уже, пыль круглая, вывески перед колоннами, ящик клеймёного орудия — рама из брусьев, а не каркас.</span></li>
+    <li><b>(реф) Кадр героя после клейма.</b><span>Две секунды крупно на тёмном фоне, почти в профиль с медленным поворотом, с номером клейма, потом обратно в цех. Esc, пробел или E пропускают.</span></li>
+    <li><b>Бюджет отрисовки.</b><span>Статичный цех слит по материалам, включая меши внутри неподвижных групп. Если что-то сдвинется, его пачка распадается и через 2 с покоя собирается снова. Тени перерисовываются только под лампой, где что-то сдвинулось; маленькие надписи дальше 9 м не рисуются. Вспышки, искры и кабели не текут по памяти.</span></li>
+    <li><b>Тест по восьми кадрам.</b><span>Вход, верстак, линза, лазер с кабелями, разнос, стенд, проба, стапель: площадь оружия, наложения панелей, окно пробы не пустое, число вызовов отрисовки. <s>На версии 2 тест падает по всем пунктам.</s> Поправка 17 дек: эталоны совпадали с моими же кадрами v3, то есть тест сравнивал v3 с самим собой. Тест переделан, см. ниже.</span></li>
+    <li><b>Линза не теснит сцену.</b><span>Пока открыта линза винта, карточка урока сворачивается до заголовка и текущего шага.</span></li>
+  </ol>
+  <h3>Доводка по приёмке (17 дек)</h3>
+  <p>Независимая приёмка нашла 8 пунктов из 13 сделанными и 5 частичными. Числа теперь снимаются её методом: кадр с оружием и без него, разница пикселей даёт маску, площадь считается по прямоугольнику маски.</p>
+  <ol class="dec" start="40">
+    <li><b>Площадь оружия по пикселям кадра.</b><span>Не по проекции трёхмерной рамки: рамка завышала пистолет вдвое.</span></li>
+    <li><b>Камера как в предметной съёмке.</b><span>Длинный объектив 34° вместо 62°, кадр по видимым деталям, лучшая из двух свободных зон экрана. Если ракурс три четверти заметно крупнее, камера сама поворачивается к нему после смены деталей; повернёшь мышью — больше не вмешивается.</span></li>
+    <li><b>Разнос: просвет между соседями не меньше ширины меньшей детали.</b><span>Корпус тоже сосед. Зазор с запасом 1,4 меряется в плоскости кадра, камера почти сбоку, оружие над тисками, лампа уезжает. Номера 1…N рядом с деталью с выноской, не на оружии и не на кабеле; весь разнос не больше 70% кадра.</span></li>
+    <li><b>Кадр героя по часам.</b><span>На медленной машине пауза перед героем растягивалась на секунды, и на третьем клейме он не успевал появиться. Теперь старт по часам, а ошибка просто пропускает кадр. Главная причина: копия модели для кадра героя тащила за собой игровые данные и занимала до 35 с; теперь копируется только сама модель, и герой появляется меньше чем за 2 с даже на третьем клейме подряд.</span></li>
+    <li><b>Тени при смене деталей.</b><span>Мелкие меши и кабели теней не отбрасывают, перерисовываются только лампы рядом с изменившимся оружием.</span></li>
+    <li><b>Тест переделан.</b><span>Доказательство — 21 проверка по числам из живого браузера: итоговая сборка проходит все 21, настоящая v2 не проходит ни одной. Эталонные кадры остались только как проверка на регресс и в счёт не идут. Падение показано прогоном той же съёмки на настоящей v2.</span></li>
+  </ol>
+  <h3>Отзыв Лёши 17 дек (звонок, ждёт его подтверждения)</h3>
+  <ol>
+    <li>По бокам верстака пусто, вид как из XIX века; нужен футуристический полупульт. Проверить стойку деталей на разных моделях.</li>
+    <li>Слева стенд готовых проверенных моделей: детали на стойку или голографический чертёж. Стойка стопкой к игроку, детали в порядке установки, в ячейке несколько вариантов детали.</li>
+    <li>Ролей оружия нет, роль дают детали; корпус делается под уже собранные детали.</li>
+    <li>Три пути по порядку: пострелять из готового; собрать готовую модель; собрать с нуля.</li>
+    <li>Всё видно при любом размере и числе деталей; детали раскладываются по ролям, иначе по порядку установки, друг на друга только где логично.</li>
+  </ol>
+  <h3>Камера за мышью и рука (17 дек)</h3>
+  <p>Перенесены приёмы тактильного среза: мышь управляет взглядом, рука отрывается от взгляда только по клавише и в пределах экрана.</p>
+  <ol class="dec" start="46">
+    <li><b>У верстака мышь больше не отпускается.</b><span>Мышь поворачивает голову (до 54° в стороны), дальше взгляд обходит тиски. Точка в центре свободной зоны это прицел руки. Чувствительность подогнана под длинный объектив.</span></li>
+    <li><b>Курсор руки по Tab или удержанию ПКМ.</b><span>Не выходит за экран, у края взгляд медленно поворачивает. Курсором нажимаются и кнопки панелей.</span></li>
+    <li><b>Z держать: смотреть ближе.</b><span>1,5–6×, колесо с Z меняет кратность; C возвращает взгляд к изделию.</span></li>
+    <li><b>Q выход, Esc отпускает мышь.</b><span>Клик захватывает мышь снова, после панели станка она захватывается сама.</span></li>
+    <li><b>Вес и касание.</b><span>Груз в руках опускает взгляд и замедляет поворот; в момент нажатия точка вспыхивает, фоновый гул на полсекунды приглушается.</span></li>
+    <li><b>Проверка ввода.</b><span>Синтетические движения мыши проверяют поворот, курсор, край, приближение, нажатие кнопки курсором, Esc и выход.</span></li>
+  </ol>
+  <p>До и после, рядом с ориентиром (ориентиры из ПВ-025, ты их ещё не утверждал). Снято в Chromium без экрана, 1600×900.</p>
+  <p><img src="report/pair_bench.png" alt="Верстак: пистолет в тисках, до, после и ориентир" style="width:100%;border-radius:4px"></p>
+  <p><img src="report/pair_exploded.png" alt="Разнос V: карабин, до, после и ориентир" style="width:100%;border-radius:4px"></p>
+  <p><img src="report/pair_hero.png" alt="Кадр после клейма, до, после и ориентир" style="width:100%;border-radius:4px"></p>
+  <p class="muted">Полный список с причинами лежит рядом со срезом в DECISIONS.md. Исследование: <a href="https://claude.ai/artifact/X72qPFRH8cqTZm3vnzsC9t">ПВ-022 «Создание оружия на верстаке»</a>.</p>
+</div></section>
+
+<footer><div class="wrap">Cascade · документ к срезу оружейного верстака, версия 3 · three.js r149 · звук синтезируется в браузере, без файлов.</div></footer>
+</body>
+</html>
