@@ -43,40 +43,26 @@ floorLine(3.6, 10.6, -2.6, -2.6); floorLine(3.6, 10.6, .6, .6); floorLine(3.6, 3
 floorLine(-11.9, -11.9, 1, 5); floorLine(8, 12, -4, -4); floorLine(8, 12, 3, 3);
 sign('ОРУЖЕЙНАЯ МАСТЕРСКАЯ', 'станция «Каскад-4» · цех 2', 4.6, .7, 0, 4.6, -8.83);   // in front of the wall columns, not behind them (critique §4.10)
 
-// ---------- small bench: vise, tray, cable spools, torque driver ----------
+// ---------- small bench: the vise; the console around it is built in 03a-bench.js ----------
 const SB = { x: -6, z: -1.5, y: .92 };
-box(2.4, .07, .9, M.wood, SB.x, SB.y, SB.z);
-box(2.3, .012, .8, M.mat, SB.x, SB.y + .041, SB.z, scene, false);
-for (const [dx, dz] of [[-1.12, -.38], [1.12, -.38], [-1.12, .38], [1.12, .38]]) box(.07, SB.y, .07, M.frame, SB.x + dx, SB.y / 2, SB.z + dz);
-box(2.3, .5, .05, M.paint, SB.x, .45, SB.z - .4); box(.5, .6, .8, M.paint, SB.x + .85, .38, SB.z);
-for (let i = 0; i < 4; i++) box(.44, .12, .02, M.frame, SB.x + .85, .16 + i * .15, SB.z + .41, scene, false);
-box(2.4, .4, .05, M.wood, SB.x, SB.y + .24, SB.z - .44); box(2.4, .04, .18, M.wood, SB.x, SB.y + .44, SB.z - .36);
-for (let i = 0; i < 9; i++) box(.18, .07, .14, i % 2 ? M.paint : M.black, SB.x - 1 + i * .25, SB.y + .5, SB.z - .36, scene, false);
-// the vise: a swivel base, a post, two jaws; the build group sits in the jaws
-const VISE = { x: SB.x - .3, z: SB.z + .05, y: SB.y + .38 };
-cyl(.11, .03, M.frame, VISE.x, SB.y + .05, VISE.z, 'y', scene, 24); cyl(.035, .26, M.plate, VISE.x, SB.y + .19, VISE.z);
+// the vise: a swivel base, a post, two jaws; the build group sits in the jaws (grip down, muzzle to -x)
+const VISE = { x: -5.95, z: -1.42, y: SB.y + .38 };
+const viseBase = cyl(.11, .03, M.frame, VISE.x, SB.y + .05, VISE.z, 'y', scene, 24), visePost = cyl(.035, .26, M.plate, VISE.x, SB.y + .19, VISE.z);
 const viseHead = new T.Group(); viseHead.position.set(VISE.x, VISE.y, VISE.z); scene.add(viseHead);
-box(.09, .05, .12, M.frame, 0, -.06, 0, viseHead);
+const viseBlock = box(.09, .05, .12, M.frame, 0, -.06, 0, viseHead);
 const jawL = box(.016, .05, .1, M.black, -.03, -.03, 0, viseHead), jawR = box(.016, .05, .1, M.black, .03, -.03, 0, viseHead);
 const viseHandle = cyl(.006, .16, M.plate, .07, -.06, 0, 'x', viseHead, 8);
-// the build sits with its grip in the jaws; muzzle to -x (toward the range wall)
 const benchSmall = new T.Group(); viseHead.add(benchSmall); benchSmall.rotation.y = Math.PI / 2;
-pickable(box(2.4, .3, .9, HIDE, SB.x, SB.y + .2, SB.z + .02, scene, false), 'bench_small', 0);
-// tray: a rubber mat on the right of the bench
-box(.95, .006, .7, M.rubber, SB.x + .6, SB.y + .045, SB.z + .03, scene, false);
-const traySpot = { hand: i => new T.Vector3(SB.x + .25 + (i % 4) * .23, SB.y + .05, SB.z - .22 + Math.floor(i / 4) * .2) };
-// cable spools: power, heat, signal
-[['power', -.25], ['heat', -.05], ['signal', .15]].forEach(([k, dx]) => { const c = LINKS[k].col; cyl(.05, .04, std({ color: c, roughness: .5, metalness: .1 }), SB.x + .55 + dx, SB.y + .52, SB.z - .36, 'x', scene, 18); });
-// torque driver: lies on the bench, flies to the screw while torquing
+pickable(box(1.7, .3, .9, HIDE, SB.x, SB.y + .2, SB.z + .02, scene, false), 'bench_small', 0);
+// v3's rubber mat is gone: parts lie on the rack (03a-bench.js); traySpot stays only for the ship buffer below
+const traySpot = {};
+// torque driver: lies on the console's front ledge, flies to the screw while torquing
 const driver = new T.Group(); scene.add(driver);
 cyl(.012, .11, std({ color: 0xd9a628, roughness: .4 }), 0, .055, 0, 'y', driver, 12); cyl(.004, .08, M.plate, 0, -.04, 0, 'y', driver, 8);
-const driverRest = new T.Vector3(SB.x + .95, SB.y + .06, SB.z + .32); driver.position.copy(driverRest); driver.rotation.z = Math.PI / 2;
-// lamp arm
-const lampPole = cyl(.025, .7, M.frame, SB.x - .95, SB.y + .35, SB.z - .3), lampArm = cyl(.02, .7, M.frame, SB.x - .7, SB.y + .78, SB.z - .2, 'x');
-const lampHead = cyl(.12, .14, M.black, SB.x - .38, SB.y + .7, SB.z - .2, 'y', scene, 20, .05); const lampFace = box(.16, .01, .16, M.lampW, SB.x - .38, SB.y + .62, SB.z - .2, scene, false);
-const lampSet = [lampPole, lampArm, lampHead, lampFace].map(m => [m, m.position.x]);   // the whole lamp slides aside for the exploded view (lookTick)
+const driverRest = new T.Vector3(SB.x + .62, SB.y + .02, SB.z + .36); driver.position.copy(driverRest); driver.rotation.z = Math.PI / 2;
+const lampSet = [];   // v3's swing lamp is replaced by the light beam over the console; nothing slides aside in the exploded view
 // scrap bin by the bench
-const SCRAP = { x: -8.0, z: -.4 };
+const SCRAP = { x: -8.3, z: -.2 };
 cyl(.32, .7, M.paint, SCRAP.x, .35, SCRAP.z, 'y', scene, 18); cyl(.33, .04, M.yellow, SCRAP.x, .7, SCRAP.z, 'y', scene, 18);
 pickable(cyl(.34, .8, HIDE, SCRAP.x, .4, SCRAP.z, 'y', scene, 8), 'scrap', 0); solid(SCRAP.x - .35, SCRAP.x + .35, SCRAP.z - .35, SCRAP.z + .35);
 sign('ЛОМ', 'материал обратно на стеллаж', .7, .2, SCRAP.x, 1.05, SCRAP.z + .34);
@@ -198,11 +184,11 @@ STD_SHIP.forEach((sid, i) => {
 sign('СТАНДАРТ · ТЯЖЁЛОЕ', 'больше 25 кг поднимает таль', 2.4, .36, 10.3, 2.2, -8.83);
 
 // ---------- course boards: the lesson in the room ----------
-const courseBoard = board(2.6, 1.5, 420, (g, w, h) => drawCourse(g, w, h)); courseBoard.position.set(SB.x, 2.75, SB.z - .55);
-box(.03, 1.2, .03, M.frame, SB.x - 1.25, 3.4, SB.z - .58, scene, false); box(.03, 1.2, .03, M.frame, SB.x + 1.25, 3.4, SB.z - .58, scene, false);
+const courseBoard = board(2.6, 1.5, 420, (g, w, h) => drawCourse(g, w, h)); courseBoard.position.set(SB.x, 3.15, SB.z - .62);
+box(.03, 1.2, .03, M.frame, SB.x - 1.25, 3.8, SB.z - .65, scene, false); box(.03, 1.2, .03, M.frame, SB.x + 1.25, 3.8, SB.z - .65, scene, false);
 const courseBoard2 = board(2.2, 1.27, 420, (g, w, h) => drawCourse(g, w, h)); courseBoard2.position.set(CR.x, 3.2, -3.6);
 box(.03, 1.2, .03, M.frame, CR.x - 1.05, 4.0, -3.63, scene, false); box(.03, 1.2, .03, M.frame, CR.x + 1.05, 4.0, -3.63, scene, false);
-sign('МАЛЫЙ ВЕРСТАК', 'ручное оружие: свободная сборка', 2.2, .32, SB.x, 3.7, SB.z - .55);
+sign('МАЛЫЙ ВЕРСТАК', 'ручное оружие: свободная сборка', 2.2, .32, SB.x, 4.1, SB.z - .62);
 sign('СРЕДНИЙ ВЕРСТАК · СТАПЕЛЬ', 'корабельные орудия, модули стандарта', 2.4, .32, CR.x, 4.05, -3.6);
 
 // ---------- bridge crane (таль) ----------

@@ -795,40 +795,26 @@ floorLine(3.6, 10.6, -2.6, -2.6); floorLine(3.6, 10.6, .6, .6); floorLine(3.6, 3
 floorLine(-11.9, -11.9, 1, 5); floorLine(8, 12, -4, -4); floorLine(8, 12, 3, 3);
 sign('ОРУЖЕЙНАЯ МАСТЕРСКАЯ', 'станция «Каскад-4» · цех 2', 4.6, .7, 0, 4.6, -8.83);   // in front of the wall columns, not behind them (critique §4.10)
 
-// ---------- small bench: vise, tray, cable spools, torque driver ----------
+// ---------- small bench: the vise; the console around it is built in 03a-bench.js ----------
 const SB = { x: -6, z: -1.5, y: .92 };
-box(2.4, .07, .9, M.wood, SB.x, SB.y, SB.z);
-box(2.3, .012, .8, M.mat, SB.x, SB.y + .041, SB.z, scene, false);
-for (const [dx, dz] of [[-1.12, -.38], [1.12, -.38], [-1.12, .38], [1.12, .38]]) box(.07, SB.y, .07, M.frame, SB.x + dx, SB.y / 2, SB.z + dz);
-box(2.3, .5, .05, M.paint, SB.x, .45, SB.z - .4); box(.5, .6, .8, M.paint, SB.x + .85, .38, SB.z);
-for (let i = 0; i < 4; i++) box(.44, .12, .02, M.frame, SB.x + .85, .16 + i * .15, SB.z + .41, scene, false);
-box(2.4, .4, .05, M.wood, SB.x, SB.y + .24, SB.z - .44); box(2.4, .04, .18, M.wood, SB.x, SB.y + .44, SB.z - .36);
-for (let i = 0; i < 9; i++) box(.18, .07, .14, i % 2 ? M.paint : M.black, SB.x - 1 + i * .25, SB.y + .5, SB.z - .36, scene, false);
-// the vise: a swivel base, a post, two jaws; the build group sits in the jaws
-const VISE = { x: SB.x - .3, z: SB.z + .05, y: SB.y + .38 };
-cyl(.11, .03, M.frame, VISE.x, SB.y + .05, VISE.z, 'y', scene, 24); cyl(.035, .26, M.plate, VISE.x, SB.y + .19, VISE.z);
+// the vise: a swivel base, a post, two jaws; the build group sits in the jaws (grip down, muzzle to -x)
+const VISE = { x: -5.95, z: -1.42, y: SB.y + .38 };
+const viseBase = cyl(.11, .03, M.frame, VISE.x, SB.y + .05, VISE.z, 'y', scene, 24), visePost = cyl(.035, .26, M.plate, VISE.x, SB.y + .19, VISE.z);
 const viseHead = new T.Group(); viseHead.position.set(VISE.x, VISE.y, VISE.z); scene.add(viseHead);
-box(.09, .05, .12, M.frame, 0, -.06, 0, viseHead);
+const viseBlock = box(.09, .05, .12, M.frame, 0, -.06, 0, viseHead);
 const jawL = box(.016, .05, .1, M.black, -.03, -.03, 0, viseHead), jawR = box(.016, .05, .1, M.black, .03, -.03, 0, viseHead);
 const viseHandle = cyl(.006, .16, M.plate, .07, -.06, 0, 'x', viseHead, 8);
-// the build sits with its grip in the jaws; muzzle to -x (toward the range wall)
 const benchSmall = new T.Group(); viseHead.add(benchSmall); benchSmall.rotation.y = Math.PI / 2;
-pickable(box(2.4, .3, .9, HIDE, SB.x, SB.y + .2, SB.z + .02, scene, false), 'bench_small', 0);
-// tray: a rubber mat on the right of the bench
-box(.95, .006, .7, M.rubber, SB.x + .6, SB.y + .045, SB.z + .03, scene, false);
-const traySpot = { hand: i => new T.Vector3(SB.x + .25 + (i % 4) * .23, SB.y + .05, SB.z - .22 + Math.floor(i / 4) * .2) };
-// cable spools: power, heat, signal
-[['power', -.25], ['heat', -.05], ['signal', .15]].forEach(([k, dx]) => { const c = LINKS[k].col; cyl(.05, .04, std({ color: c, roughness: .5, metalness: .1 }), SB.x + .55 + dx, SB.y + .52, SB.z - .36, 'x', scene, 18); });
-// torque driver: lies on the bench, flies to the screw while torquing
+pickable(box(1.7, .3, .9, HIDE, SB.x, SB.y + .2, SB.z + .02, scene, false), 'bench_small', 0);
+// v3's rubber mat is gone: parts lie on the rack (03a-bench.js); traySpot stays only for the ship buffer below
+const traySpot = {};
+// torque driver: lies on the console's front ledge, flies to the screw while torquing
 const driver = new T.Group(); scene.add(driver);
 cyl(.012, .11, std({ color: 0xd9a628, roughness: .4 }), 0, .055, 0, 'y', driver, 12); cyl(.004, .08, M.plate, 0, -.04, 0, 'y', driver, 8);
-const driverRest = new T.Vector3(SB.x + .95, SB.y + .06, SB.z + .32); driver.position.copy(driverRest); driver.rotation.z = Math.PI / 2;
-// lamp arm
-const lampPole = cyl(.025, .7, M.frame, SB.x - .95, SB.y + .35, SB.z - .3), lampArm = cyl(.02, .7, M.frame, SB.x - .7, SB.y + .78, SB.z - .2, 'x');
-const lampHead = cyl(.12, .14, M.black, SB.x - .38, SB.y + .7, SB.z - .2, 'y', scene, 20, .05); const lampFace = box(.16, .01, .16, M.lampW, SB.x - .38, SB.y + .62, SB.z - .2, scene, false);
-const lampSet = [lampPole, lampArm, lampHead, lampFace].map(m => [m, m.position.x]);   // the whole lamp slides aside for the exploded view (lookTick)
+const driverRest = new T.Vector3(SB.x + .62, SB.y + .02, SB.z + .36); driver.position.copy(driverRest); driver.rotation.z = Math.PI / 2;
+const lampSet = [];   // v3's swing lamp is replaced by the light beam over the console; nothing slides aside in the exploded view
 // scrap bin by the bench
-const SCRAP = { x: -8.0, z: -.4 };
+const SCRAP = { x: -8.3, z: -.2 };
 cyl(.32, .7, M.paint, SCRAP.x, .35, SCRAP.z, 'y', scene, 18); cyl(.33, .04, M.yellow, SCRAP.x, .7, SCRAP.z, 'y', scene, 18);
 pickable(cyl(.34, .8, HIDE, SCRAP.x, .4, SCRAP.z, 'y', scene, 8), 'scrap', 0); solid(SCRAP.x - .35, SCRAP.x + .35, SCRAP.z - .35, SCRAP.z + .35);
 sign('ЛОМ', 'материал обратно на стеллаж', .7, .2, SCRAP.x, 1.05, SCRAP.z + .34);
@@ -950,11 +936,11 @@ STD_SHIP.forEach((sid, i) => {
 sign('СТАНДАРТ · ТЯЖЁЛОЕ', 'больше 25 кг поднимает таль', 2.4, .36, 10.3, 2.2, -8.83);
 
 // ---------- course boards: the lesson in the room ----------
-const courseBoard = board(2.6, 1.5, 420, (g, w, h) => drawCourse(g, w, h)); courseBoard.position.set(SB.x, 2.75, SB.z - .55);
-box(.03, 1.2, .03, M.frame, SB.x - 1.25, 3.4, SB.z - .58, scene, false); box(.03, 1.2, .03, M.frame, SB.x + 1.25, 3.4, SB.z - .58, scene, false);
+const courseBoard = board(2.6, 1.5, 420, (g, w, h) => drawCourse(g, w, h)); courseBoard.position.set(SB.x, 3.15, SB.z - .62);
+box(.03, 1.2, .03, M.frame, SB.x - 1.25, 3.8, SB.z - .65, scene, false); box(.03, 1.2, .03, M.frame, SB.x + 1.25, 3.8, SB.z - .65, scene, false);
 const courseBoard2 = board(2.2, 1.27, 420, (g, w, h) => drawCourse(g, w, h)); courseBoard2.position.set(CR.x, 3.2, -3.6);
 box(.03, 1.2, .03, M.frame, CR.x - 1.05, 4.0, -3.63, scene, false); box(.03, 1.2, .03, M.frame, CR.x + 1.05, 4.0, -3.63, scene, false);
-sign('МАЛЫЙ ВЕРСТАК', 'ручное оружие: свободная сборка', 2.2, .32, SB.x, 3.7, SB.z - .55);
+sign('МАЛЫЙ ВЕРСТАК', 'ручное оружие: свободная сборка', 2.2, .32, SB.x, 4.1, SB.z - .62);
 sign('СРЕДНИЙ ВЕРСТАК · СТАПЕЛЬ', 'корабельные орудия, модули стандарта', 2.4, .32, CR.x, 4.05, -3.6);
 
 // ---------- bridge crane (таль) ----------
@@ -1075,6 +1061,142 @@ for (let i = 0; i < 6; i++) {
 sign('ПИРАМИДА', 'готовое оружие', 1.4, .28, -11.97, 2.45, -2.6, Math.PI / 2);
 const passBoard = board(3.4, 1.8, 440, (g, w, h) => drawPassports(g, w, h)); passBoard.position.set(-11.96, 2.0, -6.4); passBoard.rotation.y = Math.PI / 2;
 sign('ПАСПОРТА ВЕЩЕЙ', 'заявлено → измерено → проба → клеймо', 2.4, .3, -11.96, 3.15, -6.4, Math.PI / 2);
+
+// ---------- the small bench as a half-console (ТЗ v4, раздел 4.1; решение Лёши 1) ----------
+// One layout of zones for every tier, seen from the player: the model stand on the left wing, the vise on its swivel
+// base and the socket grid in the middle, the parts rack stepped toward the player on the right wing, a beam with light
+// and tools above, the variants drawer and a catch tray below, and a calm backdrop behind the work so the dark weapon
+// reads against it. The tier (центр / фронтир, раздел 4.6) changes only the look and who holds the parts.
+// Wings turn toward the player's place at the bench, the way a cockpit console wraps around the seat (Star Citizen
+// pilot seats, ref. A1-5 Kim Boustead repair bay): from the bench camera they fill the sides of the frame.
+const BENCH = { tier: 'center', g: null, stand: null, rack: null, grid: [], drawer: null, backdrop: null, standSlots: [], rows: [], built: {} };
+const EYE = { x: -6.05, z: -.35 };   // where the player stands at the bench (the camera framing does not depend on it)
+const BM = {
+  // centre: graphite panels, light grey trim, cool light strips; orange stays only on things to touch
+  center: {
+    panel: std({ color: 0x272d35, roughness: .62, metalness: .45 }), trim: std({ color: 0x8c949c, roughness: .38, metalness: .8 }),
+    top: std({ color: 0x343b44, roughness: .78, metalness: .25 }), dark: std({ color: 0x15191e, roughness: .7, metalness: .3 }),
+    glow: new T.MeshBasicMaterial({ color: 0x8fd3e0 }), cap: std({ color: 0x4a525c, roughness: .35, metalness: .85 }),
+    back: std({ color: 0x5f6873, roughness: .95, metalness: 0, emissive: 0x2a3340, emissiveIntensity: .55 }),
+    // the stand's plate is backlit, a light box behind dark steel: every model reads as a silhouette (Tarkov weapon wall)
+    standBack: std({ color: 0x77828d, roughness: .9, metalness: 0, emissive: 0x4a5866, emissiveIntensity: .8 }),
+    peg: std({ color: 0x2a3038, roughness: .7, metalness: .3, map: null }),
+  },
+};
+// a pegboard texture: dark holes on a 25 mm grid
+function pegMat(w, h) { const t = dataTex(64, 64, (x, y) => { const d = Math.hypot((x % 16) - 8, (y % 16) - 8); return d < 3 ? [14, 17, 20] : [52, 59, 68]; }, true); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / .1, h / .1); return std({ map: t, roughness: .8, metalness: .3 }); }
+// a box in a parent, with the material of the tier
+function bbox(w, h, d, mat, x, y, z, parent, shadow = true) { return box(w, h, d, mat, x, y, z, parent, shadow); }
+
+// The stand: models hang in profile on pegs, one above another, each under its own light strip, a tag under it.
+// The panel faces the player; slot 0 is the top one.
+const STAND = { slots: 6, w: 1.34, y0: 1.95, dy: .185, x: -7.3, z: -1.38, yaw: .98 };
+// The rack: rows are roles in install order, the first (frames) nearest the player and lowest, each next one a step
+// back and up, a tray tilted toward the player (ПВ-027, «Геометрия многоуровневого верстака»; Treston bin rails).
+const RACK_ROWS = [
+  ['frame', 'Рамы', .17], ['barrel', 'Стволы', .062], ['action', 'Затворы', .06], ['feed', 'Подача', .07], ['power', 'Питание', .07],
+  ['cool', 'Охлаждение', .06], ['logic', 'Логика', .06], ['optic', 'Оптика', .06], ['stock', 'Приклады', .1], ['muzzle', 'Дульные', .06], ['shroud', 'Кожухи', .07],
+];
+const RACK = { x: -4.92, z: -1.3, yaw: -.62, w: .9, rise: .04, y0: .96, tilt: .26 };
+const STDCAB = { x: -4.02, z: -1.2, yaw: -1.0 };
+
+function buildBench(tier) {
+  const B = BM[tier] || BM.center, g = new T.Group(); g.name = 'bench-' + tier; scene.add(g); BENCH.g = g;
+  // ---- the desk: a top, a slanted front fascia, a plinth; legs hidden behind the fascia ----
+  const X0 = -6.8, X1 = -5.3, Z0 = -1.95, Z1 = -1.05, W = X1 - X0, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2;
+  bbox(W, .06, Z1 - Z0, B.top, CX, SB.y - .03, CZ, g);
+  bbox(W + .02, .02, .03, B.trim, CX, SB.y - .005, Z1 + .005, g, false);   // front edge trim
+  { const f = bbox(W, .36, .04, B.panel, CX, SB.y - .24, Z1 - .06, g); f.rotation.x = -.22; }
+  bbox(W - .1, .52, .7, B.dark, CX, .26, CZ - .05, g);
+  // the variants drawer under the desk front: a face, a handle, a cool strip; it slides out (stage 4)
+  { const d = new T.Group(); d.position.set(CX + .35, .52, Z1 - .16); g.add(d); BENCH.drawer = d;
+    bbox(.78, .16, .5, B.panel, 0, 0, -.25, d); bbox(.8, .17, .02, B.trim, 0, 0, .005, d); bbox(.22, .018, .03, B.dark, 0, .03, .025, d, false); bbox(.5, .006, .01, B.glow, 0, -.055, .017, d, false);
+    pickable(bbox(.8, .18, .1, HIDE, 0, 0, 0, d, false), 'drawer', 1); }
+  // the catch tray under the vise: a shallow lip tray, anything dropped lands here, not on the floor
+  bbox(.5, .012, .3, B.dark, VISE.x, SB.y + .006, VISE.z + .08, g, false); for (const s of [-1, 1]) bbox(.5, .03, .01, B.trim, VISE.x, SB.y + .02, VISE.z + .08 + s * .15, g, false);
+  // ---- the socket grid: 50 mm pitch, capped holes, behind and beside the vise (Siegmund D16 tables, ref. V5-1) ----
+  BENCH.grid = []; const capGeo = new T.CylinderGeometry(.011, .011, .004, 12), ringGeo = new T.CylinderGeometry(.015, .015, .002, 14);
+  const cells = []; for (let x = X0 + .075; x < X1 - .05; x += .05) for (let z = Z0 + .06; z < Z1 - .08; z += .05) { if (Math.hypot(x - VISE.x, z - VISE.z) < .16) continue; cells.push([x, z]); }
+  const caps = new T.InstancedMesh(capGeo, B.cap, cells.length), rings = new T.InstancedMesh(ringGeo, B.dark, cells.length), mm = new T.Matrix4();
+  cells.forEach(([x, z], i) => { mm.makeTranslation(x, SB.y + .002, z); rings.setMatrixAt(i, mm); mm.makeTranslation(x, SB.y + .004, z); caps.setMatrixAt(i, mm); BENCH.grid.push({ x, z, i, used: false }); });
+  caps.receiveShadow = true; rings.receiveShadow = true; g.add(rings); g.add(caps); BENCH.caps = caps;
+  // ---- the backdrop: a calm matte panel curving into the desk, lit softly, lighter than the dark steel in front of it ----
+  { const bd = new T.Group(); g.add(bd); BENCH.backdrop = bd;
+    bbox(W + .3, 1.12, .03, B.back, CX, SB.y + .56 + .06, Z0 - .01, bd, false);
+    const cyc = new T.Mesh(new T.CylinderGeometry(.12, .12, W + .3, 16, 1, true, 0, Math.PI / 2), B.back); cyc.rotation.z = Math.PI / 2; cyc.rotation.y = 0; cyc.position.set(CX, SB.y + .12, Z0 + .11); cyc.material.side = T.DoubleSide; bd.add(cyc);
+    for (const s of [-1, 1]) bbox(.03, 1.25, .06, B.trim, CX + s * (W / 2 + .15), SB.y + .62, Z0 - .02, bd); }
+  // ---- the beam: light bar, a tool rail with tools hanging in their outlines ----
+  { const y = 2.3, z = -1.78; bbox(3.3, .09, .14, B.panel, -6.0, y, z, g); bbox(3.2, .012, .05, B.glow, -6.0, y - .05, z + .02, g, false);
+    for (const x of [-7.6, -4.4]) bbox(.06, y - .9, .06, B.trim, x, (y + .9) / 2, -1.92, g);
+    bbox(2.2, .03, .02, B.trim, -6.0, y - .1, z + .08, g, false);
+    const tool = (x, len, r, mat) => { cyl(.004, .05, B.trim, x, y - .13, z + .08, 'y', g, 6); cyl(r, len, mat, x, y - .16 - len / 2, z + .08, 'y', g, 10); };
+    tool(-6.85, .16, .008, M.plate); tool(-6.75, .12, .011, B.dark); tool(-5.25, .2, .006, M.plate); tool(-5.15, .09, .013, M.yellow); }
+  // ---- left wing: the model stand ----
+  { const st = new T.Group(); st.position.set(STAND.x, 0, STAND.z); st.rotation.y = STAND.yaw; g.add(st); BENCH.stand = st;
+    bbox(STAND.w + .06, .86, .5, B.dark, 0, .43, -.12, st); bbox(STAND.w + .08, .03, .52, B.top, 0, .875, -.12, st);
+    bbox(STAND.w + .06, 1.24, .04, B.panel, 0, 1.5, -.36, st); bbox(STAND.w - .02, 1.16, .01, B.standBack, 0, 1.5, -.335, st, false);
+    for (const s of [-1, 1]) bbox(.04, 1.26, .06, B.trim, s * (STAND.w / 2 + .03), 1.5, -.32, st);
+    BENCH.standSlots = [];
+    for (let i = 0; i < STAND.slots; i++) {
+      const y = STAND.y0 - i * STAND.dy, a = new T.Group(); a.position.set(0, y - .045, -.27); st.add(a);
+      bbox(STAND.w - .04, .004, .012, B.glow, 0, y + .06, -.315, st, false);     // its own light strip over each model
+      for (const x of [-.32, .32]) bbox(.012, .012, .05, B.trim, x, y - .075, -.29, st, false);   // two pegs
+      BENCH.standSlots.push({ i, anchor: a, item: null, tag: null, y });
+    }
+    // the stand's own button: «Разобрать» lays the model in the vise apart onto the rack (path 2, centre)
+    const btn = cyl(.03, .02, std({ color: 0xF08A4B, emissive: 0xF08A4B, emissiveIntensity: .35, roughness: .4 }), .5, .9, .08, 'y', st); pickable(btn, 'strip_model', 2); BENCH.stripBtn = btn;
+    const lab = board(.26, .05, 512, signDraw('РАЗОБРАТЬ', null, '#e9e4d8', '#15191e', '#F08A4B'), st); lab.position.set(.3, .892, .08); lab.rotation.x = -Math.PI / 2;
+  }
+  // ---- right wing: the parts rack, rows stepped toward the player ----
+  { const rk = new T.Group(); rk.position.set(RACK.x, 0, RACK.z); rk.rotation.y = RACK.yaw; g.add(rk); BENCH.rack = rk;
+    let z = .42; const rows = []; BENCH.rows = rows;
+    RACK_ROWS.forEach(([role, name, d], i) => {
+      const y = RACK.y0 + i * RACK.rise, zc = z - d / 2, row = new T.Group(); row.position.set(0, y, zc); row.rotation.x = RACK.tilt * (i ? .6 : .3); rk.add(row);
+      bbox(RACK.w, .012, d - .006, i % 2 ? B.top : B.panel, 0, -.006, 0, row);
+      bbox(RACK.w, .022, .006, B.trim, 0, .005, d / 2 - .003, row, false);          // the front lip the parts lean on
+      const strip = bbox(RACK.w * .98, .003, .004, B.glow, 0, .017, d / 2 - .001, row, false); strip.material = strip.material.clone(); strip.material.color.setHex(0x3c5a63);
+      const tag = board(.12, .024, 900, signDraw(name, null, '#e9e4d8', '#15191e', '#8fd3e0'), row); tag.position.set(-RACK.w / 2 + .064, -.008, d / 2 + .0035);
+      // the riser down to the next lower row
+      bbox(RACK.w, RACK.rise + .02, .01, B.dark, 0, -(RACK.rise + .02) / 2 - .01, -d / 2, row);
+      rows.push({ role, name, i, d, g: row, strip, tag, items: [] });
+      z -= d;
+    });
+    bbox(RACK.w + .04, RACK.y0 - .02, .42 - z, B.dark, 0, (RACK.y0 - .02) / 2, (z + .42) / 2, rk);   // the cabinet under the rows
+    // a pegboard behind the top row, 25 mm pitch (ПВ-027 «щит-тень»): cable spools, a meter, the tools in outline
+    { const top = RACK.y0 + RACK_ROWS.length * RACK.rise, h = 2.0 - top, pz = z - .02;
+      bbox(RACK.w + .04, h, .02, B.panel, 0, top + h / 2, pz, rk); const pb = bbox(RACK.w - .04, h - .06, .004, pegMat(RACK.w - .04, h - .06), 0, top + h / 2, pz + .012, rk, false);
+      [['power', -.3], ['heat', -.14], ['signal', .02]].forEach(([k, dx]) => { const c = LINKS[k].col; cyl(.045, .05, std({ color: c, roughness: .5, metalness: .1 }), dx, top + h * .72, pz + .05, 'z', rk, 18); cyl(.012, .07, B.trim, dx, top + h * .72, pz + .035, 'z', rk, 8); });
+      bbox(.16, .1, .04, B.dark, .26, top + h * .7, pz + .03, rk); bbox(.1, .05, .005, B.glow, .26, top + h * .72, pz + .052, rk, false);
+      for (const [x, l] of [[-.3, .14], [-.2, .18], [-.1, .1], [.05, .16], [.18, .12]]) { bbox(.01, l, .006, B.trim, x, top + h * .32, pz + .02, rk, false); }
+    }
+    for (const s of [-1, 1]) bbox(.02, .44, .42 - z, B.trim, s * (RACK.w / 2 + .012), RACK.y0 + .2, (z + .42) / 2, rk);
+  }
+  // ---- beyond the rack: a cabinet of standard modules within reach (ПВ-027: the shelf 6,5 m away moves to the bench's
+  // right end; the shop's own shelf stays). It closes the right side of the frame the way the stand closes the left.
+  { const cb = new T.Group(); cb.position.set(STDCAB.x, 0, STDCAB.z); cb.rotation.y = STDCAB.yaw; g.add(cb); BENCH.stdCab = cb;
+    bbox(.74, 2.04, .42, B.dark, 0, 1.02, -.21, cb); bbox(.7, 1.96, .01, B.standBack, 0, 1.04, -.405, cb, false);
+    for (const s of [-1, 1]) bbox(.03, 2.06, .44, B.trim, s * .37, 1.03, -.2, cb);
+    BENCH.stdSlots = [];
+    STD_HAND.forEach((sid, i) => { const y = 1.78 - Math.floor(i / 2) * .3, x = (i % 2 ? .17 : -.17); bbox(.32, .012, .3, B.top, x, y - .012, -.15, cb); bbox(.3, .003, .006, B.glow, x, y - .004, .005, cb, false);
+      const tag = board(.28, .04, 900, signDraw(STD[sid].name.replace(/^.*?(СТ-\S+)/, '$1'), null, '#e9e4d8', '#15191e', '#9bb85a'), cb); tag.position.set(x, y - .04, .006);
+      BENCH.stdSlots.push({ sid, x, y }); pickable(bbox(.32, .26, .3, HIDE, x, y + .12, -.12, cb, false), 'shelf:' + sid, 1); });
+    const t = board(.6, .07, 900, signDraw('СТАНДАРТ', 'модули Q500, на защёлке', '#e9e4d8', '#15191e', '#9bb85a'), cb); t.position.set(0, 1.97, .006); }
+  // colliders: the player does not walk through the wings
+  solid(-8.0, -6.8, -2.1, -1.0); solid(-5.3, -4.3, -1.95, -.85); solid(-4.3, -3.7, -1.55, -.8); solid(-6.8, -5.3, -2.0, -1.05);
+  return g;
+}
+buildBench('center');
+// the stand's slot anchors in world space (the model hangs muzzle-left in profile, like v3's pyramid hangs it upright)
+function standPos(i) { const s = BENCH.standSlots[i]; s.anchor.updateMatrixWorld(true); return s.anchor.getWorldPosition(new T.Vector3()); }
+// the rack row's local frame: a part lies along the row (local x), its thin side up, centred at local z = 0
+function rackRow(role) { return BENCH.rows.find(r => r.role === role) || BENCH.rows[BENCH.rows.length - 1]; }
+// points that the bench camera keeps in the frame besides the weapon: the inner part of the stand, the whole rack
+function benchFramePts() {
+  const out = [], v = new T.Vector3();
+  if (BENCH.stand) { BENCH.stand.updateMatrixWorld(true); for (const x of [STAND.w / 2 - .02, -STAND.w * .1]) for (const y of [.95, STAND.y0 + .08]) out.push(BENCH.stand.localToWorld(v.set(x, y, -.3)).clone()); }
+  if (BENCH.rack) { BENCH.rack.updateMatrixWorld(true); const zf = .42, zb = .42 - RACK_ROWS.reduce((a, r) => a + r[2], 0); for (const x of [-RACK.w / 2, RACK.w / 2]) for (const [y, z] of [[RACK.y0, zf], [RACK.y0 + RACK_ROWS.length * RACK.rise + .03, zb]]) out.push(BENCH.rack.localToWorld(v.set(x, y, z)).clone()); }
+  return out;
+}
 
 // ---------- look (ПВ-023): Birren calm background, ISO 3864 safety colours only where they mean something,
 // a warm work light with a cool fill and a rim, functional markings, data plates, proof marks, exploded view ----------
@@ -1715,8 +1837,10 @@ function returnHand() {
   if (h.kind === 'ingot') { if (h.gi === 2) S.stock[h.mat + ':2']++; mark('bins'); sfx('pick'); say(`${MATS[h.mat].name} вернулась на стеллаж.`); }
   else if (h.kind === 'part') {
     if (h.part.std) { sfx('pick'); say(`${h.part.name} вернулся на полку стандарта.`); }
-    else if (trayAdd(h.part.scale, h.part)) { sfx('pick'); say(`${h.part.name} лежит на ${h.part.scale === 'hand' ? 'коврике малого верстака' : 'ложементе у стапеля'}.`); }
+    else if (trayAdd(h.part.scale, h.part)) { sfx('pick'); say(`${h.part.name} лежит ${h.part.scale === 'hand' ? 'на стойке у малого верстака' : 'на ложементе у стапеля'}.`); }
     else { S.hand.push(h); return say('Лоток верстака полон: освободи место или сдай деталь в лом.', 'error'); }
+  } else if (h.item.model && STANDING.indexOf(h.item) >= 0 && !BENCH.standSlots[STANDING.indexOf(h.item)].item) {
+    const i = STANDING.indexOf(h.item); standHang(i, h.item); BENCH.standSlots[i].left = null; sfx('clack'); say(`${h.item.name} снова на стенде моделей.`);
   } else {
     const free = S.rack.indexOf(null); if (free < 0) { S.hand.push(h); return say('Пирамида полна.', 'error'); }
     rackPut(free, h.item); say(`${h.item.name} №${h.item.no} в пирамиде, ячейка ${free + 1}.`);
@@ -1861,16 +1985,50 @@ function newBuild(scale) {
 }
 S.wpn = { hand: newBuild('hand'), ship: newBuild('ship') };
 const U = sc => SC[sc].u;
+// The hand scale has no mat any more: parts lie on the rack, a row per role in install order, 2–3 a row; the rest go
+// to the variants drawer under the desk (ТЗ v4, 4.4). The ship scale keeps v3's buffer table at the cradle.
+const ROW_OF = { housing: 'frame', barrel: 'barrel', emitter: 'barrel', rails: 'barrel', action: 'action', feed: 'feed', power: 'power', cap: 'power', cooler: 'cool', logic: 'logic', optic: 'optic', stock: 'stock', brake: 'muzzle', coil: 'muzzle', lens: 'muzzle', shroud: 'shroud' };
+const roleOf = pt => ROW_OF[pt.std ? STD[pt.std].slot : pt.type] || 'shroud';
+const ROW_SHOW = 3, ROW_GAP = .012;
 function trayAdd(sc, pt) {
-  const t = S.tray[sc]; if (t.length >= (sc === 'hand' ? 12 : 6)) return false;
-  t.push(pt); pt.where = 'tray'; scene.add(pt.mesh); pt.mesh.scale.setScalar(1); layoutTray(sc); mark('bench', 'goal'); return true;
+  const t = S.tray[sc]; if (sc === 'ship' && t.length >= 6) return false;
+  t.push(pt); pt.where = 'tray'; pt.mesh.scale.setScalar(1); layoutTray(sc); mark('bench', 'goal'); return true;
 }
-function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); scene.remove(pt.mesh); layoutTray(pt.scale); pt.where = null; }
+function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); if (pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); pt.drawer = false; layoutTray(pt.scale); pt.where = null; }
+// the part's own box, in its mesh's space (no parent transform)
+function localBox(o) { const b = new T.Box3(), q = new T.Box3(), m = new T.Matrix4(); o.updateMatrix(); const inv = o.matrix.clone().invert(); o.updateMatrixWorld(true); const iw = o.matrixWorld.clone().invert();
+  o.traverse(c => { if (c.isMesh && c.geometry && !(c.userData && (c.userData.tag || c.userData.ring))) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); m.multiplyMatrices(iw, c.matrixWorld); q.copy(c.geometry.boundingBox).applyMatrix4(m); b.union(q); } }); return b; }
+// lie a part along the row: longest side along the row, thinnest side up (a magazine on its flat, a frame on its side)
+function lieFlat(pt) {
+  const m = pt.mesh; m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); const b = localBox(m), sz = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3());
+  const ax = [[0, sz.x], [1, sz.y], [2, sz.z]].sort((a, b) => b[1] - a[1]), E = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)];
+  const L = E[ax[0][0]], Mi = E[ax[1][0]], Th = E[ax[2][0]], R = new T.Matrix4().set(L.x, L.y, L.z, 0, Th.x, Th.y, Th.z, 0, Mi.x, Mi.y, Mi.z, 0, 0, 0, 0, 1);
+  if (R.determinant() < 0) R.set(L.x, L.y, L.z, 0, Th.x, Th.y, Th.z, 0, -Mi.x, -Mi.y, -Mi.z, 0, 0, 0, 0, 1);
+  m.quaternion.setFromRotationMatrix(R); const rc = c.clone().applyMatrix4(R);
+  pt._lie = { len: ax[0][1], th: ax[2][1], dep: ax[1][1], rc };
+}
 function layoutTray(sc) {
-  S.tray[sc].forEach((pt, i) => {
-    const p = traySpot[sc](i); bunpick(pt.mesh); pt.mesh.rotation.set(0, sc === 'hand' ? Math.PI / 2 : Math.PI / 2, 0);
-    if (pt.mesh.parent !== scene) scene.add(pt.mesh); restOn(pt.mesh, p.x, p.y, p.z); bpick(pt.mesh, 'tray:' + pt.uid, 2);
-  });
+  if (sc === 'ship') { S.tray.ship.forEach((pt, i) => { const p = traySpot.ship(i); bunpick(pt.mesh); pt.mesh.rotation.set(0, Math.PI / 2, 0); if (pt.mesh.parent !== scene) scene.add(pt.mesh); restOn(pt.mesh, p.x, p.y, p.z); bpick(pt.mesh, 'tray:' + pt.uid, 2); }); return; }
+  const byRow = {}; for (const pt of S.tray.hand) { if (pt === S.grab || pt.held) continue; (byRow[roleOf(pt)] = byRow[roleOf(pt)] || []).push(pt); }
+  let dn = 0;
+  for (const row of BENCH.rows) {
+    const list = byRow[row.role] || []; let x = -RACK.w / 2 + .13; row.items = [];
+    for (const pt of list) {
+      if (!pt._lie || pt._lieKey !== pt.uid) { lieFlat(pt); pt._lieKey = pt.uid; } else lieFlat(pt);
+      const L = pt._lie, fits = row.items.length < ROW_SHOW && x + L.len <= RACK.w / 2 - .01 && L.dep <= row.d + .03;
+      bunpick(pt.mesh);
+      if (fits) { if (pt.mesh.parent !== row.g) row.g.add(pt.mesh); pt.mesh.position.set(x + L.len / 2 - L.rc.x, L.th / 2 - L.rc.y + .001, -L.rc.z - .004); x += L.len + ROW_GAP; row.items.push(pt); pt.drawer = false; }
+      else { drawerPut(pt, dn++); }
+      bpick(pt.mesh, 'tray:' + pt.uid, 2);
+    }
+  }
+  BENCH.drawerN = dn; mark('bench');
+}
+// the variants drawer: parts that do not fit their row lie in it on a grid, one layer, never on top of each other
+function drawerPut(pt, n) {
+  const d = BENCH.drawer; if (pt.mesh.parent !== d) d.add(pt.mesh); pt.drawer = true;
+  const L = pt._lie, col = n % 4, rw = Math.floor(n / 4); pt.mesh.scale.setScalar(Math.min(1, .17 / Math.max(L.len, .01)));
+  pt.mesh.position.set(-.29 + col * .19, .082 + (L.th * pt.mesh.scale.x) / 2, -.06 - (rw % 4) * .11);
 }
 // put whatever of this scale is in the hands onto the bench tray
 function unloadHands(sc) {
@@ -1906,7 +2064,7 @@ function weaponBox(w) {
 function freeZone() {
   const st = TEST ? null : $('stage'); const W = st ? st.clientWidth : 1600, Hh = st ? st.clientHeight : 900;
   let x0 = 0, x1 = W, y0 = 0, y1 = H_ZONE_BOTTOM(Hh);
-  if (st && st.getBoundingClientRect) try { const sr = st.getBoundingClientRect(); for (const id of ['bench', 'course', 'pipLens']) { const e = $(id); if (!e || !e.getBoundingClientRect || (typeof getComputedStyle === 'function' && (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity < .05))) continue; const r = e.getBoundingClientRect(); if (!r || !(r.width >= 2)) continue; const cx = r.left + r.width / 2 - sr.left; if (cx < W / 2) x0 = Math.max(x0, r.right - sr.left + 8); else x1 = Math.min(x1, r.left - sr.left - 8); } } catch (e) { }
+  if (st && st.getBoundingClientRect) try { const sr = st.getBoundingClientRect(); for (const id of ['bench', 'course', 'pipLens']) { const e = $(id); if (!e || !e.getBoundingClientRect || (typeof getComputedStyle === 'function' && (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity < .05))) continue; const r = e.getBoundingClientRect(); if (!r || !(r.width >= 2)) continue; if (r.width > W * .5 && r.top - sr.top > Hh * .5) { y1 = Math.min(y1, r.top - sr.top - 8); continue; } const cx = r.left + r.width / 2 - sr.left; if (cx < W / 2) x0 = Math.max(x0, r.right - sr.left + 8); else x1 = Math.min(x1, r.left - sr.left - 8); } } catch (e) { }
   if (!(W > 10) || !(Hh > 10)) return { W: 1600, H: 900, x0: 0, x1: 1600, y0: 0, y1: 844 };
   return { W, H: Hh, x0, x1, y0, y1 };
 }
@@ -1979,8 +2137,12 @@ function camDir() { return new T.Vector3(Math.sin(BV.yaw) * Math.cos(BV.pitch), 
 // The bench looks through a longer lens than the walking camera (34° instead of 62°), the way product and inspect
 // shots do: from further back the near end of a long gun no longer swells and the far end no longer shrinks.
 const BENCH_FOV = 34;
+// v4: at the small bench the frame holds the weapon and the whole half-console around it, the stand on the left and
+// the rack on the right (ТЗ 4.1 and 4.4: weapon and rack seen together for every size of weapon); Z or the wheel
+// still closes in on the weapon alone, the way v3 framed it.
 function benchFit(now) {
-  const sc = S.mode, w = S.wpn[sc], pts = weaponPts(w);
+  const sc = S.mode, w = S.wpn[sc], own = weaponPts(w), whole = sc === 'hand' && !LOOK.explode;
+  const pts = whole ? own.concat(benchFramePts(), [new T.Vector3(VISE.x, VISE.y, VISE.z)]) : own;
   if (!pts.length) { BV.fit = null; return; }
   let z = null, f = null;
   // an exploded view leaves room on each side only for the numbered tags beside the parts (about 84 px: at 72 the pistol spread sat at 68–73% of the frame depending on dust and shadow noise in the pixel mask), so the
@@ -2009,13 +2171,13 @@ const yawKeyOf = w => w.housing ? Object.keys(w.parts).length + ':' + w.housing.
 function pickYaw(now) {
   const w = S.wpn[S.mode]; if (!w) return; BV.yawKey = yawKeyOf(w);
   const keep = BV.yaw; let best = 0, by = 0;
-  for (const yw of LOOK.explode ? [0] : S.mode === 'ship' ? [0, .25, -.25, .4, -.4, .55, -.55, .75, -.75] : [0, .25, -.25, .4, -.4, .55, -.55]) { BV.yaw = yw; const a = benchFit(false) || 0; if (a > best * (yw ? 1.06 : 1)) { best = a; by = yw; } }
+  for (const yw of LOOK.explode || S.mode === 'hand' ? [0] : S.mode === 'ship' ? [0, .25, -.25, .4, -.4, .55, -.55, .75, -.75] : [0, .25, -.25, .4, -.4, .55, -.55]) { BV.yaw = yw; const a = benchFit(false) || 0; if (a > best * (yw ? 1.06 : 1)) { best = a; by = yw; } }
   BV.yawT = by; BV.yaw = now ? by : keep; BV.fit = null;
 }
 function enterBench(sc) {
   S.mode = sc; S.grab = null; S.cable = null; BV.saved = { x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch };
   const w = S.wpn[sc], size = w.housing ? w.housing.p.size : 1;
-  BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .5 : .3; BV.zoom = 1;
+  BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .34 : .3; BV.zoom = 1;
   showRings(); mark('bench', 'goal', 'course');
   // the mouse stays with the view at the bench too (tactile slice): the head looks around the vise, Tab gives a hand cursor
   BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false;
@@ -2184,7 +2346,7 @@ function addFixtures(w, pt) {
     g.userData.base = g.position.clone(); g.userData.n = n; s.mesh = g; pt.mesh.add(g); screwLook(pt, i);
   });
   for (const pid in pt.ports) {
-    const [link, dir, x, y, z] = pt.ports[pid], m = new T.Mesh(new T.SphereGeometry((dir === 'out' ? .0042 : .0036) * u, 10, 8), new T.MeshStandardMaterial({ color: LINKS[link].col, roughness: .35, metalness: .3, emissive: LINKS[link].col, emissiveIntensity: .25 }));
+    const [link, dir, x, y, z] = pt.ports[pid], m = new T.Mesh(new T.SphereGeometry((dir === 'out' ? .0042 : .0036) * u, 10, 8), PORT_MAT[link] || (PORT_MAT[link] = new T.MeshStandardMaterial({ color: LINKS[link].col, roughness: .35, metalness: .3, emissive: LINKS[link].col, emissiveIntensity: .25 })));
     m.position.set(x, y, z); pt.mesh.add(m); (pt.portMesh = pt.portMesh || {})[pid] = m;
   }
 }
@@ -2192,13 +2354,14 @@ function refixPick(pt) {
   pt.screws.forEach((s, i) => { bunpick(s.mesh); bpick(s.mesh, `screw:${pt.uid}:${i}`, 3); });
   for (const pid in (pt.portMesh || {})) { bunpick(pt.portMesh[pid]); bpick(pt.portMesh[pid], `port:${pt.uid}:${pid}`, 3); }
 }
-const SCREW_COL = { out: 0x9aa1a9, loose: 0xf2b45a, ok: 0x7fc89a, strip: 0xe0644a };
+const SCREW_COL = { out: 0x9aa1a9, loose: 0xf2b45a, ok: 0x7fc89a, strip: 0xe0644a }, SCREW_MAT = {}, PORT_MAT = {};
 function screwLook(pt, i) {
   const s = pt.screws[i], g = s.mesh, u = U(pt.scale); if (!g) return;
   const lift = s.state === 'out' ? .006 : s.state === 'strip' ? .003 : clamp(1 - s.t / .87, 0, 1) * .005;
   g.position.copy(g.userData.base).addScaledVector(g.userData.n, lift * u); g.rotation.y = 0; g.rotateY(s.t * 9);
-  const head = g.children[0]; if (!head.userData.own) { head.material = head.material.clone(); head.userData.own = 1; }
-  head.material.emissive = new T.Color(SCREW_COL[s.state]); head.material.emissiveIntensity = S.mode ? .55 : 0;
+  // one material per state (and bench on or off) shared by every screw: a clone per screw was a draw call per screw
+  const head = g.children[0], mk = s.state + (S.mode ? ':b' : ':o');
+  head.material = SCREW_MAT[mk] || (SCREW_MAT[mk] = (() => { const m = matFor('steel', 860).clone(); m.emissive = new T.Color(SCREW_COL[s.state]); m.emissiveIntensity = S.mode ? .55 : 0; return m; })());
   // a loose part sits a hair proud of its socket: the eye sees it before the panel says it
   if (pt.sock && pt.where === 'bench') { const w = S.wpn[pt.scale], so = socketPos(w, pt.sock); if (so && !w.anim.some(a => a.pt === pt)) { const off = seatOff(pt) + (S.mode ? LOOK.xT * .07 : 0); pt.mesh.position.set(so[0] + so[3] * off * u, so[1] + so[4] * off * u, so[2] + so[5] * off * u); } }
 }
@@ -2751,6 +2914,77 @@ function heroEnd() {
 }
 const heroOn = () => !!HERO.it;
 
+// ---------- the model stand: ready, tested models in profile on the left wing (ТЗ 4.3, решения 2 и 4) ----------
+// A model is an ordinary weapon item, built from the same parts a player makes, every screw at torque, every cable in.
+// Path 1: take it and go to the range. Path 2: put it in the vise and lay it apart (centre: the arms, frontier: by hand),
+// then put it back together. Path 3: start from any model or an empty vise and change what you like.
+// Models carry their own numbers (М-1…) so the serials of what the player builds still start at №1.
+const MODELS = [
+  { key: 'pistol', no: 101, size: 1, parts: [['barrel', 'barrel', { cal: 1, len: .12 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9']] },
+  { key: 'smg', no: 102, size: 2, parts: [['barrel', 'barrel', { cal: 1, len: .2 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag9'], ['muzzle', 'brake', { ports: 3 }]] },
+  { key: 'automat', no: 103, size: 2, parts: [['barrel', 'barrel', { cal: 0, len: .42 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag57'], ['stock', 'stock', { len: .28 }], ['muzzle', 'brake', { ports: 4 }], ['optic', null, null, 'scope']] },
+  { key: 'marksman', no: 104, size: 3, parts: [['barrel', 'barrel', { cal: 2, len: .62 }, 'steel', 2], ['action', 'action', { kind: 0 }, 'steel', 2], ['feed', null, null, 'mag127'], ['stock', 'stock', { len: .34 }], ['muzzle', 'brake', { ports: 6 }], ['optic', null, null, 'scope8']] },
+  { key: 'laser', no: 105, size: 2, parts: [['barrel', 'emitter', { turns: 6 }, 'copper'], ['cool', 'cooler', { fins: 8 }, 'copper'], ['logic', 'logic', {}, 'copper'], ['power', null, null, 'cell'], ['muzzle', 'lens', {}, 'ceram']],
+    cables: [['power', 'pout', 'barrel', 'pin'], ['$trig', 'trig', 'logic', 'sin'], ['logic', 'sout', 'barrel', 'sig'], ['barrel', 'hout', 'cool', 'hin']], logic: { cut: 80 } },
+  { key: 'rail', no: 106, size: 2, parts: [['barrel', 'rails', { len: .6 }, 'wcu'], ['action', 'action', { kind: 1 }], ['feed', null, null, 'magS'], ['cap', 'cap', { size: 3 }, 'copper', 2], ['power', null, null, 'cell2'], ['cool', 'cooler', { fins: 6 }, 'copper'], ['logic', 'logic', {}, 'copper'], ['stock', 'stock', { len: .3 }]],
+    cables: [['power', 'pout', 'cap', 'pin'], ['cap', 'pout', 'barrel', 'pin'], ['$trig', 'trig', 'logic', 'sin'], ['logic', 'sout', 'cap', 'sig'], ['barrel', 'hout', 'cool', 'hin']] },
+];
+const STANDING = [];   // the models, by stand slot
+function buildModel(spec) {
+  const w = { scale: 'hand', housing: null, parts: {}, cables: [], logic: Object.assign({ mode: 1, cut: 0, auto: false }, spec.logic || {}), group: new T.Group(), item: null, rings: {}, anim: [] };
+  const hs = makePart('housing', { size: spec.size }, 'steel', 1, 'hand'); w.housing = hs; hs.where = 'bench'; w.group.add(hs.mesh);
+  const H = housingDef('hand', spec.size); hs.ports = Object.assign({ trig: ['signal', 'out', H.trig[0], H.trig[1], H.trig[2]] }, hs.ports); addFixtures(w, hs);
+  for (const [sock, type, p, x, gi] of spec.parts) {
+    const pt = type ? makePart(type, p, x || 'steel', gi === undefined ? 1 : gi, 'hand') : makeStd(x);
+    pt.screws.forEach(s => { s.state = 'ok'; s.t = .87; });
+    w.parts[sock] = pt; pt.where = 'bench'; pt.sock = sock; w.group.add(pt.mesh); const so = socketPos(w, sock); pt.mesh.position.set(so[0], so[1], so[2]); addFixtures(w, pt);
+  }
+  if (w.parts.barrel && w.parts.muzzle) { const so = socketPos(w, 'muzzle'); w.parts.muzzle.mesh.position.set(so[0], so[1], so[2]); }
+  for (const [a, ap, b, bp] of spec.cables || []) { const A = a === '$trig' ? hs : w.parts[a], Bp = w.parts[b]; const c = { a: [A.uid, ap], b: [Bp.uid, bp], link: (A.ports[ap] || [])[0], mesh: null }; w.cables.push(c); cableMesh(w, c); }
+  const c = compute(w), it = { no: spec.no, model: spec.key, scale: 'hand', rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), rows: statRows(c, 'hand'), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
+  it.parts = [w.housing, ...Object.values(w.parts)].map(partLine); it.mag = c.st.mag || 0; it.ammo = it.mag; it.wear = 0;
+  it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; w.item = it;
+  return it;
+}
+// a model hangs in profile, muzzle to the left, its middle on the slot's anchor
+function standHang(i, it) {
+  const s = BENCH.standSlots[i]; s.item = it; STANDING[i] = it; const g = it.group; g.scale.setScalar(1); g.rotation.set(0, Math.PI / 2, 0); g.position.set(0, 0, 0);
+  s.anchor.add(g); scene.updateMatrixWorld(true); const b = new T.Box3().setFromObject(g), c = b.getCenter(new T.Vector3()); s.anchor.worldToLocal(c);
+  g.position.set(-c.x, -c.y, .012); it.where = 'на стенде'; standTag(i); mark('goal');
+}
+function standTag(i) {
+  const s = BENCH.standSlots[i], it = s.item || s.left;
+  if (!s.tag) { s.tag = board(.34, .044, 900, (g, w, h) => drawStandTag(g, w, h, i), BENCH.stand); s.tag.position.set(STAND.w / 2 - .2, s.y - .1, -.315); }
+  s.tag.userData.redraw();
+}
+function drawStandTag(g, w, h, i) {
+  const s = BENCH.standSlots[i], it = s.item || s.left; g.fillStyle = '#15191e'; g.fillRect(0, 0, w, h); g.fillStyle = s.item ? '#8fd3e0' : '#5a6672'; g.fillRect(0, 0, h * .1, h);
+  if (!it) return; const cal = it.w.parts.barrel && it.w.parts.barrel.type === 'barrel' ? calName('hand', it.w.parts.barrel.p.cal) : it.mode === 'beam' ? 'луч' : it.mode === 'rail' ? 'болванка' : '';
+  g.fillStyle = s.item ? '#e9e4d8' : '#7d8a95'; g.font = `600 ${h * .44}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(`${it.name}`, h * .3, h * .33);
+  g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .3}px ${MONO}`; g.fillText(`${roleName(it) || ''}${cal ? ' · ' + cal : ''}${s.item ? '' : ' · взята'}`, h * .3, h * .74);
+}
+// the role a model has in its passport; stage 5 fills it from the parts (weaponRole), until then the class name
+function roleName(it) { return typeof weaponRole === 'function' ? weaponRole(it.w, it.c) : ''; }
+function buildStand() {
+  MODELS.forEach((spec, i) => { const it = buildModel(spec); standHang(i, it); pickable(box(STAND.w - .1, STAND.dy * .92, .12, HIDE, 0, BENCH.standSlots[i].y - .045, -.26, BENCH.stand, false), 'stand:' + i, 1); });
+}
+// take a model off the stand into the hands, or hang the one in the hands back on its own peg
+function standAct(i) {
+  const s = BENCH.standSlots[i], hw = handWeapon();
+  if (hw && hw.model) {
+    const home = STANDING.indexOf(hw) >= 0 ? STANDING.indexOf(hw) : i; if (BENCH.standSlots[home].item) return say('Это место на стенде занято.', 'error');
+    S.hand.pop(); handView(); standHang(home, hw); BENCH.standSlots[home].left = null; sfx('clack'); return say(`${hw.name} снова на стенде.`);
+  }
+  if (!s.item) return say(s.left ? `${s.left.name}: сейчас ${s.left.where}.` : 'Пустое место на стенде.');
+  if (S.hand.length) return say('Руки заняты: положи то, что держишь (Q).', 'error');
+  const it = s.item; s.anchor.remove(it.group); s.item = null; s.left = it; it.where = 'в руках'; standTag(i);
+  handPush({ kind: 'weapon', item: it }); sfx('pick'); flag('took_model');
+  say(`${it.name}: готовая проверенная модель. Огневой рубеж в левом проёме — стреляй сразу. На верстаке её можно разобрать и собрать.`);
+}
+buildStand();
+// the standard cabinet holds three of each module, standing on its shelf the way the shop's shelf shows them
+for (const sl of BENCH.stdSlots) for (let k = 0; k < 3; k++) { const m = buildPartMesh(null, 'hand', sl.sid); m.rotation.y = Math.PI / 2; BENCH.stdCab.add(m); const lb = localBox(m); m.position.set(sl.x + (k - 1) * .095, sl.y - lb.min.y + .002, -.14); }
+
 // ---------- the master's course: eight lessons, then a free workshop ----------
 // Each lesson says why, lists steps the game checks by itself, can show a ghost example on the sockets (H),
 // and names a number the bench predicts before the range measures it.
@@ -3014,6 +3248,7 @@ function describe(id) {
   if (k === 'hstd') return [STD[a].name + ` · ${STD[a].kg} кг`, shipOpen() ? 'нажми: таль несёт на ложемент' : 'откроется восьмым уроком'];
   if (k === 'mach') { const m = machines[a]; return [MACHINES[a].name, m.job ? `работает: ${lc(m.job.name)}` : top && top.kind === 'ingot' ? 'нажми: выбрать деталь и параметры' : `делает: ${MACHINES[a].makes.map(t => lc(TYPES[t].name)).join(', ')}`]; }
   if (k === 'mpart') { const p = S.loose[a]; return p ? [`${p.name}, ${lc(MATS[p.mat].name)} Q${p.q}, ${fmt(p.kg, p.kg < 10 ? 2 : 0)} кг`, p.kg > HEAVY_KG ? 'нажми: таль несёт на ложемент' : 'нажми: взять'] : ['', '']; }
+  if (k === 'stand') { const sl = BENCH.standSlots[a], it = sl && (sl.item || sl.left); return [it ? it.name + (roleName(it) ? ' · ' + roleName(it) : '') : 'Стенд моделей', sl && sl.item ? (S.hand.length ? 'руки заняты' : 'нажми: взять и пострелять') : handWeapon() && handWeapon().model ? 'нажми: повесить обратно' : it ? 'модель взята: ' + it.where : 'пусто']; }
   if (k === 'rack') { const it = S.rack[a]; return [it ? `${it.name} №${it.no}` : `Пирамида, ячейка ${+a + 1}`, it ? 'нажми: взять' : handWeapon() ? 'нажми: положить' : 'пусто']; }
   if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, S.grab === pt ? 'нажми: положить обратно' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
   if (k === 'sock') return [SOCK[a].name[0].toUpperCase() + SOCK[a].name.slice(1), S.grab ? `нажми: вставить ${lc(S.grab.name)}` : ''];
@@ -3086,6 +3321,7 @@ function act(id) {
   if (k === 'mach') return openMachine(a);
   if (k === 'mpart') return takeMachinePart(+a);
   if (k === 'rack') return rackAct(+a);
+  if (k === 'stand') return standAct(+a);
   switch (id) {
     case 'bench_small': return benchAct('hand'); case 'cradle': return benchAct('ship'); case 'buffer': return bufferAct(); case 'scrap': return scrapAct();
     case 'proof': return proofAct(); case 'proofbtn': return proofFire(); case 'stamp': return stampAct();
@@ -3123,14 +3359,15 @@ function benchHtml() {
   if (w.housing) {
     html += '<div class="chains">' + CHAIN_NAMES.map(([k, n]) => { const ch = c.chains[k]; if (!ch) return ''; const [ic, cl] = CHAIN_ICON[ch.state]; return `<div class="ch ${cl}" data-chain="${k}"><i>${ic}</i><b>${n}</b><span>${ch.text}</span></div>`; }).join('') + '</div>';
     if (c.mode) html += '<div class="st">' + statRows(c, sc).map(r => `<div><span>${r[1]}</span><b>${r[2]}</b></div>`).join('') + '</div>';
+    html += '<div class="col4">';
     if (c.issues.length) html += '<ul class="iss">' + c.issues.map(i => `<li class="${i[0]}">${i[1]}</li>`).join('') + '</ul>';
     if (w.parts.logic) html += `<div class="logic"><b>Плата</b>
       <label>Режим <select data-l="mode">${['одиночный', 'очередь 3', 'авто'].map((t, i) => `<option value="${i}"${w.logic.mode === i ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Отсечка <select data-l="cut">${[0, 60, 80, 95].map(v => `<option value="${v}"${w.logic.cut === v ? ' selected' : ''}>${v ? v + '% нагрева' : 'выкл'}</option>`).join('')}</select></label>
       <label><input type="checkbox" data-l="auto"${w.logic.auto ? ' checked' : ''}> автоспуск на полном заряде</label></div>`;
     const pr = predictLine(w); if (pr) html += `<p class="pr">Расчёт: ${pr}</p>`;
-  }
-  html += `<div class="bb">${w.housing ? `<button data-b="off">${h ? 'Снять оружие' : 'Принять орудие'} <kbd>E</kbd></button>` : ''}${S.skill.screw && w.housing ? '<button data-b="strip">Разобрать <kbd>X</kbd></button>' : ''}${w.housing ? '<button data-b="xp">' + (LOOK.explode ? 'Собрать' : 'Разнести') + ' <kbd>V</kbd></button>' : ''}<button data-b="ex">Пример <kbd>H</kbd></button><button data-b="exit">Выйти <kbd>Q</kbd></button></div>`;
+  } else html += '<div class="col4">';
+  html += `<div class="bb">${w.housing ? `<button data-b="off">${h ? 'Снять оружие' : 'Принять орудие'} <kbd>E</kbd></button>` : ''}${S.skill.screw && w.housing ? '<button data-b="strip">Разобрать <kbd>X</kbd></button>' : ''}${w.housing ? '<button data-b="xp">' + (LOOK.explode ? 'Собрать' : 'Разнести') + ' <kbd>V</kbd></button>' : ''}<button data-b="ex">Пример <kbd>H</kbd></button><button data-b="exit">Выйти <kbd>Q</kbd></button></div></div>`;
   el.innerHTML = html; drawSchema();
 }
 function drawSchema() {
@@ -3597,7 +3834,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P, camera, scene, pick, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P, camera, scene, pick, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

@@ -99,6 +99,7 @@ function describe(id) {
   if (k === 'hstd') return [STD[a].name + ` · ${STD[a].kg} кг`, shipOpen() ? 'нажми: таль несёт на ложемент' : 'откроется восьмым уроком'];
   if (k === 'mach') { const m = machines[a]; return [MACHINES[a].name, m.job ? `работает: ${lc(m.job.name)}` : top && top.kind === 'ingot' ? 'нажми: выбрать деталь и параметры' : `делает: ${MACHINES[a].makes.map(t => lc(TYPES[t].name)).join(', ')}`]; }
   if (k === 'mpart') { const p = S.loose[a]; return p ? [`${p.name}, ${lc(MATS[p.mat].name)} Q${p.q}, ${fmt(p.kg, p.kg < 10 ? 2 : 0)} кг`, p.kg > HEAVY_KG ? 'нажми: таль несёт на ложемент' : 'нажми: взять'] : ['', '']; }
+  if (k === 'stand') { const sl = BENCH.standSlots[a], it = sl && (sl.item || sl.left); return [it ? it.name + (roleName(it) ? ' · ' + roleName(it) : '') : 'Стенд моделей', sl && sl.item ? (S.hand.length ? 'руки заняты' : 'нажми: взять и пострелять') : handWeapon() && handWeapon().model ? 'нажми: повесить обратно' : it ? 'модель взята: ' + it.where : 'пусто']; }
   if (k === 'rack') { const it = S.rack[a]; return [it ? `${it.name} №${it.no}` : `Пирамида, ячейка ${+a + 1}`, it ? 'нажми: взять' : handWeapon() ? 'нажми: положить' : 'пусто']; }
   if (k === 'tray') { const pt = S.tray[S.mode].find(p => p.uid === +a); return pt ? [partLine(pt) + `, ${fmt(pt.kg, pt.kg < 10 ? 2 : 0)} кг`, S.grab === pt ? 'нажми: положить обратно' : pt.type === 'housing' && !pt.std ? 'нажми: в тиски' : 'нажми: взять'] : ['', '']; }
   if (k === 'sock') return [SOCK[a].name[0].toUpperCase() + SOCK[a].name.slice(1), S.grab ? `нажми: вставить ${lc(S.grab.name)}` : ''];
@@ -171,6 +172,7 @@ function act(id) {
   if (k === 'mach') return openMachine(a);
   if (k === 'mpart') return takeMachinePart(+a);
   if (k === 'rack') return rackAct(+a);
+  if (k === 'stand') return standAct(+a);
   switch (id) {
     case 'bench_small': return benchAct('hand'); case 'cradle': return benchAct('ship'); case 'buffer': return bufferAct(); case 'scrap': return scrapAct();
     case 'proof': return proofAct(); case 'proofbtn': return proofFire(); case 'stamp': return stampAct();
@@ -208,14 +210,15 @@ function benchHtml() {
   if (w.housing) {
     html += '<div class="chains">' + CHAIN_NAMES.map(([k, n]) => { const ch = c.chains[k]; if (!ch) return ''; const [ic, cl] = CHAIN_ICON[ch.state]; return `<div class="ch ${cl}" data-chain="${k}"><i>${ic}</i><b>${n}</b><span>${ch.text}</span></div>`; }).join('') + '</div>';
     if (c.mode) html += '<div class="st">' + statRows(c, sc).map(r => `<div><span>${r[1]}</span><b>${r[2]}</b></div>`).join('') + '</div>';
+    html += '<div class="col4">';
     if (c.issues.length) html += '<ul class="iss">' + c.issues.map(i => `<li class="${i[0]}">${i[1]}</li>`).join('') + '</ul>';
     if (w.parts.logic) html += `<div class="logic"><b>Плата</b>
       <label>Режим <select data-l="mode">${['одиночный', 'очередь 3', 'авто'].map((t, i) => `<option value="${i}"${w.logic.mode === i ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Отсечка <select data-l="cut">${[0, 60, 80, 95].map(v => `<option value="${v}"${w.logic.cut === v ? ' selected' : ''}>${v ? v + '% нагрева' : 'выкл'}</option>`).join('')}</select></label>
       <label><input type="checkbox" data-l="auto"${w.logic.auto ? ' checked' : ''}> автоспуск на полном заряде</label></div>`;
     const pr = predictLine(w); if (pr) html += `<p class="pr">Расчёт: ${pr}</p>`;
-  }
-  html += `<div class="bb">${w.housing ? `<button data-b="off">${h ? 'Снять оружие' : 'Принять орудие'} <kbd>E</kbd></button>` : ''}${S.skill.screw && w.housing ? '<button data-b="strip">Разобрать <kbd>X</kbd></button>' : ''}${w.housing ? '<button data-b="xp">' + (LOOK.explode ? 'Собрать' : 'Разнести') + ' <kbd>V</kbd></button>' : ''}<button data-b="ex">Пример <kbd>H</kbd></button><button data-b="exit">Выйти <kbd>Q</kbd></button></div>`;
+  } else html += '<div class="col4">';
+  html += `<div class="bb">${w.housing ? `<button data-b="off">${h ? 'Снять оружие' : 'Принять орудие'} <kbd>E</kbd></button>` : ''}${S.skill.screw && w.housing ? '<button data-b="strip">Разобрать <kbd>X</kbd></button>' : ''}${w.housing ? '<button data-b="xp">' + (LOOK.explode ? 'Собрать' : 'Разнести') + ' <kbd>V</kbd></button>' : ''}<button data-b="ex">Пример <kbd>H</kbd></button><button data-b="exit">Выйти <kbd>Q</kbd></button></div></div>`;
   el.innerHTML = html; drawSchema();
 }
 function drawSchema() {
@@ -682,7 +685,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P, camera, scene, pick, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P, camera, scene, pick, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

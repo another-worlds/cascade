@@ -86,8 +86,10 @@ function returnHand() {
   if (h.kind === 'ingot') { if (h.gi === 2) S.stock[h.mat + ':2']++; mark('bins'); sfx('pick'); say(`${MATS[h.mat].name} вернулась на стеллаж.`); }
   else if (h.kind === 'part') {
     if (h.part.std) { sfx('pick'); say(`${h.part.name} вернулся на полку стандарта.`); }
-    else if (trayAdd(h.part.scale, h.part)) { sfx('pick'); say(`${h.part.name} лежит на ${h.part.scale === 'hand' ? 'коврике малого верстака' : 'ложементе у стапеля'}.`); }
+    else if (trayAdd(h.part.scale, h.part)) { sfx('pick'); say(`${h.part.name} лежит ${h.part.scale === 'hand' ? 'на стойке у малого верстака' : 'на ложементе у стапеля'}.`); }
     else { S.hand.push(h); return say('Лоток верстака полон: освободи место или сдай деталь в лом.', 'error'); }
+  } else if (h.item.model && STANDING.indexOf(h.item) >= 0 && !BENCH.standSlots[STANDING.indexOf(h.item)].item) {
+    const i = STANDING.indexOf(h.item); standHang(i, h.item); BENCH.standSlots[i].left = null; sfx('clack'); say(`${h.item.name} снова на стенде моделей.`);
   } else {
     const free = S.rack.indexOf(null); if (free < 0) { S.hand.push(h); return say('Пирамида полна.', 'error'); }
     rackPut(free, h.item); say(`${h.item.name} №${h.item.no} в пирамиде, ячейка ${free + 1}.`);
@@ -232,16 +234,50 @@ function newBuild(scale) {
 }
 S.wpn = { hand: newBuild('hand'), ship: newBuild('ship') };
 const U = sc => SC[sc].u;
+// The hand scale has no mat any more: parts lie on the rack, a row per role in install order, 2–3 a row; the rest go
+// to the variants drawer under the desk (ТЗ v4, 4.4). The ship scale keeps v3's buffer table at the cradle.
+const ROW_OF = { housing: 'frame', barrel: 'barrel', emitter: 'barrel', rails: 'barrel', action: 'action', feed: 'feed', power: 'power', cap: 'power', cooler: 'cool', logic: 'logic', optic: 'optic', stock: 'stock', brake: 'muzzle', coil: 'muzzle', lens: 'muzzle', shroud: 'shroud' };
+const roleOf = pt => ROW_OF[pt.std ? STD[pt.std].slot : pt.type] || 'shroud';
+const ROW_SHOW = 3, ROW_GAP = .012;
 function trayAdd(sc, pt) {
-  const t = S.tray[sc]; if (t.length >= (sc === 'hand' ? 12 : 6)) return false;
-  t.push(pt); pt.where = 'tray'; scene.add(pt.mesh); pt.mesh.scale.setScalar(1); layoutTray(sc); mark('bench', 'goal'); return true;
+  const t = S.tray[sc]; if (sc === 'ship' && t.length >= 6) return false;
+  t.push(pt); pt.where = 'tray'; pt.mesh.scale.setScalar(1); layoutTray(sc); mark('bench', 'goal'); return true;
 }
-function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); scene.remove(pt.mesh); layoutTray(pt.scale); pt.where = null; }
+function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); if (pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); pt.drawer = false; layoutTray(pt.scale); pt.where = null; }
+// the part's own box, in its mesh's space (no parent transform)
+function localBox(o) { const b = new T.Box3(), q = new T.Box3(), m = new T.Matrix4(); o.updateMatrix(); const inv = o.matrix.clone().invert(); o.updateMatrixWorld(true); const iw = o.matrixWorld.clone().invert();
+  o.traverse(c => { if (c.isMesh && c.geometry && !(c.userData && (c.userData.tag || c.userData.ring))) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); m.multiplyMatrices(iw, c.matrixWorld); q.copy(c.geometry.boundingBox).applyMatrix4(m); b.union(q); } }); return b; }
+// lie a part along the row: longest side along the row, thinnest side up (a magazine on its flat, a frame on its side)
+function lieFlat(pt) {
+  const m = pt.mesh; m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); const b = localBox(m), sz = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3());
+  const ax = [[0, sz.x], [1, sz.y], [2, sz.z]].sort((a, b) => b[1] - a[1]), E = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)];
+  const L = E[ax[0][0]], Mi = E[ax[1][0]], Th = E[ax[2][0]], R = new T.Matrix4().set(L.x, L.y, L.z, 0, Th.x, Th.y, Th.z, 0, Mi.x, Mi.y, Mi.z, 0, 0, 0, 0, 1);
+  if (R.determinant() < 0) R.set(L.x, L.y, L.z, 0, Th.x, Th.y, Th.z, 0, -Mi.x, -Mi.y, -Mi.z, 0, 0, 0, 0, 1);
+  m.quaternion.setFromRotationMatrix(R); const rc = c.clone().applyMatrix4(R);
+  pt._lie = { len: ax[0][1], th: ax[2][1], dep: ax[1][1], rc };
+}
 function layoutTray(sc) {
-  S.tray[sc].forEach((pt, i) => {
-    const p = traySpot[sc](i); bunpick(pt.mesh); pt.mesh.rotation.set(0, sc === 'hand' ? Math.PI / 2 : Math.PI / 2, 0);
-    if (pt.mesh.parent !== scene) scene.add(pt.mesh); restOn(pt.mesh, p.x, p.y, p.z); bpick(pt.mesh, 'tray:' + pt.uid, 2);
-  });
+  if (sc === 'ship') { S.tray.ship.forEach((pt, i) => { const p = traySpot.ship(i); bunpick(pt.mesh); pt.mesh.rotation.set(0, Math.PI / 2, 0); if (pt.mesh.parent !== scene) scene.add(pt.mesh); restOn(pt.mesh, p.x, p.y, p.z); bpick(pt.mesh, 'tray:' + pt.uid, 2); }); return; }
+  const byRow = {}; for (const pt of S.tray.hand) { if (pt === S.grab || pt.held) continue; (byRow[roleOf(pt)] = byRow[roleOf(pt)] || []).push(pt); }
+  let dn = 0;
+  for (const row of BENCH.rows) {
+    const list = byRow[row.role] || []; let x = -RACK.w / 2 + .13; row.items = [];
+    for (const pt of list) {
+      if (!pt._lie || pt._lieKey !== pt.uid) { lieFlat(pt); pt._lieKey = pt.uid; } else lieFlat(pt);
+      const L = pt._lie, fits = row.items.length < ROW_SHOW && x + L.len <= RACK.w / 2 - .01 && L.dep <= row.d + .03;
+      bunpick(pt.mesh);
+      if (fits) { if (pt.mesh.parent !== row.g) row.g.add(pt.mesh); pt.mesh.position.set(x + L.len / 2 - L.rc.x, L.th / 2 - L.rc.y + .001, -L.rc.z - .004); x += L.len + ROW_GAP; row.items.push(pt); pt.drawer = false; }
+      else { drawerPut(pt, dn++); }
+      bpick(pt.mesh, 'tray:' + pt.uid, 2);
+    }
+  }
+  BENCH.drawerN = dn; mark('bench');
+}
+// the variants drawer: parts that do not fit their row lie in it on a grid, one layer, never on top of each other
+function drawerPut(pt, n) {
+  const d = BENCH.drawer; if (pt.mesh.parent !== d) d.add(pt.mesh); pt.drawer = true;
+  const L = pt._lie, col = n % 4, rw = Math.floor(n / 4); pt.mesh.scale.setScalar(Math.min(1, .17 / Math.max(L.len, .01)));
+  pt.mesh.position.set(-.29 + col * .19, .082 + (L.th * pt.mesh.scale.x) / 2, -.06 - (rw % 4) * .11);
 }
 // put whatever of this scale is in the hands onto the bench tray
 function unloadHands(sc) {
@@ -277,7 +313,7 @@ function weaponBox(w) {
 function freeZone() {
   const st = TEST ? null : $('stage'); const W = st ? st.clientWidth : 1600, Hh = st ? st.clientHeight : 900;
   let x0 = 0, x1 = W, y0 = 0, y1 = H_ZONE_BOTTOM(Hh);
-  if (st && st.getBoundingClientRect) try { const sr = st.getBoundingClientRect(); for (const id of ['bench', 'course', 'pipLens']) { const e = $(id); if (!e || !e.getBoundingClientRect || (typeof getComputedStyle === 'function' && (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity < .05))) continue; const r = e.getBoundingClientRect(); if (!r || !(r.width >= 2)) continue; const cx = r.left + r.width / 2 - sr.left; if (cx < W / 2) x0 = Math.max(x0, r.right - sr.left + 8); else x1 = Math.min(x1, r.left - sr.left - 8); } } catch (e) { }
+  if (st && st.getBoundingClientRect) try { const sr = st.getBoundingClientRect(); for (const id of ['bench', 'course', 'pipLens']) { const e = $(id); if (!e || !e.getBoundingClientRect || (typeof getComputedStyle === 'function' && (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity < .05))) continue; const r = e.getBoundingClientRect(); if (!r || !(r.width >= 2)) continue; if (r.width > W * .5 && r.top - sr.top > Hh * .5) { y1 = Math.min(y1, r.top - sr.top - 8); continue; } const cx = r.left + r.width / 2 - sr.left; if (cx < W / 2) x0 = Math.max(x0, r.right - sr.left + 8); else x1 = Math.min(x1, r.left - sr.left - 8); } } catch (e) { }
   if (!(W > 10) || !(Hh > 10)) return { W: 1600, H: 900, x0: 0, x1: 1600, y0: 0, y1: 844 };
   return { W, H: Hh, x0, x1, y0, y1 };
 }
@@ -350,8 +386,12 @@ function camDir() { return new T.Vector3(Math.sin(BV.yaw) * Math.cos(BV.pitch), 
 // The bench looks through a longer lens than the walking camera (34° instead of 62°), the way product and inspect
 // shots do: from further back the near end of a long gun no longer swells and the far end no longer shrinks.
 const BENCH_FOV = 34;
+// v4: at the small bench the frame holds the weapon and the whole half-console around it, the stand on the left and
+// the rack on the right (ТЗ 4.1 and 4.4: weapon and rack seen together for every size of weapon); Z or the wheel
+// still closes in on the weapon alone, the way v3 framed it.
 function benchFit(now) {
-  const sc = S.mode, w = S.wpn[sc], pts = weaponPts(w);
+  const sc = S.mode, w = S.wpn[sc], own = weaponPts(w), whole = sc === 'hand' && !LOOK.explode;
+  const pts = whole ? own.concat(benchFramePts(), [new T.Vector3(VISE.x, VISE.y, VISE.z)]) : own;
   if (!pts.length) { BV.fit = null; return; }
   let z = null, f = null;
   // an exploded view leaves room on each side only for the numbered tags beside the parts (about 84 px: at 72 the pistol spread sat at 68–73% of the frame depending on dust and shadow noise in the pixel mask), so the
@@ -380,13 +420,13 @@ const yawKeyOf = w => w.housing ? Object.keys(w.parts).length + ':' + w.housing.
 function pickYaw(now) {
   const w = S.wpn[S.mode]; if (!w) return; BV.yawKey = yawKeyOf(w);
   const keep = BV.yaw; let best = 0, by = 0;
-  for (const yw of LOOK.explode ? [0] : S.mode === 'ship' ? [0, .25, -.25, .4, -.4, .55, -.55, .75, -.75] : [0, .25, -.25, .4, -.4, .55, -.55]) { BV.yaw = yw; const a = benchFit(false) || 0; if (a > best * (yw ? 1.06 : 1)) { best = a; by = yw; } }
+  for (const yw of LOOK.explode || S.mode === 'hand' ? [0] : S.mode === 'ship' ? [0, .25, -.25, .4, -.4, .55, -.55, .75, -.75] : [0, .25, -.25, .4, -.4, .55, -.55]) { BV.yaw = yw; const a = benchFit(false) || 0; if (a > best * (yw ? 1.06 : 1)) { best = a; by = yw; } }
   BV.yawT = by; BV.yaw = now ? by : keep; BV.fit = null;
 }
 function enterBench(sc) {
   S.mode = sc; S.grab = null; S.cable = null; BV.saved = { x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch };
   const w = S.wpn[sc], size = w.housing ? w.housing.p.size : 1;
-  BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .5 : .3; BV.zoom = 1;
+  BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .34 : .3; BV.zoom = 1;
   showRings(); mark('bench', 'goal', 'course');
   // the mouse stays with the view at the bench too (tactile slice): the head looks around the vise, Tab gives a hand cursor
   BV.hy = 0; BV.hp = 0; BV.zk = 1; WORK.on = false; WORK.rmb = false;
@@ -555,7 +595,7 @@ function addFixtures(w, pt) {
     g.userData.base = g.position.clone(); g.userData.n = n; s.mesh = g; pt.mesh.add(g); screwLook(pt, i);
   });
   for (const pid in pt.ports) {
-    const [link, dir, x, y, z] = pt.ports[pid], m = new T.Mesh(new T.SphereGeometry((dir === 'out' ? .0042 : .0036) * u, 10, 8), new T.MeshStandardMaterial({ color: LINKS[link].col, roughness: .35, metalness: .3, emissive: LINKS[link].col, emissiveIntensity: .25 }));
+    const [link, dir, x, y, z] = pt.ports[pid], m = new T.Mesh(new T.SphereGeometry((dir === 'out' ? .0042 : .0036) * u, 10, 8), PORT_MAT[link] || (PORT_MAT[link] = new T.MeshStandardMaterial({ color: LINKS[link].col, roughness: .35, metalness: .3, emissive: LINKS[link].col, emissiveIntensity: .25 })));
     m.position.set(x, y, z); pt.mesh.add(m); (pt.portMesh = pt.portMesh || {})[pid] = m;
   }
 }
@@ -563,13 +603,14 @@ function refixPick(pt) {
   pt.screws.forEach((s, i) => { bunpick(s.mesh); bpick(s.mesh, `screw:${pt.uid}:${i}`, 3); });
   for (const pid in (pt.portMesh || {})) { bunpick(pt.portMesh[pid]); bpick(pt.portMesh[pid], `port:${pt.uid}:${pid}`, 3); }
 }
-const SCREW_COL = { out: 0x9aa1a9, loose: 0xf2b45a, ok: 0x7fc89a, strip: 0xe0644a };
+const SCREW_COL = { out: 0x9aa1a9, loose: 0xf2b45a, ok: 0x7fc89a, strip: 0xe0644a }, SCREW_MAT = {}, PORT_MAT = {};
 function screwLook(pt, i) {
   const s = pt.screws[i], g = s.mesh, u = U(pt.scale); if (!g) return;
   const lift = s.state === 'out' ? .006 : s.state === 'strip' ? .003 : clamp(1 - s.t / .87, 0, 1) * .005;
   g.position.copy(g.userData.base).addScaledVector(g.userData.n, lift * u); g.rotation.y = 0; g.rotateY(s.t * 9);
-  const head = g.children[0]; if (!head.userData.own) { head.material = head.material.clone(); head.userData.own = 1; }
-  head.material.emissive = new T.Color(SCREW_COL[s.state]); head.material.emissiveIntensity = S.mode ? .55 : 0;
+  // one material per state (and bench on or off) shared by every screw: a clone per screw was a draw call per screw
+  const head = g.children[0], mk = s.state + (S.mode ? ':b' : ':o');
+  head.material = SCREW_MAT[mk] || (SCREW_MAT[mk] = (() => { const m = matFor('steel', 860).clone(); m.emissive = new T.Color(SCREW_COL[s.state]); m.emissiveIntensity = S.mode ? .55 : 0; return m; })());
   // a loose part sits a hair proud of its socket: the eye sees it before the panel says it
   if (pt.sock && pt.where === 'bench') { const w = S.wpn[pt.scale], so = socketPos(w, pt.sock); if (so && !w.anim.some(a => a.pt === pt)) { const off = seatOff(pt) + (S.mode ? LOOK.xT * .07 : 0); pt.mesh.position.set(so[0] + so[3] * off * u, so[1] + so[4] * off * u, so[2] + so[5] * off * u); } }
 }

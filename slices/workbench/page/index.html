@@ -217,6 +217,30 @@ html,body{height:100%;overflow:hidden}
 #heroCard .hp{font:400 13px "IBM Plex Mono",monospace;color:#8d97a3;margin-top:4px}
 @keyframes heroIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .stage.heroon .goal,.stage.heroon .course,.stage.heroon .keys,.stage.heroon .say,.stage.heroon .tools,.stage.heroon .pip,.stage.heroon .hand,.stage.heroon .meter,.stage.heroon .hint,.stage.heroon .focus,.stage.heroon #focus{visibility:hidden}
+
+/* v4 (ТЗ 4.1): at the bench the panel is a status dock along the bottom edge, the way a console's readout strip sits
+   under its screen; the sides of the frame belong to the stand and the rack. Text 13–15 px, rows 19–22 px (ПВ-026, Т-1). */
+.stage.atbench .bench{left:16px;right:16px;top:auto;bottom:12px;width:auto;max-height:none;height:178px;overflow:hidden;display:none;padding:8px 12px;border-left:0;border-top:2px solid var(--glass)}
+.stage.atbench .bench.show{display:grid;grid-template-columns:230px 330px minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.stage.atbench #schema{grid-column:1;grid-row:1;width:230px;height:104px;aspect-ratio:auto;margin:58px 0 0}
+.stage.atbench #benchInfo{display:contents}
+.stage.atbench .bh{grid-column:1;grid-row:1;align-self:start;max-height:56px;overflow:hidden}
+.stage.atbench .bench .bh b{font-size:16px;line-height:20px}.stage.atbench .bench .bh span{font-size:12.5px;line-height:17px;display:block}
+.stage.atbench .chains{grid-column:2;grid-row:1;margin:0}
+.stage.atbench .ch{grid-template-columns:16px 66px 1fr;font-size:13px;line-height:19px}
+.stage.atbench .st{grid-column:3;grid-row:1;margin:0;display:block;columns:2;column-gap:16px;font-size:13px}
+.stage.atbench .st div{break-inside:avoid;line-height:19px}
+.stage.atbench .col4{grid-column:4;grid-row:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.stage.atbench .iss{margin:0;font-size:13px;line-height:18px;max-height:56px;overflow:hidden}
+.stage.atbench .logic{margin:0;padding:4px 8px;grid-template-columns:1fr 1fr;font-size:13px}
+.stage.atbench .bench .pr{margin:0;font-size:12.5px;line-height:17px}
+.stage.atbench .bb{margin-top:0}
+.stage.atbench .keys{bottom:auto;top:16px}
+.stage.atbench .say{bottom:204px}
+.stage.atbench #pipLens{bottom:206px}.stage.atbench #pipCam,.stage.atbench #pipScope{bottom:206px}
+.stage.atbench .focus{bottom:206px}
+.stage.atbench .course{max-height:240px}
+#heroCard .hs{font-size:28px}#heroCard .hn{font-size:16px}
 </style>
 </head>
 <body>
