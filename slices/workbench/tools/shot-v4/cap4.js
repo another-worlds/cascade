@@ -42,6 +42,21 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
    ok(`1 ${k}: оружие темнее фона за ним`,w.lumWeapon!=null&&w.lumWeapon<w.lumBehind,`оружие ${w.lumWeapon}, фон за ним ${w.lumBehind}, ширина ${w.widthPct}%`);
    ok(`5 ${k}: текст: строки ≤24 px, заголовки ≤28, ничего в центральной трети`,!L.big.length&&!L.bigHead.length&&!L.mid.length,`макс. кегль ${L.maxFs}; крупное: ${L.big.join(', ')||'нет'}; в центре: ${L.mid.join(', ')||'нет'}`);}
  }
+ // ---- arms (ТЗ 4.2): share of the weapon's own pixels that the arms hide, on the final frame (flat-colour masks, as cap.js)
+ const occl=()=>ev(()=>{const G=__SLICE,R=__R,sc=G.scene,cam=G.camera,gl=R.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,w=G.S.wpn.hand;
+  const flat=new THREE.MeshBasicMaterial({color:0xff00ff,toneMapped:false,fog:false}),sw=[];w.group.traverse(c=>{if(c.isMesh&&!(c.userData&&(c.userData.tag||c.userData.ring))&&c.material&&c.material.visible!==false){sw.push([c,c.material]);c.material=flat;}});
+  const cnt=()=>{R.setRenderTarget(null);R.render(sc,cam);const px=new Uint8Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);let n=0;for(let i=0;i<px.length;i+=4)if(px[i]>235&&px[i+1]<25&&px[i+2]>235)n++;return n;};
+  const withArms=cnt();const vis=G.ARMS.list.map(a=>a.g.visible);G.ARMS.list.forEach(a=>a.g.visible=false);const without=cnt();G.ARMS.list.forEach((a,i)=>a.g.visible=vis[i]);for(const [c,m] of sw)c.material=m;flat.dispose();
+  return {weaponPx:without,hiddenPx:without-withArms,pct:+((without-withArms)/Math.max(1,without)*100).toFixed(1),arms:G.armsReport().out};});
+ if(ONLY.includes('arms')){
+  await ev(()=>{const G=__SLICE,S=G.S;if(S.mode)G.exitBench();if(S.wpn.hand.housing){H.bench('hand');S.skill.screw=true;G.quickStrip();G.tick(2);G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);G.exitBench();}
+   window.A={h:H.make('mill_s','housing',{size:2}),bar:H.make('lathe_s','barrel',{cal:0,len:.5}),act:H.make('mill_s','action',{kind:2}),mag:H.std('mag57'),st:H.make('mill_s','stock',{len:.28})};H.bench('hand');H.put(A.h);G.tick(1.5);G.benchClickTray(A.bar.uid);G.tick(1.4);});
+  await frames(20);await shot('arms_present');M.arms_present=await occl();
+  await ev(()=>{const G=__SLICE;G.installTo('barrel');G.tick(.6);G.press(`screw:${A.bar.uid}:0`);for(let i=0;i<10;i++)G.tick(1/30);});await frames(6);await shot('arms_torque');M.arms_torque=await occl();
+  await ev(()=>{const G=__SLICE;G.release();H.screws(A.bar);G.tick(1);for(const [p,s] of [[A.act,'action'],[A.mag,'feed'],[A.st,'stock']])H.put(p,s);H.screwAll('hand');G.tick(1.2);G.toggleExplode();G.tick(1.2);});await frames(30);await shot('arms_explode');M.arms_explode=await occl();
+  await ev(()=>{const G=__SLICE;G.toggleExplode();G.tick(1.5);});M.moves=await ev(()=>{const L=__SLICE.S.moveLog;return {n:L.length,min:Math.min(...L.map(m=>m.dur)),max:Math.max(...L.map(m=>m.dur))};});
+  for(const k of ['arms_present','arms_torque','arms_explode'])ok(`2 ${k}: руки закрывают ≤10% маски оружия`,M[k].arms>0&&M[k].weaponPx>2000&&M[k].pct<=10,`${M[k].pct}% (${M[k].hiddenPx} из ${M[k].weaponPx} px), рук ${M[k].arms}`);
+  ok('2 перемещения деталей 0,3–0,8 с',M.moves.n>0&&M.moves.min>=.3&&M.moves.max<=.8,`${M.moves.n} перемещений, ${M.moves.min}–${M.moves.max} с`);}
  M.log=log.slice(0,30);fs.writeFileSync(OUT+'/metrics.json',JSON.stringify(M,null,1));
  for(const r of R)console.log(r[0],'·',r[1],'·',r[2]===undefined?'':r[2]);const f=R.filter(r=>r[0]==='FAIL').length;console.log(f?`FAILED ${f} of ${R.length}`:`ALL ${R.length} PASS`);
  await b.close();srv.close();process.exit(f?1:0);})().catch(e=>{console.error(e);process.exit(2);});

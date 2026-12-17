@@ -1342,7 +1342,7 @@ function coilRipple(it) {
 function railGap(it, c) { const pt = it.w.parts.barrel; if (!pt || pt.type !== 'rails') return; pt.mesh.traverse(x => { if (x.userData.gap) x.material.opacity = c * .9; }); }
 
 // ---------- exploded view on the bench: parts move out along their sockets ----------
-function toggleExplode() { LOOK.explode = LOOK.explode ? 0 : 1; BV.hy = 0; BV.hp = 0; sfx('detent'); flag('explode'); say(LOOK.explode ? 'Разнесённый вид: детали разошлись по осям гнёзд. V — собрать.' : 'Собрано.'); mark('bench'); }
+function toggleExplode() { LOOK.explode = LOOK.explode ? 0 : 1; BV.hy = 0; BV.hp = 0; sfx('detent'); flag('explode'); explodeArms(LOOK.explode); say(LOOK.explode ? 'Разнесённый вид: детали разошлись по осям гнёзд. V — собрать.' : 'Собрано.'); mark('bench'); }
 function lookTick(dt) {
   const tgt = S.mode ? LOOK.explode : 0, was = LOOK.xT;
   LOOK.xT += clamp(tgt - LOOK.xT, -dt * 3, dt * 3);
@@ -1651,6 +1651,97 @@ function labelCull() {
   if (++LABELS.k % 10) return;
   const c = camera.position, v = new T.Vector3();
   for (const o of LABELS.list) { o.getWorldPosition(v); const far = v.distanceToSquared(c) > 81; o.layers.set(far ? BATCH.hidden : 0); }
+}
+
+// ---------- arms from the table's sockets (ТЗ v4, 4.2; принципы Лёши 3–5) ----------
+// Every free part at the centre bench gets its own arm: it rises from the nearest free socket of the 50 mm grid behind
+// the weapon, takes the part from below and behind, and only holds it: it brings it to its socket, holds it at an angle,
+// turns it, the way a vise or a third hand would. Inserting, snapping in and torquing stay the player's (the answer to
+// Alex's «зачем там тогда человек»). A long part (barrel, rails, frame, stock) is held at two points by two arms.
+// When the player torques a screw the arm goes rigid (a collar lights, a clamp clicks); once the part is fixed it lets
+// go and sinks back into its socket, and the cap closes. Refs: Kawasaki assembly cell (one holds, another brings),
+// the Avengers suit-off arms (one arm per piece), MIT inFORM (the table as a living surface), Botero's Trinity handler.
+// The arm is a telescoping column, a telescoping boom from the shoulder to the wrist and a two-finger gripper: plain
+// geometry, so the pose follows the part every frame without a solver that can fail.
+const ARMS = { list: [], log: [], on: true };
+const ARM_M = {
+  // light satin metal against the dark weapon and the grey backdrop: the arm reads as a tool, not as part of the gun
+  body: std({ color: 0xc3cad1, roughness: .32, metalness: .55 }), dark: std({ color: 0x59636d, roughness: .45, metalness: .6 }),
+  joint: std({ color: 0x7c8792, roughness: .35, metalness: .7 }), collar: new T.MeshBasicMaterial({ color: 0x4f7c88 }), lock: new T.MeshBasicMaterial({ color: 0x9fe9f7 }),
+};
+const ARM_G = { col: new T.CylinderGeometry(.01, .013, 1, 12), boomO: new T.CylinderGeometry(.0085, .0085, 1, 12), boomI: new T.CylinderGeometry(.0058, .0058, 1, 10), ball: new T.SphereGeometry(.016, 14, 10), finger: new T.BoxGeometry(.005, .009, .034), collar: new T.CylinderGeometry(.012, .012, .016, 14) };
+// the holes an arm may use: behind the weapon (further from the camera than the vise), so it never comes between
+function armHoles() { return BENCH.grid.filter(h => h.z < VISE.z - .09); }
+function makeArm() {
+  const g = new T.Group(); g.visible = false; scene.add(g);
+  const col = new T.Mesh(ARM_G.col, ARM_M.body), sh = new T.Mesh(ARM_G.ball, ARM_M.joint), bo = new T.Mesh(ARM_G.boomO, ARM_M.dark), bi = new T.Mesh(ARM_G.boomI, ARM_M.body);
+  const wr = new T.Group(), co = new T.Mesh(ARM_G.collar, ARM_M.collar), f1 = new T.Mesh(ARM_G.finger, ARM_M.dark), f2 = new T.Mesh(ARM_G.finger, ARM_M.dark);
+  co.rotation.x = Math.PI / 2; wr.add(co); wr.add(f1); wr.add(f2); [col, sh, bo, bi].forEach(m => g.add(m)); g.add(wr);
+  for (const m of [col, sh, bo, bi, co, f1, f2]) { m.castShadow = false; m.receiveShadow = false; m.userData.arm = 1; }
+  return { g, col, sh, bo, bi, wr, co, f1, f2, hole: null, pt: null, at: 0, k: 0, state: 'idle', lock: false, grip: new T.Vector3(), open: 1, t: 0 };
+}
+// take arms for a part (two for a long one); the grip points sit on the part's far side, a little below its middle
+// `dest`: where the part will be held (a pose in a parent), so the arm comes up from the hole nearest the work, not the rack
+function armTake(pt, why, dest) {
+  if (BENCH.tier !== 'center' || pt.scale !== 'hand') return [];
+  armRelease(pt, true);
+  const b = localBox(pt.mesh), sz = b.getSize(new T.Vector3()), long = Math.max(sz.x, sz.y, sz.z) > .22 && (pt.type === 'barrel' || pt.type === 'rails' || pt.type === 'housing' || pt.type === 'stock');
+  const zs = long ? [b.min.z + sz.z * .22, b.min.z + sz.z * .78] : [(b.min.z + b.max.z) / 2], out = [];
+  const used = new Set(ARMS.list.filter(a => a.pt).map(a => a.hole));
+  pt.mesh.updateMatrixWorld(true);
+  for (const z of zs) {
+    const gl = new T.Vector3(b.max.x + .002, b.min.y + sz.y * .35, z), gw = dest ? (dest.parent.updateMatrixWorld(true), dest.parent.localToWorld(gl.clone().applyQuaternion(dest.q || new T.Quaternion()).add(dest.p))) : gl.clone().applyMatrix4(pt.mesh.matrixWorld);
+    let best = null, bd = 1e9; for (const h of armHoles()) { if (used.has(h)) continue; const d = Math.hypot(h.x - gw.x, h.z - gw.z) + Math.max(0, h.z - (VISE.z - .15)) * 2; if (d < bd) { bd = d; best = h; } }
+    if (!best) break; used.add(best);
+    let a = ARMS.list.find(x => !x.pt && x.state === 'idle'); if (!a) { a = makeArm(); ARMS.list.push(a); }
+    a.pt = pt; a.hole = best; a.grip.copy(gl); a.state = 'rise'; a.t = 0; a.k = 0; a.open = 1; a.lock = false; a.why = why || ''; a.g.visible = true;
+    capOpen(best, true); out.push(a);
+  }
+  if (out.length) { sfx('slide', .35); ARMS.log.push({ t: S.clock, uid: pt.uid, ev: 'take', n: out.length }); }
+  return out;
+}
+// let the part go: fingers open, the arm sinks into its socket, the cap closes behind it
+function armRelease(pt, quiet) {
+  for (const a of ARMS.list) if (a.pt === pt) { a.state = 'sink'; a.t = 0; a.lock = false; a.wasPt = pt; a.pt = null; if (!quiet) ARMS.log.push({ t: S.clock, uid: pt.uid, ev: 'release' }); }
+}
+function armsOf(pt) { return ARMS.list.filter(a => a.pt === pt); }
+// rigid grip under the screwdriver: the collar lights and a clamp clicks, once
+function armLock(pt, on) {
+  let any = false; for (const a of ARMS.list) if (a.pt === pt && a.lock !== on) { a.lock = on; any = true; }
+  if (any && on) { sfx('vise'); ARMS.log.push({ t: S.clock, uid: pt.uid, ev: 'lock' }); }
+}
+function capOpen(h, open) {
+  if (!BENCH.caps) return; const m = new T.Matrix4(); h.used = open;
+  m.makeTranslation(h.x + (open ? .016 : 0), SB.y + (open ? .002 : .004), h.z); BENCH.caps.setMatrixAt(h.i, m); BENCH.caps.instanceMatrix.needsUpdate = true;
+}
+const _aw = new T.Vector3(), _as = new T.Vector3(), _ad = new T.Vector3(), _ay = new T.Vector3(0, 1, 0), _aq = new T.Quaternion();
+// place a cylinder of unit height between two points
+function armSeg(m, a, b, r) { _ad.subVectors(b, a); const l = Math.max(_ad.length(), 1e-4); m.position.copy(a).addScaledVector(_ad, .5); m.quaternion.setFromUnitVectors(_ay, _ad.multiplyScalar(1 / l)); m.scale.set(1, l, 1); }
+function armsTick(dt) {
+  for (const a of ARMS.list) {
+    if (a.state === 'idle') continue; a.t += dt;
+    const h = a.hole, base = _as.set(h.x, SB.y - .02, h.z);
+    if (a.state === 'rise') { a.k = Math.min(1, a.t / .3); if (a.k >= 1) { a.state = 'hold'; a.t = 0; } }
+    else if (a.state === 'sink') { a.k = Math.max(0, 1 - a.t / .35); if (a.k <= 0) { a.state = 'idle'; a.g.visible = false; capOpen(h, false); continue; } }
+    // the wrist goes to the grip point on the part (or, sinking, back down to its hole)
+    const pt = a.pt || a.wasPt; let gw;
+    if (pt && pt.mesh) { pt.mesh.updateMatrixWorld(true); gw = _aw.copy(a.grip).applyMatrix4(pt.mesh.matrixWorld); } else gw = _aw.set(h.x, SB.y + .1, h.z);
+    const shoulderY = Math.min(gw.y - .05, SB.y + .26), top = new T.Vector3(h.x, SB.y + (shoulderY - SB.y) * a.k, h.z);
+    const wrist = gw.clone().add(new T.Vector3(0, -.012, -.034));
+    const reach = top.clone().lerp(wrist, ease(a.k));
+    armSeg(a.col, base, top, .008); a.sh.position.copy(top);
+    const mid = top.clone().lerp(reach, .45); armSeg(a.bo, top, mid, .0065); armSeg(a.bi, mid, reach, .0042);
+    a.wr.position.copy(reach); a.wr.lookAt(gw); a.open += ((a.state === 'hold' && a.k >= 1 ? 0 : 1) - a.open) * Math.min(1, dt * 12);
+    a.f1.position.set(-.006 - .006 * a.open, 0, .02); a.f2.position.set(.006 + .006 * a.open, 0, .02);
+    a.co.material = a.lock ? ARM_M.lock : ARM_M.collar;
+  }
+}
+// for the test: how many arms are out, how many parts they hold
+function armsReport() { const out = ARMS.list.filter(a => a.state !== 'idle'); return { out: out.length, parts: new Set(out.filter(a => a.pt).map(a => a.pt.uid)).size, holes: out.map(a => [+a.hole.x.toFixed(3), +a.hole.z.toFixed(3)]) }; }
+// the exploded view at the centre: every part in its own arm while the parts stand apart (ТЗ 3: «детали в разносе держат руки»)
+function explodeArms(on) {
+  const w = S.wpn.hand; if (S.mode !== 'hand' || !w.housing) return;
+  for (const k in w.parts) { const pt = w.parts[k]; if (on) { if (!armsOf(pt).length) armTake(pt, 'explode'); } else if (armsOf(pt).some(a => a.why === 'explode')) after(.36, () => { if (!LOOK.explode) armRelease(pt); }); }
 }
 
 // ---------- audio: everything synthesized, no files ----------
@@ -1994,7 +2085,7 @@ function trayAdd(sc, pt) {
   const t = S.tray[sc]; if (sc === 'ship' && t.length >= 6) return false;
   t.push(pt); pt.where = 'tray'; pt.mesh.scale.setScalar(1); layoutTray(sc); mark('bench', 'goal'); return true;
 }
-function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); if (pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); pt.drawer = false; layoutTray(pt.scale); pt.where = null; }
+function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); if (pt.scale === 'ship' && pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); pt.drawer = false; pt.held = false; layoutTray(pt.scale); pt.where = null; }
 // the part's own box, in its mesh's space (no parent transform)
 function localBox(o) { const b = new T.Box3(), q = new T.Box3(), m = new T.Matrix4(); o.updateMatrix(); const inv = o.matrix.clone().invert(); o.updateMatrixWorld(true); const iw = o.matrixWorld.clone().invert();
   o.traverse(c => { if (c.isMesh && c.geometry && !(c.userData && (c.userData.tag || c.userData.ring))) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); m.multiplyMatrices(iw, c.matrixWorld); q.copy(c.geometry.boundingBox).applyMatrix4(m); b.union(q); } }); return b; }
@@ -2007,34 +2098,73 @@ function lieFlat(pt) {
   m.quaternion.setFromRotationMatrix(R); const rc = c.clone().applyMatrix4(R);
   pt._lie = { len: ax[0][1], th: ax[2][1], dep: ax[1][1], rc };
 }
-function layoutTray(sc) {
+// ---------- flights: nothing teleports (ТЗ 4.2, принцип 3) ----------
+// Every move of a part runs along a visible arc in 0.3–0.8 s: rack to socket, socket to rack, hands to rack, a row to
+// the drawer. The move is worked in world space each frame, so a parent that turns (the swivel vise) carries the target.
+// Each finished move goes to S.moveLog with its duration; the test asserts none is shorter than 0.3 s.
+S.flights = []; S.moveLog = [];
+const _fw = new T.Vector3(), _fp = new T.Quaternion();
+function rooted(o) { for (let x = o; x; x = x.parent) if (x === scene) return true; return false; }
+function handPoint() { camera.updateMatrixWorld(true); return camera.localToWorld(new T.Vector3(.16, -.2, -.42)); }
+function flyPart(pt, parent, p1, q1, s1, o = {}) {
+  const m = pt.mesh, list = o.list || S.flights;
+  // a new move of a part already on its way replaces that move, and keeps what was to happen when it arrived
+  for (const L of [S.flights, S.wpn.hand.anim]) { const i = L.findIndex(f => f.fly && f.pt === pt); if (i >= 0) { if (L[i].done && !o.done) o = Object.assign({}, o, { done: L[i].done }); L.splice(i, 1); } }
+  let w0, q0, s0; if (rooted(m)) { m.updateMatrixWorld(true); w0 = m.getWorldPosition(new T.Vector3()); q0 = m.getWorldQuaternion(new T.Quaternion()); s0 = m.getWorldScale(new T.Vector3()).x; } else { w0 = o.from || handPoint(); q0 = camera.getWorldQuaternion(new T.Quaternion()); s0 = s1; }
+  if (m.parent !== parent) parent.add(m);
+  parent.updateMatrixWorld(true); const wT = parent.localToWorld(p1.clone()), d = w0.distanceTo(wT);
+  const dur = o.dur || clamp(.3 + d * .45, .3, .8), f = { fly: 1, pt, parent, w0, q0, s0, p1: p1.clone(), q1: q1.clone(), s1, t: -(o.delay || 0), dur, arc: o.arc === undefined ? Math.min(.12, .03 + d * .12) : o.arc, done: o.done, kind: o.kind || '' };
+  list.push(f); stepFlight(f, 0); return f;
+}
+function stepFlight(f, dt) {
+  f.t += dt; const m = f.pt.mesh, P = f.parent; P.updateMatrixWorld(true);
+  const k = ease(clamp(f.t / f.dur, 0, 1)), wT = P.localToWorld(_fw.copy(f.p1)); P.getWorldQuaternion(_fp);
+  const qT = _fp.clone().multiply(f.q1), pos = f.w0.clone().lerp(wT, k); pos.y += f.arc * Math.sin(Math.PI * k);
+  const q = f.q0.clone().slerp(qT, k); m.position.copy(P.worldToLocal(pos)); m.quaternion.copy(_fp.invert().multiply(q)); m.scale.setScalar(lerp(f.s0, f.s1, k));
+  if (f.t >= f.dur) { m.position.copy(f.p1); m.quaternion.copy(f.q1); m.scale.setScalar(f.s1); S.moveLog.push({ uid: f.pt.uid, dur: +f.dur.toFixed(3), kind: f.kind }); if (f.done) f.done(); return true; }
+  return false;
+}
+function flightsTick(dt) { for (let i = S.flights.length - 1; i >= 0; i--) if (stepFlight(S.flights[i], dt)) S.flights.splice(i, 1); }
+// lay a part at a local pose of a parent: by flight if it is somewhere else now, at once if it was nowhere (a fresh part)
+function placeAt(pt, parent, p1, q1, s1, o = {}) {
+  const m = pt.mesh, was = rooted(m) || o.fromHands;
+  if (!was) { if (m.parent !== parent) parent.add(m); m.position.copy(p1); m.quaternion.copy(q1); m.scale.setScalar(s1); if (o.done) o.done(); return; }
+  const go = S.flights.find(f => f.pt === pt);
+  if (!go && m.parent === parent && m.position.distanceTo(p1) < .004) { m.quaternion.copy(q1); m.scale.setScalar(s1); if (o.done) o.done(); return; }
+  if (go && go.parent === parent && go.p1.distanceTo(p1) < .004) { if (o.done) go.done = o.done; return; }   // already on its way there
+  flyPart(pt, parent, p1, q1, s1, o);
+}
+function layoutTray(sc, o = {}) {
   if (sc === 'ship') { S.tray.ship.forEach((pt, i) => { const p = traySpot.ship(i); bunpick(pt.mesh); pt.mesh.rotation.set(0, Math.PI / 2, 0); if (pt.mesh.parent !== scene) scene.add(pt.mesh); restOn(pt.mesh, p.x, p.y, p.z); bpick(pt.mesh, 'tray:' + pt.uid, 2); }); return; }
   const byRow = {}; for (const pt of S.tray.hand) { if (pt === S.grab || pt.held) continue; (byRow[roleOf(pt)] = byRow[roleOf(pt)] || []).push(pt); }
   let dn = 0;
   for (const row of BENCH.rows) {
     const list = byRow[row.role] || []; let x = -RACK.w / 2 + .13; row.items = [];
     for (const pt of list) {
-      if (!pt._lie || pt._lieKey !== pt.uid) { lieFlat(pt); pt._lieKey = pt.uid; } else lieFlat(pt);
-      const L = pt._lie, fits = row.items.length < ROW_SHOW && x + L.len <= RACK.w / 2 - .01 && L.dep <= row.d + .03;
+      const keepQ = pt.mesh.quaternion.clone(), keepP = pt.mesh.position.clone(), keepS = pt.mesh.scale.x; lieFlat(pt); const q1 = pt.mesh.quaternion.clone();
+      pt.mesh.quaternion.copy(keepQ); pt.mesh.position.copy(keepP); pt.mesh.scale.setScalar(keepS);
+      const L = pt._lie, fits = row.items.length < ROW_SHOW && x + L.len <= RACK.w / 2 - .01 && L.dep <= row.d + .03, done = pt._onRack; pt._onRack = null;
       bunpick(pt.mesh);
-      if (fits) { if (pt.mesh.parent !== row.g) row.g.add(pt.mesh); pt.mesh.position.set(x + L.len / 2 - L.rc.x, L.th / 2 - L.rc.y + .001, -L.rc.z - .004); x += L.len + ROW_GAP; row.items.push(pt); pt.drawer = false; }
-      else { drawerPut(pt, dn++); }
+      if (fits) { placeAt(pt, row.g, new T.Vector3(x + L.len / 2 - L.rc.x, L.th / 2 - L.rc.y + .001, -L.rc.z - .004), q1, 1, { fromHands: o.fromHands && o.fromHands.has(pt), kind: 'rack', done }); x += L.len + ROW_GAP; row.items.push(pt); pt.drawer = false; }
+      else drawerPut(pt, dn++, q1, Object.assign({}, o, { done }));
       bpick(pt.mesh, 'tray:' + pt.uid, 2);
     }
   }
   BENCH.drawerN = dn; mark('bench');
 }
 // the variants drawer: parts that do not fit their row lie in it on a grid, one layer, never on top of each other
-function drawerPut(pt, n) {
-  const d = BENCH.drawer; if (pt.mesh.parent !== d) d.add(pt.mesh); pt.drawer = true;
-  const L = pt._lie, col = n % 4, rw = Math.floor(n / 4); pt.mesh.scale.setScalar(Math.min(1, .17 / Math.max(L.len, .01)));
-  pt.mesh.position.set(-.29 + col * .19, .082 + (L.th * pt.mesh.scale.x) / 2, -.06 - (rw % 4) * .11);
+function drawerPut(pt, n, q1, o = {}) {
+  const d = BENCH.drawer; pt.drawer = true;
+  const L = pt._lie, col = n % 4, rw = Math.floor(n / 4), sc = Math.min(1, .17 / Math.max(L.len, .01));
+  placeAt(pt, d, new T.Vector3(-.29 + col * .19, .082 + (L.th * sc) / 2, -.06 - (rw % 4) * .11), q1 || pt.mesh.quaternion, sc, { fromHands: o.fromHands && o.fromHands.has(pt), kind: 'drawer', done: o.done });
 }
+
 // put whatever of this scale is in the hands onto the bench tray
 function unloadHands(sc) {
   let n = 0, left = [];
-  for (const h of S.hand) { if (h.kind === 'part' && h.part.scale === sc && trayAdd(sc, h.part)) n++; else left.push(h); }
-  S.hand = left; handView(); return n;
+  const fresh = new Set(S.hand.filter(h => h.kind === 'part' && h.part.scale === sc).map(h => h.part));
+  for (const h of S.hand) { if (h.kind === 'part' && h.part.scale === sc && (sc === 'hand' || S.tray.ship.length < 6)) { S.tray[sc].push(h.part); h.part.where = 'tray'; n++; } else left.push(h); }
+  S.hand = left; handView(); if (n) { if (sc === 'hand') { for (const pt of fresh) if (pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); layoutTray('hand', { fromHands: fresh }); } else layoutTray(sc); mark('bench', 'goal'); } return n;
 }
 function benchAct(sc) {
   if (sc === 'ship' && !shipOpen()) return say('Стапель для корабельных орудий: откроется восьмым уроком курса.', 'error');
@@ -2275,16 +2405,31 @@ function showRings() {
   for (const sock of socketsOf(w)) { if (w.parts[sock] || !accepts(sock, S.grab)) continue; const g = ringMesh(w, sock); if (g) { w.group.add(g); w.rings[sock] = g; } }
 }
 // ---------- installing ----------
+// ТЗ 4.2: at the hand bench taking a part from the rack sends it to the weapon by its own arm (centre) and holds it
+// at its socket, a few centimetres out along the way it goes in; the player inserts it. Several parts may wait at
+// once, each in its own arm. A click on a waiting part sends it back to the rack.
+function presentPose(w, pt, sock) { const s = socketPos(w, sock), u = U(w.scale); return new T.Vector3(s[0], s[1], s[2]).add(new T.Vector3(s[3], s[4], s[5]).multiplyScalar(.075 * u)); }
+function backToRack(pt) { pt.held = false; pt.presentSock = null; if (S.grab === pt) S.grab = null; pt._onRack = () => armRelease(pt); layoutTray('hand'); showRings(); hoverGhost(null); mark('bench', 'goal'); }
 function benchClickTray(uid) {
   const sc = S.mode, pt = S.tray[sc].find(p => p.uid === uid); if (!pt) return;
+  if (sc === 'hand' && pt.held) { if (S.grab === pt) return backToRack(pt); S.grab = pt; showRings(); sfx('tick', .6); return say(`${pt.name}: снова в работе. Нажми на кольцо гнезда.`); }
   if (S.grab === pt) { S.grab = null; layoutTray(sc); showRings(); return; }
-  if (S.grab) layoutTray(sc);
+  if (S.grab && sc !== 'hand') layoutTray(sc);
   const w = S.wpn[sc];
   if (pt.type === 'housing' && !pt.std) {
     if (w.housing) return say('В тисках уже есть корпус. Сними его сборку целиком, чтобы поставить другой.', 'error');
     trayRemove(pt); return installHousing(w, pt);
   }
   if (!w.housing) return say(`Сначала корпус: ${sc === 'hand' ? 'фрезерный станок' : 'крупный центр'}. Без корпуса деталям не во что вставать.`, 'error');
+  if (sc === 'hand') {
+    const free = socketsOf(w).filter(s => !w.parts[s] && accepts(s, pt) && !S.tray.hand.some(q => q !== pt && q.held && q.presentSock === s));
+    if (!free.length) { S.grab = pt; showRings(); S.grab = null; const sock = slotOf(pt); return say(socketsOf(w).some(s => accepts(s, pt)) ? `Гнездо для «${lc(pt.name)}» уже занято или к нему уже поднесена деталь.` : sock === 'muzzle' ? 'Дульное гнездо появится, когда встанет ствол.' : `В этой раме нет гнезда для «${lc(pt.name)}»: ${sock === 'stock' ? 'у пистолетной нет приклада' : sock === 'cap' || sock === 'cooler' ? 'нужна рама крупнее' : 'возьми другую раму'}.`, 'error'); }
+    const sock = S.selSock && free.includes(S.selSock) ? S.selSock : free[0];
+    pt.held = true; pt.presentSock = sock; S.grab = pt; sfx('pick'); armTake(pt, 'bring', { parent: w.group, p: presentPose(w, pt, sock) }); layoutTray('hand');
+    flyPart(pt, w.group, presentPose(w, pt, sock), new T.Quaternion(), 1, { list: w.anim, delay: BENCH.tier === 'center' ? .3 : 0, kind: 'present' });
+    showRings(); mark('bench');
+    return say(`${pt.name}: ${BENCH.tier === 'center' ? 'рука подносит к гнезду' : 'кладу у тисков'} (${SOCK[sock].name}). Вставь: нажми на кольцо.`);
+  }
   S.grab = pt; sfx('pick'); pt.mesh.position.y += .035 * U(sc); showRings();
   const fit = Object.keys(w.rings);
   if (!fit.length) { const sock = slotOf(pt); say(socketsOf(w).some(s => accepts(s, pt)) ? `Гнездо для «${lc(pt.name)}» уже занято.` : sock === 'muzzle' ? 'Дульное гнездо появится, когда встанет ствол.' : `В этом корпусе нет гнезда для «${lc(pt.name)}»: ${sock === 'stock' ? 'у пистолетного нет приклада' : sock === 'cap' || sock === 'cooler' ? 'нужен корпус крупнее' : 'возьми другой корпус'}.`, 'error'); }
@@ -2292,10 +2437,11 @@ function benchClickTray(uid) {
   mark('bench');
 }
 function installHousing(w, pt) {
-  w.housing = pt; pt.where = 'bench'; pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh);
+  w.housing = pt; pt.where = 'bench';
   const H = housingDef(w.scale, pt.p.size);
   if (w.scale === 'hand') w.group.position.set(0, H.dims[1] / 2 + H.grip[1] * .55 - .03, -H.grip[0] - .008); else w.group.position.set(0, H.dims[1] * 1.95, 0);
-  pt.mesh.position.set(0, w.scale === 'hand' ? .06 : .8, 0); w.anim.push({ pt, from: pt.mesh.position.clone(), to: new T.Vector3(), t: 0, dur: w.scale === 'hand' ? .3 : .8, done: () => sfx(w.scale === 'hand' ? 'vise' : 'snap_heavy') });
+  if (w.scale === 'hand') { armTake(pt, 'frame', { parent: w.group, p: new T.Vector3() }); flyPart(pt, w.group, new T.Vector3(), new T.Quaternion(), 1, { list: w.anim, delay: BENCH.tier === 'center' ? .3 : 0, kind: 'vise', done: () => { sfx('vise'); after(.15, () => armRelease(pt)); } }); }
+  else { pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh); pt.mesh.position.set(0, .8, 0); w.anim.push({ pt, from: pt.mesh.position.clone(), to: new T.Vector3(), t: 0, dur: .8, done: () => sfx('snap_heavy') }); }
   pt.ports = Object.assign({ trig: ['signal', 'out', H.trig[0], H.trig[1], H.trig[2]] }, pt.ports);
   addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
   flag('vise_' + w.scale); mark('bench', 'goal', 'course');
@@ -2306,17 +2452,19 @@ function installTo(sock) {
   const s = socketPos(w, sock), H = housingDef(w.scale, w.housing.p.size);
   if (sock === 'barrel' && (pt.type === 'barrel' || pt.type === 'rails') && pt.p.len > H.max + 1e-6) return say(`Не влезет: ${lc(pt.name)} длиннее, чем держит ${lc(w.housing.name)} (${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}). Нужен корпус крупнее.`, 'error');
   if (sock === 'barrel' && pt.type === 'rails' && w.scale === 'hand' && w.housing.p.size < 2) return say('Рельсы не встанут в пистолетный корпус: им нужно гнездо накопителя. Карабинный или тяжёлый.', 'error');
-  const src0 = pt.mesh.position.clone(); S.grab = null; trayRemove(pt); hideRings(w); hoverGhost(null);
+  const src0 = pt.mesh.position.clone(); S.grab = null; pt.held = false; pt.presentSock = null; trayRemove(pt); hideRings(w); hoverGhost(null); S.selSock = null;
   if (pt.kg > HEAVY_KG) return craneInstall(w, pt, sock, src0);
   seat(w, pt, sock);
 }
 function seat(w, pt, sock) {
   const s = socketPos(w, sock), u = U(w.scale);
-  w.parts[sock] = pt; pt.where = 'bench'; pt.sock = sock; pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh);
+  w.parts[sock] = pt; pt.where = 'bench'; pt.sock = sock;
   const to = new T.Vector3(s[0], s[1], s[2]), from = to.clone().add(new T.Vector3(s[3], s[4], s[5]).multiplyScalar(.12 * u));
-  pt.mesh.position.copy(from); sfx('slide', .5);
   const link = sock === 'power' ? 'snap_power' : w.scale === 'ship' ? 'snap_heavy' : sock === 'feed' ? 'clack' : 'snap_mount';
-  w.anim.push({ pt, from, to, t: 0, dur: w.scale === 'hand' ? .32 : .7, done: () => { sfx(link); rumble(40, .3); if (pt.std && pt.screws.length === 0) flag('snap_std'); } });
+  // the hand bench: the part goes in from where it is now (the arm's hold, or the rack) along its socket's way in
+  if (w.scale === 'hand' && rooted(pt.mesh)) { sfx('slide', .5); if (!armsOf(pt).length) armTake(pt, 'seat'); flyPart(pt, w.group, to, new T.Quaternion(), 1, { list: w.anim, kind: 'seat', arc: 0, done: () => { sfx(link); rumble(40, .3); if (pt.std && pt.screws.length === 0) flag('snap_std'); if (!pt.screws.length) after(.15, () => armRelease(pt)); if (pt.screws.length) screwLook(pt, 0); rebuildCables(w); } }); }
+  else { pt.mesh.rotation.set(0, 0, 0); pt.mesh.scale.setScalar(1); w.group.add(pt.mesh); pt.mesh.position.copy(from); sfx('slide', .5);
+    w.anim.push({ pt, from, to, t: 0, dur: w.scale === 'hand' ? .32 : .7, done: () => { sfx(link); rumble(40, .3); if (pt.std && pt.screws.length === 0) flag('snap_std'); } }); }
   if (pt.std && !pt.screws.length) pt.screws = [];
   addFixtures(w, pt); bpick(pt.mesh, 'inst:' + pt.uid, 1); refixPick(pt);
   // a part above the muzzle socket moves if the barrel changes; a new barrel keeps its muzzle part attached
@@ -2372,12 +2520,15 @@ function screwPress(uid, i, dir, all) {
   const pt = partByUidAny(uid); if (!pt) return; const s = pt.screws[i];
   if (dir > 0 && s.state === 'strip') return say('Резьба сорвана. Выкрути винт (держи ПКМ): возьму новый из ящика.', 'error');
   if (dir > 0 && S.skill.screw) {
+    if (pt.scale === 'hand' && pt !== S.wpn.hand.housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
     const list = all ? pt.screws.map((x, k) => k).filter(k => pt.screws[k].state !== 'strip') : [i];
     list.forEach((k, n) => after(n * .12, () => { const x = pt.screws[k]; x.t = .87 + (rand() - .5) * .03; x.state = 'ok'; screwLook(pt, k); sfx('seat'); driverTo(pt, k); afterScrew(pt); }));
     return;
   }
   if (dir < 0 && all) { pt.screws.forEach((x, k) => after(k * .1, () => { x.t = 0; x.state = 'out'; screwLook(pt, k); sfx('tick', .2); afterScrew(pt); })); return; }
   S.hold = { kind: 'screw', pt, i, dir, t: 0, tick: 0 }; driverTo(pt, i); mark('bench');
+  // under the driver the part is held rigid: the arm that brought it, or a fresh one if it had already let go
+  if (pt.scale === 'hand' && pt !== S.wpn.hand.housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
 }
 // The screw resists (critique §4.8): it runs free up to 60% of the moment, then turns at 35% of the speed, so the green
 // zone lasts about 0.57 s instead of 0.2 s. The ratchet clicks faster as the moment builds (90 → 35 ms), and the thread
@@ -2406,7 +2557,7 @@ function screwRelease() {
   screwLook(h.pt, h.i); afterScrew(h.pt);
 }
 function afterScrew(pt) {
-  if (pt.screws.length && pt.screws.every(s => s.state === 'ok')) flag('screwed');
+  if (pt.screws.length && pt.screws.every(s => s.state === 'ok')) { flag('screwed'); if (armsOf(pt).length && !(S.hold && S.hold.pt === pt)) { armLock(pt, false); after(.2, () => { if (screwState(pt) === 'ok' && pt.where === 'bench') armRelease(pt); }); } }
   if (S.mode) { const w = S.wpn[S.mode]; const c = compute(w); if (c.chains.mount && c.chains.mount.state === 'ok' && Object.keys(w.parts).length) flag('mount_ok'); if (c.mode === 'rail' && c.st.align >= .8) flag('aligned'); }
   if (pt.where === 'bench') rebuildCables(S.wpn[pt.scale]); driverHomeSoon(); mark('bench', 'course', 'goal');
 }
@@ -2420,8 +2571,9 @@ function benchClickPart(uid) {
   if (S.grab) return say('В руке деталь: наведи на кольцо гнезда или нажми на неё на коврике, чтобы положить.', 'error');
   const pt = w.housing && w.housing.uid === uid ? w.housing : Object.values(w.parts).find(p => p.uid === uid); if (!pt) return;
   if (pt === w.housing) {
-    if (Object.keys(w.parts).length) return say('Корпус выйдет из тисков последним: сначала сними детали.', 'error');
-    w.group.remove(pt.mesh); bunpick(pt.mesh); w.housing = null; w.cables.forEach(c => { w.group.remove(c.mesh); c.mesh.geometry.dispose(); }); w.cables = []; delete pt.ports.trig; if (pt.portMesh && pt.portMesh.trig) { pt.mesh.remove(pt.portMesh.trig); delete pt.portMesh.trig; }
+    if (Object.keys(w.parts).length) return say('Рама выйдет из тисков последней: сначала сними детали.', 'error');
+    if (sc === 'hand') { armTake(pt, 'off'); pt._onRack = () => armRelease(pt); } else w.group.remove(pt.mesh);
+    bunpick(pt.mesh); w.housing = null; w.cables.forEach(c => { w.group.remove(c.mesh); c.mesh.geometry.dispose(); }); w.cables = []; delete pt.ports.trig; if (pt.portMesh && pt.portMesh.trig) { pt.mesh.remove(pt.portMesh.trig); delete pt.portMesh.trig; }
     w.item = null; trayAdd(sc, pt); sfx('vise'); return say(`${pt.name} снят с ${sc === 'hand' ? 'тисков' : 'стапеля'}.`);
   }
   if (pt.screws.some(s => s.state !== 'out')) return say(`${pt.name} держат винты: выкрути их (держи ПКМ на винте${S.skill.screw ? ', Shift+ПКМ — все' : ''}).`, 'error');
@@ -2430,7 +2582,8 @@ function benchClickPart(uid) {
 }
 function uninstall(w, pt) {
   delete w.parts[pt.sock]; w.cables = w.cables.filter(c => { const keep = c.a[0] !== pt.uid && c.b[0] !== pt.uid; if (!keep) { w.group.remove(c.mesh); c.mesh.geometry.dispose(); } return keep; });
-  bunpick(pt.mesh); w.group.remove(pt.mesh); pt.sock = null;
+  bunpick(pt.mesh); pt.sock = null;
+  if (w.scale === 'hand') { armTake(pt, 'off'); armLock(pt, false); pt._onRack = () => armRelease(pt); } else w.group.remove(pt.mesh);
   if (pt.kg > HEAVY_KG) { trayAdd('ship', pt); } else trayAdd(w.scale, pt);
   mark('bench', 'goal');
 }
@@ -3540,7 +3693,8 @@ function update(rdt) {
   const hw = handWeapon(); if (hw && hw.hold) { hw.group.position.z = hw.hold.z + S.recoil * .05; hw.group.rotation.x = S.recoil * .12; hw.group.position.y = hw.hold.y - (S.scope ? .02 : 0); }
   if (S.hold && S.hold.kind === 'screw') screwTick(dt);
   // slide-in animations on both benches
-  for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; for (let i = w.anim.length - 1; i >= 0; i--) { const a = w.anim[i]; a.t += rdt; const k = clamp(a.t / a.dur, 0, 1); a.pt.mesh.position.lerpVectors(a.from, a.to, backOut(k)); if (k >= 1) { w.anim.splice(i, 1); if (a.done) a.done(); if (a.pt.screws.length) screwLook(a.pt, 0); rebuildCables(w); } } }
+  flightsTick(rdt); for (const sc of ['hand', 'ship']) { const w = S.wpn[sc]; for (let i = w.anim.length - 1; i >= 0; i--) { const a = w.anim[i]; if (a.fly) { if (stepFlight(a, rdt)) { w.anim.splice(i, 1); if (a.pt.screws.length && a.pt.sock) screwLook(a.pt, 0); rebuildCables(w); } continue; } a.t += rdt; const k = clamp(a.t / a.dur, 0, 1); a.pt.mesh.position.lerpVectors(a.from, a.to, backOut(k)); if (k >= 1) { w.anim.splice(i, 1); if (a.done) a.done(); if (a.pt.screws.length) screwLook(a.pt, 0); rebuildCables(w); } } }
+  armsTick(rdt);
   if (driverT > 0) { driverT -= rdt; if (driverT <= 0 && !S.hold) driverHome(); }
   machinesTick(dt); craneTick(dt);
   // trigger
@@ -3834,7 +3988,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P, camera, scene, pick, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P, camera, scene, pick, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

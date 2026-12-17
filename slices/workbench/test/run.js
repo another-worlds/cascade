@@ -126,6 +126,25 @@ ok(bar.mesh.position.z < z0 - .05, 'exploded: barrel moved forward ' + (z0 - bar
 const stamped = S.items.filter(i => i.stamp); ok(stamped.length && stamped.every(i => i.w.housing.mesh.userData.mark), 'every stamped item carries a proof mark');
 ok(S.items.every(i => i.w.housing.mesh.userData.plate), 'every item carries a data plate');
 bench('hand'); G.quickStrip(); G.exitBench();
+const screwStateOf = p => p.screws.map(s => s.state).join(',') + ' ' + p.where;
+// ---- v4 stage 2: arms from the table's sockets. A heavy frame with all 11 of its sockets filled is a 12-part weapon:
+// every part is taken off the rack first, so all of them wait at once, each in its own arm (a long one in two).
+G.returnHand(); if (S.mode) G.exitBench(); bench('hand'); if (W('hand').housing) { G.quickStrip(); G.benchClickPart(W('hand').housing.uid); for (let i = 0; i < 40; i++) G.tick(.05); } G.exitBench();
+{ S.moveLog.length = 0; const mk = [['mill_s', 'housing', { size: 3 }], ['lathe_s', 'barrel', { cal: 2, len: .7 }], ['mill_s', 'action', { kind: 0 }], ['wind_s', 'cap', { size: 2 }, 'copper'], ['mill_s', 'cooler', { fins: 4 }, 'copper'], ['wind_s', 'logic', {}, 'copper'], ['mill_s', 'stock', { len: .3 }], ['lathe_s', 'brake', { ports: 4 }], ['mill_s', 'cooler', { fins: 6 }, 'copper']];
+  const made = mk.map(a => make(...a)), stds = ['mag127', 'cell', 'scope8'].map(std); bench('hand'); const [hs, br, ac, cp, co, lg, sk, bk, co2] = made, [mg, ce, so] = stds;
+  put(hs); { let k = 0; while ((W('hand').anim.length || G.armsReport().out) && k++ < 100) G.tick(.05); }
+  const order = [[br, 'barrel'], [ac, 'action'], [mg, 'feed'], [ce, 'power'], [cp, 'cap'], [co2, 'aux'], [co, 'cool'], [lg, 'logic'], [so, 'optic'], [sk, 'stock']];
+  S.selSock = null; for (const [pt, sock] of order) { S.selSock = sock; G.benchClickTray(pt.uid); } for (let i = 0; i < 30; i++) G.tick(.05);
+  const rep = G.armsReport(); console.log('   held:', G.ARMS.list.filter(a => a.pt).map(a => a.pt.name + '/' + a.state + '/' + a.why).join('; ')); ok(rep.parts === 10 && rep.out >= 12, `10 parts wait at once in their own arms: ${rep.parts} parts, ${rep.out} arms (long parts take two)`);
+  ok(order.every(([pt]) => pt.held && pt.mesh.parent === W('hand').group), 'every waiting part hangs at the weapon, none left on the rack');
+  for (const [pt, sock] of order) { G.benchClickTray(pt.uid); G.installTo(sock); let k = 0; while (W('hand').anim.length && k++ < 200) G.tick(.05); }
+  S.selSock = null; S.grab = null; S.skill.screw = false; for (const k in W('hand').parts) screws(W('hand').parts[k]); G.tick(.2);
+  G.benchClickTray(bk.uid); G.installTo('muzzle'); let k2 = 0; while (W('hand').anim.length && k2++ < 200) G.tick(.05); screws(bk); for (let i = 0; i < 30; i++) G.tick(.05);
+  const n = 1 + Object.keys(W('hand').parts).length; ok(n === 12, '12-part weapon assembled with arms: ' + n + ' parts');
+  console.log('   still out:', G.ARMS.list.filter(a => a.state !== 'idle').map(a => (a.pt ? a.pt.name + ' ' + screwStateOf(a.pt) : 'none') + '/' + a.state + '/' + a.why).join('; ')); ok(G.armsReport().out === 0, 'once every part is fixed the arms sink back into the table: ' + G.armsReport().out + ' out');
+  ok(G.ARMS.log.some(e => e.ev === 'lock'), 'an arm went rigid under the driver');
+  const short = S.moveLog.filter(m => m.dur < .3); ok(S.moveLog.length >= 22 && !short.length, `every part move takes 0.3–0.8 s: ${S.moveLog.length} moves, ${Math.min(...S.moveLog.map(m => m.dur))}–${Math.max(...S.moveLog.map(m => m.dur))} s, too short ${short.length}`);
+  S.skill.screw = true; G.quickStrip(); for (let i = 0; i < 40; i++) G.tick(.05); G.benchClickPart(W('hand').housing.uid); for (let i = 0; i < 40; i++) G.tick(.05); ok(G.armsReport().out === 0 && !W('hand').housing, 'stripped back onto the rack, arms home'); G.exitBench(); }
 // goal/describe never throw for any id
 ['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
 console.log('goal:', G.goal());

@@ -143,7 +143,7 @@ function coilRipple(it) {
 function railGap(it, c) { const pt = it.w.parts.barrel; if (!pt || pt.type !== 'rails') return; pt.mesh.traverse(x => { if (x.userData.gap) x.material.opacity = c * .9; }); }
 
 // ---------- exploded view on the bench: parts move out along their sockets ----------
-function toggleExplode() { LOOK.explode = LOOK.explode ? 0 : 1; BV.hy = 0; BV.hp = 0; sfx('detent'); flag('explode'); say(LOOK.explode ? 'Разнесённый вид: детали разошлись по осям гнёзд. V — собрать.' : 'Собрано.'); mark('bench'); }
+function toggleExplode() { LOOK.explode = LOOK.explode ? 0 : 1; BV.hy = 0; BV.hp = 0; sfx('detent'); flag('explode'); explodeArms(LOOK.explode); say(LOOK.explode ? 'Разнесённый вид: детали разошлись по осям гнёзд. V — собрать.' : 'Собрано.'); mark('bench'); }
 function lookTick(dt) {
   const tgt = S.mode ? LOOK.explode : 0, was = LOOK.xT;
   LOOK.xT += clamp(tgt - LOOK.xT, -dt * 3, dt * 3);
