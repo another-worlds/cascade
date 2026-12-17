@@ -1958,6 +1958,26 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
       `map: the map itself draws the places and «вы», with the bar, the strip and the lens button; nothing under 16 px (${post})`, `smallest ${Math.min(...A.visor.sv.canvas.getContext('2d').sizes)} px, place zones ${A.zones().filter(z => z.place).length}, вы ${T.includes('вы')}, lens ${T.some(t => /^Линза: /.test(t))}, preset ${A.zones().some(z => z.preset === start)}; ${[...new Set(T)].slice(0, 40).join('|')}`);
   }
 
+  // the flats of the three posts on the map (Миша, 17.12.2026: «чтобы было видно, где какая квартира … на карте не видно»): at the scale of
+  // the settlement block 4 lists them, the top floor on top, with a dot on each; yours in amber; close in, their plans are in the house
+  for (const [post, search, own] of [['worker', '?speed=1&post=worker&boss=push', 6], ['shop', '?speed=1', 10], ['mayor', '?speed=1&post=mayor', 14]]) {
+    onPost(search); press('KeyV'); toLive(); tick(4); preset(3);
+    const T = sayTexts(), F = A.mapState().world.flats, ownF = F.find(f => f.n === own);
+    const lines = F.map(f => f.n === own ? `ваша квартира · кв. ${f.n}, ${f.floor} этаж` : `кв. ${f.n} · ${f.who === 'мэр поселения' ? 'мэр' : f.who} · ${f.floor} этаж`);
+    const dots = F.map(f => A.mapMarks().find(m => m.id === 'flat.' + f.key));
+    check(F.length === 3 && ownF && ownF.key === post && lines.every(t => T.includes(t)) && dots.every(Boolean) && dots[0].y !== dots[2].y && T.includes('Жилой блок 4'),
+      `flats on the map: at the scale of the settlement block 4 names the three flats with number and floor, yours in amber («ваша»), for the ${post}`, lines.filter(t => !T.includes(t)).join(' | ') || lines.join(' | '));
+  }
+  {
+    const flat = A.mapState().world.flats.find(f => f.key === 'mayor');
+    A.map.place = null; A.map.open = null;
+    const fly = {x: (flat.x1 + flat.x2) / 2, z: (flat.z1 + flat.z2) / 2, span: 60};
+    A.map.to = {...fly}; A.map.view = {...fly}; A.map.fl = null; repaint();
+    const T = sayTexts();
+    check(T.includes('ваша квартира · кв. 14, 4 этаж') && T.includes('кв. 6 · рабочий · 2 этаж') && T.includes('кв. 10 · начальник цеха · 3 этаж'),
+      'flats on the map: close in, all three are named beside the house and drawn in it', T.filter(t => /кв\. /.test(t)).join(' | '));
+  }
+
   // the five scales: by key, by the strip; nothing under 16 px at any of them, with a window open too
   onPost('?speed=1'); press('KeyV'); toLive(); tick(4);
   const sizeOk = [];
