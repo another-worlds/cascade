@@ -27,12 +27,12 @@ const BRD_ALZ = BRD_AL.z;
 // ---------- «Жадный» from inside: three rooms in one merged shell per material, every solid box is also a wall to walk into ----------
 const BRD_INT = new T.Group(); BRD_INT.visible = false; BRD_INT.position.set(0, -30000, 0); scene.add(BRD_INT);
 const BRD_M = {
-  wall: std({ map: dirtyPanelTex(81, [150, 140, 112]), color: 0xa89f86, roughness: .86, metalness: .25 }),
-  floor: std({ map: dirtyPanelTex(82, [88, 92, 86]), color: 0x8a8f88, roughness: .7, metalness: .55 }),
-  ceil: std({ map: panelTex(83, [70, 72, 70]), color: 0x6c6e6a, roughness: .9, metalness: .2 }),
+  wall: std({ color: 0x9a9280, roughness: .75, metalness: .25 }),
+  floor: std({ color: 0x5c605a, roughness: .7, metalness: .45 }),
+  ceil: std({ color: 0x4a4c48, roughness: .85, metalness: .2 }),
   dark: std({ color: 0x2a2a28, roughness: .7, metalness: .45 }),
-  rust: std({ map: grimeTex(84, .55, .5), color: 0x8a4a2a, roughness: .9, metalness: .3 }),
-  green: std({ map: grimeTex(85, .6, .4), color: 0x5d6b4f, roughness: .85, metalness: .2 }),
+  rust: std({ color: 0x8a4a2a, roughness: .7, metalness: .3 }),
+  green: std({ color: 0x5d6b4f, roughness: .7, metalness: .2 }),
   hazard: std({ color: 0xc9a32a, roughness: .7, metalness: .2 }),
   fabric: std({ color: 0x4a3f36, roughness: 1, metalness: 0 }),
   lampW: std({ color: 0x15120f, emissive: 0xffb070, emissiveIntensity: 1.6 }),
@@ -124,7 +124,7 @@ const LOOT_DEF = [
 const LOOT_SPOTS = [[-2.75, 1.45, 0], [2.75, 1.45, 0], [-2.75, -1.0, 0], [2.75, -1.0, 0], [-2.75, 1.45, 1.03]];
 for (const d of LOOT_DEF) {
   const g = new T.Group(); g.userData.cargoBody = 1; BRD_INT.add(g);
-  const mat = std({ color: d.col, roughness: .7, metalness: .35, map: grimeTex(90 + LOOT.length, .8, .3) });
+  const mat = std({ color: d.col, roughness: .7, metalness: .35 });
   if (d.kind === 'cargo') {
     box(1.0, .9, 1.0, mat, 0, .45 + .12, 0, g); box(1.04, .12, 1.04, BRD_M.dark, 0, .06, 0, g); box(1.04, .06, .3, BRD_M.dark, 0, .99, 0, g);
   } else {

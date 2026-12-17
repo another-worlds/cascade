@@ -54,28 +54,7 @@ function grimeTex(seed, base, spread, rep) {
     return [k, k, k];
   }, false, rep);
 }
-function panelTex(seed, c, rep) {
-  // painted steel plates with seams and a little grime
-  const n = valueNoise(seed, 6), m = valueNoise(seed + 5, 30), r = rng(seed);
-  return dataTex(256, 256, (x, y) => {
-    const u = x / 256, v = y / 256;
-    const seam = (x % 128 < 2 || y % 64 < 2) ? .55 : 1;
-    const rivet = ((x % 128 - 8) ** 2 + (y % 64 - 6) ** 2 < 5 || (x % 128 - 120) ** 2 + (y % 64 - 6) ** 2 < 5) ? 1.25 : 1;
-    const g = (.88 + (n(u, v) - .5) * .25 + (m(u, v) - .5) * .12 + (r() - .5) * .05) * seam * rivet;
-    return [c[0] * g, c[1] * g, c[2] * g];
-  }, true, rep);
-}
-function dirtyPanelTex(seed, c, rep) {
-  const n = valueNoise(seed, 6), m = valueNoise(seed + 5, 30), d = valueNoise(seed + 11, 3), r = rng(seed);
-  return dataTex(512, 512, (x, y) => {
-    const u = x / 512, v = y / 512;
-    const seam = (x % 256 < 3 || y % 128 < 3) ? .55 : 1;
-    const rivet = ((x % 256 - 14) ** 2 + (y % 128 - 10) ** 2 < 10 || (x % 256 - 242) ** 2 + (y % 128 - 10) ** 2 < 10) ? 1.2 : 1;
-    const dirt = clamp((d(u, v) - .45) * 2.2, 0, .5) + ((x % 256 > 90 && x % 256 < 110) || (x % 256 > 146 && x % 256 < 166) ? .12 * m(u, v * 4) : 0);   // patches and two worn tracks
-    const g = (.86 + (n(u, v) - .5) * .25 + (m(u, v) - .5) * .14 + (r() - .5) * .06) * seam * rivet * (1 - dirt);
-    return [c[0] * g * (1 - dirt * .1), c[1] * g, c[2] * g * (1 + dirt * .05)];
-  }, true, rep);
-}
+// (panelTex and dirtyPanelTex, the riveted and grimy plates, are gone: no surface textures, Лёша 18.12; grimeTex stays for the moon)
 const sprite = dataTex(64, 64, (x, y) => {
   const d = Math.hypot(x - 31.5, y - 31.5) / 32, a = clamp(1 - d, 0, 1);
   return [255, 255, 255, Math.round(Math.pow(a, 2.2) * 255)];
@@ -216,16 +195,16 @@ scene.add(new T.HemisphereLight(0x3a4a66, 0x0c0d10, .55));
 // ---------- materials ----------
 const std = o => new T.MeshStandardMaterial(o);
 const M = {
-  steel: std({ color: 0x7c848c, metalness: .75, roughness: .42, roughnessMap: grimeTex(11, .45, .35, [4, 4]) }),
+  steel: std({ color: 0x7c848c, metalness: .75, roughness: .45 }),
   dark: std({ color: 0x23282f, metalness: .55, roughness: .6 }),
-  hull: std({ map: panelTex(21, [150, 154, 158], [3, 2]), metalness: .5, roughness: .5, roughnessMap: grimeTex(22, .5, .4, [3, 2]) }),
-  hullDark: std({ map: panelTex(23, [72, 78, 86], [3, 2]), metalness: .5, roughness: .55 }),
-  paint: std({ color: 0xd99a2b, metalness: .25, roughness: .5, roughnessMap: grimeTex(24, .5, .4, [2, 2]) }),
+  hull: std({ color: 0xc9ccce, metalness: .35, roughness: .45 }),   // flat colour, no texture (Лёша, 18.12): form reads by geometry, light and colour
+  hullDark: std({ color: 0x40464e, metalness: .45, roughness: .5 }),
+  paint: std({ color: 0xd99a2b, metalness: .25, roughness: .5 }),
   // deck plate: roughness between .56 and .79 (no mirror hot spots), dirt worked into the colour along the wheel and foot paths
-  floor: std({ map: dirtyPanelTex(31, [88, 92, 96], [10, 10]), metalness: .3, roughness: 1, roughnessMap: grimeTex(32, .675, .3, [8, 8]) }),
-  wall: std({ map: panelTex(41, [96, 104, 112], [6, 3]), metalness: .4, roughness: .6 }),
-  rock: std({ color: 0x5d5750, roughness: .95, metalness: 0, roughnessMap: grimeTex(51, .85, .5, [6, 6]) }),
-  concrete: std({ map: panelTex(61, [120, 116, 108], [6, 3]), roughness: .85, metalness: .05 }),
+  floor: std({ color: 0x585c60, metalness: .3, roughness: .8 }),
+  wall: std({ color: 0x606870, metalness: .4, roughness: .6 }),
+  rock: std({ color: 0x5d5750, roughness: .8, metalness: 0 }),
+  concrete: std({ color: 0x78746c, roughness: .8, metalness: .05 }),
   glass: new T.MeshPhysicalMaterial({ color: 0x9fc6d4, metalness: 0, roughness: .05, transmission: 0, transparent: true, opacity: .14, depthWrite: false }),
   black: std({ color: 0x0c0e11, roughness: .8 }),
   rubber: std({ color: 0x15171a, roughness: .9 }),
@@ -388,11 +367,10 @@ function catlas() {
   CATLAS.mat = std({ map: CATLAS.tex, emissiveMap: CATLAS.tex, emissive: 0x7a7a7a, metalness: .2, roughness: .5 });   // the faces away from the hold lamps still read (a stand-in for bounce light we don't compute)   // painted, not bare metal: with no sky to reflect, metal reads black
   return CATLAS;
 }
-// one face of a box, drawn into its tile: ribbed panel, commodity band, and a small crisp code (about a tenth of the face)
+// one face of a box, drawn into its tile: a flat panel with a dark frame, the commodity band, and a small crisp code
 function drawCargoFace(c, x0, y0, w, h, col, id, kind, top) {
   c.save(); c.translate(x0, y0); c.beginPath(); c.rect(0, 0, w, h); c.clip();
-  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a9b1b8'); g.addColorStop(1, '#8d969e'); c.fillStyle = g; c.fillRect(0, 0, w, h);   // light painted steel: reads in a shut hold (face mean over .35)
-  for (let y = 18; y < h - 10; y += 14) { c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(14, y, w - 28, 2); c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(14, y + 2, w - 28, 3); }
+  c.fillStyle = '#a0a8af'; c.fillRect(0, 0, w, h);   // light paint, flat (no ribs: no surface textures, Лёша 18.12); reads in a shut hold
   c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, 0, w, 10); c.fillRect(0, h - 10, w, 10); c.fillRect(0, 0, 10, h); c.fillRect(w - 10, 0, 10, h);
   if (top) { c.strokeStyle = 'rgba(227,176,33,.8)'; c.lineWidth = 5; c.strokeRect(26, 26, w - 52, h - 52); c.restore(); return; }
   c.fillStyle = col; c.fillRect(10, 40, w - 20, 30); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(10, 40, w - 20, 3);
@@ -508,16 +486,16 @@ const CK_OFF = V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {
-  wall: std({ map: panelTex(71, [196, 192, 182], [2, 1]), metalness: .15, roughness: .62 }),
-  wallD: std({ map: panelTex(72, [92, 98, 104], [2, 1]), metalness: .4, roughness: .55 }),
+  wall: std({ color: 0xc4c0b6, metalness: .15, roughness: .62 }),
+  wallD: std({ color: 0x5c6268, metalness: .4, roughness: .55 }),
   trim: std({ color: 0x2b3036, metalness: .6, roughness: .45 }),
   teal: std({ color: 0x2f7f86, metalness: .3, roughness: .45 }),
   tealGlow: glow(0x63d3d8, 1.6),
   warm: glow(0xffd9a6, 1.8),
-  floor: std({ map: panelTex(73, [70, 74, 80], [3, 3]), metalness: .55, roughness: .5 }),
+  floor: std({ color: 0x464a50, metalness: .55, roughness: .55 }),
   fabric: std({ color: 0x2c4a55, roughness: .95 }),
   sheet: std({ color: 0xd9d4c8, roughness: .9 }),
-  wood: std({ map: dataTex(128, 32, (x, y) => { const v = .78 + .12 * Math.sin(y * .9 + Math.sin(x * .07) * 3) + .05 * Math.sin(x * .5); return [150 * v, 104 * v, 70 * v]; }, true), roughness: .55, metalness: .05 }),
+  wood: std({ color: 0x8a6040, roughness: .55, metalness: .05 }),
   chrome: std({ color: 0xc8ccd0, metalness: 1, roughness: .12 }),
   darkGlass: new T.MeshPhysicalMaterial({ color: 0x0b1520, metalness: .2, roughness: .04, clearcoat: 1, clearcoatRoughness: .05 }),
   showerGlass: new T.MeshPhysicalMaterial({ color: 0xbfe0e6, metalness: 0, roughness: .1, transparent: true, opacity: .22, depthWrite: false, side: T.DoubleSide }),
@@ -1080,7 +1058,7 @@ if (abs(vSL.x) < 8.5 && vSL.y > -1.5 && vSL.y < 9.5 && vSL.z > -19.5 && vSL.z < 
   mat.needsUpdate = true;
 }
 // kind = how much paint chips off it: painted parts show bare metal under, bare steel only grimes
-shipWearPatch(M.hull, .8); shipWearPatch(M.hullDark, .5); shipWearPatch(M.paint, 1); shipWearPatch(M.steel, .2);
+// the wear shader is off (Лёша, 18.12: no grime, chips or panel lines); a hit gives sparks and smoke, a glow that cools, no stain
 function shipWearSync() {
   SHIP.updateMatrixWorld(); SHW.inv.value.copy(SHIP.matrixWorld).invert(); SHW.wear.value = SHIPVIS.wear;
   SHIPVIS.scorch.forEach((s, i) => { if (i < 8) SHW.sc.value[i].set(s.p.x, s.p.y, s.p.z, s.w); });
@@ -1101,7 +1079,7 @@ function shipScar(mod, worldFrom) {
   if (mod === 'gunL') d.x = -Math.abs(d.x) - .3; if (mod === 'gunR') d.x = Math.abs(d.x) + .3; d.normalize();
   const p = hullPointToward(c, d, V());
   SHIPVIS.scorch.push({ p, w: 2, mod }); if (SHIPVIS.scorch.length > 8) SHIPVIS.scorch.shift();
-  SHIPVIS.hits++; SHIPVIS.wear = Math.min(.95, .38 + SHIPVIS.hits * .045);
+  SHIPVIS.hits++;
   shipFx(p, d);
   return p;
 }
@@ -1124,7 +1102,8 @@ function shipFxTick(dt) {
     f.sm.position.copy(f.at).addScaledVector(f.v, f.t); const s = .6 + k * 2.6; f.sm.scale.set(s, s, 1); f.sm.material.opacity = .7 * (1 - k);
     f.sp.position.copy(f.at); f.sp.material.color.setRGB(4, 1.8, .6).multiplyScalar(Math.max(0, 1 - f.t * 2.5) * (Math.random() < .5 ? 1 : .3)); f.sp.scale.setScalar(.4 + Math.random() * .5);
   }
-  for (const s of SHIPVIS.scorch) if (s.w > 1) s.w = Math.max(1, s.w - dt * .35);   // the glow cools in about 3 s, the scar stays
+  for (const s of SHIPVIS.scorch) s.w = Math.max(0, s.w - dt * .7);   // the hit's glow cools in about 3 s and leaves nothing behind
+  while (SHIPVIS.scorch.length && SHIPVIS.scorch[0].w <= 0) SHIPVIS.scorch.shift();
 }
 // read wave 1's damage log (06j's WEAR, written only there): each new hull hit leaves a scar facing its shooter
 function shipWearWatch() {
@@ -1143,8 +1122,7 @@ function shipWearWatch() {
   // A saddle rack on each hold flank ahead of the nacelles, three slots by two tiers; one slot stands empty with its clamps open.
   // The boxes are the ship's own stores (water, spares, the spare modules of 06m), a smaller cousin of the 8 ЕГ cargo box.
   const cTex = canvasTex(256, 256, (c, w, h) => {
-    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9aa3ab'); gr.addColorStop(1, '#7d868e'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-    for (let y = 16; y < h - 8; y += 13) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(10, y + 2, w - 20, 3); c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(10, y, w - 20, 2); }
+    c.fillStyle = '#8f989f'; c.fillRect(0, 0, w, h);   // flat colour; only the band and its words stay (no surface textures)
     c.fillStyle = '#c4572b'; c.fillRect(8, 30, w - 16, 26); c.fillStyle = '#F3F1EC'; c.font = '700 22px ' + FT; c.fillText('ЗАПАС · 1 ЕГ', 16, 51);
     c.fillStyle = 'rgba(20,24,28,.8)'; c.font = '700 30px ' + FM; c.fillText('К-12', 16, 110); c.font = '500 18px ' + FM; c.fillText('КРЕПЛ. ТИП С', 16, 140);
     c.fillStyle = '#e3b021'; c.fillRect(8, h - 26, w - 16, 8);
@@ -1313,7 +1291,7 @@ function hangarDress(g, o) {
     dark.push([SXU, P(0, 1.35, -1.15, 1.1, 2.4, .12)], [SXU, P(-.35, .12, -1.7, .12, .06, 1.1)], [SXU, P(.35, .12, -1.7, .12, .06, 1.1)], [SXU, P(0, 1.25, .45, .5, .5, .45)]);
     for (const [wx, wz] of [[-.62, -.6], [.62, -.6], [-.62, .7], [.62, .7]]) dark.push([SXC, new T.Matrix4().makeRotationY(ry).premultiply(new T.Matrix4().makeTranslation(x, 0, z)).multiply(sxM(wx, .28, wz, .28, .2, .28, 0, 0, Math.PI / 2))]);
   }
-  const crateM = std({ color: 0x8a7558, roughness: .8, map: canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#9c8564'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, y, w, 2); } c.strokeStyle = 'rgba(30,24,16,.6)'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); c.beginPath(); c.moveTo(6, 6); c.lineTo(w - 6, h - 6); c.stroke(); c.fillStyle = 'rgba(20,20,20,.55)'; c.font = '700 22px ' + FM; c.fillText('СТ-400', 24, h / 2 + 30); }) });
+  const crateM = std({ color: 0x8a7558, roughness: .75 });   // flat, no planks drawn (no surface textures, Лёша 18.12)
   sxMerge(crates, crateM, g); sxMerge(crateD, M.dark, g, false); sxMerge(cones, std({ color: 0xe06a24, roughness: .6 }), g, false);
   sxMerge(steel, M.steel, g, false); sxMerge(dark, M.dark, g); sxMerge(yel, M.yellow, g);
   // height marks on a column and big floor stencils: text of known size is a ruler too (Т8)
@@ -1474,7 +1452,7 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   ag.setAttribute('color', new T.BufferAttribute(rc, 3));
   const rockM = M.rock.clone(); rockM.vertexColors = true;
   // the smooth shape needs grain up close, or it reads as a blur at the mouth: strata and pits in the albedo and a bump on top
-  { const dt = M.rock.roughnessMap.clone(); dt.repeat.set(22, 14); dt.needsUpdate = true; rockM.map = dt; rockM.emissiveMap = dt; rockM.emissive.setHex(0x2c2721); }   // the shaded side away from the sun keeps a dim grain instead of pure black (no fill light reaches it)   // the same image as its roughness: no new texture (no bump: far off its screen derivatives vanish and the normal goes NaN)
+  { rockM.emissive.setHex(0x2c2721); }   // flat stone, no grime map (Лёша, 18.12);   // the shaded side away from the sun keeps a dim grain instead of pure black (no fill light reaches it)   // the same image as its roughness: no new texture (no bump: far off its screen derivatives vanish and the normal goes NaN)
   const rock = new T.Mesh(ag, rockM); rock.position.set(0, 0, -150); g.add(rock);
   // contour lights: a ring of amber lamps on the rim of the pit and a line up the ridge, so the rock reads as a shape at night
   { const rc2 = new T.Raycaster(); rock.updateMatrixWorld(true); g.updateMatrixWorld(true);
@@ -4338,39 +4316,12 @@ function storySync() {
 const INT = { charm: null, charmA: V(), steam: null, t: 0 };
 (function interior() {
   const g = SHIP, D = (x, y, z) => V(x, y, z);
-  // ---------- textures: crisp bevelled plates instead of value noise (noise at metre scale read as stone tiles) ----------
-  function plates(base, o = {}) {
-    const S = 512, pw = o.pw || 256, ph = o.ph || 256, r = rng(o.seed || 7);
-    const t = canvasTex(S, S, (c, w, h) => {
-      c.fillStyle = base; c.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += ph) for (let x = 0; x < w; x += pw) {
-        const k = (r() - .5) * .07; c.fillStyle = k > 0 ? `rgba(255,255,255,${k})` : `rgba(0,0,0,${-k})`; c.fillRect(x + 3, y + 3, pw - 6, ph - 6);
-        c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(x, y, pw, 3); c.fillRect(x, y, 3, ph);                                  // seam
-        c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x + 3, y + 3, pw - 6, 2); c.fillRect(x + 3, y + 3, 2, ph - 6);   // lit bevel
-        c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(x + 3, y + ph - 5, pw - 6, 2); c.fillRect(x + pw - 5, y + 3, 2, ph - 6); // shade bevel
-        c.fillStyle = 'rgba(0,0,0,.35)'; for (const [a, b] of [[10, 10], [pw - 12, 10], [10, ph - 12], [pw - 12, ph - 12]]) { c.beginPath(); c.arc(x + a, y + b, 2.2, 0, 7); c.fill(); }
-        if (o.vents && r() < .25) { c.fillStyle = 'rgba(0,0,0,.45)'; for (let i = 0; i < 6; i++) c.fillRect(x + pw * .2, y + ph * .3 + i * 9, pw * .6, 4); }
-        if (o.stencil && r() < .18) { c.fillStyle = 'rgba(0,0,0,.28)'; c.font = '700 15px ' + FM; c.fillText(['К-12', 'ПАН ' + Math.floor(r() * 90 + 10), 'СЕРВ. ' + (r() < .5 ? 'А' : 'Б'), '⚠ 380В'][Math.floor(r() * 4)], x + 16, y + ph - 20); }
-      }
-      if (o.band) { c.fillStyle = o.band; c.fillRect(0, h * .62, w, 10); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, h * .62 + 10, w, 2); }
-      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(40,30,20,.10)'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-    });
-    t.wrapS = t.wrapT = T.RepeatWrapping; return t;
-  }
-  function deck(base) {
-    const t = canvasTex(512, 512, (c, w, h) => {
-      c.fillStyle = base; c.fillRect(0, 0, w, h);
-      c.fillStyle = 'rgba(255,255,255,.06)';
-      for (let y = 0; y < h; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < w; x += 16) { c.save(); c.translate(x + 4, y + 4); c.rotate(.6); c.fillRect(-5, -1.2, 10, 2.4); c.restore(); }
-      c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, w, 4); c.fillRect(0, 0, 4, h); c.fillRect(0, h / 2, w, 3);
-      c.fillStyle = 'rgba(0,0,0,.3)'; for (const [a, b] of [[14, 14], [w - 14, 14], [14, h / 2 - 12], [w - 14, h / 2 - 12], [14, h / 2 + 14], [w - 14, h / 2 + 14]]) { c.beginPath(); c.arc(a, b, 3, 0, 7); c.fill(); }
-    });
-    t.wrapS = t.wrapT = T.RepeatWrapping; return t;
-  }
-  // habitat: warm grey-cream plates with a walnut band; graphite lower panels with vents; a dark anti-slip deck
-  HM.wall.map = plates('#b9b3a7', { seed: 3, pw: 256, ph: 512, stencil: true }); HM.wall.roughness = .58; HM.wall.metalness = .12;
-  HM.wallD.map = plates('#454c55', { seed: 5, pw: 256, ph: 256, vents: true, stencil: true }); HM.wallD.roughness = .5;
-  HM.floor.map = deck('#353b42'); HM.floor.roughness = .62;
+  // ---------- materials: flat colours (Лёша, 18.12: no surface textures) ----------
+  // habitat: warm grey-cream walls, graphite lower panels, a dark deck
+  // flat colours, no plates (Лёша, 18.12: no surface textures; the walls read by their geometry, trims and light)
+  HM.wall.color.set(0xb9b3a7); HM.wall.roughness = .58; HM.wall.metalness = .12;
+  HM.wallD.color.set(0x454c55); HM.wallD.roughness = .5;
+  HM.floor.color.set(0x353b42); HM.floor.roughness = .62;
   for (const m of [HM.wall, HM.wallD, HM.floor]) m.needsUpdate = true;
   INT.mats = new Set([HM.wall, HM.wallD, HM.floor]);
   // box UVs in metres (2 m per tile), so a 14 m wall gets 7 plates, not 2 stretched ones
@@ -4570,34 +4521,14 @@ function boxUV(geo, mesh, tile) {
 const TRIM = { tex: null, mats: new Set(), boxes: 0, quilt: null };
 (() => {
   // the panel sheet: near-white so each material keeps its own colour, with dark seams, rivets and light edge wear
-  TRIM.tex = canvasTex(1024, 1024, (c, w, h) => {
-    const r = rng(41); c.fillStyle = '#ecebe8'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${.02 + r() * .04})`; c.fillRect(r() * w, r() * h, 1 + r() * 18, 1); }   // brushed grain
-    for (const p of [0, 512]) { c.fillStyle = 'rgba(20,22,26,.75)'; c.fillRect(p, 0, 4, h); c.fillRect(0, p, w, 4); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(p + 4, 0, 2, h); c.fillRect(0, p + 4, w, 2); }
-    for (const px of [0, 512]) for (let y = 40; y < h; y += 96) for (const dx of [16, -12]) { const x = (px + dx + w) % w; c.fillStyle = 'rgba(15,17,20,.6)'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(x - 1, y - 1, 2, 0, 7); c.fill(); }
-    for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h; c.fillStyle = `rgba(255,250,240,${.05 + r() * .1})`; c.fillRect(x, y, 2 + r() * 40, 1 + r() * 2); }   // scuffs
-    c.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 40; i++) c.fillRect(r() * w, r() * h, 60 + r() * 200, 60 + r() * 200);   // uneven paint
-  });
-  TRIM.tex.wrapS = TRIM.tex.wrapT = T.RepeatWrapping; TRIM.tex.anisotropy = 8;
-  // quilted padding: diamond stitching with a soft pillow shade in each cell
-  TRIM.quilt = canvasTex(512, 512, (c, w, h) => {
-    c.fillStyle = '#2f5560'; c.fillRect(0, 0, w, h); const s = 128;
-    for (let y = -s; y < h + s; y += s) for (let x = -s; x < w + s; x += s) for (const [ox, oy] of [[0, 0], [s / 2, s / 2]]) {
-      const cx = x + ox, cy = y + oy, g = c.createRadialGradient(cx - 10, cy - 14, 6, cx, cy, s * .55);
-      g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = g;
-      c.beginPath(); c.moveTo(cx, cy - s / 2); c.lineTo(cx + s / 2, cy); c.lineTo(cx, cy + s / 2); c.lineTo(cx - s / 2, cy); c.closePath(); c.fill();
-    }
-    c.strokeStyle = 'rgba(12,20,24,.7)'; c.lineWidth = 3; c.setLineDash([7, 5]);
-    for (let k = -w; k < 2 * w; k += s / 2 * 2) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); c.beginPath(); c.moveTo(k, h); c.lineTo(k + h, 0); c.stroke(); }
-  });
-  TRIM.quilt.wrapS = TRIM.quilt.wrapT = T.RepeatWrapping;
-  HM.fabric.map = TRIM.quilt; HM.fabric.color.set(0xffffff); HM.fabric.roughness = .9; HM.fabric.needsUpdate = true;
+  // (the riveted, scuffed sheet and the quilt pattern are gone: no surface textures, Лёша 18.12; padding is real geometry, 02s)
+  HM.fabric.color.set(0x2c4a55); HM.fabric.roughness = .9; HM.fabric.needsUpdate = true;
   // padded panels: on the cabin wall over the bunk, behind the lounge bench
   { const pad = (x0, x1, y0, y1, z0, z1) => { const m = slab(x0, x1, y0, y1, z0, z1, HM.fabric); m.castShadow = false; boxUV(m.geometry, m, .45); };
     pad(-3.34, -3.3, 1.9, 2.85, -4.85, -2.5); pad(3.3, 3.34, 1.8, 2.9, -11.1, -8.6); }
   // the palette in reach: graphite for housings and panels, warm metal for anything you hold or step on
   HM.chrome.color.set(0xb7a07c); HM.chrome.roughness = .22;   // warm brushed metal instead of mirror chrome
-  // rounded edges and the sheet for everything near the eye
+  // rounded edges for everything near the eye
   SHIP.updateMatrixWorld(true);
   const eye = SHIP.localToWorld(SEAT_EYE.clone()), sp = new T.Sphere(), bb = new T.Box3(), sz = V();
   SHIP.traverse(o => {
@@ -4614,9 +4545,6 @@ const TRIM = { tex: null, mats: new Set(), boxes: 0, quilt: null };
     const sheet = big || mats.some(m => INT.mats && INT.mats.has(m)) ? 2 : .5;   // wall and floor plates keep their 2 m tiles
     if (!(big && mats.some(m => m.map && m.map !== TRIM.tex))) boxUV(ng, o, sheet);
     o.geometry = ng; TRIM.boxes++;
-    for (const m of mats) if (m.isMeshStandardMaterial && !m.map && !m.emissiveMap && m.visible !== false && !m.transparent) {
-      const hsl = {}; m.color.getHSL(hsl); if (hsl.l < .3) { m.map = TRIM.tex; m.needsUpdate = true; TRIM.mats.add(m); }
-    }
   });
 })();
 // ---------- frame budget ----------
@@ -6957,12 +6885,12 @@ const BRD_ALZ = BRD_AL.z;
 // ---------- «Жадный» from inside: three rooms in one merged shell per material, every solid box is also a wall to walk into ----------
 const BRD_INT = new T.Group(); BRD_INT.visible = false; BRD_INT.position.set(0, -30000, 0); scene.add(BRD_INT);
 const BRD_M = {
-  wall: std({ map: dirtyPanelTex(81, [150, 140, 112]), color: 0xa89f86, roughness: .86, metalness: .25 }),
-  floor: std({ map: dirtyPanelTex(82, [88, 92, 86]), color: 0x8a8f88, roughness: .7, metalness: .55 }),
-  ceil: std({ map: panelTex(83, [70, 72, 70]), color: 0x6c6e6a, roughness: .9, metalness: .2 }),
+  wall: std({ color: 0x9a9280, roughness: .75, metalness: .25 }),
+  floor: std({ color: 0x5c605a, roughness: .7, metalness: .45 }),
+  ceil: std({ color: 0x4a4c48, roughness: .85, metalness: .2 }),
   dark: std({ color: 0x2a2a28, roughness: .7, metalness: .45 }),
-  rust: std({ map: grimeTex(84, .55, .5), color: 0x8a4a2a, roughness: .9, metalness: .3 }),
-  green: std({ map: grimeTex(85, .6, .4), color: 0x5d6b4f, roughness: .85, metalness: .2 }),
+  rust: std({ color: 0x8a4a2a, roughness: .7, metalness: .3 }),
+  green: std({ color: 0x5d6b4f, roughness: .7, metalness: .2 }),
   hazard: std({ color: 0xc9a32a, roughness: .7, metalness: .2 }),
   fabric: std({ color: 0x4a3f36, roughness: 1, metalness: 0 }),
   lampW: std({ color: 0x15120f, emissive: 0xffb070, emissiveIntensity: 1.6 }),
@@ -7054,7 +6982,7 @@ const LOOT_DEF = [
 const LOOT_SPOTS = [[-2.75, 1.45, 0], [2.75, 1.45, 0], [-2.75, -1.0, 0], [2.75, -1.0, 0], [-2.75, 1.45, 1.03]];
 for (const d of LOOT_DEF) {
   const g = new T.Group(); g.userData.cargoBody = 1; BRD_INT.add(g);
-  const mat = std({ color: d.col, roughness: .7, metalness: .35, map: grimeTex(90 + LOOT.length, .8, .3) });
+  const mat = std({ color: d.col, roughness: .7, metalness: .35 });
   if (d.kind === 'cargo') {
     box(1.0, .9, 1.0, mat, 0, .45 + .12, 0, g); box(1.04, .12, 1.04, BRD_M.dark, 0, .06, 0, g); box(1.04, .06, .3, BRD_M.dark, 0, .99, 0, g);
   } else {

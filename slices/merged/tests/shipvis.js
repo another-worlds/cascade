@@ -60,8 +60,9 @@ ok(!!V, 'window.__shipvis is there');
   ok(ctx.blockedAt(W, h.x + 15, h.z + 15.5, h.y), 'the lift deck is solid in the walk model'); }
 // a hit leaves a scar facing the shooter
 { const n0 = V.SHIPVIS.hits; V.shipScar('engine', s.SHIP.localToWorld(new T.Vector3(40, 3, 8))); run(.2);
-  ok(V.SHIPVIS.hits === n0 + 1 && V.SHIPVIS.scorch.length > 0, 'a hit on the engine leaves scorch #' + V.SHIPVIS.scorch.length);
-  const sc = V.SHIPVIS.scorch[V.SHIPVIS.scorch.length - 1]; ok(sc.p.x > 3, 'the scorch is on the side the shot came from (x ' + sc.p.x.toFixed(2) + ')'); }
+  ok(V.SHIPVIS.hits === n0 + 1 && V.SHIPVIS.scorch.length > 0, 'a hit on the engine glows #' + V.SHIPVIS.scorch.length);
+  const sc = V.SHIPVIS.scorch[V.SHIPVIS.scorch.length - 1]; ok(sc.p.x > 3, 'the glow is on the side the shot came from (x ' + sc.p.x.toFixed(2) + ')');
+  run(5); ok(V.SHIPVIS.scorch.length === 0, 'and leaves no lasting stain on the hull (no surface textures, Лёша 18.12)'); }
 // frame cost of the wave: count what the ship and the hangars add
 { let meshes = 0, tris = 0; for (const g of [s.SHIP]) g.traverse(o => { if (o.isMesh && o.visible) { meshes++; const gg = o.geometry; tris += (gg.index ? gg.index.count : gg.attributes.position.count) / 3; } });
   console.log('  info ship meshes ' + meshes + ', triangles ' + Math.round(tris)); }

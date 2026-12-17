@@ -34,7 +34,7 @@ function hangarDress(g, o) {
     dark.push([SXU, P(0, 1.35, -1.15, 1.1, 2.4, .12)], [SXU, P(-.35, .12, -1.7, .12, .06, 1.1)], [SXU, P(.35, .12, -1.7, .12, .06, 1.1)], [SXU, P(0, 1.25, .45, .5, .5, .45)]);
     for (const [wx, wz] of [[-.62, -.6], [.62, -.6], [-.62, .7], [.62, .7]]) dark.push([SXC, new T.Matrix4().makeRotationY(ry).premultiply(new T.Matrix4().makeTranslation(x, 0, z)).multiply(sxM(wx, .28, wz, .28, .2, .28, 0, 0, Math.PI / 2))]);
   }
-  const crateM = std({ color: 0x8a7558, roughness: .8, map: canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#9c8564'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, y, w, 2); } c.strokeStyle = 'rgba(30,24,16,.6)'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); c.beginPath(); c.moveTo(6, 6); c.lineTo(w - 6, h - 6); c.stroke(); c.fillStyle = 'rgba(20,20,20,.55)'; c.font = '700 22px ' + FM; c.fillText('СТ-400', 24, h / 2 + 30); }) });
+  const crateM = std({ color: 0x8a7558, roughness: .75 });   // flat, no planks drawn (no surface textures, Лёша 18.12)
   sxMerge(crates, crateM, g); sxMerge(crateD, M.dark, g, false); sxMerge(cones, std({ color: 0xe06a24, roughness: .6 }), g, false);
   sxMerge(steel, M.steel, g, false); sxMerge(dark, M.dark, g); sxMerge(yel, M.yellow, g);
   // height marks on a column and big floor stencils: text of known size is a ruler too (Т8)

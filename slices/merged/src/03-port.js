@@ -48,7 +48,7 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   ag.setAttribute('color', new T.BufferAttribute(rc, 3));
   const rockM = M.rock.clone(); rockM.vertexColors = true;
   // the smooth shape needs grain up close, or it reads as a blur at the mouth: strata and pits in the albedo and a bump on top
-  { const dt = M.rock.roughnessMap.clone(); dt.repeat.set(22, 14); dt.needsUpdate = true; rockM.map = dt; rockM.emissiveMap = dt; rockM.emissive.setHex(0x2c2721); }   // the shaded side away from the sun keeps a dim grain instead of pure black (no fill light reaches it)   // the same image as its roughness: no new texture (no bump: far off its screen derivatives vanish and the normal goes NaN)
+  { rockM.emissive.setHex(0x2c2721); }   // flat stone, no grime map (Лёша, 18.12);   // the shaded side away from the sun keeps a dim grain instead of pure black (no fill light reaches it)   // the same image as its roughness: no new texture (no bump: far off its screen derivatives vanish and the normal goes NaN)
   const rock = new T.Mesh(ag, rockM); rock.position.set(0, 0, -150); g.add(rock);
   // contour lights: a ring of amber lamps on the rim of the pit and a line up the ridge, so the rock reads as a shape at night
   { const rc2 = new T.Raycaster(); rock.updateMatrixWorld(true); g.updateMatrixWorld(true);

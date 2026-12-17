@@ -12,16 +12,16 @@ const CK_OFF = V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {
-  wall: std({ map: panelTex(71, [196, 192, 182], [2, 1]), metalness: .15, roughness: .62 }),
-  wallD: std({ map: panelTex(72, [92, 98, 104], [2, 1]), metalness: .4, roughness: .55 }),
+  wall: std({ color: 0xc4c0b6, metalness: .15, roughness: .62 }),
+  wallD: std({ color: 0x5c6268, metalness: .4, roughness: .55 }),
   trim: std({ color: 0x2b3036, metalness: .6, roughness: .45 }),
   teal: std({ color: 0x2f7f86, metalness: .3, roughness: .45 }),
   tealGlow: glow(0x63d3d8, 1.6),
   warm: glow(0xffd9a6, 1.8),
-  floor: std({ map: panelTex(73, [70, 74, 80], [3, 3]), metalness: .55, roughness: .5 }),
+  floor: std({ color: 0x464a50, metalness: .55, roughness: .55 }),
   fabric: std({ color: 0x2c4a55, roughness: .95 }),
   sheet: std({ color: 0xd9d4c8, roughness: .9 }),
-  wood: std({ map: dataTex(128, 32, (x, y) => { const v = .78 + .12 * Math.sin(y * .9 + Math.sin(x * .07) * 3) + .05 * Math.sin(x * .5); return [150 * v, 104 * v, 70 * v]; }, true), roughness: .55, metalness: .05 }),
+  wood: std({ color: 0x8a6040, roughness: .55, metalness: .05 }),
   chrome: std({ color: 0xc8ccd0, metalness: 1, roughness: .12 }),
   darkGlass: new T.MeshPhysicalMaterial({ color: 0x0b1520, metalness: .2, roughness: .04, clearcoat: 1, clearcoatRoughness: .05 }),
   showerGlass: new T.MeshPhysicalMaterial({ color: 0xbfe0e6, metalness: 0, roughness: .1, transparent: true, opacity: .22, depthWrite: false, side: T.DoubleSide }),

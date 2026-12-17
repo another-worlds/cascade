@@ -5,39 +5,12 @@
 const INT = { charm: null, charmA: V(), steam: null, t: 0 };
 (function interior() {
   const g = SHIP, D = (x, y, z) => V(x, y, z);
-  // ---------- textures: crisp bevelled plates instead of value noise (noise at metre scale read as stone tiles) ----------
-  function plates(base, o = {}) {
-    const S = 512, pw = o.pw || 256, ph = o.ph || 256, r = rng(o.seed || 7);
-    const t = canvasTex(S, S, (c, w, h) => {
-      c.fillStyle = base; c.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += ph) for (let x = 0; x < w; x += pw) {
-        const k = (r() - .5) * .07; c.fillStyle = k > 0 ? `rgba(255,255,255,${k})` : `rgba(0,0,0,${-k})`; c.fillRect(x + 3, y + 3, pw - 6, ph - 6);
-        c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(x, y, pw, 3); c.fillRect(x, y, 3, ph);                                  // seam
-        c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x + 3, y + 3, pw - 6, 2); c.fillRect(x + 3, y + 3, 2, ph - 6);   // lit bevel
-        c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(x + 3, y + ph - 5, pw - 6, 2); c.fillRect(x + pw - 5, y + 3, 2, ph - 6); // shade bevel
-        c.fillStyle = 'rgba(0,0,0,.35)'; for (const [a, b] of [[10, 10], [pw - 12, 10], [10, ph - 12], [pw - 12, ph - 12]]) { c.beginPath(); c.arc(x + a, y + b, 2.2, 0, 7); c.fill(); }
-        if (o.vents && r() < .25) { c.fillStyle = 'rgba(0,0,0,.45)'; for (let i = 0; i < 6; i++) c.fillRect(x + pw * .2, y + ph * .3 + i * 9, pw * .6, 4); }
-        if (o.stencil && r() < .18) { c.fillStyle = 'rgba(0,0,0,.28)'; c.font = '700 15px ' + FM; c.fillText(['К-12', 'ПАН ' + Math.floor(r() * 90 + 10), 'СЕРВ. ' + (r() < .5 ? 'А' : 'Б'), '⚠ 380В'][Math.floor(r() * 4)], x + 16, y + ph - 20); }
-      }
-      if (o.band) { c.fillStyle = o.band; c.fillRect(0, h * .62, w, 10); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, h * .62 + 10, w, 2); }
-      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(40,30,20,.10)'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-    });
-    t.wrapS = t.wrapT = T.RepeatWrapping; return t;
-  }
-  function deck(base) {
-    const t = canvasTex(512, 512, (c, w, h) => {
-      c.fillStyle = base; c.fillRect(0, 0, w, h);
-      c.fillStyle = 'rgba(255,255,255,.06)';
-      for (let y = 0; y < h; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < w; x += 16) { c.save(); c.translate(x + 4, y + 4); c.rotate(.6); c.fillRect(-5, -1.2, 10, 2.4); c.restore(); }
-      c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, w, 4); c.fillRect(0, 0, 4, h); c.fillRect(0, h / 2, w, 3);
-      c.fillStyle = 'rgba(0,0,0,.3)'; for (const [a, b] of [[14, 14], [w - 14, 14], [14, h / 2 - 12], [w - 14, h / 2 - 12], [14, h / 2 + 14], [w - 14, h / 2 + 14]]) { c.beginPath(); c.arc(a, b, 3, 0, 7); c.fill(); }
-    });
-    t.wrapS = t.wrapT = T.RepeatWrapping; return t;
-  }
-  // habitat: warm grey-cream plates with a walnut band; graphite lower panels with vents; a dark anti-slip deck
-  HM.wall.map = plates('#b9b3a7', { seed: 3, pw: 256, ph: 512, stencil: true }); HM.wall.roughness = .58; HM.wall.metalness = .12;
-  HM.wallD.map = plates('#454c55', { seed: 5, pw: 256, ph: 256, vents: true, stencil: true }); HM.wallD.roughness = .5;
-  HM.floor.map = deck('#353b42'); HM.floor.roughness = .62;
+  // ---------- materials: flat colours (Лёша, 18.12: no surface textures) ----------
+  // habitat: warm grey-cream walls, graphite lower panels, a dark deck
+  // flat colours, no plates (Лёша, 18.12: no surface textures; the walls read by their geometry, trims and light)
+  HM.wall.color.set(0xb9b3a7); HM.wall.roughness = .58; HM.wall.metalness = .12;
+  HM.wallD.color.set(0x454c55); HM.wallD.roughness = .5;
+  HM.floor.color.set(0x353b42); HM.floor.roughness = .62;
   for (const m of [HM.wall, HM.wallD, HM.floor]) m.needsUpdate = true;
   INT.mats = new Set([HM.wall, HM.wallD, HM.floor]);
   // box UVs in metres (2 m per tile), so a 14 m wall gets 7 plates, not 2 stretched ones
@@ -237,34 +210,14 @@ function boxUV(geo, mesh, tile) {
 const TRIM = { tex: null, mats: new Set(), boxes: 0, quilt: null };
 (() => {
   // the panel sheet: near-white so each material keeps its own colour, with dark seams, rivets and light edge wear
-  TRIM.tex = canvasTex(1024, 1024, (c, w, h) => {
-    const r = rng(41); c.fillStyle = '#ecebe8'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${.02 + r() * .04})`; c.fillRect(r() * w, r() * h, 1 + r() * 18, 1); }   // brushed grain
-    for (const p of [0, 512]) { c.fillStyle = 'rgba(20,22,26,.75)'; c.fillRect(p, 0, 4, h); c.fillRect(0, p, w, 4); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(p + 4, 0, 2, h); c.fillRect(0, p + 4, w, 2); }
-    for (const px of [0, 512]) for (let y = 40; y < h; y += 96) for (const dx of [16, -12]) { const x = (px + dx + w) % w; c.fillStyle = 'rgba(15,17,20,.6)'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(x - 1, y - 1, 2, 0, 7); c.fill(); }
-    for (let i = 0; i < 160; i++) { const x = r() * w, y = r() * h; c.fillStyle = `rgba(255,250,240,${.05 + r() * .1})`; c.fillRect(x, y, 2 + r() * 40, 1 + r() * 2); }   // scuffs
-    c.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 40; i++) c.fillRect(r() * w, r() * h, 60 + r() * 200, 60 + r() * 200);   // uneven paint
-  });
-  TRIM.tex.wrapS = TRIM.tex.wrapT = T.RepeatWrapping; TRIM.tex.anisotropy = 8;
-  // quilted padding: diamond stitching with a soft pillow shade in each cell
-  TRIM.quilt = canvasTex(512, 512, (c, w, h) => {
-    c.fillStyle = '#2f5560'; c.fillRect(0, 0, w, h); const s = 128;
-    for (let y = -s; y < h + s; y += s) for (let x = -s; x < w + s; x += s) for (const [ox, oy] of [[0, 0], [s / 2, s / 2]]) {
-      const cx = x + ox, cy = y + oy, g = c.createRadialGradient(cx - 10, cy - 14, 6, cx, cy, s * .55);
-      g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = g;
-      c.beginPath(); c.moveTo(cx, cy - s / 2); c.lineTo(cx + s / 2, cy); c.lineTo(cx, cy + s / 2); c.lineTo(cx - s / 2, cy); c.closePath(); c.fill();
-    }
-    c.strokeStyle = 'rgba(12,20,24,.7)'; c.lineWidth = 3; c.setLineDash([7, 5]);
-    for (let k = -w; k < 2 * w; k += s / 2 * 2) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); c.beginPath(); c.moveTo(k, h); c.lineTo(k + h, 0); c.stroke(); }
-  });
-  TRIM.quilt.wrapS = TRIM.quilt.wrapT = T.RepeatWrapping;
-  HM.fabric.map = TRIM.quilt; HM.fabric.color.set(0xffffff); HM.fabric.roughness = .9; HM.fabric.needsUpdate = true;
+  // (the riveted, scuffed sheet and the quilt pattern are gone: no surface textures, Лёша 18.12; padding is real geometry, 02s)
+  HM.fabric.color.set(0x2c4a55); HM.fabric.roughness = .9; HM.fabric.needsUpdate = true;
   // padded panels: on the cabin wall over the bunk, behind the lounge bench
   { const pad = (x0, x1, y0, y1, z0, z1) => { const m = slab(x0, x1, y0, y1, z0, z1, HM.fabric); m.castShadow = false; boxUV(m.geometry, m, .45); };
     pad(-3.34, -3.3, 1.9, 2.85, -4.85, -2.5); pad(3.3, 3.34, 1.8, 2.9, -11.1, -8.6); }
   // the palette in reach: graphite for housings and panels, warm metal for anything you hold or step on
   HM.chrome.color.set(0xb7a07c); HM.chrome.roughness = .22;   // warm brushed metal instead of mirror chrome
-  // rounded edges and the sheet for everything near the eye
+  // rounded edges for everything near the eye
   SHIP.updateMatrixWorld(true);
   const eye = SHIP.localToWorld(SEAT_EYE.clone()), sp = new T.Sphere(), bb = new T.Box3(), sz = V();
   SHIP.traverse(o => {
@@ -281,8 +234,5 @@ const TRIM = { tex: null, mats: new Set(), boxes: 0, quilt: null };
     const sheet = big || mats.some(m => INT.mats && INT.mats.has(m)) ? 2 : .5;   // wall and floor plates keep their 2 m tiles
     if (!(big && mats.some(m => m.map && m.map !== TRIM.tex))) boxUV(ng, o, sheet);
     o.geometry = ng; TRIM.boxes++;
-    for (const m of mats) if (m.isMeshStandardMaterial && !m.map && !m.emissiveMap && m.visible !== false && !m.transparent) {
-      const hsl = {}; m.color.getHSL(hsl); if (hsl.l < .3) { m.map = TRIM.tex; m.needsUpdate = true; TRIM.mats.add(m); }
-    }
   });
 })();

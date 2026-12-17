@@ -52,7 +52,7 @@ if (abs(vSL.x) < 8.5 && vSL.y > -1.5 && vSL.y < 9.5 && vSL.z > -19.5 && vSL.z < 
   mat.needsUpdate = true;
 }
 // kind = how much paint chips off it: painted parts show bare metal under, bare steel only grimes
-shipWearPatch(M.hull, .8); shipWearPatch(M.hullDark, .5); shipWearPatch(M.paint, 1); shipWearPatch(M.steel, .2);
+// the wear shader is off (Лёша, 18.12: no grime, chips or panel lines); a hit gives sparks and smoke, a glow that cools, no stain
 function shipWearSync() {
   SHIP.updateMatrixWorld(); SHW.inv.value.copy(SHIP.matrixWorld).invert(); SHW.wear.value = SHIPVIS.wear;
   SHIPVIS.scorch.forEach((s, i) => { if (i < 8) SHW.sc.value[i].set(s.p.x, s.p.y, s.p.z, s.w); });
@@ -73,7 +73,7 @@ function shipScar(mod, worldFrom) {
   if (mod === 'gunL') d.x = -Math.abs(d.x) - .3; if (mod === 'gunR') d.x = Math.abs(d.x) + .3; d.normalize();
   const p = hullPointToward(c, d, V());
   SHIPVIS.scorch.push({ p, w: 2, mod }); if (SHIPVIS.scorch.length > 8) SHIPVIS.scorch.shift();
-  SHIPVIS.hits++; SHIPVIS.wear = Math.min(.95, .38 + SHIPVIS.hits * .045);
+  SHIPVIS.hits++;
   shipFx(p, d);
   return p;
 }
@@ -96,7 +96,8 @@ function shipFxTick(dt) {
     f.sm.position.copy(f.at).addScaledVector(f.v, f.t); const s = .6 + k * 2.6; f.sm.scale.set(s, s, 1); f.sm.material.opacity = .7 * (1 - k);
     f.sp.position.copy(f.at); f.sp.material.color.setRGB(4, 1.8, .6).multiplyScalar(Math.max(0, 1 - f.t * 2.5) * (Math.random() < .5 ? 1 : .3)); f.sp.scale.setScalar(.4 + Math.random() * .5);
   }
-  for (const s of SHIPVIS.scorch) if (s.w > 1) s.w = Math.max(1, s.w - dt * .35);   // the glow cools in about 3 s, the scar stays
+  for (const s of SHIPVIS.scorch) s.w = Math.max(0, s.w - dt * .7);   // the hit's glow cools in about 3 s and leaves nothing behind
+  while (SHIPVIS.scorch.length && SHIPVIS.scorch[0].w <= 0) SHIPVIS.scorch.shift();
 }
 // read wave 1's damage log (06j's WEAR, written only there): each new hull hit leaves a scar facing its shooter
 function shipWearWatch() {
@@ -115,8 +116,7 @@ function shipWearWatch() {
   // A saddle rack on each hold flank ahead of the nacelles, three slots by two tiers; one slot stands empty with its clamps open.
   // The boxes are the ship's own stores (water, spares, the spare modules of 06m), a smaller cousin of the 8 ЕГ cargo box.
   const cTex = canvasTex(256, 256, (c, w, h) => {
-    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9aa3ab'); gr.addColorStop(1, '#7d868e'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-    for (let y = 16; y < h - 8; y += 13) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(10, y + 2, w - 20, 3); c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(10, y, w - 20, 2); }
+    c.fillStyle = '#8f989f'; c.fillRect(0, 0, w, h);   // flat colour; only the band and its words stay (no surface textures)
     c.fillStyle = '#c4572b'; c.fillRect(8, 30, w - 16, 26); c.fillStyle = '#F3F1EC'; c.font = '700 22px ' + FT; c.fillText('ЗАПАС · 1 ЕГ', 16, 51);
     c.fillStyle = 'rgba(20,24,28,.8)'; c.font = '700 30px ' + FM; c.fillText('К-12', 16, 110); c.font = '500 18px ' + FM; c.fillText('КРЕПЛ. ТИП С', 16, 140);
     c.fillStyle = '#e3b021'; c.fillRect(8, h - 26, w - 16, 8);

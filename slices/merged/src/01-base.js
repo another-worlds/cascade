@@ -54,28 +54,7 @@ function grimeTex(seed, base, spread, rep) {
     return [k, k, k];
   }, false, rep);
 }
-function panelTex(seed, c, rep) {
-  // painted steel plates with seams and a little grime
-  const n = valueNoise(seed, 6), m = valueNoise(seed + 5, 30), r = rng(seed);
-  return dataTex(256, 256, (x, y) => {
-    const u = x / 256, v = y / 256;
-    const seam = (x % 128 < 2 || y % 64 < 2) ? .55 : 1;
-    const rivet = ((x % 128 - 8) ** 2 + (y % 64 - 6) ** 2 < 5 || (x % 128 - 120) ** 2 + (y % 64 - 6) ** 2 < 5) ? 1.25 : 1;
-    const g = (.88 + (n(u, v) - .5) * .25 + (m(u, v) - .5) * .12 + (r() - .5) * .05) * seam * rivet;
-    return [c[0] * g, c[1] * g, c[2] * g];
-  }, true, rep);
-}
-function dirtyPanelTex(seed, c, rep) {
-  const n = valueNoise(seed, 6), m = valueNoise(seed + 5, 30), d = valueNoise(seed + 11, 3), r = rng(seed);
-  return dataTex(512, 512, (x, y) => {
-    const u = x / 512, v = y / 512;
-    const seam = (x % 256 < 3 || y % 128 < 3) ? .55 : 1;
-    const rivet = ((x % 256 - 14) ** 2 + (y % 128 - 10) ** 2 < 10 || (x % 256 - 242) ** 2 + (y % 128 - 10) ** 2 < 10) ? 1.2 : 1;
-    const dirt = clamp((d(u, v) - .45) * 2.2, 0, .5) + ((x % 256 > 90 && x % 256 < 110) || (x % 256 > 146 && x % 256 < 166) ? .12 * m(u, v * 4) : 0);   // patches and two worn tracks
-    const g = (.86 + (n(u, v) - .5) * .25 + (m(u, v) - .5) * .14 + (r() - .5) * .06) * seam * rivet * (1 - dirt);
-    return [c[0] * g * (1 - dirt * .1), c[1] * g, c[2] * g * (1 + dirt * .05)];
-  }, true, rep);
-}
+// (panelTex and dirtyPanelTex, the riveted and grimy plates, are gone: no surface textures, Лёша 18.12; grimeTex stays for the moon)
 const sprite = dataTex(64, 64, (x, y) => {
   const d = Math.hypot(x - 31.5, y - 31.5) / 32, a = clamp(1 - d, 0, 1);
   return [255, 255, 255, Math.round(Math.pow(a, 2.2) * 255)];
@@ -216,16 +195,16 @@ scene.add(new T.HemisphereLight(0x3a4a66, 0x0c0d10, .55));
 // ---------- materials ----------
 const std = o => new T.MeshStandardMaterial(o);
 const M = {
-  steel: std({ color: 0x7c848c, metalness: .75, roughness: .42, roughnessMap: grimeTex(11, .45, .35, [4, 4]) }),
+  steel: std({ color: 0x7c848c, metalness: .75, roughness: .45 }),
   dark: std({ color: 0x23282f, metalness: .55, roughness: .6 }),
-  hull: std({ map: panelTex(21, [150, 154, 158], [3, 2]), metalness: .5, roughness: .5, roughnessMap: grimeTex(22, .5, .4, [3, 2]) }),
-  hullDark: std({ map: panelTex(23, [72, 78, 86], [3, 2]), metalness: .5, roughness: .55 }),
-  paint: std({ color: 0xd99a2b, metalness: .25, roughness: .5, roughnessMap: grimeTex(24, .5, .4, [2, 2]) }),
+  hull: std({ color: 0xc9ccce, metalness: .35, roughness: .45 }),   // flat colour, no texture (Лёша, 18.12): form reads by geometry, light and colour
+  hullDark: std({ color: 0x40464e, metalness: .45, roughness: .5 }),
+  paint: std({ color: 0xd99a2b, metalness: .25, roughness: .5 }),
   // deck plate: roughness between .56 and .79 (no mirror hot spots), dirt worked into the colour along the wheel and foot paths
-  floor: std({ map: dirtyPanelTex(31, [88, 92, 96], [10, 10]), metalness: .3, roughness: 1, roughnessMap: grimeTex(32, .675, .3, [8, 8]) }),
-  wall: std({ map: panelTex(41, [96, 104, 112], [6, 3]), metalness: .4, roughness: .6 }),
-  rock: std({ color: 0x5d5750, roughness: .95, metalness: 0, roughnessMap: grimeTex(51, .85, .5, [6, 6]) }),
-  concrete: std({ map: panelTex(61, [120, 116, 108], [6, 3]), roughness: .85, metalness: .05 }),
+  floor: std({ color: 0x585c60, metalness: .3, roughness: .8 }),
+  wall: std({ color: 0x606870, metalness: .4, roughness: .6 }),
+  rock: std({ color: 0x5d5750, roughness: .8, metalness: 0 }),
+  concrete: std({ color: 0x78746c, roughness: .8, metalness: .05 }),
   glass: new T.MeshPhysicalMaterial({ color: 0x9fc6d4, metalness: 0, roughness: .05, transmission: 0, transparent: true, opacity: .14, depthWrite: false }),
   black: std({ color: 0x0c0e11, roughness: .8 }),
   rubber: std({ color: 0x15171a, roughness: .9 }),

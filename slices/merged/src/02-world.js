@@ -129,11 +129,10 @@ function catlas() {
   CATLAS.mat = std({ map: CATLAS.tex, emissiveMap: CATLAS.tex, emissive: 0x7a7a7a, metalness: .2, roughness: .5 });   // the faces away from the hold lamps still read (a stand-in for bounce light we don't compute)   // painted, not bare metal: with no sky to reflect, metal reads black
   return CATLAS;
 }
-// one face of a box, drawn into its tile: ribbed panel, commodity band, and a small crisp code (about a tenth of the face)
+// one face of a box, drawn into its tile: a flat panel with a dark frame, the commodity band, and a small crisp code
 function drawCargoFace(c, x0, y0, w, h, col, id, kind, top) {
   c.save(); c.translate(x0, y0); c.beginPath(); c.rect(0, 0, w, h); c.clip();
-  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a9b1b8'); g.addColorStop(1, '#8d969e'); c.fillStyle = g; c.fillRect(0, 0, w, h);   // light painted steel: reads in a shut hold (face mean over .35)
-  for (let y = 18; y < h - 10; y += 14) { c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(14, y, w - 28, 2); c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(14, y + 2, w - 28, 3); }
+  c.fillStyle = '#a0a8af'; c.fillRect(0, 0, w, h);   // light paint, flat (no ribs: no surface textures, Лёша 18.12); reads in a shut hold
   c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, 0, w, 10); c.fillRect(0, h - 10, w, 10); c.fillRect(0, 0, 10, h); c.fillRect(w - 10, 0, 10, h);
   if (top) { c.strokeStyle = 'rgba(227,176,33,.8)'; c.lineWidth = 5; c.strokeRect(26, 26, w - 52, h - 52); c.restore(); return; }
   c.fillStyle = col; c.fillRect(10, 40, w - 20, 30); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(10, 40, w - 20, 3);
