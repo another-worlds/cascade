@@ -1779,29 +1779,31 @@ const ARM_M = {
 };
 const ARM_G = { col: new T.CylinderGeometry(.01, .013, 1, 12), boomO: new T.CylinderGeometry(.0085, .0085, 1, 12), boomI: new T.CylinderGeometry(.0058, .0058, 1, 10), ball: new T.SphereGeometry(.016, 14, 10), finger: new T.BoxGeometry(.005, .009, .034), collar: new T.CylinderGeometry(.012, .012, .016, 14) };
 // the holes an arm may use: behind the weapon (further from the camera than the vise), so it never comes between
-function armHoles() { return BENCH.grid.filter(h => h.z < VISE.z - .09); }
-function makeArm() {
-  const g = new T.Group(); g.visible = false; scene.add(g);
-  const col = new T.Mesh(ARM_G.col, ARM_M.body), sh = new T.Mesh(ARM_G.ball, ARM_M.joint), bo = new T.Mesh(ARM_G.boomO, ARM_M.dark), bi = new T.Mesh(ARM_G.boomI, ARM_M.body);
-  const wr = new T.Group(), co = new T.Mesh(ARM_G.collar, ARM_M.collar), f1 = new T.Mesh(ARM_G.finger, ARM_M.dark), f2 = new T.Mesh(ARM_G.finger, ARM_M.dark);
+function armHoles(sc = 'hand') { return sc === 'ship' ? CRB.grid.map(h => (h.sc = 'ship', h)) : BENCH.grid.filter(h => h.z < VISE.z - .09); }
+// the cradle's arms are the same tool four times the size: industrial manipulators from the floor (v4.3, С2)
+const ARM_GS = { col: new T.CylinderGeometry(.04, .055, 1, 14), boomO: new T.CylinderGeometry(.034, .034, 1, 14), boomI: new T.CylinderGeometry(.023, .023, 1, 12), ball: new T.SphereGeometry(.065, 14, 10), finger: new T.BoxGeometry(.02, .036, .14), collar: new T.CylinderGeometry(.048, .048, .064, 14) };
+function makeArm(sc = 'hand') {
+  const g = new T.Group(); g.visible = false; scene.add(g); const G = sc === 'ship' ? ARM_GS : ARM_G;
+  const col = new T.Mesh(G.col, ARM_M.body), sh = new T.Mesh(G.ball, ARM_M.joint), bo = new T.Mesh(G.boomO, ARM_M.dark), bi = new T.Mesh(G.boomI, ARM_M.body);
+  const wr = new T.Group(), co = new T.Mesh(G.collar, ARM_M.collar), f1 = new T.Mesh(G.finger, ARM_M.dark), f2 = new T.Mesh(G.finger, ARM_M.dark);
   co.rotation.x = Math.PI / 2; wr.add(co); wr.add(f1); wr.add(f2); [col, sh, bo, bi].forEach(m => g.add(m)); g.add(wr);
   for (const m of [col, sh, bo, bi, co, f1, f2]) { m.castShadow = false; m.receiveShadow = false; m.userData.arm = 1; }
-  return { g, col, sh, bo, bi, wr, co, f1, f2, hole: null, pt: null, at: 0, k: 0, state: 'idle', lock: false, grip: new T.Vector3(), open: 1, t: 0 };
+  return { g, col, sh, bo, bi, wr, co, f1, f2, hole: null, pt: null, at: 0, k: 0, state: 'idle', lock: false, grip: new T.Vector3(), open: 1, t: 0, sc };
 }
 // take arms for a part (two for a long one); the grip points sit on the part's far side, a little below its middle
 // `dest`: where the part will be held (a pose in a parent), so the arm comes up from the hole nearest the work, not the rack
 function armTake(pt, why, dest) {
-  if (BENCH.tier !== 'center' || pt.scale !== 'hand') return [];
+  const sc = pt.scale || 'hand'; if (BENCH.tier !== 'center' || (sc === 'ship' && !CRB.grid.length)) return [];
   armRelease(pt, true);
-  const b = localBox(pt.mesh), sz = b.getSize(new T.Vector3()), long = Math.max(sz.x, sz.y, sz.z) > .22 && (pt.type === 'barrel' || pt.type === 'rails' || pt.type === 'housing' || pt.type === 'stock');
+  const b = localBox(pt.mesh), sz = b.getSize(new T.Vector3()), long = Math.max(sz.x, sz.y, sz.z) > (sc === 'ship' ? .9 : .22) && (pt.type === 'barrel' || pt.type === 'rails' || pt.type === 'housing' || pt.type === 'stock');
   const zs = long ? [b.min.z + sz.z * .22, b.min.z + sz.z * .78] : [(b.min.z + b.max.z) / 2], out = [];
   const used = new Set(ARMS.list.filter(a => a.pt).map(a => a.hole));
   pt.mesh.updateMatrixWorld(true);
   for (const z of zs) {
     const gl = new T.Vector3(b.max.x + .002, b.min.y + sz.y * .35, z), gw = dest ? (dest.parent.updateMatrixWorld(true), dest.parent.localToWorld(gl.clone().applyQuaternion(dest.q || new T.Quaternion()).add(dest.p))) : gl.clone().applyMatrix4(pt.mesh.matrixWorld);
-    let best = null, bd = 1e9; for (const h of armHoles()) { if (used.has(h)) continue; const d = Math.hypot(h.x - gw.x, h.z - gw.z) + Math.max(0, h.z - (VISE.z - .15)) * 2; if (d < bd) { bd = d; best = h; } }
+    let best = null, bd = 1e9; for (const h of armHoles(sc)) { if (used.has(h)) continue; const d = Math.hypot(h.x - gw.x, h.z - gw.z) + (sc === 'hand' ? Math.max(0, h.z - (VISE.z - .15)) * 2 : 0); if (d < bd) { bd = d; best = h; } }
     if (!best) break; used.add(best);
-    let a = ARMS.list.find(x => !x.pt && x.state === 'idle'); if (!a) { a = makeArm(); ARMS.list.push(a); }
+    let a = ARMS.list.find(x => !x.pt && x.state === 'idle' && x.sc === sc); if (!a) { a = makeArm(sc); ARMS.list.push(a); }
     a.pt = pt; a.hole = best; a.grip.copy(gl); a.state = 'rise'; a.t = 0; a.k = 0; a.open = 1; a.lock = false; a.why = why || ''; a.g.visible = true;
     capOpen(best, true); out.push(a);
   }
@@ -1819,8 +1821,8 @@ function armLock(pt, on) {
   if (any && on) { sfx('vise'); ARMS.log.push({ t: S.clock, uid: pt.uid, ev: 'lock' }); }
 }
 function capOpen(h, open) {
-  if (!BENCH.caps) return; const m = new T.Matrix4(); h.used = open;
-  m.makeTranslation(h.x + (open ? .016 : 0), SB.y + (open ? .002 : .004), h.z); BENCH.caps.setMatrixAt(h.i, m); BENCH.caps.instanceMatrix.needsUpdate = true;
+  const caps = h.sc === 'ship' ? CRB.caps : BENCH.caps; if (!caps) return; const m = new T.Matrix4(); h.used = open;
+  if (h.sc === 'ship') m.makeTranslation(h.x + (open ? .07 : 0), open ? .002 : .006, h.z); else m.makeTranslation(h.x + (open ? .016 : 0), SB.y + (open ? .002 : .004), h.z); caps.setMatrixAt(h.i, m); caps.instanceMatrix.needsUpdate = true;
 }
 const _aw = new T.Vector3(), _as = new T.Vector3(), _ad = new T.Vector3(), _ay = new T.Vector3(0, 1, 0), _aq = new T.Quaternion();
 // place a cylinder of unit height between two points
@@ -1828,19 +1830,19 @@ function armSeg(m, a, b, r) { _ad.subVectors(b, a); const l = Math.max(_ad.lengt
 function armsTick(dt) {
   for (const a of ARMS.list) {
     if (a.state === 'idle') continue; a.t += dt;
-    const h = a.hole, base = _as.set(h.x, SB.y - .02, h.z);
+    const h = a.hole, ship = a.sc === 'ship', floor = ship ? -.05 : SB.y - .02, base = _as.set(h.x, floor, h.z);
     if (a.state === 'rise') { a.k = Math.min(1, a.t / .3); if (a.k >= 1) { a.state = 'hold'; a.t = 0; } }
     else if (a.state === 'sink') { a.k = Math.max(0, 1 - a.t / .35); if (a.k <= 0) { a.state = 'idle'; a.g.visible = false; capOpen(h, false); continue; } }
     // the wrist goes to the grip point on the part (or, sinking, back down to its hole)
     const pt = a.pt || a.wasPt; let gw;
-    if (pt && pt.mesh) { pt.mesh.updateMatrixWorld(true); gw = _aw.copy(a.grip).applyMatrix4(pt.mesh.matrixWorld); } else gw = _aw.set(h.x, SB.y + .1, h.z);
-    const shoulderY = Math.min(gw.y - .05, SB.y + .26), top = new T.Vector3(h.x, SB.y + (shoulderY - SB.y) * a.k, h.z);
-    const wrist = gw.clone().add(new T.Vector3(0, -.012, -.034));
+    if (pt && pt.mesh) { pt.mesh.updateMatrixWorld(true); gw = _aw.copy(a.grip).applyMatrix4(pt.mesh.matrixWorld); } else gw = _aw.set(h.x, floor + (ship ? .4 : .12), h.z);
+    const shoulderY = ship ? Math.min(gw.y - .3, 1.1) : Math.min(gw.y - .05, SB.y + .26), top = new T.Vector3(h.x, floor + (shoulderY - floor) * a.k, h.z);
+    const wrist = gw.clone().add(ship ? new T.Vector3(0, -.05, -.14) : new T.Vector3(0, -.012, -.034));
     const reach = top.clone().lerp(wrist, ease(a.k));
     armSeg(a.col, base, top, .008); a.sh.position.copy(top);
     const mid = top.clone().lerp(reach, .45); armSeg(a.bo, top, mid, .0065); armSeg(a.bi, mid, reach, .0042);
     a.wr.position.copy(reach); a.wr.lookAt(gw); a.open += ((a.state === 'hold' && a.k >= 1 ? 0 : 1) - a.open) * Math.min(1, dt * 12);
-    a.f1.position.set(-.006 - .006 * a.open, 0, .02); a.f2.position.set(.006 + .006 * a.open, 0, .02);
+    const fu = ship ? 4 : 1; a.f1.position.set((-.006 - .006 * a.open) * fu, 0, .02 * fu); a.f2.position.set((.006 + .006 * a.open) * fu, 0, .02 * fu);
     a.co.material = a.lock ? ARM_M.lock : ARM_M.collar;
   }
 }
@@ -1848,7 +1850,7 @@ function armsTick(dt) {
 function armsReport() { const out = ARMS.list.filter(a => a.state !== 'idle'); return { out: out.length, parts: new Set(out.filter(a => a.pt).map(a => a.pt.uid)).size, holes: out.map(a => [+a.hole.x.toFixed(3), +a.hole.z.toFixed(3)]) }; }
 // the exploded view at the centre: every part in its own arm while the parts stand apart (ТЗ 3: «детали в разносе держат руки»)
 function explodeArms(on) {
-  const w = S.wpn.hand; if (S.mode !== 'hand' || !w.housing) return;
+  const w = S.wpn[S.mode]; if (!S.mode || !w || !w.housing) return;
   for (const k in w.parts) { const pt = w.parts[k]; if (on) { if (!armsOf(pt).length) armTake(pt, 'explode'); } else if (armsOf(pt).some(a => a.why === 'explode')) after(.36, () => { if (!LOOK.explode) armRelease(pt); }); }
 }
 
@@ -1867,7 +1869,7 @@ function buildCradle(tier) {
   const B = BM[tier] || BM.center, g = new T.Group(); g.name = 'cradle-' + tier; scene.add(g); CRB.g = g;
   // the backdrop behind the cradle: a tall calm panel, lit from the beam, lighter than the dark gun in front of it
   // a darker variant of the small bench's backdrop: the cradle's own lamp is seven times stronger
-  const back = std({ color: 0x47505a, roughness: .95, metalness: 0, emissive: 0x1a2028, emissiveIntensity: .4 });
+  const back = tier === 'center' ? std({ color: 0x47505a, roughness: .95, metalness: 0, emissive: 0x1a2028, emissiveIntensity: .4 }) : B.back;
   { const bd = new T.Group(); g.add(bd); CRB.backdrop = bd; bbox(7.6, 3.6, .06, back, CR.x + .4, 2.0, -3.05, bd, false); for (const s of [-1, 1]) bbox(.08, 3.7, .1, B.trim, CR.x + .4 + s * 3.84, 2.0, -3.0, bd); bbox(7.8, .12, .14, B.panel, CR.x + .4, 3.86, -3.0, bd); }
   // the socket floor behind the gun: 25 cm pitch, capped; heavy arms rise from it (С2)
   { const cells = []; for (let x = CR.x - 2.6; x <= CR.x + 3.4; x += .25) for (let z = -2.55; z <= -1.75; z += .25) cells.push([x, z]);
@@ -2753,7 +2755,7 @@ function screwPress(uid, i, dir, all) {
   const pt = partByUidAny(uid); if (!pt) return; const s = pt.screws[i];
   if (dir > 0 && s.state === 'strip') return say('Резьба сорвана. Выкрути винт (держи ПКМ): возьму новый из ящика.', 'error');
   if (dir > 0 && S.skill.screw) {
-    if (pt.scale === 'hand' && pt !== S.wpn.hand.housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
+    if (pt !== S.wpn[pt.scale].housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
     const list = all ? pt.screws.map((x, k) => k).filter(k => pt.screws[k].state !== 'strip') : [i];
     list.forEach((k, n) => after(n * .12, () => { const x = pt.screws[k]; x.t = .87 + (rand() - .5) * .03; x.state = 'ok'; screwLook(pt, k); sfx('seat'); driverTo(pt, k); afterScrew(pt); }));
     return;
@@ -2761,7 +2763,7 @@ function screwPress(uid, i, dir, all) {
   if (dir < 0 && all) { pt.screws.forEach((x, k) => after(k * .1, () => { x.t = 0; x.state = 'out'; screwLook(pt, k); sfx('tick', .2); afterScrew(pt); })); return; }
   S.hold = { kind: 'screw', pt, i, dir, t: 0, tick: 0 }; driverTo(pt, i); mark('bench');
   // under the driver the part is held rigid: the arm that brought it, or a fresh one if it had already let go
-  if (pt.scale === 'hand' && pt !== S.wpn.hand.housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
+  if (pt !== S.wpn[pt.scale].housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
 }
 // The screw resists (critique §4.8): it runs free up to 60% of the moment, then turns at 35% of the speed, so the green
 // zone lasts about 0.57 s instead of 0.2 s. The ratchet clicks faster as the moment builds (90 → 35 ms), and the thread
@@ -3389,6 +3391,13 @@ function setTier(t) {
   const keep = BENCH.standSlots.map(s => [s.item, s.left]); BENCH.tier = t; BENCH.drawerOpen = false; buildBench(t);
   keep.forEach(([it, left], i) => { const s = BENCH.standSlots[i]; s.left = left; if (it) standHang(i, it); }); standDress();
   if (S.grab) { S.grab = null; } for (const pt of S.tray.hand) { pt.held = false; pt.presentSock = null; } clearModelGhosts(); if (t !== 'center') STRIP.plan = null; if (ghostG) showExample(false);
+  // the cradle's console in the same tier: its models onto the new wall, its parts onto the new rack
+  { const oldC = CRB.g, inC = m => { for (let o = m; o; o = o.parent) if (o === oldC) return true; return false; };
+    for (const b of BATCH.buckets) if (b.mesh && b.list.some(inC)) batchDissolve(b);
+    const keepS = CRB.standSlots.map(s2 => [s2.item, s2.left]); for (const s2 of CRB.standSlots) if (s2.item) s2.anchor.remove(s2.item.group);
+    for (const pt of S.tray.ship) if (pt.mesh.parent && inC(pt.mesh)) pt.mesh.parent.remove(pt.mesh);
+    S.flights = S.flights.filter(f => !inC(f.parent)); unpick(oldC); bunpick(oldC); scene.remove(oldC); CRB.desk = null; buildCradle(t);
+    keepS.forEach(([it, left], i) => { const s2 = CRB.standSlots[i]; s2.left = left; if (it) shipHang(i, it); }); shipDress(); layoutShip(); }
   layoutTray('hand'); rackLights(); showRings(); rackHover(null); buildMfds(); mark('bench', 'goal', 'course'); flag('tier_' + t); BV.fitT = 0;
   if (typeof document !== 'undefined' && !TEST) { const b = $('tierBtn'); if (b) b.textContent = t === 'center' ? 'Верстак: центр' : 'Верстак: фронтир'; }
   say(t === 'center' ? 'Центральный мир: руки из гнёзд держат детали, голограммы показывают место и порядок.' : 'Фронтир: тиски, зажимы, лампа и твои руки. Рук и голограмм нет, всё остальное то же.');
@@ -3458,8 +3467,10 @@ function shipMount(it) {
   w.item = it; it.sig = signature(w); S.shipItem = it; sfx('snap_heavy'); flag('ship_model_on'); mark('bench', 'goal', 'ship', 'course'); BV.fitT = 0;
   say(`${it.name} на стапеле и принят: пульт у стенда — ИСПЫТАНИЕ по остову. Или «разобрать» на пульте стапеля.`);
 }
-SHIP_MODELS.forEach((spec, i) => { const it = buildModel(spec, 'ship'); shipHang(i, it); const s = CRB.standSlots[i]; const hit = box(STAND_S.w - .3, .9, .6, HIDE, 0, s.y + .1, 0, CRB.stand, false); pickable(hit, 'sstand:' + i, 1); bpick(hit, 'sstand:' + i, 1);
-  s.tag = board(1.2, .16, 600, (g, w, h) => { const it2 = s.item || s.left; g.fillStyle = '#10161c'; g.fillRect(0, 0, w, h); if (!it2) return; g.fillStyle = roleColor(it2.role); g.fillRect(0, 0, h * .14, h); g.fillStyle = '#e9e4d8'; g.font = `600 ${h * .32}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(it2.name, h * .3, h * .35); g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .22}px ${MONO}`; g.fillText(`${fmt(it2.kg)} кг · ${s.item ? 'на стенде' : it2.where}`, h * .3, h * .72); }, CRB.stand); s.tag.position.set(STAND_S.w / 2 - .7, s.y - .42, -.22); });
+// click targets and tags of the cradle's wall; called again when the console is rebuilt for another tier
+function shipDress() { CRB.standSlots.forEach((s, i) => { const hit = box(STAND_S.w - .3, .9, .6, HIDE, 0, s.y + .1, 0, CRB.stand, false); pickable(hit, 'sstand:' + i, 1); bpick(hit, 'sstand:' + i, 1);
+  s.tag = board(1.2, .16, 600, (g, w, h) => { const it2 = s.item || s.left; g.fillStyle = '#10161c'; g.fillRect(0, 0, w, h); if (!it2) return; g.fillStyle = roleColor(it2.role); g.fillRect(0, 0, h * .14, h); g.fillStyle = '#e9e4d8'; g.font = `600 ${h * .32}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(it2.name, h * .3, h * .35); g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .22}px ${MONO}`; g.fillText(`${fmt(it2.kg)} кг · ${s.item ? 'на стенде' : it2.where}`, h * .3, h * .72); }, CRB.stand); s.tag.position.set(STAND_S.w / 2 - .7, s.y - .42, -.22); s.tag.userData.redraw(); }); }
+SHIP_MODELS.forEach((spec, i) => shipHang(i, buildModel(spec, 'ship'))); shipDress();
 // the three ways in, written where they are (ТЗ 4.3: видны в мире, без меню на весь экран)
 {   const b = sign('2 · СОБРАТЬ МОДЕЛЬ  ·  3 · С НУЛЯ', 'модель в тиски и «Разобрать» · или своя сборка от станков', 1.7, .2, -6.05, 2.5, -1.7, 0, '#8fd3e0'); }
 // the standard cabinet holds three of each module, standing on its shelf the way the shop's shelf shows them
@@ -3573,8 +3584,8 @@ const mfdInk = () => MFD_INK[BENCH.tier] || MFD_INK.center;
 // text that never runs past its cell: the size comes down until it fits (but not below 85%, the line norm is checked on the frame)
 function txtFit(g, s, x, y, size, maxW, color, weight = 500, font = FONT, align = 'left') { g.font = `${weight} ${size}px ${font}`; const w = g.measureText(s).width; let z = size; if (w > maxW) z = Math.max(size * .85, size * maxW / w); g.font = `${weight} ${z}px ${font}`; let t = s; while (g.measureText(t).width > maxW && t.length > 3) t = t.slice(0, -2) + '…'; txt(g, t, x, y, z, color, weight, font, align); }
 function mfdMake(key, parent, w, h, ppm, draw, pos, rot, minFont, sc = 'hand', page = key) {
-  const b = board(w, h, ppm, (g, W, H) => { const r = [], c0 = MFD.cur, k0 = MFD.curKey; MFD.cur = sc; MFD.curKey = page; draw(g, W, H, r); MFD.cur = c0; MFD.curKey = k0; m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
-  const m = { key, board: b, w, h, regions: [], draw, minFont, sc }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
+  const b = board(w, h, ppm, (g, W, H) => { const r = [], c0 = MFD.cur, k0 = MFD.curKey, kk = MFD.k; MFD.cur = sc; MFD.curKey = page; MFD.k = sc === 'ship' ? 1.35 : 1; draw(g, W, H, r); MFD.cur = c0; MFD.curKey = k0; MFD.k = kk; m.regions = r; }, parent); b.position.copy(pos); if (rot) b.rotation.copy(rot);
+  const m = { key, board: b, w, h, regions: [], draw, minFont: minFont * (sc === 'ship' ? 1.35 : 1), sc }; b.userData.mfd = key; MFD.list.push(m); MFD.by[key] = m; bpick(b, 'mfd:' + key, 3); return m;
 }
 // a region is [x0, y0, x1, y1] in 0..1 of the canvas (y down), an id and the cursor's words for it
 const reg = (r, W, H, x0, y0, x1, y1, id, words) => r.push({ x0: x0 / W, y0: y0 / H, x1: x1 / W, y1: y1 / H, id, words });
@@ -3598,7 +3609,7 @@ function chainNodes(w, key) {
 const linked = (w, a, b) => !!(a && b && w.cables.some(c => { const A = a.trig ? w.housing.uid : a.uid; return (c.a[0] === A && c.b[0] === b.uid) || (c.b[0] === A && c.a[0] === b.uid); }));
 function pageChains(g, W, H, r) {
   const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
-  const w = S.wpn[MFD.cur || 'hand'], c = w.housing ? compute(w) : null, fs = H * .055;
+  const w = S.wpn[MFD.cur || 'hand'], c = w.housing ? compute(w) : null, fs = H * .055 * (MFD.k || 1);
   txt(g, 'ЦЕПИ', W * .03, H * .06, fs, k.dim, 700); g.fillStyle = c ? (c.ready ? ST_COL.ok : ST_COL.fail) : ST_COL.na; g.fillRect(W * .2, H * .045, W * .77, H * .03);
   txt(g, c ? (c.ready ? 'стреляет' : 'не стреляет') : 'рамы нет', W * .97, H * .1, fs * .85, k.dim, 500, FONT, 'right');
   const rh = H * .165;
@@ -3621,7 +3632,7 @@ function pageChains(g, W, H, r) {
 }
 // ---- «Изделие»: the weapon from the side, its centre of mass against the grip, and its numbers as bars against a yardstick
 function pageSchema(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], fs = H * .055; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], fs = H * .055 * (MFD.k || 1); g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
   if (!w.housing) { g.strokeStyle = '#3d4853'; g.setLineDash([H * .03, H * .02]); g.lineWidth = H * .008; g.strokeRect(W * .05, H * .3, W * .4, H * .3); g.setLineDash([]); txt(g, 'тиски пусты: рама со стойки, модель со стенда или своя сборка', W * .5, H * .85, fs, k.dim, 500, FONT, 'center'); reg(r, W, H, 0, 0, W, H, 'item', ['Экран «Изделие»', 'покажет оружие, когда в тисках будет рама']); return; }
   const c = compute(w), role = weaponRole(w, c);
   // the role as a coloured band across the top: one colour per role, the same as on the stand's tags
@@ -3655,7 +3666,7 @@ function drawControls(g, W, H, r) {
   // the legend plate over the real controls: each pictogram stands right above its button, the logic board's three
   // controls on the right with their state drawn small; clicking the plate works like the button under it
   const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], L = w.parts.logic, Wm = 1.36; g.fillStyle = k.bg; g.fillRect(0, 0, W, H);
-  const fx = x => (x + Wm / 2) / Wm * W, fs = H * .15, live = mechLive(w);
+  const fx = x => (x + Wm / 2) / Wm * W, fs = H * .15 * (MFD.k || 1), live = mechLive(w);
   const nb = MFD_BTNS.length; MFD_BTNS.forEach(([id, label, key], i) => { const cx = fx(-Wm / 2 + (i + .5) * (Wm * .62 / nb) + .01), bw = W * .62 / nb, hot = MFD.hot === id, on = id === 'xp' && LOOK.explode;
     icon(g, id, cx, H * .38, H * .34, !live[id] ? '#3d4853' : on || hot ? '#F08A4B' : k.ink); txt(g, label + (key ? ' · ' + key : ''), cx, H * .8, fs, live[id] ? k.dim : '#3d4853', 500, FONT, 'center');
     reg(r, W, H, cx - bw / 2, 0, cx + bw / 2, H, 'btn:' + id, [label[0].toUpperCase() + label.slice(1) + (key ? ` (${key})` : ''), live[id] ? 'нажми (или кнопку под надписью)' : 'сейчас нечего']); });
@@ -3667,7 +3678,7 @@ function drawControls(g, W, H, r) {
 }
 // ---- the stand's header: six places, each a tile in its role's colour; on the peg, in the hands, in the vise, at a glance
 function drawStandHead(g, W, H, r) {
-  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const n = BENCH.standSlots.length, tw = W / n, fs = H * .2;
+  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const n = BENCH.standSlots.length, tw = W / n, fs = H * .2 * (MFD.k || 1);
   BENCH.standSlots.forEach((s, i) => { const it = s.item || s.left, x = i * tw, where = s.item ? 'на стенде' : it ? it.where : 'пусто', col = it ? roleColor(it.role) : '#33404c';
     g.fillStyle = s.item ? col : 'rgba(255,255,255,.05)'; g.fillRect(x + tw * .06, H * .14, tw * .88, H * .42); if (!s.item && it) { g.strokeStyle = col; g.lineWidth = H * .04; g.strokeRect(x + tw * .06, H * .14, tw * .88, H * .42); }
     txt(g, it ? it.role : '—', x + tw / 2, H * .7, fs, k.ink, 600, FONT, 'center'); txt(g, where, x + tw / 2, H * .88, fs * .85, s.item ? k.dim : '#f2b45a', 500, FONT, 'center');
@@ -3676,7 +3687,7 @@ function drawStandHead(g, W, H, r) {
 // ---- the bench's log on the stand's base, bottom left: the last things done, a glyph each, the words small
 const EV_ICON = { installed: ['+', '#8fd3e0'], screwed: ['◎', '#7fc89a'], cable: ['~', '#f2c14e'], took: ['↑', '#F08A4B'], strip: ['⇶', '#c9b36a'], measured: ['◉', '#7fc89a'], shroud: ['▭', '#9bb85a'], tier: ['◆', '#b58ad6'], stamped: ['✦', '#2f8fd8'], proof: ['!', '#e0644a'] };
 function drawLog(g, W, H, r) {
-  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const fs = H * .075, L = (S.events || []).slice(-6).reverse();
+  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const fs = H * .075 * (MFD.k || 1), L = (S.events || []).slice(-6).reverse();
   txt(g, 'журнал верстака', W * .03, H * .09, fs, k.dim, 600);
   L.forEach((e, i) => { const y = H * .25 + i * H * .125, [ic, col] = EV_ICON[e.kind] || ['·', k.dim]; g.fillStyle = col; g.globalAlpha = 1 - i * .12; g.fillRect(W * .03, y - H * .05, H * .1, H * .1); g.globalAlpha = 1;
     txt(g, ic, W * .03 + H * .05, y, H * .085, k.bg, 700, FONT, 'center'); txt(g, e.text, W * .03 + H * .15, y, fs, k.dim, 500); });
@@ -3685,7 +3696,7 @@ function drawLog(g, W, H, r) {
 }
 // ---- under the rack, bottom right: how many parts each row holds, on the rack and in the drawer, a bar per role
 function drawRackStock(g, W, H, r) {
-  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const rows = BENCH.rows, n = rows.length, bw = W * .92 / n, fs = H * .08;
+  const k = mfdInk(); g.fillStyle = k.bg; g.fillRect(0, 0, W, H); const rows = BENCH.rows, n = rows.length, bw = W * .92 / n, fs = H * .08 * (MFD.k || 1);
   const cnt = {}; for (const p of S.tray.hand) { const ro = roleOf(p); cnt[ro] = cnt[ro] || [0, 0]; cnt[ro][p.drawer ? 1 : 0]++; }
   const max = Math.max(4, ...Object.values(cnt).map(v => v[0] + v[1]));
   txt(g, 'на стойке · в ящике', W * .04, H * .09, fs, k.dim, 600); txt(g, `всего ${S.tray.hand.length}`, W * .96, H * .09, fs, k.dim, 600, FONT, 'right');
@@ -3736,7 +3747,7 @@ function pointCloud(g, x0, y0, w0, h0, w) {
   return { X, Y, k };
 }
 function pageOverview(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), role = weaponRole(w, c), fs = H * .056, L = W * .065, R2 = W * .985;
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), role = weaponRole(w, c), fs = H * .056 * (MFD.k || 1), L = W * .065, R2 = W * .985;
   g.fillStyle = roleColor(role); g.fillRect(L, 0, R2 - L, H * .025);
   txt(g, weaponClass(w, c), L + W * .01, H * .08, fs * 1.2, k.ink, 700); txt(g, `${role || 'без ствола'} · ${w.scale === 'ship' ? 'лафет ' + SC.ship.size[w.housing.p.size - 1] : 'рама Р-' + w.housing.p.size} · ${fmt(c.kg, c.kg < 10 ? 2 : 0)} кг`, R2 - W * .01, H * .08, fs, k.dim, 500, FONT, 'right');
   const bx = L + W * .005, by = H * .15, bw = (R2 - L) * .56, bh = H * .62; grid(g, bx, by, bw, bh, H * .05, 'rgba(110,160,190,.07)');
@@ -3756,7 +3767,7 @@ function pageOverview(g, W, H, r) {
 // ballistics, arcade (SC-like): the projectile's drop over range, time of flight at 25/50/100 m, the spread cone; the model
 // of the same role on the stand drawn dashed as the yardstick
 function pageBallistics(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .055, L = W * .065, R2 = W * .985; txt(g, 'БАЛЛИСТИКА · снаряд', L + W * .01, H * .07, fs * 1.1, k.ink, 700);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .055 * (MFD.k || 1), L = W * .065, R2 = W * .985; txt(g, 'БАЛЛИСТИКА · снаряд', L + W * .01, H * .07, fs * 1.1, k.ink, 700);
   if (!c.mode) { txt(g, 'нет ствола', W * .5, H * .5, fs, ST_COL.warn, 600, FONT, 'center'); return; }
   const v = c.st.projV || 1, role = weaponRole(w, c), ref = STANDING.find(it => it && it.role === role && it.w !== w);
   txt(g, `${fmt(v)} м/с${c.mode === 'beam' ? ' · лазерный снаряд' : c.mode === 'rail' ? ' · болванка' : ''}`, R2 - W * .01, H * .07, fs, k.acc, 600, MONO, 'right');
@@ -3779,7 +3790,7 @@ function pageBallistics(g, W, H, r) {
   reg(r, W, H, L, 0, R2, H, 'item', ['Баллистика: ' + fmt(v) + ' м/с', `до 100 м за ${fmt(100 / v * 1000)} мс, падение ${fmt(4.905 * (100 / v) ** 2 * 100)} см; пунктир — модель этой роли со стенда`]);
 }
 function pagePassport(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .055, L = W * .065, R2 = W * .985, it = w.item;
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .055 * (MFD.k || 1), L = W * .065, R2 = W * .985, it = w.item;
   txt(g, 'ПАСПОРТ', L + W * .01, H * .07, fs * 1.1, k.ink, 700);
   const pm = it ? passportMeta(it) : { role: weaponRole(w, c) || '—', frame: `Р-${w.housing.p.size}`, made: BENCH.tier === 'frontier' ? 'фронтир' : 'центр', serial: null, why: 'ещё не снято с тисков' };
   const box = (x, y, ww, label, val, col) => { g.strokeStyle = '#2a3642'; g.strokeRect(x, y, ww, H * .13); txt(g, label, x + W * .008, y + H * .035, fs * .75, k.dim, 500); txt(g, val, x + W * .008, y + H * .09, fs * .95, col || k.ink, 600, MONO); };
@@ -3800,7 +3811,7 @@ function drawItem(g, W, H, r) {
 }
 // ---- the chains screen's other pages: the power bus with the capacitor's charge, heat under fire, the torque of every screw
 function pageEnergy(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .05, L = W * .1; txt(g, 'ЭНЕРГИЯ', L, H * .07, fs * 1.1, k.ink, 700);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .05 * (MFD.k || 1), L = W * .1; txt(g, 'ЭНЕРГИЯ', L, H * .07, fs * 1.1, k.ink, 700);
   const B = w.parts.barrel, cons = w.parts.muzzle && w.parts.muzzle.type === 'coil' ? w.parts.muzzle : B, pf = cons && powerFrom(w, cons), cell = w.parts.power, cap = w.parts.cap;
   if (!c.mode || c.mode === 'kin') { txt(g, c.mode ? 'кинетике питание не нужно: энергию даёт патрон' : 'нет ствола', W * .55, H * .5, fs * .9, k.dim, 500, FONT, 'center'); reg(r, W, H, L, 0, W, H, 'page', ['Энергия', 'питание не нужно']); return; }
   // the bus: cell → (capacitor) → consumer, a block each with its power or energy, the links lit if wired
@@ -3816,7 +3827,7 @@ function pageEnergy(g, W, H, r) {
   reg(r, W, H, L, 0, W, H, 'page', ['Энергия', c.chains.power ? c.chains.power.text : '']);
 }
 function pageHeat(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .05, L = W * .1; txt(g, 'ТЕПЛО · непрерывный огонь', L, H * .07, fs * 1.1, k.ink, 700);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], c = compute(w), fs = H * .05 * (MFD.k || 1), L = W * .1; txt(g, 'ТЕПЛО · непрерывный огонь', L, H * .07, fs * 1.1, k.ink, 700);
   if (!c.mode) { txt(g, 'нет ствола', W * .55, H * .5, fs, k.dim, 500, FONT, 'center'); return; }
   const px = L, py = H * .16, pw = W * .82, ph = H * .6, T = 12; grid(g, px, py, pw, ph, pw / 12, 'rgba(110,160,190,.07)'); g.strokeStyle = '#3d4853'; g.strokeRect(px, py, pw, ph);
   // heat as a share of the limit: beam from its own numbers; a gun warms by its rate, sheds through its cooler
@@ -3830,7 +3841,7 @@ function pageHeat(g, W, H, r) {
   reg(r, W, H, L, 0, W, H, 'page', ['Тепло', c.chains.heat ? c.chains.heat.text : '']);
 }
 function pageTorque(g, W, H, r) {
-  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], fs = H * .05, L = W * .1; txt(g, 'КРЕПЁЖ · момент винтов', L, H * .07, fs * 1.1, k.ink, 700);
+  const k = mfdInk(), w = S.wpn[MFD.cur || 'hand'], fs = H * .05 * (MFD.k || 1), L = W * .1; txt(g, 'КРЕПЁЖ · момент винтов', L, H * .07, fs * 1.1, k.ink, 700);
   const parts = Object.values(w.parts).filter(p => p.screws.length), n = parts.reduce((a, p) => a + p.screws.length, 0);
   if (!n) { txt(g, 'винтов нет: стандарт на защёлке', W * .55, H * .5, fs * .9, k.dim, 500, FONT, 'center'); return; }
   const px = L, py = H * .15, pw = W * .84, ph = H * .62, bw = pw / n; let i = 0;

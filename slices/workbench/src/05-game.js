@@ -752,7 +752,7 @@ function screwPress(uid, i, dir, all) {
   const pt = partByUidAny(uid); if (!pt) return; const s = pt.screws[i];
   if (dir > 0 && s.state === 'strip') return say('Резьба сорвана. Выкрути винт (держи ПКМ): возьму новый из ящика.', 'error');
   if (dir > 0 && S.skill.screw) {
-    if (pt.scale === 'hand' && pt !== S.wpn.hand.housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
+    if (pt !== S.wpn[pt.scale].housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
     const list = all ? pt.screws.map((x, k) => k).filter(k => pt.screws[k].state !== 'strip') : [i];
     list.forEach((k, n) => after(n * .12, () => { const x = pt.screws[k]; x.t = .87 + (rand() - .5) * .03; x.state = 'ok'; screwLook(pt, k); sfx('seat'); driverTo(pt, k); afterScrew(pt); }));
     return;
@@ -760,7 +760,7 @@ function screwPress(uid, i, dir, all) {
   if (dir < 0 && all) { pt.screws.forEach((x, k) => after(k * .1, () => { x.t = 0; x.state = 'out'; screwLook(pt, k); sfx('tick', .2); afterScrew(pt); })); return; }
   S.hold = { kind: 'screw', pt, i, dir, t: 0, tick: 0 }; driverTo(pt, i); mark('bench');
   // under the driver the part is held rigid: the arm that brought it, or a fresh one if it had already let go
-  if (pt.scale === 'hand' && pt !== S.wpn.hand.housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
+  if (pt !== S.wpn[pt.scale].housing && BENCH.tier === 'center') { if (!armsOf(pt).length) armTake(pt, 'torque'); armLock(pt, true); }
 }
 // The screw resists (critique §4.8): it runs free up to 60% of the moment, then turns at 35% of the speed, so the green
 // zone lasts about 0.57 s instead of 0.2 s. The ratchet clicks faster as the moment builds (90 → 35 ms), and the thread

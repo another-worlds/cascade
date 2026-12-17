@@ -82,6 +82,13 @@ function setTier(t) {
   const keep = BENCH.standSlots.map(s => [s.item, s.left]); BENCH.tier = t; BENCH.drawerOpen = false; buildBench(t);
   keep.forEach(([it, left], i) => { const s = BENCH.standSlots[i]; s.left = left; if (it) standHang(i, it); }); standDress();
   if (S.grab) { S.grab = null; } for (const pt of S.tray.hand) { pt.held = false; pt.presentSock = null; } clearModelGhosts(); if (t !== 'center') STRIP.plan = null; if (ghostG) showExample(false);
+  // the cradle's console in the same tier: its models onto the new wall, its parts onto the new rack
+  { const oldC = CRB.g, inC = m => { for (let o = m; o; o = o.parent) if (o === oldC) return true; return false; };
+    for (const b of BATCH.buckets) if (b.mesh && b.list.some(inC)) batchDissolve(b);
+    const keepS = CRB.standSlots.map(s2 => [s2.item, s2.left]); for (const s2 of CRB.standSlots) if (s2.item) s2.anchor.remove(s2.item.group);
+    for (const pt of S.tray.ship) if (pt.mesh.parent && inC(pt.mesh)) pt.mesh.parent.remove(pt.mesh);
+    S.flights = S.flights.filter(f => !inC(f.parent)); unpick(oldC); bunpick(oldC); scene.remove(oldC); CRB.desk = null; buildCradle(t);
+    keepS.forEach(([it, left], i) => { const s2 = CRB.standSlots[i]; s2.left = left; if (it) shipHang(i, it); }); shipDress(); layoutShip(); }
   layoutTray('hand'); rackLights(); showRings(); rackHover(null); buildMfds(); mark('bench', 'goal', 'course'); flag('tier_' + t); BV.fitT = 0;
   if (typeof document !== 'undefined' && !TEST) { const b = $('tierBtn'); if (b) b.textContent = t === 'center' ? 'Верстак: центр' : 'Верстак: фронтир'; }
   say(t === 'center' ? 'Центральный мир: руки из гнёзд держат детали, голограммы показывают место и порядок.' : 'Фронтир: тиски, зажимы, лампа и твои руки. Рук и голограмм нет, всё остальное то же.');
@@ -151,8 +158,10 @@ function shipMount(it) {
   w.item = it; it.sig = signature(w); S.shipItem = it; sfx('snap_heavy'); flag('ship_model_on'); mark('bench', 'goal', 'ship', 'course'); BV.fitT = 0;
   say(`${it.name} на стапеле и принят: пульт у стенда — ИСПЫТАНИЕ по остову. Или «разобрать» на пульте стапеля.`);
 }
-SHIP_MODELS.forEach((spec, i) => { const it = buildModel(spec, 'ship'); shipHang(i, it); const s = CRB.standSlots[i]; const hit = box(STAND_S.w - .3, .9, .6, HIDE, 0, s.y + .1, 0, CRB.stand, false); pickable(hit, 'sstand:' + i, 1); bpick(hit, 'sstand:' + i, 1);
-  s.tag = board(1.2, .16, 600, (g, w, h) => { const it2 = s.item || s.left; g.fillStyle = '#10161c'; g.fillRect(0, 0, w, h); if (!it2) return; g.fillStyle = roleColor(it2.role); g.fillRect(0, 0, h * .14, h); g.fillStyle = '#e9e4d8'; g.font = `600 ${h * .32}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(it2.name, h * .3, h * .35); g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .22}px ${MONO}`; g.fillText(`${fmt(it2.kg)} кг · ${s.item ? 'на стенде' : it2.where}`, h * .3, h * .72); }, CRB.stand); s.tag.position.set(STAND_S.w / 2 - .7, s.y - .42, -.22); });
+// click targets and tags of the cradle's wall; called again when the console is rebuilt for another tier
+function shipDress() { CRB.standSlots.forEach((s, i) => { const hit = box(STAND_S.w - .3, .9, .6, HIDE, 0, s.y + .1, 0, CRB.stand, false); pickable(hit, 'sstand:' + i, 1); bpick(hit, 'sstand:' + i, 1);
+  s.tag = board(1.2, .16, 600, (g, w, h) => { const it2 = s.item || s.left; g.fillStyle = '#10161c'; g.fillRect(0, 0, w, h); if (!it2) return; g.fillStyle = roleColor(it2.role); g.fillRect(0, 0, h * .14, h); g.fillStyle = '#e9e4d8'; g.font = `600 ${h * .32}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(it2.name, h * .3, h * .35); g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .22}px ${MONO}`; g.fillText(`${fmt(it2.kg)} кг · ${s.item ? 'на стенде' : it2.where}`, h * .3, h * .72); }, CRB.stand); s.tag.position.set(STAND_S.w / 2 - .7, s.y - .42, -.22); s.tag.userData.redraw(); }); }
+SHIP_MODELS.forEach((spec, i) => shipHang(i, buildModel(spec, 'ship'))); shipDress();
 // the three ways in, written where they are (ТЗ 4.3: видны в мире, без меню на весь экран)
 {   const b = sign('2 · СОБРАТЬ МОДЕЛЬ  ·  3 · С НУЛЯ', 'модель в тиски и «Разобрать» · или своя сборка от станков', 1.7, .2, -6.05, 2.5, -1.7, 0, '#8fd3e0'); }
 // the standard cabinet holds three of each module, standing on its shelf the way the shop's shelf shows them

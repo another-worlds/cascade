@@ -14,7 +14,7 @@ function buildCradle(tier) {
   const B = BM[tier] || BM.center, g = new T.Group(); g.name = 'cradle-' + tier; scene.add(g); CRB.g = g;
   // the backdrop behind the cradle: a tall calm panel, lit from the beam, lighter than the dark gun in front of it
   // a darker variant of the small bench's backdrop: the cradle's own lamp is seven times stronger
-  const back = std({ color: 0x47505a, roughness: .95, metalness: 0, emissive: 0x1a2028, emissiveIntensity: .4 });
+  const back = tier === 'center' ? std({ color: 0x47505a, roughness: .95, metalness: 0, emissive: 0x1a2028, emissiveIntensity: .4 }) : B.back;
   { const bd = new T.Group(); g.add(bd); CRB.backdrop = bd; bbox(7.6, 3.6, .06, back, CR.x + .4, 2.0, -3.05, bd, false); for (const s of [-1, 1]) bbox(.08, 3.7, .1, B.trim, CR.x + .4 + s * 3.84, 2.0, -3.0, bd); bbox(7.8, .12, .14, B.panel, CR.x + .4, 3.86, -3.0, bd); }
   // the socket floor behind the gun: 25 cm pitch, capped; heavy arms rise from it (С2)
   { const cells = []; for (let x = CR.x - 2.6; x <= CR.x + 3.4; x += .25) for (let z = -2.55; z <= -1.75; z += .25) cells.push([x, z]);
