@@ -14,6 +14,7 @@
 
 - [Вехи и статус](checkpoints.md): что сделано и что дальше
 - [Конец грейбокса](plans/greybox-end.md): этапы А и Б, бесшовность, критерии (активный план, ведёт Claude)
+- [Реестр ввода видения](plans/first-day-intake/README.md): что перенести из срезов в первый день; переносится только с ОК Лёши и Миши (временный, до сборки дня)
 - [Задания агентам](tasks/README.md): брифы (сейчас передача проекта Claude и этап А), формат задания, передача работы
 
 ## Что нельзя нарушать
@@ -64,6 +65,7 @@
 | Почему принято решение | [decisions/README.md](decisions/README.md): найти номер, открыть ADR, внизу источники |
 | Что значит «грейбокс готов» | [plans/greybox-end.md](plans/greybox-end.md): критерии этапов А и Б списком с галочками |
 | Опирается ли PR на правила | В описании PR разделы «Rules and decisions» и «How to check it in the greybox» (шаблон [.github/pull_request_template.md](../.github/pull_request_template.md); CI их не проверяет) |
+| Как изменение попадает в `main`, кто сливает, чья зона | [CONTRIBUTING.md](../CONTRIBUTING.md) и [.github/CODEOWNERS](../.github/CODEOWNERS) |
 | Что поручено агенту | [tasks/](tasks/README.md): бриф с твоими словами, правилами и «Done means» |
 | Не потерялся ли документ | CI-задача `docs` в PR: красная, если файл не указан в карте или ссылка битая |
 

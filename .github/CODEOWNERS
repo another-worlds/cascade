@@ -1,0 +1,21 @@
+# Хозяева зон: CONTRIBUTING.md, раздел «Зоны». GitHub сам зовёт хозяина на обзор PR, который
+# трогает его файлы. При нескольких совпадениях действует последнее, поэтому общие файлы в конце.
+# another-worlds — аккаунт Алекса; агенты работают под ним же.
+
+# Ядро: тело, движение, мир, правила
+/crates/cascade-core/  @another-worlds
+
+# Сборка для браузера и грейбокс
+/crates/cascade-web/   @another-worlds
+/apps/greybox/         @another-worlds
+
+# Зона Миши заводится здесь, когда появится папка, с которой он начнёт.
+
+# Общие файлы: только отдельным PR про них и с одобрения Алекса
+/CONTRIBUTING.md       @another-worlds
+/AGENTS.md             @another-worlds
+/CLAUDE.md             @another-worlds
+/docs/vision.md        @another-worlds
+/docs/rules/           @another-worlds
+/.github/              @another-worlds
+/Cargo.toml            @another-worlds

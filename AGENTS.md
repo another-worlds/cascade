@@ -26,6 +26,60 @@ Code is in `crates/` (the core in Rust), `apps/` (the pages;
 `apps/greybox/day1.html` is the scene «Первый день») and `schema/`
 (generated; never edit by hand).
 
+<!-- shared:slices — the same text stands in AGENTS.md and CONTRIBUTING.md; change both, CI compares them -->
+## Срезы и общая ветка
+
+Правило Алекса и Миши, слова Алекса (17 декабря 2026): «У нас разные ветки, и
+мы не сливаем наши срезы. Мы работаем в своих срезах и сливаем видение в
+документы, а не код. Код сливаем отдельно, только если он уже одобрен нами
+двоими, но этот код пишется не исходя из наших веток, а исходя из общей ветки,
+какое в ней видение».
+
+1. Каждый работает в своей ветке и своём срезе. Срезы друг в друга и в общую
+   ветку (`main`) не сливаются.
+2. В общее сливается видение, то есть документы, а не код.
+3. Код в общую ветку попадает, только когда его одобрили оба, Лёша и Миша.
+4. Этот код пишется заново по видению в общей ветке, а не переносится из
+   личных веток.
+
+Видение — это то, что записано в общей ветке (`docs/vision.md` в `main`).
+Что есть только в личной ветке или срезе — предложение, пока оно не слито в
+документы видения.
+
+**Слияние.** Агент сливает в общую ветку только после устного ОК Лёши и Миши
+(словом в чате или в PR), и код, и документы. Исключение одно: PR, где только
+новые записи [реестра ввода видения](docs/plans/first-day-intake/README.md),
+агент сливает сам при зелёных проверках.
+
+**Реестр ввода видения** — временный документ для сборки первого дня: что
+перенести из срезов в первый день. Запись без ОК Лёши и ОК Миши не
+переносится; не принятая за 2 недели уходит в архив; ничего не удаляется;
+открытых записей не больше 20. Поля записи и порядок — в самом реестре.
+
+**Закрытие.** Этап первого дня вместе с реестром закрывает Лёша один, без ОК
+Миши. Закрывая, в строку ниже пишут дату, кто закрыл и почему.
+
+**Этап первого дня:** открыт, реестр ведётся.
+
+**[Библиотека практик (ПВ)](docs/research/README.md) только пополняется.** ПВ
+меняют лишь при конфликте: паттерн одного ПВ («что берём») по смыслу совпадает
+с антипаттерном другого («что не берём»). Сверяют по смыслу, а не по словам;
+запись о конфликте называет оба ПВ.
+
+**Зачем.**
+
+- Свои ветки — чтобы пробовать, не ломая общее.
+- Два ОК — потому что игра общая.
+- Реестр временный — чтобы он не стал кладбищем идей.
+- Скриншот — чтобы момент среза не забылся.
+
+**Агенту.** Впервые работая в репозитории после этого правила (не помнишь,
+что уже объяснял его этому человеку), объясни его человеку парой фраз и
+спроси, всё ли понятно. Работая с Мишей впервые после того, как этап первого
+дня закрыт, скажи ему, что этап закрыт, кем и почему (строка «Этап первого
+дня» выше).
+<!-- /shared:slices -->
+
 ## Where things are
 
 Start at [docs/README.md](docs/README.md), the map of every document. Rules
@@ -37,6 +91,7 @@ and decisions bind every agent; Claude pages are only full versions.
 | Game rules BODY, WORLD, DEPTH: read before you change what the player sees or does | `docs/rules/` |
 | Why the code is the way it is | `docs/decisions/` |
 | Briefs, the brief format, handing work over | `docs/tasks/` |
+| How a change gets into `main`: branches, pull requests, who reviews and who merges, zones | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Everything else (design, lore, plans, research) | `docs/README.md` |
 
 A new document gets a line in its folder's `README.md` (ADR 0019). A document
@@ -65,8 +120,12 @@ Alex sets the product request; agents decide how, inside rules and decisions.
   every stage.
 - **Claude** is the producer, the technical director and, since
   2026-12-15, the only agent that writes code here: stages, statuses,
-  checkpoints, ADRs, and the work itself. Claude merges its own pull requests
-  when every check is green (see "Merging").
+  checkpoints, ADRs, and the work itself. Claude merges into `main` only
+  after a spoken OK from Alex and from Misha, with the exceptions in
+  "Merging".
+- **Misha (Миша)** works in his own branch and slice. With Alex he gives the
+  OK for what goes into `main`, code and documents (section «Срезы и общая
+  ветка»).
 - **Codex** reviews pull requests when asked and writes draft specs (ТЗ) for
   Alex or Claude to use. It does not open code pull requests.
 
@@ -157,12 +216,16 @@ other's way (ADR 0016).
 
 ## Merging
 
-- Claude merges its own pull request when every check is green on a branch
-  rebased on the newest `main`, after reading the whole diff once more.
-  Squash, so one step is one commit and one `git revert` undoes it.
-- Alex's yes is needed to merge a change to the vision (`docs/vision.md`,
-  `docs/design/vision/`), to adopt or change a rule (`docs/rules/`), and to
-  close a stage. Open those pull requests and ask him.
+- An agent merges into `main` only after a spoken OK from Alex and from
+  Misha (in chat or in the pull request), for code and documents alike.
+  Two exceptions (section «Срезы и общая ветка»): a pull request with only
+  new entries of the vision intake registry
+  ([docs/plans/first-day-intake/](docs/plans/first-day-intake/README.md)) the
+  agent merges itself at green checks; the close of the first-day stage with
+  the registry needs only Alex's OK.
+- Before any merge the branch is rebased on the newest `main`, every check is
+  green, and the whole diff is read once more. Squash, so one step is one
+  commit and one `git revert` undoes it.
 - Never weaken, skip or delete a check to get green. Never delete an
   `archive/*` tag.
 
