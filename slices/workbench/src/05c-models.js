@@ -5,13 +5,13 @@
 // then put it back together. Path 3: start from any model or an empty vise and change what you like.
 // Models carry their own numbers (М-1…) so the serials of what the player builds still start at №1.
 const MODELS = [
-  { key: 'pistol', no: 101, size: 1, parts: [['barrel', 'barrel', { cal: 1, len: .12 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9']] },
-  { key: 'smg', no: 102, size: 2, parts: [['barrel', 'barrel', { cal: 1, len: .2 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag9'], ['muzzle', 'brake', { ports: 3 }]] },
-  { key: 'automat', no: 103, size: 2, parts: [['barrel', 'barrel', { cal: 0, len: .42 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag57'], ['stock', 'stock', { len: .28 }], ['muzzle', 'brake', { ports: 4 }], ['optic', null, null, 'scope']] },
-  { key: 'marksman', no: 104, size: 3, parts: [['barrel', 'barrel', { cal: 2, len: .62 }, 'steel', 2], ['action', 'action', { kind: 0 }, 'steel', 2], ['feed', null, null, 'mag127'], ['stock', 'stock', { len: .34 }], ['muzzle', 'brake', { ports: 6 }], ['optic', null, null, 'scope8']] },
-  { key: 'laser', no: 105, size: 2, parts: [['barrel', 'emitter', { turns: 6 }, 'copper'], ['cool', 'cooler', { fins: 8 }, 'copper'], ['logic', 'logic', {}, 'copper'], ['power', null, null, 'cell'], ['muzzle', 'lens', {}, 'ceram']],
+  { key: 'pistol', no: 101, size: 1, parts: [['barrel', 'barrel', { cal: 1, len: .12 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9'], ['shroud', null, null, 'shroud']] },
+  { key: 'smg', no: 102, size: 2, parts: [['barrel', 'barrel', { cal: 1, len: .2 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag9'], ['muzzle', 'brake', { ports: 3 }], ['shroud', null, null, 'shroud']] },
+  { key: 'automat', no: 103, size: 2, parts: [['barrel', 'barrel', { cal: 0, len: .42 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag57'], ['stock', 'stock', { len: .28 }], ['muzzle', 'brake', { ports: 4 }], ['optic', null, null, 'scope'], ['shroud', null, null, 'shroud']] },
+  { key: 'marksman', no: 104, size: 3, parts: [['barrel', 'barrel', { cal: 2, len: .62 }, 'steel', 2], ['action', 'action', { kind: 0 }, 'steel', 2], ['feed', null, null, 'mag127'], ['stock', 'stock', { len: .34 }], ['muzzle', 'brake', { ports: 6 }], ['optic', null, null, 'scope8'], ['shroud', null, null, 'shroud']] },
+  { key: 'laser', no: 105, size: 2, parts: [['barrel', 'emitter', { turns: 6 }, 'copper'], ['cool', 'cooler', { fins: 8 }, 'copper'], ['logic', 'logic', {}, 'copper'], ['power', null, null, 'cell'], ['muzzle', 'lens', {}, 'ceram'], ['shroud', null, null, 'shroud']],
     cables: [['power', 'pout', 'barrel', 'pin'], ['$trig', 'trig', 'logic', 'sin'], ['logic', 'sout', 'barrel', 'sig'], ['barrel', 'hout', 'cool', 'hin']], logic: { cut: 80 } },
-  { key: 'rail', no: 106, size: 2, parts: [['barrel', 'rails', { len: .6 }, 'wcu'], ['action', 'action', { kind: 1 }], ['feed', null, null, 'magS'], ['cap', 'cap', { size: 3 }, 'copper', 2], ['power', null, null, 'cell2'], ['cool', 'cooler', { fins: 6 }, 'copper'], ['logic', 'logic', {}, 'copper'], ['stock', 'stock', { len: .3 }]],
+  { key: 'rail', no: 106, size: 2, parts: [['barrel', 'rails', { len: .6 }, 'wcu'], ['action', 'action', { kind: 1 }], ['feed', null, null, 'magS'], ['cap', 'cap', { size: 3 }, 'copper', 2], ['power', null, null, 'cell2'], ['cool', 'cooler', { fins: 6 }, 'copper'], ['logic', 'logic', {}, 'copper'], ['stock', 'stock', { len: .3 }], ['shroud', null, null, 'shroud']],
     cables: [['power', 'pout', 'cap', 'pin'], ['cap', 'pout', 'barrel', 'pin'], ['$trig', 'trig', 'logic', 'sin'], ['logic', 'sout', 'cap', 'sig'], ['barrel', 'hout', 'cool', 'hin']] },
 ];
 const STANDING = [];   // the models, by stand slot
@@ -25,8 +25,9 @@ function buildModel(spec) {
     w.parts[sock] = pt; pt.where = 'bench'; pt.sock = sock; w.group.add(pt.mesh); const so = socketPos(w, sock); pt.mesh.position.set(so[0], so[1], so[2]); addFixtures(w, pt);
   }
   if (w.parts.barrel && w.parts.muzzle) { const so = socketPos(w, 'muzzle'); w.parts.muzzle.mesh.position.set(so[0], so[1], so[2]); }
+  if (w.parts.shroud) refitShroud(w);
   for (const [a, ap, b, bp] of spec.cables || []) { const A = a === '$trig' ? hs : w.parts[a], Bp = w.parts[b]; const c = { a: [A.uid, ap], b: [Bp.uid, bp], link: (A.ports[ap] || [])[0], mesh: null }; w.cables.push(c); cableMesh(w, c); }
-  const c = compute(w), it = { no: spec.no, model: spec.key, scale: 'hand', rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), rows: statRows(c, 'hand'), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
+  const c = compute(w), it = { no: spec.no, model: spec.key, scale: 'hand', rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), role: weaponRole(w, c), rows: statRows(c, 'hand'), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine); it.mag = c.st.mag || 0; it.ammo = it.mag; it.wear = 0;
   it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; w.item = it;
   return it;
@@ -54,7 +55,7 @@ function drawStandTag(g, w, h, i) {
   g.fillStyle = '#9fb0bd'; g.font = `500 ${h * .3}px ${MONO}`; g.fillText(`${roleName(it) || ''}${cal ? ' · ' + cal : ''}${s.item ? '' : ' · взята'}`, h * .3, h * .74);
 }
 // the role a model has in its passport; stage 5 fills it from the parts (weaponRole), until then the class name
-function roleName(it) { return typeof weaponRole === 'function' ? weaponRole(it.w, it.c) : ''; }
+function roleName(it) { return weaponRole(it.w, it.c) || ''; }
 function buildStand() {
   MODELS.forEach((spec, i) => { const it = buildModel(spec); standHang(i, it); const hit = box(STAND.w - .1, STAND.dy * .92, .12, HIDE, 0, BENCH.standSlots[i].y - .045, -.26, BENCH.stand, false); pickable(hit, 'stand:' + i, 1); bpick(hit, 'stand:' + i, 1); });
   bpick(BENCH.stripBtn, 'strip_model', 3); BENCH.drawer.children.filter(c => c.userData.pick === 'drawer').forEach(c => bpick(c, 'drawer', 1));
@@ -110,11 +111,11 @@ function stripModel() {
   if (S.grab) backToRack(S.grab);
   // remember what stood where, for the contours: the part, its socket and the cables between parts
   STRIP.plan = { parts: Object.keys(w.parts).map(k => [k, w.parts[k]]), cables: w.cables.map(c => ({ a: [...c.a], b: [...c.b], link: c.link })), housing: w.housing.uid };
-  const order = Object.keys(w.parts).sort((a, b) => (a === 'muzzle' ? -1 : b === 'muzzle' ? 1 : 0) || SOCK_ORDER.indexOf(b) - SOCK_ORDER.indexOf(a));
+  const first = { shroud: -2, muzzle: -1 }, order = Object.keys(w.parts).sort((a, b) => (first[a] || 0) - (first[b] || 0) || SOCK_ORDER.indexOf(b) - SOCK_ORDER.indexOf(a));
   STRIP.q = order; STRIP.on = true; STRIP.t = .25; STRIP.t0 = S.clock; LOOK.explode = 0; flag('strip_model'); sfx('detent');
   say(`Разбираю: ${order.length} ${order.length < 5 ? 'детали' : 'деталей'}, по одной, на стойку по рядам. Рама остаётся в тисках.`);
 }
-const SOCK_ORDER = ['barrel', 'action', 'feed', 'power', 'cap', 'aux', 'cool', 'logic', 'optic', 'stock', 'muzzle', 'shroud'];
+const SOCK_ORDER = ['barrel', 'action', 'feed', 'power', 'cap', 'aux', 'cool', 'logic', 'optic', 'stock', 'muzzle', 'shroud'];   // install order: the shroud last, so it comes off first
 function stripTick(dt) {
   if (!STRIP.on) return; const w = S.wpn.hand; STRIP.t -= dt; if (STRIP.t > 0) return;
   const sock = STRIP.q.shift();
@@ -130,7 +131,9 @@ function showModelGhosts() {
   clearModelGhosts(); const w = S.wpn.hand, P = STRIP.plan; if (!P || !w.housing || w.housing.uid !== P.housing) return;
   const g = new T.Group(); g.userData.ghosts = 1; w.group.add(g); STRIP.ghosts = { g, by: {} };
   for (const [sock, pt] of P.parts) {
-    if (w.parts[sock]) continue; const m = pt.std ? buildPartMesh(null, 'hand', pt.std, {}, null, 500, true) : buildPartMesh(pt.type, 'hand', null, pt.p, pt.mat, pt.q, true); m.traverse(c => { if (c.isMesh) c.material = GHOST_M; });
+    if (w.parts[sock]) continue; let m = pt.std ? buildPartMesh(null, 'hand', pt.std, {}, null, 500, true) : buildPartMesh(pt.type, 'hand', null, pt.p, pt.mat, pt.q, true);
+    if (sock === 'shroud') { m = new T.Group(); refitShroud({ scale: 'hand', housing: w.housing, parts: Object.fromEntries(P.parts), cables: P.cables, logic: w.logic }, { mesh: m }, GHOST_M); }
+    m.traverse(c => { if (c.isMesh) c.material = GHOST_M; });
     const s = sock === 'muzzle' ? ghostMuzzle(w, P) : socketPos(w, sock); if (!s) continue; m.position.set(s[0], s[1], s[2]); m.userData.ghost = sock; g.add(m); STRIP.ghosts.by[sock] = m;
   }
   mark('bench');

@@ -658,6 +658,7 @@ function installTo(sock) {
   if (!pt || !w.rings[sock]) return;
   const s = socketPos(w, sock), H = housingDef(w.scale, w.housing.p.size);
   if (sock === 'barrel' && (pt.type === 'barrel' || pt.type === 'rails') && pt.p.len > H.max + 1e-6) return say(`Не влезет: ${lc(pt.name)} длиннее, чем держит ${lc(w.housing.name)} (${w.scale === 'hand' ? Math.round(H.max * 100) + ' см' : fmt(H.max, 1) + ' м'}). Нужен корпус крупнее.`, 'error');
+  if (sock === 'shroud' && !w.parts.barrel) return say('Кожух ставится последним: он снимает мерку с того, что стоит в раме. Сначала ствол, эмиттер или рельсы.', 'error');
   if (sock === 'barrel' && pt.type === 'rails' && w.scale === 'hand' && w.housing.p.size < 2) return say('Рельсы не встанут в пистолетный корпус: им нужно гнездо накопителя. Карабинный или тяжёлый.', 'error');
   const src0 = pt.mesh.position.clone(); S.grab = null; pt.held = false; pt.presentSock = null; trayRemove(pt); hideRings(w); hoverGhost(null); S.selSock = null;
   if (pt.kg > HEAVY_KG) return craneInstall(w, pt, sock, src0);
@@ -677,6 +678,7 @@ function seat(w, pt, sock) {
   // a part above the muzzle socket moves if the barrel changes; a new barrel keeps its muzzle part attached
   if (sock === 'barrel' && w.parts.muzzle) placeMuzzle(w);
   flag('installed'); flag('installed_' + (pt.std ? STD[pt.std].slot : pt.type)); showRings();
+  if (w.scale === 'hand' && w.parts.shroud) { const r = refitShroud(w); if (sock === 'shroud') { flag('shroud'); say(`Кожух раскрылся по раме: роль — ${lc(r)}. Её считает игра по деталям, в паспорт она попадёт при снятии.`); } }
   mark('bench', 'goal', 'course');
   const c = compute(w), hint = c.mode ? '' : '';
   say(`${pt.name} в гнезде.${pt.screws.length ? ` ${pt.screws.length} винт${pt.screws.length > 1 ? (pt.screws.length < 5 ? 'а' : 'ов') : ''}: держи ЛКМ на винте и отпусти в зелёной зоне.` : ' Стандарт встаёт защёлкой, без винтов.'}${hint}`);
@@ -783,6 +785,7 @@ function benchClickPart(uid) {
     bunpick(pt.mesh); w.housing = null; w.cables.forEach(c => { w.group.remove(c.mesh); c.mesh.geometry.dispose(); }); w.cables = []; delete pt.ports.trig; if (pt.portMesh && pt.portMesh.trig) { pt.mesh.remove(pt.portMesh.trig); delete pt.portMesh.trig; }
     w.item = null; trayAdd(sc, pt); sfx('vise'); return say(`${pt.name} снят с ${sc === 'hand' ? 'тисков' : 'стапеля'}.`);
   }
+  if (w.parts.shroud && pt !== w.parts.shroud) return say('Сначала сними кожух: он закрывает детали рамы.', 'error');
   if (pt.screws.some(s => s.state !== 'out')) return say(`${pt.name} держат винты: выкрути их (держи ПКМ на винте${S.skill.screw ? ', Shift+ПКМ — все' : ''}).`, 'error');
   if (pt.sock === 'barrel' && w.parts.muzzle) return say(`На стволе стоит ${lc(w.parts.muzzle.name)}: сначала сними его.`, 'error');
   uninstall(w, pt); sfx('slide', .3);
@@ -792,7 +795,7 @@ function uninstall(w, pt) {
   bunpick(pt.mesh); pt.sock = null;
   if (w.scale === 'hand') { armTake(pt, 'off'); armLock(pt, false); pt._onRack = () => armRelease(pt); } else w.group.remove(pt.mesh);
   if (pt.kg > HEAVY_KG) { trayAdd('ship', pt); } else trayAdd(w.scale, pt);
-  mark('bench', 'goal'); showRings();
+  mark('bench', 'goal'); showRings(); if (w.scale === 'hand' && w.parts.shroud) refitShroud(w); if (pt.std === 'shroud') { for (const c of [...pt.mesh.children]) if (c.userData.shroud) pt.mesh.remove(c); for (const s of partGeo(null, {}, 'hand', 'shroud')) pt.mesh.add(geoMesh(s, weaponMat(specMat(s) || 'std'))); pt._lie = null; }
 }
 function quickStrip() {
   if (!S.mode) return; if (!S.skill.screw) return say('Быстрая разборка откроется, когда рука запомнит момент: шесть винтов в зелёную зону.', 'error');
@@ -874,7 +877,7 @@ function takeOff() {
   let it = w.item; const sig = signature(w);
   if (!it) { it = { no: S.serial++, scale: sc, rev: 1, sig, log: [] }; S.items.push(it); }
   else if (it.sig !== sig) { it.rev++; it.sig = sig; it.measured = null; it.proof = null; it.stamp = null; it.broken = null; journal(`${it.name} №${it.no}: изменена сборка, редакция ${it.rev}.`); }
-  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
+  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c); it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
   it.mag = c.st.mag || 0; it.ammo = it.ammo === undefined || it.sig !== sig ? it.mag : Math.min(it.ammo, it.mag); it.wear = it.wear || 0;
   w.item = it; it.group = w.group; mark('pass'); lookCollapse(w); putPlate(it);

@@ -13,7 +13,7 @@ const SC = {
   hand: {
     id: 'hand', u: 1, cal: [5.7, 9, 12.7], calM: [.002, .0075, .042], vInf: [1100, 620, 1150], Lc: [.14, .09, .32], P: [320, 240, 370],
     barrel: [.06, 1.1, .02], rails: [.3, 1.1, .05], stock: [.12, .36, .02], capU: 25e3, slugM: .02, emitU: 1.2, coolU: .22, heat0: 4, coilU: [400, 1200],
-    rate: [45, 320, 700], torque: .9, spreadAt: 25, chamber: .035, railTau: .4, life: 8000, railLife: 160, size: ['пистолетный', 'карабинный', 'тяжёлый'],
+    rate: [45, 320, 700], torque: .9, spreadAt: 25, chamber: .035, railTau: .4, life: 8000, railLife: 160, size: ['малая', 'средняя', 'большая'],   // v4: a frame has a size class, not a role
   },
   ship: {
     id: 'ship', u: 4, cal: [20, 30, 40], calM: [.1, .36, .9], vInf: [1100, 1150, 1100], Lc: [.9, 1.3, 1.8], P: [300, 330, 380],
@@ -38,6 +38,8 @@ const STD = {
   cellS: { name: 'Ячейка питания СТ-ЯП3', scale: 'ship', slot: 'power', rate: 4000, kg: 90 },
   cellS2: { name: 'Ячейка питания СТ-ЯП4', scale: 'ship', slot: 'power', rate: 12000, kg: 220 },
   dir: { name: 'Директор наводки СТ-Д', scale: 'ship', slot: 'optic', zoom: 12, kg: 40 },
+  // v4: the shroud is fitted last and takes its length and shape from what already stands in the frame (ТЗ 4.5)
+  shroud: { name: 'Кожух СТ-К', scale: 'hand', slot: 'shroud', kg: .3 },
 };
 const STD_HAND = ['mag57', 'mag9', 'mag127', 'magS', 'cell', 'cell2', 'scope', 'scope8'], STD_SHIP = ['belt', 'cass', 'cellS', 'cellS2', 'dir'];
 
@@ -61,9 +63,10 @@ const SOCK = {
   feed: { name: 'гнездо подачи', acc: ['feed'] }, power: { name: 'гнездо питания', acc: ['power'] }, cap: { name: 'гнездо накопителя', acc: ['cap'] },
   aux: { name: 'нижнее гнездо', acc: ['cap', 'cooler'] }, cool: { name: 'гнездо радиатора', acc: ['cooler'] }, logic: { name: 'гнездо платы', acc: ['logic'] },
   optic: { name: 'гнездо прицела', acc: ['optic'] }, stock: { name: 'гнездо приклада', acc: ['stock'] }, muzzle: { name: 'дульное гнездо', acc: ['brake', 'coil', 'lens'] },
+  shroud: { name: 'гнездо кожуха', acc: ['shroud'] },
 };
 function housingDef(scale, size) {
-  if (scale === 'hand') { const L = H_LAYOUT[size]; return { k: 1, dims: L.dims, grip: L.grip, max: L.max, trig: L.trig, so: L.so }; }
+  if (scale === 'hand') { const L = H_LAYOUT[size]; return { k: 1, dims: L.dims, grip: L.grip, max: L.max, trig: L.trig, so: Object.assign({}, L.so, { shroud: [0, L.dims[1] / 2, 0, 0, 1, 0] }) }; }
   const L = H_LAYOUT[3], k = SHIP_K[size], so = {};
   for (const id in L.so) if (id !== 'stock') { const s = L.so[id]; so[id] = [s[0] * k, s[1] * k, s[2] * k, s[3], s[4], s[5]]; }
   return { k, dims: L.dims.map(v => v * k), grip: null, max: SC.ship.barrel[1], trig: L.trig.map(v => v * k), so };
@@ -72,7 +75,7 @@ function housingDef(scale, size) {
 // ---------- made parts ----------
 // p = params. Every type knows its name, mass, machine time, geometry, screws, ports and what socket it sits in.
 const TYPES = {
-  housing: { name: 'Корпус', slot: null, params: [{ k: 'size', name: 'Размер', opts: [1, 2, 3] }], unlock: 1 },
+  housing: { name: 'Рама', slot: null, params: [{ k: 'size', name: 'Размер', opts: [1, 2, 3] }], unlock: 1 },
   barrel: { name: 'Ствол', slot: 'barrel', params: [{ k: 'cal', name: 'Калибр', opts: [0, 1, 2] }, { k: 'len', name: 'Длина', range: 'barrel' }], unlock: 2 },
   action: { name: 'Затвор', slot: 'action', params: [{ k: 'kind', name: 'Тип', opts: [0, 1, 2] }], unlock: 2 },
   brake: { name: 'Дульный тормоз', slot: 'muzzle', params: [{ k: 'ports', name: 'Окна', min: 2, max: 6, step: 1 }], unlock: 3 },
@@ -105,7 +108,7 @@ function defaultParams(type, scale) {
 function partName(type, p, scale) {
   const len = v => scale === 'hand' ? Math.round(v * 100) + ' см' : fmt(v, 1) + ' м';
   switch (type) {
-    case 'housing': return scale === 'hand' ? `Корпус ${SC.hand.size[p.size - 1]}` : `Лафет ${SC.ship.size[p.size - 1]}`;
+    case 'housing': return scale === 'hand' ? `Рама Р-${p.size}, ${SC.hand.size[p.size - 1]}` : `Лафет ${SC.ship.size[p.size - 1]}`;
     case 'barrel': return `Ствол ${calName(scale, p.cal)}, ${len(p.len)}`;
     case 'action': return `Затвор ${ACTION_NAMES[p.kind]}`;
     case 'emitter': return `Эмиттер, ${p.turns} витк${p.turns < 5 ? 'а' : 'ов'}`;
@@ -163,6 +166,7 @@ function partGeo(type, p, scale, std) {
   if (std) {
     const d = STD[std];
     if (d.slot === 'feed') { const h = (d.slug ? .09 : .05 + Math.min(d.cap, 30) * .0018) * u * (scale === 'ship' ? .5 : 1); g.push(['b', .022 * u * (scale === 'ship' ? 2.4 : 1), h, .034 * u * (scale === 'ship' ? 2 : 1), 0, -h / 2, 0, 'std']); if (d.slug) g.push(['b', .024 * u, .008 * u, .036 * u, 0, -h * .2, 0, 'copper']); }
+    else if (d.slot === 'shroud') { for (let i = 0; i < 3; i++) g.push(['b', .05, .009, .15 - i * .02, 0, .0045 + i * .011, 0, i === 1 ? 'black' : 'std']); }   // folded: three panel sets, it opens out on the frame
     else if (d.slot === 'power') { const big = std === 'cell2' || std === 'cellS2', w = (big ? .055 : .045) * u, h = (big ? .06 : .05) * u, l = (big ? .12 : .09) * u; g.push(['b', w, h, l, 0, -h / 2, 0, 'std'], ['b', w * .6, .004 * u, l * .25, 0, -h - .001 * u, -l * .2, 'lamp']); }
     else { const l = (std === 'scope8' ? .2 : .14) * u * (scale === 'ship' ? .9 : 1), r = (scale === 'ship' ? .05 : .013 * u); g.push(['c', r, l, 0, r + .012 * u, 0, 'z', 'black'], ['c', r * 1.3, .03 * u, 0, r + .012 * u, -l / 2, 'z', 'black'], ['b', .01 * u, .014 * u, .01 * u, 0, .007 * u, -l * .25, 'steel'], ['b', .01 * u, .014 * u, .01 * u, 0, .007 * u, l * .25, 'steel'], ['c', r * .9, .003 * u, 0, r + .012 * u, -l / 2 - .016 * u, 'z', 'glass']); }
     return g;
@@ -493,15 +497,61 @@ function statRows(c, scale) {
   }
   return r;
 }
+// ---------- the role comes from the parts (ТЗ 4.5, решение Лёши 3): nobody chooses it, the frame does not set it ----------
+// What decides: the way it shoots (bullet, beam, slug on rails, coil-boosted bullet), the barrel's length and bore, the
+// action, a stock, the optic. The frame keeps only its size class and mounting: how many sockets and how long a barrel.
+const ROLE_NOUN = { 'Короткоствольное': 'Пистолет', 'Пистолет-пулемёт': 'Пистолет-пулемёт', 'Штурмовое': 'Автомат', 'Карабинное': 'Карабин', 'Снайперское': 'Винтовка', 'Пулемётное': 'Пулемёт', 'Дробовое': 'Дробовик' };
+function weaponRole(w, c) {
+  c = c || compute(w); const P = w.parts, B = P.barrel; if (!c.mode || !B) return null;
+  if (w.scale === 'ship') return { kin: 'Автопушка', hyb: 'Гаусс-пушка', beam: 'Лазерная батарея', rail: 'Рельсовое орудие' }[c.mode];
+  const L = B.type === 'emitter' ? emitterLen(B.p, 'hand') : B.p.len, stock = !!P.stock, zoom = P.optic ? STD[P.optic.std].zoom : 0;
+  if (c.mode === 'beam') return 'Лучевое';
+  if (c.mode === 'rail') return L >= .5 ? 'Рельсовое длинное' : 'Рельсовое короткое';
+  if (c.mode === 'hyb') return 'Гаусс';
+  const auto = P.action && P.action.p.kind === 2;
+  if (L < .22 && !stock) return auto ? 'Пистолет-пулемёт' : 'Короткоствольное';
+  if (B.p.cal === 2 && L <= .4) return 'Дробовое';
+  if (L >= .55 || zoom >= 8) return auto ? 'Пулемётное' : 'Снайперское';
+  if (auto) return L < .3 ? 'Пистолет-пулемёт' : 'Штурмовое';
+  return 'Карабинное';
+}
 function weaponClass(w, c) {
   const H = w.housing, B = w.parts.barrel, h = w.scale === 'hand', sz = H ? H.p.size : 1;
   if (!c.mode) return h ? 'Заготовка' : 'Лафет';
   if (!h) return { kin: `Автопушка ${SC.ship.size[sz - 1]} ${calName('ship', B.p.cal)}`, hyb: `Гаусс-пушка ${SC.ship.size[sz - 1]}`, beam: `Лазерная батарея ${SC.ship.size[sz - 1]}`, rail: `Рельсовое орудие ${SC.ship.size[sz - 1]}` }[c.mode];
-  const kind = c.mode === 'beam' ? ['Лазерный пистолет', 'Лазерный карабин', 'Лазерная винтовка'][sz - 1]
-    : c.mode === 'rail' ? ['Рельсовый пистолет', 'Рельсовый карабин', 'Рельсотрон'][sz - 1]
-    : c.mode === 'hyb' ? ['Гаусс-пистолет', 'Гаусс-карабин', 'Гаусс-винтовка'][sz - 1]
-    : (B.p.cal === 2 ? ['Ручная пушка', 'Карабин', 'Винтовка'] : ['Пистолет', w.parts.action && w.parts.action.p.kind === 2 ? 'Автомат' : 'Карабин', 'Винтовка'])[sz - 1];
-  return kind + (c.mode === 'kin' || c.mode === 'hyb' ? ' ' + calName('hand', B.p.cal) : '');
+  const role = weaponRole(w, c), long = !!w.parts.stock || (B.type === 'emitter' ? emitterLen(B.p, 'hand') : B.p.len) >= .4;
+  if (c.mode === 'beam') return long ? 'Лазерный карабин' : 'Лазерный пистолет';
+  if (c.mode === 'rail') return B.p.len >= .8 ? 'Рельсотрон' : long ? 'Рельсовый карабин' : 'Рельсовый пистолет';
+  if (c.mode === 'hyb') return (long ? 'Гаусс-карабин ' : 'Гаусс-пистолет ') + calName('hand', B.p.cal);
+  return ROLE_NOUN[role] + ' ' + calName('hand', B.p.cal);
+}
+// The shroud: grip panels always, and a fore part that the role shapes: a slide over a short barrel, a handguard on an
+// assault gun, a slim one with folded bipod legs on a long rifle, a pump on a big-bore short gun, a heat jacket on a beam,
+// slab sides along rails, rings along a coil gun. Lengths follow the barrel now in the frame; specs are in frame space.
+function shroudSpec(w) {
+  const H = housingDef('hand', w.housing.p.size), [fw, fh, fl] = H.dims, out = [], role = weaponRole(w) || 'Карабинное', B = w.parts.barrel;
+  out.push(['b', fw * 1.25, H.grip[1] * .8, .05, 0, -fh / 2 - H.grip[1] * .5 + .006, H.grip[0] + .008]);   // grip panels
+  out.push(['b', fw * 1.08, .006, fl * .7, 0, fh / 2 + .004, -fl * .05]);   // top cover over the frame, low: the action stays reachable
+  if (!B) return { role, specs: out };
+  const so = H.so.barrel, c = SC.hand.cal[B.p.cal] / 1000, ro = B.type === 'barrel' ? c * 1.2 + .002 : .02, L = B.type === 'emitter' ? emitterLen(B.p, 'hand') : B.p.len;
+  const z0 = so[2] - Math.min(SC.hand.chamber, L * .35) - .006, y = so[1];
+  const tube = (r, f, at = 0) => { const zs = z0 - at * L, len = Math.max(.01, L * f - (so[2] - z0) - at * L); out.push(['c', r, len, 0, y, zs - len / 2, 'z']); };
+  const boxL = (w2, h2, f, dy = 0) => { const len = Math.max(.01, L * f - (so[2] - z0)); out.push(['b', w2, h2, len, 0, y + dy, z0 - len / 2]); };
+  switch (role) {
+    case 'Короткоствольное': boxL(fw * 1.02, ro * 2.6, 1.0, ro * .35); break;
+    case 'Пистолет-пулемёт': tube(ro * 2.5, .62); out.push(['b', .014, .05, .018, 0, y - ro * 2.5 - .025, z0 - L * .22]); break;
+    case 'Штурмовое': boxL(fw * 1.12, ro * 3.2, .72); for (let z = z0 - .01; z > z0 - (L * .72 - (so[2] - z0)) + .01; z -= .016) out.push(['b', fw * .5, .004, .006, 0, y + ro * 1.6 + .002, z]); break;
+    case 'Карабинное': boxL(fw * 1.05, ro * 2.8, .6); break;
+    case 'Снайперское': tube(ro * 1.9, .85); for (const s of [-1, 1]) out.push(['b', .004, .004, .14, s * .009, y - ro * 1.9 - .004, z0 - L * .6]); break;
+    case 'Пулемётное': tube(ro * 2.7, .9); out.push(['b', .01, .04, .006, 0, y + ro * 2.7 + .02, z0 - .02], ['b', .01, .006, .11, 0, y + ro * 2.7 + .04, z0 - .075], ['b', .01, .04, .006, 0, y + ro * 2.7 + .02, z0 - .13]); break;
+    case 'Дробовое': tube(ro * 1.15, .82, .06); { const len = L * .34, zc = so[2] - L * .48; out.push(['c', ro * 2.9, len, 0, y - ro * .3, zc, 'z']); } break;
+    case 'Лучевое': { const len = L; out.push(['b', .05, .05, len * .96, 0, y, so[2] - len * .5]); for (const dx of [-.014, 0, .014]) out.push(['b', .004, .022, len * .8, dx, y + .036, so[2] - len * .5]); } break;
+    // rails: a tall slab-sided box, open on top, a brace at the muzzle: a long flat rectangle from the side
+    case 'Рельсовое длинное': case 'Рельсовое короткое': { const len = L * .95; for (const s of [-1, 1]) out.push(['b', .005, .1, len, s * .031, y - .012, so[2] - len / 2 - .01]); out.push(['b', .062, .005, len, 0, y - .062, so[2] - len / 2 - .01], ['b', .066, .11, .012, 0, y - .012, so[2] - len - .01]); } break;
+    // coil gun: big rings strung on a spine over the barrel, a stepped outline from the side
+    case 'Гаусс': { const run = L - (so[2] - z0); out.push(['b', .008, .008, run, 0, y + .036, z0 - run / 2]); for (let i = 0; i < 5; i++) out.push(['t', .032 - i * .003, .006, 0, y, z0 - run * (.1 + i * .2), 'z']); } break;
+  }
+  return { role, specs: out };
 }
 // proof at 125%: every way it can fail names the part
 function proofEval(w, c) {
@@ -583,3 +633,11 @@ function buildPartMesh(type, scale, stdId, p, mat, q, ghost) {
 function sizeOf(o) { const b = new T.Box3().setFromObject(o), v = new T.Vector3(); b.getSize(v); return v; }
 // put an object down so that its lowest point sits at height y (object must have no parent transform yet)
 function restOn(o, x, y, z) { o.position.set(0, 0, 0); o.updateMatrixWorld(true); const b = new T.Box3().setFromObject(o); o.position.set(x - (b.min.x + b.max.x) / 2, y - b.min.y + .002, z - (b.min.z + b.max.z) / 2); return o; }
+// build the fitted shroud on its part mesh: the old panels go, the new ones follow the frame and what is in it
+const SHROUD_M = { panel: std({ color: 0x2a2d31, metalness: .15, roughness: .7, envMapIntensity: 1.4 }), slide: std({ color: 0x33373c, metalness: .7, roughness: .42, envMapIntensity: 2 }) };
+function refitShroud(w, pt, ghostMat) {
+  pt = pt || w.parts.shroud; if (!pt || !w.housing) return null; const { role, specs } = shroudSpec(w), so = housingDef('hand', w.housing.p.size).so.shroud;
+  for (const c of [...pt.mesh.children]) if (c.isMesh && !c.userData.fixture) pt.mesh.remove(c);
+  specs.forEach((s, i) => { const m = geoMesh(s, ghostMat || (role === 'Короткоствольное' && i === 2 ? SHROUD_M.slide : SHROUD_M.panel)); if (s[0] === 't') m.position.set(s[3] - so[0], s[4] - so[1], s[5] - so[2]); else if (s[0] === 'c') m.position.set(s[3] - so[0], s[4] - so[1], s[5] - so[2]); else m.position.set(s[4] - so[0], s[5] - so[1], s[6] - so[2]); m.userData.shroud = 1; if (ghostMat) { m.castShadow = false; m.receiveShadow = false; } pt.mesh.add(m); });
+  pt.role = role; pt._ext = null; return role;
+}

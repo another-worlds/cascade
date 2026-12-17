@@ -8,7 +8,7 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
  const ev=(f,a)=>p.evaluate(f,a);const frames=n=>ev(n=>new Promise(r=>{let k=0;const f=()=>{if(++k>=n)r();else requestAnimationFrame(f);};requestAnimationFrame(f);}),n);
  const REP=process.env.REPORT;if(REP)fs.mkdirSync(REP,{recursive:true});
  // REPORT=<dir>: a JPEG copy of every frame that is not a helper (no _nogun) for the report folder
- const shot=async n=>{await frames(4);const buf=await p.screenshot({type:'png'});fs.writeFileSync(OUT+'/'+n+'.png',buf);if(REP&&!/_nogun$/.test(n))fs.writeFileSync(REP+'/'+n+'.jpg',await p.screenshot({type:'jpeg',quality:82}));return PNG.sync.read(buf);};
+ const SHEET=[];const shot=async n=>{await frames(4);const buf=await p.screenshot({type:'png'});fs.writeFileSync(OUT+'/'+n+'.png',buf);if(!/_nogun$/.test(n))SHEET.push([n,(await p.screenshot({type:'jpeg',quality:70})).toString('base64')]);if(REP&&!/_nogun$/.test(n))fs.writeFileSync(REP+'/'+n+'.jpg',await p.screenshot({type:'jpeg',quality:82}));return PNG.sync.read(buf);};
  await p.click('#go');await sleep(800);await ev(helpers);await p.mouse.move(960,540);
  // ---- HUD: 3D share, overlaps, text size and the central third (ТЗ 5: строка 18–24 px, заголовки ≤28, ничего в центральной трети, кроме подписи у курсора)
  const layout=()=>ev(()=>{const vw=innerWidth,vh=innerHeight,ids=['goal','bench','course','keys','tools','say','pipLens','pipScope','pipCam','hand','meter','mpanel','ledger','heroCard'],rects={};
@@ -74,7 +74,7 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
   await frames(8);await shot('strip_model');
   await ev(()=>{const G=__SLICE;let k=0;while(G.STRIP.on&&k++<300)G.tick(.05);G.tick(1.5);});await frames(8);await shot('strip_contours');
   M.strip=await ev(()=>({dur:__SLICE.STRIP.dur,ghosts:__SLICE.STRIP.ghosts?Object.keys(__SLICE.STRIP.ghosts.by).length:0,rack:__SLICE.STRIP.plan.parts.every(([,p])=>__SLICE.S.tray.hand.includes(p))}));
-  ok('3 разбор модели из 8 деталей в центре 5–10 с, детали на стойке, контуры в гнёздах',M.strip.dur>=5&&M.strip.dur<=10&&M.strip.rack&&M.strip.ghosts===8,JSON.stringify(M.strip));}
+  ok('3 разбор модели из 8 деталей в центре 5–10 с, детали на стойке, контуры в гнёздах',M.strip.dur>=5&&M.strip.dur<=10&&M.strip.rack&&M.strip.ghosts>=8,JSON.stringify(M.strip));}
  // ---- the rack full of variants: a socket chosen lights its rows, a hovered variant shows its contour on the weapon
  if(ONLY.includes('rack')){
   await ev(()=>{const G=__SLICE,S=G.S;if(S.mode)G.exitBench();while(S.hand.length)G.returnHand();H.bench('hand');if(S.wpn.hand.housing){S.skill.screw=true;G.quickStrip();G.tick(2);G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);}G.exitBench();
@@ -84,6 +84,26 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
    const bar=S.tray.hand.find(p=>p.type==='barrel'&&p.p.cal===0);G.rackHover('tray:'+bar.uid);G.tick(.3);});
   await frames(20);await shot('rack_variants');M.rack={gap:await ev(()=>__SLICE.rackGap()),lit:await ev(()=>__SLICE.rackLit()),ghost:await ev(()=>__SLICE.rackGhostNow()),layout:await layout()};
   ok('4 стойка: зазор между деталями ≥1 см, выбранное гнездо зажигает свой ряд, наведение даёт контур',M.rack.gap.min>=10&&M.rack.lit.join()==='feed'&&!!M.rack.ghost,`зазор ${M.rack.gap.min} мм на ${M.rack.gap.n} деталях, горит ${M.rack.lit.join()}, контур ${M.rack.ghost}`);}
+ // ---- roles (ТЗ 4.5): six role weapons, one side view each in an orthographic camera at one scale, flat white masks;
+ // the pairwise difference |A xor B| / |A or B| must be at least 15%. A strip of the six silhouettes goes to the report.
+ if(ONLY.includes('roles')){
+  const R6=await ev(()=>{const G=__SLICE,S=G.S,T=THREE,out=[];if(S.mode)G.exitBench();while(S.hand.length)G.scrapAct();H.bench('hand');if(S.wpn.hand.housing){S.skill.screw=true;G.quickStrip();G.tick(2);G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);}G.exitBench();
+   for(const k of ['pistol','automat','laser','rail','gauss','sniper']){const w=H.role(k);const it=G.takeOff();out.push({k,role:it.role,name:it.name});G.scrapAct&&0;window['IT_'+k]=it;S.hand.pop();G.tick(.1);}
+   const R=__R,W=640,Hh=200,rt=new T.WebGLRenderTarget(W,Hh),cam=new T.OrthographicCamera(-1.4,.6,.31,-.25,.01,10);cam.position.set(-2,0,0);cam.lookAt(0,0,0);const white=new T.MeshBasicMaterial({color:0xffffff});const masks=[];
+   for(const o of out){const sc=new T.Scene();sc.overrideMaterial=white;const g=window['IT_'+o.k].group.clone(true);g.position.set(0,0,0);g.rotation.set(0,0,0);g.scale.setScalar(1);g.traverse(c=>{if(c.isSprite||c.isLine)c.visible=false;});sc.add(g);R.setRenderTarget(rt);R.setClearColor(0x000000,1);R.clear();R.render(sc,cam);const px=new Uint8Array(W*Hh*4);R.readRenderTargetPixels(rt,0,0,W,Hh,px);R.setRenderTarget(null);const m=new Uint8Array(W*Hh);let n=0;for(let i=0;i<W*Hh;i++){m[i]=px[i*4]>128?1:0;n+=m[i];}masks.push({k:o.k,m,n});}
+   const pairs=[];for(let i=0;i<masks.length;i++)for(let j=i+1;j<masks.length;j++){let x=0,u=0;const a=masks[i].m,b=masks[j].m;for(let q=0;q<a.length;q++){if(a[q]||b[q])u++;if(a[q]!==b[q])x++;}pairs.push({a:masks[i].k,b:masks[j].k,diff:+(x/u*100).toFixed(1)});}
+   // the strip for the report: six silhouettes in two rows of three, with the role written under each
+   const cv=document.createElement('canvas');cv.width=1920;cv.height=560;const g2=cv.getContext('2d');g2.fillStyle='#141b25';g2.fillRect(0,0,1920,560);
+   masks.forEach((mk,i)=>{const id=g2.createImageData(W,Hh);for(let q=0;q<W*Hh;q++){const y=Hh-1-Math.floor(q/W),x=q%W,p=(y*W+x)*4,v=mk.m[q];id.data[p]=v?232:22;id.data[p+1]=v?228:28;id.data[p+2]=v?218:38;id.data[p+3]=255;}g2.putImageData(id,(i%3)*640,Math.floor(i/3)*280);g2.fillStyle='#8fd3e0';g2.font='600 20px IBM Plex Sans Condensed, sans-serif';g2.fillText(out[i].role+' · '+out[i].name,(i%3)*640+16,Math.floor(i/3)*280+232);});
+   return {out,pairs,png:cv.toDataURL('image/png').split(',')[1]};});
+  fs.writeFileSync(OUT+'/roles_silhouettes.png',Buffer.from(R6.png,'base64'));if(REP)fs.writeFileSync(REP+'/roles_silhouettes.png',Buffer.from(R6.png,'base64'));
+  M.roles={out:R6.out,pairs:R6.pairs};const mn=R6.pairs.reduce((m,p)=>p.diff<m.diff?p:m);
+  ok('5 шесть ролей из деталей, силуэты различимы: попарная разница масок ≥15%',new Set(R6.out.map(o=>o.role)).size===6&&mn.diff>=15,`роли: ${R6.out.map(o=>o.role).join(', ')}; наименьшая разница ${mn.diff}% (${mn.a}–${mn.b})`);
+  await ev(()=>{const G=__SLICE,S=G.S;while(S.hand.length)S.hand.pop();H.bench('hand');if(S.wpn.hand.housing){S.skill.screw=true;G.quickStrip();G.tick(2);G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);}H.role('automat');G.tick(1);});await frames(20);await shot('shroud_automat');}
+ // one contact sheet of every frame, 640×360 each, for a quick look (full frames stay in OUT)
+ if(SHEET.length){const b64=await ev(async L=>{const c=document.createElement('canvas'),cols=3,rows=Math.ceil(L.length/cols);c.width=640*cols;c.height=360*rows;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
+   for(let i=0;i<L.length;i++){const im=new Image();im.src='data:image/jpeg;base64,'+L[i][1];await im.decode();const x=(i%cols)*640,y=Math.floor(i/cols)*360;g.drawImage(im,x,y,640,360);g.fillStyle='rgba(0,0,0,.7)';g.fillRect(x,y,260,24);g.fillStyle='#ffd27a';g.font='600 16px monospace';g.fillText(L[i][0],x+6,y+17);}
+   return c.toDataURL('image/jpeg',.8).split(',')[1];},SHEET);fs.writeFileSync(OUT+'/sheet.jpg',Buffer.from(b64,'base64'));}
  M.log=log.slice(0,30);fs.writeFileSync(OUT+'/metrics.json',JSON.stringify(M,null,1));
  for(const r of R)console.log(r[0],'·',r[1],'·',r[2]===undefined?'':r[2]);const f=R.filter(r=>r[0]==='FAIL').length;console.log(f?`FAILED ${f} of ${R.length}`:`ALL ${R.length} PASS`);
  await b.close();srv.close();process.exit(f?1:0);})().catch(e=>{console.error(e);process.exit(2);});

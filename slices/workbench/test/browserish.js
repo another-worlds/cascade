@@ -26,6 +26,9 @@ const G = window.__SLICE, S = G.S;
 let now = 0; const frames = n => { for (let i = 0; i < n; i++) { now += 16.7; const q = raf; raf = []; q.forEach(f => f(now)); } };
 const btn = ds => ({ closest: () => ({ dataset: ds }), dataset: ds });
 const fire = (k, e) => (handlers[k] || []).forEach(f => f(Object.assign({ preventDefault() {}, stopPropagation() {}, button: 0, clientX: 640, clientY: 360, movementX: 0, movementY: 0, code: '', repeat: false, shiftKey: false, target: { checked: true, closest: () => null, dataset: {} } }, e)));
+// a machine run is a wait: 30 real frames keep the browser path (render, PiP, panels) under test, the rest of the wait
+// goes through the game's own update without drawing; the same logic, without repeating the same frame thousands of times
+const machineWait = sec => { frames(30); G.tick(Math.max(0, sec - .5)); frames(5); };
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m, S.log.slice(-2)); } else console.log('ok  ', m); };
 // the stage's own mode classes must not collide with a panel's class: '.bench{display:none}' once hid the whole game at the bench
 { const html = fs.readFileSync(path.join(page, 'index.html'), 'utf8'), css = html.slice(html.indexOf('<style>'), html.indexOf('</style>')), js = fs.readFileSync(path.join(page, 'weapons.js'), 'utf8');
@@ -53,13 +56,13 @@ fire('all:change'); frames(2);
 // machine panel through its buttons
 G.takeBin('steel', 1); G.openMachine('mill_s'); frames(2); ok(S.panel && S.panel.mid === 'mill_s', 'machine panel open');
 fire('mpanel:click', { target: btn({ o: 'size:1' }) }); fire('mpanel:input', { target: { dataset: { r: 'x' }, value: 1, max: 2 } }); fire('mpanel:click', { target: btn({ go: '1' }) });
-ok(G.machines.mill_s.job, 'machine started from panel'); frames(60 * 14);
+ok(G.machines.mill_s.job, 'machine started from panel'); machineWait(14);
 G.takeMachinePart(G.machines.mill_s.out[0].uid); frames(3);
 // lathe barrel via a range slider
 G.takeBin('steel', 1); G.openMachine('lathe_s'); fire('mpanel:click', { target: btn({ t: 'barrel' }) }); frames(1);
-fire('mpanel:input', { target: { dataset: { r: 'len' }, value: .14, max: .26 } }); fire('mpanel:click', { target: btn({ go: '1' }) }); frames(60 * 12);
+fire('mpanel:input', { target: { dataset: { r: 'len' }, value: .14, max: .26 } }); fire('mpanel:click', { target: btn({ go: '1' }) }); machineWait(12);
 ok(G.machines.lathe_s.out.length, 'barrel made'); G.takeMachinePart(G.machines.lathe_s.out[0].uid); G.takeShelf('mag9');
-G.takeBin('steel', 1); G.openMachine('mill_s'); fire('mpanel:click', { target: btn({ t: 'action' }) }); fire('mpanel:click', { target: btn({ go: '1' }) }); frames(60 * 12); G.takeMachinePart(G.machines.mill_s.out[0].uid);
+G.takeBin('steel', 1); G.openMachine('mill_s'); fire('mpanel:click', { target: btn({ t: 'action' }) }); fire('mpanel:click', { target: btn({ go: '1' }) }); machineWait(12); G.takeMachinePart(G.machines.mill_s.out[0].uid);
 // bench: click through the real raycaster
 G.benchAct('hand'); frames(30); ok(S.mode === 'hand', 'bench mode');
 const W = S.wpn.hand, tray = S.tray.hand;
@@ -84,7 +87,7 @@ G.go(-10.4, 5.8); G.proofAct(); G.proofFire(); frames(160); G.proofAct(); G.stam
 fire('all:change'); frames(3);
 // laser with cables via the port clicks, logic select, beam
 G.returnHand();
-const mk = (mid, ty, p, mat) => { G.takeBin(mat, 1); G.openMachine(mid); G.runMachine(mid, ty, p); frames(60 * 30); return G.machines[mid].out[0] && (G.takeMachinePart(G.machines[mid].out[0].uid), S.hand[S.hand.length - 1].part); };
+const mk = (mid, ty, p, mat) => { G.takeBin(mat, 1); G.openMachine(mid); G.runMachine(mid, ty, p); machineWait(30); return G.machines[mid].out[0] && (G.takeMachinePart(G.machines[mid].out[0].uid), S.hand[S.hand.length - 1].part); };
 const h2 = mk('mill_s', 'housing', { size: 2 }, 'steel'), em = mk('wind_s', 'emitter', { turns: 6 }, 'copper'), co = mk('mill_s', 'cooler', { fins: 8 }, 'copper'), lg = mk('wind_s', 'logic', {}, 'copper'); G.takeShelf('cell');
 G.benchAct('hand'); frames(5); const W2 = S.wpn.hand; G.benchClickTray(h2.uid); frames(20);
 for (const [pt, sock] of [[em, 'barrel'], [co, 'cool'], [lg, 'logic'], [S.tray.hand.find(p => p.std === 'cell'), 'power']]) { G.benchClickTray(pt.uid); frames(2); G.installTo(sock); frames(30); }
@@ -99,7 +102,7 @@ ok(S.hand[S.hand.length - 1].item.measured, 'laser measured; cutoff ' + !!S.flag
 fire('nopip:change', { target: { checked: true } }); frames(3); fire('course:click', { target: btn({ c: 'min' }) }); fire('course:click', { target: btn({ c: 'skip' }) }); frames(3);
 // ship: everything open
 G.returnHand(); frames(2);
-const sh = (mid, ty, p) => { G.takeBin('steel', 1); G.openMachine(mid); G.runMachine(mid, ty, p); frames(60 * 60); G.takeMachinePart(G.machines[mid].out[0].uid); frames(60 * 25); };
+const sh = (mid, ty, p) => { G.takeBin('steel', 1); G.openMachine(mid); G.runMachine(mid, ty, p); machineWait(60); G.takeMachinePart(G.machines[mid].out[0].uid); frames(60 * 25); };
 sh('lathe_b', 'housing', { size: 1 }); sh('lathe_b', 'barrel', { cal: 1, len: 2.6 }); sh('lathe_b', 'action', { kind: 1 }); G.takeHeavyStd('belt'); frames(60 * 25);
 G.benchAct('ship'); frames(10); const WS = S.wpn.ship;
 G.benchClickTray(S.tray.ship.find(p => p.type === 'housing').uid); frames(60);

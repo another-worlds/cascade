@@ -156,10 +156,10 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
   bench('hand'); const i = G.MODELS.findIndex(x => x.key === 'rail'), m = G.BENCH.standSlots[i].item; G.standAct(i); waitAnim();
   ok(W('hand') === m.w && W('hand').housing, 'path 2: the rail model went from the stand into the vise');
   const n = Object.keys(W('hand').parts).length; S.moveLog.length = 0; G.stripModel(); let k = 0; while (G.STRIP.on && k++ < 400) G.tick(.05); waitAnim();
-  ok(n === 8 && !Object.keys(W('hand').parts).length && W('hand').housing, `path 2: ${n} parts laid apart, the frame stays in the vise`);
-  ok(G.STRIP.dur >= 5 && G.STRIP.dur <= 10, 'path 2: the centre lays an 8-part model apart in 5–10 s: ' + G.STRIP.dur.toFixed(1) + ' s');
+  ok(n >= 8 && !Object.keys(W('hand').parts).length && W('hand').housing, `path 2: ${n} parts (8 and the shroud) laid apart, the frame stays in the vise`);
+  ok(G.STRIP.dur >= 5 && G.STRIP.dur <= 10, 'path 2: the centre lays an 8-part model (and its shroud) apart in 5–10 s: ' + G.STRIP.dur.toFixed(1) + ' s');
   ok(G.STRIP.plan.parts.every(([, p]) => S.tray.hand.includes(p)), 'path 2: every part went to the rack, none teleported: ' + S.moveLog.length + ' moves, shortest ' + Math.min(...S.moveLog.map(x => x.dur)));
-  ok(G.STRIP.ghosts && Object.keys(G.STRIP.ghosts.by).length === 8, 'path 2: a contour stands in every empty socket');
+  ok(G.STRIP.ghosts && Object.keys(G.STRIP.ghosts.by).length === n, 'path 2: a contour stands in every empty socket: ' + Object.keys(G.STRIP.ghosts.by).length);
   for (const [sock, p] of G.STRIP.plan.parts.filter(x => x[0] !== 'muzzle').concat(G.STRIP.plan.parts.filter(x => x[0] === 'muzzle'))) { G.benchClickTray(p.uid); G.installTo(sock); waitAnim(); }
   for (const kk in W('hand').parts) screws(W('hand').parts[kk]);
   for (const c of G.STRIP.plan.cables) { G.portClick(c.a[0], c.a[1]); G.portClick(c.b[0], c.b[1]); }
@@ -168,8 +168,29 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
 { // path 3: start from somebody's model and change what you like
   bench('hand'); const m = G.BENCH.standSlots[0].item; G.standAct(0); waitAnim(); G.exitBench();
   const bar2 = make('lathe_s', 'barrel', { cal: 1, len: .18 }); bench('hand'); const old = W('hand').parts.barrel;
-  old.screws.forEach((s, i) => G.torque(old.uid, i, 1, -1)); G.benchClickPart(old.uid); waitAnim(); put(bar2, 'barrel'); screws(bar2);
+  const shr = W('hand').parts.shroud, lenOf = p => { const b = new THREE.Box3().setFromObject(p.mesh); return b.max.x - b.min.x; }, l0 = lenOf(shr);
+  G.benchClickPart(old.uid); ok(W('hand').parts.barrel === old, 'the shroud covers the frame: the barrel does not come out under it');
+  G.benchClickPart(shr.uid); waitAnim(); old.screws.forEach((s, i) => G.torque(old.uid, i, 1, -1)); G.benchClickPart(old.uid); waitAnim(); put(bar2, 'barrel'); screws(bar2); put(shr, 'shroud');
+  ok(lenOf(shr) > l0 + .05, `the shroud takes the new barrel's length: ${(l0 * 100).toFixed(1)} → ${(lenOf(shr) * 100).toFixed(1)} cm`);
   const it = G.takeOff(); ok(it === m && it.rev === 2 && it.w.parts.barrel === bar2, 'path 3: the pistol model with a new barrel: rev ' + it.rev + ', ' + it.name); G.returnHand(); }
+// ---- v4 stage 5: the role comes from the parts; the frame is a size class; the shroud goes on last (ТЗ 4.5)
+{ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand(); bench('hand'); if (W('hand').housing) { S.skill.screw = true; G.quickStrip(); waitAnim(); G.benchClickPart(W('hand').housing.uid); waitAnim(); } G.exitBench();
+  const builds = { pistol: [1, [['lathe_s', 'barrel', { cal: 1, len: .12 }, 'barrel'], ['mill_s', 'action', { kind: 1 }, 'action']], ['mag9']],
+    automat: [2, [['lathe_s', 'barrel', { cal: 0, len: .42 }, 'barrel'], ['mill_s', 'action', { kind: 2 }, 'action'], ['mill_s', 'stock', { len: .28 }, 'stock']], ['mag57', 'scope']],
+    laser: [2, [['wind_s', 'emitter', { turns: 6 }, 'barrel', 'copper'], ['mill_s', 'cooler', { fins: 8 }, 'cool', 'copper']], ['cell']],
+    rail: [2, [['lathe_s', 'rails', { len: .6 }, 'barrel', 'wcu'], ['mill_s', 'action', { kind: 1 }, 'action'], ['wind_s', 'cap', { size: 3 }, 'cap', 'copper']], ['magS', 'cell2']],
+    gauss: [2, [['lathe_s', 'barrel', { cal: 1, len: .36 }, 'barrel'], ['mill_s', 'action', { kind: 1 }, 'action'], ['wind_s', 'coil', { turns: 4 }, 'muzzle', 'copper']], ['mag9', 'cell']],
+    sniper: [3, [['lathe_s', 'barrel', { cal: 2, len: .7 }, 'barrel'], ['mill_s', 'action', { kind: 0 }, 'action'], ['mill_s', 'stock', { len: .34 }, 'stock']], ['mag127', 'scope8']] };
+  const roles = {}, open0 = S.allOpen; S.allOpen = true;
+  for (const k in builds) { const [size, mk, sd] = builds[k]; const hs = make('mill_s', 'housing', { size }), parts = mk.map(a => [make(a[0], a[1], a[2], a[4] || 'steel'), a[3]]), stds = sd.map(std), sh = std('shroud'); bench('hand'); put(hs); waitAnim();
+    for (const [p, s] of parts.filter(x => x[1] !== 'muzzle')) put(p, s); for (const p of stds) put(p, p.type); for (const [p, s] of parts.filter(x => x[1] === 'muzzle')) put(p, s);
+    G.benchClickTray(sh.uid); G.installTo('shroud'); waitAnim(); screwAll('hand');
+    const w = W('hand'); if (k === 'laser') { const em = w.parts.barrel, ce = w.parts.power, co = w.parts.cool; cable([ce, 'pout'], [em, 'pin']); cable([w.housing, 'trig'], [em, 'sig']); cable([em, 'hout'], [co, 'hin']); }
+    if (k === 'rail') { const r = w.parts.barrel, cp = w.parts.cap, ce = w.parts.power; cable([ce, 'pout'], [cp, 'pin']); cable([cp, 'pout'], [r, 'pin']); cable([w.housing, 'trig'], [cp, 'sig']); }
+    if (k === 'gauss') { const co = w.parts.muzzle, ce = w.parts.power; cable([ce, 'pout'], [co, 'pin']); cable([w.housing, 'trig'], [co, 'sig']); }
+    const it = G.takeOff(); roles[k] = it && it.role; console.log('   role', k, '→', it && it.role, '·', it && it.name); G.scrapAct(); }
+  S.allOpen = open0;
+  ok(Object.values(roles).every(Boolean) && new Set(Object.values(roles)).size === 6, 'six weapons get six roles in their passports, nobody chose them: ' + Object.values(roles).join(', ')); }
 // ---- v4 stage 4: the rack and the variants (ТЗ 4.4)
 if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
 { bench('hand'); if (W('hand').housing) { S.skill.screw = true; G.quickStrip(); waitAnim(); G.benchClickPart(W('hand').housing.uid); waitAnim(); } G.exitBench();
