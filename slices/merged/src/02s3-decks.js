@@ -19,14 +19,7 @@ function stairH(z) { const S2 = DECK.stair; return 1.25 + 3.2 * clamp((S2.zb - z
   for (const s of [-1, 1]) {
     solidBox(Math.min(s * 3.3, s * 3.75), Math.max(s * 3.3, s * 3.75), .55, 4.4, DECK.fwd, DECK.lobby[1], shell(s));                // lower deck, forward of the living deck
     solidBox(Math.min(s * 3.3, s * 3.75), Math.max(s * 3.3, s * 3.75), 4.4, DECK.top, DECK.bridge, -2.3, shell(s));               // upper deck
-    // the outer skin: a wider plate below the upper deck's windows, so the side reads as one hull with the hold
-    // (on the port side it breaks round the airlock's outer hatch, z -6.75..-5.6, where the pirates dock)
-    for (const [z0, z1] of s < 0 ? [[-31.6, -7.0], [-5.35, -2.2]] : [[-31.6, -2.2]]) {
-      box(.3, 7.4, z1 - z0, M.hull, s * 3.9, 4.25, (z0 + z1) / 2, g);
-      box(.08, .9, z1 - z0, M.paint, s * 4.07, 2.4, (z0 + z1) / 2, g);
-      box(.03, .06, z1 - z0, HM.tealGlow, s * 4.06, 4.9, (z0 + z1) / 2, g);
-    }
-    if (s < 0) { box(.3, 3.9, 1.65, M.hull, s * 3.9, 5.75, -6.175, g); box(.3, .7, 1.65, M.hull, s * 3.9, .9, -6.175, g); }   // over and under the hatch
+    // (the outer skin is the lofted hull of 02s4)
   }
   slab(-3.75, 3.75, .55, 1.2, DECK.fwd, DECK.lobby[1], M.hullDark);                       // under the forward lower deck
   slab(-3.3, 3.3, 1.2, 1.24, DECK.fwd, DECK.lobby[1], HM.floor);                            // its floor
@@ -38,9 +31,8 @@ function stairH(z) { const S2 = DECK.stair; return 1.25 + 3.2 * clamp((S2.zb - z
   slab(-3.3, 3.3, 3.9, 4.35, DECK.fwd, DECK.lobby[0], FACES(HM.wall, HM.wall, HM.wall, HM.wall, HM.wall, HM.wall));   // the lower deck's ceiling, forward
   slab(-3.3, S2.x0, 3.9, 4.35, DECK.lobby[0], DECK.lobby[1], HM.wall); slab(S2.x1, 3.3, 3.9, 4.35, DECK.lobby[0], DECK.lobby[1], HM.wall);
   // the roof over the upper deck, its ceiling, and the spine with the turret rings on top (the silhouette's third mass)
-  slab(-3.9, 3.9, DECK.top, DECK.top + .4, DECK.bridge - .3, -2.0, FACES(M.hull, M.hull, M.hull, HM.wall, M.hull, M.hull));
-  { const sp = new T.Mesh(taper(5.2, 1.6, 26, .55, .6), M.hullDark); sp.position.set(0, DECK.top + 1.2, -16); sp.castShadow = true; g.add(sp);
-    for (const z of [-22, -10]) { const r = cyl(1.1, 1.3, .5, M.steel, 20, g); r.position.set(0, DECK.top + 2.2, z); const b = box(.3, .3, 2.2, M.dark, 0, DECK.top + 2.6, z - 1, g); b.castShadow = false; } }
+  slab(-3.3, 3.3, DECK.top, DECK.top + .4, DECK.bridge - .3, -2.0, FACES(M.hull, M.hull, M.hull, HM.wall, M.hull, M.hull));   // inside the skin's roof (02s4)
+  // (the spine and its turrets are in the skin, 02s4)
   // the upper deck's back wall over the hold's front bulkhead, up to the roof
   solidBox(-3.75, 3.75, 4.4, DECK.top, -2.6, -2.3, FACES(M.hull, M.hull, M.hull, M.hull, M.hull, HM.wall));
   // ---------- lower deck: the lobby (the stair) and engineering ----------
@@ -112,18 +104,5 @@ function stairH(z) { const S2 = DECK.stair; return 1.25 + 3.2 * clamp((S2.zb - z
   for (const s of [-1, 1]) slab(s * 3.0 - .02, s * 3.0 + .02, DECK.top - .06, DECK.top - .02, DECK.bridge + .5, -2.8, glow(0xffd4a0, 1.4)).castShadow = false;
   SH.upLights = [];
   for (const z of [-29.2, -24.5, -17, -7]) { const l = new T.PointLight(0xffe2c2, 1.1, 9, 1.7); l.position.set(0, DECK.top - .5, z); g.add(l); SH.upLights.push(l); }
-  // ---------- the chin under the bridge and the long nose (the bridge's own glass nose rides in CKROOT) ----------
-  { const ch = new T.Mesh(taper(5.6, 3.3, 8.6, .5, .55, .6), M.hull); ch.position.set(0, 2.2, -31.4 - 4.3 + .1); ch.castShadow = true; g.add(ch);
-    const kl = new T.Mesh(taper(4.2, .7, 8, .4, 1), M.hullDark); kl.position.set(0, .65, -31.2); kl.castShadow = true; g.add(kl); }
-  // ---------- the engine pods on their pylons (the deck plan's two big pods), alongside the hold: forward of z -2 the port
-  // side is the pirates' docking space at the airlock (06l), so the pods start aft of it ----------
-  for (const s of [-1, 1]) {
-    const pod = new T.Mesh(taper(5.4, 5.0, 20, .6, .7), M.hullDark); pod.position.set(s * 10.2, 4.2, 8); pod.castShadow = true; g.add(pod);
-    const cap = new T.Mesh(taper(5.6, 1.2, 18, .6, 1), M.hull); cap.position.set(s * 10.2, 7.0, 7.5); cap.castShadow = true; g.add(cap);
-    const py = box(5.4, .9, 8, M.hull, s * 7.3, 4.4, 7, g); py.castShadow = true;
-    const ring = new T.Mesh(new T.TorusGeometry(1.9, .14, 10, 32), glow(0x7fc8ff, 2.0)); ring.position.set(s * 10.2, 4.2, 18.05); g.add(ring);
-    const nz = new T.Mesh(new T.CircleGeometry(1.8, 28), new T.MeshBasicMaterial({ color: 0x0 })); nz.position.set(s * 10.2, 4.2, 18.02); g.add(nz);
-    for (let k = 0; k < 4; k++) { const rb = box(5.5, .12, .3, M.steel, s * 10.2, 6.55, 0 + k * 4, g); rb.castShadow = false; }
-    blinker(g, s * 13.0, 4.2, 3, s < 0 ? 0xe2574c : 0x7fd8a0, 1.6, s < 0 ? 0 : .5, 1.1);
-  }
+  // (the chin under the bridge, the pods and their pylons are in the skin, 02s4)
 }
