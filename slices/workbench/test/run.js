@@ -260,7 +260,13 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
   if (W('ship').housing) { for (const k in W('ship').parts) { const p = W('ship').parts[k]; p.screws.forEach((s, j) => G.torque(p.uid, j, 1, -1)); } for (const k of Object.keys(W('ship').parts)) G.benchClickPart(W('ship').parts[k].uid); for (let j = 0; j < 400 && (G.crane.load || (G.crane.anim && G.crane.anim.length) || S.flights.length); j++) G.tick(.1); G.benchClickPart(W('ship').housing.uid); G.tick(1); }
   const m = G.SHIP_STANDING[0]; G.shipStandAct(0); let k = 0; while ((G.crane.load || (G.crane.anim && G.crane.anim.length)) && k++ < 600) G.tick(.1);
   ok(W('ship') === m.w && W('ship').housing, 'the hoist set the ship model from the wall onto the cradle: ' + m.name);
-  G.exitBench(); G.pultAct('pult_test'); G.tick(16); ok(m.measured, 'path 1 at the cradle: the model fires at the hulk at once ' + JSON.stringify(m.measured && Math.round(m.measured.vel || m.measured.beam || 0))); S.allOpen = open0; }
+  G.exitBench(); G.pultAct('pult_test'); G.tick(16); ok(m.measured, 'path 1 at the cradle: the model fires at the hulk at once ' + JSON.stringify(m.measured && Math.round(m.measured.vel || m.measured.beam || 0)));
+  // path 2 and the way back at the cradle: the hoist lays the model apart onto the rack, undo puts it back as it was
+  bench('ship'); const sig0 = m.sig, n = Object.keys(W('ship').parts).length; const busy = () => G.STRIP.on || G.REV.on || G.crane.load || (G.crane.anim && G.crane.anim.length) || W('ship').anim.length || S.flights.length;
+  G.stripModel(); let k2 = 0; while (busy() && k2++ < 3000) G.tick(.1); ok(!Object.keys(W('ship').parts).length && S.tray.ship.length >= n, `the cradle lays the model apart onto its rack: ${n} parts, rack ${S.tray.ship.length}`);
+  ok(S.tray.ship.filter(p => p.kg > 25).every(p => p.mesh.parent && p.mesh.parent !== G.scene || p.drawer), 'heavy parts lie on the rack rows or the bay, carried by the hoist');
+  G.revertBuild(); k2 = 0; while (busy() && k2++ < 3000) G.tick(.1); const it3 = G.takeOff(); ok(it3 === m && it3.sig === sig0, 'undo at the cradle puts the model back as it was: ' + (it3 && it3.name));
+  S.allOpen = open0; }
 // goal/describe never throw for any id
 ['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
 console.log('goal:', G.goal());

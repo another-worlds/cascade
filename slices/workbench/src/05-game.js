@@ -90,7 +90,7 @@ function returnHand() {
   if (h.kind === 'ingot') { if (h.gi === 2) S.stock[h.mat + ':2']++; mark('bins'); sfx('pick'); say(`${MATS[h.mat].name} вернулась на стеллаж.`); }
   else if (h.kind === 'part') {
     if (h.part.std) { sfx('pick'); say(`${h.part.name} вернулся на полку стандарта.`); }
-    else if (trayAdd(h.part.scale, h.part)) { sfx('pick'); say(`${h.part.name} лежит ${h.part.scale === 'hand' ? 'на стойке у малого верстака' : 'на ложементе у стапеля'}.`); }
+    else if (trayAdd(h.part.scale, h.part)) { sfx('pick'); say(`${h.part.name} лежит ${h.part.scale === 'hand' ? 'на стойке у малого верстака' : 'на стеллаж стапеляе у стапеля'}.`); }
     else { S.hand.push(h); return say('Лоток верстака полон: освободи место или сдай деталь в лом.', 'error'); }
   } else if (h.item.model && STANDING.indexOf(h.item) >= 0 && !BENCH.standSlots[STANDING.indexOf(h.item)].item) {
     const i = STANDING.indexOf(h.item); standHang(i, h.item); BENCH.standSlots[i].left = null; sfx('clack'); say(`${h.item.name} снова на стенде моделей.`);
@@ -119,9 +119,8 @@ function takeShelf(sid) {
 function takeHeavyStd(sid) {
   if (!shipOpen()) return say('Корабельный масштаб открывается восьмым уроком курса.', 'error');
   if (craneBusy()) return say('Таль занята: дождись, пока она закончит.', 'error');
-  if (S.tray.ship.length >= 6) return say('Ложемент у стапеля полон.', 'error');
   const pt = makeStd(sid), p = heavyG.localToWorld(heavyPos(STD_SHIP.indexOf(sid)).clone()); p.y += .6;
-  craneToBuffer(pt, p); say(`${pt.name}: ${pt.kg} кг, это больше 25 кг для рук. Таль несёт на ложемент у стапеля.`);
+  craneToBuffer(pt, p); say(`${pt.name}: ${pt.kg} кг, это больше 25 кг для рук. Таль несёт на стеллаж стапеля у стапеля.`);
 }
 function scrapAct() {
   if (!S.hand.length) return say('Лом принимает детали и оружие: материал вернётся на стеллаж.');
@@ -194,9 +193,8 @@ function takeMachinePart(uid) {
   const pt = S.loose[uid]; if (!pt) return;
   if (pt.kg > HEAVY_KG) {
     if (craneBusy()) return say('Таль занята: дождись, пока она закончит.', 'error');
-    if (S.tray.ship.length >= 6) return say('Ложемент у стапеля полон.', 'error');
-    const src = pt.mesh.position.clone(); offMachine(pt); craneToBuffer(pt, src);
-    return say(`${pt.name}: ${pt.kg} кг. Руками до 25 кг, дальше таль: несёт на ложемент у стапеля.`);
+      const src = pt.mesh.position.clone(); offMachine(pt); craneToBuffer(pt, src);
+    return say(`${pt.name}: ${pt.kg} кг. Руками до 25 кг, дальше таль: несёт на стеллаж стапеля у стапеля.`);
   }
   if (!canCarry(pt.kg)) return;
   offMachine(pt); handPush({ kind: 'part', part: pt }); sfx('pick');
@@ -215,6 +213,13 @@ function craneToBuffer(pt, src) {
     { x: dst.x, z: dst.z, y: dst.y + .9, then: () => { craneLoad.remove(pt.mesh); crane.load = null; pt.reserved = false; scene.add(pt.mesh); pt.mesh.position.copy(dst); trayAdd('ship', pt); sfx('thud'); mark('goal'); } },
     { x: dst.x, z: dst.z, y: 4.4 },
   ];
+  mark('goal');
+}
+function craneToRack(pt) {
+  pt.mesh.updateMatrixWorld(true); const src = pt.mesh.getWorldPosition(new T.Vector3()); scene.attach(pt.mesh);
+  S.tray.ship.push(pt); pt.reserved = true; const dst = layoutShip({ dry: true }).get(pt) || new T.Vector3(CR.x, .5, 2); S.tray.ship.splice(S.tray.ship.indexOf(pt), 1);
+  crane.anim = [{ x: src.x, z: src.z, y: 4.4 }, { x: src.x, z: src.z, y: src.y + .6, then: () => { scene.remove(pt.mesh); craneGrab(pt); } }, { x: src.x, z: src.z, y: 4.2 }, { x: dst.x, z: dst.z, y: 3.4 },
+    { x: dst.x, z: dst.z, y: dst.y + .9, then: () => { craneLoad.remove(pt.mesh); crane.load = null; pt.reserved = false; scene.add(pt.mesh); pt.mesh.position.copy(dst); trayAdd('ship', pt); sfx('thud'); } }, { x: dst.x, z: dst.z, y: 4.4 }];
   mark('goal');
 }
 function craneTick(dt) {
@@ -245,7 +250,7 @@ const ROW_OF = { housing: 'frame', barrel: 'barrel', emitter: 'barrel', rails: '
 const roleOf = pt => ROW_OF[pt.std ? STD[pt.std].slot : pt.type] || 'shroud';
 const ROW_SHOW = 3, ROW_GAP = .012;
 function trayAdd(sc, pt) {
-  const t = S.tray[sc]; if (sc === 'ship' && t.length >= 6) return false;
+  const t = S.tray[sc];   // v4.3: no cap at the cradle either: what does not fit a rack row lies on the bay pallet
   t.push(pt); pt.where = 'tray'; pt.mesh.scale.setScalar(1); layoutTray(sc); mark('bench', 'goal'); return true;
 }
 function trayRemove(pt) { const t = S.tray[pt.scale], i = t.indexOf(pt); if (i >= 0) t.splice(i, 1); bunpick(pt.mesh); if (pt.scale === 'ship' && pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); pt.drawer = false; pt.held = false; layoutTray(pt.scale); pt.where = null; }
@@ -345,7 +350,7 @@ function drawerPut(pt, n, q1, o = {}) {
 function unloadHands(sc) {
   let n = 0, left = [];
   const fresh = new Set(S.hand.filter(h => h.kind === 'part' && h.part.scale === sc).map(h => h.part));
-  for (const h of S.hand) { if (h.kind === 'part' && h.part.scale === sc && (sc === 'hand' || S.tray.ship.length < 6)) { S.tray[sc].push(h.part); h.part.where = 'tray'; n++; } else left.push(h); }
+  for (const h of S.hand) { if (h.kind === 'part' && h.part.scale === sc && true) { S.tray[sc].push(h.part); h.part.where = 'tray'; n++; } else left.push(h); }
   S.hand = left; handView(); if (n) { if (sc === 'hand') { for (const pt of fresh) if (pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); layoutTray('hand', { fromHands: fresh }); } else layoutTray(sc); mark('bench', 'goal'); } return n;
 }
 function benchAct(sc) {
@@ -358,12 +363,12 @@ function benchAct(sc) {
   }
   const wrong = S.hand.filter(h => h.kind === 'part' && h.part.scale !== sc).length;
   const n = unloadHands(sc);
-  if (n) { sfx('clack'); say(`${n === 1 ? 'Деталь' : n + ' детали'} на ${sc === 'hand' ? 'коврике' : 'ложементе'}.${wrong ? ' Детали другого масштаба остались в руках.' : ''}`); }
+  if (n) { sfx('clack'); say(`${n === 1 ? 'Деталь' : n + ' детали'} на ${sc === 'hand' ? 'коврике' : 'стеллаж стапеляе'}.${wrong ? ' Детали другого масштаба остались в руках.' : ''}`); }
   enterBench(sc);
 }
 function bufferAct() {
-  if (!shipOpen()) return say('Ложемент для деталей стапеля: откроется восьмым уроком.', 'error');
-  const n = unloadHands('ship'); if (n) { sfx('heavy'); say(`${n === 1 ? 'Деталь' : n + ' детали'} на ложементе. Нажми на стапель, чтобы собирать.`); } else say('Ложемент: сюда таль кладёт тяжёлые детали стапеля, сюда же кладутся лёгкие из рук.');
+  if (!shipOpen()) return say('Стеллаж стапеля для деталей стапеля: откроется восьмым уроком.', 'error');
+  const n = unloadHands('ship'); if (n) { sfx('heavy'); say(`${n === 1 ? 'Деталь' : n + ' детали'} на стеллаж стапеляе. Нажми на стапель, чтобы собирать.`); } else say('Стеллаж стапеля: сюда таль кладёт тяжёлые детали стапеля, сюда же кладутся лёгкие из рук.');
 }
 // ---------- bench mode: the camera goes to the work, the cursor is free ----------
 const BV = { yaw: 0, pitch: .42, dist: .6, swivel: 0, target: new T.Vector3(), saved: null, zoom: 1, fit: null, fitT: 0, off: 0, hy: 0, hp: 0, zk: 1 };
@@ -709,7 +714,7 @@ function craneInstall(w, pt, sock, src) {
   scene.attach(pt.mesh);
   crane.anim = [{ x: src.x, z: src.z, y: 3.4 }, { x: src.x, z: src.z, y: src.y + .6, then: () => { scene.remove(pt.mesh); craneGrab(pt); } }, { x: src.x, z: src.z, y: 3.6 }, { x: dst.x, z: dst.z, y: 3.6 },
     { x: dst.x, z: dst.z, y: dst.y + 1.2, then: () => { craneLoad.remove(pt.mesh); crane.load = null; seat(w, pt, sock); } }, { x: dst.x, z: dst.z, y: 4.4 }];
-  say(`${pt.name}, ${pt.kg} кг: таль поднимает с ложемента и опускает в ${SOCK[sock].name}.`); mark('goal');
+  say(`${pt.name}, ${pt.kg} кг: таль поднимает с стеллаж стапеляа и опускает в ${SOCK[sock].name}.`); mark('goal');
 }
 // screws, ports: little meshes on the part, pickable at the bench
 function addFixtures(w, pt) {
@@ -812,7 +817,8 @@ function uninstall(w, pt) {
   delete w.parts[pt.sock]; w.cables = w.cables.filter(c => { const keep = c.a[0] !== pt.uid && c.b[0] !== pt.uid; if (!keep) { w.group.remove(c.mesh); c.mesh.geometry.dispose(); } return keep; });
   bunpick(pt.mesh); pt.sock = null;
   if (w.scale === 'hand') { armTake(pt, 'off'); armLock(pt, false); pt._onRack = () => armRelease(pt); }
-  if (pt.kg > HEAVY_KG) { trayAdd('ship', pt); } else trayAdd(w.scale, pt);
+  // a heavy part leaves the cradle on the hoist, into its place on the rack; nothing over 25 kg floats (ТЗ принцип 3, ПВ-010)
+  if (pt.kg > HEAVY_KG && !craneBusy()) craneToRack(pt); else if (pt.kg > HEAVY_KG) { scene.attach(pt.mesh); trayAdd('ship', pt); } else trayAdd(w.scale, pt);
   mark('bench', 'goal'); showRings(); if (w.scale === 'hand' && w.parts.shroud) refitShroud(w); if (pt.std === 'shroud') { for (const c of [...pt.mesh.children]) if (c.userData.shroud) pt.mesh.remove(c); for (const s of partGeo(null, {}, 'hand', 'shroud')) pt.mesh.add(geoMesh(s, weaponMat(specMat(s) || 'std'))); pt._lie = null; }
 }
 function quickStrip() {

@@ -167,10 +167,10 @@ const STRIP = { on: false, q: [], t: 0, t0: 0, dur: 0, step: .85, ghosts: null }
 // v4.2 (Alex, 18 Dec: «нужен способ обратно всё собрать… кнопка полного разбора и полного отката»): «разобрать» works on any
 // build, not only a model; `full` takes the frame out of the vise too. At the frontier it is the player's own hands, slower.
 function stripModel(full) {
-  const w = S.wpn.hand;
-  if (S.mode !== 'hand') return say('Сначала положи сборку в тиски.', 'error');
+  const sc = S.mode, w = S.wpn[sc]; STRIP.sc = sc;
+  if (!sc) return say('Сначала положи сборку в тиски или на стапель.', 'error');
   if (!w.housing || (!full && !Object.keys(w.parts).length)) return say('В тисках нечего разбирать.', 'error');
-  if (STRIP.on || REV.on) return; STRIP.full = !!full; STRIP.step = BENCH.tier === 'center' ? .85 : 1.2;
+  if (STRIP.on || REV.on) return; STRIP.full = !!full; STRIP.step = sc === 'ship' ? 1.2 : BENCH.tier === 'center' ? .85 : 1.2;
   if (w.item && w.item.plan) S.lastPlan = { item: w.item, plan: w.item.plan };
   if (S.grab) backToRack(S.grab);
   // remember what stood where, for the contours: the part, its socket and the cables between parts
@@ -181,7 +181,8 @@ function stripModel(full) {
 }
 const SOCK_ORDER = ['barrel', 'action', 'feed', 'power', 'cap', 'aux', 'cool', 'logic', 'optic', 'stock', 'muzzle', 'shroud'];   // install order: the shroud last, so it comes off first
 function stripTick(dt) {
-  if (!STRIP.on) return; const w = S.wpn.hand; STRIP.t -= dt; if (STRIP.t > 0) return;
+  // at the cradle the hoist carries each heavy part to the rack: the next one waits until it is free
+  if (!STRIP.on) return; const w = S.wpn[STRIP.sc || 'hand']; STRIP.t -= dt; if (STRIP.t > 0 || (STRIP.sc === 'ship' && craneBusy())) return;
   const sock = STRIP.q.shift();
   if (!sock && STRIP.full && w.housing) { STRIP.full = false; benchClickPart(w.housing.uid); STRIP.t = STRIP.step; return; }
   if (!sock) { STRIP.on = false; STRIP.dur = S.clock - STRIP.t0; flag('stripped_model'); showModelGhosts(); say(`Разобрано за ${fmt(STRIP.dur, 1)} с. Контуры на раме показывают, куда вернуть каждую деталь. Собирай: нажми на деталь на стойке.`); mark('bench', 'goal', 'course'); return; }
@@ -198,41 +199,41 @@ function stripTick(dt) {
 // another weapon) is named, and the rest is still put back.
 const REV = { on: false, q: [], t: 0 };
 function snapPlan(w) { return { housing: w.housing, parts: Object.keys(w.parts).map(k => [k, w.parts[k]]), cables: w.cables.map(c => [c.a[0], c.a[1], c.b[0], c.b[1], c.link]), logic: Object.assign({}, w.logic) }; }
-function revertPlan() { const w = S.wpn.hand; return (w.item && w.item.plan && { item: w.item, plan: w.item.plan }) || (!w.housing && S.lastPlan) || null; }
+function revertPlan(sc) { const w = S.wpn[sc || S.mode || 'hand']; return (w.item && w.item.plan && { item: w.item, plan: w.item.plan }) || (!w.housing && S.lastPlan) || null; }
 function revertBuild() {
-  const w = S.wpn.hand, R = revertPlan(); if (S.mode !== 'hand') return; if (STRIP.on || REV.on) return;
+  const sc = S.mode, w = sc && S.wpn[sc], R = sc && revertPlan(sc); if (!sc) return; if (STRIP.on || REV.on) return; REV.sc = sc;
   if (!R) return say('Откатывать не к чему: эта сборка ещё не снималась с тисков.', 'error');
   const P = R.plan; if (w.housing && w.housing !== P.housing) return say('В тисках другая рама: сначала разбери всё (кнопка «всё»).', 'error');
   if (S.grab) backToRack(S.grab); clearModelGhosts(); STRIP.plan = null;
-  const q = [], step = BENCH.tier === 'center' ? .45 : .8;
-  if (!w.housing) q.push(() => { if (!S.tray.hand.includes(P.housing)) return say('Рамы этой сборки нет на стойке.', 'error'); trayRemove(P.housing); installHousing(w, P.housing); if (R.item) { w.item = R.item; } });
+  const q = [], step = sc === 'ship' ? .6 : BENCH.tier === 'center' ? .45 : .8, tray = S.tray[sc];
+  if (!w.housing) q.push(() => { if (!tray.includes(P.housing)) return say('Рамы этой сборки нет на стойке.', 'error'); trayRemove(P.housing); if (sc === 'ship') { scene.attach(P.housing.mesh); } installHousing(w, P.housing); if (R.item) { w.item = R.item; } });
   q.push(() => { for (const k of Object.keys(w.parts)) { const pt = w.parts[k]; if (!P.parts.some(([s, p]) => s === k && p === pt)) { for (const c of [...w.cables]) if (c.a[0] === pt.uid || c.b[0] === pt.uid) removeCable(w, c); pt.screws.forEach(s => { s.t = 0; s.state = 'out'; }); uninstall(w, pt); } } });
   const missing = [];
   for (const [sock, pt] of P.parts.filter(x => x[0] !== 'shroud').concat(P.parts.filter(x => x[0] === 'shroud'))) q.push(() => {
-    if (w.parts[sock] === pt) return; if (!S.tray.hand.includes(pt)) { missing.push(lc(pt.name)); return; }
-    pt.held = false; pt.presentSock = null; trayRemove(pt); seat(w, pt, sock); pt.screws.forEach((s, i) => { s.t = .87; s.state = 'ok'; after(.4 + i * .08, () => { screwLook(pt, i); sfx('seat', .4); }); }); after(.6, () => armRelease(pt)); });
+    if (w.parts[sock] === pt) return; if (!tray.includes(pt)) { missing.push(lc(pt.name)); return; }
+    pt.held = false; pt.presentSock = null; if (sc === 'ship' && pt.kg > HEAVY_KG) { const src = pt.mesh.getWorldPosition(new T.Vector3()); trayRemove(pt); craneInstall(w, pt, sock, src); pt.screws.forEach(s => { s.t = .87; s.state = 'ok'; }); return; } trayRemove(pt); seat(w, pt, sock); pt.screws.forEach((s, i) => { s.t = .87; s.state = 'ok'; after(.4 + i * .08, () => { screwLook(pt, i); sfx('seat', .4); }); }); after(.6, () => armRelease(pt)); });
   q.push(() => { for (const [a, ap, b, bp, link] of P.cables) { const A = partByUid(w, a), B = partByUid(w, b); if (!A || !B || w.cables.some(c => c.a[0] === a && c.a[1] === ap && c.b[0] === b && c.b[1] === bp)) continue; const c = { a: [a, ap], b: [b, bp], link, mesh: null }; w.cables.push(c); cableMesh(w, c); } Object.assign(w.logic, P.logic); if (!w.item && R.item) w.item = R.item; sfx('ok'); flag('reverted'); mark('bench', 'goal', 'course');
     say(missing.length ? `Откат: всё на месте, кроме ${missing.join(', ')} — этих деталей нет у верстака.` : `Откат готов: сборка как была${R.item ? ` (${R.item.name}${R.item.model ? ', со стенда' : ' №' + R.item.no})` : ''}.`); });
   REV.q = q; REV.on = true; REV.t = .1; REV.step = step; say('Откат: возвращаю сборку, как она была при последнем снятии с тисков.');
 }
-function revTick(dt) { if (!REV.on) return; REV.t -= dt; if (REV.t > 0) return; const f = REV.q.shift(); if (!f) { REV.on = false; return; } f(); REV.t = REV.step; }
+function revTick(dt) { if (!REV.on) return; REV.t -= dt; if (REV.t > 0 || (REV.sc === 'ship' && craneBusy())) return; const f = REV.q.shift(); if (!f) { REV.on = false; return; } f(); REV.t = REV.step; }
 // contours of what stood in each empty socket: the part's own shape, flat cyan, no shadow; gone once the socket is filled
 function showModelGhosts() {
-  clearModelGhosts(); const w = S.wpn.hand, P = STRIP.plan; if (!P || !w.housing || w.housing.uid !== P.housing) return;
+  clearModelGhosts(); const sc = STRIP.sc || 'hand', w = S.wpn[sc], P = STRIP.plan; if (!P || !w.housing || w.housing.uid !== P.housing) return;
   const g = new T.Group(); g.userData.ghosts = 1; w.group.add(g); STRIP.ghosts = { g, by: {} };
   for (const [sock, pt] of P.parts) {
-    if (w.parts[sock]) continue; let m = pt.std ? buildPartMesh(null, 'hand', pt.std, {}, null, 500, true) : buildPartMesh(pt.type, 'hand', null, pt.p, pt.mat, pt.q, true);
-    if (sock === 'shroud') { m = new T.Group(); refitShroud({ scale: 'hand', housing: w.housing, parts: Object.fromEntries(P.parts), cables: P.cables, logic: w.logic }, { mesh: m }, GHOST_M); }
+    if (w.parts[sock]) continue; let m = pt.std ? buildPartMesh(null, sc, pt.std, {}, null, 500, true) : buildPartMesh(pt.type, sc, null, pt.p, pt.mat, pt.q, true);
+    if (sock === 'shroud') { m = new T.Group(); refitShroud({ scale: sc, housing: w.housing, parts: Object.fromEntries(P.parts), cables: P.cables, logic: w.logic }, { mesh: m }, GHOST_M); }
     m.traverse(c => { if (c.isMesh) c.material = GHOST_M; });
     const s = sock === 'muzzle' ? ghostMuzzle(w, P) : socketPos(w, sock); if (!s) continue; m.position.set(s[0], s[1], s[2]); m.userData.ghost = sock; g.add(m); STRIP.ghosts.by[sock] = m;
   }
   mark('bench');
 }
-function ghostMuzzle(w, P) { const bar = P.parts.find(x => x[0] === 'barrel'); if (!bar) return null; const tmp = { scale: 'hand', housing: w.housing, parts: { barrel: w.parts.barrel || bar[1] } }; return socketPos(tmp, 'muzzle'); }
+function ghostMuzzle(w, P) { const bar = P.parts.find(x => x[0] === 'barrel'); if (!bar) return null; const tmp = { scale: w.scale, housing: w.housing, parts: { barrel: w.parts.barrel || bar[1] } }; return socketPos(tmp, 'muzzle'); }
 function clearModelGhosts() { if (STRIP.ghosts) { STRIP.ghosts.g.parent && STRIP.ghosts.g.parent.remove(STRIP.ghosts.g); STRIP.ghosts = null; } }
 // each frame: a filled socket drops its contour; with every part back the contours are gone
 function ghostsTick() {
-  const G = STRIP.ghosts; if (!G) return; const w = S.wpn.hand;
+  const G = STRIP.ghosts; if (!G) return; const w = S.wpn[STRIP.sc || 'hand'];
   if (!w.housing || !STRIP.plan || w.housing.uid !== STRIP.plan.housing) return clearModelGhosts();
   for (const sock in G.by) { const m = G.by[sock]; m.visible = !w.parts[sock]; if (sock === 'muzzle' && m.visible) { const s = ghostMuzzle(w, STRIP.plan); if (s) m.position.set(s[0], s[1], s[2]); } }
   if (Object.keys(G.by).every(k => w.parts[k])) { clearModelGhosts(); flag('model_rebuilt'); say('Все детали на месте. Подключи кабели, как было, и затяни винты.'); }
