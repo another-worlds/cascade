@@ -8,54 +8,56 @@ const since = f => S.flags[f] !== undefined;
 const HW = () => S.wpn.hand;
 const sigVia = (w, part) => { const sf = part && signalFrom(w, part); return sf && !sf.dead ? sf : null; };
 function railPowerOk(w) { const B = w.parts.barrel; if (!B || B.type !== 'rails') return false; const pf = powerFrom(w, B); return !!(pf && pf.cap && pf.rate); }
+// v4 (ТЗ 4.7): the course starts where there is most help and ends where there is none: a ready model to shoot (path 1),
+// a model laid apart and rebuilt at the centre (path 2), an own build from the machines (path 3), then the depth of the
+// old course, and last the frontier bench: «the same, but you hold it yourself».
+const modelBack = () => { const w = HW(); return !!(w.item && w.item.model && w.housing && compute(w).ready && !STRIP.ghosts); };
 const LESSONS = [
-  { title: 'Руки и тиски', scale: 'hand',
-    why: 'Всё начинается с корпуса. Он решает, какие гнёзда есть у оружия и какой длины ствол оно удержит. Корпус режут из слитка на фрезерном станке, потом зажимают в тиски.',
+  { title: 'Готовое в руки', scale: 'hand',
+    why: 'Самое быстрое интересное: готовая проверенная модель. Слева от верстака стенд: на каждой бирке имя, роль и калибр. Возьми любую и стреляй, ничего не собирая.',
     steps: [
-      ['Возьми слиток стали со стеллажа у задней стены', () => since('took_ingot')],
-      ['Заложи его во фрезерный станок МФ: «Корпус», размер «пистолетный»', () => since('made_housing')],
-      ['Забери корпус с лотка и нажми на малый верстак', () => since('bench_hand')],
-      ['На верстаке нажми на корпус на коврике: он встанет в тиски', () => since('vise_hand')],
-      ['Поверни тиски клавишами A и D, колесо мыши приближает', () => since('swivel'), 'hint'],
-    ], ex: { scale: 'hand', size: 1, parts: [] } },
-  { title: 'Первый выстрел', scale: 'hand',
-    why: 'Ствол, затвор и магазин: самая короткая цепочка выстрела. Каждая деталь встаёт в своё гнездо и держится на винтах. Момент затяжки ты чувствуешь рукой: недотянул — люфт и разброс, перетянул — сорвал резьбу.',
+      ['Подойди к стенду моделей слева от верстака и возьми модель', () => since('took_model')],
+      ['Огневой рубеж в левом проёме: стреляй по плитам', () => since('measured_model')],
+      ['Q вешает модель обратно на её место на стенде', () => since('model_hung'), 'hint'],
+    ], ex: null },
+  { title: 'Модель: разобрать и собрать', scale: 'hand',
+    why: 'Устройство видно, когда готовая вещь разложена по деталям. В центральных мирах верстак разбирает модель сам: руки снимают детали по одной и несут на стойку, ряды стоят в порядке установки. Собираешь обратно ты: контуры на раме показывают, куда.',
     steps: [
-      ['Ствол 9 мм на малом токарном станке', () => since('made_barrel')],
-      ['Затвор на фрезерном станке', () => since('made_action')],
-      ['Магазин СТ-М9 с полки стандарта (он встаёт защёлкой)', () => since('installed_feed')],
-      ['Ствол и затвор в гнёзда: деталь в руке, светящееся кольцо, клик', () => since('installed_barrel') && since('installed_action')],
+      ['У верстака нажми на модель на стенде: она встанет в тиски', () => since('model_in_vise')],
+      ['Кнопка «Разобрать» на крыле стенда: смотри, куда уходит каждая деталь', () => since('stripped_model')],
+      ['Верни детали по контурам: деталь на стойке, потом кольцо гнезда', () => since('model_rebuilt')],
+      ['Винты в зелёную зону, кабели как были (пунктир)', () => modelBack() || since('model_hung')],
+      ['Сними модель (E) и повесь на стенд (Q)', () => since('model_hung') && since('stripped_model')],
+    ], ex: null },
+  { title: 'С нуля: рама и первый выстрел', scale: 'hand',
+    why: 'Своё оружие начинается с рамы: она решает только класс размера, гнёзда и длину ствола, роль даёт то, что в неё встанет. Ствол, затвор и магазин — самая короткая цепочка выстрела. Кожух ставится последним и снимает мерку с рамы.',
+    steps: [
+      ['Слиток стали со стеллажа, фрезерный станок МФ: «Рама», малая', () => since('made_housing')],
+      ['Рама на стойке справа от тисков: нажми, рука поставит её в тиски', () => since('vise_hand')],
+      ['Ствол 9 мм на малом токарном, затвор на фрезерном', () => since('made_barrel') && since('made_action')],
+      ['Магазин СТ-М9 из шкафа стандарта у стойки', () => since('installed_feed')],
+      ['Ствол и затвор: деталь на стойке, рука подносит, клик по кольцу', () => since('installed_barrel') && since('installed_action')],
       ['Винты в зелёную зону: держи ЛКМ на винте, отпусти на 78–96%', () => since('mount_ok')],
-      ['Сними оружие (E) и иди на огневой рубеж в левом проёме', () => since('took_off')],
-      ['Стенд: 5 выстрелов, 3 в плиту 25 м. Сравни с предсказанием', () => since('measured_kin')],
-    ], ex: { scale: 'hand', size: 1, parts: [['barrel', 'barrel', { cal: 1, len: .12 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9']] } },
+      ['Кожух СТ-К последним: он раскроется по раме', () => since('shroud')],
+      ['Сними оружие (E): роль в паспорте посчитает игра. Огневой рубеж', () => since('measured_kin')],
+    ], ex: { scale: 'hand', size: 1, parts: [['barrel', 'barrel', { cal: 1, len: .12 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9'], ['shroud', null, null, 'shroud']] } },
   { title: 'Длина и баланс', scale: 'hand',
-    why: 'Длинный ствол дольше разгоняет пулю, но тянет центр тяжести вперёд, и эргономика падает. Приклад и дульный тормоз возвращают управляемость, прицел помогает увидеть кучность.',
+    why: 'Длинный ствол дольше разгоняет пулю, но тянет центр тяжести вперёд. Приклад и дульный тормоз возвращают управляемость, прицел показывает кучность. Можно начать с чужой модели: положи «Автомат 5,7» в тиски и меняй, что хочешь.',
     steps: [
-      ['Карабинный корпус (размер 2) в тисках', () => (HW().housing && HW().housing.p.size >= 2) || since('measured_kin_2')],
+      ['Средняя рама (Р-2) в тисках', () => (HW().housing && HW().housing.p.size >= 2) || since('measured_kin_2')],
       ['Ствол длиннее 40 см: смотри, как сдвигается баланс на панели', () => (HW().parts.barrel && HW().parts.barrel.type === 'barrel' && HW().parts.barrel.p.len >= .4) || since('measured_kin_2')],
       ['Приклад и дульный тормоз', () => since('installed_stock') && since('installed_brake')],
-      ['Прицел СТ-4 или СТ-8 с полки', () => since('installed_optic')],
+      ['Прицел СТ-4 или СТ-8', () => since('installed_optic')],
       ['Стенд: замер карабина. Прицел: ПКМ или Z', () => since('measured_kin_2')],
     ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'barrel', { cal: 0, len: .5 }], ['action', 'action', { kind: 2 }], ['feed', null, null, 'mag57'], ['stock', 'stock', { len: .28 }], ['muzzle', 'brake', { ports: 4 }], ['optic', null, null, 'scope']] } },
-  { title: 'Энергия и тепло', scale: 'hand',
-    why: 'Лазеру не нужны патроны: ему нужны ток, команда и отвод тепла. Эти три связи проводишь ты сам. Красный кабель — питание, жёлтый — сигнал, синий — тепло. Кабель идёт от выхода (крупный шар) ко входу (малый).',
+  { title: 'Энергия, тепло и логика', scale: 'hand',
+    why: 'Лазеру нужны ток, команда и отвод тепла: эти связи проводишь ты. Красный кабель — питание, жёлтый — сигнал, синий — тепло, от выхода (крупный шар) ко входу (малый). Плата между спуском и эмиттером снимает сигнал раньше перегрева.',
     steps: [
-      ['Эмиттер на намоточном станке, медь даёт лучший КПД', () => since('made_emitter')],
-      ['Радиатор на фрезерном станке', () => since('made_cooler')],
-      ['Карабинный корпус: эмиттер в гнездо ствола, ячейка СТ-ЯП в питание, радиатор сверху', () => since('installed_emitter') && since('installed_power') && since('installed_cooler')],
-      ['Красный: выход ячейки → вход эмиттера', () => since('cable_power')],
-      ['Жёлтый: спуск на корпусе → вход сигнала эмиттера', () => since('cable_signal')],
-      ['Синий: эмиттер → радиатор', () => since('cable_heat')],
-      ['Стенд: 4 секунды луча, держи ЛКМ', () => since('measured_beam')],
-    ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'emitter', { turns: 6 }], ['power', null, null, 'cell'], ['cool', 'cooler', { fins: 8 }], ['muzzle', 'lens', {}]] } },
-  { title: 'Логика', scale: 'hand',
-    why: 'Плата встаёт между спуском и потребителем и решает, когда стрелять. Отсечка по нагреву снимает сигнал раньше, чем эмиттер перегреется. У автомата плата даёт очередь по три, у рельс — автоспуск на полном заряде.',
-    steps: [
-      ['Плата управления на намоточном станке', () => since('made_logic')],
-      ['Плата в боковое гнездо корпуса', () => since('installed_logic')],
-      ['Жёлтый: спуск → вход платы, выход платы → эмиттер', () => { const w = HW(), B = w.parts.barrel, sf = sigVia(w, B); return !!(sf && sf.logic) || since('measured_beam_logic'); }],
-      ['Включи отсечку на панели верстака: 80%', () => since('logic_cut')],
+      ['Эмиттер на намоточном станке, радиатор на фрезерном', () => since('made_emitter') && since('made_cooler')],
+      ['Средняя рама: эмиттер в гнездо ствола, ячейка СТ-ЯП в питание, радиатор сверху', () => since('installed_emitter') && since('installed_power') && since('installed_cooler')],
+      ['Красный: ячейка → эмиттер; синий: эмиттер → радиатор', () => since('cable_power') && since('cable_heat')],
+      ['Плата управления в боковое гнездо: жёлтый спуск → плата → эмиттер', () => { const w = HW(), B = w.parts.barrel, sf = sigVia(w, B); return !!(sf && sf.logic) || since('measured_beam_logic'); }],
+      ['Отсечка 80% на панели верстака', () => since('logic_cut')],
       ['Стенд: держи луч, пока плата не снимет сигнал', () => since('cutoff_fired') && since('measured_beam_logic')],
     ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'emitter', { turns: 6 }], ['power', null, null, 'cell'], ['cool', 'cooler', { fins: 8 }], ['logic', 'logic', {}], ['muzzle', 'lens', {}]] } },
   { title: 'Конденсатор и рельсы', scale: 'hand',
@@ -77,24 +79,21 @@ const LESSONS = [
       ['Брак? Верни на тиски, замени названную деталь, испытай снова', () => since('proof_ok')],
       ['Клеймо на прессе рядом', () => since('stamped')],
     ], ex: null },
-  { title: 'Корабельный калибр', scale: 'ship',
-    why: 'Тот же порядок в масштабе корабля. Детали тяжелее 25 кг носит таль, гнёзда крупнее, проверка идёт у створа по остову в 320 м. После клейма орудие уходит в упаковке модуля стандарта: на корабле его ставят быстро, как любой модуль (решение 10).',
+  { title: 'Фронтир: держишь сам', scale: 'hand',
+    why: 'Чем дальше от центра, тем меньше помогает верстак. На фронтире нет рук и голограмм: тиски, зажимы, лампа, коврик у тисков. Нормального рынка нет, мастера собирают и для себя, и для других. Действия те же.',
     steps: [
-      ['Лафет S1 на крупном обрабатывающем центре', () => since('made_ship_housing')],
-      ['Ствол и затвор там же. Таль сама несёт их на ложемент', () => since('made_ship_barrel') && since('made_ship_action')],
-      ['Короб СТ-К с поддона в углу: таль', () => since('installed_feed') && S.wpn.ship.parts.feed],
-      ['Стапель: лафет, ствол, затвор, короб, винты в зелёную зону', () => since('bench_ship') && S.wpn.ship.housing && compute(S.wpn.ship).ready],
-      ['«Принять орудие» на панели стапеля', () => since('ship_accepted')],
-      ['Пульт у створа: ИСПЫТАНИЕ', () => since('ship_measured')],
-      ['Пульт: ПРОБА 125% и КЛЕЙМО', () => since('ship_stamp')],
-    ], ex: { scale: 'ship', size: 1, parts: [['barrel', 'barrel', { cal: 1, len: 2.6 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'belt']] } },
+      ['Меню среза вверху: «Верстак: фронтир»', () => since('tier_frontier')],
+      ['Собери оружие, которое стреляет: деталь со стойки ляжет на коврик у тисков', () => since('took_off_frontier')],
+      ['Огневой рубеж: замер. В паспорте: «собрано на фронтире, без номера»', () => since('measured_frontier')],
+    ], ex: null },
 ];
 const FREE = { title: 'Свободная мастерская', scale: 'hand',
-  why: 'Чертежей нет: любая сборка, которую держат гнёзда и физика. Катушка-ускоритель открыта. Испытания ниже — для тех, кто хочет проверить руку.',
+  why: 'Чертежей нет: любая сборка, которую держат гнёзда и физика. Катушка-ускоритель и стапель открыты. Испытания ниже — для тех, кто хочет проверить руку.',
   steps: [
     ['Гаусс: ствол, катушка на дуле, конденсатор, плата', () => !!S.flags.measured_hyb],
     ['Лазер, который держит луч 10 с без перегрева', () => !!S.flags.beam10],
     ['Кинетика, которая пробивает сталь 40 мм', () => !!S.flags.pierced_kin],
+    ['Стапель: корабельная автопушка S1 с клеймом (таль носит детали больше 25 кг)', () => !!S.flags.ship_stamp],
     ['Корабельный рельсотрон или лазерная батарея с клеймом', () => !!(S.flags.ship_stamp_rail || S.flags.ship_stamp_beam)],
   ], ex: { scale: 'hand', size: 2, parts: [['barrel', 'barrel', { cal: 1, len: .4 }], ['action', 'action', { kind: 1 }], ['feed', null, null, 'mag9'], ['muzzle', 'coil', { turns: 4 }], ['cap', 'cap', { size: 3 }], ['power', null, null, 'cell2'], ['logic', 'logic', {}]] }, free: true };
 S.course.t0 = 0;
@@ -131,7 +130,7 @@ function predictLine(w) {
   if (c.mode === 'beam') return `луч ${fmtP(s.beam)}, до перегрева ${s.over === Infinity ? 'не перегреется' : fmt(s.over, 1) + ' с'}${s.cut ? `, отсечка ${s.cut}%` : ''}`;
   return `энергия ${fmtE(s.energy)}, пробитие ${fmt(s.pierce)} мм, сведение ${fmt(s.align, 2)}`;
 }
-const LESSON_MODE = [null, 'kin', 'kin', 'beam', 'beam', 'rail', 'any', 'any'];
+const LESSON_MODE = [null, null, 'kin', 'kin', 'beam', 'rail', 'any', 'any'];
 function coursePredict() {
   const L = lesson(); if (L.free) return null; const want = LESSON_MODE[S.course.i]; if (!want) return null;
   const hw = handWeapon(), w = hw ? hw.w : S.wpn[L.scale]; if (!w || !w.housing) return null;

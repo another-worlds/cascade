@@ -39,7 +39,7 @@ function standHang(i, it) {
   g.scale.setScalar(1); g.position.set(0, 0, 0); g.quaternion.identity(); const rc = localBox(g).getCenter(new T.Vector3()).applyQuaternion(q1), p1 = new T.Vector3(-rc.x, -rc.y, .012);
   g.position.copy(keepP); g.quaternion.copy(keepQ);
   // from the hands or the vise back onto the peg along a visible path; at start-up straight onto it
-  if (was) { if (keepPar) keepPar.add(g); flyPart({ mesh: g, uid: 'model' + it.no, screws: [] }, s.anchor, p1, q1, 1, { kind: 'stand' }); }
+  if (was) { flag('model_hung'); if (keepPar) keepPar.add(g); flyPart({ mesh: g, uid: 'model' + it.no, screws: [] }, s.anchor, p1, q1, 1, { kind: 'stand' }); }
   else { s.anchor.add(g); g.position.copy(p1); g.quaternion.copy(q1); }
   it.where = 'на стенде'; standTag(i); mark('goal');
 }

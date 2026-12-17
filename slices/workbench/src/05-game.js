@@ -13,10 +13,10 @@ const after = (sec, fn) => S.timers.push({ t: S.clock + sec, fn });
 const pad = n => String(n).padStart(4, '0');
 const dirty = new Set();
 const mark = (...b) => b.forEach(x => dirty.add(x));
-const STD_UNLOCK = { mag9: 2, mag57: 3, mag127: 3, scope: 3, scope8: 3, cell: 4, cell2: 6, magS: 6, belt: 8, cass: 8, cellS: 8, cellS2: 8, dir: 8 };
+const STD_UNLOCK = { mag9: 3, shroud: 3, mag57: 4, mag127: 4, scope: 4, scope8: 4, cell: 5, cell2: 6, magS: 6, belt: 9, cass: 9, cellS: 9, cellS2: 9, dir: 9 };   // v4: by the new lessons; the ship after the course
 const typeOpen = t => S.allOpen || TYPES[t].unlock <= S.course.i + 1;
 const stdOpen = sid => S.allOpen || STD_UNLOCK[sid] <= S.course.i + 1;
-const shipOpen = () => S.allOpen || S.course.i >= 7;
+const shipOpen = () => S.allOpen || S.course.i >= 8;
 // a flag keeps the time it was last raised: a lesson counts only what happened after it began
 function flag(f) { S.flags[f] = S.clock || 1e-6; mark('course', 'goal'); }
 
@@ -880,7 +880,7 @@ function takeOff() {
   let it = w.item; const sig = signature(w);
   if (!it) { it = { no: S.serial++, scale: sc, rev: 1, sig, log: [] }; S.items.push(it); }
   else if (it.sig !== sig) { it.rev++; it.sig = sig; it.measured = null; it.proof = null; it.stamp = null; it.broken = null; journal(`${it.name} №${it.no}: изменена сборка, редакция ${it.rev}.`); }
-  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c); it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
+  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c); if (!it.model) it.tier = BENCH.tier; it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
   it.mag = c.st.mag || 0; it.ammo = it.ammo === undefined || it.sig !== sig ? it.mag : Math.min(it.ammo, it.mag); it.wear = it.wear || 0;
   w.item = it; it.group = w.group; mark('pass'); lookCollapse(w); putPlate(it);
@@ -888,7 +888,7 @@ function takeOff() {
   if (S.hand.length && !canCarry(c.kg)) return;
   // the build leaves the vise with its group; a fresh build takes its place
   benchSmall.remove(w.group); S.wpn.hand = newBuild('hand'); it.where = 'в руках';
-  exitBench(); handPush({ kind: 'weapon', item: it }); sfx('clack'); flag('took_off');
+  exitBench(); handPush({ kind: 'weapon', item: it }); sfx('clack'); flag('took_off'); if (BENCH.tier !== 'center' && !it.model) flag('took_off_frontier');
   const bad = Object.values(c.chains).find(x => x.state === 'fail');
   say(`${it.name} №${it.no}${it.rev > 1 ? ', ред. ' + it.rev : ''}: ${fmt(c.kg, 2)} кг. ${bad ? 'Внимание: ' + bad.text + '. На рубеже будет сухой щелчок.' : 'Огневой рубеж за проёмом в левой стене.'}`);
   return it;
@@ -1024,7 +1024,7 @@ function beamTick(it, R, dt) {
   const cut = st.cut ? st.cut / 100 : 1;
   if (R.heat >= cut) {
     if (R.cold) R.heatMeas = R.contT; S.trig.snd.stop(); S.trig = null; beamFx(null);
-    if (st.cut) { R.heat = cut; R.over = .6; sfx('beep'); say(`Отсечка ${st.cut}%: плата сняла сигнал через ${fmt(R.contT, 1)} с. Эмиттер цел.${R.beam < 4 && !it.measured ? " Отпусти и нажми снова: стенду нужно 4 с луча." : ""}`); flag('cutoff_fired'); }
+    if (st.cut) { R.heat = cut; R.over = .6; sfx('beep'); say(`Отсечка ${st.cut}%: плата сняла сигнал через ${fmt(R.contT, 1)} с. Эмиттер цел.${R.beam < 4 && !it.measured ? " Отпусти и нажми снова: стенду нужно 4 с луча." : ""}`); (it.model || flag('cutoff_fired')); }
     else { R.heat = 1; R.over = 2.4; sfx('hiss'); say(`Перегрев через ${fmt(R.contT, 1)} с непрерывного луча. Эмиттер остывает.`); }
   }
   flag('beam'); if (R.contT >= 10 && R.heat < .99) flag('beam10'); mark('range'); checkTest(it, R);
@@ -1038,7 +1038,8 @@ function checkTest(it, R) {
   if (md === 'beam' && R.beam >= 4) meas = { beam: n(st.beam), over: R.heatMeas || (st.over === Infinity ? Infinity : n(st.over, .03)), spread: n(st.spread, .04) };
   if (md === 'rail' && R.shots >= 3 && R.full >= 1) meas = { energy: avg(R.energy), vel: avg(R.vels), charge: n(st.charge), spread: R.pts25.length >= 3 ? Math.max(grp(), .8) : n(st.spread, .04) };
   if (meas) {
-    it.measured = meas; R.done = true; sfx('win'); flag('measured'); flag('measured_' + md); if (it.w.housing.p.size >= 2) flag('measured_' + md + '_2'); if (it.w.parts.logic && md === 'beam' && st.cut) flag('measured_beam_logic');
+    // a model from the stand counts for lesson 1 only: the course's own steps need the player's own build
+    it.measured = meas; R.done = true; sfx('win'); if (it.model) flag('measured_model'); else { flag('measured'); flag('measured_' + md); if (it.w.housing.p.size >= 2) flag('measured_' + md + '_2'); if (it.w.parts.logic && md === 'beam' && st.cut) flag('measured_beam_logic'); if (it.tier === 'frontier') flag('measured_frontier'); }
     const k = md === 'beam' ? 'beam' : 'vel', dev = Math.abs(meas[k] / (md === 'beam' ? st.beam : st.vel) - 1) * 100;
     mark('pass', 'range', 'goal'); say(`Испытание пройдено. Стенд намерил ${md === 'beam' ? fmtP(meas.beam) : fmt(meas.vel) + ' м/с'}, предсказание ${md === 'beam' ? fmtP(st.beam) : fmt(st.vel) + ' м/с'}: расхождение ${fmt(dev, 1)}%. Дальше камера пробы у левой стены.`);
     journal(`${it.name} №${it.no}: испытание на стенде пройдено.`);
