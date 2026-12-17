@@ -9,7 +9,8 @@ ok(!!V, 'window.__shipvis is there');
 // anchors
 { const A = V.SHIPANCHOR, need = ['airlock', 'hold', 'ramp', 'cockpit', 'engineering'];
   ok(need.every(k => A[k] && A[k].isVector3), 'SHIPANCHOR has ' + need.join(', '));
-  ok(Math.abs(A.airlock.z + 6.18) < .05 && A.airlock.x < -1.5, 'the airlock sits on the port side at z -6.18 (where 06j docks the tug)'); }
+  // in the lock's own frame (02s ALROOT: the ship's on the old K-12, the forward bay's port wall on v2)
+  ok(Math.abs(A.airlock.z - s.AL_OFF.z + 6.18) < .05 && A.airlock.x - s.AL_OFF.x < -1.5, 'the airlock sits on the port side at z -6.18 of its frame (where 06j docks the tug)'); }
 // rooms: airlock, engineering, hold racks, hoist, cabin details
 { const SH = V.SH;
   ok(SH.al && SH.al.inner.leaves.length === 2 && SH.al.outer.g && SH.al.panels.length === 2, 'airlock: two inner leaves, an outer hatch, two cycle panels');

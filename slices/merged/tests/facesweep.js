@@ -2,15 +2,18 @@
 // report spots where solid geometry sits within 0.3 m of the eye and covers part of the view
 const ctx=require('./ctx.js'); const s=ctx.__slice, T=ctx.THREE, S=s.S;
 s.applyCheckpoint(process.argv[2]||'seat'); s.P.mode='walk'; s.tick(1/60,3);
-const W=ctx.walkWorld(); const so=s.SHIP.position; const step=.25;
+// v2 (02s6): two decks of 90 m; the sweep starts in its hold, keeps to the hull (x ±11, z -49..34) and steps .45 m (the old
+// K-12: .25 m in x ±3.8, z -36..12), so the shards take about as long
+const v2=!!(s.V2&&s.V2.on);
+const W=ctx.walkWorld(); const so=s.SHIP.position; const step=v2?.45:.25;
 const eyeH=1.68; const rc=new T.Raycaster(); const cam=new T.PerspectiveCamera(70,16/10,.05,100);
 const key=(x,z)=>Math.round(x/step)+','+Math.round(z/step);
-const start=s.SHIP.localToWorld(new T.Vector3(0,1.25,8)); 
+const start=s.SHIP.localToWorld(v2?new T.Vector3(0,2.7,20):new T.Vector3(0,1.25,8)); const BX=v2?11:3.8, BZ0=v2?-49:-36, BZ1=v2?34:12;
 let y0=ctx.floorAt(W,start.x,start.z,start.y); console.log('start floor',y0);
 const q=[[start.x,start.z,y0]], seen=new Set([key(start.x,start.z)]), spots=[];
 while(q.length){ const [x,z,y]=q.shift(); spots.push([x,z,y]);
   for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){ const nx=x+dx,nz=z+dz,k=key(nx,nz); if(seen.has(k)) continue;
-    const f=ctx.floorAt(W,nx,nz,y); if(f===null||ctx.blockedAt(W,nx,nz,f)) continue; const l=s.SHIP.worldToLocal(new T.Vector3(nx,f,nz)); if(Math.abs(l.x)>3.8||l.z<-36||l.z>12) continue; seen.add(k); q.push([nx,nz,f]); } }
+    const f=ctx.floorAt(W,nx,nz,y); if(f===null||ctx.blockedAt(W,nx,nz,f)) continue; const l=s.SHIP.worldToLocal(new T.Vector3(nx,f,nz)); if(Math.abs(l.x)>BX||l.z<BZ0||l.z>BZ1) continue; seen.add(k); q.push([nx,nz,f]); } }
 // a shard: node tests/facesweep.js seat i/n checks every n-th spot from the i-th (run.js runs the shards side by side)
 { const m=/^(\d+)\/(\d+)$/.exec(process.argv[3]||''); if(m){ const i=+m[1], n=+m[2]; const keep=spots.filter((_,k)=>k%n===i); spots.length=0; spots.push(...keep); } }
 console.log('spots',spots.length);

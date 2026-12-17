@@ -1,4 +1,4 @@
-// ================= K-12 v2, step 2: the decks and rooms in the 90 m hull (behind #ship=v2) =================
+// ================= K-12 v2, step 2: the decks and rooms in the 90 m hull (the K-12 since 18.12) =================
 // The rooms follow Alex's deck plan from the nose aft (its pixels to metres: z from the nose = (y - 40) * 0.0462) and the
 // side cut-away for the lower deck. Ship frame: the nose at z -50, the hull's bottom 1 m off the ground.
 //   upper deck, floor 8.1, ceiling 13.1: bridge | support stations | escape pods | lift and ladder | rec room |
@@ -48,7 +48,10 @@ if (V2.on) {
       }
     } else for (const s of [-1, 1]) V2.sol.push({ x0: Math.min(s * w, s * (w + .25)), x1: Math.max(s * w, s * (w + .25)), y0, y1: y0 + 2, z0, z1 });
     ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light, tail: o.tail });
-    if (!o.canopy) for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
+    if (!o.canopy) for (const s of [-1, 1]) {   // the light strips; one that would cross the stair's well stops short of it
+      const x = s * (w - .4), H = o.holeC, cut = H && x > H[0] - .2 && x < H[1] + .2;
+      for (const [a, b] of cut ? [[z0 + .3, H[2] - .2], [H[3] + .2, z1 - .3]] : [[z0 + .3, z1 - .3]]) if (b - a > .3) box2(x - .04, x + .04, y1 - .05, y1, a, b, C.light).castShadow = false;
+    }
     { const W0 = { x0: -w + .3, x1: w - .3, z0: z0 - .02, z1: z1 + .02, h: y0 };   // floors meet under the walls: no gap to fall into
       if (!o.holeF) V2.walk.push(W0);
       else { const [hx0, hx1, hz0, hz1] = o.holeF;   // round the stair's well: there the stair is the only floor
@@ -68,15 +71,15 @@ if (V2.on) {
   R.support = room('up', -43.0, -35.0, 'МОСТИК ↑ · ПОСТЫ');
   R.pods = room('up', -35.0, -26.5, 'КАПСУЛЫ');
   // the stair between the decks, port side of the forward lift: its well cuts the lift room's floor and the forward bay's ceiling
-  const STR = { x0: -2.3, x1: -1.2, zb: -27.6, zt: -22.6 }; V2.stair = STR;
-  R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП', { holeF: [STR.x0, STR.x1, -26.5, STR.zt] });
+  const STR = { x0: -2.3, x1: -1.2, zb: -27.6, zt: -22.6, wx0: -2.6, wx1: -.9 }; V2.stair = STR;   // wx: the well, .3 m wider each side than the treads, so a climber's head clears the deck's edge
+  R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП', { holeF: [STR.wx0, STR.wx1, -26.5, STR.zt] });
   R.rec = room('up', -21.5, -10.3, 'КАЮТ-КОМПАНИЯ', { light: true });
   R.quarters = room('up', -10.3, 14.2, 'КАЮТЫ', { w: 10.6, light: true });
   R.liftA = room('up', 14.2, 16.6, '', { w: 5.6 });
   R.eng = room('up', 16.6, 28.0, 'МАШИННОЕ ОТДЕЛЕНИЕ', { light: true });   // ends where the roof comes down to the tail
   // ---------- lower deck ----------
   // the airlock's inner door in the port wall (ALROOT, 02s: old z -6.75..-5.6 and 2.01 m tall, carried by AL_OFF)
-  R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ', { holeC: [STR.x0, STR.x1, -26.5, STR.zt], door2: [-1, -6.75 + AL_OFF.z, -5.6 + AL_OFF.z, 2.01] });
+  R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ', { holeC: [STR.wx0, STR.wx1, -26.5, STR.zt], door2: [-1, -6.75 + AL_OFF.z, -5.6 + AL_OFF.z, 2.01] });
   R.bayM = room('low', -21.5, 6.0, 'ДЕСАНТНЫЙ ОТСЕК · МЕДПОСТ', { light: true });
   R.hold = room('low', 6.0, 34.0, 'ТРЮМ', { light: true, tail: true });   // open at the back for the ramp
   box2(-R.bayF.w, R.bayF.w, D.low, D.lowTop, -35.8, -35.5, C.wallD, true);   // the forward bay's front wall
@@ -116,9 +119,9 @@ if (V2.on) {
       const hr = new T.Mesh(new T.BoxGeometry(.05, .05, L), C.orange); hr.position.set(x, (D.low + D.up) / 2 + 1.0, (S2.zb + S2.zt) / 2); hr.rotation.x = -Math.atan2(rise, run); g.add(hr); }
     V2.walk.push({ x0: S2.x0 + .1, x1: S2.x1 - .1, z0: S2.zb - .02, z1: S2.zt + .3, h: (x, z) => V2.stairH(z) });
     // under the stair, from where its tread is .5 m up: a box at the deck's floor, so only a climber (always above it) clears it
-    V2.sol.push({ x0: S2.x0, x1: S2.x1, y0: D.low - .1, y1: D.low + .03, z0: S2.zb + .5 / rise * run, z1: S2.zt });
+    V2.sol.push({ x0: S2.x0 - .15, x1: S2.x1 + .15, y0: D.low - .1, y1: D.low + .03, z0: S2.zb + .5 / rise * run, z1: S2.zt });   // .15 wider: clear of the stringers too
     // the rail round the well on the upper deck (open at its aft end, where the stair arrives)
-    for (const [x0, x1, z0, z1] of [[S2.x0 - .12, S2.x0, -26.6, S2.zt - .3], [S2.x1, S2.x1 + .12, -26.6, S2.zt - .3], [S2.x0 - .12, S2.x1 + .12, -26.6, -26.48]]) {
+    for (const [x0, x1, z0, z1] of [[S2.wx0 - .12, S2.wx0, -26.6, S2.zt - .3], [S2.wx1, S2.wx1 + .12, -26.6, S2.zt - .3], [S2.wx0 - .12, S2.wx1 + .12, -26.6, -26.48]]) {
       box2(x0, x1, D.up + 1.0, D.up + 1.06, z0, z1, C.orange); V2.sol.push({ x0, x1, y0: D.up - .1, y1: D.up + 1.0, z0, z1 });
       for (const z of [z0 + .05, z1 - .05]) box2(x0, x1, D.up, D.up + 1.0, z - .03, z + .03, C.steel); } }
   // the airlock's room outside the forward bay's port wall: floor, ceiling, end walls, the outer wall round the hatch (the hatch,

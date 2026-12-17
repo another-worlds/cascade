@@ -17,8 +17,9 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const smooth = t => t * t * (3 - 2 * t);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-// #ship=v2: the 90 m K-12 (02s5, 02s6). Its docks grow round it: the hub's bay and the port's hangar (02-world, 03-port)
-const V2ON = /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
+// The K-12 is the 90 m v2 (02s5, 02s6) since 18.12; its docks grow round it: the hub's bay and the port's hangar (02-world,
+// 03-port). #ship=old still builds the old 57 m one until its code is taken out (not checked by the tests any more)
+const V2ON = !/ship=old/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
 // where the ship stands in a dock, relative to the old K-12's spot. At the port the 90 m v2 stands 24.7 m further in, so the foot
 // of its ramp (hold floor 2.7, hinge at z 34, 7.9 m at 20°) lands where the old ramp's foot was (z 16.75): the cart's guide and
 // the lift keep their places. At the hub it stands 15.2 m further still, its tail at z -4, so the crane's stacks stay behind it

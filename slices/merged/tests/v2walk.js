@@ -1,5 +1,5 @@
-// K-12 v2 (#ship=v2): stand up on the bridge, walk aft along the upper deck through every doorway, ride the forward lift
-// down and back up. Usage: SLICE_HASH=#ship=v2 node tests/v2walk.js
+// The K-12's decks (v2, 02s6): stand up on the bridge, walk aft along the upper deck through every doorway, ride the forward
+// lift down and back up, the stair both ways, the rail round its well, the airlock. Usage: node tests/v2walk.js
 const ctx = require('./ctx.js'), s = ctx.__slice, T = ctx.THREE;
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'ok   ' : 'FAIL ') + m); };
 const loc = () => s.SHIP.worldToLocal(s.P.pos.clone());
@@ -25,9 +25,9 @@ ok(Math.abs(l.y - 8.1) < .1 && l.z > -22.8, 'up the stair to the upper deck: y '
 put(-1.75, 8.1, -22.2, 0); l = walk(5);
 ok(Math.abs(l.y - 2.7) < .1 && l.z < -27.4, 'and down it: y ' + l.y.toFixed(2) + ', z ' + l.z.toFixed(1));
 put(-3.4, 8.1, -24.5, -Math.PI / 2); l = walk(2);
-ok(Math.abs(l.y - 8.1) < .05 && l.x < -2.3, 'the rail keeps you out of the well: x ' + l.x.toFixed(2) + ', y ' + l.y.toFixed(2));
+ok(Math.abs(l.y - 8.1) < .05 && l.x < s.V2.stair.wx0, 'the rail keeps you out of the well: x ' + l.x.toFixed(2) + ', y ' + l.y.toFixed(2));
 put(-.3, 2.7, -24.0, Math.PI / 2); l = walk(2);
-ok(l.x > -1.0 && l.x < -.6 && Math.abs(l.y - 2.7) < .05, 'nobody walks under the stair: stopped at x ' + l.x.toFixed(2));
+ok(l.x > -1.0 + .15 && l.x < -.6 + .15 && Math.abs(l.y - 2.7) < .05, 'nobody walks under the stair: stopped at x ' + l.x.toFixed(2));
 // the airlock: its inner door in the forward bay's port wall opens for you, the room is walkable to the outer hatch
 const A = s.AL_OFF;   // the lock's frame (02s ALROOT): its outer hatch at old x -3.3
 put(0, 2.7, -6.175 + A.z, Math.PI / 2); l = walk(3);

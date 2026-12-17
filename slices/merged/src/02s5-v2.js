@@ -1,6 +1,6 @@
 // ================= K-12 v2, step 1: the skin over the skeleton (90 x 60 x 20 m, Alex 18.12) =================
-// Built only with the flag #ship=v2 (or ?ship=v2) while the ship is being rebuilt: the old K-12 keeps the game and its tests
-// running until every system has moved over (HANDOVER item 4, step 3); then the flag becomes the default and the old hull goes.
+// The K-12 since 18.12 (V2ON, 01-base): every system moved over (docks, ramp, airlock, boarding, the fight) and it became the
+// default; #ship=old still builds the old hull until its code is taken out.
 // The skin is lofted over the skeleton's stations (02s0-shape.js, k12v2): flat faces, flat colours (no textures), the form
 // read by its planes. The section: a flat belly with a chamfer, a strake at the crease, a lower side, a shoulder line,
 // an upper side leaning in, a chamfered roof. Paint above the strake, graphite below; the bridge glass on the nose's roof.

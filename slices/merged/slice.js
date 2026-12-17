@@ -17,8 +17,9 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const smooth = t => t * t * (3 - 2 * t);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-// #ship=v2: the 90 m K-12 (02s5, 02s6). Its docks grow round it: the hub's bay and the port's hangar (02-world, 03-port)
-const V2ON = /ship=v2/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
+// The K-12 is the 90 m v2 (02s5, 02s6) since 18.12; its docks grow round it: the hub's bay and the port's hangar (02-world,
+// 03-port). #ship=old still builds the old 57 m one until its code is taken out (not checked by the tests any more)
+const V2ON = !/ship=old/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
 // where the ship stands in a dock, relative to the old K-12's spot. At the port the 90 m v2 stands 24.7 m further in, so the foot
 // of its ramp (hold floor 2.7, hinge at z 34, 7.9 m at 20°) lands where the old ramp's foot was (z 16.75): the cart's guide and
 // the lift keep their places. At the hub it stands 15.2 m further still, its tail at z -4, so the crane's stacks stay behind it
@@ -498,7 +499,7 @@ PAL.forEach((p, i) => putAt(p, HUB, STACK[i]));
 const SHIP = new T.Group(); SHIP.position.copy(HUBDOCK); scene.add(SHIP);
 const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: [], nav: [], doors: [], props: {} };
 // the bridge's frame: the cockpit is built in its old coordinates inside CKROOT, which puts it on the upper deck in the nose
-// (#ship=v2, the 90 m K-12 being built: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
+// (the 90 m K-12, v2: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
 const CK_OFF = V2ON ? V(0, 6.9, -31.1) : V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
 // the airlock's frame, the same trick: v2 carries the old lock (floor 1.24, inner door x -.8, centre z -6.18) to the forward bay's
 // port wall on the lower deck (floor 2.7, the wall's inner face x -2.34 where the old corridor's was -.74, z -30): 06m's cycle, 06l's tube, tug and boarders keep their old numbers
@@ -1171,8 +1172,8 @@ const SKIN = { meshes: [] };
   }
 }
 // ================= K-12 v2, step 1: the skin over the skeleton (90 x 60 x 20 m, Alex 18.12) =================
-// Built only with the flag #ship=v2 (or ?ship=v2) while the ship is being rebuilt: the old K-12 keeps the game and its tests
-// running until every system has moved over (HANDOVER item 4, step 3); then the flag becomes the default and the old hull goes.
+// The K-12 since 18.12 (V2ON, 01-base): every system moved over (docks, ramp, airlock, boarding, the fight) and it became the
+// default; #ship=old still builds the old hull until its code is taken out.
 // The skin is lofted over the skeleton's stations (02s0-shape.js, k12v2): flat faces, flat colours (no textures), the form
 // read by its planes. The section: a flat belly with a chamfer, a strake at the crease, a lower side, a shoulder line,
 // an upper side leaning in, a chamfered roof. Paint above the strake, graphite below; the bridge glass on the nose's roof.
@@ -1282,7 +1283,7 @@ function v2Finish() {
   CKROOT.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.some(m => shell.has(m)) && !o.userData.pick) o.visible = false; });
   (V2.lifts || []).forEach((L, i) => { LIFE['v2lift:' + i] = () => v2LiftCall(i); LIFE_NAME['v2lift:' + i] = () => 'Лифт: ' + (L.y < V2.D.low + .1 ? 'наверх' : 'вниз'); });
 }
-// ================= K-12 v2, step 2: the decks and rooms in the 90 m hull (behind #ship=v2) =================
+// ================= K-12 v2, step 2: the decks and rooms in the 90 m hull (the K-12 since 18.12) =================
 // The rooms follow Alex's deck plan from the nose aft (its pixels to metres: z from the nose = (y - 40) * 0.0462) and the
 // side cut-away for the lower deck. Ship frame: the nose at z -50, the hull's bottom 1 m off the ground.
 //   upper deck, floor 8.1, ceiling 13.1: bridge | support stations | escape pods | lift and ladder | rec room |
@@ -1332,7 +1333,10 @@ if (V2.on) {
       }
     } else for (const s of [-1, 1]) V2.sol.push({ x0: Math.min(s * w, s * (w + .25)), x1: Math.max(s * w, s * (w + .25)), y0, y1: y0 + 2, z0, z1 });
     ROOMS.push({ deck, z0, z1, w, open: !!o.open, door: o.door || 1.8, light: o.light, tail: o.tail });
-    if (!o.canopy) for (const s of [-1, 1]) box2(s * (w - .4) - .04, s * (w - .4) + .04, y1 - .05, y1, z0 + .3, z1 - .3, C.light).castShadow = false;
+    if (!o.canopy) for (const s of [-1, 1]) {   // the light strips; one that would cross the stair's well stops short of it
+      const x = s * (w - .4), H = o.holeC, cut = H && x > H[0] - .2 && x < H[1] + .2;
+      for (const [a, b] of cut ? [[z0 + .3, H[2] - .2], [H[3] + .2, z1 - .3]] : [[z0 + .3, z1 - .3]]) if (b - a > .3) box2(x - .04, x + .04, y1 - .05, y1, a, b, C.light).castShadow = false;
+    }
     { const W0 = { x0: -w + .3, x1: w - .3, z0: z0 - .02, z1: z1 + .02, h: y0 };   // floors meet under the walls: no gap to fall into
       if (!o.holeF) V2.walk.push(W0);
       else { const [hx0, hx1, hz0, hz1] = o.holeF;   // round the stair's well: there the stair is the only floor
@@ -1352,15 +1356,15 @@ if (V2.on) {
   R.support = room('up', -43.0, -35.0, 'МОСТИК ↑ · ПОСТЫ');
   R.pods = room('up', -35.0, -26.5, 'КАПСУЛЫ');
   // the stair between the decks, port side of the forward lift: its well cuts the lift room's floor and the forward bay's ceiling
-  const STR = { x0: -2.3, x1: -1.2, zb: -27.6, zt: -22.6 }; V2.stair = STR;
-  R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП', { holeF: [STR.x0, STR.x1, -26.5, STR.zt] });
+  const STR = { x0: -2.3, x1: -1.2, zb: -27.6, zt: -22.6, wx0: -2.6, wx1: -.9 }; V2.stair = STR;   // wx: the well, .3 m wider each side than the treads, so a climber's head clears the deck's edge
+  R.liftF = room('up', -26.5, -21.5, 'ЛИФТ · ТРАП', { holeF: [STR.wx0, STR.wx1, -26.5, STR.zt] });
   R.rec = room('up', -21.5, -10.3, 'КАЮТ-КОМПАНИЯ', { light: true });
   R.quarters = room('up', -10.3, 14.2, 'КАЮТЫ', { w: 10.6, light: true });
   R.liftA = room('up', 14.2, 16.6, '', { w: 5.6 });
   R.eng = room('up', 16.6, 28.0, 'МАШИННОЕ ОТДЕЛЕНИЕ', { light: true });   // ends where the roof comes down to the tail
   // ---------- lower deck ----------
   // the airlock's inner door in the port wall (ALROOT, 02s: old z -6.75..-5.6 and 2.01 m tall, carried by AL_OFF)
-  R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ', { holeC: [STR.x0, STR.x1, -26.5, STR.zt], door2: [-1, -6.75 + AL_OFF.z, -5.6 + AL_OFF.z, 2.01] });
+  R.bayF = room('low', -35.5, -21.5, 'ОРУЖЕЙНАЯ · ШЛЮЗ', { holeC: [STR.wx0, STR.wx1, -26.5, STR.zt], door2: [-1, -6.75 + AL_OFF.z, -5.6 + AL_OFF.z, 2.01] });
   R.bayM = room('low', -21.5, 6.0, 'ДЕСАНТНЫЙ ОТСЕК · МЕДПОСТ', { light: true });
   R.hold = room('low', 6.0, 34.0, 'ТРЮМ', { light: true, tail: true });   // open at the back for the ramp
   box2(-R.bayF.w, R.bayF.w, D.low, D.lowTop, -35.8, -35.5, C.wallD, true);   // the forward bay's front wall
@@ -1400,9 +1404,9 @@ if (V2.on) {
       const hr = new T.Mesh(new T.BoxGeometry(.05, .05, L), C.orange); hr.position.set(x, (D.low + D.up) / 2 + 1.0, (S2.zb + S2.zt) / 2); hr.rotation.x = -Math.atan2(rise, run); g.add(hr); }
     V2.walk.push({ x0: S2.x0 + .1, x1: S2.x1 - .1, z0: S2.zb - .02, z1: S2.zt + .3, h: (x, z) => V2.stairH(z) });
     // under the stair, from where its tread is .5 m up: a box at the deck's floor, so only a climber (always above it) clears it
-    V2.sol.push({ x0: S2.x0, x1: S2.x1, y0: D.low - .1, y1: D.low + .03, z0: S2.zb + .5 / rise * run, z1: S2.zt });
+    V2.sol.push({ x0: S2.x0 - .15, x1: S2.x1 + .15, y0: D.low - .1, y1: D.low + .03, z0: S2.zb + .5 / rise * run, z1: S2.zt });   // .15 wider: clear of the stringers too
     // the rail round the well on the upper deck (open at its aft end, where the stair arrives)
-    for (const [x0, x1, z0, z1] of [[S2.x0 - .12, S2.x0, -26.6, S2.zt - .3], [S2.x1, S2.x1 + .12, -26.6, S2.zt - .3], [S2.x0 - .12, S2.x1 + .12, -26.6, -26.48]]) {
+    for (const [x0, x1, z0, z1] of [[S2.wx0 - .12, S2.wx0, -26.6, S2.zt - .3], [S2.wx1, S2.wx1 + .12, -26.6, S2.zt - .3], [S2.wx0 - .12, S2.wx1 + .12, -26.6, -26.48]]) {
       box2(x0, x1, D.up + 1.0, D.up + 1.06, z0, z1, C.orange); V2.sol.push({ x0, x1, y0: D.up - .1, y1: D.up + 1.0, z0, z1 });
       for (const z of [z0 + .05, z1 - .05]) box2(x0, x1, D.up, D.up + 1.0, z - .03, z + .03, C.steel); } }
   // the airlock's room outside the forward bay's port wall: floor, ceiling, end walls, the outer wall round the hatch (the hatch,
@@ -8598,7 +8602,7 @@ function endCard() {
 }
 
 // ================= checkpoints =================
-const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'У маяка коридора'], ['jump', 'Прыжок в коридор'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'Новый корабль: осмотр']];
+const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'У маяка коридора'], ['jump', 'Прыжок в коридор'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'К-12: осмотр в космосе']];
 function cpLoaded() { PAL.forEach((p, i) => { putAt(p, SHIP, HOLD[i]); p.where = 'hold'; p.slot = i; }); S.manifest = 2; PAPER.slot.visible = false; PAPER.stowed = true; S.loading = 2; }
 function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept = now - 120; paperRedraw(); }
 function cpFly(pos) { S.clamped = false; S.clear = true; RAMP.target = 0; SH.ramp = 0; P.mode = 'seat'; SHIP.position.copy(pos); SHIP.quaternion.identity(); }
@@ -8630,7 +8634,7 @@ function applyCheckpoint(cp) {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now;
     P.mode = 'walk'; P.pos.copy(port(17.3 + PW, 0, 13)); P.yaw = -Math.PI / 2; P.pitch = -.15;
   }
-  else if (cp === 'v2') {   // the K-12 v2 being built (#ship=v2): held still in open space, the pilot on the bridge; F stands up, the decks
+  else if (cp === 'v2') {   // the K-12 to look round: held still in open space, the pilot on the bridge; F stands up, the decks
     // and the lifts can be walked (the ship counts as clamped: nothing flies), the docks are not built for it yet
     cpAccepted(); cpFly(V(0, 9, -1100)); SH.vel.set(0, 0, 0); S.clamped = true; S.landed = false; P.mode = 'seat'; P.look.yaw = 0; P.look.pitch = SEAT_REST;
   }
@@ -8807,7 +8811,7 @@ async function audioProbe(dx = -5) {
   const L = rms(0), R = rms(1); return { L, R, ratio: L / Math.max(1e-9, R) };
 }
 // ================= boot =================
-v2Finish();   // #ship=v2: only the new K-12's skin shows while it is being built (02s5)
+v2Finish();   // only the v2 K-12's own parts show (02s5): the old hull is built and hidden until its code goes
 collectPicks();
 {
   const m = /risk=(first|always|never)/.exec(HASH); if (m) S.risk = m[1]; else { try { const r = sessionStorage.getItem('cargoRisk'); if (/^(first|always|never)$/.test(r || '')) S.risk = r; } catch (err) {} }
@@ -8821,7 +8825,6 @@ collectPicks();
     const begin = () => { started = true; $('start').hidden = true; $('keys').hidden = false; audioStart(); lockMouse(); };
     $('go').addEventListener('click', begin);
     $('go2').addEventListener('click', () => goHash('cp=seat&risk=' + S.risk + (/seal=\w+/.exec(HASH) ? '&' + /seal=\w+/.exec(HASH)[0] : '')));
-    { const b3 = $('goV2'); if (b3 && b3.addEventListener) b3.addEventListener('click', () => V2.on ? begin() : goHash('ship=v2&cp=v2')); }   // the new ship, being built
     for (const id of ['again', 'endAgain']) $(id).addEventListener('click', () => goHash('risk=' + S.risk + (/seal=\w+/.exec(HASH) ? '&' + /seal=\w+/.exec(HASH)[0] : '')));
     addEventListener('resize', resize); resize();
     placeCamera(0); redrawAll();
