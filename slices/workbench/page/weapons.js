@@ -905,11 +905,8 @@ const benchMed = new T.Group(); cradleHead.add(benchMed); benchMed.rotation.y = 
 pickable(box(4.6, 1.6, 1.6, HIDE, CR.x, .8, CR.z, scene, false), 'cradle', 0);
 solid(CR.x - 2.3, CR.x + 2.3, CR.z - .7, CR.z + .7);
 const BUF = { x: 5.6, z: 1.65 };
-box(4.0, .7, .8, M.frame, BUF.x, .35, BUF.z); box(4.05, .05, .85, M.rubber, BUF.x, .72, BUF.z, scene, false);
-solid(BUF.x - 2.05, BUF.x + 2.05, BUF.z - .45, BUF.z + .45);
+// v4 medium bench: the buffer table is gone, heavy parts lie on the cradle's rack (03e-cradle.js)
 traySpot.ship = i => new T.Vector3(BUF.x - 1.35 + (i % 3) * 1.35, .76, BUF.z - .18 + Math.floor(i / 3) * .36);
-pickable(box(4.0, .9, .9, HIDE, BUF.x, .45, BUF.z, scene, false), 'buffer', 0);
-sign('ЛОЖЕМЕНТ', 'детали для стапеля', 1.4, .26, BUF.x, .55, BUF.z + .41);
 
 // ---------- machines ----------
 const machines = {};
@@ -1028,7 +1025,7 @@ const craneLoad = new T.Group(); craneHook.add(craneLoad); craneLoad.position.y 
 const pendant = cyl(.006, 1.8, M.black, 0, 0, 0, 'y', scene, 4); const pendantBox = box(.08, .16, .06, M.yellow, 0, 0, 0, scene, false);
 
 // ---------- pult and ship tablo ----------
-const PU = { x: 9.2, z: 2.4 };
+const PU = { x: 3.9, z: 3.6 };   // v4: the test pult stands by the ship models' stand, out of the rack's way
 box(1.5, .95, .6, M.paint, PU.x, .48, PU.z); const pultTop = box(1.55, .05, .7, M.black, PU.x, 1.0, PU.z - .02); pultTop.rotation.x = .25; solid(PU.x - .8, PU.x + .8, PU.z - .35, PU.z + .35);
 const pultBtns = {};
 [['pult_test', 'ИСПЫТАНИЕ', 0x3c8c5a], ['pult_proof', 'ПРОБА 125%', 0xc23a2e], ['pult_stamp', 'КЛЕЙМО', 0xc9a14a]].forEach(([id, label, col], i) => {
@@ -1853,6 +1850,57 @@ function explodeArms(on) {
   for (const k in w.parts) { const pt = w.parts[k]; if (on) { if (!armsOf(pt).length) armTake(pt, 'explode'); } else if (armsOf(pt).some(a => a.why === 'explode')) after(.36, () => { if (!LOOK.explode) armRelease(pt); }); }
 }
 
+// ---------- the medium bench: the cradle as a half-console for ship guns (v4.3, Alex 18 Dec: «повторим цикл для среднего верстака») ----------
+// The same zones as the small bench, at ship scale: on the left a wall of ship-gun models turned to the player, in the
+// middle the cradle on its turntable over a floor of sockets for heavy arms with a calm backdrop behind, on the front right
+// a low rack of heavy parts stepped toward the player (the gun fires over it into the bay), the hoist over it all.
+// Parts here are two to four metres long and up to 220 kg, so a rack row holds a group of roles in install order:
+// frames; barrels; actions and feed; power, heat and logic; aiming and muzzle.
+const CRB = { g: null, stand: null, standSlots: [], rack: null, rows: [], grid: [], backdrop: null, bay: null };
+const STAND_S = { x: 2.55, z: -1.1, yaw: Math.PI / 2 - .42, w: 5.8, levels: [1.0, 2.05, 3.1] };
+const RACK_S_ROWS = [['frame', 'Лафеты', .42], ['barrel', 'Стволы', .34], ['mech', 'Затворы · подача', .42], ['energy', 'Питание · тепло · логика', .42], ['top', 'Наводка · дульные', .36]];
+const RACK_S = { x: CR.x + .7, z: 1.65, yaw: 0, w: 5.2, rise: .17, y0: .22, gap: .06, tilt: .12 };   // in front of the cradle, low: the player looks over it at the gun
+const ROW_OF_S = { frame: 'frame', barrel: 'barrel', action: 'mech', feed: 'mech', power: 'energy', cool: 'energy', logic: 'energy', optic: 'top', muzzle: 'top', shroud: 'top', stock: 'top' };
+function buildCradle(tier) {
+  const B = BM[tier] || BM.center, g = new T.Group(); g.name = 'cradle-' + tier; scene.add(g); CRB.g = g;
+  // the backdrop behind the cradle: a tall calm panel, lit from the beam, lighter than the dark gun in front of it
+  // a darker variant of the small bench's backdrop: the cradle's own lamp is seven times stronger
+  const back = std({ color: 0x47505a, roughness: .95, metalness: 0, emissive: 0x1a2028, emissiveIntensity: .4 });
+  { const bd = new T.Group(); g.add(bd); CRB.backdrop = bd; bbox(7.6, 3.6, .06, back, CR.x + .4, 2.0, -3.05, bd, false); for (const s of [-1, 1]) bbox(.08, 3.7, .1, B.trim, CR.x + .4 + s * 3.84, 2.0, -3.0, bd); bbox(7.8, .12, .14, B.panel, CR.x + .4, 3.86, -3.0, bd); }
+  // the socket floor behind the gun: 25 cm pitch, capped; heavy arms rise from it (С2)
+  { const cells = []; for (let x = CR.x - 2.6; x <= CR.x + 3.4; x += .25) for (let z = -2.55; z <= -1.75; z += .25) cells.push([x, z]);
+    const caps = new T.InstancedMesh(new T.CylinderGeometry(.05, .05, .012, 14), B.cap, cells.length), mm = new T.Matrix4(); CRB.grid = [];
+    cells.forEach(([x, z], i) => { mm.makeTranslation(x, .006, z); caps.setMatrixAt(i, mm); CRB.grid.push({ x, z, i, used: false }); }); caps.receiveShadow = true; g.add(caps); CRB.caps = caps;
+    rbox(6.4, .02, 1.0, B.top, CR.x + .4, .0, -2.15, g, { r: .006, seam: false }); }
+  // left: the ship models' wall, three levels, each a pair of cradle arms and a light strip; turned toward the player
+  { const st = new T.Group(); st.position.set(STAND_S.x, 0, STAND_S.z); st.rotation.y = STAND_S.yaw; g.add(st); CRB.stand = st;
+    rbox(STAND_S.w + .1, .5, .7, B.panel, 0, .25, .05, st, { glow: true }); rbox(STAND_S.w + .1, 3.4, .1, B.panel, 0, 2.15, -.3, st, { r: .02 }); bbox(STAND_S.w - .1, 3.2, .02, B.standBack, 0, 2.15, -.24, st, false);
+    CRB.standSlots = STAND_S.levels.map((y, i) => { const a = new T.Group(); a.position.set(0, y, -.05); st.add(a); for (const x of [-1.6, 1.6]) { bbox(.08, .16, .3, B.trim, x, y - .2, -.1, st); } bbox(STAND_S.w - .3, .006, .02, B.glow, 0, y + .55, -.22, st, false); return { i, anchor: a, item: null, tag: null, y }; }); }
+  // front right: the heavy rack, rows stepped up away from the player, low enough for the gun to fire over it
+  { const rk = new T.Group(); rk.position.set(RACK_S.x, 0, RACK_S.z); rk.rotation.y = RACK_S.yaw; g.add(rk); CRB.rack = rk; let z = 1.15; CRB.rows = [];
+    RACK_S_ROWS.forEach(([role, name, d], i) => { const y = RACK_S.y0 + i * RACK_S.rise, row = new T.Group(); row.position.set(0, y, z - d / 2); row.rotation.x = RACK_S.tilt; rk.add(row);
+      rbox(RACK_S.w, .05, d - .02, i % 2 ? B.top : B.panel, 0, -.025, 0, row, { r: .01, seam: false }); bbox(RACK_S.w, .06, .02, B.trim, 0, .01, d / 2 - .01, row, false);
+      const strip = bbox(RACK_S.w * .98, .008, .01, B.glow, 0, .045, d / 2 - .002, row, false); strip.material = strip.material.clone ? strip.material.clone() : strip.material;
+      const tag = board(.7, .09, 600, signDraw(name, null, '#e9e4d8', '#15191e', '#8fd3e0'), row); tag.position.set(-RACK_S.w / 2 + .4, -.02, d / 2 + .012);
+      bbox(RACK_S.w, RACK_S.rise + .05, .03, B.dark, 0, -(RACK_S.rise + .05) / 2 - .02, -d / 2, row);
+      CRB.rows.push({ role, name, i, d, g: row, strip, tag, items: [] }); z -= d + RACK_S.gap; });
+    rbox(RACK_S.w + .1, RACK_S.y0, 1.2 - z, B.panel, 0, RACK_S.y0 / 2, (z + 1.15) / 2, rk, { glow: true });
+    // the bay: a marked floor pallet at the rack's right end for what does not fit a row (the ship scale's drawer)
+    const bay = new T.Group(); bay.position.set(RACK_S.w / 2 + .9, 0, .2); rk.add(bay); CRB.bay = bay; bbox(1.4, .1, 1.8, M.wood, 0, .05, 0, bay); }
+  // the light over it all: two long panels under the crane girders
+  for (const x of [CR.x - 1.5, CR.x + 2.0]) { bbox(2.4, .05, .3, B.panel, x, 4.9, -1.2, g, false); bbox(2.3, .012, .22, B.glow.isMeshBasicMaterial ? new T.MeshBasicMaterial({ color: 0xe8f2ff }) : B.glow, x, 4.87, -1.2, g, false); }
+  solid(STAND_S.x - .6, STAND_S.x + .6, STAND_S.z - 2.8, STAND_S.z + 2.8); solid(RACK_S.x - 2.5, RACK_S.x + 2.5, RACK_S.z - 1.0, RACK_S.z + 1.0);
+  return g;
+}
+buildCradle('center');
+// points the cradle's camera keeps in the frame besides the gun: the inner end of the stand, the whole rack
+function cradleFramePts() {
+  const out = [], v = new T.Vector3(); CRB.stand.updateMatrixWorld(true); CRB.rack.updateMatrixWorld(true);
+  for (const y of [.6, 3.4]) out.push(CRB.stand.localToWorld(v.set(STAND_S.w / 2 - .2, y, 0)).clone());
+  const zb = 1.15 - RACK_S_ROWS.reduce((a, r) => a + r[2] + RACK_S.gap, 0); for (const x of [-RACK_S.w / 2, RACK_S.w / 2]) for (const [y, z] of [[RACK_S.y0, 1.2], [RACK_S.y0 + RACK_S_ROWS.length * RACK_S.rise, zb]]) out.push(CRB.rack.localToWorld(v.set(x, y, z)).clone());
+  return out;
+}
+
 // ---------- audio: everything synthesized, no files ----------
 const AU = { ctx: null, master: null, verb: null, on: false };
 function audioInit() {
@@ -2158,11 +2206,12 @@ function takeMachinePart(uid) {
 function craneBusy() { return !!(crane.anim && crane.anim.length) || !!crane.load; }
 function craneGrab(pt) { crane.load = pt; const mm = pt.mesh; mm.position.set(0, 0, 0); mm.rotation.set(0, Math.PI / 2, 0); craneLoad.add(mm); const s = sizeOf(mm); mm.position.y = -s.y / 2 - .05; sfx('heavy'); }
 function craneToBuffer(pt, src) {
-  const i = S.tray.ship.length, dst = traySpot.ship(i); pt.reserved = true;
+  // the hoist lowers the new part straight into its place on the rack (or the bay), worked out before it moves
+  S.tray.ship.push(pt); pt.reserved = true; const dst = layoutShip({ dry: true }).get(pt) || new T.Vector3(CR.x, .5, 2); S.tray.ship.splice(S.tray.ship.indexOf(pt), 1);
   crane.anim = [
     { x: src.x, z: src.z, y: 4.6 }, { x: src.x, z: src.z, y: src.y + .6, then: () => craneGrab(pt) },
     { x: src.x, z: src.z, y: 4.2 }, { x: dst.x, z: dst.z, y: 3.4 },
-    { x: dst.x, z: dst.z, y: dst.y + .9, then: () => { craneLoad.remove(pt.mesh); crane.load = null; pt.reserved = false; trayAdd('ship', pt); sfx('thud'); mark('goal'); } },
+    { x: dst.x, z: dst.z, y: dst.y + .9, then: () => { craneLoad.remove(pt.mesh); crane.load = null; pt.reserved = false; scene.add(pt.mesh); pt.mesh.position.copy(dst); trayAdd('ship', pt); sfx('thud'); mark('goal'); } },
     { x: dst.x, z: dst.z, y: 4.4 },
   ];
   mark('goal');
@@ -2248,7 +2297,7 @@ function placeAt(pt, parent, p1, q1, s1, o = {}) {
   flyPart(pt, parent, p1, q1, s1, o);
 }
 function layoutTray(sc, o = {}) {
-  if (sc === 'ship') { S.tray.ship.forEach((pt, i) => { const p = traySpot.ship(i); bunpick(pt.mesh); pt.mesh.rotation.set(0, Math.PI / 2, 0); if (pt.mesh.parent !== scene) scene.add(pt.mesh); restOn(pt.mesh, p.x, p.y, p.z); bpick(pt.mesh, 'tray:' + pt.uid, 2); }); return; }
+  if (sc === 'ship') return layoutShip(o);
   const byRow = {}; for (const pt of S.tray.hand) { if (pt === S.grab || pt.held) continue; (byRow[roleOf(pt)] = byRow[roleOf(pt)] || []).push(pt); }
   let dn = 0;
   for (const row of BENCH.rows) {
@@ -2264,6 +2313,25 @@ function layoutTray(sc, o = {}) {
     }
   }
   BENCH.drawerN = dn; mark('bench'); if (BENCH.drawer) BENCH.drawer.userData.open = !!BENCH.drawerOpen; rackLights();
+}
+// the cradle's rack (v4.3): the same rules at ship scale: a row per group of roles, parts on their side along the row with
+// a gap, up to four a row; what does not fit lies on the bay pallet at the rack's end. With `dry` it only says where each
+// part would go (the hoist uses it to lower a new part straight into its place).
+function layoutShip(o = {}) {
+  const byRow = {}, out = new Map(); for (const pt of S.tray.ship) { if (pt === S.grab || pt.held || (pt.reserved && !o.dry)) continue; const r = ROW_OF_S[roleOf(pt)] || 'top'; (byRow[r] = byRow[r] || []).push(pt); }
+  let bn = 0;
+  for (const row of CRB.rows) {
+    let x = -RACK_S.w / 2 + .9; if (!o.dry) row.items = [];
+    for (const pt of byRow[row.role] || []) {
+      const keepQ = pt.mesh.quaternion.clone(), keepP = pt.mesh.position.clone(), keepS = pt.mesh.scale.x; lieFlat(pt); const q1 = pt.mesh.quaternion.clone(); pt.mesh.quaternion.copy(keepQ); pt.mesh.position.copy(keepP); pt.mesh.scale.setScalar(keepS);
+      const L = pt._lie, fits = (o.dry ? 0 : row.items.length) < 4 && x + L.len <= RACK_S.w / 2 - .05 && L.dep <= row.d + .05;
+      let parent, p1; if (fits) { parent = row.g; p1 = new T.Vector3(x + L.len / 2 - L.rc.x, L.th / 2 - L.rc.y + .002, -L.rc.z); x += L.len + .08; if (!o.dry) row.items.push(pt); pt.drawer = false; }
+      else { parent = CRB.bay; p1 = new T.Vector3(-.45 + (bn % 3) * .45 - L.rc.x, .1 + L.th / 2 - L.rc.y, -.6 + Math.floor(bn / 3) * .4 - L.rc.z); bn++; pt.drawer = true; }
+      if (o.dry) { parent.updateMatrixWorld(true); out.set(pt, parent.localToWorld(p1.clone())); continue; }
+      const done = pt._onRack; pt._onRack = null; bunpick(pt.mesh); placeAt(pt, parent, p1, q1, 1, { kind: 'rack', done }); bpick(pt.mesh, 'tray:' + pt.uid, 2);
+    }
+  }
+  if (!o.dry) mark('bench'); return out;
 }
 // the variants drawer: parts that do not fit their row lie in it on a grid, one layer, never on top of each other
 function drawerPut(pt, n, q1, o = {}) {
@@ -2366,20 +2434,23 @@ function fitPoints(pts, dir, fw, fh, aspect, fov) {
 function camDir() { return new T.Vector3(Math.sin(BV.yaw) * Math.cos(BV.pitch), Math.sin(BV.pitch), Math.cos(BV.yaw) * Math.cos(BV.pitch)); }
 // The bench looks through a longer lens than the walking camera (34° instead of 62°), the way product and inspect
 // shots do: from further back the near end of a long gun no longer swells and the far end no longer shrinks.
-const BENCH_FOV = 34;
+// the small bench looks through a long lens; the cradle, nine metres of console in a twenty-four metre shop, through a wider
+// one, or the camera would stand behind the front wall (v4.3)
+const BENCH_FOV_HAND = 34, BENCH_FOV_SHIP = 55;
+function benchFov() { return S.mode === 'ship' ? BENCH_FOV_SHIP : BENCH_FOV_HAND; }
 // v4: at the small bench the frame holds the weapon and the whole half-console around it, the stand on the left and
 // the rack on the right (ТЗ 4.1 and 4.4: weapon and rack seen together for every size of weapon); Z or the wheel
 // still closes in on the weapon alone, the way v3 framed it.
 function benchFit(now) {
-  const sc = S.mode, w = S.wpn[sc], own = weaponPts(w), whole = sc === 'hand' && !LOOK.explode;
-  const pts = whole ? own.concat(benchFramePts(), [new T.Vector3(VISE.x, VISE.y, VISE.z)]) : own;
+  const sc = S.mode, w = S.wpn[sc], own = weaponPts(w), whole = !LOOK.explode;
+  const pts = whole ? own.concat(sc === 'hand' ? benchFramePts() : cradleFramePts(), sc === 'hand' ? [new T.Vector3(VISE.x, VISE.y, VISE.z)] : [new T.Vector3(CR.x, 1.4, CR.z)]) : own;
   if (!pts.length) { BV.fit = null; return; }
   let z = null, f = null;
   // an exploded view leaves room on each side only for the numbered tags beside the parts (about 84 px: at 72 the pistol spread sat at 68–73% of the frame depending on dust and shadow noise in the pixel mask), so the
   // camera comes as close as the spread allows (second acceptance: the camera stood too far back on the spread)
   const ex = LOOK.explode || LOOK.xT > .01, padPx = 84;
   for (const q of freeZones()) { const zw = q.x1 - q.x0, zh = q.y1 - q.y0, mw = ex ? Math.max(.5, 1 - 2 * padPx / zw) : whole ? .95 : .99, mh = ex ? Math.max(.5, 1 - 2 * padPx / zh) : whole ? .9 : .92;
-    const g = fitPoints(pts, camDir(), zw / q.W * mw, zh / q.H * mh, q.W / q.H, BENCH_FOV); if (g && (!f || g.d < f.d * .97)) { f = g; z = q; } }
+    const g = fitPoints(pts, camDir(), zw / q.W * mw, zh / q.H * mh, q.W / q.H, benchFov()); if (g && (!f || g.d < f.d * .97)) { f = g; z = q; } }
   if (!f) { BV.fit = null; return; }
   BV.fit = { d: f.d, c: f.c, off: ((z.x0 + z.x1) / 2 - z.W / 2), offY: ((z.y0 + z.y1) / 2 - z.H / 2), W: z.W, H: z.H, z };
   if (now) { BV.target.copy(f.c); BV.dist = f.d * BV.zoom; }
@@ -2401,13 +2472,13 @@ const yawKeyOf = w => w.housing ? Object.keys(w.parts).length + ':' + w.housing.
 function pickYaw(now) {
   const w = S.wpn[S.mode]; if (!w) return; BV.yawKey = yawKeyOf(w);
   const keep = BV.yaw; let best = 0, by = 0;
-  for (const yw of LOOK.explode || S.mode === 'hand' ? [0] : S.mode === 'ship' ? [0, .25, -.25, .4, -.4, .55, -.55, .75, -.75] : [0, .25, -.25, .4, -.4, .55, -.55]) { BV.yaw = yw; const a = benchFit(false) || 0; if (a > best * (yw ? 1.06 : 1)) { best = a; by = yw; } }
+  for (const yw of LOOK.explode || S.mode === 'hand' || S.mode === 'ship' ? [0] : S.mode === 'ship' ? [0, .25, -.25, .4, -.4, .55, -.55, .75, -.75] : [0, .25, -.25, .4, -.4, .55, -.55]) { BV.yaw = yw; const a = benchFit(false) || 0; if (a > best * (yw ? 1.06 : 1)) { best = a; by = yw; } }
   BV.yawT = by; BV.yaw = now ? by : keep; BV.fit = null;
 }
 function enterBench(sc) {
   S.mode = sc; S.grab = null; S.cable = null; BV.saved = { x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch };
   const w = S.wpn[sc], size = w.housing ? w.housing.p.size : 1;
-  BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .34 : .3; BV.zoom = 1;
+  BV.dist = sc === 'hand' ? [.5, .75, 1.05][size - 1] : [5.5, 6.5, 7.5][size - 1]; BV.yaw = 0; BV.pitch = sc === 'hand' ? .34 : .46; BV.zoom = 1;
   showRings(); mark('bench', 'goal', 'course');
   // the mouse stays with the view at the bench too (tactile slice): the head looks around the vise, Tab gives a hand cursor
   // v4 (Alex): the bench opens with the free cursor; the right button turns the head
@@ -2440,7 +2511,7 @@ function benchCamera(dt) {
   if (BV.pitch0 !== undefined) { const pT = LOOK.explode && !BV.yawUser ? .12 : BV.pitch0; BV.pitch += (pT - BV.pitch) * ease2(dt, .2); if (!LOOK.explode && Math.abs(BV.pitch - pT) < .002) { BV.pitch = pT; BV.pitch0 = undefined; } }
   const c = benchCenter(sc); BV.target.lerp(c, BV.target.lengthSq() ? ease2(dt, .12) : 1);
   const want = BV.fit ? BV.fit.d * BV.zoom : BV.dist * BV.zoom; BV.dist += (want - BV.dist) * ease2(dt, .15);
-  const fovT = BENCH_FOV / (BV.zk || 1); if (Math.abs(camera.fov - fovT) > .01) { camera.fov += (fovT - camera.fov) * Math.min(1, ease2(dt, .1) * 1.5); camera.updateProjectionMatrix(); }
+  const fovT = benchFov() / (BV.zk || 1); if (Math.abs(camera.fov - fovT) > .01) { camera.fov += (fovT - camera.fov) * Math.min(1, ease2(dt, .1) * 1.5); camera.updateProjectionMatrix(); }
   const d = BV.dist, x = BV.target.x + Math.sin(BV.yaw) * Math.cos(BV.pitch) * d, y = BV.target.y + Math.sin(BV.pitch) * d, z = BV.target.z + Math.cos(BV.yaw) * Math.cos(BV.pitch) * d;
   camera.position.set(x, y, z); camera.lookAt(BV.target);
   // the head: the mouse turns the view around the eye within a reach, the crosshair goes over the parts
@@ -2633,8 +2704,8 @@ function placeMuzzle(w) { const m = w.parts.muzzle, s = socketPos(w, 'muzzle'); 
 function craneInstall(w, pt, sock, src) {
   if (craneBusy()) { trayAdd('ship', pt); return say('Таль занята.', 'error'); }
   const s = socketPos(w, sock); w.group.updateMatrixWorld(true);
-  const dst = w.group.localToWorld(new T.Vector3(s[0], s[1], s[2]));
-  scene.add(pt.mesh); pt.mesh.position.copy(src);
+  const dst = w.group.localToWorld(new T.Vector3(s[0], s[1], s[2])); src = rooted(pt.mesh) ? pt.mesh.getWorldPosition(new T.Vector3()) : src;
+  scene.attach(pt.mesh);
   crane.anim = [{ x: src.x, z: src.z, y: 3.4 }, { x: src.x, z: src.z, y: src.y + .6, then: () => { scene.remove(pt.mesh); craneGrab(pt); } }, { x: src.x, z: src.z, y: 3.6 }, { x: dst.x, z: dst.z, y: 3.6 },
     { x: dst.x, z: dst.z, y: dst.y + 1.2, then: () => { craneLoad.remove(pt.mesh); crane.load = null; seat(w, pt, sock); } }, { x: dst.x, z: dst.z, y: 4.4 }];
   say(`${pt.name}, ${pt.kg} кг: таль поднимает с ложемента и опускает в ${SOCK[sock].name}.`); mark('goal');
@@ -2739,7 +2810,7 @@ function benchClickPart(uid) {
 function uninstall(w, pt) {
   delete w.parts[pt.sock]; w.cables = w.cables.filter(c => { const keep = c.a[0] !== pt.uid && c.b[0] !== pt.uid; if (!keep) { w.group.remove(c.mesh); c.mesh.geometry.dispose(); } return keep; });
   bunpick(pt.mesh); pt.sock = null;
-  if (w.scale === 'hand') { armTake(pt, 'off'); armLock(pt, false); pt._onRack = () => armRelease(pt); } else w.group.remove(pt.mesh);
+  if (w.scale === 'hand') { armTake(pt, 'off'); armLock(pt, false); pt._onRack = () => armRelease(pt); }
   if (pt.kg > HEAVY_KG) { trayAdd('ship', pt); } else trayAdd(w.scale, pt);
   mark('bench', 'goal'); showRings(); if (w.scale === 'hand' && w.parts.shroud) refitShroud(w); if (pt.std === 'shroud') { for (const c of [...pt.mesh.children]) if (c.userData.shroud) pt.mesh.remove(c); for (const s of partGeo(null, {}, 'hand', 'shroud')) pt.mesh.add(geoMesh(s, weaponMat(specMat(s) || 'std'))); pt._lie = null; }
 }
@@ -4466,7 +4537,7 @@ function aimPoint() {
   if (S.mode && BV.fit && BV.fit.z) { const z = BV.fit.z; AIM.x = (z.x0 + z.x1) / z.W - 1; AIM.y = 1 - (z.y0 + z.y1) / z.H; } else { AIM.x = 0; AIM.y = 0; }
 }
 // the bench lens is narrower (34° against 62°), so the head turns slower per pixel: the dot crosses the screen as fast as when walking
-const benchK = () => .0022 * (BENCH_FOV / 62) / (BV.zk || 1);
+const benchK = () => .0022 * (benchFov() / 62) / (BV.zk || 1);
 function benchLook(dx, dy) {
   const k = benchK(); let hy = BV.hy - dx * k, hp = BV.hp - dy * k;
   const oy = hy - clamp(hy, -HEAD.yaw, HEAD.yaw), op = hp - clamp(hp, -HEAD.down, HEAD.up); BV.hy = hy - oy; BV.hp = hp - op;

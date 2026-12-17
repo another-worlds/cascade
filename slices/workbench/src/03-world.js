@@ -78,11 +78,8 @@ const benchMed = new T.Group(); cradleHead.add(benchMed); benchMed.rotation.y = 
 pickable(box(4.6, 1.6, 1.6, HIDE, CR.x, .8, CR.z, scene, false), 'cradle', 0);
 solid(CR.x - 2.3, CR.x + 2.3, CR.z - .7, CR.z + .7);
 const BUF = { x: 5.6, z: 1.65 };
-box(4.0, .7, .8, M.frame, BUF.x, .35, BUF.z); box(4.05, .05, .85, M.rubber, BUF.x, .72, BUF.z, scene, false);
-solid(BUF.x - 2.05, BUF.x + 2.05, BUF.z - .45, BUF.z + .45);
+// v4 medium bench: the buffer table is gone, heavy parts lie on the cradle's rack (03e-cradle.js)
 traySpot.ship = i => new T.Vector3(BUF.x - 1.35 + (i % 3) * 1.35, .76, BUF.z - .18 + Math.floor(i / 3) * .36);
-pickable(box(4.0, .9, .9, HIDE, BUF.x, .45, BUF.z, scene, false), 'buffer', 0);
-sign('ЛОЖЕМЕНТ', 'детали для стапеля', 1.4, .26, BUF.x, .55, BUF.z + .41);
 
 // ---------- machines ----------
 const machines = {};
@@ -201,7 +198,7 @@ const craneLoad = new T.Group(); craneHook.add(craneLoad); craneLoad.position.y 
 const pendant = cyl(.006, 1.8, M.black, 0, 0, 0, 'y', scene, 4); const pendantBox = box(.08, .16, .06, M.yellow, 0, 0, 0, scene, false);
 
 // ---------- pult and ship tablo ----------
-const PU = { x: 9.2, z: 2.4 };
+const PU = { x: 3.9, z: 3.6 };   // v4: the test pult stands by the ship models' stand, out of the rack's way
 box(1.5, .95, .6, M.paint, PU.x, .48, PU.z); const pultTop = box(1.55, .05, .7, M.black, PU.x, 1.0, PU.z - .02); pultTop.rotation.x = .25; solid(PU.x - .8, PU.x + .8, PU.z - .35, PU.z + .35);
 const pultBtns = {};
 [['pult_test', 'ИСПЫТАНИЕ', 0x3c8c5a], ['pult_proof', 'ПРОБА 125%', 0xc23a2e], ['pult_stamp', 'КЛЕЙМО', 0xc9a14a]].forEach(([id, label, col], i) => {

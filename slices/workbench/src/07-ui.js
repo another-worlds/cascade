@@ -496,7 +496,7 @@ function aimPoint() {
   if (S.mode && BV.fit && BV.fit.z) { const z = BV.fit.z; AIM.x = (z.x0 + z.x1) / z.W - 1; AIM.y = 1 - (z.y0 + z.y1) / z.H; } else { AIM.x = 0; AIM.y = 0; }
 }
 // the bench lens is narrower (34° against 62°), so the head turns slower per pixel: the dot crosses the screen as fast as when walking
-const benchK = () => .0022 * (BENCH_FOV / 62) / (BV.zk || 1);
+const benchK = () => .0022 * (benchFov() / 62) / (BV.zk || 1);
 function benchLook(dx, dy) {
   const k = benchK(); let hy = BV.hy - dx * k, hp = BV.hp - dy * k;
   const oy = hy - clamp(hy, -HEAD.yaw, HEAD.yaw), op = hp - clamp(hp, -HEAD.down, HEAD.up); BV.hy = hy - oy; BV.hp = hp - op;
