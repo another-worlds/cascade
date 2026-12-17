@@ -51,16 +51,10 @@ const SKIN = { meshes: [] };
   SKIN.paint = std({ color: 0xe4e2dc, metalness: .25, roughness: .42, flatShading: true });
   SKIN.dark = std({ color: 0x3c4148, metalness: .45, roughness: .5, flatShading: true });
   SKIN.accent = std({ color: 0xd99a2b, metalness: .2, roughness: .45, flatShading: true });
-  // ---------- the stations ----------
-  const body = (z, o = {}) => Object.assign({ z, w: 4.1, yb: .45, yt: 8.3, cb: .5, ct: .7, ym: 4.35, s: .32 }, o);
-  // the bridge's chin, under the canopy: the lip follows the canopy's sill (x 1.67 at its front, 2.7 at its back)
-  const chin = (z, w, yb, yt, lip) => ({ z, w, yb, yt, cb: Math.min(.6, w * .3), ct: .35, ym: Math.min(yt - .5, yb + (yt - yb) * .6), s: .12, open: true, lip });
-  const CHIN = [chin(-38.6, 1.75, 2.55, 3.5, 1.55), chin(-37.2, 2.35, 1.55, 4.0, 1.67), chin(-35.6, 3.1, .95, 4.5, 2.0), chin(-33.2, 3.4, .65, 5.0, 2.35), chin(-31.4, 3.55, .5, 5.4, 2.7)];
-  const BODY_A = [body(-31.0, { w: 3.95, yt: 8.0, ym: 4.6 }), body(-29.0), body(-7.0)];
-  const BODY_B = [body(-5.35), body(-2.3)];
-  const BODY_S = [body(-31.0, { w: 3.95, yt: 8.0, ym: 4.6 }), body(-29.0), body(-2.3)];
-  const hold = (z, o = {}) => Object.assign({ z, w: 4.65, yb: .45, yt: 6.62, cb: .55, ct: .3, ym: 4.35, s: .3, open: true, lip: 4.3 }, o);
-  const HOLD = [hold(-2.3), hold(12.45, { w: 4.6 })];
+  // ---------- the stations: the skeleton's numbers (02s0-shape.js) ----------
+  const K = SHAPE.k12, CHIN = K.chin, gi = K.body.findIndex(st => st.z === K.gap[0]);
+  const BODY_A = K.body.slice(0, gi + 1), BODY_B = K.body.slice(gi + 1), BODY_S = K.body.filter(st => st.z !== K.gap[0] && st.z !== K.gap[1]);
+  const HOLD = K.hold;
   for (const sx of [-1, 1]) {
     loft(CHIN, sx);
     if (sx < 0) { loft(BODY_A, sx); loft(BODY_B, sx); } else loft(BODY_S, sx);
@@ -77,9 +71,8 @@ const SKIN = { meshes: [] };
     const e3 = slab(Math.min(sx * 4.96, sx * 5.0), Math.max(sx * 4.96, sx * 5.0), 4.3, 4.4, -2.2, 12.3, SKIN.accent); e3.castShadow = false;
   }
   // ---------- the spine: a low ridge on the roof, wide aft and pointed forward, two turret domes with twin barrels ----------
-  { const sp = (z, w, h) => ({ z, w, yb: 8.25, yt: 8.25 + h, cb: .01, ct: Math.min(.5, w * .4), ym: 8.27, s: 0 });
-    for (const sx of [-1, 1]) loft([sp(-28.5, .4, .35), sp(-22, 1.5, .9), sp(-8, 2.2, 1.2), sp(-2.6, 2.0, 1.0)], sx);
-    for (const z of [-21, -10]) {
+  { for (const sx of [-1, 1]) loft(K.spine, sx);
+    for (const z of K.turrets) {
       const dome = new T.Mesh(new T.SphereGeometry(1.15, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), SKIN.dark); dome.position.set(0, 9.35, z); dome.castShadow = true; g.add(dome);
       const ring = cyl(1.25, 1.25, .2, SKIN.paint, 24, g); ring.position.set(0, 9.35, z);
       for (const x of [-.32, .32]) { const b = cyl(.09, .11, 2.6, SKIN.dark, 10, g); b.rotation.x = Math.PI / 2; b.position.set(x, 9.9, z - 1.6); }
@@ -88,9 +81,9 @@ const SKIN = { meshes: [] };
   // ---------- the engine pods: eight-sided nacelles on swept pylons, intake forward, a big exhaust bell aft ----------
   SKIN.pods = [];
   for (const sx of [-1, 1]) {
-    const cx = sx * 10.4, cy = 4.4, N = 8;
+    const PD = K.pods, cx = sx * PD.x, cy = PD.y, N = PD.sides;
     const ring = (z, r) => { const R = []; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2 + Math.PI / N; R.push(V(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .9, z)); } return R; };
-    const ST = [[-1.2, 1.5], [0, 2.35], [3, 2.75], [11, 2.75], [15.5, 2.5], [17.6, 2.05]], rings = ST.map(([z, r]) => ring(z, r));
+    const rings = PD.rings.map(([z, r]) => ring(z, r));
     const pos = [], gi = [];
     for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < N; i++) {
       const a = rings[k][i], b = rings[k][i + 1], c = rings[k + 1][i + 1], d = rings[k + 1][i];

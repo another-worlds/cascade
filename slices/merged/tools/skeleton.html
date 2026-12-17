@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Скелет К-12 по срезам</title>
+<meta name="claude:search" content="Чертёжный лист скелета грузового корабля игры Каскад: шпангоуты по поперечным срезам и продольные стрингеры в пяти видах (три четверти, сбоку, сверху, спереди, сзади) с сеткой по 5 метров и фигурой человека для масштаба.">
+<style>body{margin:0;background:#f1efe9;font:15px "IBM Plex Sans",system-ui,sans-serif;color:#15181c}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="../three.min.js"></script>
+<script src="../src/02s0-shape.js"></script>
+<script>
+// The skeleton of the K-12 from its cross-sections (src/02s0-shape.js): every station is a frame (шпангоут), the same corner of
+// neighbouring frames is joined by a stringer. Five views at one scale, a 5 m grid, a 1.8 m figure. Nothing here is the game:
+// the game lofts its skin from the same numbers (src/02s4-skin.js).
+{
+const T = THREE, KEY = /ship=(\w+)/.exec(location.search) ? /ship=(\w+)/.exec(location.search)[1] : 'k12', K = SHAPE[KEY], BIG = KEY === 'k12v2';
+const V = (x, y, z) => new T.Vector3(x, y, z);
+function section(st) {
+  const { w, yb, yt, cb, ct, ym, s } = st, P = [[0, yb], [w - cb, yb], [w, yb + cb], [w + s, ym], [w, ym + .3], [w - ct * .4, yt - ct]];
+  if (st.open) P.push([st.lip, yt - ct * .2]); else P.push([w - ct, yt], [0, yt]);
+  return P;
+}
+const frameM = new T.LineBasicMaterial({ color: 0x15181c }), strM = new T.LineBasicMaterial({ color: 0x2f7f86 }), podM = new T.LineBasicMaterial({ color: 0xc8322a });
+const root = new T.Group();
+function lines(pts, mat) { const g = new T.BufferGeometry().setFromPoints(pts); root.add(new T.Line(g, mat)); }
+function part(stations) {
+  const S = stations.map(st => { const h = section(st); return { st, pts: h.map(([x, y]) => V(x, y, st.z)), mir: h.map(([x, y]) => V(-x, y, st.z)) }; });
+  for (const f of S) { lines(f.mir.slice().reverse().concat(f.pts), frameM); }
+  for (let k = 0; k < S.length - 1; k++) { const n = Math.min(S[k].pts.length, S[k + 1].pts.length); for (let j = 0; j < n; j++) for (const side of ['pts', 'mir']) lines([S[k][side][j], S[k + 1][side][j]], strM); }
+}
+if (BIG) {
+  part(K.body);
+  // the side nacelles: an eight-sided box round its own centre line, frames and stringers
+  const oct = (st, sx) => { const cx = sx * st.x, cy = (st.yb + st.yt) / 2, hw = st.w, hh = (st.yt - st.yb) / 2, c = Math.min(hw, hh) * .35;
+    return [[hw - c, -hh], [hw, -hh + c], [hw, hh - c], [hw - c, hh], [-hw + c, hh], [-hw, hh - c], [-hw, -hh + c], [-hw + c, -hh], [hw - c, -hh]].map(([x, y]) => V(cx + x, cy + y, st.z)); };
+  for (const sx of [-1, 1]) { const R = K.nacelle.map(st => oct(st, sx)); for (const r of R) lines(r, podM); for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < 8; i++) lines([R[k][i], R[k + 1][i]], podM); }
+  for (const z of K.turrets) { const top = K.body.reduce((a, st) => Math.abs(st.z - z) < Math.abs(a.z - z) ? st : a); const R = []; for (let i = 0; i <= 16; i++) { const a = i / 16 * Math.PI * 2; R.push(V(Math.cos(a) * 1.8, top.yt + .1, z + Math.sin(a) * 1.8)); } lines(R, podM); }
+  // the two decks, dashed in the side view: the floors
+  const dk = new T.LineDashedMaterial({ color: 0x8a5520, dashSize: .8, gapSize: .5 });
+  for (const y of [K.decks.low, K.decks.up]) { const g2 = new T.BufferGeometry().setFromPoints([V(0, y, -42), V(0, y, 33)]); const l = new T.Line(g2, dk); l.computeLineDistances(); root.add(l); }
+} else {
+part(K.chin); part(K.body); part(K.hold); part(K.spine);
+}
+for (const sx of BIG ? [] : [-1, 1]) {
+  const P = K.pods, ring = (z, r) => { const R = []; for (let i = 0; i <= P.sides; i++) { const a = i / P.sides * Math.PI * 2 + Math.PI / P.sides; R.push(V(sx * P.x + Math.cos(a) * r, P.y + Math.sin(a) * r * .9, z)); } return R; };
+  const rings = P.rings.map(([z, r]) => ring(z, r));
+  for (const R of rings) lines(R, podM);
+  for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < P.sides; i++) lines([rings[k][i], rings[k + 1][i]], podM);
+}
+// the 5 m grid on the ground plane and a person at the nose
+const grid = new T.GridHelper(BIG ? 160 : 120, BIG ? 32 : 24, 0xbdb8ac, 0xd7d3c9); grid.position.set(0, -.01, -10); root.add(grid);
+{ const f = new T.Mesh(new T.BoxGeometry(.5, 1.8, .3), new T.MeshBasicMaterial({ color: 0xc8322a })); f.position.set(-6, .9, BIG ? -52 : -38); root.add(f); }
+const scene = new T.Scene(); scene.add(root);
+const ren = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+ren.setClearColor(0xf1efe9); ren.autoClear = false; ren.clear();
+// five cells: a big three-quarter view on the left, four orthographic views on the right
+const cells = [['три четверти', 0, 0, 960, 1080, null], ['сбоку', 960, 0, 960, 270, [1, 0, 0]], ['сверху', 960, 270, 960, 270, [0, 1, 0]], ['спереди', 960, 540, 480, 540, [0, 0, -1]], ['сзади', 1440, 540, 480, 540, [0, 0, 1]]];
+const C = BIG ? V(0, 8, -5) : V(0, 4, -10);
+for (const [n, x, y, w, h, d] of cells) {
+  let cam;
+  if (!d) { cam = new T.PerspectiveCamera(34, w / h, .1, 1000); cam.position.set(...(BIG ? [95, 55, -125] : [58, 34, -78])); cam.lookAt(C); }
+  else { const half = (d[2] ? 18 : 36) * (BIG ? 1.75 : 1); cam = new T.OrthographicCamera(-half, half, half * h / w, -half * h / w, .1, 1000); cam.position.copy(C).addScaledVector(V(...d), 200); if (d[1]) cam.up.set(1, 0, 0); else cam.up.set(0, 1, 0); cam.lookAt(C); }   // from above the ship lies along the sheet, nose right
+  ren.setViewport(x, 1080 - y - h, w, h); ren.setScissor(x, 1080 - y - h, w, h); ren.setScissorTest(true); ren.render(scene, cam);
+}
+const o = document.createElement('canvas'); o.width = 1920; o.height = 1080; o.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(o);
+const c = o.getContext('2d'); c.fillStyle = '#15181c'; c.font = '600 20px "IBM Plex Sans", sans-serif';
+for (const [n, x, y] of cells) c.fillText((BIG ? 'К-12 v2, 90 × 60 × 20 м' : 'К-12') + ' · ' + n, x + 14, y + 28);
+c.strokeStyle = 'rgba(21,24,28,.3)'; c.strokeRect(960, 0, 960, 270); c.strokeRect(960, 270, 960, 270); c.strokeRect(960, 540, 480, 540); c.strokeRect(1440, 540, 480, 540);
+c.font = '500 16px "IBM Plex Sans", sans-serif'; c.fillText('Чёрное: шпангоуты по срезам · бирюзовое: стрингеры · красное: гондолы двигателей · сетка 5 м · фигура 1,8 м', 14, 1066);
+window.__done = true;
+}
+</script>
+</body>
+</html>
