@@ -12,8 +12,80 @@ export const INK = {
   // FAA AC 25-11B colours: white data, green normal, cyan selectable, amber caution, red warning, magenta the active route
   calm: '#8fd3e0', dim: '#5d8794', text: '#d7e6ea', attention: '#f2b33d', danger: '#ff5a4a', ok: '#6fe08a', route: '#e05ad8',
   glass: 'rgba(8, 18, 24, 0.62)', line: 'rgba(143, 211, 224, 0.35)',
+  head: '#5d8794',   // the title of a part of a panel: the dim colour here; brighter in the type with windows
 };
 const FONT = '"Segoe UI", "IBM Plex Sans", Inter, Arial, sans-serif';
+// The type of the panels. One more look for the manager bench (Миша, 16.12.2026: «интерфейс со шрифтами как в eve
+// online», a proposal, ?ui=eve): a squarish technical sans (Exo 2, free, with Cyrillic; the font of that game is its
+// own and is not used), labels in capitals spaced wide, lighter weights, a colder and more neutral ink. «Первый день»
+// never calls setType and keeps the old type.
+export const TYPE = {name: 'plain', family: FONT, track: 0, light: false};
+const INK0 = {...INK};   // the colours of the plain type, to come back to
+const TYPES = {
+  plain: {family: FONT, track: 0, light: false, ink: INK0},
+  eve: {family: '"Exo 2", "Segoe UI", Arial, sans-serif', track: 0.13, light: true,
+    ink: {calm: '#a9cbd8', dim: '#7c8a92', text: '#e3e7ea', glass: 'rgba(9, 12, 15, 0.74)', line: 'rgba(210, 224, 230, 0.24)', head: '#cdd7dc'}},
+};
+export function setType(name) {
+  const t = TYPES[name];
+  if (!t) return false;
+  Object.assign(TYPE, {name, family: t.family, track: t.track, light: t.light});
+  if (t.ink) Object.assign(INK, t.ink);
+  return true;
+}
+// a label in capitals (two letters or more, no lower case) is spaced wide in a type that asks for it
+const caps = s => /[A-ZА-ЯЁ].*[A-ZА-ЯЁ]/.test(s) && s === s.toUpperCase();
+// The windows of the other type (Миша, 16.12.2026: «ещё более по их образу … с этими окошками», a proposal), after the
+// newer look of that game as its developers show it: a part of a screen is a window of its own, a dark body with a thin
+// edge, a band of the header with the title, the top edge lit and a grip in the corner; a tab is a word with a line
+// under it; a button or an option is a dark plate with a lit bar on its left; a list has faint stripes. Our colours.
+export const WIN = {body: 'rgba(15, 18, 21, 0.84)', head: 'rgba(255, 255, 255, 0.05)', edge: 'rgba(205, 220, 228, 0.2)',
+  lit: '#5bb6d8', glow: 'rgba(91, 182, 216, 0.16)', sel: 'rgba(91, 182, 216, 0.2)', zebra: 'rgba(255, 255, 255, 0.028)'};
+export const eve = () => TYPE.name === 'eve';
+// a window: false in the plain type, which draws nothing here. o.hh: the height of the header band (0: none)
+export function win(g, x, y, w, h, o = {}) {
+  if (!eve()) return false;
+  const hh = o.hh ?? 32;
+  g.fillStyle = o.body ?? WIN.body; g.fillRect(x, y, w, h);
+  if (hh) { g.fillStyle = WIN.head; g.fillRect(x, y, w, hh); g.fillStyle = WIN.edge; g.fillRect(x, y + hh, w, 1); }
+  g.strokeStyle = WIN.edge; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  if (g.createLinearGradient) {
+    const gr = g.createLinearGradient(0, y, 0, y + 18);
+    if (gr && gr.addColorStop) { gr.addColorStop(0, WIN.glow); gr.addColorStop(1, 'rgba(91, 182, 216, 0)'); g.fillStyle = gr; g.fillRect(x + 1, y + 2, w - 2, 18); }
+  }
+  g.fillStyle = o.lit ?? WIN.lit; g.fillRect(x, y, w, 2);
+  if (o.grip !== false && w > 120 && h > 80) {   // the grip: two short strokes across the corner
+    g.strokeStyle = WIN.edge; g.lineWidth = 1.2; g.beginPath();
+    for (const d of [6, 12]) { g.moveTo(x + w - 3, y + h - 3 - d); g.lineTo(x + w - 3 - d, y + h - 3); }
+    g.stroke();
+  }
+  return true;
+}
+// faint lines across a chart in the other type, in place of its frame
+export function grid(g, x, y, w, h, n = 4) {
+  if (!eve()) return;
+  g.fillStyle = 'rgba(205, 220, 228, 0.07)';
+  for (let i = 1; i < n; i++) g.fillRect(x, Math.round(y + h * i / n), w, 1);
+}
+// a tab of the other type: a word, the current one lit and underlined; amber under the eyes. Returns its width
+export function tab(g, s, x, y, h, cur, hot, size = 19) {
+  setFont(g, 600, size, s);
+  const w = (g.measureText ? g.measureText(s).width : s.length * size * 0.62) + 28;
+  if (hot) { g.fillStyle = 'rgba(242, 179, 61, 0.12)'; g.fillRect(x, y, w, h); }
+  text(g, s, x + w / 2, y + h * 0.64, size, cur ? INK.text : hot ? INK.attention : INK.dim, {align: 'center', weight: 600});
+  if (cur || hot) { g.fillStyle = hot ? INK.attention : WIN.lit; g.fillRect(x + 10, y + h - 4, w - 20, 2); }
+  return w;
+}
+// a button, a tab in a box, an option: in the other type a lit bar on its left, amber when the eyes are on it
+export function ticks(g, x, y, w, h) {
+  if (!eve() || w < 20 || h < 14) return;
+  g.fillStyle = String(g.strokeStyle).toLowerCase() === INK.attention ? INK.attention : WIN.lit; g.fillRect(x, y, 3, h);
+}
+// the font of a canvas for a text, with its spacing: the same for drawing and for measuring
+export function setFont(g, weight, size, s = '') {
+  g.font = `${TYPE.light ? (weight >= 600 ? 600 : 400) : weight} ${size}px ${TYPE.family}`;
+  if ('letterSpacing' in g) g.letterSpacing = TYPE.track && caps(String(s)) ? `${(size * TYPE.track).toFixed(1)}px` : '0px';
+}
 
 // A flat panel with its own canvas. paint(fn) draws it; the texture follows.
 export function panel(THREE, w, h, px = 512, o = {}) {
@@ -47,7 +119,7 @@ function scan(g, W, H) {
   for (let i = 0; i < W * H / 900; i++) g.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5);
 }
 export function text(g, s, x, y, size, color = INK.text, o = {}) {
-  g.font = `${o.weight || 500} ${size}px ${FONT}`;
+  setFont(g, o.weight || 500, size, s);
   g.fillStyle = color;
   g.textAlign = o.align || 'left';
   g.textBaseline = o.base || 'alphabetic';

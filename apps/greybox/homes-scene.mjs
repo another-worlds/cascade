@@ -32,6 +32,7 @@
 //   - Where the lamps and the one or two point lights of a flat go dark, the rest of the house stays as it was.
 import {WAGE, clockOf} from './manager-model.mjs';
 import {BOOKS} from './district-model.mjs';
+import { setFont } from './devices.mjs';   // (the papers measure in the type they are painted in)
 
 export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, text, INK, shop, district, camera, post, names}) {
   const {lam, OUT, IN, NIGHT, glass, lampIn, ob, deco, wall, many, plate, rnd, WARM, COOL, V3, unit} = S.kit;
@@ -549,7 +550,7 @@ export function buildHomes({THREE, scene, solids, floors, blockers, S, panel, te
   // The paper trail of each post: painted from the model, and again only when its text has changed.
   const PAPER = {bg: '#e9e4d6', ink: '#23272b', dim: '#5b6166', edge: '#b9b2a0'}, SCREEN = {bg: '#0b1117', ink: INK.text, dim: INK.dim, edge: INK.line};
   function wrapLines(g, str, maxW, size, maxLines) {
-    g.font = `500 ${size}px sans-serif`;
+    setFont(g, 500, size, str);
     const out = []; let line = '';
     for (const w of String(str).split(' ')) {
       const t = line ? line + ' ' + w : w;

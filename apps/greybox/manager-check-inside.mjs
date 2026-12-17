@@ -1,7 +1,7 @@
 // Check the insides of the settlement on the manager bench, in Node, without a browser or a GPU: the flats of
 // the house of the three posts, the training centre, the market row, the shuttle works and the hull shop. The page is played
 // by the body, as in `manager-check.mjs`, which runs this file at its end; alone it takes a minute or two.
-// Usage (from apps/greybox, after npm ci): node manager-check-inside.mjs [homes] [town] [shuttle] [hulls] [story]
+// Usage (from apps/greybox, after npm ci): node manager-check-inside.mjs [homes] [town] [shuttle] [hulls] [story] [ui]
 // With no name every section runs. Each check names what it proves; the exit code is not 0 if one fails.
 import { harness } from './check-kit.mjs';
 import { createDistrict, STAGES, SHUTTLE_N, WORKS_STORE, HAUL_H, UNLOAD_H, HULL_METAL, METAL_YARD, TRAIN_CAP, TRAIN_AT, HULL_READY_MAX, HULL_TRIP_H, HSTAGES, HULL_STAFF } from './district-model.mjs';
@@ -1247,6 +1247,41 @@ if (want('story')) {
   check(Math.abs(s2.t - tt - 1) < 1e-9 && D2.debug.run('nothing') !== '', 'debug menu: +1 hour moves the bench clock by one hour; an unknown line does nothing', `${tt}→${s2.t}`);
   const cl = s2.people.filter(p => p.state === 'clinic').length, inj = D2.debug.run('injury');
   check(inj === '' ? s2.people.filter(p => p.state === 'clinic').length === cl + 1 : true, 'debug menu: an injury sends one person from a bench to the clinic', inj || `${cl}→${cl + 1}`);
+}
+
+// ---------- the other type of the panels: «шрифты как в EVE Online» (Миша, 16.12.2026; a proposal, ?ui=eve) ----------
+// The plain type stays as it was for every page that does not ask; the other one changes only the look: the same
+// boards paint, the same zones stay under the eyes.
+if (want('ui')) {
+  const {tick} = h;
+  const {setType, setFont, TYPE, INK} = await import('./devices.mjs');
+  const g = {font: '', letterSpacing: '0px'};
+  setFont(g, 500, 20, 'СТРАТЕГИЧЕСКИЙ ВИД');
+  const plainFont = g.font, plainGap = g.letterSpacing, ink0 = INK.text;
+  check(TYPE.name === 'plain' && /^500 20px "Segoe UI"/.test(plainFont) && plainGap === '0px', 'ui: with no ?ui the panels keep the plain type, with no spacing', `${plainFont} · ${plainGap}`);
+  const zonesOf = A => { A.openProjection(); tick(90); const out = {}; for (const v of ['shop', 'district', 'map']) { A.proj.view = v; tick(30); out[v] = A.proj.zones.length; } A.closeProjection(); tick(30); return out; };
+  const z0 = zonesOf(h.open('?speed=1&post=mayor'));
+  // the windows of the other type (Миша: «ещё более по их образу … с этими окошками»): drawn by a recording canvas
+  const {win, ticks, WIN} = await import('./devices.mjs');
+  const rec = () => { const r = {fills: []}; r.g = {fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect(x, y, w, hh) { r.fills.push({c: this.fillStyle, x, y, w, h: hh}); }, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}}; return r; };
+  const p0 = rec(), w0 = win(p0.g, 10, 20, 300, 200); p0.g.strokeStyle = INK.line; ticks(p0.g, 10, 20, 120, 30);
+  check(setType('eve') && TYPE.name === 'eve' && !setType('nothing'), 'ui: the type «eve» is there, an unknown one is refused', TYPE.name);
+  {
+    const p1 = rec(), w1 = win(p1.g, 10, 20, 300, 200, {hh: 32});
+    const lit = p1.fills.some(f => f.c === WIN.lit && f.x === 10 && f.y === 20 && f.w === 300 && f.h === 2), band = p1.fills.some(f => f.c === WIN.head && f.y === 20 && f.h === 32);
+    const b1 = rec(), b2 = rec(); b1.g.strokeStyle = INK.line; b2.g.strokeStyle = INK.attention; ticks(b1.g, 10, 20, 120, 30); ticks(b2.g, 10, 20, 120, 30);
+    const bar = (r, c) => r.fills.some(f => f.c === c && f.x === 10 && f.y === 20 && f.w === 3 && f.h === 30);
+    check(w0 === false && !p0.fills.length && w1 === true && lit && band && bar(b1, WIN.lit) && bar(b2, INK.attention), 'ui eve: a part of a panel is a window with a header band and a lit top edge; a button has a lit bar on its left, amber under the eyes; the plain type draws none of it',
+      JSON.stringify({w0, plain: p0.fills.length, w1, lit, band}));
+  }
+  setFont(g, 500, 20, 'СТРАТЕГИЧЕСКИЙ ВИД'); const capsGap = g.letterSpacing, capsFont = g.font;
+  setFont(g, 500, 20, 'Стратегический вид'); const lowGap = g.letterSpacing;
+  check(/"Exo 2"/.test(capsFont) && capsGap !== '0px' && lowGap === '0px', 'ui eve: Exo 2; a label in capitals is spaced wide, a line of words is not', `${capsFont} · ${capsGap} · ${lowGap}`);
+  let z1 = null, err = '';
+  try { z1 = zonesOf(h.open('?speed=1&post=mayor')); } catch (e) { err = String(e && e.message || e); }
+  check(!err && z1 && Object.keys(z0).every(k => z1[k] === z0[k] && z0[k] > 0), 'ui eve: the shop, the settlement and the map paint in the other type with the same zones', err || JSON.stringify({z0, z1}));
+  setType('plain');
+  check(TYPE.name === 'plain' && INK.text === ink0, 'ui: back to the plain type, its colours come back', INK.text);
 }
 
 console.log(`\ninside: ${h.stats.frames} frames, ${h.stats.draws} draws in the last`);

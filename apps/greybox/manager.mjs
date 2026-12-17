@@ -4,6 +4,7 @@
 // button, and E chooses.
 import * as THREE from './three.min.js';
 import { run } from './manager-scene.mjs';
+import { setType } from './devices.mjs';
 
 const $ = s => document.querySelector(s);
 const canvas = $('#view');
@@ -21,6 +22,19 @@ const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.wid
 // The page opens on the town already at work (`?live=1`, see manager-scene.mjs), unless the address says ?live=0.
 const query = new URLSearchParams(location.search);
 if (!query.has('live')) query.set('live', '1');
+// ?ui=eve: the panels and the page in the other type (a proposal, see `setType` in devices.mjs). The faces are loaded
+// before the scene paints its signs, the Cyrillic part too (a font loads only the parts a sample asks for).
+if (query.get('ui') === 'eve') {
+  setType('eve'); document.body.classList.add('eve');
+  try { await Promise.all([400, 500, 600].map(w => document.fonts.load(`${w} 20px "Exo 2"`, 'Аа Яя Ёё 09 Aa'))); } catch { /* no fonts here: the fallback type */ }
+}
+// the switch of the start menu: the same address with the other type
+{
+  const q = new URLSearchParams(location.search), eve = q.get('ui') === 'eve';
+  if (eve) q.delete('ui'); else q.set('ui', 'eve');
+  const a = document.querySelector('#uiSwitch');
+  if (a) { a.href = '?' + q; a.textContent = eve ? 'вернуть обычные шрифты' : 'шрифты в духе EVE Online'; }
+}
 const game = run({THREE, canvas, ui, size: () => [innerWidth, innerHeight], search: '?' + query,
   pixelRatio: globalThis.devicePixelRatio || 1, makeCanvas, capital});
 globalThis.__manager = game.api;

@@ -66,7 +66,7 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 | `homes-scene.mjs` | For the manager bench: a residential block with a lobby, a lift and three flats by post: the worker's, the shop manager's and the mayor's, different in size and furniture. In each flat a clock, a light switch, seats and a bed for the body, the papers of the post painted from the models, and a resident at home after the shift |
 | `manager-check.mjs` | Checks the shop and settlement models and plays the bench by the body in Node, as the shop manager, the mayor and a worker: the stack, the table, the levers, the visor, the walk through the gate, the lift, a module made and taken apart by hand, the supply and the cargo ship, the tram ride and the flight to the capital. At its end it runs `manager-check-inside.mjs` |
 | `story.mjs` | For the manager bench: the story «Пропуск», a proposal. Five acts from a worker to the mayor and the road to the capital; each step is a fact of the world the scene reports (a module handed in, the body at the clinic, a lever moved); a promotion goes through the district model's own door (`promote`). A stand-in in JS |
-| `manager-check-inside.mjs`, `check-kit.mjs` | The insides of the buildings, played by the body the same way: the shuttle works, the town, the flats, the hull shop, and the story with the keys of the bench clock and the menu of the debug. Runs on its own too, by section: `node manager-check-inside.mjs shuttle town homes hulls story` |
+| `manager-check-inside.mjs`, `check-kit.mjs` | The insides of the buildings, played by the body the same way: the shuttle works, the town, the flats, the hull shop, and the story with the keys of the bench clock and the menu of the debug; the other type of the panels (`ui`). Runs on its own too, by section: `node manager-check-inside.mjs shuttle town homes hulls story ui` |
 
 The 3D is drawn at 1080 lines and stretched to the screen; `?h=1440` on the
 address tries another height. Levels of detail are tuned in `LOD` in `day1.html` (ADR 0014).
@@ -126,7 +126,12 @@ flats, in the mayor's town, at a tram stop or by the cart (a debug start,
 ADR 0038). `?story=1` (or the button «Сюжет» of the menu) starts the story
 «Пропуск» (`story.mjs`, a proposal): from a worker at a bench through the
 shop manager and a deputy of the mayor to the mayor, then out of the closed
-settlement by the tram and the ship to the capital.
+settlement by the tram and the ship to the capital. `?ui=eve` (or the link
+of the menu) paints the panels and the page in another type, a proposal: a
+squarish open font with Cyrillic (Exo 2), labels in spaced capitals, and
+every part of a panel a window of its own (a header band, a lit top edge,
+tabs as underlined words, buttons with a lit bar on the left), in the spirit
+of the EVE Online interface; no font or picture of that game is used.
 
 ```sh
 node apps/greybox/manager-check.mjs
