@@ -1,0 +1,79 @@
+<title>Кабинет над цехом · средний уровень · Каскад</title>
+<meta name="claude:search" content="Серый 3D-стенд игры «Каскад»: средний, менеджерский уровень. Кабинет над сборочным цехом, голостол с живой голограммой цеха и кольцом смен, стопка решений (переработки или найм), стратегический вид как проекция визора на сетчатку. Постоянные рычаги: темп работы, переработка, заказ сырья, запрос новой цели с новым бюджетом. Вторая должность — мэр поселения: кабинет в высотке мэрии, назначает начальника цеха, расширяет док, получает цель от губернатора из столицы. Третья — рабочий: модуль собирают и разбирают руками. За воротами цеха поселение в масштабе 1:1: док с грузовым кораблём, жилые блоки, биржа труда, медпункт; трамвай идёт в город, оттуда челнок летит в столицу.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* VOICE a shop manager's office, calm; the people below are the point
+   IDEA a test bench of the middle level: the decision is made by hand at a table or by the eyes in the visor,
+        and its result is seen on the floor after game time, in the people
+   PICTURE the 3D view itself, full screen
+   COLOUR grey shop, safety yellow; the hologram and the visor in glass teal, decisions in signal amber
+   TYPE IBM Plex Sans Condensed for titles, IBM Plex Sans for text
+   LAYOUT one screen: the view fills it; the visor line at the bottom of the eyes; keys bottom-right; the rest is on
+          the table, on the lectern, on the board and in the visor */
+:root{color-scheme:dark;--ink:#F3F1EC;--muted:#B7C2CA;--panel:rgba(22,29,40,.84);--line:rgba(243,241,236,.16);--signal:#F2B33D}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#0f141b;color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}
+.cross{position:fixed;z-index:2;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(243,241,236,.9);box-shadow:0 0 0 2px rgba(20,26,36,.5);pointer-events:none}
+.keys{position:fixed;z-index:2;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--muted);max-width:360px;pointer-events:none}
+.keys kbd{font:500 12px "IBM Plex Mono",monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:2px}
+.start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(12,17,24,.7);padding:16px}
+.start>div{max-width:660px;background:#1C2733;border:1px solid var(--line);border-radius:14px;padding:26px 28px;max-height:calc(100% - 8px);overflow:auto}
+.start h1{margin:0 0 10px;font:600 34px/1.1 "IBM Plex Sans Condensed",sans-serif}
+.start p{margin:0 0 12px;color:var(--muted);font-size:16px}
+.start ul{margin:0 0 18px;padding-left:20px;color:var(--muted);font-size:15px}
+.start li{margin-bottom:4px}
+.start b{color:var(--ink);font-weight:600}
+.start button{font:600 17px "IBM Plex Sans",sans-serif;color:#1C2733;background:var(--signal);border:0;border-radius:8px;padding:12px 22px;min-height:46px;cursor:pointer;margin:0 8px 8px 0}
+.start .small{font-size:14px}
+.start .err{color:#F2A0A0}
+/* the menu of the debug (Ё or F2): a bench tool beside the system menu, the world goes on behind it */
+.dbg{position:fixed;z-index:6;top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:rgba(20,27,37,.94);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.dbg h2{margin:0 0 4px;font:600 20px "IBM Plex Sans Condensed",sans-serif}
+.dbg .small{margin:0 0 10px;color:var(--muted);font-size:13px}
+.dbg .row{margin:0 0 8px}
+.dbg .row b{display:block;font:500 12px "IBM Plex Mono",monospace;color:var(--muted);text-transform:uppercase;margin:0 0 4px}
+.dbg button{font:600 14px "IBM Plex Sans",sans-serif;color:var(--ink);background:#2A3747;border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:34px;margin:0 6px 6px 0;cursor:pointer}
+.dbg button:hover{border-color:var(--signal)}
+.dbg #dbgOut{margin:6px 0 0;color:var(--signal);font-size:14px;min-height:20px}
+</style>
+
+<canvas id="view"></canvas>
+<div class="cross" id="cross"></div>
+<div class="keys" id="keys"><kbd>W A S D</kbd> идти · <kbd>Shift</kbd> бегом<br><kbd>E</kbd> или клик: выбрать, взять, поставить · держать <kbd>E</kbd>: крутить винт · <kbd>Q</kbd> инструмент на пояс · <kbd>1</kbd>–<kbd>4</kbd> с пояса<br>тачка у проходной: <kbd>E</kbd> сесть, <kbd>W A S D</kbd> ехать, <kbd>E</kbd> выйти · по проспекту ходит трамвай<br><kbd>V</kbd> стратегический вид · <kbd>T</kbd> время стенда · <kbd>+</kbd> <kbd>−</kbd> быстрее, медленнее · <kbd>P</kbd> стоп на решении<br><kbd>Ё</kbd> или <kbd>F2</kbd> меню отладки · <kbd>Esc</kbd> меню</div>
+<div class="dbg" id="dbg" hidden><h2>Меню отладки</h2><p class="small">Инструмент стенда: мир идёт дальше. <kbd>Ё</kbd>, <kbd>F2</kbd> или <kbd>Esc</kbd> — закрыть.</p><div id="dbgList"></div><p id="dbgOut"></p><button id="dbgClose">Закрыть</button></div>
+<div class="start" id="start"><div>
+<h1>Кабинет над цехом</h1>
+<p>Стенд среднего уровня (предложение к видению, PR #67). Сборочный цех: двенадцать человек в двух сменах дают 24 модуля в сутки. Сверху приходит цель: <b>36 в сутки к 7-му дню</b>. Как — решает тот, кто ниже.</p>
+<ul>
+<li><b>Стопка решений</b> на пюпитре у стола. Смотрите на вариант и жмите E: переработки (быстро, но люди устают), найм (дорого и не сразу, сила новичков видна только в работе) или то и другое. Потом карточки приходят из цеха сами.</li>
+<li><b>Голостол</b>: над ним живой цех в масштабе 1:25, по краю кольцо смен A, B, C и «Отдых» с фигуркой каждого человека. Возьмите фигурку (E) и поставьте в другую смену: человек выйдет в неё с завтрашних 06:00.</li>
+<li><b>Рычаги</b> на пульте слева от стола и в стратегическом виде, всегда под рукой: темп работы и переработка (больше модулей и больше травм, от переработки ещё падают настроение и руки), заказ сырья. Когда срок цели прошёл, там же запрос новой цели с новым бюджетом.</li>
+<li><b>Стратегический вид</b> (V) — проекция визора на сетчатку, где угодно. Рука нажимает на висок визора, веки смыкаются, и карта закрывает всё поле зрения; мир за ней идёт дальше, шаг или человек рядом сворачивают проекцию. Первая вкладка — «Карта»: вид сверху на цех, поселение, город и столицу. Колесо — масштаб, стрелки — сдвиг, 1–5 — готовые масштабы; E на месте открывает его паспорт.</li>
+<li><b>Итог — внизу, в людях</b>: медленные руки, согнутые спины, опущенные веки, брак в лотках, новички в оранжевом у проходной. Лестница вниз — за дверью кабинета, слева от вас.</li>
+</ul>
+<p id="posts"><b>Три должности, три места.</b> Начальник цеха сидит в кабинете над цехом, ведёт людей и смены; цель ему шлёт мэр. Мэр поселения сидит в мэрии, в кабинете на крыше: назначает начальника цеха из людей от станков, нанимает бригады дока и медиков, держит бюджет и весь городок: цех челноков (в зале на стапеле собирают челноки из модулей цеха, флот за них платит; модуль со стеллажа можно поставить в отсек своими руками), учебный центр с классом и мастерской, торговый ряд со столовой, налог на зарплату, потолок переработки. Цель ему шлёт губернатор из столицы. Рабочий начинает у проходной: отмечается на считывателе и на своём станке работает с силовым модулем СМ-4, таким же, как у Лёши в Ангаре Т-3: берёт отвёртку T20 со щита, выкручивает восемь винтов крышки (держать E на каждом), снимает крышку на стенд, ключом 10 откручивает шину, снимает плату драйверов, ставит из комплекта силовой ключ B, закручивает всё обратно и жмёт «Тест» на стенде верстака. Тем же путём назад модуль разбирается.</p>
+<p id="out"><b>За воротами цеха — поселение</b> в настоящем масштабе: биржа труда, медпункт, мэрия с лифтом, жилые блоки, док. Сырьё привозит машина в 07:00, погрузчик возит его на склад под кабинетом; готовые модули машина везёт в док, грузовой корабль уходит оттуда раз в сутки, в 06:00. По проспекту ходит трамвай линии 1 с шестью остановками: в вагон входят в открытую дверь. У проходной и у мэрии стоят электротачки. В жилом блоке 4 (остановка «Жилые блоки») — квартиры рабочего, начальника цеха и мэра: в них можно сесть и лечь, выключить свет, прочитать бумаги должности; после смены дома жильцы. В конце проспекта остановка: трамвай идёт в город (10 км), оттуда челнок летит в столицу (400 км: разгон, потом торможение). Столица — мегагород «Первого дня», его полная копия; челнок садится в его космопорте, на перроне Ангара Т-3.</p>
+<p id="chain"><b>Цепочка челнока.</b> Стенд открывается утром второго дня: цех челноков уже работает (две бригады, сборочный цех отдаёт им 12 модулей в сутки). За восточной стеной городка стоит цех корпусов флота: в 07:00 по ветке приходит поезд с листом, 24 т, кран разгружает его во двор, семь человек варят из 12 т корпус, этап за этапом. Готовый корпус транспортёр везёт по северной дороге на стапель цеха челноков. Там бригады ставят в корпус 12 модулей сборочного цеха: их привозит тягач от ворот цеха, каждый модуль проходит входной контроль, брак уезжает обратным рейсом к воротам цеха. Крылья, оперение и кабину даёт флот: их навешивают последними, и челнок выкатывают на площадку. Адрес с <code>?live=0</code> открывает стенд как раньше: первый день, цех челноков закрыт, пока мэр не наймёт бригады.</p>
+<p id="storyNote"><b>Сюжет «Пропуск»</b> (предложение). Поселение закрытое: выехать в город и дальше в столицу можно только по пропуску мэрии, а его дают одному мэру. Вы начинаете рабочим у станка и поднимаетесь: начальник цеха, заместитель мэра по хозяйству, мэр. Каждая ступень учит своему: модуль руками, людей цеха, узлы поселения, цель губернатора. Задача — вверху визора, весь сюжет — во вкладке «Сюжет» стратегического вида (V).</p>
+<button id="go4">Сюжет: от рабочего до мэра</button><button id="go">Войти начальником цеха</button><button id="go2">Войти мэром поселения</button><button id="go3">Войти рабочим</button>
+<p class="small">Если мышь не захватывается (так бывает во встроенном окне), поворачивайте взгляд, протягивая мышью с зажатой левой кнопкой; выбирать — клавишей E.</p>
+<p class="small">За этим меню цех работает. Время стенда: <kbd>+</kbd> и <kbd>−</kbd> (или <kbd>]</kbd> и <kbd>[</kbd>) — быстрее и медленнее, от ×1 до ×60; <kbd>Ё</kbd> или <kbd>F2</kbd> — меню отладки: события, время, сюжет, места. Новое решение останавливает время стенда, пока вы его не приняли: T пускает время, P меняет настройку (останавливать, замедлять, не останавливать). Это инструмент стенда, в игре мир на паузу не встаёт. Скорость времени (T: ×1, ×5, ×20, ×60) есть только на стенде; с ×5 цех идёт как ускоренная съёмка. Должность на стенде выбирается кнопкой при входе; сменить её — обновить страницу. Как игрок получает должность и стратегический вид (грейд или должность), пока не решено.</p>
+<p class="err" id="err" hidden></p>
+</div></div>
+
+<script>
+// If the module below never starts (a file did not load), say so instead of a dead button.
+setTimeout(() => {
+  if (window.__manager) return;
+  const e = document.getElementById('err');
+  e.hidden = false;
+  e.textContent = 'Сцена не загрузилась. Обновите страницу; если не поможет, нужен браузер с WebGL.';
+}, 30000);
+</script>
+<script type="module" src="./manager.mjs"></script>

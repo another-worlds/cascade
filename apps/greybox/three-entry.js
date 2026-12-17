@@ -7,5 +7,5 @@ export {
   AdditiveBlending, InstancedMesh, Line, LineBasicMaterial, LineSegments, Points, PointsMaterial, SpotLight, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
   Path, Plane, PlaneGeometry, PointLight, Quaternion, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, Shape, ShapeGeometry, Sphere, SphereGeometry,
-  Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget
+  Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, LinearFilter
 } from 'three';
