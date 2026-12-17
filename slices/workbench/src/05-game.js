@@ -880,7 +880,9 @@ function takeOff() {
   let it = w.item; const sig = signature(w);
   if (!it) { it = { no: S.serial++, scale: sc, rev: 1, sig, log: [] }; S.items.push(it); }
   else if (it.sig !== sig) { it.rev++; it.sig = sig; it.measured = null; it.proof = null; it.stamp = null; it.broken = null; journal(`${it.name} №${it.no}: изменена сборка, редакция ${it.rev}.`); }
-  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c); if (!it.model) it.tier = BENCH.tier; it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
+  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c);
+  // the registry: a centre build gets the station's number once; a frontier build has none, and a registered thing changed at the frontier loses it
+  if (!it.model) { const t = sc === 'ship' ? 'center' : BENCH.tier; if (t === 'frontier') { if (it.serial) { it.offReg = 'изменено на фронтире'; journal(`${it.name} №${it.no}: собран заново на фронтире, номер снят.`); } it.serial = null; it.tier = 'frontier'; } else if (!it.tier || it.tier === 'center') { it.tier = 'center'; if (!it.serial && !it.offReg) it.serial = 'КС4-' + pad(it.no); } } it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
   it.mag = c.st.mag || 0; it.ammo = it.ammo === undefined || it.sig !== sig ? it.mag : Math.min(it.ammo, it.mag); it.wear = it.wear || 0;
   w.item = it; it.group = w.group; mark('pass'); lookCollapse(w); putPlate(it);

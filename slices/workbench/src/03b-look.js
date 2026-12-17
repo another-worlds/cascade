@@ -101,7 +101,7 @@ for (const id in machines) {
 function drawDataPlate(g, W, H, it) {
   g.fillStyle = '#c9ccc8'; g.fillRect(0, 0, W, H); g.strokeStyle = '#6b7175'; g.lineWidth = H * .04; g.strokeRect(H * .03, H * .03, W - H * .06, H - H * .06);
   g.fillStyle = '#2b2b2c'; g.textBaseline = 'top'; g.font = `700 ${H * .16}px ${FONT}`; g.fillText('MFR  КАСКАД-4 · ЦЕХ 2', H * .1, H * .1);
-  g.font = `600 ${H * .14}px ${MONO}`; g.fillText('P/N  ' + (it.name || '').toUpperCase().slice(0, 22), H * .1, H * .36); g.fillText(`S/N  ${pad(it.no)} · РЕД ${it.rev}`, H * .1, H * .58);
+  g.font = `600 ${H * .14}px ${MONO}`; g.fillText('P/N  ' + (it.name || '').toUpperCase().slice(0, 22), H * .1, H * .36); g.fillText(`S/N  ${it.serial || 'БЕЗ НОМЕРА'} · РЕД ${it.rev}`, H * .1, H * .58);
   g.fillText(`${fmt(it.kg || 0, 2)} КГ`, H * .1, H * .78);
   // a 10×10 matrix from the serial: an L-finder on two sides, cells from a hash
   const s = H * .74 / 10, ox = W - H * .86, oy = H * .13; let k = it.no * 2654435761 >>> 0;

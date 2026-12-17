@@ -29,7 +29,7 @@ function buildModel(spec) {
   for (const [a, ap, b, bp] of spec.cables || []) { const A = a === '$trig' ? hs : w.parts[a], Bp = w.parts[b]; const c = { a: [A.uid, ap], b: [Bp.uid, bp], link: (A.ports[ap] || [])[0], mesh: null }; w.cables.push(c); cableMesh(w, c); }
   const c = compute(w), it = { no: spec.no, model: spec.key, scale: 'hand', rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), role: weaponRole(w, c), rows: statRows(c, 'hand'), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine); it.mag = c.st.mag || 0; it.ammo = it.mag; it.wear = 0;
-  it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; w.item = it;
+  it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; it.serial = 'КС4-М' + (spec.no - 100); w.item = it;
   return it;
 }
 // a model hangs in profile, muzzle to the left, its middle on the slot's anchor

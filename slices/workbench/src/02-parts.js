@@ -641,3 +641,11 @@ function refitShroud(w, pt, ghostMat) {
   specs.forEach((s, i) => { const m = geoMesh(s, ghostMat || (role === 'Короткоствольное' && i === 2 ? SHROUD_M.slide : SHROUD_M.panel)); if (s[0] === 't') m.position.set(s[3] - so[0], s[4] - so[1], s[5] - so[2]); else if (s[0] === 'c') m.position.set(s[3] - so[0], s[4] - so[1], s[5] - so[2]); else m.position.set(s[4] - so[0], s[5] - so[1], s[6] - so[2]); m.userData.shroud = 1; if (ghostMat) { m.castShadow = false; m.receiveShadow = false; } pt.mesh.add(m); });
   pt.role = role; pt._ext = null; return role;
 }
+// ---------- the passport's record of where and how a thing was made (ТЗ 4.8; принцип 7 — мотивация, без экономики) ----------
+// At the centre a build gets the station's registry number; at the frontier, or once a registered thing is rebuilt at
+// the frontier, it has none: «без номера». The record is all there is: no market, no price, no reputation.
+function passportMeta(it) {
+  const w = it.w, H = w && w.housing, sc = it.scale || 'hand';
+  return { role: it.role || (w ? weaponRole(w) : null) || '—', frame: H ? (sc === 'hand' ? `Р-${H.p.size}, ${SC.hand.size[H.p.size - 1]}` : `лафет ${SC.ship.size[H.p.size - 1]}`) : '—',
+    made: it.tier === 'frontier' ? 'фронтир' : 'центр, станция «Каскад-4»', serial: it.serial || null, why: it.offReg || (it.tier === 'frontier' ? 'собрано на фронтире' : '') };
+}

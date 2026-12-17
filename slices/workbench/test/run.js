@@ -233,6 +233,15 @@ if (S.mode) G.exitBench(); while (S.hand.length) G.returnHand();
   G.benchClickTray(mag.uid); ok(mag.presentSock === 'feed', 'a part taken while a socket is chosen goes to that socket'); G.installTo('feed'); waitAnim(); ok(W('hand').parts.feed === mag && !S.selSock, 'the magazine is in, the choice is cleared');
   const dr = S.tray.hand.find(p => p.drawer && p.type === 'barrel'); G.drawerAct(); G.benchClickTray(dr.uid); for (let i = 0; i < 30; i++) G.tick(.05);
   ok(!dr.drawer && G.BENCH.rows.find(r => r.role === 'barrel').items.includes(dr), 'a variant from the open drawer takes its place in its row'); G.drawerAct(); G.exitBench(); }
+// ---- v4 stage 8: the passport says the role, the frame, where it was made and whether it has a number (ТЗ 4.8)
+{ if (S.mode) G.exitBench(); while (S.hand.length) G.scrapAct(); G.setTier('center'); bench('hand'); if (W('hand').housing) { S.skill.screw = true; G.quickStrip(); waitAnim(); if (W('hand').parts.shroud) { G.benchClickPart(W('hand').parts.shroud.uid); waitAnim(); } G.benchClickPart(W('hand').housing.uid); waitAnim(); } G.exitBench(); S.skill.screw = false;
+  const p = [make('mill_s', 'housing', { size: 1 }), make('lathe_s', 'barrel', { cal: 1, len: .12 }), make('mill_s', 'action', { kind: 1 })], m1 = std('mag9'); bench('hand'); put(p[0]); waitAnim(); put(p[1], 'barrel'); put(p[2], 'action'); put(m1, 'feed'); screwAll('hand');
+  const it = G.takeOff(), pm = G.passportMeta(it); ok(pm.serial && /^КС4-/.test(pm.serial) && pm.made.startsWith('центр') && pm.role === 'Короткоствольное' && /^Р-1/.test(pm.frame), `a centre build is registered: ${pm.serial}, ${pm.role}, рама ${pm.frame}, ${pm.made}`);
+  const fl = S.items.find(x => x.tier === 'frontier'), fm = fl && G.passportMeta(fl); ok(fm && !fm.serial && fm.why === 'собрано на фронтире', 'the frontier build has no number: ' + (fm && fm.why));
+  // a registered pistol changed at the frontier loses its number
+  G.setTier('frontier'); G.benchAct('hand'); let k = 0; while (W('hand').anim.length && k++ < 100) G.tick(.05); G.exitBench(); const m2 = std('mag9'); bench('hand'); G.benchClickPart(m1.uid); waitAnim(); put(m2, 'feed');
+  const it2 = G.takeOff(), pm2 = G.passportMeta(it2); ok(it2 === it && it2.rev === 2 && !pm2.serial && pm2.why === 'изменено на фронтире', `changed at the frontier: rev ${it2.rev}, ${pm2.serial || 'без номера'} (${pm2.why})`);
+  G.scrapAct(); G.setTier('center'); }
 // goal/describe never throw for any id
 ['bin:steel:1', 'shelf:mag9', 'hstd:belt', 'mach:lathe_s', 'rack:0', 'bench_small', 'cradle', 'buffer', 'scrap', 'proof', 'proofbtn', 'stamp', 'pult_test'].forEach(id => G.describe(id));
 console.log('goal:', G.goal());

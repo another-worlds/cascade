@@ -38,7 +38,7 @@ function heroAim(k) {
 }
 function heroCard(it) {
   if (typeof document === 'undefined') return; const el = document.getElementById('heroCard'); if (!el) return;
-  el.innerHTML = `<div class="hk">Клеймо</div><div class="hs">${it.stamp}</div><div class="hn">${it.name} · №${it.no} · ред. ${it.rev || 1}</div><div class="hp">проба 125% выдержана · паспорт на доске у пирамиды</div>`;
+  el.innerHTML = `<div class="hk">Клеймо</div><div class="hs">${it.stamp}</div><div class="hn">${it.name} · ${it.role || ''} · №${it.no} · ред. ${it.rev || 1} · ${it.serial || 'без номера'}</div><div class="hp">проба 125% выдержана · паспорт на доске у пирамиды</div>`;
   el.classList.add('show'); const st = el.parentElement; if (st) st.classList.add('heroon');
 }
 function heroTick(dt) {

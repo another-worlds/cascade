@@ -107,6 +107,14 @@ const M={},R=[];const ok=(name,cond,val)=>{R.push([cond?'PASS':'FAIL',name,val])
   await frames(30);const png=await shot('frontier_bench');M.frontier={layout:await layout(),weapon:await weapon('frontier_bench',png),sides:await sides(),arms:await ev(()=>__SLICE.armsReport().out)};
   const f=M.frontier;ok('6 фронтир: 3D ≥75%, бока заняты, оружие темнее фона, рук нет',f.layout.free3d>=75&&!f.layout.overlaps.length&&f.sides.left>=60&&f.sides.right>=60&&f.weapon.lumWeapon<f.weapon.lumBehind&&f.arms===0,`3D ${f.layout.free3d}%, бока ${f.sides.left}/${f.sides.right}%, оружие ${f.weapon.lumWeapon} против ${f.weapon.lumBehind}, рук ${f.arms}`);
   await ev(()=>{const G=__SLICE;G.installTo('action');G.tick(1);G.setTier('center');G.tick(1);});}
+ // ---- the passport (ТЗ 4.8): role, frame, where made, the number or «без номера»; the ledger (J) shows both builds
+ if(ONLY.includes('passport')){
+  await ev(()=>{const G=__SLICE,S=G.S;const clear=()=>{H.bench('hand');if(S.wpn.hand.housing){S.skill.screw=true;G.quickStrip();G.tick(2);if(S.wpn.hand.parts.shroud){G.benchClickPart(S.wpn.hand.parts.shroud.uid);G.tick(1);}G.benchClickPart(S.wpn.hand.housing.uid);G.tick(2);}G.exitBench();};
+   for(const t of ['center','frontier']){if(S.mode)G.exitBench();while(S.hand.length)S.hand.pop();G.setTier(t);clear();const hs=H.make('mill_s','housing',{size:1}),br=H.make('lathe_s','barrel',{cal:1,len:.12}),ac=H.make('mill_s','action',{kind:1}),mg=H.std('mag9'),sh=H.std('shroud');H.bench('hand');H.put(hs);G.tick(1);H.put(br,'barrel');H.put(ac,'action');H.put(mg,'feed');H.screwAll('hand');H.put(sh,'shroud');G.takeOff();S.hand.pop();}
+   G.setTier('center');G.toggleLedger(true);});
+  await frames(10);await shot('passport');M.passport=await ev(()=>{const t=document.getElementById('paslist').innerText;return {frontier:/без номера/.test(t)&&/собрано на фронтире/.test(t),center:/КС4-\d{4}/.test(t),role:/Роль: Короткоствольное/.test(t),frame:/рама Р-1/.test(t)};});
+  ok('8 паспорт: роль, рама, где собрано, номер или «без номера»',Object.values(M.passport).every(Boolean),JSON.stringify(M.passport));
+  await ev(()=>__SLICE.toggleLedger(false));}
  // one contact sheet of every frame, 640×360 each, for a quick look (full frames stay in OUT)
  if(SHEET.length){const b64=await ev(async L=>{const c=document.createElement('canvas'),cols=3,rows=Math.ceil(L.length/cols);c.width=640*cols;c.height=360*rows;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
    for(let i=0;i<L.length;i++){const im=new Image();im.src='data:image/jpeg;base64,'+L[i][1];await im.decode();const x=(i%cols)*640,y=Math.floor(i/cols)*360;g.drawImage(im,x,y,640,360);g.fillStyle='rgba(0,0,0,.7)';g.fillRect(x,y,260,24);g.fillStyle='#ffd27a';g.font='600 16px monospace';g.fillText(L[i][0],x+6,y+17);}

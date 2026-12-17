@@ -56,7 +56,7 @@ function lifeOf(it) { const s = it.declared; return it.mode === 'rail' ? [s.rail
 function drawPassport(g, x, y, w, h, it) {
   g.fillStyle = it.broken ? '#e3d3cc' : '#ebe5d6'; g.fillRect(x, y, w, h); g.strokeStyle = '#b9ae96'; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
   const dk = '#262320', L = h * .07; txt(g, 'ПАСПОРТ ВЕЩИ' + (it.rev > 1 ? ` · РЕД. ${it.rev}` : ''), x + w * .05, y + L * .9, L * .45, '#7a6f5c', 600);
-  txt(g, `${it.name} №${it.no}`, x + w * .05, y + L * 1.8, L * .62, dk, 700); txt(g, `${fmt(it.kg, it.kg < 10 ? 2 : 0)} кг · ${it.where}`, x + w * .05, y + L * 2.6, L * .45, '#5c5446');
+  const pm = passportMeta(it); txt(g, `${it.name} №${it.no}`, x + w * .05, y + L * 1.8, L * .62, dk, 700); txt(g, `${pm.role} · ${pm.serial || 'БЕЗ НОМЕРА'} · ${it.tier === 'frontier' ? 'фронтир' : 'центр'}`, x + w * .05, y + L * 2.6, L * .45, pm.serial ? '#5c5446' : '#a5601c', pm.serial ? 500 : 700);
   const sx = x + w * .84, sy = y + L * 1.8; g.save(); g.translate(sx, sy); g.rotate(-.2);
   if (it.stamp) { g.strokeStyle = '#2f5ea8'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, L * 1.1, 0, 7); g.stroke(); txt(g, 'СТ-К', 0, -L * .3, L * .5, '#2f5ea8', 700, FONT, 'center'); txt(g, pad(it.no), 0, L * .35, L * .45, '#2f5ea8', 600, MONO, 'center'); }
   else if (it.broken) { g.strokeStyle = '#b03a2a'; g.lineWidth = 4; g.strokeRect(-L * 1.3, -L * .5, L * 2.6, L); txt(g, 'БРАК', 0, 0, L * .6, '#b03a2a', 700, FONT, 'center'); }
@@ -86,7 +86,8 @@ function passportsHtml() {
     const rows = CMP[it.mode].map(r => { const dv = it.declared[r[0]], mv = it.measured && it.measured[r[0]]; return `<tr><td>${r[1]}</td><td>${dv == null ? '—' : r[2](dv)}</td><td>${mv == null ? '—' : r[2](mv)}</td></tr>`; }).join('');
     const status = it.stamp ? `<span class="tag ok">клеймо ${it.stamp}</span>` : it.broken ? `<span class="tag bad">брак: ${it.broken}</span>` : '<span class="tag">без клейма</span>';
     const [life, unit] = lifeOf(it);
-    return `<div class="pass"><h4>${it.name} №${it.no}${it.rev > 1 ? ` · ред. ${it.rev}` : ''} ${status}</h4><p class="muted">${fmt(it.kg, it.kg < 10 ? 2 : 0)} кг · ${it.where} · износ ${Math.round(it.wear)}${life ? ' из ' + life + ' ' + unit : ''}</p><table><tr><th></th><th>заявлено</th><th>измерено</th></tr>${rows}</table><p class="muted">Узлы: ${it.parts.join('; ')}.</p><p class="muted">Проба: ${it.proof ? (it.proof.ok ? '125%, выдержал' : 'брак, ' + it.proof.why) : '—'}</p></div>`;
+    const pm = passportMeta(it);
+    return `<div class="pass"><h4>${it.name} №${it.no}${it.rev > 1 ? ` · ред. ${it.rev}` : ''} ${status} ${pm.serial ? `<span class="tag">${pm.serial}</span>` : '<span class="tag bad">без номера</span>'}</h4><p>Роль: <b>${pm.role}</b> · рама ${pm.frame} · собрано: ${pm.made}${pm.serial ? '' : ` · <b>без номера</b> (${pm.why})`}</p><p class="muted">${fmt(it.kg, it.kg < 10 ? 2 : 0)} кг · ${it.where} · износ ${Math.round(it.wear)}${life ? ' из ' + life + ' ' + unit : ''}</p><table><tr><th></th><th>заявлено</th><th>измерено</th></tr>${rows}</table><p class="muted">Узлы: ${it.parts.join('; ')}.</p><p class="muted">Проба: ${it.proof ? (it.proof.ok ? '125%, выдержал' : 'брак, ' + it.proof.why) : '—'}</p></div>`;
   }).join('');
 }
 
@@ -693,7 +694,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

@@ -808,6 +808,14 @@ function refitShroud(w, pt, ghostMat) {
   specs.forEach((s, i) => { const m = geoMesh(s, ghostMat || (role === 'Короткоствольное' && i === 2 ? SHROUD_M.slide : SHROUD_M.panel)); if (s[0] === 't') m.position.set(s[3] - so[0], s[4] - so[1], s[5] - so[2]); else if (s[0] === 'c') m.position.set(s[3] - so[0], s[4] - so[1], s[5] - so[2]); else m.position.set(s[4] - so[0], s[5] - so[1], s[6] - so[2]); m.userData.shroud = 1; if (ghostMat) { m.castShadow = false; m.receiveShadow = false; } pt.mesh.add(m); });
   pt.role = role; pt._ext = null; return role;
 }
+// ---------- the passport's record of where and how a thing was made (ТЗ 4.8; принцип 7 — мотивация, без экономики) ----------
+// At the centre a build gets the station's registry number; at the frontier, or once a registered thing is rebuilt at
+// the frontier, it has none: «без номера». The record is all there is: no market, no price, no reputation.
+function passportMeta(it) {
+  const w = it.w, H = w && w.housing, sc = it.scale || 'hand';
+  return { role: it.role || (w ? weaponRole(w) : null) || '—', frame: H ? (sc === 'hand' ? `Р-${H.p.size}, ${SC.hand.size[H.p.size - 1]}` : `лафет ${SC.ship.size[H.p.size - 1]}`) : '—',
+    made: it.tier === 'frontier' ? 'фронтир' : 'центр, станция «Каскад-4»', serial: it.serial || null, why: it.offReg || (it.tier === 'frontier' ? 'собрано на фронтире' : '') };
+}
 
 // ---------- lights ----------
 scene.add(new T.HemisphereLight(0xa9bccf, 0x2b2621, .42));
@@ -1377,7 +1385,7 @@ for (const id in machines) {
 function drawDataPlate(g, W, H, it) {
   g.fillStyle = '#c9ccc8'; g.fillRect(0, 0, W, H); g.strokeStyle = '#6b7175'; g.lineWidth = H * .04; g.strokeRect(H * .03, H * .03, W - H * .06, H - H * .06);
   g.fillStyle = '#2b2b2c'; g.textBaseline = 'top'; g.font = `700 ${H * .16}px ${FONT}`; g.fillText('MFR  КАСКАД-4 · ЦЕХ 2', H * .1, H * .1);
-  g.font = `600 ${H * .14}px ${MONO}`; g.fillText('P/N  ' + (it.name || '').toUpperCase().slice(0, 22), H * .1, H * .36); g.fillText(`S/N  ${pad(it.no)} · РЕД ${it.rev}`, H * .1, H * .58);
+  g.font = `600 ${H * .14}px ${MONO}`; g.fillText('P/N  ' + (it.name || '').toUpperCase().slice(0, 22), H * .1, H * .36); g.fillText(`S/N  ${it.serial || 'БЕЗ НОМЕРА'} · РЕД ${it.rev}`, H * .1, H * .58);
   g.fillText(`${fmt(it.kg || 0, 2)} КГ`, H * .1, H * .78);
   // a 10×10 matrix from the serial: an L-finder on two sides, cells from a hash
   const s = H * .74 / 10, ox = W - H * .86, oy = H * .13; let k = it.no * 2654435761 >>> 0;
@@ -2799,7 +2807,9 @@ function takeOff() {
   let it = w.item; const sig = signature(w);
   if (!it) { it = { no: S.serial++, scale: sc, rev: 1, sig, log: [] }; S.items.push(it); }
   else if (it.sig !== sig) { it.rev++; it.sig = sig; it.measured = null; it.proof = null; it.stamp = null; it.broken = null; journal(`${it.name} №${it.no}: изменена сборка, редакция ${it.rev}.`); }
-  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c); if (!it.model) it.tier = BENCH.tier; it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
+  it.w = w; it.c = c; it.kg = c.kg; it.name = weaponClass(w, c); it.role = weaponRole(w, c);
+  // the registry: a centre build gets the station's number once; a frontier build has none, and a registered thing changed at the frontier loses it
+  if (!it.model) { const t = sc === 'ship' ? 'center' : BENCH.tier; if (t === 'frontier') { if (it.serial) { it.offReg = 'изменено на фронтире'; journal(`${it.name} №${it.no}: собран заново на фронтире, номер снят.`); } it.serial = null; it.tier = 'frontier'; } else if (!it.tier || it.tier === 'center') { it.tier = 'center'; if (!it.serial && !it.offReg) it.serial = 'КС4-' + pad(it.no); } } it.rows = statRows(c, sc); it.declared = JSON.parse(JSON.stringify(c.st)); it.mode = c.mode;
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
   it.mag = c.st.mag || 0; it.ammo = it.ammo === undefined || it.sig !== sig ? it.mag : Math.min(it.ammo, it.mag); it.wear = it.wear || 0;
   w.item = it; it.group = w.group; mark('pass'); lookCollapse(w); putPlate(it);
@@ -3184,7 +3194,7 @@ function heroAim(k) {
 }
 function heroCard(it) {
   if (typeof document === 'undefined') return; const el = document.getElementById('heroCard'); if (!el) return;
-  el.innerHTML = `<div class="hk">Клеймо</div><div class="hs">${it.stamp}</div><div class="hn">${it.name} · №${it.no} · ред. ${it.rev || 1}</div><div class="hp">проба 125% выдержана · паспорт на доске у пирамиды</div>`;
+  el.innerHTML = `<div class="hk">Клеймо</div><div class="hs">${it.stamp}</div><div class="hn">${it.name} · ${it.role || ''} · №${it.no} · ред. ${it.rev || 1} · ${it.serial || 'без номера'}</div><div class="hp">проба 125% выдержана · паспорт на доске у пирамиды</div>`;
   el.classList.add('show'); const st = el.parentElement; if (st) st.classList.add('heroon');
 }
 function heroTick(dt) {
@@ -3231,7 +3241,7 @@ function buildModel(spec) {
   for (const [a, ap, b, bp] of spec.cables || []) { const A = a === '$trig' ? hs : w.parts[a], Bp = w.parts[b]; const c = { a: [A.uid, ap], b: [Bp.uid, bp], link: (A.ports[ap] || [])[0], mesh: null }; w.cables.push(c); cableMesh(w, c); }
   const c = compute(w), it = { no: spec.no, model: spec.key, scale: 'hand', rev: 1, sig: signature(w), log: [], w, c, kg: c.kg, name: weaponClass(w, c), role: weaponRole(w, c), rows: statRows(c, 'hand'), declared: JSON.parse(JSON.stringify(c.st)), mode: c.mode, group: w.group };
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine); it.mag = c.st.mag || 0; it.ammo = it.mag; it.wear = 0;
-  it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; w.item = it;
+  it.proof = { ok: true, model: true }; it.stamp = 'СТ-К-М' + (spec.no - 100); it.where = 'на стенде'; it.tier = 'center'; it.serial = 'КС4-М' + (spec.no - 100); w.item = it;
   return it;
 }
 // a model hangs in profile, muzzle to the left, its middle on the slot's anchor
@@ -3604,7 +3614,7 @@ function lifeOf(it) { const s = it.declared; return it.mode === 'rail' ? [s.rail
 function drawPassport(g, x, y, w, h, it) {
   g.fillStyle = it.broken ? '#e3d3cc' : '#ebe5d6'; g.fillRect(x, y, w, h); g.strokeStyle = '#b9ae96'; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
   const dk = '#262320', L = h * .07; txt(g, 'ПАСПОРТ ВЕЩИ' + (it.rev > 1 ? ` · РЕД. ${it.rev}` : ''), x + w * .05, y + L * .9, L * .45, '#7a6f5c', 600);
-  txt(g, `${it.name} №${it.no}`, x + w * .05, y + L * 1.8, L * .62, dk, 700); txt(g, `${fmt(it.kg, it.kg < 10 ? 2 : 0)} кг · ${it.where}`, x + w * .05, y + L * 2.6, L * .45, '#5c5446');
+  const pm = passportMeta(it); txt(g, `${it.name} №${it.no}`, x + w * .05, y + L * 1.8, L * .62, dk, 700); txt(g, `${pm.role} · ${pm.serial || 'БЕЗ НОМЕРА'} · ${it.tier === 'frontier' ? 'фронтир' : 'центр'}`, x + w * .05, y + L * 2.6, L * .45, pm.serial ? '#5c5446' : '#a5601c', pm.serial ? 500 : 700);
   const sx = x + w * .84, sy = y + L * 1.8; g.save(); g.translate(sx, sy); g.rotate(-.2);
   if (it.stamp) { g.strokeStyle = '#2f5ea8'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, L * 1.1, 0, 7); g.stroke(); txt(g, 'СТ-К', 0, -L * .3, L * .5, '#2f5ea8', 700, FONT, 'center'); txt(g, pad(it.no), 0, L * .35, L * .45, '#2f5ea8', 600, MONO, 'center'); }
   else if (it.broken) { g.strokeStyle = '#b03a2a'; g.lineWidth = 4; g.strokeRect(-L * 1.3, -L * .5, L * 2.6, L); txt(g, 'БРАК', 0, 0, L * .6, '#b03a2a', 700, FONT, 'center'); }
@@ -3634,7 +3644,8 @@ function passportsHtml() {
     const rows = CMP[it.mode].map(r => { const dv = it.declared[r[0]], mv = it.measured && it.measured[r[0]]; return `<tr><td>${r[1]}</td><td>${dv == null ? '—' : r[2](dv)}</td><td>${mv == null ? '—' : r[2](mv)}</td></tr>`; }).join('');
     const status = it.stamp ? `<span class="tag ok">клеймо ${it.stamp}</span>` : it.broken ? `<span class="tag bad">брак: ${it.broken}</span>` : '<span class="tag">без клейма</span>';
     const [life, unit] = lifeOf(it);
-    return `<div class="pass"><h4>${it.name} №${it.no}${it.rev > 1 ? ` · ред. ${it.rev}` : ''} ${status}</h4><p class="muted">${fmt(it.kg, it.kg < 10 ? 2 : 0)} кг · ${it.where} · износ ${Math.round(it.wear)}${life ? ' из ' + life + ' ' + unit : ''}</p><table><tr><th></th><th>заявлено</th><th>измерено</th></tr>${rows}</table><p class="muted">Узлы: ${it.parts.join('; ')}.</p><p class="muted">Проба: ${it.proof ? (it.proof.ok ? '125%, выдержал' : 'брак, ' + it.proof.why) : '—'}</p></div>`;
+    const pm = passportMeta(it);
+    return `<div class="pass"><h4>${it.name} №${it.no}${it.rev > 1 ? ` · ред. ${it.rev}` : ''} ${status} ${pm.serial ? `<span class="tag">${pm.serial}</span>` : '<span class="tag bad">без номера</span>'}</h4><p>Роль: <b>${pm.role}</b> · рама ${pm.frame} · собрано: ${pm.made}${pm.serial ? '' : ` · <b>без номера</b> (${pm.why})`}</p><p class="muted">${fmt(it.kg, it.kg < 10 ? 2 : 0)} кг · ${it.where} · износ ${Math.round(it.wear)}${life ? ' из ' + life + ' ' + unit : ''}</p><table><tr><th></th><th>заявлено</th><th>измерено</th></tr>${rows}</table><p class="muted">Узлы: ${it.parts.join('; ')}.</p><p class="muted">Проба: ${it.proof ? (it.proof.ok ? '125%, выдержал' : 'брак, ' + it.proof.why) : '—'}</p></div>`;
   }).join('');
 }
 
@@ -4241,7 +4252,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, LOOK, S, P: P, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, LOOK, S, P: P, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },
