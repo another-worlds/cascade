@@ -2,8 +2,8 @@
 // one hall of a works; an avenue runs south from its gate to a city, 16 km away on the horizon. Beyond the
 // city, 400 km on, is the capital: the megacity of «Первый день», where the governor sits; from here only
 // the thread of its lift to the station shows. Along the avenue stand the nodes the mayor runs, at real
-// scale and huge, in the format of Hangar T-3: the labour exchange, the clinic, the town hall (a tower
-// with the mayor's office at 150 m and a glass lift), the dock (a hall with a fleet transport inside)
+// scale and huge, in the format of Hangar T-3: the labour exchange, the clinic, the town hall (four storeys
+// with the mayor's office on its roof and a glass lift; a tower of 150 m until 17.12.2026), the dock (a hall with a fleet transport inside)
 // and the housing blocks the shifts walk home to.
 //
 // `manager-scene.mjs` builds the shop and calls this for everything outside it. Frame: metres, y up,
@@ -87,10 +87,16 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   // outside surfaces: the day dims and tints them (`setDay`); inside ones keep their lamp light
   const OUT = {
     ground: lam(0x7d7568), road: lam(0x464b52), plaza: lam(0x6f747a), wall: lam(0x7f8b97), wallDark: lam(0x525d68),
-    tower: lam(0x8f9ba8), home: lam(0x9a9fa6), steel: lam(0x56616c), block: lam(0xa4a9ae), fence: lam(0x666b72),
-    tram: lam(0xc9ced2), accent: lam(0xe0783a),
+    tower: lam(0xd3d9de), home: lam(0xdfe3e5), steel: lam(0x56616c), block: lam(0xa4a9ae), fence: lam(0x666b72),
+    tram: lam(0xc9ced2), accent: lam(0xe0783a), pane: lam(0x6a8aa1),
+    teal: lam(0x2f9e95), amber: lam(0xe0b43a), violet: lam(0x7068c8), solar: lam(0x1e2b45),
+    land: lam(0x7a8060), leaf: lam(0x6f8f4e), pine: lam(0x45654a), bark: lam(0x5e5044), lawn: lam(0x74845a), meadow: lam(0x7f8a5c),
   };
   Object.values(OUT).forEach(sunlit);
+  // the glass of the porches, the terrace rails and the glasshouses on the roofs (17.12.2026): tinted, half seen through
+  for (const [k, c, o] of [['rail', 0x9cc9d3, 0.32], ['hothouse', 0xc2e8cf, 0.38]]) {
+    const m = lam(c); m.transparent = true; m.opacity = o; m.depthWrite = false; sunlit(m); OUT[k] = m;
+  }
   const IN = {
     floor: lam(0x8d9296), wall: lam(0x6f7a86), hull: lam(0xc4cacf), hullDark: lam(0x858e97), accent: lam(0xe0783a), steel: lam(0x56616c),
     truss: lam(0x4a545e), office: lam(0x2b333c), table: lam(0x232a31), crate: lam(0xb8c7d3), vest: lam(0xc9d23a), legs: lam(0x2a2f36), skin: lam(0xc9a487),
@@ -164,13 +170,15 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
   // ---------- the plan ----------
   const B = {
     works: {x1: -96, x2: 66, z1: -44, z2: 12.3, h: 30},
-    pool: {x1: -72, x2: -22, z1: 46, z2: 72, h: 18},
-    hall: {x1: -58, x2: -22, z1: 86, z2: 122, h: 150},
-    homeW1: {x1: -92, x2: -22, z1: 140, z2: 176, h: 120},
-    homeW2: {x1: -92, x2: -22, z1: 194, z2: 230, h: 96},
-    clinic: {x1: 22, x2: 54, z1: 46, z2: 66, h: 12},
+    // (17.12.2026, Миша: «давай» to a town hall of four to six storeys and a labour exchange and a clinic of the size of a
+    // settlement of 300; until then 150 m, 50 × 26 × 18 m and 32 × 20 × 12 m. Their doors stay where they were.)
+    pool: {x1: -48, x2: -22, z1: 48, z2: 70, h: 8},
+    hall: {x1: -58, x2: -22, z1: 86, z2: 122, h: 14.4},
+    homeW1: {x1: -42, x2: -30, z1: 137, z2: 179, h: 13.4},   // (the three housing blocks were slabs of 96-120 m until 17.12.2026: see «housing»)
+    homeW2: {x1: -42, x2: -30, z1: 191, z2: 233, h: 13.4},
+    clinic: {x1: 22, x2: 42, z1: 45, z2: 67, h: 8},
     dock: {x1: 22, x2: 172, z1: 80, z2: 190, h: 48},
-    homeE: {x1: 22, x2: 92, z1: 206, z2: 242, h: 104},
+    homeE: {x1: 26, x2: 38, z1: 206, z2: 242, h: 13.4},
   };
   const EDGE = {x1: -100, x2: 180, z2: 250};
   const CITY = {z: 16000};
@@ -191,7 +199,7 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     return m;
   }
   sheet(-1000, -750, 1000, 2000, -0.06, OUT.ground, 8, 11);
-  sheet(-12000, -12000, 12000, 14000, -0.36, OUT.ground, 12, 13);
+  sheet(-12000, -12000, 12000, 14000, -0.36, OUT.land, 12, 13);   // (soil until 17.12.2026; now the land round the meadows)
   sheet(-14, 40, 14, 2000, -0.02, OUT.road, 1, 8);
   sheet(-14, 2000, 14, CITY.z - 5400, 0, OUT.road, 1, 9);
   deco(B.works.x1, -0.06, 12.3, B.works.x2, -0.02, 40, OUT.plaza);
@@ -252,66 +260,213 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     }
   }
 
+  // the lit windows, the ribbons of glass, the solar panels and the ways to the entrances of the buildings below
+  const windows = [], wcol = [], ribbons = [], solar = [], ways = [];
+  const litBands = [];   // the lit windows on the ribbons of glass: shown by night only (by day the glass is seen)
+  const WARM = new THREE.Color(0xffc27a), COOL = new THREE.Color(0xbfe3f2);
+
   // ---------- small nodes: the labour exchange and the clinic ----------
   const boards = {};
-  function node(k, b, name, face, color) {
-    ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.wall);
-    deco(b.x1 - 0.3, b.h, b.z1 - 0.3, b.x2 + 0.3, b.h + 0.8, b.z2 + 0.3, OUT.wallDark);
+  function node(k, b, name, face, color, tint) {
+    ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.home);
+    deco(b.x1 - 0.3, b.h, b.z1 - 0.3, b.x2 + 0.3, b.h + 0.8, b.z2 + 0.3, tint);
     const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, zc = (b.z1 + b.z2) / 2, sx = face === 'e' ? 1 : -1;
+    const off = Math.min(7.5, (b.z2 - b.z1) / 2 - 4.1) * sx;   // the board beside the door, inside the face
+    // two storeys, a ribbon of glass each; on the face of the door the lower one goes round the door and the board,
+    // the upper one round the name (and the clinic's cross)
+    for (const f of ['n', 's', face === 'e' ? 'w' : 'e']) litFace(b, f, 1.0, 3.8, null, 2.2);
+    litFace({...b, h: 4.1}, face, 1.0, 3.8, [Math.min(zc - 2.6, zc + off - 4.1), Math.max(zc + 2.6, zc + off + 4.1)], 2.2);
+    litFace(b, face, 4.8, 3.8, k === 'clinic' ? [zc - 7, b.z2] : [zc - 7, zc + 7], 2.2);
     deco(x - 0.1, 0, zc - 2, x + 0.1, 3.2, zc + 2, OUT.wallDark);                    // the door
     deco(x - 0.1 + sx * 0.3, 3.3, zc - 2.4, x + 0.1 + sx * 0.3, 3.5, zc + 2.4, NIGHT.lamp);
     sign(name, 13, 2, x, 6.2, zc, face, color);
-    boards[k] = plate(7.5, 2, 200, x, 2.3, zc + 7.5 * (face === 'e' ? 1 : -1), face);
+    boards[k] = plate(7.5, 2, 200, x, 2.3, zc + off, face);
     return {x: x + sx * 1.2, z: zc};
   }
   const DOOR = {};
-  DOOR.pool = node('pool', B.pool, 'БИРЖА ТРУДА', 'e');
-  DOOR.clinic = node('clinic', B.clinic, 'МЕДПУНКТ', 'w', INK.ok);
-  deco(B.clinic.x1 - 0.2, 8.2, 49, B.clinic.x1 - 0.05, 11.2, 50, NIGHT.cool); deco(B.clinic.x1 - 0.2, 9.2, 48, B.clinic.x1 - 0.05, 10.2, 51, NIGHT.cool);
+  DOOR.pool = node('pool', B.pool, 'БИРЖА ТРУДА', 'e', undefined, OUT.amber);
+  DOOR.clinic = node('clinic', B.clinic, 'МЕДПУНКТ', 'w', INK.ok, OUT.teal);
+  deco(B.clinic.x1 - 0.2, 4.2, 64, B.clinic.x1 - 0.05, 7.2, 65, NIGHT.cool); deco(B.clinic.x1 - 0.2, 5.2, 63, B.clinic.x1 - 0.05, 6.2, 66, NIGHT.cool);   // the cross
 
-  // ---------- housing: three slabs the shifts walk home to ----------
-  const windows = [], wcol = [];
-  const WARM = new THREE.Color(0xffc27a), COOL = new THREE.Color(0xbfe3f2);
-  function litFace(b, face, y0 = 6) {
+  // ---------- housing: low blocks the shifts walk home to ----------
+  // Миша, 17.12.2026: «сделай поменьше жилые блоки. То есть у нас где-то ориентировочно 50-100 человек будет в городе…
+  // небольшой производственный населённый пункт. Ну, может быть, побольше, там 200-300, типа, с семьями». Until then the
+  // three blocks were slabs of 96-120 m, homes for thousands. Now each is a block of four storeys of 3 m on a plinth,
+  // 12 m deep, with an entrance (подъезд) every 14 m on the side of the avenue and three flats a landing: blocks 1 and 2
+  // have three entrances (36 flats each), block 3 two (24), and block 4, the house of the three posts (`homes-scene.mjs`),
+  // 16: some 110 flats, 250-300 people with the families. Greybox: no inside, the flats are not counted by the model.
+  // Миша, the same day, later: «совковые многоэтажки — это немного кринжово… чтобы не было совкового вайба. У нас чисто
+  // игра про какое-то будущее, типа освоение Солнечной системы». So a block is no longer a slab of panels with rows of
+  // windows but a habitat of factory-made modules, as a freighter would bring them to a settlement of the colonies (a
+  // proposal): a long body with round ends; three storeys, each with a ribbon of glass all round; a fourth set back
+  // behind a terrace with a glass rail; at the terrace a band of the block's own colour, with a lit line under it by
+  // night; solar panels, a glasshouse and a mast with a beacon on the roof; glass porches at the entrances. The
+  // footprints, the entrances and the doors the people walk to are as before.
+  const STOREY = 3, PLINTH = 0.9, ENTRY = 14, R = 6, INSET = 1.6;
+  // the windows of a tall wall: a ribbon of glass a storey, lit in places by night (the town hall, the labour exchange
+  // and the clinic; until 17.12.2026 rows of separate windows). `skip` [a1, a2]: a part of the wall left bare
+  function litFace(b, face, y0 = 6, step = 3.6, skip = null, hh = 1.8) {
     const along = face === 'e' || face === 'w' ? [b.z1, b.z2] : [b.x1, b.x2];
-    for (let a = along[0] + 2; a < along[1] - 3; a += 4.4) for (let y = y0; y < b.h - 3; y += 3.6) {
-      if (rnd() > 0.38) continue;
-      const c = rnd() < 0.78 ? WARM : COOL;
-      if (face === 'e') windows.push([b.x2, y, a, b.x2 + 0.12, y + 1.8, a + 2.6]);
-      else if (face === 'w') windows.push([b.x1 - 0.12, y, a, b.x1, y + 1.8, a + 2.6]);
-      else if (face === 'n') windows.push([a, y, b.z1 - 0.12, a + 2.6, y + 1.8, b.z1]);
-      else windows.push([a, y, b.z2, a + 2.6, y + 1.8, b.z2 + 0.12]);
-      wcol.push(c);
+    const at = (a1, a2, y1, y2, d) => face === 'e' ? [b.x2 + d, y1, a1, b.x2 + d + 0.06, y2, a2] : face === 'w' ? [b.x1 - d - 0.06, y1, a1, b.x1 - d, y2, a2]
+      : face === 'n' ? [a1, y1, b.z1 - d - 0.06, a2, y2, b.z1 - d] : [a1, y1, b.z2 + d, a2, y2, b.z2 + d + 0.06];
+    const parts = skip ? [[along[0] + 1, skip[0]], [skip[1], along[1] - 1]] : [[along[0] + 1, along[1] - 1]];
+    for (let y = y0; y < b.h - 3; y += step) {
+      for (const [p1, p2] of parts) if (p2 - p1 > 1) ribbons.push(at(p1, p2, y, y + hh, 0));
+      for (let a = along[0] + 1.4; a + 3 < along[1] - 1; a += 4.4) {
+        if (skip && a + 3 > skip[0] && a < skip[1]) continue;
+        if (rnd() > 0.38) continue;
+        windows.push(at(a, a + 3, y + 0.15, y + hh - 0.15, 0.06)); wcol.push(rnd() < 0.78 ? WARM : COOL);
+      }
     }
   }
-  function home(k, b, n, face) {
-    ob(b.x1, 0, b.z1, b.x2, b.h, b.z2, OUT.home);
-    deco(b.x1 + 6, b.h, b.z1 + 6, b.x2 - 6, b.h + 5, b.z2 - 6, OUT.wallDark);
-    const x = face === 'e' ? b.x2 + 0.08 : b.x1 - 0.08, zc = (b.z1 + b.z2) / 2, sx = face === 'e' ? 1 : -1;
-    deco(x - 0.1, 0, zc - 3, x + 0.1, 3.6, zc + 3, OUT.wallDark);
-    deco(x - 0.1 + sx * 0.3, 3.7, zc - 3.4, x + 0.1 + sx * 0.3, 3.9, zc + 3.4, NIGHT.lamp);
-    sign(`ЖИЛОЙ БЛОК ${n}`, 13, 2, x, 6.4, zc, face, INK.dim);
-    litFace(b, face, 10); litFace(b, 'n'); litFace(b, 's');
-    DOOR[k] = {x: x + sx * 1.2, z: zc};
+  // Pieces of one paint drawn as one mesh (the round ends, bands and porches of the houses): `put` a geometry moved into
+  // place, `flush` merges them, one mesh a paint; the meshes of the paints in `block` stop the gaze, as a wall does. The
+  // texture coordinates go along: the look of `gfx.mjs` draws the edges of a box face by them.
+  function batch() {
+    const by = new Map();
+    const put = (mat, geo) => { const g = geo.index ? geo.toNonIndexed() : geo; if (!by.has(mat)) by.set(mat, []); by.get(mat).push(g); };
+    const box = (mat, x1, y1, z1, x2, y2, z2) => { const g = new THREE.BoxGeometry(x2 - x1, y2 - y1, z2 - z1); g.translate((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); put(mat, g); };
+    function flush(block = []) {
+      for (const [mat, list] of by) {
+        const n = list.reduce((t, g) => t + g.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2);
+        let o = 0;
+        for (const g of list) {
+          P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3);
+          if (g.attributes.uv) U.set(g.attributes.uv.array, o * 2);
+          o += g.attributes.position.count;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+        geo.computeBoundingSphere();
+        const m = new THREE.Mesh(geo, mat); scene.add(m);
+        if (block.includes(mat)) blockers.push(m);
+      }
+      by.clear();
+    }
+    return {put, box, flush};
   }
-  home('homeW1', B.homeW1, 1, 'e'); home('homeW2', B.homeW2, 2, 'e'); home('homeE', B.homeE, 3, 'w');
+  // A stadium (a long body with half-round ends) put in the batch `bt`: along `axis` ('z': its centre line is x = c and it
+  // runs from z a to b; 'x': z = c, from x a to b), `r` half its width, y1..y2. `mid: false` leaves out the straight part
+  // (for a house with walls of its own there); `band: true` makes it a skin 6 cm thick, open at the top and the bottom,
+  // with `gaps` [[u1, u2]] along the axis on the long side `side` (+1 or -1 across the axis).
+  function hab(bt, mat, axis, c, a, b, r, y1, y2, {mid = true, band = false, gaps = [], side = 0} = {}) {
+    const h = y2 - y1, ym = (y1 + y2) / 2, at = (u, v) => axis === 'z' ? [c + v, u] : [u, c + v];
+    const box = (u1, u2, v1, v2) => {
+      const [xa, za] = at(u1, v1), [xb, zb] = at(u2, v2);
+      bt.box(mat, Math.min(xa, xb), y1, Math.min(za, zb), Math.max(xa, xb), y2, Math.max(za, zb));
+    };
+    if (mid && b > a) {
+      if (!band) box(a, b, -r, r);
+      else for (const sd of [-1, 1]) {
+        let u = a;
+        for (const [g1, g2] of (sd === side ? gaps : []).slice().sort((p, q) => p[0] - q[0])) { if (g1 > u) box(u, Math.min(g1, b), sd * r, sd * (r + 0.06)); u = Math.max(u, g2); }
+        if (b > u) box(u, b, sd * r, sd * (r + 0.06));
+      }
+    }
+    for (const [u, dir] of [[a, -1], [b, 1]]) {
+      const rr = band ? r + 0.03 : r, start = axis === 'z' ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
+      const g = new THREE.CylinderGeometry(rr, rr, h, 16, 1, band, start, Math.PI);
+      const [x, z] = at(u, 0); g.translate(x, ym, z); bt.put(mat, g);
+    }
+  }
+  // the same stadium for the body: the straight part, and each round end as five slices inside it
+  function habSolid(axis, c, a, b, r, y1, y2, {mid = true} = {}) {
+    const push = (u1, u2, v1, v2) => solids.push(axis === 'z' ? {x1: c + v1, x2: c + v2, y1, y2, z1: u1, z2: u2} : {x1: u1, x2: u2, y1, y2, z1: c + v1, z2: c + v2});
+    if (mid && b > a) push(a, b, -r, r);
+    for (let i = 0; i < 5; i++) {
+      const w = r * Math.sqrt(1 - ((i + 0.5) / 5) ** 2), d1 = r * i / 5, d2 = r * (i + 1) / 5;
+      push(b + d1, b + d2, -w, w); push(a - d2, a - d1, -w, w);
+    }
+  }
+  // a glasshouse on a roof: a half-round vault of glass along `axis`, beds of green inside
+  function glasshouse(bt, axis, c, a, b, r, y) {
+    const g = new THREE.CylinderGeometry(r, r, b - a, 14, 1, false, Math.PI / 2, Math.PI);
+    if (axis === 'z') { g.rotateX(Math.PI / 2); g.translate(c, y, (a + b) / 2); } else { g.rotateZ(Math.PI / 2); g.translate((a + b) / 2, y, c); }
+    bt.put(OUT.hothouse, g);
+    for (let u = a + 0.9; u < b - 0.9; u += 1.5) for (const v of [-r * 0.45, r * 0.45]) {
+      const [x, z] = axis === 'z' ? [c + v, u] : [u, c + v];
+      bt.box(OUT.leaf, x - 0.45, y, z - 0.5, x + 0.45, y + 0.6 + 0.3 * rnd(), z + 0.5);
+    }
+  }
+  const HAB = batch();
+  function home(k, b, n, face, tint) {
+    const cx = (b.x1 + b.x2) / 2, a = b.z1 + R, e = b.z2 - R, sx = face === 'e' ? 1 : -1, x = cx + sx * (R + 0.08);
+    const yT = PLINTH + 3 * STOREY, yR = b.h - 0.25;    // the terrace, and the roof of the fourth storey
+    const m = Math.max(1, Math.round((b.z2 - b.z1) / ENTRY)), doors = Array.from({length: m}, (_, i) => a + (e - a) * (i + 0.5) / m);
+    const atDoors = {side: sx, gaps: doors.map(d => [d - 1.9, d + 1.9])};
+    habSolid('z', cx, a, e, R, 0, b.h);
+    hab(HAB, OUT.home, 'z', cx, a, e, R, 0, yT);                                            // three storeys
+    hab(HAB, OUT.wallDark, 'z', cx, a, e, R + 0.08, 0, PLINTH, {band: true, ...atDoors});   // the plinth
+    hab(HAB, tint, 'z', cx, a, e, R + 0.12, yT, yT + 0.4);                                  // the terrace, its edge in the block's colour
+    hab(HAB, NIGHT.cool, 'z', cx, a, e, R + 0.12, yT - 0.12, yT - 0.04, {band: true});      // a lit line under it
+    hab(HAB, OUT.rail, 'z', cx, a, e, R - 0.08, yT + 0.4, yT + 1.4, {band: true});          // the glass rail
+    hab(HAB, OUT.home, 'z', cx, a, e, R - INSET, yT + 0.4, yR);                             // the fourth storey, set back
+    hab(HAB, OUT.wallDark, 'z', cx, a, e, R - INSET + 0.15, yR, b.h);                       // its roof
+    // a ribbon of glass a storey, lit in places by night (none where the porches are)
+    for (let st = 0; st < 4; st++) {
+      const top = st === 3, rr = top ? R - INSET : R, y = top ? yT + 0.8 : PLINTH + 0.55 + st * STOREY, hh = top ? 2.1 : 1.9;
+      hab(HAB, OUT.pane, 'z', cx, a, e, rr, y, y + hh, {band: true, ...(st === 0 ? atDoors : {})});
+      for (const sd of [-1, 1]) for (let u = a + 0.6; u + 3 <= e - 0.4; u += 3.6) {
+        if (st === 0 && sd === sx && doors.some(d => Math.abs(u + 1.5 - d) < 3.5)) continue;
+        if (rnd() > 0.42) continue;
+        const xa = cx + sd * (rr + 0.07), xb = cx + sd * (rr + 0.1);
+        windows.push([Math.min(xa, xb), y + 0.1, u, Math.max(xa, xb), y + hh - 0.1, u + 3]); wcol.push(rnd() < 0.78 ? WARM : COOL);
+      }
+    }
+    // the seams between the modules the block is put together from, on its long sides
+    const nm = Math.round((e - a) / 7);
+    for (let i = 1; i < nm; i++) for (const sd of [-1, 1]) {
+      const u = a + (e - a) * i / nm, xa = cx + sd * R, xb = cx + sd * (R + 0.14);
+      if (sd === sx && doors.some(d => Math.abs(u - d) < 2.2)) continue;
+      HAB.box(OUT.wallDark, Math.min(xa, xb), PLINTH, u - 0.1, Math.max(xa, xb), yT, u + 0.1);
+    }
+    // the roof: a glasshouse on the north half, solar panels on the south one, a mast with a beacon over the south end
+    const gl = (e - a) * 0.45;
+    glasshouse(HAB, 'z', cx, a + 0.5, a + 0.5 + gl, 2.6, b.h);
+    for (let z = a + 1.5 + gl; z + 1.8 < e + 1; z += 2.3) for (const dx of [-2.6, -0.85, 0.85, 2.6]) solar.push([cx + dx - 0.75, b.h + 0.5, z, cx + dx + 0.75, b.h + 0.58, z + 1.8]);
+    deco(cx - 0.08, b.h, e + 2.4 - 0.08, cx + 0.08, b.h + 7, e + 2.4 + 0.08, OUT.steel);
+    deco(cx - 0.22, b.h + 7, e + 2.4 - 0.22, cx + 0.22, b.h + 7.4, e + 2.4 + 0.22, NIGHT.red);
+    // the porches: glass at the sides, open toward the avenue, a roof with an edge of the block's colour and a lit line
+    for (const zc of doors) {
+      const x0 = cx + sx * R, x1 = x0 + sx * 2.4, xa = Math.min(x0, x1), xb = Math.max(x0, x1), xf = Math.min(x1, x1 + sx * 0.1), xg = Math.max(x1, x1 + sx * 0.1);
+      ways.push({x1: Math.min(x, sx * -18), x2: Math.max(x, sx * -18), z1: zc - 2.6, z2: zc + 2.6});
+      HAB.box(OUT.home, xa, 2.9, zc - 1.7, xb, 3.15, zc + 1.7);
+      HAB.box(tint, xf, 2.9, zc - 1.7, xg, 3.15, zc + 1.7);
+      HAB.box(NIGHT.cool, xf, 2.84, zc - 1.7, xg, 2.9, zc + 1.7);
+      HAB.box(NIGHT.lamp, Math.min(x0, x0 + sx * 1.6), 2.84, zc - 0.5, Math.max(x0, x0 + sx * 1.6), 2.9, zc + 0.5);
+      for (const sd of [-1, 1]) { HAB.box(OUT.rail, xa, 0, zc + sd * 1.6 - 0.03, xb, 2.9, zc + sd * 1.6 + 0.03); wall(xa, 0, zc + sd * 1.6 - 0.05, xb, 2.9, zc + sd * 1.6 + 0.05); }
+      deco(x - 0.1, 0, zc - 0.8, x + 0.1, 2.3, zc + 0.8, OUT.wallDark);                    // the door
+    }
+    const zm = doors[(m - 1) >> 1];
+    sign(`ЖИЛОЙ БЛОК ${n}`, 6, 0.9, x + sx * 0.02, 4.1, zm, face, INK.dim);
+    DOOR[k] = {x: x + sx * 1.2, z: zm};
+  }
+  home('homeW1', B.homeW1, 1, 'e', OUT.accent); home('homeW2', B.homeW2, 2, 'e', OUT.teal); home('homeE', B.homeE, 3, 'w', OUT.amber);
+  HAB.flush([OUT.home]);
+  many(solar, OUT.solar);
 
-  // ---------- the town hall: a tower, the mayor's office on top, a glass lift on the avenue side ----------
+  // ---------- the town hall: four storeys, the mayor's office a glass pavilion on the roof, a glass lift on the avenue side ----------
+  // (a tower of 150 m until 17.12.2026: see the plan above)
   const HT = B.hall.h, OFF = {x: -40, y: HT, z: 104, top: HT + 6};
   const L = {x1: -22, x2: -18.4, z1: 102, z2: 105.6, top: HT, y: 0, v: 0, target: 0};
   {
     const h = B.hall;
     ob(h.x1, 0, h.z1, h.x2, HT - 0.02, h.z2, OUT.tower);
-    litFace({...h, h: HT - 4}, 'n', 8); litFace({...h, h: HT - 4}, 's', 8); litFace({...h, h: HT - 4}, 'w', 8);
-    litFace({x1: h.x1, x2: h.x2, z1: h.z1, z2: L.z1 - 1, h: HT - 4}, 'e', 14); litFace({x1: h.x1, x2: h.x2, z1: L.z2 + 1, z2: h.z2, h: HT - 4}, 'e', 14);
-    sign('МЭРИЯ', 12, 2.6, h.x2 + 0.08, 9, 94, 'e');
+    for (const [x, z] of [[h.x1, h.z1], [h.x1, h.z2], [h.x2, h.z1], [h.x2, h.z2]]) deco(x - 0.6, 0, z - 0.6, x + 0.6, HT - 0.02, z + 0.6, OUT.wallDark);   // the fins at the corners (17.12.2026)
+    // a ribbon of glass a storey; on the avenue side none behind the name and the lift
+    for (const f of ['n', 's', 'w']) litFace({...h, h: HT + 3}, f, 1.0, 3.6, null, 2.6);
+    const eN = {x1: h.x1, x2: h.x2, z1: h.z1, z2: L.z1 - 1};
+    litFace({...eN, h: 8}, 'e', 1.0, 3.6, null, 2.6); litFace({...eN, h: HT + 3}, 'e', 11.8, 3.6, null, 2.6);
+    litFace({x1: h.x1, x2: h.x2, z1: L.z2 + 1, z2: h.z2, h: HT + 3}, 'e', 1.0, 3.6, null, 2.6);
+    sign('МЭРИЯ', 12, 2.6, h.x2 + 0.08, 9.5, 94, 'e');
     // the office: a floor, glass on four sides, a roof, a crown with a beacon
     deco(h.x1, HT - 0.02, h.z1, h.x2, HT + 0.004, h.z2, IN.office);
     floors.push({x1: h.x1, x2: h.x2, z1: h.z1, z2: h.z2, h: () => HT});
-    deco(h.x1 - 0.6, OFF.top, h.z1 - 0.6, h.x2 + 0.6, OFF.top + 1, h.z2 + 0.6, OUT.wallDark);
-    deco(h.x1 + 6, OFF.top + 1, h.z1 + 6, h.x2 - 6, OFF.top + 20, h.z2 - 6, OUT.tower);
-    deco(OFF.x - 0.5, OFF.top + 20, OFF.z - 0.5, OFF.x + 0.5, OFF.top + 50, OFF.z + 0.5, OUT.steel);
-    deco(OFF.x - 1, OFF.top + 50, OFF.z - 1, OFF.x + 1, OFF.top + 52, OFF.z + 1, NIGHT.red);
+    deco(h.x1 - 0.6, OFF.top, h.z1 - 0.6, h.x2 + 0.6, OFF.top + 1, h.z2 + 0.6, OUT.accent);
+    deco(h.x1 + 10, OFF.top + 1, h.z1 + 10, h.x2 - 10, OFF.top + 3.5, h.z2 - 10, OUT.tower);              // the plant room
+    deco(OFF.x - 0.25, OFF.top + 3.5, OFF.z - 0.25, OFF.x + 0.25, OFF.top + 14, OFF.z + 0.25, OUT.steel);   // the mast
+    deco(OFF.x - 0.6, OFF.top + 14, OFF.z - 0.6, OFF.x + 0.6, OFF.top + 15.2, OFF.z + 0.6, NIGHT.red);
     const mull = [];
     for (const [x1, z1, x2, z2] of [[h.x1, h.z1, h.x2, h.z1], [h.x1, h.z2, h.x2, h.z2], [h.x1, h.z1, h.x1, h.z2], [h.x2, h.z1, h.x2, h.z2]]) {
       const g = new THREE.Mesh(new THREE.PlaneGeometry(36, 6), glass);
@@ -370,12 +525,12 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     const want = id === 'cab' ? (L.y > HT / 2 ? 0 : HT) : id === 'call0' ? 0 : HT;
     if (want === L.target && Math.abs(L.y - want) < 0.01) return id === 'cab' ? '' : 'Кабина уже здесь.';
     L.target = want;
-    return want ? 'Лифт идёт наверх: 150 м, около 20 секунд.' : 'Лифт идёт вниз.';
+    return want ? `Лифт идёт наверх: ${Math.round(HT)} м, около ${Math.round(HT / LIFT_V + 1)} секунд.` : 'Лифт идёт вниз.';
   }
   function liftLabel(id, near) {
     if (!near) return 'Лифт мэрии — подойдите ближе';
     if (Math.abs(L.v) > 0.01) return `Лифт едет · ${Math.round(L.y)} м`;
-    if (id === 'cab') return L.y > HT / 2 ? 'Лифт: E — вниз, на улицу' : 'Лифт: E — наверх, в кабинет мэра, 150 м';
+    if (id === 'cab') return L.y > HT / 2 ? 'Лифт: E — вниз, на улицу' : `Лифт: E — наверх, в кабинет мэра, ${Math.round(HT)} м`;
     return (id === 'call0') === (L.y < HT / 2) ? 'Лифт: кабина здесь, заходите' : 'Лифт: E — вызвать кабину';
   }
   function setLift(y) { L.y = L.target = y; L.v = 0; placeLift(); }
@@ -388,11 +543,12 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     if (atTop) off(gate1); else { gate1.y1 = HT; gate1.y2 = HT + 2.6; }
     paintLift();
   }
+  const LIFT_V = 1.2;   // metres a second: a lift of a low house (9 in the tower of 150 m until 17.12.2026)
   function moveLift(dt, P) {
     const d = L.target - L.y;
     if (Math.abs(d) < 1e-4 && !L.v) return;
     const riding = P.pos.x > L.x1 && P.pos.x < L.x2 && P.pos.z > L.z1 && P.pos.z < L.z2 && Math.abs(P.pos.y - L.y) < 0.7;
-    const vmax = Math.min(9, Math.sqrt(2 * 2.5 * Math.abs(d)) + 0.15);
+    const vmax = Math.min(LIFT_V, Math.sqrt(2 * 2.5 * Math.abs(d)) + 0.15);
     L.v = Math.sign(d) * Math.min(vmax, Math.abs(L.v) + 2.5 * dt);
     const step = L.v * dt;
     if (Math.abs(step) >= Math.abs(d)) { L.y = L.target; L.v = 0; } else L.y += step;
@@ -621,6 +777,7 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     for (const m of [...Object.values(OUT), line]) m.color.copy(m.userData.base).multiply(now.light).multiplyScalar(f);
     pools.material.color.setScalar(0.5 * smooth(night * 1.6));
     for (const m of Object.values(NIGHT)) m.color.copy(m.userData.base).multiplyScalar(0.035 + 0.965 * smooth(night * 1.6));
+    for (const m of litBands) m.visible = smooth(night * 1.6) > 0.15;
     // the skylines: every tower goes from its lit tone into the haze of the hour with its distance from the eyes
     litC.copy(nightCity).lerp(dayCity, now.day).lerp(sunCol, 0.25 * (1 - Math.abs(now.day - 0.45) / 0.55) * up);
     for (const {sk, x, z, flip} of skylines) { const k = flip ? -1 : 1; sk.tint(litC, now.hor, smooth(night * 1.5), k * (camera.position.x - x), k * (camera.position.z - z)); }   // flip: a frame turned half a circle
@@ -646,6 +803,93 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
     });
   }
 
+  // ---------- green: trees in the yards, lawns, and a forest with meadows round the settlement ----------
+  // Миша, 17.12.2026: «добавь какой-то растительности, какого-то, в принципе, окружения вокруг самого города». Greybox trees:
+  // a trunk and a crown, a round one (a birch, a lime) or a cone (a spruce), a few hundred in the yards and some thousands in
+  // the forest beyond the fence, all in a handful of instanced draws. In the yards a trunk is a body that stops the body;
+  // the forest is where the body does not go. The trees keep off the roads, the path to block 4, the ways from the
+  // entrances to the avenue, the land of the town (`town-kit.mjs`: x 70..190, z −44..74), the rail and the road to the city.
+  const GREEN = {};
+  {
+    let gs = 20261217; const g = () => { gs = (gs * 16807) % 2147483647; return gs / 2147483647; };
+    const keep = [
+      {x1: -18, x2: 18, z1: -60, z2: 3000},          // the avenue, its lamps and the road on to the city
+      {x1: -100, x2: 70, z1: -60, z2: 42},           // the works and the plaza
+      {x1: 68, x2: 196, z1: -60, z2: 78},            // the land of the town (the school, the market, the shuttle and hull shops)
+      {x1: 98, x2: 182, z1: 196, z2: 252},           // the plot of block 4
+      {x1: 14, x2: 130, z1: 195, z2: 207},           // the path to it
+      {x1: 174, x2: 200, z1: -700, z2: 1700},        // the rail of the hull shop
+      {x1: -26, x2: 26, z1: 240, z2: 3000},          // the road and the tram to the city
+      ...Object.values(B).map(b => ({x1: b.x1 - 3, x2: b.x2 + 3, z1: b.z1 - 3, z2: b.z2 + 3})),
+      ...ways,
+    ];
+    const free = (x, z, r) => !keep.some(k => x > k.x1 - r && x < k.x2 + r && z > k.z1 - r && z < k.z2 + r);
+    const L = {near: {round: [], cone: [], trunk: [], c: [], cc: []}, far: {round: [], cone: [], trunk: [], c: [], cc: []}};
+    const yard = [];
+    function tree(x, z, conifer, where, solid) {
+      const l = L[where], tint = new THREE.Color().setRGB(0.84 + 0.3 * g(), 0.86 + 0.26 * g(), 0.8 + 0.28 * g()), ry = g() * Math.PI;
+      if (conifer) {
+        const h = 6 + 7 * g(), r = 1.5 + 1.2 * g();
+        l.trunk.push([x, 0.6, z, 0.36, 1.2, 0.36, ry]); l.cone.push([x, 0.9 + h / 2, z, r, h, r, ry]); l.cc.push(tint);
+      } else {
+        const th = 2.4 + 1.6 * g(), r = 1.8 + 1.6 * g();
+        l.trunk.push([x, th / 2, z, 0.3, th, 0.3, ry]); l.round.push([x, th + r * 0.7, z, r, r * 1.25, r, ry]); l.c.push(tint);
+      }
+      if (solid) solids.push({x1: x - 0.25, x2: x + 0.25, y1: 0, y2: 3, z1: z - 0.25, z2: z + 0.25});
+      if (where === 'near') yard.push({x, z, conifer});
+    }
+    // the yards: lawns, and trees at least 6 m apart
+    const YARDS = [{x1: -98, x2: -19, z1: 126, z2: 247}, {x1: 19, x2: 97, z1: 208, z2: 247}, {x1: -98, x2: -62, z1: 44, z2: 124},
+      {x1: -62, x2: -51, z1: 44, z2: 76}];   // (the last where the labour exchange stood until 17.12.2026)
+    many(YARDS.map(y => [y.x1, -0.06, y.z1, y.x2, -0.03, y.z2]), OUT.lawn);
+    for (const y of YARDS) {
+      const want = Math.round((y.x2 - y.x1) * (y.z2 - y.z1) / 95);
+      for (let k = 0, n = 0; k < want * 30 && n < want; k++) {
+        const x = y.x1 + 2 + g() * (y.x2 - y.x1 - 4), z = y.z1 + 2 + g() * (y.z2 - y.z1 - 4);
+        if (!free(x, z, 3) || yard.some(t => Math.hypot(t.x - x, t.z - z) < 6)) continue;
+        tree(x, z, g() < 0.25, 'near', true); n++;
+      }
+    }
+    // beyond the fence: meadows, a belt of trees along it, and groves further out, thinner with the distance
+    const OUTS = [{x1: -1000, x2: -106, z1: -750, z2: 2000}, {x1: 202, x2: 1000, z1: -750, z2: 2000}, {x1: -106, x2: 172, z1: -750, z2: -62},
+      {x1: -106, x2: -28, z1: 262, z2: 2000}, {x1: 28, x2: 172, z1: 262, z2: 2000}];
+    for (const o of OUTS) sheet(o.x1, o.z1, o.x2, o.z2, -0.03, OUT.meadow, Math.max(1, Math.round((o.x2 - o.x1) / 250)), Math.max(1, Math.round((o.z2 - o.z1) / 250)));
+    const inOut = (x, z) => OUTS.some(o => x > o.x1 && x < o.x2 && z > o.z1 && z < o.z2) && free(x, z, 4);
+    const BELT = [{a: [EDGE.x1, -44], b: [EDGE.x1, EDGE.z2], n: [-1, 0]}, {a: [EDGE.x2, 78], b: [EDGE.x2, EDGE.z2], n: [1, 0]},
+      {a: [EDGE.x1, EDGE.z2], b: [EDGE.x2, EDGE.z2], n: [0, 1]}, {a: [EDGE.x1, -44], b: [66, -44], n: [0, -1]}];
+    for (const {a, b, n} of BELT) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let d = 0; d < len; d += 6) for (const off of [14, 24, 36]) {
+        if (g() < 0.25 + off / 80) continue;
+        const x = a[0] + (b[0] - a[0]) * d / len + n[0] * off + (g() - 0.5) * 5, z = a[1] + (b[1] - a[1]) * d / len + n[1] * off + (g() - 0.5) * 5;
+        if (inOut(x, z)) tree(x, z, g() < 0.55, 'far', false);
+      }
+    }
+    const area = OUTS.map(o => (o.x2 - o.x1) * (o.z2 - o.z1)), all = area.reduce((a, b) => a + b, 0);
+    for (let k = 0; k < 220; k++) {
+      let u = g() * all, i = 0; while (u > area[i]) u -= area[i++];
+      const o = OUTS[i];
+      const cx = o.x1 + g() * (o.x2 - o.x1), cz = o.z1 + g() * (o.z2 - o.z1), R = 25 + 70 * g(), n = 8 + Math.floor(26 * g()), conifer = g() < 0.6;
+      for (let j = 0; j < n; j++) {
+        const a = g() * Math.PI * 2, d = R * Math.sqrt(g()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+        if (inOut(x, z)) tree(x, z, conifer ? g() < 0.85 : g() < 0.2, 'far', false);
+      }
+    }
+    const T = new THREE.Object3D(), round = new THREE.SphereGeometry(1, 6, 4), cone = new THREE.CylinderGeometry(0, 1, 1, 6);
+    function inst(geo, mat, list, colors) {
+      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+      im.count = list.length;
+      list.forEach(([x, y, z, sx, sy, sz, ry], i) => { T.position.set(x, y, z); T.rotation.set(0, ry, 0); T.scale.set(sx, sy, sz); T.updateMatrix(); im.setMatrixAt(i, T.matrix); if (colors) im.setColorAt(i, colors[i]); });
+      im.computeBoundingSphere(); scene.add(im);
+      return im;
+    }
+    for (const w of ['near', 'far']) {
+      const l = L[w];
+      GREEN[w] = {round: inst(round, OUT.leaf, l.round, l.c), cone: inst(cone, OUT.pine, l.cone, l.cc), trunk: inst(unit, OUT.bark, l.trunk), n: l.trunk.length};
+    }
+    GREEN.yard = yard; GREEN.keep = keep; GREEN.yards = YARDS; GREEN.outs = OUTS;
+  }
+
   // The shift tram is not here any more: the line along the avenue, its stops and its cars are in
   // `transit-scene.mjs` (two tracks in the middle of the road, x 0 and 4.4). What stays is the axis of the
   // way to the city, x −7 on the west side of the avenue, where the tram to the city stands (`journey-scene.mjs`).
@@ -666,14 +910,15 @@ export function buildSettlement({THREE, scene, solids, floors, blockers, panel, 
 
   // the sun in the frame of the eyes, set as the frame is drawn (the sky is drawn first)
   sky.onBeforeRender = (r, s, cam) => { sunU.uSunDir.value.copy(now.sun).transformDirection(cam.matrixWorldInverse); };
-  many(windows, NIGHT.win, wcol);
+  litBands.push(many(windows, NIGHT.win, wcol));
+  many(ribbons, OUT.pane);
   placeLift();
   setDay(6);
   return {
-    B, DOOR, OFF, L, EDGE, CITY, CAP, toCap, CARGO, HATCH, SHIP, tick, setDay, useLift, liftLabel, setLift, paintBoards, TRAM,
+    B, DOOR, OFF, L, EDGE, CITY, CAP, toCap, CARGO, HATCH, SHIP, GREEN, tick, setDay, useLift, liftLabel, setLift, paintBoards, TRAM,
     pick: [...Object.values(liftPanels).map(p => p.mesh), ...dockState.crews.flat().map(w => w.g), ...dockState.pile],
     dock: dockState, sky: now, skylines, stats: () => ({tiers: skylines[0].sk.tiers.length, windows: windows.length}),
     // the builders of this file, for the files that build on in the same world
-    kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, holed, wallRun, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth},
+    kit: {V3, unit, lam, sunlit, glow, OUT, IN, NIGHT, line, lampIn, glass, ob, deco, wall, holed, wallRun, many, plate, sign, litFace, rnd, windows, wcol, WARM, COOL, smooth, batch, hab, habSolid, glasshouse, litBands},
   };
 }

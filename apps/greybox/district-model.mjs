@@ -56,6 +56,7 @@
 // numbers here, not people; the governor is only the sender of the goal. Who gets the mayor's chair in the
 // game (a grade or a post) is not decided: on the bench it is a button.
 import { createShop, dayOf, LEVERS } from './manager-model.mjs';
+import { attachColony } from './colony-model.mjs';
 
 export const DOCK_CAP = 30, CREW_CAP = 15, CREW_FEE = 1500, CREW_H = 48, PAY_FEE = 600, HANDOVER_H = 1, THINK_H = 1;
 export const CREWS_MAX = 3, MEDICS_MAX = 3, MEDIC_FEE = 80, HEAL_K = [1, 0.6, 0.4];   // a medic more: the injured are back sooner
@@ -75,10 +76,11 @@ export const SHUTTLE_PRICE = 1200, BONUS = 1500;     // the fleet pays for a shu
 export const STAGES = [{at: 0, name: 'корпус на стапеле'}, {at: 0.08, name: 'модули левого борта'}, {at: 0.5, name: 'модули правого борта'},
   {at: 0.75, name: 'крылья'}, {at: 0.9, name: 'оперение и двигатели'}, {at: 0.96, name: 'кабина и окраска'}];
 // the hull shop: tonnes of metal in one hull, in the yard at most, on one train; the train stops at 07:00, is unloaded
-// for two hours, and takes an hour to come and an hour to go; tonnes worked into hulls in a day (16 working hours);
+// for six hours (two until 17.12.2026, when Миша found the crane «прям супер быстро»: now a tonne is a quarter of an
+// hour, 7.5 s at ×1), and takes an hour to come and an hour to go; tonnes worked into hulls in a day (16 working hours);
 // finished hulls that can wait for the slip; hours the transporter takes to the slip, and as many back
 export const HULL_METAL = 12, METAL_YARD = 48, TRAIN_CAP = 24;
-export const TRAIN_AT = 7, TRAIN_STAY_H = 2, TRAIN_RUN_H = 1;
+export const TRAIN_AT = 7, TRAIN_STAY_H = 6, TRAIN_RUN_H = 1;
 export const HULL_RATE = 18, HULL_READY_MAX = 2, HULL_TRIP_H = 1.5;
 // the stages of one hull, by the share of its metal already worked in
 export const HSTAGES = [{at: 0, name: 'раскрой листа'}, {at: 0.17, name: 'киль и полозья'}, {at: 0.33, name: 'шпангоуты'}, {at: 0.5, name: 'палуба'},
@@ -100,7 +102,9 @@ export const LEARN_K = 1.2, TRAIN_K = 0.05, REST_K = 1;   // a teacher: newcomer
 export const MEAL_PRICE = 6, MEAL_REST = 0.08, MEAL_GAP_H = 4;   // a meal in the canteen of the market row: credits from the worker's wallet, fatigue it takes off, hours between two meals
 export const CAPS = [0, 2, 4], LEVIES = [0, 5, 10, 15];   // the notches of the cap on overtime (hours) and of the levy (per cent)
 export const BOOKS = {gov: 'Губернатор: цели и субсидии', bonus: 'Губернатор: премия за челнок', fleet: 'Флот: оплата челноков', levy: 'Налог на зарплату',
-  shop: 'Бюджет цеху', dock: 'Бригады дока', medics: 'Медики', wages: 'Зарплата персонала поселения', pay: 'Доплата цеху'};
+  shop: 'Бюджет цеху', dock: 'Бригады дока', medics: 'Медики', wages: 'Зарплата персонала поселения', pay: 'Доплата цеху',
+  // the economy of the settlement (colony-model.mjs, 17.12.2026)
+  food: 'Рынок флота: провизия', energy: 'Рынок флота: энергия', grid: 'Сеть флота: энергия при нехватке', edicts: 'Указы поселения', build: 'Стройка поселения'};
 // The budget that comes with a new goal pays the days until it is due (wages and kits grow with the target);
 // a second try at a missed goal gets less.
 export const grantOf = (who, target, full) => Math.round(target * (who === 'shop' ? 170 : 230) * (full ? 1 : 0.6) / 100) * 100;
@@ -113,13 +117,13 @@ export const CANDIDATES = [
 ];
 // how each style answers the cards of the shop; 'ask' sends the question up to the mayor
 const POLICY = {
-  push: {goal: r8 => r8 ? 'hire' : 'overtime', tired: 'hold', pay: 'refuse', back: 'later', weak: 'release', stock: 'more'},
-  care: {goal: () => 'hire', tired: 'back', pay: 'ask', back: 'yes', weak: 'keep', stock: 'more'},
-  smart: {goal: r8 => r8 ? 'hire' : 'both', tired: 'rest', pay: 'ask', back: 'yes', weak: 'keep', stock: 'more'},
+  push: {goal: r8 => r8 ? 'hire' : 'overtime', tired: 'hold', pay: 'refuse', back: 'later', weak: 'release', stock: 'more', drive: 'keep'},
+  care: {goal: () => 'hire', tired: 'back', pay: 'ask', back: 'yes', weak: 'keep', stock: 'more', drive: 'bonus'},
+  smart: {goal: r8 => r8 ? 'hire' : 'both', tired: 'rest', pay: 'ask', back: 'yes', weak: 'keep', stock: 'more', drive: 'bonus'},
 };
 const TOLD = {overtime: 'две смены по 12 часов', hire: 'найм, третья смена', both: 'найм и две смены по 12 часов',
   back: 'вернул три смены по 8 часов', rest: 'дал выходной самым уставшим', yes: 'вернул три смены по 8 часов',
-  keep: 'оставил слабого новичка учиться', more: 'заказал больше корпусов'};
+  keep: 'оставил слабого новичка учиться', more: 'заказал больше корпусов', bonus: 'выписал цеху премию: люди взялись за работу'};
 
 export function createDistrict(seed = 7) {
   const shop = createShop(seed);
@@ -135,9 +139,10 @@ export function createDistrict(seed = 7) {
     // the hull shop. At the start one hull stands on the slip and 12 t lie in the yard: the stock the bench opens with (`came`)
     hulls: {yard: HULL_METAL, work: 0, acc: 0, ready: 0, sent: 1, made: 1, came: 2 * HULL_METAL, train: null, trainDay: 0, trains: 0, trip: null, waitH: 0, starveH: 0, working: false, log: []},
     school: {teachers: 0}, market: {stalls: 0, boycott: 0, till: 0, mealAt: null},   // `till`: the takings of the market row (canteen meals), a named place apart from the district budget
-    cap: CAPS.at(-1), levy: 0, bonus: null, books: {}, mod: {good: 0, shipped: 0, toWorks: 0, weak: 0, weakShipped: 0}, budget0: 6000, tPrev: 6,
+    cap: CAPS.at(-1), levy: 0, bonus: null, books: {}, booksDay: {}, booksYday: null, mod: {good: 0, shipped: 0, toWorks: 0, weak: 0, weakShipped: 0}, budget0: 6000, tPrev: 6,   // (`booksDay`, `booksYday`: the books of today and of yesterday, for the bar of the economy)
     goal: {from: 'Губернатор', what: 'модулей в сутки флоту', now: 24, target: 36, byDay: 7, state: 'none', n: 1, asked: null},
     chair: null, next: null, took: 0, fresh: false, mentored: false, rule8: false,
+    powerK: 1,   // the share of the power the shops get (colony-model.mjs): the hull shop and the shuttle works slow with it
     cards: [], inForce: [], log: [], days: [], events: [], shown: {}, seenDays: 0, quitsSeen: 0,
   };
   const person = id => S.people.find(p => p.id === id);
@@ -150,7 +155,7 @@ export function createDistrict(seed = 7) {
   const say = text => { d.log.push({t: S.t, text}); if (d.log.length > 60) d.log.shift(); d.events.push({type: 'log', text}); };
   const force = title => d.inForce.push({title, day: dayOf(S.t)});
   // every credit that moves in the district budget has a name (BOOKS): where it came from or where it went
-  const book = (name, n) => { if (!n) return; d.budget += n; d.books[name] = (d.books[name] || 0) + n; };
+  const book = (name, n) => { if (!n) return; d.budget += n; d.books[name] = (d.books[name] || 0) + n; d.booksDay[name] = (d.booksDay[name] || 0) + n; };
   const pool = () => S.people.filter(p => p.state === 'pool');
   const jobOf = job => S.people.filter(p => p.state === 'town' && p.job === job);
   // people for a post come from the labour exchange and go back to it; false when the exchange has too few
@@ -168,6 +173,8 @@ export function createDistrict(seed = 7) {
   const inTransit = () => { const T = d.works.trip; return T && !T.in ? T.n - (T.done || 0) : 0; };   // (on the bed of the hauler, not yet through the test)
   // of `n` modules taken from a heap of `total` with `weak` faulty ones in it, how many are faulty: the heap is mixed evenly
   const share = (n, total, weak) => total > 0 ? Math.min(weak, Math.round(n * weak / total)) : 0;
+  // the economy of the settlement: its resources, and the policies, edicts, market and projects of the posts (a proposal)
+  const colony = attachColony({S, d, book, say, card, arrive: name => shop.arrive(name)});
 
   // ---------- the mayor's stack ----------
   function card(c) {
@@ -197,7 +204,7 @@ export function createDistrict(seed = 7) {
   function sendGoal() {
     if (S.goal.state === 'open' && S.goal.target >= d.goal.target) { say('Цель цеху уже спущена.'); return; }
     const again = S.goal.state !== 'none';   // a later goal: the manager already runs the shop his way
-    shop.setGoal({from: 'Мэр поселения', now: d.goal.now, target: d.goal.target, byDay: d.goal.byDay, n: d.goal.n}, {plain: again});
+    shop.setGoal({from: 'Мэр поселения', now: d.goal.now, target: d.goal.target, byDay: d.goal.byDay, n: d.goal.n}, {plain: again}); colony.fresh('shop');
     say(`Цель спущена цеху: ${d.goal.target} в сутки к ${d.goal.byDay}-му дню.`);
   }
   const NTH = ['', 'Первая', 'Вторая', 'Третья'];
@@ -307,7 +314,7 @@ export function createDistrict(seed = 7) {
     if (!up) g.target = S.goal.target;
     const grant = grantOf('shop', g.target, done && up);
     book('shop', -grant);
-    shop.setGoal({from: 'Мэр поселения', now: S.days.at(-1)?.good ?? S.goal.now, ...g}, {grant, plain: true});
+    shop.setGoal({from: 'Мэр поселения', now: S.days.at(-1)?.good ?? S.goal.now, ...g}, {grant, plain: true}); colony.fresh('shop');
     say(`Цеху: новая цель ${g.target} в сутки к ${g.byDay}-му дню, бюджет ${grant} кр.`);
   }
   // to the mayor, from the governor
@@ -321,7 +328,7 @@ export function createDistrict(seed = 7) {
   function grantTown() {
     const done = d.goal.state === 'done', g = nextGoal(d.goal), grant = grantOf('town', g.target, done);
     Object.assign(d.goal, g, {now: d.days.at(-1)?.shipped ?? d.goal.now, state: 'open', asked: null});
-    book('gov', grant);
+    book('gov', grant); colony.fresh('mayor');
     say(`Губернатор: новая цель ${d.goal.target} в сутки флоту к ${d.goal.byDay}-му дню, бюджет +${grant} кр.`);
     d.cards = d.cards.filter(c => c.id !== 'gov');
     card(govCard());
@@ -374,6 +381,7 @@ export function createDistrict(seed = 7) {
         else say(`${who}: цех и так идёт в норме, новички ещё учатся.`);
       } else say('Возвраты цеха челноков оставлены как есть.');
     },
+    strike(key) { colony.decideStrike(key); },
     rush(key) {
       if (key !== 'rush') { say('Флоту отказано: челнок будет, когда будет.'); return; }
       force(`Челнок флоту к дню ${dayOf(S.t) + 2}: модули цеху челноков на полную`);
@@ -553,7 +561,9 @@ export function createDistrict(seed = 7) {
       d.goal.state = rate >= d.goal.target ? 'done' : 'failed';
       say(`Цель губернатора ${d.goal.state === 'done' ? 'выполнена' : 'не выполнена'}: флоту уходит ${rate} в сутки за два дня из ${d.goal.target}.`);
       d.events.push({type: 'goal', state: d.goal.state});
+      colony.goal(d.goal.state);
     }
+    colony.day();   // the harvest, a day in office, the prices; the books of the day just ended become yesterday's
   }
   // The mayor the player does not see (the player runs the shop or stands at a bench): he answers a request
   // for a new goal, and hires a dock crew when modules lie at the gate. His budget comes from the governor.
@@ -607,7 +617,7 @@ export function createDistrict(seed = 7) {
       if (H.work >= HULL_METAL) H.waitH += dt;
       else if (H.yard > 0) {
         H.working = true;
-        H.acc += HULL_RATE / (WORK_TO - WORK_FROM) * dt;
+        H.acc += HULL_RATE / (WORK_TO - WORK_FROM) * d.powerK * dt;
         while (H.acc >= 1 && H.yard > 0 && H.work < HULL_METAL) { H.acc -= 1; H.yard--; H.work++; }
         if (H.work >= HULL_METAL) H.acc = 0; else if (H.acc >= 1) H.acc = 0.999;
         release();
@@ -664,7 +674,7 @@ export function createDistrict(seed = 7) {
       if (!W.hull) { W.hullWaitH += dt; W.idleH += dt; W.acc = Math.min(W.acc, 0.999); }   // the slip is empty: the hull is on its way, or not made yet
       else if (W.store > 0) {
         W.starveH = 0; W.working = true;
-        W.acc += W.crews * CREW_RATE / (WORK_TO - WORK_FROM) * dt;
+        W.acc += W.crews * CREW_RATE / (WORK_TO - WORK_FROM) * d.powerK * dt;
         while (W.acc >= 1 && W.store > 0 && W.inHull < SHUTTLE_N) { W.acc -= 1; W.store--; W.inHull++; }
         if (W.inHull >= SHUTTLE_N) W.acc = 0; else if (W.acc >= 1) W.acc = 0.999;
       } else { W.starveH += dt; W.idleH += dt; W.acc = Math.min(W.acc, 0.999); }
@@ -773,7 +783,9 @@ export function createDistrict(seed = 7) {
     if (d.goal.asked != null && S.t - d.goal.asked >= ANSWER_H) grantTown();
     unseenMayor();
     while (d.seenDays < S.days.length) dayTurn(S.days[d.seenDays++]);
-    town(Math.max(0, S.t - d.tPrev)); d.tPrev = S.t;
+    const dt = Math.max(0, S.t - d.tPrev);
+    town(dt); d.tPrev = S.t;
+    colony.step(dt);
     if (dayOf(S.t) >= d.market.boycott && d.market.boycott) { d.market.boycott = 0; applyRest(); }
     if (d.next && S.t >= d.next.at) handover();
     manage();
@@ -876,7 +888,8 @@ export function createDistrict(seed = 7) {
   };
 
   return {
-    shop, d, cand, promote, debug,
+    shop, d, cand, promote, debug, colony,
+    setPolicy: colony.setPolicy, edict: colony.edict, trade: colony.trade, build: colony.build,
     advance, decide, appoint, setPost, setMedics, requestGoal,
     setFeed, setShCrews, setTeachers, setStalls, setCap, setLevy, buyMeal, ledger, weakLedger, worksPct, worksNeed, worksStage, worksHold, worksEta, handTake, handFit, handBack, pool, newcomers,
     metalLedger, hullsPct, hullsStage, hullsHold, hullNo,

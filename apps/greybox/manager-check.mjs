@@ -6,8 +6,9 @@
 // Usage (from apps/greybox, after npm ci): node manager-check.mjs
 // Each check names what it proves; the exit code is not 0 if one fails.
 import * as REAL from 'three';
-import { createShop, dayOf, KIT_FEE, STORE_CAP, PIECE } from './manager-model.mjs';
+import { createShop, dayOf, KIT_FEE, STORE_CAP, PIECE, DRIVE0, DRIVE_FEE, CRATE, driveK } from './manager-model.mjs';
 import { createDistrict, DOCK_CAP, grantOf, HAUL_H } from './district-model.mjs';
+import { STAB, INF_EARLY, MARKET, FEE, DRIFT, PLACES, FAMILY, BATTERY, BATTERY_ADD, AMEN, MEALS } from './colony-model.mjs';
 import { SPEC, PIECE_TURNS } from './works-scene.mjs';
 
 let failed = 0;
@@ -123,9 +124,9 @@ const tot = (list, k) => list.reduce((a, m) => a + sum(m, k), 0);
 }
 // 6g. The order of kits: the benches eat from the store, a truck fills it once a day, the fund pays.
 {
-  const m = createShop(7), fund0 = m.s.fund, stock0 = m.s.stock;
+  const m = createShop(7), fund0 = m.s.fund, stock0 = m.s.stock + m.near();   // (the store and the crates by the benches the runner fills from it)
   m.advance(0.9);
-  check(m.s.stock < stock0 && m.s.fund === fund0, 'store: the benches take kits from the store before the truck comes', `${stock0} → ${m.s.stock}`);
+  check(m.s.stock + m.near() < stock0 && m.s.fund === fund0, 'store: the benches use kits from the store (through their crates) before the truck comes', `${stock0} → ${m.s.stock + m.near()}`);
   m.advance(0.2);
   check(m.s.supply && m.s.supply.n === 24 && m.s.fund === fund0 - 24 * KIT_FEE, 'store: at 07:00 the truck brings the order, and the fund pays for it', `−${24 * KIT_FEE} кр`);
   const poor = createShop(7); poor.s.fund = 50; poor.advance(1.1);
@@ -140,6 +141,57 @@ const tot = (list, k) => list.reduce((a, m) => a + sum(m, k), 0);
   const cardd = run(m => m.decide('goal', 'overtime'), 2);
   const sc = cardd.openCards().find(c => c.kind === 'stock');
   check(sc && cardd.decide(sc.id, 'more') && cardd.s.order === sc.need && sc.need >= 36, 'store: the card «Корпуса кончаются» sets the lever when chosen', `order ${cardd.s.order}`);
+}
+// 6g2. Kits to the table (Миша, 16.12.2026): a runner brings kits from the store to the crate beside each bench
+// where someone works; a bench takes its next kit only from its own crate. No kit appears or disappears on the way.
+{
+  const m = createShop(7), s = m.s, busy = () => new Set(m.staff().filter(p => p.duty && p.bench >= 0).map(p => p.bench));
+  const b0 = busy();
+  check(b0.size > 0 && [...b0].every(b => s.crate[b] === CRATE) && s.crate.every((k, b) => b0.has(b) || k === 0) && s.stock === 30 - CRATE * b0.size,
+    'runner: at the start the crates of the benches in work are full, the free benches get nothing, the kits came from the store', `crates ${s.crate.join(' ')}, store ${s.stock}`);
+  const fed = s.fed; m.advance(1.1);
+  check(s.fed > fed && s.runs >= 2, 'runner: an hour later it comes round again and tops the crates up', `${s.runs} rounds, ${s.fed} kits brought`);
+  // conservation: what came in = what is in the store, in the crates, in hands and made into modules
+  const c = createShop(7), cs = c.s, start = cs.stock + cs.crate.reduce((a, k) => a + k, 0) + cs.people.filter(p => p.kit).length;
+  let came = 0; for (let h = 0; h < 72; h++) { c.advance(1); for (const e of c.drain()) if (e.type === 'truck') came += e.n; }
+  const made = cs.days.reduce((a, d) => a + d.made, 0) + cs.today.made, end = cs.stock + c.near() + cs.people.filter(p => p.kit).length;
+  check(start + came === end + made, 'runner: over three days every kit is in the store, in a crate, in hands or in a module', `${start} + ${came} = ${end} + ${made}`);
+  // a bench with an empty crate stands, even with kits in the store, till the runner comes; then it works
+  const d = createShop(7), ds = d.s, p = d.staff().find(q => q.duty && q.bench >= 0);
+  ds.crate[p.bench] = 0; p.kit = false; ds.runAt = ds.t + 1; const idle0 = ds.today.idleH, acc0 = p.acc;
+  d.advance(0.5);
+  check(ds.stock > 0 && !p.kit && p.acc === acc0 && ds.today.idleH > idle0, 'runner: a bench with an empty crate stands, though the store has kits', `store ${ds.stock}, idle ${ds.today.idleH.toFixed(2)} h`);
+  d.advance(0.6);
+  check(p.kit || p.acc > acc0, 'runner: when it has been round, the bench works again', `crate ${ds.crate[p.bench]}`);
+}
+// 6g3. Motivation (Миша, 16.12.2026): a number of its own beside fatigue and discontent; long hours, an empty
+// bench and a refused bonus take it down, rest, a bonus and a goal met bring it back; low motivation slows the hands.
+{
+  const plain = run(() => {}, 7), four = run(m => m.setOver(4), 7), two = run(m => m.setOver(2), 7);
+  check(Math.abs(avg(plain, 'drive') - DRIVE0) < 0.03 && Math.abs(avg(two, 'drive') - DRIVE0) < 0.03 && avg(four, 'drive') < 0.7, 'motivation: three shifts of 8 and two hours of overtime keep it; a week of four hours over takes it down', `${avg(plain, 'drive').toFixed(2)}, ${avg(two, 'drive').toFixed(2)}, ${avg(four, 'drive').toFixed(2)}`);
+  check(driveK({drive: DRIVE0}) === 1 && Math.abs(driveK({drive: 0.3}) - 0.75) < 1e-9 && driveK({drive: 1}) > 1, 'motivation: the hands work at the norm with the motivation a person comes with, a quarter slower at 30 %, a little faster above it');
+  // the same shop, the same seed: only the motivation differs, the hands make fewer modules
+  const hi = createShop(7), lo = createShop(7);
+  for (const p of lo.s.people) p.drive = 0.3;
+  hi.advance(8); lo.advance(8);
+  check(lo.s.today.made < hi.s.today.made, 'motivation: a shop without motivation makes fewer modules in the same hours', `${hi.s.today.made} vs ${lo.s.today.made}`);
+  // the pay card moves it both ways
+  const pay = createShop(7), refuse = createShop(7);
+  for (const m of [pay, refuse]) { for (const p of m.staff()) { p.mood = 0.6; p.drive = 0.5; } m.advance(24); }
+  const cp = pay.openCards().find(c => c.kind === 'pay'), cr = refuse.openCards().find(c => c.kind === 'pay');
+  const d0 = avg(pay, 'drive'), r0 = avg(refuse, 'drive');
+  check(cp && cr && pay.decide(cp.id, 'pay') && refuse.decide(cr.id, 'refuse') && avg(pay, 'drive') > d0 + 0.1 && avg(refuse, 'drive') < r0 - 0.05, 'motivation: a paid bonus lifts it, a refused one takes it down', `${d0.toFixed(2)} → ${avg(pay, 'drive').toFixed(2)}; ${r0.toFixed(2)} → ${avg(refuse, 'drive').toFixed(2)}`);
+  // when it is low the foreman puts a card on the stack; the bonus is paid from the fund
+  const low = createShop(7); for (const p of low.s.people) p.drive = 0.2; low.advance(24);
+  const cd = low.openCards().find(c => c.kind === 'drive'), f0 = low.s.fund, l0 = avg(low, 'drive');
+  check(!!cd && low.decide(cd.id, 'bonus') && low.s.fund === f0 - DRIVE_FEE && avg(low, 'drive') > l0 + 0.2, 'motivation: low motivation brings the card «Люди работают без огонька»; the bonus comes from the fund and lifts it', cd ? cd.text : 'no card');
+  // an empty bench takes it down; rest brings it back to where it was, not above
+  const idle = createShop(7), ip = idle.staff().find(q => q.duty && q.bench >= 0);
+  idle.s.stock = 0; idle.s.crate.fill(0); for (const p of idle.s.people) p.kit = false;
+  const i0 = ip.drive; idle.advance(4);
+  check(ip.drive < i0, 'motivation: hours at a bench with nothing on it take it down', `${i0.toFixed(2)} → ${ip.drive.toFixed(2)}`);
+  idle.advance(48);
+  check(idle.staff().every(p => p.drive <= DRIVE0 + 1e-9), 'motivation: rest brings it back no higher than a person came with');
 }
 // 6h. One standing goal; when its day has come, ask the post above for a new one with a new budget.
 {
@@ -292,7 +344,7 @@ const eyesOn = z => { A.proj.cx = (z.x + z.w / 2) / 1600; A.proj.cy = (z.y + z.h
 const chooseTab = k => { eyesOn(A.zones().find(z => z.tab === k)); press('KeyE'); tick(12); };
 tick(3);
 
-// 5a. Two posts, two places: you start at the shop table; the mayor stands at his own, 150 m over the settlement.
+// 5a. Two posts, two places: you start at the shop table; the mayor stands at his own, on the roof of the town hall (14.4 m; 150 m until 17.12.2026).
 check(A.kit.position.lengthSq() === 0 && A.mayorFig.g.visible && A.mayorFig.g.position.y === A.S.OFF.y, 'posts: the shop manager sits over the shop; the mayor stands at his table in the town hall', `mayor at y ${A.mayorFig.g.position.y}`);
 // 6. The camera is the eyes of the body, and the start is in the office at the table.
 check(Math.abs(A.camera.position.y - (A.P.pos.y + 1.65)) < 1e-9 && A.P.pos.y === A.OF.y, 'body: the camera is in the eyes, the body stands on the office floor (BODY-1)');
@@ -380,9 +432,9 @@ A = page.api;
 tick(3);
 const DD = A.district, dd = DD.d;
 const wpos = o => o.getWorldPosition(new REAL.Vector3());
-// 11a. Two posts, two places: the mayor starts in the town hall, 150 m over the settlement; the live table came with him.
+// 11a. Two posts, two places: the mayor starts in the town hall, on its roof (14.4 m); the live table came with him.
 check(!A.mayorFig.g.visible, 'mayor page: the figure of the mayor is not drawn: the mayor is you');
-check(A.P.pos.y === A.S.OFF.y && A.kit.position.equals(A.KO) && Math.hypot(A.P.pos.x - A.S.OFF.x, A.P.pos.z - A.S.OFF.z) < 3, 'mayor page: the mayor starts at his table in the town hall, 150 m up', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.y}, ${A.P.pos.z.toFixed(1)})`);
+check(A.P.pos.y === A.S.OFF.y && A.kit.position.equals(A.KO) && Math.hypot(A.P.pos.x - A.S.OFF.x, A.P.pos.z - A.S.OFF.z) < 3, 'mayor page: the mayor starts at his table in the town hall, on its roof', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.y}, ${A.P.pos.z.toFixed(1)})`);
 check(A.S.CITY.z >= 12000 && A.S.stats().tiers > 300 && A.camera.far > A.S.CITY.z + 15000, 'mayor page: the megacity stands on the horizon, more than ten kilometres away', `${A.S.CITY.z / 1000} km, ${A.S.stats().tiers} blocks`);
 const aimPanel = (z) => {
   const p = A.cardPanel, {width, height} = p.mesh.geometry.parameters;
@@ -438,7 +490,7 @@ check(A.gazeHit && A.gazeHit.kind === 'lift', 'lift: in the cabin the eyes find 
 press('KeyE');
 let rideFrames = 0, longest = 0, prevY = A.P.pos.y;
 while (A.S.L.y > 0 && rideFrames++ < 60 * 90) { tick(); longest = Math.max(longest, Math.abs(A.P.pos.y - prevY)); prevY = A.P.pos.y; }
-check(A.P.pos.y === 0 && longest < 0.2 && rideFrames > 60 * 10 && Math.abs(A.camera.position.y - 1.65) < 1e-9, 'lift: the body rides 150 m down in the cabin, with no jump (no teleport, BODY-1)', `${(rideFrames / 60).toFixed(0)} s, the longest step ${longest.toFixed(2)} m`);
+check(A.P.pos.y === 0 && longest < 0.2 && rideFrames > 60 * 10 && Math.abs(A.camera.position.y - 1.65) < 1e-9, 'lift: the body rides down from the office on the roof (14.4 m) in the cabin, with no jump (no teleport, BODY-1)', `${(rideFrames / 60).toFixed(0)} s, the longest step ${longest.toFixed(2)} m`);
 // 16b. On foot down the avenue and in through the shop gate: the turnstile is a passage now.
 walk([-16, 103.8], [-8, 60], [0, 30], [0, 13], [0, 9]);
 check(at(0, 9, 0.4) && A.P.pos.y === 0, 'gate: the body walks from the town hall down the avenue and in through the shop gate', `at (${A.P.pos.x.toFixed(1)}, ${A.P.pos.z.toFixed(1)})`);
@@ -447,17 +499,25 @@ check(A.P.pos.z > 15, 'gate: and out again, to the settlement');
 // 16c. The shift goes home by the tram of the settlement (line 1, `transit-scene.mjs`): out of the gate, onto the platform
 // at the works stop, and the car that comes there with its doors open takes them to the housing blocks and goes on.
 check(A.S.dock.crews[0][0].g.visible && !A.S.dock.crews[1][0].g.visible, 'dock: one crew stands at the transport until the second is hired and has come');
-const nextChange = () => { const h = A.shop.s.t % 24; return [6, 14, 18, 22, 30].map(b => b - h).filter(d => d > 0.2).sort((a, b) => a - b)[0]; };
-// bench set-up: the avenue is empty at the gate and a car is about to leave the labour exchange stop for the works (the line
-// runs the whole day, and a car comes to the works every 76 s by itself, see the 23rd section)
-{ const c = A.TR.cars[0]; c.k = 9; c.phase = 'dwell'; c.t = 0; c.pos.set(A.TR.XN, 0, A.TR.STOPS[1].z); c.open = 1; c.dir = -1; }
+// (the end of the window of a shift that is on duty now: until 17.12.2026 this took the next of 6, 14, 18, 22 and 30, and at 18
+// nobody leaves in three shifts of 8; the loop below then waited out the 4 hours to 22:00 at a game hour of 6 s, not at 30 s)
+const nextChange = () => {
+  const h = A.shop.s.t % 24, ends = A.shop.s.people.filter(p => p.duty).map(p => A.shop.window(p.shift)[1]);
+  return (ends.length ? ends : [6, 14, 18, 22, 30]).flatMap(b => [b - 24, b, b + 24]).map(b => b - h).filter(d => d > 0.2).sort((a, b) => a - b)[0];
+};
+// bench set-up: the avenue is empty at the gate and, when three of the shift are out of the gate, a car is about to leave the
+// labour exchange stop for the works (the line runs the whole day, and a car comes to the works every 76 s by itself, see the 23rd
+// section). Until 17.12.2026 the car was set there before the end of the shift; at a game hour of 30 s the shift comes out 1.5 s
+// later than at 6 s, and the car (at the works in 12.6 s, its doors open 6 s) had gone before most of them were at the platform
+const setCar = () => { const c = A.TR.cars[0]; c.k = 9; c.phase = 'dwell'; c.t = 0; c.pos.set(A.TR.XN, 0, A.TR.STOPS[1].z); c.open = 1; c.dir = -1; };
 A.P.pos.set(9, 0, 13);
 DD.advance(nextChange() - 0.05); tick(30);
 const onDutyBefore = new Set([...A.people.keys()]);
-let sawOutside = 0, rode = null, firstAtGate = null, ridersMax = 0;
+let sawOutside = 0, rode = null, firstAtGate = null, ridersMax = 0, carSet = false;
 for (let i = 0; i < 60 * 50; i++) {
   tick();
   const outside = [...A.people.values()].filter(f => f.state === 'none' && f.g.position.z > 13).length;
+  if (outside >= 3 && !carSet) { setCar(); carSet = true; }
   sawOutside = Math.max(sawOutside, outside);
   for (const c of A.TR.cars) {
     if (c.k === 0 && c.phase === 'dwell' && c.open > 0.5 && firstAtGate === null) firstAtGate = i * dt;
@@ -519,7 +579,7 @@ page = open('?speed=1'); A = page.api; tick(3);
   check(P.pos.z > 227 && P.pos.y === 0 && P.pos.x > HM.lobby.x1 && P.pos.x < HM.lobby.x2, 'house: the door opens by hand and the body is in the lobby', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)})`);
   check(/Доска жильцов/.test(gazeLabel(wp3(HM.board.mesh))), 'lobby: the board of residents is there', A.label || '');
   const bt = HM.board.canvas.getContext('2d').texts.join('|');
-  check(/мэр/.test(bt) && /начальник цеха/.test(bt) && /рабочий/.test(bt) && /кв\. 4 /.test(bt) && /кв\. 31/.test(bt) && /кв\. 72/.test(bt), 'lobby: the board lists the three flats by post', bt.slice(0, 120));
+  check(/мэр/.test(bt) && /начальник цеха/.test(bt) && /рабочий/.test(bt) && /кв\. 6 /.test(bt) && /кв\. 10 /.test(bt) && /кв\. 14 /.test(bt), 'lobby: the board lists the three flats by post', bt.slice(0, 120));
 
   // the lift: called by a panel within reach, it carries the body metre by metre
   let longest = 0, riding = 0, eyesOk = true;
@@ -581,7 +641,7 @@ page = open('?speed=1'); A = page.api; tick(3);
     // out to the cabin again
     walk(...inWay[f.key].slice(0, -1).reverse(), [129.8, f.door.z + f.door.w / 2], [127.6, f.door.z + 0.5]);
   });
-  check(longest < 0.2 && riding > 60 * 10 && eyesOk, 'lift: it moves the body smoothly: no jump in 51 m, the camera stays in the eyes (no teleport, BODY-1)', `${(riding / 60).toFixed(0)} s, the longest step ${longest.toFixed(3)} m per frame`);
+  check(longest < 0.2 && riding > 60 * 10 && eyesOk, 'lift: it moves the body smoothly: no jump in 13 m, the camera stays in the eyes (no teleport, BODY-1)', `${(riding / 60).toFixed(0)} s, the longest step ${longest.toFixed(3)} m per frame`);
   const uniq = new Set(seen.map(o => o.plateLab));
   check(uniq.size === 3, 'flat: three flats have three different nameplates');
   // down again and a call from the lobby
@@ -869,6 +929,233 @@ page = open('?speed=1'); A = page.api; now = 0; tick(3);
     press('KeyV');
   }
 }
+// ---------- the economy of the settlement: resources and the policies of the posts (Миша, 17.12.2026: «больше менеджмента
+// ресурсов и политик для руководящих позиций», «за прототип ресурсов бери Стелларис и Цивилизацию»; a proposal) ----------
+// colony-model.mjs. Energy, provisions and influence are whole and each unit has a name; with nothing touched the shop does not
+// feel the economy; each post has its own policies; a shortage starts at an empty store and the posts choose who pays for it.
+{
+  const mayorD = (o = {}) => {
+    const D = createDistrict(o.seed || 7);
+    D.setPost('mayor');
+    D.decide(D.openCards().find(c => c.kind === 'chair').id, 'p' + D.cand.find(c => c.style === 'smart').id);
+    D.decide('gov', 'both');
+    return D;
+  };
+  const answer = D => { for (const c of D.openCards()) if (c.kind !== 'strike') D.decide(c.id, c.kind === 'payask' ? 'give' : c.options[0].key); };
+  const atRest = S => S.workK === 1 && S.injK === 1 && S.weakK === 1 && S.scrapK === 1 && S.fatK === 1 && S.moodH === 0 && S.fatRest === 1 && S.restX === 1;
+  const ledgers = D => ['energy', 'food', 'inf'].every(k => D.colony.ledgerOf(k).ok) && Object.values(D.d.books).reduce((a, b) => a + b, 0) === D.d.budget - D.d.budget0;
+  const hourOf = D => Math.round(D.shop.s.t) % 24;
+  // E1. Untouched, nothing moves: the hooks of the shop stay at rest, nothing runs short, no credit moves through the new books
+  {
+    const D = mayorD(), C = D.colony.C;
+    let rest = true, band = true, led = true, lo = 100, hi = 0;
+    for (let h = 0; h < 24 * 7; h++) {
+      D.advance(1); answer(D);
+      rest = rest && atRest(D.shop.s) && D.d.powerK === 1;
+      band = band && C.stab >= STAB.low && C.stab < STAB.high && !C.hungry && !C.short && !C.cold;
+      led = led && ledgers(D); lo = Math.min(lo, C.stab); hi = Math.max(hi, C.stab);
+    }
+    check(rest, 'economy: with nothing touched every hook of the shop stays at rest for a week: the shop and the district run as before');
+    check(band, 'economy: and nothing runs short: no hunger, no cut of power, stability between 25 and 70', `stability ${lo}..${hi}`);
+    check(led, 'economy: energy (whole kWh), provisions and influence are whole, the start and the named books give the stock every hour; so do the credits');
+    check(!['food', 'energy', 'grid', 'edicts', 'build'].some(k => k in D.d.books) && D.colony.C.res.inf.stock === 5 + 7 - (D.d.goal.state === 'failed' ? 2 : 0) + (D.d.goal.state === 'done' ? 3 : 0),
+      'economy: no credit went through the new books; influence grew by a point a day in office (and the goal of day 7 counted)', `inf ${D.colony.C.res.inf.stock}, goal ${D.d.goal.state}`);
+  }
+  // E2. The sun by day, the batteries by night
+  {
+    const D = mayorD(), R = D.colony.C.res.energy;
+    D.advance(24);   // 06:00 of day 2
+    let night = 0, day = 0, low = {v: Infinity, h: -1};
+    for (let h = 0; h < 24; h++) {
+      const s0 = R.books.solar || 0;
+      D.advance(1); answer(D);
+      const got = (R.books.solar || 0) - s0, at = (hourOf(D) + 23) % 24;   // the hour just lived, by its start
+      if (at >= 20 || at < 6) night += got; else if (at >= 10 && at < 16) day += got;
+      if (R.stock < low.v) low = {v: R.stock, h: hourOf(D)};
+    }
+    check(night === 0 && day > 20000, 'energy: the solar rows give nothing from 20:00 to 06:00 and most of the day around noon', `night ${night} kWh, 10–16 h ${day} kWh`);
+    check(low.h >= 3 && low.h <= 9 && low.v > 0, 'energy: the batteries carry the night: they are lowest about dawn, and not empty', `lowest ${low.v} kWh at ${low.h}:00`);
+  }
+  // E3. A shortage: the batteries sold at 20:00 three evenings running; the mayor's policy says who is cut at night
+  {
+    const night = pol => {
+      const D = mayorD(), C = D.colony.C, S = D.shop.s;
+      D.setPolicy('power', pol);
+      let sold = 0, minK = 1, minW = 1, coldAm = 0, led = true, stabCold = 100;
+      for (let h = 0; h < 72; h++) {
+        D.advance(1); answer(D);
+        if (hourOf(D) === 20) while (D.trade('energy', -1)) sold++;
+        minK = Math.min(minK, C.powerK); minW = Math.min(minW, S.workK);
+        if (C.cold) { coldAm = Math.min(coldAm, D.colony.amenities().parts.cold); stabCold = Math.min(stabCold, C.stab); }
+        led = led && ledgers(D);
+      }
+      return {D, C, sold, minK, minW, coldAm, led, stabCold};
+    };
+    const a = night('homes'), b = night('shops'), c = night('buy');
+    check(a.sold >= 3 && a.D.d.books.energy > 0 && a.led && b.led && c.led, 'energy: the deputy or the mayor sells the batteries to the market of the fleet for credits; every kWh and credit has its book', `${a.sold} lots, +${a.D.d.books.energy} кр`);
+    check(a.C.shortH > 4 && a.minK < 0.5 && a.minW < 0.5 && a.C.coldH === 0, 'energy: «Жильё первым»: at night the flats keep their power and the shops get what is left: the hands slow down', `${a.C.shortH} h short, power ${a.minK.toFixed(2)}`);
+    check(b.C.coldH > 4 && b.minK > 0.9 && b.coldAm === AMEN.cold && b.stabCold < a.C.stab, 'energy: «Цеха первыми»: the shops keep theirs, the flats are cold: amenities −4 and stability lower', `${b.C.coldH} h cold, stability ${b.stabCold}`);
+    check(c.C.shortH === 0 && c.C.coldH === 0 && c.C.gridKWh > 0 && c.D.d.books.grid < 0 && c.C.res.energy.books.grid === c.C.gridKWh,
+      'energy: «Докупать у флота»: nobody is cut; the budget pays the grid of the fleet for every missing kWh', `${c.C.gridKWh} kWh for ${-c.D.d.books.grid} кр`);
+    // the page steps a frame at a time, a few kWh a frame: the night of «Жильё первым» in frames is the same night
+    {
+      const D = mayorD(), C = D.colony.C;
+      while (D.shop.s.t < 20.5) { D.advance(Math.min(1, 20.5 - D.shop.s.t)); answer(D); if (hourOf(D) === 20) while (D.trade('energy', -1)); }
+      const t0 = D.shop.s.t;
+      let lo = 1, hi = 0, cold = 0, steps = 0;
+      for (let i = 0; i < 7200 * 3; i++) {
+        D.advance(1 / 7200);
+        if (C.cold) cold++;
+        if (C.short && i > 7200 * 2) { steps++; lo = Math.min(lo, C.powerK); hi = Math.max(hi, C.powerK); }
+      }
+      const said = D.d.log.filter(m => m.t > t0 && /Энерги/.test(m.text)).map(m => m.text);
+      check(steps > 0 && cold === 0 && hi - lo < 0.01 && said.length === 1 && ledgers(D),
+        'energy: in frames of the page (1/7200 h) the night is the same: the flats keep their power, the shops a steady share, one message', `shops ${lo.toFixed(2)}..${hi.toFixed(2)}, ${said.length} message(s), ${cold} cold frames`);
+    }
+  }
+  // E4. Provisions: three meals at 08, 14 and 20; rich rations eat the store; an empty store is hunger; what is bought comes by the train at 07:00
+  {
+    const D = mayorD(), C = D.colony.C, F = C.res.food, S = D.shop.s;
+    D.setPolicy('ration', 'rich');
+    const at = [];
+    for (let h = 0; h < 24; h++) { const m0 = F.books.meals || 0; D.advance(1); answer(D); if ((F.books.meals || 0) !== m0) at.push(hourOf(D)); }   // (a meal is eaten as the clock reaches its hour)
+    at.sort((a, b) => a - b);
+    check(JSON.stringify(at) === JSON.stringify(MEALS), 'provisions: the settlement eats three times a day, at 08, 14 and 20', at.join(', '));
+    check(-F.books.meals === Math.round(D.colony.residents() * 1.25) * 3, 'provisions: «Усиленный» паёк: a ration and a quarter for every resident at every meal', `${-F.books.meals}`);
+    while (D.trade('food', -1));
+    const left = F.stock, mood0 = S.people.filter(p => p.state === 'staff').reduce((a, p) => a + p.mood, 0);
+    while ((hourOf(D) + 24 - 8) % 24 !== 23) { D.advance(1); answer(D); }   // to 07:00, the meals of the day eaten
+    D.advance(2); answer(D);   // the meal of 08:00
+    const mood1 = S.people.filter(p => p.state === 'staff').reduce((a, p) => a + p.mood, 0);
+    check(left < MARKET.food.lot && C.hungry && C.hungerMeals > 0 && S.moodH >= 0.01 && F.stock === 0, 'provisions: sold to the last lot, the store runs empty: the settlement goes hungry and discontent climbs', `left ${left}, meals short ${C.hungerMeals}`);
+    check(C.stab < STAB.base && mood1 > mood0, 'provisions: hunger takes stability down', `stability ${C.stab}`);
+    D.trade('food', 1); D.trade('food', 1); D.trade('food', 1); D.trade('food', 1);
+    const s0 = F.stock;
+    while (hourOf(D) !== 6) { D.advance(1); answer(D); }
+    const before = F.stock;
+    D.advance(1.5); answer(D);
+    check(C.inbound === 0 && before <= s0 + 1000 && (F.books.market || 0) === 400 && ledgers(D), 'provisions: what the deputy buys comes by the train at 07:00, not before', `market ${F.books.market}`);
+  }
+  // E5. The market of the fleet: a lot bought moves the price up a step, a lot sold down; the fleet's share; the price creeps back by day
+  {
+    const D = mayorD(), C = D.colony.C;
+    const p0 = C.price.food; D.trade('food', 1); D.trade('food', 1); const p1 = C.price.food;
+    const buy = Math.round(MARKET.food.lot * p1 * (1 + FEE)), sell = Math.round(MARKET.food.lot * p1 * (1 - FEE));
+    D.advance(24); answer(D);   // through the turn of the day at 06:00
+    const p2 = C.price.food;
+    check(p1 > p0 && buy > sell && Math.abs((p2 - MARKET.food.base) - (p1 - MARKET.food.base) * (1 - DRIFT)) < 1e-9, 'market: two lots bought push the price up; the fleet buys cheaper than it sells; a day takes the price a quarter of the way back',
+      `${p0} → ${p1.toFixed(3)} → ${p2.toFixed(3)}`);
+  }
+  // E6. Each post its own: the shop manager the rules of the shop; the deputy the edicts of the nodes and the market; the mayor the policies, his edict, the projects
+  {
+    const S1 = createDistrict(7);   // the player runs the shop
+    check(S1.setPolicy('pay', 'piece') && !S1.setPolicy('ration', 'lean') && !S1.trade('food', 1) && !S1.edict('fest') && !S1.build('battery'),
+      'posts: the shop manager sets the rules of his shop, and only them');
+    const M = mayorD();
+    check(!M.setPolicy('safety', 'strict') && M.setPolicy('settle', 'open') && M.edict('storm') && M.trade('energy', -1) && M.build('battery'),
+      'posts: the mayor does not set the rules of the shop; he sets the policies of the settlement, his edict, trades and builds');
+    const Dp = createDistrict(7);
+    Dp.setPost('worker'); Dp.promote('shop'); Dp.promote('deputy');
+    check(Dp.d.post === 'deputy' && Dp.edict('fest') && Dp.trade('food', 1) && !Dp.setPolicy('ration', 'rich') && !Dp.edict('storm') && !Dp.build('hab'),
+      'posts: the deputy gives the edicts of the nodes and trades; the policies, the mayor\'s edict and the projects stay the mayor\'s', Dp.d.post);
+  }
+  // E7. A policy changed holds: the shop's a day; the mayor's two days, early for influence; a new goal from above frees them
+  {
+    const S1 = createDistrict(7);
+    S1.setPolicy('pay', 'piece');
+    const held = !S1.setPolicy('pay', 'quality');
+    S1.advance(24);
+    check(held && S1.setPolicy('pay', 'quality'), 'policies: a rule of the shop holds for a day, then it can change');
+    const M = mayorD(), I = M.colony.C.res.inf;
+    M.setPolicy('ration', 'rich');
+    const i0 = I.stock, early = M.setPolicy('ration', 'lean'), i1 = I.stock, again = M.setPolicy('ration', 'normal');
+    check(early && i0 - i1 === INF_EARLY && !again && M.colony.C.pol.ration === 'lean', 'policies: the mayor\'s holds two days; he may change it early for 3 influence, and not with less', `${i0} → ${i1}`);
+    // a new goal from the governor (as a new civic in Civilization) frees the mayor's slots
+    while (M.d.goal.state === 'open') { M.advance(1); answer(M); }
+    M.setPolicy('power', 'buy');
+    const lockedBefore = M.colony.lockedTill('power') != null;
+    M.requestGoal(); M.advance(3); answer(M);
+    const i2 = I.stock;
+    check(lockedBefore && M.colony.lockedTill('power') == null && M.setPolicy('power', 'homes') && I.stock === i2, 'policies: a new goal with its budget frees the mayor\'s slots: a change costs nothing then');
+  }
+  // E8. The rules of the shop do what they say (the same seed, the same week, one rule apart)
+  {
+    const twin = (k, v, o = {}) => { const D = createDistrict(7); if (o.pace) D.shop.setPace(o.pace); if (o.over != null) D.shop.setOver(o.over); if (o.order) D.shop.setOrder(o.order); if (k) D.setPolicy(k, v); D.advance(24 * (o.days || 3)); return D.shop.s; };
+    const long = {over: 4, order: 54, days: 4};   // (long shifts: tired hands leave hidden faults to count; kits enough not to hold the hands)
+    const base = twin(null, null, long), piece = twin('pay', 'piece', long), qual = twin('pay', 'quality', long);
+    const sum = (s, k) => s.days.reduce((a, d) => a + d[k], 0);
+    check(sum(piece, 'good') > sum(base, 'good') && sum(piece, 'weak') > sum(base, 'weak'), 'shop rules: «Сдельная»: more modules, and more hidden faults', `good ${sum(base, 'good')} → ${sum(piece, 'good')}, hidden ${sum(base, 'weak')} → ${sum(piece, 'weak')}`);
+    check(sum(qual, 'weak') < sum(base, 'weak') && sum(qual, 'good') < sum(base, 'good'), 'shop rules: «За качество»: fewer hidden faults, and fewer modules', `good ${sum(qual, 'good')}, hidden ${sum(qual, 'weak')}`);
+    const hard = {pace: 1.3, over: 4, days: 7}, n = twin(null, null, hard), st = twin('safety', 'strict', hard), lax = twin('safety', 'lax', hard);
+    check(st.injuries < n.injuries && lax.injuries > n.injuries, 'shop rules: «Строгая» охрана труда: fewer injuries; «Ослабленная»: more', `${st.injuries} < ${n.injuries} < ${lax.injuries}`);
+  }
+  // E9. «Заселение: открытое»: a family comes with the train every day while there are places; one of them for the labour exchange
+  {
+    const M = mayorD(), C = M.colony.C, S = M.shop.s;
+    const n0 = S.people.length, r0 = M.colony.residents();
+    M.setPolicy('settle', 'open');
+    M.advance(24 * 3); answer(M);
+    check(S.people.length === n0 + 3 && M.colony.residents() === r0 + 3 * FAMILY && C.arrived === 3 * FAMILY && S.people.slice(-3).every(p => p.state === 'pool' && p.isNew && !p.known),
+      'settling: three trains, three families: residents grow and the labour exchange gets untried people', `${r0} → ${M.colony.residents()}`);
+    M.advance(24 * 14); answer(M);
+    check(M.colony.residents() <= M.colony.places() && M.colony.places() - M.colony.residents() < FAMILY, 'settling: they come while there are places, and stop', `${M.colony.residents()} of ${M.colony.places()}`);
+  }
+  // E10. Projects: paid at once, ready after their days
+  {
+    const M = mayorD(), C = M.colony.C;
+    const b0 = M.d.budget;
+    M.build('battery'); M.build('hab');
+    const paid = b0 - M.d.budget;
+    M.advance(25);
+    const bat = C.res.energy.cap, pl1 = M.colony.places();
+    M.advance(48);
+    check(paid === 4000 && M.d.books.build === -4000 && bat === BATTERY + BATTERY_ADD && pl1 === PLACES && M.colony.places() === PLACES + 24,
+      'projects: paid at once from the budget; the batteries are ready in a day, the habitat module in three', `${bat} kWh, ${M.colony.places()} places`);
+  }
+  // E11. A strike: stability under 20 for a day; the mayor who does not give in loses four hours of the shop
+  {
+    const M = mayorD(), C = M.colony.C, S = M.shop.s;
+    M.setPolicy('ration', 'lean'); M.setLever('levy', 15);
+    let card = null;
+    for (let h = 0; h < 24 * 6 && !card; h++) {
+      M.advance(1);
+      for (const c of M.openCards()) if (c.kind === 'strike') card = c; else if (c.kind === 'levy') M.decide(c.id, 'keep'); else M.decide(c.id, c.kind === 'payask' ? 'give' : c.options[0].key);
+      if (hourOf(M) === 9) while (M.trade('food', -1));   // the store sold every morning: the settlement goes hungry
+    }
+    check(card && card.options.map(o => o.key).join() === 'talk,fest,hold', 'stability: a day under 20 puts a strike on the mayor\'s stack', card ? `at stability ${C.stab}` : `stability ${C.stab}`);
+    if (card) {
+      M.decide(card.id, 'hold');
+      M.advance(0.25);
+      const stood = S.workK === 0;
+      M.advance(4);
+      check(stood && S.workK > 0, 'stability: «Не уступать»: the assembly shop stands four hours, then works again');
+    }
+  }
+  // E12. In the visor: the tab «ХОЗЯЙСТВО» with the bar of seven resources; the mayor's slots answer his eyes and E, the shop's
+  // rules are there to see; the eyes on a resource open its books; the worker sees it all and has nothing to press
+  {
+    page = open('?speed=1&post=mayor'); A = page.api; tick(3);
+    press('KeyV'); toLive(); chooseTab('econ');
+    const all = A.visor.sv.canvas.getContext('2d').texts.join(' | ');
+    check(A.proj.view === 'econ' && ['Кредиты', 'Энергия', 'Провизия', 'Жильё', 'Удобства', 'Стабильность', 'Влияние'].every(t => all.includes(t)),
+      'economy in the visor: the tab «ХОЗЯЙСТВО» opens on the bar of seven resources', A.proj.view);
+    const pz = A.zones().filter(z => z.econ === 'policy');
+    check(['ration', 'power', 'settle'].every(k => pz.some(z => z.k === k)) && !pz.some(z => z.k === 'pay' || z.k === 'safety') && A.zones().some(z => z.econ === 'edict' && z.k === 'storm') && A.zones().some(z => z.econ === 'build'),
+      'economy in the visor: the mayor\'s policies, his edict and the projects answer his eyes; the rules of the shop are there to see, not to press');
+    eyesOn(pz.find(z => z.k === 'ration' && z.v === 'rich')); press('KeyE'); tick(3);
+    check(A.district.colony.C.pol.ration === 'rich', 'economy in the visor: the eyes on «Усиленный» and E: the ration of the settlement changes');
+    eyesOn(A.zones().find(z => z.econ === 'res' && z.k === 'energy')); press('KeyE'); tick(12);
+    const t2 = A.visor.sv.canvas.getContext('2d').texts.join(' | ');
+    check(t2.includes('ЭНЕРГИЯ · ОТКУДА И КУДА') && t2.includes('Реактор') && t2.includes('Жильё: жизнеобеспечение'), 'economy in the visor: the eyes on a resource open its books: where it came from and where it went');
+    press('KeyV');
+  }
+  {
+    page = open('?speed=1&post=worker'); A = page.api; tick(3);
+    press('KeyV'); toLive(); chooseTab('econ');
+    check(A.proj.view === 'econ' && !A.zones().some(z => z.econ), 'economy in the visor: the worker sees the economy of the settlement and has nothing in it to press');
+    press('KeyV');
+  }
+}
 // ---------- the levers, the works, the worker, the way out ----------
 // These parts start the body where they need it (`goPlace`, ?place=: bench only), then it goes on its legs.
 const aimOn = (p, z) => {   // the middle of a zone of a panel in the world
@@ -977,16 +1264,16 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   if (nodeFs.existsSync(rsFile)) {
     const rs = nodeFs.readFileSync(rsFile, 'utf8'), snake = {Socket8: 'socket8', Socket10: 'socket10', Socket13: 'socket13', TorxT20: 'torx_t20'};
     const blk = /pub const MODULE_SLOTS: \[SlotSpec; \d+\] = \[([\s\S]*?)\n\];/.exec(rs);
-    const slots = blk ? [...blk[1].matchAll(/slot\(\s*"(\w+)",\s*"([^"]+)",\s*\w+,\s*(None|Some\((\w+)\)),\s*(\d+),\s*&\[([\d,\s]*)\],/g)]
-      .map(m => ({key: m[1], name: m[2], tool: m[4] ? snake[m[4]] : null, n: Number(m[5]), under: m[6].split(',').map(x => x.trim()).filter(Boolean).map(Number)})) : [];
+    const slots = blk ? [...blk[1].matchAll(/slot\(\s*"(\w+)",\s*"([^"]+)",\s*\w+,\s*(None|Some\((\w+)\)),\s*(\d+),\s*&\[([\d,\s]*)\],\s*(\d+),/g)]
+      .map(m => ({key: m[1], name: m[2], tool: m[4] ? snake[m[4]] : null, n: Number(m[5]), under: m[6].split(',').map(x => x.trim()).filter(Boolean).map(Number), depth: Number(m[7])})) : [];
     const fn = name => { const m = new RegExp(`fn ${name}\\(self\\) -> [^{]+\\{\\s*match self \\{([\\s\\S]*?)\\n        \\}`).exec(rs); return m ? m[1] : ''; };
     const arms = text => Object.fromEntries([...text.matchAll(/(?:Tool::)?(\w+) => ("[^"]*"|[\d_]+),/g)].map(m => [m[1], m[2].startsWith('"') ? m[2].slice(1, -1) : Number(m[2].replace(/_/g, ''))]));
     const nm = arms(fn('name')), hd = arms(fn('head')), og = arms(fn('own_g'));
     const kindOf = {cover: 'Cover', driver: 'GateDriver', busbar: 'Busbar', stage_a: 'PowerStage', stage_b: 'PowerStage', stage_c: 'PowerStage', caps: 'CapBank', sensor: 'CurrentSensor', plate: 'ColdPlate'};
-    const ok = same(slots, SPEC.LAYERS.map(({key, name, tool, n, under}) => ({key, name, tool, n, under})))
+    const ok = same(slots, SPEC.LAYERS.map(({key, name, tool, n, under, depth}) => ({key, name, tool, n, under, depth})))
       && Object.entries(snake).every(([k, v]) => nm[k] === SPEC.TOOL_NAME[v] && hd[k] === SPEC.HEAD_TEXT[v])
       && SPEC.LAYERS.every(L => og[kindOf[L.key]] === L.g) && og.PowerModule === SPEC.MODULE_G;
-    check(ok, ok ? 'bench: the layers, what lies under what, the words of a refusal and the masses are those of the core (service.rs)' : `The core's module changed in service.rs: update the bench`, `${slots.length} slots`);
+    check(ok, ok ? 'bench: the layers, what lies under what, their depth (the tier of the stand), the words of a refusal and the masses are those of the core (service.rs)' : `The core's module changed in service.rs: update the bench`, `${slots.length} slots`);
   }
 
   const Wk = A.works, s = A.shop.s, me = Wk.me(), H = Wk.H, wp = Wk.wp;
@@ -1001,8 +1288,11 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   // a place on a layer where no screw is and the eyes can see it from the bench (the driver board hides part of the busbar)
   const top = li => li === 2 ? K.layers[2].localToWorld(new REAL.Vector3(-0.16, 0.01, 0)) : li === 4 ? K.layers[4].localToWorld(new REAL.Vector3(0, 0.03, 0)) : K.layers[li].children.at(-1);
   const E = () => { press('KeyE'); if (H.tool && H.hand !== null) mixed++; };
-  walk([-3, 16], [0, 14.5], [0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
-  const store = () => s.stock;
+  // the place of the worker: the mat in front of the module (until 17.12.2026 the middle of the bench, where the people
+  // of the model stand; from there the top tier of the new stand is out of reach)
+  const MATP = [B.x + Wk.MAT[0], B.z + Wk.MAT[1]];
+  walk([-3, 16], [0, 14.5], [0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], MATP);
+  const store = () => s.stock + s.crate[b];   // the kits for this bench: in its crate and in the store (the runner brings them from one to the other)
   const tapKit = () => { const n = store(); eyeOn(K.crate); const l = A.label; A.key('KeyE', true); const d = store() - n; tick(); A.key('KeyE', false); tick(); return [d, l]; };
   const [d0, l0] = tapKit();
   check(!wp.mod && !me.kit && d0 === 0 && /отметьтесь на проходной/.test(l0 || ''), 'worker: at the bench before clocking in, the hands do nothing', l0 || '');
@@ -1011,12 +1301,12 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   check(A.gazeHit && A.gazeHit.kind === 'clock', 'worker: at the gate the eyes find the reader', A.label || '');
   press('KeyE');
   check(H.clocked, 'worker: E opens the shift', A.note);
-  walk([0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], [B.x, B.stand.z]);
+  walk([0, 4], [B.x + 1.35, 4], [B.x + 1.35, B.stand.z], MATP);
   // the kit comes out of its crate: one kit less in the store, the module lies closed on the bench, the stage B in the tray of the kit
   const [d1, l1] = tapKit();
   const atK = li => wp.at[li];
   check(l1 && /Комплекты СМ-4/.test(l1) && d1 === -1 && me.kit && wp.mod && wp.at.every((w, i) => w === (i === 4 ? 'kit' : 'mod')) && wp.tight.every((t, i) => t.every(x => x === (i !== 4))),
-    'worker: E on the crate puts a kit on the bench: one kit less in the store, the module closed with all its layers but the stage B, which lies in the tray of the kit', l1);
+    'worker: E on the crate puts a kit on the bench: one kit less in the crate and the store, the module closed with all its layers but the stage B, which lies in the tray of the kit', l1);
   tick(30);
   // it is Alex's module: every layer where his SLOT_BOX puts it, every tight head where his FASTEN puts it, in his materials
   const look = Kx => {
@@ -1051,7 +1341,9 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
     return w === `F${li}.${n}` && wp.tight[li][n] !== was;
   };
   const all = (li, want) => { let ok = true; for (let n = 0; n < SPEC.LAYERS[li].n; n++) if (wp.tight[li][n] !== want) ok = screw(li, n) && ok; return ok; };
-  const spot = (li, to) => to === 'hull' ? K.modG.children[0] : to === 'ktray' ? K.ktray : li === 0 ? K.shelf : K.table;
+  // a tier of the stand: the front of its board, the part the tier above leaves in sight
+  const tierAim = d => { const t = K.tiers[d - 1], p = t.position.clone(); p.y += 0.015; p.z += -t.scale.z / 2 + 0.05; return K.g.localToWorld(p); };
+  const spot = (li, to) => to === 'hull' ? K.modG.children[0] : to === 'ktray' ? K.ktray : tierAim(SPEC.LAYERS[li].depth);
   const move = (li, to) => { bare(); const w = eyeOn(top(li)); E(); const took = H.hand === li; eyeOn(spot(li, to)); E(); return w === 'L' + li && took && wp.at[li] === (to === 'hull' ? 'mod' : to === 'ktray' ? 'kit' : 'stand'); };
 
   // the refusals: a bare hand, the wrong tool, a tool in the hand for a part
@@ -1094,7 +1386,7 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   check(H.hand === 0 && wp.at[0] === 'hand', 'worker: with a free hand E takes the cover');
   press('Digit1');
   check(H.tool === null && H.hand === 0 && /рука занята/.test(A.note), 'worker: a part in the hand and a tool never together: the belt does not give a tool to a hand that holds the cover', A.note);
-  eyeOn(K.shelf); E();
+  eyeOn(spot(0, 'stand')); E();
   check(wp.at[0] === 'stand' && H.hand === null, 'worker: the cover goes onto the stand beside the bench');
   // the layers under the cover: the stage B does not go in while the driver board and the busbar are there
   eyeOn(top(4)); E();
@@ -1164,7 +1456,7 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
   const bwd = BWD.map(doit);
   bare();
   const [d2, l3] = tapKit();
-  check(bwd.every(Boolean) && wp.mod === false && !me.kit && d2 === 1 && me.pieces === pieces + 1, 'worker: the module comes apart the same way back, the stage B is in the tray again, and the kit is back on the stand: one kit more in the store', `${bwd.join(' ')}, kit ${me.kit}, store ${d2 > 0 ? '+' : ''}${d2} · ${l3}`);
+  check(bwd.every(Boolean) && wp.mod === false && !me.kit && d2 === 1 && me.pieces === pieces + 1, 'worker: the module comes apart the same way back, the stage B is in the tray again, and the kit is back on the stand: one kit more in the crate and the store', `${bwd.join(' ')}, kit ${me.kit}, store ${d2 > 0 ? '+' : ''}${d2} · ${l3}`);
   // the people of the model show the same module in their own steps
   {
     const p = A.shop.staff().find(q => q.duty && q.bench >= 0 && !q.byHand), Kp = Wk.benchKit[p.bench];
@@ -1176,8 +1468,124 @@ page = open('?speed=1&post=worker&boss=care'); A = page.api; tick(3);
     check(badp.length === 0, 'worker: the module at another bench is built from the same numbers', badp.join(', '));
     p.acc = 0.2;
   }
+  // 21b. The techcard and the whole module (Миша, 17.12.2026: «сделай подробный гайд в игре как все разбирается и
+  //      собирается, проверь чтобы можно было до всего дотянуться и просто»). All from the mat in front of the module:
+  //      the eyes find each thing first and within reach; a body that does only what the screen «Техкарта СМ-4» over
+  //      the bench says makes a module from a kit, and again from the whole module taken apart down to the cold plate.
+  {
+    const misses = [], hidden = new Set(), texts = p => p.canvas.getContext('2d').texts.join(' | ');
+    let farG = 0, farGWhat = '', acts = 0, shown = 0, marks = 0;
+    const find = (o, want) => {
+      const w = o.isVector3 ? o : wpos(o), d = w.distanceTo(eye()); aimAt(w);
+      const what = A.gazeHit && A.gazeHit.kind === 'wp' ? A.gazeHit.u.what : '';
+      if (d > farG) { farG = d; farGWhat = String(want); }
+      const ok = (want instanceof RegExp ? want.test(what) : what === want) && d <= REACH_M;
+      if (!ok) misses.push(`${want} → ${what || A.label || 'nothing'} (${d.toFixed(2)} m)`);
+      return ok;
+    };
+    // a point of a layer the eyes see: its top (the middle, then off the middle, clear of a screw on it), then its front face
+    const layerAim = li => {
+      const lg = K.layers[li], [sx, sy, sz] = SPEC.SLOT_BOX[SPEC.LAYERS[li].key][1], t = sy / 2, c = wp.at[li];
+      const pts = [[0, t, -sz / 2 + Math.min(0.04, sz * 0.2)], [0, t, 0], [-sx * 0.4, t, 0], [sx * 0.4, t, 0], [0, t, -sz * 0.3], [0, 0, -sz / 2]];
+      if (c !== 'stand') pts.push(pts.shift());
+      for (const q of pts) { const v = lg.localToWorld(new REAL.Vector3(...q)); aimAt(v); if (A.gazeHit && A.gazeHit.u && A.gazeHit.u.what === 'L' + li) return v; }
+      return lg.localToWorld(new REAL.Vector3(...pts[0]));
+    };
+    check(at(...MATP, 0.3) && !wp.mod, 'worker: the body stands on the mat in front of the module', `at (${A.P.pos.x.toFixed(2)}, ${A.P.pos.z.toFixed(2)})`);
+    const fixed = [[K.crate, 'kit'], ...K.board.map(t => [t.outline, 'T' + t.tool]), [K.ktray, 'ktray'], [K.button, 'test'], [Wk.live.mesh, 'card'], ...[1, 2, 3, 4].map(d => [tierAim(d), 'stand' + d])];
+    const seen = fixed.map(([o, w]) => find(o, w));
+    check(seen.every(Boolean) && fixed.length === 12, 'worker: from the mat the eyes find first and within reach the crate of kits, the four tools of the shadow board, the tray of the kit, the button «Тест», the techcard and the four tiers of the stand',
+      `${misses.join('; ') || 'all found'}; farthest ${farG.toFixed(2)} m (${farGWhat})`);
+    bare(); find(Wk.live.mesh, 'card');
+    check(/^Техкарта СМ-4 · Сейчас: Возьмите комплект: E на ящике у стенда разборки$/.test(A.label || '') && Wk.live.mesh.visible && !Wk.cards[b].visible && Wk.cards.filter(m => m.visible).length === A.BENCH.length - 1,
+      'techcard: over your bench a screen of its own says the next act; the other benches show the order without marks', A.label || '');
+    // a fastener: the eyes on its head, or higher on the place where the hand finds it (a head behind a part: the far
+    // nut of the capacitor bank lies behind the bank, its place reaches over the bank); byPart: E held on the part itself
+    const seenF = new Set();
+    let byPart = 0;
+    const headAim = (li, n) => {
+      const f = K.heads[li][n].hit, c = wpos(f), h = f.scale.y / 2;
+      for (const k of [0, 0.5, 0.8]) { const v = c.clone(); v.y += h * k; aimAt(v); if (A.gazeHit && A.gazeHit.u && A.gazeHit.u.what === `F${li}.${n}`) return v; }
+      return c;
+    };
+    const turnOne = (li, n, part = false) => {
+      const was = wp.tight[li][n];
+      if (part) { find(layerAim(li), 'L' + li); byPart++; }
+      else if (find(headAim(li, n), `F${li}.${n}`)) seenF.add(`F${li}.${n}`);
+      else { misses.pop(); hidden.add(`F${li}.${n}`); find(layerAim(li), 'L' + li); }
+      A.key('KeyE', true); tick(frames(Wk.turnS(was))); A.key('KeyE', false); tick(1);
+      return wp.tight[li][n] !== was;
+    };
+    const toolFor = t => { if (H.tool === t) return; if (H.at[t] === 'belt') { press('Digit' + (H.belt.indexOf(t) + 1)); return; } if (H.tool) { press('KeyQ'); return; } find(K.board.find(x => x.tool === t).outline, 'T' + t); E(); };
+    // one act, as the screen says it: the body reads the screen (its act, its marks), then does that and nothing else
+    const nows = [];
+    let partTurns = false;
+    function act() {
+      const G = Wk.guide(), P = Wk.plan(), tx = texts(Wk.live);
+      acts++; nows.push(G.now);
+      if (tx.includes(G.now.slice(0, 30)) && tx.includes('СЕЙЧАС')) shown++;
+      if (G.cur < 0 || texts(Wk.live).split(' | ').filter(t => t === '✓').length === G.cur) marks++;
+      if (!wp.mod) { if (H.tool) press('KeyQ'); else { find(K.crate, 'kit'); E(); } return; }
+      const hd = H.hand;
+      if (hd !== null) { if (P.do === 'on' && P.li === hd) find(spot(hd, 'hull'), /^(mod|L\d|hole\d)$/); else find(tierAim(SPEC.LAYERS[hd].depth), /^(stand\d|L\d)$/); E(); return; }
+      if (P.do === 'test') { find(K.button, 'test'); E(); return; }
+      const L = SPEC.LAYERS[P.li];
+      if (P.do === 'loosen' || P.do === 'tighten') { if (H.tool !== L.tool) toolFor(L.tool); else turnOne(P.li, wp.tight[P.li].findIndex(t => t !== (P.do === 'tighten')), partTurns && P.li === 6); return; }
+      if (H.tool) { press('KeyQ'); return; }
+      find(layerAim(P.li), 'L' + P.li); E();
+    }
+    // a kit, and the techcard alone to the test
+    let pieces0 = me.pieces, guard = 0;
+    const paints0 = Wk.live.paints;
+    while (me.pieces === pieces0 && guard++ < 300) act();
+    const idle0 = Wk.live.paints; tick(120);
+    const want = ['Возьмите комплект', /^Возьмите отвёртку T20 (со щита|с пояса)/, 'Винты крышки: выкручено', 'Снимите крышку', 'Положите крышку на стенд, слой 1', /^Возьмите ключ 10 (со щита|с пояса)/, 'Гайки шины: выкручено',
+      'Снимите плату драйверов', 'Положите шину на стенд, слой 2', 'Возьмите силовой ключ B из лотка комплекта', 'Поставьте силовой ключ B на место', 'Винты ключа B: затянуто', 'Гайки шины: затянуто', 'Поставьте крышку на место', 'Винты крышки: затянуто', 'Модуль собран: нажмите «Тест»'];
+    const lost = want.filter(w => !nows.some(t => w instanceof RegExp ? w.test(t) : t.startsWith(w)));
+    check(me.pieces === pieces0 + 1 && /годен/.test(A.note) && lost.length === 0 && misses.length === 0 && farG <= REACH_M,
+      'techcard: a body that only does what the screen says takes a kit to a module that passes the test, every thing it names found from the mat within reach', `${acts} acts; ${lost.join(', ') || 'every act named'}; ${misses.join('; ')}; ${A.note}`);
+    check(shown === acts && marks === acts, 'techcard: at every act the screen shows it under «СЕЙЧАС», and the order of the shift is ticked up to it', `${shown}/${marks} of ${acts}`);
+    check(Wk.live.paints - paints0 <= acts && Wk.live.paints === idle0, 'techcard: the screen is painted again only when the work changed (not while the hands wait)', `${Wk.live.paints - paints0} paints for ${acts} acts, ${Wk.live.paints - idle0} in 120 idle frames`);
+    // the whole module apart, down to the cold plate (until 17.12.2026 the layers under the busbar were «Заводской узел»)
+    if (H.tool) press('KeyQ');
+    find(K.crate, 'kit'); E();
+    const deep = () => [...SPEC.LAYERS.keys()].sort((x, y) => SPEC.LAYERS[y].depth - SPEC.LAYERS[x].depth || x - y).find(li => wp.at[li] === 'mod');
+    const freeOne = li => {
+      const c = SPEC.LAYERS[li].under.filter(x => wp.at[x] === 'mod'), cv = c.find(x => wp.tight[x].some(Boolean)) ?? c[0];
+      if (cv !== undefined) return freeOne(cv);
+      const L = SPEC.LAYERS[li];
+      if (wp.tight[li].some(Boolean)) { if (H.tool !== L.tool) return toolFor(L.tool); return turnOne(li, wp.tight[li].findIndex(Boolean)); }
+      if (H.tool) return press('KeyQ');
+      find(layerAim(li), 'L' + li); E();
+      if (H.hand !== null) { find(tierAim(SPEC.LAYERS[H.hand].depth), /^(stand\d|L\d)$/); E(); }
+    };
+    guard = 0;
+    while (deep() !== undefined && guard++ < 300) freeOne(deep());
+    const off = [];
+    SPEC.LAYERS.forEach((L, li) => {
+      if (li === 4) return;
+      const q = K.g.worldToLocal(wpos(K.layers[li])), [p0] = Wk.STAND[li], tierY = Wk.TIER[L.depth - 1].y;
+      if (wp.at[li] !== 'stand' || Math.hypot(q.x - p0[0], q.y - p0[1], q.z - p0[2]) > 1e-3 || q.y < tierY || q.y > tierY + 0.12) off.push(L.key);
+    });
+    check(wp.at[8] === 'stand' && wp.at[4] === 'kit' && off.length === 0 && misses.length === 0,
+      'worker: the whole module comes apart at the bench, as in Alex\'s hall: all eight layers of the kit, the cold plate last, each onto the tier of its depth (the cover on the top tier, the plate on the lowest)', `${wp.at.join()}; ${off.join(', ')}; ${misses.join('; ')}`);
+    const nF = SPEC.LAYERS.reduce((a, L) => a + L.n, 0);
+    check(hidden.size === 0 && seenF.size === nF && nF === 25, 'worker: every screw and nut of the nine layers (25) is found first by the eyes from the mat, within reach; the far nut of the capacitor bank where it reaches over the bank',
+      `${seenF.size} of ${nF} found; hidden: ${[...hidden].join(', ') || 'none'}`);
+    acts = 0; shown = 0; marks = 0; nows.length = 0; pieces0 = me.pieces; guard = 0; farG = 0; partTurns = true;
+    const capsBefore = wp.tight[6].filter(Boolean).length;
+    while (me.pieces === pieces0 && guard++ < 400) act();
+    check(capsBefore === 0 && byPart === 2, 'worker: E held on a part with its tool in the hand turns its next fastener: the two nuts of the capacitor bank are driven with the eyes on the bank', `${byPart} turns by the part`);
+    check(me.pieces === pieces0 + 1 && /годен/.test(A.note) && misses.length === 0 && farG <= REACH_M && shown === acts && nows.some(t => /^Возьмите плиту охлаждения со стенда, слой 4/.test(t)),
+      'techcard: from the whole module apart the screen alone leads back, the plate first and the cover last, to a module that passes the test', `${acts} acts; ${misses.join('; ')}; ${A.note}`);
+  }
   press('KeyV'); toLive(); chooseTab('me'); tick(3);
   check(A.proj.on && A.proj.view === 'me' && !A.zones().some(z => z.lever || z.ask || z.person), 'worker: the visor has «Моя смена»; the levers of the manager are there to read, not to pull');
+  {
+    const vt = A.visor.sv.canvas.getContext('2d').texts;
+    check(vt.some(t => t.startsWith('Сейчас: ') && Wk.guide().now.startsWith(t.slice(8, 30))) && vt.filter(t => /^[✓\d]+  /.test(t)).length >= Wk.SHIFT.length - 2,
+      'worker: «Моя смена» in the visor reads the same techcard: the next act and the order of the shift', vt.filter(t => /^Сейчас|^[✓\d]+  /.test(t)).slice(0, 4).join(' | '));
+  }
   press('KeyV');
   walk([B.x + 1.35, B.stand.z], [B.x + 1.35, 4], [0, 4], [0, 11.2]);
   aimAt(A.reader.position); press('KeyE');
@@ -1608,6 +2016,7 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
   // V runs raise → shut → live; the map is not drawn before 'live'
   onPost('?speed=1');
   check(A.proj.phase === 'off' && !A.proj.on && sayTexts().length === 0, 'act: before V the view is off and nothing of the map is drawn');
+  const worldDraws = stats.draws;
   check(A.wheel(300) === false && A.map.to.span === A.presets()[4].span, 'wheel: before the view is live the wheel is not taken, the page may scroll');
   A.key('KeyV', true); tick(); A.key('KeyV', false);
   check(A.proj.on && A.proj.phase === 'raise', 'act: V asks for the view at once (proj.on) and the hand starts to rise', A.proj.phase);
@@ -1637,6 +2046,23 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
   check(!V.lens.mesh.visible && !V.note.mesh.visible && !V.label.mesh.visible && crossOn === false && immersed === true, 'live: the visor strip, the message, the gaze label, the crosshair and the key hints are hidden');
   tick(30);
   check(A.proj.lid === 0 && !V.hand.visible && !V.lids[0].visible, 'live: the lids have opened onto the map and the hand is down');
+  // (Миша, 17.12.2026: «в меню на V … пиздец лагает». On his integrated Radeon the world behind the opaque map took 35–60 ms a frame,
+  // an upload of the 1600 × 900 panel 12–20 ms, and the point of the eyes was drawn into the panel, so it jumped at its repaints.)
+  const back = A.camera.parent.children.filter(o => o !== A.camera && !o.isLight && o.visible).length;   // (the camera is a child of the scene)
+  check(stats.draws < 40 && worldDraws > 300 && back > 100, 'live: behind the opaque map the world is not drawn, only the visor; the world is still there and visible again after the frame',
+    `${stats.draws} draws while the map is on, ${worldDraws} before V; ${back} things of the world visible between frames`);
+  {
+    A.proj.cx = 0.97; A.proj.cy = 0.97; tick(2);
+    const p0 = A.proj.paints, e0 = V.eye.mesh.position.clone();
+    A.proj.cx = 0.95; A.proj.cy = 0.955; tick(2);
+    const e1 = V.eye.mesh.position, ok = Math.abs(e1.x - 0.45 * 16 / 9) < 1e-9 && Math.abs(e1.y + 0.455) < 1e-9 && e0.distanceTo(e1) > 0.02;
+    check(ok && A.proj.paints === p0 && V.eye.mesh.parent === V.sv.mesh && V.eye.mesh.renderOrder > V.sv.mesh.renderOrder,
+      'live: the point of the eyes is its own plane over the map: it follows the eyes every frame, and the map is not repainted for it', `${A.proj.paints - p0} repaints; at ${e1.x.toFixed(3)}, ${e1.y.toFixed(3)}`);
+    const count = view => { A.proj.view = view; repaint(); const p = A.proj.paints; tick(120); return A.proj.paints - p; };
+    const nMap = count('map'), nTab = count('shop'); A.proj.view = 'map'; repaint();
+    check(nMap >= 8 && nMap <= 10 && nTab >= 3 && nTab <= 4 && !V.sv.tex.generateMipmaps,
+      'live: with nothing changing, the map repaints five times a second and a tab twice (14 and 7 before); a change repaints at once; the panel has no mipmaps', `${nMap} and ${nTab} repaints in 2 s`);
+  }
   check(A.proj.view === 'map' && sayTexts().includes('КАСКАД · КАРТА') && sayTexts().includes('КАРТА'), 'live: the map is drawn, with its thin bar');
   check(sayTexts().some(t => t === 'ЦЕХ') && sayTexts().some(t => t === 'ПОСЕЛЕНИЕ') && A.zones()[0].tab === 'map' || A.zones().filter(z => z.tab)[0].tab === 'map', 'live: the tabs after КАРТА are the old ones, КАРТА is first');
 
@@ -1651,6 +2077,26 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
       `map: by default no window is drawn for the ${post}: no passport, no cards, no legend, no ladder`, T.filter(t => /ПАСПОРТ|СТОИТ/.test(t)).join('|'));
     check(A.zones().some(z => z.place) && T.some(t => /^вы/.test(t)) && T.some(t => /^Линза: /.test(t)) && A.zones().some(z => z.preset === start && true) && Math.min(...A.visor.sv.canvas.getContext('2d').sizes) >= 16,
       `map: the map itself draws the places and «вы», with the bar, the strip and the lens button; nothing under 16 px (${post})`, `smallest ${Math.min(...A.visor.sv.canvas.getContext('2d').sizes)} px, place zones ${A.zones().filter(z => z.place).length}, вы ${T.includes('вы')}, lens ${T.some(t => /^Линза: /.test(t))}, preset ${A.zones().some(z => z.preset === start)}; ${[...new Set(T)].slice(0, 40).join('|')}`);
+  }
+
+  // the flats of the three posts on the map (Миша, 17.12.2026: «чтобы было видно, где какая квартира … на карте не видно»): at the scale of
+  // the settlement block 4 lists them, the top floor on top, with a dot on each; yours in amber; close in, their plans are in the house
+  for (const [post, search, own] of [['worker', '?speed=1&post=worker&boss=push', 6], ['shop', '?speed=1', 10], ['mayor', '?speed=1&post=mayor', 14]]) {
+    onPost(search); press('KeyV'); toLive(); tick(4); preset(3);
+    const T = sayTexts(), F = A.mapState().world.flats, ownF = F.find(f => f.n === own);
+    const lines = F.map(f => f.n === own ? `ваша квартира · кв. ${f.n}, ${f.floor} этаж` : `кв. ${f.n} · ${f.who === 'мэр поселения' ? 'мэр' : f.who} · ${f.floor} этаж`);
+    const dots = F.map(f => A.mapMarks().find(m => m.id === 'flat.' + f.key));
+    check(F.length === 3 && ownF && ownF.key === post && lines.every(t => T.includes(t)) && dots.every(Boolean) && dots[0].y !== dots[2].y && T.includes('Жилой блок 4'),
+      `flats on the map: at the scale of the settlement block 4 names the three flats with number and floor, yours in amber («ваша»), for the ${post}`, lines.filter(t => !T.includes(t)).join(' | ') || lines.join(' | '));
+  }
+  {
+    const flat = A.mapState().world.flats.find(f => f.key === 'mayor');
+    A.map.place = null; A.map.open = null;
+    const fly = {x: (flat.x1 + flat.x2) / 2, z: (flat.z1 + flat.z2) / 2, span: 60};
+    A.map.to = {...fly}; A.map.view = {...fly}; A.map.fl = null; repaint();
+    const T = sayTexts();
+    check(T.includes('ваша квартира · кв. 14, 4 этаж') && T.includes('кв. 6 · рабочий · 2 этаж') && T.includes('кв. 10 · начальник цеха · 3 этаж'),
+      'flats on the map: close in, all three are named beside the house and drawn in it', T.filter(t => /кв\. /.test(t)).join(' | '));
   }
 
   // the five scales: by key, by the strip; nothing under 16 px at any of them, with a window open too
@@ -1848,6 +2294,7 @@ function wrapPi(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
   for (let i = 0; i < 120 && A.proj.phase !== 'off'; i++) { const ph = A.proj.phase + A.proj.stage; if (closing[closing.length - 1] !== ph) closing.push(ph); lidTop = Math.max(lidTop, A.proj.lid); veilOnWhileShut ||= A.proj.lid >= 1 && A.visor.veil.visible; tick(); }
   check(!A.proj.on && closing.join(' ') === 'closing0 closing1' && lidTop >= 1, 'close: V runs through the lids: shut, the map goes, open onto the world', closing.join(' '));
   check(!A.visor.veil.visible && !A.visor.sv.mesh.visible && !A.covered() && immersed === false && crossOn === true && A.visor.lens.mesh.visible, 'close: after it the world, the visor strip, the crosshair and the key hints are back');
+  check(stats.draws > 300, 'close: and the world is drawn again', `${stats.draws} draws`);
   press('KeyV'); toLive();
   A.keys.add('KeyW'); tick(); A.keys.delete('KeyW'); tick();
   check(!A.proj.on && /Шаг/.test(A.proj.why) && A.proj.phase === 'closing', 'close: a step still folds the view, through the lids');

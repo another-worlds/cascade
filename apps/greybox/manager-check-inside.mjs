@@ -69,7 +69,7 @@ if (want('homes')) {
     check(HM.seats.every(s => s.pose === 'lie' ? s.eye === 0.75 : s.eye === 1.15) && ['worker', 'shop', 'mayor'].every(k => HM.seats.some(s => s.key === k && s.pose === 'lie') && HM.seats.some(s => s.key === k && s.pose === 'sit')),
       'seats: each flat has a bed to lie in (eyes 0.75 m above its floor) and something to sit on (eyes 1.15 m)');
     c.offDuty();
-    check(c.ride(1) && c.enter('worker'), 'worker: up to the third floor and in at his door', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}, ${P.pos.y})`);
+    check(c.ride(1) && c.enter('worker'), 'worker: up to the second floor and in at his door', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}, ${P.pos.y})`);
     c.offDuty();
     check(me() && !me().duty, 'worker: his shift is over, he is at home', `${A.shop.clock()}`);
     // the clock on the wall
@@ -98,7 +98,7 @@ if (want('homes')) {
     const d1 = fall();
     check(d1 > 0.005 && me().rest === 1 && HM.rest() === 1, 'rest: standing, the worker\'s fatigue falls at the usual rate', `${(d1 * 100).toFixed(2)} % in an hour`);
     const lie = c.takeSeat(sb);
-    check(lie.hit && lie.took && /^кровать · E — лечь · усталость уходит в 2,5 раза быстрее · кв\. 4$/.test(lie.label), 'bed: the eyes read «лечь» on the worker\'s own bed and E lays him down', lie.label);
+    check(lie.hit && lie.took && /^кровать · E — лечь · усталость уходит в 2,5 раза быстрее · кв\. 6$/.test(lie.label), 'bed: the eyes read «лечь» on the worker\'s own bed and E lays him down', lie.label);
     check(eyesAt(c, sb) && P.pitch > 0.3 && P.seat && P.seat.out.x === sb.out.x, 'bed: lying, his eyes are 0.75 m above the floor of the flat, over the mattress, and he looks up', `${(A.camera.position.y - sb.y).toFixed(2)} m`);
     check(me().rest === 2.5 && HM.rest() === 2.5, 'rest: lying in his own bed the model rests him 2.5 times as fast', `rest ${me().rest}`);
     const d2 = fall();
@@ -111,7 +111,7 @@ if (want('homes')) {
     c.takeSeat(sb); press('KeyE'); tick(2);
     check(!P.seat && Math.hypot(P.pos.x - sb.out.x, P.pos.z - sb.out.z) < 1e-9 && P.pos.y === sb.y, 'bed: E stands him up as well, exactly on the free spot');
     const sit = c.takeSeat(sc);
-    check(sit.hit && sit.took && /^стул · E — сесть · усталость уходит в 1,5 раза быстрее · кв\. 4$/.test(sit.label) && eyesAt(c, sc), 'chair: the worker sits at his table, eyes 1.15 m above the floor', sit.label);
+    check(sit.hit && sit.took && /^стул · E — сесть · усталость уходит в 1,5 раза быстрее · кв\. 6$/.test(sit.label) && eyesAt(c, sc), 'chair: the worker sits at his table, eyes 1.15 m above the floor', sit.label);
     const d3 = fall();
     check(me().rest === 1.5 && d3 / d1 > 1.4 && d3 / d1 < 1.6, 'rest: an hour on the chair of his flat takes off one and a half times the fatigue', `${(d3 * 100).toFixed(2)} % against ${(d1 * 100).toFixed(2)} %`);
     c.standStep(); tick(2);
@@ -120,10 +120,10 @@ if (want('homes')) {
     // the papers
     const pay = () => texts(HM.docs.payslip.p), items = d => texts(d.p).split(' | ');
     c.goTo('worker', 'chair');
-    check(/^Расчётный лист · кв\. 4$/.test(c.gaze(mid(HM.docs.payslip.p.mesh))) && /ЛИСТ/.test(pay()), 'payslip: a paper lies on the worker\'s table and the eyes read it', pay().slice(0, 60));
+    check(/^Расчётный лист · кв\. 6$/.test(c.gaze(mid(HM.docs.payslip.p.mesh))) && /ЛИСТ/.test(pay()), 'payslip: a paper lies on the worker\'s table and the eyes read it', pay().slice(0, 60));
     check(pay().includes(`${WAGE} кр`) && /Налог поселению 0 %/.test(pay()) && pay().includes(`На руки | ${WAGE} кр`), 'payslip: the day wage, the settlement levy and what is left, from the model', pay());
 
-    check(/^Экран «Новости цеха» · кв\. 4$/.test(c.gaze(mid(HM.docs.news.p.mesh))), 'news: a small public screen hangs on the wall of the worker\'s flat', A.label);
+    check(/^Экран «Новости цеха» · кв\. 6$/.test(c.gaze(mid(HM.docs.news.p.mesh))), 'news: a small public screen hangs on the wall of the worker\'s flat', A.label);
   }
 
   // ===== the other two flats are not his =====
@@ -150,16 +150,16 @@ if (want('homes')) {
       press('KeyE'); tick(2);
       return {lab, off, back: HM.lights[key].on && HM.lights[key].lights.every(e => e.light.intensity > 0)};
     };
-    check(c.ride(2) && c.enter('shop'), 'shop flat: up to the tenth floor and in at the shop manager\'s door', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}, ${P.pos.y})`);
+    check(c.ride(2) && c.enter('shop'), 'shop flat: up to the third floor and in at the shop manager\'s door', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}, ${P.pos.y})`);
     tick(2);
     check(texts(HM.clocks.shop.p).includes(A.shop.clock()) && texts(HM.clocks.shop.p).includes(`день ${A.shop.day()}`), 'clock: the shop manager\'s flat has its own wall clock with the model time', texts(HM.clocks.shop.p));
     { const r = sw('shop', 229.85, [131.4, 229.0]); check(/E — выключить свет/.test(r.lab) && r.off && r.back, 'switch: in the shop manager\'s flat it darkens that flat alone and brings it back', r.lab); }
     notMine(HM.seatBy['shop:bed'], 'shop manager\'s bed');
     notMine(HM.seatBy['shop:sofa'], 'shop manager\'s sofa');
     c.goTo('shop', 'chair');
-    check(/^Терминал «Цех за три дня» · кв\. 31$/.test(c.gaze(mid(HM.docs.shopTerm.p.mesh))), 'shop terminal: it stands on the desk, the eyes read it from the chair', A.label);
+    check(/^Терминал «Цех за три дня» · кв\. 10$/.test(c.gaze(mid(HM.docs.shopTerm.p.mesh))), 'shop terminal: it stands on the desk, the eyes read it from the chair', A.label);
     c.leave('shop');
-    check(c.ride(3) && c.enter('mayor'), 'mayor flat: up to the eighteenth floor and in at the mayor\'s door', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}, ${P.pos.y})`);
+    check(c.ride(3) && c.enter('mayor'), 'mayor flat: up to the fourth floor and in at the mayor\'s door', `at (${P.pos.x.toFixed(1)}, ${P.pos.z.toFixed(1)}, ${P.pos.y})`);
     tick(2);
     check(texts(HM.clocks.mayor.p).includes(A.shop.clock()) && texts(HM.clocks.mayor.p).includes(`день ${A.shop.day()}`), 'clock: the mayor\'s flat has its own wall clock with the model time', texts(HM.clocks.mayor.p));
     { const r = sw('mayor', 232.5, [131.5, 231.8]); check(/E — выключить свет/.test(r.lab) && r.off && r.back, 'switch: in the mayor\'s flat it darkens that flat alone (two point lights) and brings it back', r.lab); }
@@ -169,11 +169,11 @@ if (want('homes')) {
     {
       const sd = HM.seatBy['mayor:desk-chair'], t = c.takeSeat(sd);
       const lab = c.gaze(mid(HM.docs.mayorTerm.p.mesh));
-      check(t.took && /^Терминал «Бюджет поселения» · кв\. 72$/.test(lab), 'mayor terminal: from the armchair at his desk the eyes read the budget terminal', lab);
+      check(t.took && /^Терминал «Бюджет поселения» · кв\. 14$/.test(lab), 'mayor terminal: from the armchair at his desk the eyes read the budget terminal', lab);
       check(standUp(sd), 'mayor\'s desk chair: a step stands him up on a free spot');
     }
     c.goTo('mayor', 'chair-s1');
-    check(/^Макет челнока · кв\. 72$/.test(c.gaze(mid(HM.docs.shuttle.p.mesh))) && HM.docs.shuttle.p.mesh.position.y > F.mayor.Y + 1.2, 'shuttle plate: it hangs over the model shuttle on the mayor\'s buffet', A.label);
+    check(/^Макет челнока · кв\. 14$/.test(c.gaze(mid(HM.docs.shuttle.p.mesh))) && HM.docs.shuttle.p.mesh.position.y > F.mayor.Y + 1.2, 'shuttle plate: it hangs over the model shuttle on the mayor\'s buffet', A.label);
   }
 
   // ===== the papers follow the model =====
@@ -529,10 +529,14 @@ if (want('town')) {
     const box3 = o => new REAL.Box3().setFromObject(o);
     // (since the hull shop: east of the fence at x 180.5 there is the strip of its rail, to x 190. Only the gantry over the rail
     // may reach into it, and only the train may be on it; the train runs the rail from far off, so its z is free)
+    // (since 17.12.2026 the train is unloaded till 13:00, and this look falls in those hours: the crane operator then sits in
+    // the cab of the gantry, at x 181.5. A person may be over the strip only so, the whole figure inside the box of the gantry)
     const sensible = T.pick.filter(o => o.visible && !['pallet', 'hauler', 'store'].includes(o.userData.what));
+    const gantry = sensible.filter(o => o.userData.what === 'hs_gantry').map(o => box3(o).expandByScalar(0.05));
     const out = sensible.filter(o => {
       const b = box3(o), w = o.userData.what;
       if (w === 'hs_train') return b.min.x < 180.5 || b.max.x > 190;
+      if (w === 'hs_staff' && b.max.x > 180.5 && gantry.some(g => g.containsBox(b))) return b.max.x > 190;
       return b.min.x < 69.5 || b.max.x > (w === 'hs_gantry' ? 190 : 180.5) || b.min.z < -44 || b.max.z > 74;
     });
     check(sensible.length > 60 && out.length === 0, 'town: with everybody in, everything the eyes can find is inside x 69.5..180.5, z −44..74; the gantry and the train of the hull shop keep to the strip of the rail, x 180.5..190', `${sensible.length} things; outside: ${out.map(o => o.userData.what).join(',')}`);
@@ -653,7 +657,7 @@ if (want('shuttle')) {
         if (!f.carrier && !f.moving && W.working && f.at.kind === 'bay' && Math.abs(p.z - SW.bayWorld(f.at.i).z) < 0.01) sawFit = true;
       }
     };
-    // the first batch comes in; then the bench runs at its own pace for a while (a game hour is six seconds), so the people can be watched walking
+    // the first batch comes in; then the bench runs at its own pace for a while (a game hour is thirty seconds), so the people can be watched walking
     for (let i = 0; i < 24 * 20 * 3 && !W.working; i++) { A.district.advance(0.05); h.tick(1); }
     const gateDay = SW.gate.k;
     for (let i = 0; i < 60 * 80 && !(sawCarry && sawFit); i++) { h.tick(1); crewLook(); }
@@ -767,6 +771,8 @@ if (want('shuttle')) {
     // (the cage holds what waits for the hauler; the board counts all that was ever returned)
     for (let i = 0; i < 24 * 10 * 10 && !(W.rejected >= 3 && W.cage >= 1); i++) { A.district.advance(0.1); h.tick(1); }
     A.district.advance(0.05); h.tick(40);
+    // (the boards of the town repaint twice a second while the time goes on: a return in the last half second shows at the next round)
+    h.until(() => h.texts(SW.testBoard).includes(`возврат ${W.rejected}: `), 60);
     const cage = SW.cageCrates.filter(m => m.visible).length, tb = h.texts(SW.testBoard);
     check(W.rejected >= 3 && W.cage >= 1 && cage === Math.min(12, W.cage) && tb.includes(`возврат ${W.rejected}: скрытый брак`) && tb.includes(`проверено ${W.tested}`), 'shuttle returns: the cage by the receiving door holds what the test returned and the hauler has not yet taken, and the board of the test stand counts all the returns', `${cage} in the cage of ${W.rejected} returned · ${tb}`);
     h.aimAt(h.mid(SW.cageCrates[0]));
@@ -793,14 +799,17 @@ if (want('shuttle')) {
   {
     const {WORKS_FLEET, WORK_FROM, WORK_TO, CREW_PEOPLE} = await import('./district-model.mjs');
     const hr = t => ((t % 24) + 24) % 24, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), inStrip = (p, sx) => Math.abs(p.x - sx) <= 3.6 && p.z >= 53 && p.z <= 69;
-    // (people walk at a human pace, a model hour is six seconds at ×1: the bench runs at ×3 here, which is the same walk per model hour and a third of the frames)
+    // (people walk at a human pace, a model hour is thirty seconds at ×1: the bench runs at ×4 here, which is the same walk per model hour and
+    // a quarter of the frames; ×5 and more would be the time-lapse, where people snap. Until 17.12.2026 the hour was six seconds, the bench ran
+    // at ×3 and the watches below were bounded by frames: 11 520 frames were four days of the model, 4 800 frames forty hours. Now they are
+    // bounded by those hours of the model, not by frames)
     // with no crew nobody of the fleet comes
     {
       const B = h.open('?speed=1&post=mayor');
       B.district.advance((12 - hr(B.shop.s.t) + 24) % 24); h.tick(5);
       check(B.district.d.works.crews === 0 && B.T.works.fleet.length === 2 && B.T.works.fleet.every(f => !f.g.visible), 'shuttle fleet: with no crew in the works the people of the fleet are not there at noon', `${B.T.works.fleet.map(f => f.g.visible).join(' ')}`);
     }
-    const Z = h.open('?speed=1&post=mayor'); Z.speed = 3;
+    const Z = h.open('?speed=1&post=mayor'); Z.speed = 4;
     const S = Z.T.works, D = Z.district, Wk = D.d.works, SLx = Z.T.LAND.slip.x, SLz = Z.T.LAND.slip.z;
     D.setShCrews(2); D.setFeed(12);
     const R = {frames: 0, both: false, named: [false, false], night: null, insp: false, inspLabel: '', unl: false, unlAfter: false, bad: '', rules: '', rest: '', jump: '', leave: {}, carry: {}, carryEnd: {}, reach: 0, low: 99, nearLot: {}, nearHull: {}, loadOn: 0,
@@ -854,7 +863,7 @@ if (want('shuttle')) {
       if (D.d.hulls.trip && !D.d.hulls.trip.in) { const x = S.fleet.find(f => f.g.visible && inStrip(f.g.position, SLx)); if (x) R.fleetStrip = R.fleetStrip || `${x.name} at ${x.g.position.x.toFixed(1)}, ${x.g.position.z.toFixed(1)}`; }
     };
     const done = () => [3, 4, 5].every(k => R.carryEnd[k] != null) && R.night != null && R.insp && R.unl && R.unlAfter && R.sparkSeen && Wk.built >= 1 && Wk.hull === 1 && R.stripFrames > 30 && !S.craneState().carrying;
-    for (let i = 0; i < 24 * 120 * 4 && !done(); i++) { h.tick(1); look(); }
+    for (const t0 = Z.shop.s.t; Z.shop.s.t < t0 + 96 && !done();) { h.tick(1); look(); }
     const cs0 = S.craneState();
     check(R.both && R.named[0] && R.named[1] && R.fleetPick, 'shuttle fleet: with two crews in the working hours both people of the fleet are in the hall, named on the label with their role and what they do, and the eyes can pick them', `${R.both} ${R.named} ${S.fleet.map(f => f.doing).join(' | ')}`);
     check(R.night === true, 'shuttle fleet: at night, before the shift, nobody of the fleet is in the hall', `${R.night}`);
@@ -874,14 +883,14 @@ if (want('shuttle')) {
   {
     // ----- the crews with no hull for a long while (the hull shop is made to be late): they wait west of the slip, facing the gate -----
     const {CREW_PEOPLE} = await import('./district-model.mjs');
-    const Z = h.open('?speed=1&post=mayor'); Z.speed = 3;
+    const Z = h.open('?speed=1&post=mayor'); Z.speed = 4;
     const S = Z.T.works, D = Z.district, Wk = D.d.works, SLx = Z.T.LAND.slip.x;
     D.setShCrews(2); D.setFeed(12);
     for (let i = 0; i < 24 * 20 * 3 && !Wk.working; i++) { D.advance(0.05); h.tick(1); }
     // (the check sets the stage itself: the last module is about to be fitted, and the hull shop has nothing ready and nothing in the jig)
     Wk.store = Math.max(Wk.store, 4); Wk.inHull = 11; Wk.acc = 0.9; D.d.hulls.ready = 0; D.d.hulls.work = 0;
     let t1 = null, bad = '', inStrip = 0;
-    for (let i = 0; i < 24 * 200 && !(t1 != null && Z.shop.s.t - t1 > 7.5); i++) {
+    for (const t0 = Z.shop.s.t; Z.shop.s.t < t0 + 40 && !(t1 != null && Z.shop.s.t - t1 > 7.5);) {
       h.tick(1);
       if (t1 == null && Wk.built >= 1) t1 = Z.shop.s.t;
       if (t1 != null && Z.shop.s.t - t1 > 0.3 && !Wk.hull) for (const f of [...S.crew, ...S.fleet]) if (f.g.visible && Math.abs(f.g.position.x - SLx) <= 3.6 && f.g.position.z >= 53 && f.g.position.z <= 69) { inStrip++; bad = bad || `${f.doing} at ${f.g.position.x.toFixed(1)}, ${f.g.position.z.toFixed(1)}`; }
@@ -915,7 +924,7 @@ if (want('hulls')) {
     check(W2.built >= 5 && W3.built >= 7 && two.d.hulls.sent === W2.built + W2.hull && three.d.hulls.sent === W3.built + W3.hull, 'hulls model: with the works open a hull leaves for the slip for every shuttle, and the hull shop keeps up with three crews', `two crews: ${W2.built} shuttles, ${two.d.hulls.sent} hulls sent; three crews: ${W3.built}, ${three.d.hulls.sent}`);
   }
   {
-    // the train of the first morning: ordered at 06:00, at the yard at 07:00, unloaded tonne by tonne until 09:00, gone at 10:00
+    // the train of the first morning: ordered at 06:00, at the yard at 07:00, unloaded tonne by tonne until 13:00, gone at 14:00
     const D = town(), H = D.d.hulls;
     D.advance(0.25);
     const T = H.train, y0 = H.yard, seen = [];
@@ -928,7 +937,7 @@ if (want('hulls')) {
     }
     const at = t => seen.filter(x => x[0] <= t + 1e-9).at(-1);
     check(T && T.n === TRAIN_CAP && hourOf(T.t0) === TRAIN_AT && at(T.t0 - 0.1)[1] === TRAIN_CAP && at((T.t0 + T.t1) / 2)[1] > 0 && at((T.t0 + T.t1) / 2)[1] < TRAIN_CAP && at(T.t1)[1] === 0 && gone != null && Math.abs(gone - T.t2) < 0.06 && mono,
-      'hulls model: the train with metal stops at 07:00 with 24 t, the crane takes it off tonne by tonne for two hours, and the train is gone an hour later', T ? `at ${hourOf(T.t0)}:00, ${T.n} t, half way ${at((T.t0 + T.t1) / 2)[1]} t left, gone at ${gone && hourOf(gone).toFixed(2)}` : 'no train');
+      'hulls model: the train with metal stops at 07:00 with 24 t, the crane takes it off tonne by tonne for six hours, and the train is gone an hour later', T ? `at ${hourOf(T.t0)}:00, ${T.n} t, half way ${at((T.t0 + T.t1) / 2)[1]} t left, gone at ${gone && hourOf(gone).toFixed(2)}` : 'no train');
     check(H.came === 2 * HULL_METAL + TRAIN_CAP && D.metalLedger().sum === H.came && y0 === HULL_METAL, 'hulls model: the bench opens with one hull on the slip and 12 t in the yard; everything else came by rail', `came ${H.came}`);
   }
   {
@@ -1085,7 +1094,9 @@ if (want('hulls')) {
     // the people, and the body: the page runs at ×4 (a walk per model hour as at ×1, a quarter of the frames)
     const {WORK_FROM, WORK_TO} = await import('./district-model.mjs');
     const B = h.open('?speed=4&post=mayor&place=hulls'), HS = B.T.hullShop, D = B.district, H = D.d.hulls, S = D.shop.s, hr = () => ((S.t % 24) + 24) % 24;
-    const seen = () => HS.staff.filter(f => f.g.visible).length, f2 = x => (+x).toFixed(2);
+    // (the crane operator on his way up to the cab of the gantry or down from it is in the shop but out of sight, as `hulls-scene.mjs`
+    // says; the passage is 0.04 h. Since 17.12.2026 the train is unloaded till 13:00, inside the hours this look counts)
+    const seen = () => HS.staff.filter((f, i) => f.g.visible || (i === 5 && f.mode === 'transit' && S.t < f.until + 1e-9)).length, f2 = x => (+x).toFixed(2);
     h.until(() => hr() >= 11, 4000);   // (the people walk from the door at a human pace: a few model hours after the start of the shift they are all at their places)
     const day = seen(), want7 = HULL_STAFF.every((p, i) => HS.label(HS.staff[i].g.userData, true) && HS.label(HS.staff[i].g.userData, true).startsWith(`${p.name} · ${p.role} · `));
     check(day === 7 && want7, 'hull shop people: in the working hours seven people are in the shop, and the label of each carries his name, his trade and what he does now', `${day} figures · ${HS.staff.map(f => f.doing).join(' / ')}`);
