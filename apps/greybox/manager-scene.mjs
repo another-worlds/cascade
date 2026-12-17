@@ -1117,12 +1117,12 @@ export function run({THREE, canvas, ui, size, search = '', pixelRatio = 1, makeC
     text(g, 'недовольство', 30, 322, 17, INK.dim); bar(g, 150, 308, 300, 16, p.mood, heat(p.mood));
     text(g, 'мотивация', 470, 292, 17, INK.dim); bar(g, 570, 278, 200, 16, p.drive, heat(1 - p.drive));
     text(g, `винт T20: ${works.turnS(false, 'torx_t20').toFixed(2).replace('.', ',')} с, ключ 10: ${works.turnS(false, 'socket10').toFixed(2).replace('.', ',')} с · уставшие руки медленнее`, 30, 354, 17, INK.dim);
-    text(g, 'ПОРЯДОК РАБОТЫ', 30, 402, 19, INK.dim, {weight: 600});
-    let wy = 432;
-    for (const [i, [t, ok]] of works.steps().entries()) wy = wrap(g, `${ok ? '✓' : i + 1}  ${t}`, 30, wy, 450, 20, 15, ok ? INK.ok : INK.text) + 5;
-    wy = wrap(g, 'Разобрать — тем же путём назад: ключ B из гнезда в лоток, комплект на стойку.', 30, wy + 2, 450, 20, 14, INK.dim) + 8;
-    wy = wrap(g, works.handLine(), 30, wy, 450, 20, 15, INK.attention);
-    wrap(g, 'Q — повесить инструмент на пояс · 1–4 — взять с пояса', 30, wy + 4, 450, 20, 14, INK.dim);
+    // the same order as the screen «Техкарта СМ-4» over the bench (`works.guide`, `works.steps`), with the next act on top
+    text(g, 'ПОРЯДОК РАБОТЫ · техкарта над верстаком', 30, 402, 19, INK.dim, {weight: 600});
+    let wy = wrap(g, `Сейчас: ${works.guide().now}`, 30, 430, 450, 21, 16, INK.attention) + 6;
+    for (const [i, [t, ok, cur]] of works.steps().entries()) wy = wrap(g, `${ok ? '✓' : i + 1}  ${t}`, 30, wy, 450, 18, 14, ok ? INK.ok : cur ? INK.attention : INK.text) + 3;
+    wy = wrap(g, works.handLine(), 30, wy + 4, 450, 20, 15, INK.calm);
+    wrap(g, 'Q — инструмент на пояс · 1–4 — с пояса · полная разборка — на техкарте', 30, wy + 4, 450, 20, 14, INK.dim);
     text(g, 'ЧТО РЕШИЛ НАЧАЛЬНИК ЦЕХА', 500, 112, 19, INK.dim, {weight: 600});
     text(g, chief ? chief.name : '—', 500, 148, 27, INK.text, {weight: 600});
     drawLevers(g, 500, 170, 500, [], null, 1, false, 'shop');

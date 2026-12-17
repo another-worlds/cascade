@@ -14,6 +14,12 @@
 //   order, then E on the test panel of the bench; the module goes on to the rack. Every step also goes
 //   backwards: the same steps in reverse take the stage out again, and the kit goes back to the stand.
 //   A tool or a part is in the hand, never both; the belt takes tools (Q hangs, 1–4 draw).
+// - Since 17.12.2026 (Миша: «сделай подробный гайд в игре как все разбирается и собирается, проверь чтобы можно
+//   было до всего дотянуться и просто») the whole module comes apart at the bench, as in Alex's hall: all nine
+//   layers in his order and with his tools, each onto its own tier of the stand (a tier for each layer of the
+//   core's `depth`, the outer one at the top, as on his stand); and a screen «Техкарта СМ-4» over the bench says
+//   the next act for the hands, the order of the work of a shift and of the whole teardown, and shows the module
+//   from above with the fasteners of the step. Everything is in sight and in reach from the mat in front of the module.
 // - The loader carries finished modules from the rack by the cargo gate to a truck; the truck takes them
 //   to the dock, to the pile by the ramp of the cargo ship.
 //
@@ -27,6 +33,7 @@
 // against Alex's files by `manager-check.mjs`. The layers that stay in the hull (stages A and C, caps,
 // sensor, cold plate) are drawn and their screws are real, but the bench does not take them out.
 import { PALLET, STORE_CAP, KIT_FEE, SUPPLY_H, PIECE, CRATE } from './manager-model.mjs';
+import { panel, text, INK } from './devices.mjs';
 
 // ---------- Alex's module СМ-4: the spec ----------
 // Copied from `hangar-scene.mjs` (inside the closure of `run`, so it cannot be imported). When he changes his
@@ -57,26 +64,34 @@ export const FASTEN = {   // hangar-scene.mjs `FASTEN`: fastener positions on to
 export const HEAD = {socket8: 0.0075, socket10: 0.009, socket13: 0.0115, torx_t20: 0.0075};   // hangar-scene.mjs `HEAD`: head radii, drawn 1.5 × real
 export const TOOL_NAME = {socket8: 'Ключ 8', socket10: 'Ключ 10', socket13: 'Ключ 13', torx_t20: 'Отвёртка T20'};   // hangar-scene.mjs `TOOL_NAME` (his tester and probe stay in the hall: nothing is charged here, nothing to diagnose)
 export const TOOL_SPEED = {socket8: 0.55, socket10: 0.7, socket13: 0.95, torx_t20: 0.45};   // hangar-scene.mjs `TOOL_SPEED`: seconds per fastener; loosening takes ×1.2
-// service.rs `MODULE_SLOTS` (the layers in his order: key, name, tool, fasteners, `under`) and `Kind::own_g` (grams)
+// service.rs `MODULE_SLOTS` (the layers in his order: key, name, tool, fasteners, `under`, `depth`: 1 the outer layer)
+// and `Kind::own_g` (grams)
 export const LAYERS = [
-  {key: 'cover', name: 'Крышка', tool: 'torx_t20', n: 8, under: [], g: 3200},
-  {key: 'driver', name: 'Плата драйверов', tool: null, n: 0, under: [0], g: 400},
-  {key: 'busbar', name: 'Шина постоянного тока', tool: 'socket10', n: 4, under: [0], g: 2600},
-  {key: 'stage_a', name: 'Силовой ключ A', tool: 'torx_t20', n: 2, under: [1, 2], g: 1100},
-  {key: 'stage_b', name: 'Силовой ключ B', tool: 'torx_t20', n: 2, under: [1, 2], g: 1100},
-  {key: 'stage_c', name: 'Силовой ключ C', tool: 'torx_t20', n: 2, under: [1, 2], g: 1100},
-  {key: 'caps', name: 'Конденсаторная батарея', tool: 'socket13', n: 2, under: [2], g: 6500},
-  {key: 'sensor', name: 'Датчик тока', tool: 'torx_t20', n: 1, under: [2], g: 300},
-  {key: 'plate', name: 'Плита охлаждения', tool: 'socket10', n: 4, under: [3, 4, 5, 6], g: 9000},
+  {key: 'cover', name: 'Крышка', tool: 'torx_t20', n: 8, under: [], depth: 1, g: 3200},
+  {key: 'driver', name: 'Плата драйверов', tool: null, n: 0, under: [0], depth: 2, g: 400},
+  {key: 'busbar', name: 'Шина постоянного тока', tool: 'socket10', n: 4, under: [0], depth: 2, g: 2600},
+  {key: 'stage_a', name: 'Силовой ключ A', tool: 'torx_t20', n: 2, under: [1, 2], depth: 3, g: 1100},
+  {key: 'stage_b', name: 'Силовой ключ B', tool: 'torx_t20', n: 2, under: [1, 2], depth: 3, g: 1100},
+  {key: 'stage_c', name: 'Силовой ключ C', tool: 'torx_t20', n: 2, under: [1, 2], depth: 3, g: 1100},
+  {key: 'caps', name: 'Конденсаторная батарея', tool: 'socket13', n: 2, under: [2], depth: 3, g: 6500},
+  {key: 'sensor', name: 'Датчик тока', tool: 'torx_t20', n: 1, under: [2], depth: 3, g: 300},
+  {key: 'plate', name: 'Плита охлаждения', tool: 'socket10', n: 4, under: [3, 4, 5, 6], depth: 4, g: 9000},
 ];
+// the words of the techcard: a layer as the object of a verb, and the fasteners of a layer
+const ACC = {cover: 'крышку', driver: 'плату драйверов', busbar: 'шину', stage_a: 'силовой ключ A', stage_b: 'силовой ключ B', stage_c: 'силовой ключ C',
+  caps: 'конденсаторную батарею', sensor: 'датчик тока', plate: 'плиту охлаждения'};
+const GEN = {cover: 'крышки', busbar: 'шины', stage_a: 'ключа A', stage_b: 'ключа B', stage_c: 'ключа C', caps: 'батареи', sensor: 'датчика тока', plate: 'плиты'};
+const UNIT = t => t === 'torx_t20' ? ['винты', 'винте', 'винт', 'винта', 'винтов'] : ['гайки', 'гайке', 'гайка', 'гайки', 'гаек'];   // many, on one, 1, 2–4, 5 and more
+const TOOL_ACC = {socket8: 'ключ 8', socket10: 'ключ 10', socket13: 'ключ 13', torx_t20: 'отвёртку T20'}, TOOL_LOW = {socket8: 'ключ 8', socket10: 'ключ 10', socket13: 'ключ 13', torx_t20: 'отвёртка T20'};
 export const HEAD_TEXT = {socket8: 'головка 8 мм', socket10: 'головка 10 мм', socket13: 'головка 13 мм', torx_t20: 'шлиц T20'};   // service.rs `Tool::head`: what a refusal says
 export const MODULE_G = 18000;   // service.rs `Kind::own_g`, PowerModule
 // the colours of his materials (hangar-scene.mjs `M`)
 export const COLOR = {steel: 0x56616c, black: 0x24282d, alu: 0xb4bcc4, copper: 0xc27a45, pcb: 0x2f7d4f, blue: 0x3f6fb0, yellow: 0xe6c440, red: 0xc8402e, accent: 0xe0783a, foam: 0x30363d, ledOff: 0x3a2a2a};
 export const SPEC = {MOD, SLOT_BOX, FASTEN, HEAD, TOOL_NAME, TOOL_SPEED, LAYERS, HEAD_TEXT, MODULE_G, COLOR};
 
-// the layers the bench takes out and puts back; the others stay in the hull
-const KI = Object.fromEntries(LAYERS.map((l, i) => [l.key, i])), SB = KI.stage_b, WORK = [KI.cover, KI.driver, KI.busbar, SB];
+// every layer comes out at the bench and goes back (until 17.12.2026 only the cover, the driver board, the busbar and the
+// stage B did; the others were «Заводской узел»)
+const KI = Object.fromEntries(LAYERS.map((l, i) => [l.key, i])), SB = KI.stage_b, WORK = LAYERS.map((_, i) => i);
 export const TOOLS = ['socket8', 'socket10', 'socket13', 'torx_t20'];   // the shadow board of the bench: his four tools with a head to turn
 const YAW = 0;                     // the module stands as in its own frame: the rows of the work (busbar, stages) on the side of the worker, the nameplates away
 const MX = -0.5;                   // the centre of the module along the bench, from the middle of the bench
@@ -145,12 +160,33 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
   // The frame of a bench (`g`): the middle of the bench, y 0 at the top of its top; the worker stands at z −0.85 and
   // looks to +z. To his right hand (west) are the stand of the taken-off layers and the crate of kits; the east end is free.
   const modPt = ([x, y, z]) => [MX + x * Math.cos(YAW) + z * Math.sin(YAW), y, -x * Math.sin(YAW) + z * Math.cos(YAW)];
-  // where a layer lies on the stand (the centre of its box): the cover on the high shelf, the rest on the table
-  const STAND = {[KI.cover]: [-1.5, 0.43, 0.25], [KI.busbar]: [-1.5, 0.01, -0.36], [KI.driver]: [-1.5, 0.006, -0.2], [SB]: [-1.2, 0.025, 0.05]};
+  // The stand of the taken-off layers, to the right hand of the one who works: as the stand of Alex's hall, a tier for
+  // each layer of the module (the core's `depth`), the outer layer at the top. Here the tiers step down toward the
+  // worker, each lower one reaching further out under the one above, so that from the mat in front of the module
+  // every part lies in sight and within reach (BODY-2). The top of each board and its front edge; all end at z 1.04.
+  // (Until 17.12.2026 the stand was a table and a shelf for the cover, the busbar, the driver board and the stage B.)
+  const SX = -1.52, SW = 0.96, SZ = 1.04;
+  const TIER = [{y: 0.47, z: 0.42}, {y: 0.17, z: 0.12}, {y: -0.13, z: -0.16}, {y: -0.43, z: -0.42}];
+  // where a layer lies on its tier: the centre of its box, and its yaw (the capacitor bank lies across)
+  const onTier = (li, x, z, yaw = 0) => [[x, TIER[LAYERS[li].depth - 1].y + SLOT_BOX[LAYERS[li].key][1][1] / 2 + (LAYERS[li].key === 'plate' ? 0.035 - 0.02 : 0), z], yaw];
+  const STAND = {
+    [KI.cover]: onTier(KI.cover, SX, 0.73),
+    [KI.busbar]: onTier(KI.busbar, SX, 0.18), [KI.driver]: onTier(KI.driver, SX, 0.33),
+    // the tall bank by the bench, the low stages further out: a low part close to the bench is hidden by the module
+    [KI.caps]: onTier(KI.caps, -1.28, -0.05, Math.PI / 2),
+    [KI.stage_a]: onTier(KI.stage_a, -1.57, -0.05), [SB]: onTier(SB, -1.73, -0.05), [KI.stage_c]: onTier(KI.stage_c, -1.89, -0.05), [KI.sensor]: onTier(KI.sensor, -1.73, 0.15),
+    [KI.plate]: onTier(KI.plate, SX, -0.15)};
+  const TIER_TEXT = ['крышка', 'шина и плата драйверов', 'ключи A, B, C, батарея, датчик', 'плита охлаждения'];
+  // where the worker stands: the mat in front of the module (the people of the model stand at the middle of the bench)
+  const MAT = [MX, -0.85];
   const KITAT = [0.88, 0.045, -0.23];    // the stage B in the tray of the kit
   // hangar-scene.mjs: the magnetic tray, a cell for each place in the module
   const trayAt = (li, n) => [0.15 + (li % 3) * 0.2 + (n % 4) * 0.025, 0.027, -0.33 + Math.floor(li / 3) * 0.13 + Math.floor(n / 4) * 0.03];
   const headGeo = new THREE.CylinderGeometry(1, 1, 1, 6), hitGeo = new THREE.SphereGeometry(0.03, 6, 4), capGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12);
+  // Where the eyes find a fastener: a ball round its head; for the heads low in the hull (the cold plate by the wall) and
+  // behind the tall capacitor bank, a column over the head as high as the tool comes in from above.
+  const colGeo = new THREE.CylinderGeometry(0.03, 0.03, 1, 8);
+  const HIT_UP = {plate: 0.12, caps: 0.22};
   // one layer of the module, as `buildPart` of Alex's hall draws it: the box of the slot and what is on it
   function buildLayer(li, u) {
     const L = LAYERS[li], [, s, mat] = SLOT_BOX[L.key], g = new THREE.Group();
@@ -222,19 +258,28 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     const heads = LAYERS.map((L, li) => Array.from({length: L.n}, (_, n) => {
       const mesh = new THREE.Mesh(headGeo, L.tool === 'torx_t20' ? M.black : M.steel), r = HEAD[L.tool];
       mesh.scale.set(r, r * 0.8, r); g.add(mesh);
-      const hit = new THREE.Mesh(hitGeo, M.hit); hit.userData = u(`F${li}.${n}`); g.add(hit); pick.push(hit);
-      return {mesh, hit, spin: 0, lift: 0, busy: false, cur: null};
+      const up = HIT_UP[L.key] || 0, hit = new THREE.Mesh(up ? colGeo : hitGeo, M.hit);
+      if (up) hit.scale.y = up + 0.06;
+      hit.userData = u(`F${li}.${n}`); g.add(hit); pick.push(hit);
+      return {mesh, hit, up, spin: 0, lift: 0, busy: false, cur: null};
     }));
     // the empty place of the stage B: the eyes find it when it is empty
     const hole = new THREE.Mesh(unit, M.hit); hole.scale.set(...SLOT_BOX.stage_b[1]); hole.scale.y = 0.05; hole.userData = u('hole' + SB); g.add(hole); pick.push(hole);
-    // the stand of the taken-off layers, to the right of the one who works: a table and a shelf over it for the cover
-    const table = at(0.96, 0.04, 0.9, -1.5, -0.02, 0, M.steel, 'stand');
-    for (const [x, z] of [[-1.97, -0.42], [-1.03, -0.42], [-1.97, 0.42], [-1.03, 0.42]]) put(g, x, -0.45, z, 0.05, 0.88, 0.05, M.steel);
-    for (const x of [-1.97, -1.03]) put(g, x, 0.2, 0.55, 0.05, 0.64, 0.05, M.steel);
-    const shelf = at(0.96, 0.03, 0.66, -1.5, 0.405, 0.25, M.steel, 'stand');
-    put(g, -1.5, 0.6, 0.57, 0.96, 0.28, 0.02, M.foam);
-    sign('СТЕНД РАЗБОРКИ', 0.6, 0.06, B.x - 1.5, 0.9 + 0.6, B.z + 0.558, 'n', 0.55);
-    solids.push({x1: B.x - 2.0, x2: B.x - 1.0, y1: 0, y2: 1.0, z1: B.z - 0.45, z2: B.z + 0.6});
+    // the stand of the taken-off layers: four tiers stepping down toward the worker, a sign on the edge of each
+    const tiers = TIER.map((T, d) => {
+      const board = at(SW, 0.03, SZ - T.z, SX, T.y - 0.015, (T.z + SZ) / 2, M.alu, 'stand' + (d + 1));
+      const below = d < 3 ? TIER[d + 1].y : -0.9;
+      for (const x of [SX - SW / 2 + 0.02, SX + SW / 2 - 0.02]) put(g, x, (below + T.y - 0.03) / 2, T.z + 0.02, 0.04, T.y - 0.03 - below, 0.04, M.steel);
+      sign(`СЛОЙ ${d + 1} · ${TIER_TEXT[d].toUpperCase()}`, 0.7, 0.03, B.x + SX, 0.9 + T.y - 0.015, B.z + T.z - 0.003, 'n', 0.7, '#9db3bf');
+      return board;
+    });
+    for (const x of [SX - SW / 2 + 0.02, SX + SW / 2 - 0.02]) put(g, x, (-0.9 + 0.47) / 2, SZ - 0.02, 0.04, 0.9 + 0.47, 0.04, M.steel);
+    put(g, SX, 0.62, SZ + 0.01, SW, 0.3, 0.02, M.foam);
+    sign('СТЕНД РАЗБОРКИ', 0.6, 0.06, B.x + SX, 0.9 + 0.68, B.z + SZ - 0.002, 'n', 0.55);
+    solids.push({x1: B.x + SX - SW / 2, x2: B.x + SX + SW / 2, y1: 0, y2: 1.4, z1: B.z + TIER[3].z, z2: B.z + SZ + 0.02});
+    // the mat where the worker stands, in front of the module
+    put(g, MAT[0], -0.897, MAT[1], 0.7, 0.006, 0.5, M.yellow);
+    put(g, MAT[0], -0.893, MAT[1], 0.62, 0.006, 0.42, M.dark);
     // the crate of kits on its pallet
     put(g, -1.4, -0.84, -0.8, 1.0, 0.12, 0.7, M.pallet);
     const crate = at(0.9, 0.45, 0.6, -1.4, -0.555, -0.8, M.kit, 'kit');
@@ -242,10 +287,10 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     const inCrate = Array.from({length: CRATE}, (_, i) => at(0.26, 0.2, 0.4, -1.4 + (i - 1) * 0.29, -0.23, -0.8, M.hull, 'kit'));
     sign('КОМПЛЕКТ СМ-4', 0.5, 0.1, B.x - 0.947, 0.9 - 0.55, B.z - 0.8, 'e', 0.5);
     solids.push({x1: B.x - 1.9, x2: B.x - 0.9, y1: 0, y2: 0.6, z1: B.z - 1.15, z2: B.z - 0.45});
-    return {g, spot, tray, ktray, button, table, shelf, modG, layers, heads, hole, board, crate, inCrate, last: null};
+    return {g, spot, tray, ktray, button, tiers, modG, layers, heads, hole, board, crate, inCrate, last: null};
   });
   // a layer: where it lies, in the frame of the bench (position, yaw), or null
-  const layerPose = (li, w) => w === 'mod' ? [modPt(SLOT_BOX[LAYERS[li].key][0]), YAW] : w === 'stand' ? [STAND[li], 0] : w === 'kit' ? [KITAT, 0] : null;
+  const layerPose = (li, w) => w === 'mod' ? [modPt(SLOT_BOX[LAYERS[li].key][0]), YAW] : w === 'stand' ? STAND[li] : w === 'kit' ? [KITAT, 0] : null;
   // draw the module in work on a bench from its state; `own`: your bench, the screws run to their places
   function draw(b, st, dt, own) {
     const K = benchKit[b], on = st.mod, k = 1 - Math.exp(-dt * 10), fresh = on && !K.on;   // a module that has just come is all in its places
@@ -260,7 +305,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
         const to = tight || f.busy ? hole : trayAt(li, n);   // a screw being driven is in its hole
         if (!f.cur || !own || fresh) f.cur = [...to]; else for (let i = 0; i < 3; i++) f.cur[i] += (to[i] - f.cur[i]) * k;
         f.mesh.visible = on; f.mesh.position.set(f.cur[0], f.cur[1] + f.lift, f.cur[2]); f.mesh.rotation.y = f.spin;
-        f.hit.visible = occupied; f.hit.position.set(...hole);
+        f.hit.visible = occupied; f.hit.position.set(hole[0], hole[1] + f.up / 2, hole[2]);
       });
     });
     K.hole.visible = on && st.at[SB] !== 'mod'; K.hole.position.set(...modPt(SLOT_BOX.stage_b[0]));
@@ -273,7 +318,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
   const mine = () => { const p = me(); return p && p.state === 'staff' && p.duty && p.bench >= 0 ? p.bench : -1; };
   const wp = blank();   // the module in your hands
   // The hands: a tool (`tool`) or a part (`hand`, the layer, in `wp.at`), never both; the belt takes the tools.
-  const H = {tool: null, at: Object.fromEntries(TOOLS.map(t => [t, 'board'])), turn: 0, lock: false, clocked: false, made: 0, serial: 0, total: 0, everClocked: false,
+  const H = {tool: null, at: Object.fromEntries(TOOLS.map(t => [t, 'board'])), turn: 0, lock: false, clocked: false, made: 0, serial: 0, total: 0, everClocked: false, dir: {},
     get hand() { const i = wp.at.indexOf('hand'); return i < 0 ? null : i; },
     get belt() { return TOOLS.filter(t => H.at[t] === 'belt'); }};
   // in the first-person view: the part in the hand (scaled to a hand), the tool in the hand, the tools on the belt
@@ -302,7 +347,6 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     if (wp.at[li] !== 'mod') return null;
     const cov = coveredWhy(li); if (cov) return cov;
     const left = wp.tight[li].filter(Boolean).length; if (left) return `держит крепёж: ещё ${left}`;
-    if (!WORK.includes(li)) return 'Заводской узел: на верстаке не снимается.';
     return null;
   };
   const held = () => H.tool ? TOOL_NAME[H.tool] : H.hand !== null ? pname(H.hand) : 'пусто';
@@ -313,6 +357,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     if (u.kind === 'rack') return `Готовые модули ждут машину в док: ${W.rack}`;
     if (u.kind === 'fork') return W.fork.carry ? `Погрузчик: везёт ${W.fork.what === 'kits' ? 'комплекты на склад' : 'модули к машине'}` : 'Погрузчик';
     if (u.kind === 'tug') return tug.load.length ? `Развозчик: везёт ${tug.load.reduce((a, x) => a + x.k, 0)} комплектов к станкам ${tug.load.map(x => x.bench + 1).join(', ')}` : `Развозчик комплектов: раз в час подвозит со склада к станкам, где работают · привёз за всё время ${shop.s.fed}`;
+    if (u.kind === 'wp' && u.what === 'card') return u.b === mine() && H.clocked ? `Техкарта СМ-4 · Сейчас: ${guide().now}` : 'Техкарта СМ-4: как модуль разбирается и собирается, по шагам';
     if (u.kind === 'wp' && u.what === 'kit' && (!me() || u.b !== mine())) return `Ящик у станка ${u.b + 1}: ${crateSeen(u.b)} из ${CRATE} комплектов · развозчик подвозит со склада`;
     if (u.kind === 'truck') return u.out ? `Машина в док: в кузове ${W.out.load} модулей` : `Машина с сырьём: в кузове ${W.supply.left} комплектов`;
     const p = me(), b = mine(), who = shop.staff().find(q => q.duty && q.bench === u.b && !q.byHand);
@@ -336,13 +381,14 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     }
     if (w === 'tray') return 'Магнитный лоток · Сюда падают выкрученные винты';
     if (w === 'ktray') return `Лоток комплекта · ${wp.at[SB] === 'kit' ? `В нём ${pname(SB)}` : 'Пусто'}${h === SB ? ' · E — положить обратно' : ''}`;
-    if (w === 'stand') return `Стенд разборки · Снятые детали лежат по слоям${h !== null ? ' · E — положить на стенд' : ''}`;
+    if (w.startsWith('stand')) return `Стенд разборки, слой ${w.slice(5)}: ${TIER_TEXT[Number(w.slice(5)) - 1]}${h !== null ? ` · E — положить: ${pname(h)} (слой ${LAYERS[h].depth})` : ''}`;
     if (w[0] === 'F') {
       const [li, n] = w.slice(1).split('.').map(Number), L = LAYERS[li];
-      return `${L.name}: крепёж ${n + 1} из ${L.n} · ${TOOL_NAME[L.tool].replace('Ключ', 'под ключ').replace('Отвёртка', 'под')} · ${wp.tight[li][n] ? 'затянут' : 'выкручен'}`;
+      const free = h === null && !H.tool && wp.at[li] === 'mod' && !takeWhy(li);
+      return `${L.name}: крепёж ${n + 1} из ${L.n} · ${TOOL_NAME[L.tool].replace('Ключ', 'под ключ').replace('Отвёртка', 'под')} · ${wp.tight[li][n] ? 'затянут' : 'выкручен'}${free ? ` · E — снять: ${pname(li)}` : ''}`;
     }
     const i = w[0] === 'L' ? Number(w.slice(1)) : w.startsWith('hole') ? Number(w.slice(4)) : -1;
-    if (h !== null && i >= 0 && wp.at[i] === 'stand') return `Стенд разборки · E — положить: ${pname(h)}`;
+    if (h !== null && i >= 0 && wp.at[i] === 'stand') return `Стенд разборки · E — положить: ${pname(h)} (слой ${LAYERS[h].depth})`;
     if (h !== null && i >= 0 && wp.at[i] === 'kit') return h === SB ? `Лоток комплекта · E — положить: ${pname(h)}` : 'Лоток комплекта · в нём только силовой ключ';
     if (h !== null) return putWhy(h) || `E — поставить на место: ${pname(h)}`;
     if (w === 'mod' || w.startsWith('hole')) {
@@ -350,7 +396,8 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       return w.startsWith('hole') ? `Место «${LAYERS[SB].name}»: пусто` : `${modName()} · ${kg(modMass())} кг`;
     }
     if (i >= 0) {
-      const state = wp.at[i] === 'mod' ? (takeWhy(i) ? ` · ${takeWhy(i)}` : ' · свободна, можно снять') : '';
+      const L = LAYERS[i], turn = wp.at[i] === 'mod' && H.tool && H.tool === L.tool && !coveredWhy(i) && nextOn(i);
+      const state = wp.at[i] === 'mod' ? (takeWhy(i) ? ` · ${takeWhy(i)}` : ' · свободна, можно снять') + (turn ? ` · держите E: ${wp.tight[i][turn[1]] ? 'выкрутить' : 'затянуть'} крепёж` : '') : '';
       return `${pname(i)} · ${kg(LAYERS[i].g)} кг${state}`;
     }
     return '';
@@ -392,13 +439,18 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       return '';
     }
     if (w === 'tray') return '';
-    if (w === 'stand' || w === 'ktray') {
+    if (w === 'card') return '';
+    if (w.startsWith('stand') || w === 'ktray') {
       if (h === null) return '';
       if (w === 'ktray' && h !== SB) return 'Лоток комплекта: в нём только силовой ключ.';
-      wp.at[h] = w === 'stand' ? 'stand' : 'kit';
+      wp.at[h] = w === 'ktray' ? 'kit' : 'stand';   // a part goes onto its own tier, whichever tier the hand put it on
       return '';
     }
-    if (w[0] === 'F') return turnWhy(Number(w.slice(1).split('.')[0])) || '';
+    if (w[0] === 'F') {
+      const li = Number(w.slice(1).split('.')[0]);
+      if (h === null && !H.tool && wp.at[li] === 'mod' && !takeWhy(li)) { wp.at[li] = 'hand'; return ''; }   // the part is free: the hand takes it where the eyes are
+      return turnWhy(li) || '';
+    }
     // a layer, the hull or the empty place
     const i = w[0] === 'L' ? Number(w.slice(1)) : w.startsWith('hole') ? Number(w.slice(4)) : -1;
     if (h !== null) {
@@ -428,16 +480,26 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     H.tool = t; H.at[t] = 'hand';
     return '';
   }
+  // The fastener E works on a part held in the eyes with its own tool in the hand: the next one in the way the hand already
+  // goes on this part (out when all are driven, in when all are out). So a head hidden from the place of the worker (the
+  // far nut of the capacitor bank, behind the bank) is turned too: the hand finds it on the part, not by the eye.
+  function nextOn(li) {
+    const t = wp.tight[li], dir = t.every(Boolean) ? 'out' : t.every(x => !x) ? 'in' : H.dir[li] || 'out';
+    const n = t.findIndex(x => x === (dir === 'out'));
+    return n < 0 ? null : [li, n];
+  }
   // E held on a fastener: the tool turns it for TOOL_SPEED × (tight ? 1 : 1.2) seconds; let go early and the turn is lost
   function hold(u, down, dt) {
     const reset = () => { for (const row of benchKit[Math.max(0, mine())].heads) for (const f of row) { f.busy = false; f.lift = 0; } };
     if (!down) { H.lock = false; H.turn = 0; reset(); return; }
-    const F = u && u.kind === 'wp' && u.b === mine() && H.clocked && /^F\d+\.\d+$/.test(u.what) ? u.what.slice(1).split('.').map(Number) : null;
+    const own = u && u.kind === 'wp' && u.b === mine() && H.clocked, li0 = own && /^L\d+$/.test(u.what) ? Number(u.what.slice(1)) : -1;
+    const F = own && /^F\d+\.\d+$/.test(u.what) ? u.what.slice(1).split('.').map(Number)
+      : li0 >= 0 && wp.at[li0] === 'mod' && H.tool && H.tool === LAYERS[li0].tool ? nextOn(li0) : null;
     if (!F || H.lock || turnWhy(F[0])) { H.turn = 0; reset(); return; }
     const [li, n] = F, tight = wp.tight[li][n], f = benchKit[u.b].heads[li][n];
     H.turn += dt / turnS(tight);
     f.busy = true; f.spin += dt * (tight ? -14 : 14); f.lift = (tight ? H.turn : 1 - H.turn) * 0.012;
-    if (H.turn >= 1) { wp.tight[li][n] = !tight; H.turn = 0; H.lock = true; f.busy = false; f.lift = 0; }
+    if (H.turn >= 1) { wp.tight[li][n] = !tight; H.dir[li] = tight ? 'out' : 'in'; H.turn = 0; H.lock = true; f.busy = false; f.lift = 0; }
   }
   // the gate: the shift starts and ends at the reader
   function clock() {
@@ -447,19 +509,188 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
     H.clocked = true; H.made = 0; H.everClocked = true;
     return p.duty ? `Смена открыта. Ваш станок — ${p.bench + 1}.` : `Отмечено. Ваша смена ${p.shift} начнётся в ${hm(shop.window(p.shift)[0])}.`;
   }
-  // for the card «Моя смена» in the visor: the order of the work with the marks, and what the hands hold
-  const steps = () => {
-    const inn = wp.at[SB] === 'mod', all = wp.at.every(w => w === 'mod') && wp.tight.every(t => t.every(Boolean));
-    return [
-      ['Отметиться у ворот цеха: считыватель', H.clocked],
-      ['Комплект со стойки справа: E — на верстак', wp.mod],
-      ['Отвёртка T20 со щита, 8 винтов крышки (держать E), крышку на стенд', wp.mod && (wp.at[KI.cover] !== 'mod' || inn)],
-      ['Ключ 10: 4 гайки шины, шину и плату драйверов на стенд', wp.mod && (wp.at[KI.busbar] !== 'mod' || inn)],
-      ['Силовой ключ B из лотка в гнездо, T20: 2 винта', inn && wp.tight[SB].every(Boolean)],
-      ['Плату, шину (4 гайки), крышку (8 винтов) обратно', inn && all],
-      ['Кнопка «Тест» на стенде верстака', false]];
-  };
   const handLine = () => `В руке: ${held()} · Пояс: ${H.belt.map((t, i) => `${i + 1} ${TOOL_NAME[t]}`).join(' · ') || 'пусто'}`;
+
+  // ---------- the techcard: the next act for the hands, the order of a shift, the whole teardown ----------
+  // The order of the work of a shift (the kit lacks the stage B): the long words for the screen over the bench, the short
+  // ones for the card «Моя смена» of the visor.
+  const SHIFT = [
+    ['Отметиться на проходной: считыватель у ворот цеха', 'Отметка на проходной'],
+    ['Комплект из ящика: модуль на верстак, ключ B в лотке', 'Комплект на верстак'],
+    ['Отвёртка T20 со щита: выкрутить 8 винтов крышки', 'T20: выкрутить 8 винтов крышки'],
+    ['Отвёртку на пояс (Q), крышку — на стенд, слой 1', 'Крышку на стенд, слой 1'],
+    ['Ключ 10 со щита: открутить 4 гайки шины', 'Ключ 10: открутить 4 гайки шины'],
+    ['Ключ на пояс (Q), шину и плату драйверов — на стенд, слой 2', 'Шину и плату на стенд, слой 2'],
+    ['Силовой ключ B из лотка комплекта — в его гнездо', 'Ключ B из лотка в гнездо'],
+    ['Отвёртка T20 (с пояса): затянуть 2 винта ключа B', 'T20: затянуть 2 винта ключа B'],
+    ['Плату драйверов и шину со стенда — на место', 'Плату и шину на место'],
+    ['Ключ 10: затянуть 4 гайки шины', 'Ключ 10: затянуть 4 гайки шины'],
+    ['Крышку со стенда — на место', 'Крышку на место'],
+    ['Отвёртка T20: затянуть 8 винтов крышки', 'T20: затянуть 8 винтов крышки'],
+    [`Кнопка «Тест» над модулем: годен — модуль сдан, ${PIECE} кр`, 'Кнопка «Тест»']];
+  const inHull = li => wp.at[li] === 'mod';
+  const byDepth = [...LAYERS.keys()].sort((a, b) => LAYERS[b].depth - LAYERS[a].depth || a - b);   // the deepest layer first
+  // the first layer over this one that is in the hull; of two, the one still held by its fasteners (the work of one tool together)
+  const coverOf = li => { const c = LAYERS[li].under.filter(inHull); return c.find(x => wp.tight[x].some(Boolean)) ?? c[0]; };
+  // What the module needs next on its way to the test, by the core's rules (a layer goes in and out only when nothing
+  // covers it, and only with its fasteners out): the deepest layer that is missing goes back first; what covers its
+  // place comes off before it; a layer that it will cover is driven tight before it goes in.
+  function plan() {
+    const free = li => { const c = coverOf(li); if (c !== undefined) return free(c); return wp.tight[li].some(Boolean) ? {do: 'loosen', li} : {do: 'off', li}; };
+    const m = byDepth.find(li => !inHull(li));
+    if (m !== undefined) {
+      const c = coverOf(m);
+      if (c !== undefined) return free(c);
+      const below = byDepth.find(li => inHull(li) && LAYERS[li].under.includes(m) && wp.tight[li].some(t => !t));
+      return below !== undefined ? {do: 'tighten', li: below} : {do: 'on', li: m};
+    }
+    const l = byDepth.find(li => wp.tight[li].some(t => !t));
+    if (l === undefined) return {do: 'test'};
+    const c = coverOf(l);
+    return c !== undefined ? free(c) : {do: 'tighten', li: l};
+  }
+  // the step of the shift's order that an act belongs to (−1: outside the work of a shift, a deeper teardown)
+  const STEP = {clock: 0, kit: 1, test: 12, loosen: {0: 2, 2: 4}, off: {0: 3, 1: 5, 2: 5}, on: {0: 10, 1: 8, 2: 8, [SB]: 6}, tighten: {0: 11, 2: 9, [SB]: 7}};
+  const stepOf = (k, li) => typeof STEP[k] === 'number' ? STEP[k] : STEP[k] && li in STEP[k] ? STEP[k][li] : -1;
+  // The next act for the hands, in words: what the plan wants, after what the hands hold now.
+  function guide() {
+    const tool = t => TOOL_ACC[t], d = li => LAYERS[li].depth;
+    const G = {now: '', cur: -1, li: -1, want: null, count: ''};
+    if (!H.clocked) return Object.assign(G, {now: 'Отметьтесь на проходной: E на считывателе у ворот цеха', cur: 0});
+    if (!wp.mod) return Object.assign(G, {cur: 1, now: H.tool ? `Повесьте ${tool(H.tool)} на пояс (Q): комплект берут свободной рукой` : 'Возьмите комплект: E на ящике у стенда разборки'});
+    const P = plan(), h = H.hand;
+    G.cur = stepOf(P.do, P.li); G.li = P.li ?? -1;
+    if (h !== null) {
+      G.li = h;
+      if (P.do === 'on' && P.li === h) return Object.assign(G, {cur: stepOf('on', h), now: `Поставьте ${ACC[LAYERS[h].key]} на место: E на модуле`});
+      return Object.assign(G, {cur: stepOf('off', h), now: `Положите ${ACC[LAYERS[h].key]} на стенд, слой ${d(h)}: E на стенде${h === SB ? ' (или в лоток комплекта)' : ''}`});
+    }
+    if (P.do === 'test') return Object.assign(G, {now: 'Модуль собран: нажмите «Тест» на стенде проверки над модулем (E)'});
+    const L = LAYERS[P.li], name = ACC[L.key];
+    if (P.do === 'loosen' || P.do === 'tighten') {
+      const want = P.do === 'tighten', U = UNIT(L.tool), done = wp.tight[P.li].filter(t => t === want).length;
+      Object.assign(G, {want: want ? 'tight' : 'loose', count: `${done} из ${L.n}`});
+      if (H.tool === L.tool) return Object.assign(G, {now: `${U[0][0].toUpperCase() + U[0].slice(1)} ${GEN[L.key]}: ${want ? 'затянуто' : 'выкручено'} ${done} из ${L.n} — держите E на ${U[1]} или на самой детали`});
+      if (H.at[L.tool] === 'belt') return Object.assign(G, {now: `Возьмите ${tool(L.tool)} с пояса: клавиша ${H.belt.indexOf(L.tool) + 1}`});
+      if (H.tool) return Object.assign(G, {now: `Повесьте ${tool(H.tool)} на пояс (Q): дальше — ${TOOL_LOW[L.tool]}`});
+      return Object.assign(G, {now: `Возьмите ${tool(L.tool)} со щита инструмента: E на его контуре`});
+    }
+    if (H.tool) return Object.assign(G, {now: `Повесьте ${tool(H.tool)} на пояс (Q): чтобы ${P.do === 'off' ? 'снять' : 'взять'} ${name}, нужна свободная рука`});
+    if (P.do === 'off') return Object.assign(G, {now: `Снимите ${name}: E на детали${L.n ? '' : ' (она на защёлках)'}`});
+    return Object.assign(G, {now: wp.at[P.li] === 'kit' ? `Возьмите ${name} из лотка комплекта: E` : `Возьмите ${name} со стенда, слой ${d(P.li)}: E`});
+  }
+  // the shift's order with the marks, for the visor: [short words, done, now]
+  const steps = () => { const G = guide(); return SHIFT.map(([, t], i) => [t, G.cur >= 0 && i < G.cur, i === G.cur]); };
+
+  // The screen «Техкарта СМ-4» over each bench, on a mast over its back board. The bench of your hands has a screen of
+  // its own that follows your work; the others share one screen painted once (the order, no marks): two textures in all.
+  const CARD = {w: 1.1, h: 0.62, x: -0.4, y: 1.26, z: 0.42, px: 720};
+  function paintCard(g, W, H0, G, b) {
+    const k = H0 / 720, sz = n => Math.round(n * k), line = INK.line;
+    g.fillStyle = 'rgba(11,17,23,0.95)'; g.fillRect(0, 0, W, H0);
+    g.strokeStyle = line; g.lineWidth = 2; g.strokeRect(3, 3, W - 6, H0 - 6);
+    text(g, 'ТЕХКАРТА · СИЛОВОЙ МОДУЛЬ СМ-4', sz(26), sz(46), sz(30), INK.calm, {weight: 700});
+    text(g, G ? `станок ${b + 1} · ваш` : 'порядок работы на верстаке', W - sz(26), sz(46), sz(22), INK.dim, {align: 'right'});
+    // the next act
+    g.fillStyle = G ? 'rgba(242,179,61,0.16)' : 'rgba(143,211,224,0.08)'; g.fillRect(sz(16), sz(64), W - sz(32), sz(78));
+    text(g, G ? 'СЕЙЧАС' : 'КАК ЧИТАТЬ', sz(30), sz(92), sz(17), G ? INK.attention : INK.dim, {weight: 700});
+    fitLines(g, G ? G.now + (G.count && !G.now.includes(G.count) ? ` · ${G.count}` : '') : 'Подойдите к своему станку на коврик перед модулем: всё на верстаке и на стенде в пределах руки',
+      sz(30), sz(126), W - sz(60), sz(30), 1, G ? INK.attention : INK.text, 600);
+    // the work of a shift
+    const cx2 = Math.round(W * 0.53);
+    text(g, 'СБОРКА — РАБОТА СМЕНЫ', sz(26), sz(180), sz(19), INK.dim, {weight: 700});
+    let y = sz(212);
+    SHIFT.forEach(([t], i) => {
+      const done = G && G.cur >= 0 && i < G.cur, cur = G && i === G.cur;
+      if (cur) { g.fillStyle = 'rgba(242,179,61,0.18)'; g.fillRect(sz(16), y - sz(22), cx2 - sz(30), sz(31)); }
+      text(g, done ? '✓' : String(i + 1), sz(44), y, sz(19), done ? INK.ok : cur ? INK.attention : INK.dim, {align: 'right', weight: 700});
+      fitLines(g, t + (cur && G.count ? ` · ${G.count}` : ''), sz(56), y, cx2 - sz(80), sz(19), 1, done ? INK.ok : cur ? INK.attention : INK.text, cur ? 700 : 500);
+      y += sz(35);
+    });
+    text(g, 'E — взять, положить, нажать · держать E — крутить · Q — на пояс · 1–4 — с пояса', sz(26), H0 - sz(20), sz(16), INK.dim);
+    // the whole teardown, by Alex's tiers
+    text(g, 'ПОЛНАЯ РАЗБОРКА — ПО ЖЕЛАНИЮ, КАК В АНГАРЕ Т-3', cx2, sz(180), sz(19), INK.dim, {weight: 700});
+    y = sz(210);
+    for (let dd = 1; dd <= 4; dd++) {
+      const ls = WORK.filter(li => LAYERS[li].depth === dd);
+      text(g, `СЛОЙ ${dd}`, cx2, y, sz(17), INK.calm, {weight: 700});
+      const rows = [];
+      const stages = ls.filter(li => LAYERS[li].key.startsWith('stage'));
+      for (const li of ls) {
+        if (stages.length > 1 && li !== stages[0] && stages.includes(li)) continue;
+        const L = LAYERS[li], many = stages.length > 1 && li === stages[0];
+        const what = many ? 'Ключи A, B, C' : L.name, how = L.tool ? `${TOOL_LOW[L.tool]}, ${many ? 'по ' : ''}${L.n} ${UNIT(L.tool)[L.n === 1 ? 2 : L.n < 5 ? 3 : 4]}` : 'на защёлках, без инструмента';
+        // out: none of them in the hull (the stage B of a kit lies in its tray); off: taken off onto the stand or held
+        const set = many ? stages : [li], off = G ? set.filter(x => wp.at[x] === 'stand' || wp.at[x] === 'hand').length : 0, hot = G && set.includes(G.li);
+        const out = G && set.every(x => !inHull(x)), word = many ? 'сняты' : L.key === 'sensor' ? 'снят' : 'снята';
+        rows.push([`${what} — ${how}${out ? ` · ${word}` : off ? ` · снято ${off} из ${set.length}` : ''}`, hot ? INK.attention : out ? INK.ok : INK.text, hot]);
+      }
+      for (const [t, c, hot] of rows) { fitLines(g, t, cx2 + sz(78), y, W - cx2 - sz(100), sz(17), 1, c, hot ? 700 : 500); y += sz(25); }
+      y += sz(6);
+    }
+    fitLines(g, 'Снимать сверху вниз, слой за слоем: деталь ложится на ярус стенда своего слоя. Собирать — в обратном порядке. Комплект сдают таким, каким он пришёл.',
+      cx2, y + sz(4), W - cx2 - sz(26), sz(15), 3, INK.dim, 500);
+    // the module from above, as the worker sees it: the far side up, his right hand (west) to the right
+    const px = sz(290), ox = cx2 + (W - cx2) / 2, oy = H0 - sz(120);
+    const P2 = (x, z) => [ox - x * px, oy - z * px];
+    g.strokeStyle = INK.dim; g.lineWidth = 2; { const [a, c] = P2(MOD.w / 2, MOD.d / 2), [b2, d2] = P2(-MOD.w / 2, -MOD.d / 2); g.strokeRect(a, c, b2 - a, d2 - c); }
+    const colour = {alu: '#b4bcc4', pcb: '#2f7d4f', copper: '#c27a45', black: '#3a4048', blue: '#3f6fb0'};
+    for (const li of byDepth) {
+      const L = LAYERS[li], [[x, , z], [sx, , sz2], mat] = SLOT_BOX[L.key], here = !G || inHull(li);
+      if (!here || L.key === 'cover') continue;
+      const [a, c] = P2(x + sx / 2, z + sz2 / 2), [b2, d2] = P2(x - sx / 2, z - sz2 / 2);
+      g.globalAlpha = 0.75; g.fillStyle = colour[mat] || '#56616c'; g.fillRect(a, c, b2 - a, d2 - c); g.globalAlpha = 1;
+      if (G && li === G.li) { g.strokeStyle = INK.attention; g.lineWidth = 3; g.strokeRect(a, c, b2 - a, d2 - c); }
+    }
+    if (!G || inHull(KI.cover)) { const [a, c] = P2(MOD.w / 2 - 0.01, MOD.d / 2 - 0.01), [b2, d2] = P2(-MOD.w / 2 + 0.01, -MOD.d / 2 + 0.01); g.strokeStyle = G && G.li === KI.cover ? INK.attention : INK.calm; g.lineWidth = 2; g.setLineDash && g.setLineDash([6, 5]); g.strokeRect(a, c, b2 - a, d2 - c); g.setLineDash && g.setLineDash([]); }
+    for (const li of WORK) {
+      if (G && !inHull(li)) continue;
+      FASTEN[LAYERS[li].key].forEach((f, n) => {
+        const [x, y2] = P2(f[0], f[2]), tight = !G || wp.tight[li][n], hot = G && li === G.li && G.want && (G.want === 'tight') !== tight;
+        g.beginPath(); g.arc(x, y2, hot ? sz(7) : sz(4), 0, Math.PI * 2);
+        if (tight) { g.fillStyle = hot ? INK.attention : INK.text; g.fill(); } else { g.strokeStyle = hot ? INK.attention : INK.dim; g.lineWidth = 2; g.stroke(); }
+      });
+    }
+    text(g, 'ВИД СВЕРХУ · ● затянут  ○ выкручен', ox, oy + sz(MOD.d / 2 * 290) + sz(26), sz(14), INK.dim, {align: 'center'});
+  }
+  // a line, cut to `n` lines in `w` (the rest with an ellipsis)
+  function fitLines(g, s, x, y, w, size, n, color, weight) {
+    g.font = `${weight} ${size}px "Segoe UI", "IBM Plex Sans", Inter, Arial, sans-serif`;
+    const out = []; let cur = '';
+    for (const word of String(s).split(' ')) { const t = cur ? cur + ' ' + word : word; if (g.measureText(t).width > w && cur) { out.push(cur); cur = word; } else cur = t; }
+    if (cur) out.push(cur);
+    if (out.length > n) { out.length = n; out[n - 1] += ' …'; }
+    out.forEach((t, i) => text(g, t, x, y + i * size * 1.25, size, color, {weight}));
+    return y + out.length * size * 1.25;
+  }
+  const cardMat = (() => { const p = panel(THREE, CARD.w, CARD.h, CARD.px, {depthTest: true, order: 2}); p.paint((g, W, H0) => paintCard(g, W, H0, null, -1)); return p.mesh.material; })();
+  const live = panel(THREE, CARD.w, CARD.h, CARD.px, {depthTest: true, order: 2});
+  live.mesh.rotation.y = Math.PI; scene.add(live.mesh); live.mesh.visible = false;
+  const cards = benchKit.map((K, b) => {
+    const m = new THREE.Mesh(live.mesh.geometry, cardMat); m.renderOrder = 2; m.frustumCulled = false;
+    m.position.set(BENCH[b].x + CARD.x, 0.9 + CARD.y, BENCH[b].z + CARD.z); m.rotation.y = Math.PI; m.userData = {kind: 'wp', b, what: 'card'};
+    scene.add(m); pick.push(m);
+    put(K.g, CARD.x, 0.9 + 0.05, CARD.z + 0.03, 0.05, 0.1, 0.04, M.steel);   // the mast from the top of the back board
+    put(K.g, CARD.x, CARD.y, CARD.z + 0.02, CARD.w + 0.04, CARD.h + 0.04, 0.02, M.dark);   // the frame of the screen
+    return m;
+  });
+  let cardSig = '', cardAt = -1;
+  // the screen of your bench follows your hands: painted again only when something of the work changed
+  function paintLive() {
+    const b = mine(), on = b >= 0 && !!me();
+    if (b !== cardAt) {
+      cards.forEach((m, i) => { m.visible = !(on && i === b); });
+      cardAt = b; cardSig = '';
+      if (on) { live.mesh.position.copy(cards[b].position); live.mesh.userData = cards[b].userData; }
+      live.mesh.visible = on;
+      const i = pick.indexOf(live.mesh); if (on && i < 0) pick.push(live.mesh); else if (!on && i >= 0) pick.splice(i, 1);
+    }
+    if (!on) return;
+    const sig = [H.clocked, wp.mod, wp.at.join(), wp.tight.map(t => t.map(Number).join('')).join('/'), H.tool, H.belt.join(), H.hand].join('|');
+    if (sig === cardSig) return;
+    cardSig = sig; live.paints = (live.paints || 0) + 1;
+    live.paint((g, W, H0) => paintCard(g, W, H0, guide(), b));
+  }
 
   // ---------- the loader and the two trucks ----------
   const P2 = (x, z) => new V3(x, 0, z);
@@ -649,6 +880,7 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       K.last = own ? null : st;
       for (const t of K.board) show(t.model, !(own && H.at[t.tool] !== 'board'));   // the tool you took is off its board
     });
+    paintLive();
     // what your hands hold, in the first-person view
     for (const [li, g] of inHand) show(g, H.hand === li);
     const belt = H.belt;
@@ -659,6 +891,6 @@ export function buildWorks({THREE, scene, solids, S, shop, district, BENCH, came
       else if (at === 'belt') { g.position.set(-0.3 + belt.indexOf(t) * 0.08, -0.3, -0.55); g.rotation.set(-Math.PI / 2.4, 0, 0); }
     }
   }
-  return {W, H, wp, LAYERS, pick, notes, label, use, press, hold, clock, onEvent, tick, benchKit, me, mine, turnS, steps, handLine, lanes: {supply: SUP, out: OUT},
-    vehicles: [supply, out, fork, tug], N, kits, stageOf, crateSeen};
+  return {W, H, wp, LAYERS, pick, notes, label, use, press, hold, clock, onEvent, tick, benchKit, me, mine, turnS, steps, handLine, guide, plan, SHIFT, live, cards,
+    STAND, TIER, MAT, lanes: {supply: SUP, out: OUT}, vehicles: [supply, out, fork, tug], N, kits, stageOf, crateSeen};
 }
