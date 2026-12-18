@@ -170,8 +170,9 @@ if (V2.on) {
     for (const z of [-2, 6]) box2(-.5, .5, D.up, D.up + .5, z - .5, z + .5, C.fabric, true);
   }
   // engineering: the power plant in the middle (a big cylinder), coolers each side, the five module bays along the walls
-  { const pp = cyl(1.9, 1.9, 3.0, C.steel, 20, g); pp.rotation.x = Math.PI / 2; pp.position.set(0, D.up + 2.2, 25.6); V2.sol.push({ x0: -2.0, x1: 2.0, y0: D.up, y1: D.up + 4.2, z0: 24.0, z1: 27.2 });
-    const core = new T.Mesh(new T.TorusGeometry(1.95, .12, 8, 28), glow(0x7fc8ff, 2)); core.position.set(0, D.up + 2.2, 25.6); g.add(core);
+  // (18.12: the plant moved forward between the coolers, so the module racks aft of it face open floor, rule Х-2)
+  { const pp = cyl(1.9, 1.9, 3.0, C.steel, 20, g); pp.rotation.x = Math.PI / 2; pp.position.set(0, D.up + 2.2, 20.4); V2.sol.push({ x0: -2.0, x1: 2.0, y0: D.up, y1: D.up + 4.2, z0: 18.8, z1: 22.0 });
+    const core = new T.Mesh(new T.TorusGeometry(1.95, .12, 8, 28), glow(0x7fc8ff, 2)); core.position.set(0, D.up + 2.2, 20.4); g.add(core);
     for (const s of [-1, 1]) { for (let i = 0; i < 2; i++) box2(Math.min(s * (R.eng.w - 1.4), s * R.eng.w), Math.max(s * (R.eng.w - 1.4), s * R.eng.w), D.up, D.up + 2.2, 17.4 + i * 3.4, 20.2 + i * 3.4, C.wallD, true); } }
   // forward bay: weapon racks and lockers along the walls; mid bay: eight jump seats a side, two medical beds aft
   for (const s of [-1, 1]) { for (let z = -34.5; z < -22.5; z += 1.5) if (s > 0 || z + 1.2 < -6.95 + AL_OFF.z) box2(Math.min(s * (R.bayF.w - .6), s * R.bayF.w), Math.max(s * (R.bayF.w - .6), s * R.bayF.w), D.low, D.low + 2.2, z, z + 1.2, C.wallD, true); }

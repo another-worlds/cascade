@@ -103,7 +103,8 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
       SH.al.light = new T.PointLight(0xff9a60, .55, 4.5, 1.8); SH.al.light.position.set(-2.1, 3.45, -6.2); g.add(SH.al.light);
       // the cycle panel: on the aft partition inside the airlock, and a twin in the corridor by the door
       SH.al.panels = [];
-      for (const [pos, ry] of [[V(-1.55, 2.25, -7.24), 0], [V(-.735, 2.25, -5.22), Math.PI / 2]]) {
+      // inside the lock on its aft partition, mid-room; the twin on the forward bay's wall beside the docking arm's mouth (18.12)
+      for (const [pos, ry] of [[V(-2.17, 2.25, -7.24), 0], [V(-2.32 - AL_OFF.x, 2.25, -4.75), Math.PI / 2]]) {
         const pg = new T.Group(); pg.position.copy(pos); pg.rotation.y = ry; g.add(pg);
         box(.46, .62, .03, HM.trim, 0, 0, .0, pg);
         const scr = screen(pg, .4, .3, 256, 192, () => {}, V(0, .1, .018), 0); scr.userData.al = 1;

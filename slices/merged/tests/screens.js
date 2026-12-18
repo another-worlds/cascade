@@ -58,4 +58,25 @@ const reach = []; scene.traverse(o => { const id = o.userData && o.userData.pick
   const p = o.getWorldPosition(new T.Vector3()), [yw, pt] = angE(p), d = eye.distanceTo(p); if (d > 1.3 || Math.abs(yw) > 110 || pt < -70 || pt > 60) reach.push(id + ' ' + d.toFixed(2) + ' м ' + yw.toFixed(0) + '° ' + pt.toFixed(0) + '°'); });
 console.log('outlines overlapping', over.length, over.join(', ')); console.log('module panel centre', mc.map(v => v.toFixed(0) + '°').join(' '), 'hidden samples', mpHid); console.log('out of reach', reach.length, reach.slice(0, 6).join(', '));
 const k8 = !over.length && mc[0] >= -60 && mc[1] >= -50 && !mpHid && !reach.length;
-console.log(clip === 0 && hid === 0 && span < 140 && k8 ? 'SCREENS OK' : 'SCREENS FAIL');
+// rule Х-2 of ПВ-031 (the hangars, Alex 17.12: «текст экрана на стене закрывается панелью»): in front of every screen in the
+// world (the cockpit's are checked above) a 60° cone is free: seen from three points 1.8 m out (1.2 m in a ship's room), straight on and 30° to
+// each side, nothing hides any part of it. The screen's own unit and the screens themselves do not count.
+let cone = 0; const coneList = [];
+const ckSet = new Set(ck), ckUnits = s.CK.scr.map(m => m.userData.unit).concat([s.CK.mpanel]);
+for (const m of screens) {
+  const g = m.geometry.parameters; if (g.width < .3 || g.height < .15 || ckSet.has(m) || ckUnits.some(u => u && under(m, u))) continue;
+  const p0 = m.getWorldPosition(new T.Vector3()), n = new T.Vector3(0, 0, 1).transformDirection(m.matrixWorld), up = new T.Vector3(0, 1, 0);
+  const side = new T.Vector3().crossVectors(up, n); if (side.lengthSq() < .01) side.set(1, 0, 0); side.normalize();
+  const inShip = under(m, s.SHIP), root = m.userData.unit || m.parent, R = (inShip ? 1.2 : 1.8) + Math.max(g.width, g.height) * .6;   // in a ship's room you read from closer
+  let bad = null;
+  for (const a of [0, -30, 30]) {
+    const dir = n.clone().multiplyScalar(Math.cos(a * Math.PI / 180)).addScaledVector(side, Math.sin(a * Math.PI / 180)), eyeP = p0.clone().addScaledVector(dir, R);
+    for (const p of samples(m, .12)) { const d = eyeP.distanceTo(p); ray.set(eyeP, p.clone().sub(eyeP).normalize()); ray.far = d;
+      const h = ray.intersectObjects(scene.children, true).filter(solid).find(h => h.object !== m && !under(h.object, root) && !isScreen(h.object) && h.distance < d - .02);
+      if (h) { bad = `${a}° ${name(h.object)} ${JSON.stringify(h.object.geometry.parameters || {}).slice(0, 60)} at ${h.distance.toFixed(2)}/${d.toFixed(2)}`; break; } }
+    if (bad) break;
+  }
+  if (bad) { cone++; coneList.push(`${g.width.toFixed(2)}x${g.height.toFixed(2)} @${p0.toArray().map(v => v.toFixed(1))}: ${bad}`); }
+}
+console.log('world screens with a blocked 60° cone', cone); coneList.slice(0, 12).forEach(l => console.log('  CONE', l));
+console.log(clip === 0 && hid === 0 && span < 140 && k8 && cone === 0 ? 'SCREENS OK' : 'SCREENS FAIL');

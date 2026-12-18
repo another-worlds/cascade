@@ -1,0 +1,10 @@
+[{"name": "hangar", "url": "http://127.0.0.1:8731/#dev", "wait": 6000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; for(let i=0;i<6;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'start'", "wait": 400, "shot": "start"},
+ {"js": "const d=__dev; d.P.pos.set(-10,0,16); d.P.yaw=Math.PI/2+.25; d.P.pitch=.05; for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'board'", "wait": 400, "shot": "board"},
+ {"js": "const d=__dev; d.P.pos.set(-5.6,0,15.3); d.P.yaw=0; d.P.pitch=-.25; for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'console'", "wait": 400, "shot": "console"},
+ {"js": "const d=__dev; d.P.pos.set(20,0,10); d.P.yaw=Math.PI*.75; d.P.pitch=.1; for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'wide'", "wait": 400, "shot": "wide"}
+]},
+{"name": "port", "url": "http://127.0.0.1:8731/#dev&cp=unload", "wait": 6000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; for(let i=0;i<6;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'p0'", "wait": 400, "shot": "player"},
+ {"js": "const d=__dev; d.act('cart'); for(let i=0;i<30;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'cart'", "wait": 400, "shot": "cart"}
+]}]

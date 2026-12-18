@@ -1,0 +1,13 @@
+[{"name": "hub", "url": "http://127.0.0.1:8731/#dev", "wait": 6000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; for(let i=0;i<6;i++) d.tick(1/60); d.P.mode='read'; d.camera.position.set(-12,4,-20); d.camera.lookAt(-24,8,20); d.camera.fov=70; d.camera.updateProjectionMatrix(); for(let i=0;i<12;i++) d.frameNow(); 'back'", "wait": 400, "shot": "backwall"},
+ {"js": "const d=__dev; d.camera.position.set(-5,3,-60); d.camera.lookAt(-40,10,-44); for(let i=0;i<12;i++) d.frameNow(); 'side'", "wait": 400, "shot": "sidewall"},
+ {"js": "const d=__dev; d.camera.position.set(8,2.2,4); d.camera.lookAt(15,8,13); for(let i=0;i<12;i++) d.frameNow(); 'lift'", "wait": 400, "shot": "lift"},
+ {"js": "const d=__dev; d.P.mode='walk'; d.P.pos.set(-5.6,0,15.3); d.P.yaw=0; d.P.pitch=-.35; for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'console'", "wait": 400, "shot": "console"}
+]},
+{"name": "hubload", "url": "http://127.0.0.1:8731/#dev&cp=load", "wait": 6000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; d.act('btn:load'); for(let i=0;i<60*9;i++) d.tick(1/60); d.P.pos.set(-5.6,0,15.3); d.P.yaw=0; d.P.pitch=-.35; for(let i=0;i<3;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'loading'", "wait": 400, "shot": "console-loading"}
+]},
+{"name": "port", "url": "http://127.0.0.1:8731/#dev&cp=unload", "wait": 6000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; for(let i=0;i<6;i++) d.tick(1/60); const P=d.PORT_AT; d.P.mode='read'; d.camera.position.set(P.x+5,P.y+5,P.z+20); d.camera.lookAt(P.x,P.y+12,P.z-86); d.camera.fov=70; d.camera.updateProjectionMatrix(); for(let i=0;i<12;i++) d.frameNow(); 'back'", "wait": 400, "shot": "backwall"},
+ {"js": "const d=__dev, P=d.PORT_AT; d.camera.position.set(P.x+20,P.y+2,P.z+12); d.camera.lookAt(P.x+42,P.y+5,P.z+22); for(let i=0;i<12;i++) d.frameNow(); 'lift'", "wait": 400, "shot": "liftwall"}
+]}]

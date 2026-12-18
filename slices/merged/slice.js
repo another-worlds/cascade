@@ -593,7 +593,8 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
       SH.al.light = new T.PointLight(0xff9a60, .55, 4.5, 1.8); SH.al.light.position.set(-2.1, 3.45, -6.2); g.add(SH.al.light);
       // the cycle panel: on the aft partition inside the airlock, and a twin in the corridor by the door
       SH.al.panels = [];
-      for (const [pos, ry] of [[V(-1.55, 2.25, -7.24), 0], [V(-.735, 2.25, -5.22), Math.PI / 2]]) {
+      // inside the lock on its aft partition, mid-room; the twin on the forward bay's wall beside the docking arm's mouth (18.12)
+      for (const [pos, ry] of [[V(-2.17, 2.25, -7.24), 0], [V(-2.32 - AL_OFF.x, 2.25, -4.75), Math.PI / 2]]) {
         const pg = new T.Group(); pg.position.copy(pos); pg.rotation.y = ry; g.add(pg);
         box(.46, .62, .03, HM.trim, 0, 0, .0, pg);
         const scr = screen(pg, .4, .3, 256, 192, () => {}, V(0, .1, .018), 0); scr.userData.al = 1;
@@ -1056,8 +1057,9 @@ if (V2.on) {
     for (const z of [-2, 6]) box2(-.5, .5, D.up, D.up + .5, z - .5, z + .5, C.fabric, true);
   }
   // engineering: the power plant in the middle (a big cylinder), coolers each side, the five module bays along the walls
-  { const pp = cyl(1.9, 1.9, 3.0, C.steel, 20, g); pp.rotation.x = Math.PI / 2; pp.position.set(0, D.up + 2.2, 25.6); V2.sol.push({ x0: -2.0, x1: 2.0, y0: D.up, y1: D.up + 4.2, z0: 24.0, z1: 27.2 });
-    const core = new T.Mesh(new T.TorusGeometry(1.95, .12, 8, 28), glow(0x7fc8ff, 2)); core.position.set(0, D.up + 2.2, 25.6); g.add(core);
+  // (18.12: the plant moved forward between the coolers, so the module racks aft of it face open floor, rule Х-2)
+  { const pp = cyl(1.9, 1.9, 3.0, C.steel, 20, g); pp.rotation.x = Math.PI / 2; pp.position.set(0, D.up + 2.2, 20.4); V2.sol.push({ x0: -2.0, x1: 2.0, y0: D.up, y1: D.up + 4.2, z0: 18.8, z1: 22.0 });
+    const core = new T.Mesh(new T.TorusGeometry(1.95, .12, 8, 28), glow(0x7fc8ff, 2)); core.position.set(0, D.up + 2.2, 20.4); g.add(core);
     for (const s of [-1, 1]) { for (let i = 0; i < 2; i++) box2(Math.min(s * (R.eng.w - 1.4), s * R.eng.w), Math.max(s * (R.eng.w - 1.4), s * R.eng.w), D.up, D.up + 2.2, 17.4 + i * 3.4, 20.2 + i * 3.4, C.wallD, true); } }
   // forward bay: weapon racks and lockers along the walls; mid bay: eight jump seats a side, two medical beds aft
   for (const s of [-1, 1]) { for (let z = -34.5; z < -22.5; z += 1.5) if (s > 0 || z + 1.2 < -6.95 + AL_OFF.z) box2(Math.min(s * (R.bayF.w - .6), s * R.bayF.w), Math.max(s * (R.bayF.w - .6), s * R.bayF.w), D.low, D.low + 2.2, z, z + 1.2, C.wallD, true); }
@@ -1393,6 +1395,16 @@ function hangarDress(g, o) {
     m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 3; m.castShadow = m.receiveShadow = false; m.userData.haze = 1; g.add(m); }
   for (const [x, y, z, w, h, ry, rx, col, a] of o.beams || []) { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: beamT, color: col, transparent: true, opacity: a, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
     m.geometry.translate(0, -h / 2, 0); m.position.set(x, y, z); m.rotation.set(rx || 0, ry, 0, 'YXZ'); m.renderOrder = 3; m.castShadow = m.receiveShadow = false; m.userData.haze = 1; g.add(m); }
+  // big painted words on the walls and the floor, as in Star Citizen's hangars (Alex 17.12: the hangar's name, «ГРУЗОВОЙ
+  // ЛИФТ», the levels go on the walls and the floor, not on a screen): [text, x, y, z, ry, letter height, colour, rx]
+  for (const [s, x, y, z, ry, hh, col, rx] of o.paint || []) {
+    const fs = 160, mc = TEST ? null : document.createElement('canvas').getContext('2d'); if (mc) mc.font = '700 ' + fs + 'px ' + FT;
+    const mw = mc ? mc.measureText(s).width : 0, cw = Math.ceil((typeof mw === 'number' && mw > 0 ? mw : s.length * fs * .55) + 24);
+    const tex = canvasTex(Math.min(4096, cw), 200, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = col || '#e3b021'; c.font = '700 ' + fs + 'px ' + FT; c.textBaseline = 'middle'; c.fillText(s, 12, h / 2 + 6); });
+    const k = hh * 1.8;   // the plane is 200 px tall, the capitals about 56 % of it
+    const m = new T.Mesh(new T.PlaneGeometry(k * Math.min(4096, cw) / 200, k), new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }));
+    m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0, 'YXZ'); m.renderOrder = 1; m.castShadow = false; g.add(m);
+  }
   // embedded pad-edge lights: small sprites along the cradle outline (one instanced billboard draws them all, 06h)
   for (const [x0, z0, x1, z1, n, c] of o.edge || []) for (let i = 0; i <= n; i++) lamp(g, lerp(x0, x1, i / n), .05, lerp(z0, z1, i / n), c, .35, 2.2);
 }
@@ -1407,6 +1419,9 @@ function hangarDress(g, o) {
     drums: [[-8.2, -18.5]], loaders: [[12.2, -15.5, .4]],
     columns: [[BAY.x0 + .85, -4, Math.PI / 2], [BAY.x1 - .85, -20, -Math.PI / 2]],
     floorNum: [[0, BAY.z0 + 6, Math.PI, 9]], floorWalk: [[-9, 14, Math.PI / 2], [9, -14, Math.PI / 2]], floorWarn: [[12.1, 2.1, 0]],
+    paint: [['ДОК 2', -29.5, 8.5, 19.85, Math.PI, 4.2], ['ДОК 2', BAY.x0 + .15, 12, -44, Math.PI / 2, 4.5], ['ДОК 2', BAY.x1 - .15, 12, -44, -Math.PI / 2, 4.5],
+      ['ГРУЗОВОЙ ЛИФТ Л-2', 15, 9.0, 13.1, Math.PI, .8], ['ГАЛЕРЕЯ · УРОВЕНЬ +5', -6, 6.6, 19.85, Math.PI, .45], ['ПОЛ ДОКА · УРОВЕНЬ 0', -6, 1.7, 19.85, Math.PI, .4],
+      ['ДОК 2', -9, .02, 4, Math.PI / 2, 2.2, '#e3b021', -Math.PI / 2]],
     haze: [[0, .35, BZ, BW - 2, BD - 4, 0xbfd0e0, .05], [0, 1.6, BAY.z0 + 4, BW - 2, 10, 0x8fb4ff, .06]],
     beams: [[0, BAY.y1 - .2, BAY.z0 + .4, BW - 6, BAY.y1, 0, -.5, 0x8fb4ff, .07]],   // the ceiling shafts are 06c's; this is the cold spill from the mouth
     edge: (() => { const c = HUBDOCK.z, L = 36, Wd = 9.2, n = 60;   // round the cradle outline (02-world)
@@ -1661,6 +1676,8 @@ hangarDress(PORT, {
   drums: [[-11, -4]], loaders: [[-15, 16, .3]],
   columns: [[21.97 + PW, -12, -Math.PI / 2]],
   floorNum: [[0, -12.5, 0, 8]], floorWalk: [[9, 21.6, 0]], floorWarn: [[-7, 18, 0]],
+  paint: [['ПЛОЩАДКА 3', 0, 15, PG.z0 + .25, 0, 5], ['КОВШ', -PG.x + .15, 13, -40, Math.PI / 2, 5], ['КОВШ', PG.x - .15, 13, -40, -Math.PI / 2, 5],
+    ['ГРУЗОВОЙ ЛИФТ · СКЛАД', PG.x - .15, 7, 22, -Math.PI / 2, .9], ['УРОВЕНЬ 0', PG.x - .15, 1.8, 10, -Math.PI / 2, .45]],
   haze: [[0, .3, (30 + PG.z0) / 2, 2 * PG.x - 4, 28 - PG.z0, 0xffc890, .045], [0, 1.4, 27, 30, 8, 0xffb070, .05]],
   beams: [[0, PG.y - 4, 30.2, 2 * PG.mx - 4, PG.my - 1, Math.PI, -.5, 0xffc890, .06]],
 });
@@ -1742,37 +1759,53 @@ function drawKiosk(c, w, h) {
     txt(c, 'Дальше: пульт дока 2, за кормой корабля', 24, 140, 24, '#B7C2CA');
   }
 }
+// the dock console (Alex 17.12: «огромные буквы для пульта дока, вместо визуала много текста»): a picture, not a page. The
+// four steps of the haul as icons along the top (done, now, later), the hold seen from above with its two slots and the
+// containers in them (their colour is their seal as far as the crew knows), the crane's progress as a bar, one button.
+// Words only as small captions (13-18 px of a 512 px canvas on a 1.2 m screen).
+function conIcon(c, k, x, y, s, col) {
+  c.save(); c.translate(x, y); c.scale(s / 24, s / 24); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2.2; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath();
+  if (k === 'doc') { c.moveTo(5, 2); c.lineTo(15, 2); c.lineTo(20, 7); c.lineTo(20, 22); c.lineTo(5, 22); c.closePath(); c.moveTo(8, 11); c.lineTo(17, 11); c.moveTo(8, 15); c.lineTo(17, 15); c.moveTo(8, 19); c.lineTo(13, 19); }
+  else if (k === 'crane') { c.moveTo(4, 22); c.lineTo(4, 4); c.lineTo(21, 4); c.moveTo(4, 9); c.lineTo(9, 4); c.moveTo(17, 4); c.lineTo(17, 12); c.rect(13, 12, 8, 6); }
+  else if (k === 'sign') { c.moveTo(3, 21); c.quadraticCurveTo(7, 15, 10, 19); c.quadraticCurveTo(13, 23, 16, 17); c.moveTo(14, 12); c.lineTo(20, 3); c.lineTo(22, 5); c.lineTo(16, 14); c.closePath(); }
+  else if (k === 'ship') { c.moveTo(12, 2); c.lineTo(17, 12); c.lineTo(21, 20); c.lineTo(12, 17); c.lineTo(3, 20); c.lineTo(7, 12); c.closePath(); }
+  else if (k === 'band') { c.rect(4, 6, 16, 12); c.moveTo(8, 6); c.lineTo(8, 2); c.moveTo(16, 6); c.lineTo(16, 2); c.moveTo(8, 18); c.lineTo(8, 22); c.moveTo(16, 18); c.lineTo(16, 22); c.moveTo(8, 12); c.lineTo(11, 15); c.lineTo(16, 9); }
+  c.stroke(); c.restore();
+}
 function drawConsole(c, w, h) {
   const tex = SCR.console && SCR.console.userData.tex; BTN.set(tex, []);
-  scrBase(c, w, h, 'ПУЛЬТ ДОКА 2 · БОРТ К-12', S.loading === 3 ? '#7fd8a0' : '#6DB3C0');
-  if (S.trip === 'back') {
-    txt(c, S.docked ? 'Обратный груз принят: картриджи' : 'Док ждёт К-12 с обратным грузом', 24, 60, 30, '#F3F1EC', 600);
-    txt(c, S.docked ? 'Манипулятор выгружает трюм на площадку' : '', 24, 104, 24, '#B7C2CA'); return;
-  }
-  if (S.loading === 0) {
-    txt(c, S.manifest === 2 ? 'Э-накладная 4471: 4×8 ЕГ → Ковш' : 'Нет накладной', 24, 58, 30, '#F3F1EC', 600);
-    txt(c, S.manifest === 2 ? 'Манипулятор возьмёт платформы со стеллажа' : 'Возьми заказ в терминале у стены', 24, 100, 24, '#B7C2CA');
-    btn(c, tex, 24, 160, w - 48, 86, 'Погрузить через верхний люк', 'load', S.manifest === 2, true);
-  } else if (S.loading === 1 && S.beamLoad) {
-    txt(c, 'Грузишь своим лучом', 24, 58, 30, '#f0b22e', 600);
-    txt(c, 'В трюме ' + PAL.filter(p => p.where === 'hold').length + ' из 2 · манипулятор стоит', 24, 100, 26, '#B7C2CA');
-    txt(c, 'Платформу ставь в ряд до щелчка замков', 24, 140, 22, '#7d8a96');
-  } else if (S.loading === 1) {
-    txt(c, 'Манипулятор работает', 24, 58, 30, '#f0b22e', 600);
-    txt(c, 'Платформа ' + Math.min(2, ARM.done + 1) + ' из 2 · люк открыт', 24, 100, 26, '#B7C2CA');
-    txt(c, 'Пломбы видно на дверях контейнеров', 24, 140, 22, '#7d8a96');
-  } else if (S.loading === 2) {
-    txt(c, 'Груз в трюме. Приёмка: цифровая подпись К-12', 24, 52, 28, '#F3F1EC', 600);
-    const bad = CONT.filter(x => x.broken && S.sealSeen[x.id]);
-    const seen = Object.keys(S.sealSeen).length;
-    txt(c, 'Пломбы осмотрены: ' + seen + ' из 4' + (bad.length ? ' · нарушена: ' + bad.map(x => x.id).join(', ') : ''), 24, 90, 22, bad.length ? '#f08a4b' : '#B7C2CA');
-    txt(c, 'Подпись на браслете: Tab, вкладка «Груз»', 24, 150, 26, '#f0b22e', 600);
-    txt(c, 'Подпись переносит ответственность за груз на борт', 24, 246, 20, '#7d8a96');
+  const ok = '#7fd8a0', now_ = '#f0b22e', dim = '#3b4754', ink = '#e6eef2', mute = '#8b98a3', warn = '#f08a4b';
+  c.fillStyle = '#0b1118'; c.fillRect(0, 0, w, h); c.fillStyle = S.loading === 3 ? ok : '#6DB3C0'; c.fillRect(0, 0, w, 4);
+  txt(c, 'ДОК 2 · К-12', 14, 10, 15, mute, 600);
+  if (S.trip === 'back') {   // the return: the crane takes the cartridges off; the hold drawn below shows what is left
+    conIcon(c, 'crane', 18, 40, 36, S.docked ? now_ : dim); txt(c, S.docked ? 'выгрузка картриджей' : 'ждём К-12', 66, 50, 17, ink, 600);
   } else {
-    txt(c, S.accept === 'clause' ? 'Принято с оговоркой' : 'Принято без замечаний', 24, 58, 30, '#7fd8a0', 600);
-    txt(c, S.accept === 'clause' ? 'В накладной: пломба ' + CONT.find(x => x.broken).id + ' нарушена до погрузки' : 'Пломбы считаются целыми', 24, 100, 24, '#B7C2CA');
-    txt(c, 'Выход по запросу пилота: R в кресле', 24, 140, 24, '#B7C2CA');
+    // the steps: order, loading, acceptance, departure
+    const st = [['doc', 'заказ', S.manifest === 2 ? 2 : 1], ['crane', 'погрузка', S.loading >= 2 ? 2 : S.loading === 1 ? 1 : S.manifest === 2 ? 1 : 0],
+      ['sign', 'приёмка', S.accept ? 2 : S.loading === 2 ? 1 : 0], ['ship', 'вылет', S.clear ? 2 : S.accept ? 1 : 0]];
+    st.forEach(([k, n, v], i) => { const x = 22 + i * 122, col = v === 2 ? ok : v === 1 ? now_ : dim;
+      if (i) { c.fillStyle = v ? col : dim; c.fillRect(x - 70, 54, 58, 2); }
+      conIcon(c, k, x, 36, 36, col); txt(c, n, x - 4, 78, 13, v ? col : mute, 600);
+      if (v === 2) { c.strokeStyle = ok; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + 30, 36); c.lineTo(x + 34, 41); c.lineTo(x + 42, 31); c.stroke(); } });
   }
+  // the hold from above: the hull's sides, the ramp at the bottom, two slots; the containers by their seal
+  const hx = 150, hy = 104, hw = 212, hh = 136;
+  c.strokeStyle = '#5d6b78'; c.lineWidth = 2; c.beginPath(); c.moveTo(hx, hy + hh); c.lineTo(hx, hy + 18); c.lineTo(hx + 20, hy); c.lineTo(hx + hw - 20, hy); c.lineTo(hx + hw, hy + 18); c.lineTo(hx + hw, hy + hh); c.stroke();
+  c.fillStyle = SH.ramp > .5 ? '#c9a32a' : dim; c.fillRect(hx + 50, hy + hh, hw - 100, 8 + 14 * clamp(SH.ramp, 0, 1));   // the ramp, longer when down
+  for (let i = 0; i < 2; i++) {
+    const sx = hx + 18 + i * 96, sy = hy + 26; c.strokeStyle = '#63d3d8'; c.setLineDash([5, 4]); c.strokeRect(sx, sy, 80, 96); c.setLineDash([]);
+    const p = PAL.concat(BACK).find(q => q.where === 'hold' && q.slot === i);
+    if (p && p.cs) p.cs.forEach((x, j) => { const bad = x.broken && (S.sealSeen[x.id] || S.scan === 2); c.fillStyle = bad ? warn : x.cond < .95 ? now_ : '#2f7f86'; c.fillRect(sx + 8, sy + 8 + j * 44, 64, 36); txt(c, x.id, sx + 14, sy + 18 + j * 44, 14, '#0b1118', 700, FM); });
+    else if (p) { c.fillStyle = '#56616b'; c.fillRect(sx + 8, sy + 8, 64, 80); }
+  }
+  // the crane's progress under the hold, and what to do now
+  const n = PAL.filter(p => p.where === 'hold').length;
+  if (S.trip !== 'back' && S.loading === 1) { c.fillStyle = dim; c.fillRect(hx, 262, hw, 8); c.fillStyle = now_; c.fillRect(hx, 262, hw * Math.min(1, (S.beamLoad ? n : ARM.done) / 2), 8); txt(c, (S.beamLoad ? 'луч' : 'кран') + ' · ' + n + '/2', hx, 274, 13, now_, 600); }
+  if (S.trip !== 'back' && S.loading === 0) btn(c, tex, 380, 120, 118, 110, 'ПОГРУЗКА', 'load', S.manifest === 2, true);
+  if (S.trip !== 'back' && S.loading === 0 && S.manifest !== 2) { conIcon(c, 'doc', 22, 150, 40, warn); txt(c, 'нет', 22, 196, 13, warn, 600); }
+  if (S.trip !== 'back' && S.loading === 2) { conIcon(c, 'band', 400, 130, 44, now_); txt(c, 'подпись', 392, 182, 14, now_, 600); txt(c, 'Tab · Груз', 388, 200, 13, mute, 500); }
+  if (S.accept) { txt(c, S.accept === 'clause' ? 'с оговоркой' : 'принято', 384, 150, 16, S.accept === 'clause' ? warn : ok, 700); }
+  if (S.loading === 3 && !S.clear) { conIcon(c, 'ship', 400, 190, 32, now_); txt(c, 'R в кресле', 384, 228, 13, mute, 500); }
 }
 function drawPortTerm(c, w, h) {
   const tex = SCR.portTerm && SCR.portTerm.userData.tex; BTN.set(tex, []);
@@ -8399,9 +8432,11 @@ function hud(dt) {
     const el = $('obj'); el.hidden = P.mode === 'seat';
     if (OBJ_KEY && OBJ_KEY.split('·')[0] !== key.split('·')[0]) { el.classList.remove('new'); void el.offsetWidth; el.classList.add('new'); }
     OBJ_KEY = key; el.innerHTML = `<small>${o.s.toUpperCase()}</small><b>${o.t}</b>${o.i ? `<i>${o.i}</i>` : ''}`;
+    hud.objT = now; el.classList.remove('mini');
   }
   { const inSeat = P.mode === 'seat'; $('obj').hidden = inSeat; $('comms').style.visibility = inSeat ? 'hidden' : '';   // in the seat the task and the radio live on the hologram and the comm screen, never on the glass
     if (inSeat !== hud.seatWas) { hud.seatWas = inSeat; if (!inSeat) OBJ_KEY = ''; } }
+  { const mini = now - (hud.objT || 0) > 8; const el = $('obj'); if (el.classList.contains('mini') !== mini) el.classList.toggle('mini', mini); }   // folds to its title after 8 s
   const wp = $('wp');
   if (o.at && !S.ended && !FOOT.wristOn) {   // the band's route tab has the distance while it is up
     const st = $('view').getBoundingClientRect ? $('view').getBoundingClientRect() : { width: 1280, height: 720 };

@@ -98,9 +98,11 @@ function hud(dt) {
     const el = $('obj'); el.hidden = P.mode === 'seat';
     if (OBJ_KEY && OBJ_KEY.split('·')[0] !== key.split('·')[0]) { el.classList.remove('new'); void el.offsetWidth; el.classList.add('new'); }
     OBJ_KEY = key; el.innerHTML = `<small>${o.s.toUpperCase()}</small><b>${o.t}</b>${o.i ? `<i>${o.i}</i>` : ''}`;
+    hud.objT = now; el.classList.remove('mini');
   }
   { const inSeat = P.mode === 'seat'; $('obj').hidden = inSeat; $('comms').style.visibility = inSeat ? 'hidden' : '';   // in the seat the task and the radio live on the hologram and the comm screen, never on the glass
     if (inSeat !== hud.seatWas) { hud.seatWas = inSeat; if (!inSeat) OBJ_KEY = ''; } }
+  { const mini = now - (hud.objT || 0) > 8; const el = $('obj'); if (el.classList.contains('mini') !== mini) el.classList.toggle('mini', mini); }   // folds to its title after 8 s
   const wp = $('wp');
   if (o.at && !S.ended && !FOOT.wristOn) {   // the band's route tab has the distance while it is up
     const st = $('view').getBoundingClientRect ? $('view').getBoundingClientRect() : { width: 1280, height: 720 };

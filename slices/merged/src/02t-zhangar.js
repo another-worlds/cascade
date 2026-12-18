@@ -58,6 +58,16 @@ function hangarDress(g, o) {
     m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 3; m.castShadow = m.receiveShadow = false; m.userData.haze = 1; g.add(m); }
   for (const [x, y, z, w, h, ry, rx, col, a] of o.beams || []) { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: beamT, color: col, transparent: true, opacity: a, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
     m.geometry.translate(0, -h / 2, 0); m.position.set(x, y, z); m.rotation.set(rx || 0, ry, 0, 'YXZ'); m.renderOrder = 3; m.castShadow = m.receiveShadow = false; m.userData.haze = 1; g.add(m); }
+  // big painted words on the walls and the floor, as in Star Citizen's hangars (Alex 17.12: the hangar's name, «ГРУЗОВОЙ
+  // ЛИФТ», the levels go on the walls and the floor, not on a screen): [text, x, y, z, ry, letter height, colour, rx]
+  for (const [s, x, y, z, ry, hh, col, rx] of o.paint || []) {
+    const fs = 160, mc = TEST ? null : document.createElement('canvas').getContext('2d'); if (mc) mc.font = '700 ' + fs + 'px ' + FT;
+    const mw = mc ? mc.measureText(s).width : 0, cw = Math.ceil((typeof mw === 'number' && mw > 0 ? mw : s.length * fs * .55) + 24);
+    const tex = canvasTex(Math.min(4096, cw), 200, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = col || '#e3b021'; c.font = '700 ' + fs + 'px ' + FT; c.textBaseline = 'middle'; c.fillText(s, 12, h / 2 + 6); });
+    const k = hh * 1.8;   // the plane is 200 px tall, the capitals about 56 % of it
+    const m = new T.Mesh(new T.PlaneGeometry(k * Math.min(4096, cw) / 200, k), new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }));
+    m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0, 'YXZ'); m.renderOrder = 1; m.castShadow = false; g.add(m);
+  }
   // embedded pad-edge lights: small sprites along the cradle outline (one instanced billboard draws them all, 06h)
   for (const [x0, z0, x1, z1, n, c] of o.edge || []) for (let i = 0; i <= n; i++) lamp(g, lerp(x0, x1, i / n), .05, lerp(z0, z1, i / n), c, .35, 2.2);
 }
@@ -72,6 +82,9 @@ function hangarDress(g, o) {
     drums: [[-8.2, -18.5]], loaders: [[12.2, -15.5, .4]],
     columns: [[BAY.x0 + .85, -4, Math.PI / 2], [BAY.x1 - .85, -20, -Math.PI / 2]],
     floorNum: [[0, BAY.z0 + 6, Math.PI, 9]], floorWalk: [[-9, 14, Math.PI / 2], [9, -14, Math.PI / 2]], floorWarn: [[12.1, 2.1, 0]],
+    paint: [['ДОК 2', -29.5, 8.5, 19.85, Math.PI, 4.2], ['ДОК 2', BAY.x0 + .15, 12, -44, Math.PI / 2, 4.5], ['ДОК 2', BAY.x1 - .15, 12, -44, -Math.PI / 2, 4.5],
+      ['ГРУЗОВОЙ ЛИФТ Л-2', 15, 9.0, 13.1, Math.PI, .8], ['ГАЛЕРЕЯ · УРОВЕНЬ +5', -6, 6.6, 19.85, Math.PI, .45], ['ПОЛ ДОКА · УРОВЕНЬ 0', -6, 1.7, 19.85, Math.PI, .4],
+      ['ДОК 2', -9, .02, 4, Math.PI / 2, 2.2, '#e3b021', -Math.PI / 2]],
     haze: [[0, .35, BZ, BW - 2, BD - 4, 0xbfd0e0, .05], [0, 1.6, BAY.z0 + 4, BW - 2, 10, 0x8fb4ff, .06]],
     beams: [[0, BAY.y1 - .2, BAY.z0 + .4, BW - 6, BAY.y1, 0, -.5, 0x8fb4ff, .07]],   // the ceiling shafts are 06c's; this is the cold spill from the mouth
     edge: (() => { const c = HUBDOCK.z, L = 36, Wd = 9.2, n = 60;   // round the cradle outline (02-world)

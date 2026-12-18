@@ -151,12 +151,15 @@ code,kbd{font:13px "IBM Plex Mono",monospace;background:rgba(255,255,255,.06);bo
 .crit b{display:block;margin-bottom:4px}
 .crit .was{color:var(--muted);font-size:15px}
 .crit .now{margin-top:6px}
-/* wave 1 (combat): every in-game text on the HUD is 20-24 px at 1920x1080, as on the visor (src/06j-combat.js, VF) */
-.line,.focus,.lockhint{font-size:20px}
-.obj{max-width:min(46vw,540px)} .obj small{font-size:20px} .obj b{font-size:22px} .obj i{font-size:20px}
-.comms{max-width:min(50vw,560px)} .comms b{font-size:20px} .comms p{font-size:21px}
-.wp span{font-size:20px;left:-60px;width:120px} .pip span{font-size:20px}
-.charge b{font-size:20px} .fly span{font-size:20px} .keys,.keys button{font-size:20px}
+/* 18.12 (Alex, a third time: «гигантский текст слева вверху»; rule 6 of HANDOVER): small plaques, not banners. The task
+   line shows in full for 8 s after it changes, then folds to its title alone, faint; the whole of it is on the wristband's
+   route tab (Tab). 13-16 px at 1920x1080, as Star Citizen's visor notes. */
+.line,.focus,.lockhint{font-size:16px}
+.obj{max-width:min(34vw,380px);padding:5px 10px 6px;transition:opacity .8s} .obj small{font-size:12px} .obj b{font-size:16px} .obj i{font-size:14px}
+.obj.mini{opacity:.55} .obj.mini small,.obj.mini i{display:none} .obj.mini b{font-size:14px}
+.comms{max-width:min(36vw,420px)} .comms b{font-size:12px} .comms p{font-size:15px}
+.wp span{font-size:13px;left:-50px;width:100px} .pip span{font-size:13px}
+.charge b{font-size:15px} .fly span{font-size:14px} .keys,.keys button{font-size:14px}
 /* ПВ-033 П0: the scene takes the whole window (a 1920x1080 screen gives 1920x1080, not 1920x820), and the helmet visor is
    its own layer drawn pixel for pixel over the frame (src/06j-combat.js, «the visor») */
 .stage{height:100vh;height:100svh;max-height:none}
