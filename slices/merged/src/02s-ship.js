@@ -12,7 +12,8 @@ SH.rampPiv = new T.Group(); SH.holdLight = new T.PointLight(0xffe2bf, 0, 16, 1.6
 const CK_OFF = V(0, 6.9, -31.1), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
 // the airlock's frame, the same trick: v2 carries the old lock (floor 1.24, inner door x -.8, centre z -6.18) to the forward bay's
 // port wall on the lower deck (floor 2.7, the wall's inner face x -2.34 where the old corridor's was -.74, z -30): 06m's cycle, 06l's tube, tug and boarders keep their old numbers
-const AL_OFF = V(-1.6, 1.46, -23.82), ALROOT = new T.Group(); ALROOT.position.copy(AL_OFF); SHIP.add(ALROOT);
+// 18.12: the lock sits 5 m out on the docking arm from the forward bay (02s6), so a docked 37 m pirate clears the hull
+const AL_OFF = V(-6.6, 1.46, -23.82), ALROOT = new T.Group(); ALROOT.position.copy(AL_OFF); SHIP.add(ALROOT);
 const alS = b => Object.assign(b, { x0: b.x0 + AL_OFF.x, x1: b.x1 + AL_OFF.x, y0: b.y0 + AL_OFF.y, y1: b.y1 + AL_OFF.y, z0: b.z0 + AL_OFF.z, z1: b.z1 + AL_OFF.z, al: true });
 HOLD[0].set(-2.4, 3.35, 25.8); HOLD[1].set(2.4, 3.35, 25.8);   // v2: the two slots by the ramp in its hold (02s6)
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }

@@ -30,7 +30,7 @@ put(-.3, 2.7, -24.0, Math.PI / 2); l = walk(2);
 ok(l.x > -1.0 + .15 && l.x < -.6 + .15 && Math.abs(l.y - 2.7) < .05, 'nobody walks under the stair: stopped at x ' + l.x.toFixed(2));
 // the airlock: its inner door in the forward bay's port wall opens for you, the room is walkable to the outer hatch
 const A = s.AL_OFF;   // the lock's frame (02s ALROOT): its outer hatch at old x -3.3
-put(0, 2.7, -6.175 + A.z, Math.PI / 2); l = walk(3);
+put(0, 2.7, -6.175 + A.z, Math.PI / 2); l = walk(5);   // through the docking arm (5 m since 18.12)
 ok(l.x < -2.9 + A.x && l.x > -3.8 + A.x && Math.abs(l.y - 2.7) < .05, 'into the airlock to its outer hatch: x ' + l.x.toFixed(2) + ' (hatch at ' + (-3.3 + A.x).toFixed(2) + ')');
 console.log(fails.length ? 'V2WALK FAIL ' + fails.length : 'V2WALK OK');
 process.exitCode = fails.length ? 1 : 0;

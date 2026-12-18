@@ -31,12 +31,16 @@ if (V2.on) {
   }
   const MATS = [paint, dark, mid, amber, glassV];
   // a loft for one side through the stations; the faces are sorted into the materials; flat shading
-  function loft2(stations, sx, section, matFn, caps = true, capB = caps) {
+  // hole (port side only): [y0, y1, z0, z1] of the docking arm (02s6): the faces it crosses are left out, V2.hole gets their extent
+  function loft2(stations, sx, section, matFn, caps = true, capB = caps, hole = null) {
     const S = stations.map(st => section(st).map(([x, y]) => V(sx * x, y, st.z)));
     const tris = MATS.map(() => []);
     const add = (mi, a, b, c) => tris[mi].push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     for (let k = 0; k < S.length - 1; k++) for (let j = 0; j < S[k].length - 1; j++) {
       const a = S[k][j], b = S[k][j + 1], c = S[k + 1][j + 1], d = S[k + 1][j], mi = matFn(k, j);
+      if (hole && sx < 0) { const q = [a, b, c, d], y0 = Math.min(...q.map(p => p.y)), y1 = Math.max(...q.map(p => p.y)), z0 = Math.min(...q.map(p => p.z)), z1 = Math.max(...q.map(p => p.z));
+        if (y1 > hole[0] && y0 < hole[1] && z1 > hole[2] && z0 < hole[3]) { const H = V2.hole = V2.hole || { y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9, x0: 1e9, x1: -1e9 };
+          H.y0 = Math.min(H.y0, y0); H.y1 = Math.max(H.y1, y1); H.z0 = Math.min(H.z0, z0); H.z1 = Math.max(H.z1, z1); for (const p of q) { H.x0 = Math.min(H.x0, p.x); H.x1 = Math.max(H.x1, p.x); } continue; } }
       if (sx < 0) { add(mi, a, d, c); add(mi, a, c, b); } else { add(mi, a, b, c); add(mi, a, c, d); }   // faces point out
     }
     for (const [R, back] of [[S[0], false], [S[S.length - 1], true]]) { if (back ? !capB : !caps) continue;
@@ -51,7 +55,9 @@ if (V2.on) {
   // the body to the hold's aft end (z 34) is open at the back: the ramp drops out of it; over the opening the tail's upper
   // half carries the main engine (the rows from z 34 on, cut at the hold's ceiling)
   const iT = K.body.findIndex(st => st.z >= 34 - .01), BODY = K.body.slice(0, iT + 1);
-  for (const sx of [-1, 1]) loft2(BODY, sx, sec2, matOf, true, false);
+  // the docking arm (02s6, 18.12) leaves the port side at the lock: lower deck, z round AL_OFF.z - 6.18
+  const ARM_HOLE = [AL_OFF.y + 1.24 - .45, AL_OFF.y + 1.24 + 2.7, AL_OFF.z - 6.175 - 1.05, AL_OFF.z - 6.175 + 1.05];
+  for (const sx of [-1, 1]) loft2(BODY, sx, sec2, matOf, true, false, ARM_HOLE);
   { const TAIL = K.body.slice(iT).map(st => { const yb = Math.max(st.yb, 8.0), h = st.yt - yb; return Object.assign({}, st, { yb, cb: Math.min(st.cb, h * .2), ym: yb + h * .3 }); });
     for (const sx of [-1, 1]) loft2(TAIL, sx, sec2, (k, j) => j <= 3 ? 1 : j === 4 ? 3 : 0, true, true); }
   // ---------- the side nacelles: eight-sided boxes on their own centre line, intake forward, exhausts aft ----------

@@ -131,7 +131,20 @@ if (V2.on) {
     box2(X0, X1, Y0, Y1, Z0 - .2, Z0, C.wallD, true); box2(X0, X1, Y0, Y1, Z1, Z1 + .2, C.wallD, true);
     const hz0 = -6.75 + o.z, hz1 = -5.6 + o.z, hy = 3.3 + o.y;
     box2(X0 - .2, X0, Y0, Y1, Z0, hz0, C.wallD, true); box2(X0 - .2, X0, Y0, Y1, hz1, Z1, C.wallD, true); box2(X0 - .2, X0, hy, Y1, hz0, hz1, C.wallD);
-    V2.walk.push({ x0: X0, x1: X1 + .1, z0: Z0, z1: Z1, h: Y0 }, { x0: X1, x1: -R.bayF.w + .35, z0: hz0 + .05, z1: hz1 - .05, h: Y0 }); }
+    V2.walk.push({ x0: X0, x1: X1 + .1, z0: Z0, z1: Z1, h: Y0 }, { x0: X1, x1: -R.bayF.w + .35, z0: hz0 + .05, z1: hz1 - .05, h: Y0 });
+    // the docking arm (18.12): a 5 m corridor from the forward bay's port wall out to the lock, so a docked pirate's wing and
+    // engine boom clear the hull; floor, roof and walls are its outside too, an amber strip along its roof inside
+    const A0 = X1, A1 = -R.bayF.w - .15, az0 = hz0 - .3, az1 = hz1 + .3, ay1 = Y0 + 2.35;
+    box2(A0, A1, Y0 - .3, Y0, az0 - .15, az1 + .15, C.floor); box2(A0, A1, ay1, ay1 + .2, az0 - .15, az1 + .15, C.wallD);
+    box2(A0, A1, Y0, ay1, az0 - .15, az0, C.wallD, true); box2(A0, A1, Y0, ay1, az1, az1 + .15, C.wallD, true);
+    box2(A0, A1, ay1 - .04, ay1, (az0 + az1) / 2 - .08, (az0 + az1) / 2 + .08, C.light).castShadow = false;
+    // the collar housing: the hull's skin is cut round the arm (02s5 V2.hole); four blocks close it round the corridor
+    if (V2.hole) { const H = V2.hole, hx0 = H.x0 - .06, hx1 = Math.max(H.x1, A1);
+      box2(hx0, hx1, H.y0, Y0 - .3, H.z0, H.z1, C.wallD); box2(hx0, A1, ay1 + .2, H.y1, H.z0, H.z1, C.wallD);
+      box2(hx0, A1, Y0 - .3, ay1 + .2, H.z0, az0 - .15, C.wallD); box2(hx0, A1, Y0 - .3, ay1 + .2, az1 + .15, H.z1, C.wallD); }
+    for (const x of [A0 + .4, A1 - .6]) { box2(x - .12, x + .12, Y0 - .45, Y0 - .3, az0 - .3, az1 + .3, C.orange); box2(x - .12, x + .12, ay1 + .2, ay1 + .35, az0 - .3, az1 + .3, C.orange);   // the collar rings at both ends, outside the walls
+      box2(x - .12, x + .12, Y0 - .45, ay1 + .35, az0 - .3, az0 - .15, C.orange); box2(x - .12, x + .12, Y0 - .45, ay1 + .35, az1 + .15, az1 + .3, C.orange); }
+  }
   // ---------- furniture, first pass ----------
   // bridge: two seats, consoles each side; support stations: two consoles a side with seats
   for (const x of [-1.0, 1.0]) { box2(x - .35, x + .35, D.up, D.up + .5, -45.4, -44.8, C.trim, true); box2(x - .35, x + .35, D.up + .5, D.up + 1.4, -44.8, -44.6, C.fabric); }

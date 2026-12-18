@@ -453,7 +453,8 @@ function portalHide(cam = camera) {
   if (!PORTAL.on) return;
   portalShow();
   const c = V().copy(cam.getWorldPosition(_pc)); SHIP.worldToLocal(c); const H = PORTAL.hull;
-  const inside = Math.abs(c.x) < (c.y > 8 ? H.x : H.xLow + .6) && c.y > H.y0 && c.y < H.y1 && c.z > H.z0 && c.z < H.z1;
+  const arm = c.x > AL_OFF.x - 3.6 && c.x < 0 && Math.abs(c.z - (AL_OFF.z - 6.18)) < 1.6 && c.y < 7.8;   // in the docking arm or the lock: inside too
+  const inside = arm || Math.abs(c.x) < (c.y > 8 ? H.x : H.xLow + .6) && c.y > H.y0 && c.y < H.y1 && c.z > H.z0 && c.z < H.z1;
   cam.updateMatrixWorld(); PORTAL.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); PORTAL.fr.setFromProjectionMatrix(PORTAL.m4);
   if (inside) {
     // one deck hides the other unless a hole between them is near (5 m round the stair's well and each lift shaft)

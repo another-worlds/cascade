@@ -85,50 +85,83 @@ function segDist(a, b, c) {
 const PCOL = { rust: 0x8a4a2a, primer: 0x6e7168, green: 0x5d6b4f, patch: 0xb8a23a, dark: 0x2a2a28, blue: 0x3d6aa0 };
 const CY = (r1, r2, h, x, y, z, col, rx = Math.PI / 2, ry = 0, rz = 0, seg = 10) => ({ geo: new T.CylinderGeometry(r1, r2, h, seg), m: PM(x, y, z, rx, ry, rz), col });
 const CN = (r, h, x, y, z, col, seg = 10) => ({ geo: new T.ConeGeometry(r, h, seg), m: PM(x, y, z, Math.PI / 2), col });
+// ---------- the pirates' hulls: lofted over their stations (02s0 SHAPE.cutlass, SHAPE.raider), flat colours, no textures ----------
+// The same way as the K-12 (02s5): a half cross-section per station, the stations joined by flat faces, both sides. The
+// section: a flat belly, a chamfer, a flat side, a roof chamfer, a flat roof. Faces come out as parts for mergeParts (one
+// buffer with a colour and a glow channel per vertex), so the pirates keep the traffic material (06f trafMat).
+function pirSec(st) { const { w, yb, yt, cb, ym, ct } = st; return [[0, yb], [w * .72, yb], [w, yb + cb], [w, ym], [w - ct, yt], [0, yt]]; }
+// col(k, j, st): the colour of station gap k, section segment j (0 belly, 1 belly chamfer, 2 side, 3 roof chamfer, 4 roof)
+function pirLoft(P, stations, col, cx = 0, cy = 0, caps = [true, true]) {
+  for (const sx of [-1, 1]) {
+    const S = stations.map(st => pirSec(st).map(([x, y]) => V(cx + sx * x, cy + y, st.z)));
+    const tri = new Map(), add = (c, a, b, d) => { if (!tri.has(c)) tri.set(c, []); tri.get(c).push(a.x, a.y, a.z, b.x, b.y, b.z, d.x, d.y, d.z); };
+    for (let k = 0; k < S.length - 1; k++) for (let j = 0; j < S[k].length - 1; j++) {
+      const a = S[k][j], b = S[k][j + 1], c = S[k + 1][j + 1], d = S[k + 1][j], cc = col(k, j, stations[k]);
+      if (sx > 0) { add(cc, a, c, b); add(cc, a, d, c); } else { add(cc, a, b, c); add(cc, a, c, d); }   // faces point out (nose +z)
+    }
+    for (const [i, back] of [[0, false], [S.length - 1, true]]) { if (!caps[back ? 1 : 0]) continue;
+      const R = S[i], m = R.reduce((v, p) => v.add(p), V()).divideScalar(R.length), cc = col(back ? -2 : -1, 0, stations[i]);
+      for (let j = 0; j < R.length - 1; j++) { if ((sx > 0) !== back) add(cc, m, R[j + 1], R[j]); else add(cc, m, R[j], R[j + 1]); } }
+    for (const [c, arr] of tri) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
+      const e = c === PCOL.glass ? 0x1a3040 : 0; P.push({ geo: g, m: PM(), col: c, emi: e, ei: .6 }); }
+  }
+}
+// a flat plate from a 2D outline: in the x-z plane at height y (a wing), or in the z-y plane at x (a fin)
+function pirPlate(P, pts, t, col, plane, at) {
+  const sh = new T.Shape(); pts.forEach(([u, v], i) => i ? sh.lineTo(u, v) : sh.moveTo(u, v));
+  const g = new T.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); g.translate(0, 0, -t / 2);
+  const m = plane === 'xz' ? PM(0, at, 0, Math.PI / 2, 0, 0) : PM(at, 0, 0, 0, -Math.PI / 2, 0);   // xz: (u, v) -> (x, z); zy: (u, v) -> (z, y)
+  P.push({ geo: g.toNonIndexed(), m, col });
+}
+PCOL.hull = 0x26282b; PCOL.mid = 0x4a4e53; PCOL.red = 0x9b2a1f; PCOL.glass = 0x0c1820;
 // nose toward +z (Object3D.lookAt convention), sizes in metres
 const PIR_GEO = {
-  // «Жадный»: a salvage tug with a claw, an interdictor dish bolted on top, four engines that do not match
+  // «Жадный»: the boarding ship after the Cutlass Black, black with red, primer patches welded over old damage; the
+  // interdiction emitter on its roof (the thing that pulls the K-12 out of the jump, ПВ-033), its nozzles mismatched
   tug: () => {
-    const P = [];
-    P.push(BX(8, 5, 16, 0, 0, 0, PCOL.rust)); P.push(BX(8.1, 1.2, 6, 0, 1.4, -3, PCOL.primer));
-    P.push(BX(5, 3, 5, 0, 3.6, 4, PCOL.primer)); P.push(BX(4, .8, .12, 0, 4.1, 6.56, 0x15120f, 0xffb070, 1.6));
+    const P = [], K = SHAPE.cutlass;
+    pirLoft(P, K.body, (k, j, st) => k < 0 ? (k === -2 ? PCOL.mid : PCOL.hull) : st.glass && j >= 3 ? PCOL.glass : j === 2 && k >= 3 ? PCOL.red : j <= 1 ? PCOL.mid : PCOL.hull);
     for (const s of [-1, 1]) {
-      P.push(BX(1.2, 1.2, 9, s * 3.2, -1.2, 11.5, PCOL.dark, 0, 1, 0, -s * .12)); P.push(BX(1.8, 1.8, 1.6, s * 2.5, -1.2, 16.2, PCOL.patch, 0, 1, 0, -s * .5));
-      P.push(BX(.2, 3, 4.5, s * 4.08, .2, 2 + s, s < 0 ? PCOL.green : PCOL.patch));
+      pirLoft(P, K.booms.st, (k, j) => k < 0 ? PCOL.mid : j === 2 && k === 1 ? PCOL.red : j === 4 ? PCOL.mid : PCOL.hull, s * K.booms.x, 0);
+      pirPlate(P, K.wing.map(([x, z]) => [s * x, z]), .35, PCOL.hull, 'xz', K.wingY);
+      pirPlate(P, K.wing.slice(2).concat([[K.wing[3][0] - 1.6, K.wing[3][1] + .2], [K.wing[2][0] - 1.6, K.wing[2][1] - .3]]).map(([x, z]) => [s * x, z]), .4, PCOL.red, 'xz', K.wingY);   // the red tips
+      pirPlate(P, K.fin, .3, s < 0 ? PCOL.hull : PCOL.primer, 'zy', s * K.booms.x);   // one fin swapped for a primer spare
+      K.engines.forEach(([x, y, r], i) => { P.push(CY(r * 1.05, r * 1.2, 1.2, s * x, y, -19.4, i ? PCOL.dark : PCOL.mid)); P.push(BX(r * 1.6, r * 1.6, .1, s * x, y, -20.05, 0x15120f, 0xff8a3a, 2.6)); });
+      P.push(BX(.4, 1.1, .5, s * 2.6, -3.0, 6, PCOL.dark)); P.push(BX(.4, 1.1, .5, s * 2.6, -3.0, -7, PCOL.dark));   // the gear
+      P.push(BX(.06, 2.2, 1.3, s * 4.08, -.4, -3.8, PCOL.primer));                                                    // the side hatches' frames
     }
-    P.push(BX(.6, 3.4, .6, -2.4, 4.2, -3, PCOL.dark)); P.push(CY(3.4, 1.0, 1.0, -2.4, 6.4, -3, PCOL.primer, -.6, 0, 0, 14)); P.push(BX(.5, .5, .5, -2.4, 6.6, -2.6, 0x15120f, 0xb070ff, 3));
-    [[-2.7, 1.7, 1.5], [2.7, 1.7, 1.1], [-2.7, -1.6, 1.2], [2.7, -1.6, 1.6]].forEach(([x, y, r], i) => {
-      P.push(CY(r, r * 1.15, 3.4, x, y, -9.6, i % 2 ? PCOL.dark : PCOL.primer)); P.push(BX(r * 1.5, r * 1.5, .2, x, y, -11.4, 0x15120f, 0xff8a3a, 2.6));
-    });
-    P.push(BX(2.5, 2.5, .15, 4.06, -1.5, -5, PCOL.patch, 0, 1, 0, Math.PI / 2));
+    P.push(BX(3.5, .12, 2.4, 1.2, 3.0, -6.5, PCOL.primer)); P.push(BX(1.8, .1, 3.0, -2.2, 2.98, 5, PCOL.rust));          // patches on the roof
+    P.push(BX(5.6, 3.6, .2, 0, -.2, -12.6, PCOL.mid)); P.push(BX(5.8, .15, .25, 0, -2.0, -12.65, PCOL.red));               // the ramp under the tail
+    const [ex, ey, ez] = K.emitter;   // the emitter: a mast, a dish turned up, a violet core
+    P.push(BX(.5, 1.6, .5, ex, ey + .8, ez, PCOL.dark)); P.push(CY(2.6, .8, .8, ex, ey + 1.9, ez, PCOL.primer, -.5, 0, 0, 14)); P.push(BX(.45, .45, .45, ex, ey + 2.2, ez + .25, 0x15120f, 0xb070ff, 3));
     return mergeParts(P);
   },
-  // «Шнырь»: a pod on one big engine, one wing, and a cargo container welded on as the other wing
+  // «Шнырь»: a raider with a cargo container welded on as its left wing
   dog: () => {
-    const P = [];
-    P.push(CY(1.6, 1.6, 7, 0, 0, 1, PCOL.green)); P.push(CN(1.6, 3, 0, 0, 6, PCOL.green));
-    P.push(CY(2.2, 2.4, 5, 0, 0, -4.5, PCOL.dark)); P.push(BX(3.4, 3.4, .2, 0, 0, -7.1, 0x15120f, 0xff7a30, 2.8));
-    P.push(BX(7, .4, 3.4, 4.6, 0, -.5, PCOL.primer, 0, 1, 0, 0, -.12)); P.push(BX(1.4, .45, 1.4, 7.4, -.3, -.6, PCOL.rust));
-    P.push(BX(2.4, 2.4, 5, -3.6, -.3, -.5, PCOL.blue)); P.push(BX(2.46, .32, 5.06, -3.6, .6, -.5, PCOL.patch));
-    P.push(BX(1.4, .6, 1.6, 0, 1.4, 3.5, 0x15120f, 0xff9a50, 1.1)); P.push(BX(.3, .3, 3, 0, -1.5, 5.5, PCOL.dark));
+    const P = [], K = SHAPE.raider;
+    pirLoft(P, K.body, (k, j, st) => k < 0 ? PCOL.dark : st.glass && j >= 3 ? PCOL.glass : j === 2 ? PCOL.green : j <= 1 ? PCOL.dark : PCOL.primer);
+    pirPlate(P, K.wing, .3, PCOL.primer, 'xz', K.wingY);
+    P.push(BX(2.4, 2.4, 5, -3.2, -.3, -1.5, PCOL.blue)); P.push(BX(2.46, .32, 5.06, -3.2, .6, -1.5, PCOL.patch));
+    P.push(CY(1.0, 1.2, 1.4, 0, 0, -8.6, PCOL.dark)); P.push(BX(1.6, 1.6, .1, 0, 0, -9.35, 0x15120f, 0xff7a30, 2.8));
+    P.push(BX(.25, .25, 2.4, 1.2, -1.0, 6.2, PCOL.dark));   // a gun under the nose
     return mergeParts(P);
   },
-  // «Ржавый»: a mining drone with a drill, a cab grafted on and two tanks of different colours
+  // «Ржавый»: a raider with a mining drill on the nose and two tanks of different colours
   drill: () => {
-    const P = [];
-    P.push(BX(5, 4, 6, 0, 0, 0, PCOL.rust)); P.push(CN(1.9, 5, 0, -.3, 5.4, PCOL.primer, 12));
-    P.push(CY(1.2, 1.2, 5, 3.4, -.5, -.5, PCOL.patch)); P.push(CY(1.1, 1.1, 4.4, -3.4, -.4, -.2, PCOL.green));
-    for (const s of [-1, 1]) { P.push(CY(.8, .95, 2, s * 1.4, .9, -4, PCOL.dark)); P.push(BX(1.3, 1.3, .2, s * 1.4, .9, -5.1, 0x15120f, 0xff8a3a, 2.6)); }
-    P.push(BX(.3, 2.6, .3, 1.5, 3.1, -1, PCOL.dark)); P.push(BX(3, .25, 3, -.5, 2.1, .5, PCOL.green, 0, 1, 0, .3, 0));
-    P.push(BX(2.4, 1.6, 2, 0, 2.6, 1.6, PCOL.primer)); P.push(BX(2, .5, .1, 0, 2.9, 2.62, 0x15120f, 0xffb070, 1.3));
+    const P = [], K = SHAPE.raider;
+    pirLoft(P, K.body, (k, j, st) => k < 0 ? PCOL.dark : st.glass && j >= 3 ? PCOL.glass : j === 2 ? PCOL.rust : j <= 1 ? PCOL.dark : PCOL.primer);
+    for (const s of [-1, 1]) pirPlate(P, K.wing.map(([x, z]) => [s * x, z]), .3, s < 0 ? PCOL.rust : PCOL.primer, 'xz', K.wingY);
+    P.push(CN(1.0, 3.2, 0, -.2, 9.6, PCOL.primer, 12));
+    P.push(CY(.7, .7, 4, 2.6, .7, -1.5, PCOL.patch)); P.push(CY(.65, .65, 3.6, -2.6, .7, -1.2, PCOL.green));
+    for (const s of [-1, 1]) { P.push(CY(.6, .75, 1.4, s * 1.1, .2, -8.6, PCOL.dark)); P.push(BX(1.0, 1.0, .1, s * 1.1, .2, -9.35, 0x15120f, 0xff8a3a, 2.6)); }
     return mergeParts(P);
   },
 };
 // who: the radio key; r: hit radius; hp0: points; sp: attack speed; turn: rad/s; dmg: per bolt; cd: between bolts
 const PIR_DEF = [
-  { id: 'tug', name: '«Жадный»', who: 'pirB', geo: 'tug', r: 11, hp0: 320, sh0: 120, sys0: 90, sp: 190, turn: .7, dmg: 6, cd: 1.05, burst: 2, hold: [-200, 70, -650], from: [-300, 120, -2600], eng: [[-2.7, 1.7, -11.6], [2.7, 1.7, -11.6], [-2.7, -1.6, -11.6], [2.7, -1.6, -11.6]], bea: [0, 5.4, 4] },
-  { id: 'dog', name: '«Шнырь»', who: 'pirS', geo: 'dog', r: 7, hp0: 210, sh0: 70, sys0: 55, sp: 250, turn: 1.7, dmg: 4, cd: .22, burst: 4, hold: [480, -40, -150], from: [1800, 60, -700], eng: [[0, 0, -7.3]], bea: [0, 1.8, 1] },
-  { id: 'drill', name: '«Ржавый»', who: 'pirR', geo: 'drill', r: 7, hp0: 210, sh0: 70, sys0: 55, sp: 235, turn: 1.55, dmg: 4, cd: .26, burst: 4, hold: [-520, 80, 120], from: [-1900, -80, -300], eng: [[-1.4, .9, -5.3], [1.4, .9, -5.3]], bea: [1.5, 4.5, -1] },
+  { id: 'tug', name: '«Жадный»', who: 'pirB', geo: 'tug', r: 15, hp0: 320, sh0: 120, sys0: 90, sp: 190, turn: .7, dmg: 6, cd: 1.05, burst: 2, hold: [-200, 70, -650], from: [-300, 120, -2600], eng: [[-6.6, 1.15, -20.4], [6.6, 1.15, -20.4], [-6.6, -.25, -20.4], [6.6, -.25, -20.4]], bea: [0, 3.3, 7] },
+  { id: 'dog', name: '«Шнырь»', who: 'pirS', geo: 'dog', r: 7, hp0: 210, sh0: 70, sys0: 55, sp: 250, turn: 1.7, dmg: 4, cd: .22, burst: 4, hold: [480, -40, -150], from: [1800, 60, -700], eng: [[0, 0, -9.6]], bea: [0, 1.2, 2] },
+  { id: 'drill', name: '«Ржавый»', who: 'pirR', geo: 'drill', r: 7, hp0: 210, sh0: 70, sys0: 55, sp: 235, turn: 1.55, dmg: 4, cd: .26, burst: 4, hold: [-520, 80, 120], from: [-1900, -80, -300], eng: [[-1.1, .2, -9.6], [1.1, .2, -9.6]], bea: [0, 1.3, 1] },
 ];
 const PIRS = PIR_DEF.map(d => {
   const g = new T.Mesh(PIR_GEO[d.geo](), trafMat); g.visible = false; g.userData.cb = 1; g.frustumCulled = true; scene.add(g);

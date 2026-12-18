@@ -502,7 +502,8 @@ SH.rampPiv = new T.Group(); SH.holdLight = new T.PointLight(0xffe2bf, 0, 16, 1.6
 const CK_OFF = V(0, 6.9, -31.1), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
 // the airlock's frame, the same trick: v2 carries the old lock (floor 1.24, inner door x -.8, centre z -6.18) to the forward bay's
 // port wall on the lower deck (floor 2.7, the wall's inner face x -2.34 where the old corridor's was -.74, z -30): 06m's cycle, 06l's tube, tug and boarders keep their old numbers
-const AL_OFF = V(-1.6, 1.46, -23.82), ALROOT = new T.Group(); ALROOT.position.copy(AL_OFF); SHIP.add(ALROOT);
+// 18.12: the lock sits 5 m out on the docking arm from the forward bay (02s6), so a docked 37 m pirate clears the hull
+const AL_OFF = V(-6.6, 1.46, -23.82), ALROOT = new T.Group(); ALROOT.position.copy(AL_OFF); SHIP.add(ALROOT);
 const alS = b => Object.assign(b, { x0: b.x0 + AL_OFF.x, x1: b.x1 + AL_OFF.x, y0: b.y0 + AL_OFF.y, y1: b.y1 + AL_OFF.y, z0: b.z0 + AL_OFF.z, z1: b.z1 + AL_OFF.z, al: true });
 HOLD[0].set(-2.4, 3.35, 25.8); HOLD[1].set(2.4, 3.35, 25.8);   // v2: the two slots by the ramp in its hold (02s6)
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
@@ -710,7 +711,7 @@ const SHIPANCHOR = {   // the K-12's (02s6): the hold's floor by its slots, the 
 };
 if (typeof window !== 'undefined') window.SHIPANCHOR = SHIPANCHOR;
 // ================= the ships' shapes as data: cross-sections along the length (the skeleton) =================
-// One file for the shape of each ship. The game lofts the skin from it (02s4-skin.js) and tools/skeleton.html draws the
+// One file for the shape of each ship. The game lofts the skin from it (02s5 for the K-12, 06j for the pirates) and tools/skeleton.html draws the
 // same numbers as frames and stringers in four views, so a section can be checked before the hull is dressed.
 // Ship frame: metres, nose toward -z, up +y, starboard +x; the floor of the hold is y 1.2.
 // A station is a half-section at one z: { z, w, yb, yt, cb, ct, ym, s, open?, lip? }
@@ -740,6 +741,29 @@ const SHAPE = (() => {
         blade: { x0: 23.3, x1: 30, z0: 46 + Z0, z1: 82 + Z0, sweep: 7, t: .6, y: 7.4 + Y0 },
         turrets: [34 + Z0, 61 + Z0], decks: { low: 1.7 + Y0, lowTop: 6.8 + Y0, up: 7.1 + Y0, upTop: 12.3 + Y0 }, size: [90, 60, 20] };
     })(),
+    // «Жадный», the pirates' boarding ship after the Drake Cutlass Black (37.5 x 26.5 x 11.5 m, SC Wiki): a long cockpit nose, a
+    // boxy body with the hold aft and a ramp under the tail, two booms carrying the engines and the fins, swept wings. Ours,
+    // not a copy: no names or markings of theirs. Its own frame: nose toward +z (the pirates' convention in 06j), the body's
+    // centre at the origin. The body's cross-section: { z, w half width, yb, yt, cb belly chamfer, ym the side's top, ct roof
+    // chamfer, glass: the roof is the cockpit's glass }. The rooms inside (06l BRD_INT, x ±4.0, y -1.9..0.9, z -7.9..7.2 in
+    // this frame) fit in the body, the boarding hatch is on its flat side at x 4.05, z -4.4..-3.25.
+    cutlass: {
+      body: [
+        { z: 18.5, w: .45, yb: -.7, yt: .3, cb: .2, ym: -.1, ct: .25, glass: 1 }, { z: 16.4, w: 1.7, yb: -1.5, yt: 1.4, cb: .5, ym: .1, ct: .9, glass: 1 },
+        { z: 13.0, w: 3.2, yb: -2.2, yt: 2.5, cb: .5, ym: .6, ct: 1.3, glass: 1 }, { z: 9.0, w: 4.05, yb: -2.5, yt: 3.0, cb: .5, ym: .9, ct: 1.2 },
+        { z: -9.0, w: 4.05, yb: -2.5, yt: 3.0, cb: .5, ym: .9, ct: 1.1 }, { z: -12.5, w: 3.4, yb: -1.9, yt: 2.3, cb: .5, ym: .6, ct: .9 }],
+      booms: { x: 6.6, st: [{ z: 2.5, w: .5, yb: -.2, yt: .9, cb: .2, ym: .4, ct: .2 }, { z: -1.5, w: 1.3, yb: -1.1, yt: 1.9, cb: .3, ym: .9, ct: .4 },
+        { z: -16.5, w: 1.3, yb: -1.1, yt: 1.9, cb: .3, ym: .9, ct: .4 }, { z: -19.0, w: 1.1, yb: -.9, yt: 1.7, cb: .3, ym: .8, ct: .35 }] },
+      fin: [[-12.5, 1.8], [-18.6, 1.8], [-19.2, 7.6], [-16.8, 7.6]],                 // [z, y] on each boom's top
+      wing: [[4.0, 2.0], [4.0, -8.5], [13.25, -10.2], [13.25, -6.6]], wingY: -.3,   // [x, z] of one wing, its plane's height
+      engines: [[6.6, 1.15, 1.0], [6.6, -.25, .8]],                                  // [x, y, r] of each boom's two nozzles at z -19
+      emitter: [-1.8, 3.0, -2.5], size: [37.5, 26.5, 11.5] },
+    // the two fighters that fly with it: a short body, one engine aft, stub wings; the pirates bolt their own junk on (06j)
+    raider: {
+      body: [{ z: 8.2, w: .35, yb: -.4, yt: .2, cb: .15, ym: 0, ct: .1, glass: 1 }, { z: 5.0, w: 1.3, yb: -1.0, yt: 1.1, cb: .35, ym: .2, ct: .6, glass: 1 },
+        { z: 1.5, w: 1.9, yb: -1.2, yt: 1.4, cb: .4, ym: .3, ct: .7 }, { z: -5.5, w: 1.8, yb: -1.2, yt: 1.3, cb: .4, ym: .3, ct: .6 },
+        { z: -8.0, w: 1.3, yb: -.9, yt: .9, cb: .3, ym: .2, ct: .4 }],
+      wing: [[1.8, 1.0], [1.8, -5.0], [7.2, -6.2], [7.2, -3.6]], wingY: -.2, size: [16.2, 14.4, 2.6] },
   };
 })();
 if (typeof window !== 'undefined') window.SHAPE = SHAPE;
@@ -776,12 +800,16 @@ if (V2.on) {
   }
   const MATS = [paint, dark, mid, amber, glassV];
   // a loft for one side through the stations; the faces are sorted into the materials; flat shading
-  function loft2(stations, sx, section, matFn, caps = true, capB = caps) {
+  // hole (port side only): [y0, y1, z0, z1] of the docking arm (02s6): the faces it crosses are left out, V2.hole gets their extent
+  function loft2(stations, sx, section, matFn, caps = true, capB = caps, hole = null) {
     const S = stations.map(st => section(st).map(([x, y]) => V(sx * x, y, st.z)));
     const tris = MATS.map(() => []);
     const add = (mi, a, b, c) => tris[mi].push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     for (let k = 0; k < S.length - 1; k++) for (let j = 0; j < S[k].length - 1; j++) {
       const a = S[k][j], b = S[k][j + 1], c = S[k + 1][j + 1], d = S[k + 1][j], mi = matFn(k, j);
+      if (hole && sx < 0) { const q = [a, b, c, d], y0 = Math.min(...q.map(p => p.y)), y1 = Math.max(...q.map(p => p.y)), z0 = Math.min(...q.map(p => p.z)), z1 = Math.max(...q.map(p => p.z));
+        if (y1 > hole[0] && y0 < hole[1] && z1 > hole[2] && z0 < hole[3]) { const H = V2.hole = V2.hole || { y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9, x0: 1e9, x1: -1e9 };
+          H.y0 = Math.min(H.y0, y0); H.y1 = Math.max(H.y1, y1); H.z0 = Math.min(H.z0, z0); H.z1 = Math.max(H.z1, z1); for (const p of q) { H.x0 = Math.min(H.x0, p.x); H.x1 = Math.max(H.x1, p.x); } continue; } }
       if (sx < 0) { add(mi, a, d, c); add(mi, a, c, b); } else { add(mi, a, b, c); add(mi, a, c, d); }   // faces point out
     }
     for (const [R, back] of [[S[0], false], [S[S.length - 1], true]]) { if (back ? !capB : !caps) continue;
@@ -796,7 +824,9 @@ if (V2.on) {
   // the body to the hold's aft end (z 34) is open at the back: the ramp drops out of it; over the opening the tail's upper
   // half carries the main engine (the rows from z 34 on, cut at the hold's ceiling)
   const iT = K.body.findIndex(st => st.z >= 34 - .01), BODY = K.body.slice(0, iT + 1);
-  for (const sx of [-1, 1]) loft2(BODY, sx, sec2, matOf, true, false);
+  // the docking arm (02s6, 18.12) leaves the port side at the lock: lower deck, z round AL_OFF.z - 6.18
+  const ARM_HOLE = [AL_OFF.y + 1.24 - .45, AL_OFF.y + 1.24 + 2.7, AL_OFF.z - 6.175 - 1.05, AL_OFF.z - 6.175 + 1.05];
+  for (const sx of [-1, 1]) loft2(BODY, sx, sec2, matOf, true, false, ARM_HOLE);
   { const TAIL = K.body.slice(iT).map(st => { const yb = Math.max(st.yb, 8.0), h = st.yt - yb; return Object.assign({}, st, { yb, cb: Math.min(st.cb, h * .2), ym: yb + h * .3 }); });
     for (const sx of [-1, 1]) loft2(TAIL, sx, sec2, (k, j) => j <= 3 ? 1 : j === 4 ? 3 : 0, true, true); }
   // ---------- the side nacelles: eight-sided boxes on their own centre line, intake forward, exhausts aft ----------
@@ -987,7 +1017,20 @@ if (V2.on) {
     box2(X0, X1, Y0, Y1, Z0 - .2, Z0, C.wallD, true); box2(X0, X1, Y0, Y1, Z1, Z1 + .2, C.wallD, true);
     const hz0 = -6.75 + o.z, hz1 = -5.6 + o.z, hy = 3.3 + o.y;
     box2(X0 - .2, X0, Y0, Y1, Z0, hz0, C.wallD, true); box2(X0 - .2, X0, Y0, Y1, hz1, Z1, C.wallD, true); box2(X0 - .2, X0, hy, Y1, hz0, hz1, C.wallD);
-    V2.walk.push({ x0: X0, x1: X1 + .1, z0: Z0, z1: Z1, h: Y0 }, { x0: X1, x1: -R.bayF.w + .35, z0: hz0 + .05, z1: hz1 - .05, h: Y0 }); }
+    V2.walk.push({ x0: X0, x1: X1 + .1, z0: Z0, z1: Z1, h: Y0 }, { x0: X1, x1: -R.bayF.w + .35, z0: hz0 + .05, z1: hz1 - .05, h: Y0 });
+    // the docking arm (18.12): a 5 m corridor from the forward bay's port wall out to the lock, so a docked pirate's wing and
+    // engine boom clear the hull; floor, roof and walls are its outside too, an amber strip along its roof inside
+    const A0 = X1, A1 = -R.bayF.w - .15, az0 = hz0 - .3, az1 = hz1 + .3, ay1 = Y0 + 2.35;
+    box2(A0, A1, Y0 - .3, Y0, az0 - .15, az1 + .15, C.floor); box2(A0, A1, ay1, ay1 + .2, az0 - .15, az1 + .15, C.wallD);
+    box2(A0, A1, Y0, ay1, az0 - .15, az0, C.wallD, true); box2(A0, A1, Y0, ay1, az1, az1 + .15, C.wallD, true);
+    box2(A0, A1, ay1 - .04, ay1, (az0 + az1) / 2 - .08, (az0 + az1) / 2 + .08, C.light).castShadow = false;
+    // the collar housing: the hull's skin is cut round the arm (02s5 V2.hole); four blocks close it round the corridor
+    if (V2.hole) { const H = V2.hole, hx0 = H.x0 - .06, hx1 = Math.max(H.x1, A1);
+      box2(hx0, hx1, H.y0, Y0 - .3, H.z0, H.z1, C.wallD); box2(hx0, A1, ay1 + .2, H.y1, H.z0, H.z1, C.wallD);
+      box2(hx0, A1, Y0 - .3, ay1 + .2, H.z0, az0 - .15, C.wallD); box2(hx0, A1, Y0 - .3, ay1 + .2, az1 + .15, H.z1, C.wallD); }
+    for (const x of [A0 + .4, A1 - .6]) { box2(x - .12, x + .12, Y0 - .45, Y0 - .3, az0 - .3, az1 + .3, C.orange); box2(x - .12, x + .12, ay1 + .2, ay1 + .35, az0 - .3, az1 + .3, C.orange);   // the collar rings at both ends, outside the walls
+      box2(x - .12, x + .12, Y0 - .45, ay1 + .35, az0 - .3, az0 - .15, C.orange); box2(x - .12, x + .12, Y0 - .45, ay1 + .35, az1 + .15, az1 + .3, C.orange); }
+  }
   // ---------- furniture, first pass ----------
   // bridge: two seats, consoles each side; support stations: two consoles a side with seats
   for (const x of [-1.0, 1.0]) { box2(x - .35, x + .35, D.up, D.up + .5, -45.4, -44.8, C.trim, true); box2(x - .35, x + .35, D.up + .5, D.up + 1.4, -44.8, -44.6, C.fabric); }
@@ -4913,7 +4956,8 @@ function portalHide(cam = camera) {
   if (!PORTAL.on) return;
   portalShow();
   const c = V().copy(cam.getWorldPosition(_pc)); SHIP.worldToLocal(c); const H = PORTAL.hull;
-  const inside = Math.abs(c.x) < (c.y > 8 ? H.x : H.xLow + .6) && c.y > H.y0 && c.y < H.y1 && c.z > H.z0 && c.z < H.z1;
+  const arm = c.x > AL_OFF.x - 3.6 && c.x < 0 && Math.abs(c.z - (AL_OFF.z - 6.18)) < 1.6 && c.y < 7.8;   // in the docking arm or the lock: inside too
+  const inside = arm || Math.abs(c.x) < (c.y > 8 ? H.x : H.xLow + .6) && c.y > H.y0 && c.y < H.y1 && c.z > H.z0 && c.z < H.z1;
   cam.updateMatrixWorld(); PORTAL.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); PORTAL.fr.setFromProjectionMatrix(PORTAL.m4);
   if (inside) {
     // one deck hides the other unless a hole between them is near (5 m round the stair's well and each lift shaft)
@@ -5079,50 +5123,83 @@ function segDist(a, b, c) {
 const PCOL = { rust: 0x8a4a2a, primer: 0x6e7168, green: 0x5d6b4f, patch: 0xb8a23a, dark: 0x2a2a28, blue: 0x3d6aa0 };
 const CY = (r1, r2, h, x, y, z, col, rx = Math.PI / 2, ry = 0, rz = 0, seg = 10) => ({ geo: new T.CylinderGeometry(r1, r2, h, seg), m: PM(x, y, z, rx, ry, rz), col });
 const CN = (r, h, x, y, z, col, seg = 10) => ({ geo: new T.ConeGeometry(r, h, seg), m: PM(x, y, z, Math.PI / 2), col });
+// ---------- the pirates' hulls: lofted over their stations (02s0 SHAPE.cutlass, SHAPE.raider), flat colours, no textures ----------
+// The same way as the K-12 (02s5): a half cross-section per station, the stations joined by flat faces, both sides. The
+// section: a flat belly, a chamfer, a flat side, a roof chamfer, a flat roof. Faces come out as parts for mergeParts (one
+// buffer with a colour and a glow channel per vertex), so the pirates keep the traffic material (06f trafMat).
+function pirSec(st) { const { w, yb, yt, cb, ym, ct } = st; return [[0, yb], [w * .72, yb], [w, yb + cb], [w, ym], [w - ct, yt], [0, yt]]; }
+// col(k, j, st): the colour of station gap k, section segment j (0 belly, 1 belly chamfer, 2 side, 3 roof chamfer, 4 roof)
+function pirLoft(P, stations, col, cx = 0, cy = 0, caps = [true, true]) {
+  for (const sx of [-1, 1]) {
+    const S = stations.map(st => pirSec(st).map(([x, y]) => V(cx + sx * x, cy + y, st.z)));
+    const tri = new Map(), add = (c, a, b, d) => { if (!tri.has(c)) tri.set(c, []); tri.get(c).push(a.x, a.y, a.z, b.x, b.y, b.z, d.x, d.y, d.z); };
+    for (let k = 0; k < S.length - 1; k++) for (let j = 0; j < S[k].length - 1; j++) {
+      const a = S[k][j], b = S[k][j + 1], c = S[k + 1][j + 1], d = S[k + 1][j], cc = col(k, j, stations[k]);
+      if (sx > 0) { add(cc, a, c, b); add(cc, a, d, c); } else { add(cc, a, b, c); add(cc, a, c, d); }   // faces point out (nose +z)
+    }
+    for (const [i, back] of [[0, false], [S.length - 1, true]]) { if (!caps[back ? 1 : 0]) continue;
+      const R = S[i], m = R.reduce((v, p) => v.add(p), V()).divideScalar(R.length), cc = col(back ? -2 : -1, 0, stations[i]);
+      for (let j = 0; j < R.length - 1; j++) { if ((sx > 0) !== back) add(cc, m, R[j + 1], R[j]); else add(cc, m, R[j], R[j + 1]); } }
+    for (const [c, arr] of tri) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
+      const e = c === PCOL.glass ? 0x1a3040 : 0; P.push({ geo: g, m: PM(), col: c, emi: e, ei: .6 }); }
+  }
+}
+// a flat plate from a 2D outline: in the x-z plane at height y (a wing), or in the z-y plane at x (a fin)
+function pirPlate(P, pts, t, col, plane, at) {
+  const sh = new T.Shape(); pts.forEach(([u, v], i) => i ? sh.lineTo(u, v) : sh.moveTo(u, v));
+  const g = new T.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); g.translate(0, 0, -t / 2);
+  const m = plane === 'xz' ? PM(0, at, 0, Math.PI / 2, 0, 0) : PM(at, 0, 0, 0, -Math.PI / 2, 0);   // xz: (u, v) -> (x, z); zy: (u, v) -> (z, y)
+  P.push({ geo: g.toNonIndexed(), m, col });
+}
+PCOL.hull = 0x26282b; PCOL.mid = 0x4a4e53; PCOL.red = 0x9b2a1f; PCOL.glass = 0x0c1820;
 // nose toward +z (Object3D.lookAt convention), sizes in metres
 const PIR_GEO = {
-  // «Жадный»: a salvage tug with a claw, an interdictor dish bolted on top, four engines that do not match
+  // «Жадный»: the boarding ship after the Cutlass Black, black with red, primer patches welded over old damage; the
+  // interdiction emitter on its roof (the thing that pulls the K-12 out of the jump, ПВ-033), its nozzles mismatched
   tug: () => {
-    const P = [];
-    P.push(BX(8, 5, 16, 0, 0, 0, PCOL.rust)); P.push(BX(8.1, 1.2, 6, 0, 1.4, -3, PCOL.primer));
-    P.push(BX(5, 3, 5, 0, 3.6, 4, PCOL.primer)); P.push(BX(4, .8, .12, 0, 4.1, 6.56, 0x15120f, 0xffb070, 1.6));
+    const P = [], K = SHAPE.cutlass;
+    pirLoft(P, K.body, (k, j, st) => k < 0 ? (k === -2 ? PCOL.mid : PCOL.hull) : st.glass && j >= 3 ? PCOL.glass : j === 2 && k >= 3 ? PCOL.red : j <= 1 ? PCOL.mid : PCOL.hull);
     for (const s of [-1, 1]) {
-      P.push(BX(1.2, 1.2, 9, s * 3.2, -1.2, 11.5, PCOL.dark, 0, 1, 0, -s * .12)); P.push(BX(1.8, 1.8, 1.6, s * 2.5, -1.2, 16.2, PCOL.patch, 0, 1, 0, -s * .5));
-      P.push(BX(.2, 3, 4.5, s * 4.08, .2, 2 + s, s < 0 ? PCOL.green : PCOL.patch));
+      pirLoft(P, K.booms.st, (k, j) => k < 0 ? PCOL.mid : j === 2 && k === 1 ? PCOL.red : j === 4 ? PCOL.mid : PCOL.hull, s * K.booms.x, 0);
+      pirPlate(P, K.wing.map(([x, z]) => [s * x, z]), .35, PCOL.hull, 'xz', K.wingY);
+      pirPlate(P, K.wing.slice(2).concat([[K.wing[3][0] - 1.6, K.wing[3][1] + .2], [K.wing[2][0] - 1.6, K.wing[2][1] - .3]]).map(([x, z]) => [s * x, z]), .4, PCOL.red, 'xz', K.wingY);   // the red tips
+      pirPlate(P, K.fin, .3, s < 0 ? PCOL.hull : PCOL.primer, 'zy', s * K.booms.x);   // one fin swapped for a primer spare
+      K.engines.forEach(([x, y, r], i) => { P.push(CY(r * 1.05, r * 1.2, 1.2, s * x, y, -19.4, i ? PCOL.dark : PCOL.mid)); P.push(BX(r * 1.6, r * 1.6, .1, s * x, y, -20.05, 0x15120f, 0xff8a3a, 2.6)); });
+      P.push(BX(.4, 1.1, .5, s * 2.6, -3.0, 6, PCOL.dark)); P.push(BX(.4, 1.1, .5, s * 2.6, -3.0, -7, PCOL.dark));   // the gear
+      P.push(BX(.06, 2.2, 1.3, s * 4.08, -.4, -3.8, PCOL.primer));                                                    // the side hatches' frames
     }
-    P.push(BX(.6, 3.4, .6, -2.4, 4.2, -3, PCOL.dark)); P.push(CY(3.4, 1.0, 1.0, -2.4, 6.4, -3, PCOL.primer, -.6, 0, 0, 14)); P.push(BX(.5, .5, .5, -2.4, 6.6, -2.6, 0x15120f, 0xb070ff, 3));
-    [[-2.7, 1.7, 1.5], [2.7, 1.7, 1.1], [-2.7, -1.6, 1.2], [2.7, -1.6, 1.6]].forEach(([x, y, r], i) => {
-      P.push(CY(r, r * 1.15, 3.4, x, y, -9.6, i % 2 ? PCOL.dark : PCOL.primer)); P.push(BX(r * 1.5, r * 1.5, .2, x, y, -11.4, 0x15120f, 0xff8a3a, 2.6));
-    });
-    P.push(BX(2.5, 2.5, .15, 4.06, -1.5, -5, PCOL.patch, 0, 1, 0, Math.PI / 2));
+    P.push(BX(3.5, .12, 2.4, 1.2, 3.0, -6.5, PCOL.primer)); P.push(BX(1.8, .1, 3.0, -2.2, 2.98, 5, PCOL.rust));          // patches on the roof
+    P.push(BX(5.6, 3.6, .2, 0, -.2, -12.6, PCOL.mid)); P.push(BX(5.8, .15, .25, 0, -2.0, -12.65, PCOL.red));               // the ramp under the tail
+    const [ex, ey, ez] = K.emitter;   // the emitter: a mast, a dish turned up, a violet core
+    P.push(BX(.5, 1.6, .5, ex, ey + .8, ez, PCOL.dark)); P.push(CY(2.6, .8, .8, ex, ey + 1.9, ez, PCOL.primer, -.5, 0, 0, 14)); P.push(BX(.45, .45, .45, ex, ey + 2.2, ez + .25, 0x15120f, 0xb070ff, 3));
     return mergeParts(P);
   },
-  // «Шнырь»: a pod on one big engine, one wing, and a cargo container welded on as the other wing
+  // «Шнырь»: a raider with a cargo container welded on as its left wing
   dog: () => {
-    const P = [];
-    P.push(CY(1.6, 1.6, 7, 0, 0, 1, PCOL.green)); P.push(CN(1.6, 3, 0, 0, 6, PCOL.green));
-    P.push(CY(2.2, 2.4, 5, 0, 0, -4.5, PCOL.dark)); P.push(BX(3.4, 3.4, .2, 0, 0, -7.1, 0x15120f, 0xff7a30, 2.8));
-    P.push(BX(7, .4, 3.4, 4.6, 0, -.5, PCOL.primer, 0, 1, 0, 0, -.12)); P.push(BX(1.4, .45, 1.4, 7.4, -.3, -.6, PCOL.rust));
-    P.push(BX(2.4, 2.4, 5, -3.6, -.3, -.5, PCOL.blue)); P.push(BX(2.46, .32, 5.06, -3.6, .6, -.5, PCOL.patch));
-    P.push(BX(1.4, .6, 1.6, 0, 1.4, 3.5, 0x15120f, 0xff9a50, 1.1)); P.push(BX(.3, .3, 3, 0, -1.5, 5.5, PCOL.dark));
+    const P = [], K = SHAPE.raider;
+    pirLoft(P, K.body, (k, j, st) => k < 0 ? PCOL.dark : st.glass && j >= 3 ? PCOL.glass : j === 2 ? PCOL.green : j <= 1 ? PCOL.dark : PCOL.primer);
+    pirPlate(P, K.wing, .3, PCOL.primer, 'xz', K.wingY);
+    P.push(BX(2.4, 2.4, 5, -3.2, -.3, -1.5, PCOL.blue)); P.push(BX(2.46, .32, 5.06, -3.2, .6, -1.5, PCOL.patch));
+    P.push(CY(1.0, 1.2, 1.4, 0, 0, -8.6, PCOL.dark)); P.push(BX(1.6, 1.6, .1, 0, 0, -9.35, 0x15120f, 0xff7a30, 2.8));
+    P.push(BX(.25, .25, 2.4, 1.2, -1.0, 6.2, PCOL.dark));   // a gun under the nose
     return mergeParts(P);
   },
-  // «Ржавый»: a mining drone with a drill, a cab grafted on and two tanks of different colours
+  // «Ржавый»: a raider with a mining drill on the nose and two tanks of different colours
   drill: () => {
-    const P = [];
-    P.push(BX(5, 4, 6, 0, 0, 0, PCOL.rust)); P.push(CN(1.9, 5, 0, -.3, 5.4, PCOL.primer, 12));
-    P.push(CY(1.2, 1.2, 5, 3.4, -.5, -.5, PCOL.patch)); P.push(CY(1.1, 1.1, 4.4, -3.4, -.4, -.2, PCOL.green));
-    for (const s of [-1, 1]) { P.push(CY(.8, .95, 2, s * 1.4, .9, -4, PCOL.dark)); P.push(BX(1.3, 1.3, .2, s * 1.4, .9, -5.1, 0x15120f, 0xff8a3a, 2.6)); }
-    P.push(BX(.3, 2.6, .3, 1.5, 3.1, -1, PCOL.dark)); P.push(BX(3, .25, 3, -.5, 2.1, .5, PCOL.green, 0, 1, 0, .3, 0));
-    P.push(BX(2.4, 1.6, 2, 0, 2.6, 1.6, PCOL.primer)); P.push(BX(2, .5, .1, 0, 2.9, 2.62, 0x15120f, 0xffb070, 1.3));
+    const P = [], K = SHAPE.raider;
+    pirLoft(P, K.body, (k, j, st) => k < 0 ? PCOL.dark : st.glass && j >= 3 ? PCOL.glass : j === 2 ? PCOL.rust : j <= 1 ? PCOL.dark : PCOL.primer);
+    for (const s of [-1, 1]) pirPlate(P, K.wing.map(([x, z]) => [s * x, z]), .3, s < 0 ? PCOL.rust : PCOL.primer, 'xz', K.wingY);
+    P.push(CN(1.0, 3.2, 0, -.2, 9.6, PCOL.primer, 12));
+    P.push(CY(.7, .7, 4, 2.6, .7, -1.5, PCOL.patch)); P.push(CY(.65, .65, 3.6, -2.6, .7, -1.2, PCOL.green));
+    for (const s of [-1, 1]) { P.push(CY(.6, .75, 1.4, s * 1.1, .2, -8.6, PCOL.dark)); P.push(BX(1.0, 1.0, .1, s * 1.1, .2, -9.35, 0x15120f, 0xff8a3a, 2.6)); }
     return mergeParts(P);
   },
 };
 // who: the radio key; r: hit radius; hp0: points; sp: attack speed; turn: rad/s; dmg: per bolt; cd: between bolts
 const PIR_DEF = [
-  { id: 'tug', name: '«Жадный»', who: 'pirB', geo: 'tug', r: 11, hp0: 320, sh0: 120, sys0: 90, sp: 190, turn: .7, dmg: 6, cd: 1.05, burst: 2, hold: [-200, 70, -650], from: [-300, 120, -2600], eng: [[-2.7, 1.7, -11.6], [2.7, 1.7, -11.6], [-2.7, -1.6, -11.6], [2.7, -1.6, -11.6]], bea: [0, 5.4, 4] },
-  { id: 'dog', name: '«Шнырь»', who: 'pirS', geo: 'dog', r: 7, hp0: 210, sh0: 70, sys0: 55, sp: 250, turn: 1.7, dmg: 4, cd: .22, burst: 4, hold: [480, -40, -150], from: [1800, 60, -700], eng: [[0, 0, -7.3]], bea: [0, 1.8, 1] },
-  { id: 'drill', name: '«Ржавый»', who: 'pirR', geo: 'drill', r: 7, hp0: 210, sh0: 70, sys0: 55, sp: 235, turn: 1.55, dmg: 4, cd: .26, burst: 4, hold: [-520, 80, 120], from: [-1900, -80, -300], eng: [[-1.4, .9, -5.3], [1.4, .9, -5.3]], bea: [1.5, 4.5, -1] },
+  { id: 'tug', name: '«Жадный»', who: 'pirB', geo: 'tug', r: 15, hp0: 320, sh0: 120, sys0: 90, sp: 190, turn: .7, dmg: 6, cd: 1.05, burst: 2, hold: [-200, 70, -650], from: [-300, 120, -2600], eng: [[-6.6, 1.15, -20.4], [6.6, 1.15, -20.4], [-6.6, -.25, -20.4], [6.6, -.25, -20.4]], bea: [0, 3.3, 7] },
+  { id: 'dog', name: '«Шнырь»', who: 'pirS', geo: 'dog', r: 7, hp0: 210, sh0: 70, sys0: 55, sp: 250, turn: 1.7, dmg: 4, cd: .22, burst: 4, hold: [480, -40, -150], from: [1800, 60, -700], eng: [[0, 0, -9.6]], bea: [0, 1.2, 2] },
+  { id: 'drill', name: '«Ржавый»', who: 'pirR', geo: 'drill', r: 7, hp0: 210, sh0: 70, sys0: 55, sp: 235, turn: 1.55, dmg: 4, cd: .26, burst: 4, hold: [-520, 80, 120], from: [-1900, -80, -300], eng: [[-1.1, .2, -9.6], [1.1, .2, -9.6]], bea: [0, 1.3, 1] },
 ];
 const PIRS = PIR_DEF.map(d => {
   const g = new T.Mesh(PIR_GEO[d.geo](), trafMat); g.visible = false; g.userData.cb = 1; g.frustumCulled = true; scene.add(g);

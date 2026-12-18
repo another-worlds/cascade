@@ -1,0 +1,14 @@
+[
+ {"name": "pirate", "url": "http://127.0.0.1:8731/#dev&cp=board-win", "wait": 7000, "full": true, "shot": false, "steps": [
+  {"js": "const d=__dev, B=window.__boarding; d.begin(); window.__freeze=1; for(let i=0;i<60*25 && !['tube','fight'].includes(B.state().ph);i++) d.tick(1/60); for(let i=0;i<60*12 && B.state().ph!=='fight';i++) d.tick(1/60); window.C=(p,l)=>{const s=d.SHIP, L=(x,y,z)=>s.localToWorld(new THREE.Vector3(x,y,z)); d.P.mode='read'; d.camera.position.copy(L(...p)); d.camera.lookAt(L(...l)); d.camera.fov=60; d.camera.updateProjectionMatrix(); for(let i=0;i<14;i++) d.frameNow();}; C([-40,22,-58],[-14,4,-33]); B.state().ph", "wait": 400, "shot": "docked-above"},
+  {"js": "C([-34,6,-14],[-12,4,-32]); 'side'", "wait": 300, "shot": "docked-aft"},
+  {"js": "C([-12,30,-34],[-10,3,-31]); 'top'", "wait": 300, "shot": "docked-top"},
+  {"js": "C([-3,4.4,-30],[-9,4.2,-30]); 'arm'", "wait": 300, "shot": "arm-inside"}
+ ]},
+ {"name": "pirfly", "url": "http://127.0.0.1:8731/#dev&cp=intercept", "wait": 7000, "full": true, "shot": false, "steps": [
+  {"js": "const d=__dev; d.begin(); window.__freeze=1; for(let i=0;i<60*8;i++) d.tick(1/60); const P=window.__combat&&window.__combat.PIRS||null; 'ok'", "wait": 100},
+  {"js": "const d=__dev; const sc=d.scene; const ps=[]; sc.traverse(o=>{ if(o.isMesh&&o.material&&o.material.vertexColors&&o.geometry&&o.geometry.boundingSphere&&o.geometry.boundingSphere.radius>5&&o.geometry.boundingSphere.radius<40&&o.userData.cb) ps.push(o); }); const t=ps.sort((a,b)=>b.geometry.boundingSphere.radius-a.geometry.boundingSphere.radius); window.SH3=t.slice(0,3); const out=[]; for(const [i,m] of window.SH3.entries()){ m.visible=true; m.position.copy(d.SHIP.localToWorld(new THREE.Vector3(-60+i*45,40,-200))); m.rotation.set(0,.7,0); m.updateMatrixWorld(); out.push(m.geometry.boundingSphere.radius.toFixed(1)); } d.P.mode='read'; d.camera.position.copy(d.SHIP.localToWorld(new THREE.Vector3(-15,52,-150))); d.camera.lookAt(d.SHIP.localToWorld(new THREE.Vector3(-15,40,-200))); d.camera.fov=55; d.camera.updateProjectionMatrix(); for(let i=0;i<14;i++) d.frameNow(); out.join(',')", "wait": 400, "shot": "trio"},
+  {"js": "const d=__dev, m=window.SH3[0]; d.camera.position.copy(m.position.clone().add(new THREE.Vector3(26,10,24))); d.camera.lookAt(m.position); for(let i=0;i<8;i++) d.frameNow(); 'tug'", "wait": 300, "shot": "tug-close"},
+  {"js": "const d=__dev, m=window.SH3[0]; d.camera.position.copy(m.position.clone().add(new THREE.Vector3(-30,6,-30))); d.camera.lookAt(m.position); for(let i=0;i<8;i++) d.frameNow(); 'tug2'", "wait": 300, "shot": "tug-aft"}
+ ]}
+]
