@@ -25,7 +25,7 @@
 - **Снимки.** `slices/merged/tools/shoot/` (README там): `npm install` один раз, потом `sh tools/shoot/serveshoot.sh jobs/<задание>.json out`.
 - **Страница для Лёши.** https://claude.ai/artifact/TR4pAPKKnmiegftU4cQStF (slug `d5e9ce39-aa46-498d-a969-27796f571008`).
   - Обновлять через `publish_files` (`index.html` и `slice.js` из `slices/merged`), `base_version` брать из `list_files`.
-  - Последняя версия `1797551041-78cd` (браслет по Tab).
+  - Последняя версия `1797555091-3fe8` (обжитые комнаты, трюм, без старого корпуса).
 
 ### Где мы
 
