@@ -135,6 +135,9 @@ if (!TEST) {
 
 // ---------- sky: stars, the gas giant, a moon, a faint dust band ----------
 const sky = new T.Group(); scene.add(sky);
+// the bodies (the gas giant, the moon, the sun) stand in the system, not on the camera: they keep 15 % of the ship's travel
+// as parallax, so a run across the 14 km of the world moves them in the sky (HANDOVER item 7; placeCamera sets it)
+const SKYB = new T.Group(); sky.add(SKYB);
 {
   const r = rng(77), n = 5200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -183,7 +186,7 @@ const giant = new T.Mesh(new T.SphereGeometry(9000, 96, 64), new T.ShaderMateria
       gl_FragColor = vec4(col,1.);
     }`
 }));
-giant.position.set(-16000, -5200, -30000); giant.rotation.set(.35, 0, .28); sky.add(giant);
+giant.position.set(-16000, -5200, -30000); giant.rotation.set(.35, 0, .28); SKYB.add(giant);
 // the gas giant's ring, thin and pale
 {
   const rg = new T.RingGeometry(11500, 17500, 160, 1);
@@ -195,11 +198,11 @@ giant.position.set(-16000, -5200, -30000); giant.rotation.set(.35, 0, .28); sky.
   ring.rotation.x = Math.PI / 2; giant.add(ring);
 }
 const moon = new T.Mesh(new T.SphereGeometry(700, 48, 32), new T.MeshStandardMaterial({ color: 0x8b8780, roughness: .95, roughnessMap: grimeTex(4, .8, .6) }));
-moon.position.set(9000, 2400, -21000); sky.add(moon);
+moon.position.set(9000, 2400, -21000); SKYB.add(moon);
 const sunLight = new T.DirectionalLight(0xfff1dc, 2.6); sunLight.position.copy(SUN).multiplyScalar(1000); scene.add(sunLight); scene.add(sunLight.target);
 const sunSprite = new T.Sprite(new T.SpriteMaterial({ map: sprite, color: 0xfff4e0, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-sunSprite.position.copy(SUN).multiplyScalar(38000); sunSprite.scale.set(5000, 5000, 1); sky.add(sunSprite);
-const sunGlow = sunSprite.clone(); sunGlow.material = sunSprite.material.clone(); sunGlow.material.opacity = .25; sunGlow.scale.set(26000, 26000, 1); sky.add(sunGlow);
+sunSprite.position.copy(SUN).multiplyScalar(38000); sunSprite.scale.set(5000, 5000, 1); SKYB.add(sunSprite);
+const sunGlow = sunSprite.clone(); sunGlow.material = sunSprite.material.clone(); sunGlow.material.opacity = .25; sunGlow.scale.set(26000, 26000, 1); SKYB.add(sunGlow);
 scene.add(new T.HemisphereLight(0x3a4a66, 0x0c0d10, .55));
 
 // ---------- materials ----------
@@ -1683,9 +1686,16 @@ hangarDress(PORT, {
 });
 HG_SOLID.push({ g: PORT, x0: -16.1, x1: -13.9, z0: 14.5, z1: 17.5, y0: -1, y1: 3 }, { g: PORT, x0: -11.4, x1: -10.6, z0: -4.4, z1: -3.6, y0: -1, y1: 1 });
 
-// ================= corridor beacons, the interdictor =================
-const BEACON_HUB = V(0, 9, -700), BEACON_PORT = PORT_AT.clone().add(V(0, 9, 760));
-const DROP_PORT = PORT_AT.clone().add(V(0, 9, 1100)), DROP_HUB = V(0, 9, -1300);
+// ================= the quantum route (Alex 17.12: «варп-прыжок, как в Star Citizen, Quantum Drive»; HANDOVER item 7) =================
+// Two jumps each way and no straight line from hangar to hangar: out of the station's no-weapons zone to its edge buoy
+// (BEACON), a long jump to a point off the target's moon (QMID), a short one to the belt's entry (DROP), then by hand
+// through the belt's rocks (06p) to the hangar. The world here is 14 km across; what the jumps stand for is the system's
+// scale, shown in millions of km (QT.sys1, QT.sys2: 40 million km and 1 000 km, as Crusader to microTech is ~43 million
+// km in SC). Decided by the agent after Star Citizen, Alex has not seen it.
+const BEACON_HUB = V(-1700, 260, -1700), BEACON_PORT = PORT_AT.clone().add(V(1800, 240, 2100));
+const QMID_OUT = V(5200, 900, -8600), QMID_BACK = V(-5400, 700, -5600);
+const DROP_PORT = PORT_AT.clone().add(V(700, 50, 2400)), DROP_HUB = V(-900, 120, -2600);
+const QT = { sys1: 40.2e9, sys2: 1.0e6, dur1: 150, dur2: 8, spool: 7, cal: 5, cone: 5, zone: 2000 };
 function beacon(at, c) {
   const g = new T.Group(); g.position.copy(at); scene.add(g);
   const mast = cyl(.6, .6, 30, M.hullDark, 8, g);
@@ -1855,7 +1865,7 @@ function drawDash(c, w, h) {
   txt(c, 'разгон ' + (THRUST / m).toFixed(1) + ' м/с²', 18, 124, 22, '#B7C2CA', 500, FM);
   const t = navTarget();
   txt(c, t ? t.name : '—', 357, 40, 26, '#F3F1EC', 600);
-  if (t) { const d = t.at.distanceTo(SHIP.position); txt(c, d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м', 357, 74, 38, '#f0b22e', 700, FM); }
+  if (t) { const d = t.at.distanceTo(SHIP.position); txt(c, t.far ? qtFmt(t.far) : d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м', 357, 74, 38, '#f0b22e', 700, FM); }
   const cs = corridorState();
   txt(c, cs.text, 357, 126, 22, cs.col, 600);
   const cargo = PAL.filter(p2 => p2.where === 'hold').concat(BACK.filter(b => b.where === 'hold'));
@@ -2328,7 +2338,7 @@ function radioCall() {
   if (!S.power) { play('deny'); return say('Борт обесточен. Под экранами справа: колпачок, тумблер «Питание»'); }
   play('radio');
   const hubD = SHIP.position.distanceTo(V(0, 9, -40)), portD = SHIP.position.distanceTo(PORT_AT);
-  if (S.cor) return say('В коридоре связи нет');
+  if (S.cor && S.cor.ph === 'travel') return say('В прыжке связи нет');
   if (S.clamped) {
     if (S.where === 'hub') {
       if (S.trip !== 'out') return radio('hub', 'К-12, рейс закрыт. Отдыхай.');
@@ -2353,7 +2363,7 @@ function radioCall() {
 }
 function depart(where) {
   S.clear = true; RAMP.target = 0;
-  if (where === 'hub') radio('hub', 'К-12, выход разрешён. Коридор на Ковш: синий маяк Д-2, 700 м по оси дока.');
+  if (where === 'hub') radio('hub', 'К-12, выход разрешён. Граница зоны станции 2 км, синий буй Д-2. Дальше квантом.');
   else {
     const left = S.backTaken && S.backLoaded < 2;
     radio('port', left ? 'К-12, выход разрешён. Картриджи, что не догрузил, полетят следующим бортом.' : 'К-12, выход разрешён. Маяк на СТ-400 жёлтый, 760 метров по оси.');
@@ -2414,6 +2424,7 @@ function solid(p) {
 function moveShip(dt) {
   const prev = SHIP.position.clone();
   SHIP.position.addScaledVector(SH.vel, dt);
+  beltPush(dt);   // the rocks of the belt round the port (06p)
   const fl = floorUnder(SHIP.position);
   if (SHIP.position.y < fl) {
     const v = -SH.vel.y; SHIP.position.y = fl; SH.vel.y = 0; SH.vel.x *= Math.exp(-dt * 4); SH.vel.z *= Math.exp(-dt * 4);
@@ -2514,51 +2525,76 @@ function finish() {
   later(4.5, () => { S.ended = true; endCard(); });
 }
 
-// ---------- the corridor ----------
-function corLeg() { return S.trip === 'out' ? { b: BEACON_HUB, to: DROP_PORT, name: 'Ковш' } : { b: BEACON_PORT, to: DROP_HUB, name: 'СТ-400' }; }
+// ---------- the quantum drive (Star Citizen's Quantum Travel; HANDOVER item 7, QT in 03-port) ----------
+// A jump: J starts the drive's spool (7 s) while you still fly; then calibration: hold the nose within 5° of the target's
+// marker for 5 s (leave the cone and it starts over); then the jump, accelerating and braking along the leg. Two legs each
+// way: the long one (40 million km, 150 s, the pirates pull you out of it) and a short one to the belt (8 s).
+S.qLeg = { out: 0, back: 0 };
+function corLeg() {
+  const out = S.trip === 'out', leg = S.qLeg[S.trip] || 0;
+  if (leg === 0) return { leg, b: out ? BEACON_HUB : BEACON_PORT, to: out ? QMID_OUT : QMID_BACK, from: out ? V(0, 9, 0) : PORT_AT, name: out ? 'луна Ковша' : 'СТ-400', dur: QT.dur1, sys: QT.sys1 };
+  return { leg, b: out ? QMID_OUT : QMID_BACK, to: out ? DROP_PORT : DROP_HUB, from: null, name: out ? 'пояс Ковша' : 'подход к СТ-400', dur: QT.dur2, sys: QT.sys2 };
+}
+function qtFmt(m) { return m >= 1e9 ? (m / 1e9).toFixed(1).replace('.', ',') + ' млн км' : m >= 1e6 ? Math.round(m / 1e3).toLocaleString('ru-RU').replace(/ /g, ' ') + ' км' : m > 2000 ? (m / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(m) + ' м'; }
+// how far the target is in the system's scale: the jumps stand for millions of km, the flying for itself
+function qtRemain() {
+  const L = corLeg(), C = S.cor;
+  if (S.corDone[S.trip]) return null;
+  const rest2 = L.leg === 0 ? QT.sys2 : 0;
+  if (C && C.ph === 'travel') return (C.sys || L.sys) * (1 - ease(C.u)) + rest2;
+  return L.sys + rest2;
+}
 function corCheck() {
-  if (S.clamped || S.cor || S.beam) return { ok: false, why: '' };
-  if (S.corDone[S.trip]) return { ok: false, why: 'коридор пройден' };
-  const L = corLeg(), d = SHIP.position.distanceTo(L.b);
-  if (d > 600) return { ok: false, why: 'до маяка ' + (d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м') };
-  const dir = L.to.clone().sub(L.b).normalize(), ang = fwd().angleTo(dir) * 180 / Math.PI;
-  if (ang > 5) return { ok: false, why: 'ось коридора: ' + ang.toFixed(0) + '°, нужно до 5°' };
-  if (SH.vel.length() > 120) return { ok: false, why: 'скорость выше 120' };
+  if (S.clamped || S.beam) return { ok: false, why: '' };
+  if (S.cor) return { ok: false, why: '' };
+  if (S.corDone[S.trip]) return { ok: false, why: 'прыжки позади' };
+  const L = corLeg();
+  if (L.from && SHIP.position.distanceTo(L.from) < QT.zone) return { ok: false, why: 'в зоне станции: до её границы ' + qtFmt(QT.zone - SHIP.position.distanceTo(L.from)) };
+  if (SH.vel.length() > 150) return { ok: false, why: 'скорость выше 150' };
   return { ok: true, why: '' };
 }
 function corridorState() {
-  if (S.cor) return { text: S.cor.ph === 'spool' ? 'коридор: разгон' : S.cor.ph === 'held' ? 'выброшен из коридора' : 'коридор на ' + corLeg().name, col: '#6DB3C0' };
-  const c = corCheck(); return { text: c.ok ? 'J: прыжок в коридор' : (c.why || '—'), col: c.ok ? '#7fd8a0' : '#f0b22e' };
+  const C = S.cor;
+  if (C) return { text: C.ph === 'spool' ? 'привод: разгон' : C.ph === 'cal' ? 'калибровка ' + Math.round(100 * C.cal / QT.cal) + '%' : C.ph === 'held' ? 'выброшен из прыжка' : 'прыжок · ' + qtFmt(qtRemain() || 0), col: '#6DB3C0' };
+  const c = corCheck(); return { text: c.ok ? 'J: квантовый прыжок · ' + corLeg().name : (c.why || '—'), col: c.ok ? '#7fd8a0' : '#f0b22e' };
 }
 function interdictPlan() { return S.risk === 'always' ? true : S.risk === 'never' ? false : S.trip === 'out' ? true : Math.random() < 1 / 3; }
 function corStart() {
-  const c = corCheck(); if (!c.ok) { say('Коридор: ' + (c.why || 'недоступен')); play('deny'); return; }
-  const L = corLeg(), dir = L.to.clone().sub(SHIP.position).normalize();
-  S.cor = { ph: 'spool', t: 0, a: SHIP.position.clone(), b: L.to.clone(), dir, u: 0, dur: 24, plan: !S.intDone[S.trip] && interdictPlan(), q0: SHIP.quaternion.clone() };
-  play('jump'); say('Двигатель коридора: разгон');
+  if (S.cor && (S.cor.ph === 'spool' || S.cor.ph === 'cal')) { S.cor = null; play('click'); return say('Привод: прыжок отменён'); }
+  const c = corCheck(); if (!c.ok) { say('Квантовый привод: ' + (c.why || 'недоступен')); play('deny'); return; }
+  const L = corLeg();
+  S.cor = { ph: 'spool', t: 0, leg: L.leg, a: SHIP.position.clone(), b: L.to.clone(), dir: L.to.clone().sub(SHIP.position).normalize(), u: 0, cal: 0, dur: L.dur, sys: L.sys,
+    plan: L.leg === 0 && !S.intDone[S.trip] && interdictPlan(), q0: SHIP.quaternion.clone() };
+  play('jump'); say('Квантовый привод: разгон. Нос на маркер «' + L.name + '»');
 }
+function qtAng() { return fwd().angleTo(S.cor.b.clone().sub(SHIP.position).normalize()) * 180 / Math.PI; }
 function corTick(dt) {
   const C = S.cor; C.t += dt;
-  if (C.ph === 'spool') {
-    const m = new T.Matrix4().lookAt(V(), C.dir, V(0, 1, 0)), qt = new T.Quaternion().setFromRotationMatrix(m);
-    const sp0 = C.spool0 || 3.5;
-    SHIP.quaternion.copy(C.q0).slerp(qt, smooth(clamp(C.t / (sp0 * .8), 0, 1)));
-    SH.vel.copy(C.dir).multiplyScalar(lerp(SH.vel.length(), 30, dt));
-    SHIP.position.addScaledVector(SH.vel, dt);
-    if (C.t >= sp0) { C.ph = 'travel'; C.t = 0; C.a.copy(SHIP.position); C.u = 0; }
+  if (C.ph === 'spool' || C.ph === 'cal') {
+    flyTick(dt);   // the pilot still flies: aiming is the pilot's job (SC), the drive only spools and calibrates
+    const ang = qtAng(); C.ang = ang;
+    if (C.ph === 'spool' && C.t >= (C.spool0 || QT.spool)) { C.ph = 'cal'; C.t = 0; C.cal = 0; play('click'); }
+    else if (C.ph === 'cal') {
+      if (ang <= QT.cone) C.cal += dt; else { if (C.cal > .5) say('Калибровка сброшена: нос ушёл с маркера'); C.cal = 0; }
+      if (C.cal >= QT.cal) { C.ph = 'travel'; C.t = 0; C.a.copy(SHIP.position); C.dir.copy(C.b).sub(C.a).normalize(); C.u = 0; C.q0.copy(SHIP.quaternion); play('jump'); SHAKE = .4; }
+    }
   } else if (C.ph === 'travel') {
     const u0 = C.u; C.u = clamp(C.u + dt / C.dur, 0, 1);
+    const m = new T.Matrix4().lookAt(V(), C.dir, V(0, 1, 0)), qt = new T.Quaternion().setFromRotationMatrix(m);
+    SHIP.quaternion.copy(C.q0).slerp(qt, smooth(clamp(C.t / 1.5, 0, 1)));   // the drive holds the ship on the line
     const p = C.a.clone().lerp(C.b, ease(C.u));
     SH.vel.copy(p).sub(SHIP.position).divideScalar(Math.max(dt, 1e-3)); SHIP.position.copy(p);
-    const uI = S.trip === 'out' ? .62 : .38;   // closer to the belt both ways: past the escort's patrol border (06j, DECISIONS.md)
+    const uI = S.trip === 'out' ? .62 : .38;   // past the escort's patrol border (06j, DECISIONS.md)
     if (C.plan && u0 < uI && C.u >= uI) startInterdict();
     else if (C.u >= 1) arrive();
   }
 }
 function arrive() {
-  const C = S.cor; S.cor = null; S.corDone[S.trip] = true;
-  SH.vel.copy(C.dir).multiplyScalar(35); play('drop'); SHAKE = .5;
-  if (S.trip === 'out') later(1.2, () => say('Ковш впереди. R: запросить посадку'));
+  const C = S.cor; S.cor = null; const L = corLeg();
+  SH.vel.copy(C.dir).multiplyScalar(30); play('drop'); SHAKE = .5;
+  if (L.leg === 0) { S.qLeg[S.trip] = 1; later(1.2, () => say(S.trip === 'out' ? 'Выход в 1 000 км от луны Ковша. J: прыжок к поясу' : 'Выход у СТ-400. J: прыжок к подходу')); return; }
+  S.corDone[S.trip] = true;
+  if (S.trip === 'out') later(1.2, () => say('Пояс Ковша. Иди между камнями к маяку, R: запросить посадку'));
   else later(1.2, () => say('СТ-400 впереди. R: запросить док'));
 }
 
@@ -2809,7 +2845,7 @@ function statusDraw(c, w, h) {
     row(2, 'контейнеры', bad ? bad + ' с повреждением' : 'целы', bad ? '#e2574c' : '#7fd8a0');
     row(3, 'накладная', S.manifest === 2 ? '4471 · Ковш' : '—'); row(4, 'приёмка', S.accept === 'clause' ? 'с оговоркой' : S.accept ? 'без замечаний' : '—');
   } else {
-    row(0, 'откуда', 'Кольцо СТ-400 · док 2'); row(1, 'куда', 'Порт «Ковш» · площадка 3'); row(2, 'коридор', '14 км · маяк 700 м');
+    row(0, 'откуда', 'Кольцо СТ-400 · док 2'); row(1, 'куда', 'Порт «Ковш» · площадка 3'); row(2, 'маршрут', '2 прыжка · 40 млн км');
     row(3, 'кошелёк', fmt(S.wallet) + ' кр'); row(4, 'норма рейса', '15:00');
   }
 }
@@ -3039,13 +3075,13 @@ function trafficShip(a, b, dur, size, ph) {
 {
   const g = HUB;
   adBoard(g, 9, 3.6, V(-17.9, 9.5, -12), Math.PI / 2, [
-    ['ВОДА КОВША', 'чистая, с ледника астероида', 'ПОРТ «КОВШ» · 14 КМ ПО КОРИДОРУ Д-2'],
+    ['ВОДА КОВША', 'чистая, с ледника астероида', 'ПОРТ «КОВШ» · 40 МЛН КМ · ДВА ПРЫЖКА'],
     ['К-12 · ДОМ', 'малый грузовик с жилым модулем', 'ВЕРФЬ КОЛЬЦА · КРЕДИТ ПОД ГРУЗ'],
     ['НУЖНЫ ПИЛОТЫ', 'рейсы к фронтиру, доля в грузе', 'БЮРО ПЕРЕВОЗОК · КОЛЬЦО, СЕКЦИЯ 9']], '#6DB3C0');
   adBoard(g, 7, 2.8, V(17.9, 10.5, -26), -Math.PI / 2, [
     ['ДОК 2', 'погрузка сверху · 4 мин', 'СВОБОДЕН · ЗАХВАТЫ В НОРМЕ'],
     ['СТРАХОВКА ГРУЗА', 'перехват не ваша вина', 'СТРАХОВОЙ ДОМ «ОРБИТА»'],
-    ['КОРИДОР Д-2', 'маяк синий, 700 м по оси', 'ДИСПЕТЧЕР СТ-400 · КАНАЛ 2']], '#f0b22e');
+    ['КВАНТ ДО КОВША', 'буй Д-2 у границы зоны, 2 км', 'ДИСПЕТЧЕР СТ-400 · КАНАЛ 2']], '#f0b22e');
   for (const z of [-32, -16, 0, 16]) for (const x of [-8, 8]) shaft(g, x, 17, z + 4, 16, 4.2, 0xfff0d8);
   DUST.push(dust(g, 500, -17, 17, .3, 16, -38, 19, 0xfff0d8, .05));
   drone(g, t => V(Math.sin(t * .23) * 12, 11 + Math.sin(t * .7) * 1.5, -14 + Math.sin(t * .17) * 18));
@@ -3498,11 +3534,11 @@ function mfdRadar(c, w, h) {
   c.fillStyle = AMB.ink; c.beginPath(); c.moveTo(cx, cy - 9); c.lineTo(cx + 6, cy + 6); c.lineTo(cx - 6, cy + 6); c.closePath(); c.fill();
   const X = 300, CW = w - X - 20;
   fitTxt(c, t ? t.name : 'цели нет', X, 44, CW, MFM, t ? AMB.ink : AMB.lo, 600, FT, MFL);
-  if (t) { const d = t.at.distanceTo(SHIP.position); fitTxt(c, d > 2000 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', X, 70, CW, MFB, AMB.hi, 700, FM, MFM); }
+  if (t) { const d = t.at.distanceTo(SHIP.position); fitTxt(c, t.far ? qtFmt(t.far) : d > 2000 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', X, 70, CW, MFB, AMB.hi, 700, FM, MFM); }
   const sp = SH.vel.length();
   fitTxt(c, (S.cor && S.cor.ph === 'travel' ? '—' : sp.toFixed(sp < 10 ? 1 : 0).replace('.', ',')) + ' м/с', X, 112, CW, MFM, AMB.mid, 600, FM, MFL);
   if (S.interdict) { fitTxt(c, 'ПЕРЕХВАТ', X, 146, CW, MFM, AMB.red, 700, FT, MFL); c.fillStyle = AMB.red; c.fillRect(X, 172, CW * S.interdict.charge, 6); }
-  else if (S.cor || S.beam) fitTxt(c, S.cor ? 'коридор' : 'луч', X, 146, CW, MFM, AMB.hi, 600, FT, MFL);
+  else if (S.cor || S.beam) fitTxt(c, S.cor ? 'квант' : 'луч', X, 146, CW, MFM, AMB.hi, 600, FT, MFL);
 }
 // ЦЕЛЬ · ЦЕЛЬ: the target in a frame with its shield, hull and engine, or Drake's empty «NO TARGET» frame
 function mfdTarget(c, w, h) {
@@ -3685,7 +3721,7 @@ function holoKey() {
   const q = SHIP.quaternion.clone().invert(), lv = SH.vel.clone().applyQuaternion(q), t = navTarget();
   const d = t ? t.at.clone().sub(SHIP.localToWorld(SEAT_EYE.clone())).applyQuaternion(q).normalize() : null;
   const r = (x, k = 100) => Math.round(x * k);
-  return [st.s, st.col, cmbOn(), S.clamped, S.cor && S.cor.ph, r(lv.x, 4), r(lv.y, 4), r(lv.z, 4), t ? Math.round(t.at.distanceTo(SHIP.position)) : '', d ? [r(d.x), r(d.y), r(d.z)].join() : '', S.where].join('|');
+  return [st.s, st.col, cmbOn(), S.clamped, S.cor && S.cor.ph, r(lv.x, 4), r(lv.y, 4), r(lv.z, 4), t ? Math.round(t.far || t.at.distanceTo(SHIP.position)) : '', d ? [r(d.x), r(d.y), r(d.z)].join() : '', S.where].join('|');
 }
 function drawHolo(c, w, h) {
   c.clearRect(0, 0, w, h);
@@ -3717,7 +3753,7 @@ function drawHolo(c, w, h) {
   const t = navTarget();
   if (t) {
     const d = t.at.clone().sub(SHIP.localToWorld(SEAT_EYE.clone())).applyQuaternion(qi), dist = t.at.distanceTo(SHIP.position);
-    const p = holoPt(d.clone().normalize()), dt = dist > 2000 ? (dist / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(dist) + ' м';
+    const p = holoPt(d.clone().normalize()), dt = t.far ? qtFmt(t.far) : dist > 2000 ? (dist / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(dist) + ' м';
     c.strokeStyle = Y; c.fillStyle = Y; c.lineWidth = 4;
     if (p && Math.abs(p[0] - 512) < 420 && Math.abs(p[1] - 284) < 200) {
       c.beginPath(); c.moveTo(p[0], p[1] - 20); c.lineTo(p[0] + 20, p[1]); c.lineTo(p[0], p[1] + 20); c.lineTo(p[0] - 20, p[1]); c.closePath(); c.stroke();
@@ -4340,7 +4376,7 @@ const BEATS = [
   { id: 'quiet', when: () => S.cor && S.trip === 'out' && !S.cor.plan && !S.interdict && S.cor.ph === 'travel' && S.cor.u > .2 && !ESCORT.done.out, lines: [['esc2', 'Чисто на всех частотах. Люблю скучные рейсы.']] },
   { id: 'border', when: () => S.trip === 'out' && ESCORT.done.out && !S.landed, lines: [['esc1', 'К-12, граница патруля. Дальше Д-2 не наш сектор, Сокол разворачивается.'], ['esc2', 'Удачи, К-12. Если что, кричи на общем.']] },
   { id: 'ambush', ch: 'Засада в Д-2', ctx: 'fight', when: () => !!S.interdict && S.trip === 'out', lines: [['esc1', 'К-12, слышим глушилку на твоей частоте. За границу нам нельзя. Держись.']] },
-  { id: 'clear', when: () => STORY.fired.ambush && !S.interdict && S.intDone.out, lines: [['self', 'Метки уходят с радара. Коридор держит.']] },
+  { id: 'clear', when: () => STORY.fired.ambush && !S.interdict && S.intDone.out, lines: [['self', 'Метки уходят с радара. Привод держит.']] },
   { id: 'portIn', ch: 'Вода для Ковша', when: () => S.trip === 'out' && S.corDone.out && !S.cor, lines: [['self', 'Ковш на радаре. Дошли.']] },
   { id: 'water', when: () => S.after === 2, lines: [['self', 'Водоочистка Ковша снова в работе.']] },
   { id: 'ambush2', ctx: 'fight', when: () => !!S.interdict && S.trip === 'back', lines: [['self', 'Опять глушилка. До границы патруля не дотянули.']] },
@@ -5668,7 +5704,7 @@ function cmbStart() {
   CMB.arcs.length = 0; CMB.cracks.length = 0; CMB.hm.k = '';
   for (const p of PIRS) { p.sh = p.sh0; p.sys = p.sys0; p.shT = 9; p.hitF = 0; }
   radio('pirB', 'К-12, слушай сюда. Глушилка наша, сектор наш. Сбрось груз и лети куда летел. Тридцать секунд.', 'fight');
-  later(3, () => { if (CMB.on && CMB.ph !== 'over') radio('self', 'Нас выдернули из коридора. Три метки на радаре. Сокол остался у границы патруля.', 'fight'); });
+  later(3, () => { if (CMB.on && CMB.ph !== 'over') radio('self', 'Нас выдернули из кванта. Три метки на радаре. Сокол остался у границы патруля.', 'fight'); });
   later(6.5, () => { if (CMB.on && CMB.ph === 'warn') say('Бежать: нос на зелёное кольцо · Сброс: B дважды · Бой: P или ЛКМ'); });
   play('warn');
 }
@@ -5710,7 +5746,7 @@ function cmbEnd(outcome) {
     win: drift ? 'Пират ' + drift.name + ' без хода, дрейфует. Остальные ушли.' : 'Пираты ушли.',
     lose: 'Двигатель выбит. Пираты были на борту и ушли с частью груза.',
     repelled: 'Абордаж отбит. Пираты на шлюзе больше не опасны.',
-    fled: 'Ушли от пиратов. Коридор держит.',
+    fled: 'Ушли от пиратов. Привод держит.',
     dropped: 'Платформу отдали. Пираты отпустили.',
   };
   CMB.big = lines[outcome]; CMB.bigT = 6;
@@ -5727,8 +5763,9 @@ function cmbResume() {
   CMB.on = false; CMB.ph = ''; FIRE.down = false;
   if (MODS.engine.h <= 0) { MODS.engine.h = .3; WEAR.push({ t: now, mod: 'engine', dmg: 0, h: .3, src: 'аварийный перезапуск' }); radio('self', 'Маршевый на аварийном запуске: тридцать процентов тяги.'); }
   if (!C) return;
-  const dir = C.b.clone().sub(SHIP.position).normalize(), rest = C.b.distanceTo(SHIP.position), tot = C.b.distanceTo(DROP_PORT.equals(C.b) ? BEACON_HUB : BEACON_PORT);
-  S.cor = { ph: 'spool', t: 0, spool0: 2, a: SHIP.position.clone(), b: C.b, dir, u: 0, dur: Math.max(6, 24 * rest / tot), plan: false, q0: SHIP.quaternion.clone() };
+  const dir = C.b.clone().sub(SHIP.position).normalize(), rest = C.b.distanceTo(SHIP.position), tot = Math.max(1, C.b.distanceTo(corLeg().b)), k = clamp(rest / tot, 0, 1);
+  // the jump goes on with a new spool and calibration (SC: an interdicted drive starts over), for the rest of the leg
+  S.cor = { ph: 'spool', t: 0, spool0: 3, leg: C.leg || 0, a: SHIP.position.clone(), b: C.b, dir, u: 0, cal: 0, dur: Math.max(6, (C.dur || QT.dur1) * k), sys: (C.sys || QT.sys1) * k, plan: false, q0: SHIP.quaternion.clone() };
   play('jump');
   later(9, () => { if (!CMB.on) for (const p of PIRS) { p.st = 'gone'; p.g.visible = false; } });
 }
@@ -5761,7 +5798,7 @@ function cmbHitShip(dmg, zi, src, at) {
   cmbSfx('hullHit', at);
   if (was > 0 && m.h <= 0) {
     say(m.name + ': выбит');
-    if (mk === 'engine') { radio('self', 'Маршевый встал! Тяги нет, коридор не заряжается.'); radio('pirB', 'Готов. Подхожу к шлюзу. Не дёргайся, К-12.', 'fight'); }
+    if (mk === 'engine') { radio('self', 'Маршевый встал! Тяги нет, привод не заряжается.'); radio('pirB', 'Готов. Подхожу к шлюзу. Не дёргайся, К-12.', 'fight'); }
   } else if (was >= .5 && m.h < .5) say(m.name + ': ' + Math.round(m.h * 100) + ' %');
   if (mk === 'shield' && m.h <= 0) CMB.shield = 0;
 }
@@ -6070,7 +6107,7 @@ function cmbObjective(stepCor) {
   { const b = bdObjective(); if (b) return b; }
   const I = S.interdict, s = stepCor.split(' ')[0] + ' · перехват';
   if (CMB.ph === 'warn') return { s, t: 'Пираты: «сбрось груз». ' + Math.max(0, Math.ceil(CMB.warn - CMB.t)) + ' с', i: 'Бежать: нос на зелёное кольцо. Сброс: B дважды. Бой: P', at: I.escAt };
-  if (CMB.ph === 'over') return { s, t: CMB.big || 'Бой окончен', i: 'Коридор сейчас вернётся', at: null };
+  if (CMB.ph === 'over') return { s, t: CMB.big || 'Бой окончен', i: 'Привод сейчас снова разгонится', at: null };
   return { s, t: CMB.armed ? 'Бой: выбей одного, остальные уйдут' : 'Пираты бьют по двигателю', i: (CMB.armed ? 'ЛКМ: огонь, T: цель, 1/2/3: питание. ' : 'P: снять предохранитель. ') + 'Кольцо: заряд ' + Math.round(I.charge * 100) + '%', at: I.escAt };
 }
 function cmbHolo() {
@@ -6473,7 +6510,7 @@ function footCamera(dt) {
   camera.quaternion.setFromEuler(_fe);
   const fov = (FOOT.fov0 || 62) - 10 * smooth(FOOT.ads);
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  sky.position.copy(camera.position); camera.updateMatrixWorld();
+  sky.position.copy(camera.position); SKYB.position.copy(camera.position).multiplyScalar(-.15); camera.updateMatrixWorld();
 }
 // one shot: spread from aim, movement and bloom (fps4 G.fire), the first thing hit along the ray
 function footShoot() {
@@ -7414,16 +7451,16 @@ function bdObjective() {
   if (!bdActive()) return null;
   const s = 'перехват · абордаж', n = bdCrewLeft(), seat = SHIP.localToWorld(BRD_SEAT.clone().setY(BRD_SEAT.y + .75)), lock = SHIP.localToWorld(V(-2.0, 2.2, BRD_ALZ).add(AL_OFF));
   const lootLeft = LOOT.filter(l => l.where === 'tug'), nearL = lootLeft[0] ? lootLeft[0].g.getWorldPosition(V()).add(V(0, 1, 0)) : null;
-  if (BRD.ph === 'offer') return { s, t: '«Жадный» сдался. K: стыковка', i: 'Забрать то, что они награбили. Через ' + Math.max(0, Math.ceil(BRD.offerT - BRD.t)) + ' с коридор вернётся', at: PIRS[0].pos };
+  if (BRD.ph === 'offer') return { s, t: '«Жадный» сдался. K: стыковка', i: 'Забрать то, что они награбили. Через ' + Math.max(0, Math.ceil(BRD.offerT - BRD.t)) + ' с привод снова разгонится', at: PIRS[0].pos };
   if (BRD.ph === 'ko') return { s, t: 'Оглушили', i: '', at: null };
   if (BRD.ph === 'dock') return { s, t: BRD.kind === 'attack' ? 'Стыковка с «Жадным»' : 'Пираты стыкуются к шлюзу', i: BRD.kind === 'attack' ? 'Захваты на шлюз 1' : 'Двигатель выбит. Готовься встречать', at: null };
-  if (BRD.ph === 'undock') return { s, t: 'Отстыковка', i: 'Рукав убирается, коридор сейчас вернётся', at: null };
+  if (BRD.ph === 'undock') return { s, t: 'Отстыковка', i: 'Рукав убирается, привод сейчас разгонится', at: null };
   if (BRD.ph === 'clear') {
     if (lootLeft.length) return { s, t: 'Добыча: ' + lootLeft.length + ' в их трюме', i: 'E по ящику: метка, сам пойдёт в трюм К-12. Или в кресло: отстыковка', at: FOOT.on ? nearL : null };
     return { s, t: 'В кресло: отстыковка', i: P.mode === 'seat' ? 'E у кресла' : 'E у кресла. В трюме: ' + LOOT.filter(l => l.where === 'hold').length + ' с «Жадного»', at: P.mode === 'seat' ? null : seat };
   }
   if (BRD.kind === 'attack') {
-    if (P.mode === 'seat') return { s, t: 'F: встать, к шлюзу 1', i: BRD.ph === 'tube' ? 'Рукав выдвигается, шлюз выравнивает давление' : 'Шлюз по левому борту, в середине коридора', at: null };
+    if (P.mode === 'seat') return { s, t: 'F: встать, к шлюзу 1', i: BRD.ph === 'tube' ? 'Рукав выдвигается, шлюз выравнивает давление' : 'Шлюз по левому борту, на консоли у оружейной', at: null };
     if (bdL(P.pos).x > -5.6) return { s, t: 'Через шлюз на «Жадный»', i: 'ЛКМ огонь, ПКМ прицел, R перезарядка, Tab браслет', at: lock };
     return { s, t: 'Зачистить «Жадный»: на борту ' + n, i: 'Трюм, камбуз, мостик. Раненые отходят — не дай им перегруппироваться', at: null };
   }
@@ -8116,7 +8153,7 @@ function wrCargo(c) {
   if (S.backTaken) { const n = BACK.filter(b => b.where === 'hold').length; wrTxt(c, 'Обратный груз: картриджи, 2 платформы → СТ-400 · в трюме ' + n + ' из 2', 20, 350, 13, WR_COL.amber, 600); }
 }
 // the route: the steps of the run, the one you are on, the next thing to do and how far
-const WR_STEPS = ['заказ', 'погрузка, приёмка', 'вылет', 'коридор на Ковш', 'подход к Ковшу', 'разгрузка', 'расчёт', 'последствия', 'обратный рейс', 'возвращение'];
+const WR_STEPS = ['заказ', 'погрузка, приёмка', 'вылет', 'квант к Ковшу', 'пояс, подход', 'разгрузка', 'расчёт', 'последствия', 'обратный рейс', 'возвращение'];
 function wrRoute(c) {
   const o = objective(), n = parseInt(o.s, 10) || 0;
   wrTxt(c, 'РЕЙС СТ-400 → КОВШ → СТ-400', 20, 50, 13, WR_COL.cyan, 700);
@@ -8140,7 +8177,7 @@ function wrRoute(c) {
   c.fillStyle = 'rgba(95,224,255,0.3)'; c.fillRect(x0 + 8, yy + 6, x1 - x0 - 16, 2);
   const at = S.where === 'hub' ? 0 : S.where === 'port' ? 1 : S.cor ? clamp(S.cor.u || .5, .1, .9) : .5, f = legOut ? at : 1 - at;
   for (const [u, nm] of [[0, 'СТ-400'], [1, 'Ковш']]) { c.fillStyle = WR_COL.cyan; c.fillRect(x0 + 8 + u * (x1 - x0 - 16) - 4, yy + 3, 8, 8); wrTxt(c, nm, x0 + 8 + u * (x1 - x0 - 16), yy + 16, 13, WR_COL.dim, 600, FT, u ? 'right' : 'left'); }
-  wrTxt(c, 'коридор 14 км', (x0 + x1) / 2, yy + 16, 13, WR_COL.faint, 500, FT, 'center');
+  wrTxt(c, '2 прыжка · 40 млн км', (x0 + x1) / 2, yy + 16, 13, WR_COL.faint, 500, FT, 'center');
   c.fillStyle = '#ffa040'; c.beginPath(); c.arc(x0 + 8 + f * (x1 - x0 - 16), yy + 7, 5, 0, 7); c.fill();
 }
 // the ship: shield, hull, the five standard modules, power and mass
@@ -8333,6 +8370,46 @@ if (V2.R) {
   for (const [x, y, z, d, zone] of [[0, D.up + 3, -14, 14, 'hab'], [0, D.low + 3.5, 20, 20, 'hold']]) { const l = new T.PointLight(0xff3018, 0, d, 1.6); l.position.set(x, y, z); V2.g.add(l); LG.redL.push({ l, zone }); }
 }
 
+// ================= the belt round the port: rocks between the short jump's exit and the hangar (HANDOVER item 7) =================
+// After the second jump the K-12 drops at the belt's entry (DROP_PORT, 2.4 km out) and is flown in by hand, as one flies
+// into Grim HEX in Star Citizen: a channel about 200 m wide runs to the hangar's mouth, the big rocks lie outside it, a few
+// smaller ones stand in it so the way bends round them. Touching one pushes the ship off with a jolt; it costs nothing yet.
+// One instanced mesh draws them all; flat colours, no textures. Decided by the agent, Alex has not seen it.
+const BELT = { rocks: [], im: null, warnT: -9 };
+(() => {
+  const r = rng(305), a = DROP_PORT.clone(), b = PORT_AT.clone().add(V(0, 9, 230)), L = b.clone().sub(a), len = L.length(), dir = L.clone().normalize();
+  const side = dir.clone().cross(V(0, 1, 0)).normalize(), up = side.clone().cross(dir).normalize();
+  const out0 = b.clone(), out1 = BEACON_PORT.clone();   // the way out to the zone's edge on the return stays clear too
+  const put = (t, off, ang, rad) => { const p = a.clone().addScaledVector(dir, t * len).addScaledVector(side, Math.cos(ang) * off).addScaledVector(up, Math.sin(ang) * off * .6);
+    if (p.distanceTo(PORT_AT) < 300 + rad || segDist(out0, out1, p) < 150 + rad || segDist(out0, PORT_AT.clone().add(V(0, 9, 650)), p) < 150 + rad) return; BELT.rocks.push({ p, r: rad }); };
+  for (let i = 0; i < 170; i++) { const rad = 10 + Math.pow(r(), 2) * 55; put(.04 + r() * .82, 120 + rad + r() * 520, r() * Math.PI * 2, rad); }   // the field outside the channel: off its centre line by more than its own size
+  for (let i = 0; i < 9; i++) { const t = .12 + i * .09, s = i % 2 ? 1 : -1; put(t, 62 + r() * 18, s > 0 ? .2 : Math.PI - .2, 9 + r() * 8); }   // a few in the channel, side to side
+  const geo = new T.IcosahedronGeometry(1, 1), pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const v = V(pos.getX(i), pos.getY(i), pos.getZ(i)), k = .78 + .44 * Math.abs(Math.sin(v.x * 3.1 + v.y * 5.7) * Math.cos(v.z * 4.3)); pos.setXYZ(i, v.x * k, v.y * k * .82, v.z * k); }
+  geo.computeVertexNormals();
+  const mat = std({ color: 0x6b625a, roughness: .92, metalness: .05, flatShading: true });
+  const im = new T.InstancedMesh(geo, mat, BELT.rocks.length), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
+  BELT.rocks.forEach((k, i) => { e.set(r() * 6, r() * 6, r() * 6); q.setFromEuler(e); m4.compose(k.p, q, V(k.r, k.r, k.r)); im.setMatrixAt(i, m4); });
+  im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.userData.belt = 1; scene.add(im); BELT.im = im;
+})();
+// the ship's hull is about 30 m round its centre for this (the blades reach out to 30 m)
+function beltPush(dt) {
+  if (S.trip !== 'out' && S.trip !== 'back') return;
+  const sp = SHIP.position;
+  for (const k of BELT.rocks) {
+    const d = sp.distanceTo(k.p), min = k.r + 28;
+    if (d >= min) continue;
+    const n = sp.clone().sub(k.p).normalize(); sp.copy(k.p).addScaledVector(n, min);
+    const vn = SH.vel.dot(n); if (vn < 0) SH.vel.addScaledVector(n, -vn * 1.3);
+    SHAKE = Math.max(SHAKE, Math.min(1, -vn / 30 + .2));
+    if (now - BELT.warnT > 2.5) { BELT.warnT = now; play('thud'); say('Задел камень: обходи, канал к ангару отмечен огнями'); }
+  }
+}
+// the channel's lights: a line of small amber lamps every 150 m along its edge, so the way in reads from the drop point
+{ const a = DROP_PORT.clone(), b = PORT_AT.clone().add(V(0, 9, 230)), dir = b.clone().sub(a), len = dir.length(); dir.normalize();
+  const side = dir.clone().cross(V(0, 1, 0)).normalize();
+  for (let s = 0; s < len; s += 150) for (const k of [-1, 1]) blinker(scene, ...a.clone().addScaledVector(dir, s).addScaledVector(side, k * 105).toArray(), 0xf0b22e, 2.2, s / 600, 9); }
+
 // ================= radio, the visor line, the objective, the waypoint =================
 const WHO = { esc1: 'СОКОЛ-1 · ЭСКОРТ', esc2: 'СОКОЛ-2 · ЭСКОРТ', traf: 'ОБЩИЙ КАНАЛ', hub: 'ДИСПЕТЧЕР СТ-400', dock: 'ДОК 2 · СТ-400', port: 'ДИСПЕТЧЕР КОВША', scan: 'ДОСМОТР КОВША', plant: 'ВОДООЧИСТКА КОВША', pirate: 'НЕИЗВЕСТНЫЙ БОРТ', pirB: 'БОЦМАН · «ЖАДНЫЙ»', pirS: 'ШНЫРЬ', pirR: 'РЖАВЫЙ', self: 'К-12' };
 const COMMS = { q: [], cur: null, until: 0, at: 0 }, RLOG = [], SLOG = [];
@@ -8384,8 +8461,11 @@ function cartSteps(back) {
 }
 function flightObj(stepCor, stepApp) {
   if (S.interdict) return cmbObjective(stepCor);
-  if (S.cor) return { s: stepCor, t: 'Коридор на ' + corLeg().name, i: S.cor.ph === 'spool' ? 'Разгон' : 'Борт ведёт двигатель коридора', at: null };
-  if (!S.corDone[S.trip]) { const c = corCheck(); return { s: stepCor, t: c.ok ? 'J: прыжок в коридор' : 'К маяку коридора', i: c.ok ? 'Ось и скорость в норме' : 'Ось до 5°, скорость до 120. Сейчас: ' + c.why, at: corLeg().b }; }
+  const L = corLeg(), C = S.cor;
+  if (C && C.ph === 'spool') return { s: stepCor, t: 'Привод: разгон · ' + L.name, i: 'Наведи нос на маркер цели', at: C.b, far: 1 };
+  if (C && C.ph === 'cal') return { s: stepCor, t: 'Калибровка · ' + Math.round(100 * C.cal / QT.cal) + '%', i: 'Держи нос на маркере, до ' + QT.cone + '°. Сейчас ' + Math.round(C.ang || 0) + '°', at: C.b, far: 1 };
+  if (C) return { s: stepCor, t: 'Квантовый прыжок · ' + L.name, i: qtFmt(qtRemain() || 0) + ' до цели', at: null };
+  if (!S.corDone[S.trip]) { const c = corCheck(); return { s: stepCor, t: c.ok ? 'J: квантовый прыжок · ' + L.name : 'К границе зоны станции', i: c.ok ? (L.leg ? 'Короткий прыжок, потом руками через пояс' : 'Разгон 7 с, калибровка 5 с носом на маркер') : c.why, at: c.ok ? L.to : L.b, far: c.ok ? 1 : 0 }; }
   return null;
 }
 function objective() {
@@ -8400,7 +8480,7 @@ function objective() {
     if (P.mode !== 'seat') return { s: '3 · вылет', t: 'В рубку: рампа, дверь в носу трюма, жилой модуль', i: 'Клик по креслу: сесть', at: seatAt() };
     if (!S.power) return { s: '3 · вылет', t: 'Включи питание борта', i: 'Под экранами, справа на пульте: подними красный колпачок, щёлкни тумблер', at: SHIP.localToWorld(V(.37, 2.18, -14.57)) };
     if (S.clamped) return { s: '3 · вылет', t: S.clear ? 'Захваты отпускают' : 'R или жёлтая кнопка: запрос диспетчеру', i: S.clear ? '' : 'Мышь: оглядеться', at: null };
-    const f = flightObj('4 · коридор'); if (f) return f;
+    const f = flightObj('4 · квант'); if (f) return f;
     if (!S.landClear) return { s: '5 · подход', t: 'R: запросить посадку у Ковша', i: 'Диспетчер слышит с 3 км', at: port(0, 9, 32) };
     return { s: '5 · подход', t: 'Площадка 3 в ангаре', i: 'Сядь в круг красных огней медленнее 2,5 м/с, захваты сработают сами. L: посадочный луч с 250 м', at: port(0, 2, 0) };
   }
@@ -8414,7 +8494,7 @@ function objective() {
   }
   if (!S.clamped || S.beam || SNAP) {
     if (S.beam) return { s: '10 · возвращение', t: 'Луч ведёт К-12 в док', i: 'Руки с ручки', at: null };
-    const f = flightObj('10 · коридор'); if (f) return f;
+    const f = flightObj('10 · квант'); if (f) return f;
     if (!S.dockReq) return { s: '10 · возвращение', t: 'R: запросить док у СТ-400', i: '', at: V(0, 9, -40) };
     return { s: '10 · возвращение', t: 'К доку 2: луч возьмёт с 250 м', i: 'Или зайди сам: захваты ниже 1,5 м на скорости до 2,5', at: V(0, 9, -40) };
   }
@@ -8422,6 +8502,7 @@ function objective() {
 }
 function navTarget() {
   const o = objective(); if (!o.at) return null;
+  if (o.far) return { name: o.t.replace(/^[A-ZА-Я]: /, '').slice(0, 26), at: o.at, far: qtRemain() };
   return { name: o.t.replace(/^[A-ZА-Я]: /, '').slice(0, 26), at: o.at };
 }
 let OBJ_KEY = '';
@@ -8446,8 +8527,8 @@ function hud(dt) {
     if (edge) { const m = Math.max(Math.abs(x) / .92, Math.abs(y) / .88, 1e-3); x /= m; y /= m; if (behind && Math.abs(y) < .88) y = -.88; }
     wp.hidden = false; wp.classList.toggle('edge', edge);
     wp.style.left = ((x * .5 + .5) * st.width) + 'px'; wp.style.top = ((-y * .5 + .5) * st.height) + 'px';
-    const d = o.at.distanceTo(camera.position);
-    $('wpL').textContent = d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м';
+    const d = o.at.distanceTo(camera.position), far = o.far ? qtRemain() : null;   // a jump target: the system's scale
+    $('wpL').textContent = far ? qtFmt(far) : d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м';
   } else wp.hidden = true;
   const f = $('focus');
   if (FOCUS) { f.hidden = false; f.textContent = FOCUS.name; $('cross').classList.add('on'); } else { f.hidden = true; $('cross').classList.remove('on'); }
@@ -8466,7 +8547,7 @@ function hud(dt) {
       tbeam: '<b>тяговый луч</b> <b>клик</b> поднять, поставить у зелёного контура <b>колесо</b> ближе, дальше <b>G</b> убрать <b>WASD</b> идти',
       cart: '<b>пульт</b> <b>W/S</b> вдоль направляющей <b>мышь</b> камера мачты <b>клик</b> магнитный захват <b>F</b> вернуть пульт',
       seat: '<b>клик</b> тумблеры на планке под экранами <b>R</b> диспетчер <b>F</b> встать <b>мышь</b> оглядеться <b>Tab</b> браслет',
-      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера <b>Tab</b> браслет'
+      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> квантовый прыжок <b>L</b> луч <b>V</b> угловая камера <b>Tab</b> браслет'
     }[mode] || '';
   }
   // flight readout and the virtual stick
@@ -8478,10 +8559,14 @@ function hud(dt) {
     $('stickDot').style.transform = `translate(${STICK.x * 30}px, ${STICK.y * 30}px)`;
   } else { fl.hidden = true; sk.hidden = true; }
   const ch = $('charge');
-  if (S.interdict && !holoOn()) {
+  if (S.cor && (S.cor.ph === 'spool' || S.cor.ph === 'cal') && !holoOn()) {   // the drive's spool and calibration on the same bar
+    ch.hidden = false; const C = S.cor, k = C.ph === 'spool' ? clamp(C.t / (C.spool0 || QT.spool), 0, 1) : clamp(C.cal / QT.cal, 0, 1);
+    $('chargeFill').style.width = Math.round(k * 100) + '%'; ch.classList.toggle('in', C.ph === 'cal' && (C.ang || 99) <= QT.cone); ch.classList.toggle('tele', false);
+    $('chargeL').textContent = C.ph === 'spool' ? 'ПРИВОД: РАЗГОН' : (C.ang || 99) <= QT.cone ? 'КАЛИБРОВКА' : 'НОС НА МАРКЕР: ' + Math.round(C.ang || 0) + '°';
+  } else if (S.interdict && !holoOn()) {
     ch.hidden = false; $('chargeFill').style.width = Math.round(S.interdict.charge * 100) + '%';
     ch.classList.toggle('in', S.interdict.inCone); ch.classList.toggle('tele', !!S.interdict.tele);
-    $('chargeL').textContent = S.interdict.tele ? 'ЗАЛП: СТРЕЙФ' : S.interdict.inCone ? 'ЗАРЯД КОРИДОРА' : 'НОС НА КОЛЬЦО: ' + Math.round(S.interdict.ang || 0) + '°';
+    $('chargeL').textContent = S.interdict.tele ? 'ЗАЛП: СТРЕЙФ' : S.interdict.inCone ? 'ЗАРЯД ПРИВОДА' : 'НОС НА КОЛЬЦО: ' + Math.round(S.interdict.ang || 0) + '°';
   } else ch.hidden = true;
   FLASH = Math.max(0, FLASH - dt * 2); $('flash').style.opacity = FLASH * .55;
 }
@@ -8495,9 +8580,10 @@ function endCard() {
 }
 
 // ================= checkpoints =================
-const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'У маяка коридора'], ['jump', 'Прыжок в коридор'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'К-12: осмотр в космосе']];
+const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'Перед прыжком 1'], ['jump', 'В прыжке 1'], ['mid', 'Перед прыжком 2'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'К-12: осмотр в космосе']];
 function cpLoaded() { PAL.forEach((p, i) => { putAt(p, SHIP, HOLD[i]); p.where = 'hold'; p.slot = i; }); S.manifest = 2; S.loading = 2; }
 function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept = now - 120; }
+function qtFace(p) { SHIP.lookAt(SHIP.position.clone().sub(p.clone().sub(SHIP.position))); }   // the nose (-z) toward p
 function cpFly(pos) { S.clamped = false; S.clear = true; RAMP.target = 0; SH.ramp = 0; P.mode = 'seat'; SHIP.position.copy(pos); SHIP.quaternion.identity(); }
 function cpAtPort() {
   cpAccepted(); S.corDone.out = true; S.intDone.out = true; S.scan = 2; S.landClear = true; S.landed = true; S.clamped = true; S.clear = false;
@@ -8509,19 +8595,14 @@ function applyCheckpoint(cp) {
   if (TB.load) { tbSee(TB.load, false); TB.load = null; } tbOff();
   if (cp === 'load') { S.manifest = 2; P.pos.set(-5.6, 0, 15.3); P.yaw = 0; P.pitch = -.25; }
   else if (cp === 'seat') { cpAccepted(); P.mode = 'seat'; }
-  else if (cp === 'corr') { cpAccepted(); cpFly(V(0, 9, -480)); SH.vel.set(0, 0, -25); }
-  else if (cp === 'jump') {
-    cpAccepted(); cpFly(BEACON_HUB.clone().add(V(0, 0, -20)));
-    const dir = DROP_PORT.clone().sub(SHIP.position).normalize();
-    S.cor = { ph: 'travel', t: 0, a: SHIP.position.clone(), b: DROP_PORT.clone(), dir, u: .47, dur: 24, plan: true, q0: SHIP.quaternion.clone() };
+  else if (cp === 'corr') { cpAccepted(); cpFly(BEACON_HUB.clone()); SH.vel.set(0, 0, 0); qtFace(QMID_OUT); }   // at the zone's edge, the nose near the moon's marker
+  else if (cp === 'jump' || cp === 'intercept' || /^board-/.test(cp)) {   // in the long jump; ?start=intercept: a breath before the pirates pull K-12 out
+    cpAccepted(); cpFly(BEACON_HUB.clone()); const a = SHIP.position.clone(), dir = QMID_OUT.clone().sub(a).normalize();
+    S.cor = { ph: 'travel', t: 2, leg: 0, a, b: QMID_OUT.clone(), dir, u: cp === 'jump' ? .3 : .6, cal: 0, dur: QT.dur1, sys: QT.sys1, plan: true, q0: SHIP.quaternion.clone() };
+    SHIP.position.copy(a).lerp(S.cor.b, ease(S.cor.u)); qtFace(QMID_OUT); S.cor.q0.copy(SHIP.quaternion); S.tAccept = now - 60;
   }
-  else if (cp === 'intercept' || /^board-/.test(cp)) {   // ?start=intercept: in the corridor, a breath before the pirates pull K-12 out
-    cpAccepted(); cpFly(BEACON_HUB.clone().add(V(0, 0, -20)));
-    const dir = DROP_PORT.clone().sub(SHIP.position).normalize(), a = SHIP.position.clone();
-    S.cor = { ph: 'travel', t: 0, a, b: DROP_PORT.clone(), dir, u: .6, dur: 24, plan: true, q0: SHIP.quaternion.clone() };
-    SHIP.position.copy(a).lerp(S.cor.b, ease(.6)); SHIP.lookAt(SHIP.position.clone().sub(dir)); S.tAccept = now - 60;
-  }
-  else if (cp === 'approach') { cpAccepted(); S.corDone.out = true; S.intDone.out = true; cpFly(DROP_PORT.clone()); SH.vel.set(0, 0, -35); }
+  else if (cp === 'mid') { cpAccepted(); S.intDone.out = true; S.qLeg.out = 1; cpFly(QMID_OUT.clone()); SH.vel.set(0, 0, 0); qtFace(DROP_PORT); }
+  else if (cp === 'approach') { cpAccepted(); S.corDone.out = true; S.intDone.out = true; S.qLeg.out = 1; cpFly(DROP_PORT.clone()); qtFace(port(0, 9, 230)); SH.vel.copy(fwd()).multiplyScalar(35); }
   else if (cp === 'unload') { cpAtPort(); P.mode = 'walk'; P.pos.copy(port(11.8, 0, 26.6)); P.yaw = 0; P.pitch = -.2; }
   else if (cp === 'receipt') {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now;
@@ -8622,7 +8703,7 @@ function placeCamera(dt) {
     }
   }
   if (SHAKE > 0) { const s = SHAKE * SHAKE * .05; camera.position.add(V((Math.random() - .5) * s, (Math.random() - .5) * s, (Math.random() - .5) * s)); SHAKE = Math.max(0, SHAKE - dt * 1.6); }
-  sky.position.copy(camera.position);
+  sky.position.copy(camera.position); SKYB.position.copy(camera.position).multiplyScalar(-.15);
   camera.updateMatrixWorld();
 }
 // the cart's remote: the pilot unclips the pad from the handle and drives from the cart's own mast camera,
@@ -8723,11 +8804,11 @@ collectPicks();
     addEventListener('resize', resize); resize();
     placeCamera(0); redrawAll();
     requestAnimationFrame(frame);
-    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, wrist: WRIST_API, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
+    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, wrist: WRIST_API, onKey, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
   } else {
     started = true;
     window.__slice = { V2, DOCKOFF, AL_OFF, walkWorld: () => walkWorld(), floorAt, blockedAt, plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, wrist: WRIST_API, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
-      tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, act, button, onKey, click, cartClick, liftButton, corCheck, objective, applyCheckpoint, fwd, shipMass, calcReceipt,
+      tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, act, button, onKey, click, cartClick, liftButton, corCheck, corLeg, QT, QMID_OUT, QMID_BACK, objective, applyCheckpoint, fwd, shipMass, calcReceipt,
       focus: () => FOCUS, now: () => now, picks: () => PICKS, camera, scene, PIRS, CMB, MODS, WEAR, FIRE, palNeed, LIFE };
   }
 }

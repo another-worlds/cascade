@@ -50,8 +50,11 @@ function cartSteps(back) {
 }
 function flightObj(stepCor, stepApp) {
   if (S.interdict) return cmbObjective(stepCor);
-  if (S.cor) return { s: stepCor, t: 'Коридор на ' + corLeg().name, i: S.cor.ph === 'spool' ? 'Разгон' : 'Борт ведёт двигатель коридора', at: null };
-  if (!S.corDone[S.trip]) { const c = corCheck(); return { s: stepCor, t: c.ok ? 'J: прыжок в коридор' : 'К маяку коридора', i: c.ok ? 'Ось и скорость в норме' : 'Ось до 5°, скорость до 120. Сейчас: ' + c.why, at: corLeg().b }; }
+  const L = corLeg(), C = S.cor;
+  if (C && C.ph === 'spool') return { s: stepCor, t: 'Привод: разгон · ' + L.name, i: 'Наведи нос на маркер цели', at: C.b, far: 1 };
+  if (C && C.ph === 'cal') return { s: stepCor, t: 'Калибровка · ' + Math.round(100 * C.cal / QT.cal) + '%', i: 'Держи нос на маркере, до ' + QT.cone + '°. Сейчас ' + Math.round(C.ang || 0) + '°', at: C.b, far: 1 };
+  if (C) return { s: stepCor, t: 'Квантовый прыжок · ' + L.name, i: qtFmt(qtRemain() || 0) + ' до цели', at: null };
+  if (!S.corDone[S.trip]) { const c = corCheck(); return { s: stepCor, t: c.ok ? 'J: квантовый прыжок · ' + L.name : 'К границе зоны станции', i: c.ok ? (L.leg ? 'Короткий прыжок, потом руками через пояс' : 'Разгон 7 с, калибровка 5 с носом на маркер') : c.why, at: c.ok ? L.to : L.b, far: c.ok ? 1 : 0 }; }
   return null;
 }
 function objective() {
@@ -66,7 +69,7 @@ function objective() {
     if (P.mode !== 'seat') return { s: '3 · вылет', t: 'В рубку: рампа, дверь в носу трюма, жилой модуль', i: 'Клик по креслу: сесть', at: seatAt() };
     if (!S.power) return { s: '3 · вылет', t: 'Включи питание борта', i: 'Под экранами, справа на пульте: подними красный колпачок, щёлкни тумблер', at: SHIP.localToWorld(V(.37, 2.18, -14.57)) };
     if (S.clamped) return { s: '3 · вылет', t: S.clear ? 'Захваты отпускают' : 'R или жёлтая кнопка: запрос диспетчеру', i: S.clear ? '' : 'Мышь: оглядеться', at: null };
-    const f = flightObj('4 · коридор'); if (f) return f;
+    const f = flightObj('4 · квант'); if (f) return f;
     if (!S.landClear) return { s: '5 · подход', t: 'R: запросить посадку у Ковша', i: 'Диспетчер слышит с 3 км', at: port(0, 9, 32) };
     return { s: '5 · подход', t: 'Площадка 3 в ангаре', i: 'Сядь в круг красных огней медленнее 2,5 м/с, захваты сработают сами. L: посадочный луч с 250 м', at: port(0, 2, 0) };
   }
@@ -80,7 +83,7 @@ function objective() {
   }
   if (!S.clamped || S.beam || SNAP) {
     if (S.beam) return { s: '10 · возвращение', t: 'Луч ведёт К-12 в док', i: 'Руки с ручки', at: null };
-    const f = flightObj('10 · коридор'); if (f) return f;
+    const f = flightObj('10 · квант'); if (f) return f;
     if (!S.dockReq) return { s: '10 · возвращение', t: 'R: запросить док у СТ-400', i: '', at: V(0, 9, -40) };
     return { s: '10 · возвращение', t: 'К доку 2: луч возьмёт с 250 м', i: 'Или зайди сам: захваты ниже 1,5 м на скорости до 2,5', at: V(0, 9, -40) };
   }
@@ -88,6 +91,7 @@ function objective() {
 }
 function navTarget() {
   const o = objective(); if (!o.at) return null;
+  if (o.far) return { name: o.t.replace(/^[A-ZА-Я]: /, '').slice(0, 26), at: o.at, far: qtRemain() };
   return { name: o.t.replace(/^[A-ZА-Я]: /, '').slice(0, 26), at: o.at };
 }
 let OBJ_KEY = '';
@@ -112,8 +116,8 @@ function hud(dt) {
     if (edge) { const m = Math.max(Math.abs(x) / .92, Math.abs(y) / .88, 1e-3); x /= m; y /= m; if (behind && Math.abs(y) < .88) y = -.88; }
     wp.hidden = false; wp.classList.toggle('edge', edge);
     wp.style.left = ((x * .5 + .5) * st.width) + 'px'; wp.style.top = ((-y * .5 + .5) * st.height) + 'px';
-    const d = o.at.distanceTo(camera.position);
-    $('wpL').textContent = d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м';
+    const d = o.at.distanceTo(camera.position), far = o.far ? qtRemain() : null;   // a jump target: the system's scale
+    $('wpL').textContent = far ? qtFmt(far) : d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м';
   } else wp.hidden = true;
   const f = $('focus');
   if (FOCUS) { f.hidden = false; f.textContent = FOCUS.name; $('cross').classList.add('on'); } else { f.hidden = true; $('cross').classList.remove('on'); }
@@ -132,7 +136,7 @@ function hud(dt) {
       tbeam: '<b>тяговый луч</b> <b>клик</b> поднять, поставить у зелёного контура <b>колесо</b> ближе, дальше <b>G</b> убрать <b>WASD</b> идти',
       cart: '<b>пульт</b> <b>W/S</b> вдоль направляющей <b>мышь</b> камера мачты <b>клик</b> магнитный захват <b>F</b> вернуть пульт',
       seat: '<b>клик</b> тумблеры на планке под экранами <b>R</b> диспетчер <b>F</b> встать <b>мышь</b> оглядеться <b>Tab</b> браслет',
-      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> коридор <b>L</b> луч <b>V</b> угловая камера <b>Tab</b> браслет'
+      fly: '<b>W/S</b> тяга <b>мышь</b> ручка <b>F</b> рука: курсор, колесо приближает, ПКМ фокус <b>Z</b> или <b>ПКМ</b> вертеть головой <b>ЛКМ</b> огонь <b>P</b> оружие <b>1/2/3</b> питание: бой, щит, бег <b>T</b> цель <b>B</b> сброс <b>A/D</b> стрейф <b>Space/C</b> вверх, вниз <b>Q/E</b> крен <b>R</b> диспетчер <b>J</b> квантовый прыжок <b>L</b> луч <b>V</b> угловая камера <b>Tab</b> браслет'
     }[mode] || '';
   }
   // flight readout and the virtual stick
@@ -144,10 +148,14 @@ function hud(dt) {
     $('stickDot').style.transform = `translate(${STICK.x * 30}px, ${STICK.y * 30}px)`;
   } else { fl.hidden = true; sk.hidden = true; }
   const ch = $('charge');
-  if (S.interdict && !holoOn()) {
+  if (S.cor && (S.cor.ph === 'spool' || S.cor.ph === 'cal') && !holoOn()) {   // the drive's spool and calibration on the same bar
+    ch.hidden = false; const C = S.cor, k = C.ph === 'spool' ? clamp(C.t / (C.spool0 || QT.spool), 0, 1) : clamp(C.cal / QT.cal, 0, 1);
+    $('chargeFill').style.width = Math.round(k * 100) + '%'; ch.classList.toggle('in', C.ph === 'cal' && (C.ang || 99) <= QT.cone); ch.classList.toggle('tele', false);
+    $('chargeL').textContent = C.ph === 'spool' ? 'ПРИВОД: РАЗГОН' : (C.ang || 99) <= QT.cone ? 'КАЛИБРОВКА' : 'НОС НА МАРКЕР: ' + Math.round(C.ang || 0) + '°';
+  } else if (S.interdict && !holoOn()) {
     ch.hidden = false; $('chargeFill').style.width = Math.round(S.interdict.charge * 100) + '%';
     ch.classList.toggle('in', S.interdict.inCone); ch.classList.toggle('tele', !!S.interdict.tele);
-    $('chargeL').textContent = S.interdict.tele ? 'ЗАЛП: СТРЕЙФ' : S.interdict.inCone ? 'ЗАРЯД КОРИДОРА' : 'НОС НА КОЛЬЦО: ' + Math.round(S.interdict.ang || 0) + '°';
+    $('chargeL').textContent = S.interdict.tele ? 'ЗАЛП: СТРЕЙФ' : S.interdict.inCone ? 'ЗАРЯД ПРИВОДА' : 'НОС НА КОЛЬЦО: ' + Math.round(S.interdict.ang || 0) + '°';
   } else ch.hidden = true;
   FLASH = Math.max(0, FLASH - dt * 2); $('flash').style.opacity = FLASH * .55;
 }
@@ -161,9 +169,10 @@ function endCard() {
 }
 
 // ================= checkpoints =================
-const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'У маяка коридора'], ['jump', 'Прыжок в коридор'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'К-12: осмотр в космосе']];
+const CPS = [['start', 'Доска заказов'], ['load', 'Погрузка в доке'], ['seat', 'В кресле, груз принят'], ['corr', 'Перед прыжком 1'], ['jump', 'В прыжке 1'], ['mid', 'Перед прыжком 2'], ['intercept', 'Перехват пиратов'], ['board-win', 'Абордаж: на пирата'], ['board-lose', 'Абордаж: оборона'], ['approach', 'Подход к Ковшу'], ['unload', 'Разгрузка тележкой'], ['receipt', 'Расчёт и последствия'], ['back', 'Обратный рейс'], ['v2', 'К-12: осмотр в космосе']];
 function cpLoaded() { PAL.forEach((p, i) => { putAt(p, SHIP, HOLD[i]); p.where = 'hold'; p.slot = i; }); S.manifest = 2; S.loading = 2; }
 function cpAccepted() { cpLoaded(); S.loading = 3; S.accept = 'clean'; S.tAccept = now - 120; }
+function qtFace(p) { SHIP.lookAt(SHIP.position.clone().sub(p.clone().sub(SHIP.position))); }   // the nose (-z) toward p
 function cpFly(pos) { S.clamped = false; S.clear = true; RAMP.target = 0; SH.ramp = 0; P.mode = 'seat'; SHIP.position.copy(pos); SHIP.quaternion.identity(); }
 function cpAtPort() {
   cpAccepted(); S.corDone.out = true; S.intDone.out = true; S.scan = 2; S.landClear = true; S.landed = true; S.clamped = true; S.clear = false;
@@ -175,19 +184,14 @@ function applyCheckpoint(cp) {
   if (TB.load) { tbSee(TB.load, false); TB.load = null; } tbOff();
   if (cp === 'load') { S.manifest = 2; P.pos.set(-5.6, 0, 15.3); P.yaw = 0; P.pitch = -.25; }
   else if (cp === 'seat') { cpAccepted(); P.mode = 'seat'; }
-  else if (cp === 'corr') { cpAccepted(); cpFly(V(0, 9, -480)); SH.vel.set(0, 0, -25); }
-  else if (cp === 'jump') {
-    cpAccepted(); cpFly(BEACON_HUB.clone().add(V(0, 0, -20)));
-    const dir = DROP_PORT.clone().sub(SHIP.position).normalize();
-    S.cor = { ph: 'travel', t: 0, a: SHIP.position.clone(), b: DROP_PORT.clone(), dir, u: .47, dur: 24, plan: true, q0: SHIP.quaternion.clone() };
+  else if (cp === 'corr') { cpAccepted(); cpFly(BEACON_HUB.clone()); SH.vel.set(0, 0, 0); qtFace(QMID_OUT); }   // at the zone's edge, the nose near the moon's marker
+  else if (cp === 'jump' || cp === 'intercept' || /^board-/.test(cp)) {   // in the long jump; ?start=intercept: a breath before the pirates pull K-12 out
+    cpAccepted(); cpFly(BEACON_HUB.clone()); const a = SHIP.position.clone(), dir = QMID_OUT.clone().sub(a).normalize();
+    S.cor = { ph: 'travel', t: 2, leg: 0, a, b: QMID_OUT.clone(), dir, u: cp === 'jump' ? .3 : .6, cal: 0, dur: QT.dur1, sys: QT.sys1, plan: true, q0: SHIP.quaternion.clone() };
+    SHIP.position.copy(a).lerp(S.cor.b, ease(S.cor.u)); qtFace(QMID_OUT); S.cor.q0.copy(SHIP.quaternion); S.tAccept = now - 60;
   }
-  else if (cp === 'intercept' || /^board-/.test(cp)) {   // ?start=intercept: in the corridor, a breath before the pirates pull K-12 out
-    cpAccepted(); cpFly(BEACON_HUB.clone().add(V(0, 0, -20)));
-    const dir = DROP_PORT.clone().sub(SHIP.position).normalize(), a = SHIP.position.clone();
-    S.cor = { ph: 'travel', t: 0, a, b: DROP_PORT.clone(), dir, u: .6, dur: 24, plan: true, q0: SHIP.quaternion.clone() };
-    SHIP.position.copy(a).lerp(S.cor.b, ease(.6)); SHIP.lookAt(SHIP.position.clone().sub(dir)); S.tAccept = now - 60;
-  }
-  else if (cp === 'approach') { cpAccepted(); S.corDone.out = true; S.intDone.out = true; cpFly(DROP_PORT.clone()); SH.vel.set(0, 0, -35); }
+  else if (cp === 'mid') { cpAccepted(); S.intDone.out = true; S.qLeg.out = 1; cpFly(QMID_OUT.clone()); SH.vel.set(0, 0, 0); qtFace(DROP_PORT); }
+  else if (cp === 'approach') { cpAccepted(); S.corDone.out = true; S.intDone.out = true; S.qLeg.out = 1; cpFly(DROP_PORT.clone()); qtFace(port(0, 9, 230)); SH.vel.copy(fwd()).multiplyScalar(35); }
   else if (cp === 'unload') { cpAtPort(); P.mode = 'walk'; P.pos.copy(port(11.8, 0, 26.6)); P.yaw = 0; P.pitch = -.2; }
   else if (cp === 'receipt') {
     cpAtPort(); for (const p of PAL) { if (p.g.parent) p.g.parent.remove(p.g); p.where = 'plant'; } S.unloaded = 2; S.tDone = now;
@@ -288,7 +292,7 @@ function placeCamera(dt) {
     }
   }
   if (SHAKE > 0) { const s = SHAKE * SHAKE * .05; camera.position.add(V((Math.random() - .5) * s, (Math.random() - .5) * s, (Math.random() - .5) * s)); SHAKE = Math.max(0, SHAKE - dt * 1.6); }
-  sky.position.copy(camera.position);
+  sky.position.copy(camera.position); SKYB.position.copy(camera.position).multiplyScalar(-.15);
   camera.updateMatrixWorld();
 }
 // the cart's remote: the pilot unclips the pad from the handle and drives from the cart's own mast camera,
@@ -389,11 +393,11 @@ collectPicks();
     addEventListener('resize', resize); resize();
     placeCamera(0); redrawAll();
     requestAnimationFrame(frame);
-    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, wrist: WRIST_API, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
+    if (/dev/.test(HASH)) window.__dev = { MAT: M, stand, audioProbe, swCurve, SW_MID, PORT, HOLO, INT, SUNSH, CONT, GLOW: typeof GLOW !== "undefined" ? GLOW : null, frameNow: () => { perfFrame(1 / 60); drawFrame(); pipRender(); }, POST, tbClick, tbToggle, click, PERF, perfFrame: () => perfFrame(1 / 60), pip: pipRender, TRAF, ESCORT, STORY, S, P, SHIP, SH, PAL, BACK, HOLD, RAMP, PORT_AT, TB, CK, CKV, K, PIP, TPACK, PORTAL, act, applyCheckpoint, tick, placeCamera, camera, scene, renderer, begin, seatFocus, seatWheel, seatMouse, pickUnder, wrist: WRIST_API, onKey, focus: () => FOCUS, sit: () => act('seat'), now: () => now };
   } else {
     started = true;
     window.__slice = { V2, DOCKOFF, AL_OFF, walkWorld: () => walkWorld(), floorAt, blockedAt, plainBox, TBG, SW_T, SW_MID, swCurve, PERF, perfWatch, CK, SEAT_EYE, SOL, camFeed, TRAF, ESCORT, STORY, BEATS, trafficTick, storyTick, storySync, escortTick, VIBE, TB, tbClick, tbToggle, tbTick, tbSpots, S, P, K, STICK, SHIP, SH, PAL, BACK, CONT, CART, ARM, wrist: WRIST_API, RLOG, SLOG, PORT_AT, BEACON_HUB, BEACON_PORT, DROP_PORT, DROP_HUB, HOLD,
-      tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, act, button, onKey, click, cartClick, liftButton, corCheck, objective, applyCheckpoint, fwd, shipMass, calcReceipt,
+      tick: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); }, act, button, onKey, click, cartClick, liftButton, corCheck, corLeg, QT, QMID_OUT, QMID_BACK, objective, applyCheckpoint, fwd, shipMass, calcReceipt,
       focus: () => FOCUS, now: () => now, picks: () => PICKS, camera, scene, PIRS, CMB, MODS, WEAR, FIRE, palNeed, LIFE };
   }
 }

@@ -597,7 +597,7 @@ function cmbStart() {
   CMB.arcs.length = 0; CMB.cracks.length = 0; CMB.hm.k = '';
   for (const p of PIRS) { p.sh = p.sh0; p.sys = p.sys0; p.shT = 9; p.hitF = 0; }
   radio('pirB', 'К-12, слушай сюда. Глушилка наша, сектор наш. Сбрось груз и лети куда летел. Тридцать секунд.', 'fight');
-  later(3, () => { if (CMB.on && CMB.ph !== 'over') radio('self', 'Нас выдернули из коридора. Три метки на радаре. Сокол остался у границы патруля.', 'fight'); });
+  later(3, () => { if (CMB.on && CMB.ph !== 'over') radio('self', 'Нас выдернули из кванта. Три метки на радаре. Сокол остался у границы патруля.', 'fight'); });
   later(6.5, () => { if (CMB.on && CMB.ph === 'warn') say('Бежать: нос на зелёное кольцо · Сброс: B дважды · Бой: P или ЛКМ'); });
   play('warn');
 }
@@ -639,7 +639,7 @@ function cmbEnd(outcome) {
     win: drift ? 'Пират ' + drift.name + ' без хода, дрейфует. Остальные ушли.' : 'Пираты ушли.',
     lose: 'Двигатель выбит. Пираты были на борту и ушли с частью груза.',
     repelled: 'Абордаж отбит. Пираты на шлюзе больше не опасны.',
-    fled: 'Ушли от пиратов. Коридор держит.',
+    fled: 'Ушли от пиратов. Привод держит.',
     dropped: 'Платформу отдали. Пираты отпустили.',
   };
   CMB.big = lines[outcome]; CMB.bigT = 6;
@@ -656,8 +656,9 @@ function cmbResume() {
   CMB.on = false; CMB.ph = ''; FIRE.down = false;
   if (MODS.engine.h <= 0) { MODS.engine.h = .3; WEAR.push({ t: now, mod: 'engine', dmg: 0, h: .3, src: 'аварийный перезапуск' }); radio('self', 'Маршевый на аварийном запуске: тридцать процентов тяги.'); }
   if (!C) return;
-  const dir = C.b.clone().sub(SHIP.position).normalize(), rest = C.b.distanceTo(SHIP.position), tot = C.b.distanceTo(DROP_PORT.equals(C.b) ? BEACON_HUB : BEACON_PORT);
-  S.cor = { ph: 'spool', t: 0, spool0: 2, a: SHIP.position.clone(), b: C.b, dir, u: 0, dur: Math.max(6, 24 * rest / tot), plan: false, q0: SHIP.quaternion.clone() };
+  const dir = C.b.clone().sub(SHIP.position).normalize(), rest = C.b.distanceTo(SHIP.position), tot = Math.max(1, C.b.distanceTo(corLeg().b)), k = clamp(rest / tot, 0, 1);
+  // the jump goes on with a new spool and calibration (SC: an interdicted drive starts over), for the rest of the leg
+  S.cor = { ph: 'spool', t: 0, spool0: 3, leg: C.leg || 0, a: SHIP.position.clone(), b: C.b, dir, u: 0, cal: 0, dur: Math.max(6, (C.dur || QT.dur1) * k), sys: (C.sys || QT.sys1) * k, plan: false, q0: SHIP.quaternion.clone() };
   play('jump');
   later(9, () => { if (!CMB.on) for (const p of PIRS) { p.st = 'gone'; p.g.visible = false; } });
 }
@@ -690,7 +691,7 @@ function cmbHitShip(dmg, zi, src, at) {
   cmbSfx('hullHit', at);
   if (was > 0 && m.h <= 0) {
     say(m.name + ': выбит');
-    if (mk === 'engine') { radio('self', 'Маршевый встал! Тяги нет, коридор не заряжается.'); radio('pirB', 'Готов. Подхожу к шлюзу. Не дёргайся, К-12.', 'fight'); }
+    if (mk === 'engine') { radio('self', 'Маршевый встал! Тяги нет, привод не заряжается.'); radio('pirB', 'Готов. Подхожу к шлюзу. Не дёргайся, К-12.', 'fight'); }
   } else if (was >= .5 && m.h < .5) say(m.name + ': ' + Math.round(m.h * 100) + ' %');
   if (mk === 'shield' && m.h <= 0) CMB.shield = 0;
 }
@@ -999,7 +1000,7 @@ function cmbObjective(stepCor) {
   { const b = bdObjective(); if (b) return b; }
   const I = S.interdict, s = stepCor.split(' ')[0] + ' · перехват';
   if (CMB.ph === 'warn') return { s, t: 'Пираты: «сбрось груз». ' + Math.max(0, Math.ceil(CMB.warn - CMB.t)) + ' с', i: 'Бежать: нос на зелёное кольцо. Сброс: B дважды. Бой: P', at: I.escAt };
-  if (CMB.ph === 'over') return { s, t: CMB.big || 'Бой окончен', i: 'Коридор сейчас вернётся', at: null };
+  if (CMB.ph === 'over') return { s, t: CMB.big || 'Бой окончен', i: 'Привод сейчас снова разгонится', at: null };
   return { s, t: CMB.armed ? 'Бой: выбей одного, остальные уйдут' : 'Пираты бьют по двигателю', i: (CMB.armed ? 'ЛКМ: огонь, T: цель, 1/2/3: питание. ' : 'P: снять предохранитель. ') + 'Кольцо: заряд ' + Math.round(I.charge * 100) + '%', at: I.escAt };
 }
 function cmbHolo() {

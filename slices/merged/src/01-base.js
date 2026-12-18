@@ -135,6 +135,9 @@ if (!TEST) {
 
 // ---------- sky: stars, the gas giant, a moon, a faint dust band ----------
 const sky = new T.Group(); scene.add(sky);
+// the bodies (the gas giant, the moon, the sun) stand in the system, not on the camera: they keep 15 % of the ship's travel
+// as parallax, so a run across the 14 km of the world moves them in the sky (HANDOVER item 7; placeCamera sets it)
+const SKYB = new T.Group(); sky.add(SKYB);
 {
   const r = rng(77), n = 5200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -183,7 +186,7 @@ const giant = new T.Mesh(new T.SphereGeometry(9000, 96, 64), new T.ShaderMateria
       gl_FragColor = vec4(col,1.);
     }`
 }));
-giant.position.set(-16000, -5200, -30000); giant.rotation.set(.35, 0, .28); sky.add(giant);
+giant.position.set(-16000, -5200, -30000); giant.rotation.set(.35, 0, .28); SKYB.add(giant);
 // the gas giant's ring, thin and pale
 {
   const rg = new T.RingGeometry(11500, 17500, 160, 1);
@@ -195,11 +198,11 @@ giant.position.set(-16000, -5200, -30000); giant.rotation.set(.35, 0, .28); sky.
   ring.rotation.x = Math.PI / 2; giant.add(ring);
 }
 const moon = new T.Mesh(new T.SphereGeometry(700, 48, 32), new T.MeshStandardMaterial({ color: 0x8b8780, roughness: .95, roughnessMap: grimeTex(4, .8, .6) }));
-moon.position.set(9000, 2400, -21000); sky.add(moon);
+moon.position.set(9000, 2400, -21000); SKYB.add(moon);
 const sunLight = new T.DirectionalLight(0xfff1dc, 2.6); sunLight.position.copy(SUN).multiplyScalar(1000); scene.add(sunLight); scene.add(sunLight.target);
 const sunSprite = new T.Sprite(new T.SpriteMaterial({ map: sprite, color: 0xfff4e0, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-sunSprite.position.copy(SUN).multiplyScalar(38000); sunSprite.scale.set(5000, 5000, 1); sky.add(sunSprite);
-const sunGlow = sunSprite.clone(); sunGlow.material = sunSprite.material.clone(); sunGlow.material.opacity = .25; sunGlow.scale.set(26000, 26000, 1); sky.add(sunGlow);
+sunSprite.position.copy(SUN).multiplyScalar(38000); sunSprite.scale.set(5000, 5000, 1); SKYB.add(sunSprite);
+const sunGlow = sunSprite.clone(); sunGlow.material = sunSprite.material.clone(); sunGlow.material.opacity = .25; sunGlow.scale.set(26000, 26000, 1); SKYB.add(sunGlow);
 scene.add(new T.HemisphereLight(0x3a4a66, 0x0c0d10, .55));
 
 // ---------- materials ----------

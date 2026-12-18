@@ -9,6 +9,22 @@ function fly(target,stop,max=200,speed=true){ // simple autopilot: aim and push 
   s.K.KeyW=s.K.KeyS=false; flush(); return false;
 }
 S.risk = process.argv[2]||'first';
+let held=false;
+// the quantum route (06-flow, HANDOVER item 7): out of the station's zone, then each leg: J, the nose on the target's marker
+// through the spool and the calibration, the jump (pirates may pull us out: the green ring), until both legs are done
+function qtRun(){
+  const out=S.trip==='out', lane=out?new T.Vector3(0,9,-450):s.PORT_AT.clone().add(new T.Vector3(0,9,520));   // out of the bay's mouth first
+  fly(lane, ()=>s.SHIP.position.distanceTo(lane)<120, 120);
+  const L0=s.corLeg(); fly(L0.b, ()=>s.SHIP.position.distanceTo(L0.b)<300, 200); log('at the zone edge',s.SHIP.position.toArray().map(Math.round));
+  for(let leg=0; leg<2 && !S.corDone[S.trip]; leg++){
+    const L=s.corLeg(); aim(L.to.clone().sub(s.SHIP.position)); s.SH.vel.multiplyScalar(.3); log('qt'+leg,JSON.stringify(s.corCheck())); s.onKey('KeyJ'); flush();
+    for(let i=0;i<60*260;i++){ s.tick(1/60);
+      const I=S.interdict; if(I){ held=true; aim(I.escAt.clone().sub(s.SHIP.position)); s.K.KeyD = !!I.tele && I.tele.t<.8; }
+      else { s.K.KeyD=false; if(S.cor&&(S.cor.ph==='spool'||S.cor.ph==='cal')) aim(S.cor.b.clone().sub(s.SHIP.position)); }
+      if(!S.cor && !S.interdict && (S.corDone[S.trip] || s.corLeg().leg!==leg)) break; }
+    flush(); log('leg',leg,'done; next leg',s.corLeg().leg,'all',S.corDone[S.trip]);
+  }
+}
 const W=s.wrist; function wcheck(c,what){ if(!c){ console.log('FAIL wrist '+what, JSON.stringify(W.state())); process.exit(1); } }
 obj(); s.act('btn:take'); flush(); obj(); wcheck(S.manifest===2,'manifest on the band'); W.open(); wcheck(W.state().up && W.state().regions.includes('tab:cargo'),'open'); W.tab('cargo'); W.close(); wcheck(!W.state().up,'close'); obj();
 s.act('btn:load'); flush(); obj();
@@ -16,16 +32,7 @@ const ok1=run(80,()=>S.loading===2); log('loaded',ok1, s.PAL.map(p=>p.where+p.sl
 for(const c of s.CONT) s.act('seal:'+c.id); flush();
 const br=s.CONT.find(c=>c.broken); wcheck(W.open()==='cargo','opens on cargo for the signature'); wcheck(W.press('sign:'+(br?'clause':'clean')),'sign'); W.close(); wcheck(S.loading===3,'signed'); flush(); obj();
 s.act('seat'); flush(); obj(); s.onKey('Tab'); wcheck(W.state().up && s.P.mode==='seat','Tab in the seat'); s.tick(1/60,30); wcheck(W.press('tab:ship') && W.state().tab==='ship','ship tab in the seat'); s.onKey('Tab'); wcheck(!W.state().up,'Tab lowers it in the seat'); s.onKey('KeyN'); wcheck(!W.state().up,'N does nothing'); s.onKey('KeyR'); flush(); s.act('power'); s.act('power'); flush(); run(4); obj(); s.act('comm'); flush(); run(3); obj(); log('clamped',S.clamped,'mass',s.shipMass().toFixed(1));
-// fly to the beacon
-fly(s.BEACON_HUB, ()=>s.SHIP.position.distanceTo(s.BEACON_HUB)<300 ); log('near beacon',s.SHIP.position.toArray().map(Math.round),'v',s.SH.vel.length().toFixed(1)); 
-aim(s.DROP_PORT.clone().sub(s.BEACON_HUB)); s.SH.vel.multiplyScalar(.3); log('cor',JSON.stringify(s.corCheck())); obj();
-s.onKey('KeyJ'); flush();
-let held=false;
-for(let i=0;i<60*80;i++){ s.tick(1/60);
-  const I=S.interdict; if(I){ held=true; aim(I.escAt.clone().sub(s.SHIP.position)); s.K.KeyD = !!I.tele && I.tele.t<.8; }
-  else s.K.KeyD=false;
-  if(S.corDone.out && !S.cor) break; }
-flush(); log('corridor done',S.corDone.out,'interdicted',held,'hits',S.hits, 'pos', s.SHIP.position.clone().sub(s.PORT_AT).toArray().map(Math.round)); obj();
+qtRun(); flush(); log('corridor done',S.corDone.out,'interdicted',held,'hits',S.hits, 'pos', s.SHIP.position.clone().sub(s.PORT_AT).toArray().map(Math.round)); obj();
 run(2); s.onKey('KeyR'); flush(); obj();
 const P=s.PORT_AT;
 fly(P.clone().add(new T.Vector3(0,9,230)), ()=>s.SHIP.position.distanceTo(P)<245, 120); log('scan',S.scan, S.scanMsg);
@@ -49,9 +56,6 @@ for(let k=0;k<2;k++){
 }
 log('backLoaded',S.backLoaded,'mass',s.shipMass());
 s.act('seat'); s.onKey('KeyR'); flush(); run(3); log('trip',S.trip,'clamped',S.clamped); obj();
-fly(s.BEACON_PORT, ()=>s.SHIP.position.distanceTo(s.BEACON_PORT)<300); aim(s.DROP_HUB.clone().sub(s.BEACON_PORT)); s.SH.vel.multiplyScalar(.3);
-log('cor2',JSON.stringify(s.corCheck())); s.onKey('KeyJ'); flush();
-for(let i=0;i<60*80;i++){ s.tick(1/60); const I=S.interdict; if(I){ aim(I.escAt.clone().sub(s.SHIP.position)); s.K.KeyD=!!I.tele&&I.tele.t<.8;} else s.K.KeyD=false; if(S.corDone.back&&!S.cor) break; }
-flush(); run(2); s.onKey('KeyR'); flush(); obj();
+qtRun(); flush(); run(2); s.onKey('KeyR'); flush(); obj();
 fly(new T.Vector3(0,9,-200), ()=>S.beam||S.clamped, 120); log('beam',!!S.beam); run(60,()=>S.ended); obj();
 log('ENDED',S.ended,'wallet',S.wallet,'hubPrice',JSON.stringify(S.hubPrice), 'back', s.BACK.map(b=>b.where));

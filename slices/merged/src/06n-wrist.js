@@ -207,7 +207,7 @@ function wrCargo(c) {
   if (S.backTaken) { const n = BACK.filter(b => b.where === 'hold').length; wrTxt(c, 'Обратный груз: картриджи, 2 платформы → СТ-400 · в трюме ' + n + ' из 2', 20, 350, 13, WR_COL.amber, 600); }
 }
 // the route: the steps of the run, the one you are on, the next thing to do and how far
-const WR_STEPS = ['заказ', 'погрузка, приёмка', 'вылет', 'коридор на Ковш', 'подход к Ковшу', 'разгрузка', 'расчёт', 'последствия', 'обратный рейс', 'возвращение'];
+const WR_STEPS = ['заказ', 'погрузка, приёмка', 'вылет', 'квант к Ковшу', 'пояс, подход', 'разгрузка', 'расчёт', 'последствия', 'обратный рейс', 'возвращение'];
 function wrRoute(c) {
   const o = objective(), n = parseInt(o.s, 10) || 0;
   wrTxt(c, 'РЕЙС СТ-400 → КОВШ → СТ-400', 20, 50, 13, WR_COL.cyan, 700);
@@ -231,7 +231,7 @@ function wrRoute(c) {
   c.fillStyle = 'rgba(95,224,255,0.3)'; c.fillRect(x0 + 8, yy + 6, x1 - x0 - 16, 2);
   const at = S.where === 'hub' ? 0 : S.where === 'port' ? 1 : S.cor ? clamp(S.cor.u || .5, .1, .9) : .5, f = legOut ? at : 1 - at;
   for (const [u, nm] of [[0, 'СТ-400'], [1, 'Ковш']]) { c.fillStyle = WR_COL.cyan; c.fillRect(x0 + 8 + u * (x1 - x0 - 16) - 4, yy + 3, 8, 8); wrTxt(c, nm, x0 + 8 + u * (x1 - x0 - 16), yy + 16, 13, WR_COL.dim, 600, FT, u ? 'right' : 'left'); }
-  wrTxt(c, 'коридор 14 км', (x0 + x1) / 2, yy + 16, 13, WR_COL.faint, 500, FT, 'center');
+  wrTxt(c, '2 прыжка · 40 млн км', (x0 + x1) / 2, yy + 16, 13, WR_COL.faint, 500, FT, 'center');
   c.fillStyle = '#ffa040'; c.beginPath(); c.arc(x0 + 8 + f * (x1 - x0 - 16), yy + 7, 5, 0, 7); c.fill();
 }
 // the ship: shield, hull, the five standard modules, power and mass

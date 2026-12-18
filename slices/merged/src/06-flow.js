@@ -155,7 +155,7 @@ function radioCall() {
   if (!S.power) { play('deny'); return say('Борт обесточен. Под экранами справа: колпачок, тумблер «Питание»'); }
   play('radio');
   const hubD = SHIP.position.distanceTo(V(0, 9, -40)), portD = SHIP.position.distanceTo(PORT_AT);
-  if (S.cor) return say('В коридоре связи нет');
+  if (S.cor && S.cor.ph === 'travel') return say('В прыжке связи нет');
   if (S.clamped) {
     if (S.where === 'hub') {
       if (S.trip !== 'out') return radio('hub', 'К-12, рейс закрыт. Отдыхай.');
@@ -180,7 +180,7 @@ function radioCall() {
 }
 function depart(where) {
   S.clear = true; RAMP.target = 0;
-  if (where === 'hub') radio('hub', 'К-12, выход разрешён. Коридор на Ковш: синий маяк Д-2, 700 м по оси дока.');
+  if (where === 'hub') radio('hub', 'К-12, выход разрешён. Граница зоны станции 2 км, синий буй Д-2. Дальше квантом.');
   else {
     const left = S.backTaken && S.backLoaded < 2;
     radio('port', left ? 'К-12, выход разрешён. Картриджи, что не догрузил, полетят следующим бортом.' : 'К-12, выход разрешён. Маяк на СТ-400 жёлтый, 760 метров по оси.');
@@ -241,6 +241,7 @@ function solid(p) {
 function moveShip(dt) {
   const prev = SHIP.position.clone();
   SHIP.position.addScaledVector(SH.vel, dt);
+  beltPush(dt);   // the rocks of the belt round the port (06p)
   const fl = floorUnder(SHIP.position);
   if (SHIP.position.y < fl) {
     const v = -SH.vel.y; SHIP.position.y = fl; SH.vel.y = 0; SH.vel.x *= Math.exp(-dt * 4); SH.vel.z *= Math.exp(-dt * 4);
@@ -341,51 +342,76 @@ function finish() {
   later(4.5, () => { S.ended = true; endCard(); });
 }
 
-// ---------- the corridor ----------
-function corLeg() { return S.trip === 'out' ? { b: BEACON_HUB, to: DROP_PORT, name: 'Ковш' } : { b: BEACON_PORT, to: DROP_HUB, name: 'СТ-400' }; }
+// ---------- the quantum drive (Star Citizen's Quantum Travel; HANDOVER item 7, QT in 03-port) ----------
+// A jump: J starts the drive's spool (7 s) while you still fly; then calibration: hold the nose within 5° of the target's
+// marker for 5 s (leave the cone and it starts over); then the jump, accelerating and braking along the leg. Two legs each
+// way: the long one (40 million km, 150 s, the pirates pull you out of it) and a short one to the belt (8 s).
+S.qLeg = { out: 0, back: 0 };
+function corLeg() {
+  const out = S.trip === 'out', leg = S.qLeg[S.trip] || 0;
+  if (leg === 0) return { leg, b: out ? BEACON_HUB : BEACON_PORT, to: out ? QMID_OUT : QMID_BACK, from: out ? V(0, 9, 0) : PORT_AT, name: out ? 'луна Ковша' : 'СТ-400', dur: QT.dur1, sys: QT.sys1 };
+  return { leg, b: out ? QMID_OUT : QMID_BACK, to: out ? DROP_PORT : DROP_HUB, from: null, name: out ? 'пояс Ковша' : 'подход к СТ-400', dur: QT.dur2, sys: QT.sys2 };
+}
+function qtFmt(m) { return m >= 1e9 ? (m / 1e9).toFixed(1).replace('.', ',') + ' млн км' : m >= 1e6 ? Math.round(m / 1e3).toLocaleString('ru-RU').replace(/ /g, ' ') + ' км' : m > 2000 ? (m / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(m) + ' м'; }
+// how far the target is in the system's scale: the jumps stand for millions of km, the flying for itself
+function qtRemain() {
+  const L = corLeg(), C = S.cor;
+  if (S.corDone[S.trip]) return null;
+  const rest2 = L.leg === 0 ? QT.sys2 : 0;
+  if (C && C.ph === 'travel') return (C.sys || L.sys) * (1 - ease(C.u)) + rest2;
+  return L.sys + rest2;
+}
 function corCheck() {
-  if (S.clamped || S.cor || S.beam) return { ok: false, why: '' };
-  if (S.corDone[S.trip]) return { ok: false, why: 'коридор пройден' };
-  const L = corLeg(), d = SHIP.position.distanceTo(L.b);
-  if (d > 600) return { ok: false, why: 'до маяка ' + (d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м') };
-  const dir = L.to.clone().sub(L.b).normalize(), ang = fwd().angleTo(dir) * 180 / Math.PI;
-  if (ang > 5) return { ok: false, why: 'ось коридора: ' + ang.toFixed(0) + '°, нужно до 5°' };
-  if (SH.vel.length() > 120) return { ok: false, why: 'скорость выше 120' };
+  if (S.clamped || S.beam) return { ok: false, why: '' };
+  if (S.cor) return { ok: false, why: '' };
+  if (S.corDone[S.trip]) return { ok: false, why: 'прыжки позади' };
+  const L = corLeg();
+  if (L.from && SHIP.position.distanceTo(L.from) < QT.zone) return { ok: false, why: 'в зоне станции: до её границы ' + qtFmt(QT.zone - SHIP.position.distanceTo(L.from)) };
+  if (SH.vel.length() > 150) return { ok: false, why: 'скорость выше 150' };
   return { ok: true, why: '' };
 }
 function corridorState() {
-  if (S.cor) return { text: S.cor.ph === 'spool' ? 'коридор: разгон' : S.cor.ph === 'held' ? 'выброшен из коридора' : 'коридор на ' + corLeg().name, col: '#6DB3C0' };
-  const c = corCheck(); return { text: c.ok ? 'J: прыжок в коридор' : (c.why || '—'), col: c.ok ? '#7fd8a0' : '#f0b22e' };
+  const C = S.cor;
+  if (C) return { text: C.ph === 'spool' ? 'привод: разгон' : C.ph === 'cal' ? 'калибровка ' + Math.round(100 * C.cal / QT.cal) + '%' : C.ph === 'held' ? 'выброшен из прыжка' : 'прыжок · ' + qtFmt(qtRemain() || 0), col: '#6DB3C0' };
+  const c = corCheck(); return { text: c.ok ? 'J: квантовый прыжок · ' + corLeg().name : (c.why || '—'), col: c.ok ? '#7fd8a0' : '#f0b22e' };
 }
 function interdictPlan() { return S.risk === 'always' ? true : S.risk === 'never' ? false : S.trip === 'out' ? true : Math.random() < 1 / 3; }
 function corStart() {
-  const c = corCheck(); if (!c.ok) { say('Коридор: ' + (c.why || 'недоступен')); play('deny'); return; }
-  const L = corLeg(), dir = L.to.clone().sub(SHIP.position).normalize();
-  S.cor = { ph: 'spool', t: 0, a: SHIP.position.clone(), b: L.to.clone(), dir, u: 0, dur: 24, plan: !S.intDone[S.trip] && interdictPlan(), q0: SHIP.quaternion.clone() };
-  play('jump'); say('Двигатель коридора: разгон');
+  if (S.cor && (S.cor.ph === 'spool' || S.cor.ph === 'cal')) { S.cor = null; play('click'); return say('Привод: прыжок отменён'); }
+  const c = corCheck(); if (!c.ok) { say('Квантовый привод: ' + (c.why || 'недоступен')); play('deny'); return; }
+  const L = corLeg();
+  S.cor = { ph: 'spool', t: 0, leg: L.leg, a: SHIP.position.clone(), b: L.to.clone(), dir: L.to.clone().sub(SHIP.position).normalize(), u: 0, cal: 0, dur: L.dur, sys: L.sys,
+    plan: L.leg === 0 && !S.intDone[S.trip] && interdictPlan(), q0: SHIP.quaternion.clone() };
+  play('jump'); say('Квантовый привод: разгон. Нос на маркер «' + L.name + '»');
 }
+function qtAng() { return fwd().angleTo(S.cor.b.clone().sub(SHIP.position).normalize()) * 180 / Math.PI; }
 function corTick(dt) {
   const C = S.cor; C.t += dt;
-  if (C.ph === 'spool') {
-    const m = new T.Matrix4().lookAt(V(), C.dir, V(0, 1, 0)), qt = new T.Quaternion().setFromRotationMatrix(m);
-    const sp0 = C.spool0 || 3.5;
-    SHIP.quaternion.copy(C.q0).slerp(qt, smooth(clamp(C.t / (sp0 * .8), 0, 1)));
-    SH.vel.copy(C.dir).multiplyScalar(lerp(SH.vel.length(), 30, dt));
-    SHIP.position.addScaledVector(SH.vel, dt);
-    if (C.t >= sp0) { C.ph = 'travel'; C.t = 0; C.a.copy(SHIP.position); C.u = 0; }
+  if (C.ph === 'spool' || C.ph === 'cal') {
+    flyTick(dt);   // the pilot still flies: aiming is the pilot's job (SC), the drive only spools and calibrates
+    const ang = qtAng(); C.ang = ang;
+    if (C.ph === 'spool' && C.t >= (C.spool0 || QT.spool)) { C.ph = 'cal'; C.t = 0; C.cal = 0; play('click'); }
+    else if (C.ph === 'cal') {
+      if (ang <= QT.cone) C.cal += dt; else { if (C.cal > .5) say('Калибровка сброшена: нос ушёл с маркера'); C.cal = 0; }
+      if (C.cal >= QT.cal) { C.ph = 'travel'; C.t = 0; C.a.copy(SHIP.position); C.dir.copy(C.b).sub(C.a).normalize(); C.u = 0; C.q0.copy(SHIP.quaternion); play('jump'); SHAKE = .4; }
+    }
   } else if (C.ph === 'travel') {
     const u0 = C.u; C.u = clamp(C.u + dt / C.dur, 0, 1);
+    const m = new T.Matrix4().lookAt(V(), C.dir, V(0, 1, 0)), qt = new T.Quaternion().setFromRotationMatrix(m);
+    SHIP.quaternion.copy(C.q0).slerp(qt, smooth(clamp(C.t / 1.5, 0, 1)));   // the drive holds the ship on the line
     const p = C.a.clone().lerp(C.b, ease(C.u));
     SH.vel.copy(p).sub(SHIP.position).divideScalar(Math.max(dt, 1e-3)); SHIP.position.copy(p);
-    const uI = S.trip === 'out' ? .62 : .38;   // closer to the belt both ways: past the escort's patrol border (06j, DECISIONS.md)
+    const uI = S.trip === 'out' ? .62 : .38;   // past the escort's patrol border (06j, DECISIONS.md)
     if (C.plan && u0 < uI && C.u >= uI) startInterdict();
     else if (C.u >= 1) arrive();
   }
 }
 function arrive() {
-  const C = S.cor; S.cor = null; S.corDone[S.trip] = true;
-  SH.vel.copy(C.dir).multiplyScalar(35); play('drop'); SHAKE = .5;
-  if (S.trip === 'out') later(1.2, () => say('Ковш впереди. R: запросить посадку'));
+  const C = S.cor; S.cor = null; const L = corLeg();
+  SH.vel.copy(C.dir).multiplyScalar(30); play('drop'); SHAKE = .5;
+  if (L.leg === 0) { S.qLeg[S.trip] = 1; later(1.2, () => say(S.trip === 'out' ? 'Выход в 1 000 км от луны Ковша. J: прыжок к поясу' : 'Выход у СТ-400. J: прыжок к подходу')); return; }
+  S.corDone[S.trip] = true;
+  if (S.trip === 'out') later(1.2, () => say('Пояс Ковша. Иди между камнями к маяку, R: запросить посадку'));
   else later(1.2, () => say('СТ-400 впереди. R: запросить док'));
 }
 

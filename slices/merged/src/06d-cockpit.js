@@ -332,11 +332,11 @@ function mfdRadar(c, w, h) {
   c.fillStyle = AMB.ink; c.beginPath(); c.moveTo(cx, cy - 9); c.lineTo(cx + 6, cy + 6); c.lineTo(cx - 6, cy + 6); c.closePath(); c.fill();
   const X = 300, CW = w - X - 20;
   fitTxt(c, t ? t.name : 'цели нет', X, 44, CW, MFM, t ? AMB.ink : AMB.lo, 600, FT, MFL);
-  if (t) { const d = t.at.distanceTo(SHIP.position); fitTxt(c, d > 2000 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', X, 70, CW, MFB, AMB.hi, 700, FM, MFM); }
+  if (t) { const d = t.at.distanceTo(SHIP.position); fitTxt(c, t.far ? qtFmt(t.far) : d > 2000 ? (d / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(d) + ' м', X, 70, CW, MFB, AMB.hi, 700, FM, MFM); }
   const sp = SH.vel.length();
   fitTxt(c, (S.cor && S.cor.ph === 'travel' ? '—' : sp.toFixed(sp < 10 ? 1 : 0).replace('.', ',')) + ' м/с', X, 112, CW, MFM, AMB.mid, 600, FM, MFL);
   if (S.interdict) { fitTxt(c, 'ПЕРЕХВАТ', X, 146, CW, MFM, AMB.red, 700, FT, MFL); c.fillStyle = AMB.red; c.fillRect(X, 172, CW * S.interdict.charge, 6); }
-  else if (S.cor || S.beam) fitTxt(c, S.cor ? 'коридор' : 'луч', X, 146, CW, MFM, AMB.hi, 600, FT, MFL);
+  else if (S.cor || S.beam) fitTxt(c, S.cor ? 'квант' : 'луч', X, 146, CW, MFM, AMB.hi, 600, FT, MFL);
 }
 // ЦЕЛЬ · ЦЕЛЬ: the target in a frame with its shield, hull and engine, or Drake's empty «NO TARGET» frame
 function mfdTarget(c, w, h) {
@@ -519,7 +519,7 @@ function holoKey() {
   const q = SHIP.quaternion.clone().invert(), lv = SH.vel.clone().applyQuaternion(q), t = navTarget();
   const d = t ? t.at.clone().sub(SHIP.localToWorld(SEAT_EYE.clone())).applyQuaternion(q).normalize() : null;
   const r = (x, k = 100) => Math.round(x * k);
-  return [st.s, st.col, cmbOn(), S.clamped, S.cor && S.cor.ph, r(lv.x, 4), r(lv.y, 4), r(lv.z, 4), t ? Math.round(t.at.distanceTo(SHIP.position)) : '', d ? [r(d.x), r(d.y), r(d.z)].join() : '', S.where].join('|');
+  return [st.s, st.col, cmbOn(), S.clamped, S.cor && S.cor.ph, r(lv.x, 4), r(lv.y, 4), r(lv.z, 4), t ? Math.round(t.far || t.at.distanceTo(SHIP.position)) : '', d ? [r(d.x), r(d.y), r(d.z)].join() : '', S.where].join('|');
 }
 function drawHolo(c, w, h) {
   c.clearRect(0, 0, w, h);
@@ -551,7 +551,7 @@ function drawHolo(c, w, h) {
   const t = navTarget();
   if (t) {
     const d = t.at.clone().sub(SHIP.localToWorld(SEAT_EYE.clone())).applyQuaternion(qi), dist = t.at.distanceTo(SHIP.position);
-    const p = holoPt(d.clone().normalize()), dt = dist > 2000 ? (dist / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(dist) + ' м';
+    const p = holoPt(d.clone().normalize()), dt = t.far ? qtFmt(t.far) : dist > 2000 ? (dist / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(dist) + ' м';
     c.strokeStyle = Y; c.fillStyle = Y; c.lineWidth = 4;
     if (p && Math.abs(p[0] - 512) < 420 && Math.abs(p[1] - 284) < 200) {
       c.beginPath(); c.moveTo(p[0], p[1] - 20); c.lineTo(p[0] + 20, p[1]); c.lineTo(p[0], p[1] + 20); c.lineTo(p[0] - 20, p[1]); c.closePath(); c.stroke();

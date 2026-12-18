@@ -340,7 +340,7 @@ function footCamera(dt) {
   camera.quaternion.setFromEuler(_fe);
   const fov = (FOOT.fov0 || 62) - 10 * smooth(FOOT.ads);
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  sky.position.copy(camera.position); camera.updateMatrixWorld();
+  sky.position.copy(camera.position); SKYB.position.copy(camera.position).multiplyScalar(-.15); camera.updateMatrixWorld();
 }
 // one shot: spread from aim, movement and bloom (fps4 G.fire), the first thing hit along the ray
 function footShoot() {

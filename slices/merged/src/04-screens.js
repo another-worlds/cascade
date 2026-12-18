@@ -148,7 +148,7 @@ function drawDash(c, w, h) {
   txt(c, 'разгон ' + (THRUST / m).toFixed(1) + ' м/с²', 18, 124, 22, '#B7C2CA', 500, FM);
   const t = navTarget();
   txt(c, t ? t.name : '—', 357, 40, 26, '#F3F1EC', 600);
-  if (t) { const d = t.at.distanceTo(SHIP.position); txt(c, d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м', 357, 74, 38, '#f0b22e', 700, FM); }
+  if (t) { const d = t.at.distanceTo(SHIP.position); txt(c, t.far ? qtFmt(t.far) : d > 2000 ? (d / 1000).toFixed(1) + ' км' : Math.round(d) + ' м', 357, 74, 38, '#f0b22e', 700, FM); }
   const cs = corridorState();
   txt(c, cs.text, 357, 126, 22, cs.col, 600);
   const cargo = PAL.filter(p2 => p2.where === 'hold').concat(BACK.filter(b => b.where === 'hold'));

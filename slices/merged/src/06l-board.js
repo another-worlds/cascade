@@ -572,16 +572,16 @@ function bdObjective() {
   if (!bdActive()) return null;
   const s = 'перехват · абордаж', n = bdCrewLeft(), seat = SHIP.localToWorld(BRD_SEAT.clone().setY(BRD_SEAT.y + .75)), lock = SHIP.localToWorld(V(-2.0, 2.2, BRD_ALZ).add(AL_OFF));
   const lootLeft = LOOT.filter(l => l.where === 'tug'), nearL = lootLeft[0] ? lootLeft[0].g.getWorldPosition(V()).add(V(0, 1, 0)) : null;
-  if (BRD.ph === 'offer') return { s, t: '«Жадный» сдался. K: стыковка', i: 'Забрать то, что они награбили. Через ' + Math.max(0, Math.ceil(BRD.offerT - BRD.t)) + ' с коридор вернётся', at: PIRS[0].pos };
+  if (BRD.ph === 'offer') return { s, t: '«Жадный» сдался. K: стыковка', i: 'Забрать то, что они награбили. Через ' + Math.max(0, Math.ceil(BRD.offerT - BRD.t)) + ' с привод снова разгонится', at: PIRS[0].pos };
   if (BRD.ph === 'ko') return { s, t: 'Оглушили', i: '', at: null };
   if (BRD.ph === 'dock') return { s, t: BRD.kind === 'attack' ? 'Стыковка с «Жадным»' : 'Пираты стыкуются к шлюзу', i: BRD.kind === 'attack' ? 'Захваты на шлюз 1' : 'Двигатель выбит. Готовься встречать', at: null };
-  if (BRD.ph === 'undock') return { s, t: 'Отстыковка', i: 'Рукав убирается, коридор сейчас вернётся', at: null };
+  if (BRD.ph === 'undock') return { s, t: 'Отстыковка', i: 'Рукав убирается, привод сейчас разгонится', at: null };
   if (BRD.ph === 'clear') {
     if (lootLeft.length) return { s, t: 'Добыча: ' + lootLeft.length + ' в их трюме', i: 'E по ящику: метка, сам пойдёт в трюм К-12. Или в кресло: отстыковка', at: FOOT.on ? nearL : null };
     return { s, t: 'В кресло: отстыковка', i: P.mode === 'seat' ? 'E у кресла' : 'E у кресла. В трюме: ' + LOOT.filter(l => l.where === 'hold').length + ' с «Жадного»', at: P.mode === 'seat' ? null : seat };
   }
   if (BRD.kind === 'attack') {
-    if (P.mode === 'seat') return { s, t: 'F: встать, к шлюзу 1', i: BRD.ph === 'tube' ? 'Рукав выдвигается, шлюз выравнивает давление' : 'Шлюз по левому борту, в середине коридора', at: null };
+    if (P.mode === 'seat') return { s, t: 'F: встать, к шлюзу 1', i: BRD.ph === 'tube' ? 'Рукав выдвигается, шлюз выравнивает давление' : 'Шлюз по левому борту, на консоли у оружейной', at: null };
     if (bdL(P.pos).x > -5.6) return { s, t: 'Через шлюз на «Жадный»', i: 'ЛКМ огонь, ПКМ прицел, R перезарядка, Tab браслет', at: lock };
     return { s, t: 'Зачистить «Жадный»: на борту ' + n, i: 'Трюм, камбуз, мостик. Раненые отходят — не дай им перегруппироваться', at: null };
   }

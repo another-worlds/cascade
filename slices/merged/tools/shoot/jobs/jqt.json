@@ -1,0 +1,9 @@
+[{"name": "qt", "url": "http://127.0.0.1:8731/#dev&cp=corr", "wait": 7000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin(); window.__freeze=1; for(let i=0;i<30;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'zone'", "wait": 400, "shot": "zone"},
+ {"js": "const d=__dev; d.onKey('KeyJ'); for(let i=0;i<60*8;i++) d.tick(1/60); for(let i=0;i<6;i++) d.frameNow(); 'cal'", "wait": 400, "shot": "calibration"},
+ {"js": "const d=__dev; for(let i=0;i<60*8;i++){ d.tick(1/60); } for(let i=0;i<6;i++) d.frameNow(); (d.S.cor&&d.S.cor.ph)||'none'", "wait": 400, "shot": "jump"}
+]},
+{"name": "belt", "url": "http://127.0.0.1:8731/#dev&cp=approach", "wait": 7000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin(); window.__freeze=1; for(let i=0;i<20;i++) d.tick(1/60); for(let i=0;i<12;i++) d.frameNow(); 'belt'", "wait": 400, "shot": "entry"},
+ {"js": "const d=__dev; d.P.mode='read'; d.camera.position.copy(d.SHIP.position.clone().add(new THREE.Vector3(260,140,260))); d.camera.lookAt(d.PORT_AT); d.camera.fov=60; d.camera.updateProjectionMatrix(); for(let i=0;i<12;i++) d.frameNow(); 'over'", "wait": 400, "shot": "overview"}
+]}]

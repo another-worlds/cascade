@@ -185,9 +185,16 @@ hangarDress(PORT, {
 });
 HG_SOLID.push({ g: PORT, x0: -16.1, x1: -13.9, z0: 14.5, z1: 17.5, y0: -1, y1: 3 }, { g: PORT, x0: -11.4, x1: -10.6, z0: -4.4, z1: -3.6, y0: -1, y1: 1 });
 
-// ================= corridor beacons, the interdictor =================
-const BEACON_HUB = V(0, 9, -700), BEACON_PORT = PORT_AT.clone().add(V(0, 9, 760));
-const DROP_PORT = PORT_AT.clone().add(V(0, 9, 1100)), DROP_HUB = V(0, 9, -1300);
+// ================= the quantum route (Alex 17.12: «варп-прыжок, как в Star Citizen, Quantum Drive»; HANDOVER item 7) =================
+// Two jumps each way and no straight line from hangar to hangar: out of the station's no-weapons zone to its edge buoy
+// (BEACON), a long jump to a point off the target's moon (QMID), a short one to the belt's entry (DROP), then by hand
+// through the belt's rocks (06p) to the hangar. The world here is 14 km across; what the jumps stand for is the system's
+// scale, shown in millions of km (QT.sys1, QT.sys2: 40 million km and 1 000 km, as Crusader to microTech is ~43 million
+// km in SC). Decided by the agent after Star Citizen, Alex has not seen it.
+const BEACON_HUB = V(-1700, 260, -1700), BEACON_PORT = PORT_AT.clone().add(V(1800, 240, 2100));
+const QMID_OUT = V(5200, 900, -8600), QMID_BACK = V(-5400, 700, -5600);
+const DROP_PORT = PORT_AT.clone().add(V(700, 50, 2400)), DROP_HUB = V(-900, 120, -2600);
+const QT = { sys1: 40.2e9, sys2: 1.0e6, dur1: 150, dur2: 8, spool: 7, cal: 5, cone: 5, zone: 2000 };
 function beacon(at, c) {
   const g = new T.Group(); g.position.copy(at); scene.add(g);
   const mast = cyl(.6, .6, 30, M.hullDark, 8, g);

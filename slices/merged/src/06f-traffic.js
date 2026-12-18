@@ -361,7 +361,7 @@ const BEATS = [
   { id: 'quiet', when: () => S.cor && S.trip === 'out' && !S.cor.plan && !S.interdict && S.cor.ph === 'travel' && S.cor.u > .2 && !ESCORT.done.out, lines: [['esc2', 'Чисто на всех частотах. Люблю скучные рейсы.']] },
   { id: 'border', when: () => S.trip === 'out' && ESCORT.done.out && !S.landed, lines: [['esc1', 'К-12, граница патруля. Дальше Д-2 не наш сектор, Сокол разворачивается.'], ['esc2', 'Удачи, К-12. Если что, кричи на общем.']] },
   { id: 'ambush', ch: 'Засада в Д-2', ctx: 'fight', when: () => !!S.interdict && S.trip === 'out', lines: [['esc1', 'К-12, слышим глушилку на твоей частоте. За границу нам нельзя. Держись.']] },
-  { id: 'clear', when: () => STORY.fired.ambush && !S.interdict && S.intDone.out, lines: [['self', 'Метки уходят с радара. Коридор держит.']] },
+  { id: 'clear', when: () => STORY.fired.ambush && !S.interdict && S.intDone.out, lines: [['self', 'Метки уходят с радара. Привод держит.']] },
   { id: 'portIn', ch: 'Вода для Ковша', when: () => S.trip === 'out' && S.corDone.out && !S.cor, lines: [['self', 'Ковш на радаре. Дошли.']] },
   { id: 'water', when: () => S.after === 2, lines: [['self', 'Водоочистка Ковша снова в работе.']] },
   { id: 'ambush2', ctx: 'fight', when: () => !!S.interdict && S.trip === 'back', lines: [['self', 'Опять глушилка. До границы патруля не дотянули.']] },
