@@ -74,7 +74,7 @@ function hangarDress(g, o) {
     floorNum: [[0, BAY.z0 + 6, Math.PI, 9]], floorWalk: [[-9, 14, Math.PI / 2], [9, -14, Math.PI / 2]], floorWarn: [[12.1, 2.1, 0]],
     haze: [[0, .35, BZ, BW - 2, BD - 4, 0xbfd0e0, .05], [0, 1.6, BAY.z0 + 4, BW - 2, 10, 0x8fb4ff, .06]],
     beams: [[0, BAY.y1 - .2, BAY.z0 + .4, BW - 6, BAY.y1, 0, -.5, 0x8fb4ff, .07]],   // the ceiling shafts are 06c's; this is the cold spill from the mouth
-    edge: (() => { const c = HUBDOCK.z, L = V2ON ? 36 : 15.4, Wd = V2ON ? 9.2 : 5.6, n = V2ON ? 60 : 30;   // round the cradle outline (02-world)
+    edge: (() => { const c = HUBDOCK.z, L = 36, Wd = 9.2, n = 60;   // round the cradle outline (02-world)
       return [[-Wd, c - L, -Wd, c + L, n, 0xf0b22e], [Wd, c - L, Wd, c + L, n, 0xf0b22e], [-Wd, c + L + .2, Wd, c + L + .2, 10, 0xf0b22e], [-Wd, c - L - .2, Wd, c - L - .2, 10, 0xf0b22e]]; })(),
   });
   HG_SOLID.push({ g: HUB, x0: 11.3, x1: 13.1, z0: -17.1, z1: -13.9, y0: -1, y1: 3 }, { g: HUB, x0: -8.6, x1: -7.8, z0: -18.9, z1: -18.1, y0: -1, y1: 1 });

@@ -23,11 +23,10 @@ function fwd() { return V(0, 0, -1).applyQuaternion(SHIP.quaternion); }
 function grip(p) { ARM.carry = p; GANTRY.grip = true; putAt(p, HUB, V(GANTRY.x, GANTRY.h - 2.45, GANTRY.z)); p.where = 'arm'; play('mag'); }
 function release(p, parent, pos, where, slot) { ARM.carry = null; GANTRY.grip = false; putAt(p, parent, pos); p.where = where; p.slot = slot; play('clunk'); }
 function armJob(jobs, done) {
-  const st = [{ k: 'call', f: () => { ROOF.target = 1; } }, { k: 'wait', d: 2.4 }];
-  if (V2ON) st[0] = { k: 'call', f: () => { RAMP.target = 1; } };   // v2 has no roof hatch: the ramp
+  const st = [{ k: 'call', f: () => { RAMP.target = 1; } }, { k: 'wait', d: 2.4 }];   // no roof hatch: the ramp
   for (const j of jobs) {
     // v2: to the ship the crane sets the pallet at the ramp's foot and the ramp draws it in; from the ship the ramp brings it out
-    const v2in = V2ON && j.where === 'hold', v2out = V2ON && j.parent === HUB && j.from.y > 1;
+    const v2in = j.where === 'hold', v2out = j.parent === HUB && j.from.y > 1;
     const foot = j2 => SHIP.localToWorld(V(j2.x, .0, V2.anchor.rampFoot.z));
     if (v2out) { const L = j.from.clone(), ll = SHIP.worldToLocal(L.clone()); st.push({ k: 'slide', p: j.p, dur: 3.2, pts: [ll.clone(), V(ll.x, 3.35, 34), V(ll.x, .02, V2.anchor.rampFoot.z)] }); j.from = foot(ll); }
     const w = v2in ? foot(j.pos) : j.w;
@@ -37,7 +36,7 @@ function armJob(jobs, done) {
     v2in ? { k: 'call', f: () => { release(j.p, HUB, HUB.worldToLocal(w.clone()), 'ramp', -1); } } : { k: 'call', f: () => { release(j.p, j.parent, j.pos, j.where, j.slot); ARM.done++; redrawAll(); } }, { k: 'wait', d: .4 });
     if (v2in) st.push({ k: 'slide', p: j.p, dur: 3.2, pts: [V(j.pos.x, .02, V2.anchor.rampFoot.z), V(j.pos.x, 3.35, 34), j.pos.clone()], end: () => { j.p.where = 'hold'; j.p.slot = j.slot; play('clunk'); ARM.done++; redrawAll(); } });
   }
-  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: GPARK }, { k: 'call', f: () => { ROOF.target = 0; if (V2ON) RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
+  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: GPARK }, { k: 'call', f: () => { ROOF.target = 0; RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
   ARM.q = st; ARM.step = null; ARM.done = 0; ARM.busy = true; ARM.after = done;
 }
 function armTick(dt) {
@@ -435,7 +434,7 @@ function scanTick() {
 // ---------- the port: cart on a magnetic guide, a lift down to the plant's store ----------
 function cartPath(L) {
   // v2: up its ramp to the hold floor at 2.7 (ship-local hinge z 34, slot z 25.8, shifted by DOCKOFF into the port's frame)
-  const pts = V2ON ? [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 2.7, 34 + DOCKOFF.z), V(L, 2.7, 25.8 + DOCKOFF.z)] : [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 1.25, 12), V(L, 1.25, 5.5)], seg = []; let tot = 0;
+  const pts = [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 2.7, 34 + DOCKOFF.z), V(L, 2.7, 25.8 + DOCKOFF.z)], seg = []; let tot = 0;
   for (let i = 0; i < 4; i++) { const len = pts[i].distanceTo(pts[i + 1]); seg.push({ a: pts[i], b: pts[i + 1], len, s0: tot }); tot += len; }
   return { L, seg, tot };
 }

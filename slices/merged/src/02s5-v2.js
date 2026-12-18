@@ -1,10 +1,9 @@
 // ================= K-12 v2, step 1: the skin over the skeleton (90 x 60 x 20 m, Alex 18.12) =================
-// The K-12 since 18.12 (V2ON, 01-base): every system moved over (docks, ramp, airlock, boarding, the fight) and it became the
-// default; #ship=old still builds the old hull until its code is taken out.
+// The K-12 since 18.12: every system moved over (docks, ramp, airlock, boarding, the fight); the old hull's code is gone.
 // The skin is lofted over the skeleton's stations (02s0-shape.js, k12v2): flat faces, flat colours (no textures), the form
 // read by its planes. The section: a flat belly with a chamfer, a strake at the crease, a lower side, a shoulder line,
 // an upper side leaning in, a chamfered roof. Paint above the strake, graphite below; the bridge glass on the nose's roof.
-const V2 = { on: V2ON, g: null, meshes: [] };   // V2ON: 02s
+const V2 = { on: true, g: null, meshes: [] };
 if (V2.on) {
   const K = SHAPE.k12v2, g = V2.g = new T.Group(); g.name = 'k12v2'; SHIP.add(g);
   const paint = std({ color: 0xe6e4de, metalness: .25, roughness: .4, flatShading: true });

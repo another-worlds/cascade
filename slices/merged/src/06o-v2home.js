@@ -38,7 +38,7 @@ function v2Take(name, box, off, extra) {
 // a point of a moved thing, old ship frame -> the ship's frame now
 function relocP(name, v) { const r = RELOC[name]; return r ? v.add(r.off) : v; }
 
-if (V2ON && V2.R) {
+if (V2.R) {
   const D = V2.D, R = V2.R;
   // rec room: the coffee machine on the galley counter (port wall, top at D.up + 1), its button to the room
   v2Take('coffee', [-3.25, -2.75, 2.1, 2.9, -9.7, -9.2], V(-4.42 + 3.0, D.up + 1.0 - 2.16, -15.5 + 9.45));
@@ -85,7 +85,15 @@ if (V2ON && V2.R) {
   screen(g, 2.2, .3, 512, 70, (c, w2, h2) => label(c, w2, h2, 'ТРЮМ · 8 МЕСТ · СТЕЛЛАЖИ 4 ЯРУСА', { size: 30, bg: '#e3b021', fg: '#15181c', font: FT }), V(0, y1 - .55, 6.32), 0);
 
   // ---------- the light groups on v2: the rooms' lamps, red lamps along the decks and the hold, two red fills ----------
-  V2.g.traverse(o => { if (!o.isPointLight || o.color.r > o.color.g * 2) return; const p = o.position, hold = p.y < D.up && p.z > 6; LG.lights.push({ l: o, base: o.color.clone(), zone: hold ? 'hold' : 'hab' }); });
+  // each room lamp gets a lit panel in the ceiling over it; the panels' material dims and goes dark with its zone
+  const panel = { up: glow(0xfff0dc, 2.2), low: glow(0xf4f2ee, 2.2), hold: glow(0xffe8cc, 2.6) }, lamps = [];   // warm upstairs, neutral in the bays, work light in the hold
+  V2.g.traverse(o => { if (o.isPointLight && o.color.r <= o.color.g * 2) lamps.push(o); });
+  for (const o of lamps) {
+    const p = o.position, zone = p.y < D.up && p.z > 6 ? 'hold' : 'hab', top = p.y < D.up ? D.lowTop : D.upTop;
+    LG.lights.push({ l: o, base: o.color.clone(), zone });
+    for (const dz of [-1.2, 1.2]) slab(-.9, .9, top - .06, top - .01, p.z + dz - .2, p.z + dz + .2, panel[zone === 'hold' ? 'hold' : p.y < D.up ? 'low' : 'up'], V2.g).castShadow = false;
+  }
+  for (const k of ['up', 'low', 'hold']) LG.mats.push({ m: panel[k], base: panel[k].color.clone(), zone: k === 'hold' ? 'hold' : 'hab' });
   const rl = (x, y, z, zone) => { const s = lamp(V2.g, x, y, z, 0xff2a14, .55, 0); s.userData.cb = 1; LG.red.push({ s, z: zone === 'hold' ? 1 : -3 }); };
   for (let z = -20; z <= -4; z += 4) rl(0, D.upTop - .1, z, 'hab');
   for (let z = -18; z <= 2; z += 5) rl(0, D.lowTop - .1, z, 'hab');

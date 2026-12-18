@@ -95,76 +95,13 @@ const INT = { charm: null, charmA: V(), steam: null, t: 0 };
       const ch = new T.Mesh(new T.OctahedronGeometry(.028), std({ color: 0xf0b22e, metalness: .6, roughness: .3 })); ch.position.y = -.18; piv.add(ch); }
   }
 
-  // ---------- the living deck: warm cove light, rails, door signs, a poster, a plant, a rug ----------
-  for (const s of [-1, 1]) { const cv = slab(s * .72 - .02, s * .72 + .02, 3.78, 3.82, -11.1, -2.5, glow(0xffc98a, 1.6)); cv.castShadow = false; }
-  const rail = (x, z0, z1) => { const r = cyl(.022, .022, z1 - z0, HM.chrome, 8, g); r.rotation.x = Math.PI / 2; r.position.set(x, 2.15, (z0 + z1) / 2); r.castShadow = false;
-    for (const z of [z0 + .12, z1 - .12]) { const b = box(.08, .03, .03, HM.chrome, x - Math.sign(x) * -.04, 2.15, z, g); b.castShadow = false; } };
-  for (const [z0, z1] of [[-3.45, -2.4], [-5.5, -4.85], [-7.4, -6.85], [-11.2, -10.8]]) rail(-.71, z0, z1);
-  for (const [z0, z1] of [[-5.5, -4.3], [-8.3, -6.9], [-11.2, -10.8]]) rail(.71, z0, z1);
-  const doorSign = (s, z, txt, y = 3.56) => screen(g, .62, .14, 256, 58, (c, w, h) => { label(c, w, h, txt, { size: 24, bg: '#1d2328', fg: '#e8e2d4', font: FM }); c.fillStyle = '#63d3d8'; c.fillRect(0, h - 5, w, 5); }, D(s * .735, y, z), -s * Math.PI / 2);
-  doorSign(-1, -4.15, 'КАЮТА'); doorSign(-1, -6.175, 'ШЛЮЗ 1'); doorSign(-1, -9.1, 'КАМБУЗ', 3.64); doorSign(1, -3.6, 'ДУШ'); doorSign(1, -6.2, 'СКАФАНДРЫ'); doorSign(1, -9.55, 'КАЮТ-КОМПАНИЯ', 3.64);
-  // a travel poster in the cabin, the kind people bring aboard
-  screen(g, .6, .86, 256, 368, (c, w, h) => {
-    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#13263a'); gr.addColorStop(.6, '#2f5d78'); gr.addColorStop(1, '#e9b464'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#f4d29a'; c.lineWidth = 6; c.beginPath(); c.ellipse(w / 2, h * .42, w * .42, w * .1, -.2, 0, 7); c.stroke();
-    c.fillStyle = '#e9b464'; c.beginPath(); c.arc(w / 2, h * .42, w * .22, 0, 7); c.fill();
-    c.fillStyle = '#13263a'; c.fillRect(0, h * .78, w, h * .22);
-    c.fillStyle = '#f4efe4'; c.font = '700 44px ' + FT; c.textAlign = 'center'; c.fillText('КОВШ', w / 2, h * .86); c.font = '500 18px ' + FM; c.fillText('вода для всего пояса', w / 2, h * .94); c.textAlign = 'left';
-  }, D(-1.6, 2.75, -4.995), 0);
-  { const pot = cyl(.09, .07, .14, std({ color: 0xb4643a, roughness: .7 }), 12, g); pot.position.set(2.2, 2.02, -9.35);
-    const leaf = std({ color: 0x3f7a45, roughness: .7 });
-    for (const [x, y, z, r] of [[0, .2, 0, .1], [.07, .27, .03, .07], [-.06, .26, -.03, .08], [.02, .34, -.02, .06]]) { const s = new T.Mesh(new T.IcosahedronGeometry(r, 0), leaf); s.position.set(2.2 + x, 1.95 + y, -9.35 + z); g.add(s); } }
-  { const rug = new T.Mesh(new T.PlaneGeometry(1.0, 1.5), std({ roughness: .95, map: canvasTex(128, 192, (c, w, h) => { c.fillStyle = '#7a3b2a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e8c27a'; c.lineWidth = 6; c.strokeRect(10, 10, w - 20, h - 20); c.strokeStyle = '#2f7f86'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(w / 2, 30 + i * 36); c.lineTo(w - 30, 48 + i * 36); c.lineTo(w / 2, 66 + i * 36); c.lineTo(30, 48 + i * 36); c.closePath(); c.stroke(); } }) }));
-    rug.rotation.x = -Math.PI / 2; rug.position.set(-1.6, 1.243, -3.9); rug.receiveShadow = true; g.add(rug); }
-
-  // ---------- the hold: pipes and trays overhead, lockers and a tool wall at the front, stencils, gold lock plates ----------
-  const pipeM = std({ color: 0x6c7680, metalness: .7, roughness: .35 }), pipeY = std({ color: 0xc99a2e, metalness: .4, roughness: .45 });
-  for (const s of [-1, 1]) {
-    for (const [y, r, m] of [[5.75, .07, pipeM], [5.95, .045, pipeY]]) { const p = cyl(r, r, 13.8, m, 10, g); p.rotation.x = Math.PI / 2; p.position.set(s * 3.72, y, 5); p.castShadow = false; }
-    const tray = slab(s > 0 ? 3.42 : -3.62, s > 0 ? 3.62 : -3.42, 5.38, 5.43, -1.9, 11.9, HM.trim); tray.castShadow = false;
-    // a hazard band at the foot of each wall, outside the walkway and the slots
-    const hz = slab(s > 0 ? 3.05 : -3.85, s > 0 ? 3.85 : -3.05, 1.262, 1.268, -1.95, 11.85, M.hazard); hz.castShadow = false;
-  }
-  // gold lock plates at the slot corners, as on SC's cargo grids: they show where a sled locks
-  // each slot's plates share one material: gold and faintly lit when the slot is fine, red and lit when its sled carries a fault
-  // the crew has found (a seal opened in transit)
-  INT.locks = [-1.75, 1.75].map(x => { const m = std({ color: 0xc9a13b, metalness: .85, roughness: .3, emissive: 0x3a2a08, emissiveIntensity: 1 });
-    for (const dx of [-.8, .8]) for (const z of [3.5, 7.5]) { const p = slab(x + dx - .25, x + dx + .25, 1.265, 1.285, z - .15, z + .15, m); p.castShadow = false; }
-    return { m, fault: false }; });
-  // two light strips along the ceiling over the slots, the hold's work light (the bulbs themselves are on the pooled lights)
-  INT.strips = [];
-  for (const x of [-3.1, 3.1]) {   // outboard of the slots, so a box coming down through the roof never crosses them
-    const housing = slab(x - .16, x + .16, 5.5, 5.58, -1.6, 11.6, HM.trim); housing.castShadow = false;
-    const s = slab(x - .1, x + .1, 5.485, 5.5, -1.5, 11.5, glow(0xffe8cc, 2.6)); s.castShadow = false; INT.strips.push(s);
-    for (const z of [1.5, 8]) { const l = new T.PointLight(0xffe2bf, 1.1, 9, 1.6); l.position.set(x, 5.3, z); g.add(l); }
-  }
-  // front corners: a locker bank to port, a tool wall and a bench to starboard, an extinguisher by the door
-  solidBox(-3.9, -3.4, 1.26, 3.3, -1.95, -.2, HM.wallD);
-  for (let z = -1.9; z < -.3; z += .58) { slab(-3.41, -3.39, 1.35, 3.2, z, z + .54, HM.trim); slab(-3.4, -3.37, 2.2, 2.45, z + .44, z + .48, HM.chrome); }
-  solidBox(3.3, 3.9, 1.26, 2.1, -1.95, -.3, HM.trim);
-  slab(3.28, 3.92, 2.1, 2.15, -1.97, -.28, HM.wood);
-  screen(g, .62, .8, 256, 330, (c, w, h) => {
-    c.fillStyle = '#2b3036'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b1f24'; for (let y = 8; y < h; y += 14) for (let x = 8; x < w; x += 14) { c.beginPath(); c.arc(x, y, 2, 0, 7); c.fill(); }
-    c.strokeStyle = '#e8e2d4'; c.lineWidth = 2; c.globalAlpha = .25; for (const [x, y, ww, hh] of [[20, 20, 18, 70], [50, 24, 12, 80], [80, 30, 40, 16], [140, 20, 26, 60], [190, 30, 46, 22], [20, 110, 90, 30], [130, 100, 30, 44]]) c.strokeRect(x, y, ww, hh);
-    c.globalAlpha = 1; c.fillStyle = '#d8532f'; c.fillRect(22, 22, 14, 66); c.fillStyle = '#9aa6ad'; c.fillRect(52, 26, 8, 76); c.fillStyle = '#f0b22e'; c.fillRect(82, 32, 36, 12); c.fillStyle = '#c8ccd0'; c.fillRect(142, 22, 22, 56); c.fillRect(192, 32, 42, 18); c.fillStyle = '#2f7f86'; c.fillRect(22, 112, 86, 26);
-  }, D(3.905, 2.75, -1.55), -Math.PI / 2);
-  { const ex = cyl(.09, .09, .5, std({ color: 0xc8322b, roughness: .45, metalness: .2 }), 14, g); ex.position.set(1.25, 1.55, -1.85);
-    const nz = cyl(.03, .03, .1, M.black, 8, g); nz.position.set(1.25, 1.85, -1.85);
-    screen(g, .22, .1, 128, 56, (c, w, h) => label(c, w, h, 'ОГНЕТУШ.', { size: 22, bg: '#c8322b', fg: '#f4efe4', font: FM }), D(1.25, 2.05, -1.975), 0); }
-  // stencils on the upper walls: big and plain, as painted on a working ship
-  const stencil = (s, z, y, txt, size, wd) => { const m = new T.Mesh(new T.PlaneGeometry(wd, size * 1.4), new T.MeshStandardMaterial({ transparent: true, roughness: .7, map: canvasTex(512, 96, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(30,32,36,.78)'; c.font = '700 64px ' + FT; c.textBaseline = 'middle'; c.fillText(txt, 8, h / 2 + 4); }) }));
-    m.position.set(s * 3.905, y, z); m.rotation.y = -s * Math.PI / 2; g.add(m); return m; };
-  stencil(-1, 2.6, 4.9, 'ТРЮМ · 16 ЕГ', .5, 3.0); stencil(1, 7.6, 4.9, 'НЕ СТОЯТЬ ПОД ГРУЗОМ', .34, 3.0);
+  // (the first hull's living deck and hold dressing went with it, 18.12; the K-12's rooms are dressed in 02s6 and 06o)
 })();
 
 function interiorTick(dt) {
   INT.t += dt;
   // wave 2: the hull outside (02t-shipext), the hangar lift (02t-zhangar), rooms, lights and modules inside (06m-shipint)
   shipExtTick(dt); hgLiftTick(dt); shipIntTick(dt);
-  if (INT.locks) INT.locks.forEach((L, i) => {
-    const p = PAL.find(q => q.where === 'hold' && q.slot === i), f = !!(p && p.cs.some(c => c.broken && (S.sealSeen[c.id] || S.scan === 2)));
-    if (f !== L.fault) { L.fault = f; L.m.color.set(f ? 0xb8322b : 0xc9a13b); L.m.emissive.set(f ? 0xff3a2a : 0x3a2a08); L.m.emissiveIntensity = f ? 1.6 : 1; }
-  });
   if (INT.charm) {   // the charm swings with the ship's acceleration: the lean the pilot feels, made visible
     const want = typeof CK !== 'undefined' ? CK.lean : V();
     INT.charmA.x += ((-want.z * 9 - INT.charm.rotation.x) * 30 - INT.charmA.x * 2.2) * dt;
@@ -212,9 +149,6 @@ const TRIM = { tex: null, mats: new Set(), boxes: 0, quilt: null };
   // the panel sheet: near-white so each material keeps its own colour, with dark seams, rivets and light edge wear
   // (the riveted, scuffed sheet and the quilt pattern are gone: no surface textures, Лёша 18.12; padding is real geometry, 02s)
   HM.fabric.color.set(0x2c4a55); HM.fabric.roughness = .9; HM.fabric.needsUpdate = true;
-  // padded panels: on the cabin wall over the bunk, behind the lounge bench
-  { const pad = (x0, x1, y0, y1, z0, z1) => { const m = slab(x0, x1, y0, y1, z0, z1, HM.fabric); m.castShadow = false; boxUV(m.geometry, m, .45); };
-    pad(-3.34, -3.3, 1.9, 2.85, -4.85, -2.5); pad(3.3, 3.34, 1.8, 2.9, -11.1, -8.6); }
   // the palette in reach: graphite for housings and panels, warm metal for anything you hold or step on
   HM.chrome.color.set(0xb7a07c); HM.chrome.roughness = .22;   // warm brushed metal instead of mirror chrome
   // rounded edges for everything near the eye

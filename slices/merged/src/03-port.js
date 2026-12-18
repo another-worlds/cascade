@@ -38,7 +38,7 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
     const k = .78 + h2 * .5 + h3 * .4 + (w > .55 ? .08 : 0); rc[i * 3] = k * 1.04; rc[i * 3 + 1] = k; rc[i * 3 + 2] = k * .94;   // lighter ridges, darker hollows
     // carve a pit for the hangar: no rock face stands in front of the mouth (port z 31), so the approach and the mouth stay clear
     const pz = v.z - 150, dr = Math.hypot(v.x, v.y - 9);
-    { const pd = PG.z0 - 10, pr = V2ON ? PG.x + 4 : 40; if (pz > pd) { const k = 1 - clamp((dr - pr) / 30, 0, 1); v.z = 150 + lerp(pz, pd, k * k * (3 - 2 * k)); } }   // a pit the hangar sits in (v2: deeper and wider)
+    { const pd = PG.z0 - 10, pr = PG.x + 4; if (pz > pd) { const k = 1 - clamp((dr - pr) / 30, 0, 1); v.z = 150 + lerp(pz, pd, k * k * (3 - 2 * k)); } }   // a pit the hangar sits in (v2: deeper and wider)
     p.setXYZ(i, v.x, v.y, v.z);
   }
   ag.computeVertexNormals();
@@ -78,18 +78,18 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   const fl = box(IW, .2, ID, M.floor, 0, -.1, IZ, g);
   const iw = M.concrete;
   box(.4, PG.y, ID, iw, PG.x + .2, PG.y / 2, IZ, g); box(IW, .4, ID, M.wall, 0, PG.y + .2, IZ, g); box(IW, PG.y, .4, iw, 0, PG.y / 2, PG.z0 - .2, g);
-  for (let z = PG.z0 + 4; z <= 26; z += 8) { box(IW, .8, .8, M.hullDark, 0, PG.y - .5, z, g); for (const x of V2ON ? [-20, 0, 20] : [0]) { const ls = box(.25, .12, 4, glow(0xffb86b, 1.8), x, PG.y - 1, z + 4, g); ls.castShadow = false; } }
-  for (const [x, z] of V2ON ? [[-24, -66], [24, -66], [-24, -32], [24, -32], [-24, 0], [24, 0], [-12, 16], [12, 16]] : [[-12, -12], [12, -12], [-12, 14], [12, 14]]) { const pl = new T.PointLight(0xffb070, 1.5, V2ON ? 44 : 34, 1.5); pl.position.set(x, PG.y - 3, z); g.add(pl); portLights.push(pl); }
+  for (let z = PG.z0 + 4; z <= 26; z += 8) { box(IW, .8, .8, M.hullDark, 0, PG.y - .5, z, g); for (const x of [-20, 0, 20]) { const ls = box(.25, .12, 4, glow(0xffb86b, 1.8), x, PG.y - 1, z + 4, g); ls.castShadow = false; } }
+  for (const [x, z] of [[-24, -66], [24, -66], [-24, -32], [24, -32], [-24, 0], [24, 0], [-12, 16], [12, 16]]) { const pl = new T.PointLight(0xffb070, 1.5, 44, 1.5); pl.position.set(x, PG.y - 3, z); g.add(pl); portLights.push(pl); }
   const sl = new T.SpotLight(0xffd0a0, 3, 60, .8, .6, 1.2); sl.position.set(6, 19, 16); sl.target.position.set(6, 0, 16); sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -.0004; g.add(sl); g.add(sl.target);
   // pad 3
   const pad = new T.Mesh(new T.CircleGeometry(9, 48), std({ map: canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#3a3e44'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e3b021'; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 14, 0, Math.PI * 2); c.stroke(); c.lineWidth = 4; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 40, 0, Math.PI * 2); c.stroke(); c.fillStyle = 'rgba(227,176,33,.8)'; c.font = '700 220px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('3', w / 2, h / 2 + 14); }), roughness: .7, metalness: .3 }));
   pad.rotation.x = -Math.PI / 2; pad.position.set(DOCKOFF.x, .01, DOCKOFF.z); g.add(pad);   // under the ship's spot
   PADL.list = [];
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; PADL.list.push(lamp(g, Math.cos(a) * 9.4 + DOCKOFF.x, .15, Math.sin(a) * 9.4 + DOCKOFF.z, 0xe2574c, .9, 3)); }
-  for (const [x, z] of V2ON ? [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]] : [[-3.6, -6], [3.6, -6], [-3.6, 10], [3.6, 10]]) { const c = new T.Group(); c.position.set(x + DOCKOFF.x, 0, z + DOCKOFF.z); g.add(c); box(1.2, .4, 1.4, M.dark, 0, .2, 0, c); box(.5, .9, .5, M.yellow, x < 0 ? -.35 : .35, .6, 0, c); PADL.clamps.push(c); }
+  for (const [x, z] of [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]]) { const c = new T.Group(); c.position.set(x + DOCKOFF.x, 0, z + DOCKOFF.z); g.add(c); box(1.2, .4, 1.4, M.dark, 0, .2, 0, c); box(.5, .9, .5, M.yellow, x < 0 ? -.35 : .35, .6, 0, c); PADL.clamps.push(c); }
   // the magnetic guide: a blue line on the floor from the lift to both lanes, up to the ramp's foot
   const gl = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0); const m = new T.Mesh(new T.PlaneGeometry(.18, L), glow(0x6db3c0, 1.6)); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(x1 - x0, z1 - z0); m.position.set((x0 + x1) / 2, .02, (z0 + z1) / 2); g.add(m); return m; };
-  { const L = V2ON ? 2.4 : 1.5; GUIDE.push(gl(-L, 22, 15, 22), gl(-L, 22, -L, 16.8), gl(L, 22, L, 16.8)); }   // to the hold's lanes (v2: ±2.4)
+  { const L = 2.4; GUIDE.push(gl(-L, 22, 15, 22), gl(-L, 22, -L, 16.8), gl(L, 22, L, 16.8)); }   // to the hold's lanes (v2: ±2.4)
   // painted paths (decals): a worn amber walkway beside the cart guide, chevrons and a ЛИФТ stencil pointing to the lift
   { const ct = canvasTex(512, 128, (c, w, h) => {
       c.clearRect(0, 0, w, h); const r = rng(77);
@@ -159,7 +159,7 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   for (const [x, z] of [[-60, -40], [-80, -10], [60, -50]]) { const t = cyl(10, 10, 26, M.steel, 24, g); t.position.set(x, 22, z); lamp(g, x, 36, z, 0xe2574c, 3, 4); }
   const ant = cyl(.6, .9, 60, M.steel, 8, g); ant.position.set(30, 50, -30); blinker(g, 30, 81, -30, 0xe2574c, 1.5, 0, 6);
   const ff = new T.Mesh(new T.PlaneGeometry(2 * PG.mx, PG.my - 1), HUBFF.m.material.clone()); ff.material.uniforms = T.UniformsUtils.clone(HUBFF.m.material.uniforms); ff.material.uniforms.c.value = new T.Color(0xe2574c); ff.position.set(0, (PG.my - 1) / 2, 31.2); g.add(ff); PADL.ff = ff;
-  const GR = V2ON ? 44 : 30;   // the scan gate: the 60 m wide v2 passes with room
+  const GR = 44;   // the scan gate: the 60 m wide v2 passes with room
   const gate = new T.Mesh(new T.TorusGeometry(GR, 1.6, 10, 64), M.hullDark); gate.position.set(0, 9, 320); g.add(gate); SCANG.g = gate;
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; SCANG.l.push(blinker(g, Math.cos(a) * GR, 9 + Math.sin(a) * GR, 322, 0x6db3c0, 2.4, i / 12, 4)); }
   SCANG.sweep = new T.Mesh(new T.CircleGeometry(GR - 1, 48), new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); SCANG.sweep.position.set(0, 9, 320); g.add(SCANG.sweep);

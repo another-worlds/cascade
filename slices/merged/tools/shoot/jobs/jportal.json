@@ -1,0 +1,8 @@
+[{"name": "portal", "url": "http://127.0.0.1:8731/#dev&cp=load", "wait": 7000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; for(let i=0;i<4;i++) d.tick(1/60); const r=d.renderer; r.info.autoReset=false; window.M=(name,p,l)=>{const s=d.SHIP, L=(x,y,z)=>s.localToWorld(new THREE.Vector3(x,y,z)); d.P.mode='read'; d.camera.position.copy(L(...p)); d.camera.lookAt(L(...l)); d.camera.fov=70; d.camera.updateProjectionMatrix(); const out={}; for(const on of [true,false]){ d.PORTAL.on=on; for(let i=0;i<14;i++) d.frameNow(); r.info.reset(); const t0=performance.now(); for(let i=0;i<10;i++) d.frameNow(); const ms=(performance.now()-t0)/10; out[on?'on':'off']={calls:Math.round(r.info.render.calls/10), tris:Math.round(r.info.render.triangles/10), ms:+ms.toFixed(1), hid:d.PORTAL.n}; } d.PORTAL.on=true; for(let i=0;i<4;i++) d.frameNow(); return name+' '+JSON.stringify(out);}; M('hold',[0,4.4,30],[0,4.4,0])", "wait": 200, "shot": "hold"},
+ {"js": "M('quarters',[0,9.8,5],[0,9.8,-20])", "wait": 200, "shot": "quarters"},
+ {"js": "M('lowerbay',[0,4.4,-10],[0,4.4,-30])", "wait": 200, "shot": "lowerbay"},
+ {"js": "M('bridge',[0,9.9,-44],[0,9.5,-60])", "wait": 200, "shot": "bridge"},
+ {"js": "M('outside-side',[-34,7,0],[0,6,0])", "wait": 200, "shot": "outside-side"},
+ {"js": "M('outside-tail',[0,6,70],[0,5,30])", "wait": 200, "shot": "outside-tail"}
+]}]

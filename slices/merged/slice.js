@@ -18,15 +18,14 @@ const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const smooth = t => t * t * (3 - 2 * t);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // The K-12 is the 90 m v2 (02s5, 02s6) since 18.12; its docks grow round it: the hub's bay and the port's hangar (02-world,
-// 03-port). #ship=old still builds the old 57 m one until its code is taken out (not checked by the tests any more)
-const V2ON = !/ship=old/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
+// 03-port).
 // where the ship stands in a dock, relative to the old K-12's spot. At the port the 90 m v2 stands 24.7 m further in, so the foot
 // of its ramp (hold floor 2.7, hinge at z 34, 7.9 m at 20°) lands where the old ramp's foot was (z 16.75): the cart's guide and
 // the lift keep their places. At the hub it stands 15.2 m further still, its tail at z -4, so the crane's stacks stay behind it
-const DOCKOFF = V2ON ? V(0, 0, 16.75 - (34 + 7.9 * Math.cos(20 * Math.PI / 180))) : V(0, 0, 0);
-const HUBDOCK = V(0, 0, -6).add(DOCKOFF).add(V(0, 0, V2ON ? -15.2 : 0));
+const DOCKOFF = V(0, 0, 16.75 - (34 + 7.9 * Math.cos(20 * Math.PI / 180)));
+const HUBDOCK = V(0, 0, -6).add(DOCKOFF).add(V(0, 0, -15.2));
 // the port hangar's inside: half-width, height, back wall; the mouth's half-width and lintel; the ship's centre limits inside
-const PG = V2ON ? { x: 42, y: 28, z0: -86, mx: 38, my: 25, cx: 11.6, cy: 7.6, cz0: -36, mcx: 7.6, mcy: 6.6 } : { x: 22, y: 20, z0: -30, mx: 16, my: 17, cx: 14, cy: 12.2, cz0: -16.5, mcx: 9.4, mcy: 9.4 };
+const PG = { x: 42, y: 28, z0: -86, mx: 38, my: 25, cx: 11.6, cy: 7.6, cz0: -36, mcx: 7.6, mcy: 6.6 };
 const PW = PG.x - 22;   // how far the side walls (and what hangs on them) moved out
 function rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 let now = 0;
@@ -252,7 +251,7 @@ function label(c, w, h, txt, o = {}) {
 // world frame: dock bay x[-18,18] y[0,18] z[-40,20], open toward -z (space). The ship docks at (0,0,-6), nose to -z.
 const HUB = new T.Group(); scene.add(HUB);
 // v2: 80 x 26 m and 124 m deep, the 90 m ship's nose 8 m inside the mouth; cx/cy/cz: where the ship's centre may be inside
-const BAY = V2ON ? { x0: -40, x1: 40, y1: 26, z0: -104, z1: 20, cx: 9.6, cy: 7.6, cz: -22 } : { x0: -18, x1: 18, y1: 18, z0: -40, z1: 20, cx: 11.5, cy: 10.8, cz: 6.3 };
+const BAY = { x0: -40, x1: 40, y1: 26, z0: -104, z1: 20, cx: 9.6, cy: 7.6, cz: -22 };
 const BW = BAY.x1 - BAY.x0, BD = BAY.z1 - BAY.z0, BZ = (BAY.z0 + BAY.z1) / 2;
 const bayLights = [];
 const HUB_CLAMPS = [];
@@ -271,17 +270,17 @@ const HUBFF = {}, HUBRING = {};
     box(.8, BAY.y1, .9, M.hullDark, BAY.x0 + .4, BAY.y1 / 2, z, g); box(.8, BAY.y1, .9, M.hullDark, BAY.x1 - .4, BAY.y1 / 2, z, g);
     box(BW, .9, .9, M.hullDark, 0, BAY.y1 - .5, z, g);
     // a light strip between ribs
-    for (const x of V2ON ? [-24, -8, 8, 24] : [-8, 8]) { const ls = box(.3, .12, 5.2, stripM, x, BAY.y1 - 1, z + 4, g); ls.castShadow = false; }
+    for (const x of [-24, -8, 8, 24]) { const ls = box(.3, .12, 5.2, stripM, x, BAY.y1 - 1, z + 4, g); ls.castShadow = false; }
   }
   // floor markings: the docking cradle outline and walkways
   const mark = (w, d, x, z, c = 0xe3b021) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshStandardMaterial({ color: c, roughness: .6 })); m.rotation.x = -Math.PI / 2; m.position.set(x, .005, z); g.add(m); };
-  { const c = HUBDOCK.z, L = V2ON ? 72 : 30, Wd = V2ON ? 9 : 5.4;   // the cradle outline round the ship's spot
+  { const c = HUBDOCK.z, L = 72, Wd = 9;   // the cradle outline round the ship's spot
     mark(.25, L, -Wd, c); mark(.25, L, Wd, c); mark(2 * Wd + .25, .25, 0, c + L / 2); mark(2 * Wd + .25, .25, 0, c - L / 2); }
   mark(.2, 24, -9, 8, 0x6db3c0); mark(.2, 12, 9, 6, 0x6db3c0);
   const two = new T.Mesh(new T.PlaneGeometry(6, 6), new T.MeshBasicMaterial({ map: canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(227,176,33,.85)'; c.font = '700 220px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('2', w / 2, h / 2 + 10); }), transparent: true, depthWrite: false }));
   two.rotation.x = -Math.PI / 2; two.position.set(0, .01, 12.6); g.add(two);
   // the docking cradle: yellow clamp arms that hold the ship's skids
-  for (const [x, z] of V2ON ? [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]] : [[-3.6, -8], [3.6, -8], [-3.6, 8], [3.6, 8]]) {   // under the skids (v2: the gear, 02s5)
+  for (const [x, z] of [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]]) {   // under the skids (v2: the gear, 02s5)
     const c = new T.Group(); c.position.set(x, 0, z + HUBDOCK.z); g.add(c);
     box(1.4, .5, 1.8, M.yellow, 0, .25, 0, c); box(.6, 1.1, .6, M.dark, x < 0 ? -.4 : .4, .8, 0, c);
     HUB_CLAMPS.push(c);
@@ -325,13 +324,13 @@ const HUBFF = {}, HUBRING = {};
   for (let i = 0; i < 24; i++) blinker(ring, Math.cos(i / 24 * Math.PI * 2) * 356, Math.sin(i / 24 * Math.PI * 2) * 356, 0, 0xe2574c, 2, i * .08, 9);
   // bay lighting: warm overhead, a cold spill from the mouth, one shadow lamp over the stack and the ship's tail
   const sl = new T.SpotLight(0xffe7c8, 3.2, 70, .75, .55, 1.2); sl.position.set(4, 17, 6); sl.target.position.set(4, 0, 0); sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -.0004; g.add(sl); g.add(sl.target);
-  for (const [x, z] of V2ON ? [[-22, -80], [22, -80], [-22, -46], [22, -46], [-22, -14], [22, -14], [-10, 10], [10, 10]] : [[-9, -20], [9, -20], [-10, 10], [0, -6]]) { const p = new T.PointLight(0xffe2bf, 1.6, V2ON ? 44 : 34, 1.5); p.position.set(x, BAY.y1 - 2.5, z); g.add(p); bayLights.push(p); }
+  for (const [x, z] of [[-22, -80], [22, -80], [-22, -46], [22, -46], [-22, -14], [22, -14], [-10, 10], [10, 10]]) { const p = new T.PointLight(0xffe2bf, 1.6, 44, 1.5); p.position.set(x, BAY.y1 - 2.5, z); g.add(p); bayLights.push(p); }
   const cold = new T.PointLight(0x8fb4ff, 1.2, 50, 1.6); cold.position.set(0, 9, BAY.z0 + 6); g.add(cold);
 }
 
 // gantry: rails high on both walls, a bridge running along z, a trolley along x, a spreader on four cables
 // v2: the rails go up 6.5 m (the ship is 18 m tall) and out to the walls; the bridge parks behind the ship's tail (z -4)
-const GY = V2ON ? 6.5 : 0, GPARK = V2ON ? 6 : -6;
+const GY = 6.5, GPARK = 6;
 const GANTRY = { z: GPARK, x: 0, h: 13, open: 0, grip: false };
 {
   const g = HUB;
@@ -489,23 +488,23 @@ const HOLD = [V(-1.75, 1.9, 5.5), V(1.75, 1.9, 5.5)]; // sleds ride on rails .65
 const HUB_DROP = [V(10.4, 0, 9), V(13.8, 0, 9)]; // where the backhaul is set down at the hub
 function putAt(p, parent, pos, rotY = 0) { if (p.g.parent) p.g.parent.remove(p.g); parent.add(p.g); p.g.position.copy(pos); p.g.rotation.set(0, rotY, 0); }
 PAL.forEach((p, i) => putAt(p, HUB, STACK[i]));
-// ================= the ship: K-12, a small hauler with a top-loading hold and a lived-in nose =================
-// Ship frame: origin on the skids' bottom, nose toward -z. Floor top y=1.2 everywhere inside.
-//   hold      z[-2, 12]      x ±3.94, roof doors, rear ramp
-//   habitat   z[-11.3, -2.3] x ±3.3: a central corridor; cabin, airlock and galley to port (x<0), washroom, suit room and mess to starboard
-//             (wave 2: the airlock sits where the pirates' tug docks in 06j, port side at z -6; SHIPANCHOR at the end of this file)
-//   cockpit   z[-15.9, -11.6] the seat, the dash, two consoles, the canopy
-// Every wall and every piece of furniture you can walk into is made by solidBox(): the same box is the mesh and the collision.
+// ================= the ship K-12: its frame, the habitat materials, the working things built in the first ship's coordinates =================
+// The K-12 is the 90 m ship of 02s0/02s5/02s6 (Alex, 18.12). Its hull, decks and rooms are built there. Here: the ship's group, the
+// state SH, the materials, slab()/solidBox(); the bridge (CKROOT) and the airlock (ALROOT) in their own frames; the lived-in things
+// (the reading lamp, the coffee machine, the washroom, the suit lockers, the status screen) in the first ship's coordinates, which
+// 06o moves into the v2 rooms. The first 57 m hull (its hold, habitat shell, corridor, doors, outside) was deleted on 18.12.
 const SHIP = new T.Group(); SHIP.position.copy(HUBDOCK); scene.add(SHIP);
-const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: [], nav: [], doors: [], props: {} };
+const SH = { vel: V(), ang: V(), thr: 0, lift: 0, roofA: 0, ramp: 0, engines: [], nav: [], doors: [], props: {}, roof: [], doorLights: [], landing: [] };
+// stand-ins for parts of the first hull that the effects still drive (07-hud fx, 02t): detached, never drawn
+SH.rampPiv = new T.Group(); SH.holdLight = new T.PointLight(0xffe2bf, 0, 16, 1.6); SH.strobe = lamp(new T.Group(), 0, 0, 0, 0xffffff, 1.2, 0);
 // the bridge's frame: the cockpit is built in its old coordinates inside CKROOT, which puts it on the upper deck in the nose
 // (the 90 m K-12, v2: the bridge sits in the new nose, its floor on the upper deck at 8.1; 02s5, 02s6)
-const CK_OFF = V2ON ? V(0, 6.9, -31.1) : V(0, 3.2, -19.8), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
+const CK_OFF = V(0, 6.9, -31.1), CKROOT = new T.Group(); CKROOT.position.copy(CK_OFF); SHIP.add(CKROOT);
 // the airlock's frame, the same trick: v2 carries the old lock (floor 1.24, inner door x -.8, centre z -6.18) to the forward bay's
 // port wall on the lower deck (floor 2.7, the wall's inner face x -2.34 where the old corridor's was -.74, z -30): 06m's cycle, 06l's tube, tug and boarders keep their old numbers
-const AL_OFF = V2ON ? V(-1.6, 1.46, -23.82) : V(0, 0, 0), ALROOT = new T.Group(); ALROOT.position.copy(AL_OFF); SHIP.add(ALROOT);
+const AL_OFF = V(-1.6, 1.46, -23.82), ALROOT = new T.Group(); ALROOT.position.copy(AL_OFF); SHIP.add(ALROOT);
 const alS = b => Object.assign(b, { x0: b.x0 + AL_OFF.x, x1: b.x1 + AL_OFF.x, y0: b.y0 + AL_OFF.y, y1: b.y1 + AL_OFF.y, z0: b.z0 + AL_OFF.z, z1: b.z1 + AL_OFF.z, al: true });
-if (V2ON) { HOLD[0].set(-2.4, 3.35, 25.8); HOLD[1].set(2.4, 3.35, 25.8); }   // v2: the two slots by the ramp in its hold (02s6)
+HOLD[0].set(-2.4, 3.35, 25.8); HOLD[1].set(2.4, 3.35, 25.8);   // v2: the two slots by the ramp in its hold (02s6)
 const SOL = [];   // solid boxes in ship frame: { x0, x1, y0, y1, z0, z1, door? }
 // habitat materials: warm off-white panels, dark trim, a teal accent: a working ship people live in
 const HM = {
@@ -537,149 +536,11 @@ function solidBox(x0, x1, y0, y1, z0, z1, mat, extra) {
 const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
 {
   const g = SHIP;
-  // ---------- the hold (as before: walls, engines, skids) ----------
-  slab(-4.3, 4.3, .7, 1.2, -2, 12, M.hullDark);
-  // the belly: a keel bevelled in to 60% width at the bottom, so the hold reads as a hull and not a crate from below and the side
-  { const kg = new T.BoxGeometry(7.6, .75, 13, 1, 1, 1), kp = kg.attributes.position;
-    for (let i = 0; i < kp.count; i++) if (kp.getY(i) < 0) kp.setX(i, kp.getX(i) * .6);
-    kg.computeVertexNormals(); const keel = new T.Mesh(kg, M.hullDark); keel.position.set(0, .35, 5); keel.castShadow = keel.receiveShadow = true; g.add(keel);
-    for (const z of [0, 3.5, 7, 10.5]) { const rib = box(5.2, .08, .3, M.steel, 0, -.04, z, g); rib.castShadow = false; } }
-  slab(-3.9, 3.9, 1.2, 1.26, -2, 11.9, M.floor);
-  // the central walkway from the ramp to the door: lighter plates, chevrons, two lines of floor lights
-  { const wt = canvasTex(128, 256, (c, w, h) => { c.fillStyle = '#5f666e'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4);
-      c.fillStyle = 'rgba(227,176,33,.55)'; for (let y = 30; y < h; y += 64) { c.beginPath(); c.moveTo(20, y + 24); c.lineTo(w / 2, y); c.lineTo(w - 20, y + 24); c.lineTo(w - 20, y + 36); c.lineTo(w / 2, y + 12); c.lineTo(20, y + 36); c.fill(); } });
-    wt.wrapS = wt.wrapT = T.RepeatWrapping; wt.repeat.set(1, 7);
-    const wk = slab(-.7, .7, 1.26, 1.265, -1.95, 11.85, std({ map: wt, metalness: .5, roughness: .45 })); wk.receiveShadow = true;
-    for (let z = -1.6; z < 11.8; z += .9) for (const s of [-1, 1]) { const d = slab(s * .76 - .03, s * .76 + .03, 1.26, 1.275, z - .03, z + .03, HM.tealGlow); d.castShadow = false; } }
-  // the mag grid under each slot: a glowing frame on the floor, green when a sled is locked there
-  SH.slotGlow = [];
-  for (const x of [-1.75, 1.75]) { const m = glow(0x63d3d8, 1.4); for (const [a, b, c, d] of [[x - 1.15, x + 1.15, 3.15, 3.2], [x - 1.15, x + 1.15, 7.8, 7.85], [x - 1.15, x - 1.1, 3.15, 7.85], [x + 1.1, x + 1.15, 3.15, 7.85]]) slab(a, b, 1.26, 1.27, c, d, m).castShadow = false; SH.slotGlow.push(m); }
-  for (const s of [-1, 1]) {
-    box(.35, 5.6, 14, M.hull, s * 4.15, 3.9, 5, g);
-    // the hold's walls: a dark lower band, warm panels above, arched ribs with light inserts every two metres
-    box(.06, 1.5, 13.6, HM.wallD, s * 3.94, 2.0, 5, g); box(.06, 3.7, 13.6, HM.wall, s * 3.94, 4.6, 5, g);
-    box(.1, .08, 13.6, HM.teal, s * 3.9, 2.78, 5, g);
-    for (let z = -1; z <= 11; z += 2) {
-      box(.26, 5.2, .3, HM.trim, s * 3.8, 3.9, z, g);
-      const br = box(.26, 1.1, .3, HM.trim, s * 3.45, 6.25, z, g); br.rotation.z = s * .8;
-      const li = box(.03, 2.4, .1, HM.warm, s * 3.66, 4.3, z, g); li.castShadow = false;
-    }
-    box(.08, .9, 14.1, M.paint, s * 4.36, 2.4, 5, g);
-    const k12 = new T.Mesh(new T.PlaneGeometry(4, 1.6), new T.MeshStandardMaterial({ map: canvasTex(256, 100, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#1a1c20'; c.font = '700 84px ' + FT; c.textBaseline = 'middle'; c.fillText('К-12', 8, 54); }), transparent: true, roughness: .5 }));
-    k12.position.set(s * 4.34, 4.6, 7); k12.rotation.y = s * Math.PI / 2; g.add(k12);
-    const n = cyl(1.35, 1.5, 9, M.hullDark, 20, g); n.rotation.x = Math.PI / 2; n.position.set(s * 5.6, 3.1, 8.5);
-    const ring = cyl(1.55, 1.55, .5, M.steel, 20, g); ring.rotation.x = Math.PI / 2; ring.position.set(s * 5.6, 3.1, 4.2);
-    for (let k = 0; k < 3; k++) { const r2 = cyl(1.42, 1.42, .12, M.paint, 20, g); r2.rotation.x = Math.PI / 2; r2.position.set(s * 5.6, 3.1, 9.6 + k * .5); }
-    const nz = new T.Mesh(new T.CircleGeometry(1.1, 24), new T.MeshBasicMaterial({ color: 0x0 })); nz.position.set(s * 5.6, 3.1, 13.05); g.add(nz);
-    const fl = lamp(g, s * 5.6, 3.1, 13.6, 0x9fd6ff, 3, 0); SH.engines.push({ nz, fl });
-    box(1.4, .5, 4, M.hull, s * 4.9, 3.1, 8.5, g);
-    box(.5, 1.0, .5, M.dark, s * 3.6, .5, -6, g); box(.5, 1.0, .5, M.dark, s * 3.6, .5, 10, g); box(.7, .25, 22, M.dark, s * 3.6, .12, 0, g);
-    box(.5, 1.0, .5, M.dark, s * 3.0, .5, -14, g);
-    SH.nav.push(lamp(g, s * 4.5, 6.4, -1.8, s < 0 ? 0xe2574c : 0x7fd8a0, .8, 4));
-  }
-  for (const s of [-1, 1]) { const l = box(.1, .1, 12, glow(0xffe6c0, 2), s * 3.85, 6.3, 5, g); l.castShadow = false; }
-  SH.holdLight = new T.PointLight(0xffe2bf, 0, 16, 1.6); SH.holdLight.position.set(0, 5.6, 5); g.add(SH.holdLight);
-  // roof doors, hinged at the outer edges
-  SH.roof = [];
-  for (const s of [-1, 1]) {
-    const piv = new T.Group(); piv.position.set(s * 4.3, 6.75, 5); g.add(piv);
-    box(4.3, .3, 14, M.hull, -s * 2.15, 0, 0, piv);
-    box(4.3, .05, .6, M.paint, -s * 2.15, .17, -6.4, piv);
-    SH.roof.push({ piv, s });
-  }
-  // rear: the ramp and its frame
-  box(1.3, 5.6, .3, M.hull, -3.65, 3.9, 12.15, g); box(1.3, 5.6, .3, M.hull, 3.65, 3.9, 12.15, g); box(6, .9, .3, M.hull, 0, 6.25, 12.15, g);
-  const rp = SH.rampPiv = new T.Group(); rp.position.set(0, 1.2, 12); g.add(rp);
-  box(6, .22, 4.9, M.hullDark, 0, -.11, 2.45, rp);
-  const rs = box(5.6, .02, 4.6, M.hazard, 0, .01, 2.45, rp); rs.material = M.hazard.clone(); rs.material.map = M.hazard.map.clone(); rs.material.map.repeat.set(6, 1); rs.material.map.needsUpdate = true;
-
-  // ---------- the hold's front bulkhead with the central door ----------
-  const bhLow = FACES(M.wall, M.wall, M.wall, M.wall, M.wall, HM.wall), bhHigh = FACES(M.hull, M.hull, M.hull, M.hull, M.wall, M.hull);
-  solidBox(-4.0, -.75, 1.2, 3.9, -2.3, -2.0, bhLow); solidBox(.75, 4.0, 1.2, 3.9, -2.3, -2.0, bhLow);
-  slab(-.75, .75, 3.6, 3.9, -2.3, -2.0, bhLow);
-  slab(-4.3, 4.3, 3.9, 6.75, -2.3, -2.0, bhHigh);
-  // the door's frame on the hold side: teal light strips that turn green when it opens
-  SH.doorLights = [];
-  for (const s of [-1, 1]) { const l = slab(s * .78 - .04, s * .78 + .04, 1.25, 3.62, -1.99, -1.95, glow(0x63d3d8, 2)); l.castShadow = false; SH.doorLights.push(l); }
-  slab(-.82, .82, 3.62, 3.7, -1.99, -1.95, HM.trim);
-  const sign = screen(g, 1.5, .34, 256, 58, (c, w, h) => label(c, w, h, 'ЖИЛОЙ МОДУЛЬ · КАБИНА', { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, 4.05, -1.98), 0);
-
-  // ---------- the habitat: shell ----------
-  const shellX = FACES(M.hull, HM.wall, HM.wall, HM.wall, HM.wall, HM.wall), shellNX = FACES(HM.wall, M.hull, HM.wall, HM.wall, HM.wall, HM.wall);
-  solidBox(-3.75, -3.3, .55, 3.9, -11.6, -6.75, shellNX); solidBox(-3.75, -3.3, .55, 3.9, -5.6, -2.3, shellNX); solidBox(3.3, 3.75, .55, 3.9, -11.6, -2.3, shellX);
-  slab(-3.75, -3.3, .55, 1.24, -6.75, -5.6, shellNX); slab(-3.75, -3.3, 3.3, 3.9, -6.75, -5.6, shellNX);   // sill and lintel of the airlock's outer hatch (z[-6.75,-5.6])
-  slab(-3.75, 3.75, .55, 1.2, -11.6, -2.3, M.hullDark);                                   // under the floor
-  slab(-3.3, 3.3, 1.2, 1.24, -11.3, -2.3, HM.floor);                                       // floor
-  slab(-3.9, 3.9, 3.9, 4.35, -11.75, -2.3, FACES(M.hull, M.hull, M.hull, HM.wall, M.hull, M.hull));  // roof, ceiling underneath
-  // a fairing from the habitat roof up to the hold's top, so the step reads as one hull
-  // (the fairing from here to the hold's top went with the upper deck, 02s3)
-  // corridor: walls with doorways, door headers, a light strip, floor glow
-  const cw = (x0, x1, z0, z1) => solidBox(x0, x1, 1.24, 3.9, z0, z1, HM.wall);
-  cw(-.86, -.74, -3.55, -2.3); cw(-.86, -.74, -5.6, -4.75); cw(-.86, -.74, -7.5, -6.75); cw(-.86, -.74, -11.3, -10.7);   // port: cabin door z[-4.75,-3.55], airlock door z[-6.75,-5.6], galley open z[-10.7,-7.5]
-  cw(.74, .86, -3.0, -2.3); cw(.74, .86, -5.6, -4.2); cw(.74, .86, -8.4, -6.8); cw(.74, .86, -11.3, -10.7); // starboard: wash door, suit door, mess open
-  for (const [x, z0, z1] of [[-.8, -4.75, -3.55], [-.8, -6.75, -5.6], [.8, -4.2, -3.0], [.8, -6.8, -5.6]]) slab(x - .06, x + .06, 3.25, 3.9, z0, z1, HM.wall);
-  for (const [x, z0, z1] of [[-.8, -10.7, -7.5], [.8, -10.7, -8.4]]) slab(x - .06, x + .06, 3.5, 3.9, z0, z1, HM.trim);
-  // partitions between rooms
-  solidBox(-3.3, -.86, 1.24, 3.9, -5.12, -5.0, HM.wall);   // cabin | airlock
-  solidBox(-3.3, -.86, 1.24, 3.9, -7.37, -7.25, HM.wall);  // airlock | galley
-  solidBox(.86, 3.3, 1.24, 3.9, -4.32, -4.2, HM.wall);     // wash | suits
-  solidBox(.86, 3.3, 1.24, 3.9, -8.4, -8.28, HM.wall);     // suits | mess
-  // padded panels on the cockpit bulkhead and the corridor's last walls, as in Star Citizen's crew corridors: quilted fabric cushions
-  // on a dark backing, one merged mesh per wall, so the corridor reads as three materials (painted wall, padding, metal door)
-  const pad = (x0, x1, y0, y1, z, nx = 0) => {
-    const parts = [], cw2 = .34, ch = .3, gap = .025, I = new T.BoxGeometry(1, 1, 1);
-    const w = nx ? z[1] - z[0] : x1 - x0, cols = Math.max(1, Math.round(w / (cw2 + gap))), rows = Math.max(1, Math.round((y1 - y0) / (ch + gap)));
-    const sw = w / cols - gap, sh = (y1 - y0) / rows - gap;
-    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-      const u = (nx ? z[0] : x0) + (i + .5) * (sw + gap) + gap / 2, v = y0 + (j + .5) * (sh + gap) + gap / 2;
-      const M4 = new T.Matrix4().compose(nx ? V(x0 + nx * .035, v, u) : V(u, v, z), new T.Quaternion(), nx ? V(.07, sh, sw) : V(sw, sh, .07));
-      parts.push([I, M4, [0, 0]]);
-    }
-    const m = new T.Mesh(bakeParts(parts), HM.fabric); m.castShadow = false; m.receiveShadow = true; g.add(m);
-    if (nx) slab(x0, x0 + nx * .01, y0, y1, z[0], z[1], HM.trim).castShadow = false; else slab(x0, x1, y0, y1, z - .045, z - .035, HM.trim).castShadow = false;
-    return m;
-  };
-  pad(-2.3, -.86, 1.7, 3.55, -11.24); pad(.86, 2.3, 1.7, 3.55, -11.24);
-  pad(-.74, 0, 1.7, 3.55, [-11.3, -10.75], 1); pad(.74, 0, 1.7, 3.55, [-11.3, -10.75], -1);
-  // ceiling light strips and floor guide lights along the corridor
-  slab(-.12, .12, 3.86, 3.9, -11.1, -2.5, HM.warm).castShadow = false;
-  for (const s of [-1, 1]) slab(s * .62 - .02, s * .62 + .02, 1.24, 1.27, -11.1, -2.5, HM.tealGlow).castShadow = false;
-  for (let z = -3; z >= -10.6; z -= 1.9) slab(-.7, .7, 3.75, 3.86, z - .05, z + .05, HM.trim);
-  SH.habLights = [];
-  for (const [x, z, c] of [[-1.9, -4.0, 0xffd4a0], [1.9, -6.3, 0xffe2c2], [0, -9.6, 0xffdcb0]]) { const l = new T.PointLight(c, 1.1, 7.5, 1.8); l.position.set(x, 3.5, z); g.add(l); SH.habLights.push(l); }
-  // portholes: dark glass inside, a warm glow outside (from the street you see someone lives there)
-  const porthole = (s, y, z) => {
-    const inner = new T.Mesh(new T.CircleGeometry(.32, 28), HM.darkGlass); inner.position.set(s * 3.295, y, z); inner.rotation.y = -s * Math.PI / 2; g.add(inner);
-    const rim = new T.Mesh(new T.TorusGeometry(.34, .05, 8, 28), HM.chrome); rim.position.set(s * 3.29, y, z); rim.rotation.y = -s * Math.PI / 2; g.add(rim);
-    const out = new T.Mesh(new T.CircleGeometry(.3, 24), glow(0xffcf8a, 1.5)); out.position.set(s * 3.755, y, z); out.rotation.y = s * Math.PI / 2; g.add(out);
-    const orim = new T.Mesh(new T.TorusGeometry(.33, .06, 8, 24), M.hullDark); orim.position.set(s * 3.76, y, z); orim.rotation.y = s * Math.PI / 2; g.add(orim);
-  };
-  porthole(-1, 2.55, -3.7); porthole(-1, 2.7, -8.6); porthole(1, 2.6, -9.6); porthole(1, 2.6, -6.3);
-
   // ---------- cabin (port, z[-5.0,-2.3]) ----------
-  solidBox(-3.3, -2.25, 1.24, 1.62, -4.9, -2.45, HM.trim);                  // bunk frame
-  slab(-3.25, -2.3, 1.62, 1.8, -4.85, -2.5, HM.sheet);                       // mattress
-  slab(-3.22, -2.33, 1.8, 1.86, -4.4, -2.55, HM.fabric);                     // blanket
-  slab(-3.2, -2.7, 1.8, 1.92, -4.8, -4.45, HM.sheet);                        // pillow
-  slab(-3.3, -2.6, 2.95, 3.05, -4.9, -2.45, HM.trim);                        // shelf over the bunk
-  for (let i = 0; i < 5; i++) slab(-3.2, -3.0 + (i % 2) * .05, 3.05, 3.3 - (i % 3) * .05, -2.6 - i * .14, -2.5 - i * .14, [HM.teal, HM.red, HM.sheet, HM.wood][i % 4]);
-  slab(-3.2, -2.4, 1.26, 1.5, -4.1, -3.3, HM.wallD);                        // footlocker under the bunk (the tall locker went for the airlock)
-  solidBox(-1.95, -.9, 1.24, 1.95, -2.95, -2.35, HM.wood);                   // desk
-  const deskScr = screen(g, .62, .4, 256, 160, (c, w, h) => { c.fillStyle = '#0f1a20'; c.fillRect(0, 0, w, h); c.fillStyle = '#63d3d8'; c.font = '600 18px ' + FM; c.fillText('ПОЧТА · 3 новых', 12, 28); c.fillStyle = '#9fb3b8'; c.font = '400 15px ' + FM; ['Мама: позвони, как сядешь', 'Гильдия: взносы за декабрь', 'Ковш: спасибо за прошлый рейс'].forEach((t, i) => c.fillText(t, 12, 62 + i * 26)); }, V(-1.42, 2.25, -2.38), Math.PI);
   SH.props.lampMesh = slab(-2.95, -2.75, 2.7, 2.78, -2.9, -2.7, glow(0xffe0b0, .3)); SH.props.lampMesh.castShadow = false; SH.props.lampMesh.userData.pick = 'lamp';
   { const h = slab(-3.1, -2.6, 2.5, 3.0, -3.1, -2.5, HM.off); h.userData.pick = 'lamp'; }
   SH.props.lamp = new T.PointLight(0xffd29a, 0, 4, 2); SH.props.lamp.position.set(-2.8, 2.6, -2.85); g.add(SH.props.lamp);
   // ---------- galley (port, z[-11.3,-7.37]) ----------
-  solidBox(-3.3, -2.6, 1.24, 2.1, -10.0, -7.45, HM.wallD);                    // counter
-  slab(-3.32, -2.55, 2.1, 2.16, -10.02, -7.43, HM.wood);                     // worktop
-  slab(-3.1, -2.7, 2.16, 2.17, -8.05, -7.5, std({ color: 0x0b0d10, roughness: .2 }));            // hob
-  for (const z of [-7.63, -7.92]) { const r = new T.Mesh(new T.RingGeometry(.06, .1, 20), glow(0xff5a2a, .8)); r.rotation.x = -Math.PI / 2; r.position.set(-2.9, 2.175, z); g.add(r); }
-  slab(-3.15, -2.7, 2.1, 2.17, -8.9, -8.4, HM.chrome);                        // sink
-  { const tap = cyl(.02, .02, .3, HM.chrome, 8, g); tap.position.set(-3.1, 2.3, -8.65); }
-  slab(-3.3, -2.9, 2.75, 3.5, -10.0, -7.45, HM.wall);                          // wall cabinets
-  for (let z = -7.5; z > -10; z -= .82) slab(-2.91, -2.89, 2.78, 3.47, z - .78, z - .04, HM.wallD);
-  solidBox(-3.3, -2.55, 1.24, 3.3, -11.25, -10.1, HM.wallD);                 // fridge
-  slab(-2.56, -2.53, 2.0, 2.6, -10.3, -10.25, HM.chrome);
   // the coffee machine: press it, wait, take the cup
   const cm = SH.props.coffee = new T.Group(); cm.position.set(-3.0, 2.16, -9.45); g.add(cm);
   box(.36, .48, .34, HM.trim, 0, .24, 0, cm); box(.3, .06, .2, HM.chrome, .03, .03, 0, cm);
@@ -688,9 +549,6 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   const cup = SH.props.cup = new T.Group(); cup.position.set(.05, .07, 0); cm.add(cup); cup.visible = false;
   { const b = cyl(.04, .035, .09, HM.sheet, 14, cup); b.position.y = .045; const coffee = new T.Mesh(new T.CircleGeometry(.036, 14), std({ color: 0x3a2214, roughness: .3 })); coffee.rotation.x = -Math.PI / 2; coffee.position.y = .085; cup.add(coffee);
     const h = box(.12, .14, .12, HM.off, 0, .06, 0, cup); h.userData.pick = 'cup'; }
-  // table and stools
-  solidBox(-1.9, -1.35, 1.24, 1.95, -9.3, -7.85, HM.wood);
-  for (const z of [-7.62, -9.55]) { const st = cyl(.2, .2, .55, HM.teal, 14, g); st.position.set(-1.62, 1.5, z); }
   // ---------- airlock (port, z[-7.25,-5.12]) ----------
   // Built in its old coordinates inside ALROOT, as the bridge is in CKROOT: on the old ship ALROOT sits at the origin; on v2 it
   // carries the lock into the forward bay of the lower deck, port side (02s6). SOL gets the shifted boxes, flagged al.
@@ -775,18 +633,10 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
   solidBox(1.0, 2.3, 1.24, 1.66, -8.25, -7.85, HM.wood);                    // bench along the partition
   { const med = slab(.88, .95, 2.35, 2.85, -7.9, -7.35, HM.sheet); slab(.86, .88, 2.52, 2.68, -7.7, -7.55, HM.red); slab(.86, .88, 2.57, 2.63, -7.78, -7.47, HM.red); }
   // ---------- mess (starboard, z[-11.3,-8.4]) ----------
-  solidBox(2.7, 3.3, 1.24, 1.72, -11.2, -8.55, HM.fabric);                  // bench
-  slab(3.1, 3.3, 1.72, 2.4, -11.2, -8.55, HM.fabric);                        // backrest
-  solidBox(1.75, 2.55, 1.24, 1.95, -10.6, -9.0, HM.wood);                    // table
   SH.statusMesh = screen(g, 1.15, .65, 512, 290, () => {}, V(2.0, 2.65, -11.28), 0);
   SH.statusMesh.userData.pick = 'status';
 
-  // ---------- the cockpit ----------
-  // bulkhead and its door
   const ckB = FACES(HM.wall, HM.wall, HM.wall, HM.wall, HM.wall, HM.wallD);
-  solidBox(-3.3, -.75, 1.24, 3.9, -11.6, -11.3, ckB); solidBox(.75, 3.3, 1.24, 3.9, -11.6, -11.3, ckB);
-  slab(-.75, .75, 3.55, 3.9, -11.6, -11.3, ckB);
-  for (const s of [-1, 1]) { const l = slab(s * .78 - .04, s * .78 + .04, 1.25, 3.57, -11.29, -11.25, glow(0x63d3d8, 2)); l.castShadow = false; SH.doorLights.push(l); }
   // ---------- the bridge: the old cockpit, moved whole onto the upper deck in the nose (CKROOT, 18.12) ----------
   // Everything below keeps the cockpit's old coordinates; CKROOT carries it 3.2 m up and 19.8 m forward, so its floor (1.2) is
   // the upper deck's floor (4.4) and the seat sits in the new glass nose. SOL gets the shifted boxes (walking is in the ship frame).
@@ -848,59 +698,15 @@ const FACES = (px, nx, py, ny, pz, nz) => [px, nx, py, ny, pz, nz];
     }
     SH.cockLight = new T.PointLight(0x9fd6ff, .25, 5.5, 2); SH.cockLight.position.set(0, 3.2, -13.6); g.add(SH.cockLight);
   }
-  slab(-2.75, 2.75, 3.9, 4.45, -11.75, -11.45, M.hull);
-
-  // ---------- doors: two leaves that slide into the walls ----------
-  const mkDoor = (z, h) => {
-    const d = { z, h, open: 0, leaves: [] };
-    for (const s of [-1, 1]) {
-      const leaf = slab(Math.min(0, .76 * s), Math.max(0, .76 * s), 1.24, 1.24 + h, z - .06, z + .06, FACES(HM.wallD, HM.wallD, HM.trim, HM.trim, HM.wallD, HM.wallD));   // bare metal leaves: the door reads apart from the painted wall
-      leaf.geometry.translate(leaf.position.x, 0, 0); leaf.position.x = 0; leaf.userData.s = s;   // the leaf spans from the door centre to its side
-      const stripe = slab(-.02, .02, 1.5, 1.24 + h - .25, z - .07, z + .07, HM.teal, leaf); stripe.position.set(s * .06, 0, 0);
-      d.leaves.push(leaf);
-    }
-    d.sol = { x0: -.75, x1: .75, y0: 1.24, y1: 1.24 + h, z0: z - .08, z1: z + .08, door: d }; SOL.push(d.sol);
-    SH.doors.push(d); return d;
-  };
-  mkDoor(-2.15, 2.36); mkDoor(-11.45, 2.3);
-
-  // ---------- outside: (the habitat's spine, radiators, antenna and dome went: the upper deck sits on its roof now, 02s3) ----------
-  for (const s of [-1, 1]) for (const [z0, z1] of s < 0 ? [[-11.35, -6.95], [-5.4, -2.55]] : [[-11.35, -2.55]]) box(.06, .5, z1 - z0, M.paint, s * 3.78, 2.2, (z0 + z1) / 2, g);   // port: the airlock collar breaks the band
-  { const kh = new T.Mesh(new T.PlaneGeometry(2.4, .5), new T.MeshStandardMaterial({ map: canvasTex(256, 54, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#1a1c20'; c.font = '700 40px ' + FT; c.textBaseline = 'middle'; c.fillText('К-12 · ДОМ', 6, 30); }), transparent: true, roughness: .5 })); kh.position.set(3.765, 3.5, -5.3); kh.rotation.y = Math.PI / 2; g.add(kh); }
-  // ---------- exterior: a cleaner silhouette ----------
-  for (const s of [-1, 1]) {
-    box(.03, .06, 14.2, HM.tealGlow, s * 4.34, 2.0, 5, g);                                       // teal pinstripe along the hold
-    const ch = box(.5, .5, 14.2, M.hull, s * 4.05, 6.7, 5, g); ch.rotation.z = Math.PI / 4; ch.scale.set(1, 1, 1);   // chamfered top edges
-    const fin = new T.Mesh(taper(.12, 1.6, 3.6, 1, .35), M.hullDark); fin.position.set(s * 5.6, 4.9, 10.4); fin.castShadow = true; g.add(fin);
-    const ig = new T.Mesh(new T.TorusGeometry(1.12, .06, 8, 32), glow(0x7fc8ff, 2.2)); ig.position.set(s * 5.6, 3.1, 13.0); g.add(ig); SH.engines[s < 0 ? 0 : 1].ring = ig;
-    const ia = new T.Mesh(new T.TorusGeometry(1.3, .14, 10, 32), M.steel); ia.position.set(s * 5.6, 3.1, 4.0); g.add(ia);
-    for (const z of [-15.2, 11.6]) { const r = box(.34, .34, .34, M.hullDark, s * (z < 0 ? 2.75 : 4.35), z < 0 ? 2.3 : 6.4, z, g); box(.12, .12, .05, M.black, 0, 0, z < 0 ? -.19 : .19, r); }
-    box(.04, .04, 8.6, glow(0xfff3dc, 1.2), s * 3.77, 1.0, -6.95, g).castShadow = false;             // under-skirt light line on the habitat
-    // ribs down the hold's flanks every two metres, light steel on the grey hull: the rhythm of a working hull
-    for (let z = -1; z <= 11; z += 2) { const rb = box(.14, 4.8, .26, M.steel, s * 4.4, 3.9, z, g); rb.castShadow = false; }
-    // the second mass: the habitat module in the company's amber, with a dark band under it (three masses from any side:
-    // amber living module, grey hold, dark keel and engines)
-    for (const [z0, z1] of s < 0 ? [[-11.5, -6.95], [-5.4, -2.5]] : [[-11.5, -2.5]]) {
-      const lv = slab(Math.min(s * 3.75, s * 3.79), Math.max(s * 3.75, s * 3.79), 2.35, 3.85, z0, z1, M.paint); lv.castShadow = false;
-      const db = slab(Math.min(s * 3.75, s * 3.8), Math.max(s * 3.75, s * 3.8), 2.15, 2.35, z0, z1, M.hullDark); db.castShadow = false; }
-    // nav lights: white at the tail of each fin
-    blinker(g, s * 5.6, 5.75, 12.1, 0xffffff, 1.4, s < 0 ? 0 : .5, 1.1);
-  }
-  SH.landing = [];
-
-  for (const s of [-1, 1]) { const l = lamp(g, s * 1.6, .5, -16.9, 0xfff3dc, 1.2, 0); SH.landing.push(l); }
-  SH.nav.push(lamp(g, -2.95, 1.8, -15.9, 0xe2574c, .6, 4), lamp(g, 2.95, 1.8, -15.9, 0x7fd8a0, .6, 4));
-  SH.strobe = lamp(g, 0, 7.1, 8, 0xffffff, 1.2, 0);
-  blinker(g, 0, -.15, 5, 0xe2574c, 1.1, .3, 1.4);   // the red anti-collision beacon under the belly
 }
 function shipFrame(o) { o.updateMatrixWorld(); }
 // ---------- anchors (ship-local, wave 2): where the other systems meet the ship ----------
 // airlock: floor centre of the airlock room; airlockHatch: the outer hatch centre on the hull (the tug in 06j docks 8 m out from it);
 // hold: floor centre of the hold between the two slots; ramp: the ramp's hinge at the hold floor; rampFoot: where the ramp meets the
 // hangar floor when down; cockpit: the pilot seat; engineering: floor centre of the engineering bay in the aft hold (06m).
-const SHIPANCHOR = {
-  airlock: V(-2.1, 1.24, -6.18).add(AL_OFF), airlockHatch: V(-3.52, 2.27, -6.175).add(AL_OFF), hold: V(0, 1.26, 5.5), ramp: V(0, 1.2, 12), rampFoot: V(0, 0, 16.75),
-  cockpit: V(0, 1.25, -13.8), engineering: V(0, 1.26, 10),
+const SHIPANCHOR = {   // the K-12's (02s6): the hold's floor by its slots, the ramp's hinge and foot, the seat, engineering's floor
+  airlock: V(-2.1, 1.24, -6.18).add(AL_OFF), airlockHatch: V(-3.52, 2.27, -6.175).add(AL_OFF), hold: V(0, 2.72, 25.8), ramp: V(0, 2.7, 34), rampFoot: V(0, 0, 34 + 7.9 * Math.cos(20 * Math.PI / 180)),
+  cockpit: V(0, 1.25, -13.8).add(CK_OFF), engineering: V(0, 8.12, 25.6),
 };
 if (typeof window !== 'undefined') window.SHIPANCHOR = SHIPANCHOR;
 // ================= the ships' shapes as data: cross-sections along the length (the skeleton) =================
@@ -912,24 +718,7 @@ if (typeof window !== 'undefined') window.SHIPANCHOR = SHIPANCHOR;
 //   stands out there, open: no roof (the lip at x = lip carries the canopy or the roof doors).
 // Plain data only: the file also loads on its own in tools/skeleton.html.
 const SHAPE = (() => {
-  const body = (z, o = {}) => Object.assign({ z, w: 4.1, yb: .45, yt: 8.3, cb: .5, ct: .7, ym: 4.35, s: .32 }, o);
-  const chin = (z, w, yb, yt, lip) => ({ z, w, yb, yt, cb: Math.min(.6, w * .3), ct: .35, ym: Math.min(yt - .5, yb + (yt - yb) * .6), s: .12, open: true, lip });
-  const hold = (z, o = {}) => Object.assign({ z, w: 4.65, yb: .45, yt: 6.62, cb: .55, ct: .3, ym: 4.35, s: .3, open: true, lip: 4.3 }, o);
-  const spine = (z, w, h) => ({ z, w, yb: 8.25, yt: 8.25 + h, cb: .01, ct: Math.min(.5, w * .4), ym: 8.27, s: 0 });
   return {
-    k12: {
-      // the bridge's chin under the canopy: the lip follows the canopy's sill (x 1.67 at its front, 2.7 at its back)
-      chin: [chin(-38.6, 1.75, 2.55, 3.5, 1.55), chin(-37.2, 2.35, 1.55, 4.0, 1.67), chin(-35.6, 3.1, .95, 4.5, 2.0), chin(-33.2, 3.4, .65, 5.0, 2.35), chin(-31.4, 3.55, .5, 5.4, 2.7)],
-      // both decks; on the port side the body breaks round the airlock's hatch (z -7.0..-5.35)
-      body: [body(-31.0, { w: 3.95, yt: 8.0, ym: 4.6 }), body(-29.0), body(-7.0), body(-5.35), body(-2.3)],
-      gap: [-7.0, -5.35],
-      // the hold, open on top for the roof doors
-      hold: [hold(-2.3), hold(12.45, { w: 4.6 })],
-      spine: [spine(-28.5, .4, .35), spine(-22, 1.5, .9), spine(-8, 2.2, 1.2), spine(-2.6, 2.0, 1.0)],
-      turrets: [-21, -10],
-      // the engine pods: centre x (each side), y, and rings [z, radius] from the intake to the exhaust
-      pods: { x: 10.4, y: 4.4, sides: 8, rings: [[-1.2, 1.5], [0, 2.35], [3, 2.75], [11, 2.75], [15.5, 2.5], [17.6, 2.05]] },
-    },
     // K-12 v2, 90 x 60 x 20 m (Alex, 18.12), read off his two references with one scale each: the side cut-away (1565 px from
     // the nose to the tail = 90 m, 0.0575 m/px, the hull's bottom line at y 549) and the deck plan (1950 px = 90 m, 0.0462 m/px,
     // the centre line at x 588). Rows: [z from the nose, top, bottom, half width] in metres above the hull's bottom; the
@@ -954,230 +743,12 @@ const SHAPE = (() => {
   };
 })();
 if (typeof window !== 'undefined') window.SHAPE = SHAPE;
-// ================= the new K-12, step 2: two decks after the Starlancer TAC (Alex, 18.12; HANDOVER item 4) =================
-// The hold (z -2..12) with its ramp and roof, and the living deck (z -11.3..-2.3) stay where they were: the cargo loop, the docks
-// and the run's tests stand on them. The ship grows forward and up:
-//   lower deck, floor 1.2:  the companionway lobby z[-16, -11.6] (the old cockpit's place), engineering z[-27, -16]
-//   upper deck, floor 4.4:  the rec room over the living deck z[-11.6, -2.3], the stair's head z[-16, -11.6], the open deck
-//                           z[-22, -16], the escape pods z[-27, -22], the support stations z[-31.4, -27], the bridge in the
-//                           glass nose z[-35.7, -31.4] (the old cockpit, moved whole by CKROOT, 02s)
-// The decks are joined by a companionway: a ship's stair at 40 degrees on the starboard side of the lobby, walked like any
-// floor by the player and by the boarders (a lift can come later; a stair needs no machinery to be fought over).
-// Every wall you can walk into is a solidBox(), as in 02s.
-const DECK = { up: 4.4, top: 7.6, low: 1.2, fwd: -27, bridge: -31.4, lobby: [-16, -11.6], stair: { x0: 1.0, x1: 2.35, zb: -12.1, zt: -15.95 } };
-// the stair's floor height at (x, z) in the ship's frame: 1.25 at its foot, 4.45 at its head
-function stairH(z) { const S2 = DECK.stair; return 1.25 + 3.2 * clamp((S2.zb - z) / (S2.zb - S2.zt), 0, 1); }
-{
-  const g = SHIP;
-  const wallIn = FACES(HM.wall, HM.wall, HM.wall, HM.wall, HM.wall, HM.wall);
-  const shell = s => s < 0 ? FACES(HM.wall, M.hull, HM.wall, HM.wall, HM.wall, HM.wall) : FACES(M.hull, HM.wall, HM.wall, HM.wall, HM.wall, HM.wall);
-  // ---------- the hull around the forward lower deck and the whole upper deck ----------
-  for (const s of [-1, 1]) {
-    solidBox(Math.min(s * 3.3, s * 3.75), Math.max(s * 3.3, s * 3.75), .55, 4.4, DECK.fwd, DECK.lobby[1], shell(s));                // lower deck, forward of the living deck
-    solidBox(Math.min(s * 3.3, s * 3.75), Math.max(s * 3.3, s * 3.75), 4.4, DECK.top, DECK.bridge, -2.3, shell(s));               // upper deck
-    // (the outer skin is the lofted hull of 02s4)
-  }
-  slab(-3.75, 3.75, .55, 1.2, DECK.fwd, DECK.lobby[1], M.hullDark);                       // under the forward lower deck
-  slab(-3.3, 3.3, 1.2, 1.24, DECK.fwd, DECK.lobby[1], HM.floor);                            // its floor
-  // the upper deck's floor: over the living deck's roof (02s, 3.9-4.35) and over the forward lower deck, with the stair's hole
-  const S2 = DECK.stair;
-  slab(-3.3, 3.3, 4.35, 4.4, DECK.bridge, DECK.lobby[0], HM.floor);
-  slab(-3.3, S2.x0, 4.35, 4.4, DECK.lobby[0], DECK.lobby[1], HM.floor); slab(S2.x1, 3.3, 4.35, 4.4, DECK.lobby[0], DECK.lobby[1], HM.floor);
-  slab(-3.3, 3.3, 4.35, 4.4, DECK.lobby[1], -2.3, HM.floor);
-  slab(-3.3, 3.3, 3.9, 4.35, DECK.fwd, DECK.lobby[0], FACES(HM.wall, HM.wall, HM.wall, HM.wall, HM.wall, HM.wall));   // the lower deck's ceiling, forward
-  slab(-3.3, S2.x0, 3.9, 4.35, DECK.lobby[0], DECK.lobby[1], HM.wall); slab(S2.x1, 3.3, 3.9, 4.35, DECK.lobby[0], DECK.lobby[1], HM.wall);
-  // the roof over the upper deck, its ceiling, and the spine with the turret rings on top (the silhouette's third mass)
-  slab(-3.3, 3.3, DECK.top, DECK.top + .4, DECK.bridge - .3, -2.0, FACES(M.hull, M.hull, M.hull, HM.wall, M.hull, M.hull));   // inside the skin's roof (02s4)
-  // (the spine and its turrets are in the skin, 02s4)
-  // the upper deck's back wall over the hold's front bulkhead, up to the roof
-  solidBox(-3.75, 3.75, 4.4, DECK.top, -2.6, -2.3, FACES(M.hull, M.hull, M.hull, M.hull, M.hull, HM.wall));
-  // ---------- lower deck: the lobby (the stair) and engineering ----------
-  // the stair: treads every 25 cm, two rails, an amber edge on each tread; under it a solid block so nobody walks under it
-  { const n = 13, dz = (S2.zb - S2.zt) / n, tread = std({ color: 0x3a3f45, metalness: .6, roughness: .5 });
-    for (let i = 0; i < n; i++) {
-      const z1 = S2.zb - i * dz, z0 = z1 - dz, y = 1.25 + 3.2 * (i + 1) / n;
-      slab(S2.x0, S2.x1, y - .06, y, z0, z1, tread);
-      slab(S2.x0, S2.x1, y - .005, y + .005, z1 - .04, z1, glow(0xf0b22e, 1.1)).castShadow = false;
-    }
-    for (const x of [S2.x0 - .03, S2.x1 + .03]) { const d = V(0, 3.2, S2.zt - S2.zb), r = new T.Mesh(new T.BoxGeometry(.05, .05, d.length()), HM.chrome); r.position.set(x, 1.25 + 1.6 + .95, (S2.zb + S2.zt) / 2); r.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize()); g.add(r); }
-    // the wall between the stair and the rest of the lobby, low at its foot
-    solidBox(S2.x0 - .12, S2.x0 - .02, 1.24, 2.3, S2.zt, S2.zb - .8, HM.wallD);
-  }
-  // the lobby's forward bulkhead into engineering: a doorway in the middle (no leaves: engineering is a room you walk through)
-  solidBox(-3.3, -.75, 1.24, 3.9, DECK.lobby[0] - .3, DECK.lobby[0], wallIn); solidBox(.75, S2.x0 - .12, 1.24, 3.9, DECK.lobby[0] - .3, DECK.lobby[0], wallIn);
-  slab(-.75, .75, 3.3, 3.9, DECK.lobby[0] - .3, DECK.lobby[0], wallIn);
-  { const sign = screen(g, 1.4, .3, 256, 54, (c, w, h) => label(c, w, h, 'МАШИННОЕ ОТДЕЛЕНИЕ', { size: 22, bg: '#1d2328', fg: '#f0b22e' }), V(0, 3.62, DECK.lobby[0] + .02), Math.PI); sign.castShadow = false;
-    const sg = screen(g, 1.2, .3, 256, 64, (c, w, h) => label(c, w, h, 'ТРАП ↑ ВЕРХНЯЯ ПАЛУБА', { size: 20, bg: '#1d2328', fg: '#63d3d8' }), V(S2.x0 - .13, 2.7, (S2.zb + S2.zt) / 2), -Math.PI / 2); sg.castShadow = false; }
-  // engineering: a walkway down the middle, five bays along the sides behind low rails (the modules move here in step 4),
-  // pipes overhead and a warm working light
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      const z0 = DECK.fwd + .4 + i * 3.5, z1 = z0 + 3.0;
-      solidBox(Math.min(s * 3.3, s * 1.9), Math.max(s * 3.3, s * 1.9), 1.24, 1.5, z0, z1, HM.wallD);                       // the bay's plinth
-      box(.05, .9, z1 - z0, HM.chrome, s * 1.85, 1.95, (z0 + z1) / 2, g).castShadow = false;                                   // its rail
-      slab(Math.min(s * 3.28, s * 1.95), Math.max(s * 3.28, s * 1.95), 1.5, 1.52, z0 + .1, z1 - .1, glow(0xf0b22e, .6)).castShadow = false;
-    }
-    { const p = cyl(.12, .12, 10.6, M.steel, 10, g); p.rotation.x = Math.PI / 2; p.position.set(s * 2.6, 3.6, DECK.fwd + 5.5); }
-  }
-  SH.engLight = new T.PointLight(0xffc890, .9, 12, 1.6); SH.engLight.position.set(0, 3.3, DECK.fwd + 5.5); g.add(SH.engLight);
-  // ---------- upper deck: rooms from the stair forward to the bridge, the rec room aft ----------
-  // the rail round the stair's hole
-  for (const [x0, x1, z0, z1] of [[S2.x0 - .05, S2.x0, DECK.lobby[0], DECK.lobby[1] - .3], [S2.x0, S2.x1, DECK.lobby[1] - .35, DECK.lobby[1] - .3]]) solidBox(x0, x1, 4.4, 5.45, z0, z1, HM.trim);
-  // escape pods: four hatches in the side walls, two each side, with a red band and a lit sign
-  for (const s of [-1, 1]) for (const z of [-25.8, -23.4]) {
-    const h = slab(Math.min(s * 3.28, s * 3.24), Math.max(s * 3.28, s * 3.24), 4.6, 6.6, z - .6, z + .6, std({ color: 0xd8692a, roughness: .55, metalness: .2 }));
-    h.castShadow = false;
-    const w = new T.Mesh(new T.CircleGeometry(.14, 18), HM.darkGlass); w.position.set(s * 3.235, 6.1, z); w.rotation.y = -s * Math.PI / 2; g.add(w);
-    const l = screen(g, .9, .2, 200, 44, (c, w2, h2) => label(c, w2, h2, 'КАПСУЛА', { size: 22, bg: '#3a0f08', fg: '#ff9a6a' }), V(s * 3.23, 6.85, z), -s * Math.PI / 2); l.castShadow = false;
-  }
-  // support stations: a console each side facing inboard, a seat at each
-  for (const s of [-1, 1]) {
-    solidBox(Math.min(s * 3.3, s * 2.4), Math.max(s * 3.3, s * 2.4), 4.4, 5.4, -30.6, -28.2, HM.wallD);
-    const scr = screen(g, 1.6, .7, 384, 168, (c, w, h) => { c.fillStyle = '#0c0703'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a5520'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12); txt(c, s < 0 ? '// СВЯЗЬ И СКАНЕР' : '// ИНЖЕНЕР', 18, 16, 20, '#f29b38', 600, FM); for (let i = 0; i < 5; i++) { c.fillStyle = '#3a2410'; c.fillRect(18, 56 + i * 20, w - 36, 10); c.fillStyle = '#f29b38'; c.fillRect(18, 56 + i * 20, (w - 36) * (.3 + .13 * i), 10); } },
-      V(s * 3.27, 5.95, -29.4), -s * Math.PI / 2);
-    scr.castShadow = false;
-    const st = new T.Group(); st.position.set(s * 1.8, 4.4, -29.4); g.add(st);
-    box(.55, .45, .55, M.dark, 0, .22, 0, st); box(.58, .14, .58, HM.fabric, 0, .52, 0, st); box(.14, .8, .58, HM.fabric, -s * .3, .95, 0, st);
-  }
-  // the rec room over the living deck: a long table with benches, a sofa against the aft wall, a big screen, a window each side
-  solidBox(-.6, .6, 4.4, 5.15, -9.6, -5.2, HM.wood);
-  for (const s of [-1, 1]) solidBox(Math.min(s * .9, s * 1.3), Math.max(s * .9, s * 1.3), 4.4, 4.85, -9.6, -5.2, HM.fabric);
-  solidBox(-2.6, 2.6, 4.4, 4.95, -3.4, -2.6, HM.fabric); slab(-2.6, 2.6, 4.95, 5.6, -2.85, -2.6, HM.fabric);
-  { const big = screen(g, 2.2, 1.0, 512, 232, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1a2a38'); gr.addColorStop(1, '#3a2418'); c.fillStyle = gr; c.fillRect(0, 0, w, h); txt(c, 'К-12 · КАЮТ-КОМПАНИЯ', 24, 24, 30, '#ffd9a6', 700, FT); txt(c, 'рейс СТ-400 → Ковш', 24, 70, 24, '#B7C2CA', 500, FT); }, V(-3.27, 6.0, -7.4), Math.PI / 2); big.castShadow = false; }
-  for (const s of [-1, 1]) for (const z of [-9.2, -5.6]) {
-    const w = new T.Mesh(new T.PlaneGeometry(1.4, .7), HM.darkGlass); w.position.set(s * 3.29, 6.1, z); w.rotation.y = -s * Math.PI / 2; g.add(w);
-    const o = new T.Mesh(new T.PlaneGeometry(1.3, .6), glow(0xffcf8a, 1.2)); o.position.set(s * 4.06, 6.1, z); o.rotation.y = s * Math.PI / 2; g.add(o);
-  }
-  // partitions: the deck plan's rooms, each with a doorway on the centre line (bridge | stations | pods | stair hall | rec room)
-  for (const z of [-27, -22, -11.6]) {
-    solidBox(-3.3, -.8, 4.4, DECK.top, z - .15, z + .15, wallIn); solidBox(.8, 3.3, 4.4, DECK.top, z - .15, z + .15, wallIn);
-    slab(-.8, .8, 6.75, DECK.top, z - .15, z + .15, wallIn);
-    for (const s of [-1, 1]) slab(s * .83 - .03, s * .83 + .03, 4.42, 6.75, z + .16, z + .18, glow(0xffc98a, 1.4)).castShadow = false;
-  }
-  { const rs = [[-11.6, 'КАЮТ-КОМПАНИЯ'], [-22, 'ТРАП · ВНИЗ'], [-27, 'КАПСУЛЫ'], [DECK.bridge + .2, 'МОСТИК']];
-    for (const [z, t] of rs) { const m = screen(g, 1.5, .28, 256, 48, (c, w, h) => label(c, w, h, t, { size: 22, bg: '#1d2328', fg: '#e8e2d4' }), V(0, 7.05, z + .19), 0); m.castShadow = false; } }
-  // light: a warm cove the length of the deck, three lamps
-  for (const s of [-1, 1]) slab(s * 3.0 - .02, s * 3.0 + .02, DECK.top - .06, DECK.top - .02, DECK.bridge + .5, -2.8, glow(0xffd4a0, 1.4)).castShadow = false;
-  SH.upLights = [];
-  for (const z of [-29.2, -24.5, -17, -7]) { const l = new T.PointLight(0xffe2c2, 1.1, 9, 1.7); l.position.set(0, DECK.top - .5, z); g.add(l); SH.upLights.push(l); }
-  // (the chin under the bridge, the pods and their pylons are in the skin, 02s4)
-}
-// ================= the new K-12, the skin: a hull of polygons after the Starlancer (Alex, 18.12: «полигонами и геометрией
-// красивый корабль», no textures) =================
-// The hull is lofted: a cross-section is given at a few stations along the ship and the stations are joined by flat faces.
-// The section has a flat belly with a chamfer, a sharp crease at the deck line where a strake stands out, a side that leans
-// in above it (tumblehome) and a chamfered top. Light paint above the crease, graphite below, as on the Starlancer. Flat
-// shading keeps every facet crisp, so the form reads by its planes and the light on them. The skin sits just outside the
-// rooms (the decks of 02s3, the hold and living deck of 02s); where the pirates dock, the port side opens round the
-// airlock's hatch.
-//   bridge chin  z[-38.6, -31.4]: open on top, the canopy (CKROOT) sits on its lip
-//   body         z[-31.0, -2.3]:  both decks
-//   hold         z[-2.3, 12.4]:   open on top for the roof doors
-// Then the spine with two turret domes, the pylons and the engine pods.
-const SKIN = { meshes: [] };
-{
-  const g = SHIP;
-  // one side's half-section at a station: points from the belly's centre up round the side to the top's centre (x >= 0)
-  // st: { z, w, yb, yt, cb, ct, ym, s, open, lip }: half width, bottom, top, chamfers, crease height, strake, open top, lip x
-  function section(st) {
-    const { w, yb, yt, cb, ct, ym, s } = st, P = [[0, yb], [w - cb, yb], [w, yb + cb], [w + s, ym], [w, ym + .3], [w - ct * .4, yt - ct]];
-    if (st.open) P.push([st.lip, yt - ct * .2]);   // the lip the canopy or the roof doors rest on
-    else P.push([w - ct, yt], [0, yt]);
-    return P;
-  }
-  const LOWER = 3;   // segments 0..2 of the section are the belly and the lower side (graphite); from the crease up, the paint
-  // a loft for one side (sx = 1 starboard, -1 port) through the stations; caps close its ends
-  function loft(stations, sx, capA = true, capB = true) {
-    const pos = [], groups = [[], []];   // groups[1]: the first vertex of each graphite quad
-    const S = stations.map(st => section(st).map(([x, y]) => V(sx * x, y, st.z)));
-    const quad = (a, b, c, d, gi) => { const i = pos.length / 3; pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z); groups[gi].push(i); };
-    const flip = sx < 0;   // faces point out: the stations run aft (+z), the section runs up and out
-    for (let k = 0; k < S.length - 1; k++) {
-      const A = S[k], B = S[k + 1], n = Math.min(A.length, B.length);
-      for (let j = 0; j < n - 1; j++) { const gi = j < LOWER ? 1 : 0; if (flip) quad(A[j], B[j], B[j + 1], A[j + 1], gi); else quad(A[j], A[j + 1], B[j + 1], B[j], gi); }
-    }
-    const cap = (R, back) => { const c = R.reduce((v, p) => v.add(p), V()).divideScalar(R.length); for (let j = 0; j < R.length - 1; j++) { const [a, b] = (back !== flip) ? [R[j + 1], R[j]] : [R[j], R[j + 1]]; pos.push(c.x, c.y, c.z, a.x, a.y, a.z, b.x, b.y, b.z); } };   // caps are paint
-    if (capA) cap(S[0], false); if (capB) cap(S[S.length - 1], true);
-    // sort the triangles into the two materials
-    const geo = new T.BufferGeometry(), cnt = [0, 0];
-    const tri = []; for (let i = 0; i < pos.length / 9; i++) tri.push(i);
-    const triG = new Array(pos.length / 9).fill(0);
-    for (const i of groups[1]) { triG[i / 3] = 1; triG[i / 3 + 1] = 1; }
-    const out = [];
-    for (const gi of [0, 1]) { for (const t of tri) if (triG[t] === gi) { out.push(...pos.slice(t * 9, t * 9 + 9)); cnt[gi]++; } }
-    geo.setAttribute('position', new T.Float32BufferAttribute(out, 3));
-    geo.addGroup(0, cnt[0] * 3, 0); geo.addGroup(cnt[0] * 3, cnt[1] * 3, 1);
-    geo.computeVertexNormals();
-    const m = new T.Mesh(geo, [SKIN.paint, SKIN.dark]); m.castShadow = m.receiveShadow = true; g.add(m); SKIN.meshes.push(m);
-    return m;
-  }
-  // flat colours (no textures): a warm off-white paint, graphite, a thin amber accent
-  SKIN.paint = std({ color: 0xe4e2dc, metalness: .25, roughness: .42, flatShading: true });
-  SKIN.dark = std({ color: 0x3c4148, metalness: .45, roughness: .5, flatShading: true });
-  SKIN.accent = std({ color: 0xd99a2b, metalness: .2, roughness: .45, flatShading: true });
-  // ---------- the stations: the skeleton's numbers (02s0-shape.js) ----------
-  const K = SHAPE.k12, CHIN = K.chin, gi = K.body.findIndex(st => st.z === K.gap[0]);
-  const BODY_A = K.body.slice(0, gi + 1), BODY_B = K.body.slice(gi + 1), BODY_S = K.body.filter(st => st.z !== K.gap[0] && st.z !== K.gap[1]);
-  const HOLD = K.hold;
-  for (const sx of [-1, 1]) {
-    loft(CHIN, sx);
-    if (sx < 0) { loft(BODY_A, sx); loft(BODY_B, sx); } else loft(BODY_S, sx);
-    loft(HOLD, sx);
-  }
-  // round the airlock's hatch on the port side (z -7.0..-5.35): a collar over and under the hatch, in the skin's colours
-  { const col = (y0, y1, mat) => { const b = slab(-4.15, -3.75, y0, y1, -7.0, -5.35, mat); b.castShadow = true; };
-    col(3.35, 8.0, SKIN.paint); col(.5, 1.2, SKIN.dark);
-    for (const z of [-7.08, -5.27]) slab(-4.2, -3.75, .5, 8.0, z - .08, z + .08, SKIN.accent).castShadow = false; }
-  // the deck-line strake's amber edge, both sides, the length of the body and the hold
-  for (const sx of [-1, 1]) {
-    const e = slab(Math.min(sx * 4.43, sx * 4.47), Math.max(sx * 4.43, sx * 4.47), 4.3, 4.4, -29, -7.1, SKIN.accent); e.castShadow = false;
-    const e2 = slab(Math.min(sx * 4.43, sx * 4.47), Math.max(sx * 4.43, sx * 4.47), 4.3, 4.4, -5.25, -2.4, SKIN.accent); e2.castShadow = false;
-    const e3 = slab(Math.min(sx * 4.96, sx * 5.0), Math.max(sx * 4.96, sx * 5.0), 4.3, 4.4, -2.2, 12.3, SKIN.accent); e3.castShadow = false;
-  }
-  // ---------- the spine: a low ridge on the roof, wide aft and pointed forward, two turret domes with twin barrels ----------
-  { for (const sx of [-1, 1]) loft(K.spine, sx);
-    for (const z of K.turrets) {
-      const dome = new T.Mesh(new T.SphereGeometry(1.15, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), SKIN.dark); dome.position.set(0, 9.35, z); dome.castShadow = true; g.add(dome);
-      const ring = cyl(1.25, 1.25, .2, SKIN.paint, 24, g); ring.position.set(0, 9.35, z);
-      for (const x of [-.32, .32]) { const b = cyl(.09, .11, 2.6, SKIN.dark, 10, g); b.rotation.x = Math.PI / 2; b.position.set(x, 9.9, z - 1.6); }
-    }
-  }
-  // ---------- the engine pods: eight-sided nacelles on swept pylons, intake forward, a big exhaust bell aft ----------
-  SKIN.pods = [];
-  for (const sx of [-1, 1]) {
-    const PD = K.pods, cx = sx * PD.x, cy = PD.y, N = PD.sides;
-    const ring = (z, r) => { const R = []; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2 + Math.PI / N; R.push(V(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .9, z)); } return R; };
-    const rings = PD.rings.map(([z, r]) => ring(z, r));
-    const pos = [], gi = [];
-    for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < N; i++) {
-      const a = rings[k][i], b = rings[k][i + 1], c = rings[k + 1][i + 1], d = rings[k + 1][i];
-      pos.push(a.x, a.y, a.z, d.x, d.y, d.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z);
-      const up = Math.sin((i + .5) / N * Math.PI * 2 + Math.PI / N) > -.1; gi.push(up ? 0 : 1, up ? 0 : 1);
-    }
-    const geo = new T.BufferGeometry(), out = [[], []];
-    for (let t = 0; t < gi.length; t++) out[gi[t]].push(...pos.slice(t * 9, t * 9 + 9));
-    geo.setAttribute('position', new T.Float32BufferAttribute(out[0].concat(out[1]), 3)); geo.addGroup(0, out[0].length / 3, 0); geo.addGroup(out[0].length / 3, out[1].length / 3, 1);
-    geo.computeVertexNormals();
-    const pod = new T.Mesh(geo, [SKIN.paint, SKIN.dark]); pod.castShadow = pod.receiveShadow = true; g.add(pod); SKIN.meshes.push(pod);
-    // the intake: a dark disc with a ring; the exhaust: a bell, its glowing ring and the dark throat
-    const ink = new T.Mesh(new T.CircleGeometry(1.45, N), SKIN.dark); ink.position.set(cx, cy, -1.21); ink.rotation.y = Math.PI; ink.rotation.z = Math.PI / N; g.add(ink);
-    const bell = new T.Mesh(new T.CylinderGeometry(2.0, 1.6, 1.4, 24, 1, true), SKIN.dark); bell.rotation.x = Math.PI / 2; bell.position.set(cx, cy, 18.2); g.add(bell);
-    const glowR = new T.Mesh(new T.TorusGeometry(1.75, .12, 10, 32), glow(0x7fc8ff, 2.2)); glowR.position.set(cx, cy, 18.85); g.add(glowR);
-    const thr = new T.Mesh(new T.CircleGeometry(1.7, 24), new T.MeshBasicMaterial({ color: 0x0 })); thr.position.set(cx, cy, 18.8); g.add(thr);
-    // the pylon: a swept wing from the hull's strake to the pod, thin and tapered (a box with its outer end narrowed)
-    const py = new T.Mesh(taper(1.0, 5.8, 8.5, .55, .5), SKIN.paint); py.rotation.y = sx * Math.PI / 2; py.position.set(sx * 7.3, 4.35, 6.5); py.castShadow = true; g.add(py);
-    const pyD = new T.Mesh(taper(.35, 5.8, 8.5, .55, .5), SKIN.dark); pyD.rotation.y = sx * Math.PI / 2; pyD.position.set(sx * 7.3, 3.7, 6.5); pyD.castShadow = true; g.add(pyD);
-    blinker(g, sx * 13.3, 4.4, 4, sx < 0 ? 0xe2574c : 0x7fd8a0, 1.6, sx < 0 ? 0 : .5, 1.1);
-    SKIN.pods.push({ pod, glowR });
-  }
-}
 // ================= K-12 v2, step 1: the skin over the skeleton (90 x 60 x 20 m, Alex 18.12) =================
-// The K-12 since 18.12 (V2ON, 01-base): every system moved over (docks, ramp, airlock, boarding, the fight) and it became the
-// default; #ship=old still builds the old hull until its code is taken out.
+// The K-12 since 18.12: every system moved over (docks, ramp, airlock, boarding, the fight); the old hull's code is gone.
 // The skin is lofted over the skeleton's stations (02s0-shape.js, k12v2): flat faces, flat colours (no textures), the form
 // read by its planes. The section: a flat belly with a chamfer, a strake at the crease, a lower side, a shoulder line,
 // an upper side leaning in, a chamfered roof. Paint above the strake, graphite below; the bridge glass on the nose's roof.
-const V2 = { on: V2ON, g: null, meshes: [] };   // V2ON: 02s
+const V2 = { on: true, g: null, meshes: [] };
 if (V2.on) {
   const K = SHAPE.k12v2, g = V2.g = new T.Group(); g.name = 'k12v2'; SHIP.add(g);
   const paint = std({ color: 0xe6e4de, metalness: .25, roughness: .4, flatShading: true });
@@ -1795,7 +1366,7 @@ function hangarDress(g, o) {
     floorNum: [[0, BAY.z0 + 6, Math.PI, 9]], floorWalk: [[-9, 14, Math.PI / 2], [9, -14, Math.PI / 2]], floorWarn: [[12.1, 2.1, 0]],
     haze: [[0, .35, BZ, BW - 2, BD - 4, 0xbfd0e0, .05], [0, 1.6, BAY.z0 + 4, BW - 2, 10, 0x8fb4ff, .06]],
     beams: [[0, BAY.y1 - .2, BAY.z0 + .4, BW - 6, BAY.y1, 0, -.5, 0x8fb4ff, .07]],   // the ceiling shafts are 06c's; this is the cold spill from the mouth
-    edge: (() => { const c = HUBDOCK.z, L = V2ON ? 36 : 15.4, Wd = V2ON ? 9.2 : 5.6, n = V2ON ? 60 : 30;   // round the cradle outline (02-world)
+    edge: (() => { const c = HUBDOCK.z, L = 36, Wd = 9.2, n = 60;   // round the cradle outline (02-world)
       return [[-Wd, c - L, -Wd, c + L, n, 0xf0b22e], [Wd, c - L, Wd, c + L, n, 0xf0b22e], [-Wd, c + L + .2, Wd, c + L + .2, 10, 0xf0b22e], [-Wd, c - L - .2, Wd, c - L - .2, 10, 0xf0b22e]]; })(),
   });
   HG_SOLID.push({ g: HUB, x0: 11.3, x1: 13.1, z0: -17.1, z1: -13.9, y0: -1, y1: 3 }, { g: HUB, x0: -8.6, x1: -7.8, z0: -18.9, z1: -18.1, y0: -1, y1: 1 });
@@ -1907,7 +1478,7 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
     const k = .78 + h2 * .5 + h3 * .4 + (w > .55 ? .08 : 0); rc[i * 3] = k * 1.04; rc[i * 3 + 1] = k; rc[i * 3 + 2] = k * .94;   // lighter ridges, darker hollows
     // carve a pit for the hangar: no rock face stands in front of the mouth (port z 31), so the approach and the mouth stay clear
     const pz = v.z - 150, dr = Math.hypot(v.x, v.y - 9);
-    { const pd = PG.z0 - 10, pr = V2ON ? PG.x + 4 : 40; if (pz > pd) { const k = 1 - clamp((dr - pr) / 30, 0, 1); v.z = 150 + lerp(pz, pd, k * k * (3 - 2 * k)); } }   // a pit the hangar sits in (v2: deeper and wider)
+    { const pd = PG.z0 - 10, pr = PG.x + 4; if (pz > pd) { const k = 1 - clamp((dr - pr) / 30, 0, 1); v.z = 150 + lerp(pz, pd, k * k * (3 - 2 * k)); } }   // a pit the hangar sits in (v2: deeper and wider)
     p.setXYZ(i, v.x, v.y, v.z);
   }
   ag.computeVertexNormals();
@@ -1947,18 +1518,18 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   const fl = box(IW, .2, ID, M.floor, 0, -.1, IZ, g);
   const iw = M.concrete;
   box(.4, PG.y, ID, iw, PG.x + .2, PG.y / 2, IZ, g); box(IW, .4, ID, M.wall, 0, PG.y + .2, IZ, g); box(IW, PG.y, .4, iw, 0, PG.y / 2, PG.z0 - .2, g);
-  for (let z = PG.z0 + 4; z <= 26; z += 8) { box(IW, .8, .8, M.hullDark, 0, PG.y - .5, z, g); for (const x of V2ON ? [-20, 0, 20] : [0]) { const ls = box(.25, .12, 4, glow(0xffb86b, 1.8), x, PG.y - 1, z + 4, g); ls.castShadow = false; } }
-  for (const [x, z] of V2ON ? [[-24, -66], [24, -66], [-24, -32], [24, -32], [-24, 0], [24, 0], [-12, 16], [12, 16]] : [[-12, -12], [12, -12], [-12, 14], [12, 14]]) { const pl = new T.PointLight(0xffb070, 1.5, V2ON ? 44 : 34, 1.5); pl.position.set(x, PG.y - 3, z); g.add(pl); portLights.push(pl); }
+  for (let z = PG.z0 + 4; z <= 26; z += 8) { box(IW, .8, .8, M.hullDark, 0, PG.y - .5, z, g); for (const x of [-20, 0, 20]) { const ls = box(.25, .12, 4, glow(0xffb86b, 1.8), x, PG.y - 1, z + 4, g); ls.castShadow = false; } }
+  for (const [x, z] of [[-24, -66], [24, -66], [-24, -32], [24, -32], [-24, 0], [24, 0], [-12, 16], [12, 16]]) { const pl = new T.PointLight(0xffb070, 1.5, 44, 1.5); pl.position.set(x, PG.y - 3, z); g.add(pl); portLights.push(pl); }
   const sl = new T.SpotLight(0xffd0a0, 3, 60, .8, .6, 1.2); sl.position.set(6, 19, 16); sl.target.position.set(6, 0, 16); sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -.0004; g.add(sl); g.add(sl.target);
   // pad 3
   const pad = new T.Mesh(new T.CircleGeometry(9, 48), std({ map: canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#3a3e44'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e3b021'; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 14, 0, Math.PI * 2); c.stroke(); c.lineWidth = 4; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 40, 0, Math.PI * 2); c.stroke(); c.fillStyle = 'rgba(227,176,33,.8)'; c.font = '700 220px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('3', w / 2, h / 2 + 14); }), roughness: .7, metalness: .3 }));
   pad.rotation.x = -Math.PI / 2; pad.position.set(DOCKOFF.x, .01, DOCKOFF.z); g.add(pad);   // under the ship's spot
   PADL.list = [];
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; PADL.list.push(lamp(g, Math.cos(a) * 9.4 + DOCKOFF.x, .15, Math.sin(a) * 9.4 + DOCKOFF.z, 0xe2574c, .9, 3)); }
-  for (const [x, z] of V2ON ? [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]] : [[-3.6, -6], [3.6, -6], [-3.6, 10], [3.6, 10]]) { const c = new T.Group(); c.position.set(x + DOCKOFF.x, 0, z + DOCKOFF.z); g.add(c); box(1.2, .4, 1.4, M.dark, 0, .2, 0, c); box(.5, .9, .5, M.yellow, x < 0 ? -.35 : .35, .6, 0, c); PADL.clamps.push(c); }
+  for (const [x, z] of [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]]) { const c = new T.Group(); c.position.set(x + DOCKOFF.x, 0, z + DOCKOFF.z); g.add(c); box(1.2, .4, 1.4, M.dark, 0, .2, 0, c); box(.5, .9, .5, M.yellow, x < 0 ? -.35 : .35, .6, 0, c); PADL.clamps.push(c); }
   // the magnetic guide: a blue line on the floor from the lift to both lanes, up to the ramp's foot
   const gl = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0); const m = new T.Mesh(new T.PlaneGeometry(.18, L), glow(0x6db3c0, 1.6)); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(x1 - x0, z1 - z0); m.position.set((x0 + x1) / 2, .02, (z0 + z1) / 2); g.add(m); return m; };
-  { const L = V2ON ? 2.4 : 1.5; GUIDE.push(gl(-L, 22, 15, 22), gl(-L, 22, -L, 16.8), gl(L, 22, L, 16.8)); }   // to the hold's lanes (v2: ±2.4)
+  { const L = 2.4; GUIDE.push(gl(-L, 22, 15, 22), gl(-L, 22, -L, 16.8), gl(L, 22, L, 16.8)); }   // to the hold's lanes (v2: ±2.4)
   // painted paths (decals): a worn amber walkway beside the cart guide, chevrons and a ЛИФТ stencil pointing to the lift
   { const ct = canvasTex(512, 128, (c, w, h) => {
       c.clearRect(0, 0, w, h); const r = rng(77);
@@ -2028,7 +1599,7 @@ const portLights = [], PLANT = { k: 0, tanks: [], bubbles: null };
   for (const [x, z] of [[-60, -40], [-80, -10], [60, -50]]) { const t = cyl(10, 10, 26, M.steel, 24, g); t.position.set(x, 22, z); lamp(g, x, 36, z, 0xe2574c, 3, 4); }
   const ant = cyl(.6, .9, 60, M.steel, 8, g); ant.position.set(30, 50, -30); blinker(g, 30, 81, -30, 0xe2574c, 1.5, 0, 6);
   const ff = new T.Mesh(new T.PlaneGeometry(2 * PG.mx, PG.my - 1), HUBFF.m.material.clone()); ff.material.uniforms = T.UniformsUtils.clone(HUBFF.m.material.uniforms); ff.material.uniforms.c.value = new T.Color(0xe2574c); ff.position.set(0, (PG.my - 1) / 2, 31.2); g.add(ff); PADL.ff = ff;
-  const GR = V2ON ? 44 : 30;   // the scan gate: the 60 m wide v2 passes with room
+  const GR = 44;   // the scan gate: the 60 m wide v2 passes with room
   const gate = new T.Mesh(new T.TorusGeometry(GR, 1.6, 10, 64), M.hullDark); gate.position.set(0, 9, 320); g.add(gate); SCANG.g = gate;
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; SCANG.l.push(blinker(g, Math.cos(a) * GR, 9 + Math.sin(a) * GR, 322, 0x6db3c0, 2.4, i / 12, 4)); }
   SCANG.sweep = new T.Mesh(new T.CircleGeometry(GR - 1, 48), new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); SCANG.sweep.position.set(0, 9, 320); g.add(SCANG.sweep);
@@ -2399,7 +1970,7 @@ function walkWorld() {
   B.push({ o: hub, x0: -16.4, x1: -15.4, z0: 11.3, z1: 12.7, y0: -1, y1: 3 }, { o: hub, x0: -6.4, x1: -4.8, z0: 12.1, z1: 13.1, y0: -1, y1: 3 });
   B.push({ o: po, x0: 19.1 + PW, x1: 20.1 + PW, z0: 12.3, z1: 13.7, y0: -1, y1: 3 }, { o: po, x0: 17.7, x1: 18.3, z0: 19.2, z1: 19.8, y0: -1, y1: 3 });
   if (S.lift.y < -.05) B.push({ o: po, x0: 13.4, x1: 16.6, z0: 19, z1: 25, y0: -1, y1: 3 });
-  if (S.clamped && V2.on) {   // the K-12 v2 being built (02s6): its own decks, walls and lifts instead of the old ship's
+  if (S.clamped) {   // the K-12 (02s6): its decks, walls and lifts
     for (const w of V2.walk) A2.push({ o: so, x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, h: w.h });
     // from outside: the belly (its keel is 1-1.6 m up) and the nacelles' undersides; under the ramp's hinge the ramp itself
     B.push({ o: so, x0: -7.2, x1: 7.2, z0: -44, z1: 33.6, y0: -1, y1: .95 }, { o: so, x0: -24, x1: -14, z0: -16, z1: 42.2, y0: -1, y1: .95 }, { o: so, x0: 14, x1: 24, z0: -16, z1: 42.2, y0: -1, y1: .95 });
@@ -2412,26 +1983,6 @@ function walkWorld() {
       // the shaft is a hole on the deck the platform is not at
       for (const [y, at] of [[V2.D.up, L.y > V2.D.up - .05], [V2.D.low, L.y < V2.D.low + .05]]) if (!at) B.push({ o: so, x0: L.x - L.wx / 2, x1: L.x + L.wx / 2, z0: L.z - L.wz / 2, z1: L.z + L.wz / 2, y0: y - .05, y1: y + 1.0 });
     }
-  } else if (S.clamped) {
-    // the ship: hull from outside, hold, corridor and cockpit from inside, the ramp when it is down
-    B.push({ o: so, x0: -4.6, x1: 4.6, z0: -18.7, z1: 12.25, y0: -1, y1: .95 });
-    B.push({ o: so, x0: -7.1, x1: -4.1, z0: 3.8, z1: 13.2, y0: -1, y1: .95 }, { o: so, x0: 4.1, x1: 7.1, z0: 3.8, z1: 13.2, y0: -1, y1: .95 });
-    // inside: one floor from the ramp to the dash; every wall and table is a solid box, the very one you see
-    A2.push({ o: so, x0: -3.3, x1: 3.3, z0: DECK.fwd + .35, z1: 11.85, h: 1.25 });   // the lower deck, from engineering to the ramp (02s3)
-    // the upper deck (02s3): the stair, the deck round its hole, the bridge (the old cockpit floor, carried by CKROOT)
-    { const S2 = DECK.stair, U = DECK.up + .05;
-      A2.push({ o: so, x0: S2.x0 + .05, x1: S2.x1 - .05, z0: S2.zt - .3, z1: S2.zb, h: (x, z) => stairH(z) });
-      A2.push({ o: so, x0: -3.0, x1: 3.0, z0: DECK.bridge + .3, z1: DECK.lobby[0], h: U });
-      A2.push({ o: so, x0: -3.0, x1: S2.x0 - .1, z0: DECK.lobby[0], z1: DECK.lobby[1], h: U }, { o: so, x0: S2.x1 + .1, x1: 3.0, z0: DECK.lobby[0], z1: DECK.lobby[1], h: U });
-      A2.push({ o: so, x0: -3.0, x1: 3.0, z0: DECK.lobby[1], z1: -2.95, h: U });
-      A2.push({ o: so, x0: -2.55, x1: 2.55, z0: -15.9 + CK_OFF.z, z1: -11.3 + CK_OFF.z, h: U });
-      // nobody walks under the stair: a low block where its treads are over head height from the lobby floor
-      B.push({ o: so, x0: S2.x0, x1: S2.x1, z0: S2.zt, z1: S2.zb - .5 / 3.2 * (S2.zb - S2.zt), y0: 1.0, y1: 1.5 }); }
-    for (const b of SOL) if (!(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
-    B.push({ o: so, x0: -.42, x1: .42, z0: -14.17, z1: -13.42, y0: 1, y1: 3 });
-    // the ramp frame posts (02s, x ±3.0..4.3, z 12.0..12.3), padded 5 cm so the eye never comes within 30 cm of them
-    B.push({ o: so, x0: 2.95, x1: 4.35, z0: 11.95, z1: 12.35, y0: -1, y1: 7 }, { o: so, x0: -4.35, x1: -2.95, z0: 11.95, z1: 12.35, y0: -1, y1: 7 });
-    if (SH.ramp > .98) A2.push({ o: so, x0: -2.85, x1: 2.85, z0: 11.85, z1: 16.75, h: (x, z) => 1.25 * clamp((16.75 - z) / 4.75, 0, 1) });
   }
   for (const p of PAL.concat(BACK)) {
     if (!p.g.parent || !shown(p.g) || p === CART.load || p === TB.load) continue; const w = wpos(p.g);
@@ -2569,11 +2120,10 @@ function fwd() { return V(0, 0, -1).applyQuaternion(SHIP.quaternion); }
 function grip(p) { ARM.carry = p; GANTRY.grip = true; putAt(p, HUB, V(GANTRY.x, GANTRY.h - 2.45, GANTRY.z)); p.where = 'arm'; play('mag'); }
 function release(p, parent, pos, where, slot) { ARM.carry = null; GANTRY.grip = false; putAt(p, parent, pos); p.where = where; p.slot = slot; play('clunk'); }
 function armJob(jobs, done) {
-  const st = [{ k: 'call', f: () => { ROOF.target = 1; } }, { k: 'wait', d: 2.4 }];
-  if (V2ON) st[0] = { k: 'call', f: () => { RAMP.target = 1; } };   // v2 has no roof hatch: the ramp
+  const st = [{ k: 'call', f: () => { RAMP.target = 1; } }, { k: 'wait', d: 2.4 }];   // no roof hatch: the ramp
   for (const j of jobs) {
     // v2: to the ship the crane sets the pallet at the ramp's foot and the ramp draws it in; from the ship the ramp brings it out
-    const v2in = V2ON && j.where === 'hold', v2out = V2ON && j.parent === HUB && j.from.y > 1;
+    const v2in = j.where === 'hold', v2out = j.parent === HUB && j.from.y > 1;
     const foot = j2 => SHIP.localToWorld(V(j2.x, .0, V2.anchor.rampFoot.z));
     if (v2out) { const L = j.from.clone(), ll = SHIP.worldToLocal(L.clone()); st.push({ k: 'slide', p: j.p, dur: 3.2, pts: [ll.clone(), V(ll.x, 3.35, 34), V(ll.x, .02, V2.anchor.rampFoot.z)] }); j.from = foot(ll); }
     const w = v2in ? foot(j.pos) : j.w;
@@ -2583,7 +2133,7 @@ function armJob(jobs, done) {
     v2in ? { k: 'call', f: () => { release(j.p, HUB, HUB.worldToLocal(w.clone()), 'ramp', -1); } } : { k: 'call', f: () => { release(j.p, j.parent, j.pos, j.where, j.slot); ARM.done++; redrawAll(); } }, { k: 'wait', d: .4 });
     if (v2in) st.push({ k: 'slide', p: j.p, dur: 3.2, pts: [V(j.pos.x, .02, V2.anchor.rampFoot.z), V(j.pos.x, 3.35, 34), j.pos.clone()], end: () => { j.p.where = 'hold'; j.p.slot = j.slot; play('clunk'); ARM.done++; redrawAll(); } });
   }
-  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: GPARK }, { k: 'call', f: () => { ROOF.target = 0; if (V2ON) RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
+  st.push({ k: 'move', h: 13 }, { k: 'move', x: 0, z: GPARK }, { k: 'call', f: () => { ROOF.target = 0; RAMP.target = 0; } }, { k: 'wait', d: 2.2 });
   ARM.q = st; ARM.step = null; ARM.done = 0; ARM.busy = true; ARM.after = done;
 }
 function armTick(dt) {
@@ -2981,7 +2531,7 @@ function scanTick() {
 // ---------- the port: cart on a magnetic guide, a lift down to the plant's store ----------
 function cartPath(L) {
   // v2: up its ramp to the hold floor at 2.7 (ship-local hinge z 34, slot z 25.8, shifted by DOCKOFF into the port's frame)
-  const pts = V2ON ? [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 2.7, 34 + DOCKOFF.z), V(L, 2.7, 25.8 + DOCKOFF.z)] : [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 1.25, 12), V(L, 1.25, 5.5)], seg = []; let tot = 0;
+  const pts = [V(15, 0, 22), V(L, 0, 22), V(L, 0, 16.75), V(L, 2.7, 34 + DOCKOFF.z), V(L, 2.7, 25.8 + DOCKOFF.z)], seg = []; let tot = 0;
   for (let i = 0; i < 4; i++) { const len = pts[i].distanceTo(pts[i + 1]); seg.push({ a: pts[i], b: pts[i + 1], len, s0: tot }); tot += len; }
   return { L, seg, tot };
 }
@@ -3174,7 +2724,7 @@ function statusDraw(c, w, h) {
     row(0, 'питание', S.power ? 'основная шина' : 'береговое', S.power ? '#7fd8a0' : '#f0b22e');
     row(1, 'воздух', '101 кПа · 21 °C'); row(2, 'вода', SHOWER.on ? '412 л ↓' : '412 л');
     row(3, 'реактор', S.power ? '100 %' : 'холостой', S.power ? '#F3F1EC' : '#7d8a96');
-    row(4, 'двери', SH.doors.map(d => d.open > .5 ? 'откр' : 'закр').join(' · '));
+    row(4, 'шлюз 1', SH.al && SH.al.st === 'in' ? 'закрыт' : 'цикл');
   } else if (STATUS.page === 1) {
     const cargo = PAL.filter(p => p.where === 'hold'), back = BACK.filter(b => b.where === 'hold');
     row(0, 'в трюме', cargo.length ? cargo.length + ' платформы · фильтры' : back.length ? back.length + ' платформы · картриджи' : 'пусто');
@@ -4233,7 +3783,7 @@ function tbFloorAt(pos) {
   const l = pos.clone().sub(PORT_AT);
   if (l.x < -19 - PW || l.x > 19 + PW || l.z < PG.z0 + 3 || l.z > 27) return null;
   const s = SHIP.worldToLocal(pos.clone());
-  if (V2ON ? (s.x > -24.5 && s.x < 24.5 && s.z > -51 && s.z < 43) : (s.x > -8 && s.x < 8 && s.z > -20 && s.z < 18)) return null;   // under the ship (v2: its nacelles too)
+  if (s.x > -24.5 && s.x < 24.5 && s.z > -51 && s.z < 43) return null;   // under the ship (v2: its nacelles too)
   if (l.x > 12.5 && l.x < 17.5 && l.z > 18.5 && l.z < 25.5) return null;
   return V(pos.x, PORT_AT.y, pos.z);
 }
@@ -4833,76 +4383,13 @@ const INT = { charm: null, charmA: V(), steam: null, t: 0 };
       const ch = new T.Mesh(new T.OctahedronGeometry(.028), std({ color: 0xf0b22e, metalness: .6, roughness: .3 })); ch.position.y = -.18; piv.add(ch); }
   }
 
-  // ---------- the living deck: warm cove light, rails, door signs, a poster, a plant, a rug ----------
-  for (const s of [-1, 1]) { const cv = slab(s * .72 - .02, s * .72 + .02, 3.78, 3.82, -11.1, -2.5, glow(0xffc98a, 1.6)); cv.castShadow = false; }
-  const rail = (x, z0, z1) => { const r = cyl(.022, .022, z1 - z0, HM.chrome, 8, g); r.rotation.x = Math.PI / 2; r.position.set(x, 2.15, (z0 + z1) / 2); r.castShadow = false;
-    for (const z of [z0 + .12, z1 - .12]) { const b = box(.08, .03, .03, HM.chrome, x - Math.sign(x) * -.04, 2.15, z, g); b.castShadow = false; } };
-  for (const [z0, z1] of [[-3.45, -2.4], [-5.5, -4.85], [-7.4, -6.85], [-11.2, -10.8]]) rail(-.71, z0, z1);
-  for (const [z0, z1] of [[-5.5, -4.3], [-8.3, -6.9], [-11.2, -10.8]]) rail(.71, z0, z1);
-  const doorSign = (s, z, txt, y = 3.56) => screen(g, .62, .14, 256, 58, (c, w, h) => { label(c, w, h, txt, { size: 24, bg: '#1d2328', fg: '#e8e2d4', font: FM }); c.fillStyle = '#63d3d8'; c.fillRect(0, h - 5, w, 5); }, D(s * .735, y, z), -s * Math.PI / 2);
-  doorSign(-1, -4.15, 'КАЮТА'); doorSign(-1, -6.175, 'ШЛЮЗ 1'); doorSign(-1, -9.1, 'КАМБУЗ', 3.64); doorSign(1, -3.6, 'ДУШ'); doorSign(1, -6.2, 'СКАФАНДРЫ'); doorSign(1, -9.55, 'КАЮТ-КОМПАНИЯ', 3.64);
-  // a travel poster in the cabin, the kind people bring aboard
-  screen(g, .6, .86, 256, 368, (c, w, h) => {
-    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#13263a'); gr.addColorStop(.6, '#2f5d78'); gr.addColorStop(1, '#e9b464'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#f4d29a'; c.lineWidth = 6; c.beginPath(); c.ellipse(w / 2, h * .42, w * .42, w * .1, -.2, 0, 7); c.stroke();
-    c.fillStyle = '#e9b464'; c.beginPath(); c.arc(w / 2, h * .42, w * .22, 0, 7); c.fill();
-    c.fillStyle = '#13263a'; c.fillRect(0, h * .78, w, h * .22);
-    c.fillStyle = '#f4efe4'; c.font = '700 44px ' + FT; c.textAlign = 'center'; c.fillText('КОВШ', w / 2, h * .86); c.font = '500 18px ' + FM; c.fillText('вода для всего пояса', w / 2, h * .94); c.textAlign = 'left';
-  }, D(-1.6, 2.75, -4.995), 0);
-  { const pot = cyl(.09, .07, .14, std({ color: 0xb4643a, roughness: .7 }), 12, g); pot.position.set(2.2, 2.02, -9.35);
-    const leaf = std({ color: 0x3f7a45, roughness: .7 });
-    for (const [x, y, z, r] of [[0, .2, 0, .1], [.07, .27, .03, .07], [-.06, .26, -.03, .08], [.02, .34, -.02, .06]]) { const s = new T.Mesh(new T.IcosahedronGeometry(r, 0), leaf); s.position.set(2.2 + x, 1.95 + y, -9.35 + z); g.add(s); } }
-  { const rug = new T.Mesh(new T.PlaneGeometry(1.0, 1.5), std({ roughness: .95, map: canvasTex(128, 192, (c, w, h) => { c.fillStyle = '#7a3b2a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e8c27a'; c.lineWidth = 6; c.strokeRect(10, 10, w - 20, h - 20); c.strokeStyle = '#2f7f86'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(w / 2, 30 + i * 36); c.lineTo(w - 30, 48 + i * 36); c.lineTo(w / 2, 66 + i * 36); c.lineTo(30, 48 + i * 36); c.closePath(); c.stroke(); } }) }));
-    rug.rotation.x = -Math.PI / 2; rug.position.set(-1.6, 1.243, -3.9); rug.receiveShadow = true; g.add(rug); }
-
-  // ---------- the hold: pipes and trays overhead, lockers and a tool wall at the front, stencils, gold lock plates ----------
-  const pipeM = std({ color: 0x6c7680, metalness: .7, roughness: .35 }), pipeY = std({ color: 0xc99a2e, metalness: .4, roughness: .45 });
-  for (const s of [-1, 1]) {
-    for (const [y, r, m] of [[5.75, .07, pipeM], [5.95, .045, pipeY]]) { const p = cyl(r, r, 13.8, m, 10, g); p.rotation.x = Math.PI / 2; p.position.set(s * 3.72, y, 5); p.castShadow = false; }
-    const tray = slab(s > 0 ? 3.42 : -3.62, s > 0 ? 3.62 : -3.42, 5.38, 5.43, -1.9, 11.9, HM.trim); tray.castShadow = false;
-    // a hazard band at the foot of each wall, outside the walkway and the slots
-    const hz = slab(s > 0 ? 3.05 : -3.85, s > 0 ? 3.85 : -3.05, 1.262, 1.268, -1.95, 11.85, M.hazard); hz.castShadow = false;
-  }
-  // gold lock plates at the slot corners, as on SC's cargo grids: they show where a sled locks
-  // each slot's plates share one material: gold and faintly lit when the slot is fine, red and lit when its sled carries a fault
-  // the crew has found (a seal opened in transit)
-  INT.locks = [-1.75, 1.75].map(x => { const m = std({ color: 0xc9a13b, metalness: .85, roughness: .3, emissive: 0x3a2a08, emissiveIntensity: 1 });
-    for (const dx of [-.8, .8]) for (const z of [3.5, 7.5]) { const p = slab(x + dx - .25, x + dx + .25, 1.265, 1.285, z - .15, z + .15, m); p.castShadow = false; }
-    return { m, fault: false }; });
-  // two light strips along the ceiling over the slots, the hold's work light (the bulbs themselves are on the pooled lights)
-  INT.strips = [];
-  for (const x of [-3.1, 3.1]) {   // outboard of the slots, so a box coming down through the roof never crosses them
-    const housing = slab(x - .16, x + .16, 5.5, 5.58, -1.6, 11.6, HM.trim); housing.castShadow = false;
-    const s = slab(x - .1, x + .1, 5.485, 5.5, -1.5, 11.5, glow(0xffe8cc, 2.6)); s.castShadow = false; INT.strips.push(s);
-    for (const z of [1.5, 8]) { const l = new T.PointLight(0xffe2bf, 1.1, 9, 1.6); l.position.set(x, 5.3, z); g.add(l); }
-  }
-  // front corners: a locker bank to port, a tool wall and a bench to starboard, an extinguisher by the door
-  solidBox(-3.9, -3.4, 1.26, 3.3, -1.95, -.2, HM.wallD);
-  for (let z = -1.9; z < -.3; z += .58) { slab(-3.41, -3.39, 1.35, 3.2, z, z + .54, HM.trim); slab(-3.4, -3.37, 2.2, 2.45, z + .44, z + .48, HM.chrome); }
-  solidBox(3.3, 3.9, 1.26, 2.1, -1.95, -.3, HM.trim);
-  slab(3.28, 3.92, 2.1, 2.15, -1.97, -.28, HM.wood);
-  screen(g, .62, .8, 256, 330, (c, w, h) => {
-    c.fillStyle = '#2b3036'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b1f24'; for (let y = 8; y < h; y += 14) for (let x = 8; x < w; x += 14) { c.beginPath(); c.arc(x, y, 2, 0, 7); c.fill(); }
-    c.strokeStyle = '#e8e2d4'; c.lineWidth = 2; c.globalAlpha = .25; for (const [x, y, ww, hh] of [[20, 20, 18, 70], [50, 24, 12, 80], [80, 30, 40, 16], [140, 20, 26, 60], [190, 30, 46, 22], [20, 110, 90, 30], [130, 100, 30, 44]]) c.strokeRect(x, y, ww, hh);
-    c.globalAlpha = 1; c.fillStyle = '#d8532f'; c.fillRect(22, 22, 14, 66); c.fillStyle = '#9aa6ad'; c.fillRect(52, 26, 8, 76); c.fillStyle = '#f0b22e'; c.fillRect(82, 32, 36, 12); c.fillStyle = '#c8ccd0'; c.fillRect(142, 22, 22, 56); c.fillRect(192, 32, 42, 18); c.fillStyle = '#2f7f86'; c.fillRect(22, 112, 86, 26);
-  }, D(3.905, 2.75, -1.55), -Math.PI / 2);
-  { const ex = cyl(.09, .09, .5, std({ color: 0xc8322b, roughness: .45, metalness: .2 }), 14, g); ex.position.set(1.25, 1.55, -1.85);
-    const nz = cyl(.03, .03, .1, M.black, 8, g); nz.position.set(1.25, 1.85, -1.85);
-    screen(g, .22, .1, 128, 56, (c, w, h) => label(c, w, h, 'ОГНЕТУШ.', { size: 22, bg: '#c8322b', fg: '#f4efe4', font: FM }), D(1.25, 2.05, -1.975), 0); }
-  // stencils on the upper walls: big and plain, as painted on a working ship
-  const stencil = (s, z, y, txt, size, wd) => { const m = new T.Mesh(new T.PlaneGeometry(wd, size * 1.4), new T.MeshStandardMaterial({ transparent: true, roughness: .7, map: canvasTex(512, 96, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(30,32,36,.78)'; c.font = '700 64px ' + FT; c.textBaseline = 'middle'; c.fillText(txt, 8, h / 2 + 4); }) }));
-    m.position.set(s * 3.905, y, z); m.rotation.y = -s * Math.PI / 2; g.add(m); return m; };
-  stencil(-1, 2.6, 4.9, 'ТРЮМ · 16 ЕГ', .5, 3.0); stencil(1, 7.6, 4.9, 'НЕ СТОЯТЬ ПОД ГРУЗОМ', .34, 3.0);
+  // (the first hull's living deck and hold dressing went with it, 18.12; the K-12's rooms are dressed in 02s6 and 06o)
 })();
 
 function interiorTick(dt) {
   INT.t += dt;
   // wave 2: the hull outside (02t-shipext), the hangar lift (02t-zhangar), rooms, lights and modules inside (06m-shipint)
   shipExtTick(dt); hgLiftTick(dt); shipIntTick(dt);
-  if (INT.locks) INT.locks.forEach((L, i) => {
-    const p = PAL.find(q => q.where === 'hold' && q.slot === i), f = !!(p && p.cs.some(c => c.broken && (S.sealSeen[c.id] || S.scan === 2)));
-    if (f !== L.fault) { L.fault = f; L.m.color.set(f ? 0xb8322b : 0xc9a13b); L.m.emissive.set(f ? 0xff3a2a : 0x3a2a08); L.m.emissiveIntensity = f ? 1.6 : 1; }
-  });
   if (INT.charm) {   // the charm swings with the ship's acceleration: the lean the pilot feels, made visible
     const want = typeof CK !== 'undefined' ? CK.lean : V();
     INT.charmA.x += ((-want.z * 9 - INT.charm.rotation.x) * 30 - INT.charmA.x * 2.2) * dt;
@@ -4950,9 +4437,6 @@ const TRIM = { tex: null, mats: new Set(), boxes: 0, quilt: null };
   // the panel sheet: near-white so each material keeps its own colour, with dark seams, rivets and light edge wear
   // (the riveted, scuffed sheet and the quilt pattern are gone: no surface textures, Лёша 18.12; padding is real geometry, 02s)
   HM.fabric.color.set(0x2c4a55); HM.fabric.roughness = .9; HM.fabric.needsUpdate = true;
-  // padded panels: on the cabin wall over the bunk, behind the lounge bench
-  { const pad = (x0, x1, y0, y1, z0, z1) => { const m = slab(x0, x1, y0, y1, z0, z1, HM.fabric); m.castShadow = false; boxUV(m.geometry, m, .45); };
-    pad(-3.34, -3.3, 1.9, 2.85, -4.85, -2.5); pad(3.3, 3.34, 1.8, 2.9, -11.1, -8.6); }
   // the palette in reach: graphite for housings and panels, warm metal for anything you hold or step on
   HM.chrome.color.set(0xb7a07c); HM.chrome.roughness = .22;   // warm brushed metal instead of mirror chrome
   // rounded edges for everything near the eye
@@ -5383,31 +4867,32 @@ function texPack() {
   for (const p of TPACK.pages) p.tex.needsUpdate = true;
 }
 // ---------- portal culling: the hull is opaque, so what is on the other side of it is only seen through its openings ----------
-// From outside, the cabin and the hold are drawn only while the open ramp, the open roof or the canopy is in the frame; from
-// inside, the station and the traffic only while one of those openings is. Meshes only (a hidden group would switch its
-// lights off), set before the main frame and put back right after it, so the camera screens still see everything.
+// The K-12 (02s5, 02s6). From outside, its rooms are drawn only while an opening is in the frame: the bridge glass on the
+// nose, the open ramp, the open airlock (06l adds it). From inside, the station, the hangar and the traffic only while one of
+// those openings is. Inside, one deck hides the other: the decks meet only at the stair's well and the three lift shafts, so
+// standing more than 5 m from all of them, the other deck's rooms are not drawn. Meshes only (a hidden group would switch
+// its lights off), set before the main frame and put back right after it, so the camera screens still see everything.
 const PORTAL = { on: false, inv: new T.Matrix4(), inner: [], outer: [], room: [], hid: [], fr: new T.Frustum(), m4: new T.Matrix4(), box: new T.Box3(), n: 0,
-  hull: { x: 3.9, y0: -.5, y1: 8.1, z0: -36.5, z1: 13 },   // two decks since 02s3
-  gates: [{ b: [-2.4, 3.9, -38.0, 2.4, 8.0, -33.4] },   // the bridge's canopy (CKROOT)
-  { b: [-3.1, -.6, 11.2, 3.1, 5.2, 17], open: () => SH.ramp > .04 }, { b: [-3.7, 5, -1.6, 3.7, 7.5, 11.6], open: () => SH.roofA > .04 }] };
+  hull: { x: 10.8, xLow: 4.75, y0: 1.5, y1: 13.6, z0: -49, z1: 34.5 },   // the upper deck to its widest room, the lower deck
+  // each opening shows only the part of the inside that can be seen through it (show: the inside mesh's [y0, y1], [z0, z1])
+  gates: [{ b: [-3.6, 8.0, -50.5, 3.6, 14.2, -40], show: (y, z) => y[1] > 7.9 && z[0] < -34 },        // the bridge glass over the nose: the bridge and the posts
+    { b: [-3.4, 2.6, 33.5, 3.4, 7.8, 42.5], open: () => SH.ramp > .04, show: y => y[0] < 7.9 }],   // the ramp in the tail: the lower deck
+  holes: [] };   // where the decks meet: the stair's well and the lift shafts, [x, z, half x, half z]
 function portalInit() {
-  if (!renderer || V2ON) return;   // its rooms, doors and hull box are the old K-12's: on v2 nothing is culled by it (v2's own culling: later)
+  if (!renderer) return;
   SHIP.updateMatrixWorld(true); const inv = SHIP.matrixWorld.clone().invert(), bb = new T.Box3(), H = PORTAL.hull;
-  const hullMats = new Set([M.hull, M.hullDark, M.paint]);
+  const skin = new Set(V2.meshes), skinMats = new Set(Object.values(V2.mats || {}));
+  const S2 = V2.stair; PORTAL.holes.push([(S2.wx0 + S2.wx1) / 2, (-26.5 + S2.zt) / 2, (S2.wx1 - S2.wx0) / 2, (S2.zt + 26.5) / 2]);
+  for (const L of V2.lifts) PORTAL.holes.push([L.x, L.z, L.wx / 2, L.wz / 2]);
   SHIP.traverse(o => {
-    if (!o.isMesh || !o.geometry || o === CK.holo) return;
-    let pick = false; for (let p = o; p && p !== SHIP; p = p.parent) { if (p.userData.cargoBody) return; if (p.userData.pick) pick = true; }   // cargo moves
-    const ms = Array.isArray(o.material) ? o.material : [o.material], hull = ms.some(m => hullMats.has(m));
+    if (!o.isMesh || !o.geometry || o === CK.holo || skin.has(o)) return;
+    for (let p = o; p && p !== SHIP; p = p.parent) { if (p.userData.cargoBody || p.userData.cb || p.userData.pick) return; }   // moving things and handles stay drawn
+    const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.some(m => skinMats.has(m))) return;   // the hull's outside
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
-    // the cockpit's own pieces past its door (the seat and switches people click, the nose shell) stay put, so a shut door hides
-    // them from the corridor too; handles elsewhere move (carts) and the hull is seen from outside, so those stay out of the lists
-    if ((pick || hull) && bb.max.z < -31.3 && bb.min.z > -40.3 && bb.min.x > -3.9 && bb.max.x < 3.9) { o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.room.push(o); return; }   // the bridge (CKROOT)
-    if (pick || hull) return;
-    // fully inside the hull, behind the cockpit bulkhead (the cockpit stays: it is seen through the canopy all the time)
-    if (bb.min.x > -3.75 && bb.max.x < 3.75 && bb.min.y > -.3 && bb.max.y < 7.65 && bb.min.z > -33.9 && bb.max.z < 12.3) PORTAL.inner.push(o);
-    // every compartment piece, the cockpit included: a shut door hides the room behind it
-    if (bb.min.x > -3.75 && bb.max.x < 3.75 && bb.min.y > -.3 && bb.max.y < 4.3 && bb.min.z > -27.5 && bb.max.z < 12.3) { o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.room.push(o); }   // the lower deck's rooms only: the doors are there
+    const hx = bb.max.y > 8 ? H.x : H.xLow;   // the lower deck is narrower: the lock's collar outside it is part of the hull's look
+    if (bb.min.x < -hx || bb.max.x > hx || bb.min.y < H.y0 || bb.max.y > H.y1 || bb.min.z < H.z0 || bb.max.z > H.z1) return;
+    o.userData.py = [bb.min.y, bb.max.y]; o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.inner.push(o);
   });
   const ship = new Set(); SHIP.traverse(o => ship.add(o));
   scene.traverse(o => {
@@ -5428,29 +4913,24 @@ function portalHide(cam = camera) {
   if (!PORTAL.on) return;
   portalShow();
   const c = V().copy(cam.getWorldPosition(_pc)); SHIP.worldToLocal(c); const H = PORTAL.hull;
-  const inside = Math.abs(c.x) < H.x && c.y > H.y0 && c.y < H.y1 && c.z > H.z0 && c.z < H.z1;
+  const inside = Math.abs(c.x) < (c.y > 8 ? H.x : H.xLow + .6) && c.y > H.y0 && c.y < H.y1 && c.z > H.z0 && c.z < H.z1;
   cam.updateMatrixWorld(); PORTAL.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); PORTAL.fr.setFromProjectionMatrix(PORTAL.m4);
-  // in the cockpit itself the canopy fills the view: nothing to cull
-  // rooms: the hold (aft of the door at z -2.15), the living deck, the cockpit (fore of the door at z -11.45). A shut door
-  // hides what lies wholly past it, and an opening counts only if the camera's room reaches it through open doors.
-  const D = SH.doors, open0 = D[0] && D[0].open > .02, open1 = D[1] && D[1].open > .02;
-  const room = c.z < D[1].z ? 2 : c.z < D[0].z ? 1 : 0;   // 0 hold, 1 living deck, 2 cockpit
-  if (inside && c.y < DECK.up - .1) {   // the doors are on the lower deck; the upper deck is one open space
-    const cut = []; if (room === 0 && !open0) cut.push([-99, D[0].z + .05]); if (room <= 1 && !(room === 0 ? open0 && open1 : open1)) cut.push([-99, D[1].z + .05]);
-    if (room === 2 && !open1) cut.push([D[1].z - .05, 99]); if (room >= 1 && !(room === 2 ? open1 && open0 : open0)) cut.push([D[0].z - .05, 99]);
-    if (cut.length) for (const o of PORTAL.room) { if (!o.visible) continue; const z = o.userData.pz;
-      if (cut.some(([lo, hi]) => (lo < -50 ? z[1] < hi : z[0] > lo))) { o.visible = false; PORTAL.hid.push(o); } }
+  if (inside) {
+    // one deck hides the other unless a hole between them is near (5 m round the stair's well and each lift shaft)
+    const up = c.y > (V2.D.lowTop + V2.D.up) / 2, near = PORTAL.holes.some(([x, z, hx, hz]) => Math.abs(c.x - x) < hx + 5 && Math.abs(c.z - z) < hz + 5);
+    if (!near) for (const o of PORTAL.inner) { if (!o.visible) continue; const y = o.userData.py;
+      if (up ? y[1] < V2.D.up - .2 : y[0] > V2.D.lowTop + .1) { o.visible = false; PORTAL.hid.push(o); } }
+    if (c.z < -40) { PORTAL.n = PORTAL.hid.length; return; }   // on the bridge the glass fills the view
   }
-  const reach = (r) => room === r || (Math.abs(room - r) === 1 ? (Math.min(room, r) === 0 ? open0 : open1) : open0 && open1);
-  if (inside && c.z < -33.4) { PORTAL.n = PORTAL.hid.length; return; }   // on the bridge the canopy fills the view
-  for (const [i, g] of PORTAL.gates.entries()) if ((!g.open || g.open()) && (!inside || reach(i === 0 ? 2 : 0)) && portalSees(g.b)) { PORTAL.n = PORTAL.hid.length; return; }
+  const seen = PORTAL.gates.filter(g => (!g.open || g.open()) && portalSees(g.b));
+  if (inside && seen.length) { PORTAL.n = PORTAL.hid.length; return; }
   // only what stays put: a container carried out of the hold, a cart rolled in, a ship passing by are always drawn
   if (inside) { PORTAL.inv.copy(SHIP.matrixWorld).invert(); for (const o of PORTAL.outer) { if (!o.visible) continue; const e = o.matrixWorld.elements, a = o.userData.portalAt;
       if (Math.abs(e[12] - a[0]) + Math.abs(e[13] - a[1]) + Math.abs(e[14] - a[2]) > .02) continue;
       _pw.set(e[12], e[13], e[14]).applyMatrix4(PORTAL.inv);   // standing in the hold (a cart, a crate set down there) is not behind the hull
       if (Math.abs(_pw.x) < H.x && _pw.y > H.y0 && _pw.y < H.y1 && _pw.z > H.z0 && _pw.z < H.z1 + 4) continue;
       o.visible = false; PORTAL.hid.push(o); } }
-  else for (const o of PORTAL.inner) { if (!o.visible) continue; let p = o.parent; while (p && p !== SHIP) p = p.parent; if (!p) continue; o.visible = false; PORTAL.hid.push(o); }
+  else for (const o of PORTAL.inner) { if (!o.visible) continue; const y = o.userData.py, z = o.userData.pz; if (seen.some(g => !g.show || g.show(y, z))) continue; o.visible = false; PORTAL.hid.push(o); }
   PORTAL.n = PORTAL.hid.length;
 }
 function portalShow() { for (const o of PORTAL.hid) o.visible = true; PORTAL.hid.length = 0; }
@@ -5699,11 +5179,11 @@ const GUNS = [];
 }
 // ---------- the shield bubble: a back-faced ellipsoid around the hull that flashes when it takes a bolt ----------
 const BUBBLE = new T.Mesh(new T.SphereGeometry(1, 24, 16), new T.MeshBasicMaterial({ color: 0x63d3d8, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.BackSide, toneMapped: false }));
-// round the two-deck hull and its pods (02s3); v2: round the 90 m hull, its blades (x ±30) and the nacelles' tails (z 42)
-if (V2ON) { BUBBLE.scale.set(40, 15, 62); BUBBLE.position.set(0, 9, -4); } else { BUBBLE.scale.set(15, 9, 34); BUBBLE.position.set(0, 4, -14); }
+// round the 90 m hull, its blades (x ±30) and the nacelles' tails (z 42)
+BUBBLE.scale.set(40, 15, 62); BUBBLE.position.set(0, 9, -4);
 BUBBLE.visible = false; BUBBLE.userData.cb = 1; BUBBLE.renderOrder = 4; SHIP.add(BUBBLE);
 // where bolts hit the freighter: three spheres along the hull, each with the modules it can reach
-const ZONES = V2ON ? [   // v2 (02s6): along the body from the bridge to the main engine, and the two nacelles
+const ZONES = [   // (02s6): along the body from the bridge to the main engine, and the two nacelles
   { p: V(0, 10, -44), r: 7, mods: [['gun', .55], ['life', .45]] },          // the bridge and the nose
   { p: V(0, 8, -30), r: 8, mods: [['life', .6], ['shield', .4]] },          // the support stations, the pods; the forward bay and the lock
   { p: V(0, 8, -15), r: 8.5, mods: [['life', .5], ['shield', .5]] },        // the rec room, the mid bay
@@ -5712,14 +5192,9 @@ const ZONES = V2ON ? [   // v2 (02s6): along the body from the bridge to the mai
   { p: V(0, 8, 34), r: 8, mods: [['engine', .85], ['shield', .15]] },       // the main engine over the ramp
   { p: V(-19, 8, 2), r: 7, mods: [['engine', .7], ['shield', .3]] }, { p: V(19, 8, 2), r: 7, mods: [['engine', .7], ['shield', .3]] },
   { p: V(-19, 8, 26), r: 7, mods: [['engine', .9], ['shield', .1]] }, { p: V(19, 8, 26), r: 7, mods: [['engine', .9], ['shield', .1]] },
-] : [
-  { p: V(0, 5.7, -33), r: 6, mods: [['gun', .55], ['life', .45]] },         // the bridge and its nose (02s3)
-  { p: V(0, 3.5, -20), r: 7, mods: [['shield', .55], ['life', .45]] },      // engineering under the support stations
-  { p: V(0, 3.5, -6), r: 6.5, mods: [['shield', .6], ['life', .4]] },
-  { p: V(0, 3, 8), r: 7, mods: [['engine', .85], ['shield', .15]] },
 ];
 const ZW = ZONES.map(() => V());
-const ENGINE_PT = V2ON ? V(0, 8, 38) : V(0, 3, 11);
+const ENGINE_PT = V(0, 8, 38);
 
 // ---------- the weapons and power controls ----------
 // Since the cockpit after Drake's Cutter (18.12) there is no panel at the knee (ПВ-033: none on the first day): the safety
@@ -7369,7 +6844,7 @@ const BRD_SHELL = [];
   BRD_INT.traverse(o => { if (o.isMesh) o.userData.bd = 1; });
 })();
 // the passage from the tube into our airlock as a portal gate (06h): looking through it keeps the ship's inside drawn
-if (typeof PORTAL !== 'undefined') PORTAL.gates.push({ b: [-3.85, 1.2, -6.85, -3.2, 3.45, -5.5], open: () => BRD.tube > .1 && SH.al && (SH.al.outer.k || 0) > .05 });
+if (typeof PORTAL !== 'undefined') PORTAL.gates.push({ b: [-3.85 + AL_OFF.x, 1.2 + AL_OFF.y, -6.85 + AL_OFF.z, -3.2 + AL_OFF.x, 3.45 + AL_OFF.y, -5.5 + AL_OFF.z], open: () => BRD.tube > .1 && SH.al && (SH.al.outer.k || 0) > .05, show: y => y[0] < 7.9 });   // through the lock: the lower deck
 
 // ---------- the loot: three crates of somebody else's cargo, two standard modules ----------
 const LOOT_DEF = [
@@ -7381,8 +6856,8 @@ const LOOT_DEF = [
 ];
 // in our hold, along the side walls in front of the pallets (they are not walls to walk into there: see DECISIONS)
 // v2: along the hold's side walls just aft of its door, clear of the pallets (z 23..28.6) and the aft lifts (z 14.4..16.4)
-const LOOT_SPOTS = V2ON ? [[-3.5, 8.6, 0], [3.5, 8.6, 0], [-3.5, 10.4, 0], [3.5, 10.4, 0], [-3.5, 8.6, 1.03]] : [[-2.75, 1.45, 0], [2.75, 1.45, 0], [-2.75, -1.0, 0], [2.75, -1.0, 0], [-2.75, 1.45, 1.03]];
-const LOOT_Y = V2ON ? V2.D.low : 1.24;   // the hold's floor
+const LOOT_SPOTS = [[-3.5, 8.6, 0], [3.5, 8.6, 0], [-3.5, 10.4, 0], [3.5, 10.4, 0], [-3.5, 8.6, 1.03]];
+const LOOT_Y = V2.D.low;   // the hold's floor
 for (const d of LOOT_DEF) {
   const g = new T.Group(); g.userData.cargoBody = 1; BRD_INT.add(g);
   const mat = std({ color: d.col, roughness: .7, metalness: .35 });
@@ -7411,34 +6886,24 @@ FOOT.men = BRD_CREW;
 const BRD_MAN = Object.fromEntries(BRD_CREW.map(m => [m.key, m]));
 
 // ---------- the nav graph: our ship, the airlock and tube, the tug ----------
-// the ship's nodes: the old K-12's decks, or v2's (02s6: the lower deck's forward bay with the lock, the stair up, the upper deck
-// forward to the bridge, the mid bay and the hold; y on each). The lock and tug nodes are the same for both, in the lock's frame.
-const BRD_SHIP_OLD = [
-  // the new decks (02s3): the lobby, the stair, the upper deck, the bridge (the captain goes for the seat there), engineering
-  ['l0', 0, -12.6, 'ship', 1], ['sf', 1.67, -11.95, 'ship'], ['st', 1.67, -16.5, 'ship', 0, 4.45], ['d1', 0, -18.5, 'ship', 0, 4.45], ['d2', 0, -24.5, 'ship', 1, 4.45],
-  ['d3', 0, -29.6, 'ship', 0, 4.45], ['ck', 0, -32.4, 'ship', 1, 4.45], ['dd', 0, -11.0, 'ship', 0, 4.45], ['rd', -1.6, -10.4, 'ship', 0, 4.45], ['rr', -1.9, -7.5, 'ship', 1, 4.45], ['e1', 0, -19.5, 'ship'], ['e2', 0, -24.5, 'ship', 1],
-  ['c1', 0, -10.0, 'ship'], ['c2', 0, -8.0, 'ship'], ['c3', 0, -6.18, 'ship'], ['c4', 0, -3.8, 'ship'],
-  ['h0', 0, -.9, 'ship'], ['hL', -2.3, .6, 'ship', 1], ['hR', 2.3, .6, 'ship', 1], ['hP1', -1.75, 2.4, 'ship', 1], ['hP2', 1.75, 2.4, 'ship', 1],
-  ['h1', 0, 2.4, 'ship'], ['h2', 0, 5.5, 'ship'], ['h3', 0, 8.6, 'ship'], ['hA1', -2.4, 9.6, 'ship', 1], ['hA2', 2.4, 9.6, 'ship', 1],
-  ['g1', -1.9, -10.3, 'ship', 1], ['s1', 1.3, -10.2, 'ship', 1],
-];
-const D2 = V2ON ? V2.D : null, YL = V2ON ? D2.low + .01 : 0, YU = V2ON ? D2.up + .01 : 0;
-const BRD_SHIP_V2 = V2ON ? [
+// the ship's nodes (02s6: the lower deck's forward bay with the lock, the stair up, the upper deck
+// forward to the bridge, the mid bay and the hold; y on each). The lock and tug nodes are in the lock's frame.
+const D2 = V2.D, YL = D2.low + .01, YU = D2.up + .01;
+const BRD_SHIP_V2 = [
   ['c3', -1.3, -30.0, 'ship', 0, YL], ['f0', 0, -33.8, 'ship', 1, YL], ['f1', .3, -27.8, 'ship', 0, YL], ['f2', .3, -23.6, 'ship', 0, YL],
   ['sb', -1.75, -28.3, 'ship', 0, YL], ['su', -1.75, -22.0, 'ship', 0, YU], ['sq', 0, -22.0, 'ship', 0, YU], ['q1', .2, -24.6, 'ship', 0, YU],
   ['p1', 0, -30.8, 'ship', 1, YU], ['v1', 0, -39.0, 'ship', 1, YU], ['ck', 0, -12.6 + CK_OFF.z, 'ship', 1, YU], ['r1', -2.8, -20.3, 'ship', 1, YU], ['r2', -2.8, -12.0, 'ship', 1, YU],
   ['k1', 0, -19.2, 'ship', 0, YL], ['kL', -3.0, -11.0, 'ship', 1, YL], ['kR', 3.0, -11.0, 'ship', 1, YL], ['k2', 0, -8.0, 'ship', 0, YL], ['k3', 0, 3.6, 'ship', 0, YL],
   ['h0', 0, 8.2, 'ship', 0, YL], ['h1', 0, 13.8, 'ship', 0, YL], ['hL', -3.3, 12.4, 'ship', 1, YL], ['hR', 3.3, 12.4, 'ship', 1, YL], ['h2', 0, 20.6, 'ship', 0, YL],
   ['hP1', -2.4, 22.0, 'ship', 1, YL], ['hP2', 2.4, 22.0, 'ship', 1, YL],
-] : [];
-const BRD_NODES = (V2ON ? BRD_SHIP_V2 : BRD_SHIP_OLD).concat([
+];
+const BRD_NODES = BRD_SHIP_V2.concat([
   ['a1', -1.9, -6.18, 'air'], ['a2', -3.45, -6.18, 'air'], ['t1', -4.8, -6.18, 'air'],
   ['u0', -6.6, -6.18, 'tug'], ['u1', -7.2, -3.1, 'tug', 1], ['u2', -9.6, -5.8, 'tug'], ['u3', -9.0, -3.1, 'tug', 1], ['u4', -10.9, -7.6, 'tug', 1], ['u5', -9.6, -7.9, 'tug'],
   ['m0', -9.6, -9.0, 'tug'], ['m1', -8.0, -10.8, 'tug'], ['m2', -8.0, -12.5, 'tug'], ['m3', -12.0, -9.4, 'tug', 1], ['m4', -12.0, -12.4, 'tug', 1],
   ['b0', -8.0, -13.8, 'tug'], ['b1', -9.5, -14.6, 'tug'], ['b2', -12.0, -14.8, 'tug', 1], ['b3', -6.9, -15.2, 'tug', 1],
 ]);
-const BRD_EDGES_SHIP = V2ON ? 'c3-a1 c3-f0 c3-f1 f1-sb f1-f2 sb-su su-sq sq-q1 q1-p1 p1-v1 v1-ck su-r1 sq-r1 r1-r2 f2-k1 k1-kL k1-kR k1-k2 k2-kL k2-kR k2-k3 k3-h0 h0-h1 h1-hL h1-hR h1-h2 h2-hP1 h2-hP2 '
-  : 'l0-c1 l0-sf sf-st st-d1 d1-d2 d2-d3 d3-ck d1-dd dd-rd rd-rr l0-e1 e1-e2 c1-c2 c1-g1 c1-s1 c2-c3 c3-c4 c3-a1 c4-h0 h0-hL h0-hR h0-h1 hL-hP1 hR-hP2 h1-hP1 h1-hP2 h1-h2 h2-h3 h3-hA1 h3-hA2 ';
+const BRD_EDGES_SHIP = 'c3-a1 c3-f0 c3-f1 f1-sb f1-f2 sb-su su-sq sq-q1 q1-p1 p1-v1 v1-ck su-r1 sq-r1 r1-r2 f2-k1 k1-kL k1-kR k1-k2 k2-kL k2-kR k2-k3 k3-h0 h0-h1 h1-hL h1-hR h1-h2 h2-hP1 h2-hP2 ';
 const BRD_EDGES = BRD_EDGES_SHIP +
   'a1-a2 a2-t1 t1-u0 u0-u1 u0-u2 u0-u5 u1-u3 u2-u3 u2-u4 u2-u5 u4-u5 u5-m0 m0-m1 m0-m3 m1-m2 m3-m4 m4-m2 m2-b0 b0-b1 b0-b3 b1-b2';
 const BRD_NI = Object.fromEntries(BRD_NODES.map((n, i) => [n[0], i]));
@@ -7865,8 +7330,8 @@ function bdHolo() {
 function bdPlan() {
   if (!bdActive() && BRD.ph !== 'done') return null;
   const inTug = bdL(P.pos).x < -5.6, l = bdS(P.pos), o = AL_OFF;   // the plan is drawn in the ship's frame
-  let ship = { name: 'К-12 · рубка, коридор, шлюз, трюм', x0: -4, x1: 4, z0: -16, z1: 12, rooms: [[-2.6, -16, 2.6, -11.5], [-.75, -11.5, .75, -2.2], [-3.3, -7.25, -.86, -5.12], [-3.3, -2.2, 3.3, 11.8]] };
-  if (V2ON) {   // v2: the deck you are on, its rooms from 02s6 (and the lock on the lower deck)
+  let ship;
+  {   // the deck you are on, its rooms from 02s6 (and the lock on the lower deck)
     const up = l.y > (V2.D.low + V2.D.up) / 2, R = V2.R, rs = Object.values(R).filter(r => (r.y0 > 5) === up);
     ship = { name: up ? 'К-12 · верхняя палуба: мостик, каюты, машинное' : 'К-12 · нижняя палуба: шлюз, отсеки, трюм', x0: -6, x1: 6, z0: -49, z1: 35,
       rooms: rs.map(r => [-r.w, r.z0, r.w, r.z1]).concat(up ? [] : [[-3.48 + o.x, -7.25 + o.z, -.86 + o.x, -5.12 + o.z]]) };
@@ -8145,7 +7610,7 @@ function alTick(dt) {
 const ENG = { mods: [], relay: null, wearSeen: 0 };
 // built in the old ship's coordinates inside ENGROOT; on the K-12 v2 ENGROOT carries the whole room of racks into the upper deck's
 // engineering, aft of the coolers, either side of the power plant (06o, the move of the lived-in things, 18.12)
-const ENG_OFF = V2ON ? V(0, 6.86, 15.6) : V(0, 0, 0);
+const ENG_OFF = V(0, 6.86, 15.6);
 const ENGROOT = new T.Group(); ENGROOT.position.copy(ENG_OFF); ENGROOT.userData.v2keep = 1; SHIP.add(ENGROOT);
 const engP = v => v.add(ENG_OFF);   // a point of the racks in the ship's frame
 (() => {
@@ -8159,7 +7624,7 @@ const engP = v => v.add(ENG_OFF);   // a point of the racks in the ship's frame
     for (const y of [1.3, 2.98]) rails.push([SXU, sxM(s * 3.62, y, 10, .52, .08, 3.36)]);
   }
   sxMerge(backs, M.dark, g); sxMerge(frame, M.steel, g); sxMerge(rails, red, g);   // red rails: the engineering zone's colour
-  for (const b of [{ x0: 3.3, x1: 3.95, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }, { x0: -3.95, x1: -3.3, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }]) (V2ON ? V2.sol : SOL).push(V2ON ? { x0: b.x0, x1: b.x1, y0: b.y0 + ENG_OFF.y, y1: b.y1 + ENG_OFF.y, z0: b.z0 + ENG_OFF.z, z1: b.z1 + ENG_OFF.z } : b);
+  for (const b of [{ x0: 3.3, x1: 3.95, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }, { x0: -3.95, x1: -3.3, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }]) V2.sol.push({ x0: b.x0, x1: b.x1, y0: b.y0 + ENG_OFF.y, y1: b.y1 + ENG_OFF.y, z0: b.z0 + ENG_OFF.z, z1: b.z1 + ENG_OFF.z });
   for (const [s, z] of [[-1, 10], [1, 10]]) screen(g, 1.5, .2, 384, 52, (c, w, h) => label(c, w, h, 'МАШИННОЕ · СМЕННЫЕ МОДУЛИ', { size: 28, bg: '#a8322a', fg: '#f4efe4', font: FT }), V(s * 3.345, 3.13, z), -s * Math.PI / 2);
   const DEF = [['engine', -1, 8.9, 'МД-40', 'ГЛАВНЫЙ ДВИГАТЕЛЬ'], ['shield', -1, 10.0, 'ГЩ-2', 'ГЕНЕРАТОР ЩИТА'],
     ['life', 1, 8.9, 'ЖО-3', 'ЖИЗНЕОБЕСПЕЧЕНИЕ'], ['gunL', 1, 10.0, 'ОП-Л', 'ОРУДИЕ ЛЕВОЕ · ПИТАНИЕ'], ['gunR', 1, 11.1, 'ОП-П', 'ОРУДИЕ ПРАВОЕ · ПИТАНИЕ']];
@@ -8231,7 +7696,7 @@ function engTick(dt) {
 // ---------- a working hold (Т20, Т2): wall racks with strapped crates and a net, D-rings, a hoist over the walkway ----------
 const HOIST = { z: 1.2, want: 1.2, sw: 0, swV: 0, btnK: 0 };
 // the hoist in HOISTROOT: on the K-12 v2 it runs under the hold's roof over the walkway between the pallet rows (06o)
-const HOIST_OFF = V2ON ? V(0, 1.35, 13) : V(0, 0, 0);
+const HOIST_OFF = V(0, 1.35, 13);
 const HOISTROOT = new T.Group(); HOISTROOT.position.copy(HOIST_OFF); HOISTROOT.userData.v2keep = 1; SHIP.add(HOISTROOT);
 (() => {
   const g = SHIP, r = rng(41);
@@ -8601,7 +8066,7 @@ function wrShip(c) {
 // the fight: body and armour, the gun and its magazines, the plan of where you are (the ship's deck, the tug's rooms)
 function wrPlan() {
   if (FOOT.on && typeof bdPlan === 'function') { try { const p = bdPlan(); if (p && /Жадный/.test(p.name)) return p; } catch (e) { /* not in a boarding */ } }   // the tug's rooms; our own decks below, with names
-  if (!V2ON || !V2.R || P.mode === 'cart') return null;
+  if (!V2.R || P.mode === 'cart') return null;
   const l = P.mode === 'seat' ? SEAT_EYE.clone() : SHIP.worldToLocal(V(P.pos.x, P.pos.y + .2, P.pos.z));
   if (Math.abs(l.x) > 12 || l.z < -50 || l.z > 36 || l.y < -1 || l.y > 9) return null;
   const up = l.y > (V2.D.low + V2.D.up) / 2, rs = Object.entries(V2.R).filter(([, r]) => (r.y0 > 5) === up);
@@ -8695,7 +8160,7 @@ function v2Take(name, box, off, extra) {
 // a point of a moved thing, old ship frame -> the ship's frame now
 function relocP(name, v) { const r = RELOC[name]; return r ? v.add(r.off) : v; }
 
-if (V2ON && V2.R) {
+if (V2.R) {
   const D = V2.D, R = V2.R;
   // rec room: the coffee machine on the galley counter (port wall, top at D.up + 1), its button to the room
   v2Take('coffee', [-3.25, -2.75, 2.1, 2.9, -9.7, -9.2], V(-4.42 + 3.0, D.up + 1.0 - 2.16, -15.5 + 9.45));
@@ -8742,7 +8207,15 @@ if (V2ON && V2.R) {
   screen(g, 2.2, .3, 512, 70, (c, w2, h2) => label(c, w2, h2, 'ТРЮМ · 8 МЕСТ · СТЕЛЛАЖИ 4 ЯРУСА', { size: 30, bg: '#e3b021', fg: '#15181c', font: FT }), V(0, y1 - .55, 6.32), 0);
 
   // ---------- the light groups on v2: the rooms' lamps, red lamps along the decks and the hold, two red fills ----------
-  V2.g.traverse(o => { if (!o.isPointLight || o.color.r > o.color.g * 2) return; const p = o.position, hold = p.y < D.up && p.z > 6; LG.lights.push({ l: o, base: o.color.clone(), zone: hold ? 'hold' : 'hab' }); });
+  // each room lamp gets a lit panel in the ceiling over it; the panels' material dims and goes dark with its zone
+  const panel = { up: glow(0xfff0dc, 2.2), low: glow(0xf4f2ee, 2.2), hold: glow(0xffe8cc, 2.6) }, lamps = [];   // warm upstairs, neutral in the bays, work light in the hold
+  V2.g.traverse(o => { if (o.isPointLight && o.color.r <= o.color.g * 2) lamps.push(o); });
+  for (const o of lamps) {
+    const p = o.position, zone = p.y < D.up && p.z > 6 ? 'hold' : 'hab', top = p.y < D.up ? D.lowTop : D.upTop;
+    LG.lights.push({ l: o, base: o.color.clone(), zone });
+    for (const dz of [-1.2, 1.2]) slab(-.9, .9, top - .06, top - .01, p.z + dz - .2, p.z + dz + .2, panel[zone === 'hold' ? 'hold' : p.y < D.up ? 'low' : 'up'], V2.g).castShadow = false;
+  }
+  for (const k of ['up', 'low', 'hold']) LG.mats.push({ m: panel[k], base: panel[k].color.clone(), zone: k === 'hold' ? 'hold' : 'hab' });
   const rl = (x, y, z, zone) => { const s = lamp(V2.g, x, y, z, 0xff2a14, .55, 0); s.userData.cb = 1; LG.red.push({ s, z: zone === 'hold' ? 1 : -3 }); };
   for (let z = -20; z <= -4; z += 4) rl(0, D.upTop - .1, z, 'hab');
   for (let z = -18; z <= 2; z += 5) rl(0, D.lowTop - .1, z, 'hab');
@@ -9050,7 +8523,7 @@ function remoteCam(dt) {
   const back = dir.clone().negate().applyAxisAngle(V(0, 1, 0), RCAM.yaw);
   const inside = c.z < 13.6, hgt = (inside ? 3.9 : 4.6) + RCAM.pitch;
   const want = c.clone().addScaledVector(back, inside ? 3.0 : 3.8); want.y = c.y + hgt;
-  if (inside) { want.y = Math.min(want.y, V2ON ? 7.2 : 5.5); want.x = clamp(want.x, -3.3, 3.3); want.z = Math.max(want.z, -1.5); }
+  if (inside) { want.y = Math.min(want.y, 7.2); want.x = clamp(want.x, -3.3, 3.3); want.z = Math.max(want.z, -1.5); }
   const look = c.clone().addScaledVector(dir, 3.2); look.y = c.y + .7;
   const w = PORT_AT.clone().add(want), l = PORT_AT.clone().add(look);
   if (!RCAM.pos) { RCAM.pos = w.clone(); RCAM.look.copy(l); }

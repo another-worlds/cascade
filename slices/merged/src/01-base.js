@@ -18,15 +18,14 @@ const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const smooth = t => t * t * (3 - 2 * t);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // The K-12 is the 90 m v2 (02s5, 02s6) since 18.12; its docks grow round it: the hub's bay and the port's hangar (02-world,
-// 03-port). #ship=old still builds the old 57 m one until its code is taken out (not checked by the tests any more)
-const V2ON = !/ship=old/.test(HASH + (typeof location !== 'undefined' ? location.search : ''));
+// 03-port).
 // where the ship stands in a dock, relative to the old K-12's spot. At the port the 90 m v2 stands 24.7 m further in, so the foot
 // of its ramp (hold floor 2.7, hinge at z 34, 7.9 m at 20°) lands where the old ramp's foot was (z 16.75): the cart's guide and
 // the lift keep their places. At the hub it stands 15.2 m further still, its tail at z -4, so the crane's stacks stay behind it
-const DOCKOFF = V2ON ? V(0, 0, 16.75 - (34 + 7.9 * Math.cos(20 * Math.PI / 180))) : V(0, 0, 0);
-const HUBDOCK = V(0, 0, -6).add(DOCKOFF).add(V(0, 0, V2ON ? -15.2 : 0));
+const DOCKOFF = V(0, 0, 16.75 - (34 + 7.9 * Math.cos(20 * Math.PI / 180)));
+const HUBDOCK = V(0, 0, -6).add(DOCKOFF).add(V(0, 0, -15.2));
 // the port hangar's inside: half-width, height, back wall; the mouth's half-width and lintel; the ship's centre limits inside
-const PG = V2ON ? { x: 42, y: 28, z0: -86, mx: 38, my: 25, cx: 11.6, cy: 7.6, cz0: -36, mcx: 7.6, mcy: 6.6 } : { x: 22, y: 20, z0: -30, mx: 16, my: 17, cx: 14, cy: 12.2, cz0: -16.5, mcx: 9.4, mcy: 9.4 };
+const PG = { x: 42, y: 28, z0: -86, mx: 38, my: 25, cx: 11.6, cy: 7.6, cz0: -36, mcx: 7.6, mcy: 6.6 };
 const PW = PG.x - 22;   // how far the side walls (and what hangs on them) moved out
 function rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 let now = 0;

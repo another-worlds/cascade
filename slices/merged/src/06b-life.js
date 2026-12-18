@@ -87,7 +87,7 @@ function statusDraw(c, w, h) {
     row(0, 'питание', S.power ? 'основная шина' : 'береговое', S.power ? '#7fd8a0' : '#f0b22e');
     row(1, 'воздух', '101 кПа · 21 °C'); row(2, 'вода', SHOWER.on ? '412 л ↓' : '412 л');
     row(3, 'реактор', S.power ? '100 %' : 'холостой', S.power ? '#F3F1EC' : '#7d8a96');
-    row(4, 'двери', SH.doors.map(d => d.open > .5 ? 'откр' : 'закр').join(' · '));
+    row(4, 'шлюз 1', SH.al && SH.al.st === 'in' ? 'закрыт' : 'цикл');
   } else if (STATUS.page === 1) {
     const cargo = PAL.filter(p => p.where === 'hold'), back = BACK.filter(b => b.where === 'hold');
     row(0, 'в трюме', cargo.length ? cargo.length + ' платформы · фильтры' : back.length ? back.length + ' платформы · картриджи' : 'пусто');

@@ -136,7 +136,7 @@ function alTick(dt) {
 const ENG = { mods: [], relay: null, wearSeen: 0 };
 // built in the old ship's coordinates inside ENGROOT; on the K-12 v2 ENGROOT carries the whole room of racks into the upper deck's
 // engineering, aft of the coolers, either side of the power plant (06o, the move of the lived-in things, 18.12)
-const ENG_OFF = V2ON ? V(0, 6.86, 15.6) : V(0, 0, 0);
+const ENG_OFF = V(0, 6.86, 15.6);
 const ENGROOT = new T.Group(); ENGROOT.position.copy(ENG_OFF); ENGROOT.userData.v2keep = 1; SHIP.add(ENGROOT);
 const engP = v => v.add(ENG_OFF);   // a point of the racks in the ship's frame
 (() => {
@@ -150,7 +150,7 @@ const engP = v => v.add(ENG_OFF);   // a point of the racks in the ship's frame
     for (const y of [1.3, 2.98]) rails.push([SXU, sxM(s * 3.62, y, 10, .52, .08, 3.36)]);
   }
   sxMerge(backs, M.dark, g); sxMerge(frame, M.steel, g); sxMerge(rails, red, g);   // red rails: the engineering zone's colour
-  for (const b of [{ x0: 3.3, x1: 3.95, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }, { x0: -3.95, x1: -3.3, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }]) (V2ON ? V2.sol : SOL).push(V2ON ? { x0: b.x0, x1: b.x1, y0: b.y0 + ENG_OFF.y, y1: b.y1 + ENG_OFF.y, z0: b.z0 + ENG_OFF.z, z1: b.z1 + ENG_OFF.z } : b);
+  for (const b of [{ x0: 3.3, x1: 3.95, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }, { x0: -3.95, x1: -3.3, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }]) V2.sol.push({ x0: b.x0, x1: b.x1, y0: b.y0 + ENG_OFF.y, y1: b.y1 + ENG_OFF.y, z0: b.z0 + ENG_OFF.z, z1: b.z1 + ENG_OFF.z });
   for (const [s, z] of [[-1, 10], [1, 10]]) screen(g, 1.5, .2, 384, 52, (c, w, h) => label(c, w, h, 'МАШИННОЕ · СМЕННЫЕ МОДУЛИ', { size: 28, bg: '#a8322a', fg: '#f4efe4', font: FT }), V(s * 3.345, 3.13, z), -s * Math.PI / 2);
   const DEF = [['engine', -1, 8.9, 'МД-40', 'ГЛАВНЫЙ ДВИГАТЕЛЬ'], ['shield', -1, 10.0, 'ГЩ-2', 'ГЕНЕРАТОР ЩИТА'],
     ['life', 1, 8.9, 'ЖО-3', 'ЖИЗНЕОБЕСПЕЧЕНИЕ'], ['gunL', 1, 10.0, 'ОП-Л', 'ОРУДИЕ ЛЕВОЕ · ПИТАНИЕ'], ['gunR', 1, 11.1, 'ОП-П', 'ОРУДИЕ ПРАВОЕ · ПИТАНИЕ']];
@@ -222,7 +222,7 @@ function engTick(dt) {
 // ---------- a working hold (Т20, Т2): wall racks with strapped crates and a net, D-rings, a hoist over the walkway ----------
 const HOIST = { z: 1.2, want: 1.2, sw: 0, swV: 0, btnK: 0 };
 // the hoist in HOISTROOT: on the K-12 v2 it runs under the hold's roof over the walkway between the pallet rows (06o)
-const HOIST_OFF = V2ON ? V(0, 1.35, 13) : V(0, 0, 0);
+const HOIST_OFF = V(0, 1.35, 13);
 const HOISTROOT = new T.Group(); HOISTROOT.position.copy(HOIST_OFF); HOISTROOT.userData.v2keep = 1; SHIP.add(HOISTROOT);
 (() => {
   const g = SHIP, r = rng(41);

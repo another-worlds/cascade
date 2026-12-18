@@ -407,31 +407,32 @@ function texPack() {
   for (const p of TPACK.pages) p.tex.needsUpdate = true;
 }
 // ---------- portal culling: the hull is opaque, so what is on the other side of it is only seen through its openings ----------
-// From outside, the cabin and the hold are drawn only while the open ramp, the open roof or the canopy is in the frame; from
-// inside, the station and the traffic only while one of those openings is. Meshes only (a hidden group would switch its
-// lights off), set before the main frame and put back right after it, so the camera screens still see everything.
+// The K-12 (02s5, 02s6). From outside, its rooms are drawn only while an opening is in the frame: the bridge glass on the
+// nose, the open ramp, the open airlock (06l adds it). From inside, the station, the hangar and the traffic only while one of
+// those openings is. Inside, one deck hides the other: the decks meet only at the stair's well and the three lift shafts, so
+// standing more than 5 m from all of them, the other deck's rooms are not drawn. Meshes only (a hidden group would switch
+// its lights off), set before the main frame and put back right after it, so the camera screens still see everything.
 const PORTAL = { on: false, inv: new T.Matrix4(), inner: [], outer: [], room: [], hid: [], fr: new T.Frustum(), m4: new T.Matrix4(), box: new T.Box3(), n: 0,
-  hull: { x: 3.9, y0: -.5, y1: 8.1, z0: -36.5, z1: 13 },   // two decks since 02s3
-  gates: [{ b: [-2.4, 3.9, -38.0, 2.4, 8.0, -33.4] },   // the bridge's canopy (CKROOT)
-  { b: [-3.1, -.6, 11.2, 3.1, 5.2, 17], open: () => SH.ramp > .04 }, { b: [-3.7, 5, -1.6, 3.7, 7.5, 11.6], open: () => SH.roofA > .04 }] };
+  hull: { x: 10.8, xLow: 4.75, y0: 1.5, y1: 13.6, z0: -49, z1: 34.5 },   // the upper deck to its widest room, the lower deck
+  // each opening shows only the part of the inside that can be seen through it (show: the inside mesh's [y0, y1], [z0, z1])
+  gates: [{ b: [-3.6, 8.0, -50.5, 3.6, 14.2, -40], show: (y, z) => y[1] > 7.9 && z[0] < -34 },        // the bridge glass over the nose: the bridge and the posts
+    { b: [-3.4, 2.6, 33.5, 3.4, 7.8, 42.5], open: () => SH.ramp > .04, show: y => y[0] < 7.9 }],   // the ramp in the tail: the lower deck
+  holes: [] };   // where the decks meet: the stair's well and the lift shafts, [x, z, half x, half z]
 function portalInit() {
-  if (!renderer || V2ON) return;   // its rooms, doors and hull box are the old K-12's: on v2 nothing is culled by it (v2's own culling: later)
+  if (!renderer) return;
   SHIP.updateMatrixWorld(true); const inv = SHIP.matrixWorld.clone().invert(), bb = new T.Box3(), H = PORTAL.hull;
-  const hullMats = new Set([M.hull, M.hullDark, M.paint]);
+  const skin = new Set(V2.meshes), skinMats = new Set(Object.values(V2.mats || {}));
+  const S2 = V2.stair; PORTAL.holes.push([(S2.wx0 + S2.wx1) / 2, (-26.5 + S2.zt) / 2, (S2.wx1 - S2.wx0) / 2, (S2.zt + 26.5) / 2]);
+  for (const L of V2.lifts) PORTAL.holes.push([L.x, L.z, L.wx / 2, L.wz / 2]);
   SHIP.traverse(o => {
-    if (!o.isMesh || !o.geometry || o === CK.holo) return;
-    let pick = false; for (let p = o; p && p !== SHIP; p = p.parent) { if (p.userData.cargoBody) return; if (p.userData.pick) pick = true; }   // cargo moves
-    const ms = Array.isArray(o.material) ? o.material : [o.material], hull = ms.some(m => hullMats.has(m));
+    if (!o.isMesh || !o.geometry || o === CK.holo || skin.has(o)) return;
+    for (let p = o; p && p !== SHIP; p = p.parent) { if (p.userData.cargoBody || p.userData.cb || p.userData.pick) return; }   // moving things and handles stay drawn
+    const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.some(m => skinMats.has(m))) return;   // the hull's outside
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
-    // the cockpit's own pieces past its door (the seat and switches people click, the nose shell) stay put, so a shut door hides
-    // them from the corridor too; handles elsewhere move (carts) and the hull is seen from outside, so those stay out of the lists
-    if ((pick || hull) && bb.max.z < -31.3 && bb.min.z > -40.3 && bb.min.x > -3.9 && bb.max.x < 3.9) { o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.room.push(o); return; }   // the bridge (CKROOT)
-    if (pick || hull) return;
-    // fully inside the hull, behind the cockpit bulkhead (the cockpit stays: it is seen through the canopy all the time)
-    if (bb.min.x > -3.75 && bb.max.x < 3.75 && bb.min.y > -.3 && bb.max.y < 7.65 && bb.min.z > -33.9 && bb.max.z < 12.3) PORTAL.inner.push(o);
-    // every compartment piece, the cockpit included: a shut door hides the room behind it
-    if (bb.min.x > -3.75 && bb.max.x < 3.75 && bb.min.y > -.3 && bb.max.y < 4.3 && bb.min.z > -27.5 && bb.max.z < 12.3) { o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.room.push(o); }   // the lower deck's rooms only: the doors are there
+    const hx = bb.max.y > 8 ? H.x : H.xLow;   // the lower deck is narrower: the lock's collar outside it is part of the hull's look
+    if (bb.min.x < -hx || bb.max.x > hx || bb.min.y < H.y0 || bb.max.y > H.y1 || bb.min.z < H.z0 || bb.max.z > H.z1) return;
+    o.userData.py = [bb.min.y, bb.max.y]; o.userData.pz = [bb.min.z, bb.max.z]; PORTAL.inner.push(o);
   });
   const ship = new Set(); SHIP.traverse(o => ship.add(o));
   scene.traverse(o => {
@@ -452,29 +453,24 @@ function portalHide(cam = camera) {
   if (!PORTAL.on) return;
   portalShow();
   const c = V().copy(cam.getWorldPosition(_pc)); SHIP.worldToLocal(c); const H = PORTAL.hull;
-  const inside = Math.abs(c.x) < H.x && c.y > H.y0 && c.y < H.y1 && c.z > H.z0 && c.z < H.z1;
+  const inside = Math.abs(c.x) < (c.y > 8 ? H.x : H.xLow + .6) && c.y > H.y0 && c.y < H.y1 && c.z > H.z0 && c.z < H.z1;
   cam.updateMatrixWorld(); PORTAL.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); PORTAL.fr.setFromProjectionMatrix(PORTAL.m4);
-  // in the cockpit itself the canopy fills the view: nothing to cull
-  // rooms: the hold (aft of the door at z -2.15), the living deck, the cockpit (fore of the door at z -11.45). A shut door
-  // hides what lies wholly past it, and an opening counts only if the camera's room reaches it through open doors.
-  const D = SH.doors, open0 = D[0] && D[0].open > .02, open1 = D[1] && D[1].open > .02;
-  const room = c.z < D[1].z ? 2 : c.z < D[0].z ? 1 : 0;   // 0 hold, 1 living deck, 2 cockpit
-  if (inside && c.y < DECK.up - .1) {   // the doors are on the lower deck; the upper deck is one open space
-    const cut = []; if (room === 0 && !open0) cut.push([-99, D[0].z + .05]); if (room <= 1 && !(room === 0 ? open0 && open1 : open1)) cut.push([-99, D[1].z + .05]);
-    if (room === 2 && !open1) cut.push([D[1].z - .05, 99]); if (room >= 1 && !(room === 2 ? open1 && open0 : open0)) cut.push([D[0].z - .05, 99]);
-    if (cut.length) for (const o of PORTAL.room) { if (!o.visible) continue; const z = o.userData.pz;
-      if (cut.some(([lo, hi]) => (lo < -50 ? z[1] < hi : z[0] > lo))) { o.visible = false; PORTAL.hid.push(o); } }
+  if (inside) {
+    // one deck hides the other unless a hole between them is near (5 m round the stair's well and each lift shaft)
+    const up = c.y > (V2.D.lowTop + V2.D.up) / 2, near = PORTAL.holes.some(([x, z, hx, hz]) => Math.abs(c.x - x) < hx + 5 && Math.abs(c.z - z) < hz + 5);
+    if (!near) for (const o of PORTAL.inner) { if (!o.visible) continue; const y = o.userData.py;
+      if (up ? y[1] < V2.D.up - .2 : y[0] > V2.D.lowTop + .1) { o.visible = false; PORTAL.hid.push(o); } }
+    if (c.z < -40) { PORTAL.n = PORTAL.hid.length; return; }   // on the bridge the glass fills the view
   }
-  const reach = (r) => room === r || (Math.abs(room - r) === 1 ? (Math.min(room, r) === 0 ? open0 : open1) : open0 && open1);
-  if (inside && c.z < -33.4) { PORTAL.n = PORTAL.hid.length; return; }   // on the bridge the canopy fills the view
-  for (const [i, g] of PORTAL.gates.entries()) if ((!g.open || g.open()) && (!inside || reach(i === 0 ? 2 : 0)) && portalSees(g.b)) { PORTAL.n = PORTAL.hid.length; return; }
+  const seen = PORTAL.gates.filter(g => (!g.open || g.open()) && portalSees(g.b));
+  if (inside && seen.length) { PORTAL.n = PORTAL.hid.length; return; }
   // only what stays put: a container carried out of the hold, a cart rolled in, a ship passing by are always drawn
   if (inside) { PORTAL.inv.copy(SHIP.matrixWorld).invert(); for (const o of PORTAL.outer) { if (!o.visible) continue; const e = o.matrixWorld.elements, a = o.userData.portalAt;
       if (Math.abs(e[12] - a[0]) + Math.abs(e[13] - a[1]) + Math.abs(e[14] - a[2]) > .02) continue;
       _pw.set(e[12], e[13], e[14]).applyMatrix4(PORTAL.inv);   // standing in the hold (a cart, a crate set down there) is not behind the hull
       if (Math.abs(_pw.x) < H.x && _pw.y > H.y0 && _pw.y < H.y1 && _pw.z > H.z0 && _pw.z < H.z1 + 4) continue;
       o.visible = false; PORTAL.hid.push(o); } }
-  else for (const o of PORTAL.inner) { if (!o.visible) continue; let p = o.parent; while (p && p !== SHIP) p = p.parent; if (!p) continue; o.visible = false; PORTAL.hid.push(o); }
+  else for (const o of PORTAL.inner) { if (!o.visible) continue; const y = o.userData.py, z = o.userData.pz; if (seen.some(g => !g.show || g.show(y, z))) continue; o.visible = false; PORTAL.hid.push(o); }
   PORTAL.n = PORTAL.hid.length;
 }
 function portalShow() { for (const o of PORTAL.hid) o.visible = true; PORTAL.hid.length = 0; }

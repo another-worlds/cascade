@@ -144,7 +144,7 @@ function walkWorld() {
   B.push({ o: hub, x0: -16.4, x1: -15.4, z0: 11.3, z1: 12.7, y0: -1, y1: 3 }, { o: hub, x0: -6.4, x1: -4.8, z0: 12.1, z1: 13.1, y0: -1, y1: 3 });
   B.push({ o: po, x0: 19.1 + PW, x1: 20.1 + PW, z0: 12.3, z1: 13.7, y0: -1, y1: 3 }, { o: po, x0: 17.7, x1: 18.3, z0: 19.2, z1: 19.8, y0: -1, y1: 3 });
   if (S.lift.y < -.05) B.push({ o: po, x0: 13.4, x1: 16.6, z0: 19, z1: 25, y0: -1, y1: 3 });
-  if (S.clamped && V2.on) {   // the K-12 v2 being built (02s6): its own decks, walls and lifts instead of the old ship's
+  if (S.clamped) {   // the K-12 (02s6): its decks, walls and lifts
     for (const w of V2.walk) A2.push({ o: so, x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, h: w.h });
     // from outside: the belly (its keel is 1-1.6 m up) and the nacelles' undersides; under the ramp's hinge the ramp itself
     B.push({ o: so, x0: -7.2, x1: 7.2, z0: -44, z1: 33.6, y0: -1, y1: .95 }, { o: so, x0: -24, x1: -14, z0: -16, z1: 42.2, y0: -1, y1: .95 }, { o: so, x0: 14, x1: 24, z0: -16, z1: 42.2, y0: -1, y1: .95 });
@@ -157,26 +157,6 @@ function walkWorld() {
       // the shaft is a hole on the deck the platform is not at
       for (const [y, at] of [[V2.D.up, L.y > V2.D.up - .05], [V2.D.low, L.y < V2.D.low + .05]]) if (!at) B.push({ o: so, x0: L.x - L.wx / 2, x1: L.x + L.wx / 2, z0: L.z - L.wz / 2, z1: L.z + L.wz / 2, y0: y - .05, y1: y + 1.0 });
     }
-  } else if (S.clamped) {
-    // the ship: hull from outside, hold, corridor and cockpit from inside, the ramp when it is down
-    B.push({ o: so, x0: -4.6, x1: 4.6, z0: -18.7, z1: 12.25, y0: -1, y1: .95 });
-    B.push({ o: so, x0: -7.1, x1: -4.1, z0: 3.8, z1: 13.2, y0: -1, y1: .95 }, { o: so, x0: 4.1, x1: 7.1, z0: 3.8, z1: 13.2, y0: -1, y1: .95 });
-    // inside: one floor from the ramp to the dash; every wall and table is a solid box, the very one you see
-    A2.push({ o: so, x0: -3.3, x1: 3.3, z0: DECK.fwd + .35, z1: 11.85, h: 1.25 });   // the lower deck, from engineering to the ramp (02s3)
-    // the upper deck (02s3): the stair, the deck round its hole, the bridge (the old cockpit floor, carried by CKROOT)
-    { const S2 = DECK.stair, U = DECK.up + .05;
-      A2.push({ o: so, x0: S2.x0 + .05, x1: S2.x1 - .05, z0: S2.zt - .3, z1: S2.zb, h: (x, z) => stairH(z) });
-      A2.push({ o: so, x0: -3.0, x1: 3.0, z0: DECK.bridge + .3, z1: DECK.lobby[0], h: U });
-      A2.push({ o: so, x0: -3.0, x1: S2.x0 - .1, z0: DECK.lobby[0], z1: DECK.lobby[1], h: U }, { o: so, x0: S2.x1 + .1, x1: 3.0, z0: DECK.lobby[0], z1: DECK.lobby[1], h: U });
-      A2.push({ o: so, x0: -3.0, x1: 3.0, z0: DECK.lobby[1], z1: -2.95, h: U });
-      A2.push({ o: so, x0: -2.55, x1: 2.55, z0: -15.9 + CK_OFF.z, z1: -11.3 + CK_OFF.z, h: U });
-      // nobody walks under the stair: a low block where its treads are over head height from the lobby floor
-      B.push({ o: so, x0: S2.x0, x1: S2.x1, z0: S2.zt, z1: S2.zb - .5 / 3.2 * (S2.zb - S2.zt), y0: 1.0, y1: 1.5 }); }
-    for (const b of SOL) if (!(b.door && b.door.open > .85)) B.push({ o: so, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 });
-    B.push({ o: so, x0: -.42, x1: .42, z0: -14.17, z1: -13.42, y0: 1, y1: 3 });
-    // the ramp frame posts (02s, x ±3.0..4.3, z 12.0..12.3), padded 5 cm so the eye never comes within 30 cm of them
-    B.push({ o: so, x0: 2.95, x1: 4.35, z0: 11.95, z1: 12.35, y0: -1, y1: 7 }, { o: so, x0: -4.35, x1: -2.95, z0: 11.95, z1: 12.35, y0: -1, y1: 7 });
-    if (SH.ramp > .98) A2.push({ o: so, x0: -2.85, x1: 2.85, z0: 11.85, z1: 16.75, h: (x, z) => 1.25 * clamp((16.75 - z) / 4.75, 0, 1) });
   }
   for (const p of PAL.concat(BACK)) {
     if (!p.g.parent || !shown(p.g) || p === CART.load || p === TB.load) continue; const w = wpos(p.g);

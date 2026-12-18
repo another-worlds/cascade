@@ -16,7 +16,7 @@
 // neighbouring frames is joined by a stringer. Five views at one scale, a 5 m grid, a 1.8 m figure. Nothing here is the game:
 // the game lofts its skin from the same numbers (src/02s4-skin.js).
 {
-const T = THREE, KEY = /ship=(\w+)/.exec(location.search) ? /ship=(\w+)/.exec(location.search)[1] : 'k12', K = SHAPE[KEY], BIG = KEY === 'k12v2';
+const T = THREE, KEY = /ship=(\w+)/.exec(location.search) ? /ship=(\w+)/.exec(location.search)[1] : 'k12v2', K = SHAPE[KEY], BIG = KEY === 'k12v2';
 const V = (x, y, z) => new T.Vector3(x, y, z);
 function section(st) {
   const { w, yb, yt, cb, ct, ym, s } = st, P = [[0, yb], [w - cb, yb], [w, yb + cb], [w + s, ym], [w, ym + .3], [w - ct * .4, yt - ct]];

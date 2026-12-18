@@ -267,7 +267,7 @@ function wrShip(c) {
 // the fight: body and armour, the gun and its magazines, the plan of where you are (the ship's deck, the tug's rooms)
 function wrPlan() {
   if (FOOT.on && typeof bdPlan === 'function') { try { const p = bdPlan(); if (p && /Жадный/.test(p.name)) return p; } catch (e) { /* not in a boarding */ } }   // the tug's rooms; our own decks below, with names
-  if (!V2ON || !V2.R || P.mode === 'cart') return null;
+  if (!V2.R || P.mode === 'cart') return null;
   const l = P.mode === 'seat' ? SEAT_EYE.clone() : SHIP.worldToLocal(V(P.pos.x, P.pos.y + .2, P.pos.z));
   if (Math.abs(l.x) > 12 || l.z < -50 || l.z > 36 || l.y < -1 || l.y > 9) return null;
   const up = l.y > (V2.D.low + V2.D.up) / 2, rs = Object.entries(V2.R).filter(([, r]) => (r.y0 > 5) === up);

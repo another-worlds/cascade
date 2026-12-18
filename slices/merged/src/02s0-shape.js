@@ -7,24 +7,7 @@
 //   stands out there, open: no roof (the lip at x = lip carries the canopy or the roof doors).
 // Plain data only: the file also loads on its own in tools/skeleton.html.
 const SHAPE = (() => {
-  const body = (z, o = {}) => Object.assign({ z, w: 4.1, yb: .45, yt: 8.3, cb: .5, ct: .7, ym: 4.35, s: .32 }, o);
-  const chin = (z, w, yb, yt, lip) => ({ z, w, yb, yt, cb: Math.min(.6, w * .3), ct: .35, ym: Math.min(yt - .5, yb + (yt - yb) * .6), s: .12, open: true, lip });
-  const hold = (z, o = {}) => Object.assign({ z, w: 4.65, yb: .45, yt: 6.62, cb: .55, ct: .3, ym: 4.35, s: .3, open: true, lip: 4.3 }, o);
-  const spine = (z, w, h) => ({ z, w, yb: 8.25, yt: 8.25 + h, cb: .01, ct: Math.min(.5, w * .4), ym: 8.27, s: 0 });
   return {
-    k12: {
-      // the bridge's chin under the canopy: the lip follows the canopy's sill (x 1.67 at its front, 2.7 at its back)
-      chin: [chin(-38.6, 1.75, 2.55, 3.5, 1.55), chin(-37.2, 2.35, 1.55, 4.0, 1.67), chin(-35.6, 3.1, .95, 4.5, 2.0), chin(-33.2, 3.4, .65, 5.0, 2.35), chin(-31.4, 3.55, .5, 5.4, 2.7)],
-      // both decks; on the port side the body breaks round the airlock's hatch (z -7.0..-5.35)
-      body: [body(-31.0, { w: 3.95, yt: 8.0, ym: 4.6 }), body(-29.0), body(-7.0), body(-5.35), body(-2.3)],
-      gap: [-7.0, -5.35],
-      // the hold, open on top for the roof doors
-      hold: [hold(-2.3), hold(12.45, { w: 4.6 })],
-      spine: [spine(-28.5, .4, .35), spine(-22, 1.5, .9), spine(-8, 2.2, 1.2), spine(-2.6, 2.0, 1.0)],
-      turrets: [-21, -10],
-      // the engine pods: centre x (each side), y, and rings [z, radius] from the intake to the exhaust
-      pods: { x: 10.4, y: 4.4, sides: 8, rings: [[-1.2, 1.5], [0, 2.35], [3, 2.75], [11, 2.75], [15.5, 2.5], [17.6, 2.05]] },
-    },
     // K-12 v2, 90 x 60 x 20 m (Alex, 18.12), read off his two references with one scale each: the side cut-away (1565 px from
     // the nose to the tail = 90 m, 0.0575 m/px, the hull's bottom line at y 549) and the deck plan (1950 px = 90 m, 0.0462 m/px,
     // the centre line at x 588). Rows: [z from the nose, top, bottom, half width] in metres above the hull's bottom; the

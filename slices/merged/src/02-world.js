@@ -3,7 +3,7 @@
 // world frame: dock bay x[-18,18] y[0,18] z[-40,20], open toward -z (space). The ship docks at (0,0,-6), nose to -z.
 const HUB = new T.Group(); scene.add(HUB);
 // v2: 80 x 26 m and 124 m deep, the 90 m ship's nose 8 m inside the mouth; cx/cy/cz: where the ship's centre may be inside
-const BAY = V2ON ? { x0: -40, x1: 40, y1: 26, z0: -104, z1: 20, cx: 9.6, cy: 7.6, cz: -22 } : { x0: -18, x1: 18, y1: 18, z0: -40, z1: 20, cx: 11.5, cy: 10.8, cz: 6.3 };
+const BAY = { x0: -40, x1: 40, y1: 26, z0: -104, z1: 20, cx: 9.6, cy: 7.6, cz: -22 };
 const BW = BAY.x1 - BAY.x0, BD = BAY.z1 - BAY.z0, BZ = (BAY.z0 + BAY.z1) / 2;
 const bayLights = [];
 const HUB_CLAMPS = [];
@@ -22,17 +22,17 @@ const HUBFF = {}, HUBRING = {};
     box(.8, BAY.y1, .9, M.hullDark, BAY.x0 + .4, BAY.y1 / 2, z, g); box(.8, BAY.y1, .9, M.hullDark, BAY.x1 - .4, BAY.y1 / 2, z, g);
     box(BW, .9, .9, M.hullDark, 0, BAY.y1 - .5, z, g);
     // a light strip between ribs
-    for (const x of V2ON ? [-24, -8, 8, 24] : [-8, 8]) { const ls = box(.3, .12, 5.2, stripM, x, BAY.y1 - 1, z + 4, g); ls.castShadow = false; }
+    for (const x of [-24, -8, 8, 24]) { const ls = box(.3, .12, 5.2, stripM, x, BAY.y1 - 1, z + 4, g); ls.castShadow = false; }
   }
   // floor markings: the docking cradle outline and walkways
   const mark = (w, d, x, z, c = 0xe3b021) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshStandardMaterial({ color: c, roughness: .6 })); m.rotation.x = -Math.PI / 2; m.position.set(x, .005, z); g.add(m); };
-  { const c = HUBDOCK.z, L = V2ON ? 72 : 30, Wd = V2ON ? 9 : 5.4;   // the cradle outline round the ship's spot
+  { const c = HUBDOCK.z, L = 72, Wd = 9;   // the cradle outline round the ship's spot
     mark(.25, L, -Wd, c); mark(.25, L, Wd, c); mark(2 * Wd + .25, .25, 0, c + L / 2); mark(2 * Wd + .25, .25, 0, c - L / 2); }
   mark(.2, 24, -9, 8, 0x6db3c0); mark(.2, 12, 9, 6, 0x6db3c0);
   const two = new T.Mesh(new T.PlaneGeometry(6, 6), new T.MeshBasicMaterial({ map: canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(227,176,33,.85)'; c.font = '700 220px ' + FT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('2', w / 2, h / 2 + 10); }), transparent: true, depthWrite: false }));
   two.rotation.x = -Math.PI / 2; two.position.set(0, .01, 12.6); g.add(two);
   // the docking cradle: yellow clamp arms that hold the ship's skids
-  for (const [x, z] of V2ON ? [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]] : [[-3.6, -8], [3.6, -8], [-3.6, 8], [3.6, 8]]) {   // under the skids (v2: the gear, 02s5)
+  for (const [x, z] of [[-4.5, -24], [4.5, -24], [-6.5, 12], [6.5, 12]]) {   // under the skids (v2: the gear, 02s5)
     const c = new T.Group(); c.position.set(x, 0, z + HUBDOCK.z); g.add(c);
     box(1.4, .5, 1.8, M.yellow, 0, .25, 0, c); box(.6, 1.1, .6, M.dark, x < 0 ? -.4 : .4, .8, 0, c);
     HUB_CLAMPS.push(c);
@@ -76,13 +76,13 @@ const HUBFF = {}, HUBRING = {};
   for (let i = 0; i < 24; i++) blinker(ring, Math.cos(i / 24 * Math.PI * 2) * 356, Math.sin(i / 24 * Math.PI * 2) * 356, 0, 0xe2574c, 2, i * .08, 9);
   // bay lighting: warm overhead, a cold spill from the mouth, one shadow lamp over the stack and the ship's tail
   const sl = new T.SpotLight(0xffe7c8, 3.2, 70, .75, .55, 1.2); sl.position.set(4, 17, 6); sl.target.position.set(4, 0, 0); sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -.0004; g.add(sl); g.add(sl.target);
-  for (const [x, z] of V2ON ? [[-22, -80], [22, -80], [-22, -46], [22, -46], [-22, -14], [22, -14], [-10, 10], [10, 10]] : [[-9, -20], [9, -20], [-10, 10], [0, -6]]) { const p = new T.PointLight(0xffe2bf, 1.6, V2ON ? 44 : 34, 1.5); p.position.set(x, BAY.y1 - 2.5, z); g.add(p); bayLights.push(p); }
+  for (const [x, z] of [[-22, -80], [22, -80], [-22, -46], [22, -46], [-22, -14], [22, -14], [-10, 10], [10, 10]]) { const p = new T.PointLight(0xffe2bf, 1.6, 44, 1.5); p.position.set(x, BAY.y1 - 2.5, z); g.add(p); bayLights.push(p); }
   const cold = new T.PointLight(0x8fb4ff, 1.2, 50, 1.6); cold.position.set(0, 9, BAY.z0 + 6); g.add(cold);
 }
 
 // gantry: rails high on both walls, a bridge running along z, a trolley along x, a spreader on four cables
 // v2: the rails go up 6.5 m (the ship is 18 m tall) and out to the walls; the bridge parks behind the ship's tail (z -4)
-const GY = V2ON ? 6.5 : 0, GPARK = V2ON ? 6 : -6;
+const GY = 6.5, GPARK = 6;
 const GANTRY = { z: GPARK, x: 0, h: 13, open: 0, grip: false };
 {
   const g = HUB;

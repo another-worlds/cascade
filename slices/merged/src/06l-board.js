@@ -112,7 +112,7 @@ const BRD_SHELL = [];
   BRD_INT.traverse(o => { if (o.isMesh) o.userData.bd = 1; });
 })();
 // the passage from the tube into our airlock as a portal gate (06h): looking through it keeps the ship's inside drawn
-if (typeof PORTAL !== 'undefined') PORTAL.gates.push({ b: [-3.85, 1.2, -6.85, -3.2, 3.45, -5.5], open: () => BRD.tube > .1 && SH.al && (SH.al.outer.k || 0) > .05 });
+if (typeof PORTAL !== 'undefined') PORTAL.gates.push({ b: [-3.85 + AL_OFF.x, 1.2 + AL_OFF.y, -6.85 + AL_OFF.z, -3.2 + AL_OFF.x, 3.45 + AL_OFF.y, -5.5 + AL_OFF.z], open: () => BRD.tube > .1 && SH.al && (SH.al.outer.k || 0) > .05, show: y => y[0] < 7.9 });   // through the lock: the lower deck
 
 // ---------- the loot: three crates of somebody else's cargo, two standard modules ----------
 const LOOT_DEF = [
@@ -124,8 +124,8 @@ const LOOT_DEF = [
 ];
 // in our hold, along the side walls in front of the pallets (they are not walls to walk into there: see DECISIONS)
 // v2: along the hold's side walls just aft of its door, clear of the pallets (z 23..28.6) and the aft lifts (z 14.4..16.4)
-const LOOT_SPOTS = V2ON ? [[-3.5, 8.6, 0], [3.5, 8.6, 0], [-3.5, 10.4, 0], [3.5, 10.4, 0], [-3.5, 8.6, 1.03]] : [[-2.75, 1.45, 0], [2.75, 1.45, 0], [-2.75, -1.0, 0], [2.75, -1.0, 0], [-2.75, 1.45, 1.03]];
-const LOOT_Y = V2ON ? V2.D.low : 1.24;   // the hold's floor
+const LOOT_SPOTS = [[-3.5, 8.6, 0], [3.5, 8.6, 0], [-3.5, 10.4, 0], [3.5, 10.4, 0], [-3.5, 8.6, 1.03]];
+const LOOT_Y = V2.D.low;   // the hold's floor
 for (const d of LOOT_DEF) {
   const g = new T.Group(); g.userData.cargoBody = 1; BRD_INT.add(g);
   const mat = std({ color: d.col, roughness: .7, metalness: .35 });
@@ -154,34 +154,24 @@ FOOT.men = BRD_CREW;
 const BRD_MAN = Object.fromEntries(BRD_CREW.map(m => [m.key, m]));
 
 // ---------- the nav graph: our ship, the airlock and tube, the tug ----------
-// the ship's nodes: the old K-12's decks, or v2's (02s6: the lower deck's forward bay with the lock, the stair up, the upper deck
-// forward to the bridge, the mid bay and the hold; y on each). The lock and tug nodes are the same for both, in the lock's frame.
-const BRD_SHIP_OLD = [
-  // the new decks (02s3): the lobby, the stair, the upper deck, the bridge (the captain goes for the seat there), engineering
-  ['l0', 0, -12.6, 'ship', 1], ['sf', 1.67, -11.95, 'ship'], ['st', 1.67, -16.5, 'ship', 0, 4.45], ['d1', 0, -18.5, 'ship', 0, 4.45], ['d2', 0, -24.5, 'ship', 1, 4.45],
-  ['d3', 0, -29.6, 'ship', 0, 4.45], ['ck', 0, -32.4, 'ship', 1, 4.45], ['dd', 0, -11.0, 'ship', 0, 4.45], ['rd', -1.6, -10.4, 'ship', 0, 4.45], ['rr', -1.9, -7.5, 'ship', 1, 4.45], ['e1', 0, -19.5, 'ship'], ['e2', 0, -24.5, 'ship', 1],
-  ['c1', 0, -10.0, 'ship'], ['c2', 0, -8.0, 'ship'], ['c3', 0, -6.18, 'ship'], ['c4', 0, -3.8, 'ship'],
-  ['h0', 0, -.9, 'ship'], ['hL', -2.3, .6, 'ship', 1], ['hR', 2.3, .6, 'ship', 1], ['hP1', -1.75, 2.4, 'ship', 1], ['hP2', 1.75, 2.4, 'ship', 1],
-  ['h1', 0, 2.4, 'ship'], ['h2', 0, 5.5, 'ship'], ['h3', 0, 8.6, 'ship'], ['hA1', -2.4, 9.6, 'ship', 1], ['hA2', 2.4, 9.6, 'ship', 1],
-  ['g1', -1.9, -10.3, 'ship', 1], ['s1', 1.3, -10.2, 'ship', 1],
-];
-const D2 = V2ON ? V2.D : null, YL = V2ON ? D2.low + .01 : 0, YU = V2ON ? D2.up + .01 : 0;
-const BRD_SHIP_V2 = V2ON ? [
+// the ship's nodes (02s6: the lower deck's forward bay with the lock, the stair up, the upper deck
+// forward to the bridge, the mid bay and the hold; y on each). The lock and tug nodes are in the lock's frame.
+const D2 = V2.D, YL = D2.low + .01, YU = D2.up + .01;
+const BRD_SHIP_V2 = [
   ['c3', -1.3, -30.0, 'ship', 0, YL], ['f0', 0, -33.8, 'ship', 1, YL], ['f1', .3, -27.8, 'ship', 0, YL], ['f2', .3, -23.6, 'ship', 0, YL],
   ['sb', -1.75, -28.3, 'ship', 0, YL], ['su', -1.75, -22.0, 'ship', 0, YU], ['sq', 0, -22.0, 'ship', 0, YU], ['q1', .2, -24.6, 'ship', 0, YU],
   ['p1', 0, -30.8, 'ship', 1, YU], ['v1', 0, -39.0, 'ship', 1, YU], ['ck', 0, -12.6 + CK_OFF.z, 'ship', 1, YU], ['r1', -2.8, -20.3, 'ship', 1, YU], ['r2', -2.8, -12.0, 'ship', 1, YU],
   ['k1', 0, -19.2, 'ship', 0, YL], ['kL', -3.0, -11.0, 'ship', 1, YL], ['kR', 3.0, -11.0, 'ship', 1, YL], ['k2', 0, -8.0, 'ship', 0, YL], ['k3', 0, 3.6, 'ship', 0, YL],
   ['h0', 0, 8.2, 'ship', 0, YL], ['h1', 0, 13.8, 'ship', 0, YL], ['hL', -3.3, 12.4, 'ship', 1, YL], ['hR', 3.3, 12.4, 'ship', 1, YL], ['h2', 0, 20.6, 'ship', 0, YL],
   ['hP1', -2.4, 22.0, 'ship', 1, YL], ['hP2', 2.4, 22.0, 'ship', 1, YL],
-] : [];
-const BRD_NODES = (V2ON ? BRD_SHIP_V2 : BRD_SHIP_OLD).concat([
+];
+const BRD_NODES = BRD_SHIP_V2.concat([
   ['a1', -1.9, -6.18, 'air'], ['a2', -3.45, -6.18, 'air'], ['t1', -4.8, -6.18, 'air'],
   ['u0', -6.6, -6.18, 'tug'], ['u1', -7.2, -3.1, 'tug', 1], ['u2', -9.6, -5.8, 'tug'], ['u3', -9.0, -3.1, 'tug', 1], ['u4', -10.9, -7.6, 'tug', 1], ['u5', -9.6, -7.9, 'tug'],
   ['m0', -9.6, -9.0, 'tug'], ['m1', -8.0, -10.8, 'tug'], ['m2', -8.0, -12.5, 'tug'], ['m3', -12.0, -9.4, 'tug', 1], ['m4', -12.0, -12.4, 'tug', 1],
   ['b0', -8.0, -13.8, 'tug'], ['b1', -9.5, -14.6, 'tug'], ['b2', -12.0, -14.8, 'tug', 1], ['b3', -6.9, -15.2, 'tug', 1],
 ]);
-const BRD_EDGES_SHIP = V2ON ? 'c3-a1 c3-f0 c3-f1 f1-sb f1-f2 sb-su su-sq sq-q1 q1-p1 p1-v1 v1-ck su-r1 sq-r1 r1-r2 f2-k1 k1-kL k1-kR k1-k2 k2-kL k2-kR k2-k3 k3-h0 h0-h1 h1-hL h1-hR h1-h2 h2-hP1 h2-hP2 '
-  : 'l0-c1 l0-sf sf-st st-d1 d1-d2 d2-d3 d3-ck d1-dd dd-rd rd-rr l0-e1 e1-e2 c1-c2 c1-g1 c1-s1 c2-c3 c3-c4 c3-a1 c4-h0 h0-hL h0-hR h0-h1 hL-hP1 hR-hP2 h1-hP1 h1-hP2 h1-h2 h2-h3 h3-hA1 h3-hA2 ';
+const BRD_EDGES_SHIP = 'c3-a1 c3-f0 c3-f1 f1-sb f1-f2 sb-su su-sq sq-q1 q1-p1 p1-v1 v1-ck su-r1 sq-r1 r1-r2 f2-k1 k1-kL k1-kR k1-k2 k2-kL k2-kR k2-k3 k3-h0 h0-h1 h1-hL h1-hR h1-h2 h2-hP1 h2-hP2 ';
 const BRD_EDGES = BRD_EDGES_SHIP +
   'a1-a2 a2-t1 t1-u0 u0-u1 u0-u2 u0-u5 u1-u3 u2-u3 u2-u4 u2-u5 u4-u5 u5-m0 m0-m1 m0-m3 m1-m2 m3-m4 m4-m2 m2-b0 b0-b1 b0-b3 b1-b2';
 const BRD_NI = Object.fromEntries(BRD_NODES.map((n, i) => [n[0], i]));
@@ -608,8 +598,8 @@ function bdHolo() {
 function bdPlan() {
   if (!bdActive() && BRD.ph !== 'done') return null;
   const inTug = bdL(P.pos).x < -5.6, l = bdS(P.pos), o = AL_OFF;   // the plan is drawn in the ship's frame
-  let ship = { name: 'К-12 · рубка, коридор, шлюз, трюм', x0: -4, x1: 4, z0: -16, z1: 12, rooms: [[-2.6, -16, 2.6, -11.5], [-.75, -11.5, .75, -2.2], [-3.3, -7.25, -.86, -5.12], [-3.3, -2.2, 3.3, 11.8]] };
-  if (V2ON) {   // v2: the deck you are on, its rooms from 02s6 (and the lock on the lower deck)
+  let ship;
+  {   // the deck you are on, its rooms from 02s6 (and the lock on the lower deck)
     const up = l.y > (V2.D.low + V2.D.up) / 2, R = V2.R, rs = Object.values(R).filter(r => (r.y0 > 5) === up);
     ship = { name: up ? 'К-12 · верхняя палуба: мостик, каюты, машинное' : 'К-12 · нижняя палуба: шлюз, отсеки, трюм', x0: -6, x1: 6, z0: -49, z1: 35,
       rooms: rs.map(r => [-r.w, r.z0, r.w, r.z1]).concat(up ? [] : [[-3.48 + o.x, -7.25 + o.z, -.86 + o.x, -5.12 + o.z]]) };

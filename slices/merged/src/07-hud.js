@@ -299,7 +299,7 @@ function remoteCam(dt) {
   const back = dir.clone().negate().applyAxisAngle(V(0, 1, 0), RCAM.yaw);
   const inside = c.z < 13.6, hgt = (inside ? 3.9 : 4.6) + RCAM.pitch;
   const want = c.clone().addScaledVector(back, inside ? 3.0 : 3.8); want.y = c.y + hgt;
-  if (inside) { want.y = Math.min(want.y, V2ON ? 7.2 : 5.5); want.x = clamp(want.x, -3.3, 3.3); want.z = Math.max(want.z, -1.5); }
+  if (inside) { want.y = Math.min(want.y, 7.2); want.x = clamp(want.x, -3.3, 3.3); want.z = Math.max(want.z, -1.5); }
   const look = c.clone().addScaledVector(dir, 3.2); look.y = c.y + .7;
   const w = PORT_AT.clone().add(want), l = PORT_AT.clone().add(look);
   if (!RCAM.pos) { RCAM.pos = w.clone(); RCAM.look.copy(l); }

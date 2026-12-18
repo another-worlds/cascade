@@ -23,7 +23,7 @@ ok(!!V, 'window.__shipvis is there');
   ok(picks >= 2 + 5 + 6 + 2 + 1, 'tactile picks in the ship: ' + picks);
   // the K-12 v2 (06m ENGROOT, HOISTROOT, 06o): every lived-in thing is drawn, inside the room it belongs to, on its deck
   const V2 = s.V2;
-  if (V2 && V2.on) {
+  if (V2) {
     const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
     const want = { 'mod:': 'eng', 'fuse:': 'eng', 'relay:': 'eng', hoist: 'hold', coffee: 'rec', status: 'rec', lamp: 'quarters', shower: 'quarters', locker: 'bayM' };
     const bad = [];
