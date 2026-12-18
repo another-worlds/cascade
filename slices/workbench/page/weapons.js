@@ -1933,7 +1933,7 @@ const BAY_M = {
 };
 {
   const L = BAY.x1 - BAY.x0, cx = (BAY.x0 + BAY.x1) / 2, cz = (BAY.z0 + BAY.z1) / 2, W = BAY.z1 - BAY.z0, H = BAY.h;
-  box(L, .1, W, M.floor, cx, -.05, cz).receiveShadow = true; box(L, .2, W, M.wallDark, cx, H + .1, cz, scene, false);
+  box(L + .5, .1, W, M.floor, cx - .25, -.05, cz).receiveShadow = true;   // under the gate too: no gap to space box(L, .2, W, M.wallDark, cx, H + .1, cz, scene, false);
   box(L, H, .3, M.wallDark, cx, H / 2, BAY.z0 - .15); box(L, H, .3, M.wallDark, cx, H / 2, BAY.z1 + .15);
   // the far wall with the port, 5.4 × 4.4 m, and the port's armoured leaf that rises for a shot
   const px = BAY.x1 + .15, p0 = -3.2, p1 = 2.2, py0 = .3, py1 = 4.7;
@@ -1974,20 +1974,25 @@ const BOOTH = { x0: 14.6, x1: 17.9, z0: 1.95, z1: BAY.z1 - .02, h: 2.7 };
 {
   const B = BOOTH, cx = (B.x0 + B.x1) / 2, L = B.x1 - B.x0, D = B.z1 - B.z0;
   box(L, 1.0, .12, BAY_M.cart, cx, .5, B.z0); box(.12, 1.0, D, BAY_M.cart, B.x1, .5, (B.z0 + B.z1) / 2);   // low armoured walls: front and the downrange end
-  box(.12, 1.0, D - .9, BAY_M.cart, B.x0, .5, B.z1 - (D - .9) / 2);                                       // the entry end, with a 0.9 m opening at the front
+  // the entry end stays open: a person (0.6 m) walks in behind the pult
   box(L, B.h - 1.0, .04, GLASS_M, cx, 1.0 + (B.h - 1.0) / 2, B.z0, scene, false); box(.04, B.h - 1.0, D, GLASS_M, B.x1, 1.0 + (B.h - 1.0) / 2, (B.z0 + B.z1) / 2, scene, false);
   for (const x of [B.x0, B.x1]) box(.1, B.h, .1, M.frame, x, B.h / 2, B.z0); box(.1, B.h, .1, M.frame, B.x1, B.h / 2, B.z1);
   box(L + .1, .12, D + .1, M.frame, cx, B.h + .06, (B.z0 + B.z1) / 2); box(L - .2, .03, .12, M.lampC, cx, B.h - .02, (B.z0 + B.z1) / 2, scene, false);
-  solid(B.x0 - .06, B.x1 + .06, B.z0 - .08, B.z0 + .08); solid(B.x1 - .08, B.x1 + .08, B.z0, B.z1); solid(B.x0 - .08, B.x0 + .08, B.z0 + .9, B.z1);
+  solid(B.x0 - .06, B.x1 + .06, B.z0 - .08, B.z0 + .08); solid(B.x1 - .08, B.x1 + .08, B.z0, B.z1);
   const t = board(1.2, .16, 512, signDraw('ПОСТ ИСПЫТАНИЙ', 'стрельба только при опущенном стекле'), scene); t.position.set(B.x0 - .07, 2.25, (B.z0 + B.z1) / 2 + .2); t.rotation.y = -Math.PI / 2;
 }
-const PU = { x: (BOOTH.x0 + BOOTH.x1) / 2, z: BOOTH.z0 + .32 };
-box(2.6, .9, .5, M.paint, PU.x, .45, PU.z); { const top = box(2.66, .05, .56, M.black, PU.x, .93, PU.z + .02); top.rotation.x = .3; } solid(PU.x - 1.35, PU.x + 1.35, PU.z - .28, PU.z + .28);
+const PU = { x: BOOTH.x0 + .5 + 1.2, z: BOOTH.z0 + .32 };
+box(2.4, .9, .5, M.paint, PU.x, .45, PU.z); { const top = box(2.46, .05, .56, M.black, PU.x, .93, PU.z + .02); top.rotation.x = .3; } solid(PU.x - 1.25, PU.x + 1.25, PU.z - .28, PU.z + .28);
 const pultBtns = {};
 [['pult_mount', 'НА СТЕНД', 0x4f7c88], ['pult_test', 'ИСПЫТАНИЕ', 0x3c8c5a], ['pult_proof', 'ПРОБА 125%', 0xc23a2e], ['pult_stamp', 'КЛЕЙМО', 0xc9a14a], ['pult_back', 'НА СТАПЕЛЬ', 0x6b7a86]].forEach(([id, label, col], i) => {
-  const x = PU.x - 1.0 + i * .5; const m = cyl(.055, .05, std({ color: col, metalness: .3, roughness: .35, emissive: col, emissiveIntensity: .25 }), x, .99, PU.z + .02);
+  const x = PU.x - .96 + i * .48; const m = cyl(.055, .05, std({ color: col, metalness: .3, roughness: .35, emissive: col, emissiveIntensity: .25 }), x, .99, PU.z + .02);
   m.rotation.x = .3; pickable(m, id); pultBtns[id] = m; const b = board(.36, .07, 512, signDraw(label)); b.position.set(x, .96, PU.z + .2); b.rotation.x = -Math.PI / 2 + .3; scene.add(b);
 });
+// a spare pult outside the gate, in the shop: the same five buttons, for testing without walking into the bay
+{ const x = 11.45, z = -3.5; box(.5, 1.0, 1.5, M.paint, x, .5, z); { const top = box(.56, .05, 1.56, M.black, x - .02, 1.02, z); top.rotation.z = .3; } solid(x - .3, x + .3, z - .78, z + .78);
+  [['pult_mount', 0x4f7c88], ['pult_test', 0x3c8c5a], ['pult_proof', 0xc23a2e], ['pult_stamp', 0xc9a14a], ['pult_back', 0x6b7a86]].forEach(([id, col], i) => {
+    const m = cyl(.045, .05, std({ color: col, metalness: .3, roughness: .35, emissive: col, emissiveIntensity: .25 }), x - .04, 1.06, z + .56 - i * .28); m.rotation.z = .3; pickable(m, id); });
+  const t = board(.5, .12, 512, signDraw('ЗАПАСНОЙ ПУЛЬТ', 'стенд · испытание · проба · клеймо · стапель'), scene); t.position.set(x - .26, .82, z); t.rotation.y = -Math.PI / 2; }
 // the tablo hangs under the booth's roof over the front glass, facing the player at the pult
 const shipTablo = board(1.7, .62, 620, (g, w, h) => drawShipTablo(g, w, h)); shipTablo.position.set(PU.x, 2.3, BOOTH.z0 + .1);
 // light: the stand, the gates, the booth
