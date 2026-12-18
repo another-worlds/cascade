@@ -12,6 +12,8 @@
 //   pip.js    the wrist computer: forearm, device, a 1024x640 canvas drawn in a 512x320 layout
 // From Misha's ref-misha-combat-arcade.html: the trauma-squared camera shake and the red radial hit vignette.
 
+// the fight on foot rolls its own seeded dice (footReset(true) reseeds): one seed is one fight, for the tests and replays
+let FR = rng(7);
 const FGUN = { name: 'ПП-7 «Шмель»', dmg: 17, rpm: 880, mag: 32, spread: .019, recoil: .012, reload: 1.6, zoom: 2, range: 70 };
 const FOOT = { on: false, hp: 100, armor: 50, hurtT: 99, ammo: 32, mags: 3, reload: 0, cd: 0, ads: 0, adsWant: false, fire: false, bloom: 0,
   rp: 0, ry: 0, trauma: 0, hitF: 0, hurtYaw: 0, hurtK: 0, mark: 0, markKill: 0, wrist: 0, wristOn: false, black: 0, blackTxt: '', prompt: '',
@@ -309,6 +311,7 @@ function footExit() {
 }
 function footReset(full) {
   FOOT.hp = 100; FOOT.armor = 50; FOOT.hurtT = 99; FOOT.reload = 0; FOOT.cd = 0; FOOT.hitF = 0; FOOT.trauma = 0; FOOT.hurtK = 0; FOOT.down = false;
+  if (full) FR = rng(7 + (S.intN || 0) * 13);
   if (full) { FOOT.ammo = FGUN.mag; FOOT.mags = 3; FOOT.shots = FOOT.hits = FOOT.kills = FOOT.taken = 0; FOOT.seen.clear(); }
   FVM.gun.ind.redraw();
 }
@@ -336,7 +339,7 @@ function footCamera(dt) {
   camera.position.set(P.pos.x, P.pos.y + EYE + Math.sin(P.bob * 2) * .025 * k * (1 - FOOT.ads * .7), P.pos.z);
   FOOT.rp *= Math.exp(-dt * 9); FOOT.ry *= Math.exp(-dt * 9);
   const tr = FOOT.trauma * FOOT.trauma * .035;   // trauma squared (Misha's ref)
-  _fe.set(P.pitch + FOOT.rp + (Math.random() - .5) * tr, P.yaw + FOOT.ry + (Math.random() - .5) * tr, (Math.random() - .5) * tr * .6 - FSPR.rot.x.z * .03, 'YXZ');
+  _fe.set(P.pitch + FOOT.rp + (FR() - .5) * tr, P.yaw + FOOT.ry + (FR() - .5) * tr, (FR() - .5) * tr * .6 - FSPR.rot.x.z * .03, 'YXZ');
   camera.quaternion.setFromEuler(_fe);
   const fov = (FOOT.fov0 || 62) - 10 * smooth(FOOT.ads);
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -348,7 +351,7 @@ function footShoot() {
   const spread = FGUN.spread * (ads ? .45 : 1) * (1 + moving * .22) * (FOOT.wristOn ? 2 : 1) + FOOT.bloom;
   FOOT.bloom = Math.min(.05, FOOT.bloom + FGUN.recoil * .25);
   const o = _fa.copy(camera.position), d = _fb.set(0, 0, -1).applyQuaternion(camera.quaternion);
-  const r = spread * Math.sqrt(Math.random()), ph = Math.random() * Math.PI * 2;
+  const r = spread * Math.sqrt(FR()), ph = FR() * Math.PI * 2;
   const ux = _fc.set(1, 0, 0).applyQuaternion(camera.quaternion), uy = _fd.set(0, 1, 0).applyQuaternion(camera.quaternion);
   d.addScaledVector(ux, Math.cos(ph) * r).addScaledVector(uy, Math.sin(ph) * r).normalize();
   let t = footRay(o, d, FGUN.range), man = null, zone = '';
@@ -367,7 +370,7 @@ function footShoot() {
   FVM.gun.muzzle.updateWorldMatrix(true, false); const mz = FVM.gun.muzzle.getWorldPosition(_fe5); footVmToWorld(mz);
   footTracer(mz, hit, 0xffd080);
   if (man) fmHit(man, zone, FGUN.dmg, hit);
-  else if (t < FGUN.range) { footPuff(hit, 0xffc890, .28, .18); if (Math.random() < .25) footSfx('ric', hit); }
+  else if (t < FGUN.range) { footPuff(hit, 0xffc890, .28, .18); if (FR() < .25) footSfx('ric', hit); }
   for (const m of FOOT.men) if (m.st !== 'off' && m.st !== 'down' && m.pos.distanceTo(P.pos) < 16) fmHear(m);
   FOOT.shots++;
 }
@@ -388,8 +391,8 @@ function footGunTick(dt) {
   footShoot();
   // recoil: the view kicks up and a little sideways, part of it stays (fps4 recoilPitch / recoilYaw)
   const ads = FOOT.ads > .6;
-  FOOT.rp += FGUN.recoil * (ads ? .7 : 1); FOOT.ry += (Math.random() - .45) * FGUN.recoil * .5; P.pitch = clamp(P.pitch + FGUN.recoil * .22, -1.45, 1.45);
-  const k = ads ? .55 : 1, r = Math.random();
+  FOOT.rp += FGUN.recoil * (ads ? .7 : 1); FOOT.ry += (FR() - .45) * FGUN.recoil * .5; P.pitch = clamp(P.pitch + FGUN.recoil * .22, -1.45, 1.45);
+  const k = ads ? .55 : 1, r = FR();
   FSPR.pos.v.z += .9 * k; FSPR.rot.v.x += 5.5 * k; FSPR.rot.v.y += (r - .5) * 3 * k; FSPR.rot.v.z += (r - .5) * 3 * 1.4 * k;
   FOOT.flash = .045; FOOT.slide = 1; FOOT.trauma = Math.min(1, FOOT.trauma + .025);
   footSfx('smg');
@@ -438,7 +441,7 @@ function footVmTick(dt) {
   o.g.position.x += sp.x * .1 * ak; o.g.position.y += sp.y * .1 * ak; o.g.position.z += sp.z * .2;
   o.g.rotation.set(FVM.base.x + sr.x * .12 * ak, FVM.base.y + sr.y * .12 * ak, FVM.base.z + sr.z * .12, 'XYZ');
   o.bolt.position.z = Math.sin(Math.min(1, FOOT.slide) * Math.PI) * .028;
-  o.flash.visible = FOOT.flash > 0; if (o.flash.visible) { const s = .06 + Math.random() * .06; o.flash.scale.set(s, s, 1); o.flash.material.rotation = Math.random() * 6; }
+  o.flash.visible = FOOT.flash > 0; if (o.flash.visible) { const s = .06 + FR() * .06; o.flash.scale.set(s, s, 1); o.flash.material.rotation = FR() * 6; }
   FVM.fill.intensity = FOOT.flash > 0 ? 2.5 : 0;
   FOPT.mat.uniforms.uOn.value = smooth(clamp((FOOT.ads - .4) / .6, 0, 1));
   FOPT.mat.uniforms.uGlass.value = FGUN.zoom <= 1.5 ? 1 : 0;
@@ -511,7 +514,7 @@ function fmBark(m, kind, force) {
   if (!m.who || m.st === 'down' || m.st === 'off') return;
   if (!force && (now - FM_BARK.t < 2.2 || now - m.barkT < 5 || COMMS.q.length >= 2)) return;
   const L = FM_LINES[kind]; if (!L) return;
-  let s = L[Math.floor(Math.random() * L.length)];
+  let s = L[Math.floor(FR() * L.length)];
   if (kind === 'down') { const dn = FOOT.men.find(q => q.st === 'down' && q.downAt > now - 1.5); s = s.replace('{n}', dn ? dn.name : 'Наш'); }
   FM_BARK.t = now; m.barkT = now; radio(m.who, s);
 }
@@ -521,8 +524,8 @@ function fmAlert(m, why, from) {
   // raised by a mate on the radio: he says where the intruder was, so the man goes there and not to a stale point (before
   // ПВ-033 П0 nobody set it and the help ran to the world's origin)
   if (why === 'radio' && from && from.lastSeenAt > m.lastSeenAt) { m.lastSeen.copy(from.lastSeen); m.lastSeenAt = from.lastSeenAt; }
-  if (m.st === 'idle' || m.st === 'goto') { m.st = 'fight'; m.reT = 0; m.fireCd = .4 + Math.random() * .6; }
-  if (!was) { fmBark(m, why === 'hear' ? 'hear' : 'spot'); for (const o of FOOT.men) if (o !== m && o.st !== 'off' && o.st !== 'down' && !o.alert && o.pos.distanceTo(m.pos) < 14) later(.6 + Math.random(), () => fmAlert(o, 'radio', m)); }
+  if (m.st === 'idle' || m.st === 'goto') { m.st = 'fight'; m.reT = 0; m.fireCd = .4 + FR() * .6; }
+  if (!was) { fmBark(m, why === 'hear' ? 'hear' : 'spot'); for (const o of FOOT.men) if (o !== m && o.st !== 'off' && o.st !== 'down' && !o.alert && o.pos.distanceTo(m.pos) < 14) later(.6 + FR(), () => fmAlert(o, 'radio', m)); }
 }
 function fmHear(m) { if (!m.alert) { m.lastSeen.copy(P.pos); m.lastSeenAt = now - 3; fmAlert(m, 'hear'); } }
 function fmSee(m) {
@@ -568,7 +571,7 @@ function fmPick(m, retreat) {
   const N = FOOT.nav; let best = -1, bs = -1e9; const pe = _fb.set(P.pos.x, P.pos.y + 1.5, P.pos.z);
   for (let i = 0; i < N.nodes.length; i++) {
     const n = N.nodes[i]; if (!m.zones.includes(n.zone)) continue;
-    const d = n.w.distanceTo(P.pos); let s = Math.random() * 2;
+    const d = n.w.distanceTo(P.pos); let s = FR() * 2;
     const e = _fa.copy(n.w).setY(n.w.y + 1.5), dir = _fc.copy(pe).sub(e), dl = dir.length(); dir.divideScalar(dl || 1);
     const los = FOOT.on && footRay(e, dir, dl) >= dl - .05;
     if (retreat) s += (los ? -14 : 6) + Math.min(d, 14) * .8;
@@ -578,7 +581,7 @@ function fmPick(m, retreat) {
     s -= m.pos.distanceTo(n.w) * .25;
     if (s > bs) { bs = s; best = i; }
   }
-  if (best >= 0 && best !== m.goalN) { if (!retreat && Math.random() < .25) fmBark(m, 'flank'); fmGo(m, best); }
+  if (best >= 0 && best !== m.goalN) { if (!retreat && FR() < .25) fmBark(m, 'flank'); fmGo(m, best); }
 }
 function fmMove(m, dt, speed) {
   const N = FOOT.nav, W = FOOT.W;
@@ -596,11 +599,11 @@ function fmMove(m, dt, speed) {
 // a shot at you: aim error grows with distance, your speed, panic, being suppressed, not having seen you lately (fps4 enemyShoot)
 function fmShoot(m) {
   const c = Math.cos(m.yaw), s = Math.sin(m.yaw), o = _fa.set(m.pos.x + .17 * c - .72 * s, m.pos.y + 1.36, m.pos.z - .17 * s - .72 * c);
-  const aim = _fb.set(P.pos.x, P.pos.y + 1.0 + Math.random() * .6, P.pos.z), dist = o.distanceTo(aim);
+  const aim = _fb.set(P.pos.x, P.pos.y + 1.0 + FR() * .6, P.pos.z), dist = o.distanceTo(aim);
   let err = .03 + dist * .0016;
   err *= 1 + Math.min(1, FOOT.moveK) * .25; if (m.panic > 0) err *= 2.5; if (m.supp > 0) err *= 1.8; if (now - m.lastSeenAt > 1) err *= 1.6; if (m.spd > .5) err *= 1.5;
   const d = _fc.copy(aim).sub(o).normalize();
-  d.x += (Math.random() - .5) * 2 * err; d.y += (Math.random() - .5) * 2 * err * .7; d.z += (Math.random() - .5) * 2 * err; d.normalize();
+  d.x += (FR() - .5) * 2 * err; d.y += (FR() - .5) * 2 * err * .7; d.z += (FR() - .5) * 2 * err; d.normalize();
   const tw = footRay(o, d, 60);
   const tp = FOOT.on && !FOOT.down ? footRayCyl(o, d, P.pos.x, P.pos.z, .3, P.pos.y, P.pos.y + 1.8) : -1;
   const end = tp >= 0 && tp < tw ? tp : tw;
@@ -623,7 +626,7 @@ function fmHit(m, zone, dmg, at) {
   if (m.hp <= 0) return fmDown(m, wasYield);
   if (!m.alert) fmAlert(m, 'hit');
   if (m.st === 'yield') return;
-  if (d > 8 && Math.random() < .5) fmBark(m, 'hurt');
+  if (d > 8 && FR() < .5) fmBark(m, 'hurt');
   if (m.canYield && m.hp < m.hp0 * .35 && !FOOT.men.some(o => o !== m && (o.st === 'fight' || o.st === 'idle' || o.st === 'goto'))) fmYield(m);
 }
 // a man who had surrendered and was shot anyway: allowed and not punished, they are wanted men (CrimeStat in Star Citizen);
@@ -631,7 +634,7 @@ function fmHit(m, zone, dmg, at) {
 // The fact goes to the ship's log either way.
 function fmDown(m, wasYield) {
   if (wasYield) WEAR.push({ t: now, mod: 'enemy', dmg: 0, h: 0, src: 'добит сдавшийся: ' + m.name });
-  m.st = 'down'; m.hp = 0; m.fall = 0; m.fallDir = Math.random() < .5 ? 1 : -1; m.downAt = now; m.path = []; m.token = false;
+  m.st = 'down'; m.hp = 0; m.fall = 0; m.fallDir = FR() < .5 ? 1 : -1; m.downAt = now; m.path = []; m.token = false;
   FOOT.kills++; FOOT.markKill = .3; footSfx('body', m.pos);
   const mate = FOOT.men.find(o => o !== m && o.st === 'fight'); if (mate) later(.7, () => fmBark(mate, 'down'));
   bdEvent('down', m);
@@ -655,9 +658,9 @@ function fmTick(m, dt) {
     if (m.st === 'goto') { moving = !fmMove(m, dt, m.walk || 2.4); if (!moving) { m.st = 'idle'; if (m.onArrive) { const f = m.onArrive; m.onArrive = null; f(m); } } }
     wantYaw = moving ? m.moveYaw : (m.faceYaw !== undefined ? m.faceYaw : m.yaw);
   } else if (m.st === 'fight') {
-    if (m.hp < m.hp0 * .4 && !m.retreated) { m.retreated = true; m.panic = 3; fmBark(m, 'retreat'); fmPick(m, true); m.reT = 5 + Math.random() * 2; }
+    if (m.hp < m.hp0 * .4 && !m.retreated) { m.retreated = true; m.panic = 3; fmBark(m, 'retreat'); fmPick(m, true); m.reT = 5 + FR() * 2; }
     else if ((m.reT -= dt) <= 0) {
-      m.reT = 3.5 + Math.random() * 2.5;
+      m.reT = 3.5 + FR() * 2.5;
       if (!m.sees && now - m.lastSeenAt > 4) fmGo(m, fmNear(m.lastSeen, m.zones)); else fmPick(m, false);
     }
     moving = !fmMove(m, dt, m.sees ? 2.2 : 3.0);
@@ -666,10 +669,10 @@ function fmTick(m, dt) {
     m.fireCd -= dt; m.reloadT -= dt;
     const aimed = Math.abs(fWrap(wantYaw - m.yaw)) < .25;
     if (m.burst > 0) {
-      if ((m.burstT -= dt) <= 0) { if (m.sees) fmShoot(m); m.burst--; m.burstT = .13 + Math.random() * .05;
-        if (!m.burst) { m.token = false; m.fireCd = .8 + Math.random() * .7; if (++m.bursts % 4 === 0) { m.reloadT = 2; fmBark(m, 'reload'); } } }
+      if ((m.burstT -= dt) <= 0) { if (m.sees) fmShoot(m); m.burst--; m.burstT = .13 + FR() * .05;
+        if (!m.burst) { m.token = false; m.fireCd = .8 + FR() * .7; if (++m.bursts % 4 === 0) { m.reloadT = 2; fmBark(m, 'reload'); } } }
     } else if (m.sees && m.fireCd <= 0 && m.reloadT <= 0 && aimed && m.flinch <= .05 && FOOT.men.filter(o => o.token).length < FOOT.tokens) {
-      m.token = true; m.burst = 2 + (Math.random() < .5 ? 1 : 0); m.burstT = .05;
+      m.token = true; m.burst = 2 + (FR() < .5 ? 1 : 0); m.burstT = .05;
     }
   } else if (m.st === 'yield') { m.path = []; wantYaw = Math.atan2(-(P.pos.x - m.pos.x), -(P.pos.z - m.pos.z)); }
   const dy = fWrap(wantYaw - m.yaw);

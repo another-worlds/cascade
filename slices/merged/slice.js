@@ -5128,6 +5128,8 @@ function drawFrame() {
 
 // ---------- state ----------
 // ph: '' | 'warn' (the 30 s ultimatum) | 'fight' | 'over' (an outcome is set, the corridor comes back in a few seconds)
+// the fight's dice: seeded at each interception (S.cmbSeed, the debug hook may set it), so one seed is one fight
+let CR = rng(1);
 const CMB = { on: false, ph: '', t: 0, warn: 30, choice: '', armed: false, guard: false, pw: 'b', pip: { w: 2, s: 2, e: 2 }, pwF: 0, heat: 0, hot: false, fcd: 0, gun: 0,
   shield: 100, hull: 100, sinceHit: 99, trauma: 0, hitF: 0, shF: 0, tgt: null, shots: 0, hits: 0, outcome: '', overT: 0, big: '', bigT: 0,
   alarm: 0, said: {}, sim: null, visT: 0, pvT: 0, giveUp: 150, endAt: 0, resumed: false,
@@ -5273,7 +5275,7 @@ const PIR_DEF = [
 const PIRS = PIR_DEF.map(d => {
   const g = new T.Mesh(PIR_GEO[d.geo](), trafMat); g.visible = false; g.userData.cb = 1; g.frustumCulled = true; scene.add(g);
   const eng = d.eng.map(([x, y, z]) => lamp(g, x, y, z, 0xff7a30, d.id === 'tug' ? 4.5 : 4, 3));
-  const bea = blinker(g, d.bea[0], d.bea[1], d.bea[2], 0xe2574c, 1.1, Math.random(), 3);
+  const bea = blinker(g, d.bea[0], d.bea[1], d.bea[2], 0xe2574c, 1.1, CR(), 3);
   // navigation lights after the usual rule (red on the left, green on the right, white at the tail), so a pirate reads as a
   // ship at fight range and not as a dot (ПВ-033 Б-4); their size is held to a few pixels at any range in pirLights
   const nav = [lamp(g, -d.r * .62, d.r * .1, 0, 0xff3a2a, 1.2, 4), lamp(g, d.r * .62, d.r * .1, 0, 0x3aff7a, 1.2, 4), lamp(g, 0, d.r * .25, -d.r * .7, 0xffffff, 1.2, 3)];
@@ -5657,7 +5659,7 @@ function visorTick(dt) {
 function cmbHead(dt) {
   if (P.mode !== 'seat' || (!CMB.on && CMB.trauma <= 0)) return;
   const tr = CMB.trauma * CMB.trauma;
-  if (tr > 0) camera.position.add(_d.set((Math.random() - .5) * tr * .05, (Math.random() - .5) * tr * .04, (Math.random() - .5) * tr * .03).applyQuaternion(SHIP.quaternion));
+  if (tr > 0) camera.position.add(_d.set((CR() - .5) * tr * .05, (CR() - .5) * tr * .04, (CR() - .5) * tr * .03).applyQuaternion(SHIP.quaternion));
   if (CMB.on && flying()) camera.rotateZ(clamp(SH.ang.y * .05, -.05, .05)).rotateX(clamp(-SH.ang.x * .025, -.03, .03));
 }
 
@@ -5668,6 +5670,7 @@ function cmbSfx(n, pos) {
   try {
     if (n === 'pew') { tone(980, 260, .09, 'square', .035); burst(.06, 3200, .05, 'highpass'); }
     else if (n === 'foe') { tone(520, 140, .16, 'sawtooth', .05); burst(.1, 1600, .07, 'bandpass', 0, 2); }
+    else if (n === 'tele') { tone(900, 1400, .3, 'triangle', .035); }   // a pirate's guns charge: a burst follows in 0.4 s (ПВ-033 П1)
     else if (n === 'shieldHit') { tone(1500, 600, .2, 'sine', .08); burst(.15, 5000, .08, 'highpass'); }
     else if (n === 'hullHit') { tone(90, 34, .5, 'sine', .5); burst(.3, 500, .35, 'lowpass'); }
     else if (n === 'boom') { tone(70, 25, 1.4, 'sine', .7); burst(1.2, 300, .5, 'lowpass'); }
@@ -5691,19 +5694,21 @@ function cmbSfx(n, pos) {
 // ---------- the encounter ----------
 // called from startInterdict (06-flow) with S.interdict set up: the ring, its direction, the charge
 function cmbStart() {
+  CR = rng((S.cmbSeed || 1) + (S.trip === 'out' ? 0 : 101) + (S.intN = (S.intN || 0) + 1) * 17);
   Object.assign(CMB, { on: true, ph: 'warn', t: 0, choice: '', heat: 0, hot: false, fcd: 0, shield: 100 * MODS.shield.h, sinceHit: 99, trauma: .6, hitF: 0, shF: 0, tgt: null, outcome: '', overT: 0, said: {}, dropArm: false, resumed: false, lead: false });
   const F = _a.copy(S.interdict.dir), R = _b.copy(S.interdict.right), U = _c.copy(R).cross(F).normalize();
   for (const p of PIRS) {
-    p.hp = p.hp0; p.st = 'arrive'; p.t = 0; p.cdT = 1 + Math.random(); p.shot = 0; p.g.visible = true;
+    p.hp = p.hp0; p.st = 'arrive'; p.t = 0; p.cdT = 1 + CR(); p.shot = 0; p.g.visible = true;
     p.pos.copy(SHIP.position).addScaledVector(R, p.from[0]).addScaledVector(U, p.from[1]).addScaledVector(F, -p.from[2]);
     p.fwd.copy(SHIP.position).sub(p.pos).normalize(); p.vel.copy(SH.vel); p.spin.set(0, 0, 0);
     for (const e of p.eng) e.visible = true;
     pirOrient(p);
   }
-  CMB.tgt = PIRS[1];
+  CMB.tgt = null;   // the player picks (T or the nearest in the sight), the game does not (ПВ-033 П1)
+  CMB.tok = new Set(); CMB.down = 0;
   CMB.arcs.length = 0; CMB.cracks.length = 0; CMB.hm.k = '';
   for (const p of PIRS) { p.sh = p.sh0; p.sys = p.sys0; p.shT = 9; p.hitF = 0; }
-  radio('pirB', 'К-12, слушай сюда. Глушилка наша, сектор наш. Сбрось груз и лети куда летел. Тридцать секунд.', 'fight');
+  radio('pirB', 'К-12, слушай сюда. Глушилка наша, сектор наш. Сбрось груз: одну платформу из двух, и лети куда летел. Тридцать секунд.', 'fight');
   later(3, () => { if (CMB.on && CMB.ph !== 'over') radio('self', 'Нас выдернули из кванта. Три метки на радаре. Сокол остался у границы патруля.', 'fight'); });
   later(6.5, () => { if (CMB.on && CMB.ph === 'warn') say('Бежать: нос на зелёное кольцо · Сброс: B дважды · Бой: P или ЛКМ'); });
   play('warn');
@@ -5712,7 +5717,7 @@ function cmbStart() {
 function cmbFight(why) {
   if (!CMB.on || CMB.ph !== 'warn') return;
   CMB.ph = 'fight'; CMB.choice = why; CMB.fight0 = CMB.t;
-  for (const p of PIRS) if (pirAlive(p) && p.st !== 'disabled') { p.st = 'attack'; p.t = 0; p.cdT = .6 + Math.random() * .8; }
+  for (const p of PIRS) if (pirAlive(p) && p.st !== 'disabled') { p.st = 'attack'; p.t = 0; p.cdT = .6 + CR() * .8; }
   if (why === 'run') radio('pirB', 'Бежит! Шнырь, Ржавый, режьте ему движки. Груз не трогать!', 'fight');
   else if (why === 'arm') radio('pirS', 'Боцман, у него стволы! Он греет орудия!', 'fight');
   else if (why === 'shot') radio('pirR', 'Он стреляет! Ну всё, К-12, сам напросился.', 'fight');
@@ -5779,8 +5784,9 @@ function cmbHitShip(dmg, zi, src, at) {
   if (from) {
     const { a } = visDir(from), sh = CMB.shield > 0; CMB.arcs.push({ a, t: now, sh }); if (CMB.arcs.length > 8) CMB.arcs.shift();
     if (at) { const l = SHIP.worldToLocal(_c.copy(at)); CMB.face[Math.abs(l.x) * 2.2 > Math.abs(l.z + 2) ? (l.x > 0 ? 'r' : 'l') : (l.z < -2 ? 'f' : 'b')] = 1; }
-    if (!sh && CMB.hull < 60) CMB.cracks.push({ a, r: .18 + Math.random() * .22, s: CMB.cracks.length + 1 }); if (CMB.cracks.length > 9) CMB.cracks.shift();
+    if (!sh && CMB.hull < 60) CMB.cracks.push({ a, r: .18 + CR() * .22, s: CMB.cracks.length + 1 }); if (CMB.cracks.length > 9) CMB.cracks.shift();
   }
+  if (S.interdict) S.interdict.charge = Math.max(0, (S.interdict.charge || 0) - dmg * .004);   // a hit knocks the drive's charge back
   if (CMB.shield > 0) {
     CMB.shield = Math.max(0, CMB.shield - dmg * 1.6); CMB.shF = 1; CMB.trauma = Math.min(1, CMB.trauma + .12);
     cmbSfx('shieldHit', at);
@@ -5788,10 +5794,11 @@ function cmbHitShip(dmg, zi, src, at) {
     return;
   }
   CMB.trauma = Math.min(1, CMB.trauma + .3); CMB.hitF = 1; SHAKE = Math.max(SHAKE, .5);
-  CMB.hull = Math.max(8, CMB.hull - dmg * .6);
-  const z = ZONES[zi]; let r = Math.random(), mk = z.mods[z.mods.length - 1][0];
+  CMB.hull = Math.max(0, CMB.hull - dmg * .6);
+  if (CMB.hull <= 0 && MODS.engine.h > 0) { MODS.engine.h = 0; WEAR.push({ t: now, mod: 'engine', dmg, h: 0, src: 'корпус на нуле: обездвижен' }); say('Корпус пробит: К-12 обездвижен'); }
+  const z = ZONES[zi]; let r = CR(), mk = z.mods[z.mods.length - 1][0];
   for (const [k, w] of z.mods) { if (r < w) { mk = k; break; } r -= w; }
-  if (mk === 'gun') mk = Math.random() < .5 ? 'gunL' : 'gunR';
+  if (mk === 'gun') mk = CR() < .5 ? 'gunL' : 'gunR';
   const m = MODS[mk], was = m.h;
   m.h = Math.max(0, m.h - dmg / m.hp);
   WEAR.push({ t: now, mod: mk, dmg, h: +m.h.toFixed(3), src: src ? src.name : '' });
@@ -5814,16 +5821,24 @@ function pirSteer(p, aim, speed, dt) {
   p.vel.lerp(_b, 1 - Math.exp(-dt * 1.6));
 }
 function pirFire(p, dt) {
-  p.cdT -= dt; if (p.cdT > 0) return;
+  p.cdT -= dt;
+  const T_ = CMB.tok || (CMB.tok = new Set());
+  // a new burst: a token first (at most two pirates fire at once), and its telegraph in the last 0.4 s before it
+  if (p.shot % p.burst === 0 && !p.tele && p.cdT <= .4) {
+    if (!T_.has(p)) { if (T_.size >= 2) { p.cdT = Math.max(p.cdT, .3); return; } T_.add(p); }
+    p.tele = 1; cmbSfx('tele', p.pos); blastAt(_c.copy(p.pos).addScaledVector(p.fwd, p.r * .9), 3, .4, 0xff7040); p.cdT = Math.max(p.cdT, .4);
+  }
+  if (p.cdT > 0) return;
   // lead on the engine block
   SHIP.localToWorld(_c.copy(ENGINE_PT));
   leadPoint(p.pos, p.vel, _c, SH.vel, FOE_BOLT_V, p.aimP);
   _a.copy(p.aimP).sub(p.pos); const d = _a.length(); _a.divideScalar(d);
   if (p.fwd.angleTo(_a) > .07 || d > 800) { p.cdT = .05; return; }
   _b.copy(p.pos).addScaledVector(p.fwd, p.r * .9);
-  boltAdd(BOLTS.theirs, _b, _d.copy(_a).multiplyScalar(FOE_BOLT_V).add(p.vel), 2.2, p.dmg, p);
+  boltAdd(BOLTS.theirs, _b, _d.copy(_a).multiplyScalar(FOE_BOLT_V).add(p.vel), 2.2, p.dmg * 1.8, p);   // x1.8: at most two guns fire at a time, the pressure on a passive pilot stays (П1)
   cmbSfx('foe', p.pos);
-  p.shot++; p.cdT = p.shot % p.burst === 0 ? p.cd + 1.1 + Math.random() * .6 : p.cd;
+  p.tele = 0; p.shot++; p.cdT = p.shot % p.burst === 0 ? p.cd + 1.1 + CR() * .6 : p.cd;
+  if (p.shot % p.burst === 0 && CMB.tok) CMB.tok.delete(p);   // the burst is over: the token goes back
 }
 function pirTick(p, dt) {
   if (bdPirTick(p, dt)) return;
@@ -5842,7 +5857,7 @@ function pirTick(p, dt) {
       if (d < 80) p.st = 'hold';
     }
   } else if (p.st === 'attack' || p.st === 'break') {
-    if ((p.jitT -= dt) <= 0) { p.jitT = 1.2; p.jit.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(80); }
+    if ((p.jitT -= dt) <= 0) { p.jitT = 1.2; p.jit.set(CR() - .5, CR() - .5, CR() - .5).multiplyScalar(80); }
     // past 650 m a fighter burns its boost to close in: the fight stays at 200-600 m, where a pirate reads as a ship (ПВ-033 Б-4)
     const far = p.pos.distanceTo(ship), speed = Math.max(p.sp, SH.vel.length() + 60) * (far > 650 && p.id !== 'tug' ? 1.45 : 1);
     SHIP.localToWorld(_c.copy(ENGINE_PT));
@@ -5858,7 +5873,7 @@ function pirTick(p, dt) {
         pirSteer(p, _d, speed, dt);
         // jinking: a sideways weave the lead cannot know about (a pilot, not a drone)
         _a.set(0, 1, 0).cross(p.fwd).normalize(); p.vel.addScaledVector(_a, Math.sin(p.t * 2.3 + p.r * 7) * 140 * dt);
-        if (p.pos.distanceTo(ship) < 170) { p.st = 'break'; p.t = 0; p.brk = (p.brk || V()).copy(p.fwd).add(_a.set(Math.random() - .5, Math.random() * .6, Math.random() - .5).multiplyScalar(1.6)).normalize(); }
+        if (p.pos.distanceTo(ship) < 170) { p.st = 'break'; p.t = 0; p.brk = (p.brk || V()).copy(p.fwd).add(_a.set(CR() - .5, CR() * .6, CR() - .5).multiplyScalar(1.6)).normalize(); }
       }
       pirFire(p, dt);
     } else {
@@ -5896,7 +5911,7 @@ function pirTick(p, dt) {
   } else if (p.st === 'disabled') {
     p.vel.multiplyScalar(Math.exp(-dt * .05));
     p.g.rotateX(p.spin.x * dt).rotateY(p.spin.y * dt).rotateZ(p.spin.z * dt);
-    if (Math.random() < dt * 2.5) blastAt(_a.copy(p.pos).add(_b.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(p.r * 1.4)), 2.2, .25, 0xffd27a);
+    if (CR() < dt * 2.5) blastAt(_a.copy(p.pos).add(_b.set(CR() - .5, CR() - .5, CR() - .5).multiplyScalar(p.r * 1.4)), 2.2, .25, 0xffd27a);
   }
   p.pos.addScaledVector(p.vel, dt);
   if (p.st !== 'disabled') pirOrient(p);
@@ -5909,7 +5924,7 @@ function pirTick(p, dt) {
 function pirLights(p) {
   const d = p.pos.distanceTo(camera.position), px = .0105 * d;   // ~9 px on a 1080 px frame at 62° vertical
   const eOn = p.st !== 'disabled' && p.st !== 'gone';
-  for (const e of p.eng) { e.visible = eOn; if (eOn) { const k = Math.max((p.id === 'tug' ? 4.5 : 4), px * 1.2) * (.8 + .4 * Math.random()); e.scale.set(k, k, 1); } }
+  for (const e of p.eng) { e.visible = eOn; if (eOn) { const k = Math.max((p.id === 'tug' ? 4.5 : 4), px * 1.2) * (.8 + .4 * CR()); e.scale.set(k, k, 1); } }
   for (const [i, l] of p.nav.entries()) { l.visible = eOn; if (eOn) { const k = Math.max(1.2, px * (i === 2 ? .6 : .8)) * (i < 2 ? 1 : (now % 1.2 < .15 ? 1.3 : .7)); l.scale.set(k, k, 1); } }
   const bk = Math.max(1.1, px); p.bea.scale.set(bk, bk, 1);
 }
@@ -5939,14 +5954,18 @@ function cmbHitMark(k) {
 }
 function pirDisable(p) {
   p.st = 'disabled'; p.t = 0; p.hp = Math.max(1, p.hp);
-  p.spin.set((Math.random() - .5) * .5, (Math.random() - .5) * .4, (Math.random() - .5) * .7);
+  p.spin.set((CR() - .5) * .5, (CR() - .5) * .4, (CR() - .5) * .7);
   p.vel.multiplyScalar(.35);
   blastAt(p.pos, 26, .9, 0xffa040); cmbSfx('boom', p.pos); CMB.trauma = Math.min(1, CMB.trauma + .25);
   WEAR.push({ t: now, mod: 'enemy', dmg: 0, h: 0, src: p.name + ': без хода' });
   if (CMB.tgt === p) CMB.tgt = null;
   radio(p.who, p.id === 'tug' ? 'Двигатели встали! Глушилка легла! Вытаскивайте!' : 'Движок встал! Боцман, я дрейфую!');
+  if (CMB.tok) CMB.tok.delete(p);
+  CMB.down = (CMB.down || 0) + 1;
   if (CMB.ph === 'fight' || CMB.ph === 'warn') {
-    if (p.id === 'tug') radio('pirS', 'Боцман встал! Уходим, сам выберется.'); else radio('pirB', 'Уходим! Бросай его, живой останется.');
+    const broken = p.id === 'tug' || CMB.down >= 2;   // morale: the leader down, or two of three
+    if (!broken) { radio('pirB', p.name + ' встал! Не отступать, режьте ему движки!', 'fight'); if (CMB.ph === 'warn') cmbFight('shot'); return; }
+    if (p.id === 'tug') radio('pirS', 'Боцман встал! Глушилки нет, уходим, сам выберется.'); else radio('pirB', 'Уходим! Бросай их, живы останутся.');
     for (const q of PIRS) if (q !== p && pirAlive(q) && q.st !== 'disabled') { q.st = 'leave'; q.t = 0; }
     cmbEnd('win');
   }
@@ -6095,7 +6114,9 @@ function cmbTick(dt) {
 }
 // the charge of the corridor drive while held, called by interdictTick (06-flow)
 function cmbCharge(I, dt) {
-  const rate = MODS.engine.h <= 0 ? 0 : PIP_E.chg[CMB.pip.e] / 10;
+  const lead = PIRS[0], field = lead && pirAlive(lead) && lead.st !== 'disabled' && lead.st !== 'leave' && lead.pos.distanceTo(SHIP.position) < 2500;
+  I.field = field;   // the interdiction field of the leader's emitter (ПВ-033, решение 2): shoot him down or get 2.5 km away
+  const rate = MODS.engine.h <= 0 ? 0 : PIP_E.chg[CMB.pip.e] / 10 * (field ? .5 : 1);
   I.charge = clamp(I.charge + (I.inCone && rate ? dt * rate : -dt / 14), 0, 1);
   if (I.charge >= 1 && CMB.ph !== 'over') {
     radio('pirB', 'Ушёл, зараза. В другой раз.');
@@ -6182,6 +6203,8 @@ if (typeof window !== 'undefined') window.__combat = {
 //   pip.js    the wrist computer: forearm, device, a 1024x640 canvas drawn in a 512x320 layout
 // From Misha's ref-misha-combat-arcade.html: the trauma-squared camera shake and the red radial hit vignette.
 
+// the fight on foot rolls its own seeded dice (footReset(true) reseeds): one seed is one fight, for the tests and replays
+let FR = rng(7);
 const FGUN = { name: 'ПП-7 «Шмель»', dmg: 17, rpm: 880, mag: 32, spread: .019, recoil: .012, reload: 1.6, zoom: 2, range: 70 };
 const FOOT = { on: false, hp: 100, armor: 50, hurtT: 99, ammo: 32, mags: 3, reload: 0, cd: 0, ads: 0, adsWant: false, fire: false, bloom: 0,
   rp: 0, ry: 0, trauma: 0, hitF: 0, hurtYaw: 0, hurtK: 0, mark: 0, markKill: 0, wrist: 0, wristOn: false, black: 0, blackTxt: '', prompt: '',
@@ -6479,6 +6502,7 @@ function footExit() {
 }
 function footReset(full) {
   FOOT.hp = 100; FOOT.armor = 50; FOOT.hurtT = 99; FOOT.reload = 0; FOOT.cd = 0; FOOT.hitF = 0; FOOT.trauma = 0; FOOT.hurtK = 0; FOOT.down = false;
+  if (full) FR = rng(7 + (S.intN || 0) * 13);
   if (full) { FOOT.ammo = FGUN.mag; FOOT.mags = 3; FOOT.shots = FOOT.hits = FOOT.kills = FOOT.taken = 0; FOOT.seen.clear(); }
   FVM.gun.ind.redraw();
 }
@@ -6506,7 +6530,7 @@ function footCamera(dt) {
   camera.position.set(P.pos.x, P.pos.y + EYE + Math.sin(P.bob * 2) * .025 * k * (1 - FOOT.ads * .7), P.pos.z);
   FOOT.rp *= Math.exp(-dt * 9); FOOT.ry *= Math.exp(-dt * 9);
   const tr = FOOT.trauma * FOOT.trauma * .035;   // trauma squared (Misha's ref)
-  _fe.set(P.pitch + FOOT.rp + (Math.random() - .5) * tr, P.yaw + FOOT.ry + (Math.random() - .5) * tr, (Math.random() - .5) * tr * .6 - FSPR.rot.x.z * .03, 'YXZ');
+  _fe.set(P.pitch + FOOT.rp + (FR() - .5) * tr, P.yaw + FOOT.ry + (FR() - .5) * tr, (FR() - .5) * tr * .6 - FSPR.rot.x.z * .03, 'YXZ');
   camera.quaternion.setFromEuler(_fe);
   const fov = (FOOT.fov0 || 62) - 10 * smooth(FOOT.ads);
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -6518,7 +6542,7 @@ function footShoot() {
   const spread = FGUN.spread * (ads ? .45 : 1) * (1 + moving * .22) * (FOOT.wristOn ? 2 : 1) + FOOT.bloom;
   FOOT.bloom = Math.min(.05, FOOT.bloom + FGUN.recoil * .25);
   const o = _fa.copy(camera.position), d = _fb.set(0, 0, -1).applyQuaternion(camera.quaternion);
-  const r = spread * Math.sqrt(Math.random()), ph = Math.random() * Math.PI * 2;
+  const r = spread * Math.sqrt(FR()), ph = FR() * Math.PI * 2;
   const ux = _fc.set(1, 0, 0).applyQuaternion(camera.quaternion), uy = _fd.set(0, 1, 0).applyQuaternion(camera.quaternion);
   d.addScaledVector(ux, Math.cos(ph) * r).addScaledVector(uy, Math.sin(ph) * r).normalize();
   let t = footRay(o, d, FGUN.range), man = null, zone = '';
@@ -6537,7 +6561,7 @@ function footShoot() {
   FVM.gun.muzzle.updateWorldMatrix(true, false); const mz = FVM.gun.muzzle.getWorldPosition(_fe5); footVmToWorld(mz);
   footTracer(mz, hit, 0xffd080);
   if (man) fmHit(man, zone, FGUN.dmg, hit);
-  else if (t < FGUN.range) { footPuff(hit, 0xffc890, .28, .18); if (Math.random() < .25) footSfx('ric', hit); }
+  else if (t < FGUN.range) { footPuff(hit, 0xffc890, .28, .18); if (FR() < .25) footSfx('ric', hit); }
   for (const m of FOOT.men) if (m.st !== 'off' && m.st !== 'down' && m.pos.distanceTo(P.pos) < 16) fmHear(m);
   FOOT.shots++;
 }
@@ -6558,8 +6582,8 @@ function footGunTick(dt) {
   footShoot();
   // recoil: the view kicks up and a little sideways, part of it stays (fps4 recoilPitch / recoilYaw)
   const ads = FOOT.ads > .6;
-  FOOT.rp += FGUN.recoil * (ads ? .7 : 1); FOOT.ry += (Math.random() - .45) * FGUN.recoil * .5; P.pitch = clamp(P.pitch + FGUN.recoil * .22, -1.45, 1.45);
-  const k = ads ? .55 : 1, r = Math.random();
+  FOOT.rp += FGUN.recoil * (ads ? .7 : 1); FOOT.ry += (FR() - .45) * FGUN.recoil * .5; P.pitch = clamp(P.pitch + FGUN.recoil * .22, -1.45, 1.45);
+  const k = ads ? .55 : 1, r = FR();
   FSPR.pos.v.z += .9 * k; FSPR.rot.v.x += 5.5 * k; FSPR.rot.v.y += (r - .5) * 3 * k; FSPR.rot.v.z += (r - .5) * 3 * 1.4 * k;
   FOOT.flash = .045; FOOT.slide = 1; FOOT.trauma = Math.min(1, FOOT.trauma + .025);
   footSfx('smg');
@@ -6608,7 +6632,7 @@ function footVmTick(dt) {
   o.g.position.x += sp.x * .1 * ak; o.g.position.y += sp.y * .1 * ak; o.g.position.z += sp.z * .2;
   o.g.rotation.set(FVM.base.x + sr.x * .12 * ak, FVM.base.y + sr.y * .12 * ak, FVM.base.z + sr.z * .12, 'XYZ');
   o.bolt.position.z = Math.sin(Math.min(1, FOOT.slide) * Math.PI) * .028;
-  o.flash.visible = FOOT.flash > 0; if (o.flash.visible) { const s = .06 + Math.random() * .06; o.flash.scale.set(s, s, 1); o.flash.material.rotation = Math.random() * 6; }
+  o.flash.visible = FOOT.flash > 0; if (o.flash.visible) { const s = .06 + FR() * .06; o.flash.scale.set(s, s, 1); o.flash.material.rotation = FR() * 6; }
   FVM.fill.intensity = FOOT.flash > 0 ? 2.5 : 0;
   FOPT.mat.uniforms.uOn.value = smooth(clamp((FOOT.ads - .4) / .6, 0, 1));
   FOPT.mat.uniforms.uGlass.value = FGUN.zoom <= 1.5 ? 1 : 0;
@@ -6681,7 +6705,7 @@ function fmBark(m, kind, force) {
   if (!m.who || m.st === 'down' || m.st === 'off') return;
   if (!force && (now - FM_BARK.t < 2.2 || now - m.barkT < 5 || COMMS.q.length >= 2)) return;
   const L = FM_LINES[kind]; if (!L) return;
-  let s = L[Math.floor(Math.random() * L.length)];
+  let s = L[Math.floor(FR() * L.length)];
   if (kind === 'down') { const dn = FOOT.men.find(q => q.st === 'down' && q.downAt > now - 1.5); s = s.replace('{n}', dn ? dn.name : 'Наш'); }
   FM_BARK.t = now; m.barkT = now; radio(m.who, s);
 }
@@ -6691,8 +6715,8 @@ function fmAlert(m, why, from) {
   // raised by a mate on the radio: he says where the intruder was, so the man goes there and not to a stale point (before
   // ПВ-033 П0 nobody set it and the help ran to the world's origin)
   if (why === 'radio' && from && from.lastSeenAt > m.lastSeenAt) { m.lastSeen.copy(from.lastSeen); m.lastSeenAt = from.lastSeenAt; }
-  if (m.st === 'idle' || m.st === 'goto') { m.st = 'fight'; m.reT = 0; m.fireCd = .4 + Math.random() * .6; }
-  if (!was) { fmBark(m, why === 'hear' ? 'hear' : 'spot'); for (const o of FOOT.men) if (o !== m && o.st !== 'off' && o.st !== 'down' && !o.alert && o.pos.distanceTo(m.pos) < 14) later(.6 + Math.random(), () => fmAlert(o, 'radio', m)); }
+  if (m.st === 'idle' || m.st === 'goto') { m.st = 'fight'; m.reT = 0; m.fireCd = .4 + FR() * .6; }
+  if (!was) { fmBark(m, why === 'hear' ? 'hear' : 'spot'); for (const o of FOOT.men) if (o !== m && o.st !== 'off' && o.st !== 'down' && !o.alert && o.pos.distanceTo(m.pos) < 14) later(.6 + FR(), () => fmAlert(o, 'radio', m)); }
 }
 function fmHear(m) { if (!m.alert) { m.lastSeen.copy(P.pos); m.lastSeenAt = now - 3; fmAlert(m, 'hear'); } }
 function fmSee(m) {
@@ -6738,7 +6762,7 @@ function fmPick(m, retreat) {
   const N = FOOT.nav; let best = -1, bs = -1e9; const pe = _fb.set(P.pos.x, P.pos.y + 1.5, P.pos.z);
   for (let i = 0; i < N.nodes.length; i++) {
     const n = N.nodes[i]; if (!m.zones.includes(n.zone)) continue;
-    const d = n.w.distanceTo(P.pos); let s = Math.random() * 2;
+    const d = n.w.distanceTo(P.pos); let s = FR() * 2;
     const e = _fa.copy(n.w).setY(n.w.y + 1.5), dir = _fc.copy(pe).sub(e), dl = dir.length(); dir.divideScalar(dl || 1);
     const los = FOOT.on && footRay(e, dir, dl) >= dl - .05;
     if (retreat) s += (los ? -14 : 6) + Math.min(d, 14) * .8;
@@ -6748,7 +6772,7 @@ function fmPick(m, retreat) {
     s -= m.pos.distanceTo(n.w) * .25;
     if (s > bs) { bs = s; best = i; }
   }
-  if (best >= 0 && best !== m.goalN) { if (!retreat && Math.random() < .25) fmBark(m, 'flank'); fmGo(m, best); }
+  if (best >= 0 && best !== m.goalN) { if (!retreat && FR() < .25) fmBark(m, 'flank'); fmGo(m, best); }
 }
 function fmMove(m, dt, speed) {
   const N = FOOT.nav, W = FOOT.W;
@@ -6766,11 +6790,11 @@ function fmMove(m, dt, speed) {
 // a shot at you: aim error grows with distance, your speed, panic, being suppressed, not having seen you lately (fps4 enemyShoot)
 function fmShoot(m) {
   const c = Math.cos(m.yaw), s = Math.sin(m.yaw), o = _fa.set(m.pos.x + .17 * c - .72 * s, m.pos.y + 1.36, m.pos.z - .17 * s - .72 * c);
-  const aim = _fb.set(P.pos.x, P.pos.y + 1.0 + Math.random() * .6, P.pos.z), dist = o.distanceTo(aim);
+  const aim = _fb.set(P.pos.x, P.pos.y + 1.0 + FR() * .6, P.pos.z), dist = o.distanceTo(aim);
   let err = .03 + dist * .0016;
   err *= 1 + Math.min(1, FOOT.moveK) * .25; if (m.panic > 0) err *= 2.5; if (m.supp > 0) err *= 1.8; if (now - m.lastSeenAt > 1) err *= 1.6; if (m.spd > .5) err *= 1.5;
   const d = _fc.copy(aim).sub(o).normalize();
-  d.x += (Math.random() - .5) * 2 * err; d.y += (Math.random() - .5) * 2 * err * .7; d.z += (Math.random() - .5) * 2 * err; d.normalize();
+  d.x += (FR() - .5) * 2 * err; d.y += (FR() - .5) * 2 * err * .7; d.z += (FR() - .5) * 2 * err; d.normalize();
   const tw = footRay(o, d, 60);
   const tp = FOOT.on && !FOOT.down ? footRayCyl(o, d, P.pos.x, P.pos.z, .3, P.pos.y, P.pos.y + 1.8) : -1;
   const end = tp >= 0 && tp < tw ? tp : tw;
@@ -6793,7 +6817,7 @@ function fmHit(m, zone, dmg, at) {
   if (m.hp <= 0) return fmDown(m, wasYield);
   if (!m.alert) fmAlert(m, 'hit');
   if (m.st === 'yield') return;
-  if (d > 8 && Math.random() < .5) fmBark(m, 'hurt');
+  if (d > 8 && FR() < .5) fmBark(m, 'hurt');
   if (m.canYield && m.hp < m.hp0 * .35 && !FOOT.men.some(o => o !== m && (o.st === 'fight' || o.st === 'idle' || o.st === 'goto'))) fmYield(m);
 }
 // a man who had surrendered and was shot anyway: allowed and not punished, they are wanted men (CrimeStat in Star Citizen);
@@ -6801,7 +6825,7 @@ function fmHit(m, zone, dmg, at) {
 // The fact goes to the ship's log either way.
 function fmDown(m, wasYield) {
   if (wasYield) WEAR.push({ t: now, mod: 'enemy', dmg: 0, h: 0, src: 'добит сдавшийся: ' + m.name });
-  m.st = 'down'; m.hp = 0; m.fall = 0; m.fallDir = Math.random() < .5 ? 1 : -1; m.downAt = now; m.path = []; m.token = false;
+  m.st = 'down'; m.hp = 0; m.fall = 0; m.fallDir = FR() < .5 ? 1 : -1; m.downAt = now; m.path = []; m.token = false;
   FOOT.kills++; FOOT.markKill = .3; footSfx('body', m.pos);
   const mate = FOOT.men.find(o => o !== m && o.st === 'fight'); if (mate) later(.7, () => fmBark(mate, 'down'));
   bdEvent('down', m);
@@ -6825,9 +6849,9 @@ function fmTick(m, dt) {
     if (m.st === 'goto') { moving = !fmMove(m, dt, m.walk || 2.4); if (!moving) { m.st = 'idle'; if (m.onArrive) { const f = m.onArrive; m.onArrive = null; f(m); } } }
     wantYaw = moving ? m.moveYaw : (m.faceYaw !== undefined ? m.faceYaw : m.yaw);
   } else if (m.st === 'fight') {
-    if (m.hp < m.hp0 * .4 && !m.retreated) { m.retreated = true; m.panic = 3; fmBark(m, 'retreat'); fmPick(m, true); m.reT = 5 + Math.random() * 2; }
+    if (m.hp < m.hp0 * .4 && !m.retreated) { m.retreated = true; m.panic = 3; fmBark(m, 'retreat'); fmPick(m, true); m.reT = 5 + FR() * 2; }
     else if ((m.reT -= dt) <= 0) {
-      m.reT = 3.5 + Math.random() * 2.5;
+      m.reT = 3.5 + FR() * 2.5;
       if (!m.sees && now - m.lastSeenAt > 4) fmGo(m, fmNear(m.lastSeen, m.zones)); else fmPick(m, false);
     }
     moving = !fmMove(m, dt, m.sees ? 2.2 : 3.0);
@@ -6836,10 +6860,10 @@ function fmTick(m, dt) {
     m.fireCd -= dt; m.reloadT -= dt;
     const aimed = Math.abs(fWrap(wantYaw - m.yaw)) < .25;
     if (m.burst > 0) {
-      if ((m.burstT -= dt) <= 0) { if (m.sees) fmShoot(m); m.burst--; m.burstT = .13 + Math.random() * .05;
-        if (!m.burst) { m.token = false; m.fireCd = .8 + Math.random() * .7; if (++m.bursts % 4 === 0) { m.reloadT = 2; fmBark(m, 'reload'); } } }
+      if ((m.burstT -= dt) <= 0) { if (m.sees) fmShoot(m); m.burst--; m.burstT = .13 + FR() * .05;
+        if (!m.burst) { m.token = false; m.fireCd = .8 + FR() * .7; if (++m.bursts % 4 === 0) { m.reloadT = 2; fmBark(m, 'reload'); } } }
     } else if (m.sees && m.fireCd <= 0 && m.reloadT <= 0 && aimed && m.flinch <= .05 && FOOT.men.filter(o => o.token).length < FOOT.tokens) {
-      m.token = true; m.burst = 2 + (Math.random() < .5 ? 1 : 0); m.burstT = .05;
+      m.token = true; m.burst = 2 + (FR() < .5 ? 1 : 0); m.burstT = .05;
     }
   } else if (m.st === 'yield') { m.path = []; wantYaw = Math.atan2(-(P.pos.x - m.pos.x), -(P.pos.z - m.pos.z)); }
   const dy = fWrap(wantYaw - m.yaw);
@@ -7378,7 +7402,7 @@ function boardFrame(dt) {
     }
   } else if (BRD.ph === 'cut') {
     BRD.cutT += dt;
-    if (Math.random() < dt * 14) { const p = bdW(-1.0, 1.6 + Math.random() * 1.4, BRD_ALZ - .5 + Math.random()); footPuff(p, 0xffd27a, .18, .12); if (Math.random() < .3) footSfx('cut', p); }
+    if (FR() < dt * 14) { const p = bdW(-1.0, 1.6 + FR() * 1.4, BRD_ALZ - .5 + FR()); footPuff(p, 0xffd27a, .18, .12); if (FR() < .3) footSfx('cut', p); }
     if (BRD.cutT > 3.5) { BRD.ph = 'fight'; BRD.t = 0; S.boarding.state = 'fight'; bdBoardersGo(); play('door', bdW(-.8, 2.2, BRD_ALZ)); }
   } else if (BRD.ph === 'undock') {
     const hatchShut = !SH.al || (SH.al.outer.k || 0) < .05;
@@ -7522,7 +7546,7 @@ function boardCheckpoint(cp) {
     tug.pos.copy(SHIP.position).addScaledVector(R, -140).addScaledVector(F, 60);
     for (const p of PIRS) if (p !== tug) p.pos.addScaledVector(F, 1);
     CMB.ph = 'fight'; CMB.fight0 = CMB.t;
-    pirDisable(PIRS[1]);
+    pirDisable(PIRS[1]); pirDisable(PIRS[2]);   // two of three down: the group breaks (ПВ-033 П1), «Жадный» gives up
     if (BRD.ph === 'offer') { bdAccept(); BRD.dockDur = .05; }
   } else {
     tug.pos.copy(SHIP.position).addScaledVector(R, -60);

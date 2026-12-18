@@ -499,7 +499,7 @@ function boardFrame(dt) {
     }
   } else if (BRD.ph === 'cut') {
     BRD.cutT += dt;
-    if (Math.random() < dt * 14) { const p = bdW(-1.0, 1.6 + Math.random() * 1.4, BRD_ALZ - .5 + Math.random()); footPuff(p, 0xffd27a, .18, .12); if (Math.random() < .3) footSfx('cut', p); }
+    if (FR() < dt * 14) { const p = bdW(-1.0, 1.6 + FR() * 1.4, BRD_ALZ - .5 + FR()); footPuff(p, 0xffd27a, .18, .12); if (FR() < .3) footSfx('cut', p); }
     if (BRD.cutT > 3.5) { BRD.ph = 'fight'; BRD.t = 0; S.boarding.state = 'fight'; bdBoardersGo(); play('door', bdW(-.8, 2.2, BRD_ALZ)); }
   } else if (BRD.ph === 'undock') {
     const hatchShut = !SH.al || (SH.al.outer.k || 0) < .05;
@@ -643,7 +643,7 @@ function boardCheckpoint(cp) {
     tug.pos.copy(SHIP.position).addScaledVector(R, -140).addScaledVector(F, 60);
     for (const p of PIRS) if (p !== tug) p.pos.addScaledVector(F, 1);
     CMB.ph = 'fight'; CMB.fight0 = CMB.t;
-    pirDisable(PIRS[1]);
+    pirDisable(PIRS[1]); pirDisable(PIRS[2]);   // two of three down: the group breaks (ПВ-033 П1), «Жадный» gives up
     if (BRD.ph === 'offer') { bdAccept(); BRD.dockDur = .05; }
   } else {
     tug.pos.copy(SHIP.position).addScaledVector(R, -60);

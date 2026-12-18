@@ -21,6 +21,8 @@
 
 // ---------- state ----------
 // ph: '' | 'warn' (the 30 s ultimatum) | 'fight' | 'over' (an outcome is set, the corridor comes back in a few seconds)
+// the fight's dice: seeded at each interception (S.cmbSeed, the debug hook may set it), so one seed is one fight
+let CR = rng(1);
 const CMB = { on: false, ph: '', t: 0, warn: 30, choice: '', armed: false, guard: false, pw: 'b', pip: { w: 2, s: 2, e: 2 }, pwF: 0, heat: 0, hot: false, fcd: 0, gun: 0,
   shield: 100, hull: 100, sinceHit: 99, trauma: 0, hitF: 0, shF: 0, tgt: null, shots: 0, hits: 0, outcome: '', overT: 0, big: '', bigT: 0,
   alarm: 0, said: {}, sim: null, visT: 0, pvT: 0, giveUp: 150, endAt: 0, resumed: false,
@@ -166,7 +168,7 @@ const PIR_DEF = [
 const PIRS = PIR_DEF.map(d => {
   const g = new T.Mesh(PIR_GEO[d.geo](), trafMat); g.visible = false; g.userData.cb = 1; g.frustumCulled = true; scene.add(g);
   const eng = d.eng.map(([x, y, z]) => lamp(g, x, y, z, 0xff7a30, d.id === 'tug' ? 4.5 : 4, 3));
-  const bea = blinker(g, d.bea[0], d.bea[1], d.bea[2], 0xe2574c, 1.1, Math.random(), 3);
+  const bea = blinker(g, d.bea[0], d.bea[1], d.bea[2], 0xe2574c, 1.1, CR(), 3);
   // navigation lights after the usual rule (red on the left, green on the right, white at the tail), so a pirate reads as a
   // ship at fight range and not as a dot (ПВ-033 Б-4); their size is held to a few pixels at any range in pirLights
   const nav = [lamp(g, -d.r * .62, d.r * .1, 0, 0xff3a2a, 1.2, 4), lamp(g, d.r * .62, d.r * .1, 0, 0x3aff7a, 1.2, 4), lamp(g, 0, d.r * .25, -d.r * .7, 0xffffff, 1.2, 3)];
@@ -550,7 +552,7 @@ function visorTick(dt) {
 function cmbHead(dt) {
   if (P.mode !== 'seat' || (!CMB.on && CMB.trauma <= 0)) return;
   const tr = CMB.trauma * CMB.trauma;
-  if (tr > 0) camera.position.add(_d.set((Math.random() - .5) * tr * .05, (Math.random() - .5) * tr * .04, (Math.random() - .5) * tr * .03).applyQuaternion(SHIP.quaternion));
+  if (tr > 0) camera.position.add(_d.set((CR() - .5) * tr * .05, (CR() - .5) * tr * .04, (CR() - .5) * tr * .03).applyQuaternion(SHIP.quaternion));
   if (CMB.on && flying()) camera.rotateZ(clamp(SH.ang.y * .05, -.05, .05)).rotateX(clamp(-SH.ang.x * .025, -.03, .03));
 }
 
@@ -561,6 +563,7 @@ function cmbSfx(n, pos) {
   try {
     if (n === 'pew') { tone(980, 260, .09, 'square', .035); burst(.06, 3200, .05, 'highpass'); }
     else if (n === 'foe') { tone(520, 140, .16, 'sawtooth', .05); burst(.1, 1600, .07, 'bandpass', 0, 2); }
+    else if (n === 'tele') { tone(900, 1400, .3, 'triangle', .035); }   // a pirate's guns charge: a burst follows in 0.4 s (ПВ-033 П1)
     else if (n === 'shieldHit') { tone(1500, 600, .2, 'sine', .08); burst(.15, 5000, .08, 'highpass'); }
     else if (n === 'hullHit') { tone(90, 34, .5, 'sine', .5); burst(.3, 500, .35, 'lowpass'); }
     else if (n === 'boom') { tone(70, 25, 1.4, 'sine', .7); burst(1.2, 300, .5, 'lowpass'); }
@@ -584,19 +587,21 @@ function cmbSfx(n, pos) {
 // ---------- the encounter ----------
 // called from startInterdict (06-flow) with S.interdict set up: the ring, its direction, the charge
 function cmbStart() {
+  CR = rng((S.cmbSeed || 1) + (S.trip === 'out' ? 0 : 101) + (S.intN = (S.intN || 0) + 1) * 17);
   Object.assign(CMB, { on: true, ph: 'warn', t: 0, choice: '', heat: 0, hot: false, fcd: 0, shield: 100 * MODS.shield.h, sinceHit: 99, trauma: .6, hitF: 0, shF: 0, tgt: null, outcome: '', overT: 0, said: {}, dropArm: false, resumed: false, lead: false });
   const F = _a.copy(S.interdict.dir), R = _b.copy(S.interdict.right), U = _c.copy(R).cross(F).normalize();
   for (const p of PIRS) {
-    p.hp = p.hp0; p.st = 'arrive'; p.t = 0; p.cdT = 1 + Math.random(); p.shot = 0; p.g.visible = true;
+    p.hp = p.hp0; p.st = 'arrive'; p.t = 0; p.cdT = 1 + CR(); p.shot = 0; p.g.visible = true;
     p.pos.copy(SHIP.position).addScaledVector(R, p.from[0]).addScaledVector(U, p.from[1]).addScaledVector(F, -p.from[2]);
     p.fwd.copy(SHIP.position).sub(p.pos).normalize(); p.vel.copy(SH.vel); p.spin.set(0, 0, 0);
     for (const e of p.eng) e.visible = true;
     pirOrient(p);
   }
-  CMB.tgt = PIRS[1];
+  CMB.tgt = null;   // the player picks (T or the nearest in the sight), the game does not (ПВ-033 П1)
+  CMB.tok = new Set(); CMB.down = 0;
   CMB.arcs.length = 0; CMB.cracks.length = 0; CMB.hm.k = '';
   for (const p of PIRS) { p.sh = p.sh0; p.sys = p.sys0; p.shT = 9; p.hitF = 0; }
-  radio('pirB', 'К-12, слушай сюда. Глушилка наша, сектор наш. Сбрось груз и лети куда летел. Тридцать секунд.', 'fight');
+  radio('pirB', 'К-12, слушай сюда. Глушилка наша, сектор наш. Сбрось груз: одну платформу из двух, и лети куда летел. Тридцать секунд.', 'fight');
   later(3, () => { if (CMB.on && CMB.ph !== 'over') radio('self', 'Нас выдернули из кванта. Три метки на радаре. Сокол остался у границы патруля.', 'fight'); });
   later(6.5, () => { if (CMB.on && CMB.ph === 'warn') say('Бежать: нос на зелёное кольцо · Сброс: B дважды · Бой: P или ЛКМ'); });
   play('warn');
@@ -605,7 +610,7 @@ function cmbStart() {
 function cmbFight(why) {
   if (!CMB.on || CMB.ph !== 'warn') return;
   CMB.ph = 'fight'; CMB.choice = why; CMB.fight0 = CMB.t;
-  for (const p of PIRS) if (pirAlive(p) && p.st !== 'disabled') { p.st = 'attack'; p.t = 0; p.cdT = .6 + Math.random() * .8; }
+  for (const p of PIRS) if (pirAlive(p) && p.st !== 'disabled') { p.st = 'attack'; p.t = 0; p.cdT = .6 + CR() * .8; }
   if (why === 'run') radio('pirB', 'Бежит! Шнырь, Ржавый, режьте ему движки. Груз не трогать!', 'fight');
   else if (why === 'arm') radio('pirS', 'Боцман, у него стволы! Он греет орудия!', 'fight');
   else if (why === 'shot') radio('pirR', 'Он стреляет! Ну всё, К-12, сам напросился.', 'fight');
@@ -672,8 +677,9 @@ function cmbHitShip(dmg, zi, src, at) {
   if (from) {
     const { a } = visDir(from), sh = CMB.shield > 0; CMB.arcs.push({ a, t: now, sh }); if (CMB.arcs.length > 8) CMB.arcs.shift();
     if (at) { const l = SHIP.worldToLocal(_c.copy(at)); CMB.face[Math.abs(l.x) * 2.2 > Math.abs(l.z + 2) ? (l.x > 0 ? 'r' : 'l') : (l.z < -2 ? 'f' : 'b')] = 1; }
-    if (!sh && CMB.hull < 60) CMB.cracks.push({ a, r: .18 + Math.random() * .22, s: CMB.cracks.length + 1 }); if (CMB.cracks.length > 9) CMB.cracks.shift();
+    if (!sh && CMB.hull < 60) CMB.cracks.push({ a, r: .18 + CR() * .22, s: CMB.cracks.length + 1 }); if (CMB.cracks.length > 9) CMB.cracks.shift();
   }
+  if (S.interdict) S.interdict.charge = Math.max(0, (S.interdict.charge || 0) - dmg * .004);   // a hit knocks the drive's charge back
   if (CMB.shield > 0) {
     CMB.shield = Math.max(0, CMB.shield - dmg * 1.6); CMB.shF = 1; CMB.trauma = Math.min(1, CMB.trauma + .12);
     cmbSfx('shieldHit', at);
@@ -681,10 +687,11 @@ function cmbHitShip(dmg, zi, src, at) {
     return;
   }
   CMB.trauma = Math.min(1, CMB.trauma + .3); CMB.hitF = 1; SHAKE = Math.max(SHAKE, .5);
-  CMB.hull = Math.max(8, CMB.hull - dmg * .6);
-  const z = ZONES[zi]; let r = Math.random(), mk = z.mods[z.mods.length - 1][0];
+  CMB.hull = Math.max(0, CMB.hull - dmg * .6);
+  if (CMB.hull <= 0 && MODS.engine.h > 0) { MODS.engine.h = 0; WEAR.push({ t: now, mod: 'engine', dmg, h: 0, src: 'корпус на нуле: обездвижен' }); say('Корпус пробит: К-12 обездвижен'); }
+  const z = ZONES[zi]; let r = CR(), mk = z.mods[z.mods.length - 1][0];
   for (const [k, w] of z.mods) { if (r < w) { mk = k; break; } r -= w; }
-  if (mk === 'gun') mk = Math.random() < .5 ? 'gunL' : 'gunR';
+  if (mk === 'gun') mk = CR() < .5 ? 'gunL' : 'gunR';
   const m = MODS[mk], was = m.h;
   m.h = Math.max(0, m.h - dmg / m.hp);
   WEAR.push({ t: now, mod: mk, dmg, h: +m.h.toFixed(3), src: src ? src.name : '' });
@@ -707,16 +714,24 @@ function pirSteer(p, aim, speed, dt) {
   p.vel.lerp(_b, 1 - Math.exp(-dt * 1.6));
 }
 function pirFire(p, dt) {
-  p.cdT -= dt; if (p.cdT > 0) return;
+  p.cdT -= dt;
+  const T_ = CMB.tok || (CMB.tok = new Set());
+  // a new burst: a token first (at most two pirates fire at once), and its telegraph in the last 0.4 s before it
+  if (p.shot % p.burst === 0 && !p.tele && p.cdT <= .4) {
+    if (!T_.has(p)) { if (T_.size >= 2) { p.cdT = Math.max(p.cdT, .3); return; } T_.add(p); }
+    p.tele = 1; cmbSfx('tele', p.pos); blastAt(_c.copy(p.pos).addScaledVector(p.fwd, p.r * .9), 3, .4, 0xff7040); p.cdT = Math.max(p.cdT, .4);
+  }
+  if (p.cdT > 0) return;
   // lead on the engine block
   SHIP.localToWorld(_c.copy(ENGINE_PT));
   leadPoint(p.pos, p.vel, _c, SH.vel, FOE_BOLT_V, p.aimP);
   _a.copy(p.aimP).sub(p.pos); const d = _a.length(); _a.divideScalar(d);
   if (p.fwd.angleTo(_a) > .07 || d > 800) { p.cdT = .05; return; }
   _b.copy(p.pos).addScaledVector(p.fwd, p.r * .9);
-  boltAdd(BOLTS.theirs, _b, _d.copy(_a).multiplyScalar(FOE_BOLT_V).add(p.vel), 2.2, p.dmg, p);
+  boltAdd(BOLTS.theirs, _b, _d.copy(_a).multiplyScalar(FOE_BOLT_V).add(p.vel), 2.2, p.dmg * 1.8, p);   // x1.8: at most two guns fire at a time, the pressure on a passive pilot stays (П1)
   cmbSfx('foe', p.pos);
-  p.shot++; p.cdT = p.shot % p.burst === 0 ? p.cd + 1.1 + Math.random() * .6 : p.cd;
+  p.tele = 0; p.shot++; p.cdT = p.shot % p.burst === 0 ? p.cd + 1.1 + CR() * .6 : p.cd;
+  if (p.shot % p.burst === 0 && CMB.tok) CMB.tok.delete(p);   // the burst is over: the token goes back
 }
 function pirTick(p, dt) {
   if (bdPirTick(p, dt)) return;
@@ -735,7 +750,7 @@ function pirTick(p, dt) {
       if (d < 80) p.st = 'hold';
     }
   } else if (p.st === 'attack' || p.st === 'break') {
-    if ((p.jitT -= dt) <= 0) { p.jitT = 1.2; p.jit.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(80); }
+    if ((p.jitT -= dt) <= 0) { p.jitT = 1.2; p.jit.set(CR() - .5, CR() - .5, CR() - .5).multiplyScalar(80); }
     // past 650 m a fighter burns its boost to close in: the fight stays at 200-600 m, where a pirate reads as a ship (ПВ-033 Б-4)
     const far = p.pos.distanceTo(ship), speed = Math.max(p.sp, SH.vel.length() + 60) * (far > 650 && p.id !== 'tug' ? 1.45 : 1);
     SHIP.localToWorld(_c.copy(ENGINE_PT));
@@ -751,7 +766,7 @@ function pirTick(p, dt) {
         pirSteer(p, _d, speed, dt);
         // jinking: a sideways weave the lead cannot know about (a pilot, not a drone)
         _a.set(0, 1, 0).cross(p.fwd).normalize(); p.vel.addScaledVector(_a, Math.sin(p.t * 2.3 + p.r * 7) * 140 * dt);
-        if (p.pos.distanceTo(ship) < 170) { p.st = 'break'; p.t = 0; p.brk = (p.brk || V()).copy(p.fwd).add(_a.set(Math.random() - .5, Math.random() * .6, Math.random() - .5).multiplyScalar(1.6)).normalize(); }
+        if (p.pos.distanceTo(ship) < 170) { p.st = 'break'; p.t = 0; p.brk = (p.brk || V()).copy(p.fwd).add(_a.set(CR() - .5, CR() * .6, CR() - .5).multiplyScalar(1.6)).normalize(); }
       }
       pirFire(p, dt);
     } else {
@@ -789,7 +804,7 @@ function pirTick(p, dt) {
   } else if (p.st === 'disabled') {
     p.vel.multiplyScalar(Math.exp(-dt * .05));
     p.g.rotateX(p.spin.x * dt).rotateY(p.spin.y * dt).rotateZ(p.spin.z * dt);
-    if (Math.random() < dt * 2.5) blastAt(_a.copy(p.pos).add(_b.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(p.r * 1.4)), 2.2, .25, 0xffd27a);
+    if (CR() < dt * 2.5) blastAt(_a.copy(p.pos).add(_b.set(CR() - .5, CR() - .5, CR() - .5).multiplyScalar(p.r * 1.4)), 2.2, .25, 0xffd27a);
   }
   p.pos.addScaledVector(p.vel, dt);
   if (p.st !== 'disabled') pirOrient(p);
@@ -802,7 +817,7 @@ function pirTick(p, dt) {
 function pirLights(p) {
   const d = p.pos.distanceTo(camera.position), px = .0105 * d;   // ~9 px on a 1080 px frame at 62° vertical
   const eOn = p.st !== 'disabled' && p.st !== 'gone';
-  for (const e of p.eng) { e.visible = eOn; if (eOn) { const k = Math.max((p.id === 'tug' ? 4.5 : 4), px * 1.2) * (.8 + .4 * Math.random()); e.scale.set(k, k, 1); } }
+  for (const e of p.eng) { e.visible = eOn; if (eOn) { const k = Math.max((p.id === 'tug' ? 4.5 : 4), px * 1.2) * (.8 + .4 * CR()); e.scale.set(k, k, 1); } }
   for (const [i, l] of p.nav.entries()) { l.visible = eOn; if (eOn) { const k = Math.max(1.2, px * (i === 2 ? .6 : .8)) * (i < 2 ? 1 : (now % 1.2 < .15 ? 1.3 : .7)); l.scale.set(k, k, 1); } }
   const bk = Math.max(1.1, px); p.bea.scale.set(bk, bk, 1);
 }
@@ -832,14 +847,18 @@ function cmbHitMark(k) {
 }
 function pirDisable(p) {
   p.st = 'disabled'; p.t = 0; p.hp = Math.max(1, p.hp);
-  p.spin.set((Math.random() - .5) * .5, (Math.random() - .5) * .4, (Math.random() - .5) * .7);
+  p.spin.set((CR() - .5) * .5, (CR() - .5) * .4, (CR() - .5) * .7);
   p.vel.multiplyScalar(.35);
   blastAt(p.pos, 26, .9, 0xffa040); cmbSfx('boom', p.pos); CMB.trauma = Math.min(1, CMB.trauma + .25);
   WEAR.push({ t: now, mod: 'enemy', dmg: 0, h: 0, src: p.name + ': без хода' });
   if (CMB.tgt === p) CMB.tgt = null;
   radio(p.who, p.id === 'tug' ? 'Двигатели встали! Глушилка легла! Вытаскивайте!' : 'Движок встал! Боцман, я дрейфую!');
+  if (CMB.tok) CMB.tok.delete(p);
+  CMB.down = (CMB.down || 0) + 1;
   if (CMB.ph === 'fight' || CMB.ph === 'warn') {
-    if (p.id === 'tug') radio('pirS', 'Боцман встал! Уходим, сам выберется.'); else radio('pirB', 'Уходим! Бросай его, живой останется.');
+    const broken = p.id === 'tug' || CMB.down >= 2;   // morale: the leader down, or two of three
+    if (!broken) { radio('pirB', p.name + ' встал! Не отступать, режьте ему движки!', 'fight'); if (CMB.ph === 'warn') cmbFight('shot'); return; }
+    if (p.id === 'tug') radio('pirS', 'Боцман встал! Глушилки нет, уходим, сам выберется.'); else radio('pirB', 'Уходим! Бросай их, живы останутся.');
     for (const q of PIRS) if (q !== p && pirAlive(q) && q.st !== 'disabled') { q.st = 'leave'; q.t = 0; }
     cmbEnd('win');
   }
@@ -988,7 +1007,9 @@ function cmbTick(dt) {
 }
 // the charge of the corridor drive while held, called by interdictTick (06-flow)
 function cmbCharge(I, dt) {
-  const rate = MODS.engine.h <= 0 ? 0 : PIP_E.chg[CMB.pip.e] / 10;
+  const lead = PIRS[0], field = lead && pirAlive(lead) && lead.st !== 'disabled' && lead.st !== 'leave' && lead.pos.distanceTo(SHIP.position) < 2500;
+  I.field = field;   // the interdiction field of the leader's emitter (ПВ-033, решение 2): shoot him down or get 2.5 km away
+  const rate = MODS.engine.h <= 0 ? 0 : PIP_E.chg[CMB.pip.e] / 10 * (field ? .5 : 1);
   I.charge = clamp(I.charge + (I.inCone && rate ? dt * rate : -dt / 14), 0, 1);
   if (I.charge >= 1 && CMB.ph !== 'over') {
     radio('pirB', 'Ушёл, зараза. В другой раз.');
