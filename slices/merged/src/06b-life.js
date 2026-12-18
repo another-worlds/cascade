@@ -147,10 +147,10 @@ function lifeTick(dt) {
   LOCK.k = lerp(LOCK.k, LOCK.open ? 1 : 0, 1 - Math.exp(-dt * 7)); SH.props.locker.rotation.y = LOCK.k * 1.65; SH.props.suit.visible = LOCK.k > .05;
   // the reading lamp
   SH.props.lamp.intensity = LAMP.on ? 1.3 : 0; SH.props.lampMesh.material.color.set(0xffe0b0).multiplyScalar(LAMP.on ? 2.2 : .3);
-  if ((STATUS.t -= dt) <= 0) { STATUS.t = 1; if (camera.position.distanceTo(SHIP.localToWorld(V(2, 2.6, -11))) < 9) SH.statusMesh.userData.tex.redraw(); }
+  if ((STATUS.t -= dt) <= 0) { STATUS.t = 1; if (camera.position.distanceTo(SHIP.localToWorld(relocP('status', V(2, 2.6, -11)))) < 9) SH.statusMesh.userData.tex.redraw(); }
   // sound loops tied to the hab
   if (A.ctx && A.loops.shower) {
-    const sp = SHIP.localToWorld(V(2.7, 2.3, -2.95)), ds = camera.position.distanceTo(sp);
+    const sp = SHIP.localToWorld(relocP('wash', V(2.7, 2.3, -2.95))), ds = camera.position.distanceTo(sp);
     if (A.showerPan && A.showerPan.positionX) { A.showerPan.positionX.value = sp.x; A.showerPan.positionY.value = sp.y; A.showerPan.positionZ.value = sp.z; }
     setLoop('shower', SHOWER.k * .09 * clamp(1 - ds / 9, 0, 1), 2600);
   }

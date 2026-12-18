@@ -134,8 +134,13 @@ function alTick(dt) {
 // the living deck; three fuses each. A hit on life support or the engine blows a fuse in Б or А; you pull the dead one and a
 // spare goes in (click). A relay lever cuts its whole zone.
 const ENG = { mods: [], relay: null, wearSeen: 0 };
+// built in the old ship's coordinates inside ENGROOT; on the K-12 v2 ENGROOT carries the whole room of racks into the upper deck's
+// engineering, aft of the coolers, either side of the power plant (06o, the move of the lived-in things, 18.12)
+const ENG_OFF = V2ON ? V(0, 6.86, 15.6) : V(0, 0, 0);
+const ENGROOT = new T.Group(); ENGROOT.position.copy(ENG_OFF); ENGROOT.userData.v2keep = 1; SHIP.add(ENGROOT);
+const engP = v => v.add(ENG_OFF);   // a point of the racks in the ship's frame
 (() => {
-  const g = SHIP;
+  const g = ENGROOT;
   const red = std({ color: 0xa8322a, roughness: .5, metalness: .25 }), body = std({ color: 0x5b636b, metalness: .6, roughness: .45 }), face = std({ color: 0x2e3439, metalness: .5, roughness: .5 });
   const frame = [], rails = [], backs = [];
   for (const s of [-1, 1]) {
@@ -145,7 +150,7 @@ const ENG = { mods: [], relay: null, wearSeen: 0 };
     for (const y of [1.3, 2.98]) rails.push([SXU, sxM(s * 3.62, y, 10, .52, .08, 3.36)]);
   }
   sxMerge(backs, M.dark, g); sxMerge(frame, M.steel, g); sxMerge(rails, red, g);   // red rails: the engineering zone's colour
-  SOL.push({ x0: 3.3, x1: 3.95, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }, { x0: -3.95, x1: -3.3, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 });
+  for (const b of [{ x0: 3.3, x1: 3.95, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }, { x0: -3.95, x1: -3.3, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }]) (V2ON ? V2.sol : SOL).push(V2ON ? { x0: b.x0, x1: b.x1, y0: b.y0 + ENG_OFF.y, y1: b.y1 + ENG_OFF.y, z0: b.z0 + ENG_OFF.z, z1: b.z1 + ENG_OFF.z } : b);
   for (const [s, z] of [[-1, 10], [1, 10]]) screen(g, 1.5, .2, 384, 52, (c, w, h) => label(c, w, h, 'МАШИННОЕ · СМЕННЫЕ МОДУЛИ', { size: 28, bg: '#a8322a', fg: '#f4efe4', font: FT }), V(s * 3.345, 3.13, z), -s * Math.PI / 2);
   const DEF = [['engine', -1, 8.9, 'МД-40', 'ГЛАВНЫЙ ДВИГАТЕЛЬ'], ['shield', -1, 10.0, 'ГЩ-2', 'ГЕНЕРАТОР ЩИТА'],
     ['life', 1, 8.9, 'ЖО-3', 'ЖИЗНЕОБЕСПЕЧЕНИЕ'], ['gunL', 1, 10.0, 'ОП-Л', 'ОРУДИЕ ЛЕВОЕ · ПИТАНИЕ'], ['gunR', 1, 11.1, 'ОП-П', 'ОРУДИЕ ПРАВОЕ · ПИТАНИЕ']];
@@ -181,17 +186,17 @@ const ENG = { mods: [], relay: null, wearSeen: 0 };
     return { lever, on: true, k: 1, fuses };
   });
   // a spares shelf under the box: three fuses in a tray and a spare module crate on the floor
-  slab(-3.88, -3.4, 1.27, 1.6, 10.62, 11.6, M.dark);
+  slab(-3.88, -3.4, 1.27, 1.6, 10.62, 11.6, M.dark, g);
   { const sp = new T.Group(); sp.position.set(-3.5, 1.62, 11.1); g.add(sp); for (let i = 0; i < 5; i++) { const f = cyl(.022, .022, .07, glow(0x7fd8a0, .6), 10, sp); f.rotation.x = Math.PI / 2; f.position.set(0, .02, -.2 + i * .1); } }
 })();
-function modToggle(e) { e.want = e.want ? 0 : 1; e.t = 0; play(e.want ? 'locker' : 'lock', SHIP.localToWorld(e.g.position.clone()));
+function modToggle(e) { e.want = e.want ? 0 : 1; e.t = 0; play(e.want ? 'locker' : 'lock', e.g.getWorldPosition(V()));
   say(e.want ? 'Модуль ' + e.id + ' расфиксирован и выдвинут. Замена из запаса — в следующей волне' : 'Модуль на месте, защёлки закрыты'); }
 function fuseBlow(k, why) { const r = ENG.relay && ENG.relay[k]; if (!r) return false; const f = r.fuses.find(q => q.ok); if (!f) return false;
-  f.ok = false; f.t = 0; play('thud', SHIP.localToWorld(V(-3.4, 2.1, 11.1))); shipFx(V(-3.35, 2.1, 11.1 + (k ? .24 : -.24)), V(1, .3, 0).normalize());   // ship space, like the scar pool
+  f.ok = false; f.t = 0; play('thud', SHIP.localToWorld(engP(V(-3.4, 2.1, 11.1)))); shipFx(engP(V(-3.35, 2.1, 11.1 + (k ? .24 : -.24))), V(1, .3, 0).normalize());   // ship space, like the scar pool
   if (why) say('Сгорел предохранитель в реле ' + (k ? 'Б (жилой)' : 'А (трюм)') + ': ' + why); return true; }
 function fuseFix(k, i) { const f = ENG.relay[k].fuses[i]; if (f.ok) { play('click'); return say('Предохранитель исправен'); }
-  f.ok = true; f.t = 0; play('clamp', SHIP.localToWorld(V(-3.4, 2.1, 11.1))); say('Предохранитель заменён из запаса'); }
-function relayFlip(k) { const r = ENG.relay[k]; r.on = !r.on; play('switch', SHIP.localToWorld(V(-3.4, 2.3, 11.1))); say('Реле ' + (k ? 'Б' : 'А') + (r.on ? ': включено' : ': отключено, ' + (k ? 'жилой отсек' : 'трюм') + ' без света')); }
+  f.ok = true; f.t = 0; play('clamp', SHIP.localToWorld(engP(V(-3.4, 2.1, 11.1)))); say('Предохранитель заменён из запаса'); }
+function relayFlip(k) { const r = ENG.relay[k]; r.on = !r.on; play('switch', SHIP.localToWorld(engP(V(-3.4, 2.3, 11.1)))); say('Реле ' + (k ? 'Б' : 'А') + (r.on ? ': включено' : ': отключено, ' + (k ? 'жилой отсек' : 'трюм') + ' без света')); }
 function engTick(dt) {
   for (const e of ENG.mods) {
     e.t = Math.min(1, e.t + dt / .55);
@@ -200,7 +205,7 @@ function engTick(dt) {
     const md = typeof MODS !== 'undefined' && MODS[e.id], h = md ? md.h : 1;
     if (Math.abs(h - e.lastH) > .004) { e.lastH = h; e.scr.userData.tex.redraw(); }
     e.led.material.color.set(h > .6 ? 0x7fd8a0 : h > .3 ? 0xf0b22e : 0xe2574c).multiplyScalar(h > .3 || (now * 3) % 1 < .5 ? 2.2 : .3);
-    if (h < .3 && Math.random() < dt * .6) shipFx(V(e.x0 - e.s * .3, 2.1, e.g.position.z), V(-e.s, .4, 0).normalize());
+    if (h < .3 && Math.random() < dt * .6) shipFx(engP(V(e.x0 - e.s * .3, 2.1, e.g.position.z)), V(-e.s, .4, 0).normalize());
   }
   for (const r of ENG.relay || []) {
     r.k += ((r.on ? 1 : 0) - r.k) * Math.min(1, dt * 18); r.lever.rotation.z = lerp(-.7, .7, r.k);
@@ -216,6 +221,9 @@ function engTick(dt) {
 
 // ---------- a working hold (Т20, Т2): wall racks with strapped crates and a net, D-rings, a hoist over the walkway ----------
 const HOIST = { z: 1.2, want: 1.2, sw: 0, swV: 0, btnK: 0 };
+// the hoist in HOISTROOT: on the K-12 v2 it runs under the hold's roof over the walkway between the pallet rows (06o)
+const HOIST_OFF = V2ON ? V(0, 1.35, 13) : V(0, 0, 0);
+const HOISTROOT = new T.Group(); HOISTROOT.position.copy(HOIST_OFF); HOISTROOT.userData.v2keep = 1; SHIP.add(HOISTROOT);
 (() => {
   const g = SHIP, r = rng(41);
   const crates = [], straps = [], steel = [];
@@ -245,8 +253,8 @@ const HOIST = { z: 1.2, want: 1.2, sw: 0, swV: 0, btnK: 0 };
   for (let k = 0; k < 4; k++) { const rs = []; for (const x of [-2.95, -.55, .55, 2.95]) for (let z = -1.2; z <= 11; z += 1.6) if (Math.min(3, Math.floor((z + 1.2) / 3.2)) === k) rs.push([ringG, sxM(x, 1.275, z, 1, 1, 1, Math.PI / 2)]); sxMerge(rs, HM.chrome, g, false); }
   // the hoist: a yellow I-beam along the hold's centre line under the roof seam, a trolley, a chain and a hook block
   sxMerge([[SXU, sxM(0, 6.25, 5, .16, .03, 13.6)], [SXU, sxM(0, 6.12, 5, .03, .26, 13.6)], [SXU, sxM(0, 5.99, 5, .16, .03, 13.6)],
-    [SXU, sxM(0, 6.35, -1.75, .3, .25, .3)], [SXU, sxM(0, 6.35, 11.75, .3, .25, .3)]], M.yellow, g);
-  const tr = HOIST.g = new T.Group(); tr.position.set(0, 5.9, HOIST.z); tr.userData.cb = 1; g.add(tr);
+    [SXU, sxM(0, 6.35, -1.75, .3, .25, .3)], [SXU, sxM(0, 6.35, 11.75, .3, .25, .3)]], M.yellow, HOISTROOT);
+  const tr = HOIST.g = new T.Group(); tr.position.set(0, 5.9, HOIST.z); tr.userData.cb = 1; HOISTROOT.add(tr);
   box(.34, .14, .42, M.dark, 0, 0, 0, tr);
   for (const dz of [-.14, .14]) { const w = cyl(.05, .05, .2, M.steel, 10, tr); w.rotation.z = Math.PI / 2; w.position.set(0, .1, dz); }
   const sw = HOIST.swing = new T.Group(); sw.position.y = -.07; tr.add(sw);
@@ -254,7 +262,7 @@ const HOIST = { z: 1.2, want: 1.2, sw: 0, swV: 0, btnK: 0 };
   const blk = box(.16, .22, .1, M.yellow, 0, -1.15, 0, sw);
   const hk = new T.Mesh(new T.TorusGeometry(.06, .016, 6, 12, Math.PI * 1.4), M.steel); hk.position.y = -1.33; hk.rotation.z = Math.PI * .8; sw.add(hk);
   { const h = box(.3, .4, .3, HM.off, 0, -1.2, 0, sw); h.userData.pick = 'hoist'; }
-  screen(g, .9, .16, 256, 46, (c, w, h) => label(c, w, h, 'ТАЛЬ 0,5 т · РАБОТАТЬ ТОЛЬКО С ПУЛЬТА', { size: 20, bg: '#e3b021', fg: '#15181c', font: FT }), V(0, 5.82, -1.93), 0);
+  screen(HOISTROOT, .9, .16, 256, 46, (c, w, h) => label(c, w, h, 'ТАЛЬ 0,5 т · РАБОТАТЬ ТОЛЬКО С ПУЛЬТА', { size: 20, bg: '#e3b021', fg: '#15181c', font: FT }), V(0, 5.82, -1.93), 0);
 })();
 function hoistTick(dt) {
   const H = HOIST; if (!H.g) return;
@@ -262,7 +270,7 @@ function hoistTick(dt) {
   const acc = (H.z - z0) / Math.max(dt, 1e-3) - (H.v || 0); H.v = (H.z - z0) / Math.max(dt, 1e-3);
   H.swV += (-H.sw * 9 - acc * .9 - H.swV * .9) * dt; H.sw += H.swV * dt; H.swing.rotation.x = H.sw;   // the hook swings as it starts and stops
 }
-function hoistGo() { const H = HOIST; H.want = H.want < 6 ? 10.4 : 1.2; play('mag', SHIP.localToWorld(V(0, 5.9, H.z))); say(H.want > 6 ? 'Таль: к корме' : 'Таль: к носу трюма'); }
+function hoistGo() { const H = HOIST; H.want = H.want < 6 ? 10.4 : 1.2; play('mag', HOISTROOT.localToWorld(V(0, 5.9, H.z))); say(H.want > 6 ? 'Таль: к корме' : 'Таль: к носу трюма'); }
 
 // ---------- home details (Т21, Т22): the cabin and the galley ----------
 (() => {

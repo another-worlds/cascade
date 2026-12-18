@@ -1,0 +1,9 @@
+[{"name": "home", "url": "http://127.0.0.1:8731/#dev&cp=load", "wait": 6000, "full": true, "shot": false, "steps": [
+ {"js": "const d=__dev; d.begin&&d.begin(); window.__freeze=1; for(let i=0;i<4;i++) d.tick(1/60); window.P=(x,y,z,a,b,c)=>{const s=d.SHIP, L=(x,y,z)=>s.localToWorld(new THREE.Vector3(x,y,z)); d.P.mode='read'; d.camera.position.copy(L(x,y,z)); d.camera.lookAt(L(a,b,c)); d.camera.fov=70; d.camera.updateProjectionMatrix(); for(let i=0;i<12;i++) d.frameNow();}; P(0,9.8,18,3.6,9.2,25.5); 'eng'", "wait": 400, "shot": "eng"},
+ {"js": "P(1.5,9.8,-12,-3.5,9,-19); 'rec'", "wait": 400, "shot": "rec"},
+ {"js": "P(-2.2,9.8,-1,-5.6,9.2,-6); 'lamp'", "wait": 400, "shot": "cabin-lamp"},
+ {"js": "P(2.2,9.8,-4,5.4,9.2,0.8); 'wash'", "wait": 400, "shot": "cabin-wash"},
+ {"js": "P(-1,4.4,-17,3.6,3.8,-11); 'suits'", "wait": 400, "shot": "suits"},
+ {"js": "P(0,5.2,33,0,4.4,8); 'hold'", "wait": 400, "shot": "hold"},
+ {"js": "P(-3.2,6.6,12,3,5,24); 'hold2'", "wait": 400, "shot": "hold-side"}
+]}]

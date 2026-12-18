@@ -1276,7 +1276,7 @@ if (V2.on) {
 // after every file has built its part of the old ship: hide it, leave only the v2 skin (07-hud calls this at boot)
 function v2Finish() {
   if (!V2.on) return;
-  for (const o of SHIP.children) if (o !== V2.g && o !== CKROOT && o !== ALROOT) o.visible = false;
+  for (const o of SHIP.children) if (o !== V2.g && o !== CKROOT && o !== ALROOT && !o.userData.v2keep) o.visible = false;   // v2keep: the old ship's things moved into v2 rooms (06m, 06o)
   // the bridge keeps the old cockpit's working parts (seat, dash, screens, module panel, stick, hologram); its old shell
   // (canopy, struts, nose, sills, floor plates, the aft arch) goes: the v2 nose has its own glass and walls
   const shell = new Set([M.hull, M.hullDark, M.glass, M.black, HM.floor]);
@@ -3234,10 +3234,10 @@ function lifeTick(dt) {
   LOCK.k = lerp(LOCK.k, LOCK.open ? 1 : 0, 1 - Math.exp(-dt * 7)); SH.props.locker.rotation.y = LOCK.k * 1.65; SH.props.suit.visible = LOCK.k > .05;
   // the reading lamp
   SH.props.lamp.intensity = LAMP.on ? 1.3 : 0; SH.props.lampMesh.material.color.set(0xffe0b0).multiplyScalar(LAMP.on ? 2.2 : .3);
-  if ((STATUS.t -= dt) <= 0) { STATUS.t = 1; if (camera.position.distanceTo(SHIP.localToWorld(V(2, 2.6, -11))) < 9) SH.statusMesh.userData.tex.redraw(); }
+  if ((STATUS.t -= dt) <= 0) { STATUS.t = 1; if (camera.position.distanceTo(SHIP.localToWorld(relocP('status', V(2, 2.6, -11)))) < 9) SH.statusMesh.userData.tex.redraw(); }
   // sound loops tied to the hab
   if (A.ctx && A.loops.shower) {
-    const sp = SHIP.localToWorld(V(2.7, 2.3, -2.95)), ds = camera.position.distanceTo(sp);
+    const sp = SHIP.localToWorld(relocP('wash', V(2.7, 2.3, -2.95))), ds = camera.position.distanceTo(sp);
     if (A.showerPan && A.showerPan.positionX) { A.showerPan.positionX.value = sp.x; A.showerPan.positionY.value = sp.y; A.showerPan.positionZ.value = sp.z; }
     setLoop('shower', SHOWER.k * .09 * clamp(1 - ds / 9, 0, 1), 2600);
   }
@@ -8143,8 +8143,13 @@ function alTick(dt) {
 // the living deck; three fuses each. A hit on life support or the engine blows a fuse in Б or А; you pull the dead one and a
 // spare goes in (click). A relay lever cuts its whole zone.
 const ENG = { mods: [], relay: null, wearSeen: 0 };
+// built in the old ship's coordinates inside ENGROOT; on the K-12 v2 ENGROOT carries the whole room of racks into the upper deck's
+// engineering, aft of the coolers, either side of the power plant (06o, the move of the lived-in things, 18.12)
+const ENG_OFF = V2ON ? V(0, 6.86, 15.6) : V(0, 0, 0);
+const ENGROOT = new T.Group(); ENGROOT.position.copy(ENG_OFF); ENGROOT.userData.v2keep = 1; SHIP.add(ENGROOT);
+const engP = v => v.add(ENG_OFF);   // a point of the racks in the ship's frame
 (() => {
-  const g = SHIP;
+  const g = ENGROOT;
   const red = std({ color: 0xa8322a, roughness: .5, metalness: .25 }), body = std({ color: 0x5b636b, metalness: .6, roughness: .45 }), face = std({ color: 0x2e3439, metalness: .5, roughness: .5 });
   const frame = [], rails = [], backs = [];
   for (const s of [-1, 1]) {
@@ -8154,7 +8159,7 @@ const ENG = { mods: [], relay: null, wearSeen: 0 };
     for (const y of [1.3, 2.98]) rails.push([SXU, sxM(s * 3.62, y, 10, .52, .08, 3.36)]);
   }
   sxMerge(backs, M.dark, g); sxMerge(frame, M.steel, g); sxMerge(rails, red, g);   // red rails: the engineering zone's colour
-  SOL.push({ x0: 3.3, x1: 3.95, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }, { x0: -3.95, x1: -3.3, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 });
+  for (const b of [{ x0: 3.3, x1: 3.95, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }, { x0: -3.95, x1: -3.3, y0: 1.24, y1: 3.05, z0: 8.3, z1: 11.7 }]) (V2ON ? V2.sol : SOL).push(V2ON ? { x0: b.x0, x1: b.x1, y0: b.y0 + ENG_OFF.y, y1: b.y1 + ENG_OFF.y, z0: b.z0 + ENG_OFF.z, z1: b.z1 + ENG_OFF.z } : b);
   for (const [s, z] of [[-1, 10], [1, 10]]) screen(g, 1.5, .2, 384, 52, (c, w, h) => label(c, w, h, 'МАШИННОЕ · СМЕННЫЕ МОДУЛИ', { size: 28, bg: '#a8322a', fg: '#f4efe4', font: FT }), V(s * 3.345, 3.13, z), -s * Math.PI / 2);
   const DEF = [['engine', -1, 8.9, 'МД-40', 'ГЛАВНЫЙ ДВИГАТЕЛЬ'], ['shield', -1, 10.0, 'ГЩ-2', 'ГЕНЕРАТОР ЩИТА'],
     ['life', 1, 8.9, 'ЖО-3', 'ЖИЗНЕОБЕСПЕЧЕНИЕ'], ['gunL', 1, 10.0, 'ОП-Л', 'ОРУДИЕ ЛЕВОЕ · ПИТАНИЕ'], ['gunR', 1, 11.1, 'ОП-П', 'ОРУДИЕ ПРАВОЕ · ПИТАНИЕ']];
@@ -8190,17 +8195,17 @@ const ENG = { mods: [], relay: null, wearSeen: 0 };
     return { lever, on: true, k: 1, fuses };
   });
   // a spares shelf under the box: three fuses in a tray and a spare module crate on the floor
-  slab(-3.88, -3.4, 1.27, 1.6, 10.62, 11.6, M.dark);
+  slab(-3.88, -3.4, 1.27, 1.6, 10.62, 11.6, M.dark, g);
   { const sp = new T.Group(); sp.position.set(-3.5, 1.62, 11.1); g.add(sp); for (let i = 0; i < 5; i++) { const f = cyl(.022, .022, .07, glow(0x7fd8a0, .6), 10, sp); f.rotation.x = Math.PI / 2; f.position.set(0, .02, -.2 + i * .1); } }
 })();
-function modToggle(e) { e.want = e.want ? 0 : 1; e.t = 0; play(e.want ? 'locker' : 'lock', SHIP.localToWorld(e.g.position.clone()));
+function modToggle(e) { e.want = e.want ? 0 : 1; e.t = 0; play(e.want ? 'locker' : 'lock', e.g.getWorldPosition(V()));
   say(e.want ? 'Модуль ' + e.id + ' расфиксирован и выдвинут. Замена из запаса — в следующей волне' : 'Модуль на месте, защёлки закрыты'); }
 function fuseBlow(k, why) { const r = ENG.relay && ENG.relay[k]; if (!r) return false; const f = r.fuses.find(q => q.ok); if (!f) return false;
-  f.ok = false; f.t = 0; play('thud', SHIP.localToWorld(V(-3.4, 2.1, 11.1))); shipFx(V(-3.35, 2.1, 11.1 + (k ? .24 : -.24)), V(1, .3, 0).normalize());   // ship space, like the scar pool
+  f.ok = false; f.t = 0; play('thud', SHIP.localToWorld(engP(V(-3.4, 2.1, 11.1)))); shipFx(engP(V(-3.35, 2.1, 11.1 + (k ? .24 : -.24))), V(1, .3, 0).normalize());   // ship space, like the scar pool
   if (why) say('Сгорел предохранитель в реле ' + (k ? 'Б (жилой)' : 'А (трюм)') + ': ' + why); return true; }
 function fuseFix(k, i) { const f = ENG.relay[k].fuses[i]; if (f.ok) { play('click'); return say('Предохранитель исправен'); }
-  f.ok = true; f.t = 0; play('clamp', SHIP.localToWorld(V(-3.4, 2.1, 11.1))); say('Предохранитель заменён из запаса'); }
-function relayFlip(k) { const r = ENG.relay[k]; r.on = !r.on; play('switch', SHIP.localToWorld(V(-3.4, 2.3, 11.1))); say('Реле ' + (k ? 'Б' : 'А') + (r.on ? ': включено' : ': отключено, ' + (k ? 'жилой отсек' : 'трюм') + ' без света')); }
+  f.ok = true; f.t = 0; play('clamp', SHIP.localToWorld(engP(V(-3.4, 2.1, 11.1)))); say('Предохранитель заменён из запаса'); }
+function relayFlip(k) { const r = ENG.relay[k]; r.on = !r.on; play('switch', SHIP.localToWorld(engP(V(-3.4, 2.3, 11.1)))); say('Реле ' + (k ? 'Б' : 'А') + (r.on ? ': включено' : ': отключено, ' + (k ? 'жилой отсек' : 'трюм') + ' без света')); }
 function engTick(dt) {
   for (const e of ENG.mods) {
     e.t = Math.min(1, e.t + dt / .55);
@@ -8209,7 +8214,7 @@ function engTick(dt) {
     const md = typeof MODS !== 'undefined' && MODS[e.id], h = md ? md.h : 1;
     if (Math.abs(h - e.lastH) > .004) { e.lastH = h; e.scr.userData.tex.redraw(); }
     e.led.material.color.set(h > .6 ? 0x7fd8a0 : h > .3 ? 0xf0b22e : 0xe2574c).multiplyScalar(h > .3 || (now * 3) % 1 < .5 ? 2.2 : .3);
-    if (h < .3 && Math.random() < dt * .6) shipFx(V(e.x0 - e.s * .3, 2.1, e.g.position.z), V(-e.s, .4, 0).normalize());
+    if (h < .3 && Math.random() < dt * .6) shipFx(engP(V(e.x0 - e.s * .3, 2.1, e.g.position.z)), V(-e.s, .4, 0).normalize());
   }
   for (const r of ENG.relay || []) {
     r.k += ((r.on ? 1 : 0) - r.k) * Math.min(1, dt * 18); r.lever.rotation.z = lerp(-.7, .7, r.k);
@@ -8225,6 +8230,9 @@ function engTick(dt) {
 
 // ---------- a working hold (Т20, Т2): wall racks with strapped crates and a net, D-rings, a hoist over the walkway ----------
 const HOIST = { z: 1.2, want: 1.2, sw: 0, swV: 0, btnK: 0 };
+// the hoist in HOISTROOT: on the K-12 v2 it runs under the hold's roof over the walkway between the pallet rows (06o)
+const HOIST_OFF = V2ON ? V(0, 1.35, 13) : V(0, 0, 0);
+const HOISTROOT = new T.Group(); HOISTROOT.position.copy(HOIST_OFF); HOISTROOT.userData.v2keep = 1; SHIP.add(HOISTROOT);
 (() => {
   const g = SHIP, r = rng(41);
   const crates = [], straps = [], steel = [];
@@ -8254,8 +8262,8 @@ const HOIST = { z: 1.2, want: 1.2, sw: 0, swV: 0, btnK: 0 };
   for (let k = 0; k < 4; k++) { const rs = []; for (const x of [-2.95, -.55, .55, 2.95]) for (let z = -1.2; z <= 11; z += 1.6) if (Math.min(3, Math.floor((z + 1.2) / 3.2)) === k) rs.push([ringG, sxM(x, 1.275, z, 1, 1, 1, Math.PI / 2)]); sxMerge(rs, HM.chrome, g, false); }
   // the hoist: a yellow I-beam along the hold's centre line under the roof seam, a trolley, a chain and a hook block
   sxMerge([[SXU, sxM(0, 6.25, 5, .16, .03, 13.6)], [SXU, sxM(0, 6.12, 5, .03, .26, 13.6)], [SXU, sxM(0, 5.99, 5, .16, .03, 13.6)],
-    [SXU, sxM(0, 6.35, -1.75, .3, .25, .3)], [SXU, sxM(0, 6.35, 11.75, .3, .25, .3)]], M.yellow, g);
-  const tr = HOIST.g = new T.Group(); tr.position.set(0, 5.9, HOIST.z); tr.userData.cb = 1; g.add(tr);
+    [SXU, sxM(0, 6.35, -1.75, .3, .25, .3)], [SXU, sxM(0, 6.35, 11.75, .3, .25, .3)]], M.yellow, HOISTROOT);
+  const tr = HOIST.g = new T.Group(); tr.position.set(0, 5.9, HOIST.z); tr.userData.cb = 1; HOISTROOT.add(tr);
   box(.34, .14, .42, M.dark, 0, 0, 0, tr);
   for (const dz of [-.14, .14]) { const w = cyl(.05, .05, .2, M.steel, 10, tr); w.rotation.z = Math.PI / 2; w.position.set(0, .1, dz); }
   const sw = HOIST.swing = new T.Group(); sw.position.y = -.07; tr.add(sw);
@@ -8263,7 +8271,7 @@ const HOIST = { z: 1.2, want: 1.2, sw: 0, swV: 0, btnK: 0 };
   const blk = box(.16, .22, .1, M.yellow, 0, -1.15, 0, sw);
   const hk = new T.Mesh(new T.TorusGeometry(.06, .016, 6, 12, Math.PI * 1.4), M.steel); hk.position.y = -1.33; hk.rotation.z = Math.PI * .8; sw.add(hk);
   { const h = box(.3, .4, .3, HM.off, 0, -1.2, 0, sw); h.userData.pick = 'hoist'; }
-  screen(g, .9, .16, 256, 46, (c, w, h) => label(c, w, h, 'ТАЛЬ 0,5 т · РАБОТАТЬ ТОЛЬКО С ПУЛЬТА', { size: 20, bg: '#e3b021', fg: '#15181c', font: FT }), V(0, 5.82, -1.93), 0);
+  screen(HOISTROOT, .9, .16, 256, 46, (c, w, h) => label(c, w, h, 'ТАЛЬ 0,5 т · РАБОТАТЬ ТОЛЬКО С ПУЛЬТА', { size: 20, bg: '#e3b021', fg: '#15181c', font: FT }), V(0, 5.82, -1.93), 0);
 })();
 function hoistTick(dt) {
   const H = HOIST; if (!H.g) return;
@@ -8271,7 +8279,7 @@ function hoistTick(dt) {
   const acc = (H.z - z0) / Math.max(dt, 1e-3) - (H.v || 0); H.v = (H.z - z0) / Math.max(dt, 1e-3);
   H.swV += (-H.sw * 9 - acc * .9 - H.swV * .9) * dt; H.sw += H.swV * dt; H.swing.rotation.x = H.sw;   // the hook swings as it starts and stops
 }
-function hoistGo() { const H = HOIST; H.want = H.want < 6 ? 10.4 : 1.2; play('mag', SHIP.localToWorld(V(0, 5.9, H.z))); say(H.want > 6 ? 'Таль: к корме' : 'Таль: к носу трюма'); }
+function hoistGo() { const H = HOIST; H.want = H.want < 6 ? 10.4 : 1.2; play('mag', HOISTROOT.localToWorld(V(0, 5.9, H.z))); say(H.want > 6 ? 'Таль: к корме' : 'Таль: к носу трюма'); }
 
 // ---------- home details (Т21, Т22): the cabin and the galley ----------
 (() => {
@@ -8647,6 +8655,100 @@ const WRIST_API = {
   state: () => ({ up: FOOT.wristOn, k: +FOOT.wrist.toFixed(2), tab: WR.tab, regions: WR.regions.filter(r => r.on).map(r => r.id) }),
   tab: wristTab, wheel: wristWheel, mouse: wristMouse, click: wristClick, WR,
 };
+
+// ================= the K-12 v2: the old ship's lived-in things in the new rooms, a hold that is not a box =================
+// The old hull's interior was built and hidden (02s5 v2Finish); its working things move into the v2 rooms here, each with the
+// pieces round it, so they work as before (the same picks, the same LIFE handlers): the coffee machine onto the rec room's galley
+// counter, the ship's status screen onto the rec room's forward wall, the reading lamp over a cabin bunk, the washroom into that
+// cabin's aft corner, the suit lockers into the drop bay by the lock. The engineering racks and the hoist moved in 06m (ENGROOT,
+// HOISTROOT). The hold gets its frames, the chamfers under the roof, two roof beams and tall racks. The light groups (normal,
+// low, emergency) take the v2 rooms' lamps. Decided by the agent after Star Citizen's lived-in ships, Alex has not seen it.
+
+const RELOC = {};   // name -> { g: the wrapper group, off: its shift in the ship's frame }
+// moves the hidden old ship's direct children whose centre is in the box (old ship frame) into a wrapper shifted by off
+function v2Take(name, box, off, extra) {
+  const W = new T.Group(); W.name = 'reloc:' + name; W.position.copy(off); W.userData.v2keep = 1;
+  SHIP.updateMatrixWorld(true);
+  const bb = new T.Box3(), c = V(), sz = V(), take = [];
+  const skip = new Set([V2.g, CKROOT, ALROOT].concat(PAL.map(p => p.g), BACK.map(b => b.g)));
+  for (const o of SHIP.children) {
+    if (skip.has(o) || o.userData.v2keep) continue;
+    bb.setFromObject(o);
+    if (bb.isEmpty()) { o.getWorldPosition(c); sz.set(0, 0, 0); } else { bb.getCenter(c); bb.getSize(sz); }
+    SHIP.worldToLocal(c);
+    if (c.x < box[0] || c.x > box[1] || c.y < box[2] || c.y > box[3] || c.z < box[4] || c.z > box[5]) continue;
+    if (Math.max(sz.x, sz.z) > (box[6] || 3)) continue;   // a wall or a floor of the old room, not a thing in it
+    take.push(o);
+  }
+  for (const o of take.concat(extra || [])) W.add(o);   // the local transform stays: the wrapper's shift moves it
+  SHIP.add(W);
+  // what blocked walking there blocks it in the new place
+  for (const b of SOL) {
+    if (b.ck || b.al) continue;
+    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, cz = (b.z0 + b.z1) / 2;
+    if (cx < box[0] || cx > box[1] || cy < box[2] || cy > box[3] || cz < box[4] || cz > box[5]) continue;
+    V2.sol.push({ x0: b.x0 + off.x, x1: b.x1 + off.x, y0: b.y0 + off.y, y1: b.y1 + off.y, z0: b.z0 + off.z, z1: b.z1 + off.z });
+  }
+  RELOC[name] = { g: W, off: off.clone(), n: take.length };
+  return W;
+}
+// a point of a moved thing, old ship frame -> the ship's frame now
+function relocP(name, v) { const r = RELOC[name]; return r ? v.add(r.off) : v; }
+
+if (V2ON && V2.R) {
+  const D = V2.D, R = V2.R;
+  // rec room: the coffee machine on the galley counter (port wall, top at D.up + 1), its button to the room
+  v2Take('coffee', [-3.25, -2.75, 2.1, 2.9, -9.7, -9.2], V(-4.42 + 3.0, D.up + 1.0 - 2.16, -15.5 + 9.45));
+  // the status screen on the rec room's forward wall, port of the door, at eye height
+  v2Take('status', [1.85, 2.15, 2.3, 3.0, -11.32, -11.2], V(-2.5 - 2.0, D.up + 1.5 - 2.65, -21.28 + 11.28));
+  // the cabins: port forward cabin, the reading lamp over the head of the bunk; starboard forward cabin, the washroom in its aft
+  // corner against the outer wall (shower stall, basin and mirror, toilet), the cabin's door is mid-length on the inner wall
+  v2Take('lamp', [-3.15, -2.55, 2.45, 3.05, -3.15, -2.45], V(-4.7 + 2.85, D.up + 1.5 - 2.74, -7.3 + 2.8));   // on the cabin's forward wall over the bunk's head
+  v2Take('wash', [.95, 3.31, 1.2, 4.0, -4.2, -2.3, 2.0], V(6.45 - 3.3, D.up - 1.24, -.1 + 4.2), [SH.props.water.m]);
+  { const tile = std({ color: 0x3d5562, roughness: .35, metalness: .1 }), mat = std({ color: 0x2a3036, roughness: .9 });   // a tiled wall and a floor mat, so the white fittings read
+    slab(6.38, 6.45, D.up, D.up + 2.6, -.25, 1.95, tile, V2.g); slab(4.0, 6.38, D.up, D.up + .015, -.25, 1.95, mat, V2.g).castShadow = false; }
+  // the suit lockers (one opens on a suit), the bench and the first-aid box: the drop bay, starboard, forward of the medical beds
+  v2Take('suits', [.8, 3.28, 1.2, 3.95, -8.3, -4.32, 3.0], V(R.bayM.w - 3.3, D.low - 1.24, -4.8));
+
+  // ---------- the hold: frames, chamfers under the roof, roof beams, tall racks between the frames ----------
+  const H = R.hold, y0 = D.low, y1 = D.lowTop, w = H.w, g = V2.g, r = rng(77);
+  const frame = [], steel = [], crates = [], cratesO = [], straps = [];
+  const ribs = []; for (let z = 8; z < 33.5; z += 3.5) ribs.push(z);
+  for (const z of ribs) for (const s of [-1, 1]) {
+    frame.push([SXU, sxM(s * (w - .13), (y0 + 6.6) / 2, z, .26, 6.6 - y0, .3)]);        // the wall post up to the chamfer
+    frame.push([SXU, sxM(0, y1 - .12, z, 2 * w, .24, .3)]);                             // the frame across the roof
+  }
+  // the chamfers: a slanted plate in each upper corner, wall at 6.6 to roof .9 m in, the length of the hold
+  const ch = Math.hypot(.9, y1 - 6.6), chA = Math.atan2(y1 - 6.6, .9);
+  for (const s of [-1, 1]) { const m = new T.Mesh(new T.BoxGeometry(ch, .1, 27.6), V2.C ? V2.C.wallD : M.steel); m.position.set(s * (w - .45), (6.6 + y1) / 2, 6.2 + 13.8); m.rotation.z = s * chA; m.castShadow = m.receiveShadow = true; g.add(m); }
+  for (const x of [-1.8, 1.8]) steel.push([SXU, sxM(x, y1 - .32, 20, .22, .3, 27.6)]);   // two beams along the roof
+  // the racks: four shelves to 6.1 m, uprights at the frames, strapped crates (seeded) on each shelf
+  const rx = w - .26 - .25, rd = .5;
+  for (const s of [-1, 1]) {
+    for (const y of [2.82, 3.92, 5.02, 6.12]) steel.push([SXU, sxM(s * rx, y, 20.3, rd, .05, 24.6)]);
+    for (const z of ribs) if (z > 7.5 && z < 33) steel.push([SXU, sxM(s * (rx - rd / 2 + .03), (y0 + 6.2) / 2, z - .2, .05, 6.2 - y0, .05)]);
+    for (const y of [2.85, 3.95, 5.05]) for (let z = 8.3; z < 32.4;) {
+      const cw = .5 + r() * .7, chh = .45 + r() * .5, cd = .38 + r() * .08;
+      if (z + cw > 32.4) break;
+      if (ribs.some(q => Math.abs(q - (z + cw / 2)) < cw / 2 + .2)) { z += .3; continue; }   // a frame post: skip past it
+      (r() < .25 ? cratesO : crates).push([SXU, sxM(s * (w - .26 - cd / 2 - .02), y + chh / 2 + .02, z + cw / 2, cd, chh, cw)]);
+      straps.push([SXU, sxM(s * (w - .26 - cd / 2 - .02), y + chh / 2 + .02, z + cw / 2, cd + .012, chh + .012, .04)]);
+      z += cw + .12 + r() * .3;
+    }
+    V2.sol.push({ x0: s < 0 ? -w : rx - rd / 2 - .05, x1: s < 0 ? -rx + rd / 2 + .05 : w, y0: y0 - .1, y1: 6.6, z0: 7.9, z1: 32.7 });
+  }
+  const crateM = std({ color: 0x55697a, roughness: .7, metalness: .2 }), crateO = std({ color: 0xb8762e, roughness: .7 }), strapM = std({ color: 0xd7a11e, roughness: .8 });
+  sxMerge(frame, V2.C ? V2.C.trim : M.steel, g); sxMerge(steel, M.steel, g); sxMerge(crates, crateM, g); sxMerge(cratesO, crateO, g); sxMerge(straps, strapM, g, false);
+  screen(g, 2.2, .3, 512, 70, (c, w2, h2) => label(c, w2, h2, 'ТРЮМ · 8 МЕСТ · СТЕЛЛАЖИ 4 ЯРУСА', { size: 30, bg: '#e3b021', fg: '#15181c', font: FT }), V(0, y1 - .55, 6.32), 0);
+
+  // ---------- the light groups on v2: the rooms' lamps, red lamps along the decks and the hold, two red fills ----------
+  V2.g.traverse(o => { if (!o.isPointLight || o.color.r > o.color.g * 2) return; const p = o.position, hold = p.y < D.up && p.z > 6; LG.lights.push({ l: o, base: o.color.clone(), zone: hold ? 'hold' : 'hab' }); });
+  const rl = (x, y, z, zone) => { const s = lamp(V2.g, x, y, z, 0xff2a14, .55, 0); s.userData.cb = 1; LG.red.push({ s, z: zone === 'hold' ? 1 : -3 }); };
+  for (let z = -20; z <= -4; z += 4) rl(0, D.upTop - .1, z, 'hab');
+  for (let z = -18; z <= 2; z += 5) rl(0, D.lowTop - .1, z, 'hab');
+  for (const s of [-1, 1]) for (let z = 9.5; z <= 31; z += 7) rl(s * (w - .3), 6.4, z, 'hold');
+  for (const [x, y, z, d, zone] of [[0, D.up + 3, -14, 14, 'hab'], [0, D.low + 3.5, 20, 20, 'hold']]) { const l = new T.PointLight(0xff3018, 0, d, 1.6); l.position.set(x, y, z); V2.g.add(l); LG.redL.push({ l, zone }); }
+}
 
 // ================= radio, the visor line, the objective, the waypoint =================
 const WHO = { esc1: 'СОКОЛ-1 · ЭСКОРТ', esc2: 'СОКОЛ-2 · ЭСКОРТ', traf: 'ОБЩИЙ КАНАЛ', hub: 'ДИСПЕТЧЕР СТ-400', dock: 'ДОК 2 · СТ-400', port: 'ДИСПЕТЧЕР КОВША', scan: 'ДОСМОТР КОВША', plant: 'ВОДООЧИСТКА КОВША', pirate: 'НЕИЗВЕСТНЫЙ БОРТ', pirB: 'БОЦМАН · «ЖАДНЫЙ»', pirS: 'ШНЫРЬ', pirR: 'РЖАВЫЙ', self: 'К-12' };

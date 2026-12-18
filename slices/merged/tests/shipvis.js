@@ -20,7 +20,22 @@ ok(!!V, 'window.__shipvis is there');
   ok(V.ENG.relay.length === 2 && V.ENG.relay.every(r => r.fuses.length === 3), 'relay box: relays А and Б, three fuses each');
   ok(!!V.HOIST.g, 'hold: the hoist is there');
   let picks = 0; s.SHIP.traverse(o => { if (o.userData && typeof o.userData.pick === 'string' && /^(alCycle|mod:|fuse:|relay:|hoist)/.test(o.userData.pick)) picks++; });
-  ok(picks >= 2 + 5 + 6 + 2 + 1, 'tactile picks in the ship: ' + picks); }
+  ok(picks >= 2 + 5 + 6 + 2 + 1, 'tactile picks in the ship: ' + picks);
+  // the K-12 v2 (06m ENGROOT, HOISTROOT, 06o): every lived-in thing is drawn, inside the room it belongs to, on its deck
+  const V2 = s.V2;
+  if (V2 && V2.on) {
+    const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+    const want = { 'mod:': 'eng', 'fuse:': 'eng', 'relay:': 'eng', hoist: 'hold', coffee: 'rec', status: 'rec', lamp: 'quarters', shower: 'quarters', locker: 'bayM' };
+    const bad = [];
+    s.SHIP.updateMatrixWorld(true);
+    s.SHIP.traverse(o => {
+      const id = o.userData && o.userData.pick; if (typeof id !== 'string') return;
+      const k = Object.keys(want).find(q => id.startsWith(q)); if (!k) return;
+      const r = V2.R[want[k]], p = s.SHIP.worldToLocal(o.getWorldPosition(new T.Vector3()));
+      if (!shown(o) || Math.abs(p.x) > r.w || p.z < r.z0 || p.z > r.z1 || p.y < r.y0 || p.y > r.y1) bad.push(id + (shown(o) ? ' at ' + [p.x, p.y, p.z].map(v => v.toFixed(1)) : ' hidden'));
+    });
+    ok(!bad.length, 'v2: modules, fuses, relays, hoist, coffee, status screen, lamp, shower, locker are drawn in their rooms' + (bad.length ? ': ' + bad.join('; ') : ''));
+  } }
 // light groups
 { const LG = V.LG;
   ok(LG.mats.length >= 4 && LG.lights.length >= 5, 'light groups: ' + LG.mats.length + ' lit materials, ' + LG.lights.length + ' point lights');
