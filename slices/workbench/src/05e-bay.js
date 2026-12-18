@@ -10,7 +10,7 @@ const inPost = () => P.x > BOOTH.x0 && P.x < BOOTH.x1 && P.z > BOOTH.z0 && P.z <
 const inBay = () => P.x > ROOM.x1 - .6 && !inPost();   // in the bay or in the gate's way
 function shutterTo(open, then) {
   const t = open ? 1 : 0; if (S.shutter === t && S.shutterT === t) return then && then();
-  S.shutterT = t; sfx('hiss'); const snd = loop('door'); after(2.0, () => { snd.stop(); S.shutter = t; sfx('thud'); if (then) then(); });
+  S.shutterT = t; sfx('hiss'); const snd = loop('door'); after(1.3, () => { snd.stop(); S.shutter = t; sfx('thud'); if (then) then(); });
 }
 function cartTo(x, then) { BAY.go = { x, then }; if (!BAY.snd) BAY.snd = loop('hoist'); }
 function bayTick(dt) {
@@ -18,8 +18,8 @@ function bayTick(dt) {
   if (c) { const d = c.x - BAY.cartX, st = dt * 1.8; if (Math.abs(d) <= st) { BAY.cartX = c.x; BAY.go = null; if (BAY.snd) { BAY.snd.stop(); BAY.snd = null; } sfx('thud'); if (c.then) c.then(); } else BAY.cartX += Math.sign(d) * st; BAY.cart.position.x = BAY.cartX; }
   for (let i = 0; i < BAY.gateRings.length; i++) { BAY.flash[i] = Math.max(0, BAY.flash[i] - dt * 2.5); BAY.gateRings[i].material.emissiveIntensity = .35 + BAY.flash[i] * 4; }
   // the gate opens for a person walking up to it, from either side, when nothing is moving or firing in the bay
-  if (!S.bayBusy && !(S.ship && S.ship.busy) && !BAY.go && S.doorT === 0 && S.shutter === S.shutterT) { const near = Math.abs(P.x - 12.05) < 1.4 && P.z > -3.9 && P.z < 2.9; if (near !== (S.shutterT === 1)) shutterTo(near); }
-  S.shutterView = lerp(S.shutterView, S.shutterT, Math.min(1, dt * 1.5)); bayDoor.position.y = 2.5 + S.shutterView * 4.95;
+  if (!S.bayBusy && !(S.ship && S.ship.busy) && !BAY.go && !S.doorT && S.shutter === S.shutterT) { const near = Math.abs(P.x - 12.05) < 2.6 && P.z > -3.9 && P.z < 2.9; if (near !== (S.shutterT === 1)) shutterTo(near); }
+  S.shutterView = lerp(S.shutterView, S.shutterT, Math.min(1, dt * 3)); bayDoor.position.y = 2.5 + S.shutterView * 4.95;
   BAY.port.position.y = 2.5 + (S.doorView || 0) * 4.3;
 }
 // the hoist carries the whole gun: it takes it where it stands and sets it in `parent` at local `p`, then goes back up

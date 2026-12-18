@@ -4191,7 +4191,7 @@ const inPost = () => P.x > BOOTH.x0 && P.x < BOOTH.x1 && P.z > BOOTH.z0 && P.z <
 const inBay = () => P.x > ROOM.x1 - .6 && !inPost();   // in the bay or in the gate's way
 function shutterTo(open, then) {
   const t = open ? 1 : 0; if (S.shutter === t && S.shutterT === t) return then && then();
-  S.shutterT = t; sfx('hiss'); const snd = loop('door'); after(2.0, () => { snd.stop(); S.shutter = t; sfx('thud'); if (then) then(); });
+  S.shutterT = t; sfx('hiss'); const snd = loop('door'); after(1.3, () => { snd.stop(); S.shutter = t; sfx('thud'); if (then) then(); });
 }
 function cartTo(x, then) { BAY.go = { x, then }; if (!BAY.snd) BAY.snd = loop('hoist'); }
 function bayTick(dt) {
@@ -4199,8 +4199,8 @@ function bayTick(dt) {
   if (c) { const d = c.x - BAY.cartX, st = dt * 1.8; if (Math.abs(d) <= st) { BAY.cartX = c.x; BAY.go = null; if (BAY.snd) { BAY.snd.stop(); BAY.snd = null; } sfx('thud'); if (c.then) c.then(); } else BAY.cartX += Math.sign(d) * st; BAY.cart.position.x = BAY.cartX; }
   for (let i = 0; i < BAY.gateRings.length; i++) { BAY.flash[i] = Math.max(0, BAY.flash[i] - dt * 2.5); BAY.gateRings[i].material.emissiveIntensity = .35 + BAY.flash[i] * 4; }
   // the gate opens for a person walking up to it, from either side, when nothing is moving or firing in the bay
-  if (!S.bayBusy && !(S.ship && S.ship.busy) && !BAY.go && S.doorT === 0 && S.shutter === S.shutterT) { const near = Math.abs(P.x - 12.05) < 1.4 && P.z > -3.9 && P.z < 2.9; if (near !== (S.shutterT === 1)) shutterTo(near); }
-  S.shutterView = lerp(S.shutterView, S.shutterT, Math.min(1, dt * 1.5)); bayDoor.position.y = 2.5 + S.shutterView * 4.95;
+  if (!S.bayBusy && !(S.ship && S.ship.busy) && !BAY.go && !S.doorT && S.shutter === S.shutterT) { const near = Math.abs(P.x - 12.05) < 2.6 && P.z > -3.9 && P.z < 2.9; if (near !== (S.shutterT === 1)) shutterTo(near); }
+  S.shutterView = lerp(S.shutterView, S.shutterT, Math.min(1, dt * 3)); bayDoor.position.y = 2.5 + S.shutterView * 4.95;
   BAY.port.position.y = 2.5 + (S.doorView || 0) * 4.3;
 }
 // the hoist carries the whole gun: it takes it where it stands and sets it in `parent` at local `p`, then goes back up
@@ -4841,7 +4841,8 @@ const keys = {};
 function free(x, z) {
   const r = .3, inRoom = x > ROOM.x0 + r && x < ROOM.x1 - r && z > ROOM.z0 + r && z < ROOM.z1 - r;
   const inBoothA = x <= ROOM.x0 + r && x > -14.1 + r && z > RG.z0 + r && z < RG.z1 - r;
-  const inBayZone = S.shutterView > .95 && x >= ROOM.x1 - r - .01 && x < BAY.x1 - r && z > BAY.z0 + r && z < BAY.z1 - r && (x > ROOM.x1 + .4 || (z > -3.9 && z < 2.9));
+  // the bay inside is free to walk; the gate's line only while the glass is up
+  const inBayZone = x < BAY.x1 - r && z > BAY.z0 + r && z < BAY.z1 - r && (x > ROOM.x1 + .35 || (x >= ROOM.x1 - r - .01 && S.shutterView > .8 && z > -3.9 && z < 2.9));
   if (!inRoom && !inBoothA && !inBayZone) return false;
   for (const c of colliders) if (x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return false;
   return true;
@@ -5187,7 +5188,7 @@ window.__SLICE = {
   torque(uid, i, sec, dir = 1) { screwPress(uid, i, dir, false); for (let t = 0; t < sec; t += 1 / 60) update(1 / 60); if (S.hold) release(); },
   aim(x, y, z) { const dx = x - P.x, dy = y - 1.66, dz = z - P.z; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); update(0); },
   go(x, z) { P.x = x; P.z = z; update(0); },
-  fwdFree, BV, TABLE, tableShape, tableObstacles, tableHit, obbHit, obbOf, BATCH, portGlow, rebuildCables, hoverChain: k => { hoverChain(k); HI.row = k && typeof document !== 'undefined' ? document.querySelector(`.ch[data-chain="${k}"]`) : null; }, HI, holdFor, heroTarget: () => HERO.obj, heroCam, heroEnd, HERO, weaponBox, freeZone, freeZones, weaponPts, fitPoints, camDir, explodeReport, proofLook,
+  fwdFree, walkFree: free, keysDown: keys, BV, TABLE, tableShape, tableObstacles, tableHit, obbHit, obbOf, BATCH, portGlow, rebuildCables, hoverChain: k => { hoverChain(k); HI.row = k && typeof document !== 'undefined' ? document.querySelector(`.ch[data-chain="${k}"]`) : null; }, HI, holdFor, heroTarget: () => HERO.obj, heroCam, heroEnd, HERO, weaponBox, freeZone, freeZones, weaponPts, fitPoints, camDir, explodeReport, proofLook,
   // the operator's place behind the blast shield, looking through the slit at the chamber door
   standAtDesk() { const dx = PC.x - PCD.x, dz = (PC.z - .62) - PCD.z, l = Math.hypot(dx, dz); P.x = PCD.x - dx / l * 1.15; P.z = PCD.z - dz / l * 1.15; P.yaw = Math.atan2(-dx, -dz); P.pitch = -.2; update(0); },
 };
