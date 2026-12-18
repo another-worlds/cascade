@@ -29,7 +29,7 @@ const only=process.argv[2];
    const hits=[];let frames=0;const TAU=Math.PI*2,near0=()=>{const m=((G.BV.swivel%TAU)+TAU)%TAU;return Math.min(m,TAU-m)<1e-6;};
    const watch=(tag)=>{for(let f=0;f<40;f++){G.tick(1/30);frames++;if([2,4,6,9,13,20,39].includes(f)){const h=check();if(h)hits.push(tag+(head.rotation.y*180/Math.PI).toFixed(0)+'°:'+nm(h));}}};
    const run=(dir)=>{let n=0;for(let i=0;i<24;i++){const L0=G.TABLE.log.length;G.swivel(dir);const e=G.TABLE.log[G.TABLE.log.length-1];watch('');if(G.TABLE.log.length===L0||!e.ok)break;n++;}
-    for(let g=0;g<30&&!near0();g++){const m=((G.BV.swivel%TAU)+TAU)%TAU;G.swivel(m<Math.PI?-1:1);watch('back ');}
+    for(let g=0;g<30&&!near0();g++){G.swivel(-dir);watch('back ');}   // home the way it came
     return n*15*dir;};
    const rest=check();const L=run(1),R=run(-1);const bb=new T.Box3().setFromObject(w.group),sz=bb.getSize(new T.Vector3());
    const stops=G.TABLE.log.filter(x=>!x.ok).map(x=>x.why);const lifts=Math.max(0,...G.TABLE.log.filter(x=>x.ok).map(x=>x.lift||0));

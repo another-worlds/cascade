@@ -844,7 +844,7 @@ spot(0xe6eef8, 26, [-6, 5.4, -3.6], [-6, 1, -5.6], .8, false, 12);           // 
 spot(0xe6eef8, 34, [4.5, 5.6, -3.8], [4.5, .8, -5.6], .8, false, 14);        // big machines
 spot(0xfff0dc, 26, [-9.5, 4.4, 5], [-9.5, .8, 7], .9, false, 10);            // proof and stamp
 spot(0xfff0dc, 18, [-9, 4.4, -4.5], [-11.5, 1.4, -4.6], .9, false, 9);       // rack and passports
-spot(0xf2f6ff, 22, [8.6, 4.6, 4.5], [9.2, .9, 2.4], .7, false, 9);           // pult
+spot(0xf2f6ff, 22, [8.6, 4.6, 4.5], [9.2, .9, 2.4], .7, false, 9);           // the cradle's rack front
 const rangeLight = spot(0xf6f0e2, 40, [-15, 2.9, 3], [-40, .6, 3], .55, false, 70, .8);
 for (const x of [-22, -36, -52]) { const l = new T.PointLight(0xffe9c8, 4, 9, 1.8); l.position.set(x, 2.8, 3); scene.add(l); }
 const sunMat = (c) => new T.MeshBasicMaterial({ color: c, fog: false });
@@ -1033,22 +1033,20 @@ box(.22, .12, .1, M.yellow, 0, 0, 0, craneHook); cyl(.05, .02, M.frame, 0, -.1, 
 const craneLoad = new T.Group(); craneHook.add(craneLoad); craneLoad.position.y = -.2;
 const pendant = cyl(.006, 1.8, M.black, 0, 0, 0, 'y', scene, 4); const pendantBox = box(.08, .16, .06, M.yellow, 0, 0, 0, scene, false);
 
-// ---------- pult and ship tablo ----------
-const PU = { x: 3.9, z: 3.6 };   // v4: the test pult stands by the ship models' stand, out of the rack's way
-box(1.5, .95, .6, M.paint, PU.x, .48, PU.z); const pultTop = box(1.55, .05, .7, M.black, PU.x, 1.0, PU.z - .02); pultTop.rotation.x = .25; solid(PU.x - .8, PU.x + .8, PU.z - .35, PU.z + .35);
-const pultBtns = {};
-[['pult_test', 'ИСПЫТАНИЕ', 0x3c8c5a], ['pult_proof', 'ПРОБА 125%', 0xc23a2e], ['pult_stamp', 'КЛЕЙМО', 0xc9a14a]].forEach(([id, label, col], i) => {
-  const x = PU.x - .45 + i * .45; const m = cyl(.065, .05, std({ color: col, metalness: .3, roughness: .35, emissive: col, emissiveIntensity: .25 }), x, 1.06, PU.z + .02);
-  pickable(m, id); pultBtns[id] = m; const b = board(.38, .07, 512, signDraw(label)); b.position.set(x, 1.04, PU.z + .2); b.rotation.x = -Math.PI / 2 + .25; scene.add(b);
-});
-const shipTablo = board(2.0, .95, 620, (g, w, h) => drawShipTablo(g, w, h)); shipTablo.position.set(PU.x, 2.85, PU.z - .45);
-box(.04, 2, .04, M.frame, PU.x - .9, 1.9, PU.z - .48); box(.04, 2, .04, M.frame, PU.x + .9, 1.9, PU.z - .48);
+// v4.3: the ship pult and its tablo moved into the test bay's control booth (03f-bay.js)
 
 // ---------- bay door, space, the target hulk ----------
-const bayDoor = box(.2, 5, 7, M.frame, 12.05, 2.5, -.5); for (let i = 0; i < 8; i++) box(.24, .06, 7, M.yellow, 12.05, .3 + i * .6, -.5, scene, false);
+// v4.3: the gate into the test bay is armoured glass in a frame: the player watches the test through it; it rises for the
+// transfer cart and for walking in, and is down whenever the gun fires (03f-bay.js, 05e-bay.js)
+const GLASS_M = new T.MeshStandardMaterial({ color: 0xa9cbd8, roughness: .06, metalness: .1, transparent: true, opacity: .16, depthWrite: false });
+const bayDoor = new T.Group(); bayDoor.position.set(12.05, 2.5, -.5); scene.add(bayDoor);
+box(.04, 4.9, 6.9, GLASS_M, 0, 0, 0, bayDoor, false);
+for (const z of [-3.45, 3.45]) box(.14, 5, .1, M.frame, 0, 0, z, bayDoor, false);
+for (const y of [-2.45, 2.45]) box(.14, .1, 7, M.frame, 0, y, 0, bayDoor, false);
+box(.16, .22, 7, M.yellow, 0, -2.28, 0, bayDoor, false);
 const shieldMat = new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending });
-const bayShield = new T.Mesh(new T.PlaneGeometry(7, 5), shieldMat); bayShield.rotation.y = Math.PI / 2; bayShield.position.set(12.2, 2.5, -.5); scene.add(bayShield);
-sign('СТВОР · ИСПЫТАНИЯ', 'цель: остов «Борей», 320 м', 2.6, .34, 11.95, 5.55, -.5, -Math.PI / 2);
+const bayShield = new T.Mesh(new T.PlaneGeometry(5.4, 4.4), shieldMat); bayShield.rotation.y = Math.PI / 2; bayShield.position.set(27.35, 2.5, -.5); scene.add(bayShield);
+sign('СТВОР · ИСПЫТАНИЯ', 'стенд-гнездо, ворота-хронограф; цель: остов «Борей», 320 м', 3.0, .34, 11.95, 5.55, -.5, -Math.PI / 2);
 {
   const n = TEST ? 10 : 2200, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const u = rand() * 2 - 1, a = rand() * 6.283, r = 1200; const s = Math.sqrt(1 - u * u); pos[i * 3] = Math.abs(Math.cos(a) * s * r) + 200; pos[i * 3 + 1] = u * r; pos[i * 3 + 2] = Math.sin(a) * s * r; }
@@ -1920,6 +1918,81 @@ function cradleFramePts() {
   return out;
 }
 
+// ---------- the test bay (створ) behind the right gate: the ship gun's own range (v4.3) ----------
+// Alex: «сделай стенд теста для среднего оружия; в данный момент его нету». A hall 14.7 × 8.2 m behind the glass gate:
+// a transfer cart on floor rails carries the gun from the cradle (the hoist sets it on) to its firing place, where it
+// sits in a standard socket ring the way it will sit on a ship; two light gates downrange measure the shot's speed, the
+// port at the far end opens onto space and the hulk «Борей» 320 m out. The pult and the tablo are in an armoured glass
+// booth inside the bay: the gun fires only with the gate down and nobody in the open bay (refs: naval gun proof ranges, the ballistic
+// chronograph gates of test ranges; Star Citizen's hangar and its ship weapon hardpoints for the look).
+const BAY = { x0: 12.3, x1: 27, z0: -4.6, z1: 3.6, h: 6.6, park: 17.2, load: 10.9, z: -.5, gates: [21.2, 23.6], y: 1.4, gy: 2.05, cartX: 17.2, flash: [0, 0] };
+const BAY_M = {
+  baffle: std({ color: 0x20262c, roughness: .95, metalness: .05 }), rail: std({ color: 0x8d969e, roughness: .3, metalness: .85 }),
+  cart: std({ color: 0x3a4148, roughness: .55, metalness: .5 }), ring: std({ color: 0xc9a14a, roughness: .35, metalness: .6, emissive: 0x6b5520, emissiveIntensity: .3 }),
+  gate: std({ color: 0x1b2a30, roughness: .4, metalness: .3, emissive: 0x4fd1e8, emissiveIntensity: .35 }), fire: new T.MeshBasicMaterial({ color: 0xb8342a }),
+};
+{
+  const L = BAY.x1 - BAY.x0, cx = (BAY.x0 + BAY.x1) / 2, cz = (BAY.z0 + BAY.z1) / 2, W = BAY.z1 - BAY.z0, H = BAY.h;
+  box(L, .1, W, M.floor, cx, -.05, cz).receiveShadow = true; box(L, .2, W, M.wallDark, cx, H + .1, cz, scene, false);
+  box(L, H, .3, M.wallDark, cx, H / 2, BAY.z0 - .15); box(L, H, .3, M.wallDark, cx, H / 2, BAY.z1 + .15);
+  // the far wall with the port, 5.4 × 4.4 m, and the port's armoured leaf that rises for a shot
+  const px = BAY.x1 + .15, p0 = -3.2, p1 = 2.2, py0 = .3, py1 = 4.7;
+  box(.3, H, p0 - BAY.z0, M.wallDark, px, H / 2, (BAY.z0 + p0) / 2); box(.3, H, BAY.z1 - p1, M.wallDark, px, H / 2, (p1 + BAY.z1) / 2);
+  box(.3, H - py1, p1 - p0, M.wallDark, px, (H + py1) / 2, (p0 + p1) / 2); box(.3, py0, p1 - p0, M.wallDark, px, py0 / 2, (p0 + p1) / 2);
+  BAY.port = new T.Group(); BAY.port.position.set(px - .25, (py0 + py1) / 2, (p0 + p1) / 2); scene.add(BAY.port);
+  box(.2, py1 - py0, p1 - p0, M.frame, 0, 0, 0, BAY.port); for (let i = 0; i < 6; i++) box(.24, .06, p1 - p0, M.yellow, 0, -1.9 + i * .76, 0, BAY.port, false);
+  // dark baffles on the side walls, ribs, light strips under the ceiling
+  for (let x = BAY.x0 + 1.2; x < BAY.x1 - .5; x += 1.6) for (const z of [BAY.z0 + .05, BAY.z1 - .05]) { box(1.3, 3.2, .08, BAY_M.baffle, x, 2.1, z, scene, false); box(.14, H, .2, BAY_M.cart, x + .8, H / 2, z); }
+  for (const z of [-2.6, -.5, 1.6]) box(L - 1, .05, .14, M.lampC, cx, H - .3, z, scene, false);
+  // the cart's lane and the line of fire on the floor
+  for (const s of [-1, 1]) box(BAY.park + 1.4 - 10.3, .05, .08, BAY_M.rail, (10.3 + BAY.park + 1.4) / 2, .025, BAY.z + s * .55, scene, false);
+  box(BAY.x1 - BAY.park - 1.5, .006, .1, BAY_M.fire, (BAY.park + 1.5 + BAY.x1) / 2, .004, BAY.z, scene, false);
+  for (const s of [-1, 1]) box(L, .006, .07, M.yellow, cx, .004, BAY.z + s * 1.9, scene, false);
+}
+// the transfer cart: a platform on wheels, a column, and the standard socket ring the gun sits in, as on a ship
+{
+  const c = new T.Group(); c.position.set(BAY.cartX, 0, BAY.z); scene.add(c); BAY.cart = c;
+  box(2.6, .26, 1.5, BAY_M.cart, 0, .23, 0, c); box(2.62, .05, 1.52, M.yellow, 0, .37, 0, c, false);
+  for (const x of [-1, 1]) for (const z of [-.55, .55]) cyl(.13, .1, M.black, x, .13, z, 'z', c, 16);
+  cyl(.3, BAY.y - .4, BAY_M.cart, 0, .4 + (BAY.y - .4) / 2, 0, 'y', c, 20); cyl(.42, .08, M.frame, 0, BAY.y - .04, 0, 'y', c, 28);
+  const ring = new T.Mesh(new T.TorusGeometry(.55, .045, 10, 40), BAY_M.ring); ring.rotation.x = Math.PI / 2; ring.position.y = BAY.y; c.add(ring);
+  BAY.mount = new T.Group(); BAY.mount.position.y = BAY.y; BAY.mount.rotation.y = -Math.PI / 2; c.add(BAY.mount);   // the same frame as the cradle's build group
+  // the pylon from the ring up to the gun: its height follows the gun set on it (05e-bay.js)
+  BAY.pylon = box(.34, 1, .8, BAY_M.cart, 0, BAY.y + .5, 0, c); BAY.pylon.scale.y = .001; BAY.pylon.visible = false;
+  const t = board(.9, .14, 512, signDraw('ГНЕЗДО S1–S3', 'стандарт Q500'), c); t.position.set(-1.31, .24, 0); t.rotation.y = -Math.PI / 2;
+}
+// the chronograph: two light gates downrange; a shot through each lights it, the time between gives the speed
+BAY.gateRings = BAY.gates.map((x, i) => {
+  const g = new T.Group(); g.position.set(x, BAY.gy, BAY.z); scene.add(g); const m = new T.Mesh(new T.TorusGeometry(1.05, .06, 10, 48), BAY_M.gate.clone()); m.rotation.y = Math.PI / 2; g.add(m);
+  box(.12, BAY.gy - 1.05, .12, M.frame, x, (BAY.gy - 1.05) / 2, BAY.z, scene); box(.6, .05, .6, M.frame, x, .025, BAY.z, scene, false);
+  const t = board(.7, .12, 512, signDraw(`ВОРОТА ${i + 1}`, `${(x - BAY.park).toFixed(1).replace('.', ',')} м от гнезда`)); t.position.set(x - .02, BAY.gy - 1.25, BAY.z); t.rotation.y = -Math.PI / 2; scene.add(t);
+  return m;
+});
+// the control booth inside the bay, by its side wall: an armoured glass box the player walks into through the gate; from
+// it the gun on the stand is seen side-on, the gates and the port downrange. The pult runs along its front glass.
+const BOOTH = { x0: 14.6, x1: 17.9, z0: 1.95, z1: BAY.z1 - .02, h: 2.7 };
+{
+  const B = BOOTH, cx = (B.x0 + B.x1) / 2, L = B.x1 - B.x0, D = B.z1 - B.z0;
+  box(L, 1.0, .12, BAY_M.cart, cx, .5, B.z0); box(.12, 1.0, D, BAY_M.cart, B.x1, .5, (B.z0 + B.z1) / 2);   // low armoured walls: front and the downrange end
+  box(.12, 1.0, D - .9, BAY_M.cart, B.x0, .5, B.z1 - (D - .9) / 2);                                       // the entry end, with a 0.9 m opening at the front
+  box(L, B.h - 1.0, .04, GLASS_M, cx, 1.0 + (B.h - 1.0) / 2, B.z0, scene, false); box(.04, B.h - 1.0, D, GLASS_M, B.x1, 1.0 + (B.h - 1.0) / 2, (B.z0 + B.z1) / 2, scene, false);
+  for (const x of [B.x0, B.x1]) box(.1, B.h, .1, M.frame, x, B.h / 2, B.z0); box(.1, B.h, .1, M.frame, B.x1, B.h / 2, B.z1);
+  box(L + .1, .12, D + .1, M.frame, cx, B.h + .06, (B.z0 + B.z1) / 2); box(L - .2, .03, .12, M.lampC, cx, B.h - .02, (B.z0 + B.z1) / 2, scene, false);
+  solid(B.x0 - .06, B.x1 + .06, B.z0 - .08, B.z0 + .08); solid(B.x1 - .08, B.x1 + .08, B.z0, B.z1); solid(B.x0 - .08, B.x0 + .08, B.z0 + .9, B.z1);
+  const t = board(1.2, .16, 512, signDraw('ПОСТ ИСПЫТАНИЙ', 'стрельба только при опущенном стекле'), scene); t.position.set(B.x0 - .07, 2.25, (B.z0 + B.z1) / 2 + .2); t.rotation.y = -Math.PI / 2;
+}
+const PU = { x: (BOOTH.x0 + BOOTH.x1) / 2, z: BOOTH.z0 + .32 };
+box(2.6, .9, .5, M.paint, PU.x, .45, PU.z); { const top = box(2.66, .05, .56, M.black, PU.x, .93, PU.z + .02); top.rotation.x = .3; } solid(PU.x - 1.35, PU.x + 1.35, PU.z - .28, PU.z + .28);
+const pultBtns = {};
+[['pult_mount', 'НА СТЕНД', 0x4f7c88], ['pult_test', 'ИСПЫТАНИЕ', 0x3c8c5a], ['pult_proof', 'ПРОБА 125%', 0xc23a2e], ['pult_stamp', 'КЛЕЙМО', 0xc9a14a], ['pult_back', 'НА СТАПЕЛЬ', 0x6b7a86]].forEach(([id, label, col], i) => {
+  const x = PU.x - 1.0 + i * .5; const m = cyl(.055, .05, std({ color: col, metalness: .3, roughness: .35, emissive: col, emissiveIntensity: .25 }), x, .99, PU.z + .02);
+  m.rotation.x = .3; pickable(m, id); pultBtns[id] = m; const b = board(.36, .07, 512, signDraw(label)); b.position.set(x, .96, PU.z + .2); b.rotation.x = -Math.PI / 2 + .3; scene.add(b);
+});
+// the tablo hangs under the booth's roof over the front glass, facing the player at the pult
+const shipTablo = board(1.7, .62, 620, (g, w, h) => drawShipTablo(g, w, h)); shipTablo.position.set(PU.x, 2.3, BOOTH.z0 + .1);
+// light: the stand, the gates, the booth
+spot(0xe8f0ff, 40, [BAY.park - 1, 6.2, 1.2], [BAY.park, 1.2, BAY.z], .6, true, 14); spot(0xd8ecff, 22, [22.4, 6.2, -2.4], [22.4, 1.6, BAY.z], .6, false, 12);
+
 // ---------- audio: everything synthesized, no files ----------
 const AU = { ctx: null, master: null, verb: null, on: false };
 function audioInit() {
@@ -2374,6 +2447,7 @@ function unloadHands(sc) {
   S.hand = left; handView(); if (n) { if (sc === 'hand') { for (const pt of fresh) if (pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); layoutTray('hand', { fromHands: fresh }); } else layoutTray(sc); mark('bench', 'goal'); } return n;
 }
 function benchAct(sc) {
+  if (sc === 'ship' && onStand()) return say('Орудие в створе, на стенде. В посту испытаний — «НА СТАПЕЛЬ».');
   if (sc === 'ship' && !shipOpen()) return say('Стапель для корабельных орудий: откроется восьмым уроком курса.', 'error');
   const it = handWeapon();
   if (it) {
@@ -2649,6 +2723,9 @@ function swivel(dir) {
     const s = tableMid(shape, lift), sr = rest.clone().setY(lift); plans.push({ mode: 'together', s0, s, a0, a1 }, { mode: 'slide', s0, s, a0, a1 }, { mode: 'turn', s0, s: new T.Vector3(s0.x, Math.max(s0.y, lift), s0.z), a0, a1 });
     if (sr.distanceTo(s) > .01) plans.push({ mode: 'together', s0, s: sr, a0, a1 }, { mode: 'slide', s0, s: sr, a0, a1 });
   }
+  // the way back is always the way it came: the move that brought the table here, reversed, is tried first
+  const h = T0.hist && T0.hist[T0.hist.length - 1];
+  if (h && Math.abs(h.a - a1) < 1e-6 && Math.abs(h.to - a0) < 1e-3) plans.unshift({ mode: { together: 'together', slide: 'turn', turn: 'slide' }[h.mode], s0, s: h.s.clone(), a0, a1, back: true });
   let why = null;
   for (const pl of plans) { const hit = tablePath(sc, shape, obs, pl); if (!hit) return tableGo(sc, pl, a1); why = why || hit; }
   // home is always allowed: it is the pose the weapon was put in
@@ -2657,7 +2734,9 @@ function swivel(dir) {
   say(`Упор: дальше оружие задело бы ${tableWord(why)}. Длинное поворачивается не на полный круг; обойти его можно взглядом (мышь).`, 'error');
 }
 function tableGo(sc, pl, a1, note) {
-  const T0 = TABLE[sc]; T0.pl = pl; BV.swivel = a1; sfx('detent'); flag('swivel'); flag('swivel_' + sc); let n = 0; S.wpn[sc].group.traverse(o => { if (o.isMesh) n++; }); T0.n = n;
+  const T0 = TABLE[sc]; T0.hist = T0.hist || [];
+  if (pl.back) T0.hist.pop(); else if (Math.abs(a1 % (Math.PI * 2)) < 1e-6) T0.hist = []; else { T0.hist.push({ a: pl.a0, s: pl.s0.clone(), mode: pl.mode, to: a1 }); if (T0.hist.length > 30) T0.hist.shift(); }
+  T0.pl = pl; BV.swivel = a1; sfx('detent'); flag('swivel'); flag('swivel_' + sc); let n = 0; S.wpn[sc].group.traverse(o => { if (o.isMesh) n++; }); T0.n = n;
   tableLog({ sc, a: a1, lift: pl.s.y, mode: pl.mode, ok: true, note });
 }
 // the table moves the way it was planned; the slide's place follows the turn's progress, so the path is the checked one
@@ -2679,7 +2758,7 @@ function tableTick(sc, dt) {
   if (!shape) return; const obs = tableObstacles(sc, shape.R + Math.hypot(shape.mid.x, shape.mid.z) + .05);
   if (!tableHit(sc, shape, obs, a0, s0)) return;
   const aH = Math.round(a0 / (Math.PI * 2)) * Math.PI * 2, cand = ['together', 'turn', 'slide'].map(mode => ({ mode, s0, s: rest, a0, a1: aH }));
-  T0.pl = cand.find(c => !tablePath(sc, shape, obs, c)) || cand[0]; BV.swivel = aH; sfx('detent');
+  T0.pl = cand.find(c => !tablePath(sc, shape, obs, c)) || cand[0]; BV.swivel = aH; T0.hist = []; sfx('detent');
   say('Стол вернулся в ноль: с новой деталью оружие на этом угле задело бы консоль.');
 }
 // ---------- hovering a chain row lights its parts on the model (critique §4.6, ref. Gunsmith/Teardown highlights) ----------
@@ -3060,7 +3139,7 @@ function takeOff() {
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
   it.mag = c.st.mag || 0; it.ammo = it.ammo === undefined || it.sig !== sig ? it.mag : Math.min(it.ammo, it.mag); it.wear = it.wear || 0;
   w.item = it; it.group = w.group; mark('pass'); lookCollapse(w); putPlate(it);
-  if (sc === 'ship') { S.shipItem = it; sfx('ok'); flag('ship_accepted'); say(`${it.name} №${it.no} принято: заявленные характеристики в паспорте. Пульт справа: ИСПЫТАНИЕ.`); mark('ship', 'goal'); return it; }
+  if (sc === 'ship') { S.shipItem = it; sfx('ok'); flag('ship_accepted'); say(`${it.name} №${it.no} принято: заявленные характеристики в паспорте. Пост испытаний в створе за правыми воротами: ИСПЫТАНИЕ.`); mark('ship', 'goal'); return it; }
   if (S.hand.length && !canCarry(c.kg)) return;
   // the build leaves the vise with its group; a fresh build takes its place
   benchSmall.remove(w.group); S.wpn.hand = newBuild('hand'); it.where = 'в руках';
@@ -3280,7 +3359,13 @@ function doorTo(open, then) {
 function shipMuzzle() { const w = S.wpn.ship; w.group.updateMatrixWorld(true); return w.group.localToWorld(muzzleLocal(w)); }
 function pultAct(id) {
   if (S.ship && S.ship.busy) return say('Идёт работа с орудием: дождись конца.');
+  if (S.bayBusy) return say('Створ занят: дождись конца переноса.');
+  if (id === 'pult_mount') return bayMount();
+  if (id === 'pult_back') return bayBack();
   const w = S.wpn.ship, it = shipGun();
+  // v4.3: the test and the proof happen on the test bay's stand; a gun still on the cradle goes there first
+  if (it && (id === 'pult_test' || id === 'pult_proof') && !onStand() && !(id === 'pult_test' && it.measured) && !(id === 'pult_proof' && (!it.measured || it.proof))) return bayMount(() => pultAct(id));
+  if ((id === 'pult_test' || id === 'pult_proof') && it && onStand() && inBay()) return say('Стреляют только из поста испытаний или из цеха, при опущенном стекле: зайди в пост или выйди из створа.', 'error');
   if (!it) return say(w.housing ? (w.item ? 'Сборка изменилась после приёмки: войди в стапель и нажми «Принять орудие» заново.' : 'Орудие не принято: войди в стапель и нажми «Принять орудие».') : 'На стапеле нет орудия.', 'error');
   const c = it.c, st = c.st;
   if (id === 'pult_test') {
@@ -3289,7 +3374,7 @@ function pultAct(id) {
     if (!c.ready) { sfx('dry'); const bad = Object.values(c.chains).find(x => x.state === 'fail'); return say(`Орудие не готово: ${bad ? bad.text : 'есть ошибка в сборке'}.`, 'error'); }
     S.ship = { item: it, busy: true, pts: [], vels: [], energy: [], shots: 0, beam: 0, phase: 'Открываю створ' }; mark('ship'); S.pipShip = 1;
     say(`Испытание ${it.name}: открываю створ, цель — остов «Борей» в 320 м.`);
-    doorTo(true, () => shipSalvo(it, () => {
+    bayFire(() => shipSalvo(it, () => { doorTo(false);
       const R = S.ship, avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0; let g = 0;
       for (let i = 0; i < R.pts.length; i++) for (let j = i + 1; j < R.pts.length; j++) g = Math.max(g, Math.hypot(R.pts[i][0] - R.pts[j][0], R.pts[i][1] - R.pts[j][1]));
       it.measured = c.mode === 'beam' ? { beam: st.beam * (1 + (rand() - .5) * .02), over: st.over, spread: st.spread } : { energy: avg(R.energy), vel: avg(R.vels), rate: st.rate, charge: st.charge, spread: Math.max(g * 300 / HULK.x, 1) };
@@ -3304,12 +3389,12 @@ function pultAct(id) {
     S.ship = Object.assign(S.ship || {}, { item: it, busy: true, phase: 'Проба 125%' }); mark('ship');
     say('Проба 125%: один выстрел усиленным зарядом в улавливатель за створом.');
     [.4, .8, 1.2].forEach(t => after(t, () => sfx('beep')));
-    after(1.6, () => {
+    bayFire(() => after(1.6, () => { after(1.2, () => doorTo(false));
       const r = proofEval(w, c); it.proof = r; S.ship.busy = false; muzzleFlash(shipMuzzle(), 4, 0xffc070); sfx(r.ok ? 'boom' : 'fail'); S.shake = .35; S.slow = .25; S.slowT = .8;
       if (r.ok) { flag('ship_proof_ok'); S.ship.phase = 'Проба выдержана'; say('Проба 125%: выдержало. Дальше КЛЕЙМО.'); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
       else { S.ship.phase = 'Брак'; it.broken = r.why; burnPart(it, r.uid); spark(shipMuzzle(), 20, 0xffa040); say(`Брак: ${r.why}. Замени деталь на стапеле и прими орудие заново.`, 'error'); journal(`${it.name} №${it.no}: брак на пробе, ${r.why}.`); }
       mark('ship', 'pass', 'goal');
-    });
+    }));
     return;
   }
   if (id === 'pult_stamp') {
@@ -3337,7 +3422,7 @@ function shipShot(it) {
   const dy = Math.sin(a) * r * HULK.x, dz = Math.cos(a) * r * HULK.x; R.pts.push([dz * 100, dy * 100]);
   const hit = new T.Vector3(HULK.x - 1.1, mz.y + dy, mz.z + dz), rail = it.c.mode === 'rail';
   R.shots++; it.wear++; R.vels.push(st.vel * (1 + (rand() - .5) * .016)); R.energy.push(st.energy * (1 + (rand() - .5) * .02));
-  tracer(mz, hit, rail || it.c.mode === 'hyb' ? 0x7fd0ff : 0xffb060, rail ? .09 : .04, rail ? .7 : .25);
+  tracer(mz, hit, rail || it.c.mode === 'hyb' ? 0x7fd0ff : 0xffb060, rail ? .09 : .04, rail ? .7 : .25); bayGates(st.vel, mz);
   muzzleFlash(mz, 3, rail ? 0x9fdcff : 0xffc070); it.group.position.x -= 0; sfx(rail ? 'boom' : 'ap'); S.shake = rail ? .3 : .08;
   after(HULK.x / st.vel, () => hulkImpact(hit, rail ? 3 : 1.4)); mark('ship');
 }
@@ -3615,7 +3700,7 @@ function shipMount(it) {
   const H = housingDef('ship', w.housing.p.size); w.group.position.set(0, H.dims[1] * 1.95, 0); w.group.rotation.set(0, 0, 0); w.group.scale.setScalar(1); benchMed.add(w.group);
   for (const p of [w.housing, ...Object.values(w.parts)]) { bunpick(p.mesh); bpick(p.mesh, 'inst:' + p.uid, 1); refixPick(p); } w.cables.forEach(c => cableMesh(w, c));
   w.item = it; it.sig = signature(w); S.shipItem = it; sfx('snap_heavy'); flag('ship_model_on'); mark('bench', 'goal', 'ship', 'course'); BV.fitT = 0;
-  say(`${it.name} на стапеле и принят: пульт у стенда — ИСПЫТАНИЕ по остову. Или «разобрать» на пульте стапеля.`);
+  say(`${it.name} на стапеле и принят: в посту испытаний за правыми воротами — ИСПЫТАНИЕ по остову. Или «разобрать» на пульте стапеля.`);
 }
 // click targets and tags of the cradle's wall; called again when the console is rebuilt for another tier
 function shipDress() { CRB.standSlots.forEach((s, i) => { const hit = box(STAND_S.w - .3, .9, .6, HIDE, 0, s.y + .1, 0, CRB.stand, false); pickable(hit, 'sstand:' + i, 1); bpick(hit, 'sstand:' + i, 1);
@@ -4095,6 +4180,75 @@ function mfdHover(id, uv) {
 }
 buildMfds();
 
+// ---------- the test bay's moves (v4.3): the glass gate, the cart, the hoist between the cradle and the cart ----------
+// «НА СТЕНД»: the gate rises, the cart rolls to the shop, the hoist lifts the accepted gun off the cradle onto the cart's
+// socket ring, the cart rolls to its firing place, the gate comes down. «НА СТАПЕЛЬ» is the same way back. A test or a
+// proof asked for while the gun is on the cradle runs «НА СТЕНД» first. The gun fires only with the gate down, nobody in
+// the bay, and the port open; the port closes after the shot.
+S.shutter = 0; S.shutterT = 0; S.shutterView = 0;
+const onStand = () => { const w = S.wpn.ship; return !!(w && w.group && w.group.parent === BAY.mount); };
+const inPost = () => P.x > BOOTH.x0 && P.x < BOOTH.x1 && P.z > BOOTH.z0 && P.z < BOOTH.z1;
+const inBay = () => P.x > ROOM.x1 - .6 && !inPost();   // in the bay or in the gate's way
+function shutterTo(open, then) {
+  const t = open ? 1 : 0; if (S.shutter === t && S.shutterT === t) return then && then();
+  S.shutterT = t; sfx('hiss'); const snd = loop('door'); after(2.0, () => { snd.stop(); S.shutter = t; sfx('thud'); if (then) then(); });
+}
+function cartTo(x, then) { BAY.go = { x, then }; if (!BAY.snd) BAY.snd = loop('hoist'); }
+function bayTick(dt) {
+  const c = BAY.go;
+  if (c) { const d = c.x - BAY.cartX, st = dt * 1.8; if (Math.abs(d) <= st) { BAY.cartX = c.x; BAY.go = null; if (BAY.snd) { BAY.snd.stop(); BAY.snd = null; } sfx('thud'); if (c.then) c.then(); } else BAY.cartX += Math.sign(d) * st; BAY.cart.position.x = BAY.cartX; }
+  for (let i = 0; i < BAY.gateRings.length; i++) { BAY.flash[i] = Math.max(0, BAY.flash[i] - dt * 2.5); BAY.gateRings[i].material.emissiveIntensity = .35 + BAY.flash[i] * 4; }
+  // the gate opens for a person walking up to it, from either side, when nothing is moving or firing in the bay
+  if (!S.bayBusy && !(S.ship && S.ship.busy) && !BAY.go && S.doorT === 0 && S.shutter === S.shutterT) { const near = Math.abs(P.x - 12.05) < 1.4 && P.z > -3.9 && P.z < 2.9; if (near !== (S.shutterT === 1)) shutterTo(near); }
+  S.shutterView = lerp(S.shutterView, S.shutterT, Math.min(1, dt * 1.5)); bayDoor.position.y = 2.5 + S.shutterView * 4.95;
+  BAY.port.position.y = 2.5 + (S.doorView || 0) * 4.3;
+}
+// the hoist carries the whole gun: it takes it where it stands and sets it in `parent` at local `p`, then goes back up
+function hoistGun(w, parent, p, done) {
+  const g = w.group; g.updateMatrixWorld(true); const src = g.getWorldPosition(new T.Vector3()), top = 4.6;
+  crane.anim = [{ x: src.x, z: src.z, y: top }, { x: src.x, z: src.z, y: Math.min(top, src.y + 1.2), then: () => {
+    craneLoad.attach(g); crane.load = { mesh: g, gun: true }; sfx('snap_heavy'); bayPylon();
+    const off = g.getWorldPosition(new T.Vector3()).sub(craneHook.position); parent.updateMatrixWorld(true); const to = parent.localToWorld(p.clone());
+    crane.anim.push({ x: src.x, z: src.z, y: top }, { x: to.x - off.x, z: to.z - off.z, y: top }, { x: to.x - off.x, z: to.z - off.z, y: to.y - off.y, then: () => {
+      parent.attach(g); g.position.copy(p); g.rotation.set(0, 0, 0); g.scale.setScalar(1); crane.load = null; sfx('snap_heavy'); bayPylon();
+      crane.anim.push({ x: to.x - off.x, z: to.z - off.z, y: top, then: done }); } });
+  } }];
+}
+// the pylon reaches from the socket ring to the gun's lowest point
+function bayPylon() { const on = onStand(); BAY.pylon.visible = on; if (!on) return; const g = S.wpn.ship.housing.mesh; g.updateMatrixWorld(true); const b = new T.Box3().setFromObject(g), h = Math.max(.05, b.min.y - BAY.y - .01); BAY.pylon.scale.y = h; BAY.pylon.position.y = BAY.y + h / 2; }
+const gunRest = w => new T.Vector3(0, housingDef('ship', w.housing.p.size).dims[1] * 1.95, 0);
+function bayMount(then) {
+  const w = S.wpn.ship, it = shipGun();
+  if (onStand()) return then ? then() : say('Орудие уже на стенде створа: ИСПЫТАНИЕ.');
+  if (S.bayBusy || craneBusy()) return say('Створ занят: дождись конца переноса.', 'error');
+  if (!w.housing) return say('На стапеле нет орудия: собери его или поставь модель со стенда.', 'error');
+  if (!it) return say(w.item ? 'Сборка изменилась после приёмки: войди в стапель и нажми «Принять орудие» заново.' : 'Орудие не принято: войди в стапель и нажми «Принять орудие».', 'error');
+  if (STRIP.on || REV.on) return say('Дождись конца разбора или отката.', 'error');
+  if (S.mode === 'ship') exitBench();
+  // the table goes home before the hoist takes the gun
+  BV.swivel = 0; cradleHead.rotation.y = 0; TABLE.ship.pl = null; TABLE.ship.hist = [];
+  S.bayBusy = true; S.ship = Object.assign(S.ship || {}, { item: it, busy: false, phase: 'Перенос на стенд' }); it.where = 'на тали'; mark('ship');
+  say(`${it.name}: таль переносит орудие на тележку створа.`);
+  shutterTo(true, () => cartTo(BAY.load, () => hoistGun(w, BAY.mount, gunRest(w), () => cartTo(BAY.park, () => shutterTo(false, () => {
+    S.bayBusy = false; it.where = 'на стенде створа'; S.ship.phase = 'На стенде'; flag('ship_on_stand'); mark('ship', 'course', 'goal');
+    say(`${it.name} в гнезде стенда, как на корабле. Стекло опущено. ИСПЫТАНИЕ — огонь по остову.`); if (then) then(); })))));
+}
+function bayBack() {
+  const w = S.wpn.ship, it = w.item;
+  if (!onStand()) return say('На стенде створа нет орудия.');
+  if (S.bayBusy || craneBusy() || (S.ship && S.ship.busy)) return say('Створ занят: дождись конца.', 'error');
+  S.bayBusy = true; if (S.ship) S.ship.phase = 'Перенос на стапель'; mark('ship'); say('Таль возвращает орудие на стапель.');
+  shutterTo(true, () => cartTo(BAY.load, () => hoistGun(w, benchMed, gunRest(w), () => cartTo(BAY.park, () => shutterTo(false, () => {
+    S.bayBusy = false; bayPylon(); if (it) it.where = 'на стапеле'; if (S.ship) S.ship.phase = 'На стапеле'; TABLE.ship.n = -1; flag('ship_back'); mark('ship', 'goal'); say('Орудие на стапеле.'); })))));
+}
+// a shot: the gate is down, nobody in the bay, the port opens; `fire` runs with the port open, the port closes after
+function bayFire(fire) {
+  if (inBay()) return say('Стреляют только из поста испытаний или из цеха, при опущенном стекле: зайди в пост или выйди из створа.', 'error'), false;
+  shutterTo(false, () => doorTo(true, fire)); return true;
+}
+// the light gates light up as the shot passes them
+function bayGates(vel, mz) { BAY.gates.forEach((x, i) => after(Math.max(.02, (x - mz.x) / Math.max(vel, 300)) + i * .03, () => { BAY.flash[i] = 1; })); }
+
 // ---------- the master's course: eight lessons, then a free workshop ----------
 // Each lesson says why, lists steps the game checks by itself, can show a ghost example on the sockets (H),
 // and names a number the bench predicts before the range measures it.
@@ -4193,7 +4347,7 @@ const SHIP_LESSONS = [
       ['Нажми на модель на стенде у стапеля: таль поставит её', () => since('ship_model_on')],
       ['Поверни стол: A и D. Колонна поднимет орудие, каретка выведет середину на ось', () => since('swivel_ship')],
       ['«Принять орудие» на пульте стапеля: заявленное ляжет в паспорт', () => since('ship_accepted')],
-      ['Створ за правыми воротами: на пульте за стеклом «НА СТЕНД», потом «ИСПЫТАНИЕ»', () => since('ship_measured')],
+      ['Створ за правыми воротами, пост испытаний: «НА СТЕНД», потом «ИСПЫТАНИЕ»', () => since('ship_measured')],
     ], ex: null },
   { title: 'Модель: разобрать и откатить', scale: 'ship',
     why: 'Корабельное орудие разбирается так же, как ручное, только тяжелее: руки снимают детали, таль уносит то, что тяжелее 25 кг, ряды стеллажа стоят в порядке установки. «Откат» возвращает всё как было: детали, винты, кабели.',
@@ -4430,7 +4584,9 @@ function describe(id) {
     case 'proof': return ['Камера пробы', handWeapon() ? 'нажми: закрепить' : S.proof.item ? 'нажми: забрать' : 'пусто'];
     case 'proofbtn': return ['Пуск пробы 125%', 'нажми'];
     case 'stamp': return ['Пресс клейма СТ-К', handWeapon() ? 'нажми: поставить клеймо' : 'нужно оружие после пробы'];
-    case 'pult_test': return ['Пульт: ИСПЫТАНИЕ', 'открыть створ и стрелять по остову'];
+    case 'pult_mount': return ['Пульт: НА СТЕНД', 'таль и тележка переносят принятое орудие в створ'];
+    case 'pult_back': return ['Пульт: НА СТАПЕЛЬ', 'вернуть орудие со стенда створа'];
+    case 'pult_test': return ['Пульт: ИСПЫТАНИЕ', 'стекло вниз, порт открыт, огонь по остову через ворота'];
     case 'pult_proof': return ['Пульт: ПРОБА 125%', 'нажми'];
     case 'pult_stamp': return ['Пульт: КЛЕЙМО', 'клеймо и упаковка в модуль'];
   }
@@ -4492,7 +4648,7 @@ function act(id) {
     case 'bench_small': return benchAct('hand'); case 'cradle': return benchAct('ship'); case 'buffer': return bufferAct(); case 'scrap': return scrapAct();
     case 'strip_model': return stripModel(); case 'drawer': return drawerAct();
     case 'proof': return proofAct(); case 'proofbtn': return proofFire(); case 'stamp': return stampAct();
-    case 'pult_test': case 'pult_proof': case 'pult_stamp': return pultAct(id);
+    case 'pult_test': case 'pult_proof': case 'pult_stamp': case 'pult_mount': case 'pult_back': return pultAct(id);
   }
 }
 function benchPress(id, shift, dir = 1) {
@@ -4685,7 +4841,8 @@ const keys = {};
 function free(x, z) {
   const r = .3, inRoom = x > ROOM.x0 + r && x < ROOM.x1 - r && z > ROOM.z0 + r && z < ROOM.z1 - r;
   const inBoothA = x <= ROOM.x0 + r && x > -14.1 + r && z > RG.z0 + r && z < RG.z1 - r;
-  if (!inRoom && !inBoothA) return false;
+  const inBayZone = S.shutterView > .95 && x >= ROOM.x1 - r - .01 && x < BAY.x1 - r && z > BAY.z0 + r && z < BAY.z1 - r && (x > ROOM.x1 + .4 || (z > -3.9 && z < 2.9));
+  if (!inRoom && !inBoothA && !inBayZone) return false;
   for (const c of colliders) if (x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return false;
   return true;
 }
@@ -4726,7 +4883,7 @@ function update(rdt) {
     else if (S.trig.kind === 'charge') { S.trig.c = Math.min(1, S.trig.c + dt / hw.c.st.charge); S.trig.snd.set(S.trig.c); coilGlow(hw, S.trig.c); mark('range'); if (S.trig.c >= 1 && hw.c.st.auto) { flag('auto_release'); trigUp(); } }
   } else if (S.trig) { if (S.trig.snd) S.trig.snd.stop(); S.trig = null; beamFx(null); }
   if (S.range) { const R = S.range; if (R.reload > 0) R.reload = Math.max(0, R.reload - dt); if (R.over > 0) { R.over -= dt; R.heat = Math.max(0, R.heat - dt / 2.2); if (R.over <= 0) { R.over = 0; R.heat = Math.min(R.heat, .3); } mark('range'); } else if (!S.trig || S.trig.kind !== 'beam') { if (R.heat > 0) { R.heat = Math.max(0, R.heat - dt / 2.5); mark('range'); } } }
-  S.doorView = lerp(S.doorView || 0, S.doorT, Math.min(1, dt * 1.2)); bayDoor.position.y = 2.5 + S.doorView * 4.95; shieldMat.opacity = .12 * S.doorView;
+  S.doorView = lerp(S.doorView || 0, S.doorT, Math.min(1, dt * 1.2)); shieldMat.opacity = .12 * S.doorView; bayTick(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
     const e = fx[i]; e.t += dt; const k = e.t / e.life;
     if (k >= 1) { if (e.keep) { e.o.intensity = 0; if (e === flashFx) flashFx = null; } else fxDispose(e.o); fx.splice(i, 1); continue; }
@@ -5022,7 +5179,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, setTrack, TRACKS, lessonNow: () => lesson(), LOOK, S, P: P, CRB, SHIP_STANDING, shipStandAct, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, setTrack, TRACKS, BAY, onStand, bayMount, bayBack, benchMed, lessonNow: () => lesson(), LOOK, S, P: P, CRB, SHIP_STANDING, shipStandAct, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

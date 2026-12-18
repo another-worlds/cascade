@@ -125,7 +125,9 @@ function describe(id) {
     case 'proof': return ['Камера пробы', handWeapon() ? 'нажми: закрепить' : S.proof.item ? 'нажми: забрать' : 'пусто'];
     case 'proofbtn': return ['Пуск пробы 125%', 'нажми'];
     case 'stamp': return ['Пресс клейма СТ-К', handWeapon() ? 'нажми: поставить клеймо' : 'нужно оружие после пробы'];
-    case 'pult_test': return ['Пульт: ИСПЫТАНИЕ', 'открыть створ и стрелять по остову'];
+    case 'pult_mount': return ['Пульт: НА СТЕНД', 'таль и тележка переносят принятое орудие в створ'];
+    case 'pult_back': return ['Пульт: НА СТАПЕЛЬ', 'вернуть орудие со стенда створа'];
+    case 'pult_test': return ['Пульт: ИСПЫТАНИЕ', 'стекло вниз, порт открыт, огонь по остову через ворота'];
     case 'pult_proof': return ['Пульт: ПРОБА 125%', 'нажми'];
     case 'pult_stamp': return ['Пульт: КЛЕЙМО', 'клеймо и упаковка в модуль'];
   }
@@ -187,7 +189,7 @@ function act(id) {
     case 'bench_small': return benchAct('hand'); case 'cradle': return benchAct('ship'); case 'buffer': return bufferAct(); case 'scrap': return scrapAct();
     case 'strip_model': return stripModel(); case 'drawer': return drawerAct();
     case 'proof': return proofAct(); case 'proofbtn': return proofFire(); case 'stamp': return stampAct();
-    case 'pult_test': case 'pult_proof': case 'pult_stamp': return pultAct(id);
+    case 'pult_test': case 'pult_proof': case 'pult_stamp': case 'pult_mount': case 'pult_back': return pultAct(id);
   }
 }
 function benchPress(id, shift, dir = 1) {
@@ -380,7 +382,8 @@ const keys = {};
 function free(x, z) {
   const r = .3, inRoom = x > ROOM.x0 + r && x < ROOM.x1 - r && z > ROOM.z0 + r && z < ROOM.z1 - r;
   const inBoothA = x <= ROOM.x0 + r && x > -14.1 + r && z > RG.z0 + r && z < RG.z1 - r;
-  if (!inRoom && !inBoothA) return false;
+  const inBayZone = S.shutterView > .95 && x >= ROOM.x1 - r - .01 && x < BAY.x1 - r && z > BAY.z0 + r && z < BAY.z1 - r && (x > ROOM.x1 + .4 || (z > -3.9 && z < 2.9));
+  if (!inRoom && !inBoothA && !inBayZone) return false;
   for (const c of colliders) if (x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return false;
   return true;
 }
@@ -421,7 +424,7 @@ function update(rdt) {
     else if (S.trig.kind === 'charge') { S.trig.c = Math.min(1, S.trig.c + dt / hw.c.st.charge); S.trig.snd.set(S.trig.c); coilGlow(hw, S.trig.c); mark('range'); if (S.trig.c >= 1 && hw.c.st.auto) { flag('auto_release'); trigUp(); } }
   } else if (S.trig) { if (S.trig.snd) S.trig.snd.stop(); S.trig = null; beamFx(null); }
   if (S.range) { const R = S.range; if (R.reload > 0) R.reload = Math.max(0, R.reload - dt); if (R.over > 0) { R.over -= dt; R.heat = Math.max(0, R.heat - dt / 2.2); if (R.over <= 0) { R.over = 0; R.heat = Math.min(R.heat, .3); } mark('range'); } else if (!S.trig || S.trig.kind !== 'beam') { if (R.heat > 0) { R.heat = Math.max(0, R.heat - dt / 2.5); mark('range'); } } }
-  S.doorView = lerp(S.doorView || 0, S.doorT, Math.min(1, dt * 1.2)); bayDoor.position.y = 2.5 + S.doorView * 4.95; shieldMat.opacity = .12 * S.doorView;
+  S.doorView = lerp(S.doorView || 0, S.doorT, Math.min(1, dt * 1.2)); shieldMat.opacity = .12 * S.doorView; bayTick(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
     const e = fx[i]; e.t += dt; const k = e.t / e.life;
     if (k >= 1) { if (e.keep) { e.o.intensity = 0; if (e === flashFx) flashFx = null; } else fxDispose(e.o); fx.splice(i, 1); continue; }
@@ -717,7 +720,7 @@ if (!TEST) { $('loading').remove(); requestAnimationFrame(frame); }
 
 // ---------- test hooks (node, no renderer) ----------
 window.__SLICE = {
-  toggleExplode, setTrack, TRACKS, lessonNow: () => lesson(), LOOK, S, P: P, CRB, SHIP_STANDING, shipStandAct, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
+  toggleExplode, setTrack, TRACKS, BAY, onStand, bayMount, bayBack, benchMed, lessonNow: () => lesson(), LOOK, S, P: P, CRB, SHIP_STANDING, shipStandAct, osbPress, revertBuild, REV, MFD, mfdRegion, passportMeta, passportsHtml, setTier, selectSocket, rackGap: () => rackGap(), rackGhostNow: () => rackGhostFor, rackLit: () => BENCH.rows.filter(r => r.strip.material === ROW_LIT).map(r => r.role), drawerAct, rackHover, rowsFor, camera, scene, pick, STRIP, stripModel, MODELS, ARMS, armsReport, armTake, armRelease, BENCH, STANDING, standAct, layoutTray, benchFramePts, roleOf, focus: () => focusId, mouse, machines, crane, LESSONS, act, press, release, update, goal, describe, inBooth, returnHand, compute, lesson, lessonStep, predictLine, stepOk, firstOpen,
   takeBin, takeShelf, takeHeavyStd, runMachine, openMachine, takeMachinePart, benchAct, bufferAct, enterBench, exitBench, benchClickTray, installTo, benchClickPart,
   portClick, cableClick, setLogic, takeOff, quickStrip, trigDown, trigUp, reload, proofAct, proofFire, stampAct, pultAct, rackAct, scrapAct, showExample, swivel, skipLesson, ledgerOpen, toggleLedger,
   tick(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); },

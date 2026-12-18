@@ -15,7 +15,7 @@ spot(0xe6eef8, 26, [-6, 5.4, -3.6], [-6, 1, -5.6], .8, false, 12);           // 
 spot(0xe6eef8, 34, [4.5, 5.6, -3.8], [4.5, .8, -5.6], .8, false, 14);        // big machines
 spot(0xfff0dc, 26, [-9.5, 4.4, 5], [-9.5, .8, 7], .9, false, 10);            // proof and stamp
 spot(0xfff0dc, 18, [-9, 4.4, -4.5], [-11.5, 1.4, -4.6], .9, false, 9);       // rack and passports
-spot(0xf2f6ff, 22, [8.6, 4.6, 4.5], [9.2, .9, 2.4], .7, false, 9);           // pult
+spot(0xf2f6ff, 22, [8.6, 4.6, 4.5], [9.2, .9, 2.4], .7, false, 9);           // the cradle's rack front
 const rangeLight = spot(0xf6f0e2, 40, [-15, 2.9, 3], [-40, .6, 3], .55, false, 70, .8);
 for (const x of [-22, -36, -52]) { const l = new T.PointLight(0xffe9c8, 4, 9, 1.8); l.position.set(x, 2.8, 3); scene.add(l); }
 const sunMat = (c) => new T.MeshBasicMaterial({ color: c, fog: false });
@@ -204,22 +204,20 @@ box(.22, .12, .1, M.yellow, 0, 0, 0, craneHook); cyl(.05, .02, M.frame, 0, -.1, 
 const craneLoad = new T.Group(); craneHook.add(craneLoad); craneLoad.position.y = -.2;
 const pendant = cyl(.006, 1.8, M.black, 0, 0, 0, 'y', scene, 4); const pendantBox = box(.08, .16, .06, M.yellow, 0, 0, 0, scene, false);
 
-// ---------- pult and ship tablo ----------
-const PU = { x: 3.9, z: 3.6 };   // v4: the test pult stands by the ship models' stand, out of the rack's way
-box(1.5, .95, .6, M.paint, PU.x, .48, PU.z); const pultTop = box(1.55, .05, .7, M.black, PU.x, 1.0, PU.z - .02); pultTop.rotation.x = .25; solid(PU.x - .8, PU.x + .8, PU.z - .35, PU.z + .35);
-const pultBtns = {};
-[['pult_test', 'ИСПЫТАНИЕ', 0x3c8c5a], ['pult_proof', 'ПРОБА 125%', 0xc23a2e], ['pult_stamp', 'КЛЕЙМО', 0xc9a14a]].forEach(([id, label, col], i) => {
-  const x = PU.x - .45 + i * .45; const m = cyl(.065, .05, std({ color: col, metalness: .3, roughness: .35, emissive: col, emissiveIntensity: .25 }), x, 1.06, PU.z + .02);
-  pickable(m, id); pultBtns[id] = m; const b = board(.38, .07, 512, signDraw(label)); b.position.set(x, 1.04, PU.z + .2); b.rotation.x = -Math.PI / 2 + .25; scene.add(b);
-});
-const shipTablo = board(2.0, .95, 620, (g, w, h) => drawShipTablo(g, w, h)); shipTablo.position.set(PU.x, 2.85, PU.z - .45);
-box(.04, 2, .04, M.frame, PU.x - .9, 1.9, PU.z - .48); box(.04, 2, .04, M.frame, PU.x + .9, 1.9, PU.z - .48);
+// v4.3: the ship pult and its tablo moved into the test bay's control booth (03f-bay.js)
 
 // ---------- bay door, space, the target hulk ----------
-const bayDoor = box(.2, 5, 7, M.frame, 12.05, 2.5, -.5); for (let i = 0; i < 8; i++) box(.24, .06, 7, M.yellow, 12.05, .3 + i * .6, -.5, scene, false);
+// v4.3: the gate into the test bay is armoured glass in a frame: the player watches the test through it; it rises for the
+// transfer cart and for walking in, and is down whenever the gun fires (03f-bay.js, 05e-bay.js)
+const GLASS_M = new T.MeshStandardMaterial({ color: 0xa9cbd8, roughness: .06, metalness: .1, transparent: true, opacity: .16, depthWrite: false });
+const bayDoor = new T.Group(); bayDoor.position.set(12.05, 2.5, -.5); scene.add(bayDoor);
+box(.04, 4.9, 6.9, GLASS_M, 0, 0, 0, bayDoor, false);
+for (const z of [-3.45, 3.45]) box(.14, 5, .1, M.frame, 0, 0, z, bayDoor, false);
+for (const y of [-2.45, 2.45]) box(.14, .1, 7, M.frame, 0, y, 0, bayDoor, false);
+box(.16, .22, 7, M.yellow, 0, -2.28, 0, bayDoor, false);
 const shieldMat = new T.MeshBasicMaterial({ color: 0x6db3c0, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending });
-const bayShield = new T.Mesh(new T.PlaneGeometry(7, 5), shieldMat); bayShield.rotation.y = Math.PI / 2; bayShield.position.set(12.2, 2.5, -.5); scene.add(bayShield);
-sign('СТВОР · ИСПЫТАНИЯ', 'цель: остов «Борей», 320 м', 2.6, .34, 11.95, 5.55, -.5, -Math.PI / 2);
+const bayShield = new T.Mesh(new T.PlaneGeometry(5.4, 4.4), shieldMat); bayShield.rotation.y = Math.PI / 2; bayShield.position.set(27.35, 2.5, -.5); scene.add(bayShield);
+sign('СТВОР · ИСПЫТАНИЯ', 'стенд-гнездо, ворота-хронограф; цель: остов «Борей», 320 м', 3.0, .34, 11.95, 5.55, -.5, -Math.PI / 2);
 {
   const n = TEST ? 10 : 2200, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const u = rand() * 2 - 1, a = rand() * 6.283, r = 1200; const s = Math.sqrt(1 - u * u); pos[i * 3] = Math.abs(Math.cos(a) * s * r) + 200; pos[i * 3 + 1] = u * r; pos[i * 3 + 2] = Math.sin(a) * s * r; }

@@ -14,9 +14,10 @@ function serve(port=8766){const root=path.resolve(__dirname,'../../page');const 
  return new Promise(res=>{const s=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=path.join(root,p);if(!f.startsWith(root)){r.writeHead(403);return r.end();}
   fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end('nf');}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});r.end(d);});}).listen(port,'127.0.0.1',()=>res(s));});}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-// page set-up shared by every script: no pointer lock, the renderer exposed as window.__R
+// page set-up shared by every script: no pointer lock, the renderer exposed as window.__R; a busy machine may abort a
+// load, so it is tried three times
 async function open(p,port=8766,qs=''){const log=[];p.on('pageerror',e=>log.push('[pageerror] '+e.message));p.on('console',m=>{if(m.type()==='error')log.push('[error] '+m.text().slice(0,300));});
  await p.addInitScript(()=>{Element.prototype.requestPointerLock=function(){setTimeout(()=>document.dispatchEvent(new Event('pointerlockerror')),0);};
   let _T;Object.defineProperty(window,'THREE',{configurable:true,get(){return _T},set(v){_T=v;let real;Object.defineProperty(v,'WebGLRenderer',{configurable:true,enumerable:true,set(R){real=R;},get(){if(!real)return real;const W=function(...a){const r=new real(...a);if(!window.__R)window.__R=r;return r;};W.prototype=real.prototype;return W;}});}});});
- await p.goto(`http://127.0.0.1:${port}/index.html${qs}`,{waitUntil:'load',timeout:120000});await p.waitForFunction(()=>window.__SLICE&&window.__R,undefined,{timeout:120000});return log;}
+ for(let k=0;;k++){try{await p.goto(`http://127.0.0.1:${port}/index.html${qs}`,{waitUntil:'load',timeout:120000});break;}catch(e){if(k>=2)throw e;await sleep(1500);}}await p.waitForFunction(()=>window.__SLICE&&window.__R,undefined,{timeout:120000});return log;}
 module.exports={launch,serve,sleep,open,req};

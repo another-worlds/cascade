@@ -110,7 +110,9 @@ for (const sel of [p => p.type === 'barrel', p => p.type === 'action', p => p.st
 ok(Object.keys(WS.parts).length === 3, 'ship parts in: ' + Object.keys(WS.parts));
 for (const k in WS.parts) WS.parts[k].screws.forEach((s, i) => G.torque(WS.parts[k].uid, i, G.holdFor('ship', .87))); frames(60);
 fire('win:keydown', { code: 'KeyE' }); frames(5); fire('win:keydown', { code: 'Escape' }); frames(5);
-G.pultAct('pult_test'); frames(60 * 16); G.pultAct('pult_proof'); frames(60 * 3); G.pultAct('pult_stamp'); frames(30);
+// v4.3: test and proof run in the test bay: the hoist and the cart take the gun there first
+const bayWait = () => { let k = 0; while ((G.S.bayBusy || (G.S.ship && G.S.ship.busy) || G.crane.load || (G.crane.anim && G.crane.anim.length) || G.BAY.go || G.S.doorT !== G.S.door || G.S.shutterT !== G.S.shutter) && k++ < 60 * 90) frames(1); frames(30); };
+G.pultAct('pult_test'); bayWait(); G.pultAct('pult_proof'); bayWait(); G.pultAct('pult_stamp'); frames(30);
 ok(WS.item && WS.item.stamp, 'ship stamped');
 console.log('renders', renders, 'pip', pipRenders, 'canvas calls', Object.keys(calls).length);
 console.log(fails ? `\n${fails} FAILED` : '\nBROWSER PATH OK'); process.exit(fails ? 1 : 0);

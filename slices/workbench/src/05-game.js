@@ -356,6 +356,7 @@ function unloadHands(sc) {
   S.hand = left; handView(); if (n) { if (sc === 'hand') { for (const pt of fresh) if (pt.mesh.parent) pt.mesh.parent.remove(pt.mesh); layoutTray('hand', { fromHands: fresh }); } else layoutTray(sc); mark('bench', 'goal'); } return n;
 }
 function benchAct(sc) {
+  if (sc === 'ship' && onStand()) return say('Орудие в створе, на стенде. В посту испытаний — «НА СТАПЕЛЬ».');
   if (sc === 'ship' && !shipOpen()) return say('Стапель для корабельных орудий: откроется восьмым уроком курса.', 'error');
   const it = handWeapon();
   if (it) {
@@ -631,6 +632,9 @@ function swivel(dir) {
     const s = tableMid(shape, lift), sr = rest.clone().setY(lift); plans.push({ mode: 'together', s0, s, a0, a1 }, { mode: 'slide', s0, s, a0, a1 }, { mode: 'turn', s0, s: new T.Vector3(s0.x, Math.max(s0.y, lift), s0.z), a0, a1 });
     if (sr.distanceTo(s) > .01) plans.push({ mode: 'together', s0, s: sr, a0, a1 }, { mode: 'slide', s0, s: sr, a0, a1 });
   }
+  // the way back is always the way it came: the move that brought the table here, reversed, is tried first
+  const h = T0.hist && T0.hist[T0.hist.length - 1];
+  if (h && Math.abs(h.a - a1) < 1e-6 && Math.abs(h.to - a0) < 1e-3) plans.unshift({ mode: { together: 'together', slide: 'turn', turn: 'slide' }[h.mode], s0, s: h.s.clone(), a0, a1, back: true });
   let why = null;
   for (const pl of plans) { const hit = tablePath(sc, shape, obs, pl); if (!hit) return tableGo(sc, pl, a1); why = why || hit; }
   // home is always allowed: it is the pose the weapon was put in
@@ -639,7 +643,9 @@ function swivel(dir) {
   say(`Упор: дальше оружие задело бы ${tableWord(why)}. Длинное поворачивается не на полный круг; обойти его можно взглядом (мышь).`, 'error');
 }
 function tableGo(sc, pl, a1, note) {
-  const T0 = TABLE[sc]; T0.pl = pl; BV.swivel = a1; sfx('detent'); flag('swivel'); flag('swivel_' + sc); let n = 0; S.wpn[sc].group.traverse(o => { if (o.isMesh) n++; }); T0.n = n;
+  const T0 = TABLE[sc]; T0.hist = T0.hist || [];
+  if (pl.back) T0.hist.pop(); else if (Math.abs(a1 % (Math.PI * 2)) < 1e-6) T0.hist = []; else { T0.hist.push({ a: pl.a0, s: pl.s0.clone(), mode: pl.mode, to: a1 }); if (T0.hist.length > 30) T0.hist.shift(); }
+  T0.pl = pl; BV.swivel = a1; sfx('detent'); flag('swivel'); flag('swivel_' + sc); let n = 0; S.wpn[sc].group.traverse(o => { if (o.isMesh) n++; }); T0.n = n;
   tableLog({ sc, a: a1, lift: pl.s.y, mode: pl.mode, ok: true, note });
 }
 // the table moves the way it was planned; the slide's place follows the turn's progress, so the path is the checked one
@@ -661,7 +667,7 @@ function tableTick(sc, dt) {
   if (!shape) return; const obs = tableObstacles(sc, shape.R + Math.hypot(shape.mid.x, shape.mid.z) + .05);
   if (!tableHit(sc, shape, obs, a0, s0)) return;
   const aH = Math.round(a0 / (Math.PI * 2)) * Math.PI * 2, cand = ['together', 'turn', 'slide'].map(mode => ({ mode, s0, s: rest, a0, a1: aH }));
-  T0.pl = cand.find(c => !tablePath(sc, shape, obs, c)) || cand[0]; BV.swivel = aH; sfx('detent');
+  T0.pl = cand.find(c => !tablePath(sc, shape, obs, c)) || cand[0]; BV.swivel = aH; T0.hist = []; sfx('detent');
   say('Стол вернулся в ноль: с новой деталью оружие на этом угле задело бы консоль.');
 }
 // ---------- hovering a chain row lights its parts on the model (critique §4.6, ref. Gunsmith/Teardown highlights) ----------
@@ -1042,7 +1048,7 @@ function takeOff() {
   it.parts = [w.housing, ...Object.values(w.parts)].map(partLine);
   it.mag = c.st.mag || 0; it.ammo = it.ammo === undefined || it.sig !== sig ? it.mag : Math.min(it.ammo, it.mag); it.wear = it.wear || 0;
   w.item = it; it.group = w.group; mark('pass'); lookCollapse(w); putPlate(it);
-  if (sc === 'ship') { S.shipItem = it; sfx('ok'); flag('ship_accepted'); say(`${it.name} №${it.no} принято: заявленные характеристики в паспорте. Пульт справа: ИСПЫТАНИЕ.`); mark('ship', 'goal'); return it; }
+  if (sc === 'ship') { S.shipItem = it; sfx('ok'); flag('ship_accepted'); say(`${it.name} №${it.no} принято: заявленные характеристики в паспорте. Пост испытаний в створе за правыми воротами: ИСПЫТАНИЕ.`); mark('ship', 'goal'); return it; }
   if (S.hand.length && !canCarry(c.kg)) return;
   // the build leaves the vise with its group; a fresh build takes its place
   benchSmall.remove(w.group); S.wpn.hand = newBuild('hand'); it.where = 'в руках';
@@ -1262,7 +1268,13 @@ function doorTo(open, then) {
 function shipMuzzle() { const w = S.wpn.ship; w.group.updateMatrixWorld(true); return w.group.localToWorld(muzzleLocal(w)); }
 function pultAct(id) {
   if (S.ship && S.ship.busy) return say('Идёт работа с орудием: дождись конца.');
+  if (S.bayBusy) return say('Створ занят: дождись конца переноса.');
+  if (id === 'pult_mount') return bayMount();
+  if (id === 'pult_back') return bayBack();
   const w = S.wpn.ship, it = shipGun();
+  // v4.3: the test and the proof happen on the test bay's stand; a gun still on the cradle goes there first
+  if (it && (id === 'pult_test' || id === 'pult_proof') && !onStand() && !(id === 'pult_test' && it.measured) && !(id === 'pult_proof' && (!it.measured || it.proof))) return bayMount(() => pultAct(id));
+  if ((id === 'pult_test' || id === 'pult_proof') && it && onStand() && inBay()) return say('Стреляют только из поста испытаний или из цеха, при опущенном стекле: зайди в пост или выйди из створа.', 'error');
   if (!it) return say(w.housing ? (w.item ? 'Сборка изменилась после приёмки: войди в стапель и нажми «Принять орудие» заново.' : 'Орудие не принято: войди в стапель и нажми «Принять орудие».') : 'На стапеле нет орудия.', 'error');
   const c = it.c, st = c.st;
   if (id === 'pult_test') {
@@ -1271,7 +1283,7 @@ function pultAct(id) {
     if (!c.ready) { sfx('dry'); const bad = Object.values(c.chains).find(x => x.state === 'fail'); return say(`Орудие не готово: ${bad ? bad.text : 'есть ошибка в сборке'}.`, 'error'); }
     S.ship = { item: it, busy: true, pts: [], vels: [], energy: [], shots: 0, beam: 0, phase: 'Открываю створ' }; mark('ship'); S.pipShip = 1;
     say(`Испытание ${it.name}: открываю створ, цель — остов «Борей» в 320 м.`);
-    doorTo(true, () => shipSalvo(it, () => {
+    bayFire(() => shipSalvo(it, () => { doorTo(false);
       const R = S.ship, avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0; let g = 0;
       for (let i = 0; i < R.pts.length; i++) for (let j = i + 1; j < R.pts.length; j++) g = Math.max(g, Math.hypot(R.pts[i][0] - R.pts[j][0], R.pts[i][1] - R.pts[j][1]));
       it.measured = c.mode === 'beam' ? { beam: st.beam * (1 + (rand() - .5) * .02), over: st.over, spread: st.spread } : { energy: avg(R.energy), vel: avg(R.vels), rate: st.rate, charge: st.charge, spread: Math.max(g * 300 / HULK.x, 1) };
@@ -1286,12 +1298,12 @@ function pultAct(id) {
     S.ship = Object.assign(S.ship || {}, { item: it, busy: true, phase: 'Проба 125%' }); mark('ship');
     say('Проба 125%: один выстрел усиленным зарядом в улавливатель за створом.');
     [.4, .8, 1.2].forEach(t => after(t, () => sfx('beep')));
-    after(1.6, () => {
+    bayFire(() => after(1.6, () => { after(1.2, () => doorTo(false));
       const r = proofEval(w, c); it.proof = r; S.ship.busy = false; muzzleFlash(shipMuzzle(), 4, 0xffc070); sfx(r.ok ? 'boom' : 'fail'); S.shake = .35; S.slow = .25; S.slowT = .8;
       if (r.ok) { flag('ship_proof_ok'); S.ship.phase = 'Проба выдержана'; say('Проба 125%: выдержало. Дальше КЛЕЙМО.'); journal(`${it.name} №${it.no}: проба 125% выдержана.`); }
       else { S.ship.phase = 'Брак'; it.broken = r.why; burnPart(it, r.uid); spark(shipMuzzle(), 20, 0xffa040); say(`Брак: ${r.why}. Замени деталь на стапеле и прими орудие заново.`, 'error'); journal(`${it.name} №${it.no}: брак на пробе, ${r.why}.`); }
       mark('ship', 'pass', 'goal');
-    });
+    }));
     return;
   }
   if (id === 'pult_stamp') {
@@ -1319,7 +1331,7 @@ function shipShot(it) {
   const dy = Math.sin(a) * r * HULK.x, dz = Math.cos(a) * r * HULK.x; R.pts.push([dz * 100, dy * 100]);
   const hit = new T.Vector3(HULK.x - 1.1, mz.y + dy, mz.z + dz), rail = it.c.mode === 'rail';
   R.shots++; it.wear++; R.vels.push(st.vel * (1 + (rand() - .5) * .016)); R.energy.push(st.energy * (1 + (rand() - .5) * .02));
-  tracer(mz, hit, rail || it.c.mode === 'hyb' ? 0x7fd0ff : 0xffb060, rail ? .09 : .04, rail ? .7 : .25);
+  tracer(mz, hit, rail || it.c.mode === 'hyb' ? 0x7fd0ff : 0xffb060, rail ? .09 : .04, rail ? .7 : .25); bayGates(st.vel, mz);
   muzzleFlash(mz, 3, rail ? 0x9fdcff : 0xffc070); it.group.position.x -= 0; sfx(rail ? 'boom' : 'ap'); S.shake = rail ? .3 : .08;
   after(HULK.x / st.vel, () => hulkImpact(hit, rail ? 3 : 1.4)); mark('ship');
 }

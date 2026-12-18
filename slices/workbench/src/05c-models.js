@@ -156,7 +156,7 @@ function shipMount(it) {
   const H = housingDef('ship', w.housing.p.size); w.group.position.set(0, H.dims[1] * 1.95, 0); w.group.rotation.set(0, 0, 0); w.group.scale.setScalar(1); benchMed.add(w.group);
   for (const p of [w.housing, ...Object.values(w.parts)]) { bunpick(p.mesh); bpick(p.mesh, 'inst:' + p.uid, 1); refixPick(p); } w.cables.forEach(c => cableMesh(w, c));
   w.item = it; it.sig = signature(w); S.shipItem = it; sfx('snap_heavy'); flag('ship_model_on'); mark('bench', 'goal', 'ship', 'course'); BV.fitT = 0;
-  say(`${it.name} на стапеле и принят: пульт у стенда — ИСПЫТАНИЕ по остову. Или «разобрать» на пульте стапеля.`);
+  say(`${it.name} на стапеле и принят: в посту испытаний за правыми воротами — ИСПЫТАНИЕ по остову. Или «разобрать» на пульте стапеля.`);
 }
 // click targets and tags of the cradle's wall; called again when the console is rebuilt for another tier
 function shipDress() { CRB.standSlots.forEach((s, i) => { const hit = box(STAND_S.w - .3, .9, .6, HIDE, 0, s.y + .1, 0, CRB.stand, false); pickable(hit, 'sstand:' + i, 1); bpick(hit, 'sstand:' + i, 1);
