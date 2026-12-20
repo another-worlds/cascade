@@ -13,3 +13,4 @@ in that folder's README.
 | [assembly-and-weapons/](assembly-and-weapons/README.md) | Stormworks, World of Guns, Receiver, Tarkov, Shipbreaker, maintenance practice |
 | [tactile-feel/](tactile-feel/README.md) | Half-Life: Alyx, Alien: Isolation, Outer Wilds, Shipbreaker, Syd Mead, PlayCanvas |
 | [interface-mfd-starmap/](interface-mfd-starmap/README.md) | Star Citizen MFDs and Starmap, mobiGlas, F-16 MFD, Elite's galaxy map |
+| [sc-world-scale/](sc-world-scale/README.md) | Star Citizen for the MVP world scale (ПВ-037): stations, cities, quantum travel, planets, belts, outposts, missions, refining, repair; 68 images |
