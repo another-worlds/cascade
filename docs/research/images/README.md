@@ -12,3 +12,4 @@ Status: index, 2026-12-20. Local copies of the pictures that reviews cite, one f
 | [pv-034/](pv-034/README.md) | ПВ-034, route and scale | 11 |
 | [pv-035/](pv-035/README.md) | ПВ-035, the workbench slice review (our own frames) | 5 |
 | [pv-037/](pv-037/README.md) | ПВ-037, Star Citizen world scale for the MVP, plus all 36 frames from Astra's atlas (one replaced) and the atlas HTML itself | 104 |
+| [pv-038/](pv-038/README.md) | ПВ-038, rendering the planet, moon, belt and station from the ground to orbit | 39 |

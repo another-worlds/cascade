@@ -47,6 +47,11 @@ the same world as the hab (WORLD-4).
    on the sphere's tangent plane, and gravity points down (−y) everywhere,
    on the station too.
 
+   *Update, 2026-12-20:* [ADR 0052](0052-the-planet-in-colour-at-star-citizen-scale.md)
+   sets the planet's radius to 1 000 km, as in Star Citizen, and lets the
+   planet be drawn in colour. The 6 371 km sphere stays in the code until
+   the pull request that builds the new planet.
+
 ## Evidence
 
 The route bot flies the whole leg by input with every step audited, both
