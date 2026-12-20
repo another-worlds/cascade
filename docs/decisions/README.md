@@ -60,3 +60,4 @@ stay as a record.
 | [0049](0049-wear-is-the-history-of-events.md) | Wear is the history of events, never time | accepted, 2026-12-16 |
 | [0050](0050-install-profiles-per-bay.md) | Install profiles per bay: hub, port, frontier | accepted, 2026-12-16 |
 | [0051](0051-every-document-in-the-repository.md) | Every Cascade document lives in the repository, in full | accepted, 2026-12-20 |
+| [0052](0052-the-planet-in-colour-at-star-citizen-scale.md) | The planet, moon, belt and station in colour, at Star Citizen's scale | accepted, 2026-12-20, on Alex's word |
