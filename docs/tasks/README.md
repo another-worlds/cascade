@@ -7,7 +7,19 @@ done stays, with its status line updated.
 | Brief | For | Status |
 | --- | --- | --- |
 | [2026-12-20-scale-integration.md](2026-12-20-scale-integration.md) | Claude: first integrated test of scale, from the city through ST-400 to the moon and back | draft by Astra, 2026-12-20; implementation not authorized |
-| [2026-12-20-mvp-specs-map.md](2026-12-20-mvp-specs-map.md) | The full MVP specification map and integration dependencies; no reduction of scope | draft, 2026-12-20; specification 01 written, 02–13 planned |
+| [2026-12-20-mvp-specs-map.md](2026-12-20-mvp-specs-map.md) | The full MVP specification map and integration dependencies; no reduction of scope | draft, 2026-12-20; 13 draft briefs, implementation not authorized |
+| [2026-12-20-cargo-handover.md](2026-12-20-cargo-handover.md) | Claude 02 · Чужой груз, передача и оплата | draft by Astra, 2026-12-20 |
+| [2026-12-20-places-and-routes.md](2026-12-20-places-and-routes.md) | Claude 03 · Пять центров, станции и аванпосты | draft by Astra, 2026-12-20 |
+| [2026-12-20-freight-work.md](2026-12-20-freight-work.md) | Claude 04 · Перевозка как самостоятельная профессия | draft by Astra, 2026-12-20 |
+| [2026-12-20-mining-and-water.md](2026-12-20-mining-and-water.md) | Claude 05 · Добыча и снабжение водой | draft by Astra, 2026-12-20 |
+| [2026-12-20-refining-and-crafting.md](2026-12-20-refining-and-crafting.md) | Claude 06 · Переработка руды и изготовление своего изделия | draft by Astra, 2026-12-20 |
+| [2026-12-20-maintenance.md](2026-12-20-maintenance.md) | Claude 07 · Обслуживание и ремонт своей и чужой техники | draft by Astra, 2026-12-20 |
+| [2026-12-20-dispatch.md](2026-12-20-dispatch.md) | Claude 08 · Диспетчер и работа руками | draft by Astra, 2026-12-20 |
+| [2026-12-20-law-and-assistance.md](2026-12-20-law-and-assistance.md) | Claude 09 · Наблюдение, помощь и репутация | draft by Astra, 2026-12-20 |
+| [2026-12-20-ship-interception.md](2026-12-20-ship-interception.md) | Claude 10 · Космический перехват и возвращение рейса в работу | draft by Astra, 2026-12-20 |
+| [2026-12-20-outpost-combat.md](2026-12-20-outpost-combat.md) | Claude 11 · Пеший бой за работающий аванпост | draft by Astra, 2026-12-20 |
+| [2026-12-20-return-and-recovery.md](2026-12-20-return-and-recovery.md) | Claude 12 · Жильё, гибель и восстановление | draft by Astra, 2026-12-20 |
+| [2026-12-20-shared-replay.md](2026-12-20-shared-replay.md) | Claude 13 · Самостоятельная игра и повторное посещение | draft by Astra, 2026-12-20 |
 | [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
 | [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |
 | [2026-12-14-codex-stage-b.md](2026-12-14-codex-stage-b.md) | Codex: greybox stage Б, the whole plan with combat, on top of А (Russian) | closed 2026-12-15: replaced by the takeover brief |
