@@ -1,4 +1,4 @@
-> Копия в репозитории (ADR 0051): заметка исследования к ПВ-038 ([../../2026-12-20-planet-rendering.md](../../2026-12-20-planet-rendering.md)), Лёша не смотрел. Рабочая копия — папка проекта Claude `cascade/planets/research/`. Картинки в репозитории: [../../images/pv-038/clouds-ocean/](../../images/pv-038/clouds-ocean/CREDITS.md) (уменьшены до 1600 px; GIF переведён в PNG первого кадра).
+> Копия в репозитории (ADR 0051): заметка исследования к ПВ-038 ([../../2026-12-20-planet-rendering.md](../../2026-12-20-planet-rendering.md)), Лёша не смотрел. Рабочая копия — папка проекта Claude `cascade/planets/research/`. Картинки в репозитории: [../../images/pv-038/clouds-ocean/](../../images/pv-038/clouds-ocean/README.md) (уменьшены до 1600 px; GIF переведён в PNG первого кадра).
 
 # Облака и океан: от земли до орбиты — что делают в индустрии и что брать Cascade
 

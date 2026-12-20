@@ -1,4 +1,4 @@
-> Копия в репозитории (ADR 0051): заметка исследования к ПВ-038 ([../../2026-12-20-planet-rendering.md](../../2026-12-20-planet-rendering.md)), Лёша не смотрел. Рабочая копия — папка проекта Claude `cascade/planets/research/`. Картинки в репозитории: [../../images/pv-038/atmosphere/](../../images/pv-038/atmosphere/CREDITS.md) (уменьшены до 1600 px; GIF переведён в PNG первого кадра).
+> Копия в репозитории (ADR 0051): заметка исследования к ПВ-038 ([../../2026-12-20-planet-rendering.md](../../2026-12-20-planet-rendering.md)), Лёша не смотрел. Рабочая копия — папка проекта Claude `cascade/planets/research/`. Картинки в репозитории: [../../images/pv-038/atmosphere/](../../images/pv-038/atmosphere/README.md) (уменьшены до 1600 px; GIF переведён в PNG первого кадра).
 
 # Атмосфера, небо, Солнце, звёзды, HDR и пост-эффекты для Cascade
 

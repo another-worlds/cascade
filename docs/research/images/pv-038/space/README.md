@@ -1,4 +1,7 @@
-# ПВ-038 / space — источники картинок
+# ПВ-038 pictures: space (картинки и авторство)
+
+Status: credits for the pictures of [ПВ-038](../../../2026-12-20-planet-rendering.md), 2026-12-20, not read by Alex; copied from the Claude project folder (there the file is CREDITS.md). Pictures reduced to at most 1600 px.
+
 
 Скачано 2026-12-20 для заметки `/mnt/project-files/cascade/planets/research/2026-12-20-space-belt-web.md`. Все файлы проверены командой `file` (настоящие JPEG/PNG).
 

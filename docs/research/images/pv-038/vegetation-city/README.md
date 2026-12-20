@@ -1,4 +1,7 @@
-# ПВ-038 · vegetation-city · авторство картинок
+# ПВ-038 pictures: vegetation-city (картинки и авторство)
+
+Status: credits for the pictures of [ПВ-038](../../../2026-12-20-planet-rendering.md), 2026-12-20, not read by Alex; copied from the Claude project folder (there the file is CREDITS.md). Pictures reduced to at most 1600 px.
+
 
 Скачано 2026-12-20. Каждый файл проверен командой `file` (настоящие PNG/JPEG/GIF). Хосты Discourse CDN, NASA SVS, TechCrunch, Blogger и robertsspaceindustries.com в этой сессии были закрыты; Wikimedia часто отвечала 429, поэтому страницы описания файлов на Commons открыть не удалось — лицензии NASA-снимков указаны по общему правилу NASA и требуют проверки.
 

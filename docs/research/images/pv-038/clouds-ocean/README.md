@@ -1,4 +1,7 @@
-# ПВ-038 · Облака и океан — источники картинок
+# ПВ-038 pictures: clouds-ocean (картинки и авторство)
+
+Status: credits for the pictures of [ПВ-038](../../../2026-12-20-planet-rendering.md), 2026-12-20, not read by Alex; copied from the Claude project folder (there the file is CREDITS.md). Pictures reduced to at most 1600 px.
+
 
 Скачано 2026-12-20. Каждая картинка проверена командой `file` (настоящий JPEG/PNG). Это референсы для внутреннего обсуждения, не для публикации в игре.
 

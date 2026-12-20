@@ -53,7 +53,7 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 ### 1. Геометрия планеты и поверхность
 
 ![Квадродерево: деление квадрата на четыре](images/pv-038/terrain/quadtree-point-diagram.png)
-*Квадродерево — основа CDLOD и chunked LOD: квадрат делится на четыре, пока узел крупный на экране. Wikimedia Commons, см. CREDITS.md.*
+*Квадродерево — основа CDLOD и chunked LOD: квадрат делится на четыре, пока узел крупный на экране. Wikimedia Commons, авторство в README.md папки.*
 
 - **Что смотрели:** кубосфера, chunked LOD (Ulrich 2002), CDLOD (Strugar 2009), geometry clipmaps (Hoppe), ROAM, CBT (Intel 2024); Outerra, Elite Horizons и Odyssey, No Man's Sky (GDC 2017), Space Engineers, KSP1/KSP2, Proland, Себастьян Лаг; браузерные проекты (World42, PlanetTech, CosmosJourneyer, NASA 3DTilesRenderer, takram). 72 открытых источника, заметка `2026-12-20-terrain.md`.
 - **Как устроено:**
@@ -71,10 +71,10 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 ### 2. Атмосфера, небо, солнце и звёзды
 
 ![Атмосфера Земли от takram three-atmosphere: МКС на орбите](images/pv-038/atmosphere/takram-iss-orbit.jpg)
-*Готовая атмосфера для three.js (takram, MIT): вид с орбиты. Сделано в браузере. Источник: репозиторий three-geospatial, см. CREDITS.md.*
+*Готовая атмосфера для three.js (takram, MIT): вид с орбиты. Сделано в браузере. Источник: репозиторий three-geospatial, авторство в README.md папки.*
 
 ![Верхний край атмосферы, снимок с МКС](images/pv-038/atmosphere/nasa-iss013-top-of-atmosphere.jpg)
-*Так атмосфера выглядит с орбиты: тонкая светящаяся оболочка у края планеты. NASA, экипаж МКС, Wikimedia Commons, см. CREDITS.md.*
+*Так атмосфера выглядит с орбиты: тонкая светящаяся оболочка у края планеты. NASA, экипаж МКС, Wikimedia Commons, авторство в README.md папки.*
 
 - **Что смотрели:** Nishita 1993, O'Neil (GPU Gems 2), Bruneton 2008/2017, Hillaire 2020, Unreal SkyAtmosphere, Preetham и Hosek–Wilkie, Лаг; takram three-geospatial; экспозиция и автоэкспозиция Unreal, тонмаппинг three.js r186, bloom Call of Duty AW, блики; каталоги звёзд и Млечного Пути; Луна без атмосферы. 57 источников, заметка `2026-12-20-atmosphere-sky.md`.
 - **Как устроено:**
@@ -154,7 +154,7 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 *Кольцо издалека — это полоса с текстурой плотности, а не тысячи камней. NASA/JPL/Space Science Institute, Cassini, 2009, Wikimedia Commons.*
 
 ![Серп Луны с пепельным светом](images/pv-038/space/moon-earthshine-crescent.jpg)
-*Ночная сторона спутника подсвечена отражённым светом планеты. Лицензию проверить перед публикацией (см. CREDITS.md).*
+*Ночная сторона спутника подсвечена отражённым светом планеты. Лицензию проверить перед публикацией (см. README.md папки).*
 
 ![Планета с орбиты в браузере (CosmosJourneyer)](images/pv-038/space/cosmosjourneyer-planet-orbit.png)
 *Браузерный движок на Babylon.js: планета с орбиты, бесшовный полёт. Код под AGPL — только идеи. GitHub CosmosJourneyer.*
@@ -322,7 +322,7 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 - [ ] Оформить ADR об исключении из грейбокса для планеты и спутника (слова Лёши 20.12) и о масштабе системы как в SC (радиус 1 000 км вместо 6 371 км из ADR 0031, спутник в 60 тыс. км, квант по модели Huracan).
 - [ ] Проверить takram three-atmosphere и three-clouds на нашей планете и с нашей отрисовкой относительно камеры (2–4 дня).
 - [ ] Замерить всё на настоящей карте уровня GTX 1660 и на ноутбуке: все цифры бюджета — оценки.
-- [ ] Картинки Star Citizen, Elite, Outerra, Horizon и MSFS не скачались (хосты закрыты сетью сессии); их адреса записаны в заметках и CREDITS.md. Докачать, когда будет доступ, или с помощью Лёши.
+- [ ] Картинки Star Citizen, Elite, Outerra, Horizon и MSFS не скачались (хосты закрыты сетью сессии); их адреса записаны в заметках и в README.md папок картинок. Докачать, когда будет доступ, или с помощью Лёши.
 
 ## Части исследования
 
@@ -336,7 +336,7 @@ Full Russian text below (copied from the Claude project folder, `cascade/practic
 | Лес, город, россыпь | [2026-12-20-vegetation-city.md](notes/planets/2026-12-20-vegetation-city.md) | 56 | images/pv-038/vegetation-city/ (9) |
 | Космос, пояс, станция, бюджет веба | [2026-12-20-space-belt-web.md](notes/planets/2026-12-20-space-belt-web.md) | 65 | images/pv-038/space/ (6) |
 
-Всего около 300 открытых источников и 39 картинок с авторством (CREDITS.md в каждой папке).
+Всего около 300 открытых источников и 39 картинок с авторством (README.md с авторством в каждой папке).
 
 ## Источники
 
