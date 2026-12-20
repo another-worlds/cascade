@@ -75,6 +75,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain | Full page |
 | --- | --- | --- | --- | --- |
+| ПВ-036 | [2026-12-20-mvp-scope-industry.md](2026-12-20-mvp-scope-industry.md) | MVP, vertical slice and early access scope: how many places, ships, weapons, NPCs and loops comparable games shipped first (19 games, 41 sources); one core loop, one of each kind (Alex has not read it) | process (also vision, play) | full Russian text in the file |
 | ПВ-019 | — | The «Стриж» loop: a daily module swap on the ship (Star Citizen engineering, Hardspace: Shipbreaker, MSFS) | play | «Cascade: разбор цикла Стрижа», https://claude.ai/artifact/7n9HxF3YQ2yApAv54Ve2NP |
 | ПВ-016 | [2026-12-15-vision-review.md](2026-12-15-vision-review.md) | The technical director's review of the vision: strengths, contradictions, risks, the principle «broad like Star Citizen, deep on demand», questions to Alex | vision | full Russian text in the file |
 | ПВ-015 | [2026-12-14-docs-architecture.md](2026-12-14-docs-architecture.md) | How agents read docs; the map and sections checked against practice (ADR 0019) | process | «Cascade: архитектура документов» |
