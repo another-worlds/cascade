@@ -6,11 +6,11 @@ done stays, with its status line updated.
 
 | Brief | For | Status |
 | --- | --- | --- |
-| [2026-12-20-mvp-specs-brief.md](2026-12-20-mvp-specs-brief.md) | Preparing the full MVP specification set: scale first, then integration; incorporates ADR 0052 | draft, 2026-12-20; individual specs await Alex's approval |
 | [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
 | [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |
 | [2026-12-14-codex-stage-b.md](2026-12-14-codex-stage-b.md) | Codex: greybox stage Б, the whole plan with combat, on top of А (Russian) | closed 2026-12-15: replaced by the takeover brief |
 | [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А, then Б on Alex's word (Russian) | open, 2026-12-15 |
+| [2026-12-20-mvp-specs-brief.md](2026-12-20-mvp-specs-brief.md) | Preparing the full MVP specification set: scale first, then integration; incorporates ADR 0052 | draft, 2026-12-20; all 13 briefs requested, no implementation |
 
 ## How a brief is written
 
