@@ -29,6 +29,7 @@
 
 - 2026-12-20: создан из двух проходов исследования агентов (часть А — 70 источников, часть Б — 60), 68 картинок с авторством. Тексты частей ниже без правки по смыслу.
 - 2026-12-20: добавлен раздел «Атлас Astra» в конце: 36 кадров Star Citizen из атласа Astra (Codex 6.3) с её подписями [Astra]; локально скачано 3 (остальные хосты закрыты сетью), для 20 кадров указан похожий кадр из имеющихся 68. Прежний текст не менялся.
+- 2026-12-20: в разделе «Атлас Astra» пометки «не скачалось» заменены локальными копиями: Лёша прислал 32 кадра, сохранённые у себя; теперь у нас 35 из 36 (нет только HUR-L1).
 
 
 ## Картинки по темам
@@ -968,20 +969,7 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 
 Источник: визуальный атлас «Cascade · Масштаб мира в Star Citizen», который сделала Astra (Codex 6.3, высокий уровень усилий) 19.12.2026 к обзору MVP; Лёша передал его 20.12 на звонке и попросил внести в ПВ. Оригинал HTML сохранён рядом с картинками: [images/pv-037/astra-atlas-2026-12-19.html](images/pv-037/astra-atlas-2026-12-19.html). Все подписи и мысли ниже — слова Astra, помечены [Astra], смысл не правился. Пометки [агент] — мои: что скачано и какой похожий кадр уже есть в этом ПВ.
 
-**Что с картинками [агент].** Из 36 кадров атласа локально сохранено 3: хосты остальных закрыты сетью среды (прокси отвечает 403). Атлас сам грузит картинки с чужих сайтов, поэтому через год многие ссылки умрут. Точных дублей с 68 картинками ПВ-037 нет. Для 20 кадров ниже указан похожий кадр, который у нас уже есть локально (тот же объект или тот же тип места, но другой снимок). Авторство трёх новых файлов — в [images/pv-037/README.md](images/pv-037/README.md).
-
-| Хост | Кадров | Итог |
-| --- | --- | --- |
-| media.starcitizen.tools | 19 | закрыт сетью (403) |
-| robertsspaceindustries.com | 6 | закрыт сетью (403) |
-| cdn-wiki-files.citizenwiki.cn | 3 | закрыт сетью (403) |
-| support.robertsspaceindustries.com | 2 | скачано 2 |
-| docs.sc | 1 | закрыт сетью (403) |
-| media.robertsspaceindustries.com | 1 | скачано 1 |
-| files.mmopixel.com | 1 | закрыт сетью (403) |
-| wiki.star-citizen.cz | 1 | закрыт сетью (403) |
-| cdn.star-citizen.wiki | 1 | закрыт сетью (403) |
-| starcitizen.tools | 1 | закрыт сетью (403) |
+**Что с картинками [агент].** Теперь у нас лежат 35 из 36 кадров атласа. 3 кадра я скачал сам 20.12; остальные 32 прислал Лёша 20.12 (он сохранил их у себя из атласа), потому что их хосты закрыты сетью среды. Не хватает одного кадра: 9, HUR-L1, административная стойка (wiki.star-citizen.cz). Точных дублей с прежними 68 картинками ПВ-037 нет. В репозитории копии уменьшены до 1600 px по длинной стороне и сохранены как JPEG (правило ADR 0051: картинки в репозитории не больше 1600 px, оригиналы в папке проекта Claude). Авторство — в [images/pv-037/README.md](images/pv-037/README.md).
 
 **Как пользоваться атласом [Astra].** «36 изображений Star Citizen для разговора о мире Cascade. Начните с пары „город и орбита“ и сравните концепт и черновую модель станции в разделе 04.»
 
@@ -994,16 +982,18 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Размер пешеходной зоны можно прочитать у основания башен.
 - Страница-источник: https://robertsspaceindustries.com/community-hub/post/2953-welcome-to-arc-corp-contest-okLm01hnSi768
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/d0f8ad76a4201fea66312acf6b0eb00fcf69af71/resize%281464%2C1464%2Cinside%2CJLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ3115niicfbFmPdMUS5QaWQpmurHZ3WHKzyadJqZQx6vgtFyTt8XUjS8iAo56jq8gdZurKMWj37YANsupsdUY37jaBDt73yozVVWpq2gDLFATY%29/4c25b7b6-949c-47cd-9b03-03fac4b82599.png
-- Локальной копии нет: robertsspaceindustries.com закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`city_area18_arccorp_plaza.jpg`](images/pv-037/city_area18_arccorp_plaza.jpg)
+- Локальная копия: `atlas_01_area18_plaza.jpg` (прислал Лёша) [агент]
+
+![Area18 · городская площадь](images/pv-037/atlas_01_area18_plaza.jpg)
 
 **2. Подход к Port Tressler** — Кадр игрока · RSI.
 
 - [Astra] Корабль на фоне станции и горизонт планеты помогают оценить размер кольца.
 - Страница-источник: https://robertsspaceindustries.com/community-hub/post/approching-port-tressler-qybkaq9lxa0sh
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/f091e5f03834b317c0984c330911925565aabf0f/JLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ31169h2KaHd5WUdZ6Hr5cmEdBfNP9PQqLdB6inFoQzaWufkK77LTkiVYWUrcydKqyZHcJZLcKxxzmcACwtE5zG2eRryKHUnuZcywXnPBbTqhg/73b50f95-02c9-4fa1-b6c8-d7e6f8d9388a.jpg
-- Локальной копии нет: robertsspaceindustries.com закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`station_seraphim_silhouette_planet_limb.jpg`](images/pv-037/station_seraphim_silhouette_planet_limb.jpg)
+- Локальная копия: `atlas_02_port_tressler_approach.jpg` (прислал Лёша) [агент]
+
+![Подход к Port Tressler](images/pv-037/atlas_02_port_tressler_approach.jpg)
 
 ### 01 Профессии: Свои решения у каждой профессии
 
@@ -1014,15 +1004,18 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Границы платформы и реальный размер партии видны с пола ангара.
 - Страница-источник: https://docs.sc/topics/careers/missions/hauling/
 - Файл картинки в атласе: https://docs.sc/topics/careers/missions/images/hauling/freight-elevator-cargo.jpg
-- Локальной копии нет: docs.sc закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`station_freight_elevator_hangar.jpg`](images/pv-037/station_freight_elevator_hangar.jpg), [`outpost_freight_elevator_door.jpg`](images/pv-037/outpost_freight_elevator_door.jpg)
+- Локальная копия: `atlas_03_freight_elevator_cargo.jpg` (прислал Лёша) [агент]
+
+![Грузовой лифт](images/pv-037/atlas_03_freight_elevator_cargo.jpg)
 
 **4. Cambio SRT** — Вид модели · Star Citizen Wiki.
 
 - [Astra] Инструмент для работы вблизи. Система заказов на чужой ремонт — отдельная идея Cascade.
 - Страница-источник: https://starcitizen.tools/Cambio_SRT
 - Файл картинки в атласе: https://media.starcitizen.tools/a/a1/Cambio_SRT_SideView_Salvage_Mode.png
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_04_cambio_srt.jpg` (прислал Лёша) [агент]
+
+![Cambio SRT](images/pv-037/atlas_04_cambio_srt.jpg)
 
 **5. Prospector** — Промокадр · CIG.
 
@@ -1038,21 +1031,27 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Отдельный физический станок. Его способ изготовления не предписывает механику верстака Cascade.
 - Страница-источник: https://www.mmopixel.com/news/star-citizen-complete-crafting-guide
 - Файл картинки в атласе: https://files.mmopixel.com/tinymce/8c81f001-52a1-4a04-b610-f7b2700d0a50.png
-- Локальной копии нет: files.mmopixel.com закрыт сетью среды [агент].
+- Локальная копия: `atlas_06_item_fabricator.jpg` (прислал Лёша) [агент]
+
+![Item Fabricator](images/pv-037/atlas_06_item_fabricator.jpg)
 
 **7. Наземный ROC** — Промокадр · Star Citizen Wiki.
 
 - [Astra] Сравните размер оборудования и рабочую дистанцию с кораблём.
 - Страница-источник: https://starcitizen.tools/ROC
 - Файл картинки в атласе: https://media.starcitizen.tools/0/09/3-GRIN_ROC_TractorBeam.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_07_roc_ground_mining.jpg` (прислал Лёша) [агент]
+
+![Наземный ROC](images/pv-037/atlas_07_roc_ground_mining.jpg)
 
 **8. Prospector · изометрия** — Вид модели · Star Citizen Wiki.
 
 - [Astra] Общий силуэт, доступ к рабочим частям и объём под груз.
 - Страница-источник: https://starcitizen.tools/Prospector
 - Файл картинки в атласе: https://media.starcitizen.tools/e/e4/Prospector_FF_in_space_-_Isometric.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_08_prospector_isometric.jpg` (прислал Лёша) [агент]
+
+![Prospector · изометрия](images/pv-037/atlas_08_prospector_isometric.jpg)
 
 ### 02 Диспетчер: Рабочее место над цехом
 
@@ -1071,7 +1070,9 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Оператор стоит у оборудования, данные привязаны к месту.
 - Страница-источник: https://starcitizen.tools/Nautilus
 - Файл картинки в атласе: https://media.starcitizen.tools/6/67/Nautilus_-_Engineering.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_10_nautilus_engineering.jpg` (прислал Лёша) [агент]
+
+![Nautilus · пост управления](images/pv-037/atlas_10_nautilus_engineering.jpg)
 
 ### 03 География: Пять центров и аванпосты
 
@@ -1082,46 +1083,54 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Силуэт города даёт дальний ориентир.
 - Страница-источник: https://starcitizen.tools/Update%3AStar_Citizen_Alpha_1.2.0
 - Файл картинки в атласе: https://media.starcitizen.tools/thumb/3/30/ArcCorp-InGame-Hasgaha.png/800px-ArcCorp-InGame-Hasgaha.png.webp
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`city_area18_canyon_towers.jpg`](images/pv-037/city_area18_canyon_towers.jpg)
+- Локальная копия: `atlas_11_arccorp_city.jpg` (прислал Лёша) [агент]
+
+![Город · ArcCorp](images/pv-037/atlas_11_arccorp_city.jpg)
 
 **12. Главная станция · Seraphim** — Внешний вид · Star Citizen Wiki.
 
 - [Astra] Крупные кольца и повторяемые секции. Ссылка на автора экстерьера приведена ниже.
 - Страница-источник: https://starcitizen.tools/Seraphim_Station
 - Файл картинки в атласе: https://media.starcitizen.tools/thumb/9/9f/Seraphim_Station.png/1200px-Seraphim_Station.png
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`station_seraphim_rings_over_crusader.jpg`](images/pv-037/station_seraphim_rings_over_crusader.jpg)
+- Локальная копия: `atlas_12_seraphim_station.jpg` (прислал Лёша) [агент]
+
+![Главная станция · Seraphim](images/pv-037/atlas_12_seraphim_station.jpg)
 
 **13. Пояс · Grim HEX** — Внешний вид · Citizen Wiki.
 
 - [Astra] Станция внутри астероида. Для Cascade уровень безопасности задаётся отдельно.
 - Страница-источник: https://citizenwiki.cn/%E5%85%AD%E8%A7%92%E6%B9%BE
 - Файл картинки в атласе: https://cdn-wiki-files.citizenwiki.cn/0/09/Star_Citizen_-_GrimHEX_close-up.png
-- Локальной копии нет: cdn-wiki-files.citizenwiki.cn закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`belt_grimhex_debris_yela.jpg`](images/pv-037/belt_grimhex_debris_yela.jpg)
+- Локальная копия: `atlas_13_grimhex_closeup.jpg` (прислал Лёша) [агент]
+
+![Пояс · Grim HEX](images/pv-037/atlas_13_grimhex_closeup.jpg)
 
 **14. Город переработки · Levski** — Внешний вид · Star Citizen Wiki.
 
 - [Astra] Поселение вокруг промышленной шахты. Сам Delamar — астероид.
 - Страница-источник: https://starcitizen.tools/Levski
 - Файл картинки в атласе: https://media.starcitizen.tools/b/bc/Levski_-_Above_complex.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_14_levski_above.jpg` (прислал Лёша) [агент]
+
+![Город переработки · Levski](images/pv-037/atlas_14_levski_above.jpg)
 
 **15. Фронтир · Pyro** — Иллюстрация · CIG.
 
 - [Astra] Разреженная застройка, наружные коммуникации, открытые площадки.
 - Страница-источник: https://robertsspaceindustries.com/en/comm-link/transmission/20451-Jump-Point-Now-Available
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/4ed60d0c04af4a5cabfd856ce7d56eece4d57df9/resize%281500%2C643%2Ccover%2Ccrop%283840%2C1646%2C0%2C0%2C4HFqJv9qRjVf8XYVXiXjQvzJo5pwz91h8KjcyDCQUeQuiTot65hz7W6JPZd7TBdKiqD9ps11KntAQTFovrYzitVNFceP8SqoxNHoFgGQKbLu1FZe7qrJ9SA6MYn6ZhBtpn7RTjjYW49zmzufoDFipgcxUwqxJBhqsiN%29%29/85/star-citizen-2025-supply-or-die-pyro-outposts-pyro-4.webp
-- Локальной копии нет: robertsspaceindustries.com закрыт сетью среды [агент].
+- Локальная копия: `atlas_15_pyro_frontier_outposts.jpg` (прислал Лёша) [агент]
+
+![Фронтир · Pyro](images/pv-037/atlas_15_pyro_frontier_outposts.jpg)
 
 **16. Аванпост · Shubin SAL-5** — Кадр · Star Citizen Wiki.
 
 - [Astra] Общий набор построек читается сверху. Наличие терминала нужно проверять отдельно.
 - Страница-источник: https://starcitizen.tools/Shubin_Mining_Facility_SAL-5
 - Файл картинки в атласе: https://media.starcitizen.tools/0/01/Shubin_Mining_Facility_SAL-5.png
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`outpost_hurston_outpost_ship_flyover.jpg`](images/pv-037/outpost_hurston_outpost_ship_flyover.jpg)
+- Локальная копия: `atlas_16_shubin_sal5_outpost.jpg` (прислал Лёша) [агент]
+
+![Аванпост · Shubin SAL-5](images/pv-037/atlas_16_shubin_sal5_outpost.jpg)
 
 ### 04 Станция: От концепта к модели и интерьеру
 
@@ -1132,61 +1141,72 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Силуэт задают группы ёмкостей и места для подхода кораблей.
 - Страница-источник: https://starcitizen.tools/Archon_Base
 - Файл картинки в атласе: https://media.starcitizen.tools/b/bf/Odin-archon-station-concept-01.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_17_archon_concept.jpg` (прислал Лёша) [агент]
+
+![Archon Base · общий замысел](images/pv-037/atlas_17_archon_concept.jpg)
 
 **18. Archon Base · объёмная компоновка** — Рендер черновой модели · Citizen Wiki.
 
 - [Astra] Та же станция на этапе серой геометрии. Иллюстрация разработки.
 - Страница-источник: https://citizenwiki.cn/Archon_Base
 - Файл картинки в атласе: https://cdn-wiki-files.citizenwiki.cn/2/2c/Odin-archon-station-greybox-02.jpg
-- Локальной копии нет: cdn-wiki-files.citizenwiki.cn закрыт сетью среды [агент].
+- Локальная копия: `atlas_18_archon_greybox.jpg` (прислал Лёша) [агент]
+
+![Archon Base · объёмная компоновка](images/pv-037/atlas_18_archon_greybox.jpg)
 
 **19. HUR-L2 · Rest & Relax** — Вид станции · Star Citizen Wiki.
 
 - [Astra] Сравните повторяемые стыковочные блоки с внешним видом Seraphim.
 - Страница-источник: https://starcitizen.tools/Rest_Stop
 - Файл картинки в атласе: https://media.starcitizen.tools/thumb/b/b2/Rest_%26_Relax_at_HUR_L2.jpg/1200px-Rest_%26_Relax_at_HUR_L2.jpg.webp
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`station_cargo_module_in_orbit.jpg`](images/pv-037/station_cargo_module_in_orbit.jpg)
+- Локальная копия: `atlas_19_hur_l2_rest_stop.jpg` (прислал Лёша) [агент]
+
+![HUR-L2 · Rest & Relax](images/pv-037/atlas_19_hur_l2_rest_stop.jpg)
 
 **20. Everus Harbor · еда и торговля** — Кадр · Star Citizen Wiki.
 
 - [Astra] Общая точка на пути из жилого блока и дока. Для встречи нужна видимость других людей.
 - Страница-источник: https://starcitizen.tools/HDR_support
 - Файл картинки в атласе: https://media.starcitizen.tools/1/1d/Everus-Harbor-food-court-HDR.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`city_orison_stratus_shopping.jpg`](images/pv-037/city_orison_stratus_shopping.jpg)
+- Локальная копия: `atlas_20_everus_food_court.jpg` (прислал Лёша) [агент]
+
+![Everus Harbor · еда и торговля](images/pv-037/atlas_20_everus_food_court.jpg)
 
 **21. Everus Harbor · грузовая палуба** — Кадр · Star Citizen Wiki DE.
 
 - [Astra] Рабочий путь груза и путь посетителя можно развести, сохранив визуальную связь.
 - Страница-источник: https://star-citizen.wiki/Everus_Harbor
 - Файл картинки в атласе: https://cdn.star-citizen.wiki/images/a/aa/Everus_Harbor_-_Interior_Bild_11_%28Cargo_Deck_Bereich_2%29.jpg
-- Локальной копии нет: cdn.star-citizen.wiki закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`station_hangar_cargo_boxes.jpg`](images/pv-037/station_hangar_cargo_boxes.jpg)
+- Локальная копия: `atlas_21_everus_cargo_deck.jpg` (прислал Лёша) [агент]
+
+![Everus Harbor · грузовая палуба](images/pv-037/atlas_21_everus_cargo_deck.jpg)
 
 **22. Палуба переработки** — Иллюстрация · Star Citizen Wiki.
 
 - [Astra] Номера площадок и размер оборудования передают мощность производства.
 - Страница-источник: https://starcitizen.tools/Refining
 - Файл картинки в атласе: https://starcitizen.tools/images/thumb/6/64/Refinery_01_V2-Min.jpg/1200px-Refinery_01_V2-Min.jpg
-- Локальной копии нет: starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`refine_deck_bays_06_07.jpg`](images/pv-037/refine_deck_bays_06_07.jpg)
+- Локальная копия: `atlas_22_refinery_deck.jpg` (прислал Лёша) [агент]
+
+![Палуба переработки](images/pv-037/atlas_22_refinery_deck.jpg)
 
 **23. Ангар QV Planet Services** — Вид помещения · Star Citizen Wiki.
 
 - [Astra] Посмотрите на пространство вокруг корабля и доступ к рабочей стороне.
 - Страница-источник: https://starcitizen.tools/Hangar
 - Файл картинки в атласе: https://media.starcitizen.tools/9/9e/Hangar_S_QV_Planet_Services.png
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`station_hangar_rover_scale.jpg`](images/pv-037/station_hangar_rover_scale.jpg)
+- Локальная копия: `atlas_23_hangar_qv.jpg` (прислал Лёша) [агент]
+
+![Ангар QV Planet Services](images/pv-037/atlas_23_hangar_qv.jpg)
 
 **24. Levski · грузовые порты** — Внешний вид · Star Citizen Wiki.
 
 - [Astra] Здесь к промышленному узлу можно подлететь снаружи.
 - Страница-источник: https://starcitizen.tools/Levski
 - Файл картинки в атласе: https://media.starcitizen.tools/2/26/Levski_-_Large_cargo_ports.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_24_levski_cargo_ports.jpg` (прислал Лёша) [агент]
+
+![Levski · грузовые порты](images/pv-037/atlas_24_levski_cargo_ports.jpg)
 
 ### 05 Вода: Сырьё в поясе
 
@@ -1197,16 +1217,18 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Вид с орбиты связывает луну и пояс в одну область работы.
 - Страница-источник: https://starcitizen.tools/Yela
 - Файл картинки в атласе: https://media.starcitizen.tools/thumb/8/8f/Stanton-crusader-yela-orbit-3.8.0.jpg/1200px-Stanton-crusader-yela-orbit-3.8.0.jpg.webp
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`belt_grimhex_debris_yela.jpg`](images/pv-037/belt_grimhex_debris_yela.jpg)
+- Локальная копия: `atlas_25_yela_ring.jpg` (прислал Лёша) [агент]
+
+![Yela и кольцо](images/pv-037/atlas_25_yela_ring.jpg)
 
 **26. Prospector у астероида** — Иллюстрация · Star Citizen Wiki.
 
 - [Astra] Выбор цели и сближение. Состав породы по этому изображению определить нельзя.
 - Страница-источник: https://starcitizen.tools/Prospector
 - Файл картинки в атласе: https://media.starcitizen.tools/2/22/Prospector_-_Mining_in_space_1.png
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`belt_asteroid_base_ship.jpg`](images/pv-037/belt_asteroid_base_ship.jpg)
+- Локальная копия: `atlas_26_prospector_asteroid.jpg` (прислал Лёша) [агент]
+
+![Prospector у астероида](images/pv-037/atlas_26_prospector_asteroid.jpg)
 
 ### 06 Перелёт: Ориентиры до разгона и после
 
@@ -1239,30 +1261,36 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Источник перехвата в общей географии.
 - Страница-источник: https://starcitizen.tools/Quantum_enforcement
 - Файл картинки в атласе: https://media.starcitizen.tools/8/84/Star-citizen-rsi-mantis_6079451.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_29_rsi_mantis.jpg` (прислал Лёша) [агент]
+
+![RSI Mantis](images/pv-037/atlas_29_rsi_mantis.jpg)
 
 **30. Сеть наблюдения · ST1-61** — Кадр · Star Citizen Wiki.
 
 - [Astra] Покрытие можно связать с физическим объектом.
 - Страница-источник: https://citizenwiki.cn/%E9%80%9A%E4%BF%A1%E9%98%B5%E5%88%97_ST1-61
 - Файл картинки в атласе: https://cdn-wiki-files.citizenwiki.cn/3/38/Hurston-comm-array-3.3.7.png
-- Локальной копии нет: cdn-wiki-files.citizenwiki.cn закрыт сетью среды [агент].
+- Локальная копия: `atlas_30_comm_array_st1_61.jpg` (прислал Лёша) [агент]
+
+![Сеть наблюдения · ST1-61](images/pv-037/atlas_30_comm_array_st1_61.jpg)
 
 **31. Бой у аванпоста** — Промоиллюстрация · CIG.
 
 - [Astra] Сравните направление подлёта, вход и доступные укрытия.
 - Страница-источник: https://robertsspaceindustries.com/en/star-citizen
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/9acaa71e925453dad4629b033e61087b4cfa8e85/resize%281000%2C563%2Ccover%2C2YRZBi4FZVHeeMKXByr5zw8B9uRycN1DUSfvjtsZPPatKf6SGHNT68cVH7uQxpqo3fC5zBWP44MhLhtRSz7qTbcdYj9YTeZeyWE%29/75/fight.webp
-- Локальной копии нет: robertsspaceindustries.com закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`outpost_snow_ruins_fps_patrol.jpg`](images/pv-037/outpost_snow_ruins_fps_patrol.jpg), [`mission_siege_orison_platform_fight.jpg`](images/pv-037/mission_siege_orison_platform_fight.jpg)
+- Локальная копия: `atlas_31_outpost_fight.jpg` (прислал Лёша) [агент]
+
+![Бой у аванпоста](images/pv-037/atlas_31_outpost_fight.jpg)
 
 **32. HDPC-Cassillo** — Внешний вид · Star Citizen Wiki.
 
 - [Astra] Масштаб распределительного центра. Это самостоятельный тип объекта в SC.
 - Страница-источник: https://starcitizen.tools/HDPC-Cassillo
 - Файл картинки в атласе: https://media.starcitizen.tools/f/f5/HDPC-Cassillo%2C_Hurston.webp?version=0a26e31d4fd92616f0311d8f26955993
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`outpost_hurston_distribution_center_pads.jpg`](images/pv-037/outpost_hurston_distribution_center_pads.jpg)
+- Локальная копия: `atlas_32_hdpc_cassillo.jpg` (прислал Лёша) [агент]
+
+![HDPC-Cassillo](images/pv-037/atlas_32_hdpc_cassillo.jpg)
 
 ### 08 Проживание: Два разных возвращения
 
@@ -1273,15 +1301,18 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Личное пространство и выход в общий узел.
 - Страница-источник: https://starcitizen.tools/Category%3AApartment_Habs
 - Файл картинки в атласе: https://media.starcitizen.tools/3/3a/EZHab_Apartment_01.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`hab_area18_adira_falls_room.jpg`](images/pv-037/hab_area18_adira_falls_room.jpg)
+- Локальная копия: `atlas_33_ezhab_apartment.jpg` (прислал Лёша) [агент]
+
+![Жильё EZ Hab](images/pv-037/atlas_33_ezhab_apartment.jpg)
 
 **34. Медотсек Cutlass Red** — Концепт-арт · Star Citizen Wiki.
 
 - [Astra] Визуальное сравнение с жилой комнатой. Схема аренды остаётся решением Cascade.
 - Страница-источник: https://starcitizen.tools/Cutlass_Red
 - Файл картинки в атласе: https://media.starcitizen.tools/e/e4/Medical_Bed_Reawaken_Concept.jpg
-- Локальной копии нет: media.starcitizen.tools закрыт сетью среды [агент].
+- Локальная копия: `atlas_34_medbed_reawaken.jpg` (прислал Лёша) [агент]
+
+![Медотсек Cutlass Red](images/pv-037/atlas_34_medbed_reawaken.jpg)
 
 ### 09 Планета: Рельеф и земные ориентиры
 
@@ -1292,27 +1323,29 @@ Daymar (луна Crusader, радиус 295 км) [22][вики]:
 - [Astra] Деревья дают привычную меру высоты.
 - Страница-источник: https://robertsspaceindustries.com/community-hub/post/micro-tech-forest-build-3-20-MZKyAOiM7QBf7
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/9c51ac746abc14d2bb9cb6c825c9084c6aa1752a/JLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ3115mS9rq7iVe8TNneBaYJuZxW4a4NLgPsxwt6MWT1SWQEcnu4vfSGyVmSCg6P2jCyLP17m8CM8whfsSazju8F3QSoXhkRoWW4jMF1hsBWani/0286adb3-d345-44f7-8202-442f40155275.png
-- Локальной копии нет: robertsspaceindustries.com закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`planet_microtech_forest_ship.jpg`](images/pv-037/planet_microtech_forest_ship.jpg)
+- Локальная копия: `atlas_35_microtech_forest.jpg` (прислал Лёша) [агент]
+
+![Лес microTech](images/pv-037/atlas_35_microtech_forest.jpg)
 
 **36. Река microTech** — Кадр игрока · RSI.
 
 - [Astra] Крупная линия ландшафта даёт ориентир для движения.
 - Страница-источник: https://robertsspaceindustries.com/community-hub/post/by-the-rivers-of-micro-tech-4oVDPGBQyxB3w
 - Файл картинки в атласе: https://robertsspaceindustries.com/i/99f413a1c32ee5ad1b9ef20a4da144d8871dbc98/resize%281464%2C1464%2Cinside%2CJLypLpqVPBaNxs8FRN3D3vuTrjntZTaECi8ToQLLZiEgiUjcwEzuY511JgyJBk2nwU4KBWPC3t64FJzEsV4pZ31167tywEc2UJqhpHzKELabYiKfMFKYN8KdFNccnJQCsLLpvRrHuE93ySLXiq3xbENqJWxFSHKCCVaLJ26VQQk9FjzfhbpGx4MqfysQemk4MU%29/e79a8a39-f754-4f44-9a7e-e954259d8957.jpg
-- Локальной копии нет: robertsspaceindustries.com закрыт сетью среды [агент].
-- Похожий кадр уже есть в ПВ-037 [агент]: [`planet_forest_mountain_wreck_scale.jpg`](images/pv-037/planet_forest_mountain_wreck_scale.jpg)
+- Локальная копия: `atlas_36_microtech_river.jpg` (прислал Лёша) [агент]
+
+![Река microTech](images/pv-037/atlas_36_microtech_river.jpg)
 
 ### Авторы и заметки в конце атласа
 
-- [Astra] К разделу 04: «Работы художников CIG · Luan Vetoreti, модули Rest Stop и Cairo Goodbrand, облик Seraphim. В галерее Archon собраны концепты и рендеры.» Ссылки атласа: https://illusivepixel.artstation.com/projects/3omByY, https://cairog.artstation.com/projects/rJe6KG, https://starcitizen.tools/Archon_Base (ArtStation и вики закрыты сетью, сами работы не скачаны [агент]).
+- [Astra] К разделу 04: «Работы художников CIG · Luan Vetoreti, модули Rest Stop и Cairo Goodbrand, облик Seraphim. В галерее Archon собраны концепты и рендеры.» Ссылки атласа: https://illusivepixel.artstation.com/projects/3omByY, https://cairog.artstation.com/projects/rJe6KG, https://starcitizen.tools/Archon_Base (страницы ArtStation закрыты сетью среды, работы художников оттуда не скачаны; концепт и серая модель Archon лежат у нас как кадры 17 и 18 [агент]).
 - [Astra] «Пункт 10 из записки Лёши относится к терминологии. Вода — одна из производственных цепочек.»
 - [Astra] «Визуальный разбор по поиску изображений и страницам источников. Кадры относятся к разным версиям. Виды моделей представлены изображениями, без файлов 3D. Изображения и материалы принадлежат соответствующим правообладателям. Отображение каждого внешнего файла отдельно не подтверждено.»
 
 ### Что атлас добавляет к ПВ-037 [агент]
 
 - **Лестница масштаба.** Мысль Astra «человек, корабль, станция и планета работают как последовательные ориентиры» совпадает с разделом 7 части А (как передают масштаб) и даёт простой тест для каждой сцены MVP: видны ли в кадре хотя бы два соседних ориентира.
-- **Станция на двух стадиях.** Пара Archon «концепт и серая геометрия» — образец того, что проверять в greybox первым: док, главная ось, рабочие секции, до материалов. Сами кадры не скачаны, страница-источник выше.
-- **Новые темы, которых не было в 68 кадрах:** диспетчерское место (HUR-L1, Nautilus), Levski как город переработки снаружи, Pyro как облик фронтира, Mantis и ком-массив как видимые объекты риска, медкойка как второе возвращение. Все — только ссылками, кроме трёх скачанных.
+- **Станция на двух стадиях.** Пара Archon «концепт и серая геометрия» — образец того, что проверять в greybox первым: док, главная ось, рабочие секции, до материалов. Оба кадра лежат у нас (17 и 18).
+- **Новые темы, которых не было в 68 кадрах:** диспетчерское место (HUR-L1, Nautilus), Levski как город переработки снаружи, Pyro как облик фронтира, Mantis и ком-массив как видимые объекты риска, медкойка как второе возвращение. Все эти кадры теперь лежат у нас, кроме HUR-L1.
 - **Оговорки Astra сохраняем как правила чтения:** изготовитель SC не задаёт механику верстака Cascade; уровень безопасности Grim HEX для нас задаётся отдельно; положение камеры Cascade держат правила BODY (игрок действует только через тело персонажа); время пути задаёт Cascade; схема аренды койки — решение Cascade.
 
