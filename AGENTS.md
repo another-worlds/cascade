@@ -83,7 +83,7 @@ Code is in `crates/` (the core in Rust), `apps/` (the pages;
 ## Where things are
 
 Start at [docs/README.md](docs/README.md), the map of every document. Rules
-and decisions bind every agent; Claude pages are only full versions.
+and decisions bind every agent.
 
 | You need | Look in |
 | --- | --- |
@@ -94,6 +94,13 @@ and decisions bind every agent; Claude pages are only full versions.
 | How a change gets into `main`: branches, pull requests, who reviews and who merges, zones | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Everything else (design, lore, plans, research) | `docs/README.md` |
 
+**Every Cascade document is in the repository, in full** (Alex, 2026-12-20;
+[ADR 0051](docs/decisions/0051-every-document-in-the-repository.md)). A
+document made in the Claude project folder or in Claude Docs (a review ПВ, a
+critique, notes, a slice log, a page with text) gets its Markdown copy here by
+a pull request the same day, and so does every addition to it: Codex sees
+only the repository. Reviews go to `docs/research/`, their pictures to
+`docs/research/images/pv-NNN/`, other material to `docs/research/notes/`.
 A new document gets a line in its folder's `README.md` (ADR 0019). A document
 marked **frozen** is not extended until the condition in its status line is
 met.

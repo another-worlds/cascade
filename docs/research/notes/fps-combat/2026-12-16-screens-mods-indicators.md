@@ -1,0 +1,143 @@
+# 05. Экраны, модули оружия, индикаторы, роли оружия, визуал и производительность
+
+Status: notes, copied 2026-12-20 from the Claude project folder, `cascade/fps-combat/research/05-screens-mods-indicators.md`. Research notes behind ПВ-021. Explanation, not norm: working material in Russian (some in English) with sources; the reviews in [docs/research](../../README.md) are what to cite.
+
+---
+
+## 05. Экраны, модули оружия, индикаторы, роли оружия, визуал и производительность (полный текст)
+
+Дата сбора: 2026-12-16. Источники прочитаны напрямую (WebFetch), а не по сниппетам. Страницы Spectrum (форум RSI) и патчноуты на robertsspaceindustries.com отдаются без текста (рендерятся скриптом), поэтому сами отзывы игроков оттуда прочитать не удалось: эти страницы засчитаны как «попытка», данные взяты с вики starcitizen.tools, которая копирует патчноуты.
+
+---
+
+## 1. mobiGlas в Star Citizen: как поднимается и как с ним работают
+
+**Поза и устройство.**
+- mobiGlas задуман как наручное устройство на предплечье с голопроектором сверху корпуса; проектор показывает «слоистую сетку» панелей над запястьем ([RSI Design Notes: mobiGlas](https://robertsspaceindustries.com/en/comm-link/engineering/14466-Design-Notes-MobiGlas)).
+- Пользователь поднимает руку и разблокирует устройство отпечатком, после чего голодисплей проецируется перед лицом ([starcitizen.tools/Mobiglas](https://starcitizen.tools/Mobiglas)).
+- В игре это жест «поднять левую руку до уровня груди»; сам игрок видит интерфейс почти на весь экран, а другие игроки видят поднятую руку и включившуюся голограмму ([NamuWiki: mobiGlas](https://en.namu.wiki/w/%EC%8A%A4%ED%83%80%20%EC%8B%9C%ED%8B%B0%EC%A6%8C/%EB%AA%A8%EB%B9%84%EA%B8%80%EB%9D%BC%EC%8A%A4)).
+- Изначальная дизайн-идея: голоэкран на руке видим окружающим, что даёт сюжетные ситуации «показать/подсмотреть чужой mobiGlas», а AR-слой (линзы, визор) работает одновременно с ним; цель — диегетический интерфейс вместо меню ([RSI Design Notes](https://robertsspaceindustries.com/en/comm-link/engineering/14466-Design-Notes-MobiGlas)).
+- В ранней концепции голоэкран при открытии занимает 95% площади экрана игрока ([starcitizen.tools/Comm-Link:MobiGlas](https://starcitizen.tools/Comm-Link:MobiGlas)).
+
+**Ввод.** Открытие — F1 ([starcitizen.tools/Guide:Controls](https://starcitizen.tools/Guide:Controls)). Внутри — обычный курсор мыши: в StarMap правая кнопка тащит карту, левая вращает и выбирает, колесо зумит, двойной клик по планете центрирует и приближает ([starcitizen.tools, Alpha 3.0.0](https://starcitizen.tools/Star_Citizen_Alpha_3.0.0)).
+
+**Переработка 3.23.** mobiGlas переписан на систему Building Blocks, переработаны общий UI, Home, StarMap, Contract Manager, Journal и др. ([starcitizen.tools, Alpha 3.23.0](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0)). В 3.24.2 добавлен выход по Esc из киосков, терминалов и mobiGlas; в известных багах — «с MFD можно взаимодействовать, находясь в mobiGlas» ([starcitizen.tools, 3.24.2](https://starcitizen.tools/Star_Citizen_Alpha_3.24.2)).
+
+**Отзывы.** Тред фидбека по переработке существует ([Spectrum, 3.23 mobiGlas rework](https://robertsspaceindustries.com/spectrum/community/SC/forum/4/thread/3-23-ptu-feedback-mobiglas-rework)), но его текст недоступен. Из видимого превью: «3.23 выглядит даунгрейдом во многом», в 3.22 был «ненавязчивый UI с меньшими и минималистичными символами» ([Spectrum](https://robertsspaceindustries.com/spectrum/community/SC/forum/3/thread/seeing-the-tech-preview-made-me-miss-3-22)); есть отдельный тред-сборник жалоб на новый UI ([Spectrum](https://robertsspaceindustries.com/spectrum/community/SC/forum/4/thread/new-ui-is-garboleum-a-compendium)). Конкретные пункты прочитать не удалось — это пробел.
+
+**Что берём.** Рука реально поднимается в кадр (видно другим), экран — объект в мире, а не оверлей; но при работе с ним интерфейс должен занимать большую часть экрана, иначе он нечитаем (95% в концепции RSI).
+
+## 2. Экраны и терминалы: режим взаимодействия и «зум в экран»
+
+- **Режим взаимодействия (удержание F)** появился в Alpha 3.0: в центре экрана появляется контекстный курсор, интерактивные точки подсвечиваются даже издалека, скорость ограничивается шагом. **Правый клик включает «focus»: камера поворачивается и приближается к точке под курсором**; левый клик подтверждает выбор; отпускание F мгновенно возвращает в обычную игру ([starcitizen.tools, Alpha 3.0.0](https://starcitizen.tools/Star_Citizen_Alpha_3.0.0)).
+- **Inner Thought**: подсказка рядом с объектом, наклонена к нему, фиксированный размер текста для читаемости, исчезает при потере линии взгляда; многоточие под текстом означает вторичные действия, доступные курсором или колесом ([там же](https://starcitizen.tools/Star_Citizen_Alpha_3.0.0)). Отдельное меню Personal Inner Thought — Left Alt + F ([starcitizenhelp.com/keybinds](https://starcitizenhelp.com/game-guides/keybinds)).
+- **3.23:** выделенная кнопка F запускает действие с сущностью в радиусе (обычно ~2 м); одновременно показывается только одна подсказка, потому что «текущий фокус» всегда один; отдельный режим курсора: mouse1 — действие по умолчанию, mouse2 — колесо взаимодействий ([starcitizen.tools, 3.23.0](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0)).
+- **Киоски и ASOP:** подходишь до появления подсказки, F открывает интерфейс, появляется курсор, повторное F закрывает терминал ([starcitizenhelp.com, call your ship](https://starcitizenhelp.com/game-guides/how-to-call-your-ship)). В 3.24.2: курсор на панели лифта временно виден только в режиме взаимодействия «до полной поддержки терминалов вроде ASOP»; «улучшено позиционирование камеры у киоска предметов» — т.е. камера при работе с киоском ставится в заданную позицию ([starcitizen.tools, 3.24.2](https://starcitizen.tools/Star_Citizen_Alpha_3.24.2)).
+- **MFD кораблей** — render-to-texture, мультиселект экранов ([starcitizen.tools, 3.0.0](https://starcitizen.tools/Star_Citizen_Alpha_3.0.0)).
+- **Альтернативная идея сообщества:** вместо Inner Thought рука входит в кадр и «зависает» у объекта, предпросматривая действие (нажать, повернуть, схватить) — меньше оверлеев, «ощущается снова 3D» ([концепт-пост, 2019](https://www.goodreads.com/author_blog_posts/19057944-star-citizen---insta-finger---removes-inner-thought-and-minimizes-visual?tab=author)).
+
+**Паттерн для прототипа:** F (тап) = действие; F (удержание) = курсор; клик по экрану = камера плавно летит и встаёт перпендикулярно экрану, экран занимает ~80–95% кадра; курсор мыши = палец; выход — F/Esc/ПКМ с обратной анимацией.
+
+## 3. Модули и индикаторы оружия в Star Citizen
+
+**Слоты.** Категории вики: Barrel, Magazines, Optics, Underbarrel ([starcitizen.tools/Weapon_attachments](https://starcitizen.tools/Weapon_attachments)). Размеры слотов: пистолеты и ПП обычно S1, винтовки, пулемёты, дробовики и снайперки S2, у части снайперок дуло S3 ([NamuWiki: Equipment](https://en.namu.wiki/w/%EC%8A%A4%ED%83%80%20%EC%8B%9C%ED%8B%B0%EC%A6%8C/%EC%9E%A5%EB%B9%84)). Пример: P4-AR — магазин 40, 810 RPM, 12 урона, оптика S1–2, ствол S2, подствол S1–2, эффективная дальность 50 м ([starcitizen.tools/P4-AR](https://starcitizen.tools/P4-AR_Rifle)).
+
+**Оптика (4 типа)** ([starcitizen.tools/Scope](https://starcitizen.tools/Scope)):
+
+| Тип | Кратность | Пристрелка |
+|---|---|---|
+| Reflex (коллиматор) | 1x | нет |
+| Projection (голографический) | 2–3x | нет |
+| Telescopic | 4–16x | да |
+| Monitor (цифровой экран) | 8x | да |
+
+«Monitor» — прямой аналог «богатого оверлея»: прицел через цифровой монитор. Пример: Arrowhead (лазерная снайперка, 75 урона, 120 RPM, батарея 16, заряженный выстрел тратит 4 единицы) идёт с прицелом Touchstone 8x Monitor ([starcitizen.tools/Arrowhead](https://starcitizen.tools/Arrowhead_Sniper_Rifle)).
+
+**Правила 3.23** ([starcitizen.tools, 3.23.0](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0)): оптика 1–3x удлиняет вход в прицел на 15%, 4x — на 20%; прицелы 8x+ дают **блик, видимый цели**; снайперские прицелы больше не пристреливаются автоматически; убраны «слепящие отражения» на стёклах; ЛЦУ под стволом снижает разброс на 12,5%; разброс в ADS убран полностью; новые процедурные анимации прицеливания. Управление: пристрелка PageUp/PageDown, кратность — тап Left Shift, задержка дыхания — удержание Shift в ADS, фонарь T, подствол U ([starcitizenhelp.com/keybinds](https://starcitizenhelp.com/game-guides/keybinds)).
+
+**Дульные устройства.** Компенсатор, глушитель, трассер; глушитель сильно режет звук у пулевого оружия, на энергетическом малоэффективен, там советуют компенсатор ([NamuWiki](https://en.namu.wiki/w/%EC%8A%A4%ED%83%80%20%EC%8B%9C%ED%8B%B0%EC%A6%8C/%EC%9E%A5%EB%B9%84)).
+
+**Боеприпасы.** Энергетическое оружие питается батареями (Karna — батарея 35, 600 RPM, режим Charge 30 RPM) ([starcitizen.tools/Karna](https://starcitizen.tools/Karna_Plasma_Rifle)); в 3.14 добавлен HUD-индикатор боезапаса каждого оружия ([fandom, 3.14.0](https://starcitizen.fandom.com/wiki/Alpha_3.14.0)); в 3.23 HUD показывает, откуда возьмётся следующий магазин, пустые магазины выбрасываются ([starcitizen.tools, 3.23.0](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0)). Динамический прицел и хитмаркеры показываются только с боевым шлемом ([там же](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0)).
+
+**Пробел:** в прочитанных источниках не нашлось описания конкретных стволов SC с экраном боезапаса на тыльной стороне и анимации «стравливания газа» энергетического оружия. Ни один источник этого не подтвердил и не опроверг — не утверждаю.
+
+**Почему счётчик на оружии — хорошая идея (данные).** В исследовании York University (20 участников) «число на оружии» дало на 35% меньше выстрелов «в пустой магазин», перезарядку на ~26% быстрее, 70% игроков выбрали его любимым и признали самым погружающим; HUD-полоса мешала 45% ([Peacocke et al., GEM 2015](https://www.yorku.ca/mack/ieee_gem2015.html)). Прецеденты: экраны на оружии в Doom 3 (счётчик убран из HUD), Quake IV (цифры и «пипсы»), Halo (ЖК у людей, голограммы у пришельцев), Metro 2033 ([TV Tropes: Diegetic Interface](https://tvtropes.org/pmwiki/pmwiki.php/Main/DiegeticInterface)). Риск — нагрузка на внимание и доступность: в Dead Space советуют держать число таких элементов малым ([Indie Klem](https://indieklem.substack.com/p/19-the-diegetic-dilemma-benefits)).
+
+## 4. Escape from Tarkov: модинг, проверки, неисправности, PiP
+
+**Модинг.** Моды делятся на функциональные (сошки, фонари, тактические блоки, дульные, глушители, прицелы), «gear» (магазины, крепления, приклады, подствольники) и жизненно важные (ствол, газоблок, цевьё). Статы: эргономика, отдача %, точность %, скорость пули, перегрев. Примеры: дульный тормоз AK-74 6P20 −7% отдачи, −2 эрго; приклад AK-EVO −28% отдачи, +15 эрго; сошки M60 −80% отдачи в упоре, −8 эрго; магазин M82A1 +15% к скорости проверки ([fandom: Weapon mods](https://escapefromtarkov.fandom.com/wiki/Weapon_mods)). Эргономика влияет на скорость входа в прицел, «амплитуду» прицеливания и расход выносливости в ADS; точность в MOA, 1 MOA ≈ 5,82 см на 100 м по радиусу ([fandom: Performance modifiers](https://escapefromtarkov.fandom.com/wiki/Performance_modifiers)). Баланс модов живой: в одном патче цевья перестали снижать отдачу, глушители/компенсаторы сдвинули в сторону эрго, чтобы поднять популярность сборок без глушителя ([Insider Gaming](https://insider-gaming.com/escape-from-tarkov-patch-notes-meta-change/)).
+
+**Проверки.** Alt+T — персонаж вынимает магазин и оценивает остаток; Shift+T — заглянуть в патронник; L — осмотр оружия (в т.ч. положение переводчика); B — режим огня; удержание Shift в прицеле — задержка дыхания; Ctrl+ПКМ — переключение между составными прицелами; Alt+ПКМ — сетки коллиматора ([гайд по управлению](https://gist.github.com/xXPhenomXx/f6fce8b49b247a1c3fc6e9c9511e8c4b)). Точность проверки магазина — прогрессия: навык Mag Drills на ур. 10 даёт приблизительное число вместо расплывчатых слов, на ур. 20 — точное; скорость проверки +0,8%/ур. (до +40%) ([TarkovForge: Mag Drills](https://tarkovforge.com/skills/mag-drills)). Вывод: **информация о патронах — это действие с анимацией и ценой во времени, а не бесплатный HUD**.
+
+**Неисправности.** Мигает иконка внизу справа; осмотр (L) показывает тип; устранение — Shift+T. Не случаются при прочности выше 93%. Типы: осечка, неизвлечение гильзы (видна в окне выброса), недосыл (чаще у магазинов большой ёмкости и барабанов), заклинивший затвор (тяжёлый — только при прочности ≤5%). Перегрев виден по цвету ствола: от марева в тепловизоре до покраснения, «шипения» и заклинивания; при отказе основного оружия даётся 5-секундный бафф на быстрое переключение на пистолет ([fandom: Weapon malfunctions](https://escapefromtarkov.fandom.com/wiki/Weapon_malfunctions)). Игроки описывают отказ как «ужас в худший момент», а звук отказа узнаваем ([ludo.guide](https://www.ludo.guide/guide/escape-from-tarkov/the-ultimate-survival-guide/weapons-ballistics/5-7-understanding-weapon-malfunctions)).
+
+**PiP-прицелы.** Игроки Tarkov просят чёрную рамку вокруг дальних прицелов, «чтобы не рендерить игру дважды» ([Tarkov Community](https://tarkov.community/posts/81/fps-gain-on-long-range-scopes-ability-to-turn-off-picture-in-picture)). В патче 1.3.5.0 BSG заявила «улучшено качество изображения в оптике при снижении просадок FPS при прицеливании» ([GameRant](https://gamerant.com/escape-from-tarkov-november-update-unity-6/)). С апскейлерами прицел рендерится в пониженном разрешении, поэтому для оптики советуют TAA вместо DLSS/FSR ([TarkovForge settings](https://tarkovforge.com/blog/best-tarkov-graphics-settings-2025)). В Squad PiP стоит ~25 FPS у отдельных игроков, причина — «рендер двух окон в разном разрешении», у прицела есть настройки масштаба разрешения и частоты обновления ([Steam, Squad](https://steamcommunity.com/app/393380/discussions/6/6824700612953325902)). В Insurgency: Sandstorm жалобы на мыло в прицеле от TAA и сбитую чувствительность ([Steam, Sandstorm](https://steamcommunity.com/app/581320/discussions/0/1642038659009718862)). Цифра от разработчика VR-игры: второй камерой прицела ~1,5/2/3 мс на 1K/2K/4K, и камера включается, только когда глаз у окуляра ([Steam, Arken Age](https://steamcommunity.com/app/2274200/discussions/0/603019495810793797)).
+
+## 5. Роли оружия для небольшой арены
+
+- **Роли задают разброс и дальность:** снайперка — большая дальность, малый разброс, медленный темп и малый магазин; ПП — большой разброс, меньше урона, высокий темп; TTK — главный регулятор урона, медленное оружие должно бить сильнее, чтобы TTK был сопоставим ([Game Design Skills: FPS](https://gamedesignskills.com/game-design/fps/)).
+- **Ощущение оружия больше зависит от звука и эффектов, чем от урона:** «слабо звучащее оружие ощущается слабым»; звук собирают из слоёв (механика у оружия, выстрел рядом, хвост вдали, гильзы, вариации высоты); дульная вспышка, трассеры, декали дыр, «тест YouTube» Джейми Гриземера — пауза в нужный момент должна давать эффектный кадр ([там же](https://gamedesignskills.com/game-design/fps/)).
+- **Скорость в ADS по классам (Apex):** пистолет 1.0, ПП 0.75, АР 0.5, марксман 0.425, снайперка 0.35 ([Apex wiki: Weapon](https://apexlegends.wiki.gg/wiki/Weapon)) — удобная готовая шкала.
+- **Дробовик.** Спор игроков: дробовик должен доминировать вблизи, но ваншот полуавтоматом, который «не наказывает промах», бесит; «обидно умереть без шанса ответить» ([Steam, Shatterline](https://steamcommunity.com/app/2087030/discussions/2/5590708606430653672/)). Overwatch тестировал «консистентность дробовиков»: убрали случайный поворот рисунка дроби на каждом выстреле (до этого дробь была «случайной внутри сегментов»); в TF2 была опция фиксированной сетки 3×3 ([Blizzard forum 1](https://us.forums.blizzard.com/en/overwatch/t/experimental-mode-%E2%80%93-shotgun-consistency/546351?page=3), [Blizzard forum 2](https://us.forums.blizzard.com/en/overwatch/t/so-does-shotguns-have-patterns-now-similar-to-shotguns-in-apex-legends/546454)). Valorant утроил штраф разброса в прыжке (0,5 → 1,25), потому что точные выстрелы из дробовика в воздухе «фрустрируют» ([Valorant 1.06](https://playvalorant.com/en-sg/news/game-updates/valorant-patch-notes-1-06)). SC 3.23 сделал дробовики кучнее в ADS ([starcitizen.tools, 3.23.0](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0)).
+- **Снайперка.** Блик у 8x+, ручная пристрелка, задержка дыхания (SC: [3.23](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0), [keybinds](https://starcitizenhelp.com/game-guides/keybinds)); дистанции SC в 3.24.2: P6-LR — без падения урона до 550 м, Scalpel — до 335 м ([starcitizen.tools, 3.24.2](https://starcitizen.tools/Star_Citizen_Alpha_3.24.2)) — для арены неприменимо, дальности надо сжать в 10–20 раз.
+- **Рельса.** В SC Scourge — плечевая, 5 выстрелов, замедляет носителя, с ней нельзя поднять другое не-пистолетное оружие ([NamuWiki](https://en.namu.wiki/w/%EC%8A%A4%ED%83%80%20%EC%8B%9C%ED%8B%B0%EC%A6%8C/%EC%9E%A5%EB%B9%84)). Цена силы — мобильность и редкость.
+
+**Предлагаемая шкала для арены (вывод, не цитата):** пистолет — запасной, лучший хэндлинг; ПП — 0–12 м, самый быстрый TTK вблизи; дробовик — 0–8 м, 1–2 выстрела, фиксированный рисунок дроби; лазерный карабин — 5–30 м, хитскан без отдачи, ограничен нагревом/батареей; снайперка — 20 м+, ваншот в голову, блик и медленный ADS; рельса — пробитие, долгая зарядка, замедление.
+
+## 6. Визуальные цели: что делает интерьеры SC и Tarkov красивыми
+
+**Страницы-референсы со скриншотами (смотреть глазами):**
+- Security Post Kareah, освещение интерьера и экстерьера + «аварийное состояние освещения при атаке» — [ArtStation, Adam Williamson](https://www.artstation.com/artwork/WBkw4E). Идея: два световых состояния одного уровня.
+- Stormbreaker Research Facility (4.2): цель — «уникальный хай-тек вид, каждое помещение отличается по ощущению», динамический свет у дверей — [ArtStation](https://www.artstation.com/artwork/oJ3lmm).
+- Pyro Outpost, интерьер/экстерьер, день/рассвет — [ArtStation, Fumio Katto](https://www.artstation.com/artwork/d0bzq1).
+- RSI: команда освещения добавляет «alarm states» для геймплея ([Monthly Report Nov–Dec 2019](https://robertsspaceindustries.com/en/comm-link/transmission/17416-Star-Citizen-Monthly-Report-November-December-2019)).
+- Tarkov: скриншоты переработки света Interchange/Reserve/Factory; тёмный молл, где «легко пройти мимо врага в тени», прожекторы дают «почти туманное свечение»; игроки боятся за производительность ([The Loadout](https://www.theloadout.com/escape-from-tarkov/interchange-reserve-factory-lighting)). RenderStack: объёмный свет стал «значительно легче для CPU и GPU», сглажены переходы теней в интерьерах ([GameRant](https://gamerant.com/escape-from-tarkov-november-update-unity-6/)).
+
+**Приёмы из разборов окружений:**
+- Свет как путь для глаза, тень — отдых; проверка сцены в ч/б по тону; глаз идёт к максимальному контрасту; доминирующий холодный синий + тёплые оранжевые/красные акценты; мелкие практические лампы на рейках и стенах держат глубину; передний/средний/задний планы; ломать сетку 90°/45° ([80.lv: Light and Dark](https://80.lv/articles/sci-fi-environment-building-light-and-dark/)).
+- Sci-fi коридор в духе Dead Space: один мастер-материал на масках; потёртые края по маске; грязь в углах по AO; пыль сверху; trim sheet + второй UV под крашеный металл; декали поверх trim sheet для «истории поверхности»; высотный туман; частицы (пыль, искры); пост-обработка экономно — bloom, лёгкое зерно, AO, слегка синие тени, шарп ([80.lv: Dead Space corridor](https://80.lv/articles/making-the-dead-space-inspired-ue-powered-sci-fi-corridor)).
+- three.js: без тонмаппинга цвета клиппятся; AgX — нейтральная база под грейдинг, ACES — контрастный «готовый вид», стоимость почти нулевая ([three.js forum: Tone Mapping Overview](https://discourse.threejs.org/t/tone-mapping-overview/75204)); «плохой» вид three.js чаще всего от sRGB-ошибок, резкого света без амбиента; лечится env-картами, расстановкой света, туманом, LUT ([three.js forum](https://discourse.threejs.org/t/photorealistic-render-comparison-why-does-three-js-look-so-bad/25617)).
+
+**Чек-лист сравнения скриншота (10 пунктов):**
+1. В ч/б читается 3 плана и одна главная точка контраста.
+2. Есть доминирующая температура и 1–2 противоположных акцента.
+3. Каждое помещение отличается светом/цветом от соседнего.
+4. Видимые практические источники (лампы, экраны) объясняют свет.
+5. Тени в углах (AO/грязь), а не равномерная заливка.
+6. Края потёрты, есть декали (надписи, полосы, подтёки) на крупных плоскостях.
+7. Шероховатость варьируется: металл бликует, краска матовая.
+8. Лёгкий туман/объём в лучах прожекторов.
+9. Тонмаппинг включён, белые не выжжены, чёрные не мёртвые.
+10. Экраны/индикаторы светятся (emissive + bloom) и читаются с 1–2 м.
+
+## 7. Производительность браузерного шутера на three.js
+
+- **Бюджет:** на мобильных «<100 draw calls и <100 000 вершин» (Don McCurdy), на десктопе — сотни–низкие тысячи; меряем `renderer.info.render.calls` ([utsubo: 100 tips](https://www.utsubo.com/blog/threejs-best-practices-100-tips)).
+- **Инстансинг/слияние:** InstancedMesh превращает 1000 объектов в 1 вызов; BatchedMesh объединяет разные геометрии с общим материалом; `mergeGeometries` для статики, `matrixAutoUpdate=false` для неподвижного ([utsubo](https://www.utsubo.com/blog/threejs-best-practices-100-tips)). Узкие места — «вершины, draw calls и материалы, снижайте все три», плюс атласы текстур ([three.js forum](https://discourse.threejs.org/t/performance-issues-occlusion-culling/63511)).
+- **Отсечение:** three.js делает только frustum culling, occlusion culling нет (McCurdy) ([three.js forum](https://discourse.threejs.org/t/performance-issues-occlusion-culling/63511)); официального примера нет, аппаратные запросы возможны только в WebGL2 и приходят с опозданием на кадр-два ([three.js forum](https://discourse.threejs.org/t/occlusion-culling/1646.md), [utsubo](https://www.utsubo.com/blog/threejs-best-practices-100-tips)). Значит для интерьеров нужно своё зонирование: комнаты (ячейки) + порталы-проёмы, как в Godot 3 Rooms & Portals ([Godot docs](https://docs.godotengine.org/en/3.5/tutorials/3d/portals/introduction_to_rooms_and_portals.html)) — видимость считается по графу комнат, а не по геометрии.
+- **LOD:** пример дистанций [0, 50, 100], эффект зависит от сцены — мерить ([utsubo](https://www.utsubo.com/blog/threejs-best-practices-100-tips)).
+- **Свет и тени:** ≤3 динамических источника для старта; каждый источник с тенью — отдельный проход; точечный свет с тенью = 6 проходов на объект; карты теней 1024–2048 на десктопе; статичные тени — `shadow.autoUpdate=false`; статику запекать в лайтмапы ([utsubo](https://www.utsubo.com/blog/threejs-best-practices-100-tips)).
+- **PiP через render target:** второй камерой рендерим в `WebGLRenderTarget`, отключаем ненужные depth/stencil-буферы, камера с аспектом цели ([three.js manual: Render Targets](https://threejs.org/manual/en/rendertargets.html)); разрешение цели подбирать динамически по размеру окуляра на экране, частоту обновления ограничивать (60/30 Гц или 75% от FPS), при неприцеливании отключать или снижать до ~10 Гц ([Unreal forum, PiP scope](https://forums.unrealengine.com/t/is-that-a-good-method-to-create-a-pip-scope-picture-in-picture-like-insurgency-eft-cod16-with-a-good-performance/255287)).
+- **Разрешение:** cap DPR `min(devicePixelRatio, 2)`; рендер в половинном разрешении «может примерно удвоить FPS» в fill-rate-сценах; динамическое разрешение со ступенями (1 → 1,5 → 2) и защитой от «дребезга»; KTX2 в 4–8 раз экономит видеопамять ([utsubo](https://www.utsubo.com/blog/threejs-best-practices-100-tips)).
+
+---
+
+## Выводы для прототипа
+
+1. **Экран — объект, зум — камера.** F по экрану = камера летит к экрану и встаёт перпендикулярно, экран занимает 80–95% кадра; мышь = палец; выход F/Esc ([SC 3.0 focus](https://starcitizen.tools/Star_Citizen_Alpha_3.0.0), [RSI 95%](https://starcitizen.tools/Comm-Link:MobiGlas), [Esc в 3.24.2](https://starcitizen.tools/Star_Citizen_Alpha_3.24.2)).
+2. **Одна активная подсказка.** Показывать только один текущий фокус в радиусе ~2 м, текст фиксированного размера, наклонён к объекту ([3.23](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0), [3.0](https://starcitizen.tools/Star_Citizen_Alpha_3.0.0)).
+3. **Наручный компьютер видим в мире:** рука поднимается в кадр, внутренняя сторона запястья к лицу, голограмма/экран над запястьем; затем опциональный зум до «почти полного экрана» ([RSI Design Notes](https://robertsspaceindustries.com/en/comm-link/engineering/14466-Design-Notes-MobiGlas), [NamuWiki](https://en.namu.wiki/w/%EC%8A%A4%ED%83%80%20%EC%8B%9C%ED%8B%B0%EC%A6%8C/%EB%AA%A8%EB%B9%84%EA%B8%80%EB%9D%BC%EC%8A%A4)).
+4. **Счётчик патронов на оружии — основной, HUD — дублирующий** (по желанию/со шлемом): +35% к своевременной перезарядке, 70% предпочтений ([GEM 2015](https://www.yorku.ca/mack/ieee_gem2015.html)); не больше 2–3 диегетических индикаторов на оружии ([Indie Klem](https://indieklem.substack.com/p/19-the-diegetic-dilemma-benefits)).
+5. **Проверка патрона/батареи — действие с анимацией и временем**, а точность ответа может расти с навыком или модулем (приблизительно → точно) ([Mag Drills](https://tarkovforge.com/skills/mag-drills), [controls](https://gist.github.com/xXPhenomXx/f6fce8b49b247a1c3fc6e9c9511e8c4b)).
+6. **Состояние оружия видно на самом оружии:** покраснение ствола/марево при перегреве, гильза в окне при отказе; осмотр называет проблему ([fandom: malfunctions](https://escapefromtarkov.fandom.com/wiki/Weapon_malfunctions)).
+7. **Модуль = явный компромисс в 2–3 статах** (отдача/эрго/скорость ADS/шум), без «строго лучших»; оптика замедляет вход в прицел на 15–20% ([Tarkov mods](https://escapefromtarkov.fandom.com/wiki/Weapon_mods), [SC 3.23](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0)).
+8. **Классы оптики как в SC:** коллиматор 1x, голо 2–3x, телескоп 4x+ с пристрелкой, «мониторный» прицел с цифровым оверлеем ([starcitizen.tools/Scope](https://starcitizen.tools/Scope)).
+9. **PiP — только для кратной оптики и только в ADS:** RT ~512–1024 px по размеру окуляра, 30–60 Гц, вне ADS — статичная текстура/темное стекло; без TAA-мыла ([Unreal forum](https://forums.unrealengine.com/t/is-that-a-good-method-to-create-a-pip-scope-picture-in-picture-like-insurgency-eft-cod16-with-a-good-performance/255287), [Arken Age 1–3 мс](https://steamcommunity.com/app/2274200/discussions/0/603019495810793797), [Sandstorm](https://steamcommunity.com/app/581320/discussions/0/1642038659009718862)).
+10. **Блик снайперского прицела у 8x+ и задержка дыхания на Shift** — честный контрплей ([SC 3.23](https://starcitizen.tools/Update:Star_Citizen_Alpha_3.23.0), [keybinds](https://starcitizenhelp.com/game-guides/keybinds)).
+11. **Дробовик: фиксированный рисунок дроби, штраф разброса в прыжке, 1–2 выстрела вблизи** ([Overwatch](https://us.forums.blizzard.com/en/overwatch/t/so-does-shotguns-have-patterns-now-similar-to-shotguns-in-apex-legends/546454), [Valorant 1.06](https://playvalorant.com/en-sg/news/game-updates/valorant-patch-notes-1-06), [Shatterline](https://steamcommunity.com/app/2087030/discussions/2/5590708606430653672/)).
+12. **Звук и VFX важнее цифр урона:** слоёный звук, вспышка, декали, гильзы ([Game Design Skills](https://gamedesignskills.com/game-design/fps/)).
+13. **Свет уровня — геймплей:** каждое помещение со своим световым характером, аварийное состояние света, тёмные зоны для засад, но без «невидимых» врагов ([ArtStation Kareah](https://www.artstation.com/artwork/WBkw4E), [Stormbreaker](https://www.artstation.com/artwork/oJ3lmm), [The Loadout](https://www.theloadout.com/escape-from-tarkov/interchange-reserve-factory-lighting)).
+14. **Уровень делится на комнаты-ячейки с порталами;** рисуются только видимые через проёмы ячейки; статика — merged/instanced, лайтмапы, ≤3 динамических источника, тени статики не обновлять ([three.js forum](https://discourse.threejs.org/t/performance-issues-occlusion-culling/63511), [Godot Rooms & Portals](https://docs.godotengine.org/en/3.5/tutorials/3d/portals/introduction_to_rooms_and_portals.html), [utsubo](https://www.utsubo.com/blog/threejs-best-practices-100-tips)).
+15. **Качество кадра держит динамическое разрешение:** DPR ≤ 2, ступени масштаба, тонмаппинг AgX/ACES, KTX2 ([utsubo](https://www.utsubo.com/blog/threejs-best-practices-100-tips), [three.js tone mapping](https://discourse.threejs.org/t/tone-mapping-overview/75204)).
+
+**Пробелы исследования:** не подтверждены источниками конкретные модели SC с экраном боезапаса на тыльной стороне и анимация стравливания газа у энергетического оружия SC; отзывы игроков о новом mobiGlas с Spectrum не прочитаны (страницы без текста).

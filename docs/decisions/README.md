@@ -59,3 +59,4 @@ stay as a record.
 | [0048](0048-a-living-library-of-practices.md) | A living library of practices in research/ | accepted, 2026-12-16 |
 | [0049](0049-wear-is-the-history-of-events.md) | Wear is the history of events, never time | accepted, 2026-12-16 |
 | [0050](0050-install-profiles-per-bay.md) | Install profiles per bay: hub, port, frontier | accepted, 2026-12-16 |
+| [0051](0051-every-document-in-the-repository.md) | Every Cascade document lives in the repository, in full | accepted, 2026-12-20 |

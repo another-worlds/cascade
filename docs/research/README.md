@@ -75,38 +75,67 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain | Full page |
 | --- | --- | --- | --- | --- |
-| ПВ-019 | — | The «Стриж» loop: a daily module swap on the ship (Star Citizen engineering, Hardspace: Shipbreaker, MSFS) | play | «Cascade: разбор цикла Стрижа», https://claude.ai/artifact/7n9HxF3YQ2yApAv54Ve2NP |
+| ПВ-035 | [2026-12-17-workbench-slice-review.md](2026-12-17-workbench-slice-review.md) | Slices are reviewed as a braintrust with hypotheses; the core «hold, insert, tighten» works; next, a rough connected run craft → cargo → interception. Not reviewed by Alex. Pictures: [images/pv-035](images/pv-035/README.md). | process (also play, vision) | «Разбор среза верстака по методу индустрии и выводы для трёх срезов», https://claude.ai/artifact/UXwgJRzwJGbWtWB7J4vXD3 |
+| ПВ-034 | [2026-12-17-route-and-scale.md](2026-12-17-route-and-scale.md) | Seraphim → Grim HEX in Star Citizen is a hop between moons of one giant; four options for «a few AU in 6 minutes», recommendation B. Not reviewed by Alex. Pictures: [images/pv-034](images/pv-034/README.md). | play (also look, tech) | «Маршрут и масштаб рейса», https://claude.ai/artifact/N27jyq1GKcBhT96owJC5bF |
+| ПВ-033 | [2026-12-17-ship-combat-and-boarding.md](2026-12-17-ship-combat-and-boarding.md) | Combat does not read and has no stake; what to take (four hit states, directional damage, three energy pools, an ultimatum with numbers) and a plan P0/P1/P2. Not reviewed by Alex. Pictures: [images/pv-033](images/pv-033/README.md). | play (also interface, look) | «Корабельный бой и абордаж слитого среза против практики индустрии», https://claude.ai/artifact/W6yJZfbLfGCT6ziBMmWcv4 |
+| ПВ-032 | [2026-12-17-closed-fabricator.md](2026-12-17-closed-fabricator.md) | Alex's idea, not introduced yet: a closed machine is fine with a ritual (visible input, closing, sound and light, visible output) as in Half-Life: Alyx. Not reviewed by Alex. Pictures: [images/pv-032](images/pv-032/README.md). | look (also play, vision) | «Закрытый мультифабрикатор или видимая станочная обработка», https://claude.ai/artifact/5oLcEHxDbWbAvhtLYToJvW |
+| ПВ-031 | [2026-12-17-cargo-ship-and-hangar.md](2026-12-17-cargo-ship-and-hangar.md) | Three ship shapes (the agent picked «Подъёмник» after Alex's delegation), a Star Citizen–like cockpit, a hangar with large text in the world, 30 techniques of beauty. Not reviewed by Alex. Pictures: [images/pv-031](images/pv-031/README.md). | look (also play, interface) | «Грузовой корабль и ангар: форма, красота, тактильность, кабина», https://claude.ai/artifact/Rjub5BfGsCtVNciWUJp8mk |
+| ПВ-030 | [2026-12-17-workbench-elements.md](2026-12-17-workbench-elements.md) | A bench top with a grid of sockets, an arm from a socket for each loose part, holograms only as outlines; Alex's decision of 17 December on the gradient of automation from the core worlds to the frontier. Not reviewed by Alex. Pictures: [images/pv-030](images/pv-030/README.md). | look (also play, interface) | «Верстак по элементам», https://claude.ai/artifact/K6Gix5iqWwe3wB9DSCQu9Y |
+| ПВ-029 | [2026-12-17-merging-three-slices.md](2026-12-17-merging-three-slices.md) | Combat is worth it when it is the same work with modules, cargo and passports under pressure; the plan to merge three slices in five waves. Not reviewed by Alex. | play (also vision, look) | «Как слить груз, корабельный бой и пеший бой в одно переживание», https://claude.ai/artifact/Pz3aCPZNyeMwJrFbQXdb8c |
+| ПВ-028 | [2026-12-17-workbench-handling.md](2026-12-17-workbench-handling.md) | Look from the body in a cone, a hand cursor on Tab, touch in three stages, a turning vice instead of an orbit camera, undo as a hand movement. Not reviewed by Alex. | interface (also play) | the Claude project folder, cascade/practices/drafts/ПВ-028.md |
+| ПВ-027 | [2026-12-17-workbench-storage.md](2026-12-17-workbench-storage.md) | Three rings of storage by how often a part is used; a search lights the cell in the world; a rack of prototypes by the range. Not reviewed by Alex. | play (also look, interface) | the Claude project folder, cascade/practices/drafts/ПВ-027.md |
+| ПВ-026 | [2026-12-17-text-size-full-hd.md](2026-12-17-text-size-full-hd.md) | Line height on a 1920×1080 frame: floor 18 px, working size 20–24 px (the Xbox norm for PC). Not reviewed by Alex. | interface (also look) | the Claude project folder, cascade/practices/research/ПВ-026-размер-текста-full-hd.md |
+| ПВ-025 | [2026-12-16-look-references.md](2026-12-16-look-references.md) | 37 pictures from games and concept art: ten key frames for the cockpit, hold, dock, light, interface, weapon in hand and workbench. Not reviewed by Alex. Pictures: [images/pv-025](images/pv-025/README.md). | look (also interface) | «Референсник облика», https://claude.ai/artifact/5oJmSqsMXwJRyw7Xx6n42x |
+| ПВ-024 | [2026-12-16-three-slices-critique.md](2026-12-16-three-slices-critique.md) | A critique of the cargo, combat-on-foot and workbench slices against Alex's comments, screenshots and craft practice; nobody guards the frame. Not reviewed by Alex. | look (also process, interface) | «Критика трёх срезов Cascade», https://claude.ai/artifact/S2V96ySMyooBnrA1CdyZvF |
+| ПВ-023 | [2026-12-16-workshop-and-weapon-look.md](2026-12-16-workshop-and-weapon-look.md) | The look of the weapon workshop and weapons: a calm shop after Birren, safety colours only where there is danger, visible energy physics, the stamped passport. | look (also play, interface) | «Облик оружейной мастерской и оружия», https://claude.ai/artifact/S452332e5m5QhW8vY414n3 |
+| ПВ-022 | [2026-12-16-weapon-crafting.md](2026-12-16-weapon-crafting.md) | Making weapons at the workbench, from a pistol to a railgun and ship guns: assembly by hand from large standard units, a test stand and the item's passport. | play (also look) | «Создание оружия на верстаке», https://claude.ai/artifact/X72qPFRH8cqTZm3vnzsC9t |
+| ПВ-021 | [2026-12-16-fps-combat.md](2026-12-16-fps-combat.md) | Tactical combat on foot: wounds by body zone, shield and armour as two layers, medicine in three levels, looting in the world. | play (also look, interface) | «Пеший бой», https://claude.ai/artifact/PdxjMrB8jJhVgMu57i7XvQ |
+| ПВ-020 | [2026-12-16-cargo-loop.md](2026-12-16-cargo-loop.md) | The cargo loop between two stations: order, loading, flight, inspection, unloading, pay; a standard container and the flight as the main scene. | play (also interface, look) | «Полный цикл перевозки груза между станциями», https://claude.ai/artifact/W8erQSdiLsbwzH96MnV18X |
+| ПВ-019 | [2026-12-15-strizh-loop.md](2026-12-15-strizh-loop.md) | The «Стриж» loop: a daily module swap on the ship (Star Citizen engineering, Hardspace: Shipbreaker, MSFS). | play | «Разбор цикла Стрижа», https://claude.ai/artifact/7n9HxF3YQ2yApAv54Ve2NP |
+| ПВ-018 | [2026-12-14-review-taxonomy.md](2026-12-14-review-taxonomy.md) | Classifying review findings: kinds of tech debt, ISO/IEC 25010, Diátaxis, who decides; text in English. | process | the Claude project folder, cascade/review/notes/2026-12-14-taxonomy.md |
+| ПВ-017 | [2026-12-15-slices-vs-industry.md](2026-12-15-slices-vs-industry.md) | How the industry takes a prototype slice to the main branch: the decision goes in, not the slice's code. | process | the Claude project folder, cascade/practices/legacy/2026-12-15-slices-vs-industry.md |
 | ПВ-016 | [2026-12-15-vision-review.md](2026-12-15-vision-review.md) | The technical director's review of the vision: strengths, contradictions, risks, the principle «broad like Star Citizen, deep on demand», questions to Alex | vision | full Russian text in the file |
-| ПВ-015 | [2026-12-14-docs-architecture.md](2026-12-14-docs-architecture.md) | How agents read docs; the map and sections checked against practice (ADR 0019) | process | «Cascade: архитектура документов» |
-| ПВ-014 | [2026-12-14-depth-in-layers.md](2026-12-14-depth-in-layers.md) | How games reveal depth gradually; where the simple layer must end (rules DEPTH) | play (also interface) | «Cascade: глубина слоями» |
-| ПВ-013 | [2026-12-14-rules-in-the-docs.md](2026-12-14-rules-in-the-docs.md) | How to store rules apart from examples and tie them to checks (ADR 0020) | process | «Cascade: как встроить правила и примеры в документацию проекта» |
-| ПВ-012 | [2026-12-14-two-rules.md](2026-12-14-two-rules.md) | How the industry keeps "always in the body" and "no loading screens" (rules BODY, WORLD) | play (also tech) | «Cascade: два базовых правила и практика индустрии» |
-| ПВ-011 | [2026-12-12-ideas.md](2026-12-12-ideas.md) | Ideas of 12 December (sensors, lawlessness, starting worlds, levels of detail) against industry practice | vision (also play) | «Каскад: идеи 12 декабря и стандарты индустрии» |
-| ПВ-010 | — | Lifting, carrying and fitting heavy cargo and modules; cranes on the frontier, tractor beams or hands in the centres | play | «ПВ-010. Подъём, перенос и установка тяжёлого груза», https://claude.ai/artifact/Bjd9RHUXuEszCMUXpgUYM7 |
+| ПВ-015 | [2026-12-14-docs-architecture.md](2026-12-14-docs-architecture.md) | How agents read docs; the map and sections checked against practice (ADR 0019) | process | «Cascade: архитектура документов»; full text: [2026-12-14-docs-architecture-full.md](2026-12-14-docs-architecture-full.md) |
+| ПВ-014 | [2026-12-14-depth-in-layers.md](2026-12-14-depth-in-layers.md) | How games reveal depth gradually; where the simple layer must end (rules DEPTH) | play (also interface) | «Cascade: глубина слоями»; full text: [2026-12-14-depth-in-layers-full.md](2026-12-14-depth-in-layers-full.md) |
+| ПВ-013 | [2026-12-14-rules-in-the-docs.md](2026-12-14-rules-in-the-docs.md) | How to store rules apart from examples and tie them to checks (ADR 0020) | process | «Cascade: как встроить правила и примеры в документацию проекта»; full text: [2026-12-14-rules-in-the-docs-full.md](2026-12-14-rules-in-the-docs-full.md) |
+| ПВ-012 | [2026-12-14-two-rules.md](2026-12-14-two-rules.md) | How the industry keeps "always in the body" and "no loading screens" (rules BODY, WORLD) | play (also tech) | «Cascade: два базовых правила и практика индустрии»; full text: [2026-12-14-two-rules-full.md](2026-12-14-two-rules-full.md) |
+| ПВ-011 | [2026-12-12-ideas.md](2026-12-12-ideas.md) | Ideas of 12 December (sensors, lawlessness, starting worlds, levels of detail) against industry practice | vision (also play) | «Каскад: идеи 12 декабря и стандарты индустрии»; full text: [2026-12-12-ideas-full.md](2026-12-12-ideas-full.md) |
+| ПВ-010 | [2026-12-15-heavy-cargo-lifting.md](2026-12-15-heavy-cargo-lifting.md) | Lifting, carrying and fitting heavy cargo and modules; a ladder of tools by mass, cranes on the frontier, tractor beams or hands in the centres. | play | «Подъём, перенос и установка тяжёлого груза», https://claude.ai/artifact/Bjd9RHUXuEszCMUXpgUYM7 |
 | ПВ-009 | [2026-12-15-tactile-round3.md](2026-12-15-tactile-round3.md) | Round 3: Star Citizen's engineering screen and MFDs, picture in picture, the crane pendant and the cart, the mouse for walking and handling, the shapes of replaceable units (the tactile slice) | interface (also play) | the tactile slice, research/research-round3.md |
 | ПВ-008 | [2026-12-15-tactile-feel.md](2026-12-15-tactile-feel.md) | How hands, instruments, materials, light and sound feel; what is real in three.js (the tactile slice) | look | the tactile slice, research/*.md |
 | ПВ-007 | [2026-12-15-tactile-city-sc.md](2026-12-15-tactile-city-sc.md) | City and Star Citizen: Area18, layered cities, hangars, diegetic UI; tone rules for the city (the tactile slice) | look (also interface) | the tactile slice, research/*.md |
 | ПВ-006 | [2026-12-15-tactile-assembly-weapons.md](2026-12-15-tactile-assembly-weapons.md) | Assembly, disassembly and weapons in three levels of depth; the test range (the tactile slice) | play (also look) | the tactile slice, research/*.md |
+| ПВ-005 | [2026-12-15-handoff-practices.md](2026-12-15-handoff-practices.md) | What to leave so that a new agent session can pick a repository up; text in English. | process | the Claude project folder, cascade/handoff/research/2026-12-15-handoff-practices.md |
 | ПВ-004 | [2026-12-14-hangar-ship.md](2026-12-14-hangar-ship.md) | What the best games do for part disassembly, hangars and walkable ships; scale numbers and traps (ADR 0027) | play (also look) | full Russian text in the file |
+| ПВ-003 | [2026-12-14-ambitious-space-games-risks.md](2026-12-14-ambitious-space-games-risks.md) | The risks that sank or slowed ambitious space sims and sandbox MMOs, and what follows for Cascade; text in English. | vision | the Claude project folder, cascade/review/notes/2026-12-14-vision-research.md |
+| ПВ-002 | [2026-12-14-one-simulation-architecture.md](2026-12-14-one-simulation-architecture.md) | Why the world lives in one simulation core and a web page is only its shell; text in English. | tech | the Claude project folder, cascade/review/notes/2026-12-14-practices-arch.md |
+| ПВ-001 | [2026-12-14-docs-adr-agents.md](2026-12-14-docs-adr-agents.md) | How good projects keep documents, ADRs, code owners and rules that agents can execute (the basis of the 14 December review); text in English. | process | the Claude project folder, cascade/review/notes/2026-12-14-practices.md |
 
-ПВ-001, 002, 003, 005, 017 and 018 (documents and ADRs; architecture; risks
-of ambitious space games; handing a repository to an agent; the path of
-slices; classifying review findings) are kept in the Claude project folder
-and are not copied here yet. Next free ID: ПВ-020.
+Every review from ПВ-001 to ПВ-035 is in this folder (copied 2026-12-20,
+[ADR 0051](../decisions/0051-every-document-in-the-repository.md)). A review
+copied from the Claude project is one file: an English header (ID, domain,
+tags, one line) and the full Russian text. Reviews marked «Not reviewed by
+Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
+reviews are in [notes/](notes/README.md), their pictures in
+[images/](images/README.md). Next free ID: ПВ-036.
 
 ## By domain
 
 | Domain | Reviews |
 | --- | --- |
-| vision (видение) | 003, 011, 016 |
-| play (игра) | 004, 006, 010, 012, 014, 019; also 009, 011 |
-| look (облик) | 007, 008; also 004, 006 |
-| interface (интерфейс) | 009; also 007, 014 |
-| tech (техника) | 002; also 012 |
-| process (процесс) | 001, 005, 013, 015, 017, 018 |
+| vision (видение) | 003, 011, 016; also 029, 032, 035 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034; also 009, 011, 023, 028, 030, 031, 032, 035 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032; also 004, 006, 020, 021, 022, 027, 029, 033, 034 |
+| interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033 |
+| tech (техника) | 002; also 012, 034 |
+| process (процесс) | 001, 005, 013, 015, 017, 018, 035; also 024 |
 
 ## Other files
 
 | Document | What it is |
 | --- | --- |
 | [template.md](template.md) | The template of a review's summary in this folder |
+| [template-ru.md](template-ru.md) | The template of a review's full Russian text |
+| [2026-12-16-library-standard.md](2026-12-16-library-standard.md) | The standard of this library with its reasons and sources (full text of the Claude page) |
+| [notes/](notes/README.md) | Working notes behind the reviews: research, critiques of slices, the review of 14 December, slice decision logs, full texts of Claude pages |
+| [images/](images/README.md) | Local copies of the pictures the reviews cite, with credits |
