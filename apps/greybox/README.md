@@ -52,6 +52,21 @@ it opens at `greybox/` (also `greybox/day1.html`); the metrics gym is `greybox/g
 | `hangar-check.mjs` | Plays the field swap and the bench repair through the page with the real core and body physics |
 | `hall-route.mjs` | The hands in Hangar T-3 played by input, and the field swap: one script for `hangar-check.mjs` and the route bot (ADR 0042) |
 | `hangar.browser.mjs` | Opens Hangar T-3 in Chromium and saves pictures of nine views |
+| `manager.html`, `manager.mjs`, `manager-scene.mjs`, `manager-model.mjs`, `district-model.mjs`, `colony-model.mjs` | The middle level on a test bench (Misha's slice, a proposal): the office over an assembly shop, the holotable with the ring of shifts, the stack of decisions, the lever console (pace, overtime, the order of kits, the next goal), the strategic view in the visor; one post above, the mayor of the settlement, who appoints the shop manager and widens the dock; one post below, a worker at a bench; the economy of the settlement (`colony-model.mjs`: energy, provisions, housing, amenities, stability and influence; policies, edicts, a market and projects by post, after Stellaris and Civilization); the shop, settlement and economy models are stand-ins for the core ([design note](../../docs/design/manager-level/README.md)) |
+| `works-scene.mjs` | For the manager bench: the truck with kits, the loader, the store, the rack, the truck to the dock; the runner's tug that tops up the crate by each bench every hour; the worker's bench, where Alex's power module СМ-4 of Hangar Т-3 is opened and closed by hand with his tools and in his order (the numbers are bound to `hangar-scene.mjs` and `service.rs` by a check) |
+| `journey-scene.mjs` | For the manager bench: the tram to the hub at the edge of the city, the ship to the capital (uses `flight-path.mjs`), the capital as a whole copy of the megacity of «Первый день», the landing on the apron of Hangar Т-3 in its spaceport |
+| `visor-map.mjs` | For the manager bench: the map of the strategic view, a 2D painter. A real top-down map of the bench's one world that zooms from one shop to the whole road to the capital; numbers and flows stand at their places; the passport of a place, the list «Стоит взглянуть», the lenses and the legend open as windows on demand. Every number comes from the live models |
+| `capital-gen.mjs` | Takes that copy from `day1.html` at build time: loads the page as `measure.mjs` does, walks its scene and writes `capital.json` (bodies, signs, walls, names). `build.sh` runs it; with the core (PKG) the copy has the service hall too |
+| `settlement-scene.mjs` | The settlement outside the shop gate, at 1:1: the works, the avenue, the fleet dock with a transport, a four-storey town hall with a glass lift to the mayor's office on its roof (14.4 m; a tower of 150 m until 17.12.2026), a small labour exchange and clinic, four-storey housing in the look of colony habitat modules (round ends, ribbons of glass, a terrace, glass porches) with yards, meadows and forest round the fence, the sky by the hour and the megacity as a silhouette 16 km away |
+| `town-scene.mjs` | For the manager bench: the mayor's town east of the avenue, walked into. The training centre (a lobby, a classroom, a workshop with the module СМ-4 laid open; teachers and students who are people of the model) and the market row (stalls, a self-service canteen where the worker buys a meal, shop shelves; visitors who are people of the shop off duty). It builds the shuttle works from `shuttle-scene.mjs`. The numbers are in `district-model.mjs` |
+| `shuttle-scene.mjs` | For the manager bench: the shuttle works. A hall with a gate that rolls up, the slip where a hull grows stage by stage from the shop's modules, the racks, the entry test with the cage of returns, the plan board, the crews, the two fleet people (an inspector and a crane operator), the overhead crane that carries the wings, the tail and the cabin to the hull, the hauler that drives modules from the shop gate, is unloaded module by module and takes the returns back, and a module carried and fitted by hand |
+| `hulls-scene.mjs` | For the manager bench: the hull shop of the fleet. A hall with the stocks where a hull is welded stage by stage, two finished hulls on stands, an overhead crane, the transporter that carries a hull to the slip of the shuttle works, the yard of metal, the rail spur, the train that brings 24 t of sheet at 07:00, the gantry crane that unloads it, the staff of seven and two boards. The numbers are in `district-model.mjs` |
+| `town-kit.mjs` | What the two town files share: the plan of the land, the paints, the small builders, people walking the net of a building |
+| `transit-scene.mjs` | For the manager bench: tram line 1 of the settlement (two tracks down the avenue, six stops with arrival boards, two cars that run by themselves and carry the shifts) and the cart the body drives (W S A D, a real turning radius, collisions) |
+| `homes-scene.mjs` | For the manager bench: a residential block with a lobby, a lift and three flats by post: the worker's, the shop manager's and the mayor's, different in size and furniture. In each flat a clock, a light switch, seats and a bed for the body, the papers of the post painted from the models, and a resident at home after the shift |
+| `manager-check.mjs` | Checks the shop and settlement models and plays the bench by the body in Node, as the shop manager, the mayor and a worker: the stack, the table, the levers, the visor, the walk through the gate, the lift, a module made and taken apart by hand, the supply and the cargo ship, the tram ride and the flight to the capital. At its end it runs `manager-check-inside.mjs` |
+| `story.mjs` | For the manager bench: the story «Пропуск», a proposal. Five acts from a worker to the mayor and the road to the capital; each step is a fact of the world the scene reports (a module handed in, the body at the clinic, a lever moved); a promotion goes through the district model's own door (`promote`). A stand-in in JS |
+| `manager-check-inside.mjs`, `check-kit.mjs` | The insides of the buildings, played by the body the same way: the shuttle works, the town, the flats, the hull shop, and the story with the keys of the bench clock and the menu of the debug. Runs on its own too, by section: `node manager-check-inside.mjs shuttle town homes hulls story` |
 
 The 3D is drawn at 1080 lines and stretched to the screen; `?h=1440` on the
 address tries another height. Levels of detail are tuned in `LOD` in `day1.html` (ADR 0014).
@@ -84,6 +99,37 @@ raises the wrist display, E acts and is held to turn a fastener. The order of wo
 
 ```sh
 node apps/greybox/hangar-check.mjs apps/greybox/dist/pkg
+```
+
+## The middle level (`manager.html`)
+
+A proposal on a test bench, not yet in the plan: Misha's slice, in `main`
+only with Alex's and Misha's yes. What it shows, the pictures and the rules
+check are in [docs/design/manager-level/](../../docs/design/manager-level/README.md).
+T changes the bench time (×1, ×5, ×20, ×60), and `+` and `−` (or `]` and
+`[`) step it up and down through ×1, ×2, ×5, ×10, ×20, ×60, never to a stop;
+`Ё` (Backquote) or `F2` opens the menu of the debug over the view (time, the
+events of the day called now through the model's own doors, the story, the
+places of `?place=`; the world goes on behind it); a new decision for your post
+holds the bench clock until it is answered (P or `?decide=stop|slow|none`
+changes that; a bench tool, the game has no pause); `?at=HOURS` starts later;
+`?post=mayor` enters as the mayor of the settlement, in the office on top of
+the town hall; `?post=worker` enters as a worker outside the shop gate
+(`?boss=push|care|smart` picks who runs the shop). The shop gate is open:
+the settlement outside is walkable, a tram runs to the hub at the edge of
+the city and a ship flies from there to the capital: the megacity of «Первый
+день», copied whole from `day1.html` at every build (`capital.json`, made by
+`capital-gen.mjs`; a build without it has no capital and the ship says so).
+`?place=stop|tram|city|ship|capital|port` starts the body at a point of that
+way, `?place=home|town|pad|school|market|line|cart` at the house with the
+flats, in the mayor's town, at a tram stop or by the cart (a debug start,
+ADR 0038). `?story=1` (or the button «Сюжет» of the menu) starts the story
+«Пропуск» (`story.mjs`, a proposal): from a worker at a bench through the
+shop manager and a deputy of the mayor to the mayor, then out of the closed
+settlement by the tram and the ship to the capital.
+
+```sh
+node apps/greybox/manager-check.mjs
 ```
 
 ## Build and open
