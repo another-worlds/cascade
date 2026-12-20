@@ -75,6 +75,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain | Full page |
 | --- | --- | --- | --- | --- |
+| ПВ-037 | [2026-12-20-sc-world-scale.md](2026-12-20-sc-world-scale.md) | Star Citizen as the MVP reference for world scale: stations as small towns, cities, quantum beacons and jumps, planets, belts and ice, outposts, interdiction, missions at captured outposts, refining, repair; 130 sources, 104 images, plus the section "Атлас Astra": Astra's 36-frame visual atlas with her captions, all 36 frames saved locally (32 sent by Alex, HUR-L1 replaced by another shot of an admin desk) (Alex has not read it) | look (also play, tech) | full Russian text in the file; pictures in [images/pv-037/](images/pv-037/README.md); the MVP minimum it supports is [../plans/mvp-minimum.md](../plans/mvp-minimum.md) |
 | ПВ-036 | [2026-12-20-mvp-scope-industry.md](2026-12-20-mvp-scope-industry.md) | MVP, vertical slice and early access scope: how many places, ships, weapons, NPCs and loops comparable games shipped first (19 games, 41 sources); one core loop, one of each kind (Alex has not read it) | process (also vision, play) | full Russian text in the file |
 | ПВ-035 | [2026-12-17-workbench-slice-review.md](2026-12-17-workbench-slice-review.md) | Slices are reviewed as a braintrust with hypotheses; the core «hold, insert, tighten» works; next, a rough connected run craft → cargo → interception. Not reviewed by Alex. Pictures: [images/pv-035](images/pv-035/README.md). | process (also play, vision) | «Разбор среза верстака по методу индустрии и выводы для трёх срезов», https://claude.ai/artifact/UXwgJRzwJGbWtWB7J4vXD3 |
 | ПВ-034 | [2026-12-17-route-and-scale.md](2026-12-17-route-and-scale.md) | Seraphim → Grim HEX in Star Citizen is a hop between moons of one giant; four options for «a few AU in 6 minutes», recommendation B. Not reviewed by Alex. Pictures: [images/pv-034](images/pv-034/README.md). | play (also look, tech) | «Маршрут и масштаб рейса», https://claude.ai/artifact/N27jyq1GKcBhT96owJC5bF |
@@ -118,7 +119,7 @@ copied from the Claude project is one file: an English header (ID, domain,
 tags, one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-038 (ПВ-037 is in PR #113).
+[images/](images/README.md). Next free ID: ПВ-038.
 
 ## By domain
 
