@@ -11,7 +11,7 @@
 | Домен | облик |
 | Также | игра, техника |
 | Теги | станции-и-города, мир-и-перемещение, визуальный-стиль, груз-и-логистика, закон-и-политика |
-| Связи | продолжает ПВ-031 (корабль и ангар; брошюра Hull C оттуда же) и ПВ-034 (маршрут и масштаб рейса: Seraphim → Grim HEX, скорость кванта), не переписывая их; опора версии 3 «Cascade: минимум MVP» (docs/plans/mvp-minimum.md); правило WORLD (мир один, без загрузочных экранов) |
+| Связи | продолжает ПВ-031 (корабль и ангар; брошюра Hull C оттуда же) и ПВ-034 (маршрут и масштаб рейса: Seraphim → Grim HEX, скорость кванта), не переписывая их; опора версии 3 «Cascade: минимум MVP» (docs/plans/mvp-minimum.md, в PR #112, пока не влит; Claude Doc https://claude.ai/artifact/CQFnzdDBeDgmyjs7RfArtf); правило WORLD (мир один, без загрузочных экранов) |
 
 ## Вопрос
 
@@ -32,301 +32,301 @@
 
 ## Картинки по темам
 
-Все картинки — Cloud Imperium Games / RSI, копии для внутренней работы; авторство и адреса — в [../references/sc-world-scale/README.md](../references/sc-world-scale/README.md). Концепт-артов почти нет: хосты с ними закрыты сетью (см. «Что не удалось достать» там же).
+Все картинки — Cloud Imperium Games / RSI, копии для внутренней работы; авторство и адреса — в [../references/sc-world-scale/README.md](images/pv-037/README.md). Концепт-артов почти нет: хосты с ними закрыты сетью (см. «Что не удалось достать» там же).
 
 ### Станции на орбите (10)
 
-![station_cargo_module_in_orbit.jpg](../references/sc-world-scale/station_cargo_module_in_orbit.jpg)
+![station_cargo_module_in_orbit.jpg](images/pv-037/station_cargo_module_in_orbit.jpg)
 
 *station_cargo_module_in_orbit.jpg* — Орбитальная станция с подвешенным грузовым блоком, мелкие корабли вокруг (ролик к 3.24)
 
-![station_freight_elevator_hangar.jpg](../references/sc-world-scale/station_freight_elevator_hangar.jpg)
+![station_freight_elevator_hangar.jpg](images/pv-037/station_freight_elevator_hangar.jpg)
 
 *station_freight_elevator_hangar.jpg* — Грузовой лифт (freight elevator) в стене ангара: проём, надпись FREIGHT, ящики на платформе
 
-![station_hangar_cargo_boxes.jpg](../references/sc-world-scale/station_hangar_cargo_boxes.jpg)
+![station_hangar_cargo_boxes.jpg](images/pv-037/station_hangar_cargo_boxes.jpg)
 
 *station_hangar_cargo_boxes.jpg* — Ящики разных размеров (SCU) стопками на полу ангара
 
-![station_hangar_rover_scale.jpg](../references/sc-world-scale/station_hangar_rover_scale.jpg)
+![station_hangar_rover_scale.jpg](images/pv-037/station_hangar_rover_scale.jpg)
 
 *station_hangar_rover_scale.jpg* — Шестиколёсный ровер в тёмном ангаре; масштаб ангара относительно техники
 
-![station_hullc_docked_cargo_tower.jpg](../references/sc-world-scale/station_hullc_docked_cargo_tower.jpg)
+![station_hullc_docked_cargo_tower.jpg](images/pv-037/station_hullc_docked_cargo_tower.jpg)
 
 *station_hullc_docked_cargo_tower.jpg* — Hull C у станции рядом с башней грузовых контейнеров; станционные конструкции, планета внизу
 
-![station_hullc_spine_at_docking_arm.jpg](../references/sc-world-scale/station_hullc_spine_at_docking_arm.jpg)
+![station_hullc_spine_at_docking_arm.jpg](images/pv-037/station_hullc_spine_at_docking_arm.jpg)
 
 *station_hullc_spine_at_docking_arm.jpg* — Хребет Hull C, обвешанный контейнерами, у стыковочной фермы станции (автоматическая погрузка на станциях низкой орбиты)
 
-![station_seraphim_rings_over_crusader.jpg](../references/sc-world-scale/station_seraphim_rings_over_crusader.jpg)
+![station_seraphim_rings_over_crusader.jpg](images/pv-037/station_seraphim_rings_over_crusader.jpg)
 
 *station_seraphim_rings_over_crusader.jpg* — Seraphim Station над Crusader: длинная ось-хребет, кольца и ангары, вдали край планеты. Станция маленькая на фоне газового гиганта
 
-![station_seraphim_silhouette_planet_limb.jpg](../references/sc-world-scale/station_seraphim_silhouette_planet_limb.jpg)
+![station_seraphim_silhouette_planet_limb.jpg](images/pv-037/station_seraphim_silhouette_planet_limb.jpg)
 
 *station_seraphim_silhouette_planet_limb.jpg* — Та же станция крупнее, силуэтом на фоне края Crusader и солнца; видны модули на оси и мелкие корабли
 
-![station_ship_near_gas_giant_station.jpg](../references/sc-world-scale/station_ship_near_gas_giant_station.jpg)
+![station_ship_near_gas_giant_station.jpg](images/pv-037/station_ship_near_gas_giant_station.jpg)
 
 *station_ship_near_gas_giant_station.jpg* — Корабль на фоне облачной планеты (похожа на газовый гигант), справа маленькая станция, солнце
 
-![station_window_cargo_ui_planet.jpg](../references/sc-world-scale/station_window_cargo_ui_planet.jpg)
+![station_window_cargo_ui_planet.jpg](images/pv-037/station_window_cargo_ui_planet.jpg)
 
 *station_window_cargo_ui_planet.jpg* — Панорамное окно станции с видом на планету; на стекле интерфейс заказа груза
 
 ### Города (15)
 
-![city_area18_arccorp_plaza.jpg](../references/sc-world-scale/city_area18_arccorp_plaza.jpg)
+![city_area18_arccorp_plaza.jpg](images/pv-037/city_area18_arccorp_plaza.jpg)
 
 *city_area18_arccorp_plaza.jpg* — ArcCorp Plaza: площадь, голограммы, вывеска AC CityFlight
 
-![city_area18_canyon_towers.jpg](../references/sc-world-scale/city_area18_canyon_towers.jpg)
+![city_area18_canyon_towers.jpg](images/pv-037/city_area18_canyon_towers.jpg)
 
 *city_area18_canyon_towers.jpg* — Area18: каньон между небоскрёбами, оранжевая дымка, корабль в просвете — масштаб города
 
-![city_area18_cityflight_platform.jpg](../references/sc-world-scale/city_area18_cityflight_platform.jpg)
+![city_area18_cityflight_platform.jpg](images/pv-037/city_area18_cityflight_platform.jpg)
 
 *city_area18_cityflight_platform.jpg* — Платформа поезда CityFlight до космопорта, вывески, люди
 
-![city_area18_spaceport_elevators_lobby.jpg](../references/sc-world-scale/city_area18_spaceport_elevators_lobby.jpg)
+![city_area18_spaceport_elevators_lobby.jpg](images/pv-037/city_area18_spaceport_elevators_lobby.jpg)
 
 *city_area18_spaceport_elevators_lobby.jpg* — Космопорт Riker Memorial: зал ожидания, указатель «Elevators», терминал вызова корабля
 
-![city_lorville_metro_train.jpg](../references/sc-world-scale/city_lorville_metro_train.jpg)
+![city_lorville_metro_train.jpg](images/pv-037/city_lorville_metro_train.jpg)
 
 *city_lorville_metro_train.jpg* — Поезд метро Lorville у платформы
 
-![city_lorville_teasa_terminal.jpg](../references/sc-world-scale/city_lorville_teasa_terminal.jpg)
+![city_lorville_teasa_terminal.jpg](images/pv-037/city_lorville_teasa_terminal.jpg)
 
 *city_lorville_teasa_terminal.jpg* — Вход в терминал космопорта Teasa: лестница, табло «Now entering Terminal»
 
-![city_lorville_transit_lines_sign.jpg](../references/sc-world-scale/city_lorville_transit_lines_sign.jpg)
+![city_lorville_transit_lines_sign.jpg](images/pv-037/city_lorville_transit_lines_sign.jpg)
 
 *city_lorville_transit_lines_sign.jpg* — Lorville: табло метро с линиями (Perimeter Line, Spaceport Line), станция Metro Center
 
-![city_newbabbage_metroloop_train.jpg](../references/sc-world-scale/city_newbabbage_metroloop_train.jpg)
+![city_newbabbage_metroloop_train.jpg](images/pv-037/city_newbabbage_metroloop_train.jpg)
 
 *city_newbabbage_metroloop_train.jpg* — New Babbage: капсула Metroloop у платформы, светлый футуристичный зал
 
-![city_orison_convenience_store.jpg](../references/sc-world-scale/city_orison_convenience_store.jpg)
+![city_orison_convenience_store.jpg](images/pv-037/city_orison_convenience_store.jpg)
 
 *city_orison_convenience_store.jpg* — Магазин Kel-To изнутри: полки, холодильники «Ice Cold», продавец, игрок в броне
 
-![city_orison_hangar_ship_person.png](../references/sc-world-scale/city_orison_hangar_ship_person.png)
+![city_orison_hangar_ship_person.png](images/pv-037/city_orison_hangar_ship_person.png)
 
 *city_orison_hangar_ship_person.png* — Ангар в Orison: корабль и человек рядом для масштаба
 
-![city_orison_night_overview.jpg](../references/sc-world-scale/city_orison_night_overview.jpg)
+![city_orison_night_overview.jpg](images/pv-037/city_orison_night_overview.jpg)
 
 *city_orison_night_overview.jpg* — Orison ночью сверху: платформы, огни, корабли у посадочных мест
 
-![city_orison_platform_map_labeled.jpg](../references/sc-world-scale/city_orison_platform_map_labeled.jpg)
+![city_orison_platform_map_labeled.jpg](images/pv-037/city_orison_platform_map_labeled.jpg)
 
 *city_orison_platform_map_labeled.jpg* — Orison: панорама платформ в облаках с подписями (Providence Platform, August Dunlow Spaceport, Cloudview Center и др.) и легендой — карта города-платформ
 
-![city_orison_shuttle_view.png](../references/sc-world-scale/city_orison_shuttle_view.png)
+![city_orison_shuttle_view.png](images/pv-037/city_orison_shuttle_view.png)
 
 *city_orison_shuttle_view.png* — Вид из шаттла Orison: игрок в салоне, за окнами платформы
 
-![city_orison_skyline_platforms.jpg](../references/sc-world-scale/city_orison_skyline_platforms.jpg)
+![city_orison_skyline_platforms.jpg](images/pv-037/city_orison_skyline_platforms.jpg)
 
 *city_orison_skyline_platforms.jpg* — Orison на закате: башня на переднем плане, вдали цепь парящих платформ над облаками
 
-![city_orison_stratus_shopping.jpg](../references/sc-world-scale/city_orison_stratus_shopping.jpg)
+![city_orison_stratus_shopping.jpg](images/pv-037/city_orison_stratus_shopping.jpg)
 
 *city_orison_stratus_shopping.jpg* — Торговая зона «Welcome to Stratus»: люди с пакетами, вывески, сакура — «жилой» хаб с магазинами
 
 ### Жильё (3)
 
-![hab_area18_adira_falls_room.jpg](../references/sc-world-scale/hab_area18_adira_falls_room.jpg)
+![hab_area18_adira_falls_room.jpg](images/pv-037/hab_area18_adira_falls_room.jpg)
 
 *hab_area18_adira_falls_room.jpg* — Комната-хаб в Adira Falls (Area18): кровать-ниша, шкафчики, лифт — точка входа и возрождения
 
-![hab_lorville_l19_commons.jpg](../references/sc-world-scale/hab_lorville_l19_commons.jpg)
+![hab_lorville_l19_commons.jpg](images/pv-037/hab_lorville_l19_commons.jpg)
 
 *hab_lorville_l19_commons.jpg* — Общий холл жилого дома L19 (Lorville): двери, указатель этажа, выход
 
-![hab_newbabbage_nest_room.jpg](../references/sc-world-scale/hab_newbabbage_nest_room.jpg)
+![hab_newbabbage_nest_room.jpg](images/pv-037/hab_newbabbage_nest_room.jpg)
 
 *hab_newbabbage_nest_room.jpg* — Квартира в The Nest (New Babbage): дверь, тёмный интерьер
 
 ### Администрация и закон (2)
 
-![admin_jurisdiction_law_journal.png](../references/sc-world-scale/admin_jurisdiction_law_journal.png)
+![admin_jurisdiction_law_journal.png](images/pv-037/admin_jurisdiction_law_journal.png)
 
 *admin_jurisdiction_law_journal.png* — Журнал mobiGlas: «Jurisdiction: UEE» — список преступлений (felonies / misdemeanors) и штрафы, напр. 40 000 UEC
 
-![admin_legal_fine_terminal.png](../references/sc-world-scale/admin_legal_fine_terminal.png)
+![admin_legal_fine_terminal.png](images/pv-037/admin_legal_fine_terminal.png)
 
 *admin_legal_fine_terminal.png* — Терминал оплаты штрафов в административном помещении
 
 ### Переработка (3)
 
-![refine_deck_bays_06_07.jpg](../references/sc-world-scale/refine_deck_bays_06_07.jpg)
+![refine_deck_bays_06_07.jpg](images/pv-037/refine_deck_bays_06_07.jpg)
 
 *refine_deck_bays_06_07.jpg* — Та же палуба, отсеки 06–07: мостки, лестницы, тёплый свет печей
 
-![refine_deck_bays_molten_ore.jpg](../references/sc-world-scale/refine_deck_bays_molten_ore.jpg)
+![refine_deck_bays_molten_ore.jpg](images/pv-037/refine_deck_bays_molten_ore.jpg)
 
 *refine_deck_bays_molten_ore.jpg* — Палуба переработки: пронумерованные плавильные отсеки 02–05, жёлоб с расплавом, мостки, терминалы — «Melting Pot»
 
-![refine_work_order_terminals.jpg](../references/sc-world-scale/refine_work_order_terminals.jpg)
+![refine_work_order_terminals.jpg](images/pv-037/refine_work_order_terminals.jpg)
 
 *refine_work_order_terminals.jpg* — Два терминала переработки (рабочие заказы) на палубе станции
 
 ### Ремонт и обслуживание (2)
 
-![repair_landing_services_menu.png](../references/sc-world-scale/repair_landing_services_menu.png)
+![repair_landing_services_menu.png](images/pv-037/repair_landing_services_menu.png)
 
 *repair_landing_services_menu.png* — Нижняя панель mobiGlas, выделена вкладка LANDING (сервисы посадки: ремонт, дозаправка, пополнение)
 
-![repair_vms_banner_starfarer.png](../references/sc-world-scale/repair_vms_banner_starfarer.png)
+![repair_vms_banner_starfarer.png](images/pv-037/repair_vms_banner_starfarer.png)
 
 *repair_vms_banner_starfarer.png* — Баннер «Vehicle Maintenance Services» с заправщиком Starfarer
 
 ### Аванпосты (8)
 
-![outpost_cargo_bay_atls_loading.jpg](../references/sc-world-scale/outpost_cargo_bay_atls_loading.jpg)
+![outpost_cargo_bay_atls_loading.jpg](images/pv-037/outpost_cargo_bay_atls_loading.jpg)
 
 *outpost_cargo_bay_atls_loading.jpg* — Грузовой отсек с открытыми воротами наружу (пыльная поверхность): человек и силовой экзоскелет перекладывают ящики. Принадлежность к конкретной статье не указана [не проверено] — картинка висит в зеркале рядом с други…
 
-![outpost_freight_elevator_door.jpg](../references/sc-world-scale/outpost_freight_elevator_door.jpg)
+![outpost_freight_elevator_door.jpg](images/pv-037/outpost_freight_elevator_door.jpg)
 
 *outpost_freight_elevator_door.jpg* — Вид от первого лица: ворота грузового лифта наземной точки, оранжевый терминал рядом; в углу задача «Deliver 5/14 SCU of Iron (Ore) to HDPC-Cassillo»
 
-![outpost_freight_manager_terminal.jpg](../references/sc-world-scale/outpost_freight_manager_terminal.jpg)
+![outpost_freight_manager_terminal.jpg](images/pv-037/outpost_freight_manager_terminal.jpg)
 
 *outpost_freight_manager_terminal.jpg* — Терминал Freight Manager у грузового лифта: колонки «лифт / склад», заказ Covalex «Direct Local Small Cargo Haul», кнопка «Move to elevator»
 
-![outpost_hurston_distribution_center_pads.jpg](../references/sc-world-scale/outpost_hurston_distribution_center_pads.jpg)
+![outpost_hurston_distribution_center_pads.jpg](images/pv-037/outpost_hurston_distribution_center_pads.jpg)
 
 *outpost_hurston_distribution_center_pads.jpg* — Распределительный центр (HDPC) на Hurston: площадки с кораблями, открытый ангар-бокс, грузовой контейнер на площадке, корабли в небе
 
-![outpost_hurston_outpost_ship_flyover.jpg](../references/sc-world-scale/outpost_hurston_outpost_ship_flyover.jpg)
+![outpost_hurston_outpost_ship_flyover.jpg](images/pv-037/outpost_hurston_outpost_ship_flyover.jpg)
 
 *outpost_hurston_outpost_ship_flyover.jpg* — Наземная точка на Hurston на закате: низкие модули, фонари, корабль пролетает над ней — масштаб «аванпост посреди равнины»
 
-![outpost_meadow_sunset_horizon.jpg](../references/sc-world-scale/outpost_meadow_sunset_horizon.jpg)
+![outpost_meadow_sunset_horizon.jpg](images/pv-037/outpost_meadow_sunset_horizon.jpg)
 
 *outpost_meadow_sunset_horizon.jpg* — Луг с цветами, на горизонте — одинокая наземная точка с вышкой на закате: аванпост как ориентир в пейзаже
 
-![outpost_ship_ramp_at_freight_elevator.jpg](../references/sc-world-scale/outpost_ship_ramp_at_freight_elevator.jpg)
+![outpost_ship_ramp_at_freight_elevator.jpg](images/pv-037/outpost_ship_ramp_at_freight_elevator.jpg)
 
 *outpost_ship_ramp_at_freight_elevator.jpg* — Игрок тянет контейнер лучом-манипулятором (зелёная рамка) от лифта к кораблю на площадке
 
-![outpost_snow_ruins_fps_patrol.jpg](../references/sc-world-scale/outpost_snow_ruins_fps_patrol.jpg)
+![outpost_snow_ruins_fps_patrol.jpg](images/pv-037/outpost_snow_ruins_fps_patrol.jpg)
 
 *outpost_snow_ruins_fps_patrol.jpg* — Пеший бой у заснеженной точки: руины мачты, цистерны, боец впереди, вид от первого лица с оружием
 
 ### Миссии и пеший бой (9)
 
-![mission_covalex_hauling_contract_ui.jpg](../references/sc-world-scale/mission_covalex_hauling_contract_ui.jpg)
+![mission_covalex_hauling_contract_ui.jpg](images/pv-037/mission_covalex_hauling_contract_ui.jpg)
 
 *mission_covalex_hauling_contract_ui.jpg* — Менеджер контрактов (mobiGlas), вкладка Hauling: Covalex «Opportunity for Independent Cargo Hauler» — забрать вольфрам с грузового лифта Everus Harbor и доставить 11 SCU на HDPC-Farnesway (Hurston), награда 3 750 aUEC…
 
-![mission_fps_combat_banner.png](../references/sc-world-scale/mission_fps_combat_banner.png)
+![mission_fps_combat_banner.png](images/pv-037/mission_fps_combat_banner.png)
 
 *mission_fps_combat_banner.png* — Баннер «FPS Combat»: перестрелка в коридоре базы, бойцы за укрытиями
 
-![mission_fps_facility_corridor.jpg](../references/sc-world-scale/mission_fps_facility_corridor.jpg)
+![mission_fps_facility_corridor.jpg](images/pv-037/mission_fps_facility_corridor.jpg)
 
 *mission_fps_facility_corridor.jpg* — Боец идёт по техническому коридору базы со стойками оборудования
 
-![mission_outlaw_hideout_interior.jpg](../references/sc-world-scale/mission_outlaw_hideout_interior.jpg)
+![mission_outlaw_hideout_interior.jpg](images/pv-037/mission_outlaw_hideout_interior.jpg)
 
 *mission_outlaw_hideout_interior.jpg* — Тёмное логово внутри базы: кабели, ящики, граффити, номера отсеков — интерьер для пеших миссий
 
-![mission_siege_orison_cdf_squad.jpg](../references/sc-world-scale/mission_siege_orison_cdf_squad.jpg)
+![mission_siege_orison_cdf_squad.jpg](images/pv-037/mission_siege_orison_cdf_squad.jpg)
 
 *mission_siege_orison_cdf_squad.jpg* — Отряд ополчения (CDF) в шаттле перед высадкой — событие «Осада Orison»
 
-![mission_siege_orison_platform_fight.jpg](../references/sc-world-scale/mission_siege_orison_platform_fight.jpg)
+![mission_siege_orison_platform_fight.jpg](images/pv-037/mission_siege_orison_platform_fight.jpg)
 
 *mission_siege_orison_platform_fight.jpg* — Перестрелка на захваченной платформе Orison: укрытия, взрыв, корабль Nine Tails над площадкой
 
-![mission_station_security_alert_attack.jpg](../references/sc-world-scale/mission_station_security_alert_attack.jpg)
+![mission_station_security_alert_attack.jpg](images/pv-037/mission_station_security_alert_attack.jpg)
 
 *mission_station_security_alert_attack.jpg* — Экран на станции: «SECURITY ALERT — ATTACK IN PROGRESS. Use extreme caution during transit» (событие Blockade Runner, 3.24)
 
-![mission_unverified_contracts_ui.png](../references/sc-world-scale/mission_unverified_contracts_ui.png)
+![mission_unverified_contracts_ui.png](images/pv-037/mission_unverified_contracts_ui.png)
 
 *mission_unverified_contracts_ui.png* — Менеджер контрактов с переключателем UNVERIFIED: «серые» заказы на сальваж (MISC Prospector clean up, 13k, таймер 9 мин 15 с)
 
-![mission_xenothreat_station_battle.jpg](../references/sc-world-scale/mission_xenothreat_station_battle.jpg)
+![mission_xenothreat_station_battle.jpg](images/pv-037/mission_xenothreat_station_battle.jpg)
 
 *mission_xenothreat_station_battle.jpg* — Бой у станции над планетой: корабли атакуют станцию R&R («Battle Stations», нападение XenoThreat в 3.12)
 
 ### Квантовый переход (3)
 
-![qt_calibrating_hurston_18mm.png](../references/sc-world-scale/qt_calibrating_hurston_18mm.png)
+![qt_calibrating_hurston_18mm.png](images/pv-037/qt_calibrating_hurston_18mm.png)
 
 *qt_calibrating_hurston_18mm.png* — HUD «CALIBRATING 42%»: цель Hurston, 18.1 Mm (18 100 км); планета заметным диском
 
-![qt_route_panel_time_distance.png](../references/sc-world-scale/qt_route_panel_time_distance.png)
+![qt_route_panel_time_distance.png](images/pv-037/qt_route_panel_time_distance.png)
 
 *qt_route_panel_time_distance.png* — Панель квантового перехода: время до цели и расстояние (пример: 2 с, 1.94 Mm)
 
-![qt_tunnel_from_cockpit.png](../references/sc-world-scale/qt_tunnel_from_cockpit.png)
+![qt_tunnel_from_cockpit.png](images/pv-037/qt_tunnel_from_cockpit.png)
 
 *qt_tunnel_from_cockpit.png* — Вид из кабины во время кванта: светящийся тоннель впереди (подпись статьи: путь в систему Pyro)
 
 ### Планеты (6)
 
-![planet_crusader_clouds_descent.jpg](../references/sc-world-scale/planet_crusader_clouds_descent.jpg)
+![planet_crusader_clouds_descent.jpg](images/pv-037/planet_crusader_clouds_descent.jpg)
 
 *planet_crusader_clouds_descent.jpg* — Объёмные облака Crusader: красно-розовая облачная толща, вход в атмосферу газового гиганта (Cloud Tech, 3.14)
 
-![planet_forest_mountain_wreck_scale.jpg](../references/sc-world-scale/planet_forest_mountain_wreck_scale.jpg)
+![planet_forest_mountain_wreck_scale.jpg](images/pv-037/planet_forest_mountain_wreck_scale.jpg)
 
 *planet_forest_mountain_wreck_scale.jpg* — Лесистая долина, гора и разбитый Reclaimer; человек внизу — масштаб корабля и рельефа
 
-![planet_meadow_sunset_vegetation.jpg](../references/sc-world-scale/planet_meadow_sunset_vegetation.jpg)
+![planet_meadow_sunset_vegetation.jpg](images/pv-037/planet_meadow_sunset_vegetation.jpg)
 
 *planet_meadow_sunset_vegetation.jpg* — Луг с цветами и травой на закате, постройка вдали — плотная растительность
 
-![planet_microtech_forest_ship.jpg](../references/sc-world-scale/planet_microtech_forest_ship.jpg)
+![planet_microtech_forest_ship.jpg](images/pv-037/planet_microtech_forest_ship.jpg)
 
 *planet_microtech_forest_ship.jpg* — Хвойный лес и луг microTech, корабль у кромки леса — процедурная растительность
 
-![planet_orison_platform_from_clouds.jpg](../references/sc-world-scale/planet_orison_platform_from_clouds.jpg)
+![planet_orison_platform_from_clouds.jpg](images/pv-037/planet_orison_platform_from_clouds.jpg)
 
 *planet_orison_platform_from_clouds.jpg* — Платформа Orison выходит из облаков, корабль пролетает рядом
 
-![planet_ship_over_moon.jpg](../references/sc-world-scale/planet_ship_over_moon.jpg)
+![planet_ship_over_moon.jpg](images/pv-037/planet_ship_over_moon.jpg)
 
 *planet_ship_over_moon.jpg* — Большой корабль над серой луной в кратерах, луна заполняет кадр
 
 ### Пояс и добыча (5)
 
-![belt_asteroid_base_ship.jpg](../references/sc-world-scale/belt_asteroid_base_ship.jpg)
+![belt_asteroid_base_ship.jpg](images/pv-037/belt_asteroid_base_ship.jpg)
 
 *belt_asteroid_base_ship.jpg* — Огромный астероид с встроенной базой (огни люков), рядом маленький корабль — масштаб камня и базы. Место в ролике не названо
 
-![belt_grimhex_debris_yela.jpg](../references/sc-world-scale/belt_grimhex_debris_yela.jpg)
+![belt_grimhex_debris_yela.jpg](images/pv-037/belt_grimhex_debris_yela.jpg)
 
 *belt_grimhex_debris_yela.jpg* — Грузовой корабль уходит от Grim HEX: обломки и фермы станции в поясе Yela, позади большой диск луны. Та же картинка есть в ПВ-034 (R3-1)
 
-![belt_nyx_ice_asteroids_ship.jpg](../references/sc-world-scale/belt_nyx_ice_asteroids_ship.jpg)
+![belt_nyx_ice_asteroids_ship.jpg](images/pv-037/belt_nyx_ice_asteroids_ship.jpg)
 
 *belt_nyx_ice_asteroids_ship.jpg* — Корабль среди громадных ледяных глыб пояса, перестрелка вдали — масштаб камней
 
-![belt_nyx_nebula_asteroids.jpg](../references/sc-world-scale/belt_nyx_nebula_asteroids.jpg)
+![belt_nyx_nebula_asteroids.jpg](images/pv-037/belt_nyx_nebula_asteroids.jpg)
 
 *belt_nyx_nebula_asteroids.jpg* — Пояс Glaciem Ring в Nyx: астероиды на фоне голубой туманности, крошечный корабль
 
-![belt_nyx_ship_in_belt.jpg](../references/sc-world-scale/belt_nyx_ship_in_belt.jpg)
+![belt_nyx_ship_in_belt.jpg](images/pv-037/belt_nyx_ship_in_belt.jpg)
 
 *belt_nyx_ship_in_belt.jpg* — Корабль летит сквозь поле мелких астероидов, солнце сквозь пыль
 
 ### Масштаб (2)
 
-![scale_hullc_side_grid_model.jpg](../references/sc-world-scale/scale_hullc_side_grid_model.jpg)
+![scale_hullc_side_grid_model.jpg](images/pv-037/scale_hullc_side_grid_model.jpg)
 
 *scale_hullc_side_grid_model.jpg* — Брошюра MISC Hull C, стр. 1: вид сбоку на сетке, кабина спереди, длинный хребет под контейнеры, двигатели сзади
 
-![scale_player_crowd_hub.jpg](../references/sc-world-scale/scale_player_crowd_hub.jpg)
+![scale_player_crowd_hub.jpg](images/pv-037/scale_player_crowd_hub.jpg)
 
 *scale_player_crowd_hub.jpg* — Толпа игроков (десятки человек) в круглом зале станции или хаба; показ роста сервера с 50 до ~100 игроков в 3.17.2
 

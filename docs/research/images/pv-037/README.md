@@ -1,6 +1,6 @@
-# Star Citizen: world scale for the MVP (Масштаб мира Star Citizen)
+# ПВ-037: Star Citizen world scale for the MVP (картинки)
 
-Status: references for ПВ-037, 2026-12-20, not read by Alex. The review itself: [../../research/2026-12-20-sc-world-scale.md](../../research/2026-12-20-sc-world-scale.md). All images are Cloud Imperium Games / RSI, kept for internal reference; images wider than 1600 px are scaled down to 1600 px in this copy. Credits below, in Russian, as collected.
+Status: references for ПВ-037, 2026-12-20, not read by Alex. The review itself: [../../research/2026-12-20-sc-world-scale.md](../../2026-12-20-sc-world-scale.md). All images are Cloud Imperium Games / RSI, kept for internal reference; images wider than 1600 px are scaled down to 1600 px in this copy. Credits below, in Russian, as collected.
 
 
 Локальные копии картинок для заметок `cascade/mvp/research/2026-12-20-sc-world-scale.md`. Скачаны 2026-12-20: источники со временем пропадают (просьба Лёши от 17.12).

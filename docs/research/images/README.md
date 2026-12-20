@@ -11,3 +11,4 @@ Status: index, 2026-12-20. Local copies of the pictures that reviews cite, one f
 | [pv-033/](pv-033/README.md) | ПВ-033, ship combat and boarding | 27 |
 | [pv-034/](pv-034/README.md) | ПВ-034, route and scale | 11 |
 | [pv-035/](pv-035/README.md) | ПВ-035, the workbench slice review (our own frames) | 5 |
+| [pv-037/](pv-037/README.md) | ПВ-037, Star Citizen world scale for the MVP | 68 |
