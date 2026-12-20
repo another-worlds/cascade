@@ -6,6 +6,8 @@ done stays, with its status line updated.
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-20-scale-integration.md](2026-12-20-scale-integration.md) | Claude: first integrated test of scale, from the city through ST-400 to the moon and back | draft by Astra, 2026-12-20; implementation not authorized |
+| [2026-12-20-mvp-specs-map.md](2026-12-20-mvp-specs-map.md) | The full MVP specification map and integration dependencies; no reduction of scope | draft, 2026-12-20; specification 01 written, 02–13 planned |
 | [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
 | [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |
 | [2026-12-14-codex-stage-b.md](2026-12-14-codex-stage-b.md) | Codex: greybox stage Б, the whole plan with combat, on top of А (Russian) | closed 2026-12-15: replaced by the takeover brief |
