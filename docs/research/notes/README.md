@@ -12,6 +12,7 @@ Status: index, 2026-12-20. Working material behind the reviews: research notes, 
 | [fps-combat/](fps-combat/README.md) | Research notes behind ПВ-021 (combat on foot) and the FPS prototypes |
 | [weapon-craft/](weapon-craft/README.md) | Research notes behind ПВ-022 (making weapons) and ПВ-023 (the look of the workshop) |
 | [critique-2026-12-16/](critique-2026-12-16/README.md) | The critique of three slices of 16 December (ПВ-024): Alex's comments, critiques per slice, web research, wave 5 assignments, the report on screenshots. Screenshots stay in the Claude project folder |
+| [pv-039/](pv-039/README.md) | Research notes behind ПВ-039 (the MVP professions in Star Citizen's live format) |
 | [merge-slices/](merge-slices/README.md) | Research notes behind ПВ-029 (merging three slices) |
 | [merged-ship/](merged-ship/README.md) | Research notes behind ПВ-031 (cargo ship and hangar) and ПВ-034 (route and scale) |
 | [combat-critique/](combat-critique/README.md) | Research notes behind ПВ-033 (ship combat and boarding) and the report on 45 frames. The frames stay in the Claude project folder; the chosen ones are in images/pv-033 |
