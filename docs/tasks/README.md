@@ -6,6 +6,7 @@ done stays, with its status line updated.
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-20-3d-asset-pipeline-draft.md](2026-12-20-3d-asset-pipeline-draft.md) | Codex (Sol): draft experiment and full research on modular 3D asset production with AI, costs, tools and licensing (Russian) | draft, 2026-12-20 |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
 | [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
 | [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |
