@@ -75,7 +75,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain | Full page |
 | --- | --- | --- | --- | --- |
-| ПВ-043 | [2026-12-19-player-session-scenarios.md](2026-12-19-player-session-scenarios.md) | Everyday sessions in a shared world: stopping, handing over, returning, port rules and eight proposed playtests (draft, not reviewed by Alex) | play (also interface) | full Russian text in the file |
+| ПВ-043 | [2026-12-21-player-session-scenarios.md](2026-12-21-player-session-scenarios.md) | Everyday sessions in a shared world: stopping, handing over, returning, port rules with playtests separated into an appendix (draft, not reviewed by Alex) | play (also interface) | full Russian text in the file |
 | ПВ-039 | [2026-12-20-sc-professions.md](2026-12-20-sc-professions.md) | The MVP professions in Star Citizen's live format (Alpha 5.0, 18 Dec 2026): hauling and trading, mining, refining and crafting, repair and insurance, interdiction, law and missions, death and housing, and the absent dispatcher; compared with briefs 02–13 of PR #116; corrections to ПВ-020 and ПВ-037; four studies, about 230 sources, 39 images (Alex has not read it) | play (also interface) | full Russian text in the file; pictures in [images/pv-039/](images/pv-039/README.md); notes in [notes/pv-039/](notes/pv-039/README.md) |
 | ПВ-038 | [2026-12-20-planet-rendering.md](2026-12-20-planet-rendering.md) | How to render a beautiful but light realistic planet, moon, belt and station in the browser, and how trees and the city turn into the view from orbit: one set of planet maps for every level of detail, cube-sphere CDLOD, Hillaire atmosphere, 2D clouds from a weather map, Bruneton ocean, impostor and canopy ladder for forests, HLOD and night lights for the city, HDR with catalogue stars; plan now/later for take-off → station → jump to the moon; system scale as in Star Citizen (about 300 sources, 39 images) (Alex has not read it) | tech (also look, play) | full Russian text in the file; pictures in [images/pv-038/](images/pv-038/README.md); notes in [notes/planets/](notes/planets/README.md) |
 | ПВ-037 | [2026-12-20-sc-world-scale.md](2026-12-20-sc-world-scale.md) | Star Citizen as the MVP reference for world scale: stations as small towns, cities, quantum beacons and jumps, planets, belts and ice, outposts, interdiction, missions at captured outposts, refining, repair; 130 sources, 104 images, plus the section "Атлас Astra": Astra's 36-frame visual atlas with her captions, all 36 frames saved locally (32 sent by Alex, HUR-L1 replaced by another shot of an admin desk) (Alex has not read it) | look (also play, tech) | full Russian text in the file; pictures in [images/pv-037/](images/pv-037/README.md); the MVP minimum it supports is [../plans/mvp-minimum.md](../plans/mvp-minimum.md) |
@@ -122,7 +122,7 @@ copied from the Claude project is one file: an English header (ID, domain,
 tags, one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-044 (040–042 reserved in parallel draft PRs).
+[images/](images/README.md). ПВ-040–045 allocated to open research drafts; next unreserved ID: ПВ-046. These reservations do not mean the drafts are merged.
 
 ## By domain
 
@@ -139,6 +139,7 @@ reviews are in [notes/](notes/README.md), their pictures in
 
 | Document | What it is |
 | --- | --- |
+| [2026-12-21-player-session-playtest.md](2026-12-21-player-session-playtest.md) | ПВ-043: восемь сценариев, матрица передачи, критерии проверок и отработка критики; приложение, не принятые правила |
 | [template.md](template.md) | The template of a review's summary in this folder |
 | [template-ru.md](template-ru.md) | The template of a review's full Russian text |
 | [2026-12-16-library-standard.md](2026-12-16-library-standard.md) | The standard of this library with its reasons and sources (full text of the Claude page) |
