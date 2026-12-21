@@ -6,6 +6,8 @@ done stays, with its status line updated.
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-21-codex-research-antipatterns.md](2026-12-21-codex-research-antipatterns.md) | Codex (Sol, Astra): rework ПВ-040…044 by 13 common anti-patterns of research documents, with places, fixes and «done when» (Russian) | open, 2026-12-21 |
+| [2026-12-21-codex-research-review.md](2026-12-21-codex-research-review.md) | Alex and Codex (Sol, Astra): Claude's review of Codex's MVP research ПВ-040…044 (#119–#123): conclusions, gaps, two questions for Alex, how to brief Codex (Russian) | open, 2026-12-21 |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
 | [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
 | [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |

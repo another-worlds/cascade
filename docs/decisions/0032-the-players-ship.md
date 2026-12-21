@@ -1,6 +1,7 @@
 # 0032. The player's ship: «Стриж» СТ-20, of the Drake Cutter's class (Корабль игрока)
 
-Status: accepted, 2026-12-15. Product decision by Alex, 15 December, passed on
+Status: superseded by [ADR 0053](0053-the-strizh-is-rebuilt-with-the-first-day.md),
+2026-12-21 (Alex: «Сносим и „Стриж“»). Accepted 2026-12-15. Product decision by Alex, 15 December, passed on
 by the Claude session that holds the vision: «Давай максимально скопируем
 корабль с Drake Cutter», and his «да» to keeping the look and the name our
 own. Technical choices by Claude. Answers question 1 of the
