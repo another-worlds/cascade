@@ -1,0 +1,9 @@
+{
+  "name": "cascade-mvp",
+  "private": true,
+  "description": "The playable MVP minimum of Cascade, built 2026-12-21: three.js, bundled by esbuild. See build.sh.",
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "three": "0.186.1"
+  }
+}

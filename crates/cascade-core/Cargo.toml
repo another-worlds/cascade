@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 schemars.workspace = true
 serde.workspace = true
+# The MVP world reads its place data and actions as JSON (`mvp`).
+serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

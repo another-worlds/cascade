@@ -61,3 +61,4 @@ stay as a record.
 | [0050](0050-install-profiles-per-bay.md) | Install profiles per bay: hub, port, frontier | accepted, 2026-12-16 |
 | [0051](0051-every-document-in-the-repository.md) | Every Cascade document lives in the repository, in full | accepted, 2026-12-20 |
 | [0052](0052-the-planet-in-colour-at-star-citizen-scale.md) | The planet, moon, belt and station in colour, at Star Citizen's scale | accepted, 2026-12-20, on Alex's word |
+| [0054](0054-the-mvp-duet-build.md) | The MVP Duet build: a fresh app `apps/mvp` and a fresh core module | proposed, 2026-12-21 |

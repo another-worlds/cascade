@@ -14,6 +14,8 @@
 
 mod day;
 mod live;
+mod mvp;
+pub use mvp::MvpWorld;
 mod service;
 mod sim;
 pub use day::DayWorld;

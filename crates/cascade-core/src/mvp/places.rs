@@ -1,0 +1,219 @@
+//! Places: the city, the main station, the belt station and the moon
+//! settlement, read from `data/mvp-places.json` at compile time.
+//!
+//! The file is written by `apps/mvp/tools/gen-places.mjs`; the page draws
+//! from the same file. Every field is optional here (serde defaults), so a
+//! richer file from the generator still parses; unknown fields are kept in
+//! [`Places::raw`] and returned to the page as they are.
+use super::math::{V3, add, dot, mad, sub};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// The place data compiled into the core.
+pub const PLACES_JSON: &str = include_str!("../../data/mvp-places.json");
+
+/// A place frame: origin and unit axes in the system frame.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Frame {
+    pub origin: V3,
+    pub x: V3,
+    pub y: V3,
+    pub z: V3,
+}
+
+impl Default for Frame {
+    fn default() -> Self {
+        Frame {
+            origin: [0.0; 3],
+            x: [1.0, 0.0, 0.0],
+            y: [0.0, 1.0, 0.0],
+            z: [0.0, 0.0, 1.0],
+        }
+    }
+}
+
+impl Frame {
+    /// A place-local point in the system frame.
+    pub fn to_system(&self, local: V3) -> V3 {
+        add(self.origin, self.dir_to_system(local))
+    }
+    /// A place-local direction in the system frame.
+    pub fn dir_to_system(&self, local: V3) -> V3 {
+        mad(
+            mad(mad([0.0; 3], self.x, local[0]), self.y, local[1]),
+            self.z,
+            local[2],
+        )
+    }
+    /// A system point in the place frame.
+    pub fn to_local(&self, p: V3) -> V3 {
+        self.dir_to_local(sub(p, self.origin))
+    }
+    /// A system direction in the place frame.
+    pub fn dir_to_local(&self, d: V3) -> V3 {
+        [dot(d, self.x), dot(d, self.y), dot(d, self.z)]
+    }
+}
+
+/// A landing pad: a horizontal rectangle of `size` = [width along x, length along z].
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Pad {
+    pub id: String,
+    pub center: V3,
+    pub size: [f64; 2],
+    pub name: String,
+}
+
+/// A box that blocks bodies and ships, axis aligned in the place frame.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Solid {
+    pub id: String,
+    pub kind: String,
+    pub min: V3,
+    pub max: V3,
+}
+
+/// A walkable floor rectangle at height `y`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Floor {
+    pub id: String,
+    pub min: [f64; 2],
+    pub max: [f64; 2],
+    pub y: f64,
+}
+
+/// A terminal: contracts, cargo (a lift platform), refinery, bench, repair,
+/// shop, rent, dispatch.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Terminal {
+    pub id: String,
+    pub kind: String,
+    pub pos: V3,
+    pub facing: V3,
+    pub name: String,
+}
+
+/// A river as a polyline in the place's x/z plane.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct River {
+    pub points: Vec<[f64; 2]>,
+    pub width: f64,
+}
+
+/// Terrain held flat at `height` above the body's radius within `radius`,
+/// blending back to the natural ground over `blend`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Flatten {
+    pub radius: f64,
+    pub blend: f64,
+    pub height: f64,
+}
+
+/// The built-up area of a city: an ellipse with half axes along x and z.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Built {
+    pub rx: f64,
+    pub rz: f64,
+}
+
+impl Default for Built {
+    fn default() -> Self {
+        // 12 × 6 km, the size of the MVP city.
+        Built {
+            rx: 6_000.0,
+            rz: 3_000.0,
+        }
+    }
+}
+
+/// One place.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Place {
+    pub name: String,
+    pub frame: Frame,
+    pub gravity: f64,
+    pub spawn: V3,
+    pub pads: Vec<Pad>,
+    pub solids: Vec<Solid>,
+    pub floors: Vec<Floor>,
+    pub terminals: Vec<Terminal>,
+    pub qt_arrival: Option<V3>,
+    pub river: Vec<River>,
+    pub flatten: Option<Flatten>,
+    pub built: Option<Built>,
+}
+
+/// Every place, in the order of their ids.
+#[derive(Clone, Debug)]
+pub struct Places {
+    pub list: Vec<(String, Place)>,
+    /// The file as it was, for the page.
+    pub raw: serde_json::Value,
+}
+
+impl Places {
+    /// The compiled place data.
+    pub fn load() -> Places {
+        Places::parse(PLACES_JSON).expect("data/mvp-places.json parses")
+    }
+
+    /// Place data from JSON text.
+    pub fn parse(text: &str) -> Result<Places, serde_json::Error> {
+        let raw: serde_json::Value = serde_json::from_str(text)?;
+        let map: BTreeMap<String, serde_json::Value> = serde_json::from_value(raw.clone())?;
+        let mut list = Vec::new();
+        for (id, v) in map {
+            // Keys that are not objects (a version line, a comment) are not places.
+            if !v.is_object() {
+                continue;
+            }
+            list.push((id, serde_json::from_value::<Place>(v)?));
+        }
+        Ok(Places { list, raw })
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Place> {
+        self.list.iter().find(|(k, _)| k == id).map(|(_, p)| p)
+    }
+
+    pub fn index(&self, id: &str) -> Option<usize> {
+        self.list.iter().position(|(k, _)| k == id)
+    }
+
+    /// The first terminal of `kind` at `place`.
+    pub fn terminal(&self, place: &str, kind: &str) -> Option<&Terminal> {
+        self.get(place)?.terminals.iter().find(|t| t.kind == kind)
+    }
+
+    /// A terminal by id, with its place id.
+    pub fn terminal_by_id(&self, id: &str) -> Option<(&str, &Terminal)> {
+        self.list.iter().find_map(|(pid, p)| {
+            p.terminals
+                .iter()
+                .find(|t| t.id == id)
+                .map(|t| (pid.as_str(), t))
+        })
+    }
+
+    /// Every terminal of `kind`, with its place id and system position.
+    pub fn terminals_of(&self, kind: &str) -> Vec<(String, Terminal, V3)> {
+        let mut out = Vec::new();
+        for (pid, p) in &self.list {
+            for t in &p.terminals {
+                if t.kind == kind {
+                    out.push((pid.clone(), t.clone(), p.frame.to_system(t.pos)));
+                }
+            }
+        }
+        out
+    }
+}
