@@ -1,190 +1,258 @@
 # ПВ-044. An economy of opportunities (Экономика возможностей MVP)
 
-Status: draft, 2026-12-21. Expert recommendation commissioned by Alex, pending review and the approvals required for main. Full Russian research below.
+Status: draft, 2026-12-21. Revised after [review #125](https://github.com/another-worlds/cascade/pull/125), pending Alex and Misha.
+
+**Вывод:** пусть работа рождается из настоящих нужд поселений и ограниченных возможностей их жителей. Игроку есть место там, где он может привезти, добыть, восстановить или сделать нужное.
+
+## Лёше коротко
+
+- Мир живёт сам: воду и топливо расходуют, сырьё превращают в изделия, новые объекты оснащают, повреждённые восстанавливают.
+- В центре большинство регулярных нужд покрывают постоянные службы. На фронтире работников меньше, свободных возможностей больше, но выше цена пути и риск.
+- Исправный стандартный блок может служить сколько угодно. Для работы механика есть реальные повреждения, монтаж и добровольное обновление техники.
+- Если все добывают, склады заполняются и цена падает. Если мало перевозчиков, ждут поставки, подрядчики и запасы поддерживают важные нужды.
+- За работу платит конкретный заказчик. В первом опыте деньги ходят между конечными счетами. Долгосрочный денежный режим — отдельное продуктовое решение.
+- После гибели можно начать полезную оплачиваемую работу на оборудовании нанимателя. Остались вещи — можно организовать их возврат.
+- Все четыре профессии доступны отдельно. Цены и доходы из [приложения](2026-12-21-mvp-economy-balance-experiment.md) — пробные, устойчивость пока не измерена.
 
 | Field | Value |
 | --- | --- |
 | ID | ПВ-044 |
 | Created | 2026-12-21 |
-| Checked | 2026-12-21 (project calendar) |
+| Checked | 2026-12-21, second review |
 | Next check | Before economic briefs are implemented, by 2027-03-21 |
-| Kept by | Codex, economy research |
+| Kept by | Codex |
 | Domain | play |
 | Also | vision, tech |
 | Tags | economy, cargo-and-logistics, repair-and-modules, stations-and-cities |
-| Links | [Vision](../vision.md), [game design](../design/vision/game-design.md), [ADR index](../decisions/README.md), [ПВ-020](2026-12-16-cargo-loop.md), [ПВ-039](2026-12-20-sc-professions.md) |
 
 ## Question
 
-How can an independent world repeatedly offer meaningful, fairly paid work without requiring heroes, artificial wear or compulsory grinding?
-
-## Conclusion in one line
-
-Choose a civilian demand-led economy with finite physical stock, funded orders, limited NPC capacity, competing suppliers and delayed local price feedback, so ordinary jobs have real consequences and frontier opportunities emerge from unmet needs.
+How can an independent world repeatedly offer meaningful paid work without compulsory wear or grinding?
 
 ## Summary
 
-- Basic needs and operations consume resources, investment converts materials into installed assets, and events create repair and replacement demand. Finite projects finish.
-- NPCs act on the same local information, budgets, equipment and routes as players. They cover essential service and compete for other opportunities.
-- Money transfers between accounts, with a bounded explicit treasury and reconciled physical ledger. Recovery and public contracts have finite dedicated funding.
-- Standard modules do not age. Repair is a service of diagnosis, swap, refurbishment, installation and genuine damage recovery.
-- Start from the five-centre numerical fixture below, instrument the economy, and vary parameters before locking individual prices.
+Civilian consumption creates recurring orders. Investment and actual events create demand for durable goods. Finite-capacity organizations and players compete to fulfill local, funded needs. Preserve physical and money accounting, local information and voluntary mastery.
+
+## Основания в Cascade
+
+В [видении](../vision.md) и [геймдизайне](../design/vision/game-design.md) NPC (неигровые персонажи) держат экономику без игрока. Игроки занимают места внутри неё. ADR 0049 разрешает повреждения только по событиям, ADR 0050 задаёт разные способы установки. ADR — запись принятых решений.
+
+[ADR 0003–0005](../decisions/README.md) требуют учёта массы и денег целыми базовыми единицами, журнала событий и паспорта вещи. ADR 0007–0008 связывают расход воды с ценой, вводят инерцию рынка и цену пути. BODY-2–3 и WORLD-1–4 сохраняют физические операции и непрерывный мир.
+
+[ПВ-020](2026-12-16-cargo-loop.md), ПВ-022, ПВ-019 и [ПВ-039](2026-12-20-sc-professions.md) описывают сами профессии. Новый вопрос — откуда у этих профессий берётся повторяющаяся работа и кто способен за неё заплатить.
+
+Черновые ПВ-041–043 ([PR #120](https://github.com/another-worlds/cascade/pull/120), [PR #122](https://github.com/another-worlds/cascade/pull/122), [PR #121](https://github.com/another-worlds/cascade/pull/121)) дают смежные решения серверного учёта, добровольной глубины и передачи работы. ПВ-045 ([PR #124](https://github.com/another-worlds/cascade/pull/124)) добавляет ценность изобретений через реальные свойства, воспроизводимость и применение. Выбор режима прав на проекты остаётся отдельным вопросом.
+
+## Что уже испытала индустрия
+
+### Star Citizen: живые механики и замысел StarSim
+
+**2013 — проект.** В документе CIG (Cloud Imperium Games) экономика устроена как сеть узлов. У каждого входные товары, вместимость склада, производительность и выход. При опустевшем складе цена и число предложений растут, при полном падают. NPC перевозят товары без игрока. Постоянные торговые пути действуют первыми. [SC1](https://robertsspaceindustries.com/en/comm-link/engineering/13128-The-Star-Citizen-Economy)
+
+**2019–2020 — разработка.** CIG сообщала о подключении Quantum к службам магазинов. Тони Зуровец в 2020 описал внутренние испытания с двумя миллионами упрощённых агентов, предполагал около 100 тысяч на систему для нужного эффекта. Эти количества относятся к заявленному внутреннему испытанию, а не измеренной вместимости игрового сервера. [SC2](https://robertsspaceindustries.com/en/comm-link/transmission/17416-Star-Citizen-Monthly-Report-November-December-2019), [SC3](https://robertsspaceindustries.com/en/comm-link/transmission/17821-Star-Citizen-Birthday-AMA-Recap)
+
+StarSim (прежний Quantum; агенты назывались Quanta) — фоновая модель людей, работы, навыков, потребностей, имущества и событий. Подробная жизнь агента и реальное появление персонажа могут рассчитываться по-разному. Название и описание в вики вторичны. [SC4](https://starcitizen.tools/StarSim)
+
+**2022 — ограниченное внедрение.** CIG объявляла первые динамические цены водородного и квантового топлива и ремонта в Alpha 3.17 (29.04.2022). Полная страница запуска не отдалась при открытии, но её индексированное сообщение согласуется с прочитанным отраслевым пересказом ограниченного подключения. Это отдельная механика. Она не доказывает симуляцию полной цепи изготовления судов. [SC5](https://robertsspaceindustries.com/en/comm-link/transmission/18553-Alpha-317-Has-Launched), [SC6](https://www.spaceloop.it/en/star-citizen-alpha-3-17-patch-watch-quantum-cluster-missiles-more)
+
+**Live 5.0, 18.12.2026 — что подтверждено.** Текущие страницы поддержки и сообщения об известных проблемах подтверждают реальные грузовые операции, аренду, добычу, переработку, ремонт, изготовление предметов и задания. Официальный список проблем отдельно называет несогласованные грузовые сетки, недоступность арендованных судов и исчезновение имущества при обновлении. [SC7](https://support.robertsspaceindustries.com/hc/en-us/articles/360008918933-Missions-and-Contracts), [SC8](https://support.robertsspaceindustries.com/hc/en-us/articles/360034785754-Commodities), [SC9](https://support.robertsspaceindustries.com/hc/en-us/articles/360056254754-Star-Citizen-Alpha-5-0-Known-Issues), [SC10](https://robertsspaceindustries.com/en/community/devtracker/), [SC12](https://support.robertsspaceindustries.com/hc/en-us/articles/360007981814-Vehicle-Maintenance-Services), [SC14](https://support.robertsspaceindustries.com/hc/en-us/articles/115013172187-Renting-Ships-Equipment), [SC15](https://support.robertsspaceindustries.com/hc/en-us/articles/360007611573-Mining-Basics), [SC17](https://support.robertsspaceindustries.com/hc/en-us/articles/16444523494423-Daily-Life-in-the-Verse)
+
+В действующей альфе тестовые деньги (aUEC, alpha United Earth Credits) зависят от условий испытания, а страховка судов временно у всех базовая и бессрочная. Эти правила не образец постоянных денег и сохранности Cascade. [SC11](https://support.robertsspaceindustries.com/hc/en-us/articles/360006492734-Currencies-of-Star-Citizen-UEC-aUEC-REC-Store-Credit), [SC18](https://support.robertsspaceindustries.com/hc/en-us/articles/360000093467-Ship-Insurance-FAQs)
+
+**Граница вывода:** к дате обзора мы не нашли первичного подтверждения, что полный замысел StarSim с производственными цепями и заменой заданий NPC выпущен в 5.0. Это проектный ориентир с отдельными выпущенными компонентами. Для Cascade надо доказать связность одной цепи, прежде чем добавлять людей и отрасли.
+
+![Причинная цепочка заказа](images/pv-044/01-need-order.svg)
+
+*Схема Codex, 21.12.2026, по модели узлов CIG и нашему видению. Товар, свободный остаток, покупатель и его бюджет образуют одну потребность.*
+
+### X4: экономика с кораблями, фабриками и пределом
+
+Выпущенная X4: Foundations моделирует добычу, производство, транспорт и NPC-фракции. Студия описывает цены как результат предложения и спроса. [X1](https://www.egosoft.com/press/sheet.php?p=x4_foundations), [X3](https://store.steampowered.com/app/392160/X4_Foundations/)
+
+В октябре 2026 экономисты Egosoft объяснили, что локальные дисбалансы дают игроку задачи. Они показали риск обратной связи: транспортный затор вызывает нехватку товара, появляются новые перевозчики и затор растёт. Основная конечная потребность их экономики связана с уничтожением, разработчикам хотелось бы больше гражданских товаров. [X2](https://store.steampowered.com/oldnews/?appgroupname=X4%3A+Foundations&appids=392160&enddate=1793516400&feed=steam_community_announcements)
+
+Для Cascade берём ограниченные мощности, местные запасы и реальное перемещение. Гражданский спрос важнее регулярного уничтожения. Если мир достаточно снабжён, часть заводов и заявок временно останавливается.
+
+![География поставок](images/pv-044/02-five-centres.svg)
+
+*Схема Codex, 21.12.2026. Пробные потоки воды между пятью центрами Cascade; источник чисел — отдельное приложение, принцип местных потоков — X4.*
+
+### Elite Dangerous: фоновые изменения и развитие поселений
+
+В 2014 Frontier описывала изменение цен под влиянием сделок игроков. Руководство выпущенной игры описывает влияние фракций и торговые возможности при изменении местных состояний. [ED1](https://frontier-drupal.s3-eu-west-1.amazonaws.com/production/frontier-corp/s3fs-public/press-releases/financial/Frontier%20Developments%20plc%20Annual%20Report%20and%20Accounts%202014.pdf), [ED2](https://hosting.zaonce.net/elite/website/assets/ELITE-DANGEROUS-GAME-MANUAL.pdf)
+
+В руководствах сообщества BGS (Background Simulation, фоновая симуляция) связывает задания, торговлю и другие действия с хозяйственным и политическим состоянием района. Они полезны как наблюдение, но формулы и причинность внутри сервера основаны на ограниченном опыте игроков. Field Manual ссылается на Complete BGS Guide, поэтому считаем это одним семейством наблюдений. [ED3](https://sinc.science/guides/sinc/), [ED4](https://edfieldmanual.com/wiki/BGS)
+
+В Trailblazers 2025 игроки получили строительство поселений, снабжение строек материалами и выбор хозяйственной специализации. В третьем обновлении переработали связи заведений и портов, которые меняют доступные товары. Последнее известно из зеркала заявления студии, а не самостоятельного испытания. [ED5](https://store.steampowered.com/news/posts/?appids=359320&enddate=1741968031&feed=steam_community_announcements), [ED6](https://devtrackers.gg/elite-dangerous/p/46291709-elite-dangerous-trailblazers-update-3-wednesday-april-30)
+
+Берём развитие объектов как конечный материальный спрос. У каждого завершённого проекта должен быть результат в мире и прекращение соответствующих заявок. Для Cascade доставка остаётся физическим событием; изменение общего рейтинга района не заменяет товар в хранилище.
+
+### EVE Online: деньги, издержки и риск
+
+CCP публикует ежемесячные экономические отчёты (MER, Monthly Economic Report) отдельно по выпуску, разрушению, цене, денежному притоку и обращению. Источники денег и платежи между счетами различаются. Уже в 2010 студия отмечала рост денежной массы около 5% в месяц как неустойчивый и сложность управления налогами. [E1](https://cdn1.eveonline.com/community/csm/CSM_CCP_Meetings-part-2_15-17_12_2010.pdf), [E2](https://cdn1.eveonline.com/community/QEN/QEN_Q2-2010.pdf)
+
+В феврале 2026 скорость обращения денег снижалась. В апреле приток денег упал, в мае вырос на 26%, в июле денежная масса уменьшилась. Осенью изменение количества активных денег было неодинаковым даже по знаку. [E8](https://www.eveonline.com/news/view/monthly-economic-report-february-2026), [E7](https://www.eveonline.com/news/view/monthly-economic-report-april-2026), [E6](https://www.eveonline.com/news/view/monthly-economic-report-may-2026), [E9](https://www.eveonline.com/news/view/monthly-economic-report-july-2026), [E10](https://www.eveonline.com/news/view/monthly-economic-report-october-2026), [E11](https://www.eveonline.com/news/view/monthly-economic-report-november-2026)
+
+Это не просто инфляция. Деньги могут быть на счетах бездействующих владельцев, товары и труд могут быть недоступны, даже если суммарный баланс велик. Изменения активных денег не тождественны эмиссии.
+
+В 2020 CCP описывала избыток денег и ресурсов; в 2021 шла поэтапная перераспределительная реформа. В собственном отчёте о новичках студия признала, что слишком мало попробовавших игроков закрепляются в EVE. [E3](https://www.eveonline.com/es/news/view/the-eve-online-ecosystem-outlook2), [E4](https://www.eveonline.com/news/view/eve-online-july-status-update), [E5](https://www.eveonline.com/news/view/from-extraction-to-production)
+
+В устройстве рынка полезны конечное обеспечение заявок и стоимость их изменения, различение платы владельцу и изъятия денег. Курьерский договор защищает груз залогом. Для Cascade обязательный крупный залог сделал бы бедного новичка безработным, поэтому выбираем договор ограниченного доступа к оснастке работодателя. [E13](https://support.eveonline.com/hc/en-us/articles/203218962-Broker-Fee-and-Sales-Tax), [E14](https://www.eveonline.com/zh/news/view/broker-relations), [E15](https://support.eveonline.com/hc/en-us/articles/203218982-Courier-Contracts), [E16](https://support.eveonline.com/hc/en-us/articles/203218932-Buy-and-Sell-Orders)
+
+Динамическая выплата за бой в разных районах EVE служила распределению доходов и риска. Анализ спекулятивного накопления PLEX (особого актива EVE) показывает, что ликвидность и доступ могут ухудшаться из-за особенностей хранения. Это другая категория актива, нам не нужны глобальные котировки или её денежная модель. [E12](https://www.eveonline.com/news/view/dynamic-frontiers-update), [E17](https://www.eveonline.com/news/view/global-plex-market-and-friction-free-trade)
+
+![Деньги в двух опытах](images/pv-044/03-cash-profile.svg)
+
+*Схема Codex, 21.12.2026. Рассчитанный стартовый баланс казны и отдельный стресс. Единица — кредит Cascade, это проверочная гипотеза. Подход к измерению потоков вдохновлён отчётами EVE.*
+
+### Albion Online: товар изготовлен и имеет историю
+
+В раннем Albion NPC-рынок закупал изготовленную игроками экипировку, чтобы передать её в добычу из существ и сундуков. В историческом описании часть вещей удалялась для поддержания спроса. Действующий тогда рынок подтверждён патчем 23.09.2020: вещи стали сохранять имя изготовителя, был исправлен сбой распределения. Текущие параметры не проверены. [AL1](https://store.steampowered.com/news/posts/?appids=761890&enddate=1603283570&feed=steam_community_announcements), [AL2](https://www.mmorpg.com/news/getting-shady-on-the-black-market-the-team-explains-how-2000096073)
+
+Прямое удаление годного оборудования расходилось бы с нашим видением. Передача произведённого изделия следующему владельцу и сохранение его истории подходят.
+
+### Diablo III: когда удобный рынок вытесняет саму игру
+
+Blizzard изначально хотела безопасный и удобный обмен, но обнаружила, что аукцион поощряет игроков ждать выгодной сделки вместо поиска хороших предметов в бою. В 2013 разработчик Travis Day сформулировал проблему, затем студия объявила прекращение обоих видов аукциона 18 марта 2014. [D2](https://news.blizzard.com/en-gb/article/10056636/developer-journal-itemization-update), [D1](https://news.blizzard.com/en-us/article/10974978/diablo-iii-auction-house-update)
+
+Предел переноса: Diablo — игра с другим основным занятием. Торговля и организация поставок в Cascade сами могут быть полноценными профессиями. Убирать рынок пришлось бы за счёт нашего видения.
+
+Наша проверка другая: заказ не может автоматически выполнять физическую работу. Если лучший способ успеха для всех четырёх профессий — бесконечно перекладывать заявки и получать плату без изготовления, перемещения или обслуживания, экономика подменяет игровой мир. Правильная торговая прибыль возможна на реальном пути, времени, управлении запасами и полезных услугах.
+
+## Выбор рабочей конфигурации
+
+| Модель | Польза | Цена |
+| --- | --- | --- |
+| A. NPC-фракции с военным спросом, X4 | Работа даже без игроков, быстрый оборот вещей | Потребность в регулярных разрушениях |
+| B. Преимущественно игроковый рынок, EVE/Albion | Специализация, сильная роль потерь и торговли | Слабее защита при низком онлайне, высокие входные и рыночные риски |
+| C. Гражданские нужды, конечные склады, бюджеты и мощность NPC | Возможности возникают из реальных задач, мир продолжает жить | Учет каждого источника расхода и денег, управление очередями, проверки |
+
+**Выбрана C.** Нормальная жизнь потребляет реальные ресурсы, а оборудование остаётся долговечным. Работа появляется там, где у потребителя есть установленная потребность, свободный бюджет и не хватает внутреннего исполнителя.
+
+- NPC имеют собственное время, оборудование, маршруты, запасы и местные сведения. Они не ждут героя, не копируются, не принимают работы сверх своих возможностей.
+- Заказчик резервирует цену и подтверждённое количество. Неизвестная потеря груза не раскрывается через изменение денег. Оплата строго один раз за принятый результат.
+- Цена меняется по свободному наличию и ожидаемому расходу с задержкой. Например, в приложении прежняя цена 32 кр, склад почти пуст, новая расчётная цена 64. Следующий обзор поднимает её лишь до 40. При появлении товара она снова снижается.
+- В центре выше число NPC, ниже доля свободных возможностей, более надёжно снабжение. На фронтире степень риска и доступа определяет выгоду, уезжать из центра необязательно.
+- После работы и после гибели можно пользоваться обычными услугами и наёмным оборудованием. Предметы остаются в мире согласно правилам.
+- Снабжение, изготовление и глубокая работа мастера зависят от реально нужных свойств. Проект с лучшим тепловым режимом может уменьшить порчу материала или расход энергии; цена зависит от полезности и расходов. Это связывает ПВ-045 и экономику, решения об исключительных правах не предполагаются.
+
+**Новизна ПВ-044 внутри Cascade:** формирование одного заказа из конечной нужды, подтверждённого дефицита и денег заказчика, ограниченная производительность NPC, защита жизненно важного снабжения и отдельный денежный учёт. ПВ-020 и ПВ-039 описали действия профессий, здесь описана связь этих профессий с общим спросом.
 
 ## What we take
 
-| What | Why | From | Where | Status |
-| --- | --- | --- | --- | --- |
-| Local stock-based purchasing and finite production | Material causality and cascade | X4, ADR 0007–0008 | All centres | proposed |
-| NPC provisioning with finite capacity | Living low-online world, opportunities from backlog | X4, SC economy design | Centre/frontier | proposed |
-| Civilian final use and real investment | Demand beyond combat | Egosoft economists | Stations, settlements, outposts | proposed |
-| Track money stock, flows and destruction independently | Reconcile actual sources and destinations | EVE MER | Core ledger | proposed |
-| Purchases tied to actual use and reserves | Bounded rewards, genuine orders | Albion historical example, SC design | Contracts | proposed |
+| What | Why | Where | Status |
+| --- | --- | --- | --- |
+| Local stock and delayed pricing | real demand and path | all centres | proposed |
+| NPC capacity and independent provisioning | low-online continuity | centre/frontier | proposed |
+| Civilian consumption and actual investment | jobs without wear | settlements | proposed |
+| Money flow and transaction reconciliation | funded work | core | proposed |
+| Physical turnover and persistent maker history | value of making and trading | workshops | proposed |
 
 ## What we do not take
 
-| What | Reason | From |
-| --- | --- | --- |
-| Destruction as primary demand | Vision permits peaceful durable life | X4 war economy, EVE |
-| Infinity merchant or cloned rewards | No funded buyer or physical output | Contrast to real stock |
-| Random disposal of usable gear | ADR 0049 records damage events | Albion historical item sink |
-| NPCs that wait until a player appears | WORLD-3, independent world | NPC quest staging |
-| Instant global quotation | Path and information carry consequences | Vision, ADR 0008 |
+| What | Reason |
+| --- | --- |
+| Destruction as primary demand | peaceful durable world |
+| Infinite merchant or cloned rewards | no funded buyer or physical output |
+| Random disposal of usable gear | no event under ADR 0049 |
+| NPCs waiting for a player | continuity under WORLD-3 |
+| Instant global market for physical goods | path and information have a cost |
+
+## Вопросы Лёше и границы предложения
+
+### Денежный режим после проверки MVP
+
+Для первого воспроизводимого опыта предлагаю конечную денежную массу с явным казначейством. Это обратимая конфигурация испытания, а не принятый закон экономики. Она проверяет причину каждой выплаты и выявляет нехватку доступных денег.
+
+| Вариант | Цена |
+| --- | --- |
+| 1. Фиксированная масса в первой пробе (рекомендация) | Легче проверить деньги, но длительное накопление может осушить оборот. |
+| 2. Ограниченный выпуск и изъятие по заранее названным событиям | Нужны отдельный журнал и критерии. Ошибочный выпуск ведёт к росту цен и доступности не по труду. |
+| 3. Явные переводы с внешними системами | Связывает будущие системы, но требует границы и дополнительной модели для объяснения денег. |
+
+Сначала проводим опыт 1. Порог пересмотра в приложении соответствует потере половины резерва казны. Если при проверках оборот не восстанавливается или жизненно важное снабжение выходит за критерии, сравниваем 2 и 3. Принятие постоянного режима — отдельное решение Лёши и Миши в предусмотренном порядке. 
+
+Ещё одно решение понадобится перед включением полного разрушения арендованного жилого узла: как исполнить обязательство пробуждения, если место физически уничтожено. Для текущего опыта это исключённый сценарий в ТЗ 12. 
+
+### Другие границы
+
+Пять центров, четыре самостоятельные профессии, один уровень управления и физическая сохранность остаются. Числа, сроки и вместимости уточняются испытанием. Правила, принятые в ADR, меняются только через обычный процесс, результаты ПВ не заменяют решения.
+
+## Отдельное приложение
+
+[Числовая конфигурация, правила для экономических ТЗ и приёмка](2026-12-21-mvp-economy-balance-experiment.md). Проверка 0, 1, 8 и 16 игроков, кризисы, потери, налоги, бюджет и пробная цена. Эти работы отделены от исследования практики. Полёт, новая геометрия и передача вещей с тестовыми заказами могут проверяться до автономной экономики.
+
+## Словарик
+
+- NPC — персонаж, действующий под управлением мира.
+- StarSim, Quantum, Quanta — фоновая модель Star Citizen, её прежнее название и упрощённые агенты.
+- BGS — фоновая модель состояния фракций и поселений Elite Dangerous.
+- SCU — единица грузового объёма, не массы.
+- Рефайнинг — переработка сырья, например отделение металла от пустой породы.
+- Ликвидность — доступность денег для текущих платежей. Денежная масса включает и неиспользуемые остатки.
+- Казначейство — учтённый счет общественных закупок, а не бесконечный источник средств.
+- Котировка — местная цена предложения, окончательная цена учитывает обязательства и согласованный бюджет.
 
 ## Sources
 
-| Source | Author | Published | Read | Link |
+Все даты чтения — 21.12.2026. [студия] — собственные сообщения разработчика, документация, данные или коммерческое описание, их обещания отделены от факта выпуска. [обзор] — вторичное свидетельство, [вики] и [игроки] — наблюдения и неполная информация. 48 записей, 47 страниц с прочитанным содержанием, SC5 — только индексированный текст и отдельно указанная вторичная сверка. Это проверяемость корпуса, а не 47 независимых экспериментов.
+
+| ID | Вес | Дата публикации | Источник | Что подтверждает |
 | --- | --- | --- | --- | --- |
-| X4 press kit | Egosoft | release 2018 | 2026-12-21 | https://www.egosoft.com/press/sheet.php?p=x4_foundations |
-| Interview with Michael & Ketraar, X4's economists | Egosoft | 2026-10-21 | 2026-12-21 | https://store.steampowered.com/oldnews/?appgroupname=X4%3A+Foundations&appids=392160&enddate=1793516400&feed=steam_community_announcements |
-| X4 store description | Egosoft | release 2018 | 2026-12-21 | https://store.steampowered.com/app/392160/X4_Foundations/ |
-| May 2026 Economic Report | CCP Economic Council | 2026-06-08 | 2026-12-21 | https://www.eveonline.com/news/view/monthly-economic-report-may-2026 |
-| From Extraction to Production | CCP | 2021-11-12 | 2026-12-21 | https://www.eveonline.com/news/view/from-extraction-to-production |
-| CSM meeting minutes | CCP/CSM | 2010-12 | 2026-12-21 | https://cdn1.eveonline.com/community/csm/CSM_CCP_Meetings-part-2_15-17_12_2010.pdf |
-| The Star Citizen Economy | CIG | 2013 | 2026-12-21 | https://robertsspaceindustries.com/en/comm-link/engineering/13128-The-Star-Citizen-Economy |
-| Commodities | RSI support | current help, patch unspecified | 2026-12-21 | https://support.robertsspaceindustries.com/hc/en-us/articles/360034785754-Commodities |
-| Patch 5: Black Market and Mobile Improvements | Sandbox Interactive | 2020-09-23 | 2026-12-21 | https://store.steampowered.com/news/posts/?appids=761890&enddate=1603283570&feed=steam_community_announcements |
-| Getting Shady on the Black Market | MMORPG.com, report on developer material | 2017-06-02 | 2026-12-21 | https://www.mmorpg.com/news/getting-shady-on-the-black-market-the-team-explains-how-2000096073 |
+| SC1 | [студия] | 2013 | [CIG: The Star Citizen Economy](https://robertsspaceindustries.com/en/comm-link/engineering/13128-The-Star-Citizen-Economy) | замысел узлов, запасов, NPC и заданий |
+| SC2 | [студия] | 2019 | [Monthly Report November–December](https://robertsspaceindustries.com/en/comm-link/transmission/17416-Star-Citizen-Monthly-Report-November-December-2019) | работа над подключением Quantum |
+| SC3 | [студия] | 2020 | [Birthday AMA: Tony Zurovec](https://robertsspaceindustries.com/en/comm-link/transmission/17821-Star-Citizen-Birthday-AMA-Recap) | до 2 млн агентов в опыте; ввод данных ограничен |
+| SC4 | [вики] | прочитано 21.12.2026 | [StarSim](https://starcitizen.tools/StarSim) | термин StarSim, статус проекта; вторичный |
+| SC5 | [студия] | 2022 | [Alpha 3.17 Fueling Fortunes](https://robertsspaceindustries.com/en/comm-link/transmission/18553-Alpha-317-Has-Launched) | первая итерация цен, текст поискового индекса; при открытии неполная страница |
+| SC6 | [обзор] | 2022-03-31 | [Spaceloop: Patch Watch 3.17](https://www.spaceloop.it/en/star-citizen-alpha-3-17-patch-watch-quantum-cluster-missiles-more) | ограниченное тестовое подключение Quantum |
+| SC7 | [студия] | 2025-06-22 | [Missions and Contracts](https://support.robertsspaceindustries.com/hc/en-us/articles/360008918933-Missions-and-Contracts) | доставка, сбор, услуги, разделение наград |
+| SC8 | [студия] | 2026, актуальная справка | [Commodities](https://support.robertsspaceindustries.com/hc/en-us/articles/360034785754-Commodities) | торговля и рефайнинг |
+| SC9 | [студия] | 2026-12-19 | [Alpha 5.0 Known Issues](https://support.robertsspaceindustries.com/hc/en-us/articles/360056254754-Star-Citizen-Alpha-5-0-Known-Issues) | проблемы грузовых сеток, аренды и инвентаря |
+| SC10 | [студия] | 2026-12 | [Devtracker 5.0 LIVE](https://robertsspaceindustries.com/en/community/devtracker/) | выпуск 5.0 |
+| SC11 | [студия] | справка, 2026 | [Currency](https://support.robertsspaceindustries.com/hc/en-us/articles/360006492734-Currencies-of-Star-Citizen-UEC-aUEC-REC-Store-Credit) | тестовая валюта Alpha, правила сброса |
+| SC12 | [студия] | справка, 2026 | [Vehicle Maintenance](https://support.robertsspaceindustries.com/hc/en-us/articles/360007981814-Vehicle-Maintenance-Services) | топливо, повреждения, пополнение |
+| SC13 | [студия] | 2018 | [Shipyard: Fuel Mechanics](https://robertsspaceindustries.com/en/comm-link/engineering/16517-The-Shipyard-Fuel-Mechanics) | 3.1 и планы; помощь до ограничения ресурса |
+| SC14 | [студия] | справка, 2026 | [Renting Ships & Equipment](https://support.robertsspaceindustries.com/hc/en-us/articles/115013172187-Renting-Ships-Equipment) | аренда и срок вне сеанса |
+| SC15 | [студия] | справка, 2026 | [Mining Basics](https://support.robertsspaceindustries.com/hc/en-us/articles/360007611573-Mining-Basics) | сканирование, раскол и извлечение |
+| SC16 | [студия] | 2025-06-22 | [Ships and Vehicles](https://support.robertsspaceindustries.com/hc/en-us/articles/360002696273-Ships-and-Vehicles) | специализация техники и ролей |
+| SC17 | [студия] | справка, 2026 | [Daily Life](https://support.robertsspaceindustries.com/hc/en-us/articles/16444523494423-Daily-Life-in-the-Verse) | ремесло, сырьё, заказы, риск; не доказательство полного StarSim |
+| SC18 | [студия] | справка, 2026 | [Ship Insurance FAQs](https://support.robertsspaceindustries.com/hc/en-us/articles/360000093467-Ship-Insurance-FAQs) | тестовая страховка отличается от будущей |
+| X1 | [студия] | 2018 | [X4 press kit](https://www.egosoft.com/press/sheet.php?p=x4_foundations) | товары и производство NPC |
+| X2 | [студия] | 2026-10-21 | [Interview with Michael & Ketraar](https://store.steampowered.com/oldnews/?appgroupname=X4%3A+Foundations&appids=392160&enddate=1793516400&feed=steam_community_announcements) | локальные дисбалансы, пробки, военный спрос |
+| X3 | [студия] | 2018, актуальная карточка | [X4 store](https://store.steampowered.com/app/392160/X4_Foundations/) | существующий продукт, действующая автономная экономика; одна студия с X1 |
+| E1 | [студия] | 2010 | [CCP/CSM minutes](https://cdn1.eveonline.com/community/csm/CSM_CCP_Meetings-part-2_15-17_12_2010.pdf) | неустойчивый рост денег |
+| E2 | [студия] | 2010 | [QEN Q2](https://cdn1.eveonline.com/community/QEN/QEN_Q2-2010.pdf) | учёт источников и изъятий |
+| E3 | [студия] | 2020-12-27 | [EVE Ecosystem Outlook](https://www.eveonline.com/es/news/view/the-eve-online-ecosystem-outlook2) | избыток денег, минералов, активов |
+| E4 | [студия] | 2021-07 | [July Status Update](https://www.eveonline.com/news/view/eve-online-july-status-update) | сложность входа, малое число новичков закрепляется |
+| E5 | [студия] | 2021-11-12 | [From Extraction to Production](https://www.eveonline.com/news/view/from-extraction-to-production) | переход от дефицита к перераспределению |
+| E6 | [студия] | 2026-06-08 | [MER May](https://www.eveonline.com/news/view/monthly-economic-report-may-2026) | рост денежного притока |
+| E7 | [студия] | 2026-05-11 | [MER April](https://www.eveonline.com/news/view/monthly-economic-report-april-2026) | различные направления показателей |
+| E8 | [студия] | 2026-03-06 | [MER February](https://www.eveonline.com/news/view/monthly-economic-report-february-2026) | скорость обращения, цены |
+| E9 | [студия] | 2026-08-07 | [MER July](https://www.eveonline.com/news/view/monthly-economic-report-july-2026) | сезонность и уменьшение денежной массы |
+| E10 | [студия] | 2026-11-09 | [MER October](https://www.eveonline.com/news/view/monthly-economic-report-october-2026) | активные деньги +1,1 трлн после −144,7 |
+| E11 | [студия] | 2026-12-07 | [MER November](https://www.eveonline.com/news/view/monthly-economic-report-november-2026) | изменение активных денег около −22 трлн |
+| E12 | [студия] | 2020-11-10 | [Dynamic Frontiers Update](https://www.eveonline.com/news/view/dynamic-frontiers-update) | динамические выплаты по зоне и риску |
+| E13 | [студия] | 2026-03-02 | [Broker Fee and Sales Tax](https://support.eveonline.com/hc/en-us/articles/203218962-Broker-Fee-and-Sales-Tax) | учёт платы владельцу и стока отдельно |
+| E14 | [студия] | 2020 | [Broker Relations](https://www.eveonline.com/zh/news/view/broker-relations) | полное обеспечение заказов, плата за изменение |
+| E15 | [студия] | 2021-08-23 | [Courier Contracts](https://support.eveonline.com/hc/en-us/articles/203218982-Courier-Contracts) | залог и судьба контракта при уничтожении |
+| E16 | [студия] | 2020 | [Buy and Sell Orders](https://support.eveonline.com/hc/en-us/articles/203218932-Buy-and-Sell-Orders) | сведение заявок |
+| E17 | [студия] | 2025-06-27 | [Global PLEX Market](https://www.eveonline.com/news/view/global-plex-market-and-friction-free-trade) | студия объясняет накопление и спекуляцию особым активом |
+| ED1 | [студия] | 2014 | [Frontier annual report](https://frontier-drupal.s3-eu-west-1.amazonaws.com/production/frontier-corp/s3fs-public/press-releases/financial/Frontier%20Developments%20plc%20Annual%20Report%20and%20Accounts%202014.pdf) | модель цен по сделкам |
+| ED2 | [студия] | 2015 | [Elite Dangerous manual](https://hosting.zaonce.net/elite/website/assets/ELITE-DANGEROUS-GAME-MANUAL.pdf) | фракции, влияние и рыночные возможности |
+| ED3 | [игроки] | 2024 | [Complete BGS Guide](https://sinc.science/guides/sinc/) | наблюдаемое влияние действий и состояний |
+| ED4 | [вики] | 2026 | [Field Manual BGS](https://edfieldmanual.com/wiki/BGS) | сводка; ссылается на руководство сообщества, не независима |
+| ED5 | [студия] | 2025-02-28 | [System Colonisation guide](https://store.steampowered.com/news/posts/?appids=359320&enddate=1741968031&feed=steam_community_announcements) | стройка и специализация поселений |
+| ED6 | [обзор] | 2025-04-30 | [Trailblazers Update 3, зеркало заявления](https://devtrackers.gg/elite-dangerous/p/46291709-elite-dangerous-trailblazers-update-3-wednesday-april-30) | изменённые связи хозяйств; вторичное зеркало |
+| AL1 | [студия] | 2020-09-23 | [Albion Patch 5](https://store.steampowered.com/news/posts/?appids=761890&enddate=1603283570&feed=steam_community_announcements) | фактически работал рынок, исправление распределения |
+| AL2 | [обзор] | 2017-06-02 | [Getting Shady on the Black Market](https://www.mmorpg.com/news/getting-shady-on-the-black-market-the-team-explains-how-2000096073) | исторический механизм закупок и выбытия, пересказ |
+| D1 | [студия] | 2013 | [Diablo III Auction House Update](https://news.blizzard.com/en-us/article/10974978/diablo-iii-auction-house-update) | решение убрать обе формы аукциона |
+| D2 | [студия] | 2013 | [Developer Journal: Itemization](https://news.blizzard.com/en-gb/article/10056636/developer-journal-itemization-update) | рынок вытеснял основную игру, налоги не универсальное лекарство |
 
-Additional historical corroboration only: Albion's Black Market announcement (2017-05-31, https://albiononline.com/news/video-black-market-feature) and developer buffering changes (2023-06-19, https://forum.albiononline.com/index.php/Thread/182615-Black-Market-buffering-changes-June-19th-2023/) appeared in search index, but direct opening failed. No current rates or current behaviour are claimed. Likewise direct opening of Egosoft's 5.10 manual returned a bot checkpoint; the evidence for X4 rests on opened studio pages and interview.
-
-## Полный разбор
-
-### 1. Лёше коротко
-
-Предлагаю, чтобы работа появлялась на пересечении реальной потребности и нехватки подходящего исполнителя. Город регулярно заказывает воду, материалы, топливо и перевозки, строит и оснащает помещения. У него много собственных работников. В поселениях на окраине таких работников меньше, заказы ждут дольше и выбор способов доставки, ремонта и снабжения шире. Можно жить в городе и работать в любой из четырёх профессий, а можно зарабатывать и развивать дело на фронтире. Там больше свободных возможностей, но выше расходы и риск.
-
-Мир продолжает работать в отсутствие людей. Если все добывают, склады заполняются, цена падает, а объём свободной работы перемещается к перевозке и переработке. Если игроки хорошо снабдили район, это видно по наличию, цене и очередям. Следующий день может быть спокойным, и это нормальное последствие успеха.
-
-Ремонт возникает от событий, ввода оборудования в эксплуатацию, осмотра повреждённого и восстановления находок. С исправным кораблём можно годами летать без вынужденной замены стандартного модуля. Мир расходует топливо, воду и питание, а также заказывает новые объекты и реальные улучшения. После потери судна доступны оплачиваемые операции с оборудованием нанимателя. Это создаёт путь обратно без подарка дубликата корабля. Числа ниже служат исходным опытом, устойчивость ещё предстоит проверить.
-
-### 2. Основания и сравнение
-
-В принятом видении экономика сама живёт, а игроки занимают места симуляции. ADR 0049 запрещает износ от часов, ADR 0050 задаёт градиент монтажа. ADR 0003–0005 требуют целого учёта, фактов и паспорта. ADR 0007 задаёт причинность спроса воды через расход и предложение, ADR 0008 — задержки рейсов, инерцию цены и конечный резерв. Старые параметры водяного опыта (игровой час, 1/24 изменения, пороги) служат предыдущим опытом. Скорость мировых часов, симуляционный интервал и параметры рынка конфигурируются раздельно. При конфликте с принятой нормой потребуется решение по ADR. BODY-2–3 оставляют операции телам и устройствам, WORLD-1–4 сохраняют путь и общий непрерывный мир, EX-4 регулирует новое тело после гибели. DEPTH остаётся замороженным черновиком, а обычный самостоятельный цикл каждой профессии — прямое требование к комплекту MVP.
-
-ПВ-020 описывает физический грузовой цикл; ПВ-022 — оружие и сборку; ПВ-019 — работу со стандартным модулем (учитывать более позднее видение); ПВ-027 — размещение деталей; ПВ-030 — градиент автоматики; ПВ-039 — широкий формат профессий с оговорками о версиях SC. Они уже дают способы работы. Настоящая работа добавляет причинность и численную связь их заказов. ПВ-041–043 в открытых PR #120, #122, #121 дают смежные предложения об архитектуре, глубине и сценариях. Ни они, ни PR #118 ещё не равны утверждённому видению.
-
-| Модель | Плюсы | Цена и несовместимость |
-| --- | --- | --- |
-| A. X4-подобная экономика фракций, ведущая роль военного производства | Хороший мир при нуле игроков, действительные перевозки и фабрики, дефициты создают работу | Опора на уничтожение заставляет мир регулярно воевать, ограничивает гражданский финальный спрос |
-| B. Почти полностью игроковый рынок EVE/Albion | Настоящий рынок специализации, риск, сильная связь производства с потерями | Новое население и низкий онлайн имеют слабую гарантию предложения, концентрация и уничтожение вещей особенно чувствительны |
-| C. Гражданские организации, конечные спрос и бюджет, ограниченная мощность NPC | Непрерывность, добровольная глубина, реальные неудовлетворённые нужды и цена мира; наиболее близко Cascade | Требует учёта домашнего хозяйства, NPC-логистики, оборотных средств, тестов устойчивости и гранулярности |
-
-Выбор C. X4 — выпущенная игра с производственными потоками, согласно Egosoft. В интервью 2026 года разработчики назвали региональный дисбаланс источником задач, привели случай положительной обратной связи между транспортным затором и новыми перевозками и признали доминирование уничтожения в конечном спросе. Их пожелание иметь больше гражданских товаров особенно важно для нашего мира. Это также подтверждает необходимость испытаний по срезам времени и отсутствие гарантии, что расчёт на бумаге устойчив. [Egosoft, интервью](https://store.steampowered.com/oldnews/?appgroupname=X4%3A+Foundations&appids=392160&enddate=1793516400&feed=steam_community_announcements).
-
-EVE публикует отдельные показатели денежной эмиссии, добычи, выпуска, потерь и индексов. В мае 2026 денежный приток изменился на 26% вслед за изменением источников, производство и уничтожение двигались отдельно. В 2010 CCP фиксировала рост денежного предложения около 5% в месяц, названный неустойчивым, и предостерегала от простого увеличения налогов, которое может пройти в цены. В 2021 прошла последовательность изменений дефицита и распределения ресурсов, поэтому ограничивать всё производство ради цены — дорого и рискованно. [MER](https://www.eveonline.com/news/view/monthly-economic-report-may-2026), [протокол CCP](https://cdn1.eveonline.com/community/csm/CSM_CCP_Meetings-part-2_15-17_12_2010.pdf), [Extraction to Production](https://www.eveonline.com/news/view/from-extraction-to-production).
-
-Исторический Albion привязывал NPC-закупку предметов для добычи из противников к фактическому обороту PvE и исходному денежному вознаграждению. Сильная идея — реальный конечный заказ, слабая для Cascade — произвольная выбраковка вещей как сток. Открытое сообщение студии о Patch 5 от 23.09.2020 подтверждает работающий тогда механизм: проданные на этом рынке предметы сохраняли имя мастера, а разработчики исправляли ошибки их распределения при групповой добыче. Открытый разбор MMORPG.com от 02.06.2017 подтверждает историческое описание закупки и выбытия низкоуровневых предметов. Текущий патч отдельно не проверен. [Patch 5](https://store.steampowered.com/news/posts/?appids=761890&enddate=1603283570&feed=steam_community_announcements), [разбор 2017](https://www.mmorpg.com/news/getting-shady-on-the-black-market-the-team-explains-how-2000096073). У CIG описание 2013 года прямо помечено как рабочий замысел: производящие и потребляющие узлы, объём резервов, NPC замещают исполнителей. Руководство RSI подтверждает торговлю товарами, физическую вместимость и переработку руды; оно не доказывает, что StarSim уже связывает всю экономику. Поэтому используем дизайн узлов и принятые в Cascade ограничения, без обещаний копирования SC.
-
-### 3. Правила, которые должны войти в экономические ТЗ
-
-1. Каждый спрос — объект с потребителем, количеством, назначением, запасом, сроком, пределом платежа и идентификатором. Источники: ожидаемое физическое потребление, конечный заказ клиента, пострадавшее оборудование, утверждённый проект, необходимость запаса. Выданная заявка не создаёт предмет. Один физический дефицит не размножается каждым новым диспетчером.
-2. В каждый момент учитываются физический запас и свободная часть, резервирование под процесс, груз в пути, долг и подтверждённое получение. До прибытия груз нельзя расходовать. Для планирования учитываем ожидаемое количество только по доступным сообщениям. Неудовлетворённый объём = max(0, ближайший прогноз расхода + целевой запас − свободное наличие − подтверждённый ещё действующий резерв поставок). Известная отмена освобождает её место. Неограниченное дублирование по просроченным сообщениям запрещено; допускается явный запасной заказ с отдельным бюджетом и правилами приёмки двойной поставки.
-3. Деньги. В MVP: конечный стартовый денежный запас, казначейство и отдельные счета организаций, домохозяйств и игроков, без регулярной эмиссии. Начальное наделение новому персонажу — перевод из зарезервированного фонда, один раз на личность, не после гибели. Деньги за выполненную операцию уходят с оплачивающего счёта через резерв. Налоги, плата за аренду и услуги поступают получателям. Казначейство финансирует фактически оказанные общественные услуги, закупки и оплачивает домохозяйствам зарплаты общественных служащих; их покупки возвращают деньги предприятиям. Это перераспределение. Муниципальный спрос обеспечен конечным бюджетом. Если M — сумма всех счетов вместе с резервами, в опыте M(t)=M(0); ни смерть, ни торговля активом его не меняют. В дальнейшем граница систем может иметь учтённый денежный приход/уход (отдельный проект), но здесь нет необходимости в невидимом источнике денег. Долги, кредитный рынок, денежная политика и обмен с внешним миром отложены.
-4. Вещи. Извлечение переносит массу залежи на склад, переработка даёт продукт и отходы, производство переводит сырьё в вещь, установка — в установленный актив. При повреждении меняется здоровье и при разрушении — распределение между деталями, ломом и отходами. Вода превращается в сточную, возвращается через очистку или физический резервуар; питание и топливо — в продукты обмена, выхлоп, тепло и другие учтённые исходы. Энергия берётся из источника (например, солнечного потока на границе), преобразуется и рассеивается. Материалы и средства измеряются целыми базовыми единицами, перевозимый SCU — мера объёма, не массы. До утверждения окончательных рецептов таблица массы в г и энергии в Дж обязательна для каждого процесса.
-5. Цена. Местный запрос покупателя из сметы ценности работы, цена поставки из доступного запаса и альтернатив. Для товарного эталона предлагаем целевую котировку p* = clamp(0,5 p0, 2 p0, p0 × (T + D)/(S + E + D)), где T — целевой запас, D — следующий прогноз расхода, S — свободное местное наличие, E — ожидаемые подтверждённые поставки. Все величины в одной единице; при нулевом знаменателе цена верхняя, если есть реальная потребность; при отсутствии спроса и полного склада нет закупки. Реальная заявка округляется в целых деньгах, ограничена наличием и бюджетом; изменение котировки за обзор — четверть разницы, накопленный остаток округления сохранять. Цена покупки продавцом и продажи покупателю имеет спред от обработок; маршрут выбирается после проверки его затрат. Для воды сохраняется смысл ADR 0007–0008, замену конкретной старой формулы, если нужна, вынести в ADR. Нет глобальной мгновенной цены и продажи всего по одному неизменному курсу.
-6. Плата за труд задаётся объёмом труда, доступным оборудованием и ценностью своевременного исполнения. Предложение P = средняя оплата квалифицированного времени + известные обязательные расходы + разумная надбавка за срочность/риск, с максимумом из сметы заказчика. Заказчик может вместо премии перенести срок или сменить источник. Оплата за принятый объём и разрешённую заранее самостоятельную операцию (например, погрузку). Чужой груз в пути, аренда, доступ, право собственности и деньги раздельны. Отмена/истечение освобождают остаток только по согласованному событию договора, не по невидимому уничтожению груза. При скрытой катастрофе наблюдатели, включая рыночные прогнозы и денежный интерфейс, получают одинаковые сведения до факта известности. Повторная приёмка по той же линии договора не оплачивается дважды.
-7. NPC. Каждый рутинный абстрактный исполнитель представляет существующую экипировку и доступные рабочие часы, имеет начало/конец фактического пути и конкретный резерв. Использует локальную прогнозную цену и расписание, те же ресурсы, очередь, условия безопасности. Руководитель выбирает исполнителя по полной стоимости, времени, доступу и истории обязательств; при равенстве — детерминированный порядок. Сначала жизненно важная работа, потом коммерческая. Существующая внутренняя служба получает регулярные задания по собственным договорам. Новые срочные и нерегулярные задачи видны открытым контрактным исполнителям одновременно с NPC подрядчиками. NPC подрядчик оценивает полезность и может принять сразу; уже занятый не создаёт свою копию для игрока. Новые мощности арендуются/покупаются, требуют наличия, времени и средств. Общее число NPC на фронтире значительно меньше. Никакого таймера ожидания игрока. Сигнал сбоя: число заявок растёт быстрее реально свободных часов; следующий обзор сравнивает цену дополнительного рейса с пропускной способностью доков, избегает повторных рейсов в пробку.
-8. Жизненно необходимый минимум отделён от комфортного, проектного и коммерческого. У центра резерв и заранее заданная способность обслужить жизненный минимум без игроков. На фронтире возможны задержки, нормирование, сокращение объёма производства, эвакуация с реальным перевозчиком. Местные постоянные резервы не выставляются на обычный выкуп. При реальной нехватке разрешена оплаченная отправка резерва из более обеспеченного узла по физическому маршруту. Цены для необязательной части подвижны, а жизнеобеспечение защищает количество резервом, не гарантией бесконечной покупки. Потери не аннулируются и прежние обещания не оплачиваются повторно.
-9. Все профессии содержат обычную работу от получения задания до результатов: груз — взять/загрузить/доставить/сдать, ремонт — осмотреть/снять/поставить/принять, добыча — найти/извлечь/привезти/продать, переработка и крафт — принять нужный материал/рефайнинг/изготовить/проверить/выдать. Любая глубина добровольна: оптимизировать выход, спроектировать изделие, развить парк, исследовать свойства, организовать проект. Один человек может вообще не покупать судно и работать на оснастке нанимателя. В центре доступен широкий выбор обычной работы с низким риском, фронтир даёт больше открытых вакансий, плохой сервис, вариативный доход и дорогой путь. Прибыль фронтира после риска не гарантирована.
-10. Ремонт. Не моделировать старение от часов, число вылетов само не повреждает. На рынке замена блока после перегрева/попадания/жёсткой посадки, диагностика неизвестного состояния, сортировка найденных блоков, модернизация, занятая установка или демонтаж и заводской ремонт повреждённого. Новое оснащение и восстановление с лома — отдельные реальные конечные заказчики. В мирных прогонах может быть мало собственно повреждений. Мастер может выполнять монтаж, восстановление реальных уже повреждённых поступлений, оснащение и изготовление деталей. Не обещать бесконечное число ремонтов при отсутствии повреждений и проектов. Если мир насыщен исправным оборудованием, объём заказов снижается.
-11. Конечное применение имущества — производство, использование потребляемых веществ, установка, расширение реально используемого жилья/порта/аванпоста, добровольное улучшение, выбытие после события и переработка. Новые объекты имеют смету, потребителя, свободный участок и подтверждённую потребность. При насыщении остановить инвестиционные заявки, а не придумывать дырки в корпусах. Долговечная вещь остаётся активом и оборачивается на вторичном рынке; денежный капитал не обязан исчезать. Спекуляция возможна, но у неё складская аренда, время и риск изменения спроса.
-12. Восстановление. Действующая аренда определяет место пробуждения, иначе город. Служба заранее резервирует комплект тела и одежду по ТЗ 12, деньги и масса учитываются, имущество и груз остаются. У нанимателя есть оплачиваемые задания без депозита на инструменты при подтверждённом допуске; комиссия нанимателя возмещается реальной принятой работой. Техника принадлежит владельцу, договор даёт ограниченное пользование, ущерб и штрафы требуют доказательства. Заказы не доступны только ради самого факта смерти. При массовой гибели муниципальный оператор использует отдельный физический резерв, очередь и перевозку пополнения. Если обязательство пробуждения невыполнимо из-за полного разрушения жилого узла, это конфликт продукта и требует решения Лёши до испытания такого разрушения. В текущем MVP данный сценарий исключён PR #118.
-
-### 4. Численный исходный опыт
-
-Все значения — предложения для воспроизводимого опыта, а не игровые константы. Период R — условные 24 игровых часа экономического учёта (не длительность сеанса, тика или рейса). Целевой склад — два периодных расхода критического продукта; вместимость — четыре. Перевозка в расчётных местах по 100 кг нетто, тара отдельно взвешена (совместимость объёма/креплений проверяется по ТЗ 02/04). Единица денег — 1 кр в таблицах, дробные котировки при необходимости в целой минимальной доле. Модель рассчитана для пяти центров и их шести аванпостов как расходов ближайшего центра, последним назначены свои физические места и субсчета.
-
-| Центр | Питьевая/промышл. вода, мест/R (очистка/потребность) | Топливо, мест/R (выпуск/расход) | Спрос готовых изделий в пакетах/R (монтаж+повреждения) | Прямые NPC-часы/R (все работы) | Фонд организации, кр |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Город планеты G | 12/20 | 12/8 | 4+1 | 36 | 14000 |
-| Главная станция S | 10/18 | 12/10 | 4+1 | 32 | 13000 |
-| Станция пояса B | 24/8 | 0/8 | 2+2 | 20 | 8500 |
-| Город спутника M | 10/14 | 8/6 | 3+1 | 16 | 8500 |
-| Беззаконный фронтир F | 8/4 | 0/0 | 2+2 | 6 | 6000 |
-| Всего | 64/64 | 32/32 | 15+7 | 110 | 50000 |
-
-Фронтирные рейсы заправляются в S/B и их расход входит в строки S/B, после появления местного продавца перераспределить реальные запасы и расход. Начальное наличие воды: 40,36,16,28,8 мест; топлива: 16,20,16,12,0. Готовые изделия: 10,10,8,8,8 пакетов, предельное вдвое больше. У всех продуктов конечная ёмкость, исходные деньги указаны отдельно от оборудования. Вода 64×100 кг/R поступает из очистки льда и оборотной воды; в упрощённом опыте 6400 кг возвращается в именованные водоотводные/производственные ёмкости. 3200 кг топлива получаются из 4000 кг учтённого исходного химического сырья и энергии, 800 кг остаётся побочным продуктом; сожжённое топливо переходит в именованный баланс продуктов. Источники сырья предварительно наделены минимум 30 R наделения; ни в одном сценарии запас не восстанавливается по числу на часах. В расширенном опыте часть воды возвращают на переработку и сокращают добычу.
-
-Распределение потока воды: B→G 8, B→S 8, F→M 4, местные объёмы остаются на месте. Топливо G→B 4, S→B 2, M→B 2. Все рейсы используют физический путь, 100 кг — пробный грузовой комплект, 6 мест на малом судне, 6 × 100 кг + тара в пределах испытательной грузоподъёмности. Обратные грузы выбираются из реально доступных заявок. Наличие на начало периода выбрано двухпериодным; очередь в пути на старте пуста. Для равномерного выпуска первые партии идут после производства, поэтому временный спад запаса ожидаем.
-
-Металл: B извлекает 12 мест руды, аванпосты возле F — 10. Всё едет в доступные рефайнинг-центры: B→S 12, F→M 10. Рецепт на место 100 кг: 80 кг очищенного металла + 20 кг породы, энергия 20 МДж. 22 места дают 1760 кг металла и 440 кг отходов. Готовый пакет испытания — 80 кг металла и 40 кг других уже учтённых деталей существующего запаса, 10 МДж энергии, выпуск 120 кг. В начале 120 кг — совпадение с грузовым примером ТЗ 04, в партии считается как один грузовой комплект с фактическим паспортом. Дополнительные детали поставляют G/S (запас по 13200 кг у каждого, суммарный расход 880 кг/R; в 30 R должны иметь собственный отдельный рецепт или закупку у другого учтённого владельца). Цеха S, G, M выпускают 12, 5, 5 соответственно при сырье. S→G 5 пакетов металла/полуфабрикатов, M→S 5, S→B 4 изделия, S→F 3, M→F 1; S сохраняет 5 изделий, G сохраняет 5, M сохраняет 4. Выпуск и конечное принятие = 22 пакета, 2640 кг/R. 15 уходят в реально утверждённые монтажные проекты, 7 — в восстановление фактически повреждённых объектов. Для опыта 7 — стартовая очередь событий/сценарий повреждений; при спокойном ходе без событий закупки на 7 прекращаются. В момент старта заложить проекты на первые 10 R, далее запрещено автоматически повторять завершённые проекты. Новый проект возникает из реального спроса на мощности/оснащение, а не из дефицита работы. Снятые повреждённые 120 кг-пакеты с историей на этом опыте отправляются в учтённый ремонт/лом; после восстановления предложение новой продукции сокращается на число возвращённых изделий. Чтобы не удвоить материал, следующая партия выпускает только остаток подтверждённой потребности. Городской запас изделий включает стремление владельца к определённому резерву, но не бесконечное накопление.
-
-Начальные эталоны цен (кр за место, кроме изделий и труда): вода у очистителя 20 и у покупателя 32, топливо оптовое 30, руда 45, очищенный комплект 80 кг 85, дополнительный комплект деталей 40 кг 35, готовый пакет 180, приёмка/монтаж отдельно. Обработка руды — 30 за комплект: 10 энергия/машина + 20 труд, на примере цена 45+30+10 межузловой перевозки =85. Крафт: 85+35+20 станок/энергия+30 труд =170, валовая маржа 10 при 180. Эти цены не обещаны покупателю глобально. Два маршрута могут иметь одинаковую длину, но различаться риском, известными затратами и загрузкой.
-
-Пример грузового договора 6 мест B→S. Заказчик купил 600 кг воды по 20 (=120) и резервирует 75 за перевозку. Самостоятельный пилот имеет расходы 12 на топливо/энергию (счёт продавца), 3 на порт, 5 на погрузку либо собственную работу, получает 55–60 нетто после перечисленных расходов. Заказчик учитывает себестоимость 32,5 за место, поэтому при локальном спросе ниже такой ставки выберет альтернативу или перенесёт несущественный заказ. В этом примере станция как непосредственный конечный пользователь вправе принять цену 32,5 из бюджета нужды; котировка 32 лишь ориентир. В независимой торговле пилот покупает за 120, продаёт за 192 при подтверждённой цене 32, после 20 расходов получает 52; склад может отказать при исчерпанном спросе. При нефинансируемой перевозке цена труда не берётся из воздуха.
-
-Начальный бюджет: 50 000 на счетах пяти комплексов (таблица), 20 000 на счетах домохозяйств, 25 000 казначейство, 3 000 фонд восстановления/нового тела, 2 000 фонд первого входа и оплачиваемых учебных/наёмных операций. M=100 000. Из казначейства 1000/R переводится организациям за фактически поставленные общественные услуги; до 500/R зарплаты служащим. Домохозяйства оплачивают воду, пищу, услуги, жильё. В упрощённом опыте выплаты домохозяйств 1800/R (включая воду как конечный расход), предприятия выплачивают зарплаты 1300/R, аренды/платы и налог 1500/R в казначейство. Начальный поток при полном исполнении: казначейство 0, домохозяйства 0, предприятия 0 (приведены совокупные поступления и расходы каждого сектора). Баланс денежных потоков первого опыта не гарантирует их равновесия после изменения поведения, цены и запасов. Стресс: поступления от предприятий падают до 1000/R, остальные обязательства сохраняются; казначейство −500, предприятия +500. Контроль ликвидности срабатывает при 12 500 и пересматривает необязательные проекты, объём общественных закупок и поступления по реальным пользованиям; при сохранении отрицательного потока порог достигнут через 25 R, запас казны иссяк бы через 50 R. Не скрывать перекос «стабилизацией» цен. Фонд восстановления получает предусмотренную долю платежей за жильё и муниципальных услуг, расходует только конкретное восстановление. Сумма всех внутренних резервов плюс свободных счетов всегда M, если конечное число денег физически сохранено. Внутренний бюджет конечного потребления не дублировать с внешними межфирменными сделками: те перераспределяют ту же наличность. Дефолт при исчерпании счёта делает организацию временно неплатёжеспособной до дохода, бюджетной закупки или согласованного изменения проекта.
-
-Труд и риск, исходный ориентир на одну реальную игровую сессию, с длительностью которую измеряем в сценарии (15–25 активных минут, не длительность мирового периода): груз центр 45–60 нетто на своём судне, добыча центр от 45 до 65 при сбыте, мастер 45–60 и переработка/крафт 45–60 за фактический объём. Это целевой диапазон, зависимый от времени и необходимой экипировки. Наём без своего судна 25–40 за такую сессию после расходов из того же договора. Аренда оснащённой техники 20–40 за сессию из цены заказа, служебное оборудование нанимателя бесплатно для сотрудника, собственник оплачивает топливо и получает остаток оплаты. Фронтир может предлагать 100–130 за такой же труд при прямых расходах 40–55 и, например, 5% вероятности утраты 400 кр-equivalent имущества за маршрут: ожидаемый убыток 20, итог 25–70. Риск не независимый случайный штраф, вероятность — статистическая гипотеза для маршрута, события физичны. Исправный безопасный рейс иногда приносит больше фронтира. Цена нового судна в сравнении 1200, ремонт повреждения 80–180, набор инструментов 80, базовое место 30/R, первое бесплатное восстановление тела из городского резерва. Нужна проверка, что восстановление инструмента занимает не более трёх обычных оплаченных работ, а получить доступ к наёмной технике можно в первой сессии, иначе дорогой путь слишком резко исключает персонажа. Не создавать повторную выплату за гибель. Владение судном после 20–30 удачных сессий — пробный масштаб накопления, не обязательная цель.
-
-NPC-ёмкости в часах выше заданы на период, проверка распределения по профессиям: G 12/8/6/10, S 12/8/4/8, B 8/4/6/2, M 6/4/2/4, F 2/2/1/1 (груз/ремонт/добыча/производство с диспетчерским временем внутри). Добыча в городе выполняется нанятыми местными экипажами на доступных аванпостах, факт физического рейса. Вычислить фактическую потребность каждой линии: условные 0,5 ч на перевозку одного места среднего груза через одно плечо, 1 ч на ремонт/монтаж одного пакета, 0,5 ч на извлечение/обработку места и 0,5 ч на изготовление пакета. Рейсы могут объединяться: для маршрутов таблицы 68 мест перевозок =34 ч, суммарная штатная мощность 40 ч. Ремонт/монтаж 22 ч при штатных 26. Добыча 22 места руды =11 ч при 19 (добыча воды и топлива входит в дополнительные мощности организаций и должна быть развёрнута до приёмки полноценного баланса); обработка + изготовление 22 ч при 25. Региональные несоответствия требуют нанятого подрядчика/рейса между центрами, которого берут из конечного парка. Для воды и топлива испытательный технологический модуль автоматизирован: 96 мест выпуска, 4 партии по 24, 0,25 ч контроля на партию из диспетчерского резерва оборудования; для исходного опыта назначить дополнительный 1 рабочий час учтённого оператора G/S/B/M. Важная разница: в центре выше собственная численность и плотность услуг, на фронтире 6 часов прямой мощности обслуживают лишь небольшие локальные обязательства, подрядчик добирается извне. Фронтирный свободный запрос на работу должен иметь более высокую долю, а не гарантированный размер цены.
-
-### 5. Приёмка и параметры
-
-Все прогоны воспроизводимы журналом, начальной конфигурацией, зерном событий и одной мировой шкалой; сравнить одинаковый фактологический исход при разной частоте расчёта. Замеры по R, активным минутам игрока, пройденным расстояниям и реальным ресурсам. 30 R — первый горизонт, сценарий истощения — 90 R с явно обеспеченным исходным запасом или законченным проектом снабжения. Испытания не выполнялись: это план и проверка исходных арифметических балансов.
-
-| Опыт | Критерий приёмки | Рычаг настройки |
-| --- | --- | --- |
-| 0 игроков, 30 R, без боевых событий | Основные нужды G/S/B/M удовлетворяются ≥95% по массе после первого R; F ≥80%, наблюдаемое нормирование; не менее двух R фактической возможности снабжения, ни одного необъяснимого факта. Необязательные производства могут остановиться | запасы, штат, автоматизация, время обзора |
-| 1, 8, 16 игроков, все четыре профессии | В тихом сценарии G/S доступная работа каждой профессии хотя бы в 3 из 4 наблюдаемых сеансов на 15–25 мин; в F доля открытых заказов выше хотя бы на 20 п.п., но медианная риск-скорректированная прибыль не обязана быть выше; игроки замещают оплачиваемую долю NPC, а не умножают спрос | размер открытых партий, прогноз, график штатных |
-| Все добывают | Цена/маржа снижается после складского избытка, полный склад закрывает новые закупки. Ни одной бесконечной продажи. Видны новые логистические задания если переработка или перевозка ограничивает выпуск | ёмкости, эластичность цены |
-| Никто из игроков не возит | NPC физически перевозят ограниченный объём, запас сокращается; жизненно важные грузы приоритетны. Нет телепорта груза. Задержка реальна, но не разрастается неопределённо при восстановлении мощности | число машин, доки, время и плечо |
-| Перекрытый путь 2 R и восстановление | Пропускная способность ограничена, резерв предотвращает мгновенный обвал; альтернативный маршрут и затраты видимы. После снятия ограничения целевой запас восстанавливается за 2–4 R при исходном профиле | резерв, лимит заявок, резерв транспорта |
-| Массовые повреждения 7→14, затем тишина | Очередь реальна и уменьшается пропускной способностью, деталь с историей восстанавливается; при тишине новых поломок по часам 0, постоянный спрос воды/топлива остаётся | транспорт, сбор лома, мощность |
-| Монополия (один игрок контролирует 80% доступных контрактов нерезервного товара) | Расход критического продукта защищён резервом, остальные имеют альтернативу источника/работы/переговоров. Перепродажа допустима, нет выкупа зарезервированных партий и ценового арбитража с мгновенной котировкой | доступ, физическая альтернативная цепь, складские места |
-| Накопление 30% денег на бездействующих счетах | M прежняя, ликвидность падает и видна как отдельный показатель; общественный бюджет не иссякает без предупреждения; доходные задания не финансируются фиктивными деньгами. Прежде всего корректировать фактические бюджетные потоки, необязательные траты, возможность получения оплаты за услуги. Если накопление продолжается и жизненный минимум недостижим — модель не прошла долговременную проверку и нужен новый явный механизм денежного контура | размер первоначальной казны, общественные услуги, потоки, оборот |
-| Повтор заказа/смерти/разрыва связи, два исполнителя | Ровно одна оплаченная приёмка на единицу; деньги+резервы совпадают, старое тело/вещи не дублируются, состояние одинаково до реально дошедшего донесения | правила неизменны |
-| Массовая гибель, 16 человек | Запас службы 16 комплектов × (75 кг тела+1 кг базовой одежды)=1216 кг в заранее согласованных точках, один комплект на смерть, 16 одновременных событий без дубликатов; наёмные работы присутствуют только при фактической необходимости; в городе человек без корабля может за первую сессию начать оплачиваемую работу. При разрушении всех коек — явный провал обеспечения, без произвольной подмены точки | физические резервы, штат, фонд |
-
-В каждом прогоне вести общий и локальный денежный stock, долю неактивных денег, оборот, доступные и зарезервированные деньги работодателей, оборачиваемость товара, случаи дефицита, долю исполненных заказов людьми и NPC, время от объявления до приёмки, маржу после расходов и потерь по профессии, разрез по центрам, закупки ради потребления/монтажа/ремонта, массу в пути и отходах, выполненные проекты, число отказов и причин. Определить индекс корзины вода/топливо/доступ к инструменту, медиану и P90. Высокий индекс сигнализирует о числе сломанных путей, низкий — об избытке или недостаточной покупательной способности. Защита от раскачивания цен — сглаживание, задержка, предел темпа перестройки парка, конечное количество доков. Изменять один параметр за сравнение, затем повторять комбинированный стресс. Изменение принципов собственности, массы, денег, реального износа, известности, остановки мира и перерождения не относится к числовой настройке.
-
-### 6. Как включить в ТЗ
-
-PR #118 является финальной редакцией для обзора. Не изменяем его этим исследованием. Клод и Лёша получают следующие дельты к отдельным ТЗ. Остальная ширина MVP сохраняется, новая геометрия с нуля в Blender; прежнюю геометрию Первого дня не использовать.
-
-| ТЗ в PR #118 | Зафиксировать до разработки автономной экономики |
-| --- | --- |
-| 02 cargo handover | Источник нужды, резерв денег и количества, срок и частичное принятие, учтённая приёмка; раздельная публичная и физическая история, неизменяемый ID оплачиваемой операции |
-| 03 places and routes | По двум таблицам выше начальные запасы/работники, заводы и потребности каждого из пяти центров и аванпостов; минимум критических услуг; начальные маршруты и конечные места резервов |
-| 04 freight work | Заменить фиксированное предложение повторного заказа на вывод из доступной потребности и профиля пути, 3 формата работы оставить. Сроки/тестовые расценки использовать отдельно от реального рынка. Считать чистый доход по фактическим расходам на путь, риск и оборудование |
-| 05 mining and water | Привязать объём извлечения к физической залежи, приёмке и складу; ограниченная покупка; вода с источником/стоком; избыток/отказ и наёмная работа |
-| 06 refining and crafting | Рецепт и энергетический журнал, конечная нужда принятого изделия, брак/лом, повторная переработка, складская граница и себестоимость; стандартный товар не стареет |
-| 07 maintenance | Фактические записи повреждений ADR 0049, реальное оснащение и диагностика, восстановление лома, быстрый режим работы, сокращение очереди в спокойном мире |
-| 08 dispatch | Источники спроса, бюджет и местная информация, план на ограниченную мощность, конкурирующие работники, жизненный приоритет и остановка при нехватке, реальные смены. Две латентности — физическая и информационная |
-| 09–11 risk/law/combat | Вещи и ресурсы сохраняются после исхода; выплата из конечного счета за принятый результат, отсутствие искусственной потери предмета для баланса |
-| 12 return and recovery | Резерв службы, расход массы и денег, оплачиваемое восстановление через оборудование работодателя без обязательного депозита, отсутствие автоматического повторного платежа |
-| 13 shared replay | Включить денежный и материальный инварианты, неизвестность до донесения, актуальность заказов, смену работника, детерминированность на границах и сравнение низкого онлайна |
-
-Условия запуска работ. Базовый полёт, новая геометрия, управление, физическая передача вещей, сохранность/идемпотентность и технический протокол сообщений проверяются на тестовых заказах и реальных объектах уже сейчас. Тестовые расценки не переходят автоматически в живой рынок. До автономного выпуска/торговли, поведения NPC и производственных ниш зафиксировать правила 1–12, ограниченную начальную схему денег, реальные потребления/рецепты и профиль ёмкости. Конкретные цены, соотношения, времена, объёмы и пороги менять по результатам прогонов. Инженерные решения архитектуры ПВ-041 остаются в своём черновике. Глубокая организация городов, кредит и внешняя торговля вне MVP, при сохранении указанного одного диспетчерского уровня и всех четырёх профессий.
-
-## Open questions
-
-- Полное уничтожение всех точек действующего договора жилья при гибели: сохранение обещанного места и физическая недоступность конфликтуют, ТЗ 12 пока исключает такое разрушение. Решение потребуется до допуска такого события в игру.
-- Честное долгосрочное накопление неактивных денег: выбран конечный денежный контур для MVP. Если 90-R прогон после корректировки потоков показывает дефицит ликвидности жизненно важного сектора, нужен следующий отдельный выбор модели пополнения денежного контура. Сейчас неопределённость проверяется без смены правил.
+Не засчитаны как открытые: CIG 3.13 postmortem и отчёт мая 2023 (при открытии — пустая оболочка), страница объявления Albion 2017 и форум разработчиков 2023 (ошибка доступа), руководство X4 5.10 (проверка браузера). Не считаем повторяющиеся языковые версии и копии одного отчёта отдельными доказательствами. Изображение интерфейса не доказывает серверную причинность.
 
 ## Change log
 
 | Date | Who | Type | What |
 | --- | --- | --- | --- |
-| 2026-12-21 | Codex | added | Confirmed historical Albion implementation and balancing fixes on opened studio and industry sources; balanced initial sector cash flows, isolated liquidity stress |
-| 2026-12-21 | Codex | created | Industry review, selected configuration, numerical fixture, test criteria and proposed deltas to economic briefs |
+| 2026-12-21 | Codex | revised draft | PR #125 review: moved numerical experiment to appendix; SC timeline, Elite BGS, Diablo failure, evidence register, illustrations, decision options |
+| 2026-12-21 | Codex | created | Initial review and selected configuration; conclusion preserved |
