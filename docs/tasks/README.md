@@ -6,8 +6,14 @@ done stays, with its status line updated.
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
+| [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
+| [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |
+| [2026-12-14-codex-stage-b.md](2026-12-14-codex-stage-b.md) | Codex: greybox stage Б, the whole plan with combat, on top of А (Russian) | closed 2026-12-15: replaced by the takeover brief |
+| [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А, then Б on Alex's word (Russian) | open, 2026-12-15 |
 | [2026-12-20-mvp-specs-short.md](2026-12-20-mvp-specs-short.md) | Cascade · Во что играем в MVP | draft for review, 2026-12-20 |
 | [2026-12-20-mvp-specs-map.md](2026-12-20-mvp-specs-map.md) | Cascade · Карта ТЗ на MVP | draft for review, 2026-12-20 |
+| [2026-12-20-mvp-blender.md](2026-12-20-mvp-blender.md) | Общее приложение к ТЗ 01–13 · Новые 3D-модели в Blender | draft for review, 2026-12-20 |
 | [2026-12-20-mvp-specs-brief.md](2026-12-20-mvp-specs-brief.md) | Cascade · Задание на подготовку комплекта ТЗ для MVP | draft for review, 2026-12-20 |
 | [2026-12-20-mvp-specs-decisions.md](2026-12-20-mvp-specs-decisions.md) | Cascade · Решения по разногласиям в ТЗ MVP | draft for review, 2026-12-20 |
 | [2026-12-20-scale-integration.md](2026-12-20-scale-integration.md) | ТЗ 01 · Почувствовать масштаб в полёте | draft for review, 2026-12-20 |
@@ -23,11 +29,6 @@ done stays, with its status line updated.
 | [2026-12-20-outpost-combat.md](2026-12-20-outpost-combat.md) | ТЗ 11 · Пеший бой за работающий аванпост | draft for review, 2026-12-20 |
 | [2026-12-20-return-and-recovery.md](2026-12-20-return-and-recovery.md) | ТЗ 12 · Жильё, гибель и восстановление | draft for review, 2026-12-20 |
 | [2026-12-20-shared-replay.md](2026-12-20-shared-replay.md) | ТЗ 13 · Самостоятельная игра и повторное посещение | draft for review, 2026-12-20 |
-| [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
-| [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
-| [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |
-| [2026-12-14-codex-stage-b.md](2026-12-14-codex-stage-b.md) | Codex: greybox stage Б, the whole plan with combat, on top of А (Russian) | closed 2026-12-15: replaced by the takeover brief |
-| [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А, then Б on Alex's word (Russian) | open, 2026-12-15 |
 
 ## How a brief is written
 
