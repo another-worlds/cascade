@@ -139,6 +139,7 @@ reviews are in [notes/](notes/README.md), their pictures in
 
 | Document | What it is |
 | --- | --- |
+| [2026-12-21-mvp-economy-balance-experiment.md](2026-12-21-mvp-economy-balance-experiment.md) | ПВ-044: пробный баланс пяти центров, стрессовые сценарии, рекомендации к ТЗ и отработка критики; не измеренная экономика |
 | [template.md](template.md) | The template of a review's summary in this folder |
 | [template-ru.md](template-ru.md) | The template of a review's full Russian text |
 | [2026-12-16-library-standard.md](2026-12-16-library-standard.md) | The standard of this library with its reasons and sources (full text of the Claude page) |
