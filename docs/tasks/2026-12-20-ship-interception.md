@@ -2,11 +2,11 @@
 
 20.12.2026 · Astra для Claude · Финальная редакция для обзора по [карте и общим условиям приёмки](2026-12-20-mvp-specs-map.md). Зависимости — [ТЗ 01](2026-12-20-scale-integration.md), [ТЗ 04](2026-12-20-freight-work.md), [ТЗ 08](2026-12-20-dispatch.md), [ТЗ 09](2026-12-20-law-and-assistance.md).
 
-> «пираты с квантовыми интердикторами караулят маршруты-срезки и отдельные аванпосты.» — Лёша. См. также [план MVP](../plans/mvp-minimum.md).
+> «пираты с квантовыми интердикторами караулят маршруты-срезки и отдельные аванпосты.» — Лёша.
 
 **Опыт.** Уйти от угрозы заранее, вырваться из перехвата, позвать помощь или принять бой за конкретный груз. Цена решения видна в том, куда дошла партия, что повреждено и кто будет ремонтировать корабль.
 
-**Основания.** BODY-1–3, WORLD-1–4. События удара меняют состояние узла по ADR 0049. [ADR 0003](../decisions/0003-whole-numbers-and-64-bit-positions.md), [ADR 0004](../decisions/0004-facts-seeds-and-saved-detail.md), [ADR 0034](../decisions/0034-interface-on-devices.md), [ADR 0049](../decisions/0049-wear-is-the-history-of-events.md), [ADR 0052](../decisions/0052-the-planet-in-colour-at-star-citizen-scale.md). Практики для сравнения — [ПВ-033](../research/2026-12-17-ship-combat-and-boarding.md), [ПВ-034](../research/2026-12-17-route-and-scale.md), [ПВ-037](../research/2026-12-20-sc-world-scale.md).
+**Основания.** BODY-1–3, WORLD-1–4. События удара меняют состояние узла по ADR 0049. [ADR 0003](../decisions/0003-whole-numbers-and-64-bit-positions.md), [ADR 0004](../decisions/0004-facts-seeds-and-saved-detail.md), [ADR 0049](../decisions/0049-wear-is-the-history-of-events.md), [ADR 0052](../decisions/0052-the-planet-in-colour-at-star-citizen-scale.md). Практики для сравнения — [ПВ-033](../research/2026-12-17-ship-combat-and-boarding.md), [ПВ-037](../research/2026-12-20-sc-world-scale.md).
 
 ## Исходные данные и режимы
 
