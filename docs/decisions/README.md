@@ -40,7 +40,7 @@ stay as a record.
 | [0029](0029-the-route-bot.md) | The route bot checks the rules on every step | accepted, 2026-12-15 |
 | [0030](0030-the-day-lives-in-the-core.md) | The world of the day lives in the core: things, money, the body | accepted, 2026-12-15 |
 | [0031](0031-the-flight-to-the-station.md) | The flight to station ST-400 in the one world | accepted, 2026-12-15 |
-| [0032](0032-the-players-ship.md) | The player's ship: «Стриж» СТ-20, of the Drake Cutter's class | accepted, 2026-12-15 |
+| [0032](0032-the-players-ship.md) | The player's ship: «Стриж» СТ-20, of the Drake Cutter's class | superseded by 0053, 2026-12-21 |
 | [0033](0033-hangar-t3-in-the-world.md) | Hangar T-3 in the world of «Первый день» | accepted, 2026-12-15 |
 | [0034](0034-interface-on-devices.md) | The interface lives on devices: visor, wrist, MFDs | accepted, 2026-12-15 |
 | [0035](0035-the-city-in-tiers.md) | The city in tiers, with level numbers and a giant overhead | accepted, 2026-12-15 |
@@ -61,3 +61,4 @@ stay as a record.
 | [0050](0050-install-profiles-per-bay.md) | Install profiles per bay: hub, port, frontier | accepted, 2026-12-16 |
 | [0051](0051-every-document-in-the-repository.md) | Every Cascade document lives in the repository, in full | accepted, 2026-12-20 |
 | [0052](0052-the-planet-in-colour-at-star-citizen-scale.md) | The planet, moon, belt and station in colour, at Star Citizen's scale | accepted, 2026-12-20, on Alex's word |
+| [0053](0053-the-strizh-is-rebuilt-with-the-first-day.md) | «Стриж» is rebuilt from scratch with the first day | accepted, 2026-12-21, on Alex's word |
