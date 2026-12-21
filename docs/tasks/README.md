@@ -6,6 +6,8 @@ done stays, with its status line updated.
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-21-mvp-world-architecture-short.md](2026-12-21-mvp-world-architecture-short.md) | Alex: joint Sol–Astra MVP world architecture proposal (Russian) | draft, 2026-12-21 |
+| [2026-12-21-mvp-world-architecture-draft.md](2026-12-21-mvp-world-architecture-draft.md) | Claude and Alex: validate the MVP world architecture against 01/02/08a/13 and the workload profile | draft, 2026-12-21 |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
 | [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
 | [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |
