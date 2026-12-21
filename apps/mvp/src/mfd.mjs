@@ -99,7 +99,8 @@ function bar(ctx, x, y, w, h, value, color, {zones = [], marker = null} = {}) {
  * with the page arrows ‹ › at the bottom (cyan: selectable), then calls the
  * page body. `page` is {title, index, count}.
  */
-export function drawPage(ctx, w, h, title, body, {index = 0, count = 1, alert = null} = {}) {
+export function drawPage(ctx, w, h, title, body, {index = 0, count = 1, alert = null, title: override, footLeft = null} = {}) {
+  if (override) title = override;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = COL.bg;
@@ -114,6 +115,8 @@ export function drawPage(ctx, w, h, title, body, {index = 0, count = 1, alert = 
   text(ctx, '‹', 22, MFD_H - 11, {size: SIZE.text, color: COL.cyan, align: 'center'});
   text(ctx, '›', MFD_W - 22, MFD_H - 11, {size: SIZE.text, color: COL.cyan, align: 'center'});
   text(ctx, title, MFD_W / 2, MFD_H - 12, {size: SIZE.small, color: alert ? COL.amber : COL.dim, align: 'center', weight: 700});
+  // A short note at the footer's left (e.g. the list position 2/16).
+  if (footLeft) text(ctx, footLeft, 44, MFD_H - 12, {size: SIZE.small, color: COL.dim});
   // Page count: small ticks beside the right arrow.
   for (let i = 0; i < count && count > 1; i++) {
     ctx.fillStyle = i === index ? COL.cyan : COL.line;
@@ -178,7 +181,8 @@ export function drawShipStatus(ctx, w, h, d = {}) {
  * Right MFD «Связь и маршрут»: quantum destinations and the jump phases.
  * data: {dests: [{id, name, distance (m), ok (bool), reason?}], selected: id,
  * phase: 'idle'|'spool'|'calib'|'travel'|'done', spool 0..1, calib 0..1,
- * travel 0..1, eta (s), reason: string|null (refusal), scroll: first row}
+ * travel 0..1, eta (s), reason: string|null (refusal), scroll: first row,
+ * armed: quantum mode on (a magenta frame, title КВАНТ)}
  */
 export function drawRoute(ctx, w, h, d = {}) {
   drawPage(ctx, w, h, 'МАРШРУТ', (c) => {
@@ -205,8 +209,11 @@ export function drawRoute(ctx, w, h, d = {}) {
       text(c, dist, MFD_W - 14, y + 34, {size: SIZE.text, color: isSel ? COL.white : COL.dim, align: 'right'});
       y += 46;
     }
-    if (dests.length > rows) {
-      text(c, `${first + 1}–${Math.min(dests.length, first + rows)} из ${dests.length}`, MFD_W - 14, 214, {size: SIZE.small, color: COL.dim, align: 'right'});
+    // Quantum mode armed (B): a magenta frame round the list.
+    if (d.armed) {
+      c.strokeStyle = COL.magenta;
+      c.lineWidth = 4;
+      c.strokeRect(2, 4, MFD_W - 4, 186);
     }
     c.fillStyle = COL.line;
     c.fillRect(0, 194, MFD_W, 2);
@@ -245,7 +252,8 @@ export function drawRoute(ctx, w, h, d = {}) {
       }
       py += 40;
     }
-  }, {index: 0, count: 2, alert: d.reason});
+  }, {index: 0, count: 2, alert: d.reason, title: d.armed ? 'КВАНТ' : undefined,
+    footLeft: (d.dests ?? []).length > 4 ? `${Math.max(1, (d.dests ?? []).findIndex((x) => x.id === d.selected) + 1)}/${d.dests.length}` : null});
 }
 
 // ---------------------------------------------------------------- modules

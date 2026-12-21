@@ -1,0 +1,84 @@
+// Frames the body can stand in: a place frame (fixed in the system frame) or
+// the ship frame (moving with the core's ship pose). Every frame has an
+// origin and a rotation in the system frame, a gravity along its −y, a set
+// of walk colliders and an optional ground (ARCHITECTURE.md, frames).
+import {add, sub, qrot, qunrot, qFromBasis, norm, dot} from './math.mjs';
+import {colliderGrid} from '../places.mjs';
+
+export const R_P = 1_000_000;
+export const R_M = 300_000;
+export const MOON_C = [0, 60_000_000, 0];
+
+/** The ship array (34 numbers) as named fields. */
+export function readShip(a) {
+  return {
+    pos: [a[0], a[1], a[2]], q: [a[3], a[4], a[5], a[6]], vel: [a[7], a[8], a[9]], w: [a[10], a[11], a[12]],
+    mode: a[13], spool: a[14], spoolTotal: a[15], calib: a[16], aligned: a[17] > 0.5, progress: a[18],
+    qtSpeed: a[19], fuel: a[20], body: a[21], altitude: a[22], speed: a[23], nav: a[24] > 0.5,
+    landedPlace: a[25], power: a[26], thrust: a[27], laserEnergy: a[28], laserGreen: a[29],
+    t: a[30], real: a[31], storage: a[32], powerOn: a[33] > 0.5,
+  };
+}
+export const MODE = {landed: 0, flight: 1, spool: 2, calib: 3, travel: 4, exit: 5};
+export const MODE_NAME = ['landed', 'flight', 'spool', 'calib', 'travel', 'exit'];
+
+/** A frame: system position of a local point and back. */
+export function makeFrame(id, kind, origin, q, extra = {}) {
+  return {
+    id, kind, origin, q,
+    toSys(p) { return add(this.origin, qrot(this.q, p)); },
+    toLocal(p) { return qunrot(this.q, sub(p, this.origin)); },
+    dirToSys(d) { return qrot(this.q, d); },
+    dirToLocal(d) { return qunrot(this.q, d); },
+    ...extra,
+  };
+}
+
+/**
+ * Place frames with their walk colliders and ground.
+ * bodies: {planet, moon} from planet.mjs createBody (for heights), or null.
+ */
+export function placeFrames(places, built, bodies) {
+  const out = {};
+  for (const [id, P] of Object.entries(places)) {
+    if (!P || typeof P !== 'object' || !P.frame) continue;
+    const F = P.frame;
+    const q = qFromBasis(F.x, F.y, F.z);
+    const cols = built?.[id]?.colliders ?? [];
+    const query = colliderGrid(cols, 32);
+    const onPlanet = id === 'city';
+    const onMoon = id === 'settlement';
+    const frame = makeFrame(id, 'place', F.origin.slice(), q, {
+      name: P.name, data: P, gravity: P.gravity ?? 9.81, staticQuery: query, extra: [],
+      colliders(x0, z0, x1, z1) {
+        const a = query(x0, z0, x1, z1);
+        return this.extra.length ? a.concat(this.extra) : a;
+      },
+      ground: null,
+    });
+    const body = onPlanet ? bodies?.planet : onMoon ? bodies?.moon : null;
+    if (body) {
+      const centre = body.body.center;
+      const Rb = body.body.radius;
+      frame.ground = (x, z) => {
+        // The drawn surface under (x, z): sample the core's height along the radial.
+        const p = frame.toSys([x, 0, z]);
+        const up = norm(sub(p, centre));
+        const h = Math.max(onPlanet ? 0 : -1e9, body.heightAt(up));
+        const s = [centre[0] + up[0] * (Rb + h), centre[1] + up[1] * (Rb + h), centre[2] + up[2] * (Rb + h)];
+        return frame.toLocal(s)[1];
+      };
+    }
+    out[id] = frame;
+  }
+  return out;
+}
+
+/** Sorted place ids: the core's index order in ship()[25]. */
+export function placeOrder(places) {
+  return Object.keys(places).filter((k) => places[k] && typeof places[k] === 'object' && places[k].frame).sort();
+}
+
+/** The ship-local up of a system direction, for gravity checks. */
+export function upOf(frame) { return qrot(frame.q, [0, 1, 0]); }
+export {dot};
