@@ -1833,6 +1833,7 @@ mod tests {
         let r = do_act(&mut w, eye, json!({"kind": "vend_buy", "thing": "carbine"}));
         assert_eq!(r["ok"], false);
         // What is neither water nor food keeps its own price.
-        assert_eq!(w.vend_price(&node, "cup"), 4);
+        let air = w.thing_def("air").unwrap().price;
+        assert_eq!(w.vend_price(&node, "air"), air);
     }
 }
