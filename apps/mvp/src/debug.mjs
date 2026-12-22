@@ -16,6 +16,7 @@
 import {add, sub, norm, dist, cross, qrot, yawPitchOf} from './game/math.mjs';
 import {BODY} from './body.mjs';
 import {MODE} from './game/frames.mjs';
+import {resetAtc} from './dock.mjs';
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const R_P = 1_000_000;
@@ -236,6 +237,37 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
       shipOpen();
       return standAt('station', 9.5, -12.5, [60, -8, -16], {pitch: -0.12});
     }, {pad: ['station', 'station_pad_1']});
+    berthD1();
+  }
+  /**
+   * Berth Д1 (showcase stage 3, 22.12): the approach on its corridor (the
+   * dispatcher clears the pad within 3 km), the stair's foot, the glass
+   * walkway, the gallery window, the concourse door, a look from outside.
+   */
+  function berthD1() {
+    const pad = padOf('station', 'station_pad_1');
+    if (!pad) return;
+    const inSpace = (id, label, p, look) => add_('station', id, label, () => {
+      resetAtc();
+      const f = g.frames.station;
+      const pos = f.toSys(p);
+      const fwd = sub(f.toSys(look), pos);
+      shipInSpace(pos, fwd, f.dirToSys([0, 1, 0]), id);
+      return {...seat(), shipPos: pos};
+    });
+    inSpace('station-d1-approach-3km', 'Д1 · заход, 2,9 км (диспетчер)', [-1320, 550, 2540], [0, 30, 0]);
+    inSpace('station-d1-approach-500m', 'Д1 · заход, 500 м по огням', [-30, 200, 470], [0, 20, 0]);
+    inSpace('station-d1-approach-150m', 'Д1 · заход, 150 м над палубой', [0, 80, 150], [0, 8, -10]);
+    inSpace('station-d1-flyby', 'Д1 · вид со стороны', [-150, 60, 140], [0, 4, -22]);
+    const onFoot = (id, label, x, z, look, pitch) => add_('station', id, label, () => {
+      shipTo('station', 'station_pad_1', id);
+      shipOpen();
+      return standAt('station', x, z, look, {pitch});
+    }, {pad: ['station', 'station_pad_1']});
+    onFoot('station-d1-stair', 'Д1 · у трапа, к вестибюлю', 0.9, -12.6, [0, 3.2, -60]);
+    onFoot('station-d1-walkway', 'Д1 · стеклянный переход, планета внизу', 1.2, -33.5, [16, -6, -25]);
+    onFoot('station-d1-gallery', 'Д1 · галерея, окно на планету', 12.5, -33.4, [80, -22, -14]);
+    onFoot('station-d1-concourse', 'Д1 · у входа в вестибюль', 1.5, -43.5, [0, 3.4, -60]);
   }
 
   // ---------------------------------------------------------------- space

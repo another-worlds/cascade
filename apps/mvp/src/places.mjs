@@ -12,6 +12,7 @@
 // consoles, numbers painted on floors and walls.
 import * as THREE from 'three';
 import {buildLorville, lvLamp} from './lorville.mjs';
+import {buildDock} from './dock.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const R_P = 1_000_000;
@@ -512,6 +513,8 @@ export function wallDecal(tex, pos, facing, w, h, opts = {}) {
   return m;
 }
 
+const DOCK_FLOORS = new Set(['station_d1_floor', 'station_gangway', 'station_d1_gallery']);
+
 // ---------- the builder ----------
 
 export function buildPlace(placeId, data) {
@@ -527,7 +530,7 @@ export function buildPlace(placeId, data) {
   detail.name = 'detail';
   group.add(detail);
   const detailBatch = new Batch();
-  const ctx = {id: placeId, outer: null};
+  const ctx = {id: placeId, outer: null, far: false};
 
   // Outer bounds of carved blocks: windows only on their outside faces.
   const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}, settlement: {min: [-90, 0, 402], max: [90, 18, 442]}};
@@ -569,6 +572,8 @@ export function buildPlace(placeId, data) {
     const w = f.max[0] - f.min[0], d = f.max[1] - f.min[1];
     if (placeId === 'city' && f.id !== 'city_pier_deck') continue; // the stone top is the paving; rooms have their own floors
     if (placeId === 'settlement' && f.id === 'settlement_town') continue;
+    // Berth Д1 draws its own deck, glass walkway and gallery floor (dock.mjs).
+    if (placeId === 'station' && DOCK_FLOORS.has(f.id)) continue;
     const mat = placeId === 'city' ? floorMat : deckMat;
     detailBatch.box('floor:' + (placeId === 'city' ? 'paving' : 'deck'), mat, [f.min[0], f.y - 0.04, f.min[1]], [f.max[0], f.y + 0.012, f.max[1]]);
     void w; void d;
@@ -580,8 +585,8 @@ export function buildPlace(placeId, data) {
     colliders.push({type: 'floor', min: [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], max: [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2], y: p.center[1], id: p.id});
     batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
     group.add(floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]));
-    // Edge lights every 4 m round an open pad.
-    if (p.open) {
+    // Edge lights every 4 m round an open pad (a berth with a dispatcher has its own, dock.mjs).
+    if (p.open && !p.dock) {
       const hx = p.size[0] / 2 + 0.6, hz = p.size[1] / 2 + 0.6;
       const per = [];
       for (let x = -hx; x <= hx + 0.01; x += (2 * hx) / 6) per.push([x, -hz], [x, hz]);
@@ -716,7 +721,11 @@ export function buildPlace(placeId, data) {
     if (nav.length) group.add(navLights(nav, {size: 1.4}));
     anchors.home = lvAnchors.home ?? null;
   }
-  if (placeId === 'station') buildStationExtras(place, group, batch, animated);
+  if (placeId === 'station') {
+    buildStationExtras(place, group, batch, animated);
+    const dk = (place.decor ?? []).find((d) => d.kind === 'dock');
+    if (dk) buildDock(place, dk, {group, detail, batch, detailBatch, colliders, animated, uTime: placeUniforms.uTime});
+  }
   if (placeId === 'belt_station') buildBeltExtras(place, group, batch, animated);
   if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
   for (const d of place.decor ?? []) {
@@ -814,6 +823,17 @@ export function buildPlace(placeId, data) {
     if (cameraLocal) {
       const d = Math.hypot(cameraLocal[0], cameraLocal[1], cameraLocal[2]);
       detail.visible = d < (placeId === 'city' ? 2500 : 3000);
+      // The city seen from the main station (405 km) or farther is a few
+      // pixels: its pieces are not drawn at all (berth Д1's draw budget, 22.12).
+      if (placeId === 'city') {
+        const far = d > 350_000;
+        if (far !== ctx.far) {
+          ctx.far = far;
+          for (const c of group.children) {
+            if (far) { c.userData.nearVisible = c.visible; c.visible = false; } else c.visible = c.userData.nearVisible ?? true;
+          }
+        }
+      }
       const hu = anchors.home?.upper;
       if (hu) {
         const [ux, uy, uz] = anchors.home.upperAt;
@@ -1248,18 +1268,12 @@ function buildStationExtras(place, group, batch, animated) {
     batch.box('floodpost', std('graphite', C.graphite, 0.45, 0.4), [x - 0.3, 0, -41.6], [x + 0.3, 14, -41]);
     batch.box('flood', glow('flood', 0xfff6e8, 3), [x - 1.4, 14, -42], [x + 1.4, 14.8, -40.6]);
   }
-  for (const [x, z] of [[-25, -23], [25, -23], [-25, 25], [25, 25]]) {
-    batch.box('floodpost', std('graphite', C.graphite, 0.45, 0.4), [x - 0.25, 0, z - 0.25], [x + 0.25, 8, z + 0.25]);
-    batch.box('flood', glow('flood', 0xfff6e8, 3), [x - 1, 8, z - 1], [x + 1, 8.6, z + 1]);
-  }
+  // Д1's floodlights stand on its pylons (dock.mjs).
   // Under-deck trusses of Д1 and the gangway, so the platform reads as hung out over space.
   for (const x of [-24, -8, 8, 24]) batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [x - 0.6, -9, -24], [x + 0.6, -3, 26]);
   batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [-1, -12, -60], [1, -3, -24]);
   for (const z of [-20, 0, 20]) batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [-24, -9, z - 0.5], [24, -8, z + 0.5]);
-  // Gangway glass walls.
-  const gl = STYLE.glassSolid();
-  batch.box('gangwayglass', gl, [-3, 0, -40], [-2.9, 2.6, -24]);
-  batch.box('gangwayglass', gl, [2.9, 0, -40], [3, 2.6, -24]);
+  // The gangway is Д1's glass walkway (dock.mjs).
   for (const d of place.decor ?? []) {
     if (d.kind === 'ring') group.add(ringMesh(d));
     if (d.kind === 'stencils') group.add(stencilMesh(d.list));
@@ -1524,7 +1538,9 @@ function addLocalLights(placeId, place, group) {
   };
   if (placeId === 'station') {
     add([0, 3.4, -75], 0xfff1dc, 120, 40);
-    add([0, 9, 0], 0xfff1dc, 110, 50);
+    // Д1: the floodlights on the pad; the walkway and the gallery.
+    add([0, 11, 2], 0xfff1dc, 160, 52);
+    add([8, 3.2, -34], 0xe6f4ff, 40, 16);
   }
   if (placeId === 'belt_station') {
     add([-398, 3.4, 55], 0xfff1dc, 120, 40);

@@ -1,52 +1,55 @@
-// Sound (WebAudio, no files): a quiet hum of the terminal nearest the body
-// within 6 m (Alex, 2026-12-22, item 4: terminals you notice before you read
-// them). Two soft sines with a slow beat through a low-pass filter; the
-// level falls to zero at 6 m. The Esc menu's «Громкость» scales everything
-// (settings.volume, 0–100). The audio context starts on the first click
-// into the game (browsers allow sound only after a gesture).
+// Sound (WebAudio, no files; showcase stage 4, Alex 2026-12-22: «добавить
+// звук», Star Citizen as the reference for every small detail). The whole
+// five-minute route and the work: the apartment, the lift, the city street
+// and the spaceport hall, the ship (power-up, engines, thrusters, air,
+// brake, gear), quantum (spool, calibration, the boom, the tunnel, the exit),
+// the stations, mining, crates, machines, the pirate, the wristband and
+// the MFDs. Decided by the agent, Лёша не смотрел.
+//
+//   audio/engine.mjs   buses, limiter, reverb from a generated impulse, voices
+//   audio/voices.mjs   continuous voices (recipes)
+//   audio/shots.mjs    one-shots (steps, chimes, clunks, the boom, beeps)
+//   audio/director.mjs reads the game each frame → voices and one-shots
+//   audio/render.mjs   offline mix to WAV for checks (tools/audio-check.mjs)
+//
+// The audio context starts on the first click into the game (browsers allow
+// sound only after a gesture). Without it (?fixed=1, headless) the director
+// still runs and window.__mvp.audio() lists what would play. The Esc menu's
+// «Громкость» is the master; «Музыка и эмбиент» and «Эффекты» are the buses
+// (settings.volume, volAmb, volSfx, 0–100).
+import {createEngine} from './audio/engine.mjs';
+import {createDirector} from './audio/director.mjs';
+import {renderMix} from './audio/render.mjs';
+
+/** Metres within which a terminal hums. */
 export const HUM_RANGE = 6;
 
-export function createSound(settings) {
-  let ac = null, master = null, hum = null;
+export function createSound(settings, ctx) {
+  const director = createDirector(ctx);
+  let live = null, warned = false;
   function start() {
-    if (ac) return;
+    if (live) { if (live.ac.state === 'suspended') live.ac.resume?.(); return; }
     const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
     if (!AC) return;
-    ac = new AC();
-    master = ac.createGain();
-    master.gain.value = vol();
-    master.connect(ac.destination);
-    // The hum: 98 Hz and 196.6 Hz (a slow beat), filtered.
-    const g = ac.createGain();
-    g.gain.value = 0;
-    const lp = ac.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.7;
-    lp.connect(g); g.connect(master);
-    for (const [f, a] of [[98, 0.6], [196.6, 0.3], [294.2, 0.08]]) {
-      const o = ac.createOscillator();
-      o.type = 'sine'; o.frequency.value = f;
-      const og = ac.createGain(); og.gain.value = a;
-      o.connect(og); og.connect(lp);
-      o.start();
-    }
-    hum = g;
+    try {
+      const ac = new AC({latencyHint: 'interactive'});
+      live = createEngine(ac, settings);
+      director.attach(live);
+    } catch { live = null; }
   }
-  const vol = () => Math.max(0, Math.min(1, (settings.volume ?? 60) / 100));
-  let level = 0;
   return {
-    start,
-    get running() { return !!ac; },
-    /** The level of the hum now, 0..1 (before the volume). */
-    get hum() { return level; },
-    /** Each frame: the distance to the nearest terminal, metres. */
-    update(nearest, dt) {
-      level = nearest < HUM_RANGE ? (1 - nearest / HUM_RANGE) ** 1.5 : 0;
-      if (!ac) return;
-      const t = ac.currentTime;
-      master.gain.setTargetAtTime(vol(), t, 0.05);
-      // Quiet: at the console the hum peaks at 0.05 of full scale.
-      hum.gain.setTargetAtTime(level * 0.05, t, Math.max(0.05, dt * 2));
+    start, director,
+    get running() { return !!live; },
+    /** The level of the nearest terminal's hum now, 0..1 (before the volume). */
+    get hum() { return director.hum; },
+    /** Each frame. */
+    update(dt) {
+      try { director.update(dt); } catch (err) { if (!warned) { warned = true; console.warn('sound:', err); } }
     },
-    stop() { ac?.close(); ac = null; },
+    /** What plays now (window.__mvp.audio()). */
+    list: (w) => director.list(w),
+    /** Render `seconds` offline; step(dt) advances the game (or only the director). */
+    render: (o) => renderMix({director, settings, ...o}),
+    stop() { director.attach(null); live?.ac.close(); live = null; },
   };
 }

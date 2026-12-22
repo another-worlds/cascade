@@ -13,6 +13,7 @@ import {buildBench, buildHatch} from './props.mjs';
 import {add, sub, mad, dot, dist, len, norm, qrot, qunrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
 import {fmtDist} from '../mfd.mjs';
+import {atcStep} from '../dock.mjs';
 
 const HATCH = [4.6, 0, 1.0];
 const HAND = 2.5;
@@ -86,6 +87,7 @@ export function createWork({core, game, view, devices}) {
     if (fresh.length) W.lastSeq = fresh[fresh.length - 1].seq;
     for (const f of fresh) {
       W.newFacts.push(f);
+      W.onFact?.(f); // the sound's director (sound.mjs) hears the core's facts
       if (f.kind === 'money' && (f.data.from === 'player' || f.data.to === 'player')) {
         W.ledger.unshift({credits: f.data.to === 'player' ? f.data.credits : -f.data.credits, why: f.data.why, t: f.t});
         if (W.ledger.length > 40) W.ledger.pop();
@@ -348,8 +350,13 @@ export function createWork({core, game, view, devices}) {
     const md = mining.devices();
     out.bottom = {cells, storage: (W.st.ship?.storage?.used_g ?? 0) / 1e6, accept: pendingCrates().length > 0, ...md.bottom};
     const pd = pirates.devices();
+    // The dispatcher of berth Д1 (dock.mjs): its call on the right screen, its line on the visor once.
+    const atc = atcStep(game);
+    if (atc.toast) g.toast = {a: atc.toast[0], b: atc.toast[1], until: g.t + 6};
+    if (atc.toast) W.sfx?.('comm', {gain: 0.5}); // the dispatcher's call tone (sound.mjs)
     if (pd.hail) out.right.hail = pd.hail;
     else if (md.scan) out.right.hail = {...md.scan, color: 'cyan'};
+    else if (atc.hail) out.right.hail = atc.hail;
     if (mining.M.on && !pd.hail) out.right.laser = md.bottom.laser;
     const toLocal = (c) => qunrot(S.q, sub(c, S.pos));
     for (const b of [...(md.blips ?? []), ...(pd.blips ?? [])]) { const l = toLocal(b.center); out.top.blips.push({x: l[0], z: l[2], kind: b.kind}); }

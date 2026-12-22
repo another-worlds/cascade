@@ -294,11 +294,13 @@ export function createTerminals(W) {
     const h = focus ?? hit();
     if (!h) return false;
     const t = h.t;
-    if (h.reach > 2.6 && t.kind !== 'cargo') { note(t, 'Подойдите ближе к терминалу'); return true; }
+    if (h.reach > 2.6 && t.kind !== 'cargo') { note(t, 'Подойдите ближе к терминалу'); W.sfx?.('ui', {kind: 'deny', gain: 0.4}); return true; }
     const r = t.rows[h.row >= 0 ? h.row : t.sel];
     if (!r?.action) return true;
+    // The screen's press tone (sound.mjs), a low one when it refuses.
+    W.sfx?.('ui', {kind: 'press', gain: 0.6});
     const res = r.action();
-    if (res && res.ok === false) note(t, res.reason);
+    if (res && res.ok === false) { note(t, res.reason); W.sfx?.('ui', {kind: 'deny', gain: 0.45, delay: 0.06}); }
     draw(t, true);
     return true;
   }
@@ -309,6 +311,7 @@ export function createTerminals(W) {
     const t = h.t;
     const n = t.rows.length;
     for (let k = 1; k <= n; k++) { const i = (t.sel + d * k + n * 4) % n; if (t.rows[i]?.action) { t.sel = i; break; } }
+    W.sfx?.('ui', {kind: 'select', gain: 0.35});
     draw(t, true);
     return true;
   }

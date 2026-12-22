@@ -368,6 +368,10 @@ function buildMetro(d, group, animated) {
     return span - 0.5 * acc * r * r;
   };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+  // The train for the sound (sound.mjs): its middle car in the city frame and its speed.
+  const live = (group.userData.sound ??= {});
+  live.train = {x: xA, y: d.y + 2.1, z: d.z, v: 0};
+  let lastX = xA, lastT = 0;
   animated.push((t) => {
     const ph = (t + 7) % period;
     let x;
@@ -375,6 +379,8 @@ function buildMetro(d, group, animated) {
     else if (ph < dwell + tRun) x = xA + along(ph - dwell);
     else if (ph < 2 * dwell + tRun) x = xB;
     else x = xB - along(ph - 2 * dwell - tRun);
+    if (t > lastT) live.train.v = (x - lastX) / (t - lastT);
+    live.train.x = x; lastX = x; lastT = t;
     for (let i = 0; i < cars; i++) {
       const cxp = x + (i - (cars - 1) / 2) * (L + gap);
       p.set(cxp, d.y + 2.1, d.z); m4.compose(p, q, s1); body.setMatrixAt(i, m4);
@@ -414,6 +420,9 @@ function buildTraffic(d, group, animated) {
   body.instanceColor.needsUpdate = true;
   for (const m of [body, lights]) { m.frustumCulled = false; m.name = 'city:traffic'; group.add(m); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), e = new THREE.Euler();
+  // The cars' positions in the city frame for the sound (sound.mjs).
+  const pos = new Float32Array(n * 3);
+  (group.userData.sound ??= {}).traffic = {pos};
   animated.push((t) => {
     all.forEach((c, i) => {
       const {ln} = c;
@@ -427,6 +436,7 @@ function buildTraffic(d, group, animated) {
       m4.compose(p, q, s1);
       body.setMatrixAt(i, m4);
       lights.setMatrixAt(i, m4);
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
     });
     body.instanceMatrix.needsUpdate = true;
     lights.instanceMatrix.needsUpdate = true;

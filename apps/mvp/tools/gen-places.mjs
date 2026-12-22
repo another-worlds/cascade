@@ -854,27 +854,107 @@ function buildCity(rng) {
 
 // ---------- the main station ----------
 
+/**
+ * Berth Д1 of the main station, the showcase's one finished berth (stage 3,
+ * 22.12; Alex: «станцию надо доделать нормально», a «вау-фактор»): the lit
+ * approach corridor, the pad's pylons with floodlights, the control tower,
+ * the freight lift's portal, the glass walkway to the apron, the gallery
+ * window over the planet, the concourse door. Every mass is a solid (ships
+ * and bodies collide with it), drawn by the page's dock.mjs (hidden here).
+ * The decor entry carries what has no collision: the corridor, the crew,
+ * the lamps. As in Star Citizen (Port Tressler, Everus Harbor): the
+ * dispatcher gives the pad, its lights turn green, rings lead you in.
+ */
+function berthD1(P) {
+  const S = (kind, id, a, b, extra = {}) => P.solid(kind, a, b, {id, hidden: true, ...extra});
+  // The glass walkway: walls floor to ceiling and a glass roof (the floor is station_gangway).
+  S('glass', 'station_d1_walk_glass_w', [-3.05, 0, -40], [-2.95, 3.4, -24]);
+  S('glass', 'station_d1_walk_glass_e', [2.95, 0, -40], [3.05, 3.4, -24]);
+  S('glass', 'station_d1_walk_roof', [-3.1, 3.4, -40], [3.1, 3.7, -24]);
+  // The gallery: a glass bay off the apron's edge, over the gap between the apron and Д1.
+  const G = {x0: 5, x1: 21, z0: -40, z1: -30, h: 4.2};
+  S('deck', 'station_d1_gallery_deck', [G.x0, -0.8, G.z0], [G.x1, 0, G.z1]);
+  P.floor('station_d1_gallery', G.x0, G.z0, G.x1, G.z1 - 0.1, 0);
+  S('glass', 'station_d1_gallery_glass_s', [G.x0, 0, G.z1 - 0.1], [G.x1, G.h, G.z1]);
+  S('glass', 'station_d1_gallery_glass_e', [G.x1 - 0.1, 0, G.z0], [G.x1, G.h, G.z1]);
+  S('glass', 'station_d1_gallery_glass_w', [G.x0, 0, G.z0], [G.x0 + 0.1, G.h, G.z1]);
+  S('glass', 'station_d1_gallery_roof', [G.x0, G.h, G.z0], [G.x1, G.h + 0.3, G.z1]);
+  // A bench facing the window.
+  S('prop', 'station_d1_gallery_bench', [11, 0, -36.2], [17, 0.45, -35.4]);
+  // The canopy over the concourse door, and two lit fins framing it on the district's face.
+  S('glass', 'station_d1_canopy', [-8, 4.6, -60], [8, 4.9, -51]);
+  S('portal', 'station_d1_fin_w', [-9.4, 0, -60], [-8.6, 10, -59.2]);
+  S('portal', 'station_d1_fin_e', [8.6, 0, -60], [9.4, 10, -59.2]);
+  // Four pylons at the deck's corners: floodlights on the pad, the number on the tail pair.
+  const pylons = [];
+  for (const [n, x, z] of [['sw', -23.6, 22], ['se', 23.6, 22], ['nw', -23.6, -21.6], ['ne', 23.6, -21.6]]) {
+    S('mast', `station_d1_pylon_${n}`, [x - 0.45, 0, z - 0.45], [x + 0.45, 18, z + 0.45]);
+    pylons.push({id: n, pos: [x, 0, z], h: 18});
+  }
+  // Two box girders carry the platform from under the district: the pad on an arm.
+  for (const [n, x] of [['w', -18], ['e', 18]]) P.solid('truss', [x - 1.1, -10.5, -60], [x + 1.1, -6, 24], {id: `station_d1_girder_${n}`, style: 'truss'});
+  // The control tower off the platform's west edge: a stem, a glazed cab, a mast.
+  const T = {x: -34, z: -16, y0: -24, cab: [17, 23.2], w: 14, d: 14};
+  S('ctrl_tower', 'station_d1_tower_stem', [T.x - 2, T.y0, T.z - 2], [T.x + 2, T.cab[0], T.z + 2]);
+  S('ctrl_tower', 'station_d1_tower_cab', [T.x - T.w / 2, T.cab[0], T.z - T.d / 2], [T.x + T.w / 2, T.cab[1], T.z + T.d / 2]);
+  S('mast', 'station_d1_tower_mast', [T.x - 0.3, T.cab[1], T.z - 0.3], [T.x + 0.3, T.cab[1] + 9, T.z + 0.3]);
+  S('deck', 'station_d1_tower_bridge', [-32, -0.5, -17.2], [-26, 0, -14.8]);
+  // The freight lift's portal: two posts, a lit header, a back wall (the lift is station_cargo).
+  S('lift_portal', 'station_d1_lift_post_n', [22.2, 0, 6.2], [22.8, 6.4, 6.8]);
+  S('lift_portal', 'station_d1_lift_post_s', [22.2, 0, 13.2], [22.8, 6.4, 13.8]);
+  S('lift_portal', 'station_d1_lift_header', [22.1, 5.6, 6.8], [22.9, 6.4, 13.2]);
+  S('lift_portal', 'station_d1_lift_wall', [22.55, 0, 6.8], [22.75, 5.6, 13.2]);
+  // A deck tug with two crates, parked by the lift.
+  S('prop', 'station_d1_cart', [15.6, 0, 19.3], [19.8, 1.7, 21.1]);
+  // The deck crew: a marshal with wands by the walkway, a loader at the lift, a mechanic at the tug.
+  const crew = [
+    {pos: [-9.5, 0, -18.5], facing: [0.35, 0, 0.94], pose: 'wands'},
+    {pos: [12.4, 0, 15.4], facing: [0.2, 0, -0.98], pose: 'stand'},
+    {pos: [19.2, 0, 17.8], facing: [-0.9, 0, 0.44], pose: 'tablet'},
+    {pos: [-3.7, 0, -42.6], facing: [0.55, 0, 0.83], pose: 'stand'},
+  ];
+  crew.forEach((c, i) => S('crew', `station_d1_crew_${i + 1}`, [c.pos[0] - 0.3, 0, c.pos[2] - 0.3], [c.pos[0] + 0.3, 1.85, c.pos[2] + 0.3]));
+  // The approach corridor: gates on the glide path from 1.3 km out down to the
+  // point over the pad where the ship stops (0, 24, 0); the slope of the
+  // route's approach (0, 120, 260). Not solids: ships fly through.
+  const corridor = {from: [0, 24, 0], slope: 0.37, z0: 90, step: 80, n: 16, w: 44, h: 26};
+  return {
+    kind: 'dock', pad: 'station_pad_1', number: 'Д1',
+    corridor, pylons,
+    tower: {...T, crew: 3},
+    gallery: G,
+    walkway: {x0: -3, x1: 3, z0: -40, z1: -24, h: 3.4},
+    canopy: {x0: -8, x1: 8, z0: -60, z1: -51, y: 4.6},
+    lift: {x: 22.5, z0: 6.2, z1: 13.8, h: 6.4},
+    cart: {min: [15.6, 0, 19.3], max: [19.8, 1.7, 21.1]},
+    crew,
+    names: {concourse: 'ВЕСТИБЮЛЬ · ПРИЧАЛ Д1', gallery: 'ГАЛЕРЕЯ Д1', lift: 'ГРУЗОВОЙ ЛИФТ · Д1', tower: 'ДИСПЕТЧЕРСКАЯ'},
+  };
+}
+
 function buildStation(rng) {
   const P = new Place('station', 'Главная станция');
   // Д1: the open pad at the frame origin, on its own platform out over space.
   P.solid('deck', [-26, -3, -24], [26, 0, 26], {id: 'station_d1_deck'});
-  P.pad('station_pad_1', [0, 0, 0], PAD, 'Д1', {number: 'Д1', open: true});
+  P.pad('station_pad_1', [0, 0, 0], PAD, 'Д1', {number: 'Д1', open: true, dock: true});
   P.floor('station_d1_floor', -26, -24, 26, 26, 0);
   P.terminal('station_cargo', 'cargo', [18, 0, 10], [-1, 0, 0], 'Грузовой лифт · Д1', {platform: [8, 6]});
   // Gangway to the apron and the apron along the face of the cargo district.
-  P.solid('deck', [-3, -1.5, -40], [3, 0, -24], {id: 'station_gangway'});
+  P.solid('deck', [-3, -1.5, -40], [3, 0, -24], {id: 'station_gangway', hidden: true});
   P.floor('station_gangway', -3, -40, 3, -24, 0);
   P.solid('deck', [-300, -3, -60], [300, 0, -40], {id: 'station_apron'});
   P.floor('station_apron', -300, -60, 300, -40, 0);
   const rail = (id, a, b) => P.solid('railing', a, b, {id});
-  rail('station_rail_gw_w', [-3, 0, -40], [-2.85, 1.1, -24]);
-  rail('station_rail_gw_e', [2.85, 0, -40], [3, 1.1, -24]);
+  // The gangway's rails stay as colliders inside Д1's glass walkway; its handrail is drawn on the glass (dock.mjs).
+  P.solid('railing', [-3, 0, -40], [-2.85, 1.1, -24], {id: 'station_rail_gw_w', hidden: true});
+  P.solid('railing', [2.85, 0, -40], [3, 1.1, -24], {id: 'station_rail_gw_e', hidden: true});
   // D1 platform edge railings, open on the side of the gangway.
   rail('station_rail_d1_s', [-26, 0, 25.85], [26, 1.1, 26]);
   rail('station_rail_d1_w', [-26, 0, -24], [-25.85, 1.1, 26]);
   rail('station_rail_d1_e', [25.85, 0, -24], [26, 1.1, 26]);
   rail('station_rail_d1_n1', [-26, 0, -24], [-3, 1.1, -23.85]);
   rail('station_rail_d1_n2', [3, 0, -24], [26, 1.1, -23.85]);
+  const dock = berthD1(P);
 
   // The cargo district: hangars, the common hall, the hab, storage and workshop.
   const H = [[1, -172], [2, -92], [3, 92], [4, 172]];
@@ -915,7 +995,8 @@ function buildStation(rng) {
     P.terminal(`station_cargo_h${n}`, 'cargo', [cx + 20.5, 0, -74], [-1, 0, 0], `Грузовой лифт · Д${n + 1}`, {platform: [6, 8]});
   }
   P.terminal('station_repair', 'repair', [-172 - 26.5 + 0.3, 1.3, -86], [1, 0, 0], 'Ремонт');
-  P.terminal('station_contracts', 'contracts', [-7, 1.3, -89.7], [0, 0, 1], 'Доска контрактов');
+  // The contracts board stands where the glass walkway from Д1 comes onto the apron (showcase, 22.12).
+  P.terminal('station_contracts', 'contracts', [-6, 1.3, -45], [0, 0, 1], 'Доска контрактов');
   P.terminal('station_shop', 'shop', [19.7, 1.2, -76], [-1, 0, 0], 'Магазин');
   P.terminal('station_rent', 'rent', [5, 1.3, -151.7], [0, 0, 1], 'Аренда');
   P.terminal('station_repair_shop', 'repair', [-34, 1.3, -77.7], [0, 0, 1], 'Цех ремонта');
@@ -1099,11 +1180,13 @@ function buildStation(rng) {
     {kind: 'navlights', list: nav.map((n) => n.map(r2))},
     {kind: 'stencils', list: stencils.map((s) => ({...s, pos: v2(s.pos), h: r2(s.h)}))},
     {kind: 'lamps', line: [[-298, -41.5], [298, -41.5]], step: 24, h: 4.5, skip: [[-187, -157], [-107, -77], [-4, 4], [77, 107], [157, 187]]},
-    {kind: 'lamps', line: [[-24, 24.5], [24, 24.5]], step: 12, h: 3.5},
-    {kind: 'sign', pos: [0, 40, -99.8], facing: [0, 0, 1], text: 'КАСКАД · ГРУЗОВОЙ РАЙОН', w: 220, h: 18, big: true},
+    // Raised above the district's cornice so it reads whole from Д1 (showcase, 22.12).
+    {kind: 'sign', pos: [0, 52, -99.8], facing: [0, 0, 1], text: 'КАСКАД · ГРУЗОВОЙ РАЙОН', w: 220, h: 18, big: true},
     {kind: 'seats', rect: [-17, -84, -9, -68], y: 0, facing: [0, 0, 1]},
     {kind: 'waysign', pos: [0, 3.15, -72], facing: [0, 0, -1], hang: true, lines: [['↑', 'Д1 · 72 м'], ['→', 'Д2 Д3 · цех'], ['←', 'Д4 Д5 · склад']]},
     {kind: 'waysign', pos: [-0.98, 2.1, -134], facing: [1, 0, 0], lines: [['↑', 'Зал · Д1 · 140 м']]},
+    {kind: 'waysign', pos: [3.9, 2.3, -43.2], facing: [0, 0, 1], stand: true, lines: [['↑', 'Вестибюль · Общий зал'], ['→', 'Галерея · вид на планету'], ['←', 'Д2 Д3 · цех · ремонт']]},
+    dock,
   );
   console.error(`station: ${P.solids.length} solids`);
   return {P, spawn, walk};
