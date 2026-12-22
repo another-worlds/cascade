@@ -89,7 +89,8 @@ export function createWristband() {
       sfx: (kind) => (region?.sfx ? region.sfx('ui', {kind, gain: 0.55}) : work?.W?.sfx?.('ui', {kind, gain: 0.55})),
       toast: (a, b = '', s = 3) => { game.toast(a, b, s); dirty = true; },
       act: (kind, extra = {}) => { const r = region?.act ? region.act(kind, extra) : work.W.act(kind, extra); dirty = true; X.sfx(r?.ok ? 'press' : 'deny'); return r; },
-      go: (id, p = {}) => { const i = apps.findIndex((a) => a.id === id); if (i >= 0) { dev.setPage(i, p); X.sfx('select'); } },
+      // A change of the page has its own sound (audio/director.mjs).
+      go: (id, p = {}) => { const i = apps.findIndex((a) => a.id === id), was = page; if (i >= 0) { dev.setPage(i, p); if (page === was) X.sfx('select'); } },
       /** The data of the vehicle the player rides now, or null on foot. */
       riding: () => { const v = region?.vehicles?.riding; return v ? m.data.vehicles?.[v.kind] ?? null : null; },
       /** Metres left on the route from here. */
@@ -157,8 +158,8 @@ export function createWristband() {
     return true;
   };
   function back() {
-    X.sfx('select'); dirty = true;
-    if (apps[page]?.back?.()) return;
+    dirty = true;
+    if (apps[page]?.back?.()) { X.sfx('select'); return; }
     if (history.length) dev.setPage(history.pop(), {back: true, keep: true}); else if (page !== 0) dev.setPage(0, {back: true}); else dev.toggle(false);
   }
   dev.back = back;
@@ -241,7 +242,7 @@ export function createWristband() {
     const h = (PH - HEAD - 22) / apps.length;
     apps.forEach((a, i) => {
       const y = HEAD + 8 + i * h, cur = i === page;
-      const hv = ui.hot({id: `app:${a.id}`, x: 0, y, w: RAIL, h: h - 4, onPress: () => { if (i !== page) { dev.setPage(i); X.sfx('select'); } }, hint: a.title});
+      const hv = ui.hot({id: `app:${a.id}`, x: 0, y, w: RAIL, h: h - 4, onPress: () => { if (i !== page) dev.setPage(i); }, hint: a.title});
       if (cur) { ui.rect(0, y, RAIL, h - 4, C.cyanSoft); ui.rect(0, y + 8, 5, h - 20, C.cyan, 2); } else if (hv) ui.rect(0, y, RAIL, h - 4, C.card2);
       const col = cur ? C.cyan : hv ? C.text : C.soft;
       icon(c, a.icon, RAIL / 2, y + 38, 44, col, 1.6);
