@@ -180,6 +180,8 @@ pub struct Drive {
     pub boost: bool,
     pub turret: [f64; 2],
     pub hand: bool,
+    /// The gunner's trigger (the shots are `squads.rs`'s).
+    pub fire: bool,
 }
 
 /// Every vehicle.
@@ -286,7 +288,11 @@ impl Fleet {
                 break;
             }
             let n = main[(k + 1) % main.len()];
-            let livery = if n.id == "icework" { "water" } else { "cargo" };
+            let livery = if k < r.data.traffic.tankers {
+                "water"
+            } else {
+                "cargo"
+            };
             let id = format!("tr{}", k + 1);
             let Some(mut c) = new_car(r, &id, "truck", livery, "pereval") else {
                 break;
@@ -543,7 +549,9 @@ impl World {
     /// Damage from a shot or a blast at a system point.
     pub(crate) fn fleet_hit(&mut self, i: usize, damage: i64, at: V3, by: &str) {
         let Some(d) = self.fleet_def(i) else { return };
+        let plate = self.forge_bonus(&format!("car:{}", self.region.fleet.cars[i].id), "damage");
         let through = (damage - d.armour).max(damage / 8).max(1);
+        let through = ((through as f64 * plate).round() as i64).max(1);
         self.fleet_damage(i, through, at, by);
     }
 
@@ -868,6 +876,13 @@ impl World {
         }
         let load = self.fleet_load_g(i) as f64 / 1000.0;
         let m = d.mass + load;
+        // What the modules fitted at the big bench change.
+        let own = format!("car:{}", self.region.fleet.cars[i].id);
+        let (fast, quick, far) = (
+            self.forge_bonus(&own, "vmax"),
+            self.forge_bonus(&own, "accel"),
+            self.forge_bonus(&own, "km"),
+        );
         let mut c = self.region.fleet.cars[i].clone();
         let near = self.fleet_near(c.pos, d.len + 14.0);
         let xz = self.region.geo.xz(c.pos);
@@ -901,8 +916,9 @@ impl World {
             * (0.45 + 0.55 * motor)
             * limp
             * (1.0 + 0.15 * boost)
-            * light.powf(0.25);
-        let accel = d.accel * motor * limp * (1.0 + 0.4 * boost) * light.powf(0.7);
+            * light.powf(0.25)
+            * fast;
+        let accel = d.accel * motor * limp * (1.0 + 0.4 * boost) * light.powf(0.7) * quick;
         let mu = d.grip / (G + CLAMP) * if paved { 1.0 } else { 0.86 };
         let rough = if paved { 0.0 } else { 0.020 };
         let nw = d.wheels.len() as f64;
@@ -1097,7 +1113,7 @@ impl World {
             let km = v * dt / 1000.0;
             let worn = 1.0 + (100 - c.part("battery")) as f64 / 100.0;
             let land = if paved { 1.0 } else { 1.35 };
-            let part = km / d.km.max(1.0) * 100.0;
+            let part = km / (d.km.max(1.0) * far) * 100.0;
             c.energy -= part * worn * land * (1.0 + load / d.mass * 0.5) * (1.0 + boost);
             c.energy = (c.energy - dt * 0.002).max(0.0);
         }
@@ -1833,7 +1849,7 @@ impl World {
 
     /// The driver's input: throttle −1..1, steer −1..1 (+ right), brake 0..1,
     /// boost 0 or 1, turret yaw and pitch (radians, for the gunner), hand
-    /// brake 0 or 1.
+    /// brake 0 or 1, the gunner's trigger 0 or 1.
     pub fn drive(&mut self, v: &[f64]) {
         let at = |i: usize| v.get(i).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
         self.region.fleet.drive = Drive {
@@ -1843,6 +1859,7 @@ impl World {
             boost: at(3) > 0.5,
             turret: [at(4), at(5)],
             hand: at(6) > 0.5,
+            fire: at(7) > 0.5,
         };
         let Some((i, seat)) = self.region.fleet.player else {
             return;

@@ -66,8 +66,9 @@ export function createAutopilot(game) {
   function velocity(vWorld, boost) {
     const S = game.ship;
     const v = qunrot(S.q, vWorld);
-    const fwdMax = boost ? (S.nav ? 1200 : 300) : 220;
-    const other = boost ? 200 : 150;
+    // The core's own limits (they fall near the ground, a pad and a station).
+    const fwdMax = Math.max(1, boost ? (S.limitFwd > 220 ? S.limitFwd : 300) : Math.min(220, S.limitFwd));
+    const other = Math.max(1, S.limitOther);
     flight[0] = clamp(v[0] / other, -1, 1);
     flight[1] = clamp(v[1] / other, -1, 1);
     flight[2] = clamp(v[2] < 0 ? v[2] / fwdMax : v[2] / other, -1, 1);

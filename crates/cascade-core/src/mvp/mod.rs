@@ -14,11 +14,14 @@
 //!
 //! The wasm wrapper `cascade_web::MvpWorld` documents the array layouts.
 
+pub mod atc;
 pub mod beacons;
 pub mod debug;
 pub mod economy;
 pub mod fight;
 pub mod flight;
+pub mod guard;
+pub mod impact;
 pub mod math;
 pub mod noise;
 pub mod pirate;
@@ -26,6 +29,7 @@ pub mod places;
 pub mod quantum;
 pub mod region;
 pub mod rocks;
+pub mod systems;
 pub mod terrain;
 
 use beacons::{Destination, destinations};
@@ -50,7 +54,7 @@ pub struct FactRec {
 }
 
 /// Values of `ship()`, in order. See `cascade_web::MvpWorld::ship`.
-pub const SHIP_ARRAY_LEN: usize = 34;
+pub const SHIP_ARRAY_LEN: usize = 48;
 
 /// The whole MVP world.
 #[derive(Clone, Debug)]
@@ -70,6 +74,13 @@ pub struct World {
     pub guns: pirate::Guns,
     /// The fight on foot at the captured outpost and its contract (ТЗ 11).
     pub fight: fight::Fight,
+    /// The dispatcher of the berth with the approach corridor.
+    pub atc: atc::Atc,
+    /// What shots have done to the world, and the guards who answer them.
+    pub impact: impact::Impact,
+    pub guard: guard::Guard,
+    /// The ship's shield and hull by sector.
+    pub systems: systems::Systems,
     /// The moon's district: its trade, roads, vehicles, law and stories.
     pub region: region::Region,
     /// World time, seconds (one world second per real second).
@@ -118,6 +129,10 @@ impl World {
             pirates: Vec::new(),
             guns: pirate::Guns::default(),
             fight,
+            atc: atc::Atc::new(&places),
+            impact: impact::Impact::default(),
+            guard: guard::Guard::default(),
+            systems: systems::Systems::default(),
             region,
             t: 0.0,
             real: 0.0,
@@ -179,7 +194,9 @@ impl World {
         self.ship.q = Quat::from_basis(p.frame.x, p.frame.y, p.frame.z);
         self.ship.vel = [0.0; 3];
         self.ship.w = [0.0; 3];
+        self.ship.acc = [0.0; 3];
         self.ship.mode = Mode::Landed;
+        self.atc.placed();
         self.fact("placed", json!({"place": place, "pad": pad}));
         true
     }
@@ -191,8 +208,10 @@ impl World {
         self.ship.q = Quat::look(forward, up);
         self.ship.vel = [0.0; 3];
         self.ship.w = [0.0; 3];
+        self.ship.acc = [0.0; 3];
         self.ship.mode = Mode::Flight;
         self.ship.landed = LandedOn::Nothing;
+        self.atc.placed();
         self.fact("placed", json!({"pos": pos}));
     }
 
@@ -320,6 +339,21 @@ impl World {
             self.real,
             self.storage_used() as f64,
             if s.power_on { 1.0 } else { 0.0 },
+            s.acc[0],
+            s.acc[1],
+            s.acc[2],
+            s.limits[0],
+            s.limits[1],
+            s.clear,
+            s.over
+                .map_or(-1.0, |(place, pad)| (place * 100 + pad) as f64),
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
         ];
         debug_assert_eq!(out.len(), SHIP_ARRAY_LEN);
         out
@@ -377,6 +411,10 @@ impl World {
             "items": items,
             "items_by_place": by_place,
             "pirates": self.pirates_json()["pirates"],
+            "atc": self.atc_json(),
+            "impact": self.impact_json(),
+            "guard": self.guard_json(),
+            "systems": self.systems_json(),
             "missions": self.fight.missions,
             "fighter": self.fight.fighter,
             "facts": self.facts[tail..],
