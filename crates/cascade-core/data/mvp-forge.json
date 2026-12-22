@@ -127,7 +127,7 @@
     "governor": {"name": "Регулятор хода", "short": "ход", "target": "car", "slot": "motor", "text": "Машина быстрее и резче", "effect": {"vmax": 0.15, "accel": 0.2}, "a": 0.12, "parts": ["case_h", "core_motor", "board", "cover_m"]},
     "plate": {"name": "Бронеплита", "short": "броня", "target": "car", "slot": "plate", "text": "Попадания вредят меньше", "effect": {"damage": -0.35}, "a": 0.12, "parts": ["case_h", "core_plate", "board", "cover_m"]},
     "bigcell": {"name": "Тяговая батарея", "short": "запас", "target": "car", "slot": "cell", "text": "Дальше на одной зарядке", "effect": {"km": 0.4}, "a": 0.12, "parts": ["case_h", "core_cell", "board", "cover_m"]},
-    "thrust": {"name": "Регулятор тяги", "short": "тяга", "target": "ship", "slot": "drive", "text": "Корабль тянет сильнее", "effect": {"thrust": 0.12}, "a": 0.12, "parts": ["case_h", "core_thrust", "board", "cover_m"]},
+    "thrust": {"name": "Регулятор тяги", "short": "тяга", "target": "ship", "slot": "drive", "text": "Корабль тянет сильнее", "effect": {"thrust": 0.12}, "a": 0.1, "parts": ["case_h", "core_thrust", "board", "cover_m"]},
     "radiator": {"name": "Радиатор квантового привода", "short": "привод", "target": "ship", "slot": "cooler", "text": "Привод быстрее готов к новому прыжку", "effect": {"spool": -0.3}, "a": 0.12, "parts": ["case_h", "core_heat", "board", "cover_m"]}
   },
   "stats": {

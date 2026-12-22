@@ -411,19 +411,27 @@ impl World {
             return Err("выстрел не из глаз тела".into());
         }
         let now = self.t;
+        // The numbers of the weapon in the hands (its parts, `region/forge.rs`).
+        let gun = self.forge_gun("carbine");
+        let charged = a["charged"].as_bool() == Some(true) && gun.hold > 0.0;
+        let cost = if charged { gun.charge_cost } else { gun.cost };
+        let d = self.forge_spread(&gun, d, u64::from(self.fight.fighter.shots));
         let f = &self.fight.fighter;
         if f.reload_until.is_some() {
             return Err("перезарядка".into());
         }
+        if charged && now + 1e-9 < f.next_shot - gun.every + gun.hold {
+            return Err("катушка ещё копит заряд".into());
+        }
         if now + 1e-9 < f.next_shot {
             return Err("карабин ещё не готов".into());
         }
-        if f.battery < SHOT_COST {
+        if f.battery < cost {
             return Err("батарея пуста: R — перезарядка".into());
         }
         let f = &mut self.fight.fighter;
-        f.battery -= SHOT_COST;
-        f.next_shot = now + CARBINE_EVERY;
+        f.battery -= cost;
+        f.next_shot = now + gun.every;
         f.shots += 1;
         let battery = f.battery;
         // Trace in the nearest outpost (within range of its origin).
@@ -499,21 +507,25 @@ impl World {
     pub(crate) fn a_carbine_reload(&mut self, a: &Value) -> Res<Value> {
         let _ = self.actor_pos(a)?;
         let now = self.t;
+        let gun = self.forge_gun("carbine");
         let f = &mut self.fight.fighter;
         if f.reload_until.is_some() {
             return Err("уже перезаряжается".into());
         }
-        if f.battery >= BATTERY {
+        if f.battery >= gun.battery {
             return Err("батарея полна".into());
         }
         if f.spares <= 0 {
             return Err("запасных батарей нет".into());
         }
         f.spares -= 1;
-        f.reload_until = Some(now + RELOAD_S);
+        f.reload_until = Some(now + gun.reload);
         let spares = f.spares;
-        self.fact("reload", json!({"spares": spares, "until": now + RELOAD_S}));
-        Ok(json!({"spares": spares, "reload_s": RELOAD_S}))
+        self.fact(
+            "reload",
+            json!({"spares": spares, "until": now + gun.reload}),
+        );
+        Ok(json!({"spares": spares, "reload_s": gun.reload}))
     }
 
     // ----- the gunmen -----
@@ -602,14 +614,18 @@ impl World {
     pub(crate) fn fight_tick(&mut self, dt: f64) {
         let now = self.t;
         // The suit and the carbine.
+        let full = match self.fight.fighter.reload_until {
+            Some(u) if now >= u => self.forge_gun("carbine").battery,
+            _ => BATTERY,
+        };
         {
             let f = &mut self.fight.fighter;
             if let Some(u) = f.reload_until
                 && now >= u
             {
                 f.reload_until = None;
-                f.battery = BATTERY;
-                self.fact("reloaded", json!({"battery": BATTERY}));
+                f.battery = full;
+                self.fact("reloaded", json!({"battery": full}));
             }
             let f = &mut self.fight.fighter;
             if f.health < HEALTH && now - f.last_hit_t >= REGEN_AFTER {
