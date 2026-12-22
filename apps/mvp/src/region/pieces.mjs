@@ -94,14 +94,14 @@ export class Look {
     const tall = h > 7, S = o.spacing ?? (tall ? clamp(h * 0.62, 8, 12) : 3.6);
     const nx = Math.max(1, Math.round(w / S)), nz = Math.max(1, Math.round(d / S)), y = r.max[1] - (tall ? o.drop ?? 1.7 : 0.08);
     const c = o.lamp ?? (tall ? T.bay : T.lamp);
-    r.lamps = o.lamps ? o.lamps.map((l) => ({c, ...l})) : [];
+    r.lamps = o.lamps ? (typeof o.lamps === 'function' ? o.lamps(r) : o.lamps).map((l) => ({c, ...l})) : [];
     if (!o.lamps) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) r.lamps.push({p: [r.min[0] + (i + 0.5) * w / nx, y, r.min[2] + (j + 0.5) * d / nz], c, i: 1, r: Math.max(S * 2.4, h * 1.9), ...(tall ? {d: [0, -1, 0]} : {}), tall});
     // The strength from the middle of the room.
     const probe = makeLight(r.lamps, {reach: 60}), a = [0, 0, 0, 1], at = tall ? r.min[1] : r.min[1] + 0.8;
     probe(lerp(r.min[0], r.max[0], 0.5), at, lerp(r.min[2], r.max[2], 0.5), 0, 1, 0, a);
     const k = (o.level ?? 0.5) / Math.max(1e-6, Math.max(...a.slice(0, 3)));
     for (const l of r.lamps) if (!l.own) l.i *= k;
-    const amb = (o.level ?? 0.5) * (o.amb ?? 0.34), extra = o.extra?.(r) ?? [];
+    const amb = (o.level ?? 0.5) * (o.amb ?? 0.34), extra = (typeof o.extra === 'function' ? o.extra(r) : o.extra) ?? [];
     r.light = makeLight([...r.lamps, ...extra], {box: r, amb: c.map((v) => v * amb), ao: o.ao ?? 0.42});
     // One real source for each few lamps.
     const every = Math.max(1, Math.ceil(r.lamps.length / (tall ? 6 : 1)));

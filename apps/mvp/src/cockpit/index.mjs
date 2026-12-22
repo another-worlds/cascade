@@ -6,11 +6,14 @@
 //   atc.mjs      the dispatcher: calls, the berth's lights
 //   traffic.mjs  the shuttles beside the corridor, the berth's turrets
 //   geo.mjs      painted pieces gathered into one mesh
+//   impacts.mjs  what shots do to the world (particles, marks, drone, noises)
 import {createTraffic} from './traffic.mjs';
+import {createImpacts} from './impacts.mjs';
 
 export function createCockpit({core, game, view, devices, work}) {
   const g = game.g, W = work.W;
   const traffic = createTraffic({core, game, view, work});
+  const impacts = createImpacts({core, game, view, work});
 
   /** Keys in the seat; true when one was taken. */
   function press(code) {
@@ -29,7 +32,7 @@ export function createCockpit({core, game, view, devices, work}) {
   }
 
   function step() {}
-  function draw(eye, camQ, dt) { traffic.draw(eye, dt); }
+  function draw(eye, camQ, dt) { traffic.draw(eye, dt); impacts.draw(eye, dt); }
   void g; void devices;
-  return {press, step, draw, traffic};
+  return {press, step, draw, traffic, impacts};
 }

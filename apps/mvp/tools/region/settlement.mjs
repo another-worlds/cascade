@@ -11,9 +11,10 @@ export function build() {
   // from the field to the road without a step (0.7 m at 640 m before).
   P.extra = (base) => ({flatten: {...base.flatten, height: Math.round((base.ground - 0.06) * 1000) / 1000, plane: true}});
   P.spot('gate', 'gate', [0, 0, 760], {yaw: 34});
+  P.pave([-150, 546, -76, 622], [-102, 622, -76, 640]); P.lane(9.4, [[0, 760], [-87.6, 634.4]]);
   for (const [i, x] of [-122, -111].entries()) {
     const way = roundPath([[1.9, 758.7], [-85, 634], [-85, 550], [x, 550], [x, 588]]);
-    const out = roundPath([[x, 588], [x, 612 + i * 3], [-1.9, 761.3]]);
+    const out = roundPath([[x, 588], [x, 605 + i * 3], [-94, 622], [-85.1, 643], [-1.9, 761.3]]);
     P.dock(`dock_${i + 1}`, x, 588, way, out);
   }
   for (const [i, x] of [-127.6, -116.5].entries()) P.solid('island', [x - 1.1, 0, 577], [x + 1.1, 0.16, 599], {id: `yard_island_${i + 1}`, style: 'kerb'});

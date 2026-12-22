@@ -34,6 +34,10 @@ export function build() {
   P.dock('dock_1', 10, 18, way, out);
   P.solid('console', [13, 0, 17.6], [13.5, 1.1, 18.4], {id: 'loader_1_post', style: 'post', yaw: 90});
   P.spot('loader', 'loader_1', [12.95, 0, 18], {dock: 'dock_1', yaw: 90, panel: [12.95, 1.05, 18], drop: [13.6, 0, 12], tail: [10, 1.2, 13.4]});
+  // Where a patrol car stops with an arrested person, and where a rover waits for one let go.
+  P.spot('mark', 'gate_yard', [4.6, 0, 26], {yaw: 0, name: 'Высадка'});
+  P.spot('mark', 'free_rover', [-9.5, 0, 63], {yaw: 180, name: 'Вездеход до «Купола»'});
+  P.locker('gate_things', -19.4, 40.4, -90, {owner: 'player', name: 'Выдача вещей'});
   P.park('park_1', -16, 28, 180); P.park('park_2', -21.4, 28, 180);
   P.charge('charge_1', -18.7, 21.6, 180);
   // The tower with the searchlight.
@@ -97,10 +101,11 @@ export function build() {
     P.door('gallery_door', {side: 'S', at: -27, c: -23.4, wall: 0.6, y: L, w: 2.4}),
     P.door('far_in', {side: 'S', at: -27, c: 16.6, wall: 0.6, y: L, pair: 'far_out'}),
     P.door('far_out', {side: 'S', at: -27, c: 20.6, wall: 0.6, y: L, pair: 'far_in'}),
-    // The crawlway from the grate to the well.
-    P.gap(-61, L, -39.7, -46, L + 1.9, -38.5, 'crawl'),
+    // The crawlway from the grate to the well: 0.9 × 1.3 m, only crouched.
+    P.gap(-61, L, -39.55, -46, L + 1.3, -38.65, 'crawl'),
     P.gap(-64, L - 0.4, -40.6, -61, L + 1.9, -37.6, 'well'),
   ]);
+  P.floor('crawl_floor', -61, -39.55, -46, -38.65, L, {in: 'crawl'});
   P.zone('cell', 'cells_zone', [-36, L, -45.4], [-3, L + 3, -36.6]);
   P.zone('mine', 'gallery_zone', [-32, L, -23.4], [-22, L + 4, 16]); P.zone('mine', 'far_zone', [-34, L, 20.6], [-20, L + 4, 45]);
   // The way down from the guards' hall: 17 m of steps between rock.
@@ -122,7 +127,7 @@ export function build() {
   P.diner('prison_diner3', -24.4, -31, {y: L, w: 2, d: 0.9, things: [['ration', 0.4, 0]]});
   P.tap('prison_tap', -36, -34, -90, {y: L, price: 0.5});
   P.terminal('prison_desk', 'prison', [-12.3, L + 1.45, -33], 'W', 'Стол заключённого', {wall: true, floor: L});
-  P.terminal('prison_vend', 'vend', [-12.3, L + 1.45, -29.6], 'W', 'Ларёк', {wall: true, floor: L});
+  P.terminal('prison_vend', 'prison', [-12.3, L + 1.45, -29.6], 'W', 'Ларёк', {wall: true, floor: L});
   P.solid('counter', [-16.4, L, -27.4], [-13, L + 1.05, -26.6], {id: 'vendor_counter', style: 'counter'});
   P.npc('prison_vendor', -14.6, -25.4, 0, 'folded', 'ларёчник', 'дядя Мих', {y: L});
   P.npc('convict_1', -31.4, -31.79, 180, 'sit', 'заключённый', 'Рыжий Эд', {y: L, seat: 'prison_diner1_1', convict: true});
@@ -140,7 +145,10 @@ export function build() {
   // The wash room: pipes, a noisy pump, the grate low in the west wall.
   P.solid('machine', [-45.6, L, -43.6], [-42.4, L + 1.9, -41.6], {id: 'wash_pump', style: 'motor'});
   P.solid('partition', [-41, L, -36], [-40.9, L + 2.1, -34], {id: 'shower_1', style: 'partition'}); P.solid('partition', [-39, L, -36], [-38.9, L + 2.1, -34], {id: 'shower_2', style: 'partition'});
-  P.spot('hatch', 'prison_grate', [-46, L + 0.95, -39.1], {normal: [1, 0, 0], size: [1.2, 1.9], tool: 'wrench', screws: 3, leaf: {min: [-46.1, L, -39.7], max: [-46, L + 1.9, -38.5]}, name: 'Решётка', leads: 'crawl'});
+  P.spot('hatch', 'prison_grate', [-46, L + 0.7, -39.1], {normal: [1, 0, 0], size: [0.9, 1.3], tool: 'wrench', screws: 3, leaf: {min: [-46.08, L, -39.55], max: [-46, L + 1.3, -38.65]}, name: 'Решётка', leads: 'crawl'});
+  // The convicts' air machine at the end of the gallery: it stops every few minutes.
+  P.solid('machine', [-23.1, L, 11.6], [-22, L + 2.1, 14.2], {id: 'air_machine', style: 'motor'});
+  P.spot('hatch', 'prison_airbox', [-23.14, L + 1.2, 12.9], {normal: [-1, 0, 0], size: [1.2, 0.8], yaw: 90, name: 'Воздушная машина'});
   P.guard('guard_corridor', -12, -38.1, 90, 'Обход коридора', {y: L, pose: 'walk', post: [-12, L, -38.1], patrol: [[-34, -38.1], [-5, -38.1]]});
   P.guard('guard_gallery', -27, -16, 180, 'Обход забоя', {y: L, pose: 'walk', post: [-27, L, -16], patrol: [[-27, -18], [-27, 13]]});
 
@@ -164,6 +172,7 @@ export function build() {
     P.door('haulage_door', {side: 'W', at: 29.5, c: -6.6, wall: 0.6, y: O}),
     P.gap(24.6, O, 20, 27.4, L - 0.4, 26, 'shaft'),
   ]);
+  P.spot('hatch', 'old_lever', [-61, O + 1.25, -35.6], {normal: [-1, 0, 0], size: [0.3, 0.5], yaw: 90, name: 'Рычаг шлюза'});
   P.zone('air', 'crawl_air', [-64, O, -40.6], [-46, L + 1.9, -37.4]);
   // The pit and its way back: steps on the west side, up to the near edge.
   P.stairs('pit_steps', -64.4, O - 4, -8.4 - 0, 'N', 0.34, {w: 1.2, rail: false, step: 0.34, run: 0.4});
@@ -202,9 +211,9 @@ export function build() {
   P.cuts.push([24.6, -12.4, 27.4, -5.2]);
 
   // The one-way drops and the jump.
-  P.drops.push({from: [-60.4, L, -39.1], to: [-62.5, O, -39]}, {from: [-63, O, -14.6], to: [-63, O, -7.4]}, {from: [-63, O, -7.4], to: [-63, O - 4, -11]});
+  P.drops.push({from: [-45.3, L, -39.1], to: [-62.5, O, -39]}, {from: [-63, O, -14.6], to: [-63, O, -7.4]}, {from: [-63, O, -7.4], to: [-63, O - 4, -11]});
   P.guard('guard_gate', 6.2, 53, 180, 'Пост ворот', {suit: true});
-  P.guard('guard_yard', 30, -14, 140, 'Обход двора', {suit: true, pose: 'walk', post: [30, 0, -14], patrol: [[34, -14], [34, 30], [-20, 34]]});
+  P.guard('guard_yard', 40, -12, 180, 'Обход двора', {suit: true, pose: 'walk', post: [40, 0, -12], patrol: [[40, -12], [40, 36], [-4, 40]]});
   for (const [x, z] of [[46, 44], [-46, -50], [46, -14], [-46, -2]]) P.mast(`mast_${x}_${z}`, x, z, 13);
   P.deco('waysign', {pos: [11, 0, 70], yaw: 180, lines: ['ТЮРЬМА «ТИШИНА»', 'Стой. Предъяви наряд.']});
   P.solid('waysign', [10.2, 0, 69.85], [11.8, 2.6, 70.15], {id: 'waysign_1', style: 'waysign', hidden: true});

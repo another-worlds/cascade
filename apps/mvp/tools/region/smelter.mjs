@@ -7,6 +7,7 @@ export function build() {
   const G = 120;
   const P = new Place('smelter', 'Литейная «Горн»', {flat: 170, radius: 166, spawn: [0, 0, 104]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
+  P.pave([-56, -6, 74, 66], [-24, 66, 62, 108], [-8, 108, 14, 121]);
 
   P.building('foundry', {box: [-46, -54, 28.6, -6], h: 23, style: 'hall'}, {
     melt_hall: {box: [-45, -53, 27.6, -7], h: 21, kind: 'hall', name: 'Плавильный зал'},
