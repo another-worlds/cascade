@@ -98,7 +98,10 @@ planet, one moon with a belt, a station over the city and a quantum jump of
   rift («раскол»), and for a sense of scale ([visual-target.md](../design/visual-target.md),
   a draft). A flat plate levelled with a ring of 1–2 km does not fit that city:
   the building pull request cuts the rift into the terrain and picks a wider
-  ring. Colour for the city itself and for the inside of the station's ring is still not decided: point 1 does not cover them.
+  ring. The same day Alex was asked whether to make the city (Lorville is its reference) and
+  the city inside the station's ring in colour, and answered «Да, в цвете». So point 1 now
+  covers these two places as well; their shape is still checked on a grey model first,
+  and everything else stays grey as before.
 - **Navigation height is apart from the station's height.** At R = 1 000 km
   a straight line between neighbouring beacons clears the surface only above
   about 414 km (MVP minimum, Astra's review 2), close to the station's 405 km;
