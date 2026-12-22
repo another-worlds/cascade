@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import {add, sub, mad, dot, dist, norm, cross, clamp} from '../../game/math.mjs';
 import {Build, M, lamp, Screen, plate, Motes, ORES, oreMat, oreGeometry, chunkMesh, noise2, rng, seedOf} from './kit.mjs';
+import {grip, PALM_Y} from '../hands/rig.mjs';
+import {TOOL_HANDS, TOOL_REST, POD} from './carry.mjs';
 
 /** Metres from the eyes to the rock that the bar reaches. */
 const REACH = 2.45;
@@ -16,7 +18,7 @@ const SEE = 5;
 /** Seconds between the reports of the bit. */
 const EVERY = 1 / 15;
 /** The tool's grip in the camera's frame at rest, and the nose before it. */
-const REST = [0.205, -0.235, -0.33], LOW = [0.27, -0.5, -0.2];
+const REST = TOOL_REST.p.toArray(), LOW = [0.27, -0.5, -0.2];
 const NOSE = 0.46;
 
 // ---------------------------------------------------------------- the tool
@@ -59,8 +61,8 @@ export function buildDrill() {
   b.tube(dark, coil, 0.0032, 200);
   // The gauge's stand: a tablet on two arms, turned to the eyes.
   const pod = new THREE.Group();
-  pod.position.set(-0.026, 0.198, 0.0);
-  pod.rotation.set(-0.36, -0.3, 0.02);
+  pod.position.set(...POD.p);
+  pod.rotation.set(...POD.r);
   const pb = new Build();
   pb.box(gra, [0.214, 0.142, 0.016], [0, 0, -0.01], [0, 0, 0], 0.01, 3);
   pb.box(shell, [0.222, 0.012, 0.02], [0, 0.071, -0.009], [0, 0, 0], 0.005, 2);
@@ -381,9 +383,9 @@ export function createDrill(R, L) {
   const sparks = new Motes(fx, 260, {size: 0.022, glow: true});
   const dust = new Motes(fx, 220, {size: 0.085, glow: false});
   const crumbs = [];
-  for (let i = 0; i < 14; i++) { const m = chunkMesh({good: 'ore_fe', id: `c${i}`, g: 90 + 60 * (i % 4)}); m.children[0].scale.multiplyScalar(0.62); m.visible = false; fx.add(m); crumbs.push({m, t: 9, v: [0, 0, 0], p: [0, 0, 0], w: 0}); }
-  const flying = []; // {id, mesh, p, v, to, t, rest}
-  L.flying = flying;
+  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(oreGeometry('ore_fe', i % 4), oreMat('ore_fe')); m.scale.setScalar(0.013 + 0.006 * (i % 4)); m.castShadow = true; m.visible = false; fx.add(m); crumbs.push({m, t: 9, v: [0, 0, 0], p: [0, 0, 0], w: 0}); }
+  const flying = []; // what falls into a box: {id, mesh, F, from, v, t, T}
+  const lands = []; // {t, at, steel}: the sound of a landing
   let fxFace = null;
 
   // ---- where the bit is
@@ -444,18 +446,27 @@ export function createDrill(R, L) {
     crumbs.forEach((q, i) => {
       const a = i * 2.4 + 1, k = l.r * (0.4 + 0.5 * Math.random());
       q.p = [e.u + Math.cos(a) * k, e.v + Math.sin(a) * k, 0.12]; q.v = [Math.cos(a) * 0.35, 0.2 + Math.random() * 0.5, 0.35 + Math.random() * 0.7]; q.t = 0; q.w = 2 + Math.random() * 5;
-      q.m.children[0].material = oreMat(F.good); q.m.children[0].geometry = oreGeometry(F.good, i % 4);
+      q.m.material = oreMat(F.good); q.m.geometry = oreGeometry(F.good, i % 4);
       q.m.visible = true;
     });
     // The chunk itself: from the wall to where the core laid it.
-    const mesh = chunkMesh({good: F.good, id: e.thing, g: e.g, kind: F.good === 'crystal' ? 'crystal' : 'chunk'});
-    fx.add(mesh);
     const to = F.f.toLocal(e.to), at = local(F, to);
     const fall = Math.max(0.1, e.v - at[1] + (e.box ? -0.32 : 0));
     // Thrown so that the moon's gravity brings it there: up a little, then down.
     const vy = 0.32, T = (vy + Math.sqrt(vy * vy + 2 * 1.62 * fall)) / 1.62;
-    const from = [e.u, e.v, 0.16];
-    flying.push({id: e.thing, mesh, F, from, v: [(at[0] - from[0]) / T, vy, (at[2] - from[2]) / T], t: 0, T, end: [at[0], at[1] + (e.box ? 0.32 : 0), at[2]], hop: 0, w: 1.6 + Math.random() * 1.6, box: e.box, whole});
+    const from = [e.u, e.v, 0.16], v = [(at[0] - from[0]) / T, vy, (at[2] - from[2]) / T];
+    lands.push({t: g.t + T, at: e.to, steel: !!e.box});
+    if (e.box) {
+      const mesh = chunkMesh({good: F.good, id: e.thing, g: e.g, kind: F.good === 'crystal' ? 'crystal' : 'chunk'});
+      fx.add(mesh); flying.push({mesh, from, v, t: 0, T, w: 1.6 + Math.random() * 1.6});
+    } else {
+      // The drawn thing of the hands' store flies the arc itself, with one small hop at the end.
+      const STEP = 1 / 30, hop = 0.34, all = T + 2 * hop / 1.62, path = [];
+      const sys = (x, y, z) => F.sys.map((o, i) => o + F.rS[i] * x + F.uS[i] * y + F.nS[i] * z);
+      for (let t = 0; t < all; t += STEP) { const h = t - T; path.push(h < 0 ? sys(from[0] + v[0] * t, from[1] + v[1] * t - 0.81 * t * t, from[2] + v[2] * t) : sys(at[0], at[1] + Math.max(0, hop * h - 0.81 * h * h), at[2])); }
+      path.push(e.to);
+      R.refresh(); R.hands?.store?.sync(); R.hands?.store?.fly(e.thing, path, STEP);
+    }
     R.sfx(whole ? 'lbBreak' : 'lbShatter', {gain: 0.75, at: add(F.sys, add(F.rS.map((x) => x * e.u), F.uS.map((x) => x * e.v)))});
     D.kick = whole ? 1 : 1.6;
     if (whole) R.toast(`${chunkName(F.good)} · ${(e.g / 1000).toFixed(1).replace('.', ',')} кг`, `чистота ${e.q} из 1000${e.box ? ' · в ящике' : ''}`, 3.2);
@@ -499,8 +510,11 @@ export function createDrill(R, L) {
       const rev = R.st.labour?.veins?.[F.key]?.rev ?? 0;
       if (!F.group || (F.rev !== rev && lookT <= 0)) { look(F); built++; lookT = 0.25; }
     }
-    D.held = holds() && !g.seated && !g.pose;
-    D.up += clamp((D.held ? 1 : 0) - D.up, -dt * 4, dt * 3.4);
+    // A movement of the hands (from a bench, onto the back) has the drill itself; after it the tool is where the hand left it.
+    bind();
+    const rig = R.hands?.rig, cur = rig?.cur, theirs = !!cur && !(cur.side < 0 && !cur.both), has = holds();
+    D.held = has && !theirs && !g.seated && !g.pose && (rig?.show ?? true);
+    if (!has || theirs) { D.up = 0; D.swap = true; } else if (D.held && D.swap) { D.up = 1; D.low = 0; D.swap = false; pose.p.copy(TOOL_REST.p); pose.q.copy(TOOL_REST.q); } else D.up += clamp((D.held ? 1 : 0) - D.up, -dt * 5, dt * 3.4);
     D.aim = D.held ? gaze() : null;
     const near = D.aim && D.aim.t <= REACH;
     const want = !!(D.held && trigger() && near);
@@ -594,10 +608,52 @@ export function createDrill(R, L) {
   // ---- drawing
   const vA = new THREE.Vector3(), vG = new THREE.Vector3(REST[0], REST[1], REST[2]), qT = new THREE.Quaternion(), mT = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
   const pose = {p: new THREE.Vector3(...REST), q: new THREE.Quaternion()};
-  const restQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0.13, 0.05));
+  D.camP = new THREE.Vector3(); D.camQ = new THREE.Quaternion();
+  const restQ = TOOL_REST.q;
   const lowQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75, 0.1, 0.08));
   const lerp = (a, b, k) => a + (b - a) * k;
-  const inv = new THREE.Quaternion();
+  const inv = new THREE.Quaternion(), kickQ = new THREE.Quaternion(), AXIS_X = new THREE.Vector3(1, 0, 0);
+
+  // ---- the arms (hands/rig.mjs): both hands stay on the tool, the left one lets go for a chunk
+  const mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), sA = new THREE.Vector3(), wL = new THREE.Vector3(), qL = new THREE.Quaternion();
+  const fist = grip(TOOL_HANDS.Rr), poseL = grip(TOOL_HANDS.Rl), poseR = {f: fist.f.map((a) => a.slice()), th: fist.th};
+  const inLeft = new THREE.Group(), UNDER = new THREE.Matrix4().makeTranslation(0, PALM_Y - 0.145, -0.07);
+  inLeft.name = 'drill:left'; inLeft.matrixAutoUpdate = false;
+  let bound = null, leftOn = 1;
+  function bind() {
+    const rig = R.hands?.rig;
+    if (!rig || bound === rig) return;
+    bound = rig; rig.root.add(inLeft);
+    const place = rig.place;
+    rig.place = (eye, camQ, dt) => { place(eye, camQ, dt); if (tool.group.visible) arms(rig, dt); else inLeft.visible = false; };
+    // The vein is what the dot is on: no outline of a thing to be put there.
+    R.hands.addFocus?.((eye, out) => { const a = D.aim; if (D.held && a) out.push({kind: 'vein', id: a.F.key, p: a.p, r: 0.3, reach: SEE + 1, bias: 0.6, sure: true, lines: () => null}); });
+  }
+  function arms(rig, dt) {
+    mA.compose(D.camP, D.camQ, ONE);
+    mB.multiplyMatrices(mA, TOOL_HANDS.right).decompose(rig.R.w, rig.R.q, sA);
+    // The first finger lies along the guard and pulls when the drill runs.
+    for (let j = 1; j < 4; j++) poseR.f[0][j] += (fist.f[0][j] * (D.on ? 0.92 : 0.5) - poseR.f[0][j]) * Math.min(1, dt * 18);
+    rig.R.bend(poseR, 1);
+    if (rig.cur && rig.cur.side < 0) leftOn = 0;
+    else {
+      leftOn = Math.min(1, leftOn + dt * 3.5);
+      const k = leftOn >= 1 ? 1 : leftOn * leftOn;
+      mB.multiplyMatrices(mA, TOOL_HANDS.left).decompose(wL, qL, sA);
+      rig.L.w.lerp(wL, k); rig.L.q.slerp(qL, k); rig.L.bend(poseL, k);
+    }
+    for (const a of [rig.R, rig.L]) { a.vis = 1; a.mesh.visible = true; a.solve(); }
+    inLeft.visible = inLeft.children.length > 0;
+    if (inLeft.visible) inLeft.matrix.multiplyMatrices(rig.L.H, UNDER);
+    rig.holder.visible = false; rig.root.visible = true;
+    rig.root.scale.setScalar(1); rig.root.updateMatrixWorld(true);
+  }
+  /** What the left hand carries to the pack: the thing's drawing, or nothing. */
+  function carry(t) {
+    for (const m of [...inLeft.children]) { m.userData.thing?.water?.material.dispose(); inLeft.remove(m); }
+    if (t) inLeft.add(chunkMesh(t));
+  }
+
   function draw(eye, camQ, dt) {
     // With no vein about it hangs low by the leg and leaves the view free.
     D.low = (D.low ?? 1) + clamp((D.vein ? 0 : 1) - (D.low ?? 1), -dt * 3, dt * 2.4);
@@ -630,9 +686,9 @@ export function createDrill(R, L) {
       vA.copy(pose.p);
       if (D.on) { vA.x += Math.sin(t * 0.21) * j; vA.y += Math.sin(t * 0.17 + 1) * j; vA.z += Math.sin(t * 0.31) * j * 1.6; }
       vA.y += sway - (1 - D.up) * 0.5; vA.z += D.kick * 0.05 * D.kick;
+      D.camP.copy(vA); D.camQ.copy(pose.q).multiply(kickQ.setFromAxisAngle(AXIS_X, D.kick * D.kick * 0.09));
       tool.group.position.copy(vA.applyQuaternion(camQ));
-      tool.group.quaternion.copy(camQ).multiply(pose.q);
-      if (D.kick > 0.01) tool.group.rotateX(D.kick * D.kick * 0.09);
+      tool.group.quaternion.copy(camQ).multiply(D.camQ);
       tool.reach(len_);
       tool.head.rotation.z = -D.spin;
       const hot = D.heat;
@@ -665,20 +721,12 @@ export function createDrill(R, L) {
       }
       q.m.position.set(...q.p);
     }
+    for (let i = lands.length - 1; i >= 0; i--) if (g.t >= lands[i].t) { R.sfx('lbThud', {gain: 0.6, steel: lands[i].steel, at: lands[i].at}); lands.splice(i, 1); }
     for (let i = flying.length - 1; i >= 0; i--) {
-      const f = flying[i];
-      f.t += dt;
-      if (f.t < f.T) {
-        const t = f.t;
-        f.mesh.position.set(f.from[0] + f.v[0] * t, f.from[1] + f.v[1] * t - 0.81 * t * t, f.from[2] + f.v[2] * t);
-        f.mesh.children[0].rotation.set(f.w * t, f.w * 0.6 * t, 0);
-      } else {
-        if (!f.down) { f.down = true; R.sfx('lbThud', {gain: 0.6, steel: !!f.box, at: add(f.F.sys, [0, 0, 0])}); f.hopV = f.box ? 0 : 0.34; }
-        // A small hop, then the thing of the core lies there.
-        const h = f.t - f.T, y = f.hopV * h - 0.81 * h * h;
-        f.mesh.position.set(f.end[0], f.end[1] + Math.max(0, y), f.end[2]);
-        if (y <= 0 && h > 0.05) { fx.remove(f.mesh); flying.splice(i, 1); L.landed?.(f.id); }
-      }
+      const f = flying[i], t = (f.t += dt);
+      f.mesh.position.set(f.from[0] + f.v[0] * t, f.from[1] + f.v[1] * t - 0.81 * t * t, f.from[2] + f.v[2] * t);
+      f.mesh.children[0].rotation.set(f.w * t, f.w * 0.6 * t, 0);
+      if (t >= f.T) { fx.remove(f.mesh); flying.splice(i, 1); }
     }
   }
 
@@ -695,9 +743,7 @@ export function createDrill(R, L) {
   }
 
   return {
-    D, faces, tool, press, wheel, step, draw, animate, prompt, trigger, holds, gaze, seamAt,
-    /** Is a thing still in the air (its resting mesh waits)? */
-    isFlying: (id) => flying.some((f) => f.id === id),
+    D, faces, tool, press, wheel, step, draw, animate, prompt, trigger, holds, gaze, seamAt, carry,
     voices(T) {
       if (D.held && (D.on || D.ext > 0.05)) {
         const load = clamp(D.energy / 85, 0, 1.15), bite = D.on && D.ext > 0.9 && D.aim ? 0.35 + 0.65 * load : 0;
