@@ -19,6 +19,7 @@ import {createNav} from './nav.mjs';
 import {createSound} from './sound.mjs';
 import {createHome} from './home.mjs';
 import {createRegion} from './region/index.mjs';
+import {createCockpit} from './cockpit/index.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
 import {sub, norm, D2R} from './game/math.mjs';
@@ -63,13 +64,15 @@ game.setWork(work);
 const region = createRegion({core, game, view, devices, work, places});
 game.setRegion(region);
 work.W.region = region;
+// The cockpit: instruments, controls, the dispatcher, the ship's answers (cockpit/*).
+const cockpit = createCockpit({core, game, view, devices, work, settings});
 g.awaitClick = !FIXED;
 addStairPanels(view.ship);
 // Help, the map and sound (Alex, 2026-12-22): context keys in the cockpit and
-// the wristband nudge when stuck (hints.mjs), the place map with targets for
-// the guide signs (nav.mjs, map.mjs).
+// the wristband nudge when stuck (hints.mjs), the wristband's apps and map
+// with the target the guide signs show (nav.mjs, wrist/).
 const hints = createHints({game, work, view, devices, persist: !FIXED});
-const nav = createNav({game, view, places, devices});
+const nav = createNav({core, game, view, places, devices, work, region, settings});
 game.setNav(nav);
 // The day starts in the apartment (showcase, Alex 2026-12-22): wake on the
 // bed, coffee, the lift down to the street (home.mjs).
@@ -163,15 +166,17 @@ function onPress(code) {
   hints.activity();
   hints.used(code);
   if (code === 'Tab') { wrist.toggle(); game.updateDevices(0, true); return; }
-  // The wristband's map page takes ↑ ↓, E, Enter and the left button (nav.mjs).
+  // While the wristband is up its panel takes the keys it knows (wrist/index.mjs).
   if (nav.press(code)) return;
   if (!g.seated) {
     if (g.pose) { region?.press(code); return; }
     if (code === 'KeyE' && game.act()) return;
     if (region?.press(code)) return;
+    if (code === 'KeyC') { g.crouch = !g.crouch; return; }
     work.press(code);
     return;
   }
+  if (cockpit.press(code)) return;
   if (work.press(code)) return;
   if (code === 'KeyY') game.stand();
   if (code === 'KeyN') game.toggleGear();
@@ -193,6 +198,7 @@ function frame(dt, {render = true} = {}) {
   game.step(dt, {walk: auto.walk, autopilot: auto.flight ? {flight: auto.flight} : null});
   work.step(dt);
   region?.step(dt);
+  cockpit.step(dt);
   nav.step();
   hints.step(dt);
   sound.update(dt);
@@ -209,6 +215,7 @@ function draw(dt, budget = 0) {
   view.place(cam.eye, cam.q, game.ship, g.t);
   work.draw(cam.eye, cam.q, dt);
   region?.draw(cam.eye, cam.q, dt);
+  cockpit.draw(cam.eye, cam.q, dt);
   wrist.update(cam.q, dt);
   game.updateDevices(dt, dt === 0);
   view.updateSky(cam.eye, budget);
@@ -332,7 +339,7 @@ window.__mvp = {
    */
   audioRender: ({seconds = 3, advance = true, dt = 1 / 30, sampleRate = 44100} = {}) =>
     sound.render({seconds, dt, sampleRate, step: advance ? (d) => frame(d, {render: false}) : null}),
-  autopilot, game, core, view, places, work, nav, hints, sound, home, region,
+  autopilot, game, core, view, places, work, nav, hints, sound, home, region, cockpit,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { showMenu(v); menuInfo(); },
   /** Press the Esc menu's «show the hints again» button. */

@@ -1,0 +1,120 @@
+// The light that reaches each corner of a model: rays from it over its half
+// of the sky against the model itself, 255 open … 0 closed. A wheel and other
+// parts that turn see only themselves; everything else sees the whole model
+// at rest. A tree of boxes keeps it to seconds.
+
+const LEAF = 6;
+
+/** Triangles of the layers that block light (not glass, not signs). */
+function solid(layers, keep) {
+  const P = [];
+  for (const [name, L] of Object.entries(layers)) {
+    if (name === 'glass' || name === 'decal') continue;
+    for (let i = 0; i < L.idx.length; i += 3) {
+      if (!keep(L.node[L.idx[i]])) continue;
+      for (let k = 0; k < 3; k++) { const v = L.idx[i + k] * 3; P.push(L.pos[v], L.pos[v + 1], L.pos[v + 2]); }
+    }
+  }
+  return new Float64Array(P);
+}
+function tree(P) {
+  const n = P.length / 9;
+  const ids = Uint32Array.from({length: n}, (_, i) => i);
+  const C = new Float64Array(n * 3);
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) C[i * 3 + a] = (P[i * 9 + a] + P[i * 9 + 3 + a] + P[i * 9 + 6 + a]) / 3;
+  const box = [], kid = []; // per node: 6 numbers; [left, right] or [−first−1, count]
+  const make = (a, b) => {
+    const me = box.length / 6;
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = a; i < b; i++) for (let k = 0; k < 9; k++) { const v = P[ids[i] * 9 + k], x = k % 3; if (v < lo[x]) lo[x] = v; if (v > hi[x]) hi[x] = v; }
+    box.push(...lo, ...hi); kid.push(0, 0);
+    if (b - a <= LEAF) { kid[me * 2] = -a - 1; kid[me * 2 + 1] = b - a; return me; }
+    const e = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], ax = e[0] > e[1] ? (e[0] > e[2] ? 0 : 2) : (e[1] > e[2] ? 1 : 2);
+    const part = Array.from(ids.subarray(a, b)).sort((p, q) => C[p * 3 + ax] - C[q * 3 + ax]);
+    ids.set(part, a);
+    const m = (a + b) >> 1;
+    const l = make(a, m), r = make(m, b);
+    kid[me * 2] = l; kid[me * 2 + 1] = r;
+    return me;
+  };
+  if (n) make(0, n);
+  return {P, ids, box: new Float64Array(box), kid: new Int32Array(kid), n};
+}
+const stack = new Int32Array(128);
+/** The nearest hit along a ray within `far`, or `far`. */
+function hit(T, ox, oy, oz, dx, dy, dz, far) {
+  if (!T.n) return far;
+  const {P, ids, box, kid} = T;
+  const ix = 1 / (dx || 1e-12), iy = 1 / (dy || 1e-12), iz = 1 / (dz || 1e-12);
+  let best = far, sp = 0;
+  stack[sp++] = 0;
+  while (sp) {
+    const m = stack[--sp], b = m * 6;
+    let t0 = (box[b] - ox) * ix, t1 = (box[b + 3] - ox) * ix; if (t0 > t1) { const t = t0; t0 = t1; t1 = t; }
+    let u0 = (box[b + 1] - oy) * iy, u1 = (box[b + 4] - oy) * iy; if (u0 > u1) { const t = u0; u0 = u1; u1 = t; }
+    if (u0 > t0) t0 = u0; if (u1 < t1) t1 = u1;
+    u0 = (box[b + 2] - oz) * iz; u1 = (box[b + 5] - oz) * iz; if (u0 > u1) { const t = u0; u0 = u1; u1 = t; }
+    if (u0 > t0) t0 = u0; if (u1 < t1) t1 = u1;
+    if (t1 < 0 || t0 > t1 || t0 > best) continue;
+    const l = kid[m * 2];
+    if (l >= 0) { stack[sp++] = l; stack[sp++] = kid[m * 2 + 1]; continue; }
+    const a = -l - 1, c = kid[m * 2 + 1];
+    for (let i = a; i < a + c; i++) {
+      const k = ids[i] * 9;
+      const ax = P[k], ay = P[k + 1], az = P[k + 2];
+      const e1x = P[k + 3] - ax, e1y = P[k + 4] - ay, e1z = P[k + 5] - az, e2x = P[k + 6] - ax, e2y = P[k + 7] - ay, e2z = P[k + 8] - az;
+      const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+      const det = e1x * px + e1y * py + e1z * pz;
+      if (det > -1e-14 && det < 1e-14) continue;
+      const inv = 1 / det, tx = ox - ax, ty = oy - ay, tz = oz - az;
+      const u = (tx * px + ty * py + tz * pz) * inv;
+      if (u < 0 || u > 1) continue;
+      const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+      const v = (dx * qx + dy * qy + dz * qz) * inv;
+      if (v < 0 || u + v > 1) continue;
+      const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+      if (t > 1e-5 && t < best) best = t;
+    }
+  }
+  return best;
+}
+
+/** {layer: Uint8Array} of the open sky at each corner. */
+export function light(layers, nodes, {fast = false, detail = 0} = {}) {
+  const out = {};
+  for (const [name, L] of Object.entries(layers)) out[name] = new Uint8Array(L.pos.length / 3).fill(255);
+  if (fast || detail === 2) return out;
+  // Which wheel a node belongs to, or −1.
+  const wheelOf = nodes.map((n) => { let k = n; while (k) { const m = /^(spin|squash)_(\d+)$/.exec(k.name); if (m) return +m[2]; k = nodes.find((x) => x.name === k.parent); } return -1; });
+  const wheels = [...new Set(wheelOf)].filter((w) => w >= 0);
+  const whole = tree(solid(layers, () => true));
+  // All wheels are alike: the first one's own light would do, but the mirror is not exact; measure each.
+  const own = new Map(wheels.map((w) => [w, tree(solid(layers, (n) => wheelOf[n] === w))]));
+  const N = detail === 0 ? 72 : 40;
+  // Directions over a half sphere, thicker round the normal (cosine).
+  const dirs = [];
+  for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, a = i * 2.399963229; const r = Math.sqrt(u); dirs.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - u)]); }
+  for (const [name, L] of Object.entries(layers)) {
+    if (name === 'glass' || name === 'decal') continue;
+    const inside = name === 'int';
+    const far = inside ? 0.75 : 0.9;
+    const res = out[name], n = L.pos.length / 3;
+    for (let i = 0; i < n; i++) {
+      const w = wheelOf[L.node[i]];
+      const T = w >= 0 ? own.get(w) : whole;
+      const nx = L.nor[i * 3], ny = L.nor[i * 3 + 1], nz = L.nor[i * 3 + 2];
+      const ox = L.pos[i * 3] + nx * 0.004, oy = L.pos[i * 3 + 1] + ny * 0.004, oz = L.pos[i * 3 + 2] + nz * 0.004;
+      // A frame round the normal.
+      const s = nz >= 0 ? 1 : -1, a = -1 / (s + nz), b = nx * ny * a;
+      const tx = 1 + s * nx * nx * a, ty = s * b, tz = -s * nx, bx = b, by = s + ny * ny * a, bz = -ny;
+      let open = 0;
+      for (const [x, y, z] of dirs) {
+        const t = hit(T, ox, oy, oz, tx * x + bx * y + nx * z, ty * x + by * y + ny * z, tz * x + bz * y + nz * z, far);
+        const k = t / far;
+        open += k >= 1 ? 1 : k * k * 0.9;
+      }
+      res[i] = Math.round(255 * Math.min(1, open / N * 1.04));
+    }
+  }
+  return out;
+}
