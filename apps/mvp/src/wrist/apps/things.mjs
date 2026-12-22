@@ -9,7 +9,7 @@ const SLOT = {hand: 'В руке', hands: 'В обеих руках', sling: 'Н
 /** What «применить» is called for a class of things. */
 const USE = {drink: 'Выпить', food: 'Съесть', med: 'Уколоть', air: 'Подключить', ammo: 'Перезарядить'};
 /** Widths: the figure with its slots, one slot, the column on the right. */
-const LEFT = 944, SW = 322, GAP = 26;
+const LEFT = 978, SW = 340, GAP = 24;
 
 export function createThingsApp(X) {
   const {m} = X;
@@ -21,7 +21,7 @@ export function createThingsApp(X) {
   function note(t) {
     const s = spec(t), full = t.ml_max ?? s.ml;
     if (full > 0) return (t.ml ?? 0) > 0 ? `${Math.round(t.ml)} из ${full} мл` : 'пусто';
-    if (Number.isFinite(t.charge)) return `заряд ${Math.round(t.charge)}`;
+    if (Number.isFinite(t.charge) && ['weapon', 'ammo', 'tool'].includes(t.class ?? s.class)) return `заряд ${Math.round(t.charge)}`;
     if (t.good) return m.good(t.good).name;
     if (Number.isFinite(t.quality)) return `качество ${Math.round(t.quality)}`;
     return `${kg(t.g ?? s.g ?? 0)} · ${litres(t.vol ?? s.vol ?? 0)}`;
@@ -92,10 +92,10 @@ export function createThingsApp(X) {
     if (on || hv) ui.rect(x, y + 2, w, h - 4, on ? C.cyanSoft : C.card2, 10);
     if (on) ui.frame(x, y + 2, w, h - 4, C.cyan, 2, 10);
     if (!t) { ui.circle(x + 32, y + h / 2, 9, C.faint, false, 2); ui.field(x, y, w, h, () => ui.text(empty, x + 62, y + h / 2 + 10, T.xs, C.faint, {weight: 500})); return; }
-    icon(ui.ctx, thingIcon(t.class ?? spec(t).class), x + 32, y + h / 2, 36, on ? C.cyan : C.soft, 1.9);
+    icon(ui.ctx, thingIcon(t.class ?? spec(t).class), x + 30, y + h / 2, 36, on ? C.cyan : C.soft, 1.9);
     ui.field(x, y, w, h, () => {
-      ui.text(t.name ?? spec(t).name, x + 62, y + h / 2 - 5, T.xs, C.text, {weight: 600, max: w - 72});
-      const s = note(t); ui.text(s, x + 62, y + h / 2 + 28, T.xs, t.stolen ? C.red : s === 'пусто' ? C.amber : C.dim, {weight: 500, max: w - 72});
+      ui.text(t.name ?? spec(t).name, x + 58, y + h / 2 - 5, T.xs, C.text, {weight: 600, max: w - 64});
+      const s = note(t); ui.text(s, x + 58, y + h / 2 + 28, T.xs, t.stolen ? C.red : s === 'пусто' ? C.amber : C.dim, {weight: 500, max: w - 64});
     });
   }
 
@@ -134,7 +134,7 @@ export function createThingsApp(X) {
       }
       if (sel && !all(p).some(([id]) => id === sel)) sel = null;
       // The suit in the middle; what hangs on it to the left, the belt and the weight to the right.
-      const k = 1.04, cx = b.x + LEFT / 2, fy = b.y + 58;
+      const k = 0.96, cx = b.x + LEFT / 2, fy = b.y + 70;
       figure(ui, cx, fy, k, p);
       const pt = (x, y) => [cx + x * k, fy + y * k];
       slot(ui, b.x, b.y, 'back', SLOT.back, p.back, pt(-94, 152));

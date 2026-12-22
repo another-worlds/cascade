@@ -8,6 +8,7 @@ import {C, T, RAIL, HEAD, FOOT, PW, PH, alpha, tone, icon, nodeIcon, goodIcon, d
 import {createSurface, FILTERS, DANGER} from '../map/surface.mjs';
 import {createSystemMap, GAP, MS} from '../map/system.mjs';
 import {createRelief, EXTENT} from '../map/relief.mjs';
+import {createMini} from '../map/mini.mjs';
 import {MODE} from '../../game/frames.mjs';
 import {qrot} from '../../game/math.mjs';
 
@@ -31,10 +32,11 @@ export function createMapApp(X) {
   const relief = R?.geo ? createRelief({core: m.core, geo: R.geo}) : null;
   const surface = createSurface({m, relief});
   const system = createSystemMap({core: m.core});
+  const mini = createMini({m, relief});
   const cam = {base: null, cx: 0, cz: 0, k: 1, kT: 1, a: null, pan: null, follow: true, moved: -9};
   let layer = 'traffic', filter = 'all', items = [], itemsKey = '', lastScale = '', sel = -1, itemsT = -9;
   let trans = null, drag = null, snap = null, safe = false, pin = null, here = null;
-  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], tipNow = null;
+  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], tipNow = null, stripW = 620;
   const view = {
     base: null, cx: 0, cz: 0, k: 1, rect: RECT,
     px: (x, z) => [RECT.x + RECT.w / 2 + (x - view.cx) * view.k, RECT.y + RECT.h / 2 + (z - view.cz) * view.k],
@@ -242,6 +244,7 @@ export function createMapApp(X) {
       const me = here?.place === id ? here.local : null;
       for (const it of list) {
         if (filter !== 'all' && it.cat !== filter && !(filter === 'water' && it.kind === 'vend')) continue;
+        it.name = it.name.replace(` «${m.placeShort(id)}»`, '') || it.name;
         it.at = surface.toBase(id, cam.base, it.pos[0], it.pos[2]);
         it.d = me ? Math.hypot(it.pos[0] - me[0], it.pos[2] - me[2]) : null;
         it.color = it.id === 'ship' ? C.green : {water: '#4fd6ff', trade: '#f2c230', work: '#ff9a4d', rest: '#b9a5ff', order: '#ff8f84', move: '#b9cdd6'}[it.cat] ?? C.soft;
@@ -390,9 +393,7 @@ export function createMapApp(X) {
   function drawSystem(ui) {
     const c = ui.ctx, S = game.ship;
     system.drawStill(ui, view, g.t);
-    for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 0, C.soft, {sides: 'd', back: false, weight: 500}); }
-    const [ax, ay] = view.px((1750 + GAP - 760 * MS) / 2, 0);
-    if (!off(ax, ay, 0) && (GAP - 760 * MS - 1750) * view.k > 40) label(ui, '60 000 км', ax, ay, 14, C.dim, {sides: 'ud', back: false, weight: 500});
+    for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 24, C.soft, {sides: 'd', back: false, weight: 500}); }
     const mine = system.flat(here.eye), at = view.px(mine[0], mine[1]);
     mineAt(mine);
     const picked = items.find((i) => i.dest === g.dests[g.sel]?.id), cu = cur();
@@ -430,10 +431,21 @@ export function createMapApp(X) {
       if (it.kind === 'beacon' && !on && view.k < 0.62) continue;
       label(ui, it.name, x, y, it.kind === 'beacon' ? 24 : 31, on ? C.cyan : it.kind === 'beacon' ? C.dim : C.text, {sides: {settlement: 'lud', outpost: 'dlr', station: 'udr', city_approach: 'dlr', belt_station: 'dlu'}[it.id] ?? 'rldu', force: on || it.kind !== 'beacon', weight: it.kind === 'beacon' ? 500 : 600});
     }
+    // How far the two bodies are, where the names left room for it.
+    const [ax, ay] = view.px((1750 + GAP - 760 * MS) / 2, 0);
+    if (!off(ax, ay, 0) && (GAP - 760 * MS - 1750) * view.k > 40) for (const gap of [14, 62, 104, 146]) if (label(ui, '60 000 км', ax, ay, gap, C.dim, {sides: 'ud', back: false, weight: 500})) break;
     me(ui, mine, null, 13);
   }
 
   // ---------------------------------------------------------------- drawing: the ground
+  /** One line about a node under the cursor: the trouble, or its lowest stock, or how far it is. */
+  function nodeTip(it) {
+    const n = it.node, low = n?.stocks.find((s) => s.need);
+    if (n?.why) return cap1(n.why);
+    if (layer === 'stock' && low) return `${cap1(m.good(low.good).short)}: ${Math.round(low.have)} из ${Math.round(low.cap)}`;
+    if (layer === 'work' && n?.jobs.length) return n.jobs[0].title;
+    return Number.isFinite(it.d) ? fmt(it.d) : '';
+  }
   /** Three small bars under a node: what it is short of. */
   function drawStocks(ui, x, y, n) {
     const list = n.stocks.filter((s) => s.need || s.k < 0.25).slice(0, 3), w = 92;
@@ -472,7 +484,8 @@ export function createMapApp(X) {
       if (view.k > 0.14) roadNames(ui);
       for (const [it, i, x, y] of hits) {
         const node = it.kind === 'node', r = node ? 25 : 19;
-        const on = hotItem(ui, i, x, y, Math.max(24, r + 3)) || i === sel;
+        const over = hotItem(ui, i, x, y, Math.max(24, r + 3)), on = over || i === sel;
+        if (over && i !== sel) tip(x, y, it.node?.name ?? it.name, nodeTip(it));
         if (it.status === 'captured' || it.status === 'stopped') badge(c, x, y, r + 8, alpha(C.red, 0.35 + 0.25 * Math.sin(t * 3)), 'rgba(0,0,0,0)', 5);
         badge(c, x, y, r, i === sel ? C.cyan : on ? C.text : it.color);
         icon(c, it.icon, x, y, r * 1.36, i === sel ? C.cyan : node ? C.text : it.color, 1.9);
@@ -629,8 +642,9 @@ export function createMapApp(X) {
     const t = m.target;
     if (!t || scale() === 'system') return;
     const y = RECT.y + 82, x = RECT.x + 16, left = m.route ? X.left() : 0;
-    const d = m.route ? `${fmt(left)} · ${span(X.routes.time({len: left, off: Math.min(m.route.off, left)}, X.riding()))}` : fmt(m.distTo(t) ?? NaN);
-    const dw = ui.measure(d, T.xs, 550), w = Math.min(620, ui.measure(t.name, T.xs, 650) + dw + 152);
+    const ride = X.riding(), d = m.route ? `${fmt(left)} · ${ride ? '' : 'пешком '}${span(X.routes.time({len: left, off: Math.min(m.route.off, left)}, ride))}` : fmt(m.distTo(t) ?? NaN);
+    const dw = ui.measure(d, T.xs, 550), w = Math.min(RECT.w - 112, ui.measure(t.name, T.xs, 650) + dw + 152);
+    stripW = w;
     ui.rect(x, y, w, 50, GLASS, 10); ui.frame(x, y, w, 50, alpha(C.route, 0.55), 1.5, 10);
     icon(ui.ctx, 'target', x + 27, y + 25, 28, C.route, 2);
     ui.field(x, y, w, 50, () => {
@@ -750,7 +764,7 @@ export function createMapApp(X) {
       if (c.status) {
         const col = tone(c.status);
         ui.circle(px + 9, ly + 20, 8, col);
-        ui.text(`${cap1(STATUS[c.status] ?? c.status)}${c.why ? `: ${c.why}` : ''}`, px + 28, ly + 30, T.xs, col, {weight: 600, max: pw - 28});
+        ui.text(cap1(c.why || STATUS[c.status] || c.status), px + 28, ly + 30, T.xs, col, {weight: 600, max: pw - 28});
         ly += 46;
       }
       if (c.text) { ui.wrap(c.text, px, ly + 26, pw, T.xs, C.soft, {weight: 450, lines: 3, lh: 1.26}); ly += textLines(c.text) * 37 + 6; }
@@ -782,7 +796,7 @@ export function createMapApp(X) {
     // What lies over the map (the chips, the buttons, the strip, the layers, the scale) is taken for the labels.
     const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
     occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + 188]];
-    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + 644, RECT.y + 140]);
+    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + 140]);
     if (sc === 'district') occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]);
     if (sc !== 'system') occ.push([R1 - 190, B1 - 62, R1, B1]);
     c.save(); c.beginPath(); c.rect(RECT.x, RECT.y, RECT.w, RECT.h); c.clip();
@@ -855,7 +869,7 @@ export function createMapApp(X) {
     hints: () => (scale() === 'system' ? 'E — цель прыжка · колесо — масштаб' : 'E — вести · колесо — масштаб · F — где я'),
     // ---- for the shell (nav.mjs), the checks and the other apps
     get items() { refresh(); return items; }, get sel() { return sel; }, set sel(i) { sel = i; },
-    lead, setTarget, clearTarget, route, show, setScale, scale, zoom, enter, cam, view, surface, relief, system, look, centre, choose, openHere,
+    mini, lead, setTarget, clearTarget, route, show, setScale, scale, zoom, enter, cam, view, surface, relief, system, look, centre, choose, openHere,
     get here() { return here ?? look(); }, get layer() { return layer; }, set layer(v) { layer = v; X.dirty(); },
     get filter() { return filter; }, set filter(v) { filter = v; refresh(true); X.dirty(); },
     rect: RECT,

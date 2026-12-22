@@ -44,7 +44,7 @@ export function createHomeApp(X) {
     const tw = ui.text(big, x + 58, y + 52, T.xl, bad ? col : C.text, {weight: 600});
     if (unit) ui.text(unit, x + 64 + tw, y + 52, T.s, C.dim, {weight: 500});
     ui.bar(x, y + 78, w, 10, k, col, C.track);
-    ui.text(name, x, y + 122, T.xs, bad ? col : C.dim, {weight: 500, max: w});
+    ui.text(name, x, y + 119, T.xs, bad ? col : C.dim, {weight: 500, max: w});
   }
   function suit(ui, x, y, w, h) {
     const p = m.person();
@@ -59,7 +59,13 @@ export function createHomeApp(X) {
   }
 
   function where(ui, x, y, w, h) {
-    const p = m.where();
+    const p = m.where(), map = X.dev.map, hh0 = map.look();
+    // The ground round the reader, dark on the left where the words are.
+    const base = p.xz ? 'district' : p.place && !p.aboard ? p.place : null;
+    if (base) {
+      const at = p.xz ?? [hh0.local[0], hh0.local[2]], head = p.xz ? hh0.head : hh0.lhead, k = p.place ? (p.room ? 3.2 : 1.35) : 0.13;
+      map.mini(ui, {x, y, w, h}, {base, at, k, here: p.place, feet: hh0.feet, level: p.place ? map.surface.levelOf(p.place, p.place, hh0.feet) : 0, me: {at, head}, dim: [0.93, 0.28], shift: [0.76, 0.5], radius: 16});
+    }
     const top = X.card(ui, {x, y, w, h, title: 'Вы здесь', icon: 'pin', id: 'home:where', onPress: () => X.go('map', {})});
     ui.field(x, y, w, h, () => {
       const hh = ui.wrap(p.title, x + 24, top + 32, w - 48, T.m, C.text, {weight: 650, lines: 2, lh: 1.16});
@@ -87,10 +93,10 @@ export function createHomeApp(X) {
   }
 
   function messages(ui, x, y, w, h) {
-    const list = m.messages(3);
+    const fit = Math.max(1, Math.floor((h - 72) / 74)), list = m.messages(Math.min(3, fit));
     const top = X.card(ui, {x, y, w, h, title: 'Сообщения', icon: 'comm', right: m.unread ? `новых: ${m.unread}` : null, rightColor: C.cyan});
     if (!list.length) { ui.text('Пока тихо', x + 24, top + 34, T.m, C.soft, {weight: 600}); ui.text('Сюда приходят вести округа, оплата и новые шаги заданий.', x + 24, top + 80, T.xs, C.dim, {weight: 450, max: w - 48}); return; }
-    const rh = (h - 78) / 3;
+    const rh = Math.min(86, (h - 76) / Math.min(3, fit));
     list.forEach((e, i) => {
       const ry = top - 4 + i * rh;
       const hv = ui.hot({id: `home:msg${i}`, x: x + 10, y: ry, w: w - 20, h: rh - 4, onPress: () => X.go('comm', {key: e.key}), hint: 'прочитать'});
@@ -138,14 +144,14 @@ export function createHomeApp(X) {
     open() { X.dirty(); },
     draw(ui, b) {
       const a = alarm(ui, b.x, b.y, b.w), y = b.y + a, rw = b.w - L - GAP;
-      const h1 = 262 - a * 0.35, h2 = 214 - a * 0.1, h3 = b.h - a - h1 - h2 - GAP * 2;
+      const h1 = 284 - a * 0.35, h2 = 208 - a * 0.1, h3 = b.h - a - h1 - h2 - GAP * 2;
       task(ui, b.x, y, L, h1); where(ui, b.x + L + GAP, y, rw, h1);
       suit(ui, b.x, y + h1 + GAP, L, h2); wallet(ui, b.x + L + GAP, y + h1 + GAP, rw, h2);
       messages(ui, b.x, y + h1 + h2 + GAP * 2, L, h3); standing(ui, b.x + L + GAP, y + h1 + h2 + GAP * 2, rw, h3);
     },
     sig() {
-      const p = m.person(), w = m.where(), t = m.trackedTask();
-      return `${Math.round(p.health)}|${Math.round(p.water ?? -1)}|${Math.round((p.air ?? 0) / 30)}|${p.breathing}|${w.title}|${w.sub}|${t?.id}|${t?.now?.text}|${Math.round((t?.target ? m.distTo(t.target) ?? 0 : 0) / 5)}|${m.feed.length}|${Math.floor(m.t / 20)}|${m.law().status}|${m.target ? Math.round(X.left() / 5) : ''}`;
+      const p = m.person(), w = m.where(), t = m.trackedTask(), hd = m.heading(), at = w.xz ?? w.eye;
+      return `${Math.round(p.health)}|${Math.round(p.water ?? -1)}|${Math.round((p.air ?? 0) / 30)}|${p.breathing}|${w.title}|${w.sub}|${t?.id}|${t?.now?.text}|${Math.round((t?.target ? m.distTo(t.target) ?? 0 : 0) / 5)}|${m.feed.length}|${Math.floor(m.t / 20)}|${m.law().status}|${m.target ? Math.round(X.left() / 5) : ''}|${Math.round(Math.atan2(hd[1], hd[0]) * 9)}|${Math.round(at[0] / 2)}|${Math.round(at[1] / 2)}`;
     },
   };
 }
