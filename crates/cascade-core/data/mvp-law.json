@@ -1,0 +1,62 @@
+{
+  "see": {"light_m": 35, "dark_m": 12, "angle_deg": 120, "notice_s": 0.5, "window_s": 3, "name_s": 3, "lost_s": 3, "car_k": 2, "camera_m": 25, "camera_deg": 90, "mast_m": 32},
+  "report": {"npc": 12, "driver": 12, "guard": 2, "squad": 2, "camera": 4},
+  "link": {"relay": "relay", "relay_m": 4200, "own_m": 1200, "own": ["garrison", "prison"]},
+  "crimes": {
+    "trespass": {"name": "Вход в закрытую зону", "short": "закрытая зона", "level": 1, "fine": 25, "rep": -10},
+    "theft": {"name": "Кража", "short": "кража", "level": 1, "fine": 30, "rep": -30},
+    "assault": {"name": "Нападение", "short": "нападение", "level": 1, "fine": 40, "rep": -20},
+    "gunfire": {"name": "Стрельба в посёлке", "short": "стрельба", "level": 1, "fine": 80, "rep": -40},
+    "threat": {"name": "Угроза оружием", "short": "угроза оружием", "level": 1, "fine": 60, "rep": -30},
+    "damage": {"name": "Порча чужого имущества", "short": "порча имущества", "level": 1, "fine": 80, "rep": -40},
+    "corridor": {"name": "Выход из коридора посадки", "short": "коридор посадки", "level": 1, "fine": 50, "rep": -10},
+    "resist": {"name": "Неподчинение патрулю", "short": "неподчинение", "level": 2, "fine": 60, "rep": -20},
+    "car_theft": {"name": "Угон машины", "short": "угон", "level": 2, "fine": 120, "rep": -60},
+    "relay": {"name": "Поломка ретранслятора", "short": "ретранслятор", "level": 2, "fine": 150, "rep": -60},
+    "wound": {"name": "Ранение", "short": "ранение", "level": 2, "fine": 150, "rep": -100},
+    "murder": {"name": "Убийство", "short": "убийство", "level": 3, "fine": 0, "rep": -300},
+    "escape": {"name": "Побег из «Тишины»", "short": "побег", "level": 2, "fine": 0, "rep": -50}
+  },
+  "due_s": 900, "late_k": 2, "small_for_2": 3,
+  "hush_pct": 150, "talk_m": 2.8, "threat_m": 5, "threat_rep": -30, "warn_s": 60,
+  "zone_step_s": 5, "zone_free_rep": 200,
+  "surrender_pct": 25,
+  "sentence": {"two": 480, "three": 900, "extra": 60, "cap": 1200},
+  "patrol": {
+    "cars": 2, "speed": 14, "call": 24, "off": 13, "far_m": 1100, "gap_m": 22, "see_m": 110, "dark_m": 75, "order_m": 70, "stop_m": 9,
+    "order_s": [15, 10, 8], "check_s": 5, "still_s": 3, "fire_m": 75, "fire_s": 1.1, "foot_dmg": 9, "wheel_dmg": 34, "down_health": 30,
+    "foot_s": 60, "car_s": 90, "lose_s": 12, "alarm_s": 25,
+    "walk": 1.7, "cuff_s": 3, "ride_s": 170, "ride_v": [24, 38]
+  },
+  "links": {
+    "kupol": {"garrison": 30, "pereval": 20, "free": 10, "rust": -15},
+    "pereval": {"kupol": 20, "garrison": 15, "free": -10, "rust": -15},
+    "garrison": {"kupol": 25, "pereval": 10, "rust": -25},
+    "free": {"kupol": 10, "pereval": -10},
+    "rust": {"garrison": -25, "kupol": -10, "pereval": -10}
+  },
+  "accounts": {"kupol": "n:settlement", "pereval": "n:hub", "garrison": "n:garrison", "free": "n:camp", "rust": "n:raiders"},
+  "ranks": [
+    {"from": -1000, "price": 1.25, "gives": "не торгуют, нарядов не дают, ворота закрыты"},
+    {"from": -300, "price": 1.1, "gives": "цены выше на 10 %, машину в аренду не дают"},
+    {"from": -50, "price": 1.0, "gives": "обычные цены"},
+    {"from": 50, "price": 0.95, "gives": "скидка 5 %"},
+    {"from": 200, "price": 0.93, "gives": "скидка 7 %, открыты служебные помещения"},
+    {"from": 450, "price": 0.9, "gives": "скидка 10 %, доверяют конвои"},
+    {"from": 800, "price": 0.85, "gives": "скидка 15 %, штраф первого раза прощают"}
+  ],
+  "witness": {
+    "npc": ["Эй! Я всё видел!", "Стой! Это не твоё!", "Гарнизон, приём. Тут нарушение."],
+    "driver": ["База, это водитель. Видел нарушение."],
+    "guard": ["Стоять! Пост вызывает патруль."],
+    "squad": ["Патруль видит нарушение."],
+    "camera": ["Камера записала нарушение."],
+    "paid": ["Ладно. Я ничего не видел.", "Договорились. Меня здесь не было."],
+    "scared": ["Не надо! Молчу, молчу."]
+  },
+  "ride": [
+    {"at": 0.06, "who": "Сержант Рид", "text": "Записано: {what}. Срок — {min} мин. Работа его сокращает."},
+    {"at": 0.4, "who": "Рядовой Чен", "text": "В забое платят временем: сдал руду — минус минута. Не спорь с караулом."},
+    {"at": 0.74, "who": "Рядовой Чен", "text": "И в душевой не шуми. Решётка там на трёх винтах, третий год заявку пишем."}
+  ]
+}

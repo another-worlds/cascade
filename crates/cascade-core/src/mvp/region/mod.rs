@@ -219,6 +219,7 @@ impl World {
         if !self.region.on {
             return None;
         }
+        self.law_wake();
         let p = &mut self.region.person;
         p.water = p.water.max(55.0);
         p.air_s = p.air_max_s;
