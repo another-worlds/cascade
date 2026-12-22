@@ -9,6 +9,7 @@ short note marked «закрыто».
 
 | Brief | For | Status |
 | --- | --- | --- |
+| [2026-12-22-first-delivery.md](2026-12-22-first-delivery.md) | The first brief in the new form: delivering someone else's cargo, brief 02 of the MVP on two pages (Russian) | a sample, waits for the OK of Alex and Misha |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
 | [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А (Russian) | **closed**, 2026-12-22; a short note |
 
@@ -23,7 +24,9 @@ the game writes "none" in parts 2, 3 and 6.
    player or Alex gets when it is done.
 2. **The pillar and the scene.** The pillar of [../vision.md](../vision.md) the
    work moves, and the answer to its question. Then the scene in 3 to 5 sentences:
-   what the player does by hand and what they see happen.
+   what the player does by hand and what they see happen. Put one to three
+   pictures in the brief, stored in the repository with their author (Alex,
+   2026-12-20: «Скриншоты внутрь или арты внутрь ТЗ»).
 3. **The links to the world.** Where the thing came from, where the result goes,
    who else will notice, and by what the player sees the result: a device, a
    sound, behaviour. If nobody notices, the work is not connected yet: say so.
@@ -34,12 +37,16 @@ the game writes "none" in parts 2, 3 and 6.
    [../decisions/](../decisions/README.md).
 6. **Practice.** Up to three reviews (ПВ-NNN) from
    [../research/](../research/README.md), each with one to three lines of its «what
-   we take». Whoever does the task reads these lines, not the whole review. An
-   example is inspiration, never a spec.
+   we take»; for the MVP take the lines from
+   [ПВ-046](../research/2026-12-22-what-holds-for-the-mvp.md). Whoever does the
+   task reads these lines, not the whole review. An example is inspiration, never
+   a spec.
 7. **Done means.** What can be checked: the checks of `AGENTS.md`, the rule checks,
    and how Alex can check it (a page, a place on the route, what to try).
 8. **Do not touch.** Files, branches and hot spots that are out of scope.
 9. **If stuck.** Who answers, or that nobody does, and what to do then.
+
+A filled example: [2026-12-22-first-delivery.md](2026-12-22-first-delivery.md).
 
 Template:
 
