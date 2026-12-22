@@ -15,7 +15,7 @@ pass moved a world-space facade pattern.
 
 ## Decision
 
-Apply [PLAY](../rules/playability.md) to player-facing tasks and surface it
+Apply [PLAY](https://github.com/another-worlds/cascade/blob/3f82f922fd6d6a29d6959545976e9f37362992e8/docs/rules/playability.md) to player-facing tasks and surface it
 in the common agent rules, brief format and PR review. Track separate
 evidence for regressions a script can detect and behavior that requires an
 uncoached player. Use the existing route and debugger for real state

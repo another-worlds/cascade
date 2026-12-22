@@ -61,3 +61,4 @@ stay as a record.
 | [0050](0050-install-profiles-per-bay.md) | Install profiles per bay: hub, port, frontier | accepted, 2026-12-16 |
 | [0051](0051-every-document-in-the-repository.md) | Every Cascade document lives in the repository, in full | accepted, 2026-12-20 |
 | [0052](0052-the-planet-in-colour-at-star-citizen-scale.md) | The planet, moon, belt and station in colour, at Star Citizen's scale | accepted, 2026-12-20, on Alex's word |
+| [0055](0055-closed-documents-live-in-git.md) | Closed documents live in git history; DEPTH and PLAY are closed | accepted, 2026-12-22 |

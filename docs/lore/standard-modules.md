@@ -2,8 +2,8 @@
 
 Status: **frozen draft**, 2026-12-14. Frozen until the greybox needs names or
 texts for the world. This is a description of the world, not a rule
-of the game; the rules are DEPTH-1 to DEPTH-3 in
-[../rules/depth.md](../rules/depth.md). Source: the section «Лор: почему
+of the game; the rule is the principle «Глубина по желанию» in
+[../vision.md](../vision.md). Source: the section «Лор: почему
 первый слой прост» of the Claude page «Cascade: демонстрация слоёв глубины»,
 https://claude.ai/artifact/7EeUh1qVWGHCP4MGAgkLEA.
 
