@@ -1224,11 +1224,17 @@ impl World {
         }
     }
 
-    /// The player died by the patrol's hands: they wake a prisoner (EX-4: a
-    /// death ends in a bed). Called before the bed is chosen.
+    /// The player died by the patrol's hands or on the run before its eyes:
+    /// they wake a prisoner (EX-4: a death ends in a bed). Called before the
+    /// bed is chosen.
     pub(crate) fn law_wake(&mut self) {
         let l = &self.region.law;
-        let near = l.patrol.hurt_t.is_some_and(|t| self.t - t < 120.0);
+        let p = &l.patrol;
+        let near = match p.state.as_str() {
+            "order" | "chase" | "arrest" => self.t - p.seen_t < 20.0,
+            "board" | "ride" => true,
+            _ => false,
+        } || p.hurt_t.is_some_and(|t| self.t - t < 120.0);
         if l.level < 2 || !near || self.prison_holds() {
             return;
         }

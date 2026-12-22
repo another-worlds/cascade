@@ -432,6 +432,26 @@ fn who_flees_across_the_open_ground_is_caught_up_and_stopped() {
 }
 
 #[test]
+fn who_dies_on_the_run_wakes_a_prisoner() {
+    let mut w = World::new(205);
+    let rover = stolen_rover(&mut w);
+    run(&mut w, 14.0);
+    let mut t = 0.0;
+    while w.region.law.patrol.state != "order" && t < 200.0 {
+        run(&mut w, 0.5);
+        t += 0.5;
+    }
+    let at = w.region.fleet.cars[rover].pos;
+    w.hurt_player("удар", 1_000, at);
+    assert_eq!(w.region.law.status, "prison", "after {t:.0} s");
+    assert_eq!(w.region.law.sentence_s, 480, "nobody gave up");
+    assert!(w.prison_holds());
+    let bed = w.facts.iter().rfind(|f| f.kind == "death").unwrap();
+    let place = bed.data["bed"]["place"].as_str().unwrap_or_default();
+    assert_eq!(place, "prison", "{}", bed.data);
+}
+
+#[test]
 fn an_escape_is_a_record_that_only_the_register_forgets() {
     let mut w = World::new(205);
     let p = eyes(&w, "prison", [0.0, 0.0, 100.0]);
