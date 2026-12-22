@@ -11,9 +11,10 @@ export function build() {
   // from the field to the road without a step (0.7 m at 640 m before).
   P.extra = (base) => ({flatten: {...base.flatten, height: Math.round((base.ground - 0.06) * 1000) / 1000, plane: true}});
   P.spot('gate', 'gate', [0, 0, 760], {yaw: 34});
+  P.pave([-150, 546, -76, 622], [-102, 622, -76, 640]); P.lane(9.4, [[0, 760], [-87.6, 634.4]]); P.lane(12, [[0, 640], [0, 760]]);
   for (const [i, x] of [-122, -111].entries()) {
     const way = roundPath([[1.9, 758.7], [-85, 634], [-85, 550], [x, 550], [x, 588]]);
-    const out = roundPath([[x, 588], [x, 612 + i * 3], [-1.9, 761.3]]);
+    const out = roundPath([[x, 588], [x, 605 + i * 3], [-94, 622], [-85.1, 643], [-1.9, 761.3]]);
     P.dock(`dock_${i + 1}`, x, 588, way, out);
   }
   for (const [i, x] of [-127.6, -116.5].entries()) P.solid('island', [x - 1.1, 0, 577], [x + 1.1, 0.16, 599], {id: `yard_island_${i + 1}`, style: 'kerb'});
@@ -26,7 +27,7 @@ export function build() {
   P.solid('column', [-116.9, 0.16, 582.6], [-116.1, 5.3, 583.4], {id: 'yard_filler', style: 'column'});
   P.deco('fillarm', {id: 'loader_2', pos: [-111, 5, 583], side: -1});
   P.solid('tank', [-142.5, 0, 566], [-137.5, 4.6, 571], {id: 'yard_tank', style: 'tank', good: 'water', number: 1});
-  P.deco('pipes', {id: 'yard_pipes', runs: [[[-140, 0.4, 571], [-140, 0.4, 574], [-116.5, 0.4, 574], [-116.5, 0.4, 582.6]]], r: 0.12, legs: false});
+  P.deco('pipes', {id: 'yard_pipes', runs: [[[-140, 0.4, 571], [-140, 0.4, 574], [-116.5, 0.4, 574], [-116.5, 0.4, 582.6]]], rad: 0.12, legs: false});
   P.solid('pipe', [-137.5, 0, 573.8], [-128.8, 0.3, 574.2], {id: 'yard_pipe_guard', style: 'kerb'});
   // A shelter with the board and the exchange, crates beside the first bay.
   P.solid('wall', [-148, 0, 593.4], [-137, 3.3, 594], {id: 'yard_back', style: 'garagewall'});

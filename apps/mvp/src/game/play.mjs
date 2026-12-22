@@ -367,7 +367,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     void before;
 
     updateFrames();
-    extras.region?.vehicles.moved?.();
+    extras.region?.vehicles.moved?.(dt);
 
     // The apartment's lift and door move (and the car carries the body).
     extras.home?.step(dt);
@@ -375,7 +375,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (g.anim) stepAnim(dt);
     else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
     else if (!g.seated) {
-      const intent = ext.walk ?? (g.menuOpen ? {} : walkIntent());
+      const intent = ext.walk ?? (g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
+      if (g.crouch && (intent.jump || intent.run)) g.crouch = false;
       const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
       const p0 = body.pos.slice();
       stepBody(body, dt, intent, env);
@@ -418,7 +419,9 @@ export function createGame({core, places, view, devices, settings, params}) {
   function walkIntent() {
     const k = g.keys;
     const ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
-    return {fwd: ax('KeyW', 'KeyS'), right: ax('KeyD', 'KeyA'), run: k.has('ShiftLeft') || k.has('ShiftRight'), jump: k.has('Space')};
+    // Reading the band: slowly, no running.
+    if (devices.wrist.open) return {fwd: ax('KeyW', 'KeyS') * 0.6, right: ax('KeyD', 'KeyA') * 0.6, crouch: !!g.crouch};
+    return {fwd: ax('KeyW', 'KeyS'), right: ax('KeyD', 'KeyA'), run: k.has('ShiftLeft') || k.has('ShiftRight'), jump: k.has('Space'), crouch: !!g.crouch && !k.has('Space')};
   }
 
   /** Height of the gear over the nearest pad (within 60 m sideways) or the ground. */
@@ -436,6 +439,7 @@ export function createGame({core, places, view, devices, settings, params}) {
 
   // ---- mouse look on foot
   function look(dx, dy) {
+    if (devices.wrist.look?.(dx, dy)) return; // the raised band: the mouse moves the cursor on its panel
     const sens = settings.sens ?? 1, inv = settings.invertY ? -1 : 1;
     if (g.seated || g.anim) { g.mouse.dx += dx; g.mouse.dy += dy; return; }
     if (g.pose) {
@@ -479,10 +483,13 @@ export function createGame({core, places, view, devices, settings, params}) {
         a = d ? `Квант: ${d.name} · ${fmtDist(dist(d.pos, s.pos))}` : 'Квант: выберите цель колесом мыши';
         b = g.lastReason ? g.lastReason : d ? 'удерживайте B — прыжок' : '';
       } else if (s.mode === MODE.landed && ship.state.stair > 0.01) { a = 'Трап поднимается'; }
-    } else if (g.t < g.hintUntil && g.movedSinceStart < 25) {
+    } else if (g.t < g.hintUntil && g.movedSinceStart < 25 && !extras.region?.vehicles.riding) {
       a = 'WASD — идти · мышь — смотреть · E — действовать';
       b = '1 — мультитул · Tab — браслет · Esc — меню';
     }
+    // News of a story, a voice on the radio: only where nothing else is written.
+    const news = g.awaitClick ? null : extras.region?.story.line?.(!a);
+    if (news) { a = news.a; b = news.b; }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
     if (g.nudge && !g.seated) { if (!a) a = g.nudge; else b = g.nudge; }
@@ -492,7 +499,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     const inSeat = g.seated || g.anim?.kind === 'sit';
     devices.visor.seated(inSeat);
     // Never over a screen: looking down at the MFDs fades the lines out.
-    devices.visor.fade(inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1);
+    devices.visor.dot(!devices.wrist.open);
+    devices.visor.fade(devices.wrist.open ? 0 : inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1); // the band's own footer shows them
 
     // Quantum marker on the canopy.
     const d = g.dests[g.sel];

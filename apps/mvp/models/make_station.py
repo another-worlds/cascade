@@ -161,7 +161,7 @@ class Works(Mass):
         self.box((x0, y0, z), (a - 1, y1, z + d * .7), 'm_hull')
         self.box((b + 1, y0, z), (x1, y1, z + d * .7), 'm_hull')
         self.box((x0, y + h + 1, z), (x1, y1, z + d * .7), 'm_hull')
-        self.box((a, y, z - 6), (b, y + h, z - 5), 'm_mouth')
+        self.box((a, y, z), (b, y + h, z + .2), 'm_mouth')
         for x in (a - 1.6, b):
             self.box((x, y - 1, z - 6), (x + 1.6, y + h + 1, z + d + .8), 'm_dark')
             for q in range(3):
@@ -172,8 +172,10 @@ class Works(Mass):
         # Inside: the ribs of the hall and a ship's shape under cover.
         for i in range(1, 6):
             x = a + (b - a) * i / 6
-            self.box((x - .4, y, z - 5.2), (x + .4, y + h, z - 4), 'm_dark')
-        self.box((a + w * .2, y + 1.2, z - 4), (a + w * .62, y + h * .42, z - .4), 'm_steel', 2)
+            self.box((x - .4, y, z), (x + .4, y + h, z + min(1.2, d * .2)), 'm_dark')
+        self.box((a, y + h * .8, z), (b, y + h * .8 + .7, z + min(1.6, d * .25)), 'm_dark')
+        self.box((a + w * .2, y + 1.2, z + .3), (a + w * .62, y + h * .42, z + d * .55), 'm_steel', 2)
+        self.box((a + w * .3, y + h * .42, z + .3), (a + w * .5, y + h * .56, z + d * .42), 'm_dark', 1)
         for i in range(max(1, int((x1 - x0) / 9))):
             x = x0 + 4 + i * 9
             self.box((x, y + h + 4, z + d * .7), (x + 5, y + h + 4.5, z + d * .7 + .3), 'm_dark')

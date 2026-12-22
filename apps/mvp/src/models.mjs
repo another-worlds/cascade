@@ -1,6 +1,8 @@
 // The models of the showcase: the carbine with the hands, the gunman, the
 // interceptor «Скат» (stage 5, models/make_models.py), the big masses of the
-// places (stage 7, models/make_masses.py and make_station.py). Made by script in Blender, bundled into main.js as bytes, parsed once before
+// places (stage 7, models/make_masses.py, make_station.py, make_works.py), the things you
+// use from half a metre: terminals, the bench, crates, the multitool
+// (make_items.py). Made by script in Blender, bundled into main.js as bytes, parsed once before
 // the first frame. A file's nodes are the parts the page moves.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -9,8 +11,10 @@ import gunman from '../models/gunman.glb';
 import skat from '../models/skat.glb';
 import city from '../models/city.glb';
 import station from '../models/station.glb';
+import works from '../models/works.glb';
+import items from '../models/items.glb';
 
-const FILES = {carbine, gunman, skat, city, station};
+const FILES = {carbine, gunman, skat, city, station, works, items};
 const loaded = {};
 
 export async function loadModels() {

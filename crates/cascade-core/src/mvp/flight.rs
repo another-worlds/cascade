@@ -618,7 +618,8 @@ impl World {
         let ground_up = input.landing.then(|| self.up_here());
         let level_up = ground_up
             .filter(|_| self.ship.clear < LEVEL_BELOW && input.rot.iter().all(|r| r.abs() < 0.02));
-        let gain = self.systems.gain(input.boost);
+        // The pips and the boost, then a thrust governor of the big bench.
+        let gain = self.systems.gain(input.boost) * self.forge_bonus("ship", "thrust");
         let s = &mut self.ship;
         s.nav = nav;
         s.limits = [fwd_max, other_max];

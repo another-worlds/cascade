@@ -311,7 +311,8 @@ impl World {
         } else {
             0.0
         };
-        SPOOL_S + weak + worn
+        // A radiator of the big bench cools the drive sooner.
+        (SPOOL_S + weak + worn) * self.forge_bonus("ship", "spool")
     }
 
     /// Choose a destination: `{ok, reason?, distance_m, eta_s, fuel_g}`.

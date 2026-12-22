@@ -90,6 +90,7 @@ export function createWork({core, game, view, devices}) {
     for (const f of fresh) {
       W.newFacts.push(f);
       W.onFact?.(f); // the sound's director (sound.mjs) hears the core's facts
+      W.region?.fact(f); // and the parts of the moon's district
       if (f.kind === 'money' && (f.data.from === 'player' || f.data.to === 'player')) {
         W.ledger.unshift({credits: f.data.to === 'player' ? f.data.credits : -f.data.credits, why: f.data.why, t: f.t});
         if (W.ledger.length > 40) W.ledger.pop();
