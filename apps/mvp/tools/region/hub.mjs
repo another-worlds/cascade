@@ -11,7 +11,7 @@ export function build() {
   const G = 120.2;
   const P = new Place('hub', 'РЦ «Перевал»', {flat: 210, radius: 206, spawn: [0, 0, 104]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
-  P.pave([-84, -8, 88, 58], [-32, 58, 70, 108], [-8, 108, 14, 121.2], [88, -72, 140, 48], [-107, 30, -84, 38]);
+  P.pave([-84, -8, 88, 58], [-32, 50, 70, 108], [-14, 100, 20, 121.2], [81, -72, 140, 48], [-107, 30, -77, 38]);
   P.portal('gate_board', 113.2);
 
   // ----- the hall
@@ -66,6 +66,7 @@ export function build() {
   P.diner('hub_diner6', -56, -28.6, {w: 1.7, d: 0.9, things: [['cup', 0.4, 0.1]]});
   for (const [i, x] of [-69.8, -63.6, -57.4].entries()) P.solid('plants', [x - 1.8, 0, -32.2], [x + 1.8, 0.75, -31.4], {id: `canteen_green_${i + 1}`, style: 'plants', crop: ['herbs', 'tomato', 'herbs'][i]});
   P.deco('hang', {pos: [-59, 2.95, -39.9], w: 6, h: 0.62, along: 'x', text: 'РАЗДАЧА'});
+  P.deco('zone', {min: [-72.4, -38.2], max: [-52.2, -25.4], fill: 0x9a7650, planks: true, line: 0.07, c: 0xe8752a});
   P.solid('counter', [-66, 0, -41.4], [-52, 1.02, -40.6], {id: 'hub_counter', style: 'counter'});
   P.npc('hub_cook', -60, -42.4, 180, 'work', 'повар', 'Мо Терещенко');
   P.tap('hub_tap', -49.9, -44, 180, {price: 1.2});
@@ -87,9 +88,9 @@ export function build() {
   // ----- the sorting: a belt in, a turntable, three belts out
   P.solid('belt', [5.3, 0, -31.6], [6.7, 0.9, -9.2], {id: 'belt_in', style: 'belt', dir: 'N'});
   P.solid('belt', [4.4, 0, -34.8], [7.6, 0.9, -31.6], {id: 'belt_turn', style: 'turntable'});
-  P.solid('belt', [-16, 0, -33.9], [4.4, 0.9, -32.5], {id: 'belt_a', style: 'belt', dir: 'W', mark: 'А'});
-  P.solid('belt', [5.3, 0, -54], [6.7, 0.9, -34.8], {id: 'belt_b', style: 'belt', dir: 'N', mark: 'Б'});
-  P.solid('belt', [7.6, 0, -33.9], [17, 0.9, -32.5], {id: 'belt_c', style: 'belt', dir: 'E', mark: 'В'});
+  P.solid('belt', [-16, 0, -33.9], [4.4, 0.9, -32.5], {id: 'belt_a', style: 'belt', dir: 'W'});
+  P.solid('belt', [5.3, 0, -54], [6.7, 0.9, -34.8], {id: 'belt_b', style: 'belt', dir: 'N'});
+  P.solid('belt', [7.6, 0, -33.9], [17, 0.9, -32.5], {id: 'belt_c', style: 'belt', dir: 'E'});
   P.solid('console', [2.3, 0, -31.3], [3.9, 1, -30.7], {id: 'sorter_console', style: 'desk', yaw: 180});
   P.spot('machine', 'hub_sorter', [3.1, 0, -31], {machine: 'hub_sorter', type: 'sorter', panel: [3.1, 1.1, -30.8], yaw: 180, in: [6, 1, -28], out: [0, 1, -33.2], outs: [[-15, 1, -33.2], [6, 1, -53], [16, 1, -33.2]], name: 'Пост сортировки'});
   P.table('hub_wrong', -0.6, -29.2, [2.4, 1.2], {h: 0.8, style: 'steel', things: [['parcel', -0.5, 0.1]], name: 'Не туда'});
@@ -111,7 +112,7 @@ export function build() {
   P.solid('machine', [-14.2, 0, -24], [-12.9, 2.3, -20.6], {id: 'stacker_1', style: 'lift', yaw: 0, n: 1});
   P.solid('machine', [-44.6, 0, -40], [-41.2, 2.3, -38.7], {id: 'stacker_2', style: 'lift', yaw: 90, n: 2});
   P.solid('machine', [16.2, 0, -44.6], [17.5, 2.3, -41.2], {id: 'stacker_3', style: 'lift', yaw: 180, n: 3});
-  P.deco('hang', {pos: [4, 6.2, -26.2], w: 9, h: 1.5, along: 'x', text: 'СОРТИРОВКА', sub: 'А — запад · Б — север · В — стеллажи'});
+  P.deco('hang', {pos: [4, 6.2, -26.2], w: 9, h: 1.5, along: 'x', text: 'СОРТИРОВКА', sub: 'ярлык скажет, на какую ветку'});
   P.deco('hang', {pos: [-22.5, 7.2, -17.4], w: 9, h: 1.5, along: 'x', text: 'ДОКИ 1–4', sub: 'приёмка и отправка'});
   P.deco('hang', {pos: [22, 7.2, -17.4], w: 9, h: 1.5, along: 'x', text: 'СТЕЛЛАЖИ С1–С6', sub: 'проход по зелёной дорожке'});
   P.deco('hang', {pos: [-36, 6.2, -62], w: 7, h: 1.4, along: 'x', text: 'МЕЛКИЙ ГРУЗ', sub: 'посылки · детали · припасы'});
