@@ -6,10 +6,12 @@
 //   look.mjs      the material and the kit that builds and lights meshes
 //   pieces.mjs    buildings, rooms, doors, kiosks, people; register()
 //   parts.mjs     furniture and docks by `style`
-//   machines.mjs  what stands in the halls, vaults and quarries
+//   machines.mjs  what stands in the halls, vaults and quarries, the marks of the yards
+//   walls.mjs     what hangs on the walls and under the ceilings of any room
 import {Look} from './pieces.mjs';
 import './parts.mjs';
 import './machines.mjs';
+import './walls.mjs';
 
 const LISTS = ['solids', 'floors', 'terminals', 'pads', 'rooms', 'decor', 'spots'];
 /**

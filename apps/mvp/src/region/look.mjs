@@ -39,7 +39,7 @@ export function mix(a, b, t) {
 // ---------- the material ----------
 
 /** Patterns of the shader: `p` of the paint; `q` picks a size (see GLSL). */
-export const PAT = {none: 0, panel: 1, rib: 2, tile: 3, hazard: 4, grate: 5, ice: 6, rock: 7, pave: 8, crate: 9, container: 10, belt: 11, hot: 12, louvre: 13, brushed: 14, mesh: 15, ribh: 16, gravel: 17, screen: 18};
+export const PAT = {none: 0, panel: 1, rib: 2, tile: 3, hazard: 4, grate: 5, ice: 6, rock: 7, pave: 8, crate: 9, container: 10, belt: 11, hot: 12, louvre: 13, brushed: 14, mesh: 15, ribh: 16, gravel: 17, screen: 18, ore: 19, slag: 20};
 /** The brightest baked light, in units of «white in the sun». */
 const BMAX = 4;
 
@@ -57,7 +57,16 @@ float rgN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 // How much of a pixel f wide a line w wide covers whose middle is d away.
 float rgC(float d, float w, float f) { return clamp((w + f) * 0.5 - d, 0.0, min(w, f)) / f; }
 // The signed way to the nearest of the lines that stand P apart.
-float rgL(float x, float P) { return (fract(x / P + 0.5) - 0.5) * P; }`;
+float rgL(float x, float P) { return (fract(x / P + 0.5) - 0.5) * P; }
+// Broken stone: how far the edge of the piece is, the piece's own number and its tilt.
+vec4 rgV(vec2 p) {
+  vec2 n = floor(p), f = p - n, id = n; float a = 8.0, b = 8.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = n + vec2(float(i), float(j)), r = g + vec2(rgH(g), rgH(g + 31.7)) - p; float d = dot(r, r);
+    if (d < a) { b = a; a = d; id = g; } else if (d < b) b = d;
+  }
+  return vec4(sqrt(b) - sqrt(a), rgH(id + 5.3), rgH(id + 9.1) - 0.5, rgH(id + 17.9) - 0.5);
+}`;
 const FRAG_BODY = /* glsl */`
   diffuseColor.rgb *= vAlb;
   float rgRough = vPm.x, rgMetal = vPm.y; vec2 rgTilt = vec2(0.0); vec3 rgGlow = vLit.rgb;
@@ -75,7 +84,7 @@ const FRAG_BODY = /* glsl */`
       float id = rgH(floor(vM / P) + 3.7);
       c *= 1.0 + (id - 0.5) * (pt == 8 ? 0.10 : 0.055) * min(k.x, k.y);
       c *= 1.0 - (pt == 8 ? 0.5 : 0.62) * s;
-      rgTilt -= vec2(sign(l.x) * (1.0 - smoothstep(0.0, e, abs(l.x))) * k.x, sign(l.y) * (1.0 - smoothstep(0.0, e, abs(l.y))) * k.y) * (pt == 1 ? 0.42 : 0.2);
+      rgTilt -= vec2(sign(l.x) * (1.0 - smoothstep(0.0, e, abs(l.x))) * k.x, sign(l.y) * (1.0 - smoothstep(0.0, e, abs(l.y))) * k.y) * (pt == 1 ? 0.42 : 0.09);
       if (pt == 1 && (pq == 1 || pq == 4 || pq == 7)) {
         // Four screws a panel.
         vec2 b = abs(abs(l) - 0.11); float bo = (1.0 - smoothstep(0.012 - ff, 0.014 + ff, length(b))) * (1.0 - smoothstep(0.006, 0.02, ff));
@@ -106,19 +115,31 @@ const FRAG_BODY = /* glsl */`
       float bar = max(1.0 - smoothstep(0.008, 0.012, abs(l.x)), 1.0 - smoothstep(0.012, 0.018, abs(l.y)));
       c *= mix(0.62, mix(0.12, 1.15, bar), k);
     } else if (pt == 6) {
-      // Old ice: pale at the crust, blue inside, the grooves of the cutter.
-      float n = rgN(vM * 0.22) * 0.6 + rgN(vM * 0.9 + 7.0) * 0.4, v = rgN(vec2(vM.x * 1.7, vM.y * 0.12) + 3.0);
-      c = mix(c, c * vec3(0.42, 0.72, 0.95), smoothstep(0.35, 0.85, n));
-      c = mix(c, vec3(0.86, 0.93, 0.97), 0.55 * smoothstep(0.62, 0.9, v));
-      float g = rgL(vM.x, 0.42), k = 1.0 - smoothstep(0.05, 0.2, f.x);
-      rgTilt.x += sin(vM.x / 0.42 * 6.2831853) * 0.16 * k; c *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.03, abs(g))) * k;
-      float cr = abs(rgN(vM * vec2(0.55, 0.3) + 11.0) - 0.5); c *= 1.0 - 0.28 * (1.0 - smoothstep(0.0, 0.02 + ff * 0.4, cr));
-      rgGlow += vec3(0.02, 0.055, 0.075) * (0.4 + n);
-      rgRough = mix(0.22, 0.5, v);
-    } else if (pt == 7) {
-      float n = rgN(vM * 0.35) * 0.55 + rgN(vM * 1.7 + 5.0) * 0.3 + rgN(vM * 6.0 + 1.0) * 0.15 * (1.0 - smoothstep(0.05, 0.25, ff));
-      c *= 0.74 + 0.52 * n;
-      float st = rgN(vec2(vM.x * 0.15, vM.y * 1.3) + 9.0); c *= 0.92 + 0.16 * smoothstep(0.45, 0.6, st);
+      // Old ice cut in benches: the layers of its years, plates between cracks; m is the dust on it.
+      float y = vM.y + (rgN(vec2(vM.x * 0.09, 1.7)) - 0.5) * 2.4, dust = rgMetal, kf = 1.0 - smoothstep(0.04, 0.3, ff);
+      float st = rgN(vec2(vM.x * 0.03 + 4.0, y * 0.9)), year = rgN(vec2(vM.x * 0.06, y * 5.0));
+      vec4 v = rgV(vM * vec2(0.34, 0.26) + 2.0), u = rgV(vM * vec2(1.15, 0.8) + 9.0);
+      c = mix(c * vec3(0.30, 0.60, 0.84), mix(c, vec3(0.80, 0.90, 0.95), 0.5), smoothstep(0.2, 0.85, st * 0.55 + v.y * 0.45));
+      c *= 1.0 - 0.20 * smoothstep(0.60, 0.72, year) * (1.0 - smoothstep(0.04, 0.2, f.y));
+      c = mix(c, vec3(0.88, 0.94, 0.98), 0.55 * (1.0 - smoothstep(0.0, 0.03 + ff * 0.6, v.x))); c *= 1.0 - 0.14 * (1.0 - smoothstep(0.0, 0.05, u.x)) * kf;
+      rgTilt += v.zw * 0.34 + u.zw * 0.20 * kf;
+      rgGlow += vec3(0.014, 0.045, 0.062) * (0.4 + st);
+      c = mix(c, vec3(0.36, 0.35, 0.34), dust); rgRough = mix(mix(0.18, 0.44, u.y), 0.9, dust); rgMetal = 0.0;
+    } else if (pt == 7 || pt == 19 || pt == 20) {
+      // Rock in broken plates; 19: ore of the paint's colour in it, m how much; 20: slag, m how hot.
+      vec4 v = rgV(vM * 0.42 + 3.0), u = rgV(vM * 1.5 + 8.0); float kf = 1.0 - smoothstep(0.03, 0.22, ff);
+      vec3 ore = c; float k = pt == 7 ? 0.0 : rgMetal;
+      if (pt == 19) c = vec3(0.262, 0.245, 0.222);
+      c *= 0.80 + 0.36 * (rgN(vM * 0.35) * 0.6 + rgN(vM * 1.7 + 5.0) * 0.4); c *= 0.92 + 0.16 * rgN(vec2(vM.x * 0.1, vM.y * 1.3) + 9.0); c *= 0.86 + 0.28 * v.y;
+      c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.05 + ff, v.x)) - 0.25 * (1.0 - smoothstep(0.0, 0.07, u.x)) * kf;
+      rgTilt += v.zw * 0.60 + u.zw * 0.42 * kf;
+      if (pt == 19) {
+        float q = rgN(vM * vec2(1.1, 0.7) + 2.0) * 0.55 + rgN(vM * vec2(3.9, 2.6)) * 0.30 + u.y * 0.15, w = smoothstep(0.0, 0.05 + ff * 0.4, q - (0.95 - 0.58 * k));
+        c = mix(c, ore * (0.75 + 0.5 * u.y), w); rgMetal = 0.6 * w; rgRough = mix(0.95, 0.36, w);
+      } else if (pt == 20) {
+        float g = (1.0 - smoothstep(0.02, 0.16, u.x)) * k * (0.75 + 0.25 * rgN(vM * 2.0 + uTime * 0.15));
+        c = mix(c, vec3(1.0, 0.36, 0.07), g); rgGlow += 2.6 * g; rgMetal = 0.0;
+      }
     } else if (pt == 17) {
       c *= 0.86 + 0.28 * (rgN(vM * 0.6) * 0.6 + rgN(vM * 3.1) * 0.4);
     } else if (pt == 9) {

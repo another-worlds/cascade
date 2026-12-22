@@ -27,7 +27,7 @@ export function build() {
   P.solid('column', [-116.9, 0.16, 582.6], [-116.1, 5.3, 583.4], {id: 'yard_filler', style: 'column'});
   P.deco('fillarm', {id: 'loader_2', pos: [-111, 5, 583], side: -1});
   P.solid('tank', [-142.5, 0, 566], [-137.5, 4.6, 571], {id: 'yard_tank', style: 'tank', good: 'water', number: 1});
-  P.deco('pipes', {id: 'yard_pipes', runs: [[[-140, 0.4, 571], [-140, 0.4, 574], [-116.5, 0.4, 574], [-116.5, 0.4, 582.6]]], r: 0.12, legs: false});
+  P.deco('pipes', {id: 'yard_pipes', runs: [[[-140, 0.4, 571], [-140, 0.4, 574], [-116.5, 0.4, 574], [-116.5, 0.4, 582.6]]], rad: 0.12, legs: false});
   P.solid('pipe', [-137.5, 0, 573.8], [-128.8, 0.3, 574.2], {id: 'yard_pipe_guard', style: 'kerb'});
   // A shelter with the board and the exchange, crates beside the first bay.
   P.solid('wall', [-148, 0, 593.4], [-137, 3.3, 594], {id: 'yard_back', style: 'garagewall'});

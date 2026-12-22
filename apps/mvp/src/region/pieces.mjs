@@ -12,6 +12,7 @@
 //   styles  draw a solid by its `style` (the kit already has the paint's light
 //           set: the lamps of the room the solid stands in, or the yard's)
 //   dress   is called at the end with the whole place
+//   after   (one function) the same for every place, before its dress
 //   own     draws the place's buildings, solids and decor itself; the doors,
 //           kiosks, people, colliders and anchors still come from here
 //
@@ -26,9 +27,10 @@ import {placeUniforms} from '../places.mjs';
 
 export {Kit, PAT, makeLight, placeMaterial, cuts, clamp, lerp, hash, rng, lin, mix, dirOf};
 
-export const STYLES = {}, DECOR = {}, THEMES = {}, DRESS = {}, OWN = {};
-export function register({styles, decor, themes, dress, own}) {
+export const STYLES = {}, DECOR = {}, THEMES = {}, DRESS = {}, OWN = {}, AFTER = [];
+export function register({styles, decor, themes, dress, own, after}) {
   Object.assign(STYLES, styles); Object.assign(DECOR, decor); Object.assign(THEMES, themes); Object.assign(DRESS, dress); Object.assign(OWN, own);
+  if (after) AFTER.push(after);
 }
 
 /** Colours of a place; a theme changes some of them. */
@@ -135,7 +137,13 @@ export class Look {
     if (S.skip) return;
     const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max, H = y1 - y0;
     const c1 = S.c ?? (S.accent ? T.accent : T.shell), c2 = S.c2 ?? T.shell2;
-    K.out('shell');
+    // The lit strip under the crown washes the wall below it.
+    const yard = K.yard, strip = lin(T.line), fall = Math.max(3.2, H * 0.32), wash = (x, y, z, nx, ny, nz, o) => {
+      yard(x, y, z, nx, ny, nz, o);
+      const t = y1 - S.cornice - y; if (ny > 0.5 || ny < -0.5 || t < -0.05) return;
+      const k = (S.wash ?? 0.26) * (0.24 + 0.76 * Math.exp(-t / fall)); for (let i = 0; i < 3; i++) o[i] += strip[i] * k;
+    };
+    K.out('shell', S.line ? wash : null);
     for (const [side, ax, s] of SIDES) {
       const u = ax === 0 ? 2 : 0, c = s > 0 ? b.max[ax] : b.min[ax], holes = this.holesOn(ax, s, c, b, {self: b});
       const us = cuts(b.min[u], b.max[u], 3.2, holes.flatMap((h) => [h.u0, h.u1])), vs = cuts(y0, y1, 3, [y0 + S.plinth, ...(S.band ?? []).map((v) => y0 + v), y0 + S.upper, ...holes.flatMap((h) => [h.v0, h.v1])].filter((v) => v < y1));
@@ -153,17 +161,19 @@ export class Look {
         for (const [p, q] of free) this.wbox(ax, s, c, p, q, y1 - S.cornice, y1 + 0.35, -0.3, 0.22, {bevel: 0.05, step: 6});
         if (S.line) { K.set({c: T.line, g: 1.7}); for (const [p, q] of free) this.wbox(ax, s, c, p + 0.3, q - 0.3, y1 - S.cornice - 0.07, y1 - S.cornice, 0.05, 0.16, {faces: 'NSEWB'}); }
       }
-      // Fins every few metres; they pass before wide windows and stop at doors.
+      // Fins every few metres; they pass before wide windows and stop at doors and big signs.
+      const signs = (this.P.decor ?? []).filter((d) => d.kind === 'sign' && d.big && d.facing[ax] * s > 0.9 && Math.abs(d.pos[ax] - c) < 0.6).map((d) => ({u0: d.pos[u] - d.w / 2 - 0.2, u1: d.pos[u] + d.w / 2 + 0.2, v0: d.pos[1] - d.h / 2, v1: d.pos[1] + d.h / 2}));
       if (S.fin) {
         const L = b.max[u] - b.min[u], n = Math.max(1, Math.round(L / S.fin));
         for (let i = 0; i <= n; i++) {
           const m = b.min[u] + L * i / n, w = S.finW * (i === 0 || i === n ? 1.25 : 1) / 2;
-          const cut = holes.filter((h) => m + w > h.u0 - 0.2 && m - w < h.u1 + 0.2 && !(h.as === 'window' && h.u1 - h.u0 > 12)).map((h) => [h.v0 - 0.25, h.v1 + 0.25]);
+          const cut = [...holes.filter((h) => !(h.as === 'window' && h.u1 - h.u0 > 12)), ...signs].filter((h) => m + w > h.u0 - 0.2 && m - w < h.u1 + 0.2).map((h) => [h.v0 - 0.25, h.v1 + 0.25]);
           K.set({c: T.shell2, r: 0.5, m: 0.25});
           for (const [p, q] of runs(y0, y1 - S.cornice, cut)) if (q - p > 0.6) this.wbox(ax, s, c, m - w, m + w, p, q, 0, S.finD, {bevel: 0.04, faces: 'NSEWTB'});
         }
       }
     }
+    K.out('shell');
     // The roof: slabs, lanterns with light in their sides, machines.
     const over = this.buildings.filter((o) => o !== b && o.max[1] > y1 && o.min[1] <= y1);
     K.set({c: T.shell2, r: 0.8, m: 0.05, p: PAT.panel, q: 2}).grid('y', 1, y1, cuts(x0, x1, 6), cuts(z0, z1, 6), {u0: x0, v0: z0, skip: (p, q) => over.some((o) => p > o.min[0] && p < o.max[0] && q > o.min[2] && q < o.max[2])});
@@ -210,8 +220,10 @@ export class Look {
     }
     const fl = o.floor ?? (tall ? {c: col.floor, r: 0.42, m: 0.05, p: PAT.pave, q: 0} : {c: col.floor, r: 0.4, m: 0.03, p: PAT.tile, q: 0});
     K.set(fl).grid('y', 1, y0, cuts(x0, x1, tall ? 2.6 : 1.4, [], 1), cuts(z0, z1, tall ? 2.6 : 1.4, [], 1), {u0: x0, v0: z0});
-    const ce = o.ceil ?? (tall ? {c: col.dark, r: 0.8, m: 0.1, p: PAT.rib, q: 1} : {c: col.ceil, r: 0.8, p: PAT.panel, q: 6});
-    K.set(ce).grid('y', -1, y1, cuts(x0, x1, tall ? 6 : 1.4, [], 1), cuts(z0, z1, tall ? 6 : 1.4, [], 1), {u0: x0, v0: z0});
+    const ce = o.ceil ?? (tall ? {c: mix(col.dark, col.wall2, 0.42), r: 0.8, m: 0.1, p: PAT.rib, q: 1} : {c: col.ceil, r: 0.8, p: PAT.panel, q: 6});
+    // It goes on into the walls: no thread of sun comes in under its edge.
+    const wide = (a, b) => [a - 0.18, ...cuts(a, b, tall ? 6 : 1.4, [], 1), b + 0.18];
+    K.set(ce).grid('y', -1, y1, wide(x0, x1), wide(z0, z1), {u0: x0, v0: z0});
     if (tall && !o.plain) {
       // Trusses across the short way.
       const alongX = x1 - x0 > z1 - z0, u = alongX ? 0 : 2, L = r.max[u] - r.min[u], n = Math.max(1, Math.round(L / 8.6)), [p0, p1] = alongX ? [z0, z1] : [x0, x1];
@@ -498,6 +510,51 @@ export class Look {
     };
   }
 
+  // ----- the yard
+
+  /** The light of the yard's lamps on its slabs: the slabs themselves are paint in the moon's shader, which knows no lamps. */
+  pool(rects, albedo = 0.13) {
+    if (!this.yardLamps.length) return;
+    const X = rects.flatMap((r) => [r[0], r[2]]), Z = rects.flatMap((r) => [r[1], r[3]]), step = 2.2, xs = cuts(Math.min(...X), Math.max(...X), step, X), zs = cuts(Math.min(...Z), Math.max(...Z), step, Z);
+    const o = [0, 0, 0, 1], pos = [], col = [], idx = [], id = new Map(), y = YARD_Y - 0.012;
+    const own = this.buildings.filter((b) => b.min[1] < 1);
+    const at = (i, j) => {
+      const k = i * 65536 + j; let n = id.get(k);
+      if (n === undefined) { n = pos.length / 3; id.set(k, n); pos.push(xs[i], y, zs[j]); this.yard(xs[i], y, zs[j], 0, 1, 0, o); col.push(o[0] * albedo, o[1] * albedo, o[2] * albedo); }
+      return n;
+    };
+    for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
+      const x = (xs[i] + xs[i + 1]) / 2, z = (zs[j] + zs[j + 1]) / 2;
+      if (!rects.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3]) || own.some((b) => x > b.min[0] && x < b.max[0] && z > b.min[2] && z < b.max[2])) continue;
+      this.yard(x, y, z, 0, 1, 0, o); if (Math.max(o[0], o[1], o[2]) < 0.012) continue;
+      const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); idx.push(a, d, b, b, d, c);
+    }
+    if (!idx.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    // Light on light: a bright place takes less of it (the canvas holds finished colours).
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}));
+    m.name = `${this.id}:pool`; m.renderOrder = -1; m.userData.noCast = true; this.group.add(m); (this.pools ??= []).push(m);
+    this.updates.push(() => { m.visible = !(this.far > 700); });
+  }
+  /** A landing pad: a slab with its number, a ring, lamps along the edges. */
+  pad(p) {
+    const {K, T} = this, [x, y, z] = p.center, [w, d] = p.size, hw = w / 2, hd = d / 2;
+    K.with(null, () => {
+      K.out('shell');
+      K.set({c: 0x686d72, r: 0.8, p: PAT.pave, q: 0}).box([x - hw, y - 0.3, z - hd], [x + hw, y, z + hd], {bevel: 0.04, step: 5});
+      const l = (a, b, e, f, c = 0xf2c230, k = 0.004) => K.set({c, r: 0.75}).grid('y', 1, y + k, cuts(a, e, 6), cuts(b, f, 6));
+      for (const q of [-1, 1]) { l(x - hw + 0.7, z + q * (hd - 0.95) - 0.17, x + hw - 0.7, z + q * (hd - 0.95) + 0.17); l(x + q * (hw - 0.95) - 0.17, z - hd + 1.12, x + q * (hw - 0.95) + 0.17, z + hd - 1.12); }
+      // The ring and the number: the nose of a ship comes over it.
+      const R = Math.min(hw, hd) * 0.52, n = 56; K.set({c: 0xe9ebe8, r: 0.75});
+      for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, q = (t, r) => [x + Math.cos(t) * r, y + 0.004, z + Math.sin(t) * r]; if (i % 14 === 13) continue; K.quad([q(a, R - 0.35), q(b, R - 0.35), q(b, R), q(a, R)], [0, 1, 0]); }
+      K.word(p.number ?? '1', {pos: [x, y + 0.006, z], facing: 'T', yaw: 0, h: R * 1.25, color: '#e9ebe8', px: 128});
+      K.set({c: T.trim, r: 0.5, m: 0.4}); const N = [Math.round(w / 5.6), Math.round(d / 5.6)], lamps = [];
+      for (let i = 0; i <= N[0]; i++) for (const q of [-1, 1]) lamps.push([lerp(x - hw + 0.35, x + hw - 0.35, i / N[0]), z + q * (hd - 0.35), i % N[0] === 0]);
+      for (let j = 1; j < N[1]; j++) for (const q of [-1, 1]) lamps.push([x + q * (hw - 0.35), lerp(z - hd + 0.35, z + hd - 0.35, j / N[1]), false]);
+      for (const [a, b, c] of lamps) { K.set({c: T.trim, r: 0.5, m: 0.4}).cyl([a, y, b], [a, y + 0.09, b], 0.15, 0.13, 12); K.set({c: c ? 0xffb03a : 0x5dffa0, g: 3.2}).cyl([a, y + 0.09, b], [a, y + 0.15, b], 0.09, 0.07, 10); }
+    });
+  }
+
   // ----- the whole place
 
   /** Colliders and anchors every place has, whoever draws it. */
@@ -522,6 +579,7 @@ export class Look {
       if (f.sill) K.set({c: T.steel, r: 0.4, m: 0.5, p: PAT.grate}).grid('y', 1, f.y, [f.min[0], f.max[0]], [f.min[1], f.max[1]]);
       else K.set({c: T.floor, r: 0.6, p: PAT.tile}).box([f.min[0], f.y - 0.05, f.min[1]], [f.max[0], f.y, f.max[1]]);
     }
+    for (const p of P.pads ?? []) this.pad(p);
     for (const s of P.solids ?? []) {
       if (s.hidden || s.of) continue;
       const style = s.style ?? s.kind, r = this.roomAt(mid(s), 0.3);
@@ -551,10 +609,12 @@ export class Look {
     this.yard = K.yard = makeLight(this.yardLamps, {amb: [0, 0, 0]});
     if (own) own(this.id, P, this); else this.drawAll();
     for (const t of P.terminals ?? []) this.kiosk(t);
+    for (const fn of AFTER) fn(this);
     DRESS[this.id]?.(this, K);
     const chunks = K.build(this.group);
     fixWords(K, Object.values(chunks).flat().filter((m) => m.name.endsWith(':word')));
     this.chunks = chunks;
+    if (P.paved?.length) this.pool(P.paved);
     this.makeDoors();
     this.makePeopleOf();
     const boxes = this.buildings.length ? this.buildings : [{min: [-1, 0, -1], max: [1, 1, 1]}];
