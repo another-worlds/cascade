@@ -58,9 +58,10 @@ export function sorterBody({d, group, at, along, short, K}) {
   for (const k of K) {
     for (const e of [-1, 1]) s.box('paint', P.slate, at(k, d.reader, e * 0.84, 1.0), size(k, 0.1, 2.0, 0.1), 0.014);
     s.box('paint', P.slate, at(k, d.reader, 0, 2.02), size(k, 0.16, 0.14, 1.82), 0.02);
+    { const c = at(k, d.reader, 0, 2.24); s.cyl('paint', P.dark, [c[0], c[1], c[2] - 0.035], 0.165, 0.1, 'z', {seg: 36}).ring('metal', P.steel, [c[0], c[1], c[2] + 0.014], 0.135, 0.012, 'z', {seg: 36}); }
   }
   // Signs of the three roads, seen from the post.
-  const SIGN = {a: [[-0.5, 3.05, -34.2], 0.12], b: [[gx, 3.6, -35.4], 0], c: [[9.8, 3.05, -34.3], -0.5]};
+  const SIGN = {a: [[-0.6, 3.1, -34.25], 0.12], b: [[gx, 4.15, -35.6], 0], c: [[10.4, 3.5, -34.3], -0.55]};
   for (const k of K) {
     const [c, yaw] = SIGN[k], rot = E(0, yaw, 0), b = B[k];
     s.at(c, rot).box('paint', P.dark, [0, 0, -0.05], [2.9, 1.16, 0.08], 0.03).box('paint', LANES[k].color, [0, -0.555, -0.004], [2.8, 0.03, 0.02], 0.004);
@@ -160,7 +161,7 @@ export function sorterParts({d, group, at, K, MAX, SC, zs, sz, gx, gz}) {
   // The arm: a carriage on the beam with a paddle that comes down and pushes.
   const arm = new Shape().box('paint', P.dark, [0, 0, 0], [0.34, 0.14, 0.34], 0.025).box('metal', P.steel, [0, -0.09, 0], [0.24, 0.05, 0.24], 0.01).build('sorter-arm');
   arm.position.set(gx + 1.32, 2.4, gz);
-  const pad = new Shape().box('metal', P.steel, [0, 0.62, 0], [0.07, 1.15, 0.07], 0.01).box('paint', P.orange, [0, -0.02, 0], [0.07, 0.4, 1.0], 0.025);
+  const pad = new Shape().box('metal', P.steel, [0, 0.52, 0], [0.07, 0.95, 0.07], 0.01).box('paint', P.orange, [0, -0.02, 0], [0.07, 0.4, 1.0], 0.025);
   for (const e of [-1, 1]) pad.box('soft', P.rubber, [e * 0.045, -0.02, 0], [0.03, 0.34, 0.94], 0.01).bolt([0.04, 0.12, e * 0.3], 0.013, 'x');
   const paddle = pad.build('sorter-paddle');
   arm.add(paddle); group.add(arm);

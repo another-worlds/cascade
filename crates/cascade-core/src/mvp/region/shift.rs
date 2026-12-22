@@ -346,6 +346,8 @@ pub struct Line {
     pub prize: Option<String>,
     pub prize_end: String,
     stolen: Vec<String>,
+    /// The parcel taken off the scales: the line waits for it.
+    kept: Option<u64>,
 }
 
 impl Line {
@@ -1453,6 +1455,11 @@ impl World {
             .map(|p| (p.id, self.parcel_right(p)))
             .collect();
         let l = &mut self.region.shift.line;
+        // The scales stay free for the one just taken off them.
+        if l.kept.is_some_and(|id| !l.parcels.iter().any(|p| p.id == id && p.at == At::Hands)) {
+            l.kept = None;
+        }
+        let kept = l.kept.is_some();
         let mut turn_free = !l.parcels.iter().any(|p| p.at == At::Turn);
         let mut order: Vec<usize> = (0..l.parcels.len())
             .filter(|i| l.parcels[*i].at == At::In)
@@ -1469,7 +1476,8 @@ impl World {
                 });
             }
             let go = p.dest.is_some() && turn_free;
-            let lim = (ahead - d.gap).min(if go { d.stop + 1.0 } else { d.stop });
+            let stop = if kept && !go { d.stop - d.gap } else { d.stop };
+            let lim = (ahead - d.gap).min(if go { d.stop + 1.0 } else { stop });
             if p.s < lim {
                 p.s = (p.s + v * dt).min(lim);
             }
@@ -1847,6 +1855,9 @@ impl World {
         }
         let l = &mut self.region.shift.line;
         if let Some(x) = l.parcels.iter_mut().find(|x| x.id == id) {
+            if x.at == At::In && x.s > d.stop - 0.5 {
+                l.kept = Some(id);
+            }
             x.at = At::Hands;
             x.s = 0.0;
             x.dest = None;
@@ -1909,25 +1920,16 @@ impl World {
             } else {
                 At::out(&to).ok_or("такой ленты нет")?
             };
-            let busy = self
-                .region
-                .shift
-                .line
-                .parcels
-                .iter()
-                .any(|p| p.at == at && (p.s - s).abs() < 0.68);
-            if busy {
-                return Err("здесь уже лежит посылка".into());
+            if at == At::In {
+                (at, self.line_squeeze(i, s, &d)?)
+            } else {
+                let busy = |p: &Parcel| p.at == at && (p.s - s).abs() < 0.7;
+                if self.region.shift.line.parcels.iter().any(busy) {
+                    return Err("здесь уже лежит посылка".into());
+                }
+                // Past the reader it would leave unread.
+                (at, s.min(len_ok(b, &d)))
             }
-            // Past the reader it would leave unread.
-            (
-                at,
-                if at == At::In {
-                    s
-                } else {
-                    s.min(len_ok(b, &d))
-                },
-            )
         };
         self.thing_gone(&t.id, "на ленту");
         let right = {
@@ -1952,6 +1954,40 @@ impl World {
             }
         }
         Ok(json!({"parcel": id, "to": to, "right": right}))
+    }
+
+    /// Room on the rollers for parcel `i` near `s`: it goes in behind the one
+    /// ahead and shoves back those that stand too close behind it.
+    fn line_squeeze(&mut self, i: usize, s: f64, d: &LineDef) -> Res<f64> {
+        let half = |p: &Parcel| match p.g {
+            g if g > d.hand_g => 0.51,
+            g if g > 9_000 => 0.4,
+            _ => 0.31,
+        };
+        let l = &mut self.region.shift.line;
+        let mine = half(&l.parcels[i]) + 0.04;
+        let ahead = l
+            .parcels
+            .iter()
+            .filter(|p| p.at == At::In && p.s >= s - 0.1)
+            .map(|p| p.s - half(p) - mine)
+            .fold(d.stop, f64::min);
+        let s = s.min(ahead);
+        if s < 0.6 {
+            return Err("на роликах нет места".into());
+        }
+        let mut behind: Vec<usize> = (0..l.parcels.len())
+            .filter(|k| l.parcels[*k].at == At::In && l.parcels[*k].s < s + 0.1)
+            .collect();
+        behind.sort_by(|a, b| l.parcels[*b].s.total_cmp(&l.parcels[*a].s));
+        let mut edge = s - mine;
+        for k in behind {
+            let h = half(&l.parcels[k]);
+            let p = &mut l.parcels[k];
+            p.s = p.s.min(edge - h).max(0.0);
+            edge = p.s - h - 0.04;
+        }
+        Ok(s)
     }
 
     /// `shift_take {job?}`: take a job of the board: the shift, or the repair.
@@ -2005,7 +2041,7 @@ impl World {
             self.law_rep(&d.org, d.rep, "ремонт насоса");
             self.region.shift.pump.job = String::new();
             self.fact("shift_paid", json!({"job": "pump", "credits": pay}));
-            return Ok(json!({"job": "pump", "credits": pay}));
+            return Ok(json!({"job": "pump", "credits": pay, "text": format!("Получено {pay} кр")}));
         }
         let d = self.region.shift.d.line.clone();
         let l = &self.region.shift.line;
@@ -2031,7 +2067,7 @@ impl World {
             json!({"job": "sort", "credits": pay, "ok": ok, "bad": bad, "clean": clean}),
         );
         self.story_done("shift_paid");
-        Ok(json!({"job": "sort", "credits": pay, "clean": clean}))
+        Ok(json!({"job": "sort", "credits": pay, "clean": clean, "text": format!("Получено {pay} кр")}))
     }
 
     /// What the shift has earned: credits, and whether it is clean.
@@ -2153,57 +2189,64 @@ impl World {
             "road": l.sent.len(), "prize": l.prize, "prize_end": l.prize_end})
     }
 
-    /// The board's entries of this part.
+    /// The board's entries of this part (net/board.mjs draws them): `status`
+    /// open or taken, `act` for the button, `steps` for what is taken.
     fn shift_jobs(&self) -> Value {
         let (d, s) = (&self.region.shift.d, &self.region.shift);
         let mut out: Vec<Value> = Vec::new();
         let (l, p) = (&d.line, &d.pump);
         let (due, _) = self.line_due(l);
-        let (status, act, text) = match s.line.stage.as_str() {
-            "taken" => (
-                "taken",
-                Value::Null,
-                "Пост сортировки в зале, у трёх лент. Ждёт Гай Мерц.".to_string(),
-            ),
-            "work" => (
-                "taken",
-                Value::Null,
-                format!("Идёт: {} из {}, ошибок {}.", s.line.ok, l.norm, s.line.bad),
-            ),
-            "done" => (
-                "done",
-                json!({"kind": "shift_pay", "job": "sort"}),
-                format!(
-                    "Сделано {} посылок, ошибок {}. Можно получить расчёт.",
-                    s.line.ok, s.line.bad
-                ),
-            ),
-            _ => (
-                "open",
-                json!({"kind": "shift_take", "job": "sort"}),
-                format!(
-                    "Норма {} посылок, {} кр за каждую верную, за чистую смену ещё {} кр.",
-                    l.norm, l.pay, l.clean
-                ),
-            ),
+        let stage = s.line.stage.as_str();
+        // The story hands the first shift out itself.
+        let story = {
+            let r = &self.region.story;
+            r.index("shift").is_some_and(|i| r.runs[i].status != "done")
         };
-        if !s.line.stage.is_empty() {
-            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org, "title": "Смена на сортировке",
-                "text": text, "pay": if status == "done" { due } else { l.norm * l.pay + l.clean },
-                "rep": {l.org.clone(): l.rep}, "status": status, "act": act,
+        if stage == "done" {
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Расчёт за смену", "pay": due, "rep": l.rep, "status": "open",
+                "text": format!("Верных посылок {}, ошибок {}. Деньги у нарядчицы или здесь.", s.line.ok, s.line.bad),
+                "button": "Получить", "act": {"kind": "shift_pay", "job": "sort"},
+                "target": {"place": l.place, "terminal": "hub_jobs"}}));
+        } else if stage == "taken" || stage == "work" {
+            let work = stage == "work";
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Смена на сортировке", "pay": l.norm * l.pay + l.clean, "rep": l.rep,
+                "status": "taken", "minutes": 5, "text": "",
+                "steps": [
+                    {"text": "Встать за пост в зале, у трёх лент", "done": work, "now": !work},
+                    {"text": format!("Отправить {} посылок: {} готово", l.norm, s.line.ok), "done": false, "now": work},
+                    {"text": "Получить расчёт на этой доске", "done": false, "now": false}],
+                "target": {"place": l.place, "spot": "hub_sorter"}}));
+        } else if !story {
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Смена на сортировке", "pay": l.norm * l.pay + l.clean, "rep": l.rep,
+                "status": "open", "minutes": 5,
+                "text": format!("Норма {} посылок: {} кр за каждую верную, {} за поданную руками, чистая смена ещё {} кр.", l.norm, l.pay, l.pay_hand, l.clean),
+                "act": {"kind": "shift_take", "job": "sort"},
                 "target": {"place": l.place, "spot": "hub_sorter"}}));
         }
-        if !s.pump.job.is_empty() {
-            let act = match s.pump.job.as_str() {
-                "open" => json!({"kind": "shift_take", "job": "pump"}),
-                "done" => json!({"kind": "shift_pay", "job": "pump"}),
-                _ => Value::Null,
-            };
-            out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org, "title": "Ремонт насоса",
-                "text": if s.pump.job == "done" { "Насос пущен. Можно получить расчёт." } else { "Главный насос встал, вода кончается. Найти причину, заменить узел, пустить." },
-                "pay": if s.pump.job == "done" && s.pump.job_half { p.pay_bypass } else { p.pay },
-                "rep": {p.org.clone(): p.rep}, "status": s.pump.job, "act": act,
-                "target": {"place": p.place, "spot": "icework_pump"}}));
+        let half = s.pump.job_half;
+        match s.pump.job.as_str() {
+            "open" => out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                "title": "Ремонт насоса", "pay": p.pay, "rep": p.rep, "status": "open", "minutes": 3,
+                "text": "Главный насос встал, вода кончается. Найти причину, заменить узел, пустить.",
+                "act": {"kind": "shift_take", "job": "pump"},
+                "target": {"place": p.place, "spot": "icework_pump"}})),
+            "taken" => {
+                let (_, next) = self.pump_next(self.pump_bad());
+                out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                    "title": "Ремонт насоса", "pay": p.pay, "rep": p.rep, "status": "taken",
+                    "text": "", "steps": [{"text": next, "done": false, "now": true}],
+                    "target": {"place": p.place, "spot": "icework_pump"}}));
+            }
+            "done" => out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                "title": "Расчёт за насос", "pay": if half { p.pay_bypass } else { p.pay }, "rep": p.rep,
+                "status": "open", "button": "Получить",
+                "text": if half { "Насос идёт по обводу: заплатят меньше." } else { "Насос пущен, вода пошла." },
+                "act": {"kind": "shift_pay", "job": "pump"},
+                "target": {"place": p.place, "terminal": "ice_jobs"}})),
+            _ => {}
         }
         Value::Array(out)
     }
