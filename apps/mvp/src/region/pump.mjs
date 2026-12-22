@@ -58,11 +58,12 @@ export function pumpNode(kind, bad) {
     // The stem to the drive on top: bent on the broken one.
     s.at([0, 0.2, 0], bad ? new THREE.Euler(0, 0, -0.3) : Z);
     s.cyl('metal', P.steel, [0, 0.03, 0], 0.017, 0.1);
-    s.box('paint', P.orange, [0, 0.12, 0], [0.25, 0.12, 0.17], 0.02);
-    s.box('paint', P.dark, [0, 0.12, 0.088], [0.15, 0.072, 0.012], 0.006);
-    s.box('lit', bad ? 0xff5a44 : 0x46d977, [bad ? -0.05 : 0.05, 0.12, 0.096], [0.01, 0.056, 0.004], 0);
-    for (const x of [-0.1, 0.1]) for (const y of [0.078, 0.162]) s.bolt([x, y, 0.086], 0.007);
-    if (bad) s.box('soft', P.black, [0.085, 0.176, 0.02], [0.07, 0.008, 0.1], 0.003);
+    s.cyl('paint', P.slate, [0, 0.05, 0], 0.045, 0.07).box('paint', P.slate, [0, 0.062, 0], [0.17, 0.022, 0.11], 0.006);
+    s.box('paint', P.orange, [0, 0.13, 0], [0.25, 0.12, 0.17], 0.02);
+    s.box('paint', P.dark, [0, 0.13, 0.088], [0.15, 0.072, 0.012], 0.006);
+    s.box('lit', bad ? 0xff5a44 : 0x46d977, [bad ? -0.05 : 0.05, 0.13, 0.096], [0.01, 0.056, 0.004], 0);
+    for (const x of [-0.1, 0.1]) for (const y of [0.088, 0.172]) s.bolt([x, y, 0.086], 0.007);
+    if (bad) s.box('soft', P.black, [0.085, 0.186, 0.02], [0.07, 0.008, 0.1], 0.003);
     s.at();
     mark(bad ? 0.215 : 0.215, 0.052);
   } else {
@@ -154,16 +155,17 @@ export function createPump(R, carry) {
 
   // The inlet: a riser out of the plinth into the casing, its valve, the wheel.
   const flange = (x, y, z, axis, r = 0.15) => { s.cyl('metal', P.iron, [x, y, z], r, 0.035, axis, {seg: 32}); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, c = Math.cos(a) * r * 0.78, e = Math.sin(a) * r * 0.78; s.bolt(axis === 'y' ? [x + c, y + 0.018, z + e] : [x + c, y + e, z + 0.018], 0.012, axis); } };
-  const inlet = (x, color, topY, out = [x, topY, -18.06]) => {
-    s.pipe('paint', color, out ? [[x, 0.38, -17.62], [x, topY, -17.62], out] : [[x, 0.38, -17.62], [x, topY, -17.62]], 0.085, {bend: 0.16});
+  const inlet = (x, color, topY, out = []) => {
+    s.pipe('paint', color, [[x, 0.38, -17.62], [x, topY, -17.62], ...out], 0.085, {bend: 0.16});
     flange(x, 0.44, -17.62, 'y'); flange(x, topY - 0.32, -17.62, 'y');
     s.cyl('paint', color, [x, 1.3, -17.62], 0.15, 0.3, 'y', {seg: 32, ch: 0.05});
     s.cyl('metal', P.iron, [x, 1.3, -17.45], 0.085, 0.12, 'z', {seg: 24});
     s.cyl('metal', P.steel, [x, 1.3, -17.34], 0.02, 0.2, 'z', {seg: 16});
     flange(x, 1.12, -17.62, 'y'); flange(x, 1.48, -17.62, 'y');
   };
-  inlet(C.wheel[0], P.blue, 2.7, null);
-  inlet(C.bypass[0], P.red, 2.5);
+  inlet(C.wheel[0], P.blue, 2.7);
+  inlet(C.bypass[0], P.red, 2.2, [[-42.0, 2.2, -17.62], [-42.0, 2.2, -18.06]]);
+  flange(-42.0, 2.2, -17.965, 'z');
   // The red line of the bypass runs along the plinth to the outlet.
   s.pipe('paint', P.red, [[C.bypass[0], 0.72, -17.62], [C.bypass[0] + 0.5, 0.72, -17.62], [-36.2, 0.72, -17.62], [-36.2, 0.72, -18.1]], 0.05, {bend: 0.1});
   for (const x of [-41.9, -39.2, -36.7]) { s.box('paint', P.slate, [x, 0.6, -17.62], [0.05, 0.3, 0.12], 0.008); s.ring('metal', P.steel, [x, 0.72, -17.62], 0.055, 0.008, 'x', {seg: 20}); }
@@ -181,11 +183,12 @@ export function createPump(R, carry) {
   plates.add('БАК', [SG[0], SG[1] + 1.24, SG[2] - 0.13], Z, 0.3, 0.1, {bg: '#15191d', fg: '#4fd6ff', size: 0.72});
 
   // The window of the rotor in the motor's casing, over the desk.
-  const RW = [-32.1, 2.95, -18.78];
+  const RW = [-32.1, 3.1, -18.86];
   s.ring('metal', P.steel, RW, 0.36, 0.035, 'z', {seg: 56, tube: 14});
   s.cyl('paint', P.black, [RW[0], RW[1], RW[2] - 0.02], 0.35, 0.04, 'z', {seg: 48});
   for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; s.bolt([RW[0] + Math.cos(a) * 0.36, RW[1] + Math.sin(a) * 0.36, RW[2] + 0.036], 0.014); }
-  plates.add('РОТОР', [RW[0], RW[1] - 0.5, RW[2] + 0.012], Z, 0.42, 0.11, {bg: '#e9edf0', size: 0.66});
+  s.box('paint', P.slate, [RW[0], RW[1] + 0.5, RW[2] - 0.03], [0.48, 0.16, 0.03], 0.008);
+  plates.add('РОТОР', [RW[0], RW[1] + 0.5, RW[2] - 0.0135], Z, 0.42, 0.11, {bg: '#e9edf0', size: 0.66});
 
   // The hatches: a chamber out of the casing, the seat, lamps, the tester's box.
   hatches.forEach((h, i) => {
@@ -230,7 +233,7 @@ export function createPump(R, carry) {
     plates.add(name, [-50.383, 0.965, p[2]], new THREE.Euler(0, Math.PI / 2, 0), i < 3 ? 0.52 : 0.38, 0.085, {bg: i < 3 ? '#e8752a' : '#e9edf0', fg: i < 3 ? '#ffffff' : '#15191d', size: 0.66});
   });
   group.add(s.build('pump-body'), plates.build('pump-plates'));
-  const dress = pumpBody(group, [hatches[0].pos[0], hatches[1].pos[0], C.wheel[0], SG[0]]);
+  const dress = pumpBody(group, [hatches[0].pos[0], hatches[1].pos[0], C.wheel[0], SG[0], RW]);
 
   // ---------------------------------------------------- the board and screen
   const board = sheet('pump-board', 2.0, BH, 2048, {lit: false});
@@ -538,8 +541,8 @@ export function createPump(R, carry) {
       }
       case 'wheel': carry.stay(() => rim(C.wheel, st.wheelA), () => R.holdK('pump-wheel') > 0, {two: true, grab: 0.021}); return R.hold('pump-wheel', 1.1, () => { const r = act('valve', {}, t.p); snd(r.ok ? 'clunk' : 'ui', r.ok ? {gain: 0.5} : {kind: 'deny'}); if (r.ok && r.open) snd('pipes_fill', {gain: 0.45, delay: 0.1}); }, {keep: () => ask(t, 1)});
       case 'bypass': st.pull = 0.01; carry.stay(() => rim(C.bypass, -st.byA * Math.PI * 2), () => st.pull > 0, {two: true, grab: 0.021}); return R.hold('pump-bypass', 600, () => {}, {keep: () => ask(t, 1)});
-      case 'probe': carry.stay(t.p, () => R.holdK('pump-probe') > 0); return R.hold('pump-probe', 0.8, () => { const r = act('probe', {hatch: t.i}, t.p); if (r.ok) snd('ui', {kind: r.fits ? 'confirm' : 'deny'}); else snd('ui', {kind: 'deny'}); }, {keep: () => focus?.kind === 'probe' && focus.i === t.i});
-      case 'bolt': carry.hand('turn', F().toSys(local(t.i, corners()[t.k][0] + 0.05, corners()[t.k][1] - 0.14, D + 0.1)), {s: 0.85, at: 0.5, R: 0.0155}); return R.hold(`pump-bolt-${t.i}-${t.k}`, 0.75, () => bolt(t), {keep: () => focus?.kind === 'bolt' && focus.i === t.i && focus.k === t.k});
+      case 'probe': carry.stay(t.p, () => R.holdK('pump-probe') > 0, {tool: true}); return R.hold('pump-probe', 0.8, () => { const r = act('probe', {hatch: t.i}, t.p); if (r.ok) snd('ui', {kind: r.fits ? 'confirm' : 'deny'}); else snd('ui', {kind: 'deny'}); }, {keep: () => focus?.kind === 'probe' && focus.i === t.i});
+      case 'bolt': carry.hand('turn', F().toSys(local(t.i, corners()[t.k][0] + 0.05, corners()[t.k][1] - 0.14, D + 0.1)), {s: 0.85, at: 0.5, R: 0.0155, tool: true}); return R.hold(`pump-bolt-${t.i}-${t.k}`, 0.75, () => bolt(t), {keep: () => focus?.kind === 'bolt' && focus.i === t.i && focus.k === t.k});
       case 'shut': R.toast(p.main || p.press > 0.2 ? 'Сначала снимите питание и давление' : 'Нужен силовой ключ: он на полке с запчастями', p.main || p.press > 0.2 ? 'рубильник на пульте, синий вентиль у насоса' : ''); snd('clink', {gain: 0.4}); return true;
       case 'open': { carry.hand('pull', F().toSys(local(t.i, 0.27, 0, D + 0.08)), {s: 0.7, at: 0.35, R: 0.016}); const r = act('lid', {hatch: t.i}, t.p); if (r.ok) { snd('lid_open', {gain: 0.6}); breathe(t.i, !!r.bad); if (r.bad) R.toast(`${def.nodes[t.i].title}: ${def.nodes[t.i].damage}`, 'E — снять узел, запасной на полке у стены', 5); } return true; }
       case 'close': { carry.hand('reach', t.p, {s: 0.6, at: 0.4}); const r = act('lid', {hatch: t.i}, t.p); if (r.ok) { snd('lid_shut', {gain: 0.7}); if (r.fixed) R.toast('Узлы в порядке, люки закрыты', 'вентиль подачи, рубильник, рычаг на пуск', 6); } return true; }
@@ -653,7 +656,7 @@ export function createPump(R, carry) {
     const gi = focus?.kind === 'seat' && p.hold?.node === def.nodes[focus.i].id ? focus.i : -1;
     if (gi !== st.ghost) {
       st.ghost = gi; st.ghostK = 0; st.ghostFrom = null;
-      if (gi >= 0) carry.stay(() => F().toSys(local(gi, 0, -0.2, SEAT + 0.32)), () => st.ghost === gi, {two: true, grab: 0.03, thing: () => 'hide'});
+      if (gi >= 0) carry.stay(() => F().toSys(local(gi, 0, -0.2, SEAT + 0.32)), () => st.ghost === gi, {two: true, grab: 0.03, tool: true, thing: () => 'hide'});
     }
     redraw(p);
   }
