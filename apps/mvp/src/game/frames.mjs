@@ -9,7 +9,7 @@ export const R_P = 1_000_000;
 export const R_M = 300_000;
 export const MOON_C = [0, 60_000_000, 0];
 
-/** The ship array (34 numbers) as named fields. */
+/** The ship array (48 numbers, `cascade_web::MvpWorld::ship`) as named fields. */
 export function readShip(a) {
   return {
     pos: [a[0], a[1], a[2]], q: [a[3], a[4], a[5], a[6]], vel: [a[7], a[8], a[9]], w: [a[10], a[11], a[12]],
@@ -17,6 +17,7 @@ export function readShip(a) {
     qtSpeed: a[19], fuel: a[20], body: a[21], altitude: a[22], speed: a[23], nav: a[24] > 0.5,
     landedPlace: a[25], power: a[26], thrust: a[27], laserEnergy: a[28], laserGreen: a[29],
     t: a[30], real: a[31], storage: a[32], powerOn: a[33] > 0.5,
+    acc: [a[34], a[35], a[36]], limitFwd: a[37], limitOther: a[38], clear: a[39], over: a[40],
   };
 }
 export const MODE = {landed: 0, flight: 1, spool: 2, calib: 3, travel: 4, exit: 5};

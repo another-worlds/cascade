@@ -446,21 +446,26 @@ impl World {
             );
             return;
         }
-        let at = self.ship.pos;
-        let shield = self.ship.component("shield").map_or(0, |c| c.health());
-        let cause = format!("попадание: {}", p.name);
-        let part = if shield > SHIELD_DOWN {
-            self.record_wear("shield", HIT_WEAR, &cause, at);
-            "shield"
-        } else {
-            self.record_wear("hull", 5, &cause, at);
-            self.record_wear("power_block", HIT_WEAR, &cause, at);
-            "power_block"
-        };
+        let part = self.ship_struck(b.from, HIT_WEAR, &format!("попадание: {}", p.name));
         self.fact(
             "hit",
             json!({"pirate": p.id, "bolt": b.id, "part": part, "absorbed": part == "shield"}),
         );
+    }
+
+    /// A bolt from `from` reached the ship: the shield takes it while it
+    /// stands, then the hull and the power block. Returns the part it met.
+    pub(crate) fn ship_struck(&mut self, _from: V3, wear: i64, cause: &str) -> &'static str {
+        let at = self.ship.pos;
+        let shield = self.ship.component("shield").map_or(0, |c| c.health());
+        if shield > SHIELD_DOWN {
+            self.record_wear("shield", wear, cause, at);
+            "shield"
+        } else {
+            self.record_wear("hull", 5, cause, at);
+            self.record_wear("power_block", wear, cause, at);
+            "power_block"
+        }
     }
 
     /// The pirates as JSON for the page.
