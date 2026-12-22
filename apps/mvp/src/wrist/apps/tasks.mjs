@@ -72,8 +72,8 @@ export function createTasksApp(X) {
       if (t.pay) facts.push(['credit', 'Оплата', credits(t.pay), C.green]);
       const rep = typeof t.rep === 'number' ? (t.rep ? [[t.org, t.rep]] : []) : Object.entries(t.rep ?? {}).sort((a, b) => b[1] - a[1]);
       if (rep.length) facts.push(['law', 'Отношения', `${m.org(rep[0][0]).short} ${rep[0][1] > 0 ? '+' : '−'}${Math.abs(rep[0][1])}`, rep[0][1] > 0 ? C.green : C.red]);
-      const d = t.target ? m.distTo(t.target) : null;
-      if (t.target) facts.push(['pin', `${t.target.short ? 'Доска · ' : ''}${d !== null ? fmt(d) : 'Место'}`, t.target.short ?? t.target.name, C.text]);
+      const d = X.wayTo(t.target);
+      if (t.target) facts.push(['pin', `${t.target.short ? 'Доска · ' : ''}${d !== null ? fmt(d) : 'Место'}`, t.target.short ?? m.shortOf(t.target), C.text]);
       if (Number.isFinite(t.until) && t.until > m.t) facts.push(['clock', 'Осталось', span(t.until - m.t), C.amber]);
       if (t.minutes && t.group === 'open') facts.push(['clock', 'Займёт', `около ${t.minutes} мин`, C.text]);
       if (t.good) facts.push(['cargo', m.good(t.good).name, `${t.units} ${plural(t.units, 'единица', 'единицы', 'единиц')}`, C.text]);
