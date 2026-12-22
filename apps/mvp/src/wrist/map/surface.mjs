@@ -49,7 +49,7 @@ export function createSurface({m, relief}) {
     const key = `${id}:${level}`;
     if (plans.has(key)) return plans.get(key);
     const p = places[id];
-    const out = {floors: [], under: [], rooms: [], walls: new Path2D(), big: new Path2D(), named: [], bounds: null};
+    const out = {floors: [], under: [], rooms: [], walls: new Path2D(), big: new Path2D(), doors: new Path2D(), named: [], bounds: null};
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     const grow = (a, b, c, d) => { x0 = Math.min(x0, a); z0 = Math.min(z0, b); x1 = Math.max(x1, c); z1 = Math.max(z1, d); };
     for (const f of p.floors ?? []) {
@@ -71,6 +71,12 @@ export function createSurface({m, relief}) {
       const big = w > 9 && h > 9;
       (big ? out.big : out.walls).rect(s.min[0], s.min[2], w, h);
       if (w < 400 && h < 400) grow(s.min[0], s.min[2], s.max[0], s.max[2]);
+    }
+    for (const d of p.spots ?? []) {
+      // A door is a light bar across its gap in the wall, a little thicker than the leaf.
+      if (d.kind !== 'door' || !d.min || d.min[1] > level + 1.2 || d.max[1] < level + 0.4) continue;
+      const cx = (d.min[0] + d.max[0]) / 2, cz = (d.min[2] + d.max[2]) / 2, w = Math.max(0.34, d.max[0] - d.min[0]), h = Math.max(0.34, d.max[2] - d.min[2]);
+      out.doors.rect(cx - w / 2, cz - h / 2, w, h);
     }
     for (const pad of p.pads ?? []) grow(pad.center[0] - pad.size[0] / 2, pad.center[2] - pad.size[1] / 2, pad.center[0] + pad.size[0] / 2, pad.center[2] + pad.size[1] / 2);
     out.bounds = x1 > x0 ? [x0, z0, x1, z1] : [-100, -100, 100, 100];
@@ -117,6 +123,7 @@ export function createSurface({m, relief}) {
       c.strokeStyle = 'rgba(150,205,225,0.38)'; c.lineWidth = 1.3 / k; c.stroke(pl.big);
       c.fillStyle = 'rgba(170,220,238,0.40)'; c.fill(pl.walls);
       if (k > 1.1) { c.strokeStyle = 'rgba(190,232,246,0.55)'; c.lineWidth = 1 / k; c.stroke(pl.walls); }
+      if (k > 0.9) { c.fillStyle = '#58d9ff'; c.fill(pl.doors); }
       for (const h of p.hangars ?? []) { c.strokeStyle = 'rgba(180,215,228,0.5)'; c.lineWidth = 2.4 / k; c.strokeRect(h.center[0] - h.size[0] / 2, h.center[2] - h.size[1] / 2, h.size[0], h.size[1]); }
       for (const pad of p.pads ?? []) {
         const [x, z, w, h] = [pad.center[0] - pad.size[0] / 2, pad.center[2] - pad.size[1] / 2, pad.size[0], pad.size[1]];
