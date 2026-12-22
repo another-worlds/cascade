@@ -6,7 +6,7 @@
 // row leads there (E). The route it draws is `wrist.route`.
 import {C, T, RAIL, HEAD, FOOT, PW, PH, alpha, tone, icon, nodeIcon, goodIcon, dist as fmt, span, groups, plural, cap1} from '../style.mjs';
 import {createSurface, FILTERS, DANGER} from '../map/surface.mjs';
-import {createSystemMap, GAP} from '../map/system.mjs';
+import {createSystemMap, GAP, MS} from '../map/system.mjs';
 import {createRelief, EXTENT} from '../map/relief.mjs';
 import {MODE} from '../../game/frames.mjs';
 import {qrot} from '../../game/math.mjs';
@@ -14,7 +14,7 @@ import {qrot} from '../../game/math.mjs';
 const SIDE = 462;
 const RECT = {x: RAIL, y: HEAD, w: PW - RAIL - SIDE, h: PH - HEAD - FOOT};
 const COLUMN = {x: PW - SIDE, y: HEAD, w: SIDE, h: RECT.h};
-const LIMIT = {system: [0.13, 2.2], district: [0.052, 9], place: [0.32, 13]};
+const LIMIT = {system: [0.11, 2.2], district: [0.052, 9], place: [0.32, 13]};
 const LAYERS = [['traffic', 'truck', 'Движение'], ['stock', 'stock', 'Запасы'], ['danger', 'danger', 'Опасность'], ['work', 'jobs', 'Работа']];
 const STATUS = {ok: 'работает', short: 'нехватка', stopped: 'стоит', captured: 'захвачен'};
 const DANGER_WORD = ['спокойно', 'бывают засады', 'опасно', 'очень опасно'];
@@ -95,7 +95,7 @@ export function createMapApp(X) {
     if (base === 'district') return here.xz;
     return here.place === base && here.local ? [here.local[0], here.local[2]] : null;
   }
-  const openSystem = (at = null) => setCam('system', at?.[0] ?? 1190, at?.[1] ?? 0, at?.[2] ?? 0.205, {zoomIn: false});
+  const openSystem = (at = null) => setCam('system', at?.[0] ?? 1700, at?.[1] ?? 0, at?.[2] ?? 0.168, {zoomIn: false});
   /** The whole district: every known node inside the part of the map that nothing covers. */
   function openDistrict(o = {}) {
     if (o.x !== undefined) { setCam('district', o.x, o.z, o.k ?? 0.42, o); return; }
@@ -213,7 +213,8 @@ export function createMapApp(X) {
     if (f) { const d = f.dirToLocal(qrot(S.q, [0, 0, -1])); it.yaw = Math.atan2(d[0], -d[2]); }
     return it.pos || it.xz ? it : null;
   }
-  const beaconName = (s) => String(s).replace(' · ', ': ').replace('экваториальный ', '').replace(/ \(.*\)$/, '').replace('Луна: маяк ', 'Луна: ').replace('Планета: маяк ', 'Планета: ');
+  /** «Планета · северный маяк» → «Северный маяк»: the body stands on the second line. */
+  const beaconName = (s) => cap1(String(s).replace(/^(Планета|Луна)\s*[·:]\s*/, '').replace('экваториальный ', '').replace(/ \(.*\)$/, ''));
   function build() {
     const s = scale(), out = [];
     if (s === 'system') {
@@ -221,7 +222,7 @@ export function createMapApp(X) {
       for (const d of g.dests) {
         const p = system.flat(d.pos), isPlace = !!DEST_PLACE[d.id];
         out.push({id: d.id, kind: isPlace ? 'dest' : 'beacon', dest: d.id, name: isPlace ? system.names[d.id] : beaconName(d.name), icon: DEST_ICON[d.id] ?? 'beacon', place: DEST_PLACE[d.id] ?? null, at: [p[0], p[1]], color: isPlace ? C.text : C.dim, sys: d.pos,
-          d: Math.hypot(d.pos[0] - S.pos[0], d.pos[1] - S.pos[1], d.pos[2] - S.pos[2])});
+          body: d.pos[1] > 30_000_000 ? 'Луна' : 'Планета', d: Math.hypot(d.pos[0] - S.pos[0], d.pos[1] - S.pos[1], d.pos[2] - S.pos[2])});
       }
       out.sort((a, b) => (known.indexOf(a.id) + 1 || 99) - (known.indexOf(b.id) + 1 || 99));
     } else if (s === 'district') {
@@ -390,8 +391,8 @@ export function createMapApp(X) {
     const c = ui.ctx, S = game.ship;
     system.drawStill(ui, view, g.t);
     for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 0, C.soft, {sides: 'd', back: false, weight: 500}); }
-    const [ax, ay] = view.px((1750 + GAP - 760) / 2, 0);
-    if (!off(ax, ay, 0) && (GAP - 760 - 1750) * view.k > 40) label(ui, '60 000 км', ax, ay, 14, C.dim, {sides: 'ud', back: false, weight: 500});
+    const [ax, ay] = view.px((1750 + GAP - 760 * MS) / 2, 0);
+    if (!off(ax, ay, 0) && (GAP - 760 * MS - 1750) * view.k > 40) label(ui, '60 000 км', ax, ay, 14, C.dim, {sides: 'ud', back: false, weight: 500});
     const mine = system.flat(here.eye), at = view.px(mine[0], mine[1]);
     mineAt(mine);
     const picked = items.find((i) => i.dest === g.dests[g.sel]?.id), cu = cur();
@@ -420,14 +421,14 @@ export function createMapApp(X) {
       const on = hotItem(ui, i, x, y, Math.max(22, r)) || i === sel;
       if (it === picked && X.jumping()) { c.strokeStyle = C.route; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r + 8, 0, Math.PI * 2); c.stroke(); }
       if (small && !on) { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.strokeStyle = C.dim; c.lineWidth = 2; c.strokeRect(-6, -6, 12, 12); c.restore(); } else system.mark(c, it.icon, x, y, r, it.color, on);
-      if (on && i !== sel) tip(x, y, it.name, fmt(it.d));
+      if (on && i !== sel) tip(x, y, it.name, `${it.body} · ${fmt(it.d)}`);
       occ.push([x - r, y - r, x + r, y + r]);
     }
     for (const {it, i, x, y} of order) {
       if (off(x, y, 0)) continue;
       const on = i === sel || (it === picked && X.jumping());
       if (it.kind === 'beacon' && !on && view.k < 0.62) continue;
-      label(ui, it.name, x, y, it.kind === 'beacon' ? 24 : 31, on ? C.cyan : it.kind === 'beacon' ? C.dim : C.text, {sides: {settlement: 'lud', outpost: 'dlr', station: 'rud', city_approach: 'dlr', belt_station: 'dlu'}[it.id] ?? 'rldu', force: on || it.kind !== 'beacon', weight: it.kind === 'beacon' ? 500 : 600});
+      label(ui, it.name, x, y, it.kind === 'beacon' ? 24 : 31, on ? C.cyan : it.kind === 'beacon' ? C.dim : C.text, {sides: {settlement: 'lud', outpost: 'dlr', station: 'udr', city_approach: 'dlr', belt_station: 'dlu'}[it.id] ?? 'rldu', force: on || it.kind !== 'beacon', weight: it.kind === 'beacon' ? 500 : 600});
     }
     me(ui, mine, null, 13);
   }
@@ -484,16 +485,21 @@ export function createMapApp(X) {
     } else {
       const id = curPlace();
       const pl = id ? surface.plan(id, surface.levelOf(id, here.place, here.feet)) : null;
-      for (const [it, i, x, y] of hits) {
-        const r = 19, on = hotItem(ui, i, x, y, 23) || i === sel;
+      const boxes = [];
+      for (const h of [...hits].sort((a, b) => (b[1] === sel) - (a[1] === sel))) {
+        const [it, i, x, y] = h, r = 19, own = [x - r, y - r, x + r, y + r];
+        const small = i !== sel && it.kind !== 'pad' && boxes.some((o) => own[0] < o[2] + 2 && own[2] > o[0] - 2 && own[1] < o[3] + 2 && own[3] > o[1] - 2);
+        h[4] = small;
+        const on = hotItem(ui, i, x, y, small ? 11 : 23) || i === sel;
+        if (small) { ui.circle(x, y, 9, 'rgba(5,14,19,0.92)'); ui.circle(x, y, on ? 7.5 : 6, on ? C.text : it.color); if (on) tip(x, y, it.count > 1 ? `${it.name} × ${it.count}` : it.name, Number.isFinite(it.d) ? fmt(it.d) : ''); occ.push([x - 9, y - 9, x + 9, y + 9]); continue; }
         if (it.kind === 'pad' && view.k * it.size[0] > 70) { ui.text(it.number ?? '', x, y + 16, 46, on ? C.cyan : 'rgba(200,226,236,0.75)', {align: 'center', weight: 700}); occ.push([x - 26, y - 26, x + 26, y + 26]); continue; }
         ui.rect(x - r, y - r, r * 2, r * 2, 'rgba(5,14,19,0.92)', 9);
         ui.frame(x - r, y - r, r * 2, r * 2, i === sel ? C.cyan : on ? C.text : alpha(it.color, 0.9), i === sel ? 3.4 : 2.2, 9);
         icon(c, it.icon, x, y, 27, i === sel ? C.cyan : it.color, 1.9);
-        occ.push([x - r, y - r, x + r, y + r]);
+        occ.push(own); boxes.push(own);
       }
       if (cam.base === 'district') { movers(ui); events(ui); }
-      for (const [it, i, x, y] of hits) label(ui, it.count > 1 ? `${it.name} × ${it.count}` : it.name, x, y, 25, i === sel ? C.cyan : C.text, {force: i === sel, weight: 550});
+      for (const [it, i, x, y, small] of hits) if (!small) label(ui, it.count > 1 ? `${it.name} × ${it.count}` : it.name, x, y, 25, i === sel ? C.cyan : C.text, {force: i === sel, weight: 550});
       if (pl && view.k > 1.5) for (const q of pl.named) {
         const [x, y] = view.px(...surface.toBase(id, cam.base, q.x, q.z));
         if (!off(x, y, 0) && ui.measure(q.name, T.xs, 500) < q.w * view.k + 60) label(ui, q.name, x, y, -14, C.dim, {sides: 'd', weight: 500, back: false});
@@ -679,7 +685,7 @@ export function createMapApp(X) {
     ui.field(x, y, w - 62, h, () => {
       if (h > ROW) {
         ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128});
-        ui.text(d, x + 60, y + 69, T.xs, C.dim, {weight: 500});
+        ui.text(`${it.body} · ${d}`, x + 60, y + 69, T.xs, C.dim, {weight: 500, max: w - 128});
         return;
       }
       ui.text(it.count > 1 ? `${it.name} × ${it.count}` : it.name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 130 - dw});

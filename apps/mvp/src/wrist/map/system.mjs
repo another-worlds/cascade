@@ -1,6 +1,7 @@
 // The star map: the planet and the moon side by side, each with everything
-// round it at one scale, and only the empty 60 000 km between them drawn
-// short. Seen from the south (+z): right is the way from the planet to the
+// round it. It is a scheme: the moon's group is drawn MS times larger than
+// the planet's, the empty 60 000 km between them short; the numbers beside
+// the names are the true ones. Seen from the south (+z): right is the way from the planet to the
 // moon (+y), down is +x, so the ring round the moon is a circle and the
 // settlement is on the side we see. The globes are painted from the core's
 // own ground, lit by the same sun.
@@ -8,8 +9,10 @@ import {C, icon, alpha} from '../style.mjs';
 import {R_P, R_M, MOON_C} from '../../game/frames.mjs';
 
 /** Kilometres on the map between the two middles (the truth is 60 000). */
-export const GAP = 2860;
+export const GAP = 3420;
 const NEAR_P = 1750, NEAR_M = 760;
+/** How much larger the moon and what circles it are drawn than the planet's side. */
+export const MS = 1.75;
 const SUN = (() => { const v = [0.55, 0.42, 0.72], l = Math.hypot(...v); return v.map((x) => x / l); })();
 /** Ground classes of the core (planet, moon) → colours. */
 const PAL = [[104, 118, 118], [122, 128, 122], [96, 118, 126], [142, 150, 148], [112, 122, 110], [158, 168, 170], [118, 116, 104], [150, 152, 150]];
@@ -17,14 +20,17 @@ const PAL = [[104, 118, 118], [122, 128, 122], [96, 118, 126], [142, 150, 148], 
 /** A system point (m) → map kilometres [x, y, z toward the reader]. */
 export function flat(p) {
   const y = p[1] / 1000, mid = MOON_C[1] / 1000;
-  let x;
-  if (y <= NEAR_P) x = y; else if (y >= mid - NEAR_M) x = GAP + (y - mid); else x = NEAR_P + (GAP - NEAR_M - NEAR_P) * ((y - NEAR_P) / (mid - NEAR_M - NEAR_P));
-  return [x, p[0] / 1000, p[2] / 1000];
+  let x, s = 1;
+  if (y <= NEAR_P) x = y; else if (y >= mid - NEAR_M) { x = GAP + (y - mid) * MS; s = MS; } else {
+    const k = (y - NEAR_P) / (mid - NEAR_M - NEAR_P);
+    x = NEAR_P + (GAP - NEAR_M * MS - NEAR_P) * k; s = 1 + (MS - 1) * k;
+  }
+  return [x, p[0] / 1000 * s, p[2] / 1000 * s];
 }
 
 export function createSystemMap({core}) {
   const S = 420; // pixels of a globe's picture
-  const globes = [{body: 0, R: R_P / 1000, at: [0, 0], ex: 0.016, base: [70, 104, 122], air: true}, {body: 1, R: R_M / 1000, at: [GAP, 0], ex: 0.03, base: [132, 138, 142], air: false}]
+  const globes = [{body: 0, R: R_P / 1000, at: [0, 0], ex: 0.016, base: [70, 104, 122], air: true}, {body: 1, R: R_M / 1000 * MS, at: [GAP, 0], ex: 0.03 * MS, base: [132, 138, 142], air: false}]
     .map((b) => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = S; return {...b, canvas, g: canvas.getContext('2d'), row: 0, h: new Float32Array(S * S), cls: new Uint8Array(S * S), ink: 0}; });
   const dirs = new Float64Array(3 * S);
   let version = 0;
@@ -97,16 +103,16 @@ export function createSystemMap({core}) {
       const [px, py] = view.px(0, 0), [mx, my] = view.px(GAP, 0);
       // Rings of distance round each body, every 500 km from its middle.
       c.lineWidth = 1.2;
-      for (const [x, y, list] of [[px, py, [1500]], [mx, my, [600]]]) for (const r of list) { c.strokeStyle = 'rgba(140,205,228,0.16)'; c.setLineDash([3, 9]); c.beginPath(); c.arc(x, y, r * k, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+      for (const [x, y, list] of [[px, py, [1500]], [mx, my, [600 * MS]]]) for (const r of list) { c.strokeStyle = 'rgba(140,205,228,0.16)'; c.setLineDash([3, 9]); c.beginPath(); c.arc(x, y, r * k, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
       // The belt: a band of grains between 560 and 660 km from the moon's middle.
-      c.strokeStyle = 'rgba(196,205,210,0.10)'; c.lineWidth = 100 * k; c.beginPath(); c.arc(mx, my, 610 * k, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = 'rgba(196,205,210,0.10)'; c.lineWidth = 100 * MS * k; c.beginPath(); c.arc(mx, my, 610 * MS * k, 0, Math.PI * 2); c.stroke();
       c.fillStyle = 'rgba(205,214,220,0.5)';
-      for (let i = 0; i < 420; i++) {
-        const a = i * 2.399963, q = Math.sin(i * 91.7) * 9301.13, r = 562 + (q - Math.floor(q)) * 96, s = (1 + (i % 3) * 0.7) * Math.min(2.2, 0.8 + k * 1.4);
+      for (let i = 0; i < 640; i++) {
+        const a = i * 2.399963, q = Math.sin(i * 91.7) * 9301.13, r = (562 + (q - Math.floor(q)) * 96) * MS, s = (1 + (i % 3) * 0.7) * Math.min(2.2, 0.8 + k * 1.4);
         c.fillRect(mx + Math.cos(a) * r * k, my + Math.sin(a) * r * k, s, s);
       }
       // The empty way between them, drawn short.
-      const [ax, ay] = view.px(NEAR_P + 60, 0), [bx, by] = view.px(GAP - NEAR_M - 30, 0);
+      const [ax, ay] = view.px(NEAR_P + 60, 0), [bx, by] = view.px(GAP - NEAR_M * MS - 30, 0);
       if (bx - ax > 30) {
         c.strokeStyle = 'rgba(140,205,228,0.30)'; c.lineWidth = 2; c.setLineDash([2, 10]); c.lineCap = 'round';
         c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]);

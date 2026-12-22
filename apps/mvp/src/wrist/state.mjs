@@ -175,7 +175,7 @@ export function createModel({core, game, work, region, places}) {
       const T = (places[place]?.terminals ?? []).find((x) => x.kind === 'jobs');
       const t = m.resolve(T ? {place, terminal: T.id, label: `Доска нарядов · ${m.placeShort(place)}`} : {node: place});
       const d = t ? m.distTo(t) ?? 1e12 : Infinity;
-      if (d < bd) { bd = d; best = t; }
+      if (d < bd) { bd = d; best = t; best.short = m.placeShort(place); }
     }
     return best;
   }
@@ -221,7 +221,7 @@ export function createModel({core, game, work, region, places}) {
   /** The task the band follows: the player's choice, else the core's active story, else the first active one. */
   m.trackedTask = (tasks = m.tasks()) => {
     const live = tasks.filter((x) => x.group === 'active');
-    return live.find((x) => x.id === m.tracked) ?? live.find((x) => x.src === 'story' && x.raw.id === m.st.story?.active) ?? live[0] ?? tasks.find((x) => x.id === 'work') ?? null;
+    return live.find((x) => x.id === m.tracked) ?? live.find((x) => x.src === 'story' && x.raw.id === m.st.story?.active) ?? live[0] ?? null;
   };
 
   // ---------------------------------------------------------------- law and reputation

@@ -1,12 +1,15 @@
-// «Вещи»: the body with what hangs on it, the pack by volume and mass, and
-// what the chosen thing can do now. Every action goes to the core with the
-// eyes as its executor (`thing_…`); a refusal is shown in the core's words.
-import {C, T, icon, thingIcon, alpha, kg, litres, dist as fmt, plural} from '../style.mjs';
+// «Вещи»: the suit from the front with what hangs on it, the pack by volume
+// and mass, and what the chosen thing can do now. Every action goes to the
+// core with the eyes as its executor (`thing_…`); a refusal is shown in the
+// core's words.
+import {C, T, icon, thingIcon, kg, litres, dist as fmt, plural} from '../style.mjs';
 import {dist} from '../../game/math.mjs';
 
-const SLOT = {hand: 'В руке', hands: 'В руках', sling: 'На ремне', hip: 'На бедре', back: 'На спине', belt: 'Пояс', pack: 'Рюкзак'};
+const SLOT = {hand: 'В руке', hands: 'В обеих руках', sling: 'На ремне', hip: 'На бедре', back: 'На спине', belt: 'Пояс', pack: 'Рюкзак'};
 /** What «применить» is called for a class of things. */
 const USE = {drink: 'Выпить', food: 'Съесть', med: 'Уколоть', air: 'Подключить', ammo: 'Перезарядить'};
+/** Widths: the figure with its slots, one slot, the column on the right. */
+const LEFT = 944, SW = 322, GAP = 26;
 
 export function createThingsApp(X) {
   const {m} = X;
@@ -14,57 +17,100 @@ export function createThingsApp(X) {
 
   const spec = (t) => m.data.things?.[t?.kind] ?? {};
   const all = (p) => [['hand', p.hand], ['hands', p.hands], ['sling', p.sling], ['hip', p.hip], ['back', p.back], ...(p.belt ?? []).map((t, i) => [`belt${i}`, t]), ...((p.back?.items ?? []).map((t) => [`pack:${t.id}`, t]))].filter(([, t]) => t);
+  const pick = (id, on) => () => { sel = on ? null : id; X.sfx('select'); X.dirty(); };
   function note(t) {
-    const s = spec(t);
-    if (Number.isFinite(t.ml_max ?? s.ml) && (t.ml_max ?? s.ml) > 0) return `${Math.round(t.ml ?? 0)} из ${t.ml_max ?? s.ml} мл`;
+    const s = spec(t), full = t.ml_max ?? s.ml;
+    if (full > 0) return (t.ml ?? 0) > 0 ? `${Math.round(t.ml)} из ${full} мл` : 'пусто';
     if (Number.isFinite(t.charge)) return `заряд ${Math.round(t.charge)}`;
     if (t.good) return m.good(t.good).name;
     if (Number.isFinite(t.quality)) return `качество ${Math.round(t.quality)}`;
-    return kg(t.g ?? s.g ?? 0);
+    return `${kg(t.g ?? s.g ?? 0)} · ${litres(t.vol ?? s.vol ?? 0)}`;
   }
 
-  /** The suit from the front, drawn with a few smooth shapes. */
-  function figure(ui, cx, y, h) {
-    const c = ui.ctx, k = h / 700;
+  // The suit: limbs are thick round lines drawn twice, the outline wider and
+  // the body over it, so the parts read as one figure.
+  const LIMBS = [ // [points, width]
+    [[-84, 176, -112, 274, -124, 366], 48], [[84, 176, 112, 274, 124, 366], 48],
+    [[-34, 372, -42, 500, -45, 632], 60], [[34, 372, 42, 500, 45, 632], 60],
+  ];
+  function figure(ui, cx, y, k, p) {
+    const c = ui.ctx;
     c.save(); c.translate(cx, y); c.scale(k, k);
-    const p = new Path2D();
-    p.roundRect(-46, 0, 92, 104, 40);                               // helmet
-    const body = new Path2D('M-84 122C-60 108 60 108 84 122C100 134 104 158 100 190L88 330C86 352 60 360 0 360C-60 360 -86 352 -88 330L-100 190C-104 158 -100 134 -84 122Z');
-    const legs = new Path2D('M-84 372C-60 380 60 380 84 372L78 520L70 676C68 690 24 690 22 676L10 470L-10 470L-22 676C-24 690 -68 690 -70 676L-78 520Z');
-    const arms = new Path2D('M-104 138C-126 146 -136 176 -142 214L-160 340C-164 362 -132 370 -126 350L-104 240ZM104 138C126 146 136 176 142 214L160 340C164 362 132 370 126 350L104 240Z');
-    const g = c.createLinearGradient(-120, 0, 140, 700);
-    g.addColorStop(0, 'rgba(120,205,232,0.30)'); g.addColorStop(1, 'rgba(120,205,232,0.07)');
-    c.fillStyle = g; c.strokeStyle = 'rgba(140,215,240,0.55)'; c.lineWidth = 2.6; c.lineJoin = 'round';
-    for (const q of [arms, legs, body, p]) { c.fill(q); c.stroke(q); }
-    c.fillStyle = 'rgba(88,217,255,0.30)'; c.beginPath(); c.roundRect(-33, 26, 66, 42, 18); c.fill(); c.strokeStyle = C.cyan; c.lineWidth = 2.2; c.stroke();
-    c.strokeStyle = 'rgba(140,215,240,0.40)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-88, 334); c.lineTo(88, 334); c.moveTo(-86, 362); c.lineTo(86, 362); c.moveTo(0, 124); c.lineTo(0, 330); c.stroke();
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    const torso = new Path2D('M-58 142C-30 132 30 132 58 142L88 166C80 214 74 262 68 322L-68 322C-74 262 -80 214 -88 166Z');
+    const hips = new Path2D('M-66 326L66 326L62 384C30 396 -30 396 -62 384Z');
+    const boots = new Path2D(); for (const s of [-1, 1]) boots.roundRect(s * 48 - 34, 640, 68, 46, [16, 16, 8, 8]);
+    const gloves = new Path2D(); for (const s of [-1, 1]) { gloves.moveTo(s * 128 + 25, 398); gloves.arc(s * 128, 398, 25, 0, 7); }
+    const pack = new Path2D(); pack.roundRect(-104, 134, 208, 176, 30);
+    const helmet = new Path2D(); helmet.roundRect(-55, 6, 110, 116, 50);
+    const all2 = [torso, hips, boots, gloves, helmet];
+    const edge = 'rgba(132,212,238,0.62)', body = c.createLinearGradient(-90, 0, 110, 700);
+    body.addColorStop(0, '#23485a'); body.addColorStop(0.55, '#17323f'); body.addColorStop(1, '#10242e');
+    const limb = (pts) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.stroke(); };
+    // The pack behind the shoulders, brighter when it is there.
+    c.fillStyle = p.back ? '#1a3b49' : '#0f2029'; c.strokeStyle = p.back ? edge : 'rgba(132,212,238,0.28)'; c.lineWidth = 3; c.fill(pack); c.stroke(pack);
+    c.strokeStyle = edge; for (const [pts, w] of LIMBS) { c.lineWidth = w + 6; limb(pts); }
+    c.lineWidth = 6; for (const q of all2) c.stroke(q);
+    c.strokeStyle = body; for (const [pts, w] of LIMBS) { c.lineWidth = w; limb(pts); }
+    c.fillStyle = body; for (const q of all2) c.fill(q);
+    // Gloves and boots are darker, the joints are rings.
+    c.fillStyle = 'rgba(4,12,17,0.42)'; c.fill(gloves); c.fill(boots);
+    c.strokeStyle = 'rgba(132,212,238,0.34)'; c.lineWidth = 3;
+    const ring = (x, yy, w, a) => { c.save(); c.translate(x, yy); c.rotate(a); c.beginPath(); c.moveTo(-w / 2, -5); c.lineTo(w / 2, -5); c.moveTo(-w / 2, 5); c.lineTo(w / 2, 5); c.stroke(); c.restore(); };
+    for (const s of [-1, 1]) { ring(s * 111, 272, 44, s * -0.2); ring(s * 125, 366, 44, s * -0.12); ring(s * 42, 502, 54, 0); ring(s * 46, 626, 54, 0); }
+    // Neck ring, visor, chest unit, belt.
+    c.fillStyle = '#0d1f28'; c.strokeStyle = edge; c.lineWidth = 3; c.beginPath(); c.roundRect(-46, 116, 92, 20, 10); c.fill(); c.stroke();
+    const glass = c.createLinearGradient(-40, 24, 44, 92); glass.addColorStop(0, 'rgba(150,232,255,0.85)'); glass.addColorStop(0.45, 'rgba(60,150,186,0.75)'); glass.addColorStop(1, 'rgba(18,58,76,0.9)');
+    c.fillStyle = glass; c.beginPath(); c.roundRect(-41, 32, 82, 58, 27); c.fill(); c.strokeStyle = 'rgba(180,238,255,0.8)'; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = '#0d1f28'; c.beginPath(); c.roundRect(-34, 190, 68, 54, 9); c.fill(); c.strokeStyle = 'rgba(132,212,238,0.5)'; c.stroke();
+    [C.green, C.cyan, C.amber].forEach((q, i) => { c.fillStyle = q; c.globalAlpha = 0.85; c.beginPath(); c.arc(-18 + i * 18, 206, 4.6, 0, 7); c.fill(); });
+    c.globalAlpha = 1; c.fillStyle = 'rgba(132,212,238,0.45)'; c.fillRect(-23, 222, 46, 5); c.fillRect(-23, 231, 30, 5);
+    c.fillStyle = '#0d1f28'; c.strokeStyle = edge; c.lineWidth = 3; c.beginPath(); c.roundRect(-72, 334, 144, 26, 9); c.fill(); c.stroke();
+    (p.belt ?? []).forEach((t, i) => { c.fillStyle = t ? C.cyan : '#1b3a47'; c.globalAlpha = t ? 0.9 : 1; c.beginPath(); c.roundRect(-58 + i * 31, 339, 24, 16, 4); c.fill(); c.globalAlpha = 1; });
+    // What is on it: the sling over the chest, the holster, the hand.
+    if (p.sling) { c.strokeStyle = 'rgba(88,217,255,0.8)'; c.lineWidth = 7; c.beginPath(); c.moveTo(-62, 152); c.lineTo(60, 318); c.stroke(); }
+    if (p.hip) { c.fillStyle = C.cyan; c.globalAlpha = 0.85; c.beginPath(); c.roundRect(-84, 372, 20, 62, 7); c.fill(); c.globalAlpha = 1; }
+    if (p.hand || p.hands) { c.strokeStyle = C.cyan; c.lineWidth = 5; c.beginPath(); c.arc(-128, 398, 34, 0, 7); c.stroke(); }
     c.restore();
   }
 
-  function slot(ui, x, y, w, id, name, t, at) {
-    const h = 86, on = sel === id && t;
-    const hv = t && ui.hot({id: `slot:${id}`, x, y, w, h, onPress: () => { sel = on ? null : id; X.sfx('select'); X.dirty(); }, hint: t.name});
-    if (at) ui.line([[at[0], at[1]], [x > at[0] ? x : x + w, y + h / 2]], on ? C.cyanLine : C.line, 1.6);
-    ui.rect(x, y, w, h, on ? C.cyanSoft : hv ? C.card2 : C.card, 12); ui.frame(x, y, w, h, on ? C.cyan : t ? C.cyanLine : C.hair, on ? 2.4 : 1.5, 12);
-    if (t) icon(ui.ctx, thingIcon(t.class ?? spec(t).class), x + 38, y + h / 2, 40, on ? C.cyan : C.text, 1.8); else ui.circle(x + 38, y + h / 2, 12, C.faint, false, 2);
-    ui.field(x, y, w, h, () => {
-      ui.text(name, x + 72, y + 35, T.xs, C.dim, {weight: 500, max: w - 84});
-      ui.text(t ? t.name ?? spec(t).name : 'пусто', x + 72, y + 70, T.xs, t ? C.text : C.faint, {weight: t ? 600 : 500, max: w - 84});
+  function slot(ui, x, y, id, name, t, at) {
+    const h = 96, on = sel === id && !!t;
+    const hv = t && ui.hot({id: `slot:${id}`, x, y, w: SW, h, onPress: pick(id, on), hint: t.name});
+    if (at) { ui.line([[x + SW, y + h / 2], [x + SW + 16, y + h / 2], at], on ? C.cyan : t ? C.cyanLine : C.line, 1.8); ui.circle(at[0], at[1], 5, on ? C.cyan : t ? C.cyanLine : C.line); }
+    ui.rect(x, y, SW, h, on ? C.cyanSoft : hv ? C.card2 : C.card, 12); ui.frame(x, y, SW, h, on ? C.cyan : t ? C.cyanLine : C.hair, on ? 2.4 : 1.5, 12);
+    if (t) icon(ui.ctx, thingIcon(t.class ?? spec(t).class), x + 36, y + h / 2, 40, on ? C.cyan : C.text, 1.8); else ui.circle(x + 36, y + h / 2, 10, C.faint, false, 2);
+    ui.field(x, y, SW, h, () => {
+      ui.text(name, x + 66, y + 40, T.xs, C.dim, {weight: 500, max: SW - 78});
+      ui.text(t ? t.name ?? spec(t).name : 'пусто', x + 66, y + 76, T.xs, t ? C.text : C.faint, {weight: t ? 600 : 500, max: SW - 78});
     });
   }
 
-  function actions(id, t, p) {
+  /** A thing's row of two lines: its name, then what is left in it. */
+  function row(ui, x, y, w, h, id, t, empty = 'пусто') {
+    const on = sel === id && !!t, hv = t && ui.hot({id: `slot:${id}`, x, y: y + 2, w, h: h - 4, onPress: pick(id, on), hint: t.name});
+    if (on || hv) ui.rect(x, y + 2, w, h - 4, on ? C.cyanSoft : C.card2, 10);
+    if (on) ui.frame(x, y + 2, w, h - 4, C.cyan, 2, 10);
+    if (!t) { ui.circle(x + 32, y + h / 2, 9, C.faint, false, 2); ui.field(x, y, w, h, () => ui.text(empty, x + 62, y + h / 2 + 10, T.xs, C.faint, {weight: 500})); return; }
+    icon(ui.ctx, thingIcon(t.class ?? spec(t).class), x + 32, y + h / 2, 36, on ? C.cyan : C.soft, 1.9);
+    ui.field(x, y, w, h, () => {
+      ui.text(t.name ?? spec(t).name, x + 62, y + h / 2 - 5, T.xs, C.text, {weight: 600, max: w - 72});
+      const s = note(t); ui.text(s, x + 62, y + h / 2 + 28, T.xs, t.stolen ? C.red : s === 'пусто' ? C.amber : C.dim, {weight: 500, max: w - 72});
+    });
+  }
+
+  function actions(id, t) {
     const out = [], cls = t.class ?? spec(t).class;
-    const act = (kind, extra = {}) => () => { const r = X.act(kind, {thing: t.id, ...extra}); if (r?.ok) sel = null; };
+    const act = (kind, keep) => () => { const r = X.act(kind, {thing: t.id}); if (r?.ok && !keep) sel = null; };
     const inHand = id === 'hand' || id === 'hands';
-    if (!inHand) out.push(['Взять в руку', act('thing_draw'), !USE[cls]]);
-    if (USE[cls]) out.push([USE[cls], () => { if (!inHand) { const d = X.act('thing_draw', {thing: t.id}); if (!d?.ok) return; } X.act('thing_use', {thing: t.id}); }, true]);
-    if (inHand && id === 'hand') out.push(['Убрать', act('thing_stow'), !USE[cls]]);
-    out.push(['Положить', act('thing_drop'), false]);
-    void p;
+    if (USE[cls]) out.push([USE[cls], act('thing_use', true), true]);
+    if (!inHand && id !== 'back') out.push(['Взять в руку', act('thing_draw'), !USE[cls]]);
+    if (id === 'hand') out.push(['Убрать', act('thing_stow'), !USE[cls]]);
+    out.push([inHand ? 'Положить' : 'Выложить', act('thing_drop'), false]);
     return out;
   }
 
+  /** The nearest places to put things in. */
   function near(p) {
     const eye = m.game.eyeWorld(), out = [];
     for (const [id, f] of Object.entries(m.g.frames)) for (const s of m.places[id]?.spots ?? []) {
@@ -87,62 +133,55 @@ export function createThingsApp(X) {
         return;
       }
       if (sel && !all(p).some(([id]) => id === sel)) sel = null;
-      // The figure with its slots: left column on the body's right hand side, as in a mirror.
-      const fw = 840, cx = b.x + fw / 2, fy = b.y + 14, fh = 760, k = fh / 700, sw = 268;
-      figure(ui, cx, fy, fh);
+      // The suit in the middle; what hangs on it to the left, the belt and the weight to the right.
+      const k = 1.04, cx = b.x + LEFT / 2, fy = b.y + 58;
+      figure(ui, cx, fy, k, p);
       const pt = (x, y) => [cx + x * k, fy + y * k];
-      const lx = b.x, rx = b.x + fw - sw;
-      slot(ui, lx, b.y + 20, sw, 'back', SLOT.back, p.back, pt(-70, 150));
-      slot(ui, lx, b.y + 126, sw, 'sling', SLOT.sling, p.sling, pt(-60, 220));
+      slot(ui, b.x, b.y, 'back', SLOT.back, p.back, pt(-94, 152));
+      slot(ui, b.x, b.y + 120, 'sling', SLOT.sling, p.sling, pt(-66, 214));
       const hands = p.hands ? 'hands' : 'hand';
-      slot(ui, lx, b.y + 300, sw, hands, SLOT[hands], p.hands ?? p.hand, pt(-146, 340));
-      slot(ui, lx, b.y + 474, sw, 'hip', SLOT.hip, p.hip, pt(-76, 400));
-      for (let i = 0; i < 4; i++) slot(ui, rx, b.y + 20 + i * 100, sw, `belt${i}`, `Пояс ${i + 1}`, p.belt[i], pt(84 - i * 4, 340 + i * 6));
-      // Mass on the legs, volume in the pack.
-      const my = b.y + b.h - 112;
-      X.card(ui, {x: rx, y: b.y + 440, w: sw, h: 216});
-      ui.field(rx, b.y + 440, sw, 216, () => {
-        const yy = b.y + 440, mass = (p.mass ?? 0) / 1000;
-        ui.text('Вес с собой', rx + 22, yy + 42, T.xs, C.dim, {weight: 500}); const w1 = ui.text(mass.toFixed(1).replace('.', ','), rx + 22, yy + 92, T.l, mass > 40 ? C.amber : C.text, {weight: 650}); ui.text('кг', rx + 32 + w1, yy + 92, T.xs, C.dim, {weight: 500});
-        ui.text('Рюкзак', rx + 22, yy + 142, T.xs, C.dim, {weight: 500}); ui.text(p.volMax ? `${litres(p.vol ?? 0)} из ${litres(p.volMax)}` : 'нет', rx + sw - 22, yy + 142, T.xs, C.text, {align: 'right', weight: 600, max: 160});
-        ui.bar(rx + 22, yy + 164, sw - 44, 14, p.volMax ? (p.vol ?? 0) / p.volMax : 0, (p.vol ?? 0) / (p.volMax || 1) > 0.9 ? C.amber : C.cyan, C.track);
+      slot(ui, b.x, b.y + 352, hands, SLOT[hands], p.hands ?? p.hand, pt(-140, 398));
+      slot(ui, b.x, b.y + 472, 'hip', SLOT.hip, p.hip, pt(-70, 428));
+      const rx = b.x + LEFT - SW, rh = 82, bh = 74 + 4 * rh + 12, by = b.y + 96;
+      ui.line([[rx, by + 300], [rx - 16, by + 300], pt(66, 347)], C.cyanLine, 1.8); ui.circle(...pt(66, 347), 5, C.cyanLine);
+      const top = X.card(ui, {x: rx, y: by, w: SW, h: bh, title: 'Пояс', icon: 'things'});
+      for (let i = 0; i < 4; i++) row(ui, rx + 8, top + i * rh, SW - 16, rh, `belt${i}`, p.belt[i]);
+      const wy = by + bh + 18, mass = (p.mass ?? 0) / 1000;
+      X.card(ui, {x: rx, y: wy, w: SW, h: 116});
+      ui.field(rx, wy, SW, 116, () => {
+        icon(ui.ctx, 'stock', rx + 42, wy + 58, 42, mass > 40 ? C.amber : C.cyan, 1.7);
+        ui.text('Вес с собой', rx + 80, wy + 44, T.xs, C.dim, {weight: 500});
+        const w1 = ui.text(mass.toFixed(1).replace('.', ','), rx + 80, wy + 92, T.l, mass > 40 ? C.amber : C.text, {weight: 650}); ui.text(mass > 40 ? 'кг · тяжело' : 'кг', rx + 90 + w1, wy + 92, T.xs, C.dim, {weight: 500});
       });
-      void my;
-      // The pack, or the chosen thing with what it can do.
-      const px = b.x + fw + 28, pw = b.w - fw - 28;
+      // The chosen thing with what it can do, the pack, what is near.
+      const px = b.x + LEFT + GAP, pw = b.w - LEFT - GAP;
       const cur = sel ? all(p).find(([id]) => id === sel) : null;
-      const ch = cur ? 330 : 0;
+      const list = cur ? actions(cur[0], cur[1]) : [];
+      const ch = cur ? 158 + list.length * 66 : 0;
       if (cur) {
-        const [id, t] = cur, s = spec(t);
+        const [, t] = cur, s = spec(t);
         X.card(ui, {x: px, y: b.y, w: pw, h: ch - 18, tint: C.cyan});
         ui.field(px, b.y, pw, ch - 18, () => {
-          icon(ui.ctx, thingIcon(t.class ?? s.class), px + 48, b.y + 52, 54, C.cyan, 1.6);
-          ui.text(t.name ?? s.name, px + 90, b.y + 48, T.m, C.text, {weight: 650, max: pw - 110});
-          ui.text(note(t), px + 90, b.y + 88, T.xs, C.soft, {weight: 500, max: pw - 110});
-          ui.text(`${kg(t.g ?? s.g ?? 0)} · ${litres(t.vol ?? s.vol ?? 0)}${t.stolen ? ' · чужая вещь' : ''}`, px + 24, b.y + 136, T.xs, t.stolen ? C.red : C.dim, {weight: 500, max: pw - 48});
-          const list = actions(id, t, p), bw = (pw - 48 - 12) / 2;
-          list.forEach(([text, run, main], i) => X.button(ui, {id: `thing:${i}`, x: px + 24 + (i % 2) * (bw + 12), y: b.y + 164 + Math.floor(i / 2) * 66, w: list.length % 2 && i === list.length - 1 ? pw - 48 : bw, h: 54, text, main, onPress: run}));
+          icon(ui.ctx, thingIcon(t.class ?? s.class), px + 44, b.y + 50, 50, C.cyan, 1.6);
+          ui.text(t.name ?? s.name, px + 82, b.y + 60, T.s, C.text, {weight: 650, max: pw - 98});
+          const n = note(t), own = `${kg(t.g ?? s.g ?? 0)} · ${litres(t.vol ?? s.vol ?? 0)}`;
+          ui.text(t.stolen ? 'чужая вещь' : n === own ? own : `${n} · ${kg(t.g ?? s.g ?? 0)}`, px + 24, b.y + 110, T.xs, t.stolen ? C.red : C.soft, {weight: 500, max: pw - 48});
+          list.forEach(([text, run, main], i) => X.button(ui, {id: `thing:${i}`, x: px + 20, y: b.y + 130 + i * 64, w: pw - 40, h: 54, text, main, onPress: run}));
         });
       }
-      const items = p.back?.items ?? [], y = b.y + ch, n = near(p), nh = n.length ? 74 + n.length * 48 : 0, h = b.h - ch - (nh ? nh + 18 : 0);
-      const top = X.card(ui, {x: px, y, w: pw, h, title: p.back ? 'В рюкзаке' : 'Рюкзака нет', icon: 'things', right: items.length ? String(items.length) : null});
-      if (!items.length) ui.wrap(p.back ? 'Пусто. G убирает вещь из руки в рюкзак.' : 'Рюкзак продают в автоматах и лавках.', px + 24, top + 28, pw - 48, T.xs, C.dim, {weight: 500});
-      ui.list('pack', px + 10, top, pw - 20, h - 80, items, 66, (t, x, ry, w, rh) => {
-        const id = `pack:${t.id}`, on = sel === id, hv = ui.hot({id, x, y: ry + 2, w, h: rh - 4, onPress: () => { sel = on ? null : id; X.sfx('select'); X.dirty(); }, hint: t.name});
-        if (on || hv) ui.rect(x, ry + 2, w, rh - 4, on ? C.cyanSoft : C.card2, 10);
-        icon(ui.ctx, thingIcon(t.class ?? spec(t).class), x + 36, ry + rh / 2, 34, on ? C.cyan : C.soft, 1.9);
-        ui.field(x, ry, w, rh, () => {
-          const s = note(t), sw2 = ui.text(s, x + w - 16, ry + rh / 2 + 10, T.xs, C.dim, {align: 'right', weight: 500});
-          ui.text(t.name ?? spec(t).name, x + 66, ry + rh / 2 + 11, T.s, C.text, {weight: 550, max: w - 100 - sw2});
-        });
-      });
+      const items = p.back?.items ?? [], y = b.y + ch, n = near(p), nh = n.length ? 78 + n.length * 48 : 0, h = b.h - ch - (nh ? nh + 18 : 0);
+      const t1 = X.card(ui, {x: px, y, w: pw, h, title: p.back ? 'Рюкзак' : 'Рюкзака нет', icon: 'box', right: p.back ? `${litres(p.vol ?? 0).slice(0, -2)} из ${litres(p.volMax ?? 0)}` : null});
+      let ly = t1;
+      if (p.back) { ui.bar(px + 24, t1 + 4, pw - 48, 10, p.volMax ? (p.vol ?? 0) / p.volMax : 0, (p.vol ?? 0) / (p.volMax || 1) > 0.9 ? C.amber : C.cyan, C.track); ly += 28; }
+      if (!items.length) ui.wrap(p.back ? 'Пусто. G убирает вещь из руки: на пояс, а нет места — сюда.' : 'Рюкзак продают в автоматах и лавках. Без него вещи держатся только на поясе и в руках.', px + 24, ly + 34, pw - 48, T.xs, C.dim, {weight: 500});
+      ui.list('pack', px + 8, ly, pw - 16, h - (ly - y) - 10, items, 84, (t, x, ry, w, rh2) => row(ui, x, ry, w, rh2, `pack:${t.id}`, t));
       if (nh) {
         const ny = b.y + b.h - nh, t2 = X.card(ui, {x: px, y: ny, w: pw, h: nh, title: 'Рядом', icon: 'pin'});
         n.forEach((q, i) => {
-          icon(ui.ctx, q.icon, px + 44, t2 + 16 + i * 48, 28, C.soft, 1.9);
-          ui.field(px, t2 + i * 48, pw, 48, () => {
-            const s = fmt(q.d), w2 = ui.text(s, px + pw - 24, t2 + 26 + i * 48, T.xs, C.dim, {align: 'right', weight: 500});
-            ui.text(`${q.name}${q.n ? ` · ${q.n} ${plural(q.n, 'вещь', 'вещи', 'вещей')}` : ''}`, px + 72, t2 + 26 + i * 48, T.xs, C.text, {weight: 550, max: pw - 112 - w2});
+          icon(ui.ctx, q.icon, px + 40, t2 + 16 + i * 48, 28, C.soft, 1.9);
+          ui.field(px, t2 + i * 48 - 8, pw, 50, () => {
+            const s = fmt(q.d), w2 = ui.text(s, px + pw - 22, t2 + 26 + i * 48, T.xs, C.dim, {align: 'right', weight: 500});
+            ui.text(`${q.name}${q.n ? ` · ${q.n} ${plural(q.n, 'вещь', 'вещи', 'вещей')}` : ''}`, px + 66, t2 + 26 + i * 48, T.xs, C.text, {weight: 550, max: pw - 100 - w2});
           });
         });
       }
@@ -150,6 +189,5 @@ export function createThingsApp(X) {
     back() { if (sel) { sel = null; X.dirty(); return true; } return false; },
     hints: () => 'E или левая кнопка — выбрать · правая — назад',
     sig() { const p = m.person(); return `${sel}|${all(p).map(([id, t]) => `${id}${t.id}${Math.round(t.ml ?? 0)}${Math.round(t.charge ?? 0)}`).join()}|${p.mass}|${Math.floor(m.t / 2)}`; },
-    alpha,
   };
 }

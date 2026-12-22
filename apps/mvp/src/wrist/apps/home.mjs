@@ -9,8 +9,18 @@ export function createHomeApp(X) {
   const {m} = X;
   const L = 872, GAP = 20; // the left column
 
+  /** Nothing in hand: what the district offers nearest of all. */
+  function offer(ui, x, y, w, h, t) {
+    const top = X.card(ui, {x, y, w, h, title: 'Свободны. Есть дело', icon: t.icon, right: t.pay ? credits(t.pay) : null, rightColor: C.green});
+    ui.field(x, y, w, h, () => {
+      ui.text(t.title, x + 24, top + 36, T.l, C.text, {weight: 650, max: w - 48});
+      ui.wrap(t.text ?? '', x + 24, top + 86, w - 48, T.s, C.soft, {weight: 450, lines: 2, lh: 1.2});
+      X.button(ui, {id: 'home:offer', x: x + w - 264, y: y + h - 70, w: 240, h: 52, text: 'Подробнее', icon: 'tasks', main: true, onPress: () => X.go('tasks', {id: t.id})});
+    });
+  }
   function task(ui, x, y, w, h) {
-    const t = m.trackedTask();
+    const all = m.tasks(), t = m.trackedTask(all), free = t ? null : all.find((q) => q.group === 'open' && q.src === 'story') ?? all.find((q) => q.group === 'open' && q.src === 'job') ?? all.find((q) => q.group === 'open' && q.src !== 'work');
+    if (free) { offer(ui, x, y, w, h, free); return; }
     const top = X.card(ui, {x, y, w, h, title: t ? t.kind : 'Задание', icon: t?.icon ?? 'tasks', right: t?.pay ? credits(t.pay) : null, rightColor: C.green, tint: t?.group === 'active' ? C.cyan : null});
     if (!t) { ui.text('Дел пока нет', x + 24, top + 34, T.l, C.text, {weight: 650}); ui.text('Работа ждёт на досках и у людей округа.', x + 24, top + 82, T.s, C.soft, {weight: 450}); return; }
     ui.field(x, y, w, h, () => {
@@ -41,8 +51,8 @@ export function createHomeApp(X) {
     const top = X.card(ui, {x, y, w, h, title: 'Скафандр', icon: 'heart', right: p.breathing === 'room' ? 'дышите воздухом помещения' : p.breathing === 'suit' ? 'дышите из баллона' : null});
     const list = [['heart', 'Здоровье', String(Math.round(p.health)), '%', p.health / 100, p.health < 35]];
     if (p.water !== null) list.push(['water', p.water < 25 ? 'Пора попить' : 'Вода в теле', String(Math.round(p.water)), '%', p.water / 100, p.water < 25]);
-    if (p.air !== null) { const mn = p.air / 60; list.push(['air', p.air / p.airMax < 0.2 ? 'Мало воздуха' : 'Запас воздуха', String(Math.round(mn)), 'мин', p.air / p.airMax, p.air / p.airMax < 0.2]); }
-    if (p.armour !== null && list.length < 4) list.push(['law', 'Защита', String(Math.round(p.armour)), 'из 20', p.armour / 20, false]);
+    if (p.air !== null) { const mn = p.air / 60; list.push(['air', p.air / p.airMax < 0.2 ? 'Мало воздуха' : 'Воздух', String(Math.round(mn)), 'мин', p.air / p.airMax, p.air / p.airMax < 0.2]); }
+    if (p.armour !== null && list.length < 4) list.push(['law', 'Защита', String(Math.round(p.armour)), '', p.armour / 20, false]);
     if (p.battery !== null && list.length < 4) list.push(['bolt', `Заряд · запасных ${p.spares ?? 0}`, String(p.battery), '', Math.min(1, p.battery / 24), p.battery < 3]);
     const cw = (w - 48 - (list.length - 1) * 28) / list.length;
     list.forEach((g, i) => ui.field(x + 24 + i * (cw + 28), y, cw, h, () => gauge(ui, x + 24 + i * (cw + 28), top - 2, cw, ...g)));
