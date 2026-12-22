@@ -9,7 +9,7 @@ const TABS = [['good', 'По товару'], ['node', 'По узлу'], ['runs',
 const STATUS = {ok: 'работает', short: 'нехватка', stopped: 'стоит', captured: 'захвачен'};
 const LINE = {run: ['идёт', 'ok'], no_input: ['нет сырья', 'warn'], full: ['склад полон', 'dim'], broken: ['поломка', 'bad'], captured: ['захвачено', 'bad']};
 const DANGER_WORD = ['спокойно', 'бывают засады', 'опасно', 'очень опасно'];
-const LEFT = 400, ROW = 56;
+const LEFT = 412, ROW = 56;
 
 export function createNetApp(X) {
   const {m} = X;
@@ -70,7 +70,7 @@ export function createNetApp(X) {
     if (p === null) { ui.text('—', x, y, T.s, C.faint, {align: 'right', weight: 500}); return; }
     const k = p / Math.max(1, base), col = priceTone(p, base, buying);
     const w = ui.text(groups(p), x, y, T.s, col, {align: 'right', weight: 650});
-    if (Math.abs(k - 1) >= 0.06) ui.text(k < 1 ? '▼' : '▲', x - w - 9, y - 1, T.xs - 3, col, {align: 'right', weight: 600});
+    if (Math.abs(k - 1) >= 0.06) ui.text(k < 1 ? '▼' : '▲', x - w - 8, y - 1, T.xs, col, {align: 'right', weight: 600});
   }
   function stock(ui, have, cap, x, y, w) {
     const k = cap ? have / cap : 0, col = k < 0.15 ? C.red : k < 0.4 ? C.amber : C.green;
@@ -86,7 +86,7 @@ export function createNetApp(X) {
       icon(ui.ctx, r.icon, rx + 32, ry + rh / 2, 30, r.color, 1.9);
       ui.field(rx, ry, rw, rh, () => {
         const rtw = r.right ? ui.text(r.right, rx + rw - 22, ry + rh / 2 + 10, T.xs, r.rightColor ?? C.dim, {align: 'right', weight: 550}) + 16 : 0;
-        ui.text(r.name, rx + 60, ry + rh / 2 + 11, T.s, on ? C.text : C.soft, {weight: on ? 650 : 550, max: rw - 90 - rtw});
+        ui.text(r.name, rx + 60, ry + rh / 2 + 11, T.s, on ? C.text : C.soft, {weight: on ? 650 : 550, max: rw - 80 - rtw});
       });
     });
   }

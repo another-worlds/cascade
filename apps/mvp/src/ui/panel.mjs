@@ -260,7 +260,10 @@ export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
     /** The middle of a pressable area whose id or hint starts with `name` (for the bots). */
     find(name) {
       const r = hots.find((x) => String(x.id) === name) ?? hots.find((x) => String(x.hint ?? '').startsWith(name)) ?? hots.find((x) => String(x.id).includes(name));
-      return r ? [r.x + r.w / 2, r.y + r.h / 2] : null;
+      if (!r) return null;
+      // In a list: the middle of the part that is seen.
+      const c = r.clip ?? r, x0 = Math.max(r.x, c.x), y0 = Math.max(r.y, c.y), x1 = Math.min(r.x + r.w, c.x + c.w), y1 = Math.min(r.y + r.h, c.y + c.h);
+      return x1 - x0 > 1 && y1 - y0 > 1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null;
     },
     resetScroll(id) { if (id) scroll.delete(id); else scroll.clear(); },
   };

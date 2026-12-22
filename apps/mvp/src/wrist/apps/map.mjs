@@ -152,8 +152,8 @@ export function createMapApp(X) {
     }
     if (!out && cam.base === 'system') {
       const near = items.filter((i) => i.place).map((i) => { const [x, y] = view.px(...i.at); return {i, d: Math.hypot(x - at[0], y - at[1])}; }).sort((a, b) => a.d - b.d)[0];
-      if (near && cam.kT >= 0.95 && near.d < 70) { enter(near.i.place); return true; }
-      if (cam.kT >= hi * 0.98) { if (near && near.d < 200) enter(near.i.place); return true; }
+      // At the edge of the scale the wheel goes on into the place nearest to the cursor.
+      if (near && ((cam.kT >= 0.95 && near.d < 70) || cam.kT >= hi * 0.98)) { enter(near.i.place); return true; }
     }
     const w = view.inv(at[0], at[1]);
     cam.kT = Math.max(lo, Math.min(hi, cam.kT * (out ? 1 / 1.25 : 1.25)));
@@ -230,7 +230,7 @@ export function createMapApp(X) {
     } else if (s === 'district') {
       const me = here?.xz;
       for (const n of m.nodes()) out.push({id: n.id, kind: 'node', node: n, name: n.short, icon: nodeIcon(n), xz: n.pos, goal: n.gate ?? n.pos, color: tone(!n.status || n.status === 'ok' ? 'info' : n.status), status: n.status});
-      for (const sp of m.data.subplaces ?? []) if (sp.node !== 'settlement') out.push({id: sp.id, kind: 'sub', name: sp.short, icon: nodeIcon(sp), xz: sp.pos, goal: sp.gate ?? sp.pos, color: C.soft});
+      for (const sp of m.data.subplaces ?? []) if (sp.node !== 'settlement' && m.nodeKnown(sp)) out.push({id: sp.id, kind: 'sub', name: sp.short, icon: nodeIcon(sp), xz: sp.pos, goal: sp.gate ?? sp.pos, color: C.soft});
       const ship = shipItem('district');
       if (ship?.xz) out.push({...ship, pos: null, goal: ship.xz});
       for (const v of m.vehicles()) if (v.mine && v.xz) out.push({id: `v:${v.id}`, kind: 'vehicle', vehicle: v, name: v.spec.short ?? v.name, icon: v.icon, xz: v.xz, goal: v.xz, color: C.green});
@@ -398,7 +398,7 @@ export function createMapApp(X) {
   function drawSystem(ui) {
     const c = ui.ctx, S = game.ship;
     system.drawStill(ui, view, g.t);
-    for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 24, C.soft, {sides: 'd', back: false, weight: 500}); }
+    for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 24, C.soft, {sides: 'd', weight: 500}); }
     const mine = system.flat(here.eye), at = view.px(mine[0], mine[1]);
     mineAt(mine);
     const picked = items.find((i) => i.dest === g.dests[g.sel]?.id), cu = cur();
@@ -514,7 +514,7 @@ export function createMapApp(X) {
         h[4] = small;
         const on = hotItem(ui, i, x, y, small ? 11 : 23) || i === sel;
         if (small) { ui.circle(x, y, 9, 'rgba(5,14,19,0.92)'); ui.circle(x, y, on ? 7.5 : 6, on ? C.text : it.color); if (on) tip(x, y, it.count > 1 ? `${it.name} × ${it.count}` : it.name, Number.isFinite(it.d) ? fmt(it.d) : ''); occ.push([x - 9, y - 9, x + 9, y + 9]); continue; }
-        if (it.kind === 'pad' && view.k * it.size[0] > 70) { ui.text(it.number ?? '', x, y + 16, 46, on ? C.cyan : 'rgba(200,226,236,0.75)', {align: 'center', weight: 700}); occ.push([x - 26, y - 26, x + 26, y + 26]); continue; }
+        if (it.kind === 'pad' && view.k * it.size[0] > 70) { ui.text(it.number ?? '', x, y + 16, 46, on ? C.cyan : '#d5e8f0', {align: 'center', weight: 700}); occ.push([x - 26, y - 26, x + 26, y + 26]); continue; }
         ui.rect(x - r, y - r, r * 2, r * 2, 'rgba(5,14,19,0.92)', 9);
         ui.frame(x - r, y - r, r * 2, r * 2, i === sel ? C.cyan : on ? C.text : alpha(it.color, 0.9), i === sel ? 3.4 : 2.2, 9);
         icon(c, it.icon, x, y, 27, i === sel ? C.cyan : it.color, 1.9);
@@ -524,7 +524,7 @@ export function createMapApp(X) {
       for (const [it, i, x, y, small] of hits) if (!small) label(ui, it.count > 1 ? `${it.name} × ${it.count}` : it.name, x, y, 25, i === sel ? C.cyan : C.text, {force: i === sel, weight: 550});
       if (pl && view.k > 1.5) for (const q of pl.named) {
         const [x, y] = view.px(...surface.toBase(id, cam.base, q.x, q.z));
-        if (!off(x, y, 0) && ui.measure(q.name, T.xs, 500) < q.w * view.k + 60) label(ui, q.name, x, y, -14, C.dim, {sides: 'd', weight: 500, back: false});
+        if (!off(x, y, 0) && ui.measure(q.name, T.xs, 500) < q.w * view.k + 60) label(ui, q.name, x, y, -14, C.soft, {sides: 'd', weight: 500});
       }
     }
     if (tp) {
@@ -641,7 +641,8 @@ export function createMapApp(X) {
     }
     if (s !== 'system') {
       const L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * view.k > 92) ?? 5000, w = L * view.k;
-      const x1 = RECT.x + RECT.w - 20, y = RECT.y + RECT.h - 20;
+      const x1 = RECT.x + RECT.w - 26, y = RECT.y + RECT.h - 24;
+      ui.rect(x1 - w - 14, y - 44, w + 28, 56, GLASS, 9);
       ui.line([[x1 - w, y - 8], [x1 - w, y], [x1, y], [x1, y - 8]], C.soft, 2.4);
       ui.text(fmt(L), x1 - w / 2, y - 12, T.xs, C.soft, {align: 'center', weight: 600});
     }

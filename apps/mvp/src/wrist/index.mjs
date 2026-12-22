@@ -246,7 +246,7 @@ export function createWristband() {
       ui.text(a.title, RAIL / 2, y + h - 22, T.xs, col, {align: 'center', weight: cur ? 650 : 500, max: RAIL - 6});
       ui.text(String(i + 1), 12, y + 32, T.xs, cur ? C.cyan : C.faint, {weight: 500});
       const n = a.badge?.() ?? 0;
-      if (n > 0) { ui.circle(RAIL / 2 + 32, y + 20, 15, C.cyan); ui.text(n > 9 ? '9+' : String(n), RAIL / 2 + 32, y + 30, T.xs - 2, C.ink, {align: 'center', weight: 700}); }
+      if (n > 0) { const s = n > 9 ? '9+' : String(n), bw = Math.max(34, ui.measure(s, T.xs, 700) + 16); ui.rect(RAIL / 2 + 36 - bw / 2, y + 4, bw, 34, C.cyan, 17); ui.text(s, RAIL / 2 + 36, y + 31, T.xs, C.ink, {align: 'center', weight: 700}); }
     });
     header(ui, app); footer(ui, app);
     c.restore();
@@ -367,17 +367,17 @@ export function createWristband() {
   // ---------------------------------------------------------------- for the dashboards
   /**
    * What a driver needs: {name, dist (m along the way), turn: {dir: 'left' |
-   * 'right' | 'ahead' | 'arrive', in (m), angle}, eta (s), road}; null without
-   * a target.
+   * 'right' | 'ahead' | 'arrive', in (m), angle}, at: [x, z] of the target,
+   * eta (s), road}; null without a target.
    */
   dev.guide = () => {
     const m = X.m, t = m?.target;
     if (!t) return null;
     const p = m.xz(ctx.game.eyeWorld());
-    if (!m.route || !p) { const d = m.distTo(t); return d === null ? null : {name: t.name, dist: d, turn: {dir: 'ahead', in: d, angle: 0}, eta: null, road: null}; }
+    if (!m.route || !p) { const d = m.distTo(t); return d === null ? null : {name: t.name, dist: d, turn: {dir: 'ahead', in: d, angle: 0}, at: t.xz ?? null, eta: null, road: null}; }
     const at = X.routes.along(m.route, p, m.route.at ?? 0);
     const turn = X.routes.turn(m.route, p, at.i) ?? {dir: at.left < 400 ? 'arrive' : 'ahead', in: at.left, angle: 0};
-    return {name: t.name, dist: at.left, turn, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
+    return {name: t.name, dist: at.left, turn, at: t.xz, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
   };
 
   // ---------------------------------------------------------------- for the checks (tools/wrist-check.mjs) and the bots
