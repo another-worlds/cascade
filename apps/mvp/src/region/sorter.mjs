@@ -10,15 +10,17 @@
 import * as THREE from 'three';
 import {dist} from '../game/math.mjs';
 import {FONT} from '../places.mjs';
-import {ease, clamp, num} from './machine.mjs';
-import {sorterBody, sorterParts, SIZES, LANES, TOP, labelGeo, labelMat} from './sorter-body.mjs';
+import {ease, clamp, num, material} from './machine.mjs';
+import {copyOf, quat} from './carry.mjs';
+import {thingSize} from './things.mjs';
+import {sorterBody, sorterParts, prizeBody, SIZES, LANES, TOP, labelGeo, labelMat} from './sorter-body.mjs';
 
 const TURN_IN = 2.3, TURN_OUT = 1.9; // the way over the turntable, as in the core
 const MAX = 18;
 const K = ['a', 'b', 'c'];
 const kg = (g) => num(g / 1000, 1);
 
-export function createSorter(R) {
+export function createSorter(R, carry) {
   const {g, view} = R;
   const d = R.data.shift?.line;
   const built = d && view.built[d.place];
@@ -45,6 +47,24 @@ export function createSorter(R) {
     mesh.name = 'sorter-label'; mesh.visible = false; mesh.renderOrder = 1; group.add(mesh);
     return {i, cv, tex, mesh, id: null, key: '', size: 0, p: new THREE.Vector3(), s0: 0, t0: 0, v: 0, at: '', wet: 0, d: null, open: null, to: null};
   });
+
+  // In the hands and on the floor a parcel is the same box: its long side
+  // across, the label to the player. The one without a label is a dark case.
+  const SIDE = Math.PI / 2, prize = prizeBody();
+  prize.visible = false; group.add(prize);
+  carry.body((m, data) => {
+    const [w, h] = thingSize('parcel', data);
+    if (m.prize) { const small = w / 0.5; return {inner: copyOf(prize), small, hold: [0, h - 0.29 * small, 0], size: [0.5, 0.29, 0.36]}; }
+    const o = m.line == null ? null : slots.find((x) => x.id === m.line);
+    if (!o?.d) return null;
+    const [x, y, z] = SIZES[o.size], small = w / z, inner = new THREE.Group(), paint = material('paint').clone();
+    paint.color.set(o.d.color ?? '#9aa2aa');
+    inner.add(new THREE.Mesh(boxes[o.size].body.geometry, material('paint')), new THREE.Mesh(boxes[o.size].band.geometry, paint), new THREE.Mesh(labelGeo(o.size), o.mesh.material));
+    inner.children[2].renderOrder = 1; inner.rotation.y = SIDE;
+    return {inner, small, hold: [0, h - y * small, 0], size: [z, y, x]};
+  });
+  /** The turn of a parcel's thing when its box stands as the line carries it. */
+  const lineQ = () => quat(F().q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -SIDE));
 
   /** The label as it is printed: where to, what, how much. */
   function drawLabel(o, p) {
@@ -74,7 +94,7 @@ export function createSorter(R) {
   }
 
   // ------------------------------------------------------------- the state
-  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, down: false, stage: null, flash: 0, beeped: new Set(), lastT: -1, lamp: {a: 0, b: 0, c: 0}};
+  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, down: false, stage: null, laid: null, flash: 0, beeped: new Set(), lastT: -1, lamp: {a: 0, b: 0, c: 0}};
   const v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), col = new THREE.Color();
   let live = false, focus = null;
   const sizeOf = (p) => (p.heavy ? 2 : p.g > 9000 ? 1 : 0);
@@ -198,29 +218,38 @@ export function createSorter(R) {
     const deny = () => snd('ui', {kind: 'deny'});
     switch (t.kind) {
       case 'start': {
-        caps.start.down = 1;
+        caps.start.down = 1.5; carry.hand('press', t.p, {s: 0.42, at: 0.32});
         const r = R.act('shift_start', {}, t.p);
         snd('big_button'); if (r.ok) { snd('line_start', {delay: 0.1, gain: 0.8}); R.toast('Смена началась', `читайте ярлык и жмите ленту: ${l.norm} посылок`, 5); } else deny();
         return true;
       }
       case 'send': {
-        caps[t.k].down = 1;
+        caps[t.k].down = 1.5; carry.hand('press', t.p, {s: 0.4, at: 0.3});
         const r = R.act('shift_send', {to: t.k}, t.p);
         snd('big_button', {gain: 0.8}); if (!r.ok) deny();
         return true;
       }
       case 'parcel': {
-        const r = R.act('shift_grab', {parcel: t.id}, t.p);
-        if (r.ok) snd('hand_grab', {kind: 'parcel', gain: 0.7}); else deny();
+        const o = slots.find((x) => x.id === t.id);
+        carry.grab({p: F().toSys([o.p.x, o.p.y, o.p.z]), q: lineQ(), at: t.p, two: true, act: () => {
+          const r = R.act('shift_grab', {parcel: t.id}, t.p);
+          if (r.ok) { snd('hand_grab', {kind: 'parcel', gain: 0.7}); news(); } else deny();
+          return r;
+        }});
         return true;
       }
       case 'spot': {
-        const r = R.act('shift_place', {to: t.to, pos: t.p}, t.p);
-        if (r.ok) { snd('box_down', {gain: 0.7, delay: 0.12, table: t.to === 'table'}); if (t.to === 'table') snd(r.right ? 'lane_right' : 'lane_wrong', {gain: 0.5, delay: 0.3}); } else deny();
+        const id = held()?.id, l0 = F().toLocal(t.p);
+        carry.lay({p: t.p, q: lineQ(), act: () => {
+          st.laid = {id, p: l0};
+          const r = R.act('shift_place', {to: t.to, pos: t.p}, t.p);
+          if (r.ok) { snd('box_down', {gain: 0.7, table: t.to === 'table'}); if (t.to === 'table') snd(r.right ? 'lane_right' : 'lane_wrong', {gain: 0.5, delay: 0.2}); } else { st.laid = null; deny(); }
+          news();
+        }});
         return true;
       }
-      case 'giveback': { const r = R.act('shift_return', {}, t.p); if (r.ok) { snd('ui', {kind: 'confirm'}); R.toast('Посылка вернётся хозяину', 'доверие «Перевала» выросло', 5); } return true; }
-      case 'fence': { const r = R.act('shift_fence', {}, t.p); if (r.ok) snd('ui', {kind: 'confirm'}); return true; }
+      case 'giveback': { carry.hand('put', t.p, {two: true, s: 0.6, at: 0.4}); const r = R.act('shift_return', {}, t.p); if (r.ok) { snd('ui', {kind: 'confirm'}); R.toast('Посылка вернётся хозяину', 'доверие «Перевала» выросло', 5); } return true; }
+      case 'fence': { carry.hand('put', t.p, {two: true, s: 0.6, at: 0.4}); const r = R.act('shift_fence', {}, t.p); if (r.ok) snd('ui', {kind: 'confirm'}); return true; }
       case 'pay': { const r = R.act('shift_pay', {job: 'sort'}, t.p); if (r.ok) snd('ui', {kind: 'confirm'}); return true; }
       default: return false;
     }
@@ -244,6 +273,7 @@ export function createSorter(R) {
   }
 
   // -------------------------------------------------------------- each frame
+  const loose = (id) => { const s = carry.seenAt(id); return s && F().toLocal(s); };
   /** A new word of the core: every parcel has its slot. */
   function take(l) {
     const ids = new Set(l.parcels.map((p) => p.id));
@@ -263,8 +293,10 @@ export function createSorter(R) {
         if (o.at === 'turn') R.sfx('box_down', {gain: 0.3, at: here, heavy: p.heavy});
       }
       const jumped = fresh || (moved && ['hands', 'back', 'table'].some((x) => x === o.at || x === p.at));
+      // From the hands it goes on from where they set it down or let it go.
+      const from = !moved || o.at !== 'hands' ? null : st.laid?.id === p.id ? st.laid.p : loose(o.d?.thing);
       o.at = p.at; o.s0 = p.s; o.t0 = g.t; o.d = p; o.size = sizeOf(p);
-      if (jumped) { if (p.at === 'table') { const i = slots.filter((x) => x.id != null && x.at === 'table' && x !== o).length; o.p.set(T[0] + 0.75 - (i % 3) * 0.62, T[1] + 0.005, T[2] + 0.02); } else whereIs(p, p.s, o.p); }
+      if (from && p.at !== 'back' && p.at !== 'hands') { o.p.set(from[0], p.at === 'table' ? T[1] + 0.005 : Math.max(TOP, from[1]), from[2]); if (p.at === 'table') { o.p.x = clamp(o.p.x, T[0] - 1.0, T[0] + 1.0); o.p.z = clamp(o.p.z, T[2] - 0.3, T[2] + 0.3); } st.laid = null; } else if (jumped) { if (p.at === 'table') { const i = slots.filter((x) => x.id != null && x.at === 'table' && x !== o).length; o.p.set(T[0] + 0.75 - (i % 3) * 0.62, T[1] + 0.005, T[2] + 0.02); } else whereIs(p, p.s, o.p); }
       const key = [p.id, p.to, p.back, p.open, o.size].join('|');
       if (key !== o.key) { o.key = key; drawLabel(o, p); o.mesh.geometry = labelGeo(o.size); }
     }
@@ -281,13 +313,14 @@ export function createSorter(R) {
     } else if (!last) st.lastT = 0;
   }
 
+  function news() { if (R.st === st.snap || !R.st.shift?.line) return; st.snap = R.st; st.l = R.st.shift.line; take(st.l); }
   function step(dt) {
     const l = R.st.shift?.line;
     if (!l) return;
     st.l = l;
     const D = dist(F().toSys(d.console), R.game.eyeWorld());
     live = D < 60; group.visible = D < 170;
-    if (live && R.st !== st.snap) { st.snap = R.st; take(l); }
+    if (live) news();
     focus = null;
     if (!g.seated && !g.anim && !g.pose) { focus = R.gaze(targets(l)); if (!focus && live && held()) focus = under(); }
     if (!live) return;
