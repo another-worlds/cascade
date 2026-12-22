@@ -7,7 +7,8 @@
 // moon arcs, and the chunk that falls by the moon's gravity.
 import * as THREE from 'three';
 import {add, sub, mad, dot, dist, norm, cross, clamp} from '../../game/math.mjs';
-import {Build, M, lamp, Screen, plate, Motes, ORES, oreMat, oreGeometry, chunkMesh, noise2, rng, seedOf} from './kit.mjs';
+import {Build, M, lamp, Screen, plate, Motes, Sparks, ORES, chunkMesh, seedOf} from './kit.mjs';
+import {veinMaterial, wallOf, reliefGeometry, lumpGeometry, domeAt, crumbGeometry} from './vein.mjs';
 import {grip, PALM_Y} from '../hands/rig.mjs';
 import {TOOL_HANDS, TOOL_REST, POD} from './carry.mjs';
 
@@ -62,7 +63,7 @@ export function buildDrill() {
   // The gauge's stand: a tablet on two arms, turned to the eyes.
   const pod = new THREE.Group();
   pod.position.set(...POD.p);
-  pod.rotation.set(...POD.r);
+  pod.rotation.set(...POD.r); pod.scale.setScalar(POD.s);
   const pb = new Build();
   pb.box(gra, [0.214, 0.142, 0.016], [0, 0, -0.01], [0, 0, 0], 0.01, 3);
   pb.box(shell, [0.222, 0.012, 0.02], [0, 0.071, -0.009], [0, 0, 0], 0.005, 2);
@@ -127,172 +128,6 @@ export function buildDrill() {
   return {group: g, screen, ring: ringMat, head, tip, tipMat, light, reach, pod};
 }
 
-// ---------------------------------------------------------------- a face
-
-const HEADROOM = 0.16; // how far a lump stands out of the wall
-
-/** The rock's relief round the lumps, in the face's frame (x right, y up, z out). */
-function reliefGeometry(w, h, lumps, good, seed) {
-  const W = w + 0.7, H = h + 0.55, nx = Math.round(W / 0.075), ny = Math.round(H / 0.075);
-  const o = ORES[good] ?? ORES.ore_fe;
-  const rockA = new THREE.Color(0x55524e), rockB = new THREE.Color(0x85817a), ore = new THREE.Color(o.rock), fresh = new THREE.Color(o.fresh), c = new THREE.Color();
-  const at = (x, y) => {
-    const edge = clamp(Math.min(W / 2 - Math.abs(x), H / 2 - Math.abs(y)) / 0.3, 0, 1);
-    let z = 0.055 + 0.075 * noise2(x * 1.9, y * 1.9, seed) + 0.05 * Math.abs(noise2(x * 4.3, y * 4.3, seed + 5)) + 0.022 * noise2(x * 11, y * 11, seed + 9);
-    let bowl = 0, near = 9;
-    for (const l of lumps) {
-      const d = Math.hypot(x - l.u, y - l.v) / l.r;
-      near = Math.min(near, d);
-      if (d < 1.12) bowl = Math.max(bowl, 1 - (d / 1.12) ** 2);
-    }
-    z = z * (1 - bowl) - 0.03 * bowl;
-    return [z * edge - 0.03 * (1 - edge), bowl, near];
-  };
-  const P = [], N = [];
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-    const jit = 0.024;
-    const x = (i / nx - 0.5) * W + (i && i < nx ? jit * noise2(i * 3.1, j * 1.7, seed) : 0), y = (j / ny - 0.5) * H + (j && j < ny ? jit * noise2(i * 1.3, j * 2.9, seed + 2) : 0);
-    const [z, bowl, near] = at(x, y);
-    P.push([x, y, z]); N.push([bowl, near]);
-  }
-  const pos = [], col = [];
-  const put = (a, b, d) => {
-    const mx = (P[a][0] + P[b][0] + P[d][0]) / 3, my = (P[a][1] + P[b][1] + P[d][1]) / 3;
-    const bowl = (N[a][0] + N[b][0] + N[d][0]) / 3, near = (N[a][1] + N[b][1] + N[d][1]) / 3;
-    const n = noise2(mx * 7.3, my * 7.3, seed + 21) * 0.5 + 0.5;
-    c.copy(rockA).lerp(rockB, n);
-    // The vein: bands of ore that run from lump to lump.
-    const band = Math.abs(noise2(mx * 1.5 + my * 0.8, my * 2.4, seed + 33));
-    const v = clamp(1 - band * 3.4, 0, 1) * 0.8 + clamp(1.75 - near, 0, 0.75) * 0.75;
-    c.lerp(ore, clamp(v, 0, 0.9));
-    if (bowl > 0.05) c.lerp(fresh, clamp(bowl * 1.2, 0, 0.75) * (0.65 + 0.35 * n));
-    for (const k of [a, b, d]) { pos.push(...P[k]); col.push(c.r, c.g, c.b); }
-  };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1;
-    if ((i + j) % 2) { put(a, b, e); put(a, e, d); } else { put(a, b, d); put(b, e, d); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-/** How far a lump's surface stands out at a point of it (its own frame). */
-const domeAt = (l, x, y) => {
-  const k = Math.min(1, Math.hypot(x, y) / l.r);
-  return (HEADROOM * (0.85 + l.r)) * Math.sqrt(Math.max(0, 1 - k ** 2.6)) * (1 + 0.13 * noise2(x * 13, y * 13, l.seed)) + 0.012;
-};
-
-/** A lump: a faceted boss, softer ones lighter. */
-function lumpGeometry(l, good) {
-  const o = ORES[good] ?? ORES.ore_fe;
-  const rings = 7, sect = 17, P = [[0, 0, domeAt(l, 0, 0)]];
-  for (let i = 1; i <= rings; i++) for (let j = 0; j < sect; j++) {
-    const a = (j + (i % 2) * 0.5) / sect * Math.PI * 2, r = l.r * (i / rings) * (1 + (i === rings ? 0.1 : 0.05) * noise2(Math.cos(a) * 3 + i, Math.sin(a) * 3, l.seed));
-    const x = Math.cos(a) * r, y = Math.sin(a) * r;
-    P.push([x, y, i === rings ? 0.0 : domeAt(l, x, y)]);
-  }
-  const at = (i, j) => (i === 0 ? 0 : 1 + (i - 1) * sect + ((j % sect) + sect) % sect);
-  const tris = [];
-  for (let j = 0; j < sect; j++) tris.push([0, at(1, j), at(1, j + 1)]);
-  for (let i = 1; i < rings; i++) for (let j = 0; j < sect; j++) {
-    const odd = i % 2;
-    if (odd) tris.push([at(i, j), at(i + 1, j), at(i + 1, j + 1)], [at(i, j), at(i + 1, j + 1), at(i, j + 1)]);
-    else tris.push([at(i, j), at(i + 1, j), at(i, j + 1)], [at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)]);
-  }
-  const rock = new THREE.Color(o.rock), fresh = new THREE.Color(o.fresh), c = new THREE.Color();
-  const soft = clamp(0.5 - l.res * 4.2, 0, 1);
-  const pos = [], col = [];
-  for (const t of tris) {
-    const mx = (P[t[0]][0] + P[t[1]][0] + P[t[2]][0]) / 3, my = (P[t[0]][1] + P[t[1]][1] + P[t[2]][1]) / 3;
-    const n = noise2(mx * 17, my * 17, l.seed + 3) * 0.5 + 0.5;
-    c.copy(rock).lerp(fresh, clamp(0.08 + soft * 0.5 + (n > 0.62 ? 0.38 : 0) + n * 0.1, 0, 1));
-    if (soft < 0.35 && n < 0.3) c.multiplyScalar(0.72);
-    for (const k of t) { pos.push(...P[k]); col.push(c.r, c.g, c.b); }
-  }
-  if (good === 'crystal') {
-    // Six-sided crystals stand out of the root.
-    const rnd = rng(l.seed + 7);
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.4, d = l.r * 0.78 * Math.sqrt((i + 0.2) / 11), hgt = 0.09 + rnd() * 0.13, r = 0.018 + rnd() * 0.018;
-      const body = new THREE.CylinderGeometry(r, r * 0.9, hgt, 6).toNonIndexed(), tip = new THREE.ConeGeometry(r, r * 2, 6).toNonIndexed();
-      body.translate(0, hgt / 2, 0); tip.translate(0, hgt + r, 0);
-      for (const g of [body, tip]) {
-        g.rotateX(Math.PI / 2); g.rotateY(Math.cos(a) * d / l.r * 0.9); g.rotateX(-Math.sin(a) * d / l.r * 0.9);
-        g.translate(Math.cos(a) * d, Math.sin(a) * d, domeAt(l, Math.cos(a) * d, Math.sin(a) * d) - 0.03);
-        const q = g.attributes.position;
-        for (let k = 0; k < q.count; k++) { pos.push(q.getX(k), q.getY(k), q.getZ(k)); c.copy(rock).lerp(fresh, clamp((q.getZ(k) - 0.1) * 5, 0, 1)); col.push(c.r, c.g, c.b); }
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-/** Ribbons on a lump's surface along polylines [[x, y], …] of half width w (thinner to the ends). */
-function ribbonGeometry(l, lines, lift = 0.004) {
-  const pos = [];
-  for (const {pts, w} of lines) {
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [a, b] = [pts[i], pts[i + 1]];
-      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-      const wa = w * (1 - (i / (pts.length - 1)) * 0.75), wb = w * (1 - ((i + 1) / (pts.length - 1)) * 0.75);
-      const q = [[a[0] + nx * wa, a[1] + ny * wa], [a[0] - nx * wa, a[1] - ny * wa], [b[0] - nx * wb, b[1] - ny * wb], [b[0] + nx * wb, b[1] + ny * wb]].map(([x, y]) => [x, y, domeAt(l, x, y) + lift]);
-      pos.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-/** The crack of a lump (where the bit goes in easier) and the cracks that open with the work. */
-function crackLines(l) {
-  const ca = Math.cos(l.a), sa = Math.sin(l.a), rnd = rng(l.seed + 11);
-  const on = (s, o) => [ca * s - sa * (l.o + o), sa * s + ca * (l.o + o)];
-  const inside = ([x, y]) => Math.hypot(x, y) < l.r * 0.97;
-  const seam = [];
-  for (const dir of [1, -1]) {
-    const pts = [];
-    for (let i = 0; i <= 9; i++) { const p = on(dir * i / 9 * l.r, (i ? rnd() - 0.5 : 0) * 0.026); if (inside(p)) pts.push(p); }
-    seam.push({pts, w: 0.0075});
-  }
-  // Branches: out from the seam, in the order they open.
-  const open = [];
-  for (let b = 0; b < 13; b++) {
-    const s = (rnd() - 0.5) * 1.5 * l.r * Math.min(1, 0.3 + b / 9);
-    let p = on(s, 0), a = l.a + (b % 2 ? 1 : -1) * (0.5 + rnd() * 1.1);
-    const pts = [p];
-    for (let i = 0; i < 6; i++) {
-      a += (rnd() - 0.5) * 0.9;
-      p = [p[0] + Math.cos(a) * 0.035, p[1] + Math.sin(a) * 0.035];
-      if (!inside(p)) break;
-      pts.push(p);
-    }
-    if (pts.length > 2) open.push({pts, w: 0.0062});
-  }
-  return {seam, open};
-}
-
-let seamMats = null, crackMat = null, reliefMat = null;
-function mats() {
-  if (!seamMats) {
-    seamMats = {};
-    for (const [good, o] of Object.entries(ORES)) {
-      seamMats[good] = new THREE.MeshBasicMaterial({color: new THREE.Color(o.fresh).multiplyScalar(good === 'crystal' ? 1.6 : 0.95), toneMapped: true, side: THREE.DoubleSide});
-    }
-    crackMat = new THREE.MeshBasicMaterial({color: 0x07090b, side: THREE.DoubleSide});
-    reliefMat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.88, metalness: 0.04, flatShading: true});
-  }
-  return {seamMats, crackMat, reliefMat};
-}
-
 // ---------------------------------------------------------------- the module
 
 export function createDrill(R, L) {
@@ -302,7 +137,7 @@ export function createDrill(R, L) {
     held: false, on: false, power: 0.6, gauge: null, aim: null, energy: 0, k: 0, ext: 0, up: 0, kick: 0, spin: 0, last: null,
     mined: 0, log: [], heat: 0, note: '', noteT: -9,
   };
-  const {seamMats: SM, crackMat: CM, reliefMat: RM} = mats();
+  const VM = veinMaterial();
 
   // ---- the faces, built one by one as the eyes come near
   const faces = R.spots('face').map(({place, spot, sys}) => {
@@ -328,11 +163,12 @@ export function createDrill(R, L) {
       F.group.position.set(...F.spot.pos);
       F.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.right), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...F.n)));
       root(F)?.add(F.group);
+      F.wall = wallOf(view.built[F.place]?.group, F);
     }
     const moved = first || F.lumps.some((l, i) => Math.abs(l.u - old[i].u) > 1e-6);
     if (moved) {
       if (F.relief) { F.relief.geometry.dispose(); F.group.remove(F.relief); }
-      F.relief = new THREE.Mesh(reliefGeometry(F.w, F.h, F.lumps, F.good, seedOf(F.key)), RM);
+      F.relief = new THREE.Mesh(reliefGeometry(F, F.lumps, F.wall, seedOf(F.key)), VM);
       F.relief.castShadow = false; F.relief.receiveShadow = true;
       F.group.add(F.relief);
     }
@@ -342,17 +178,12 @@ export function createDrill(R, L) {
       if (was) { F.group.remove(was.group); was.group.traverse((o) => o.geometry?.dispose()); }
       const G = new THREE.Group();
       G.position.set(l.u, l.v, 0);
-      const body = new THREE.Mesh(lumpGeometry(l, F.good), oreMat(F.good));
+      const body = new THREE.Mesh(lumpGeometry(l, F.good, F.wall(l.u, l.v)), VM);
       body.castShadow = true; body.receiveShadow = true;
-      const {seam, open} = crackLines(l);
-      const sm = new THREE.Mesh(ribbonGeometry(l, seam, 0.0045), SM[F.good]);
-      const cr = new THREE.Mesh(ribbonGeometry(l, open, 0.0035), CM);
-      cr.geometry.setDrawRange(0, 0);
-      sm.userData.noCast = true; cr.userData.noCast = true;
-      G.add(body, sm, cr);
+      G.add(body);
       G.visible = !l.gone;
       F.group.add(G);
-      F.meshes[i] = {seed: l.seed, group: G, cracks: cr, seam: sm, shake: 0, k: 0};
+      F.meshes[i] = {seed: l.seed, group: G, body, shake: 0, k: 0};
     });
     F.lumps.forEach((l, i) => crack(F, i, l.k));
   }
@@ -360,17 +191,17 @@ export function createDrill(R, L) {
     const m = F.meshes[i];
     if (!m) return;
     m.k = k;
-    const n = m.cracks.geometry.attributes.position.count;
-    m.cracks.geometry.setDrawRange(0, Math.floor(n * clamp(k * 1.05, 0, 1) / 6) * 6);
+    // The open cracks are the last part of the lump's index, in the order they open.
+    const q = m.body.geometry, b = q.userData.base;
+    q.setDrawRange(0, b + Math.floor((q.index.count - b) * clamp(k * 1.05, 0, 1) / 6) * 6);
   }
   // One of every ore's lump and crack exists before the first frame (ADR 0057).
   const warm = new THREE.Group();
   warm.visible = false; warm.name = 'ore-warm';
   for (const good of Object.keys(ORES)) {
     const l = {u: 0, v: 0, r: 0.2, a: 1, o: 0, res: 0, seed: 3};
-    warm.add(new THREE.Mesh(lumpGeometry(l, good), oreMat(good)), new THREE.Mesh(ribbonGeometry(l, crackLines(l).seam), SM[good]), new THREE.Mesh(ribbonGeometry(l, crackLines(l).open), CM), chunkMesh({good, kind: good === 'crystal' ? 'crystal' : 'chunk'}));
+    warm.add(new THREE.Mesh(lumpGeometry(l, good), VM), chunkMesh({good, kind: good === 'crystal' ? 'crystal' : 'chunk'}));
   }
-  warm.add(new THREE.Mesh(reliefGeometry(0.6, 0.6, [], 'ore_fe', 1), RM));
   view.scene.add(warm);
 
   // ---- the tool, the motes, what flies
@@ -380,10 +211,10 @@ export function createDrill(R, L) {
   const fx = new THREE.Group(); // stands in the frame of the face that is drilled
   fx.name = 'drill-fx'; fx.visible = true;
   view.scene.add(fx);
-  const sparks = new Motes(fx, 260, {size: 0.022, glow: true});
-  const dust = new Motes(fx, 220, {size: 0.085, glow: false});
+  const sparks = new Sparks(fx, 260);
+  const dust = new Motes(fx, 220, {size: 0.17, glow: false});
   const crumbs = [];
-  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(oreGeometry('ore_fe', i % 4), oreMat('ore_fe')); m.scale.setScalar(0.013 + 0.006 * (i % 4)); m.castShadow = true; m.visible = false; fx.add(m); crumbs.push({m, t: 9, v: [0, 0, 0], p: [0, 0, 0], w: 0}); }
+  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(crumbGeometry('ore_fe', i % 4), VM); m.scale.setScalar(0.014 + 0.008 * (i % 4)); m.castShadow = true; m.visible = false; fx.add(m); crumbs.push({m, t: 9, v: [0, 0, 0], p: [0, 0, 0], w: 0}); }
   const flying = []; // what falls into a box: {id, mesh, F, from, v, t, T}
   const lands = []; // {t, at, steel}: the sound of a landing
   let fxFace = null;
@@ -400,12 +231,16 @@ export function createDrill(R, L) {
       const c = mad(F.sys, F.nS, 0.1);
       const t = dot(sub(c, eye), F.nS) / nd;
       if (t < 0.15 || t > SEE || (best && t > best.t)) continue;
-      const p = mad(eye, dir, t), q = sub(p, F.sys);
-      const u = dot(q, F.rS), v = dot(q, F.uS);
+      // The point on the plane, then on the stone itself: a lump stands out of it.
+      let s = t, p, u, v, lump;
+      for (let i = 0; i < 3; i++) {
+        p = mad(eye, dir, s); const q = sub(p, F.sys);
+        u = dot(q, F.rS); v = dot(q, F.uS); lump = null; let bd = 1.12;
+        for (const l of F.lumps) { if (l.gone) continue; const d = Math.hypot(u - l.u, v - l.v) / l.r; if (d < bd) { bd = d; lump = l; } }
+        s = dot(sub(mad(F.sys, F.nS, lump ? domeAt(lump, u - lump.u, v - lump.v) : 0.08), eye), F.nS) / nd;
+      }
       if (Math.abs(u) > F.w / 2 + 0.25 || Math.abs(v) > F.h / 2 + 0.2) continue;
-      let lump = null, bd = 1.12;
-      for (const l of F.lumps) { if (l.gone) continue; const d = Math.hypot(u - l.u, v - l.v) / l.r; if (d < bd) { bd = d; lump = l; } }
-      best = {F, u, v, t, lump, p};
+      best = {F, u, v, t: s, lump, p};
     }
     return best;
   }
@@ -446,7 +281,7 @@ export function createDrill(R, L) {
     crumbs.forEach((q, i) => {
       const a = i * 2.4 + 1, k = l.r * (0.4 + 0.5 * Math.random());
       q.p = [e.u + Math.cos(a) * k, e.v + Math.sin(a) * k, 0.12]; q.v = [Math.cos(a) * 0.35, 0.2 + Math.random() * 0.5, 0.35 + Math.random() * 0.7]; q.t = 0; q.w = 2 + Math.random() * 5;
-      q.m.material = oreMat(F.good); q.m.geometry = oreGeometry(F.good, i % 4);
+      q.m.geometry = crumbGeometry(F.good, i % 4);
       q.m.visible = true;
     });
     // The chunk itself: from the wall to where the core laid it.
@@ -505,8 +340,9 @@ export function createDrill(R, L) {
     for (const F of faces) {
       const d = dist(F.sys, eye);
       if (d < 6.5) D.vein = true;
-      if (F.group) F.group.visible = d < 160;
-      if (d > 90 || built) continue;
+      if (F.group) F.group.visible = d < 75;
+      if (F.meshes.length && (d < 9) !== F.near) { F.near = d < 9; for (const m of F.meshes) m.body.castShadow = F.near; }
+      if (d > 70 || built) continue;
       const rev = R.st.labour?.veins?.[F.key]?.rev ?? 0;
       if (!F.group || (F.rev !== rev && lookT <= 0)) { look(F); built++; lookT = 0.25; }
     }
@@ -562,14 +398,14 @@ export function createDrill(R, L) {
     place(F);
     const l = a.lump, z = l ? domeAt(l, a.u - l.u, a.v - l.v) : 0.09;
     const load = clamp(D.energy / 80, 0, 1.2);
-    owe += dt * (24 + 120 * load * D.power);
+    owe += dt * (50 + 210 * load * Math.max(0.3, D.power));
     cS.set(l ? o.spark : 0xd9c7a8); cD.set(l ? o.rock : 0x77736d).lerp(new THREE.Color(0xffffff), 0.12);
     while (owe > 1) {
       owe--;
       const q = Math.random() * 6.283, s = 0.4 + Math.random() * (0.8 + load);
       const vx = Math.cos(q + D.spin) * s, vy = Math.sin(q + D.spin) * s + 0.25;
-      if (Math.random() < (l ? 0.62 : 0.3)) sparks.emit(a.u, a.v, z, vx * 1.3, vy * 1.3, 0.25 + Math.random() * 1.5, 0.25 + Math.random() * 0.45, cS, 0.9);
-      else dust.emit(a.u, a.v, z, vx * 0.6, vy * 0.6, 0.2 + Math.random() * 0.8, 0.8 + Math.random() * 0.9, cD, 0.24, -F.spot.pos[1] + 0.02);
+      if (Math.random() < (l ? 0.7 : 0.35)) sparks.emit(a.u, a.v, z, vx * 1.5, vy * 1.5, 0.3 + Math.random() * 1.7, 0.25 + Math.random() * 0.55, cS, 0.95, -F.spot.pos[1] + 0.01);
+      else dust.emit(a.u, a.v, z, vx * 0.55, vy * 0.55, 0.2 + Math.random() * 0.7, 0.8 + Math.random() * 0.9, cD, 0.15, -F.spot.pos[1] + 0.02);
     }
   }
 
@@ -627,7 +463,12 @@ export function createDrill(R, L) {
     const place = rig.place;
     rig.place = (eye, camQ, dt) => { place(eye, camQ, dt); if (tool.group.visible) arms(rig, dt); else inLeft.visible = false; };
     // The vein is what the dot is on: no outline of a thing to be put there.
-    R.hands.addFocus?.((eye, out) => { const a = D.aim; if (D.held && a) out.push({kind: 'vein', id: a.F.key, p: a.p, r: 0.3, reach: SEE + 1, bias: 0.6, sure: true, lines: () => null}); });
+    R.hands.addFocus?.((eye, out, dir) => {
+      const a = D.aim;
+      if (!D.held || !D.vein) return;
+      if (a) out.push({kind: 'vein', id: a.F.key, p: a.p, r: 0.3, reach: SEE + 1, bias: 0.6, sure: true, lines: () => null});
+      else out.push({kind: 'vein', id: 'near', p: mad(eye, R.eyeDir().dir, 1.2), r: 0.5, reach: 3, bias: 60, sure: true, lines: () => null});
+    });
   }
   function arms(rig, dt) {
     mA.compose(D.camP, D.camQ, ONE);
@@ -635,14 +476,16 @@ export function createDrill(R, L) {
     // The first finger lies along the guard and pulls when the drill runs.
     for (let j = 1; j < 4; j++) poseR.f[0][j] += (fist.f[0][j] * (D.on ? 0.92 : 0.5) - poseR.f[0][j]) * Math.min(1, dt * 18);
     rig.R.bend(poseR, 1);
-    if (rig.cur && rig.cur.side < 0) leftOn = 0;
+    // The wristband brings its own left arm up to the eyes: this one is not drawn then.
+    const wrist = !!R.devices?.wrist?.group?.visible;
+    if (wrist || (rig.cur && rig.cur.side < 0)) leftOn = 0;
     else {
       leftOn = Math.min(1, leftOn + dt * 3.5);
       const k = leftOn >= 1 ? 1 : leftOn * leftOn;
       mB.multiplyMatrices(mA, TOOL_HANDS.left).decompose(wL, qL, sA);
       rig.L.w.lerp(wL, k); rig.L.q.slerp(qL, k); rig.L.bend(poseL, k);
     }
-    for (const a of [rig.R, rig.L]) { a.vis = 1; a.mesh.visible = true; a.solve(); }
+    for (const a of [rig.R, rig.L]) { a.vis = 1; a.mesh.visible = !(wrist && a === rig.L); a.solve(); }
     inLeft.visible = inLeft.children.length > 0;
     if (inLeft.visible) inLeft.matrix.multiplyMatrices(rig.L.H, UNDER);
     rig.holder.visible = false; rig.root.visible = true;

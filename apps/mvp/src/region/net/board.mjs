@@ -28,9 +28,9 @@ export function boardPage(R, K) {
         take: () => { const r = R.act('story_take', {story: s.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `Взято: ${s.title}. Браслет поведёт`); return r; }});
     }
     for (const part of PARTS) for (const j of st[part]?.jobs ?? []) {
-      if (!here.has(j.node) || j.status === 'done' || j.status === 'failed') continue;
+      if (!here.has(j.board ?? j.node) || j.status === 'done' || j.status === 'failed') continue;
       const send = (a, text) => () => { const {kind, ...o} = a; const r = R.act(kind, o, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, r.text ?? text); return r; };
-      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.status === 'taken' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
+      out.push({key: `p:${part}:${j.id}`, kind: 'work', rank: j.status === 'taken' || j.status === 'active' ? 1 : 2, title: j.title, org: j.org, text: j.text, pay: j.pay, payNote: j.pay_note, rep: j.rep ? [j.org, j.rep] : null, minutes: j.minutes, status: j.status ?? 'open', steps: j.steps ?? [], button: j.button,
         take: j.act ? send(j.act, `Взято: ${j.title}`) : null, drop: j.drop ? send(j.drop, 'Отказ принят') : null});
     }
     for (const j of st.net?.jobs ?? []) {
