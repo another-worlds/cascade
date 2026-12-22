@@ -47,7 +47,7 @@ fn thief(w: &mut World, l: V3) {
 
 #[test]
 fn a_deed_that_is_seen_becomes_a_record_and_costs_a_good_name() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     thief(&mut w, YARD);
     assert_eq!(kinds(&w, "crime_seen"), 0, "half a second first");
     run(&mut w, 1.0);
@@ -70,13 +70,13 @@ fn a_deed_that_is_seen_becomes_a_record_and_costs_a_good_name() {
 #[test]
 fn a_wall_the_dark_and_the_back_hide_a_deed() {
     // Behind the row of the farm's buildings.
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     thief(&mut w, [25.0, 0.0, -30.0]);
     run(&mut w, 5.0);
     assert_eq!(kinds(&w, "crime_seen"), 0);
     assert_eq!(kinds(&w, "crime_unseen"), 1);
     // A wall between the two in the yard.
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     let i = w.places.index("farm").unwrap();
     w.places.list[i].1.solids.push(Solid {
         id: "test".into(),
@@ -88,7 +88,7 @@ fn a_wall_the_dark_and_the_back_hide_a_deed() {
     run(&mut w, 5.0);
     assert_eq!(kinds(&w, "crime_seen"), 0, "no eyes through a wall");
     // In the dark of the open ground 20 m is too far, 8 m is not.
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     w.region.law.lamps = Some(Vec::new());
     // Night: high walls round the farm keep the low sun away.
     let i = w.places.index("farm").unwrap();
@@ -115,7 +115,7 @@ fn a_wall_the_dark_and_the_back_hide_a_deed() {
     run(&mut w, 1.0);
     assert_eq!(kinds(&w, "crime_seen"), 1);
     // His own lamp gives him away as the light does.
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     w.region.law.lamps = Some(Vec::new());
     w.region.person.lamp = true;
     let p = eyes(&w, "farm", [5.0, 0.0, 27.0]);
@@ -125,7 +125,7 @@ fn a_wall_the_dark_and_the_back_hide_a_deed() {
 #[test]
 fn a_report_is_stopped_by_money_a_threat_or_out_of_sight() {
     // Away behind the houses before the face is known.
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     thief(&mut w, YARD);
     run(&mut w, 1.0);
     let p = eyes(&w, "farm", [25.0, 0.0, -30.0]);
@@ -134,7 +134,7 @@ fn a_report_is_stopped_by_money_a_threat_or_out_of_sight() {
     assert_eq!(kinds(&w, "report_lost"), 1);
     assert!(w.law_records().is_empty());
     // Hush money: one and a half of the fine, to the farm's own.
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     thief(&mut w, YARD);
     run(&mut w, 4.0);
     let far = eyes(&w, "farm", YARD);
@@ -155,7 +155,7 @@ fn a_report_is_stopped_by_money_a_threat_or_out_of_sight() {
     assert_eq!(w.econ.accounts["player"], 200 - 45);
     assert_eq!(w.econ.money_sum(), 0);
     // A threat needs a weapon and costs the name.
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     thief(&mut w, YARD);
     run(&mut w, 4.0);
     let at = eyes(&w, "farm", [21.0, 0.16, 28.0]);
@@ -177,7 +177,7 @@ fn a_report_is_stopped_by_money_a_threat_or_out_of_sight() {
 
 #[test]
 fn without_a_link_a_report_goes_nowhere() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     w.region.law.relay_off = 1.0e6;
     thief(&mut w, YARD);
     run(&mut w, 15.0);
@@ -191,7 +191,7 @@ fn without_a_link_a_report_goes_nowhere() {
 
 #[test]
 fn a_fine_doubles_once_and_money_closes_it() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     let p = eyes(&w, "farm", YARD);
     stand(&mut w, p);
     let id = w.law_record("theft", "kupol", "ящик", p, "Бен Ортега", None);
@@ -215,7 +215,7 @@ fn a_fine_doubles_once_and_money_closes_it() {
 
 #[test]
 fn three_small_ones_are_a_second_level_and_never_a_third() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     let p = eyes(&w, "farm", YARD);
     stand(&mut w, p);
     for (n, want) in [(1, 1), (2, 1), (3, 2), (4, 2), (9, 2)] {
@@ -234,7 +234,7 @@ fn three_small_ones_are_a_second_level_and_never_a_third() {
 
 #[test]
 fn reputation_has_bounds_ranks_and_friends() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     assert_eq!(w.law_rank(0), "чужой");
     assert_eq!(w.law_price_k("kupol"), 1.0);
     w.law_rep("kupol", 60, "дело");
@@ -275,7 +275,7 @@ fn stolen_rover(w: &mut World) -> usize {
 
 #[test]
 fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     let rover = stolen_rover(&mut w);
     run(&mut w, 14.0);
     let l = &w.region.law;
@@ -351,7 +351,7 @@ fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
 
 #[test]
 fn who_drives_on_is_shot_at_the_wheels_and_who_hides_is_lost() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     let rover = stolen_rover(&mut w);
     run(&mut w, 14.0);
     // The rover goes round the yard by itself so that it "drives on".
@@ -394,7 +394,7 @@ fn who_drives_on_is_shot_at_the_wheels_and_who_hides_is_lost() {
 
 #[test]
 fn an_escape_is_a_record_that_only_the_register_forgets() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     let p = eyes(&w, "prison", [0.0, 0.0, 100.0]);
     stand(&mut w, p);
     w.law_record("car_theft", "kupol", "угон", p, "Бен Ортега", None);
@@ -418,7 +418,7 @@ fn an_escape_is_a_record_that_only_the_register_forgets() {
 
 #[test]
 fn a_closed_zone_warns_three_times_before_it_is_a_crime() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     // In the armoury before the armourer's eyes.
     let p = eyes(&w, "garrison", [9.0, 0.0, -28.0]);
     stand(&mut w, p);
@@ -436,7 +436,7 @@ fn a_closed_zone_warns_three_times_before_it_is_a_crime() {
 
 #[test]
 fn every_start_of_the_debugger_stands() {
-    let mut w = World::new(1);
+    let mut w = World::new(205);
     for stage in super::STAGES {
         let r = act(
             &mut w,
