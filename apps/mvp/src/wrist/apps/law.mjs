@@ -33,12 +33,13 @@ export function createLawApp(X) {
     ui.rect(x, y + 18, 6, h - 36, o.color, 3);
     ui.field(x, y, w, h, () => {
       const col = o.n < -50 ? C.red : o.n >= 50 ? C.green : C.soft;
-      ui.text(o.name, x + 30, y + 44, T.s, C.text, {weight: 650, max: w * 0.55});
-      ui.text(`${cap1(o.rank)} · ${o.n > 0 ? '+' : o.n < 0 ? '−' : ''}${Math.abs(o.n)}`, x + w - 26, y + 44, T.s, col, {align: 'right', weight: 650, max: w * 0.42});
+      const rw = ui.text(cap1(o.rank), x + w - 26, y + 44, T.s, col, {align: 'right', weight: 650, max: w * 0.45});
+      ui.text(o.name, x + 30, y + 44, T.s, C.text, {weight: 650, max: w - rw - 90});
       scale(ui, o, x + 30, y + 68, w - 56);
+      const nw = ui.text(`${o.n > 0 ? '+' : o.n < 0 ? '−' : ''}${Math.abs(o.n)}`, x + w - 26, y + 122, T.xs, col, {align: 'right', weight: 600}) + 20;
       const gives = (o.gives ?? GIVES[o.id] ?? [])[Math.max(0, o.step - 2)];
       if (o.wanted > 0) ui.text(`Вас ищут${'!'.repeat(o.wanted)}`, x + 30, y + 122, T.xs, C.red, {weight: 650});
-      else if (o.next) ui.text(`До «${o.next.name}» ${Math.max(1, o.next.from - o.n)}${gives && o.step >= 2 ? `: ${gives}` : ''}`, x + 30, y + 122, T.xs, C.dim, {weight: 500, max: w - 56});
+      else if (o.next) ui.text(`До «${o.next.name}» ${Math.max(1, o.next.from - o.n)}${gives && o.step >= 2 ? `: ${gives}` : ''}`, x + 30, y + 122, T.xs, C.dim, {weight: 500, max: w - 56 - nw});
       else ui.text('Выше некуда', x + 30, y + 122, T.xs, C.green, {weight: 550});
     });
   }
@@ -64,20 +65,28 @@ export function createLawApp(X) {
     const y2 = y + h1 + 18, h2 = h - h1 - 18, list = l.crimes;
     const top = X.card(ui, {x, y: y2, w, h: h2, title: 'Записи', icon: 'tasks', right: list.length ? String(list.length) : null});
     if (!list.length) ui.wrap('Пусто. Сюда попадает то, что увидели свидетели или камеры.', x + 24, top + 30, w - 48, T.xs, C.dim, {weight: 500});
-    ui.list('crimes', x + 10, top, w - 20, h2 - 80, list.slice().reverse(), 88, (c, rx, ry, rw, rh) => {
+    ui.list('crimes', x + 10, top, w - 20, h2 - 80, list.slice().sort((a, b) => (b.t ?? 0) - (a.t ?? 0)), 88, (c, rx, ry, rw, rh) => {
       ui.rect(rx, ry + 3, rw, rh - 6, C.card, 10);
       icon(ui.ctx, c.paid || c.closed ? 'check' : 'warn', rx + 34, ry + rh / 2, 32, c.paid || c.closed ? C.green : C.amber, 2);
       ui.field(rx, ry, rw, rh, () => {
-        const when = Number.isFinite(c.t) ? ago(m.t - c.t) : '', ww = when ? ui.text(when, rx + rw - 16, ry + 37, T.xs, C.dim, {align: 'right', weight: 500}) : 0;
-        ui.text(c.how ? cap1(c.how) : CRIME[c.kind] ?? c.kind, rx + 64, ry + 37, T.xs, C.text, {weight: 600, max: rw - 100 - ww});
-        ui.text([c.org ? m.org(c.org).short : null, c.seen === false ? 'без свидетелей' : null, c.fine ? `штраф ${credits(c.fine)}` : null].filter(Boolean).join(' · '), rx + 64, ry + 72, T.xs, C.dim, {weight: 500, max: rw - 84});
+        const when = Number.isFinite(c.t) ? ago(m.t - c.t) : '', ww = when ? ui.text(when, rx + rw - 16, ry + 72, T.xs, C.dim, {align: 'right', weight: 500}) : 0;
+        ui.text(c.how ? cap1(c.how) : CRIME[c.kind] ?? c.kind, rx + 64, ry + 37, T.xs, C.text, {weight: 600, max: rw - 80});
+        ui.text(c.paid || c.closed ? 'закрыто' : c.seen === false ? 'никто не видел' : c.fine ? `штраф ${credits(c.fine)}` : c.org ? m.org(c.org).short : '', rx + 64, ry + 72, T.xs, C.dim, {weight: 500, max: rw - 96 - ww});
       });
     });
   }
-  /** The nearest desk where a fine is paid. */
+  /** The nearest desk where a fine is paid: the garrison's own first (the raiders keep a stolen registry of the same kind). */
   function lawDesk() {
-    for (const [id, p] of Object.entries(m.places)) { const t = (p?.terminals ?? []).find((q) => q.kind === 'law'); if (t && m.g.frames[id]) return m.resolve({place: id, spot: t.id, label: t.name}); }
-    return null;
+    let best = null, bd = Infinity;
+    for (const [id, p] of Object.entries(m.places)) {
+      if (id === 'raiders' || !m.g.frames[id]) continue;
+      for (const t of p?.terminals ?? []) {
+        if (t.kind !== 'law') continue;
+        const q = m.resolve({place: id, spot: t.id, label: t.name}), d = q ? m.distTo(q) ?? 1e9 : Infinity;
+        if (d < bd) { bd = d; best = q; }
+      }
+    }
+    return best;
   }
 
   return {

@@ -171,6 +171,9 @@ export function createSurface({m, relief}) {
       for (let x = Math.ceil(x0 / step) * step; x < x1; x += step) { c.moveTo(x, z0); c.lineTo(x, z1); }
       for (let z = Math.ceil(z0 / step) * step; z < z1; z += step) { c.moveTo(x0, z); c.lineTo(x1, z); }
       c.stroke();
+      // Close to a place the relief steps back, so that walls and names stand out.
+      const quiet = Math.min(0.52, Math.max(0, (view.k - 0.35) * 0.6));
+      if (quiet > 0) { c.fillStyle = `rgba(5,15,21,${quiet})`; c.fillRect(x0, z0, x1 - x0, z1 - z0); }
       for (const r of m.data.roads ?? []) if (m.roadKnown(r)) roadStyle(c, r, view.k, o.layer);
       for (const id of inDistrict.keys()) { const n = m.node(id); if (n && n.hidden && !m.nodeKnown(n)) continue; drawPlace(c, id, view, o.here, o.y); }
     } else drawPlace(c, view.base, view, o.here, o.y);
@@ -202,10 +205,10 @@ export function createSurface({m, relief}) {
       }
       for (const pad of p.pads ?? []) add({...pad, kind: 'pad'}, pad.center, {name: pad.name ?? `Площадка ${pad.number}`, size: pad.size, number: pad.number});
       // The same thing many times in one spot (a row of beds): one mark with a count.
-      const merged = [];
+      const merged = [], near = {bed: 12, face: 45, locker: 16, machine: 9};
       for (const it of out) {
-        const twin = ['bed', 'face', 'locker', 'machine'].includes(it.kind) && merged.find((x) => x.kind === it.kind && x.name === it.name && Math.hypot(x.pos[0] - it.pos[0], x.pos[2] - it.pos[2]) < 9);
-        if (twin) twin.count = (twin.count ?? 1) + 1; else merged.push(it);
+        const twin = near[it.kind] && merged.find((x) => x.kind === it.kind && x.name === it.name && x.all.some((q) => Math.abs(q[1] - it.pos[1]) < 2.5 && Math.hypot(q[0] - it.pos[0], q[2] - it.pos[2]) < near[it.kind]));
+        if (twin) { twin.count = (twin.count ?? 1) + 1; twin.all.push(it.pos); } else { it.all = [it.pos]; merged.push(it); }
       }
       const rank = {contracts: 0, jobs: 1, forge: 2, refinery: 3, bench: 4, plant: 5, machine: 6, face: 7, market: 8, shop: 9, vend: 10, tap: 11, garage: 12, rent: 13, repair: 14, cargo: 15, bed: 16, law: 17, prison: 18, pad: 20};
       merged.sort((a, b) => (rank[a.kind] ?? 19) - (rank[b.kind] ?? 19) || a.name.localeCompare(b.name, 'ru'));

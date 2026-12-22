@@ -373,7 +373,7 @@ class Kit:
         world.use_nodes = True
         bg = world.node_tree.nodes['Background']
         sd = bpy.data.lights.new('sun', 'SUN')
-        sd.energy, sd.angle, sd.color = sun, .02, sun_color
+        sd.energy, sd.angle, sd.color = sun, .04, sun_color
         so = bpy.data.objects.new('sun', sd)
         from mathutils import Vector
         so.rotation_mode = 'QUATERNION'

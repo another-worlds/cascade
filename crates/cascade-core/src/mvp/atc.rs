@@ -55,6 +55,11 @@ pub const FINE_BASE: f64 = 40.0;
 pub const FINE_PER_M: f64 = 0.4;
 pub const FINE_LANDING: i64 = 150;
 pub const FINE_CRASH: i64 = 120;
+/// Guns fired within this of the berth, metres: a fine, and the turrets fire
+/// back for this long, seconds.
+pub const FIRE_R: f64 = 2_500.0;
+pub const FINE_FIRE: i64 = 300;
+pub const ANGER_S: f64 = 20.0;
 /// Violations count together this long, seconds; the third closes the landing.
 pub const MEMORY_S: f64 = 1_200.0;
 pub const BAN_AT: usize = 3;
@@ -361,6 +366,8 @@ pub struct Atc {
     /// The nearest shuttle, metres.
     pub near: f64,
     crash_t: f64,
+    /// The ship's guns fired at the station last then.
+    fired_t: f64,
 }
 
 impl Atc {
@@ -403,6 +410,7 @@ impl Atc {
             said: Said::default(),
             near: f64::INFINITY,
             crash_t: -1e9,
+            fired_t: -1e9,
         }
     }
     /// The ship was put somewhere else: the approach starts over.
@@ -413,6 +421,7 @@ impl Atc {
         self.back = 0.0;
         self.entered = false;
         self.intrusion = 0.0;
+        self.fired_t = -1e9;
         self.bolts.clear();
     }
     /// A debugger's jump: the violations are forgotten too.
@@ -669,7 +678,8 @@ impl World {
     /// stays at the pad.
     fn atc_guard(&mut self, b: &Berth, frame: &Frame, d: f64, dt: f64) {
         let now = self.t;
-        let bad = matches!(self.atc.phase, Phase::Warned | Phase::Withdrawn);
+        let anger = now - self.atc.fired_t < ANGER_S && d < TRACK_R;
+        let bad = anger || matches!(self.atc.phase, Phase::Warned | Phase::Withdrawn);
         let l = frame.to_local(self.ship.pos);
         for t in &mut self.atc.turrets {
             let want = if bad && d < TRACK_R {
@@ -695,9 +705,9 @@ impl World {
                 "alarm",
             );
         }
-        if inside && s >= WARN_FIRE_S && now >= self.atc.next_shot {
+        if ((inside && s >= WARN_FIRE_S) || anger) && now >= self.atc.next_shot {
             self.atc.next_shot = now + TURRET_EVERY;
-            self.atc_fire(b, frame, s < FIRE_S);
+            self.atc_fire(b, frame, s < FIRE_S && !anger);
         }
         // The bolts that arrived.
         let mut landed = Vec::new();
@@ -747,6 +757,46 @@ impl World {
             t1,
             warning,
         });
+    }
+
+    /// The ship's guns fired at `p`: by the station it is a violation, and the
+    /// turrets answer.
+    pub(crate) fn atc_fired(&mut self, p: V3) {
+        let now = self.t;
+        let by = self
+            .atc
+            .berths
+            .first()
+            .and_then(|b| self.places.get(&b.place))
+            .is_some_and(|pl| dist(pl.frame.origin, p) <= FIRE_R);
+        if !by {
+            return;
+        }
+        if now - self.atc.fired_t > ANGER_S {
+            self.atc_violation(FINE_FIRE, "огонь из орудий у станции");
+        }
+        self.atc.fired_t = now;
+    }
+
+    /// The shuttles that a shot along `max` metres from `o` may meet: (their
+    /// number, their centre in the system frame).
+    pub(crate) fn shuttles_near(&self, o: V3, max: f64) -> Vec<(usize, V3)> {
+        let Some(frame) = self
+            .atc
+            .berths
+            .first()
+            .and_then(|b| self.places.get(&b.place))
+            .map(|p| &p.frame)
+        else {
+            return Vec::new();
+        };
+        if dist(o, frame.origin) > 3_000.0 + max {
+            return Vec::new();
+        }
+        (0..SHUTTLES)
+            .map(|i| (i, frame.to_system(self.atc.shuttle(i, self.t).0)))
+            .filter(|(_, p)| dist(*p, o) <= max + 10.0)
+            .collect()
     }
 
     /// The hull against the shuttles: a hit throws the ship off and wears it

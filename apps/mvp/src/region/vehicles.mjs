@@ -620,7 +620,7 @@ export function createVehicles(R) {
         ui.text(d < 60 ? 'стоит у гаража' : `в ${(d / 1000).toFixed(1).replace('.', ',')} км`, bx + 356, y + 52, 34, ui.COL.dim, {align: 'right', weight: 500});
         if (v.wreck) ui.text('Разбит', bx + 356, y + 130, 44, ui.COL.red, {align: 'right', weight: 700});
         else ui.button({id: `rent:${v.id}`, x: bx, y: y + 78, w: 356, h: 92, text: v.rented ? 'Вернуть' : 'Взять', right: v.rented ? '' : `${def.rent} кр`, rightColor: R.wallet() >= def.rent ? ui.COL.green : ui.COL.red, size: 42, accent: !v.rented, disabled: !v.rented && R.wallet() < def.rent, hint: v.rented ? `Вернуть: ${def.short}` : `Взять: ${def.short}, ${def.rent} кр`,
-          onPress: () => { const r = R.act('vehicle_rent', {car: v.id}, g.frames[t.place].toSys(t.pos), 2.8, {quiet: true}); if (r.ok) { R.sfx('ui', {kind: 'ok', gain: 0.5}); R.screens.note(t, r.rented ? `${def.short} ваш: стоит ${d < 60 ? 'на площадке' : 'у своего узла'}, двери открыты` : 'Машина принята, спасибо', true); } return r; }});
+          onPress: () => { const r = R.act('vehicle_rent', {car: v.id}, g.frames[t.place].toSys(t.pos), 2.8, {quiet: true}); if (r.ok) { R.sfx('ui', {kind: 'confirm', gain: 0.5}); R.screens.note(t, r.rented ? `${def.short} ваш: стоит ${d < 60 ? 'на площадке' : 'у своего узла'}, двери открыты` : 'Машина принята, спасибо', true); } return r; }});
       });
     },
   });

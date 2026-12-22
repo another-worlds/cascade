@@ -7,6 +7,7 @@ export function build() {
   const G = 70;
   const P = new Place('farm', 'Оранжереи', {flat: 170, radius: 166, spawn: [0, 0, 58]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
+  P.pave([-32, -12, 66, 52], [-8, 52, 44, 61], [-8, 61, 14, 71]);
 
   P.building('row', {box: [-28, -26, 52, -12], h: 5.4, style: 'farm'}, {
     packing: {box: [-27.4, -25.4, -4, -13], h: 4.2, name: 'Фасовка'},

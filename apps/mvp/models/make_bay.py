@@ -118,13 +118,14 @@ def bay(k):
         k.box((G[0], G[4] + .1 - i * .22, 37.72), (G[3], G[4] + .3 - i * .22, 37.8), 'steel', .02)
     # The roof: trusses, ducts, and rows of lamps between them.
     k.ceiling([x0, 0, z0, x1, y1, z1], 'z', 5.0, lamps='cold', power=0, every=99, gap=.8)
-    for x in (-19, -6.4, 6.4, 19):
+    # Few and narrow: pools of light on the pad's sides, the corners stay in the warm lamps of the gallery.
+    for x in (-13.2, 13.2):
         for i in range(5):
-            z = 4.2 + i * 7
-            k.box((x - .5, y1 - .32, z - 1.9), (x + .5, y1 - .08, z + 1.9), 'dark', .03)
-            k.box((x - .4, y1 - .35, z - 1.8), (x + .4, y1 - .32, z + 1.8), 'cold', 0)
+            z = 5.4 + i * 7
+            k.box((x - .36, y1 - .36, z - 1.6), (x + .36, y1 - .08, z + 1.6), 'dark', .03)
+            k.box((x - .22, y1 - .39, z - 1.45), (x + .22, y1 - .36, z + 1.45), 'cold', 0)
             if i % 2 == 0:
-                k.lamp((x, y1 - 2.4, z), 0xdcebff, 90, 26)
+                k.lamp((x, y1 - 2.4, z), 0xdcebff, 60, 26)
     # The crane's rails on brackets down both sides.
     for s in (-1, 1):
         x = s * 23.4
