@@ -293,6 +293,7 @@ export function createImpacts({core, game, view, work}) {
   }
   let lastSaid = 0, wasPanic = 0;
   function step(dt) {
+    api.fresh = W.newFacts; // the cockpit reads them after the work's step has cleared the list
     for (const f of W.newFacts) {
       const d = f.data ?? {};
       if (f.kind === 'impact' && !seen.has(d.n)) {
@@ -364,7 +365,7 @@ export function createImpacts({core, game, view, work}) {
     for (const m of r.marks ?? []) { seen.add(m.n); if (m.frame === 'ship') onShip.add(m, m.pos, m.normal); else keep({...m, at: m.pos}, null); }
   } catch { /* an old core without marks */ }
   void panelMat;
-  const api = {S, shot, step, draw, burst, flash, particles, drones, marks, broken};
+  const api = {S, fresh: [], shot, step, draw, burst, flash, particles, drones, marks, broken};
   W.impacts = api;
   return api;
 }
