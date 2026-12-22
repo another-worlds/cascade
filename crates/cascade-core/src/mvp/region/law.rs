@@ -311,6 +311,8 @@ impl World {
 
     /// The same with a fine of its own (twice the price of what was taken).
     pub(crate) fn law_deed(&mut self, kind: &str, org: &str, at: V3, how: &str, fine: Option<i64>) {
+        // A shot among people is one crime, whoever tells of it.
+        let kind = if kind == "shooting" { "gunfire" } else { kind };
         let org = self.org_of_owner(org);
         self.fact(
             "crime",
@@ -320,7 +322,7 @@ impl World {
             return;
         };
         if kind == "escape" {
-            self.law_record(kind, &org, how, at, "караул", None);
+            self.law_escape(how, at);
             return;
         }
         // A prisoner's deeds are the prison's own business.
@@ -504,12 +506,28 @@ impl World {
             );
             return;
         }
+        // The prison's own guards run after them first (prison/chase.rs); the
+        // patrol comes later, when somebody sees the wanted face.
         l.status = "escaped".into();
-        l.patrol.delay = l.data.patrol.alarm_s;
         self.fact("released", json!({"how": how}));
         let at = self.person_at().unwrap_or([0.0; 3]);
         self.region.law.last_seen = Some(at);
-        self.law_record("escape", "garrison", "ушёл из «Тишины»", at, "караул", None);
+        self.law_escape("ушёл из «Тишины»", at);
+        self.law_weigh();
+    }
+
+    /// An escape, or an attempt, is on record at once: the guards saw it.
+    fn law_escape(&mut self, how: &str, at: V3) {
+        let l = &mut self.region.law;
+        if let Some(r) = l
+            .records
+            .iter_mut()
+            .find(|r| r.open() && r.kind == "escape")
+        {
+            r.how = how.into();
+            return;
+        }
+        self.law_record("escape", "garrison", how, at, "караул", None);
     }
 
     /// Open records: (id, what). An escape and every crime that was reported.
@@ -1088,7 +1106,10 @@ impl World {
             }
             self.story_done("law_wanted");
         }
-        if let Some(at) = self.region.law.last_seen {
+        // Who fled from the prison is hunted by its own guards first.
+        if self.region.law.status == "wanted"
+            && let Some(at) = self.region.law.last_seen
+        {
             self.law_call(at);
         }
     }
@@ -1149,21 +1170,13 @@ impl World {
         let from = self.region.law.read.min(self.facts.len());
         self.region.law.read = self.facts.len();
         let mut deeds: Vec<(&str, String, V3, String, Option<i64>)> = Vec::new();
+        let mut fines: Vec<(i64, String)> = Vec::new();
         for f in &self.facts[from..] {
             match f.kind.as_str() {
-                "shot" if f.data["by"] == "player" && f.data["npc"].is_null() => {
-                    let Some(p) = local3(&f.data["from"]) else {
-                        continue;
-                    };
-                    let (place, _) = self.law_where(p);
-                    let org = self
-                        .node_of_place(&place)
-                        .and_then(|n| self.region.data.node(&n))
-                        .filter(|n| !n.captured && n.org != "rust")
-                        .map(|n| n.org.clone());
-                    if let Some(org) = org {
-                        deeds.push(("gunfire", org, p, "стрельба в посёлке".into(), None));
-                    }
+                // The port takes its fines at once: one register for all.
+                "fine" => {
+                    let why = f.data["why"].as_str().unwrap_or("нарушение посадки");
+                    fines.push((f.data["credits"].as_i64().unwrap_or(0), why.into()));
                 }
                 "moved" => {
                     let Some(it) = f.data["item"]
@@ -1192,6 +1205,24 @@ impl World {
         }
         for (kind, org, at, how, fine) in deeds {
             self.law_deed(kind, &org, at, &how, fine);
+        }
+        for (fine, how) in fines {
+            let id = self.law_id("r");
+            let def = self.region.law.data.crimes.get("corridor").cloned();
+            self.region.law.records.push(Record {
+                id,
+                kind: "corridor".into(),
+                name: def.map_or_else(String::new, |d| d.name),
+                org: "port".into(),
+                t: self.t,
+                place_name: "Д1".into(),
+                how,
+                witness: "диспетчер Д1".into(),
+                level: 1,
+                fine,
+                status: "paid".into(),
+                ..Record::default()
+            });
         }
     }
 
@@ -1238,6 +1269,9 @@ impl World {
             || l.patrol.delay > 0.0
             || l.deeds.iter().any(|d| d.kind == "seen")
         {
+            return;
+        }
+        if l.status == "escaped" && !self.prison_json()["chase"].is_null() {
             return;
         }
         let Some((p, car)) = self.law_shape() else {
@@ -1572,10 +1606,19 @@ impl World {
             .collect();
         let fine: i64 = l.records.iter().filter(|r| r.open()).map(|r| r.fine).sum();
         let last = l.records.len().saturating_sub(24);
+        // The prison counts the sentence down itself.
+        let held = self.prison_holds();
+        let status = if held { "prison" } else { l.status.as_str() };
+        let left = if held {
+            self.region.prison.left_s
+        } else {
+            l.sentence_s as f64
+        };
         json!({
             "rep": l.rep, "rank": rank, "moved": moved, "wanted": wanted, "level": l.level,
-            "fine": fine, "crimes": l.records[last..], "status": l.status,
-            "sentence_s": l.sentence_s, "left_s": l.sentence_s,
+            "fine": fine, "crimes": l.records[last..], "status": status,
+            "sentence_s": if held { self.region.prison.sentence_s } else { l.sentence_s as f64 },
+            "left_s": left, "debt": self.atc.debt,
             "report": report, "calling": calling, "said": l.said,
             "patrol": self.law_patrol_json(),
             "link": self.person_at().map(|p| self.law_link(p)),
@@ -1609,6 +1652,31 @@ impl World {
             },
             read,
             ..Law::default()
+        };
+    }
+
+    /// Before any start of the debugger: no patrol, nobody is held. For the
+    /// prison's own starts there is a record that brought the player there.
+    pub(crate) fn law_before_setup(&mut self, scenario: &str, stage: &str) {
+        let l = &self.region.law;
+        if l.status != "free" || !l.patrol.state.is_empty() || !l.deeds.is_empty() {
+            if self.law_holds() {
+                self.fleet_player_out();
+            }
+            self.law_clean();
+        }
+        if scenario != "story_prison" || STAGES.contains(&stage) {
+            return;
+        }
+        self.law_clean();
+        self.region.law.status = "prison".into();
+        self.region.law.sentence_s = self.region.law.data.sentence.two;
+        let at = self.spot("farm", "park_1").map_or([0.0; 3], |s| s.1);
+        let how = "угнана чужая машина";
+        self.law_record("car_theft", "kupol", how, at, "Бен Ортега", None);
+        self.region.law.said = Said {
+            n: self.region.law.said.n,
+            ..Said::default()
         };
     }
 

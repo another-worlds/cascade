@@ -15,7 +15,7 @@
     "relay": {"name": "Поломка ретранслятора", "short": "ретранслятор", "level": 2, "fine": 150, "rep": -60},
     "wound": {"name": "Ранение", "short": "ранение", "level": 2, "fine": 150, "rep": -100},
     "murder": {"name": "Убийство", "short": "убийство", "level": 3, "fine": 0, "rep": -300},
-    "escape": {"name": "Побег из «Тишины»", "short": "побег", "level": 2, "fine": 0, "rep": -50}
+    "escape": {"name": "Побег из «Тишины»", "short": "побег", "level": 2, "fine": 0, "rep": 0}
   },
   "due_s": 900, "late_k": 2, "small_for_2": 3,
   "hush_pct": 150, "talk_m": 2.8, "threat_m": 5, "threat_rep": -30, "warn_s": 60,

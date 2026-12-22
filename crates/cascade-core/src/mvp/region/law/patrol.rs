@@ -589,12 +589,25 @@ impl World {
             "ride" => self.law_on_ride(),
             "gate" => {
                 let l = &self.region.law;
+                let (t, out) = (l.patrol.t, l.patrol.told);
                 let inside = self
                     .region
                     .fleet
                     .player
                     .is_some_and(|p| l.patrol.cars.contains(&p.0));
-                if !inside && l.patrol.t > 12.0 {
+                if inside && t > 1.2 && out != usize::MAX {
+                    self.region.law.patrol.told = usize::MAX;
+                    self.law_say(
+                        "Сержант Рид",
+                        "Сержант Рид: «Приехали. Выходите»",
+                        "дальше — за караульным",
+                        "warn",
+                        None,
+                    );
+                } else if inside && t > 9.0 {
+                    // Nobody got out: he helps them.
+                    self.fleet_player_out();
+                } else if !inside && t > 12.0 {
                     self.law_phase("leave");
                 }
             }

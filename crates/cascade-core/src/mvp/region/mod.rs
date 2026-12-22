@@ -201,6 +201,7 @@ impl World {
         if !self.region.on || !SCENARIOS.iter().any(|(s, _)| *s == scenario) {
             return None;
         }
+        self.law_before_setup(scenario, stage);
         self.person_setup(scenario, stage)
             .or_else(|| self.vehicle_setup(scenario, stage))
             .or_else(|| self.net_setup(scenario, stage))
