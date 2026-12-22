@@ -8,6 +8,7 @@ export function build() {
   const P = new Place('smelter', 'Литейная «Горн»', {flat: 170, radius: 166, spawn: [0, 0, 104]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
   P.pave([-56, -6, 74, 66], [-24, 66, 62, 108], [-8, 108, 14, 121]);
+  P.portal('gate_board', 111, {x: 0, w: 7.4});
 
   P.building('foundry', {box: [-46, -54, 28.6, -6], h: 23, style: 'hall'}, {
     melt_hall: {box: [-45, -53, 27.6, -7], h: 21, kind: 'hall', name: 'Плавильный зал'},
@@ -48,6 +49,13 @@ export function build() {
   P.solid('machine', [11, 0, -46], [18, 7, -38], {id: 'dust_filter', style: 'filter'});
   P.solid('rack', [20.6, 0, -52.4], [27, 5.4, -50.4], {id: 'mould_rack', style: 'rack', seed: 5, levels: 3, bay: 2.1, along: 'x'});
   P.shelf('smelter_tools', 27.6, -40, 90, {w: 3, d: 0.6, name: 'Инструмент', things: [['wrench', 0, -1], ['tester', 0.05, -0.3], ['part', 0, 0.4], ['part', 0.05, 1]]});
+  // Life at the furnaces: sparks where the metal runs, slides from the docks, ingots in piles.
+  for (const x of [-30, -4]) { P.deco('sparks', {pos: [x, 2.0, -33.2]}); P.deco('sparks', {pos: [x, 1.5, -19.3]}); }
+  for (let i = 0; i < 3; i++) P.slide(`slide_${i + 1}`, 2 + i * 10, -7, -11.4, {y: 3.9, n: i + 1, ...(i === 1 ? {shut: true} : {good: ['ore_fe', 'ore_ti', 'ore_cu'][i]})});
+  for (const [i, [x, z, g, h]] of [[-22, -9.6, 'metal', 1.0], [-20.4, -9.6, 'metal', 0.86], [-18.8, -9.6, 'alloy', 1.12], [-12.6, -9.6, 'metal', 0.74], [-11, -9.6, 'alloy', 1.0]].entries()) P.solid('crate', [x - 0.6, 0, z - 0.6], [x + 0.6, h, z + 0.6], {id: `ingot_pile_${i + 1}`, style: 'ingots', good: g});
+  P.deco('zone', {min: [-23.4, -11.2], max: [-9.8, -8], text: 'СЛИТКИ', yaw: 0, h: 0.7});
+  P.solid('machine', [-6.6, 0, -11.4], [-3.2, 2.3, -10.1], {id: 'stacker', style: 'lift', yaw: 90, n: 1});
+  P.deco('hang', {pos: [-17, 6.4, -14.4], w: 9, h: 1.5, along: 'x', text: 'РАЗЛИВКА', sub: 'без щитка за жёлтую линию не ходи'});
   P.solid('chute', [-41, 0, -62], [-35, 6, -54], {id: 'slag_chute', style: 'chute'});
   P.solid('slag', [-48, 0, -78], [-28, 3.4, -63], {id: 'slag_heap', style: 'slag', seed: 4});
   P.npc('smelter_man_1', -24, -27.2, 0, 'tablet', 'сталевар', 'Дарья Коваль');

@@ -16,17 +16,17 @@ export function build() {
 
   // ===== the surface =====
   const W = 52, N = -56, S = 50, h = 6, t = 1.2;
-  P.solid('fort', [-W, 0, S - t], [-7.6, h, S], {id: 'wall_s1', style: 'fort'});
-  P.solid('fort', [7.6, 0, S - t], [W, h, S], {id: 'wall_s2', style: 'fort'});
-  P.solid('fort', [-W, 0, N], [W, h, N + t], {id: 'wall_n', style: 'fort'});
-  P.solid('fort', [-W, 0, N + t], [-W + t, h, S - t], {id: 'wall_w', style: 'fort'});
-  P.solid('fort', [W - t, 0, N + t], [W, h, S - t], {id: 'wall_e', style: 'fort'});
-  for (const x of [-8.6, 7.6]) P.solid('fort', [x, 0, S - 2], [x + 1, 7.6, S + 0.6], {id: `gate_post_${x < 0 ? 'l' : 'r'}`, style: 'gatepost'});
-  P.solid('fort', [-8.6, 7.6, S - 1.8], [8.6, 8.8, S + 0.3], {id: 'gate_beam', style: 'gatebeam'});
+  P.solid('fort', [-W, 0, S - t], [-7.6, h, S], {id: 'wall_s1', style: 'pr_fort'});
+  P.solid('fort', [7.6, 0, S - t], [W, h, S], {id: 'wall_s2', style: 'pr_fort'});
+  P.solid('fort', [-W, 0, N], [W, h, N + t], {id: 'wall_n', style: 'pr_fort'});
+  P.solid('fort', [-W, 0, N + t], [-W + t, h, S - t], {id: 'wall_w', style: 'pr_fort'});
+  P.solid('fort', [W - t, 0, N + t], [W, h, S - t], {id: 'wall_e', style: 'pr_fort'});
+  for (const x of [-8.6, 7.6]) P.solid('fort', [x, 0, S - 2], [x + 1, 7.6, S + 0.6], {id: `gate_post_${x < 0 ? 'l' : 'r'}`, style: 'pr_gatepost'});
+  P.solid('fort', [-8.6, 7.6, S - 1.8], [8.6, 8.8, S + 0.3], {id: 'gate_beam', style: 'pr_gatebeam'});
   P.sign('ТИШИНА', [0, 8.2, S + 0.35], 'S', 8, 0.95, {big: true});
   P.spot('hatch', 'yard_gate', [0, 1.6, S - 0.6], {normal: [0, 0, 1], size: [15.2, 5.2], leaf: {min: [-7.6, 0, S - 0.8], max: [7.6, 5.2, S - 0.4]}, open: true, name: 'Ворота', reach: 9});
   // The gatehouse beside the gate, the patrol's dock in the yard behind it.
-  P.building('gatehouse', {box: [-20, 38, -9, 48.6], h: 4, style: 'garrison'}, {gate_room: {box: [-19.4, 38.6, -9.6, 48], h: 3, name: 'Проходная'}},
+  P.building('gatehouse', {box: [-20, 38, -9, 48.6], h: 4, style: 'pr_guard'}, {gate_room: {box: [-19.4, 38.6, -9.6, 48], h: 3, name: 'Проходная'}},
     [P.porch('gate_lock', {side: 'N', at: -14.5, c: 38, wall: 0.6}), P.window('gate_window', {side: 'E', at: 43.6, c: -9, wall: 0.6, w: 4, y: 1.1, h: 1.3})]);
   P.terminal('prison_law', 'law', [-19.1, 1.45, 43.6], 'E', 'Проходная: дело', {wall: true});
   P.npc('gate_clerk', -11.2, 46.2, 90, 'tablet', 'дежурный проходной', 'Отто Крамм');
@@ -43,16 +43,16 @@ export function build() {
   // The tower with the searchlight.
   for (const [x, z] of [[-43, 37], [-37, 37], [-43, 43], [-37, 43]]) P.solid('column', [x - 0.3, 0, z - 0.3], [x + 0.3, 11, z + 0.3], {id: `tower_leg_${x}_${z}`, style: 'column'});
   P.solid('platform', [-44, 11, 36], [-36, 11.3, 44], {id: 'tower_deck', style: 'grate'});
-  for (const [id, a, b] of [['n', [-44, 36], [-36, 36.15]], ['s', [-44, 43.85], [-36, 44]], ['w', [-44, 36.15], [-43.85, 43.85]], ['e', [-36.15, 36.15], [-36, 41]]]) P.solid('rail', [a[0], 11.3, a[1]], [b[0], 12.4, b[1]], {id: `tower_rail_${id}`, style: 'parapet'});
+  for (const [id, a, b] of [['n', [-44, 36], [-36, 36.15]], ['s', [-44, 43.85], [-36, 44]], ['w', [-44, 36.15], [-43.85, 43.85]], ['e', [-36.15, 36.15], [-36, 41]]]) P.solid('rail', [a[0], 11.3, a[1]], [b[0], 12.4, b[1]], {id: `tower_rail_${id}`, style: 'pr_parapet'});
   P.solid('platform', [-44.4, 14, 35.6], [-35.6, 14.3, 44.4], {id: 'tower_roof', style: 'canopy'});
   P.spot('ladder', 'tower_ladder', [-35.6, 0, 42.4], {top: [-36.6, 11.3, 42.4], yaw: 90});
   P.deco('searchlight', {id: 'tower_light', pos: [-36.6, 12.6, 36.6], yaw: -140});
   P.guard('guard_tower', -40, 38, -40, 'Вышка', {y: 11.3, suit: true, tower: true});
   // Cover in the yard, every 12–15 m from the hut to the rovers.
-  for (const [i, [x, z, w, d, hh]] of [[21, 6.4, 3.4, 1.4, 1.5], [0, -8, 6, 2.4, 2.6], [-10, 6, 3.4, 1.6, 1.5], [-26, -6, 6, 2.4, 2.6], [-26, 14, 1.8, 3.6, 1.5], [-3, 20, 3.2, 1.6, 1.5], [24, 10, 1.6, 3, 1.5]].entries()) P.solid('cover', [x - w / 2, 0, z - d / 2], [x + w / 2, hh, z + d / 2], {id: `cover_${i + 1}`, style: hh > 2 ? 'container' : 'block', n: 1, good: 'ore_fe'});
+  for (const [i, [x, z, w, d, hh]] of [[21, 6.4, 3.4, 1.4, 1.5], [0, -8, 6, 2.4, 2.6], [-10, 6, 3.4, 1.6, 1.5], [-26, -6, 6, 2.4, 2.6], [-26, 14, 1.8, 3.6, 1.5], [-3, 20, 3.2, 1.6, 1.5], [24, 10, 1.6, 3, 1.5]].entries()) P.solid('cover', [x - w / 2, 0, z - d / 2], [x + w / 2, hh, z + d / 2], {id: `cover_${i + 1}`, style: hh > 2 ? 'container' : 'pr_block', n: 1, good: 'ore_fe'});
 
   // ----- the guards' hall: the stairs down start in it
-  P.building('guards', {box: [10, -50, 46, -20], h: 5, style: 'garrison'}, {
+  P.building('guards', {box: [10, -50, 46, -20], h: 5, style: 'pr_guard'}, {
     hall: {box: [10.8, -41.8, 32, -20.8], h: 3.6, name: 'Караульная', floor: false},
     guard_mess: {box: [32.6, -34, 45.2, -20.8], h: 3.4, name: 'Дежурка'},
     guard_bunks: {box: [32.6, -49.2, 45.2, -34.6], h: 3.4, name: 'Казарма караула'},
@@ -68,8 +68,8 @@ export function build() {
   // The floor round the open stairwell [12.6…31, −41…−38.6].
   P.floor('hall_f1', 10.8, -38.6, 32, -20.8, 0, {in: 'hall'}); P.floor('hall_f2', 10.8, -41.8, 32, -41, 0, {in: 'hall'});
   P.floor('hall_f3', 31, -41, 32, -38.6, 0, {in: 'hall'}); P.floor('hall_f4', 10.8, -41, 12.6, -38.6, 0, {in: 'hall'});
-  P.solid('rail', [12.6, 0, -38.6], [29.6, 1.1, -38.5], {id: 'well_rail_s', style: 'rail'}); P.solid('rail', [12.5, 0, -41.1], [12.6, 1.1, -38.5], {id: 'well_rail_w', style: 'rail'});
-  P.solid('rail', [12.6, 0, -41.1], [31, 1.1, -41], {id: 'well_rail_n', style: 'rail'});
+  P.solid('rail', [12.6, 0, -38.6], [29.6, 1.1, -38.5], {id: 'well_rail_s', style: 'pr_rail'}); P.solid('rail', [12.5, 0, -41.1], [12.6, 1.1, -38.5], {id: 'well_rail_w', style: 'pr_rail'});
+  P.solid('rail', [12.6, 0, -41.1], [31, 1.1, -41], {id: 'well_rail_n', style: 'pr_rail'});
   P.cuts.push([12.6, -41, 31, -38.6]);
   P.solid('counter', [24, 0, -30.6], [28, 1.05, -29.8], {id: 'guard_desk', style: 'counter'});
   P.npc('prison_officer', 26, -31.6, 180, 'tablet', 'старший караула', 'лейтенант Хольм');
@@ -103,7 +103,8 @@ export function build() {
     P.door('far_out', {side: 'S', at: -27, c: 20.6, wall: 0.6, y: L, pair: 'far_in'}),
     // The crawlway from the grate to the well: 0.9 × 1.3 m, only crouched.
     P.gap(-61, L, -39.55, -46, L + 1.3, -38.65, 'crawl'),
-    P.gap(-64, L - 0.4, -40.6, -61, L + 1.9, -37.6, 'well'),
+    // The well goes on down: no sill across it.
+    {...P.gap(-64, L - 0.4, -40.6, -61, L + 1.9, -37.6, 'well'), walk: false},
   ]);
   P.floor('crawl_floor', -61, -39.55, -46, -38.65, L, {in: 'crawl'});
   P.zone('cell', 'cells_zone', [-36, L, -45.4], [-3, L + 3, -36.6]);
@@ -112,7 +113,7 @@ export function build() {
   P.building('stairwell', {box: [12, -42, 32, -37.6], y: L - 0.4, h: 7.8, style: 'rock_in', kind: 'rockmass'}, {
     stairwell_room: {box: [12, -41, 31, -38.6], y: L, h: 7.4, name: 'Лестница', air: false},
   }, []);
-  P.stairs('down_stairs', 13.6, L, -39.8, 'E', 8, {w: 2.4});
+  P.stairs('down_stairs', 14.08, L, -39.8, 'E', 8, {w: 2.4});
   P.zone('air', 'stairwell_air', [12, L, -41], [31, 0, -38.6]);
   // Intake: the desk where a sentence is read, the box for the prisoner's things.
   P.solid('counter', [2, L, -38.4], [6, L + 1.05, -37.6], {id: 'intake_desk', style: 'counter'});
@@ -138,16 +139,16 @@ export function build() {
   // The mine: veins on both sides, the hopper by the door.
   [[-32, -12, 1], [-32, 1, 1], [-32, 12, 1], [-22, -6, -1], [-22, 8, -1]].forEach(([x, z, s], i) => P.spot('face', `face_${i + 1}`, [x, L + 1.35, z], {normal: [s, 0, 0], good: 'ore_fe', size: [2.4, 1.8]}));
   [[-34, 27, 1], [-34, 35, 1], [-20, 31, -1], [-20, 40, -1]].forEach(([x, z, s], i) => P.spot('face', `far_face_${i + 1}`, [x, L + 1.35, z], {normal: [s, 0, 0], good: 'ore_ti', size: [2.4, 1.8], rich: true}));
-  P.solid('hopper', [-31.6, L, -22.6], [-29, L + 1.1, -19.2], {id: 'prison_hopper', style: 'hopper'});
+  P.solid('hopper', [-31.6, L, -22.6], [-29, L + 1.1, -19.2], {id: 'prison_hopper', style: 'pr_hopper'});
   P.spot('intake', 'prison_intake', [-29, L + 1.1, -20.9], {goods: ['ore_fe', 'ore_ti'], yaw: -90, name: 'Сдать руду'});
   P.shelf('prison_tools', -22, -20.4, 90, {y: L, w: 2.4, d: 0.5, name: 'Инструмент', things: [['drill', 0, -0.6], ['drill', 0, 0.3]]});
   P.shelf('prison_air', -29, 18.2, -90, {y: L, w: 1.6, d: 0.4, name: 'Баллоны', things: [['air', 0, -0.4], ['air', 0, 0.2]]});
   // The wash room: pipes, a noisy pump, the grate low in the west wall.
-  P.solid('machine', [-45.6, L, -43.6], [-42.4, L + 1.9, -41.6], {id: 'wash_pump', style: 'motor'});
+  P.solid('machine', [-45.6, L, -43.6], [-42.4, L + 1.9, -41.6], {id: 'wash_pump', style: 'pr_motor'});
   P.solid('partition', [-41, L, -36], [-40.9, L + 2.1, -34], {id: 'shower_1', style: 'partition'}); P.solid('partition', [-39, L, -36], [-38.9, L + 2.1, -34], {id: 'shower_2', style: 'partition'});
   P.spot('hatch', 'prison_grate', [-46, L + 0.7, -39.1], {normal: [1, 0, 0], size: [0.9, 1.3], tool: 'wrench', screws: 3, leaf: {min: [-46.08, L, -39.55], max: [-46, L + 1.3, -38.65]}, name: 'Решётка', leads: 'crawl'});
   // The convicts' air machine at the end of the gallery: it stops every few minutes.
-  P.solid('machine', [-23.1, L, 11.6], [-22, L + 2.1, 14.2], {id: 'air_machine', style: 'motor'});
+  P.solid('machine', [-23.1, L, 11.6], [-22, L + 2.1, 14.2], {id: 'air_machine', style: 'pr_motor'});
   P.spot('hatch', 'prison_airbox', [-23.14, L + 1.2, 12.9], {normal: [-1, 0, 0], size: [1.2, 0.8], yaw: 90, name: 'Воздушная машина'});
   P.guard('guard_corridor', -12, -38.1, 90, 'Обход коридора', {y: L, pose: 'walk', post: [-12, L, -38.1], patrol: [[-34, -38.1], [-5, -38.1]]});
   P.guard('guard_gallery', -27, -16, 180, 'Обход забоя', {y: L, pose: 'walk', post: [-27, L, -16], patrol: [[-27, -18], [-27, 13]]});
@@ -170,24 +171,28 @@ export function build() {
     P.door('old_lock_in', {side: 'S', at: -62.5, c: -36.8, wall: 0.6, y: O, w: 1.2, pair: 'old_lock_out'}),
     P.door('old_lock_out', {side: 'S', at: -62.5, c: -34, wall: 0.4, y: O, w: 1.2, pair: 'old_lock_in'}),
     P.door('haulage_door', {side: 'W', at: 29.5, c: -6.6, wall: 0.6, y: O}),
-    P.gap(24.6, O, 20, 27.4, L - 0.4, 26, 'shaft'),
+    P.gap(24.6, O, 15, 27.4, L - 0.4, 26, 'shaft'),
   ]);
   P.spot('hatch', 'old_lever', [-61, O + 1.25, -35.6], {normal: [-1, 0, 0], size: [0.3, 0.5], yaw: 90, name: 'Рычаг шлюза'});
   P.zone('air', 'crawl_air', [-64, O, -40.6], [-46, L + 1.9, -37.4]);
   // The pit and its way back: steps on the west side, up to the near edge.
   P.stairs('pit_steps', -64.4, O - 4, -8.4 - 0, 'N', 0.34, {w: 1.2, rail: false, step: 0.34, run: 0.4});
   P.ids.delete('solid:pit_steps_s1'); P.solids.pop();
-  for (let i = 0; i < 12; i++) P.solid('stairs', [-65, O - 4, -8.6 - i * 0.44], [-64, O - 4 + (i + 1) * 0.31, -8.2 - i * 0.44], {id: `pit_step_${i + 1}`, style: 'rubble'});
+  for (let i = 0; i < 12; i++) P.solid('stairs', [-65, O - 4, -8.6 - i * 0.44], [-64, O - 4 + (i + 1) * 0.31, -8.2 - i * 0.44], {id: `pit_step_${i + 1}`, style: 'pr_step'});
   // The ledge 0.75 m wide along the east wall; under it the same drop with steps back.
-  P.solid('ledge', [-61.8, O - 4, 2], [-61, O, 11], {id: 'ledge', style: 'rockledge'});
-  for (let i = 0; i < 12; i++) P.solid('stairs', [-65, O - 4, 7.8 - i * 0.44], [-64, O - 4 + (i + 1) * 0.31, 8.2 - i * 0.44], {id: `ledge_step_${i + 1}`, style: 'rubble'});
+  P.solid('ledge', [-61.8, O - 4, 2], [-61, O, 11], {id: 'ledge', style: 'pr_ledge'});
+  for (let i = 0; i < 12; i++) P.solid('stairs', [-65, O - 4, 7.8 - i * 0.44], [-64, O - 4 + (i + 1) * 0.31, 8.2 - i * 0.44], {id: `ledge_step_${i + 1}`, style: 'pr_step'});
   // The squeeze: rubble leaves 1.05 m between.
-  P.solid('rubble', [-65, O, 13.4], [-63.6, O + 3, 16.6], {id: 'rubble_1', style: 'rubble', seed: 4}); P.solid('rubble', [-62.5, O, 13.4], [-61, O + 3, 16.6], {id: 'rubble_2', style: 'rubble', seed: 5});
-  P.spot('npcdead', 'old_fugitive', [-78, O, 20.6], {yaw: 60, name: 'Беглец', note: 'Прыгай с разбега. Карниз — у правой стены. Дверь в зал не заперта.'});
+  P.solid('rubble', [-65, O, 13.4], [-63.6, O + 3, 16.6], {id: 'rubble_1', style: 'pr_rubble', seed: 4}); P.solid('rubble', [-62.5, O, 13.4], [-61, O + 3, 16.6], {id: 'rubble_2', style: 'pr_rubble', seed: 5});
+  P.spot('npcdead', 'old_fugitive', [-78, O, 20.6], {yaw: 60, name: 'Беглец', note: 'Дверь в зал не заперта. Караульный ходит кругом.'});
   P.shelf('old_fugitive_things', -80, 20.4, -90, {y: O, w: 1.2, d: 0.5, h: 0.4, top: 0.4, name: 'Вещи беглеца', things: [['air', 0, -0.2], ['chip', 0.05, 0.3]]});
   P.zone('mine', 'old_zone', [-80, O - 4, -34], [-6.6, O + 3, 31]);
+  // Steel frames where the branches leave the main way.
+  const prop = (id, a, b) => P.solid('prop', a, b, {id, style: 'pr_prop'});
+  prop('prop_dead_n', [-65.3, O, 19], [-65, O + 2.2, 19.22]); prop('prop_dead_s', [-65.3, O, 21.78], [-65, O + 2.2, 22]); prop('prop_dead_top', [-65.3, O + 2.2, 19], [-65, O + 2.8, 22]);
+  prop('prop_way_n', [-61, O, 28], [-60.7, O + 2.2, 28.22]); prop('prop_way_s', [-61, O, 30.78], [-60.7, O + 2.2, 31]); prop('prop_way_top', [-61, O + 2.2, 28], [-60.7, O + 3, 31]);
   // The haulage hall: ore carts on rails as cover, a guard with a lamp.
-  for (const [i, [x, z]] of [[-1, 26.4], [5.4, 33.4], [12, 26.6], [18, 33.2]].entries()) P.solid('cart', [x - 1.6, O, z - 0.95], [x + 1.6, O + 1.5, z + 0.95], {id: `cart_${i + 1}`, style: 'cart', good: 'ore_fe'});
+  for (const [i, [x, z]] of [[-1, 26.4], [5.4, 33.4], [12, 26.6], [18, 33.2]].entries()) P.solid('cart', [x - 1.6, O, z - 0.95], [x + 1.6, O + 1.5, z + 0.95], {id: `cart_${i + 1}`, style: 'pr_cart', good: 'ore_fe'});
   P.guard('guard_haulage', 9, 30, 90, 'Караул откатки', {y: O, pose: 'walk', post: [9, O, 30], patrol: [[-3, 30], [18, 30]], lamp: true});
   P.zone('restricted', 'haulage_zone', [-6, O, 22], [21, O + 4.6, 38], {org: 'garrison'});
   // Up to the guards' office and out into the yard.
@@ -195,15 +200,15 @@ export function build() {
     office: {box: [21, -4, 32, 4.6], y: OFFICE, h: 2.7, name: 'Нижний кабинет'},
   }, [P.gap(24.6, L - 0.4, 5.2, 27.4, OFFICE + 2.7, 26, 'shaft'), P.gap(25.2, OFFICE, 4.6, 26.8, OFFICE + 2.3, 5.2, 'door'), P.gap(25, OFFICE, -5.2, 27, OFFICE + 2.7, -4, 'gap')]);
   P.zone('air', 'shaft_air', [24.6, O, 5.2], [27.4, OFFICE + 2.7, 31]);
-  P.stairs('up_stairs', 26, O, 26, 'N', OFFICE - O, {w: 2.6, base: O - 0.3});
+  P.stairs('up_stairs', 26, O, 25.36, 'N', OFFICE - O, {w: 2.6, base: O - 0.3});
   P.table('office_desk', 23.4, -0.6, [0.9, 2], {y: OFFICE, style: 'desk', things: [['keycard', 0.1, 0.3], ['cup', -0.1, -0.6]], name: 'Стол караула'});
   P.seat('office_seat', 22.4, -0.6, -90, {y: OFFICE, style: 'operator', exit: [22.4, 1.2]});
   P.locker('office_locker', 32, 2.6, 90, {y: OFFICE}); P.locker('office_locker_2', 32, 1.9, 90, {y: OFFICE});
   P.zone('restricted', 'office_zone', [21, OFFICE, -4], [32, OFFICE + 2.7, 4.6], {org: 'garrison'});
   // The hut over the last steps, its door to the yard.
-  P.building('hut', {box: [24, -15.2, 28, -5.2], h: 3, style: 'garrison', y: 0}, {hut_room: {box: [24.6, -14.6, 27.4, -5.2], y: 0, h: 2.5, name: 'Выход', floor: false, air: false}},
+  P.building('hut', {box: [24, -15.2, 28, -5.2], h: 3, style: 'pr_guard', y: 0}, {hut_room: {box: [24.6, -14.6, 27.4, -5.2], y: 0, h: 2.5, name: 'Выход', floor: false, air: false}},
     [P.door('hut_door', {side: 'W', at: -13.4, c: 24, wall: 0.6, lock: 'keycard'})]);
-  P.solid('hutwall', [24.6, 0, -5.2], [27.4, 3, -4.8], {id: 'hut_back', style: 'garrison'});
+  P.solid('hutwall', [24.6, 0, -5.2], [27.4, 3, -4.8], {id: 'hut_back', style: 'pr_wall'});
   P.building('hut_under', {box: [24, -13, 28, -5.2], y: OFFICE - 0.4, h: -OFFICE + 0.4, style: 'rock_in', kind: 'rockmass'}, {hut_steps: {box: [24.6, -12.4, 27.4, -5.2], y: OFFICE, h: -OFFICE, air: false}}, []);
   P.stairs('hut_stairs', 26, OFFICE, -5.2, 'N', -OFFICE, {w: 2.7});
   P.floor('hut_floor', 24.6, -14.6, 27.4, -12.4, 0, {in: 'hut_room'});

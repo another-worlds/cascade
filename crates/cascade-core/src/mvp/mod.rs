@@ -14,6 +14,7 @@
 //!
 //! The wasm wrapper `cascade_web::MvpWorld` documents the array layouts.
 
+pub mod assist;
 pub mod atc;
 pub mod beacons;
 pub mod debug;
@@ -81,6 +82,8 @@ pub struct World {
     pub guard: guard::Guard,
     /// The ship's shield and hull by sector.
     pub systems: systems::Systems,
+    /// The landing help while it flies.
+    pub assist: Option<assist::Assist>,
     /// The moon's district: its trade, roads, vehicles, law and stories.
     pub region: region::Region,
     /// World time, seconds (one world second per real second).
@@ -133,6 +136,7 @@ impl World {
             impact: impact::Impact::default(),
             guard: guard::Guard::default(),
             systems: systems::Systems::default(),
+            assist: None,
             region,
             t: 0.0,
             real: 0.0,
@@ -304,6 +308,7 @@ impl World {
             _ => -1.0,
         };
         let [qw, qx, qy, qz] = s.q.0;
+        let y = &self.systems;
         let out = vec![
             s.pos[0],
             s.pos[1],
@@ -347,13 +352,25 @@ impl World {
             s.clear,
             s.over
                 .map_or(-1.0, |(place, pad)| (place * 100 + pad) as f64),
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
+            y.boost,
+            y.heat,
+            // Flags: 1 the boost works, 2 its store is dry, 4 too hot, 8 the
+            // cockpit answers, 16 the landing help flies.
+            f64::from(
+                u8::from(y.boosting)
+                    + 2 * u8::from(y.spent)
+                    + 4 * u8::from(y.hot)
+                    + 8 * u8::from(y.awake(self.t))
+                    + 16 * u8::from(self.assist.is_some()),
+            ),
+            if y.cockpit {
+                (y.ready_at - self.t).max(0.0)
+            } else {
+                -1.0
+            },
+            (y.power[0] * 100 + y.power[1] * 10 + y.power[2]) as f64,
+            self.guns.energy,
+            y.gain(false) * s.thrust_factor(),
         ];
         debug_assert_eq!(out.len(), SHIP_ARRAY_LEN);
         out

@@ -329,6 +329,20 @@ export class Place {
     this.solid('mast', [x - 0.22, 0, z - 0.22], [x + 0.22, h, z + 0.22], {id, style: 'mast', hidden: true});
     this.deco('mast', {id, pos: v2([x, 0, z]), h, heads, yaw});
   }
+  /** The gate of a place over its road: two posts `w` from the middle, a board with the name between them; `side` (1 or -1): one post, the board on an arm. */
+  portal(id, z, {x = 0, w = 7.4, h = 6.8, side = 0, text = this.name} = {}) {
+    for (const q of side ? [side] : [-1, 1]) this.solid('gatepost', [x + q * w - 0.5, 0, z - 0.5], [x + q * w + 0.5, h, z + 0.5], {id: `${id}_${q < 0 ? 'l' : 'r'}`, hidden: true});
+    const lo = side > 0 ? x - w * 0.35 : x - w, hi = side < 0 ? x + w * 0.35 : x + w;
+    this.solid('gatebeam', [lo, h - 1.6, z - 0.35], [hi, h + 0.1, z + 0.35], {id: `${id}_beam`, hidden: true});
+    this.deco('portal', {id, pos: v2([x, 0, z]), w, h, text, ...(side ? {side} : {})});
+  }
+  /** A slide of rollers inside a hall, from a dock's port in the wall (z0, y high) down to z1 (low): `good` lies at its foot, `shut` closes the port. */
+  slide(id, x, z0, z1, {y = 4.1, low = 0.8, w = 1.4, ...more} = {}) {
+    const m = (z0 + z1) / 2, at = (z) => low + (y - low) * (z - z1) / (z0 - z1);
+    this.solid('belt', [x - w / 2 - 0.05, 0, m], [x + w / 2 + 0.05, at((m + z1) / 2) + 0.3, z1], {id: `${id}_low`, hidden: true});
+    this.solid('belt', [x - w / 2 - 0.05, 0, z0], [x + w / 2 + 0.05, y + 0.3, m], {id: `${id}_high`, hidden: true});
+    this.deco('slide', {id, x, z: [z0, z1], y: [y, low], w, ...more});
+  }
   /** A charging post for a vehicle: `pos` is its plug (the bay is within 9 m). `yaw` out of the post. */
   charge(id, x, z, yaw = 180, {y = 0, extra = {}} = {}) {
     const f = ahead(yaw);

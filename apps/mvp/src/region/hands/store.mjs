@@ -1,0 +1,119 @@
+// Every thing of the world as a drawn object: one group per thing, the same
+// one from the shelf to the hand and into the pack, so nothing jumps or
+// blinks when it changes its place. The core says where each thing is; this
+// part puts it there and plays the last centimetres (settling, an arc).
+import * as THREE from 'three';
+import {thingMesh, syncThing, dropThing, thingSize, litThing} from '../things.mjs';
+import {dist, qmul, qYawPitch} from '../../game/math.mjs';
+
+const easeIO = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+/** How far a thing is drawn, m, by its size. */
+const seeOf = (size) => (Math.max(...size) > 0.35 ? 60 : Math.max(...size) > 0.18 ? 40 : 26);
+
+export function createStore(R) {
+  const {view, g} = R;
+  const root = new THREE.Group();
+  root.name = 'things';
+  view.scene.add(root);
+  const all = new Map(); // id → entry
+  let seen = null;
+
+  /** The place frame's turn at a system point, for a thing's yaw. */
+  function turnAt(sys, yaw) {
+    const pl = R.ground.placeAt(sys, 0);
+    const base = pl ? pl.frame.q : g.frame !== g.shipFrame && dist(g.frame.origin, sys) < 400 ? g.frame.q : [1, 0, 0, 0];
+    const q = qmul(base, qYawPitch(yaw ?? 0, 0));
+    return new THREE.Quaternion(q[1], q[2], q[3], q[0]);
+  }
+
+  function entry(d) {
+    let e = all.get(d.id);
+    if (e && e.kind !== d.kind) { dropThing(e.group); all.delete(d.id); e = null; }
+    if (!e) {
+      const group = thingMesh(d.kind, d), size = thingSize(d.kind, d);
+      e = {id: d.id, kind: d.kind, data: d, group, size, see: seeOf(size), where: null, sys: null, q: new THREE.Quaternion(), yaw: 0, ml: d.ml ?? 0, fly: null, settle: null, lit: false};
+      all.set(d.id, e);
+    } else if (e.data !== d) {
+      if (d.charge !== e.data.charge || (d.ml == null) !== (e.data.ml == null)) syncThing(e.group, {...d, ml: e.ml});
+      e.data = d;
+    }
+    return e;
+  }
+
+  const S = {
+    root, all, entry, turnAt,
+    get: (id) => all.get(id) ?? null,
+    /** The things that lie in the world near the eyes. */
+    list: [],
+    /** After a new state of the core. */
+    sync() {
+      const p = R.st.person;
+      if (!p || seen === p) return;
+      seen = p;
+      S.list.length = 0;
+      const live = new Set();
+      for (const d of p.world ?? []) {
+        const e = entry(d);
+        live.add(d.id);
+        if (e.where !== 'world' || !e.sys || e.yaw !== d.yaw || dist(e.sys, d.pos) > 1e-4) {
+          e.sys = d.pos; e.yaw = d.yaw; e.q.copy(turnAt(d.pos, d.yaw));
+          if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
+        }
+        e.where = 'world';
+        S.list.push(e);
+      }
+      // What is no longer near, and not in a hand, a pack or a locker that is drawn.
+      for (const [id, e] of all) {
+        if (live.has(id) || e.where !== 'world') continue;
+        if (e.group.parent === root) { dropThing(e.group); all.delete(id); } else e.where = null;
+      }
+    },
+    /** Free the drawn copy of a thing that nobody holds any more. */
+    forget(id) { const e = all.get(id); if (e) { dropThing(e.group); all.delete(id); } },
+    /** It was let go at this drawn place: it comes to rest by itself in `s` seconds. */
+    settle(id, m, s = 0.12) {
+      const e = all.get(id);
+      if (!e) return;
+      const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+      m.decompose(p, q, sc);
+      const eye = R.game.camera().eye;
+      e.settle = {from: [p.x + eye[0], p.y + eye[1], p.z + eye[2]], q, k: sc.x, t: 0, s};
+    },
+    /** It flies along the core's points, one every `dt` seconds. */
+    fly(id, path, dt, end) { const e = all.get(id); if (e) e.fly = {path, dt, t: 0, end, axis: new THREE.Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5).normalize(), w: 5 + Math.random() * 3}; },
+    light(id) { for (const e of S.list) { const on = e.id === id; if (e.lit !== on) { e.lit = on; litThing(e.group, on); } } },
+    step(dt) {
+      for (const e of all.values()) {
+        const ml = e.data.ml;
+        if (ml != null && e.ml !== ml) { const d = ml - e.ml, m = Math.max(260, Math.abs(d) * 3) * dt; e.ml = Math.abs(d) <= m ? ml : e.ml + Math.sign(d) * m; syncThing(e.group, {...e.data, ml: e.ml}); }
+        if (e.settle && (e.settle.t += dt) >= e.settle.s) e.settle = null;
+        if (e.fly) { e.fly.t += dt; if (e.fly.t >= (e.fly.path.length - 1) * e.fly.dt) { const end = e.fly.end; e.fly = null; end?.(e); } }
+      }
+    },
+    draw(eye) {
+      const Q = tmpQ;
+      for (const e of S.list) {
+        const G = e.group;
+        if (G.parent !== root) continue;
+        let p = e.sys;
+        Q.copy(e.q);
+        if (e.fly) {
+          const f = e.fly, x = Math.min(f.path.length - 1.0001, f.t / f.dt), i = Math.floor(x), k = x - i, a = f.path[i], b = f.path[i + 1];
+          p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+          const left = (f.path.length - 1) * f.dt - f.t;
+          Q.multiply(tmpQ2.setFromAxisAngle(f.axis, f.w * left * Math.min(1, left * 2)));
+        } else if (e.settle) {
+          const s = e.settle, k = easeIO(s.t / s.s);
+          p = [s.from[0] + (p[0] - s.from[0]) * k, s.from[1] + (p[1] - s.from[1]) * k, s.from[2] + (p[2] - s.from[2]) * k];
+          Q.copy(s.q).slerp(e.q, k);
+        }
+        const x = p[0] - eye[0], y = p[1] - eye[1], z = p[2] - eye[2], d2 = x * x + y * y + z * z;
+        G.visible = d2 < e.see * e.see;
+        if (!G.visible) continue;
+        G.position.set(x, y, z); G.quaternion.copy(Q);
+      }
+    },
+  };
+  const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion();
+  return S;
+}

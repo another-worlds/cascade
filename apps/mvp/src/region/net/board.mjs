@@ -24,7 +24,7 @@ export function boardPage(R, K) {
     for (const s of st.story?.list ?? []) {
       if (!(s.boards ?? []).some((b) => here.has(b)) || s.status === 'locked') continue;
       const rep = Object.entries(s.reward?.rep ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
-      out.push({key: `s:${s.id}`, kind: 'story', rank: s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
+      out.push({key: `s:${s.id}`, kind: 'story', rank: s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.asks ? 'open' : s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
         take: () => { const r = R.act('story_take', {story: s.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `Взято: ${s.title}. Браслет поведёт`); return r; }});
     }
     for (const part of PARTS) for (const j of st[part]?.jobs ?? []) {
@@ -36,8 +36,9 @@ export function boardPage(R, K) {
     for (const j of st.net?.jobs ?? []) {
       if (j.status !== 'open' && j.status !== 'taken') continue;
       if (j.status === 'open' && j.kind === 'freight' && j.from !== node.id && j.to !== node.id) continue;
-      const w = K.way(j.from, j.to), full = j.aboard >= j.units;
-      out.push({key: `f:${j.id}`, kind: j.kind === 'salvage' ? 'salvage' : 'freight', rank: j.status === 'taken' ? 1 : j.kind === 'salvage' ? 3 : 4, job: j, title: cap1(j.title), org: j.org, text: j.text, pay: j.pay, rep: [j.org, j.rep], minutes: j.minutes, status: j.status, steps: j.steps, urgent: j.urgent, danger: j.danger, len: w?.len, good: j.good, units: j.units, kg: j.kg, until: j.until,
+      const w = K.way(j.from, j.to), full = j.aboard >= j.units, G = K.good(j.good);
+      const where = j.kind === 'salvage' ? 'у обломков' : j.from === node.id ? `в «${K.short(j.to)}»` : j.to === node.id ? `из «${K.short(j.from)}»` : `«${K.short(j.from)}» → «${K.short(j.to)}»`;
+      out.push({key: `f:${j.id}`, kind: j.kind === 'salvage' ? 'salvage' : 'freight', rank: j.status === 'taken' ? 1 : j.kind === 'salvage' ? 3 : 4, job: j, title: `${cap1(G.short)} × ${j.units} ${where}`, org: j.org, text: j.text, pay: j.pay, rep: [j.org, j.rep], minutes: j.minutes, status: j.status, steps: j.steps, urgent: j.urgent, danger: j.danger, len: w?.len, good: j.good, units: j.units, kg: j.kg, until: j.until,
         take: () => { const r = R.act('net_job_take', {job: j.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, j.kind === 'salvage' ? 'Взято. Место на карте браслета' : j.from === node.id ? 'Взято. Встаньте в док: погрузчик нагрузит сам' : `Взято. Груз ждёт: «${K.short(j.from)}»`); return r; },
         out: j.status === 'taken' && j.from === node.id && j.kind === 'freight' && !full ? () => { const r = R.act('net_job_out', {job: j.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `${K.dockName(r.dock)}: погрузчик выносит ящики во двор`); return r; } : null,
         drop: () => { const r = R.act('net_job_drop', {job: j.id}, sys(t), 2.8, {quiet: true}); if (r.ok) R.screens.note(t, 'Отказ записан, доверия стало меньше'); return r; }});

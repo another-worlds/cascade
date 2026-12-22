@@ -45,6 +45,10 @@ export function wheel(s, i, {x, z, r, w, style, rim = 'rim'}) {
 const around = (s, n, fn, off = 0) => { for (let k = 0; k < n; k++) s.with(X((k + off) / n * 2 * PI), () => fn(k)); };
 /** The simple wheel of the middle model. */
 function plainWheel(s, r, w, rim) {
+  if (s.detail === 2) {
+    s.lathe('tyre', [[r * 0.62, -w / 2], [r * 0.97, -w / 2], [r * 0.97, w / 2], [r * 0.62, w / 2, rim], [0, w * 0.4]], {d: [1, 0, 0], seg: 30, crease: 50});
+    return;
+  }
   s.lathe('tyre', [[r * 0.62, -w / 2], [r * 0.94, -w / 2], [r, -w * 0.32], [r, w * 0.32], [r * 0.94, w / 2], [r * 0.62, w / 2]], {d: [1, 0, 0], seg: s.detail === 1 ? 26 : 24, crease: 50});
   s.lathe(rim, [[0, -w * 0.42], [r * 0.64, -w * 0.42], [r * 0.64, w * 0.4], [0, w * 0.36]], {d: [1, 0, 0], seg: s.detail === 1 ? 22 : 18});
 }
@@ -55,7 +59,7 @@ const WHEEL = {
     if (!s.fine) { plainWheel(s, r, w, 'steel'); return; }
     const n = 20;
     around(s, n, () => {
-      for (const h of [-1, 1]) s.with(T(h * w * 0.245, r - 0.014, h * 0.0).multiply(Y(h * 0.3)), () => s.slat('tyre', [w * 0.53, 0.028, 2 * PI * r / n * 0.58], 0.008));
+      for (const h of [-1, 1]) s.with(T(h * w * 0.245, r - 0.014, h * 0.0).multiply(Y(h * 0.3)), () => s.slat('tyre', [w * 0.53, 0.028, 2 * PI * r / n * 0.58], 0.008, true));
     });
     for (const h of [-1, 1]) hoop(s, 'steel', h * (w / 2 - 0.02), r - 0.024, 0.024, 0.011, 24);
     // Leaf springs from the hub to the hoops.
@@ -73,14 +77,14 @@ const WHEEL = {
   /** Rubber in segments on bent spokes, no air in it. */
   tweel(s, r, w, rim) {
     if (!s.fine) { plainWheel(s, r, w, rim); return; }
-    const n = 16;
+    const n = 15;
     // The band under the tread.
-    s.lathe('tyre', [[r - 0.105, -w / 2 + 0.03], [r - 0.045, -w / 2 + 0.012], [r - 0.035, -w / 2 + 0.03], [r - 0.035, w / 2 - 0.03], [r - 0.045, w / 2 - 0.012], [r - 0.105, w / 2 - 0.03], [r - 0.112, 0], [r - 0.105, -w / 2 + 0.03]], {d: [1, 0, 0], seg: 24, crease: 45});
+    s.lathe('tyre', [[r - 0.105, -w / 2 + 0.03], [r - 0.04, -w / 2 + 0.014], [r - 0.04, w / 2 - 0.014], [r - 0.105, w / 2 - 0.03], [r - 0.105, -w / 2 + 0.03]], {d: [1, 0, 0], seg: 22, crease: 60});
     around(s, n, () => {
       for (const h of [-1, 1]) s.with(X(h * PI / n / 2).multiply(T(h * w * 0.255, r - 0.022, 0)).multiply(Y(h * 0.16)), () => s.slat('tyre', [w * 0.47, 0.046, 2 * PI * r / n * 0.72], 0.012));
     });
     // Spokes: pairs of bent leaves.
-    around(s, 18, (k) => {
+    around(s, 16, (k) => {
       const R0 = r * 0.5, R1 = r - 0.1, f = (k % 2 ? 1 : -1) * 0.13;
       const pts = [0, 0.5, 1].map((a) => { const R = R0 + (R1 - R0) * a, g = f * sin(a * PI); return [0, cos(g) * R, sin(g) * R]; });
       ribbon(s, 'dark', pts, [1, 0, 0], w * 0.78, 0.004);
@@ -88,10 +92,9 @@ const WHEEL = {
       s.quad('dark', ...[[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([g, i]) => { const a = i ? pts[2] : pts[1]; return [w * 0.39, a[1] + 0, a[2] + g * 0.007]; }), [1, 0, 0]);
     });
     // The rim, a deep dish, planetary hub, bolts.
-    s.lathe(rim, [[r * 0.5, -w * 0.42], [r * 0.515, -w * 0.4], [r * 0.515, w * 0.4], [r * 0.5, w * 0.43], [r * 0.46, w * 0.43], [r * 0.43, w * 0.2], [r * 0.3, w * 0.12], [r * 0.27, w * 0.3], [r * 0.24, w * 0.34], [0.05, w * 0.36], [0, w * 0.36]], {d: [1, 0, 0], seg: 20});
-    s.lathe('dark', [[0, -w * 0.4], [r * 0.5, -w * 0.42]], {d: [1, 0, 0], seg: 14});
-    around(s, 8, () => s.nut('steel', [w * 0.14, r * 0.365, 0], [1, 0, 0], 0.02, w * 0.06));
-    s.lathe('accent', [[r * 0.13, w * 0.355], [r * 0.13, w * 0.385], [0.02, w * 0.4], [0, w * 0.4]], {d: [1, 0, 0], seg: 16});
+    s.lathe(rim, [[0, -w * 0.41, 'dark'], [r * 0.51, -w * 0.41, 'dark'], [r * 0.515, w * 0.4], [r * 0.5, w * 0.43], [r * 0.46, w * 0.43], [r * 0.43, w * 0.2], [r * 0.3, w * 0.12], [r * 0.265, w * 0.32], [r * 0.23, w * 0.35], [0, w * 0.36]], {d: [1, 0, 0], seg: 18});
+    around(s, 7, () => s.nut('steel', [w * 0.14, r * 0.365, 0], [1, 0, 0], 0.02, w * 0.06));
+    s.lathe('accent', [[r * 0.13, w * 0.355], [r * 0.125, w * 0.39], [0, w * 0.4]], {d: [1, 0, 0], seg: 14});
   },
   /** An armoured disc in a heavy segmented tyre. */
   plate(s, r, w, rim) {
@@ -107,7 +110,7 @@ const WHEEL = {
       s.box('dark', [w * 0.405, r * 0.47, 0], [0.02, r * 0.16, r * 0.2], 0.006);
       s.with(X(PI / 6), () => s.box(rim, [w * 0.42, r * 0.47, 0], [0.035, r * 0.26, 0.05], 0.01));
     });
-    around(s, 6, () => s.nut('steel', [w * 0.5, r * 0.2, 0], [1, 0, 0], 0.018, w * 0.05));
+    around(s, 6, () => s.nut('steel', [w * 0.5, r * 0.2, 0], [1, 0, 0], 0.018, w * 0.075));
   },
   /** Open spokes, tall paddles: for soft ground. */
   paddle(s, r, w, rim) {
@@ -139,7 +142,8 @@ export function link(s, name, a, b, {wheel = 0, ka = 0, kb = 1, mode = 'stretch'
  * Independent suspension of wheel i: two forked arms, a damper with its
  * spring, a drive shaft; `inx` where the arms start on the chassis, `kin` the hub's carrier.
  */
-export function suspension(s, i, {x, z, r, inx, w, low = 0.12, high = 0.13, drop = 0.03, spread = 0.2, top = null, mat = 'steel', spring = 'accent', tube = 0.024}) {
+export function suspension(s, i, {x, z, r, inx, w, low = 0.12, high = 0.13, drop = 0.03, spread = 0.2, top = null, mat = 'steel', spring = 'accent', tube = 0.024, air = false}) {
+  if (s.detail === 2) return;
   const g = x < 0 ? -1 : 1, X_ = (v) => g * v;
   const ax = Math.abs(x), kx = ax - w / 2 - 0.06; // the king pin
   // The carrier: hub motor's drum and the two joints.
@@ -148,16 +152,16 @@ export function suspension(s, i, {x, z, r, inx, w, low = 0.12, high = 0.13, drop
     s.small(() => {
       s.box(mat, [X_(kx), r, z], [0.06, low + high + 0.08, 0.09], 0.014);
       // A cable to the motor.
-      s.tube('cable', [[X_(kx - 0.02), r + r * 0.27, z + 0.07], [X_(kx - 0.1), r + r * 0.34, z + 0.12], [X_(inx + 0.06), r + r * 0.42, z + 0.14]], 0.009, {seg: 5, bend: 0.08, k: 3, caps: false});
+      s.tube('cable', [[X_(kx - 0.02), r + r * 0.27, z + 0.07], [X_(kx - 0.1), r + r * 0.34, z + 0.12], [X_(inx + 0.06), r + r * 0.29, z + 0.14]], 0.009, {seg: 5, bend: 0.08, k: 3, caps: false});
     });
   });
   const lowA = [X_(inx), r - low + drop + 0.02, z], lowB = [X_(kx), r - low, z];
   const highA = [X_(inx + 0.02), r + high + drop, z], highB = [X_(kx - 0.01), r + high, z];
   const arm = (a, b, sp, th) => () => {
-    for (const h of [-1, 1]) s.tube(mat, [[a[0], a[1], a[2] + h * sp], [a[0] + (b[0] - a[0]) * 0.72, a[1] + (b[1] - a[1]) * 0.72, a[2] + h * sp * 0.32], [b[0], b[1], b[2] + h * 0.02]], th, {seg: 6, bend: 0.06, k: 2, caps: false});
+    for (const h of [-1, 1]) s.tube(mat, [[a[0], a[1], a[2] + h * sp], [a[0] + (b[0] - a[0]) * 0.72, a[1] + (b[1] - a[1]) * 0.72, a[2] + h * sp * 0.32], [b[0], b[1], b[2] + h * 0.02]], th, {seg: 6, bend: air ? 0 : 0.06, k: 2, caps: false});
     s.small(() => {
       s.box(mat, [a[0] + (b[0] - a[0]) * 0.66, a[1] + (b[1] - a[1]) * 0.66, z], [0.03, th * 1.6, sp * 0.8], 0.006);
-      for (const h of [-1, 1]) s.cyl('dark', [a[0], a[1], z + h * sp - 0.035], [a[0], a[1], z + h * sp + 0.035], th * 1.55, {seg: 8, b: 0});
+      if (!air) for (const h of [-1, 1]) s.cyl('dark', [a[0], a[1], z + h * sp - 0.035], [a[0], a[1], z + h * sp + 0.035], th * 1.55, {seg: 8, b: 0});
     });
   };
   link(s, `armL_${i}`, lowA, lowB, {wheel: i}, arm(lowA, lowB, spread, tube));
@@ -166,13 +170,20 @@ export function suspension(s, i, {x, z, r, inx, w, low = 0.12, high = 0.13, drop
   link(s, `shaft_${i}`, [X_(inx - 0.05), r + 0.03, z], [X_(kx - 0.06), r, z], {wheel: i}, () => {
     const a = [X_(inx - 0.05), r + 0.03, z], b = [X_(kx - 0.06), r, z];
     s.cyl('metal', a, b, tube * 0.8, {seg: 8, caps: false});
-    s.lathe('black', [[tube * 2.2, 0], [tube * 1.6, 0.025], [tube * 1.9, 0.045], [tube * 0.9, 0.09]], {p: b, d: sub(a, b), seg: 10});
+    s.lathe('black', air ? [[tube * 2.2, 0], [tube * 0.9, 0.09]] : [[tube * 2.2, 0], [tube * 1.6, 0.025], [tube * 1.9, 0.045], [tube * 0.9, 0.09]], {p: b, d: sub(a, b), seg: air ? 8 : 10});
   });
   // The damper from the lower arm up to the chassis.
   const k = 0.62;
   const foot = [lowA[0] + (lowB[0] - lowA[0]) * k, lowA[1] + (lowB[1] - lowA[1]) * k + 0.03, z];
   const head = top ? [X_(top[0]), top[1], z + (top[2] ?? 0)] : [X_(inx + 0.05), r + r * 0.95, z];
   const L = dist(foot, head), u = norm(sub(head, foot));
+  if (air) {
+    link(s, `rod_${i}`, foot, head, {wheel: i, ka: k, kb: 0}, () => {
+      const q = tube * 2.6;
+      s.lathe('hose', [[q * 0.8, 0], [q * 1.05, L * 0.1], [q * 1.05, L * 0.24], [q * 0.8, L * 0.32], [q * 1.05, L * 0.4], [q * 1.05, L * 0.56], [q * 0.8, L * 0.62], [q * 0.55, L * 0.62, 'metal'], [q * 0.5, L]], {p: foot, d: u, seg: 12, crease: 50});
+    });
+    return;
+  }
   link(s, `rod_${i}`, foot, head, {wheel: i, ka: k, kb: 0, mode: 'aim'}, () => {
     s.cyl('metal', foot, mad(foot, u, L * 0.6), 0.016, {seg: 8, caps: false});
     s.cyl('dark', mad(foot, u, -0.02), mad(foot, u, 0.045), 0.032, {seg: 8});
@@ -185,7 +196,7 @@ export function suspension(s, i, {x, z, r, inx, w, low = 0.12, high = 0.13, drop
   // The spring stretches between the two plates.
   const sa = mad(foot, u, 0.075), sb = mad(head, u, -0.052);
   link(s, `spring_${i}`, sa, sb, {wheel: i, ka: k, kb: 0}, () => {
-    const turns = 5, n = turns * 8, sL = dist(sa, sb);
+    const turns = 5, n = turns * 7, sL = dist(sa, sb);
     const e1 = norm(cross(u, [0, 0, 1])), e2 = cross(u, e1);
     const pts = Array.from({length: n + 1}, (_, j) => { const f = j / n * turns * 2 * PI; return add(add(mad(sa, u, sL * j / n), mul(e1, cos(f) * 0.047)), mul(e2, sin(f) * 0.047)); });
     s.tube(spring, pts, 0.0075, {seg: 4, caps: false});
@@ -261,15 +272,15 @@ export function yoke(s, p, {tilt = 24, w = 0.36, deg = 62, name = 'yoke', parent
       const h = w / 2;
       if (!s.fine) { s.box('grip', [0, -0.03, 0], [w, 0.04, 0.03], 0); return; }
       // The hub with a badge.
-      s.lathe('dash', [[0, 0.03], [0.045, 0.028], [0.06, 0.012], [0.062, -0.03], [0, -0.03]], {d: [0, 0, 1], seg: 22, crease: 50});
-      s.lathe('inaccent', [[0.03, 0.031], [0.034, 0.0325], [0.038, 0.0305]], {d: [0, 0, 1], seg: 22});
+      s.lathe('dash', [[0, 0.03], [0.045, 0.028], [0.06, 0.012], [0.062, -0.03]], {d: [0, 0, 1], seg: 18, crease: 50});
+      s.lathe('inaccent', [[0.03, 0.031], [0.034, 0.0325], [0.038, 0.0305]], {d: [0, 0, 1], seg: 18});
       // Two arms and the lower bow.
       for (const g of [-1, 1]) {
         s.box('dash', [g * (h * 0.52), 0.002, -0.004], [h * 0.78, 0.036, 0.022], 0.008, [0, 0, g * 6]);
         s.box('inmetal', [g * (h * 0.5), 0.0035, 0.0085], [h * 0.5, 0.016, 0.004], 0.0015, [0, 0, g * 6]);
         // The grip: a bent handle.
         const G = [[g * h * 0.86, -0.105, -0.006], [g * h * 0.99, -0.05, 0.0], [g * h * 1.0, 0.03, 0.002], [g * h * 0.93, 0.108, -0.012]];
-        s.tube('grip', G, (t) => 0.0185 + 0.0035 * sin(t * PI), {seg: 10, bend: 0.05, k: 4});
+        s.tube('grip', G, (t) => 0.0185 + 0.0035 * sin(t * PI), {seg: 9, bend: 0.05, k: 2});
         s.box('dash', [g * h * 0.9, 0.118, -0.014], [0.042, 0.03, 0.034], 0.009, [0, 0, -g * 16]);
         // Thumb keys.
         s.box(g < 0 ? 'swLight' : 'swWarn', [g * h * 0.82, 0.052, 0.012], [0.018, 0.018, 0.012], 0.004);
@@ -277,7 +288,7 @@ export function yoke(s, p, {tilt = 24, w = 0.36, deg = 62, name = 'yoke', parent
         // A paddle behind.
         s.box('inaccent', [g * h * 0.86, 0.02, -0.036], [0.07, 0.05, 0.006], 0.003, [0, g * 14, 0]);
       }
-      s.tube('grip', [[-h * 0.86, -0.1, -0.006], [-h * 0.45, -0.122, -0.01], [h * 0.45, -0.122, -0.01], [h * 0.86, -0.1, -0.006]], 0.0125, {seg: 8, bend: 0.06, k: 3});
+      s.tube('grip', [[-h * 0.86, -0.1, -0.006], [-h * 0.45, -0.122, -0.01], [h * 0.45, -0.122, -0.01], [h * 0.86, -0.1, -0.006]], 0.0125, {seg: 7, bend: 0.06, k: 2});
     }));
   });
 }
@@ -290,6 +301,7 @@ export function pedals(s, p, {parent = 'body', gap = 0.17} = {}) {
     const n = `pedal_${name}`;
     s.node(n, parent, q);
     s.meta.turns[name] = {node: n, axis: [1, 0, 0], deg: 18};
+    if (!s.fine) continue;
     s.into('int', () => s.at(n, () => {
       s.tube('inmetal', [q, add(q, [0, -0.14, 0.03]), add(q, [0, -0.2, 0.07])], 0.009, {seg: 6, bend: 0.05});
       s.box('grip', add(q, [0, -0.205, 0.075]), [g > 0 ? 0.075 : 0.1, 0.1, 0.014], 0.005, [-32, 0, 0]);
@@ -302,6 +314,7 @@ export function pedals(s, p, {parent = 'body', gap = 0.17} = {}) {
 export function lever(s, name, p, top, {axis = [1, 0, 0], deg = 20, parent = 'body', knob = 'grip', r = 0.022, ring = 'inaccent'} = {}) {
   s.node(name, parent, p);
   (s.meta.turns ??= {})[name] = {node: name, axis, deg};
+  if (!s.fine) return;
   s.into('int', () => s.at(name, () => {
     s.cyl('inmetal', p, top, 0.008, {seg: 8});
     const d = norm(sub(top, p));
@@ -311,14 +324,14 @@ export function lever(s, name, p, top, {axis = [1, 0, 0], deg = 20, parent = 'bo
 }
 
 /** A round lamp: bezel, bowl, glass with a rim; faces `d`. */
-export function lampRound(s, lens, p, d, r, {bezel = 'dark', ring = 'metal', depth = 0.05} = {}) {
+export function lampRound(s, lens, p, d, r, {bezel = 'dark', ring = 'metal', depth = 0.05, ribs = false} = {}) {
   d = norm(d);
   if (!s.fine) { s.lathe(lens, [[0, 0.004], [r, 0.004]], {p, d, seg: 14}); return; }
-  s.lathe(bezel, [[r * 1.28, -depth], [r * 1.28, 0.006], [r * 1.22, 0.014], [r * 1.05, 0.014], [r * 1.0, 0.002]], {p, d, seg: 20, crease: 40});
-  s.lathe(ring, [[r * 1.02, 0.015], [r * 0.93, 0.006]], {p, d, seg: 20});
-  s.lathe(lens, [[r * 0.95, 0.005], [r * 0.6, 0.016], [0, 0.021]], {p, d, seg: 16, crease: 60});
+  s.lathe(bezel, [[r * 1.28, -depth], [r * 1.28, 0.006], [r * 1.22, 0.014], [r * 1.05, 0.014], [r * 1.0, 0.002]], {p, d, seg: 18, crease: 40});
+  s.lathe(ring, [[r * 1.02, 0.015], [r * 0.93, 0.006]], {p, d, seg: 18});
+  s.lathe(lens, [[r * 0.95, 0.005], [r * 0.6, 0.016], [0, 0.021]], {p, d, seg: 14, crease: 60});
   // Cooling ribs behind.
-  for (let i = 0; i < 2; i++) s.lathe(bezel, [[r * 0.6, -0.007], [r * 1.18 - i * r * 0.16, -0.007], [r * 1.18 - i * r * 0.16, 0.007], [r * 0.6, 0.007]], {p: mad(p, d, -depth - 0.02 - i * 0.028), d, seg: 14});
+  if (ribs) for (let i = 0; i < 2; i++) s.lathe(bezel, [[r * 0.6, -0.007], [r * 1.18 - i * r * 0.16, -0.007], [r * 1.18 - i * r * 0.16, 0.007], [r * 0.6, 0.007]], {p: mad(p, d, -depth - 0.02 - i * 0.028), d, seg: 14});
 }
 /** A bar lamp in a housing: centre, facing d (mostly ±z), size [w, h]. */
 export function lampBar(s, lens, p, d, w, h, {bezel = 'dark', deep = 0.04, cells = 0, up = [0, 1, 0]} = {}) {
@@ -357,12 +370,44 @@ export function statusLamp(s, lens, p, d, r = 0.016) {
   s.small(() => { s.lathe('dark', [[r * 1.6, 0], [r * 1.6, 0.006], [r * 1.35, 0.009], [r, 0.007]], {p, d, seg: 14}); s.lathe(lens, [[r, 0.006], [r * 0.6, 0.0125], [0, 0.014]], {p, d, seg: 12}); });
 }
 
+/** A part that a heavy blow bends: it turns about `p` by `deg` as the damage grows. */
+export function bent(s, name, p, axis, deg, fn, parent = 'body') {
+  s.node(name, parent, p);
+  if (!(s.meta.bent ??= []).some((b) => b.node === name)) s.meta.bent.push({node: name, axis, deg});
+  s.at(name, fn);
+}
+/** Torn cables that hang out of a broken part: hidden while it works. `d` the way out, `l` how far they hang. */
+export function torn(s, id, p, d, l = 0.3) {
+  const name = `hang_${id}`;
+  s.node(name, 'body', p);
+  s.small(() => s.at(name, () => {
+    d = norm(d); const side = norm(Math.abs(d[1]) > 0.9 ? [1, 0, 0] : cross([0, 1, 0], d));
+    [['cable', -0.5, 1], ['accent', 0.1, 0.72], ['hose', 0.6, 0.86]].forEach(([mat, a, k], i) => {
+      const q = mad(p, side, a * l * 0.3), o = mad(mad(q, d, l * (0.24 + 0.07 * i)), side, a * l * 0.16), e = mad(mad(o, [0, -1, 0], l * k), side, a * l * 0.22);
+      const f = mad(mad(e, d, l * 0.12), [0, 1, 0], l * 0.06);
+      s.tube(mat, [q, o, e, f], 0.009 + l * 0.008, {seg: 5, bend: l * 0.2, k: 2, caps: false});
+      s.tube('warm', [f, mad(f, norm(sub(f, e)), l * 0.09)], 0.004 + l * 0.004, {seg: 4, caps: false});
+    });
+  }));
+}
+/** A thing on a cord under the roof; the page swings it (the gravity here is weak, so slowly). `stand`: on a spring instead, it nods. */
+export function charm(s, p, l, draw, stand = false) {
+  s.node('charm', 'body', p);
+  s.meta.charm = {node: 'charm', l, stand};
+  const e = add(p, [0, stand ? l : -l, 0]);
+  s.small(() => s.into('int', () => s.at('charm', () => {
+    if (stand) s.tube('inmetal', Array.from({length: 25}, (_, i) => [p[0] + cos(i * PI / 3) * 0.008, p[1] + l * i / 24, p[2] + sin(i * PI / 3) * 0.008]), 0.0016, {seg: 3, caps: false});
+    else s.tube('inink', [p, e], 0.0016, {seg: 4, caps: false});
+    draw(e);
+  })));
+}
+
 /** A tow hook. */
 export function towHook(s, p, dir = 1, mat = 'accent') {
   const z = dir;
   s.small(() => {
     s.box('dark', add(p, [0, 0, -z * 0.02]), [0.09, 0.09, 0.05], 0.01);
-    s.tube(mat, [add(p, [0, 0.02, 0]), add(p, [0, 0.03, z * 0.07]), add(p, [0, 0.0, z * 0.1]), add(p, [0, -0.035, z * 0.085]), add(p, [0, -0.045, z * 0.05])], 0.012, {seg: 7, bend: 0.02, k: 2});
+    s.tube(mat, [add(p, [0, 0.02, 0]), add(p, [0, 0.03, z * 0.07]), add(p, [0, 0.0, z * 0.1]), add(p, [0, -0.035, z * 0.085]), add(p, [0, -0.045, z * 0.05])], 0.012, {seg: 6, bend: 0.02, k: 1});
   });
 }
 
