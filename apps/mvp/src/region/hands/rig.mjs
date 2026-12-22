@@ -241,7 +241,7 @@ export function createRig(scene) {
   };
 
   /** Start a movement: see `hands.mjs` for the fields. */
-  rig.play = (m) => { const c = {t: 0, s: 0.45, at: 0.5, side: 1, ran: false, ...m}; if (rig.cur && !rig.cur.ran && !rig.cur.dead) { rig.cur.dead = true; rig.cur.run?.(); rig.cur.end?.(); } rig.cur = c; return c; };
+  rig.play = (m) => { const c = Object.assign(m, {t: 0, s: m.s ?? 0.45, at: m.at ?? 0.5, side: m.side ?? 1, ran: false, dead: false}); if (rig.cur && !rig.cur.ran && !rig.cur.dead) { rig.cur.dead = true; rig.cur.run?.(); rig.cur.end?.(); } rig.cur = c; return c; };
   rig.stop = () => { const c = rig.cur; if (c && !c.dead) { c.dead = true; rig.cur = null; c.end?.(); } };
 
   /** Clocks: the movement, the slide of the thing into the grip, the walk. */
