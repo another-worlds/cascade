@@ -101,7 +101,7 @@ export function createMapView({places}) {
     g.strokeStyle = '#3d5a66'; g.lineWidth = 2;
     for (const s of p.solids ?? []) {
       if (s.min[1] > yWalk + 2.5 || s.max[1] < yWalk + 0.4) continue;
-      if (s.kind === 'railing' || s.kind === 'step' || s.kind === 'bank' || s.kind === 'quay' || s.kind === 'dome') continue;
+      if (s.kind === 'railing' || s.kind === 'step' || s.kind === 'bank' || s.kind === 'quay') continue;
       const [x, y, w, h] = rectOf([s.min[0], s.min[2]], [s.max[0], s.max[2]]);
       if (outside(x, y, w, h)) continue;
       if (w < 1.5 && h < 1.5) continue;

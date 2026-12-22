@@ -183,13 +183,14 @@ async function outpost() {
   const start = await bot('mission-open', 'mission');
   // «Купол»: from the pad through the lock to the board, and back.
   const at = (await ev(() => window.__bot.beforeTerminal('settlement_contracts'))).p;
-  await bot('to-board', 'walk', [[3, 0, 455], [0, 0, 442], [0, 0, 402], [0, 0, 352], at], {tol: 0.2, run: true});
+  const way = (await ev(() => __mvp.places.settlement.paths.board)).map(([x, z]) => [x, 0, z]); // models/mine.json
+  await bot('to-board', 'walk', [[3, 0, 455], ...way.slice(0, -1), at], {tol: 0.2, run: true});
   await bot('open-contract', 'row', 'settlement_contracts', 'Рудный');
   await shot('contract');
   await bot('accept', 'row', 'settlement_contracts', 'Принять');
   const m = await bot('mission-accepted', 'mission');
   if (m.status !== 'accepted') log('mission', {failed: m.status});
-  await bot('to-ship', 'walk', [[0, 0, 352], [0, 0, 402], [0, 0, 442], [3, 0, 455]], {tol: 0.3, run: true});
+  await bot('to-ship', 'walk', [...way.slice(0, -1).reverse(), [3, 0, 455]], {tol: 0.3, run: true});
   await bot('aboard', 'walk', SHIP_IN, {tol: 0.15});
   await bot('sit', 'sit');
   await bot('lift', 'fly', 'settlement', [0, 60, 470], {nose: [0, 0, 1], speed: 30, tol: 4, strafe: true});

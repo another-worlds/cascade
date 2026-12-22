@@ -117,15 +117,16 @@ export function createView(world, places, opts = {}) {
     camera.quaternion.copy(camQuat);
     camera.updateMatrixWorld();
     lastCam[0] = cameraWorld[0]; lastCam[1] = cameraWorld[1]; lastCam[2] = cameraWorld[2];
-    for (const b of Object.values(built)) {
+    for (const [id, b] of Object.entries(built)) {
       const d = dist(b.origin, cameraWorld);
       b.group.visible = d < 1_500_000;
       if (!b.group.visible) continue;
       b.group.position.set(b.origin[0] - cameraWorld[0], b.origin[1] - cameraWorld[1], b.origin[2] - cameraWorld[2]);
       if (b.cut) {
         b.group.updateMatrix();
-        planet.material.uniforms.uCut.value.set(...b.cut);
-        planet.material.uniforms.uCutM.value.copy(b.group.matrix).invert();
+        const u = (id === 'settlement' ? moon : planet).material.uniforms;
+        u.uCut.value.set(...b.cut);
+        u.uCutM.value.copy(b.group.matrix).invert();
       }
       const F = b.frame;
       const r = [cameraWorld[0] - F.origin[0], cameraWorld[1] - F.origin[1], cameraWorld[2] - F.origin[2]];

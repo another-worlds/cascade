@@ -369,6 +369,10 @@ class Dress(Kit):
         def b(a, c, e, d, y, h, m, cut=.008):
             p, q = ((c, y, a), (d, h, e)) if flip else ((a, y, c), (e, h, d))
             if skip and max(p[0], skip[0]) < min(q[0], skip[2]) - .01 and max(p[2], skip[1]) < min(q[2], skip[3]) - .01:
+                # What meets the opening is cut along its edges.
+                for e0, e1, f0, f1 in ((p[0], skip[0], p[2], q[2]), (skip[2], q[0], p[2], q[2]), (max(p[0], skip[0]), min(q[0], skip[2]), p[2], skip[1]), (max(p[0], skip[0]), min(q[0], skip[2]), skip[3], q[2])):
+                    if e1 - e0 > .03 and f1 - f0 > .03:
+                        self.box((e0, p[1], f0), (e1, q[1], f1), m, min(cut, .004))
                 return
             self.box(p, q, m, cut)
 

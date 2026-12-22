@@ -184,6 +184,8 @@ class Kit:
             near = E[np.concatenate([order[:26], order[26::max(1, len(order) // 40)]])]
             if 2 * max(p[7:10]) > 7:
                 near = E[order[::max(1, len(order) // 160)]]
+            if p[3] < 3:  # far away: a step aside changes little
+                near = E[order[::max(1, len(order) // 14)]]
             for i, (a, s, u, v) in enumerate(FACES):
                 c = self.corners(p, i)
                 n = np.cross(c[1] - c[0], c[3] - c[0])
