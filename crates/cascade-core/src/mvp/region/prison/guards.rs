@@ -478,8 +478,8 @@ impl World {
                 }
                 Duty::Chase => {
                     self.guard_chase(g, dt, cfg.guard.run, feet);
-                    let near = flat(g.pos, feet) < cfg.guard.catch_m
-                        && (g.pos[1] - feet[1]).abs() < 1.6;
+                    let near =
+                        flat(g.pos, feet) < cfg.guard.catch_m && (g.pos[1] - feet[1]).abs() < 1.6;
                     if near && on_foot {
                         caught = caught.or(Some(i));
                     }
@@ -508,8 +508,7 @@ impl World {
         if let Some(at) = raised {
             for g in list.iter_mut() {
                 let free = matches!(g.duty, Duty::Post | Duty::Back | Duty::Search);
-                if free && g.see > 0.0 && flat(g.pos, at) < 45.0 && (g.pos[1] - at[1]).abs() < 3.0
-                {
+                if free && g.see > 0.0 && flat(g.pos, at) < 45.0 && (g.pos[1] - at[1]).abs() < 3.0 {
                     g.chase(feet);
                 }
             }
@@ -550,10 +549,7 @@ impl World {
             return vec![to];
         }
         let s = &self.region.prison;
-        let mut way = s
-            .node_near(to)
-            .map(|n| s.way(from, n))
-            .unwrap_or_default();
+        let mut way = s.node_near(to).map(|n| s.way(from, n)).unwrap_or_default();
         way.push(to);
         way
     }
@@ -590,12 +586,12 @@ impl World {
         if g.way.is_empty() && door.is_some_and(|c| flat(c, g.pos) > 3.0) {
             g.way = self.region.prison.way(g.pos, "corr_w");
         }
-        if gap > 7.0 || g.way.is_empty() {
+        if gap > 6.6 || g.way.is_empty() {
             g.v = 0.0;
             g.turn_to(feet, dt * 6.0);
             return;
         }
-        g.follow((4.6 - gap * 0.38).clamp(1.9, 4.4), dt);
+        g.follow((4.8 - gap * 0.62).clamp(1.6, 4.5), dt);
     }
 
     fn guard_back(&self, g: &mut Guard, dt: f64) {

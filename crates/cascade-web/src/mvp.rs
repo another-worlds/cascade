@@ -57,7 +57,13 @@
 //! | 37, 38 | the speed limits now: forward, other axes, m/s |
 //! | 39 | height of the gear over the pad or the ground under the ship, m |
 //! | 40 | the pad under the ship: place index × 100 + pad index, −1 for none |
-//! | 41…47 | spare (0) |
+//! | 41 | the boost's store, 0..100 |
+//! | 42 | heat of the engines and guns, 0..100 |
+//! | 43 | flags: 1 the boost pushes now, 2 its store is spent (it answers again from 15), 4 too hot (no boost, no guns), 8 the cockpit is on, 16 the landing help flies |
+//! | 44 | seconds to the end of the cockpit's start (0 ready, −1 off) |
+//! | 45 | the power's six pips: engines × 100 + weapons × 10 + systems |
+//! | 46 | the guns' energy, 0..100 |
+//! | 47 | the engines' share by the pips and the cargo's weight, 1 at two pips and an empty hold |
 //!
 //! ## `terrain(body, dirs)`
 //!
@@ -88,9 +94,15 @@
 //! service hatch is at ship-local (4.6, 0, 1.0).
 //!
 //! Also: `mission_accept {mission}` (at the contract board of its place),
-//! `carbine_fire {dir}` (from the eyes; the core traces it 40 m against the
-//! gunmen and the outpost's solids), `carbine_reload`, `guns_fire` (actor:
-//! the ship; the nose guns, in flight).
+//! `carbine_fire {dir}` (from the eyes; the core traces it 160 m against
+//! people, vehicles, things, walls and the ground), `carbine_reload`,
+//! `guns_fire` (actor: the ship; the nose guns, in flight).
+//!
+//! From the pilot's seat (actor: the ship; `cascade_core::mvp::{atc, systems,
+//! assist}`): `atc_request`, `atc_cancel` (the dispatcher and the pad),
+//! `power_pip {to: engines|weapons|systems}`, `power_balance`,
+//! `cockpit_power {on, quick?}`, `autoland {on}` (the landing help); at the
+//! service hatch of a landed ship: `ship_service`.
 //!
 //! ## `pirates()`
 //!
@@ -250,6 +262,19 @@ impl MvpWorld {
     /// Every ground vehicle as 24 numbers (layout above).
     pub fn vehicles(&self) -> Vec<f64> {
         self.0.vehicles_array()
+    }
+
+    /// The groups' people and shots for smooth drawing (region/squads.rs):
+    /// `[men, 16, shots, 12, events, 12]`, then per man `[group, number, side
+    /// (1 raiders), x, y, z (feet, system), yaw, pitch, pose, health 0..1,
+    /// speed, gun (1 launcher), flags (1 aims, 2 hit now, 4 carries a crate, 8 disarmed),
+    /// seconds since he fell, seat or −1, vehicle or −1]`, per shot `[id, gun
+    /// (0 rifle, 1 rocket, 2 light, 3 heavy), position 3, direction 3, speed,
+    /// side, player's, metres flown]`, per event of the last 1.5 s `[id, kind
+    /// (1 flash, 2 dust, 3 spark, 4 body, 5 blast, 6 wreck, 7 stone), at 3,
+    /// normal 3, gun, side, player's, time]`.
+    pub fn squads(&self) -> Vec<f64> {
+        self.0.squads_array()
     }
 
     /// The driver's input: throttle −1..1, steer −1..1 (+ right), brake 0..1,

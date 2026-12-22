@@ -2,7 +2,7 @@
 // in the store, who on the roads pays more, and the crates themselves: bought
 // ones come out of the store by the dock's loader, into the vehicle that
 // stands there or down into the yard; sold ones are taken from both.
-import {COL, icon, goodIcon, groups, credits, metres, crates, DANGER, DANGER_COL} from './kit.mjs';
+import {COL, icon, goodIcon, groups, credits, metres, crates, cap1, DANGER_COL} from './kit.mjs';
 
 const LX = 24, TOP = 170, LW = 566, ROW = 98, PX = 632, PW = 596;
 
@@ -64,6 +64,7 @@ export function marketPage(R, K) {
       K.tile(ui, {id: `buy${n}`, x: PX + i * (tw + 12), y: y3, w: tw, top: `Купить ${n}`, low: few ? 'мало' : credits(sum), lowColor: poor ? COL.red : COL.green, disabled: few || poor,
         hint: `Купить: ${r.G.short}, ${crates(n)}`,
         onPress: () => {
+          t.st.good = r.id;
           const q = act(t, 'net_buy', {good: r.id, units: n, load});
           if (q.ok) { R.sfx('ui', {kind: 'ok', gain: 0.5}); R.screens.note(t, q.car ? `Погрузчик ставит в машину: ${crates(q.car)}${q.yard ? `, во двор: ${q.yard}` : ''}` : `${K.dockName(q.dock)}: погрузчик выносит ${crates(q.yard)}`, true, 5); }
           return q;
@@ -82,10 +83,10 @@ export function marketPage(R, K) {
     // Where the crates go, or what the loader does now.
     const y5 = y4 + 92, op = (R.st.net?.ops ?? []).find((o) => o.node === node.id && ['buy', 'sell', 'shift', 'return'].includes(o.why));
     if (op) {
-      const word = op.to === 'store' ? 'забирает' : op.to === 'car' ? 'ставит в машину' : 'выносит во двор', n = op.all - op.left + 1;
-      ui.text(`${K.dockName(op.dock)}: погрузчик ${word}`, PX, y5 + 32, 32, COL.cyan, {weight: 600, max: PW - 130});
+      const word = op.to === 'store' ? 'забирает' : op.to === 'car' ? 'грузит в машину' : 'выносит во двор', n = op.all - op.left + 1;
+      ui.text(`${K.dockName(op.dock)}: ${word}`, PX, y5 + 32, 32, COL.cyan, {weight: 600, max: PW - 130});
       ui.text(`${n} из ${op.all}`, PX + PW, y5 + 32, 32, COL.cyan, {align: 'right', weight: 700});
-      ui.bar(PX, y5 + 48, PW, 16, (op.all - op.left + op.k) / op.all, COL.cyan);
+      ui.bar(PX, y5 + 48, PW, 16, Math.max(0, op.all - op.left + op.k) / op.all, COL.cyan);
     } else if (at?.car && at.free > 0) {
       const w = 246;
       ui.wrap(load ? `Встанут в машину, ${K.dockName(at.dock).toLowerCase()}: +${at.fee} кр за ящик` : 'Ящики выложат во двор у дока, дальше лучом', PX, y5 + 30, PW - w - 24, 31, COL.dim, {lines: 2, lh: 1.2});
@@ -101,7 +102,7 @@ export function marketPage(R, K) {
       if (!s) { ui.text('Сеть округа не отвечает', 34, 220, 44, COL.amber, {weight: 700}); return; }
       const here = R.st.net.here, at = here?.node === node.id ? here : null, [word, col] = K.status(node.id);
       ui.circle(46, 137, 11, col);
-      const w = ui.text(`${word}${s.why ? `: ${s.why}` : ''}`, 70, 149, 34, col, {weight: 600, max: 640});
+      const w = ui.text(s.why ? cap1(s.why) : word, 70, 149, 34, col, {weight: 600, max: 640});
       const note = at?.car ? `Ваша машина: ${K.dockName(at.dock).toLowerCase()}, свободно ${at.free}` : 'Вашей машины в доках нет';
       ui.text(note, ui.w - 30, 149, 34, at?.car ? COL.cyan : COL.dim, {align: 'right', weight: 500, max: ui.w - 130 - w});
       const list = rows(node, s, at);
@@ -116,4 +117,3 @@ export function marketPage(R, K) {
     },
   };
 }
-void DANGER;

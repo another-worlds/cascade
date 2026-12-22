@@ -11,6 +11,11 @@ const POSTERS = [
   ['ПРОВЕРЬ', 'ШЛЕМ', 'ДО ШЛЮЗА, А НЕ ПОСЛЕ', 0xd8542a], ['ВОЗДУХ', 'ОБЩИЙ', 'закрой за собой дверь', 0x2f7f9c], ['СМЕНА', 'ПО РОСТУ', 'не можешь — позови', 0x3f7a4e],
   ['РУКИ', 'ЦЕЛЫ?', 'выключи, потом чини', 0xb8862a], ['КУПОЛ', 'ДЕРЖИТСЯ', 'НА НАС', 0x4a5a78], ['ДОРОГА', 'ДО ДОМА', 'фары, уголь, рация', 0x6a4a78],
 ];
+const INFO = [
+  ['ПРАВИЛА СМЕНЫ', 'Шлем держи на поясе', 'Инструмент клади на место', 'Видишь течь — зови старшего', 'Чужой пост не трогай'],
+  ['ЕСЛИ ЗАВЫЛА СИРЕНА', 'Надень шлем', 'Иди к двери с зелёным огнём', 'В шлюзе не беги', 'Отметься у старшего'],
+  ['ДОРОГИ РАЙОНА', 'Главный тракт — Купол, Горн, Тишина', 'Северный проезд — Мехцех, Кордон', 'Ледовая дорога — Ледник, Семь ветров', 'Фары включай и днём'],
+];
 const PAPER = [0xf0efe8, 0xf4e6a6, 0xcfe3ee, 0xf0efe8, 0xd9ecc8];
 
 /** Things for a wall: how wide, and how they are drawn: bx(u0, v0, d0, u1, v1, d1, o) from the thing's middle, up from the floor, out of the wall; say(text, u, v, o). */
@@ -38,8 +43,10 @@ const THINGS = {
     K.set({c: mix(col, 0xffffff, 0.35), r: 0.75}); K.cyl([0, 0, 0].map((_, k) => bx.at(0, 1.92, 0.021)[k]), bx.at(0, 1.92, 0.0235), 0.15, 0.15, 28);
     say(a, 0, 1.63, {h: 0.2, w: 0.78, d: 0.022, glow: 0.25}); say(b, 0, 1.44, {h: 0.2, w: 0.78, d: 0.022, glow: 0.25}); say(c, 0, 1.15, {h: 0.085, w: 0.8, d: 0.024, color: '#23292e', glow: 0});
   }},
-  info: {w: 1.6, n: 1, draw({K, T, bx, R}) {
-    K.set({c: T.trim, r: 0.4, m: 0.3}); bx(-0.72, 1.32, 0, 0.72, 2.16, 0.06, {bevel: 0.015}); K.set({c: 0x6fd6ff, g: 0.75, p: PAT.screen, q: Math.floor(R() * 9)}); bx(-0.68, 1.36, 0.06, 0.68, 2.0, 0.063); K.set({c: T.accent, g: 0.8}); bx(-0.68, 2.02, 0.06, 0.68, 2.12, 0.063);
+  info: {w: 1.8, n: 1, draw({K, T, bx, R, say}) {
+    const [title, ...rows] = INFO[Math.floor(R() * INFO.length)];
+    K.set({c: T.trim, r: 0.4, m: 0.3}); bx(-0.82, 1.2, 0, 0.82, 2.2, 0.06, {bevel: 0.015}); K.set({c: 0x123247, r: 0.25, g: 0.5}); bx(-0.78, 1.24, 0.06, 0.78, 1.99, 0.063); K.set({c: T.accent, g: 0.7}); bx(-0.78, 2.0, 0.06, 0.78, 2.16, 0.063);
+    say(title, 0, 2.08, {h: 0.11, w: 1.45, d: 0.066, color: '#ffffff', glow: 1.1}); rows.forEach((s, i) => say(s, 0, 1.88 - i * 0.175, {h: 0.095, w: 1.46, d: 0.066, color: '#d9f1ff', glow: 1.1}));
   }},
   clock: {w: 0.7, n: 1, high: true, draw({K, T, at}) {
     K.set({c: T.trim, r: 0.4, m: 0.3}); K.cyl(at(0, 2.3, 0), at(0, 2.3, 0.05), 0.19, 0.19, 30); K.set({c: 0xf2f3f0, r: 0.5, g: 0.35}); K.cyl(at(0, 2.3, 0.05), at(0, 2.3, 0.053), 0.165, 0.165, 30); K.set({c: 0x15181b, r: 0.5}); K.cyl(at(0, 2.3, 0.057), at(0.06, 2.38, 0.057), 0.009, 0.006, 4); K.cyl(at(0, 2.3, 0.057), at(-0.04, 2.17, 0.057), 0.007, 0.005, 4);
@@ -102,7 +109,8 @@ function tall(B, r) {
   for (const [, ax, s] of SIDES) {
     const u = ax === 0 ? 2 : 0, c = s > 0 ? r.max[ax] : r.min[ax], at = (m, v, d) => { const q = [0, y + v, 0]; q[u] = m; q[ax] = c - s * d; return q; };
     const cut = (v0, v1) => runs(r.min[u] + 0.1, r.max[u] - 0.1, B.holesOn(ax, s, c, r, {inside: true}).filter((h) => h.v0 < y + v1 + 0.2 && h.v1 > y + v0 - 0.2).map((h) => [h.u0 - 0.5, h.u1 + 0.5]));
-    [[4.35, 0.13, T.accent2 ?? 0x2f7f9c], [4.72, 0.085, T.steel]].forEach(([v, q, col]) => { for (const [a, b] of cut(v - q, v + q)) if (b - a > 3) { K.set({c: col, r: 0.4, m: 0.4}).cyl(at(a, v, 0.52), at(b, v, 0.52), q, q, 12, {rings: Math.max(2, Math.round((b - a) / 4))}); K.set({c: T.trim, r: 0.5, m: 0.4}); for (let m = a + 1; m < b; m += 4.3) { const e = at(m - 0.03, v - q - 0.06, 0), f = at(m + 0.03, v - q, 0.68); K.box(e.map((w, i) => Math.min(w, f[i])), e.map((w, i) => Math.max(w, f[i])), {faces: 'NSEWTB'}); } } });
+    // None where the slides of the docks come through.
+    if (!(B.P.decor ?? []).some((d) => d.kind === 'slide' && ax === 2 && Math.abs(d.z[0] - c) < 0.6)) [[4.35, 0.13, T.accent2 ?? 0x2f7f9c], [4.72, 0.085, T.steel]].forEach(([v, q, col]) => { for (const [a, b] of cut(v - q, v + q)) if (b - a > 3) { K.set({c: col, r: 0.4, m: 0.4}).cyl(at(a, v, 0.52), at(b, v, 0.52), q, q, 12, {rings: Math.max(2, Math.round((b - a) / 4))}); K.set({c: T.trim, r: 0.5, m: 0.4}); for (let m = a + 1; m < b; m += 4.3) { const e = at(m - 0.03, v - q - 0.06, 0), f = at(m + 0.03, v - q, 0.68); K.box(e.map((w, i) => Math.min(w, f[i])), e.map((w, i) => Math.max(w, f[i])), {faces: 'NSEWTB'}); } } });
     // The numbers of the bays.
     const L = r.max[u] - r.min[u], n = Math.max(1, Math.round(L / 8.6)), g = [0, 0, 0]; g[ax] = -s;
     for (let i = 1; i < n; i++) { const m = r.min[u] + L * i / n; if (!cut(2.3, 2.9).some(([a, b]) => m > a && m < b)) continue; const e = at(m - 0.24, 2.35, 0.36), f = at(m + 0.24, 2.83, 0.385); K.set({c: T.trim, r: 0.5}).box(e.map((w, k) => Math.min(w, f[k])), e.map((w, k) => Math.max(w, f[k])), {faces: 'NSEWTB'}); K.word(`${'СЮЗВ'[SIDES.findIndex((q) => q[1] === ax && q[2] === s)]}${i}`, {pos: at(m, 2.59, 0.385), facing: g, h: 0.3, color: '#ffffff', glow: 0.4}); }

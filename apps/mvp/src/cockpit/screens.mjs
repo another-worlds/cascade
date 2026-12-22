@@ -14,6 +14,7 @@ import {leadPoint} from '../work/guns.mjs';
 import {drawSelf, drawDiag, drawComms, drawTarget, drawCargo, drawRadar3, drawLanding} from './pages.mjs';
 
 const SHIELD_DOWN = 55; // pirate.rs
+const HIDDEN = 512; // FLAG.hidden of region/vehicles.mjs
 const round = (v, k = 1) => Math.round(v * k) / k;
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.ceil(Math.max(0, s)) % 60).padStart(2, '0')}`;
 export const ORDER = ['left', 'top', 'right', 'bottom'];
@@ -55,6 +56,12 @@ export function createScreens({game, view, work, C}) {
     const at = (l, kind, label) => ({x: round(l[0]), y: round(l[1] ?? 0), z: round(l[2]), kind, label});
     const blips = d.blips.map((b) => at([b.x, b.y, b.z], b.kind, b.kind === 'hostile' ? undefined : b.label));
     C.traffic.around?.(S, d.range, blips);
+    // The district's vehicles: the nearest ten, a wreck and a parked one alike.
+    if (S.mode !== MODE.travel) {
+      const near = [];
+      for (const c of W.region?.vehicles?.cars ?? []) { if (!c || c.flags & HIDDEN) continue; const m = dist(c.pos, S.pos); if (m < d.range) near.push([m, c]); }
+      for (const [, c] of near.sort((a, b) => a[0] - b[0]).slice(0, 10)) blips.push(at(game.shipLocal(c.pos), 'car'));
+    }
     for (const b of blips) if (b.kind === 'hostile') { const m = Math.hypot(b.x, b.y, b.z); b.label = m < 1000 ? String(Math.round(m)) : `${(m / 1000).toFixed(1).replace('.', ',')}к`; }
     return {range: d.range, heading: Math.round(F.heading ?? d.heading), blips, count: blips.filter((b) => b.kind === 'hostile').length};
   };
@@ -66,8 +73,8 @@ export function createScreens({game, view, work, C}) {
       const c = outline.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]);
       inside = Math.hypot(...c) < 30 && [[-3.6, -4.6], [3.6, -4.6], [-3.6, 5], [3.6, 5]].every((q) => outline.every((a, i) => { const b = outline[(i + 1) % 4]; return Math.sign((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) === Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); }));
     }
-    const h = Math.max(0, F.height ?? 0);
-    return {pad: P?.number ?? null, height: round(h, h < 10 ? 10 : 1), vs: round(F.vs, 10), vx: round(F.v[0], 20), vz: round(F.v[2], 20), ax: round(F.a[0], 5), az: round(F.a[2], 5),
+    const h = F.height == null ? null : Math.max(0, F.height);
+    return {pad: P?.number ?? null, height: h == null ? null : round(h, h < 10 ? 10 : 1), vs: round(F.vs, 10), vx: round(F.v[0], 20), vz: round(F.v[2], 20), ax: round(F.a[0], 5), az: round(F.a[2], 5),
       tilt: Math.round(F.tilt), gear: g.gearTarget > 0.5, assist: S.assist, outline, inside};
   };
 
@@ -86,7 +93,7 @@ export function createScreens({game, view, work, C}) {
       const S = game.ship, F = C.flight;
       const near = S.mode === MODE.flight && F.height != null && F.height < 250 && S.speed < 120 && (F.padNear || g.gearTarget > 0.5);
       if (near) landUntil = g.t + 5;
-      return !foe() && (near || g.t < landUntil) ? 1 : 0;
+      return !foe() && F.height != null && (near || (g.t < landUntil && landUntil - g.t < 6)) ? 1 : 0;
     },
     right: () => {
       const S = game.ship, d = X.right.data ?? {}, q = foe(), a = W.st.atc;
@@ -107,6 +114,16 @@ export function createScreens({game, view, work, C}) {
     scr.show = (d) => { X[name].data = d; paint(X[name], true); };
     scr.offer = (d) => { X[name].data = d; if (!X[name].pages[X[name].page].draw && X[name].shown === X[name].pages[X[name].page].id) X[name].base.offer(d); };
     scr.flush = () => paint(X[name], false);
+  }
+  // The columns of buttons between the screens: what works now is lit.
+  for (const side of ['left', 'right']) {
+    const b = view.ship.screens[`buttons_${side}`], base = b.light;
+    b.light = (lit = []) => {
+      const S = game.ship;
+      if (!S.powerOn || C.boot < 0.1) return base([]);
+      const more = side === 'left' ? [...(g.gearTarget > 0.5 && S.mode !== MODE.landed ? ['ФАР'] : []), ...(view.ship.state.stair > 0.5 ? ['ДВР'] : [])] : work.mining.M.collecting ? ['ЛУЧ'] : [];
+      return base([...lit, ...more]);
+    };
   }
   /** Turn to the page that fits; true when it changed. */
   function choose(x) {

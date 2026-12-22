@@ -78,7 +78,7 @@ export function createTaps(ctx) {
   function cough(tap, text) {
     R.sfx('hand_cough', {gain: 0.6, at: tap.nozzle});
     bits.push({t: st.clock + 0.62, tap}, {t: st.clock + 1.05, tap});
-    R.toast(text ?? 'Кран сухой', '', 5);
+    R.toast(text ?? 'Кран сухой', '', 3.5);
   }
 
   /** Fill the vessel in the hand: it stands under the nozzle while E is held. */

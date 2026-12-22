@@ -430,10 +430,7 @@ impl World {
         } else {
             0
         };
-        self.region
-            .forge
-            .owe
-            .insert(good.into(), have - went * per);
+        self.region.forge.owe.insert(good.into(), have - went * per);
     }
 
     /// A shelf price now: the data's price follows the good's market.
@@ -1045,12 +1042,7 @@ impl World {
         self.at_bench(a)?;
         let d = self.fdata();
         let now = self.t;
-        let o = self
-            .region
-            .forge
-            .order
-            .as_ref()
-            .ok_or("собирать нечего")?;
+        let o = self.region.forge.order.as_ref().ok_or("собирать нечего")?;
         if o.phase != "build" || o.kind == "service" {
             return Err("сначала запустите станок".into());
         }
@@ -1183,10 +1175,9 @@ impl World {
     fn forge_close(&mut self, o: &Order, g: i64) -> Res<Value> {
         let d = self.fdata();
         if let Some(w) = d.weapons.get(&o.recipe)
-            && let Some(s) = w
-                .slots
-                .iter()
-                .find(|s| w.start.contains_key(&s.slot) && !o.parts.iter().any(|p| p.slot == s.slot))
+            && let Some(s) = w.slots.iter().find(|s| {
+                w.start.contains_key(&s.slot) && !o.parts.iter().any(|p| p.slot == s.slot)
+            })
         {
             return Err(format!("не хватает узла: {}", s.name.to_lowercase()));
         }
@@ -1628,8 +1619,9 @@ impl World {
             let was = numbers(d, kind, &Value::Null);
             let now = numbers(d, kind, &module["parts"]);
             let f = |m: &BTreeMap<String, f64>, k: &str| m.get(k).copied().unwrap_or(0.0);
-            let shots =
-                |m: &BTreeMap<String, f64>| (f(m, "battery").floor() / f(m, "cost").max(1.0)).floor();
+            let shots = |m: &BTreeMap<String, f64>| {
+                (f(m, "battery").floor() / f(m, "cost").max(1.0)).floor()
+            };
             let hit =
                 |m: &BTreeMap<String, f64>| f(m, "damage").floor().max(f(m, "charge_dmg").floor());
             // Milliradians to the width of a group at the range, cm.

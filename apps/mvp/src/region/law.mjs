@@ -86,7 +86,7 @@ export function createLaw(R) {
     g.lead = null;
     const p = l.patrol;
     if (!p || g.seated || g.anim) return;
-    if (l.status === 'arrest') { if (p.officer?.act === 'cuff') g.lead = {fwd: 0, right: 0}; return; }
+    if (p.state === 'arrest') { if (p.officer?.act === 'cuff') g.lead = {fwd: 0, right: 0}; return; }
     if (p.state !== 'board' || g.pose) return;
     const c = car();
     if (!c || !p.door) { g.lead = {fwd: 0, right: 0}; return; }

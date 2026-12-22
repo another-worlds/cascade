@@ -324,6 +324,11 @@ window.__mvp = {
     if (g.seated) { const l = g.frame.dirToLocal(d); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
     if (g.pose?.kind === 'kneel') { const l = qunrot(g.pose.q, g.frame.dirToLocal(d)); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
     const l = g.frame.dirToLocal(d);
+    if (g.pose) { // a seat, a bed, a knee: the head turns within its limits
+      const v = g.pose.q ? qunrot(g.pose.q, l) : l, L = g.pose.limits ?? {yaw: 2, up: 1.2, down: 1.05};
+      g.head.yaw = Math.max(-L.yaw, Math.min(L.yaw, Math.atan2(-v[0], -v[2]))); g.head.pitch = Math.max(-L.down, Math.min(L.up, Math.asin(Math.max(-1, Math.min(1, v[1])))));
+      return;
+    }
     g.body.yaw = Math.atan2(-l[0], -l[2]);
     g.body.pitch = Math.asin(Math.max(-1, Math.min(1, l[1])));
   },

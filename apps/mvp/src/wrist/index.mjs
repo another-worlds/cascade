@@ -69,7 +69,7 @@ export function createWristband() {
       const n = Math.max(1, apps.length);
       const next = ((i % n) + n) % n;
       if (next !== page) { apps[page]?.release?.(); if (!o.back) history.push(page); if (history.length > 12) history.shift(); }
-      const news = next !== page || o.byKey || ['target', 'id', 'node', 'good', 'key', 'filter'].some((k) => o[k] !== undefined);
+      const news = next !== page || o.byKey || ['target', 'id', 'node', 'good', 'key', 'filter', 'ware'].some((k) => o[k] !== undefined);
       page = next;
       if (news) apps[page]?.open?.(o);
       dirty = true;
@@ -89,7 +89,8 @@ export function createWristband() {
       sfx: (kind) => (region?.sfx ? region.sfx('ui', {kind, gain: 0.55}) : work?.W?.sfx?.('ui', {kind, gain: 0.55})),
       toast: (a, b = '', s = 3) => { game.toast(a, b, s); dirty = true; },
       act: (kind, extra = {}) => { const r = region?.act ? region.act(kind, extra) : work.W.act(kind, extra); dirty = true; X.sfx(r?.ok ? 'press' : 'deny'); return r; },
-      go: (id, p = {}) => { const i = apps.findIndex((a) => a.id === id); if (i >= 0) { dev.setPage(i, p); X.sfx('select'); } },
+      // A change of the page has its own sound (audio/director.mjs).
+      go: (id, p = {}) => { const i = apps.findIndex((a) => a.id === id), was = page; if (i >= 0) { dev.setPage(i, p); if (page === was) X.sfx('select'); } },
       /** The data of the vehicle the player rides now, or null on foot. */
       riding: () => { const v = region?.vehicles?.riding; return v ? m.data.vehicles?.[v.kind] ?? null : null; },
       /** Metres left on the route from here. */
@@ -142,7 +143,7 @@ export function createWristband() {
     g.keys.delete(code);
     if (/^Digit[1-8]$/.test(code)) { dev.setPage(Number(code[5]) - 1, {byKey: true}); return true; }
     if (code === 'KeyM') { dev.setPage(2, {byKey: true}); return true; }
-    if (code === 'Mouse2') { back(); return true; }
+    if (code === 'Mouse2') { if (apps[page]?.grip?.(cursor)) grip = true; else back(); return true; }
     if (!TAKES.has(code)) return true;
     sync();
     if (code === 'KeyE' || code === 'Enter' || code === 'Mouse0') {
@@ -157,13 +158,19 @@ export function createWristband() {
     return true;
   };
   function back() {
-    X.sfx('select'); dirty = true;
-    if (apps[page]?.back?.()) return;
+    dirty = true;
+    if (apps[page]?.back?.()) { X.sfx('select'); return; }
     if (history.length) dev.setPage(history.pop(), {back: true, keep: true}); else if (page !== 0) dev.setPage(0, {back: true}); else dev.toggle(false);
   }
   dev.back = back;
-  dev.release = () => { if (target > 0.5) apps[page]?.release?.(); };
-  if (typeof addEventListener === 'function') addEventListener('mouseup', (e) => { if (e.button === 0) dev.release(); });
+  /** A mouse button is let go. The right one, held and moved over the map, slides it; only pressed, it means «back». */
+  let grip = false;
+  dev.release = (button = 0) => {
+    const held = grip; if (button === 2) grip = false;
+    if (target < 0.5) return;
+    if (button === 0) apps[page]?.release?.(); else if (held && !apps[page]?.ungrip?.()) back();
+  };
+  if (typeof addEventListener === 'function') addEventListener('mouseup', (e) => { if (e.button === 0 || e.button === 2) dev.release(e.button); });
   dev.wheel = (d) => {
     if (target < 0.5) return false;
     sync();
@@ -196,6 +203,7 @@ export function createWristband() {
     const app = apps[page], fig = want ? app.figure?.() ?? null : null;
     if (fig !== figure && (fig || on <= 0 || want)) { figure = fig; band.holo.set(fig); }
     band.holo.update(dt, on);
+    apps[2].stage(page === 2 ? on : 0);
     if (!want && on <= 0) return;
     // Again only when something moved or changed, and never faster than the page needs.
     let quick = false;
@@ -241,7 +249,7 @@ export function createWristband() {
     const h = (PH - HEAD - 22) / apps.length;
     apps.forEach((a, i) => {
       const y = HEAD + 8 + i * h, cur = i === page;
-      const hv = ui.hot({id: `app:${a.id}`, x: 0, y, w: RAIL, h: h - 4, onPress: () => { if (i !== page) { dev.setPage(i); X.sfx('select'); } }, hint: a.title});
+      const hv = ui.hot({id: `app:${a.id}`, x: 0, y, w: RAIL, h: h - 4, onPress: () => { if (i !== page) dev.setPage(i); }, hint: a.title});
       if (cur) { ui.rect(0, y, RAIL, h - 4, C.cyanSoft); ui.rect(0, y + 8, 5, h - 20, C.cyan, 2); } else if (hv) ui.rect(0, y, RAIL, h - 4, C.card2);
       const col = cur ? C.cyan : hv ? C.text : C.soft;
       icon(c, a.icon, RAIL / 2, y + 38, 44, col, 1.6);
