@@ -1456,7 +1456,9 @@ impl World {
             .collect();
         let l = &mut self.region.shift.line;
         // The scales stay free for the one just taken off them.
-        if l.kept.is_some_and(|id| !l.parcels.iter().any(|p| p.id == id && p.at == At::Hands)) {
+        if l.kept
+            .is_some_and(|id| !l.parcels.iter().any(|p| p.id == id && p.at == At::Hands))
+        {
             l.kept = None;
         }
         let kept = l.kept.is_some();
@@ -2041,7 +2043,9 @@ impl World {
             self.law_rep(&d.org, d.rep, "ремонт насоса");
             self.region.shift.pump.job = String::new();
             self.fact("shift_paid", json!({"job": "pump", "credits": pay}));
-            return Ok(json!({"job": "pump", "credits": pay, "text": format!("Получено {pay} кр")}));
+            return Ok(
+                json!({"job": "pump", "credits": pay, "text": format!("Получено {pay} кр")}),
+            );
         }
         let d = self.region.shift.d.line.clone();
         let l = &self.region.shift.line;
@@ -2067,7 +2071,9 @@ impl World {
             json!({"job": "sort", "credits": pay, "ok": ok, "bad": bad, "clean": clean}),
         );
         self.story_done("shift_paid");
-        Ok(json!({"job": "sort", "credits": pay, "clean": clean, "text": format!("Получено {pay} кр")}))
+        Ok(
+            json!({"job": "sort", "credits": pay, "clean": clean, "text": format!("Получено {pay} кр")}),
+        )
     }
 
     /// What the shift has earned: credits, and whether it is clean.
