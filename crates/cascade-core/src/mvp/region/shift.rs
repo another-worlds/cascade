@@ -657,6 +657,11 @@ impl World {
             self.fact("pump_stop", json!({"place": d.place}));
         }
         if works {
+            if self.region.shift.pump.bypass {
+                // The network knows a machine only as working or not: a part of
+                // the power is a part of every minute.
+                self.pump_tell(t.rem_euclid(DUTY) < DUTY * d.bypass_rate);
+            }
             self.pump_wear(dt * rate, &d);
         }
         self.pump_care(&d);
@@ -768,7 +773,7 @@ impl World {
         }
         // Stopped by hand though everything is sound.
         let p = &self.region.shift.pump;
-        let sound = !p.lever && p.hatches.iter().all(|h| !h.open) && p.told == Some(false);
+        let sound = !p.lever && !p.works && p.hatches.iter().all(|h| !h.open);
         if sound && p.idle_t > 0.0 && t - p.idle_t > d.restart_s && self.pump_bad().is_none() {
             let p = &mut self.region.shift.pump;
             p.main = true;
@@ -2150,6 +2155,8 @@ impl World {
     }
 }
 
+/// Seconds over which the bypass's part of the power is shared out.
+const DUTY: f64 = 60.0;
 /// Metres on the turntable: to its middle, and from it onto a belt.
 const TURN_IN: f64 = 2.3;
 const TURN_OUT: f64 = 1.9;
