@@ -35,6 +35,8 @@ pub const TAP_ML_S: f64 = 420.0;
 pub const TAP_MIN: f64 = 0.15;
 /// Seconds of air a full bottle of air gives back.
 pub const AIR_BOTTLE_S: f64 = 1_800.0;
+/// With more than this on the body (grams) it only walks.
+pub const RUN_G: i64 = 40_000;
 /// Below this much water (0…100) the body cannot run.
 pub const DRY: f64 = 20.0;
 
@@ -1226,7 +1228,7 @@ impl World {
         let (vol, vol_max) = self.pack_volume();
         let g = self.carried_g();
         // Load and thirst slow the body (the page walks it).
-        let heavy = ((g as f64 / 1000.0 - 18.0) / 60.0).clamp(0.0, 0.35);
+        let heavy = ((g as f64 / 1000.0 - 18.0) / 150.0).clamp(0.0, 0.35);
         let belt: Vec<Value> = (0..BELT).map(|slot| one(TLoc::Belt { slot })).collect();
         json!({
             "water": p.water, "air_s": p.air_s, "air_max_s": p.air_max_s,
@@ -1236,7 +1238,7 @@ impl World {
             "belt": belt, "sling": one(TLoc::Sling), "hip": one(TLoc::Hip), "back": back,
             "mass_g": g, "vol": vol, "vol_max": vol_max, "lamp": p.lamp,
             "world": world, "lockers": lockers,
-            "slow": 1.0 - heavy, "can_run": p.water >= DRY && !hands.is_object(),
+            "slow": 1.0 - heavy, "can_run": p.water >= DRY && !hands.is_object() && g <= RUN_G,
         })
     }
 
@@ -1244,7 +1246,7 @@ impl World {
         if scenario != "story_water" {
             return None;
         }
-        self.region.person.water = 28.0;
+        self.region.person.water = 18.0;
         Some(Ok(json!({"place": "hostel", "bed": "hostel_bed_1"})))
     }
 

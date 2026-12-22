@@ -24,13 +24,14 @@ pub mod law;
 pub mod net;
 pub mod person;
 pub mod roads;
+pub mod shift;
 pub mod squads;
 pub mod story;
 pub mod vehicle;
 
 use super::World;
 use super::economy::Res;
-use super::math::V3;
+use super::math::{V3, dist, len, mad, norm, sub};
 use super::places::Places;
 use super::terrain::{MOON_CENTER, R_M, Terrain};
 use data::RegionData;
@@ -53,6 +54,7 @@ pub struct Region {
     pub forge: forge::Forge,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
+    pub shift: shift::Shift,
     pub story: story::Story,
 }
 
@@ -68,7 +70,7 @@ impl Region {
             .list
             .iter()
             .filter(|(_, p)| {
-                let d = super::math::dist(p.frame.origin, MOON_CENTER);
+                let d = dist(p.frame.origin, MOON_CENTER);
                 (d - R_M).abs() < 20_000.0
             })
             .filter_map(|(_, p)| {
@@ -93,6 +95,7 @@ impl Region {
         r.forge = forge::Forge::new(seed, &r, places);
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
+        r.shift = shift::Shift::new(seed, &r, places);
         r.story = story::Story::new(&r);
         r
     }
@@ -105,7 +108,7 @@ pub const SCENARIOS: [(&str, &[&str]); 6] = [
     ("story_forge", forge::STAGES),
     ("story_convoy", squads::STAGES),
     ("story_prison", law::STAGES),
-    ("story_shift", labour::STAGES),
+    ("story_shift", shift::STAGES),
     ("region", vehicle::STAGES),
 ];
 
@@ -119,6 +122,7 @@ impl World {
         self.vehicle_tick(dt);
         self.net_tick(dt);
         self.labour_tick(dt);
+        self.shift_tick(dt);
         self.forge_tick(dt);
         self.law_tick(dt);
         self.squads_tick(dt);
@@ -134,6 +138,7 @@ impl World {
             .or_else(|| self.vehicle_act(kind, a))
             .or_else(|| self.net_act(kind, a))
             .or_else(|| self.labour_act(kind, a))
+            .or_else(|| self.shift_act(kind, a))
             .or_else(|| self.forge_act(kind, a))
             .or_else(|| self.law_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
@@ -149,6 +154,18 @@ impl World {
         v["roads"] = self.region.roads.json();
         v["origin"] = json!(self.region.geo.frame.origin);
         v["fleet"] = self.fleet_json();
+        // Each part's own data file.
+        for (k, x) in [
+            ("net", net::fixed()),
+            ("labour", labour::fixed()),
+            ("shift", shift::fixed()),
+            ("forge", forge::fixed()),
+            ("law", law::fixed()),
+            ("squads", squads::fixed()),
+            ("story", story::fixed()),
+        ] {
+            v[k] = x;
+        }
         v
     }
 
@@ -163,6 +180,7 @@ impl World {
             "vehicles": self.vehicle_json(),
             "net": self.net_json(),
             "labour": self.labour_json(),
+            "shift": self.shift_json(),
             "forge": self.forge_json(),
             "law": self.law_json(),
             "squads": self.squads_json(),
@@ -179,6 +197,7 @@ impl World {
             .or_else(|| self.vehicle_setup(scenario, stage))
             .or_else(|| self.net_setup(scenario, stage))
             .or_else(|| self.labour_setup(scenario, stage))
+            .or_else(|| self.shift_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))
@@ -204,6 +223,142 @@ impl World {
             .and_then(|q| self.places.get(&place.0).map(|p| p.frame.to_system(q)))
             .unwrap_or(at);
         Some((place.0, place.1, feet))
+    }
+
+    // ----- shots -----
+
+    /// What a shot meets first among the district's vehicles and people:
+    /// (metres, target). Targets: `car:<id>`, `squad:<group>/<member>`,
+    /// `guard:<id>`; `skip` is the shooter's own. Walls and ground stop a
+    /// shot too: ask [`World::wall_ray`] and take the nearer one.
+    pub(crate) fn region_ray(&self, o: V3, d: V3, max: f64, skip: &str) -> Option<(f64, String)> {
+        if !self.region.on {
+            return None;
+        }
+        let own = skip
+            .strip_prefix("car:")
+            .and_then(|id| self.fleet_index(id));
+        let car = self
+            .fleet_ray(o, d, max, own)
+            .map(|(t, i)| (t, format!("car:{}", self.region.fleet.cars[i].id)));
+        [
+            car,
+            self.squads_ray(o, d, max, skip),
+            self.law_ray(o, d, max, skip),
+        ]
+        .into_iter()
+        .flatten()
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// A shot or a blast reached a target of [`World::region_ray`]. `by`:
+    /// `player`, or the shooter's own name.
+    pub(crate) fn region_hit(&mut self, target: &str, dmg: i64, at: V3, by: &str) {
+        if let Some(id) = target.strip_prefix("car:") {
+            let Some(i) = self.fleet_index(id) else {
+                return;
+            };
+            let c = &self.region.fleet.cars[i];
+            let mine = c.rented || matches!(c.owner.as_str(), "player" | "raiders" | "");
+            let owner = c.owner.clone();
+            self.fleet_hit(i, dmg, at, by);
+            if by == "player" && !mine {
+                let org = self.org_of_owner(&owner);
+                self.law_crime("damage", &org, at, "обстреляна чужая машина");
+            }
+        } else if target.starts_with("squad:") {
+            self.squads_hit(target, dmg, at, by);
+        } else if target.starts_with("guard:") {
+            self.law_hit(target, dmg, at, by);
+        }
+    }
+
+    /// The first wall, floor or ground that a ray meets within `max`:
+    /// (metres, the surface's normal in the system frame).
+    pub(crate) fn wall_ray(&self, o: V3, d: V3, max: f64) -> Option<(f64, V3)> {
+        let mut best: Option<(f64, V3)> = None;
+        for (_, pl) in &self.places.list {
+            let r = if pl.region {
+                pl.radius.max(60.0)
+            } else {
+                1_600.0
+            };
+            if dist(pl.frame.origin, o) > r + max {
+                continue;
+            }
+            let (lo, ld) = (pl.frame.to_local(o), pl.frame.dir_to_local(d));
+            let lim = best.map_or(max, |b| b.0);
+            if let Some(t) = super::fight::ray_solids(&pl.solids, lo, ld, lim)
+                && t > 0.0
+            {
+                // The face that the point lies on gives the normal.
+                let p = mad(lo, ld, t);
+                let mut n = [0.0, 1.0, 0.0];
+                let mut near = f64::MAX;
+                for s in &pl.solids {
+                    for k in 0..3 {
+                        for (v, sign) in [(s.min[k], -1.0), (s.max[k], 1.0)] {
+                            let inside = (0..3).all(|j| {
+                                j == k || (p[j] >= s.min[j] - 1e-3 && p[j] <= s.max[j] + 1e-3)
+                            });
+                            let gap = (p[k] - v).abs();
+                            if inside && gap < near && ld[k] * sign < 0.0 {
+                                near = gap;
+                                n = [0.0; 3];
+                                n[k] = sign;
+                            }
+                        }
+                    }
+                }
+                best = Some((t, pl.frame.dir_to_system(n)));
+            }
+            if ld[1].abs() > 1e-9 {
+                for fl in &pl.floors {
+                    let t = (fl.y - lo[1]) / ld[1];
+                    if t <= 1e-6 || t >= best.map_or(max, |b| b.0) {
+                        continue;
+                    }
+                    let (x, z) = (lo[0] + ld[0] * t, lo[2] + ld[2] * t);
+                    if x >= fl.min[0] && x <= fl.max[0] && z >= fl.min[1] && z <= fl.max[1] {
+                        let up = if ld[1] < 0.0 { 1.0 } else { -1.0 };
+                        best = Some((t, pl.frame.dir_to_system([0.0, up, 0.0])));
+                    }
+                }
+            }
+        }
+        // The moon's ground: marched by the height above it, then halved.
+        let above = |p: V3| {
+            let r = sub(p, MOON_CENTER);
+            len(r) - R_M - self.terrain.surface_height(super::terrain::MOON, norm(r))
+        };
+        if len(sub(o, MOON_CENTER)) < R_M + 8_000.0 {
+            let lim = best.map_or(max, |b| b.0);
+            let (mut t0, mut h) = (0.0, above(o));
+            while h > 0.0 && t0 < lim {
+                let t1 = (t0 + (h * 0.7).clamp(1.5, 80.0)).min(lim);
+                let h1 = above(mad(o, d, t1));
+                if h1 <= 0.0 {
+                    let (mut a, mut b) = (t0, t1);
+                    for _ in 0..14 {
+                        let m = (a + b) * 0.5;
+                        if above(mad(o, d, m)) > 0.0 {
+                            a = m;
+                        } else {
+                            b = m;
+                        }
+                    }
+                    let up = norm(sub(mad(o, d, b), MOON_CENTER));
+                    best = Some((b, up));
+                    break;
+                }
+                t0 = t1;
+                h = h1;
+                if t1 >= lim {
+                    break;
+                }
+            }
+        }
+        best
     }
 
     // ----- helpers for the parts -----
@@ -237,7 +392,7 @@ impl World {
         let best = self
             .spots_of(kind)
             .into_iter()
-            .map(|s| (super::math::dist(s.2, p), s))
+            .map(|s| (dist(s.2, p), s))
             .min_by(|a, b| a.0.total_cmp(&b.0));
         match best {
             Some((d, s)) if d <= reach => Ok(s),

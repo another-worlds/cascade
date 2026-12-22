@@ -16,6 +16,11 @@ impl Story {
     }
 }
 
+/// The part's own data for the page (`region().story`).
+pub fn fixed() -> Value {
+    Value::Null
+}
+
 impl World {
     /// A part of the district reports that a step of a story is done.
     pub(crate) fn story_done(&mut self, step: &str) {

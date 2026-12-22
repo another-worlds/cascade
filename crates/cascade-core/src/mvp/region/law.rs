@@ -28,6 +28,11 @@ impl Law {
     }
 }
 
+/// The part's own data for the page (`region().law`).
+pub fn fixed() -> Value {
+    Value::Null
+}
+
 impl World {
     /// Something forbidden was done to `org` (an organisation, or an owner's
     /// name) at a system point: the law looks for witnesses. Kinds: `theft`,
@@ -66,6 +71,14 @@ impl World {
     pub(crate) fn law_wake(&self) -> Option<(String, String)> {
         None
     }
+
+    /// The guard (or another person of the law's part) that a ray meets
+    /// first: (metres, `guard:<id>`).
+    pub(crate) fn law_ray(&self, _o: V3, _d: V3, _max: f64, _skip: &str) -> Option<(f64, String)> {
+        None
+    }
+
+    pub(crate) fn law_hit(&mut self, _target: &str, _dmg: i64, _at: V3, _by: &str) {}
 
     pub(crate) fn law_tick(&mut self, _dt: f64) {}
 

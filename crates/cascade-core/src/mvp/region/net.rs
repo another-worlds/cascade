@@ -29,6 +29,11 @@ impl Net {
     }
 }
 
+/// The part's own data for the page (`region().net`).
+pub fn fixed() -> Value {
+    Value::Null
+}
+
 impl World {
     /// Units of a good in a node's stock.
     pub(crate) fn net_stock(&self, node: &str, good: &str) -> f64 {
