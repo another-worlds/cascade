@@ -19,16 +19,15 @@
 
 ## Что нельзя нарушать
 
-- [Правила игры](rules/README.md): BODY и WORLD приняты, DEPTH заморожен как черновик
+- [Правила игры](rules/README.md): BODY (игрок в теле) и WORLD (мир един и не останавливается)
 - [Примеры к правилам](rules/examples/README.md): только пояснения, не спецификация
 - [Решения (ADR)](decisions/README.md): номер, название и статус каждого решения
 
 ## Как устроена игра
 
-- [Видение](vision.md): текущее видение, документы от 11 декабря и решения после них (источник правды с 14 декабря)
-- [Первый день: обучение и визуальный язык](design/first-day-learning.md): предложение Codex; прототип откатан 15 декабря
+- [Видение](vision.md): обещание, столпы, принципы и что строим сейчас; читать перед любой игровой задачей
 - [Тактильный срез](design/tactile-slice.md): что проверено руками (вес, звук, путь от верстака до корабля, интерфейс в мире) и как это входит в игру; одобрен Алексом 15 декабря
-- [Дизайн систем](design/README.md): как работают механики; сейчас слои глубины модуля
+- [Дизайн систем](design/README.md): как работают механики; документы видения от 11 декабря
 - [Словарь](glossary.md): слова видения и имена в коде
 
 ## Мир
@@ -52,7 +51,6 @@
 
 | Документ | Когда размораживаем |
 | --- | --- |
-| [Правила DEPTH](rules/depth.md), [слои глубины](design/module-depth.md) | Когда сыграны три слоя в будке Б-12 |
 | [Лор](lore/README.md) | Когда грейбоксу понадобятся названия и тексты мира |
 
 ## Как проверить
@@ -85,13 +83,13 @@ Claude ниже остаются полными версиями на русск
 
 | Страница | В репозитории |
 | --- | --- |
-| [Каскад: общая картина игры](https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o) | [историческая выжимка](design/vision/historical-summary.md), заменена [vision.md](vision.md) |
+| [Каскад: общая картина игры](https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o) | заменена [vision.md](vision.md) |
 | Концепт-документ, геймдизайн, мир и метанарратив (11 декабря) | перенесены целиком в [design/vision/](design/vision/README.md) |
 | [Cascade: правила мира и примеры к ним](https://claude.ai/artifact/96muu6Qk4TvCvDJtECHzag) | [rules/](rules/README.md) |
 | [Cascade: как встроить правила и примеры в документацию](https://claude.ai/artifact/K4GtJMCviViLZcwPYui4P4) | [ADR 0020](decisions/0020-game-rules-in-the-repository.md), [research](research/2026-12-14-rules-in-the-docs.md) |
 | [Cascade: два базовых правила и практика индустрии](https://claude.ai/artifact/3GbbG4BUmmLmPmAGAsy3v2) | [research](research/2026-12-14-two-rules.md) |
 | [Cascade: глубина слоями](https://claude.ai/artifact/Pi13kDEHwNq2rXFXvYELoD) | [research](research/2026-12-14-depth-in-layers.md) |
-| [Cascade: демонстрация слоёв глубины](https://claude.ai/artifact/7EeUh1qVWGHCP4MGAgkLEA) | [design/module-depth.md](design/module-depth.md), [lore/standard-modules.md](lore/standard-modules.md) |
+| [Cascade: демонстрация слоёв глубины](https://claude.ai/artifact/7EeUh1qVWGHCP4MGAgkLEA) | [lore/standard-modules.md](lore/standard-modules.md) |
 | [Cascade: архитектура документов](https://claude.ai/artifact/88wo36MbvRCMDre6TkpsTZ) | [ADR 0019](decisions/0019-docs-architecture.md), [research](research/2026-12-14-docs-architecture.md), эта карта |
 | [Каскад: идеи 12 декабря и стандарты индустрии](https://claude.ai/artifact/JN3n9yoCHS7BPVkE1awNLj) | [research](research/2026-12-12-ideas.md) |
 | [Cascade: задание Codex на ночь](https://claude.ai/artifact/EEZjGndM9WrAViCgkzvHYr) | [tasks/2026-12-12-codex-overnight.md](tasks/2026-12-12-codex-overnight.md) |

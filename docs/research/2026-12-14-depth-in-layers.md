@@ -2,8 +2,8 @@
 
 Status: research, 2026-12-14. Full Russian text: the Claude page «Cascade:
 глубина слоями», https://claude.ai/artifact/Pi13kDEHwNq2rXFXvYELoD. Led to
-the draft rules DEPTH-1 to DEPTH-3 ([../rules/depth.md](../rules/depth.md))
-and the scheme in [../design/module-depth.md](../design/module-depth.md).
+the draft rules DEPTH-1 to DEPTH-3 ([../rules/depth.md](https://github.com/another-worlds/cascade/blob/3f82f922fd6d6a29d6959545976e9f37362992e8/docs/rules/depth.md))
+and the scheme in [../design/module-depth.md](https://github.com/another-worlds/cascade/blob/3f82f922fd6d6a29d6959545976e9f37362992e8/docs/design/module-depth.md).
 
 ## Findings
 
