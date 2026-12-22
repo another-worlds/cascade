@@ -36,7 +36,7 @@ export function createMapApp(X) {
   const cam = {base: null, cx: 0, cz: 0, k: 1, kT: 1, a: null, pan: null, follow: true, moved: -9};
   let layer = 'traffic', filter = 'all', items = [], itemsKey = '', lastScale = '', sel = -1, itemsT = -9;
   let trans = null, drag = null, snap = null, safe = false, pin = null, here = null;
-  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], tipNow = null, stripW = 620;
+  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620;
   const view = {
     base: null, cx: 0, cz: 0, k: 1, rect: RECT,
     px: (x, z) => [RECT.x + RECT.w / 2 + (x - view.cx) * view.k, RECT.y + RECT.h / 2 + (z - view.cz) * view.k],
@@ -313,8 +313,11 @@ export function createMapApp(X) {
     look();
     if (!here.xz || (here.aboard && game.ship.mode !== MODE.landed)) return;
     if (t.place && t.place === here.place && Math.hypot(t.xz[0] - here.xz[0], t.xz[1] - here.xz[1]) < 600) return;
-    const r = X.routes.find(here.xz, t.xz, {safe});
-    m.route = {to: t, pts: r.pts, len: r.len, eta: X.routes.time(r, X.riding()), off: r.off, roads: r.roads, danger: r.danger, at: 0, foot: X.routes.time(r, null), rover: X.routes.time(r, m.data.vehicles?.rover ?? null)};
+    // The quick way, and the one round the bad roads when there is such a choice.
+    const fast = X.routes.find(here.xz, t.xz), calm = fast.danger >= 2 ? X.routes.find(here.xz, t.xz, {safe: true}) : null;
+    const pair = calm && calm.danger < fast.danger ? [fast, calm] : null, r = pair && safe ? calm : fast;
+    const other = pair && (safe ? fast : calm);
+    m.route = {choice: other ? {safe, len: other.len, ground: other.off > other.len * 0.6, pts: other.pts} : null, to: t, pts: r.pts, len: r.len, eta: X.routes.time(r, X.riding()), off: r.off, roads: r.roads, danger: r.danger, at: 0, foot: X.routes.time(r, null), rover: X.routes.time(r, m.data.vehicles?.rover ?? null)};
   }
   /** Choose a quantum destination: the ship's drive takes it as from its own screen. */
   function quantum(it) {
@@ -343,6 +346,8 @@ export function createMapApp(X) {
   // ---------------------------------------------------------------- drawing: labels and marks
   const free = (r) => r[0] > RECT.x + 6 && r[2] < RECT.x + RECT.w - 6 && r[1] > RECT.y + 8 && r[3] < RECT.y + RECT.h - 8 && !occ.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
   function label(ui, s, x, y, gap, color, {sides = 'rldu', size = T.xs, weight = 600, force = false, back = true} = {}) {
+    // A mark at the very edge or under the controls says nothing of itself.
+    if (force && (off(x, y, -12) || covers.some((o) => x > o[0] && x < o[2] && y > o[1] && y < o[3]))) force = false;
     const w = ui.measure(s, size, weight), h = size;
     const at = {r: [x + gap, y - h * 0.62], l: [x - gap - w, y - h * 0.62], u: [x - w / 2, y - gap - h * 1.12], d: [x - w / 2, y + gap]};
     for (const k of [...sides, ...(force ? ['!'] : [])]) {
@@ -459,7 +464,11 @@ export function createMapApp(X) {
   }
   function drawRoute(c, p, tp) {
     if (m.route && cam.base === 'district') {
-      const pts = m.route.pts, i0 = m.route.at ?? 0, st = Math.max(1, Math.floor(1.5 / (view.k * 8)));
+      const pts = m.route.pts, i0 = m.route.at ?? 0, st = Math.max(1, Math.floor(1.5 / (view.k * 8))), other = m.route.choice?.pts;
+      if (other) {
+        c.beginPath(); other.forEach((q0, i) => { if (i % st && i !== other.length - 1) return; const q = view.px(...q0); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); });
+        c.lineJoin = c.lineCap = 'round'; c.strokeStyle = alpha(C.route, 0.5); c.lineWidth = 4; c.setLineDash([3, 11]); c.stroke(); c.setLineDash([]);
+      }
       const a = p ? view.px(p[0], p[1]) : view.px(...pts[i0]);
       c.lineJoin = c.lineCap = 'round'; c.beginPath(); c.moveTo(a[0], a[1]);
       for (let i = i0 + 1; i < pts.length; i++) if ((i - i0) % st === 0 || i === pts.length - 1) { const q = view.px(...pts[i]); c.lineTo(q[0], q[1]); }
@@ -535,7 +544,7 @@ export function createMapApp(X) {
       for (let i = step; i < r.pts.length - step; i += Math.max(3, step >> 1)) {
         const a = view.px(...r.pts[i - step]), b = view.px(...r.pts[i + step]), q = view.px(...r.pts[i]);
         if (off(a[0], a[1], -30) || off(b[0], b[1], -30)) continue;
-        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, hx = w / 2 * Math.abs(b[0] - a[0]) / L + 14, hy = w / 2 * Math.abs(b[1] - a[1]) / L + 24;
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, hx = w / 2 * Math.abs(b[0] - a[0]) / L + 14, hy = w / 2 * Math.abs(b[1] - a[1]) / L + 32;
         const box = [q[0] - hx, q[1] - hy, q[0] + hx, q[1] + hy];
         if (!free(box)) continue;
         const bend = Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) / L;
@@ -547,7 +556,7 @@ export function createMapApp(X) {
       if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
       c.save(); c.translate(best.q[0], best.q[1]); c.rotate(ang);
       ui.font(T.xs, 500); c.textAlign = 'center'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = 'rgba(6,16,22,0.9)';
-      c.strokeText(r.name, 0, -11); c.fillStyle = '#a9c0ca'; c.fillText(r.name, 0, -11);
+      c.strokeText(r.name, 0, -20); c.fillStyle = '#a9c0ca'; c.fillText(r.name, 0, -20); // clear of the trucks on it
       c.restore();
       occ.push(best.box);
     }
@@ -651,6 +660,13 @@ export function createMapApp(X) {
       ui.text(t.name, x + 52, y + 35, T.xs, C.text, {weight: 650, max: w - 134 - dw});
       ui.text(d, x + w - 62, y + 35, T.xs, C.soft, {align: 'right', weight: 550});
     });
+    const ch = m.route?.choice;
+    if (ch && scale() === 'district') {
+      const s = ch.safe ? `Дорогой ${fmt(ch.len)}, но опасно` : `Безопаснее ${ch.ground ? 'по грунту' : 'в обход'}: ${fmt(ch.len)}`, cw = ui.measure(s, T.xs, 600) + 74, cy = y + 58, ic = ch.safe ? 'danger' : 'shield', col = ch.safe ? C.amber : C.green;
+      const on = ui.hot({id: 'target:way', x, y: cy, w: cw, h: 46, onPress: () => { safe = !safe; route(); X.sfx('select'); X.dirty(); }, hint: s});
+      ui.rect(x, cy, cw, 46, on ? '#123b49' : GLASS, 9); ui.frame(x, cy, cw, 46, on ? col : alpha(col, 0.5), 1.5, 9);
+      icon(ui.ctx, ic, x + 28, cy + 23, 27, col, 2); ui.text(s, x + 52, cy + 33, T.xs, on ? C.text : C.soft, {weight: 600});
+    }
     const hv = ui.hot({id: 'target:clear', x: x + w - 50, y: y + 3, w: 46, h: 44, onPress: () => clearTarget(), hint: 'снять цель'});
     icon(ui.ctx, 'cross', x + w - 27, y + 25, 24, hv ? C.text : C.dim, 2.4);
   }
@@ -796,9 +812,10 @@ export function createMapApp(X) {
     // What lies over the map (the chips, the buttons, the strip, the layers, the scale) is taken for the labels.
     const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
     occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + 188]];
-    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + 140]);
+    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + (m.route?.choice && sc === 'district' ? 198 : 140)]);
     if (sc === 'district') occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]);
     if (sc !== 'system') occ.push([R1 - 190, B1 - 62, R1, B1]);
+    covers = occ.slice();
     c.save(); c.beginPath(); c.rect(RECT.x, RECT.y, RECT.w, RECT.h); c.clip();
     ui.hot({id: 'map', ...RECT, onPress: () => { drag = {moved: 0}; }, hint: ''});
     if (cam.base === 'system') drawSystem(ui); else drawSurface(ui);

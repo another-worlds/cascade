@@ -7,6 +7,8 @@ export function build() {
   const G = 70;
   const P = new Place('farm', 'Оранжереи', {flat: 170, radius: 166, spawn: [0, 0, 58]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
+  P.pave([-32, -12, 66, 52], [-8, 52, 44, 61], [-8, 61, 14, 71]);
+  P.portal('gate_board', 63, {x: 0, w: 7.4, side: 1});
 
   P.building('row', {box: [-28, -26, 52, -12], h: 5.4, style: 'farm'}, {
     packing: {box: [-27.4, -25.4, -4, -13], h: 4.2, name: 'Фасовка'},
@@ -34,12 +36,12 @@ export function build() {
     P.solid('sill', [cx - hw - 0.4, 0, z0 - 0.4], [cx + hw + 0.4, 0.9, z0], {id: `${id}_e`, style: 'sill'});
     P.solid('glass', [cx - hw - 0.4, 0.9, z0], [cx - hw, 4.6, z1], {id: `${id}_gl`, style: 'vault', hidden: true});
     P.solid('glass', [cx + hw, 0.9, z0], [cx + hw + 0.4, 4.6, z1], {id: `${id}_gr`, style: 'vault', hidden: true});
-    P.solid('glass', [cx - hw - 0.4, 0.9, z0 - 0.4], [cx + hw + 0.4, 7, z0], {id: `${id}_ge`, style: 'vault', hidden: true});
-    P.solid('glass', [cx - hw - 0.4, 6.4, z0], [cx + hw + 0.4, 7.2, z1 - 0.02], {id: `${id}_top`, style: 'vault', hidden: true});
-    P.solid('glass', [cx - hw - 0.4, 5.4, z1 - 0.3], [cx + hw + 0.4, 7, z1], {id: `${id}_gs`, style: 'vault', hidden: true});
-    P.deco('vault', {id, x: cx, z: [z0, z1], hw, sill: 0.9, h: 7});
-    P.room(id, 'vault', [cx - hw, 0, z0], [cx + hw, 6.4, z1], {name: `Оранжерея ${i + 1}`});
-    P.zone('air', `${id}_air`, [cx - hw, 0, z0], [cx + hw, 6.4, z1]);
+    P.solid('glass', [cx - hw - 0.4, 0.9, z0 - 0.4], [cx + hw + 0.4, 9.6, z0], {id: `${id}_ge`, style: 'vault', hidden: true});
+    P.solid('glass', [cx - hw - 0.4, 9, z0], [cx + hw + 0.4, 9.8, z1 - 0.02], {id: `${id}_top`, style: 'vault', hidden: true});
+    P.solid('glass', [cx - hw - 0.4, 5.4, z1 - 0.3], [cx + hw + 0.4, 9.6, z1], {id: `${id}_gs`, style: 'vault', hidden: true});
+    P.deco('vault', {id, x: cx, z: [z0, z1], hw, sill: 0.9, h: 9.6});
+    P.room(id, 'vault', [cx - hw, 0, z0], [cx + hw, 9, z1], {name: `Оранжерея ${i + 1}`});
+    P.zone('air', `${id}_air`, [cx - hw, 0, z0], [cx + hw, 9, z1]);
     P.floor(`${id}_floor`, cx - hw, z0, cx + hw, z1, 0, {in: id});
     // Beds in three rows, two halves each with a cross way in the middle.
     for (const [j, dx] of [-4.9, 0, 4.9].entries()) for (const [k, [a, b]] of [[-86, -59], [-55.6, -31]].entries()) {

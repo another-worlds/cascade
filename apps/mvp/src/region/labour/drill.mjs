@@ -7,7 +7,7 @@
 // moon arcs, and the chunk that falls by the moon's gravity.
 import * as THREE from 'three';
 import {add, sub, mad, dot, dist, norm, cross, clamp} from '../../game/math.mjs';
-import {Build, M, lamp, Screen, plate, Motes, ORES, oreMat, chunkMesh, noise2, rng, seedOf} from './kit.mjs';
+import {Build, M, lamp, Screen, plate, Motes, ORES, oreMat, oreGeometry, chunkMesh, noise2, rng, seedOf} from './kit.mjs';
 
 /** Metres from the eyes to the rock that the bar reaches. */
 const REACH = 2.45;
@@ -16,7 +16,7 @@ const SEE = 5;
 /** Seconds between the reports of the bit. */
 const EVERY = 1 / 15;
 /** The tool's grip in the camera's frame at rest, and the nose before it. */
-const REST = [0.205, -0.235, -0.33];
+const REST = [0.205, -0.235, -0.33], LOW = [0.27, -0.5, -0.2];
 const NOSE = 0.46;
 
 // ---------------------------------------------------------------- the tool
@@ -381,7 +381,7 @@ export function createDrill(R, L) {
   const sparks = new Motes(fx, 260, {size: 0.022, glow: true});
   const dust = new Motes(fx, 220, {size: 0.085, glow: false});
   const crumbs = [];
-  for (let i = 0; i < 14; i++) { const m = chunkMesh({good: 'ore_fe', id: `c${i}`, g: 60 + 40 * (i % 4)}); m.visible = false; fx.add(m); crumbs.push({m, t: 9, v: [0, 0, 0], p: [0, 0, 0], w: 0}); }
+  for (let i = 0; i < 14; i++) { const m = chunkMesh({good: 'ore_fe', id: `c${i}`, g: 90 + 60 * (i % 4)}); m.children[0].scale.multiplyScalar(0.62); m.visible = false; fx.add(m); crumbs.push({m, t: 9, v: [0, 0, 0], p: [0, 0, 0], w: 0}); }
   const flying = []; // {id, mesh, p, v, to, t, rest}
   L.flying = flying;
   let fxFace = null;
@@ -444,7 +444,7 @@ export function createDrill(R, L) {
     crumbs.forEach((q, i) => {
       const a = i * 2.4 + 1, k = l.r * (0.4 + 0.5 * Math.random());
       q.p = [e.u + Math.cos(a) * k, e.v + Math.sin(a) * k, 0.12]; q.v = [Math.cos(a) * 0.35, 0.2 + Math.random() * 0.5, 0.35 + Math.random() * 0.7]; q.t = 0; q.w = 2 + Math.random() * 5;
-      q.m.children[0].material = oreMat(F.good);
+      q.m.children[0].material = oreMat(F.good); q.m.children[0].geometry = oreGeometry(F.good, i % 4);
       q.m.visible = true;
     });
     // The chunk itself: from the wall to where the core laid it.
@@ -490,14 +490,17 @@ export function createDrill(R, L) {
     // Faces near the eyes: built one a frame, looked at again when the core's rev moves.
     lookT -= dt;
     let built = 0;
+    D.vein = false;
     for (const F of faces) {
       const d = dist(F.sys, eye);
+      if (d < 6.5) D.vein = true;
       if (F.group) F.group.visible = d < 160;
       if (d > 90 || built) continue;
       const rev = R.st.labour?.veins?.[F.key]?.rev ?? 0;
       if (!F.group || (F.rev !== rev && lookT <= 0)) { look(F); built++; lookT = 0.25; }
     }
     D.held = holds() && !g.seated && !g.pose;
+    D.up += clamp((D.held ? 1 : 0) - D.up, -dt * 4, dt * 3.4);
     D.aim = D.held ? gaze() : null;
     const near = D.aim && D.aim.t <= REACH;
     const want = !!(D.held && trigger() && near);
@@ -580,7 +583,7 @@ export function createDrill(R, L) {
       const word = !ore ? 'НАВЕДИТЕ' : !l ? 'ПОРОДА' : e >= burst - 8 ? 'СБРОСЬ' : hot ? 'ГОРЯЧО' : ok ? 'ДЕРЖИ' : D.on ? 'ЖМИ' : l && seam > 0.5 ? 'ШОВ' : 'КУСОК';
       ui.text(word, cx, 312, 44, col, {align: 'center', weight: 800});
       // The pressure and how far the lump has cracked.
-      const bar = (x, k, c, t) => { ui.rect(x, 66, 54, 196, '#14242c', 8); const h = 196 * clamp(k, 0, 1); if (h > 3) ui.rect(x, 66 + 196 - h, 54, h, c, 8); ui.text(t, x + 27, 300, 27, COL.dim, {align: 'center', weight: 700}); };
+      const bar = (x, k, c, t) => { ui.rect(x, 66, 54, 196, '#14242c', 8); const h = 196 * clamp(k, 0, 1); if (h > 3) ui.rect(x, 66 + 196 - h, 54, h, c, 8); ui.text(t, x + 27, 296, 22, COL.dim, {align: 'center', weight: 700}); };
       bar(346, D.power, COL.cyan, 'НАЖИМ'); bar(438, G?.k ?? l?.k ?? 0, COL.orange, 'СКОЛ');
       ui.text(String(Math.round(D.power * 100)), 373, 50, 32, COL.cyan, {align: 'center', weight: 700});
       if (seam > 0.5) { ui.rect(400, 12, 104, 40, COL.green, 8); ui.text('ШОВ', 452, 43, 32, '#06210f', {align: 'center', weight: 800}); }
@@ -592,15 +595,19 @@ export function createDrill(R, L) {
   const vA = new THREE.Vector3(), vG = new THREE.Vector3(REST[0], REST[1], REST[2]), qT = new THREE.Quaternion(), mT = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
   const pose = {p: new THREE.Vector3(...REST), q: new THREE.Quaternion()};
   const restQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0.13, 0.05));
+  const lowQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75, 0.1, 0.08));
+  const lerp = (a, b, k) => a + (b - a) * k;
   const inv = new THREE.Quaternion();
   function draw(eye, camQ, dt) {
-    D.up += clamp((D.held ? 1 : 0) - D.up, -dt * 4, dt * 3.4);
+    // With no vein about it hangs low by the leg and leaves the view free.
+    D.low = (D.low ?? 1) + clamp((D.vein ? 0 : 1) - (D.low ?? 1), -dt * 3, dt * 2.4);
+    const lowK = D.low * D.low * (3 - 2 * D.low);
     const show = D.up > 0.01 && !g.seated;
     tool.group.visible = show;
     if (show) {
       const a = D.aim;
       let len_ = 0.6;
-      vG.set(...REST); qT.copy(restQ);
+      vG.set(lerp(REST[0], LOW[0], lowK), lerp(REST[1], LOW[1], lowK), lerp(REST[2], LOW[2], lowK)); qT.copy(restQ).slerp(lowQ, lowK);
       if (a && a.t < SEE) {
         // The nose turns to the point under the gaze; the bar runs out to it.
         const l = a.lump, z = l ? domeAt(l, a.u - l.u, a.v - l.v) : 0.08;

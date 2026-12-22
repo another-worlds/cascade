@@ -1,5 +1,383 @@
-// The sorting line at «Перевал» (GAMEPLAY.md, the story «Смена на Перевале»).
+// The sorting line of «Перевал» (GAMEPLAY.md, the story «Смена на Перевале»):
+// real parcels ride in on the rollers, pass the scanner, stop on the scales
+// at the light and wait for a hand: a button of the console sends them on (the
+// arm over the table pushes them to belt А or В, Б goes straight), the odd
+// ones are taken in both hands and carried to a belt or to the table of
+// returns. Every parcel, count and credit is the core's
+// (`region_state().shift.line`); this part draws them and asks by acts at the
+// touched point (`shift_start`, `shift_send`, `shift_grab`, `shift_place`).
+// What does not move is built in region/sorter-body.mjs.
+import * as THREE from 'three';
+import {dist} from '../game/math.mjs';
+import {FONT} from '../places.mjs';
+import {ease, clamp, num} from './machine.mjs';
+import {sorterBody, sorterParts, SIZES, LANES, TOP, labelGeo, labelMat} from './sorter-body.mjs';
+
+const TURN_IN = 2.3, TURN_OUT = 1.9; // the way over the turntable, as in the core
+const MAX = 18;
+const K = ['a', 'b', 'c'];
+const kg = (g) => num(g / 1000, 1);
+
 export function createSorter(R) {
-  void R;
-  return null;
+  const {g, view} = R;
+  const d = R.data.shift?.line;
+  const built = d && view.built[d.place];
+  if (!built) return null;
+  const root = built.group.getObjectByName('detail') ?? built.group;
+  const group = new THREE.Group();
+  group.name = 'sorter';
+  root.add(group);
+  const F = () => R.frameOf(d.place);
+  const B = d.belts, T = d.table;
+  const nodes = Object.fromEntries((R.data.nodes ?? []).map((n) => [n.id, n]));
+  const short = (id) => nodes[id]?.short ?? id;
+  const at = (k, l, side = 0, y = 0) => { const b = B[k]; return [b.from[0] + b.dir[0] * l - b.dir[2] * side, y, b.from[2] + b.dir[2] * l + b.dir[0] * side]; };
+  const along = (k) => (B[k].dir[0] ? 'x' : 'z');
+  const gx = d.turn[0], gz = d.turn[2], zs = B.in.from[2] - d.stop, sz = B.in.from[2] - d.scan;
+  const body = sorterBody({d, group, at, along, short, K});
+  const {caps, SC} = body;
+  const {rubber, arm, paddle, screen, scale, curtain, veil, lamps, boxes} = sorterParts({d, group, at, K, MAX, SC, zs, sz, gx, gz});
+
+  const slots = [...Array(MAX)].map((_, i) => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 304;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const mesh = new THREE.Mesh(labelGeo(0), labelMat(tex));
+    mesh.name = 'sorter-label'; mesh.visible = false; mesh.renderOrder = 1; group.add(mesh);
+    return {i, cv, tex, mesh, id: null, key: '', size: 0, p: new THREE.Vector3(), s0: 0, t0: 0, v: 0, at: '', wet: 0, d: null, open: null, to: null};
+  });
+
+  /** The label as it is printed: where to, what, how much. */
+  function drawLabel(o, p) {
+    const gg = o.cv.getContext('2d'), W = 512, H = 304;
+    gg.clearRect(0, 0, W, H);
+    gg.save();
+    if (p.kind === 'torn' && !p.open) {
+      // Torn across: what is left holds no address.
+      gg.beginPath(); gg.moveTo(0, 0); gg.lineTo(210, 0);
+      for (const q of [[190, 40], [226, 74], [178, 108], [214, 150], [170, 186], [204, 226], [150, 262], [176, 304]]) gg.lineTo(...q);
+      gg.lineTo(0, H); gg.closePath(); gg.clip();
+    }
+    gg.fillStyle = '#fbfcfc'; gg.beginPath(); gg.roundRect(0, 0, W, H, 14); gg.fill();
+    gg.fillStyle = '#14181c'; gg.fillRect(0, 0, W, 46);
+    gg.fillStyle = '#ffffff'; gg.font = `700 32px ${FONT}`; gg.textBaseline = 'middle'; gg.textAlign = 'left'; gg.fillText('КУДА', 18, 25);
+    gg.textAlign = 'right'; gg.fillText('ПЕРЕВАЛ', W - 18, 25);
+    gg.fillStyle = '#14181c'; gg.textAlign = 'center';
+    const name = (p.to ?? 'КУП').toUpperCase(); let px = 128; gg.font = `800 ${px}px ${FONT}`;
+    const w = gg.measureText(name).width; if (w > W - 30) gg.font = `800 ${px * (W - 30) / w}px ${FONT}`;
+    gg.fillText(name, W / 2, 122);
+    gg.textAlign = 'left'; gg.font = `600 40px ${FONT}`; gg.fillText(p.good ?? '', 18, 212);
+    gg.textAlign = 'right'; gg.font = `800 50px ${FONT}`; gg.fillText(`${kg(p.label_g)} кг`, W - 18, 212);
+    for (let x = 18, i = 0; x < W - 20; i++) { const b = 3 + ((p.id * 7 + i * 13) % 5) * 1.7; if (i % 2 === 0) gg.fillRect(x, 246, b, 44); x += b; }
+    if (p.back) { gg.fillStyle = 'rgba(216,54,38,0.94)'; gg.translate(W / 2, 178); gg.rotate(-0.12); gg.fillRect(-W, -30, W * 2, 58); gg.fillStyle = '#ffffff'; gg.textAlign = 'center'; gg.font = `800 48px ${FONT}`; gg.fillText('ВЕРНУЛАСЬ', 0, 1); }
+    gg.restore();
+    o.tex.needsUpdate = true;
+  }
+
+  // ------------------------------------------------------------- the state
+  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, flash: 0, beeped: new Set(), lastT: -1, lamp: {a: 0, b: 0, c: 0}};
+  const v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  let live = false, focus = null;
+  const sizeOf = (p) => (p.heavy ? 2 : p.g > 9000 ? 1 : 0);
+  /** Where a parcel stands: metres of the place. */
+  function whereIs(p, l, out) {
+    if (p.at === 'in') return out.set(gx, TOP, B.in.from[2] - l);
+    if (p.at === 'turn') {
+      const a = clamp(l / TURN_IN), c = clamp((l - TURN_IN) / TURN_OUT), b = B[p.dest ?? 'b'];
+      const z = zs + (gz - zs) * a;
+      return out.set(gx + (b.from[0] + b.dir[0] * 0.3 - gx) * c, TOP, z + (b.from[2] + b.dir[2] * 0.3 - gz) * c);
+    }
+    if (B[p.at]) return out.set(B[p.at].from[0] + B[p.at].dir[0] * l, TOP, B[p.at].from[2] + B[p.at].dir[2] * l);
+    return out.set(0, -20, 0);
+  }
+  /** The first one read that has no road yet, and the one behind it. */
+  function current(l) {
+    const q = l.parcels.filter((p) => p.at === 'in' && !p.dest).sort((a, b) => b.s - a.s);
+    st.now = q[0]?.scanned ? q[0] : null;
+    st.next = st.now && q[1]?.scanned ? q[1] : null;
+  }
+  const inHand = () => { const p = R.st.person; return p?.hands?.id ? p.hands : p?.hand?.id ? p.hand : null; };
+  const held = () => { const h = inHand(); return h ? st.l?.parcels.find((p) => p.at === 'hands' && p.thing === h.id) ?? null : null; };
+  const isPrize = () => { const h = inHand(); return !!h && h.id === st.l?.prize; };
+  const laneOf = (to) => K.find((k) => B[k].to.some((id) => short(id) === to));
+  const offMass = (p) => Math.abs(p.g - p.label_g) > 400;
+
+  function drawScreen(l) {
+    screen.paint((gg, W, H) => {
+      const text = (t, x, y, px, c, align = 'left', max = 0, w = 700) => { gg.font = `${w} ${px}px ${FONT}`; if (max) { const m = gg.measureText(t).width; if (m > max) gg.font = `${w} ${px * max / m}px ${FONT}`; } gg.fillStyle = c; gg.textAlign = align; gg.textBaseline = 'middle'; gg.fillText(t, x, y); };
+      gg.fillStyle = '#08141b'; gg.fillRect(0, 0, W, H);
+      gg.fillStyle = '#10303c'; gg.fillRect(0, 0, W, 104);
+      if (l.stage === 'work') {
+        text(`${l.ok} из ${l.norm}`, 36, 54, 72, '#ffffff');
+        for (let i = 0; i < l.norm; i++) { gg.fillStyle = i < l.ok ? '#5fe08a' : '#1d4654'; gg.fillRect(360 + i * 36, 30, 28, 46); }
+        text(`${num(l.due, 0)} кр`, W - 36, 54, 72, '#5fe08a', 'right');
+        const p = st.now;
+        if (p) {
+          const off = offMass(p);
+          if (p.kind === 'torn' && !p.to) {
+            text('ЯРЛЫК ПОРВАН', W / 2, 262, 170, '#ffb53d', 'center', W - 80, 800);
+            text('возьмите в руки: второй ярлык под клапаном', W / 2, 428, 76, '#eaf6ff', 'center', W - 80);
+          } else {
+            text((p.to ?? '').toUpperCase(), W / 2, 256, 210, '#ffffff', 'center', W - 80, 800);
+            text(p.good ?? '', 60, 428, 76, '#9fb4bf', 'left', 560);
+            text(`ярлык ${kg(p.label_g)} кг`, W / 2 + 60, 428, 72, '#eaf6ff', 'center');
+            text(`весы ${kg(p.g)} кг`, W - 60, 428, 72, off ? '#ff6a4e' : '#5fe08a', 'right');
+          }
+          if (p.kind === 'leak') text('ТЕЧЬ · на стол возврата, руками', W / 2, 546, 84, '#ff6a4e', 'center', W - 80);
+          else if (off) text('МАССА НЕ СХОДИТСЯ · на стол возврата', W / 2, 546, 84, '#ff6a4e', 'center', W - 80);
+          else if (p.heavy) text('тяжёлая: двигает только лента', W / 2, 546, 68, '#7f98a4', 'center', W - 80);
+          else if (st.next) text(`следом: ${st.next.to ?? 'ярлык порван'}`, W / 2, 546, 68, '#7f98a4', 'center', W - 80);
+        } else text('ждём посылку от сканера', W / 2, 300, 96, '#6d8793', 'center', W - 80);
+        const fresh = l.last && g.t - l.last.t < 5;
+        if (fresh) { gg.fillStyle = l.last.ok ? '#154a2b' : '#5a1f18'; gg.fillRect(0, H - 112, W, 112); text(l.last.text, W / 2, H - 54, 76, '#ffffff', 'center', W - 80); } else if (l.bad) text(`ошибок: ${l.bad}`, W / 2, H - 54, 66, '#ff9a86', 'center'); else text('без ошибок', W / 2, H - 54, 66, '#5d7480', 'center');
+      } else if (l.stage === 'done') {
+        text('НОРМА СДЕЛАНА', 36, 54, 72, '#5fe08a');
+        text(`${num(l.due, 0)} кр`, W / 2, 290, 230, '#ffffff', 'center', 0, 800);
+        text(l.clean ? 'чистая смена: премия внутри' : `ошибок: ${l.bad}`, W / 2, 470, 82, l.clean ? '#5fe08a' : '#ffb53d', 'center');
+        text('расчёт: доска нарядов в проходной', W / 2, 600, 76, '#eaf6ff', 'center', W - 80);
+      } else {
+        text('ПОСТ СОРТИРОВКИ', 36, 54, 72, '#4fd6ff');
+        text(`Смена: ${l.norm} посылок`, W / 2, 230, 140, '#ffffff', 'center', W - 80, 800);
+        text(`${d.pay} кр за верную · руками ${d.pay_hand} · без ошибок +${d.clean}`, W / 2, 400, 76, '#eaf6ff', 'center', W - 80);
+        text('зелёная кнопка — начать', W / 2, 570, 84, '#5fe08a', 'center', W - 80);
+      }
+    });
+  }
+  function redraw(l) {
+    const p = st.now, fresh = l.last && g.t - l.last.t < 5 ? l.last.t : 0;
+    const key = [l.stage, l.ok, l.bad, l.due, p?.id, p?.to, st.next?.id, fresh].join('|');
+    if (key !== st.key) { st.key = key; drawScreen(l); }
+    // The scales: what stands on the deck.
+    const on = l.parcels.find((x) => x.at === 'in' && Math.abs(x.s - d.stop) < 0.35), sk = on ? `${on.id}` : '-';
+    if (sk !== st.scaleKey) {
+      st.scaleKey = sk;
+      scale.paint((gg, W, H) => { gg.fillStyle = '#0a1210'; gg.fillRect(0, 0, W, H); gg.fillStyle = !on ? '#3d5a4b' : offMass(on) ? '#ff6a4e' : '#5fe08a'; gg.font = `700 ${H * 0.72}px ${FONT}`; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.fillText(on ? `${kg(on.g)} кг` : '0,0 кг', W / 2, H * 0.55); });
+      if (on) R.sfx('soft', {gain: 0.35, at: F().toSys([gx, 1, zs])});
+    }
+  }
+
+  // --------------------------------------------------------- what is touched
+  const RECT = {in: [5.36, 6.64, -31.5, -10.2], a: [-15, 4.3, -33.84, -32.56], b: [5.36, 6.64, -53, -34.9], c: [7.7, 16, -33.84, -32.56], table: [-1.8, 0.6, -29.8, -28.6]};
+  /** The point of a belt or of the table under the gaze. */
+  function under() {
+    const {eye, dir} = R.eyeDir(), f = F(), e = f.toLocal(eye), v = f.toLocal([eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]]).map((x, i) => x - e[i]);
+    let best = null;
+    if (v[1] > -0.02) return null;
+    for (const [k, [x0, x1, z0, z1]] of Object.entries(RECT)) {
+      const h = k === 'table' ? T[1] : TOP, q = (h - e[1]) / v[1];
+      if (q < 0.1 || q > 4) continue;
+      const x = e[0] + v[0] * q, z = e[2] + v[2] * q, m = 0.25;
+      if (x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m) continue;
+      const p = [clamp(x, x0, x1), h, clamp(z, z0, z1)];
+      if (k !== 'table') { if (along(k) === 'z') p[0] = B[k].from[0]; else p[2] = B[k].from[2]; }
+      const sys = f.toSys(p), far = dist(sys, eye);
+      if (far < 2.5 && (!best || far < best.far)) best = {kind: 'spot', to: k, p: sys, r: 0.3, reach: 2.5, far};
+    }
+    return best;
+  }
+  /** Who a parcel or the pay goes through: a face within an arm. */
+  function people(l) {
+    const out = [];
+    const add = (kind, place, id) => { const x = R.spot(place, id); if (x) out.push({kind, p: R.frameOf(place).toSys([x.spot.pos[0], (x.spot.pos[1] ?? 0) + 1.35, x.spot.pos[2]]), r: 0.45, reach: 2.5}); };
+    if (isPrize()) { add('giveback', 'hub', 'hub_parcel_man'); add('fence', 'raiders', 'raiders_fence'); }
+    if (l.stage === 'done') add('pay', 'hub', 'hub_clerk');
+    return out;
+  }
+  function targets(l) {
+    const f = F(), out = people(l);
+    if (!live || held()) return out;
+    if (l.stage === 'free' || l.stage === 'taken') out.push({kind: 'start', p: f.toSys(caps.start.at), r: 0.12, reach: 2.5});
+    if (l.stage !== 'work') return out;
+    for (const k of K) out.push({kind: 'send', k, p: f.toSys(caps[k].at), r: 0.15, reach: 2.5});
+    if (!R.st.person?.hands?.id) for (const o of slots) if (o.id != null && o.d && ['in', 'a', 'b', 'c'].includes(o.at) && o.d.verdict !== true) out.push({kind: 'parcel', id: o.id, d: o.d, p: f.toSys([o.p.x, o.p.y + 0.22, o.p.z]), r: 0.32, reach: 2.45});
+    return out;
+  }
+
+  function press(code) {
+    if (code !== 'KeyE' || !focus || !st.l) return false;
+    const t = focus, l = st.l, snd = (n, o = {}) => R.sfx(n, {gain: 0.7, at: t.p, ...o});
+    const deny = () => snd('ui', {kind: 'deny'});
+    switch (t.kind) {
+      case 'start': {
+        caps.start.down = 1;
+        const r = R.act('shift_start', {}, t.p);
+        if (r.ok) { snd('clunk'); snd('machine', {delay: 0.1, gain: 0.8}); R.toast('Смена началась', `читайте ярлык и жмите ленту: ${l.norm} посылок`, 5); } else deny();
+        return true;
+      }
+      case 'send': {
+        caps[t.k].down = 1;
+        const r = R.act('shift_send', {to: t.k}, t.p);
+        if (r.ok) { snd('clunk', {gain: 0.6}); snd('relay', {gain: 0.4, delay: 0.05}); } else deny();
+        return true;
+      }
+      case 'parcel': {
+        const r = R.act('shift_grab', {parcel: t.id}, t.p);
+        if (r.ok) { snd('soft', {gain: 0.9}); R.hands?.play?.('take', {target: t.p, two: true}); } else deny();
+        return true;
+      }
+      case 'spot': {
+        const r = R.act('shift_place', {to: t.to, pos: t.p}, t.p);
+        if (r.ok) { snd('clunk', {gain: 0.5}); R.hands?.play?.('put', {target: t.p, two: true}); if (t.to === 'table') snd('ui', {kind: r.right ? 'confirm' : 'deny'}); } else deny();
+        return true;
+      }
+      case 'giveback': { const r = R.act('shift_return', {}, t.p); if (r.ok) { snd('ui', {kind: 'confirm'}); R.toast('Посылка вернётся хозяину', 'доверие «Перевала» выросло', 5); } return true; }
+      case 'fence': { const r = R.act('shift_fence', {}, t.p); if (r.ok) snd('ui', {kind: 'confirm'}); return true; }
+      case 'pay': { const r = R.act('shift_pay', {job: 'sort'}, t.p); if (r.ok) snd('ui', {kind: 'confirm'}); return true; }
+      default: return false;
+    }
+  }
+  const HINT = {
+    start: (l) => ['Пост сортировки', `E — начать смену: ${l.norm} посылок`],
+    send: (l, t) => { const p = st.now, b = B[t.k]; return [`Лента ${b.mark} · ${b.road}`, !p ? 'сканер ещё читает' : p.to ? `E — отправить: ${p.to}` : 'ярлык порван: сначала прочтите в руках']; },
+    parcel: (l, t) => { const p = t.d; return p.heavy ? [`${p.to ?? 'Ярлык порван'} · ${kg(p.g)} кг`, 'тяжёлая: двигает только лента'] : [p.to ? `${p.to} · ${kg(p.label_g)} кг` : 'Ярлык порван', p.at !== 'in' ? 'E — снять с ленты' : p.kind === 'leak' ? 'течёт · E — взять и отнести на стол' : 'E — взять в руки']; },
+    spot: (l, t) => { const p = held(); if (t.to === 'table') return ['Стол возврата', 'E — положить']; if (t.to === 'in') return ['Ролики к весам', 'E — положить обратно']; return [`Лента ${B[t.to].mark} · ${B[t.to].road}`, laneOf(p?.to) === t.to ? 'E — положить' : `E — положить · «${p?.to}» едет не отсюда`]; },
+    giveback: () => ['Тим Рохо: посылка без ярлыка', 'E — вернуть'],
+    fence: () => ['Мадам Зейн берёт такие', `E — продать за ${d.prize.fence} кр`],
+    pay: (l) => [`Вера Лис: расчёт ${num(l.due, 0)} кр`, 'E — получить'],
+  };
+  function prompt() {
+    const l = st.l;
+    if (!l) return null;
+    if (focus) return HINT[focus.kind]?.(l, focus) ?? null;
+    const p = held();
+    if (!p) return null;
+    return [`В руках: ${p.to} · ${kg(p.g)} кг`, p.kind === 'mass' || p.kind === 'leak' ? 'на стол возврата' : `лента ${B[laneOf(p.to)]?.mark ?? '?'} или обратно на ролики`];
+  }
+
+  // -------------------------------------------------------------- each frame
+  /** A new word of the core: every parcel has its slot. */
+  function take(l) {
+    const ids = new Set(l.parcels.map((p) => p.id));
+    for (const o of slots) if (o.id != null && !ids.has(o.id)) { o.id = null; o.d = null; o.mesh.visible = false; o.key = ''; o.at = ''; o.open = null; }
+    for (const p of l.parcels) {
+      let o = slots.find((x) => x.id === p.id);
+      const fresh = !o;
+      if (!o) { o = slots.find((x) => x.id == null); if (!o) continue; o.id = p.id; o.at = ''; }
+      // A torn label is read once in the hands: the inner one stays out.
+      if (p.at === 'hands' && p.kind === 'torn') { o.open = p.id; o.to = p.to; }
+      p.open = o.open === p.id;
+      if (p.open && !p.to) p.to = o.to;
+      const dt = g.t - o.t0, moved = o.at !== p.at;
+      o.v = !moved && dt > 0.02 ? clamp((p.s - o.s0) / dt, 0, 3) : p.at === 'in' ? l.speed : p.at === 'turn' ? 2 : p.v;
+      if (moved && !fresh) {
+        const here = F().toSys([o.p.x, 1, o.p.z]);
+        if (p.at === 'turn') R.sfx('puff', {gain: 0.35, at: here}); else if (o.at === 'turn') R.sfx('clunk', {gain: 0.35, at: here});
+      }
+      const jumped = fresh || (moved && ['hands', 'back', 'table'].some((x) => x === o.at || x === p.at));
+      o.at = p.at; o.s0 = p.s; o.t0 = g.t; o.d = p; o.size = sizeOf(p);
+      if (jumped) { if (p.at === 'table') { const i = slots.filter((x) => x.id != null && x.at === 'table' && x !== o).length; o.p.set(T[0] + 0.75 - (i % 3) * 0.62, T[1] + 0.005, T[2] + 0.02); } else whereIs(p, p.s, o.p); }
+      const key = [p.id, p.to, p.back, p.open, o.size].join('|');
+      if (key !== o.key) { o.key = key; drawLabel(o, p); o.mesh.geometry = labelGeo(o.size); }
+    }
+    current(l);
+    const last = l.last;
+    if (last && last.t !== st.lastT) {
+      if (st.lastT >= 0) {
+        const p = l.parcels.find((x) => x.id === last.parcel), k = p && K.includes(p.at) ? p.at : null;
+        if (k) st.lamp[k] = last.ok ? 1.6 : -4;
+        const where = F().toSys(k ? at(k, d.reader, 0, 2) : SC);
+        R.sfx('ui', {gain: last.ok ? 0.5 : 0.9, kind: last.ok ? 'confirm' : 'deny', at: where});
+        if (!last.ok) R.sfx('hit', {gain: 0.25, at: where});
+      }
+      st.lastT = last.t;
+    } else if (!last) st.lastT = 0;
+  }
+
+  function step(dt) {
+    const l = R.st.shift?.line;
+    if (!l) return;
+    st.l = l;
+    const D = dist(F().toSys(d.console), R.game.eyeWorld());
+    live = D < 60; group.visible = D < 170;
+    if (live && R.st !== st.snap) { st.snap = R.st; take(l); }
+    focus = null;
+    if (!g.seated && !g.anim && !g.pose) { focus = R.gaze(targets(l)); if (!focus && live && held()) focus = under(); }
+    if (!live) return;
+    redraw(l);
+    // The scanner reads: a beep and a flash once for each.
+    for (const p of l.parcels) {
+      if (!p.scanned) st.beeped.delete(p.id);
+      else if (p.at === 'in' && !st.beeped.has(p.id)) { st.beeped.add(p.id); if (p.s < d.scan + 1.5) { st.flash = 0.35; R.sfx('ui', {gain: 0.3, kind: p.kind === 'ok' ? 'tick' : 'deny', at: F().toSys([gx, 1.6, sz])}); } }
+    }
+    if (st.beeped.size > 200) st.beeped = new Set(l.parcels.map((p) => p.id));
+    // A leaking one drips where it stands.
+    for (const o of slots) if (o.id != null && o.d?.kind === 'leak' && o.at !== 'hands' && o.at !== 'back') {
+      o.wet -= dt;
+      if (o.wet <= 0) { o.wet = 0.16; const h = SIZES[o.size]; R.dust?.emit?.({p: F().toSys([o.p.x - h[0] / 2 - 0.01, o.p.y + 0.06, o.p.z + h[2] * 0.3]), v: F().dirToSys([-0.25, -0.2, 0]), n: 2, spread: 0.12, size: 0.035, life: 0.7, kind: 'water', jitter: 0.03}); }
+    }
+  }
+
+  function animate(dt) {
+    if (!live || !st.l) return;
+    const l = st.l, ago = (o) => Math.min(0.5, g.t - o.t0);
+    rubber.offset.y -= dt * d.out_speed / 1.24;
+    for (const k of [...K, 'start']) {
+      const c = caps[k];
+      c.down = Math.max(0, c.down - dt * 5);
+      c.o.position.copy(c.base).addScaledVector(c.n, -Math.sin(Math.min(1, c.down) * Math.PI) * 0.022);
+      const on = k === 'start' ? l.stage === 'free' || l.stage === 'taken' : l.stage === 'work' && !!st.now;
+      const hot = focus && (k === 'start' ? focus.kind === 'start' : focus.kind === 'send' && focus.k === k);
+      c.mat.emissiveIntensity = ease(c.mat.emissiveIntensity, on ? (hot ? 0.95 : 0.5) : 0.04, dt, 12);
+    }
+    // Parcels: the core's word 5 times a second, carried on between.
+    const n = [0, 0, 0];
+    let turning = null;
+    for (const o of slots) {
+      const p = o.d, show = o.id != null && p && o.at !== 'hands' && o.at !== 'back';
+      o.mesh.visible = !!show;
+      if (!show) continue;
+      if (o.at !== 'table') {
+        const s1 = o.s0 + o.v * ago(o);
+        whereIs(p, o.at === 'in' ? Math.min(s1, d.stop) : s1, v3);
+        o.p.lerp(v3, o.p.distanceTo(v3) > 3 ? 1 : 1 - Math.exp(-dt * 16));
+      }
+      if (o.at === 'turn') turning = o;
+      const i = n[o.size]++, bx = boxes[o.size];
+      m4.makeTranslation(o.p.x, o.p.y, o.p.z);
+      bx.body.setMatrixAt(i, m4); bx.band.setMatrixAt(i, m4); bx.band.setColorAt(i, col.set(p.color ?? '#9aa2aa'));
+      o.mesh.position.copy(o.p);
+    }
+    boxes.forEach((b, i) => { b.body.count = b.band.count = n[i]; b.body.instanceMatrix.needsUpdate = b.band.instanceMatrix.needsUpdate = b.band.instanceColor.needsUpdate = true; });
+    // The arm waits on the side it will push from, comes down behind the parcel and goes with it.
+    const first = turning?.d ?? l.parcels.filter((p) => p.at === 'in' && p.dest).sort((a, b) => b.s - a.s)[0];
+    const side = first?.dest === 'a' ? 1 : first?.dest === 'c' ? -1 : 0;
+    let to = side ? side * 1.32 : st.armX > 0 ? 1.32 : -1.32, down = false;
+    if (turning && side) {
+      const s1 = turning.s0 + turning.v * ago(turning);
+      down = s1 > TURN_IN * 0.72;
+      if (s1 > TURN_IN) to = turning.p.x - gx + side * (SIZES[turning.size][0] / 2 + 0.07);
+    }
+    if (st.lift > 0.8 || Math.sign(to) === Math.sign(st.armX) || down) st.armX = ease(st.armX, to, dt, down ? 30 : 9);
+    st.lift = ease(st.lift, down ? 0 : 1, dt, down ? 16 : 11);
+    arm.position.x = gx + st.armX; paddle.position.y = -1.16 + st.lift * 0.95;
+    // The scanner, the lights.
+    st.flash = Math.max(0, st.flash - dt);
+    const green = st.flash > 0;
+    curtain.position.y = 1.0 + (Math.sin(g.t * 5.2) * 0.5 + 0.5) * 1.06;
+    curtain.material.color.set(green ? 0x5fe08a : 0xff4a3a); veil.material.color.copy(curtain.material.color); veil.material.opacity = green ? 0.26 : 0.07;
+    let wait = false;
+    for (const p of l.parcels) if (p.at === 'in' && !p.dest && p.s > d.stop - 0.3) wait = true;
+    const blink = Math.sin(g.t * 14) > 0;
+    col.set(wait ? 0xff4130 : 0x3a2422); lamps.setColorAt(0, col); lamps.setColorAt(2, col);
+    col.set(wait ? 0x20352a : 0x46d977); lamps.setColorAt(1, col); lamps.setColorAt(3, col);
+    K.forEach((k, i) => {
+      const v = st.lamp[k]; st.lamp[k] = v > 0 ? Math.max(0, v - dt) : Math.min(0, v + dt);
+      lamps.setColorAt(4 + i, col.set(v > 0 ? 0x46d977 : v < 0 ? (blink ? 0xff4130 : 0x50201b) : LANES[LANE[i]].dim));
+    });
+    lamps.instanceColor.needsUpdate = true;
+  }
+  drawScreen({stage: 'free', norm: d.norm, parcels: [], ok: 0, bad: 0, due: 0});
+
+  return {
+    step, animate, press, prompt, group, held, laneOf,
+    get focus() { return focus; },
+    get now() { return st.now; },
+    /** For the bots: the system point of a button, of a parcel, of a belt or of the table. */
+    point(what, id) {
+      if (what === 'table') return F().toSys([T[0] + 0.4, T[1], T[2]]);
+      if (what === 'belt') return F().toSys(at(id, 1.6, 0, TOP));
+      if (what === 'parcel') { const o = slots.find((x) => x.id === id); return F().toSys(o ? [o.p.x, o.p.y + 0.22, o.p.z] : [0, 0, 0]); }
+      return F().toSys(caps[what].at);
+    },
+  };
 }
+const LANE = K;

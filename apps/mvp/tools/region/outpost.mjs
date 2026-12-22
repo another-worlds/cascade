@@ -7,6 +7,7 @@ import {Place, roundPath} from './kit.mjs';
 export function build() {
   const P = new Place('outpost', 'Рудник «Фотон-7»', {radius: 118, walkable: 160});
   P.spot('gate', 'gate', [44, 0, 34], {yaw: 180});
+  P.pave([30, 36.5, 76, 101], [38, 33, 51, 36.5]);
   for (const [i, x] of [34, 44].entries()) {
     const way = roundPath([[46.3, 34], [46.3, 44], [70, 65], [70, 97], [x, 97], [x, 72]]);
     const out = i ? roundPath([[x, 72], [x, 50], [41.7, 34]]) : roundPath([[x, 72], [x, 57], [41.7, 45], [41.7, 34]]);

@@ -40,9 +40,57 @@ function tree(P) {
   if (n) make(0, n);
   return {P, ids, box: new Float64Array(box), kid: new Int32Array(kid), n};
 }
+/**
+ * The light that the cabin's lamps (surface `lamp`) throw on each corner near
+ * them, 0…255 as the root of its share: {layer: Uint8Array}. The page turns
+ * it up and down with the lamps, so a room is lit without a light source.
+ */
+export function lamps(layers, lamp, {full = 0.16} = {}) {
+  const out = {}, S = [];
+  for (const [name, L] of Object.entries(layers)) {
+    out[name] = new Uint8Array(L.pos.length / 3);
+    for (let i = 0; i < L.idx.length; i += 3) {
+      if (L.mat[L.idx[i]] !== lamp) continue;
+      const [a, b, c] = [0, 1, 2].map((k) => { const v = L.idx[i + k] * 3; return [L.pos[v], L.pos[v + 1], L.pos[v + 2]]; });
+      const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n);
+      if (l < 1.5e-3) continue; // the thin ends of a strip
+      const k = Math.min(5, Math.ceil(Math.max(Math.hypot(...e), Math.hypot(...f)) / 0.22));
+      for (let j = 0; j < k; j++) {
+        // Points spread evenly over the triangle.
+        let p = (0.5 + j * 0.7548776662) % 1, q = (0.5 + j * 0.5698402910) % 1;
+        if (p + q > 1) { p = 1 - p; q = 1 - q; }
+        S.push([a[0] + e[0] * p + f[0] * q + n[0] / l * 0.004, a[1] + e[1] * p + f[1] * q + n[1] / l * 0.004, a[2] + e[2] * p + f[2] * q + n[2] / l * 0.004, n[0] / l, n[1] / l, n[2] / l, l / 2 / k]);
+      }
+    }
+  }
+  if (!S.length) return out;
+  const T = tree(solid(layers, () => true));
+  for (const [name, L] of Object.entries(layers)) {
+    if (name === 'glass' || name === 'decal') continue;
+    const res = out[name], n = L.pos.length / 3;
+    for (let i = 0; i < n; i++) {
+      const nx = L.nor[i * 3], ny = L.nor[i * 3 + 1], nz = L.nor[i * 3 + 2];
+      const ox = L.pos[i * 3] + nx * 0.006, oy = L.pos[i * 3 + 1] + ny * 0.006, oz = L.pos[i * 3 + 2] + nz * 0.006;
+      let sum = 0;
+      for (const [x, y, z, a, b, c, area] of S) {
+        const dx = x - ox, dy = y - oy, dz = z - oz, d = Math.hypot(dx, dy, dz);
+        if (d > 3) continue;
+        const to = (dx * nx + dy * ny + dz * nz) / d, from = -(dx * a + dy * b + dz * c) / d;
+        if (to <= 0 || from <= 0) continue;
+        const e = area * to * from / (d * d + 0.01);
+        if (e < full * 2e-3) continue;
+        if (hit(T, ox, oy, oz, dx / d, dy / d, dz / d, d - 0.004, true) >= d - 0.004) sum += e;
+      }
+      res[i] = Math.round(255 * Math.sqrt(Math.min(1, sum / full)));
+    }
+  }
+  return out;
+}
+
 const stack = new Int32Array(128);
-/** The nearest hit along a ray within `far`, or `far`. */
-function hit(T, ox, oy, oz, dx, dy, dz, far) {
+/** The nearest hit along a ray within `far` (`any`: the first one found), or `far`. */
+function hit(T, ox, oy, oz, dx, dy, dz, far, any = false) {
   if (!T.n) return far;
   const {P, ids, box, kid} = T;
   const ix = 1 / (dx || 1e-12), iy = 1 / (dy || 1e-12), iz = 1 / (dz || 1e-12);
@@ -73,7 +121,7 @@ function hit(T, ox, oy, oz, dx, dy, dz, far) {
       const v = (dx * qx + dy * qy + dz * qz) * inv;
       if (v < 0 || u + v > 1) continue;
       const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
-      if (t > 1e-5 && t < best) best = t;
+      if (t > 1e-5 && t < best) { if (any) return t; best = t; }
     }
   }
   return best;
@@ -98,9 +146,13 @@ export function light(layers, nodes, {fast = false, detail = 0} = {}) {
     if (name === 'glass' || name === 'decal') continue;
     const inside = name === 'int';
     const far = inside ? 0.75 : 0.9;
-    const res = out[name], n = L.pos.length / 3;
+    const res = out[name], n = L.pos.length / 3, seen = new Map();
     for (let i = 0; i < n; i++) {
       const w = wheelOf[L.node[i]];
+      // Neighbouring faces share their corners: each place and direction is measured once.
+      const key = `${Math.round(L.pos[i * 3] * 1000)},${Math.round(L.pos[i * 3 + 1] * 1000)},${Math.round(L.pos[i * 3 + 2] * 1000)},${Math.round(L.nor[i * 3] * 40)},${Math.round(L.nor[i * 3 + 1] * 40)},${Math.round(L.nor[i * 3 + 2] * 40)},${w}`;
+      const was = seen.get(key);
+      if (was !== undefined) { res[i] = was; continue; }
       const T = w >= 0 ? own.get(w) : whole;
       const nx = L.nor[i * 3], ny = L.nor[i * 3 + 1], nz = L.nor[i * 3 + 2];
       const ox = L.pos[i * 3] + nx * 0.004, oy = L.pos[i * 3 + 1] + ny * 0.004, oz = L.pos[i * 3 + 2] + nz * 0.004;
@@ -113,7 +165,7 @@ export function light(layers, nodes, {fast = false, detail = 0} = {}) {
         const k = t / far;
         open += k >= 1 ? 1 : k * k * 0.9;
       }
-      res[i] = Math.round(255 * Math.min(1, open / N * 1.04));
+      seen.set(key, res[i] = Math.round(255 * Math.min(1, open / N * 1.04)));
     }
   }
   return out;
