@@ -13,9 +13,11 @@
 // the page draws. Checks: the way ends as the story says, every act was within
 // reach (BODY-2), the sum of all accounts is 0, no errors on the page.
 //
+//   led     from the gate after the guard to the cell; caught in the yard and
+//           led back on foot
 //   parts   every part of the escape from its own start of the debugger
 //
-// Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|serve|parts] [--shots=0] [--from=JUMP] [--node]
+// Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|serve|led|parts] [--shots=0] [--from=JUMP] [--node]
 //   --node   without a browser and pictures (tools/node-page.mjs), faster than the clock
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/story-prison.json.
 import {createServer} from 'node:http';
@@ -108,6 +110,26 @@ function install() {
       B.eyes(p);
       B.key('KeyE');
       return list[i];
+    },
+    /** Go after the guard who leads, in his own steps. */
+    follow: (f, max = 260, what = 'the guard') => {
+      const t0 = g.t, trail = [], q = () => S().guards.find((x) => x.id === S().guide), gaps = [];
+      let i = 0, on = false;
+      while (!f()) {
+        if (g.t - t0 > max) stop(`${what}: not in ${max} s`);
+        const a = q(), b = g.body.pos;
+        if (a) {
+          const l = trail.at(-1), gap = Math.hypot(a.pos[0] - b[0], a.pos[2] - b[2]);
+          gaps.push(gap);
+          // Beside him: from here on it is his new steps that count.
+          if (gap < 3.4) { trail.length = i = 0; if (on) { M.autopilot.stop(); on = false; } }
+          if (!l || Math.hypot(a.pos[0] - l[0], a.pos[2] - l[1]) > 0.6) trail.push([a.pos[0], a.pos[2]]);
+          if (gap > 3.6 && i < trail.length && (!on || M.autopilot.done)) { M.autopilot.walk([trail[i++]], {tol: 0.35}); on = true; }
+        }
+        go(0.1);
+      }
+      M.autopilot.stop();
+      return {t: +(g.t - t0).toFixed(1), farthest: +Math.max(0, ...gaps.slice(20)).toFixed(1)};
     },
     reach: () => R.log.filter((l) => l.ok && l.d != null && l.d > l.reach + 0.12),
     act: (kind) => R.log.filter((l) => l.kind === kind && l.ok).length,
@@ -295,6 +317,19 @@ async function escape(from = opt.from ?? 'cell', one = false) {
   check('out of the walls and the register is clean', end.p.phase === 'escaped' && !end.p.records.length, end.p);
 }
 
+/** From the gate to the cell after the guard, and once more after being caught. */
+async function led() {
+  await open('prison-intake');
+  await step('after the guard to the cell', (B) => ({...B.follow(() => B.S().phase === 'held'), ...B.where(), robe: B.S().robe, things: Object.keys(B.R.st.person.lockers ?? {}).map((k) => [k, B.R.st.person.lockers[k].length])}));
+  await shot('corridor');
+  await open('prison-yard');
+  await step('into the light', (B) => { const left = B.S().left_s; B.walk([[21.2, -13.8], [13, -4]], {tol: 0.4, stop: () => B.S().alarm}); B.until(() => B.S().alarm, 40, 'the alarm'); return {left, alarm: B.S().alarm, ...B.where()}; });
+  await shot('light');
+  await step('caught', (B) => { const t = B.until(() => B.S().phase === 'escort', 60, 'a hand on the shoulder'); return {t, caught: B.S().caught, left_s: B.S().left_s, card: B.S().card, by: B.S().guide}; });
+  await shot('caught');
+  await step('back to the cell on foot', (B) => ({...B.follow(() => B.S().phase === 'held'), ...B.where(), grate: B.S().grate}));
+}
+
 async function serve() {
   await open('prison-cell');
   const t0 = await page.evaluate(() => __mvp.game.g.t);
@@ -325,7 +360,7 @@ for (way of WAYS) {
       const bad = [];
       for (const from of opt.from ? opt.from.split(',') : ORDER) try { console.log(`  · ${from}`); await escape(from, true); } catch (e) { bad.push(`${from}: ${String(e.message ?? e).split('\n')[0]}`); }
       if (bad.length) throw new Error(bad.join('\n'));
-    } else await (way === 'serve' ? serve() : escape());
+    } else await (way === 'serve' ? serve() : way === 'led' ? led() : escape());
     const far = await page.evaluate(() => window.__bot.reach());
     check('every accepted act was within reach (BODY-2)', !far.length, far);
     const sum = await page.evaluate(() => JSON.parse(__mvp.core.state()).money_sum);
