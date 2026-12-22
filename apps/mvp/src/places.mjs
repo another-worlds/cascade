@@ -646,8 +646,8 @@ export function buildPlace(placeId, data) {
     group.add(wallDecal(signTexture(h.name.toUpperCase(), false, 10, 1.4), [cx - gw / 2 - 6, y0 + 9, zFront], [0, 0, 1], 9, 1.3));
   }
 
-  // --- rooms: ceiling lights ---
-  for (const r of place.rooms ?? []) {
+  // --- rooms: ceiling lights (the belt station's rooms bring their own, see kit.mjs) ---
+  for (const r of placeId === 'belt_station' ? [] : place.rooms ?? []) {
     if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage', 'works'].includes(r.kind)) continue;
     const y = r.max[1] - 0.12;
     const w = r.max[0] - r.min[0], d = r.max[2] - r.min[2];

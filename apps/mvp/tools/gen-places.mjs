@@ -1064,6 +1064,8 @@ function buildStation(rng) {
 
 // ---------- the belt station ----------
 
+const BELT = JSON.parse(readFileSync(resolve(here, '../models/belt.json'), 'utf8'));
+
 function buildBelt(rng) {
   const P = new Place('belt_station', 'Поясная станция');
   // One long hull, 950 × 300 m. Working level y = 0; hangars along its +z face.
@@ -1074,41 +1076,32 @@ function buildBelt(rng) {
     const hr = hangarRooms(cx, 0, 110);
     rooms.push(hr.interior, hr.gate);
   }
-  const intake = {min: [-476, -40, -110], max: [-420, 40, 60]};
-  const hall = {min: [-418, 0, 40], max: [-378, 4, 70]};
-  const hallWindow = {min: [-420.01, 1, 44], max: [-418, 3.6, 66]};
-  const habR = {min: [-407, 0, 14], max: [-389, 3.2, 26]};
-  const c1 = {min: [-399, 0, 25.9], max: [-397, 3, 40.1]};
-  const c2 = {min: [-397, 0, 69.9], max: [-395, 2.6, 111.6]};
-  const refinery = {min: [-376, 0, 40], max: [-352, 5, 58]};
-  const refDoor = {min: [-378.1, 0, 47], max: [-375.9, 2.6, 49]};
-  const workshop = {min: [-376, 0, 61], max: [-352, 4, 79]};
-  const wDoor = {min: [-378.1, 0, 64], max: [-375.9, 2.6, 66]};
-  const refView = {min: [-376, 0, 58], max: [-352, 5, 58.01]};
-  rooms.push(intake, hall, habR, c1, c2, refinery, refDoor, workshop, wDoor, hallWindow);
-  P.room('belt_hall', 'hall', hall.min, hall.max, {name: 'Зал'});
-  P.room('belt_hab', 'hab', habR.min, habR.max, {name: 'Жильё'});
-  P.room('belt_refinery_hall', 'refinery', refinery.min, refinery.max, {name: 'Переработка'});
-  P.room('belt_workshop', 'workshop', workshop.min, workshop.max, {name: 'Мастерская'});
+  // The rooms of the walk (models/belt.json): the body meets their walls, the hull is drawn clear of the works behind them.
+  const box6 = (b) => ({min: b.slice(0, 3), max: b.slice(3)});
+  const walkRooms = BELT.rooms.map((r) => ({...r, ...box6(r.box)}));
+  const pit = box6(BELT.pit), intake = box6(BELT.intake), mouth = box6(BELT.mouth), pane = box6(BELT.window);
+  for (const r of walkRooms) {
+    if (!r.door) P.room(`belt_${r.id}`, r.kind ?? 'passage', r.min, r.max, r.name ? {name: r.name} : {});
+    P.floor(`belt_${r.id}_floor`, r.min[0], r.min[2], r.max[0], r.max[2], 0);
+  }
   P.room('belt_intake', 'intake', intake.min, intake.max, {name: 'Приёмка льда'});
-  for (const b of carveBlock(hull, rooms)) P.solid('hull', b.min, b.max, {style: 'belt'});
-  void refView;
-  P.solid('glass', hallWindow.min, hallWindow.max);
-  for (const r of [hall, habR, c1, c2, refinery, workshop]) P.floor(null, r.min[0], r.min[2], r.max[0], r.max[2], 0);
-  P.floor(null, refDoor.min[0], refDoor.min[2], refDoor.max[0], refDoor.max[2], 0);
-  P.floor(null, wDoor.min[0], wDoor.min[2], wDoor.max[0], wDoor.max[2], 0);
+  const clear = [...rooms, intake, mouth, pane, {min: [-397, 0, 110], max: [-395, 2.6, 111.6]}, ...[...walkRooms, pit].map((r) => ({min: r.min.map((v) => v - 1.2), max: [r.max[0] + 1.2, r.max[1] + 1.2, Math.min(r.max[2] + 1.2, 110.1)]}))];
+  for (const b of carveBlock(hull, clear)) P.solid('hull', b.min, b.max, {style: 'belt'});
+  for (const b of carveBlock({min: [-412, -28, 20], max: [-368, 14, 110]}, [...walkRooms, pane])) P.solid('mass', b.min, b.max, {hidden: true});
+  P.solid('glass', [-411.12, pane.min[1], pane.min[2]], [-411.08, pane.max[1], pane.max[2]]);
+  for (const t of BELT.things) P.solid('thing', t.box.slice(0, 3), t.box.slice(3), {hidden: true});
   for (const [n, cx] of B) {
     P.pad(`belt_pad_${n}`, [cx, 0, 131], PAD, `Ангар ${n}`, {number: String(n), hangar: `belt_hangar_${n}`});
     hangarRecord(P, `belt_hangar_${n}`, n, cx, 0, 110, {name: `Ангар ${n}`, label: String(n), embedded: true});
     hangarBay(P, `belt_hangar_${n}`, cx, 0, 110, {open: n === 1 ? ['back'] : [], name: `Ангар ${n}`, cargo: n === 1 ? 'belt_cargo' : `belt_cargo_h${n}`, repair: n === 1 ? 'belt_repair' : null});
   }
-  P.terminal('belt_contracts', 'contracts', [-406, 1.3, 69.7], [0, 0, -1], 'Доска контрактов');
-  P.terminal('belt_shop', 'shop', [-378.3, 1.2, 56], [-1, 0, 0], 'Магазин');
-  P.terminal('belt_refinery', 'refinery', [-364, 1.3, 40.3], [0, 0, 1], 'Переработка');
-  P.terminal('belt_bench', 'bench', [-364, 1.1, 78.7], [0, 0, -1], 'Верстак');
-  P.terminal('belt_rent', 'rent', [-392, 1.3, 14.3], [0, 0, 1], 'Аренда');
-  const spawn = [-398, 1.8, 27];
-  const walk = [[-398, 27], [-398, 60], [-396, 68], [-396, 113], [-396, 120], [-380, 131]];
+  P.terminal('belt_contracts', 'contracts', [-391.6, 1.3, 49.25], [0, 0, 1], 'Доска контрактов');
+  P.terminal('belt_shop', 'shop', [-388.15, 1.2, 54.4], [-1, 0, 0], 'Магазин');
+  P.terminal('belt_refinery', 'refinery', [-380.4, 1.3, 59.65], [0, 0, 1], 'Переработка');
+  P.terminal('belt_bench', 'bench', [-379.4, 1.1, 86.75], [0, 0, -1], 'Верстак');
+  P.terminal('belt_rent', 'rent', [-399.65, 1.3, 45.6], [-1, 0, 0], 'Аренда');
+  const walk = BELT.walk;
+  const spawn = [walk[0][0], 1.8, walk[0][1]];
   // Refinery towers and ice tanks on top and along the sides: the silhouette
   // of a works, unlike the main station's two long bars.
   const towers = [];
@@ -1130,14 +1123,23 @@ function buildBelt(rng) {
   // Radiators at the east end, a conveyor from the intake up to the towers, a comms mast.
   for (let i = 0; i < 5; i++) P.solid('radiator', [400 + i * 16, 30, -150], [402 + i * 16, 170, 150], {style: 'radiator'});
   P.solid('conveyor', [-440, 30, -8], [0, 48, 8], {style: 'conveyor'});
-  P.solid('conveyor', [-470, -40, -12], [-430, 70, 12], {style: 'conveyor'});
+  P.solid('conveyor', [-470, 30, -12], [-430, 70, 12], {style: 'conveyor'});
   P.solid('mast', [466, 30, -4], [474, 300, 4], {style: 'mast'});
   P.decor.push(
-    {kind: 'ice_chunks', rect: [-470, -110, -420, 60], y: -40, n: 60},
+    {kind: 'ice_chunks', rect: [-470, -110, -420, 0], y: -40, n: 46},
     {kind: 'sign', pos: [-310, 20, 150.05], facing: [0, 0, 1], text: 'ПОЯСНАЯ · ЛЁД И ВОДА', w: 120, h: 9, big: true},
-    {kind: 'waysign', pos: [-398.98, 2.1, 33], facing: [1, 0, 0], lines: [['↑', 'Зал · Ангар 1 · 110 м']]},
-    {kind: 'seats', rect: [-414, 46, -406, 62], y: 0, facing: [-1, 0, 0]},
-    {kind: 'waysign', pos: [-410, 2.4, 69.85], facing: [0, 0, -1], lines: [['↑', 'Ангары 1–3'], ['←', 'Переработка · верстак']]},
+    {kind: 'waysign', pos: [-401.7, 2.7, 46.4], facing: [0, 0, -1], hang: true, lines: [['↑', 'Зал дробилки'], ['↑', 'Ангар 1 · 80 м']]},
+    {kind: 'waysign', pos: [-396, 2.85, 75.4], facing: [0, 0, 1], hang: true, lines: [['↑', 'Контракты · Магазин'], ['←', 'Переработка · Верстак']]},
+    {kind: 'kit', name: 'belt', y: 0},
+    {kind: 'people', y: 0, kit: 'belt', stand: [
+      [-407.6, 60.4, 1.57, 'work', 'mechanic'], [-407.6, 62, 1.4, 'tablet', 'clerk'], [-407, 66, 1.57, 'lean', 'stoker'], [-409.45, 70.2, -1.57, 'sit', 'traveller'],
+      [-396.4, 53.9, 3.14, 'lean', 'docker'], [-395.2, 53.9, 3.0, 'lean', 'woman'], [-386.3, 55.6, 1.57, 'work', 'coat'], [-389, 53, -1.57, 'work', 'traveller'],
+      ...pair([-407, 52.4], [-406, 53], 'talk', 'folded', 'stoker', 'docker'),
+      [-384, 70.8, 3.14, 'work', 'mechanic'], [-381.6, 64.4, 3.14, 'tablet', 'stoker'], [-374, 81, -1.57, 'work', 'mechanic'], [-381, 77.6, 3.14, 'work', 'docker'],
+      [-399.75, 38.6, 1.57, 'sit', 'coat'], ...pair([-401, 40.4], [-401.9, 39.6], 'talk', 'tablet', 'woman', 'mechanic'), [-394.15, 96.6, 1.57, 'sit', 'docker'],
+    ], walk: [
+      {a: [-395.2, 74], b: [-395.2, 107], n: 2, v: 1.25}, {a: [-407.2, 56], b: [-407.2, 69], n: 1, v: 1.1}, {a: [-389.9, 53], b: [-389.9, 70], n: 1, v: 1.2},
+    ]},
   );
   console.error(`belt: ${P.solids.length} solids`);
   return {P, spawn, walk, towers};
@@ -1405,6 +1407,7 @@ const lens = {
   home: checkWalk(city.P, city.home.walk_up.slice(0, -1), city.home.fy, 'city apartment') + checkWalk(city.P, city.home.walk_down.slice(1), CITY_Y, 'city lobby'),
   station: checkWalk(station.P, station.walk, 0, 'station'),
   station_ways: Object.entries(DOCK.paths).map(([k, w]) => checkWalk(station.P, w, 0, `station, to the ${k}`)),
+  belt_ways: Object.entries(BELT.paths).map(([k, w]) => checkWalk(belt.P, w, 0, `belt, to the ${k}`)),
   belt_station: checkWalk(belt.P, belt.walk, 0, 'belt'),
   settlement: checkWalk(sett.P, sett.walk, 0, 'settlement'),
   outpost: checkWalk(outpost.P, outpost.walk, 0, 'outpost'),
@@ -1477,6 +1480,7 @@ const data = {
       spawn: v2(belt.spawn),
       qt_arrival: [-300, 400, 5000],
       walk: {points: belt.walk.map(v2), y: 0, length: r2(lens.belt_station)},
+      paths: BELT.paths,
     },
     tail: {},
   }),

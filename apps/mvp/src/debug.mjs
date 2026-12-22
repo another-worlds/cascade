@@ -281,7 +281,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     onFoot('station-lock', 'Станция · шлюз', -0.8, -53.4, [0.6, 1.8, -70]);
     onFoot('station-hall', 'Станция · сортировочный зал', 6.9, -78.2, [-1.4, 1.5, -66]);
     onFoot('station-pit', 'Станция · карусель, вниз', -2.6, -64.9, [0.6, -4.6, -71]);
-    onFoot('station-shop', 'Станция · магазин', 8.2, -66, [12.6, 1.5, -72.4]);
+    onFoot('station-goods', 'Станция · магазин', 8.2, -66, [12.6, 1.5, -72.4]);
     onFoot('station-works', 'Станция · цех', -13.6, -72.4, [-21, 1.4, -70.4]);
     onFoot('station-quarters', 'Станция · жилой ряд', 6.9, -100.2, [6.4, 1.6, -80]);
     onFoot('station-bunks', 'Станция · капсулы', 5.6, -104.6, [-4, 1.2, -106.8]);
@@ -337,6 +337,21 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     return {...seat(), shipPos: p};
   });
   if (places.settlement) add_('space', 'settlement-approach', 'Купол · подход', () => arrival('settlement', 'settlement-approach'));
+  // The belt station's rooms (models/belt.json): the ship waits in hangar 1.
+  if (places.belt_station) {
+    const inBelt = (id, label, x, z, look, pitch) => add_('belt', id, label, () => {
+      shipTo('belt_station', 'belt_pad_1', id);
+      shipOpen();
+      return standAt('belt_station', x, z, look, {pitch});
+    }, {pad: ['belt_station', 'belt_pad_1']});
+    inBelt('belt-quarters', 'Пояс · каюты смены', -401, 27.6, [-401.6, 1.5, 44]);
+    inBelt('belt-crusher', 'Пояс · зал дробилки', -390.4, 51, [-401, 1.4, 63]);
+    inBelt('belt-pit', 'Пояс · барабаны, вниз', -397.4, 53.8, [-399.4, -4.6, 61]);
+    inBelt('belt-window', 'Пояс · окно в приёмку льда', -406.6, 66.6, [-430, -6, 58]);
+    inBelt('belt-refinery-hall', 'Пояс · переработка', -385.8, 63.1, [-376, 1.6, 67.6]);
+    inBelt('belt-workshop-hall', 'Пояс · мастерская', -376.4, 75.6, [-382.6, 1.3, 82.4]);
+    inBelt('belt-lane', 'Пояс · проход к ангару 1', -396, 74.6, [-396, 1.6, 100]);
+  }
   if (places.belt_station) {
     add_('space', 'belt-arrival', 'Поясная станция · прибытие', () => arrival('belt_station', 'belt-arrival'));
     add_('space', 'belt-field', 'Поле добычи · 1,5 км', () => {
