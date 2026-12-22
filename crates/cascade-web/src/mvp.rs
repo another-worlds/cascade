@@ -19,11 +19,12 @@
 //! | 8 | the pilot's speed limit, m/s (0: none) |
 //! | 9 | mining laser power, 0..1 (optional) |
 //! | 10 | space brake held, 0 or 1 (optional): rest in the local frame with full thrust, coupled or decoupled |
+//! | 11 | landing mode, 0 or 1 (optional; the gear is out): finer speeds, a soft sink, levelling to the pad |
 //!
 //! `dt` is the frame's real time in seconds (at most 1 s is used per call);
 //! world time moves by the same amount and the core substeps internally.
 //!
-//! ## `ship()`: the output array (34 numbers)
+//! ## `ship()`: the output array (48 numbers)
 //!
 //! | index | value |
 //! | --- | --- |
@@ -52,6 +53,11 @@
 //! | 31 | real clock (sum of `dt`), s |
 //! | 32 | mining storage used, grams (of 1 000 000) |
 //! | 33 | ship power on: 1 or 0 |
+//! | 34, 35, 36 | the thrusters' push in the ship frame, m/s² (without the lift that holds gravity off) |
+//! | 37, 38 | the speed limits now: forward, other axes, m/s |
+//! | 39 | height of the gear over the pad or the ground under the ship, m |
+//! | 40 | the pad under the ship: place index × 100 + pad index, −1 for none |
+//! | 41…47 | spare (0) |
 //!
 //! ## `terrain(body, dirs)`
 //!
@@ -157,7 +163,7 @@ impl MvpWorld {
         self.0.beacons_json().to_string()
     }
 
-    /// The ship and the drive as 34 numbers (layout above).
+    /// The ship and the drive as 48 numbers (layout above).
     pub fn ship(&self) -> Vec<f64> {
         self.0.ship_array()
     }
@@ -299,7 +305,7 @@ mod tests {
     #[test]
     fn the_wrapper_answers_in_its_documented_shapes() {
         let mut w = MvpWorld::new(1);
-        assert_eq!(w.ship().len(), 34);
+        assert_eq!(w.ship().len(), 48);
         assert_eq!(w.terrain(0, &[0.0, 1.0, 0.0, 1.0, 0.0, 0.0]).len(), 4);
         w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], 1.0 / 60.0);
         let bad: serde_json::Value = serde_json::from_str(&w.act("{")).unwrap();

@@ -499,6 +499,7 @@ impl World {
         let dir = norm(sub(sel.to, from));
         self.ship.q = Quat::look(dir, self.ship.up());
         self.ship.w = [0.0; 3];
+        self.ship.acc = [0.0; 3];
         self.ship.vel = [0.0; 3];
         // The exit turn: the shortest turn from the travel direction to the
         // destination, about the ship's up when they are opposite.
@@ -654,6 +655,7 @@ impl World {
         }
         self.ship.vel = [0.0; 3];
         self.ship.w = [0.0; 3];
+        self.ship.acc = [0.0; 3];
         self.ship.mode = Mode::Flight;
         let burnt = fuel_for(tr.s).min(self.ship.fuel_g);
         self.ship.fuel_g -= burnt;
