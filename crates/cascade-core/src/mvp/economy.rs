@@ -86,6 +86,8 @@ pub enum ItemKind {
     DriveA,
     DriveB,
     PowerBlock,
+    /// A 1 SCU crate of a good of the moon's district (`Item::good`).
+    Goods,
 }
 
 impl ItemKind {
@@ -98,6 +100,7 @@ impl ItemKind {
             ItemKind::DriveA => "Привод А",
             ItemKind::DriveB => "Привод Б",
             ItemKind::PowerBlock => "Силовой блок",
+            ItemKind::Goods => "Груз",
         }
     }
 }
@@ -120,6 +123,8 @@ pub enum Loc {
     Refinery { job: u64 },
     /// In the ship, working (the power block).
     Installed,
+    /// In a cargo cell of a ground vehicle.
+    Car { car: String, cell: usize },
     /// Handed to the receiver of a contract.
     Delivered { contract: String },
     /// Sold or used up.
@@ -150,6 +155,9 @@ pub struct Item {
     pub passport: Option<Passport>,
     /// The wear history of a part (the power block).
     pub history: Vec<WearEvent>,
+    /// The good in a crate of the district (`data/mvp-region.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub good: Option<String>,
 }
 
 /// A freight contract.
@@ -455,6 +463,7 @@ impl World {
             contract: None,
             passport: None,
             history: Vec::new(),
+            good: None,
         });
         self.fact(
             "item",
@@ -469,6 +478,9 @@ impl World {
             Loc::Place { pos, .. } => Some(*pos),
             Loc::Cell { cell } => Some(self.ship.to_system(CELLS[*cell])),
             Loc::Installed => Some(self.ship.to_system(SERVICE_HATCH)),
+            Loc::Car { car, cell } => self
+                .fleet_index(car)
+                .and_then(|i| self.fleet_cell(i, *cell)),
             _ => None,
         }
     }

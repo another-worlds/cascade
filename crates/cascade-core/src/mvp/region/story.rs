@@ -17,6 +17,11 @@ impl Story {
 }
 
 impl World {
+    /// A part of the district reports that a step of a story is done.
+    pub(crate) fn story_done(&mut self, step: &str) {
+        self.fact("story_step", json!({"step": step}));
+    }
+
     pub(crate) fn story_tick(&mut self, _dt: f64) {}
 
     pub(crate) fn story_act(&mut self, _kind: &str, _a: &Value) -> Option<Res<Value>> {

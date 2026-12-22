@@ -186,6 +186,26 @@ impl World {
             .or_else(|| Some(Err(format!("нет начала {scenario} · {stage}"))))
     }
 
+    /// Where the player wakes after a death: (place, bed's spot, the feet's
+    /// system position beside it). The prison keeps its own; else the hostel.
+    pub(crate) fn region_wake(&mut self) -> Option<(String, String, V3)> {
+        if !self.region.on {
+            return None;
+        }
+        let p = &mut self.region.person;
+        p.water = p.water.max(55.0);
+        p.air_s = p.air_max_s;
+        p.choke = 0.0;
+        let place = self
+            .law_wake()
+            .unwrap_or_else(|| ("hostel".into(), "hostel_bed_1".into()));
+        let (s, at) = self.spot(&place.0, &place.1)?;
+        let feet = local3(&s["exit"])
+            .and_then(|q| self.places.get(&place.0).map(|p| p.frame.to_system(q)))
+            .unwrap_or(at);
+        Some((place.0, place.1, feet))
+    }
+
     // ----- helpers for the parts -----
 
     /// A spot of a place by its id: (its data, its system position).
