@@ -34,7 +34,7 @@ uniform mat3 uRdM;                // system axes to the district's (rows x, y, z
 uniform vec3 uRdC;                // the eyes from the moon's centre along those axes
 uniform float uRdR0;
 uniform highp sampler2D uRdYard;  // two texels a rectangle: centre, cos, sin of its place · half sizes, centre in the place's metres
-uniform highp sampler2D uRdYGrid; // one texel a cell: up to four rectangles (number + 1)
+uniform highp sampler2D uRdYGrid; // two texels a cell: up to eight rectangles (number + 1)
 uniform vec4 uRdLp[2];            // lamps: where (from the eyes), reach
 uniform vec4 uRdLd[2];            // where they shine, cosine of the cone
 uniform vec4 uRdLc[2];            // colour × strength, cosine of the full beam
@@ -134,13 +134,15 @@ void yardPaint(vec3 flatN, inout vec3 alb, inout vec3 N, vec2 p, vec2 px, vec2 p
   if (foot > 60.0) return;
   vec2 c = floor((p - uRdBox.xy) * uRdBox.z);
   if (c.x < 0.0 || c.y < 0.0 || c.x >= uRdN.x || c.y >= uRdN.y) return;
-  vec4 ids = texelFetch(uRdYGrid, ivec2(c), 0);
+  vec4 ids = texelFetch(uRdYGrid, ivec2(int(c.x) * 2, int(c.y)), 0);
   if (ids.x < 0.5) return;
+  vec4 more = ids.w < 0.5 ? vec4(0.0) : texelFetch(uRdYGrid, ivec2(int(c.x) * 2 + 1, int(c.y)), 0);
   float yd = 1e9;
   vec2 at = vec2(0.0), side = vec2(1.0, 0.0);
-  for (int j = 0; j < 4; j++) {
-    if (ids[j] < 0.5) break;
-    int i = (int(ids[j]) - 1) * 2;
+  for (int j = 0; j < 8; j++) {
+    float id = j < 4 ? ids[j] : more[j - 4];
+    if (id < 0.5) break;
+    int i = (int(id) - 1) * 2;
     vec4 a = texelFetch(uRdYard, ivec2(i, 0), 0), b = texelFetch(uRdYard, ivec2(i + 1, 0), 0);
     vec2 q = p - a.xy, l = vec2(q.x * a.z - q.y * a.w, q.x * a.w + q.y * a.z), e = abs(l) - b.xy;
     float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);
@@ -271,7 +273,7 @@ export function createRoads(R) {
     const cz = Math.floor(key / nx), cx = key % nx;
     for (let j = 0; j < Math.min(8, list.length); j++) grid[(cz * nx * 2 + cx * 2) * 4 + j] = list[j][1] + 1;
   }
-  const yGrid = new Float32Array(nx * nz * 4), yData = new Float32Array(Math.max(1, yards.length) * 8);
+  const yGrid = new Float32Array(nx * 2 * nz * 4), yData = new Float32Array(Math.max(1, yards.length) * 8);
   let full = 0;
   yards.forEach((y, i) => {
     yData.set([...y.c, y.cos, y.sin, ...y.h, ...y.m], i * 8);
@@ -281,8 +283,8 @@ export function createRoads(R) {
       const qx = min[0] + (cx + 0.5) * CELL - y.c[0], qz = min[1] + (cz + 0.5) * CELL - y.c[1];
       const ex = Math.abs(qx * y.cos - qz * y.sin) - y.h[0], ez = Math.abs(qx * y.sin + qz * y.cos) - y.h[1];
       if (Math.hypot(Math.max(ex, 0), Math.max(ez, 0)) > REACH + CELL * 0.708) continue;
-      const o = (cz * nx + cx) * 4; let j = 0; while (j < 4 && yGrid[o + j]) j++;
-      if (j < 4) yGrid[o + j] = i + 1; else full++;
+      const o = (cz * nx * 2 + cx * 2) * 4; let j = 0; while (j < 8 && yGrid[o + j]) j++;
+      if (j < 8) yGrid[o + j] = i + 1; else full++;
     }
   });
   const rows = Math.ceil((segs.length * 2) / ROW);
@@ -300,7 +302,7 @@ export function createRoads(R) {
     uRdSeg: {value: tex(segD, ROW, rows)}, uRdGrid: {value: tex(grid, nx * 2, nz)},
     uRdBox: {value: new THREE.Vector4(min[0], min[1], 1 / CELL, segs.length ? 1 : 0)}, uRdN: {value: new THREE.Vector2(nx, nz)},
     uRdM: {value: new THREE.Matrix3().set(...F.x, ...F.y, ...F.z)}, uRdC: {value: new THREE.Vector3()}, uRdR0: {value: geo.r0},
-    uRdYard: {value: tex(yData, Math.max(1, yards.length) * 2, 1)}, uRdYGrid: {value: tex(yGrid, nx, nz)},
+    uRdYard: {value: tex(yData, Math.max(1, yards.length) * 2, 1)}, uRdYGrid: {value: tex(yGrid, nx * 2, nz)},
     uRdLp: {value: [0, 1].map(() => new THREE.Vector4())}, uRdLd: {value: [0, 1].map(() => new THREE.Vector4(0, -1, 0, 1))}, uRdLc: {value: [0, 1].map(() => new THREE.Vector4())},
   };
   {
