@@ -794,6 +794,9 @@ export function createMapApp(X) {
       out.status = n.status; out.why = n.why;
       out.stocks = n.stocks.slice(0, 4);
       if (!out.stocks.length) out.text = n.text;
+      const made = [...new Set((n.recipes ?? []).flatMap((r) => Object.keys(r.out ?? {})))].map((q) => m.good(q).short), all = made.length;
+      while (made.length > 1 && made.join(', ').length > 20) made.pop();
+      if (all) out.rows.push(['Делает', made.join(', ') + (made.length < all ? ` +${all - made.length}` : '')]);
       if (n.jobs.length) out.rows.push(['Работа', `${n.jobs.length} ${plural(n.jobs.length, 'заказ', 'заказа', 'заказов')}`]);
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Проложить путь', () => lead(it), true, 'lead']);
       if (n.live) out.buttons.push(['Цены', () => X.go('net', {node: n.id}), false, 'prices']);
