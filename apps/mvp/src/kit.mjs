@@ -3,7 +3,7 @@
 // not triangles: the page builds the same geometry the light was baked on.
 //
 //   loadKits()               unpack the files, before the first frame
-//   buildKit(name, group, y) one mesh per room; returns {rooms, lights, signs, update}
+//   buildKit(name, group, {at}) one mesh per room; returns {rooms, lights, signs, update}
 //
 // One material draws everything: what a surface is made of comes with the
 // vertex, its grain is made in the shader from the place's metres, its light
@@ -17,8 +17,14 @@ import hubHead from '../models/hub_parts.json';
 import homeParts from '../models/home_parts.bin';
 import homeLight from '../models/home_light.webp';
 import homeHead from '../models/home_parts.json';
+import dockParts from '../models/dock_parts.bin';
+import dockLight from '../models/dock_light.webp';
+import dockHead from '../models/dock_parts.json';
+import bayParts from '../models/bay_parts.bin';
+import bayLight from '../models/bay_light.webp';
+import bayHead from '../models/bay_parts.json';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead]};
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead]};
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
@@ -251,11 +257,11 @@ ${code}
   }`);
 }
 
-function kitMaterial(name) {
+function kitMaterial(name, haze) {
   const {head, light} = kits[name], N = head.names;
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
-    uKitEye: {value: new THREE.Vector3()}, uKitHaze: {value: new THREE.Vector4(0.125, 0.092, 0.062, 0.011)},
+    uKitEye: {value: new THREE.Vector3()}, uKitHaze: {value: new THREE.Vector4(...haze)},
     uKitLight: {value: light}, uKitNoise: {value: noiseTexture()},
     uKitCol: {value: head.mats.map((m) => new THREE.Vector3(...m[0]))},
     uKitPar: {value: head.mats.map((m, i) => new THREE.Vector3(m[1], m[2], m[3] ? GLOW[N[i]] ?? 1 : 0))},
@@ -385,16 +391,16 @@ vec3 kitBump(vec3 n, float h, float k) {
 /** The rooms seen from far away: only the ones under the open sky. */
 const SEEN = 90;
 
-export function buildKit(name, group, {y = 0, env = null} = {}) {
+export function buildKit(name, group, {at = [0, 0, 0], env = null, haze = [0.125, 0.092, 0.062, 0.011]} = {}) {
   const kit = kits[name], {head} = kit;
-  const mat = kitMaterial(name);
+  const mat = kitMaterial(name, haze);
   mat.envMap = env;
   const root = new THREE.Group();
   root.name = `kit:${name}`;
-  root.position.y = y;
+  root.position.set(...at);
   root.userData.keep = true;
   const rooms = head.rooms.map((r, i) => {
-    const mesh = new THREE.Mesh(geometryOf(kit, i), mat);
+    const mesh = new THREE.Mesh((kit.made ??= [])[i] ??= geometryOf(kit, i), mat);
     mesh.name = `kit:${r.name}`;
     mesh.userData.noCast = !r.sun;
     root.add(mesh);
@@ -410,7 +416,8 @@ export function buildKit(name, group, {y = 0, env = null} = {}) {
   const movers = head.moving.map((m) => {
     const mesh = rooms[m.room].mesh;
     if (m.kind === 'spin') {
-      mesh.geometry.translate(-m.at[0], -m.at[1], -m.at[2]);
+      // The geometry is shared between the copies of a kit: it is moved to its own middle once.
+      if (!mesh.geometry.userData.centred) { mesh.geometry.translate(-m.at[0], -m.at[1], -m.at[2]); mesh.geometry.userData.centred = true; }
       mesh.position.set(...m.at);
     }
     return {...m, mesh, axis: m.axis && new THREE.Vector3(...m.axis), span: m.move && Math.hypot(m.move[0] - m.back[0], m.move[1] - m.back[1], m.move[2] - m.back[2])};
@@ -419,13 +426,15 @@ export function buildKit(name, group, {y = 0, env = null} = {}) {
   let time = 0;
   const p = new THREE.Vector3();
   function update(dt, eye) {
-    p.set(eye[0], eye[1] - y, eye[2]);
+    p.set(eye[0] - at[0], eye[1] - at[1], eye[2] - at[2]);
     mat.userData.eye.copy(p);
     for (const r of rooms) if (!r.moved) r.mesh.visible = r.box.distanceToPoint(p) < (r.sun ? 2500 : SEEN);
     time += dt;
     for (const m of movers) {
       if (!m.mesh.visible) continue;
       if (m.kind === 'spin') { m.mesh.quaternion.setFromAxisAngle(m.axis, (time * m.speed) % (Math.PI * 2)); continue; }
+      // A row of equal things: one step on, and it is the same row again.
+      if (m.kind === 'loop') { const f = (time * m.speed / m.span) % 1; m.mesh.position.set(...[0, 1, 2].map((i) => m.back[i] + (m.move[i] - m.back[i]) * f)); continue; }
       // There, a wait, back, a wait; the ends are soft.
       const leg = m.span / m.speed, T = 2 * (leg + m.wait), t = time % T;
       let f = t < leg ? t / leg : t < leg + m.wait ? 1 : t < 2 * leg + m.wait ? 1 - (t - leg - m.wait) / leg : 0;
@@ -436,7 +445,8 @@ export function buildKit(name, group, {y = 0, env = null} = {}) {
   // The light of a spot, from the nearest specks that caught it in the bake.
   const cells = new Map(), key = (x, z) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`;
   for (const s of head.probes ?? []) { const c = key(s[1], s[3]); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(s); }
-  function light(x, h, z) {
+  function light(px, h, pz) {
+    const x = px - at[0], z = pz - at[2];
     const out = {c: [0, 0, 0], d: [0, 0, 0], sun: 0};
     let w = 0;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of cells.get(key(x + i * 6, z + j * 6)) ?? []) {
