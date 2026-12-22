@@ -303,11 +303,16 @@ impl Fleet {
             ("sp_buggy1", "buggy", "rust", "raiders"),
             ("sp_buggy2", "buggy", "rust", "raiders"),
             ("sp_buggy3", "buggy", "rust", "raiders"),
+            ("sp_buggy4", "buggy", "rust", "raiders"),
             ("sp_apc1", "apc", "patrol", "garrison"),
             ("sp_apc2", "apc", "patrol", "garrison"),
+            ("sp_apc3", "apc", "patrol", "garrison"),
+            ("sp_apc4", "apc", "patrol", "garrison"),
             ("sp_rover1", "rover", "guard", "prison"),
             ("sp_truck1", "truck", "cargo", "pereval"),
             ("sp_truck2", "truck", "cargo", "pereval"),
+            // The burnt one of the ambush on the convoy.
+            ("sp_truck3", "truck", "cargo", "pereval"),
         ] {
             if let Some(mut c) = new_car(r, id, kind, livery, owner) {
                 stand(&mut c, 0.0, 900.0, 0.0);
@@ -810,6 +815,14 @@ impl World {
                     solids,
                 });
             }
+        }
+        // The stones of the ambush places (`squads.rs`).
+        if let Some((frame, solids)) = self.squads_solids(p, r) {
+            out.push(Near {
+                frame,
+                floors: Vec::new(),
+                solids,
+            });
         }
         out
     }
