@@ -4,13 +4,14 @@
 // eyes (BODY-1) and every interface sits on a device (BODY-3).
 //
 // Query: ?fixed=1 (time moves only through window.__mvp), ?debug (allows
-// &start=station-deck|seat|orbit|moon-beacon|marker|city-pad: a debug warp,
+// &start=station-deck|seat|orbit|moon-beacon|marker|city-pad|belt-pad: a debug warp,
 // counted in the menu, ADR 0038), ?seed=N, ?lite=1, ?fov=N.
 import * as THREE from 'three';
 import {createView} from './game/view.mjs';
 import {createGame} from './game/play.mjs';
 import {createAutopilot} from './game/autopilot.mjs';
 import {createVisor, createWristband, createMenu} from './devices.mjs';
+import {createWork} from './work/index.mjs';
 import {sub, norm, add, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -46,6 +47,8 @@ const devices = {visor, wrist};
 const game = createGame({core, places, view, devices, settings, params});
 const g = game.g;
 const autopilot = createAutopilot(game);
+const work = createWork({core, game, view, devices});
+game.setWork(work);
 g.awaitClick = !FIXED;
 addStairPanels(view.ship);
 
@@ -67,9 +70,9 @@ function debugStart(name) {
   const seatNow = () => { game.sit(); for (let i = 0; i < 70; i++) game.step(1 / 60); };
   const moonNy = JSON.parse(core.beacons()).find((d) => d.id === 'moon_ny').pos;
   g.lastEye = null; g.frameNo = 0;
-  if (name === 'station-deck' || name === 'city-pad') {
-    const place = name === 'city-pad' ? 'city' : 'station';
-    const pad = name === 'city-pad' ? 'city_pad_1' : 'station_pad_1';
+  if (name === 'station-deck' || name === 'city-pad' || name === 'belt-pad') {
+    const place = {'city-pad': 'city', 'station-deck': 'station', 'belt-pad': 'belt_station'}[name];
+    const pad = {'city-pad': 'city_pad_1', 'station-deck': 'station_pad_1', 'belt-pad': 'belt_pad_1'}[name];
     core.put_on_pad(place, pad);
     game.step(0);
     const f = g.frames[place];
@@ -106,10 +109,18 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked) g.keys.clear();
 });
 addEventListener('mousemove', (e) => { if (locked) game.look(e.movementX, e.movementY); });
-addEventListener('wheel', (e) => { if (locked) game.cycle(Math.sign(e.deltaY)); }, {passive: true});
+addEventListener('wheel', (e) => { if (locked) wheel(Math.sign(e.deltaY)); }, {passive: true});
+addEventListener('mousedown', (e) => {
+  if (!locked || e.button > 2) return;
+  const code = `Mouse${e.button}`;
+  if (!g.keys.has(code)) { g.keys.add(code); onPress(code); }
+});
+addEventListener('mouseup', (e) => { const code = `Mouse${e.button}`; g.keys.delete(code); work.release(code); });
+addEventListener('contextmenu', (e) => { if (locked) e.preventDefault(); });
+function wheel(d) { if (!work.wheel(d)) game.cycle(d); }
 addEventListener('keydown', (e) => {
   if (!locked) return;
-  if (['Tab', 'Space', 'ControlLeft', 'ControlRight', 'AltLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA'].includes(e.code)) e.preventDefault();
+  if (['Tab', 'Space', 'ControlLeft', 'ControlRight', 'AltLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA', 'KeyF', 'ArrowUp', 'ArrowDown', 'Enter'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   g.keys.add(e.code);
   onPress(e.code);
@@ -117,17 +128,20 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   g.keys.delete(e.code);
   if (e.code === 'KeyB') onReleaseB();
+  work.release(e.code);
 });
 addEventListener('blur', () => g.keys.clear());
 // Ctrl (down) with W (forward) is Ctrl+W, which closes a tab: ask first once the game is on.
 addEventListener('beforeunload', (e) => { if (started && !FIXED) { e.preventDefault(); e.returnValue = ''; } });
 
 function onPress(code) {
-  if (code === 'Tab') { wrist.toggle(); game.updateDevices(0, true); }
+  if (code === 'Tab') { wrist.toggle(); game.updateDevices(0, true); return; }
   if (!g.seated) {
-    if (code === 'KeyE') game.act();
+    if (code === 'KeyE' && game.act()) return;
+    work.press(code);
     return;
   }
+  if (work.press(code)) return;
   if (code === 'KeyY') game.stand();
   if (code === 'KeyN') game.toggleGear();
   if (code === 'KeyC') game.toggleCoupled();
@@ -146,6 +160,10 @@ let lastSeated = false;
 function frame(dt, {render = true} = {}) {
   const auto = autopilot.tick(dt) ?? {};
   game.step(dt, {walk: auto.walk, autopilot: auto.flight ? {flight: auto.flight} : null});
+  work.step(dt);
+  // Hold the right mouse button on foot: a narrower field of view (BODY-3: closer to a screen is a narrower view, not a moved camera).
+  const fovWant = g.keys.has('Mouse2') && !(g.seated && work.mining.M.on) ? Math.min(40, settings.fov) : settings.fov;
+  if (Math.abs(view.camera.fov - fovWant) > 0.05) view.setFov(view.camera.fov + (fovWant - view.camera.fov) * Math.min(1, dt * 10));
   if (g.seated && !lastSeated) game.onSat();
   lastSeated = g.seated;
   if (render) draw(dt);
@@ -154,6 +172,7 @@ function frame(dt, {render = true} = {}) {
 function draw(dt, budget = 0) {
   const cam = game.camera();
   view.place(cam.eye, cam.q, game.ship, g.t);
+  work.draw(cam.eye, cam.q, dt);
   wrist.update(cam.q, dt);
   game.updateDevices(dt, dt === 0);
   view.updateSky(cam.eye, budget);
@@ -179,7 +198,7 @@ window.__mvp = {
   input(o = {}) {
     for (const [k, v] of Object.entries(o)) {
       if (k === 'dx' || k === 'dy') { game.look(k === 'dx' ? v : 0, k === 'dy' ? v : 0); continue; }
-      if (v) { if (!g.keys.has(k)) { g.keys.add(k); onPress(k); } } else if (g.keys.has(k)) { g.keys.delete(k); if (k === 'KeyB') onReleaseB(); }
+      if (v) { if (!g.keys.has(k)) { g.keys.add(k); onPress(k); } } else if (g.keys.has(k)) { g.keys.delete(k); if (k === 'KeyB') onReleaseB(); work.release(k); }
     }
   },
   /** Run the world for `seconds` with a fixed dt; draw only at the end if asked. */
@@ -225,7 +244,17 @@ window.__mvp = {
   },
   sit: () => game.sit(), stand: () => game.stand(), act: () => game.act(), mark: () => game.mark(),
   engage: () => game.engage(), cancel: () => game.cancel(), select: (id) => game.selectById(id), toggleQt: () => game.toggleQt(),
-  autopilot, game, core, view, places,
+  /** Turn the eyes to a system point (the bot's mouse): the body, or the head in the seat. */
+  lookAt(p) {
+    const eye = game.eyeWorld();
+    const d = norm(sub(p, eye));
+    if (g.seated) { const l = g.frame.dirToLocal(d); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
+    const l = g.frame.dirToLocal(d);
+    g.body.yaw = Math.atan2(-l[0], -l[2]);
+    g.body.pitch = Math.asin(Math.max(-1, Math.min(1, l[1])));
+  },
+  wheel: (d) => wheel(d),
+  autopilot, game, core, view, places, work,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { menu.show(v); g.menuOpen = !!v; },
   setFov: (f) => view.setFov(f),

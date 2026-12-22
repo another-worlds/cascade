@@ -224,6 +224,7 @@ impl Ship {
             fuel_g: FUEL_TANK_G,
             components: vec![
                 part("hull", "Корпус"),
+                part("shield", "Щит"),
                 part("gear", "Шасси"),
                 part("power_block", "Силовой блок"),
                 part("thrusters", "Двигатели"),

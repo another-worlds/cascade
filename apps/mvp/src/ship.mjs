@@ -18,6 +18,7 @@
 // Look: clean light panels, graphite, warm metal, one accent (signal
 // orange); only lamps and screens glow; everything near the eye is bevelled.
 import * as THREE from 'three';
+import {navLights} from './places.mjs';
 import {drawShipStatus, drawRoute, drawModules, drawRadar, SAMPLE, MFD_W, MFD_H, COL} from './mfd.mjs';
 
 const D2R = Math.PI / 180;
@@ -86,8 +87,10 @@ function makeMaterials() {
     hullDark: std(0x2f343a, 0.55, 0.15),
     metal: std(0xa48660, 0.38, 0.55),
     accent: std(0xe07428, 0.5, 0.05),
-    inner: std(0xb3b9be, 0.7, 0.03),
-    innerBack: std(0xb3b9be, 0.7, 0.03, {side: THREE.BackSide}),
+    // Interior lining: a warm mid grey, so the lit cabin reads warm and the
+    // canopy surround does not glare.
+    inner: std(0x8f8d89, 0.72, 0.03),
+    innerBack: std(0x8f8d89, 0.72, 0.03, {side: THREE.BackSide}),
     graphite: std(0x272c31, 0.62, 0.12),
     floor: std(0x454b51, 0.85, 0.05),
     // Canopy: tinted from outside, nearly clear from inside (two meshes).
@@ -396,16 +399,24 @@ export function buildShip(opts = {}) {
   // Canopy frame: a slim bar along the A-ring (z −7.0) above the belt.
   for (let k = 4; k <= 8; k++) {
     const p0 = S[3].pts[k], p1 = S[3].pts[k + 1];
-    st.cyl('pillar', [p0[0], p0[1], FRONT_Z - 0.01], [p1[0], p1[1], FRONT_Z - 0.01], 0.02, 0.02, 8);
+    st.cyl('pillar', [p0[0], p0[1], FRONT_Z - 0.01], [p1[0], p1[1], FRONT_Z - 0.01], 0.011, 0.011, 8);
   }
 
   // Seams: thin graphite rings that break the long hull into modules.
-  for (const [z, yt, wu, ct] of [[-4.4, 2.30, 2.0, 0.6], [1.5, 2.30, 2.2, 0.65]]) {
+  for (const [z, yt, wu, ct] of [[-4.4, 2.30, 2.0, 0.6], [-1.45, 2.30, 2.1, 0.62], [1.5, 2.30, 2.2, 0.65], [4.45, 2.0, 2.15, 0.6], [7.4, 1.70, 2.10, 0.55]]) {
     const s = section(z, -2.87, yt + 0.02, 2.42, wu + 0.02, 0.55, ct, 0.35);
     for (let k = 2; k <= 9; k++) {
       const p0 = s.pts[k], p1 = s.pts[(k + 1) % 12];
       st.quad('hullDark', [...p0, z - 0.04], [...p1, z - 0.04], [...p1, z + 0.04], [...p0, z + 0.04], [0, 0, z]);
     }
+  }
+
+  // Panel lines along the hull: thin raised strips at the belt and the
+  // roof shoulders (geometry, no texture), a warm metal rub strip.
+  for (const sx of [-1, 1]) {
+    st.box('hullDark', [sx * 2.405, 0.36, 1.8], [0.03, 0.035, 12.4], 0.008);
+    st.box('metal', [sx * 2.41, -1.35, 1.7], [0.04, 0.09, 11.8], 0.015);
+    st.box('hullDark', [sx * 1.3, 2.315, -1.45], [0.025, 0.02, 5.8], 0.006);
   }
 
   // ---- side pods: power, VTOL fans, main engines, gear wells.
@@ -650,10 +661,10 @@ export function buildShip(opts = {}) {
 
   // ---- lights: interior (few, short range) and one landing spot under the nose.
   const lights = {
-    cockpit: new THREE.PointLight(0xffe6c8, 2.2, 5, 2),
-    upper: new THREE.PointLight(0xffecd6, 3.5, 7, 2),
-    corridor: new THREE.PointLight(0xffecd6, 3.0, 7, 2),
-    bay: new THREE.PointLight(0xfff2e0, 6.0, 9, 2),
+    cockpit: new THREE.PointLight(0xffd2a0, 2.6, 5, 2),
+    upper: new THREE.PointLight(0xffdcb4, 3.8, 7, 2),
+    corridor: new THREE.PointLight(0xffdcb4, 3.2, 7, 2),
+    bay: new THREE.PointLight(0xffe8cc, 6.0, 9, 2),
     landing: new THREE.SpotLight(0xffffff, 40, 14, 0.75, 0.5, 2),
   };
   lights.cockpit.position.set(0, 1.85, -4.7);
@@ -664,6 +675,13 @@ export function buildShip(opts = {}) {
   lights.landing.target.position.set(0, -3.5, -9.5);
   for (const l of Object.values(lights)) group.add(l);
   group.add(lights.landing.target);
+
+  // Nav light halos: red port, green starboard, white strobes on the mast
+  // and the tail, blinking on the ship's own clock (advanced by set(…, dt)).
+  const navTime = {value: 0};
+  const navSprites = navLights([[-POD_X, -0.42, -7.36, 0, 0], [POD_X, -0.42, -7.36, 1, 0], [0, 3.45, 0.9, 2, 0], [0, 1.25, CARGO_Z + 0.08, 2, 0.5]], {size: 0.45, time: navTime});
+  navSprites.name = 'ship-navlights';
+  group.add(navSprites);
 
   // ---- screens.
   const screens = opts.screens === false ? {} : buildScreens(mats, group);
@@ -700,10 +718,10 @@ export function buildShip(opts = {}) {
     lights.landing.intensity = 40 * cur.landingLights;
     lights.landing.visible = cur.landingLights > 0.01;
     const k = cur.interior;
-    mats.lamp.color.setRGB(0.25 + 0.75 * k, 0.24 + 0.7 * k, 0.22 + 0.62 * k);
-    lights.cockpit.intensity = 2.2 * k;
-    lights.upper.intensity = 3.5 * k;
-    lights.corridor.intensity = 3.0 * k;
+    mats.lamp.color.setRGB(0.25 + 0.75 * k, 0.24 + 0.66 * k, 0.22 + 0.52 * k);
+    lights.cockpit.intensity = 2.6 * k;
+    lights.upper.intensity = 3.8 * k;
+    lights.corridor.intensity = 3.2 * k;
     lights.bay.intensity = 6.0 * k;
     for (let i = 0; i < 6; i++) cellLamps.setColorAt(i, cells[i] ? mats.cellOn.color : mats.cellOff.color);
     cellLamps.instanceColor.needsUpdate = true;
@@ -717,6 +735,7 @@ export function buildShip(opts = {}) {
    * landingLights bool|0..1, interiorLights bool|0..1, cells: [6 × bool]}.
    */
   function set(state = {}, dt) {
+    if (dt != null) navTime.value += dt;
     const tgt = {};
     if (state.stair != null) { tgt.stair = +state.stair; tgt.upperLeaf = +state.stair; }
     if (state.cargoDoor != null) tgt.cargoDoor = +state.cargoDoor;

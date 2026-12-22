@@ -15,6 +15,7 @@ const RATE = 60 * D2R;
 const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'belt_station'];
 
 export function createGame({core, places, view, devices, settings, params}) {
+  let work = null;
   const order = placeOrder(places);
   const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
   const ship = view.ship;
@@ -313,7 +314,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     // Inputs: the pilot's, or nobody at the controls (the ship holds).
     const auto = ext.autopilot;
     if (g.seated && !g.anim) {
-      if (auto?.flight) { for (let i = 0; i < 10; i++) g.flight[i] = auto.flight[i] ?? g.flight[i]; }
+      if (auto?.flight) { for (let i = 0; i < 9; i++) g.flight[i] = auto.flight[i] ?? g.flight[i]; }
       else if (!g.menuOpen) pilotInput(dt);
       else for (let i = 0; i < 7; i++) g.flight[i] = 0;
       // No take-off with the stair down.
@@ -365,7 +366,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     }
     const thrustMain = Math.max(0, -g.flight[2]) * (S.mode === MODE.flight || S.mode === MODE.spool || S.mode === MODE.calib ? 1 : 0);
     const vtol = S.mode === MODE.landed ? 0 : clamp(0.35 + 0.65 * Math.max(0, g.flight[1]), 0, 1) * (S.altitude < 3000 ? 1 : 0.3);
-    ship.set({stair: g.stairTarget, gear: g.gearTarget, cargoDoor: 0, bayDoor: 1, thrust: {main: thrustMain, vtol}, landingLights: g.gearTarget > 0.5 && S.mode !== MODE.landed ? 1 : 0.2, interiorLights: 1}, dt);
+    ship.set({stair: g.stairTarget, gear: g.gearTarget, cargoDoor: g.cargoDoor ?? 0, bayDoor: 1, thrust: {main: thrustMain, vtol}, landingLights: g.gearTarget > 0.5 && S.mode !== MODE.landed ? 1 : 0.2, interiorLights: 1}, dt);
 
     // Checks: BODY-1 (camera = eyes) and WORLD-2 (no teleport).
     const eye = eyeWorld();
@@ -422,10 +423,14 @@ export function createGame({core, places, view, devices, settings, params}) {
     // Visor lines: toast, then gaze, then quantum prompts, then the start hint.
     let a = '', b = '';
     const tgt = gazeTarget();
+    const wp = work ? work.prompt() : null;
+    const wm = work ? work.mfd() : null;
     if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
     else if (g.toast && g.t < g.toast.until) { a = g.toast.a; b = g.toast.b; }
     else if (tgt) {
       a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
+    } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {
+      [a, b] = wp;
     } else if (g.seated) {
       if (s.mode === MODE.spool) { a = `Квант: раскрутка ${Math.round(100 * s.spool / Math.max(1, s.spoolTotal))} %`; b = 'держите нос на метке · B — отмена'; }
       else if (s.mode === MODE.calib) { a = s.aligned ? 'Квант: калибровка — нос на метке' : 'Квант: наведите нос на метку'; b = `${(s.calib).toFixed(1)} из 5 с · B — отмена`; }
@@ -435,10 +440,10 @@ export function createGame({core, places, view, devices, settings, params}) {
         a = d ? `Квант: ${d.name} · ${fmtDist(dist(d.pos, s.pos))}` : 'Квант: выберите цель колесом мыши';
         b = g.lastReason ? g.lastReason : d ? 'удерживайте B — прыжок' : '';
       } else if (s.mode === MODE.landed && ship.state.stair > 0.01) { a = 'Трап поднимается'; }
-      else if (g.t < g.seatHintUntil) { a = 'W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз'; b = 'B — квант · Y — встать · Z — осмотреться'; }
+      else if (g.t < g.seatHintUntil) { a = 'W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз'; b = 'B — квант · M — добыча · Y — встать · Z — осмотреться'; }
     } else if (g.t < g.hintUntil && g.movedSinceStart < 25) {
       a = 'WASD — идти · мышь — смотреть · E — действовать';
-      b = 'Tab — браслет · Esc — меню';
+      b = '1 — мультитул · Tab — браслет · Esc — меню';
     }
     devices.visor.set(a, b);
     devices.visor.seated(g.seated || g.anim?.kind === 'sit');
@@ -456,6 +461,18 @@ export function createGame({core, places, view, devices, settings, params}) {
         edge = true;
       }
       view.marker.show(mad(EYE, dir, 1.0), EYE, s.aligned && (s.mode === MODE.calib || s.mode === MODE.spool), edge);
+    } else if (g.seated && wm?.marker) {
+      // Mining: the nearest pinged rock on the canopy (as SC's scan markers).
+      let dir = norm(qunrot(s.q, sub(wm.marker.center, s.pos)));
+      const ang = angle(dir, [0, 0, -1]);
+      const max = 24 * D2R;
+      let edge = false;
+      if (ang > max) {
+        const side = norm([dir[0], dir[1], 0]);
+        dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
+        edge = true;
+      }
+      view.marker.show(mad(EYE, dir, 1.0), EYE, ang < 1.5 * D2R, edge);
     } else view.marker.hide();
 
     // Speed streaks in quantum travel.
@@ -465,28 +482,22 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (mfdClock > 0 && !force) return;
     mfdClock = 0.25;
     const scr = ship.screens;
-    scr.left.show(shipPage(s, g.gearTarget > 0.5, s.nav));
+    scr.left.show({...shipPage(s, g.gearTarget > 0.5, s.nav), ...(wm?.left ?? {})});
     for (const x of g.dests) x.distance = dist(x.pos, s.pos);
     const rp = routePage(g.dests, g.dests[g.sel]?.id, s, g.lastReason, g.qtMode);
     rp.armed = g.qtMode || s.mode === MODE.spool || s.mode === MODE.calib;
+    if (wm?.right?.hail && !rp.armed) rp.hail = wm.right.hail;
+    if (wm?.right?.laser && !rp.armed) rp.laser = wm.right.laser;
     scr.right.show(rp);
-    scr.bottom.show({cells: [null, null, null, null, null, null], laser: {on: false, energy: 0}, storage: s.storage / 1e6});
-    scr.top.show(radarData());
-    scr.buttons_left?.light(['ПИТ', 'ДВГ', ...(g.gearTarget > 0.5 ? ['ШАС'] : [])]);
-    scr.buttons_right?.light([...(rp.armed ? ['КВТ'] : []), 'РАД']);
+    scr.bottom.show({cells: [null, null, null, null, null, null], laser: {on: false, energy: 0}, storage: s.storage / 1e6, ...(wm?.bottom ?? {})});
+    const radar = radarData();
+    if (wm?.top?.blips?.length) { radar.blips.push(...wm.top.blips); if (wm.top.range) radar.range = wm.top.range; }
+    scr.top.show(radar);
+    scr.buttons_left?.light([...(s.powerOn ? ['ПИТ', 'ДВГ'] : []), ...(g.gearTarget > 0.5 ? ['ШАС'] : [])]);
+    scr.buttons_right?.light([...(rp.armed ? ['КВТ'] : []), 'РАД', ...(wm?.lit ?? [])]);
     // Wristband.
     if (devices.wrist.open || force) {
-      const st = JSON.parse(core.state());
-      const log = JSON.parse(core.log()).log;
-      const lastG = [...log].reverse().find((l) => l.phase === 'Г');
-      const lastA = lastG && log.find((l) => l.trip === lastG.trip && l.phase === 'А');
-      const where = g.frame.kind === 'ship' ? (g.seated ? 'В кресле пилота' : 'На борту судна') : g.frame.name;
-      const near = g.frame.kind === 'place' ? `Судно · ${fmtDist(dist(g.frame.toSys(body.pos), S.pos))}` : nearestPlaceName();
-      devices.wrist.draw({
-        clock: fmtTime(s.t), where, sub: near, money: st.wallet,
-        jump: lastG && lastA ? `${(lastG.t_real - lastA.t_real).toFixed(1).replace('.', ',')} с` : '—',
-        lines: g.seated ? ['B — квант · колесо — цель', 'L — метка · Y — встать'] : ['E — действовать · Shift — бег', 'Space — прыжок · Tab — убрать'],
-      });
+      devices.wrist.draw({clock: fmtTime(s.t), ...(work ? work.wrist() : {money: JSON.parse(core.state()).wallet})});
     }
   }
 
@@ -540,6 +551,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     toggleGear() { g.gearAuto = false; g.gearTarget = g.gearTarget > 0.5 ? 0 : 1; },
     toggleCoupled() { g.coupled = !g.coupled; toast(g.coupled ? 'Связанный полёт' : 'Свободный полёт (без связи)'); },
     onSat() { g.seatHintUntil = g.t + 12; },
+    setWork(w) { work = w; },
   };
   return api;
 }

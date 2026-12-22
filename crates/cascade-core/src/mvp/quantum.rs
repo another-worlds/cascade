@@ -242,6 +242,9 @@ impl World {
         if let Some(r) = start_blocked(&self.terrain, &self.places, from) {
             return Some(r);
         }
+        if let Some(r) = self.emitter_block(from) {
+            return Some(r);
+        }
         if let Some(r) = path_blocked(&self.terrain, from, to) {
             return Some(r);
         }
@@ -426,6 +429,7 @@ impl World {
         }
         self.real += dt;
         self.tick_world();
+        self.pirate_tick(dt);
     }
 
     fn start_travel(&mut self) {

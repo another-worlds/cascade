@@ -147,24 +147,29 @@ export function drawShipStatus(ctx, w, h, d = {}) {
     const alt = d.altitude == null ? 'космос' : `выс ${fmtDist(d.altitude)}`;
     text(c, alt, 16, 88, {size: SIZE.text});
     text(c, d.gear ? 'шасси ▼' : 'шасси ▲', MFD_W - 16, 88, {size: SIZE.text, color: d.gear ? COL.amber : COL.dim, align: 'right'});
-    // Bars: power, fuel, quantum fuel.
+    // Bars: power block, shield, quantum fuel.
     const rows = [
       ['ПИТ', d.power ?? 1],
-      ['ТОП', d.fuel ?? 1],
+      ['ЩИТ', d.shield ?? d.fuel ?? 1],
       ['КВТ', d.qtFuel ?? 1],
     ];
     let y = 108;
     for (const [label, v] of rows) {
-      const col = v < 0.15 ? COL.red : v < 0.3 ? COL.amber : COL.green;
+      const col = v < 0.6 && label !== 'КВТ' ? (v < 0.3 ? COL.red : COL.amber) : v < 0.15 ? COL.red : v < 0.3 ? COL.amber : COL.green;
       text(c, label, 16, y + 30, {size: SIZE.small, color: COL.dim});
       bar(c, 104, y + 6, 290, 28, v, col);
       text(c, `${Math.round(clamp01(v) * 100)}`, MFD_W - 16, y + 30, {size: SIZE.small, align: 'right'});
       y += 42;
     }
-    // Wear: the worst part, or the alarm.
+    // The symptom (a worn part shows in the controls), the alarm, or the worst part.
     if (d.alarm) {
       text(c, fit(c, d.alarm, MFD_W - 32), 16, 326, {size: SIZE.text, color: COL.red, weight: 700});
-    } else {
+    }
+    if (d.symptom) {
+      c.font = font(SIZE.text, 700);
+      text(c, fit(c, d.symptom, MFD_W - 32), 16, d.alarm ? 282 : 326, {size: SIZE.text, color: COL.amber, weight: 700});
+    }
+    if (!d.alarm && !d.symptom) {
       const wear = [...(d.wear ?? [])].sort((a, b) => a.value - b.value)[0];
       if (wear) {
         const col = wear.value < 0.3 ? COL.red : wear.value < 0.6 ? COL.amber : COL.green;
@@ -172,7 +177,7 @@ export function drawShipStatus(ctx, w, h, d = {}) {
         text(c, fit(c, `${wear.name} ${Math.round(wear.value * 100)} %`, MFD_W - 32), 16, 326, {size: SIZE.text, color: col});
       }
     }
-  }, {index: 0, count: 2, alert: d.alarm});
+  }, {index: 0, count: 2, alert: d.alarm || d.symptom});
 }
 
 // ---------------------------------------------------------------- route
@@ -186,37 +191,42 @@ export function drawShipStatus(ctx, w, h, d = {}) {
  */
 export function drawRoute(ctx, w, h, d = {}) {
   drawPage(ctx, w, h, 'МАРШРУТ', (c) => {
-    const dests = d.dests ?? [];
-    const rows = 4;
-    const sel = dests.findIndex((x) => x.id === d.selected);
-    let first = d.scroll ?? Math.max(0, Math.min(sel - 1, dests.length - rows));
-    if (!Number.isFinite(first) || first < 0) first = 0;
-    let y = 8;
-    for (let i = first; i < Math.min(dests.length, first + rows); i++) {
-      const x = dests[i];
-      const isSel = i === sel;
-      if (isSel) {
-        c.fillStyle = 'rgba(255,95,210,0.16)';
-        c.fillRect(4, y, MFD_W - 8, 44);
-        c.fillStyle = COL.magenta;
-        c.fillRect(4, y, 6, 44);
+    if (d.hail) drawHail(c, d.hail);
+    else {
+      const dests = d.dests ?? [];
+      const rows = 4;
+      const sel = dests.findIndex((x) => x.id === d.selected);
+      let first = d.scroll ?? Math.max(0, Math.min(sel - 1, dests.length - rows));
+      if (!Number.isFinite(first) || first < 0) first = 0;
+      let y = 8;
+      for (let i = first; i < Math.min(dests.length, first + rows); i++) {
+        const x = dests[i];
+        const isSel = i === sel;
+        if (isSel) {
+          c.fillStyle = 'rgba(255,95,210,0.16)';
+          c.fillRect(4, y, MFD_W - 8, 44);
+          c.fillStyle = COL.magenta;
+          c.fillRect(4, y, 6, 44);
+        }
+        const col = isSel ? COL.magenta : x.ok === false ? COL.dim : COL.cyan;
+        c.font = font(SIZE.text);
+        const dist = fmtDist(x.distance);
+        const dw = c.measureText(dist).width;
+        text(c, fit(c, x.name, MFD_W - 50 - dw), 20, y + 34, {size: SIZE.text, color: col});
+        text(c, dist, MFD_W - 14, y + 34, {size: SIZE.text, color: isSel ? COL.white : COL.dim, align: 'right'});
+        y += 46;
       }
-      const col = isSel ? COL.magenta : x.ok === false ? COL.dim : COL.cyan;
-      c.font = font(SIZE.text);
-      const dist = fmtDist(x.distance);
-      const dw = c.measureText(dist).width;
-      text(c, fit(c, x.name, MFD_W - 50 - dw), 20, y + 34, {size: SIZE.text, color: col});
-      text(c, dist, MFD_W - 14, y + 34, {size: SIZE.text, color: isSel ? COL.white : COL.dim, align: 'right'});
-      y += 46;
-    }
-    // Quantum mode armed (B): a magenta frame round the list.
-    if (d.armed) {
-      c.strokeStyle = COL.magenta;
-      c.lineWidth = 4;
-      c.strokeRect(2, 4, MFD_W - 4, 186);
+      // Quantum mode armed (B): a magenta frame round the list.
+      if (d.armed) {
+        c.strokeStyle = COL.magenta;
+        c.lineWidth = 4;
+        c.strokeRect(2, 4, MFD_W - 4, 186);
+      }
     }
     c.fillStyle = COL.line;
     c.fillRect(0, 194, MFD_W, 2);
+    // Mining: the laser's energy in view (the right screen is in the default seat view).
+    if (d.laser) { drawLaserBar(c, d.laser, 204); return; }
     // Phases or refusal.
     if (d.reason) {
       c.font = font(SIZE.text, 700);
@@ -252,8 +262,48 @@ export function drawRoute(ctx, w, h, d = {}) {
       }
       py += 40;
     }
-  }, {index: 0, count: 2, alert: d.reason, title: d.armed ? 'КВАНТ' : undefined,
+  }, {index: 0, count: 2, alert: d.reason || (d.hail && d.hail.color !== 'cyan'), title: d.hail ? (d.hail.color === 'cyan' ? 'СКАНЕР' : 'СВЯЗЬ') : d.armed ? 'КВАНТ' : undefined,
     footLeft: (d.dests ?? []).length > 4 ? `${Math.max(1, (d.dests ?? []).findIndex((x) => x.id === d.selected) + 1)}/${d.dests.length}` : null});
+}
+
+/** The laser's energy bar: green zone 45–65, burst at 85, seconds held. */
+function drawLaserBar(c, l, y) {
+  const e = clamp01(l.energy ?? 0);
+  const bx = 112, bw = 290, bh = 36, by = y + 10;
+  text(c, 'ЛАЗ', 16, by + 28, {size: SIZE.small, color: l.on ? COL.white : COL.dim});
+  c.fillStyle = COL.panel; c.fillRect(bx, by, bw, bh);
+  c.fillStyle = 'rgba(95,224,138,0.35)'; c.fillRect(bx + bw * 0.45, by, bw * 0.2, bh);
+  c.fillStyle = 'rgba(255,75,75,0.35)'; c.fillRect(bx + bw * 0.85, by, bw * 0.15, bh);
+  const col = e >= 0.85 ? COL.red : e >= 0.45 && e <= 0.65 ? COL.green : COL.amber;
+  c.fillStyle = col; c.fillRect(bx, by + 7, bw * e, bh - 14);
+  c.fillStyle = COL.red; c.fillRect(bx + bw * 0.85 - 2, by - 5, 4, bh + 10);
+  c.fillStyle = COL.white; c.fillRect(bx + bw * e - 2, by - 5, 4, bh + 10);
+  text(c, `${Math.round(e * 100)}`, MFD_W - 14, by + 28, {size: SIZE.small, color: col, align: 'right', weight: 700});
+  const g = Math.max(0, Math.min(4, l.green ?? 0));
+  // Seconds in the green zone: four cells.
+  text(c, 'ЗЕЛ', 16, by + 82, {size: SIZE.small, color: COL.dim});
+  for (let i = 0; i < 4; i++) {
+    const f = Math.max(0, Math.min(1, g - i));
+    c.fillStyle = COL.panel; c.fillRect(bx + i * 74, by + 56, 66, 30);
+    c.fillStyle = COL.green; c.fillRect(bx + i * 74, by + 56, 66 * f, 30);
+  }
+  text(c, `мощн ${Math.round(clamp01(l.power ?? 0) * 100)}`, MFD_W - 14, by + 82, {size: SIZE.small, color: COL.white, align: 'right'});
+}
+
+/** A call on the comms (the pirate's hail): who, what, how far. */
+function drawHail(c, h) {
+  const col = h.color === 'cyan' ? COL.cyan : COL.red;
+  c.fillStyle = h.color === 'cyan' ? 'rgba(79,214,255,0.10)' : 'rgba(255,75,75,0.12)';
+  c.fillRect(4, 6, MFD_W - 8, 182);
+  c.fillStyle = col;
+  c.fillRect(4, 6, 6, 182);
+  c.font = font(SIZE.text, 700);
+  text(c, fit(c, h.from ?? '', MFD_W - 40), 22, 44, {size: SIZE.text, color: col, weight: 700});
+  c.font = font(SIZE.text);
+  text(c, fit(c, h.text ?? '', MFD_W - 40), 22, 92, {size: SIZE.text, color: COL.white});
+  text(c, h.state ?? '', 22, 138, {size: SIZE.small, color: COL.amber, weight: 700});
+  if (h.distance != null) text(c, fmtDist(h.distance), MFD_W - 16, 138, {size: SIZE.small, color: COL.white, align: 'right'});
+  if (h.line) { c.font = font(SIZE.small); text(c, fit(c, h.line, MFD_W - 40), 22, 178, {size: SIZE.small, color: COL.dim}); }
 }
 
 // ---------------------------------------------------------------- modules
@@ -312,14 +362,22 @@ export function drawModules(ctx, w, h, d = {}) {
     c.strokeStyle = COL.line;
     c.lineWidth = 2;
     c.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
-    text(c, `${Math.round(e * 100)} %`, lx, 146, {size: SIZE.big, color: ecol, weight: 700});
-    text(c, '45–65', MFD_W - 14, 146, {size: SIZE.small, color: COL.green, align: 'right'});
+    // The danger mark at 85.
+    c.fillStyle = COL.red;
+    c.fillRect(bx + bw * 0.85 - 2, by - 6, 4, bh + 12);
+    text(c, `${Math.round(e * 100)} %`, lx, 140, {size: SIZE.big, color: ecol, weight: 700});
+    text(c, '45–65', MFD_W - 14, 140, {size: SIZE.small, color: COL.green, align: 'right'});
+    if (laser.on || laser.power != null) {
+      const g = Math.max(0, Math.min(4, laser.green ?? 0));
+      text(c, `мощн ${Math.round(clamp01(laser.power ?? 0) * 100)}`, lx, 180, {size: SIZE.small, color: COL.white});
+      text(c, `${g.toFixed(1).replace('.', ',')} с`, MFD_W - 14, 180, {size: SIZE.small, color: g > 0 ? COL.green : COL.dim, align: 'right'});
+    }
     // Mining storage.
-    text(c, 'ТРЮМ', lx, 214, {size: SIZE.small, color: COL.dim});
+    text(c, 'ДОБЫЧА', lx, 226, {size: SIZE.small, color: COL.dim});
     const s = clamp01(d.storage ?? 0);
-    bar(c, lx, 228, 230, 28, s, s > 0.9 ? COL.amber : COL.green);
+    bar(c, lx, 238, 230, 28, s, s > 0.9 ? COL.amber : COL.green);
     text(c, `${Math.round(s * 1000)} кг`, lx, 300, {size: SIZE.small, color: COL.white});
-  }, {index: 0, count: 2});
+  }, {index: 0, count: 2, alert: d.accept, title: d.accept ? 'F — ПРИНЯТЬ ТРЮМ' : d.mining ? 'ДОБЫЧА' : undefined});
 }
 
 // ---------------------------------------------------------------- radar

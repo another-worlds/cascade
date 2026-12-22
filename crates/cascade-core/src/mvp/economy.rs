@@ -22,6 +22,9 @@ use serde_json::{Value, json};
 pub const HAND_REACH: f64 = 2.5;
 /// The multitool's beam, metres.
 pub const BEAM_REACH: f64 = 8.0;
+/// The freight lift is worked from its control post beside the plate: the
+/// operator's eyes within this distance of the plate's centre, metres.
+pub const LIFT_REACH: f64 = 7.0;
 /// The ship's mining laser and its tractor, metres.
 pub const LASER_REACH: f64 = 120.0;
 /// The ship's scanner (ten laser ranges), metres.
@@ -363,6 +366,16 @@ impl Economy {
             30,
             120,
         );
+        // The short line to the main station is a pirates' route: more pay.
+        offer(
+            "c4",
+            format!("Детали D{n}/D{} с поясной станции на главную", n + 1),
+            "belt_station",
+            "station",
+            vec![(format!("D{n}"), 120_000), (format!("D{}", n + 1), 120_000)],
+            20,
+            110,
+        );
         e
     }
 
@@ -454,6 +467,11 @@ impl World {
 
     /// The place whose terminal of `kind` is within hand reach of `p`.
     fn at_terminal(&self, p: V3, kind: &str) -> Res<(String, V3)> {
+        self.at_terminal_within(p, kind, HAND_REACH)
+    }
+
+    /// The place whose terminal of `kind` is within `reach` of `p`.
+    fn at_terminal_within(&self, p: V3, kind: &str, reach: f64) -> Res<(String, V3)> {
         let mut best: Option<(String, V3, f64)> = None;
         for (pid, _, tp) in self.places.terminals_of(kind) {
             let d = dist(tp, p);
@@ -462,10 +480,8 @@ impl World {
             }
         }
         match best {
-            Some((pid, tp, d)) if d <= HAND_REACH => Ok((pid, tp)),
-            Some((_, _, d)) => Err(format!(
-                "далеко до терминала: {d:.1} м, нужно {HAND_REACH} м"
-            )),
+            Some((pid, tp, d)) if d <= reach => Ok((pid, tp)),
+            Some((_, _, d)) => Err(format!("далеко до терминала: {d:.1} м, нужно {reach} м")),
             None => Err("здесь нет такого терминала".into()),
         }
     }
@@ -516,6 +532,10 @@ impl World {
             "lift_down" => self.a_lift(a, false),
             "mining_ping" => self.a_ping(a),
             "mining_scan" => self.a_scan(a),
+            "scan_stop" => {
+                self.laser.scan = None;
+                Ok(json!({}))
+            }
             "laser_target" => self.a_laser_target(a),
             "laser_off" => {
                 self.laser.target = None;
@@ -798,7 +818,7 @@ impl World {
                         "contracts",
                         "player",
                         paid,
-                        &format!("доставка {}", it.name),
+                        &format!("доставка {}", it.name.to_lowercase()),
                     )?;
                 }
                 let mut done = false;
@@ -840,11 +860,15 @@ impl World {
             if c.status != "accepted" || c.loaded.contains(&item) {
                 continue;
             }
+            let name = self
+                .econ
+                .item(&item)
+                .map_or(item.clone(), |i| i.name.clone());
             self.pay(
                 "contracts",
                 "player",
                 c.load_pay,
-                &format!("погрузка {item}"),
+                &format!("погрузка {}", name.to_lowercase()),
             )?;
             if let Some(cm) = self.econ.contracts.iter_mut().find(|x| x.id == cid) {
                 cm.loaded.push(item.clone());
@@ -860,7 +884,7 @@ impl World {
     /// onto the platform; down takes a thing on the platform into storage.
     fn a_lift(&mut self, a: &Value, up: bool) -> Res<Value> {
         let p = self.actor_pos(a)?;
-        let (place, _) = self.at_terminal(p, "cargo")?;
+        let (place, _) = self.at_terminal_within(p, "cargo", LIFT_REACH)?;
         let pl = self.places.get(&place).cloned().ok_or("нет места")?;
         let term = pl
             .terminals

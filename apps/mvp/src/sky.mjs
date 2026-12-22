@@ -460,6 +460,7 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
       uAspect: {value: 16 / 9},
       uDiscR: {value: 0.0047},
       uTanHalf: {value: Math.tan(Math.PI / 6)},
+      uSpace: {value: 1},
     },
     vertexShader: /* glsl */`
       uniform vec3 uSunDir;
@@ -479,6 +480,7 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
       uniform float uGlare;
       uniform float uDiscR;
       uniform float uTanHalf;
+      uniform float uSpace;
       varying vec2 vOff;
       varying float vBehind;
       void main() {
@@ -487,6 +489,11 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
         float a = length(vOff) * uTanHalf;
         float disc = smoothstep(uDiscR * 1.15, uDiscR * 0.85, a);
         float glare = uGlare * (0.03 * exp(-a / 0.008) + 0.006 * exp(-a / 0.04) + 0.0015 * exp(-a / 0.2));
+        // In space, without air to scatter it, the eye and the canopy still
+        // spread the sun: a wide soft halo and four faint spikes.
+        float ang = atan(vOff.y, vOff.x);
+        float spikes = pow(abs(cos(ang * 2.0)), 90.0) * exp(-a / 0.07) * 0.02 + pow(abs(cos(ang * 2.0 + 0.785)), 160.0) * exp(-a / 0.035) * 0.008;
+        glare += uGlare * uSpace * (0.004 * exp(-a / 0.12) + spikes);
         vec3 c = uColor * (disc * 60.0 * step(0.001, uGlare + disc) + glare * 6.0);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -566,6 +573,7 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
       sunMat.uniforms.uColor.value.set(T[0], T[1], T[2]);
       sunMat.uniforms.uGlare.value = vis;
       const h = Math.max(0, r - Rg);
+      sunMat.uniforms.uSpace.value = Math.min(1, h / 60000);
       state.skyBrightness = r < Rt
         ? Math.exp(-h / 8000) * Math.min(1, Math.max(0, (mu + 0.12) / 0.3))
         : 0;
@@ -668,9 +676,56 @@ export function createStars(atmosphere, opts = {}) {
   points.frustumCulled = false;
   points.renderOrder = -1003;
   points.name = 'stars';
+  // The glow of the band: unresolved stars and dust lanes, very faint,
+  // brighter toward the galaxy's core (one sphere drawn at infinity).
+  const glowMat = new THREE.ShaderMaterial({
+    uniforms: {uFade: mat.uniforms.uFade, uN: {value: new THREE.Vector3(...bn)}, uU: {value: new THREE.Vector3(...bu)}, uK: {value: opts.bandGlow ?? 0.05}},
+    vertexShader: /* glsl */`
+      varying vec3 vDir;
+      void main() {
+        vDir = position;
+        vec4 c = projectionMatrix * vec4(mat3(viewMatrix) * position, 0.0);
+        gl_Position = vec4(c.xy, c.w * 0.999999, c.w);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uFade; uniform vec3 uN; uniform vec3 uU; uniform float uK;
+      varying vec3 vDir;
+      float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float n3(vec3 p) {
+        vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+                   mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+      }
+      float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n3(p); p *= 2.07; a *= 0.5; } return s; }
+      void main() {
+        vec3 d = normalize(vDir);
+        float x = dot(d, uN);
+        float core = 0.5 + 0.5 * dot(normalize(d - uN * x), uU);
+        float w = 0.1 + 0.07 * core;
+        float band = exp(-x * x / (w * w));
+        float clump = fbm(d * 7.0);
+        float lane = exp(-pow((x - 0.012 + (fbm(d * 3.0) - 0.5) * 0.05) / 0.022, 2.0)) * smoothstep(0.3, 0.9, core);
+        float b = band * (0.35 + 1.1 * clump * clump) * (0.35 + 0.9 * core * core) * (1.0 - 0.75 * lane);
+        vec3 col = mix(vec3(0.62, 0.7, 0.95), vec3(1.0, 0.86, 0.68), core * core);
+        gl_FragColor = vec4(col * b * uK * uFade, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+    depthTest: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+  });
+  const glowGeo = new THREE.SphereGeometry(1, 64, 32);
+  glowGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e30);
+  const glowBand = new THREE.Mesh(glowGeo, glowMat);
+  glowBand.frustumCulled = false;
+  glowBand.renderOrder = -1004;
+  glowBand.name = 'milky-way';
   const group = new THREE.Group();
   group.name = 'stars';
-  group.add(points);
+  group.add(glowBand, points);
   return {
     group,
     update(cameraWorld, camera) {
@@ -679,7 +734,7 @@ export function createStars(atmosphere, opts = {}) {
       // Point sizes are in pixels of a 1080-line frame.
       mat.uniforms.uScale.value = Math.max(0.5, (opts.lines ?? 1080) / 1080);
     },
-    dispose() { g.dispose(); mat.dispose(); },
+    dispose() { g.dispose(); mat.dispose(); glowGeo.dispose(); glowMat.dispose(); },
   };
 }
 

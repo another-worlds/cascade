@@ -32,7 +32,9 @@ core gets the body position with every action and checks reach (BODY-2).
   z = +Z (south). Ground level of the city plaza is `R_P + 20` (20 m above
   sea level).
 - Main station: centre of the cargo pad deck at (0, R_P + 405_000, 0); its
-  local frame has the same axes as the city; its gravity points to -Y.
+  local frame is the city's axes turned 58° about z (`ST_TILT` in
+  `tools/gen-places.mjs`), so the planet fills the lower view past the deck's
+  east rail; its gravity points to −y of that frame.
 - Belt: a ring around the moon in the moon's XY plane (normal +Z), radius
   560–660 km from the moon centre, half thickness 8 km.
 - Belt station: in the belt at angle 30° from the -Y axis toward +X:

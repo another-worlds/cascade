@@ -19,6 +19,7 @@ pub mod economy;
 pub mod flight;
 pub mod math;
 pub mod noise;
+pub mod pirate;
 pub mod places;
 pub mod quantum;
 pub mod rocks;
@@ -60,6 +61,8 @@ pub struct World {
     pub belt: Belt,
     pub laser: Laser,
     pub econ: Economy,
+    /// NPC pirates with their interdiction fields (ТЗ 10).
+    pub pirates: Vec<pirate::Pirate>,
     /// World time, seconds (one world second per real second).
     pub t: f64,
     /// The caller's real clock: the sum of every `dt` given to `step`.
@@ -99,6 +102,7 @@ impl World {
             belt,
             laser: Laser::default(),
             econ,
+            pirates: Vec::new(),
             t: 0.0,
             real: 0.0,
             frame_real: 0.0,
@@ -109,6 +113,7 @@ impl World {
             "world",
             json!({"seed": seed, "player_credits": economy::START_CREDITS}),
         );
+        w.make_ambush();
         // The ship starts on the first pad of the city (or of any place).
         let start = ["city", "station", "belt_station", "settlement"]
             .iter()
@@ -353,6 +358,7 @@ impl World {
             "laser": self.laser,
             "items": items,
             "items_by_place": by_place,
+            "pirates": self.pirates_json()["pirates"],
             "facts": self.facts[tail..],
         })
     }

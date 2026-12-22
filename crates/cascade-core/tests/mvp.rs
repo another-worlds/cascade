@@ -1152,3 +1152,163 @@ fn ship_array_has_its_documented_length() {
     assert_eq!(w.ship_array().len(), cascade_core::mvp::SHIP_ARRAY_LEN);
     assert_eq!(w.ship_array()[13], 0.0);
 }
+
+// ---------- 8. Risk: the pirate on the short line (ТЗ 10) ----------
+
+/// The ship at rest 3 km off the belt station's arrival, nose on the main
+/// station, with the drive pointed and engaged; then run until the trip ends.
+fn short_line_jump(w: &mut World) {
+    let a = w
+        .destinations
+        .iter()
+        .find(|d| d.id == "belt_station")
+        .unwrap()
+        .pos;
+    let b = w
+        .destinations
+        .iter()
+        .find(|d| d.id == "station")
+        .unwrap()
+        .pos;
+    let fwd = norm(sub(b, a));
+    w.put_in_space(add(a, [0.0, 0.0, 3_000.0]), fwd, [0.0, 0.0, 1.0]);
+    let start = w.ship.pos;
+    w.put_in_space(start, norm(sub(b, start)), [0.0, 0.0, 1.0]);
+    assert_eq!(w.qt_select("station")["ok"], true);
+    assert_eq!(w.qt_engage()["ok"], true);
+    let trip = w.qt.trip;
+    for _ in 0..(60 * 60) {
+        w.step(&IDLE, 1.0 / 60.0);
+        if w.qt.log.iter().any(|l| l.trip == trip && l.phase == "Г") {
+            break;
+        }
+    }
+}
+
+#[test]
+fn an_empty_ship_passes_the_ambush_and_a_loaded_one_is_caught() {
+    use cascade_core::mvp::economy::{Item, ItemKind, Loc};
+    use cascade_core::mvp::pirate::{GUN_RANGE, SPOOL_BLOCK};
+    let mut w = world();
+    assert_eq!(w.pirates.len(), 1);
+    short_line_jump(&mut w);
+    assert!(w.qt.interruptions.is_empty(), "an empty ship passes");
+    assert_eq!(w.pirates[0].state, "idle");
+
+    let mut w = world();
+    w.econ.items.push(Item {
+        id: "test_crate".into(),
+        kind: ItemKind::Crate,
+        name: "Ящик".into(),
+        mass_g: 120_000,
+        owner: "player".into(),
+        loc: Loc::Cell { cell: 0 },
+        contract: None,
+        passport: None,
+        history: Vec::new(),
+    });
+    run(&mut w, &IDLE, 0.1, 0.05);
+    short_line_jump(&mut w);
+    assert_eq!(w.qt.interruptions.len(), 1, "a loaded ship is caught");
+    let home = w.pirates[0].home;
+    let d = dist(home, w.ship.pos);
+    assert!((3_000.0..7_000.0).contains(&d), "{d} m from the emitter");
+    // The drive is blocked within 12 km of the emitter.
+    let r = w.qt_select("station");
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["reason"].as_str().unwrap().contains("излучател"));
+    // It hails, then fires; a ship that holds still is hit, shield first.
+    run(&mut w, &IDLE, 2.0, 1.0 / 60.0);
+    assert_eq!(w.pirates[0].state, "hail");
+    run(&mut w, &IDLE, 20.0, 1.0 / 60.0);
+    assert_eq!(w.pirates[0].state, "attack");
+    let p = &w.pirates[0];
+    assert!(
+        p.shots >= 6 && p.hits >= 5,
+        "shots {} hits {}",
+        p.shots,
+        p.hits
+    );
+    let health = |w: &World, k: &str| w.ship.component(k).unwrap().health();
+    assert_eq!(health(&w, "shield"), 55);
+    assert!(
+        health(&w, "power_block") < 60,
+        "{}",
+        health(&w, "power_block")
+    );
+    assert_eq!(w.ship.thrust_factor(), 0.75);
+    assert!(
+        w.ship
+            .component("power_block")
+            .unwrap()
+            .history
+            .iter()
+            .all(|e| e.cause.contains("попадание"))
+    );
+    // Escape: fly away from the emitter; beyond 12 km the drive spools.
+    let away = norm(sub(w.ship.pos, home));
+    let local = w.ship.q.unrotate(away);
+    let mut input = IDLE;
+    input[0] = local[0];
+    input[1] = local[1];
+    input[2] = local[2];
+    input[6] = 1.0;
+    let mut t = 0.0;
+    while dist(home, w.ship.pos) <= SPOOL_BLOCK + 100.0 && t < 200.0 {
+        w.step(&input, 1.0 / 30.0);
+        t += 1.0 / 30.0;
+    }
+    assert!(dist(home, w.ship.pos) > SPOOL_BLOCK);
+    assert!(dist(w.pirates[0].pos, w.ship.pos) > GUN_RANGE);
+    let r = w.qt_select("station");
+    assert_eq!(r["ok"], true, "{r}");
+    // Money is untouched by a fight.
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn the_lift_is_worked_from_its_post_and_a_scan_can_be_stopped() {
+    use cascade_core::mvp::economy::LIFT_REACH;
+    let mut w = world();
+    land_at(&mut w, "belt_station");
+    // A power block in the storage here goes up the lift from 5 m away.
+    let term = terminal(&w, "belt_station", "shop");
+    let r = act(
+        &mut w,
+        json!({"kind": "buy", "actor_pos": term, "product": "power_block"}),
+    );
+    let item = r["item"].as_str().unwrap().to_string();
+    let lift = terminal(&w, "belt_station", "cargo");
+    let fr = w.places.get("belt_station").unwrap().frame.clone();
+    let post = add(
+        lift,
+        add(
+            cascade_core::mvp::math::scale(fr.x, 3.6),
+            cascade_core::mvp::math::scale(fr.y, 1.6),
+        ),
+    );
+    assert!(dist(post, lift) < LIFT_REACH);
+    act(
+        &mut w,
+        json!({"kind": "lift_up", "actor_pos": post, "item": item}),
+    );
+    let far = add(lift, cascade_core::mvp::math::scale(fr.x, 9.0));
+    let r = w.act(&json!({"kind": "lift_down", "actor_pos": far, "item": item}));
+    assert_eq!(r["ok"], false, "{r}");
+    act(
+        &mut w,
+        json!({"kind": "lift_down", "actor_pos": post, "item": item}),
+    );
+    // A scan stopped before its 2 s leaves the rock unknown.
+    park_near(&mut w, "field_0");
+    let at = w.ship.pos;
+    act(
+        &mut w,
+        json!({"kind": "mining_scan", "actor_pos": at, "rock": "field_0"}),
+    );
+    run(&mut w, &IDLE, 1.0, 1.0 / 30.0);
+    act(&mut w, json!({"kind": "scan_stop", "actor_pos": at}));
+    run(&mut w, &IDLE, 2.0, 1.0 / 30.0);
+    assert!(!w.belt.get("field_0").unwrap().scanned);
+    assert_eq!(w.econ.money_sum(), 0);
+}

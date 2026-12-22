@@ -1,0 +1,325 @@
+// Terminals you work at (ТЗ 02, 04–07; SC 5.0): a live screen laid over each
+// console's own screen — the contract board, the freight lift, the refinery,
+// the bench, the repair shop and the shop. You look at a line (the dot is the
+// cursor, as in Star Citizen's interaction mode) and press E or the left
+// mouse button; ↑/↓ and Enter work too. Two layers at most (DEPTH-1): a list
+// and one detail page. Every action goes to the core with the eyes as the
+// executor; the core checks reach (2.5 m, BODY-2).
+import * as THREE from 'three';
+import {sub, add, dot, dist, norm, cross, mad} from '../game/math.mjs';
+import {fmtTime, groups} from '../mfd.mjs';
+
+const CW = 640, CH = 400;
+const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
+const KINDS = new Set(['contracts', 'cargo', 'refinery', 'bench', 'repair', 'shop']);
+const TITLE = {contracts: 'Контракты', cargo: 'Грузовой лифт', refinery: 'Переработка', bench: 'Верстак', repair: 'Ремонт', shop: 'Магазин'};
+/** Where the lines start and their pitch on the 640 × 400 screen. */
+const LINE_Y0 = 120, LINE_H = 44, ROW_H = 58;
+export const PLACE_SHORT = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол'};
+const KIND_RU = {ice: 'лёд', ore: 'руда', stone: 'камень'};
+
+export function createTerminals(W) {
+  const {view, game} = W;
+  const g = game.g;
+  const list = [];
+  for (const [placeId, b] of Object.entries(view.built)) {
+    for (const t of b.anchors?.terminals ?? []) {
+      if (!KINDS.has(t.kind) || !t.screen) continue;
+      const canvas = document.createElement('canvas');
+      canvas.width = CW; canvas.height = CH;
+      const ctx = canvas.getContext('2d');
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const [sw, sh] = t.screen.size;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
+      const n = norm(t.screen.normal);
+      const xa = norm(cross([0, 1, 0], n));
+      const ya = cross(n, xa);
+      const c = mad(t.screen.center, n, 0.004);
+      mesh.position.set(...c);
+      mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...xa), new THREE.Vector3(...ya), new THREE.Vector3(...n)));
+      mesh.visible = false;
+      mesh.name = `work-screen-${t.id}`;
+      b.group.add(mesh);
+      list.push({id: t.id, kind: t.kind, name: t.name, place: placeId, pos: t.pos, center: c, n, xa, ya, size: [sw, sh],
+        canvas, ctx, tex, mesh, page: null, sel: 0, rows: [], note: '', noteUntil: 0, clock: 0});
+    }
+  }
+  const byId = Object.fromEntries(list.map((t) => [t.id, t]));
+
+  // ---- geometry: the terminal's screen in the system frame
+  function sys(t) {
+    const f = g.frames[t.place];
+    return {c: f.toSys(t.center), n: f.dirToSys(t.n), x: f.dirToSys(t.xa), y: f.dirToSys(t.ya), pos: f.toSys(t.pos)};
+  }
+  /** The system point of a canvas point (px, py) on a terminal's screen. */
+  function pointOn(t, px, py) {
+    const s = sys(t);
+    return add(add(s.c, s.x.map((v) => v * (px / CW - 0.5) * t.size[0])), s.y.map((v) => v * (0.5 - py / CH) * t.size[1]));
+  }
+  /** The system point of row i's centre (for the bot's gaze). */
+  function rowPoint(id, i) {
+    const t = byId[id];
+    if (!t) return null;
+    build(t);
+    const r = t.rows[i];
+    if (!r) return null;
+    return pointOn(t, CW / 2, r.y + ROW_H / 2 - 4);
+  }
+
+  /** The terminal and row under the gaze (within 3 m). */
+  function hit() {
+    if (g.seated || g.anim) return null;
+    const cam = game.camera();
+    const d3 = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q);
+    const dir = [d3.x, d3.y, d3.z], eye = cam.eye;
+    let best = null;
+    for (const t of list) {
+      const f = g.frames[t.place];
+      if (!f || dist(f.toSys(t.center), eye) > 4) continue;
+      const s = sys(t);
+      const dn = dot(dir, s.n);
+      if (dn > -0.05) continue;
+      const k = dot(sub(s.c, eye), s.n) / dn;
+      if (k < 0.1 || k > 3.2) continue;
+      const h = mad(eye, dir, k);
+      const u = dot(sub(h, s.c), s.x) / t.size[0] + 0.5;
+      const v = 0.5 - dot(sub(h, s.c), s.y) / t.size[1];
+      if (u < -0.02 || u > 1.02 || v < -0.02 || v > 1.02) continue;
+      if (!best || k < best.k) best = {t, k, u, v, reach: dist(eye, s.pos)};
+    }
+    if (!best) return null;
+    build(best.t);
+    const py = best.v * CH;
+    const row = best.t.rows.findIndex((r) => r.action && py >= r.y && py <= r.y + ROW_H);
+    if (row >= 0) best.t.sel = row;
+    return {...best, row};
+  }
+
+  // ---- what each terminal shows
+  const wallet = () => W.st.wallet ?? 0;
+  const here = (t) => W.st.items?.filter((i) => i.loc?.at === 'storage' && i.loc.place === t.place) ?? [];
+  const placeName = (id) => PLACE_SHORT[id] ?? id;
+  const shipHere = (t) => W.shipPlace() === t.place;
+
+  function build(t) {
+    const out = {lines: [], rows: [], title: `${TITLE[t.kind]} · ${placeName(t.place)}`};
+    const row = (text, right, action, o = {}) => out.rows.push({text, right, action, ...o});
+    const line = (text, col) => out.lines.push({text, col});
+    const page = t.page;
+    if (t.kind === 'contracts') {
+      if (page?.contract) {
+        const c = W.st.contracts.find((x) => x.id === page.contract);
+        const n = c.crates.length, kg = c.crates.reduce((s, x) => s + x[1], 0) / 1000;
+        out.title = `Контракт ${c.crates.map((x) => x[0]).join('/')}`;
+        line(`${placeName(c.from)} → ${placeName(c.to)}`);
+        line(`${n} SCU · ${groups(kg)} кг · срок 45 мин`, '#b9c6cc');
+        line(`Погрузка ${n} × ${c.load_pay} · доставка ${n} × ${c.deliver_pay} кр`);
+        if (c.to === 'station' && c.from === 'belt_station') line('Короткий путь: здесь видели пиратов', '#ffb53d');
+        else line('Ящики придут на грузовой лифт', '#7f939b');
+        if (c.status === 'open') row('Принять контракт', `${n * (c.load_pay + c.deliver_pay)} кр`, () => accept(t, c), {accent: true});
+        row('Назад', '', () => { t.page = null; t.sel = 0; });
+      } else {
+        const mine = W.st.contracts.filter((c) => c.from === t.place);
+        for (const c of mine.slice(0, 4)) {
+          const n = c.crates.length;
+          const pay = n * (c.load_pay + c.deliver_pay);
+          const label = `${c.crates.map((x) => x[0]).join('/')} → ${placeName(c.to)}`;
+          if (c.status === 'open') row(label, `${pay} кр`, () => { t.page = {contract: c.id}; t.sel = 0; });
+          else row(label, c.status === 'accepted' ? 'взят' : c.status === 'done' ? 'сдан' : 'сорван', null, {dim: true});
+        }
+        if (!mine.length) line('Отсюда грузов сейчас нет', '#7f939b');
+      }
+    } else if (t.kind === 'cargo') {
+      const plate = (W.st.items ?? []).filter((i) => i.loc?.at === 'place' && i.loc.place === t.place && W.onPlate(i, t));
+      const own = plate.filter((i) => !i.contract);
+      line('Груз по контракту — на жёлтый квадрат', '#b9c6cc');
+      line(`На платформе: ${plate.length}`, '#7f939b');
+      for (const i of here(t).filter((x) => x.kind !== 'batch' && x.kind !== 'metal').slice(0, 2)) row(`▲ Поднять: ${i.name}`, '', () => W.act('lift_up', {item: i.id}, W.termPos(t), W.LIFT_REACH));
+      for (const i of own.slice(0, 2)) row(`▼ На склад: ${i.name}`, '', () => W.act('lift_down', {item: i.id}, W.termPos(t), W.LIFT_REACH));
+    } else if (t.kind === 'refinery') {
+      if (page?.batch) {
+        const b = W.st.items.find((i) => i.id === page.batch);
+        if (!b) { t.page = null; return build(t); }
+        const p = b.passport ?? {};
+        out.title = `Партия: ${KIND_RU[p.kind] ?? ''} · ${groups(b.mass_g / 1000)} кг`;
+        line(`Полезного ${groups(Math.round(p.useful_g / 1000))} кг · качество ${p.quality ?? '—'}`);
+        const hundreds = Math.ceil(b.mass_g / 100_000);
+        if (p.kind === 'ice') row('Вода · 70 % · 1:30', `${7 * hundreds} кр`, () => refine(t, b, 'fast'), {accent: true});
+        else if (p.kind === 'ore') {
+          row('Быстро · 45 % · 1:00', `${12 * hundreds} кр`, () => refine(t, b, 'fast'), {accent: true});
+          row('Тщательно · 57 % · 2:00', `${18 * hundreds} кр`, () => refine(t, b, 'careful'));
+        } else line('Пустая порода: не перерабатывают', '#ffb53d');
+        row('Назад', '', () => { t.page = null; t.sel = 0; });
+      } else {
+        const st = W.storageKg();
+        if (st > 0) {
+          if (shipHere(t)) row('Разгрузить добычу с судна', `${groups(st)} кг`, () => W.act('unload', {}, W.termPos(t), 2.5), {accent: true});
+          else line(`На судне ${groups(st)} кг: посадите его здесь`, '#ffb53d');
+        }
+        const jobs = (W.st.jobs?.refinery ?? []).filter((j) => j.place === t.place && j.status !== 'collected');
+        for (const j of jobs.slice(0, 3)) {
+          const what = `${j.output === 'water' ? 'Вода' : 'Металл'} ${groups(Math.round(j.output_g / 1000))} кг`;
+          if (j.status === 'done') row(`Забрать: ${what}`, 'готово', () => W.act('refine_collect', {job: j.id}, W.termPos(t), 2.5), {accent: true});
+          else row(what, j.status === 'running' ? fmtTime(j.ends - W.st.t) : 'в очереди', null, {dim: true});
+        }
+        for (const b of here(t).filter((i) => i.kind === 'batch').slice(0, 3)) {
+          row(`Партия: ${KIND_RU[b.passport?.kind] ?? ''} ${groups(Math.round(b.mass_g / 1000))} кг`, 'заказ ›', () => { t.page = {batch: b.id}; t.sel = 0; });
+        }
+        const out2 = here(t).filter((i) => i.kind === 'metal' || i.kind === 'water');
+        if (!out.rows.length && !out.lines.length) line('Привезите добычу с пояса', '#7f939b');
+        if (out2.length) line(`На складе: ${out2.map((i) => `${i.kind === 'water' ? 'вода' : 'металл'} ${groups(Math.round(i.mass_g / 1000))} кг`).join(' · ')}`, '#5fe08a');
+      }
+    } else if (t.kind === 'bench') {
+      const metal = here(t).filter((i) => i.kind === 'metal').reduce((s, i) => s + i.mass_g, 0) / 1000;
+      line(`Металл на складе: ${groups(Math.round(metal))} кг`);
+      const cur = (W.st.jobs?.bench ?? []).find((c) => c.place === t.place && !c.done);
+      if (cur) {
+        const parts = W.RECIPES[cur.recipe].parts;
+        line(`Сборка: ${W.RECIPES[cur.recipe].name} · шаг ${cur.step + 1} из ${cur.steps}`, '#4fd6ff');
+        line(`Деталь «${parts[cur.step]}» в держателе: E у верстака`, '#ffb53d');
+      } else {
+        for (const [key, r] of Object.entries(W.RECIPES)) {
+          const ok = metal >= r.metal;
+          row(r.name, `${r.metal} кг`, ok ? () => W.act('craft_start', {recipe: key}, W.termPos(t), 2.5) : null, {dim: !ok, accent: ok && key === 'power_block'});
+        }
+      }
+    } else if (t.kind === 'repair') {
+      if (page?.diag) {
+        out.title = 'Диагностика';
+        for (const p of (page.diag.parts ?? []).filter((x) => ['shield', 'hull', 'power_block', 'gear'].includes(x.key))) {
+          const causes = {};
+          for (const e of p.history ?? []) { const c = String(e.cause).split(':')[0]; causes[c] = (causes[c] ?? 0) + 1; }
+          const why = Object.entries(causes).map(([c, n]) => (n > 1 ? `${c} ×${n}` : c)).join(', ');
+          line(`${p.name} ${p.installed ? p.health : 'снят'}${why ? ` · ${why}` : ''}`, p.health < 60 ? '#ff4b4b' : p.health < 80 ? '#ffb53d' : '#5fe08a');
+        }
+        line(page.diag.advice, '#4fd6ff');
+        row('Назад', '', () => { t.page = null; t.sel = 0; });
+      } else if (!shipHere(t)) {
+        line('Судно не стоит на площадке этой станции', '#ffb53d');
+      } else {
+        const pb = W.part('power_block');
+        line(`Силовой блок: ${pb?.installed ? pb.health : 'снят'} · питание ${W.st.ship?.power_on ? 'вкл' : 'выкл'}`, pb && pb.health < 60 ? '#ffb53d' : '#b9c6cc');
+        row('Диагностика', '20 кр', () => { const r = W.act('repair_diagnose', {}, W.termPos(t), 2.5); if (r.ok) { t.page = {diag: r}; t.sel = 0; } }, {accent: !!pb && pb.health < 60});
+        if (W.st.ship?.power_on) row('Выключить питание судна', '', () => W.act('power_off', {}, W.termPos(t), 2.5));
+        else if (pb?.installed) row('Проверка и включение', '', () => W.test(W.termPos(t)), {accent: true});
+        line('Блок меняют у люка на правом борту', '#7f939b');
+      }
+    } else if (t.kind === 'shop') {
+      row('Купить силовой блок', '80 кр', () => W.act('buy', {product: 'power_block'}, W.termPos(t), 2.5));
+      const price = {drive_a: 120, drive_b: 160, power_block: 70};
+      for (const i of here(t).filter((x) => price[x.kind] || x.kind === 'water').slice(0, 3)) {
+        const p = price[i.kind] ?? Math.floor(i.mass_g / 10_000);
+        row(`Продать: ${i.name}${i.kind === 'water' ? ` ${groups(Math.round(i.mass_g / 1000))} кг` : ''}`, `+${p} кр`, () => W.act('sell', {item: i.id}, W.termPos(t), 2.5));
+      }
+    }
+    // Layout: lines first, then rows.
+    let y = LINE_Y0 - 30;
+    out.lines = out.lines.slice(0, 5);
+    for (const l of out.lines) { l.y = y + 30; y += LINE_H; }
+    y += out.lines.length ? 10 : 0;
+    const maxRows = Math.max(0, Math.floor((CH - 8 - y) / ROW_H));
+    out.rows = out.rows.slice(0, maxRows);
+    for (const r of out.rows) { r.y = y; y += ROW_H; }
+    t.rows = out.rows; t.lines = out.lines; t.title = out.title;
+    if (t.sel >= t.rows.length || !t.rows[t.sel]?.action) t.sel = Math.max(0, t.rows.findIndex((r) => r.action));
+    return out;
+  }
+
+  function accept(t, c) {
+    const r = W.act('contract_accept', {contract: c.id}, W.termPos(t), 2.5);
+    if (r.ok) { t.page = null; t.sel = 0; W.toast('Контракт принят', `ящики ${c.crates.map((x) => x[0]).join(', ')} — на грузовом лифте`, 5); }
+    return r;
+  }
+  function refine(t, b, method) {
+    const r = W.act('refine_start', {batch: b.id, method}, W.termPos(t), 2.5);
+    if (r.ok) { t.page = null; t.sel = 0; }
+    return r;
+  }
+
+  // ---- drawing
+  function draw(t, hot) {
+    build(t);
+    const c = t.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#071218'; c.fillRect(0, 0, CW, CH);
+    c.fillStyle = '#10303c'; c.fillRect(0, 0, CW, 76);
+    c.fillStyle = t.kind === 'cargo' ? '#f2c230' : '#e8752a'; c.fillRect(0, 76, CW, 4);
+    const txt = (s, x, y, size, col, w = 600, al = 'left', max = CW - 40) => {
+      c.font = `${w} ${size}px ${FONT}`; c.fillStyle = col; c.textAlign = al; c.textBaseline = 'alphabetic';
+      s = String(s);
+      while (s.length > 1 && c.measureText(s).width > max) s = s.slice(0, -2) + '…';
+      c.fillText(s, x, y);
+    };
+    c.font = `600 32px ${FONT}`;
+    const ww = c.measureText(`${groups(wallet())} кр`).width;
+    txt(t.title, 20, 50, 36, '#eaf6ff', 700, 'left', CW - 60 - ww);
+    txt(`${groups(wallet())} кр`, CW - 20, 50, 32, '#5fe08a', 600, 'right');
+    for (const l of t.lines) txt(l.text, 20, l.y, 32, l.col ?? '#eef3f6');
+    t.rows.forEach((r, i) => {
+      const sel = hot && i === t.sel && r.action;
+      c.fillStyle = sel ? '#1b4a5a' : r.accent && r.action ? '#123744' : '#0d1c23';
+      c.fillRect(12, r.y, CW - 24, ROW_H - 8);
+      if (sel) { c.fillStyle = '#4fd6ff'; c.fillRect(12, r.y, 6, ROW_H - 8); }
+      const col = !r.action ? '#7f939b' : r.accent ? '#4fd6ff' : '#eef3f6';
+      c.font = `600 34px ${FONT}`;
+      const rw = r.right ? c.measureText(r.right).width + 20 : 0;
+      txt(r.text, 30, r.y + 38, 34, col, 600, 'left', CW - 70 - rw);
+      if (r.right) txt(r.right, CW - 26, r.y + 38, 34, r.action ? '#5fe08a' : '#7f939b', 600, 'right');
+    });
+    if (t.note && g.t < t.noteUntil) {
+      c.fillStyle = '#2a1a08'; c.fillRect(0, CH - 52, CW, 52);
+      txt(t.note, 20, CH - 16, 30, '#ffb53d', 700);
+    }
+    t.tex.needsUpdate = true;
+  }
+
+  let focus = null;
+  function step(dt) {
+    const h = hit();
+    focus = h;
+    const eye = game.eyeWorld();
+    for (const t of list) {
+      const near = dist(g.frames[t.place].toSys(t.center), eye) < 9;
+      t.mesh.visible = near;
+      if (!near) continue;
+      t.clock -= dt;
+      if (t.clock <= 0 || (h && h.t === t)) { draw(t, h?.t === t); t.clock = 0.3; }
+    }
+  }
+
+  /** E, the left mouse button or Enter on the line under the gaze. */
+  function press() {
+    const h = focus ?? hit();
+    if (!h) return false;
+    const t = h.t;
+    if (h.reach > 2.6 && t.kind !== 'cargo') { note(t, 'Подойдите ближе к терминалу'); return true; }
+    const r = t.rows[h.row >= 0 ? h.row : t.sel];
+    if (!r?.action) return true;
+    const res = r.action();
+    if (res && res.ok === false) note(t, res.reason);
+    draw(t, true);
+    return true;
+  }
+  function note(t, s) { t.note = s; t.noteUntil = g.t + 4; draw(t, true); }
+  function arrow(d) {
+    const h = focus;
+    if (!h) return false;
+    const t = h.t;
+    const n = t.rows.length;
+    for (let k = 1; k <= n; k++) { const i = (t.sel + d * k + n * 4) % n; if (t.rows[i]?.action) { t.sel = i; break; } }
+    draw(t, true);
+    return true;
+  }
+
+  return {list, byId, step, press, arrow, hit, rowPoint, build, pointOn,
+    get focus() { return focus; },
+    /** The visor line for the terminal under the gaze. */
+    prompt() {
+      if (!focus) return null;
+      const r = focus.t.rows[focus.row >= 0 ? focus.row : focus.t.sel];
+      if (focus.reach > 2.6 && focus.t.kind !== 'cargo') return ['Подойдите ближе к терминалу', ''];
+      return r?.action ? [`E — ${r.text}`, '↑ ↓ — выбор · ЛКМ — нажать'] : [TITLE[focus.t.kind], ''];
+    }};
+}

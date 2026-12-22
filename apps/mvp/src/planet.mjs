@@ -78,7 +78,7 @@ const PAL = {
   rock: [0.10, 0.095, 0.085],
   rockRed: [0.13, 0.10, 0.075],
   snow: [0.78, 0.81, 0.86],
-  city: [0.105, 0.105, 0.11],
+  city: [0.072, 0.071, 0.074],
   regolith: [0.125, 0.12, 0.112],
   mare: [0.06, 0.06, 0.063],
   ice: [0.42, 0.50, 0.58],
@@ -116,7 +116,7 @@ function planetAlbedo(cls, h, slope, d, R, sp) {
       c = mix3(c, [0.16, 0.15, 0.14], mid * 0.5);
       break;
     case C.SNOW: c = mix3(PAL.snow, [0.62, 0.65, 0.70], (1 - slope) * 2.5 * mid); break;
-    case C.CITY: c = mix3(PAL.city, [0.15, 0.148, 0.145], small); break;
+    case C.CITY: c = mix3(PAL.city, [0.105, 0.095, 0.082], small); break;
     default: c = PAL.grass;
   }
   // Steep land shows rock.
@@ -324,7 +324,7 @@ void main() {
       float F = 0.02 + 0.98 * pow(1.0 - max(dot(H, V), 0.0), 5.0);
       float spec = D * F * ndl / (4.0 * nv * max(ndl, 1e-3) + 1e-3) * ndl;
       float Fv = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
-      vec3 skyRefl = uSunE * vec3(0.05, 0.09, 0.17) * day / PI;
+      vec3 skyRefl = uSunE * vec3(0.028, 0.058, 0.115) * day / PI;
       vec3 wcol = col * (1.0 - Fv) + skyRefl * Fv + sunL * spec * 0.9;
       col = mix(col, wcol, water);
     }

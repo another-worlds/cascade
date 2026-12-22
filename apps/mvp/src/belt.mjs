@@ -229,7 +229,7 @@ export function createBelt(world, opts = {}) {
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vD = length(wp.xyz);
-        gl_PointSize = clamp(9.0 + 4000.0 / max(vD, 1.0), 9.0, 28.0) * uScale;
+        gl_PointSize = clamp(18.0 + 60000.0 / max(vD, 1.0), 18.0, 72.0) * uScale;
         gl_Position = projectionMatrix * viewMatrix * wp;
         #include <logdepthbuf_vertex>
       }`,
@@ -242,9 +242,15 @@ export function createBelt(world, opts = {}) {
         #include <logdepthbuf_fragment>
         vec2 q = gl_PointCoord * 2.0 - 1.0;
         float r2 = dot(q, q);
-        float blink = pow(0.5 + 0.5 * sin(uTime * 5.0), 3.0) * 0.85 + 0.15;
-        float a = (exp(-r2 * 18.0) * 4.0 + exp(-r2 * 4.0) * 0.6) * blink;
-        gl_FragColor = vec4(vec3(1.0, 0.55, 0.12) * a, 1.0);
+        if (r2 > 1.0) discard;
+        // A beacon: a flash every 1.1 s with a soft afterglow, always a dim core.
+        float ph = mod(uTime, 1.1);
+        float blink = 0.22 + 0.78 * exp(-ph * 7.0);
+        float core = exp(-r2 * 60.0) * 7.0;
+        float halo = exp(-r2 * 7.0) * 1.6 + exp(-r2 * 2.2) * 0.35;
+        float flare = exp(-abs(q.y) * 40.0) * exp(-abs(q.x) * 2.5) + exp(-abs(q.x) * 40.0) * exp(-abs(q.y) * 2.5);
+        float a = (core + halo + flare * 0.9) * blink;
+        gl_FragColor = vec4(vec3(1.0, 0.55, 0.12) * a + vec3(core * blink * 0.35), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -258,10 +264,107 @@ export function createBelt(world, opts = {}) {
   beacons.name = 'belt-beacons';
   near.add(beacons);
 
+  // --- decor: small rocks and dust (never in the core, never collide) ------
+  // Deterministic per 4 km cell, drawn within 20 km of the camera so the
+  // belt reads as a field of rocks at every scale; marked `decor`.
+  const DECOR_CELL = 4000, DECOR_R = 20000, DECOR_CAP = 3000;
+  const decorGeo = rockGeometry(97, 1);
+  const decor = new THREE.InstancedMesh(decorGeo, rockMat, DECOR_CAP);
+  decor.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  decor.setColorAt(0, new THREE.Color());
+  decor.count = 0;
+  decor.frustumCulled = false;
+  decor.name = 'belt-decor-rocks';
+  decor.userData.decor = true;
+  near.add(decor);
+  const DUST_BOX = 400;
+  const nd = 900;
+  const dp = new Float32Array(nd * 3);
+  const dr = rng(0xd057);
+  for (let i = 0; i < nd; i++) dp.set([dr() * DUST_BOX, dr() * DUST_BOX, dr() * DUST_BOX], i * 3);
+  const dg = new THREE.BufferGeometry();
+  dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+  dg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+  const dmat = new THREE.ShaderMaterial({
+    uniforms: {uOff: {value: new THREE.Vector3()}, uSunE: sunE, uScale: {value: 1}},
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      uniform vec3 uOff; uniform float uScale;
+      varying float vA;
+      void main() {
+        vec3 p = mod(position - uOff, ${DUST_BOX}.0) - ${DUST_BOX / 2}.0;
+        float d = length(p);
+        vA = smoothstep(${DUST_BOX / 2}.0, ${DUST_BOX / 4}.0, d) * smoothstep(2.0, 12.0, d);
+        gl_PointSize = 1.6 * uScale;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform vec3 uSunE;
+      varying float vA;
+      void main() {
+        #include <logdepthbuf_fragment>
+        if (vA < 0.01) discard;
+        gl_FragColor = vec4(vec3(0.5, 0.48, 0.45) * uSunE.x * 0.012 * vA, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const dust = new THREE.Points(dg, dmat);
+  dust.frustumCulled = false;
+  dust.name = 'belt-decor-dust';
+  dust.userData.decor = true;
+  group.add(dust);
+
+  function rebuildDecor(cam) {
+    let n = 0;
+    const lx = cam[0] - mc[0], ly = cam[1] - mc[1];
+    const ci = Math.floor(cam[0] / DECOR_CELL), cj = Math.floor(cam[1] / DECOR_CELL), ck = Math.floor(cam[2] / DECOR_CELL);
+    const R = Math.ceil(DECOR_R / DECOR_CELL);
+    void lx; void ly;
+    for (let i = -R; i <= R && n < DECOR_CAP; i++) for (let j = -R; j <= R && n < DECOR_CAP; j++) for (let k = -R; k <= R && n < DECOR_CAP; k++) {
+      const cx = (ci + i) * DECOR_CELL, cy = (cj + j) * DECOR_CELL, cz = (ck + k) * DECOR_CELL;
+      const rr = rng(hashStr(`${ci + i},${cj + j},${ck + k}`));
+      const cnt = 2 + Math.floor(rr() * 4);
+      for (let m = 0; m < cnt && n < DECOR_CAP; m++) {
+        const p = [cx + rr() * DECOR_CELL, cy + rr() * DECOR_CELL, cz + rr() * DECOR_CELL];
+        const size = 8 * Math.pow(1 - rr() * 0.98, -0.6);
+        const x = p[0] - mc[0], y = p[1] - mc[1], z = p[2] - mc[2];
+        const rho = Math.hypot(x, y);
+        if (rho < BELT_IN || rho > BELT_OUT || Math.abs(z) > BELT_HALF) continue;
+        const dx = p[0] - cam[0], dy = p[1] - cam[1], dz = p[2] - cam[2];
+        const dd = Math.hypot(dx, dy, dz);
+        if (dd > DECOR_R || dd < size * 3) continue;
+        e.set(rr() * 6.283, rr() * 6.283, rr() * 6.283);
+        q.setFromEuler(e);
+        sc.setScalar(Math.min(size, 90));
+        tp.set(dx, dy, dz);
+        mtx.compose(tp, q, sc);
+        decor.setMatrixAt(n, mtx);
+        const k2 = rr();
+        const pal = k2 < 0.35 ? KIND.ice : k2 < 0.6 ? KIND.ore : KIND.stone;
+        const t = rr();
+        colr.setRGB(pal[0][0] + (pal[1][0] - pal[0][0]) * t, pal[0][1] + (pal[1][1] - pal[0][1]) * t, pal[0][2] + (pal[1][2] - pal[0][2]) * t);
+        decor.setColorAt(n, colr);
+        n++;
+      }
+    }
+    decor.count = n;
+    decor.instanceMatrix.needsUpdate = true;
+    if (decor.instanceColor) decor.instanceColor.needsUpdate = true;
+    stats.decor = n;
+  }
+
   let anchor = null;
   let dirty = true;
   let rocks = [];
-  const stats = {rocks: 0, near: 0, far: 0, marked: 0, queryMs: 0};
+  const stats = {rocks: 0, near: 0, far: 0, marked: 0, queryMs: 0, decor: 0};
   const mtx = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
@@ -323,6 +426,7 @@ export function createBelt(world, opts = {}) {
     stats.near = counts[0].reduce((a, b) => a + b, 0) + counts[1].reduce((a, b) => a + b, 0);
     stats.far = counts[2].reduce((a, b) => a + b, 0);
     stats.marked = nb;
+    rebuildDecor(anchor);
     dirty = false;
   }
 
@@ -341,16 +445,20 @@ export function createBelt(world, opts = {}) {
       bmat.uniforms.uTime.value = (performance.now() - t0) / 1000;
       if (!inReach(c)) {
         near.visible = false;
+        dust.visible = false;
         anchor = null;
         return;
       }
       near.visible = true;
+      dust.visible = true;
+      dmat.uniforms.uOff.value.set(((c[0] % DUST_BOX) + DUST_BOX) % DUST_BOX, ((c[1] % DUST_BOX) + DUST_BOX) % DUST_BOX, ((c[2] % DUST_BOX) + DUST_BOX) % DUST_BOX);
+      dmat.uniforms.uScale.value = lines / 1080;
       const K = lines / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov ?? 60) / 2));
       if (dirty || !anchor || Math.hypot(c[0] - anchor[0], c[1] - anchor[1], c[2] - anchor[2]) > REFRESH_MOVE) rebuild(c, K);
       near.position.set(anchor[0] - c[0], anchor[1] - c[1], anchor[2] - c[2]);
     },
     dispose() {
-      pg.dispose(); pmat.dispose(); rockMat.dispose(); bg.dispose(); bmat.dispose();
+      pg.dispose(); pmat.dispose(); rockMat.dispose(); bg.dispose(); bmat.dispose(); decorGeo.dispose(); decor.dispose(); dg.dispose(); dmat.dispose();
       for (const l of lods) for (const g of l) g.dispose();
       for (const l of meshes) for (const m of l) m.dispose();
     },

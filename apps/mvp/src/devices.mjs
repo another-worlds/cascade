@@ -69,7 +69,7 @@ export function createWristband() {
   // Raised pose (camera frame): 0.42 m ahead, left and low, tilted to the eye.
   const up = {pos: new THREE.Vector3(-0.15, -0.095, -0.42), rot: new THREE.Euler(0.1, 0.26, -0.09)};
   const down = {pos: new THREE.Vector3(-0.22, -0.5, -0.3), rot: new THREE.Euler(-0.9, 0.5, 0.3)};
-  let k = 0, target = 0;
+  let k = 0, target = 0, page = 0;
   group.visible = false;
   return {
     group, canvas,
@@ -86,29 +86,168 @@ export function createWristband() {
       group.position.copy(p.applyQuaternion(camQuat));
       group.quaternion.copy(camQuat).multiply(q);
     },
-    /** Draw the pages from plain data. */
+    /** The page shown: 0 Задача, 1 Счёт, 2 Карта, 3 Груз, 4 Судно. */
+    get page() { return page; },
+    setPage(i) { page = ((i % PAGES.length) + PAGES.length) % PAGES.length; },
+    /** Draw the open page from plain data (see drawWristPage). */
     draw(d) {
-      const g = ctx;
-      g.fillStyle = '#05090b'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#0b1418'; g.fillRect(0, 0, W, 64);
-      g.fillStyle = '#ff5fd2'; g.fillRect(0, 62, W, 2);
-      const t = (s, x, y, size = 34, col = '#eef3f6', w = 600, al = 'left') => {
-        g.font = `${w} ${size}px ${FONT}`; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillText(s, x, y);
-      };
-      t('БРАСЛЕТ', 24, 46, 34, '#7f939b', 700);
-      t(d.clock ?? '', W - 24, 46, 34, '#eef3f6', 600, 'right');
-      t(d.where ?? '', 24, 124, 46, '#eef3f6', 700);
-      t(d.sub ?? '', 24, 176, 36, '#b9c6cc');
-      g.fillStyle = '#24363e'; g.fillRect(24, 204, W - 48, 2);
-      t('Кредиты', 24, 262, 36, '#7f939b');
-      t(groups(d.money ?? 0) + ' ¤', W - 24, 262, 40, '#5fe08a', 700, 'right');
-      t('Прыжок А→Г', 24, 322, 36, '#7f939b');
-      t(d.jump ?? '—', W - 24, 322, 38, '#eef3f6', 600, 'right');
-      g.fillStyle = '#24363e'; g.fillRect(24, 352, W - 48, 2);
-      (d.lines ?? []).slice(0, 2).forEach((line, i) => t(line, 24, 408 + i * 48, 34, i === 0 ? '#4fd6ff' : '#b9c6cc'));
+      drawWristPage(ctx, W, H, page, d);
       tex.needsUpdate = true;
     },
   };
+}
+
+export const PAGES = ['Задача', 'Счёт', 'Карта', 'Груз', 'Судно'];
+
+/**
+ * One page of the wristband (like mobiGlas): tabs 1–5 on top, the page body
+ * below. Canvas 720 × 480; on the final 1920 × 1080 frame one canvas pixel is
+ * about 0.6 px, so the smallest text here (32 px) lands near 19 px and the
+ * working text (36–38 px) at 22–23 px.
+ * d: {clock, where, sub, money, task: {title, steps: [{text, done}]},
+ *     ledger: [{credits, why}], map: {...}, cargo: {...}, ship: {...}}
+ */
+export function drawWristPage(g, W, H, page, d = {}) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#05090b'; g.fillRect(0, 0, W, H);
+  const t = (s, x, y, size = 36, col = '#eef3f6', w = 600, al = 'left') => {
+    g.font = `${w} ${size}px ${FONT}`; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillText(String(s), x, y);
+  };
+  const fit = (s, max, size, w = 600) => {
+    g.font = `${w} ${size}px ${FONT}`;
+    s = String(s);
+    if (g.measureText(s).width <= max) return s;
+    while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1);
+    return s + '…';
+  };
+  // Tabs: the number and the name of the open page; the others as numbers.
+  g.fillStyle = '#0b1418'; g.fillRect(0, 0, W, 60);
+  let x = 12;
+  for (let i = 0; i < PAGES.length; i++) {
+    const open = i === page;
+    const label = open ? `${i + 1} ${PAGES[i]}` : `${i + 1}`;
+    g.font = `700 32px ${FONT}`;
+    const w = g.measureText(label).width + 26;
+    g.fillStyle = open ? '#16323c' : '#0f1d22';
+    g.fillRect(x, 8, w, 46);
+    if (open) { g.fillStyle = '#4fd6ff'; g.fillRect(x, 50, w, 4); }
+    t(label, x + 13, 42, 32, open ? '#eef3f6' : '#7f939b', 700);
+    x += w + 8;
+  }
+  t(d.clock ?? '', W - 16, 42, 32, '#b9c6cc', 600, 'right');
+  g.fillStyle = '#ff5fd2'; g.fillRect(0, 58, W, 2);
+  const y0 = 108;
+  if (page === 0) {
+    const task = d.task ?? {};
+    t(fit(task.title ?? 'Свободная игра', W - 48, 38, 700), 24, y0, 38, '#eef3f6', 700);
+    (task.steps ?? []).slice(0, 6).forEach((st, i) => {
+      const y = y0 + 58 + i * 50;
+      const col = st.done ? '#5fe08a' : st.now ? '#4fd6ff' : '#b9c6cc';
+      t(st.done ? '✓' : st.now ? '›' : '·', 30, y, 36, col, 700);
+      t(fit(st.text, W - 96, 36), 66, y, 36, col);
+    });
+    if (task.hint) t(fit(task.hint, W - 48, 32), 24, H - 22, 32, '#7f939b');
+  } else if (page === 1) {
+    t('Кредиты', 24, y0, 36, '#7f939b');
+    t(groups(d.money ?? 0) + ' кр', W - 24, y0, 42, '#5fe08a', 700, 'right');
+    g.fillStyle = '#24363e'; g.fillRect(24, y0 + 20, W - 48, 2);
+    const rows = (d.ledger ?? []).slice(0, 6);
+    if (!rows.length) t('Платежей ещё не было', 24, y0 + 74, 36, '#7f939b');
+    rows.forEach((r, i) => {
+      const y = y0 + 74 + i * 50;
+      const plus = r.credits > 0;
+      t(fit(r.why, W - 210, 34), 24, y, 34, '#b9c6cc');
+      t(`${plus ? '+' : '−'}${groups(Math.abs(r.credits))}`, W - 24, y, 36, plus ? '#5fe08a' : '#ffb53d', 700, 'right');
+    });
+  } else if (page === 2) {
+    drawMap(g, W, H, d.map ?? {}, t);
+  } else if (page === 3) {
+    const c = d.cargo ?? {};
+    t('Кассета', 24, y0, 34, '#7f939b');
+    const cw = 104, ch = 58;
+    for (let i = 0; i < 6; i++) {
+      const lane = i % 2, row = (i / 2) | 0;
+      const cx = 24 + row * (cw + 8), cy = y0 + 16 + lane * (ch + 8);
+      const cell = c.cells?.[i];
+      g.fillStyle = cell ? 'rgba(95,224,138,0.22)' : '#0b1418'; g.fillRect(cx, cy, cw, ch);
+      g.strokeStyle = cell ? '#5fe08a' : '#24363e'; g.lineWidth = 2; g.strokeRect(cx + 1, cy + 1, cw - 2, ch - 2);
+      t(cell ? fit(cell, cw - 10, 30) : '—', cx + cw / 2, cy + 40, 30, cell ? '#eef3f6' : '#7f939b', 600, 'center');
+    }
+    const sx = 24 + 3 * (cw + 8) + 18;
+    t('Добыча', sx, y0, 34, '#7f939b');
+    const f = Math.max(0, Math.min(1, (c.storageKg ?? 0) / 1000));
+    g.fillStyle = '#0b1418'; g.fillRect(sx, y0 + 16, W - 24 - sx, 30);
+    g.fillStyle = f > 0.9 ? '#ffb53d' : '#5fe08a'; g.fillRect(sx, y0 + 20, (W - 24 - sx) * f, 22);
+    t(`${groups(c.storageKg ?? 0)} из 1 000 кг`, sx, y0 + 86, 32, '#eef3f6');
+    g.fillStyle = '#24363e'; g.fillRect(24, y0 + 158, W - 48, 2);
+    t(fit(c.storeTitle ?? 'Склад здесь', W - 48, 34), 24, y0 + 202, 34, '#7f939b');
+    const st = (c.store ?? []).slice(0, 4);
+    if (!st.length) t('пусто', 24, y0 + 250, 34, '#7f939b');
+    st.forEach((s, i) => t(fit(s, W - 48, 34), 24, y0 + 250 + i * 44, 34, '#eef3f6'));
+  } else if (page === 4) {
+    const s = d.ship ?? {};
+    (s.parts ?? []).slice(0, 5).forEach((p, i) => {
+      const y = y0 + i * 52;
+      const v = Math.max(0, Math.min(1, p.health / 100));
+      const col = v < 0.6 ? '#ff4b4b' : v < 0.8 ? '#ffb53d' : '#5fe08a';
+      t(p.name, 24, y, 34, '#b9c6cc');
+      g.fillStyle = '#0b1418'; g.fillRect(300, y - 26, 300, 26);
+      g.fillStyle = col; g.fillRect(300, y - 22, 300 * v, 18);
+      t(p.installed === false ? 'снят' : `${p.health}`, W - 24, y, 34, p.installed === false ? '#ffb53d' : col, 700, 'right');
+    });
+    const sy = y0 + 5 * 52 + 8;
+    g.fillStyle = '#24363e'; g.fillRect(24, sy - 30, W - 48, 2);
+    (s.symptoms ?? []).slice(0, 2).forEach((line, i) => t(fit(line, W - 48, 34), 24, sy + 14 + i * 46, 34, '#ffb53d', 700));
+    if (!(s.symptoms ?? []).length) t('Симптомов нет', 24, sy + 14, 34, '#5fe08a');
+  }
+}
+
+/** The system map: planet, its station, the moon with the belt, the belt
+ * station and the settlement, and you; a schematic not to scale. */
+function drawMap(g, W, H, m, t) {
+  const top = 70, h = H - top - 8;
+  const px = 150, py = top + h * 0.62, pr = 46; // planet
+  const mx = 520, my = top + h * 0.46, mr = 30; // moon
+  // The quantum lines.
+  g.strokeStyle = '#24363e'; g.lineWidth = 3; g.setLineDash([10, 8]);
+  g.beginPath(); g.moveTo(px, py); g.lineTo(mx, my); g.stroke();
+  g.setLineDash([]);
+  // Belt ring round the moon.
+  g.strokeStyle = 'rgba(185,198,204,0.45)'; g.lineWidth = 10;
+  g.beginPath(); g.ellipse(mx, my, 118, 56, 0, 0, Math.PI * 2); g.stroke();
+  // Bodies.
+  g.fillStyle = '#2f6f8f'; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#8c9298'; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
+  const pts = {
+    city: [px, py - pr + 4], station: [px, py - pr - 52], moon_ny: [mx - mr - 14, my],
+    belt_station: [mx - 70, my + 46], settlement: [mx + 10, my + mr - 6], ambush: [mx - 160, my + 20],
+  };
+  const names = {city: 'Город', station: 'Главная ст.', belt_station: 'Поясная ст.', settlement: 'Купол'};
+  for (const [id, [x, y]] of Object.entries(pts)) {
+    if (id === 'moon_ny') continue;
+    if (id === 'ambush') {
+      if (!m.ambushKnown) continue;
+      g.strokeStyle = '#ff4b4b'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 14, 0, Math.PI * 2); g.stroke();
+      t('засада', x, y + 42, 30, '#ff4b4b', 600, 'center');
+      continue;
+    }
+    g.fillStyle = '#5fe08a'; g.fillRect(x - 7, y - 7, 14, 14);
+    const right = id === 'station' || id === 'settlement';
+    t(names[id], x + (right ? 16 : -16), y + (id === 'belt_station' ? 36 : 10), 30, '#b9c6cc', 600, right ? 'left' : 'right');
+  }
+  // You: the nearest anchor, pulled along the line in quantum travel.
+  let you = pts[m.near] ?? null;
+  if (m.travel && m.from && m.to && pts[m.from] && pts[m.to]) {
+    const a = pts[m.from], b = pts[m.to], k = m.travel;
+    you = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  } else if (m.near === 'space' && Number.isFinite(m.k)) {
+    you = [px + (mx - px) * m.k, py + (my - py) * m.k];
+  }
+  if (you) {
+    g.fillStyle = '#4fd6ff';
+    g.beginPath(); g.moveTo(you[0], you[1] - 14); g.lineTo(you[0] + 11, you[1] + 9); g.lineTo(you[0] - 11, you[1] + 9); g.closePath(); g.fill();
+  }
+  t(m.label ?? '', 24, H - 22, 32, '#4fd6ff', 700);
 }
 
 // ---------------------------------------------------------------- menu (EX-1)

@@ -368,7 +368,31 @@ function buildCity(rng) {
   P.terminal('city_cargo', 'cargo', [padC[0] + PAD[0] / 2 + 6, Y, 11], [0, 0, -1], 'Грузовой лифт · Площадка 1', {platform: [8, 6]});
   // Railings along the quay edges and round the pier (gaps at the hangar gates and the pad's water side).
   const rail = (id, a, b) => P.solid('railing', a, b, {id});
-  rail('city_rail_n', [tipX, Y, -100], [SX1, Y + 1.1, -99.8]);
+  // Terraces down to a lower quay along the north promenade, so the river
+  // is at hand from the walk: 20 → 14 → 8 → 2 m (the water is at 0), linked
+  // by three switchback flights of 30 steps (0.2 m rise, 0.4 m run).
+  const TX0 = tipX + 6, TX1 = SX1 - 4, S0 = 150;
+  const LV = [[14, -105, -100], [8, -110, -105], [2, -119, -110]];
+  LV.forEach(([top, z0, z1], i) => P.solid('quay', [TX0, -6, z0], [TX1, top, z1], {id: `city_terrace_${i + 1}`, style: 'terrace'}));
+  const flight = (id, x0, dir, zA, zB, top, low) => {
+    for (let i = 0; i < 30; i++) {
+      const a = x0 + dir * i * 0.4, b = a + dir * 0.4;
+      P.solid('step', [Math.min(a, b), low, zA], [Math.max(a, b), r2(top - 0.2 * (i + 1)), zB], {id: `${id}_${i + 1}`, style: 'terrace'});
+    }
+  };
+  flight('city_flight_1', S0, -1, -102.2, -100, Y, 14);
+  flight('city_flight_2', S0 - 14, 1, -107.2, -105, 14, 8);
+  flight('city_flight_3', S0, -1, -112.2, -110, 8, 2);
+  // Railings: the promenade edge with a gap at the top of the first flight,
+  // the terrace edges with gaps at the next flights, the quay's water edge.
+  rail('city_rail_n', [tipX, Y, -100], [S0 - 1.8, Y + 1.1, -99.8]);
+  rail('city_rail_n2', [S0 + 0.3, Y, -100], [SX1, Y + 1.1, -99.8]);
+  rail('city_rail_t1', [TX0, 14, -105.2], [S0 - 14 - 0.3, 15.1, -105]);
+  rail('city_rail_t1b', [S0 - 12, 14, -105.2], [TX1, 15.1, -105]);
+  rail('city_rail_t2', [TX0, 8, -110.2], [S0 - 1.8, 9.1, -110]);
+  rail('city_rail_t2b', [S0 + 0.3, 8, -110.2], [TX1, 9.1, -110]);
+  rail('city_rail_q', [TX0, 2, -119], [TX1, 3.1, -118.8]);
+  for (const [top, z0, z1] of LV) for (const x of [TX0, TX1 - 0.2]) rail(`city_rail_end_${top}_${x > 0 ? 'e' : 'w'}`, [x, top, z0], [x + 0.2, top + 1.1, z1]);
   rail('city_rail_pier_n', [pierX0, Y, -40], [tipX, Y + 1.1, -39.8]);
   rail('city_rail_pier_s', [pierX0, Y, 39.8], [tipX, Y + 1.1, 40]);
   rail('city_rail_pier_w', [pierX0, Y, -40], [pierX0 + 0.2, Y + 1.1, 40]);
@@ -564,6 +588,19 @@ function buildCity(rng) {
     {kind: 'trees', rect: [-108, -22, -100, 2], step: 8},
     {kind: 'trees', rect: [-28, -40, 100, 10], step: 16},
     {kind: 'benches', points: [[-52, -40], [-46, -40], [-96, -66], [-30, -60]]},
+    {kind: 'benches', y: 2, points: [[TX0 + 30, -112.6], [TX0 + 70, -112.6], [S0 + 40, -112.6], [S0 + 90, -112.6]]},
+    {kind: 'lamps', line: [[TX0 + 6, -118.2], [TX1 - 4, -118.2]], step: 20, h: 4.5, y: 2},
+    {kind: 'trees', rect: [S0 + 20, -109.6, TX1 - 6, -105.4], step: 14, y: 8},
+    {kind: 'trees', rect: [TX0 + 10, -104.6, S0 - 20, -102.6], step: 14, y: 14},
+    {kind: 'bollards', y: Y, points: Array.from({length: 18}, (_, i) => [-108 + i * 4.5, 46])},
+    {kind: 'bollards', y: Y, points: Array.from({length: 9}, (_, i) => [-160 + i * 5, -36])},
+    {kind: 'markings', y: Y, list: [
+      // Taxi line round the pier and a walkway from the square to the pad.
+      [pierX0 + 2, -37.5, tipX - 2, -37.2, 1], [pierX0 + 2, 37.2, tipX - 2, 37.5, 1], [pierX0 + 2, -37.5, pierX0 + 2.3, 37.5, 1],
+      [-118, -4, -112, 4, 0], [-111, -4, -105, 4, 0], [-104, -4, -98, 4, 0],
+      [-112, -22, -111.6, -8, 1], [-112, 8, -111.6, 22, 1],
+    ]},
+    {kind: 'planters', y: Y, list: [[-70, 30, 6, 2.2], [-50, 30, 6, 2.2], [-30, 24, 2.2, 6], [-100, -80, 6, 2.2], [-25, -70, 2.2, 6]]},
     {kind: 'square', rect: [-110, -86, -30, 44]},
     {kind: 'promenade', rect: [tipX, -100, SX1, -86]},
     {kind: 'promenade', rect: [tipX, 86, SX1, 100]},
@@ -645,61 +682,182 @@ function buildStation(rng) {
   const spawn = [0, 1.8, -139];
   const walk = [[0, -139], [0, -60], [0, -40], [0, -24], [0, 0]];
 
-  // The two module groups: cargo (z −660…−60) and civil (z −1860…−1260),
-  // 6 km long, 600 m clear between them.
+  // The station-city: two long groups 6 km along x, 600 m clear between
+  // them (cargo z −660…−60, civil z −1860…−1260), drawn as articulated
+  // module groups in the EVE / Star Citizen manner: a spine tube with ribs,
+  // pods with gaps between them, tank clusters, racks, docking arms; the
+  // civil side is a row of lit hab towers round a stepped concourse with a
+  // ring. Every visible mass is a solid (ships collide with them).
   const GROUPS = {cargo: [-660, -60], civil: [-1860, -1260]};
-  // Spines.
-  P.solid('spine', [-3000, -30, -440], [3000, 50, -300], {id: 'station_cargo_spine', style: 'cargo'});
-  P.solid('spine', [-3000, 30, -1640], [3000, 110, -1480], {id: 'station_civil_spine', style: 'civil'});
-  // Cargo group modules: blocks and stacked container racks along the spine,
-  // leaving the district (x −320…320, z > −280) to the hangars.
-  let x = -3000;
-  let ci = 0;
-  while (x < 3000) {
-    const len = 140 + Math.floor(rng() * 5) * 40;
-    const x0 = x, x1 = Math.min(3000, x + len);
-    x = x1 + 30 + Math.floor(rng() * 3) * 20;
-    if (x1 - x0 < 60) continue;
-    const nearDistrict = x1 > -330 && x0 < 330;
-    const zs = nearDistrict ? [-640, -270] : [-640 + rng() * 40, -90 - rng() * 60];
-    const yb = -60 - rng() * 30, yt = 90 + rng() * 120;
-    P.solid('module', [x0, yb, zs[0]], [x1, yt, zs[1]], {id: `station_cargo_m${++ci}`, style: 'cargo'});
-    // Container racks on the outer side.
-    if (!nearDistrict && rng() < 0.7) P.solid('rack', [x0 + 10, yt, zs[0] + 40], [x1 - 10, yt + 26, zs[1] - 40], {style: 'containers', seed: Math.floor(rng() * 1e6)});
+  const nav = [];      // [x, y, z, colour 0 red 1 green 2 white 3 amber, phase]
+  const stencils = []; // big painted numbers on hulls
+  const district = {x0: -360, x1: 360};
+  // Cargo spine: a tube with warm ribs every 150 m.
+  const CS = {y: 10, z: -370, r: 45};
+  P.solid('spine', [-3000, CS.y - CS.r, CS.z - CS.r], [3000, CS.y + CS.r, CS.z + CS.r], {id: 'station_cargo_spine', style: 'hullg', shape: 'cyl_x'});
+  for (let x = -2925; x < 3000; x += 150) {
+    if (x > district.x0 && x < district.x1) continue;
+    P.solid('rib', [x - 4, CS.y - CS.r - 7, CS.z - CS.r - 7], [x + 4, CS.y + CS.r + 7, CS.z + CS.r + 7], {style: 'rib', shape: 'cyl_x'});
   }
-  // A tall block behind the district carries the station's name and lights.
-  P.solid('module', [-330, 24, -270], [330, 150, -100], {id: 'station_district_tower', style: 'cargo_face'});
-  // Docking arms with nav lights off the cargo group's planet side.
-  for (const ax of [-2500, -1900, -1300, -700, 700, 1300, 1900, 2500]) {
-    P.solid('arm', [ax - 8, 10, -170], [ax + 8, 26, 160], {style: 'arm'});
-    P.solid('arm', [ax - 22, 4, 150], [ax + 22, 30, 170], {style: 'arm_head'});
+  for (const sx of [-1, 1]) {
+    // End caps of the spine and its lights.
+    P.solid('rib', [sx * 3000 - (sx > 0 ? 0 : 24), CS.y - CS.r - 12, CS.z - CS.r - 12], [sx * 3000 + (sx > 0 ? 24 : 0), CS.y + CS.r + 12, CS.z + CS.r + 12], {style: 'hullw', shape: 'cyl_x'});
+    nav.push([sx * 3026, CS.y, CS.z, sx < 0 ? 0 : 1, 0]);
   }
-  // Civil group: habitation stacks with many windows, a concourse in the middle.
-  x = -3000; ci = 0;
-  while (x < 3000) {
-    const len = 120 + Math.floor(rng() * 6) * 40;
-    const x0 = x, x1 = Math.min(3000, x + len);
-    x = x1 + 20 + Math.floor(rng() * 3) * 20;
-    if (x1 - x0 < 60) continue;
-    const yb = -40 - rng() * 40, yt = 140 + rng() * 160;
-    const z0 = -1860 + rng() * 60, z1 = -1260 - rng() * 60;
-    P.solid('module', [x0, yb, z0], [x1, yt, z1], {id: `station_civil_m${++ci}`, style: 'civil'});
-    if (rng() < 0.5) {
-      const w = (x1 - x0) * 0.5;
-      const cx = (x0 + x1) / 2;
-      P.solid('module', [cx - w / 2, yt, (z0 + z1) / 2 - 120], [cx + w / 2, yt + 40 + rng() * 60, (z0 + z1) / 2 + 120], {style: 'civil'});
+  // Pods on both sides of the spine, with gaps that show the spine and the sky.
+  let x = -2980, pi = 0;
+  const armXs = [];
+  while (x < 2980) {
+    const len = 120 + Math.floor(rng() * 4) * 30;
+    const x0 = x, x1 = Math.min(2980, x + len);
+    x = x1 + 45 + Math.floor(rng() * 3) * 25;
+    if (x1 - x0 < 80) continue;
+    if (x1 > district.x0 && x0 < district.x1) continue;
+    pi++;
+    for (const side of [1, -1]) {
+      const kind = rng();
+      if (kind < 0.12) continue;
+      // South pods face the arms and the approach; north pods sit behind the spine.
+      const z0 = side > 0 ? CS.z + CS.r + 8 : -640 + rng() * 30;
+      const z1 = side > 0 ? -110 - rng() * 50 : CS.z - CS.r - 8;
+      const yb = -45 - rng() * 30, yt = 40 + rng() * 60;
+      if (kind < 0.34) {
+        // A tank cluster: three tanks along x on a cradle.
+        const zc = (z0 + z1) / 2, dz = (z1 - z0) / 3;
+        for (let k = 0; k < 3; k++) {
+          const zz = z0 + dz * (k + 0.5), rr = Math.min(dz * 0.46, 34);
+          const yc = (yb + yt) / 2 + (k === 1 ? 14 : -6);
+          P.solid('tank', [x0 + 8, yc - rr, zz - rr], [x1 - 8, yc + rr, zz + rr], {style: 'tank', shape: 'cyl_x'});
+        }
+        P.solid('frame', [x0, yb, zc - 4], [x0 + 8, yt, zc + 4], {style: 'hullw'});
+        P.solid('frame', [x1 - 8, yb, zc - 4], [x1, yt, zc + 4], {style: 'hullw'});
+        P.solid('frame', [x0, (yb + yt) / 2 - 3, z0], [x1, (yb + yt) / 2 + 3, z1], {style: 'truss'});
+      } else {
+        // A hull pod: graphite with window rows, warm end caps and ribs.
+        P.solid('module', [x0 + 6, yb, z0], [x1 - 6, yt, z1], {id: `station_cargo_m${pi}${side > 0 ? 's' : 'n'}`, style: 'hullg'});
+        P.solid('rib', [x0, yb - 4, z0 - 4], [x0 + 8, yt + 4, z1 + 4], {style: 'hullw'});
+        P.solid('rib', [x1 - 8, yb - 4, z0 - 4], [x1, yt + 4, z1 + 4], {style: 'hullw'});
+        for (let rx = x0 + 40; rx < x1 - 30; rx += 36) P.solid('rib', [rx - 1.5, yb - 1.5, z0 - 1.5], [rx + 1.5, yt + 1.5, z1 + 1.5], {style: 'rib'});
+        // Roof equipment: radiators and boxes.
+        const nEq = 1 + Math.floor(rng() * 3);
+        for (let k = 0; k < nEq; k++) {
+          const ex = x0 + 20 + rng() * (x1 - x0 - 60), ew = 14 + rng() * 24, ez = z0 + 10 + rng() * (z1 - z0 - 50), ed = 12 + rng() * 26;
+          if (rng() < 0.5) P.solid('radiator', [ex, yt, ez], [ex + ew, yt + 30 + rng() * 30, ez + 2], {style: 'radiator'});
+          else P.solid('box', [ex, yt, ez], [ex + ew, yt + 6 + rng() * 14, ez + ed], {style: 'hullw'});
+        }
+        // Container racks on some roofs (the cargo colour).
+        if (kind > 0.72 && x1 - x0 > 110) P.solid('rack', [x0 + 14, yt, z0 + 12], [x1 - 14, yt + 13, z1 - 12], {style: 'containers', seed: Math.floor(rng() * 1e6)});
+        if (side > 0) stencils.push({text: String(pi).padStart(2, '0'), pos: [(x0 + x1) / 2, (yb + yt) / 2 + 8, z1], facing: [0, 0, 1], h: Math.min(34, (yt - yb) * 0.45)});
+      }
+      // A connector to the spine.
+      if (side > 0) P.solid('box', [(x0 + x1) / 2 - 14, CS.y - 14, CS.z + CS.r - 2], [(x0 + x1) / 2 + 14, CS.y + 14, z0 + 1], {style: 'hullw'});
+      else P.solid('box', [(x0 + x1) / 2 - 14, CS.y - 14, z1 - 1], [(x0 + x1) / 2 + 14, CS.y + 14, CS.z - CS.r + 2], {style: 'hullw'});
+      if (side > 0 && Math.abs((x0 + x1) / 2) > 600) armXs.push([(x0 + x1) / 2, z1]);
     }
   }
-  P.solid('module', [-260, -80, -1880], [260, 360, -1262], {id: 'station_concourse', style: 'civil_core'});
-  // Cross bridges over the gap.
-  for (const bx of [-2200, -900, 900, 2200]) {
-    P.solid('bridge', [bx - 14, 70, -1260], [bx + 14, 96, -660], {style: 'bridge'});
+  // Docking arms off the south pods: a truss out to z 170, a lit head with
+  // red and green lights at its corners and a painted number.
+  const arms = armXs.filter((_, i) => i % 2 === 0).slice(0, 10);
+  arms.forEach(([ax, zf], i) => {
+    P.solid('arm', [ax - 6, 8, zf - 2], [ax + 6, 20, 152], {style: 'arm'});
+    P.solid('arm', [ax - 22, 2, 150], [ax + 22, 30, 172], {style: 'arm_head'});
+    P.solid('arm', [ax - 9, 30, 154], [ax + 9, 38, 168], {style: 'hullw'});
+    nav.push([ax - 23, 31, 172, 0, i * 0.13], [ax + 23, 31, 172, 1, i * 0.13]);
+    stencils.push({text: `Р-${i + 1}`, pos: [ax, 16, 172], facing: [0, 0, 1], h: 18});
+  });
+  // The block behind the district carries the station's name; masts on it.
+  P.solid('module', [-330, 24, -270], [330, 150, -100], {id: 'station_district_tower', style: 'hullg'});
+  P.solid('box', [-340, 150, -280], [340, 158, -90], {style: 'hullw'});
+  for (const mx of [-300, -120, 120, 300]) {
+    P.solid('mast', [mx - 1.5, 158, -190], [mx + 1.5, 230 + (Math.abs(mx) < 200 ? 50 : 0), -187], {style: 'mast'});
+    nav.push([mx, 232 + (Math.abs(mx) < 200 ? 50 : 0), -188.5, 0, mx * 0.001]);
   }
-  // Masts at both ends.
-  P.solid('mast', [-3040, -20, -1100], [-3000, 520, -820], {style: 'mast'});
-  P.solid('mast', [3000, -20, -1100], [3040, 520, -820], {style: 'mast'});
+  // Civil group: a spine, hab towers with lit windows on both sides,
+  // set-backs and masts with aviation lights, a stepped concourse with a ring.
+  const VS = {y: 70, z: -1560, r: 60};
+  P.solid('spine', [-3000, VS.y - VS.r, VS.z - VS.r], [3000, VS.y + VS.r, VS.z + VS.r], {id: 'station_civil_spine', style: 'hullg', shape: 'cyl_x'});
+  for (let x2 = -2940; x2 < 3000; x2 += 120) {
+    if (Math.abs(x2) < 300) continue;
+    P.solid('rib', [x2 - 4, VS.y - VS.r - 7, VS.z - VS.r - 7], [x2 + 4, VS.y + VS.r + 7, VS.z + VS.r + 7], {style: 'rib', shape: 'cyl_x'});
+  }
+  for (const sx of [-1, 1]) {
+    P.solid('rib', [sx * 3000 - (sx > 0 ? 0 : 24), VS.y - VS.r - 12, VS.z - VS.r - 12], [sx * 3000 + (sx > 0 ? 24 : 0), VS.y + VS.r + 12, VS.z + VS.r + 12], {style: 'hullw', shape: 'cyl_x'});
+    nav.push([sx * 3026, VS.y, VS.z, sx < 0 ? 0 : 1, 0.5]);
+  }
+  x = -2960;
+  let ci = 0;
+  while (x < 2960) {
+    const w = 60 + Math.floor(rng() * 4) * 15;
+    const x0 = x, x1 = Math.min(2960, x + w);
+    x = x1 + 40 + Math.floor(rng() * 4) * 20;
+    if (x1 > -310 && x0 < 310) continue;
+    for (const side of [1, -1]) {
+      if (rng() < 0.15) continue;
+      ci++;
+      const z0 = side > 0 ? VS.z + VS.r + 6 : -1860 + rng() * 40;
+      const z1 = side > 0 ? -1260 - rng() * 50 : VS.z - VS.r - 6;
+      const yb = -40 - rng() * 70, yt = 160 + rng() * 200;
+      P.solid('module', [x0, yb, z0], [x1, yt, z1], {id: `station_civil_m${ci}`, style: 'habt'});
+      // Set-back top and a crown.
+      const s = 0.18 + rng() * 0.12;
+      const zm = (z0 + z1) / 2, hd = (z1 - z0) * (0.5 - s);
+      const t2 = yt + 30 + rng() * 60;
+      P.solid('module', [x0 + 8, yt, zm - hd], [x1 - 8, t2, zm + hd], {style: 'habt'});
+      P.solid('box', [x0 + 4, t2, zm - hd - 4], [x1 - 4, t2 + 6, zm + hd + 4], {style: 'hullw'});
+      // Warm floor bands every 60 m on the tower.
+      for (let by = yb + 60; by < yt - 10; by += 60) P.solid('rib', [x0 - 1.2, by, z0 - 1.2], [x1 + 1.2, by + 3, z1 + 1.2], {style: 'rib'});
+      if (rng() < 0.6) {
+        const mh = 40 + rng() * 60;
+        P.solid('mast', [(x0 + x1) / 2 - 1.2, t2 + 6, zm - 1.2], [(x0 + x1) / 2 + 1.2, t2 + 6 + mh, zm + 1.2], {style: 'mast'});
+        nav.push([(x0 + x1) / 2, t2 + 8 + mh, zm, 0, rng()]);
+      }
+    }
+  }
+  // The concourse: stepped, lit glass bands, the station's tallest point.
+  P.solid('module', [-260, -80, -1880], [260, 200, -1262], {id: 'station_concourse', style: 'civil_core'});
+  P.solid('module', [-190, 200, -1800], [190, 300, -1340], {style: 'habt'});
+  P.solid('rib', [-196, 198, -1806], [196, 204, -1334], {style: 'rib'});
+  P.solid('module', [-110, 300, -1680], [110, 360, -1460], {style: 'civil_core'});
+  P.solid('box', [-116, 360, -1686], [116, 368, -1454], {style: 'hullw'});
+  P.solid('mast', [-2, 368, -1572], [2, 470, -1568], {style: 'mast'});
+  nav.push([0, 474, -1570, 2, 0]);
+  // The ring round the concourse, 600 m radius, axis along x; its tube is
+  // drawn as a torus, the solids are its chords.
+  const RING = {y: 150, z: -1570, R: 600, r: 30};
+  for (let k = 0; k < 40; k++) {
+    const a0 = k / 40 * Math.PI * 2, a1 = (k + 1) / 40 * Math.PI * 2;
+    const y0 = RING.y + RING.R * Math.cos(a0), z0 = RING.z + RING.R * Math.sin(a0);
+    const y1 = RING.y + RING.R * Math.cos(a1), z1 = RING.z + RING.R * Math.sin(a1);
+    P.solid('ring', [-RING.r, Math.min(y0, y1) - RING.r, Math.min(z0, z1) - RING.r], [RING.r, Math.max(y0, y1) + RING.r, Math.max(z0, z1) + RING.r], {style: 'ring'});
+  }
+  for (const [dy, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const inner = dy > 0 ? [360, 0] : dy < 0 ? [-80, 0] : dz > 0 ? [0, -1262] : [0, -1880];
+    const a = [-8, dy ? inner[0] : RING.y - 8, dz ? inner[1] : RING.z - 8];
+    const b = [8, dy ? RING.y + dy * (RING.R - RING.r + 2) : RING.y + 8, dz ? RING.z + dz * (RING.R - RING.r + 2) : RING.z + 8];
+    P.solid('spoke', a, b, {style: 'hullw'});
+  }
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2;
+    nav.push([0, RING.y + (RING.R + RING.r + 2) * Math.cos(a), RING.z + (RING.R + RING.r + 2) * Math.sin(a), 2, k / 8]);
+  }
+  // Cross bridges over the gap: lit tubes between the groups.
+  for (const bx of [-2200, -900, 900, 2200]) {
+    P.solid('bridge', [bx - 12, 64, -1262], [bx + 12, 88, -658], {style: 'bridge'});
+    P.solid('rib', [bx - 16, 58, -1000], [bx + 16, 94, -990], {style: 'hullw'});
+    P.solid('rib', [bx - 16, 58, -930], [bx + 16, 94, -920], {style: 'hullw'});
+  }
+  // End trusses tie the groups together; masts with strobes at both ends.
+  for (const sx of [-1, 1]) {
+    const xm = sx * 3030;
+    P.solid('truss', [xm - 8, -4, -1500], [xm + 8, 24, -330], {style: 'truss'});
+    P.solid('mast', [xm - 10, -220, -970], [xm + 10, 640, -950], {style: 'truss'});
+    nav.push([xm, 646, -960, 2, sx > 0 ? 0.5 : 0], [xm, -226, -960, 2, sx > 0 ? 0 : 0.5]);
+  }
   P.decor.push(
     {kind: 'groups', cargo: GROUPS.cargo, civil: GROUPS.civil, x: [-3000, 3000]},
+    {kind: 'ring', axis: 'x', center: [0, RING.y, RING.z], R: RING.R, r: RING.r},
+    {kind: 'navlights', list: nav.map((n) => n.map(r2))},
+    {kind: 'stencils', list: stencils.map((s) => ({...s, pos: v2(s.pos), h: r2(s.h)}))},
     {kind: 'lamps', line: [[-298, -41.5], [298, -41.5]], step: 24, h: 4.5, skip: [[-187, -157], [-107, -77], [-4, 4], [77, 107], [157, 187]]},
     {kind: 'lamps', line: [[-24, 24.5], [24, 24.5]], step: 12, h: 3.5},
     {kind: 'sign', pos: [0, 40, -99.8], facing: [0, 0, 1], text: 'КАСКАД · ГРУЗОВОЙ РАЙОН', w: 220, h: 18, big: true},
@@ -975,6 +1133,23 @@ const belt = buildBelt(mulberry32(SEED ^ 0xBE17));
 const sett = buildSettlement(mulberry32(SEED ^ 0x5E77));
 void rng;
 
+// Navigation lights for the belt station and the settlement: red on the
+// tops of towers and masts, steady amber flames on flare stacks, red/green
+// at the hull's ends, white strobes on the tallest masts.
+function autoNav(P, extra = []) {
+  const nav = [];
+  let k = 0;
+  for (const so of P.solids) {
+    const h = so.max[1] - so.min[1], w = Math.max(so.max[0] - so.min[0], so.max[2] - so.min[2]);
+    const c = [(so.min[0] + so.max[0]) / 2, so.max[1] + 1.5, (so.min[2] + so.max[2]) / 2];
+    if (so.style === 'refinery' && h > 30) nav.push([...c, 0, (k++ % 7) / 7]);
+    if (so.style === 'mast' && h > 100) nav.push([c[0], c[1] + 2, c[2], so.shape === 'cyl_y' ? 4 : 2, (k++ % 5) / 5]);
+  }
+  P.decor.push({kind: 'navlights', list: [...nav, ...extra].map((n) => n.map(r2))});
+}
+autoNav(belt.P, [[-478, 30, -150, 0, 0], [-478, 30, 150, 0, 0], [478, 30, -150, 1, 0], [478, 30, 150, 1, 0], [-478, -110, 0, 0, 0.5], [478, -110, 0, 1, 0.5]]);
+autoNav(sett.P, [[0, 141, 0, 2, 0], [-400, 6, 0, 0, 0.2], [400, 6, 0, 1, 0.2], [0, 6, -400, 0, 0.6], [0, 6, 400, 1, 0.6]]);
+
 const lens = {
   city: checkWalk(city.P, city.walk, CITY_Y, 'city'),
   station: checkWalk(station.P, station.walk, 0, 'station'),
@@ -995,6 +1170,8 @@ const mh = await moonHeight(sDir);
 console.error(`settlement ground: ${mh.h} m (${mh.note})`);
 const sOrigin = sDir.map((v, i) => MOON[i] + v * (R_M + mh.h));
 
+const ST_TILT = 58 * Math.PI / 180;
+const ST_X = [Math.cos(ST_TILT), -Math.sin(ST_TILT), 0], ST_Y = [Math.sin(ST_TILT), Math.cos(ST_TILT), 0];
 const fr = (origin, x, y, z) => ({origin: origin.map((v) => Math.round(v * 1e6) / 1e6), x: x.map((v) => Math.round(v * 1e9) / 1e9), y: y.map((v) => Math.round(v * 1e9) / 1e9), z: z.map((v) => Math.round(v * 1e9) / 1e9)});
 
 const data = {
@@ -1017,10 +1194,13 @@ const data = {
   }),
   station: pack(station.P, {
     head: {
-      frame: fr([0, R_P + 405_000, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]),
+      // Tilted 58° about z so the planet (R 1 000 km, 405 km below, 45°
+      // across) fills the lower view from the deck's east edge and the
+      // approach from the west; the station's gravity is its own (−y local).
+      frame: fr([0, R_P + 405_000, 0], ST_X, ST_Y, [0, 0, 1]),
       gravity: 9.81,
       spawn: v2(station.spawn),
-      qt_arrival: [0, 700, 5200],
+      qt_arrival: [-2400, 900, 4400],
       walk: {points: station.walk.map(v2), y: 0, length: r2(lens.station)},
     },
     tail: {},

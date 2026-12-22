@@ -81,6 +81,8 @@ function facadeMaterial(key, o) {
       uBand: {value: new THREE.Vector4(...(o.band ?? [0, 0, 0, 0]))},
       uBandColor: {value: new THREE.Color(o.bandColor ?? C.orange)},
       uDusk: placeUniforms.uDusk,
+      uLitMin: {value: o.litMin ?? 0},
+      uAO: {value: new THREE.Vector2(o.ao ?? 0, o.aoH ?? 4)},
     };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
@@ -102,7 +104,7 @@ varying vec3 vFacL; varying vec3 vFacW; varying vec3 vFacHalf; varying vec3 vFac
 varying vec3 vFacL; varying vec3 vFacW; varying vec3 vFacHalf; varying vec3 vFacN; flat varying float vFacId;
 uniform vec4 uWin; uniform float uHead; uniform vec3 uGlass; uniform float uLit; uniform vec3 uLitColor; uniform float uLitInt;
 uniform float uMinH; uniform vec3 uRoof; uniform vec3 uSeam; uniform float uWinOn; uniform float uOuter; uniform vec3 uOMin; uniform vec3 uOMax;
-uniform vec4 uBand; uniform vec3 uBandColor; uniform float uDusk;
+uniform vec4 uBand; uniform vec3 uBandColor; uniform float uDusk; uniform float uLitMin; uniform vec2 uAO;
 float facHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float facWin = 0.0; float facLit = 0.0;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -133,7 +135,7 @@ float facWin = 0.0; float facLit = 0.0;`)
     m *= keep;
     float fid = mod(floor(vFacId + 0.5), 997.0);
     float h = facHash(mod(c, 1000.0) + vec2(fid * 7.13, fid * 1.71));
-    float lit = mix(step(1.0 - uLit * (0.35 + 0.65 * uDusk), h), uLit * (0.35 + 0.65 * uDusk), far);
+    float lit = mix(step(1.0 - uLit * (0.35 + 0.65 * uDusk), h), uLit * (0.35 + 0.65 * uDusk) * 0.45, far);
     // Clean seams between panels.
     vec2 sg = vec2(u / uSeam.x, vFacW.y / uSeam.y);
     vec2 sw = fwidth(sg) + 1e-4;
@@ -149,6 +151,8 @@ float facWin = 0.0; float facLit = 0.0;`)
     float band = isSide * step(uBand.x, lv) * (1.0 - step(uBand.y, lv)) * step(0.5, uBand.z + uBand.w + uBand.y);
     diffuseColor.rgb = mix(diffuseColor.rgb, uBandColor, band * (1.0 - m));
     diffuseColor.rgb = mix(diffuseColor.rgb, uGlass, m);
+    // Darker at the foot of walls: a cheap contact shadow.
+    diffuseColor.rgb *= 1.0 - uAO.x * isSide * (1.0 - smoothstep(0.0, uAO.y, lv));
     facWin = m; facLit = lit * m;
   }`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -156,7 +160,7 @@ float facWin = 0.0; float facLit = 0.0;`)
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
   metalnessFactor = mix(metalnessFactor, 0.35, facWin);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  totalEmissiveRadiance += uLitColor * facLit * uLitInt * (0.04 + 0.96 * uDusk * uDusk);`);
+  totalEmissiveRadiance += uLitColor * facLit * uLitInt * max(uLitMin, 0.04 + 0.96 * uDusk * uDusk);`);
     };
     m.customProgramCacheKey = () => 'facade:' + key;
     return m;
@@ -175,48 +179,60 @@ function glow(key, color, intensity = 1) {
 
 // Styles of boxes from the place data: material and per-instance tints.
 const STYLE = {
-  glass: () => facadeMaterial('glass', {color: 0xb9c6d1, winW: 2.4, floorH: 3.8, mull: 0.06, sill: 0.08, head: 0.96, lit: 0.42, glass: 0x22364a, rough: 0.4, seam: 0.05, litColor: 0xffd9a8}),
-  tower: () => facadeMaterial('tower', {color: C.panel, winW: 2.0, floorH: 3.8, mull: 0.16, sill: 0.25, head: 0.88, lit: 0.38, seam: 0.14}),
-  dark: () => facadeMaterial('dark', {color: 0x4a5059, winW: 2.8, floorH: 3.8, mull: 0.1, sill: 0.15, head: 0.9, lit: 0.45, seam: 0.1, glass: 0x162230, litColor: 0xffd9a8, roof: 0x2a2e34}),
+  glass: () => facadeMaterial('glass', {color: 0x6f7c88, winW: 2.4, floorH: 3.8, mull: 0.06, sill: 0.08, head: 0.96, lit: 0.42, glass: 0x22364a, rough: 0.35, metal: 0.3, seam: 0.05, litColor: 0xffd9a8, ao: 0.3, aoH: 8}),
+  tower: () => facadeMaterial('tower', {color: 0xc9ccce, winW: 2.0, floorH: 3.8, mull: 0.16, sill: 0.25, head: 0.88, lit: 0.38, seam: 0.14, ao: 0.35, aoH: 8}),
+  dark: () => facadeMaterial('dark', {color: 0x40464e, winW: 2.8, floorH: 3.8, mull: 0.1, sill: 0.15, head: 0.9, lit: 0.45, seam: 0.1, glass: 0x162230, litColor: 0xffd9a8, roof: 0x2a2e34, ao: 0.3, aoH: 8}),
   crown: () => facadeMaterial('crown', {color: 0x9aa3ad, windows: false, seam: 0.2, seamU: 2, seamV: 2}),
-  office: () => facadeMaterial('office', {color: 0xd2d6da, winW: 1.8, floorH: 3.8, mull: 0.1, sill: 0.3, head: 0.86, lit: 0.3, seam: 0.12}),
-  res: () => facadeMaterial('res', {color: C.panelWarm, winW: 2.6, floorH: 3.2, mull: 0.24, sill: 0.34, head: 0.84, lit: 0.45, seam: 0.1, litColor: 0xffbf73}),
-  podium: () => facadeMaterial('podium', {color: 0x8f969e, winW: 6, floorH: 5, mull: 0.05, sill: 0.1, head: 0.9, lit: 0.6, minH: 0.2, seam: 0.1, litColor: 0xffe2b8}),
-  shops: () => facadeMaterial('shops', {color: C.panel, winW: 5, floorH: 4.6, mull: 0.06, sill: 0.08, head: 0.8, lit: 0.7, minH: 0.2, seam: 0.1, litColor: 0xffe7c4, band: [4.6, 5.4, 1, 0], bandColor: C.warm}),
-  warehouse: () => facadeMaterial('warehouse', {color: 0xc9ccce, windows: false, seam: 0.18, seamU: 2.4, seamV: 50, band: [11, 12.6, 1, 0], bandColor: C.orange, roof: 0x6d737a}),
+  office: () => facadeMaterial('office', {color: 0x5d636b, winW: 1.8, floorH: 3.8, mull: 0.1, sill: 0.3, head: 0.86, lit: 0.34, seam: 0.12, glass: 0x2a3a48, roof: 0x3a3f46, ao: 0.35, aoH: 6, metal: 0.2}),
+  res: () => facadeMaterial('res', {color: 0xc3b199, winW: 2.6, floorH: 3.2, mull: 0.24, sill: 0.34, head: 0.84, lit: 0.45, seam: 0.1, litColor: 0xffbf73, roof: 0x6e665c, ao: 0.4, aoH: 6, rough: 0.8}),
+  podium: () => facadeMaterial('podium', {color: 0x7a6e62, winW: 6, floorH: 5, mull: 0.05, sill: 0.1, head: 0.9, lit: 0.6, minH: 0.2, seam: 0.1, litColor: 0xffe2b8, roof: 0x4d4842, ao: 0.4, aoH: 5}),
+  shops: () => facadeMaterial('shops', {color: 0xb8ab98, winW: 5, floorH: 4.6, mull: 0.06, sill: 0.08, head: 0.8, lit: 0.7, minH: 0.2, seam: 0.1, litColor: 0xffe7c4, band: [4.6, 5.4, 1, 0], bandColor: 0x3a3f46, roof: 0x5a554e, ao: 0.35, aoH: 5}),
+  warehouse: () => facadeMaterial('warehouse', {color: 0x8d9399, windows: false, seam: 0.18, seamU: 2.4, seamV: 50, band: [11, 12.6, 1, 0], bandColor: C.orange, roof: 0x50565d, ao: 0.35, aoH: 5}),
   containers: () => facadeMaterial('containers', {color: 0xffffff, windows: false, seam: 0.4, seamU: 2.44, seamV: 2.6, roof: 0x5b6168}),
   hab: () => STYLE.res(),
-  // Stations: light panels with window rows, cargo modules with an orange band.
-  civil: () => facadeMaterial('civil', {color: 0xdde2e7, winW: 4, floorH: 5, mull: 0.18, sill: 0.3, head: 0.78, lit: 0.55, seam: 0.12, seamU: 10, seamV: 10, litColor: 0xffd29c, litInt: 2.6, roof: 0x8a929b}),
-  civil_core: () => facadeMaterial('civil_core', {color: 0xe8ebee, winW: 3, floorH: 6, mull: 0.08, sill: 0.15, head: 0.85, lit: 0.6, seam: 0.1, seamU: 12, seamV: 12, litColor: 0xffe0b0, litInt: 3, roof: 0x9aa2ab}),
-  cargo: () => facadeMaterial('cargo', {color: 0xbfc5cb, winW: 8, floorH: 12, mull: 0.3, sill: 0.4, head: 0.62, lit: 0.35, seam: 0.2, seamU: 12, seamV: 12, litColor: 0xd8ecff, roof: 0x5d636a, band: [0, 18, 1, 0], bandColor: 0x2c3036}),
-  cargo_face: () => facadeMaterial('cargo_face', {color: 0xd3d8dd, winW: 6, floorH: 8, mull: 0.2, sill: 0.3, head: 0.75, lit: 0.45, seam: 0.15, seamU: 8, seamV: 8, litColor: 0xd8ecff, roof: 0x5d636a, band: [0, 10, 1, 0], bandColor: C.orange}),
-  district: (place) => facadeMaterial('district:' + place.id, {color: C.panel, winW: 4, floorH: 4, mull: 0.1, sill: 0.25, head: 0.82, lit: 0.6, minH: 3.5, seam: 0.14, seamU: 4, seamV: 4, outer: place.outer, litColor: 0xd8ecff, roof: 0x71777e, band: [-14, 0, 1, 0], bandColor: 0x2c3036}),
-  spine: () => facadeMaterial('spine', {color: 0x4a5058, windows: false, seam: 0.25, seamU: 16, seamV: 16, roof: 0x3a3f46}),
-  arm: () => facadeMaterial('arm', {color: 0x9aa1a9, windows: false, seam: 0.2, seamU: 4, seamV: 4, band: [0, 3, 1, 0], bandColor: C.orange}),
-  arm_head: () => facadeMaterial('arm_head', {color: C.panel, windows: false, seam: 0.15, seamU: 4, seamV: 4, band: [0, 4, 1, 0], bandColor: C.orange}),
-  bridge: () => facadeMaterial('bridge', {color: 0xd6dbe0, winW: 2.5, floorH: 26, mull: 0.1, sill: 0.35, head: 0.7, lit: 0.9, minH: 0, seam: 0.1, seamU: 10, seamV: 26, litColor: 0xfff0d8}),
-  mast: () => facadeMaterial('mast', {color: 0x8d949c, windows: false, seam: 0.3, seamU: 6, seamV: 6}),
-  belt: (place) => facadeMaterial('belt:' + place.id, {color: 0x7a8189, winW: 3, floorH: 6, mull: 0.25, sill: 0.35, head: 0.7, lit: 0.55, minH: 2, seam: 0.25, seamU: 12, seamV: 6, outer: place.outer, litColor: 0xffc27a, roof: 0x4a5057, band: [104, 112, 1, 0], bandColor: C.orange}),
-  service: (place) => facadeMaterial('service:' + place.id, {color: C.panelWarm, winW: 3, floorH: 4, mull: 0.15, sill: 0.3, head: 0.8, lit: 0.6, minH: 1, seam: 0.12, seamU: 4, seamV: 4, outer: place.outer, roof: 0x80786d, band: [0, 1.2, 1, 0], bandColor: C.orange}),
+  // Stations: graphite hulls with rows of lit windows (lit in space too),
+  // warm metal ribs and caps, light panels only on accents (arm heads,
+  // the concourse), one orange accent.
+  civil: () => STYLE.habt(),
+  civil_core: () => facadeMaterial('civil_core', {color: 0xcfc8bb, winW: 3, floorH: 6, mull: 0.08, sill: 0.15, head: 0.85, lit: 0.7, seam: 0.1, seamU: 12, seamV: 12, litColor: 0xffe0b0, litInt: 3, litMin: 0.55, roof: 0x5a6068, metal: 0.2}),
+  cargo: () => STYLE.hullg(),
+  cargo_face: () => STYLE.hullg(),
+  hullg: () => facadeMaterial('hullg', {color: 0x3b4047, winW: 3.2, floorH: 5, mull: 0.32, sill: 0.44, head: 0.6, lit: 0.4, minH: 4, seam: 0.35, seamU: 12, seamV: 10, litColor: 0xffd9b0, litInt: 2.4, litMin: 0.6, roof: 0x2e3238, rough: 0.5, metal: 0.35}),
+  habt: () => facadeMaterial('habt', {color: 0x343940, winW: 2.6, floorH: 4, mull: 0.2, sill: 0.3, head: 0.78, lit: 0.45, minH: 4, seam: 0.3, seamU: 10, seamV: 12, glass: 0x1a2733, litColor: 0xffe2c0, litInt: 2.6, litMin: 0.6, roof: 0x2a2e34, rough: 0.45, metal: 0.35}),
+  hullw: () => facadeMaterial('hullw', {color: 0x9a7756, windows: false, seam: 0.25, seamU: 6, seamV: 6, roof: 0x8a6a4c, rough: 0.38, metal: 0.65}),
+  rib: () => facadeMaterial('rib', {color: 0xa8825c, windows: false, seam: 0.1, seamU: 3, seamV: 3, roof: 0x9a7756, rough: 0.35, metal: 0.7}),
+  tank: () => facadeMaterial('tank', {color: 0xbfc3c8, windows: false, seam: 0.2, seamU: 10, seamV: 40, band: [24, 29, 1, 0], bandColor: C.orange, rough: 0.35, metal: 0.4}),
+  truss: () => facadeMaterial('truss', {color: 0x2a2e33, windows: false, seam: 0.6, seamU: 4, seamV: 4, roof: 0x2a2e33, rough: 0.5, metal: 0.5}),
+  frame: () => STYLE.truss(),
+  box: () => STYLE.hullw(),
+  ring: null, // drawn as a torus, the chords are only colliders
+  district: (place) => facadeMaterial('district:' + place.id, {color: 0x585e66, winW: 4, floorH: 4, mull: 0.14, sill: 0.3, head: 0.78, lit: 0.4, minH: 3.5, seam: 0.2, seamU: 4, seamV: 4, outer: place.outer, glass: 0x1c2a36, litColor: 0xffe2c0, litInt: 1.8, litMin: 0.35, roof: 0x3a3f46, band: [-14, 0, 1, 0], bandColor: 0x2c3036, metal: 0.25}),
+  spine: () => STYLE.hullg(),
+  arm: () => facadeMaterial('arm', {color: 0x4a5058, windows: false, seam: 0.3, seamU: 4, seamV: 4, band: [9, 12, 1, 0], bandColor: C.orange, metal: 0.4}),
+  arm_head: () => facadeMaterial('arm_head', {color: 0xc9ced3, winW: 3, floorH: 5, mull: 0.2, sill: 0.3, head: 0.7, lit: 0.8, minH: 14, seam: 0.15, seamU: 4, seamV: 4, band: [0, 4, 1, 0], bandColor: C.orange, litColor: 0xdff1ff, litMin: 0.6}),
+  bridge: () => facadeMaterial('bridge', {color: 0x3b4047, winW: 2.5, floorH: 24, mull: 0.1, sill: 0.35, head: 0.7, lit: 0.95, minH: 0, seam: 0.2, seamU: 10, seamV: 24, litColor: 0xfff0d8, litInt: 3, litMin: 0.7, roof: 0x2e3238, metal: 0.35}),
+  mast: () => facadeMaterial('mast', {color: 0x6d747c, windows: false, seam: 0.3, seamU: 6, seamV: 6, metal: 0.5}),
+  radiator: () => facadeMaterial('radiator', {color: 0x30353c, windows: false, seam: 0.55, seamU: 2, seamV: 150, metal: 0.4}),
+  belt: (place) => facadeMaterial('belt:' + place.id, {color: 0x4a5058, winW: 3, floorH: 6, mull: 0.25, sill: 0.35, head: 0.62, lit: 0.45, minH: 2, seam: 0.3, seamU: 12, seamV: 6, outer: place.outer, litColor: 0xffc27a, litMin: 0.55, roof: 0x353a41, band: [104, 112, 1, 0], bandColor: C.orange, metal: 0.3}),
+  service: (place) => facadeMaterial('service:' + place.id, {color: 0xb8ad9c, winW: 3, floorH: 4, mull: 0.15, sill: 0.3, head: 0.8, lit: 0.65, litMin: 0.5, litInt: 2.6, minH: 1, seam: 0.12, seamU: 4, seamV: 4, outer: place.outer, roof: 0x5d574f, band: [0, 1.2, 1, 0], bandColor: C.orange, ao: 0.3, aoH: 2}),
   airlock: () => facadeMaterial('airlock', {color: C.panelWarm, windows: false, seam: 0.12, seamU: 3, seamV: 3, band: [0, 1.2, 1, 0], bandColor: C.orange}),
-  greenhouse: () => facadeMaterial('greenhouse', {color: 0xbfd8c0, winW: 2, floorH: 10, mull: 0.04, sill: 0.05, head: 0.97, lit: 0.95, minH: 0, glass: 0x2f5a3a, litColor: 0xb8ffbc, litInt: 1.2, seam: 0.05}),
-  quay: () => facadeMaterial('quay', {color: C.stone, windows: false, seam: 0.12, seamU: 3, seamV: 1.5, roof: 0x9fa3a3}),
-  pier: () => facadeMaterial('pier', {color: 0x9aa0a6, windows: false, seam: 0.15, seamU: 4, seamV: 2, roof: 0x8f959b}),
+  greenhouse: () => facadeMaterial('greenhouse', {color: 0xbfd8c0, winW: 2, floorH: 10, mull: 0.04, sill: 0.05, head: 0.97, lit: 0.95, minH: 0, glass: 0x2f5a3a, litColor: 0xb8ffbc, litInt: 1.6, litMin: 0.6, seam: 0.05}),
+  quay: () => facadeMaterial('quay', {color: 0xa59a88, windows: false, seam: 0.14, seamU: 3, seamV: 1.5, roof: 0x6e675d, rough: 0.95, metal: 0}),
+  terrace: () => facadeMaterial('terrace', {color: 0xa59a88, windows: false, seam: 0.16, seamU: 1.2, seamV: 0.6, roof: 0x7a7366, ao: 0.3, aoH: 1.5, rough: 0.95, metal: 0}),
+  pier: () => facadeMaterial('pier', {color: 0x6d737a, windows: false, seam: 0.15, seamU: 4, seamV: 2, roof: 0x5f656c, rough: 0.92, metal: 0}),
   bank: () => STYLE.quay(),
   pylon: () => STYLE.pier(),
   default: () => facadeMaterial('default', {color: C.panel, windows: false, seam: 0.12, seamU: 4, seamV: 4}),
-  hangar: () => facadeMaterial('hangar', {color: 0xd8dce0, windows: false, seam: 0.15, seamU: 4, seamV: 4, roof: 0x4b5057, band: [0, 1.5, 1, 0], bandColor: C.graphite}),
+  hangar: () => facadeMaterial('hangar', {color: 0xbfc4c9, windows: false, seam: 0.15, seamU: 4, seamV: 4, roof: 0x4b5057, band: [0, 1.5, 1, 0], bandColor: C.graphite, ao: 0.25, aoH: 3}),
   roof: () => facadeMaterial('hangar_roof', {color: 0x5a6068, windows: false, seam: 0.2, seamU: 6, seamV: 6, roof: 0x5a6068}),
   kiosk: () => std('graphite', C.graphite, 0.45, 0.4),
   pavilion: () => facadeMaterial('pavilion', {color: C.panel, winW: 3, floorH: 4.2, mull: 0.06, sill: 0.05, head: 0.75, lit: 0.9, minH: 0, seam: 0.08, litColor: 0xffe6c0}),
   railing: () => std('rail', 0x9da5ad, 0.35, 0.7),
   glassSolid: () => cached('glass-solid', () => new THREE.MeshStandardMaterial({color: 0x9fc4dc, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false})),
   crane: () => facadeMaterial('crane', {color: C.orange, windows: false, seam: 0.25, seamU: 3, seamV: 3, roof: 0xc2601f}),
-  refinery: () => facadeMaterial('refinery', {color: 0xc9ced3, windows: false, seam: 0.15, seamU: 3, seamV: 8, band: [8, 11, 1, 0], bandColor: C.orange}),
+  refinery: () => facadeMaterial('refinery', {color: 0x9a7b5c, windows: false, seam: 0.2, seamU: 3, seamV: 8, band: [8, 11, 1, 0], bandColor: C.orange, roof: 0x3a3f46, rough: 0.4, metal: 0.6}),
   ice: () => facadeMaterial('ice', {color: 0xe8eff5, windows: false, seam: 0.06, seamU: 6, seamV: 6}),
   water: () => facadeMaterial('water_tank', {color: 0xd9e4ec, windows: false, seam: 0.08, seamU: 4, seamV: 4, band: [2, 4, 1, 0], bandColor: 0x3d86c6}),
-  radiator: () => facadeMaterial('radiator', {color: 0x3a4049, windows: false, seam: 0.35, seamU: 2, seamV: 150}),
   conveyor: () => facadeMaterial('conveyor', {color: 0x6f767e, windows: false, seam: 0.25, seamU: 5, seamV: 14, band: [12, 14, 1, 0], bandColor: C.yellow}),
   dome: null, // drawn as a glass cap, the voxels are only colliders
 };
@@ -406,6 +422,7 @@ const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const unitCylY = new THREE.CylinderGeometry(0.5, 0.5, 1, 32, 1);
 const unitCylX = unitCylY.clone().rotateZ(Math.PI / 2);
 const unitSphere = new THREE.SphereGeometry(0.5, 32, 16);
+const unitCone = new THREE.ConeGeometry(0.5, 1, 12, 1);
 // A half cylinder along z, flat side down at y = 0, 1 wide, 1 high, 1 long.
 const unitVaultZ = new THREE.CylinderGeometry(1, 1, 1, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(0.5, 1, 1);
 
@@ -489,13 +506,13 @@ export function buildPlace(placeId, data) {
   for (const s of place.solids ?? []) {
     colliders.push({type: 'box', min: s.min.slice(), max: s.max.slice(), id: s.id});
     const st = styleOf(s);
-    if (st === 'dome') continue;
+    if (st === 'dome' || st === 'ring') continue;
     if (placeId === 'city' && (s.kind === 'crane' || s.style === 'containers')) continue;
     const make = STYLE[st];
     const mat = make(ctx);
     let tint = null;
     const r = hash1(Number(String(s.id).replace(/\D/g, '')) || s.min[0] * 0.37 + s.min[2] * 0.11);
-    if (['tower', 'office', 'res', 'glass', 'podium', 'civil', 'cargo', 'block', 'dark'].includes(st)) {
+    if (['tower', 'office', 'res', 'glass', 'podium', 'civil', 'cargo', 'block', 'dark', 'hullg', 'habt'].includes(st)) {
       const v = 0.86 + r * 0.2;
       tint = new THREE.Color(v, v * (0.99 + r * 0.02), v * (1.0 + (r - 0.5) * 0.04));
     } else if (st === 'containers') {
@@ -511,8 +528,8 @@ export function buildPlace(placeId, data) {
   }
 
   // --- floors: paving plates over walkable areas ---
-  const floorMat = std('floor', C.pavingLight, 0.85, 0.02);
-  const deckMat = facadeMaterial('deckfloor', {color: 0x9aa1a8, windows: false, seam: 0.2, roof: 0xa9afb5});
+  const floorMat = std('floor', 0x7d776c, 0.95, 0);
+  const deckMat = facadeMaterial('deckfloor', {color: 0x5c636b, windows: false, seam: 0.2, roof: 0x5f666e, rough: 0.9, metal: 0.05});
   for (const f of place.floors ?? []) {
     colliders.push({type: 'floor', min: f.min.slice(), max: f.max.slice(), y: f.y, id: f.id});
     const w = f.max[0] - f.min[0], d = f.max[1] - f.min[1];
@@ -527,7 +544,7 @@ export function buildPlace(placeId, data) {
   for (const p of place.pads ?? []) {
     anchors.pads.push({id: p.id, name: p.name, number: p.number, center: p.center.slice(), size: p.size.slice(), hangar: p.hangar ?? null});
     colliders.push({type: 'floor', min: [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], max: [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2], y: p.center[1], id: p.id});
-    batch.box('padplate', std('padplate', 0x5b626a, 0.65, 0.2), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
+    batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
     group.add(floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]));
     // Edge lights every 4 m round an open pad.
     if (p.open) {
@@ -650,6 +667,7 @@ export function buildPlace(placeId, data) {
   if (placeId === 'belt_station') buildBeltExtras(place, group, batch, animated);
   if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
   for (const d of place.decor ?? []) {
+    if (d.kind === 'navlights' && d.list.length) group.add(navLights(d.list));
     if (d.kind === 'sign') {
       const tex = signTexture(d.text, d.big, d.w, d.h);
       const m = wallDecal(tex, d.pos, d.facing, d.w, d.h, d.big ? {emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.9, emissiveMap: tex} : {});
@@ -708,7 +726,7 @@ export function buildPlace(placeId, data) {
       for (let s = 0; s <= L + 0.01; s += d.step) {
         const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L;
         if ((d.skip ?? []).some(([a, b]) => x >= a && x <= b)) continue;
-        const y0 = placeId === 'city' ? cityGround(x, z) : 0;
+        const y0 = d.y ?? (placeId === 'city' ? cityGround(x, z) : 0);
         lampPost(detailBatch, x, y0, z, d.h);
       }
     }
@@ -732,7 +750,7 @@ export function buildPlace(placeId, data) {
   };
   const dispose = () => {
     group.traverse((o) => {
-      if (o.geometry && ![unitBox, unitCylY, unitCylX, unitSphere, unitVaultZ].includes(o.geometry)) o.geometry.dispose();
+      if (o.geometry && ![unitBox, unitCylY, unitCylX, unitSphere, unitVaultZ, unitCone].includes(o.geometry)) o.geometry.dispose();
       if (o.material?.map && !matCache.has('mat:hazard')) o.material.map.dispose?.();
     });
   };
@@ -876,9 +894,9 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
     group.add(m);
     return m;
   };
-  mk(wallPos, wallIdx, cached('quaywall', () => new THREE.MeshStandardMaterial({color: 0x8f918c, roughness: 0.8, side: THREE.DoubleSide})), 'city:quay-wall');
+  mk(wallPos, wallIdx, cached('quaywall', () => new THREE.MeshStandardMaterial({color: 0x857b6d, roughness: 0.8, side: THREE.DoubleSide})), 'city:quay-wall');
   mk(fillPos, fillIdx, cached('quayfill', () => new THREE.MeshStandardMaterial({color: 0x8c908e, roughness: 0.92, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1})), 'city:quay-fill');
-  mk(promPos, promIdx, cached('quayprom', () => new THREE.MeshStandardMaterial({color: 0xd6d4cc, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3})), 'city:promenade');
+  mk(promPos, promIdx, cached('quayprom', () => new THREE.MeshStandardMaterial({color: 0x857d70, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3})), 'city:promenade');
   const rail = mk(railPos, railIdx, cached('balustrade', () => new THREE.MeshStandardMaterial({color: 0x9fc0d4, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false})), 'city:balustrade');
   rail.renderOrder = 3;
   for (const [x, y, z] of lamps) lampPost(detailBatch, x, y, z, 6);
@@ -889,35 +907,64 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
       const [x0, z0, x1, z1] = d.rect;
       const tex = cached('tex:paving:' + d.kind, () => {
         const t = canvasTexture(256, 256, (g) => {
-          g.fillStyle = d.kind === 'square' ? '#cfccc3' : '#d9d7cf'; g.fillRect(0, 0, 256, 256);
-          g.strokeStyle = 'rgba(120,118,110,0.35)'; g.lineWidth = 2;
-          for (let i = 0; i <= 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
-          if (d.kind === 'square') { g.fillStyle = 'rgba(232,117,42,0.18)'; g.fillRect(96, 0, 64, 256); }
+          g.fillStyle = d.kind === 'square' ? '#7f796e' : '#8a8376'; g.fillRect(0, 0, 256, 256);
+          // Stone setts in a running bond, a few darker slabs.
+          for (let y = 0; y < 256; y += 32) for (let x = (y / 32) % 2 ? -32 : 0; x < 256; x += 64) {
+            const k = ((x * 7 + y * 13) % 5) / 5;
+            g.fillStyle = `rgba(60,56,50,${0.05 + 0.08 * k})`; g.fillRect(x + 2, y + 2, 60, 28);
+          }
+          g.strokeStyle = 'rgba(70,66,60,0.45)'; g.lineWidth = 2;
+          for (let i = 0; i <= 256; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
+          if (d.kind === 'square') { g.fillStyle = 'rgba(58,63,70,0.55)'; g.fillRect(112, 0, 32, 256); g.fillRect(0, 112, 256, 32); }
         });
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         return t;
       });
-      const tt = tex.clone(); tt.needsUpdate = true; tt.repeat.set((x1 - x0) / 8, (z1 - z0) / 8);
-      group.add(floorDecal(tt, (x0 + x1) / 2, CITY_Y + 0.02, (z0 + z1) / 2, x1 - x0, z1 - z0, {transparent: false, depthWrite: true}));
+      const tt = tex.clone(); tt.needsUpdate = true; tt.repeat.set((x1 - x0) / 16, (z1 - z0) / 16);
+      group.add(floorDecal(tt, (x0 + x1) / 2, CITY_Y + 0.02, (z0 + z1) / 2, x1 - x0, z1 - z0, {transparent: false, depthWrite: true, roughness: 0.95}));
     }
     if (d.kind === 'trees') {
       const [x0, z0, x1, z1] = d.rect;
       for (let x = x0 + d.step / 2; x < x1; x += d.step) for (let z = z0 + d.step / 2; z < z1; z += d.step) {
         const k = hash1(x * 3.1 + z * 7.7);
         const tx = x + (k - 0.5) * 3, tz = z + (hash1(k * 91) - 0.5) * 3;
-        const y = cityGround(tx, tz);
+        const y = d.y ?? cityGround(tx, tz);
         const h = 6 + k * 4;
-        detailBatch.box('planter', std('planter', 0x7d8187, 0.7, 0.1), [tx - 1.4, y, tz - 1.4], [tx + 1.4, y + 0.5, tz + 1.4]);
+        detailBatch.box('planter', std('planter', 0x4d5157, 0.7, 0.1), [tx - 1.4, y, tz - 1.4], [tx + 1.4, y + 0.5, tz + 1.4]);
         detailBatch.box('trunk', std('trunk', 0x5a4636, 0.9, 0), [tx - 0.15, y + 0.5, tz - 0.15], [tx + 0.15, y + h * 0.45, tz + 0.15]);
-        detailBatch.add('crown', unitSphere, std('leaves', 0x4c7a3c, 0.85, 0), [tx, y + h * 0.62, tz], [h * 0.55, h * 0.6, h * 0.55], new THREE.Color().setHSL(0.27 + k * 0.05, 0.38, 0.28 + k * 0.08));
+        const tint = new THREE.Color().setHSL(0.25 + k * 0.07, 0.34, 0.22 + k * 0.08);
+        if (hash1(k * 17.3) < 0.3) detailBatch.add('crown2', unitCone, std('leaves', 0x4c7a3c, 0.85, 0), [tx, y + h * 0.62, tz], [h * 0.38, h * 0.95, h * 0.38], tint);
+        else {
+          detailBatch.add('crown', unitSphere, std('leaves', 0x4c7a3c, 0.85, 0), [tx, y + h * 0.62, tz], [h * 0.55, h * 0.6, h * 0.55], tint);
+          detailBatch.add('crown', unitSphere, std('leaves', 0x4c7a3c, 0.85, 0), [tx + h * 0.12, y + h * 0.8, tz - h * 0.08], [h * 0.36, h * 0.4, h * 0.36], tint);
+        }
         colliders.push({type: 'box', min: [tx - 1.4, y, tz - 1.4], max: [tx + 1.4, y + 0.5, tz + 1.4], id: 'planter'});
       }
     }
     if (d.kind === 'benches') {
       for (const [x, z] of d.points) {
-        detailBatch.box('bench', std('warm', C.warm, 0.35, 0.8), [x - 1.2, CITY_Y + 0.42, z - 0.3], [x + 1.2, CITY_Y + 0.5, z + 0.3]);
-        detailBatch.box('benchleg', std('graphite', C.graphite, 0.45, 0.4), [x - 1.0, CITY_Y, z - 0.25], [x + 1.0, CITY_Y + 0.42, z + 0.25]);
-        colliders.push({type: 'box', min: [x - 1.2, CITY_Y, z - 0.3], max: [x + 1.2, CITY_Y + 0.5, z + 0.3], id: 'bench'});
+        const by = d.y ?? CITY_Y;
+        detailBatch.box('bench', std('warm', C.warm, 0.35, 0.8), [x - 1.2, by + 0.42, z - 0.3], [x + 1.2, by + 0.5, z + 0.3]);
+        detailBatch.box('benchleg', std('graphite', C.graphite, 0.45, 0.4), [x - 1.0, by, z - 0.25], [x + 1.0, by + 0.42, z + 0.25]);
+        colliders.push({type: 'box', min: [x - 1.2, by, z - 0.3], max: [x + 1.2, by + 0.5, z + 0.3], id: 'bench'});
+      }
+    }
+    if (d.kind === 'bollards') {
+      for (const [x, z] of d.points) {
+        detailBatch.add('bollard', unitCylY, std('graphite', C.graphite, 0.45, 0.4), [x, d.y + 0.45, z], [0.26, 0.9, 0.26]);
+        detailBatch.add('bollardcap', unitCylY, std('warm', C.warm, 0.35, 0.8), [x, d.y + 0.93, z], [0.28, 0.06, 0.28]);
+        colliders.push({type: 'box', min: [x - 0.13, d.y, z - 0.13], max: [x + 0.13, d.y + 0.9, z + 0.13], id: 'bollard'});
+      }
+    }
+    if (d.kind === 'markings') {
+      const MC = [std('mark:white', 0xe9e7e1, 0.8, 0), std('mark:yellow', 0xe0b22a, 0.75, 0)];
+      for (const [x0, z0, x1, z1, c] of d.list) detailBatch.box('mark' + c, MC[c] ?? MC[0], [x0, d.y + 0.005, z0], [x1, d.y + 0.03, z1]);
+    }
+    if (d.kind === 'planters') {
+      for (const [x, z, w, dd] of d.list) {
+        detailBatch.box('planter', std('planter', 0x4d5157, 0.7, 0.1), [x - w / 2, d.y, z - dd / 2], [x + w / 2, d.y + 0.6, z + dd / 2]);
+        detailBatch.box('shrub', std('shrub', 0x3f6a34, 0.9, 0), [x - w / 2 + 0.15, d.y + 0.6, z - dd / 2 + 0.15], [x + w / 2 - 0.15, d.y + 1.1, z + dd / 2 - 0.15], new THREE.Color().setHSL(0.27, 0.35, 0.26));
+        colliders.push({type: 'box', min: [x - w / 2, d.y, z - dd / 2], max: [x + w / 2, d.y + 0.6, z + dd / 2], id: 'planter'});
       }
     }
     if (d.kind === 'cranes') {
@@ -973,40 +1020,22 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
 // ---------- the main station ----------
 
 function buildStationExtras(place, group, batch, animated) {
-  // Light lines on the planet-facing undersides and the long edges of both
-  // groups, so that they read as two bars of light from far below.
   const lineMat = glow('stationline', 0xdff1ff, 3.2);
-  const navRed = cached('nav:red', () => new THREE.MeshBasicMaterial({color: new THREE.Color(0xff3b30).multiplyScalar(4)}));
-  const navGreen = cached('nav:green', () => new THREE.MeshBasicMaterial({color: new THREE.Color(0x30ff7a).multiplyScalar(4)}));
-  const navWhite = cached('nav:white', () => new THREE.MeshBasicMaterial({color: new THREE.Color(0xffffff).multiplyScalar(5)}));
   for (const s of place.solids ?? []) {
-    if (s.kind === 'module' || s.kind === 'spine') {
-      const z0 = s.min[2], z1 = s.max[2], y = s.min[1];
-      // Underside light rows every 40 m.
-      for (let z = z0 + 20; z < z1 - 10; z += 60) batch.box('stationline', lineMat, [s.min[0] + 6, y - 0.8, z - 1.2], [s.max[0] - 6, y - 0.1, z + 1.2]);
-      batch.box('stationline', lineMat, [s.min[0] + 4, s.max[1] - 6, s.max[2], ], [s.max[0] - 4, s.max[1] - 3, s.max[2] + 0.6]);
-      batch.box('stationline', lineMat, [s.min[0] + 4, s.max[1] - 6, s.min[2] - 0.6], [s.max[0] - 4, s.max[1] - 3, s.min[2]]);
-    }
-    if (s.kind === 'bridge') {
-      batch.box('stationline', lineMat, [s.min[0] - 0.5, s.min[1] - 0.6, s.min[2]], [s.max[0] + 0.5, s.min[1] - 0.1, s.max[2]]);
-    }
-    if (s.kind === 'arm' && s.style === 'arm_head') {
-      const c = [(s.min[0] + s.max[0]) / 2, s.max[1], s.max[2]];
-      batch.box('nav:r', navRed, [s.min[0] - 1.5, c[1], c[2] - 1.5], [s.min[0] + 1.5, c[1] + 3, c[2] + 1.5]);
-      batch.box('nav:g', navGreen, [s.max[0] - 1.5, c[1], c[2] - 1.5], [s.max[0] + 1.5, c[1] + 3, c[2] + 1.5]);
-    }
-    if (s.kind === 'mast') {
-      batch.box('nav:w', navWhite, [s.min[0] - 3, s.max[1], s.min[2] - 3], [s.max[0] + 3, s.max[1] + 6, s.max[2] + 3]);
-    }
+    if (s.kind === 'bridge') batch.box('stationline', lineMat, [s.min[0] - 0.5, s.min[1] - 0.6, s.min[2]], [s.max[0] + 0.5, s.min[1] - 0.1, s.max[2]]);
   }
   // Pilasters and a light cornice give the district's face a rhythm.
-  const pil = std('pilaster', 0x8c949d, 0.45, 0.5);
+  const pil = std('pilaster', 0x8a6a4c, 0.4, 0.6);
   for (let x = -296; x <= 296; x += 24) {
     if ([-172, -92, 92, 172].some((c) => Math.abs(x - c) < 17) || Math.abs(x) < 3 || Math.abs(x - 32) < 3 || Math.abs(x + 34) < 3) continue;
     batch.box('pilaster', pil, [x - 0.5, 0, -60], [x + 0.5, 24, -59.4]);
   }
   batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 22.6, -59.4], [300, 23.2, -59.0]);
   batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 0.0, -40.0], [300, 0.12, -39.8]);
+  // The deck's outer edge: a lit kerb under the railing, so the drop reads.
+  batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [25.6, -0.4, -24], [26.05, -0.1, 26]);
+  batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [-26.05, -0.4, -24], [-25.6, -0.1, 26]);
+  batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [-26, -0.4, 25.6], [26, -0.1, 26.05]);
   // Floodlight masts on the apron and around Д1 light the deck.
   for (const x of [-290, -130, -50, 50, 130, 290]) {
     batch.box('floodpost', std('graphite', C.graphite, 0.45, 0.4), [x - 0.3, 0, -41.6], [x + 0.3, 14, -41]);
@@ -1019,17 +1048,151 @@ function buildStationExtras(place, group, batch, animated) {
   // Under-deck trusses of Д1 and the gangway, so the platform reads as hung out over space.
   for (const x of [-24, -8, 8, 24]) batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [x - 0.6, -9, -24], [x + 0.6, -3, 26]);
   batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [-1, -12, -60], [1, -3, -24]);
+  for (const z of [-20, 0, 20]) batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [-24, -9, z - 0.5], [24, -8, z + 0.5]);
   // Gangway glass walls.
   const gl = STYLE.glassSolid();
   batch.box('gangwayglass', gl, [-3, 0, -40], [-2.9, 2.6, -24]);
   batch.box('gangwayglass', gl, [2.9, 0, -40], [3, 2.6, -24]);
-  // Blink: nav lights pulse once a second.
-  animated.push((t) => {
-    const on = (t % 1.2) < 0.25;
-    navRed.color.setRGB(on ? 4 : 0.4, on ? 0.9 : 0.1, on ? 0.7 : 0.08);
-    navGreen.color.setRGB(on ? 0.7 : 0.08, on ? 4 : 0.4, on ? 1.8 : 0.2);
-    navWhite.color.setScalar(((t + 0.6) % 2) < 0.15 ? 6 : 0.5);
+  for (const d of place.decor ?? []) {
+    if (d.kind === 'ring') group.add(ringMesh(d));
+    if (d.kind === 'stencils') group.add(stencilMesh(d.list));
+  }
+  void animated;
+}
+
+/** The habitat ring: a graphite torus with two lit window lines and a warm rim. */
+function ringMesh(d) {
+  const g = new THREE.Group();
+  g.name = 'station-ring';
+  const tube = new THREE.Mesh(new THREE.TorusGeometry(d.R, d.r, 20, 240), std('ringhull', 0x4a5058, 0.4, 0.45));
+  const lit = glow('ringlit', 0xffd29c, 2.4);
+  const lines = new THREE.Mesh(mergeTori([[d.R, 1.3, d.r + 0.4], [d.R, 1.3, -d.r - 0.4], [d.R + d.r * 0.75, 0.9, d.r * 0.66], [d.R + d.r * 0.75, 0.9, -d.r * 0.66]]), lit);
+  const rim = new THREE.Mesh(mergeTori([[d.R - d.r - 1, 3, 0]]), std('rib', 0xa8825c, 0.35, 0.7));
+  g.add(tube, lines, rim);
+  // Torus axis is local z: turn it to x.
+  g.rotation.y = Math.PI / 2;
+  g.position.set(...d.center);
+  return g;
+}
+
+function mergeTori(list) {
+  const pos = [], nor = [], idx = [];
+  for (const [R, r, off] of list) {
+    const t = new THREE.TorusGeometry(R, r, 6, 240);
+    t.translate(0, 0, off);
+    const base = pos.length / 3;
+    pos.push(...t.attributes.position.array); nor.push(...t.attributes.normal.array);
+    for (const i of t.index.array) idx.push(i + base);
+    t.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Big painted numbers on hulls: one atlas, one mesh, one draw call. */
+function stencilMesh(list) {
+  const cols = 4, rows = Math.ceil(list.length / cols) || 1, CW = 256, CH = 128;
+  const tex = canvasTexture(cols * CW, rows * CH, (g) => {
+    g.clearRect(0, 0, cols * CW, rows * CH);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    list.forEach((s, i) => {
+      const cx = (i % cols) * CW + CW / 2, cy = Math.floor(i / cols) * CH + CH / 2;
+      g.fillStyle = '#e9e4d8';
+      g.font = `800 104px ${FONT}`;
+      g.fillText(s.text, cx, cy + 4, CW - 16);
+    });
   });
+  const pos = [], uv = [], idx = [];
+  list.forEach((s, i) => {
+    const w = s.h * 2, h = s.h;
+    const f = s.facing, side = [f[2], 0, -f[0]];
+    const c = [s.pos[0] + f[0] * 0.25, s.pos[1], s.pos[2] + f[2] * 0.25];
+    const u0 = (i % cols) / cols, u1 = u0 + 1 / cols, v1 = 1 - Math.floor(i / cols) / rows, v0 = v1 - 1 / rows;
+    const b = pos.length / 3;
+    for (const [sx, sy, u, v] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) {
+      pos.push(c[0] + side[0] * sx * w / 2, c[1] + sy * h / 2, c[2] + side[2] * sx * w / 2);
+      uv.push(u, v);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({map: tex, transparent: true, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.06}));
+  m.name = 'stencils';
+  m.renderOrder = 2;
+  return m;
+}
+
+/**
+ * Navigation lights as screen-space sprites with a halo, so they read from
+ * kilometres away: [x, y, z, colour (0 red, 1 green, 2 white strobe, 3 amber), phase].
+ * One draw call for a whole place.
+ */
+export function navLights(list, opts = {}) {
+  const n = list.length;
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), ph = new Float32Array(n * 2);
+  const COL = [[1, 0.16, 0.1], [0.15, 1, 0.4], [1, 1, 1], [1, 0.6, 0.15], [1, 0.55, 0.12]];
+  list.forEach(([x, y, z, c, p], i) => {
+    pos.set([x, y, z], i * 3);
+    col.set(COL[c] ?? COL[2], i * 3);
+    ph.set([p ?? 0, c === 2 ? 1 : c === 4 ? 2 : 0], i * 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aPh', new THREE.BufferAttribute(ph, 2));
+  g.computeBoundingSphere();
+  g.boundingSphere.radius += 10;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {uTime: opts.time ?? placeUniforms.uTime, uSize: {value: opts.size ?? 1}},
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec3 aCol; attribute vec2 aPh;
+      uniform float uTime; uniform float uSize;
+      varying vec3 vCol; varying float vOn;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float d = length(mv.xyz);
+        // Strobes flash briefly every 2 s; side lights pulse every 1.2 s.
+        float t = uTime + aPh.x * 2.0;
+        float on = aPh.y > 1.5 ? 0.8 + 0.2 * sin(uTime * 9.0 + aPh.x * 20.0) : aPh.y > 0.5 ? step(mod(t, 2.0), 0.12) : 0.25 + 0.75 * step(mod(t, 1.2), 0.45);
+        vOn = on; vCol = aCol;
+        gl_PointSize = uSize * clamp(6.0 + 9000.0 / max(d, 1.0), 6.0, 46.0) * (0.55 + 0.45 * on);
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      varying vec3 vCol; varying float vOn;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec2 q = gl_PointCoord * 2.0 - 1.0;
+        float r2 = dot(q, q);
+        if (r2 > 1.0) discard;
+        float core = exp(-r2 * 40.0) * 6.0;
+        float halo = exp(-r2 * 5.0) * 0.9;
+        float flare = exp(-abs(q.x) * 30.0) * exp(-abs(q.y) * 3.0) + exp(-abs(q.y) * 30.0) * exp(-abs(q.x) * 3.0);
+        vec3 c = vCol * (core + halo + flare * 0.5) * vOn + vec3(core * 0.4 * vOn);
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const pts = new THREE.Points(g, mat);
+  pts.name = 'navlights';
+  pts.renderOrder = 8;
+  return pts;
 }
 
 function buildBeltExtras(place, group, batch, animated) {
@@ -1073,7 +1236,7 @@ function buildSettlementExtras(place, group, batch, detailBatch, animated) {
     // The glass cap and its ribs.
     const theta = Math.asin(dome.a / dome.rho);
     const capGeo = new THREE.SphereGeometry(dome.rho, 96, 24, 0, Math.PI * 2, 0, theta);
-    const cap = new THREE.Mesh(capGeo, cached('domeglass', () => new THREE.MeshStandardMaterial({color: 0xaecde0, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false})));
+    const cap = new THREE.Mesh(capGeo, cached('domeglass', () => new THREE.MeshStandardMaterial({color: 0xaecde0, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffc890, emissiveIntensity: 0.05})));
     cap.position.y = dome.cy;
     cap.renderOrder = 5;
     group.add(cap);
@@ -1154,7 +1317,7 @@ function addLocalLights(placeId, place, group) {
   };
   if (placeId === 'station') {
     add([0, 3.4, -75], 0xfff1dc, 120, 40);
-    add([0, 9, 0], 0xfff6e8, 400, 60);
+    add([0, 9, 0], 0xfff1dc, 110, 50);
   }
   if (placeId === 'belt_station') {
     add([-398, 3.4, 55], 0xfff1dc, 120, 40);

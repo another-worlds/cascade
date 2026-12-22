@@ -66,7 +66,9 @@
 //! `actor_frame` the positions are in that place's frame. Answers `{ok,
 //! reason?, effects: [facts], ...}`. Kinds: `mark_toggle {rock}`,
 //! `contract_accept {contract}`, `beam_grab {item}`, `beam_release {pos,
-//! rot?: [w,x,y,z]}`, `hold_accept`, `mining_ping`, `mining_scan {rock}`,
+//! rot?: [w,x,y,z]}`, `hold_accept`, `lift_up {item}`, `lift_down {item}`
+//! (worked from the lift's post: eyes within 7 m of the plate's centre),
+//! `mining_ping`, `mining_scan {rock}`, `scan_stop`,
 //! `laser_target {rock}`, `laser_off`, `collect {fragment}`, `collect_stop`,
 //! `unload`, `refine_start {batch, method: fast|careful}`, `refine_collect
 //! {job}`, `craft_start {recipe: drive_a|drive_b|power_block}`, `craft_step
@@ -75,6 +77,16 @@
 //! {item | buy: true}`, `repair_test`. The ship's cassette cells are
 //! `cascade_core::mvp::economy::CELLS` (ship-local crate centres) and its
 //! service hatch is at ship-local (4.6, 0, 1.0).
+//!
+//! ## `pirates()`
+//!
+//! `{t, pirates: [{id, name, field, home, pos, vel, q, state: idle|hail|attack|leave,
+//! since, shots, hits, magazine, bolts: [{id, from, to, t0, t1}], distance_m,
+//! emitter_m, field_active, hail}]}`: the NPC pirate of ТЗ 10 on the short
+//! line belt station → main station (`cascade_core::mvp::pirate`). Its field
+//! is active while the ship carries cargo; the spool is refused within 12 km
+//! of an active emitter; hits are wear events (shield, then hull and power
+//! block). Cheap enough to read every frame.
 use cascade_core::mvp::World;
 use wasm_bindgen::prelude::*;
 
@@ -161,6 +173,11 @@ impl MvpWorld {
         self.0.state_json().to_string()
     }
 
+    /// The pirates and their bolts (layout above).
+    pub fn pirates(&self) -> String {
+        self.0.pirates_json().to_string()
+    }
+
     /// Add an interdiction field (radius 20 km when `radius` ≤ 0); its id.
     pub fn add_interdictor(&mut self, x: f64, y: f64, z: f64, radius: f64) -> u32 {
         self.0.add_interdictor([x, y, z], radius)
@@ -206,5 +223,7 @@ mod tests {
         assert_eq!(s["wallet"], 200);
         let b: serde_json::Value = serde_json::from_str(&w.beacons()).unwrap();
         assert!(b.as_array().unwrap().len() >= 16);
+        let p: serde_json::Value = serde_json::from_str(&w.pirates()).unwrap();
+        assert_eq!(p["pirates"][0]["state"], "idle");
     }
 }
