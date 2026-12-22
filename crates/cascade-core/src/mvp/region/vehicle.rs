@@ -890,7 +890,12 @@ impl World {
             .region
             .roads
             .nearest(xz[0], xz[1])
-            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6);
+            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6)
+            || self.places.list.iter().any(|(_, p)| {
+                !(p.paved.is_empty() && p.lanes.is_empty())
+                    && dist(p.frame.origin, c.pos) < 900.0
+                    && p.on_slab(p.frame.to_local(c.pos))
+            });
         let paved = c.on_road || near.iter().any(|n| !n.floors.is_empty());
         let mut inp = if driving {
             self.region.fleet.drive
