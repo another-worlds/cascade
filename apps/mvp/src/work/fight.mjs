@@ -62,7 +62,8 @@ function buildCarbine() {
   flash.visible = false;
   g.add(flash);
   for (const o of g.children) o.renderOrder = 4;
-  return {group: g, battery, flash, ringMat, counter, muzzle: [0, 0.03, -0.77]};
+  // `old`, `dot`: what a weapon from the big bench takes the place of (region/forge/gun.mjs).
+  return {group: g, battery, flash, ringMat, counter, muzzle: [0, 0.03, -0.77], old: [parts.body, ring], dot: [pane, sightDot]};
 }
 
 // ---------------------------------------------------------------- a gunman
@@ -119,6 +120,7 @@ export function createFight(W) {
   const cb = buildCarbine();
   cb.group.visible = false;
   view.scene.add(cb.group);
+  F.model = cb;
 
   // ---- the gunmen in the outpost's group
   const root = new THREE.Group();
@@ -211,7 +213,7 @@ export function createFight(W) {
     if (code === 'Digit2') return toggle();
     if (code === 'Digit1' && F.carbine) { F.carbine = false; return false; } // the multitool takes the hands
     if (!F.carbine) return false;
-    if (code === 'Mouse0') { tryFire(); return true; }
+    if (code === 'Mouse0') { if (F.hold > 0) F.charge = 1e-3; else tryFire(); return true; }
     if (code === 'KeyR') { reload(); return true; }
     return false;
   }
@@ -221,12 +223,12 @@ export function createFight(W) {
     return r;
   }
   let dryUntil = -1e9;
-  function tryFire() {
+  function tryFire(charged = false) {
     const fi = F.data?.fighter;
     if (!fi || !F.carbine || F.draw < 0.8 || F.reloadAnim > 0) return null;
     const now = game.ship.t;
     if (now + 1e-6 < fi.next_shot) return null;
-    if (fi.battery < 3) {
+    if (fi.battery < (F.cost ?? 3)) {
       if (g.t > dryUntil) { W.toast('Батарея пуста', fi.spares > 0 ? 'R — перезарядка' : 'запасных батарей нет'); W.sfx?.('dry', {gain: 0.6}); dryUntil = g.t + 0.6; }
       return null;
     }
@@ -234,14 +236,14 @@ export function createFight(W) {
     const d3 = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q);
     const dir = [d3.x, d3.y, d3.z];
     const eye = game.eyeWorld();
-    const r = W.act('carbine_fire', {dir}, eye, 40);
+    const r = W.act('carbine_fire', charged ? {dir, charged} : {dir}, eye, 40);
     if (!r.ok) { F.refused++; return r; }
     F.shots++;
     F.lastShotT = g.t;
     F.recoil = 1;
     cb.flash.visible = true;
     // The bolt leaves the drawn muzzle and flies to where the core says it hit.
-    const muzzleSys = add(eye, qrotTHREE(cam.q, add(carbinePose(), cb.muzzle)));
+    const muzzleSys = add(eye, qrotTHREE(cam.q, add(carbinePose(), F.muzzle ?? cb.muzzle)));
     const to = r.to;
     const d = dist(muzzleSys, to);
     addBolt('player', muzzleSys, to, g.t, g.t + d / BOLT_VIS, {hit: r.hit, solid: r.solid});
@@ -274,7 +276,11 @@ export function createFight(W) {
     if (W.tool !== 'carbine' && F.carbine) F.carbine = false;
     const fi = F.data?.fighter;
     // Hold the left button: fire at the carbine's rate.
-    if (F.carbine && g.keys.has('Mouse0') && !g.seated) tryFire();
+    // A coil with a crystal: the button held gathers a charge, let go fires it.
+    if (F.hold > 0) {
+      if (F.charge > 0 && F.carbine && g.keys.has('Mouse0')) F.charge = Math.min(F.hold, F.charge + dt);
+      else if (F.charge > 0) { const full = F.charge >= F.hold; F.charge = 0; if (F.carbine) tryFire(full); }
+    } else if (F.carbine && g.keys.has('Mouse0') && !g.seated) tryFire();
     // Facts: hits on the gunmen and on the player, the alarm, clearing, pay, death.
     for (const f of W.newFacts) {
       const d = f.data ?? {};

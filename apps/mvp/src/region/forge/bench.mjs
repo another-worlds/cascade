@@ -646,7 +646,7 @@ void main() {
     pointOf(what, slot, i = 0) {
       const o = order();
       const p = o?.parts.find((x) => x.slot === slot);
-      const l = what === 'hopper' ? HOPPER : what === 'start' ? BUTTON : what === 'arm' ? ARM_BTN : what === 'bin' ? BINS[slot] : what === 'part' ? (views.get(slot)?.path ? null : views.get(slot)?.pos) : what === 'seat' ? seatPos(o, p.id) : what === 'fix' ? fixPos(o, p.id, i) : what === 'whole' ? [base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15] : null;
+      const l = what === 'hopper' ? HOPPER : what === 'start' ? BUTTON : what === 'arm' ? ARM_BTN : what === 'bin' ? BINS[slot] : what === 'part' ? (views.get(slot)?.state !== 'tray' || views.get(slot).path ? null : views.get(slot).pos) : what === 'seat' ? seatPos(o, p.id) : what === 'fix' ? fixPos(o, p.id, i) : what === 'whole' ? [base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15] : null;
       return l && toSys(l);
     },
     get held() { return held; }, get look() { return look; }, get fast() { return fast; }, order, avgQ,
