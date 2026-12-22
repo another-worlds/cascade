@@ -14,8 +14,10 @@
 //      second on the live map;
 //   4. saves pictures: bright ground, a dark room, the cockpit, a vehicle.
 //
-// Usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0]
+// Usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]
 // Prints the results, writes OUT_DIR/wrist-check.json, exits 1 on a failure.
+//   --node: without a browser (tools/node-page.mjs), in a minute: the player's
+//   steps and every page drawn once; nothing is measured and no pictures.
 // Environment: PLAYWRIGHT, CHROME, GPU (tools/browser.mjs).
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -26,8 +28,8 @@ import {mockState} from '../src/wrist/mock.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
-if (!build || !outDir) { console.error('usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0]'); process.exit(2); }
-const SHOTS = !args.includes('--shots=0');
+if (!build || !outDir) { console.error('usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]'); process.exit(2); }
+const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
 const MIN_PX = 22, MIN_CONTRAST = 4.5, LARGE_PX = 30, LARGE_CONTRAST = 3, W = 1920, H = 1080;
 await mkdir(outDir, {recursive: true});
 
@@ -40,7 +42,7 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await launchBrowser();
+const bare = NODE ? await import('./node-page.mjs') : null, browser = NODE ? null : await launchBrowser();
 const report = {steps: [], pages: [], fails: [], errors: [], cut: {}};
 const fail = (s) => { report.fails.push(s); console.log('FAIL', s); };
 
@@ -215,7 +217,7 @@ function money() {
   const click = (id) => { const ok = w.click(id); run(0.2); return ok; };
   const stage = (scenario, name) => { const r = JSON.parse(R.core.act(JSON.stringify({kind: 'debug_setup', scenario, stage: name}))); R.refresh(); M.advance(0.4); M.settle(1); return r.ok !== false; };
   /** The row of a task in the open list, scrolled to when it is lower. */
-  const find = (t) => { click('app:tasks'); click('tab:open'); w.hover(500, 600); for (let i = 0; i < 40 && !w.find(`task:${t.id}`); i++) { M.wheel(1); M.advance(0.05); } return click(`task:${t.id}`); };
+  const find = (t) => { click('app:tasks'); click('tab:open'); w.hover(500, 600); const there = () => w.panel.hots.some((h) => h.id === `task:${t.id}`) && w.find(`task:${t.id}`); for (let i = 0; i < 40 && !there(); i++) { M.wheel(1); M.advance(0.12); M.settle(1); } return !!there() && click(`task:${t.id}`); };
   if (!w.open) window.__wc.key('Tab');
   run(0.4);
   let job = null;
@@ -226,7 +228,7 @@ function money() {
     if (!click('task:take')) return 'нет кнопки «Взять»';
     run(1);
     const now = m.tasks().find((t) => t.id === job.id);
-    return [now?.group === 'active' && m.trackedTask()?.id === job.id && !!m.target, `${job.title}: ${now?.now?.text ?? ''}`];
+    return [now?.group === 'active' && m.trackedTask()?.id === job.id && !!m.target, `${job.title}: ${now?.now?.text ?? ''}${now?.group === 'active' ? '' : ` (${g.toast?.a}: ${g.toast?.b})`}`];
   });
   step('отказаться можно только вторым нажатием', () => {
     if (!click('task:drop')) return 'нет кнопки «Отказаться»';
@@ -302,12 +304,15 @@ const WORLDS = [['настоящий мир', null], ['розыск', {law: 'wan
 const PLACES = [['светлый грунт', 'settlement-pad-1'], ['тёмная комната', 'city-home-wake'], ['кабина', 'settlement-pad-1-seat'], ['за рулём', 'car-rover'], ['орбита', 'orbit'], ['станция', 'station-hall']];
 
 try {
-  const page = await browser.newPage({viewport: {width: W, height: H}});
-  await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
-  page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/Program Info Log/.test(m.text())) report.errors.push(`${m.type()}: ${m.text()}`); });
-  page.on('pageerror', (e) => report.errors.push('pageerror: ' + (e.stack ?? e.message)));
-  await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
-  await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
+  const page = NODE ? await bare.openNodePage(build) : await browser.newPage({viewport: {width: W, height: H}});
+  if (NODE) report.errors = page.errors;
+  else {
+    await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
+    page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/Program Info Log/.test(m.text())) report.errors.push(`${m.type()}: ${m.text()}`); });
+    page.on('pageerror', (e) => report.errors.push('pageerror: ' + (e.stack ?? e.message)));
+    await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
+    await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
+  }
   await page.evaluate(setup, [MIN_PX, MIN_CONTRAST, LARGE_PX, LARGE_CONTRAST]);
   const go = (js) => page.evaluate(`(() => { const {M, g, w, R, run} = window.__wc; ${js}; return 1; })()`);
   const save = async (name) => { if (SHOTS) { await page.evaluate(() => window.__mvp.settle(2)); await page.screenshot({path: join(outDir, `${name}.png`)}); } };
@@ -327,6 +332,7 @@ try {
 
   // 2. Every page in every world.
   const read = async (name) => {
+    if (NODE) { await go('w.redraw()'); report.pages.push({name, texts: 0, minPx: 99, contrast: 99, bad: [], cut: []}); return; }
     const r = await page.evaluate(() => window.__wc.texts());
     report.pages.push({name, texts: r.n, minPx: +r.minPx.toFixed(1), minAt: r.minAt, contrast: +r.minC.toFixed(1), contrastAt: r.minCAt, bad: r.bad, cut: r.cut});
     for (const s of r.cut) (report.cut[s] ??= []).push(name);
@@ -352,12 +358,13 @@ try {
   await go("if (w.open) window.__wc.key('Tab'); M.advance(0.4); M.debug.jump('settlement-pad-1'); M.advance(0.2)");
   report.rate = {};
   for (const [name, i, most] of [['Вещи', 4, 4], ['Главная', 0, 6], ['Карта', 2, 13], ['Транспорт', 5, 4]]) {
+    if (NODE) break;
     const r = await page.evaluate(rate, i);
     report.rate[name] = r;
     if (r.perSecond > most) fail(`${name}: ${r.perSecond} перерисовок в секунду, можно ${most}`); else console.log('ok  ', `${name}: ${r.perSecond} перерисовок в секунду, кадр ${r.p50} мс, 99 % — ${r.p99} мс`);
   }
 } catch (e) { fail(`проверка прервана: ${e.message.split('\n').slice(0, 4).join(' ')}`); } finally {
-  await browser.close();
+  await browser?.close();
   server.close();
 }
 for (const e of [...new Set(report.errors)].slice(0, 12)) fail(e);
@@ -367,3 +374,4 @@ console.log('cut texts:', Object.entries(report.cut).map(([s, at]) => `${s} [${a
 console.log(JSON.stringify(report.summary));
 await writeFile(join(outDir, 'wrist-check.json'), JSON.stringify(report, null, 1));
 if (report.fails.length) process.exitCode = 1;
+if (NODE) process.exit(process.exitCode ?? 0); // the page's own timers still run

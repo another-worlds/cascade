@@ -114,7 +114,7 @@ export function createMapApp(X) {
     setCam('district', (x0 + x1) / 2 + (M.r - M.l) / 2 / k, (z0 + z1) / 2 + (M.b - M.t) / 2 / k, k, o);
   }
   /** The same for the model: the camera that has these points inside what the controls leave free. */
-  function fit(pts, o = {}) {
+  function fit(pts, {min = LIMIT.district[0], max = 0.55, ...o} = {}) {
     const M = {l: 92, r: 150, t: 150, b: 104}, box = [RECT.x + M.l, RECT.y + M.t, RECT.x + RECT.w - M.r, RECT.y + RECT.h - M.b];
     let cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length, k = 0.09;
     for (let i = 0; i < 9; i++) {
@@ -122,7 +122,7 @@ export function createMapApp(X) {
       const q = pts.map((p) => volume.px(...p)), x0 = Math.min(...q.map((p) => p[0])), x1 = Math.max(...q.map((p) => p[0])), y0 = Math.min(...q.map((p) => p[1])), y1 = Math.max(...q.map((p) => p[1]));
       const c0 = volume.inv(RECT.x + RECT.w / 2, RECT.y + RECT.h / 2), c1 = volume.inv(RECT.x + RECT.w / 2 + (x0 + x1 - box[0] - box[2]) / 2, RECT.y + RECT.h / 2 + (y0 + y1 - box[1] - box[3]) / 2);
       cx += (c1[0] - c0[0]) * 0.85; cz += (c1[1] - c0[1]) * 0.85;
-      k *= Math.min((box[2] - box[0]) / Math.max(1, x1 - x0), (box[3] - box[1]) / Math.max(1, y1 - y0)) ** 0.8;
+      k = Math.max(min, Math.min(max, k * Math.min((box[2] - box[0]) / Math.max(1, x1 - x0), (box[3] - box[1]) / Math.max(1, y1 - y0)) ** 0.8));
     }
     setCam('district', cx, cz, k, o);
   }
@@ -224,7 +224,8 @@ export function createMapApp(X) {
   /** Prepare the pictures a little each frame, open or not; true when they got better. */
   function prepare(ms) {
     if (relief && !relief.done && !(cam.base === 'system' && dev.open && !system.done)) return relief.step(ms);
-    return system.done ? false : system.step(ms);
+    if (!system.done) return system.step(ms);
+    return !!volume?.ready && volume.paint(); // the model's ground, once, before anyone looks
   }
 
   // ---------------------------------------------------------------- the list of a scale
@@ -299,7 +300,8 @@ export function createMapApp(X) {
       if (s === 'system') {
         const [x, y] = view.px(...p);
         if (Math.abs(x - RECT.x - RECT.w / 2) > RECT.w * 0.42 || Math.abs(y - RECT.y - RECT.h / 2) > RECT.h * 0.42) setCam('system', p[0], p[1], cam.kT);
-      } else if (me && (s === 'district' || here.place === curPlace())) frame([p, me], s === 'place' ? {pad: 130, max: 4.2, min: cam.base === 'district' ? 0.76 : 0} : {pad: 150, max: 0.42, min: 0.07});
+      } else if (me && s === 'district' && lean.on && volume?.ready) fit([p, me], {min: 0.07, max: 0.42});
+      else if (me && (s === 'district' || here.place === curPlace())) frame([p, me], s === 'place' ? {pad: 130, max: 4.2, min: cam.base === 'district' ? 0.76 : 0} : {pad: 150, max: 0.42, min: 0.07});
       else setCam(cam.base, p[0], p[1], cam.kT);
     }
     X.dirty();
@@ -953,7 +955,7 @@ export function createMapApp(X) {
     if (cam.base === 'district' && relief && !relief.ready) relief.step(30);
     const c = ui.ctx;
     view.base = cam.base; view.cx = cam.cx; view.cz = cam.cz; view.k = cam.k;
-    if (tilted()) { volume.paint(); volume.aim(cam.cx, cam.cz, cam.k, lean.t); }
+    if (tilted()) { volume.paint(); volume.aim(cam.cx, cam.cz, cam.k, lean.t); volume.commit(); }
     lean.drawn = tilted();
     // What lies over the map (the chips, the buttons, the strip, the layers, the scale) is taken for the labels.
     const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
