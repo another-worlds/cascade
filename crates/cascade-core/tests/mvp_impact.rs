@@ -94,10 +94,13 @@ fn a_shot_leaves_a_mark_on_what_it_hits_by_its_material() {
         assert_eq!(r["mat"], mat, "{place}: {r}");
         let m = w.impact.marks.back().expect("a mark").clone();
         assert_eq!(m.n, k as u64 + 1);
-        // The mark lies on the ray, on a surface that looks at the shooter.
+        // The mark lies where the shot ended: on the aim, but for the barrel's
+        // own spread, on a surface that looks at the shooter.
         let t = dot(sub(m.pos, e), dv);
         assert!((1.0..3.0).contains(&t), "{place}: {t} m");
-        assert!(dist(m.pos, mad(e, dv, t)) < 1e-6);
+        let to = [0, 1, 2].map(|i| r["to"][i].as_f64().unwrap());
+        assert!(dist(m.pos, to) < 1e-6, "{place}: {:?} is not {to:?}", m.pos);
+        assert!(dist(m.pos, mad(e, dv, t)) < 0.0025 * t, "{place}: off the aim");
         assert!(dot(m.normal, dv) < -0.5, "{place}: normal {:?}", m.normal);
         let f = facts(&w, "impact").pop().unwrap();
         assert_eq!(f["n"], m.n);
@@ -246,7 +249,7 @@ fn a_shooting_at_the_station_is_a_crime_that_the_drone_answers() {
     shoot(&mut w, eye, floor);
     let c = facts(&w, "crime");
     assert_eq!(c.len(), 1);
-    assert_eq!(c[0]["crime"], "shooting");
+    assert_eq!(c[0]["crime"], "gunfire");
     assert_eq!(c[0]["org"], "port");
     assert!(w.impact.panic.is_some(), "nobody is afraid");
     // Warned; no more shots: watched, then left alone, never hurt.
