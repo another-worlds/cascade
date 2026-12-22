@@ -69,9 +69,9 @@ export function createWristband() {
       const n = Math.max(1, apps.length);
       const next = ((i % n) + n) % n;
       if (next !== page) { apps[page]?.release?.(); if (!o.back) history.push(page); if (history.length > 12) history.shift(); }
-      const same = next === page && !o.target;
+      const news = next !== page || o.byKey || ['target', 'id', 'node', 'good', 'key', 'filter'].some((k) => o[k] !== undefined);
       page = next;
-      if (!same || o.byKey) apps[page]?.open?.(o);
+      if (news) apps[page]?.open?.(o);
       dirty = true;
     },
     /** The devices' clock asks for a fresh page now and then (play.mjs); the panel decides itself when to draw. */
@@ -151,6 +151,8 @@ export function createWristband() {
       return true;
     }
     if (apps[page]?.press?.(code)) { dirty = true; return true; }
+    // R leads to what the page is about: the task's step, the message's place, the machine, the node.
+    if (code === 'KeyR') { const t = apps[page]?.leadTo?.(); if (t) dev.map.setTarget({...t}); else X.sfx('deny'); dirty = true; return true; }
     if (code.startsWith('Arrow')) { if (panel.move(code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : 1)) { dirty = true; } }
     return true;
   };
@@ -307,7 +309,10 @@ export function createWristband() {
         ui.circle(RAIL + 36, y + 28, 7, C.cyan);
         const w = ui.text(t.a, RAIL + 56, y + 38, T.xs, C.text, {weight: 650, max: max - 30});
         if (t.b && max - w > 160) ui.text(t.b, RAIL + 56 + w + 22, y + 38, T.xs, C.soft, {weight: 500, max: max - w - 60});
-      } else ui.text(app.hints?.() ?? 'E или левая кнопка — нажать · правая — назад', RAIL + 28, y + 37, T.xs, C.dim, {weight: 500, max});
+      } else {
+        const to = app.leadTo?.();
+        ui.text(app.hints?.() ?? (to ? `E — нажать · R — вести: ${X.m.shortOf(to)} · правая — назад` : 'E или левая кнопка — нажать · правая — назад'), RAIL + 28, y + 37, T.xs, C.dim, {weight: 500, max});
+      }
     });
   }
 

@@ -90,6 +90,7 @@ export function createHomeApp(X) {
     const tw = ui.text(groups(m.wallet), x + 24, top + 48, T.xl, C.text, {weight: 600});
     ui.text('кр', x + 34 + tw, top + 48, T.m, C.dim, {weight: 500});
     const l = m.W?.ledger?.[0];
+    if (h < 170) return;
     ui.field(x, y, w, h, () => {
       if (!l) { ui.text('Платежей ещё не было', x + 24, y + h - 28, T.xs, C.dim, {weight: 500}); return; }
       const s = `${l.credits > 0 ? '+' : '−'}${groups(Math.abs(l.credits))}`, sw = ui.text(s, x + 24, y + h - 28, T.xs, l.credits > 0 ? C.green : C.amber, {weight: 650});
@@ -133,32 +134,42 @@ export function createHomeApp(X) {
     });
   }
 
+  /** One strip over the page: the law first, else a raid that goes on now. */
+  function strip(ui, x, y, w, {id, ic, col, ink, s, go}) {
+    const hv = ui.hot({id, x, y, w, h: 58, onPress: go, hint: 'подробнее'});
+    ui.rect(x, y, w, 58, alpha(col, hv ? 0.28 : 0.17), 12); ui.frame(x, y, w, 58, alpha(col, 0.6), 1.5, 12);
+    icon(ui.ctx, ic, x + 36, y + 29, 34, col, 2);
+    ui.field(x, y, w, 58, () => ui.text(s, x + 66, y + 40, T.s, ink, {weight: 600, max: w - 90}));
+    return 58 + 16;
+  }
   function alarm(ui, x, y, w) {
     const l = m.law();
-    if (!l.wanted && l.status === 'free' && !l.report) return 0;
+    if (!l.wanted && l.status === 'free' && !l.report) {
+      const r = m.raids().find((q) => q.live);
+      if (!r) return 0;
+      const me = m.where().xz, d = me ? Math.hypot(r.xz[0] - me[0], r.xz[1] - me[1]) : NaN;
+      return strip(ui, x, y, w, {id: 'home:raid', ic: 'raid', col: C.amber, ink: '#ffe3b8', s: `${r.name}: ${r.word.replace(/^(.)/, (q) => q.toLowerCase())}${Number.isFinite(d) ? ` · ${fmt(d)}` : ''}`, go: () => X.go('map', {target: m.resolve({x: r.xz[0], z: r.xz[1], label: r.name})})});
+    }
     const p = l.patrol, way = p && Number.isFinite(p.eta_s) ? ` Патруль: ${span(p.eta_s)}.` : p && ['search', 'chase'].includes(p.state) ? ' Патруль рядом.' : '';
     const s = l.status === 'prison' ? `Под стражей. Осталось ${span(l.left)}.` : p?.state === 'order' ? `Патруль требует остановиться: ${Math.ceil(p.left_s ?? 0)} с.` : l.status === 'arrest' ? 'Арест: стойте на месте.' : l.status === 'transport' ? 'Вас везут на каторгу «Тишина».'
       : l.report ? `Вас сдают: ${l.report.witness}, осталось ${Math.ceil(l.report.left_s)} с.` : l.status === 'escaped' ? `Беглец: вас ищут.${way}` : `В розыске: ${m.org(l.wanted?.org).name}.${way || (l.fine ? ` Штраф ${credits(l.fine)}.` : '')}`;
-    const hv = ui.hot({id: 'home:wanted', x, y, w, h: 58, onPress: () => X.go('law', {}), hint: 'подробнее'});
-    ui.rect(x, y, w, 58, alpha(C.red, hv ? 0.28 : 0.17), 12); ui.frame(x, y, w, 58, alpha(C.red, 0.6), 1.5, 12);
-    icon(ui.ctx, 'law', x + 36, y + 29, 34, C.red, 2);
-    ui.field(x, y, w, 58, () => ui.text(s, x + 66, y + 40, T.s, '#ffd0cb', {weight: 600, max: w - 90}));
-    return 58 + 16;
+    return strip(ui, x, y, w, {id: 'home:wanted', ic: 'law', col: C.red, ink: '#ffd0cb', s, go: () => X.go('law', {})});
   }
 
   return {
     id: 'home', title: 'Главная', icon: 'home',
     open() { X.dirty(); },
+    leadTo: () => m.trackedTask()?.target ?? null,
     draw(ui, b) {
       const a = alarm(ui, b.x, b.y, b.w), y = b.y + a, rw = b.w - L - GAP;
-      const h1 = 284 - a * 0.35, h2 = 208 - a * 0.1, h3 = b.h - a - h1 - h2 - GAP * 2;
+      const h1 = 284, h2 = 208 - a * 0.1, h3 = b.h - a - h1 - h2 - GAP * 2, w2 = a ? 136 : h2; // under the strip the wallet gives its room to the organisations
       task(ui, b.x, y, L, h1); where(ui, b.x + L + GAP, y, rw, h1);
-      suit(ui, b.x, y + h1 + GAP, L, h2); wallet(ui, b.x + L + GAP, y + h1 + GAP, rw, h2);
-      messages(ui, b.x, y + h1 + h2 + GAP * 2, L, h3); standing(ui, b.x + L + GAP, y + h1 + h2 + GAP * 2, rw, h3);
+      suit(ui, b.x, y + h1 + GAP, L, h2); wallet(ui, b.x + L + GAP, y + h1 + GAP, rw, w2);
+      messages(ui, b.x, y + h1 + h2 + GAP * 2, L, h3); standing(ui, b.x + L + GAP, y + h1 + w2 + GAP * 2, rw, h3 + h2 - w2);
     },
     sig() {
       const p = m.person(), w = m.where(), t = m.trackedTask(), hd = m.heading(), at = w.xz ?? w.eye;
-      return `${Math.round(p.health)}|${Math.round(p.water ?? -1)}|${Math.round((p.air ?? 0) / 30)}|${p.breathing}|${w.title}|${w.sub}|${t?.id}|${t?.now?.text}|${Math.round((t?.target ? m.distTo(t.target) ?? 0 : 0) / 5)}|${m.feed.length}|${Math.floor(m.t / 20)}|${m.law().status}${m.law().wanted?.level ?? ''}${m.law().patrol || m.law().report ? Math.floor(m.t) : ''}|${m.target ? Math.round(X.left() / 5) : ''}|${Math.round(Math.atan2(hd[1], hd[0]) * 9)}|${Math.round(at[0] / 2)}|${Math.round(at[1] / 2)}`;
+      return `${Math.round(p.health)}|${Math.round(p.water ?? -1)}|${Math.round((p.air ?? 0) / 30)}|${p.breathing}|${w.title}|${w.sub}|${t?.id}|${t?.now?.text}|${Math.round((t?.target ? m.distTo(t.target) ?? 0 : 0) / 5)}|${m.feed.length}|${Math.floor(m.t / 20)}|${m.law().status}${m.law().wanted?.level ?? ''}${m.law().patrol || m.law().report ? Math.floor(m.t) : ''}|${m.raids().map((r) => r.phase).join('')}|${m.target ? Math.round(X.left() / 5) : ''}|${Math.round(Math.atan2(hd[1], hd[0]) * 9)}|${Math.round(at[0] / 2)}|${Math.round(at[1] / 2)}`;
     },
   };
 }

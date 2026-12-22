@@ -2,7 +2,7 @@
 // machines, the workshop's orders and the far runs in one list by state; on
 // the right the chosen one with its steps, pay and the way to its place. What
 // a board gives the band can take too (`wrist: true`), and it leads there.
-import {C, T, icon, dist as fmt, span, credits, plural, alpha, cap1, kg} from '../style.mjs';
+import {C, T, icon, goodIcon, dist as fmt, span, credits, plural, alpha, cap1, kg} from '../style.mjs';
 
 const TABS = [['active', 'Активные'], ['open', 'Доступные'], ['done', 'Завершённые']];
 const LIST_W = 600, ROW = 96, HEADER = 50;
@@ -96,7 +96,7 @@ export function createTasksApp(X) {
     if (t.pay) out.push(['credit', 'Оплата', credits(t.pay), C.green]);
     const d = X.wayTo(t.target);
     if (t.target) out.push([t.target.short ? 'jobs' : 'pin', d !== null ? fmt(d) : 'Место', t.target.short ?? m.shortOf(t.target), C.text]);
-    if (t.good) out.push(['cargo', t.group === 'active' ? `Погружено ${Math.min(t.load, t.units)} из ${t.units}` : `${t.units} ${plural(t.units, 'ящик', 'ящика', 'ящиков')} · ${kg(t.raw.kg * 1000)}`, cap1(m.good(t.good).name), C.text]);
+    if (t.good) out.push([goodIcon(t.good), t.group === 'active' ? `Погружено ${Math.min(t.load, t.units)} из ${t.units}` : `${t.units} ${plural(t.units, 'ящик', 'ящика', 'ящиков')}${Number.isFinite(t.raw?.kg) ? ` · ${kg(t.raw.kg * 1000)}` : ''}`, cap1(m.good(t.good).short), C.text]);
     if (t.k !== undefined && t.group === 'active') out.push(['check', 'Норма', `${Math.round(t.k * 100)} %`, C.text]);
     const rep = typeof t.rep === 'number' ? (t.rep ? [[t.org, t.rep]] : []) : Object.entries(t.rep ?? {}).sort((a, b) => b[1] - a[1]);
     if (rep.length) out.push(['law', m.org(rep[0][0]).short, `${rep[0][1] > 0 ? '+' : '−'}${Math.abs(rep[0][1])} доверия`, rep[0][1] > 0 ? C.green : C.red]);
@@ -119,15 +119,25 @@ export function createTasksApp(X) {
       const facts = t.group === 'done' ? [] : factsOf(t), by = y + h - 82;
       if (facts.length) {
         ly += 8;
-        const room = by - ly - (t.steps.length ? Math.min(210, stepsHeight(ui, t, pw)) : 0), rowsN = Math.max(1, Math.min(2, Math.ceil(facts.length / 3), Math.floor(room / 104)));
-        const list2 = facts.slice(0, rowsN * 3), n = Math.min(3, list2.length), fw = (pw - (n - 1) * 14) / n;
-        list2.forEach(([ic, a, b, col], i) => {
-          const fx = px + (i % 3) * (fw + 14), fy = ly + Math.floor(i / 3) * 104;
-          ui.rect(fx, fy, fw, 92, C.card2, 12);
-          icon(ui.ctx, ic, fx + 30, fy + 30, 28, C.dim, 1.9);
-          ui.field(fx, fy, fw, 92, () => { ui.text(a, fx + 54, fy + 40, T.xs, C.dim, {weight: 500, max: fw - 60}); ui.text(b, fx + 18, fy + 77, T.s, col, {weight: 650, max: fw - 30}); });
+        const room = by - ly - (t.steps.length ? Math.min(210, stepsHeight(ui, t, pw)) : 0), most = Math.max(1, Math.min(2, Math.floor(room / 104)));
+        // Rows of tiles, each as wide as its words; what is left over is shared out.
+        const rows = [];
+        for (const f of facts) {
+          const need = Math.min(pw, Math.ceil(Math.max(ui.measure(f[1], T.xs, 500) + 74, ui.measure(f[2], T.s, 650) + 38))), r = rows[rows.length - 1];
+          if (r && r.list.length < 3 && r.w + 14 + need <= pw) { r.list.push([f, need]); r.w += 14 + need; } else if (rows.length < most) rows.push({list: [[f, need]], w: need}); else break;
+        }
+        rows.forEach((r, j) => {
+          const more = Math.min(150, (pw - r.w) / r.list.length), fy = ly + j * 104;
+          let fx = px;
+          for (const [[ic, a, b, col], need] of r.list) {
+            const fw = need + more;
+            ui.rect(fx, fy, fw, 92, C.card2, 12);
+            icon(ui.ctx, ic, fx + 32, fy + 30, 28, C.dim, 1.9);
+            ui.field(fx, fy, fw, 92, () => { ui.text(a, fx + 56, fy + 40, T.xs, C.dim, {weight: 500, max: fw - 62}); ui.text(b, fx + 18, fy + 77, T.s, col, {weight: 650, max: fw - 26}); });
+            fx += fw + 14;
+          }
         });
-        ly += rowsN * 104 + 4;
+        ly += rows.length * 104 + 4;
       }
       const sh = by - ly - 14;
       if (t.steps.length && sh > 60) {
@@ -192,6 +202,7 @@ export function createTasksApp(X) {
     },
     sig() { refresh(); const t = cur(); return `${tab}|${sel}|${list.map((x) => `${x.id}${x.group}${x.now?.text ?? ''}${x.steps.filter((s) => s.done).length}`).join()}|${Math.round((t?.target ? m.distTo(t.target) ?? 0 : 0) / 10)}|${t?.until ? Math.floor(m.t / 5) : ''}|${m.tracked}|${sure && m.t < sure.t ? 1 : 0}|${m.target?.id ?? ''}`; },
     alpha,
+    leadTo() { const t = cur(); if (!t?.target || t.group === 'done' || t.group === 'failed') return null; return t.group === 'active' ? {...t.target, task: t.id} : t.target; },
     get tab() { return tab; }, get list() { refresh(); return list; },
   };
 }

@@ -3,11 +3,13 @@
 //   1. clicks through what the band is for: walk with it up, take a story, be
 //      led to it, zoom from the system to the place, plan a road and a quantum
 //      jump, take a thing to the hand and put it back, turn the ship's figure,
-//      show a message on the map, put the band away;
-//   2. measures every text of every page in the real world and in a made-up
-//      busy district (src/wrist/mock.mjs): nothing leaves its field, no text
-//      lies on another, the smallest is at least 22 px on a 1920 × 1080 frame,
-//      its contrast on the finished picture is at least 4.5;
+//      show a message on the map, put the band away; then the money: take a
+//      freight job and a norm, give a job back, take the pay of a shift, look
+//      at an organisation, pay a fine;
+//   2. measures every text of every page in the real world and on a hard day
+//      (src/wrist/mock.mjs): nothing leaves its field, no text lies on another,
+//      the smallest is at least 22 px on a 1920 × 1080 frame, its contrast on
+//      the finished picture is at least 4.5 (3 for letters of 30 px and more);
 //   3. counts redraws: none while the band is down or still, at most 13 a
 //      second on the live map;
 //   4. saves pictures: bright ground, a dark room, the cockpit, a vehicle.
@@ -26,7 +28,7 @@ const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
 if (!build || !outDir) { console.error('usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0]'); process.exit(2); }
 const SHOTS = !args.includes('--shots=0');
-const MIN_PX = 22, MIN_CONTRAST = 4.5, W = 1920, H = 1080;
+const MIN_PX = 22, MIN_CONTRAST = 4.5, LARGE_PX = 30, LARGE_CONTRAST = 3, W = 1920, H = 1080;
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -44,7 +46,7 @@ const fail = (s) => { report.fails.push(s); console.log('FAIL', s); };
 
 /* eslint-disable no-undef */
 /** In the page: the helpers of the check. */
-function setup([MIN, CONTRAST]) {
+function setup([MIN, CONTRAST, LARGE, LARGE_C]) {
   const M = window.__mvp, g = M.game.g, w = g.devices.wrist, R = M.region;
   const shot = document.createElement('canvas'); shot.width = innerWidth; shot.height = innerHeight;
   const sx = shot.getContext('2d', {willReadFrequently: true});
@@ -84,8 +86,8 @@ function setup([MIN, CONTRAST]) {
           L.sort();
           const q = (k) => L[Math.min(L.length - 1, Math.floor(L.length * k))], mid = q(0.4), hi = q(0.985), lo = q(0.015);
           const k = Math.max((hi + 0.05) / (mid + 0.05), (q(0.6) + 0.05) / (lo + 0.05));
-          if (k < out.minC) { out.minC = k; out.minCAt = t.s; }
-          if (k < CONTRAST) out.bad.push(`«${t.s}» контраст ${k.toFixed(1)}`);
+          if (k < out.minC && px < LARGE) { out.minC = k; out.minCAt = t.s; }
+          if (k < (px < LARGE ? CONTRAST : LARGE_C)) out.bad.push(`«${t.s}» контраст ${k.toFixed(1)}`);
         }
         boxes.push([t.x0, top, t.x1, t.y, t.s]);
       }
@@ -206,6 +208,71 @@ function play() {
   void R;
   return out;
 }
+/** In the page: work and money, with the cursor, on the core's own offers. */
+function money() {
+  const {M, g, w, R, run} = window.__wc, out = [], m = w.model;
+  const step = (name, fn) => { let r; try { r = fn(); } catch (e) { r = `ошибка: ${e.message}`; } out.push([name, r === true || (Array.isArray(r) && r[0] === true), Array.isArray(r) ? String(r[1]) : r === true ? '' : String(r)]); };
+  const click = (id) => { const ok = w.click(id); run(0.2); return ok; };
+  const stage = (scenario, name) => { const r = JSON.parse(R.core.act(JSON.stringify({kind: 'debug_setup', scenario, stage: name}))); R.refresh(); M.advance(0.4); M.settle(1); return r.ok !== false; };
+  /** The row of a task in the open list, scrolled to when it is lower. */
+  const find = (t) => { click('app:tasks'); click('tab:open'); w.hover(500, 600); for (let i = 0; i < 40 && !w.find(`task:${t.id}`); i++) { M.wheel(1); M.advance(0.05); } return click(`task:${t.id}`); };
+  if (!w.open) window.__wc.key('Tab');
+  run(0.4);
+  let job = null;
+  step('взять перевозку с браслета', () => {
+    job = m.tasks().find((t) => t.src === 'job' && t.group === 'open');
+    if (!job) return 'сеть не даёт перевозок';
+    if (!find(job)) return 'строки нет в списке';
+    if (!click('task:take')) return 'нет кнопки «Взять»';
+    run(1);
+    const now = m.tasks().find((t) => t.id === job.id);
+    return [now?.group === 'active' && m.trackedTask()?.id === job.id && !!m.target, `${job.title}: ${now?.now?.text ?? ''}`];
+  });
+  step('отказаться можно только вторым нажатием', () => {
+    if (!click('task:drop')) return 'нет кнопки «Отказаться»';
+    const still = m.tasks().find((t) => t.id === job.id)?.group === 'active';
+    click('task:drop'); run(0.4);
+    const t = m.tasks().find((x) => x.id === job.id);
+    return [still && t?.group !== 'active', t?.group ?? 'снята с досок'];
+  });
+  step('взять норму с браслета', () => {
+    const t = m.tasks().find((x) => x.src === 'norm' && x.group === 'open');
+    if (!t) return 'узлы не дают норм';
+    if (!find(t) || !click('task:take')) return 'не взять';
+    run(0.6);
+    const now = m.tasks().find((x) => x.id === t.id), ok = now?.group === 'active' && !!now.target;
+    click('task:drop'); click('task:drop');
+    return [ok, `${t.title}: ${now?.target?.name ?? 'без места'}`];
+  });
+  step('расчёт за смену приходит на браслет', () => {
+    if (!stage('story_shift', 'sorter_done')) return 'смена не отработана';
+    const was = m.wallet;
+    if (!w.open) window.__wc.key('Tab');
+    run(0.5); click('app:tasks'); click('tab:active');
+    const t = m.tasks().find((x) => x.claim);
+    if (!t) return 'расчёта нет';
+    click(`task:${t.id}`);
+    if (!click('task:claim')) return 'нет кнопки «Получить расчёт»';
+    run(0.4);
+    return [m.wallet > was, `+${m.wallet - was} кр`];
+  });
+  step('организация открывается карточкой', () => { click('app:law'); const o = m.ranks()[1]; click(`org:${o.id}`); const ok = has('law:close'); click('law:close'); return [ok && !has('law:close'), o.name]; });
+  step('штраф платится с браслета', () => {
+    if (!stage('story_prison', 'records')) return 'записи не завести';
+    const l = m.law();
+    if (!(l.fine > 0)) return 'штрафа нет';
+    if (m.wallet < l.fine) R.core.act(JSON.stringify({kind: 'debug_setup', scenario: 'trade', stage: 'market'})), R.refresh(), M.advance(0.4);
+    if (!w.open) window.__wc.key('Tab');
+    run(0.5); click('app:home'); click('app:law');
+    const was = m.wallet, fine = m.law().fine;
+    if (!click('law:pay')) return `нет кнопки «Оплатить» (штраф ${fine}, счёт ${was})`;
+    run(0.6);
+    return [m.law().fine === 0 && m.wallet === was - fine, `штраф ${fine} кр, было ${was}, стало ${m.wallet}`];
+  });
+  void g;
+  return out;
+  function has(id) { return !!w.find(id); }
+}
 /** Redraws a second on a page, live, in real time. */
 async function rate(page) {
   const {M, w, key} = window.__wc;
@@ -221,7 +288,7 @@ async function rate(page) {
 /** The states of the pages that are read through: [name, what to do in the page]. */
 const READ = [
   ['Главная', 'w.setPage(0)'],
-  ['Задания, активные', "w.setPage(1); w.click('tab:active')"], ['Задания, доступные', "w.click('tab:open')"], ['Задания, завершённые', "w.click('tab:done')"],
+  ['Задания, активные', "w.setPage(1); w.click('tab:active')"], ['Задания, перевозка', "{ const t = w.model.tasks().find((q) => q.src === 'job' && q.group === 'active'); if (t) w.click('task:' + t.id); }"], ['Задания, норма', "{ const t = w.model.tasks().find((q) => q.src === 'norm' && q.group === 'active'); if (t) w.click('task:' + t.id); }"], ['Задания, доступные', "w.click('tab:open')"], ['Задания, завершённые', "w.click('tab:done')"],
   ['Карта, округ', "w.setPage(2); w.map.setScale('district')"], ['Карта, запасы', "w.click('layer:stock')"], ['Карта, опасность', "w.click('layer:danger')"], ['Карта, работа', "w.click('layer:work')"],
   ['Карта, узел', "w.click('layer:traffic'); { const i = w.map.items.findIndex((q) => q.kind === 'node'); if (i >= 0) w.map.choose(i); }"],
   ['Карта, место', "w.map.setScale('place')"], ['Карта, точка места', 'if (w.map.items.length) w.map.choose(0)'],
@@ -229,9 +296,9 @@ const READ = [
   ['Сеть, по товару', "w.setPage(3); w.click('tab:good')"], ['Сеть, по узлу', "w.click('tab:node')"], ['Сеть, рейсы', "w.click('tab:runs')"],
   ['Вещи', 'w.setPage(4)'], ['Вещи, выбрана', "w.click('slot:belt0')"],
   ['Транспорт, судно', "w.setPage(5); w.click('veh:ship')"], ['Транспорт, машина', "{ const h = w.panel.hots.find((q) => /^veh:v/.test(q.id)); if (h) w.click(h.id); }"],
-  ['Допуск', 'w.setPage(6)'], ['Связь', 'w.setPage(7)'],
+  ['Допуск', 'w.setPage(6)'], ['Допуск, организация', "w.click('org:pereval')"], ['Связь', 'w.setPage(7)'],
 ];
-const WORLDS = [['настоящий мир', null], ['розыск', {law: 'wanted', raiders: true}], ['каторга', {law: 'prison'}], ['спокойно', {law: 'free'}]];
+const WORLDS = [['настоящий мир', null], ['розыск', {law: 'wanted', raiders: true}], ['каторга', {law: 'prison'}], ['донос', {law: 'report'}]];
 const PLACES = [['светлый грунт', 'settlement-pad-1'], ['тёмная комната', 'city-home-wake'], ['кабина', 'settlement-pad-1-seat'], ['за рулём', 'car-rover'], ['орбита', 'orbit'], ['станция', 'station-hall']];
 
 try {
@@ -241,7 +308,7 @@ try {
   page.on('pageerror', (e) => report.errors.push('pageerror: ' + (e.stack ?? e.message)));
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
   await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
-  await page.evaluate(setup, [MIN_PX, MIN_CONTRAST]);
+  await page.evaluate(setup, [MIN_PX, MIN_CONTRAST, LARGE_PX, LARGE_CONTRAST]);
   const go = (js) => page.evaluate(`(() => { const {M, g, w, R, run} = window.__wc; ${js}; return 1; })()`);
   const save = async (name) => { if (SHOTS) { await page.evaluate(() => window.__mvp.settle(2)); await page.screenshot({path: join(outDir, `${name}.png`)}); } };
 
@@ -251,6 +318,12 @@ try {
     report.steps.push({name, ok, words});
     if (ok) console.log('ok  ', name + (words ? ` (${words})` : '')); else fail(`${name}: ${words}`);
   }
+
+  for (const [name, ok, words] of await page.evaluate(money)) {
+    report.steps.push({name, ok, words});
+    if (ok) console.log('ok  ', name + (words ? ` (${words})` : '')); else fail(`${name}: ${words}`);
+  }
+  await go("if (w.open) window.__wc.key('Tab'); M.advance(0.5)");
 
   // 2. Every page in every world.
   const read = async (name) => {
@@ -262,7 +335,7 @@ try {
   for (const [world, o] of WORLDS) {
     await page.evaluate(`(() => { const T = window.__wc; T.mock(${mockState}, ${JSON.stringify(o)}); return 1; })()`);
     await go("M.debug.jump('settlement-pad-1'); M.advance(0.2); window.__wc.open()");
-    for (const [name, js] of READ) { await go(`${js}; run(0.35); w.hover(1590, 990)`); await read(`${world} · ${name}`); if (o?.law !== 'free' && (o || /Главная|округ|место|судно/.test(name))) await save(`${WORLDS.findIndex((q) => q[0] === world)}-${name.replace(/[^а-яё]+/gi, '-').toLowerCase()}`); }
+    for (const [name, js] of READ) { await go(`${js}; run(0.35); w.hover(1590, 990)`); await read(`${world} · ${name}`); if (o?.law !== 'report' && (o || /Главная|округ|место|судно/.test(name))) await save(`${WORLDS.findIndex((q) => q[0] === world)}-${name.replace(/[^а-яё]+/gi, '-').toLowerCase()}`); }
   }
   // 3. The same band over other views.
   await page.evaluate(() => window.__wc.mock(null, null));

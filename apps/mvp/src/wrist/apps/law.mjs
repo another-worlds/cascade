@@ -7,7 +7,7 @@ import {C, T, icon, alpha, credits, span, ago, cap1, plural} from '../style.mjs'
 const WORD = {free: 'Претензий нет', wanted: 'В розыске', arrest: 'Арест', transport: 'Этап на каторгу', prison: 'Под стражей', escaped: 'Беглец'};
 const STATE = {paid: ['оплачено', 'ok'], served: ['отбыто', 'ok'], erased: ['стёрто', 'ok'], late: ['просрочен, вдвое', 'bad'], open: ['', 'warn']};
 /** What the patrol does now, in words with its time or distance. */
-const PATROL = {call: (p) => `Патруль едет: ${Number.isFinite(p.eta_s) ? span(p.eta_s) : 'в пути'}`, search: () => 'Патруль ищет вас рядом', order: (p) => `Приказ стоять: ${Math.ceil(p.left_s ?? 0)} с`, chase: () => 'Патруль гонится за вами', cuff: () => 'Вас задерживают', board: () => 'Садитесь в машину патруля', ride: (p) => `Везут на каторгу: ${Number.isFinite(p.eta_s) ? span(p.eta_s) : 'в пути'}`, leave: () => 'Патруль уезжает'};
+const PATROL = {call: (p) => `Патруль едет: ${Number.isFinite(p.eta_s) ? span(p.eta_s) : 'в пути'}`, search: () => 'Патруль ищет вас рядом', order: (p) => `Приказ стоять: ${Math.ceil(p.left_s ?? 0)} с`, chase: () => 'Патруль гонится за вами', arrest: () => 'Вас задерживают', board: () => 'Садитесь в машину патруля', ride: (p) => `Везут на каторгу: ${Number.isFinite(p.eta_s) ? span(p.eta_s) : 'в пути'}`, gate: () => 'Вас ведут к воротам каторги', leave: () => 'Патруль уезжает'};
 
 export function createLawApp(X) {
   const {m} = X;

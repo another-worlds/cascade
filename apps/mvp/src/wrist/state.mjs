@@ -288,6 +288,13 @@ export function createModel({core, game, work, region, places}) {
       patrol: l.patrol ?? null, report: l.report ?? null, quiet: Number.isFinite(l.relay_off) ? l.relay_off : 0, moved: l.moved ?? {}, merits: p.merits ?? 0, section: p.place_now ?? ''};
   };
 
+  // ---------------------------------------------------------------- the roads
+  const RAID = {warn: 'Замечены «Ржавые»', fight: 'Идёт бой за грузовик', rob: 'Выносят груз', leave: 'Уходят', over: 'Тихо'};
+  /** Raids the core plays out now: {id, name, xz, live, word, foes, help, road, to, crates}. */
+  m.raids = once(() => (m.st.squads?.raids ?? []).filter((r) => Number.isFinite(r.x)).map((r) => ({
+    id: r.id, name: r.name, xz: [r.x, r.z], live: ['warn', 'fight', 'rob'].includes(r.phase), phase: r.phase, word: r.phase === 'leave' || r.phase === 'over' ? cap1(String(r.text ?? '').split(': ').pop()) : RAID[r.phase] ?? '', good: r.outcome === 'saved', foes: r.foes ?? 0, help: r.help ?? 0, road: m.road(r.road)?.name ?? '', to: r.to ?? null, crates: r.crates ?? 0,
+  })));
+
   // ---------------------------------------------------------------- messages
   const push = (key, msg, quiet = false) => {
     if (seen.has(key)) { const old = seen.get(key); if (msg.text && old.text !== msg.text) old.text = msg.text; return; }
@@ -309,7 +316,9 @@ export function createModel({core, game, work, region, places}) {
     }
     for (const s of m.st.story?.says ?? []) {
       const law = s.who === 'Реестр', org = Object.values(m.data.orgs ?? {}).some((o) => o.name === s.who);
-      push(`s:${s.t}:${s.who}:${s.text}`, {t: s.t, icon: law || org ? 'law' : 'comm', tone: law ? 'warn' : 'info', text: s.text, who: s.who, kind: law || org ? 'law' : 'say', task: s.story ? `story:${s.story}` : null}, first);
+      // Word of a raid carries its place: the map can show it.
+      const raid = m.raids().find((r) => r.name && s.text.includes(r.name));
+      push(`s:${s.t}:${s.who}:${s.text}`, {t: s.t, icon: raid ? 'raid' : law || org ? 'law' : 'comm', tone: raid ? (raid.good ? 'ok' : 'bad') : law ? 'warn' : 'info', text: s.text, who: s.who, kind: raid ? 'news' : law || org ? 'law' : 'say', task: s.story ? `story:${s.story}` : null, at: raid ? {x: raid.xz[0], z: raid.xz[1], label: raid.name} : null}, first);
     }
     for (const l of W?.ledger ?? []) {
       push(`m:${l.t}:${l.credits}:${l.why}`, {t: l.t, icon: 'credit', tone: l.credits > 0 ? 'ok' : 'dim', text: `${l.credits > 0 ? '+' : '−'}${credits(Math.abs(l.credits))} · ${l.why}`, who: 'Счёт', kind: 'money', money: l.credits}, true);
