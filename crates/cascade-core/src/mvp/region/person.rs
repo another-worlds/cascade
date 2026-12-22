@@ -8,8 +8,9 @@
 //! is an act with the eyes' position (BODY-2) and a fact.
 //!
 //! Water is the body's need (Star Citizen's hydration, simpler: only water):
-//! it falls with time, faster at a run; below a fifth the body cannot run,
-//! at zero health does not come back. Drinking takes 125 ml a sip. The taps
+//! it falls with time, faster at a run; below a fifth the body runs only in
+//! short bursts, at zero it walks and health does not come back. A seat or a
+//! bed heals at once (a bed twice as fast), a meal helps. A sip is 125 ml. The taps
 //! of a place run while its node has water enough (`net`), so a dry node is
 //! dry at the tap. The suit holds air for `suit_air_min` minutes outside a
 //! pressurised room; without air health falls.
@@ -37,8 +38,23 @@ pub const TAP_MIN: f64 = 0.15;
 pub const AIR_BOTTLE_S: f64 = 1_800.0;
 /// With more than this on the body (grams) it only walks.
 pub const RUN_G: i64 = 40_000;
-/// Below this much water (0…100) the body cannot run.
+/// Below this much water (0…100) the body runs only in short bursts, slower.
 pub const DRY: f64 = 20.0;
+/// How far a thrown thing may start, m/s, and how long it may fly, seconds.
+pub const THROW: f64 = 9.0;
+const FLIGHT_S: f64 = 12.0;
+/// Litres in a locker.
+pub const LOCKER_L: f64 = 120.0;
+/// A meal keeps the body fed for this long, seconds: health comes back faster.
+pub const FED_S: f64 = 2_400.0;
+
+/// The part's own numbers (what the vends sell).
+fn own() -> &'static Value {
+    static OWN: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    OWN.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../data/mvp-hands.json")).unwrap_or(Value::Null)
+    })
+}
 
 /// Where a thing is: exactly one of these.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -155,6 +171,8 @@ pub struct Person {
     pub choke: f64,
     /// The needs do not run (debugger's old stages keep them still).
     pub still: bool,
+    /// Fed until this time of the world.
+    pub fed_until: f64,
     warned: u8,
 }
 
@@ -177,6 +195,7 @@ impl Default for Person {
             tap_ml: Default::default(),
             choke: 0.0,
             still: false,
+            fed_until: -1.0,
             warned: 0,
         }
     }
@@ -345,12 +364,45 @@ impl World {
     }
 
     /// Move a thing (a fact). Reach and room are the caller's to check.
+    ///
+    /// The pack is a bag: off the back it keeps what is in it ([`TLoc::Box`]),
+    /// on the back that is the person's pack again.
     pub(crate) fn thing_move(&mut self, id: &str, to: TLoc) {
-        let Some(t) = self.region.person.get_mut(id) else {
+        let p = &mut self.region.person;
+        let Some(t) = p.get_mut(id) else {
             return;
         };
         let from = std::mem::replace(&mut t.loc, to.clone());
+        let bag = TLoc::Box { id: id.to_string() };
+        let (was, now) = match (&from, &to) {
+            (TLoc::Back, x) if *x != TLoc::Back => (TLoc::Pack, bag),
+            (x, TLoc::Back) if *x != TLoc::Back => (bag, TLoc::Pack),
+            _ => (TLoc::Gone, TLoc::Gone),
+        };
+        if was != TLoc::Gone {
+            for x in p.things.iter_mut().filter(|x| x.loc == was) {
+                x.loc = now.clone();
+            }
+        }
         self.fact("thing_moved", json!({"thing": id, "from": from, "to": to}));
+    }
+
+    /// Litres in a box or a bag, and what it holds.
+    pub(crate) fn box_volume(&self, id: &str) -> (f64, f64) {
+        let used: f64 = self
+            .region
+            .person
+            .things
+            .iter()
+            .filter(|x| matches!(&x.loc, TLoc::Box { id: b } if b == id))
+            .filter_map(|x| self.thing_def(&x.kind))
+            .map(|d| d.vol)
+            .sum();
+        let cap = self
+            .thing(id)
+            .and_then(|b| self.thing_def(&b.kind))
+            .map_or(0.0, |d| d.cap);
+        (used, cap)
     }
 
     /// Use a thing up: it is gone (into a machine, into the body).
@@ -699,6 +751,7 @@ impl World {
         let news = (level > p.warned).then_some(level);
         p.warned = level;
         let at = p.eyes.unwrap_or_default();
+        let (mode, fed) = (p.mode, p.fed_until);
         if let Some(l) = news {
             self.fact("thirst", json!({"level": l}));
         }
@@ -709,6 +762,21 @@ impl World {
         }
         if choke > 0 {
             self.hurt_player("нет воздуха", choke, at);
+        } else if level < 3 {
+            // Rest heals: sitting or lying it starts at once, lying twice as
+            // fast; a fed body heals half as fast again.
+            use super::super::fight::{HEALTH, REGEN, REGEN_AFTER};
+            let now = self.t;
+            let f = &mut self.fight.fighter;
+            if f.health > 0 && f.health < HEALTH {
+                if mode >= 3 {
+                    f.last_hit_t = f.last_hit_t.min(now - REGEN_AFTER);
+                }
+                if now - f.last_hit_t >= REGEN_AFTER {
+                    let k = if mode == 4 { 1.0 } else { 0.0 } + if now < fed { 0.5 } else { 0.0 };
+                    f.regen += REGEN * k * dt;
+                }
+            }
         }
     }
 
@@ -720,6 +788,7 @@ impl World {
             "thing_stow" => self.a_thing_stow(a),
             "thing_draw" => self.a_thing_draw(a),
             "thing_drop" => self.a_thing_drop(a),
+            "thing_throw" => self.a_thing_throw(a),
             "thing_use" => self.a_thing_use(a),
             "thing_fill" => self.a_thing_fill(a),
             "thing_put" => self.a_thing_put(a),
@@ -755,35 +824,83 @@ impl World {
             return Err(format!("далеко: {d:.1} м, нужно {REACH} м"));
         }
         let r = self.thing_to_hand(&t.id)?;
-        if let Some(o) = &t.owner
-            && !t.stolen
-        {
-            if let Some(x) = self.region.person.get_mut(&t.id) {
-                x.stolen = true;
-            }
-            let how = format!("взята чужая вещь: {}", t.name.to_lowercase());
-            self.law_crime("theft", o, at, &how);
-        }
+        self.took(&t);
         Ok(r)
     }
 
-    /// `thing_stow {thing?}`: put away what the hand holds (or this thing).
+    /// A thing was taken from where it lay: somebody else's is a theft.
+    fn took(&mut self, t: &Thing) {
+        let Some(o) = t.owner.clone().filter(|o| o != "player" && !t.stolen) else {
+            return;
+        };
+        let at = self.thing_pos(t).unwrap_or_default();
+        if let Some(x) = self.region.person.get_mut(&t.id) {
+            x.stolen = true;
+        }
+        let how = format!("взята чужая вещь: {}", t.name.to_lowercase());
+        self.law_crime("theft", &o, at, &how);
+    }
+
+    /// Why a thing cannot be put away, in the player's words.
+    fn no_room(&self, t: &Thing) -> String {
+        let d = self.thing_def(&t.kind);
+        let (used, cap) = self.pack_volume();
+        match d {
+            Some(d) if d.slot == "hands" => "это носят в руках: положите (X)".into(),
+            Some(d) if cap > 0.0 => format!(
+                "в рюкзаке нет места: нужно {} л, свободно {} л",
+                litres(d.vol),
+                litres((cap - used).max(0.0))
+            ),
+            _ => "рюкзака на спине нет".into(),
+        }
+    }
+
+    /// `thing_stow {thing?, to?: "pack" | "back", slot?}`: put away what the
+    /// hand holds (or this thing): where such things go, into the pack or on
+    /// a named place of the belt. A thing within reach goes there straight.
     fn a_thing_stow(&mut self, a: &Value) -> Res<Value> {
-        let _ = self.actor_pos(a)?;
+        let p = self.actor_pos(a)?;
         let t = match a["thing"].as_str() {
             Some(id) => self.thing(id).ok_or("нет такой вещи")?,
             None => self.thing_in_hand().ok_or("в руке ничего нет")?,
         };
         if !t.carried() {
-            return Err("это не у вас".into());
+            let at = self.thing_pos(&t).ok_or("этой вещи здесь нет")?;
+            if matches!(t.loc, TLoc::Spot { .. }) || dist(at, p) > REACH {
+                return Err("это не у вас".into());
+            }
         }
-        let to = self.stow_place(&t).ok_or(
-            if self.thing_def(&t.kind).is_some_and(|d| d.slot == "hands") {
-                "это носят в руках: положите (X)"
-            } else {
-                "в рюкзаке нет места"
-            },
-        )?;
+        let d = self.thing_def(&t.kind).cloned().ok_or("нет такой вещи")?;
+        let free = |l: &TLoc| !self.region.person.things.iter().any(|x| x.loc == *l);
+        let to = match (a["to"].as_str(), a["slot"].as_u64()) {
+            (_, Some(n)) => {
+                let l = TLoc::Belt { slot: n as usize };
+                if d.slot != "belt" || n as usize >= BELT {
+                    return Err("на пояс это не повесить".into());
+                }
+                if !free(&l) {
+                    return Err("это место на поясе занято".into());
+                }
+                l
+            }
+            (Some("pack"), _) => {
+                let (used, cap) = self.pack_volume();
+                let big = matches!(d.slot.as_str(), "hands" | "back" | "sling");
+                if big || cap <= 0.0 || used + d.vol > cap + 1e-9 {
+                    return Err(match d.slot.as_str() {
+                        "back" => "рюкзак в рюкзак не положить".into(),
+                        "sling" => "это носят на ремне".into(),
+                        _ => self.no_room(&t),
+                    });
+                }
+                TLoc::Pack
+            }
+            _ => self.stow_place(&t).ok_or_else(|| self.no_room(&t))?,
+        };
+        if !t.carried() {
+            self.took(&t);
+        }
         self.thing_move(&t.id, to.clone());
         Ok(json!({"thing": t.id, "to": to}))
     }
@@ -799,6 +916,7 @@ impl World {
                 (Some(s), _) => TLoc::Belt { slot: s as usize },
                 (_, Some("hip")) => TLoc::Hip,
                 (_, Some("sling")) => TLoc::Sling,
+                (_, Some("back")) => TLoc::Back,
                 _ => return Err("нет slot".into()),
             };
             self.region
@@ -836,6 +954,58 @@ impl World {
         Ok(json!({"thing": t.id, "pos": s.pos, "place": s.place}))
     }
 
+    /// `thing_throw {vel, pos?}`: let go of what the hand holds with this
+    /// speed (system frame, m/s): it flies its own arc at the gravity here,
+    /// bounces off a wall once or twice and comes to rest. Answers the way it
+    /// went: `path` every `dt` seconds.
+    fn a_thing_throw(&mut self, a: &Value) -> Res<Value> {
+        let p = self.actor_pos(a)?;
+        let t = self.thing_in_hand().ok_or("в руке ничего нет")?;
+        let mut v = local3(&a["vel"]).ok_or("нет vel")?;
+        let l = super::super::math::len(v);
+        // Heavy things do not fly far.
+        let kg = (t.g() as f64 / 1000.0).max(0.05);
+        let top = THROW * (6.0 / (kg + 5.0)).min(1.0);
+        if l > top {
+            v = scale(v, top / l);
+        }
+        let mut x = local3(&a["pos"])
+            .filter(|q| dist(*q, p) < 1.2)
+            .unwrap_or_else(|| mad(p, norm(v), 0.4));
+        let up = self.surface_under(x, 0.1).up;
+        let r = dist(x, MOON_CENTER);
+        let grav = if r < R_M + 50_000.0 { 1.62 } else { 9.81 };
+        const DT: f64 = 1.0 / 30.0;
+        let (mut path, mut t_s, mut hits) = (vec![x], 0.0, 0);
+        let rest = loop {
+            v = mad(v, up, -grav * DT);
+            let step = super::super::math::len(v) * DT;
+            let dir = norm(v);
+            if let Some((_, n)) = self.wall_ray(x, dir, step + 0.08) {
+                let vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
+                if vn < 0.0 {
+                    // Off the wall with a third of the speed across it.
+                    v = scale(mad(v, n, -1.33 * vn), 0.6);
+                    hits += 1;
+                }
+            }
+            let next = add(x, scale(v, DT));
+            let s = self.surface_under(next, 0.15);
+            t_s += DT;
+            let d = sub(next, s.pos);
+            let above = d[0] * up[0] + d[1] * up[1] + d[2] * up[2];
+            if above <= 0.0 || hits > 6 || t_s >= FLIGHT_S {
+                path.push(s.pos);
+                break s;
+            }
+            x = next;
+            path.push(x);
+        };
+        let yaw = a["yaw"].as_f64().unwrap_or(0.0);
+        self.thing_move(&t.id, TLoc::World { pos: rest.pos, yaw });
+        Ok(json!({"thing": t.id, "path": path, "dt": DT, "pos": rest.pos, "place": rest.place}))
+    }
+
     /// `thing_put {into: thing id of a box | place + spot of a locker | car}`.
     fn a_thing_put(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
@@ -852,18 +1022,14 @@ impl World {
             if dist(at, p) > REACH {
                 return Err("далеко до ящика".into());
             }
-            let cap = self.thing_def(&b.kind).map_or(0.0, |d| d.cap);
-            let used: f64 = self
-                .region
-                .person
-                .things
-                .iter()
-                .filter(|x| matches!(&x.loc, TLoc::Box { id } if *id == b.id))
-                .map(|x| self.thing_def(&x.kind).map_or(0.0, |d| d.vol))
-                .sum();
+            let (used, cap) = self.box_volume(&b.id);
             let vol = self.thing_def(&t.kind).map_or(0.0, |d| d.vol);
-            if cap <= 0.0 || b.id == t.id || used + vol > cap + 1e-9 {
-                return Err("не помещается".into());
+            let nest = self.thing_def(&t.kind).is_some_and(|d| d.cap > 0.0);
+            if cap <= 0.0 || b.id == t.id || nest {
+                return Err("сюда это не положить".into());
+            }
+            if used + vol > cap + 1e-9 {
+                return Err(full_box(vol, cap - used));
             }
             self.thing_move(&t.id, TLoc::Box { id: b.id.clone() });
             return Ok(json!({"thing": t.id, "into": b.id}));
@@ -888,6 +1054,14 @@ impl World {
         }
         if dist(at, p) > REACH {
             return Err("далеко до шкафа".into());
+        }
+        let vol = |k: &str| self.thing_def(k).map_or(0.0, |d| d.vol);
+        let used: f64 = (self.region.person.things.iter())
+            .filter(|x| matches!(&x.loc, TLoc::Locker { place: q, id: i } if q == place && i == id))
+            .map(|x| vol(&x.kind))
+            .sum();
+        if used + vol(&t.kind) > LOCKER_L + 1e-9 {
+            return Err(full_box(vol(&t.kind), LOCKER_L - used));
         }
         self.thing_move(
             &t.id,
@@ -938,6 +1112,7 @@ impl World {
                 let h = &mut self.fight.fighter;
                 h.health = (h.health + 25).min(super::super::fight::HEALTH);
                 let health = h.health;
+                self.region.person.fed_until = self.t + FED_S;
                 self.thing_gone(&t.id, "съедено");
                 Ok(json!({"used": "food", "health": health}))
             }
@@ -1117,11 +1292,63 @@ impl World {
         Ok(json!({"water": water, "ml": sip}))
     }
 
-    /// `vend_buy {thing: kind}` at a vend: into the hand or the pack.
+    /// The kinds that the vend of a place sells, in the order of its cards.
+    fn vend_kinds(&self, place: &str) -> Vec<String> {
+        let o = own();
+        (o["vend"][place].as_array().or(o["vend_other"].as_array()))
+            .into_iter()
+            .flatten()
+            .filter_map(|k| k.as_str().map(str::to_string))
+            .collect()
+    }
+
+    /// Where the vend's tray holds its n-th thing: under the screen, before
+    /// the housing (the page draws the tray there).
+    fn vend_tray(&self, place: &str, n: usize) -> Option<(V3, f64)> {
+        let (_, t, _) =
+            (self.places.terminals_of("vend").into_iter()).find(|(pid, _, _)| pid == place)?;
+        let fr = &self.places.get(place)?.frame;
+        let f = t.facing;
+        let u = [f[2], 0.0, -f[0]];
+        let l = add(
+            add(t.pos, scale(f, 0.17)),
+            add(scale(u, [0.0, -0.17, 0.17][n % 3]), [0.0, -0.74, 0.0]),
+        );
+        Some((fr.to_system(l), f[0].atan2(f[2])))
+    }
+
+    /// `vend_buy {thing: kind}` at a vend: the thing falls into its tray.
     fn a_vend_buy(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
         let (place, _) = self.at_terminal_within(p, "vend", 2.8)?;
         let kind = a["thing"].as_str().ok_or("нет thing")?.to_string();
+        if !self.vend_kinds(&place).contains(&kind) {
+            return Err("такого здесь не продают".into());
+        }
+        // The tray holds three; big things stand on the floor before it.
+        let big = self
+            .thing_def(&kind)
+            .is_some_and(|d| matches!(d.slot.as_str(), "hands" | "back"));
+        let lies = |q: V3, r: f64| {
+            (self.region.person.things.iter())
+                .any(|t| matches!(&t.loc, TLoc::World { pos, .. } if dist(*pos, q) < r))
+        };
+        let tray = if big {
+            self.vend_tray(&place, 0).map(|(q, yaw)| {
+                let fr = &self.places.get(&place).expect("a vend's place").frame;
+                let f = fr.dir_to_system([yaw.sin(), 0.0, yaw.cos()]);
+                (self.surface_under(mad(q, f, 0.35), 0.1).pos, yaw)
+            })
+        } else {
+            let n = (0..3).find(|n| {
+                self.vend_tray(&place, *n)
+                    .is_some_and(|(q, _)| !lies(q, 0.08))
+            });
+            match n {
+                Some(n) => self.vend_tray(&place, n),
+                None => return Err("лоток полон: заберите купленное".into()),
+            }
+        };
         let d = self
             .thing_def(&kind)
             .cloned()
@@ -1138,8 +1365,45 @@ impl World {
             self.tap_take(&node, d.ml);
         }
         let id = self.thing_make(&kind, Value::Null, TLoc::Gone);
-        self.thing_give(&id);
-        Ok(json!({"thing": id, "price": price}))
+        match tray {
+            Some((pos, yaw)) => self.thing_move(&id, TLoc::World { pos, yaw }),
+            None => self.thing_give(&id),
+        }
+        Ok(json!({"thing": id, "price": price, "tray": !big}))
+    }
+
+    /// What the vends near the person sell now: `{place: {node, full, cards:
+    /// [{kind, name, price, base, class, ml, vol, g}]}}`; `full` is how much of
+    /// its water and food the node holds, 0…1.
+    fn vends_json(&self, e: V3) -> Value {
+        let mut out = serde_json::Map::new();
+        for (place, _, at) in self.places.terminals_of("vend") {
+            if dist(at, e) > 40.0 {
+                continue;
+            }
+            let node = (self.node_of_place(&place)).unwrap_or_else(|| "settlement".into());
+            let part = |good: &str| {
+                let cap = (self.region.data.node(&node))
+                    .and_then(|n| n.cap.get(good))
+                    .copied()
+                    .unwrap_or(0.0);
+                if cap > 0.0 {
+                    json!((self.net_stock(&node, good) / cap).clamp(0.0, 1.0))
+                } else {
+                    Value::Null
+                }
+            };
+            let cards: Vec<Value> = (self.vend_kinds(&place).iter())
+                .filter_map(|k| self.thing_def(k).map(|d| (k, d)))
+                .map(|(k, d)| {
+                    json!({"kind": k, "name": d.name, "class": d.class, "price": self.vend_price(&node, k),
+                        "base": d.price, "ml": d.ml, "vol": d.vol, "g": d.g + d.ml, "cap": d.cap})
+                })
+                .collect();
+            let full = json!({"water": part("water"), "food": part("food")});
+            out.insert(place, json!({"node": node, "full": full, "cards": cards}));
+        }
+        Value::Object(out)
     }
 
     /// What a vend of a node asks for a thing: water and food follow the
@@ -1244,6 +1508,15 @@ impl World {
                 }
             }
         }
+        // Do the taps near run?
+        let mut taps = serde_json::Map::new();
+        let vends = p.eyes.map_or(json!({}), |e| self.vends_json(e));
+        for (place, _, at) in self.spots_of("tap") {
+            if p.eyes.is_some_and(|e| dist(at, e) < 60.0) {
+                let runs = self.tap_runs(&place).is_ok();
+                taps.insert(place, json!(runs));
+            }
+        }
         let mut hands = one(TLoc::Hands);
         if hands.is_object() && hands["cap"].is_number() {
             let id = hands["id"].as_str().unwrap_or("").to_string();
@@ -1262,7 +1535,10 @@ impl World {
             "belt": belt, "sling": one(TLoc::Sling), "hip": one(TLoc::Hip), "back": back,
             "mass_g": g, "vol": vol, "vol_max": vol_max, "lamp": p.lamp,
             "world": world, "lockers": lockers,
-            "slow": 1.0 - heavy, "can_run": p.water >= DRY && !hands.is_object() && g <= RUN_G,
+            "slow": 1.0 - heavy, "can_run": p.water > 0.0 && !hands.is_object() && g <= RUN_G,
+            // Below a fifth the body runs in bursts of eight seconds, slower.
+            "dry_run": p.water < DRY, "fed_s": (p.fed_until - self.t).max(0.0),
+            "taps": taps, "vends": vends,
         })
     }
 
@@ -1297,6 +1573,19 @@ pub(crate) fn in_box(z: &Value, l: V3) -> bool {
         return false;
     };
     (0..3).all(|i| l[i] >= a[i] - 1e-6 && l[i] <= b[i] + 1e-6)
+}
+
+/// Litres in words: «1,5», «4».
+fn litres(v: f64) -> String {
+    let t = format!("{:.1}", v);
+    t.strip_suffix(".0").unwrap_or(&t).replace('.', ",")
+}
+fn full_box(need: f64, left: f64) -> String {
+    format!(
+        "не помещается: нужно {} л, свободно {} л",
+        litres(need),
+        litres(left.max(0.0))
+    )
 }
 
 /// The feet under the eyes of a standing body.
@@ -1380,5 +1669,168 @@ mod tests {
             w.person_tick(0.1);
         }
         assert!(w.fight.fighter.health < 100 || w.fight.fighter.armour < 20);
+    }
+
+    fn person(l: V3, mode: f64) -> (World, V3) {
+        let mut w = World::new(1);
+        let eye = at(&w, l);
+        w.set_person(&[eye[0], eye[1], eye[2], mode, 0.0, 0.0, 0.0]);
+        (w, eye)
+    }
+    fn do_act(w: &mut World, eye: V3, mut a: Value) -> Value {
+        a["actor_pos"] = json!(eye);
+        w.act(&a)
+    }
+
+    #[test]
+    fn the_pack_off_the_back_keeps_what_is_in_it() {
+        let (mut w, eye) = person([0.0, 1.7, 312.0], 0.0);
+        let bottle = w.thing_make("bottle", Value::Null, TLoc::Pack);
+        let (used, cap) = w.pack_volume();
+        assert!((used - 0.7).abs() < 1e-9 && cap == 32.0);
+        let r = do_act(&mut w, eye, json!({"kind": "thing_draw", "from": "back"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let bag = w.thing_in_hand().unwrap().id;
+        assert_eq!(w.thing(&bottle).unwrap().loc, TLoc::Box { id: bag.clone() });
+        assert_eq!(w.pack_volume(), (0.0, 0.0));
+        assert!((w.box_volume(&bag).0 - 0.7).abs() < 1e-9);
+        // Its weight stays on the person while the hand holds it.
+        let g = w.carried_g();
+        assert!(g >= 1_400 + 620, "{g}");
+        let r = do_act(&mut w, eye, json!({"kind": "thing_stow"}));
+        assert_eq!(r["to"]["at"], "back", "{r}");
+        assert_eq!(w.thing(&bottle).unwrap().loc, TLoc::Pack);
+        assert_eq!(w.carried_g(), g);
+    }
+
+    #[test]
+    fn a_thing_goes_where_the_player_says_or_the_answer_has_litres() {
+        let (mut w, eye) = person([0.0, 1.7, 312.0], 0.0);
+        let id = w.thing_make("wrench", Value::Null, TLoc::Hand);
+        let r = do_act(&mut w, eye, json!({"kind": "thing_stow", "slot": 0}));
+        assert_eq!(r["reason"], "это место на поясе занято");
+        let r = do_act(&mut w, eye, json!({"kind": "thing_stow", "slot": 3}));
+        assert_eq!(r["to"]["slot"], 3, "{r}");
+        let r = do_act(
+            &mut w,
+            eye,
+            json!({"kind": "thing_stow", "thing": id, "to": "pack"}),
+        );
+        assert_eq!(r["to"]["at"], "pack", "{r}");
+        // Fill it up: the last one does not go in, and the answer says how much is missing.
+        for _ in 0..7 {
+            w.thing_make("chunk", json!({"good": "ore_fe"}), TLoc::Pack);
+        }
+        let c = w.thing_make("chunk", json!({"good": "ore_fe"}), TLoc::Hand);
+        let r = do_act(&mut w, eye, json!({"kind": "thing_stow", "thing": c}));
+        assert_eq!(
+            r["reason"],
+            "в рюкзаке нет места: нужно 4 л, свободно 2,5 л"
+        );
+    }
+
+    #[test]
+    fn a_thrown_thing_flies_an_arc_and_comes_to_rest_on_a_floor() {
+        let (mut w, eye) = person([0.0, 1.7, 312.0], 0.0);
+        let id = w.thing_make("bottle", Value::Null, TLoc::Hand);
+        let fr = w.places.get("settlement").unwrap().frame.clone();
+        // Where nothing stands in the way.
+        let free = (0..16)
+            .map(|k| k as f64 * std::f64::consts::PI / 8.0)
+            .map(|a| [a.sin(), 0.0, a.cos()])
+            .find(|d| w.wall_ray(eye, fr.dir_to_system(*d), 18.0).is_none())
+            .expect("an open side");
+        let vel = fr.dir_to_system([free[0] * 4.0, 2.0, free[2] * 4.0]);
+        let r = do_act(&mut w, eye, json!({"kind": "thing_throw", "vel": vel}));
+        assert_eq!(r["ok"], true, "{r}");
+        let path = r["path"].as_array().unwrap();
+        let rest = fr.to_local(w.thing_pos(&w.thing(&id).unwrap()).unwrap());
+        assert!(rest[1].abs() < 1e-3, "on the floor: {rest:?}");
+        let flew = (rest[0].powi(2) + (rest[2] - 312.0).powi(2)).sqrt();
+        assert!((9.0..16.0).contains(&flew), "it flew: {rest:?}");
+        // At 1.62 m/s² from 1.7 m with 2 m/s up it is three seconds, more
+        // when it knocks against something on the way.
+        let t = path.len() as f64 * r["dt"].as_f64().unwrap();
+        assert!((2.5..5.5).contains(&t), "{t}");
+        // A module of 14 kg does not fly like a bottle.
+        w.thing_make("module", Value::Null, TLoc::Hands);
+        let r = do_act(&mut w, eye, json!({"kind": "thing_throw", "vel": vel}));
+        let far = local3(&r["pos"]).unwrap();
+        assert!(dist(far, eye) < 10.0, "{}", dist(far, eye));
+    }
+
+    #[test]
+    fn rest_heals_at_once_and_a_bed_twice_as_fast() {
+        let heal = |mode: f64, fed: bool| {
+            let (mut w, eye) = person([0.0, 1.7, 312.0], mode);
+            w.fight.fighter.health = 40;
+            w.fight.fighter.last_hit_t = w.t;
+            if fed {
+                let id = w.thing_make("ration", Value::Null, TLoc::Hand);
+                let r = do_act(&mut w, eye, json!({"kind": "thing_use", "thing": id}));
+                assert_eq!(r["used"], "food", "{r}");
+                w.fight.fighter.health = 40;
+            }
+            let mut f = [0.0; 11];
+            f[10] = 0.0;
+            for _ in 0..60 {
+                w.step(&f, 0.1);
+                w.set_person(&[eye[0], eye[1], eye[2], mode, 0.0, 0.0, 0.0]);
+            }
+            w.fight.fighter.health - 40
+        };
+        let (stand, sit, lie, fed) = (
+            heal(0.0, false),
+            heal(3.0, false),
+            heal(4.0, false),
+            heal(4.0, true),
+        );
+        assert_eq!(stand, 0, "eight seconds have not passed");
+        assert!((22..=25).contains(&sit), "{sit}");
+        assert!((45..=49).contains(&lie), "{lie}");
+        assert!(fed > lie + 8, "{fed}");
+    }
+
+    #[test]
+    fn a_vend_drops_the_thing_into_its_tray_for_the_nodes_price() {
+        let mut w = World::new(1);
+        let (place, t, at) = (w.places.terminals_of("vend").into_iter())
+            .find(|x| x.0 == "hostel")
+            .expect("the hostel has a vend");
+        let fr = w.places.get(&place).unwrap().frame.clone();
+        let eye = add(
+            at,
+            fr.dir_to_system(add(scale(t.facing, 1.2), [0.0, 0.2, 0.0])),
+        );
+        w.set_person(&[eye[0], eye[1], eye[2], 0.0, 0.0, 0.0, 0.0]);
+        let v = w.person_json();
+        let cards = v["vends"]["hostel"]["cards"].as_array().unwrap().clone();
+        assert!(cards.len() >= 4, "{v}");
+        let bottle = cards.iter().find(|c| c["kind"] == "bottle").unwrap();
+        let price = bottle["price"].as_i64().unwrap();
+        assert!(price >= bottle["base"].as_i64().unwrap(), "{bottle}");
+        let sum = w.econ.money_sum();
+        let before = w.econ.accounts["player"];
+        for i in 0..3 {
+            let r = do_act(&mut w, eye, json!({"kind": "vend_buy", "thing": "bottle"}));
+            assert_eq!(r["ok"], true, "{i}: {r}");
+            let t = w.thing(r["thing"].as_str().unwrap()).unwrap();
+            let TLoc::World { pos, .. } = &t.loc else {
+                panic!("in the tray: {t:?}")
+            };
+            assert!(dist(*pos, eye) < REACH, "within reach");
+        }
+        assert!(w.econ.accounts["player"] <= before - 3 * price);
+        assert_eq!(w.econ.money_sum(), sum);
+        let r = do_act(&mut w, eye, json!({"kind": "vend_buy", "thing": "bottle"}));
+        assert_eq!(r["reason"], "лоток полон: заберите купленное");
+        let r = do_act(&mut w, eye, json!({"kind": "vend_buy", "thing": "carbine"}));
+        assert_eq!(r["ok"], false);
+        // The less water the node has, the dearer the bottle.
+        let node = v["vends"]["hostel"]["node"].as_str().unwrap().to_string();
+        let left = w.net_stock(&node, "water");
+        w.net_take(&node, "water", left * 0.95, "проверка").unwrap();
+        assert!(w.vend_price(&node, "bottle") >= price);
+        assert_eq!(w.vend_price(&node, "cup"), 4);
     }
 }
