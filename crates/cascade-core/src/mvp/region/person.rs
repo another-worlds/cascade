@@ -500,7 +500,7 @@ impl World {
             .back()
             .and_then(|b| self.thing_def(&b.kind))
             .map_or(0.0, |d| d.cap);
-        (used, cap)
+        (used, cap * self.forge_bonus("suit", "pack"))
     }
 
     /// Whole grams on the person.
@@ -711,12 +711,13 @@ impl World {
             (_, 2) => self.fleet_cabin_air(),
             _ => self.region.person.eyes.is_none_or(|e| self.air_at(e)),
         };
+        let thirst = self.forge_bonus("suit", "thirst");
         let p = &mut self.region.person;
         if p.eyes.is_none() {
             return;
         }
         // Water: from full to dry in `thirst_min` minutes at a walk.
-        let rate = 100.0 / (needs.thirst_min.max(1.0) * 60.0);
+        let rate = 100.0 / (needs.thirst_min.max(1.0) * 60.0) * thirst;
         let k = match p.mode {
             0 if p.run => needs.thirst_run,
             0 => 1.0,

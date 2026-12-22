@@ -487,6 +487,9 @@ export function createGame({core, places, view, devices, settings, params}) {
       a = 'WASD — идти · мышь — смотреть · E — действовать';
       b = '1 — мультитул · Tab — браслет · Esc — меню';
     }
+    // News of a story, a voice on the radio: only where nothing else is written.
+    const news = g.awaitClick ? null : extras.region?.story.line?.(!a);
+    if (news) { a = news.a; b = news.b; }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.
     if (g.nudge && !g.seated) { if (!a) a = g.nudge; else b = g.nudge; }
