@@ -116,6 +116,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.vehicles = createVehicles(R);
   R.hands = createHands(R);
   R.rest = createRest(R);
+  R.rest.bind?.();
   R.net = createNet(R);
   R.labour = createLabour(R);
   R.shift = createShift(R);

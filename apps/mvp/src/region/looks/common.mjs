@@ -56,9 +56,9 @@ export function ground(B, x0, z0, x1, z1, holes = [], cell = 1, y = 0.022) {
 
 /** The inside of a room: floor, ceiling, walls with their openings. o: {floor, wall, low: [material, height], ceil, skirt, grid} */
 export function room(B, R, opens, o = {}) {
-  const {floor = 'plate', wall = 'pale', low = null, ceil = 'pale', skirt = 'dark', grid = 0.3, floorGrid = grid} = o;
+  const {floor = 'plate', wall = 'pale', low = null, ceil = 'pale', skirt = 'dark', grid = 0.3, floorGrid = grid, up = FLOOR} = o;
   const {min, max} = R;
-  if (floor) face(B, floor, 1, 1, min[1] + FLOOR, min, max, [], {grid: floorGrid});
+  if (floor) face(B, floor, 1, 1, min[1] + up, min, max, [], {grid: floorGrid});
   if (ceil) face(B, ceil, 1, -1, max[1], min, max, opens.filter((h) => h.as === 'roof'), {grid});
   const h = low ? low[1] : 0;
   for (const [ax, s, c] of [[0, 1, min[0]], [0, -1, max[0]], [2, 1, min[2]], [2, -1, max[2]]]) {
@@ -70,7 +70,7 @@ export function room(B, R, opens, o = {}) {
     const wins = opens.filter((q) => q.min[ax] < c + 0.02 && q.max[ax] > c - 0.02 && q.min[1] < min[1] + h && q.max[1] > min[1] + h && q.max[u] > min[u] && q.min[u] < max[u]);
     const runs = (list) => { let r = [[min[u], max[u]]]; for (const q of list) r = r.flatMap(([a, b]) => (q.max[u] <= a || q.min[u] >= b ? [[a, b]] : [[a, q.min[u]], [q.max[u], b]].filter(([p, t]) => t - p > 0.05))); return r; };
     const strip = (m, y0, y1, d, list) => { for (const [a, b] of runs(list)) { const p = [0, y0, 0], q = [0, y1, 0]; p[ax] = c; q[ax] = c + s * d; p[u] = a; q[u] = b; B.box(m, p, q, {cut: 0, grid: 1.1, skip: (ax ? (s > 0 ? 'z' : 'Z') : s > 0 ? 'x' : 'X') + (y0 === min[1] ? 'y' : '')}); } };
-    if (skirt) strip(skirt, min[1], min[1] + 0.09, 0.022, doors);
+    if (skirt) strip(skirt, min[1], min[1] + up + 0.07, 0.022, doors);
     if (low && o.rail !== null) strip(o.rail ?? 'dark', min[1] + h - 0.02, min[1] + h + 0.02, 0.03, wins);
   }
 }
@@ -88,13 +88,13 @@ export function shell(B, D, o = {}) {
 }
 
 /** Posts and a lintel round an opening, through the wall and a little out of it on both sides. */
-export function frame(B, o, {mat = 'dark', w = 0.09, out = 0.035, sill = null, step = 'plate', only = null} = {}) {
+export function frame(B, o, {mat = 'dark', w = 0.09, out = 0.035, sill = null, step = 'plate', only = null, up = 0.022} = {}) {
   const d = [0, 1, 2].map((i) => o.max[i] - o.min[i]), ax = d[0] < d[2] ? 0 : 2, u = 2 - ax; // the wall's axis, and along it
   const box = (u0, u1, y0, y1, m = mat, k = out, cut = 0.012) => { const a = [0, y0, 0], b = [0, y1, 0]; a[u] = u0; b[u] = u1; a[ax] = o.min[ax] - (only === 'hi' ? -0.02 : k); b[ax] = o.max[ax] + (only === 'lo' ? -0.02 : k); B.box(m, a, b, {cut, grid: 1.2}); };
   box(o.min[u] - w, o.min[u], o.min[1], o.max[1] + w); box(o.max[u], o.max[u] + w, o.min[1], o.max[1] + w);
   box(o.min[u], o.max[u], o.max[1], o.max[1] + w);
   if (o.as === 'window' || sill) box(o.min[u] - w, o.max[u] + w, o.min[1] - w, o.min[1], sill ?? mat, out + 0.04);
-  else if (step) box(o.min[u], o.max[u], o.min[1] - 0.05, o.min[1] + 0.022, step, 0.01, 0.004);
+  else if (step) box(o.min[u], o.max[u], o.min[1] - 0.05, o.min[1] + up, step, 0.01, 0.004);
 }
 
 /** A window: its frame, one or more mullions, the pane. */
@@ -111,9 +111,9 @@ export function windowIn(B, o, {mat = 'dark', bars = 1, w = 0.08, sill = null, o
  * leaves that go into the wall, a lamp over it.
  * style: 'home' (one wooden leaf), 'lock' (an airlock's two leaves), 'cell', 'gate'
  */
-export function door(B, s, o, {style = 'lock', mat = 'orange', frameMat = 'dark', name = null, sun = 1, number = null} = {}) {
+export function door(B, s, o, {style = 'lock', mat = 'orange', frameMat = 'dark', name = null, sun = 1, number = null, up = 0.022} = {}) {
   const ax = s.axis === 'x' ? 2 : 0, u = 2 - ax, i = B.doors.length;
-  frame(B, o, {mat: frameMat, w: 0.1, out: 0.05});
+  frame(B, o, {mat: frameMat, w: 0.1, out: 0.05, up});
   const w = s.max[u] - s.min[u], y0 = s.min[1] + 0.02, y1 = s.max[1], c = (s.min[ax] + s.max[ax]) / 2, mid = (s.min[u] + s.max[u]) / 2;
   B.doors.push({id: s.id, p: B.P(s.pos), lock: s.lock ?? null, pair: s.pair ?? null, big: !!s.big, axis: s.axis, w});
   const keep = B.sunNow;
@@ -180,6 +180,15 @@ export function bulkhead(B, {mat = 'warm', power = 40, w = 0.24, h = 0.13, halo 
   B.box('dark', [-w / 2 - 0.02, -h / 2 - 0.02, 0], [w / 2 + 0.02, h / 2 + 0.02, 0.03], {cut: 0.01});
   B.lamp(mat, [-w / 2, -h / 2, 0.03], [w / 2, h / 2, 0.075], {dir: [0, 0, 1], power, cut: 0.015, halo});
   for (const x of [-w / 6, w / 6]) B.box('steel', [x - 0.006, -h / 2 - 0.02, 0.03], [x + 0.006, h / 2 + 0.02, 0.088], {cut: 0.002});
+}
+
+/** A lamp under the edge of a wall that lets its light run down the face: at p, `n` looks out of the wall. */
+export function washer(B, p, n, {L = 1.2, out = 0.55, mat = 'cold', power = 200, tone = COLD, halo = 1.1} = {}) {
+  B.at(p, Math.atan2(n[0], n[2]) / RAD, () => {
+    for (const x of [-L * 0.36, L * 0.36]) B.box('dark', [x - 0.025, 0, -0.02], [x + 0.025, 0.05, out], {cut: 0});
+    B.box('dark', [-L / 2 - 0.04, -0.05, out - 0.09], [L / 2 + 0.04, 0.05, out + 0.09], {cut: 0.015, grid: 9});
+    B.lamp(mat, [-L / 2, -0.07, out - 0.06], [L / 2, -0.045, out + 0.06], {power, cut: 0}); if (halo) B.halo([0, -0.12, out], tone, halo, {k: 0.4});
+  });
 }
 
 /** A lamp mast (a `mast` of the decor): a tapered pole, a foot, heads turned down to the yard. */
@@ -421,6 +430,10 @@ export function coat(B, x, y, mat, seed = 1) {
 export function boots(B, p, yaw, mat = 'cloth') {
   B.at(p, yaw, () => { for (const x of [-0.07, 0.075]) { B.cushion(mat, [x, 0.05, -0.05], [0.1, 0.11, 0.28], 0, {p: 3.2, n: 12, rows: 6}); B.tube(mat, [x, 0.06, 0.04], [x, 0.24, 0.05], 0.052, {n: 12, r2: 0.058, caps: false}); B.tube('dark', [x, 0.225, 0.05], [x, 0.24, 0.05], 0.06, {n: 12}); B.box('rubber', [x - 0.05, 0, -0.18], [x + 0.05, 0.018, 0.09], {cut: 0.006}); } });
 }
+/** Felt slippers side by side, the toes at −z of the frame. */
+export function slippers(B, p, yaw, mat = 'blanket') {
+  B.at(p, yaw, () => { for (const [x, t] of [[-0.065, 5], [0.07, -7]]) B.at([x, 0, 0], t, () => { B.cushion('rubber', [0, 0.011, 0], [0.1, 0.022, 0.27], 0, {p: 2.6, n: 14, rows: 4}); B.sheet(mat, 14, 6, (u, v) => { const a = (u - 0.5) * Math.PI, z = -0.13 + 0.15 * v, w = 0.048 * Math.sqrt(Math.max(0.02, 1 - ((0.13 + z * 0.55 - 0.13) / 0.075) ** 2 * (z < -0.06 ? 1 : 0.2))); return [Math.sin(a) * w, 0.016 + Math.cos(a) * (0.022 + 0.03 * v), z]; }, {two: true}); B.sheet(['linen', {tint: 0.8}], 8, 3, (u, v) => { const a = u * Math.PI * 2; return [Math.sin(a) * 0.04 * (1 - v), 0.024, 0.055 + Math.cos(a) * 0.065 * (1 - v)]; }); }); });
+}
 /** An open steel stair (a `stairs` of the decor): rails at both sides. */
 export function stairRails(B, d, {mat = 'yellow'} = {}) {
   const S = {N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0]}[d.side], L = d.n * d.run, [x, y, z] = d.at;
@@ -487,6 +500,7 @@ export function interior(B, D, P, styles, o = {}) {
   for (const r of rooms) {
     const st = {...(styles['*'] ?? {}), ...(styles[r.id] ?? {})};
     B.part(st.part ?? D.id, {near: st.near ?? 45, grid: st.grid ?? 0.45});
+    B.fills.push({min: r.min, max: r.max, c: st.fill ?? [0.10, 0.10, 0.096]});
     room(B, r, [...D.opens, ...(o.opens ?? [])], st);
     st.dress?.(B, r, P);
   }

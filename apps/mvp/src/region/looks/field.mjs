@@ -162,3 +162,33 @@ export function toolWall(B, w, y0, h, {seed = 1, mat = ['teal', {tint: 0.9}]} = 
   }
   void facing; void clutter;
 }
+
+// ---------- a vault with a hard front ----------
+
+/**
+ * An inflated vault over a pod's box: its axis runs north–south, the hard
+ * front stands in the south. Ribs a metre wide, belts between them, a fat
+ * collar round the front and a line of light inside it.
+ */
+export function vault(B, D, {mat = 'quilt', stripe = null, belt = 'graphite', collar = 'white', glow = 'warm', front = ['pale', {tint: 0.95}], fat = 0.75, rise = 1.05} = {}) {
+  const {min: a, max: b} = D, W = b[0] - a[0], rx = W / 2 + fat, H = b[1] + rise, cx = (a[0] + b[0]) / 2, z1 = b[2], z0 = a[2] - 0.6, L = z1 - z0, n = Math.max(4, Math.round(L / 1.15)), e = 4.6, seg = 4, arc = 34;
+  const pw = (v, q) => Math.sign(v) * Math.abs(v) ** q;
+  const arch = (t, k = 1) => { const f = t * Math.PI; return [-pw(Math.cos(f), 2 / e) * rx * k, pw(Math.sin(f), 2 / e) * H * k]; };
+  const skin = (t, v) => { const end = Math.max(0, v - 0.84) / 0.16, k = (1 - 0.55 * end ** 2.6) * (1 + 0.026 * Math.abs(Math.sin(v * n * Math.PI)) - 0.012), [x, y] = arch(t, k); return [cx + x, Math.max(-0.06, y - 0.05), z1 - v * L]; };
+  const nu = n * seg, m1 = B.mat(mat), m2 = stripe ? B.mat(stripe) : m1, id = [];
+  const G = Array.from({length: nu + 1}, (_, j) => Array.from({length: arc + 1}, (_q, i) => skin(i / arc, j / nu)));
+  for (let j = 0; j <= nu; j++) { id.push([]); for (let i = 0; i <= arc; i++) { const du = vec.sub(G[j][Math.min(arc, i + 1)], G[j][Math.max(0, i - 1)]), dv = vec.sub(G[Math.min(nu, j + 1)][i], G[Math.max(0, j - 1)][i]); id[j].push(B.v(G[j][i], vec.norm(vec.cross(du, dv)), stripe && Math.floor((j + 0.5) / seg) % 4 === 1 ? m2 : m1)); } }
+  for (let j = 0; j < nu; j++) for (let i = 0; i < arc; i++) { B.t(id[j][i], id[j][i + 1], id[j + 1][i + 1]); B.t(id[j][i], id[j + 1][i + 1], id[j + 1][i]); }
+  // The back end: a drum of cloth.
+  B.sheet(mat, arc, 3, (u, v) => { const p = G[nu][Math.round((1 - u) * arc)], c = [cx, H * 0.3, z0]; return [p[0] + (c[0] - p[0]) * v, p[1] + (c[1] - p[1]) * v, z0 - 0.35 * Math.sin(v * Math.PI / 2)]; });
+  // Belts in the grooves, their pins, bags along the skirt.
+  for (let q = 1; q < n; q++) { const v = q / n, line = Array.from({length: 23}, (_, i) => { const p = skin(i / 22, v), d = [p[0] - cx, p[1] - H * 0.3]; const l = Math.hypot(...d) || 1; return [p[0] + d[0] / l * 0.03, p[1] + d[1] / l * 0.03, p[2]]; }); B.sweep(belt, line, 0.026, {n: 5, grid: 9}); for (const k of [-1, 1]) { const x = cx + k * (rx + 0.02) * (v > 0.84 ? 1 - 0.55 * ((v - 0.84) / 0.16) ** 2.6 : 1); B.box('dark', [x - 0.09, 0, z1 - v * L - 0.09], [x + 0.09, 0.16, z1 - v * L + 0.09], {cut: 0.03}); } }
+  // The front: what the box's own wall does not cover, up to the arch.
+  const top = (x) => H * Math.max(0, 1 - Math.abs(x / rx) ** e) ** (1 / e) - 0.05, z = z1 - 0.03;
+  for (const [x0, x1, y0] of [[-W / 2, W / 2, b[1]], [-rx + 0.02, -W / 2, 0], [W / 2, rx - 0.02, 0]]) B.sheet(front, Math.max(3, Math.round((x1 - x0) / 0.8)), 3, (u, v) => { const x = x0 + (x1 - x0) * u; return [cx + x, y0 + (Math.max(y0 + 0.01, top(x)) - y0) * v, z]; }, {flat: true});
+  const ring = (k, dz) => Array.from({length: 41}, (_, i) => { const [x, y] = arch(i / 40, k); return [cx + x, Math.max(0.02, y - 0.05), z1 + dz]; });
+  B.sweep(collar, ring(1.004, 0.02), 0.19, {n: 9, grid: 1.4}); B.sweep([glow, {glow: 5}], ring(0.965, 0.12), 0.035, {n: 6, grid: 1.4});
+  // The line of light works as lamps along the arch.
+  const c = B.mat(glow).c, pts = ring(0.955, 0.24); for (let i = 3; i < 40; i += 5) B.shineAt(pts[i], c, 6.5, {r: 0.05});
+  B.box('dark', [cx - W / 2, 0, z1 - 0.02], [cx + W / 2, 0.12, z1 + 0.03], {cut: 0.01, grid: 1.4});
+}
