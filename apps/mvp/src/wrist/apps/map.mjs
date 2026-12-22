@@ -20,7 +20,8 @@ const STATUS = {ok: 'работает', short: 'нехватка', stopped: 'с�
 const DANGER_WORD = ['спокойно', 'бывают засады', 'опасно', 'очень опасно'];
 /** Label sides that keep the district's names apart (right, left, up, down). */
 const SIDES = {settlement: 'rlud', raiders: 'rdlu', hub: 'lrdu', smelter: 'lrdu', outpost: 'lrdu', icework: 'udlr', works: 'urld', farm: 'uldr', camp: 'udlr', garrison: 'dlru', prison: 'durl'};
-const ROW = 60;
+/** A row of the list: two lines in the system, one elsewhere. */
+const ROW = 60, ROW2 = 82;
 /** Quantum destinations that are places with a plan of their own. */
 const DEST_PLACE = {city_approach: 'city', station: 'station', belt_station: 'belt_station', settlement: 'settlement', outpost: 'outpost'};
 const DEST_ICON = {city_approach: 'settlement', station: 'station', belt_station: 'station', settlement: 'settlement', outpost: 'pick'};
@@ -95,7 +96,15 @@ export function createMapApp(X) {
     return here.place === base && here.local ? [here.local[0], here.local[2]] : null;
   }
   const openSystem = (at = null) => setCam('system', at?.[0] ?? 1190, at?.[1] ?? 0, at?.[2] ?? 0.205, {zoomIn: false});
-  const openDistrict = (o = {}) => setCam('district', o.x ?? -100, o.z ?? 3350, o.k ?? 0.086, o);
+  /** The whole district: every known node inside the part of the map that nothing covers. */
+  function openDistrict(o = {}) {
+    if (o.x !== undefined) { setCam('district', o.x, o.z, o.k ?? 0.42, o); return; }
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const n of m.nodes()) { x0 = Math.min(x0, n.pos[0]); x1 = Math.max(x1, n.pos[0]); z0 = Math.min(z0, n.pos[1]); z1 = Math.max(z1, n.pos[1]); }
+    if (x0 > x1) { setCam('district', -100, 3350, 0.082, o); return; }
+    const M = {l: 78, r: 128, t: 104, b: 118}, k = Math.min((RECT.w - M.l - M.r) / (x1 - x0), (RECT.h - M.t - M.b) / (z1 - z0));
+    setCam('district', (x0 + x1) / 2 + (M.r - M.l) / 2 / k, (z0 + z1) / 2 + (M.b - M.t) / 2 / k, k, o);
+  }
   function openPlace(id, o = {}) {
     const me = here?.place === id ? here.local : null;
     const b = surface.plan(id, surface.levelOf(id, here?.place, here?.feet)).bounds;
@@ -277,9 +286,11 @@ export function createMapApp(X) {
       : {id: it.id, kind: it.kind, name: it.node?.name ?? it.name, place: null, pos: null, xz: (it.goal ?? it.xz).slice(), node: it.kind === 'node' ? it.id : null});
     return true;
   }
-  function setTarget(t) {
+  function setTarget(t, {quiet = false} = {}) {
     m.target = t;
     route();
+    X.dirty();
+    if (quiet) return;
     const r = m.route;
     X.toast(`Цель: ${t.name}`, r && r.len > 150 ? `${fmt(r.len)} · ${span(r.eta)}` : 'указатели ведут к ней');
     X.sfx('press'); X.dirty();
@@ -326,7 +337,7 @@ export function createMapApp(X) {
   }
 
   // ---------------------------------------------------------------- drawing: labels and marks
-  const free = (r) => r[0] > RECT.x + 6 && r[2] < RECT.x + RECT.w - 6 && r[1] > RECT.y + 70 && r[3] < RECT.y + RECT.h - 10 && !occ.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
+  const free = (r) => r[0] > RECT.x + 6 && r[2] < RECT.x + RECT.w - 6 && r[1] > RECT.y + 8 && r[3] < RECT.y + RECT.h - 8 && !occ.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
   function label(ui, s, x, y, gap, color, {sides = 'rldu', size = T.xs, weight = 600, force = false, back = true} = {}) {
     const w = ui.measure(s, size, weight), h = size;
     const at = {r: [x + gap, y - h * 0.62], l: [x - gap - w, y - h * 0.62], u: [x - w / 2, y - gap - h * 1.12], d: [x - w / 2, y + gap]};
@@ -357,6 +368,8 @@ export function createMapApp(X) {
     c.restore();
     occ.push([x - r * 1.4, y - r * 1.4, x + r * 1.4, y + r * 1.4]);
   }
+  /** The reader's own mark keeps its room from the labels. */
+  function mineAt(p) { if (p) { const [x, y] = view.px(p[0], p[1]); occ.push([x - 19, y - 19, x + 19, y + 19]); } }
   function badge(c, x, y, r, col, fill = 'rgba(5,14,19,0.9)', lw = 2.4) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); }
   /** An item's area on the map: true while the cursor is on it. */
   function hotItem(ui, i, x, y, r) {
@@ -380,14 +393,28 @@ export function createMapApp(X) {
     const [ax, ay] = view.px((1750 + GAP - 760) / 2, 0);
     if (!off(ax, ay, 0) && (GAP - 760 - 1750) * view.k > 40) label(ui, '60 000 км', ax, ay, 14, C.dim, {sides: 'ud', back: false, weight: 500});
     const mine = system.flat(here.eye), at = view.px(mine[0], mine[1]);
+    mineAt(mine);
     const picked = items.find((i) => i.dest === g.dests[g.sel]?.id), cu = cur();
     // The way of the jump: to the chosen destination, and to the one being read.
-    if (cu && cu !== picked) system.jump(c, at, view.px(...cu.at), alpha(C.soft, 0.5), [3, 12]);
-    if (picked && X.jumping()) system.jump(c, at, view.px(...picked.at), C.route, [16, 12], S.mode === MODE.travel ? g.t : 0);
-    const order = items.map((it, i) => ({it, i})).sort((a, b) => (a.it.kind === 'beacon') - (b.it.kind === 'beacon'));
-    for (const {it, i} of order) {
-      const [x, y] = view.px(...it.at);
+    // Marks that would cover each other (or the reader) step aside on a thin leader.
+    const order = items.map((it, i) => { const [tx, ty] = view.px(...it.at); return {it, i, tx, ty, x: tx, y: ty}; }).sort((a, b) => (a.it.kind === 'beacon') - (b.it.kind === 'beacon'));
+    const big = order.filter((o) => o.it.kind !== 'beacon');
+    for (let n = 0; n < 6; n++) big.forEach((o, i) => {
+      const push = (x, y, min, ux, uy) => {
+        let dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy);
+        if (d >= min) return;
+        if (d < 3) { dx = ux; dy = uy; d = Math.hypot(dx, dy); }
+        o.x = x + dx / d * min; o.y = y + dy / d * min;
+      };
+      push(at[0], at[1], 48, -0.8, 0.5);
+      for (let j = 0; j < i; j++) push(big[j].x, big[j].y, 60, 0.35, 0.95);
+    });
+    const spotOf = (it) => { const o = order.find((q) => q.it === it); return [o.x, o.y]; };
+    if (cu && cu !== picked) system.jump(c, at, spotOf(cu), alpha(C.soft, 0.5), [3, 12]);
+    if (picked && X.jumping()) system.jump(c, at, spotOf(picked), C.route, [16, 12], S.mode === MODE.travel ? g.t : 0);
+    for (const {it, i, x, y, tx, ty} of order) {
       if (off(x, y)) continue;
+      if (Math.hypot(x - tx, y - ty) > 6) { c.strokeStyle = 'rgba(190,226,240,0.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y); c.stroke(); ui.circle(tx, ty, 4.5, C.text); }
       const small = it.kind === 'beacon' && view.k < 0.5;
       const r = small ? 11 : it.kind === 'beacon' ? 17 : 24;
       const on = hotItem(ui, i, x, y, Math.max(22, r)) || i === sel;
@@ -396,12 +423,11 @@ export function createMapApp(X) {
       if (on && i !== sel) tip(x, y, it.name, fmt(it.d));
       occ.push([x - r, y - r, x + r, y + r]);
     }
-    for (const {it, i} of order) {
-      const [x, y] = view.px(...it.at);
+    for (const {it, i, x, y} of order) {
       if (off(x, y, 0)) continue;
       const on = i === sel || (it === picked && X.jumping());
       if (it.kind === 'beacon' && !on && view.k < 0.62) continue;
-      label(ui, it.name, x, y, it.kind === 'beacon' ? 24 : 31, on ? C.cyan : it.kind === 'beacon' ? C.dim : C.text, {sides: {settlement: 'lud', outpost: 'dlr', station: 'rud', city_approach: 'dlr', belt_station: 'dlu'}[it.id] ?? 'rldu', force: on, weight: it.kind === 'beacon' ? 500 : 600});
+      label(ui, it.name, x, y, it.kind === 'beacon' ? 24 : 31, on ? C.cyan : it.kind === 'beacon' ? C.dim : C.text, {sides: {settlement: 'lud', outpost: 'dlr', station: 'rud', city_approach: 'dlr', belt_station: 'dlu'}[it.id] ?? 'rldu', force: on || it.kind !== 'beacon', weight: it.kind === 'beacon' ? 500 : 600});
     }
     me(ui, mine, null, 13);
   }
@@ -435,12 +461,13 @@ export function createMapApp(X) {
     const c = ui.ctx, s = scale(), t = g.t;
     surface.drawStill(ui, view, {layer: s === 'district' ? layer : 'traffic', here: here.place, y: here.feet, level: here.place ? surface.levelOf(here.place, here.place, here.feet) : 0, settled: !cam.pan && Math.abs(cam.k / cam.kT - 1) < 0.003, known: (m.data.roads ?? []).filter(m.roadKnown).length});
     const p = myPoint(), T0 = m.target;
+    mineAt(p);
     const tp = T0 ? (cam.base === 'district' ? T0.xz : T0.place === cam.base && T0.pos ? [T0.pos[0], T0.pos[2]] : null) : null;
     drawRoute(c, p, tp);
     const hits = [];
     items.forEach((it, i) => { const [x, y] = view.px(...pointOf(it)); if (!off(x, y)) hits.push([it, i, x, y]); });
     if (s === 'district') {
-      for (const [it, , x, y] of hits) occ.push([x - 26, y - 26, x + 26, y + 26]);
+      for (const [it, , x, y] of hits) { const r = it.kind === 'node' ? 26 : 20; occ.push([x - r, y - r, x + r, y + r]); }
       if (view.k > 0.14) roadNames(ui);
       for (const [it, i, x, y] of hits) {
         const node = it.kind === 'node', r = node ? 25 : 19;
@@ -631,9 +658,10 @@ export function createMapApp(X) {
       }
       const cardH = it ? cardHeight(it) : 0, lh = y + h - ly - (cardH ? cardH + 14 : 12);
       if (!items.length) ui.wrap(s === 'place' && filter !== 'all' ? `«${FILTERS.find((f) => f[0] === filter)[1]}»: здесь такого нет.` : 'Здесь нет отмеченных мест.', px, ly + 36, pw, T.xs, C.dim);
-      if (revealSel && sel >= 0) { ui.reveal('map', sel * ROW, ROW, lh); revealSel = false; }
+      const rh0 = s === 'system' ? ROW2 : ROW;
+      if (revealSel && sel >= 0) { ui.reveal('map', sel * rh0, rh0, lh); revealSel = false; }
       listRect = {x: x + 8, y: ly, w: w - 16, h: lh};
-      ui.list('map', x + 8, ly, w - 16, lh, items, ROW, (r, rx, ry, rw, rh, i) => row(ui, r, rx, ry, rw, rh, i));
+      ui.list('map', x + 8, ly, w - 16, lh, items, rh0, (r, rx, ry, rw, rh, i) => row(ui, r, rx, ry, rw, rh, i));
       if (it) card(ui, it, x + 12, y + h - cardH - 4, w - 24, cardH);
     });
   }
@@ -649,6 +677,11 @@ export function createMapApp(X) {
     icon(ui.ctx, it.icon, x + 32, y + h / 2, 31, isT ? C.route : on ? C.cyan : it.color, 1.9);
     const d = Number.isFinite(it.d) ? fmt(it.d) : '', dw = d ? ui.measure(d, T.xs, 500) + 14 : 0;
     ui.field(x, y, w - 62, h, () => {
+      if (h > ROW) {
+        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128});
+        ui.text(d, x + 60, y + 69, T.xs, C.dim, {weight: 500});
+        return;
+      }
       ui.text(it.count > 1 ? `${it.name} × ${it.count}` : it.name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 130 - dw});
       if (d) ui.text(d, x + w - 70, y + h / 2 + 11, T.xs, C.dim, {align: 'right', weight: 500});
     });
@@ -739,7 +772,13 @@ export function createMapApp(X) {
     look(); refresh();
     if (cam.base === 'district' && relief && !relief.ready) relief.step(30);
     const c = ui.ctx;
-    view.base = cam.base; view.cx = cam.cx; view.cz = cam.cz; view.k = cam.k; occ = [];
+    view.base = cam.base; view.cx = cam.cx; view.cz = cam.cz; view.k = cam.k;
+    // What lies over the map (the chips, the buttons, the strip, the layers, the scale) is taken for the labels.
+    const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
+    occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + 188]];
+    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + 644, RECT.y + 140]);
+    if (sc === 'district') occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]);
+    if (sc !== 'system') occ.push([R1 - 190, B1 - 62, R1, B1]);
     c.save(); c.beginPath(); c.rect(RECT.x, RECT.y, RECT.w, RECT.h); c.clip();
     ui.hot({id: 'map', ...RECT, onPress: () => { drag = {moved: 0}; }, hint: ''});
     if (cam.base === 'system') drawSystem(ui); else drawSurface(ui);

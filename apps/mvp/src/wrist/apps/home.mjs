@@ -2,6 +2,9 @@
 // last messages, standing with the organisations.
 import {C, T, icon, tone, alpha, dist as fmt, span, ago, groups, credits, cap1} from '../style.mjs';
 
+/** The long rank in one word, for the narrow strip. */
+const RANK_SHORT = {'под подозрением': 'подозрение', 'лицо компании': 'лицо'};
+
 export function createHomeApp(X) {
   const {m} = X;
   const L = 872, GAP = 20; // the left column
@@ -99,13 +102,13 @@ export function createHomeApp(X) {
       const ry = top - 2 + i * rh;
       ui.rect(x + 24, ry + rh / 2 - 11, 6, 22, o.color, 3);
       ui.text(o.short, x + 42, ry + rh / 2 + 10, T.xs, C.text, {weight: 550, max: 150});
-      const bx = x + 200, bw = 104, c0 = bx + bw * (300 / 1300);
+      const word = RANK_SHORT[o.rank] ?? o.rank, bx = x + 196, bw = Math.max(60, Math.min(130, w - 244 - ui.measure(word, T.xs, 600))), c0 = bx + bw * (300 / 1300);
       ui.rect(bx, ry + rh / 2 - 4, bw, 8, C.track, 4);
       const k = Math.max(-300, Math.min(1000, o.n)), xk = c0 + bw * (k / 1300);
       const col = o.n < -50 ? C.red : o.n >= 50 ? C.green : C.soft;
       ui.rect(Math.min(c0, xk), ry + rh / 2 - 4, Math.max(4, Math.abs(xk - c0)), 8, col, 3);
       ui.rect(c0 - 1.5, ry + rh / 2 - 9, 3, 18, C.dim);
-      ui.field(x, ry, w, rh, () => ui.text(o.rank, x + w - 24, ry + rh / 2 + 10, T.xs, col, {align: 'right', weight: 600, max: w - 340}));
+      ui.field(x, ry, w, rh, () => ui.text(word, x + w - 24, ry + rh / 2 + 10, T.xs, col, {align: 'right', weight: 600, max: w - 210}));
     });
   }
 

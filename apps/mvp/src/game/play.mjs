@@ -492,6 +492,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     const inSeat = g.seated || g.anim?.kind === 'sit';
     devices.visor.seated(inSeat);
     // Never over a screen: looking down at the MFDs fades the lines out.
+    devices.visor.dot(!devices.wrist.open);
     devices.visor.fade(devices.wrist.open ? 0 : inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1); // the band's own footer shows them
 
     // Quantum marker on the canopy.

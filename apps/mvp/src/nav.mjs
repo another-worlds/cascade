@@ -18,7 +18,7 @@ export function createNav({core, game, view, places, devices, work, region, sett
   const g = game.g, wrist = devices.wrist;
   wrist.attach({core, game, view, places, devices, work, region, settings});
   const m = wrist.model, map = wrist.map;
-  let routeT = 0;
+  let routeT = 0, taskT = -9;
 
   /** The place the body is in, or the place the ship stands at with the body aboard. */
   function placeNow() {
@@ -34,9 +34,28 @@ export function createNav({core, game, view, places, devices, work, region, sett
     get place() { return placeNow(); },
   };
 
+  /**
+   * The tracked task leads by itself: at every new step the band's target is
+   * the step's, unless the player leads somewhere else by hand. A target he
+   * cleared or reached comes back only with the next step.
+   */
+  function followTask() {
+    if (g.t - taskT < 0.5 && g.t >= taskT) return;
+    taskT = g.t;
+    const t = m.trackedTask(), on = t && t.group === 'active' && (t.src === 'story' || t.src === 'job');
+    const key = on ? `${t.id}|${t.now?.id ?? t.now?.text ?? ''}` : null;
+    if (key === m.autoKey) return;
+    const by = m.target?.task;
+    m.autoKey = key;
+    if (m.target && !by) return;
+    if (!on || !t.target) { if (by) map.clearTarget(true); return; }
+    map.setTarget({...t.target, task: t.id}, {quiet: true});
+  }
+
   /** Each frame: the band's messages, the way, the signs, arrival. */
   function step() {
     wrist.step();
+    followTask();
     const t = m.target;
     // The target follows the ship and the machines it stands for.
     if (t?.id === 'ship') { const S = game.ship; if (S.mode === MODE.landed) { t.xz = m.xz(S.pos); if (t.place && g.frames[t.place]) t.pos = g.frames[t.place].toLocal(S.pos); } }

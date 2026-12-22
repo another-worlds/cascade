@@ -17,6 +17,20 @@ export function createTasksApp(X) {
   const shown = () => list.filter((t) => (tab === 'done' ? t.group === 'done' || t.group === 'failed' : t.group === tab));
   const cur = () => list.find((t) => t.id === sel) ?? shown()[0] ?? null;
 
+  /** Take a story on the band: the core gives it as a board would. */
+  function take(t) {
+    const r = X.act('story_take', {story: t.raw.id, wrist: true});
+    if (!r?.ok) return;
+    follow(t, true); tab = 'active'; sel = t.id; refresh(true);
+    X.toast(`Взято: ${t.title}`, 'браслет ведёт к первому шагу');
+  }
+  function follow(t, quiet = false) {
+    m.tracked = t.id; m.autoKey = null;
+    if (t.src === 'story') m.R?.act?.('story_follow', {story: t.raw.id}, null, 0, {quiet: true});
+    if (!quiet) X.sfx('press');
+    X.dirty();
+  }
+
   function row(ui, t, x, y, w, h) {
     const on = cur()?.id === t.id, tracked = m.trackedTask(list)?.id === t.id && t.group === 'active';
     const hv = ui.hot({id: `task:${t.id}`, x, y: y + 4, w: w - 8, h: h - 8, onPress: () => { sel = t.id; X.panel.resetScroll('steps'); X.sfx('select'); X.dirty(); }, hint: 'открыть'});
@@ -27,7 +41,7 @@ export function createTasksApp(X) {
     ui.field(x, y, w - 8, h, () => {
       const pay = t.pay ? credits(t.pay) : '', pw = pay ? ui.measure(pay, T.xs, 600) + 20 : 0;
       ui.text(t.title, x + 78, y + 42, T.s, C.text, {weight: 600, max: w - 110});
-      ui.text(tracked ? 'Отслеживается' : [t.kind, t.org ? m.org(t.org).short : null].filter(Boolean).join(' · '), x + 78, y + 78, T.xs, tracked ? C.cyan : C.dim, {weight: 500, max: w - 110 - pw});
+      ui.text(tracked ? 'Отслеживается' : [t.kind, t.org ? m.org(t.org).short : null, t.minutes && t.group === 'open' ? `${t.minutes} мин` : null].filter(Boolean).join(' · '), x + 78, y + 78, T.xs, tracked ? C.cyan : C.dim, {weight: 500, max: w - 110 - pw});
       if (pay) ui.text(pay, x + w - 28, y + 78, T.xs, C.green, {align: 'right', weight: 600});
     });
   }
@@ -56,10 +70,12 @@ export function createTasksApp(X) {
       // Pay, standing, place, time: only what is known.
       const facts = [];
       if (t.pay) facts.push(['credit', 'Оплата', credits(t.pay), C.green]);
-      if (t.rep) facts.push(['law', 'Отношения', `${t.rep > 0 ? '+' : ''}${t.rep}`, t.rep > 0 ? C.green : C.red]);
+      const rep = typeof t.rep === 'number' ? (t.rep ? [[t.org, t.rep]] : []) : Object.entries(t.rep ?? {}).sort((a, b) => b[1] - a[1]);
+      if (rep.length) facts.push(['law', rep.length > 1 ? `и ещё ${rep.length - 1}` : 'Отношения', `${m.org(rep[0][0]).short} ${rep[0][1] > 0 ? '+' : '−'}${Math.abs(rep[0][1])}`, rep[0][1] > 0 ? C.green : C.red]);
       const d = t.target ? m.distTo(t.target) : null;
       if (t.target) facts.push(['pin', d !== null ? fmt(d) : 'Место', t.target.name, C.text]);
       if (Number.isFinite(t.until) && t.until > m.t) facts.push(['clock', 'Осталось', span(t.until - m.t), C.amber]);
+      if (t.minutes && t.group === 'open') facts.push(['clock', 'Займёт', `около ${t.minutes} мин`, C.text]);
       if (t.good) facts.push(['cargo', m.good(t.good).name, `${t.units} ${plural(t.units, 'единица', 'единицы', 'единиц')}`, C.text]);
       if (facts.length) {
         ly += 8;
@@ -85,12 +101,16 @@ export function createTasksApp(X) {
           }
         });
       }
-      const act = t.group === 'active', tracked = m.trackedTask(list)?.id === t.id;
+      const act = t.group === 'active', tracked = m.trackedTask(list)?.id === t.id, story = t.src === 'story';
+      const row = [];
+      if (story && t.group === 'open') row.push({id: 'task:take', w: 1.1, text: 'Взять', icon: 'check', main: true, onPress: () => take(t)});
+      if (act) row.push(tracked ? {id: 'task:map', w: 1.6, text: 'Показать на карте', main: true, onPress: () => X.go('map', {target: t.target}), off: !t.target} : {id: 'task:track', w: 1.4, text: 'Отслеживать', icon: 'target', main: true, onPress: () => follow(t)});
+      if (t.target && !(act && tracked)) row.push({id: 'task:map', w: 1.6, text: story && t.group === 'open' ? 'Где доска' : 'Показать на карте', icon: story ? 'map' : null, main: !act && !story, onPress: () => X.go('map', {target: t.target})});
+      if (t.target && (act || !story) && t.group !== 'done') row.push({id: 'task:lead', w: 1, text: m.target?.id === t.target.id ? 'Ведёт' : 'Вести', icon: 'route', disabled: m.target?.id === t.target.id, onPress: () => { if (act) follow(t); X.dev.map.setTarget({...t.target}); X.dirty(); }});
+      const live = row.filter((b) => !b.off), sum = live.reduce((a, b) => a + b.w, 0), gap = 14, unit = Math.min(210, (pw - gap * (live.length - 1)) / Math.max(1, sum));
       let bx = px;
-      if (t.target) { X.button(ui, {id: 'task:map', x: bx, y: by, w: 300, h: 56, text: 'Показать на карте', main: true, onPress: () => X.go('map', {target: t.target})}); bx += 314; }
-      if (t.target) { X.button(ui, {id: 'task:lead', x: bx, y: by, w: 170, h: 56, text: 'Вести', icon: 'route', onPress: () => { m.tracked = t.id; X.dev.map.setTarget({...t.target, id: t.target.id}); X.dirty(); }}); bx += 184; }
-      if (act) X.button(ui, {id: 'task:track', x: bx, y: by, w: 252, h: 56, text: tracked ? 'Отслеживается' : 'Отслеживать', disabled: tracked, onPress: () => { m.tracked = t.id; X.sfx('press'); X.dirty(); }});
-      else if (t.group === 'open' && !t.target) ui.text('Берут у доски или у человека: здесь только условия.', px, by + 38, T.xs, C.dim, {weight: 500, max: pw});
+      for (const b of live) { X.button(ui, {...b, x: bx, y: by, w: b.w * unit, h: 56}); bx += b.w * unit + gap; }
+      if (!live.length && t.group === 'open') ui.text('Берут у доски или у человека: здесь только условия.', px, by + 38, T.xs, C.dim, {weight: 500, max: pw});
     });
   }
 

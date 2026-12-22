@@ -5,12 +5,14 @@
 // reader's marks: the tracked task, which messages were read, the target.
 import {sub, len, dist, qrot} from '../game/math.mjs';
 import {MODE, MOON_C, R_M} from '../game/frames.mjs';
-import {credits, clock as clockOf, dist as fmt, plural} from './style.mjs';
+import {credits, clock as clockOf, dist as fmt, plural, cap1} from './style.mjs';
 
 const PLACE_NAME = {city: 'Город Каскад', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Посёлок «Купол»', outpost: 'Рудник «Рудный-7»'};
 const PLACE_SHORT = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол', outpost: 'Рудный-7'};
 /** The quantum destination of a place. */
 const DEST_OF = {city: 'city_approach', station: 'station', belt_station: 'belt_station', settlement: 'settlement', outpost: 'outpost'};
+/** What a point of use is called when it has no name of its own. */
+const POINT_NAME = {tap: 'Кран', shelf: 'Полка', table: 'Стол', locker: 'Шкафчик', bed: 'Койка', seat: 'Место', dock: 'Погрузка', loader: 'Погрузчик', park: 'Стоянка', face: 'Забой', intake: 'Приёмник', machine: 'Станок', stand: 'Стенд', hatch: 'Люк', door: 'Дверь', gate: 'Ворота', jobs: 'Доска нарядов', market: 'Рынок', vend: 'Автомат', forge: 'Верстак', law: 'Терминал порядка', contracts: 'Доска контрактов'};
 const EVENT_ICON = {raid: 'raid', shortage: 'warn', lost: 'truck', found: 'pin', captured: 'skull', freed: 'check', convoy: 'apc', price: 'market', broken: 'repair', fixed: 'check', law: 'law', pay: 'credit'};
 const EVENT_TONE = {raid: 'bad', shortage: 'warn', lost: 'bad', captured: 'bad', broken: 'warn', freed: 'ok', fixed: 'ok', found: 'info'};
 
@@ -126,18 +128,25 @@ export function createModel({core, game, work, region, places}) {
 
   // ---------------------------------------------------------------- targets
   /**
-   * A point the band can lead to, from what the core gives: {place?, spot?,
-   * node?, x?, z?, label}. Returns {id, name, place?, pos? (place-local),
-   * xz?, dest?} or null.
+   * A point the band can lead to, from what the core gives: {place, spot} |
+   * {place, terminal} | {car} | {node} | {x, z}, a label, and `at`, the point
+   * the core found itself (system). Returns {id, name, place?, pos?
+   * (place-local), xz?, dest?, car?} or null.
    */
-  m.resolve = (t) => {
-    if (!t) return null;
-    const out = {id: null, kind: t.kind ?? 'point', name: t.label ?? t.name ?? '', place: t.place ?? null, pos: null, xz: null, dest: null};
-    if (t.place && t.spot) {
+  m.resolve = (t, at = null) => {
+    if (!t && !at) return null;
+    t ??= {};
+    const out = {id: null, kind: t.kind ?? 'point', name: t.label ?? t.name ?? '', place: t.place ?? null, pos: null, xz: null, dest: null}, spot = t.spot ?? t.terminal;
+    if (t.place && spot) {
       const P = places[t.place];
-      const s = (P?.spots ?? []).find((x) => x.id === t.spot) ?? (P?.terminals ?? []).find((x) => x.id === t.spot) ?? (P?.pads ?? []).find((x) => x.id === t.spot);
-      if (s) { out.pos = (s.pos ?? s.center).slice(); out.id = `${t.place}:${t.spot}`; out.kind = s.kind ?? 'pad'; if (!out.name) out.name = s.name ?? ''; }
+      const s = (P?.spots ?? []).find((x) => x.id === spot) ?? (P?.terminals ?? []).find((x) => x.id === spot) ?? (P?.pads ?? []).find((x) => x.id === spot);
+      if (s) { out.pos = (s.pos ?? s.center).slice(); out.id = `${t.place}:${spot}`; out.kind = s.kind ?? 'pad'; if (!out.name) out.name = s.name ? cap1(s.name) : POINT_NAME[s.kind] ? `${POINT_NAME[s.kind]} · ${m.placeShort(t.place)}` : m.placeShort(t.place); }
     }
+    if (t.car) {
+      const v = m.vehicles().find((x) => x.id === t.car);
+      if (v?.xz) { out.xz = v.xz.slice(); out.car = t.car; out.kind = 'vehicle'; out.id = `v:${t.car}`; if (!out.name) out.name = v.name; }
+    }
+    if (at && !out.xz && !out.pos && R?.geo) out.xz = m.xz(at);
     if (Number.isFinite(t.x) && Number.isFinite(t.z)) out.xz = [t.x, t.z];
     const n = m.node(t.node ?? t.place);
     if (!out.xz && !out.pos && n) { out.xz = (n.gate ?? n.pos).slice(); out.node = n.id; out.id = n.id; if (!out.name) out.name = n.name; }
@@ -159,15 +168,28 @@ export function createModel({core, game, work, region, places}) {
   m.distTo = (t) => { const s = m.sysOf(t); return s ? dist(s, game.eyeWorld()) : null; };
 
   // ---------------------------------------------------------------- tasks
+  /** The nearest of the boards a story is handed out at. */
+  function boardOf(list) {
+    let best = null, bd = Infinity;
+    for (const place of list) {
+      const T = (places[place]?.terminals ?? []).find((x) => x.kind === 'jobs');
+      const t = m.resolve(T ? {place, terminal: T.id, label: `Доска нарядов · ${m.placeShort(place)}`} : {node: place});
+      const d = t ? m.distTo(t) ?? 1e12 : Infinity;
+      if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
   const STAT = {open: 'open', taken: 'active', accepted: 'active', active: 'active', done: 'done', failed: 'failed', offered: 'open', locked: 'locked', available: 'open', new: 'open'};
   m.tasks = () => {
     const out = [];
     for (const s of m.st.story?.list ?? []) {
       const group = STAT[s.status] ?? (s.id === m.st.story?.active ? 'active' : 'open');
-      if (group === 'locked') continue;
-      const now = (s.steps ?? []).find((x) => x.now) ?? (s.steps ?? []).find((x) => !x.done);
-      out.push({id: `story:${s.id}`, src: 'story', raw: s, group, icon: 'star', kind: 'История', title: s.title, text: s.text, org: s.org ?? null, pay: num(s.reward?.credits ?? s.reward), reward: typeof s.reward === 'string' ? s.reward : null, rep: s.rep ?? null,
-        steps: s.steps ?? [], now, target: m.resolve(now?.target), until: s.until ?? null});
+      // A story nobody hands out begins by itself: it is not on offer.
+      if (group === 'locked' || (group === 'open' && Array.isArray(s.boards) && !s.boards.length)) continue;
+      const now = group === 'active' ? (s.steps ?? []).find((x) => x.now) ?? (s.steps ?? []).find((x) => !x.done) : null;
+      const board = group === 'open' ? boardOf(s.boards ?? []) : null;
+      out.push({id: `story:${s.id}`, src: 'story', raw: s, group, icon: 'star', kind: 'История', title: s.title, text: s.text, org: s.org ?? null, pay: num(s.reward?.credits ?? s.reward), rep: s.reward?.rep ?? null, minutes: num(s.minutes), end: s.end ?? null, board,
+        steps: s.steps ?? [], now, target: group === 'active' ? m.resolve(now?.target, now?.at) : board, until: s.until ?? null});
     }
     for (const j of m.st.net?.jobs ?? []) {
       const now = (j.steps ?? []).find((x) => x.now) ?? (j.steps ?? []).find((x) => !x.done);
@@ -237,8 +259,8 @@ export function createModel({core, game, work, region, places}) {
       const n = e.node ? m.node(e.node) : null;
       push(`e:${e.id}`, {t: e.t ?? g.t, icon: EVENT_ICON[e.kind] ?? 'comm', tone: EVENT_TONE[e.kind] ?? 'info', text: e.text, who: n?.short ?? (e.road ? m.road(e.road)?.name : null) ?? 'Округ', at: Number.isFinite(e.x) ? {x: e.x, z: e.z, label: n?.short ?? m.road(e.road)?.name ?? 'Место события'} : n ? {node: n.id, label: n.name} : null, until: e.until, kind: e.kind}, first);
     }
-    for (const [i, l] of (W?.ledger ?? []).entries()) {
-      void i;
+    for (const s of m.st.story?.says ?? []) push(`s:${s.t}:${s.who}:${s.text}`, {t: s.t, icon: 'comm', tone: 'info', text: s.text, who: s.who, kind: 'say', task: s.story ? `story:${s.story}` : null}, first);
+    for (const l of W?.ledger ?? []) {
       push(`m:${l.t}:${l.credits}:${l.why}`, {t: l.t, icon: 'credit', tone: l.credits > 0 ? 'ok' : 'dim', text: `${l.credits > 0 ? '+' : '−'}${credits(Math.abs(l.credits))} · ${l.why}`, who: 'Счёт', kind: 'money', money: l.credits}, true);
     }
     for (const x of W?.qtLog?.log ?? []) {
@@ -252,7 +274,7 @@ export function createModel({core, game, work, region, places}) {
       const nowText = (it.steps ?? []).find((x) => x.now)?.text ?? null;
       const cur = `${it.status}|${nowText}`;
       if (was !== undefined && was !== cur) {
-        const target = m.resolve((it.steps ?? []).find((x) => x.now)?.target);
+        const step = (it.steps ?? []).find((x) => x.now), target = m.resolve(step?.target, step?.at);
         if (it.status === 'done') push(`${k}:done`, {t: g.t, icon: 'check', tone: 'ok', text: `Выполнено: ${it.title}`, who: src === 'story' ? 'История' : 'Работа', kind: 'task', task: k});
         else if (it.status === 'failed') push(`${k}:failed`, {t: g.t, icon: 'cross', tone: 'bad', text: `Сорвано: ${it.title}`, who: src === 'story' ? 'История' : 'Работа', kind: 'task', task: k});
         else if (nowText) push(`${k}:${nowText}`, {t: g.t, icon: 'tasks', tone: 'info', text: nowText, who: it.title, kind: 'task', task: k, at: target ? {place: target.place ?? undefined, x: target.xz?.[0], z: target.xz?.[1], label: target.name} : null});
@@ -286,7 +308,7 @@ export function createModel({core, game, work, region, places}) {
     const spec = m.data.vehicles?.[v.kind] ?? {};
     const xz = Number.isFinite(v.x) ? [v.x, v.z] : v.pos && R ? m.xz(v.pos) : null;
     const mine = v.owner === 'player' || v.rented === true || v.rented === 'player' || v.mine === true;
-    return {...v, spec, name: v.name ?? spec.name ?? v.kind, xz, mine, icon: v.kind};
+    return {...v, spec, name: cap1(v.name ?? spec.name ?? v.kind), xz, mine, icon: v.kind};
   });
   m.sub3 = sub;
   return m;

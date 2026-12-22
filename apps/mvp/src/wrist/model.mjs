@@ -16,7 +16,7 @@ const PX_W = 1256, PX_H = 785;
 export const PANEL_W = PX_W * PX, PANEL_H = PX_H * PX;
 /** The panel's middle in frame pixels from the centre of the view (right, up). */
 const OFF = [26, 62];
-const CURVE = 1.55; // radius of its bend, m
+const CURVE = 3.0; // radius of its bend, m
 export const FACE_W = 420, FACE_H = 264;
 
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
@@ -174,7 +174,7 @@ export function buildBand(panelCanvas) {
       const d = Math.min(1, Math.hypot(dx, dy));
       const a = Math.pow(1 - d, 2.2);
       const i = (y * w + x) * 4;
-      img.data[i] = 88; img.data[i + 1] = 217; img.data[i + 2] = 255; img.data[i + 3] = Math.round(a * 74);
+      img.data[i] = 88; img.data[i + 1] = 217; img.data[i + 2] = 255; img.data[i + 3] = Math.round(a * 46);
     }
     h.putImageData(img, 0, 0);
   });
