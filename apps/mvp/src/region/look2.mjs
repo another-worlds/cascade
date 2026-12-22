@@ -5,10 +5,11 @@
 // place is one material and a few meshes.
 //
 //   LOOKS2[id]            whether this file draws the place
-//   buildLook2(id, P)     the same answer as places.mjs's buildRegionPlace
+//   buildLook2(id, P)     the same answer as pieces.mjs's Look gives: {group,
+//                         colliders, anchors, doors, people, look, update, dispose}
 //   JUMPS                 good points of view for the debugger's list
 import * as THREE from 'three';
-import {navLights, FONT} from '../places.mjs';
+import {navLights, placeUniforms, FONT} from '../places.mjs';
 import {glowTexture} from '../outpost.mjs';
 import {makePeople} from '../people.mjs';
 import {LOOKS, dressed} from './looks/index.mjs';
@@ -195,19 +196,42 @@ function glassOf(list) {
 const FIGURE = {смотрительница: 'woman', водитель: 'coat', механик: 'mechanic', торговец: 'coat', кассир: 'clerk', повар: 'stoker', старатель: 'docker', начальник: 'coat', дежурный: 'clerk', барыга: 'woman', хакерша: 'traveller', стрелок: 'coat', кашеварка: 'woman', мастер: 'mechanic', 'хозяин гаража': 'coat'};
 /** Outside everybody wears a suit: the figure under it. */
 const suitOf = (figure) => `${['docker', 'mechanic', 'stoker', 'woman'].includes(figure) ? figure : 'mechanic'}+suit`;
-/** People of a place's spots: {stand, walk} for makePeople, with the look's own additions. */
-function peopleOf(P, B) {
-  const stand = [], floors = new Map();
+/**
+ * The people of a place's spots and of the look's own walks. The answer is the
+ * one of pieces.mjs: {byId, show(id, on), update(t, eye)}; a part that draws
+ * somebody itself hides ours by show(id, false).
+ */
+function peopleOf(P, B, root, light) {
+  const floors = new Map(), byId = {}, crowd = [];
+  const at = (y) => { const k = y.toFixed(3); if (!floors.has(k)) floors.set(k, {y, stand: [], walk: [], of: [], ofWalk: []}); return floors.get(k); };
   for (const s of P.spots ?? []) {
-    if ((s.kind !== 'npc' && s.kind !== 'guard') || B.noPeople?.has(s.id)) continue;
-    const y = s.pose === 'sit' ? s.pos[1] + 0.3 * (B.up ?? 0) : s.pos[1] + (B.up ?? 0), k = y.toFixed(3);
-    const own = B.figures?.[s.id] ?? FIGURE[s.role] ?? (s.kind === 'guard' ? 'stoker' : undefined), fig = s.suit ? suitOf(own) : own;
-    if (!floors.has(k)) floors.set(k, {y, stand: [], walk: []});
-    floors.get(k).stand.push([s.pos[0], s.pos[2], s.yaw * Math.PI / 180, s.pose ?? 'stand', fig]);
-    stand.push(s.id);
+    if ((s.kind !== 'npc' && s.kind !== 'guard') || s.unseen || B.noPeople?.has(s.id)) continue;
+    const f = at(s.pose === 'sit' ? s.pos[1] + 0.3 * (B.up ?? 0) : s.pos[1] + (B.up ?? 0));
+    const own = s.figure ?? B.figures?.[s.id] ?? FIGURE[s.role] ?? (s.kind === 'guard' ? 'stoker' : undefined), fig = s.suit ? suitOf(own) : own, a = (s.yaw ?? 0) * Math.PI / 180;
+    // One who walks goes along his way of the data, or five metres to where he looks, and back.
+    const way = s.patrol ?? (s.pose === 'walk' ? [[s.pos[0], s.pos[2]], [s.pos[0] - Math.sin(a) * 5, s.pos[2] - Math.cos(a) * 5]] : null);
+    if (way) { f.walk.push({a: way[0], b: way[1], n: 1, v: 1.1, figure: fig}); f.ofWalk.push(s); } else { f.stand.push([s.pos[0], s.pos[2], a, s.pose ?? 'stand', fig]); f.of.push(s); }
   }
-  for (const w of (B.walks ?? []).map((q) => (q.suit ? {...q, figure: suitOf(q.figure)} : q))) { const k = (w.y ?? 0).toFixed(2); if (!floors.has(k)) floors.set(k, {y: w.y ?? 0, stand: [], walk: []}); floors.get(k).walk.push(w); }
-  return [...floors.values()];
+  for (const w of B.walks ?? []) at(w.y ?? 0).walk.push(w.suit ? {...w, figure: suitOf(w.figure)} : w);
+  for (const f of floors.values()) {
+    const c = makePeople(f, root, {y: f.y, light});
+    if (!c) continue;
+    crowd.push(c);
+    f.of.forEach((s, i) => { byId[s.id] = {spot: s, person: c.list[i], y: f.y}; });
+    f.ofWalk.forEach((s, i) => { byId[s.id] = {spot: s, person: c.list[f.stand.length + i], y: f.y}; });
+  }
+  return {
+    byId, root,
+    show(id, on) {
+      const b = byId[id];
+      if (!b) return false;
+      const p = b.person; b.off = !on;
+      // Far away: the figure's own way or place is kept for the day he comes back.
+      if (p.way) { p.kept ??= p.way; p.way = on ? p.kept : {...p.kept, a: [1e6, 1e6], b: [1e6, 1e6 + p.L]}; } else if (!on) { p.kept ??= p.x; p.x = 1e6; } else if (p.kept !== undefined) p.x = p.kept;
+      return true;
+    },
+    update(t, eye) { for (const c of crowd) c.update(t, eye); },
+  };
 }
 /** The baked light where somebody stands: the nearest points of the bake. */
 function lightAt(id) {
@@ -223,8 +247,73 @@ function lightAt(id) {
     }
     if (!w) return null;
     const l = Math.hypot(...d) / w, s = (c[0] + c[1] + c[2]) / w || 1;
-    return {c: c.map((v) => v / w * 1.15), d: d.map((v) => v / w / Math.max(1e-4, l) * Math.min(0.75, l / s)), sun: sun / w > 0.5 ? 1 : 0};
+    // Beside a lamp a figure must not burn out: a soft shoulder over 0.9.
+    const top = Math.max(...c) / w * 1.15, dim = top > 0.9 ? (0.9 + 0.9 * (1 - Math.exp(-(top - 0.9) / 1.6))) / top : 1;
+    return {c: c.map((v) => v / w * 1.15 * dim), d: d.map((v) => v / w / Math.max(1e-4, l) * Math.min(0.75, l / s)), sun: sun / w > 0.5 ? 1 : 0};
   };
+}
+
+// ---------- doors ----------
+
+const clamp = (v) => Math.min(1, Math.max(0, v));
+/**
+ * The doors of a place, with the interface of pieces.mjs: byId[id] = {id, spot,
+ * k: 0 shut … 1 open, lock, hold}. `lock` keeps it shut, `hold` 'open' | 'shut'
+ * orders it, the two doors of an airlock (`pair`) are never open together. The
+ * leaves move in the shader, what stops bodies moves with them, the lamp over
+ * a door says whether it lets you in.
+ */
+function doorsOf(B, P, u, root, colliders) {
+  const byId = {}, spots = Object.fromEntries((P.spots ?? []).map((s) => [s.id, s]));
+  const all = B.doors.map((b, i) => {
+    const s = spots[b.id], ax = s.axis === 'x' ? 0 : 2, nx = 2 - ax;
+    const d = {id: s.id, spot: s, ax, nx, w: s.max[ax] - s.min[ax], h: s.max[1] - s.min[1], c: s.min.map((v, a) => (v + s.max[a]) / 2), k: 0, lock: s.lock ?? null, hold: null, pair: s.pair ?? null, i, faces: b.faces, col: {type: 'box', min: s.min.slice(), max: s.max.slice(), id: `${s.id}_leaf`}, colour: -1};
+    colliders.push(d.col);
+    return (byId[s.id] = d);
+  });
+  if (!all.length) return {byId, step() {}};
+  for (const d of all) d.pair = d.pair ? byId[d.pair] ?? null : null;
+  const M = new THREE.Matrix4(), q = new THREE.Color(), lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.036, 0.014), new THREE.MeshBasicMaterial({color: 0xffffff}), all.length * 2);
+  lamps.name = 'look:door-lamps'; lamps.frustumCulled = false; lamps.userData.keep = lamps.userData.noCast = true;
+  const TONES = [[2.4, 0.16, 0.08], [0.2, 1.9, 0.75], [2.2, 1.1, 0.1]];
+  const show = (d) => {
+    // Red: locked. Green: come in. Yellow: wait, the other door of the lock is open.
+    const v = d.lock || d.hold === 'shut' ? 0 : d.k > 0.05 || !(d.pair && d.pair.k > 0.05) ? 1 : 2;
+    if (v === d.colour) return;
+    d.colour = v;
+    for (const f of [0, 1]) lamps.setColorAt(d.i * 2 + f, q.setRGB(...TONES[v]));
+    lamps.instanceColor.needsUpdate = true;
+  };
+  for (const d of all) {
+    for (const f of [0, 1]) { const p = d.c.slice(); p[1] = d.spot.max[1] + 0.05; p[d.nx] = d.faces[f] + (f ? 0.007 : -0.007); M.makeRotationY(d.ax === 0 ? 0 : Math.PI / 2); M.setPosition(...p); lamps.setMatrixAt(d.i * 2 + f, M); }
+    show(d);
+  }
+  root.add(lamps);
+  const across = (d, e) => Math.abs(e[d.nx] - d.c[d.nx]), along = (d, e) => Math.max(0, Math.abs(e[d.ax] - d.c[d.ax]) - d.w / 2);
+  const step = (dt, eye) => {
+    for (const d of all) {
+      const big = d.w > 3, up = eye[1] - d.spot.min[1], on = up > -0.5 && up < d.h + 1.5;
+      let want = on && across(d, eye) < (big ? 7 : 2.3) && along(d, eye) < (big ? 2.5 : 1.1);
+      if (d.pair && on) {
+        // In the chamber the door he is at opens, then the other one.
+        const a = across(d, eye), b = across(d.pair, eye), L = Math.abs(d.c[d.nx] - d.pair.c[d.nx]);
+        if (a < L && b < L && along(d, eye) < 2) { if (a < 0.85) d.last = d.pair.last = d.id; want = d.last === d.id ? a < 0.85 : d.last ? b >= 0.85 : a < b; }
+      }
+      if (d.lock || d.hold === 'shut') want = false;
+      if (d.hold === 'open') want = true;
+      if (want && d.pair && d.pair.k > 0.02 && d.k < 0.02) want = false;
+      // Nobody is shut in the way.
+      if (!want && d.k > 0.02 && on && across(d, eye) < 0.55 && along(d, eye) < 0.15) want = true;
+      const k = clamp(d.k + (want ? 1 : -1) * dt / (big ? 1.6 : 0.42));
+      if (k !== d.k) {
+        if (d.k === 0 || (d.k === 1 && !want)) B.onDoor?.(d, want);
+        d.k = k; u.doors[d.i] = k * k * (3 - 2 * k);
+        const open = k > 0.62; d.col.min[1] = open ? -999 : d.spot.min[1]; d.col.max[1] = open ? -998 : d.spot.max[1];
+      }
+      show(d);
+    }
+  };
+  return {byId, step};
 }
 
 // ---------- the place ----------
@@ -267,17 +356,17 @@ export function buildLook2(id, P) {
     colliders.push({type: 'floor', min: [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], max: [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2], y: p.center[1], id: p.id});
   }
   for (const t of P.terminals ?? []) {
-    const f = t.facing, fl = t.floor ?? 0, back = t.wall ? -0.3 : -0.42, w = [Math.abs(f[2]) * 0.55, Math.abs(f[0]) * 0.55];
+    const f = t.facing, fl = t.floor ?? 0, back = t.wall ? -0.3 : -0.42, w = [Math.abs(f[2]) * 0.72, Math.abs(f[0]) * 0.72];
     const a = [t.pos[0] + f[0] * back, t.pos[2] + f[2] * back], b = [t.pos[0] - f[0] * 0.05, t.pos[2] - f[2] * 0.05];
     colliders.push({type: 'box', min: [Math.min(a[0], b[0]) - w[0], fl, Math.min(a[1], b[1]) - w[1]], max: [Math.max(a[0], b[0]) + w[0], fl + 2.2, Math.max(a[1], b[1]) + w[1]], id: t.id + '_kiosk'});
     anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), screen: {center: t.pos.map((v, i) => v + f[i] * 0.008), normal: f.slice(), size: SCREEN.slice()}, kiosk: {light: t.pos.map((v, i) => v + f[i] * 0.9 + (i === 1 ? 0.6 : 0)), sign: null}});
   }
 
   // ----- people
-  const crowd = peopleOf(P, B).map((d) => makePeople(d, detail, {y: d.y, light: lightAt(id)})).filter(Boolean);
+  const people = peopleOf(P, B, detail, lightAt(id));
 
-  // ----- doors: they open when somebody is near, a locked one stays shut
-  const open = B.doors.map(() => 0), want = B.doors.map(() => 0);
+  // ----- doors
+  const doors = doorsOf(B, P, u, detail, colliders);
   let time = 0;
   const p = new THREE.Vector3();
   const update = (dt, eye) => {
@@ -288,18 +377,32 @@ export function buildLook2(id, P) {
     u.eye.set(eye[0], eye[1], eye[2]);
     p.copy(u.eye);
     for (const q of meshes) q.m.visible = q.box.distanceToPoint(p) < q.near;
-    B.doors.forEach((d, i) => {
-      const dx = eye[0] - d.p[0], dy = eye[1] - 0.6 - d.p[1], dz = eye[2] - d.p[2], r = d.big ? 7 : 2.3;
-      want[i] = !d.lock && Math.abs(dy) < 2.4 && dx * dx + dz * dz < r * r ? 1 : 0;
-      open[i] += Math.max(-dt * 1.7, Math.min(dt * (d.big ? 0.7 : 2.4), want[i] - open[i]));
-      const k = open[i];
-      u.doors[i] = k * k * (3 - 2 * k);
-    });
+    doors.step(dt, eye);
     for (const s of spins) s.m.rotation[s.axis] = time * s.v;
-    for (const c of crowd) c.update(time, eye);
+    people.update(placeUniforms.uTime.value, eye);
     for (const f of B.tick) f(dt, time, eye);
   };
-  return {group, colliders, anchors, update, dispose() {}, doors: B.doors.map((d, i) => ({...d, get open() { return open[i]; }})), look: B};
+  return {group, colliders, anchors, doors: doors.byId, people, look: B, update, dispose() {}};
 }
 
-export const JUMPS = [];
+const view = (id, label, place, x, z, look) => ({id: `look-${id}`, label, group: 'district', at: {place, x, z, look}});
+export const JUMPS = [
+  view('inn-front', 'Ночлежка «У шлюза»: у дверей', 'hostel', 4, 12, [1.9, 1.8, 4.8]),
+  view('inn-bunks', 'Ночлежка «У шлюза»: спальня', 'hostel', -6.4, 2.2, [-0.6, 0.9, -1.6]),
+  view('inn-common', 'Ночлежка «У шлюза»: общая комната', 'hostel', 2.0, 3.7, [4.6, 0.9, -3.4]),
+  view('garrison-gate', '«Кордон»: ворота и вышка', 'garrison', 3, 60, [-14, 8, 10]),
+  view('garrison-yard', '«Кордон»: двор', 'garrison', 6, 24, [-10, 3, -21]),
+  view('garrison-duty', '«Кордон»: дежурная часть', 'garrison', -4, -26.4, [-11, 1.2, -31.5]),
+  view('garrison-mess', '«Кордон»: столовая', 'garrison', -15.6, -26.2, [-28, 0.9, -32.4]),
+  view('camp-gate', '«Семь ветров»: въезд, семь флагов', 'camp', 2, 44, [-4, 4.5, -16]),
+  view('camp-fire', '«Семь ветров»: у грелки', 'camp', -1, 2, [-6.2, 1.1, -7]),
+  view('camp-mess', '«Семь ветров»: кают-компания', 'camp', -8.6, -16.6, [-17.6, 0.8, -22.6]),
+  view('camp-veins', '«Семь ветров»: забои', 'camp', -27, -37, [-33, 1.8, -46]),
+  view('raiders-gate', '«Ржавая»: рёбра корабля над лощиной', 'raiders', 4, 44, [-4, 7, -20]),
+  view('raiders-hold', '«Ржавая»: трюм, скупка', 'raiders', -10.4, -32, [-21, 0.9, -41]),
+  view('raiders-den', '«Ржавая»: кубрик', 'raiders', -28.4, -36.6, [-40, 0.8, -39]),
+  view('garage-front', 'Гараж «Колесо»: с дороги', 'garage', -4, 24, [0.6, 3.4, -6]),
+  view('garage-corner', 'Гараж «Колесо»: верстак и аренда', 'garage', 6, 1, [13.4, 0.9, -5.4]),
+  view('relay-foot', 'Ретранслятор: у подножия мачты', 'relay', 4, 26, [0, 11, 0]),
+  view('relay-box', 'Ретранслятор: щит связи', 'relay', 0.6, 2.6, [0, 1.5, -0.8]),
+];

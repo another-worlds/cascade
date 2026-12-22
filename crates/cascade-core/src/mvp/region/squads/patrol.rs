@@ -26,6 +26,16 @@ impl World {
         if self.region.person.eyes.is_none() {
             return;
         }
+        self.patrols_make();
+        for k in 0..self.region.squads.patrols.len() {
+            let mut p = self.region.squads.patrols[k].clone();
+            self.patrol_step(k, &mut p);
+            self.region.squads.patrols[k] = p;
+        }
+    }
+
+    /// The patrols of the data, not on the road yet.
+    fn patrols_make(&mut self) {
         let t = self.t;
         if self.region.squads.patrols.is_empty() {
             let list = self
@@ -44,11 +54,6 @@ impl World {
                 })
                 .collect();
             self.region.squads.patrols = list;
-        }
-        for k in 0..self.region.squads.patrols.len() {
-            let mut p = self.region.squads.patrols[k].clone();
-            self.patrol_step(k, &mut p);
-            self.region.squads.patrols[k] = p;
         }
     }
 
@@ -250,13 +255,17 @@ impl World {
         if m.phase != Phase::GiveUp {
             return Err("он ещё не сдался".into());
         }
+        if m.disarmed {
+            return Err("он уже без оружия".into());
+        }
         let far = dist(m.pos, p);
         if far > 2.8 {
             return Err(format!("далеко: {far:.1} м"));
         }
         let name = m.name.clone();
         let side = self.region.squads.groups[k].side;
-        self.region.squads.groups[k].men[n].phase = Phase::Gone;
+        // He stays where he kneels: the patrol picks him up when nobody looks.
+        self.region.squads.groups[k].men[n].disarmed = true;
         self.fact("squad_disarm", json!({"group": id, "n": n, "name": name}));
         if side == super::Side::Rust {
             self.law_rep("garrison", 12, "сдан живым");
@@ -291,7 +300,7 @@ impl World {
     /// The debugger: a patrol that comes to the player along his road.
     pub(super) fn patrol_near(&mut self, road: &str, at: f64) -> Option<[f64; 2]> {
         self.region.squads.patrols.clear();
-        self.patrols_tick(0.0);
+        self.patrols_make();
         let i = self.region.roads.index(road)?;
         let r = &self.region.roads.list[i];
         let (from, to) = (r.pose(at - 230.0), r.pose(at));

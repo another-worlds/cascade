@@ -137,6 +137,8 @@ const styles = {
     K.set({c: ORANGE, r: 0.45}).cyl([x1 - 0.17, y0 + 0.86, cz], [x1 - 0.02, y0 + 0.86, cz], 0.52, 0.44, 28); for (const e of [-1, 1]) K.set({c: 0x3a4148, r: 0.55, m: 0.3}).box([lerp(xm, x1, e < 0 ? 0.3 : 0.75) - 0.08, y0 + 0.16, cz - 0.5], [lerp(xm, x1, e < 0 ? 0.3 : 0.75) + 0.08, y0 + 0.5, cz + 0.5], {bevel: 0.02});
     shade(B, s, 0.5, 0.6);
   },
+  /** A plain wall in the shell's colours. */
+  pr_wall(B, s, K) { K.set({c: 0x8d969d, r: 0.7, p: PAT.panel, q: 0}).box([s.min[0], YARD_Y, s.min[2]], s.max, {bevel: 0.03, step: 1.5}); K.set({c: 0x59636b, r: 0.6}).box([s.min[0] - 0.01, YARD_Y, s.min[2] - 0.01], [s.max[0] + 0.01, 0.5, s.max[2] + 0.01], {bevel: 0.02}); },
   // ----- the rock's own pieces
   pr_rubble(B, s, K) { boulder(K, s.min, s.max, {rho: 0.45, bump: 0.26, step: 0.45, paints: ROCK, faces: 'NSEW'}); const R = rng((s.seed ?? 1) * 97), [x0, y0, z0] = s.min, [x1, , z1] = s.max, e = x0 < -64 ? x1 : x0, q = x0 < -64 ? 1 : -1; for (let i = 0; i < 5; i++) { const r = 0.1 + R() * 0.14, z = i % 2 ? z0 - 0.1 - R() * 0.5 : z1 + 0.1 + R() * 0.5, x = e - q * (0.2 + R() * 0.9); boulder(K, [x - r, y0 - 0.05, z - r], [x + r, y0 + r, z + r], {rho: r * 0.6, bump: 0.05, step: 0.2, paints: ROCK}); } },
   pr_step(B, s, K) { boulder(K, s.min, s.max, {rho: 0.07, bump: 0.05, flat: true, step: 0.34, paints: ROCK, faces: 'NSEWT'}); },
@@ -194,18 +196,21 @@ function sitter(K, x, y, z, yaw) {
 function oldWorking(B, K) {
   const light = makeLight(LANTERNS.map((l) => ({...l, i: l.i * 1})), {amb: [0.0105, 0.011, 0.012]});
   K.in(light, 'in');
-  const c = [-65, -61], y = [O, O + 3], deep = [O - 4, O + 3], T = {ax: 'z', c, r: 0.9, bump: 0.17, paints: ROCK, ground: DIRT};
+  const c = [-65, -61], y = [O, O + 3], deep = [O - 4, O + 3], T = {ax: 'z', c, r: 0.9, bump: 0.2, step: 0.48, paints: ROCK, ground: DIRT};
   const holes = (id, side, ax, s, at) => B.holesOn(ax, s, at, B.rooms[id], {inside: true});
-  const t1 = tunnel(K, {...T, s: [-34, -14], y}), pit = tunnel(K, {...T, s: [-14, -8], y: deep}), t2 = tunnel(K, {...T, s: [-8, 2], y}), led = tunnel(K, {...T, s: [2, 11], y: deep});
-  const t3 = tunnel(K, {...T, s: [11, 31], y, holes: [{part: 'lo', s: [19, 22], y: [O, O + 2.2]}, {part: 'hi', s: [28, 31], y: [O, O + 2.2]}]});
+  // The miners painted on flat places of the wall.
+  const flat = (part, s, h = 0.5, v = O + 1.5, e = 0.3) => ({min: [part === 'lo' ? -65.5 : -61.5, v - e, s - h], max: [part === 'lo' ? -64.5 : -60.5, v + e, s + h], w: 0.45});
+  const flatX = (part, s, h = 0.5, z = part === 'lo' ? 28 : 31, v = O + 1.5, e = 0.3) => ({min: [s - h, v - e, z - 0.5], max: [s + h, v + e, z + 0.5], w: 0.45});
+  const t1 = tunnel(K, {...T, s: [-34, -14], y, calm: [flat('lo', -29.4), flat('hi', -22.6), flat('hi', -17.3, 0.7)]}), pit = tunnel(K, {...T, s: [-14, -8], y: deep}), t2 = tunnel(K, {...T, s: [-8, 2], y, calm: [flat('hi', -3.4)]}), led = tunnel(K, {...T, s: [2, 11], y: deep, calm: [flat('hi', 6.5, 4.4, O + 1.42, 0.08)]});
+  const t3 = tunnel(K, {...T, s: [11, 31], y, calm: [flat('hi', 14.9, 0.4, O + 1.6), flat('hi', 19.4), flat('lo', 18, 0.25)], holes: [{part: 'lo', s: [19, 22], y: [O, O + 2.2]}, {part: 'hi', s: [28, 31], y: [O, O + 2.2]}]});
   for (const [z, s] of [[-14, 1], [-8, -1], [2, 1], [11, -1]]) wall(K, {ax: 2, s, c: z, u: c, v: [O - 4, O], bump: 0.05, paints: ROCK});
   wall(K, {ax: 2, s: 1, c: -34, u: c, v: y, holes: holes('old_way_1', 'N', 2, -1, -34), paints: ROCK}); wall(K, {ax: 2, s: -1, c: 31, u: c, v: y, paints: ROCK});
-  const dead = tunnel(K, {ax: 'x', s: [-80, -65.3], c: [19, 22], y: [O, O + 2.8], r: 0.75, bump: 0.15, paints: ROCK, ground: DIRT}); wall(K, {ax: 0, s: 1, c: -80, u: [19, 22], v: [O, O + 2.8], paints: ROCK});
-  const t4 = tunnel(K, {ax: 'x', s: [-60.7, -6.6], c: [28, 31], y, r: 0.8, bump: 0.15, paints: ROCK, ground: DIRT}); const h4 = holes('old_way_4', 'E', 0, 1, -6.6); wall(K, {ax: 0, s: -1, c: -6.6, u: [28, 31], v: y, holes: h4, paints: ROCK});
+  const dead = tunnel(K, {ax: 'x', s: [-80, -65.3], c: [19, 22], y: [O, O + 2.8], r: 0.75, bump: 0.18, step: 0.48, paints: ROCK, ground: DIRT, calm: [flatX('lo', -76.4, 1.2, 19, O + 1.27, 0.16)]}); wall(K, {ax: 0, s: 1, c: -80, u: [19, 22], v: [O, O + 2.8], paints: ROCK});
+  const t4 = tunnel(K, {ax: 'x', s: [-60.7, -6.6], c: [28, 31], y, r: 0.8, bump: 0.18, step: 0.5, paints: ROCK, ground: DIRT, calm: [flatX('hi', -57.4), flatX('lo', -41), flatX('hi', -19)]}); const h4 = holes('old_way_4', 'E', 0, 1, -6.6); wall(K, {ax: 0, s: -1, c: -6.6, u: [28, 31], v: y, holes: h4, paints: ROCK});
   for (const h of holes('old_way_1', 'N', 2, -1, -34)) B.frame(2, 1, -34, h, light, 'in', 0x59636b); for (const h of h4) B.frame(0, -1, -6.6, h, light, 'in', 0x59636b);
   // Rails from the lock to the hall, torn at the drops; the arches that still stand.
   const X = -63.05; rails(K, {from: -33.3, to: -14.05, c: X, y: O, hang: [0, 1]}); rails(K, {from: -7.95, to: 1.95, c: X, y: O, hang: [1, 1]}); rails(K, {from: 11.05, to: 28.9, c: X, y: O, hang: [1, 0]}); rails(K, {ax: 'x', from: -60.6, to: -7.2, c: 29.5, y: O});
-  K.set({c: 0x565f67, r: 0.55, m: 0.45}); for (const z of [-32, -26.4, -20.2, -15.2, -6.2, 0.6, 12.3, 18, 25.2]) arch(K, {c, y, r: 0.9}, z, {d: 0.11}); for (let x = -56; x < -8; x += 7.2) arch(K, {ax: 'x', c: [28, 31], y, r: 0.8}, x, {d: 0.11}); for (const x of [-77, -70.5]) arch(K, {ax: 'x', c: [19, 22], y: [O, O + 2.8], r: 0.75}, x, {d: 0.11});
+  K.set({c: 0x565f67, r: 0.55, m: 0.45}); for (const z of [-32, -26.4, -20.2, -15.2, -6.2, 0.6, 12.3, 18, 25.2]) arch(K, {c, y, r: 0.9}, z, {d: 0.21, t: 0.06}); for (let x = -56; x < -8; x += 7.2) arch(K, {ax: 'x', c: [28, 31], y, r: 0.8}, x, {d: 0.21, t: 0.06}); for (const x of [-77, -70.5]) arch(K, {ax: 'x', c: [19, 22], y: [O, O + 2.8], r: 0.75}, x, {d: 0.21, t: 0.06});
   // A cable along the left wall over the ledge: something to hold.
   K.set({c: 0x8b959d, r: 0.4, m: 0.6}); for (let z = 1.2; z < 11.4; z += 1.7) K.cyl([-61, O + 1.05, z], [-61.2, O + 1.05, z], 0.012, 0.012, 6); K.tube([[-61.19, O + 1.06, 1.2], [-61.19, O + 1.02, 3.8], [-61.19, O + 1.03, 6.4], [-61.19, O + 1.0, 9], [-61.19, O + 1.06, 11.4]], 0.011, 6);
   for (const l of LANTERNS.slice(0, 6)) lantern(K, l);
@@ -244,9 +249,9 @@ function mine(B, K, id, zs, o) {
   const r = B.rooms[id], light = r.light, c = [r.min[0], r.max[0]], z = [r.min[2], r.max[2]], y = [r.min[1], r.max[1]], P = B.P;
   K.in(light, 'in');
   const calm = P.spots.filter((s) => s.kind === 'face' && s.pos[0] >= c[0] - 0.1 && s.pos[0] <= c[1] + 0.1 && s.pos[2] > z[0] && s.pos[2] < z[1]).map((s) => ({min: [s.pos[0] - 0.4, s.pos[1] - 1.1, s.pos[2] - 1.45], max: [s.pos[0] + 0.4, s.pos[1] + 1.1, s.pos[2] + 1.45], w: 0.7}));
-  const t = tunnel(K, {ax: 'z', s: z, c, y, r: 1.4, rf: 0.25, bump: 0.27, floor: 0.02, step: 0.62, paints: o.rock, ground: DIRT, calm});
+  const t = tunnel(K, {ax: 'z', s: z, c, y, r: 1.4, rf: 0.25, bump: 0.3, floor: 0.02, step: 0.55, paints: o.rock, ground: DIRT, calm});
   for (const [s, at] of [[-1, z[0]], [1, z[1]]]) { const holes = B.holesOn(2, s, at, r, {inside: true}); wall(K, {ax: 2, s: -s, c: at, u: c, v: y, holes, bump: 0.24, paints: o.rock}); for (const h of holes) B.frame(2, -s, at, h, light, 'in', B.T.accent); }
-  K.set({c: 0x59636b, r: 0.5, m: 0.45}); for (const q of zs) arch(K, {c, y, r: 1.4}, q, {d: 0.13, t: 0.075, seg: 10});
+  K.set({c: 0x59636b, r: 0.5, m: 0.45}); for (const q of zs) arch(K, {c, y, r: 1.4}, q, {d: 0.33, t: 0.085, seg: 10});
   // Lamps on a cable down the middle.
   for (const l of r.lamps) {
     const [x, h, q] = l.p; K.set({c: 0x2b3137, r: 0.55, m: 0.3}).box([x - 0.12, h + 0.03, q - 0.72], [x + 0.12, h + 0.12, q + 0.72], {bevel: 0.02, faces: 'NSEWTB'}); for (const e of [-0.6, 0.6]) K.cyl([x, h + 0.12, q + e], [x, y[1], q + e], 0.012, 0.012, 6);
@@ -321,7 +326,42 @@ function yard(B, K) {
   K.set({c: 0xc9d2d8, r: 0.8}); for (const x of [-18.7, -13.3, -24.1]) K.box([x - 0.06, YARD_Y, 24.6], [x + 0.06, y, 31.4], {faces: 'T'});
 }
 
+/** The steps from the hall of the carts up to the office: a slanting way between rock, a lamp over every landing. */
+function shaft(B, K) {
+  const x0 = 24.6, x1 = 27.4, z0 = 25.36, z1 = 5.2, up = (F - O) / 20.16, fl = (z) => (z > z0 ? O : Math.min(F, O + (z0 - z) * up)), H = 2.72;
+  const lamps = [24, 19, 14, 9].map((z) => ({p: [26, fl(z) + H - 0.1, z], c: [1, 0.9, 0.74], i: 1.15, r: 9})), light = makeLight(lamps, {amb: [0.05, 0.05, 0.05]});
+  K.in(light, 'in');
+  const zs = [26]; for (let z = z0; z > z1 + 0.2; z -= 0.72) zs.push(z); zs.push(z1);
+  const rows = [[0, 0.12, {c: 0x23282d, r: 0.6}], [0.12, 1.12, {c: 0x59666b, r: 0.5, p: PAT.panel, q: 1}], [1.12, 1.19, {c: BLUE, r: 0.45}], [1.19, H, {c: 0x9aa09f, r: 0.65, p: PAT.panel, q: 7}]];
+  for (let i = 0; i + 1 < zs.length; i++) {
+    const [a, b] = [zs[i], zs[i + 1]], ya = fl(a), yb = fl(b);
+    for (const [x, n] of [[x0, 1], [x1, -1]]) for (const [h0, h1, paint] of rows) { K.set(paint); const hs = h1 - h0 > 1 ? [h0, (h0 + h1) / 2, h1] : [h0, h1]; for (let j = 0; j + 1 < hs.length; j++) K.quad([[x, ya + hs[j] - (h0 ? 0 : 0.5), a], [x, yb + hs[j] - (h0 ? 0 : 0.5), b], [x, yb + hs[j + 1], b], [x, ya + hs[j + 1], a]], [n, 0, 0]); }
+    K.set({c: 0x767b7d, r: 0.85, p: PAT.panel, q: 6}); for (const [u, v] of [[x0, 26], [26, x1]]) K.quad([[u, ya + H, a], [v, ya + H, a], [v, yb + H, b], [u, yb + H, b]], [0, -1, 0]);
+    K.set({c: 0x1b1f23, r: 0.9}).quad([[x0, ya - (ya > O ? 0.42 : 0.002), a], [x1, ya - (ya > O ? 0.42 : 0.002), a], [x1, yb - (yb > O ? 0.42 : 0.002), b], [x0, yb - (yb > O ? 0.42 : 0.002), b]], [0, 1, 0]);
+  }
+  // Its ends: a lintel over the foot, the office's door in the last wall.
+  K.set({c: 0x767b7d, r: 0.8}).quad([[x0, O + H, 26], [x1, O + H, 26], [x1, O + 3, 26], [x0, O + 3, 26]], [0, 0, 1]);
+  K.set({c: 0x9aa09f, r: 0.65, p: PAT.panel, q: 7}); for (const [u, v, y0, y1] of [[x0, 25.2, F - 0.3, F + H], [26.8, x1, F - 0.3, F + H], [25.2, 26.8, F + 2.3, F + H]]) K.quad([[u, y0, z1], [v, y0, z1], [v, y1, z1], [u, y1, z1]], [0, 0, 1]);
+  for (const l of lamps) { const [x, y, z] = l.p; K.set({c: 0x2b3137, r: 0.5, m: 0.3}).slab([x, y + 0.06, z], [1.1, 0.07, 0.2], {pitch: -Math.atan(up)}); K.set({c: 0xfff0d2, g: 2.6}).slab([x, y + 0.015, z], [1.0, 0.03, 0.13], {pitch: -Math.atan(up)}); }
+  K.set({c: 0x6c7882, r: 0.4, m: 0.5}); for (const [u, h, q] of [[24.68, 2.5, 0.055], [24.68, 2.34, 0.04]]) K.tube([[u, O + h, 26], [u, fl(z0) + h, z0], [u, F + h, z1 + 0.02]], q, 10, {joint: 3});
+}
+/** The lamps of the yard: a pool of light before every outer door, down the wall, on the ways of the carts. */
+function yardLamps(B) {
+  for (const s of B.P.spots ?? []) if (s.kind === 'door') { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!B.roomAt([p[0], s.min[1] + 1, p[2]], 0.2) && s.min[1] > -0.5) B.lamp(p, 1.6, {r: 9}); }
+  for (const x of [-45, -32, -19, 19, 32, 45]) { B.lamp([x, 5.3, 48.2], 2.2, {c: DAY, r: 12, d: [0, -1, 0]}); B.lamp([x, 5.3, -54.2], 2.2, {c: DAY, r: 12, d: [0, -1, 0]}); }
+  for (const z of [-42, -28, -14, 0, 14, 28]) for (const x of [-50.2, 50.2]) B.lamp([x, 5.3, z], 2.2, {c: DAY, r: 12, d: [0, -1, 0]});
+  for (const x of [-5, 0, 5]) B.lamp([x, 7.5, 49], 3.2, {c: DAY, r: 16, d: [0, -1, 0]});
+}
+/** Openings that are no doors: what is inside them is drawn here. */
+const RAW = new Set(['well', 'shaft', 'crawl']);
+function ownPrison(id, P, B) {
+  const f = B.openings;
+  B.openings = function () { const all = this.opens; this.opens = all.filter((o) => !RAW.has(o.as)); f.call(this); this.opens = all; };
+  B.drawAll();
+}
+
 function dressPrison(B, K) {
+  shaft(B, K);
   oldWorking(B, K); crawlAndWell(B, K);
   const t = mine(B, K, 'gallery', [-18.2, -14.6, -9.1, -3.1, 3.7, 9.9, 14.9], {rock: ROCK, lamp: 0xfff0d8});
   // The gallery's own: a walkway, a duct from the air machine, pipes, the numbers of the faces.
@@ -351,6 +391,7 @@ register({
   themes: {
     prison: {
       shell: 0x8f979d, shell2: 0x596168, trim: 0x252a2f, accent: ORANGE, second: 0xe0b43a, wall: 0xaeb6bb, wall2: 0x6d7880, floor: 0x5a6066, ceil: 0x6f777d, screen: 0x0e2a34, blanket: 0x8a5a34,
+      lamps: yardLamps,
       shells: {under: {skip: true}, old: {skip: true}, up: {skip: true}, hut_under: {skip: true}, stairwell: {skip: true}, gatehouse: {line: true}},
       rooms: {
         old_way_1: old, old_pit: old, old_way_2: old, old_ledge: old, old_way_3: old, old_dead_end: old, old_way_4: old,
@@ -362,7 +403,7 @@ register({
         gallery: {level: 0.24, amb: 0.3, ao: 0.3, lamp: [1, 0.9, 0.76], lamps: () => row(-27, L + 3.42, MINE), skip: true},
         far_vein: {level: 0.2, amb: 0.3, ao: 0.3, lamp: [0.8, 0.92, 1], lamps: () => row(-27, L + 3.42, FAR), skip: true},
         far_lock: {level: 0.4}, old_lock: {level: 0.1, amb: 0.5, lamp: [1, 0.5, 0.3], wall: bands(0x434b52, 0x6d3a22, 0x59636b, {h: 0.9}), floor: {c: 0x3b4248, r: 0.6, m: 0.3, p: PAT.grate}, ceil: {c: 0x343b41, r: 0.8}},
-        haulage: {level: 0.2, amb: 0.22, lamp: [1, 0.86, 0.66], lamps: () => [[-2.6, 30.4], [8, 30], [18, 30.4]].map(([x, z]) => ({p: [x, O + 4.52, z], i: 1, r: 11, d: [0, -1, 0]})), wall: bands(0x4c555c, 0xe0b43a, 0x858d92, {h: 1.4}), floor: {c: 0x4b4f52, r: 0.6, p: PAT.pave, q: 1}, ceil: {c: 0x4a5056, r: 0.85, p: PAT.rib, q: 1}},
+        haulage: {level: 0.34, amb: 0.3, lamp: [1, 0.86, 0.66], lamps: () => [[-2.6, 30.4], [8, 30], [18, 30.4]].map(([x, z]) => ({p: [x, O + 4.52, z], i: 1, r: 11, d: [0, -1, 0]})), wall: bands(0x4c555c, 0xe0b43a, 0x858d92, {h: 1.4}), floor: {c: 0x4b4f52, r: 0.6, p: PAT.pave, q: 1}, ceil: {c: 0x4a5056, r: 0.85, p: PAT.rib, q: 1}},
         foot: {...GUARD, level: 0.22}, office: {...GUARD, level: 0.24, lamp: [1, 0.86, 0.66], extra: () => [{p: [23.25, F + 1.2, -0.94], c: [1, 0.84, 0.6], i: 0.75, r: 5}]}, hut_steps: {...GUARD, level: 0.2}, hut_room: {...GUARD, level: 0.28},
       },
     },
@@ -371,5 +412,6 @@ register({
       rooms: {stash_room: {level: 0.4, lamp: [1, 0.8, 0.56], spacing: 4.6}, stash_store: {level: 0.3, lamp: [1, 0.8, 0.56]}},
     },
   },
+  own: {prison: ownPrison},
   dress: {prison: dressPrison, stash: dressStash},
 });

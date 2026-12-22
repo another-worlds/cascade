@@ -24,7 +24,7 @@ export function boardPage(R, K) {
     for (const s of st.story?.list ?? []) {
       if (!(s.boards ?? []).some((b) => here.has(b)) || s.status === 'locked') continue;
       const rep = Object.entries(s.reward?.rep ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
-      out.push({key: `s:${s.id}`, kind: 'story', rank: s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
+      out.push({key: `s:${s.id}`, kind: 'story', rank: s.status === 'done' ? 9 : 0, title: s.title, org: s.org, text: s.text, pay: s.reward?.credits ?? 0, rep: rep ? [rep[0], rep[1]] : null, minutes: s.minutes, status: s.asks ? 'open' : s.status === 'active' ? 'active' : s.status === 'done' ? 'done' : 'open', steps: s.steps,
         take: () => { const r = R.act('story_take', {story: s.id}, sys(t), 2.8, {quiet: true}); if (r.ok) say(t, `Взято: ${s.title}. Браслет поведёт`); return r; }});
     }
     for (const part of PARTS) for (const j of st[part]?.jobs ?? []) {

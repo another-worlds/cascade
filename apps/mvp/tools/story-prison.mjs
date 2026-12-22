@@ -13,13 +13,17 @@
 // the page draws. Checks: the way ends as the story says, every act was within
 // reach (BODY-2), the sum of all accounts is 0, no errors on the page.
 //
-// Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|serve] [--shots=0] [--from=JUMP]
+//   parts   every part of the escape from its own start of the debugger
+//
+// Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|serve|parts] [--shots=0] [--from=JUMP] [--node]
+//   --node   without a browser and pictures (tools/node-page.mjs), faster than the clock
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/story-prison.json.
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
 import {launchBrowser} from './browser.mjs';
+import {openNodePage} from './node-page.mjs';
 
 const args = process.argv.slice(2);
 const [build, out] = args.filter((a) => !a.startsWith('--'));
@@ -36,7 +40,7 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await launchBrowser();
+const browser = opt.node ? null : await launchBrowser();
 const report = {bot: 'story-prison', ways: {}, errors: [], page: []};
 const wall = Date.now();
 let page, way, shots = 0;
@@ -49,7 +53,7 @@ async function step(name, fn, arg) {
   return r.v;
 }
 async function shot(name) {
-  if (opt.shots === '0' && !name.startsWith('stop')) return;
+  if (page.node || (opt.shots === '0' && !name.startsWith('stop'))) return;
   await page.evaluate(() => __mvp.settle(6));
   await page.screenshot({path: join(out, `${way}-${String(++shots).padStart(2, '0')}-${name}.png`)});
 }
@@ -87,8 +91,11 @@ function install() {
       if (!t) stop(`no ${kind} lies here`);
       B.eyes(t.pos);
       B.key('KeyE', 0.1); go(1.0);
+      let by = 'hand';
+      // Where the hands do not take things yet (region/hands.mjs), the core does it at the same reach.
+      if (!B.has(kind)) { by = 'core'; const r = R.act('thing_take', {thing: t.id}, t.pos, 2.5, {quiet: true}); if (!r.ok) stop(`${kind}: ${r.reason}`); go(0.3); }
       if (!B.has(kind)) stop(`${kind} not taken at ${d(t.pos).toFixed(2)} m, the visor says ${JSON.stringify(R.prompt?.())}`);
-      return {name: t.name, d: +d(t.pos).toFixed(2)};
+      return {name: t.name, d: +d(t.pos).toFixed(2), by};
     },
     all: () => { const p = R.st.person; return [p.hand, p.hands, p.sling, p.hip, ...(p.belt ?? []), ...(p.back?.items ?? []), ...(p.pack?.items ?? (Array.isArray(p.pack) ? p.pack : []))].filter((x) => x?.kind); },
     has: (kind) => B.all().some((x) => x.kind === kind),
@@ -110,6 +117,8 @@ function install() {
 /* eslint-enable no-undef */
 
 async function open(jump) {
+  // Without a browser one page serves every start: the debugger begins a new world.
+  if (opt.node) { if (!page) { page = await openNodePage(build); report.page = page.errors; await page.evaluate(install); } return start(jump); }
   await page?.close();
   page = await browser.newPage({viewport: {width: 1920, height: 1080}});
   await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
@@ -118,29 +127,38 @@ async function open(jump) {
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
   await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
   await page.evaluate(install);
+  await start(jump);
+}
+async function start(jump) {
   await step(`start ${jump}`, (B, j) => { const r = B.M.debug.jump(j); B.go(0.6); B.R.refresh(); B.g.toast = null; return {ok: r?.ok ?? true, ...B.where()}; }, jump);
 }
 const L = -8, O = -13;
 
 const ORDER = ['cell', 'grate', 'tunnel', 'office', 'yard', 'stash'];
-async function escape() {
-  const from = opt.from ?? 'cell', k = ORDER.indexOf(from);
+/** The escape from one of its starts to the end; `one`: only to the next start. */
+async function escape(from = opt.from ?? 'cell', one = false) {
+  const k = ORDER.indexOf(from), on = (i) => (one ? i === k : i >= k);
   await open(`prison-${from}`);
   const t0 = await page.evaluate(() => __mvp.game.g.t);
-  if (k < 1) {
+  if (on(0)) {
     await shot('cell');
     await step('to the desk', (B) => { B.walk([[-33.3, -41.4], [-33.3, -38.1], [-24, -38.1], [-24, -35], [-15.4, -33]]); B.look([-12.3, -6.55, -33]); return {left_s: B.S().left_s, day: B.S().day}; });
     await shot('desk');
     await step('a cup of water', (B) => {
       B.walk([[-24, -34], [-27.6, -33], [-28.8, -31.6]]);
-      const c = B.take('cup');
+      const own = B.all().find((x) => x.kind === 'cup'), c = own ? {own: own.name} : B.take('cup');
       B.walk([[-28.4, -33.6], [-34.6, -34]]);
       B.look([-36, -6.75, -34]); B.go(0.3);
-      const ml = () => B.R.st.person.hand?.ml ?? B.R.st.person.hands?.ml ?? 0;
+      const cup = () => B.all().find((x) => x.kind === 'cup'), ml = () => cup()?.ml ?? 0;
       let by = 'hand';
       B.M.input({KeyE: true}); B.go(3); B.M.input({KeyE: false}); B.go(0.2);
-      // Until the taps answer to the hand (region/rest.mjs, things.mjs) the core pours by itself.
-      if (ml() < 200) { by = 'core'; const id = (B.R.st.person.hand ?? B.R.st.person.hands)?.id; for (let i = 0; i < 80 && ml() < 200; i++) { const r = B.R.act('thing_fill', {place: 'prison', spot: 'prison_tap', thing: id, dt: 0.1}, B.g.frames.prison.toSys([-36, -6.9, -34]), 2.6, {quiet: true}); if (!r.ok) B.stop(`the tap: ${r.reason}`); B.go(0.1); } }
+      // Where the hands do not answer to the tap yet, the core pours by itself.
+      if (ml() < 200) {
+        by = 'core';
+        const at = B.g.frames.prison.toSys([-36, -6.9, -34]);
+        if (B.R.st.person.hand?.id !== cup().id) B.R.act('thing_draw', {thing: cup().id}, null, 2.6, {quiet: true});
+        for (let i = 0; i < 80 && ml() < 200; i++) { const r = B.R.act('thing_fill', {place: 'prison', spot: 'prison_tap', thing: cup().id}, at, 2.6, {quiet: true}); if (!r.ok) B.stop(`the tap: ${r.reason}`); B.go(0.1); }
+      }
       if (ml() < 200) B.stop(`the cup holds ${ml()} ml`);
       return {cup: c, by, ml: ml()};
     });
@@ -154,7 +172,7 @@ async function escape() {
     await shot('hint');
     await step('to the grate', (B) => { B.walk([[-40.6, -39.6], [-44.5, -39.1]]); B.look([-46, -7.3, -39.2]); return {pump: B.S().pump}; });
   }
-  if (k <= 1) {
+  if (on(1)) {
     await step('the pump roars', (B) => { B.look([-46, -7.3, -39.2]); return {waited: B.until(() => B.S().pump.loud, 40, 'the pump')}; });
     await shot('grate');
     await step('three screws and the grate', (B) => ({held_s: B.holdE(() => B.S().grate.open, 80, 'the grate'), alarm: B.S().alarm}));
@@ -164,7 +182,7 @@ async function escape() {
       return {crouch: B.g.crouch, ...B.where()};
     });
     await shot('crawl');
-    await step('the well', (B) => { B.walk([[-60.4, -39.1], [-62.5, -39.1]]); B.until(() => B.g.body.ground && B.g.body.pos[1] < -12.5, 12, 'the bottom'); if (B.g.crouch) B.key('KeyC'); B.go(0.4); return B.where(); });
+    await step('the well', (B) => { B.walk([[-60.4, -39.1], [-62.5, -39.1]]); B.until(() => B.g.body.grounded && B.g.body.pos[1] < -12.5, 12, 'the bottom'); if (B.g.crouch) B.key('KeyC'); B.go(0.4); return B.where(); });
     await shot('well');
     await step('the old lock', (B) => {
       B.walk([[-62.5, -38.2], [-62.5, -35.6]]);
@@ -173,14 +191,14 @@ async function escape() {
     });
     await step('to the gap', (B) => { B.go(1.2); B.walk([[-62.5, -33.4], [-63, -30], [-63, -22]]); B.look([-63, -11.8, -8]); return {air_s: B.R.st.person.air_s, ...B.where()}; });
   }
-  if (k <= 2) {
+  if (on(2)) {
     await shot('tunnel');
     await step('the jump', (B) => {
       B.look([-63, -12.2, 0]);
       B.M.input({KeyW: true, ShiftLeft: true});
       B.until(() => B.g.body.pos[2] > -14.5, 6, 'the run');
       B.M.input({Space: true}); B.go(0.1); B.M.input({Space: false});
-      B.until(() => B.g.body.ground || B.g.body.pos[1] < -14, 6, 'the landing');
+      B.until(() => B.g.body.grounded || B.g.body.pos[1] < -14, 6, 'the landing');
       B.M.input({KeyW: false, ShiftLeft: false}); B.go(0.3);
       if (B.g.body.pos[1] < -13.6) B.stop('fell into the gap');
       return B.where();
@@ -200,23 +218,23 @@ async function escape() {
     await step('behind his back', (B) => {
       const q = () => B.S().guards.find((x) => x.id === 'guard_haulage');
       // He walks away: in, and behind the first cart.
-      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] > 4 && a.v > 0 && Math.sin(a.yaw * Math.PI / 180) < -0.5; }, 60, 'his back');
+      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] > 4 && a.v > 0 && Math.sin(a.yaw) < -0.5; }, 60, 'his back');
       B.walk([[-5, 29.5], [-4.4, 24.6], [-1, 24.3]], {tol: 0.2});
       B.key('KeyC');
       // He comes back and passes.
-      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] < 1.5 && Math.sin(a.yaw * Math.PI / 180) > 0.5; }, 60, 'he passes');
+      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] < 1.5 && Math.sin(a.yaw) > 0.5; }, 60, 'he passes');
       B.key('KeyC');
       B.walk([[8, 24], [15.4, 24.2], [20, 27.6], [24, 28.6]], {tol: 0.3});
       return {alarm: B.S().alarm, guard: q().duty, meter: q().meter, ...B.where()};
     });
     await step('up the steps', (B) => { B.walk([[26, 27.4], [26, 4.4], [25.4, 1]], {tol: 0.2}); return B.where(); });
   }
-  if (k <= 3) {
+  if (on(3)) {
     await shot('office');
     await step('the card', (B) => { B.walk([[24.6, 0.2]], {tol: 0.15}); return B.take('keycard'); });
     await step('to the yard', (B) => { B.walk([[26, -2.6], [26, -5], [26, -13.2], [25.2, -13.4]], {tol: 0.15}); B.until(() => B.R.view.built.prison.doors.hut_door.k > 0.8, 8, 'the door'); return {card: B.S().card, ...B.where()}; });
   }
-  if (k <= 4) {
+  if (on(4)) {
     await step('the yard', (B) => {
       const run = (pts) => B.walk(pts, {tol: 0.4, run: true}), beam = () => B.R.prison.W.beamAt();
       B.walk([[22.4, -13.4]], {tol: 0.2});
@@ -230,15 +248,17 @@ async function escape() {
       return {alarm: B.S().alarm, light: B.S().light, ...B.where()};
     });
   }
-  if (k <= 4) {
+  if (on(4)) {
     await shot('rover');
     await step('into the rover', (B) => {
-      const c = B.R.vehicles.byId('v_rover3');
-      B.until(() => !c.locked && !B.R.vehicles.byId('v_rover3').locked, 6, 'the lock of the rover');
-      const r = B.enter ? B.enter(c) : B.R.vehicles.enter('v_rover3', 0);
-      B.go(2.5);
-      if (!B.R.vehicles.riding) B.stop(`not in the seat: ${JSON.stringify(r)}`);
-      return {riding: !!B.R.vehicles.riding};
+      const V = B.R.vehicles, c = V.byId('v_rover3'), door = V.toSys(c, V.handle(c, 0)), at = V.toSys(c, c.def.seats[0].exit), p = B.g.frame.toLocal(at);
+      B.walk([[p[0], p[2]]], {tol: 0.3});
+      B.eyes(door);
+      B.until(() => !(c.flags & V.FLAG.locked), 6, 'the lock of the rover');
+      const visor = B.R.prompt();
+      B.key('KeyE'); B.go(2.5);
+      if (!V.riding) B.stop(`not in the seat: ${JSON.stringify(visor)}`);
+      return {riding: V.riding.id, visor};
     });
     await step('through the gate and away', (B) => {
       B.R.vehicles.autoTo({place: 'stash', spot: 'park_1'}, {speed: 21, safe: false});
@@ -251,6 +271,7 @@ async function escape() {
     await step('to the stash', (B) => { const t = B.until(() => B.R.vehicles.auto?.done, 400, 'the way'); B.R.vehicles.leave(); B.go(2.5); return {t, ...B.where()}; });
     await step('in', (B) => { B.walk([{frame: 'stash', p: [-2, 0, 0]}, {frame: 'stash', p: [-2, 0, -6.6]}, {frame: 'stash', p: [-2, 0, -10.4]}, {frame: 'stash', p: [-5, 0, -14]}, {frame: 'stash', p: [-6.2, 0, -18.1]}], {tol: 0.25}); return B.where(); });
   }
+  if (!on(5)) return;
   await shot('stash');
   await step('the register', (B) => {
     const n = [];
@@ -299,18 +320,23 @@ for (way of WAYS) {
   shots = 0;
   report.ways[way] = {steps: [], checks: {}};
   try {
-    await (way === 'serve' ? serve() : escape());
+    if (way === 'parts') {
+      // Every part of the escape from its own start: all that is broken in one run.
+      const bad = [];
+      for (const from of opt.from ? opt.from.split(',') : ORDER) try { console.log(`  · ${from}`); await escape(from, true); } catch (e) { bad.push(`${from}: ${String(e.message ?? e).split('\n')[0]}`); }
+      if (bad.length) throw new Error(bad.join('\n'));
+    } else await (way === 'serve' ? serve() : escape());
     const far = await page.evaluate(() => window.__bot.reach());
     check('every accepted act was within reach (BODY-2)', !far.length, far);
     const sum = await page.evaluate(() => JSON.parse(__mvp.core.state()).money_sum);
     check('the sum of all accounts is 0', sum === 0, sum);
-  } catch (e) { check('the bot came to its end', false, String(e.message ?? e).split('\n').slice(0, 4)); }
+  } catch (e) { check('the bot came to its end', false, String(e.message ?? e).split('\n').slice(0, 8)); }
 }
 way = WAYS[0];
 check('no errors on the page', !report.page.length, report.page.slice(0, 6));
 report.pass = !report.errors.length;
 await writeFile(join(out, 'story-prison.json'), JSON.stringify(report, null, 1));
-await browser.close();
+await browser?.close();
 server.close();
 console.log(report.pass ? 'PASS' : 'FAILED', `${((Date.now() - wall) / 1000).toFixed(0)} s`, JSON.stringify(Object.fromEntries(Object.entries(report.ways).map(([k, v]) => [k, v.game_s]))));
 process.exit(report.pass ? 0 : 1);

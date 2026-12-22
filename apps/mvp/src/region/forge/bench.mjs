@@ -12,11 +12,12 @@ const PI = Math.PI, D = PI / 180;
 /** The zero of a weapon in the vice and of a module on its tray. */
 export const G0 = [68.38, 1.2, -44.86], M0 = [68.38, 0.985, -44.95];
 const TOP = 0.96, PLANE = G0[0];
-/** Where a part lies on the mat until it is taken: [x, z, roll]. */
+/** Where a part lies on the mat until it is taken: the middle of its outline, how it lies. */
 const REST = {
-  body: [68.1, -45.62, -90], barrel: [68.06, -45.12, 0], muzzle: [68.06, -44.78, 0], coil: [68.08, -44.42, 0], cell: [68.07, -44.12, -90], sight: [68.07, -43.84, 0],
-  case: [68.13, -45.62, 0], core: [68.09, -44.44, 0], board: [68.06, -44.12, 0], cover: [68.13, -43.66, 0],
+  body: [68.27, -45.6, -90], barrel: [68.24, -44.46, 0], muzzle: [68.4, -43.78, 0], coil: [68.13, -44.14, 0], cell: [68.12, -43.86, -90], sight: [68.13, -43.56, 0],
+  case: [68.27, -45.62, 0], core: [68.2, -44.4, 0], board: [68.13, -44.06, 0], cover: [68.26, -43.66, 0],
 };
+const MAT = {x0: 67.95, x1: 68.86, z0: -45.95, z1: -43.37, px: 760};
 const HOPPER = [68.06, 1.14, -46.17], BUTTON = [68.1, 1.32, -46.17], OUTLET = [68.55, 1.08, -45.86], CHUTE = [68.62, 1.1, -43.12], CHAMBER = [68.55, 1.13, -46.72];
 const BINS = {metal: [68.62, 1.98, -46.86], alloy: [68.62, 1.98, -46.54], crystal: [68.62, 1.98, -46.22]};
 const SHOULDER = [68.82, 2.04], LINK = 0.66, PARK = [68.7, 1.8, -43.3], ARM_BTN = [68.9, 1.36, -43.62];
@@ -56,6 +57,10 @@ export function createBench(R) {
   const wall = plate(0.94, 0.5, 1128, 600), mach = plate(0.26, 0.17, 520, 340), price = plate(0.96, 0.13, 1152, 156);
   wall.mesh.position.set(...SCREEN); mach.mesh.position.set(68.1105, 1.56, -46.17); price.mesh.position.set(68.538, 1.885, -46.54);
   for (const s of [wall, mach, price]) { s.mesh.rotation.y = -PI / 2; root.add(s.mesh); }
+  const mat = plate(MAT.z1 - MAT.z0, MAT.x1 - MAT.x0, Math.round((MAT.z1 - MAT.z0) * MAT.px), Math.round((MAT.x1 - MAT.x0) * MAT.px));
+  mat.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
+  mat.mesh.position.set((MAT.x0 + MAT.x1) / 2, TOP + 0.0012, (MAT.z0 + MAT.z1) / 2);
+  mat.mesh.material.transparent = true; mat.mesh.material.depthWrite = false; mat.mesh.renderOrder = 1; root.add(mat.mesh);
 
   // What moves.
   const mesh = (geo, mat = solid()) => { const m = new THREE.Mesh(geo, mat); root.add(m); return m; };
@@ -100,9 +105,13 @@ export function createBench(R) {
   const isUp = (id) => data.parts[id].shape === 'cover';
   function seatPos(o, id) { const b = base(o), s = seatOf(data, o.parts.map((p) => p.id), id); return [b[0] + s[0], b[1] + s[1], b[2] + s[2]]; }
   function fixPos(o, id, i) { const b = base(o), s = fixAt(data, o.parts.map((p) => p.id), id, i); return [b[0] + s[0], b[1] + s[1], b[2] + s[2]]; }
+  /** How a part lies on the mat: its pose and its outline (the middle, half sizes, the turn). */
   function restOf(p) {
-    const r = REST[p.slot] ?? [68.08, -44.4, 0], bb = partGeo(p.id, data.parts[p.id], {own: p.own, label: labelOf()}).boundingBox;
-    return {p: [r[0], TOP + 0.004 + (r[2] ? bb.max.x : -bb.min.y), r[1]], yaw: data.parts[p.id].turn ?? 0, roll: r[2]};
+    const r = REST[p.slot] ?? [68.1, -44.4, 0], bb = partGeo(p.id, data.parts[p.id]).boundingBox, yaw = data.parts[p.id].turn ?? 0, k = r[2] ? 1 : 0;
+    // On its side (roll −90): the old y looks along x, the old −x up.
+    const x = k ? [bb.min.y, bb.max.y] : [bb.min.x, bb.max.x], y0 = k ? -bb.max.x : bb.min.y, z = [bb.min.z, bb.max.z];
+    const mx = (x[0] + x[1]) / 2, mz = (z[0] + z[1]) / 2, c = Math.cos(yaw * D), n = Math.sin(yaw * D);
+    return {p: [r[0] - (mx * c + mz * n), TOP + 0.004 - y0, r[1] - (mz * c - mx * n)], yaw, roll: r[2], at: [r[0], r[1]], half: [(x[1] - x[0]) / 2, (z[1] - z[0]) / 2]};
   }
   const labelOf = () => { const o = order(); return o && data.modules[o.recipe] ? data.modules[o.recipe].name.toUpperCase() : null; };
   function makeView(o, p) {
@@ -174,13 +183,24 @@ export function createBench(R) {
       for (const p of o.parts) {
         const v = views.get(p.slot);
         if (!v || v.path || o.arm != null) continue;
-        if (p.state === 'tray') at(v.pos, partGeo(p.id, data.parts[p.id]).boundingSphere.radius * 0.5, {what: 'part', slot: p.slot});
+        if (p.state === 'tray') at(middle(v), partGeo(p.id, data.parts[p.id]).boundingSphere.radius * 0.5, {what: 'part', slot: p.slot});
         if (p.state === 'placed') v.fixes.forEach((f) => { if (!v.done.includes(f.i)) at(fixPos(o, p.id, f.i), 0.03, {what: 'fix', slot: p.slot, i: f.i, bias: -0.25}); });
       }
-      if (all) at([base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15], 0.3, {what: 'check'});
+      if (all && o.kind !== 'service') at([base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15], 0.3, {what: 'check'});
+      if (o.kind === 'service') {
+        for (const p of o.parts) if (p.state === 'fixed' && p.slot !== 'body' && !o.parts.some((x) => x !== p && (data.parts[x.id].needs ?? []).includes(p.slot))) { const v = views.get(p.slot); if (v && !v.path) at(middle(v), 0.045, {what: 'strip', slot: p.slot, bias: -0.12}); }
+        if (all) at([base(o)[0], base(o)[1] + 0.02, base(o)[2]], 0.07, {what: 'check'});
+        if (fitting(o)) at([68.12, TOP, -44.6], 0.34, {what: 'mat', bias: 0.5});
+      }
     } else if (o.phase === 'ready' && check == null) at([base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15], 0.32, {what: 'take'});
     return c;
   }
+
+  /** The middle of a part's body, not its seat. */
+  const MID = new THREE.Vector3();
+  function middle(v) { v.mesh.geometry.boundingBox.getCenter(MID).applyQuaternion(v.mesh.quaternion); return [v.pos[0] + MID.x, v.pos[1] + MID.y, v.pos[2] + MID.z]; }
+  /** A part with the person that goes on a free place of the opened weapon. */
+  const fitting = (o) => carried().find((t) => { const d = data.parts[t.module?.part]; return d && t.module.type === 'part' && data.weapons[o.recipe]?.slots.some((q) => q.slot === d.slot && q.opts.includes(t.module.part)) && !o.parts.some((x) => x.slot === d.slot); }) ?? null;
 
   /** The held part after the dot; the seat takes it. */
   function carry(dt, o) {
@@ -266,6 +286,11 @@ export function createBench(R) {
         fast = {slot: look.slot, i: look.i, t: 0, need: data.parts[p.id].fix[look.i].s, k: 0};
         return true;
       }
+      case 'strip': {
+        const slot = look.slot, v = views.get(slot), n = data.parts[v.id].fix.length;
+        return R.hold(`strip:${slot}`, 0.45 + 0.3 * n, () => { const r = R.act('forge_strip', {slot}, at, 2.7); if (r.ok) { R.sfx('forgeLatch', {gain: 0.8, at}); R.sfx('forgeTake', {gain: 0.7, at}); R.toast(data.parts[v.id].name, 'снято: в руке или в рюкзаке', 3); sync(); } }, {keep: () => look?.what === 'strip' && look.slot === slot});
+      }
+      case 'mat': { const t = fitting(o), r = t && R.act('forge_insert', {thing: t.id}, at, 2.7); if (r?.ok) { R.sfx('forgeLay', {gain: 0.7, at}); sync(); } return true; }
       case 'arm': { const r = R.act('forge_arm', {}, at, 2.7); if (r.ok) R.sfx('ui', {kind: 'press', gain: 0.6}); return true; }
       case 'check': {
         const r = R.act('forge_check', {}, at, 2.7);
@@ -289,6 +314,7 @@ export function createBench(R) {
   }
 
   const FIX = {latch: 'защёлка', screw: 'винт', turn: 'муфта'};
+  const SLOT = {body: 'корпус', barrel: 'ствол', muzzle: 'насадка', coil: 'катушка', cell: 'ячейка', sight: 'прицел', case: 'корпус', core: 'сердечник', board: 'плата', cover: 'крышка'};
   function prompt() {
     const o = order();
     if (held && o) {
@@ -301,7 +327,7 @@ export function createBench(R) {
     switch (look.what) {
       case 'bin': {
         const s = data.stock[look.good], b = st().bench.stock?.[look.good];
-        return [`E — взять: ${s.name.toLowerCase()}, ${b?.price ?? '—'} кр`, b && b.units < 1 ? 'на складе цеха пусто' : ''];
+        return [`E — взять: ${s.name.toLowerCase()}, ${b?.free ? 'по наряду' : `${b?.price ?? '—'} кр`}`, b && b.units < 1 ? 'на складе цеха пусто' : ''];
       }
       case 'machine': case 'hopper': {
         if (o.phase === 'build') { const m = o.parts.find((p) => p.state === 'making'); return m ? [`Станок делает: ${data.parts[m.id].name.toLowerCase()}`, `ещё ${Math.max(0, Math.ceil(m.t1 - now()))} с`] : null; }
@@ -317,7 +343,9 @@ export function createBench(R) {
         return fast ? [`${FIX[f.k][0].toUpperCase()}${FIX[f.k].slice(1)}: отпустите в зелёном`, R.squares(fast.k)] : [`Держите E — ${FIX[f.k]}`, 'отпустите в зелёном: точнее'];
       }
       case 'arm': return [`E — собрать рукой верстака, ${st().bench.arm_fee} кр`, 'обычное качество, без ваших рук'];
-      case 'check': return ['E — проверить сборку', ''];
+      case 'strip': { const d = data.parts[o.parts.find((x) => x.slot === look.slot).id], k = R.holdK(`strip:${look.slot}`); return [`Держите E — снять: ${d.short ? d.name.toLowerCase().split(',')[0] : d.name.toLowerCase()}`, k ? R.squares(k) : 'другой узел — на экране или из рюкзака']; }
+      case 'mat': return [`E — положить на мат: ${data.parts[fitting(o)?.module.part]?.name.toLowerCase() ?? 'узел'}`, ''];
+      case 'check': return [o.kind === 'service' ? 'E — закрыть и проверить' : 'E — проверить сборку', ''];
       case 'take': return [`E — взять: ${st().bench.result?.name ?? o.name}`, ''];
       default: return null;
     }
@@ -361,7 +389,7 @@ export function createBench(R) {
         if (k >= 1) { v.path = null; v.pos = [...b]; if (w.sound) R.sfx(w.sound, {gain: 0.45, at: toSys(b)}); }
       }
       if (v !== views.get(held?.slot)) v.sway = 0;
-      v.mesh.material = (look?.what === 'part' && look.slot === v.slot) || held?.slot === v.slot ? lit() : solid();
+      v.mesh.material = ((look?.what === 'part' || look?.what === 'strip') && look.slot === v.slot) || held?.slot === v.slot ? lit() : solid();
       pose(v);
       const seated = (v.state === 'placed' || v.state === 'fixed') && !v.path && !v.byArm;
       for (const f of v.fixes) {
@@ -505,7 +533,31 @@ export function createBench(R) {
     if (m) return [o.name, 'Станок делает:', data.parts[m.id].name.split(',')[0]];
     return [o.name, 'Всё закреплено.', 'E на сборке — проверка'];
   }
+  /** The mat shows where the parts of this order lie: lit while they are there. */
+  function drawMat(o) {
+    mat.draw(o ? `${o.recipe}|${o.parts.map((p) => p.id + p.state).join()}` : '', (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(120,160,180,0.28)'; c.lineWidth = 4; c.beginPath(); c.roundRect(10, 10, w - 20, h - 20, 18); c.stroke();
+      if (!o) return;
+      for (const p of o.parts) {
+        if (p.state === 'fixed' || p.state === 'placed') continue;
+        const r = restOf(p), X = (r.at[1] - MAT.z0) * MAT.px, Y = (MAT.x1 - r.at[0]) * MAT.px, L = (r.half[1] + 0.022) * MAT.px, B = (r.half[0] + 0.022) * MAT.px, on = p.state === 'tray';
+        c.save(); c.translate(X, Y); c.rotate(-r.yaw * D);
+        c.beginPath(); c.roundRect(-L, -B, L * 2, B * 2, 14);
+        c.fillStyle = on ? 'rgba(79,214,255,0.10)' : 'rgba(255,181,61,0.05)'; c.fill();
+        if (!on) c.setLineDash([16, 12]);
+        c.lineWidth = 5; c.strokeStyle = on ? 'rgba(79,214,255,0.85)' : 'rgba(255,181,61,0.6)'; c.stroke();
+        c.restore();
+        // Its name, on the player's side of the outline.
+        const down = Math.abs(Math.sin(r.yaw * D)) * L + Math.abs(Math.cos(r.yaw * D)) * B;
+        c.textAlign = 'center';
+        T(c, data.parts[p.id].shape === 'silencer' ? 'насадка' : SLOT[p.slot] ?? p.slot, X, Math.min(h - 22, Y + down + 44), 40, on ? '#bfe9f8' : '#d9b277', 700);
+        c.textAlign = 'left';
+      }
+    });
+  }
   function drawScreens(o, t) {
+    drawMat(o);
     const L = steps(o), key = L.join('|') + (o?.parts.map((p) => p.state[0] + p.fixed).join('') ?? '') + (fine && g.t - fine.t < 2 ? 'f' : '') + (held ? 'h' : '');
     wall.draw(key, (c, w, h) => {
       c.fillStyle = '#071218'; c.fillRect(0, 0, w, h);
@@ -543,10 +595,8 @@ export function createBench(R) {
     k.box([67.886, 0.904, -47.12], [67.902, 0.95, -42.9], P.steel, 0.003);
     // A ruler on the front edge: one metre, in centimetres.
     k.mark(cell('ruler', 1500, 40, (c, w, h) => { c.fillStyle = '#c4ccd2'; c.fillRect(0, 0, w, h); c.fillStyle = '#15191c'; for (let i = 0; i <= 100; i++) c.fillRect(i / 100 * (w - 3), 0, 2.4, i % 10 ? (i % 5 ? 12 : 18) : 26); c.font = `700 18px ${FONT}`; for (let i = 1; i < 10; i++) c.fillText(String(i * 10), i / 10 * w + 5, h - 6); }), 1, 0.027, [67.8855, 0.927, -45.1], '-x', P.steel);
-    // The mat with the outlines of what lies on it.
+    // The mat; its lit outlines come with every order (drawMat).
     k.box([67.93, 0.95, -45.96], [68.86, 0.96, -43.36], P.mat, 0.003);
-    const spot = (z, w, d, s) => { k.box([68.07 - d / 2, 0.9598, z - w / 2], [68.07 + d / 2, 0.9606, z + w / 2], {c: 0x35464f, r: 0.9}, 0.0003); k.mark(print(s, {w: 220, h: 56, bg: '#27343c', fg: '#b9cbd4', size: 40}), 0.15, 0.038, [67.952, 0.9612, z], 'y', {c: 0xffffff, r: 0.9}, -PI / 2); };
-    spot(-45.62, 0.42, 0.24, 'корпус'); spot(-45.12, 0.32, 0.18, 'ствол'); spot(-44.78, 0.2, 0.18, 'насадка'); spot(-44.42, 0.26, 0.18, 'катушка'); spot(-44.12, 0.2, 0.18, 'ячейка'); spot(-43.84, 0.2, 0.18, 'прицел');
     // The low tray of the modules and the foot of the vice.
     k.box([68.23, 0.958, -45.19], [68.53, 0.984, -44.71], P.slate, 0.004);
     for (const x of [68.25, 68.51]) for (const z of [-45.17, -44.73]) k.box([x - 0.016, 0.98, z - 0.016], [x + 0.016, 0.9875, z + 0.016], P.orange, 0.003);
@@ -556,7 +606,7 @@ export function createBench(R) {
     const DR = [['ВИНТЫ', 'КЛЮЧИ', 'ЩУПЫ', 'ПЛАТЫ'], ['КАТУШКИ', 'ЯЧЕЙКИ', 'ОПТИКА', 'МУФТЫ']];
     [[-47.08, -45.95], [-44.06, -42.94]].forEach(([a, b], n) => {
       k.box([68.04, 0.1, a], [68.96, 0.9, b], P.panel, 0.006); k.box([68.1, 0.0, a + 0.04], [68.94, 0.11, b - 0.04], P.dark, 0.004);
-      for (let i = 0; i < 4; i++) { const y = 0.12 + i * 0.193, c = (a + b) / 2; k.box([68.012, y, a + 0.018], [68.045, y + 0.183, b - 0.018], P.white, 0.005); k.box([67.99, y + 0.142, c - 0.2], [68.014, y + 0.16, c + 0.2], P.graph, 0.004); k.mark(print(DR[n][3 - i], {w: 260, h: 64, bg: '#e6eaed', fg: '#2b3238'}), 0.22, 0.054, [68.0115, y + 0.075, c], '-x', P.white); }
+      for (let i = 0; i < 4; i++) { const y = 0.12 + i * 0.193, c = (a + b) / 2; k.box([68.012, y, a + 0.018], [68.045, y + 0.183, b - 0.018], P.white, 0.005); k.box([67.99, y + 0.142, c - 0.2], [68.014, y + 0.16, c + 0.2], P.graph, 0.004); k.mark(print(DR[n][3 - i], {w: 300, h: 72, bg: '#e6eaed', fg: '#14181b', weight: 800, size: 56}), 0.3, 0.072, [68.0115, y + 0.068, c], '-x', P.white); }
     });
     k.box([68.8, 0.16, -45.95], [68.96, 0.22, -44.06], P.graph, 0.01);
     // The board behind: panels with a grid of holes, a frame, tools at their hooks.
@@ -646,7 +696,7 @@ void main() {
     pointOf(what, slot, i = 0) {
       const o = order();
       const p = o?.parts.find((x) => x.slot === slot);
-      const l = what === 'hopper' ? HOPPER : what === 'start' ? BUTTON : what === 'arm' ? ARM_BTN : what === 'bin' ? BINS[slot] : what === 'part' ? (views.get(slot)?.path ? null : views.get(slot)?.pos) : what === 'seat' ? seatPos(o, p.id) : what === 'fix' ? fixPos(o, p.id, i) : what === 'whole' ? [base(o)[0], base(o)[1] + 0.03, base(o)[2] - 0.15] : null;
+      const l = what === 'hopper' ? HOPPER : what === 'start' ? BUTTON : what === 'arm' ? ARM_BTN : what === 'bin' ? BINS[slot] : what === 'part' ? (views.get(slot)?.state !== 'tray' || views.get(slot).path ? null : middle(views.get(slot))) : what === 'seat' ? seatPos(o, p.id) : what === 'fix' ? fixPos(o, p.id, i) : what === 'whole' ? [base(o)[0], base(o)[1] + 0.03, base(o)[2] - (o.kind === 'service' && o.phase === 'build' ? 0 : 0.15)] : what === 'strip' ? views.get(slot) && middle(views.get(slot)) : what === 'mat' ? [68.12, TOP, -44.6] : null;
       return l && toSys(l);
     },
     get held() { return held; }, get look() { return look; }, get fast() { return fast; }, order, avgQ,

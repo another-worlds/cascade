@@ -150,12 +150,19 @@ export function createCockpit({core, game, view, devices, work}) {
     // The height: over the pad below, else over the ground.
     F.pad = null; F.padNear = null;
     const landed = S.mode === MODE.landed;
-    if (bd < 8_000) {
-      const l = near.toLocal(S.pos);
-      let best = 95;
-      for (const p of padsOf.get(near)) { const h = Math.hypot(l[0] - p.center[0], l[2] - p.center[2]), y = l[1] - 3.5 - p.center[1]; if (h < best && y > -4 && y < 400) { best = h; F.padNear = p; if (Math.abs(l[0] - p.center[0]) < p.size[0] / 2 + 1 && Math.abs(l[2] - p.center[2]) < p.size[1] / 2 + 1) F.pad = p.number; } }
+    let best = 95, over = null;
+    if (bd < 8_000 && !travel) for (const f of frames) {
+      const pads = padsOf.get(f);
+      if (!pads.length || dist(f.origin, S.pos) > 3_000) continue;
+      const l = f.toLocal(S.pos);
+      for (const p of pads) {
+        const h = Math.hypot(l[0] - p.center[0], l[2] - p.center[2]), y = l[1] - 3.5 - p.center[1];
+        if (h >= best || y < -4 || y > 400) continue;
+        best = h; over = y; F.padNear = p; F.up = ups.get(f);
+        F.pad = Math.abs(l[0] - p.center[0]) < p.size[0] / 2 + 1 && Math.abs(l[2] - p.center[2]) < p.size[1] / 2 + 1 ? p.number : null;
+      }
     }
-    F.height = landed ? 0 : S.over >= 0 ? S.clear : S.altitude < 100_000 ? S.clear : F.padNear ? near.toLocal(S.pos)[1] - 3.5 - F.padNear.center[1] : null;
+    F.height = landed ? 0 : S.over >= 0 || S.altitude < 100_000 ? S.clear : over;
     const v = qunrot(S.q, S.vel);
     F.v[0] = v[0]; F.v[1] = v[1]; F.v[2] = v[2];
     F.vs = F.up && !travel ? dot(S.vel, F.up) : 0;
