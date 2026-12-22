@@ -90,11 +90,13 @@ export function createDriver(R, {cars, byId, defs}) {
       let bd = Infinity, bi = J.i;
       for (let i = Math.max(0, J.i - 4); i < Math.min(L.length, J.i + 26); i++) { const d = Math.hypot(L[i][0] - p[0], L[i][1] - p[1]); if (d < bd) { bd = d; bi = i; } }
       J.i = bi; J.off = bd; J.left = J.w.len - S[bi];
-      const v = Math.abs(c.v), look = clamp(3.2 + v * 0.62, 4.2, 17);
+      const v = Math.abs(c.v), look = clamp(3.2 + v * 0.8, 4.2, 22);
       let k = bi; while (k < L.length - 1 && S[k] - S[bi] < look) k++;
       const a = geo.axes(p[0], p[1]), f = qrot(c.q, [0, 0, -1]), fe = dot(f, a[0]), fs = dot(f, a[2]), fl = Math.hypot(fe, fs) || 1;
       const dx = L[k][0] - p[0], dz = L[k][1] - p[1], ahead = (dx * fe + dz * fs) / fl, right = (-dx * fs + dz * fe) / fl, D2 = dx * dx + dz * dz || 1;
-      const steer = clamp(Math.atan(2 * right / D2 * J.base) / J.max * (1 + v * 0.02), -1, 1);
+      // The core gives less lock the faster it goes (region/vehicle.rs): ask in its own measure.
+      const lock = Math.max(0.03, Math.min(J.max, Math.atan(J.base * c.def.grip * 1.5 / Math.max(1, v * v))));
+      const steer = clamp(Math.atan(2 * right / D2 * J.base) / lock * 1.08, -1, 1);
       if (J.left < 1.0 && (v < 1.2 || !J.stop)) { J.done = true; return [0, 0, 1, 0, 0, 0, J.stop ? 1 : 0, 0]; }
       let want = Math.min(J.v[bi], J.v[Math.min(L.length - 1, bi + 1)] + 0.6);
       if (bd > 3) want = Math.min(want, 7);
