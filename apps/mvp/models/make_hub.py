@@ -435,6 +435,19 @@ def berth(k):
     k.box((x0 - .5, yb, z0), (x0, .12, z1), 'dark', .04)
     k.box((x0 - .52, -.3, z0), (x0 - .46, -.2, z1), 'amber', 0)
     k.box((x0 + .25, .0, z0 + 1), (x0 + .7, .012, z1 - 1), 'hazard', 0)
+    # The painted ways: from the gangway to the ship's ramp, the carts' lane along the south wall.
+    for a, c in (((-100.5, -18.6), (-122.6, -18.45)), ((-100.5, -14.5), (-116.4, -14.35)), ((-122.75, -18.6), (-122.6, -11)), ((-116.4, -14.5), (-116.25, -7)), ((-103, 16.6), (-156, 16.75))):
+        k.box((a[0], 0, a[1]), (c[0], .003, c[1]), 'white', 0)
+    for i in range(6):
+        k.box((-104 - i * 2.4, 0, -16.9), (-105.2 - i * 2.4, .003, -16.1), 'orange', 0)
+    # Hoses and cables from the walls to the pad's edge.
+    for z0_, z1_, x, rr, m in ((z0 + .6, -16.8, -128, .07, 'rubber'), (z0 + .6, -16.8, -128.5, .05, 'orange'), (z1 - .6, 17.2, -134, .07, 'rubber'), (z1 - .6, 17.2, -134.6, .045, 'teal')):
+        n = 9
+        pts = [(x + math.sin(i * 1.1 + x) * .5 * min(1, i / 2, (n - i) / 2), rr, z0_ + (z1_ - z0_) * i / n) for i in range(n + 1)]
+        for p, q in zip(pts, pts[1:]):
+            k.tube(p, q, rr, m, n=8, caps=False)
+            k.ball(q, rr, m, n=8)
+        k.box((x - .3, 0, z1_ - .2), (x + .3, .3, z1_ + .3), 'hazard', .03)
     k.t_rail([x0, 0, z0, x0 + .1, 1.1, z1], '-z')
     # The three walls: people's height first, then two storeys of works.
     N, S = B['north'], B['south']

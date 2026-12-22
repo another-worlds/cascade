@@ -120,26 +120,32 @@ fn ocean_covers_about_55_percent() {
     assert!((2_800.0..5_000.0).contains(&hi), "highest {hi}");
 }
 
+/// Alex, 2026-12-22: not a river but a rift, the city goes down into it.
 #[test]
-fn the_city_stands_on_flat_land_with_a_river_and_a_forest() {
+fn the_city_stands_on_flat_land_over_dry_rifts_with_a_forest_beyond() {
     let places = Places::load();
     let t = Terrain::new(1, &places);
     let city = places.get("city").unwrap();
     let fl = city.flatten.clone().unwrap();
-    let rivers = &city.river;
-    let near_river = |x: f64, z: f64| {
-        rivers.iter().any(|r| {
+    let built = city.built.clone().unwrap();
+    let rifts = &city.river;
+    let near_rift = |x: f64, z: f64| {
+        rifts.iter().any(|r| {
             r.points.windows(2).any(|s| {
                 let (a, b) = ([s[0][0], 0.0, s[0][1]], [s[1][0], 0.0, s[1][1]]);
-                cascade_core::mvp::math::segment_closest(a, b, [x, 0.0, z]).0 < r.width * 2.0
+                cascade_core::mvp::math::segment_closest(a, b, [x, 0.0, z]).0
+                    < r.width * 0.5 + r.bank.unwrap_or(r.width) + 1.0
             })
         })
     };
     let mut checked = 0;
-    for i in -10..=10 {
-        for j in -10..=10 {
-            let (x, z) = (i as f64 * fl.radius / 10.0, j as f64 * fl.radius / 10.0);
-            if (x * x + z * z).sqrt() > fl.radius || near_river(x, z) {
+    for i in -20..=20 {
+        for j in -20..=20 {
+            let (x, z) = (
+                f64::from(i) * fl.radius / 20.0,
+                f64::from(j) * fl.radius / 20.0,
+            );
+            if (x * x + z * z).sqrt() > fl.radius || near_rift(x, z) {
                 continue;
             }
             let (h, c) = t.sample(PLANET, city_dir(x, z));
@@ -148,49 +154,113 @@ fn the_city_stands_on_flat_land_with_a_river_and_a_forest() {
             checked += 1;
         }
     }
-    assert!(checked > 100);
+    assert!(checked > 500, "{checked} spots of level ground");
     assert_eq!(t.sample(PLANET, [0.0, 1.0, 0.0]).1, class::CITY);
-    // The river is water along its whole line.
-    for r in rivers {
+    // The rifts are deep and dry along their whole lines, and a ship meets
+    // their floor, not a sea that is not there.
+    assert!(!rifts.is_empty());
+    for r in rifts {
+        let bed = r.bed.expect("a rift has a floor");
+        assert!(r.dry && bed < fl.height - 400.0, "bed {bed}");
         for s in r.points.windows(2) {
             for k in 0..=10 {
-                let f = k as f64 / 10.0;
+                let f = f64::from(k) / 10.0;
                 let (x, z) = (
                     s[0][0] + (s[1][0] - s[0][0]) * f,
                     s[0][1] + (s[1][1] - s[0][1]) * f,
                 );
                 let (h, c) = t.sample(PLANET, city_dir(x, z));
-                assert!(h < 0.0, "river at {x},{z} is {h}");
-                assert_eq!(c, class::WATER);
+                assert!((h - bed).abs() < 0.01, "rift at {x},{z} is {h}");
+                assert_eq!(c, class::CITY);
+                assert_eq!(t.solid_height(PLANET, city_dir(x, z)), h);
             }
         }
     }
-    // Forest to the north-east beyond the city, fields to the south-west.
-    let ne = [
-        (7_000.0, -7_000.0),
-        (9_000.0, -5_000.0),
-        (5_000.0, -9_000.0),
-    ];
-    for (x, z) in ne {
-        if !near_river(x, z) {
-            assert_eq!(
-                t.sample(PLANET, city_dir(x, z)).1,
-                class::FOREST,
-                "NE {x},{z}"
-            );
-        }
+    // Beyond the city: bare ground round it, a forest to the north-east,
+    // fields to the south-west.
+    let ring = |d: f64| d * std::f64::consts::FRAC_1_SQRT_2;
+    for d in [15_800.0, 16_800.0, 17_600.0] {
+        let (x, z) = (ring(d), -ring(d));
+        assert_eq!(
+            t.sample(PLANET, city_dir(x, z)).1,
+            class::FOREST,
+            "NE {x},{z}"
+        );
+        assert_eq!(
+            t.sample(PLANET, city_dir(-x, -z)).1,
+            class::GRASS,
+            "SW {x},{z}"
+        );
     }
-    assert_eq!(
-        t.sample(PLANET, city_dir(-9_000.0, -1_000.0)).1,
-        class::GRASS
-    );
+    let bare = (built.rx + built.arid) / 2.0;
+    assert_eq!(t.sample(PLANET, city_dir(0.0, bare)).1, class::SAND);
     // Land all around the city.
     for k in 0..36 {
-        let a = k as f64 * 10f64.to_radians();
+        let a = f64::from(k) * 10f64.to_radians();
         let (x, z) = (20_000.0 * a.cos(), 20_000.0 * a.sin());
-        if !near_river(x, z) {
+        if !near_rift(x, z) {
             assert!(t.sample(PLANET, city_dir(x, z)).0 > 0.0, "sea at {x},{z}");
         }
+    }
+}
+
+/// What a ship meets: the sea's level over water, the ground elsewhere.
+#[test]
+fn a_ship_meets_the_sea_or_the_ground() {
+    let t = Terrain::new(1, &Places::load());
+    let (mut sea, mut land) = (0, 0);
+    for i in 0..4_000 {
+        let d = fib(i, 4_000);
+        let (h, c) = t.sample(PLANET, d);
+        let solid = t.solid_height(PLANET, d);
+        if c == class::WATER {
+            assert_eq!(solid, h.max(0.0));
+            sea += 1;
+        } else {
+            assert_eq!(solid, h);
+            land += 1;
+        }
+    }
+    assert!(sea > 1_000 && land > 1_000);
+}
+
+/// A shaft in a place's ground (the moon city's way down): level at its
+/// floor, untouched beyond its bank, and one slope between them.
+#[test]
+fn a_pit_is_a_round_shaft_in_the_ground() {
+    let plain = Places::load();
+    let mut raw = plain.raw.clone();
+    let level = plain
+        .get("settlement")
+        .unwrap()
+        .flatten
+        .clone()
+        .unwrap()
+        .height;
+    raw["settlement"]["pit"] =
+        json!({"cx": 120.0, "cz": -80.0, "radius": 90.0, "bank": 12.0, "floor": level - 260.0});
+    let dug = Places::parse(&raw.to_string()).expect("a place with a pit parses");
+    let (before, after) = (Terrain::new(205, &plain), Terrain::new(205, &dug));
+    let frame = &plain.get("settlement").unwrap().frame;
+    let dir = |d: f64, a: f64| {
+        let p = frame.to_system([120.0 + d * a.cos(), 0.0, -80.0 + d * a.sin()]);
+        norm(sub(p, cascade_core::mvp::terrain::MOON_CENTER))
+    };
+    for k in 0..12 {
+        let a = f64::from(k) / 12.0 * std::f64::consts::TAU;
+        for d in [0.0, 45.0, 89.0] {
+            assert!((after.surface_height(MOON, dir(d, a)) - (level - 260.0)).abs() < 0.05);
+        }
+        for d in [103.0, 300.0] {
+            assert_eq!(
+                after.surface_height(MOON, dir(d, a)),
+                before.surface_height(MOON, dir(d, a))
+            );
+        }
+        let slope: Vec<f64> = (0..=12)
+            .map(|i| after.surface_height(MOON, dir(90.0 + f64::from(i), a)))
+            .collect();
+        assert!(slope.windows(2).all(|w| w[1] >= w[0] - 1e-6), "{slope:?}");
     }
 }
 
