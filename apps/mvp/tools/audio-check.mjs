@@ -1,7 +1,7 @@
 // The sound's check (showcase stage 4): headless Chromium can't be heard, so
 // for each key moment of the route this opens the page (?debug&fixed=1),
 // jumps there with the debugger, starts what happens there (walking, the
-// coffee, the lift, sitting, thrust, the quantum jump, the mining laser) and
+// coffee, the lift, sitting, thrust, the quantum jump, the mining laser, both fights) and
 // renders a few seconds of the mix offline (window.__mvp.audioRender: an
 // OfflineAudioContext with the same graph, the world advanced between
 // render quanta). It checks the numbers — peak < 0.9, no clipped samples,
@@ -75,6 +75,16 @@ const MOMENTS = [
   {id: 'mining-laser', jump: 'stage-mining', seconds: 9, pre: 0.5,
     setup: () => { const M = __mvp.work.mining.M; M.power = 1; __mvp.input({Mouse0: true}); },
     voices: ['laser'], any: ['warn', 'alarm']},
+  // The fight on foot: aimed fire at the nearest gunman, then a reload.
+  {id: 'fight-foot', jump: 'outpost-fight', seconds: 8, pre: 0.3,
+    setup: () => { const n = __mvp.work.fight.targets()[0]; __mvp.input({Mouse2: true}); __mvp.lookAt(n.chest); __mvp.input({Mouse0: true}); },
+    later: [[4, () => { __mvp.input({Mouse0: false, KeyR: true}); }], [4.1, () => { __mvp.input({KeyR: false}); }]],
+    events: ['carbine', 'npcShot', 'siren', 'reload', 'reloadDone']},
+  // The guns against the interceptor; the explosion's sound is played into the same mix.
+  {id: 'fight-space', jump: 'pirate-fight', seconds: 8, pre: 0.3,
+    setup: () => { __mvp.input({Mouse0: true}); },
+    later: [[5, () => { __mvp.input({Mouse0: false}); __mvp.work.W.sfx('explosion', {gain: 0.9}); }]],
+    voices: ['cabin'], events: ['guns', 'bolt', 'explosion']},
 ];
 
 const browser = await launchBrowser(['--autoplay-policy=no-user-gesture-required']);
@@ -105,7 +115,7 @@ try {
     }, m.later.map(([t, f]) => [t, f.toString()]));
     const r = await p.evaluate(([s, rate]) => __mvp.audioRender({seconds: s, sampleRate: rate}), [m.seconds, RATE]);
     if (m.later) await p.evaluate(() => __mvp._restoreSound?.());
-    await p.evaluate(() => __mvp.input({KeyW: false, Space: false, ShiftLeft: false, Mouse0: false}));
+    await p.evaluate(() => __mvp.input({KeyW: false, Space: false, ShiftLeft: false, Mouse0: false, Mouse2: false}));
     if (r.error) { report.moments.push({id: m.id, error: r.error}); failed++; continue; }
     await writeFile(join(outDir, `${m.id}.wav`), Buffer.from(r.wav, 'base64'));
     // What played: the loudest gain of each voice over the snapshots, the one-shots by name.

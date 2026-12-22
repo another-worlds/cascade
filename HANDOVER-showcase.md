@@ -34,40 +34,18 @@
 
 Кадры: `docs/plans/showcase/shots/`.
 
-## Этап 5 — незаконченный (коммит WIP)
+## Готово: этап 5 (22.12, на ПК Лёши)
 
-Агент был остановлен посреди работы. Написано, но не доведено и не проверено в
-странице:
-
-| Файл | Что там |
-| --- | --- |
-| `crates/cascade-core/src/mvp/fight.rs` (новый, 937 строк) | бой в ядре: здоровье и броня игрока и NPC, попадания лучом по капсуле (`ray_capsule`) с проверкой стен (`ray_solids`), награда |
-| `crates/cascade-core/src/mvp/{pirate,economy,debug,mod,places,quantum}.rs`, `cascade-web/src/mvp.rs` | пушки судна против пирата, отладочные этапы боя, проводка в wasm |
-| `crates/cascade-core/tests/mvp.rs` | +210 строк тестов боя |
-| `apps/mvp/src/outpost.mjs` (новый) | аванпост на Луне: модули, мачта, огни |
-| `apps/mvp/src/work/fight.mjs`, `work/guns.mjs` (новые) | пеший бой с карабином (2, ЛКМ, ПКМ, R), пушки судна |
-| `apps/mvp/src/{debug,devices,nav,places}.mjs`, `game/{frames,play}.mjs`, `work/{index,pirate,terminals}.mjs`, `audio/{director,shots}.mjs` | подключение боя, точки отладчика, звуки выстрелов |
-| `apps/mvp/tools/gen-places.mjs`, `crates/cascade-core/data/mvp-places.json` | место аванпоста |
-
-**Проверено на этом коммите:** `cargo fmt --all --check`, `cargo clippy
---all-targets -- -D warnings`, `cargo test --all` (вместе с новыми тестами
-боя), `node scripts/check-docs.mjs`, сборка страницы — проходят.
-
-**Не проходит:** страница не доходит до готовности. `node apps/mvp/tools/jumps.mjs`
-падает на старте (`page.waitForFunction: Timeout 120000ms`), то есть `window.__mvp`
-не появляется — скорее всего ошибка в новом JS боя при загрузке. Роботы
-`route.mjs`, `route-work.mjs` на этом коммите не запускались. Кадров этапа 5 нет.
+Луна вблизи и тени Солнца, аванпост «Рудный-7» с пешим боем, бой с пиратом
+пушками судна, модели из Blender, экраны кабины без рывков. Что сделано, что
+решено агентом и что плохо — журнал в
+[плане](docs/plans/showcase/README.md), решения —
+[ADR 0056](docs/decisions/0056-models-by-script-and-the-sun-shadows.md).
 
 ## Что осталось
 
-1. Починить загрузку страницы (открыть консоль браузера, найти ошибку в
-   `work/fight.mjs`, `work/guns.mjs`, `outpost.mjs` или их подключении).
-2. Этап 5, малая глубина: Луна и добыча (есть), аванпост на Луне с коротким
-   пешим боем (контракт «Освободить аванпост», 2–4 NPC, награда 180 кр,
-   смерть — пробуждение в посёлке), бой с пиратом пушками судна или уход.
-   Робот `tools/route-fight.mjs`, точки отладчика, звук.
-3. Этап 6: пятиминутный маршрут целиком (квартира → город → взлёт → прыжок →
-   станция) с кадрами и отчётом в `docs/plans/showcase/README.md`.
+Этап 6: пятиминутный маршрут целиком (квартира → город → взлёт → прыжок →
+станция) с кадрами и отчётом в `docs/plans/showcase/README.md`.
 
 ## Известные проблемы
 
@@ -76,7 +54,8 @@
 - Холл лифта: 296 вызовов отрисовки из 300.
 - Пешком улица ~95 с (бегом 40 с).
 - Луна не видна из галереи Д1 (она с другой стороны).
-- Звук никто не слушал живьём; вся графика проверена только в SwiftShader.
+- Звук никто не слушал живьём.
+- Вызовов отрисовки у аванпоста и посёлка до 810 (тени), при норме около 300.
 
 ## Сборка и проверка на Windows
 
@@ -90,7 +69,7 @@ cargo build -p cascade-web --release --target wasm32-unknown-unknown
 wasm-bindgen target\wasm32-unknown-unknown\release\cascade_web.wasm --target web --no-typescript --out-dir apps\mvp\dist\pkg
 cd apps\mvp
 npm ci
-npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --outfile=dist/main.js
+npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --outfile=dist/main.js
 copy index.html dist\
 npx --yes http-server dist -p 8000 -c-1
 ```
@@ -108,7 +87,9 @@ sh apps/sim2d/build.sh /tmp/s && sh apps/mvp/build.sh /tmp/b /tmp/s/pkg
 node apps/mvp/tools/jumps.mjs /tmp/b /tmp/j --shots=0      # все точки отладчика
 node apps/mvp/tools/route.mjs /tmp/b /tmp/r1 --shots=0     # маршрут масштаба
 node apps/mvp/tools/route-work.mjs /tmp/b /tmp/r2 --shots=0 # профессии и пират
+node apps/mvp/tools/route-fight.mjs /tmp/b /tmp/r3 --shots=0 # аванпост, смерть, пират
 node apps/mvp/tools/audio-check.mjs /tmp/b                 # звук
+node apps/mvp/tools/frame-time.mjs /tmp/b                  # время кадра на этой видеокарте
 ```
 
 Роботам нужен Playwright с его Chromium (`npx playwright install chromium`) или

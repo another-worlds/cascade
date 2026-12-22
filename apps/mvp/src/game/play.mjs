@@ -499,20 +499,22 @@ export function createGame({core, places, view, devices, settings, params}) {
     const k = s.mode === MODE.travel ? clamp(s.qtSpeed / 3e6, 0.15, 1) : 0;
     view.streaks.update(norm(s.vel[0] || s.vel[1] || s.vel[2] ? s.vel : qrot(s.q, [0, 0, -1])), k, sub(s.pos, eye), dt);
 
+    const scr = ship.screens;
+    if (!force) for (const k of ['left', 'right', 'top', 'bottom']) if (scr[k].flush()) break;
     if (mfdClock > 0 && !force) return;
     mfdClock = 0.25;
-    const scr = ship.screens;
-    scr.left.show({...shipPage(s, g.gearTarget > 0.5, s.nav), coupled: g.coupled, brake: g.seated && g.flight[10] > 0.5 && s.mode !== MODE.landed, ...(wm?.left ?? {})});
+    const put = force ? 'show' : 'offer';
+    scr.left[put]({...shipPage(s, g.gearTarget > 0.5, s.nav), coupled: g.coupled, brake: g.seated && g.flight[10] > 0.5 && s.mode !== MODE.landed, ...(wm?.left ?? {})});
     for (const x of g.dests) x.distance = dist(x.pos, s.pos);
     const rp = routePage(g.dests, g.dests[g.sel]?.id, s, g.lastReason, g.qtMode);
     rp.armed = g.qtMode || s.mode === MODE.spool || s.mode === MODE.calib;
     if (wm?.right?.hail && !rp.armed) rp.hail = wm.right.hail;
     if (wm?.right?.laser && !rp.armed) rp.laser = wm.right.laser;
-    scr.right.show(rp);
-    scr.bottom.show({cells: [null, null, null, null, null, null], laser: {on: false, energy: 0}, storage: s.storage / 1e6, ...(wm?.bottom ?? {})});
+    scr.right[put](rp);
+    scr.bottom[put]({cells: [null, null, null, null, null, null], laser: {on: false, energy: 0}, storage: s.storage / 1e6, ...(wm?.bottom ?? {})});
     const radar = radarData();
     if (wm?.top?.blips?.length) { radar.blips.push(...wm.top.blips); if (wm.top.range) radar.range = wm.top.range; }
-    scr.top.show(radar);
+    scr.top[put](radar);
     scr.buttons_left?.light([...(s.powerOn ? ['ПИТ', 'ДВГ'] : []), ...(g.gearTarget > 0.5 ? ['ШАС'] : [])]);
     scr.buttons_right?.light([...(rp.armed ? ['КВТ'] : []), 'РАД', ...(wm?.lit ?? [])]);
     // Wristband.

@@ -49,7 +49,7 @@ cargo build -p cascade-web --release --target wasm32-unknown-unknown
 wasm-bindgen target\wasm32-unknown-unknown\release\cascade_web.wasm --target web --no-typescript --out-dir apps\mvp\dist\pkg
 cd apps\mvp
 npm ci
-npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --outfile=dist/main.js
+npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --outfile=dist/main.js
 copy index.html dist\
 ```
 
@@ -124,6 +124,7 @@ npx --yes http-server dist -p 8000 -c-1
 | ЛКМ | на экране терминала — нажать строку под точкой (как E); с мультитулом — держать луч |
 | ↑ ↓ / Enter | выбор строки на терминале / нажать |
 | ПКМ (держать) | приблизить взгляд (поле зрения 40°): читать экраны |
+| 2 | карабин: ЛКМ — огонь, ПКМ держать — прицел, R — сменить батарею (12 выстрелов, 3 запасные) |
 | 1 | мультитул (тяговый луч): ЛКМ держать — взять груз в 8 м, колесо — дальше/ближе, R — повернуть на 90°; отпустить у свободной ячейки — защёлкнуть (ячейки подсвечены при открытой двери) |
 | Tab | браслет на левой руке, страницы 1–5 (цифры или колесо): Задача, Счёт, Карта, Груз, Судно |
 | на странице «Карта» | колесо или ↑ ↓ — выбрать точку места, E (или ЛКМ, Enter) — вести к ней указатели; ещё раз E на той же точке или строка «Сбросить цель» — снять. Страницы — цифрами |
@@ -148,6 +149,7 @@ npx --yes http-server dist -p 8000 -c-1
 | L | сигнал: метка на ближайший камень в 1 км (огонёк на камне) |
 | F | принять трюм: оплата погрузки за новые ящики в кассете |
 | M | режим добычи: R — импульс (камни на радаре и метка на стекле), нос на камне 2 с — скан, ЛКМ — лазер по носу, колесо — мощность, держать G — тяговый луч собирает осколок под носом |
+| ЛКМ (вне режима добычи) | носовые пушки: нос — на кольцо упреждения на стекле, огонь до 2,5 км |
 | Y | встать с кресла |
 
 Экраны кабины: слева «Корабль» (режим, рядом «ТОРМОЗ» или «СВОБ», скорость,
@@ -318,8 +320,9 @@ WebAudio (генераторы, фильтрованный шум, огибаю�
 node apps/mvp/tools/audio-check.mjs /tmp/mvp /tmp/snd
 ```
 
-Для 11 моментов (квартира, лифт, улица, зал, запуск в кресле, взлёт,
-раскрутка, прыжок, выход, палуба станции, лазер) переносит туда отладчиком,
+Для 13 моментов (квартира, лифт, улица, зал, запуск в кресле, взлёт,
+раскрутка, прыжок, выход, палуба станции, лазер, бой на аванпосте, бой с
+пиратом) переносит туда отладчиком,
 начинает действие и записывает 4–14 с смеси через `OfflineAudioContext`
 (мир идёт между блоками записи). Проверяет: пик < 0,9, ни одного
 обрезанного отсчёта, ни одного NaN, RMS 0,002–0,3, и что нужные звуки
@@ -365,6 +368,31 @@ node apps/mvp/tools/audio-check.mjs /tmp/mvp /tmp/snd
   /tmp/dk [--only=…] [--breakdown]`.
 - **Бюджет:** до 250 вызовов отрисовки во всех видах причала; город со
   станции (дальше 350 км) не рисуется вовсе.
+
+## Витрина: Луна, аванпост и пират (22.12, этап 5)
+
+Решено агентом, как в Star Citizen (бункеры и перехватчики), Лёша не смотрел.
+Решения — [ADR 0056](../../docs/decisions/0056-models-by-script-and-the-sun-shadows.md).
+
+- **Грунт Луны** (`src/regolith.mjs`): одна созданная при запуске плитка
+  кратеров и камешков, положенная с трёх сторон в трёх размерах.
+- **Тени Солнца** (`src/game/shadows.mjs`): ближняя карта ±45 м каждый кадр,
+  дальняя — когда камера сдвинулась или раз в полсекунды. В «Облегчённом
+  режиме» теней нет. `userData.noCast` на объекте — не бросает тень.
+- **Аванпост «Рудный-7»** (`src/outpost.mjs`, бой — `src/work/fight.mjs`, правила
+  — ядро, `mvp/fight.rs`): контракт на доске «Купола», четыре стрелка, 180 кр.
+- **Пушки судна и «Скат»** (`src/work/guns.mjs`, `pirate.mjs`, ядро —
+  `mvp/pirate.rs`): награда 250 кр.
+- **Модели** (`models/*.glb`) пишет скрипт Blender. Файлы лежат в git, для
+  сборки игры Blender не нужен. Чтобы поменять модель, правят скрипт и пишут
+  файлы заново:
+
+  ```sh
+  blender --background --factory-startup --python apps/mvp/models/make_models.py -- apps/mvp/models
+  ```
+
+- **Экраны кабины** рисуются, только когда их данные изменились, по одному за
+  кадр (`src/ship.mjs`).
 
 ## Маршрут этапа 1
 
@@ -442,7 +470,8 @@ N»). Боты маршрута падают, если в их дне есть �
 | Главная станция | `station-hab`, `station-cargo` (лифт Д1), `station-cargo-h1`…`h4` (доки Д2–Д5), `station-repair` (Док Д2), `station-contracts`, `station-shop`, `station-rent`, `station-repair-shop` (цех ремонта), `station-pad-1` (Д1), `station-pad-1-seat`, `station-hangar-1-pad`…`station-hangar-4-pad` и `…-seat`, `station-deck-view` (палуба Д1, вид на планету), причал Д1: `station-d1-approach-3km`, `-500m`, `-150m`, `station-d1-flyby`, `station-d1-stair`, `station-d1-walkway`, `station-d1-gallery`, `station-d1-concourse` |
 | Станция пояса | `belt-station-hab`, `belt-cargo`, `belt-cargo-h2`, `belt-cargo-h3`, `belt-contracts`, `belt-shop`, `belt-refinery`, `belt-bench`, `belt-repair`, `belt-rent`, `belt-pad-1`…`belt-pad-3` и `…-seat` |
 | Посёлок на Луне | `settlement-hab`, `settlement-contracts`, `settlement-shop`, `settlement-rent`, `settlement-refinery`, `settlement-bench`, `settlement-repair`, `settlement-cargo`, `settlement-cargo-h1`, `settlement-cargo-h2`, `settlement-pad-1`, `settlement-hangar-1-pad`, `settlement-hangar-2-pad` и `…-seat` |
-| Космос (всё в кресле) | `orbit` (300 км над городом), `city-approach` (30 км над городом), `station-approach` (точка прибытия у главной станции), `moon-beacon` (ближний маяк Луны, −Y), `marker` (800 м до контрольного камня), `settlement-approach`, `belt-arrival`, `belt-field` (1,5 км до поля добычи), `short-line` (короткая линия, 25 км до засады, без груза) |
+| Космос (всё в кресле) | `orbit` (300 км над городом), `city-approach` (30 км над городом), `station-approach` (точка прибытия у главной станции), `moon-beacon` (ближний маяк Луны, −Y), `marker` (800 м до контрольного камня), `settlement-approach`, `belt-arrival`, `belt-field` (1,5 км до поля добычи), `short-line` (короткая линия, 25 км до засады, без груза), `pirate-fight` (перехватчик перед носом) |
+| Аванпост | `outpost-approach` (в кресле, посадка), `outpost-entrance` (у входа, карабин в руках), `outpost-fight` (бой идёт) |
 
 **Этапы** — мир уже подготовлен, этап играется сразу:
 
@@ -489,7 +518,7 @@ node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только п
    wasm-bindgen target\wasm32-unknown-unknown\release\cascade_web.wasm --target web --no-typescript --out-dir apps\mvp\dist\pkg
    cd apps\mvp
    npm ci
-   npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --outfile=dist/main.js
+   npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --outfile=dist/main.js
    copy index.html dist\
    ```
 
@@ -500,7 +529,7 @@ node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только п
 
 ## Боты: как запустить
 
-Два бота проходят игру сами настоящим вводом и проверяют правила (ниже —
+Три бота проходят игру сами настоящим вводом и проверяют правила (ниже —
 что каждый проверяет). Им нужен Playwright с Chromium. На Windows один раз,
 из папки `apps\mvp`:
 
@@ -514,11 +543,15 @@ npx playwright install chromium
 ```powershell
 node tools\route.mjs dist $env:TEMP\bot-route --shots=0        # этап 1, только проверки (~15 с)
 node tools\route-work.mjs dist $env:TEMP\bot-work --shots=0    # этапы 2–5, только проверки (~30 с)
-node tools\route.mjs dist $env:TEMP\bot-route                  # с кадрами Full HD (долго: снимки рисует процессор)
-node tools\audio-check.mjs dist $env:TEMP\snd                   # звук: уровни 11 моментов и WAV (~20 с)
+node tools\route-fight.mjs dist $env:TEMP\bot-fight --shots=0  # аванпост, смерть, пират
+node tools\route.mjs dist $env:TEMP\bot-route                  # с кадрами Full HD
+node tools\audio-check.mjs dist $env:TEMP\snd                   # звук: уровни 13 моментов и WAV (~20 с)
+node tools\frame-time.mjs dist                                  # время кадра в 19 местах на этой видеокарте
 ```
 
-Итог — `route.json` и `route-work.json` в папке отчёта: `pass` со всеми
+На Windows боты рисуют на настоящей видеокарте без окна; `GPU=0` в окружении —
+рисовать процессором, как на сервере проверок. Итог — `route.json`,
+`route-work.json` и `route-fight.json` в папке отчёта: `pass` со всеми
 проверками `true`, и код выхода 0. Боты сами берут Playwright из
 `apps\mvp\node_modules`, а Chromium — его собственный; переменные
 `PLAYWRIGHT` (путь к `index.mjs` пакета) и `CHROME` (путь к браузеру)
@@ -539,6 +572,19 @@ node tools\audio-check.mjs dist $env:TEMP\snd                   # звук: ур
 node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work               # снимки Full HD + route-work.json
 node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work --shots=0     # только проверки (~30 с)
 node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work --from=mining # с отладочного старта на Д1
+```
+
+## Бот боя
+
+`tools/route-fight.mjs` играет три истории настоящим вводом: контракт
+«Рудный-7» целиком (доска, перелёт, посадка, четыре стрелка, оплата один раз);
+смерть на открытом месте (проснулся в «Куполе», судно на площадке, деньги
+целы); бой с перехватчиком (нос на упреждение, награда). Проверяет то же, что
+бот работы: сумму денег, досягаемость, BODY-1 и WORLD-2.
+
+```sh
+node apps/mvp/tools/route-fight.mjs /tmp/mvp /tmp/fight              # снимки + route-fight.json
+node apps/mvp/tools/route-fight.mjs /tmp/mvp /tmp/fight --shots=0 --only=outpost   # или death, pirate
 ```
 
 ## Бот маршрута
@@ -600,4 +646,7 @@ X — тормоз гасит скольжение до нуля (`keys_down_v_b
 | `src/nav.mjs` | выбор точки на карте, цель указателей, строка визора, прибытие |
 | `src/sound.mjs`, `src/audio/` | звук (WebAudio, без файлов): шины и реверберация (`engine.mjs`), голоса (`voices.mjs`), короткие звуки (`shots.mjs`), что звучит сейчас (`director.mjs`), запись смеси (`render.mjs`) |
 | `src/planet.mjs`, `sky.mjs`, `belt.mjs`, `places.mjs`, `ship.mjs`, `mfd.mjs` | планета, небо, пояс, места, судно, страницы экранов |
-| `tools/route.mjs`, `tools/route-work.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs` | бот этапа 1, бот этапов 2–5, проверка отладчика, снимки, проверка звука |
+| `src/game/shadows.mjs`, `src/regolith.mjs`, `src/outpost.mjs` | тени Солнца, грунт Луны, аванпост |
+| `src/work/fight.mjs`, `src/work/guns.mjs` | пеший бой с карабином, пушки судна |
+| `src/models.mjs`, `models/` | модели из Blender и скрипт, который их пишет |
+| `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, проверка отладчика, снимки, проверка звука, время кадра |

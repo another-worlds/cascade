@@ -224,6 +224,30 @@ fn the_moon_has_big_craters_on_the_near_side_and_ice() {
 
 // ---------- 2. Places ----------
 
+/// The page opens world 205 (apps/mvp/src/main.mjs): there the settlement and
+/// the outpost must stand on the level of the land around them. The generator
+/// once sampled world 1 and put the outpost in a pit a kilometre deep.
+#[test]
+fn the_moon_places_stand_level_with_the_land_around_them() {
+    let w = World::new(205);
+    for id in ["settlement", "outpost"] {
+        let p = w.places.get(id).expect("a place on the moon");
+        let fl = p.flatten.as_ref().expect("flat ground");
+        let r = fl.radius + fl.blend + 100.0;
+        for k in 0..16 {
+            let a = f64::from(k) / 16.0 * std::f64::consts::TAU;
+            let at = p.frame.to_system([r * a.cos(), 0.0, r * a.sin()]);
+            let dir = norm(sub(at, cascade_core::mvp::terrain::MOON_CENTER));
+            let h = w.terrain.surface_height(MOON, dir);
+            assert!(
+                (h - fl.height).abs() < 260.0,
+                "{id}: the land {r:.0} m away is {:.0} m off its level",
+                h - fl.height
+            );
+        }
+    }
+}
+
 #[test]
 fn places_parse_and_frames_round_trip() {
     let w = world();

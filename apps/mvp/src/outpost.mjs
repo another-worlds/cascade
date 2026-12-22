@@ -39,10 +39,51 @@ const RED = new THREE.Color(1, 0.12, 0.08);
 const GREEN = new THREE.Color(0.2, 1, 0.45);
 const AMBER = new THREE.Color(1, 0.62, 0.2);
 
+/** A stone: a ball of flat facets pushed in and out, wider than tall, sunk a little. */
+function stoneGeometry(seed) {
+  const g = new THREE.IcosahedronGeometry(1, 3);
+  const p = g.attributes.position, v = new THREE.Vector3();
+  let s = seed * 7919 + 13;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const cuts = Array.from({length: 13}, () => ({n: new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(), d: 0.62 + rnd() * 0.3}));
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    for (const c of cuts) { const over = v.dot(c.n) - c.d; if (over > 0) v.addScaledVector(c.n, -over * 0.92); }
+    v.multiplyScalar(1 + 0.03 * Math.sin(v.x * 9 + seed) * Math.cos(v.z * 11 - v.y * 7));
+    p.setXYZ(i, v.x, v.y * 0.72, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function buildStones(group) {
+  const mat = std('moonstone', 0xb4b2ae, 0.95, 0);
+  let s = 4242;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let k = 0; k < 3; k++) {
+    const n = 150;
+    const mesh = new THREE.InstancedMesh(stoneGeometry(k + 1), mat, n);
+    for (let i = 0; i < n;) {
+      const a = rnd() * Math.PI * 2, r = 45 + 185 * Math.sqrt(rnd());
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) < 66 && z > -40 && z < 116) continue;
+      const size = 0.12 + 1.9 * rnd() ** 7;
+      e.set(0, rnd() * 6.28, (rnd() - 0.5) * 0.5);
+      m4.compose(new THREE.Vector3(x, size * 0.28, z), q.setFromEuler(e), new THREE.Vector3(size, size * (0.8 + 0.4 * rnd()), size * (0.8 + 0.5 * rnd())));
+      mesh.setMatrixAt(i, m4);
+      mesh.setColorAt(i, new THREE.Color().setScalar(0.75 + 0.35 * rnd()));
+      i++;
+    }
+    mesh.computeBoundingSphere();
+    mesh.name = 'stones';
+    group.add(mesh);
+  }
+}
+
 export function buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders, animated}) {
   const d = (place.decor ?? []).find((x) => x.kind === 'outpost') ?? {};
   const graphite = std('graphite', C.graphite, 0.45, 0.4);
-  const panel = std('outpost_panel', 0xc9ced3, 0.5, 0.2);
+  const panel = std('outpost_panel', 0xaeb4ba, 0.5, 0.2);
   const orange = std('outpost_orange', C.orange, 0.5, 0.15);
 
   // --- the command module's room: a deck floor, the door frame, a broken-in door.
@@ -155,6 +196,10 @@ export function buildOutpostExtras(place, {group, detail, batch, detailBatch, co
     group.add(b);
     beacons.push({b, cap, capMat, spin, s: [s1, s2]});
   }
+
+  // --- stones on the field round the outpost: a few shapes, many copies, never
+  // on the apron, the pad or the way between them (the body walks through none).
+  buildStones(group);
 
   const state = {alarm: false, cleared: false, t: 0};
   function set(o = {}) {

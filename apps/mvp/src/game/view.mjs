@@ -10,6 +10,7 @@ import {buildPlace, setDusk} from '../places.mjs';
 import {buildShip} from '../ship.mjs';
 import {R_P, MOON_C, R_M} from './frames.mjs';
 import {dist, norm} from './math.mjs';
+import {createShadows} from './shadows.mjs';
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
 
@@ -72,6 +73,9 @@ export function createView(world, places, opts = {}) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.4;
   setDusk(0.3);
+  // The sun's shadows (shadows.mjs): off in the lite mode.
+  const shadows = createShadows({renderer, scene, sun, SUN});
+  let sweepT = -1e9;
 
   // ---- places
   const built = {};
@@ -139,6 +143,12 @@ export function createView(world, places, opts = {}) {
     scene.fog.density = 1.2e-4 * dust.k * dust.avg;
     scene.fog.color.copy(FOG).multiplyScalar(0.3 + 0.7 * (atmo.skyBrightness ?? 0));
     renderer.toneMappingExposure = 1 - 0.2 * dust.k;
+    // Shadows: the box follows the eyes; new things in the world join every second.
+    if (!lite) {
+      const am = dist(cameraWorld, MOON_C) - R_M;
+      shadows.update(cameraWorld, am < 100_000 ? moon.altitude(cameraWorld).altitude : alt < 100_000 ? planet.altitude(cameraWorld).altitude : 1e9, t);
+      if (t - sweepT > 1 || t < sweepT) { sweepT = t; shadows.apply(scene); }
+    }
     const day = atmo.skyBrightness ?? 0;
     const up = norm(cameraWorld);
     hemi.position.set(up[0], up[1], up[2]);
@@ -166,13 +176,16 @@ export function createView(world, places, opts = {}) {
   function render() {
     renderer.info.reset();
     renderer.render(scene, camera);
+    shadows.after();
   }
+  if (lite) shadows.set(false);
 
   return {
     renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
     place, updateSky, render,
     setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); },
-    setLite(v) { lite = !!v; clouds.group.visible = !lite; resize(); },
+    setLite(v) { if (!!v !== lite) shadows.set(!v); lite = !!v; clouds.group.visible = !lite; resize(); },
+    shadows,
     get lite() { return lite; },
     stats() {
       return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,

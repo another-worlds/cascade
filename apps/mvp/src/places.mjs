@@ -241,11 +241,11 @@ const STYLE = {
   dome: null, // drawn as a glass cap, the voxels are only colliders
   // The outpost on the moon (showcase stage 5): clean light panels with an
   // orange band and a strip of windows, graphite fittings, lit crates.
-  outpost_module: (place) => facadeMaterial('outpost_module:' + place.id, {outer: place.outer, color: 0xd3d7db, winW: 1.6, floorH: 5, mull: 0.5, sill: 0.42, head: 0.62, lit: 0.75, minH: 3.5, seam: 0.12, seamU: 3, seamV: 5, glass: 0x1b2833, litColor: 0xffe4c0, litInt: 2.2, litMin: 0.6, roof: 0x5a6068, band: [0, 0.9, 1, 0], bandColor: C.orange, ao: 0.25, aoH: 2, rough: 0.55, metal: 0.15}),
+  outpost_module: (place) => facadeMaterial('outpost_module:' + place.id, {outer: place.outer, color: 0x9fa6ad, winW: 1.6, floorH: 5, mull: 0.5, sill: 0.42, head: 0.62, lit: 0.75, minH: 3.5, seam: 0.12, seamU: 3, seamV: 5, glass: 0x1b2833, litColor: 0xffe4c0, litInt: 2.2, litMin: 0.6, roof: 0x5a6068, band: [0, 0.9, 1, 0], bandColor: C.orange, ao: 0.25, aoH: 2, rough: 0.55, metal: 0.15}),
   outpost_dark: () => std('outpost_dark', 0x2c3036, 0.5, 0.35),
-  outpost_crate: () => facadeMaterial('outpost_crate', {color: 0xffffff, windows: false, seam: 0.25, seamU: 1.25, seamV: 1.25, roof: 0x9aa0a6, rough: 0.6, metal: 0.1}),
+  outpost_crate: () => facadeMaterial('outpost_crate', {color: 0xc4c8cc, windows: false, seam: 0.25, seamU: 1.25, seamV: 1.25, roof: 0x9aa0a6, rough: 0.6, metal: 0.1}),
   outpost_tube: () => facadeMaterial('outpost_tube', {color: 0xb9bec4, windows: false, seam: 0.15, seamU: 2.5, seamV: 2.5, rough: 0.5, metal: 0.3}),
-  outpost_screen: () => facadeMaterial('outpost_screen', {color: 0x8c9096, windows: false, seam: 0.12, seamU: 1.5, seamV: 1, roof: 0x7d8187, band: [1.6, 1.75, 1, 0], bandColor: C.yellow, rough: 0.9, metal: 0}),
+  outpost_screen: () => facadeMaterial('outpost_screen', {color: 0x74797f, windows: false, seam: 0.12, seamU: 1.5, seamV: 1, roof: 0x7d8187, band: [1.6, 1.75, 1, 0], bandColor: C.yellow, rough: 0.9, metal: 0}),
   // The Lorville-like city (showcase, 22.12): warm concrete, graphite and
   // Hurston khaki masses with sparse warm windows, the dark bronze tower.
   hab7: (ctx) => facadeMaterial('hab7', {color: 0xb4a083, winW: 1.8, floorH: 3.4, mull: 0.2, sill: 0.3, head: 0.82, lit: 0.5, seam: 0.14, seamU: 6, seamV: 3.4, outer: ctx.towerOuter, glass: 0x2a2824, litColor: 0xffc98a, roof: 0x3d3b38, band: [0, 6, 1, 0], bandColor: 0x4a4540, ao: 0.3, aoH: 6}),

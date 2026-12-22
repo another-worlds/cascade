@@ -605,7 +605,7 @@ impl World {
 
     /// The outpost's fight (showcase stage 5): the contract taken, every
     /// gunman at his post, the suit full. `stage`: "approach" — the ship in
-    /// flight 700 m south of the outpost, 150 m up, nose on it; "pad" — the
+    /// flight 900 m south of the outpost, 150 m over the ground there, nose on it; "pad" — the
     /// ship on the outpost's pad; "fight" — on the pad, and the two gunmen of
     /// the yard already shooting at someone by the first concrete screen.
     fn setup_outpost(&mut self, stage: &str) -> Value {
@@ -616,7 +616,10 @@ impl World {
             return json!({"outpost": false});
         };
         if stage == "approach" {
-            let pos = p.frame.to_system([0.0, 150.0, 700.0]);
+            let at = p.frame.to_system([0.0, 0.0, 900.0]);
+            let up = norm(sub(at, MOON_CENTER));
+            let ground = self.terrain.surface_height(super::terrain::MOON, up);
+            let pos = mad(MOON_CENTER, up, super::terrain::R_M + ground + 150.0);
             let fwd = norm(sub(p.frame.to_system([0.0, 20.0, 0.0]), pos));
             self.put_in_space(pos, fwd, p.frame.y);
         } else {

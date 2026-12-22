@@ -10,56 +10,37 @@ import * as THREE from 'three';
 import {add, sub, mad, dist, norm, len, qrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
 import {glowSprite} from '../outpost.mjs';
+import {model, glowing} from '../models.mjs';
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 const BOLT_VIS = 260; // the player's bolt as drawn, m/s (the hit itself is at once)
+const SIGHT_Y = 0.128; // the sight's line above the grip, m
 
 // ---------------------------------------------------------------- the carbine
 
-/** The carbine in the hands: −z forward, metres, origin at the grip. */
+/** The carbine in the hands: −z forward, metres, origin at the grip (models/make_models.py). */
 function buildCarbine() {
   const g = new THREE.Group();
   g.name = 'carbine';
-  const graphite = new THREE.MeshStandardMaterial({color: 0x2b2f35, roughness: 0.42, metalness: 0.45});
-  const light = new THREE.MeshStandardMaterial({color: 0xc9ced3, roughness: 0.45, metalness: 0.2});
-  const orange = new THREE.MeshStandardMaterial({color: 0xe8752a, roughness: 0.5, metalness: 0.1});
-  const glove = new THREE.MeshStandardMaterial({color: 0x24282d, roughness: 0.8, metalness: 0.05});
-  const box = (w, h, d, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
-  box(0.062, 0.1, 0.36, graphite, 0, 0.03, -0.12);          // receiver
-  box(0.066, 0.03, 0.3, light, 0, 0.088, -0.16);           // top cover
-  box(0.05, 0.05, 0.3, light, 0, 0.02, -0.42);             // shroud
-  box(0.054, 0.012, 0.3, orange, 0, 0.051, -0.42);         // the accent stripe
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.16, 10), graphite);
-  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.02, -0.64); g.add(barrel);
-  const ringMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0x6fe6ff).multiplyScalar(2), toneMapped: false});
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.005, 6, 16), ringMat);
-  ring.position.set(0, 0.02, -0.7); g.add(ring);
-  box(0.05, 0.11, 0.05, graphite, 0, -0.06, 0.0, 0.25);    // grip
-  box(0.05, 0.075, 0.2, graphite, 0, 0.0, 0.16);           // stock
-  box(0.03, 0.02, 0.06, graphite, 0, 0.115, -0.06);        // sight
-  const dotMat = new THREE.MeshBasicMaterial({color: 0xff5a3a, toneMapped: false});
-  const sightDot = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.004), dotMat);
-  sightDot.position.set(0, 0.128, -0.04); g.add(sightDot);
-  // The battery: under the receiver, slides out on reload.
-  const battery = new THREE.Group();
-  const bat = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.09, 0.07), graphite);
-  const batBand = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.016, 0.072), orange);
-  batBand.position.y = -0.03;
-  battery.add(bat, batBand);
-  battery.position.set(0, -0.05, -0.2);
-  g.add(battery);
-  // Hands: one on the grip, one under the shroud.
-  box(0.07, 0.06, 0.09, glove, -0.012, -0.07, 0.02, 0.25);
-  box(0.075, 0.055, 0.11, glove, 0.0, -0.025, -0.4);
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.3, 10), glove);
-  sleeve.rotation.x = 1.2; sleeve.position.set(0.02, -0.16, 0.14); g.add(sleeve);
+  const {parts} = model('carbine');
+  const battery = parts.battery; // under the receiver, slides out on reload
+  g.add(parts.body, parts.hands, battery);
+  g.traverse((o) => { o.userData.noCast = true; });
+  const ringMat = glowing(0x6f / 255, 0xe6 / 255, 1, 2);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0165, 0.003, 8, 24), ringMat);
+  ring.position.set(0, 0.03, -0.7455); g.add(ring);
+  // The sight: a pane in the hood with the red dot on the line of the eyes.
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.037, 0.034), new THREE.MeshBasicMaterial({color: 0x9fd8ff, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false}));
+  pane.position.set(0, 0.128, -0.1); g.add(pane);
+  const sightDot = new THREE.Mesh(new THREE.CircleGeometry(0.0011, 14), new THREE.MeshBasicMaterial({color: 0xff4a30, toneMapped: false, transparent: true, depthWrite: false}));
+  sightDot.position.set(0, SIGHT_Y, -0.099); g.add(sightDot);
   // The charge counter: a small screen on the back of the receiver, toward the eye.
   const cv = document.createElement('canvas');
   cv.width = 128; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.026), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
-  screen.position.set(-0.032, 0.05, 0.02);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.028), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
+  screen.position.set(-0.0405, 0.05, 0.0395);
   screen.rotation.y = -Math.PI / 2 + 0.55;
   g.add(screen);
   let shown = '';
@@ -77,64 +58,48 @@ function buildCarbine() {
     tex.needsUpdate = true;
   }
   const flash = glowSprite(new THREE.Color(0x9ff4ff), 0.22, 1);
-  flash.position.set(0, 0.02, -0.74);
+  flash.position.set(0, 0.03, -0.77);
   flash.visible = false;
   g.add(flash);
   for (const o of g.children) o.renderOrder = 4;
-  return {group: g, battery, flash, ringMat, counter, muzzle: [0, 0.02, -0.74]};
+  return {group: g, battery, flash, ringMat, counter, muzzle: [0, 0.03, -0.77]};
 }
 
 // ---------------------------------------------------------------- a gunman
 
 /**
- * A gunman, −z forward, feet at 0, 1.8 m: graphite suit with dark red
- * armour plates, a helmet with a glowing red visor, a rifle with a red
- * emitter. Parts: hips (legs), upper (torso, head, arms, rifle).
+ * A gunman, −z forward, feet at 0, 1.8 m (models/make_models.py): a graphite
+ * suit with dark red plates, a glowing red visor, a rifle with a red emitter.
+ * Parts: legs from the hip and the knee; the upper body with the head and
+ * both arms on the rifle, which turn as one about the shoulders.
  */
 function buildGunman() {
   const g = new THREE.Group();
   g.name = 'gunman';
-  const suit = new THREE.MeshStandardMaterial({color: 0x2e3238, roughness: 0.6, metalness: 0.2});
-  const plate = new THREE.MeshStandardMaterial({color: 0x7a2622, roughness: 0.45, metalness: 0.25});
-  const dark = new THREE.MeshStandardMaterial({color: 0x1b1e22, roughness: 0.45, metalness: 0.4});
-  const visorMat = new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.2, 0.12).multiplyScalar(2.2), toneMapped: false});
+  const visorMat = glowing(1, 0.16, 0.1);
   const flashMat = new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false});
-  const box = (parent, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m; };
+  const {parts} = model('gunman', {visor: visorMat});
   const legs = [];
   for (const s of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(s * 0.12, 0.92, 0); g.add(hip);
-    box(hip, 0.15, 0.46, 0.17, suit, 0, -0.23, 0);
-    box(hip, 0.16, 0.2, 0.05, plate, 0, -0.2, -0.1);
+    const hip = new THREE.Group(); hip.position.set(s * 0.105, 0.92, 0); g.add(hip);
+    const thigh = parts.thigh.clone(true); thigh.position.set(0, 0, 0); hip.add(thigh);
     const knee = new THREE.Group(); knee.position.set(0, -0.46, 0); hip.add(knee);
-    box(knee, 0.13, 0.44, 0.15, suit, 0, -0.22, 0);
-    box(knee, 0.14, 0.12, 0.24, dark, 0, -0.42, -0.04);
+    const shin = parts.shin.clone(true); shin.position.set(0, 0, 0); knee.add(shin);
     legs.push({hip, knee});
   }
   const upper = new THREE.Group(); upper.position.set(0, 0.92, 0); g.add(upper);
-  box(upper, 0.36, 0.2, 0.22, suit, 0, 0.1, 0);                 // belly
-  box(upper, 0.42, 0.34, 0.26, suit, 0, 0.37, 0);               // chest
-  box(upper, 0.38, 0.28, 0.06, plate, 0, 0.4, -0.15);           // chest plate
-  box(upper, 0.3, 0.36, 0.16, dark, 0, 0.36, 0.2);              // pack
-  for (const s of [-1, 1]) box(upper, 0.14, 0.1, 0.24, plate, s * 0.26, 0.55, 0); // shoulder pads
-  const head = new THREE.Group(); head.position.set(0, 0.66, 0); upper.add(head);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 10), suit);
-  helmet.scale.set(1, 1.08, 1.05); helmet.position.y = 0.1; head.add(helmet);
-  const visor = box(head, 0.2, 0.05, 0.04, visorMat, 0, 0.11, -0.12);
-  // Arms and the rifle, raised as one (pitch about the shoulders).
-  const arms = new THREE.Group(); arms.position.set(0, 0.5, -0.05); upper.add(arms);
-  box(arms, 0.1, 0.1, 0.34, suit, -0.2, -0.05, -0.15);
-  box(arms, 0.1, 0.1, 0.34, suit, 0.18, -0.08, -0.12);
-  const rifle = new THREE.Group(); rifle.position.set(0.04, -0.04, -0.32); arms.add(rifle);
-  box(rifle, 0.07, 0.1, 0.62, dark, 0, 0, -0.08);
-  box(rifle, 0.05, 0.04, 0.3, plate, 0, 0.05, -0.2);
-  const emitMat = new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.25, 0.1).multiplyScalar(1.5), toneMapped: false});
-  box(rifle, 0.04, 0.04, 0.04, emitMat, 0, 0, -0.41);
+  const torso = parts.torso, head = parts.head, arms = parts.arms;
+  for (const o of [torso, head, arms]) { o.position.y -= 0.92; upper.add(o); }
+  const emitMat = glowing(1, 0.25, 0.1, 1.5);
+  const emitter = new THREE.Mesh(new THREE.TorusGeometry(0.0165, 0.005, 8, 20), emitMat);
+  emitter.position.set(0.04, -0.04, -0.686); arms.add(emitter);
   const glow = glowSprite(new THREE.Color(1, 0.3, 0.12), 0.5, 0);
-  glow.position.set(0, 0, -0.44); rifle.add(glow);
-  // A white flash shell when hit: the same boxes, drawn over.
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.85, 0.4), flashMat);
-  shell.position.y = 0.92; g.add(shell);
-  return {group: g, legs, upper, head, arms, rifle, visorMat, emitMat, glow, flashMat};
+  glow.position.set(0.04, -0.04, -0.7); arms.add(glow);
+  // A white flash over the figure when hit: the same solids, drawn over.
+  const shells = [];
+  g.traverse((o) => { if (o.isMesh && o.material !== emitMat) shells.push(o); });
+  for (const o of shells) { const m = new THREE.Mesh(o.geometry, flashMat); m.visible = false; m.renderOrder = 2; o.add(m); o.userData.shell = m; }
+  return {group: g, legs, upper, head, arms, visorMat, emitMat, glow, flashMat, shells: shells.map((o) => o.userData.shell)};
 }
 
 // ---------------------------------------------------------------- the module
@@ -168,7 +133,7 @@ export function createFight(W) {
       root.add(f.group);
       // The aim's telegraph: a thin red line from the muzzle to where he aims.
       const lm = new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.18, 0.12).multiplyScalar(2), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending});
-      f.line = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 5, 1, true), lm);
+      f.line = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 6, 1, true), lm);
       f.line.visible = false;
       root.add(f.line);
       F.figures.set(n.id, f);
@@ -183,9 +148,9 @@ export function createFight(W) {
   const pBoltGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.4, 8);
   pBoltGeo.rotateX(Math.PI / 2);
   const pBoltMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0x8ff6ff).multiplyScalar(3), toneMapped: false});
-  const nBoltGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8);
+  const nBoltGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.3, 8);
   nBoltGeo.rotateX(Math.PI / 2);
-  const nBoltMat = new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.32, 0.12).multiplyScalar(3), toneMapped: false});
+  const nBoltMat = new THREE.MeshBasicMaterial({color: new THREE.Color(1, 0.42, 0.2), toneMapped: false});
   const live = []; // {kind, from, to, t0, t1, mesh, glow, after}
   const flashes = []; // {pos, t0, life, sprite, vel}
   function addFlash(pos, color, size, life = 0.25, sparks = 0) {
@@ -291,7 +256,7 @@ export function createFight(W) {
   }
   /** The carbine's pose in the camera's frame (hip → aim → holstered). */
   function carbinePose() {
-    const hip = [0.15, -0.165, -0.34], ads = [0, -0.118, -0.27], down = [0.22, -0.62, -0.2];
+    const hip = [0.15, -0.165, -0.34], ads = [0, -SIGHT_Y, -0.27], down = [0.22, -0.62, -0.2];
     const a = F.aim, k = F.draw;
     const p = hip.map((v, i) => v + (ads[i] - v) * a);
     return p.map((v, i) => down[i] + (v - down[i]) * k);
@@ -358,7 +323,7 @@ export function createFight(W) {
       const sp = f.data.spawn;
       g.body.pos = [sp[0], sp[1] - 1.8, sp[2]];
       g.body.vel = [0, 0, 0];
-      g.body.yaw = 0; g.body.pitch = -0.05;
+      g.body.yaw = Math.PI; g.body.pitch = -0.02; // the way out ahead, not the wall
       g.stairTarget = 1;
     }
     g.lastEye = null;
@@ -407,11 +372,14 @@ export function createFight(W) {
       const k = aiming ? n.phase_k : 0;
       f.glow.material.opacity = down ? 0 : aiming ? 0.25 + 0.75 * k : 0.08;
       f.glow.scale.setScalar(0.4 + 1.2 * k);
-      f.visorMat.color.setRGB(1, 0.2, 0.12).multiplyScalar(down ? 0.15 : 2.2 + 2.5 * k);
+      f.visorMat.color.setRGB(1, 0.16 + 0.3 * k, 0.1 + 0.2 * k).multiplyScalar(down ? 0.12 : 1);
       f.flashMat.opacity = f.flash * 0.75;
+      for (const s of f.shells) s.visible = f.flash > 0.01;
       if (aiming && n.aim && !down) {
         const m = n.muzzle;
-        const v = sub(n.aim, m);
+        // It stops short of the eyes: a thread, not a beam across the view.
+        const whole = sub(n.aim, m), W0 = len(whole);
+        const v = whole.map((x) => x * Math.max(0.2, 1 - 2.2 / W0));
         const L = len(v);
         f.line.visible = true;
         f.line.position.set(m[0] + v[0] / 2, m[1] + v[1] / 2, m[2] + v[2] / 2);

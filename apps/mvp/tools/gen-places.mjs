@@ -5,14 +5,14 @@
 //
 // Usage: node apps/mvp/tools/gen-places.mjs [--seed=N] [--pkg=DIR] [--out=FILE]
 //   --pkg  the wasm core (cascade_web.js + _bg.wasm) used to sample the moon
-//          surface under the settlement; default /home/claude/sim2d-dist/pkg.
-//          Without it the settlement sits at the moon radius.
+//          surface under the settlement and the outpost; default
+//          /home/claude/sim2d-dist/pkg. Without it they sit at the moon radius.
 //
 // Every coordinate is in the place frame, metres, y up (ARCHITECTURE.md).
 // Ships enter every hangar and land on every pad nose to −z (north), the way
 // the core puts a ship on a pad.
 import {writeFileSync, readFileSync, existsSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {dirname, resolve} from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +22,9 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const SEED = Number(args.seed ?? 20261221);
 const OUT = resolve(args.out ?? resolve(here, '../../../crates/cascade-core/data/mvp-places.json'));
+// The seed of the world the page opens (src/main.mjs, ?seed): the moon's ground
+// is sampled in that world, or the places there would sit in a pit or on a peak.
+const WORLD_SEED = 205;
 const PKG = args.pkg ?? '/home/claude/sim2d-dist/pkg';
 
 // ---------- small helpers ----------
@@ -1479,9 +1482,9 @@ function checkTerminals(P, y) {
 const R_P = 1_000_000, R_M = 300_000, MOON = [0, 60_000_000, 0];
 async function moonHeight(dir, rings = [3500, 4200, 5000]) {
   if (!existsSync(PKG + '/cascade_web.js')) return {h: 0, note: 'no core: radius only'};
-  const {default: init, MvpWorld} = await import(PKG + '/cascade_web.js');
+  const {default: init, MvpWorld} = await import(pathToFileURL(resolve(PKG, 'cascade_web.js')).href);
   await init({module_or_path: readFileSync(PKG + '/cascade_web_bg.wasm')});
-  const w = new MvpWorld(1);
+  const w = new MvpWorld(WORLD_SEED);
   // Natural ground on a ring 3.5–5 km out, beyond any old flattening.
   const y = norm(dir), x = norm(cross(y, [0, 0, 1])), z = cross(x, y);
   const hs = [];

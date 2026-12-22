@@ -912,13 +912,16 @@ function makeCanvas(w, h) {
 
 const PAGES = {left: drawShipStatus, right: drawRoute, bottom: drawModules, top: drawRadar};
 
+/** Plain data as a key: numbers to five digits, so noise in the last ones redraws nothing. */
+const keyOf = (d) => JSON.stringify(d, (_, v) => (typeof v === 'number' ? Number(v.toPrecision(5)) : typeof v === 'function' ? undefined : v));
+
 function buildScreens(mats, group) {
   const screens = {};
   const scale = 1.5; // canvas pixels per logical pixel: crisp when zoomed
   for (const [name, pl] of Object.entries(MFD_PLACE)) {
     const f = facing(pl.az, pl.el, pl.d);
     const canvas = makeCanvas(MFD_W * scale, MFD_H * scale);
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', {willReadFrequently: true}); // drawn by the processor: the upload to the card does not stall the frame
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
@@ -928,12 +931,17 @@ function buildScreens(mats, group) {
     mesh.name = `mfd-${name}`;
     mesh.userData.cls = 'console';
     group.add(mesh);
+    let shownKey = '', waiting = null;
     const scr = {
       name, mesh, canvas, ctx, texture, width: canvas.width, height: canvas.height, logical: [MFD_W, MFD_H],
       /** Draw with fn(ctx, w, h) and upload. */
       draw(fn) { fn(ctx, canvas.width, canvas.height); texture.needsUpdate = true; },
       /** Draw this screen's own page from plain data (see mfd.mjs). */
-      show(data) { scr.draw((c, w, h) => PAGES[name](c, w, h, data)); },
+      show(data) { shownKey = keyOf(data); waiting = null; scr.draw((c, w, h) => PAGES[name](c, w, h, data)); },
+      /** Hand the screen its data: it asks for a redraw only when what it shows has changed. */
+      offer(data) { waiting = keyOf(data) === shownKey ? null : data; },
+      /** Redraw if asked (the loop lets one screen a frame do it: an upload takes milliseconds). */
+      flush() { if (!waiting) return false; scr.show(waiting); return true; },
     };
     screens[name] = scr;
   }
@@ -942,12 +950,15 @@ function buildScreens(mats, group) {
     const f = facing(pl.az, pl.el, pl.d);
     const [W, H] = BTN_LOGICAL, sc = 1.5;
     const canvas = makeCanvas(W * sc, H * sc);
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', {willReadFrequently: true}); // drawn by the processor: the upload to the card does not stall the frame
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
     const labels = BTN_LABELS[name];
+    let litKey = null;
     const drawButtons = (lit = []) => {
+      if (litKey === lit.join()) return;
+      litKey = lit.join();
       ctx.setTransform(sc, 0, 0, sc, 0, 0);
       ctx.fillStyle = '#0d1114';
       ctx.fillRect(0, 0, W, H);

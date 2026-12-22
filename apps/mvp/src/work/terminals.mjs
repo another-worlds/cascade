@@ -113,11 +113,11 @@ export function createTerminals(W) {
       const m = missions.find((x) => x.id === page.mission);
       if (!m) { t.page = null; return build(t); }
       const o = W.fight?.data?.outposts?.find((x) => x.place === m.target);
-      out.title = 'Контракт: аванпост «Рудный-7»';
+      out.title = 'Аванпост «Рудный-7»';
       line(`Захвачен пиратами: стрелков ${o ? o.left : 4}`, '#ff6a5e');
       line('Луна · 6,5 км от «Купола» · есть квант', '#b9c6cc');
       line(`Награда ${m.reward} кр · карабин, 3 батареи`);
-      line('Пешком: укрытия, движение сбивает их прицел', '#7f939b');
+      line('Пешком · бой из-за укрытий', '#7f939b');
       if (m.status === 'open') row('Принять контракт', `${m.reward} кр`, () => W.act('mission_accept', {mission: m.id}, W.termPos(t), 2.5), {accent: true});
       row('Назад', '', () => { t.page = null; t.sel = 0; });
     } else if (t.kind === 'contracts') {

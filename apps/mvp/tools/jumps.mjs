@@ -146,6 +146,23 @@ function check(id) {
     ok(g.qtMode && g.dests[g.sel]?.id === 'station', 'the route is not on the main station');
     out.interruptions = JSON.parse(M.core.log()).interruptions.length;
   }
+  if (sc === 'outpost') {
+    const F = M.work.fight, o = F.F.data.outposts[0], m = F.F.data.missions[0];
+    ok(m.status === 'accepted', `the contract is ${m.status}`);
+    ok(o.left === 4 && !o.cleared, `gunmen left ${o.left}`);
+    ok(F.F.data.fighter.health === 100 || id === 'outpost-fight', `health ${F.F.data.fighter.health}`);
+    if (id === 'outpost-approach') ok(S.mode === 1 && S.altitude > 100 && S.altitude < 200, `mode ${S.mode}, ${Math.round(S.altitude)} m up`);
+    else ok(F.carbineOn, 'no carbine in the hands');
+    if (id === 'outpost-fight') ok(o.alarm, 'no alarm');
+    out.gunmen = o.npcs.map((n) => n.state).join();
+  }
+  if (sc === 'pirate_fight') {
+    const p = W.pirates.list[0], d = p ? dist(p.pos, S.pos) : 1e9;
+    ok(p?.state === 'attack', `the interceptor is ${p?.state}`);
+    ok(d > 1200 && d < 2600, `it is ${Math.round(d)} m away`);
+    ok(M.work.mfd().right.hail, 'no call on the right MFD');
+    ok((W.pirates.guns?.energy ?? 0) > 90, 'the guns are not charged');
+  }
   out.visor = M.state().visor;
   return {ok: !fails.length, fails, ...out};
 }

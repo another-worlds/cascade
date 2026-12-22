@@ -281,6 +281,33 @@ float aNoise(vec3 p) {
   f = f * f * (3.0 - 2.0 * f);
   return texture(uNoise, (i + f - 0.5) * (1.0 / 64.0)).r;
 }
+// The same noise with its exact gradient: x the value, yzw d(value)/dp.
+// Bump maps take the slope from here: the hardware filter keeps only 8 bits
+// of the weights, so screen-space derivatives of aNoise() close to the eyes
+// turn into black and white grain (seen on the real card, 22.12).
+vec4 aNoiseD(vec3 p) {
+  p += 0.5;
+  vec3 fl = floor(p);
+  vec3 f = p - fl;
+  ivec3 b = ivec3(fl) & 63;
+  ivec3 a = (b + 63) & 63;
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  vec3 du = 6.0 * f * (1.0 - f);
+  float v000 = texelFetch(uNoise, a, 0).r;
+  float v100 = texelFetch(uNoise, ivec3(b.x, a.y, a.z), 0).r;
+  float v010 = texelFetch(uNoise, ivec3(a.x, b.y, a.z), 0).r;
+  float v110 = texelFetch(uNoise, ivec3(b.x, b.y, a.z), 0).r;
+  float v001 = texelFetch(uNoise, ivec3(a.x, a.y, b.z), 0).r;
+  float v101 = texelFetch(uNoise, ivec3(b.x, a.y, b.z), 0).r;
+  float v011 = texelFetch(uNoise, ivec3(a.x, b.y, b.z), 0).r;
+  float v111 = texelFetch(uNoise, b, 0).r;
+  float x00 = mix(v000, v100, u.x), x10 = mix(v010, v110, u.x);
+  float x01 = mix(v001, v101, u.x), x11 = mix(v011, v111, u.x);
+  float y0 = mix(x00, x10, u.y), y1 = mix(x01, x11, u.y);
+  float dx = mix(mix(v100 - v000, v110 - v010, u.y), mix(v101 - v001, v111 - v011, u.y), u.z);
+  float dy = mix(x10 - x00, x11 - x01, u.z);
+  return vec4(mix(y0, y1, u.z), dx * du.x, dy * du.y, (y1 - y0) * du.z);
+}
 // The weather: large-scale cloud tendency at a unit direction.
 float aWeather(vec3 dir) {
   vec3 p = dir * 3.0;
