@@ -1,0 +1,19 @@
+{
+  "comment": "The inside of every hangar of the game: one room built once (make_bay.py) and set into the city, the station, the belt works and the moon town. The hangar's own frame: x across, its middle 0; z 0 = the back wall's outer face, the gate at z 40 opens to +z; y 0 the floor. `lining`: what stands between the shell and the clear room, `things`: what stops the body. gen-places.mjs makes the colliders from this file. Two doors for people: `back` and `front`; a hangar without the way behind a door has it shut.",
+  "room": [-25.7, 0, 2.3, 25.7, 14.4, 37.7],
+  "gate": [-15, 0, 37.5, 15, 12, 40.1],
+  "doors": {"back": [-17, 0, -0.1, -15, 2.6, 2.4], "front": [-24.5, 0, 37.6, -22.5, 2.6, 40.1]},
+  "cargo": [20.5, 0, 14],
+  "repair": [-25.4, 1.3, 14],
+  "things": [
+    {"type": "workbench", "box": [-25.7, 0, 3.2, -24.8, 2.3, 11.6], "face": "+x"},
+    {"type": "rack", "box": [-25.6, 0, 16.6, -21.8, 6.4, 27.4], "face": "+x"},
+    {"type": "crates", "box": [-13.4, 0, 2.6, -6.8, 2.5, 4.6]},
+    {"type": "console", "box": [-4.6, 0, 3.2, -1.8, 1.2, 4.3], "face": "+z"},
+    {"type": "tank", "box": [4.4, 0, 2.6, 15.8, 3.7, 6.4]},
+    {"type": "cart", "box": [-21, 0, 30.2, -16.9, 1.7, 32.8]},
+    {"type": "cabinets", "box": [17.4, 0, 2.4, 24.8, 2.1, 3.3], "face": "+z"},
+    {"type": "silos", "box": [22, 0, 20.4, 25.6, 7.4, 31.4], "face": "-x"},
+    {"type": "crates", "box": [18.2, 0, 34.8, 25.2, 2.5, 37]}
+  ]
+}

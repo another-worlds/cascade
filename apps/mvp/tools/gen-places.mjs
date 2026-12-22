@@ -148,9 +148,37 @@ function carveBlock(block, rooms) {
 function hangarRooms(cx, y0, zBack) {
   const H = HANGAR;
   const zFront = zBack + H.d;
-  const interior = {min: [cx - H.w / 2 + H.wall, y0, zBack + H.wall], max: [cx + H.w / 2 - H.wall, y0 + H.h, zFront - H.wall]};
-  const gate = {min: [cx - H.gw / 2, y0, zFront - H.wall - 0.01], max: [cx + H.gw / 2, y0 + H.gh, zFront + 0.01]};
+  // Cut below the floor too: the works under its grates are drawn by the hangar's model.
+  const interior = {min: [cx - H.w / 2 + H.wall, y0 - 0.8, zBack + H.wall], max: [cx + H.w / 2 - H.wall, y0 + H.h, zFront - H.wall]};
+  const gate = {min: [cx - H.gw / 2, y0 - 0.8, zFront - H.wall - 0.01], max: [cx + H.gw / 2, y0 + H.gh, zFront + 0.01]};
   return {interior, gate, zFront};
+}
+
+const BAY = JSON.parse(readFileSync(resolve(here, '../models/bay.json'), 'utf8'));
+
+/**
+ * The inside of a hangar (models/bay.json, one model for all of them): its
+ * walls' works, the things along them, the freight lift, a way through the
+ * back wall and beside the gate; `open` names the doors this hangar has.
+ */
+function hangarBay(P, n, cx, y0, zBack, {open = [], name, cargo, repair}) {
+  const at = (b) => [[cx + b[0], y0 + b[1], zBack + b[2]], [cx + b[3], y0 + b[4], zBack + b[5]]];
+  const [x0, , z0, x1, , z1] = BAY.room, H = HANGAR, hid = {hidden: true};
+  const {back, front} = BAY.doors, gate = BAY.gate;
+  P.room(`${n}`, 'hangar', ...at([-H.w / 2 + H.wall, 0, H.wall, H.w / 2 - H.wall, H.h, H.d - H.wall]));
+  P.solid('floor', ...at([-H.w / 2 + H.wall, -0.8, 0, H.w / 2 - H.wall, 0, H.d]), hid);
+  P.solid('lining', ...at([-H.w / 2 + H.wall, 0, H.wall, x0, H.h, H.d - H.wall]), hid);
+  P.solid('lining', ...at([x1, 0, H.wall, H.w / 2 - H.wall, H.h, H.d - H.wall]), hid);
+  for (const [a, b] of [[x0, back[0]], [back[3], x1]]) P.solid('lining', ...at([a, 0, H.wall, b, H.h, z0]), hid);
+  P.solid('lining', ...at([back[0], back[4], H.wall, back[3], H.h, z0]), hid);
+  for (const [a, b] of [[x0, front[0]], [front[3], gate[0]], [gate[3], x1]]) P.solid('lining', ...at([a, 0, z1, b, H.h, H.d - H.wall]), hid);
+  P.solid('lining', ...at([front[0], front[4], z1, front[3], H.h, H.d - H.wall]), hid);
+  for (const d of ['back', 'front']) if (!open.includes(d)) P.solid('door', ...at(d === 'back' ? [back[0], 0, 1.3, back[3], back[4], z0 - 0.1] : [front[0], 0, z1 + 0.1, front[3], front[4], 38.7]), {style: 'airlock'});
+  for (const t of BAY.things) P.solid('thing', ...at(t.box), hid);
+  P.floor(`${n}_floor`, cx + x0, zBack + (open.includes('back') ? 0 : z0), cx + x1, zBack + H.d, y0);
+  P.terminal(cargo, 'cargo', [cx + BAY.cargo[0], y0, zBack + BAY.cargo[2]], [-1, 0, 0], `Грузовой лифт · ${name}`, {platform: [6, 8]});
+  if (repair) P.terminal(repair, 'repair', [cx + BAY.repair[0], y0 + BAY.repair[1], zBack + BAY.repair[2]], [1, 0, 0], 'Ремонт');
+  P.decor.push({kind: 'kit', name: 'bay', at: [cx, y0, zBack]});
 }
 
 /** A free-standing hangar shell as solids (walls, gate lintel, roof). */
@@ -453,8 +481,7 @@ function buildCity(rng) {
     hangarShell(P, id, cx, Y, hz);
     hangarRecord(P, id, n, cx, Y, hz, {name: `Ангар А${n}`, label: `А${n}`});
     P.pad(`city_hangar_${n}_pad`, [cx, Y, hz + HANGAR.d / 2 + 1], PAD, `Ангар А${n}`, {number: `А${n}`, hangar: id});
-    P.terminal(`city_cargo_h${n}`, 'cargo', [cx + 20.5, Y, hz + 26], [-1, 0, 0], `Грузовой лифт · А${n}`, {platform: [6, 8]});
-    if (n === 1) P.terminal('city_repair', 'repair', [cx - 26.5 + 0.3, Y + 1.3, hz + 14], [1, 0, 0], 'Ремонт');
+    hangarBay(P, id, cx, Y, hz, {open: ['back'], name: `А${n}`, cargo: `city_cargo_h${n}`, repair: n === 1 ? 'city_repair' : null});
   }
   rail('city_rail_s2', [2 + 28, Y, 99.8], [72 - 28, Y + 1.1, 100]);
 
@@ -775,7 +802,6 @@ function buildStation(rng) {
   for (const [n, cx] of H) {
     const hr = hangarRooms(cx, 0, -100);
     rooms.push(hr.interior, hr.gate);
-    P.room(`station_hangar_${n}`, 'hangar', hr.interior.min, hr.interior.max);
     // Side door from the hangar to the apron (people, 2 m).
     rooms.push({min: [cx - 24.5, 0, -61.6], max: [cx - 22.5, 2.6, -59.9]});
   }
@@ -806,10 +832,8 @@ function buildStation(rng) {
   for (const [n, cx] of H) {
     P.pad(`station_hangar_${n}_pad`, [cx, 0, -80], PAD, `Док Д${n + 1}`, {number: `Д${n + 1}`, hangar: `station_hangar_${n}`});
     hangarRecord(P, `station_hangar_${n}`, n, cx, 0, -100, {name: `Ангар Д${n + 1}`, label: `Д${n + 1}`, embedded: true});
-    P.floor(null, cx - 26.5, -98.5, cx + 26.5, -60, 0);
-    P.terminal(`station_cargo_h${n}`, 'cargo', [cx + 20.5, 0, -74], [-1, 0, 0], `Грузовой лифт · Д${n + 1}`, {platform: [6, 8]});
+    hangarBay(P, `station_hangar_${n}`, cx, 0, -100, {open: ['front'], name: `Д${n + 1}`, cargo: `station_cargo_h${n}`, repair: n === 1 ? 'station_repair' : null});
   }
-  P.terminal('station_repair', 'repair', [-172 - 26.5 + 0.3, 1.3, -86], [1, 0, 0], 'Ремонт');
   P.terminal('station_contracts', 'contracts', [-6.75, 1.3, -49], [1, 0, 0], 'Доска контрактов');
   P.terminal('station_shop', 'shop', [10.85, 1.2, -71], [-1, 0, 0], 'Магазин');
   P.terminal('station_rent', 'rent', [-6.75, 1.3, -43.6], [1, 0, 0], 'Аренда');
@@ -1049,14 +1073,13 @@ function buildBelt(rng) {
   for (const [n, cx] of B) {
     const hr = hangarRooms(cx, 0, 110);
     rooms.push(hr.interior, hr.gate);
-    P.room(`belt_hangar_${n}`, 'hangar', hr.interior.min, hr.interior.max);
   }
   const intake = {min: [-476, -40, -110], max: [-420, 40, 60]};
   const hall = {min: [-418, 0, 40], max: [-378, 4, 70]};
   const hallWindow = {min: [-420.01, 1, 44], max: [-418, 3.6, 66]};
   const habR = {min: [-407, 0, 14], max: [-389, 3.2, 26]};
   const c1 = {min: [-399, 0, 25.9], max: [-397, 3, 40.1]};
-  const c2 = {min: [-399, 0, 69.9], max: [-397, 3, 111.6]};
+  const c2 = {min: [-397, 0, 69.9], max: [-395, 2.6, 111.6]};
   const refinery = {min: [-376, 0, 40], max: [-352, 5, 58]};
   const refDoor = {min: [-378.1, 0, 47], max: [-375.9, 2.6, 49]};
   const workshop = {min: [-376, 0, 61], max: [-352, 4, 79]};
@@ -1077,17 +1100,15 @@ function buildBelt(rng) {
   for (const [n, cx] of B) {
     P.pad(`belt_pad_${n}`, [cx, 0, 131], PAD, `Ангар ${n}`, {number: String(n), hangar: `belt_hangar_${n}`});
     hangarRecord(P, `belt_hangar_${n}`, n, cx, 0, 110, {name: `Ангар ${n}`, label: String(n), embedded: true});
-    P.floor(null, cx - 26.5, 111.5, cx + 26.5, 150, 0);
-    P.terminal(n === 1 ? 'belt_cargo' : `belt_cargo_h${n}`, 'cargo', [cx + 20.5, 0, 124], [-1, 0, 0], `Грузовой лифт · Ангар ${n}`, {platform: [6, 8]});
+    hangarBay(P, `belt_hangar_${n}`, cx, 0, 110, {open: n === 1 ? ['back'] : [], name: `Ангар ${n}`, cargo: n === 1 ? 'belt_cargo' : `belt_cargo_h${n}`, repair: n === 1 ? 'belt_repair' : null});
   }
   P.terminal('belt_contracts', 'contracts', [-406, 1.3, 69.7], [0, 0, -1], 'Доска контрактов');
   P.terminal('belt_shop', 'shop', [-378.3, 1.2, 56], [-1, 0, 0], 'Магазин');
   P.terminal('belt_refinery', 'refinery', [-364, 1.3, 40.3], [0, 0, 1], 'Переработка');
   P.terminal('belt_bench', 'bench', [-364, 1.1, 78.7], [0, 0, -1], 'Верстак');
-  P.terminal('belt_repair', 'repair', [-380 - 26.5 + 0.3, 1.3, 120], [1, 0, 0], 'Ремонт');
   P.terminal('belt_rent', 'rent', [-392, 1.3, 14.3], [0, 0, 1], 'Аренда');
   const spawn = [-398, 1.8, 27];
-  const walk = [[-398, 27], [-398, 70], [-398, 111.5], [-380, 131]];
+  const walk = [[-398, 27], [-398, 60], [-396, 68], [-396, 113], [-396, 120], [-380, 131]];
   // Refinery towers and ice tanks on top and along the sides: the silhouette
   // of a works, unlike the main station's two long bars.
   const towers = [];
@@ -1170,7 +1191,6 @@ function buildSettlement(rng) {
   for (const [n, cx] of S) {
     const hr = hangarRooms(cx, 0, zb);
     rooms.push(hr.interior, hr.gate);
-    P.room(`settlement_hangar_${n}`, 'hangar', hr.interior.min, hr.interior.max);
   }
   const corridor = {min: [-2, 0, 401.9], max: [2, 3.2, 442.1]};
   const cross = {min: [-36, 0, 428], max: [36, 4, 432]};
@@ -1189,16 +1209,14 @@ function buildSettlement(rng) {
     P.solid('vault', [cx - 28, 18, zb], [cx + 28, 30, zb + 40], {shape: 'vault_z', style: 'service', id: `settlement_hangar_${n}_vault`});
     P.room(`settlement_hangar_${n}_rec`, 'hangar_rec', [cx - 28, 0, zb], [cx + 28, 16, zb + 40]);
     hangarRecord(P, `settlement_hangar_${n}`, n, cx, 0, zb, {name: `Ангар А${n}`, label: `А${n}`, embedded: true});
-    P.floor(null, cx - 26.5, zb + 1.5, cx + 26.5, zb + 40, 0);
+    hangarBay(P, `settlement_hangar_${n}`, cx, 0, zb, {name: `А${n}`, cargo: `settlement_cargo_h${n}`, repair: n === 1 ? 'settlement_repair' : null});
   }
   P.terminal('settlement_refinery', 'refinery', [-16, 1.3, 404.3], [0, 0, 1], 'Переработка');
   P.terminal('settlement_bench', 'bench', [16, 1.1, 404.3], [0, 0, 1], 'Верстак');
-  P.terminal('settlement_repair', 'repair', [-62 - 26.5 + 0.3, 1.3, zb + 16], [1, 0, 0], 'Ремонт');
   // The landing field.
   P.pad('settlement_pad_1', [0, 0, 470], PAD, 'Площадка 1', {number: '1', open: true});
   for (const [n, cx] of S) P.pad(`settlement_hangar_${n}_pad`, [cx, 0, zb + 21], PAD, `Ангар А${n}`, {number: `А${n}`, hangar: `settlement_hangar_${n}`});
   P.terminal('settlement_cargo', 'cargo', [18, 0, 478], [-1, 0, 0], 'Грузовой лифт · Площадка 1', {platform: [8, 6]});
-  for (const [n, cx] of S) P.terminal(`settlement_cargo_h${n}`, 'cargo', [cx + 20.5 * Math.sign(cx), 0, zb + 14], [-Math.sign(cx), 0, 0], `Грузовой лифт · А${n}`, {platform: [6, 8]});
   P.floor('settlement_field', -170, 442, 170, 640, 0);
   P.floor('settlement_gallery', -2, 300, 2, 402, 0);
   // Water reserve tanks, ore heaps, solar rows, a mast.

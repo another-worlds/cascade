@@ -583,8 +583,8 @@ export function buildPlace(placeId, data) {
     if (placeId === 'city') continue; // the walk draws its own floors (kit.mjs)
     if (placeId === 'settlement' && f.id === 'settlement_town') continue;
     if (placeId === 'outpost' && f.id !== 'outpost_apron') continue; // the rooms draw their own floors; the field is the ground
-    // The station's walk and berth Д1 draw their own floors too.
-    if (placeId === 'station' && f.id.endsWith('_floor')) continue;
+    // A `…_floor` is drawn by the room's own model (kit.mjs).
+    if (f.id?.endsWith('_floor')) continue;
     detailBatch.box('floor:deck', deckMat, [f.min[0], f.y - 0.04, f.min[1]], [f.max[0], f.y + 0.012, f.max[1]]);
     void w; void d;
   }
@@ -593,8 +593,11 @@ export function buildPlace(placeId, data) {
   for (const p of place.pads ?? []) {
     anchors.pads.push({id: p.id, name: p.name, number: p.number, center: p.center.slice(), size: p.size.slice(), hangar: p.hangar ?? null});
     colliders.push({type: 'floor', min: [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], max: [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2], y: p.center[1], id: p.id});
-    batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
-    group.add(floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]));
+    if (!p.hangar) batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
+    const paint = floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]);
+    // On a hangar's floor the light is baked, the paint has a brightness of its own.
+    if (p.hangar) paint.material = new THREE.MeshBasicMaterial({map: paint.material.map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: new THREE.Color(0.34, 0.34, 0.33)});
+    group.add(paint);
     // Edge lights every 4 m round an open pad (a berth with a dispatcher has its own, dock.mjs).
     if (p.open && !p.dock) {
       const hx = p.size[0] / 2 + 0.6, hz = p.size[1] / 2 + 0.6;
@@ -636,14 +639,10 @@ export function buildPlace(placeId, data) {
     // The hangar number, painted large above the gate (outside) and on the back wall (inside).
     const num = h.label ?? String(h.n);
     group.add(wallDecal(numberTexture(num), [cx + gw / 2 + 6, y0 + 8, zFront], [0, 0, 1], 7, 7));
-    group.add(wallDecal(numberTexture(num, '#1d2024'), [cx, y0 + 9, cz - h.size[1] / 2 + 1.5], [0, 0, 1], 9, 9));
+    // Inside, on the plate of the hangar's model (models/make_bay.py).
+    const numTex = numberTexture(num);
+    group.add(wallDecal(numTex, [cx - 0.9, y0 + 9.8, cz - h.size[1] / 2 + 2.82], [0, 0, 1], 5, 5, {emissive: new THREE.Color(0xffffff), emissiveMap: numTex, emissiveIntensity: 0.45}));
     group.add(wallDecal(signTexture(h.name.toUpperCase(), false, 10, 1.4), [cx - gw / 2 - 6, y0 + 9, zFront], [0, 0, 1], 9, 1.3));
-    // Light strips under the roof.
-    for (let i = -2; i <= 2; i++) {
-      batch.box('strip', glow('strip', C.lampCold, 1.6), [cx + i * 9 - 0.35, y0 + h.size[2] - 0.35, cz - h.size[1] / 2 + 4], [cx + i * 9 + 0.35, y0 + h.size[2] - 0.15, cz + h.size[1] / 2 - 4]);
-    }
-    // A floor stripe at the gate line.
-    detail.add(floorDecal(hz, cx, y0 + 0.025, zFront - 2.2, gw, 0.6));
   }
 
   // --- rooms: ceiling lights ---
@@ -735,8 +734,8 @@ export function buildPlace(placeId, data) {
     buildStationExtras(place, group, batch, animated);
     const dk = (place.decor ?? []).find((d) => d.kind === 'dock');
     if (dk) buildDock(place, dk, {group, detail, batch, detailBatch, colliders, animated, uTime: placeUniforms.uTime});
-    for (const d of place.decor ?? []) buildWalk(d, group, detail, animated, anchors);
   }
+  if (placeId !== 'city') for (const d of place.decor ?? []) buildWalk(d, group, detail, animated, anchors);
   if (placeId === 'belt_station') buildBeltExtras(place, group, batch, animated);
   if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
   if (placeId === 'outpost') anchors.outpost = buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders, animated});

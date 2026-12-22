@@ -487,7 +487,7 @@ function screenNews() {
  */
 function buildApartment(h, group, detail, anchors) {
   const FY = h.fy, L = h.lift, Y = L.floors[0], [cx0, cz0, cx1, cz1] = L.car;
-  const kit = buildKit('home', group, {y: FY});
+  const kit = buildKit('home', group, {at: [0, FY, 0]});
   const part = (name) => kit.rooms.find((r) => r.name === name);
   /** A part of the kit that moves with `parent`: its geometry stays in the flat's metres. */
   const take = (name, parent) => {
@@ -623,12 +623,13 @@ export function lvLamp(batch, x, y, z, h, side = 1) {
 export function buildWalk(d, group, detail, animated, anchors) {
   anchors.kits ??= [];
   if (d.kind === 'kit') {
-    const kit = buildKit(d.name, group, {y: d.y, haze: d.name === 'dock' ? [0.040, 0.046, 0.054, 0.008] : undefined});
+    const at = d.at ?? [0, d.y, 0];
+    const kit = buildKit(d.name, group, {at, haze: d.name === 'hub' ? undefined : [0.040, 0.046, 0.054, 0.008]});
     anchors.kits.push(kit);
-    buildSigns(kit.signs, d.y, detail);
+    buildSigns(kit.signs.map((s) => ({...s, pos: [s.pos[0] + at[0], s.pos[1], s.pos[2] + at[2]]})), at[1], detail);
   }
   if (d.kind === 'people') {
-    const people = makePeople(d, group, {y: d.y, light: anchors.kits.find((k) => k.name === d.kit)?.light});
+    const people = makePeople(d, group, {y: d.y, light: d.at ? anchors.kits.find((k) => d.at.every((v, i) => v === k.root.position.getComponent(i)))?.light : anchors.kits.find((k) => k.name === d.kit)?.light});
     animated.push((t, eye) => people.update(t, eye));
   }
 }

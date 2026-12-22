@@ -203,7 +203,8 @@ def sort(k):
     for s in ('-z', '+x'):
         k.gallery(w[s], w[s].t0, w[s].t1, 4.44)
         for i in range(round((w[s].t1 - w[s].t0) / 3.7)):
-            w[s].box(w[s].t0 + 1.0 + i * 3.7, w[s].t0 + 2.6 + i * 3.7, 4.22, 4.27, -1.1, -.95, 'warm', 0)
+            if s != '-z' or not 4.4 < w[s].t0 + 1.8 + i * 3.7 < 9:   # not over the sign of the cabin row
+                w[s].box(w[s].t0 + 1.0 + i * 3.7, w[s].t0 + 2.6 + i * 3.7, 4.22, 4.27, -1.1, -.95, 'warm', 0)
     k.floor(b, 'z', .8, skip=(hx0, hz0, hx1, hz1))
     e = [b[0] - .5, b[2] - .5, b[3] + .5, b[5] + .5]
     for p, r in (((e[0], e[1]), (e[2], hz0 - .3)), ((e[0], hz1 + .3), (e[2], e[3])), ((e[0], hz0 - .3), (hx0 - .3, hz1 + .3)), ((hx1 + .3, hz0 - .3), (e[2], hz1 + .3))):
@@ -231,7 +232,6 @@ def sort(k):
         k.lamp((x, 3.4, z), 0xffc98a, 10, 8)
     k.portal('z', -61.6, -2.8, 2.8, 3.4, .6, strip='amber')
     k.portal('z', -79.5, 4.4, 9, 3.2, .6, strip='warm')
-    k.sign(w['+z'], 0, 3.78, -.36, 4.6, .5, 'ПРИЧАЛ Д1', 'place')
     k.sign(w['-z'], 6.7, 3.62, -.36, 3.4, .5, 'ЖИЛОЙ РЯД', 'house')
     k.sign(w['-x'], -70.7, 3.2, -.03, 2.8, .52, 'ЦЕХ · РЕМОНТ', 'shop')
     # The line under the roof: a rail across the hall, hatches with curtains at both ends.
