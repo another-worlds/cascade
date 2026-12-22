@@ -15,7 +15,7 @@ export function createShift(R) {
     {id: 'pump-filter', label: 'Насос: забит фильтр (история «Сухой кран»)', stage: 'pump_filter'},
     {id: 'pump-valve', label: 'Насос: застрял клапан', stage: 'pump_valve'},
     {id: 'pump-coupling', label: 'Насос: порвана муфта', stage: 'pump_coupling'},
-  ].map((j) => ({...j, group: 'stories', scenario: 'story_shift', at: {place: 'icework', x: -32.2, z: -14.75, look: [-32.2, 1.45, -16.2]}}));
+  ].map((j) => ({...j, group: 'stories', scenario: 'story_shift', at: {place: 'icework', x: -32.2, z: -14.85, look: [-32.2, 1.5, -16.2]}}));
   jumps.push(
     {id: 'sorter', label: 'Перевал: пост сортировки, смена взята', group: 'stories', scenario: 'story_shift', stage: 'sorter', at: {place: 'hub', x: 3.1, z: -29.75, look: [3.6, 1.1, -33.2]}},
     {id: 'sorter-work', label: 'Перевал: смена идёт', group: 'stories', scenario: 'story_shift', stage: 'sorter_work', at: {place: 'hub', x: 3.1, z: -29.75, look: [3.6, 1.1, -33.2]}},
@@ -31,7 +31,6 @@ export function createShift(R) {
     release(code) { for (const p of parts) p.release?.(code); },
     wheel: (d) => !!first('wheel', d),
     prompt: () => first('prompt'),
-    /** What sounds without a stop, for the sound's director. */
-    voices: () => Object.assign({}, ...parts.map((p) => p.voices?.() ?? {})),
+    voices(T, ear) { for (const p of parts) p.voices?.(T, ear); },
   };
 }
