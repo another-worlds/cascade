@@ -346,6 +346,8 @@ pub struct Line {
     pub prize: Option<String>,
     pub prize_end: String,
     stolen: Vec<String>,
+    /// The parcel taken off the scales: the line waits for it.
+    kept: Option<u64>,
 }
 
 impl Line {
@@ -1435,6 +1437,11 @@ impl World {
             .map(|p| (p.id, self.parcel_right(p)))
             .collect();
         let l = &mut self.region.shift.line;
+        // The scales stay free for the one just taken off them.
+        if l.kept.is_some_and(|id| !l.parcels.iter().any(|p| p.id == id && p.at == At::Hands)) {
+            l.kept = None;
+        }
+        let kept = l.kept.is_some();
         let mut turn_free = !l.parcels.iter().any(|p| p.at == At::Turn);
         let mut order: Vec<usize> = (0..l.parcels.len())
             .filter(|i| l.parcels[*i].at == At::In)
@@ -1451,7 +1458,8 @@ impl World {
                 });
             }
             let go = p.dest.is_some() && turn_free;
-            let lim = (ahead - d.gap).min(if go { d.stop + 1.0 } else { d.stop });
+            let stop = if kept && !go { d.stop - d.gap } else { d.stop };
+            let lim = (ahead - d.gap).min(if go { d.stop + 1.0 } else { stop });
             if p.s < lim {
                 p.s = (p.s + v * dt).min(lim);
             }
@@ -1832,6 +1840,9 @@ impl World {
         }
         let l = &mut self.region.shift.line;
         if let Some(x) = l.parcels.iter_mut().find(|x| x.id == id) {
+            if x.at == At::In && x.s > d.stop - 0.5 {
+                l.kept = Some(id);
+            }
             x.at = At::Hands;
             x.s = 0.0;
             x.dest = None;
@@ -1894,15 +1905,16 @@ impl World {
             } else {
                 At::out(&to).ok_or("такой ленты нет")?
             };
-            let busy =
-                self.region.shift.line.parcels.iter().any(|p| {
-                    p.at == at && (p.s - s).abs() < 0.68
-                });
-            if busy {
-                return Err("здесь уже лежит посылка".into());
+            if at == At::In {
+                (at, self.line_squeeze(i, s, &d)?)
+            } else {
+                let busy = |p: &Parcel| p.at == at && (p.s - s).abs() < 0.7;
+                if self.region.shift.line.parcels.iter().any(busy) {
+                    return Err("здесь уже лежит посылка".into());
+                }
+                // Past the reader it would leave unread.
+                (at, s.min(len_ok(b, &d)))
             }
-            // Past the reader it would leave unread.
-            (at, if at == At::In { s } else { s.min(len_ok(b, &d)) })
         };
         self.thing_gone(&t.id, "на ленту");
         let right = {
@@ -1927,6 +1939,40 @@ impl World {
             }
         }
         Ok(json!({"parcel": id, "to": to, "right": right}))
+    }
+
+    /// Room on the rollers for parcel `i` near `s`: it goes in behind the one
+    /// ahead and shoves back those that stand too close behind it.
+    fn line_squeeze(&mut self, i: usize, s: f64, d: &LineDef) -> Res<f64> {
+        let half = |p: &Parcel| match p.g {
+            g if g > d.hand_g => 0.51,
+            g if g > 9_000 => 0.4,
+            _ => 0.31,
+        };
+        let l = &mut self.region.shift.line;
+        let mine = half(&l.parcels[i]) + 0.04;
+        let ahead = l
+            .parcels
+            .iter()
+            .filter(|p| p.at == At::In && p.s >= s - 0.1)
+            .map(|p| p.s - half(p) - mine)
+            .fold(d.stop, f64::min);
+        let s = s.min(ahead);
+        if s < 0.6 {
+            return Err("на роликах нет места".into());
+        }
+        let mut behind: Vec<usize> = (0..l.parcels.len())
+            .filter(|k| l.parcels[*k].at == At::In && l.parcels[*k].s < s + 0.1)
+            .collect();
+        behind.sort_by(|a, b| l.parcels[*b].s.total_cmp(&l.parcels[*a].s));
+        let mut edge = s - mine;
+        for k in behind {
+            let h = half(&l.parcels[k]);
+            let p = &mut l.parcels[k];
+            p.s = p.s.min(edge - h).max(0.0);
+            edge = p.s - h - 0.04;
+        }
+        Ok(s)
     }
 
     /// `shift_take {job?}`: take a job of the board: the shift, or the repair.
