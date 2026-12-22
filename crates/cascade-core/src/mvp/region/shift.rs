@@ -1479,11 +1479,7 @@ impl World {
             self.region.shift.line.parcels[i].s = lay;
             let Some(pos) = lies else { continue };
             // One thrown from afar flies first.
-            let near = self
-                .region
-                .person
-                .eyes
-                .is_none_or(|e| dist(e, pos) < 2.4);
+            let near = self.region.person.eyes.is_none_or(|e| dist(e, pos) < 2.4);
             if lay < if near { 0.35 } else { 1.5 } {
                 continue;
             }
@@ -1503,10 +1499,7 @@ impl World {
     /// Room for one more on an outgoing belt at `s` or a little before it.
     fn line_free(&self, at: At, s: f64, d: &LineDef) -> f64 {
         let l = &self.region.shift.line;
-        let mut s = d
-            .belts
-            .get(at.key())
-            .map_or(s, |b| s.min(len_ok(b, d)));
+        let mut s = d.belts.get(at.key()).map_or(s, |b| s.min(len_ok(b, d)));
         while s > 0.3
             && l.parcels
                 .iter()
@@ -2918,7 +2911,12 @@ mod tests {
         // Put on belt А with X, as any thing is put anywhere.
         let id = take(&mut w);
         let pos = eye(&w, "hub", [1.0, 1.2, -33.2]);
-        let r = go(&mut w, "hub", [1.0, 1.7, -31.9], json!({"kind": "thing_drop", "pos": pos}));
+        let r = go(
+            &mut w,
+            "hub",
+            [1.0, 1.7, -31.9],
+            json!({"kind": "thing_drop", "pos": pos}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         run(&mut w, 0.6);
         assert_eq!(at(&w, id), Some(At::A));
@@ -2926,14 +2924,30 @@ mod tests {
         let id = take(&mut w);
         assert_eq!(w.region.shift.line.kept, Some(id));
         let pos = eye(&w, "hub", [3.6, 0.3, -28.6]);
-        let r = go(&mut w, "hub", [3.6, 1.7, -28.9], json!({"kind": "thing_drop", "pos": pos}));
+        let r = go(
+            &mut w,
+            "hub",
+            [3.6, 1.7, -28.9],
+            json!({"kind": "thing_drop", "pos": pos}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         run(&mut w, 1.0);
-        assert_eq!((at(&w, id), w.region.shift.line.kept), (Some(At::Hands), None));
+        assert_eq!(
+            (at(&w, id), w.region.shift.line.kept),
+            (Some(At::Hands), None)
+        );
         run(&mut w, 62.0);
-        assert!(matches!(at(&w, id), Some(At::Back | At::In)), "{:?}", at(&w, id));
+        assert!(
+            matches!(at(&w, id), Some(At::Back | At::In)),
+            "{:?}",
+            at(&w, id)
+        );
         let n = w.region.person.things.iter().filter(|t| t.kind == "parcel");
-        assert!(n.filter(|t| t.module.as_ref().is_some_and(|m| m["line"] == id)).count() == 0);
+        assert!(
+            n.filter(|t| t.module.as_ref().is_some_and(|m| m["line"] == id))
+                .count()
+                == 0
+        );
     }
 
     #[test]

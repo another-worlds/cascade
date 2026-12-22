@@ -743,9 +743,7 @@ impl World {
             let given = o.given.get(good).copied().unwrap_or(0);
             o.job.is_some()
                 && o.phase == "load"
-                && o.need
-                    .iter()
-                    .any(|n| n.good == good && given + n.own < n.g)
+                && o.need.iter().any(|n| n.good == good && given + n.own < n.g)
         })
     }
 

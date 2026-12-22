@@ -482,10 +482,18 @@ fn a_ready_part_from_the_shelf_is_paid_and_weighed() {
     let r = act(&mut w, eye, json!({"kind": "forge_strip", "slot": "sight"}));
     assert_eq!(r["ok"], true, "{r}");
     act(&mut w, eye, json!({"kind": "thing_stow"}));
-    let r = act(&mut w, eye, json!({"kind": "forge_spare", "part": "p_coil"}));
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_spare", "part": "p_coil"}),
+    );
     assert_eq!(r["ok"], false, "a pistol's part: {r}");
     let (of, price) = w.forge_spare_price("sight_x3").unwrap();
-    assert_eq!(of.iter().map(|x| x.1).sum::<i64>(), 500, "glass and crystal");
+    assert_eq!(
+        of.iter().map(|x| x.1).sum::<i64>(),
+        500,
+        "glass and crystal"
+    );
     let r = act(&mut w, eye, ask);
     assert_eq!(r["paid"], price, "{r}");
     assemble(&mut w, eye, 1.0);
@@ -517,7 +525,10 @@ fn the_works_give_the_material_of_their_own_job_and_get_it_back() {
     assert_eq!(r["price"], 0, "{r}");
     let ingot = r["thing"].as_str().unwrap().to_string();
     let r = act(&mut w, eye, buy.clone());
-    assert!(r["price"].as_i64().unwrap() > 0, "the second is not free: {r}");
+    assert!(
+        r["price"].as_i64().unwrap() > 0,
+        "the second is not free: {r}"
+    );
     let paid = r["price"].as_i64().unwrap();
     // The works' ingot lies elsewhere: the order is not cancelled.
     let pos = works.to_system([40.0, 0.0, -40.0]);
@@ -533,14 +544,22 @@ fn the_works_give_the_material_of_their_own_job_and_get_it_back() {
     act(&mut w, eye, order);
     let r = act(&mut w, eye, buy);
     assert_eq!(r["price"], 0, "{r}");
-    let r = act(&mut w, eye, json!({"kind": "forge_load", "thing": r["thing"]}));
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_load", "thing": r["thing"]}),
+    );
     assert_eq!(r["ok"], true, "{r}");
     act(&mut w, eye, json!({"kind": "forge_start"}));
     run(&mut w, 40.0);
     assemble(&mut w, eye, 1.0);
     let r = act(&mut w, eye, json!({"kind": "forge_check"}));
     assert_eq!(r["ok"], true, "{r}");
-    let r = act(&mut w, term, json!({"kind": "forge_job_hand", "id": "make_plate"}));
+    let r = act(
+        &mut w,
+        term,
+        json!({"kind": "forge_job_hand", "id": "make_plate"}),
+    );
     assert_eq!(r["paid"], 260, "{r}");
     assert_eq!(w.econ.accounts["player"], have - paid + 260);
     assert_eq!(money(&w), 0);
