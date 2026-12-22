@@ -218,11 +218,11 @@ async function escape(from = opt.from ?? 'cell', one = false) {
     await step('behind his back', (B) => {
       const q = () => B.S().guards.find((x) => x.id === 'guard_haulage');
       // He walks away: in, and behind the first cart.
-      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] > 4 && a.v > 0 && Math.sin(a.yaw * Math.PI / 180) < -0.5; }, 60, 'his back');
+      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] > 4 && a.v > 0 && Math.sin(a.yaw) < -0.5; }, 60, 'his back');
       B.walk([[-5, 29.5], [-4.4, 24.6], [-1, 24.3]], {tol: 0.2});
       B.key('KeyC');
       // He comes back and passes.
-      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] < 1.5 && Math.sin(a.yaw * Math.PI / 180) > 0.5; }, 60, 'he passes');
+      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] < 1.5 && Math.sin(a.yaw) > 0.5; }, 60, 'he passes');
       B.key('KeyC');
       B.walk([[8, 24], [15.4, 24.2], [20, 27.6], [24, 28.6]], {tol: 0.3});
       return {alarm: B.S().alarm, guard: q().duty, meter: q().meter, ...B.where()};
@@ -251,12 +251,14 @@ async function escape(from = opt.from ?? 'cell', one = false) {
   if (on(4)) {
     await shot('rover');
     await step('into the rover', (B) => {
-      const c = B.R.vehicles.byId('v_rover3');
-      B.until(() => !c.locked && !B.R.vehicles.byId('v_rover3').locked, 6, 'the lock of the rover');
-      const r = B.R.vehicles.enter(c, 0);
-      B.go(2.5);
-      if (!B.R.vehicles.riding) B.stop(`not in the seat: ${JSON.stringify(r)}`);
-      return {riding: !!B.R.vehicles.riding};
+      const V = B.R.vehicles, c = V.byId('v_rover3'), door = V.toSys(c, V.handle(c, 0)), at = V.toSys(c, c.def.seats[0].exit), p = B.g.frame.toLocal(at);
+      B.walk([[p[0], p[2]]], {tol: 0.3});
+      B.eyes(door);
+      B.until(() => !(c.flags & V.FLAG.locked), 6, 'the lock of the rover');
+      const visor = B.R.prompt();
+      B.key('KeyE'); B.go(2.5);
+      if (!V.riding) B.stop(`not in the seat: ${JSON.stringify(visor)}`);
+      return {riding: V.riding.id, visor};
     });
     await step('through the gate and away', (B) => {
       B.R.vehicles.autoTo({place: 'stash', spot: 'park_1'}, {speed: 21, safe: false});
