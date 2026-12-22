@@ -31,7 +31,7 @@ export function createHomeApp(X) {
         ui.wrap(t.now.text, x + 66, top + 87, w - 96, T.s, C.text, {weight: 500, lines: 2, lh: 1.2});
       }
       if (n) for (let i = 0; i < n; i++) ui.rect(x + 24 + i * 44, y + h - 42, 36, 8, i < done ? C.green : t.steps[i] === t.now ? C.cyan : C.track, 4);
-      const d = t.target ? m.distTo(t.target) : null;
+      const d = X.wayTo(t.target);
       const bw = 300;
       if (t.target) X.button(ui, {id: 'home:show', x: x + w - bw - 24, y: y + h - 74, w: bw, h: 52, text: d !== null ? `На карте · ${fmt(d)}` : 'На карте', icon: 'map', onPress: () => X.go('map', {target: t.target}), main: true});
       X.button(ui, {id: 'home:tasks', x: x + w - 24 - (t.target ? bw + 14 : 0) - 210, y: y + h - 74, w: 210, h: 52, text: 'Все задания', onPress: () => X.go('tasks', {id: t.id})});
@@ -64,7 +64,10 @@ export function createHomeApp(X) {
     const base = p.xz ? 'district' : p.place && !p.aboard ? p.place : null;
     if (base) {
       const at = p.xz ?? [hh0.local[0], hh0.local[2]], head = p.xz ? hh0.head : hh0.lhead, k = p.place ? (p.room ? 3.2 : 1.35) : 0.13;
-      map.mini(ui, {x, y, w, h}, {base, at, k, here: p.place, feet: hh0.feet, level: p.place ? map.surface.levelOf(p.place, p.place, hh0.feet) : 0, me: {at, head}, dim: [0.93, 0.28], shift: [0.76, 0.5], radius: 16});
+      map.mini(ui, {x, y, w, h}, {base, at, k, here: p.place, feet: hh0.feet, level: p.place ? map.surface.levelOf(p.place, p.place, hh0.feet) : 0, me: {at, head}, dim: [0.96, 0.2], shift: [0.8, 0.5], radius: 16});
+      const c = ui.ctx, low = c.createLinearGradient(0, y + h - 96, 0, y + h - 44); // the last line stands on the dark
+      low.addColorStop(0, 'rgba(9,22,29,0)'); low.addColorStop(1, 'rgba(9,22,29,0.94)');
+      c.fillStyle = low; c.beginPath(); c.roundRect(x, y + h - 96, w, 96, [0, 0, 16, 16]); c.fill();
     }
     const top = X.card(ui, {x, y, w, h, title: 'Вы здесь', icon: 'pin', id: 'home:where', onPress: () => X.go('map', {})});
     ui.field(x, y, w, h, () => {
@@ -75,7 +78,7 @@ export function createHomeApp(X) {
         const d = m.route ? X.left() : m.distTo(t);
         icon(ui.ctx, 'target', x + 40, y + h - 37, 30, C.route, 2);
         const s = fmt(d ?? NaN), dw = ui.measure(s, T.xs, 600);
-        ui.text(t.name, x + 66, y + h - 27, T.xs, C.text, {weight: 600, max: w - 118 - dw}); ui.text(s, x + w - 24, y + h - 27, T.xs, C.route, {align: 'right', weight: 600});
+        ui.text(m.shortOf(t), x + 66, y + h - 27, T.xs, C.text, {weight: 600, max: w - 118 - dw}); ui.text(s, x + w - 24, y + h - 27, T.xs, C.route, {align: 'right', weight: 600});
       } else if (p.near && p.xz && !p.node) { icon(ui.ctx, 'route', x + 40, y + h - 37, 30, C.dim, 2); ui.text(`Ближе всех: ${p.near.short}, ${fmt(p.nearD)}`, x + 66, y + h - 27, T.xs, C.dim, {weight: 500, max: w - 90}); } else { icon(ui.ctx, 'map', x + 40, y + h - 37, 30, C.dim, 2); ui.text('Открыть карту', x + 66, y + h - 27, T.xs, C.dim, {weight: 500}); }
     });
   }
