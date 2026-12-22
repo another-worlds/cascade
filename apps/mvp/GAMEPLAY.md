@@ -215,9 +215,22 @@ export function createLaw(R) {          // R: the hub (region/index.mjs)
     press(code), release(code), wheel(d), // true: taken
     prompt(),                           // [line1, line2] | null — on foot or riding
     animate(dt),                        // moving parts, drawn or not
+    fact(f),                            // every new fact of the core {seq, t, kind, data}
+    voices(T, ear),                     // sound: continuous voices of this frame, T.name = {gain, pos: ear.toEar(sys), …}
+    jumps: [{id, label, group, scenario, stage, at, after}], // starts for the debugger (or a function)
   };
 }
 ```
+
+Sounds: a one-shot is `R.sfx(name, {gain, at: sys})`; add your own recipes with
+`Object.assign(SHOTS, {name(E, t0, o) {…}})` (`audio/shots.mjs`) and voices with
+`Object.assign(VOICES, {name: {bus, make(E, g) {…}}})` (`audio/voices.mjs`) at the
+top of your module: synthesized, no files.
+
+`at` of a jump: `{place, terminal}`, `{place, spot, d?, look?}`, `{place, x, z,
+look: [x, y, z], hint?, pitch?}` (place-local), `{car, seat?}` (in a vehicle's
+seat), `{xz: [x, z], yaw?}` (the open ground), `{lie: [place, bed]}`; or a function
+of the setup's answer. Groups: `stories`, `district`, `roads`.
 
 `R` gives: `R.data` (`region()`), `R.st` (`region_state()`), `R.act(kind, extra,
 target, reach)` (as `W.act`), `R.W` (the work hub), `R.game`, `R.g`, `R.view`,

@@ -589,7 +589,8 @@ impl World {
             "debug_setup" => self.a_debug_setup(a),
             "" => Err("нет kind".into()),
             other => self
-                .region_act(other, a)
+                .atc_act(other)
+                .or_else(|| self.region_act(other, a))
                 .unwrap_or_else(|| Err(format!("неизвестное действие {other}"))),
         };
         let out = match r {
