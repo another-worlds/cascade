@@ -204,8 +204,8 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
   }
   /**
    * The city's start of the day (showcase, 22.12): the apartment, its window,
-   * the lift, the lobby, the street and the hall; and the first build's
-   * spawn by the embankment.
+   * the lift, the hall of the house and every room of the walk through the
+   * port to the ship (models/hub.json).
    */
   function cityHome(P) {
     const H = P.home, FY = H.fy, Y = P.walk?.y ?? 20;
@@ -223,12 +223,16 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     at('city-home-wake', 'Квартира · проснуться (на кровати)', w.stand[0], w.stand[2], [w.stand[0] + 10, FY + 1.6, w.stand[2] + 0.5], {hint: FY, lift: 1, after: () => home?.startDay()});
     at('city-home-window', 'Квартира · окно, вид на город', 64.4, -75.2, [hq.x, FY + 60, hq.z], {hint: FY, lift: 1, pitch: 0.02});
     at('city-lift-top', 'Лифт · кабина наверху (E — вниз)', 67.8, -67.7, [hq.x, FY - 20, hq.z], {hint: FY, lift: 1, door: true, pitch: -0.05});
-    at('city-lobby', 'Вестибюль · у лифта', 62, -67.7, [40, Y + 1.6, -56], {lift: 0});
-    at('city-street', 'Улица у дома · вид на громаду «Каскад»', 47, -40, [hq.x, Y + 250, hq.z], {pitch: 0.12});
-    at('city-street-west', 'Улица · к Терминалу 1', 20, -30, [-100, Y + 30, -20], {pitch: 0.12});
-    at('city-hall', 'Терминал 1 · зал', -36, -28, [-100, Y + 6, -14], {pitch: 0.02});
-    const os = P.spawn_embankment;
-    if (os) at('city-embankment', 'Набережная · прежнее начало дня', os[0], os[2], [P.pads[0].center[0], os[1], P.pads[0].center[2] - 60], {pitch: -0.05});
+    at('city-lobby', 'Вестибюль · у лифта', 62, -67.7, [40, Y + 1.6, -66], {lift: 0});
+    at('city-court', 'Двор 7 · лапша, скамьи, щель в небо', 41, -42.5, [52, Y + 2.4, -34]);
+    at('city-shaft', 'Колодец · грузовая шахта', 14.6, -42.6, [4, Y + 0.6, -28], {pitch: -0.06});
+    at('city-passage', 'Проход 2 · лавки, магазин', -1.5, -25.4, [-20, Y + 1.6, -24.4]);
+    at('city-crossing', 'Развилка · к терминалу и ангарам', -29.4, -26.4, [-32.5, Y + 2, -12]);
+    at('city-hall', 'Терминал 1 · окно в машинный зал', -36, -16.5, [-70, Y + 1.9, -18]);
+    at('city-engine', 'Терминал 1 · у окна, машинный зал', -57, -19.4, [-60, Y - 4, -36], {pitch: -0.2});
+    at('city-gate', 'Досмотр · выход к судам', -80.5, -16.6, [-100, Y + 1.6, -16.5]);
+    at('city-berth', 'Площадка 1 · причал у судна', -103.5, -16.4, [-140, Y + 3, 0]);
+    at('city-service', 'Технический ход · к ангарам А1 и А2', -31.2, -8.5, [-31.2, Y + 1.5, 30]);
   }
 
   // The deck view of the main station: on Д1 beside the ship, toward the planet.

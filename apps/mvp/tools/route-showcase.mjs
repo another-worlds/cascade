@@ -199,15 +199,16 @@ async function route() {
     await must('down', 'api.home.st.lift.at === 0 && api.home.st.lift.phase === "idle"', 40);
   });
 
-  await part('street', 'вестибюль, улица, зал космопорта', async () => {
+  await part('port', 'вестибюль, двор, колодец, терминал', async () => {
     await walk('lobby', H.walk_down.slice(1), {tol: 0.3, run: true});
-    await turn({...tower(420), dur: 0.7});
-    await wait(1.2);
-    await shot('street');
-    await walk('street', C.walk.slice(1, 3), {tol: 0.4, run: true});
+    await shot('court');
+    const at = (x) => C.walk.findIndex((p) => p[0] < x);
+    await walk('to-shaft', C.walk.slice(1, at(3) + 1), {tol: 0.4, run: true});
+    await shot('shaft');
+    await walk('to-hall', C.walk.slice(at(3) + 1, at(-33) + 1), {tol: 0.4, run: true});
     await shot('hall');
-    await walk('hall', C.walk.slice(3), {tol: 0.4, run: true});
-    await shot('pad');
+    await walk('to-berth', C.walk.slice(at(-33) + 1), {tol: 0.4, run: true});
+    await shot('berth');
     await walk('to-stair', at('city', [-129, -13], [-136, -12.5], [-136, -9.6]), {tol: 0.25, run: true});
   });
 

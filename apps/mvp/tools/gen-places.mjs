@@ -614,6 +614,8 @@ function buildCity(rng) {
   // ================= life and light (drawn by the page) =================
   // Steam along the walk: the food stall, the shaft, the passages, the berth.
   for (const [x, y, z, s] of [[51.6, 2.6, -33.4, 0.5], [2, 0.1, -45.2, 0.7], [8.5, -3, -34, 1.6], [-26.9, 0.1, -29.2, 0.6], [-157, 0.2, 14, 1.2], [-112, 0.2, -22.6, 0.9], [90, 12, -30, 3], [200, 8, -20, 3.4], [250, 8, 95, 3]]) steam.push([x, Y + y, z, s, 2]);
+  /** Two people who face each other. */
+  const pair = (a, b, pa, pb, fa, fb) => { const y = Math.atan2(a[0] - b[0], a[1] - b[1]); return [[...a, y, pa, fa], [...b, y + Math.PI, pb, fb]]; };
   P.decor.push(
     {kind: 'masses', file: 'city', list: models},
     {kind: 'gate', x: GATE.x, z: GATE.z, name: [GATE.x - 246, Y + 1015, GATE.z]},
@@ -632,11 +634,26 @@ function buildCity(rng) {
       {c: [250, 199], r: [330, 40], y: Y - 160, n: 7, v: -34},
       {c: [-20, -30], r: [420, 240], y: Y + 330, n: 8, v: 44},
     ]},
+    // The hub first: the people take its light.
+    {kind: 'hub', y: Y, cut: [tipX, -100, SX1, 100]},
     {kind: 'people', y: Y, stand: [
-      [51, -37.3, 3.1], [52.3, -37.4, 2.9], [51.8, -34.3, 0.1], [40.9, -37.4, 1.2], [40.1, -36.5, -1.9], [31.1, -42.8, 0.1],
-      [4.2, -35.2, -1.57], [4.2, -34.2, -1.4], [13.2, -31, 1.57], [13.3, -23.7, -1.57], [-9.8, -23.1, 3.1], [-21.6, -26.7, -1.4], [-27.2, -13, 1.0], [-28.1, -12.3, -2.1],
-      [-62, -20.2, 0], [-60.9, -20.2, 0.25], [-43, -20.1, -0.1], [-42.2, -13.5, 3.1], [-42.4, -14.7, 3.0], [-63.3, -13.6, 2.7], [-83.6, -14.3, 1.6],
-      [-109.6, -1.4, -1.5], [-105.6, 6.4, 1.6], [-112.6, 16.4, 0.7],
+      // the house, the court with its noodle stall
+      [51.4, -63.84, 0, 'sit', 'woman'], [48.55, -56.4, -1.57, 'work', 'coat'],
+      [51, -36.95, 3.1, 'lean', 'docker'], [52.4, -36.9, 3.25, 'work', 'traveller'], [51.8, -34.9, 0.05, 'work', 'mechanic'],
+      ...pair([41.7, -36.3], [42.6, -35.5], 'talk', 'folded', 'stoker', 'clerk'), [48.18, -39.7, -1.57, 'sit', 'traveller'], [45.4, -36.62, 3.14, 'sit', 'docker'],
+      // the passage, the shaft
+      [31.1, -43.2, 0, 'work', 'woman'], [27.1, -38.86, 0, 'sit', 'mechanic'],
+      [4.36, -35.3, -1.57, 'lean', 'docker'], [4.38, -34.2, -1.45, 'lean', 'coat'], [12.66, -31, 1.57, 'lean', 'stoker'], [13.3, -23.7, -1.57, 'work', 'mechanic'], ...pair([2.2, -23.4], [3.1, -23.9], 'talk', 'tablet', 'docker', 'clerk'),
+      // the shop, the crossing
+      [-9.6, -22.55, 3.1, 'work', 'coat'], [-6.6, -20.6, 0, 'folded', 'woman'], [-18.6, -27.68, 3.14, 'sit', 'stoker'], [-22.9, -23.45, 3.14, 'work', 'traveller'],
+      ...pair([-27.2, -13], [-28.1, -12.2], 'folded', 'talk', 'docker', 'mechanic'),
+      // the terminal
+      [-62, -20.42, 0, 'lean', 'traveller'], [-60.9, -20.42, 0.1, 'lean', 'woman'], [-54.09, -19.87, 0, 'sit', 'coat'], [-53.43, -19.87, 0, 'sit', 'clerk'], [-48.81, -19.87, 0, 'sit', 'docker'], [-72.09, -19.87, 0, 'sit', 'traveller'],
+      [-43.3, -12.75, 3.14, 'work', 'coat'], [-41.6, -13.6, 3.0, 'tablet', 'traveller'], [-60.4, -13.7, 3.1, 'folded', 'docker'], ...pair([-70.4, -13.2], [-69.4, -13.5], 'talk', 'stand', 'clerk', 'stoker'),
+      [-84.2, -14.5, 1.1, 'folded', 'stoker'],
+      // the service way, the berth
+      [-31.9, 20.5, 1.57, 'work', 'mechanic'],
+      [-109.6, -1.4, -1.5, 'tablet', 'docker'], [-105.6, 6.4, 1.6, 'work', 'stoker'], ...pair([-112.6, 16.4], [-111.6, 17.1], 'talk', 'folded', 'docker', 'mechanic'), [-141, 22.6, 3.1, 'work', 'mechanic'],
     ], walk: [
       {a: [36, -40.4], b: [17, -40.4], n: 2, v: 1.25}, {a: [1.3, -41], b: [1.3, -29], n: 1, v: 1.2}, {a: [-2, -26.5], b: [-25, -26.5], n: 2, v: 1.3},
       {a: [-37, -18], b: [-79, -18], n: 3, v: 1.3}, {a: [-79, -14.7], b: [-37, -14.7], n: 2, v: 1.35}, {a: [-31.6, -8], b: [-31.6, 10], n: 1, v: 1.3},
@@ -648,7 +665,6 @@ function buildCity(rng) {
       {id: 'granit', pos: [263, Y + 80, -56.4], facing: [0, 0, 1], w: 30, h: 10},
       {id: 'shift', pos: [162, Y + 46, 8.4], facing: [0, 0, -1], w: 22, h: 8},
     ]},
-    {kind: 'hub', y: Y},
     {kind: 'apartment', ...home},
     {kind: 'waysign', pos: [39, Y + 3.2, -41.5], facing: [1, 0, 0], hang: true, lines: [['↑', 'Космопорт · Площадка 1 · 170 м'], ['↑', 'Магазин · Контракты']]},
     {kind: 'waysign', pos: [2.5, Y + 3.2, -36], facing: [0, 0, -1], hang: true, lines: [['→', 'Терминал 1 · Площадка 1'], ['→', 'Магазин · Ангары А1 А2']]},

@@ -103,17 +103,21 @@ class Mass:
         vx0, vy0, vz0, vx1, vy1, vz1 = v
         lo = max(vy0, 0) if y0 is None else y0
         H = vy1 - lo
-        # The ledges run round the whole volume.
+        # The ledges run round the whole volume; a side without a dress stands against something: nothing sticks out there.
+        def around(d):
+            return [d if s in sides else 0 for s in ('-x', '-z', '+x', '+z')]
         y = lo + band * R.uniform(0.5, 1.0)
         ledges = []
         while y < vy1 - 25:
             h, d = R.choice([(5, 5), (9, 7), (14, 4)] if self.k == 1 else [(1.2, 1.2), (3, 0.8)])
-            self.box((vx0 - d, y, vz0 - d), (vx1 + d, y + h, vz1 + d), 'm_dark' if h < 8 else 'm_steel')
+            a, b, c, e = around(d)
+            self.box((vx0 - a, y, vz0 - b), (vx1 + c, y + h, vz1 + e), 'm_dark' if h < 8 else 'm_steel')
             ledges.append((y, y + h, d))
             y += band * R.uniform(0.6, 1.5)
         # A cornice and a parapet.
         c = 6 * self.k
-        self.box((vx0 - c, vy1 - 10 * max(self.k, 0.3), vz0 - c), (vx1 + c, vy1 + (3 if self.k == 1 else 1.2), vz1 + c), 'm_dark')
+        q = around(c)
+        self.box((vx0 - q[0], vy1 - 10 * max(self.k, 0.3), vz0 - q[1]), (vx1 + q[2], vy1 + (3 if self.k == 1 else 1.2), vz1 + q[3]), 'm_dark')
         for s in sides:
             a, b = (vz0, vz1) if 'x' in s else (vx0, vx1)
             W = b - a

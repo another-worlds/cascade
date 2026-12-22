@@ -40,11 +40,12 @@ const SHOTS = [
   {name: '06-lift-top', jump: 'city-lift-top', setup: () => __mvp.advance(0.1)},
   {name: '07-lift-ride', jump: 'city-lift-top', setup: () => { __mvp.input({KeyE: true}); __mvp.input({KeyE: false}); __mvp.runUntil('api.home.st.lift.y < 90', 30); __mvp.look(-95, -14); __mvp.advance(0.05); }},
   {name: '08-lobby', jump: 'city-lobby', setup: () => __mvp.advance(0.1)},
-  {name: '09-street-tower', jump: 'city-street', setup: () => __mvp.advance(0.1)},
-  {name: '10-street-west', jump: 'city-street-west', setup: () => __mvp.advance(0.1)},
-  {name: '11-street-mid', jump: 'city-street-west', setup: () => { const g = __mvp.game.g; g.body.pos[0] = -12; g.body.pos[2] = -26; __mvp.look(-120, 4); __mvp.advance(0.1); }},
+  {name: '09-court', jump: 'city-court', setup: () => __mvp.advance(0.1)},
+  {name: '10-shaft', jump: 'city-shaft', setup: () => __mvp.advance(0.1)},
+  {name: '11-passage', jump: 'city-passage', setup: () => __mvp.advance(0.1)},
   {name: '12-hall', jump: 'city-hall', setup: () => __mvp.advance(0.1)},
-  {name: '13-pad-ship', jump: 'city-pad-1', setup: () => { __mvp.look(150, 6); __mvp.advance(0.1); }},
+  {name: '12-engine', jump: 'city-engine', setup: () => __mvp.advance(0.1)},
+  {name: '13-berth', jump: 'city-berth', setup: () => __mvp.advance(0.1)},
   {name: '14-takeoff-500m', jump: 'stage-scale-city', setup: () => {
     const f = __mvp.game.g.frames.city;
     __mvp.core.act(JSON.stringify({kind: 'debug_warp', pos: f.toSys([-500, 520, -300]), forward: f.dirToSys([1, -0.35, 0.25]), up: f.dirToSys([0, 1, 0]), name: 'shot'}));

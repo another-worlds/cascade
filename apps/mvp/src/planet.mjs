@@ -201,6 +201,8 @@ uniform float uLocalSun;   // the sun's share where the eyes are (softer in the 
 uniform vec3 uLocalAmb;    // the sky fill's tint there (warmer in the city)
 uniform vec4 uCityFog;     // the haze on the city's masses: colour, density
 uniform float uPxK;        // pixels per radian of the view (lines / 2 tan(fov/2))
+uniform mat4 uCutM;        // the scene to the frame of the place that stands in a cut
+uniform vec4 uCut;         // the cut in that frame: x0, z0, x1, z1 (empty: none)
 varying vec3 vCol;
 varying vec4 vSurf;
 varying vec3 vN;
@@ -213,6 +215,9 @@ varying float vShadow;
 // Tileable detail noise around the camera: p is (world mod 1024 m).
 float dn(vec3 p, float metres) { return aNoise(p / metres); }
 void main() {
+  // Under the port's body no ground is drawn: its shafts and halls go down there.
+  vec2 cutP = (uCutM * vec4(vView, 1.0)).xz;
+  if (cutP.x > uCut.x && cutP.x < uCut.z && cutP.y > uCut.y && cutP.y < uCut.w) discard;
   #include <logdepthbuf_fragment>
   float dist = length(vView);
   vec3 V = -vView / dist;
@@ -450,6 +455,8 @@ export function createBody(world, bodyId, opts = {}) {
     uLocalSun: {value: 1},
     uLocalAmb: {value: new THREE.Vector3(1, 1, 1)},
     uCityFog: {value: new THREE.Vector4(0, 0, 0, 0)},
+    uCutM: {value: new THREE.Matrix4()},
+    uCut: {value: new THREE.Vector4(0, 0, 0, 0)},
     ...shadowUniforms,
     uRego: {value: isPlanet ? null : regolithTexture()},
   };

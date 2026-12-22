@@ -317,8 +317,10 @@ phase('freight', async () => {
   });
   log('map-target', map);
   if (map.target !== 'city_contracts' || !map.signs.some((t) => t.includes('Контракты'))) fail('map', JSON.stringify(map));
-  // To the contract board in Терминал 1, down the street, then close to its screen.
-  await step('walk-to-board', 'walk', [[[47, 0, -30], [-28, 0, -28], [-59.75, 0, -16]], {tol: 0.3}]);
+  // To the contract board in Терминал 1 through the port's rooms, then close to its screen.
+  const way = await ev(() => __mvp.places.city.walk.points.map(([x, z]) => [x, 0, z]));
+  const hall = way.findIndex(([x]) => x < -60);
+  await step('walk-to-board', 'walk', [[...way.slice(0, hall), [-59.75, 0, -14.4]], {tol: 0.3}]);
   await step('stand-at-board', 'toTerminal', ['city_contracts', 0.9]);
   const arrived = await ev(() => ({target: __mvp.nav.target?.id ?? null, signs: __mvp.nav.signs().length}));
   report.checks.map = {...map, arrived_clears: arrived.target === null && arrived.signs === 0};
@@ -332,7 +334,7 @@ phase('freight', async () => {
   await shot('wristband-task', () => { __mvp.wrist(true); __mvp.input({Digit1: true}); __mvp.input({Digit1: false}); __mvp.look(200, -8); __mvp.advance(0.7); });
   await ev(() => { __mvp.wrist(false); __mvp.advance(0.6); });
   // To the ship: the cargo door's button at the stern, the multitool, the lift.
-  await step('walk-to-pad', 'walk', [[[-62, 0, -16], [-92, 0, -14], [-104, 0, -12], [-126, 0, -12], {frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.2}]);
+  await step('walk-to-pad', 'walk', [[[-62, 0, -16.5], ...way.slice(hall), [-126, 0, -12], {frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.2}]);
   await step('look-cargo-button', 'lookShip', [1.92, -1.95, 8.88]);
   await step('open-cargo-door', 'key', ['KeyE']);
   await ev(() => __mvp.advance(2.6));

@@ -92,6 +92,13 @@ def gallery(k, w, t0, t1, y, deep=1.6, stairs=False):
         w.tube((t0, y + h, -deep), (t1, y + h, -deep), .011, 'steel', n=6, caps=False)
 
 
+def wash(k, w, mat):
+    n = max(1, round((w.t1 - w.t0) / 4))
+    for i in range(n):
+        a, c = w.t0 + (w.t1 - w.t0) * i / n + .5, w.t0 + (w.t1 - w.t0) * (i + 1) / n - .5
+        w.box(a, c, 4.92, 4.95, .02, .12, mat, 0)
+
+
 def court(k):
     q = R['court']
     b = q['box']
@@ -105,6 +112,8 @@ def court(k):
         k.wall(b, s, (), ['panel', 'vpipes', 'glass', 'vent', 'pipes', 'light'], 4.0, lo=4.9, light=0)
         w[s].box(w[s].t0, w[s].t1, 4.3, 4.92, .0, .6, 'dark', .04)
     k.floor(b, 'x', 1.0)
+    for s in w:
+        wash(k, w[s], 'warm')
     for s in ('-x', '-z'):
         gallery(k, w[s], w[s].t0, w[s].t1, 4.62)
     # The slit to the sky and the beams that cross under it.
@@ -162,6 +171,17 @@ def well(k):
         w[s].box(w[s].t0, w[s].t1, 4.3, 4.92, .0, .6, 'dark', .04)
     gallery(k, w['+x'], w['+x'].t0, w['+x'].t1, 4.62)
     gallery(k, w['+z'], w['+z'].t0, w['+z'].t1, 4.62)
+    for s in ('-x', '+x', '-z', '+z'):
+        # A line of light under the gallery, another behind the ledge that washes the works above.
+        wash(k, w[s], 'warm' if 'x' in s else 'cold')
+        if s in ('+x', '+z'):
+            v = w[s]
+            for i in range(round((v.t1 - v.t0) / 4)):
+                v.box(v.t0 + 1.1 + i * 4, v.t0 + 2.9 + i * 4, 4.40, 4.45, -1.15, -1.0, 'cold', 0)
+    for x in (6.1, 10.9):
+        for z in (-44, -39, -34, -29, -24):
+            k.box((x - .3, 8.36, z - .7), (x + .3, 8.5, z + .7), 'dark', .02)
+            k.box((x - .22, 8.33, z - .6), (x + .22, 8.36, z + .6), 'cold', 0)
     k.floor(b, 'z', .8, skip=(hx0, hz0, hx1, hz1))
     e = [b[0] - .5, b[2] - .5, b[3] + .5, b[5] + .5]
     for p, r in (((e[0], e[1]), (e[2], hz0 - .3)), ((e[0], hz1 + .3), (e[2], e[3])), ((e[0], hz0 - .3), (hx0 - .3, hz1 + .3)), ((hx1 + .3, hz0 - .3), (e[2], hz1 + .3))):
@@ -277,7 +297,8 @@ def passage2(k):
                 t += d + r.uniform(.03, .15)
     k.portal('z', -22, s[0], s[3], 3.2, .5, strip='warm')
     k.lamp((-8, 2.7, -20.6), 0xeaf2ff, 14, 8)
-    k.sign(w['+z'], -8, 3.95, -.04, 6.4, .62, 'СНАРЯЖЕНИЕ · ИНСТРУМЕНТ', 'shop')
+    k.sign(w['+z'], -4.9, 3.95, -.04, 3.4, .5, 'СНАРЯЖЕНИЕ', 'shop')
+    k.sign(w['+z'], -11.1, 3.95, -.04, 3.4, .5, 'ИНСТРУМЕНТ', 'shop')
 
 
 def cross(k):
@@ -314,7 +335,7 @@ def terminal(k):
             v.box(x + 1.94, x + 2.06, wy0, wy1, .4, .5, 'dark', .01)
     v.tube((wx0, 1.06, -.16), (wx1, 1.06, -.16), .03, 'brass', n=10)
     k.sign(w['+z'], -51, 3.9, -.02, 6.6, .72, 'ТЕРМИНАЛ 1', 'place', 'Космопорт Каскад')
-    k.sign(w['+z'], -42.7, 2.75, .02, 3.2, .5, 'РЕГИСТРАЦИЯ', 'house')
+    k.sign(w['+z'], -42.7, 2.9, -.06, 3.2, .5, 'РЕГИСТРАЦИЯ', 'house')
     k.portal('x', -80, -19.5, -13.5, 3.6, .6, strip='cold')
 
 
@@ -575,6 +596,18 @@ def main():
         home = next(i for i, q in enumerate(k.rooms) if q['name'] in R and all(R[q['name']]['box'][a] - .5 <= c[a] <= R[q['name']]['box'][a + 3] + .5 for a in (0, 2)))
         k.group, k.dens = home, 20
         k.thing(t)
+    # The light of the spots where people stand and walk.
+    stuff = PLAN['things'] + PLAN['berth_things']
+    for g, q in enumerate(k.rooms):
+        b = [*PLAN['berth']['deck'][:1], 0, PLAN['berth']['deck'][2], PLAN['berth']['deck'][3], 0, PLAN['berth']['deck'][5]] if q['name'] == 'berth' else R[q['name']]['box'] if q['name'] in R else None
+        if b is None:
+            continue
+        k.group = g
+        for x, y, z in grid(b, 5 if q['name'] == 'berth' else 2.2, (1.15,), .5):
+            hx0, _, hz0, hx1, _, hz1 = PLAN['sight']['shaft']
+            if q['name'] == 'well' and hx0 < x < hx1 and hz0 < z < hz1 or any(t['box'][0] - .04 < x < t['box'][3] + .04 and t['box'][2] - .04 < z < t['box'][5] + .04 and t['box'][4] > 1.1 for t in stuff):
+                continue
+            k.probe((x, y, z))
     if MODE != 'nocull':
         k.cull()
     k.pack(4096, 2048)

@@ -1,7 +1,7 @@
 // The route bot of stage 1 (ТЗ 01 «Почувствовать масштаб в полёте»): plays
 // the whole route through window.__mvp with real input and no warps — wake
 // in the apartment, coffee, the lift down (showcase, 22.12, tools/home-walk.mjs),
-// walk down the street and through Терминал 1 to the ship, up the stair, into the
+// walk through the port's rooms and Терминал 1 to the ship, up the stair, into the
 // seat, take off, climb over the river fork, quantum to the main station,
 // land on Д1, walk out on the deck and back, quantum to the moon's near
 // beacon, fly to the control rock, mark it, fly 45+ km away and back, quantum
@@ -105,9 +105,9 @@ phase('home', async () => {
 
 phase('walk-to-ship', async () => {
   const walkPts = await ev(() => __mvp.places.city.walk.points);
-  await shot('street-tower', () => __mvp.look(-88, 10));
-  await walk('street', walkPts.slice(1), {run: false, max: 300});
-  await shot('embankment-ship', () => { const s = __mvp.state(); const p = s.bodyPos; const pad = [-136, 0]; __mvp.look(Math.atan2(-(pad[0] - p[0]), -(pad[1] - p[2])) * 180 / Math.PI, -6); });
+  await shot('court', () => __mvp.look(-60, 4));
+  await walk('port', walkPts.slice(1), {run: false, max: 300});
+  await shot('berth-ship', () => { const s = __mvp.state(); const p = s.bodyPos; const pad = [-136, 0]; __mvp.look(Math.atan2(-(pad[0] - p[0]), -(pad[1] - p[2])) * 180 / Math.PI, -6); });
   // Round the nose to the stair foot (city pad: ship nose along −z).
   await walk('to-stair', [[-129, -13], [-136, -12.5], [-136, -9.6]]);
   await shot('stair-foot', () => __mvp.look(180, -14));
@@ -318,11 +318,11 @@ phase('city-walk-out', async () => {
   await ev(() => { __mvp.input({KeyY: true}); __mvp.input({KeyY: false}); });
   await until('stood-up-city', '!g.seated && !g.anim', 3);
   await until('stair-down-city', 'api.view.ship.state.stair > 0.995', 8);
-  await walk('out-to-embankment', [
+  await walk('out-to-berth', [
     {frame: 'ship', p: [0.68, 0, -4.3]}, {frame: 'ship', p: [0.4, 0, -0.45]}, {frame: 'ship', p: [-0.95, 0, -0.45]},
     {frame: 'ship', p: [-0.95, 0, -3.45]}, {frame: 'ship', p: [0.45, 0, -3.6]}, {frame: 'ship', p: [0.3, 0, -5.6]},
     {frame: 'ship', p: [0, 0, -6.6]}, {frame: 'ship', p: [0, 0, -8.0]}, {frame: 'ship', p: [0, 0, -9.6]},
-    {frame: 'city', p: [-130, 0, -14]}, {frame: 'city', p: [-118, 0, -20]},
+    {frame: 'city', p: [-130, 0, -14]}, {frame: 'city', p: [-106, 0, -15]},
   ], {tol: 0.15});
   const s = await ev(() => __mvp.state());
   if (s.frame !== 'city') fail('city-walk-out', `body in ${s.frame}`);

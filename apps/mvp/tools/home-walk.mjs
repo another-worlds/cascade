@@ -1,7 +1,7 @@
 // The start of the day for the bots (showcase, 22.12): wake on the bed of the
 // apartment in «Жилой блок 7», coffee (E at the machine, E at the cup), the
 // door (E), the corridor, the glass lift down (E in the car, a continuous
-// ride), the lobby, out to the street — with real input through
+// ride), the lobby, out to the court — with real input through
 // window.__mvp, no warps. Shared by tools/route.mjs and tools/route-work.mjs.
 //
 // leaveHome({ev, walk, until, log, fail, shot}) — the helpers of the bot that calls it.
@@ -51,6 +51,6 @@ export async function leaveHome({ev, walk, until, log, fail, shot = async () => 
   const body = await ev(() => __mvp.state().bodyPos);
   log('lift-arrived', {body, rides: await ev(() => __mvp.home.st.lift.rides)});
   if (Math.abs(body[1] - 20) > 0.3) fail('lift', `the body is at y ${body[1]}`);
-  // The lobby and out to the street.
+  // The lobby and out to the court.
   await walk('lobby-out', H.walk_down.slice(1), {tol: 0.25});
 }

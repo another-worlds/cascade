@@ -648,7 +648,7 @@ export function buildPlace(placeId, data) {
 
   // --- rooms: ceiling lights ---
   for (const r of place.rooms ?? []) {
-    if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage'].includes(r.kind)) continue;
+    if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage', 'works'].includes(r.kind)) continue;
     const y = r.max[1] - 0.12;
     const w = r.max[0] - r.min[0], d = r.max[2] - r.min[2];
     if (w > d) {
@@ -825,7 +825,7 @@ export function buildPlace(placeId, data) {
   const update = (dt, cameraLocal) => {
     t += dt;
     placeUniforms.uTime.value = t;
-    for (const a of animated) a(t);
+    for (const a of animated) a(t, cameraLocal);
     if (cameraLocal) anchors.kit?.update(dt, cameraLocal);
     if (cameraLocal) {
       let best = null, bd = 30;

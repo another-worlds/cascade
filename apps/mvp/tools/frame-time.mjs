@@ -13,7 +13,7 @@ import {launchBrowser, rendererOf} from './browser.mjs';
 const args = process.argv.slice(2);
 const root = resolve(args.find((a) => !a.startsWith('--')) ?? 'apps/mvp/dist');
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
-const POINTS = opt('only', 'city-hab,city-home-window,city-lift-top,city-lobby,city-street,city-hall,city-pad-1,city-pad-1-seat,city-approach,orbit,station-d1-approach-500m,station-d1-gallery,station-d1-concourse,settlement-approach,settlement-pad-1,outpost-approach,outpost-fight,pirate-fight,stage-mining').split(',');
+const POINTS = opt('only', 'city-hab,city-home-window,city-lift-top,city-lobby,city-court,city-shaft,city-hall,city-engine,city-berth,city-pad-1,city-pad-1-seat,city-approach,orbit,station-d1-approach-500m,station-d1-gallery,station-d1-concourse,settlement-approach,settlement-pad-1,outpost-approach,outpost-fight,pirate-fight,stage-mining').split(',');
 const N = Number(opt('frames', 90));
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm'};
 const server = createServer(async (req, res) => {

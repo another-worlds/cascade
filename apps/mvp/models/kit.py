@@ -30,7 +30,7 @@ MATS = {
     'brass': ((.55, .34, .17), .32, .9, 0), 'concrete': ((.31, .295, .27), .88, 0, 0), 'teal': ((.05, .15, .155), .5, .1, 0),
     'cloth': ((.16, .095, .06), .95, 0, 0), 'white': ((.78, .77, .74), .5, 0, 0), 'leaf': ((.07, .14, .045), .85, 0, 0),
     'black': ((.012, .013, .014), .25, .1, 0),
-    'warm': ((1, .72, .42), .5, 0, 44), 'cold': ((.78, .9, 1), .5, 0, 38), 'amber': ((1, .42, .08), .5, 0, 13),
+    'warm': ((1, .79, .54), .5, 0, 58), 'cold': ((.82, .92, 1), .5, 0, 50), 'amber': ((1, .42, .08), .5, 0, 13),
     'red': ((1, .06, .03), .5, 0, 5), 'cyan': ((.25, .85, 1), .5, 0, 3), 'window': ((1, .78, .5), .5, 0, 1.6),
     'furnace': ((1, .33, .06), .5, 0, 14),
 }
@@ -83,7 +83,7 @@ class Kit:
         self.name, self.r = name, random.Random(seed)
         self.prims, self.lights, self.rooms, self.moving = [], [], [], []
         self.group, self.dens = 0, 14.0
-        self.move = None
+        self.probes = []
 
     # ---- parts
 
@@ -113,6 +113,11 @@ class Kit:
     def ball(self, c, r, mat, n=12):
         r = (r, r, r) if np.isscalar(r) else r
         self._add(BALL, mat, c, r, (0, 0, 0, 1), n, 1)
+
+    def probe(self, p):
+        """A speck that catches the light of a spot from six sides: what stands or walks there is lit by it."""
+        self.probes.append(len(self.prims))
+        self._add(BOX, 'white', p, (.01, .01, .01), dens=220)
 
     def lamp(self, p, color, power, reach):
         """A lamp for what moves (people, crates, the body's things): the page's pool of lights takes the nearest."""
@@ -144,7 +149,7 @@ class Kit:
         from mathutils.bvhtree import BVHTree
         verts, polys = [], []
         for p in self.prims:
-            if NAMES[int(p[1])] == 'grate':
+            if NAMES[int(p[1])] == 'grate' or p[7] == .01:
                 continue
             if p[0] == BOX:
                 for i in range(6):
@@ -155,7 +160,7 @@ class Kit:
         eyes = [np.array(r['eyes'], float).reshape(-1, 3) for r in self.rooms]
         kept = gone = 0
         for p in self.prims:
-            if p[0] != BOX:
+            if p[0] != BOX or p[7] == .01:
                 continue
             E = eyes[int(p[2])]
             if not len(E):
@@ -163,6 +168,8 @@ class Kit:
             mask = 0
             order = np.argsort(((E - np.array(p[4:7])) ** 2).sum(1))
             near = E[np.concatenate([order[:26], order[26::max(1, len(order) // 40)]])]
+            if 2 * max(p[7:10]) > 7:
+                near = E[order[::max(1, len(order) // 160)]]
             for i, (a, s, u, v) in enumerate(FACES):
                 c = self.corners(p, i)
                 n = np.cross(c[1] - c[0], c[3] - c[0])
@@ -171,6 +178,11 @@ class Kit:
                 pts = [m + n * .004] + [m + (q - m) * .93 + n * .004 for q in c]
                 if max(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])) > 3:
                     pts += [(m + q) / 2 + n * .004 for q in c] + [((c[k] + c[(k + 1) % 4]) / 2 - m) * .93 + m + n * .004 for k in range(4)]
+                L1, L2 = np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])
+                if max(L1, L2) > 7:
+                    # A long face shows in slits between the things before it: look at a net of points.
+                    n1, n2 = min(14, 2 + int(L1 / 1.1)), min(14, 2 + int(L2 / 1.1))
+                    pts = [c[0] + (c[1] - c[0]) * (a + .5) / n1 + (c[3] - c[0]) * (b + .5) / n2 + n * .004 for a in range(n1) for b in range(n2)]
                 seen = False
                 for e in near:
                     if np.dot(e - m, n) <= 0:
@@ -189,7 +201,9 @@ class Kit:
                 else:
                     gone += 1
             p[15] = mask
+        far = {id(self.prims[i]) for i in self.probes}
         self.prims = [p for p in self.prims if p[0] != BOX or p[15]]
+        self.probes = [i for i, p in enumerate(self.prims) if id(p) in far]
         print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen')
 
     def pack(self, W=2048, H=2048):
@@ -351,8 +365,8 @@ class Kit:
         ob.select_set(True)
         buf = np.empty(W * H * 4, np.float32)
 
-        def run(filters, n):
-            sc.cycles.samples = n
+        def run(filters, n, seed=0):
+            sc.cycles.samples, sc.cycles.seed = n, seed
             bpy.ops.object.bake(type='DIFFUSE', pass_filter=filters, margin=0, use_clear=True, target='IMAGE_TEXTURES')
             img.pixels.foreach_get(buf)
             return buf.reshape(H, W, 4)[..., :3].copy()
@@ -360,20 +374,22 @@ class Kit:
         bg.inputs[0].default_value, bg.inputs[1].default_value = (*sky, 1), 1
         so.hide_render = True
         t0 = time.time()
-        lamps = run({'DIRECT', 'INDIRECT'}, samples)
+        half = [run({'DIRECT', 'INDIRECT'}, samples // 2, s) for s in (1, 2)]
         print(f'{self.name}: lamps {time.time() - t0:.0f} s')
         so.hide_render = False
         bg.inputs[1].default_value = 0
         for m, glow in bsdf_mats:
             if glow:
                 m.node_tree.nodes['Emission'].inputs['Strength'].default_value = 0
-        light = lamps + run({'INDIRECT'}, max(64, samples // 2))
+        for s in (0, 1):
+            half[s] += run({'INDIRECT'}, max(32, samples // 4), s + 3)
+        light, noise = (half[0] + half[1]) / 2, np.abs(half[0] - half[1]).max(-1) / 2
         straight = run({'DIRECT'}, 48)
         # Where the page's own sun does not reach, its straight light is baked too.
         for (j, slot), (x, y, w, h) in self.place.items():
             if not self.rooms[int(self.prims[j][2])]['sun']:
                 light[y:y + h, x:x + w] += straight[y:y + h, x:x + w]
-        self.light = self.smooth(light)
+        self.light = self.smooth(light, noise)
         # What moves was lit at one spot: it takes the mean of the light it had.
         for g, room in enumerate(self.rooms):
             tiles = [t for (j, _), t in self.place.items() if self.prims[j][2] == g and not MATS[NAMES[int(self.prims[j][1])]][3]]
@@ -383,21 +399,37 @@ class Kit:
                     self.light[y:y + h, x:x + w] = self.light[y:y + h, x:x + w] * .35 + mean * .65
         return self.light
 
-    def smooth(self, light):
-        """Calm the grain inside each tile; a tile never sees its neighbour."""
+    def smooth(self, light, noise):
+        """Calm the grain inside each tile; a tile never sees its neighbour.
+
+        The light was baked twice with other seeds, so the grain's size is
+        known: a wide filter (four rings, 1 to 8 texels apart) takes the
+        neighbours that differ by no more than the grain does. The edges of
+        shadows differ by more and stay."""
+        def blur(a):
+            p = np.pad(a, 2, 'edge')
+            k = sum(p[2 + i:p.shape[0] - 2 + i, 2 + j:p.shape[1] - 2 + j] for i in range(-2, 3) for j in range(-2, 3))
+            return k / 25
         for (x, y, w, h) in self.place.values():
-            if w < 4 or h < 4:
-                if w * h <= 16:
-                    light[y:y + h, x:x + w] = light[y:y + h, x:x + w].mean((0, 1)) * .6 + light[y:y + h, x:x + w] * .4
-                continue
             t = light[y:y + h, x:x + w]
-            for _ in range(2):
-                p = np.pad(t, ((1, 1), (1, 1), (0, 0)), 'edge')
-                n = np.stack([p[1:-1, 1:-1], p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]])
-                # Neighbours count only where the light is alike: the edges of shadows stay.
-                d = np.abs(n - n[0]).max(-1, keepdims=True) / (n[0].max(-1, keepdims=True) + .02)
-                k = np.exp(-(d / .25) ** 2)
-                t = (n * k).sum(0) / k.sum(0)
+            if w < 4 or h < 4:
+                light[y:y + h, x:x + w] = t.mean((0, 1)) * .75 + t * .25
+                continue
+            # The grain of one texel is a guess from two bakes: its mean around is a good one.
+            s = blur(noise[y:y + h, x:x + w])[..., None] * 1.25 + .004 * t.max(-1, keepdims=True) + 1e-4
+            for step, tight in ((1, 3.2), (2, 2.4), (4, 1.7), (8, 1.2)):
+                if step * 2 >= min(w, h) and step > 1:
+                    break
+                p = np.pad(t, ((step, step), (step, step), (0, 0)), 'edge')
+                total, weight = np.zeros_like(t), np.zeros_like(s)
+                for i, ki in ((-1, .5), (0, 1), (1, .5)):
+                    for j, kj in ((-1, .5), (0, 1), (1, .5)):
+                        n = p[step + i * step:step + i * step + h, step + j * step:step + j * step + w]
+                        d = np.abs(n - t).max(-1, keepdims=True) / (s * tight)
+                        k = ki * kj * np.exp(-d * d)
+                        total += n * k
+                        weight += k
+                t = total / weight
             light[y:y + h, x:x + w] = t
         return light
 
@@ -406,7 +438,16 @@ class Kit:
         W, H = self.size
         base = os.path.join(folder, self.name)
         rec = bytearray()
+        spots, specks = [], set(self.probes)
+        for j in self.probes:
+            side = [self.light[y:y + h, x:x + w].mean((0, 1)) for x, y, w, h in (self.place[(j, i)] for i in range(6))]
+            c = sum(side) / 6
+            lum = [float(q @ np.array((.3, .55, .15))) for q in side]
+            m = max(1e-4, sum(lum) / 6)
+            spots.append([int(self.prims[j][2]), *(round(v, 2) for v in self.prims[j][4:7]), *(round(float(v), 4) for v in c), *(round((lum[2 * a] - lum[2 * a + 1]) / (2 * m), 3) for a in range(3))])
         for j, p in enumerate(self.prims):
+            if j in specks:
+                continue
             rec += struct.pack('<16f', *(float(v) for v in p))
             for slot in range(6):
                 rec += struct.pack('<4H', *self.place.get((j, slot), (0, 0, 0, 0)))
@@ -420,7 +461,7 @@ class Kit:
         img.file_format = 'WEBP'
         img.save(filepath=base + '_light.webp', quality=quality)
         head = {'mats': [[*MATS[n][:3], 1 if MATS[n][3] else 0] for n in NAMES], 'names': NAMES, 'range': RANGE, 'size': [W, H],
-                'rooms': [{'name': r['name'], 'sun': r['sun']} for r in self.rooms], 'lights': self.lights, 'moving': self.moving, 'signs': getattr(self, 'signs', [])}
+                'rooms': [{'name': r['name'], 'sun': r['sun']} for r in self.rooms], 'lights': self.lights, 'probes': spots, 'moving': self.moving, 'signs': getattr(self, 'signs', [])}
         with open(base + '_parts.json', 'w', encoding='utf8', newline='\n') as f:
             json.dump(head, f, ensure_ascii=False, separators=(',', ':'))
         print(f'{self.name}: {len(self.prims)} parts, {len(rec) // 1024} KB, light {os.path.getsize(base + "_light.webp") // 1024} KB, {len(self.lights)} lamps')

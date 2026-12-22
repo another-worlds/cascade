@@ -18,7 +18,7 @@ import {sub, qrot, qunrot, dist, clamp} from '../game/math.mjs';
 
 /** Surfaces under the feet (footsteps), by place and room kind. */
 const SURFACE = {
-  city: {apartment: 'wood', home_corridor: 'carpet', home_lobby: 'stone', hall: 'stone', _: 'concrete'},
+  city: {apartment: 'wood', home_corridor: 'carpet', home_lobby: 'grate', hall: 'grate', passage: 'grate', works: 'grate', _: 'grate'},
   station: {hab: 'carpet', hall: 'metal', corridor: 'metal', storage: 'metal', hangar: 'grate', _: 'grate'},
   belt_station: {hab: 'carpet', hall: 'metal', refinery: 'metal', workshop: 'metal', hangar: 'grate', _: 'grate'},
   settlement: {_: 'dust', refinery: 'metal', workshop: 'metal', hangar: 'concrete', hangar_rec: 'concrete'},
@@ -26,7 +26,7 @@ const SURFACE = {
 };
 /** Reverb sends (room, hall) by place and room kind. */
 const VERB = {
-  city: {apartment: [0.14, 0], home_corridor: [0.22, 0], home_lobby: [0.1, 0.16], hall: [0.05, 0.42], lift: [0.05, 0.06], _: [0.02, 0.14]},
+  city: {apartment: [0.14, 0], home_corridor: [0.22, 0], home_lobby: [0.16, 0.06], hall: [0.08, 0.26], passage: [0.2, 0.05], works: [0.08, 0.3], lift: [0.05, 0.06], _: [0.02, 0.14]},
   station: {hab: [0.12, 0], corridor: [0.25, 0.02], hall: [0.1, 0.24], hangar: [0.04, 0.36], storage: [0.18, 0.05], _: [0.03, 0.26]},
   belt_station: {hab: [0.12, 0], hall: [0.1, 0.24], refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.36], intake: [0.02, 0.3], _: [0.03, 0.26]},
   settlement: {refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.3], hangar_rec: [0.04, 0.3], _: [0.02, 0.04]},
@@ -45,7 +45,7 @@ export function createDirector({game, work, view, home, hints, devices, places})
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
   const city = places.city;
-  const vents = (city?.decor ?? []).find((d) => d.kind === 'vents');
+  const vents = (city?.decor ?? []).find((d) => d.kind === 'steam');
   const cityLive = view.built.city?.group?.userData?.sound ?? null;
   const roomsOf = Object.fromEntries(Object.entries(places).filter(([, P]) => P?.rooms).map(([id, P]) => [id, P.rooms]));
 
@@ -150,6 +150,9 @@ export function createDirector({game, work, view, home, hints, devices, places})
         cityK = 0.55 + 0.45 * (1 - h); cityLp = 1300 + 4700 * (1 - h) ** 1.5;
       } else if (room === 'home_lobby') { cityK = 0.35; cityLp = 650; }
       else if (room === 'hall') { cityK = 0.3; cityLp = 900; }
+      // Inside the machine the city is a low hum in the walls; the court has a slit to the sky.
+      else if (room === 'passage') { cityK = 0.35; cityLp = 520; }
+      else if (room === 'works') { cityK = 0.55; cityLp = 1100; }
       else { cityK = 1; cityLp = 6000; }
     } else if (inShip && nearCity && S.altitude < 3000) {
       const stairOpen = view.ship.state.stair ?? 0;
@@ -163,6 +166,8 @@ export function createDirector({game, work, view, home, hints, devices, places})
       else if (room === 'home_corridor') T.room = {gain: 0.035};
       else if (room === 'home_lobby') T.room = {gain: 0.025};
       if (room === 'hall') T.hall = {gain: 0.06, tc: 0.6};
+      else if (room === 'works') T.hall = {gain: 0.045, tc: 0.6};
+      else if (room === 'passage') T.room = {gain: 0.04};
     }
     // Far industrial clanks over the walls (city, outdoors or in the glass lift).
     if (place === 'city' && cityK >= 0.5 && g.t >= st.nextClank) {
@@ -195,12 +200,12 @@ export function createDirector({game, work, view, home, hints, devices, places})
     if (g.t < st.nextAnn - 80) st.nextAnn = g.t + 15;
     if (place === 'settlement' && !(seated && S.mode !== MODE.landed)) T.settle = {gain: (room ? 0.1 : 0.05) * (inShip ? 0.5 : 1), tc: 0.6};
 
-    // ---- the street: a steam vent, the train, the traffic
+    // ---- the port: a steam vent, the train, the traffic
     if (place === 'city' && cityK > 0) {
       const cf = g.frames.city;
       if (vents && !inShip) {
         let best = null, bd = Infinity;
-        for (const [x, z] of vents.list) { const p = cf.toSys([x, vents.y + 0.3, z]); const d = dist(p, eye); if (d < bd) { bd = d; best = p; } }
+        for (const [x, y, z] of vents.list) { const p = cf.toSys([x, y + 0.3, z]); const d = dist(p, eye); if (d < bd) { bd = d; best = p; } }
         const k = clamp(1 - bd / 28, 0, 1) ** 1.5;
         if (k > 0) T.vent = {gain: 0.13 * k * cityK, pos: toEar(best), lp: cityLp, d: +bd.toFixed(1)};
       }

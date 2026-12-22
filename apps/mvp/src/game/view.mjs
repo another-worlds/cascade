@@ -87,6 +87,7 @@ export function createView(world, places, opts = {}) {
     b.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x), new THREE.Vector3(...F.y), new THREE.Vector3(...F.z)));
     b.origin = F.origin.slice();
     b.frame = F;
+    b.cut = (P.decor ?? []).find((d) => d.kind === 'hub')?.cut ?? null;
     if (b.anchors.kit) b.anchors.kit.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
@@ -119,6 +120,11 @@ export function createView(world, places, opts = {}) {
       b.group.visible = d < 1_500_000;
       if (!b.group.visible) continue;
       b.group.position.set(b.origin[0] - cameraWorld[0], b.origin[1] - cameraWorld[1], b.origin[2] - cameraWorld[2]);
+      if (b.cut) {
+        b.group.updateMatrix();
+        planet.material.uniforms.uCut.value.set(...b.cut);
+        planet.material.uniforms.uCutM.value.copy(b.group.matrix).invert();
+      }
       const F = b.frame;
       const r = [cameraWorld[0] - F.origin[0], cameraWorld[1] - F.origin[1], cameraWorld[2] - F.origin[2]];
       b.update(dt, [r[0] * F.x[0] + r[1] * F.x[1] + r[2] * F.x[2], r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2], r[0] * F.z[0] + r[1] * F.z[1] + r[2] * F.z[2]]);

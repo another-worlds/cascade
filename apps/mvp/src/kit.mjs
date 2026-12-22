@@ -53,30 +53,34 @@ function boxTemplate(mask) {
   });
   const idx = [];
   /** A triangle turned to look away from the box's middle. */
-  const tri = (i, j, k) => {
+  const tri = (i, j, k, to = idx) => {
     const [A, B, C] = [P[i], P[j], P[k]];
     const e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], f = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
     const x = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
-    if (x[0] * (A[0] + B[0] + C[0]) + x[1] * (A[1] + B[1] + C[1]) + x[2] * (A[2] + B[2] + C[2]) >= 0) idx.push(i, j, k);
-    else idx.push(i, k, j);
+    if (x[0] * (A[0] + B[0] + C[0]) + x[1] * (A[1] + B[1] + C[1]) + x[2] * (A[2] + B[2] + C[2]) >= 0) to.push(i, j, k);
+    else to.push(i, k, j);
   };
   /** The vertex of face i at the corner of the box with these three signs. */
   const at = (i, sg) => { const [, s, u, v] = FACES[i]; return slot[i] + CORNERS.findIndex(([cu, cv]) => cu === sg[u] && cv * s === sg[v]); };
   for (let i = 0; i < 6; i++) if (slot[i] >= 0) { const o = slot[i]; tri(o, o + 1, o + 2); tri(o, o + 2, o + 3); }
   const faces = n / 4;
-  const flat = idx.length;
+  const flat = idx.length, edges = [];
   for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
     const [a, sa] = FACES[i], [b, sb] = FACES[j];
     if (a === b || slot[i] < 0 || slot[j] < 0) continue;
     const c = 3 - a - b, g0 = [0, 0, 0], g1 = [0, 0, 0];
     g0[a] = g1[a] = sa; g0[b] = g1[b] = sb; g0[c] = -1; g1[c] = 1;
-    tri(at(i, g0), at(i, g1), at(j, g1)); tri(at(i, g0), at(j, g1), at(j, g0));
+    // The last vertex of a triangle gives an edge its texel (the flat varying): one for both halves.
+    const last = (t, v) => { while (t[2] !== v) t.push(t.shift()); idx.push(...t); }, u = at(i, g0), a1 = [], a2 = [];
+    tri(u, at(i, g1), at(j, g1), a1); tri(u, at(j, g1), at(j, g0), a2);
+    edges.push({at: idx.length, axis: c, v: [u, at(i, g1), at(j, g1), at(j, g0)]});
+    last(a1, u); last(a2, u);
   }
   for (const x of [0, 1]) for (const y of [2, 3]) for (const z of [4, 5]) if (slot[x] >= 0 && slot[y] >= 0 && slot[z] >= 0) {
     const g = [FACES[x][1], FACES[y][1], FACES[z][1]];
     tri(at(x, g), at(y, g), at(z, g));
   }
-  const t = {slot, idx, flat, faces};
+  const t = {slot, idx, flat, faces, edges};
   templates.set(mask, t);
   return t;
 }
@@ -120,8 +124,19 @@ function geometryOf(kit, room) {
           put(p, n, x + (cu > 0 ? w - 0.5 : 0.5), y + (cv > 0 ? d - 0.5 : 0.5));
         }
       });
-      const n = k > 0.0005 ? t.idx.length : t.flat;
+      const n = k > 0.0005 ? t.idx.length : t.flat, from = idx.length;
       for (let i = 0; i < n; i++) idx.push(base + t.idx[i]);
+      // Along a long edge the light changes: it takes the whole rim of its first face.
+      if (n > t.flat) for (const e of t.edges) {
+        if (h[e.axis] < 0.35) continue;
+        const o2 = pos.length / 3, own = e.v.map((v, q) => {
+          const p = base + v, l = base + (q === 1 || q === 2 ? e.v[1] : e.v[0]);
+          pos.push(pos[p * 3], pos[p * 3 + 1], pos[p * 3 + 2]); nor.push(nor[p * 4], nor[p * 4 + 1], nor[p * 4 + 2], 0);
+          uv.push(uv[l * 2], uv[l * 2 + 1]); mat.push(m, sun, 0, 0);
+          return o2 + q;
+        });
+        for (let i = 0; i < 6; i++) { const w = e.v.indexOf(t.idx[e.at + i]); idx[from + e.at + i] = own[w]; }
+      }
       continue;
     }
     const [x, y, w, d] = tile(0), n = k, rows = kind === TUBE ? 1 : Math.max(4, Math.floor(n / 2));
@@ -188,6 +203,32 @@ function noiseTexture() {
   });
 }
 
+/**
+ * The baked light instead of the page's own (a fragment shader's text): `code`
+ * makes vec3 lm, irradiance over pi. The lamps' straight light is in it: from
+ * the lights that follow the eyes only the glint stays, and the sun's where
+ * the float `sun` is 1.
+ */
+export function bakedLight(text, sun, code) {
+  const begin = THREE.ShaderChunk.lights_fragment_begin;
+  const spot = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', dir = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', rect = '#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )';
+  for (const q of [spot, dir, rect]) if (begin.split(q).length !== 2) throw new Error(`kit: three.js changed its light chunk: ${q}`);
+  return text
+    .replace('#include <lights_fragment_begin>', begin
+      .replace(spot, `reflectedLight.directDiffuse = vec3(0.0);\n${spot}`)
+      .replace(dir, `vec3 kDiff = reflectedLight.directDiffuse, kSpec = reflectedLight.directSpecular;\n${dir}`)
+      .replace(rect, `reflectedLight.directDiffuse = mix(kDiff, reflectedLight.directDiffuse, ${sun});\nreflectedLight.directSpecular = mix(kSpec, reflectedLight.directSpecular, ${sun});\n${rect}`))
+    .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+  {
+${code}
+    irradiance = lm * PI;
+    iblIrradiance = vec3(0.0);
+    // What shines on a surface is about as bright as what lights it.
+    float lum = dot(lm, vec3(0.3, 0.55, 0.15));
+    radiance *= mix(vec3(lum), lm, 0.6) * 1.3;
+  }`);
+}
+
 function kitMaterial(name) {
   const {head, light} = kits[name], N = head.names;
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
@@ -206,10 +247,12 @@ function kitMaterial(name) {
 attribute vec2 aLuv; attribute vec4 aMat;
 varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKp = position; vLuv = aLuv; vLuvF = aLuv; vKm = aMat.x; vKsun = aMat.y / 255.0;');
-    const begin = THREE.ShaderChunk.lights_fragment_begin;
-    const spot = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', dir = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', rect = '#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )';
-    for (const q of [spot, dir, rect]) if (begin.split(q).length !== 2) throw new Error(`kit: three.js changed its light chunk: ${q}`);
-    sh.fragmentShader = sh.fragmentShader
+    sh.fragmentShader = bakedLight(sh.fragmentShader, 'vKsun', `
+    // On a cut edge the map's coordinate runs from one tile to another: there the edge takes one texel.
+    vec2 lp = vLuv * vec2(textureSize(uKitLight, 0));
+    float du = length(vec2(length(dFdx(lp)), length(dFdy(lp)))), dp = length(vec2(length(dFdx(vKp)), length(dFdy(vKp))));
+    vec3 lm = texture2D(uKitLight, du > 90.0 * dp ? vLuvF : vLuv).rgb;
+    lm = lm * lm * ${head.range.toFixed(1)};`)
       .replace('#include <common>', `#include <common>
 varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;
 uniform sampler2D uKitLight; uniform sampler2D uKitNoise;
@@ -270,8 +313,8 @@ vec3 kitBump(vec3 n, float h, float k) {
     float b = 1.0 - smoothstep(0.5, 1.0, length(r * vec2(0.95, 3.4)) / 0.62);
     float nr = 1.0 - smoothstep(0.004, 0.014, kfw);
     kBump = b * nr; kBumpK = 0.0022;
-    kc *= 0.9 + 0.2 * kn1.x + 0.10 * b * nr;
-    kRough += 0.22 * (kn1.y - 0.5) - 0.07 * b * nr;
+    kc *= 0.95 + 0.08 * kn1.x + 0.10 * b * nr;
+    kRough += 0.12 * (kn1.y - 0.5) - 0.07 * b * nr;
   } else if (${id('hazard')}) {
     float s = (kq.x + kq.y) / 0.17, w = fwidth(s);
     float a = smoothstep(-w, w, abs(fract(s) - 0.5) - 0.25);
@@ -290,8 +333,8 @@ vec3 kitBump(vec3 n, float h, float k) {
     kc *= 0.6 + 0.9 * kn1.y;
   } else {
     // Paint: a shade of its own for each part of the wall, a fine skin.
-    kc *= 0.93 + 0.14 * kn1.x;
-    kRough += 0.16 * (kn1.y - 0.5);
+    kc *= 0.97 + 0.06 * kn1.x;
+    kRough += 0.08 * (kn1.y - 0.5);
     kBump = texture2D(uKitNoise, kq * 6.0).z; kBumpK = 0.00035 * kNear;
   }
   diffuseColor.rgb = kc;`)
@@ -303,25 +346,7 @@ vec3 kitBump(vec3 n, float h, float k) {
   else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z;`)
       // The air of a closed room: far walls fade into a warm haze.
       .replace('#include <opaque_fragment>', `{ float a = (1.0 - exp(-length(vViewPosition) * uKitHaze.w)) * (1.0 - vKsun); outgoingLight = mix(outgoingLight, uKitHaze.rgb, a); }
-#include <opaque_fragment>`)
-      // The lamps' straight light is in the map: from the lights that follow the eyes only the glint stays.
-      .replace('#include <lights_fragment_begin>', begin
-        .replace(spot, `reflectedLight.directDiffuse = vec3(0.0);\n${spot}`)
-        .replace(dir, `vec3 kDiff = reflectedLight.directDiffuse, kSpec = reflectedLight.directSpecular;\n${dir}`)
-        .replace(rect, `reflectedLight.directDiffuse = mix(kDiff, reflectedLight.directDiffuse, vKsun);\nreflectedLight.directSpecular = mix(kSpec, reflectedLight.directSpecular, vKsun);\n${rect}`))
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-  {
-    // On a cut edge the map's coordinate runs from one tile to another: there the edge takes one texel.
-    vec2 lp = vLuv * vec2(textureSize(uKitLight, 0));
-    float du = length(vec2(length(dFdx(lp)), length(dFdy(lp)))), dp = length(vec2(length(dFdx(vKp)), length(dFdy(vKp))));
-    vec3 lm = texture2D(uKitLight, du > 90.0 * dp ? vLuvF : vLuv).rgb;
-    lm = lm * lm * ${head.range.toFixed(1)};
-    irradiance = lm * PI;
-    iblIrradiance = vec3(0.0);
-    // What shines on a surface is about as bright as what lights it.
-    float lum = dot(lm, vec3(0.3, 0.55, 0.15));
-    radiance *= mix(vec3(lum), lm, 0.6) * 1.3;
-  }`);
+#include <opaque_fragment>`);
   };
   m.userData.eye = uniforms.uKitEye.value;
   m.customProgramCacheKey = () => `kit:${name}`;
@@ -381,5 +406,24 @@ export function buildKit(name, group, {y = 0, env = null} = {}) {
       m.mesh.position.set(...[0, 1, 2].map((i) => m.back[i] + (m.move[i] - m.back[i]) * f));
     }
   }
-  return {root, rooms, lights, signs: head.signs ?? [], update, material: mat};
+  // The light of a spot, from the nearest specks that caught it in the bake.
+  const cells = new Map(), key = (x, z) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`;
+  for (const s of head.probes ?? []) { const c = key(s[1], s[3]); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(s); }
+  function light(x, h, z) {
+    const out = {c: [0, 0, 0], d: [0, 0, 0], sun: 0};
+    let w = 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of cells.get(key(x + i * 6, z + j * 6)) ?? []) {
+      const d2 = (s[1] - x) ** 2 + (s[2] - h) ** 2 * 0.3 + (s[3] - z) ** 2;
+      if (d2 > 36) continue;
+      const k = 1 / (d2 + 0.25) ** 2;
+      w += k;
+      for (let a = 0; a < 3; a++) { out.c[a] += s[4 + a] * k; out.d[a] += s[7 + a] * k; }
+      out.sun += (head.rooms[s[0]].sun ? 1 : 0) * k;
+    }
+    if (!w) return null;
+    for (let a = 0; a < 3; a++) { out.c[a] /= w; out.d[a] /= w; }
+    out.sun = out.sun / w > 0.5 ? 1 : 0;
+    return out;
+  }
+  return {root, rooms, lights, signs: head.signs ?? [], update, light, material: mat};
 }

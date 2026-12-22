@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import {C, cached, std, glow, canvasTexture, FONT, icon, placeUniforms, hash1, wallDecal, floorDecal} from './places.mjs';
 import {buildMasses, buildRift} from './masses.mjs';
 import {buildKit} from './kit.mjs';
+import {makePeople} from './people.mjs';
 
 const TAU = Math.PI * 2;
 
@@ -260,56 +261,6 @@ function buildTraffic(d, group, animated) {
 }
 
 // ---------- people (clean low-poly silhouettes) ----------
-
-function personGeometry() {
-  const m = new Merged();
-  const dark = 0x2a2c30, skin = 0x8a6a55;
-  m.box([-0.11, 0.44, 0], [0.16, 0.88, 0.2], 0, dark);
-  m.box([0.11, 0.44, 0], [0.16, 0.88, 0.2], 0, dark);
-  m.box([0, 1.2, 0], [0.46, 0.66, 0.26], 0, 0xffffff);
-  m.box([-0.29, 1.16, 0], [0.11, 0.62, 0.14], 0, 0xffffff);
-  m.box([0.29, 1.16, 0], [0.11, 0.62, 0.14], 0, 0xffffff);
-  m.box([0, 1.6, 0], [0.18, 0.12, 0.18], 0, skin);
-  m.box([0, 1.73, 0.01], [0.21, 0.24, 0.23], 0, skin);
-  m.box([0, 1.53, -0.02], [0.44, 0.05, 0.28], 0, 0xe8752a);
-  return m.geometry();
-}
-
-function buildPeople(d, group, animated) {
-  const stand = d.stand ?? [];
-  const walkers = [];
-  for (const w of d.walk ?? []) for (let i = 0; i < w.n; i++) walkers.push({...w, ph: i / w.n + hash1(i + w.a[0]) * 0.1});
-  const n = stand.length + walkers.length;
-  if (!n) return;
-  const mesh = new THREE.InstancedMesh(personGeometry(), cached('mat:people', () => new THREE.MeshStandardMaterial({color: 0xffffff, vertexColors: true, roughness: 0.75, metalness: 0.05})), n);
-  const pal = [0x4a4f56, 0xb98a5e, 0x6f6a60, 0x3b4d5a, 0x8c7a5c, 0xd5cbb8, 0x5a4a3e, 0x2f3a33];
-  for (let i = 0; i < n; i++) mesh.setColorAt(i, new THREE.Color(pal[Math.floor(hash1(i * 7.3) * pal.length)]));
-  mesh.instanceColor.needsUpdate = true;
-  mesh.frustumCulled = false;
-  mesh.name = 'city:people';
-  group.add(mesh);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
-  stand.forEach(([x, z, yaw], i) => {
-    const k = 0.94 + hash1(i * 5.1) * 0.12;
-    m4.compose(p.set(x, d.y, z), q.setFromAxisAngle(up, yaw), s.set(k, k, k));
-    mesh.setMatrixAt(i, m4);
-  });
-  s.set(1, 1, 1);
-  animated.push((t) => {
-    walkers.forEach((w, j) => {
-      const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
-      const u = ((t * w.v / L + w.ph) % 2 + 2) % 2;
-      const f = u < 1 ? u : 2 - u;
-      const x = w.a[0] + (w.b[0] - w.a[0]) * f, z = w.a[1] + (w.b[1] - w.a[1]) * f;
-      const dir = u < 1 ? 1 : -1;
-      const yaw = Math.atan2(-(w.b[0] - w.a[0]) * dir, -(w.b[1] - w.a[1]) * dir);
-      const bob = Math.abs(Math.sin(t * w.v * 3.2 + j)) * 0.04;
-      m4.compose(p.set(x, d.y + bob, z), q.setFromAxisAngle(up, yaw), s);
-      mesh.setMatrixAt(stand.length + j, m4);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-  });
-}
 
 // ---------- billboards (one atlas, one draw) ----------
 
@@ -801,11 +752,14 @@ export function buildLorville(place, group, batch, detailBatch, colliders, detai
     if (d.kind === 'steam') buildSteam(d.list, group);
     if (d.kind === 'metro') buildMetro(d, group, animated);
     if (d.kind === 'traffic') buildTraffic(d, group, animated);
-    if (d.kind === 'people') buildPeople(d, detail, animated);
     if (d.kind === 'billboards') buildBillboards(d.list, group);
     if (d.kind === 'hub') {
       anchors.kit = buildKit('hub', group, {y: d.y});
       buildSigns(anchors.kit.signs, d.y, detail);
+    }
+    if (d.kind === 'people') {
+      const people = makePeople(d, group, {y: d.y, light: anchors.kit?.light});
+      animated.push((t, eye) => people.update(t, eye));
     }
     if (d.kind === 'apartment') buildApartment(d, group, detail, colliders, anchors);
   }
