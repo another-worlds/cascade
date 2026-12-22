@@ -2,7 +2,7 @@
 // of light round its front, a heater with a ring of crates to sit on, strings
 // of lamps, and seven tall flags. There is no wind on the moon: a rod holds the
 // cloth, which is the joke of the name. Everything is quilted, patched, warm.
-import {interior, doors, standard, shell, windowIn, dock, bay, loader, ground, strip, pendant, bulkhead, bigSign, facing, cable, clutter, mug, plant, coat, boots, bottle, crate, GOODS, WARM, COLD, AMBER, FLOOR} from './common.mjs';
+import {interior, doors, standard, shell, windowIn, dock, bay, loader, ground, strip, pendant, bulkhead, bigSign, facing, cable, clutter, mug, plant, coat, boots, bottle, crate, sofa, helmet, GOODS, WARM, COLD, AMBER, FLOOR} from './common.mjs';
 import {rock, cliff, scatter, heap, vein, heater, lampString, pennant, tank, toolWall, vault} from './field.mjs';
 import {wheel} from './garrison.mjs';
 
@@ -16,7 +16,6 @@ export function camp(B, P) {
   // ----- the rock
   B.part('far', {sun: 1, cast: true, far: true, grid: 1.6});
   cliff(B, Q.rock_1, {seed: 3, cell: 1.9, keep: 'S', rough: 1.25, skip: 'N'}); cliff(B, Q.rock_2, {seed: 8, cell: 2.9, rough: 2.2, skip: 'N'}); cliff(B, Q.rock_3, {seed: 5, cell: 2.7, rough: 1.9, skip: 'N'}); cliff(B, Q.rock_4, {seed: 12, cell: 2.4, rough: 1.6}); cliff(B, Q.rock_5, {seed: 17, cell: 2.3, rough: 1.5});
-  for (const s of P.spots) if (s.kind === 'face') vein(B, s, {seed: +s.id.slice(5)});
 
   // ----- the three houses
   B.part('far');
@@ -39,6 +38,7 @@ export function camp(B, P) {
 
   // ----- round the heater
   B.part('yard', {sun: 1, cast: true, near: 420, grid: 1.1});
+  for (const s of P.spots) if (s.kind === 'face') vein(B, s, {seed: +s.id.slice(5)});
   heater(B, Q.heater, {power: 1.6});
   B.sheet('wood', 40, 3, (u, v) => { const a = u * Math.PI * 2, r = 0.62 + 2.7 * v + 0.05 * Math.sin(a * 9); return [-5 + Math.sin(a) * r, 0.03, -4 + Math.cos(a) * r]; });
   for (const i of [1, 2]) { const q = Q[`lamps_${i}`], x = (q.min[0] + q.max[0]) / 2, z = (q.min[2] + q.max[2]) / 2; B.tube('wood', [x, 0, z], [x, 4.9, z], 0.055, {n: 8, grid: 2}); B.box('concrete', [x - 0.24, 0, z - 0.24], [x + 0.24, 0.2, z + 0.24], {cut: 0.04}); }
@@ -53,7 +53,7 @@ export function camp(B, P) {
   const rooms = P.rooms;
   standard(B, P, {
     at: (p) => (rooms.some((r) => p[0] > r.min[0] && p[0] < r.max[0] && p[2] > r.min[2] && p[2] < r.max[2]) ? {name: 'in', near: 34, grid: 0.4} : {name: 'yard'}),
-    mast: {mat: 'warm', I: 900, tone: WARM, pole: 'dark'}, tables: {top: ['wood', {tint: 1.25}]}, chairs: {mat: ['yellow', {tint: 0.7}]}, beds: {frameMat: ['wood', {tint: 1.2}], blanket: ['blanket', {tint: 1.0}], mess: 0.9}, lockers: {mat: ['teal', {tint: 1.4}]},
+    mast: {mat: 'warm', I: 1300, tone: WARM, pole: 'dark'}, tables: {top: ['wood', {tint: 1.25}]}, chairs: {mat: ['yellow', {tint: 0.7}]}, beds: {frameMat: ['wood', {tint: 1.2}], blanket: ['blanket', {tint: 1.0}], mess: 0.9}, lockers: {mat: ['teal', {tint: 1.4}]},
     terminals: {'*': {mat: 'graphite'}, camp_market: {mat: ['orange', {tint: 0.55}], name: 'СКУПКА РУДЫ'}, camp_jobs: {mat: ['teal', {tint: 0.9}], accent: 'cyan', name: 'АРТЕЛЬ: НАРЯДЫ'}},
   });
 
@@ -71,7 +71,7 @@ export function camp(B, P) {
   for (const w of [S.dock_1.path, S.dock_1.out]) B.ruts(w, 2.9, 0.9);
   B.ruts([[-18.5, 44], [-18.5, 28], [-17, 18], [-16, 10]], 1.9, 0.8); B.ruts([[-4, 50], [-14, 34], [-21, 22], [-21, 10]], 1.9, 0.6);
   for (const [x, z, r] of [[-5, -4, 4.4], [-15, -11.5, 5], [-31.5, -11, 3], [8, -13, 3], [18.2, -38, 4], [-30, -43, 5], [-15, -43, 5], [6, -42.5, 5]]) B.trodden(x, z, r, r * 0.8, 0.6);
-  B.walks = [{a: [-12, -40], b: [16, -37.4], n: 1, v: 0.9, figure: 'docker', suit: true}, {a: [-28.5, -10], b: [-9, -11], n: 1, v: 1.0, figure: 'mechanic', suit: true}];
+  void helmet; B.walks = [{a: [-12, -40], b: [16, -37.4], n: 1, v: 0.9, figure: 'docker', suit: true}, {a: [-28.5, -10], b: [-9, -11], n: 1, v: 1.0, figure: 'mechanic', suit: true}];
   B.figures = {camp_cook: 'woman', camp_player: 'docker', camp_smith: 'mechanic', camp_old: 'woman', camp_young: 'docker', camp_trader: 'stoker', camp_digger: 'docker'};
   B.nav = [[-2, 17.4, -30.5, 0, 0], [44, 9.2, -40, 0, 0.5], [-50, 11, -44, 0, 0.7]];
 }
@@ -102,7 +102,7 @@ function yard(B, P, Q, S) {
     B.sweep('rubber', [[c[0], 1.2, c[2] + 0.2], [c[0] + 0.3, 0.3, c[2] + 0.9], [c[0] + 1.3, 0.05, c[2] + 1.6], [c[0] + 2.6, 0.05, c[2] + 1.1], [c[0] + 4, 0.05, c[2] + 2.0]], 0.035, {n: 6, bend: 0.4});
     heap(B, -33.2, -45.4, 1.5, 0.5, {seed: 4, stones: 9}); heap(B, -26.5, -45.6, 1.9, 0.7, {seed: 7, stones: 12}); heap(B, 6.6, -45.5, 1.7, 0.6, {seed: 9, stones: 10}); heap(B, -10.8, -45.5, 1.4, 0.45, {seed: 14, stones: 8}); }
   // Work lamps on feet, turned to the veins.
-  for (const [x, z, k] of [[-27, -41.4, 0.3], [-3, -41.2, -0.2], [13.5, -41.6, 0.2], [-40.5, -41.8, -0.3]]) { for (let i = 0; i < 3; i++) { const t = i * 2.094; B.tube('dark', [x + Math.sin(t) * 0.5, 0, z + Math.cos(t) * 0.5], [x, 1.5, z], 0.018, {n: 5}); } B.tube('dark', [x, 1.4, z], [x, 2.3, z], 0.022, {n: 6}); B.at([x, 2.3, z], 0, () => { B.box(['yellow', {}], [-0.3, -0.12, -0.08], [0.3, 0.14, 0.08], {cut: 0.02}); B.lamp('warm', [-0.26, -0.09, -0.1], [0.26, 0.11, -0.08], {dir: [0, 0, -1], power: 260, cut: 0, halo: 1.6}); }, -6); void k; }
+  for (const [x, z, k] of [[-27, -41.4, 0.3], [-3, -41.2, -0.2], [13.5, -41.6, 0.2], [-40.5, -41.8, -0.3]]) { for (let i = 0; i < 3; i++) { const t = i * 2.094; B.tube('dark', [x + Math.sin(t) * 0.5, 0, z + Math.cos(t) * 0.5], [x, 1.5, z], 0.018, {n: 5}); } B.tube('dark', [x, 1.4, z], [x, 2.3, z], 0.022, {n: 6}); B.at([x, 2.3, z], 0, () => { B.box(['yellow', {}], [-0.3, -0.12, -0.08], [0.3, 0.14, 0.08], {cut: 0.02}); B.lamp('warm', [-0.26, -0.09, -0.1], [0.26, 0.11, -0.08], {dir: [0, 0, -1], power: 1500, cut: 0, halo: 1.6}); }, -6); void k; }
   // The trailer: a bed on four wheels with a folded panel, hoses, a box.
   { const {min: a, max: b} = Q.camp_trailer, x = (a[0] + b[0]) / 2; B.box(['graphite', {}], [a[0] + 0.3, 0.62, a[2]], [b[0] - 0.3, 0.8, b[2]], {cut: 0.03, grid: 1}); for (const k of [-1, 1]) for (const z of [a[2] + 1.6, b[2] - 1.6]) wheel(B, [x + k * 1.3, 0.55, z], 0.55, 0.34, 90);
     B.box(['orange', {tint: 0.7}], [a[0] + 0.45, 0.8, a[2] + 0.2], [b[0] - 0.45, 1.7, a[2] + 2.0], {cut: 0.05, grid: 0.7}); for (let i = 0; i < 5; i++) B.tube('steel', [x - 0.9 + i * 0.22, 0.9, a[2] + 2.3], [x - 0.9 + i * 0.22, 0.9, b[2] - 0.2], 0.075, {n: 8, grid: 2}); B.tube('teal', [x + 0.65, 1.25, b[2] - 2.6], [x + 0.65, 1.25, b[2] - 0.4], 0.42, {n: 18, grid: 1}); B.tube('dark', [x, 0.7, b[2]], [x, 0.45, b[2] + 1.6], 0.06, {n: 6}); }
@@ -112,7 +112,7 @@ function yard(B, P, Q, S) {
   for (const [x, z, s, n] of [[-53, -28, 2.6, 1], [55, -20, 3, 2], [-56, 18, 2.2, 3], [54, 26, 2.4, 4]]) rock(B, [x, -0.2, z], s, n * 3.3);
   // Posts with lamps along the way in.
   for (const [x, z] of [[-7, 50], [7, 50], [-7, 42], [-9, 34], [7, 58], [-7, 58]]) { B.tube('yellow', [x, 0, z], [x, 0.85, z], 0.06, {n: 8}); B.box('amber', [x - 0.05, 0.85, z - 0.05], [x + 0.05, 0.93, z + 0.05], {cut: 0.01}); B.halo([x, 0.95, z], AMBER, 0.8, {k: 0.45}); B.shineAt([x, 1.05, z], AMBER, 1.0, {r: 0.04}); }
-  for (const [x, z] of [[-5, -4], [-16.6, -13], [-30, -44], [18, -38.5], [25, 8], [-18, 12], [0, 40], [8, -12], [-9, -11], [-12, -40], [16, -37.4], [-28.5, -10]]) B.probe('out', [x, 1.2, z], 1);
+  for (const [x, z] of [[-4.3, -1.7], [-4.3, -6.3], [-7.6, -4], [-2.2, -4], [-16.6, -13], [-30, -44], [18, -38.5], [25, 8], [-18, 12], [0, 40], [8, -12], [-9, -11], [-12, -40], [16, -37.4], [-28.5, -10]]) B.probe('out', [x, 1.2, z], 1);
   B.light([-5, 1.4, -4], [1, .45, .15], 26, 10); B.light([-15.4, 2.9, -13.4], WARM, 18, 10);
   void P; void S; void crate; void COLD;
 }
@@ -155,6 +155,13 @@ function mess(B, r, P) {
     for (const [z, rr, h, m] of [[-21.9, 0.16, 0.24, 'steel'], [-21.3, 0.13, 0.15, ['orange', {tint: 0.8}]], [-20.2, 0.19, 0.3, 'steel']]) { B.lathe(m, [-6.74, 0.9, z], [[0.001, 0.0], [rr, 0], [rr, h], [rr * 1.04, h + 0.012]], {n: 20}); B.lathe(m, [-6.74, 0.9 + h, z], [[rr * 1.0, 0.012], [rr * 0.6, 0.05], [0.02, 0.06], [0.02, 0.09], [0.001, 0.095]], {n: 20}); B.box('heat', [-6.9, 0.895, z - 0.13], [-6.58, 0.903, z + 0.13], {cut: 0}); }
     B.box('steel', [-6.98, 1.95, -22.1], [-6.4, 2.12, -19.9], {cut: 0.03, grid: 0.5}); B.box('steel', [-6.75, 2.1, -21.3], [-6.4, r.max[1], -20.7], {cut: 0.03}); B.lamp('warm', [-6.86, 1.93, -21.9], [-6.66, 1.945, -20.1], {power: 70, cut: 0});
     B.box(['wood', {tint: 1.1}], [-6.62, 1.44, -22.2], [-6.4, 1.48, -19.8], {cut: 0.006}); facing(B, [-6.4, 1.48, -21], 90, () => clutter(B, 2.3, 0, 0.2, {seed: 31, kinds: ['jar', 'jar', 'tin'], fill: 0.95})); B.tube('steel', [-6.44, 1.3, -22.1], [-6.44, 1.3, -19.9], 0.008, {n: 6}); for (let i = 0; i < 7; i++) { const z = -22 + i * 0.3; B.tube('steel', [-6.47, 1.3, z], [-6.47, 1.06, z], 0.006, {n: 5}); B.ball(i % 2 ? 'steel' : ['wood', {}], [-6.47, 1.03, z], [0.012, 0.04, 0.03], {n: 7, rows: 5}); } }
+  // The soft corner: a sofa of quilts under the guitar, a rug, checkers on a crate.
+  B.box(['blanket', {color: [.09, .20, .19]}], [-19.5, FLOOR, -22.4], [-16.3, FLOOR + 0.012, -19.0], {cut: 0, grid: 0.4}); for (const z of [-22.2, -19.4]) B.box(['linen', {tint: 0.7}], [-19.4, FLOOR + 0.012, z], [-16.4, FLOOR + 0.016, z + 0.18], {cut: 0}); for (const z of [-21.7, -19.8]) B.box(['orange', {tint: 0.8}], [-19.4, FLOOR + 0.012, z], [-16.4, FLOOR + 0.016, z + 0.09], {cut: 0});
+  sofa(B, [-19.15, FLOOR, -20.7], -90, 2.6, {mat: ['blanket', {color: [.44, .15, .05]}], throwOver: ['blanket', {color: [.40, .30, .13]}], seats: 3, base: ['wood', {tint: 0.9}]});
+  { const x = -17.6, z = -20.7; B.box(['wood', {tint: 1.1}], [x - 0.33, FLOOR, z - 0.38], [x + 0.33, 0.39, z + 0.38], {cut: 0.015, grid: 0.4}); B.box(['wood', {tint: 0.7}], [x - 0.26, 0.39, z - 0.26], [x + 0.26, 0.415, z + 0.26], {cut: 0.004}); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) B.box(['wood', {color: [.62, .48, .28]}], [x - 0.24 + i * 0.06, 0.415, z - 0.24 + j * 0.06], [x - 0.18 + i * 0.06, 0.4165, z - 0.18 + j * 0.06], {cut: 0});
+    for (const [i, j, m] of [[1, 0, 'white'], [3, 0, 'white'], [0, 1, 'white'], [4, 1, 'white'], [2, 3, 'white'], [5, 4, 'orange'], [3, 6, 'orange'], [6, 5, 'orange'], [1, 6, 'orange'], [7, 6, 'orange']]) B.tube(m, [x - 0.21 + i * 0.06, 0.416, z - 0.21 + j * 0.06], [x - 0.21 + i * 0.06, 0.43, z - 0.21 + j * 0.06], 0.022, {n: 12}); mug(B, [x + 0.22, 0.39, z + 0.32], ['teal', {tint: 2}], 60); }
+  B.at([-19.52, 2.12, -22.5], 90, () => { B.box(['wood', {tint: 0.8}], [-0.05, -0.2, 0], [0.05, 0.05, 0.02], {cut: 0.004}); B.tube('brass', [0, 0, 0.02], [0, 0, 0.16], 0.01, {n: 6}); B.lathe(['orange', {}], [0, -0.06, 0.18], [[0.13, -0.1], [0.075, 0.06], [0.03, 0.08]], {n: 18, two: true}); B.ball('warm', [0, -0.1, 0.18], 0.04, {n: 8, rows: 5}); B.shineAt([0, -0.17, 0.2], WARM, 5.5, {r: 0.05}); B.halo([0, -0.1, 0.2], WARM, 0.6, {k: 0.35}); });
+  pendant(B, [-11.9, 1.98, -19.4], r.max[1], {r: 0.3, shade: ['teal', {tint: 1.8}], power: 210});
   // The buyer's hatch: a counter inside with scales, sacks of ore, a till.
   B.box(['wood', {tint: 1.2}], [-17.2, 0.98, r.max[2] - 0.55], [-13.6, 1.04, r.max[2]], {cut: 0.01, grid: 0.4}); for (const x of [-17.1, -13.7]) B.box(['wood', {tint: 0.9}], [x - 0.03, FLOOR, r.max[2] - 0.5], [x + 0.03, 0.98, r.max[2]], {cut: 0.006});
   B.box('steel', [-16.9, 1.04, -15.85], [-16.4, 1.1, -15.5], {cut: 0.01}); B.box('dark', [-16.72, 1.1, -15.72], [-16.58, 1.24, -15.62], {cut: 0.01}); for (let i = 0; i < 3; i++) B.cushion(['sacks', {tint: 0.9 + i * 0.1}], [-16.7 + i * 0.85, 0.3, -15.72], [0.62, 0.6, 0.42], i * 17, {p: 3, py: 2.6, n: 14, rows: 8});
@@ -169,6 +176,11 @@ function tools(B, r) {
   for (const z of [-25.6, -21]) strip(B, [3.2, r.max[1] - 0.09, z], [12.8, r.max[1] - 0.09, z], {mat: 'cold', w: 0.14, power: 30});
   B.light([8, 2.4, -25], COLD, 12, 9); B.light([8, 2.4, -20.5], COLD, 9, 9);
   facing(B, [8, 0, r.min[2]], 180, () => { toolWall(B, 4.6, 1.15, 1.25, {seed: 5}); B.lamp('cold', [-2.0, 2.44, 0.2], [2.0, 2.455, 0.28], {power: 46, cut: 0}); });
+  // In the middle, under its own lamp, the head of the big drill waits for new teeth.
+  { const x = 8, z = -22.4; for (const k of [-0.6, 0.6]) { B.box(['yellow', {}], [x + k - 0.05, FLOOR, z - 0.5], [x + k + 0.05, 0.75, z - 0.4], {cut: 0.01}); B.box(['yellow', {}], [x + k - 0.05, FLOOR, z + 0.4], [x + k + 0.05, 0.75, z + 0.5], {cut: 0.01}); B.box(['yellow', {}], [x + k - 0.06, 0.68, z - 0.52], [x + k + 0.06, 0.78, z + 0.52], {cut: 0.012}); }
+    B.at([x - 0.62, 1.12, z], 90, () => { B.lathe(['steel', {tint: 0.7, rough: 0.35}], [0, 0, 0], [[0.001, 0], [0.3, 0], [0.34, 0.03], [0.34, 0.34], [0.38, 0.36], [0.38, 0.5], [0.33, 0.62], [0.2, 1.1], [0.07, 1.36], [0.001, 1.4]], {n: 26}); for (let r2 = 0; r2 < 5; r2++) { const n = 11 - r2 * 2, q = [0.36, 0.31, 0.25, 0.19, 0.12][r2], y = [0.44, 0.66, 0.82, 0.98, 1.16][r2]; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r2; if (r2 === 2 && i % 3 === 0) continue; B.tube(['yellow', {tint: 0.8}], [Math.sin(a) * q * 0.9, y, Math.cos(a) * q * 0.9], [Math.sin(a) * (q + 0.09), y + 0.05, Math.cos(a) * (q + 0.09)], 0.03, {n: 6, r2: 0.012}); } } }, 90);
+    B.box('dark', [x - 0.5, 2.18, z - 0.2], [x + 0.5, 2.26, z + 0.2], {cut: 0.02}); B.lamp('warm', [x - 0.45, 2.16, z - 0.15], [x + 0.45, 2.182, z + 0.15], {power: 110, cut: 0}); for (const k of [-0.4, 0.4]) B.tube('steel', [x + k, 2.26, z], [x + k, r.max[1], z], 0.008, {n: 5});
+    B.box(['orange', {}], [x + 1.0, FLOOR + 0.1, z + 0.5], [x + 1.6, 0.82, z + 0.95], {cut: 0.02, grid: 0.4}); for (let i = 0; i < 4; i++) B.box('dark', [x + 1.04, 0.2 + i * 0.15, z + 0.95], [x + 1.56, 0.32 + i * 0.15, z + 0.962], {cut: 0.004}); for (const k of [1.08, 1.52]) for (const j of [0.58, 0.87]) B.tube('rubber', [x + k, 0.09, z + j - 0.015], [x + k, 0.09, z + j + 0.015], 0.055, {n: 10}); }
   // What stands on the bench and cannot be carried off: a vice, a lamp on an arm, a drill head in pieces.
   B.box('teal', [6.4, 0.9, -27.05], [6.75, 1.0, -26.75], {cut: 0.02}); B.box('steel', [6.42, 1.0, -27.0], [6.52, 1.12, -26.8], {cut: 0.01}); B.box('steel', [6.62, 1.0, -27.0], [6.72, 1.12, -26.8], {cut: 0.01}); B.tube('steel', [6.75, 0.96, -26.9], [6.98, 0.96, -26.9], 0.013, {n: 7});
   B.sweep('orange', [[9.6, 0.9, -27.2], [9.7, 1.4, -27.15], [9.2, 1.62, -26.95]], 0.016, {n: 7}); B.tube('orange', [9.2, 1.64, -26.95], [9.1, 1.54, -26.9], 0.05, {n: 12, r2: 0.09}); B.shineAt([9.08, 1.5, -26.88], WARM, 3.2, {r: 0.04});
