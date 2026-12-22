@@ -6,6 +6,8 @@ Status: accepted, 2026-12-16. Author: Claude. Product basis: the review of the
 («по радио диспетчер»): the ship's own radio lost its meaning, so the radio is
 the port dispatcher's.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 The tactile slice has a radio: a line of text and static, and the text fades by

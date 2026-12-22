@@ -1,16 +1,16 @@
 # Tasks for agents (Задания агентам)
 
 Status: index and the formats. Briefs that Alex or Claude give to an agent,
-and how work is handed over. Names: `YYYY-MM-DD-topic.md`. A brief that is
-done stays, with its status line updated.
+and how work is handed over. Names: `YYYY-MM-DD-topic.md`. Only open briefs live
+here. A brief that is done is deleted, and its text stays in the git history;
+what it decided goes to an ADR or to the plan, and what waits for someone goes to
+[«Сейчас»](../checkpoints.md). A brief that other files still link to becomes a
+short note marked «закрыто».
 
 | Brief | For | Status |
 | --- | --- | --- |
 | [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
-| [2026-12-12-codex-overnight.md](2026-12-12-codex-overnight.md) | Codex: the greybox tutorial chain (Russian) | done overnight 12–13 Dec (PRs #3, #4); rule 3 corrected 2026-12-14 |
-| [2026-12-14-codex-stage-a.md](2026-12-14-codex-stage-a.md) | Codex: greybox stage А, the closed loop without combat (Russian) | closed 2026-12-15: replaced by the takeover brief |
-| [2026-12-14-codex-stage-b.md](2026-12-14-codex-stage-b.md) | Codex: greybox stage Б, the whole plan with combat, on top of А (Russian) | closed 2026-12-15: replaced by the takeover brief |
-| [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А, then Б on Alex's word (Russian) | open, 2026-12-15 |
+| [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А (Russian) | **closed**, 2026-12-22; a short note |
 
 ## How a brief is written
 

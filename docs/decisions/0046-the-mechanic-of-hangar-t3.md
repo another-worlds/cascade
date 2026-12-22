@@ -5,6 +5,8 @@ Status: accepted, 2026-12-16. Author: Claude. Product basis: the review of the
 second of its three ways («механик за 450 кр»), and the review's note that the
 mechanic does the same steps.
 
+**History** since 2026-12-22: Alex is tearing down the scene this describes. It explains the code while the code is here; do not build from it ([index](README.md)).
+
 ## Context
 
 ADR 0043 gave the module swap to the player's hands and left the mechanic out:

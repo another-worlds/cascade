@@ -4,11 +4,14 @@ Status: index, kept by hand; CI checks that every ADR file is listed here.
 Format: Michael Nygard's ADR; a superseded ADR is not edited or deleted, it
 points to the newer one ([ADR 0019](0019-docs-architecture.md)).
 
-To take a number: the next free one after your rebase on `main`. Numbers
-0024 to 0026 were taken by Codex pull requests #10 and #14, closed unmerged
-on 2026-12-15; they stay unused. The Codex chain (0017, 0018, 0021 to 0023)
-was rolled back by [ADR 0028](0028-roll-back-the-codex-chain.md); its files
-stay as a record.
+To take a number: the next free one after your rebase on `main`, and a look at
+the open pull requests. Numbers 0024 to 0026 were taken by Codex pull requests
+#10 and #14, closed unmerged on 2026-12-15; they stay unused.
+
+**In force** binds every agent. **History** explains how the project got here:
+do not build from it and do not cite it as a rule.
+
+## In force (Действуют)
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -24,37 +27,20 @@ stay as a record.
 | [0010](0010-the-greybox-runs-in-the-browser.md) | The greybox runs in the browser | accepted, 2026-12-11 |
 | [0011](0011-one-cost-map-for-balance.md) | One cost map for outer and inner paths, as a balance tool | accepted as a plan, 2026-12-11 |
 | [0012](0012-the-greybox-city-is-procedural-and-cheap.md) | The greybox city is procedural and cheap | accepted, 2026-12-11 |
-| [0013](0013-the-first-day-route.md) | The route of the first day: our tower, the metro, the spaceport | accepted, 2026-12-12 |
-| [0014](0014-keep-the-greybox-frame-light.md) | Keep the greybox frame light | see the file |
-| [0015](0015-hide-what-is-behind-the-room-walls.md) | Hide what is behind the walls of the room you are in | see the file |
+| [0014](0014-keep-the-greybox-frame-light.md) | Keep the greybox frame light | accepted, 2026-12-12; in `main` the same day |
+| [0015](0015-hide-what-is-behind-the-room-walls.md) | Hide what is behind the walls of the room you are in | accepted, 2026-12-12; in `main` the same day |
 | [0016](0016-several-agents-in-one-repository.md) | Several agents in one repository | accepted, 2026-12-12 |
-| [0017](0017-workshop-inventory.md) | A fixed inventory with replayable transfers | superseded by 0028 |
-| [0018](0018-linked-hangar-pages.md) | One workshop journal across three independent greyboxes | replaced by 0021, then superseded by 0028 |
 | [0019](0019-docs-architecture.md) | One map of the documents, nine fixed sections | accepted, 2026-12-14 |
 | [0020](0020-game-rules-in-the-repository.md) | The game rules live in the repository, apart from their examples | accepted, 2026-12-14; DEPTH is a draft |
-| [0021](0021-day-one-seamless-route.md) | Workshop, launch and station in Day One | superseded by 0028 |
-| [0022](0022-combat-on-the-day-one-route.md) | Combat and recovery on the Day One route | superseded by 0028 |
-| [0023](0023-playability-evidence.md) | Playability evidence from design to review | superseded by 0028 |
-| [0027](0027-hangar-t3-service-hall.md) | Hangar T-3: a ship serviced by hand in a real hall | proposed |
 | [0028](0028-roll-back-the-codex-chain.md) | Roll back the Codex chain and keep what is worth keeping | accepted, 2026-12-15 |
 | [0029](0029-the-route-bot.md) | The route bot checks the rules on every step | accepted, 2026-12-15 |
 | [0030](0030-the-day-lives-in-the-core.md) | The world of the day lives in the core: things, money, the body | accepted, 2026-12-15 |
-| [0031](0031-the-flight-to-the-station.md) | The flight to station ST-400 in the one world | accepted, 2026-12-15 |
-| [0032](0032-the-players-ship.md) | The player's ship: «Стриж» СТ-20, of the Drake Cutter's class | accepted, 2026-12-15 |
-| [0033](0033-hangar-t3-in-the-world.md) | Hangar T-3 in the world of «Первый день» | accepted, 2026-12-15 |
 | [0034](0034-interface-on-devices.md) | The interface lives on devices: visor, wrist, MFDs | accepted, 2026-12-15 |
-| [0035](0035-the-city-in-tiers.md) | The city in tiers, with level numbers and a giant overhead | accepted, 2026-12-15 |
 | [0036](0036-sound-in-layers.md) | Sound in layers, made in the browser | accepted, 2026-12-15 |
 | [0037](0037-a-light-test-mode.md) | A light test mode: a draw distance and nothing outside the view | accepted, 2026-12-15 |
 | [0038](0038-a-debug-teleport.md) | A debug teleport for development | accepted, 2026-12-15; development only |
 | [0039](0039-the-map-at-every-scale.md) | The map at every scale, from the room to the star system | accepted, 2026-12-15 |
 | [0040](0040-the-interaction-mode-on-f.md) | The interaction mode on F, and a pointer lock that is not given up | accepted, 2026-12-15 |
-| [0041](0041-one-core-for-the-day-and-the-hall.md) | One core for the day and Hangar Т-3 | accepted, 2026-12-16 |
-| [0042](0042-the-day-flies-strizh-from-hangar-t3.md) | The day flies «Стриж» from Hangar Т-3 | accepted, 2026-12-16 |
-| [0043](0043-the-module-swap-by-hand.md) | The module swap of «Стриж» by hand: rollers, latch, fixator, connector | accepted, 2026-12-16 |
-| [0044](0044-the-preflight-check-on-the-ship-screen.md) | The preflight check on the screen of «Стриж», with the bay camera | accepted, 2026-12-16 |
-| [0045](0045-the-port-dispatcher-on-the-radio.md) | The port dispatcher on the radio: the departure window | accepted, 2026-12-16 |
-| [0046](0046-the-mechanic-of-hangar-t3.md) | The mechanic of Hangar Т-3: a second body in the hall, for 450 кр | accepted, 2026-12-16 |
 | [0047](0047-flying-without-a-check-when-all-is-well.md) | «Стриж» flies without a check when all is well | accepted, 2026-12-16 |
 | [0048](0048-a-living-library-of-practices.md) | A living library of practices in research/ | accepted, 2026-12-16 |
 | [0049](0049-wear-is-the-history-of-events.md) | Wear is the history of events, never time | accepted, 2026-12-16 |
@@ -62,3 +48,37 @@ stay as a record.
 | [0051](0051-every-document-in-the-repository.md) | Every Cascade document lives in the repository, in full | accepted, 2026-12-20 |
 | [0052](0052-the-planet-in-colour-at-star-citizen-scale.md) | The planet, moon, belt and station in colour, at Star Citizen's scale | accepted, 2026-12-20, on Alex's word |
 | [0055](0055-closed-documents-live-in-git.md) | Closed documents live in git history; DEPTH and PLAY are closed | accepted, 2026-12-22 |
+
+## History (История)
+
+The scene «Первый день» with «Стриж» and Hangar Т-3. Alex is tearing it down
+(20–21 December); these ADRs explain its code while the code is still here.
+What outlives the scene is in force above: the interface on devices (0034),
+flying without a check (0047), wear as the history of events (0049), install
+profiles (0050).
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0013](0013-the-first-day-route.md) | The route of the first day: our tower, the metro, the spaceport | accepted, 2026-12-12 |
+| [0031](0031-the-flight-to-the-station.md) | The flight to station ST-400 in the one world | accepted, 2026-12-15 |
+| [0032](0032-the-players-ship.md) | The player's ship: «Стриж» СТ-20, of the Drake Cutter's class | accepted, 2026-12-15 |
+| [0033](0033-hangar-t3-in-the-world.md) | Hangar T-3 in the world of «Первый день» | accepted, 2026-12-15 |
+| [0035](0035-the-city-in-tiers.md) | The city in tiers, with level numbers and a giant overhead | accepted, 2026-12-15 |
+| [0041](0041-one-core-for-the-day-and-the-hall.md) | One core for the day and Hangar Т-3 | accepted, 2026-12-16 |
+| [0042](0042-the-day-flies-strizh-from-hangar-t3.md) | The day flies «Стриж» from Hangar Т-3 | accepted, 2026-12-16 |
+| [0043](0043-the-module-swap-by-hand.md) | The module swap of «Стриж» by hand: rollers, latch, fixator, connector | accepted, 2026-12-16 |
+| [0044](0044-the-preflight-check-on-the-ship-screen.md) | The preflight check on the screen of «Стриж», with the bay camera | accepted, 2026-12-16 |
+| [0045](0045-the-port-dispatcher-on-the-radio.md) | The port dispatcher on the radio: the departure window | accepted, 2026-12-16 |
+| [0046](0046-the-mechanic-of-hangar-t3.md) | The mechanic of Hangar Т-3: a second body in the hall, for 450 кр | accepted, 2026-12-16 |
+
+Rolled back or replaced. The Codex chain (0017, 0018, 0021 to 0023) was rolled
+back by [ADR 0028](0028-roll-back-the-codex-chain.md).
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0017](0017-workshop-inventory.md) | A fixed inventory with replayable transfers | superseded by 0028 |
+| [0018](0018-linked-hangar-pages.md) | One workshop journal across three independent greyboxes | replaced by 0021, then superseded by 0028 |
+| [0021](0021-day-one-seamless-route.md) | Workshop, launch and station in Day One | superseded by 0028 |
+| [0022](0022-combat-on-the-day-one-route.md) | Combat and recovery on the Day One route | superseded by 0028 |
+| [0023](0023-playability-evidence.md) | Playability evidence from design to review | superseded by 0028 |
+| [0027](0027-hangar-t3-service-hall.md) | Hangar T-3: a ship serviced by hand in a real hall | replaced by 0032 and 0033 |
