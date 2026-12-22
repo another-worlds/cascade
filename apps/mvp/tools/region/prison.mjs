@@ -103,7 +103,8 @@ export function build() {
     P.door('far_out', {side: 'S', at: -27, c: 20.6, wall: 0.6, y: L, pair: 'far_in'}),
     // The crawlway from the grate to the well: 0.9 × 1.3 m, only crouched.
     P.gap(-61, L, -39.55, -46, L + 1.3, -38.65, 'crawl'),
-    P.gap(-64, L - 0.4, -40.6, -61, L + 1.9, -37.6, 'well'),
+    // The well goes on down: no sill across it.
+    {...P.gap(-64, L - 0.4, -40.6, -61, L + 1.9, -37.6, 'well'), walk: false},
   ]);
   P.floor('crawl_floor', -61, -39.55, -46, -38.65, L, {in: 'crawl'});
   P.zone('cell', 'cells_zone', [-36, L, -45.4], [-3, L + 3, -36.6]);

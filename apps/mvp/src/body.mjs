@@ -101,7 +101,7 @@ function giveWay(b, cols, h, height) {
 }
 
 function substep(b, h, intent, env, first) {
-  const speed = (b.crouch ?? 0) > 0.5 ? BODY.sneak : intent.run ? BODY.run : BODY.walk;
+  const speed = ((b.crouch ?? 0) > 0.5 ? BODY.sneak : intent.run ? BODY.run : BODY.walk) * (intent.slow ?? 1);
   // Desired horizontal velocity in the frame, from the body's yaw.
   let f = intent.fwd ?? 0, s = intent.right ?? 0;
   const l = Math.hypot(f, s);

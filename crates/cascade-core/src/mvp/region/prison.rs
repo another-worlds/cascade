@@ -294,6 +294,8 @@ pub struct Prison {
     own: Vec<(String, String)>,
     /// How many records the player erased.
     pub erased: usize,
+    /// A start of the debugger in the middle: the officer keeps silent.
+    quiet: bool,
     free_car: Option<usize>,
     /// Things given at the intake: a bag, a mug.
     kit: Vec<String>,
@@ -473,6 +475,9 @@ impl World {
     // ----- small helpers -----
 
     fn prison_say(&mut self, key: &str) {
+        if self.region.prison.quiet {
+            return;
+        }
         let Some([who, text]) = self.region.prison.cfg.say.get(key).cloned() else {
             return;
         };
@@ -1106,7 +1111,10 @@ impl World {
         let _ = self.story_begin("prison");
         self.story_done("law_wanted");
         self.story_done("law_arrest");
+        // A start in the middle does not hear the officer at the gate again.
+        self.region.prison.quiet = stage != "intake";
         self.prison_begin(480);
+        self.region.prison.quiet = false;
         if stage == "intake" {
             return Some(Ok(json!({"place": "prison", "spot": "gate_yard"})));
         }

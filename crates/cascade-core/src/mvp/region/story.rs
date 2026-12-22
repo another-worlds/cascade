@@ -429,8 +429,12 @@ impl World {
                         v
                     })
                     .collect();
+                // Begun already (one woke up in it), but its job still waits on a board.
+                let asks = r.status == "active"
+                    && !d.boards.is_empty()
+                    && !r.keys.contains(&format!("take:{}", d.id));
                 json!({"id": d.id, "title": d.title, "org": d.org, "text": d.text,
-                    "status": r.status, "boards": d.boards, "minutes": d.minutes,
+                    "status": r.status, "asks": asks, "boards": d.boards, "minutes": d.minutes,
                     "reward": {"credits": d.reward.credits, "rep": d.reward.rep},
                     "steps": steps, "end": d.end, "began": r.began, "ended": r.ended})
             })

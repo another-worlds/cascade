@@ -262,3 +262,6 @@ export function plate(w, h, pw, ph) {
     draw(key, fn) { if (key === was) return; was = key; const g = c.getContext('2d'); g.save(); fn(g, pw, ph); g.restore(); t.needsUpdate = true; },
   };
 }
+
+/** A name inside a sentence: its first letter small, «Север» stays «Север». */
+export const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : '');

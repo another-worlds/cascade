@@ -53,6 +53,7 @@ export function createCockpit({core, game, view, devices, work}) {
   const controls = createControls({game, view, C});
   const harm = createHarm({game, view, work, C, screens, controls, impacts});
   const sound = (kind, gain = 0.5, o = {}) => W.sfx?.('cockpit', {kind, gain, ...o});
+  C.onTouch = (sink) => { sound('touch', clamp(0.25 + sink * 0.12, 0.25, 0.9)); harm.touch(sink); };
   const say = (r, name) => { if (!r.ok) { W.toast(name, r.reason, 3); sound('deny'); } return r; };
   const ship = (kind, extra) => W.act(kind, extra, null, 0, 'ship');
 
@@ -67,6 +68,8 @@ export function createCockpit({core, game, view, devices, work}) {
     if (page) return screens.next(page);
     if (code === 'KeyT') return askDispatcher();
     if (code === 'KeyU') return power();
+    // The gear carries the ship on the ground: it does not fold under the weight.
+    if (code === 'KeyN' && game.ship.mode === MODE.landed) { W.toast('Шасси под нагрузкой', 'убираются только в воздухе', 3); sound('deny'); return true; }
     if (code === 'KeyG' && !work.mining.M.on) return help();
     if (code === 'Mouse0') return touchScreen();
     return false;
@@ -76,6 +79,7 @@ export function createCockpit({core, game, view, devices, work}) {
   function askDispatcher() {
     const a = W.st.atc;
     if (!a) return true;
+    if (a.phase === 'warned') { W.toast('Вернитесь в коридор', 'заход отменяют внутри него', 3); sound('deny'); return true; }
     const held = a.phase === 'cleared' || a.phase === 'corridor';
     const r = ship(held ? 'atc_cancel' : 'atc_request', {});
     if (!r.ok) { W.toast('Диспетчер Д1: отказ', r.reason, 4); W.sfx?.('ui', {kind: 'deny', gain: 0.7}); }

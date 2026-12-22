@@ -13,9 +13,11 @@
 // the page draws. Checks: the way ends as the story says, every act was within
 // reach (BODY-2), the sum of all accounts is 0, no errors on the page.
 //
+//   led     from the gate after the guard to the cell; caught in the yard and
+//           led back on foot
 //   parts   every part of the escape from its own start of the debugger
 //
-// Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|serve|parts] [--shots=0] [--from=JUMP] [--node]
+// Usage: node apps/mvp/tools/story-prison.mjs BUILD_DIR OUT_DIR [--way=escape|serve|led|parts] [--shots=0] [--from=JUMP] [--node]
 //   --node   without a browser and pictures (tools/node-page.mjs), faster than the clock
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/story-prison.json.
 import {createServer} from 'node:http';
@@ -108,6 +110,26 @@ function install() {
       B.eyes(p);
       B.key('KeyE');
       return list[i];
+    },
+    /** Go after the guard who leads, in his own steps. */
+    follow: (f, max = 260, what = 'the guard') => {
+      const t0 = g.t, trail = [], q = () => S().guards.find((x) => x.id === S().guide), gaps = [];
+      let i = 0, on = false;
+      while (!f()) {
+        if (g.t - t0 > max) stop(`${what}: not in ${max} s`);
+        const a = q(), b = g.body.pos;
+        if (a) {
+          const l = trail.at(-1), gap = Math.hypot(a.pos[0] - b[0], a.pos[2] - b[2]);
+          gaps.push(gap);
+          // Beside him: from here on it is his new steps that count.
+          if (gap < 3.4) { trail.length = i = 0; if (on) { M.autopilot.stop(); on = false; } }
+          if (!l || Math.hypot(a.pos[0] - l[0], a.pos[2] - l[1]) > 0.6) trail.push([a.pos[0], a.pos[2]]);
+          if (gap > 3.6 && i < trail.length && (!on || M.autopilot.done)) { M.autopilot.walk([trail[i++]], {tol: 0.35}); on = true; }
+        }
+        go(0.1);
+      }
+      M.autopilot.stop();
+      return {t: +(g.t - t0).toFixed(1), farthest: +Math.max(0, ...gaps.slice(20)).toFixed(1)};
     },
     reach: () => R.log.filter((l) => l.ok && l.d != null && l.d > l.reach + 0.12),
     act: (kind) => R.log.filter((l) => l.kind === kind && l.ok).length,
@@ -218,11 +240,11 @@ async function escape(from = opt.from ?? 'cell', one = false) {
     await step('behind his back', (B) => {
       const q = () => B.S().guards.find((x) => x.id === 'guard_haulage');
       // He walks away: in, and behind the first cart.
-      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] > 4 && a.v > 0 && Math.sin(a.yaw * Math.PI / 180) < -0.5; }, 60, 'his back');
+      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] > 4 && a.v > 0 && Math.sin(a.yaw) < -0.5; }, 60, 'his back');
       B.walk([[-5, 29.5], [-4.4, 24.6], [-1, 24.3]], {tol: 0.2});
       B.key('KeyC');
       // He comes back and passes.
-      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] < 1.5 && Math.sin(a.yaw * Math.PI / 180) > 0.5; }, 60, 'he passes');
+      B.until(() => { const a = q(); return a.duty === 'post' && a.pos[0] < 1.5 && Math.sin(a.yaw) > 0.5; }, 60, 'he passes');
       B.key('KeyC');
       B.walk([[8, 24], [15.4, 24.2], [20, 27.6], [24, 28.6]], {tol: 0.3});
       return {alarm: B.S().alarm, guard: q().duty, meter: q().meter, ...B.where()};
@@ -251,12 +273,14 @@ async function escape(from = opt.from ?? 'cell', one = false) {
   if (on(4)) {
     await shot('rover');
     await step('into the rover', (B) => {
-      const c = B.R.vehicles.byId('v_rover3');
-      B.until(() => !c.locked && !B.R.vehicles.byId('v_rover3').locked, 6, 'the lock of the rover');
-      const r = B.R.vehicles.enter(c, 0);
-      B.go(2.5);
-      if (!B.R.vehicles.riding) B.stop(`not in the seat: ${JSON.stringify(r)}`);
-      return {riding: !!B.R.vehicles.riding};
+      const V = B.R.vehicles, c = V.byId('v_rover3'), door = V.toSys(c, V.handle(c, 0)), at = V.toSys(c, c.def.seats[0].exit), p = B.g.frame.toLocal(at);
+      B.walk([[p[0], p[2]]], {tol: 0.3});
+      B.eyes(door);
+      B.until(() => !(c.flags & V.FLAG.locked), 6, 'the lock of the rover');
+      const visor = B.R.prompt();
+      B.key('KeyE'); B.go(2.5);
+      if (!V.riding) B.stop(`not in the seat: ${JSON.stringify(visor)}`);
+      return {riding: V.riding.id, visor};
     });
     await step('through the gate and away', (B) => {
       B.R.vehicles.autoTo({place: 'stash', spot: 'park_1'}, {speed: 21, safe: false});
@@ -293,6 +317,19 @@ async function escape(from = opt.from ?? 'cell', one = false) {
   check('out of the walls and the register is clean', end.p.phase === 'escaped' && !end.p.records.length, end.p);
 }
 
+/** From the gate to the cell after the guard, and once more after being caught. */
+async function led() {
+  await open('prison-intake');
+  await step('after the guard to the cell', (B) => ({...B.follow(() => B.S().phase === 'held'), ...B.where(), robe: B.S().robe, things: Object.keys(B.R.st.person.lockers ?? {}).map((k) => [k, B.R.st.person.lockers[k].length])}));
+  await shot('corridor');
+  await open('prison-yard');
+  await step('into the light', (B) => { const left = B.S().left_s; B.walk([[21.2, -13.8], [13, -4]], {tol: 0.4, stop: () => B.S().alarm}); B.until(() => B.S().alarm, 40, 'the alarm'); return {left, alarm: B.S().alarm, ...B.where()}; });
+  await shot('light');
+  await step('caught', (B) => { const t = B.until(() => B.S().phase === 'escort', 60, 'a hand on the shoulder'); return {t, caught: B.S().caught, left_s: B.S().left_s, card: B.S().card, by: B.S().guide}; });
+  await shot('caught');
+  await step('back to the cell on foot', (B) => ({...B.follow(() => B.S().phase === 'held'), ...B.where(), grate: B.S().grate}));
+}
+
 async function serve() {
   await open('prison-cell');
   const t0 = await page.evaluate(() => __mvp.game.g.t);
@@ -323,7 +360,7 @@ for (way of WAYS) {
       const bad = [];
       for (const from of opt.from ? opt.from.split(',') : ORDER) try { console.log(`  · ${from}`); await escape(from, true); } catch (e) { bad.push(`${from}: ${String(e.message ?? e).split('\n')[0]}`); }
       if (bad.length) throw new Error(bad.join('\n'));
-    } else await (way === 'serve' ? serve() : escape());
+    } else await (way === 'serve' ? serve() : way === 'led' ? led() : escape());
     const far = await page.evaluate(() => window.__bot.reach());
     check('every accepted act was within reach (BODY-2)', !far.length, far);
     const sum = await page.evaluate(() => JSON.parse(__mvp.core.state()).money_sum);
