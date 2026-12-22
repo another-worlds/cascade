@@ -248,6 +248,23 @@ function buildHQ(d, group, navOut) {
     navOut.push([qx, qtop + 2, qz, 0, (sx + sz + 4) * 0.21]);
   }
   navOut.push([d.x, d.spire + 3, d.z, 2, 0], [d.x, d.spire - 40, d.z, 0, 0.3]);
+  // Lit offices in groups, one storey high: they read from the far side of the
+  // city, where the façade's own windows melt into one tone.
+  const offices = new Merged();
+  const [[, y0], [sh, y1], [uh, y2]] = d.tiers;
+  for (const [hw, from, to] of [[sh, y0, y1], [uh, y1, y2]]) {
+    for (let y = from + 9, row = 0; y < to - 8; y += 8.4, row++) for (let f = 0; f < 4; f++) {
+      const len = hw === sh ? 62 : 58;
+      for (const half of [-1, 1]) for (let u = 12; u < len; u += 7) {
+        const k = hash1(u * 1.7 + row * 13.1 + f * 57.3 + half * 5.9 + hw), g = hash1(Math.floor(u / 21) * 3.3 + Math.floor(row / 3) * 7.1 + f * 19.7 + half * 2.3);
+        if (k > (g > 0.62 ? 0.72 : 0.1)) continue;
+        const w = 5.6, at = half * u, out = hw + 0.35;
+        const p = [[d.x + at, y, d.z + out], [d.x + at, y, d.z - out], [d.x + out, y, d.z + at], [d.x - out, y, d.z + at]][f];
+        offices.box(p, f < 2 ? [w, 2.6, 0.3] : [0.3, 2.6, w], 0);
+      }
+    }
+  }
+  group.add(offices.mesh(glow('hq-offices', 0xffc27a, 1.5), 'city:hq-offices'));
   group.add(lit.mesh(glow('hq-band', 0xffc070, 2.6), 'city:hq-bands'));
   group.add(warm.mesh(glow('hq-corner', 0xffe7c4, 1.8), 'city:hq-corners'));
   // The name on four faces of the crown.
@@ -631,7 +648,8 @@ function buildBillboards(list, group) {
 function buildHall(d, group, detail) {
   const [x0, y0, z0] = d.min, [x1, y1, z1] = d.max;
   const ix0 = x0 + 1.5, ix1 = x1 - 1.5, iz0 = z0 + 1.5, iz1 = z1 - 1.5, top = y1 - 1.5;
-  // Floor: dark polished stone in 2 m tiles with a warm inlay line.
+  // Floor: dark polished stone in 2 m tiles with a warm inlay line; it lies
+  // over the old promenade's paving (6 cm), which runs under the west end.
   const ftex = cached('tex:hallfloor', () => {
     const t = canvasTexture(256, 256, (g, W, H) => {
       g.fillStyle = '#2e2c2a'; g.fillRect(0, 0, W, H);
@@ -642,10 +660,16 @@ function buildHall(d, group, detail) {
     return t;
   });
   const ft = ftex.clone(); ft.needsUpdate = true; ft.repeat.set((ix1 - ix0) / 4, (iz1 - iz0) / 4);
-  group.add(floorDecal(ft, (ix0 + ix1) / 2, y0 + 0.025, (iz0 + iz1) / 2, ix1 - ix0, iz1 - iz0, {transparent: false, depthWrite: true, roughness: 0.25, metalness: 0.1}));
+  group.add(floorDecal(ft, (ix0 + ix1) / 2, y0 + 0.08, (iz0 + iz1) / 2, ix1 - ix0, iz1 - iz0, {transparent: false, depthWrite: true, roughness: 0.25, metalness: 0.1}));
   const lit = new Merged(), rib = new Merged(), lining = new Merged();
   // Warm lining up to 4 m, amber band over it, graphite ribs above.
-  for (const [a, b, c, dd] of [[ix0, iz0, ix1, iz0 + 0.3], [ix0, iz1 - 0.3, ix1, iz1], [ix0, iz0, ix0 + 0.3, iz1], [ix1 - 0.3, iz0, ix1, iz1]]) {
+  // The doorways to the street (east) and to the pad (west) stay open.
+  const {east: [e0, e1], west: [w0, w1]} = d.doors;
+  for (const [a, b, c, dd] of [
+    [ix0, iz0, ix1, iz0 + 0.3], [ix0, iz1 - 0.3, ix1, iz1],
+    [ix0, iz0, ix0 + 0.3, w0], [ix0, w1, ix0 + 0.3, iz1], [ix1 - 0.3, iz0, ix1, e0], [ix1 - 0.3, e1, ix1, iz1],
+  ]) {
+    if (dd - b < 0.05) continue;
     lining.aabb([a, y0, b], [c, y0 + 4, dd]);
     lit.aabb([a - 0.02, y0 + 4, b - 0.02], [c + 0.02, y0 + 4.35, dd + 0.02]);
   }
@@ -653,6 +677,11 @@ function buildHall(d, group, detail) {
   // Ceiling: coffered strips along x.
   for (let z = iz0 + 5; z < iz1 - 2; z += 6) lit.aabb([ix0 + 3, top - 0.25, z - 0.4], [ix1 - 3, top - 0.05, z + 0.4]);
   for (let x = ix0 + 4; x < ix1 - 2; x += 8) rib.aabb([x - 0.4, top - 1.6, iz0], [x + 0.4, top, iz1]);
+  // Thresholds: a graphite slab in each doorway with a lit line across it.
+  for (const [a, b, c, dd] of [[x1 - 1.55, e0, x1 + 0.35, e1], [x0 - 0.35, w0, x0 + 1.55, w1]]) {
+    rib.aabb([a, y0 - 0.2, b], [c, y0 + 0.1, dd]);
+    lit.aabb([(a + c) / 2 - 0.05, y0, b + 0.3], [(a + c) / 2 + 0.05, y0 + 0.11, dd - 0.3]);
+  }
   // The exit's frame in hazard yellow light, the entrance's in warm white.
   lit.aabb([x0 - 0.1, y0 + 8, -22.6], [x0 + 1.6, y0 + 8.6, -3.4]);
   lit.aabb([x1 - 1.6, y0 + 10, -38.6], [x1 + 0.1, y0 + 10.6, -17.4]);

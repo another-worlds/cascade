@@ -394,6 +394,20 @@ node apps/mvp/tools/audio-check.mjs /tmp/mvp /tmp/snd
 - **Экраны кабины** рисуются, только когда их данные изменились, по одному за
   кадр (`src/ship.mjs`).
 
+## Витрина: маршрут без остановок (22.12, этап 6)
+
+Решено агентом, Лёша не смотрел. Решение —
+[ADR 0057](../../docs/decisions/0057-a-fixed-set-of-lights-and-the-warm-up.md).
+
+- **Лампы** (`src/game/lights.mjs`): в сцене всегда 8 точечных ламп и 2
+  прожектора. Лампы мест и судна — только источники, каждый кадр ближайшие к
+  глазам переносятся на эти десять. Новую лампу ставят как обычно
+  (`THREE.PointLight` в группе места).
+- **Прогрев** (`warm()` в `src/game/view.mjs`): до первого кадра строятся все
+  шейдеры и весь мир рисуется один раз в угол 32 × 18 точек. Новый предмет
+  должен быть в сцене (хотя бы скрытым) до прогрева, иначе его первый показ
+  остановит картинку.
+
 ## Маршрут этапа 1
 
 Проснуться в квартире, кофе, лифт вниз → пройти по бульвару и через
@@ -529,7 +543,7 @@ node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только п
 
 ## Боты: как запустить
 
-Три бота проходят игру сами настоящим вводом и проверяют правила (ниже —
+Четыре бота проходят игру сами настоящим вводом и проверяют правила (ниже —
 что каждый проверяет). Им нужен Playwright с Chromium. На Windows один раз,
 из папки `apps\mvp`:
 
@@ -547,6 +561,7 @@ node tools\route-fight.mjs dist $env:TEMP\bot-fight --shots=0  # аванпос�
 node tools\route.mjs dist $env:TEMP\bot-route                  # с кадрами Full HD
 node tools\audio-check.mjs dist $env:TEMP\snd                   # звук: уровни 13 моментов и WAV (~20 с)
 node tools\frame-time.mjs dist                                  # время кадра в 19 местах на этой видеокарте
+node tools\route-showcase.mjs dist $env:TEMP\bot-show --live    # маршрут витрины в реальном времени (5 минут)
 ```
 
 На Windows боты рисуют на настоящей видеокарте без окна; `GPU=0` в окружении —
@@ -587,6 +602,22 @@ node apps/mvp/tools/route-fight.mjs /tmp/mvp /tmp/fight              # сним�
 node apps/mvp/tools/route-fight.mjs /tmp/mvp /tmp/fight --shots=0 --only=outpost   # или death, pirate
 ```
 
+## Бот витрины
+
+`tools/route-showcase.mjs` проходит пятиминутный маршрут витрины настоящим
+вводом: квартира, лифт, улица, зал, судно, взлёт, прыжок, посадка на Д1,
+галерея.
+
+```sh
+node apps/mvp/tools/route-showcase.mjs /tmp/mvp /tmp/show                    # 15 кадров + route-showcase.json (~40 с)
+node apps/mvp/tools/route-showcase.mjs /tmp/mvp /tmp/show --shots=0 --fps=10 # как на медленном компьютере
+node apps/mvp/tools/route-showcase.mjs /tmp/mvp /tmp/show --live             # в реальном времени: длина каждого кадра
+node apps/mvp/tools/route-showcase.mjs /tmp/mvp /tmp/show --video            # то же и фильм со звуком route.webm (~300 МБ)
+```
+
+Проверки: маршрут от 4:30 до 5:30, BODY-1, WORLD-2, без переносов и ошибок;
+вживую — обычный кадр не дольше 17,5 мс и ни одного дольше 250 мс.
+
 ## Бот маршрута
 
 `tools/route.mjs` проходит весь этап 1 через `window.__mvp` настоящим вводом
@@ -613,7 +644,7 @@ X — тормоз гасит скольжение до нуля (`keys_down_v_b
 
 `input({KeyW: true, Mouse0: true, dx, dy})`, `advance(seconds, {dt, render})`,
 `runTask(max)`, `runUntil(expr, max)`, `settle(frames)`, `state()`,
-`brief()`, `look(yawDeg, pitchDeg)`, `lookAt(systemPoint)`, `wheel(d)`,
+`brief()`, `visorLines()` (две строки визора), `look(yawDeg, pitchDeg)`, `lookAt(systemPoint)`, `wheel(d)`,
 `sit()`, `stand()`, `act()`, `mark()`,
 `select(id)`, `engage()`, `cancel()`, `wrist(open)`, `resetHints()`, `nav` (карта:
 `st.list`, `st.sel`, `target`, `pickId(id)`, `signs()`), `hints` (`rows`, `counts`,
@@ -646,7 +677,8 @@ X — тормоз гасит скольжение до нуля (`keys_down_v_b
 | `src/nav.mjs` | выбор точки на карте, цель указателей, строка визора, прибытие |
 | `src/sound.mjs`, `src/audio/` | звук (WebAudio, без файлов): шины и реверберация (`engine.mjs`), голоса (`voices.mjs`), короткие звуки (`shots.mjs`), что звучит сейчас (`director.mjs`), запись смеси (`render.mjs`) |
 | `src/planet.mjs`, `sky.mjs`, `belt.mjs`, `places.mjs`, `ship.mjs`, `mfd.mjs` | планета, небо, пояс, места, судно, страницы экранов |
+| `src/game/lights.mjs` | постоянный набор ламп сцены |
 | `src/game/shadows.mjs`, `src/regolith.mjs`, `src/outpost.mjs` | тени Солнца, грунт Луны, аванпост |
 | `src/work/fight.mjs`, `src/work/guns.mjs` | пеший бой с карабином, пушки судна |
 | `src/models.mjs`, `models/` | модели из Blender и скрипт, который их пишет |
-| `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, проверка отладчика, снимки, проверка звука, время кадра |
+| `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/route-showcase.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, бот витрины, проверка отладчика, снимки, проверка звука, время кадра |

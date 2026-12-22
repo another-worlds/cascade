@@ -37,7 +37,6 @@ await coreMod.default({module_or_path: pkg + 'cascade_web_bg.wasm'});
 const core = new coreMod.MvpWorld(Number(params.get('seed') ?? 205));
 const places = JSON.parse(core.places());
 await loadModels();
-status.remove();
 
 // ---- settings (kept between visits)
 let saved = {};
@@ -203,6 +202,12 @@ function draw(dt, budget = 0) {
   view.render();
 }
 
+// Every shader, texture and mesh of the world goes to the card now, before the first frame.
+status.textContent = 'Город просыпается…';
+{ const cam = game.camera(); view.place(cam.eye, cam.q, game.ship, g.t); }
+await view.warm();
+status.remove();
+
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -280,6 +285,8 @@ window.__mvp = {
       checks: g.checks, warps: g.warps, visor: visor.lines, stats: view.stats(),
     };
   },
+  /** The visor's two lines now (for the film of the route). */
+  visorLines: () => visor.lines,
   brief() {
     const s = game.ship;
     return {t: +g.t.toFixed(2), frame: g.frame.id, seated: g.seated, mode: s.mode, alt: Math.round(s.altitude), speed: +s.speed.toFixed(1),

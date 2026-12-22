@@ -108,7 +108,9 @@ export function createHome({game, view, places, work}) {
     const dy = l.y - y0;
     if (dy !== 0) {
       const b = g.body;
-      if (inCar([b.pos[0], b.pos[1] - dy, b.pos[2]])) { b.pos[1] += dy; b.vel[1] = 0; b.grounded = true; }
+      // The body stood on the floor before it moved, so it is looked for where
+      // the floor has taken it: at any frame length, however far the car went.
+      if (inCar([b.pos[0], b.pos[1] + dy, b.pos[2]])) { b.pos[1] += dy; b.vel[1] = 0; b.grounded = true; }
     }
   }
 

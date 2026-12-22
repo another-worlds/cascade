@@ -297,6 +297,7 @@ function simplify(points, tol) {
 // roofs. Our own names and designs; decided by the agent as Star Citizen's
 // Lorville does it, Лёша не смотрел.
 const WALL = {cx: 1250, cz: 0, a: 1600, h: 185, t: 30, base: 52, baseH: 34};
+const R_P = 1_000_000, R_M = 300_000, MOON = [0, 60_000_000, 0];
 const HQ = {x: 1250, z: 0};
 const FY = CITY_Y + 120;          // the apartment's floor
 const TOWER7 = {x0: 10, x1: 66, z0: -96, z1: -48, h: 156};
@@ -376,7 +377,9 @@ function buildCity(rng) {
   const isBank = (x, z) => { const h = cityGround(x, z); return h > QUAY_LEVEL + 0.2 && h < Y - 0.05; };
   for (let z = -R; z < R; z += cell) {
     let run = null;
-    const flush = () => { if (run) { P.solid('bank', [run[0], -6, z], [run[1], Y, z + cell]); run = null; } };
+    // Only solids: what the eye sees there is the page's smooth fill between
+    // the quay wall and the plaza.
+    const flush = () => { if (run) { P.solid('bank', [run[0], -6, z], [run[1], Y, z + cell], {hidden: true}); run = null; } };
     for (let x = -R; x < R; x += cell) {
       const corners = [[x, z], [x + cell, z], [x, z + cell], [x + cell, z + cell], [x + cell / 2, z + cell / 2]];
       const dry = corners.every(([a, b]) => cityGround(a, b) > QUAY_LEVEL + 0.2);
@@ -771,7 +774,6 @@ function buildCity(rng) {
   // The ground curves away under the tangent frame: sink every box far from
   // the centre to the ground under it (the apartment's tower is near the
   // centre: less than 0.01 m).
-  const R_P = 1_000_000;
   const drop = (x, z) => R_P + Y - Math.sqrt((R_P + Y) ** 2 - x * x - z * z);
   for (const so of P.solids) {
     const cx = (so.min[0] + so.max[0]) / 2, cz = (so.min[2] + so.max[2]) / 2;
@@ -845,7 +847,7 @@ function buildCity(rng) {
     {kind: 'promenade', rect: [tipX, 86, SX1, 100]},
     {kind: 'cranes', list: cranes},
     {kind: 'cooling', list: cooling.map((c) => c.map(r2))},
-    {kind: 'hall', min: [H.x0, Y, H.z0], max: [H.x1, Y + H.h, H.z1]},
+    {kind: 'hall', min: [H.x0, Y, H.z0], max: [H.x1, Y + H.h, H.z1], doors: {east: [hallEast.min[2], hallEast.max[2]], west: [hallWest.min[2], hallWest.max[2]]}},
     {kind: 'apartment', ...home},
     {kind: 'waysign', pos: [53, Y + 2.4, -41.5], facing: [0, 0, -1], stand: true, lines: [['→', 'Космопорт · Площадка 1 · 160 м'], ['→', 'Контракты · Терминал 1'], ['←', 'Метро · Башня Каскад']]},
     {kind: 'waysign', pos: [-3, Y + 2.4, -74], facing: [1, 0, 0], stand: true, lines: [['↓', 'Космопорт · Терминал 1'], ['↓', 'Площадка 1 · 150 м'], ['←', 'Ангары А1 А2']]},
@@ -1479,7 +1481,6 @@ function checkTerminals(P, y) {
 
 // ---------- frames ----------
 
-const R_P = 1_000_000, R_M = 300_000, MOON = [0, 60_000_000, 0];
 async function moonHeight(dir, rings = [3500, 4200, 5000]) {
   if (!existsSync(PKG + '/cascade_web.js')) return {h: 0, note: 'no core: radius only'};
   const {default: init, MvpWorld} = await import(pathToFileURL(resolve(PKG, 'cascade_web.js')).href);

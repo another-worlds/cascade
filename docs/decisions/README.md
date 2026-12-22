@@ -63,3 +63,4 @@ stay as a record.
 | [0052](0052-the-planet-in-colour-at-star-citizen-scale.md) | The planet, moon, belt and station in colour, at Star Citizen's scale | accepted, 2026-12-20, on Alex's word |
 | [0054](0054-the-mvp-duet-build.md) | The MVP Duet build: a fresh app `apps/mvp` and a fresh core module | proposed, 2026-12-21 |
 | [0056](0056-models-by-script-and-the-sun-shadows.md) | Models written by a Blender script, sun shadows and a generated ground for the showcase | proposed, 2026-12-22 |
+| [0057](0057-a-fixed-set-of-lights-and-the-warm-up.md) | A fixed set of lights and a warm-up before the first frame | proposed, 2026-12-22 |

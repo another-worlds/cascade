@@ -11,6 +11,7 @@ import {buildShip} from '../ship.mjs';
 import {R_P, MOON_C, R_M} from './frames.mjs';
 import {dist, norm} from './math.mjs';
 import {createShadows} from './shadows.mjs';
+import {createLightPool} from './lights.mjs';
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
 
@@ -94,6 +95,9 @@ export function createView(world, places, opts = {}) {
   const ship = buildShip();
   scene.add(ship.group);
 
+  // Every lamp of the places and the ship shines through a fixed set of lights (lights.mjs).
+  const lamps = createLightPool(scene);
+
   // ---- quantum marker on the canopy glass and speed streaks
   const marker = makeMarker();
   ship.group.add(marker.group);
@@ -144,10 +148,13 @@ export function createView(world, places, opts = {}) {
     scene.fog.color.copy(FOG).multiplyScalar(0.3 + 0.7 * (atmo.skyBrightness ?? 0));
     renderer.toneMappingExposure = 1 - 0.2 * dust.k;
     // Shadows: the box follows the eyes; new things in the world join every second.
+    const sweep = t - sweepT > 1 || t < sweepT;
+    if (sweep) { sweepT = t; lamps.adopt(scene); }
+    lamps.update();
     if (!lite) {
       const am = dist(cameraWorld, MOON_C) - R_M;
       shadows.update(cameraWorld, am < 100_000 ? moon.altitude(cameraWorld).altitude : alt < 100_000 ? planet.altitude(cameraWorld).altitude : 1e9, t);
-      if (t - sweepT > 1 || t < sweepT) { sweepT = t; shadows.apply(scene); }
+      if (sweep) shadows.apply(scene);
     }
     const day = atmo.skyBrightness ?? 0;
     const up = norm(cameraWorld);
@@ -173,6 +180,29 @@ export function createView(world, places, opts = {}) {
     belt.update(cameraWorld, camera);
   }
 
+  /**
+   * Before the first frame: build every shader of the world and send every
+   * texture and mesh to the card, so nothing on the way stops the picture
+   * (WORLD-1; the live route froze for 1–6 s at each new place without it).
+   * The world must be placed already.
+   */
+  async function warm() {
+    await renderer.compileAsync(scene, camera);
+    const was = [];
+    scene.traverse((o) => {
+      if (o.isLight) return;
+      was.push([o, o.visible, o.frustumCulled]);
+      o.visible = true; o.frustumCulled = false;
+    });
+    // One draw of everything into a corner of the canvas, 32 × 18 pixels.
+    const px = renderer.getPixelRatio();
+    renderer.setViewport(0, 0, 32 / px, 18 / px);
+    renderer.render(scene, camera);
+    shadows.after();
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+    renderer.setViewport(0, 0, innerWidth, innerHeight);
+  }
+
   function render() {
     renderer.info.reset();
     renderer.render(scene, camera);
@@ -182,7 +212,7 @@ export function createView(world, places, opts = {}) {
 
   return {
     renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
-    place, updateSky, render,
+    place, updateSky, render, warm, lamps,
     setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); },
     setLite(v) { if (!!v !== lite) shadows.set(!v); lite = !!v; clouds.group.visible = !lite; resize(); },
     shadows,

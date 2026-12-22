@@ -1084,6 +1084,8 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
   const railPos = [], railIdx = [];
   let lampCount = 0;
   const lamps = [];
+  // Where the quays stop, out in the plain, they narrow to nothing over 500 m.
+  const far = Math.max(1, ...(place.quays ?? []).flatMap((q) => q.points.map(([x, z]) => Math.hypot(x, z))));
   for (const q of place.quays ?? []) {
     const pts = q.points;
     const n = pts.length;
@@ -1108,10 +1110,11 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
       const [x, z, w] = rs[i];
       const [nx, nz] = N[i];
       const g = cityGround(x, z);
-      wallPos.push(x, -5, z, x, g + 0.25, z);
-      const fw = Math.max(w + 6, 20);
+      const k = Math.min(1, Math.max(0, (far - 8 - Math.hypot(x, z)) / 500)), taper = k * k * (3 - 2 * k);
+      wallPos.push(x, -5, z, x, g + 0.25 * taper, z);
+      const fw = Math.max(w + 6, 20) * taper;
       fillPos.push(x + nx * 0.02, g + 0.02, z + nz * 0.02, x + nx * fw, cityGround(x + nx * fw, z + nz * fw) + 0.02, z + nz * fw);
-      promPos.push(x + nx * 0.02, g + 0.06, z + nz * 0.02, x + nx * 12, g + 0.06, z + nz * 12);
+      promPos.push(x + nx * 0.02, g + 0.06, z + nz * 0.02, x + nx * 12 * taper, g + 0.06, z + nz * 12 * taper);
       railPos.push(x + nx * 0.35, g, z + nz * 0.35, x + nx * 0.35, g + 1.1, z + nz * 0.35);
       if (i > 0) acc += Math.hypot(x - rs[i - 1][0], z - rs[i - 1][1]);
       if (acc >= 30) { acc = 0; lamps.push([x + nx * 1.2, g, z + nz * 1.2]); lampCount++; }
