@@ -27,9 +27,11 @@ import {placeUniforms} from '../places.mjs';
 
 export {Kit, PAT, makeLight, placeMaterial, cuts, clamp, lerp, hash, rng, lin, mix, dirOf};
 
-export const STYLES = {}, DECOR = {}, THEMES = {}, DRESS = {}, OWN = {}, AFTER = [];
-export function register({styles, decor, themes, dress, own, after}) {
+export const STYLES = {}, DECOR = {}, THEMES = {}, DRESS = {}, OWN = {}, AFTER = [], LIT = [];
+/** styles, decor: how a solid or a decor looks; lit(B): adds lamps to the yard before it is lit; after(B): draws more when all else stands. */
+export function register({styles, decor, themes, dress, own, lit, after}) {
   Object.assign(STYLES, styles); Object.assign(DECOR, decor); Object.assign(THEMES, themes); Object.assign(DRESS, dress); Object.assign(OWN, own);
+  if (lit) LIT.push(lit);
   if (after) AFTER.push(after);
 }
 
@@ -105,6 +107,7 @@ export class Look {
     for (const l of r.lamps) if (!l.own) l.i *= k;
     const amb = (o.level ?? 0.5) * (o.amb ?? 0.34), extra = (typeof o.extra === 'function' ? o.extra(r) : o.extra) ?? [];
     r.light = makeLight([...r.lamps, ...extra], {box: r, amb: c.map((v) => v * amb), ao: o.ao ?? 0.42});
+    r.light.sun = !!o.sun; // the sun comes in by its windows
     // One real source for each few lamps.
     const every = Math.max(1, Math.ceil(r.lamps.length / (tall ? 6 : 1)));
     r.lamps.forEach((l, i) => { if (i % every === (every >> 1)) this.point([l.p[0], l.p[1] - (tall ? 2 : 0.5), l.p[2]], l.i * Math.min(every, 3), l.c, (l.r ?? 14) * 1.2); });
@@ -141,7 +144,7 @@ export class Look {
     const yard = K.yard, strip = lin(T.line), fall = Math.max(3.2, H * 0.32), wash = (x, y, z, nx, ny, nz, o) => {
       yard(x, y, z, nx, ny, nz, o);
       const t = y1 - S.cornice - y; if (ny > 0.5 || ny < -0.5 || t < -0.05) return;
-      const k = (S.wash ?? 0.26) * (0.24 + 0.76 * Math.exp(-t / fall)); for (let i = 0; i < 3; i++) o[i] += strip[i] * k;
+      const k = (S.wash ?? T.wash ?? 0.26) * (0.24 + 0.76 * Math.exp(-t / fall)); for (let i = 0; i < 3; i++) o[i] += strip[i] * k;
     };
     K.out('shell', S.line ? wash : null);
     for (const [side, ax, s] of SIDES) {
@@ -513,7 +516,7 @@ export class Look {
   // ----- the yard
 
   /** The light of the yard's lamps on its slabs: the slabs themselves are paint in the moon's shader, which knows no lamps. */
-  pool(rects, albedo = 0.13) {
+  pool(rects, albedo = this.T.pool ?? 0.16) {
     if (!this.yardLamps.length) return;
     const X = rects.flatMap((r) => [r[0], r[2]]), Z = rects.flatMap((r) => [r[1], r[3]]), step = 2.2, xs = cuts(Math.min(...X), Math.max(...X), step, X), zs = cuts(Math.min(...Z), Math.max(...Z), step, Z);
     const o = [0, 0, 0, 1], pos = [], col = [], idx = [], id = new Map(), y = YARD_Y - 0.012;
@@ -605,7 +608,7 @@ export class Look {
     for (const s of P.solids ?? []) if (!s.hidden) LAMPS[s.style]?.(this, s);
     // Every outer door throws a little light on the ground before it.
     for (const s of P.spots ?? []) if (s.kind === 'door' && !own) { const f = [-Math.sin(s.yaw * Math.PI / 180), -Math.cos(s.yaw * Math.PI / 180)], p = [s.pos[0] + f[0] * 1.2, s.max[1] + 0.35, s.pos[2] + f[1] * 1.2]; if (!this.roomAt([p[0], s.min[1] + 1, p[2]], 0.2)) this.lamp(p, 1.6, {r: 9}); }
-    this.T.lamps?.(this);
+    for (const fn of LIT) fn(this);
     this.yard = K.yard = makeLight(this.yardLamps, {amb: [0, 0, 0]});
     if (own) own(this.id, P, this); else this.drawAll();
     for (const t of P.terminals ?? []) this.kiosk(t);
@@ -649,7 +652,7 @@ export function figureOf(s) {
 
 /** How a room looks inside, by its kind: `level` the light on the floor (1: white in the sun). */
 export const ROOM = {
-  room: {level: 0.5}, hall: {level: 0.42, amb: 0.3}, airlock: {level: 0.42, spacing: 2.6, floor: {c: 0x3d4349, r: 0.5, m: 0.4, p: PAT.grate}}, vault: {skip: true, level: 0.5}, tunnel: {level: 0.25}, corridor: {level: 0.4},
+  room: {level: 0.5}, hall: {level: 0.42, amb: 0.3}, airlock: {level: 0.42, spacing: 2.6, floor: {c: 0x3d4349, r: 0.5, m: 0.4, p: PAT.grate}}, vault: {skip: true, level: 0.5, sun: true}, tunnel: {level: 0.25}, corridor: {level: 0.4},
 };
 /** Outside solids that are seen from afar. */
 export const FAR_STYLES = new Set(['canopy', 'column', 'chimney', 'tank', 'cranelegs', 'container', 'ice', 'rock', 'slag', 'chute', 'garagewall', 'gantry', 'bin', 'sill', 'fort', 'gatepost', 'gatebeam']);
