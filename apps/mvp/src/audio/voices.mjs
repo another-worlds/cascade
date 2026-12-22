@@ -20,6 +20,8 @@ function kit(E) {
   };
 }
 
+export {kit};
+
 export const VOICES = {
   // ---- ambience (the «Музыка и эмбиент» bus)
   /** Apartment room tone: a soft air hush and the hab's 60 Hz hum. */
