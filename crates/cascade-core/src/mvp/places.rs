@@ -149,6 +149,9 @@ pub struct Flatten {
     pub radius: f64,
     pub blend: f64,
     pub height: f64,
+    /// The flat ground is the plane of the place (its floors), not a cap of
+    /// the sphere: at 700 m from the centre the two are 0.8 m apart.
+    pub plane: bool,
 }
 
 /// The built-up area of a city: an ellipse with half axes along x and z,

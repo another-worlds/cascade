@@ -7,6 +7,9 @@ import {Place, roundPath} from './kit.mjs';
 
 export function build() {
   const P = new Place('settlement', 'Грузовой двор', {radius: 900, walkable: 1300});
+  // The ground becomes the plane of the settlement's floors: a truck drives
+  // from the field to the road without a step (0.7 m at 640 m before).
+  P.extra = (base) => ({flatten: {...base.flatten, height: Math.round((base.ground - 0.06) * 1000) / 1000, plane: true}});
   P.spot('gate', 'gate', [0, 0, 760], {yaw: 34});
   for (const [i, x] of [-122, -111].entries()) {
     const way = roundPath([[1.9, 758.7], [-85, 634], [-85, 550], [x, 550], [x, 588]]);
