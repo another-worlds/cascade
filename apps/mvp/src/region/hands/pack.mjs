@@ -13,7 +13,7 @@ import {add, clamp, qmul, qrot, qYawPitch, yawPitchOf} from '../../game/math.mjs
 
 const W = 0.56, D = 0.40, H = 0.15, WALL = 0.018, TILT = 0.34;
 /** From the eyes to the middle of its floor: down, forward. */
-const DOWN = 0.66, AHEAD = 0.52, KNEEL = 1.06;
+const DOWN = 0.56, AHEAD = 0.45, KNEEL = 1.02;
 const easeIO = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const F = {c: 0x434d58, r: 0.92}, F2 = {c: 0x37404a, r: 0.92}, IN = {c: 0x707b86, r: 0.95}, IN2 = {c: 0x5e6974, r: 0.95};
 
@@ -220,7 +220,7 @@ export function createPack(ctx) {
       st.t += dt;
       if (st.phase === 'in') {
         st.k = clamp((st.t - 0.10) / 0.42, 0, 1); st.lidK = easeIO((st.t - 0.62) / 0.34);
-        if (st.own) { const k = easeIO(st.t / 0.55); for (let i = 0; i < 3; i++) g.pose.eye[i] = st.from.eye[i] + (st.eye[i] - st.from.eye[i]) * k; Q(st.from.q, tq).slerp(Q(qYawPitch(st.yaw, -0.80), tq2), k); g.pose.q = [tq.w, tq.x, tq.y, tq.z]; }
+        if (st.own) { const k = easeIO(st.t / 0.55); for (let i = 0; i < 3; i++) g.pose.eye[i] = st.from.eye[i] + (st.eye[i] - st.from.eye[i]) * k; Q(st.from.q, tq).slerp(Q(qYawPitch(st.yaw, -0.84), tq2), k); g.pose.q = [tq.w, tq.x, tq.y, tq.z]; }
         if (st.t >= 0.98) { st.phase = 'on'; if (st.own) { const a = yawPitchOf(qrot(qmul(g.pose.q, qYawPitch(g.head.yaw, g.head.pitch)), [0, 0, -1])); g.pose.q = qYawPitch(st.yaw, 0); g.head = {yaw: clamp(near(a.yaw - st.yaw), -1.6, 1.6), pitch: a.pitch}; g.pose.limits = {yaw: 1.75, up: 1.2, down: 1.35}; } }
       } else if (st.phase === 'out') {
         st.lidK = 1 - easeIO(st.t / 0.14); st.k = 1 - clamp((st.t - 0.10) / 0.24, 0, 1);
