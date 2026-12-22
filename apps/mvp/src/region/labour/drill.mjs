@@ -7,7 +7,7 @@
 // moon arcs, and the chunk that falls by the moon's gravity.
 import * as THREE from 'three';
 import {add, sub, mad, dot, dist, norm, cross, clamp} from '../../game/math.mjs';
-import {Build, M, lamp, Screen, plate, Motes, ORES, oreMat, chunkMesh, noise2, rng, seedOf} from './kit.mjs';
+import {Build, M, lamp, Screen, plate, Motes, ORES, oreMat, oreGeometry, chunkMesh, noise2, rng, seedOf} from './kit.mjs';
 
 /** Metres from the eyes to the rock that the bar reaches. */
 const REACH = 2.45;
@@ -381,7 +381,7 @@ export function createDrill(R, L) {
   const sparks = new Motes(fx, 260, {size: 0.022, glow: true});
   const dust = new Motes(fx, 220, {size: 0.085, glow: false});
   const crumbs = [];
-  for (let i = 0; i < 14; i++) { const m = chunkMesh({good: 'ore_fe', id: `c${i}`, g: 60 + 40 * (i % 4)}); m.visible = false; fx.add(m); crumbs.push({m, t: 9, v: [0, 0, 0], p: [0, 0, 0], w: 0}); }
+  for (let i = 0; i < 14; i++) { const m = chunkMesh({good: 'ore_fe', id: `c${i}`, g: 90 + 60 * (i % 4)}); m.children[0].scale.multiplyScalar(0.62); m.visible = false; fx.add(m); crumbs.push({m, t: 9, v: [0, 0, 0], p: [0, 0, 0], w: 0}); }
   const flying = []; // {id, mesh, p, v, to, t, rest}
   L.flying = flying;
   let fxFace = null;
@@ -444,7 +444,7 @@ export function createDrill(R, L) {
     crumbs.forEach((q, i) => {
       const a = i * 2.4 + 1, k = l.r * (0.4 + 0.5 * Math.random());
       q.p = [e.u + Math.cos(a) * k, e.v + Math.sin(a) * k, 0.12]; q.v = [Math.cos(a) * 0.35, 0.2 + Math.random() * 0.5, 0.35 + Math.random() * 0.7]; q.t = 0; q.w = 2 + Math.random() * 5;
-      q.m.children[0].material = oreMat(F.good);
+      q.m.children[0].material = oreMat(F.good); q.m.children[0].geometry = oreGeometry(F.good, i % 4);
       q.m.visible = true;
     });
     // The chunk itself: from the wall to where the core laid it.
@@ -581,7 +581,7 @@ export function createDrill(R, L) {
       const word = !ore ? 'НАВЕДИТЕ' : !l ? 'ПОРОДА' : e >= burst - 8 ? 'СБРОСЬ' : hot ? 'ГОРЯЧО' : ok ? 'ДЕРЖИ' : D.on ? 'ЖМИ' : l && seam > 0.5 ? 'ШОВ' : 'КУСОК';
       ui.text(word, cx, 312, 44, col, {align: 'center', weight: 800});
       // The pressure and how far the lump has cracked.
-      const bar = (x, k, c, t) => { ui.rect(x, 66, 54, 196, '#14242c', 8); const h = 196 * clamp(k, 0, 1); if (h > 3) ui.rect(x, 66 + 196 - h, 54, h, c, 8); ui.text(t, x + 27, 300, 27, COL.dim, {align: 'center', weight: 700}); };
+      const bar = (x, k, c, t) => { ui.rect(x, 66, 54, 196, '#14242c', 8); const h = 196 * clamp(k, 0, 1); if (h > 3) ui.rect(x, 66 + 196 - h, 54, h, c, 8); ui.text(t, x + 27, 296, 22, COL.dim, {align: 'center', weight: 700}); };
       bar(346, D.power, COL.cyan, 'НАЖИМ'); bar(438, G?.k ?? l?.k ?? 0, COL.orange, 'СКОЛ');
       ui.text(String(Math.round(D.power * 100)), 373, 50, 32, COL.cyan, {align: 'center', weight: 700});
       if (seam > 0.5) { ui.rect(400, 12, 104, 40, COL.green, 8); ui.text('ШОВ', 452, 43, 32, '#06210f', {align: 'center', weight: 800}); }
