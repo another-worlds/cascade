@@ -13,3 +13,4 @@ Status: notes, 2026-12-20. Full texts of Claude pages about Cascade that the rep
 | [2026-12-16-fps-slice-decisions.md](2026-12-16-fps-slice-decisions.md) | Decisions of the slice «Пеший бой» (combat on foot). Slice material: a proposal, not the vision |
 | [2026-12-16-weapon-bench-slice-doc.md](2026-12-16-weapon-bench-slice-doc.md) | The companion document of the slice «Оружейный верстак»: how to play, course, physics, decisions. Slice material: a proposal, not the vision |
 | [2026-12-17-weapon-bench-build-critique.md](2026-12-17-weapon-bench-build-critique.md) | The weapon bench: a critique of the build for storage and touch (критика сборки по хранению и тактильности). Slice material |
+| [2026-12-22-docs-in-pictures.md](2026-12-22-docs-in-pictures.md) | The documents of Cascade in pictures (документация Cascade наглядно): what is on the shelves, what an agent reads at the start and in what form. A snapshot of 20 December, not a norm |
