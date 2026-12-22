@@ -89,6 +89,7 @@ export function createView(world, places, opts = {}) {
     b.origin = F.origin.slice();
     b.frame = F;
     b.cut = (P.decor ?? []).find((d) => d.kind === 'kit' && d.cut)?.cut ?? null;
+    b.cuts = P.cuts?.length ? P.cuts : null; // ways down into the moon's ground
     for (const k of b.anchors.kits ?? []) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
@@ -125,6 +126,12 @@ export function createView(world, places, opts = {}) {
         b.group.updateMatrix();
         planet.material.uniforms.uCut.value.set(...b.cut);
         planet.material.uniforms.uCutM.value.copy(b.group.matrix).invert();
+      }
+      if (b.cuts && d < 2_000) {
+        b.group.updateMatrix();
+        const u = moon.material.uniforms;
+        u.uCut.value.set(...b.cuts[0]); u.uCut2.value.set(...(b.cuts[1] ?? [0, 0, 0, 0]));
+        u.uCutM.value.copy(b.group.matrix).invert();
       }
       const F = b.frame;
       const r = [cameraWorld[0] - F.origin[0], cameraWorld[1] - F.origin[1], cameraWorld[2] - F.origin[2]];

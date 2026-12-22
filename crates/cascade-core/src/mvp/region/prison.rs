@@ -27,7 +27,7 @@ use std::sync::Arc;
 /// The debugger's starts of this story: `start` is the law's (a crime that
 /// is about to be seen), the others are the prison's.
 pub const STAGES: &[&str] = &[
-    "start", "cell", "grate", "tunnel", "office", "yard", "chase", "stash", "served",
+    "start", "intake", "cell", "grate", "tunnel", "office", "yard", "chase", "stash", "served",
 ];
 
 const PRISON_JSON: &str = include_str!("../../../data/mvp-prison.json");
@@ -254,6 +254,9 @@ pub struct Prison {
     pub phase: Phase,
     pub sentence_s: f64,
     pub left_s: f64,
+    /// Whole minutes served: the convicts of «Тишина» call them days.
+    pub days: u32,
+    served_s: f64,
     /// Seconds that work took off.
     pub merits: i64,
     pub caught: u32,
@@ -415,6 +418,8 @@ impl World {
         s.phase = Phase::Intake;
         s.sentence_s = left;
         s.left_s = left;
+        s.served_s = 0.0;
+        s.days = 0;
         s.merits = 0;
         s.caught = 0;
         s.things_back = false;
@@ -633,6 +638,8 @@ impl World {
         let s = &mut self.region.prison;
         if inside {
             s.left_s = (s.left_s - dt).max(0.0);
+            s.served_s += dt;
+            s.days = (s.served_s / 60.0) as u32;
         }
         // The air machine stops again after its time.
         if s.mend >= 1.0 && t > s.mend_until {
@@ -1050,6 +1057,7 @@ impl World {
         json!({
             "phase": s.phase.name(), "held": self.prison_holds(),
             "sentence_s": s.sentence_s, "left_s": s.left_s, "merits": s.merits, "caught": s.caught,
+            "day": s.days + 1,
             "section": s.here, "place_now": section.map_or("", |x| x.name.as_str()),
             "watched": section.is_some_and(|x| x.watch),
             "pump": {"loud": loud, "left_s": wait},
@@ -1092,6 +1100,9 @@ impl World {
         self.story_done("law_wanted");
         self.story_done("law_arrest");
         self.prison_begin(480);
+        if stage == "intake" {
+            return Some(Ok(json!({"place": "prison", "spot": "gate_yard"})));
+        }
         self.story_done("law_cell");
         let s = &mut self.region.prison;
         s.phase = Phase::Held;

@@ -350,7 +350,7 @@ export function icon(g, kind, x, y, s, color) {
 
 const KIND_RU = {contracts: 'Контракты', cargo: 'Груз', shop: 'Магазин', refinery: 'Переработка', bench: 'Верстак', repair: 'Ремонт', rent: 'Аренда', dispatch: 'Диспетчер',
   // The moon's district (src/region/).
-  market: 'Рынок', jobs: 'Работа', vend: 'Вода и еда', garage: 'Гараж', forge: 'Мастерская', law: 'Закон', prison: 'Каторга', plant: 'Пульт'};
+  market: 'Рынок', jobs: 'Работа', vend: 'Вода и еда', garage: 'Гараж', forge: 'Мастерская', law: 'Закон', prison: 'Каторга', registry: 'Реестр', plant: 'Пульт'};
 const KIND_LINES = {
   contracts: ['Доставка · добыча', 'Ремонт · сборка'],
   cargo: ['Груз — на жёлтый', 'квадрат платформы'],
