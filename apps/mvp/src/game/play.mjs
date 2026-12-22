@@ -376,7 +376,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (g.anim) stepAnim(dt);
     else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
     else if (!g.seated) {
-      const intent = ext.walk ?? (g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
+      // `g.lead`: somebody leads the person by the arm (region/law); the eyes stay free.
+      const intent = g.lead ?? ext.walk ?? (g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
       if (g.crouch && (intent.jump || intent.run)) g.crouch = false;
       const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
       const p0 = body.pos.slice();
