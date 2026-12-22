@@ -120,7 +120,7 @@ export function createDirector({game, work, view, home, hints, devices, places})
     const anim = g.anim?.kind ?? null;
     const inShip = f === g.shipFrame || seated || anim === 'sit' || anim === 'stand';
     const landedAt = S.mode === MODE.landed && S.landedPlace >= 0 ? g.order?.[S.landedPlace] : null;
-    const place = f.kind === 'place' ? f.id : landedAt;
+    const place = f.kind === 'place' ? f.id : f === g.shipFrame ? landedAt : null;
     const eyeL = f.kind === 'place' ? game.eyeLocal() : null;
     const inCar = !!home?.inCar?.();
     let room = eyeL ? roomAt(f.id, eyeL) : null;

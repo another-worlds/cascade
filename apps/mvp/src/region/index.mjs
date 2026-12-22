@@ -8,6 +8,7 @@ import {add, sub, mad, dot, len, dist, qrot, qunrot, D2R} from '../game/math.mjs
 import {createGeo} from './geo.mjs';
 import {createScreens} from './screens.mjs';
 import {createGround} from './ground.mjs';
+import {createDust} from './dust.mjs';
 import {createRoads} from './roads.mjs';
 import {createVehicles} from './vehicles.mjs';
 import {createHands} from './hands.mjs';
@@ -110,6 +111,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.screens = createScreens(R);
   R.screen = R.screens.add;
   R.ground = createGround(R);
+  R.dust = createDust(R);
   R.roads = createRoads(R);
   R.vehicles = createVehicles(R);
   R.hands = createHands(R);

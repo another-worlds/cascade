@@ -367,7 +367,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     void before;
 
     updateFrames();
-    extras.region?.vehicles.moved?.();
+    extras.region?.vehicles.moved?.(dt);
 
     // The apartment's lift and door move (and the car carries the body).
     extras.home?.step(dt);
