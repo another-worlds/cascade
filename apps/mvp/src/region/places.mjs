@@ -9,6 +9,7 @@
 //   machines.mjs  what stands in the halls, vaults and quarries
 import {Look} from './pieces.mjs';
 import './parts.mjs';
+import './machines.mjs';
 
 const LISTS = ['solids', 'floors', 'terminals', 'pads', 'rooms', 'decor', 'spots'];
 /**
