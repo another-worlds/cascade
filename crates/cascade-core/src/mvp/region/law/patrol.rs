@@ -33,6 +33,8 @@ pub struct PatrolDef {
     /// They look for this very person: farther than a passer-by.
     pub see_m: f64,
     pub dark_m: f64,
+    /// A vehicle that flees raises dust: seen this many times farther.
+    pub chase_k: f64,
     pub order_m: f64,
     pub stop_m: f64,
     /// Seconds to obey, by the wanted level.
@@ -370,7 +372,9 @@ impl World {
             self.fleet_halt(i, true);
             return;
         }
-        let near = d < 110.0 && self.law_free(at, to) > d - 1.0;
+        let chase = matches!(self.region.law.patrol.state.as_str(), "order" | "chase");
+        let straight = if chase { 420.0 } else { 110.0 };
+        let near = d < straight && self.law_free(at, to) > d - 1.0;
         let mut way = if near {
             vec![at, to]
         } else {
@@ -523,7 +527,12 @@ impl World {
         };
         let lit = self.law_lit(p);
         let def = &self.region.law.data.patrol;
-        let k = if car.is_some() { 1.5 } else { 1.0 };
+        let after = matches!(self.region.law.patrol.state.as_str(), "order" | "chase");
+        let k = match car {
+            Some(_) if after => def.chase_k.max(1.5),
+            Some(_) => 1.5,
+            None => 1.0,
+        };
         let reach = k * if lit { def.see_m } else { def.dark_m };
         let mut near = f64::MAX;
         let mut sees = false;
@@ -703,9 +712,26 @@ impl World {
     }
 
     /// Where a car of the patrol stands beside the player: the point, and how
-    /// far before it to stop.
+    /// far before it to stop. A vehicle on the run has them at its rear
+    /// quarters, one on each side.
     fn law_beside(&self, k: usize, def: &PatrolDef) -> (P2, f64) {
         let p = &self.region.law.patrol;
+        if let Some((i, _)) = self.region.fleet.player
+            && p.sees
+            && self.region.fleet.cars[i].v > 4.0
+        {
+            let (at, yaw) = self.fleet_at(i);
+            let v = self.region.fleet.cars[i].v;
+            // They brake for the end of their line at 3 m/s²: it lies so far
+            // ahead that they keep the pace a few metres behind.
+            let (on, side) = (v * v / 6.0 - 4.0, if k % 2 == 0 { 5.0 } else { -5.0 });
+            let (f, r) = ([-yaw.sin(), -yaw.cos()], [yaw.cos(), -yaw.sin()]);
+            let to = [
+                at[0] + f[0] * on + r[0] * side,
+                at[1] + f[1] * on + r[1] * side,
+            ];
+            return (to, 0.0);
+        }
         if k == 0 {
             return (p.goal, def.stop_m);
         }
@@ -823,8 +849,8 @@ impl World {
         }
     }
 
-    /// The next whole wheel of a vehicle (the rear ones first) takes a hit;
-    /// where it is, system frame.
+    /// The next whole wheel of a vehicle (the rear ones first) takes a hit,
+    /// after the wheels the motor, which stops; where it is, system frame.
     fn law_wheel_hit(&mut self, j: usize, dmg: i64) -> V3 {
         const WHEELS: [(&str, usize); 4] = [
             ("wheel_rl", 2),
@@ -834,16 +860,20 @@ impl World {
         ];
         let at = self.fleet_def(j).map_or(Vec::new(), |d| d.wheels.clone());
         let c = &mut self.region.fleet.cars[j];
-        let (part, k) = WHEELS
-            .into_iter()
-            .find(|(p, _)| c.part(p) >= 25)
-            .unwrap_or(WHEELS[0]);
+        let whole = WHEELS.into_iter().find(|(p, _)| c.part(p) >= 25);
+        let (part, k) = whole.unwrap_or(("motor", 2));
         let w = at.get(k).copied().unwrap_or([0.0; 2]);
-        let to = c.to_system([w[0], 0.4, w[1]]);
+        let to = match whole {
+            Some(_) => c.to_system([w[0], 0.4, w[1]]),
+            None => c.to_system([0.0, 0.9, w[1]]),
+        };
         if dmg > 0 {
             let h = c.parts.entry(part.into()).or_insert(100);
             *h = (*h - dmg).max(0);
             let (h, id, hull) = (*h, c.id.clone(), c.hull);
+            if whole.is_none() && h < 25 {
+                c.engine = false;
+            }
             c.still = 0.0;
             self.fact(
                 "vehicle_hit",

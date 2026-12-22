@@ -400,6 +400,38 @@ fn who_drives_on_is_shot_at_the_wheels_and_who_hides_is_lost() {
 }
 
 #[test]
+fn who_flees_across_the_open_ground_is_caught_up_and_stopped() {
+    let mut w = World::new(205);
+    let rover = stolen_rover(&mut w);
+    run(&mut w, 14.0);
+    let mut t = 0.0;
+    while w.region.law.patrol.state != "order" && t < 200.0 {
+        run(&mut w, 0.5);
+        t += 0.5;
+    }
+    // The throttle is held to the end: past them and away over the plain.
+    let mut t = 0.0;
+    let mut stopped = None;
+    while t < 150.0 {
+        w.region.fleet.drive.throttle = 1.0;
+        let e = w.region.fleet.cars[rover].to_system([-0.5, 1.5, 0.0]);
+        w.set_person(&[e[0], e[1], e[2], 0.0, 0.0, 0.0, 2.0]);
+        run(&mut w, 1.0 / 30.0);
+        t += 1.0 / 30.0;
+        if w.region.law.status == "arrest" {
+            stopped = Some(t);
+            break;
+        }
+    }
+    let c = &w.region.fleet.cars[rover];
+    let l = &w.region.law;
+    let at = (l.patrol.state.clone(), l.patrol.dist.round(), c.v.round());
+    assert!(kinds(&w, "patrol_shot") > 8, "{at:?} {:?}", c.parts);
+    assert!(stopped.is_some(), "{at:?} {:?}", c.parts);
+    assert!(l.records.iter().any(|r| r.kind == "resist"));
+}
+
+#[test]
 fn an_escape_is_a_record_that_only_the_register_forgets() {
     let mut w = World::new(205);
     let p = eyes(&w, "prison", [0.0, 0.0, 100.0]);
