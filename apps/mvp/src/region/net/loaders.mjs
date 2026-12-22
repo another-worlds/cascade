@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import {dist} from '../../game/math.mjs';
 import {createPanel} from '../../ui/panel.mjs';
-import {COL, crates, credits} from './kit.mjs';
+import {COL} from './kit.mjs';
+import {createArms} from './arms.mjs';
+import {Shape, P} from '../machine.mjs';
 
 const PW = 640, PH = 400, SIZE = [0.56, 0.35];
 
@@ -31,8 +33,9 @@ export function createLoaders(R, K) {
   const idle = still('Свободен', COL.green), busy = still('Работает', COL.amber);
   const live = face(null);
 
-  for (const [place, P] of Object.entries(places)) {
-    for (const s of P?.spots ?? []) {
+  for (const [place, PL] of Object.entries(places)) {
+    const body = new Shape();
+    for (const s of PL?.spots ?? []) {
       if (s.kind !== 'loader' || !view.built[place]) continue;
       const m = new THREE.Mesh(plane, idle), yaw = (s.yaw ?? 0) * RAD;
       // The head of the post leans towards the one who stands behind it.
@@ -41,9 +44,15 @@ export function createLoaders(R, K) {
       m.name = `loader-panel-${place}-${s.id}`;
       m.visible = false;
       view.built[place].group.add(m);
+      // Its housing and the neck that holds it on the head of the post.
+      body.at(m.position.toArray(), new THREE.Euler(-32 * RAD, yaw, 0, 'YXZ')).box('paint', P.slate, [0, 0, -0.036], [SIZE[0] + 0.07, SIZE[1] + 0.07, 0.064], 0.018).box('paint', P.orange, [0, -SIZE[1] / 2 - 0.022, -0.002], [SIZE[0] * 0.5, 0.012, 0.012], 0.003).box('paint', P.dark, [0, 0.02, -0.09], [0.3, 0.2, 0.06], 0.02);
+      body.at(m.position.toArray(), new THREE.Euler(0, yaw, 0)).box('paint', P.dark, [0, -0.13, -0.06], [0.13, 0.26, 0.09], 0.02).box('paint', P.slate, [0, -0.205, -0.03], [0.3, 0.03, 0.22], 0.01);
       panels.push({place, id: s.id, dock: s.dock, spot: s, mesh: m, filler: s.type === 'filler', sys: g.frames[place].toSys(m.position.toArray()), node: K.nodeAt(place)});
     }
+    if (body.lists.size) { const b = body.build(`loader-posts-${place}`); b.traverse((o) => { o.userData.keep = true; }); view.built[place].group.add(b); }
   }
+
+  const arms = createArms(R, K);
 
   let near = null, clock = 0, shown = '';
   function drawLive(p) {
@@ -51,7 +60,7 @@ export function createLoaders(R, K) {
     const d = K.live(p.node?.id)?.docks?.find((x) => x.id === p.dock), T = d?.truck ? st.trucks.find((q) => q.id === d.truck) : null;
     const mine = h?.place === p.place && h.dock === p.dock, o = R.net?.offer?.(p) ?? null;
     let head = 'Док свободен', hc = COL.green, a = 'Поставьте сюда', b = 'свою машину', k = null, act = null;
-    if (op) { head = op.why === 'council' ? (op.to === 'store' ? 'Слив' : 'Налив') : op.to === 'car' ? 'Погрузка' : op.to === 'yard' ? 'Во двор' : 'Разгрузка'; hc = COL.cyan; a = K.good(op.good).name; b = `${Math.min(op.all, op.all - op.left + 1)} из ${op.all}`; k = (op.all - op.left + op.k) / op.all; }
+    if (op) { head = op.why === 'council' ? (op.to === 'store' ? 'Слив' : 'Налив') : op.to === 'car' ? 'Погрузка' : op.to === 'yard' ? 'Во двор' : 'Разгрузка'; hc = COL.cyan; a = K.good(op.good).name; b = `${Math.min(op.all, op.all - op.left + 1)} из ${op.all}`; k = Math.max(0, op.all - op.left + op.k) / op.all; }
     else if (T) { head = T.state === 'unload' ? 'Разгрузка' : T.state === 'load' ? 'Погрузка' : 'Занят'; hc = COL.amber; a = `Грузовик ${T.id.slice(2)}`; b = T.good ? K.good(T.good).name : 'ждёт рейса'; k = T.state === 'load' || T.state === 'unload' ? T.load.filter(Boolean).length / 6 : null; }
     else if (mine) { head = 'Ваша машина'; hc = COL.orange; a = `свободно ячеек: ${h.free}`; b = o?.text ? '' : 'ящиков рядом нет'; if (o?.text) act = o; }
     const key = `${p.place}${p.dock}|${head}|${a}|${b}|${k === null ? '' : Math.round(k * 60)}|${act?.text ?? ''}`;
@@ -71,8 +80,9 @@ export function createLoaders(R, K) {
   }
 
   return {
-    panels,
+    panels, arms,
     step(dt) {
+      arms.step(dt);
       clock -= dt;
       if (clock > 0) return;
       clock = 0.1;
@@ -96,4 +106,3 @@ export function createLoaders(R, K) {
     draw() {},
   };
 }
-void crates; void credits;

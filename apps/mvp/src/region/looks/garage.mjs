@@ -9,6 +9,7 @@ const ORANGE = ['paint', {}];
 export function garage(B, P) {
   const S = Object.fromEntries(P.spots.map((s) => [s.id, s])), Q = Object.fromEntries(P.solids.map((s) => [s.id, s]));
   const SHELL = ['ribs', {color: [.36, .35, .32]}], INNER = ['wall', {color: [.55, .20, .05]}], PALE = ['pale', {color: [.50, .47, .41]}], DARK = 'graphite';
+  B.rugs = [[-15, -9, 15, 9, 'concrete']];
   B.haze = [0.12, 0.10, 0.07, 0.005]; B.low = [0.085, 0.08, 0.072]; B.sky = [0.028, 0.03, 0.036];
 
   // ----- the box: three walls, a roof on columns

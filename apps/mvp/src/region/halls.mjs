@@ -2,11 +2,13 @@
 // the docks, boards under the ceiling, zones and guides on the floor,
 // stackers, piles of ingots, sparks at the tapholes.
 import * as THREE from 'three';
-import {register, PAT, GOOD, YARD_Y, clamp, lerp, rng, mix} from './pieces.mjs';
+import {register, PAT, GOOD, YARD_Y, clamp, cuts, lerp, rng, mix} from './pieces.mjs';
 import {turned, shade, many} from './parts.mjs';
 import {line} from './machines.mjs';
 
 const RAD = Math.PI / 180;
+/** Paint on a floor takes the light of the room it lies in. */
+const lit = (B, K, x, z, y = 0.5) => { const r = B.roomAt([x, y, z], 0.3); if (r) K.in(r.light, 'in'); };
 const floorAt = (B, p) => B.roomAt([p[0], p[1] + 1, p[2]], 0.3)?.min[1] ?? YARD_Y + 0.02;
 
 const styles = {
@@ -68,16 +70,24 @@ const decor = {
     K.set({c: T.trim, r: 0.45, m: 0.3}); bx(-w, -h, 0.07, w, h, {bevel: 0.03}); K.set({c: d.c ?? T.accent, g: 0.9}); bx(-w, -h - 0.05, 0.072, w, -h); K.set({c: T.steel, r: 0.5, m: 0.5}); for (const q of [-1, 1]) { const p = X ? [x + q * w * 0.8, z] : [x, z + q * w * 0.8]; K.cyl([p[0], y + h, p[1]], [p[0], top, p[1]], 0.02, 0.02, 6, {caps: ''}); }
     for (const q of [-1, 1]) { const f = X ? [0, 0, q] : [q, 0, 0], at = (v) => [x + f[0] * 0.072, y + v, z + f[2] * 0.072]; K.word(d.text, {pos: at(d.sub ? h * 0.24 : 0), facing: f, h: h * (d.sub ? 1.25 : 1.7), w: d.w - 0.4, color: '#ffffff', glow: 1.2, px: 128}); if (d.sub) K.word(d.sub, {pos: at(-h * 0.56), facing: f, h: h * 0.6, w: d.w - 0.4, color: '#c9d3da', glow: 0.9, px: 96}); }
   },
-  /** A field on the floor: a line round it, a word at its edge. */
+  /** A field on the floor: a line round it, a word at its edge; `fill`: its colour, `planks`: laid of boards. */
   zone(B, d, K) {
+    lit(B, K, (d.min[0] + d.max[0]) / 2, (d.min[1] + d.max[1]) / 2, (d.y ?? 0) + 0.5);
     const [x0, z0] = d.min, [x1, z1] = d.max, y = floorAt(B, [(x0 + x1) / 2, d.y ?? 0, (z0 + z1) / 2]) + 0.004, c = d.c ?? 0xe3b92e, w = d.line ?? 0.1;
-    for (const [a, b] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) line(B, a, b, w, c, y);
-    for (const [x, z, p, q] of [[x0, z0, 1, 1], [x1, z0, -1, 1], [x1, z1, -1, -1], [x0, z1, 1, -1]]) { line(B, [x, z + q * 0.1], [x + p * 0.9, z + q * 0.1], 0.26, c, y + 0.001); line(B, [x + p * 0.1, z], [x + p * 0.1, z + q * 0.9], 0.26, c, y + 0.001); }
-    if (d.fill) K.set({c: d.fill, r: 0.6}).grid('y', 1, y - 0.002, [x0, x1], [z0, z1]);
+    if (w) for (const [a, b] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) line(B, a, b, w, c, y);
+    if (w && !d.fill) for (const [x, z, p, q] of [[x0, z0, 1, 1], [x1, z0, -1, 1], [x1, z1, -1, -1], [x0, z1, 1, -1]]) { line(B, [x, z + q * 0.1], [x + p * 0.9, z + q * 0.1], 0.26, c, y + 0.001); line(B, [x + p * 0.1, z], [x + p * 0.1, z + q * 0.9], 0.26, c, y + 0.001); }
+    if (d.fill && !d.planks) K.set({c: d.fill, r: 0.6}).grid('y', 1, y - 0.002, cuts(x0, x1, 1.6), cuts(z0, z1, 1.6));
+    if (d.planks) {
+      // Boards 0.36 m wide, their ends staggered, each of its own tone.
+      const R = rng(Math.round(x0 * 13 + z0 * 7)), n = Math.round((z1 - z0) / 0.36);
+      K.set({c: mix(d.fill, 0x000000, 0.55), r: 0.8}).grid('y', 1, y - 0.003, cuts(x0, x1, 3), cuts(z0, z1, 3));
+      for (let i = 0; i < n; i++) for (let x = x0 - R() * 1.9; x < x1; x += 2.1) { const a = Math.max(x0, x), b = Math.min(x1, x + 2.1); if (b - a < 0.05) continue; K.set({c: mix(d.fill, R() < 0.5 ? 0x000000 : 0xffffff, R() * 0.13), r: 0.52}).grid('y', 1, y - 0.001, [a + 0.004, b - 0.004], [lerp(z0, z1, i / n) + 0.004, lerp(z0, z1, (i + 1) / n) - 0.004]); }
+    }
     if (d.text) { const a = (d.yaw ?? 0) * RAD, m = [(x0 + x1) / 2, (z0 + z1) / 2], e = [Math.sin(a), Math.cos(a)], k = (Math.abs(e[0]) * (x1 - x0) + Math.abs(e[1]) * (z1 - z0)) / 2 - (d.h ?? 0.9) * 0.75; K.word(d.text, {pos: [m[0] + e[0] * k, y + 0.002, m[1] + e[1] * k], facing: 'T', yaw: d.yaw ?? 0, h: d.h ?? 0.9, w: (Math.abs(e[0]) > 0.5 ? z1 - z0 : x1 - x0) - 0.8, color: d.ink ?? '#e3b92e', px: 128}); }
   },
   /** Coloured lines on the floor that lead to doors, a word at each end. */
   guide(B, d, K) {
+    lit(B, K, d.pts[0][0], d.pts[0][1], (d.y ?? 0) + 0.5);
     const y = floorAt(B, [d.pts[0][0], d.y ?? 0, d.pts[0][1]]) + 0.004;
     for (let i = 0; i + 1 < d.pts.length; i++) { const [a, b] = [d.pts[i], d.pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = 0.07 / l; line(B, [a[0] - (b[0] - a[0]) * e, a[1] - (b[1] - a[1]) * e], [b[0] + (b[0] - a[0]) * e, b[1] + (b[1] - a[1]) * e], 0.14, d.c, y); }
     if (d.text) K.word(d.text, {pos: [d.at[0], y + 0.002, d.at[1]], facing: 'T', yaw: d.yaw ?? 0, h: d.h ?? 0.42, color: d.ink ?? '#ffffff', px: 96});

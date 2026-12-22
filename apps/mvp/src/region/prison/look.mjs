@@ -391,7 +391,6 @@ register({
   themes: {
     prison: {
       shell: 0x8f979d, shell2: 0x596168, trim: 0x252a2f, accent: ORANGE, second: 0xe0b43a, wall: 0xaeb6bb, wall2: 0x6d7880, floor: 0x5a6066, ceil: 0x6f777d, screen: 0x0e2a34, blanket: 0x8a5a34,
-      lamps: yardLamps,
       shells: {under: {skip: true}, old: {skip: true}, up: {skip: true}, hut_under: {skip: true}, stairwell: {skip: true}, gatehouse: {line: true}},
       rooms: {
         old_way_1: old, old_pit: old, old_way_2: old, old_ledge: old, old_way_3: old, old_dead_end: old, old_way_4: old,
@@ -412,6 +411,6 @@ register({
       rooms: {stash_room: {level: 0.4, lamp: [1, 0.8, 0.56], spacing: 4.6}, stash_store: {level: 0.3, lamp: [1, 0.8, 0.56]}},
     },
   },
-  own: {prison: ownPrison},
+  own: {prison: ownPrison}, lit(B) { if (B.id === 'prison') yardLamps(B); },
   dress: {prison: dressPrison, stash: dressStash},
 });

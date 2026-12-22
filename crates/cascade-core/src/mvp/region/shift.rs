@@ -167,6 +167,8 @@ pub struct LineDef {
     pub reader: f64,
     pub back_s: f64,
     pub table_s: f64,
+    /// How long one lies on the floor before the storekeeper picks it up.
+    pub floor_s: f64,
     /// Heavier than this only the belt moves it.
     pub hand_g: i64,
     pub idle_every_s: f64,
@@ -1388,6 +1390,7 @@ impl World {
         }
         let v = self.line_speed();
         self.line_spawn(dt, work, &d);
+        self.line_loose(dt, &d);
         self.line_move(dt, v, work, &d);
         self.line_judge(dt, &d);
         self.line_guard(&d);
@@ -1444,6 +1447,104 @@ impl World {
         self.line_make(0.0, work);
     }
 
+    /// A parcel let go of by the hands (put with X, thrown): on a belt or on
+    /// the table it goes on as if it was put there, on the floor it waits for
+    /// a hand, then the storekeeper sets it on the belt again.
+    fn line_loose(&mut self, dt: f64, d: &LineDef) {
+        let hand = self.thing_in_hand().map(|t| t.id);
+        let Some(f) = self.places.get(&d.place).map(|p| p.frame.clone()) else {
+            return;
+        };
+        {
+            let l = &mut self.region.shift.line;
+            let mine = |id: u64| {
+                l.parcels
+                    .iter()
+                    .any(|p| p.id == id && p.at == At::Hands && p.thing == hand)
+            };
+            if l.kept.is_some_and(|id| !mine(id)) {
+                l.kept = None;
+            }
+        }
+        for i in 0..self.region.shift.line.parcels.len() {
+            let p = self.region.shift.line.parcels[i].clone();
+            let (At::Hands, Some(id)) = (p.at, p.thing.clone()) else {
+                continue;
+            };
+            let lies = match self.thing(&id).map(|t| t.loc) {
+                Some(TLoc::World { pos, .. }) => Some(pos),
+                _ => None,
+            };
+            let lay = if lies.is_some() { p.s + dt } else { 0.0 };
+            self.region.shift.line.parcels[i].s = lay;
+            let Some(pos) = lies else { continue };
+            // One thrown from afar flies first.
+            let near = self
+                .region
+                .person
+                .eyes
+                .is_none_or(|e| dist(e, pos) < 2.4);
+            if lay < if near { 0.35 } else { 1.5 } {
+                continue;
+            }
+            if let Some((at, s)) = line_under(f.to_local(pos), d) {
+                let set = match at {
+                    At::In => self.line_squeeze(i, s, d).ok().map(|s| (at, s)),
+                    At::Table => Some((at, 0.0)),
+                    _ => Some((at, self.line_free(at, s, d))),
+                };
+                self.line_set(i, &id, set.unwrap_or((At::Back, 0.0)), d);
+            } else if lay > d.floor_s {
+                self.line_set(i, &id, (At::Back, 0.0), d);
+            }
+        }
+    }
+
+    /// Room for one more on an outgoing belt at `s` or a little before it.
+    fn line_free(&self, at: At, s: f64, d: &LineDef) -> f64 {
+        let l = &self.region.shift.line;
+        let mut s = d
+            .belts
+            .get(at.key())
+            .map_or(s, |b| s.min(len_ok(b, d)));
+        while s > 0.3
+            && l.parcels
+                .iter()
+                .any(|p| p.at == at && (p.s - s).abs() < 0.7)
+        {
+            s -= 0.2;
+        }
+        s.max(0.3)
+    }
+
+    /// Parcel `i` leaves the hands for the line; is it where it belongs?
+    fn line_set(&mut self, i: usize, thing: &str, (at, s): (At, f64), d: &LineDef) -> bool {
+        self.thing_gone(thing, "на ленту");
+        let right = {
+            let p = &self.region.shift.line.parcels[i];
+            self.parcel_right(p) == at
+        };
+        let p = &mut self.region.shift.line.parcels[i];
+        let id = p.id;
+        p.at = at;
+        p.s = s;
+        p.thing = None;
+        p.dest = None;
+        p.by_hand = !matches!(at, At::In | At::Back);
+        p.verdict = None;
+        self.fact("shift_place", json!({"parcel": id, "to": at.key()}));
+        if at == At::Table {
+            self.line_verdict(i, right, d);
+            if !right {
+                let t = self.t;
+                let l = &mut self.region.shift.line;
+                l.bad += 1;
+                l.last = Some((id, false, t, "годная посылка: вернётся на ленту".into()));
+            }
+        }
+        right
+    }
+
     /// The belts carry; the first parcel waits at the light for its road.
     fn line_move(&mut self, dt: f64, v: f64, work: bool, d: &LineDef) {
         let rights: BTreeMap<u64, At> = self
@@ -1455,12 +1556,7 @@ impl World {
             .map(|p| (p.id, self.parcel_right(p)))
             .collect();
         let l = &mut self.region.shift.line;
-        // The scales stay free for the one just taken off them.
-        if l.kept
-            .is_some_and(|id| !l.parcels.iter().any(|p| p.id == id && p.at == At::Hands))
-        {
-            l.kept = None;
-        }
+        // The scales stay free for the one just taken off them (`line_loose`).
         let kept = l.kept.is_some();
         let mut turn_free = !l.parcels.iter().any(|p| p.at == At::Turn);
         let mut order: Vec<usize> = (0..l.parcels.len())
@@ -1933,28 +2029,7 @@ impl World {
                 (at, s.min(len_ok(b, &d)))
             }
         };
-        self.thing_gone(&t.id, "на ленту");
-        let right = {
-            let p = &self.region.shift.line.parcels[i];
-            self.parcel_right(p) == at
-        };
-        let p = &mut self.region.shift.line.parcels[i];
-        p.at = at;
-        p.s = s;
-        p.thing = None;
-        p.dest = None;
-        p.by_hand = at != At::In;
-        p.verdict = None;
-        self.fact("shift_place", json!({"parcel": id, "to": to}));
-        if at == At::Table {
-            self.line_verdict(i, right, &d);
-            if !right {
-                let t = self.t;
-                let l = &mut self.region.shift.line;
-                l.bad += 1;
-                l.last = Some((id, false, t, "годная посылка: вернётся на ленту".into()));
-            }
-        }
+        let right = self.line_set(i, &t.id, (at, s), &d);
         Ok(json!({"parcel": id, "to": to, "right": right}))
     }
 
@@ -2268,6 +2343,30 @@ const TURN_OUT: f64 = 1.9;
 /// the reader's judgement before the end.
 fn len_ok(b: &BeltDef, d: &LineDef) -> f64 {
     (b.len - d.reader).max(0.4)
+}
+
+/// What a thing at rest at this point of the place lies on: a belt (and how
+/// far along it), the turntable (then it is at the light) or the table.
+fn line_under(l: V3, d: &LineDef) -> Option<(At, f64)> {
+    let on = |c: V3, x: f64, z: f64| {
+        (l[0] - c[0]).abs() < x && (l[1] - c[1]).abs() < 0.35 && (l[2] - c[2]).abs() < z
+    };
+    if on(d.table, 1.35, 0.75) {
+        return Some((At::Table, 0.0));
+    }
+    if on(d.turn, 1.5, 1.5) {
+        return Some((At::In, d.stop));
+    }
+    d.belts.iter().find_map(|(k, b)| {
+        let v = [l[0] - b.from[0], l[1] - b.from[1], l[2] - b.from[2]];
+        let s = v[0] * b.dir[0] + v[1] * b.dir[1] + v[2] * b.dir[2];
+        let side = (v[0] * b.dir[2]).abs() + (v[2] * b.dir[0]).abs();
+        if side > 0.8 || v[1].abs() > 0.35 || !(-0.2..=b.len).contains(&s) {
+            return None;
+        }
+        let at = if k == "in" { At::In } else { At::out(k)? };
+        Some((at, s.clamp(0.4, b.len - 0.6)))
+    })
 }
 
 // ------------------------------------------------------- the part's four calls
@@ -2788,6 +2887,53 @@ mod tests {
         run(&mut w, 400.0);
         assert_eq!(goods(&w), before);
         assert!(w.region.story.runs[4].keys.contains("shift_paid"));
+    }
+
+    #[test]
+    fn a_parcel_let_go_by_the_hands_joins_the_line_again() {
+        let mut w = World::new(1);
+        w.region.person.still = true;
+        w.region_tick(0.1);
+        w.region_setup("story_shift", "sorter").unwrap().unwrap();
+        let r = go(&mut w, "hub", POST, json!({"kind": "shift_start"}));
+        assert_eq!(r["ok"], true, "{r}");
+        let light = [4.6, 1.7, -30.4];
+        let take = |w: &mut World| -> u64 {
+            for _ in 0..200 {
+                run(w, 0.1);
+                let p = w.region.shift.line.parcels.iter();
+                let p = p.filter(|p| p.at == At::In && p.s > 21.6 && p.g < 26_000);
+                if let Some(id) = p.map(|p| p.id).next() {
+                    let r = go(w, "hub", light, json!({"kind": "shift_grab", "parcel": id}));
+                    assert_eq!(r["ok"], true, "{r}");
+                    return id;
+                }
+            }
+            panic!("no parcel came");
+        };
+        let at = |w: &World, id: u64| {
+            let l = &w.region.shift.line;
+            l.parcels.iter().find(|p| p.id == id).map(|p| p.at)
+        };
+        // Put on belt А with X, as any thing is put anywhere.
+        let id = take(&mut w);
+        let pos = eye(&w, "hub", [1.0, 1.2, -33.2]);
+        let r = go(&mut w, "hub", [1.0, 1.7, -31.9], json!({"kind": "thing_drop", "pos": pos}));
+        assert_eq!(r["ok"], true, "{r}");
+        run(&mut w, 0.6);
+        assert_eq!(at(&w, id), Some(At::A));
+        // Left on the floor: the line goes on, and in a minute it rides again.
+        let id = take(&mut w);
+        assert_eq!(w.region.shift.line.kept, Some(id));
+        let pos = eye(&w, "hub", [3.6, 0.3, -28.6]);
+        let r = go(&mut w, "hub", [3.6, 1.7, -28.9], json!({"kind": "thing_drop", "pos": pos}));
+        assert_eq!(r["ok"], true, "{r}");
+        run(&mut w, 1.0);
+        assert_eq!((at(&w, id), w.region.shift.line.kept), (Some(At::Hands), None));
+        run(&mut w, 62.0);
+        assert!(matches!(at(&w, id), Some(At::Back | At::In)), "{:?}", at(&w, id));
+        let n = w.region.person.things.iter().filter(|t| t.kind == "parcel");
+        assert!(n.filter(|t| t.module.as_ref().is_some_and(|m| m["line"] == id)).count() == 0);
     }
 
     #[test]

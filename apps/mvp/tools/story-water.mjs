@@ -66,7 +66,7 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   await shot('board');
   const garage = await ev(() => {
     const B = __bot;
-    const s = B.walk([{in: 'hostel', at: [3.2, 1.6]}, {in: 'hostel', at: [1.9, 3.4]}, {in: 'hostel', at: [1.7, 8.4]}, [-30, 330], [0, 345], [0, 446], [30, 490], [118, 530], {in: 'garage', at: [-4.4, 1.6]}], {tol: 0.6});
+    const s = B.walk([{in: 'hostel', at: [3.2, 1.6]}, {in: 'hostel', at: [1.9, 3.4]}, {in: 'hostel', at: [1.7, 8.4]}, [-30, 330], [0, 345], [0, 446], [30, 490], [100, 566], {in: 'garage', at: [3.2, 14]}, {in: 'garage', at: [3.2, 4]}], {tol: 0.6});
     return {s, frame: B.g.frame.id, air: B.person().air_s};
   });
   log('on foot to the garage', garage);
@@ -79,7 +79,7 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   await shot('icework');
   const hall = await ev(() => {
     const B = __bot; B.leave();
-    const s = B.walk([{in: 'icework', at: [9.6, 14]}, {in: 'icework', at: [-20, 4]}, {in: 'icework', at: [-57.9, -1.6]}, {in: 'icework', at: [-57.9, -6.6]}, {in: 'icework', at: [-57.9, -10.4]}, {in: 'icework', at: [-55, -14.5]}, {in: 'icework', at: [-49, -14.6]}], {tol: 0.3});
+    const s = B.walk([{in: 'icework', at: [9.6, 14]}, {in: 'icework', at: [-20, 4]}, {in: 'icework', at: [-57.9, -1.6]}, {in: 'icework', at: [-57.9, -6.6]}, {in: 'icework', at: [-58.4, -9.8]}, {in: 'icework', at: [-59.6, -11]}, {in: 'icework', at: [-59.2, -13.6]}, {in: 'icework', at: [-55, -14.5]}, {in: 'icework', at: [-49, -14.6]}], {tol: 0.3});
     return {s, pos: B.g.body.pos.map((v) => +v.toFixed(1)), frame: B.g.frame.id};
   });
   log('to the pump hall', hall);
@@ -112,7 +112,7 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   await shot('runs');
   const fill = await ev(() => {
     const B = __bot;
-    B.walk([{in: 'icework', at: [-36.2, -13.3]}, {in: 'icework', at: [-39.2, -14.6]}, {in: 'icework', at: [-49, -14.6]}, {in: 'icework', at: [-55, -14.5]}, {in: 'icework', at: [-57.9, -10.4]}, {in: 'icework', at: [-57.9, -6.6]}, {in: 'icework', at: [-57.9, -1.6]}, {in: 'icework', at: [-20, 4]}, {in: 'icework', at: [9.6, 14]}, {in: 'icework', at: [18.2, 14.4]}, {in: 'icework', at: [20, 26]}], {tol: 0.4});
+    B.walk([{in: 'icework', at: [-36.2, -13.3]}, {in: 'icework', at: [-39.2, -14.6]}, {in: 'icework', at: [-49, -14.6]}, {in: 'icework', at: [-55, -14.5]}, {in: 'icework', at: [-59.2, -13.6]}, {in: 'icework', at: [-59.6, -11]}, {in: 'icework', at: [-58.4, -9.8]}, {in: 'icework', at: [-57.9, -6.6]}, {in: 'icework', at: [-57.9, -1.6]}, {in: 'icework', at: [-20, 4]}, {in: 'icework', at: [9.6, 14]}, {in: 'icework', at: [18.2, 14.4]}, {in: 'icework', at: [20, 26]}], {tol: 0.4});
     return {l: B.loader('icework', 'dock_1', 240), step: B.step(), crates: B.R.st.vehicles.find((v) => v.id === 'v_truck1')};
   });
   check('the filler fills the truck', fill.step === 'back', fill);

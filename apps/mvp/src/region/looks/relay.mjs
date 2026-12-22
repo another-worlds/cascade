@@ -7,6 +7,7 @@ import {rock, scatter} from './field.mjs';
 export function relay(B, P) {
   const S = Object.fromEntries(P.spots.map((s) => [s.id, s])), Q = Object.fromEntries(P.solids.map((s) => [s.id, s])), T = P.decor.find((d) => d.kind === 'lattice');
   const DARK = 'graphite', LEG = ['wall', {color: [.50, .47, .41], rough: 0.5}], ORANGE = ['orange', {tint: 0.9}];
+  B.rugs = [[-6, -6, 6, 6.5, 'grate']];
   B.haze = [0.06, 0.07, 0.08, 0.002]; B.low = [0.06, 0.058, 0.054]; B.sky = [0.024, 0.026, 0.034];
 
   // ----- the mast: bands of white and orange, cross braces

@@ -5,17 +5,22 @@
 // keys, one line of help, what lies about after the work, the debugger's
 // starts. Everything a machine shows is what the core said.
 import * as THREE from 'three';
-import {add, sub, dist} from '../game/math.mjs';
-import {chunkMesh} from './labour/kit.mjs';
+import {add, dist} from '../game/math.mjs';
+import './labour/carry.mjs';
 import {createDrill} from './labour/drill.mjs';
 import {createMelt} from './labour/melt.mjs';
 import {createScales} from './labour/scales.mjs';
+import {createPress} from './labour/press.mjs';
+import {createPlanter} from './labour/planter.mjs';
+import {takeMove, placeMove} from './hands/moves.mjs';
 
 /** What the hands gather with the drill still in them. */
 const GATHER = new Set(['chunk', 'crystal', 'ingot', 'part', 'blank']);
 
+const UP = new THREE.Vector3(0, 1, 0);
+
 export function createLabour(R) {
-  const {g, view} = R;
+  const {g} = R;
   const def = R.data.labour;
   if (!def) return {};
   const L = {
@@ -29,60 +34,63 @@ export function createLabour(R) {
       const p = R.st.person ?? {};
       return [...(p.hand ? [p.hand] : []), ...(p.hands ? [p.hands] : []), ...(p.back?.items ?? [])];
     },
+    /** What the hand (or both) holds now. */
+    held: () => R.st.person?.hands ?? R.st.person?.hand ?? null,
+    /** How a thing stands in a place: its frame's turn and a yaw, rad. */
+    turn: (f, yaw = 0) => new THREE.Quaternion(f.q[1], f.q[2], f.q[3], f.q[0]).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw)),
+    /**
+     * The hands take a thing from a machine, or put what they hold into it:
+     * they go to the real point (`at()` → {p: system point, q: turn}), and
+     * `run` tells the core at the moment of the touch.
+     */
+    fetch: (t, f, at, run) => move(takeMove, {kind: t.kind, data: t, up: new THREE.Vector3(...f.dirToSys([0, 1, 0])), at}, run),
+    place: (t, f, to, run) => move(placeMove, {kind: t.kind, data: t, release: true, to}, run),
   };
+  function move(make, o, run) {
+    const rig = R.hands?.rig;
+    if (rig?.cur) return true;
+    const go = () => { run(); R.hands?.sync?.(); };
+    if (rig) rig.play(make(rig, {...o, run: go})); else go();
+    return true;
+  }
   const drill = createDrill(R, L);
   const melt = createMelt(R, L);
   const scales = createScales(R, L);
-  const parts = [drill, melt, scales];
-
-  // ---- until the hands draw the things: chunks and ingots that lie about
-  const lying = new Map();
-  const own = () => !R.hands?.held;
-  function sync() {
-    const world = R.st.person?.world ?? [];
-    // What is still in the air is drawn by the drill, not by the one who draws the world.
-    if (drill.isFlying && world.some((t) => drill.isFlying(t.id))) R.st.person.world = world.filter((t) => !drill.isFlying(t.id));
-    if (!own()) { if (lying.size) { for (const m of lying.values()) view.scene.remove(m.mesh); lying.clear(); } return; }
-    const seen = new Set();
-    for (const t of R.st.person?.world ?? []) {
-      if (t.kind !== 'chunk' && t.kind !== 'crystal') continue;
-      if (!t.pos) continue;
-      seen.add(t.id);
-      if (!lying.has(t.id)) { const mesh = chunkMesh(t); view.scene.add(mesh); lying.set(t.id, {mesh, pos: t.pos}); }
-      lying.get(t.id).pos = t.pos;
-    }
-    for (const [id, m] of lying) if (!seen.has(id)) { view.scene.remove(m.mesh); lying.delete(id); }
-  }
+  const press = createPress(R, L);
+  const planter = createPlanter(R, L);
+  const parts = [drill, melt, scales, press, planter];
 
   // ---- a chunk under the dot goes into the pack, the drill stays in the hand
   function chunkAt() {
     const world = R.st.person?.world;
     if (!world?.length) return null;
     const cands = [];
-    const eye = R.game.eyeWorld();
-    for (const t of world) if (GATHER.has(t.kind) && t.pos && dist(t.pos, eye) < 3) cands.push({t, p: add(t.pos, [0, 0.08, 0]), r: 0.2, reach: 2.5});
+    const eye = R.game.eyeWorld(), up = R.game.frameUp(g.frame).map((x) => x * 0.07);
+    for (const t of world) if (GATHER.has(t.kind) && t.pos && dist(t.pos, eye) < 3 && !R.hands?.store?.get(t.id)?.fly) cands.push({t, p: add(t.pos, up), r: 0.2, reach: 2.5});
     return cands.length ? R.gaze(cands) : null;
   }
   const name = (t) => t.name ?? (def.ores[t.good]?.name ?? 'Кусок руды');
+  /** The left hand goes for it and brings it to the pack; the drill stays in the right one. */
   function gather(t) {
-    const r = L.act('labour_pick', {thing: t.id}, t.pos, 2.5);
-    if (r.ok) {
-      R.hands?.play?.('take', {target: t.pos, s: 0.5});
+    if (R.hands?.busy) return true;
+    const run = () => {
+      const r = L.act('labour_pick', {thing: t.id}, t.pos, 2.5);
+      if (!r.ok) return;
+      drill.carry(t);
       R.sfx('lbThud', {gain: 0.35, k: 0.5});
       R.toast(`${name(t)} в ранце`, `занято ${String(r.vol).replace('.', ',')} из ${r.vol_max} л`, 2);
-    }
+    };
+    if (R.hands?.play) R.hands.play('take', {target: add(t.pos, R.game.frameUp(g.frame).map((x) => x * 0.06)), side: -1, s: 0.62, grab: 0.06, run, end: () => drill.carry(null)});
+    else run();
     return true;
   }
 
   const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };
   return {
-    L, drill, melt, scales,
+    L, drill, melt, scales, handPress: press, planter,
     parts,
-    step(dt) { sync(); for (const p of parts) p.step?.(dt); },
-    draw(eye, camQ, dt) {
-      for (const p of parts) p.draw?.(eye, camQ, dt);
-      for (const m of lying.values()) m.mesh.position.set(m.pos[0] - eye[0], m.pos[1] - eye[1], m.pos[2] - eye[2]);
-    },
+    step(dt) { for (const p of parts) p.step?.(dt); },
+    draw(eye, camQ, dt) { for (const p of parts) p.draw?.(eye, camQ, dt); },
     animate(dt) { for (const p of parts) p.animate?.(dt); },
     press(code) {
       if (g.seated || g.pose) return false;
@@ -102,7 +110,8 @@ export function createLabour(R) {
       {id: 'labour-vein', label: 'Забой: у жилы с буром в руках', group: 'district', scenario: 'story_forge', stage: 'vein', at: {place: 'camp', spot: 'face_5', d: 1.75}},
       {id: 'labour-scale', label: 'Весы лагеря: три куска соли в ранце', group: 'district', scenario: 'story_forge', stage: 'scale', at: {place: 'camp', x: 18.2, z: -38.55, look: [18.2, 1.75, -40.7]}},
       {id: 'labour-furnace', label: 'Печь: четыре своих куска в ранце', group: 'district', scenario: 'story_forge', stage: 'furnace', at: {place: 'smelter', x: 0.75, z: -27.75, look: [0.4, 1.25, -29.1]}},
+      {id: 'labour-press', label: 'Пресс «Севера»: норма на шесть деталей', group: 'district', scenario: 'story_forge', stage: 'press', at: {place: 'works', x: -13.3, z: -44.62, look: [-13, 1.45, -46.35]}},
+      {id: 'labour-planter', label: 'Посадочный пост: шесть кассет рассады', group: 'district', scenario: 'story_forge', stage: 'planter', at: {place: 'farm', x: 7.9, z: -18.95, look: [8.7, 1.5, -20.7]}},
     ],
-    helpers: {sub, THREE},
   };
 }
