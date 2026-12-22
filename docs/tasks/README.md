@@ -9,8 +9,8 @@ short note marked «закрыто».
 
 | Brief | For | Status |
 | --- | --- | --- |
-| [2026-12-22-first-delivery.md](2026-12-22-first-delivery.md) | The first brief in the new form: delivering someone else's cargo, brief 02 of the MVP on two pages (Russian) | a sample, waits for the OK of Alex and Misha |
-| [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec and what to detail in briefs 02–13 (Russian) | open, 2026-12-20 |
+| [mvp/](mvp/README.md) | The MVP: one story and 13 short briefs, 01–13, each a step of it. Replaces the set of #118 once accepted (Russian) | draft, waits for the OK of Alex and Misha |
+| [2026-12-20-mvp-specs-review.md](2026-12-20-mvp-specs-review.md) | Codex (Astra): Claude's review of the MVP specification set (#115, #116), Alex's rulings of 20 Dec (Russian). Its advice to detail sizes and numbers is withdrawn, 2026-12-22 | source for [mvp/](mvp/README.md) |
 | [2026-12-15-claude-takeover.md](2026-12-15-claude-takeover.md) | Claude: take over the project, roll back Codex's work, greybox stage А (Russian) | **closed**, 2026-12-22; a short note |
 
 ## How a brief is written
@@ -18,20 +18,31 @@ short note marked «закрыто».
 Alex sets the product request; he does not need to say how the code is done. The
 agent decides the how, inside the vision, the rules and the decisions. A brief is
 at most two pages and has these parts, in this order. A task that does not change
-the game writes "none" in parts 2, 3 and 6.
+the game writes "none" in parts 2, 3 and 6. A set of briefs keeps what they share
+(the common rules, the order, «if stuck») once, in the README of its folder.
+
+Four things Alex asked of every brief (2026-12-22): it is **connected** to its
+neighbours, its **scenarios have an end**, it **leaves the detail to whoever does
+the work**, and it **rests on the documents in force**, not on closed ones.
 
 1. **The product request in Alex's words.** Quote him; do not retell. Add what the
    player or Alex gets when it is done.
 2. **The pillar and the scene.** The pillar of [../vision.md](../vision.md) the
    work moves, and the answer to its question. Then the scene in 3 to 5 sentences:
-   what the player does by hand and what they see happen. Put one to three
+   what the player does by hand and what they see happen. Write a second scene
+   where it goes wrong, and take both to the end: who got what, what comes next.
+   Put one to three
    pictures in the brief, stored in the repository with their author (Alex,
    2026-12-20: «Скриншоты внутрь или арты внутрь ТЗ»).
 3. **The links to the world.** Where the thing came from, where the result goes,
    who else will notice, and by what the player sees the result: a device, a
-   sound, behaviour. If nobody notices, the work is not connected yet: say so.
-4. **What the agent decides,** and what goes to Alex: only what argues with the
-   vision or is hard to undo.
+   sound, behaviour. Name the brief it takes from and the brief it hands to, and
+   check that they name this one back. If nobody notices, the work is not connected
+   yet: say so.
+4. **What is set, what the agent decides, what waits for Alex.** Set: only what
+   Alex, the vision, the plan or an ADR says. Sizes, prices, seconds, layouts and
+   data structures are questions for whoever does the work, not answers in the
+   brief. To Alex goes only what argues with the vision or is hard to undo.
 5. **Rules and decisions that apply.** Rule codes (BODY-n, WORLD-n, EX-n) from
    [../rules/](../rules/README.md) and ADRs in force from
    [../decisions/](../decisions/README.md).
@@ -46,7 +57,7 @@ the game writes "none" in parts 2, 3 and 6.
 8. **Do not touch.** Files, branches and hot spots that are out of scope.
 9. **If stuck.** Who answers, or that nobody does, and what to do then.
 
-A filled example: [2026-12-22-first-delivery.md](2026-12-22-first-delivery.md).
+A filled example: [mvp/02-first-delivery.md](mvp/02-first-delivery.md).
 
 Template:
 
@@ -61,13 +72,13 @@ What the player or Alex gets.
 
 ## The pillar and the scene
 Pillar: … Its question: … Our answer: …
-The scene: …
+An ordinary day: … When it goes wrong: …
 
 ## The links to the world
-From: … To: … Who notices: … How the player sees the result: …
+From (brief …): … To (brief …): … Who notices, and by what: …
 
-## What the agent decides
-You: … Alex: …
+## Who decides what
+Set: … You decide: … Waits for Alex: …
 
 ## Rules and decisions
 - BODY-…, WORLD-… (why each applies). ADR ….
