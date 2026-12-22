@@ -46,7 +46,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     rateCmd: [0, 0], coupled: true,
     stairTarget: 1, gearTarget: 1, gearAuto: true,
     qtMode: false, dests: [], sel: -1, selInfo: null, bHeld: 0, bFired: false, lastReason: null,
-    flight: new Float64Array(11),
+    flight: new Float64Array(12),
     t: 0, frameNo: 0, warps: 0,
     lastEye: null, lastShipPos: S.pos.slice(), lastShipSpeed: 0,
     checks: {frames: 0, body1: 0, body1Max: 0, world2Body: 0, world2Ship: 0, worstBody: 0, worstShip: 0, refusedAfterExit: 0, log: []},
@@ -342,6 +342,8 @@ export function createGame({core, places, view, devices, settings, params}) {
       g.flight[10] = 0;
     }
     g.mouse.dx = 0; g.mouse.dy = 0;
+    // The gear out is the landing mode of the core: finer speeds, a soft sink, levelling.
+    g.flight[11] = g.gearTarget > 0.5 ? 1 : 0;
 
     // Quantum key B: tap toggles the mode or cancels a spool; hold 1 s engages.
     if (g.seated) {
