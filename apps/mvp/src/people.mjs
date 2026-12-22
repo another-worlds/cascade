@@ -15,7 +15,7 @@ import {bakedLight} from './kit.mjs';
 import bin from '../models/people.bin';
 import head from '../models/people.json';
 
-export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet', 'duck'];
+export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet', 'duck', 'call'];
 /** Every crowd that was made: {root, alarm}. `alarm` {x, z, left}: a shot near that point, seconds of fear left. */
 export const crowds = [];
 const TAU = Math.PI * 2;
@@ -80,6 +80,11 @@ void pose(inout vec3 p, inout vec3 n) {
   } else if (ps == 7) {
     // A slate on the left forearm.
     sw = side > 0.0 ? 0.40 + 0.04 * sin(t * 3.0) : 0.30; el = side > 0.0 ? 1.50 + 0.05 * sin(t * 4.1) : 1.45; inn = side > 0.0 ? 0.55 : 0.75; ab = 0.12; nod = -0.34; yaw = 0.05 * look;
+  } else if (ps == 9) {
+    // Speaks into the wristband: the left forearm at the mouth, the right hand points it out (region/law).
+    if (side < 0.0) { sw = 0.98 + 0.03 * sin(t * 2.3); el = 1.92; inn = 0.62; ab = 0.16; }
+    else { sw = 0.95 + 0.10 * sin(t * 1.9); el = 0.42 + 0.16 * sin(t * 1.9 + 0.6); inn = 0.10; ab = 0.18; }
+    yaw = 0.0; nod = -0.10 + 0.03 * sin(t * 5.0); lean = -0.03;
   } else if (ps == 8) {
     // Down on the heels, the arms over the head (amp: how far down).
     float sh = 0.02 * sin(t * 23.0);
