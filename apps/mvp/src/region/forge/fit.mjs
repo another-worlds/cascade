@@ -4,7 +4,7 @@
 // vehicle is seen there and comes off the same way (`forge_fit`,
 // `forge_unfit`; what it changes is counted in region/forge.rs).
 import * as THREE from 'three';
-import {solid, lit} from './kit.mjs';
+import {solid, lit, low} from './kit.mjs';
 import {wholeOf} from './parts.mjs';
 
 export function createFit(R) {
@@ -63,9 +63,15 @@ export function createFit(R) {
     },
     prompt() {
       if (!look) return null;
-      const k = R.holdK(key()), n = look.thing.name.toLowerCase();
+      const k = R.holdK(key()), n = low(look.thing.name);
       return [look.what === 'fit' ? `Держите E — поставить: ${n}` : `Держите E — снять: ${n}`, k ? R.squares(k) : look.what === 'fit' ? look.name : ''];
     },
     get look() { return look; },
+    /** Where the next module of a vehicle goes: {center, normal} in its frame. */
+    spot(car) { const q = place(car, 0); return {center: q.pos, normal: [Math.sign(q.pos[0]), 0, 0]}; },
+    pointOf(what, id) {
+      const v = R.vehicles, m = [...mounts.values()].find((x) => x.car === id), car = v.byId(id);
+      return !car ? null : what === 'fit' ? v.toSys(car, place(car, 0).pos) : m?.at ? v.toSys(car, m.at) : null;
+    },
   };
 }
