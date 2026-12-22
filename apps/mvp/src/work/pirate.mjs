@@ -196,6 +196,7 @@ export function createPirates(W) {
       eyeSys[0] += e[0]; eyeSys[1] += e[1]; eyeSys[2] += e[2];
       const d = dist(p.pos, eyeSys);
       contact.show(qunrot(S.q, sub(p.pos, eyeSys)), W.fmtDist(d));
+      if (W.hudTarget) contact.group.visible = false; // the flight display frames it (cockpit/hud.mjs)
       P.contact = {distance: d, text: contact.text};
     } else {
       contact.hide();

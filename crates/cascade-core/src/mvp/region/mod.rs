@@ -140,6 +140,9 @@ impl World {
         if !self.region.on {
             return None;
         }
+        if let Some(no) = self.law_cuffs(kind, a) {
+            return Some(Err(no));
+        }
         self.person_act(kind, a)
             .or_else(|| self.vehicle_act(kind, a))
             .or_else(|| self.net_act(kind, a))

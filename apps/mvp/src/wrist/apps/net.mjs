@@ -3,13 +3,13 @@
 // the best runs for this wallet and this machine. Prices: «отдают» is what a
 // node asks for a unit, «берут» what it pays; ▼ below the usual price, ▲
 // above it, always with the number.
-import {C, T, icon, goodIcon, nodeIcon, tone, alpha, credits, groups, dist as fmt, span, plural, cap1} from '../style.mjs';
+import {C, T, icon, goodIcon, nodeIcon, tone, alpha, credits, groups, dist as fmt, span, ago, plural, cap1} from '../style.mjs';
 
 const TABS = [['good', 'По товару'], ['node', 'По узлу'], ['runs', 'Выгодные рейсы']];
 const STATUS = {ok: 'работает', short: 'нехватка', stopped: 'стоит', captured: 'захвачен'};
 const LINE = {run: ['идёт', 'ok'], no_input: ['нет сырья', 'warn'], full: ['склад полон', 'dim'], broken: ['поломка', 'bad'], captured: ['захвачено', 'bad']};
 const DANGER_WORD = ['спокойно', 'бывают засады', 'опасно', 'очень опасно'];
-const LEFT = 400, ROW = 56;
+const LEFT = 432, ROW = 56;
 
 export function createNetApp(X) {
   const {m} = X;
@@ -33,27 +33,14 @@ export function createNetApp(X) {
   const num = (x) => (Number.isFinite(x) ? x : null);
   const flow = (g, from, to) => (m.st.net?.flows ?? []).filter((f) => f.good === g && (from ? f.from === from : f.to === to)).reduce((a, f) => a + (f.per_h ?? 0), 0);
 
-  /** The best runs: bought at one node, sold at another, with what the wallet and the machine allow. */
+  /** The best runs as the core counts them: crate by crate, for each one moves both prices, and only what the wallet pays for. */
   function runs() {
-    const cap = X.riding()?.cells ?? m.data.traffic?.truck_units ?? 6, out = [];
-    for (const g of goods()) {
-      const mk = market(g);
-      for (const a of mk) {
-        if (a.price === null || a.price <= 0 || a.have < 1 || a.n.status === 'captured') continue;
-        for (const b of mk) {
-          if (a === b || b.buy === null || b.n.status === 'captured') continue;
-          const gain = b.buy - a.price;
-          if (gain <= 0) continue;
-          const units = Math.floor(Math.min(cap, a.have, Math.max(0, b.cap - b.have), m.wallet / a.price));
-          const r = way(a.n, b.n);
-          out.push({g, a: a.n, b: b.n, p: a.price, s: b.buy, gain, units, total: gain * units, len: r.len, danger: r.danger, eta: r.eta, need: b.k});
-        }
-      }
-    }
-    // By profit an hour: the money over the way there, with 90 s for loading.
-    out.sort((x, y) => (y.total > 0) - (x.total > 0) || y.total / (y.eta + 90) - x.total / (x.eta + 90) || y.gain - x.gain);
-    const seen = new Set();
-    return out.filter((r) => { const k = `${r.g}${r.b.id}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 7);
+    return (m.st.net?.runs ?? []).map((r) => {
+      const a = m.node(r.from), b = m.node(r.to);
+      if (!a || !b) return null;
+      const w = way(a, b);
+      return {g: r.good, a, b, p: r.price, s: r.buy, units: r.n, cost: r.cost, total: r.gain, len: w.len, danger: w.danger, eta: w.eta};
+    }).filter(Boolean).slice(0, 7);
   }
   const ways = new Map();
   function way(a, b) {
@@ -70,7 +57,7 @@ export function createNetApp(X) {
     if (p === null) { ui.text('—', x, y, T.s, C.faint, {align: 'right', weight: 500}); return; }
     const k = p / Math.max(1, base), col = priceTone(p, base, buying);
     const w = ui.text(groups(p), x, y, T.s, col, {align: 'right', weight: 650});
-    if (Math.abs(k - 1) >= 0.06) ui.text(k < 1 ? '▼' : '▲', x - w - 9, y - 1, T.xs - 3, col, {align: 'right', weight: 600});
+    if (Math.abs(k - 1) >= 0.06) ui.text(k < 1 ? '▼' : '▲', x - w - 8, y - 1, T.xs, col, {align: 'right', weight: 600});
   }
   function stock(ui, have, cap, x, y, w) {
     const k = cap ? have / cap : 0, col = k < 0.15 ? C.red : k < 0.4 ? C.amber : C.green;
@@ -86,7 +73,7 @@ export function createNetApp(X) {
       icon(ui.ctx, r.icon, rx + 32, ry + rh / 2, 30, r.color, 1.9);
       ui.field(rx, ry, rw, rh, () => {
         const rtw = r.right ? ui.text(r.right, rx + rw - 22, ry + rh / 2 + 10, T.xs, r.rightColor ?? C.dim, {align: 'right', weight: 550}) + 16 : 0;
-        ui.text(r.name, rx + 60, ry + rh / 2 + 11, T.s, on ? C.text : C.soft, {weight: on ? 650 : 550, max: rw - 90 - rtw});
+        ui.text(r.name, rx + 60, ry + rh / 2 + 11, T.s, on ? C.text : C.soft, {weight: on ? 650 : 550, max: rw - 80 - rtw});
       });
     });
   }
@@ -114,6 +101,21 @@ export function createNetApp(X) {
     if (into.length) { arrow(); into.slice(0, 3).forEach((g) => chip(g)); } else if (users) { arrow(); ui.text(`нужно людям: ${users} ${plural(users, 'узел', 'узла', 'узлов')}`, cx, y + 34, T.xs, C.soft, {weight: 550, max: x + w - cx}); }
   }
 
+  /** What really went over the roads, newest first, in the room a table leaves: `test` picks the trips, a node's list names the good. */
+  function trips(ui, x, y, w, h, test, byNodeId = null) {
+    const list = (m.st.net?.trips ?? []).filter(([, a, b, g]) => test(a, b, g)).slice(0, Math.min(4, Math.floor((h - 78) / 44)));
+    if (!list.length) return;
+    const y0 = y + h - 62 - list.length * 44;
+    ui.text('Последние рейсы', x + 8, y0 + 34, T.xs, C.dim, {weight: 600}); ui.line([[x, y0 + 50], [x + w, y0 + 50]], C.line, 1.5);
+    list.forEach(([t, a, b, g, n], i) => {
+      const ry = y0 + 56 + i * 44, gd = m.good(g), from = m.node(a)?.short ?? '', to = m.node(b)?.short ?? '';
+      icon(ui.ctx, byNodeId ? goodIcon(g) : 'truck', x + 32, ry + 20, 27, gd.color, 1.9);
+      const when = ago(m.t - t), ww = ui.text(when, x + w - 34, ry + 30, T.xs, C.dim, {align: 'right', weight: 500});
+      const load = `${groups(n)} ${plural(n, 'ящик', 'ящика', 'ящиков')}`;
+      if (byNodeId) { ui.text(`${cap1(gd.short)}: ${load}`, x + 60, ry + 30, T.xs, C.text, {weight: 600, max: 300}); ui.text(b === byNodeId ? `привезли: ${from}` : `увезли: ${to}`, x + 378, ry + 30, T.xs, b === byNodeId ? C.green : C.soft, {weight: 500, max: w - 430 - ww}); } else { ui.text(`${from} — ${to}`, x + 60, ry + 30, T.xs, C.text, {weight: 600, max: 340}); ui.text(load, x + 418, ry + 30, T.xs, C.soft, {weight: 500, max: w - 470 - ww}); }
+    });
+  }
+
   function head(ui, x, y, w, cols) { for (const [s, cx, al] of cols) ui.text(s, cx, y, T.xs, C.dim, {align: al ?? 'left', weight: 500}); ui.line([[x, y + 16], [x + w, y + 16]], C.line, 1.5); }
 
   function byGood(ui, x, y, w, h) {
@@ -121,16 +123,19 @@ export function createNetApp(X) {
     ui.field(x, y, w, h, () => {
       icon(ui.ctx, goodIcon(good), x + 26, y + 30, 48, gd.color, 1.7);
       const tw = ui.text(gd.name, x + 66, y + 46, T.l, C.text, {weight: 650, max: 480});
-      ui.text(`обычная цена ${credits(gd.base)} · ${gd.unit_kg} кг`, x + 66 + tw + 24, y + 44, T.xs, C.dim, {weight: 500, max: w - 90 - tw});
+      ui.text(`обычно ${credits(gd.base)} · ящик ${gd.unit_kg} кг`, x + 66 + tw + 24, y + 44, T.xs, C.dim, {weight: 500, max: w - 300 - tw});
+      X.button(ui, {id: 'net:ware', x: x + w - 200, y: y + 2, w: 200, h: 52, text: 'На карте', icon: 'map', onPress: () => X.go('map', {ware: good})});
       chain(ui, good, x, y + 72, w);
-      const ty = y + 168, c = [x + 8, x + 330, x + 690, x + 826, x + w - 34];
+      const ty = y + 168, c = [x + 8, x + 288, x + 640, x + 768, x + w - 34];
       head(ui, x, ty, w, [['Узел', c[0]], ['Запас', c[1]], ['Отдают', c[2], 'right'], ['Берут', c[3], 'right'], ['В час', c[4], 'right']]);
       if (!mk.length) { ui.wrap(m.st.net?.nodes ? 'Этим товаром узлы сейчас не торгуют.' : 'Сеть округа молчит: ретранслятор не отвечает.', x + 8, ty + 70, w, T.s, C.soft); return; }
-      ui.list('net:rows', x, ty + 24, w, h - (ty + 24 - y), mk, 62, (r, rx, ry, rw, rh) => {
+      const room = h - (ty + 24 - y), full = mk.length * 62;
+      if (room - full > 160) trips(ui, x, ty + 24 + full, w, room - full, (a, b, g) => g === good);
+      ui.list('net:rows', x, ty + 24, w, room - full > 160 ? full : room, mk, 62, (r, rx, ry, rw, rh) => {
         const hv = ui.hot({id: `net:at:${r.n.id}`, x: rx, y: ry + 2, w: rw, h: rh - 4, onPress: () => { node = r.n.id; tab = 'node'; X.sfx('select'); X.dirty(); }, hint: r.n.name});
         ui.rect(rx, ry + 2, rw, rh - 4, hv ? C.card2 : C.card, 9);
         icon(ui.ctx, nodeIcon(r.n), c[0] + 24, ry + rh / 2, 31, tone(r.n.status === 'ok' ? 'info' : r.n.status), 1.9);
-        ui.text(r.n.short, c[0] + 52, ry + rh / 2 + 11, T.s, C.text, {weight: 600, max: 250});
+        ui.text(r.n.short, c[0] + 52, ry + rh / 2 + 11, T.s, C.text, {weight: 600, max: 222});
         stock(ui, r.have, r.cap, c[1], ry + rh / 2 + 12, 120);
         price(ui, r.price, gd.base, c[2], ry + rh / 2 + 11, false); price(ui, r.buy, gd.base, c[3], ry + rh / 2 + 11, true);
         const f = r.inn - r.outw;
@@ -164,17 +169,19 @@ export function createNetApp(X) {
         });
         ly += 112;
       }
-      const c = [x + 8, x + 330, x + 700, x + 850];
-      head(ui, x, ly + 24, w, [['Товар', c[0]], ['Запас', c[1]], ['Отдают', c[2], 'right'], ['Берут', c[3], 'right']]);
+      const c = [x + 8, x + 330, x + 700, x + 850], sells = Object.keys(s?.price ?? {}).length > 0;
+      head(ui, x, ly + 24, w, [['Товар', c[0]], ['Запас', c[1]], ...(sells ? [['Отдают', c[2], 'right'], ['Берут', c[3], 'right']] : [['Рынка нет, возят по нарядам', x + w - 24, 'right']])]);
       const rows = n.stocks;
       if (!rows.length) { ui.wrap(n.text ?? '', x + 8, ly + 90, w - 20, T.s, C.soft); return; }
-      ui.list('net:goods', x, ly + 48, w, h - (ly + 48 - y), rows, 58, (r, rx, ry, rw, rh) => {
+      const room = h - (ly + 48 - y), full = rows.length * 58;
+      if (room - full > 160) trips(ui, x, ly + 48 + full, w, room - full, (a, b) => a === n.id || b === n.id, n.id);
+      ui.list('net:goods', x, ly + 48, w, room - full > 160 ? full : room, rows, 58, (r, rx, ry, rw, rh) => {
         const gd = m.good(r.good), hv = ui.hot({id: `net:good:${r.good}`, x: rx, y: ry + 2, w: rw, h: rh - 4, onPress: () => { good = r.good; tab = 'good'; X.sfx('select'); X.dirty(); }, hint: gd.name});
         ui.rect(rx, ry + 2, rw, rh - 4, hv ? C.card2 : C.card, 9);
         icon(ui.ctx, goodIcon(r.good), c[0] + 24, ry + rh / 2, 29, gd.color, 1.9);
         ui.text(gd.name, c[0] + 52, ry + rh / 2 + 11, T.s, C.text, {weight: 600, max: 262});
         stock(ui, r.have, r.cap, c[1], ry + rh / 2 + 12, 120);
-        price(ui, num(s?.price?.[r.good]), gd.base, c[2], ry + rh / 2 + 11, false); price(ui, num(s?.buy?.[r.good]), gd.base, c[3], ry + rh / 2 + 11, true);
+        if (sells) { price(ui, num(s?.price?.[r.good]), gd.base, c[2], ry + rh / 2 + 11, false); price(ui, num(s?.buy?.[r.good]), gd.base, c[3], ry + rh / 2 + 11, true); }
       });
     });
   }
@@ -182,8 +189,7 @@ export function createNetApp(X) {
   function byRuns(ui, x, y, w, h) {
     const list = bestRuns();
     ui.field(x, y, w, h, () => {
-      const v = X.riding();
-      ui.text(`Счёт ${credits(m.wallet)}, ${v ? v.name : 'грузовик «Вол»'}: ${v?.cells ?? m.data.traffic?.truck_units ?? 6} мест`, x + 4, y + 30, T.xs, C.dim, {weight: 500, max: w});
+      ui.text(`Счёт ${credits(m.wallet)}, грузовик «Вол» на 6 мест. Каждый ящик двигает цену: столько везти выгоднее всего.`, x + 4, y + 30, T.xs, C.dim, {weight: 500, max: w});
       if (!list.length) {
         X.card(ui, {x, y: y + 56, w, h: 180});
         ui.text(m.st.net?.nodes ? 'Сейчас выгодных рейсов нет' : 'Сеть округа молчит', x + 32, y + 124, T.l, C.text, {weight: 650});
@@ -203,8 +209,8 @@ export function createNetApp(X) {
         const mx = rx + rw - 500;
         ui.text(`${fmt(r.len)} · ${span(r.eta)}`, mx, ry + 44, T.xs, C.soft, {weight: 550, max: 230});
         ui.text(DANGER_WORD[r.danger], mx, ry + 82, T.xs, [C.green, C.soft, C.amber, C.red][r.danger], {weight: 550, max: 230});
-        ui.text(r.units > 0 ? `+${credits(r.total)}` : `+${credits(r.gain)}`, rx + rw - 88, ry + 44, T.s, r.units > 0 ? C.green : C.dim, {align: 'right', weight: 700});
-        ui.text(r.units > 0 ? `за ${r.units} ${plural(r.units, 'место', 'места', 'мест')}` : 'за место, нет денег', rx + rw - 88, ry + 82, T.xs, C.dim, {align: 'right', weight: 500, max: 200});
+        ui.text(`+${credits(r.total)}`, rx + rw - 88, ry + 44, T.s, r.units > 0 ? C.green : C.dim, {align: 'right', weight: 700});
+        ui.text(r.units > 0 ? `${r.units} ${plural(r.units, 'ящик', 'ящика', 'ящиков')} за ${groups(r.cost)}` : `нужно ${credits(r.cost)}`, rx + rw - 88, ry + 82, T.xs, r.units > 0 ? C.dim : C.amber, {align: 'right', weight: 500, max: 210});
         const go = ui.hot({id: `run:go:${i}`, x: rx + rw - 72, y: ry + 16, w: 60, h: rhh - 32, onPress: () => { X.dev.map.setTarget({...m.resolve({node: r.a.id}), kind: 'node'}); }, hint: `вести: ${r.a.short}`});
         ui.rect(rx + rw - 72, ry + 16, 60, rhh - 32, go ? C.cyanHot : C.card2, 10); icon(ui.ctx, 'route', rx + rw - 42, ry + rhh / 2, 32, C.cyan, 2);
       });
@@ -241,6 +247,8 @@ export function createNetApp(X) {
         byNode(ui, rx, y, rw, h);
       } else byRuns(ui, b.x, y, b.w, h);
     },
+    /** The node being read, or where the best run begins. */
+    leadTo: () => (tab === 'node' && node ? m.resolve({node}) : tab === 'runs' && bestRuns()[0] ? m.resolve({node: bestRuns()[0].a.id}) : null),
     back() { if (tab !== 'good') { tab = 'good'; X.dirty(); return true; } return false; },
     sig: () => `${tab}|${good}|${node}|${Math.floor(m.t)}`,
   };

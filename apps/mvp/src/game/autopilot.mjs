@@ -10,7 +10,7 @@ export function createAutopilot(game) {
   const flight = new Float64Array(10);
   flight[7] = 1;
 
-  /** Walk through points [{frame: id|'ship', p: [x, y?, z]}] or [x, z] in the current frame. */
+  /** Walk through points [{frame: id|'ship', p: [x, y?, z]}], {sys: a system point} or [x, z] in the current frame. */
   function walk(points, opts = {}) {
     const pts = points.map((p) => (Array.isArray(p) ? {frame: null, p: p.length === 2 ? [p[0], 0, p[1]] : p} : p));
     task = {kind: 'walk', pts, i: 0, run: !!opts.run, tol: opts.tol ?? 0.25, t: 0, timeout: opts.timeout ?? 180, done: false, stuck: 0, last: null};
@@ -18,6 +18,7 @@ export function createAutopilot(game) {
 
   function targetLocal(pt) {
     const f = g.frame;
+    if (pt.sys) return f.toLocal(pt.sys);
     if (!pt.frame || pt.frame === f.id) return pt.p;
     const src = pt.frame === 'ship' ? g.shipFrame : g.frames[pt.frame];
     return f.toLocal(src.toSys(pt.p));

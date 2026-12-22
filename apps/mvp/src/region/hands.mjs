@@ -385,6 +385,7 @@ export function createHands(R) {
     },
     step(dt) {
       rig.show = shown && onFeet() && !R.W.tool && !(R.devices.wrist?.open);
+      g.handsFull = !!held || !!rig.cur || pack.on; // no idle nudge of the wristband then (hints.mjs)
       adopt(false); store.sync();
       // Another tool was drawn while the hand held something: it stays in the pack's order.
       if (X.t >= 0) { X.t += dt; if (X.t > 0.35 && held && !rig.cur) { X.t = -1; throwIt(); } }

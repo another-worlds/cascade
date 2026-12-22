@@ -482,6 +482,26 @@ impl World {
         self.region.law.status == "transport"
     }
 
+    /// Hands in cuffs do nothing: the reason to refuse an act, or nothing.
+    /// Called for every act of the district before the parts see it.
+    pub(crate) fn law_cuffs(&self, kind: &str, a: &Value) -> Option<String> {
+        let forced = a["force"].as_bool() == Some(true);
+        let cuffed = matches!(self.region.law.patrol.state.as_str(), "board" | "ride");
+        if !cuffed {
+            let aimed = self.region.law.status == "arrest";
+            return (aimed && kind == "vehicle_enter" && !forced)
+                .then(|| "патруль держит вас на прицеле".into());
+        }
+        if kind.starts_with("law_") || kind.starts_with("story_") {
+            return None;
+        }
+        match kind {
+            "vehicle_enter" if forced => None,
+            "vehicle_leave" | "vehicle_seat" => Some("дверь заперта: вы задержаны".into()),
+            _ => Some("руки в наручниках".into()),
+        }
+    }
+
     /// The prison let the player go (`served`) or lost them (`escaped`).
     pub(crate) fn law_release(&mut self, how: &str) {
         let l = &mut self.region.law;
@@ -1040,16 +1060,6 @@ impl World {
         self.region.law.last_seen.get_or_insert(at);
         self.law_rep(org, def.rep, &def.name.to_lowercase());
         let min = many((due_s / 60.0).round() as i64, "минуту", "минуты", "минут");
-        let text = if fine > 0 {
-            format!(
-                "Записано: {}, {}. Оплатить за {min}: здесь, у стойки закона или патрулю.",
-                def.short,
-                many(fine, "кредит", "кредита", "кредитов"),
-            )
-        } else {
-            format!("Записано: {}. Штрафом не закрыть.", def.short)
-        };
-        self.message("Реестр", &text, "");
         let a = if fine > 0 {
             format!("Записано: {}, {fine} кр", def.short)
         } else {
@@ -1058,7 +1068,7 @@ impl World {
         let b = if def.level > 1 {
             "гарнизон высылает патруль".to_string()
         } else {
-            format!("оплатить за {min}: Tab — Закон")
+            format!("оплатить за {min}: Tab — Допуск")
         };
         let tone = if def.level > 1 { "alarm" } else { "warn" };
         self.law_say("Реестр", &a, &b, tone, None);
@@ -1243,12 +1253,10 @@ impl World {
         }
         for (id, name, fine) in late {
             self.fact("fine_doubled", json!({"record": id, "fine": fine}));
-            let text = format!("Срок оплаты вышел: {name}. Теперь {fine} кр, и вас ищет патруль.");
-            self.message("Реестр", &text, "");
             self.law_say(
                 "Реестр",
-                &format!("Штраф просрочен: {fine} кр"),
-                "вас ищет патруль",
+                &format!("Штраф просрочен: теперь {fine} кр"),
+                &format!("{name}, вас ищет патруль"),
                 "alarm",
                 None,
             );
@@ -1606,6 +1614,14 @@ impl World {
             .collect();
         let fine: i64 = l.records.iter().filter(|r| r.open()).map(|r| r.fine).sum();
         let last = l.records.len().saturating_sub(24);
+        let crimes: Vec<Value> = l.records[last..]
+            .iter()
+            .map(|r| {
+                let mut v = json!(r);
+                v["closed"] = json!(!r.open());
+                v
+            })
+            .collect();
         // The prison counts the sentence down itself.
         let held = self.prison_holds();
         let status = if held { "prison" } else { l.status.as_str() };
@@ -1616,7 +1632,7 @@ impl World {
         };
         json!({
             "rep": l.rep, "rank": rank, "moved": moved, "wanted": wanted, "level": l.level,
-            "fine": fine, "crimes": l.records[last..], "status": status,
+            "fine": fine, "crimes": crimes, "status": status,
             "sentence_s": if held { self.region.prison.sentence_s } else { l.sentence_s as f64 },
             "left_s": left, "debt": self.atc.debt,
             "report": report, "calling": calling, "said": l.said,

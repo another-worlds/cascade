@@ -24,6 +24,7 @@ export function hostel(B, P) {
   room(B, R.bunks, opens, {floor: ['wood', {color: [.33, .20, .105], rough: 0.42}], wall: ['pale', {tint: [.95, .89, .80]}], low: [['wood', {tint: 1.25}], 1.05], ceil: CEIL, grid: 0.28, floorGrid: 0.22, up: UP});
   B.fills.push({min: R.bunks.min, max: R.bunks.max, c: [0.185, 0.142, 0.098]}, {min: R.common.min, max: R.common.max, c: [0.20, 0.166, 0.125]});
   sleeping(B, P, S);
+  mobile(B, [S.hostel_bed_1.pos[0] + 0.02, 2.5, 3.44]);
   // ----- the common room
   B.part('common', {near: 34, grid: 0.25});
   room(B, R.common, opens, {floor: ['stone', {color: [.33, .29, .24], rough: 0.36}], wall: 'pale', low: [['teal', {tint: 1.35}], 1.0], ceil: CEIL, grid: 0.28, floorGrid: 0.22, up: UP});
@@ -119,6 +120,29 @@ function sleeping(B, P, S) {
   B.label('ТИШИНА\nС 22 ДО 6', [0.198, 2.05, 1.6], [-1, 0, 0], 0.5, 0.3, {fg: '#e9dfca', bg: '#27302f', weight: 600});
   B.label('map', [0.198, 1.72, 3.1], [-1, 0, 0], 1.3, 0.92, {draw: PICTURES.map, rough: 0.55});
   clock(B, [0.19, 2.42, -0.4 - 1.6], 90);
+}
+
+/** Over the first berth, where the player opens his eyes: a moon, a ship, a ring and a dome on threads, left by somebody's child; it turns slowly. */
+function mobile(B, c) {
+  B.part('mobile', {near: 16, grid: 0.3, spin: {c, axis: 'y', v: 0.21}});
+  const [x, y, z] = c, line = (a, b) => B.tube('linen', a, b, 0.0012, {n: 4, caps: false});
+  line([x, y, z], [x, 2.9, z]); B.ball('brass', [x, y, z], 0.011, {n: 10, rows: 6});
+  B.tube(WOOD, [x - 0.27, y + 0.012, z], [x + 0.27, y - 0.012, z], 0.0062, {n: 7}); B.tube(WOOD, [x, y - 0.006, z - 0.22], [x, y - 0.018, z + 0.22], 0.0062, {n: 7});
+  const hang = (dx, dz, len, fn, yaw = 0) => { const p = [x + dx, y - len, z + dz]; line([x + dx, y, z + dz], p); B.at(p, yaw, fn); };
+  hang(-0.26, 0, 0.20, () => { // the moon, with its seas
+    B.ball(['concrete', {tint: 1.5, rough: 0.9}], [0, -0.062, 0], 0.062, {n: 22, rows: 14});
+    for (const [a, e, r] of [[0.4, 0.3, 0.021], [1.5, -0.5, 0.027], [2.7, 0.2, 0.018], [3.9, -0.35, 0.024], [5.1, 0.45, 0.02], [0.9, -0.9, 0.022], [4.4, -1.0, 0.017]]) { const n = [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]; B.ball(['concrete', {tint: 0.8, rough: 0.95}], [n[0] * 0.0465, -0.062 + n[1] * 0.0465, n[2] * 0.0465], r, {n: 12, rows: 8}); }
+  });
+  hang(0.26, 0, 0.27, () => { // a small ship of tin
+    B.tube(['orange', {}], [-0.055, -0.02, 0], [0.04, -0.02, 0], 0.021, {n: 14}); B.tube(['white', {}], [0.04, -0.02, 0], [0.1, -0.024, 0], 0.021, {n: 14, r2: 0.004}); B.box(['white', {}], [-0.05, -0.024, -0.075], [0.005, -0.019, 0.075], {cut: 0.001}); for (const k of [-1, 1]) B.tube('dark', [-0.065, -0.022, k * 0.07], [0.0, -0.022, k * 0.07], 0.0095, {n: 10});
+    B.box(['orange', {}], [-0.055, 0, -0.002], [-0.02, 0.026, 0.002], {cut: 0.001}); B.box('dark', [0.03, -0.012, -0.012], [0.058, 0.001, 0.012], {cut: 0.004}); B.tube(['amber', {glow: 2}], [-0.058, -0.02, 0], [-0.0555, -0.02, 0], 0.013, {n: 12});
+  }, 24);
+  hang(0, 0.21, 0.13, () => { // a ring on spokes: the station
+    const N = 28, ring = Array.from({length: N + 1}, (_, i) => [Math.sin(i / N * 6.2832) * 0.075, -0.05, Math.cos(i / N * 6.2832) * 0.075]); B.sweep(['teal', {tint: 2.4}], ring, 0.011, {n: 9, caps: false}); for (let i = 0; i < 3; i++) { const a = i * 1.0472; B.tube('brass', [Math.sin(a) * 0.07, -0.05, Math.cos(a) * 0.07], [-Math.sin(a) * 0.07, -0.05, -Math.cos(a) * 0.07], 0.0028, {n: 6}); } B.ball('brass', [0, -0.05, 0], 0.016, {n: 12, rows: 8}); line([0, 0, 0], [0, -0.035, 0]);
+  });
+  hang(0, -0.21, 0.235, () => { // the dome with its lights
+    for (let k = 0; k < 4; k++) B.sweep('brass', Array.from({length: 13}, (_, i) => { const a = i / 12 * Math.PI, t = k * Math.PI / 4; return [Math.cos(a) * Math.cos(t) * 0.062, -0.055 + Math.sin(a) * 0.055, Math.cos(a) * Math.sin(t) * 0.062]; }), 0.0022, {n: 5, caps: false}); B.sweep('brass', Array.from({length: 25}, (_, i) => [Math.sin(i * 0.2618) * 0.051, -0.024, Math.cos(i * 0.2618) * 0.051]), 0.0018, {n: 5, caps: false}); B.tube(['wood', {tint: 1.4}], [0, -0.066, 0], [0, -0.055, 0], 0.067, {n: 22}); for (const [a, q, h] of [[0.3, 0.03, 0.02], [2.0, 0.028, 0.028], [3.6, 0.033, 0.016], [5.0, 0.02, 0.034]]) B.box(['warm', {glow: 1.6}], [Math.sin(a) * q - 0.007, -0.055, Math.cos(a) * q - 0.007], [Math.sin(a) * q + 0.007, -0.055 + h, Math.cos(a) * q + 0.007], {cut: 0.001});
+  });
 }
 
 function item(B, k, p, seed) {

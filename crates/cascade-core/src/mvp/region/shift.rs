@@ -346,6 +346,8 @@ pub struct Line {
     pub prize: Option<String>,
     pub prize_end: String,
     stolen: Vec<String>,
+    /// The parcel taken off the scales: the line waits for it.
+    kept: Option<u64>,
 }
 
 impl Line {
@@ -573,7 +575,13 @@ impl World {
     fn pump_gauges(&self) -> [f64; 5] {
         let d = &self.region.shift.d.pump;
         let p = &self.region.shift.pump;
-        let still = [p.press, p.press, if p.lever { 100.0 } else { 0.0 }, 0.0, 0.0];
+        let still = [
+            p.press,
+            p.press,
+            if p.lever { 100.0 } else { 0.0 },
+            0.0,
+            0.0,
+        ];
         let full = match self.pump_bad() {
             Some(i) if !p.bypass => d.nodes[i].read,
             Some(_) => [3.0, 2.0, 40.0, 3.1, 4.2],
@@ -942,7 +950,9 @@ impl World {
         }
         let node = self.pump_in(h);
         let n = &d.nodes[h];
-        let value = node.as_ref().map(|x| if x.1 { n.probe.bad } else { n.probe.ok });
+        let value = node
+            .as_ref()
+            .map(|x| if x.1 { n.probe.bad } else { n.probe.ok });
         let ok = value.is_some_and(|v| inside(v, n.probe.norm));
         let r = Reading {
             hatch: h,
@@ -955,8 +965,10 @@ impl World {
             "pump_probe",
             json!({"node": n.id, "value": value, "ok": ok}),
         );
-        Ok(json!({"node": n.id, "name": n.probe.name, "value": value, "unit": n.probe.unit,
-            "norm": n.probe.norm, "fits": ok}))
+        Ok(
+            json!({"node": n.id, "name": n.probe.name, "value": value, "unit": n.probe.unit,
+            "norm": n.probe.norm, "fits": ok}),
+        )
     }
 
     /// One bolt with the wrench. Under voltage it bites, under pressure it
@@ -1164,7 +1176,10 @@ impl World {
             }
             return ("test", "Пробный пуск: рычаг справа, 8 секунд".into());
         }
-        ("find", "Сверьте стрелки с таблицей, причину проверьте тестером".into())
+        (
+            "find",
+            "Сверьте стрелки с таблицей, причину проверьте тестером".into(),
+        )
     }
 
     fn pump_json(&self) -> Value {
@@ -1321,7 +1336,12 @@ impl World {
                 continue;
             }
             if self
-                .net_take(&d.node, &good, milli as f64 / 1000.0, "сортировка: на ленту")
+                .net_take(
+                    &d.node,
+                    &good,
+                    milli as f64 / 1000.0,
+                    "сортировка: на ленту",
+                )
                 .is_err()
             {
                 continue;
@@ -1435,6 +1455,13 @@ impl World {
             .map(|p| (p.id, self.parcel_right(p)))
             .collect();
         let l = &mut self.region.shift.line;
+        // The scales stay free for the one just taken off them.
+        if l.kept
+            .is_some_and(|id| !l.parcels.iter().any(|p| p.id == id && p.at == At::Hands))
+        {
+            l.kept = None;
+        }
+        let kept = l.kept.is_some();
         let mut turn_free = !l.parcels.iter().any(|p| p.at == At::Turn);
         let mut order: Vec<usize> = (0..l.parcels.len())
             .filter(|i| l.parcels[*i].at == At::In)
@@ -1451,7 +1478,8 @@ impl World {
                 });
             }
             let go = p.dest.is_some() && turn_free;
-            let lim = (ahead - d.gap).min(if go { d.stop + 1.0 } else { d.stop });
+            let stop = if kept && !go { d.stop - d.gap } else { d.stop };
+            let lim = (ahead - d.gap).min(if go { d.stop + 1.0 } else { stop });
             if p.s < lim {
                 p.s = (p.s + v * dt).min(lim);
             }
@@ -1683,10 +1711,7 @@ impl World {
         let id = match id {
             Some(i) => i,
             None => {
-                let loc = TLoc::World {
-                    pos: at,
-                    yaw: 0.3,
-                };
+                let loc = TLoc::World { pos: at, yaw: 0.3 };
                 self.thing_make("parcel", json!({}), loc)
             }
         };
@@ -1832,6 +1857,9 @@ impl World {
         }
         let l = &mut self.region.shift.line;
         if let Some(x) = l.parcels.iter_mut().find(|x| x.id == id) {
+            if x.at == At::In && x.s > d.stop - 0.5 {
+                l.kept = Some(id);
+            }
             x.at = At::Hands;
             x.s = 0.0;
             x.dest = None;
@@ -1894,15 +1922,16 @@ impl World {
             } else {
                 At::out(&to).ok_or("такой ленты нет")?
             };
-            let busy =
-                self.region.shift.line.parcels.iter().any(|p| {
-                    p.at == at && (p.s - s).abs() < 0.68
-                });
-            if busy {
-                return Err("здесь уже лежит посылка".into());
+            if at == At::In {
+                (at, self.line_squeeze(i, s, &d)?)
+            } else {
+                let busy = |p: &Parcel| p.at == at && (p.s - s).abs() < 0.7;
+                if self.region.shift.line.parcels.iter().any(busy) {
+                    return Err("здесь уже лежит посылка".into());
+                }
+                // Past the reader it would leave unread.
+                (at, s.min(len_ok(b, &d)))
             }
-            // Past the reader it would leave unread.
-            (at, if at == At::In { s } else { s.min(len_ok(b, &d)) })
         };
         self.thing_gone(&t.id, "на ленту");
         let right = {
@@ -1927,6 +1956,40 @@ impl World {
             }
         }
         Ok(json!({"parcel": id, "to": to, "right": right}))
+    }
+
+    /// Room on the rollers for parcel `i` near `s`: it goes in behind the one
+    /// ahead and shoves back those that stand too close behind it.
+    fn line_squeeze(&mut self, i: usize, s: f64, d: &LineDef) -> Res<f64> {
+        let half = |p: &Parcel| match p.g {
+            g if g > d.hand_g => 0.51,
+            g if g > 9_000 => 0.4,
+            _ => 0.31,
+        };
+        let l = &mut self.region.shift.line;
+        let mine = half(&l.parcels[i]) + 0.04;
+        let ahead = l
+            .parcels
+            .iter()
+            .filter(|p| p.at == At::In && p.s >= s - 0.1)
+            .map(|p| p.s - half(p) - mine)
+            .fold(d.stop, f64::min);
+        let s = s.min(ahead);
+        if s < 0.6 {
+            return Err("на роликах нет места".into());
+        }
+        let mut behind: Vec<usize> = (0..l.parcels.len())
+            .filter(|k| l.parcels[*k].at == At::In && l.parcels[*k].s < s + 0.1)
+            .collect();
+        behind.sort_by(|a, b| l.parcels[*b].s.total_cmp(&l.parcels[*a].s));
+        let mut edge = s - mine;
+        for k in behind {
+            let h = half(&l.parcels[k]);
+            let p = &mut l.parcels[k];
+            p.s = p.s.min(edge - h).max(0.0);
+            edge = p.s - h - 0.04;
+        }
+        Ok(s)
     }
 
     /// `shift_take {job?}`: take a job of the board: the shift, or the repair.
@@ -1980,7 +2043,9 @@ impl World {
             self.law_rep(&d.org, d.rep, "ремонт насоса");
             self.region.shift.pump.job = String::new();
             self.fact("shift_paid", json!({"job": "pump", "credits": pay}));
-            return Ok(json!({"job": "pump", "credits": pay}));
+            return Ok(
+                json!({"job": "pump", "credits": pay, "text": format!("Получено {pay} кр")}),
+            );
         }
         let d = self.region.shift.d.line.clone();
         let l = &self.region.shift.line;
@@ -2006,7 +2071,9 @@ impl World {
             json!({"job": "sort", "credits": pay, "ok": ok, "bad": bad, "clean": clean}),
         );
         self.story_done("shift_paid");
-        Ok(json!({"job": "sort", "credits": pay, "clean": clean}))
+        Ok(
+            json!({"job": "sort", "credits": pay, "clean": clean, "text": format!("Получено {pay} кр")}),
+        )
     }
 
     /// What the shift has earned: credits, and whether it is clean.
@@ -2048,7 +2115,14 @@ impl World {
         }
         let node = if honest { d.node.as_str() } else { "raiders" };
         let units = d.prize.milli as f64 / 1000.0;
-        self.thing_gone(&t.id, if honest { "сдана" } else { "продана" });
+        self.thing_gone(
+            &t.id,
+            if honest {
+                "сдана"
+            } else {
+                "продана"
+            },
+        );
         let put = self.net_give(node, &d.prize.good, units, "посылка без ярлыка");
         let left = d.prize.milli - (put * 1000.0).round() as i64;
         if left > 0 {
@@ -2121,35 +2195,64 @@ impl World {
             "road": l.sent.len(), "prize": l.prize, "prize_end": l.prize_end})
     }
 
-    /// The board's entries of this part.
+    /// The board's entries of this part (net/board.mjs draws them): `status`
+    /// open or taken, `act` for the button, `steps` for what is taken.
     fn shift_jobs(&self) -> Value {
         let (d, s) = (&self.region.shift.d, &self.region.shift);
         let mut out: Vec<Value> = Vec::new();
         let (l, p) = (&d.line, &d.pump);
         let (due, _) = self.line_due(l);
-        let (status, act, text) = match s.line.stage.as_str() {
-            "taken" => ("taken", Value::Null, "Пост сортировки в зале, у трёх лент. Ждёт Гай Мерц.".to_string()),
-            "work" => ("taken", Value::Null, format!("Идёт: {} из {}, ошибок {}.", s.line.ok, l.norm, s.line.bad)),
-            "done" => ("done", json!({"kind": "shift_pay", "job": "sort"}), format!("Сделано {} посылок, ошибок {}. Можно получить расчёт.", s.line.ok, s.line.bad)),
-            _ => ("open", json!({"kind": "shift_take", "job": "sort"}), format!("Норма {} посылок, {} кр за каждую верную, за чистую смену ещё {} кр.", l.norm, l.pay, l.clean)),
+        let stage = s.line.stage.as_str();
+        // The story hands the first shift out itself.
+        let story = {
+            let r = &self.region.story;
+            r.index("shift").is_some_and(|i| r.runs[i].status != "done")
         };
-        if !s.line.stage.is_empty() {
-            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org, "title": "Смена на сортировке",
-                "text": text, "pay": if status == "done" { due } else { l.norm * l.pay + l.clean },
-                "rep": {l.org.clone(): l.rep}, "status": status, "act": act,
+        if stage == "done" {
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Расчёт за смену", "pay": due, "rep": l.rep, "status": "open",
+                "text": format!("Верных посылок {}, ошибок {}. Деньги у нарядчицы или здесь.", s.line.ok, s.line.bad),
+                "button": "Получить", "act": {"kind": "shift_pay", "job": "sort"},
+                "target": {"place": l.place, "terminal": "hub_jobs"}}));
+        } else if stage == "taken" || stage == "work" {
+            let work = stage == "work";
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Смена на сортировке", "pay": l.norm * l.pay + l.clean, "rep": l.rep,
+                "status": "taken", "minutes": 5, "text": "",
+                "steps": [
+                    {"text": "Встать за пост в зале, у трёх лент", "done": work, "now": !work},
+                    {"text": format!("Отправить {} посылок: {} готово", l.norm, s.line.ok), "done": false, "now": work},
+                    {"text": "Получить расчёт на этой доске", "done": false, "now": false}],
+                "target": {"place": l.place, "spot": "hub_sorter"}}));
+        } else if !story {
+            out.push(json!({"id": "shift_sort", "node": l.node, "org": l.org,
+                "title": "Смена на сортировке", "pay": l.norm * l.pay + l.clean, "rep": l.rep,
+                "status": "open", "minutes": 5,
+                "text": format!("Норма {} посылок: {} кр за каждую верную, {} за поданную руками, чистая смена ещё {} кр.", l.norm, l.pay, l.pay_hand, l.clean),
+                "act": {"kind": "shift_take", "job": "sort"},
                 "target": {"place": l.place, "spot": "hub_sorter"}}));
         }
-        if !s.pump.job.is_empty() {
-            let act = match s.pump.job.as_str() {
-                "open" => json!({"kind": "shift_take", "job": "pump"}),
-                "done" => json!({"kind": "shift_pay", "job": "pump"}),
-                _ => Value::Null,
-            };
-            out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org, "title": "Ремонт насоса",
-                "text": if s.pump.job == "done" { "Насос пущен. Можно получить расчёт." } else { "Главный насос встал, вода кончается. Найти причину, заменить узел, пустить." },
-                "pay": if s.pump.job == "done" && s.pump.job_half { p.pay_bypass } else { p.pay },
-                "rep": {p.org.clone(): p.rep}, "status": s.pump.job, "act": act,
-                "target": {"place": p.place, "spot": "icework_pump"}}));
+        let half = s.pump.job_half;
+        match s.pump.job.as_str() {
+            "open" => out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                "title": "Ремонт насоса", "pay": p.pay, "rep": p.rep, "status": "open", "minutes": 3,
+                "text": "Главный насос встал, вода кончается. Найти причину, заменить узел, пустить.",
+                "act": {"kind": "shift_take", "job": "pump"},
+                "target": {"place": p.place, "spot": "icework_pump"}})),
+            "taken" => {
+                let (_, next) = self.pump_next(self.pump_bad());
+                out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                    "title": "Ремонт насоса", "pay": p.pay, "rep": p.rep, "status": "taken",
+                    "text": "", "steps": [{"text": next, "done": false, "now": true}],
+                    "target": {"place": p.place, "spot": "icework_pump"}}));
+            }
+            "done" => out.push(json!({"id": "shift_pump", "node": p.node, "org": p.org,
+                "title": "Расчёт за насос", "pay": if half { p.pay_bypass } else { p.pay }, "rep": p.rep,
+                "status": "open", "button": "Получить",
+                "text": if half { "Насос идёт по обводу: заплатят меньше." } else { "Насос пущен, вода пошла." },
+                "act": {"kind": "shift_pay", "job": "pump"},
+                "target": {"place": p.place, "terminal": "ice_jobs"}})),
+            _ => {}
         }
         Value::Array(out)
     }
@@ -2242,7 +2345,9 @@ impl World {
             self.pump_reset(Some(bad));
             self.story_at("water", "find", &["tap_dry", "take:water"]);
             let p = &self.region.shift.d.pump;
-            return Some(Ok(json!({"place": p.place, "spot": "icework_pump", "node": k})));
+            return Some(Ok(
+                json!({"place": p.place, "spot": "icework_pump", "node": k}),
+            ));
         }
         let d = self.region.shift.d.line.clone();
         // A clean line: what rode it goes back to the stock.
@@ -2373,7 +2478,12 @@ mod tests {
             })
             .map(|t| t.id.clone())
             .unwrap();
-        let r = go(w, "icework", SHELF, json!({"kind": "thing_take", "thing": id}));
+        let r = go(
+            w,
+            "icework",
+            SHELF,
+            json!({"kind": "thing_take", "thing": id}),
+        );
         assert_eq!(r["ok"], true, "{r}");
     }
 
@@ -2523,9 +2633,13 @@ mod tests {
             .unwrap();
         w.thing_gone(&id, "потеряна");
         run(&mut w, 46.0);
-        assert!(w.region.person.things.iter().any(
-            |t| w.pump_kind(t) == Some((0, false)) && matches!(t.loc, TLoc::World { .. })
-        ));
+        assert!(
+            w.region
+                .person
+                .things
+                .iter()
+                .any(|t| w.pump_kind(t) == Some((0, false)) && matches!(t.loc, TLoc::World { .. }))
+        );
         // Repaired by any hand, paid once.
         for (i, n) in w.region.shift.d.pump.nodes.clone().iter().enumerate() {
             if let Some((t, true)) = w.pump_in(i) {
@@ -2538,10 +2652,20 @@ mod tests {
         assert_eq!(w.region.shift.pump.job, "done");
         let had = w.econ.accounts["player"];
         let jobs = [-54.4, 1.6, -18.2];
-        let r = go(&mut w, "icework", jobs, json!({"kind": "shift_pay", "job": "pump"}));
+        let r = go(
+            &mut w,
+            "icework",
+            jobs,
+            json!({"kind": "shift_pay", "job": "pump"}),
+        );
         assert_eq!(r["credits"], 180, "{r}");
         assert_eq!(w.econ.accounts["player"], had + 180);
-        let r = go(&mut w, "icework", jobs, json!({"kind": "shift_pay", "job": "pump"}));
+        let r = go(
+            &mut w,
+            "icework",
+            jobs,
+            json!({"kind": "shift_pay", "job": "pump"}),
+        );
         assert_eq!(r["ok"], false);
         assert_eq!(w.econ.money_sum(), 0);
     }
@@ -2567,7 +2691,12 @@ mod tests {
         w.region_tick(0.1);
         w.story_begin("shift").unwrap();
         let before = goods(&w);
-        let r = go(&mut w, "hub", [-59.6, 1.6, -20.0], json!({"kind": "shift_take"}));
+        let r = go(
+            &mut w,
+            "hub",
+            [-59.6, 1.6, -20.0],
+            json!({"kind": "shift_take"}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         let r = go(&mut w, "hub", POST, json!({"kind": "shift_pay"}));
         assert_eq!(r["ok"], false, "nothing done yet: {r}");
@@ -2634,13 +2763,26 @@ mod tests {
         assert!(l.hand >= 5, "{}", l.hand);
         assert_eq!(goods(&w), before, "every thousandth is somewhere");
         let had = w.econ.accounts["player"];
-        let r = go(&mut w, "hub", [-59.6, 1.6, -20.0], json!({"kind": "shift_pay"}));
+        let r = go(
+            &mut w,
+            "hub",
+            [-59.6, 1.6, -20.0],
+            json!({"kind": "shift_pay"}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         assert_eq!(r["clean"], false);
         let l = &w.region.shift.line;
-        assert_eq!(w.econ.accounts["player"], had + (20 - l.hand) * 4 + l.hand * 7);
+        assert_eq!(
+            w.econ.accounts["player"],
+            had + (20 - l.hand) * 4 + l.hand * 7
+        );
         assert_eq!(w.econ.money_sum(), 0);
-        let r = go(&mut w, "hub", [-59.6, 1.6, -20.0], json!({"kind": "shift_pay"}));
+        let r = go(
+            &mut w,
+            "hub",
+            [-59.6, 1.6, -20.0],
+            json!({"kind": "shift_pay"}),
+        );
         assert_eq!(r["ok"], false, "paid once: {r}");
         // What left is in the stocks of the nodes when the mail car comes.
         run(&mut w, 400.0);
@@ -2655,7 +2797,12 @@ mod tests {
         w.region_tick(0.1);
         let id = w.region.shift.line.prize.clone().unwrap();
         let table = [-0.6, 1.7, -28.0];
-        let r = go(&mut w, "hub", table, json!({"kind": "thing_take", "thing": id}));
+        let r = go(
+            &mut w,
+            "hub",
+            table,
+            json!({"kind": "thing_take", "thing": id}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         let r = go(&mut w, "hub", table, json!({"kind": "shift_return"}));
         assert_eq!(r["ok"], false, "too far: {r}");
@@ -2668,7 +2815,12 @@ mod tests {
         assert_eq!(w.facts.iter().filter(|f| f.kind == "crime").count(), 1);
         // Given back all the same.
         let rep = w.law_rep_of("pereval");
-        let r = go(&mut w, "hub", [-60.4, 1.7, -11.6], json!({"kind": "shift_return"}));
+        let r = go(
+            &mut w,
+            "hub",
+            [-60.4, 1.7, -11.6],
+            json!({"kind": "shift_return"}),
+        );
         assert_eq!(r["honest"], true, "{r}");
         assert_eq!(w.law_rep_of("pereval"), rep + 25);
         assert_eq!(w.econ.money_sum(), 0);

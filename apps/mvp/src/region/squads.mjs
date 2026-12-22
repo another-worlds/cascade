@@ -1,6 +1,147 @@
-// Raids, patrols and convoys on the page.
-// (GAMEPLAY.md: the page's side of a part.)
+// The war for the roads on the page: raiders, soldiers, patrols, convoys
+// (GAMEPLAY.md; the core's side is region/squads.rs).
+//   squads/people.mjs   the people of the groups, instanced
+//   squads/shots.mjs    bullets, hits, bursts and their sounds
+//   squads/stones.mjs   the boulders of the ambush places
+//   squads/wheel.mjs    the wheel that is changed at the roadside
+// Everything that moves comes from the core in one array a frame
+// (`core.squads()`); what is slow (the convoy's phase, raids, names) comes
+// with `region_state().squads`.
+import {add, sub, dot, len, mad, dist, qrot} from '../game/math.mjs';
+import {createPeople, POSE} from './squads/people.mjs';
+import {createShots} from './squads/shots.mjs';
+import {createStones} from './squads/stones.mjs';
+import {createWheel} from './squads/wheel.mjs';
+
 export function createSquads(R) {
-  void R;
-  return {};
+  const {core, g} = R;
+  const people = createPeople(R), shots = createShots(R), stones = createStones(R), wheel = createWheel(R);
+  const st = () => R.st.squads ?? {};
+  const T = {gunner: null, target: null, at: -1};
+  let ready = false;
+
+  function read() {
+    const a = core.squads();
+    if (!a?.length) return;
+    const [men, manN, bul, bulN, ev, evN] = a;
+    people.read(a, 6, men, manN);
+    shots.read(a, 6 + men * manN, bul, bulN, 6 + men * manN + bul * bulN, ev, evN);
+    ready = true;
+  }
+
+  // ---- what the hands can do here
+  const names = new Map();
+  function person(m) {
+    const G = (st().groups ?? []).find((q) => q.n === m.group);
+    return G ? {id: G.id, name: G.members[m.n]?.name ?? ''} : null;
+  }
+  const cands = [];
+  function look() {
+    cands.length = 0;
+    if (g.pose || g.anim || g.seated) return null;
+    const mend = st().convoy?.mend;
+    if (mend) {
+      if (!mend.kit) cands.push({kind: 'kit', p: mend.kit_at, r: 0.55, reach: 2.75});
+      cands.push({kind: 'wheel', p: mend.at, r: 0.62, reach: 2.75});
+    }
+    for (const m of people.list) if (m.pose === POSE.giveUp && !(m.flags & 8) && m.d < 6) cands.push({kind: 'disarm', p: mad(m.pos, R.geo.axes(...R.geo.xz(m.pos))[1], 1.0), r: 0.5, reach: 2.6, m});
+    return cands.length ? R.gaze(cands) : null;
+  }
+  const JOB = 2.8;
+
+  function press(code) {
+    if (code !== 'KeyE') return false;
+    const t = look();
+    if (!t) return false;
+    if (t.kind === 'kit') { if (R.act('squad_kit', {}, t.p, 2.9).ok) R.sfx('clink', {gain: 0.6, at: t.p}); return true; }
+    if (t.kind === 'wheel') {
+      const mend = st().convoy.mend;
+      if (!mend.kit) { R.act('squad_mend', {}, t.p, 2.9); return true; }
+      const job = mend.job;
+      return R.hold(`mend${job}`, JOB, () => { const r = R.act('squad_mend', {}, t.p, 2.9); if (r.ok) R.sfx(job === 1 ? 'clunk' : 'clank', {gain: 0.6, at: t.p}); }, {keep: () => { const q = look(); return q?.kind === 'wheel' && st().convoy?.mend?.job === job; }});
+    }
+    if (t.kind === 'disarm') {
+      const who = person(t.m);
+      if (!who) return true;
+      return R.hold(`arm${t.m.group}/${t.m.n}`, 0.9, () => { if (R.act('squad_disarm', {group: who.id, n: t.m.n}, t.p, 2.8).ok) R.sfx('clink', {gain: 0.5, at: t.p}); }, {keep: () => look()?.m === t.m});
+    }
+    return false;
+  }
+  function prompt() {
+    const t = look();
+    if (!t) return null;
+    if (t.kind === 'kit') return ['E — взять ключ и домкрат', 'ящик «Рыси»'];
+    if (t.kind === 'wheel') {
+      const mend = st().convoy.mend, k = R.holdK(`mend${mend.job}`), what = mend.jobs[mend.job] ?? 'Колесо на месте';
+      if (!mend.kit) return ['Колесо пробито', 'ключ и домкрат — в ящике «Рыси», сзади'];
+      return [`E — ${what.charAt(0).toLowerCase()}${what.slice(1)}`, k ? R.squares(k) : `шаг ${Math.min(3, mend.job + 1)} из ${mend.jobs.length}`];
+    }
+    const k = R.holdK(`arm${t.m.group}/${t.m.n}`), who = person(t.m);
+    return ['E — забрать оружие', k ? R.squares(k) : who ? `${who.name} сдаётся` : 'сдаётся'];
+  }
+
+  // ---- the gun of the vehicle under the player
+  const KIND = {truck: 'Вол', apc: 'Рысь', buggy: 'Шакал', rover: 'Пчела'};
+  /** What the barrel of a vehicle points at: {name, dist, foe} or null. Ten times a second at most. */
+  function aimAt(c) {
+    if (g.t - T.at < 0.1 && g.t >= T.at) return T.target;
+    T.at = g.t;
+    const o = R.vehicles.toSys(c.id, c.def.turret.pivot), y = c.turret[0], p = c.turret[1];
+    const d = qrot(c.q, [-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)]);
+    let best = null, score = 0.024;
+    const test = (at, r, name, foe) => {
+      const v = sub(at, o), L = len(v);
+      if (L < 4 || L > 700) return;
+      const off = Math.max(0, len(sub(v, d.map((x) => x * dot(v, d)))) - r) / L;
+      if (dot(v, d) > 0 && off < score) { score = off + 1e-6; best = {name, dist: L, foe}; }
+    };
+    for (const m of people.list) {
+      if (m.pose === POSE.down || m.pose === POSE.giveUp || m.car >= 0) continue;
+      test(mad(m.pos, qrot(c.q, [0, 1, 0]), 0.95), 0.7, m.side > 0.5 ? 'Ржавый' : 'свой', m.side > 0.5);
+    }
+    for (const v of R.vehicles.cars) {
+      if (!v || v.idx === c.idx || v.d > 720 || (v.flags & (R.vehicles.FLAG.hidden | R.vehicles.FLAG.wreck))) continue;
+      test(add(v.pos, qrot(v.q, [0, 1.2, 0])), 1.8, KIND[v.kind] ?? v.def.short, v.owner === 'raiders' || v.livery === 'rust');
+    }
+    return (T.target = best);
+  }
+
+  // ---- what the core said
+  function fact(f) {
+    const d = f.data ?? f;
+    if (f.kind === 'turret_shot') {
+      const c = R.vehicles.riding != null ? T.gunner : null;
+      if (c && g.head) { g.head.pitch += 0.0021 + Math.random() * 0.0017; g.head.yaw += (Math.random() - 0.5) * 0.0032; }
+      if (c?.m.turret) c.m.turret.heat(d.heat ?? 0);
+    } else if (f.kind === 'turret_hot') R.sfx('sqHot', {gain: 0.6, on: true});
+    else if (f.kind === 'turret_cool') R.sfx('sqHot', {gain: 0.6, on: false});
+    else if (f.kind === 'convoy_mend') wheel.job(d.job);
+  }
+
+  // ---- the debugger's starts
+  const S = {scenario: 'story_convoy', group: 'district'};
+  const road = (id, s, right) => { const i = R.roads.list?.findIndex((r) => r.id === id) ?? -1; if (i < 0) return null; const p = R.roads.pointAt(i, s), y = p.yaw; return [p.x + Math.cos(y) * right, p.z - Math.sin(y) * right]; };
+  const jumps = [
+    {id: 'story-convoy', label: 'Конвой: доска заставы', group: 'stories', scenario: 'story_convoy', stage: 'start', at: {place: 'garrison', terminal: 'garrison_jobs'}},
+    {...S, id: 'convoy-ambush', label: 'Конвой: у пулемёта «Рыси», 200 м до засады', stage: 'ambush', at: {car: 'v_apc1', seat: 1}},
+    {...S, id: 'convoy-driver', label: 'Конвой: за рулём «Рыси», 200 м до засады', stage: 'driver', at: {car: 'v_apc1', seat: 0}},
+    {...S, id: 'convoy-mend', label: 'Конвой: бой позади, у грузовика пробито колесо', stage: 'mend', at: (r) => { const [x, z] = R.geo.xz(r.at), [kx, kz] = R.geo.xz(r.kit), l = Math.hypot(kx - x, kz - z) || 1; return {xz: [x + (kx - x) / l * 1.2 + (kz - z) / l * 2.1, z + (kz - z) / l * 1.2 - (kx - x) / l * 2.1], look: [x, z, 0.6]}; }},
+    {...S, id: 'raid-now', label: 'Налёт на грузовик в 150 м', stage: 'raid', at: (r) => { const p = road('r6', 1100.7 - 128, -34) ?? [r.x - 120, r.z - 60]; return {xz: p, look: [r.x, r.z, 1]}; }},
+    {...S, id: 'patrol-road', label: 'Патруль «Кордона» едет навстречу', stage: 'patrol', at: (r) => { const p = road('r1', 1010, 7) ?? [r.x + 90, r.z]; return {xz: p, look: [r.x, r.z, 1]}; }},
+  ];
+
+  return {
+    people, shots, stones, jumps, press, prompt, fact, aimAt, names,
+    get state() { return st(); },
+    onGunner(on, car) { T.gunner = on ? car : null; T.target = null; T.at = -1; if (on) R.sfx('powerUp', {gain: 0.25}); },
+    step(dt) { read(); wheel.step(dt); },
+    draw(eye, camQ, dt) {
+      void camQ;
+      if (!ready) return;
+      people.draw(eye, dt); shots.draw(eye, dt); stones.draw(eye); wheel.draw(eye);
+      if (T.gunner?.m.turret) { const s = R.vehicles.st(T.gunner.id); if (s) T.gunner.m.turret.heat(s.heat ?? 0); }
+    },
+    /** For the bots: the nearest enemy that stands, in the open. */
+    nearest(side = 1) { return people.list.filter((m) => m.side === side && m.pose !== POSE.down && m.pose !== POSE.giveUp).sort((a, b) => dist(a.pos, g.eyes ?? R.game.eyeWorld()) - dist(b.pos, g.eyes ?? R.game.eyeWorld()))[0] ?? null; },
+  };
 }
