@@ -52,6 +52,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-047 | [2026-12-22-demo-as-a-slice.md](2026-12-22-demo-as-a-slice.md) | What to do with a good demo built before the plan changed (the cloud MVP build, #126): keep it as a slice with an end date and one page of reference, do not port it, do not grow a city in it; 48 requirements checked, hours for each path. The decision is open (Alex has not read it) | process (also vision, play) |
 | ПВ-039 | [2026-12-20-sc-professions.md](2026-12-20-sc-professions.md) | The MVP professions in Star Citizen's live format (Alpha 5.0, 18 Dec 2026): hauling, mining, refining, crafting, repair, interdiction, law, death; corrections to ПВ-020 and ПВ-037 (Alex has not read it) | play (also interface) |
 | ПВ-038 | [2026-12-20-planet-rendering.md](2026-12-20-planet-rendering.md) | A beautiful but light planet, moon, belt and station in the browser, and how trees and the city turn into the view from orbit (Alex has not read it) | tech (also look, play) |
 | ПВ-037 | [2026-12-20-sc-world-scale.md](2026-12-20-sc-world-scale.md) | Star Citizen as the reference for world scale: stations as small towns, quantum beacons, planets, belts, outposts, interdiction, refining, repair; with Astra's 36-frame atlas (Alex has not read it) | look (also play, tech) |
@@ -98,19 +99,19 @@ copied from the Claude project is one file: an English header (ID, domain,
 one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-046: ПВ-040 to ПВ-045 are
-taken by the open pull requests #119 to #124.
+[images/](images/README.md). Next free ID: ПВ-048: ПВ-040 to ПВ-045 are
+taken by the open pull requests #119 to #124, ПВ-046 by #131.
 
 ## By domain
 
 | Domain | Reviews |
 | --- | --- |
-| vision (видение) | 003, 011, 016; also 029, 032, 035, 036 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038 |
+| vision (видение) | 003, 011, 016; also 029, 032, 035, 036, 047 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038, 047 |
 | look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038 |
 | interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039 |
 | tech (техника) | 002, 038; also 012, 034, 037 |
-| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036; also 024 |
+| process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036, 047; also 024 |
 
 ## Other files
 
