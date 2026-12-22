@@ -11,6 +11,7 @@ const byId = (list) => Object.fromEntries(list.map((s) => [s.id, s]));
 
 export function camp(B, P) {
   const S = byId(P.spots), Q = byId(P.solids), D = byId(P.decor.filter((d) => d.kind === 'building'));
+  B.steps = {sleep: 'wood', mess: 'wood', tools: 'concrete', '*': 'grate'}; B.rugs = [[-19.5, -22.4, -16.3, -19.0, 'carpet'], [-8.3, -6.0, -1.7, -2.0, 'wood']];
   B.haze = [0.13, 0.10, 0.065, 0.006]; B.low = [0.075, 0.071, 0.064]; B.sky = [0.028, 0.03, 0.038];
 
   // ----- the rock
@@ -90,7 +91,8 @@ function yard(B, P, Q, S) {
       for (const [x, z] of [[-1.3, -3.4], [1.3, -3.4], [-1.3, -1.7], [1.3, -1.7]]) B.tube('dark', [x, 0, z], [x, 2.4, z], 0.07, {n: 6});
       B.box(['orange', {tint: 0.8}], [-1.5, 2.3, -3.6], [1.5, 3.55, -1.6], {cut: 0.08, grid: 0.8}); heapIn(B, 0, 3.5, -2.6);
     });
-    B.box('dark', [b[0] + 0.12, 0, b[2] - 0.5], [b[0] + 0.24, 2.3, b[2] - 0.38], {cut: 0.02}); B.box('black', [b[0] - 0.6, 1.75, b[2] - 0.5], [b[0] + 0.3, 2.3, b[2] - 0.34], {cut: 0.02}); B.label('ВЕСЫ', [b[0] - 0.15, 2.03, b[2] - 0.336], [0, 0, 1], 0.8, 0.44, {fg: '#ffb45c', bg: '#0b1114', glow: 1.6, weight: 800}); }
+    // The scale itself, its board and its printer are drawn by labour/scales.mjs; here is only the lamp over them.
+    B.tube('dark', [b[0] + 0.18, 0, b[2] - 0.44], [b[0] + 0.18, 3.1, b[2] - 0.44], 0.045, {n: 8, grid: 1}); B.tube('dark', [b[0] + 0.18, 3.05, b[2] - 0.44], [b[0] - 0.9, 3.25, b[2] + 0.1], 0.03, {n: 6}); B.box('yellow', [b[0] - 1.25, 3.16, b[2] - 0.05], [b[0] - 0.75, 3.27, b[2] + 0.25], {cut: 0.025}); B.lamp('warm', [b[0] - 1.2, 3.145, b[2] - 0.01], [b[0] - 0.8, 3.161, b[2] + 0.21], {power: 760, cut: 0}); B.halo([b[0] - 1, 3.05, b[2] + 0.1], WARM, 1.4, {k: 0.4}); }
   // The gallery that is shut, its rails, a cart with ore.
   { B.box('concrete', [22.6, 0, -46.6], [23.2, 3.4, -45.6], {cut: 0.05}); B.box('concrete', [26.8, 0, -46.6], [27.4, 3.4, -45.6], {cut: 0.05}); B.box('concrete', [22.6, 3.4, -46.6], [27.4, 4.0, -45.5], {cut: 0.05, grid: 1}); B.box(['wall', {color: [.09, .10, .10]}], [23.2, 0.02, -46.2], [26.8, 3.4, -46.0], {cut: 0, grid: 0.6}); B.box('hazard', [23.2, 0.05, -46.0], [26.8, 0.5, -45.97], {cut: 0}); for (const x of [23.9, 24.9, 25.9]) B.box('dark', [x - 0.05, 0.5, -46.0], [x + 0.05, 3.4, -45.94], {cut: 0});
     B.label('ШТОЛЬНЯ №1\nЗАКРЫТА', [25, 2.3, -45.93], [0, 0, 1], 2.2, 0.8, {fg: '#1a1712', bg: '#d99a2b', weight: 800, glow: 0.4}); B.box('red', [24.8, 4.0, -45.7], [25.2, 4.16, -45.5], {cut: 0.02}); B.halo([25, 4.1, -45.4], [1, .06, .03], 1.4, {k: 0.5}); B.shineAt([25, 3.95, -45.2], [1, .08, .04], 2.4, {r: 0.05});
@@ -152,6 +154,7 @@ function mess(B, r, P) {
   // The stove: a steel top, pots, a hood with a lamp, a shelf of jars, spoons on hooks.
   { const {min: a, max: b} = P.solids.find((q) => q.id === 'camp_stove');
     B.box(['teal', {tint: 1.5}], [a[0], FLOOR, a[2]], [b[0], 0.86, b[2]], {cut: 0.015, grid: 0.4}); B.box('steel', [a[0] - 0.03, 0.86, a[2] - 0.03], [b[0], 0.9, b[2] + 0.03], {cut: 0.01, grid: 0.3});
+    B.steam([-6.74, 1.2, -21.9], {h: 0.6, r: 0.26, n: 9, k: 0.12}); B.steam([-6.74, 1.26, -20.2], {h: 0.7, r: 0.3, n: 9, k: 0.12});
     for (const [z, rr, h, m] of [[-21.9, 0.16, 0.24, 'steel'], [-21.3, 0.13, 0.15, ['orange', {tint: 0.8}]], [-20.2, 0.19, 0.3, 'steel']]) { B.lathe(m, [-6.74, 0.9, z], [[0.001, 0.0], [rr, 0], [rr, h], [rr * 1.04, h + 0.012]], {n: 20}); B.lathe(m, [-6.74, 0.9 + h, z], [[rr * 1.0, 0.012], [rr * 0.6, 0.05], [0.02, 0.06], [0.02, 0.09], [0.001, 0.095]], {n: 20}); B.box('heat', [-6.9, 0.895, z - 0.13], [-6.58, 0.903, z + 0.13], {cut: 0}); }
     B.box('steel', [-6.98, 1.95, -22.1], [-6.4, 2.12, -19.9], {cut: 0.03, grid: 0.5}); B.box('steel', [-6.75, 2.1, -21.3], [-6.4, r.max[1], -20.7], {cut: 0.03}); B.lamp('warm', [-6.86, 1.93, -21.9], [-6.66, 1.945, -20.1], {power: 70, cut: 0});
     B.box(['wood', {tint: 1.1}], [-6.62, 1.44, -22.2], [-6.4, 1.48, -19.8], {cut: 0.006}); facing(B, [-6.4, 1.48, -21], 90, () => clutter(B, 2.3, 0, 0.2, {seed: 31, kinds: ['jar', 'jar', 'tin'], fill: 0.95})); B.tube('steel', [-6.44, 1.3, -22.1], [-6.44, 1.3, -19.9], 0.008, {n: 6}); for (let i = 0; i < 7; i++) { const z = -22 + i * 0.3; B.tube('steel', [-6.47, 1.3, z], [-6.47, 1.06, z], 0.006, {n: 5}); B.ball(i % 2 ? 'steel' : ['wood', {}], [-6.47, 1.03, z], [0.012, 0.04, 0.03], {n: 7, rows: 5}); } }
