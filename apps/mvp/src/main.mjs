@@ -167,7 +167,7 @@ function frame(dt, {render = true} = {}) {
   if (g.seated && !lastSeated) game.onSat();
   lastSeated = g.seated;
   if (render) draw(dt);
-  else { game.updateDevices(dt); wrist.update(game.camera().q, dt); }
+  else { game.updateDevices(dt); wrist.update(game.camera().q, dt); work.animate(dt); }
 }
 function draw(dt, budget = 0) {
   const cam = game.camera();

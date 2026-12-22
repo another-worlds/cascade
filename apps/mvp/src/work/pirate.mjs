@@ -4,8 +4,9 @@
 // devices: the drop-out, the hail on the right MFD, the hits on the visor,
 // the contact on the radar. The fight itself lives in the core.
 import * as THREE from 'three';
-import {sub, dist, norm, qrot} from '../game/math.mjs';
+import {sub, dist, norm, qrot, qunrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
+import {EYE} from '../ship.mjs';
 
 const PART_RU = {shield: 'щит', power_block: 'силовой блок', hull: 'корпус'};
 
@@ -66,6 +67,83 @@ export function buildPirateShip() {
   return {group: g, lights, ring};
 }
 
+/**
+ * The contact marker: a device element drawn on the canopy glass, like the
+ * quantum diamond (1 m in front of the eye, ship-local): four red corner
+ * brackets round the hostile contact and its distance in small text beside
+ * them (digits about 21 px tall on a 1080-line frame at fov 75°). At the edge of
+ * the glass (more than 24° off the nose) the brackets stop at the edge.
+ */
+export function makeContactMarker() {
+  const group = new THREE.Group();
+  group.name = 'contact-marker';
+  const red = new THREE.Color(0xff4b4b);
+  const mat = new THREE.MeshBasicMaterial({color: red, toneMapped: false, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false});
+  // Brackets: a 44 mm square (≈ 31 px at 1 m), arms 12 mm, 2.6 mm thick.
+  const h = 0.022, arm = 0.012, w = 0.0026;
+  const bar = (bw, bh, x, y) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
+    m.position.set(x, y, 0);
+    m.renderOrder = 6; m.frustumCulled = false;
+    group.add(m);
+  };
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    bar(arm, w, sx * (h - arm / 2), sy * (h - w / 2));
+    bar(w, arm, sx * (h - w / 2), sy * (h - arm / 2));
+  }
+  // The distance: a canvas on a small plane right of the brackets.
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 64;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.0475), new THREE.MeshBasicMaterial({map: tex, toneMapped: false, transparent: true, depthWrite: false, side: THREE.DoubleSide}));
+  label.position.set(h + 0.008 + 0.095, 0, 0);
+  label.renderOrder = 6; label.frustumCulled = false;
+  group.add(label);
+  let shown = '';
+  const write = (t) => {
+    if (t === shown) return;
+    shown = t;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.font = '700 44px Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
+    c.textBaseline = 'middle';
+    c.lineWidth = 6; c.strokeStyle = 'rgba(10,4,4,0.75)'; c.lineJoin = 'round';
+    c.strokeText(t, 6, 34);
+    c.fillStyle = '#ff6a5e';
+    c.fillText(t, 6, 34);
+    tex.needsUpdate = true;
+  };
+  const z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4();
+  group.visible = false;
+  return {
+    group,
+    /** Show toward ship-local direction `dir` from the eye; `text` beside it. */
+    show(dir, text) {
+      const max = 24 * Math.PI / 180;
+      let d = norm(dir);
+      const ang = Math.acos(Math.max(-1, Math.min(1, -d[2])));
+      let edge = false;
+      if (ang > max) {
+        const side = norm([d[0], d[1], 1e-9]);
+        d = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
+        edge = true;
+      }
+      group.position.set(EYE[0] + d[0], EYE[1] + d[1], EYE[2] + d[2]);
+      z.set(-d[0], -d[1], -d[2]);
+      x.crossVectors(up, z).normalize();
+      y.crossVectors(z, x);
+      group.quaternion.setFromRotationMatrix(m4.makeBasis(x, y, z));
+      mat.opacity = edge ? 0.65 : 0.95;
+      write(text);
+      group.visible = true;
+    },
+    hide() { group.visible = false; },
+    get text() { return shown; },
+  };
+}
+
 export function createPirates(W) {
   const {view, game, core} = W;
   const g = game.g;
@@ -75,8 +153,10 @@ export function createPirates(W) {
   const boltGeo = new THREE.CylinderGeometry(0.5, 0.5, 14, 8);
   const boltMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0xff3a6a).multiplyScalar(4)});
   const bolts = new Map();
-  const P = {list: [], interruptions: 0, lastHit: null, caught: false, hits: 0};
+  const P = {list: [], interruptions: 0, lastHit: null, caught: false, hits: 0, contact: null};
   W.pirates = P;
+  const contact = makeContactMarker();
+  view.ship.group.add(contact.group);
 
   function step() {
     try { P.list = JSON.parse(core.pirates()).pirates ?? []; } catch { P.list = []; }
@@ -136,6 +216,20 @@ export function createPirates(W) {
       }
     }
     for (const [id, m] of bolts) if (!seen.has(id)) { root.remove(m); bolts.delete(id); }
+    // The contact marker on the canopy for the pilot in the seat.
+    const S = game.ship;
+    const p = P.list.find((x) => x.state !== 'idle' && x.state !== 'gone');
+    if (p && g.seated && S.mode !== MODE.travel && dist(p.pos, S.pos) < 60_000) {
+      const eyeSys = [S.pos[0], S.pos[1], S.pos[2]];
+      const e = qrot(S.q, EYE);
+      eyeSys[0] += e[0]; eyeSys[1] += e[1]; eyeSys[2] += e[2];
+      const d = dist(p.pos, eyeSys);
+      contact.show(qunrot(S.q, sub(p.pos, eyeSys)), W.fmtDist(d));
+      P.contact = {distance: d, text: contact.text};
+    } else {
+      contact.hide();
+      P.contact = null;
+    }
   }
 
   /** Data for the devices: the hail, the radar contact. */

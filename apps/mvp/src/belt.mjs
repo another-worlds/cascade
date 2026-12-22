@@ -387,6 +387,9 @@ export function createBelt(world, opts = {}) {
     const counts = meshes.map((l) => l.map(() => 0));
     let nb = 0;
     for (const rk of rocks) {
+      // A burst or fractured rock is gone: its fragments are drawn by the
+      // mining module (work/mining.mjs), the rock itself not at all.
+      if (rk.state === 'burst' || rk.state === 'fractured') continue;
       const h = hashStr(rk.id);
       const rr = rng(h);
       const s = h % SHAPES;
@@ -401,8 +404,7 @@ export function createBelt(world, opts = {}) {
       if (i >= cap) continue;
       e.set(rr() * 6.283, rr() * 6.283, rr() * 6.283);
       q.setFromEuler(e);
-      const st = rk.state === 'burst' ? 0.0001 : rk.state === 'fractured' ? 0.9 : 1;
-      sc.setScalar(rk.radius * st);
+      sc.setScalar(rk.radius);
       tp.set(dx, dy, dz);
       mtx.compose(tp, q, sc);
       m.setMatrixAt(i, mtx);

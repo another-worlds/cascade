@@ -1,0 +1,27 @@
+# Финальные кадры: route
+
+Status: final pictures of the MVP Duet build, Full HD from headless Chromium (SwiftShader). Index: [../README.md](../README.md).
+
+- [01-spawn-embankment.jpg](01-spawn-embankment.jpg)
+- [02-embankment-ship.jpg](02-embankment-ship.jpg)
+- [03-stair-foot.jpg](03-stair-foot.jpg)
+- [04-cockpit-city.jpg](04-cockpit-city.jpg)
+- [05-river-fork-2km.jpg](05-river-fork-2km.jpg)
+- [06-qt-to-station-travel.jpg](06-qt-to-station-travel.jpg)
+- [07-qt-station-exit-facing.jpg](07-qt-station-exit-facing.jpg)
+- [08-station-arrival-5km.jpg](08-station-arrival-5km.jpg)
+- [09-station-approach.jpg](09-station-approach.jpg)
+- [10-station-deck.jpg](10-station-deck.jpg)
+- [11-station-deck-ship.jpg](11-station-deck-ship.jpg)
+- [12-wristband-station.jpg](12-wristband-station.jpg)
+- [13-qt-moon-spool.jpg](13-qt-moon-spool.jpg)
+- [14-qt-moon-calibration.jpg](14-qt-moon-calibration.jpg)
+- [15-qt-moon-travel.jpg](15-qt-moon-travel.jpg)
+- [16-qt-moon-arrival.jpg](16-qt-moon-arrival.jpg)
+- [17-marker-light.jpg](17-marker-light.jpg)
+- [18-marker-light-after-50km.jpg](18-marker-light-after-50km.jpg)
+- [19-qt-city-travel.jpg](19-qt-city-travel.jpg)
+- [20-city-approach-30km.jpg](20-city-approach-30km.jpg)
+- [21-city-descent-1500m.jpg](21-city-descent-1500m.jpg)
+- [22-city-walked-out.jpg](22-city-walked-out.jpg)
+- [route.json](route.json)

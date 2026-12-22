@@ -1312,3 +1312,113 @@ fn the_lift_is_worked_from_its_post_and_a_scan_can_be_stopped() {
     assert!(!w.belt.get("field_0").unwrap().scanned);
     assert_eq!(w.econ.money_sum(), 0);
 }
+
+/// WORLD-2 near the ground: a take-off with the nose pitched up swings the
+/// tail into the ground, and the contact must not push the ship further in
+/// one frame than its speed allows (|Δpos| ≤ v·Δt, the page's check).
+#[test]
+fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
+    let mut contacts = 0;
+    // (seconds straight up first, up thrust, pitch, forward, roll, frame time)
+    for (lift, up, pitch, fwd, roll, dt) in [
+        (0.4, 0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.6, 0.0, 1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.8, 0.1, 1.0, -0.3, 0.0, 1.0 / 60.0),
+        (0.5, 0.0, -1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.6, 0.0, 1.0, 0.0, 1.0, 1.0 / 30.0),
+        (0.5, 0.0, 0.7, 0.0, 0.0, 1.0 / 144.0),
+        (1.0, -0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
+    ] {
+        let mut w = world();
+        let mut prev_pos = w.ship.pos;
+        let mut prev_v = len(w.ship.vel);
+        let mut worst: f64 = 0.0;
+        let n = (6.0 / dt) as usize;
+        for i in 0..n {
+            let t = i as f64 * dt;
+            let input = if t < lift {
+                [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+            } else {
+                [0.0, up, fwd, pitch, 0.0, roll, 0.0, 1.0, 0.0]
+            };
+            let wear = w.ship.component("hull").unwrap().history.len();
+            w.step(&input, dt);
+            if w.ship.component("hull").unwrap().history.len() > wear {
+                contacts += 1;
+            }
+            let v = len(w.ship.vel);
+            let d = dist(w.ship.pos, prev_pos);
+            let bound = prev_v.max(v) * 1.02 * dt + 0.06;
+            worst = worst.max(d / bound);
+            assert!(
+                d <= bound,
+                "lift {lift} pitch {pitch} roll {roll} dt {dt}: frame {i} moved {d:.3} m, bound {bound:.3} m (speed {prev_v:.2} → {v:.2}), mode {:?}",
+                w.ship.mode
+            );
+            prev_pos = w.ship.pos;
+            prev_v = v;
+        }
+        assert!(worst < 1.0);
+    }
+    // The cases do hit the ground (the old position push broke the first).
+    assert!(contacts > 0, "no contact");
+}
+
+/// As Star Citizen's drive, the jump ends facing the destination: the ship
+/// turns smoothly over the end of the braking (no jump of the pose), and an
+/// interdicted jump keeps the travel direction.
+#[test]
+fn a_quantum_exit_faces_the_destination_after_a_smooth_turn() {
+    // From above the city to the main station, and from below the moon to
+    // the belt station (the travel direction points away from both).
+    for (dest, from, dt) in [
+        ("station", [0.0, 1.1e6, 0.0], 1.0 / 60.0),
+        ("belt_station", [0.0, 59.0e6, 0.0], 1.0 / 30.0),
+    ] {
+        let mut w = world();
+        let sel = w
+            .destinations
+            .iter()
+            .find(|d| d.id == dest)
+            .unwrap()
+            .clone();
+        let face = w.places.get(dest).unwrap().frame.origin;
+        let dir = norm(sub(sel.pos, from));
+        let side = if dir[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 0.0, 1.0]
+        };
+        w.put_in_space(from, dir, side);
+        let start_dot = dot(dir, norm(sub(face, sel.pos)));
+        assert!(start_dot < 0.5, "{dest}: already facing it ({start_dot})");
+        assert_eq!(w.qt_select(dest)["ok"], true);
+        assert_eq!(w.qt_engage()["ok"], true);
+        let mut prev = w.ship.forward();
+        let mut worst: f64 = 0.0;
+        let mut travelling = false;
+        for _ in 0..((60.0 / dt) as usize) {
+            w.step(&IDLE, dt);
+            let f = w.ship.forward();
+            if w.ship.mode == Mode::QtTravel || travelling {
+                worst = worst.max(dot(f, prev).clamp(-1.0, 1.0).acos());
+            }
+            travelling = w.ship.mode == Mode::QtTravel;
+            prev = f;
+            if w.qt.log.iter().any(|l| l.phase == "Г") {
+                break;
+            }
+        }
+        assert_eq!(w.ship.mode, Mode::Flight, "{dest}");
+        assert!(dist(w.ship.pos, sel.pos) < 1e-3);
+        let to_face = norm(sub(face, w.ship.pos));
+        let c = dot(w.ship.forward(), to_face);
+        assert!(c > 0.9999, "{dest}: faces {c}");
+        // The turn is smooth: no frame turns the nose more than ~9°.
+        assert!(worst < 0.16, "{dest}: a frame turned {worst} rad");
+    }
+    // Caught by a field: the nose stays on the travel line.
+    let w = to_moon(1.0 / 60.0, Some([0.0, 30.0e6, 15_000.0]));
+    assert_eq!(w.qt.interruptions.len(), 1);
+    assert!(dot(w.ship.forward(), [0.0, 1.0, 0.0]) > 0.9999);
+}

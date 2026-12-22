@@ -14,6 +14,8 @@ const M = {
   yellow: new THREE.MeshStandardMaterial({color: 0xf2c230, roughness: 0.5, metalness: 0.1}),
   glow: new THREE.MeshStandardMaterial({color: 0x4fd6ff, emissive: 0x4fd6ff, emissiveIntensity: 1.4}),
   copper: new THREE.MeshStandardMaterial({color: 0xc07a45, roughness: 0.35, metalness: 0.8}),
+  // A lamp's face: glows warm, unlit.
+  lampWarm: new THREE.MeshBasicMaterial({color: new THREE.Color(0xfff0d0).multiplyScalar(2.2)}),
 };
 const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
 const cyl = (r, h, m, n = 16) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, n), m);
@@ -72,6 +74,17 @@ export function buildBench(t) {
   const gl = box(0.02, 0.12, 0.08, M.graphite); gl.position.set(-0.06, -0.04, 0); grip.add(gl);
   const gr = gl.clone(); gr.position.x = 0.06; grip.add(gr);
   const lamp = box(0.04, 0.02, 0.04, M.glow); lamp.position.set(0, 0.04, 0); grip.add(lamp);
+  // A warm work light over the bench: a lamp head on a post at the back,
+  // its face glowing, and a spot that lights the cradle.
+  const post = box(0.05, 1.25, 0.05, M.graphite); post.position.set(-0.55, 1.5, -0.32); g.add(post);
+  const boom = box(0.05, 0.05, 0.42, M.graphite); boom.position.set(-0.55, 2.1, -0.13); g.add(boom);
+  const head = box(0.5, 0.07, 0.2, M.graphite); head.position.set(-0.3, 2.06, 0.05); g.add(head);
+  const face = box(0.46, 0.012, 0.16, M.lampWarm); face.position.set(-0.3, 2.02, 0.05); g.add(face);
+  const spot = new THREE.SpotLight(0xffd9a8, 26, 6, 0.75, 0.55, 2);
+  spot.position.set(-0.3, 2.0, 0.05);
+  spot.target.position.set(0, 0.9, 0);
+  g.add(spot, spot.target);
+  const fill = new THREE.PointLight(0xffe2bd, 6, 5, 2); fill.position.set(0, 1.7, 0.6); g.add(fill);
   const placed = new THREE.Group(); g.add(placed);
   const holding = new THREE.Group(); g.add(holding);
   let shown = '';
@@ -118,7 +131,11 @@ export function buildHatch(ship) {
   g.add(frame);
   const hinge = new THREE.Group(); hinge.position.set(4.73, 0.31, 1.0); g.add(hinge);
   const door = box(0.03, 0.58, 0.7, M.panel); door.position.set(0, -0.29, 0); hinge.add(door);
-  const mark = box(0.01, 0.12, 0.12, M.yellow); mark.position.set(0.02, -0.29, 0); hinge.add(mark);
+  const mark = box(0.01, 0.12, 0.12, M.yellow); mark.position.set(0.02, -0.29, -0.18); hinge.add(mark);
+  const handle = box(0.04, 0.06, 0.16, M.warm); handle.position.set(0.03, -0.5, 0.12); hinge.add(handle);
+  // The sides of the opening, seen when the door is up.
+  for (const z of [-0.36, 0.36]) { const w = box(0.34, 0.6, 0.02, M.graphite); w.position.set(4.47, 0, 1.0 + z); g.add(w); }
+  for (const y of [-0.3, 0.3]) { const w = box(0.34, 0.02, 0.72, M.graphite); w.position.set(4.47, y, 1.0); g.add(w); }
   // The block: 0.5 × 0.4 × 0.3 m, graphite with a yellow band and a lamp.
   const block = new THREE.Group();
   const bb = box(0.3, 0.4, 0.5, M.graphite); block.add(bb);
@@ -149,7 +166,7 @@ export function buildHatch(ship) {
       const wantSlide = s.installed ? 0 : 1;
       slide += Math.max(-dt * 1.5, Math.min(dt * 1.5, wantSlide - slide));
       block.visible = s.installed || slide < 0.98;
-      block.position.set(4.35 + 0.95 * slide, 0, 1.0);
+      block.position.set(4.5 + 0.83 * slide, 0, 1.0);
       oldBlock.visible = !!s.oldOnStand && !s.installed ? slide > 0.95 : !!s.oldOnStand;
       newBlock.visible = !!s.newOnStand && !s.installed;
       stand.visible = !!s.landed;

@@ -108,14 +108,25 @@ export function createView(world, places, opts = {}) {
     // Light: the sun's colour where the eyes are, the sky's fill by daylight.
     const T = atmo.sunTransmittanceAt(cameraWorld);
     const vis = atmo.sunVisible ?? 1;
-    sun.color.setRGB(T[0], T[1], T[2]);
-    sun.intensity = 3.2 * vis;
+    // Low in the planet's air (the city and its approach) the light is
+    // softer: a weaker sun and a warmer, fuller sky fill, so the light
+    // paving and white walls do not burn out (1 under 2 km, 0 above 25 km).
+    const alt = Math.hypot(cameraWorld[0], cameraWorld[1], cameraWorld[2]) - R_P;
+    const low = 1 - Math.max(0, Math.min(1, (alt - 2_000) / 23_000));
+    sun.color.setRGB(T[0], T[1] * (1 - 0.04 * low), T[2] * (1 - 0.1 * low));
+    sun.intensity = 3.2 * vis * (1 - 0.4 * low);
     const day = atmo.skyBrightness ?? 0;
     const up = norm(cameraWorld);
     hemi.position.set(up[0], up[1], up[2]);
-    hemi.intensity = 0.75 * day;
+    hemi.color.copy(HEMI_SKY).lerp(HEMI_SKY_WARM, low);
+    hemi.groundColor.copy(HEMI_GROUND).lerp(HEMI_GROUND_WARM, low);
+    hemi.intensity = (0.75 + 0.2 * low) * day;
+    // The ground of the planet (its own shader) follows the same softening.
+    planet.material.uniforms.uLocalSun.value = 1 - 0.4 * low;
+    planet.material.uniforms.uLocalAmb.value.set(1 + 0.9 * low, 1 + 0.45 * low, 1 - 0.1 * low);
     ambient.intensity = 0.1 + 0.05 * (1 - day);
-    scene.environmentIntensity = 0.22 + 0.33 * day;
+    // The room-light reflections light every floor from above: much less of them in the city.
+    scene.environmentIntensity = (0.22 + 0.33 * day) * (1 - 0.5 * low);
   }
 
   function updateSky(cameraWorld, terrainBudget) {
@@ -145,6 +156,10 @@ export function createView(world, places, opts = {}) {
     },
   };
 }
+
+// The sky fill's colours: cool in space and high up, warm in the city.
+const HEMI_SKY = new THREE.Color(0xbcd6ff), HEMI_SKY_WARM = new THREE.Color(0xf2e2cc);
+const HEMI_GROUND = new THREE.Color(0x5a5a4a), HEMI_GROUND_WARM = new THREE.Color(0x6e604c);
 
 /** The selected quantum target as a magenta diamond on the canopy glass. */
 function makeMarker() {

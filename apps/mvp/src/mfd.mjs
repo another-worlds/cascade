@@ -418,7 +418,15 @@ export function drawRadar(ctx, w, h, d = {}) {
       c.fillStyle = colors[b.kind] ?? COL.white;
       c.globalAlpha = out ? 0.6 : 1;
       if (b.kind === 'rock') c.fillRect(px - 5, py - 5, 10, 10);
-      else {
+      else if (b.kind === 'hostile') {
+        // A hostile contact: a red diamond in a ring, larger than the rest.
+        c.beginPath();
+        c.moveTo(px, py - 10); c.lineTo(px + 10, py); c.lineTo(px, py + 10); c.lineTo(px - 10, py);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = colors.hostile; c.lineWidth = 3;
+        c.beginPath(); c.arc(px, py, 17, 0, Math.PI * 2); c.stroke();
+      } else {
         c.beginPath();
         c.arc(px, py, 7, 0, Math.PI * 2);
         c.fill();

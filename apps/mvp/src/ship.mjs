@@ -92,6 +92,8 @@ function makeMaterials() {
     inner: std(0x8f8d89, 0.72, 0.03),
     innerBack: std(0x8f8d89, 0.72, 0.03, {side: THREE.BackSide}),
     graphite: std(0x272c31, 0.62, 0.12),
+    // The inside of an opening (the service hatch): nearly black, matte.
+    recess: std(0x0b0d0f, 0.95, 0.0),
     floor: std(0x454b51, 0.85, 0.05),
     // Canopy: tinted from outside, nearly clear from inside (two meshes).
     glass: new THREE.MeshStandardMaterial({color: 0x23323d, roughness: 0.08, metalness: 0.35,
@@ -466,13 +468,15 @@ export function buildShip(opts = {}) {
   // Service hatch of the power block on the starboard pod (core SERVICE_HATCH).
   {
     const [hx, hy, hz] = SERVICE_HATCH;
-    st.box('graphite', [hx + 0.06, hy, hz], [0.04, 0.62, 0.82], 0.01);
+    // Only the opening is fixed: a dark recess in the pod's face and an
+    // orange frame round it. The door itself and the block behind it are
+    // live parts (work/props.mjs buildHatch), so the door really opens.
+    st.box('recess', [hx + 0.012, hy, hz], [0.024, 0.6, 0.74], 0.004);
     st.span('accent', [hx + 0.05, hy + 0.33, hz - 0.45], [hx + 0.09, hy + 0.37, hz + 0.45]);
     st.span('accent', [hx + 0.05, hy - 0.37, hz - 0.45], [hx + 0.09, hy - 0.33, hz + 0.45]);
     st.span('accent', [hx + 0.05, hy - 0.33, hz - 0.45], [hx + 0.09, hy + 0.33, hz - 0.41]);
     st.span('accent', [hx + 0.05, hy - 0.33, hz + 0.41], [hx + 0.09, hy + 0.33, hz + 0.45]);
-    st.span('metal', [hx + 0.08, hy - 0.04, hz + 0.18], [hx + 0.12, hy + 0.04, hz + 0.32], 0.01);
-    st.box('hatchLamp', [hx + 0.08, hy + 0.24, hz - 0.3], [0.03, 0.04, 0.04], 0.005);
+    st.box('hatchLamp', [hx + 0.08, hy + 0.3, hz - 0.56], [0.03, 0.05, 0.05], 0.005);
   }
 
   // ---- dorsal: radiator fins over the bay and a sensor mast.

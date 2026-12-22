@@ -11,6 +11,7 @@ import {once} from 'node:events';
 import {readFile} from 'node:fs/promises';
 import {resolve, sep, extname} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {existsSync} from 'node:fs';
 
 const args = process.argv.slice(2);
 const [build, page, out] = args.filter((a) => !a.startsWith('--'));
@@ -19,9 +20,12 @@ const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) =>
   return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)];
 }));
 const shots = args.filter((a) => a.startsWith('--shot=')).map((a) => a.slice(7).split(':'));
+// Playwright: $PLAYWRIGHT, the cloud's copy, or the package installed next to
+// the app (npm install --no-save playwright). Chromium: $CHROME, the cloud's
+// binary, or Playwright's own (npx playwright install chromium).
 const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? '/tmp/chromium';
-const {chromium} = await import(pathToFileURL(resolve(pw)).href);
+const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
+const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
 const root = resolve(build);
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png'};
 const server = createServer(async (req, res) => {

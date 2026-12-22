@@ -446,7 +446,10 @@ export function createGame({core, places, view, devices, settings, params}) {
       b = '1 — мультитул · Tab — браслет · Esc — меню';
     }
     devices.visor.set(a, b);
-    devices.visor.seated(g.seated || g.anim?.kind === 'sit');
+    const inSeat = g.seated || g.anim?.kind === 'sit';
+    devices.visor.seated(inSeat);
+    // Never over a screen: looking down at the MFDs fades the lines out.
+    devices.visor.fade(inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1);
 
     // Quantum marker on the canopy.
     const d = g.dests[g.sel];

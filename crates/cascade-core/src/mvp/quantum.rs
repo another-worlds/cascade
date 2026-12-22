@@ -12,7 +12,8 @@
 use super::World;
 use super::beacons::{MIN_JUMP, path_blocked, start_blocked};
 use super::flight::{Input, Mode, SUBSTEP};
-use super::math::{Quat, V3, dist, dot, mad, norm, scale, sub};
+use super::math::{Quat, V3, cross, dist, dot, len, mad, norm, scale, smoothstep, sub};
+use super::terrain::bodies;
 use serde::Serialize;
 
 /// Spool time, seconds; a power block below 60 adds [`WEAK_SPOOL_EXTRA`].
@@ -32,6 +33,10 @@ pub const FUEL_G_PER_KM: i64 = 1;
 pub const FIELD_RADIUS: f64 = 20_000.0;
 /// The arc over which an interdicted jump winds down, metres.
 pub const WIND_DOWN: f64 = 16_000.0;
+/// The exit turn toward the destination takes the end of the braking: the
+/// braking time, but no less than this and no more than twice this, seconds
+/// (a jump shorter than that turns over all of its travel).
+pub const EXIT_TURN_S: f64 = 2.0;
 /// A field catches a ship only this fast or faster, m/s (1 000 km/s).
 pub const CATCH_SPEED: f64 = 1_000_000.0;
 
@@ -68,6 +73,10 @@ impl Profile {
                 t_cruise: 0.0,
             }
         }
+    }
+    /// The braking time at the end, seconds.
+    pub fn braking(&self) -> f64 {
+        self.t_acc
     }
     /// Travel time, seconds.
     pub fn total(&self) -> f64 {
@@ -164,6 +173,27 @@ struct Travel {
     t: f64,
     s: f64,
     wind: Option<Wind>,
+    /// The exit turn toward the destination: the ship's pose at the start,
+    /// the system axis and angle of the turn, and the travel time it starts.
+    q0: Quat,
+    turn_axis: V3,
+    turn_angle: f64,
+    turn_from: f64,
+}
+
+impl Travel {
+    /// The ship's pose at travel time `t`: the start pose, turned smoothly
+    /// toward the destination over the end of the braking.
+    fn pose(&self, t: f64) -> Quat {
+        let k = if self.turn_from < self.prof.total() {
+            smoothstep(self.turn_from, self.prof.total(), t)
+        } else {
+            1.0
+        };
+        Quat::axis_angle(self.turn_axis, self.turn_angle * k)
+            .compose(self.q0)
+            .normalized()
+    }
 }
 
 /// The selected destination.
@@ -172,6 +202,10 @@ pub struct Selected {
     pub id: String,
     pub name: String,
     pub to: V3,
+    /// What the ship faces when the drive lets it go: the place's origin or
+    /// the beacon's body centre (as Star Citizen's drive exits facing the
+    /// destination).
+    pub face: V3,
 }
 
 /// The quantum drive's state.
@@ -281,10 +315,16 @@ impl World {
         let distance = dist(self.ship.pos, d.pos);
         let refusal = self.qt_refusal(d.pos);
         let eta = self.spool_time() + CALIBRATE_S + Profile::new(distance).total();
+        let face = match (&d.place, d.body) {
+            (Some(p), _) => self.places.get(p).map_or(d.pos, |p| p.frame.origin),
+            (None, Some(b)) => bodies()[b].center,
+            _ => d.pos,
+        };
         self.qt.selected = Some(Selected {
             id: d.id.clone(),
             name: d.name.clone(),
             to: d.pos,
+            face,
         });
         let mut v = serde_json::json!({
             "ok": refusal.is_none(), "dest": d.id, "name": d.name,
@@ -449,14 +489,38 @@ impl World {
         self.ship.q = Quat::look(dir, self.ship.up());
         self.ship.w = [0.0; 3];
         self.ship.vel = [0.0; 3];
+        // The exit turn: the shortest turn from the travel direction to the
+        // destination, about the ship's up when they are opposite.
+        let prof = Profile::new(d);
+        let to_face = sub(sel.face, sel.to);
+        let (turn_axis, turn_angle) = if len(to_face) < 1.0 {
+            ([0.0, 1.0, 0.0], 0.0)
+        } else {
+            let f1 = norm(to_face);
+            let angle = dot(dir, f1).clamp(-1.0, 1.0).acos();
+            let c = cross(dir, f1);
+            if len(c) > 1e-6 {
+                (norm(c), angle)
+            } else if angle > 1.0 {
+                (self.ship.up(), angle)
+            } else {
+                ([0.0, 1.0, 0.0], 0.0)
+            }
+        };
+        let total = prof.total();
+        let turn_from = (total - prof.braking().clamp(EXIT_TURN_S, 2.0 * EXIT_TURN_S)).max(0.0);
         self.qt.travel = Some(Travel {
             from,
             dir,
             to: sel.to,
-            prof: Profile::new(d),
+            prof,
             t: 0.0,
             s: 0.0,
             wind: None,
+            q0: self.ship.q,
+            turn_axis,
+            turn_angle,
+            turn_from,
         });
         self.ship.mode = Mode::QtTravel;
         let t = self.t;
@@ -527,6 +591,7 @@ impl World {
             }
             self.ship.pos = mad(tr.from, tr.dir, tr.s);
             self.ship.vel = scale(tr.dir, tr.prof.v(t1));
+            self.ship.q = tr.pose(t1);
             self.qt.travel = Some(tr);
             return used;
         }
@@ -572,6 +637,10 @@ impl World {
     fn finish_travel(&mut self, tr: &Travel, caught: Option<(u32, f64, f64)>) {
         let end = mad(tr.from, tr.dir, tr.s);
         self.ship.pos = if caught.is_none() { tr.to } else { end };
+        if caught.is_none() {
+            // The turn ends with the braking: the ship faces the destination.
+            self.ship.q = tr.pose(tr.prof.total());
+        }
         self.ship.vel = [0.0; 3];
         self.ship.w = [0.0; 3];
         self.ship.mode = Mode::Flight;

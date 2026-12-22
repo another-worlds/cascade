@@ -193,6 +193,8 @@ uniform vec3 uBodyC;
 uniform float uOwnAir;
 uniform vec3 uCamMod;      // camera position modulo 1024 m (system frame)
 uniform float uDebug;      // 1: albedo only, 2: shading only
+uniform float uLocalSun;   // the sun's share where the eyes are (softer in the city)
+uniform vec3 uLocalAmb;    // the sky fill's tint there (warmer in the city)
 uniform float uPxK;        // pixels per radian of the view (lines / 2 tan(fov/2))
 varying vec3 vCol;
 varying vec4 vSurf;
@@ -309,9 +311,9 @@ void main() {
       N = normalize(mix(N, wn, water));
     }
     float ndl = max(dot(N, L), 0.0);
-    vec3 sunL = uSunE * vSunT * vShadow;
+    vec3 sunL = uSunE * vSunT * vShadow * uLocalSun;
     float day = smoothstep(-0.25, 0.35, muS);
-    vec3 amb = uSunE * vec3(0.040, 0.062, 0.105) * day * (0.55 + 0.45 * dot(N, up));
+    vec3 amb = uSunE * vec3(0.040, 0.062, 0.105) * uLocalAmb * day * (0.55 + 0.45 * dot(N, up));
     col = alb * (sunL * ndl + amb) / PI;
     if (water > 0.0) {
       vec3 H = normalize(L + V);
@@ -410,6 +412,8 @@ export function createBody(world, bodyId, opts = {}) {
     uCamMod: {value: new THREE.Vector3()},
     uDebug: {value: opts.debug ?? 0},
     uPxK: {value: 935},
+    uLocalSun: {value: 1},
+    uLocalAmb: {value: new THREE.Vector3(1, 1, 1)},
   };
   const material = new THREE.ShaderMaterial({
     uniforms,

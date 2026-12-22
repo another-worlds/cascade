@@ -33,8 +33,16 @@ export function createVisor() {
       l2.textContent = b;
     },
     get lines() { return shown.slice(); },
-    /** In the seat the lines sit just above the dash, clear of the MFDs. */
-    seated(v) { lines.style.bottom = v ? '38vh' : '42px'; },
+    /**
+     * In the seat the lines sit at the top of the canopy glass, far from the
+     * MFDs below; on foot at the bottom of the view.
+     */
+    seated(v) {
+      if (v) Object.assign(lines.style, {top: '11vh', bottom: 'auto'});
+      else Object.assign(lines.style, {top: 'auto', bottom: '42px'});
+    },
+    /** Fade the lines (0..1): in the seat they fade out as the gaze goes down to the screens. */
+    fade(k) { lines.style.opacity = String(Math.max(0, Math.min(1, k))); },
     dot(v) { dot.style.display = v ? '' : 'none'; },
   };
 }

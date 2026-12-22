@@ -19,6 +19,7 @@ import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {existsSync} from 'node:fs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -28,9 +29,12 @@ const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) =>
 }));
 if (!build || !outDir) { console.error('usage: node tools/route.mjs BUILD_DIR OUT_DIR'); process.exit(2); }
 const SHOTS = opt.shots !== '0';
+// Playwright: $PLAYWRIGHT, the cloud's copy, or the package installed next to
+// the app (npm install --no-save playwright). Chromium: $CHROME, the cloud's
+// binary, or Playwright's own (npx playwright install chromium).
 const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? '/tmp/chromium';
-const {chromium} = await import(pathToFileURL(resolve(pw)).href);
+const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
+const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -181,7 +185,7 @@ async function quantum(name, dest, shots = {}) {
 }
 
 phase('to-station', async () => {
-  await quantum('qt-station', 'station', {travel: 'qt-to-station-travel'});
+  await quantum('qt-station', 'station', {travel: 'qt-to-station-travel', arrive: 'qt-station-exit-facing'});
   await task('face-station', () => {
     const f = __mvp.game.g.frames.station;
     const S = __mvp.game.ship;

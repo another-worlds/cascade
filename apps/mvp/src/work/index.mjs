@@ -111,7 +111,7 @@ export function createWork({core, game, view, devices}) {
   }
   const hatch = buildHatch(view.ship);
   const hold = {key: null, t: 0, need: 0, done: false};
-  let removedAt = -1e9;
+  let removedAt = -1e9, removedItem = null;
 
   // ---- gaze targets of the hands (system frame): hatch, cargo button, bench
   function gaze() {
@@ -144,9 +144,9 @@ export function createWork({core, game, view, devices}) {
   }
   let target = null;
 
-  function storeHere(kind) {
+  function storeHere(kind, except = null) {
     const place = W.shipPlace();
-    return (W.st.items ?? []).find((i) => i.kind === kind && i.loc?.at === 'storage' && i.loc.place === place);
+    return (W.st.items ?? []).find((i) => i.kind === kind && i.id !== except && i.loc?.at === 'storage' && i.loc.place === place);
   }
 
   /** What the hatch offers now: {label, hold (s) | 0, run}. */
@@ -155,7 +155,7 @@ export function createWork({core, game, view, devices}) {
     const on = W.st.ship?.power_on;
     const p = add(game.ship.pos, qrot(game.ship.q, HATCH));
     if (pb?.installed && on) return {label: 'E — выключить питание у люка', hold: 0, run: () => W.act('power_off', {}, p, HAND)};
-    if (pb?.installed && !on) return {label: 'E — проверка · держать E — снять блок', hold: 1.2, tap: () => W.test(p), run: () => { const r = W.act('remove_power_block', {}, p, HAND); if (r.ok) { removedAt = g.t; W.toast(`Блок снят: износ ${r.health}`, 'на складе станции · история сохранена'); } return r; }};
+    if (pb?.installed && !on) return {label: 'E — проверка · держать E — снять блок', hold: 1.2, tap: () => W.test(p), run: () => { const r = W.act('remove_power_block', {}, p, HAND); if (r.ok) { removedAt = g.t; removedItem = r.item; W.toast(`Блок снят: износ ${r.health}`, 'на складе станции · история сохранена'); } return r; }};
     const spare = storeHere('power_block');
     if (spare) return {label: 'Держать E — поставить блок со склада', hold: 1.5, run: () => { const r = W.act('install_power_block', {item: spare.id}, p, HAND); if (r.ok) W.toast(`Блок установлен: ${r.health}`, 'E — проверка'); return r; }};
     return {label: 'Держать E — новый блок с установкой · 70 кр', hold: 1.5, run: () => { const r = W.act('install_power_block', {buy: true}, p, HAND); if (r.ok) W.toast(`Блок установлен: ${r.health}`, 'E — проверка'); return r; }};
@@ -260,10 +260,19 @@ export function createWork({core, game, view, devices}) {
     items.draw(camEye, camQ, dt);
     mining.draw(camEye);
     pirates.draw(camEye);
+    animate(dt);
+  }
+
+  /**
+   * The props' moving parts (the hatch door and block, the benches, the
+   * ship's cells and cargo door) follow world time, drawn or not, so a frame
+   * drawn after a run without drawing shows them where they are.
+   */
+  function animate(dt) {
     const S = game.ship;
     const pb = W.part('power_block');
     hatch.set({installed: !!pb?.installed, powerOn: !!W.st.ship?.power_on, landed: S.mode === MODE.landed,
-      oldOnStand: g.t - removedAt < 60 && S.mode === MODE.landed, newOnStand: !pb?.installed && !!storeHere('power_block')}, dt);
+      oldOnStand: g.t - removedAt < 60 && S.mode === MODE.landed, newOnStand: !pb?.installed && !!storeHere('power_block', g.t - removedAt < 60 ? removedItem : null)}, dt);
     for (const b of benches) {
       const crafts = (W.st.jobs?.bench ?? []).filter((c) => c.place === b.place);
       const craft = crafts.find((c) => !c.done) ?? crafts.filter((c) => c.done).pop();
@@ -437,5 +446,5 @@ export function createWork({core, game, view, devices}) {
     ], hint: 'Tab — браслет · 1–5 — страницы'};
   }
 
-  return {W, step, draw, press, release, wheel, prompt, mfd, wrist, gaze: () => target, items, terminals, mining, pirates, benches, hatch, hold, pendingCrates, hatchAction};
+  return {W, step, draw, animate, press, release, wheel, prompt, mfd, wrist, gaze: () => target, items, terminals, mining, pirates, benches, hatch, hold, pendingCrates, hatchAction};
 }

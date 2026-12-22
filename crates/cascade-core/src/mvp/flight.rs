@@ -70,6 +70,12 @@ pub const LAND_TILT_DEG: f64 = 15.0;
 pub const HIT_SPEED: f64 = 5.0;
 /// Restitution of a bounce.
 pub const BOUNCE: f64 = 0.3;
+/// Depenetration works by velocity, never by a jump of position (WORLD-2): a
+/// ship inside the ground or a solid gets an outward speed of its depth over
+/// this time, seconds…
+pub const DEPEN_TIME: f64 = 0.15;
+/// …but no more than this, m/s, so a deep contact resolves over a few frames.
+pub const DEPEN_SPEED: f64 = 6.0;
 
 /// What the ship is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -460,13 +466,20 @@ impl World {
         a_thr[2] = a_thr[2].clamp(-main, side);
         let a = add(s.q.rotate(a_thr), add(g, dr));
         s.vel = mad(s.vel, a, h);
+        let pos0 = s.pos;
         s.pos = mad(s.pos, s.vel, h);
+        let vel_free = s.vel;
         self.collide_pads();
         if self.ship.mode != Mode::Landed {
             self.collide_ground();
         }
         if self.ship.mode != Mode::Landed {
             self.collide_solids();
+        }
+        // A contact changed the velocity: the step is taken again with it, so
+        // the ship moves exactly its speed times the step (WORLD-2).
+        if self.ship.mode != Mode::Landed && self.ship.vel != vel_free {
+            self.ship.pos = mad(pos0, self.ship.vel, h);
         }
     }
 
@@ -522,14 +535,15 @@ impl World {
         self.ship.landed = on;
     }
 
-    /// A contact the ship cannot land on: bounce along `n` and wear by the speed.
-    fn bounce(&mut self, n: V3, push: f64, hard_landing: bool) {
+    /// A contact the ship cannot land on, `depth` metres deep along the
+    /// outward normal `n`: bounce and wear by the speed, and leave the contact
+    /// by velocity (an outward speed of the depth over [`DEPEN_TIME`], at most
+    /// [`DEPEN_SPEED`]); the caller takes the step again with that velocity.
+    fn bounce(&mut self, n: V3, depth: f64, hard_landing: bool) {
         let vn = dot(self.ship.vel, n);
-        self.ship.pos = mad(self.ship.pos, n, push);
+        let at = self.ship.pos;
         if vn < 0.0 {
-            self.ship.vel = mad(self.ship.vel, n, -(1.0 + BOUNCE) * vn);
             let speed = -vn;
-            let at = self.ship.pos;
             if hard_landing && speed >= LAND_SPEED {
                 self.record_wear("gear", 10, "жёсткая посадка", at);
                 self.record_wear("power_block", 5, "жёсткая посадка", at);
@@ -543,6 +557,10 @@ impl World {
                     at,
                 );
             }
+        }
+        let out = (BOUNCE * (-vn).max(0.0)).max((depth.max(0.0) / DEPEN_TIME).min(DEPEN_SPEED));
+        if vn < out {
+            self.ship.vel = mad(self.ship.vel, n, out - vn);
         }
     }
 

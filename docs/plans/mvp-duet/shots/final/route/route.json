@@ -1,0 +1,2010 @@
+{
+ "started": "2026-12-22T02:48:02.500Z",
+ "steps": [
+  {
+   "step": "phase",
+   "wall_s": 7.1,
+   "name": "start"
+  },
+  {
+   "step": "phase",
+   "wall_s": 28.6,
+   "name": "walk-to-ship"
+  },
+  {
+   "step": "embankment",
+   "wall_s": 29.3,
+   "t": 84.83,
+   "status": {
+    "kind": "walk",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 84.8,
+    "i": 5
+   },
+   "brief": {
+    "t": 84.83,
+    "frame": "city",
+    "seated": false,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     -124.84,
+     20,
+     -9.13
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 84.8,
+     "i": 5
+    }
+   }
+  },
+  {
+   "step": "to-stair",
+   "wall_s": 51.3,
+   "t": 8.08,
+   "status": {
+    "kind": "walk",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 8.1,
+    "i": 3
+   },
+   "brief": {
+    "t": 92.92,
+    "frame": "city",
+    "seated": false,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     -136,
+     20,
+     -9.82
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 8.1,
+     "i": 3
+    }
+   }
+  },
+  {
+   "step": "stair-and-inside",
+   "wall_s": 79.6,
+   "t": 9.08,
+   "status": {
+    "kind": "walk",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 9.1,
+    "i": 9
+   },
+   "brief": {
+    "t": 102,
+    "frame": "ship",
+    "seated": false,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 9.1,
+     "i": 9
+    }
+   }
+  },
+  {
+   "step": "phase",
+   "wall_s": 79.6,
+   "name": "sit"
+  },
+  {
+   "step": "seated",
+   "wall_s": 79.6,
+   "ok": true,
+   "t": 0.9,
+   "brief": {
+    "t": 103,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 9.1,
+     "i": 9
+    }
+   }
+  },
+  {
+   "step": "stair-up",
+   "wall_s": 79.6,
+   "ok": true,
+   "t": 1.6,
+   "brief": {
+    "t": 104.6,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 9.1,
+     "i": 9
+    }
+   }
+  },
+  {
+   "step": "phase",
+   "wall_s": 105.9,
+   "name": "take-off"
+  },
+  {
+   "step": "climb-2km",
+   "wall_s": 106.2,
+   "t": 37.45,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 37.4
+   },
+   "brief": {
+    "t": 142.05,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 1982,
+    "speed": 7.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     1498,
+     1001995,
+     400
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 37.4
+    }
+   }
+  },
+  {
+   "step": "look-at-fork",
+   "wall_s": 106.2,
+   "t": 1.75,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 1.7
+   },
+   "brief": {
+    "t": 143.8,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 1984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     1499,
+     1001998,
+     400
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 1.7
+    }
+   }
+  },
+  {
+   "step": "climb-4km",
+   "wall_s": 126.9,
+   "t": 27.85,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 27.8
+   },
+   "brief": {
+    "t": 171.65,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 4173,
+    "speed": 14.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     1499,
+     1004187,
+     400
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 27.8
+    }
+   }
+  },
+  {
+   "step": "phase",
+   "wall_s": 126.9,
+   "name": "to-station"
+  },
+  {
+   "step": "qt-station-engaged",
+   "wall_s": 126.9,
+   "ok": true,
+   "t": 1.98,
+   "brief": {
+    "t": 173.63,
+    "frame": "ship",
+    "seated": true,
+    "mode": 2,
+    "alt": 4179,
+    "speed": 0.1,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     1499,
+     1004193,
+     399
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "holdB",
+     "t": 2
+    }
+   }
+  },
+  {
+   "step": "qt-station-calibration",
+   "wall_s": 127,
+   "ok": true,
+   "t": 6.98,
+   "brief": {
+    "t": 180.62,
+    "frame": "ship",
+    "seated": true,
+    "mode": 3,
+    "alt": 4179,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     1499,
+     1004193,
+     399
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "spool",
+     "t": 9
+    }
+   }
+  },
+  {
+   "step": "qt-station-travel",
+   "wall_s": 127,
+   "ok": true,
+   "t": 5,
+   "brief": {
+    "t": 185.62,
+    "frame": "ship",
+    "seated": true,
+    "mode": 4,
+    "alt": 4179,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     1499,
+     1004193,
+     399
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "spool",
+     "t": 14
+    }
+   }
+  },
+  {
+   "step": "qt-station-arrived",
+   "wall_s": 135.8,
+   "ok": true,
+   "t": 0.27,
+   "brief": {
+    "t": 186.08,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 407499,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     -509,
+     1407512,
+     4400
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "travel",
+     "t": 14.4
+    }
+   }
+  },
+  {
+   "step": "qt-station-input-after-exit",
+   "wall_s": 135.8,
+   "before": 5.862560414650893e-18,
+   "after": 7.966682154293676
+  },
+  {
+   "step": "qt-station-times",
+   "wall_s": 150.7,
+   "dest": "station",
+   "trip": 1,
+   "A": 173.61666666669697,
+   "B": 185.61666666670652,
+   "V": 186.0750000000399,
+   "G": 186.0750000000399,
+   "A_G": 12.458333333342921,
+   "A_B": 12.00000000000955,
+   "B_V": 0.45833333333337123
+  },
+  {
+   "step": "face-station",
+   "wall_s": 150.7,
+   "t": 0.3,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 0.3
+   },
+   "brief": {
+    "t": 187.23,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 407497,
+    "speed": 0.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     -508,
+     1407510,
+     4396
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 0.3
+    }
+   }
+  },
+  {
+   "step": "approach-station",
+   "wall_s": 163.2,
+   "t": 41.63,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 41.6
+   },
+   "brief": {
+    "t": 228.86,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 405065,
+    "speed": 5.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     101,
+     1405065,
+     263
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 41.6
+    }
+   }
+  },
+  {
+   "step": "land-D1",
+   "wall_s": 182.2,
+   "t": 15.77,
+   "status": {
+    "kind": "land",
+    "done": true,
+    "failed": null,
+    "phase": "down",
+    "t": 15.8
+   },
+   "brief": {
+    "t": 244.63,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 15.8
+    }
+   }
+  },
+  {
+   "step": "landed-D1",
+   "wall_s": 182.2,
+   "ok": true,
+   "t": 0.02,
+   "brief": {
+    "t": 244.64,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.58
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 15.8
+    }
+   }
+  },
+  {
+   "step": "phase",
+   "wall_s": 182.2,
+   "name": "station-deck"
+  },
+  {
+   "step": "stood-up",
+   "wall_s": 182.2,
+   "ok": true,
+   "t": 0.7,
+   "brief": {
+    "t": 245.34,
+    "frame": "ship",
+    "seated": false,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.62
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 15.8
+    }
+   }
+  },
+  {
+   "step": "stair-down",
+   "wall_s": 182.2,
+   "ok": true,
+   "t": 3.63,
+   "brief": {
+    "t": 248.98,
+    "frame": "ship",
+    "seated": false,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.62
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 15.8
+    }
+   }
+  },
+  {
+   "step": "down-to-deck",
+   "wall_s": 182.4,
+   "t": 16.75,
+   "status": {
+    "kind": "walk",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 16.8,
+    "i": 11
+   },
+   "brief": {
+    "t": 265.73,
+    "frame": "station",
+    "seated": false,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     -5.97,
+     0,
+     -21.88
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 16.8,
+     "i": 11
+    }
+   }
+  },
+  {
+   "step": "back-in",
+   "wall_s": 224.5,
+   "t": 16.18,
+   "status": {
+    "kind": "walk",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 16.2,
+    "i": 11
+   },
+   "brief": {
+    "t": 283.11,
+    "frame": "ship",
+    "seated": false,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 16.2,
+     "i": 11
+    }
+   }
+  },
+  {
+   "step": "seated-again",
+   "wall_s": 224.5,
+   "ok": true,
+   "t": 0.9,
+   "brief": {
+    "t": 284.01,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 16.2,
+     "i": 11
+    }
+   }
+  },
+  {
+   "step": "stair-up-2",
+   "wall_s": 224.5,
+   "ok": true,
+   "t": 1.6,
+   "brief": {
+    "t": 285.61,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 16.2,
+     "i": 11
+    }
+   }
+  },
+  {
+   "step": "phase",
+   "wall_s": 224.5,
+   "name": "to-moon"
+  },
+  {
+   "step": "lift-off-station",
+   "wall_s": 224.6,
+   "t": 12.55,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 12.6
+   },
+   "brief": {
+    "t": 298.16,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 405191,
+    "speed": 4.9,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     337,
+     1405210,
+     0
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 12.6
+    }
+   }
+  },
+  {
+   "step": "clear-station",
+   "wall_s": 224.9,
+   "t": 26.98,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 27
+   },
+   "brief": {
+    "t": 325.14,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 406346,
+    "speed": 19.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2184,
+     1406365,
+     396
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 27
+    }
+   }
+  },
+  {
+   "step": "qt-moon-engaged",
+   "wall_s": 225,
+   "ok": true,
+   "t": 2.52,
+   "brief": {
+    "t": 327.66,
+    "frame": "ship",
+    "seated": true,
+    "mode": 2,
+    "alt": 406353,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2193,
+     1406371,
+     397
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "holdB",
+     "t": 2.5
+    }
+   }
+  },
+  {
+   "step": "qt-moon-calibration",
+   "wall_s": 234.3,
+   "ok": true,
+   "t": 3.98,
+   "brief": {
+    "t": 334.64,
+    "frame": "ship",
+    "seated": true,
+    "mode": 3,
+    "alt": 406353,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2193,
+     1406371,
+     397
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "spool",
+     "t": 9.5
+    }
+   }
+  },
+  {
+   "step": "qt-moon-travel",
+   "wall_s": 243.4,
+   "ok": true,
+   "t": 2.98,
+   "brief": {
+    "t": 339.64,
+    "frame": "ship",
+    "seated": true,
+    "mode": 4,
+    "alt": 406353,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2193,
+     1406371,
+     397
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "spool",
+     "t": 14.5
+    }
+   }
+  },
+  {
+   "step": "qt-moon-arrived",
+   "wall_s": 252.4,
+   "ok": true,
+   "t": 3.15,
+   "brief": {
+    "t": 345.07,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 299953,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     0,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "travel",
+     "t": 19.9
+    }
+   }
+  },
+  {
+   "step": "qt-moon-input-after-exit",
+   "wall_s": 252.4,
+   "before": 1.0255180747118596e-18,
+   "after": 7.458750104772204
+  },
+  {
+   "step": "qt-moon-times",
+   "wall_s": 270.4,
+   "dest": "moon_ny",
+   "trip": 2,
+   "A": 327.64166666669706,
+   "B": 339.64166666668615,
+   "V": 345.0666666666812,
+   "G": 345.0666666666812,
+   "A_G": 17.424999999984152,
+   "A_B": 11.999999999989086,
+   "B_V": 5.424999999995066
+  },
+  {
+   "step": "phase",
+   "wall_s": 270.4,
+   "name": "marker"
+  },
+  {
+   "step": "fly-to-marker",
+   "wall_s": 270.8,
+   "t": 31.73,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 31.7
+   },
+   "brief": {
+    "t": 377.65,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 299976,
+    "speed": 2.9,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2721,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 31.7
+    }
+   }
+  },
+  {
+   "step": "face-marker",
+   "wall_s": 270.8,
+   "t": 0.52,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 0.5
+   },
+   "brief": {
+    "t": 378.17,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 299976,
+    "speed": 0.6,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2721,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 0.5
+    }
+   }
+  },
+  {
+   "step": "mark",
+   "wall_s": 270.8,
+   "marked": true,
+   "visor": [
+    "",
+    ""
+   ]
+  },
+  {
+   "step": "fly-away",
+   "wall_s": 284.5,
+   "t": 102.27,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 102.3
+   },
+   "brief": {
+    "t": 480.93,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 301628,
+    "speed": 39.7,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -45228,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 102.3
+    }
+   }
+  },
+  {
+   "step": "away",
+   "wall_s": 284.5,
+   "distance_m": 48227.71830314602
+  },
+  {
+   "step": "fly-back",
+   "wall_s": 285.5,
+   "t": 106.07,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 106.1
+   },
+   "brief": {
+    "t": 587,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 299976,
+    "speed": 3.6,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2726,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 106.1
+    }
+   }
+  },
+  {
+   "step": "face-marker-2",
+   "wall_s": 285.6,
+   "t": 0.52,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 0.5
+   },
+   "brief": {
+    "t": 587.52,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 299976,
+    "speed": 0.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2727,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 0.5
+    }
+   }
+  },
+  {
+   "step": "mark-after",
+   "wall_s": 285.6,
+   "marked": true
+  },
+  {
+   "step": "phase",
+   "wall_s": 297.2,
+   "name": "to-city"
+  },
+  {
+   "step": "qt-city-engaged",
+   "wall_s": 297.2,
+   "ok": true,
+   "t": 3.05,
+   "brief": {
+    "t": 590.57,
+    "frame": "ship",
+    "seated": true,
+    "mode": 2,
+    "alt": 299976,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2727,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "holdB",
+     "t": 3
+    }
+   }
+  },
+  {
+   "step": "qt-city-calibration",
+   "wall_s": 297.3,
+   "ok": true,
+   "t": 6.98,
+   "brief": {
+    "t": 597.55,
+    "frame": "ship",
+    "seated": true,
+    "mode": 3,
+    "alt": 299976,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2727,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "spool",
+     "t": 10
+    }
+   }
+  },
+  {
+   "step": "qt-city-travel",
+   "wall_s": 297.4,
+   "ok": true,
+   "t": 5,
+   "brief": {
+    "t": 602.55,
+    "frame": "ship",
+    "seated": true,
+    "mode": 4,
+    "alt": 299976,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2727,
+     59400000,
+     0
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "spool",
+     "t": 15
+    }
+   }
+  },
+  {
+   "step": "qt-city-arrived",
+   "wall_s": 306,
+   "ok": true,
+   "t": 3.17,
+   "brief": {
+    "t": 607.99,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 29982,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     0,
+     1030000,
+     0
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "travel",
+     "t": 20.5
+    }
+   }
+  },
+  {
+   "step": "qt-city-input-after-exit",
+   "wall_s": 306,
+   "before": 1.4036784282232496e-17,
+   "after": 9.669200854990601
+  },
+  {
+   "step": "qt-city-times",
+   "wall_s": 319.5,
+   "dest": "city_approach",
+   "trip": 3,
+   "A": 590.5499999997913,
+   "B": 602.5499999997804,
+   "V": 607.9916666664421,
+   "G": 607.9916666664421,
+   "A_G": 17.441666666650804,
+   "A_B": 11.999999999989086,
+   "B_V": 5.4416666666617175
+  },
+  {
+   "step": "descend",
+   "wall_s": 321.3,
+   "t": 167.3,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 167.3
+   },
+   "brief": {
+    "t": 776.14,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 1489,
+    "speed": 9.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -136,
+     1001508,
+     600
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 167.3
+    }
+   }
+  },
+  {
+   "step": "land-pad-1",
+   "wall_s": 339.4,
+   "t": 35.1,
+   "status": {
+    "kind": "land",
+    "done": true,
+    "failed": null,
+    "phase": "down",
+    "t": 35.1
+   },
+   "brief": {
+    "t": 811.24,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 35.1
+    }
+   }
+  },
+  {
+   "step": "landed-city",
+   "wall_s": 339.4,
+   "ok": true,
+   "t": 0.02,
+   "brief": {
+    "t": 811.26,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 35.1
+    }
+   }
+  },
+  {
+   "step": "phase",
+   "wall_s": 339.4,
+   "name": "city-walk-out"
+  },
+  {
+   "step": "stood-up-city",
+   "wall_s": 339.5,
+   "ok": true,
+   "t": 0.7,
+   "brief": {
+    "t": 811.96,
+    "frame": "ship",
+    "seated": false,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.62
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 35.1
+    }
+   }
+  },
+  {
+   "step": "stair-down-city",
+   "wall_s": 339.5,
+   "ok": true,
+   "t": 3.63,
+   "brief": {
+    "t": 815.59,
+    "frame": "ship",
+    "seated": false,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.62
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 35.1
+    }
+   }
+  },
+  {
+   "step": "out-to-embankment",
+   "wall_s": 339.8,
+   "t": 20.12,
+   "status": {
+    "kind": "walk",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 20.1,
+    "i": 11
+   },
+   "brief": {
+    "t": 835.71,
+    "frame": "city",
+    "seated": false,
+    "mode": 0,
+    "alt": 24,
+    "speed": 0,
+    "body": [
+     -118.1,
+     20,
+     -19.95
+    ],
+    "ship": [
+     -136,
+     1000024,
+     0
+    ],
+    "task": {
+     "kind": "walk",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 20.1,
+     "i": 11
+    }
+   }
+  }
+ ],
+ "shots": [
+  {
+   "file": "/tmp/s6-final/route/01-spawn-embankment.png",
+   "name": "spawn-embankment",
+   "calls": 234,
+   "triangles": 405678,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 0
+  },
+  {
+   "file": "/tmp/s6-final/route/02-embankment-ship.png",
+   "name": "embankment-ship",
+   "calls": 215,
+   "triangles": 407418,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 84.8333333333298
+  },
+  {
+   "file": "/tmp/s6-final/route/03-stair-foot.png",
+   "name": "stair-foot",
+   "calls": 261,
+   "triangles": 566436,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 92.91666666666268
+  },
+  {
+   "file": "/tmp/s6-final/route/04-cockpit-city.png",
+   "name": "cockpit-city",
+   "calls": 178,
+   "triangles": 506586,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ],
+   "frame": "ship",
+   "mode": 0,
+   "t": 104.59999999999535
+  },
+  {
+   "file": "/tmp/s6-final/route/05-river-fork-2km.png",
+   "name": "river-fork-2km",
+   "calls": 174,
+   "triangles": 356606,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 143.80000000000658
+  },
+  {
+   "file": "/tmp/s6-final/route/06-qt-to-station-travel.png",
+   "name": "qt-to-station-travel",
+   "calls": 35,
+   "triangles": 21800,
+   "visor": [
+    "Квантовый прыжок · Главная станция",
+    "36 %"
+   ],
+   "frame": "ship",
+   "mode": 4,
+   "t": 185.808333333373
+  },
+  {
+   "file": "/tmp/s6-final/route/07-qt-station-exit-facing.png",
+   "name": "qt-station-exit-facing",
+   "calls": 144,
+   "triangles": 185852,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 186.92500000004057
+  },
+  {
+   "file": "/tmp/s6-final/route/08-station-arrival-5km.png",
+   "name": "station-arrival-5km",
+   "calls": 144,
+   "triangles": 185852,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 187.2250000000408
+  },
+  {
+   "file": "/tmp/s6-final/route/09-station-approach.png",
+   "name": "station-approach",
+   "calls": 226,
+   "triangles": 194220,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 228.85833333340727
+  },
+  {
+   "file": "/tmp/s6-final/route/10-station-deck.png",
+   "name": "station-deck",
+   "calls": 176,
+   "triangles": 154442,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "station",
+   "mode": 0,
+   "t": 265.7250000000867
+  },
+  {
+   "file": "/tmp/s6-final/route/11-station-deck-ship.png",
+   "name": "station-deck-ship",
+   "calls": 126,
+   "triangles": 152956,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "station",
+   "mode": 0,
+   "t": 265.7250000000867
+  },
+  {
+   "file": "/tmp/s6-final/route/12-wristband-station.png",
+   "name": "wristband-station",
+   "calls": 153,
+   "triangles": 96918,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "station",
+   "mode": 0,
+   "t": 266.32500000008616
+  },
+  {
+   "file": "/tmp/s6-final/route/13-qt-moon-spool.png",
+   "name": "qt-moon-spool",
+   "calls": 62,
+   "triangles": 55968,
+   "visor": [
+    "Квант: раскрутка 43 %",
+    "держите нос на метке · B — отмена"
+   ],
+   "frame": "ship",
+   "mode": 2,
+   "t": 330.658333333361
+  },
+  {
+   "file": "/tmp/s6-final/route/14-qt-moon-calibration.png",
+   "name": "qt-moon-calibration",
+   "calls": 62,
+   "triangles": 55968,
+   "visor": [
+    "Квант: калибровка — нос на метке",
+    "2.0 из 5 с · B — отмена"
+   ],
+   "frame": "ship",
+   "mode": 3,
+   "t": 336.65833333335553
+  },
+  {
+   "file": "/tmp/s6-final/route/15-qt-moon-travel.png",
+   "name": "qt-moon-travel",
+   "calls": 43,
+   "triangles": 33344,
+   "visor": [
+    "Квантовый прыжок · Луна · ближний маяк",
+    "35 %"
+   ],
+   "frame": "ship",
+   "mode": 4,
+   "t": 341.9166666666841
+  },
+  {
+   "file": "/tmp/s6-final/route/16-qt-moon-arrival.png",
+   "name": "qt-moon-arrival",
+   "calls": 258,
+   "triangles": 488182,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 345.91666666668044
+  },
+  {
+   "file": "/tmp/s6-final/route/17-marker-light.png",
+   "name": "marker-light",
+   "calls": 103,
+   "triangles": 214734,
+   "visor": [
+    "Метка поставлена: контрольный камень",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 378.66666666665066
+  },
+  {
+   "file": "/tmp/s6-final/route/18-marker-light-after-50km.png",
+   "name": "marker-light-after-50km",
+   "calls": 103,
+   "triangles": 214734,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 587.5166666664608
+  },
+  {
+   "file": "/tmp/s6-final/route/19-qt-city-travel.png",
+   "name": "qt-city-travel",
+   "calls": 43,
+   "triangles": 60992,
+   "visor": [
+    "Квантовый прыжок · Город · подход",
+    "35 %"
+   ],
+   "frame": "ship",
+   "mode": 4,
+   "t": 604.8249999997784
+  },
+  {
+   "file": "/tmp/s6-final/route/20-city-approach-30km.png",
+   "name": "city-approach-30km",
+   "calls": 145,
+   "triangles": 289790,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 608.8416666664414
+  },
+  {
+   "file": "/tmp/s6-final/route/21-city-descent-1500m.png",
+   "name": "city-descent-1500m",
+   "calls": 113,
+   "triangles": 296694,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 776.1416666662892
+  },
+  {
+   "file": "/tmp/s6-final/route/22-city-walked-out.png",
+   "name": "city-walked-out",
+   "calls": 237,
+   "triangles": 428636,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 835.7083333329017
+  }
+ ],
+ "checks": {
+  "qt_station": {
+   "dest": "station",
+   "trip": 1,
+   "A": 173.61666666669697,
+   "B": 185.61666666670652,
+   "V": 186.0750000000399,
+   "G": 186.0750000000399,
+   "A_G": 12.458333333342921,
+   "A_B": 12.00000000000955,
+   "B_V": 0.45833333333337123
+  },
+  "qt_moon_ny": {
+   "dest": "moon_ny",
+   "trip": 2,
+   "A": 327.64166666669706,
+   "B": 339.64166666668615,
+   "V": 345.0666666666812,
+   "G": 345.0666666666812,
+   "A_G": 17.424999999984152,
+   "A_B": 11.999999999989086,
+   "B_V": 5.424999999995066
+  },
+  "marker_rock": {
+   "id": "marker",
+   "center": [
+    3000,
+    59400000,
+    0
+   ],
+   "radius": 18
+  },
+  "mark_far_m": 48227.71830314602,
+  "mark_survives": true,
+  "qt_city_approach": {
+   "dest": "city_approach",
+   "trip": 3,
+   "A": 590.5499999997913,
+   "B": 602.5499999997804,
+   "V": 607.9916666664421,
+   "G": 607.9916666664421,
+   "A_G": 17.441666666650804,
+   "A_B": 11.999999999989086,
+   "B_V": 5.4416666666617175
+  },
+  "frames": 50427,
+  "world2_body_violations": 0,
+  "world2_ship_violations": 0,
+  "world2_body_worst_ratio": 0.981,
+  "world2_ship_worst_ratio": 0.981,
+  "refused_after_exit": 0,
+  "events": [
+   {
+    "t": 93.57,
+    "ev": "frame",
+    "from": "city",
+    "to": "ship"
+   },
+   {
+    "t": 186.08,
+    "ev": "qt-exit",
+    "mode": 1
+   },
+   {
+    "t": 258.19,
+    "ev": "frame",
+    "from": "ship",
+    "to": "station"
+   },
+   {
+    "t": 274.68,
+    "ev": "frame",
+    "from": "station",
+    "to": "ship"
+   },
+   {
+    "t": 345.07,
+    "ev": "qt-exit",
+    "mode": 1
+   },
+   {
+    "t": 607.99,
+    "ev": "qt-exit",
+    "mode": 1
+   },
+   {
+    "t": 824.81,
+    "ev": "frame",
+    "from": "ship",
+    "to": "city"
+   }
+  ],
+  "body1": {
+   "camera_minus_eyes_m": 0,
+   "free_camera_in_code": false
+  }
+ },
+ "pass": {
+  "route_complete": true,
+  "body1": true,
+  "world2": true,
+  "no_refused_input_after_exit": true,
+  "moon_A_G_le_30s": true,
+  "moon_A_G_in_10_20s": true,
+  "mark_survives": true,
+  "no_warps": true
+ },
+ "errors": [],
+ "final": {
+  "frame": "city",
+  "mode": 0,
+  "t_world": 835.7083333329017,
+  "warps": 0,
+  "money": 200
+ },
+ "wall_s": 357.2
+}
