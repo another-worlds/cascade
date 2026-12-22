@@ -14,21 +14,32 @@ short note marked «закрыто».
 
 ## How a brief is written
 
-Alex sets the product request; he does not need to say how the code is done.
-The agent decides the how, inside the rules and decisions. A brief has these
-parts, in this order:
+Alex sets the product request; he does not need to say how the code is done. The
+agent decides the how, inside the vision, the rules and the decisions. A brief is
+at most two pages and has these parts, in this order. A task that does not change
+the game writes "none" in parts 2, 3 and 6.
 
-1. **The product request in Alex's words.** Quote him; do not retell. Add
-   what the player or Alex gets when it is done.
-2. **Rules and decisions that apply.** Rule codes (BODY-n, WORLD-n, DEPTH-n,
-   EX-n) from [../rules/](../rules/README.md) and ADR numbers from
-   [../decisions/](../decisions/README.md). Examples are inspiration, never a
-   spec; say so.
-3. **Done means.** What can be checked: the commands of `AGENTS.md`, the rule
-   checks, and how Alex can check it in the greybox (a page, a place on the
-   route, what to try).
-4. **Do not touch.** Files, branches and hot spots that are out of scope.
-5. **If stuck.** Who answers, or that nobody does, and what to do then.
+1. **The product request in Alex's words.** Quote him; do not retell. Add what the
+   player or Alex gets when it is done.
+2. **The pillar and the scene.** The pillar of [../vision.md](../vision.md) the
+   work moves, and the answer to its question. Then the scene in 3 to 5 sentences:
+   what the player does by hand and what they see happen.
+3. **The links to the world.** Where the thing came from, where the result goes,
+   who else will notice, and by what the player sees the result: a device, a
+   sound, behaviour. If nobody notices, the work is not connected yet: say so.
+4. **What the agent decides,** and what goes to Alex: only what argues with the
+   vision or is hard to undo.
+5. **Rules and decisions that apply.** Rule codes (BODY-n, WORLD-n, EX-n) from
+   [../rules/](../rules/README.md) and ADRs in force from
+   [../decisions/](../decisions/README.md).
+6. **Practice.** Up to three reviews (ПВ-NNN) from
+   [../research/](../research/README.md), each with one to three lines of its «what
+   we take». Whoever does the task reads these lines, not the whole review. An
+   example is inspiration, never a spec.
+7. **Done means.** What can be checked: the checks of `AGENTS.md`, the rule checks,
+   and how Alex can check it (a page, a place on the route, what to try).
+8. **Do not touch.** Files, branches and hot spots that are out of scope.
+9. **If stuck.** Who answers, or that nobody does, and what to do then.
 
 Template:
 
@@ -41,13 +52,25 @@ YYYY-MM-DD · Author · Status: open
 > Alex's words.
 What the player or Alex gets.
 
+## The pillar and the scene
+Pillar: … Its question: … Our answer: …
+The scene: …
+
+## The links to the world
+From: … To: … Who notices: … How the player sees the result: …
+
+## What the agent decides
+You: … Alex: …
+
 ## Rules and decisions
-- BODY-…, WORLD-…, DEPTH-… (why each applies). ADR ….
-- Examples in docs/rules/examples/ illustrate; they are not specs.
+- BODY-…, WORLD-… (why each applies). ADR ….
+
+## Practice
+- ПВ-…: we take …
 
 ## Done means
-- Checks of AGENTS.md pass; the rule checks pass.
-- How to check in the greybox: …
+- The checks of AGENTS.md and the rule checks pass.
+- How Alex checks it: …
 
 ## Do not touch
 - …

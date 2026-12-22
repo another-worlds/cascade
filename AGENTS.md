@@ -1,172 +1,98 @@
 # Cascade: rules for every coding agent
 
-This file is for every agent that works in this repository: Claude Code,
-ChatGPT Codex, and any other tool that reads `AGENTS.md`. Keep this file
-short: it is a map, and the detail lives in `docs/`.
+For Claude Code, ChatGPT Codex and any other tool that reads `AGENTS.md`. This
+file holds what you cannot guess; the detail lives in `docs/`. Each agent also
+keeps its own notes (`CLAUDE.md`, `CODEX.md`), changes only its own, and they
+never override this file.
 
-Each agent also keeps its own notes, and they never override this file:
+## The game
 
-- **Claude:** `CLAUDE.md` imports this file and adds Claude's own notes.
-- **Codex:** since 2026-12-15 Codex only reviews pull requests and writes
-  draft specs (see "Who decides"). Its notes are in `CODEX.md`; they never
-  override this file. Its earlier code was rolled back (ADR 0028).
+A first-person MMO space sim about a living interstellar civilization of the
+25th century: anything opens down to its parts, and a small action by hand rises
+as a wave to the economy of whole systems.
 
-Each agent changes only its own notes file.
+**Before any task that changes what the player sees or does, read
+[docs/vision.md](docs/vision.md)** (two pages). Its five pillars: the world is
+bigger than the player, and hears them; everything opens; understanding is the
+main power; honest physics, honest price; daily work is fast and intuitive. The
+brief names the pillar the work moves and answers its question. Star Citizen is
+the reference for the main gameplay decisions: start from how it is done there,
+part from it when a pillar asks, and write why.
 
-## The project
+## What to read
 
-A first-person MMO in a living interstellar civilization of the 25th century.
-The vision is [docs/vision.md](docs/vision.md) (Russian): the vision
-documents of 2026-12-11 and Alex's decisions after them. Since 2026-12-14
-this repository is the source of truth for the vision as well as for the code
-and the status (`docs/checkpoints.md`); Claude pages are only full versions.
-Keep creative proposals marked as such.
-
-Code is in `crates/` (the core in Rust), `apps/` (the pages;
-`apps/greybox/day1.html` is the scene «Первый день») and `schema/`
-(generated; never edit by hand).
-
-<!-- shared:slices — the same text stands in AGENTS.md and CONTRIBUTING.md; change both, CI compares them -->
-## Срезы и общая ветка
-
-Правило Алекса и Миши, слова Алекса (17 декабря 2026): «У нас разные ветки, и
-мы не сливаем наши срезы. Мы работаем в своих срезах и сливаем видение в
-документы, а не код. Код сливаем отдельно, только если он уже одобрен нами
-двоими, но этот код пишется не исходя из наших веток, а исходя из общей ветки,
-какое в ней видение».
-
-1. Каждый работает в своей ветке и своём срезе. Срезы друг в друга и в общую
-   ветку (`main`) не сливаются.
-2. В общее сливается видение, то есть документы, а не код.
-3. Код в общую ветку попадает, только когда его одобрили оба, Лёша и Миша.
-4. Этот код пишется заново по видению в общей ветке, а не переносится из
-   личных веток.
-
-Видение — это то, что записано в общей ветке (`docs/vision.md` в `main`).
-Что есть только в личной ветке или срезе — предложение, пока оно не слито в
-документы видения.
-
-**Слияние.** Агент сливает в общую ветку только после устного ОК Лёши и Миши
-(словом в чате или в PR), и код, и документы. Исключение одно: PR, где только
-новые записи [реестра ввода видения](docs/plans/first-day-intake/README.md),
-агент сливает сам при зелёных проверках.
-
-**Реестр ввода видения** — временный документ для сборки первого дня: что
-перенести из срезов в первый день. Запись без ОК Лёши и ОК Миши не
-переносится; не принятая за 2 недели уходит в архив; ничего не удаляется;
-открытых записей не больше 20. Поля записи и порядок — в самом реестре.
-
-**Закрытие.** Этап первого дня вместе с реестром закрывает Лёша один, без ОК
-Миши. Закрывая, в строку ниже пишут дату, кто закрыл и почему.
-
-**Этап первого дня:** открыт, реестр ведётся.
-
-**[Библиотека практик (ПВ)](docs/research/README.md) только пополняется.** ПВ
-меняют лишь при конфликте: паттерн одного ПВ («что берём») по смыслу совпадает
-с антипаттерном другого («что не берём»). Сверяют по смыслу, а не по словам;
-запись о конфликте называет оба ПВ.
-
-**Зачем.**
-
-- Свои ветки — чтобы пробовать, не ломая общее.
-- Два ОК — потому что игра общая.
-- Реестр временный — чтобы он не стал кладбищем идей.
-- Скриншот — чтобы момент среза не забылся.
-
-**Агенту.** Впервые работая в репозитории после этого правила (не помнишь,
-что уже объяснял его этому человеку), объясни его человеку парой фраз и
-спроси, всё ли понятно. Работая с Мишей впервые после того, как этап первого
-дня закрыт, скажи ему, что этап закрыт, кем и почему (строка «Этап первого
-дня» выше).
-<!-- /shared:slices -->
-
-## Where things are
-
-Start at [docs/README.md](docs/README.md), the map of every document. Rules
-and decisions bind every agent.
-
-| You need | Look in |
+| When | Read |
 | --- | --- |
-| What the game is; words | `docs/vision.md`, `docs/glossary.md` |
-| Game rules BODY, WORLD, DEPTH: read before you change what the player sees or does | `docs/rules/` |
-| Why the code is the way it is | `docs/decisions/` |
-| Briefs, the brief format, handing work over | `docs/tasks/` |
-| How a change gets into `main`: branches, pull requests, who reviews and who merges, zones | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| Everything else (design, lore, plans, research) | `docs/README.md` |
-
-**Every Cascade document is in the repository, in full** (Alex, 2026-12-20;
-[ADR 0051](docs/decisions/0051-every-document-in-the-repository.md)). A
-document made in the Claude project folder or in Claude Docs (a review ПВ, a
-critique, notes, a slice log, a page with text) gets its Markdown copy here by
-a pull request the same day, and so does every addition to it: Codex sees
-only the repository. Reviews go to `docs/research/`, their pictures to
-`docs/research/images/pv-NNN/`, other material to `docs/research/notes/`.
-A new document gets a line in its folder's `README.md` (ADR 0019). A document
-marked **frozen** is not extended until the condition in its status line is
-met.
-
-## How we work
-
-Alex sets the product request; agents decide how, inside rules and decisions.
-
-1. **Read** your brief, `docs/README.md`, and the rules and ADRs the task
-   touches. Examples illustrate rules; they are never a spec.
-2. **Build** on one branch and run the checks below.
-3. **Open the pull request** with the template filled ("none" where a
-   section does not apply): the product request in Alex's words, the rules
-   (BODY-n, WORLD-n, DEPTH-n, EX-n) and ADRs relied on and how each was checked, and how Alex can check it in
-   the greybox. A change to what the player sees or does names its rules, or
-   says "none apply" and why. Write it so Alex can read it: what changes for
-   the player or the project, in plain words, then the checks you ran, the
-   hot spots you touched and the ADR if there is one.
+| Every task | this file and your brief in `docs/tasks/`, with what the brief names |
+| The plan, what waits for whom | [docs/checkpoints.md](docs/checkpoints.md), the top of the page |
+| The task changes the game | `docs/vision.md`, then BODY and WORLD in [docs/rules/](docs/rules/README.md) |
+| You write a brief on a design question | the index of practice reviews (ПВ), [docs/research/](docs/research/README.md) |
+| Before you ask for a merge | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Anything else | the map, [docs/README.md](docs/README.md) |
 
 ## Who decides
 
-- **Alex (Лёша)** is the creative director and the client. He owns the
-  vision, the choice at every product fork, the rules, and the close of
-  every stage.
-- **Claude** is the producer, the technical director and, since
-  2026-12-15, the only agent that writes code here: stages, statuses,
-  checkpoints, ADRs, and the work itself. Claude merges into `main` only
-  after a spoken OK from Alex and from Misha, with the exceptions in
-  "Merging".
-- **Misha (Миша)** works in his own branch and slice. With Alex he gives the
-  OK for what goes into `main`, code and documents (section «Срезы и общая
-  ветка»).
-- **Codex** reviews pull requests when asked and writes draft specs (ТЗ) for
-  Alex or Claude to use. It does not open code pull requests.
+- **Alex (Лёша)**, creative director and client: the vision, the rules, the close
+  of a stage, and every fork that argues with the vision or is hard to undo.
+- **Misha (Миша)** works in his own branch and slice. With Alex he gives the OK
+  for what goes into `main`.
+- **Claude** is the producer, the technical director and the only agent that
+  writes code here (since 2026-12-15, ADR 0028).
+- **Codex** reviews pull requests when asked and writes draft specs. It opens no
+  code pull requests.
+- **You** decide how to build, and small product matters by the pillars. Record a
+  product decision of yours in «Решено агентом» in `docs/checkpoints.md`.
 
-Talk to Alex in Russian, short, with no technical detail unless he asks:
-what is done, what is next, where his decision is needed. At a fork, bring
-2 or 3 options with the cost of each.
+**Working with Misha (git author Mike or Mikhail Egorshev, branches `misha/…`)
+for the first time since 2026-12-22?** Before the task, tell him in your own words
+what changed in the documents and why: «Мише: что изменилось» in
+`docs/checkpoints.md`. Ask what is unclear and what he disagrees with. If he has
+heard it already, skip it; your next pull request then removes that section and
+this paragraph.
+
+Talk to Alex and Misha in Russian, short, in plain words. At a fork bring 2 or 3
+options, the cost of each and your advice.
+
+## Never
+
+- Push to `main` or `web-build`, or merge without a spoken OK from Alex **and**
+  from Misha. This holds for code and documents alike.
+- Move code from a slice into `main`. Slices stay in their branches; code for
+  `main` is written anew from the vision in `main` («Срезы и общая ветка» in
+  `CONTRIBUTING.md`).
+- Show a loading screen, a teleport, a world pause, a camera outside the body or
+  a separate world for one task without an exception number (EX-n).
+- Make money or mass appear or disappear outside a named source or sink.
+- Treat an example as a spec. In Alex's words, a mood board or a rule it shows
+  the idea, unless he says the example itself is fixed.
+- Weaken, skip or delete a check to get green. Delete an `archive/*` tag. Edit
+  `schema/` by hand.
 
 ## Principles
 
-1. The world lives in the core. Engines only draw (ADR 0001).
-2. Use proven patterns from research and successful projects, and cite them
-   in the ADR.
-3. Conserved quantities are whole numbers in base units. Positions are 64-bit
+1. The world lives in the core; engines only draw (ADR 0001).
+2. Conserved quantities are whole numbers in base units, positions are 64-bit
    floats (ADR 0003).
-4. Every change is a fact. Detail comes from seeds. Only touched detail is
-   saved (ADR 0004).
-5. The passport schema is the contract between the tracks (ADR 0005).
+3. Every change is a fact, detail comes from seeds, only touched detail is saved
+   (ADR 0004).
+4. The passport schema is the contract between the tracks (ADR 0005).
+5. Use proven patterns and cite them in the ADR.
 
-## Setup
+## How we work
 
-Rust stable with `rustfmt`, `clippy` and the `wasm32-unknown-unknown` target;
-`wasm-bindgen-cli` 0.2.130 for the web build; Node.js 22 and npm for the
-greybox. Setup needs the internet (crates.io, npm). The checks below do not.
+One task, one branch from the newest `main` (`claude/<date>-<topic>`,
+`codex/<topic>`), one small pull request with the template filled so that Alex
+can read it. Files where branches collide are listed in `CONTRIBUTING.md`, «Горячие
+места»; name them in the pull request. A new document gets a line in its folder's
+`README.md`. A **frozen** or **closed** document is not extended. When a task
+stops before it is merged, hand it over as [docs/tasks/](docs/tasks/README.md)
+says.
 
-```sh
-rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.130 --locked   # only for apps/sim2d/build.sh
-cargo fetch
-(cd apps/greybox && npm ci)
-```
+## Setup and checks
 
-## Checks before a pull request
-
-CI runs the same commands (`.github/workflows/ci.yml`).
+Rust stable with `rustfmt`, `clippy` and `wasm32-unknown-unknown`; Node.js 22;
+`wasm-bindgen-cli` 0.2.130 for the web build. Once, with the internet:
+`cargo fetch` and `(cd apps/greybox && npm ci)`. CI runs the same checks:
 
 ```sh
 node scripts/check-docs.mjs
@@ -179,78 +105,16 @@ sh apps/greybox/build.sh /tmp/greybox
 cargo run -p cascade-schema   # only after a change to Passport, Fact or Kind
 ```
 
-`measure.mjs` loads the scene in Node without a GPU; an error in the page
-fails it. Every `THREE.Name` in a page must be exported by
-`apps/greybox/three-entry.js`, or `build.sh` stops.
-
-## Done means
-
-- All checks above pass, including the property tests in
-  `crates/cascade-core/tests/fold.rs`.
-- `schema/` is regenerated if a contract type changed (a test checks it).
-- A new technical decision has an ADR in `docs/decisions/`.
-- `docs/checkpoints.md` shows the new status, if a checkpoint moved.
-- The rules a change touches pass their checks; an exception is named (EX-n).
-- A new or moved document is in the map (`node scripts/check-docs.mjs`).
-
-## Working in parallel
-
-Several agents work here at the same time. These rules keep them out of each
-other's way (ADR 0016).
-
-- **One task, one branch, one pull request.** Start from the newest `main`.
-  Name the branch for the agent and the task: `claude/<date>-<topic>`,
-  `codex/<topic>`. Keep the change small; split a big task.
-- **Never push to `main` or `web-build`.** `main` changes only by a merged
-  pull request (see "Merging"). `web-build` is written only by the `web`
-  workflow, which publishes the pages after each merge into `main`.
-- **Before you ask to merge,** rebase on the newest `main` and run the checks
-  again. A green check on an old `main` proves little.
-- **Hot spots.** These files are where two branches collide. Touch them only
-  when the task needs it, and say so in the pull request:
-  - `apps/greybox/day1.html` is one large file. One open task at a time
-    changes it; if another open pull request already changes it, wait or ask.
-  - `docs/checkpoints.md` and the status table in `README.md`: change only the
-    row of your checkpoint, in your last commit.
-  - `docs/decisions/`: take the next free ADR number after your rebase on
-    `main`; if another branch took it first, renumber yours.
-  - `Cargo.lock`, `apps/greybox/package-lock.json`, `schema/`: regenerate
-    them with the tools, never merge them by hand.
-  - `.github/workflows/`, `AGENTS.md`: only in a task about them.
-    `CLAUDE.md` and `CODEX.md` belong to their agents.
-- **Generated folders stay out of git:** `target/`, `dist/`, `pkg/`,
-  `node_modules/`, `.claude/worktrees/`.
-
-## Merging
-
-- An agent merges into `main` only after a spoken OK from Alex and from
-  Misha (in chat or in the pull request), for code and documents alike.
-  Two exceptions (section «Срезы и общая ветка»): a pull request with only
-  new entries of the vision intake registry
-  ([docs/plans/first-day-intake/](docs/plans/first-day-intake/README.md)) the
-  agent merges itself at green checks; the close of the first-day stage with
-  the registry needs only Alex's OK.
-- Before any merge the branch is rebased on the newest `main`, every check is
-  green, and the whole diff is read once more. Squash, so one step is one
-  commit and one `git revert` undoes it.
-- Never weaken, skip or delete a check to get green. Never delete an
-  `archive/*` tag.
-
-## Handing work over
-
-When a task stops before it is merged, leave in its pull request the goal and
-limits, the state, the basis, the evidence and the next step, as
-`docs/tasks/README.md` describes. Briefs to agents follow the format there.
+Every `THREE.Name` in a page must be exported by `apps/greybox/three-entry.js`.
+Done means: the checks pass, a new technical decision has an ADR, an exception to
+a rule is named (EX-n), and `docs/checkpoints.md` is true again.
 
 ## Code Review Rules
 
-- Check the principles above, above all that the world stays in the core and
-  conserved quantities stay whole numbers.
-- Flag a change to a hot spot that the pull request does not mention.
-- Flag a loading screen, a teleport, a world pause, a camera outside the
-  body or a separate world for one task with no exception number (EX-n).
-- Flag money or mass that appears or disappears outside a named source or
-  sink, an action done from out of reach (BODY-2), and an interface drawn
-  over the view instead of on a device in the world (BODY-3).
-- Flag a check that was weakened, skipped or deleted.
+- Check «Never» and «Principles» first, then BODY-2 (nothing is done from out of
+  reach) and BODY-3 (the interface is on a device in the world, not over the
+  view).
+- Ask what the pull request says about its pillar: who in the world notices the
+  result?
+- Flag a hot spot the pull request does not mention, and a weakened check.
 - Report only what matters for merging; leave formatting and lint to CI.

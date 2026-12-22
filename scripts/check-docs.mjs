@@ -11,7 +11,6 @@
 // - a folder under docs/ is not linked from its parent folder's README.md;
 // - a relative link in docs/, in the root Markdown files or in the pull
 //   request template points to a file or folder that does not exist;
-// - a shared section (AGENTS.md and CONTRIBUTING.md) differs between its copies;
 // - with --pr-body: a required section of the template is empty.
 
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
@@ -99,23 +98,6 @@ for (const name of readdirSync(root)) {
 }
 const template = join(root, ".github", "pull_request_template.md");
 if (existsSync(template)) checkLinks(template);
-
-// A shared section stands word for word in several files, so that every agent
-// reads it at start (AGENTS.md) and people read it in CONTRIBUTING.md; the
-// copies must not drift apart.
-const SHARED = { slices: ["AGENTS.md", "CONTRIBUTING.md"] };
-for (const [name, files] of Object.entries(SHARED)) {
-  const start = `<!-- shared:${name}`, end = `<!-- /shared:${name} -->`;
-  const copies = files.map((file) => {
-    const text = existsSync(join(root, file)) ? readFileSync(join(root, file), "utf8").replace(/\r\n/g, "\n") : "";
-    const from = text.indexOf(start), to = text.indexOf(end);
-    if (from < 0 || to < from) errors.push(`${file}: no shared section "${name}" (${start} … ${end})`);
-    return from < 0 || to < from ? null : text.slice(from, to);
-  });
-  if (copies.every((c) => c !== null) && copies.some((c) => c !== copies[0])) {
-    errors.push(`shared section "${name}" differs between ${files.join(" and ")}: change every copy together`);
-  }
-}
 
 // Required sections of the pull request template.
 const REQUIRED = [
