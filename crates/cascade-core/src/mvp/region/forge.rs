@@ -46,6 +46,8 @@ pub struct Need {
     pub name: String,
     /// Grams, whole pieces.
     pub g: i64,
+    /// Enough to begin: a player's own ingot is lighter than a shop's.
+    pub least: i64,
     pub have: i64,
     /// Quality × grams of what is in.
     pub qg: i64,
@@ -531,8 +533,12 @@ impl World {
         for pid in ids {
             let p = d.parts.get(pid).ok_or("нет такой детали")?;
             if let Some(m) = &p.make {
+                let net = p.g - p.ready.as_ref().map_or(0, |r| r.g);
                 match need.iter_mut().find(|n| n.good == m.good) {
-                    Some(n) => n.g += m.g,
+                    Some(n) => {
+                        n.g += m.g;
+                        n.least += net;
+                    }
                     None => need.push(Need {
                         good: m.good.clone(),
                         name: d
@@ -540,6 +546,7 @@ impl World {
                             .get(&m.good)
                             .map_or(String::new(), |s| s.name.clone()),
                         g: m.g,
+                        least: net,
                         ..Need::default()
                     }),
                 }
@@ -557,6 +564,9 @@ impl World {
                 fix: p.fix.len(),
                 ..Part::default()
             });
+        }
+        for n in &mut need {
+            n.least = n.least.max(n.g * 7 / 10);
         }
         Ok((parts, need, buy))
     }
@@ -809,7 +819,7 @@ impl World {
                 && matches!(t.kind.as_str(), "ingot" | "chunk")
                 && o.need
                     .iter()
-                    .any(|n| t.good.as_deref() == Some(n.good.as_str()) && n.have < n.g)
+                    .any(|n| t.good.as_deref() == Some(n.good.as_str()) && n.have < n.least)
         };
         let t = match a["thing"].as_str() {
             Some(id) => self
@@ -827,7 +837,7 @@ impl World {
                             .max_by_key(|t| (own_piece(t), t.quality.unwrap_or(0)))
                     })
                     .cloned()
-                    .ok_or_else(|| match o.need.iter().find(|n| n.have < n.g) {
+                    .ok_or_else(|| match o.need.iter().find(|n| n.have < n.least) {
                         Some(n) => format!("нужен {}: возьмите на полке", n.name.to_lowercase()),
                         None => "всё загружено: запускайте станок".into(),
                     })?
@@ -852,16 +862,46 @@ impl World {
         n.qg += q * g;
         if own {
             n.own += g;
-            if !vein.is_empty() {
-                n.vein = vein;
+            if !vein.is_empty() && !n.vein.contains(&vein) {
+                if !n.vein.is_empty() {
+                    n.vein.push_str(", ");
+                }
+                n.vein.push_str(&vein);
             }
         }
-        let full = order.need.iter().all(|n| n.have >= n.g);
+        let full = order.need.iter().all(|n| n.have >= n.least);
         self.fact(
             "forge_load",
             json!({"thing": t.id, "good": good, "g": g, "q": q, "own": own}),
         );
         Ok(json!({"good": good, "g": g, "full": full}))
+    }
+
+    /// `camp/face_3, camp/face_5` as a person says it: «забой 3 и 5, Лагерь
+    /// старателей».
+    fn vein_name(&self, raw: &str) -> String {
+        let mut by: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for x in raw.split(", ") {
+            let Some((place, spot)) = x.split_once('/') else {
+                return raw.into();
+            };
+            let no: String = spot.chars().filter(char::is_ascii_digit).collect();
+            let l = by.entry(place).or_default();
+            if !no.is_empty() && !l.contains(&no) {
+                l.push(no);
+            }
+        }
+        by.values_mut().for_each(|no| no.sort());
+        by.iter()
+            .map(|(place, no)| {
+                let name = self.places.get(place).map_or(*place, |p| p.name.as_str());
+                match no.is_empty() {
+                    true => name.to_string(),
+                    false => format!("забой {}, {name}", no.join(" и ")),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
     }
 
     /// `forge_start`: the machine makes its parts one after another.
@@ -873,13 +913,14 @@ impl World {
         if o.phase != "load" {
             return Err("станок уже работает".into());
         }
-        if let Some(n) = o.need.iter().find(|n| n.have < n.g) {
+        if let Some(n) = o.need.iter().find(|n| n.have < n.least) {
             return Err(format!("не хватает: {}", n.name.to_lowercase()));
         }
         o.phase = "build".into();
         o.t0 = now;
         let mut t = now;
-        let mut chips: Vec<(String, i64)> = Vec::new();
+        // Grams of a good that stay in the parts; the rest is chips.
+        let mut used: BTreeMap<String, i64> = BTreeMap::new();
         for p in o.parts.iter_mut() {
             let Some(def) = d.parts.get(&p.id) else {
                 continue;
@@ -893,14 +934,15 @@ impl World {
                 p.q = n.qg / n.have.max(1);
                 p.own = n.own >= n.have && n.have > 0;
             }
-            let came = m.g + def.ready.as_ref().map_or(0, |r| r.g);
-            chips.push((m.good.clone(), came - def.g));
+            *used.entry(m.good.clone()).or_insert(0) +=
+                def.g - def.ready.as_ref().map_or(0, |r| r.g);
         }
         o.t1 = t;
-        // What went in above the need stays in the works too.
-        for n in &o.need {
-            chips.push((n.good.clone(), n.have - n.g));
-        }
+        let chips: Vec<(String, i64)> = o
+            .need
+            .iter()
+            .map(|n| (n.good.clone(), n.have - used.get(&n.good).unwrap_or(&0)))
+            .collect();
         for (g, x) in chips {
             self.forge_in(&g, x, "стружка");
         }
@@ -1069,7 +1111,7 @@ impl World {
             .need
             .iter()
             .find(|n| n.own > 0 && !n.vein.is_empty())
-            .map(|n| n.vein.clone())
+            .map(|n| self.vein_name(&n.vein))
             .unwrap_or_default();
         let melt = o
             .need
