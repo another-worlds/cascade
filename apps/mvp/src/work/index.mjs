@@ -364,9 +364,11 @@ export function createWork({core, game, view, devices}) {
     out.bottom = {cells, storage: (W.st.ship?.storage?.used_g ?? 0) / 1e6, accept: pendingCrates().length > 0, ...md.bottom};
     const pd = pirates.devices();
     // The dispatcher of berth Д1 (dock.mjs): its call on the right screen, its line on the visor once.
-    const atc = atcStep(game);
-    if (atc.toast) g.toast = {a: atc.toast[0], b: atc.toast[1], until: g.t + 6};
-    if (atc.toast) W.sfx?.('comm', {gain: 0.5}); // the dispatcher's call tone (sound.mjs)
+    const atc = atcStep(game, W.st.atc);
+    if (atc.said) {
+      g.toast = {a: atc.said[0], b: atc.said[1], until: g.t + 6};
+      W.sfx?.(atc.tone === 'ok' ? 'comm' : 'alarm', {gain: 0.5}); // the dispatcher's call tone (sound.mjs)
+    }
     if (pd.hail) out.right.hail = pd.hail;
     else if (md.scan) out.right.hail = {...md.scan, color: 'cyan'};
     else if (atc.hail) out.right.hail = atc.hail;

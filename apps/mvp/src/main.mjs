@@ -19,6 +19,7 @@ import {createNav} from './nav.mjs';
 import {createSound} from './sound.mjs';
 import {createHome} from './home.mjs';
 import {createRegion} from './region/index.mjs';
+import {createCockpit} from './cockpit/index.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
 import {sub, norm, D2R} from './game/math.mjs';
@@ -63,6 +64,8 @@ game.setWork(work);
 const region = createRegion({core, game, view, devices, work, places});
 game.setRegion(region);
 work.W.region = region;
+// The cockpit: instruments, controls, the dispatcher, the ship's answers (cockpit/*).
+const cockpit = createCockpit({core, game, view, devices, work, settings});
 g.awaitClick = !FIXED;
 addStairPanels(view.ship);
 // Help, the map and sound (Alex, 2026-12-22): context keys in the cockpit and
@@ -172,6 +175,7 @@ function onPress(code) {
     work.press(code);
     return;
   }
+  if (cockpit.press(code)) return;
   if (work.press(code)) return;
   if (code === 'KeyY') game.stand();
   if (code === 'KeyN') game.toggleGear();
@@ -193,6 +197,7 @@ function frame(dt, {render = true} = {}) {
   game.step(dt, {walk: auto.walk, autopilot: auto.flight ? {flight: auto.flight} : null});
   work.step(dt);
   region?.step(dt);
+  cockpit.step(dt);
   nav.step();
   hints.step(dt);
   sound.update(dt);
@@ -209,6 +214,7 @@ function draw(dt, budget = 0) {
   view.place(cam.eye, cam.q, game.ship, g.t);
   work.draw(cam.eye, cam.q, dt);
   region?.draw(cam.eye, cam.q, dt);
+  cockpit.draw(cam.eye, cam.q, dt);
   wrist.update(cam.q, dt);
   game.updateDevices(dt, dt === 0);
   view.updateSky(cam.eye, budget);
@@ -332,7 +338,7 @@ window.__mvp = {
    */
   audioRender: ({seconds = 3, advance = true, dt = 1 / 30, sampleRate = 44100} = {}) =>
     sound.render({seconds, dt, sampleRate, step: advance ? (d) => frame(d, {render: false}) : null}),
-  autopilot, game, core, view, places, work, nav, hints, sound, home, region,
+  autopilot, game, core, view, places, work, nav, hints, sound, home, region, cockpit,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { showMenu(v); menuInfo(); },
   /** Press the Esc menu's «show the hints again» button. */

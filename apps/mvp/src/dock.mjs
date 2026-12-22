@@ -7,7 +7,8 @@
 //    «Диспетчер Д1 · Посадка разрешена · площадка Д1» and the visor says it
 //    once; the pad's lights and the approach corridor turn from amber to
 //    green and chase toward the pad (as SC's ATC assigns a pad and lights
-//    the way in). atcStep(game) runs from the devices' update.
+//    the way in). Out of the corridor they blink amber, then turn red. The
+//    rule is the core's (mvp/atc.rs), its look cockpit/atc.mjs.
 //  - the look (buildDock): the approach corridor (bracket gates on the glide
 //    path with lights that read from 5 km), the pad's chase lights, four
 //    floodlight pylons with light cones and the number, the deck's paint,
@@ -22,68 +23,12 @@
 // are instanced or merged).
 import * as THREE from 'three';
 import {C, std, glow, cached, canvasTexture, floorDecal, FONT} from './places.mjs';
-import {MODE} from './game/frames.mjs';
+import {ATC, atcLights} from './cockpit/atc.mjs';
 
 // ---------------------------------------------------------------- the dispatcher
 
-/** The dispatcher's state, shared by the devices (atcStep) and the look (buildDock). */
-export const ATC = {cleared: false, landed: false, departing: false, green: 0, chase: 0, dist: Infinity, t: 0, landedT: -1, departT: -1, said: false};
-const R_ON = 3000, R_OFF = 3600;
-
-/** Forget the clearance (a debugger's jump): the next approach is called in again. */
-export function resetAtc() {
-  ATC.cleared = false; ATC.landed = false; ATC.departing = false; ATC.said = false; ATC.landedT = -1; ATC.departT = -1; ATC.dist = Infinity;
-}
-
-/**
- * One step of the dispatcher from the ship's pose. Returns what the devices
- * show: {hail} for the right MFD (while it speaks) and {toast} once, when the
- * pad is given.
- */
-export function atcStep(game) {
-  const g = game.g, S = game.ship;
-  const f = g.frames?.station;
-  const pad = f?.data?.pads?.find((p) => p.dock);
-  if (!f || !pad) return {};
-  const dt = Math.max(0, Math.min(0.25, g.t - ATC.t));
-  ATC.t = g.t;
-  const l = f.toLocal(S.pos);
-  const c = pad.center;
-  const d = Math.hypot(l[0] - c[0], l[1] - c[1], l[2] - c[2]);
-  ATC.dist = d;
-  const landedHere = S.mode === MODE.landed && S.landedPlace >= 0 && g.order?.[S.landedPlace] === 'station'
-    && Math.abs(l[0] - c[0]) < pad.size[0] / 2 && Math.abs(l[2] - c[2]) < pad.size[1] / 2;
-  const flying = S.mode === MODE.flight || S.mode === MODE.exit;
-  const out = {};
-  if (landedHere) {
-    if (!ATC.landed) ATC.landedT = g.t;
-    ATC.landed = true; ATC.cleared = true; ATC.departing = false;
-  } else {
-    // Off the pad again: the dispatcher lets the ship go and frees Д1.
-    if (ATC.landed) { ATC.departing = true; ATC.departT = g.t; }
-    ATC.landed = false;
-    if (ATC.departing && (d > R_OFF || S.mode === MODE.travel)) { ATC.departing = false; ATC.cleared = false; ATC.said = false; }
-    else if (ATC.departing) { /* leaving: no new clearance */ } else if (flying && d < R_ON && !ATC.cleared) {
-      ATC.cleared = true;
-      if (!ATC.said && g.seated) out.toast = ['Диспетчер Д1: посадка разрешена, площадка Д1', 'заход по зелёным огням'];
-      ATC.said = true;
-    } else if (ATC.cleared && (d > R_OFF || S.mode === MODE.travel)) { ATC.cleared = false; ATC.said = false; }
-  }
-  // The lights: amber and slow while the pad is free, green and chasing
-  // toward the pad when it is given, steady green with the ship on it,
-  // amber again once the ship has left (the pad is free).
-  const k = 1 - Math.exp(-dt * 3);
-  ATC.green += ((ATC.cleared && !ATC.departing ? 1 : 0) - ATC.green) * k;
-  ATC.chase += ((ATC.cleared && !ATC.landed && !ATC.departing ? 1 : 0) - ATC.chase) * k;
-  if (ATC.departing) {
-    if (g.t - ATC.departT < 10) out.hail = {from: 'Диспетчер Д1', text: 'Вылет разрешён', state: 'Д1 СВОБОДНА', distance: d, line: 'счастливого пути', color: 'green'};
-  } else if (ATC.cleared && !ATC.landed && flying) {
-    out.hail = {from: 'Диспетчер Д1', text: 'Посадка разрешена', state: 'ПЛОЩАДКА Д1', distance: d, line: 'заход по зелёным огням', color: 'green'};
-  } else if (ATC.landed && g.t - ATC.landedT < 12) {
-    out.hail = {from: 'Диспетчер Д1', text: 'Посадка завершена', state: 'НА ПЛОЩАДКЕ', distance: null, line: 'вестибюль — по переходу', color: 'green'};
-  }
-  return out;
-}
+// Its rule is the core's (mvp/atc.rs); its calls and the lights' state are cockpit/atc.mjs.
+export {ATC, atcStep, resetAtc} from './cockpit/atc.mjs';
 
 // ---------------------------------------------------------------- shaders
 
@@ -100,7 +45,7 @@ function chaseMaterial(U) {
     uniforms: U,
     vertexShader: LOGV + `
       attribute float aSeq; attribute float aBright;
-      uniform float uTime, uChase, uGreen;
+      uniform float uTime, uChase, uAlert;
       varying float vI;
       void main() {
         // A wave from far (seq 1) to the pad (seq 0) every 2.4 s when cleared;
@@ -108,17 +53,18 @@ function chaseMaterial(U) {
         float wf = 1.2 - fract(uTime / 2.4) * 1.45;
         float pulse = exp(-pow((aSeq - wf) * 6.0, 2.0));
         float idle = 0.55 + 0.25 * sin(uTime * 1.6);
+        idle = mix(idle, 0.12 + 1.5 * step(0.5, fract(uTime * 2.0)), uAlert);
         vI = aBright * mix(idle, 0.32 + 1.5 * pulse, uChase);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: LOGF + `
-      uniform float uGreen;
+      uniform float uGreen, uRed;
       varying float vI;
       void main() {
         #include <logdepthbuf_fragment>
-        vec3 amber = vec3(1.0, 0.48, 0.1), green = vec3(0.08, 1.0, 0.32);
-        gl_FragColor = vec4(mix(amber, green, uGreen) * vI * 1.5, 1.0);
+        vec3 amber = vec3(1.0, 0.48, 0.1), green = vec3(0.08, 1.0, 0.32), red = vec3(1.0, 0.05, 0.03);
+        gl_FragColor = vec4(mix(mix(amber, green, uGreen), red, uRed) * vI * 1.5, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -140,7 +86,7 @@ function chaseSprites(list, U) {
     uniforms: U,
     vertexShader: LOGV + `
       attribute float aSeq;
-      uniform float uTime, uChase;
+      uniform float uTime, uChase, uAlert;
       varying float vI;
       void main() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -148,6 +94,7 @@ function chaseSprites(list, U) {
         float wf = 1.2 - fract(uTime / 2.4) * 1.45;
         float pulse = exp(-pow((aSeq - wf) * 6.0, 2.0));
         float idle = 0.6 + 0.25 * sin(uTime * 1.6);
+        idle = mix(idle, 0.1 + 1.4 * step(0.5, fract(uTime * 2.0)), uAlert);
         vI = mix(idle, 0.35 + 1.2 * pulse, uChase);
         // Near: a small lamp; far: a dot of at least 5 px so the corridor reads at 5 km.
         gl_PointSize = clamp(6.0 + 9000.0 / max(d, 1.0), 7.0, 24.0) * (0.75 + 0.25 * min(vI, 1.0));
@@ -155,7 +102,7 @@ function chaseSprites(list, U) {
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: LOGF + `
-      uniform float uGreen;
+      uniform float uGreen, uRed;
       varying float vI;
       void main() {
         #include <logdepthbuf_fragment>
@@ -163,7 +110,7 @@ function chaseSprites(list, U) {
         float r2 = dot(q, q);
         if (r2 > 1.0) discard;
         float core = exp(-r2 * 30.0) * 4.0, halo = exp(-r2 * 5.0) * 0.7;
-        vec3 col = mix(vec3(1.0, 0.48, 0.1), vec3(0.08, 1.0, 0.32), uGreen);
+        vec3 col = mix(mix(vec3(1.0, 0.48, 0.1), vec3(0.08, 1.0, 0.32), uGreen), vec3(1.0, 0.05, 0.03), uRed);
         gl_FragColor = vec4(col * (core + halo) * vI + vec3(core * 0.3 * vI), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -404,7 +351,7 @@ function figure(parent, mats, pos, facing, pose) {
 export function buildDock(place, dock, ctx) {
   const {group, detail, batch, animated} = ctx;
   const pad = place.pads.find((p) => p.id === dock.pad);
-  const U = {uTime: ctx.uTime, uChase: {value: 0}, uGreen: {value: 0}};
+  const U = {uTime: ctx.uTime, uChase: {value: 0}, uGreen: {value: 0}, uRed: {value: 0}, uAlert: {value: 0}};
   const graphite = std('graphite', C.graphite, 0.45, 0.4);
   const dark = std('dock:dark', 0x23272c, 0.5, 0.35);
   const warm = std('warm', C.warm, 0.35, 0.8);
@@ -665,8 +612,11 @@ export function buildDock(place, dock, ctx) {
 
   // --- the update: the dispatcher's state into the lights
   animated.push(() => {
+    atcLights(ctx.uTime.value);
     U.uGreen.value = ATC.green;
     U.uChase.value = ATC.chase;
+    U.uRed.value = ATC.red;
+    U.uAlert.value = ATC.alert;
   });
   return {pad};
 }
