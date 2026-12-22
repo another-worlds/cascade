@@ -13,11 +13,11 @@ export const SHRINK = 0.42;
 /** The panel hangs this far ahead, m; at 75° it covers PX_W × PX_H of a 1080-line frame. */
 const DIST = 0.55, HALF = Math.tan(37.5 * Math.PI / 180);
 const PX = (2 * DIST * HALF) / 1080; // metres of one frame pixel at DIST
-const PX_W = 1256, PX_H = 785;
+const PX_W = 1290, PX_H = 806;
 export const PANEL_W = PX_W * PX, PANEL_H = PX_H * PX;
 /** The panel's middle in frame pixels from the centre of the view (right, up). */
 const OFF = [26, 62];
-const CURVE = 3.0; // radius of its bend, m
+const CURVE = 3.8; // radius of its bend, m
 export const FACE_W = 420, FACE_H = 264;
 
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
