@@ -1129,6 +1129,8 @@
       {"id":"shop_stock_4_2","kind":"crate","min":[29.36,0,-19.28],"max":[30.56,2.44,-18.08],"style":"crate","good":"metal","n":2},
       {"id":"shop_stock_4_3","kind":"crate","min":[29.36,0,-17.96],"max":[30.56,2.44,-16.76],"style":"crate","good":"metal","n":2},
       {"id":"shop_rack","kind":"rack","min":[10,0,-60.4],"max":[32,6.4,-58.2],"style":"rack","seed":8,"levels":3,"bay":2.75,"along":"x"},
+      {"id":"forge_bench","kind":"bench","min":[67.9,0,-47.12],"max":[69,0.96,-42.9],"style":"bench","hidden":true},
+      {"id":"forge_machine","kind":"machine","min":[68.1,0.96,-47.12],"max":[69,2.12,-45.98],"style":"oven","hidden":true},
       {"id":"test_stand","kind":"stand","min":[54.6,0,-54],"max":[57.4,0.95,-53.1],"style":"teststand"},
       {"id":"fitters_shelf_1_rack","kind":"shelf","min":[43.4,0,-54],"max":[46.6,1.05,-53.4],"style":"shelf","yaw":180,"top":2},
       {"id":"fitters_shelf_2_rack","kind":"shelf","min":[47.8,0,-54],"max":[51,1.05,-53.4],"style":"shelf","yaw":180,"top":2},
