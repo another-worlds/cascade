@@ -85,7 +85,7 @@ const FRAG_BODY = /* glsl */`
       if (pt == 8) { c *= 0.94 + 0.12 * rgN(vM * 0.45); c *= 1.0 + (rgN(vM * 9.0) - 0.5) * 0.10 * (1.0 - smoothstep(0.03, 0.12, ff)); }
     } else if (pt == 2 || pt == 16 || pt == 10) {
       float P = pq == 1 ? 0.6 : pq == 2 ? 0.12 : 0.28, u = pt == 16 ? vM.y : vM.x, fu = pt == 16 ? f.y : f.x;
-      float a = u / P * 6.2831853, k = 1.0 - smoothstep(0.16, 0.5, fu / P), t = clamp(sin(a) * 1.7, -1.0, 1.0);
+      float a = u / P * 6.2831853, k = 1.0 - smoothstep(0.07, 0.26, fu / P), t = clamp(sin(a) * 1.7, -1.0, 1.0);
       float edge = 1.0;
       if (pt == 10) {
         vec2 q = vec2(mod(vM.x, 6.1), mod(vM.y, 2.6));

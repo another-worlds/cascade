@@ -7,6 +7,7 @@ export function build() {
   const G = 70.3;
   const P = new Place('icework', 'Водозавод «Ледник»', {flat: 170, radius: 166, spawn: [0, 0, 58]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
+  P.pave([-70, -8, 66, 52], [-24, 52, 40, 60], [-8, 60, 14, 71.3], [32, -34, 46, -8], [-50, -72, 50, -34]);
 
   // ----- the building: the pump hall, the office and the crew's room
   P.building('plant', {box: [-66, -34, -20, -8], h: 11.4, style: 'hall'}, {
