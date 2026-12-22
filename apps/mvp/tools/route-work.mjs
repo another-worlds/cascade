@@ -595,8 +595,9 @@ phase('risk', async () => {
 });
 
 phase('repair', async () => {
-  // The left MFD's symptom first (from the seat), then the repair shop.
-  await step('walk-to-repair', 'walk', [[[9, 0, 4], [8, 0, -14], [0, 0, -24], [0, 0, -40], [0, 0, -60.7], [-6, 0, -69], [-21, 0, -69], [-27, 0, -69], [-34, 0, -73]], {tol: 0.3}]);
+  // The left MFD's symptom first (from the seat), then the repair shop: the way there is models/dock.json, `paths`.
+  const toRepair = await ev(() => __mvp.places.station.paths.repair.map(([x, z]) => [x, 0, z]));
+  await step('walk-to-repair', 'walk', [[[9, 0, 4], [8, 0, -14], ...toRepair], {tol: 0.3}]);
   await step('at-repair', 'toTerminal', ['station_repair_shop', 0.9]);
   await step('diagnose', 'clickRow', ['station_repair_shop', 'Диагностика']);
   await shot('repair-diagnosis', () => { const t = __mvp.work.terminals.byId.station_repair_shop; window.__bot.look(__mvp.work.terminals.pointOn(t, 320, 200)); __mvp.advance(0.1); });
@@ -604,7 +605,7 @@ phase('repair', async () => {
   await step('power-off', 'clickRow', ['station_repair_shop', 'Выключить питание']);
   await money('diagnosed');
   // To the hatch on the starboard pod; hold E: the block out; hold E: the crafted one in; E: test.
-  await step('to-hatch', 'walk', [[[-34, 0, -73], [-27, 0, -69], [-21, 0, -69], [-6, 0, -69], [0, 0, -60.7], [0, 0, -40], [0, 0, -24], {frame: 'ship', p: [6.6, 0, -9]}, {frame: 'ship', p: [6.0, 0, 1.0]}], {tol: 0.2}]);
+  await step('to-hatch', 'walk', [[...toRepair.toReversed(), {frame: 'ship', p: [6.6, 0, -9]}, {frame: 'ship', p: [6.0, 0, 1.0]}], {tol: 0.2}]);
   await step('look-hatch', 'lookShip', [4.6, 0, 1.0]);
   await ev(() => __mvp.input({KeyE: true}));
   await ev(() => __mvp.advance(1.5));

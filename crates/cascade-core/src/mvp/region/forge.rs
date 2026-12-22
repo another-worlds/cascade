@@ -16,6 +16,11 @@ impl Forge {
     }
 }
 
+/// The part's own data for the page (`region().forge`).
+pub fn fixed() -> Value {
+    Value::Null
+}
+
 impl World {
     pub(crate) fn forge_tick(&mut self, _dt: f64) {}
 

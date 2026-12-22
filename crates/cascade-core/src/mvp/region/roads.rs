@@ -232,7 +232,7 @@ fn max_grade(class: &str) -> f64 {
 
 /// A line through the control points with rounded turns, a point every
 /// `step` metres.
-fn smooth_line(ctrl: &[[f64; 2]], step: f64) -> Vec<[f64; 2]> {
+pub(crate) fn smooth_line(ctrl: &[[f64; 2]], step: f64) -> Vec<[f64; 2]> {
     // Centripetal Catmull–Rom, sampled finely, then evenly spaced.
     let n = ctrl.len();
     let get = |i: i64| -> [f64; 2] {
@@ -510,6 +510,35 @@ impl Roads {
         out.x += out.yaw.cos() * right;
         out.z -= out.yaw.sin() * right;
         out.yaw = lerp_angle(0.0, out.yaw, 1.0);
+        out
+    }
+
+    /// The lane of a route as points for a vehicle that drives itself: right
+    /// of the middle by a quarter of the road's width, every 8 m, with the
+    /// corners at the junctions left open for a rounded turn.
+    pub fn lane(&self, route: &Route) -> Vec<[f64; 2]> {
+        let mut out: Vec<[f64; 2]> = Vec::new();
+        // Where the way changes to another road, metres from the start.
+        let mut joints = Vec::new();
+        let mut at = 0.0;
+        for (i, l) in route.legs.iter().enumerate() {
+            if i > 0 && l.road != route.legs[i - 1].road {
+                joints.push(at);
+            }
+            at += (l.to - l.from).abs();
+        }
+        let n = (route.len / 8.0).ceil().max(1.0) as usize;
+        for k in 0..=n {
+            let s = route.len * k as f64 / n as f64;
+            if joints.iter().any(|j| (s - j).abs() < 9.0) && k > 0 && k < n {
+                continue;
+            }
+            let w = self
+                .road_at(route, s)
+                .map_or(8.0, |(r, _)| self.list[r].width);
+            let p = self.along(route, s, w * 0.25);
+            out.push([p.x, p.z]);
+        }
         out
     }
 

@@ -1,0 +1,118 @@
+// Мехцех «Север»: presses, an assembly line with arms and a battery line in
+// the machine hall; the fitters' room with the big bench and the test stand,
+// a firing lane behind it; the crew's room; three bays in front. The road to
+// the camp leaves north-west past the hall.
+import {Place} from './kit.mjs';
+
+export function build() {
+  const G = 69.3;
+  const P = new Place('works', 'Мехцех «Север»', {flat: 170, radius: 166, spawn: [0, 0, 58]});
+  P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
+
+  P.building('shop', {box: [-22, -62, 70, -12], h: 14, style: 'hall'}, {
+    machine_hall: {box: [-21, -61, 34, -13], h: 12, kind: 'hall', name: 'Станочный зал'},
+    fitters: {box: [35, -54, 69, -33], h: 4.4, name: 'Слесарная'},
+    range: {box: [35, -61, 69, -54.6], h: 3.2, name: 'Пристрелка'},
+    crew: {box: [35, -32.4, 69, -13], h: 3.8, name: 'Бытовка и контора'},
+  }, [
+    P.porch('main_lock', {side: 'S', at: 52, c: -12, wall: 1, name: 'Север'}),
+    P.door('crew_hall', {side: 'W', at: -22, c: 34, wall: 1, w: 1.8}),
+    P.door('crew_fitters', {side: 'N', at: 52, c: -33, wall: 0.6, w: 1.6}),
+    P.door('fitters_hall', {side: 'W', at: -44, c: 34, wall: 1, w: 1.8}),
+    P.door('fitters_range', {side: 'N', at: 38, c: -54.6, wall: 0.6}),
+    P.window('crew_window_1', {side: 'S', at: 41, c: -12, wall: 1, w: 7, y: 1, h: 1.6}),
+    P.window('crew_window_2', {side: 'S', at: 62, c: -12, wall: 1, w: 7, y: 1, h: 1.6}),
+    P.window('fitters_window', {side: 'E', at: -36, c: 70, wall: 1, w: 3.6, y: 1.2, h: 1.6}),
+    ...[-10, 6, 22].map((x, i) => P.window(`shop_window_${i + 1}`, {side: 'S', at: x, c: -12, wall: 1, w: 13, y: 6.4, h: 3})),
+  ]);
+  P.sign('МЕХЦЕХ «СЕВЕР»', [6, 11.6, -11.9], 'S', 24, 2.2, {big: true});
+
+  // ----- presses
+  for (const [i, x] of [-13, -3].entries()) {
+    P.solid('machine', [x - 3.2, 0, -52], [x + 3.2, 0.5, -45.4], {id: `press_${i + 1}_base`, style: 'plinth'});
+    P.solid('machine', [x - 2.6, 0.5, -51.4], [x + 2.6, 7.4, -46], {id: `press_${i + 1}`, style: 'press', n: i + 1});
+  }
+  P.solid('console', [-11.9, 0, -44.2], [-10.3, 1.05, -43.5], {id: 'press_desk', style: 'desk', yaw: 180});
+  P.spot('machine', 'works_press', [-11.1, 0, -43.8], {machine: 'works_press', type: 'press', panel: [-11.1, 1.2, -43.7], yaw: 180, in: [-14.6, 1, -45.2], out: [-8.6, 1, -45.2], name: 'Пресс 1'});
+  P.spot('intake', 'press_in', [-14.6, 1, -45.2], {goods: ['metal', 'ore_cu'], yaw: 180, machine: 'works_press', name: 'Заготовки'});
+  P.table('press_out', -8, -43.8, [1.8, 1], {h: 0.85, style: 'steel', name: 'Детали', things: [['part', -0.5, 0.1], ['part', 0.1, -0.15], ['part', 0.55, 0.15]]});
+  // ----- the assembly line with arms, the battery line
+  P.solid('belt', [-17, 0, -36.6], [28, 0.85, -35], {id: 'assembly', style: 'belt', dir: 'E', load: 'modules'});
+  for (let i = 0; i < 5; i++) {
+    P.solid('arm', [-12 + i * 8.6, 0, -39], [-10.8 + i * 8.6, 1.1, -37.8], {id: `arm_${i + 1}`, style: 'armbase'});
+    P.deco('arm', {id: `arm_${i + 1}`, pos: [-11.4 + i * 8.6, 1.1, -38.4], to: [-11.4 + i * 8.6, 0.95, -35.8], phase: i * 1.3});
+  }
+  P.solid('belt', [-17, 0, -26], [18, 0.85, -24.6], {id: 'battery_line', style: 'belt', dir: 'E', load: 'cells'});
+  P.solid('machine', [-20.6, 0, -27.4], [-17, 3, -23.2], {id: 'cell_oven', style: 'oven'});
+  P.solid('machine', [18, 0, -27.4], [22, 2.6, -23.2], {id: 'cell_packer', style: 'oven'});
+  P.crates('shop_stock', 26, -20, 4, 3, 2, ['metal', 'alloy', 'parts'], {seed: 5});
+  P.solid('rack', [10, 0, -60.4], [32, 6.4, -58.2], {id: 'shop_rack', style: 'rack', seed: 8, levels: 3, bay: 2.75, along: 'x'});
+  P.deco('bridgecrane', {id: 'shop_crane', x: [-21, 34], z: [-60, -14], y: 9.6});
+  P.npc('works_presser', -7.2, -42.2, 20, 'work', 'штамповщик', 'Глеб Орт');
+  P.npc('works_assembler', 9.2, -33.8, 0, 'work', 'сборщица', 'Нина Флор');
+  P.npc('works_battery', 1.4, -23.4, 0, 'tablet', 'мастер батарей', 'Хуан Ро');
+
+  // ----- the fitters' room: the big bench on the east wall
+  P.spot('bench', 'works_bench', [69, 0, -45], {yaw: 90, size: [4, 2.2], name: 'Большой верстак'});
+  P.terminal('works_forge', 'forge', [68.7, 1.45, -41.4], 'W', 'Верстак', {wall: true});
+  P.deco('floormark', {min: [64, -48], max: [69, -42], color: 'accent'});
+  P.solid('stand', [54.6, 0, -54], [57.4, 0.95, -53.1], {id: 'test_stand', style: 'teststand'});
+  P.spot('stand', 'works_stand', [56, 1, -53.4], {yaw: 180, name: 'Стенд проверки модулей'});
+  P.shelf('fitters_shelf_1', 45, -54, 180, {w: 3.2, d: 0.6, name: 'Инструмент', things: [['wrench', -1.2, 0], ['tester', -0.5, 0.05], ['drill', 0.5, 0]]});
+  P.shelf('fitters_shelf_2', 49.4, -54, 180, {w: 3.2, d: 0.6, name: 'Детали', things: [['part', -1.2, 0], ['part', -0.7, 0.05], ['part', -0.2, 0], ['battery', 0.5, 0], ['battery', 0.9, 0.05]]});
+  P.shelf('fitters_shelf_3', 62, -54, 180, {w: 3.2, d: 0.6, name: 'Готовые модули', things: [['module', -0.8, 0], ['module', 0.6, 0]]});
+  P.table('fitters_table', 52, -44, [2.6, 1.2], {h: 0.9, style: 'steel', things: [['part', -0.7, 0.2], ['wrench', 0.2, -0.1], ['cup', 1, 0.3]]});
+  P.seat('fitters_stool_1', 51.4, -42.9, 0, {style: 'stool'});
+  P.seat('fitters_stool_2', 52.6, -45.1, 180, {style: 'stool'});
+  for (let i = 0; i < 5; i++) P.locker(`works_locker_${i + 1}`, 38 + i * 0.72, -33, 0, i ? {} : {owner: 'player'});
+  P.npc('works_fitter', 53.4, -45.1, 180, 'work', 'слесарь-сборщик', 'Рия Штольц');
+  P.npc('works_master', 60.6, -39.6, -60, 'folded', 'мастер верстака', 'Аким Доу');
+
+  // ----- the firing lane: 27 m from the rest to the target
+  P.zone('range', 'range_zone', [35, 0, -61], [69, 3.2, -54.6]);
+  P.solid('counter', [40, 0, -60.4], [40.7, 1, -56], {id: 'range_rest', style: 'counter'});
+  P.spot('stand', 'works_range', [40.35, 1.05, -58.2], {yaw: -90, target: [68, 1.4, -58.2], name: 'Пристрелка'});
+  P.deco('target', {pos: [68.4, 1.4, -58.2], facing: 'W', size: 1.6});
+
+  // ----- the crew's room
+  P.terminal('works_plant', 'plant', [68.7, 1.45, -28.4], 'W', 'Пульт цеха', {wall: true});
+  P.terminal('works_jobs', 'jobs', [47, 1.45, -32.1], 'S', 'Наряды', {wall: true});
+  P.terminal('works_market', 'market', [57, 1.45, -32.1], 'S', 'Закупка и сбыт', {wall: true});
+  P.npc('works_clerk', 45.2, -31, 200, 'tablet', 'нарядчица', 'Ида Вулф');
+  P.npc('works_buyer', 59, -31, 160, 'stand', 'снабженец', 'Марк Теллер');
+  P.tap('works_tap', 35, -28, -90, {price: 0.8});
+  P.diner('works_diner1', 41, -20, {things: [['cup', 0.4, 0.1], ['ration', -0.3, -0.1]]});
+  P.diner('works_diner2', 41, -25.4, {things: [['bottle', 0.1, 0.1]]});
+  P.npc('works_eater', 40.6, -19.26, 0, 'sit', 'токарь', 'Свен Аар', {seat: 'works_diner1_3'});
+  P.bed('works_bed_1', 68.4, -15.2, 0, {side: -1});
+  P.bed('works_bed_2', 68.4, -19.4, 0, {side: -1});
+  P.solid('screenwall', [64, 0, -22.4], [69, 2.2, -22.2], {id: 'bunk_screen', style: 'partition'});
+  P.solid('screenwall', [64, 0, -22.4], [64.2, 2.2, -15.6], {id: 'bunk_screen_2', style: 'partition'});
+
+  // ----- three bays
+  P.yard({G, east: 72, top: -2, bays: [[24, 24], [34, 24], [44, 24]], first: 12, splay: 27, run: 17, last: 12});
+  for (let i = 0; i <= 3; i++) {
+    const x = 19 + i * 10;
+    P.solid('island', [x - 1.2, 0, 11], [x + 1.2, 0.16, 32], {id: `island_${i}`, style: 'kerb'});
+    for (const z of [12, 31]) P.solid('column', [x - 0.35, 0.16, z - 0.35], [x + 0.35, 7.2, z + 0.35], {id: `canopy_c${i}_${z}`, style: 'column', of: 'canopy'});
+  }
+  P.solid('canopy', [16, 7.2, 8], [52, 8.3, 34], {id: 'canopy', style: 'canopy'});
+  for (let i = 0; i < 3; i++) {
+    const x = 24 + i * 10;
+    P.solid('console', [x + 3.95, 0.16, 23.6], [x + 4.45, 1.25, 24.4], {id: `loader_${i + 1}_post`, style: 'post', yaw: 90});
+    P.spot('loader', `loader_${i + 1}`, [x + 3.9, 0.16, 24], {dock: `dock_${i + 1}`, yaw: 90, panel: [x + 3.9, 1.2, 24], drop: [x + 5, 0.16, 18], tail: [x, 1.2, 19.4]});
+    P.deco('loader', {id: `loader_${i + 1}`, from: [x, 7.2, -12], to: [x, 7.2, 24], pos: [x, 7, 19.6]});
+    P.deco('port', {pos: [x, 4.8, -12], size: [2.6, 2.2], side: 'S'});
+    P.sign(String(i + 1), [x, 7.75, 34.05], 'S', 2.4, 1, {big: true});
+  }
+  P.npc('works_loader', 29.2, 29.4, 90, 'work', 'грузчица', 'Оля Брандт', {y: 0.16, suit: true});
+  P.guard('works_guard', 7.6, 60, 180, 'Пост ворот', {suit: true});
+  P.park('park_1', 2, 14, 180); P.park('park_2', 7.4, 14, 180); P.park('park_3', -3.4, 14, 180);
+  for (let i = 0; i < 4; i++) P.deco('stripe', {min: [-6.2 + i * 5.4, 8.4], max: [-6 + i * 5.4, 19.6]});
+  P.charge('charge_1', 4.7, 7.6, 180);
+  P.crates('yard_stock', 76, -30, 2, 5, 2, ['metal', 'ore_cu', 'ore_li'], {seed: 15});
+  for (const [x, z] of [[0, 36], [64, 46], [-14, 4], [80, -10], [-26, -58]]) P.mast(`mast_${x}_${z}`, x, z, 13);
+  P.deco('waysign', {pos: [14.6, 0, 60.6], yaw: 180, lines: ['↑ Доки 1–3', '↑ Мастерская и верстак', '← Дорога в лагерь']});
+  P.solid('waysign', [13.8, 0, 60.45], [15.4, 2.6, 60.75], {id: 'waysign_1', style: 'waysign', hidden: true});
+  return P;
+}

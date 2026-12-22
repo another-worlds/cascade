@@ -273,8 +273,8 @@ async function route() {
     await walk('ashore', [...SHIP_OUT, ...at('station', [0.9, -12.6])], {tol: 0.15});
     await walk('to-walkway', at('station', [0.6, -24]), {tol: 0.3});
     await shot('walkway');
-    // Out onto the apron, right, and in by the gallery's open north side, round the bench.
-    await walk('to-gallery', at('station', [0.6, -41.5], [8.4, -42], [8.6, -34.5], [13.5, -32.6]), {tol: 0.4});
+    // Through the vestibule and the canteen to the window (models/dock.json, `paths`).
+    await walk('to-gallery', at('station', ...await ev(() => __mvp.places.station.paths.gallery)), {tol: 0.35});
     await turn({place: 'station', p: [80, -22, -14], dur: 1.2});
     await wait(4);
     await shot('gallery');

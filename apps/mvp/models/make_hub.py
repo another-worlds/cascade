@@ -158,37 +158,7 @@ def well(k):
     k.sign(w['+x'], -44, 3.0, .0, 1.5, .36, 'ДИСПЕТЧЕР', 'door')
     # The shaft itself.
     k.room('shaft', 9, eyes=[(x, y, z) for x, y, z in ring if hx0 - 1 < x < hx1 + 1 and hz0 - 1.2 < z < hz1 + 1.2] + [(p[0], 1.9, p[2]) for p in ring[::3]])
-    sb = [hx0, bottom, hz0, hx1, -.9, hz1]
-    r = k.r
-    for s in ('-x', '+x', '-z', '+z'):
-        v = Side(k, sb, s)
-        v.box(v.t0 - .6, v.t1 + .6, bottom, -.9, .6, .7, 'dark', 0)
-        y = -.9
-        while y > bottom + 2:
-            h = min(7.2, y - bottom)
-            n = max(2, round((v.t1 - v.t0) / 2.4))
-            for i in range(n):
-                a, c = v.t0 + (v.t1 - v.t0) * i / n, v.t0 + (v.t1 - v.t0) * (i + 1) / n
-                kind = r.random()
-                if kind < .55:
-                    v.box(a + .04, c - .04, y - h + .9, y - .3, .25, .5, r.choice(['wall', 'wall', 'pale', 'dark']), .05)
-                elif kind < .8:
-                    for j in range(3):
-                        v.tube((a + .4 + j * .6, y - h, .4), (a + .4 + j * .6, y, .4), r.choice([.1, .16, .22]), r.choice(['steel', 'brass', 'teal', 'pale']), n=12, caps=False)
-                else:
-                    v.box(a + .1, c - .1, y - h + 1.2, y - .8, .45, .5, 'window', 0)
-                    for j in range(4):
-                        v.box(a + .1, c - .1, y - h + 1.6 + j * 1.2, y - h + 1.7 + j * 1.2, .35, .46, 'dark', 0)
-            # A ledge with its lamp line every storey.
-            v.box(v.t0, v.t1, y - h, y - h + .5, .0, .6, 'dark', .04)
-            v.box(v.t0 + .5, v.t1 - .5, y - h - .05, y - h, .1, .2, 'warm' if r.random() < .6 else 'cold', 0)
-            y -= h
-    for x in (hx0 + .35, hx1 - .35):
-        for z in (hz0 + .35, hz1 - .35):
-            k.box((x - .16, bottom, z - .16), (x + .16, -.2, z + .16), 'steel', .02)
-    k.box((hx0 - .6, bottom - .2, hz0 - .6), (hx1 + .6, bottom, hz1 + .6), 'furnace', 0)
-    for i in range(6):
-        k.box((hx0, bottom + .6, hz0 + i * 2.1), (hx1, bottom + 1.3, hz0 + i * 2.1 + 1.0), 'dark', 0)
+    k.shaft([hx0, bottom, hz0, hx1, -.9, hz1])
     # The freight platform that goes up and down in it.
     k.room('shaft-lift', 10)
     g = len(k.rooms) - 1
@@ -468,37 +438,7 @@ def berth(k):
             w.box(t - .35, t + .35, top - 3.4, top - 2.8, -1.5, -.4, 'dark', .05)
             w.box(t - .3, t + .3, top - 3.46, top - 3.4, -1.45, -.9, 'warm' if i % 2 else 'cold', 0)
             k.lamp(w.p(t, top - 4.2, -1.6), 0xffd0a0 if i % 2 else 0xe4eeff, 60, 26)
-        for i in range(n):
-            a, c = w.t0 + (w.t1 - w.t0) * i / n + .55, w.t0 + (w.t1 - w.t0) * (i + 1) / n - .55
-            y = 5.1
-            while y < top - .6:
-                h = min(r.uniform(2.6, 5.4), top - y)
-                q = r.random()
-                if q < .5:
-                    m = r.choice(['wall', 'wall', 'pale', 'wall', 'teal'])
-                    p = max(1, round((c - a) / 3.2))
-                    for j in range(p):
-                        w.box(a + (c - a) * j / p + .03, a + (c - a) * (j + 1) / p - .03, y + .05, y + h - .05, .05, .4, m, .06)
-                    if r.random() < .5:
-                        w.box(a + .5, a + 1.7, y + .6, y + 1.9, -.12, .1, r.choice(['dark', 'orange', 'steel']), .04)
-                elif q < .78:
-                    yy = y + .35
-                    while yy < y + h - .3:
-                        rr = r.choice([.12, .2, .3, .38])
-                        w.tube((a - .6, yy + rr, .2), (c + .6, yy + rr, .2), rr, r.choice(['steel', 'brass', 'pale', 'teal', 'orange']), n=14, caps=False)
-                        yy += 2 * rr + r.uniform(.12, .4)
-                elif q < .9:
-                    w.box(a + .3, c - .3, y + .5, y + h - .5, .3, .36, 'window', 0)
-                    for j in range(1, 7):
-                        t = a + .3 + (c - a - .6) * j / 7
-                        w.box(t - .05, t + .05, y + .4, y + h - .4, .15, .32, 'dark', 0)
-                    w.box(a + .2, c - .2, y + .3, y + .5, .0, .4, 'dark', .03)
-                    w.box(a + .2, c - .2, y + h - .5, y + h - .3, .0, .4, 'dark', .03)
-                else:
-                    w.box(a, c, y + .1, y + h - .1, .1, .4, 'wall', .05)
-                    for j in range(int((h - 1) / .32)):
-                        w.box(a + .6, c - .6, y + .5 + j * .32, y + .62 + j * .32, .0, .12, 'dark', .02)
-                y += h
+        k.storeys(w, n, 5.1, top)
         if top > 14:
             k.gallery(w, w.t0, w.t1, 12.6, 1.9)
         w.box(w.t0, w.t1, top - .5, top + 1.1, -.3, .8, 'dark', .08)

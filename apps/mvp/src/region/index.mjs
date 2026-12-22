@@ -14,8 +14,10 @@ import {createHands} from './hands.mjs';
 import {createRest} from './rest.mjs';
 import {createNet} from './net.mjs';
 import {createLabour} from './labour.mjs';
+import {createShift} from './shift.mjs';
 import {createForge} from './forge.mjs';
 import {createLaw} from './law.mjs';
+import {createPrison} from './prison.mjs';
 import {createSquads} from './squads.mjs';
 import {createStory} from './story.mjs';
 
@@ -114,12 +116,14 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.rest = createRest(R);
   R.net = createNet(R);
   R.labour = createLabour(R);
+  R.shift = createShift(R);
   R.forge = createForge(R);
   R.law = createLaw(R);
+  R.prison = createPrison(R);
   R.squads = createSquads(R);
   R.story = createStory(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.vehicles, R.law, R.squads, R.forge, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground];
+  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground];
   const first = (fn, ...a) => { for (const p of R.parts) { const v = p?.[fn]?.(...a); if (v) return v; } return null; };
 
   /** Tell the core where the person is (needs, law, fights). */

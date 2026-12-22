@@ -807,7 +807,7 @@ impl World {
         );
     }
 
-    fn player_hit(&mut self, npc: &str, dmg: i64, at: V3) {
+    pub(crate) fn player_hit(&mut self, npc: &str, dmg: i64, at: V3) {
         let now = self.t;
         let f = &mut self.fight.fighter;
         let a = f.armour.min(dmg);
@@ -834,6 +834,7 @@ impl World {
             ..Fighter::default()
         };
         self.fight.body = None;
+        self.fleet_player_out();
         for o in self.fight.outposts.iter_mut() {
             o.bolts.clear();
             o.alarm = false;
@@ -866,10 +867,16 @@ impl World {
                 }
             }
         }
-        let spawn = self.places.get(wake).map(|p| p.frame.to_system(p.spawn));
+        let mut spawn = self.places.get(wake).map(|p| p.frame.to_system(p.spawn));
+        // A bed of the district, when there is one (EX-4: a death ends in a bed).
+        let bed = self.region_wake();
+        if let Some((_, _, at)) = &bed {
+            spawn = Some(*at);
+        }
+        let bed = bed.map(|(place, spot, _)| json!({"place": place, "spot": spot}));
         self.fact(
             "death",
-            json!({"deaths": deaths, "wake": wake, "spawn": spawn, "ship_claimed": claimed}),
+            json!({"deaths": deaths, "wake": wake, "spawn": spawn, "bed": bed, "ship_claimed": claimed}),
         );
     }
 

@@ -16,6 +16,11 @@ impl Labour {
     }
 }
 
+/// The part's own data for the page (`region().labour`).
+pub fn fixed() -> Value {
+    Value::Null
+}
+
 impl World {
     pub(crate) fn labour_tick(&mut self, _dt: f64) {}
 

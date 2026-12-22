@@ -408,6 +408,17 @@ class Kit:
             if not self.rooms[int(self.prims[j][2])]['sun']:
                 light[y:y + h, x:x + w] += straight[y:y + h, x:x + w]
         self.light = self.smooth(self.repair(light, noise), noise)
+        # A row that runs in a loop is the same everywhere: each of its units takes the light of one in the open.
+        for g, room in enumerate(self.rooms):
+            if not room.get('units'):
+                continue
+            mine = [j for j, p in enumerate(self.prims) if p[2] == g]
+            m = len(mine) // room['units']
+            for q, j in enumerate(mine):
+                for slot in range(6):
+                    if (j, slot) in self.place:
+                        (x, y, w, h), (u, v, _, _) = self.place[(j, slot)], self.place[(mine[room['ref'] * m + q % m], slot)]
+                        self.light[y:y + h, x:x + w] = self.light[v:v + h, u:u + w]
         # What moves was lit at one spot: it takes the mean of the light it had.
         for g, room in enumerate(self.rooms):
             tiles = [t for (j, _), t in self.place.items() if self.prims[j][2] == g and not MATS[NAMES[int(self.prims[j][1])]][3]]
