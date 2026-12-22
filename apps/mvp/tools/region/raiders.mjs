@@ -35,6 +35,17 @@ export function build() {
   for (let i = 0; i < 4; i++) P.bed(`raiders_bed_${i + 1}`, -41.6 + i * 3.4, -42, 0, {side: i % 2 ? -1 : 1});
   P.tap('raiders_tap', -43.2, -33, -90, {price: 2});
   P.locker('raiders_locker_1', -29.2, -30.8, 0, {owner: 'player'}); P.locker('raiders_locker_2', -28.4, -30.8, 0);
+  // What fills the hold: a stolen engine on a hoist, a map table, a sofa round a
+  // cable drum, a stack under a net; the den: a kitchen, a sofa, a cabinet of arms.
+  P.solid('engine', [-16.2, 0, -37.7], [-14.6, 2.0, -36.5], {id: 'hold_engine', style: 'engine'});
+  P.solid('table', [-20.6, 0, -35.3], [-18.8, 0.86, -34.1], {id: 'hold_map', style: 'maptable'});
+  P.solid('sofa', [-25.9, 0, -31.9], [-23.5, 0.84, -31.0], {id: 'hold_sofa', style: 'sofa'});
+  P.solid('table', [-25.1, 0, -33.2], [-24.3, 0.46, -32.6], {id: 'hold_drum', style: 'drum'});
+  P.solid('crate', [-12.7, 0, -32.7], [-9.2, 2.1, -31.0], {id: 'hold_stack', style: 'stack'});
+  P.solid('counter', [-43.2, 0, -40.0], [-42.55, 0.92, -36.9], {id: 'den_kitchen', style: 'kitchen'});
+  P.solid('sofa', [-41.6, 0, -31.9], [-39.0, 0.84, -31.0], {id: 'den_sofa', style: 'sofa'});
+  P.solid('cabinet', [-27.6, 0, -34.7], [-27.0, 2.0, -32.6], {id: 'den_arms', style: 'cabinet'});
+  P.solid('bag', [-28.75, 0.5, -41.35], [-28.25, 1.9, -40.85], {id: 'den_bag', style: 'bag'});
 
   // ----- ribs of the hauler and the canopies between them
   for (let i = 0; i < 5; i++) for (const s of [-1, 1]) P.solid('rib', [2 + i * 7 - 0.4, 0, -38 + s * 7 - 0.5], [2 + i * 7 + 0.4, 7.5, -38 + s * 7 + 0.5], {id: `rib_${i + 1}_${s < 0 ? 'a' : 'b'}`, style: 'rib', side: s});

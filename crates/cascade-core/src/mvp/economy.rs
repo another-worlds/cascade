@@ -1071,7 +1071,9 @@ impl World {
     // ----- mining -----
 
     fn a_ping(&mut self, _a: &Value) -> Res<Value> {
-        let rocks = self.belt.near(self.ship.pos, PING_RANGE);
+        let rocks = self
+            .belt
+            .near(self.ship.pos, PING_RANGE * self.systems.k_scan());
         let list: Vec<Value> = rocks
             .iter()
             .take(60)
@@ -1094,13 +1096,18 @@ impl World {
                 "далеко для сканера: {d:.0} м, нужно {SCAN_RANGE:.0} м"
             ));
         }
-        self.laser.scan = Some((id.to_string(), SCAN_S));
-        Ok(json!({"rock": id, "seconds": SCAN_S}))
+        // More power to the systems, a faster scan.
+        let seconds = SCAN_S / self.systems.k_scan();
+        self.laser.scan = Some((id.to_string(), seconds));
+        Ok(json!({"rock": id, "seconds": seconds}))
     }
 
     fn a_laser_target(&mut self, a: &Value) -> Res<Value> {
         let id = a["rock"].as_str().ok_or("нет rock")?;
         let r = self.belt.get(id).ok_or("нет такого камня")?;
+        if self.ship.part_health("laser") < super::flight::WORN {
+            return Err("лазер повреждён: обслужите судно".into());
+        }
         if !r.scanned {
             return Err("камень не просканирован".into());
         }

@@ -213,6 +213,8 @@ function installBot() {
 // ---------------------------------------------------------------- the route
 
 // Paths (place-local x, z) from the stage 1 bot and the place data.
+/** A way through the belt station's rooms: models/belt.json, `paths`. */
+const beltWay = (name) => ev((n) => __mvp.places.belt_station.paths[n].map(([x, z]) => [x, 0, z]), name);
 const SHIP_OUT = [
   {frame: 'ship', p: [0.68, 0, -4.3]}, {frame: 'ship', p: [0.4, 0, -0.45]}, {frame: 'ship', p: [-0.95, 0, -0.45]},
   {frame: 'ship', p: [-0.95, 0, -3.45]}, {frame: 'ship', p: [0.45, 0, -3.6]}, {frame: 'ship', p: [0.3, 0, -5.6]},
@@ -446,7 +448,7 @@ phase('mining', async () => {
   // Back to the station: into Ангар 1.
   await landBelt();
   await step('stand-belt', 'stand');
-  await step('out-belt', 'walk', [[...SHIP_OUT, {frame: 'belt_station', p: [-386, 0, 112]}, [-398, 0, 111.5], [-398, 0, 70], [-390, 0, 56], [-377, 0, 48], [-366, 0, 44]], {tol: 0.25}]);
+  await step('out-belt', 'walk', [[...SHIP_OUT, {frame: 'belt_station', p: [-386, 0, 119]}, [-396, 0, 119], ...await beltWay('refinery')], {tol: 0.25}]);
   await step('at-refinery', 'toTerminal', ['belt_refinery', 0.9]);
   await step('unload', 'clickRow', ['belt_refinery', 'Разгрузить']);
   await money('unloaded');
@@ -466,7 +468,7 @@ phase('mining', async () => {
 });
 
 phase('craft', async () => {
-  await step('to-bench', 'walk', [[[-366, 0, 46], [-377, 0, 48], [-390, 0, 56], [-390, 0, 65], [-377, 0, 65], [-366, 0, 70]], {tol: 0.25}]);
+  await step('to-bench', 'walk', [await beltWay('bench'), {tol: 0.25}]);
   await step('at-bench', 'toTerminal', ['belt_bench', 0.95]);
   await step('craft-start', 'clickRow', ['belt_bench', 'Силовой блок']);
   await money('craft started');
@@ -483,20 +485,20 @@ phase('craft', async () => {
   const s = await ev(() => JSON.parse(__mvp.core.state()).jobs.bench);
   log('crafts', {crafts: s});
   if (!s.some((c) => c.done && c.recipe === 'power_block')) fail('craft', 'no power block');
-  await shot('bench-done', () => { window.__bot.lookPlace(['belt_station', [-365.25, 1.1, 78.4]]); __mvp.advance(0.1); });
+  await shot('bench-done', () => { window.__bot.lookPlace(['belt_station', __mvp.work.benches.find((x) => x.place === 'belt_station').bench.cradle]); __mvp.advance(0.1); });
   await money('crafted');
 });
 
 phase('risk', async () => {
   // Contract D: the short line to the main station (more pay; pirates seen).
-  await step('to-belt-board', 'walk', [[[-366, 0, 70], [-377, 0, 65], [-395, 0, 62]], {tol: 0.3}]);
+  await step('to-belt-board', 'walk', [await beltWay('board'), {tol: 0.3}]);
   await step('at-belt-board', 'toTerminal', ['belt_contracts', 0.9]);
   await step('open-c4', 'clickRow', ['belt_contracts', '→ Главная станция']);
   await step('accept-c4', 'clickRow', ['belt_contracts', 'Принять контракт']);
   await money('c4 accepted');
   const c4 = await ev(() => JSON.parse(__mvp.core.state()).contracts.find((c) => c.from === 'belt_station' && c.to === 'station').id);
   // Load: the lift by Ангар 1, the stern of the ship.
-  await step('walk-to-hangar', 'walk', [[[-398, 0, 62], [-398, 0, 111.5], [-366, 0, 118], [-364.6, 0, 124]], {tol: 0.25}]);
+  await step('walk-to-hangar', 'walk', [[...await beltWay('hangar'), [-396, 0, 119], [-366, 0, 119], [-364.6, 0, 124]], {tol: 0.25}]);
   await step('multitool-3', 'tool');
   await step('to-stern-door', 'walk', [[{frame: 'ship', p: [6.6, 0, 11.2]}, {frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.2}]);
   await step('look-cargo-button-3', 'lookShip', [1.92, -1.95, 8.88]);

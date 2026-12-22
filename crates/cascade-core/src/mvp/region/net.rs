@@ -32,6 +32,7 @@ use super::{Region, local3};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, VecDeque};
 
+mod runs;
 pub mod trade;
 
 /// The debugger's starts of this part.
@@ -2112,6 +2113,7 @@ impl World {
         let mut v = json!({"nodes": nodes, "trucks": trucks, "flows": flows, "events": events,
             "trips": trips});
         self.trade_json(&mut v);
+        v["runs"] = self.trade_runs();
         v
     }
 

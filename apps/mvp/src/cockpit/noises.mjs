@@ -86,4 +86,32 @@ Object.assign(SHOTS, {
     for (let i = 0; i < 5; i++) { const f = r(260, 620), a = t + i * r(0.03, 0.14); tone(E, d, a, 'triangle', f, f * r(1.25, 1.7), 0.22, 0.03, 0.03); burst(E, d, a, 'pink', 'bandpass', f * 3.4, f * 2.6, 3, 0.26, 0.05, 0.03); }
     burst(E, d, t + 0.1, 'brown', 'lowpass', 500, 200, 0.8, 0.5, 0.25, 0.05);
   },
+  /** The cockpit's own voice, by kind: warnings, keys, the start, faults. */
+  cockpit(E, t, o) {
+    const d = out(E, t, o);
+    switch (o.kind) {
+      // Red: two falling tones, hard; amber: one soft pair.
+      case 'red': for (let i = 0; i < 2; i++) { beep(E, d, t + i * 0.17, 988, 0.075, 0.075, 'square'); beep(E, d, t + 0.08 + i * 0.17, 740, 0.075, 0.075, 'square'); } break;
+      case 'amber': beep(E, d, t, 660, 0.12, 0.07); beep(E, d, t + 0.17, 660, 0.16, 0.05); break;
+      case 'hot': for (let i = 0; i < 3; i++) beep(E, d, t + i * 0.12, 520 - i * 70, 0.1, 0.08, 'triangle'); burst(E, d, t, 'pink', 'bandpass', 2600, 900, 0.8, 0.9, 0.12, 0.05); break;
+      // Keys and wheels.
+      case 'pip': beep(E, d, t, 620 + 160 * (o.n ?? 1), 0.035, 0.07); burst(E, d, t, 'white', 'highpass', 3600, 3000, 1, 0.012, 0.12, 0.0005); break;
+      case 'page': burst(E, d, t, 'white', 'bandpass', 2600, 2200, 1.4, 0.018, 0.3, 0.0005); beep(E, d, t + 0.012, 1180, 0.03, 0.035); break;
+      case 'tick': burst(E, d, t, 'white', 'bandpass', 3400, 2800, 2, 0.01, 0.42, 0.0004); break;
+      case 'tickFree': burst(E, d, t, 'white', 'bandpass', 2000, 1600, 2, 0.02, 0.4, 0.0004); beep(E, d, t + 0.02, 880, 0.05, 0.04); break;
+      case 'deny': beep(E, d, t, 220, 0.09, 0.08, 'square'); beep(E, d, t + 0.12, 196, 0.13, 0.08, 'square'); break;
+      case 'helpOn': beep(E, d, t, 523, 0.09, 0.06); beep(E, d, t + 0.11, 784, 0.16, 0.06); break;
+      case 'helpOff': beep(E, d, t, 784, 0.09, 0.07); beep(E, d, t + 0.11, 523, 0.16, 0.07); break;
+      // The start: a relay for each screen that lights, a short tone when it is ready, a chord at the end.
+      case 'relay': burst(E, d, t, 'white', 'bandpass', 1500, 900, 1.2, 0.022, 0.6, 0.0004); metal(E, d, t, 1300, 0.09, 0.05, [1, 2.3]); break;
+      case 'ok': beep(E, d, t, 1046, 0.05, 0.045); break;
+      case 'ready': [523, 659, 784].forEach((f, i) => beep(E, d, t + i * 0.07, f, 0.32 - i * 0.04, 0.05)); break;
+      // Faults and hits, heard from inside.
+      case 'spark': for (let i = 0; i < 6; i++) burst(E, d, t + i * r(0.015, 0.07), 'white', 'bandpass', r(3000, 6500), 2600, 1.6, 0.025, 0.4, 0.0004); break;
+      case 'shield': tone(E, d, t, 'sine', 420, 150, 0.4, 0.22, 0.004); burst(E, d, t, 'pink', 'bandpass', 1500, 500, 1.4, 0.35, 0.3, 0.004); break;
+      case 'hull': burst(E, d, t, 'brown', 'lowpass', 420, 90, 0.8, 0.5, 1, 0.001); metal(E, d, t, 180, 0.9, 0.2, [1, 1.47, 2.09, 3.1]); tone(E, d, t, 'sine', 90, 38, 0.35, 0.6, 0.002); break;
+      case 'touch': burst(E, d, t, 'brown', 'lowpass', 300, 80, 0.8, 0.35, 0.9, 0.002); metal(E, d, t + 0.02, 140, 0.5, 0.12, [1, 1.6, 2.7]); burst(E, d, t + 0.12, 'pink', 'bandpass', 900, 400, 1, 0.7, 0.16, 0.06); break;
+      default: beep(E, d, t, 800, 0.05, 0.05);
+    }
+  },
 });

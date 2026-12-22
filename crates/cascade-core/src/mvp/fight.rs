@@ -452,7 +452,7 @@ impl World {
         };
         self.fact(
             "shot",
-            json!({"by": "player", "from": p, "to": to, "npc": hit.map(|(i, k)| self.fight.outposts[i].npcs[k].id.clone()), "solid": on_solid}),
+            json!({"by": "player", "from": p, "to": to, "npc": hit.map(|(i, k)| self.fight.outposts[i].npcs[k].id.clone()), "solid": on_solid, "weapon": "carbine", "charged": charged}),
         );
         // Gunfire is heard: by the gunmen of an outpost, by the people and the
         // guards where the shot left and where it landed.
@@ -462,19 +462,16 @@ impl World {
                 .is_some_and(|pl| dist(pl.frame.origin, p) < 400.0)
         });
         if let Some(i) = near {
-            self.alert_near(i, p, SHOT_HEARD);
+            self.alert_near(i, p, gun.heard);
         }
         let mut out = json!({"hit": Value::Null, "to": to, "battery": battery, "solid": on_solid, "distance_m": end});
         if let Some(tr) = &tr {
             if hit.is_some() {
                 self.fight.fighter.hits += 1;
             }
-            let n = self.shot_lands(
-                tr,
-                Arms::Carbine,
-                World::bolt_dmg(CARBINE_DMG, end),
-                "player",
-            );
+            let dmg = if charged { gun.charge_dmg } else { gun.damage };
+            let dmg = World::bolt_dmg(dmg, gun.range, end);
+            let n = self.shot_lands(tr, Arms::Carbine, dmg, "player");
             out["impact"] = json!(n);
             out["on"] = json!(tr.on.word());
             out["mat"] = json!(tr.mat);
@@ -486,7 +483,9 @@ impl World {
             out["health"] = json!(n.health);
             out["down"] = json!(n.health == 0);
         }
-        self.shot_reported(p, "стрельба из карабина");
+        if !self.forge_at_range(p, to) {
+            self.shot_reported(p, "стрельба из карабина");
+        }
         Ok(out)
     }
 

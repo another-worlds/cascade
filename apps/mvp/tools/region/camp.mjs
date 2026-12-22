@@ -24,7 +24,11 @@ export function build() {
   P.diner('camp_diner', -15, -22.4, {w: 1.7, d: 0.9, things: [['cup', 0.3, 0.1], ['ration', -0.4, -0.1]]});
   P.tap('camp_tap', -6.4, -23.4, 90, {price: 1.6});
   P.shelf('camp_shelf', -10.6, -25.6, 180, {w: 2.4, d: 0.5, name: 'Припасы', things: [['bottle', -0.8, 0], ['ration', 0, 0], ['air', 0.7, 0]]});
-  P.npc('camp_cook', -8.2, -21, 60, 'work', 'кашеварка', 'Тётя Рут');
+  P.solid('counter', [-7.1, 0, -22.3], [-6.4, 0.9, -19.7], {id: 'camp_stove', style: 'stove'});
+  P.solid('sofa', [-19.6, 0, -22.0], [-18.7, 0.84, -19.4], {id: 'mess_sofa', style: 'sofa'});
+  P.solid('table', [-17.95, 0, -21.1], [-17.25, 0.42, -20.3], {id: 'mess_low', style: 'crate'});
+  P.diner('camp_supper', -11.9, -19.4, {w: 1.7, d: 0.9, things: [['cup', 0.5, 0.15], ['cup', -0.45, -0.1]]});
+  P.npc('camp_cook', -7.75, -20.9, -90, 'work', 'кашеварка', 'Тётя Рут');
   P.npc('camp_player', -15.4, -23.19, 180, 'sit', 'старатель', 'Одноглазый Фин', {seat: 'camp_diner_1'});
   P.terminal('camp_market', 'market', [-18.6, 1.45, -14.7], 'S', 'Скупка руды', {wall: true});
   P.terminal('camp_jobs', 'jobs', [-12.4, 1.45, -14.7], 'S', 'Артель: наряды', {wall: true});
@@ -32,6 +36,7 @@ export function build() {
   P.building('pod_tools', {box: [2, -28, 14, -18], h: 3.6, style: 'pod', tint: 'grey'}, {tools: {box: [2.4, -27.6, 13.6, -18.4], h: 2.8, name: 'Мастерская'}},
     [P.porch('tools_lock', {side: 'S', at: 8, c: -18, wall: 0.4, len: 2.2})]);
   P.table('camp_bench', 8, -26.9, [3.6, 0.9], {h: 0.9, style: 'steel', things: [['drill', -1, 0], ['wrench', 0.2, 0], ['tester', 0.9, 0.05]]});
+  P.solid('stand', [7.2, 0, -23.0], [8.8, 1.5, -21.8], {id: 'tools_stand', style: 'stand'});
   P.shelf('camp_parts', 13.6, -22.6, 90, {w: 2.4, d: 0.5, name: 'Запчасти', things: [['part', 0, -0.7], ['part', 0, 0], ['battery', 0, 0.6]]});
   P.npc('camp_smith', 6.2, -25.6, 0, 'work', 'мастер', 'Кузьма Рей');
 
@@ -43,6 +48,14 @@ export function build() {
   P.npc('camp_digger', -30, -44.6, 0, 'work', 'старатель', 'Гюнтер', {suit: true});
   P.solid('hopper', [16.4, 0, -42.4], [20, 1.1, -40], {id: 'ore_hopper', style: 'hopper'});
   P.spot('intake', 'camp_intake', [18.2, 1.1, -40], {goods: ['ore_li', 'ore_cu', 'ore_ti', 'crystal'], yaw: 180, name: 'Весы и бункер'});
+
+  // What a camp of diggers leaves about: a drill on its feet by the veins, a
+  // cart at the shut gallery, a trailer; seven flags, two poles with lamps.
+  P.solid('rig', [-35.4, 0, -43.6], [-33.8, 1.8, -42.0], {id: 'camp_rig', style: 'rig'});
+  P.solid('cart', [21.4, 0, -44.9], [23.4, 1.15, -43.5], {id: 'camp_cart', style: 'cart'});
+  P.solid('trailer', [-31.4, 0, 8.6], [-28.4, 1.7, 15.4], {id: 'camp_trailer', style: 'trailer'});
+  for (const [i, [x, z]] of [[-44, -22], [-41, 2], [-22.5, -29.5], [-2, -30.5], [18.5, -30], [31, -34], [44, -22]].entries()) P.solid('pole', [x - 0.2, 0, z - 0.2], [x + 0.2, 3, z + 0.2], {id: `flag_${i + 1}`, style: 'flag'});
+  for (const [i, [x, z]] of [[-10.5, 3.5], [1.8, -5.5]].entries()) P.solid('pole', [x - 0.12, 0, z - 0.12], [x + 0.12, 3, z + 0.12], {id: `lamps_${i + 1}`, style: 'pole'});
 
   // ----- one bay
   P.yard({G, east: 50, top: -14, bays: [[25, 10]], first: 9, splay: 24, run: 12, last: 9});

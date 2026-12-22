@@ -2,9 +2,11 @@
 // with a long window on the field. Wood, linen, orange wool, a lamp over every
 // pillow: the first thing the player sees when he wakes. Outside a sand box
 // under the dome with an awning, planters, a lit name.
-import {room, shell, frame, windowIn, door, strip, pendant, bulkhead, bed, table, chair, locker, rack, dispenser, terminal, mug, plant, clutter, cable, coat, boots, facing, bottle, bigSign, face, ground, WARM, COLD, AMBER} from './common.mjs';
+import {room, shell, frame, windowIn, door, strip, pendant, bulkhead, bed, table, chair, locker, rack, dispenser, terminal, mug, plant, clutter, cable, coat, boots, slippers, facing, bottle, bigSign, face, ground, WARM, COLD, AMBER} from './common.mjs';
 
 const CEIL = ['pale', {rough: 0.92}];
+// The dome's own floor lies here 6 cm over the ground the feet know (its plane is flat, the moon is round): what is drawn as a floor lies over it.
+const UP = 0.074;
 
 export function hostel(B, P) {
   const D = P.decor.find((d) => d.kind === 'building'), R = Object.fromEntries(P.rooms.map((r) => [r.id, r])), S = Object.fromEntries(P.spots.map((s) => [s.id, s]));
@@ -19,22 +21,24 @@ export function hostel(B, P) {
 
   // ----- the sleeping room
   B.part('bunks', {near: 30, grid: 0.25});
-  room(B, R.bunks, opens, {floor: ['wood', {color: [.33, .20, .105], rough: 0.42}], wall: ['pale', {tint: [.95, .89, .80]}], low: [['wood', {tint: 1.25}], 1.05], ceil: CEIL, grid: 0.28, floorGrid: 0.22});
+  room(B, R.bunks, opens, {floor: ['wood', {color: [.33, .20, .105], rough: 0.42}], wall: ['pale', {tint: [.95, .89, .80]}], low: [['wood', {tint: 1.25}], 1.05], ceil: CEIL, grid: 0.28, floorGrid: 0.22, up: UP});
+  B.fills.push({min: R.bunks.min, max: R.bunks.max, c: [0.185, 0.142, 0.098]}, {min: R.common.min, max: R.common.max, c: [0.20, 0.166, 0.125]});
   sleeping(B, P, S);
+  mobile(B, [S.hostel_bed_1.pos[0] + 0.02, 2.5, 3.44]);
   // ----- the common room
   B.part('common', {near: 34, grid: 0.25});
-  room(B, R.common, opens, {floor: ['stone', {color: [.33, .29, .24], rough: 0.36}], wall: 'pale', low: [['teal', {tint: 1.35}], 1.0], ceil: CEIL, grid: 0.28, floorGrid: 0.22});
+  room(B, R.common, opens, {floor: ['stone', {color: [.33, .29, .24], rough: 0.36}], wall: 'pale', low: [['teal', {tint: 1.35}], 1.0], ceil: CEIL, grid: 0.28, floorGrid: 0.22, up: UP});
   common(B, P, S, R.common);
 
   // ----- what joins them
   const gap = opens.find((o) => o.as === 'gap');
   B.part('common');
-  frame(B, gap, {mat: ['wood', {tint: 0.7}], w: 0.11, out: 0.04, step: 'dark'});
+  frame(B, gap, {mat: ['wood', {tint: 0.7}], w: 0.11, out: 0.04, step: 'dark', up: UP + 0.006});
   // A curtain of felt drawn aside.
   B.tube('brass', [0.66, 2.2, -1.5], [0.66, 2.2, 0.75], 0.012, {n: 8});
   curtain(B, [0.68, 2.19, 0.78], 0.42, 2.1, 90, 'blanket', 3);
   const front = opens.find((o) => o.as === 'door');
-  door(B, S.front_door, front, {style: 'home', mat: ['orange', {tint: 0.8}], frameMat: 'dark', sun: 0});
+  door(B, S.front_door, front, {style: 'home', mat: ['orange', {tint: 0.8}], frameMat: 'dark', sun: 0, up: UP + 0.008});
   for (const o of opens.filter((q) => q.as === 'window')) windowIn(B, o, {mat: ['wood', {tint: 0.6}], bars: o.max[0] - o.min[0] > 3 ? 2 : 1, w: 0.09, sill: ['wood', {tint: 0.75}]});
 
   // ----- where people stand, the lamps that things and hands take
@@ -87,7 +91,7 @@ function sleeping(B, P, S) {
     curtain(B, [x + side * 0.37, 2.13, wall + f * 1.12], 0.24, 1.55, 90, [['cloth', {color: [.36, .20, .09]}], ['cloth', {color: [.07, .13, .135]}]][i % 2], 4, i);
     // On the floor: slippers, boots, a bag.
     const ex = s.exit;
-    if (i !== 2) boots(B, [ex[0] + 0.14, 0.034, wall + f * 2.42], head > 0 ? 12 : 170, i % 2 ? 'cloth' : ['cloth', {tint: 0.6}]);
+    if (i !== 2) slippers(B, [ex[0] + 0.05, UP, wall + f * 2.3], head > 0 ? 12 : 170, [['blanket', {}], ['cloth', {color: [.07, .15, .16]}], 'cloth', ['cloth', {color: [.34, .25, .13]}], ['blanket', {tint: 0.7}], ['cloth', {color: [.12, .13, .17]}]][i]);
   });
   // Between the berths: a panel with hooks, coats, a socket; a strip of light at the ceiling.
   const between = [[-2.5, 1, 0], [-5.05, 1, 1], [-2.45, -1, 2], [-5.0, -1, 3]];
@@ -112,10 +116,33 @@ function sleeping(B, P, S) {
   facing(B, [-7, 0, -0.3], -90, () => { B.box(WOOD, [-1.05, 0.02, 0], [1.05, 0.44, 0.42], {cut: 0.014, grid: 0.28}); B.cushion('blanket', [0, 0.49, 0.22], [2.0, 0.13, 0.4], 0, {p: 10, n: 28, rows: 5}); B.cushion('linen', [-0.78, 0.68, 0.17], [0.42, 0.36, 0.15], 0, {p: 4, n: 16, pitch: -12}); B.cushion(['cloth', {color: [.05, .13, .14]}], [0.72, 0.68, 0.18], [0.4, 0.34, 0.15], 0, {p: 4, n: 16, pitch: -10}); });
   plant(B, [-6.72, 1.3, 0.62], {h: 0.38, n: 14, r: 0.07, pot: 'linen', seed: 8});
   // A runner along the aisle.
-  B.label('rug', [-3.4, 0.036, -0.35], {yaw: 90, pitch: -90}, 1.35, 5.2, {rough: 0.98, px: 150, draw: rug});
+  B.label('rug', [-3.4, UP + 0.006, -0.35], {yaw: 90, pitch: -90}, 1.35, 5.2, {rough: 0.98, px: 150, draw: rug});
   B.label('ТИШИНА\nС 22 ДО 6', [0.198, 2.05, 1.6], [-1, 0, 0], 0.5, 0.3, {fg: '#e9dfca', bg: '#27302f', weight: 600});
   B.label('map', [0.198, 1.72, 3.1], [-1, 0, 0], 1.3, 0.92, {draw: PICTURES.map, rough: 0.55});
   clock(B, [0.19, 2.42, -0.4 - 1.6], 90);
+}
+
+/** Over the first berth, where the player opens his eyes: a moon, a ship, a ring and a dome on threads, left by somebody's child; it turns slowly. */
+function mobile(B, c) {
+  B.part('mobile', {near: 16, grid: 0.3, spin: {c, axis: 'y', v: 0.21}});
+  const [x, y, z] = c, line = (a, b) => B.tube('linen', a, b, 0.0012, {n: 4, caps: false});
+  line([x, y, z], [x, 2.9, z]); B.ball('brass', [x, y, z], 0.011, {n: 10, rows: 6});
+  B.tube(WOOD, [x - 0.27, y + 0.012, z], [x + 0.27, y - 0.012, z], 0.0062, {n: 7}); B.tube(WOOD, [x, y - 0.006, z - 0.22], [x, y - 0.018, z + 0.22], 0.0062, {n: 7});
+  const hang = (dx, dz, len, fn, yaw = 0) => { const p = [x + dx, y - len, z + dz]; line([x + dx, y, z + dz], p); B.at(p, yaw, fn); };
+  hang(-0.26, 0, 0.20, () => { // the moon, with its seas
+    B.ball(['concrete', {tint: 1.5, rough: 0.9}], [0, -0.062, 0], 0.062, {n: 22, rows: 14});
+    for (const [a, e, r] of [[0.4, 0.3, 0.021], [1.5, -0.5, 0.027], [2.7, 0.2, 0.018], [3.9, -0.35, 0.024], [5.1, 0.45, 0.02], [0.9, -0.9, 0.022], [4.4, -1.0, 0.017]]) { const n = [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]; B.ball(['concrete', {tint: 0.8, rough: 0.95}], [n[0] * 0.0465, -0.062 + n[1] * 0.0465, n[2] * 0.0465], r, {n: 12, rows: 8}); }
+  });
+  hang(0.26, 0, 0.27, () => { // a small ship of tin
+    B.tube(['orange', {}], [-0.055, -0.02, 0], [0.04, -0.02, 0], 0.021, {n: 14}); B.tube(['white', {}], [0.04, -0.02, 0], [0.1, -0.024, 0], 0.021, {n: 14, r2: 0.004}); B.box(['white', {}], [-0.05, -0.024, -0.075], [0.005, -0.019, 0.075], {cut: 0.001}); for (const k of [-1, 1]) B.tube('dark', [-0.065, -0.022, k * 0.07], [0.0, -0.022, k * 0.07], 0.0095, {n: 10});
+    B.box(['orange', {}], [-0.055, 0, -0.002], [-0.02, 0.026, 0.002], {cut: 0.001}); B.box('dark', [0.03, -0.012, -0.012], [0.058, 0.001, 0.012], {cut: 0.004}); B.tube(['amber', {glow: 2}], [-0.058, -0.02, 0], [-0.0555, -0.02, 0], 0.013, {n: 12});
+  }, 24);
+  hang(0, 0.21, 0.13, () => { // a ring on spokes: the station
+    const N = 28, ring = Array.from({length: N + 1}, (_, i) => [Math.sin(i / N * 6.2832) * 0.075, -0.05, Math.cos(i / N * 6.2832) * 0.075]); B.sweep(['teal', {tint: 2.4}], ring, 0.011, {n: 9, caps: false}); for (let i = 0; i < 3; i++) { const a = i * 1.0472; B.tube('brass', [Math.sin(a) * 0.07, -0.05, Math.cos(a) * 0.07], [-Math.sin(a) * 0.07, -0.05, -Math.cos(a) * 0.07], 0.0028, {n: 6}); } B.ball('brass', [0, -0.05, 0], 0.016, {n: 12, rows: 8}); line([0, 0, 0], [0, -0.035, 0]);
+  });
+  hang(0, -0.21, 0.235, () => { // the dome with its lights
+    for (let k = 0; k < 4; k++) B.sweep('brass', Array.from({length: 13}, (_, i) => { const a = i / 12 * Math.PI, t = k * Math.PI / 4; return [Math.cos(a) * Math.cos(t) * 0.062, -0.055 + Math.sin(a) * 0.055, Math.cos(a) * Math.sin(t) * 0.062]; }), 0.0022, {n: 5, caps: false}); B.sweep('brass', Array.from({length: 25}, (_, i) => [Math.sin(i * 0.2618) * 0.051, -0.024, Math.cos(i * 0.2618) * 0.051]), 0.0018, {n: 5, caps: false}); B.tube(['wood', {tint: 1.4}], [0, -0.066, 0], [0, -0.055, 0], 0.067, {n: 22}); for (const [a, q, h] of [[0.3, 0.03, 0.02], [2.0, 0.028, 0.028], [3.6, 0.033, 0.016], [5.0, 0.02, 0.034]]) B.box(['warm', {glow: 1.6}], [Math.sin(a) * q - 0.007, -0.055, Math.cos(a) * q - 0.007], [Math.sin(a) * q + 0.007, -0.055 + h, Math.cos(a) * q + 0.007], {cut: 0.001});
+  });
 }
 
 function item(B, k, p, seed) {
@@ -156,7 +183,7 @@ function common(B, P, S, R) {
   plant(B, [2.15, 0.906, -4.98], {h: 0.34, n: 16, r: 0.075, pot: 'white', seed: 5});
   // Water, lockers, the shelf of finds.
   const tap = S.hostel_tap; facing(B, [7, 0, -4.3], 90, () => dispenser(B)); void tap;
-  P.spots.filter((s) => s.kind === 'locker').forEach((s, i) => facing(B, [s.pos[0], 0, 4.6], 0, () => locker(B, {n: i + 1, mat: i ? ['teal', {tint: 1.3}] : 'orange'})));
+  P.spots.filter((s) => s.kind === 'locker').forEach((s, i) => facing(B, [s.pos[0], 0.05, 4.6], 0, () => locker(B, {n: i + 1, mat: i ? ['teal', {tint: 1.3}] : 'orange'})));
   // Over the lockers bags and a box.
   B.cushion(['cloth', {color: [.20, .17, .10]}], [4.1, 2.15, 4.3], [0.75, 0.3, 0.38], 4, {p: 3.4, n: 18, rows: 8}); B.box(['linen', {tint: 0.7}], [4.9, 2.0, 4.12], [5.4, 2.26, 4.5], {cut: 0.01}); B.box('dark', [5.12, 2.0, 4.115], [5.17, 2.262, 4.505], {cut: 0});
   const sh = S.hostel_shelf; facing(B, [0.6, 0, 2.7], -90, () => { rack(B, 1.2, 0.4, 0.95, 1.9, {mat: ['wood', {tint: 0.8}]}); B.at([0, 1.5, 0], 0, () => clutter(B, 1.1, 0, 0.36, {seed: 41, kinds: ['book', 'tin', 'book', 'jar'], fill: 0.9})); B.at([0, 0.18, 0], 0, () => { B.box(['linen', {tint: 0.75}], [-0.52, 0, 0.05], [-0.1, 0.3, 0.36], {cut: 0.01}); B.box(['teal', {tint: 1.4}], [0.0, 0, 0.06], [0.5, 0.24, 0.36], {cut: 0.02}); }); }); void sh;
@@ -164,7 +191,7 @@ function common(B, P, S, R) {
   // Under the east window a bench with cushions; the board of notes beside the terminal.
   facing(B, [7, 0, -0.62], 90, () => { B.box(['wood', {tint: 0.7}], [-1.0, 0.02, 0], [1.0, 0.36, 0.56], {cut: 0.014, grid: 0.3}); B.cushion('blanket', [0, 0.43, 0.29], [1.94, 0.16, 0.54], 0, {p: 10, n: 30, rows: 6}); B.cushion('linen', [-0.7, 0.68, 0.14], [0.44, 0.38, 0.16], 0, {p: 4, n: 16, pitch: -14}); B.cushion(['cloth', {color: [.40, .24, .06]}], [-0.28, 0.67, 0.15], [0.4, 0.34, 0.15], 8, {p: 4, n: 16, pitch: -18}); B.cushion(['cloth', {color: [.05, .13, .14]}], [0.74, 0.68, 0.14], [0.42, 0.36, 0.15], -6, {p: 4, n: 16, pitch: -14}); });
   // The way in: a mat, hooks, the rules, a lamp over the door.
-  B.label('mat', [1.9, 0.036, 3.75], {yaw: 0, pitch: -90}, 1.3, 0.8, {rough: 0.98, draw: (g, w, h) => { g.fillStyle = '#26211c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5b4a35'; g.lineWidth = h * 0.03; g.strokeRect(w * 0.05, h * 0.08, w * 0.9, h * 0.84); g.fillStyle = '#b89d6b'; g.font = `700 ${h * 0.24}px "Segoe UI"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ВЫТИРАЙТЕ', w / 2, h * 0.36); g.fillText('ПЫЛЬ', w / 2, h * 0.65); }});
+  B.label('mat', [1.9, UP + 0.006, 3.75], {yaw: 0, pitch: -90}, 1.3, 0.8, {rough: 0.98, draw: (g, w, h) => { g.fillStyle = '#26211c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5b4a35'; g.lineWidth = h * 0.03; g.strokeRect(w * 0.05, h * 0.08, w * 0.9, h * 0.84); g.fillStyle = '#b89d6b'; g.font = `700 ${h * 0.24}px "Segoe UI"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ВЫТИРАЙТЕ', w / 2, h * 0.36); g.fillText('ПЫЛЬ', w / 2, h * 0.65); }});
   B.label('rules', [0.602, 1.72, 1.35], [1, 0, 0], 0.62, 0.88, {draw: PICTURES.rules, px: 520, rough: 0.6});
   facing(B, [2.95, 0, 4.6], 0, () => { B.box(DEEP, [-0.2, 1.58, 0], [0.28, 1.7, 0.025], {cut: 0.006}); coat(B, -0.05, 1.64, ['cloth', {color: [.40, .16, .04]}], 21); coat(B, 0.2, 1.64, ['cloth', {color: [.12, .12, .13]}], 5); });
   // The ceiling: ribs, two lines of light, a duct with a grille, a string of small lamps by the window.
@@ -190,7 +217,7 @@ function kettle(B, p) {
 }
 
 /** A tall plant in the corner by the door. */
-function bigPlant(B) { plant(B, [6.62, 0.034, 4.18], {h: 1.45, n: 22, r: 0.2, pot: ['concrete', {tint: 1.2}], seed: 12}); }
+function bigPlant(B) { plant(B, [6.62, UP, 4.18], {h: 1.45, n: 22, r: 0.2, pot: ['concrete', {tint: 1.2}], seed: 12}); }
 
 // ---------- outside ----------
 
@@ -211,7 +238,7 @@ function outside(B, D, P, S) {
   for (const k of [-1, 1]) B.tube('dark', [d + k * 1.35, 2.74, z1 + 1.2], [d + k * 1.35, 3.6, z1 + 0.02], 0.018, {n: 7});
   B.lamp('warm', [d - 0.9, 2.69, z1 + 0.5], [d + 0.9, 2.722, z1 + 0.62], {power: 60, cut: 0.004});
   B.halo([d, 2.6, z1 + 0.7], WARM, 1.6, {k: 0.3});
-  B.box('concrete', [d - 1.3, 0, z1], [d + 1.3, 0.05, z1 + 1.6], {cut: 0.02, grid: 0.4});
+  B.box('concrete', [d - 1.3, 0, z1], [d + 1.3, 0.1, z1 + 1.6], {cut: 0.02, grid: 0.4});
   facing(B, [-3, 3.05, z1 + 0.12], 180, () => bigSign(B, 'НОЧЛЕЖКА', 4.2, 0.62, {sub: null, glow: 1.7, fg: '#ffd9a0', accent: 'amber'}));
   B.shineAt([-3, 3.05, z1 + 0.5], AMBER, 0.55, {r: 0.4});
   for (const [x, s] of [[d - 2.05, 4], [d + 2.05, 9]]) { B.box(['concrete', {tint: 1.1}], [x - 0.42, 0, z1 + 0.12], [x + 0.42, 0.5, z1 + 0.62], {cut: 0.03, grid: 0.4}); for (const q of [-0.24, 0, 0.24]) plant(B, [x + q, 0.36, z1 + 0.37], {h: 0.62, n: 12, r: 0.1, seed: s + q * 10, pot: 'dark'}); }
@@ -223,8 +250,8 @@ function outside(B, D, P, S) {
   for (const z of [-3.62, -3.22]) B.tube('steel', [x0 - 0.18, 0.1, z], [x0 - 0.18, y1 + 0.9, z], 0.02, {n: 7}); for (let y = 0.3; y < y1 + 0.5; y += 0.3) B.tube('steel', [x0 - 0.18, y, -3.62], [x0 - 0.18, y, -3.22], 0.012, {n: 6});
   facing(B, [x1, 2.6, 2.4], -90, () => bulkhead(B, {power: 90, halo: 0.8})); facing(B, [x0, 2.6, 2.2], 90, () => bulkhead(B, {power: 90, halo: 0.8}));
   B.label('МЕСТ НЕТ? ПОДВИНЕМСЯ', [d + 1.02, 1.62, z1 + 0.004], [0, 0, 1], 0.62, 0.4, {fg: '#2b231a', bg: '#e6d8b8', weight: 600, size: 0.2});
-  ground(B, -14, -11, 14, 14, [D], 0.9);
-  B.trodden(d, z1 + 1.8, 2.6, 2.4, 0.5);
+  ground(B, -14, -11, 14, 14, [D], 0.9, 0.067);
+  B.figures = {hostel_guest: 'mechanic', hostel_keeper: 'woman'}; B.up = UP;
 }
 
 // ---------- pictures ----------

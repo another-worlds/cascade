@@ -29,14 +29,16 @@ export function rock(B, p, size, seed = 1, mat = 'moon', o = {}) {
 export function cliff(B, box, {seed = 1, cell = 2.2, keep = '', mat = 'moon', lean = 0.22, rough = 1.3, skip = ''} = {}) {
   const {min: a, max: b} = box, c = [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2], H = b[1], hx = (b[0] - a[0]) / 2, hz = (b[2] - a[2]) / 2;
   const S = seed * 13.7;
+  cell *= 0.62;
   /** Where a point of the box's skin goes; the same for both faces of an edge. */
   const bend = (x, y, z) => {
     const t = y / H, k = 1 - lean * t ** 1.4;
     let X = c[0] + (x - c[0]) * (1 - (1 - k) * Math.min(1, 8 / hx)), Z = c[2] + (z - c[2]) * (1 - (1 - k) * Math.min(1, 8 / hz)), Y = y;
     // Two sizes of steps: slabs of 5 m, broken stones of 1.6 m.
     const q = (s, o) => (Math.floor(noise3(x / s + S + o, y / (s * 0.7) + o, z / s - S) * 5) / 4 - 0.5);
-    const low = Math.min(1, y / 3.2), A = rough * (0.35 + 0.65 * t);
-    let dx = (q(5, 1) * 1.5 + q(1.9, 7) * 0.7) * A, dz = (q(5, 13) * 1.5 + q(1.9, 19) * 0.7) * A, dy = (noise3(x / 4.2 + S, 3, z / 4.2) - 0.55) * rough * 2.4 * t;
+    // And what is smaller: cracks that run through the slabs, crumbled faces.
+    const low = Math.min(1, y / 3.2), A = rough * (0.35 + 0.65 * t), f = (o) => (noise3(x / 1.15 + S + o, y / 0.95 - o, z / 1.15 + o) - 0.5) * 0.55 + (Math.abs(noise3(x / 2.6 - S, y / 2.2 + o, z / 2.6 + S) - 0.5) - 0.2) * 0.9;
+    let dx = (q(5, 1) * 1.5 + q(1.9, 7) * 0.7) * A + f(31), dz = (q(5, 13) * 1.5 + q(1.9, 19) * 0.7) * A + f(47), dy = (noise3(x / 4.2 + S, 3, z / 4.2) - 0.55) * rough * 2.4 * t;
     if (y < 0.05) { Y = -0.4; dx *= 0.4; dz *= 0.4; }
     const flat = (side) => keep.includes(side);
     if (flat('S') && z > b[2] - 0.05) dz = low < 1 ? Math.min(0, dz) * low * low - 0.0 : dz;
@@ -44,9 +46,9 @@ export function cliff(B, box, {seed = 1, cell = 2.2, keep = '', mat = 'moon', le
     if (z < a[2] + 0.05) dz -= 0.25; if (x > b[0] - 0.05) dx += 0.2; if (x < a[0] + 0.05) dx -= 0.2;
     return [X + dx, Math.max(-0.4, Y + dy), Z + dz];
   };
-  const wall = (p0, p1, k) => { if (skip.includes(k)) return; const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), nu = Math.max(2, Math.round(L / cell)), nv = Math.max(3, Math.round(H / cell)); B.sheet(mat, nu, nv, (u, v) => bend(p0[0] + (p1[0] - p0[0]) * u, H * v, p0[1] + (p1[1] - p0[1]) * u), {flat: true}); };
+  const wall = (p0, p1, k) => { if (skip.includes(k)) return; const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), nu = Math.max(2, Math.round(L / cell)), nv = Math.max(3, Math.round(H / cell)); B.sheet(mat, nu, nv, (u, v) => bend(p0[0] + (p1[0] - p0[0]) * u, H * v, p0[1] + (p1[1] - p0[1]) * u)); };
   wall([a[0], b[2]], [b[0], b[2]], 'S'); wall([b[0], a[2]], [a[0], a[2]], 'N'); wall([b[0], b[2]], [b[0], a[2]], 'E'); wall([a[0], a[2]], [a[0], b[2]], 'W');
-  B.sheet(mat, Math.max(2, Math.round(hx * 2 / cell)), Math.max(2, Math.round(hz * 2 / cell)), (u, v) => bend(a[0] + (b[0] - a[0]) * u, H, b[2] + (a[2] - b[2]) * v), {flat: true});
+  B.sheet(mat, Math.max(2, Math.round(hx * 2 / cell)), Math.max(2, Math.round(hz * 2 / cell / 1.6)), (u, v) => bend(a[0] + (b[0] - a[0]) * u, H, b[2] + (a[2] - b[2]) * v));
 }
 
 /** Stones of many sizes thrown over a field. */
@@ -63,9 +65,20 @@ export function heap(B, x, z, r, h, {seed = 1, mat = 'soil', stones = 10, stone 
 export const ORE = {ore_li: ['pale', {color: [.52, .40, .56], rough: 0.35}], ore_cu: ['teal', {color: [.05, .34, .27], rough: 0.4}], ore_ti: ['steel', {color: [.16, .19, .26], rough: 0.35, metal: 0.7}], crystal: ['cyan', {color: [.30, .75, .9], glow: 0.55, rough: 0.15}]};
 export function vein(B, s, {seed = 1} = {}) {
   const R = rng(seed * 31 + 5), m = ORE[s.good] ?? 'steel', [w, h] = s.size;
+  // The face itself, with its lumps to be won, is drawn by labour/drill.mjs: a sheet
+  // w × h in the wall's plane. Here is what it is broken out of: a ragged
+  // frame of stones over its edges, ore that shows between them, what fell down.
   B.at(s.pos, 0, () => {
-    // A band across the wall with lumps that stand out of it.
-    for (let i = 0; i < 26; i++) { const t = R() * 2 - 1, x = t * w * 0.62, y = 0.42 * t * h * 0.6 + (R() - 0.5) * h * 0.55 * (1 - 0.5 * Math.abs(t)), q = 0.07 + R() * 0.13; if (s.good === 'crystal') { const L = 0.16 + R() * 0.3, a = (R() - 0.5) * 1.1, b = (R() - 0.5) * 1.1; B.tube(m, [x, y, -0.05], [x + a * L, y + b * L, L * 0.9], 0.035 + R() * 0.03, {n: 6, r2: 0.004}); } else rock(B, [x, y, -0.03], q, i + seed * 40, [m[0], {...m[1], tint: 0.75 + R() * 0.5}], {n: 7}); }
+    const L = 2 * (w + h), n = Math.round(L / 0.3);
+    for (let i = 0; i < n; i++) {
+      let t = (i + 0.5 * R()) / n * L, x, y; const o = 0.06 + R() * 0.12;
+      if (t < w) { x = -w / 2 + t; y = h / 2 + o; } else if (t < w + h) { x = w / 2 + o; y = h / 2 - (t - w); } else if (t < 2 * w + h) { x = w / 2 - (t - w - h); y = -h / 2 - o; } else { x = -w / 2 - o; y = -h / 2 + (t - 2 * w - h); }
+      rock(B, [x, y, -0.02 + R() * 0.05], 0.17 + R() * 0.17, seed * 40 + i, R() < 0.16 ? m : 'moon', {n: 7});
+    }
+    // The band goes on into the rock on both sides.
+    for (let i = 0; i < 10; i++) { const k = i % 2 ? 1 : -1, x = k * (w / 2 + 0.35 + R() * 0.9), y = 0.42 * Math.sign(x) * 0.6 + (R() - 0.5) * 0.7; rock(B, [x, y, 0.0], 0.07 + R() * 0.12, seed * 100 + i, m, {n: 6}); }
+    for (let i = 0; i < 7; i++) rock(B, [(R() - 0.5) * w * 1.1, -s.pos[1] + 0.03, 0.25 + R() * 0.5], 0.06 + R() * 0.12, seed * 70 + i, i % 3 ? 'moon' : m, {n: 6});
+    if (s.good === 'crystal') for (let i = 0; i < 12; i++) { const k = i % 2 ? 1 : -1, x = k * (w / 2 + 0.05 + R() * 0.3), y = (R() - 0.5) * h * 1.1, l = 0.16 + R() * 0.3, a = k * (0.3 + R() * 0.9), b = (R() - 0.5) * 1.1; B.tube(m, [x, y, 0], [x + Math.sin(a) * l, y + Math.sin(b) * l, Math.cos(a) * l * 0.9 + 0.05], 0.03 + R() * 0.03, {n: 6, r2: 0.004}); }
   });
   if (s.good === 'crystal') { B.halo([s.pos[0], s.pos[1], s.pos[2] + 0.3], [.25, .8, 1], 2.4, {k: 0.28}); B.shineAt([s.pos[0], s.pos[1], s.pos[2] + 0.45], [.25, .8, 1], 0.7, {r: 0.2}); }
 }
@@ -161,4 +174,34 @@ export function toolWall(B, w, y0, h, {seed = 1, mat = ['teal', {tint: 0.9}]} = 
     if (k === 0) { B.box('steel', [x - 0.012, y - L, 0.036], [x + 0.012, y, 0.046], {cut: 0}); B.tube('steel', [x, y - L, 0.036], [x, y - L, 0.048], 0.028, {n: 8}); B.tube('steel', [x, y, 0.036], [x, y, 0.048], 0.024, {n: 8}); } else if (k === 1) { B.tube('wood', [x, y - L, 0.05], [x, y - 0.02, 0.05], 0.013, {n: 6}); B.box('dark', [x - 0.055, y - 0.03, 0.032], [x + 0.055, y + 0.02, 0.07], {cut: 0.006}); } else if (k === 2) { B.tube([['orange', 'yellow', 'blanket'][Math.floor(R() * 3)], {}], [x, y - 0.1, 0.05], [x, y, 0.05], 0.017, {n: 7}); B.tube('steel', [x, y - 0.1 - L * 0.7, 0.05], [x, y - 0.1, 0.05], 0.005, {n: 5}); } else if (k === 3) { B.sheet('rubber', 16, 4, (u, v) => { const a = u * Math.PI * 2, b = v * Math.PI * 2; return [x + Math.sin(a) * (0.075 + 0.014 * Math.cos(b)), y - 0.08 + Math.cos(a) * (0.075 + 0.014 * Math.cos(b)), 0.05 + 0.014 * Math.sin(b)]; }, {two: true}); } else { B.box(['orange', {tint: 0.9}], [x - 0.02, y - 0.12, 0.034], [x + 0.02, y, 0.066], {cut: 0.006}); B.box('steel', [x - 0.03, y - L - 0.05, 0.044], [x + 0.03, y - 0.12, 0.05], {cut: 0}); }
   }
   void facing; void clutter;
+}
+
+// ---------- a vault with a hard front ----------
+
+/**
+ * An inflated vault over a pod's box: its axis runs north–south, the hard
+ * front stands in the south. Ribs a metre wide, belts between them, a fat
+ * collar round the front and a line of light inside it.
+ */
+export function vault(B, D, {mat = 'quilt', stripe = null, belt = 'graphite', collar = 'white', glow = 'warm', front = ['pale', {tint: 0.95}], fat = 0.75, rise = 1.05} = {}) {
+  const {min: a, max: b} = D, W = b[0] - a[0], rx = W / 2 + fat, H = b[1] + rise, cx = (a[0] + b[0]) / 2, z1 = b[2], z0 = a[2] - 0.6, L = z1 - z0, n = Math.max(4, Math.round(L / 1.15)), e = 4.6, seg = 4, arc = 34;
+  const pw = (v, q) => Math.sign(v) * Math.abs(v) ** q;
+  const arch = (t, k = 1) => { const f = t * Math.PI; return [-pw(Math.cos(f), 2 / e) * rx * k, pw(Math.sin(f), 2 / e) * H * k]; };
+  const skin = (t, v) => { const end = Math.max(0, v - 0.84) / 0.16, k = (1 - 0.55 * end ** 2.6) * (1 + 0.026 * Math.abs(Math.sin(v * n * Math.PI)) - 0.012), [x, y] = arch(t, k); return [cx + x, Math.max(-0.06, y - 0.05), z1 - v * L]; };
+  const nu = n * seg, m1 = B.mat(mat), m2 = stripe ? B.mat(stripe) : m1, id = [];
+  const G = Array.from({length: nu + 1}, (_, j) => Array.from({length: arc + 1}, (_q, i) => skin(i / arc, j / nu)));
+  for (let j = 0; j <= nu; j++) { id.push([]); for (let i = 0; i <= arc; i++) { const du = vec.sub(G[j][Math.min(arc, i + 1)], G[j][Math.max(0, i - 1)]), dv = vec.sub(G[Math.min(nu, j + 1)][i], G[Math.max(0, j - 1)][i]); id[j].push(B.v(G[j][i], vec.norm(vec.cross(du, dv)), stripe && Math.floor((j + 0.5) / seg) % 4 === 1 ? m2 : m1)); } }
+  for (let j = 0; j < nu; j++) for (let i = 0; i < arc; i++) { B.t(id[j][i], id[j][i + 1], id[j + 1][i + 1]); B.t(id[j][i], id[j + 1][i + 1], id[j + 1][i]); }
+  // The back end: a drum of cloth.
+  B.sheet(mat, arc, 3, (u, v) => { const p = G[nu][Math.round((1 - u) * arc)], c = [cx, H * 0.3, z0]; return [p[0] + (c[0] - p[0]) * v, p[1] + (c[1] - p[1]) * v, z0 - 0.35 * Math.sin(v * Math.PI / 2)]; });
+  // Belts in the grooves, their pins, bags along the skirt.
+  for (let q = 1; q < n; q++) { const v = q / n, line = Array.from({length: 23}, (_, i) => { const p = skin(i / 22, v), d = [p[0] - cx, p[1] - H * 0.3]; const l = Math.hypot(...d) || 1; return [p[0] + d[0] / l * 0.03, p[1] + d[1] / l * 0.03, p[2]]; }); B.sweep(belt, line, 0.026, {n: 5, grid: 9}); for (const k of [-1, 1]) { const x = cx + k * (rx + 0.02) * (v > 0.84 ? 1 - 0.55 * ((v - 0.84) / 0.16) ** 2.6 : 1); B.box('dark', [x - 0.09, 0, z1 - v * L - 0.09], [x + 0.09, 0.16, z1 - v * L + 0.09], {cut: 0.03}); } }
+  // The front: what the box's own wall does not cover, up to the arch.
+  const top = (x) => H * Math.max(0, 1 - Math.abs(x / rx) ** e) ** (1 / e) - 0.05, z = z1 - 0.03;
+  for (const [x0, x1, y0] of [[-W / 2, W / 2, b[1]], [-rx + 0.02, -W / 2, 0], [W / 2, rx - 0.02, 0]]) B.sheet(front, Math.max(3, Math.round((x1 - x0) / 0.8)), 3, (u, v) => { const x = x0 + (x1 - x0) * u; return [cx + x, y0 + (Math.max(y0 + 0.01, top(x)) - y0) * v, z]; }, {flat: true});
+  const ring = (k, dz) => Array.from({length: 41}, (_, i) => { const [x, y] = arch(i / 40, k); return [cx + x, Math.max(0.02, y - 0.05), z1 + dz]; });
+  B.sweep(collar, ring(1.004, 0.02), 0.19, {n: 9, grid: 1.4}); B.sweep([glow, {glow: 5}], ring(0.965, 0.12), 0.035, {n: 6, grid: 1.4});
+  // The line of light works as lamps along the arch.
+  const c = B.mat(glow).c, pts = ring(0.955, 0.24); for (let i = 3; i < 40; i += 5) B.shineAt(pts[i], c, 6.5, {r: 0.05});
+  B.box('dark', [cx - W / 2, 0, z1 - 0.02], [cx + W / 2, 0.12, z1 + 0.03], {cut: 0.01, grid: 1.4});
 }

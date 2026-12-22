@@ -204,6 +204,14 @@ void main() {
   const dir = new THREE.Vector3(), fwd = new THREE.Vector3(0, 0, -1), st = {k: 0, lever: 0, mend: 0, crank: 0, fan: 0, off: 0};
   W.coreT = () => R.st.t + (g.t - R.stT);
   W.lightAt = lightAt;
+  W.beamAt = () => lightAt(W.coreT());
+  /** Where a hand holds what it works on, place-local: the screw, the lever's bar, the crank's knob. */
+  W.handAt = (what) => {
+    if (what === 'screw') { const l = W.leaf.position, k = W.screws.find((q) => q.visible)?.position; return k ? [l.x + k.x + 0.02, l.y + k.y, l.z + k.z] : [l.x + 0.05, l.y + 0.65, l.z + 0.3]; }
+    if (what === 'lever') { const p = W.lever.position, a = W.lever.rotation.z; return [p.x - 0.36 * Math.cos(a), p.y - 0.36 * Math.sin(a), p.z]; }
+    const p = W.crank.position, a = W.crank.rotation.x;
+    return [p.x - 0.11, p.y + 0.18 * Math.cos(a), p.z + 0.18 * Math.sin(a)];
+  };
   W.step = (dt, near) => {
     root.visible = near;
     if (!near) return;

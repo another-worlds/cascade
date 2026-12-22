@@ -56,9 +56,9 @@ export function ground(B, x0, z0, x1, z1, holes = [], cell = 1, y = 0.022) {
 
 /** The inside of a room: floor, ceiling, walls with their openings. o: {floor, wall, low: [material, height], ceil, skirt, grid} */
 export function room(B, R, opens, o = {}) {
-  const {floor = 'plate', wall = 'pale', low = null, ceil = 'pale', skirt = 'dark', grid = 0.3, floorGrid = grid} = o;
+  const {floor = 'plate', wall = 'pale', low = null, ceil = 'pale', skirt = 'dark', grid = 0.3, floorGrid = grid, up = FLOOR} = o;
   const {min, max} = R;
-  if (floor) face(B, floor, 1, 1, min[1] + FLOOR, min, max, [], {grid: floorGrid});
+  if (floor) face(B, floor, 1, 1, min[1] + up, min, max, [], {grid: floorGrid});
   if (ceil) face(B, ceil, 1, -1, max[1], min, max, opens.filter((h) => h.as === 'roof'), {grid});
   const h = low ? low[1] : 0;
   for (const [ax, s, c] of [[0, 1, min[0]], [0, -1, max[0]], [2, 1, min[2]], [2, -1, max[2]]]) {
@@ -70,7 +70,7 @@ export function room(B, R, opens, o = {}) {
     const wins = opens.filter((q) => q.min[ax] < c + 0.02 && q.max[ax] > c - 0.02 && q.min[1] < min[1] + h && q.max[1] > min[1] + h && q.max[u] > min[u] && q.min[u] < max[u]);
     const runs = (list) => { let r = [[min[u], max[u]]]; for (const q of list) r = r.flatMap(([a, b]) => (q.max[u] <= a || q.min[u] >= b ? [[a, b]] : [[a, q.min[u]], [q.max[u], b]].filter(([p, t]) => t - p > 0.05))); return r; };
     const strip = (m, y0, y1, d, list) => { for (const [a, b] of runs(list)) { const p = [0, y0, 0], q = [0, y1, 0]; p[ax] = c; q[ax] = c + s * d; p[u] = a; q[u] = b; B.box(m, p, q, {cut: 0, grid: 1.1, skip: (ax ? (s > 0 ? 'z' : 'Z') : s > 0 ? 'x' : 'X') + (y0 === min[1] ? 'y' : '')}); } };
-    if (skirt) strip(skirt, min[1], min[1] + 0.09, 0.022, doors);
+    if (skirt) strip(skirt, min[1], min[1] + up + 0.07, 0.022, doors);
     if (low && o.rail !== null) strip(o.rail ?? 'dark', min[1] + h - 0.02, min[1] + h + 0.02, 0.03, wins);
   }
 }
@@ -88,13 +88,13 @@ export function shell(B, D, o = {}) {
 }
 
 /** Posts and a lintel round an opening, through the wall and a little out of it on both sides. */
-export function frame(B, o, {mat = 'dark', w = 0.09, out = 0.035, sill = null, step = 'plate', only = null} = {}) {
+export function frame(B, o, {mat = 'dark', w = 0.09, out = 0.035, sill = null, step = 'plate', only = null, up = 0.022} = {}) {
   const d = [0, 1, 2].map((i) => o.max[i] - o.min[i]), ax = d[0] < d[2] ? 0 : 2, u = 2 - ax; // the wall's axis, and along it
   const box = (u0, u1, y0, y1, m = mat, k = out, cut = 0.012) => { const a = [0, y0, 0], b = [0, y1, 0]; a[u] = u0; b[u] = u1; a[ax] = o.min[ax] - (only === 'hi' ? -0.02 : k); b[ax] = o.max[ax] + (only === 'lo' ? -0.02 : k); B.box(m, a, b, {cut, grid: 1.2}); };
   box(o.min[u] - w, o.min[u], o.min[1], o.max[1] + w); box(o.max[u], o.max[u] + w, o.min[1], o.max[1] + w);
   box(o.min[u], o.max[u], o.max[1], o.max[1] + w);
   if (o.as === 'window' || sill) box(o.min[u] - w, o.max[u] + w, o.min[1] - w, o.min[1], sill ?? mat, out + 0.04);
-  else if (step) box(o.min[u], o.max[u], o.min[1] - 0.05, o.min[1] + 0.022, step, 0.01, 0.004);
+  else if (step) box(o.min[u], o.max[u], o.min[1] - 0.05, o.min[1] + up, step, 0.01, 0.004);
 }
 
 /** A window: its frame, one or more mullions, the pane. */
@@ -111,11 +111,11 @@ export function windowIn(B, o, {mat = 'dark', bars = 1, w = 0.08, sill = null, o
  * leaves that go into the wall, a lamp over it.
  * style: 'home' (one wooden leaf), 'lock' (an airlock's two leaves), 'cell', 'gate'
  */
-export function door(B, s, o, {style = 'lock', mat = 'orange', frameMat = 'dark', name = null, sun = 1, number = null} = {}) {
+export function door(B, s, o, {style = 'lock', mat = 'orange', frameMat = 'dark', name = null, sun = 1, number = null, up = 0.022} = {}) {
   const ax = s.axis === 'x' ? 2 : 0, u = 2 - ax, i = B.doors.length;
-  frame(B, o, {mat: frameMat, w: 0.1, out: 0.05});
+  frame(B, o, {mat: frameMat, w: 0.1, out: 0.05, up});
   const w = s.max[u] - s.min[u], y0 = s.min[1] + 0.02, y1 = s.max[1], c = (s.min[ax] + s.max[ax]) / 2, mid = (s.min[u] + s.max[u]) / 2;
-  B.doors.push({id: s.id, p: B.P(s.pos), lock: s.lock ?? null, pair: s.pair ?? null, big: !!s.big, axis: s.axis, w});
+  B.doors.push({id: s.id, faces: [o.min[ax] - 0.05, o.max[ax] + 0.05]});
   const keep = B.sunNow;
   B.sunNow = sun;
   const at = (uu, y, a) => { const p = [0, y, 0]; p[u] = uu; p[ax] = c + a; return p; }, dir = (k) => { const d = [0, 0, 0]; d[u] = k; return d; };
@@ -147,8 +147,7 @@ export function door(B, s, o, {style = 'lock', mat = 'orange', frameMat = 'dark'
     }
   });
   B.sunNow = keep;
-  // The lamp over the door says whether it lets you in.
-  for (const a of [-1, 1]) { const q = o[a < 0 ? 'min' : 'max'][ax] + a * 0.05; const p = [0, y1 + 0.03, 0], r = [0, y1 + 0.065, 0]; p[u] = mid - 0.22; r[u] = mid + 0.22; p[ax] = q; r[ax] = q + a * 0.012; B.box(s.lock ? 'red' : 'green', p, r, {cut: 0}); }
+  // (The lamp over the door is look2.mjs's: its colour says whether the door lets you in.)
   if (name || number) for (const a of [-1, 1]) { const p = [0, y1 + 0.26, 0]; p[u] = mid; p[ax] = o[a < 0 ? 'min' : 'max'][ax] + a * 0.02; const l = [0, 0, 0]; l[ax] = a; if ((name?.[a < 0 ? 0 : 1] ?? null)) B.label(name[a < 0 ? 0 : 1], p, l, w * 0.95, 0.2, {bg: '#15181b', fg: '#e9dfca', glow: 0.35}); }
 }
 
@@ -180,6 +179,15 @@ export function bulkhead(B, {mat = 'warm', power = 40, w = 0.24, h = 0.13, halo 
   B.box('dark', [-w / 2 - 0.02, -h / 2 - 0.02, 0], [w / 2 + 0.02, h / 2 + 0.02, 0.03], {cut: 0.01});
   B.lamp(mat, [-w / 2, -h / 2, 0.03], [w / 2, h / 2, 0.075], {dir: [0, 0, 1], power, cut: 0.015, halo});
   for (const x of [-w / 6, w / 6]) B.box('steel', [x - 0.006, -h / 2 - 0.02, 0.03], [x + 0.006, h / 2 + 0.02, 0.088], {cut: 0.002});
+}
+
+/** A lamp under the edge of a wall that lets its light run down the face: at p, `n` looks out of the wall. */
+export function washer(B, p, n, {L = 1.2, out = 0.55, mat = 'cold', power = 200, tone = COLD, halo = 1.1} = {}) {
+  B.at(p, Math.atan2(n[0], n[2]) / RAD, () => {
+    for (const x of [-L * 0.36, L * 0.36]) B.box('dark', [x - 0.025, 0, -0.02], [x + 0.025, 0.05, out], {cut: 0});
+    B.box('dark', [-L / 2 - 0.04, -0.05, out - 0.09], [L / 2 + 0.04, 0.05, out + 0.09], {cut: 0.015, grid: 9});
+    B.lamp(mat, [-L / 2, -0.07, out - 0.06], [L / 2, -0.045, out + 0.06], {power, cut: 0}); if (halo) B.halo([0, -0.12, out], tone, halo, {k: 0.4});
+  });
 }
 
 /** A lamp mast (a `mast` of the decor): a tapered pole, a foot, heads turned down to the yard. */
@@ -260,6 +268,21 @@ export function chair(B, p, yaw, {mat = 'wood', leg = 'dark', h = 0.46, floor = 
   });
 }
 
+/** A low sofa, `w` wide: its back at +z of the frame, who sits looks along −z. */
+export function sofa(B, p, yaw, w, {mat = ['blanket', {color: [.30, .09, .05]}], base = 'dark', throwOver = ['blanket', {color: [.34, .25, .12]}], seats = 2} = {}) {
+  B.at(p, yaw, () => {
+    B.box(base, [-w / 2 + 0.04, 0.05, -0.4], [w / 2 - 0.04, 0.24, 0.42], {cut: 0.02, grid: 0.5});
+    const q = (w - 0.36) / seats;
+    for (let i = 0; i < seats; i++) { const x = -w / 2 + 0.18 + q * (i + 0.5); B.cushion(mat, [x, 0.34, -0.06], [q - 0.015, 0.23, 0.76], 0, {p: 7, py: 3.4, n: 20, rows: 7}); B.cushion(mat, [x, 0.64, 0.33], [q - 0.02, 0.44, 0.2], 0, {p: 6, py: 4, n: 20, rows: 7}); }
+    for (const k of [-1, 1]) B.cushion(mat, [k * (w / 2 - 0.09), 0.42, 0.0], [0.2, 0.36, 0.84], 0, {p: 6, py: 3, n: 18, rows: 7});
+    // A cloth thrown over an arm and the seat.
+    if (throwOver) B.sheet(throwOver, 14, 9, (u, v) => { const x = w / 2 - 0.62 + u * 0.52, z = 0.44 - v * 0.92, y = v < 0.12 ? 0.62 + v * 2.2 : v < 0.3 ? 0.885 - (v - 0.12) * 0.4 : v < 0.42 ? 0.81 - (v - 0.3) * 2.8 : 0.478; return [x + 0.02 * Math.sin(v * 9), y + 0.012 * Math.sin(u * 14 + v * 5), z]; }, {two: true});
+  });
+}
+/** A pressure helmet with a dark visor that looks along +z of the frame. */
+export function helmet(B, p, {mat = 'white', visor = 'black', yaw = 0} = {}) {
+  B.at(p, yaw, () => { B.ball([mat, {rough: 0.2}], [0, 0, 0], [0.15, 0.17, 0.17], {n: 16, rows: 10}); B.ball([visor, {rough: 0.08}], [0, 0, 0.05], [0.115, 0.1, 0.14], {n: 14, rows: 8}); B.tube('dark', [0, -0.17, 0], [0, -0.13, 0], 0.12, {n: 14}); });
+}
 /** A round stool. */
 export function stool(B, p, {mat = 'orange', leg = 'dark', h = 0.46, floor = 0} = {}) {
   B.at([p[0], floor, p[2]], 0, () => {
@@ -302,25 +325,25 @@ export function dispenser(B, {mat = 'white', name = 'ВОДА'} = {}) {
   B.box('cyan', [-0.2, 1.335, 0.32], [0.2, 1.342, 0.324], {cut: 0});
 }
 
-/** The screen's size on the district's own terminals: 16 by 10. */
-export const SCREEN = [0.96, 0.6];
-/** A terminal: on a wall a panel 1.1 m wide, free a post. The screen's middle is `t.pos`. */
+/** The screen's size on the district's own terminals (screens.mjs draws on it): 16 by 10. */
+export const SCREEN = [1.28, 0.8];
+/** A terminal 1.44 m wide: on a wall or on its own back. The screen's middle is `t.pos`. */
 export function terminal(B, t, {mat = 'dark', accent = 'amber', name = t.name} = {}) {
   const f = t.facing, y = t.pos[1], yaw = yawTo(f[0], f[2]), [w, h] = SCREEN, top = t.wall ? 2.16 : 2.2;
   B.at([t.pos[0], 0, t.pos[2]], yaw + 180, () => {
     const fl = t.floor ?? 0, back = t.wall ? -0.3 : -0.42;
     // The body goes to the floor: a cabinet with a foot, the screen in a bevelled frame.
-    B.box(mat, [-0.55, fl + 0.08, back], [0.55, top, -0.05], {cut: 0.03, grid: 0.6});
-    B.box('black', [-0.5, fl, back + 0.03], [0.5, fl + 0.08, -0.08], {cut: 0});
+    B.box(mat, [-0.71, fl + 0.08, back], [0.71, top, -0.05], {cut: 0.03, grid: 0.6});
+    B.box('black', [-0.66, fl, back + 0.03], [0.66, fl + 0.08, -0.08], {cut: 0});
     B.box('black', [-w / 2 - 0.035, y - h / 2 - 0.035, -0.055], [w / 2 + 0.035, y + h / 2 + 0.035, -0.004], {cut: 0.014});
-    B.box(accent, [-0.5, y - h / 2 - 0.1, -0.052], [0.5, y - h / 2 - 0.085, -0.042], {cut: 0});
+    B.box(accent, [-0.64, y - h / 2 - 0.1, -0.052], [0.64, y - h / 2 - 0.085, -0.042], {cut: 0});
     // Below: a shelf for the hands, a slot for cards and one for what it gives.
-    B.box('steel', [-0.5, y - h / 2 - 0.2, -0.06], [0.5, y - h / 2 - 0.175, 0.05], {cut: 0.008});
-    B.box('black', [-0.42, fl + 0.36, -0.052], [0.42, fl + 0.7, -0.044], {cut: 0.01}); B.box('graphite', [-0.39, fl + 0.39, -0.05], [0.39, fl + 0.67, -0.036], {cut: 0.02});
+    B.box('steel', [-0.62, y - h / 2 - 0.2, -0.06], [0.62, y - h / 2 - 0.175, 0.05], {cut: 0.008});
+    B.box('black', [-0.5, fl + 0.3, -0.052], [0.5, fl + 0.68, -0.044], {cut: 0.01}); B.box('graphite', [-0.46, fl + 0.34, -0.05], [0.46, fl + 0.64, -0.036], {cut: 0.02});
     // Over it: the name, a hood with a lamp.
-    B.box(mat, [-0.58, top - 0.02, back], [0.58, top + 0.05, 0.12], {cut: 0.012});
-    B.lamp('cold', [-0.45, top - 0.03, 0.02], [0.45, top - 0.022, 0.09], {power: 26, cut: 0});
-    B.label(name, [0, top - 0.16, -0.05], [0, 0, 1], 0.96, 0.2, {fg: '#ffd9a0', bg: null, glow: 1.1, weight: 700});
+    B.box(mat, [-0.74, top - 0.02, back], [0.74, top + 0.05, 0.12], {cut: 0.012});
+    B.lamp('cold', [-0.6, top - 0.03, 0.02], [0.6, top - 0.022, 0.09], {power: 30, cut: 0});
+    B.label(name, [0, top - 0.155, -0.05], [0, 0, 1], 1.26, 0.2, {fg: '#ffd9a0', bg: null, glow: 1.1, weight: 700});
     B.label('ui:' + t.kind, [0, y, 0.0], [0, 0, 1], w, h, {glow: 0.9, rough: 0.2, draw: idleScreen(name)});
   });
 }
@@ -421,6 +444,10 @@ export function coat(B, x, y, mat, seed = 1) {
 export function boots(B, p, yaw, mat = 'cloth') {
   B.at(p, yaw, () => { for (const x of [-0.07, 0.075]) { B.cushion(mat, [x, 0.05, -0.05], [0.1, 0.11, 0.28], 0, {p: 3.2, n: 12, rows: 6}); B.tube(mat, [x, 0.06, 0.04], [x, 0.24, 0.05], 0.052, {n: 12, r2: 0.058, caps: false}); B.tube('dark', [x, 0.225, 0.05], [x, 0.24, 0.05], 0.06, {n: 12}); B.box('rubber', [x - 0.05, 0, -0.18], [x + 0.05, 0.018, 0.09], {cut: 0.006}); } });
 }
+/** Felt slippers side by side, the toes at −z of the frame. */
+export function slippers(B, p, yaw, mat = 'blanket') {
+  B.at(p, yaw, () => { for (const [x, t] of [[-0.065, 5], [0.07, -7]]) B.at([x, 0, 0], t, () => { B.cushion('rubber', [0, 0.011, 0], [0.1, 0.022, 0.27], 0, {p: 2.6, n: 14, rows: 4}); B.sheet(mat, 14, 6, (u, v) => { const a = (u - 0.5) * Math.PI, z = -0.13 + 0.15 * v, w = 0.048 * Math.sqrt(Math.max(0.02, 1 - ((0.13 + z * 0.55 - 0.13) / 0.075) ** 2 * (z < -0.06 ? 1 : 0.2))); return [Math.sin(a) * w, 0.016 + Math.cos(a) * (0.022 + 0.03 * v), z]; }, {two: true}); B.sheet(['linen', {tint: 0.8}], 8, 3, (u, v) => { const a = u * Math.PI * 2; return [Math.sin(a) * 0.04 * (1 - v), 0.024, 0.055 + Math.cos(a) * 0.065 * (1 - v)]; }); }); });
+}
 /** An open steel stair (a `stairs` of the decor): rails at both sides. */
 export function stairRails(B, d, {mat = 'yellow'} = {}) {
   const S = {N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0]}[d.side], L = d.n * d.run, [x, y, z] = d.at;
@@ -487,6 +514,7 @@ export function interior(B, D, P, styles, o = {}) {
   for (const r of rooms) {
     const st = {...(styles['*'] ?? {}), ...(styles[r.id] ?? {})};
     B.part(st.part ?? D.id, {near: st.near ?? 45, grid: st.grid ?? 0.45});
+    B.fills.push({min: r.min, max: r.max, c: st.fill ?? [0.10, 0.10, 0.096]});
     room(B, r, [...D.opens, ...(o.opens ?? [])], st);
     st.dress?.(B, r, P);
   }

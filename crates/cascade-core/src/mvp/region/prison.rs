@@ -294,6 +294,8 @@ pub struct Prison {
     own: Vec<(String, String)>,
     /// How many records the player erased.
     pub erased: usize,
+    /// A start of the debugger in the middle: the officer keeps silent.
+    quiet: bool,
     free_car: Option<usize>,
     /// Things given at the intake: a bag, a mug.
     kit: Vec<String>,
@@ -473,6 +475,9 @@ impl World {
     // ----- small helpers -----
 
     fn prison_say(&mut self, key: &str) {
+        if self.region.prison.quiet {
+            return;
+        }
         let Some([who, text]) = self.region.prison.cfg.say.get(key).cloned() else {
             return;
         };
@@ -750,7 +755,11 @@ impl World {
         s.phase = Phase::Escaped;
         s.guide = None;
         // Who left unseen has a head start.
-        s.chase = Some(chase::Chase::after(if quiet { cfg.chase.motor_s } else { 4.0 }));
+        s.chase = Some(chase::Chase::after(if quiet {
+            cfg.chase.motor_s
+        } else {
+            4.0
+        }));
         self.fact("prison_free", json!({"how": "escaped"}));
         for (org, d) in &cfg.rep {
             self.law_rep(org, *d, "побег из «Тишины»");
@@ -923,7 +932,10 @@ impl World {
             &t.lines
         };
         let n = self.region.prison.said.entry(npc).or_insert(0);
-        let text = list.get(*n % list.len().max(1)).cloned().unwrap_or_default();
+        let text = list
+            .get(*n % list.len().max(1))
+            .cloned()
+            .unwrap_or_default();
         *n += 1;
         Ok(json!({"who": who, "text": text, "hint": false}))
     }
@@ -1099,7 +1111,10 @@ impl World {
         let _ = self.story_begin("prison");
         self.story_done("law_wanted");
         self.story_done("law_arrest");
+        // A start in the middle does not hear the officer at the gate again.
+        self.region.prison.quiet = stage != "intake";
         self.prison_begin(480);
+        self.region.prison.quiet = false;
         if stage == "intake" {
             return Some(Ok(json!({"place": "prison", "spot": "gate_yard"})));
         }

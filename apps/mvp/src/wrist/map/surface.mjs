@@ -46,31 +46,44 @@ export function createSurface({m, relief}) {
   // ---- plans of the places, by the level the reader stands on
   const plans = new Map();
   function plan(id, level) {
-    const key = `${id}:${level}`;
+    const key = `${id}:${level}:${m.walked.size}`;
     if (plans.has(key)) return plans.get(key);
-    const p = places[id];
-    const out = {floors: [], under: [], rooms: [], walls: new Path2D(), big: new Path2D(), named: [], bounds: null};
+    const p = places[id], off = (a, b, y) => m.offPlan(id, [(a[0] + b[0]) / 2, y, (a.length > 2 ? a[2] + b[2] : a[1] + b[1]) / 2]);
+    const out = {floors: [], under: [], rooms: [], walls: new Path2D(), big: new Path2D(), doors: new Path2D(), steps: new Path2D(), named: [], cave: null, bounds: null};
+    if (level < -2 && (p.solids ?? []).some((s) => s.kind === 'rockmass')) out.cave = []; // cut in the rock: its walls are the edge of its floors
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     const grow = (a, b, c, d) => { x0 = Math.min(x0, a); z0 = Math.min(z0, b); x1 = Math.max(x1, c); z1 = Math.max(z1, d); };
     for (const f of p.floors ?? []) {
       const r = [f.min[0], f.min[1], f.max[0] - f.min[0], f.max[1] - f.min[1]];
       const y = f.y ?? 0;
-      if (Math.abs(y - level) < 1.7) { out.floors.push(r); grow(r[0], r[1], r[0] + r[2], r[1] + r[3]); } else if (y < level) out.under.push(r);
+      if (off(f.min, f.max, y + 1)) continue;
+      if (Math.abs(y - level) < 1.7) { (out.cave ?? out.floors).push(r); grow(r[0], r[1], r[0] + r[2], r[1] + r[3]); } else if (y < level) out.under.push(r);
     }
     for (const r of p.rooms ?? []) {
-      if (r.min[1] > level + 1.8 || r.max[1] < level + 0.3) continue;
+      if (r.min[1] > level + 1.8 || r.max[1] < level + 0.3 || off(r.min, r.max, r.min[1] + 1)) continue;
       const q = [r.min[0], r.min[2], r.max[0] - r.min[0], r.max[2] - r.min[2]];
-      out.rooms.push(q); grow(q[0], q[1], q[0] + q[2], q[1] + q[3]);
+      if (!out.cave) out.rooms.push(q);
+      grow(q[0], q[1], q[0] + q[2], q[1] + q[3]);
       if (r.name) out.named.push({name: r.name, x: q[0] + q[2] / 2, z: q[1] + q[3] / 2, w: q[2], h: q[3]});
     }
     for (const s of p.solids ?? []) {
-      if (s.min[1] > level + 1.9 || s.max[1] < level + 0.45) continue;
-      if (['railing', 'step', 'bank', 'quay', 'dome', 'lip', 'curb', 'floor'].includes(s.kind)) continue;
+      if (s.kind === 'stairs' || s.kind === 'step') { // a ladder of thin lines, up and down from this floor
+        if (s.max[1] > level - 3 && s.max[1] < level + 3.2 && !off(s.min, s.max, s.max[1] + 0.8)) out.steps.rect(s.min[0], s.min[2], s.max[0] - s.min[0], s.max[2] - s.min[2]);
+        continue;
+      }
+      if (s.min[1] > level + 1.9 || s.max[1] < level + 0.45 || off(s.min, s.max, level + 1)) continue;
+      if (['railing', 'bank', 'quay', 'dome', 'lip', 'curb', 'floor', 'rockmass'].includes(s.kind)) continue;
       const w = s.max[0] - s.min[0], h = s.max[2] - s.min[2];
       if (w < 0.08 || h < 0.08) continue;
       const big = w > 9 && h > 9;
       (big ? out.big : out.walls).rect(s.min[0], s.min[2], w, h);
       if (w < 400 && h < 400) grow(s.min[0], s.min[2], s.max[0], s.max[2]);
+    }
+    for (const d of p.spots ?? []) {
+      // A door is a light bar across its gap in the wall, a little thicker than the leaf.
+      if (d.kind !== 'door' || !d.min || d.min[1] > level + 1.2 || d.max[1] < level + 0.4) continue;
+      const cx = (d.min[0] + d.max[0]) / 2, cz = (d.min[2] + d.max[2]) / 2, w = Math.max(0.34, d.max[0] - d.min[0]), h = Math.max(0.34, d.max[2] - d.min[2]);
+      out.doors.rect(cx - w / 2, cz - h / 2, w, h);
     }
     for (const pad of p.pads ?? []) grow(pad.center[0] - pad.size[0] / 2, pad.center[2] - pad.size[1] / 2, pad.center[0] + pad.size[0] / 2, pad.center[2] + pad.size[1] / 2);
     out.bounds = x1 > x0 ? [x0, z0, x1, z1] : [-100, -100, 100, 100];
@@ -113,10 +126,17 @@ export function createSurface({m, relief}) {
       for (const f of pl.floors) c.fillRect(...f);
       c.fillStyle = 'rgba(140,205,230,0.10)';
       for (const r of pl.rooms) c.fillRect(...r);
+      if (pl.cave) {
+        const e = Math.max(0.3, 1.6 / k);
+        c.fillStyle = '#7fb0c2'; for (const r of pl.cave) c.fillRect(r[0] - e, r[1] - e, r[2] + e * 2, r[3] + e * 2);
+        c.fillStyle = '#17313c'; for (const r of pl.cave) c.fillRect(...r);
+      }
       c.fillStyle = 'rgba(96,140,158,0.20)'; c.fill(pl.big);
       c.strokeStyle = 'rgba(150,205,225,0.38)'; c.lineWidth = 1.3 / k; c.stroke(pl.big);
       c.fillStyle = 'rgba(170,220,238,0.40)'; c.fill(pl.walls);
       if (k > 1.1) { c.strokeStyle = 'rgba(190,232,246,0.55)'; c.lineWidth = 1 / k; c.stroke(pl.walls); }
+      if (k > 1.6) { c.strokeStyle = 'rgba(170,220,238,0.5)'; c.lineWidth = 0.9 / k; c.stroke(pl.steps); }
+      if (k > 0.9) { c.fillStyle = '#58d9ff'; c.fill(pl.doors); }
       for (const h of p.hangars ?? []) { c.strokeStyle = 'rgba(180,215,228,0.5)'; c.lineWidth = 2.4 / k; c.strokeRect(h.center[0] - h.size[0] / 2, h.center[2] - h.size[1] / 2, h.size[0], h.size[1]); }
       for (const pad of p.pads ?? []) {
         const [x, z, w, h] = [pad.center[0] - pad.size[0] / 2, pad.center[2] - pad.size[1] / 2, pad.size[0], pad.size[1]];
@@ -128,17 +148,18 @@ export function createSurface({m, relief}) {
     c.restore();
   }
 
+  /** A road's line: its width in canvas units and its colour on a layer. */
+  const roadLook = (r, k, layerName) => ({w: (ROAD[r.class] ?? 3.6) * Math.min(1.5, Math.max(0.8, 0.62 + k * 1.6)), color: layerName === 'danger' ? DANGER[Math.min(3, r.danger ?? 0)] : r.class === 'main' ? '#c9d8df' : '#93a8b2', dash: r.class === 'track' || (layerName === 'danger' && r.danger >= 3)});
   function roadStyle(c, r, k, layerName) {
-    const w = (ROAD[r.class] ?? 3.6) * Math.min(1.5, Math.max(0.8, 0.62 + k * 1.6));
+    const {w, color: col, dash} = roadLook(r, k, layerName);
     const path = new Path2D();
     const st = Math.max(1, Math.floor(1.4 / (k * 8)));
     r.pts.forEach((p, i) => { if (i === 0) path.moveTo(p[0], p[1]); else if (i % st === 0 || i === r.pts.length - 1) path.lineTo(p[0], p[1]); });
     c.lineCap = 'round'; c.lineJoin = 'round';
     const real = Math.max(w / k, r.width ?? 7);
     c.strokeStyle = 'rgba(3,10,14,0.78)'; c.lineWidth = real + 3.6 / k; c.stroke(path);
-    const col = layerName === 'danger' ? DANGER[Math.min(3, r.danger ?? 0)] : r.class === 'main' ? '#c9d8df' : '#93a8b2';
     c.strokeStyle = r.class === 'track' ? alpha(col, 0.85) : col; c.lineWidth = real;
-    if (r.class === 'track' || (layerName === 'danger' && r.danger >= 3)) c.setLineDash([real * 2.2, real * 1.5]);
+    if (dash) c.setLineDash([real * 2.2, real * 1.5]);
     c.globalAlpha = layerName === 'danger' ? 0.95 : 0.86;
     c.stroke(path);
     c.setLineDash([]); c.globalAlpha = 1;
@@ -147,7 +168,7 @@ export function createSurface({m, relief}) {
   /** The still layer for a view, kept between frames. `settled` false: only scale what we have if it is near enough. */
   function still(view, o) {
     const {rect} = view;
-    const key = `${view.base}|${o.layer}|${o.here}|${o.level}|${relief?.version ?? 0}|${o.known}`;
+    const key = `${view.base}|${o.layer}|${o.here}|${o.level}|${relief?.version ?? 0}|${o.known}|${m.walked.size}`;
     const L = layer;
     if (L && L.key === key && L.rw === rect.w && L.rh === rect.h) {
       const r = view.k / L.k;
@@ -181,8 +202,29 @@ export function createSurface({m, relief}) {
     return layer;
   }
 
+  /** The places of the district that are on the map now: {id, x, z, r}. */
+  function spots() {
+    const out = [];
+    for (const [id, A] of inDistrict) { const n = m.node(id); if (!n || !n.hidden || m.nodeKnown(n)) out.push({id, x: A[4], z: A[5], r: places[id].flatten?.radius ?? places[id].radius ?? 150}); }
+    return out;
+  }
+  /** The big solids of the places as boxes on the district's plane, for the model (volume.mjs). */
+  function boxes() {
+    const out = [], no = new Set(['rock', 'ice', 'rockmass', 'rib', 'floor', 'curb', 'lining', 'service', 'thing', 'pipe', 'slag', 'rack', 'column']);
+    for (const [id, A] of inDistrict) {
+      if (m.node(id)?.hidden) continue; // a hidden place is not shown by its walls
+      for (const s of places[id].solids ?? []) {
+        const w = s.max[0] - s.min[0], h = s.max[1] - s.min[1], d = s.max[2] - s.min[2], tall = s.max[1] > 7 && s.min[1] < 3;
+        if (no.has(s.kind) || s.min[1] < -1 || w > 400 || d > 400 || !((w >= 3 && d >= 3 && h >= 1.6) || tall)) continue;
+        const [x, z] = toBase(id, 'district', (s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2);
+        out.push({x, z, y: Math.max(0, s.min[1]), w: Math.max(w, 2.4), h, d: Math.max(d, 2.4), yaw: Math.atan2(A[1], A[0]), at: [A[4], A[5]]});
+      }
+    }
+    return out;
+  }
+
   return {
-    isDistrict, toBase, levelOf, plan,
+    isDistrict, toBase, levelOf, plan, roadLook, spots, boxes,
     /** The still layer onto the panel. */
     drawStill(ui, view, o) {
       const L = still(view, o), c = ui.ctx, r = view.k / L.k, {rect} = view;
@@ -198,10 +240,10 @@ export function createSurface({m, relief}) {
       const p = places[id];
       if (!p) return [];
       const out = [];
-      const add = (o, pos, extra = {}) => { const d = POINT[o.kind]; if (d && pos) out.push({id: o.id, kind: o.kind, cat: d[0], icon: d[1], name: extra.name ?? o.name ?? d[2], pos: pos.slice(), place: id, ...extra}); };
+      const add = (o, pos, extra = {}) => { const d = POINT[o.kind]; if (d && pos && !m.offPlan(id, pos, 0.2)) out.push({id: o.id, kind: o.kind, cat: d[0], icon: d[1], name: extra.name ?? o.name ?? d[2], pos: pos.slice(), place: id, ...extra}); };
       for (const t of p.terminals ?? []) add(t, t.pos, {name: termName(t)});
       for (const s of p.spots ?? []) {
-        if (['machine', 'face', 'tap', 'bed', 'intake', 'stand', 'locker', 'gate'].includes(s.kind)) add(s, s.pos, {name: s.name ?? POINT[s.kind][2]});
+        if (['machine', 'face', 'tap', 'bed', 'intake', 'stand', 'locker', 'gate'].includes(s.kind)) add(s, s.pos, {name: s.name ?? (s.kind === 'face' && s.good ? `Жила: ${m.good(s.good).short}` : POINT[s.kind][2]), good: s.good ?? null});
       }
       for (const pad of p.pads ?? []) add({...pad, kind: 'pad'}, pad.center, {name: pad.name ?? `Площадка ${pad.number}`, size: pad.size, number: pad.number});
       // The same thing many times in one spot (a row of beds): one mark with a count.
@@ -221,7 +263,7 @@ export function createSurface({m, relief}) {
 /** The short name of a terminal: «Лифт · А1», «Ремонт», «Цех ремонта». */
 export function termName(t) {
   const d = POINT[t.kind];
-  if (t.kind === 'cargo') { const suf = String(t.name).split('·')[1]?.trim(); return suf ? `Лифт · ${suf}` : 'Лифт'; }
+  if (t.kind === 'cargo') { const suf = String(t.name).split('·')[1]?.trim().replace(/^Площадка\s*/, 'пл. '); return suf ? `Лифт · ${suf}` : 'Лифт'; }
   if (t.kind === 'repair' && /цех/i.test(t.name)) return 'Цех ремонта';
   if (['contracts', 'shop', 'rent', 'refinery', 'bench', 'repair'].includes(t.kind)) return d[2];
   return t.name ?? d?.[2] ?? t.kind;

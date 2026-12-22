@@ -135,6 +135,7 @@ export function createVehicles(R) {
 
   function doorAt() {
     if (g.seated || g.anim || g.pose || me || g.frame === g.shipFrame) return null;
+    if (R.forge?.busy?.()) return null; // the hands are at a broken part or hold a module for it
     const eye = game.eyeWorld(), cands = [];
     for (const c of cars) {
       if (!c || has(c, FLAG.hidden) || dist(c.pos, eye) > 9) continue;
@@ -552,6 +553,7 @@ export function createVehicles(R) {
   function prompt() {
     if (me) {
       if (g.anim) return null;
+      if (R.law?.locked) return R.law.lines();
       const c = cars[me.i], left = g.t - me.t0;
       if (left < 12 && !driver.auto) {
         if (me.seat === 0) return ['W S — ход · A D — руль · Пробел — тормоз', 'Y — выйти · V — пересесть · L — фары · H — гудок'];

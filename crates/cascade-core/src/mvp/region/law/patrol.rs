@@ -95,6 +95,8 @@ pub struct Patrol {
     pub told: usize,
     /// The length of the ride, metres.
     pub way: f64,
+    /// Seconds the player waits at the open rear door.
+    pub wait: f64,
     /// The player was in a vehicle when seen last.
     pub by_car: bool,
     /// When they hurt the player last, world time.
@@ -1066,8 +1068,11 @@ impl World {
         self.law_step(side, 0.1, def.walk, dt);
         let Some(e) = self.person_at() else { return };
         let at = gap(self.region.geo.xz(e), d);
-        // The page leads the player to the door; at it they get in.
-        if at < 1.9 || (self.region.law.patrol.t > 40.0 && at < 9.0) {
+        // The page leads the player to the door and puts them in, so that the
+        // eyes go the whole way (WORLD-2); when it does not, the officer does.
+        let p = &mut self.region.law.patrol;
+        p.wait = if at < 2.4 { p.wait + dt } else { 0.0 };
+        if p.wait > 4.0 || (p.t > 45.0 && at < 9.0) {
             let id = self.region.fleet.cars[lead].id.clone();
             let eye = mad(door, norm(sub(door, MOON_CENTER)), 1.4);
             let a = json!({"car": id, "seat": 2, "force": true, "actor_pos": eye});
@@ -1086,7 +1091,7 @@ impl World {
     fn law_ride_on(&mut self) {
         self.region.law.status = "transport".into();
         self.region.law.patrol.officer = None;
-        self.region.law.patrol.told = 0;
+        self.region.law.patrol.wait = 0.0;
         self.law_phase("ride");
         let Some(stop) = self.law_stop() else {
             return;
@@ -1099,6 +1104,8 @@ impl World {
             let v = (l / def.ride_s).clamp(def.ride_v[0], def.ride_v[1]);
             if k == 0 {
                 self.region.law.patrol.way = l;
+                // A short way has time for the last words only.
+                self.region.law.patrol.told = if l < 900.0 { 2 } else { 0 };
             }
             // The second one stops behind the first.
             let way = shorter(&way[1..], k as f64 * def.gap_m);
@@ -1136,7 +1143,6 @@ impl World {
                 .replace("{what}", &what.join(", "))
                 .replace("{min}", &((r.sentence_s + 30) / 60).to_string());
             self.message(&l.who, &text, "prison");
-            self.law_say(&l.who, &format!("{}: «{text}»", l.who), "", "ok", None);
         }
         if left.is_none() && t > 2.0 {
             self.law_siren(false);
@@ -1289,11 +1295,7 @@ impl World {
         self.region.law.gave_up = true;
         self.region.law.status = "arrest".into();
         self.law_book();
-        let a = json!({"car": id, "seat": 2, "force": true, "actor_pos": eye});
-        self.vehicle_act("vehicle_enter", &a)
-            .ok_or("нет машины")??;
-        self.law_ride_on();
-        self.region.law.patrol.told = 2;
+        // Whoever starts here sits down in the rear seat; then they drive.
         Ok(json!({"car": id, "seat": 2}))
     }
 }
