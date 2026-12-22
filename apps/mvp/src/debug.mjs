@@ -209,7 +209,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
    */
   function cityHome(P) {
     const H = P.home, FY = H.fy, Y = P.walk?.y ?? 20;
-    const hq = (P.decor ?? []).find((d) => d.kind === 'hq') ?? {x: 1250, z: 0};
+    const hq = (P.decor ?? []).find((d) => d.kind === 'gate');
     const at = (id, label, x, z, look, o = {}) => add_('city', id, label, () => {
       shipNear('city', id);
       if (o.lift != null) home?.setLift(o.lift);
@@ -224,7 +224,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     at('city-home-window', 'Квартира · окно, вид на город', 64.4, -75.2, [hq.x, FY + 60, hq.z], {hint: FY, lift: 1, pitch: 0.02});
     at('city-lift-top', 'Лифт · кабина наверху (E — вниз)', 67.8, -67.7, [hq.x, FY - 20, hq.z], {hint: FY, lift: 1, door: true, pitch: -0.05});
     at('city-lobby', 'Вестибюль · у лифта', 62, -67.7, [40, Y + 1.6, -56], {lift: 0});
-    at('city-street', 'Улица у дома · вид на Башню', 47, -40, [hq.x, Y + 250, hq.z], {pitch: 0.12});
+    at('city-street', 'Улица у дома · вид на громаду «Каскад»', 47, -40, [hq.x, Y + 250, hq.z], {pitch: 0.12});
     at('city-street-west', 'Улица · к Терминалу 1', 20, -30, [-100, Y + 30, -20], {pitch: 0.12});
     at('city-hall', 'Терминал 1 · зал', -36, -28, [-100, Y + 6, -14], {pitch: 0.02});
     const os = P.spawn_embankment;

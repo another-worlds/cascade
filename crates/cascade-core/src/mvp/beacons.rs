@@ -197,12 +197,7 @@ pub fn path_blocked(terrain: &Terrain, from: V3, to: V3) -> Option<String> {
                 if r > b.radius + MAX_HEIGHT[b.id] + GROUND_CLEARANCE {
                     continue;
                 }
-                let ground = terrain.surface_height(b.id, scale(rel, 1.0 / r));
-                let surface = if b.id == PLANET {
-                    ground.max(0.0)
-                } else {
-                    ground
-                };
+                let surface = terrain.solid_height(b.id, scale(rel, 1.0 / r));
                 if r - b.radius - surface < GROUND_CLEARANCE {
                     return Some(blocked);
                 }

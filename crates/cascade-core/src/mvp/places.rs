@@ -110,12 +110,31 @@ pub struct NpcPost {
     pub face: V3,
 }
 
-/// A river as a polyline in the place's x/z plane.
+/// A river, or a dry rift, as a polyline in the place's x/z plane. It is
+/// carved down to `bed` (metres above the body's radius) across `width` and
+/// climbs back over `bank` metres (its own width when absent). A `dry` one
+/// holds no water however deep it goes: a rift in the city.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct River {
     pub points: Vec<[f64; 2]>,
     pub width: f64,
+    pub bed: Option<f64>,
+    pub bank: Option<f64>,
+    pub dry: bool,
+}
+
+/// A round shaft in a place's ground, centred at (`cx`, `cz`): level with
+/// `floor` (metres above the body's radius) within `radius`, climbing back
+/// over `bank` metres.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Pit {
+    pub cx: f64,
+    pub cz: f64,
+    pub radius: f64,
+    pub bank: f64,
+    pub floor: f64,
 }
 
 /// Terrain held flat at `height` above the body's radius within `radius`,
@@ -169,6 +188,7 @@ pub struct Place {
     pub qt_arrival: Option<V3>,
     pub river: Vec<River>,
     pub flatten: Option<Flatten>,
+    pub pit: Option<Pit>,
     pub built: Option<Built>,
     /// Gunmen of a captured outpost.
     pub npcs: Vec<NpcPost>,

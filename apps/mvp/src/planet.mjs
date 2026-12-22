@@ -80,7 +80,7 @@ const PAL = {
   rock: [0.10, 0.095, 0.085],
   rockRed: [0.13, 0.10, 0.075],
   snow: [0.78, 0.81, 0.86],
-  city: [0.072, 0.071, 0.074],
+  city: [0.026, 0.026, 0.028],
   regolith: [0.125, 0.12, 0.112],
   mare: [0.06, 0.06, 0.063],
   ice: [0.42, 0.50, 0.58],
@@ -118,7 +118,7 @@ function planetAlbedo(cls, h, slope, d, R, sp) {
       c = mix3(c, [0.16, 0.15, 0.14], mid * 0.5);
       break;
     case C.SNOW: c = mix3(PAL.snow, [0.62, 0.65, 0.70], (1 - slope) * 2.5 * mid); break;
-    case C.CITY: c = mix3(PAL.city, [0.105, 0.095, 0.082], small); break;
+    case C.CITY: c = mix3(PAL.city, [0.038, 0.035, 0.032], small); break;
     default: c = PAL.grass;
   }
   // Steep land shows rock.
@@ -199,6 +199,7 @@ uniform vec3 uCamMod;      // camera position modulo 1024 m (system frame)
 uniform float uDebug;      // 1: albedo only, 2: shading only
 uniform float uLocalSun;   // the sun's share where the eyes are (softer in the city)
 uniform vec3 uLocalAmb;    // the sky fill's tint there (warmer in the city)
+uniform vec4 uCityFog;     // the haze on the city's masses: colour, density
 uniform float uPxK;        // pixels per radian of the view (lines / 2 tan(fov/2))
 varying vec3 vCol;
 varying vec4 vSurf;
@@ -312,6 +313,13 @@ void main() {
   // Grazing views (the limb, the far horizon): aerial perspective per pixel,
   // the per-vertex one bands across the long far triangles.
   vec3 apIn = vIn, apTr = vTr;
+  // The city's ground stands in the same haze as the masses on it (the
+  // scene's fog, view.mjs), or it shines like sand between them.
+  if (uOwnAir > 0.5 && city > 0.0) {
+    float f = exp(-uCityFog.w * dist), k = city * (1.0 - smoothstep(9000.0, 20000.0, dist));
+    apTr = mix(apTr, vec3(f), k);
+    apIn = mix(apIn, uCityFog.rgb * (1.0 - f), k);
+  }
   if (dist > 15000.0 && abs(dot(V, up)) < 0.3) {
     vec3 L2, T2;
     aAerialJ(vView, 14, 0.35 + 0.3 * aIGN(gl_FragCoord.xy), L2, T2);
@@ -441,6 +449,7 @@ export function createBody(world, bodyId, opts = {}) {
     uPxK: {value: 935},
     uLocalSun: {value: 1},
     uLocalAmb: {value: new THREE.Vector3(1, 1, 1)},
+    uCityFog: {value: new THREE.Vector4(0, 0, 0, 0)},
     ...shadowUniforms,
     uRego: {value: isPlanet ? null : regolithTexture()},
   };
@@ -537,7 +546,7 @@ export function createBody(world, bodyId, opts = {}) {
     let hMin = Infinity, hMax = -Infinity;
     for (let q = 0; q < B * B; q++) {
       let h = res[q * 2];
-      if (clampSea && h < 0) h = 0;
+      if (clampSea && h < 0 && res[q * 2 + 1] === C.WATER) h = 0; // a dry rift goes on down
       const r = R + h;
       P[q * 3] = dirs[q * 3] * r; P[q * 3 + 1] = dirs[q * 3 + 1] * r; P[q * 3 + 2] = dirs[q * 3 + 2] * r;
       const bi = q % B, bj = (q / B) | 0;
@@ -549,7 +558,7 @@ export function createBody(world, bodyId, opts = {}) {
     // mesh would miss), and whether it mixes surface classes (colour edges).
     let rough = 0;
     let c0 = -1, mixed = false, urban = true;
-    const hv = (i, j) => { const h = res[((j + 1) * B + i + 1) * 2]; return clampSea && h < 0 ? 0 : h; };
+    const hv = (i, j) => { const o = ((j + 1) * B + i + 1) * 2, h = res[o]; return clampSea && h < 0 && res[o + 1] === C.WATER ? 0 : h; };
     for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
       const cl = res[((j + 1) * B + i + 1) * 2 + 1];
       if (c0 < 0) c0 = cl; else if (cl !== c0) mixed = true;
@@ -570,8 +579,8 @@ export function createBody(world, bodyId, opts = {}) {
     // Open sea is clamped flat too.
     n.flatCity = isPlanet && !mixed && (c0 === C.CITY || c0 === C.WATER) && rough < 0.05;
     if (n.flatCity) n.f = Math.min(n.f, 0.06);
-    // City meeting the sea: the quay walls hide the waterline, so 3 m will do.
-    n.cityCoast = isPlanet && mixed && urban;
+    // The city's rift: models stand before its banks (masses.mjs), so 6 m will do.
+    n.cityRift = isPlanet && !n.flatCity && urban;
     // The chunk's own centre: middle vertex direction at the mean height.
     const mid = ((G >> 1) + 1) * B + (G >> 1) + 1;
     const cd = [dirs[mid * 3], dirs[mid * 3 + 1], dirs[mid * 3 + 2]];
@@ -757,8 +766,8 @@ export function createBody(world, bodyId, opts = {}) {
     const sinG = L > n.radius * 1.5 ? Math.abs(dx * ux + dy * uy + dz * uz) / L : 1;
     const err = (n.spacing * (n.f ?? 1) * K * (0.35 + 0.65 * Math.min(1, sinG * 1.5))) / dist;
     // Flat paved city ground and open sea: no finer than a 12 m vertex step
-    // (both are level); the city's quays no finer than 3 m.
-    const canSplit = n.level < maxLevel && !(n.flatCity && n.spacing < 12) && !(n.cityCoast && n.spacing < 3);
+    // (both are level); the banks of the city's rift no finer than 6 m.
+    const canSplit = n.level < maxLevel && !(n.flatCity && n.spacing < 12) && !(n.cityRift && n.spacing < 6);
     const want = canSplit && err > tau;
     const keep = canSplit && n.children && err > tau * 0.5;
     if (want || keep) {
@@ -867,7 +876,7 @@ export function createBody(world, bodyId, opts = {}) {
     /** Core height above the radius at a unit direction (cached; ~0.1 m keys). */
     heightAt(dir) { return sample(dir)[0]; },
     /** Height of the drawn surface (the sea flat at 0) at a unit direction. */
-    surfaceHeightAt(dir) { const h = sample(dir)[0]; return clampSea ? Math.max(0, h) : h; },
+    surfaceHeightAt(dir) { const [h, c] = sample(dir); return c === C.WATER ? Math.max(0, h) : h; },
     classAt(dir) { return sample(dir)[1]; },
     /** For a system-frame point: {up, ground (drawn surface height), altitude}. */
     altitude(p) {

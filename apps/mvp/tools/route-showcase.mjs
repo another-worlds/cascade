@@ -167,7 +167,7 @@ const SHIP_OUT = ship([0.68, -4.3], [0.4, -0.45], [-0.95, -0.45], [-0.95, -3.45]
 // ---------------------------------------------------------------- the route
 
 async function route() {
-  const C = await ev(() => { const c = __mvp.places.city, h = (c.decor ?? []).find((d) => d.kind === 'hq') ?? {x: 1250, z: 0}; return {home: c.home, walk: c.walk.points, tower: [h.x, h.z]}; });
+  const C = await ev(() => { const c = __mvp.places.city, h = (c.decor ?? []).find((d) => d.kind === 'gate'); return {home: c.home, walk: c.walk.points, tower: [h.x, h.z]}; });
   const H = C.home, tower = (y) => ({place: 'city', p: [C.tower[0], y, C.tower[1]]});
   if (STRIP) await strip();
 

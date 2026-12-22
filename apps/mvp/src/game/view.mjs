@@ -146,6 +146,7 @@ export function createView(world, places, opts = {}) {
     // Haze on the places: the dust's mean extinction along the ray (less from above the layer).
     scene.fog.density = 1.2e-4 * dust.k * dust.avg;
     scene.fog.color.copy(FOG).multiplyScalar(0.3 + 0.7 * (atmo.skyBrightness ?? 0));
+    planet.material.uniforms.uCityFog.value.set(scene.fog.color.r, scene.fog.color.g, scene.fog.color.b, scene.fog.density);
     renderer.toneMappingExposure = 1 - 0.2 * dust.k;
     // Shadows: the box follows the eyes; new things in the world join every second.
     const sweep = t - sweepT > 1 || t < sweepT;

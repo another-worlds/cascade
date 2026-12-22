@@ -1,7 +1,6 @@
 // The city of the showcase (Alex, 2026-12-22: «больше похожим на город из Star
-// Citizen», Lorville): what the place data cannot say as boxes — the wall
-// round the city, the giant tower's lights and name, steam over the plants,
-// the metro train, the traffic over the roofs, people on the street, the lit
+// Citizen», Lorville): what the place data cannot say as boxes — the gate's
+// name, steam over the masses (they and the rift: masses.mjs), the metro train, the traffic over the roofs, people on the street, the lit
 // billboards, the spaceport hall and the apartment where the day starts with
 // its glass lift down to the street.
 //
@@ -12,6 +11,7 @@
 // Лёша не смотрел.
 import * as THREE from 'three';
 import {C, cached, std, glow, canvasTexture, FONT, icon, placeUniforms, hash1, wallDecal, floorDecal} from './places.mjs';
+import {buildMasses, buildRift} from './masses.mjs';
 
 const TAU = Math.PI * 2;
 
@@ -68,155 +68,7 @@ export class Merged {
   }
 }
 
-/** A tiling texture of clean concrete panels: `size` metres per repeat. */
-function panelTexture(key, {size = 24, base = '#8f8371', seamU = 12, seamV = 6, band = null, tone = 0.06}) {
-  return cached('tex:panel:' + key, () => {
-    const t = canvasTexture(512, 512, (g, W, H) => {
-      g.fillStyle = base; g.fillRect(0, 0, W, H);
-      const px = W / size;
-      // Per-panel tone (a few per cent), so big masses read as built, not flat.
-      for (let y = 0; y < size; y += seamV) for (let x = 0; x < size; x += seamU) {
-        const k = hash1(x * 3.1 + y * 7.7 + size) - 0.5;
-        g.fillStyle = k > 0 ? `rgba(255,248,235,${tone * k * 2})` : `rgba(20,16,12,${-tone * k * 2})`;
-        g.fillRect(x * px, y * px, seamU * px, seamV * px);
-      }
-      g.fillStyle = 'rgba(30,26,22,0.55)';
-      for (let x = 0; x <= size; x += seamU) g.fillRect(x * px - 1, 0, 2, H);
-      for (let y = 0; y <= size; y += seamV) g.fillRect(0, y * px - 1, W, 2);
-      if (band) { g.fillStyle = band.color; g.fillRect(0, (size - band.at - band.h) * px, W, band.h * px); }
-    });
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(1 / size, 1 / size);
-    return t;
-  });
-}
-
-/** A light cone (a floodlight's beam): additive, brightest at the lamp. */
-function beamMaterial(color = 0xffe2b0, k = 0.12) {
-  return cached('mat:beam:' + color + ':' + k, () => new THREE.ShaderMaterial({
-    uniforms: {uColor: {value: new THREE.Color(color)}, uK: {value: k}},
-    vertexShader: /* glsl */`
-      #include <common>
-      #include <logdepthbuf_pars_vertex>
-      varying float vT; varying vec3 vN; varying vec3 vV;
-      void main() {
-        vT = 1.0 - uv.y;
-        vec4 mv = modelViewMatrix * (instanceMatrix * vec4(position, 1.0));
-        vN = normalize(normalMatrix * mat3(instanceMatrix) * normal);
-        vV = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-        #include <logdepthbuf_vertex>
-      }`,
-    fragmentShader: /* glsl */`
-      #include <common>
-      #include <logdepthbuf_pars_fragment>
-      uniform vec3 uColor; uniform float uK;
-      varying float vT; varying vec3 vN; varying vec3 vV;
-      void main() {
-        #include <logdepthbuf_fragment>
-        float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.5);
-        float a = uK * edge * (1.0 - vT) * (1.0 - vT);
-        gl_FragColor = vec4(uColor * a, 1.0);
-      }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-  }));
-}
-
-/** Instanced beams: list of {from: [x,y,z], dir: [x,y,z] unit, len, r}. */
-function beams(list, color, k) {
-  if (!list.length) return null;
-  const geo = new THREE.ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0);
-  const mesh = new THREE.InstancedMesh(geo, beamMaterial(color, k), list.length);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, -1, 0);
-  list.forEach((b, i) => {
-    q.setFromUnitVectors(up, new THREE.Vector3(...b.dir).normalize());
-    m4.compose(new THREE.Vector3(...b.from), q, new THREE.Vector3(b.r, b.len, b.r));
-    mesh.setMatrixAt(i, m4);
-  });
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.computeBoundingSphere();
-  mesh.renderOrder = 6;
-  mesh.name = 'city:beams';
-  return mesh;
-}
-
-// ---------- the wall ----------
-
-function buildWall(d, group, navOut) {
-  const conc = new Merged(), cap = new Merged(), lit = new Merged(), lamp = new Merged();
-  const cx = d.cx ?? 1250, cz = d.cz ?? 0;
-  const Y = d.y;
-  const beamList = [];
-  for (const [x0, z0, x1, z1, y0, y1, land] of d.segs) {
-    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
-    const yaw = -Math.atan2(dz, dx);
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-    // Inward: the side of the centre line the city is on.
-    let nx = -dz / L, nz = dx / L;
-    if ((cx - mx) * nx + (cz - mz) * nz < 0) { nx = -nx; nz = -nz; }
-    const yb = land ? Y - 8 : y0;
-    conc.box([mx, (yb + y1) / 2, mz], [L + 0.4, y1 - yb, d.t], yaw);
-    if (land) {
-      conc.box([mx, (Y - 8 + d.baseH) / 2, mz], [L + 0.4, d.baseH - Y + 8, d.base], yaw);
-      conc.box([mx, (Y - 8 + d.baseH + 16) / 2, mz], [L + 0.4, d.baseH + 16 - Y + 8, (d.base + d.t) / 2], yaw);
-    } else {
-      // The underside of a water or road gate's lintel: a lit edge.
-      lit.box([mx, y0 - 0.4, mz], [L + 0.4, 0.8, d.t - 4], yaw);
-    }
-    cap.box([mx, y1 + 2, mz], [L + 0.6, 4, d.t + 2], yaw);
-    // Light bands on both faces.
-    for (const s of [1, -1]) {
-      for (const hh of s > 0 ? [70, 135] : [135]) {
-        if (Y + hh < y0 + 2) continue;
-        lit.box([mx + nx * s * (d.t / 2 + 0.3), Y + hh, mz + nz * s * (d.t / 2 + 0.3)], [L + 0.4, 1.1, 0.6], yaw);
-      }
-    }
-  }
-  let k = 0;
-  for (const [x, z, ang, corner] of d.towers) {
-    const w = corner ? 46 : 36, top = d.h + (corner ? 34 : 20);
-    const yaw = -ang;
-    conc.box([x, (Y - 8 + top) / 2, z], [w, top - Y + 8, w], yaw);
-    cap.box([x, top + 2.5, z], [w + 2, 5, w + 2], yaw);
-    // Vertical slots of light on the inward face; a floodlight at the top.
-    let nx = -Math.sin(ang), nz = Math.cos(ang);
-    if ((cx - x) * nx + (cz - z) * nz < 0) { nx = -nx; nz = -nz; }
-    const fx = x + nx * (w / 2 + 0.4), fz = z + nz * (w / 2 + 0.4);
-    lit.box([fx, (Y + 30 + top - 20) / 2, fz], [2, top - 20 - Y - 30, 0.8], yaw);
-    lamp.box([x + nx * (w / 2 + 1.2), top - 6, z + nz * (w / 2 + 1.2)], [w * 0.5, 2.4, 1.6], yaw);
-    navOut.push([x, top + 6, z, corner ? 2 : 0, (k * 0.37) % 1]);
-    if (k++ % 2 === 0) {
-      const dir = new THREE.Vector3(nx, -0.62, nz).normalize();
-      beamList.push({from: [x + nx * (w / 2 + 2), top - 6, z + nz * (w / 2 + 2)], dir: dir.toArray(), len: 230, r: 34});
-    }
-  }
-  // Road gates: a lit frame and the gate's number on both faces.
-  for (const [i, gt] of d.gates.entries()) {
-    const [gx, gz] = gt.at;
-    const yaw = 0;
-    for (const s of [-1, 1]) {
-      lit.box([gx - 46, Y + 30, gz + s * (d.t / 2 + 0.5)], [1.4, 60, 0.8], yaw);
-      lit.box([gx + 46, Y + 30, gz + s * (d.t / 2 + 0.5)], [1.4, 60, 0.8], yaw);
-      const tex = cached('tex:gate:' + i, () => canvasTexture(1024, 256, (g, W, H) => {
-        g.fillStyle = '#16191c'; g.fillRect(0, 0, W, H);
-        g.fillStyle = '#e8752a'; g.fillRect(0, H - 22, W, 22);
-        g.fillStyle = '#f4efe6'; g.font = `800 150px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(`ВОРОТА ${i === 0 ? 2 : 4}`, W / 2, H / 2 - 8);
-      }));
-      group.add(wallDecal(tex, [gx, Y + 100, gz + s * (d.t / 2 + 0.6)], [0, 0, s], 60, 15, {emissive: new THREE.Color(0xffffff), emissiveMap: tex, emissiveIntensity: 1.1}));
-    }
-  }
-  const concMat = cached('mat:wall', () => new THREE.MeshStandardMaterial({map: panelTexture('wall', {size: 24, base: '#8a7c68', seamU: 12, seamV: 6, tone: 0.08, band: {at: 20, h: 1.2, color: 'rgba(40,34,28,0.5)'}}), roughness: 0.86, metalness: 0.02}));
-  const capMat = std('wallcap', 0x3a3a3c, 0.6, 0.3);
-  for (const [m, mat, name] of [[conc, concMat, 'city:wall'], [cap, capMat, 'city:wall-cap'], [lit, glow('wall-lit', 0xffb25a, 2.2), 'city:wall-lights'], [lamp, glow('floodlamp', 0xfff1d0, 4), 'city:wall-lamps']]) {
-    const mesh = m.mesh(mat, name);
-    if (mesh) group.add(mesh);
-  }
-  const b = beams(beamList, 0xffe6bf, 0.1);
-  if (b) group.add(b);
-}
-
-// ---------- the giant tower ----------
+// ---------- the gate's name ----------
 
 function emblem(g, x, y, s, color) {
   // Our own mark: three falling steps (a cascade) in a ring.
@@ -226,74 +78,20 @@ function emblem(g, x, y, s, color) {
   g.restore();
 }
 
-function buildHQ(d, group, navOut) {
-  const lit = new Merged(), warm = new Merged();
-  for (const [hw, top] of d.tiers) {
-    // A lit band under each set-back.
-    for (const s of [-1, 1]) {
-      lit.box([d.x, top - 3, d.z + s * (hw + 0.5)], [2 * hw + 1, 2.2, 1], 0);
-      lit.box([d.x + s * (hw + 0.5), top - 3, d.z], [1, 2.2, 2 * hw + 1], 0);
-    }
-  }
-  // The pylons: lit edges up their outer corners, red lights on top.
-  const [[ph, ptop], [qh, qtop]] = d.pylons ?? [[92, 688], [56, 882]];
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const px = d.x + sx * ph, pz = d.z + sz * ph;
-    warm.box([px + sx * 26.4, (d.tiers[0][1] + ptop - 28) / 2, pz + sz * 26.4], [1.2, ptop - 28 - d.tiers[0][1], 1.2], 0);
-    lit.box([px, ptop - 30, pz + sz * 26.5], [52, 2, 1], 0);
-    lit.box([px + sx * 26.5, ptop - 30, pz], [1, 2, 52], 0);
-    navOut.push([px, ptop + 2, pz, 0, (sx + sz + 4) * 0.13]);
-    const qx = d.x + sx * qh, qz = d.z + sz * qh;
-    warm.box([qx + sx * 12.4, (d.tiers[2][1] + qtop) / 2, qz + sz * 12.4], [0.8, qtop - d.tiers[2][1], 0.8], 0);
-    navOut.push([qx, qtop + 2, qz, 0, (sx + sz + 4) * 0.21]);
-  }
-  navOut.push([d.x, d.spire + 3, d.z, 2, 0], [d.x, d.spire - 40, d.z, 0, 0.3]);
-  // Lit offices in groups, one storey high: they read from the far side of the
-  // city, where the façade's own windows melt into one tone.
-  const offices = new Merged();
-  const [[, y0], [sh, y1], [uh, y2]] = d.tiers;
-  for (const [hw, from, to] of [[sh, y0, y1], [uh, y1, y2]]) {
-    for (let y = from + 9, row = 0; y < to - 8; y += 8.4, row++) for (let f = 0; f < 4; f++) {
-      const len = hw === sh ? 62 : 58;
-      for (const half of [-1, 1]) for (let u = 12; u < len; u += 7) {
-        const k = hash1(u * 1.7 + row * 13.1 + f * 57.3 + half * 5.9 + hw), g = hash1(Math.floor(u / 21) * 3.3 + Math.floor(row / 3) * 7.1 + f * 19.7 + half * 2.3);
-        if (k > (g > 0.62 ? 0.72 : 0.1)) continue;
-        const w = 5.6, at = half * u, out = hw + 0.35;
-        const p = [[d.x + at, y, d.z + out], [d.x + at, y, d.z - out], [d.x + out, y, d.z + at], [d.x - out, y, d.z + at]][f];
-        offices.box(p, f < 2 ? [w, 2.6, 0.3] : [0.3, 2.6, w], 0);
-      }
-    }
-  }
-  group.add(offices.mesh(glow('hq-offices', 0xffc27a, 1.5), 'city:hq-offices'));
-  group.add(lit.mesh(glow('hq-band', 0xffc070, 2.6), 'city:hq-bands'));
-  group.add(warm.mesh(glow('hq-corner', 0xffe7c4, 1.8), 'city:hq-corners'));
-  // The name on four faces of the crown.
-  const tier = d.tiers.find(([, top]) => top > d.sign.y + d.sign.h / 2) ?? d.tiers[d.tiers.length - 1];
-  const hw = tier[0];
-  const tex = cached('tex:hq-name', () => canvasTexture(2048, 512, (g, W, H) => {
+/** The port's name over the opening of the megadock, on the side of the street. */
+function buildGateName(d, group) {
+  const tex = cached('tex:gate-name', () => canvasTexture(2048, 384, (g, W, H) => {
     g.clearRect(0, 0, W, H);
-    emblem(g, 260, H / 2, 380, '#ffe3b8');
-    g.fillStyle = '#ffe3b8'; g.font = `800 300px ${FONT}`; g.textBaseline = 'middle';
-    g.fillText('КАСКАД', 520, H / 2 + 14);
+    emblem(g, 200, H / 2, 300, '#ffe3b8');
+    g.fillStyle = '#ffe3b8'; g.font = `800 260px ${FONT}`; g.textBaseline = 'middle';
+    g.fillText('КАСКАД', 440, H / 2 + 12);
   }));
-  const mat = cached('mat:hq-name', () => new THREE.MeshBasicMaterial({map: tex, transparent: true, color: new THREE.Color(1.6, 1.35, 1.05), depthWrite: false}));
-  const w = hw * 1.7, h = w / 4;
-  for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    m.position.set(d.x + nx * (hw + 1.2), d.sign.y, d.z + nz * (hw + 1.2));
-    m.rotation.y = Math.atan2(nx, nz);
-    m.name = 'city:hq-name';
-    group.add(m);
-  }
-  // Floodlights up the faces from the podium's roof.
-  const list = [];
-  const base = d.tiers[0];
-  for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const o of [-0.4, 0.4]) {
-    const px = d.x + nx * 100 + (nz !== 0 ? o * 92 : 0), pz = d.z + nz * 100 + (nx !== 0 ? o * 92 : 0);
-    list.push({from: [px, base[1] + 2, pz], dir: new THREE.Vector3(-nx * 0.05, 1, -nz * 0.05).normalize().toArray(), len: 380, r: 22});
-  }
-  const b = beams(list, 0xffd9a0, 0.06);
-  if (b) group.add(b);
+  const mat = cached('mat:gate-name', () => new THREE.MeshBasicMaterial({map: tex, transparent: true, color: new THREE.Color(1.5, 1.25, 0.95), depthWrite: false}));
+  const [x, y, z] = d.name, m = new THREE.Mesh(new THREE.PlaneGeometry(420, 420 * 384 / 2048), mat);
+  m.position.set(x, y, z);
+  m.rotation.y = -Math.PI / 2;
+  m.name = 'city:gate-name';
+  group.add(m);
 }
 
 // ---------- steam ----------
@@ -1052,10 +850,10 @@ function buildVents(d, batch) {
 
 /** Everything of the Lorville look that is not a box of the place data. */
 export function buildLorville(place, group, batch, detailBatch, colliders, detail, animated, anchors) {
-  const nav = [];
   for (const d of place.decor ?? []) {
-    if (d.kind === 'wall') buildWall(d, group, nav);
-    if (d.kind === 'hq') buildHQ(d, group, nav);
+    if (d.kind === 'gate') buildGateName(d, group);
+    if (d.kind === 'rift') buildRift(place, d, group);
+    if (d.kind === 'masses') buildMasses(d, group, {curved: true, depth: true});
     if (d.kind === 'steam') buildSteam(d.list, group);
     if (d.kind === 'metro') buildMetro(d, group, animated);
     if (d.kind === 'traffic') buildTraffic(d, group, animated);
@@ -1064,18 +862,5 @@ export function buildLorville(place, group, batch, detailBatch, colliders, detai
     if (d.kind === 'hall') buildHall(d, group, detail);
     if (d.kind === 'apartment') buildApartment(d, group, detail, colliders, anchors);
     if (d.kind === 'vents') buildVents(d, detailBatch);
-    if (d.kind === 'tops') {
-      // Warm light bands round the tops of the towers and habs.
-      const m = new Merged();
-      for (const [x, z, w, dd, y] of d.list) {
-        for (const s of [-1, 1]) {
-          m.box([x, y, z + s * (dd / 2 + 0.3)], [w + 0.6, 1.4, 0.6]);
-          m.box([x + s * (w / 2 + 0.3), y, z], [0.6, 1.4, dd + 0.6]);
-        }
-      }
-      const mesh = m.mesh(glow('tops', 0xffbb6a, 2.2), 'city:tops');
-      if (mesh) group.add(mesh);
-    }
   }
-  return nav;
 }

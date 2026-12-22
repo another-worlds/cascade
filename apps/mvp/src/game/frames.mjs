@@ -66,7 +66,7 @@ export function placeFrames(places, built, bodies) {
         // The drawn surface under (x, z): sample the core's height along the radial.
         const p = frame.toSys([x, 0, z]);
         const up = norm(sub(p, centre));
-        const h = Math.max(onPlanet ? 0 : -1e9, body.heightAt(up));
+        const h = body.surfaceHeightAt(up);
         const s = [centre[0] + up[0] * (Rb + h), centre[1] + up[1] * (Rb + h), centre[2] + up[2] * (Rb + h)];
         return frame.toLocal(s)[1];
       };

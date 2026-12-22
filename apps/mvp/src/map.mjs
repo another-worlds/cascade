@@ -84,9 +84,9 @@ export function createMapView({places}) {
     g.fillStyle = '#071014'; g.fillRect(rect.x, rect.y, rect.w, rect.h);
     const rectOf = (a, b) => { const [ax, ay] = v.px(a[0], a[1]); const [bx, by] = v.px(b[0], b[1]); return [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)]; };
     const outside = (x, y, w, h) => x > rect.x + rect.w || y > rect.y + rect.h || x + w < rect.x || y + h < rect.y;
-    // The river (city): wide blue lines.
+    // The rifts (city): wide dark lines, nothing to stand on there.
     for (const r of p.river ?? []) {
-      g.strokeStyle = '#123a52'; g.lineWidth = Math.max(4, r.width * v.k); g.lineCap = 'round'; g.lineJoin = 'round';
+      g.strokeStyle = '#020608'; g.lineWidth = Math.max(4, r.width * v.k); g.lineCap = 'round'; g.lineJoin = 'round';
       g.beginPath();
       r.points.forEach(([x, z], i) => { const [px, py] = v.px(x, z); if (i) g.lineTo(px, py); else g.moveTo(px, py); });
       g.stroke();

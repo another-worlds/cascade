@@ -188,10 +188,10 @@ def start():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def save(name):
+def save(name, normals=True):
     path = os.path.join(OUT, name + '.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=True,
-                              export_texcoords=False, export_tangents=False, export_animations=False,
+                              export_texcoords=False, export_normals=normals, export_tangents=False, export_animations=False,
                               export_skins=False, export_morph=False, export_cameras=False, export_lights=False)
     tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == 'MESH' for p in o.data.polygons)
     print(f'{name}.glb: {tris} triangles, {os.path.getsize(path) // 1024} KB, parts: {[o.name for o in bpy.data.objects]}')
@@ -446,6 +446,7 @@ def skat():
     save('skat')
 
 
-carbine()
-gunman()
-skat()
+if __name__ == '__main__':
+    carbine()
+    gunman()
+    skat()

@@ -1,14 +1,15 @@
-// The hard-surface models of the showcase (stage 5): the carbine with the
-// hands, the gunman, the interceptor «Скат». Made by script in Blender
-// (models/make_models.py), bundled into main.js as bytes, parsed once before
+// The models of the showcase: the carbine with the hands, the gunman, the
+// interceptor «Скат» (stage 5, models/make_models.py), the big masses of the
+// places (stage 7, models/make_masses.py). Made by script in Blender, bundled into main.js as bytes, parsed once before
 // the first frame. A file's nodes are the parts the page moves.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import carbine from '../models/carbine.glb';
 import gunman from '../models/gunman.glb';
 import skat from '../models/skat.glb';
+import city from '../models/city.glb';
 
-const FILES = {carbine, gunman, skat};
+const FILES = {carbine, gunman, skat, city};
 const loaded = {};
 
 export async function loadModels() {

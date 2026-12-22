@@ -180,21 +180,21 @@ function hangarRecord(P, id, n, cx, y0, zBack, extra = {}) {
 // ---------- the city ----------
 
 const CITY_Y = 20;
-const RIVERS = [
-  // The north arm comes from the hills to the north-north-east.
-  {name: 'north', width: 140, points: [[12000, -21000], [10500, -14500], [7800, -8600], [4800, -3900], [2400, -1250], [1100, -420], [560, -199], [-120, -199], [-300, 0]]},
-  // The south arm comes from the east.
-  {name: 'south', width: 140, points: [[21000, -6500], [15200, -2800], [9200, 1300], [4900, 1650], [2300, 1000], [1050, 360], [560, 199], [-120, 199], [-300, 0]]},
-  // Together they flow west-south-west to the sea.
-  {name: 'main', width: 220, points: [[-300, 0], [-1500, 70], [-3600, 820], [-6400, 1900], [-10500, 2700], [-16000, 3300], [-23000, 5300], [-31500, 7200]]},
+// The rifts (Alex, 22.12: «река у нас это не река, а раскол, где город уходит
+// вниз»): three dry arms 490 m deep that meet at the port. The north and the
+// south arms hold the strelka between them, the main one runs west.
+const BED = -470, BANK = 24;
+const RIFTS = [
+  {name: 'north', width: 140, points: [[9800, -7600], [7200, -5400], [4600, -3500], [2500, -1600], [1250, -700], [620, -199], [-120, -199], [-246, 0]]},
+  {name: 'south', width: 140, points: [[9800, 6200], [7200, 4900], [4900, 3300], [2500, 1450], [1250, 620], [620, 199], [-120, 199], [-246, 0]]},
+  {name: 'main', width: 300, points: [[-246, 0], [-1500, 70], [-3600, 820], [-6400, 1900], [-10500, 2700]]},
 ];
-const QUAY_LEVEL = -1;          // the quay wall stands where the ground is 1 m under the water line
-const FLAT_R = 7000;
+const FLAT_R = 12000;
 
 function riverBoxes() {
-  return RIVERS.map((r) => {
+  return RIFTS.map((r) => {
     const xs = r.points.map((p) => p[0]), zs = r.points.map((p) => p[1]);
-    const pad = r.width * 1.5 + 1;
+    const pad = r.width / 2 + BANK + 1;
     return {...r, min: [Math.min(...xs) - pad, Math.min(...zs) - pad], max: [Math.max(...xs) + pad, Math.max(...zs) + pad]};
   });
 }
@@ -206,10 +206,13 @@ function cityGround(x, z) {
   for (const r of RB) {
     if (x < r.min[0] || x > r.max[0] || z < r.min[1] || z > r.max[1]) continue;
     const d = polyDist(r.points, x, z), half = r.width / 2;
-    if (d < half + r.width) h = lerp(-4, h, smoothstep(half, half + r.width, d));
+    if (d < half + BANK) h = lerp(BED, h, smoothstep(half, half + BANK, d));
   }
   return h;
 }
+
+/** Metres from the edge of the nearest rift's bed: negative over the bed. */
+const bedEdge = (x, z) => Math.min(...RIFTS.map((r) => polyDist(r.points, x, z) - r.width / 2));
 
 /** Marching squares: contour lines of f = level, land (f > level) on the left. */
 function contours(f, level, x0, z0, x1, z1, step, keep) {
@@ -287,108 +290,86 @@ function simplify(points, tol) {
   return points.filter((_, i) => keep[i]);
 }
 
-// The city (showcase, 22.12): a Lorville-like walled industrial city on the
-// river fork. A wall of warm concrete round an octagon 3.2 km across, the
-// spaceport «Каскад» (Терминал 1) at the tip of the strelka with
-// «Площадка 1», a hab tower with the apartment where the day starts and a
-// glass lift down to the street, the boulevard to the giant «Башня Каскад»
-// in the middle, the business district round it, stepped industrial blocks
-// with chimneys and cooling towers, an elevated metro, traffic over the
-// roofs. Our own names and designs; decided by the agent as Star Citizen's
-// Lorville does it, Лёша не смотрел.
-const WALL = {cx: 1250, cz: 0, a: 1600, h: 185, t: 30, base: 52, baseH: 34};
+// The city (showcase stage 7, 22.12): one machine without a ground level, as
+// Alex asked for it: megastructures instead of houses, a rift that goes down
+// out of sight instead of a river, blank walls with rare lights, landing on
+// platforms over the drop. The port «Каскад» stands on the strelka between
+// two arms of the rift, three open decks climb from it to the gate, a
+// megadock 1.4 km across that ships fly through. The masses are Blender
+// models (models/make_masses.py) on the volumes of models/masses.json; their
+// number, shapes and places are decided by the agent, Лёша не смотрел.
 const R_P = 1_000_000, R_M = 300_000, MOON = [0, 60_000_000, 0];
-const HQ = {x: 1250, z: 0};
+const GATE = {x: 2000, z: 0};
 const FY = CITY_Y + 120;          // the apartment's floor
 const TOWER7 = {x0: 10, x1: 66, z0: -96, z1: -48, h: 156};
 const LIFT = {x0: 66.2, x1: 69.4, z0: -69.2, z1: -66.2};
 const STREET = {z0: -46, z1: -14};
 const HALL = {x0: -100, x1: -30, z0: -40, z1: 16, h: 24};
-const METRO = {z: -6, y: CITY_Y + 14, x0: -16, x1: 1100};
+const METRO = {z: -6, y: CITY_Y + 14, x0: -16, x1: 338};
+const MASSES = JSON.parse(readFileSync(resolve(here, '../models/masses.json'), 'utf8'));
 
-function wallSides() {
-  const Rc = WALL.a / Math.cos(Math.PI / 8);
-  const V = [];
-  for (let k = 0; k < 8; k++) {
-    const th = Math.PI / 8 + k * Math.PI / 4;
-    V.push([WALL.cx + Rc * Math.cos(th), WALL.cz + Rc * Math.sin(th)]);
-  }
-  // Side k runs from V[k-1] to V[k]; its outward normal is at angle k·45°.
-  return V.map((v, k) => ({k, a: V[(k + 7) % 8], b: v, n: [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]}));
-}
-const SIDES = wallSides();
-/** How far inside the wall (metres to the nearest side's centre line; negative outside). */
-function insideWall(x, z) {
-  let m = Infinity;
-  for (const s of SIDES) m = Math.min(m, WALL.a - ((x - WALL.cx) * s.n[0] + (z - WALL.cz) * s.n[1]));
-  return m;
-}
-
-/** The AABB of a rotated rectangle (centre line a→b, thickness t). */
-function segBox(a, b, t, y0, y1) {
-  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-  const nx = -dz / L * t / 2, nz = dx / L * t / 2;
-  const xs = [a[0] + nx, a[0] - nx, b[0] + nx, b[0] - nx], zs = [a[1] + nz, a[1] - nz, b[1] + nz, b[1] - nz];
-  return [[Math.min(...xs), y0, Math.min(...zs)], [Math.max(...xs), y1, Math.max(...zs)]];
-}
+/** The ground's fall below the city's tangent plane at (x, z). */
+const drop = (x, z) => R_P + CITY_Y - Math.sqrt((R_P + CITY_Y) ** 2 - x * x - z * z);
 
 function buildCity(rng) {
   const P = new Place('city', 'Город Каскад');
   const Y = CITY_Y;
 
-  // --- the quays: the line where the water meets the city, land on the left ---
-  const inCity = (x, z) => Math.hypot(x, z) < FLAT_R - 600;
-  const lines = contours(cityGround, QUAY_LEVEL, -FLAT_R, -FLAT_R, FLAT_R, FLAT_R, 8, inCity);
-  const quays = [];
-  for (const line of lines) {
-    const pts = simplify(line, 0.6);
-    const out = [];
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-      const t = norm([b[0] - a[0], b[1] - a[1]]);
-      const left = [-t[1], t[0]];
-      let side = cityGround(pts[i][0] + left[0] * 4, pts[i][1] + left[1] * 4) > QUAY_LEVEL ? 1 : -1;
-      let w = 0;
-      for (w = 4; w < 320; w += 4) if (cityGround(pts[i][0] + left[0] * side * w, pts[i][1] + left[1] * side * w) >= Y - 0.02) break;
-      out.push([r2(pts[i][0]), r2(pts[i][1]), w]);
-      if (i === 0) out.side = side;
+  const models = {};
+  /** One more copy of a Blender mass: [x, y, z, yaw, scale x, y, z]. */
+  const put = (name, x, y, z, yaw = 0, s = [1, 1, 1]) => (models[name] ??= []).push([r2(x), r2(y), r2(z), r3(yaw), r3(s[0]), r3(s[1]), r3(s[2])]);
+
+  // --- the rift's walls: modules 200 m long set along the line of the bed's edge ---
+  const NEAR = 2800;
+  const inCity = (x, z) => Math.hypot(x, z) < FLAT_R - 100;
+  let nWall = 0;
+  const pads = [];
+  for (const line of contours(bedEdge, 0.6, -FLAT_R, -FLAT_R, FLAT_R, FLAT_R, 20, inCity)) {
+    const pts = simplify(line, 1.5);
+    // Walk the line in steps of 200 m along it; a module takes the chord.
+    const at = [0];
+    for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = at[at.length - 1];
+    const point = (s) => { let i = 1; while (i < pts.length - 1 && at[i] < s) i++; const f = (s - at[i - 1]) / Math.max(1e-6, at[i] - at[i - 1]); return [lerp(pts[i - 1][0], pts[i][0], f), lerp(pts[i - 1][1], pts[i][1], f)]; };
+    // Corners first: the wall breaks there, so the steps start anew at each.
+    const breaks = [0];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]), b = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
+      let turn = Math.abs(b - a); if (turn > Math.PI) turn = 2 * Math.PI - turn;
+      if (turn > 0.22 && at[i] - breaks[breaks.length - 1] > 30) { breaks.push(at[i]); if (Math.hypot(...pts[i]) < NEAR) put('rift_pier', pts[i][0], Y - drop(...pts[i]), pts[i][1], a); }
     }
-    if (out.length > 1) quays.push({side: out.side, points: out});
+    breaks.push(L);
+    for (let q = 0; q + 1 < breaks.length; q++) {
+      const len = breaks[q + 1] - breaks[q], n = Math.max(1, Math.round(len / 200));
+      for (let i = 0; i < n; i++) {
+        const a = point(breaks[q] + len * i / n), b = point(breaks[q] + len * (i + 1) / n);
+        const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l < 6) continue;
+        // The module's z looks into the rift: down the ground's slope.
+        let nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+        if (cityGround(c[0] + nx * 14, c[1] + nz * 14) > cityGround(c[0] - nx * 14, c[1] - nz * 14)) { nx = -nx; nz = -nz; }
+        const yaw = Math.atan2(nx, nz), y = Y - drop(...c), far = Math.hypot(...c) > NEAR;
+        put(far ? 'rift_far' : ['rift_a', 'rift_b', 'rift_c', 'rift_d'][Math.floor(rng() * 4)], c[0], y, c[1], yaw, [l / 200 + 0.01, 1, 1]);
+        const strelka = c[0] > -210 && c[0] < 700 && Math.abs(c[1]) < 199;
+        if (!strelka && !far) put('rift_lip', c[0], y, c[1], yaw, [l / 200 + 0.01, 1, 1]);
+        if (!far && l > 150 && !strelka) pads.push([c[0], c[1], nx, nz, yaw]);
+        nWall++;
+      }
+    }
   }
 
-  // --- the strelka: the raised stone spit between the arms, its tip at the confluence ---
-  let tip = 0;
-  for (let x = 100; x > -400; x -= 0.5) if (cityGround(x, 0) < QUAY_LEVEL) { tip = x + 0.5; break; }
-  const tipX = Math.ceil(tip);
-  const SX1 = 320;
-  P.solid('quay', [tipX, -6, -100], [SX1, Y, 100], {id: 'city_strelka'});
+  // --- the strelka: the raised rock between the arms, its tip over the place where they meet ---
+  const tipX = -100;
+  const SX1 = 340;
+  P.solid('quay', [tipX, BED - 20, -100], [SX1, Y, 100], {id: 'city_strelka'});
   const pierX0 = -170;
   P.solid('pier', [pierX0, Y - 4, -40], [tipX, Y, 40], {id: 'city_pier'});
-  for (const px of [pierX0 + 6, pierX0 + 24, (pierX0 + tipX) / 2 + 8]) for (const pz of [-34, 0, 34]) {
-    if (px > tipX - 2) continue;
-    P.solid('pylon', [px - 1.5, -6, pz - 1.5], [px + 1.5, Y - 4, pz + 1.5]);
-  }
+  // The pad's platform hangs off the strelka on brackets: nothing under it but the rift.
+  for (const pz of [-34, -12, 12, 34]) for (let i = 0; i < 6; i++) P.solid('pylon', [tipX - 62 + i * 10, Y - 9 - i * 9, pz - 2], [tipX - 52 + i * 10, Y - 4, pz + 2]);
   const padC = [-136, Y, 0];
   P.pad('city_pad_1', padC, PAD, 'Площадка 1', {number: '1', open: true});
   P.floor('city_pier_deck', pierX0, -40, tipX, 40, Y);
   P.floor('city_strelka_deck', tipX, -100, SX1, 100, Y);
-  const cell = 16, R = 1700;
-  const reserved = [[tipX - 2, -102, SX1 + 2, 102], [pierX0, -42, tipX, 42]];
-  const isBank = (x, z) => { const h = cityGround(x, z); return h > QUAY_LEVEL + 0.2 && h < Y - 0.05; };
-  for (let z = -R; z < R; z += cell) {
-    let run = null;
-    // Only solids: what the eye sees there is the page's smooth fill between
-    // the quay wall and the plaza.
-    const flush = () => { if (run) { P.solid('bank', [run[0], -6, z], [run[1], Y, z + cell], {hidden: true}); run = null; } };
-    for (let x = -R; x < R; x += cell) {
-      const corners = [[x, z], [x + cell, z], [x, z + cell], [x + cell, z + cell], [x + cell / 2, z + cell / 2]];
-      const dry = corners.every(([a, b]) => cityGround(a, b) > QUAY_LEVEL + 0.2);
-      const slope = corners.some(([a, b]) => isBank(a, b));
-      const res = reserved.some(([a, b, c, d]) => x + cell > a && x < c && z + cell > b && z < d);
-      if (dry && slope && !res) { if (run && run[1] === x) run[1] = x + cell; else { flush(); run = [x, x + cell]; } } else flush();
-    }
-    flush();
-  }
 
   // ================= the hab tower «Жилой блок 7» and the apartment =================
   const T = TOWER7;
@@ -463,7 +444,7 @@ function buildCity(rng) {
   const rail = (id, a, b) => P.solid('railing', a, b, {id});
   const TX0 = tipX + 6, TX1 = SX1 - 4, S0 = 150;
   const LV = [[14, -105, -100], [8, -110, -105], [2, -119, -110]];
-  LV.forEach(([top, z0, z1], i) => P.solid('quay', [TX0, -6, z0], [TX1, top, z1], {id: `city_terrace_${i + 1}`, style: 'terrace'}));
+  LV.forEach(([top, z0, z1], i) => P.solid('quay', [TX0, top - 9, z0], [TX1, top, z1], {id: `city_terrace_${i + 1}`, style: 'terrace'}));
   const flight = (id, x0, dir, zA, zB, top, low) => {
     for (let i = 0; i < 30; i++) {
       const a = x0 + dir * i * 0.4, b = a + dir * 0.4;
@@ -500,26 +481,14 @@ function buildCity(rng) {
   rail('city_rail_s1', [tipX, Y, 99.8], [2 - 28, Y + 1.1, 100]);
   rail('city_rail_s2', [2 + 28, Y, 99.8], [72 - 28, Y + 1.1, 100]);
   rail('city_rail_s3', [72 + 28, Y, 99.8], [SX1, Y + 1.1, 100]);
+  rail('city_rail_e1', [SX1, Y, -100], [SX1 + 0.2, Y + 1.1, -92]);
+  rail('city_rail_e2', [SX1, Y, 92], [SX1 + 0.2, Y + 1.1, 100]);
 
   // ================= the strelka's buildings along the street =================
-  // South side: a stepped workshop block with shopfronts (billboards on it).
-  P.solid('block', [-26, Y, 0], [106, Y + 14, 46], {style: 'lv_shops'});
-  P.solid('block', [-14, Y + 14, 8], [70, Y + 36, 42], {style: 'lv_block'});
-  P.solid('block', [0, Y + 36, 14], [44, Y + 52, 38], {style: 'lv_dark'});
-  // East of the hab tower: two worker blocks and a gantry between them.
-  P.solid('block', [112, Y, -96], [196, Y + 22, -52], {style: 'lv_block'});
-  P.solid('block', [122, Y + 22, -92], [186, Y + 74, -62], {style: 'lv_hab'});
-  P.solid('block', [214, Y, -96], [310, Y + 26, -52], {style: 'lv_block'});
-  P.solid('block', [226, Y + 26, -90], [300, Y + 96, -60], {style: 'lv_hab'});
-  P.solid('gantry', [186, Y + 52, -82], [226, Y + 58, -72], {style: 'truss'});
-  P.solid('block', [124, Y, 2], [200, Y + 20, 92], {style: 'lv_block'});
-  P.solid('block', [134, Y + 20, 14], [190, Y + 58, 70], {style: 'lv_tan'});
-  P.solid('block', [216, Y, 2], [312, Y + 28, 92], {style: 'lv_dark'});
-  P.solid('block', [226, Y + 28, 20], [300, Y + 64, 80], {style: 'lv_block'});
-  // North of the hall: the port authority with its control tower.
-  P.solid('block', [-96, Y, -96], [-40, Y + 18, -52], {style: 'lv_block'});
-  P.solid('tower', [-74, Y + 18, -80], [-62, Y + 84, -68], {style: 'lv_dark', shape: 'cyl_y'});
-  P.solid('tower', [-79, Y + 84, -85], [-57, Y + 94, -63], {style: 'ctrl', shape: 'cyl_y'});
+  // One mass on each side of the street: a market arcade under blank walls, the
+  // port authority with its control tower by the hall (the model `strelka`).
+  for (const [x0, y0, z0, x1, y1, z1] of MASSES.strelka) P.solid('mass', [x0, Y + y0, z0], [x1, Y + y1, z1], {hidden: true});
+  put('strelka', 0, Y, 0);
   P.solid('mast', [-68.6, Y + 94, -74.6], [-67.4, Y + 118, -73.4], {style: 'mast'});
 
   // The metro: an elevated line from the spaceport down the boulevard to the
@@ -533,248 +502,139 @@ function buildCity(rng) {
   P.solid('metro', [-18, METRO.y - 0.6, -12], [44, METRO.y - 0.2, 0], {id: 'city_metro_platform', style: 'metro'});
   P.solid('metro', [-18, METRO.y + 5.2, -13], [44, METRO.y + 5.8, 1], {id: 'city_metro_canopy', style: 'lv_dark'});
 
-  // ================= the wall =================
-  const wallSegs = [], towers = [], gates = [];
-  for (const s of SIDES) {
-    const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
-    const n = Math.ceil(L / 30);
-    const axis = s.k % 2 === 0;
-    let run = null;
-    const flushRun = () => {
-      if (!run) return;
-      const [p0, p1, kind] = [run.a, run.b, run.kind];
-      const y0 = kind === 'land' ? -6 : kind === 'gate' ? Y + 60 : Y + 72;
-      wallSegs.push([...p0, ...p1, y0, Y + WALL.h, kind === 'land' ? 1 : 0].map(r2));
-      if (axis) {
-        const [mn, mx] = segBox(p0, p1, WALL.t, y0, Y + WALL.h);
-        P.solid('wall', mn, mx, {hidden: true});
-        if (kind === 'land') { const [bn, bx] = segBox(p0, p1, WALL.base, Y - 4, Y + WALL.baseH); P.solid('wall', bn, bx, {hidden: true}); }
-      }
-      run = null;
-    };
-    for (let i = 0; i < n; i++) {
-      const a = [lerp(s.a[0], s.b[0], i / n), lerp(s.a[1], s.b[1], i / n)];
-      const b = [lerp(s.a[0], s.b[0], (i + 1) / n), lerp(s.a[1], s.b[1], (i + 1) / n)];
-      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      let wet = false;
-      for (let q = 0; q <= 4; q++) for (const o of [-WALL.base / 2, 0, WALL.base / 2]) {
-        const px = lerp(a[0], b[0], q / 4) + s.n[0] * o, pz = lerp(a[1], b[1], q / 4) + s.n[1] * o;
-        if (cityGround(px, pz) < 1.5) wet = true; // the water itself: on the banks the wall stands
-      }
-      // Two road gates: the middle of the north and the south sides.
-      const gate = (s.k === 2 || s.k === 6) && Math.abs(m[0] - WALL.cx) < 40;
-      const kind = wet ? 'water' : gate ? 'gate' : 'land';
-      if (!axis) {
-        const y0 = kind === 'land' ? -6 : kind === 'gate' ? Y + 60 : Y + 72;
-        const [mn, mx] = segBox(a, b, WALL.t, y0, Y + WALL.h);
-        P.solid('wall', mn, mx, {hidden: true});
-        if (kind === 'land') { const [bn, bx] = segBox(a, b, WALL.base, Y - 4, Y + WALL.baseH); P.solid('wall', bn, bx, {hidden: true}); }
-        wallSegs.push([...a, ...b, y0, Y + WALL.h, kind === 'land' ? 1 : 0].map(r2));
-      } else if (run && run.kind === kind) run.b = b;
-      else { flushRun(); run = {a, b, kind}; }
-      if (gate && !gates.some((g) => g.k === s.k)) gates.push({k: s.k, at: [WALL.cx, s.k === 2 ? WALL.cz + WALL.a : WALL.cz - WALL.a], n: s.n});
-    }
-    flushRun();
-    // Buttress towers at the corner and every ~190 m along the side, not in the water.
-    const nt = 7;
-    for (let i = 0; i < nt; i++) {
-      const c = [lerp(s.a[0], s.b[0], i / nt), lerp(s.a[1], s.b[1], i / nt)];
-      if (cityGround(c[0], c[1]) < 1.5) continue;
-      if ((s.k === 2 || s.k === 6) && Math.abs(c[0] - WALL.cx) < 70) continue;
-      const ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]);
-      towers.push([r2(c[0]), r2(c[1]), r3(ang), i === 0 ? 1 : 0]);
-      const w = i === 0 ? 46 : 36, hh = Y + WALL.h + (i === 0 ? 34 : 20);
-      const [mn, mx] = segBox([c[0] - Math.cos(ang) * w / 2, c[1] - Math.sin(ang) * w / 2], [c[0] + Math.cos(ang) * w / 2, c[1] + Math.sin(ang) * w / 2], w, Y, hh);
-      P.solid('wall', [mn[0], -6, mn[2]], mx, {hidden: true});
-    }
-  }
-
-  // ================= the giant tower «Башня Каскад» =================
-  // A monolith with four corner pylons taller than its shaft (the fortress
-  // look of Lorville's tower, our own design): a podium, the shaft, an upper
-  // shaft, the crown with its own pylons, a spire and a mast.
-  const X = HQ.x, Z = HQ.z;
-  const sq = (hw, y0, y1, style, id) => P.solid('tower', [X - hw, Y + y0, Z - hw], [X + hw, Y + y1, Z + hw], {style, ...(id ? {id} : {})});
-  sq(150, 0, 60, 'hq_base', 'city_hq_podium');
-  sq(92, 60, 560, 'hq', 'city_hq_shaft');
-  sq(72, 560, 730, 'hq', 'city_hq_upper');
-  sq(52, 730, 830, 'hq', 'city_hq_crown');
-  sq(22, 830, 890, 'hqfin', 'city_hq_spire_base');
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const px = X + sx * 92, pz = Z + sz * 92;
-    P.solid('tower', [px - 26, Y + 30, pz - 26], [px + 26, Y + 640, pz + 26], {style: 'hqfin'});
-    P.solid('tower', [px - 18, Y + 640, pz - 18], [px + 18, Y + 668, pz + 18], {style: 'lv_dark'});
-    const qx = X + sx * 56, qz = Z + sz * 56;
-    P.solid('tower', [qx - 12, Y + 730, qz - 12], [qx + 12, Y + 862, qz + 12], {style: 'hqfin'});
-  }
-  for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const cxf = X + nx * 92, czf = Z + nz * 92, w = 8, d = 9;
-    P.solid('tower', [Math.min(cxf, cxf + nx * d) - (nz ? w : 0), Y + 60, Math.min(czf, czf + nz * d) - (nx ? w : 0)], [Math.max(cxf, cxf + nx * d) + (nz ? w : 0), Y + 720, Math.max(czf, czf + nz * d) + (nx ? w : 0)], {style: 'hqfin'});
-  }
-  P.solid('mast', [X - 4, Y + 890, Z - 4], [X + 4, Y + 1010, Z + 4], {id: 'city_hq_spire', style: 'mast'});
-  const hq = {x: X, z: Z, tiers: [[150, Y + 60], [92, Y + 560], [72, Y + 730], [52, Y + 830], [22, Y + 890]], pylons: [[92, Y + 668], [56, Y + 862]], spire: Y + 1010, sign: {y: Y + 785, h: 22}};
-
-  // ================= the business district and the industrial blocks =================
-  const strelkaZone = (x0, z0, x1, z1) => x1 > tipX - 30 && x0 < 340 && z1 > -125 && z0 < 125;
-  const boulevard = (x0, z0, x1, z1) => x1 > -40 && x0 < HQ.x - 140 && z1 > -56 && z0 < 4;
-  const hqZone = (x0, z0, x1, z1) => x1 > HQ.x - 175 && x0 < HQ.x + 175 && z1 > HQ.z - 175 && z0 < HQ.z + 175;
-  const port = {x0: -1520, x1: -330, z0: 0, z1: 980};
-  const portZone = (x0, z0, x1, z1) => x1 > port.x0 - 30 && x0 < port.x1 + 30 && z1 > port.z0 && z0 < port.z1 + 30;
-  const flat = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2], [(x0 + x1) / 2, z0], [(x0 + x1) / 2, z1], [x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]].every(([x, z]) => cityGround(x, z) >= Y - 0.01);
-  const wallBand = (x0, z0, x1, z1) => {
-    const ds = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => insideWall(x, z));
-    return ds.some((d) => Math.abs(d) < 58) || (Math.min(...ds) < 0 && Math.max(...ds) > 0);
+  // ================= the masses =================
+  const steam = [], nav = [];
+  /** A copy of a mass of masses.json with its colliders; quarter turns only. `cover`: keep the works off its foot. */
+  const cover = [];
+  const mass = (name, x, z, quarter = 0, s = 1, sy = s) => {
+    const c = [1, 0, -1, 0][quarter], n = [0, 1, 0, -1][quarter];
+    const boxes = MASSES[name].map(([x0, y0, z0, x1, y1, z1]) => {
+      // Yaw about y by a quarter turn, as three.js turns: x' = c·x + n·z, z' = −n·x + c·z.
+      const X = [c * x0 + n * z0, c * x1 + n * z1], Z = [-n * x0 + c * z0, -n * x1 + c * z1];
+      return [Math.min(...X) * s, y0 * sy, Math.min(...Z) * s, Math.max(...X) * s, y1 * sy, Math.max(...Z) * s];
+    });
+    for (const b of boxes) P.solid('mass', [x + b[0], Y + b[1], z + b[2]], [x + b[3], Y + b[4], z + b[5]], {hidden: true});
+    put(name, x, Y - drop(x, z), z, quarter * Math.PI / 2, [s, sy, s]);
+    const top = Math.max(...boxes.map((b) => b[4]));
+    const foot = [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3])), Math.max(...boxes.map((b) => b[5]))];
+    cover.push([x + foot[0], z + foot[1], x + foot[2], z + foot[3]]);
+    // Red lights at the corners of the highest volume, a plume over some.
+    const hi = boxes.find((b) => b[4] === top);
+    if (top > 380) for (const [a, b] of [[0, 2], [3, 2], [0, 5], [3, 5]]) nav.push([x + hi[a], Y - drop(x, z) + top + 4, z + hi[b], 0, rng()]);
+    if (top > 380 && rng() < 0.5) steam.push([r2(x + (hi[0] + hi[3]) / 2 + 20), r2(Y - drop(x, z) + top + 6), r2(z + (hi[2] + hi[5]) / 2), r2(16 + rng() * 18), 1]);
+    return {top};
   };
-  const hangarLane = (x0, z0, x1, z1) => x1 > -50 && x0 < 130 && z1 > 100 && z0 < 900;
-  const padLane = (x0, z0, x1, z1) => x1 > -420 && x0 < 40 && z1 > -420 && z0 < 260;
-  const steam = [], nav = [], cooling = [], tops = [];
-  let nBuild = 0;
-
-  // The business district round the tower: stepped towers on a jittered ring grid.
-  for (let gz = -900; gz <= 900; gz += 96) for (let gx = HQ.x - 900; gx <= HQ.x + 900; gx += 96) {
-    const x = gx + (rng() - 0.5) * 30, z = gz + (rng() - 0.5) * 30;
-    const r = Math.hypot(x - HQ.x, z - HQ.z);
-    if (r < 230 || r > 860) continue;
-    const w = 30 + rng() * 26, d = 30 + rng() * 26;
-    const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
-    if (!flat(x0 - 8, z0 - 8, x1 + 8, z1 + 8) || boulevard(x0, z0, x1, z1) || hqZone(x0, z0, x1, z1) || strelkaZone(x0, z0, x1, z1) || wallBand(x0, z0, x1, z1)) continue;
-    if (insideWall(x, z) < 60) continue;
-    if (rng() < 0.18) continue;
-    const k = 1 - (r - 230) / 630;
-    const h = (150 + 300 * k * k) * (0.65 + rng() * 0.55);
-    const style = rng() < 0.55 ? 'lv_tower' : 'lv_tan';
-    P.solid('podium', [x0 - 6, Y, z0 - 6], [x1 + 6, Y + 14, z1 + 6], {style: 'lv_block'});
-    const h1 = h * (0.55 + rng() * 0.15);
-    P.solid('tower', [x0, Y + 14, z0], [x1, Y + 14 + h1, z1], {style});
-    const s2 = 0.72;
-    P.solid('tower', [x - w * s2 / 2, Y + 14 + h1, z - d * s2 / 2], [x + w * s2 / 2, Y + 14 + h, z + d * s2 / 2], {style});
-    P.solid('tower', [x - w * 0.4 / 2, Y + 14 + h, z - d * 0.4 / 2], [x + w * 0.4 / 2, Y + 24 + h, z + d * 0.4 / 2], {style: 'crown'});
-    nav.push([x, Y + 26 + h, z, 0, rng()]);
-    tops.push([x, z, w * s2, d * s2, Y + 14 + h - 2.5], [x, z, w, d, Y + 14 + h1 - 2.5]);
-    nBuild++;
-  }
-
-  // Industrial and worker blocks on a street grid inside the wall, sparser
-  // and lower outside it (within the built-up ellipse).
-  const pitch = 116, street = 22;
-  for (let gz = -3100; gz < 3100; gz += pitch) for (let gx = -3000; gx < 4800; gx += pitch) {
-    const bx0 = gx + street / 2, bz0 = gz + street / 2, bx1 = gx + pitch - street / 2, bz1 = gz + pitch - street / 2;
-    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
-    const iw = insideWall(cx, cz);
-    const e = Math.hypot((cx - 900) / 3800, cz / 3000);
-    if (iw < 0 && e > 1) continue;
-    if (Math.hypot(cx, cz) > FLAT_R - 300) continue;
-    if (Math.hypot(cx - HQ.x, cz - HQ.z) < 880 && iw > 0) continue; // the business district
-    if (!flat(bx0, bz0, bx1, bz1) || strelkaZone(bx0, bz0, bx1, bz1) || boulevard(bx0, bz0, bx1, bz1) || portZone(bx0, bz0, bx1, bz1) || wallBand(bx0, bz0, bx1, bz1)) continue;
-    const outside = iw < 0;
-    if (rng() > (outside ? lerp(0.85, 0.3, clamp((e - 0.3) / 0.7, 0, 1)) : 0.96)) continue;
-    let cap = Infinity;
-    if (hangarLane(bx0, bz0, bx1, bz1)) cap = 26;
-    if (padLane(bx0, bz0, bx1, bz1)) cap = 34;
-    const near = Math.exp(-((cx - HQ.x) ** 2 + (cz - HQ.z) ** 2) / 1800 ** 2);
-    const scale = (outside ? 0.55 : 0.85 + 0.8 * near) * (0.7 + rng() * 0.6);
-    const H1 = (z) => Math.min(cap, z);
-    const t = outside ? (rng() < 0.55 ? 0.95 : rng()) : rng();
-    if (outside && t >= 0.9) {
-      // A long industrial hall with a saw-tooth of roof lights.
-      const hh = Math.min(cap, 14 + rng() * 10);
-      P.solid('block', [bx0, Y, bz0], [bx1, Y + hh, bz1], {style: rng() < 0.5 ? 'lv_tan' : 'lv_block'});
-      for (let k = 0; k < 3; k++) P.solid('roofunit', [bx0 + 8, Y + hh, bz0 + 10 + k * 26], [bx1 - 8, Y + hh + 3, bz0 + 16 + k * 26], {style: 'lv_dark'});
-    } else if (t < 0.38 || cap < 40) {
-      // A stepped mass: a wide base, a set-back body, sometimes a third step.
-      const hb = H1(10 + rng() * 12);
-      P.solid('block', [bx0, Y, bz0], [bx1, Y + hb, bz1], {style: rng() < 0.5 ? 'lv_block' : 'lv_tan'});
-      if (cap > 40) {
-        const i1 = 8 + rng() * 10, i2 = 8 + rng() * 10;
-        const h2 = hb + H1(20 + 60 * scale * rng() + 20 * scale);
-        const st = rng() < 0.5 ? 'lv_dark' : 'lv_block';
-        P.solid('block', [bx0 + i1, Y + hb, bz0 + i2], [bx1 - i2, Y + h2, bz1 - i1], {style: st});
-        if (rng() < 0.45) {
-          const h3 = h2 + 12 + rng() * 30 * scale;
-          P.solid('block', [bx0 + i1 + 12, Y + h2, bz0 + i2 + 10], [bx1 - i2 - 14, Y + h3, bz1 - i1 - 10], {style: 'lv_tan'});
-        }
-        if (rng() < 0.5) {
-          const rx = bx0 + i1 + 6 + rng() * 20, rz = bz0 + i2 + 6 + rng() * 20;
-          P.solid('roofunit', [rx, Y + h2, rz], [rx + 10, Y + h2 + 5, rz + 7], {style: 'roofunit'});
-        }
-      }
-    } else if (t < 0.6 && !outside) {
-      // A worker hab slab on a podium, lit windows in rows.
-      P.solid('podium', [bx0, Y, bz0], [bx1, Y + 12, bz1], {style: 'lv_block'});
-      const alongX = rng() < 0.5;
-      const hh = Math.min(cap, 60 + 110 * scale * (0.6 + rng() * 0.5));
-      if (alongX) P.solid('block', [bx0 + 6, Y + 12, bz0 + 22], [bx1 - 6, Y + hh, bz1 - 22], {style: 'lv_hab'});
-      else P.solid('block', [bx0 + 22, Y + 12, bz0 + 6], [bx1 - 22, Y + hh, bz1 - 6], {style: 'lv_hab'});
-      if (hh > 90) nav.push([cx, Y + hh + 1.5, cz, 0, rng()]);
-      tops.push([cx, cz, alongX ? bx1 - bx0 - 12 : bx1 - bx0 - 44, alongX ? bz1 - bz0 - 44 : bz1 - bz0 - 12, Y + hh - 2]);
-    } else if (t < 0.78) {
-      // A plant: a hall, one or two cooling towers, a stack with steam.
-      P.solid('block', [bx0, Y, bz0], [bx0 + (bx1 - bx0) * 0.5, Y + 16, bz1], {style: 'lv_block'});
-      const nc = rng() < 0.5 ? 1 : 2;
-      for (let c = 0; c < nc; c++) {
-        const ccx = bx0 + (bx1 - bx0) * (0.72 + (nc === 2 ? (c - 0.5) * 0.22 : 0)), ccz = bz0 + (bz1 - bz0) * (nc === 2 ? 0.3 + c * 0.4 : 0.5);
-        const rad = nc === 2 ? 20 : 28, hh = Math.min(cap, (nc === 2 ? 52 : 70) * (outside ? 0.85 : 1));
-        P.solid('cooling', [ccx - rad, Y, ccz - rad], [ccx + rad, Y + hh, ccz + rad], {style: 'cooling', shape: 'cooling'});
-        cooling.push([ccx, ccz, rad, hh]);
-        if (hh > 40) steam.push([r2(ccx), r2(Y + hh), r2(ccz), r2(rad * 0.55), 1]);
-      }
-      const sx = bx0 + 14, sz = bz0 + 14, sh = Math.min(cap, 90 + 50 * scale);
-      P.solid('stack', [sx - 3, Y + 16, sz - 3], [sx + 3, Y + sh, sz + 3], {style: 'stack', shape: 'cyl_y'});
-      steam.push([r2(sx), r2(Y + sh), r2(sz), 4, 0]);
-      if (!outside) nav.push([sx, Y + sh + 1.5, sz, 0, rng()]);
-    } else if (t < 0.88) {
-      // Tanks and a pipe rack.
-      for (let i = 0; i < 4; i++) {
-        const tx = bx0 + 14 + (i % 2) * 34, tz = bz0 + 16 + Math.floor(i / 2) * 36;
-        const th = Math.min(cap, 18 + rng() * 10);
-        P.solid('tank', [tx - 11, Y, tz - 11], [tx + 11, Y + th, tz + 11], {style: 'lv_tank', shape: 'cyl_y'});
-      }
-      P.solid('pipe', [bx0, Y + 10, bz1 - 10], [bx1, Y + 13, bz1 - 7], {style: 'pipe', shape: 'cyl_x'});
-      P.solid('pipe', [bx0, Y + 10, bz1 - 5], [bx1, Y + 12.4, bz1 - 2.6], {style: 'pipe', shape: 'cyl_x'});
-    } else {
-      // Two masses joined by a sky gantry.
-      const hA = Math.min(cap, 30 + 50 * scale), hB = Math.min(cap, 24 + 40 * scale);
-      const midx = (bx0 + bx1) / 2;
-      P.solid('block', [bx0, Y, bz0], [midx - 10, Y + hA, bz1], {style: 'lv_dark'});
-      P.solid('block', [midx + 10, Y, bz0], [bx1, Y + hB, bz1], {style: 'lv_block'});
-      const gy = Math.min(hA, hB) - 10;
-      if (gy > 12) P.solid('gantry', [midx - 10, Y + gy, (bz0 + bz1) / 2 - 4], [midx + 10, Y + gy + 5, (bz0 + bz1) / 2 + 4], {style: 'truss'});
-    }
-    nBuild++;
-  }
-
-  // The port: south bank of the main river below the confluence, outside the wall.
-  const quayZ = (x) => {
-    for (let z = 40; z < 600; z += 1) if (cityGround(x, z) > QUAY_LEVEL + 0.3) return z;
-    return 600;
+  const land = (x0, z0, x1, z1) => {
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) if (cityGround(lerp(x0, x1, i / 6), lerp(z0, z1, j / 6)) < Y - 0.01) return false;
+    return true;
   };
-  const cranes = [];
-  for (let i = 0; i < 6; i++) {
-    const cx = -480 - i * 170;
-    const qz = Math.max(quayZ(cx - 12), quayZ(cx + 12)) + 3;
-    const g = [cx - 9, qz, cx + 9, qz + 30];
-    P.solid('crane', [g[0], Y, g[1]], [g[2], Y + 46, g[1] + 3], {id: `city_crane_${i + 1}_l1`});
-    P.solid('crane', [g[0], Y, g[3] - 3], [g[2], Y + 46, g[3]], {id: `city_crane_${i + 1}_l2`});
-    P.solid('crane', [g[0], Y + 46, g[1]], [g[2], Y + 54, g[3]], {id: `city_crane_${i + 1}_top`});
-    P.solid('crane', [cx - 2.5, Y + 48, qz - 44], [cx + 2.5, Y + 52, qz], {id: `city_crane_${i + 1}_boom`});
-    cranes.push({x: cx, z: qz});
+  const free = (name, x, z, quarter, s, gap) => {
+    const f = MASSES[name].reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[2]), Math.max(a[2], b[3]), Math.max(a[3], b[5])], [9e9, 9e9, -9e9, -9e9]).map((v) => v * s);
+    const [w, d] = quarter % 2 ? [Math.max(-f[1], f[3]), Math.max(-f[0], f[2])] : [Math.max(-f[0], f[2]), Math.max(-f[1], f[3])];
+    const r = [x - w, z - d, x + w, z + d];
+    if (!land(...r)) return false;
+    // The port's sky: over the pad, before the hangars' gates, the view from the flat to the gate.
+    if (r[2] > -430 && r[0] < 60 && r[3] > -430 && r[1] < 300) return false;
+    if (r[2] > -60 && r[0] < 140 && r[3] > 100 && r[1] < 1000) return false;
+    if (r[2] > 320 && r[0] < 1600 && r[3] > -360 && r[1] < 340) return false;
+    return !cover.some((c) => r[0] - gap < c[2] && r[2] + gap > c[0] && r[1] - gap < c[3] && r[3] + gap > c[1]);
+  };
+
+  // The steps and the gate, straight down the street's axis.
+  for (const [x0, y0, z0, x1, y1, z1] of MASSES.cascade) P.solid('mass', [x0, Y + y0, z0], [x1, Y + y1, z1], {hidden: true});
+  put('cascade', 0, Y, 0);
+  cover.push([340, -350, 1500, 320]);
+  mass('gate', GATE.x, GATE.z);
+  // The great masses round the port, set by hand: near, tall, on every side.
+  for (const [name, x, z, q, s, sy] of [
+    ['slab', 330, -720, 0, 1, 1.12], ['anvil', -520, -820, 0, 1.15, 1.15], ['comb', 1130, -1480, 0, 1, 1.25], ['slab', -1750, -780, 1, 1.35, 1.35],
+    ['comb', 780, 960, 0, 0.95, 1.15], ['slab', -760, 760, 0, 1.05, 1.3], ['anvil', 1960, 1880, 1, 1.4, 1.5], ['comb', -2250, 1240, 1, 1.2, 1.2],
+    ['slab', 3250, -260, 1, 1.7, 1.75], ['anvil', 2500, -2350, 0, 1.3, 1.6], ['slab', -300, 1900, 1, 1.3, 1.65], ['comb', -900, -2150, 0, 1.4, 1.7],
+  ]) {
+    if (!free(name, x, z, q, s, 20)) { console.error(`city: ${name} at ${x},${z} does not fit`); continue; }
+    mass(name, x, z, q, s, sy);
   }
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++) {
-    const x0 = -1480 + i * 220, z0 = 380 + row * 120;
-    if (x0 + 180 > port.x1) continue;
-    P.solid('warehouse', [x0, Y, z0], [x0 + 180, Y + 16 + (row === 1 ? 4 : 0), z0 + 64], {style: 'warehouse'});
+  // The middle ring, 2–6 km: the same masses thinner on the ground, some across the rift.
+  const kinds = ['slab', 'comb', 'anvil', 'far_a', 'far_b', 'far_c', 'far_c', 'far_a'];
+  for (let i = 0; i < 900 && models.slab.length + models.comb.length + models.anvil.length < 40; i++) {
+    const a = rng() * Math.PI * 2, r = 1500 + 4600 * Math.sqrt(rng()), x = r * Math.cos(a) + 500, z = r * Math.sin(a);
+    const name = kinds[Math.floor(rng() * 3)], q = Math.floor(rng() * 4), s = 0.75 + rng() * 0.6;
+    if (free(name, x, z, q, s, 70)) mass(name, x, z, q, s * 1.1, s * (0.5 + 0.55 * rng()));
   }
-  for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) {
-    const x0 = -1470 + i * 122, z0 = quayZ(x0 + 50) + 52 + j * 40;
-    if (x0 + 100 > port.x1 - 20) continue;
-    const h = 2.6 * (2 + Math.floor(rng() * 3));
-    P.solid('containers', [x0, Y, z0], [x0 + 100, Y + h, z0 + 26], {style: 'containers', seed: Math.floor(rng() * 1e6)});
+  // The far field out to the haze.
+  for (let i = 0, n = 0; i < 4000 && n < 210; i++) {
+    const a = rng() * Math.PI * 2, r = 2200 + 9200 * Math.pow(rng(), 0.6), x = r * Math.cos(a), z = r * Math.sin(a);
+    const name = kinds[3 + Math.floor(rng() * 5)], q = Math.floor(rng() * 4), s = 0.9 + rng() * 0.9;
+    if (Math.hypot(x, z) < FLAT_R - 700 && free(name, x, z, q, s, 90)) { mass(name, x, z, q, s, 0.35 + 0.75 * rng() * rng() + (rng() < 0.05 ? 0.7 : 0)); n++; }
+  }
+  // The mains: runs of 800 m modules from the gate out through the city; they stop at the masses they feed.
+  for (const [x, z, q, n] of [[2700, 1200, 0, 9], [-1100, -1500, 0, -9], [1500, -2900, 0, 8], [400, 2700, 0, -8], [-3000, 2300, 1, 8], [3900, -900, 1, 7], [-2900, -900, 1, 8], [600, -3700, 1, 7], [4300, 2700, 0, 7]]) {
+    for (let i = 0; i < Math.abs(n); i++) {
+      const s = i * 800 * Math.sign(n), px = q ? x : x + s, pz = q ? z + s : z, w = q ? [50, 398] : [398, 50];
+      if (Math.hypot(px, pz) > FLAT_R - 900 || cover.some((c) => px - w[0] < c[2] && px + w[0] > c[0] && pz - w[1] < c[3] && pz + w[1] > c[1])) continue;
+      if (px + w[0] > -500 && px - w[0] < 1600 && pz + w[1] > -430 && pz - w[1] < 1000) continue;
+      mass('duct', px, pz, q, 1, 1 + 0.25 * Math.sin(x));
+      cover.pop(); // the works go on under it
+    }
+  }
+  // Masses and bridges across the rift: the city goes over it and under it.
+  const across = (r, s) => { // the point s metres along a rift from its city end, and the way it runs
+    const p = r.points.slice().reverse(); if (r.name === 'main') p.reverse();
+    for (let i = 1; i < p.length; i++) {
+      const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+      if (s <= l) return [lerp(p[i - 1][0], p[i][0], s / l), lerp(p[i - 1][1], p[i][1], s / l), Math.atan2(-(p[i][1] - p[i - 1][1]), p[i][0] - p[i - 1][0])];
+      s -= l;
+    }
+    return null;
+  };
+  /** Colliders of a turned box: it is cut into pieces of at most 50 m, each in its own upright box. */
+  const turned = ([x0, y0, z0, x1, y1, z1], x, y, z, yaw) => {
+    const nx = Math.ceil((x1 - x0) / 50), nz = Math.ceil((z1 - z0) / 50), c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const q = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].map(([a, b]) => { const lx = lerp(x0, x1, a / nx), lz = lerp(z0, z1, b / nz); return [x + c * lx + s * lz, z - s * lx + c * lz]; });
+      P.solid('mass', [Math.min(...q.map((v) => v[0])), y + y0, Math.min(...q.map((v) => v[1]))], [Math.max(...q.map((v) => v[0])), y + y1, Math.max(...q.map((v) => v[1]))], {hidden: true});
+    }
+  };
+  for (const [k, s, sc] of [[0, 1700, 1], [1, 1900, 1.1], [2, 1450, 1.35], [0, 4300, 1.3], [1, 4600, 1.2], [2, 4200, 1.6]]) {
+    const w = RIFTS[k].width / 2 + BANK, a = across(RIFTS[k], s), z = Math.max(1, (w + 16) / 130) * sc;
+    for (const b of MASSES.span) turned([b[0] * sc, b[1], b[2] * z, b[3] * sc, b[4] * sc, b[5] * z], a[0], Y, a[1], a[2]);
+    put('span', a[0], Y - drop(a[0], a[1]), a[1], a[2], [sc, sc, z]);
+    cover.push([a[0] - 330, a[1] - 330, a[0] + 330, a[1] + 330]);
+  }
+  for (const [k, list] of [[0, [[640, -40], [1080, -4], [2350, -90], [3100, -4]]], [1, [[700, -4], [1250, -70], [2500, -4], [3200, -120]]], [2, [[520, -150], [900, -60], [2050, -4], [2700, -110]]]]) {
+    for (const [s, y] of list) {
+      const a = across(RIFTS[k], s), z = (RIFTS[k].width + (y > -10 ? 2 * BANK : 0) + 12) / 208;
+      turned([-20, -14, -104 * z, 20, 9, 104 * z], a[0], Y + y, a[1], a[2]);
+      put('rift_bridge', a[0], Y + y - drop(a[0], a[1]), a[1], a[2], [1, 1, z]);
+    }
+  }
+  // Landing platforms out of the rift's walls, at different depths: the way down has somewhere to land.
+  pads.forEach(([x, z, nx, nz, yaw], i) => {
+    if (i % 3 !== 1 || Math.hypot(x, z) > 2600) return;
+    const y = [-64, -118, -36, -170][i % 4];
+    put('rift_pad', x, Y + y, z, yaw, [1, 1, 1]);
+    turned([-40, -9, -4, 40, 0, 88], x, Y + y, z, yaw);
+  });
+  // The works: what lies between the masses near the port, in tiles of 400 m; the far ground is left to the haze.
+  let nWorks = 0;
+  for (let gz = -5000; gz <= 5000; gz += 400) for (let gx = -5000; gx <= 6200; gx += 400) {
+    if (Math.hypot(gx - 500, gz) > 5400) continue;
+    const r = [gx - 200, gz - 200, gx + 200, gz + 200];
+    if (r[2] > -430 && r[0] < 60 && r[3] > -260 && r[1] < 260) continue;
+    // Half tiles fill the edges by the rift and the feet of the masses.
+    const parts = land(...r) && !cover.some((c) => r[0] < c[2] && r[2] > c[0] && r[1] < c[3] && r[3] > c[1]) ? [[gx, gz, 1]]
+      : [[-100, -100], [100, -100], [-100, 100], [100, 100]].map(([a, b]) => [gx + a, gz + b, 0.5]).filter(([x, z]) => land(x - 98, z - 98, x + 98, z + 98) && !cover.some((c) => x - 98 < c[2] && x + 98 > c[0] && z - 98 < c[3] && z + 98 > c[1]));
+    for (const [x, z, s] of parts) {
+      const near = Math.hypot(x, z) < 900 ? 0.6 : 1;
+      put(Math.hypot(x, z) < 2100 ? ['works_a', 'works_b', 'works_c'][Math.floor(rng() * 3)] : ['works_far_a', 'works_far_b'][Math.floor(rng() * 2)], x, Y - drop(x, z), z, Math.floor(rng() * 4) * Math.PI / 2, [s, near * (0.8 + rng() * 0.8), s]);
+      P.solid('mass', [x - 196 * s, Y - 10, z - 196 * s], [x + 196 * s, Y + 38 * near, z + 196 * s], {hidden: true});
+      nWorks++;
+    }
   }
 
   // The ground curves away under the tangent frame: sink every box far from
   // the centre to the ground under it (the apartment's tower is near the
   // centre: less than 0.01 m).
-  const drop = (x, z) => R_P + Y - Math.sqrt((R_P + Y) ** 2 - x * x - z * z);
   for (const so of P.solids) {
     const cx = (so.min[0] + so.max[0]) / 2, cz = (so.min[2] + so.max[2]) / 2;
     const d = drop(cx, cz);
@@ -788,18 +648,22 @@ function buildCity(rng) {
   // Steam from street vents along the walk.
   for (const [x, z] of [[54, -44.6], [24, -15.4], [-8, -44.6], [112, -15.4], [160, -44.6]]) steam.push([x, Y + 0.2, z, 1.2, 2]);
   P.decor.push(
-    {kind: 'wall', cx: WALL.cx, cz: WALL.cz, segs: wallSegs, towers, gates: gates.map((g) => ({at: g.at.map(r2), n: g.n.map(r3)})), h: Y + WALL.h, t: WALL.t, base: WALL.base, baseH: Y + WALL.baseH, y: Y},
-    {kind: 'hq', ...hq},
+    {kind: 'masses', file: 'city', list: models},
+    {kind: 'gate', x: GATE.x, z: GATE.z, name: [GATE.x - 246, Y + 1015, GATE.z]},
+    {kind: 'rift', bed: BED, y: Y},
     {kind: 'steam', list: steam},
-    {kind: 'tops', list: tops.map((t) => t.map(r2))},
     {kind: 'navlights', list: nav.map((n) => n.map(r2))},
-    {kind: 'metro', x0: METRO.x0, x1: METRO.x1, z: METRO.z, y: METRO.y, stations: [[-18, 44], [1040, 1100]]},
+    {kind: 'metro', x0: METRO.x0, x1: METRO.x1, z: METRO.z, y: METRO.y, stations: [[-18, 44], [268, 330]]},
     {kind: 'traffic', lanes: [
-      {c: [HQ.x, HQ.z], r: [520, 380], y: Y + 160, n: 14, v: 38},
-      {c: [HQ.x, HQ.z], r: [760, 620], y: Y + 240, n: 18, v: -44},
-      {c: [HQ.x - 200, -30], r: [1500, 160], y: Y + 95, n: 16, v: 34},
-      {c: [500, 300], r: [1100, 700], y: Y + 300, n: 14, v: -50},
-      {c: [-20, -30], r: [260, 140], y: Y + 70, n: 6, v: 22},
+      // Through the gate, along the decks, over the port, and down in the rift.
+      {c: [GATE.x, 0], r: [1100, 130], y: Y + 470, n: 16, v: 52},
+      {c: [GATE.x, 0], r: [1500, 210], y: Y + 690, n: 14, v: -60},
+      {c: [900, -10], r: [820, 250], y: Y + 215, n: 14, v: 40},
+      {c: [-900, 35], r: [560, 70], y: Y - 95, n: 14, v: 42},
+      {c: [-900, 35], r: [600, 95], y: Y - 205, n: 14, v: -48},
+      {c: [250, -199], r: [330, 40], y: Y - 130, n: 7, v: 34},
+      {c: [250, 199], r: [330, 40], y: Y - 160, n: 7, v: -34},
+      {c: [-20, -30], r: [420, 240], y: Y + 330, n: 8, v: 44},
     ]},
     {kind: 'people', y: Y, stand: [
       [56, -40, 2.6], [57.2, -40.6, -0.4], [30, -18, 0.2], [14.6, -16.4, 3.1], [12, -16.2, 3.0], [-40, -44, 1.4], [100, -20, -1.6], [101, -21.2, 1.6],
@@ -811,15 +675,14 @@ function buildCity(rng) {
     ]},
     {kind: 'billboards', list: [
       {id: 'hab7', pos: [T.x1 - 13, Y + 4.6, T.z1 + 0.06], facing: [0, 0, 1], w: 12, h: 2.2},
-      {id: 'rings', pos: [30, Y + 22, -0.05], facing: [0, 0, -1], w: 24, h: 6},
-      {id: 'water', pos: [-4, Y + 44, 7.95], facing: [0, 0, -1], w: 16, h: 8},
-      {id: 'cascade', pos: [30, Y + 34, -47.95], facing: [0, 0, 1], w: 18, h: 6},
+      {id: 'rings', pos: [30, Y + 22, 2.4], facing: [0, 0, -1], w: 24, h: 6},
+      {id: 'water', pos: [-4, Y + 44, 2.4], facing: [0, 0, -1], w: 16, h: 8},
+      {id: 'cascade', pos: [30, Y + 34, -44.4], facing: [0, 0, 1], w: 18, h: 6},
       {id: 'teasa', pos: [-29.9, Y + 15.5, -28], facing: [1, 0, 0], w: 30, h: 5},
-      {id: 'vector', pos: [154, Y + 56, -61.95], facing: [0, 0, 1], w: 28, h: 9},
-      {id: 'granit', pos: [263, Y + 80, -59.95], facing: [0, 0, 1], w: 30, h: 10},
-      {id: 'shift', pos: [162, Y + 46, 13.95], facing: [0, 0, -1], w: 22, h: 8},
+      {id: 'vector', pos: [154, Y + 56, -56.4], facing: [0, 0, 1], w: 28, h: 9},
+      {id: 'granit', pos: [263, Y + 80, -56.4], facing: [0, 0, 1], w: 30, h: 10},
+      {id: 'shift', pos: [162, Y + 46, 8.4], facing: [0, 0, -1], w: 22, h: 8},
       {id: 'pad', pos: [-100.1, Y + 11.5, -13], facing: [-1, 0, 0], w: 18, h: 3},
-      {id: 'gate3', pos: [-350 + WALL.t / 2 + 0.2, Y + 120, -380], facing: [1, 0, 0], w: 60, h: 12},
     ]},
     {kind: 'lamps', line: [[-24, -45.2], [108, -45.2]], step: 16, h: 7, style: 'lv'},
     {kind: 'lamps', line: [[-24, -14.8], [108, -14.8]], step: 16, h: 7, style: 'lv'},
@@ -845,16 +708,14 @@ function buildCity(rng) {
     ]},
     {kind: 'square', rect: [-30, -100, 340, 0]},
     {kind: 'promenade', rect: [tipX, 86, SX1, 100]},
-    {kind: 'cranes', list: cranes},
-    {kind: 'cooling', list: cooling.map((c) => c.map(r2))},
     {kind: 'hall', min: [H.x0, Y, H.z0], max: [H.x1, Y + H.h, H.z1], doors: {east: [hallEast.min[2], hallEast.max[2]], west: [hallWest.min[2], hallWest.max[2]]}},
     {kind: 'apartment', ...home},
-    {kind: 'waysign', pos: [53, Y + 2.4, -41.5], facing: [0, 0, -1], stand: true, lines: [['→', 'Космопорт · Площадка 1 · 160 м'], ['→', 'Контракты · Терминал 1'], ['←', 'Метро · Башня Каскад']]},
+    {kind: 'waysign', pos: [53, Y + 2.4, -41.5], facing: [0, 0, -1], stand: true, lines: [['→', 'Космопорт · Площадка 1 · 160 м'], ['→', 'Контракты · Терминал 1'], ['←', 'Метро · Док «Каскад»']]},
     {kind: 'waysign', pos: [-3, Y + 2.4, -74], facing: [1, 0, 0], stand: true, lines: [['↓', 'Космопорт · Терминал 1'], ['↓', 'Площадка 1 · 150 м'], ['←', 'Ангары А1 А2']]},
     {kind: 'waysign', pos: [-36, Y + 3.2, -28], facing: [1, 0, 0], hang: true, lines: [['↑', 'Площадка 1 · выход к судам'], ['←', 'Доска контрактов']]},
   );
-  console.error(`city: tip ${tipX}, ${quays.length} quays, ${nBuild} buildings, ${wallSegs.length} wall pieces, ${towers.length} wall towers, ${P.solids.length} solids`);
-  return {P, spawn, walk, quays, tipX, oldSpawn, home};
+  console.error(`city: ${nWall} rift modules, ${nWorks} tiles of works, ${Object.entries(models).map(([k, v]) => `${k} ${v.length}`).join(', ')}; ${P.solids.length} solids`);
+  return {P, spawn, walk, oldSpawn, home};
 }
 
 // ---------- the main station ----------
@@ -1591,10 +1452,9 @@ const data = {
       home: {...city.home, walk_up: city.home.walk_up.map(v2), walk_down: city.home.walk_down.map(v2), length: r2(lens.home)},
     },
     tail: {
-      river: RIVERS.map((r) => ({name: r.name, points: r.points, width: r.width})),
-      flatten: {radius: FLAT_R, blend: 3000, height: CITY_Y},
-      built: {rx: 3800, rz: 3000, cx: 900, cz: 0, arid: 8200},
-      quays: city.quays,
+      river: RIFTS.map((r) => ({name: r.name, points: r.points, width: r.width, bed: BED, bank: BANK, dry: true})),
+      flatten: {radius: FLAT_R, blend: 4000, height: CITY_Y},
+      built: {rx: 11800, rz: 11000, cx: 0, cz: 0, arid: 14500},
     },
   }),
   station: pack(station.P, {
