@@ -106,8 +106,9 @@ impl Region {
 
 /// The debugger's starts that the district prepares: (scenario, stages).
 /// `debug_setup {scenario, stage}` runs `region_setup`.
-pub const SCENARIOS: [(&str, &[&str]); 7] = [
+pub const SCENARIOS: [(&str, &[&str]); 8] = [
     ("story_water", person::STAGES),
+    ("hands", person::HANDS),
     ("story_forge", forge::STAGES),
     ("story_convoy", squads::STAGES),
     ("story_prison", prison::STAGES),
