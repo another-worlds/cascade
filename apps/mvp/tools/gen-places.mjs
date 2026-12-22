@@ -824,6 +824,12 @@ function buildStation(rng) {
   // civil side is a row of lit hab towers round a stepped concourse with a
   // ring. Every visible mass is a solid (ships collide with them).
   const GROUPS = {cargo: [-660, -60], civil: [-1860, -1260]};
+  // What the ships meet are the plain volumes below; what is seen on them are the modules of models/make_station.py
+  // stretched to them: `shell(model, nominal size, volume, turned round)`.
+  const shells = {};
+  const shell = (name, [w, h, l], a, b, back = false) => (shells[name] ??= []).push(
+    [(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2, back ? Math.PI : 0, (b[0] - a[0]) / w, (b[1] - a[1]) / h, (b[2] - a[2]) / l].map((v) => Math.round(v * 1e4) / 1e4));
+  const POD = [150, 130, 190], HAB = [80, 300, 230], TOP = [72, 66, 148];
   const nav = [];      // [x, y, z, colour 0 red 1 green 2 white 3 amber, phase]
   const stencils = []; // big painted numbers on hulls
   const district = {x0: -360, x1: 360};
@@ -869,20 +875,23 @@ function buildStation(rng) {
         P.solid('frame', [x0, (yb + yt) / 2 - 3, z0], [x1, (yb + yt) / 2 + 3, z1], {style: 'truss'});
       } else {
         // A hull pod: graphite with window rows, warm end caps and ribs.
-        P.solid('module', [x0 + 6, yb, z0], [x1 - 6, yt, z1], {id: `station_cargo_m${pi}${side > 0 ? 's' : 'n'}`, style: 'hullg'});
-        P.solid('rib', [x0, yb - 4, z0 - 4], [x0 + 8, yt + 4, z1 + 4], {style: 'hullw'});
-        P.solid('rib', [x1 - 8, yb - 4, z0 - 4], [x1, yt + 4, z1 + 4], {style: 'hullw'});
-        for (let rx = x0 + 40; rx < x1 - 30; rx += 36) P.solid('rib', [rx - 1.5, yb - 1.5, z0 - 1.5], [rx + 1.5, yt + 1.5, z1 + 1.5], {style: 'rib'});
+        P.solid('module', [x0, yb, z0], [x1, yt, z1], {id: `station_cargo_m${pi}${side > 0 ? 's' : 'n'}`, hidden: true});
+        shell(['pod_a', 'pod_b', 'pod_c'][(pi + (side > 0 ? 0 : 1)) % 3], POD, [x0, yb, z0], [x1, yt, z1], side < 0);
         // Roof equipment: radiators and boxes.
         const nEq = 1 + Math.floor(rng() * 3);
         for (let k = 0; k < nEq; k++) {
           const ex = x0 + 20 + rng() * (x1 - x0 - 60), ew = 14 + rng() * 24, ez = z0 + 10 + rng() * (z1 - z0 - 50), ed = 12 + rng() * 26;
           if (rng() < 0.5) P.solid('radiator', [ex, yt, ez], [ex + ew, yt + 30 + rng() * 30, ez + 2], {style: 'radiator'});
-          else P.solid('box', [ex, yt, ez], [ex + ew, yt + 6 + rng() * 14, ez + ed], {style: 'hullw'});
+          else P.solid('box', [ex, yt, ez], [ex + ew, yt + 6 + rng() * 14, ez + ed], {hidden: true});
         }
         // Container racks on some roofs (the cargo colour).
         if (kind > 0.72 && x1 - x0 > 110) P.solid('rack', [x0 + 14, yt, z0 + 12], [x1 - 14, yt + 13, z1 - 12], {style: 'containers', seed: Math.floor(rng() * 1e6)});
-        if (side > 0) stencils.push({text: String(pi).padStart(2, '0'), pos: [(x0 + x1) / 2, (yb + yt) / 2 + 8, z1], facing: [0, 0, 1], h: Math.min(34, (yt - yb) * 0.45)});
+        if (side > 0) {
+          // The pod's number on a plate of its own.
+          const h = 22, cx = (x0 + x1) / 2, cy = yt - 20;
+          P.solid('box', [cx - 21, cy - 14, z1 - 6], [cx + 21, cy + 14, z1 + 2], {style: 'district'});
+          stencils.push({text: String(pi).padStart(2, '0'), pos: [cx, cy, z1 + 2], facing: [0, 0, 1], h});
+        }
       }
       // A connector to the spine.
       if (side > 0) P.solid('box', [(x0 + x1) / 2 - 14, CS.y - 14, CS.z + CS.r - 2], [(x0 + x1) / 2 + 14, CS.y + 14, z0 + 1], {style: 'hullw'});
@@ -901,8 +910,9 @@ function buildStation(rng) {
     stencils.push({text: `Р-${i + 1}`, pos: [ax, 16, 172], facing: [0, 0, 1], h: 18});
   });
   // The block behind the district carries the station's name; masts on it.
-  P.solid('module', [-330, 24, -270], [330, 150, -100], {id: 'station_district_tower', style: 'hullg'});
-  P.solid('box', [-340, 150, -280], [340, 158, -90], {style: 'hullw'});
+  P.solid('module', [-330, 24, -270], [330, 150, -100], {id: 'station_district_tower', hidden: true});
+  P.solid('box', [-340, 150, -280], [340, 158, -90], {hidden: true});
+  shell('front', [1, 1, 1], [-0.5, 0, -0.5], [0.5, 1, 0.5]);
   for (const mx of [-300, -120, 120, 300]) {
     P.solid('mast', [mx - 1.5, 158, -190], [mx + 1.5, 230 + (Math.abs(mx) < 200 ? 50 : 0), -187], {style: 'mast'});
     nav.push([mx, 232 + (Math.abs(mx) < 200 ? 50 : 0), -188.5, 0, mx * 0.001]);
@@ -932,15 +942,14 @@ function buildStation(rng) {
       const z0 = side > 0 ? VS.z + VS.r + 6 : -1860 + rng() * 40;
       const z1 = side > 0 ? -1260 - rng() * 50 : VS.z - VS.r - 6;
       const yb = -40 - rng() * 70, yt = 160 + rng() * 200;
-      P.solid('module', [x0, yb, z0], [x1, yt, z1], {id: `station_civil_m${ci}`, style: 'habt'});
+      P.solid('module', [x0, yb, z0], [x1, yt, z1], {id: `station_civil_m${ci}`, hidden: true});
+      shell(['hab_a', 'hab_b', 'hab_c'][ci % 3], HAB, [x0, yb, z0], [x1, yt, z1], side < 0);
       // Set-back top and a crown.
       const s = 0.18 + rng() * 0.12;
       const zm = (z0 + z1) / 2, hd = (z1 - z0) * (0.5 - s);
       const t2 = yt + 30 + rng() * 60;
-      P.solid('module', [x0 + 8, yt, zm - hd], [x1 - 8, t2, zm + hd], {style: 'habt'});
-      P.solid('box', [x0 + 4, t2, zm - hd - 4], [x1 - 4, t2 + 6, zm + hd + 4], {style: 'hullw'});
-      // Warm floor bands every 60 m on the tower.
-      for (let by = yb + 60; by < yt - 10; by += 60) P.solid('rib', [x0 - 1.2, by, z0 - 1.2], [x1 + 1.2, by + 3, z1 + 1.2], {style: 'rib'});
+      P.solid('module', [x0 + 4, yt, zm - hd - 4], [x1 - 4, t2 + 6, zm + hd + 4], {hidden: true});
+      shell('hab_top', TOP, [x0 + 4, yt, zm - hd - 4], [x1 - 4, t2 + 6, zm + hd + 4]);
       if (rng() < 0.6) {
         const mh = 40 + rng() * 60;
         P.solid('mast', [(x0 + x1) / 2 - 1.2, t2 + 6, zm - 1.2], [(x0 + x1) / 2 + 1.2, t2 + 6 + mh, zm + 1.2], {style: 'mast'});
@@ -949,11 +958,11 @@ function buildStation(rng) {
     }
   }
   // The concourse: stepped, lit glass bands, the station's tallest point.
-  P.solid('module', [-260, -80, -1880], [260, 200, -1262], {id: 'station_concourse', style: 'civil_core'});
-  P.solid('module', [-190, 200, -1800], [190, 300, -1340], {style: 'habt'});
-  P.solid('rib', [-196, 198, -1806], [196, 204, -1334], {style: 'rib'});
-  P.solid('module', [-110, 300, -1680], [110, 360, -1460], {style: 'civil_core'});
-  P.solid('box', [-116, 360, -1686], [116, 368, -1454], {style: 'hullw'});
+  P.solid('module', [-260, -80, -1880], [260, 200, -1262], {id: 'station_concourse', hidden: true});
+  shell('concourse', [1, 1, 1], [-0.5, 0, -0.5], [0.5, 1, 0.5]);
+  P.solid('module', [-190, 200, -1800], [190, 300, -1340], {hidden: true});
+  P.solid('module', [-110, 300, -1680], [110, 360, -1460], {hidden: true});
+  P.solid('box', [-116, 360, -1686], [116, 368, -1454], {hidden: true});
   P.solid('mast', [-2, 368, -1572], [2, 470, -1568], {style: 'mast'});
   nav.push([0, 474, -1570, 2, 0]);
   // The ring round the concourse, 600 m radius, axis along x; its tube is
@@ -990,12 +999,13 @@ function buildStation(rng) {
   }
   P.decor.push(
     {kind: 'groups', cargo: GROUPS.cargo, civil: GROUPS.civil, x: [-3000, 3000]},
+    {kind: 'masses', file: 'station', list: shells},
     {kind: 'ring', axis: 'x', center: [0, RING.y, RING.z], R: RING.R, r: RING.r},
     {kind: 'navlights', list: nav.map((n) => n.map(r2))},
     {kind: 'stencils', list: stencils.map((s) => ({...s, pos: v2(s.pos), h: r2(s.h)}))},
     {kind: 'lamps', line: [[-298, -41.5], [298, -41.5]], step: 24, h: 4.5, skip: [[-187, -157], [-107, -77], [-36, 36], [77, 107], [157, 187]]},
     // Raised above the district's cornice so it reads whole from Д1 (showcase, 22.12).
-    {kind: 'sign', pos: [0, 52, -99.8], facing: [0, 0, 1], text: 'КАСКАД · ГРУЗОВОЙ РАЙОН', w: 220, h: 18, big: true},
+    {kind: 'sign', pos: [0, 63, -99.8], facing: [0, 0, 1], text: 'КАСКАД · ГРУЗОВОЙ РАЙОН', w: 220, h: 18, big: true},
     {kind: 'waysign', pos: [0, 3.05, -49.6], facing: [0, 0, 1], hang: true, lines: [['↑', 'Зал · Магазин · Цех'], ['→', 'Столовая · Галерея']]},
     {kind: 'waysign', pos: [0, 2.95, -56.2], facing: [0, 0, 1], hang: true, lines: [['←', 'Доки Д2 · Д3'], ['→', 'Доки Д4 · Д5']]},
     {kind: 'waysign', pos: [0, 3.05, -62.9], facing: [0, 0, -1], hang: true, lines: [['↑', 'Причал Д1 · 40 м'], ['↑', 'Столовая · Аренда']]},

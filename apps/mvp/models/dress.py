@@ -236,9 +236,9 @@ class Dress(Kit):
                 w.box(t0, t1, y, y + .04, .14, .2, 'dark', 0)
         elif kind == 'glass':
             # A lit office behind a window: people work here.
-            w.box(t0, t1, y0 + .2, y0 + 1.0, .1, .4, 'wall', .03)
+            w.box(t0, t1, y0 + .2, y0 + .9, .1, .4, 'wall', .03)
             w.box(t0, t1, T - .3, T, .1, .4, 'dark', .03)
-            w.box(t0, t1, y0 + .9, y0 + 1.0, .1, .55, 'dark', 0)
+            w.box(t0, t1, y0 + .9, y0 + 1.0, .06, .55, 'dark', .01)
             w.box(t0, t1, y0 + 1.0, T - .3, .5, .54, 'window', 0)
             n = max(2, round(W / 1.1))
             for i in range(1, n):
@@ -747,8 +747,8 @@ class Dress(Kit):
         cz, R = (z0 + z1) / 2, min(z1 - z0, y1 - y0) / 2 - .15
         cy = y1 - R - .3
         self.tube((x0 + .7, cy, cz), (x1 - .7, cy, cz), R, 'pale', n=28, dens=8)
-        self.tube((x0 + .7, cy, cz), (x0 + .15, cy, cz), R, 'pale', n=28, r2=R * .55, dens=8)
-        self.tube((x1 - .7, cy, cz), (x1 - .15, cy, cz), R, 'pale', n=28, r2=R * .55, dens=8)
+        for x in (x0 + .7, x1 - .7):
+            self.ball((x, cy, cz), (.62, R, R), 'pale', 28)
         n = max(2, round((x1 - x0) / 3))
         for i in range(n + 1):
             x = x0 + .9 + (x1 - x0 - 1.8) * i / n
@@ -939,8 +939,16 @@ class Dress(Kit):
         for a, e, k, m in ((.1, .34, .72, 'dark'), (.34, .5, .96, 'pale'), (.66, .9, .9, 'pale')):
             self.tube((x0 + L * a, cy, cz), (x0 + L * e, cy, cz), R * k, m, n=32)
         self.tube((x0 + L * .5, cy, cz), (x0 + L * .66, cy, cz), R * .66, 'steel', n=28, caps=False)
-        self.tube((x0 + L * .9, cy, cz), (x0 + L * .985, cy, cz), R * .8, 'dark', n=32, r2=R * .98)
-        self.tube((x0 + L * .985, cy, cz), (x0 + L * .99, cy, cz), R * .7, 'furnace', n=28)
+        # Its mouth towards the door: the blades round the hub, the lip, a thin glow deep behind them.
+        X = x0 + L * .9
+        self.tube((X, cy, cz), (X + .02, cy, cz), R * .9, 'dark', n=32)
+        self.tube((X + .02, cy, cz), (X + .03, cy, cz), R * .5, 'furnace', n=24)
+        self.tube((X, cy, cz), (X + .3, cy, cz), R * .98, 'pale', n=32, caps=False)
+        for i in range(22):
+            t = math.tau * i / 22
+            self.obox((X + .13, cy + math.sin(t) * R * .6, cz + math.cos(t) * R * .6), (.03, R * .66, .17), 'steel', rx=math.pi / 2 - t, cut=0)
+        self.tube((X + .02, cy, cz), (X + .22, cy, cz), R * .3, 'dark', n=24)
+        self.ball((X + .22, cy, cz), (.2, R * .27, R * .27), 'orange', 20)
         for a in (.34, .42, .5, .66, .78, .9):
             self.tube((x0 + L * a - .03, cy, cz), (x0 + L * a + .03, cy, cz), R * 1.02, 'orange' if a in (.42,) else 'dark', n=32)
         for i in range(10):

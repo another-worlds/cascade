@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import {buildOutpostExtras} from './outpost.mjs';
 import {buildLorville, buildWalk, lvLamp} from './lorville.mjs';
 import {buildDock} from './dock.mjs';
+import {buildMasses} from './masses.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const R_P = 1_000_000;
@@ -210,7 +211,7 @@ const STYLE = {
   frame: () => STYLE.truss(),
   box: () => STYLE.hullw(),
   ring: null, // drawn as a torus, the chords are only colliders
-  district: (place) => facadeMaterial('district:' + place.id, {color: 0x585e66, winW: 4, floorH: 4, mull: 0.14, sill: 0.3, head: 0.78, lit: 0.4, minH: 3.5, seam: 0.2, seamU: 4, seamV: 4, outer: place.outer, glass: 0x1c2a36, litColor: 0xffe2c0, litInt: 1.8, litMin: 0.35, roof: 0x3a3f46, band: [-14, 0, 1, 0], bandColor: 0x2c3036, metal: 0.25}),
+  district: (place) => facadeMaterial('district:' + place.id, {color: 0x4b4f55, windows: false, seam: 0.2, seamU: 4, seamV: 4, outer: place.outer, roof: 0x3a3f46, metal: 0.1, rough: 0.8}),
   spine: () => STYLE.hullg(),
   arm: () => facadeMaterial('arm', {color: 0x4a5058, windows: false, seam: 0.3, seamU: 4, seamV: 4, band: [9, 12, 1, 0], bandColor: C.orange, metal: 0.4}),
   arm_head: () => facadeMaterial('arm_head', {color: 0xc9ced3, winW: 3, floorH: 5, mull: 0.2, sill: 0.3, head: 0.7, lit: 0.8, minH: 14, seam: 0.15, seamU: 4, seamV: 4, band: [0, 4, 1, 0], bandColor: C.orange, litColor: 0xdff1ff, litMin: 0.6}),
@@ -1178,13 +1179,7 @@ function buildStationExtras(place, group, batch, animated) {
   for (const s of place.solids ?? []) {
     if (s.kind === 'bridge') batch.box('stationline', lineMat, [s.min[0] - 0.5, s.min[1] - 0.6, s.min[2]], [s.max[0] + 0.5, s.min[1] - 0.1, s.max[2]]);
   }
-  // Pilasters and a light cornice give the district's face a rhythm.
-  const pil = std('pilaster', 0x8a6a4c, 0.4, 0.6);
-  for (let x = -296; x <= 296; x += 24) {
-    if (Math.abs(x) < 34.5 || [-172, -92, 92, 172].some((c) => Math.abs(x - c) < 17)) continue;
-    batch.box('pilaster', pil, [x - 0.5, 0, -60], [x + 0.5, 24, -59.4]);
-  }
-  batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 22.6, -59.4], [300, 23.2, -59.0]);
+  // The district's face, the pods and the far group are models (models/make_station.py).
   for (const [a, b] of [[-300, -34], [34, 300]]) batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [a, 0.0, -40.0], [b, 0.12, -39.8]);
   // The deck's outer edge: a lit kerb under the railing, so the drop reads.
   batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [25.6, -0.4, -24], [26.05, -0.1, 26]);
@@ -1203,6 +1198,7 @@ function buildStationExtras(place, group, batch, animated) {
   // The gangway is Д1's glass walkway (dock.mjs).
   for (const d of place.decor ?? []) {
     if (d.kind === 'ring') group.add(ringMesh(d));
+    if (d.kind === 'masses') buildMasses(d, group);
     if (d.kind === 'stencils') group.add(stencilMesh(d.list));
   }
   void animated;

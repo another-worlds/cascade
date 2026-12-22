@@ -231,10 +231,9 @@ def sort(k):
         k.lamp((x, 3.4, z), 0xffc98a, 10, 8)
     k.portal('z', -61.6, -2.8, 2.8, 3.4, .6, strip='amber')
     k.portal('z', -79.5, 4.4, 9, 3.2, .6, strip='warm')
-    k.sign(w['+z'], 0, 3.78, -.03, 4.6, .5, 'ПРИЧАЛ Д1', 'place')
-    k.sign(w['-z'], 6.7, 3.62, -.03, 3.4, .5, 'ЖИЛОЙ РЯД', 'house')
+    k.sign(w['+z'], 0, 3.78, -.36, 4.6, .5, 'ПРИЧАЛ Д1', 'place')
+    k.sign(w['-z'], 6.7, 3.62, -.36, 3.4, .5, 'ЖИЛОЙ РЯД', 'house')
     k.sign(w['-x'], -70.7, 3.2, -.03, 2.8, .52, 'ЦЕХ · РЕМОНТ', 'shop')
-    k.sign(w['+x'], -71, 3.66, -.04, 6.4, .56, 'ТОВАРЫ В ДОРОГУ', 'shop')
     # The line under the roof: a rail across the hall, hatches with curtains at both ends.
     for z in (-64.05, -62.85):
         k.box((b[0] - .4, 7.55, z - .08), (b[3] + .4, 7.8, z + .08), 'orange', .02)
@@ -295,11 +294,11 @@ def sort(k):
     k.moving.append({'room': me, 'kind': 'loop', 'move': [S, 0, 0], 'back': [0, 0, 0], 'speed': .9})
     k.room('belt', 16)
     me = len(k.rooms) - 1
-    S = 1.55
-    for i in range(6):
-        z = -69 + i * S
+    S = 1.4   # from inside the sorter's head to behind the curtain, never through the outer wall
+    for i in range(5):
+        z = -68.5 + i * S
         k.case(-10.72, .73, z, -9.9, 1.32, z + .95, 'teal')
-    k.rooms[me] |= {'moving': True, 'units': 6, 'ref': 3}
+    k.rooms[me] |= {'moving': True, 'units': 5, 'ref': 2}
     k.moving.append({'room': me, 'kind': 'loop', 'move': [0, 0, S], 'back': [0, 0, 0], 'speed': .42})
 
 

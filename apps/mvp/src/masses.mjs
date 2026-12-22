@@ -1,6 +1,7 @@
 // The big masses of a place (showcase stage 7): Blender models drawn many
 // times over, and the rift between them. The place data says which model
-// stands where (gen-places.mjs), the models come from models/make_masses.py.
+// stands where (gen-places.mjs), the models come from models/make_masses.py
+// (the city) and models/make_station.py (the main station).
 //
 //   buildMasses(d, group)  one instanced mesh per model and sector
 //   buildRift(place, d, group)  the haze that hides the rift's floor
@@ -17,6 +18,7 @@ const R_P = 1_000_000, CITY_Y = 20;
 const MATS = {
   m_hull: [14, 9, 0.16], m_pale: [10, 6, 0.12], m_dark: [7, 7, 0.1], m_steel: [5, 5, 0.12], m_deck: [8, 8, 0.2],
   m_lamp: [1, 1, 0, 0xffb060, 3.2], m_cold: [1, 1, 0, 0xcfe4ff, 3.0], m_mouth: [1, 1, 0, 0xff9a48, 1.7],
+  m_bronze: [9, 9, 0.12], m_paint: [6, 3, 0.1], m_blue: [6, 3, 0.1],
 };
 const NAMES = Object.keys(MATS);
 

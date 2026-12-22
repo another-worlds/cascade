@@ -525,8 +525,8 @@ export function buildDock(place, dock, ctx) {
   const [px0, py0, , px1, py1] = dock.panes;
   for (const [a, b] of [[px0, -3], [3, px1]]) pane([a, py0, -39.34], [b, py1, -39.31]);
 
-  // The berth's number, big on the district's face over the canopy.
-  signs.add((g, W, Hh) => { g.clearRect(0, 0, W, Hh); text(g, dock.number, W / 2, Hh * 0.56, Hh * 0.82, '#f4f6f8', 800); }, 512, 384, [0, 14.2, -59.35], [0, 0, 1], 12, 9);
+  // The berth's number, big on a plate of the district's face.
+  signs.add((g, W, Hh) => { g.clearRect(0, 0, W, Hh); text(g, dock.number, W / 2, Hh * 0.56, Hh * 0.82, '#f4f6f8', 800); }, 512, 384, [0, 17.6, -55.1], [0, 0, 1], 10.6, 7.95);
   detail.add(signs.build('dock:signs'));
 
   // --- the update: the dispatcher's state into the lights
