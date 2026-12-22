@@ -12,7 +12,7 @@ import {shipPage, routePage, fmtDist, fmtTime} from '../devices.mjs';
 const ZONE = {x: 2.45, y0: -3.75, y1: 2.6, z0: -8.55, z1: 8.95};
 const RATE = 60 * D2R;
 /** Order of destinations on the route page: places first, then the moon's near beacon. */
-const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'belt_station'];
+const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'outpost', 'belt_station'];
 
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;

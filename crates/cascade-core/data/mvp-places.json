@@ -7004,5 +7004,79 @@
       {"id":"settlement_s421","kind":"tank","min":[-340,0,330],"max":[-308,22,362],"shape":"cyl_y","style":"ice"},
       {"id":"settlement_s422","kind":"mast","min":[-300,0,520],"max":[-294,120,526],"style":"mast"}
     ]
+  },
+  "outpost": {
+    "name": "Аванпост «Рудный-7»",
+    "frame": {
+      "origin": [107090.353085,59738858.183215,101483.061499],
+      "x": [-0.925224285,-0.37942064,0],
+      "y": [0.357042823,-0.87065556,0.338347925],
+      "z": [-0.128376186,0.313047717,0.941021085]
+    },
+    "gravity": 1.62,
+    "spawn": [0,1.8,50],
+    "qt_arrival": [900,1500,3800],
+    "walk": {
+      "points": [[0,52],[0,20],[-6,20],[-6,10],[-0.2,0],[0,-12]],
+      "y": 0,
+      "length": 71.56
+    },
+    "ground": -63,
+    "pads": [
+      {"id":"outpost_pad_1","center":[0,0,66],"size":[22,30],"name":"Площадка аванпоста","number":"1","open":true}
+    ],
+    "terminals": [],
+    "floors": [
+      {"id":"outpost_apron","min":[-36,-32],"max":[36,34],"y":0},
+      {"id":"outpost_ground","min":[-60,34],"max":[60,110],"y":0},
+      {"id":"outpost_cmd_floor","min":[-8,-23],"max":[8,-9],"y":0},
+      {"id":"outpost_cmd_door","min":[-1.2,-9.01],"max":[1.2,-7.99],"y":0}
+    ],
+    "rooms": [
+      {"id":"outpost_cmd","kind":"outpost_room","min":[-8,0,-23],"max":[8,3.6,-9],"name":"Командный модуль"}
+    ],
+    "hangars": [],
+    "decor": [
+      {"kind":"outpost","mast":[-18,0,-2],"mast_h":22,"solar":[32,-34,60,14],"lamps":[[-30,24],[30,24],[-30,-28],[30,-30]],"beacons":[[0,5.2,-16],[20,4.7,-16],[-20,4.2,-16]],"door":[0,0,-8]},
+      {"kind":"sign","pos":[0,4,-7.95],"facing":[0,0,1],"text":"РУДНЫЙ-7","w":8,"h":1.1,"big":true}
+    ],
+    "flatten": {
+      "radius": 240,
+      "blend": 520,
+      "height": -63
+    },
+    "npcs": [
+      {"id":"npc_1","name":"Стрелок у ворот","pos":[-1,0,12.4],"face":[0,0,1]},
+      {"id":"npc_2","name":"Стрелок во дворе","pos":[9,0,6.6],"face":[0,0,1]},
+      {"id":"npc_3","name":"Стрелок у склада","pos":[16,0,-5.6],"face":[-0.3,0,1]},
+      {"id":"npc_4","name":"Стрелок в модуле","pos":[-1.4,0,-17.8],"face":[0,0,1]}
+    ],
+    "solids": [
+      {"id":"outpost_s1","kind":"module","min":[-9,0,-24],"max":[9,5,-23],"style":"outpost_module","group":"cmd"},
+      {"id":"outpost_s2","kind":"module","min":[-9,0,-23],"max":[-8,5,-8],"style":"outpost_module","group":"cmd"},
+      {"id":"outpost_s3","kind":"module","min":[8,0,-23],"max":[9,5,-8],"style":"outpost_module","group":"cmd"},
+      {"id":"outpost_s4","kind":"module","min":[-8,0,-9],"max":[-1.2,5,-8],"style":"outpost_module","group":"cmd"},
+      {"id":"outpost_s5","kind":"module","min":[1.2,0,-9],"max":[8,5,-8],"style":"outpost_module","group":"cmd"},
+      {"id":"outpost_s6","kind":"module","min":[-1.2,2.6,-9],"max":[1.2,5,-8],"style":"outpost_module","group":"cmd"},
+      {"id":"outpost_s7","kind":"module","min":[-8,3.6,-23],"max":[8,5,-9],"style":"outpost_module","group":"cmd"},
+      {"id":"outpost_s8","kind":"desk","min":[-6,0,-23],"max":[-1,1,-22.2],"style":"outpost_dark"},
+      {"id":"outpost_crate_in","kind":"crate","min":[-3.2,0,-16.4],"max":[0.6,1.25,-15.15],"style":"outpost_crate"},
+      {"id":"outpost_s9","kind":"rack","min":[5.6,0,-22.8],"max":[7.8,2.6,-18],"style":"outpost_dark"},
+      {"id":"outpost_store","kind":"module","min":[14,0,-24],"max":[26,4.5,-8],"style":"outpost_module"},
+      {"id":"outpost_power","kind":"module","min":[-26,0,-22],"max":[-14,4,-10],"style":"outpost_module"},
+      {"id":"outpost_s10","kind":"tube","min":[9,1.2,-17.5],"max":[14,3.4,-14.5],"shape":"cyl_x","style":"outpost_tube"},
+      {"id":"outpost_s11","kind":"tube","min":[-14,1.2,-17.5],"max":[-9,3.4,-14.5],"shape":"cyl_x","style":"outpost_tube"},
+      {"id":"outpost_s12","kind":"radiator","min":[-30,0.4,-21],"max":[-26.2,3.4,-20.6],"style":"radiator"},
+      {"id":"outpost_s13","kind":"radiator","min":[-30,0.4,-17],"max":[-26.2,3.4,-16.6],"style":"radiator"},
+      {"id":"outpost_s14","kind":"radiator","min":[-30,0.4,-13],"max":[-26.2,3.4,-12.6],"style":"radiator"},
+      {"id":"outpost_crate_1","kind":"crate","min":[-4,0,14],"max":[2,1.25,15.25],"style":"outpost_crate"},
+      {"id":"outpost_crate_2","kind":"crate","min":[6,0,8],"max":[12,1.25,9.25],"style":"outpost_crate"},
+      {"id":"outpost_crate_3","kind":"crate","min":[-15,0,4],"max":[-9,1.25,5.25],"style":"outpost_crate"},
+      {"id":"outpost_crate_4","kind":"crate","min":[13,0,-4],"max":[19,1.25,-2.75],"style":"outpost_crate"},
+      {"id":"outpost_crate_5","kind":"crate","min":[20,0,12],"max":[22.5,2.5,14.5],"style":"outpost_crate"},
+      {"id":"outpost_screen_1","kind":"screen","min":[-8,0,38],"max":[-5,2,39],"style":"outpost_screen"},
+      {"id":"outpost_screen_2","kind":"screen","min":[4,0,30],"max":[7,2,31],"style":"outpost_screen"},
+      {"id":"outpost_mast","kind":"mast","min":[-18.4,0,-2.4],"max":[-17.6,22,-1.6],"hidden":true}
+    ]
   }
 }

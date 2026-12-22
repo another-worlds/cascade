@@ -22,6 +22,7 @@ const SURFACE = {
   station: {hab: 'carpet', hall: 'metal', corridor: 'metal', storage: 'metal', hangar: 'grate', _: 'grate'},
   belt_station: {hab: 'carpet', hall: 'metal', refinery: 'metal', workshop: 'metal', hangar: 'grate', _: 'grate'},
   settlement: {_: 'dust', refinery: 'metal', workshop: 'metal', hangar: 'concrete', hangar_rec: 'concrete'},
+  outpost: {_: 'dust', outpost_room: 'metal'},
 };
 /** Reverb sends (room, hall) by place and room kind. */
 const VERB = {
@@ -29,6 +30,7 @@ const VERB = {
   station: {hab: [0.12, 0], corridor: [0.25, 0.02], hall: [0.1, 0.24], hangar: [0.04, 0.36], storage: [0.18, 0.05], _: [0.03, 0.26]},
   belt_station: {hab: [0.12, 0], hall: [0.1, 0.24], refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.36], intake: [0.02, 0.3], _: [0.03, 0.26]},
   settlement: {refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.3], hangar_rec: [0.04, 0.3], _: [0.02, 0.04]},
+  outpost: {outpost_room: [0.2, 0.02], _: [0.01, 0.03]},
 };
 
 export function createDirector({game, work, view, home, hints, devices, places}) {
@@ -75,6 +77,7 @@ export function createDirector({game, work, view, home, hints, devices, places})
 
   /** Play a one-shot now (or after o.delay s) and log it. */
   function fire(name, o = {}) {
+    if (o.at && !o.pos) o = {...o, pos: toEar(o.at)};
     events.push({name, t: +g.t.toFixed(3), gain: +(o.gain ?? 1).toFixed(3), ...(o.kind ? {kind: o.kind} : {}), ...(o.surface ? {surface: o.surface} : {})});
     if (events.length > 80) events.shift();
     if (!eng || !SHOTS[name]) return;
@@ -453,6 +456,14 @@ export function createDirector({game, work, view, home, hints, devices, places})
         if (fc.kind === 'hit') fire('hit', {shield: !!dta.absorbed, gain: 0.75});
         if (fc.kind === 'pirate' && dta.state === 'attack') fire('alarm', {gain: 0.6});
         if (fc.kind === 'interdicted') fire('alarm', {gain: 0.6, delay: 0.5});
+        // The fight on foot and the space fight (showcase stage 5).
+        if (fc.kind === 'npc_hit') fire('npcHit', {gain: 0.6, at: dta.at});
+        if (fc.kind === 'npc_down') fire('npcDown', {gain: 0.6, at: dta.at});
+        if (fc.kind === 'player_hit') fire('playerHit', {gain: 0.8, armour: dta.armour > 0 || dta.health === 100});
+        if (fc.kind === 'outpost_alarm' && dta.on) fire('siren', {gain: 0.5});
+        if (fc.kind === 'outpost_cleared') fire('cleared', {gain: 0.7});
+        if (fc.kind === 'mission') fire('ui', {kind: 'confirm', gain: 0.7});
+        if (fc.kind === 'death') fire('powerDown', {gain: 0.7});
       }
       st.facts.length = 0;
       // The pirate: its hail, its bolts.
@@ -467,6 +478,15 @@ export function createDirector({game, work, view, home, hints, devices, places})
           fire('bolt', {gain: 0.35 * Math.max(0.35, Math.sqrt(2000 / Math.max(2000, d))), pos: toEar(b.from)});
         }
       }
+    }
+
+    // ---- the outpost's klaxon while the alarm is on (one cycle every 2.4 s), from its mast
+    const op = work?.fight?.F?.data?.outposts?.[0];
+    const opf = g.frames.outpost;
+    if (op?.alarm && !op.cleared && opf) {
+      const mast = opf.toSys([-18, 20, -2]);
+      const d = dist(mast, eye);
+      if (d < 600 && g.t >= (st.nextSiren ?? 0)) { fire('siren', {gain: 0.45 * fall(d, 20, 600), pos: toEar(mast)}); st.nextSiren = g.t + 2.4; }
     }
 
     // ---- a terminal's hum (the nearest screen within 6 m)

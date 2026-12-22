@@ -11,7 +11,7 @@ import {createMapView} from './map.mjs';
 import {MODE} from './game/frames.mjs';
 import {qrot} from './game/math.mjs';
 
-const PLACE_NAME = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол'};
+const PLACE_NAME = {city: 'Город', station: 'Главная станция', belt_station: 'Поясная станция', settlement: 'Купол', outpost: 'Аванпост «Рудный-7»'};
 const MAP_PAGE = 2;
 /** Arrived: closer than this to a terminal, or this to a pad, m. */
 const ARRIVE = {terminal: 3.5, pad: 9};

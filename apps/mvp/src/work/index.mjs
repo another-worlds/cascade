@@ -9,6 +9,8 @@ import {createItems, CARGO_BUTTON} from './items.mjs';
 import {createTerminals, PLACE_SHORT} from './terminals.mjs';
 import {createMining} from './mining.mjs';
 import {createPirates} from './pirate.mjs';
+import {createFight} from './fight.mjs';
+import {createGuns} from './guns.mjs';
 import {buildBench, buildHatch} from './props.mjs';
 import {add, sub, mad, dot, dist, len, norm, qrot, qunrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
@@ -100,6 +102,10 @@ export function createWork({core, game, view, devices}) {
   const mining = createMining(W);
   const pirates = createPirates(W);
   W.items = items; W.terminals = terminals; W.miningApi = mining; W.pirateApi = pirates;
+  // The fight on foot at the outpost and the ship's guns (showcase stage 5).
+  const fight = createFight(W);
+  const guns = createGuns(W);
+  W.fightApi = fight; W.gunsApi = guns;
 
   // ---- props: benches and the service hatch
   const benches = [];
@@ -173,6 +179,7 @@ export function createWork({core, game, view, devices}) {
   // ---- keys
   function press(code) {
     if (devices.wrist.open && /^Digit[1-5]$/.test(code)) { devices.wrist.setPage(Number(code.slice(5)) - 1); game.updateDevices(0, true); return true; }
+    if (fight.press(code)) return true;
     if (g.seated) {
       if (code === 'KeyM') return mining.toggle();
       if (code === 'KeyR') return !!mining.ping();
@@ -241,6 +248,8 @@ export function createWork({core, game, view, devices}) {
     terminals.step(dt);
     mining.step(dt);
     pirates.step(dt);
+    fight.step(dt);
+    guns.step(dt);
     target = gaze();
     // Holds of E.
     if (hold.key) {
@@ -262,6 +271,8 @@ export function createWork({core, game, view, devices}) {
     items.draw(camEye, camQ, dt);
     mining.draw(camEye);
     pirates.draw(camEye);
+    fight.draw(camEye, camQ);
+    guns.draw(camEye);
     animate(dt);
   }
 
@@ -305,6 +316,8 @@ export function createWork({core, game, view, devices}) {
       if (pendingCrates().length && game.ship.mode === MODE.landed) return ['F — принять трюм', `в кассете ${pendingCrates().length} новых ящика`];
       return null;
     }
+    const fp = fight.prompt();
+    if (fp) return fp;
     if (items.held.id) {
       if (items.held.snap >= 0) return [`Отпустите ЛКМ — в ячейку ${'АБВ'[(items.held.snap / 2) | 0]}${(items.held.snap % 2) + 1}`, 'колесо — дальше/ближе · R — повернуть'];
       const S = game.ship;
@@ -406,6 +419,8 @@ export function createWork({core, game, view, devices}) {
 
   /** The current task as steps (wristband page 1). */
   function task() {
+    const ft = fight.task();
+    if (ft) return ft;
     const st = W.st;
     const c = (st.contracts ?? []).find((x) => x.status === 'accepted');
     if (c) {
@@ -455,5 +470,5 @@ export function createWork({core, game, view, devices}) {
     ], hint: 'Tab — браслет · 1–5 — страницы'};
   }
 
-  return {W, step, draw, animate, press, release, wheel, prompt, mfd, wrist, setMorning: (f) => { W.morning = f; }, gaze: () => target, items, terminals, mining, pirates, benches, hatch, hold, pendingCrates, hatchAction};
+  return {W, step, draw, animate, press, release, wheel, prompt, mfd, wrist, setMorning: (f) => { W.morning = f; }, gaze: () => target, items, terminals, mining, pirates, fight, guns, benches, hatch, hold, pendingCrates, hatchAction};
 }

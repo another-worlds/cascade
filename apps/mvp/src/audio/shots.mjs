@@ -419,4 +419,118 @@ export const SHOTS = {
     if (o.on) tone(E, d, t, 'sine', 160, 230, 0.15, 0.12, 0.01);
     else tone(E, d, t, 'sine', 230, 120, 0.18, 0.1, 0.01);
   },
+
+  // ---- the fight (showcase stage 5, as Star Citizen's energy weapons)
+  /** The carbine comes up or goes away: cloth, a latch, a rising hum. */
+  draw(E, t, o) {
+    const d = out(E, t, o);
+    burst(E, d, t, 'pink', 'bandpass', 1200, 800, 1.2, 0.12, 0.12, 0.01);
+    beep(E, d, t + 0.08, 1320, 0.03, 0.06, 'square');
+    tone(E, d, t + 0.1, 'sine', 300, 900, 0.3, 0.06, 0.02);
+  },
+  holster(E, t, o) {
+    const d = out(E, t, o);
+    tone(E, d, t, 'sine', 800, 260, 0.25, 0.05, 0.01);
+    burst(E, d, t + 0.1, 'pink', 'bandpass', 900, 600, 1.2, 0.12, 0.1, 0.01);
+  },
+  /** A carbine bolt: a sharp zap falling fast, a crack, a low thump. */
+  carbine(E, t, o) {
+    const d = out(E, t, o);
+    tone(E, d, t, 'sawtooth', 2400, 280, 0.16, 0.16, 0.001);
+    tone(E, d, t, 'sine', 1400, 180, 0.22, 0.3, 0.001);
+    burst(E, d, t, 'white', 'bandpass', 5200, 2600, 1.2, 0.07, 0.22, 0.0005);
+    tone(E, d, t, 'sine', 120, 55, 0.18, 0.35, 0.002);
+  },
+  /** An empty battery: a dry click and a low buzz. */
+  dry(E, t, o) {
+    const d = out(E, t, o);
+    burst(E, d, t, 'white', 'highpass', 3500, 3500, 1, 0.02, 0.2, 0.0005);
+    beep(E, d, t + 0.04, 220, 0.12, 0.05, 'square');
+  },
+  /** Reload: the battery out (latch, slide), in (slide, clunk), the charge whine. */
+  reload(E, t, o) {
+    const d = out(E, t, o);
+    burst(E, d, t, 'white', 'highpass', 3000, 3000, 1, 0.025, 0.25, 0.0005);
+    burst(E, d, t + 0.05, 'pink', 'bandpass', 1500, 600, 2, 0.25, 0.12, 0.01);
+    burst(E, d, t + 0.75, 'pink', 'bandpass', 700, 1500, 2, 0.22, 0.12, 0.01);
+    burst(E, d, t + 0.98, 'white', 'highpass', 2500, 2500, 1, 0.03, 0.3, 0.0005);
+    tone(E, d, t + 1.0, 'sine', 110, 70, 0.12, 0.25, 0.002);
+    tone(E, d, t + 1.05, 'sine', 400, 2200, 0.5, 0.05, 0.02);
+  },
+  /** The battery is charged: two short rising beeps. */
+  reloadDone(E, t, o) {
+    const d = out(E, t, o);
+    beep(E, d, t, 1760, 0.04, 0.05);
+    beep(E, d, t + 0.07, 2349, 0.05, 0.05);
+  },
+  /** A gunman's shot: lower and harsher than ours, from where he stands. */
+  npcShot(E, t, o) {
+    const d = out(E, t, o);
+    tone(E, d, t, 'square', 900, 140, 0.24, 0.09, 0.001);
+    tone(E, d, t, 'sine', 700, 120, 0.3, 0.22, 0.001);
+    burst(E, d, t, 'white', 'bandpass', 3000, 1200, 1, 0.1, 0.14, 0.0005);
+  },
+  /** A bolt on a wall or a crate: a crackle and a hiss. */
+  impact(E, t, o) {
+    const d = out(E, t, o);
+    burst(E, d, t, 'white', 'highpass', 1800, 900, 0.8, 0.2, 0.3, 0.0005);
+    tone(E, d, t, 'sine', 240, 90, 0.12, 0.15, 0.001);
+  },
+  /** A hit on the suit: armour (a ring and a sizzle) or the body (a dull thud). */
+  playerHit(E, t, o) {
+    const d = out(E, t, o);
+    if (o.armour) {
+      metal(E, d, t, 520, 0.35, 0.14, [1, 2.1, 3.3]);
+      burst(E, d, t, 'white', 'highpass', 3000, 6000, 0.8, 0.25, 0.18, 0.001);
+    } else {
+      burst(E, d, t, 'brown', 'lowpass', 500, 120, 0.8, 0.3, 0.9, 0.002);
+      tone(E, d, t, 'sine', 70, 40, 0.35, 0.6, 0.002);
+    }
+    beep(E, d, t + 0.12, 660, 0.06, 0.035, 'square');
+  },
+  /** A gunman hit: a crunch of armour. */
+  npcHit(E, t, o) {
+    const d = out(E, t, o);
+    burst(E, d, t, 'pink', 'bandpass', 900, 400, 1.5, 0.15, 0.4, 0.001);
+    metal(E, d, t, 410, 0.25, 0.08, [1, 2.4]);
+  },
+  /** A gunman goes down: a body and his rifle on the ground. */
+  npcDown(E, t, o) {
+    const d = out(E, t, o);
+    burst(E, d, t + 0.45, 'brown', 'lowpass', 400, 120, 0.8, 0.35, 0.7, 0.005);
+    metal(E, d, t + 0.62, 760, 0.3, 0.07, [1, 1.8, 2.7]);
+  },
+  /** The outpost's alarm: a two-tone klaxon (one cycle). */
+  siren(E, t, o) {
+    const d = out(E, t, o);
+    const lp = E.filt('lowpass', 2400); lp.connect(d);
+    beep(E, lp, t, 587, 0.35, 0.08, 'square');
+    beep(E, lp, t + 0.4, 440, 0.35, 0.08, 'square');
+  },
+  /** The outpost is free: a rising three-tone chime. */
+  cleared(E, t, o) {
+    const d = out(E, t, o);
+    beep(E, d, t, 659, 0.12, 0.07); beep(E, d, t + 0.15, 880, 0.12, 0.07); beep(E, d, t + 0.3, 1318, 0.25, 0.07);
+  },
+  /** The ship's nose gun: a deep pulse (o.side pans it a little). */
+  guns(E, t, o) {
+    const d = out(E, t, {...o, pos: o.pos ?? [o.side ? 0.35 : -0.35, -0.2, -1]});
+    tone(E, d, t, 'square', 620, 110, 0.14, 0.12, 0.001);
+    tone(E, d, t, 'sine', 180, 60, 0.2, 0.4, 0.001);
+    burst(E, d, t, 'white', 'bandpass', 2600, 900, 1, 0.08, 0.18, 0.0005);
+  },
+  /** Our bolt lands on the target: the shield's ring or the hull's thump, far away. */
+  targetHit(E, t, o) {
+    const d = out(E, t, o);
+    if (o.shield) tone(E, d, t, 'sine', 900, 1800, 0.18, 0.06, 0.003);
+    else burst(E, d, t, 'brown', 'lowpass', 700, 200, 0.8, 0.25, 0.35, 0.003);
+  },
+  /** The interceptor explodes: a white crack, a long low boom, debris rattling. */
+  explosion(E, t, o) {
+    const d = out(E, t, {...o, wet: 0.4});
+    burst(E, d, t, 'white', 'highpass', 1200, 300, 0.7, 0.6, 0.6, 0.001);
+    burst(E, d, t, 'brown', 'lowpass', 900, 60, 0.7, 3.2, 1.0, 0.01);
+    tone(E, d, t, 'sine', 70, 24, 2.5, 0.9, 0.01);
+    for (let i = 0; i < 9; i++) metal(E, d, t + 0.4 + i * 0.18 + Math.random() * 0.1, 500 + Math.random() * 900, 0.3, 0.05, [1, 2.2]);
+  },
 };

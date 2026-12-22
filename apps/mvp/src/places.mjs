@@ -11,6 +11,7 @@
 // screens glow (ARCHITECTURE.md). Text lives on physical things: screens of
 // consoles, numbers painted on floors and walls.
 import * as THREE from 'three';
+import {buildOutpostExtras} from './outpost.mjs';
 import {buildLorville, lvLamp} from './lorville.mjs';
 import {buildDock} from './dock.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -238,6 +239,13 @@ const STYLE = {
   water: () => facadeMaterial('water_tank', {color: 0xd9e4ec, windows: false, seam: 0.08, seamU: 4, seamV: 4, band: [2, 4, 1, 0], bandColor: 0x3d86c6}),
   conveyor: () => facadeMaterial('conveyor', {color: 0x6f767e, windows: false, seam: 0.25, seamU: 5, seamV: 14, band: [12, 14, 1, 0], bandColor: C.yellow}),
   dome: null, // drawn as a glass cap, the voxels are only colliders
+  // The outpost on the moon (showcase stage 5): clean light panels with an
+  // orange band and a strip of windows, graphite fittings, lit crates.
+  outpost_module: (place) => facadeMaterial('outpost_module:' + place.id, {outer: place.outer, color: 0xd3d7db, winW: 1.6, floorH: 5, mull: 0.5, sill: 0.42, head: 0.62, lit: 0.75, minH: 3.5, seam: 0.12, seamU: 3, seamV: 5, glass: 0x1b2833, litColor: 0xffe4c0, litInt: 2.2, litMin: 0.6, roof: 0x5a6068, band: [0, 0.9, 1, 0], bandColor: C.orange, ao: 0.25, aoH: 2, rough: 0.55, metal: 0.15}),
+  outpost_dark: () => std('outpost_dark', 0x2c3036, 0.5, 0.35),
+  outpost_crate: () => facadeMaterial('outpost_crate', {color: 0xffffff, windows: false, seam: 0.25, seamU: 1.25, seamV: 1.25, roof: 0x9aa0a6, rough: 0.6, metal: 0.1}),
+  outpost_tube: () => facadeMaterial('outpost_tube', {color: 0xb9bec4, windows: false, seam: 0.15, seamU: 2.5, seamV: 2.5, rough: 0.5, metal: 0.3}),
+  outpost_screen: () => facadeMaterial('outpost_screen', {color: 0x8c9096, windows: false, seam: 0.12, seamU: 1.5, seamV: 1, roof: 0x7d8187, band: [1.6, 1.75, 1, 0], bandColor: C.yellow, rough: 0.9, metal: 0}),
   // The Lorville-like city (showcase, 22.12): warm concrete, graphite and
   // Hurston khaki masses with sparse warm windows, the dark bronze tower.
   hab7: (ctx) => facadeMaterial('hab7', {color: 0xb4a083, winW: 1.8, floorH: 3.4, mull: 0.2, sill: 0.3, head: 0.82, lit: 0.5, seam: 0.14, seamU: 6, seamV: 3.4, outer: ctx.towerOuter, glass: 0x2a2824, litColor: 0xffc98a, roof: 0x3d3b38, band: [0, 6, 1, 0], bandColor: 0x4a4540, ao: 0.3, aoH: 6}),
@@ -533,7 +541,7 @@ export function buildPlace(placeId, data) {
   const ctx = {id: placeId, outer: null, far: false};
 
   // Outer bounds of carved blocks: windows only on their outside faces.
-  const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}, settlement: {min: [-90, 0, 402], max: [90, 18, 442]}};
+  const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}, settlement: {min: [-90, 0, 402], max: [90, 18, 442]}, outpost: {min: [-9, 0, -24], max: [9, 5, -8]}};
   ctx.outer = outerOf[placeId] ?? null;
   ctx.towerOuter = (place.decor ?? []).find((d) => d.kind === 'apartment')?.tower ?? null;
   const lvAnchors = {};
@@ -554,6 +562,9 @@ export function buildPlace(placeId, data) {
     } else if (st === 'containers') {
       const pal = [0xc74b2a, 0x2c6fa8, 0xd8a23a, 0x3c8a5e, 0xe8eaec, 0x7b4fa0, 0xe8752a];
       tint = new THREE.Color(pal[Math.floor(r * pal.length)]);
+    } else if (st === 'outpost_crate') {
+      const pal = [0x3a3f46, 0xe8752a, 0x2f6f86, 0x3a3f46, 0xd9dde1];
+      tint = new THREE.Color(pal[Math.floor(r * pal.length)]);
     }
     if (s.shape === 'cyl_y') batch.add(st + ':cyl', unitCylY, mat, [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2], [s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]], tint);
     else if (s.shape === 'cyl_x') batch.add(st + ':cylx', unitCylX, mat, [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2], [s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]], tint);
@@ -572,6 +583,7 @@ export function buildPlace(placeId, data) {
     const w = f.max[0] - f.min[0], d = f.max[1] - f.min[1];
     if (placeId === 'city' && f.id !== 'city_pier_deck') continue; // the stone top is the paving; rooms have their own floors
     if (placeId === 'settlement' && f.id === 'settlement_town') continue;
+    if (placeId === 'outpost' && f.id !== 'outpost_apron') continue; // the rooms draw their own floors; the field is the ground
     // Berth Д1 draws its own deck, glass walkway and gallery floor (dock.mjs).
     if (placeId === 'station' && DOCK_FLOORS.has(f.id)) continue;
     const mat = placeId === 'city' ? floorMat : deckMat;
@@ -728,6 +740,7 @@ export function buildPlace(placeId, data) {
   }
   if (placeId === 'belt_station') buildBeltExtras(place, group, batch, animated);
   if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
+  if (placeId === 'outpost') anchors.outpost = buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders, animated});
   for (const d of place.decor ?? []) {
     if (d.kind === 'navlights' && d.list.length) group.add(navLights(d.list));
     if (d.kind === 'sign') {

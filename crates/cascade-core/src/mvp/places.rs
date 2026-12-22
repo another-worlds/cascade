@@ -98,6 +98,18 @@ pub struct Terminal {
     pub name: String,
 }
 
+/// A gunman's post at a captured outpost (the fight on foot, `fight.rs`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NpcPost {
+    pub id: String,
+    pub name: String,
+    /// Feet, place-local.
+    pub pos: V3,
+    /// The way he looks at first (place-local, horizontal).
+    pub face: V3,
+}
+
 /// A river as a polyline in the place's x/z plane.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -158,6 +170,8 @@ pub struct Place {
     pub river: Vec<River>,
     pub flatten: Option<Flatten>,
     pub built: Option<Built>,
+    /// Gunmen of a captured outpost.
+    pub npcs: Vec<NpcPost>,
 }
 
 /// Every place, in the order of their ids.

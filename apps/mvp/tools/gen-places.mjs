@@ -1374,6 +1374,69 @@ function buildSettlement(rng) {
   return {P, spawn, walk};
 }
 
+// ---------- the outpost on the moon (showcase stage 5) ----------
+
+/**
+ * «Рудный-7», a small mining outpost 6.5 km south-west of the settlement,
+ * captured by pirates (ТЗ 11; SC 5.0's PvE bunker missions): a landing pad
+ * in the south, a yard with low crates (1.25 m, the ТЗ's containers) and
+ * two concrete screens 3 × 1 × 2 m along the approach, the command module
+ * (enterable: one room behind a door), the store module, the power module
+ * with radiators, a comm mast, solar rows. Four gunmen at posts behind
+ * cover (`npcs`, read by the core). Everything in the outpost's own frame,
+ * y up, ground at 0, the ship lands nose to −z.
+ */
+function buildOutpost() {
+  const P = new Place('outpost', 'Аванпост «Рудный-7»');
+  P.floor('outpost_apron', -36, -32, 36, 34, 0);
+  P.floor('outpost_ground', -60, 34, 60, 110, 0);
+  P.pad('outpost_pad_1', [0, 0, 66], PAD, 'Площадка аванпоста', {number: '1', open: true});
+  // The command module: one room, a door in its south wall.
+  const cmd = {min: [-9, 0, -24], max: [9, 5, -8]};
+  const room = {min: [-8, 0, -23], max: [8, 3.6, -9]};
+  const door = {min: [-1.2, 0, -9.01], max: [1.2, 2.6, -7.99]};
+  for (const b of carveBlock(cmd, [room, door])) P.solid('module', b.min, b.max, {style: 'outpost_module', group: 'cmd'});
+  P.room('outpost_cmd', 'outpost_room', room.min, room.max, {name: 'Командный модуль'});
+  P.floor('outpost_cmd_floor', room.min[0], room.min[2], room.max[0], room.max[2], 0);
+  P.floor('outpost_cmd_door', door.min[0], door.min[2], door.max[0], door.max[2], 0);
+  // Inside: a console desk along the north wall and a crate as cover.
+  P.solid('desk', [-6, 0, -23], [-1, 1.0, -22.2], {style: 'outpost_dark'});
+  P.solid('crate', [-3.2, 0, -16.4], [0.6, 1.25, -15.15], {style: 'outpost_crate', id: 'outpost_crate_in'});
+  P.solid('rack', [5.6, 0, -22.8], [7.8, 2.6, -18], {style: 'outpost_dark'});
+  // The store module (east) and the power module (west), tubes between.
+  P.solid('module', [14, 0, -24], [26, 4.5, -8], {style: 'outpost_module', id: 'outpost_store'});
+  P.solid('module', [-26, 0, -22], [-14, 4, -10], {style: 'outpost_module', id: 'outpost_power'});
+  P.solid('tube', [9, 1.2, -17.5], [14, 3.4, -14.5], {shape: 'cyl_x', style: 'outpost_tube'});
+  P.solid('tube', [-14, 1.2, -17.5], [-9, 3.4, -14.5], {shape: 'cyl_x', style: 'outpost_tube'});
+  for (let i = 0; i < 3; i++) P.solid('radiator', [-30, 0.4, -21 + i * 4], [-26.2, 3.4, -20.6 + i * 4], {style: 'radiator'});
+  // The yard: low crates (cover for both sides) and the concrete screens.
+  P.solid('crate', [-4, 0, 14], [2, 1.25, 15.25], {style: 'outpost_crate', id: 'outpost_crate_1'});
+  P.solid('crate', [6, 0, 8], [12, 1.25, 9.25], {style: 'outpost_crate', id: 'outpost_crate_2'});
+  P.solid('crate', [-15, 0, 4], [-9, 1.25, 5.25], {style: 'outpost_crate', id: 'outpost_crate_3'});
+  P.solid('crate', [13, 0, -4], [19, 1.25, -2.75], {style: 'outpost_crate', id: 'outpost_crate_4'});
+  P.solid('crate', [20, 0, 12], [22.5, 2.5, 14.5], {style: 'outpost_crate', id: 'outpost_crate_5'});
+  P.solid('screen', [-8, 0, 38], [-5, 2, 39], {style: 'outpost_screen', id: 'outpost_screen_1'});
+  P.solid('screen', [4, 0, 30], [7, 2, 31], {style: 'outpost_screen', id: 'outpost_screen_2'});
+  // The comm mast (drawn by the page: its light shows who holds the outpost).
+  P.solid('mast', [-18.4, 0, -2.4], [-17.6, 22, -1.6], {hidden: true, id: 'outpost_mast'});
+  P.decor.push(
+    {kind: 'outpost', mast: [-18, 0, -2], mast_h: 22, solar: [32, -34, 60, 14], lamps: [[-30, 24], [30, 24], [-30, -28], [30, -30]],
+      beacons: [[0, 5.2, -16], [20, 4.7, -16], [-20, 4.2, -16]], door: [0, 0, -8]},
+    {kind: 'sign', pos: [0, 4.0, -7.95], facing: [0, 0, 1], text: 'РУДНЫЙ-7', w: 8, h: 1.1, big: true},
+  );
+  // The gunmen: a post behind cover, facing the approach (+z, the pad).
+  const npcs = [
+    {id: 'npc_1', name: 'Стрелок у ворот', pos: [-1, 0, 12.4], face: [0, 0, 1]},
+    {id: 'npc_2', name: 'Стрелок во дворе', pos: [9, 0, 6.6], face: [0, 0, 1]},
+    {id: 'npc_3', name: 'Стрелок у склада', pos: [16, 0, -5.6], face: [-0.3, 0, 1]},
+    {id: 'npc_4', name: 'Стрелок в модуле', pos: [-1.4, 0, -17.8], face: [0, 0, 1]},
+  ];
+  const spawn = [0, 1.8, 50];
+  const walk = [[0, 52], [0, 20], [-6, 20], [-6, 10], [-0.2, 0], [0, -12]];
+  console.error(`outpost: ${P.solids.length} solids`);
+  return {P, spawn, walk, npcs};
+}
+
 // ---------- checks: the walks are walkable ----------
 
 function checkWalk(P, walk, y, label) {
@@ -1414,7 +1477,7 @@ function checkTerminals(P, y) {
 // ---------- frames ----------
 
 const R_P = 1_000_000, R_M = 300_000, MOON = [0, 60_000_000, 0];
-async function moonHeight(dir) {
+async function moonHeight(dir, rings = [3500, 4200, 5000]) {
   if (!existsSync(PKG + '/cascade_web.js')) return {h: 0, note: 'no core: radius only'};
   const {default: init, MvpWorld} = await import(PKG + '/cascade_web.js');
   await init({module_or_path: readFileSync(PKG + '/cascade_web_bg.wasm')});
@@ -1422,7 +1485,7 @@ async function moonHeight(dir) {
   // Natural ground on a ring 3.5–5 km out, beyond any old flattening.
   const y = norm(dir), x = norm(cross(y, [0, 0, 1])), z = cross(x, y);
   const hs = [];
-  for (const r of [3500, 4200, 5000]) for (let k = 0; k < 24; k++) {
+  for (const r of rings) for (let k = 0; k < 24; k++) {
     const a = k / 24 * Math.PI * 2;
     const p = [0, 1, 2].map((i) => y[i] * R_M + x[i] * r * Math.cos(a) + z[i] * r * Math.sin(a));
     const d = new Float64Array(norm(p));
@@ -1454,6 +1517,7 @@ const city = buildCity(mulberry32(SEED ^ 0x0C17));
 const station = buildStation(mulberry32(SEED ^ 0x57A7));
 const belt = buildBelt(mulberry32(SEED ^ 0xBE17));
 const sett = buildSettlement(mulberry32(SEED ^ 0x5E77));
+const outpost = buildOutpost();
 void rng;
 
 // Navigation lights for the belt station and the settlement: red on the
@@ -1479,9 +1543,10 @@ const lens = {
   station: checkWalk(station.P, station.walk, 0, 'station'),
   belt_station: checkWalk(belt.P, belt.walk, 0, 'belt'),
   settlement: checkWalk(sett.P, sett.walk, 0, 'settlement'),
+  outpost: checkWalk(outpost.P, outpost.walk, 0, 'outpost'),
 };
 checkTerminals(city.P, CITY_Y);
-for (const P of [station.P, belt.P, sett.P]) checkTerminals(P, 0);
+for (const P of [station.P, belt.P, sett.P, outpost.P]) checkTerminals(P, 0);
 
 const sin30 = 0.5, cos30 = Math.sqrt(3) / 2;
 const beltY = [sin30, -cos30, 0];
@@ -1493,6 +1558,15 @@ const sZ = cross(sX, sDir);
 const mh = await moonHeight(sDir);
 console.error(`settlement ground: ${mh.h} m (${mh.note})`);
 const sOrigin = sDir.map((v, i) => MOON[i] + v * (R_M + mh.h));
+// The outpost: 6.5 km from the settlement along its local (−3000, 5800);
+// its ground sampled on a ring 1.0–1.5 km out (beyond its own flattening,
+// clear of the settlement's).
+const oDir = norm([0, 1, 2].map((i) => sDir[i] * R_M + sX[i] * -3000 + sZ[i] * 5800));
+const oX = norm(cross(oDir, [0, 0, 1]));
+const oZ = cross(oX, oDir);
+const oh = await moonHeight(oDir, [1000, 1250, 1500]);
+console.error(`outpost ground: ${oh.h} m (${oh.note})`);
+const oOrigin = oDir.map((v, i) => MOON[i] + v * (R_M + oh.h));
 
 const ST_TILT = 58 * Math.PI / 180;
 const ST_X = [Math.cos(ST_TILT), -Math.sin(ST_TILT), 0], ST_Y = [Math.sin(ST_TILT), Math.cos(ST_TILT), 0];
@@ -1552,6 +1626,17 @@ const data = {
       ground: mh.h,
     },
     tail: {flatten: {radius: 1300, blend: 1600, height: mh.h}},
+  }),
+  outpost: pack(outpost.P, {
+    head: {
+      frame: fr(oOrigin, oX, oDir, oZ),
+      gravity: 1.62,
+      spawn: v2(outpost.spawn),
+      qt_arrival: [900, 1500, 3800],
+      walk: {points: outpost.walk.map(v2), y: 0, length: r2(lens.outpost)},
+      ground: oh.h,
+    },
+    tail: {flatten: {radius: 240, blend: 520, height: oh.h}, npcs: outpost.npcs.map((n) => ({...n, pos: v2(n.pos), face: n.face.map(r3)}))},
   }),
 };
 

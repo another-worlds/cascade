@@ -1768,3 +1768,213 @@ fn each_debug_stage_leaves_the_world_ready_to_play() {
     );
     assert!(w.econ.accounts["debug"] < 0);
 }
+
+// ---------- Showcase stage 5: the outpost on foot and the space fight ----------
+
+/// The outpost's place-local point in the system frame.
+fn outpost_pt(w: &World, p: V3) -> V3 {
+    w.places
+        .get("outpost")
+        .expect("the outpost")
+        .frame
+        .to_system(p)
+}
+
+/// The chest of a gunman (place-local → system), and whether he stands.
+fn npc_chest(w: &World, k: usize) -> (V3, bool, String) {
+    let n = &w.fight.outposts[0].npcs[k];
+    let h = if n.standing() { 1.3 } else { 0.75 };
+    (
+        outpost_pt(w, add(n.post, [0.0, h, 0.0])),
+        n.standing(),
+        n.state.clone(),
+    )
+}
+
+#[test]
+fn the_outpost_contract_pays_once_when_every_gunman_is_down() {
+    let mut w = world();
+    let start = wallet(&w);
+    // The contract at the settlement's board.
+    let board = terminal(&w, "settlement", "contracts");
+    let m = w.fight.missions[0].id.clone();
+    assert_eq!(w.fight.missions[0].target, "outpost");
+    let r = w.act(
+        &json!({"kind": "mission_accept", "mission": m, "actor_pos": add(board, [30.0, 0.0, 0.0])}),
+    );
+    assert_eq!(r["ok"], false, "accepted out of reach");
+    act(
+        &mut w,
+        json!({"kind": "mission_accept", "mission": m, "actor_pos": board}),
+    );
+    assert_eq!(w.fight.fighter.battery, 36);
+    // Stand by each gunman in turn (2.5 m to his side, clear of his cover) and shoot him.
+    land_at(&mut w, "outpost");
+    let mut shots = 0;
+    for k in 0..w.fight.outposts[0].npcs.len() {
+        let post = w.fight.outposts[0].npcs[k].post;
+        let eyes = outpost_pt(&w, add(post, [2.5, 1.6, -0.2]));
+        for _ in 0..4000 {
+            w.set_body(Some(eyes));
+            w.step(&IDLE, 1.0 / 30.0);
+            let (chest, _, state) = npc_chest(&w, k);
+            if state == "down" {
+                break;
+            }
+            if w.fight.fighter.battery < 3 && w.fight.fighter.reload_until.is_none() {
+                act(&mut w, json!({"kind": "carbine_reload", "actor_pos": eyes}));
+            }
+            let r = w.act(
+                &json!({"kind": "carbine_fire", "actor_pos": eyes, "dir": norm(sub(chest, eyes))}),
+            );
+            if r["ok"] == true {
+                shots += 1;
+            }
+        }
+        assert_eq!(
+            w.fight.outposts[0].npcs[k].state, "down",
+            "gunman {k} still up"
+        );
+        assert_eq!(w.econ.money_sum(), 0);
+    }
+    assert!(w.fight.outposts[0].cleared);
+    assert!(shots >= 8, "{shots} shots");
+    assert_eq!(wallet(&w), start + 180);
+    assert_eq!(w.fight.missions[0].status, "done");
+    assert!(w.facts.iter().any(|f| f.kind == "npc_hit"));
+    assert!(w.facts.iter().any(|f| f.kind == "outpost_cleared"));
+    // Once: no second payment for the same result.
+    let r = w.act(&json!({"kind": "mission_accept", "mission": m, "actor_pos": board}));
+    assert_eq!(r["ok"], false);
+    run(&mut w, &IDLE, 5.0, 0.1);
+    assert_eq!(wallet(&w), start + 180);
+    assert_eq!(w.econ.money_sum(), 0);
+    // A shot from somewhere the body is not is refused (BODY-2).
+    w.set_body(Some(outpost_pt(&w, [0.0, 1.6, 30.0])));
+    let r = w.act(&json!({"kind": "carbine_fire", "actor_pos": outpost_pt(&w, [0.0, 1.6, 0.0]), "dir": [0.0, 1.0, 0.0]}));
+    assert_eq!(r["ok"], false);
+}
+
+#[test]
+fn a_gunman_sees_within_35_m_fires_telegraphed_bolts_and_cover_stops_them() {
+    let mut w = world();
+    land_at(&mut w, "outpost");
+    // 50 m south of the first gunman, in the open: not seen.
+    let far = outpost_pt(&w, [-1.0, 1.6, 62.0]);
+    for _ in 0..90 {
+        w.set_body(Some(far));
+        w.step(&IDLE, 1.0 / 30.0);
+    }
+    assert_eq!(w.fight.outposts[0].npcs[0].state, "idle");
+    // 25 m away in the open: seen, and shot at; armour goes first.
+    let near = outpost_pt(&w, [-1.0, 1.6, 37.0]);
+    let mut aimed = false;
+    for _ in 0..(12 * 30) {
+        w.set_body(Some(near));
+        w.step(&IDLE, 1.0 / 30.0);
+        aimed |= w.fight.outposts[0].npcs[0].phase == "aim";
+    }
+    assert_eq!(w.fight.outposts[0].npcs[0].state, "alert");
+    assert!(aimed, "no aim phase (the telegraph)");
+    let hits: Vec<_> = w.facts.iter().filter(|f| f.kind == "player_hit").collect();
+    assert!(!hits.is_empty(), "never hit standing in the open");
+    assert_eq!(hits[0].data["armour"], 5, "the armour takes the first hit");
+    assert_eq!(hits[0].data["health"], 100);
+    // Behind the first concrete screen (2 m tall) the bolts stop on it.
+    let before = w.facts.iter().filter(|f| f.kind == "player_hit").count();
+    let behind = outpost_pt(&w, [-6.5, 1.4, 40.2]);
+    for _ in 0..(10 * 30) {
+        w.set_body(Some(behind));
+        w.step(&IDLE, 1.0 / 30.0);
+    }
+    let after = w.facts.iter().filter(|f| f.kind == "player_hit").count();
+    assert!(
+        after - before <= 1,
+        "hit {} times behind cover",
+        after - before
+    );
+}
+
+#[test]
+fn death_wakes_the_body_in_the_settlement_and_claims_the_ship_counted() {
+    let mut w = world();
+    land_at(&mut w, "outpost");
+    let start = wallet(&w);
+    let open = outpost_pt(&w, [3.0, 1.6, 24.0]);
+    let mut died = false;
+    for _ in 0..(120 * 30) {
+        w.set_body(Some(open));
+        w.step(&IDLE, 1.0 / 30.0);
+        if w.fight.fighter.deaths > 0 {
+            died = true;
+            break;
+        }
+    }
+    assert!(died, "never died standing in the open for 2 minutes");
+    assert_eq!(w.fight.fighter.health, 100);
+    assert_eq!(w.fight.fighter.armour, 20);
+    assert!(w.fight.body.is_none());
+    assert!(
+        matches!(&w.ship.landed, cascade_core::mvp::flight::LandedOn::Pad { place, .. } if place == "settlement"),
+        "the ship was not claimed to the settlement"
+    );
+    let d = w
+        .facts
+        .iter()
+        .rev()
+        .find(|f| f.kind == "death")
+        .expect("a death fact");
+    assert_eq!(d.data["wake"], "settlement");
+    assert_eq!(d.data["ship_claimed"], true);
+    assert!(w.fight.outposts[0].npcs.iter().all(|n| n.state == "idle"));
+    assert_eq!(wallet(&w), start);
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn the_ship_guns_destroy_the_pirate_and_the_bounty_is_paid() {
+    let mut w = world();
+    let start = wallet(&w);
+    debug_setup(&mut w, "pirate_fight");
+    assert_eq!(w.pirates[0].state, "attack");
+    let mut destroyed = false;
+    let mut dogfight = false;
+    for _ in 0..(90 * 60) {
+        // The pilot keeps the nose on the lead point (the gimbal does the rest).
+        let p = w.pirates[0].clone();
+        if p.state == "destroyed" {
+            destroyed = true;
+            break;
+        }
+        dogfight |= p.state == "dogfight";
+        let lead = cascade_core::mvp::pirate::lead_point(w.ship.pos, w.ship.vel, p.pos, p.vel);
+        let f = norm(sub(lead, w.ship.pos));
+        let up = w.ship.up();
+        w.ship.q = cascade_core::mvp::math::Quat::look(f, up);
+        w.ship.w = [0.0; 3];
+        let _ = w.act(&json!({"kind": "guns_fire", "actor": "ship", "actor_pos": w.ship.pos}));
+        w.step(&IDLE, 1.0 / 60.0);
+    }
+    assert!(dogfight, "the pirate never turned to a dogfight");
+    assert!(
+        destroyed,
+        "not destroyed in 90 s: shield {} hull {}",
+        w.pirates[0].shield, w.pirates[0].hull
+    );
+    assert_eq!(wallet(&w), start + 250);
+    assert_eq!(w.econ.money_sum(), 0);
+    assert!(w.facts.iter().any(|f| f.kind == "pirate_destroyed"));
+    assert!(w.guns.hits >= 25);
+    // Its field is off; guns refuse when landed.
+    assert!(
+        !w.qt
+            .fields
+            .iter()
+            .any(|f| f.id == w.pirates[0].field && f.active)
+    );
+    land_at(&mut w, "city");
+    assert_eq!(
+        w.act(&json!({"kind": "guns_fire", "actor_pos": w.ship.pos}))["ok"],
+        false
+    );
+}

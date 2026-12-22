@@ -47,7 +47,7 @@ export function placeFrames(places, built, bodies) {
     const cols = built?.[id]?.colliders ?? [];
     const query = colliderGrid(cols, 32);
     const onPlanet = id === 'city';
-    const onMoon = id === 'settlement';
+    const onMoon = Math.hypot(F.origin[0] - MOON_C[0], F.origin[1] - MOON_C[1], F.origin[2] - MOON_C[2]) < R_M + 50_000;
     const frame = makeFrame(id, 'place', F.origin.slice(), q, {
       name: P.name, data: P, gravity: P.gravity ?? 9.81, staticQuery: query, extra: [],
       colliders(x0, z0, x1, z1) {

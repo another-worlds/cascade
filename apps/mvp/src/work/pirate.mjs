@@ -159,7 +159,7 @@ export function createPirates(W) {
   view.ship.group.add(contact.group);
 
   function step() {
-    try { P.list = JSON.parse(core.pirates()).pirates ?? []; } catch { P.list = []; }
+    try { const all = JSON.parse(core.pirates()); P.list = all.pirates ?? []; P.guns = all.guns ?? null; } catch { P.list = []; }
     // A new interruption: the drop-out.
     const S = game.ship;
     const log = W.qtLog;
@@ -189,7 +189,7 @@ export function createPirates(W) {
     const now = game.ship.t;
     const fov = view.camera.fov * Math.PI / 180;
     for (const p of P.list) {
-      const show = p.state !== 'idle' && dist(p.pos, camEye) < 60_000;
+      const show = p.state !== 'idle' && p.state !== 'destroyed' && dist(p.pos, camEye) < 60_000;
       let s = ships.get(p.id);
       if (!s) { s = buildPirateShip(); root.add(s.group); ships.set(p.id, s); }
       s.group.visible = show;
@@ -218,7 +218,7 @@ export function createPirates(W) {
     for (const [id, m] of bolts) if (!seen.has(id)) { root.remove(m); bolts.delete(id); }
     // The contact marker on the canopy for the pilot in the seat.
     const S = game.ship;
-    const p = P.list.find((x) => x.state !== 'idle' && x.state !== 'gone');
+    const p = P.list.find((x) => x.state !== 'idle' && x.state !== 'destroyed');
     if (p && g.seated && S.mode !== MODE.travel && dist(p.pos, S.pos) < 60_000) {
       const eyeSys = [S.pos[0], S.pos[1], S.pos[2]];
       const e = qrot(S.q, EYE);
@@ -235,12 +235,13 @@ export function createPirates(W) {
   /** Data for the devices: the hail, the radar contact. */
   function devices() {
     const S = game.ship;
-    const p = P.list.find((x) => x.state !== 'idle');
+    const p = P.list.find((x) => x.state !== 'idle' && x.state !== 'destroyed');
     if (!p || S.mode === MODE.travel) return {};
-    const stateRu = {hail: 'ВЫЗОВ', attack: 'ОГОНЬ', leave: 'ОТХОДИТ'}[p.state] ?? '';
+    const stateRu = {hail: 'ВЫЗОВ', attack: 'ОГОНЬ', leave: 'ОТХОДИТ', dogfight: 'БОЙ'}[p.state] ?? '';
+    const fightLine = `щит ${p.shield_pct} · корпус ${p.hull_pct} · орудия ${Math.round(P.guns?.energy ?? 100)} %`;
     return {
-      hail: {from: p.name, text: `«${p.hail}»`, state: stateRu, distance: p.distance_m,
-        line: p.field_active ? `помеха: ${W.fmtDist(p.emitter_m)} из 12 км` : 'излучатель выключен'},
+      hail: {from: p.name, text: p.state === 'dogfight' ? fightLine : `«${p.hail}»`, state: stateRu, distance: p.distance_m,
+        line: p.state === 'dogfight' ? 'ЛКМ — орудия · нос на кольцо' : p.field_active ? `помеха: ${W.fmtDist(p.emitter_m)} из 12 км · ЛКМ — орудия` : 'излучатель выключен'},
       blips: [{center: p.pos, kind: 'hostile'}],
     };
   }

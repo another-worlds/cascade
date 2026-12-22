@@ -186,6 +186,19 @@ export function drawWristPage(g, W, H, page, d = {}) {
       t(st.done ? '✓' : st.now ? '›' : '·', 30, y, 36, col, 700);
       t(fit(st.text, W - 96, 36), 66, y, 36, col);
     });
+    if (task.vitals) {
+      // The suit during a fight: health, armour, the carbine's charge.
+      const v = task.vitals, y = H - 70;
+      const barAt = (x, label, k, col, num) => {
+        t(label, x, y + 8, 32, '#9fb2ba', 700);
+        g.fillStyle = '#0b1418'; g.fillRect(x + 36, y - 10, 110, 16);
+        g.fillStyle = col; g.fillRect(x + 36, y - 8, 110 * Math.max(0, Math.min(1, k)), 12);
+        t(num, x + 156, y + 8, 32, col, 700);
+      };
+      barAt(24, '♥', v.health / 100, v.health < 35 ? '#ff6a5e' : '#eef3f6', String(v.health));
+      barAt(254, '◆', v.armour / 20, '#4fd6ff', String(v.armour));
+      t(`⚡ ${v.battery} · +${v.spares}`, W - 24, y + 8, 32, v.battery < 3 ? '#ff6a5e' : '#7ff0ff', 700, 'right');
+    }
     if (task.hint) t(fit(task.hint, W - 48, 32), 24, H - 22, 32, '#7f939b');
   } else if (page === 1) {
     t('Кредиты', 24, y0, 36, '#7f939b');

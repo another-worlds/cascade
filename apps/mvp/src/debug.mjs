@@ -28,6 +28,7 @@ const PLACE_GROUPS = [
   {id: 'station', label: 'Главная станция', place: 'station'},
   {id: 'belt', label: 'Станция пояса', place: 'belt_station'},
   {id: 'moon', label: 'Посёлок на Луне', place: 'settlement'},
+  {id: 'outpost', label: 'Аванпост', place: 'outpost', noHab: true},
 ];
 
 /** The ?start= names of the first debug starts (README), as entry ids. */
@@ -183,7 +184,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     const sp = P.spawn;
     const out = P.walk?.points?.[1] ?? [sp[0], sp[2] - 10];
     if (pid === 'city' && P.home) cityHome(P);
-    else add_(grp.id, `${pre}-hab`, 'Выход из жилья', () => {
+    else if (!grp.noHab) add_(grp.id, `${pre}-hab`, 'Выход из жилья', () => {
       shipNear(pid, `${pre}-hab`);
       return standAt(pid, sp[0], sp[2], [out[0], sp[1], out[1]], {hint: sp[1] - 1.8, pitch: -0.05});
     });
@@ -270,6 +271,39 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     onFoot('station-d1-concourse', 'Д1 · у входа в вестибюль', 1.5, -43.5, [0, 3.4, -60]);
   }
 
+  // The outpost «Рудный-7» (showcase stage 5): the landing, the entrance with
+  // the carbine, the fight in progress.
+  if (places.outpost) {
+    const outpost = (stage, name) => {
+      const r = act({kind: 'debug_setup', scenario: 'outpost', stage, name});
+      sync();
+      work.step(0);
+      g.toast = null;
+      return r;
+    };
+    const carbine = () => {
+      const F = work.fight.F;
+      work.W.tool = 'carbine'; F.carbine = true; F.draw = 1; F.aim = 0;
+    };
+    const pad = ['outpost', places.outpost.pads[0].id];
+    add_('outpost', 'outpost-approach', 'Аванпост: посадка', () => {
+      const r = outpost('approach', 'outpost-approach');
+      return {...seat(), shipPos: game.ship.pos.slice(), result: r};
+    }, {scenario: 'outpost', stage: 'approach'});
+    add_('outpost', 'outpost-entrance', 'Аванпост: у входа, карабин в руках', () => {
+      const r = outpost('pad', 'outpost-entrance');
+      shipOpen();
+      carbine();
+      return {...standAt('outpost', 1.5, 47, [-1, 1.4, 12]), result: r};
+    }, {scenario: 'outpost', stage: 'pad', pad});
+    add_('outpost', 'outpost-fight', 'Аванпост: бой идёт', () => {
+      const r = outpost('fight', 'outpost-fight');
+      shipOpen();
+      carbine();
+      return {...standAt('outpost', -3.6, 40.4, [-1, 1.3, 12.4]), result: r};
+    }, {scenario: 'outpost', stage: 'fight', pad});
+  }
+
   // ---------------------------------------------------------------- space
 
   add_('space', 'orbit', 'Орбита: 300 км над городом', () => {
@@ -305,6 +339,15 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
       shipInSpace(p, dir, cross(dir, [0, 0, 1]), 'short-line');
       return {...seat(), shipPos: p};
     });
+  }
+  if (places.belt_station) {
+    add_('space', 'pirate-fight', 'Космос: бой с пиратом', () => {
+      const r = act({kind: 'debug_setup', scenario: 'pirate_fight', name: 'pirate-fight'});
+      sync();
+      work.step(0);
+      g.toast = null;
+      return {...seat(), shipPos: game.ship.pos.slice(), result: r};
+    }, {scenario: 'pirate_fight'});
   }
   /** At the moon's near beacon (−Y), the nose 26° off its centre: the limb across the canopy. */
   function moonBeacon(name) {
