@@ -19,6 +19,10 @@ use serde::Serialize;
 /// Spool time, seconds; a power block below 60 adds [`WEAK_SPOOL_EXTRA`].
 pub const SPOOL_S: f64 = 7.0;
 pub const WEAK_SPOOL_EXTRA: f64 = 3.0;
+/// A worn quantum drive (under [`super::flight::WORN`]) adds this, seconds;
+/// under [`DEAD_DRIVE`] it does not start at all.
+pub const WORN_DRIVE_EXTRA: f64 = 4.0;
+pub const DEAD_DRIVE: i64 = 10;
 /// The nose must stay on the target this long in all, seconds…
 pub const CALIBRATE_S: f64 = 5.0;
 /// …within this angle, degrees.
@@ -270,6 +274,9 @@ impl World {
     fn qt_refusal(&self, to: V3) -> Option<String> {
         let from = self.ship.pos;
         let d = dist(from, to);
+        if self.ship.part_health("quantum") < DEAD_DRIVE {
+            return Some("квантовый привод разбит: обслужите судно".into());
+        }
         if d < MIN_JUMP {
             return Some("вы уже у цели".into());
         }
@@ -294,11 +301,17 @@ impl World {
     }
 
     fn spool_time(&self) -> f64 {
-        if self.ship.power_health() < 60 {
-            SPOOL_S + WEAK_SPOOL_EXTRA
+        let weak = if self.ship.power_health() < 60 {
+            WEAK_SPOOL_EXTRA
         } else {
-            SPOOL_S
-        }
+            0.0
+        };
+        let worn = if self.ship.part_health("quantum") < super::flight::WORN {
+            WORN_DRIVE_EXTRA
+        } else {
+            0.0
+        };
+        SPOOL_S + weak + worn
     }
 
     /// Choose a destination: `{ok, reason?, distance_m, eta_s, fuel_g}`.
@@ -424,7 +437,7 @@ impl World {
     /// Advance flight and the quantum drive by `dt` seconds of world time
     /// (1 world second per real second); the caller's real clock grows by `dt`.
     pub fn step(&mut self, input: &[f64], dt: f64) {
-        let input = Input::from_slice(input);
+        let input = self.gated(Input::from_slice(input));
         let dt = if dt.is_finite() {
             dt.clamp(0.0, 1.0)
         } else {
