@@ -7,7 +7,7 @@ import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.j
 import {createBody as createTerrain, createAtmosphere, createClouds, createStars, SUN_DIR} from '../planet.mjs';
 import {createBelt} from '../belt.mjs';
 import {buildPlace, setDusk} from '../places.mjs';
-import {buildRegionPlace} from '../region/places.mjs';
+import {buildAnyPlace} from '../region/places.mjs';
 import {buildShip} from '../ship.mjs';
 import {R_P, MOON_C, R_M} from './frames.mjs';
 import {dist, norm} from './math.mjs';
@@ -83,12 +83,12 @@ export function createView(world, places, opts = {}) {
   const built = {};
   for (const [id, P] of Object.entries(places)) {
     if (!P || typeof P !== 'object' || !P.frame) continue;
-    const b = P.region ? buildRegionPlace(id, P) : buildPlace(id, P);
+    const b = buildAnyPlace(id, P, buildPlace);
     const F = P.frame;
     b.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x), new THREE.Vector3(...F.y), new THREE.Vector3(...F.z)));
     b.origin = F.origin.slice();
     b.frame = F;
-    b.cut = (P.decor ?? []).find((d) => d.kind === 'hub')?.cut ?? null;
+    b.cut = (P.decor ?? []).find((d) => d.kind === 'kit' && d.cut)?.cut ?? null;
     for (const k of b.anchors.kits ?? []) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;

@@ -57,7 +57,8 @@ are poses in the frame of the vehicle or the place.
 | `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
-| `…/region/law.rs` | reputation, crimes, wanted, prison, escape |
+| `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest |
+| `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack |
 | `…/region/squads.rs` | raids, patrols, convoys |
 | `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
@@ -68,7 +69,7 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/vehicle-models.mjs` | the models: `buildVehicle(kind, livery)` |
 | `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
 | `…/src/region/rest.mjs` | sit, lie, stand up |
-| `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
+| `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 
 A part's own numbers live in its own file `crates/cascade-core/data/mvp-<part>.json`
 (`include_str!`), and `<part>::fixed()` gives them to the page as
@@ -114,6 +115,8 @@ Other parts talk through these calls (each owner keeps the signature):
 | `net_truck_lost(truck, why)`, `net_captured(node, bool)` | net | a truck is destroyed; a node changes hands |
 | `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
 | `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
+| `prison_begin(sentence_s)`, `prison_merit(seconds, why)`, `prison_holds() -> bool` | prison | the law hands the player over; work shortens the sentence |
+| `law_release(how)` (`served`, `escaped`), `law_records() -> [(id, what)]`, `law_erase(id)` | law | what the prison and the hack do to the law |
 | `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
 | `person_at() -> Option<V3>`, `person_mode() -> u8` | person | the eyes and the pose |
 | `fleet_index(id)`, `fleet_at(i) -> ([x, z], yaw)`, `fleet_spawn(kind, livery, owner, x, z, yaw) -> usize`, `fleet_hide(i)`, `fleet_place(i, x, z, yaw)` | vehicle | vehicles; the network's trucks are `tr1…`, spares `sp_…` are hidden until spawned |
@@ -259,7 +262,7 @@ parts report the keys with `story_done`:
 | `water` | `tap_dry`, `tap_runs` person · `take:water` story · `pump_found`, `pump_fixed`, `pump_runs` shift · `water_loaded`, `water_home` net |
 | `forge` | `take:forge` story · `chunks_ready`, `own_melt` labour · `own_made`, `own_tested` forge |
 | `convoy` | `take:convoy` story · `convoy_ambush`, `convoy_clear`, `convoy_fixed`, `convoy_done` squads |
-| `prison` | `law_wanted`, `law_arrest`, `law_cell`, `law_free`, `law_grate`, `law_out`, `law_away`, `law_clean` law |
+| `prison` | `law_wanted`, `law_arrest` law · `law_cell`, `law_free`, `law_grate`, `law_out`, `law_away`, `law_clean` prison |
 | `shift` | `take:shift` story · `shift_start`, `shift_done`, `shift_paid` shift |
 
 A story is taken at a `jobs` terminal or on the wristband
