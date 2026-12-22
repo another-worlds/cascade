@@ -256,6 +256,10 @@ impl Terrain {
                 city,
             });
         }
+        // Wide flats first: a small place keeps its own level where a wide one
+        // fades out (the district's farm stands in the settlement's slope).
+        let flat = |f: &Feature| f.flatten.as_ref().map_or(f64::INFINITY, |q| q.radius);
+        features.sort_by(|a, b| flat(b).total_cmp(&flat(a)));
         // The big craters of the moon: six on the side that faces the planet
         // (−Y), so they show from the planet and the station, and eight
         // elsewhere. A third of them hold ice on their floors.
