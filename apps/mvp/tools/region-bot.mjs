@@ -127,7 +127,7 @@ function install() {
       const p = R.st.person, all = [...(p.belt ?? []), ...(p.pack?.items ?? p.pack ?? [])].filter(Boolean);
       const slot = (p.belt ?? []).findIndex((x) => x && (x.kind === like || x.name === like));
       const t = all.find((x) => x.kind === like || x.name === like) ?? err(`not carried: ${like}`);
-      if (slot >= 0) { B.key(`Digit${slot + 1}`); M.advance(0.9); }
+      if (slot >= 0) { B.key(`Digit${slot + 3}`); M.advance(0.9); }
       if (B.hand()?.id !== t.id) { const r = R.act('thing_draw', {thing: t.id}); if (!r.ok) err(`${like}: ${r.reason}`); byCore.push(`draw ${t.name}`); M.advance(0.3); }
     },
     jump: (id) => { const r = M.debug.jump(id); M.advance(0.4); R.refresh(); g.toast = null; return r; },
