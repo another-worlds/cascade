@@ -66,8 +66,8 @@ export function createScreens({game, view, work, C}) {
       const c = outline.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]);
       inside = Math.hypot(...c) < 30 && [[-3.6, -4.6], [3.6, -4.6], [-3.6, 5], [3.6, 5]].every((q) => outline.every((a, i) => { const b = outline[(i + 1) % 4]; return Math.sign((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) === Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); }));
     }
-    const h = Math.max(0, F.height ?? 0);
-    return {pad: P?.number ?? null, height: round(h, h < 10 ? 10 : 1), vs: round(F.vs, 10), vx: round(F.v[0], 20), vz: round(F.v[2], 20), ax: round(F.a[0], 5), az: round(F.a[2], 5),
+    const h = F.height == null ? null : Math.max(0, F.height);
+    return {pad: P?.number ?? null, height: h == null ? null : round(h, h < 10 ? 10 : 1), vs: round(F.vs, 10), vx: round(F.v[0], 20), vz: round(F.v[2], 20), ax: round(F.a[0], 5), az: round(F.a[2], 5),
       tilt: Math.round(F.tilt), gear: g.gearTarget > 0.5, assist: S.assist, outline, inside};
   };
 
@@ -86,7 +86,7 @@ export function createScreens({game, view, work, C}) {
       const S = game.ship, F = C.flight;
       const near = S.mode === MODE.flight && F.height != null && F.height < 250 && S.speed < 120 && (F.padNear || g.gearTarget > 0.5);
       if (near) landUntil = g.t + 5;
-      return !foe() && (near || g.t < landUntil) ? 1 : 0;
+      return !foe() && F.height != null && (near || (g.t < landUntil && landUntil - g.t < 6)) ? 1 : 0;
     },
     right: () => {
       const S = game.ship, d = X.right.data ?? {}, q = foe(), a = W.st.atc;
@@ -107,6 +107,16 @@ export function createScreens({game, view, work, C}) {
     scr.show = (d) => { X[name].data = d; paint(X[name], true); };
     scr.offer = (d) => { X[name].data = d; if (!X[name].pages[X[name].page].draw && X[name].shown === X[name].pages[X[name].page].id) X[name].base.offer(d); };
     scr.flush = () => paint(X[name], false);
+  }
+  // The columns of buttons between the screens: what works now is lit.
+  for (const side of ['left', 'right']) {
+    const b = view.ship.screens[`buttons_${side}`], base = b.light;
+    b.light = (lit = []) => {
+      const S = game.ship;
+      if (!S.powerOn || C.boot < 0.1) return base([]);
+      const more = side === 'left' ? [...(g.gearTarget > 0.5 && S.mode !== MODE.landed ? ['ФАР'] : []), ...(view.ship.state.stair > 0.5 ? ['ДВР'] : [])] : work.mining.M.collecting ? ['ЛУЧ'] : [];
+      return base([...lit, ...more]);
+    };
   }
   /** Turn to the page that fits; true when it changed. */
   function choose(x) {

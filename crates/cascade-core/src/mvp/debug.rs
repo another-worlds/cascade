@@ -66,6 +66,7 @@ impl World {
     /// `debug_warp`: a teleport of the ship, or of the body alone.
     pub(crate) fn a_debug_warp(&mut self, a: &Value) -> Res<Value> {
         let name = a["name"].clone();
+        self.systems.wake();
         let to = if let Some(place) = a["place"].as_str() {
             let pad = a["pad"].as_str().ok_or("нет pad")?;
             self.pad_exists(place, pad)?;

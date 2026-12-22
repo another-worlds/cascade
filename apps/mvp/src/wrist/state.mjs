@@ -15,6 +15,8 @@ const PLACE_TINY = {station: 'Станция', belt_station: 'Пояс'};
 const DEST_OF = {city: 'city_approach', station: 'station', belt_station: 'belt_station', settlement: 'settlement', outpost: 'outpost'};
 /** What a point of use is called when it has no name of its own. */
 const POINT_NAME = {tap: 'Кран', shelf: 'Полка', table: 'Стол', locker: 'Шкафчик', bed: 'Койка', seat: 'Место', dock: 'Погрузка', loader: 'Погрузчик', park: 'Стоянка', face: 'Забой', intake: 'Приёмник', machine: 'Станок', stand: 'Стенд', hatch: 'Люк', door: 'Дверь', gate: 'Ворота', jobs: 'Доска нарядов', market: 'Рынок', vend: 'Автомат', forge: 'Верстак', law: 'Терминал порядка', contracts: 'Доска контрактов'};
+/** What is on nobody's plan (the old workings under the prison): the band draws each part once the reader has walked into it. */
+const UNPLANNED = {prison: {rooms: /^(old_|haulage|foot|office)/, ways: [{id: 'crawl', min: [-64.5, -13.5, -40.8], max: [-46.1, -6, -37.2]}, {id: 'climb', min: [24.4, -13.5, 4.8], max: [27.6, -3, 25.9]}]}};
 const EVENT_ICON = {raid: 'raid', shortage: 'warn', lost: 'truck', found: 'pin', captured: 'skull', freed: 'check', convoy: 'apc', price: 'market', broken: 'repair', fixed: 'check', law: 'law', pay: 'credit'};
 const EVENT_TONE = {raid: 'bad', shortage: 'warn', lost: 'bad', captured: 'bad', broken: 'warn', freed: 'ok', fixed: 'ok', found: 'info'};
 
@@ -92,6 +94,24 @@ export function createModel({core, game, work, region, places}) {
   /** A hidden place is on the map once the core says it is known; the stash also from the fugitive's note, or from inside. */
   m.nodeKnown = (n) => !n.hidden || !!m.st.net?.nodes?.[n.id]?.known || g.frame?.id === n.id || (n.id === 'stash' && !!(m.st.prison?.note || m.st.net?.nodes?.[n.node]?.known));
   m.roadKnown = (r) => !r.hidden || ['a', 'b'].some((k) => { const n = nodeById.get(r[k]); return n?.hidden && m.nodeKnown(n); });
+  /** Rooms off the plan that the reader has been in, `place:room`. */
+  m.walked = new Set();
+  const inBox = (r, p, e) => p[0] >= r.min[0] - e && p[0] <= r.max[0] + e && p[1] >= r.min[1] - e && p[1] <= r.max[1] + e && p[2] >= r.min[2] - e && p[2] <= r.max[2] + e;
+  /** Is this point of a place in a room nobody has drawn yet? */
+  m.offPlan = (place, p, e = 0.9) => {
+    const no = UNPLANNED[place];
+    if (!no) return false;
+    let hidden = false;
+    for (const r of no.ways) if (inBox(r, p, 0) && !m.walked.has(`${place}:${r.id}`)) hidden = true;
+    for (const r of places[place].rooms ?? []) if (inBox(r, p, e)) { if (no.rooms.test(r.id) && !m.walked.has(`${place}:${r.id}`)) hidden = true; else return false; }
+    return hidden;
+  };
+  function walk() {
+    const id = g.frame?.kind === 'place' ? g.frame.id : null, no = UNPLANNED[id];
+    if (!no) return;
+    const l = g.frame.toLocal(game.eyeWorld());
+    for (const r of [...no.ways, ...(places[id].rooms ?? []).filter((q) => no.rooms.test(q.id))]) if (inBox(r, l, 0.2)) m.walked.add(`${id}:${r.id}`);
+  }
   m.where = () => {
     const eye = game.eyeWorld(), S = game.ship;
     const aboard = g.seated || g.frame === g.shipFrame;
@@ -110,7 +130,8 @@ export function createModel({core, game, work, region, places}) {
     if (place) {
       out.title = m.placeName(place);
       const f = g.frames[place], l = f?.toLocal(eye);
-      const room = (places[place]?.rooms ?? []).find((r) => r.name && l && l[0] >= r.min[0] && l[0] <= r.max[0] && l[1] >= r.min[1] - 0.5 && l[1] <= r.max[1] + 0.5 && l[2] >= r.min[2] && l[2] <= r.max[2]);
+      const inRoom = (e) => (places[place]?.rooms ?? []).find((r) => r.name && l && l[0] >= r.min[0] - e && l[0] <= r.max[0] + e && l[1] >= r.min[1] - 0.5 && l[1] <= r.max[1] + 0.5 && l[2] >= r.min[2] - e && l[2] <= r.max[2] + e);
+      const room = inRoom(0) ?? (m.st.person?.breathing === 'room' ? inRoom(1.2) : null); // a bed's niche is a little outside its room's box
       out.room = room?.name ?? null;
       out.sub = aboard ? 'На борту своего судна' : room?.name ?? (l ? padAt(place, l) : null) ?? (m.st.person?.breathing === 'room' ? 'В помещении' : 'На открытом месте');
     } else if (aboard && S.mode === MODE.travel) {
@@ -309,6 +330,7 @@ export function createModel({core, game, work, region, places}) {
   m.step = () => {
     if (g.t - feedT < 0.25 && g.t >= feedT) return;
     feedT = g.t;
+    walk();
     for (const e of m.st.net?.events ?? []) {
       if (!e.text) continue;
       const n = e.node ? m.node(e.node) : null;

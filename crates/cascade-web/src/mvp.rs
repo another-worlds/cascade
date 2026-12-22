@@ -252,6 +252,19 @@ impl MvpWorld {
         self.0.vehicles_array()
     }
 
+    /// The groups' people and shots for smooth drawing (region/squads.rs):
+    /// `[men, 16, shots, 12, events, 12]`, then per man `[group, number, side
+    /// (1 raiders), x, y, z (feet, system), yaw, pitch, pose, health 0..1,
+    /// speed, gun (1 launcher), flags (1 aims, 2 hit now, 4 carries a crate, 8 disarmed),
+    /// seconds since he fell, seat or −1, vehicle or −1]`, per shot `[id, gun
+    /// (0 rifle, 1 rocket, 2 light, 3 heavy), position 3, direction 3, speed,
+    /// side, player's, metres flown]`, per event of the last 1.5 s `[id, kind
+    /// (1 flash, 2 dust, 3 spark, 4 body, 5 blast, 6 wreck, 7 stone), at 3,
+    /// normal 3, gun, side, player's, time]`.
+    pub fn squads(&self) -> Vec<f64> {
+        self.0.squads_array()
+    }
+
     /// The driver's input: throttle −1..1, steer −1..1 (+ right), brake 0..1,
     /// boost 0 or 1, turret yaw and pitch (radians), hand brake 0 or 1, the
     /// gunner's trigger 0 or 1.
