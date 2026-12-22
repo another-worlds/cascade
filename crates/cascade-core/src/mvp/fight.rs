@@ -24,6 +24,7 @@
 //! SC's insurance), both counted (`deaths`).
 use super::World;
 use super::economy::{HAND_REACH, Res};
+use super::impact::{Arms, On, REACH, Trace};
 use super::math::{V3, add, dist, len, mad, norm, scale, sub};
 use super::noise::{hash3, unit};
 use serde::Serialize;
@@ -201,6 +202,9 @@ pub struct Fight {
     pub missions: Vec<Mission>,
     /// The body's eyes (system frame), when the body is on its feet.
     pub body: Option<V3>,
+    /// Where the next hit on the player comes from (taken into its fact).
+    #[serde(skip)]
+    pub hit_from: Option<V3>,
 }
 
 impl Fight {
@@ -411,109 +415,135 @@ impl World {
             return Err("выстрел не из глаз тела".into());
         }
         let now = self.t;
+        // The numbers of the weapon in the hands (its parts, `region/forge.rs`).
+        let gun = self.forge_gun("carbine");
+        let charged = a["charged"].as_bool() == Some(true) && gun.hold > 0.0;
+        let cost = if charged { gun.charge_cost } else { gun.cost };
+        let d = self.forge_spread(&gun, d, u64::from(self.fight.fighter.shots));
         let f = &self.fight.fighter;
         if f.reload_until.is_some() {
             return Err("перезарядка".into());
         }
+        if charged && now + 1e-9 < f.next_shot - gun.every + gun.hold {
+            return Err("катушка ещё копит заряд".into());
+        }
         if now + 1e-9 < f.next_shot {
             return Err("карабин ещё не готов".into());
         }
-        if f.battery < SHOT_COST {
+        if f.battery < cost {
             return Err("батарея пуста: R — перезарядка".into());
         }
         let f = &mut self.fight.fighter;
-        f.battery -= SHOT_COST;
-        f.next_shot = now + CARBINE_EVERY;
+        f.battery -= cost;
+        f.next_shot = now + gun.every;
         f.shots += 1;
         let battery = f.battery;
-        // Trace in the nearest outpost (within range of its origin).
-        let mut end = CARBINE_RANGE;
-        let mut hit: Option<(usize, usize)> = None;
-        let mut on_solid = false;
-        let near = self.fight.outposts.iter().enumerate().find_map(|(i, o)| {
-            let pl = self.places.get(&o.place)?;
-            (dist(pl.frame.origin, p) < 400.0).then_some(i)
-        });
-        if let Some(i) = near {
-            let place = self.fight.outposts[i].place.clone();
-            let pl = self.places.get(&place).cloned().unwrap_or_default();
-            let o = pl.frame.to_local(p);
-            let dl = pl.frame.dir_to_local(d);
-            if let Some(t) = ray_solids(&pl.solids, o, dl, end) {
-                end = t;
-                on_solid = true;
-            }
-            for (k, n) in self.fight.outposts[i].npcs.iter().enumerate() {
-                if n.state == "down" {
-                    continue;
-                }
-                if let Some(t) = ray_capsule(o, dl, n.post, n.height(), NPC_R, end) {
-                    end = t;
-                    hit = Some((i, k));
-                    on_solid = false;
-                }
-            }
-        }
+        // One trace against everything there is (`impact.rs`).
+        let tr = self.shot_trace(p, d, REACH, false);
+        let end = tr.as_ref().map_or(REACH, |t| t.t);
+        let on_solid = tr.as_ref().is_some_and(|t| !matches!(t.on, On::Gunman(..)));
         let to = mad(p, d, end);
+        let hit = match &tr {
+            Some(Trace {
+                on: On::Gunman(i, k),
+                ..
+            }) => Some((*i, *k)),
+            _ => None,
+        };
         self.fact(
             "shot",
             json!({"by": "player", "from": p, "to": to, "npc": hit.map(|(i, k)| self.fight.outposts[i].npcs[k].id.clone()), "solid": on_solid}),
         );
-        // Gunfire is heard.
+        // Gunfire is heard: by the gunmen of an outpost, by the people and the
+        // guards where the shot left and where it landed.
+        let near = self.fight.outposts.iter().position(|o| {
+            self.places
+                .get(&o.place)
+                .is_some_and(|pl| dist(pl.frame.origin, p) < 400.0)
+        });
         if let Some(i) = near {
             self.alert_near(i, p, SHOT_HEARD);
         }
         let mut out = json!({"hit": Value::Null, "to": to, "battery": battery, "solid": on_solid, "distance_m": end});
-        if let Some((i, k)) = hit {
-            self.fight.fighter.hits += 1;
-            let (id, health, down) = {
-                let n = &mut self.fight.outposts[i].npcs[k];
-                n.health = (n.health - CARBINE_DMG).max(0);
-                let down = n.health == 0;
-                if down {
-                    n.state = "down".into();
-                    n.phase.clear();
-                    n.down_t = now;
-                    n.aim = None;
-                }
-                (n.id.clone(), n.health, down)
-            };
-            self.fact(
-                "npc_hit",
-                json!({"npc": id, "damage": CARBINE_DMG, "health": health, "at": to}),
-            );
-            out["hit"] = json!(id);
-            out["health"] = json!(health);
-            out["down"] = json!(down);
-            if down {
-                self.fact("npc_down", json!({"npc": id, "at": to}));
-                self.check_cleared(i);
-            } else {
-                self.alert_npc(i, k, Some(self.fight.outposts[i].npcs[k].post), 0.35);
+        if let Some(tr) = &tr {
+            if hit.is_some() {
+                self.fight.fighter.hits += 1;
             }
+            let n = self.shot_lands(
+                tr,
+                Arms::Carbine,
+                World::bolt_dmg(CARBINE_DMG, end),
+                "player",
+            );
+            out["impact"] = json!(n);
+            out["on"] = json!(tr.on.word());
+            out["mat"] = json!(tr.mat);
+            out["normal"] = json!(tr.normal);
         }
+        if let Some((i, k)) = hit {
+            let n = &self.fight.outposts[i].npcs[k];
+            out["hit"] = json!(n.id);
+            out["health"] = json!(n.health);
+            out["down"] = json!(n.health == 0);
+        }
+        self.shot_reported(p, "стрельба из карабина");
         Ok(out)
+    }
+
+    /// A gunman took `dmg`: down at 0, else he is alert.
+    pub(crate) fn gunman_hit(&mut self, i: usize, k: usize, dmg: i64, at: V3) {
+        let now = self.t;
+        let (id, health, down) = {
+            let n = &mut self.fight.outposts[i].npcs[k];
+            if n.state == "down" {
+                return;
+            }
+            n.health = (n.health - dmg).max(0);
+            let down = n.health == 0;
+            if down {
+                n.state = "down".into();
+                n.phase.clear();
+                n.down_t = now;
+                n.aim = None;
+            }
+            (n.id.clone(), n.health, down)
+        };
+        self.fact(
+            "npc_hit",
+            json!({"npc": id, "damage": dmg, "health": health, "at": at}),
+        );
+        if down {
+            self.fact("npc_down", json!({"npc": id, "at": at}));
+            self.check_cleared(i);
+        } else {
+            let post = self.fight.outposts[i].npcs[k].post;
+            self.alert_npc(i, k, Some(post), 0.35);
+        }
     }
 
     /// `carbine_reload`: a spare battery in, 1.6 s.
     pub(crate) fn a_carbine_reload(&mut self, a: &Value) -> Res<Value> {
         let _ = self.actor_pos(a)?;
         let now = self.t;
+        let gun = self.forge_gun("carbine");
         let f = &mut self.fight.fighter;
         if f.reload_until.is_some() {
             return Err("уже перезаряжается".into());
         }
-        if f.battery >= BATTERY {
+        if f.battery >= gun.battery {
             return Err("батарея полна".into());
         }
         if f.spares <= 0 {
             return Err("запасных батарей нет".into());
         }
         f.spares -= 1;
-        f.reload_until = Some(now + RELOAD_S);
+        f.reload_until = Some(now + gun.reload);
         let spares = f.spares;
-        self.fact("reload", json!({"spares": spares, "until": now + RELOAD_S}));
-        Ok(json!({"spares": spares, "reload_s": RELOAD_S}))
+        self.fact(
+            "reload",
+            json!({"spares": spares, "until": now + gun.reload}),
+        );
+        Ok(json!({"spares": spares, "reload_s": gun.reload}))
     }
 
     // ----- the gunmen -----
@@ -602,14 +632,18 @@ impl World {
     pub(crate) fn fight_tick(&mut self, dt: f64) {
         let now = self.t;
         // The suit and the carbine.
+        let full = match self.fight.fighter.reload_until {
+            Some(u) if now >= u => self.forge_gun("carbine").battery,
+            _ => BATTERY,
+        };
         {
             let f = &mut self.fight.fighter;
             if let Some(u) = f.reload_until
                 && now >= u
             {
                 f.reload_until = None;
-                f.battery = BATTERY;
-                self.fact("reloaded", json!({"battery": BATTERY}));
+                f.battery = full;
+                self.fact("reloaded", json!({"battery": full}));
             }
             let f = &mut self.fight.fighter;
             if f.health < HEALTH && now - f.last_hit_t >= REGEN_AFTER {
@@ -755,6 +789,7 @@ impl World {
                 continue;
             }
             if b.blocked {
+                self.bolt_misses(b.from, b.to, &b.npc);
                 continue;
             }
             let body = self.fight.body;
@@ -765,7 +800,10 @@ impl World {
             let fl = pl.frame.to_local(b.from);
             let cl = pl.frame.to_local(c);
             if dist(c, b.to) <= NPC_HIT_R && self.clear_line(&place, fl, cl) {
+                self.fight.hit_from = Some(b.from);
                 self.player_hit(&b.npc, NPC_DMG, b.to);
+            } else {
+                self.bolt_misses(b.from, b.to, &b.npc);
             }
         }
         if self.fight.fighter.deaths != deaths {
@@ -807,7 +845,7 @@ impl World {
         );
     }
 
-    fn player_hit(&mut self, npc: &str, dmg: i64, at: V3) {
+    pub(crate) fn player_hit(&mut self, npc: &str, dmg: i64, at: V3) {
         let now = self.t;
         let f = &mut self.fight.fighter;
         let a = f.armour.min(dmg);
@@ -816,9 +854,10 @@ impl World {
         f.last_hit_t = now;
         f.regen = 0.0;
         let (health, armour) = (f.health, f.armour);
+        let from = self.fight.hit_from.take();
         self.fact(
             "player_hit",
-            json!({"npc": npc, "damage": dmg, "armour": armour, "health": health, "at": at}),
+            json!({"npc": npc, "damage": dmg, "armour": armour, "health": health, "at": at, "from": from}),
         );
         if health == 0 {
             self.player_dies(npc);
@@ -834,6 +873,7 @@ impl World {
             ..Fighter::default()
         };
         self.fight.body = None;
+        self.fleet_player_out();
         for o in self.fight.outposts.iter_mut() {
             o.bolts.clear();
             o.alarm = false;
@@ -866,10 +906,16 @@ impl World {
                 }
             }
         }
-        let spawn = self.places.get(wake).map(|p| p.frame.to_system(p.spawn));
+        let mut spawn = self.places.get(wake).map(|p| p.frame.to_system(p.spawn));
+        // A bed of the district, when there is one (EX-4: a death ends in a bed).
+        let bed = self.region_wake();
+        if let Some((_, _, at)) = &bed {
+            spawn = Some(*at);
+        }
+        let bed = bed.map(|(place, spot, _)| json!({"place": place, "spot": spot}));
         self.fact(
             "death",
-            json!({"deaths": deaths, "wake": wake, "spawn": spawn, "ship_claimed": claimed}),
+            json!({"deaths": deaths, "wake": wake, "spawn": spawn, "bed": bed, "ship_claimed": claimed}),
         );
     }
 
@@ -902,7 +948,7 @@ impl World {
             })
             .collect();
         json!({"t": now, "fighter": self.fight.fighter, "missions": self.fight.missions,
-               "outposts": outposts, "body": self.fight.body})
+               "outposts": outposts, "body": self.fight.body, "guard": self.guard_json()})
     }
 }
 

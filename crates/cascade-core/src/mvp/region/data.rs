@@ -116,6 +116,8 @@ pub struct AmbushDef {
 #[serde(default)]
 pub struct TrafficDef {
     pub trucks: usize,
+    /// How many of them are water tankers (the first ones).
+    pub tankers: usize,
     pub truck_units: i64,
     pub speed: f64,
     pub load_s_per_unit: f64,

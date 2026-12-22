@@ -12,8 +12,10 @@
 // consoles, numbers painted on floors and walls.
 import * as THREE from 'three';
 import {buildOutpostExtras} from './outpost.mjs';
-import {buildLorville, lvLamp} from './lorville.mjs';
+import {buildLorville, buildWalk, lvLamp} from './lorville.mjs';
 import {buildDock} from './dock.mjs';
+import {buildMasses} from './masses.mjs';
+import {model} from './models.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const R_P = 1_000_000;
@@ -210,7 +212,7 @@ const STYLE = {
   frame: () => STYLE.truss(),
   box: () => STYLE.hullw(),
   ring: null, // drawn as a torus, the chords are only colliders
-  district: (place) => facadeMaterial('district:' + place.id, {color: 0x585e66, winW: 4, floorH: 4, mull: 0.14, sill: 0.3, head: 0.78, lit: 0.4, minH: 3.5, seam: 0.2, seamU: 4, seamV: 4, outer: place.outer, glass: 0x1c2a36, litColor: 0xffe2c0, litInt: 1.8, litMin: 0.35, roof: 0x3a3f46, band: [-14, 0, 1, 0], bandColor: 0x2c3036, metal: 0.25}),
+  district: (place) => facadeMaterial('district:' + place.id, {color: 0x4b4f55, windows: false, seam: 0.2, seamU: 4, seamV: 4, outer: place.outer, roof: 0x3a3f46, metal: 0.1, rough: 0.8}),
   spine: () => STYLE.hullg(),
   arm: () => facadeMaterial('arm', {color: 0x4a5058, windows: false, seam: 0.3, seamU: 4, seamV: 4, band: [9, 12, 1, 0], bandColor: C.orange, metal: 0.4}),
   arm_head: () => facadeMaterial('arm_head', {color: 0xc9ced3, winW: 3, floorH: 5, mull: 0.2, sill: 0.3, head: 0.7, lit: 0.8, minH: 14, seam: 0.15, seamU: 4, seamV: 4, band: [0, 4, 1, 0], bandColor: C.orange, litColor: 0xdff1ff, litMin: 0.6}),
@@ -349,7 +351,7 @@ export function icon(g, kind, x, y, s, color) {
 
 const KIND_RU = {contracts: 'Контракты', cargo: 'Груз', shop: 'Магазин', refinery: 'Переработка', bench: 'Верстак', repair: 'Ремонт', rent: 'Аренда', dispatch: 'Диспетчер',
   // The moon's district (src/region/).
-  market: 'Рынок', jobs: 'Работа', vend: 'Вода и еда', garage: 'Гараж', forge: 'Мастерская', law: 'Закон', prison: 'Каторга', plant: 'Пульт'};
+  market: 'Рынок', jobs: 'Работа', vend: 'Вода и еда', garage: 'Гараж', forge: 'Мастерская', law: 'Закон', prison: 'Каторга', registry: 'Реестр', plant: 'Пульт'};
 const KIND_LINES = {
   contracts: ['Доставка · добыча', 'Ремонт · сборка'],
   cargo: ['Груз — на жёлтый', 'квадрат платформы'],
@@ -523,7 +525,6 @@ export function wallDecal(tex, pos, facing, w, h, opts = {}) {
   return m;
 }
 
-const DOCK_FLOORS = new Set(['station_d1_floor', 'station_gangway', 'station_d1_gallery']);
 
 // ---------- the builder ----------
 
@@ -585,8 +586,8 @@ export function buildPlace(placeId, data) {
     if (placeId === 'city') continue; // the walk draws its own floors (kit.mjs)
     if (placeId === 'settlement' && f.id === 'settlement_town') continue;
     if (placeId === 'outpost' && f.id !== 'outpost_apron') continue; // the rooms draw their own floors; the field is the ground
-    // Berth Д1 draws its own deck, glass walkway and gallery floor (dock.mjs).
-    if (placeId === 'station' && DOCK_FLOORS.has(f.id)) continue;
+    // A `…_floor` is drawn by the room's own model (kit.mjs).
+    if (f.id?.endsWith('_floor')) continue;
     detailBatch.box('floor:deck', deckMat, [f.min[0], f.y - 0.04, f.min[1]], [f.max[0], f.y + 0.012, f.max[1]]);
     void w; void d;
   }
@@ -595,8 +596,11 @@ export function buildPlace(placeId, data) {
   for (const p of place.pads ?? []) {
     anchors.pads.push({id: p.id, name: p.name, number: p.number, center: p.center.slice(), size: p.size.slice(), hangar: p.hangar ?? null});
     colliders.push({type: 'floor', min: [p.center[0] - p.size[0] / 2, p.center[2] - p.size[1] / 2], max: [p.center[0] + p.size[0] / 2, p.center[2] + p.size[1] / 2], y: p.center[1], id: p.id});
-    batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
-    group.add(floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]));
+    if (!p.hangar) batch.box('padplate', std('padplate', 0x4f565e, 0.85, 0.1), [p.center[0] - p.size[0] / 2 - 1, p.center[1] - 0.06, p.center[2] - p.size[1] / 2 - 1], [p.center[0] + p.size[0] / 2 + 1, p.center[1] + 0.02, p.center[2] + p.size[1] / 2 + 1]);
+    const paint = floorDecal(padTexture(p), p.center[0], p.center[1] + 0.03, p.center[2], p.size[0], p.size[1]);
+    // On a hangar's floor the light is baked, the paint has a brightness of its own.
+    if (p.hangar) paint.material = new THREE.MeshBasicMaterial({map: paint.material.map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: new THREE.Color(0.34, 0.34, 0.33)});
+    group.add(paint);
     // Edge lights every 4 m round an open pad (a berth with a dispatcher has its own, dock.mjs).
     if (p.open && !p.dock) {
       const hx = p.size[0] / 2 + 0.6, hz = p.size[1] / 2 + 0.6;
@@ -638,14 +642,10 @@ export function buildPlace(placeId, data) {
     // The hangar number, painted large above the gate (outside) and on the back wall (inside).
     const num = h.label ?? String(h.n);
     group.add(wallDecal(numberTexture(num), [cx + gw / 2 + 6, y0 + 8, zFront], [0, 0, 1], 7, 7));
-    group.add(wallDecal(numberTexture(num, '#1d2024'), [cx, y0 + 9, cz - h.size[1] / 2 + 1.5], [0, 0, 1], 9, 9));
+    // Inside, on the plate of the hangar's model (models/make_bay.py).
+    const numTex = numberTexture(num);
+    group.add(wallDecal(numTex, [cx - 0.9, y0 + 9.8, cz - h.size[1] / 2 + 2.82], [0, 0, 1], 5, 5, {emissive: new THREE.Color(0xffffff), emissiveMap: numTex, emissiveIntensity: 0.45}));
     group.add(wallDecal(signTexture(h.name.toUpperCase(), false, 10, 1.4), [cx - gw / 2 - 6, y0 + 9, zFront], [0, 0, 1], 9, 1.3));
-    // Light strips under the roof.
-    for (let i = -2; i <= 2; i++) {
-      batch.box('strip', glow('strip', C.lampCold, 1.6), [cx + i * 9 - 0.35, y0 + h.size[2] - 0.35, cz - h.size[1] / 2 + 4], [cx + i * 9 + 0.35, y0 + h.size[2] - 0.15, cz + h.size[1] / 2 - 4]);
-    }
-    // A floor stripe at the gate line.
-    detail.add(floorDecal(hz, cx, y0 + 0.025, zFront - 2.2, gw, 0.6));
   }
 
   // --- rooms: ceiling lights ---
@@ -702,7 +702,7 @@ export function buildPlace(placeId, data) {
       const side = [f[2], -f[0]];
       const extF = (Math.abs(f[0]) > 0.5 ? pw : pd) / 2, extS = (Math.abs(f[0]) > 0.5 ? pd : pw) / 2;
       const cpos = [t.pos[0] + f[0] * (extF + 0.7) + side[0] * (extS - 0.4), y, t.pos[2] + f[2] * (extF + 0.7) + side[1] * (extS - 0.4)];
-      const screen = consoleAt(detail, detailBatch, t, [cpos[0], y + 1.25, cpos[2]], yaw, false);
+      const screen = consoleAt(detail, t, [cpos[0], y + 1.25, cpos[2]], yaw, false);
       colliders.push({type: 'box', min: [cpos[0] - 0.35, y, cpos[2] - 0.35], max: [cpos[0] + 0.35, y + 1.2, cpos[2] + 0.35], id: t.id + '_post'});
       const kiosk = kioskAt(detail, colliders, t, {pos: [cpos[0], y + 1.25, cpos[2]], floor: y, f, onWall: false});
       kiosks.push(kiosk);
@@ -712,7 +712,7 @@ export function buildPlace(placeId, data) {
     // Wall-mounted if a solid stands right behind the screen.
     const behind = [t.pos[0] - f[0] * 0.45, t.pos[1], t.pos[2] - f[2] * 0.45];
     const onWall = (place.solids ?? []).some((s) => behind.every((v, i) => v >= s.min[i] - 0.01 && v <= s.max[i] + 0.01));
-    const screen = consoleAt(detail, detailBatch, t, t.pos, yaw, onWall);
+    const screen = consoleAt(detail, t, t.pos, yaw, onWall);
     if (!onWall) {
       const p = [t.pos[0] - f[0] * 0.25, t.pos[2] - f[2] * 0.25];
       colliders.push({type: 'box', min: [p[0] - 0.4, t.pos[1] - 1.3, p[1] - 0.4], max: [p[0] + 0.4, t.pos[1] - 0.1, p[1] + 0.4], id: t.id + '_console'});
@@ -738,6 +738,7 @@ export function buildPlace(placeId, data) {
     const dk = (place.decor ?? []).find((d) => d.kind === 'dock');
     if (dk) buildDock(place, dk, {group, detail, batch, detailBatch, colliders, animated, uTime: placeUniforms.uTime});
   }
+  if (placeId !== 'city') for (const d of place.decor ?? []) buildWalk(d, group, detail, animated, anchors);
   if (placeId === 'belt_station') buildBeltExtras(place, group, batch, animated);
   if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
   if (placeId === 'outpost') anchors.outpost = buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders, animated});
@@ -832,7 +833,7 @@ export function buildPlace(placeId, data) {
     if (cameraLocal) {
       let best = null, bd = 30;
       for (const k of kiosks) { const d = Math.hypot(k.light[0] - cameraLocal[0], k.light[1] - cameraLocal[1], k.light[2] - cameraLocal[2]); if (d < bd) { bd = d; best = k; } }
-      if (best) { kioskLight.position.set(...best.light); kioskLight.intensity = 7; } else kioskLight.intensity = 0;
+      if (best) { kioskLight.position.set(...best.light); kioskLight.intensity = 3.2; } else kioskLight.intensity = 0;
     }
     if (cameraLocal) {
       const d = Math.hypot(cameraLocal[0], cameraLocal[1], cameraLocal[2]);
@@ -926,6 +927,12 @@ function waysignTarget(group, d, w, h) {
 
 // ---------- kiosks: terminals you find from across a hall (Alex, 2026-12-22) ----------
 
+/** A part of the items' file at a point of its holder; the accent in the kind's colour, the lamp glowing. */
+function itemPart(name, kind) {
+  const {parts} = model('items', {accent: glow('accent:' + kind, kind === 'cargo' ? C.yellow : C.orange, 1.3), lamp: glow('kiosk-lamp', C.lampCold, 2.6)});
+  return parts[name];
+}
+
 /** Kiosk height, m; the name on its sign: letters of SIGN_EM m (18.6 px at 25 m on a 1080-line frame at 75°). */
 export const KIOSK_H = 2.2;
 export const SIGN_EM = 0.66;
@@ -960,10 +967,10 @@ function headerSign(kind) {
 }
 
 /**
- * A kiosk round a terminal's screen: a graphite housing 2.2 m tall behind the
- * screen (on a wall it stands against the wall), glowing side strips in the
- * accent colour, a lamp hood over the screen with a lit underside, and the
- * lit name sign with the kind's pictogram on top. `boardTop`: the terminal
+ * A kiosk round a terminal's screen (models/make_items.py): a cabinet 2.2 m
+ * tall behind the screen (on a wall it stands against the wall), light lines
+ * in the accent colour in its side posts, a hood with a lamp over the screen,
+ * and the lit name sign with the kind's pictogram on top. `boardTop`: the terminal
  * stands at a big board kiosk already; the sign goes on its roof. Returns
  * {light (the lamp's point, place frame), sign: {center, w, h, facing}}.
  */
@@ -973,20 +980,14 @@ export function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = 
   holder.position.set(pos[0], floor, pos[2]);
   holder.rotation.y = yaw;
   holder.name = `kiosk:${t.id}`;
-  const accent = glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3);
   const graphite = std('graphite', C.graphite, 0.45, 0.4);
-  const warm = std('warm', C.warm, 0.35, 0.8);
   // Local frame: +z toward the reader, the screen at (0, pos.y − floor, 0).
   const back = onWall ? -0.5 : -0.62, front = onWall ? -0.045 : -0.27;
   const box = (mat, c, sz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...sz), mat); m.position.set(...c); holder.add(m); return m; };
   const local = [];
   if (boardTop == null) {
-    box(graphite, [0, KIOSK_H / 2, (front + back) / 2], [1.1, KIOSK_H, front - back]);
+    holder.add(itemPart(onWall ? 'kiosk_wall' : 'kiosk', t.kind));
     local.push([[-0.55, 0, back], [0.55, KIOSK_H, front]]);
-    for (const sx of [-1, 1]) box(accent, [sx * 0.565, KIOSK_H / 2 + 0.05, front - 0.02], [0.03, KIOSK_H - 0.4, 0.04]);
-    // The hood over the screen, its underside a lamp.
-    box(warm, [0, KIOSK_H + 0.04, front + 0.14 - 0.1], [1.22, 0.08, 0.38]);
-    box(glow('kiosk-lamp', C.lampCold, 2.6), [0, KIOSK_H - 0.005, front + 0.1], [1.0, 0.015, 0.2]);
   }
   const sign = headerSign(t.kind);
   const base = boardTop != null ? boardTop - floor + 0.1 : KIOSK_H + 0.14;
@@ -1007,44 +1008,26 @@ export function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = 
     const ps = [toPlace(a), toPlace([b[0], a[1], a[2]]), toPlace([a[0], a[1], b[2]]), toPlace(b)];
     colliders.push({type: 'box', min: [Math.min(...ps.map((p) => p[0])), floor, Math.min(...ps.map((p) => p[2]))], max: [Math.max(...ps.map((p) => p[0])), floor + KIOSK_H, Math.max(...ps.map((p) => p[2]))], id: t.id + '_kiosk'});
   }
-  const light = toPlace([0, boardTop != null ? base + sh + 0.3 : KIOSK_H - 0.25, front + 0.95]);
+  const light = toPlace([0, boardTop != null ? base + sh + 0.3 : KIOSK_H - 0.2, front + 0.6]);
   return {light, sign: {center: toPlace([0, base + sh / 2, front]), w: sw, h: sh, em: SIGN_EM, facing: f.slice(), name: sign.name}};
 }
 
-/** A console: a slim graphite pedestal with a tilted screen, or a framed screen on a wall. Returns the screen's anchor. */
-export function consoleAt(group, batch, t, pos, yaw, onWall) {
+/** A terminal's screen in its housing with a shelf of keys, tilted on a free post, upright on a wall. Returns the screen's anchor. */
+export function consoleAt(group, t, pos, yaw, onWall) {
   const tex = screenTexture(t);
   const sw = 0.6, sh = 0.375;
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.08, sh + 0.08, 0.06), std('graphite', C.graphite, 0.45, 0.4));
   const holder = new THREE.Group();
   holder.position.set(...pos);
   holder.rotation.y = yaw;
   const tilt = onWall ? 0 : -0.3;
   const head = new THREE.Group();
   head.rotation.x = tilt;
-  head.add(frame);
+  head.add(itemPart(onWall ? 'head_wall' : 'head', t.kind));
   scr.position.z = 0.032;
   head.add(scr);
   holder.add(head);
-  if (!onWall) {
-    // Pedestal from the floor to the screen.
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.34, pos[1] - (pos[1] - 1.3), 0.26), std('graphite', C.graphite, 0.45, 0.4));
-    ped.position.set(0, -0.68, -0.12);
-    holder.add(ped);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), std('warm', C.warm, 0.35, 0.8));
-    foot.position.set(0, -1.27, -0.1);
-    holder.add(foot);
-    const accent = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.025, 0.02), glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3));
-    accent.position.set(0, -sh / 2 - 0.06, 0.03);
-    head.add(accent);
-  } else {
-    const accent = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.08, 0.025, 0.03), glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3));
-    accent.position.set(0, -sh / 2 - 0.07, 0.02);
-    head.add(accent);
-  }
   group.add(holder);
-  void batch;
   const n = [Math.sin(yaw) * Math.cos(tilt), -Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)];
   return {center: [pos[0] + n[0] * 0.035, pos[1] + n[1] * 0.035, pos[2] + n[2] * 0.035], normal: n, size: [sw, sh]};
 }
@@ -1180,14 +1163,8 @@ function buildStationExtras(place, group, batch, animated) {
   for (const s of place.solids ?? []) {
     if (s.kind === 'bridge') batch.box('stationline', lineMat, [s.min[0] - 0.5, s.min[1] - 0.6, s.min[2]], [s.max[0] + 0.5, s.min[1] - 0.1, s.max[2]]);
   }
-  // Pilasters and a light cornice give the district's face a rhythm.
-  const pil = std('pilaster', 0x8a6a4c, 0.4, 0.6);
-  for (let x = -296; x <= 296; x += 24) {
-    if ([-172, -92, 92, 172].some((c) => Math.abs(x - c) < 17) || Math.abs(x) < 3 || Math.abs(x - 32) < 3 || Math.abs(x + 34) < 3) continue;
-    batch.box('pilaster', pil, [x - 0.5, 0, -60], [x + 0.5, 24, -59.4]);
-  }
-  batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 22.6, -59.4], [300, 23.2, -59.0]);
-  batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 0.0, -40.0], [300, 0.12, -39.8]);
+  // The district's face, the pods and the far group are models (models/make_station.py).
+  for (const [a, b] of [[-300, -34], [34, 300]]) batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [a, 0.0, -40.0], [b, 0.12, -39.8]);
   // The deck's outer edge: a lit kerb under the railing, so the drop reads.
   batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [25.6, -0.4, -24], [26.05, -0.1, 26]);
   batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [-26.05, -0.4, -24], [-25.6, -0.1, 26]);
@@ -1205,6 +1182,7 @@ function buildStationExtras(place, group, batch, animated) {
   // The gangway is Д1's glass walkway (dock.mjs).
   for (const d of place.decor ?? []) {
     if (d.kind === 'ring') group.add(ringMesh(d));
+    if (d.kind === 'masses') buildMasses(d, group);
     if (d.kind === 'stencils') group.add(stencilMesh(d.list));
   }
   void animated;
@@ -1501,8 +1479,8 @@ export function mergeStatic(root, name) {
     if (Array.isArray(m) || m.map || m.transparent || m.isShaderMaterial || !o.geometry.index) return;
     for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.keep) return;
     const attrs = Object.keys(o.geometry.attributes).sort().join(',');
-    if (attrs !== 'normal,position,uv') return;
-    const key = m.uuid;
+    if (attrs !== 'normal,position,uv' && attrs !== 'color,normal,position') return;
+    const key = m.uuid + attrs;
     if (!sets.has(key)) sets.set(key, {mat: m, geos: []});
     const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     sets.get(key).geos.push(g);

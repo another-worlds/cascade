@@ -43,13 +43,13 @@ export function createGround(R) {
     return f;
   }
 
-  /** The place whose frame a system point belongs to on foot, or null. */
+  /** The place whose frame a system point belongs to on foot, or null: the smallest one round it (the hostel stands inside the settlement). */
   function placeAt(p, margin = 0) {
-    let best = null, bd = Infinity;
+    let best = null;
     for (const n of near) {
+      if (best && n.r >= best.r) continue;
       const l = n.frame.toLocal(p);
-      const d = Math.hypot(l[0], l[2]);
-      if (d < n.r + margin && Math.abs(l[1]) < 400 && d - n.r < bd) { bd = d - n.r; best = n; }
+      if (Math.hypot(l[0], l[2]) < n.r + margin && Math.abs(l[1]) < 400) best = n;
     }
     return best;
   }
@@ -76,10 +76,12 @@ export function createGround(R) {
       if (cur.kind === 'place') {
         const n = near.find((x) => x.frame === cur);
         if (!n) return null;
-        const l = cur.toLocal(feet);
-        if (Math.hypot(l[0], l[2]) < n.r) return null;
-        const other = placeAt(feet, -INNER);
-        return other && other !== n ? other.frame : lay(feet);
+        const l = cur.toLocal(feet), inside = Math.hypot(l[0], l[2]) < n.r;
+        // Out of a small place into the one round it, or from that into a smaller one.
+        const other = placeAt(feet, -1);
+        if (inside) return other && other.r < n.r ? other.frame : null;
+        const next = other ?? placeAt(feet, -INNER);
+        return next && next !== n ? next.frame : lay(feet);
       }
       const p = placeAt(feet, -INNER);
       if (p) return p.frame;

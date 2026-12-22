@@ -245,6 +245,7 @@ export function createFight(W) {
     const to = r.to;
     const d = dist(muzzleSys, to);
     addBolt('player', muzzleSys, to, g.t, g.t + d / BOLT_VIS, {hit: r.hit, solid: r.solid});
+    W.impacts?.shot(r, d / BOLT_VIS); // sparks, dust and the mark (cockpit/impacts.mjs)
     F.log.push({t: +g.t.toFixed(2), hit: r.hit ?? null, d: +r.distance_m.toFixed(1), battery: r.battery});
     if (F.log.length > 200) F.log.shift();
     W.sfx?.('carbine', {gain: 0.8});
@@ -430,7 +431,7 @@ export function createFight(W) {
       // An unblocked gunman's bolt flies on past its aim for a while.
       const over = b.kind === 'npc' && !b.blocked ? 1.6 : 1;
       if (k >= over || k < -0.5) {
-        if (b.kind === 'player' || b.blocked) {
+        if (!W.impacts && (b.kind === 'player' || b.blocked)) {
           const c = b.kind === 'player' ? new THREE.Color(0x9ff4ff) : new THREE.Color(1, 0.45, 0.2);
           if (!(b.kind === 'player' && b.hit)) addFlash(b.to, c, b.kind === 'player' ? 0.7 : 1.0, 0.22, 5);
           if (b.kind === 'player' && !b.hit) W.sfx?.('impact', {gain: 0.4, at: b.to});

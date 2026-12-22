@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import {sub, add, dot, dist, norm, cross, mad} from '../game/math.mjs';
 import {createPanel, COL} from '../ui/panel.mjs';
 
-export const REGION_KINDS = new Set(['market', 'jobs', 'vend', 'garage', 'forge', 'law', 'prison', 'plant']);
+export const REGION_KINDS = new Set(['market', 'jobs', 'vend', 'garage', 'forge', 'law', 'prison', 'registry', 'plant']);
 /** The canvas of a district screen; its physical size comes from the kiosk (1.28 × 0.8 m). */
 export const SCREEN_PX = [1280, 800];
 
@@ -132,6 +132,8 @@ export function createScreens(R) {
       const s = sys(t);
       return add(add(s.c, s.x.map((v) => v * (p[0] / t.panel.w - 0.5) * t.size[0])), s.y.map((v) => v * (0.5 - p[1] / t.panel.h) * t.size[1]));
     },
+    /** The system point of a pixel of a terminal's panel. */
+    pointAt(id, x, y) { const t = byId[id], s = t && sys(t); return s && add(add(s.c, s.x.map((v) => v * (x / t.panel.w - 0.5) * t.size[0])), s.y.map((v) => v * (0.5 - y / t.panel.h) * t.size[1])); },
     /** What a terminal shows now: the texts of its buttons. */
     buttons(id) { const t = byId[id]; if (!t) return null; draw(t, null); return t.panel.hots.map((x) => String(x.hint ?? x.id)); },
   };

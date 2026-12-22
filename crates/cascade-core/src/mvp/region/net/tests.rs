@@ -1,0 +1,402 @@
+use super::super::super::World;
+use super::super::super::economy::Loc;
+use super::super::super::math::V3;
+use super::*;
+use std::time::Instant;
+
+/// The world's clock for `s` seconds: the vehicles, the network, the stories.
+fn run(w: &mut World, s: f64, dt: f64, mut each: impl FnMut(&mut World)) {
+    for _ in 0..(s / dt).round() as usize {
+        w.t += dt;
+        w.vehicle_tick(dt);
+        w.net_tick(dt);
+        w.story_tick(dt);
+        each(w);
+    }
+}
+
+fn eyes(w: &mut World, p: V3, mode: f64) {
+    w.set_person(&[p[0], p[1], p[2], mode, 0.0, 0.0, 0.0]);
+}
+
+/// In front of the bed of the hostel: far from every road.
+fn at_home(w: &mut World) {
+    let p = w
+        .places
+        .get("settlement")
+        .unwrap()
+        .frame
+        .to_system([-46.0, 1.7, 330.0]);
+    eyes(w, p, 0.0);
+}
+
+fn sane(w: &World) {
+    let net = &w.region.net;
+    for (g, id) in net.goods.iter().enumerate() {
+        assert_eq!(net.leak(g), 0, "the balance of {id} at {}", w.t);
+        for (i, n) in net.nodes.iter().enumerate() {
+            assert!(n.stock[g] >= 0, "{} {id}", n.id);
+            assert!(
+                n.stock[g] <= n.cap[g] + 14 * U || n.cap[g] == 0,
+                "{} {id}: {} of {}",
+                n.id,
+                n.stock[g],
+                n.cap[g]
+            );
+            if n.cap[g] > 0 {
+                let (p, b) = (net.price(i, g), net.base[g]);
+                let way = 8 + b / 8;
+                assert!(p >= 1 && p * 2 >= b - 2 * way - 1, "{} {id}: {p}", n.id);
+                assert!(p * 2 <= b * 3 + 2 * way + 1, "{} {id}: {p}", n.id);
+                assert!(net.ask(i, g, 0) > net.bid(i, g, 0));
+            }
+        }
+    }
+}
+
+fn print(w: &World) {
+    let net = &w.region.net;
+    for n in &net.nodes {
+        let s: Vec<String> = (0..net.goods.len())
+            .filter(|g| n.cap[*g] > 0)
+            .map(|g| {
+                format!(
+                    "{} {:.1}/{}",
+                    net.goods[g],
+                    n.stock[g] as f64 / 1000.0,
+                    n.cap[g] / 1000
+                )
+            })
+            .collect();
+        let l: Vec<String> = n
+            .lines
+            .iter()
+            .map(|l| format!("{} {} {:.2}", l.id, l.state.id(), l.load))
+            .collect();
+        println!("{:10} {} | {}", n.id, s.join(", "), l.join(", "));
+    }
+    let trips: Vec<u32> = net.trucks.iter().map(|t| t.trips).collect();
+    println!("trips {trips:?}, in the last hour {}", net.trips.len());
+    for t in &net.trucks {
+        print!(
+            "{}:{:?}@{}>{} ",
+            t.id, t.phase, net.nodes[t.at].id, net.nodes[t.goal].id
+        );
+    }
+    println!();
+}
+
+#[test]
+fn the_hours_before_the_day_are_quick_and_leave_trucks_on_the_roads() {
+    let w = World::new(1);
+    let t = Instant::now();
+    let net = Net::new(1, &w.region);
+    let ms = t.elapsed().as_millis();
+    println!("the network's morning took {ms} ms");
+    assert!(ms < 400, "{ms} ms (a debug build)");
+    let on_road = net
+        .trucks
+        .iter()
+        .filter(|t| matches!(t.phase, Phase::ToLoad | Phase::ToDrop | Phase::ToRest))
+        .count();
+    assert_eq!(net.trucks.len(), 12);
+    assert!(on_road >= 2, "{on_road} trucks are under way");
+    assert!(net.trips.len() > 20, "{} trips", net.trips.len());
+    assert_eq!(net.trucks.iter().filter(|t| t.tank).count(), 4);
+}
+
+#[test]
+fn goods_are_conserved_and_prices_stay_in_bounds_for_three_hours() {
+    let mut w = World::new(1);
+    // Nobody looks: the trips are timers.
+    w.net_machine("icework", "icework_pump", true);
+    for k in 0..(3 * 3600) {
+        w.t += 1.0;
+        w.net_tick(1.0);
+        if k % 600 == 0 {
+            sane(&w);
+        }
+    }
+    sane(&w);
+    print(&w);
+    let net = &w.region.net;
+    // The pump runs: water comes to everybody.
+    for id in ["settlement", "hub", "farm", "garrison", "camp", "works"] {
+        assert!(w.net_stock(id, "water") >= 1.0, "{id}: no water");
+    }
+    assert!(net.trucks.iter().all(|t| t.trips > 4), "every truck works");
+}
+
+#[test]
+fn real_trucks_drive_load_and_unload_for_three_hours() {
+    let mut w = World::new(1);
+    w.net_machine("icework", "icework_pump", true);
+    at_home(&mut w);
+    let mut n = 0;
+    run(&mut w, 3.0 * 3600.0, 0.5, |w| {
+        n += 1;
+        if n % 1200 == 0 {
+            sane(w);
+        }
+    });
+    sane(&w);
+    print(&w);
+    let net = &w.region.net;
+    assert!(net.placed);
+    let trips: u32 = net.trucks.iter().map(|t| t.trips).sum();
+    assert!(trips > 170, "{trips} trips in three hours");
+    assert!(net.trucks.iter().all(|t| t.trips > 3), "every truck works");
+    for id in ["settlement", "hub", "farm", "garrison", "camp", "works"] {
+        assert!(w.net_stock(id, "water") >= 1.0, "{id}: no water");
+    }
+    assert!(w.region.net.nodes.iter().all(|n| n.docks.len() <= 8));
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn without_the_player_the_taps_stay_dry_for_over_an_hour() {
+    let mut w = World::new(1);
+    at_home(&mut w);
+    assert!(w.tap_runs("hostel").is_err());
+    assert!(
+        w.vend_price("settlement", "bottle") >= 9,
+        "a dry tap makes the bottles dear"
+    );
+    run(&mut w, 70.0 * 60.0, 0.5, |w| {
+        assert!(w.tap_runs("hostel").is_err(), "water at {}", w.t);
+    });
+    assert!(
+        w.net_stock("settlement", "water") > 1.0,
+        "the vend still has some"
+    );
+    sane(&w);
+}
+
+/// Stand a vehicle in a dock and take the wheel.
+fn dock(w: &mut World, car: &str, node: &str, dock: &str) -> usize {
+    let i = w.fleet_index(car).unwrap();
+    let n = w.region.net.index(node).unwrap();
+    let d = w.region.net.nodes[n]
+        .docks
+        .iter()
+        .position(|d| d.id == dock || (dock.is_empty() && d.taken.is_none()))
+        .unwrap();
+    let (p, yaw) = {
+        let q = &w.region.net.nodes[n].docks[d];
+        (q.pos, q.yaw)
+    };
+    w.region.fleet.cars[i].rented = true;
+    w.region.fleet.cars[i].locked = false;
+    w.fleet_place(i, p[0], p[1], yaw);
+    let eye = w.region.fleet.cars[i].to_system([-0.6, 2.4, -3.0]);
+    eyes(w, eye, 2.0);
+    i
+}
+
+#[test]
+fn six_tanks_of_water_open_the_taps_and_the_network_goes_on() {
+    // The player may mend the pump early or late in the evening.
+    for minutes in [10.0, 30.0, 55.0] {
+        the_water_comes_home(minutes);
+    }
+}
+
+fn the_water_comes_home(minutes: f64) {
+    let mut w = World::new(1);
+    at_home(&mut w);
+    w.story_begin("water").unwrap();
+    w.story_done("take:water");
+    // So long the player plays before the pump runs again.
+    run(&mut w, minutes * 60.0, 0.5, |_| {});
+    dock(&mut w, "v_truck1", "icework", "dock_1");
+    run(&mut w, 40.0, 0.1, |_| {});
+    assert_eq!(
+        w.region.net.trade.ops.len(),
+        0,
+        "the pump stands: nothing pours"
+    );
+    w.net_machine("icework", "icework_pump", true);
+    run(&mut w, 40.0, 0.1, |_| {});
+    let i = w.fleet_index("v_truck1").unwrap();
+    assert_eq!(
+        w.fleet_cells(i).iter().flatten().count(),
+        6,
+        "six tanks aboard"
+    );
+    assert!(
+        w.region.story.runs[w.region.story.index("water").unwrap()]
+            .keys
+            .contains("water_loaded")
+    );
+    sane(&w);
+    // The way home takes eight minutes; the dock takes the water by itself.
+    run(&mut w, 480.0, 0.5, |_| {});
+    dock(&mut w, "v_truck1", "settlement", "dock_2");
+    run(&mut w, 30.0, 0.1, |_| {});
+    assert!(
+        w.region.story.runs[w.region.story.index("water").unwrap()]
+            .keys
+            .contains("water_home")
+    );
+    assert!(w.tap_runs("hostel").is_ok());
+    let vend = w.vend_price("settlement", "bottle");
+    assert_eq!(vend, 6, "the usual price of a bottle is back");
+    // It lasts for twenty minutes without another drop, and the network's
+    // tankers bring more.
+    at_home(&mut w);
+    let n = w.region.net.index("settlement").unwrap();
+    let dry = {
+        let node = &w.region.net.nodes[n];
+        let g = w.region.net.water;
+        (node.stock[g] as f64 - TAP_MIN * node.cap[g] as f64) / (node.uses[g] * 60.0)
+    };
+    assert!(dry >= 20.0, "the water is enough for {dry:.1} minutes");
+    run(&mut w, 3600.0, 0.5, |w| {
+        assert!(w.tap_runs("hostel").is_ok(), "dry again at {}", w.t);
+    });
+    sane(&w);
+    print(&w);
+}
+
+#[test]
+fn the_player_buys_loads_and_sells_crates() {
+    let mut w = World::new(1);
+    at_home(&mut w);
+    run(&mut w, 1.0, 0.1, |_| {});
+    let r = w.act(&json!({"kind": "debug_setup", "scenario": "trade", "stage": "market"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let (_, term, at) = w
+        .places
+        .terminals_of("market")
+        .into_iter()
+        .find(|x| x.0 == "hub")
+        .unwrap();
+    println!("{}", term.id);
+    eyes(&mut w, at, 0.0);
+    let act = |w: &mut World, mut a: Value| {
+        a["actor_pos"] = json!(at);
+        w.act(&a)
+    };
+    let before = w.econ.accounts["player"];
+    let stock = w.net_stock("hub", "parts");
+    let r = act(
+        &mut w,
+        json!({"kind": "net_buy", "good": "parts", "units": 3, "load": true}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["car"], 3);
+    assert!((w.net_stock("hub", "parts") - stock + 3.0).abs() < 1e-9);
+    assert_eq!(
+        w.econ.accounts["player"],
+        before - r["credits"].as_i64().unwrap()
+    );
+    let r = act(
+        &mut w,
+        json!({"kind": "net_buy", "good": "food", "units": 2}),
+    );
+    assert_eq!(r["yard"], 2, "{r}");
+    run(&mut w, 15.0, 0.1, |_| {});
+    let i = w.fleet_index("v_truck2").unwrap();
+    assert_eq!(w.fleet_cells(i).iter().flatten().count(), 3);
+    let lies = w
+        .econ
+        .items
+        .iter()
+        .filter(|i| i.good.as_deref() == Some("food") && matches!(i.loc, Loc::Place { .. }))
+        .count();
+    assert_eq!(lies, 2, "two crates in the yard");
+    let v = w.net_json();
+    assert_eq!(v["here"]["node"], "hub", "{}", v["here"]);
+    assert_eq!(v["here"]["mine"]["parts"], 3);
+    assert_eq!(v["here"]["mine"]["food"], 2);
+    // At once back: with a loss, never with a profit.
+    let r = act(
+        &mut w,
+        json!({"kind": "net_sell", "good": "food", "units": 6}),
+    );
+    assert_eq!(r["units"], 2, "{r}");
+    run(&mut w, 10.0, 0.1, |_| {});
+    assert!(w.region.net.trade.receipt.is_some());
+    assert!(w.econ.accounts["player"] < before);
+    sane(&w);
+    // At the farm nobody buys parts for less than they cost at the works.
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn a_freight_job_is_loaded_carried_and_paid() {
+    let mut w = World::new(1);
+    at_home(&mut w);
+    run(&mut w, 120.0, 0.5, |_| {});
+    let j = w
+        .region
+        .net
+        .trade
+        .jobs
+        .iter()
+        .find(|j| j.units > 1 && w.region.net.nodes[j.from].id == "hub")
+        .or(w.region.net.trade.jobs.first())
+        .cloned()
+        .expect("the boards have jobs");
+    println!("{} jobs", w.region.net.trade.jobs.len());
+    let home = w.person_at().unwrap();
+    let r = w.act(&json!({"kind": "net_job_take", "job": j.id, "wrist": true, "actor_pos": home}));
+    assert_eq!(r["ok"], true, "{r}");
+    let (from, to) = (
+        w.region.net.nodes[j.from].id.clone(),
+        w.region.net.nodes[j.to].id.clone(),
+    );
+    dock(&mut w, "v_truck2", &from, "");
+    run(&mut w, 25.0, 0.1, |_| {});
+    let i = w.fleet_index("v_truck2").unwrap();
+    assert_eq!(w.fleet_cells(i).iter().flatten().count(), j.units);
+    dock(&mut w, "v_truck2", &to, "");
+    let before = w.econ.accounts["player"];
+    run(&mut w, 25.0, 0.1, |_| {});
+    assert_eq!(w.fleet_cells(i).iter().flatten().count(), 0);
+    assert_eq!(w.econ.accounts["player"], before + j.pay);
+    sane(&w);
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn a_lost_truck_leaves_its_crates_and_a_new_one_comes() {
+    let mut w = World::new(1);
+    at_home(&mut w);
+    let mut hit = None;
+    for _ in 0..4000 {
+        run(&mut w, 0.5, 0.5, |_| {});
+        if let Some(t) = w
+            .net_trucks()
+            .into_iter()
+            .find(|t| t.units >= 3 && !t.road.is_empty())
+        {
+            hit = Some(t);
+            break;
+        }
+    }
+    let t = hit.expect("a loaded truck on a road");
+    let at = w.region.fleet.cars[t.idx].pos;
+    w.fleet_hit(t.idx, 5_000, at, "raiders");
+    assert!(w.region.fleet.cars[t.idx].wreck);
+    let lies = w
+        .econ
+        .items
+        .iter()
+        .filter(|i| matches!(i.loc, Loc::Place { .. }) && i.owner == "n:hub")
+        .count();
+    assert_eq!(lies as i64, t.units);
+    let v = w.net_json();
+    assert_eq!(v["events"][0]["kind"], "lost", "{}", v["events"]);
+    assert!(
+        v["jobs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|j| j["kind"] == "salvage")
+    );
+    sane(&w);
+    run(&mut w, 700.0, 0.5, |_| {});
+    assert!(!w.region.fleet.cars[t.idx].wreck, "a new truck");
+    sane(&w);
+}

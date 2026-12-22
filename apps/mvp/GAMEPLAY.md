@@ -54,11 +54,13 @@ are poses in the frame of the vehicle or the place.
 | `…/region/net.rs` | stocks, production lines, prices, trucks, market, freight jobs |
 | `…/region/vehicle.rs` | ground vehicles |
 | `…/region/person.rs` | things, hands, belt, pack, water, air |
-| `…/region/labour.rs` | work at machines: mine, smelter, press, sorter, pump |
+| `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
+| `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
 | `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
-| `…/region/law.rs` | reputation, crimes, wanted, prison, escape |
+| `…/region/law.rs` | reputation, crimes, witnesses, records, fines, wanted, arrest |
+| `…/region/prison.rs` | the sentence and the work in «Тишина», the way out, the register's hack |
 | `…/region/squads.rs` | raids, patrols, convoys |
-| `…/region/story.rs` | the stories' steps |
+| `…/region/story.rs`, `crates/cascade-core/data/mvp-stories.json` | the stories' steps |
 | `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
 | `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
 | `…/src/region/roads.mjs` | the ribbons, signs and posts of the roads |
@@ -67,8 +69,14 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/vehicle-models.mjs` | the models: `buildVehicle(kind, livery)` |
 | `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
 | `…/src/region/rest.mjs` | sit, lie, stand up |
-| `…/src/region/net.mjs`, `labour.mjs`, `forge.mjs`, `law.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
+| `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
+| `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
 | `…/src/wrist/*` | the wristband's apps and the star map |
+
+A part's own numbers live in its own file `crates/cascade-core/data/mvp-<part>.json`
+(`include_str!`), and `<part>::fixed()` gives them to the page as
+`region().<part>`. `mvp-region.json` belongs to the trade network's owner; others
+change it by a line and say so.
 
 `mod.rs`, `mvp.rs`, `main.mjs`, `play.mjs`, `work/index.mjs`, `debug.mjs`
 are the integrator's: a helper who needs a hook there says so in the report
@@ -108,10 +116,16 @@ Other parts talk through these calls (each owner keeps the signature):
 | `net_truck_lost(truck, why)`, `net_captured(node, bool)` | net | a truck is destroyed; a node changes hands |
 | `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
 | `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
+| `prison_begin(sentence_s)`, `prison_merit(seconds, why)`, `prison_holds() -> bool` | prison | the law hands the player over; work shortens the sentence |
+| `law_release(how)` (`served`, `escaped`), `law_records() -> [(id, what)]`, `law_erase(id)` | law | what the prison and the hack do to the law |
 | `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
 | `person_at() -> Option<V3>`, `person_mode() -> u8` | person | the eyes and the pose |
-| `fleet_spawn(kind, livery, owner, x, z, yaw) -> usize`, `fleet_hit(i, damage, at, by)`, `fleet_ai(i, Ai)` | vehicle | vehicles |
-| `story_done(step: &str)` | story | a part reports a step |
+| `fleet_index(id)`, `fleet_at(i) -> ([x, z], yaw)`, `fleet_spawn(kind, livery, owner, x, z, yaw) -> usize`, `fleet_hide(i)`, `fleet_place(i, x, z, yaw)` | vehicle | vehicles; the network's trucks are `tr1…`, spares `sp_…` are hidden until spawned |
+| `fleet_lane(&route)`, `fleet_go(i, &points, v_max)`, `fleet_halt(i, bool)`, `fleet_left(i) -> Option<metres>` | vehicle | a vehicle that drives itself along a line; `None`: arrived |
+| `fleet_hit(i, damage, at, by)`, `fleet_fix(i, part, points) -> health`, `fleet_player_out()` | vehicle | damage and repair by parts |
+| `region_ray(o, d, max, skip)`, `region_hit(target, dmg, at, by)`, `wall_ray(o, d, max)`, `player_hit(by, dmg, at)`, `hurt_player(by, dmg, at)` | hub, fight | shots: targets are `car:<id>`, `squad:<group>/<n>`, `guard:<id>` |
+| `squad_spawn(side, car, n, at, yaw, hostile) -> id`, `squad_order(id, SquadOrder)`, `squad_hostile(id, bool)`, `squad_view(id)` | squads | groups of armed people, also for the law's patrols |
+| `story_done(key: &str)`, `story_begin(id)`, `story_active(id)`, `message(who, text, story)` | story | a part reports what happened; a message on the wristband |
 
 ## `region()`: the fixed part
 
@@ -202,9 +216,22 @@ export function createLaw(R) {          // R: the hub (region/index.mjs)
     press(code), release(code), wheel(d), // true: taken
     prompt(),                           // [line1, line2] | null — on foot or riding
     animate(dt),                        // moving parts, drawn or not
+    fact(f),                            // every new fact of the core {seq, t, kind, data}
+    voices(T, ear),                     // sound: continuous voices of this frame, T.name = {gain, pos: ear.toEar(sys), …}
+    jumps: [{id, label, group, scenario, stage, at, after}], // starts for the debugger (or a function)
   };
 }
 ```
+
+Sounds: a one-shot is `R.sfx(name, {gain, at: sys})`; add your own recipes with
+`Object.assign(SHOTS, {name(E, t0, o) {…}})` (`audio/shots.mjs`) and voices with
+`Object.assign(VOICES, {name: {bus, make(E, g) {…}}})` (`audio/voices.mjs`) at the
+top of your module: synthesized, no files.
+
+`at` of a jump: `{place, terminal}`, `{place, spot, d?, look?}`, `{place, x, z,
+look: [x, y, z], hint?, pitch?}` (place-local), `{car, seat?}` (in a vehicle's
+seat), `{xz: [x, z], yaw?}` (the open ground), `{lie: [place, bed]}`; or a function
+of the setup's answer. Groups: `stories`, `district`, `roads`.
 
 `R` gives: `R.data` (`region()`), `R.st` (`region_state()`), `R.act(kind, extra,
 target, reach)` (as `W.act`), `R.W` (the work hub), `R.game`, `R.g`, `R.view`,
@@ -216,6 +243,23 @@ run, tap)` (holding E), `R.toast(a, b, s)`, `R.sfx(name, o)`,
 New meshes must exist before `view.warm()` (hidden), or the first frame that
 shows them stops (ADR 0057). Lights: `PointLight`/`SpotLight` objects are only
 sources for the fixed pool (`game/lights.mjs`).
+
+### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.vehicles.cars[idx]` | `{id, i, kind, def, pos, q, v, vel, flags, hull, energy, d}` of every vehicle, fresh each frame; `FLAG` names the bits |
+| `R.vehicles.byId(id)`, `.st(id)` | the same by id; its JSON from `region_state().vehicles` |
+| `R.vehicles.riding` | `{i, seat, car, kind}` or null |
+| `R.vehicles.near(sys, r)` | vehicles around a point, the nearest first |
+| `R.vehicles.toSys(id, [x, y, z])` | a point of the vehicle in the system frame |
+| `R.vehicles.cellPos(id, cell)`, `.partPoint(id, part)` | a cargo cell's centre; a part's `{pos, normal, local}` for the tester and the wrench |
+| `R.vehicles.door(id, 'hood', 0…1)` | open or shut a door, the bonnet, a truck's side, the ramp |
+| `R.vehicles.autoTo(target, {speed, stop, via, safe})`, `.auto`, `.autoStop()` | the bots' driver: `{node}`, `{place, spot}` or `{x, z}`; `auto.done`, `auto.left` |
+| `R.vehicles.enter(id, seat)`, `.leave()`, `.changeSeat()` | what the keys do |
+| `R.roads.nearest(x, z)`, `.here` | `{i, road, s, d, side, edge}`: the nearest road, under the eyes |
+| `R.roads.pointAt(i, s)` | `{x, z, yaw}` on a road's middle |
+| `R.dust.emit({p, v, n, spread, size, life, kind, jitter})` | `kind`: `dust`, `smoke`, `steam`, `water`, `spark`, `ember`; `p`, `v` in the system frame; it flies in an arc at 1.62 m/s² |
 
 ## Keys
 
@@ -238,6 +282,22 @@ sources for the fixed pool (`game/lights.mjs`).
 | W S A D | throttle, brake and reverse, steer; Space the hand brake; Shift boost |
 | Mouse | look; in the turret aim, left button fires |
 | L lights, H horn, R engine | Y leave; V changes the seat |
+
+## Stories
+
+`data/mvp-stories.json` names the steps and the keys that complete them. The
+parts report the keys with `story_done`:
+
+| Story | Keys and who reports them |
+| --- | --- |
+| `water` | `tap_dry`, `tap_runs` person · `take:water` story · `pump_found`, `pump_fixed`, `pump_runs` shift · `water_loaded`, `water_home` net |
+| `forge` | `take:forge` story · `chunks_ready`, `own_melt` labour · `own_made`, `own_tested` forge |
+| `convoy` | `take:convoy` story · `convoy_ambush`, `convoy_clear`, `convoy_fixed`, `convoy_done` squads |
+| `prison` | `law_wanted`, `law_arrest` law · `law_cell`, `law_free`, `law_grate`, `law_out`, `law_away`, `law_clean` prison |
+| `shift` | `take:shift` story · `shift_start`, `shift_done`, `shift_paid` shift |
+
+A story is taken at a `jobs` terminal or on the wristband
+(`story_take {story, wrist?}`). What was done early counts.
 
 ## Checks
 

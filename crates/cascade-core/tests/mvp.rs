@@ -1363,6 +1363,7 @@ fn an_empty_ship_passes_the_ambush_and_a_loaded_one_is_caught() {
         contract: None,
         passport: None,
         history: Vec::new(),
+        good: None,
     });
     run(&mut w, &IDLE, 0.1, 0.05);
     short_line_jump(&mut w);
@@ -1485,6 +1486,8 @@ fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
         (0.6, 0.0, 1.0, 0.0, 1.0, 1.0 / 30.0),
         (0.5, 0.0, 0.7, 0.0, 0.0, 1.0 / 144.0),
         (1.0, -0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.6, -1.0, 1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.9, -1.0, -0.6, 0.0, 0.5, 1.0 / 30.0),
     ] {
         let mut w = world();
         let mut prev_pos = w.ship.pos;

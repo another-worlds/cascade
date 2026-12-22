@@ -1,0 +1,141 @@
+// РЦ «Перевал»: the distribution centre of the district. A long hall with a
+// lit front, eight bays of trucks under a canopy, high racks and the sorting
+// post inside, the crew's block in the west end, a landing pad and a yard of
+// containers with a crane outside.
+import {Place, rng} from './kit.mjs';
+
+export const RAW = ['ice', 'ore_fe', 'ore_ti', 'ore_cu', 'ore_li'], MADE = ['metal', 'alloy', 'parts', 'cells', 'modules', 'ammo'], NEED = ['water', 'food', 'meds'];
+const ALL = [...RAW, ...MADE, ...NEED];
+
+export function build() {
+  const G = 120.2;
+  const P = new Place('hub', 'РЦ «Перевал»', {flat: 210, radius: 206, spawn: [0, 0, 104]});
+  P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
+  P.pave([-84, -8, 88, 58], [-32, 58, 70, 108], [-8, 108, 14, 121.2], [88, -72, 140, 48], [-107, 30, -84, 38]);
+  P.portal('gate_board', 113.2);
+
+  // ----- the hall
+  const lobby = [-62.4, -22, -48.4, -9], lockers = [-74, -22, -63, -9], canteen = [-74, -44, -48.4, -22.6];
+  P.building('hall', {box: [-75, -72, 75, -8], h: 20, style: 'hall'}, {
+    hub_hall: {box: [-47.4, -71, 74, -9], h: 18, kind: 'hall', name: 'Склад и сортировка'},
+    hub_lobby: {box: lobby, h: 3.6, name: 'Проходная'},
+    hub_lockers: {box: lockers, h: 3.6, name: 'Раздевалка'},
+    hub_canteen: {box: canteen, h: 3.6, name: 'Столовая'},
+    hub_control: {box: [-62.4, -40, -48.4, -22.6], y: 4.4, h: 3.2, name: 'Диспетчерская'},
+  }, [
+    P.porch('lobby_lock', {side: 'S', at: -55.4, c: -8, wall: 1, w: 3.2, name: 'Проходная'}),
+    P.door('lobby_hall', {side: 'E', at: -15, c: -47.4, wall: 1, w: 1.8}),
+    P.door('lobby_lockers', {side: 'W', at: -15, c: -63, wall: 0.6}),
+    P.door('lobby_canteen', {side: 'N', at: -55.4, c: -22.6, wall: 0.6, w: 1.8}),
+    P.door('control_door', {side: 'E', at: -38.4, c: -47.4, wall: 1, y: 4.4}),
+    P.window('control_window', {side: 'E', at: -30, c: -47.4, wall: 1, w: 11, y: 5.3, h: 1.7}),
+    P.window('canteen_window_1', {side: 'W', at: -29, c: -75, wall: 1, w: 7, y: 1, h: 1.8}),
+    P.window('canteen_window_2', {side: 'W', at: -38.5, c: -75, wall: 1, w: 7, y: 1, h: 1.8}),
+    P.window('lobby_window', {side: 'S', at: -51.2, c: -8, wall: 1, w: 2.6, y: 1, h: 1.7}),
+    // A lit strip under the roof along the whole front.
+    ...[-36, -12, 12, 36, 60].map((x, i) => P.window(`hall_window_${i + 1}`, {side: 'S', at: x, c: -8, wall: 1, w: 20, y: 13, h: 2.6})),
+  ]);
+  P.sign('РЦ «ПЕРЕВАЛ»', [0, 17.6, -7.9], 'S', 30, 2.6, {big: true});
+
+  // ----- the lobby
+  P.terminal('hub_jobs', 'jobs', [-59.6, 1.45, -21.7], 'S', 'Наряды', {wall: true});
+  P.terminal('hub_market', 'market', [-51.2, 1.45, -21.7], 'S', 'Биржа «Перевал»', {wall: true});
+  P.npc('hub_clerk', -61.2, -20.2, -150, 'tablet', 'нарядчица', 'Вера Лис');
+  P.npc('hub_trader', -49.4, -20.4, 160, 'folded', 'приёмщик', 'Олег Стан');
+  P.shelf('hub_parcels', -62.4, -11.6, -90, {w: 3, d: 0.6, things: [['parcel', -0.1, -1.1], ['parcel', 0.05, -0.4], ['parcel', -0.05, 0.35], ['parcel', 0.05, 1.05]]});
+  P.npc('hub_parcel_man', -60.4, -10.2, -120, 'stand', 'кладовщик посылок', 'Тим Рохо');
+  P.guard('hub_guard_1', -52.9, -9.9, 0, 'Пост проходной', {post: [-52.9, 0, -9.9]});
+  P.seat('hub_lobby_1', -48.95, -11.2, 90, {style: 'bench'});
+  P.seat('hub_lobby_2', -48.95, -12.1, 90, {style: 'bench'});
+
+  // ----- the lockers
+  for (let i = 0; i < 12; i++) P.locker(`hub_locker_${i + 1}`, -74, -21 + i * 0.72, -90, i ? {} : {owner: 'player'});
+  P.solid('bench', [-69.6, 0, -20], [-69.1, 0.45, -13], {style: 'bench'});
+  P.locker('hub_locker_13', -68.5, -9, 0); P.locker('hub_locker_14', -67.7, -9, 0);
+  P.npc('hub_changer', -71.6, -16.4, 90, 'stand', 'грузчик после смены', 'Ян Обер');
+
+  // ----- the canteen
+  [[-68, -28.6], [-62, -28.6], [-68, -35], [-62, -35], [-56, -35]].forEach(([x, z], i) => P.diner(`hub_diner${i + 1}`, x, z, {w: 1.7, d: 0.9, things: [[['cup', -0.4, 0.1], ['ration', 0.35, -0.15]], [['bottle', 0.2, 0.1]], [], [['cup', 0.3, -0.2], ['cup', -0.35, 0.2]], []][i]}));
+  P.solid('counter', [-66, 0, -41.4], [-52, 1.02, -40.6], {id: 'hub_counter', style: 'counter'});
+  P.npc('hub_cook', -60, -42.4, 180, 'work', 'повар', 'Мо Терещенко');
+  P.tap('hub_tap', -49.9, -44, 180, {price: 1.2});
+  P.terminal('hub_vend', 'vend', [-48.7, 1.45, -28], 'W', 'Автомат', {wall: true});
+  P.npc('hub_eater', -62.4, -35.79, 180, 'sit', 'водитель', 'Ли Норд', {seat: 'hub_diner4_1'});
+  P.npc('hub_eater_2', -68.4, -29.39, 180, 'sit', 'сортировщица', 'Ада Крель', {seat: 'hub_diner1_1'});
+
+  // ----- the control room above it
+  P.solid('platform', [-47.4, 4.1, -40.6], [-45.2, 4.4, -36.6], {id: 'control_landing', style: 'grate'});
+  P.stairs('control_stairs', -46.3, 0, -36.6 + 26 * 0.36, 'N', 4.4, {w: 1.8});
+  P.floor('control_landing_f', -47.4, -40.6, -45.2, -36.6, 4.4, {hidden: true});
+  P.solid('desk', [-50.4, 4.4, -35], [-49.5, 5.18, -25], {id: 'control_desk', style: 'console', facing: 'E', screens: 4});
+  P.terminal('hub_plant', 'plant', [-58, 5.85, -39.7], 'S', 'Пульт РЦ', {wall: true, floor: 4.4});
+  P.seat('control_seat_1', -51.2, -32.4, -90, {y: 4.4, style: 'operator'});
+  P.seat('control_seat_2', -51.2, -28, -90, {y: 4.4, style: 'operator'});
+  P.npc('hub_dispatcher', -51.2, -32.4, -90, 'sit', 'диспетчер', 'Юна Ковач', {y: 4.4, seat: 'control_seat_1'});
+  P.solid('server', [-62.4, 4.4, -26], [-61.5, 6.5, -23], {style: 'cabinet'});
+
+  // ----- the sorting: a belt in, a turntable, three belts out
+  P.solid('belt', [5.3, 0, -31.6], [6.7, 0.9, -9.2], {id: 'belt_in', style: 'belt', dir: 'N'});
+  P.solid('belt', [4.4, 0, -34.8], [7.6, 0.9, -31.6], {id: 'belt_turn', style: 'turntable'});
+  P.solid('belt', [-16, 0, -33.9], [4.4, 0.9, -32.5], {id: 'belt_a', style: 'belt', dir: 'W', mark: 'А'});
+  P.solid('belt', [5.3, 0, -54], [6.7, 0.9, -34.8], {id: 'belt_b', style: 'belt', dir: 'N', mark: 'Б'});
+  P.solid('belt', [7.6, 0, -33.9], [17, 0.9, -32.5], {id: 'belt_c', style: 'belt', dir: 'E', mark: 'В'});
+  P.solid('console', [2.3, 0, -31.3], [3.9, 1, -30.7], {id: 'sorter_console', style: 'desk', yaw: 180});
+  P.spot('machine', 'hub_sorter', [3.1, 0, -31], {machine: 'hub_sorter', type: 'sorter', panel: [3.1, 1.1, -30.8], yaw: 180, in: [6, 1, -28], out: [0, 1, -33.2], outs: [[-15, 1, -33.2], [6, 1, -53], [16, 1, -33.2]], name: 'Пост сортировки'});
+  P.table('hub_wrong', -0.6, -29.2, [2.4, 1.2], {h: 0.8, style: 'steel', things: [['parcel', -0.5, 0.1]], name: 'Не туда'});
+  P.npc('hub_sorter_man', 9.4, -29.6, 60, 'tablet', 'старший сортировки', 'Гай Мерц');
+  P.crates('out_a', -21, -36, 2, 4, 2, ALL, {seed: 2});
+  P.crates('out_b', 3.4, -58, 5, 2, 2, ALL, {seed: 3});
+  P.crates('out_c', 16.4, -26, 2, 4, 2, ALL, {seed: 4});
+  // Racks: six rows 46 m long.
+  for (let i = 0; i < 6; i++) P.solid('rack', [24 + i * 8.6, 0, -66], [26.4 + i * 8.6, 13.2, -20], {id: `rack_${i + 1}`, style: 'rack', seed: 11 + i, levels: 6, bay: 2.8});
+  for (let i = 0; i < 4; i++) P.solid('rack', [-42 + i * 7.6, 0, -69.6], [-37 + i * 7.6, 8.8, -67.4], {id: `rack_n${i + 1}`, style: 'rack', seed: 31 + i, levels: 4, bay: 2.5, along: 'x'});
+  P.npc('hub_stacker', 20.4, -45, 0, 'walk', 'кладовщик', 'Рут Адлер');
+  P.crates('hall_w', -40, -58, 4, 2, 2, [...MADE, ...NEED], {seed: 6});
+
+  // ----- the apron: eight bays under a canopy
+  const bays = Array.from({length: 8}, (_, i) => [-31.5 + i * 9, 26]);
+  P.yard({G, east: 62, top: 0, bays, splay: 32});
+  for (let i = 0; i <= 8; i++) {
+    const x = -36 + i * 9;
+    P.solid('island', [x - 1.1, 0, 14], [x + 1.1, 0.16, 37], {id: `island_${i}`, style: 'kerb'});
+    for (const z of [15, 36]) P.solid('column', [x - 0.35, 0.16, z - 0.35], [x + 0.35, 8.4, z + 0.35], {id: `canopy_c${i}_${z}`, style: 'column', of: 'canopy'});
+  }
+  P.solid('canopy', [-40, 8.4, 9], [40, 9.6, 39], {id: 'canopy', style: 'canopy'});
+  for (let i = 0; i < 8; i++) {
+    const x = bays[i][0];
+    P.solid('console', [x + 3.55, 0.16, 25.6], [x + 4.05, 1.25, 26.4], {id: `loader_${i + 1}_post`, style: 'post', yaw: 90});
+    P.spot('loader', `loader_${i + 1}`, [x + 3.5, 0.16, 26], {dock: `dock_${i + 1}`, yaw: 90, panel: [x + 3.5, 1.2, 26], drop: [x + 4.5, 0.16, 20], tail: [x, 1.2, 21.4]});
+    P.deco('loader', {id: `loader_${i + 1}`, from: [x, 8.4, -8], to: [x, 8.4, 26], pos: [x, 8.2, 21.6]});
+    P.sign(String(i + 1), [x, 9, 39.05], 'S', 2.4, 1.1, {big: true});
+    P.deco('port', {pos: [x, 5.2, -8], size: [2.6, 2.2], side: 'S'});
+  }
+  P.terminal('hub_docks', 'plant', [-49.8, 1.45, -7.7], 'S', 'Погрузка', {wall: true});
+  P.terminal('hub_market_2', 'market', [-61.4, 1.45, -7.7], 'S', 'Биржа для водителей', {wall: true});
+  P.npc('hub_loader_man', -26.9, 22.4, 90, 'tablet', 'бригадир погрузки', 'Штефан Борн', {y: 0.16, suit: true});
+  P.npc('hub_loader_man_2', 9.2, 30.4, -90, 'work', 'грузчик', 'Кай Лунд', {y: 0.16, suit: true});
+  P.npc('hub_driver', -58.8, -4.6, 160, 'talk', 'водитель «Перевала»', 'Петра Гош', {suit: true});
+  P.guard('hub_guard_2', -9, 100, 180, 'Пост ворот', {suit: true});
+  P.solid('booth', [-13.4, 0, 98.6], [-10.6, 2.6, 101.4], {id: 'gate_booth', style: 'booth', yaw: -90});
+
+  // ----- parks, the pad, the yard of containers
+  for (let i = 0; i < 4; i++) P.park(`park_${i + 1}`, -53.5 - i * 5.4, 24, 180);
+  for (let i = 0; i < 5; i++) P.deco('stripe', {min: [-50.9 - i * 5.4, 18.4], max: [-50.7 - i * 5.4, 29.6]});
+  P.charge('charge_1', -56.2, 17.4, 180); P.charge('charge_2', -67, 17.4, 180);
+  P.pad('hub_pad_1', [-124, 0, 34], [34, 40], 'Площадка РЦ', {number: '1', open: true});
+  const R = rng(42);
+  let n = 0;
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 9; j++) {
+    const x = 96 + i * 7.4, z = -62 + j * 10.4 + (i % 2) * 0.6, up = Math.floor(R() * 4);
+    if (!up) continue;
+    P.solid('container', [x - 3.05, 0, z - 1.22], [x + 3.05, up * 2.6, z + 1.22], {id: `box_${++n}`, style: 'container', n: up, good: ALL[Math.floor(R() * ALL.length)]});
+    if (R() > 0.35) P.solid('container', [x - 3.05, 0, z + 1.5], [x + 3.05, Math.max(1, up - 1) * 2.6, z + 3.94], {id: `box_${++n}`, style: 'container', n: Math.max(1, up - 1), good: ALL[Math.floor(R() * ALL.length)]});
+  }
+  for (const x of [89.5, 132.5]) for (const z of [-36, -24]) P.solid('crane', [x - 0.6, 0, z - 0.6], [x + 0.6, 17, z + 0.6], {id: `crane_${x}_${z}`, style: 'cranelegs'});
+  P.solid('crane', [86, 17, -37], [136, 19, -23], {id: 'crane_beam', style: 'cranebeam', hidden: true});
+  P.deco('gantry', {id: 'hub_crane', x: [89.5, 132.5], z: [-36, -24], h: 17});
+  for (const [x, z] of [[-46, 52], [46, 56], [-84, 8], [84, 34], [-27, 92], [84, -70]]) P.mast(`mast_${x}_${z}`, x, z, 15);
+  P.deco('waysign', {pos: [13, 0, 108], yaw: 180, lines: ['↑ Доки 1–8', '← Проходная, стоянка', '← Посадочная площадка']});
+  P.solid('waysign', [12.2, 0, 107.85], [13.8, 2.6, 108.15], {id: 'waysign_1', style: 'waysign', hidden: true});
+  return P;
+}

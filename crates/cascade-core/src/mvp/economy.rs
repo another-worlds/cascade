@@ -36,6 +36,8 @@ pub const MARK_REACH: f64 = 1_000.0;
 /// A crate locks into a cassette cell within this distance and angle.
 pub const CELL_SNAP_M: f64 = 0.05;
 pub const CELL_SNAP_DEG: f64 = 3.0;
+/// A crate let go this near a free cell of a ground vehicle stands in it.
+pub const CAR_SNAP_M: f64 = 0.55;
 /// One SCU, the side of a cell, metres.
 pub const SCU: f64 = 1.25;
 /// Cassette cells, ship-local centres of a 1 SCU crate in each: two lanes
@@ -86,6 +88,8 @@ pub enum ItemKind {
     DriveA,
     DriveB,
     PowerBlock,
+    /// A 1 SCU crate of a good of the moon's district (`Item::good`).
+    Goods,
 }
 
 impl ItemKind {
@@ -98,6 +102,7 @@ impl ItemKind {
             ItemKind::DriveA => "Привод А",
             ItemKind::DriveB => "Привод Б",
             ItemKind::PowerBlock => "Силовой блок",
+            ItemKind::Goods => "Груз",
         }
     }
 }
@@ -120,6 +125,8 @@ pub enum Loc {
     Refinery { job: u64 },
     /// In the ship, working (the power block).
     Installed,
+    /// In a cargo cell of a ground vehicle.
+    Car { car: String, cell: usize },
     /// Handed to the receiver of a contract.
     Delivered { contract: String },
     /// Sold or used up.
@@ -150,6 +157,9 @@ pub struct Item {
     pub passport: Option<Passport>,
     /// The wear history of a part (the power block).
     pub history: Vec<WearEvent>,
+    /// The good in a crate of the district (`data/mvp-region.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub good: Option<String>,
 }
 
 /// A freight contract.
@@ -455,6 +465,7 @@ impl World {
             contract: None,
             passport: None,
             history: Vec::new(),
+            good: None,
         });
         self.fact(
             "item",
@@ -469,6 +480,9 @@ impl World {
             Loc::Place { pos, .. } => Some(*pos),
             Loc::Cell { cell } => Some(self.ship.to_system(CELLS[*cell])),
             Loc::Installed => Some(self.ship.to_system(SERVICE_HATCH)),
+            Loc::Car { car, cell } => self
+                .fleet_index(car)
+                .and_then(|i| self.fleet_cell(i, *cell)),
             _ => None,
         }
     }
@@ -480,16 +494,19 @@ impl World {
 
     /// The place whose terminal of `kind` is within `reach` of `p`.
     pub(crate) fn at_terminal_within(&self, p: V3, kind: &str, reach: f64) -> Res<(String, V3)> {
-        let mut best: Option<(String, V3, f64)> = None;
-        for (pid, _, tp) in self.places.terminals_of(kind) {
+        let mut best: Option<(String, V3, f64, String)> = None;
+        for (pid, t, tp) in self.places.terminals_of(kind) {
             let d = dist(tp, p);
             if best.as_ref().is_none_or(|b| d < b.2) {
-                best = Some((pid, tp, d));
+                best = Some((pid, tp, d, t.id));
             }
         }
         match best {
-            Some((pid, tp, d)) if d <= reach => Ok((pid, tp)),
-            Some((_, _, d)) => Err(format!("далеко до терминала: {d:.1} м, нужно {reach} м")),
+            Some((_, _, d, id)) if d <= reach && self.impact.is_dark(&id) => {
+                Err("терминал разбит: E — восстановить".into())
+            }
+            Some((pid, tp, d, _)) if d <= reach => Ok((pid, tp)),
+            Some((_, _, d, _)) => Err(format!("далеко до терминала: {d:.1} м, нужно {reach} м")),
             None => Err("здесь нет такого терминала".into()),
         }
     }
@@ -575,7 +592,10 @@ impl World {
             "debug_setup" => self.a_debug_setup(a),
             "" => Err("нет kind".into()),
             other => self
-                .region_act(other, a)
+                .atc_act(other)
+                .or_else(|| self.impact_act(other, a))
+                .or_else(|| self.systems_act(other, a))
+                .or_else(|| self.region_act(other, a))
                 .unwrap_or_else(|| Err(format!("неизвестное действие {other}"))),
         };
         let out = match r {
@@ -690,7 +710,10 @@ impl World {
         let id = a["item"].as_str().ok_or("нет item")?;
         let it = self.econ.item(id)?;
         let at = self.item_pos(it).ok_or("этот предмет не взять лучом")?;
-        if !matches!(it.loc, Loc::Place { .. } | Loc::Cell { .. }) {
+        if !matches!(
+            it.loc,
+            Loc::Place { .. } | Loc::Cell { .. } | Loc::Car { .. }
+        ) {
             return Err("этот предмет не взять лучом".into());
         }
         let d = dist(at, p);
@@ -756,14 +779,49 @@ impl World {
                 return Ok(json!({"item": id, "cell": cell}));
             }
         }
+        // Then a free cell of a ground vehicle.
+        for i in 0..self.region.fleet.cars.len() {
+            let c = &self.region.fleet.cars[i];
+            if c.hidden || dist(c.pos, pos) > 12.0 {
+                continue;
+            }
+            let car = c.id.clone();
+            for (cell, busy) in self.fleet_cells(i).iter().enumerate() {
+                if busy.is_none()
+                    && self
+                        .fleet_cell(i, cell)
+                        .is_some_and(|q| dist(q, pos) <= CAR_SNAP_M)
+                {
+                    self.move_item(
+                        &id,
+                        Loc::Car {
+                            car: car.clone(),
+                            cell,
+                        },
+                    );
+                    return Ok(json!({"item": id, "car": car, "cell": cell}));
+                }
+            }
+        }
         // Otherwise it rests where it was let go, on the floor under it.
         let mut rest = pos;
         let mut place_id = None;
         let mut on_platform: Option<String> = None;
-        for (pid, pl) in &self.places.list {
-            if dist(pl.frame.origin, pos) > 30_000.0 {
-                continue;
-            }
+        // The nearest place: inside its own radius in the district.
+        let here = self
+            .places
+            .list
+            .iter()
+            .filter(|(_, pl)| {
+                let r = if pl.region {
+                    pl.radius.max(60.0)
+                } else {
+                    30_000.0
+                };
+                dist(pl.frame.origin, pos) <= r
+            })
+            .min_by(|a, b| dist(a.1.frame.origin, pos).total_cmp(&dist(b.1.frame.origin, pos)));
+        for (pid, pl) in here {
             let l = pl.frame.to_local(pos);
             let mut top: Option<f64> = None;
             for t in pl.terminals.iter().filter(|t| t.kind == "cargo") {
@@ -799,10 +857,47 @@ impl World {
                 }
             }
             place_id = Some(pid.clone());
+            // Another crate, a table or a dock under it holds it too.
+            if on_platform.is_none() {
+                for s in &pl.solids {
+                    if l[0] >= s.min[0]
+                        && l[0] <= s.max[0]
+                        && l[2] >= s.min[2]
+                        && l[2] <= s.max[2]
+                        && s.max[1] <= l[1] + 0.1
+                        && top.is_none_or(|t| s.max[1] > t)
+                    {
+                        top = Some(s.max[1]);
+                    }
+                }
+            }
+            for o in &self.econ.items {
+                if let Loc::Place { pos: q, .. } = &o.loc
+                    && o.id != id
+                    && dist(*q, pos) < 4.0
+                {
+                    let q = pl.frame.to_local(*q);
+                    let y = q[1] + SCU * 0.5;
+                    if (q[0] - l[0]).abs() < SCU * 0.6
+                        && (q[2] - l[2]).abs() < SCU * 0.6
+                        && y <= l[1] + 0.1
+                        && top.is_none_or(|t| y > t)
+                    {
+                        top = Some(y);
+                    }
+                }
+            }
             if let Some(y) = top {
                 rest = pl.frame.to_system([l[0], y + SCU * 0.5, l[2]]);
             }
-            break;
+        }
+        if rest == pos && self.region.on {
+            // The open ground of the moon.
+            let s = self.surface_under(pos, 0.5);
+            if s.place != "space" {
+                rest = super::math::mad(s.pos, s.up, SCU * 0.5);
+                place_id = place_id.or(Some(s.place));
+            }
         }
         let place = place_id.unwrap_or_else(|| "space".into());
         self.move_item(
@@ -976,7 +1071,9 @@ impl World {
     // ----- mining -----
 
     fn a_ping(&mut self, _a: &Value) -> Res<Value> {
-        let rocks = self.belt.near(self.ship.pos, PING_RANGE);
+        let rocks = self
+            .belt
+            .near(self.ship.pos, PING_RANGE * self.systems.k_scan());
         let list: Vec<Value> = rocks
             .iter()
             .take(60)
@@ -999,13 +1096,18 @@ impl World {
                 "далеко для сканера: {d:.0} м, нужно {SCAN_RANGE:.0} м"
             ));
         }
-        self.laser.scan = Some((id.to_string(), SCAN_S));
-        Ok(json!({"rock": id, "seconds": SCAN_S}))
+        // More power to the systems, a faster scan.
+        let seconds = SCAN_S / self.systems.k_scan();
+        self.laser.scan = Some((id.to_string(), seconds));
+        Ok(json!({"rock": id, "seconds": seconds}))
     }
 
     fn a_laser_target(&mut self, a: &Value) -> Res<Value> {
         let id = a["rock"].as_str().ok_or("нет rock")?;
         let r = self.belt.get(id).ok_or("нет такого камня")?;
+        if self.ship.part_health("laser") < super::flight::WORN {
+            return Err("лазер повреждён: обслужите судно".into());
+        }
         if !r.scanned {
             return Err("камень не просканирован".into());
         }
@@ -1538,7 +1640,7 @@ impl World {
 
     /// Hands at the repair terminal of the place where the ship stands, or at
     /// the ship's service hatch.
-    fn at_service(&self, p: V3, hatch: bool) -> Res<String> {
+    pub(crate) fn at_service(&self, p: V3, hatch: bool) -> Res<String> {
         let place = self
             .ship_pad_place()
             .ok_or("корабль должен стоять на площадке")?;

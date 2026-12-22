@@ -37,7 +37,7 @@ export const ALIASES = {
   'belt-pad': 'belt-pad-1', 'moon-pad': 'settlement-pad-1',
 };
 
-export function createDebug({core, game, view, work, devices, autopilot, home}) {
+export function createDebug({core, game, view, work, devices, autopilot, home, region}) {
   const g = game.g;
   const places = g.places;
   const dash = (s) => s.replace(/_/g, '-');
@@ -69,6 +69,8 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     g.cargoDoor = 0;
     g.bHeld = 0; g.bFired = false;
     if (devices.wrist.open) devices.wrist.toggle(false);
+    if (g.pose) region?.vehicles.drop?.();
+    g.pose = null; g.crouch = false; g.body.crouch = 0;
   }
   /** The ship moved in the core: read it and move the frames along. */
   function sync() {
@@ -82,6 +84,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     const r = BODY.radius - 0.05;
     let best = -Infinity;
     for (const c of f.colliders(x - 0.4, z - 0.4, x + 0.4, z + 0.4)) {
+      if (c.type === 'obb') continue;
       const [x0, z0, x1, z1] = c.type === 'box' ? [c.min[0], c.min[2], c.max[0], c.max[2]] : [c.min[0], c.min[1], c.max[0], c.max[1]];
       if (!(x + r > x0 && x - r < x1 && z + r > z0 && z - r < z1)) continue;
       const top = c.type === 'box' ? c.max[1] : c.y;
@@ -273,9 +276,19 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
       return standAt('station', x, z, look, {pitch});
     }, {pad: ['station', 'station_pad_1']});
     onFoot('station-d1-stair', 'Д1 · у трапа, к вестибюлю', 0.9, -12.6, [0, 3.2, -60]);
+    onFoot('station-d1-deck', 'Д1 · между баками и судном', -13.2, 12.5, [-20, 3.4, -14]);
     onFoot('station-d1-walkway', 'Д1 · стеклянный переход, планета внизу', 1.2, -33.5, [16, -6, -25]);
-    onFoot('station-d1-gallery', 'Д1 · галерея, окно на планету', 12.5, -33.4, [80, -22, -14]);
-    onFoot('station-d1-concourse', 'Д1 · у входа в вестибюль', 1.5, -43.5, [0, 3.4, -60]);
+    onFoot('station-d1-concourse', 'Станция · вестибюль Д1', 1.6, -41.2, [-1.6, 1.7, -54]);
+    onFoot('station-cafe', 'Станция · столовая «Орбита»', 9.4, -47.2, [17.4, 1.2, -41]);
+    onFoot('station-d1-gallery', 'Станция · галерея, окно на планету', 12.6, -36.4, [80, -22, -14]);
+    onFoot('station-lock', 'Станция · шлюз', -0.8, -53.4, [0.6, 1.8, -70]);
+    onFoot('station-hall', 'Станция · сортировочный зал', 6.9, -78.2, [-1.4, 1.5, -66]);
+    onFoot('station-pit', 'Станция · карусель, вниз', -2.6, -64.9, [0.6, -4.6, -71]);
+    onFoot('station-shop', 'Станция · магазин', 8.2, -66, [12.6, 1.5, -72.4]);
+    onFoot('station-works', 'Станция · цех', -13.6, -72.4, [-21, 1.4, -70.4]);
+    onFoot('station-quarters', 'Станция · жилой ряд', 6.9, -100.2, [6.4, 1.6, -80]);
+    onFoot('station-bunks', 'Станция · капсулы', 5.6, -104.6, [-4, 1.2, -106.8]);
+    onFoot('station-ledge', 'Станция · ход к докам Д2 и Д3', -7.2, -58.2, [-40, 1.7, -58.2]);
   }
 
   // The outpost «Рудный-7» (showcase stage 5): the landing, the entrance with
@@ -441,8 +454,62 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
   }, {pad: ['station', 'station_pad_1']});
   stage('stage-scale-moon', 'Масштаб: у ближнего маяка Луны', () => moonBeacon('stage-scale-moon'));
 
+  // ---------------------------------------------------------------- the moon's district (GAMEPLAY.md)
+
+  const DISTRICT = [{id: 'stories', label: 'Истории'}, {id: 'district', label: 'Округ «Купол»'}, {id: 'roads', label: 'Техника и дороги'}];
+  if (region) {
+    /**
+     * An entry of a part: {id, label, group, scenario?, stage?, at, after?}.
+     * at: {place, terminal} | {place, spot, d?, look?} | {place, x, z, look,
+     * hint?, pitch?} | {car, seat?} | {xz: [x, z], yaw?} (open ground) |
+     * {lie: [place, bed]}. The parts give them as `jumps`.
+     */
+    const goTo = (at, r) => {
+      if (!at) return {};
+      if (at.car) return region.vehicles.jumpInto(at.car, at.seat ?? 0);
+      if (at.xz) {
+        g.seated = false; g.anim = null;
+        const f = region.ground.lay(region.geo.point(at.xz[0], at.xz[1]));
+        const want = region.ground.placeAt(region.geo.point(at.xz[0], at.xz[1]), -8);
+        g.frame = want?.frame ?? f;
+        const p = g.frame.toLocal(region.geo.point(at.xz[0], at.xz[1]));
+        const b = g.body;
+        b.pos = [p[0], (g.frame.ground?.(p[0], p[2]) ?? p[1]) + 0.02, p[2]]; b.vel = [0, 0, 0]; b.grounded = true; b.air = 0;
+        b.yaw = (at.yaw ?? 0) * Math.PI / 180; b.pitch = at.pitch ?? -0.05;
+        if (at.look) { const l = sub(g.frame.toLocal(region.geo.point(...at.look)), [b.pos[0], b.pos[1] + BODY.eye, b.pos[2]]); const yp = yawPitchOf(l); b.yaw = yp.yaw; b.pitch = yp.pitch; }
+        return {frame: g.frame.id, pos: b.pos.slice(), seated: false};
+      }
+      if (at.lie) { const s = region.spot(at.lie[0], at.lie[1]); const q = standAt(at.lie[0], ...(s?.spot.exit ? [s.spot.exit[0], s.spot.exit[2]] : [s.spot.pos[0], s.spot.pos[2]]), s.spot.pos, {hint: (s.spot.exit ?? s.spot.pos)[1]}); region.rest.wakeIn?.(at.lie[0], at.lie[1]); return q; }
+      if (at.terminal) return atTerminal(at.place, at.terminal);
+      if (at.spot) {
+        const s = region.spot(at.place, at.spot)?.spot;
+        if (!s) throw new Error(`нет точки ${at.place}/${at.spot}`);
+        const yaw = (s.yaw ?? 0) * Math.PI / 180, d = at.d ?? 1.6;
+        const n = s.normal ?? (s.panel ? null : null);
+        const stand = s.exit ? [s.exit[0], s.exit[2]] : n ? [s.pos[0] + n[0] * d, s.pos[2] + n[2] * d] : [s.pos[0] + Math.sin(yaw) * d, s.pos[2] + Math.cos(yaw) * d];
+        const look = at.look ?? s.panel ?? [s.pos[0], s.pos[1] + (['npc', 'guard'].includes(s.kind) ? 1.5 : 0.2), s.pos[2]];
+        return standAt(at.place, stand[0], stand[1], look, {hint: at.hint ?? (s.exit ? s.exit[1] : s.pos[1])});
+      }
+      void r;
+      return standAt(at.place, at.x, at.z, at.look, {hint: at.hint ?? 0, pitch: at.pitch});
+    };
+    for (const e of region.jumpList()) {
+      add_(e.group ?? 'district', e.id, e.label, () => {
+        const r = e.scenario ? act({kind: 'debug_setup', scenario: e.scenario, stage: e.stage ?? 'start', name: e.id}) : (act({kind: 'debug_warp', name: e.id}), null);
+        sync();
+        region.refresh();
+        work.step(0);
+        g.toast = null;
+        const at = typeof e.at === 'function' ? e.at(r) : e.at ?? r?.at;
+        const out = {...goTo(at, r), result: r};
+        e.after?.(r);
+        return out;
+      }, {scenario: e.scenario, stage: e.stage, region: true});
+    }
+  }
+
   const byId = Object.fromEntries(entries.map((e) => [e.id, e]));
-  const groups = [...PLACE_GROUPS.filter((p) => places[p.place]).map((p) => ({id: p.id, label: p.label})), {id: 'space', label: 'Космос'}, {id: 'stages', label: 'Этапы'}];
+  const groups = [...(region ? DISTRICT : []), ...PLACE_GROUPS.filter((p) => places[p.place]).map((p) => ({id: p.id, label: p.label})), {id: 'space', label: 'Космос'}, {id: 'stages', label: 'Этапы'}];
 
   /** Jump to an entry (or an alias). Returns where the body was put, or null. */
   function jump(id) {
@@ -453,6 +520,7 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     g.warps = JSON.parse(core.state()).warps;
     g.checks.log.push({t: +g.t.toFixed(2), ev: 'debug-warp', name: e.id});
     g.lastEye = null; g.frameNo = 0;
+    g.rideSpeed = 0; g.ridePrev = 0;
     game.updateDevices(0, true);
     last = {id: e.id, ...r};
     return last;
