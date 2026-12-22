@@ -468,6 +468,47 @@ fn another_barrel_goes_on_an_opened_carbine() {
 }
 
 #[test]
+fn light_ingots_are_enough_and_no_gram_is_lost() {
+    let mut w = World::new(1);
+    let eye = stand(&mut w, BENCH);
+    for (g, face) in [(6300, 5), (3000, 3)] {
+        let m = json!({"by": "player", "vein": format!("camp/face_{face}")});
+        w.thing_make(
+            "ingot",
+            json!({"good": "alloy", "g": g, "quality": 700, "module": m}),
+            TLoc::Pack,
+        );
+    }
+    let g0 = matter(&w);
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_choose", "recipe": "carbine"}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    act(&mut w, eye, json!({"kind": "forge_load"}));
+    let r = act(&mut w, eye, json!({"kind": "forge_start"}));
+    assert_eq!(r["ok"], false, "one is not enough: {r}");
+    act(&mut w, eye, json!({"kind": "forge_load"}));
+    let r = act(&mut w, eye, json!({"kind": "forge_start"}));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(matter(&w), g0);
+    run(&mut w, 45.0);
+    assemble(&mut w, eye, 1.0);
+    act(&mut w, eye, json!({"kind": "forge_check"}));
+    assert_eq!(act(&mut w, eye, json!({"kind": "forge_take"}))["ok"], true);
+    assert_eq!(matter(&w), g0);
+    let m = w
+        .forge_gun_thing("carbine")
+        .unwrap()
+        .module
+        .clone()
+        .unwrap();
+    let vein = m["vein"].as_str().unwrap();
+    assert!(vein.starts_with("забой 3 и 5, "), "{vein}");
+}
+
+#[test]
 fn a_ready_part_from_the_shelf_is_paid_and_weighed() {
     let mut w = World::new(1);
     let eye = stand(&mut w, BENCH);
@@ -482,10 +523,18 @@ fn a_ready_part_from_the_shelf_is_paid_and_weighed() {
     let r = act(&mut w, eye, json!({"kind": "forge_strip", "slot": "sight"}));
     assert_eq!(r["ok"], true, "{r}");
     act(&mut w, eye, json!({"kind": "thing_stow"}));
-    let r = act(&mut w, eye, json!({"kind": "forge_spare", "part": "p_coil"}));
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_spare", "part": "p_coil"}),
+    );
     assert_eq!(r["ok"], false, "a pistol's part: {r}");
     let (of, price) = w.forge_spare_price("sight_x3").unwrap();
-    assert_eq!(of.iter().map(|x| x.1).sum::<i64>(), 500, "glass and crystal");
+    assert_eq!(
+        of.iter().map(|x| x.1).sum::<i64>(),
+        500,
+        "glass and crystal"
+    );
     let r = act(&mut w, eye, ask);
     assert_eq!(r["paid"], price, "{r}");
     assemble(&mut w, eye, 1.0);
@@ -517,7 +566,10 @@ fn the_works_give_the_material_of_their_own_job_and_get_it_back() {
     assert_eq!(r["price"], 0, "{r}");
     let ingot = r["thing"].as_str().unwrap().to_string();
     let r = act(&mut w, eye, buy.clone());
-    assert!(r["price"].as_i64().unwrap() > 0, "the second is not free: {r}");
+    assert!(
+        r["price"].as_i64().unwrap() > 0,
+        "the second is not free: {r}"
+    );
     let paid = r["price"].as_i64().unwrap();
     // The works' ingot lies elsewhere: the order is not cancelled.
     let pos = works.to_system([40.0, 0.0, -40.0]);
@@ -533,14 +585,22 @@ fn the_works_give_the_material_of_their_own_job_and_get_it_back() {
     act(&mut w, eye, order);
     let r = act(&mut w, eye, buy);
     assert_eq!(r["price"], 0, "{r}");
-    let r = act(&mut w, eye, json!({"kind": "forge_load", "thing": r["thing"]}));
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_load", "thing": r["thing"]}),
+    );
     assert_eq!(r["ok"], true, "{r}");
     act(&mut w, eye, json!({"kind": "forge_start"}));
     run(&mut w, 40.0);
     assemble(&mut w, eye, 1.0);
     let r = act(&mut w, eye, json!({"kind": "forge_check"}));
     assert_eq!(r["ok"], true, "{r}");
-    let r = act(&mut w, term, json!({"kind": "forge_job_hand", "id": "make_plate"}));
+    let r = act(
+        &mut w,
+        term,
+        json!({"kind": "forge_job_hand", "id": "make_plate"}),
+    );
     assert_eq!(r["paid"], 260, "{r}");
     assert_eq!(w.econ.accounts["player"], have - paid + 260);
     assert_eq!(money(&w), 0);

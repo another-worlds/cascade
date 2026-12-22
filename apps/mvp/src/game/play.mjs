@@ -467,7 +467,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     const wp = work ? work.prompt() : null;
     const wm = work ? work.mfd() : null;
     let rgp = null;
-    if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
+    if (g.startOpen) { /* the start screen is over the view (start.mjs) */ }
+    else if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
     else if (g.toast && g.t < g.toast.until) { a = g.toast.a; b = g.toast.b; }
     else if (tgt) {
       a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
@@ -491,7 +492,7 @@ export function createGame({core, places, view, devices, settings, params}) {
       b = '1 — мультитул · Tab — браслет · Esc — меню';
     }
     // News of a story, a voice on the radio: only where nothing else is written.
-    const news = g.awaitClick ? null : extras.region?.story.line?.(!a);
+    const news = g.awaitClick || g.startOpen ? null : extras.region?.story.line?.(!a);
     if (news) { a = news.a; b = news.b; }
     // When stuck on foot: one line toward the wristband (hints.mjs); a map
     // target: the arrow from the eyes (nav.mjs), on a free line.

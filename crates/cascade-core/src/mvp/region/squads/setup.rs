@@ -29,6 +29,7 @@ impl World {
         if !self.region.squads.convoy.phase.is_empty() {
             self.convoy_over();
         }
+        self.convoy_open();
         self.region.squads.bullets.clear();
         self.region.squads.events.clear();
         self.region.squads.raids.clear();

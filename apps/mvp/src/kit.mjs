@@ -26,8 +26,11 @@ import bayHead from '../models/bay_parts.json';
 import beltParts from '../models/belt_parts.bin';
 import beltLight from '../models/belt_light.webp';
 import beltHead from '../models/belt_parts.json';
+import mineParts from '../models/mine_parts.bin';
+import mineLight from '../models/mine_light.webp';
+import mineHead from '../models/mine_parts.json';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead]};
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead]};
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */

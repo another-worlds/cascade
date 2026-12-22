@@ -12,7 +12,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {Kit, bbox, lathe, solidMaterial} from '../things.mjs';
 
 export const UPPER = 0.30, FORE = 0.27;
-const GLOVE = {c: 0x23272d, r: 0.74, m: 0}, PALM = {c: 0x2f353c, r: 0.86, m: 0}, SLEEVE = {c: 0x4b535c, r: 0.72, m: 0.02}, PLATE = {c: 0x59626c, r: 0.5, m: 0.04}, STEEL = {c: 0x8d98a2, r: 0.34, m: 0.85}, ORANGE = {c: 0xe8752a, r: 0.5, m: 0}, BAND = {c: 0x1b1f24, r: 0.6, m: 0};
+const GLOVE = {c: 0x2b3037, r: 0.74, m: 0}, PALM = {c: 0x3a424b, r: 0.86, m: 0}, SLEEVE = {c: 0x59636e, r: 0.76, m: 0.02}, PLATE = {c: 0x6a747f, r: 0.5, m: 0.04}, STEEL = {c: 0x8d98a2, r: 0.34, m: 0.85}, ORANGE = {c: 0xe8752a, r: 0.5, m: 0}, BAND = {c: 0x1b1f24, r: 0.6, m: 0};
 
 /** Fingers: the knuckle, the turn to the side at rest (radians, + to the little finger), lengths and radii of the phalanges. */
 export const FINGERS = [
@@ -233,14 +233,15 @@ function sleeve() {
     const z = len * (1 - i / R) + 0.004, w = z / len;
     let r = 0.0365 + 0.019 * smooth(0.0, 0.36, w) + 0.006 * smooth(0.5, 1, w);
     const el = Math.exp(-(((z - FORE) / 0.05) ** 2));
-    const fold = 0.0024 * Math.sin(z * 175 + 1.2 * Math.sin(z * 61)) * (0.35 + 0.9 * el + 0.7 * Math.exp(-((z / 0.055) ** 2)));
+    const fold = 0.0026 * (0.35 + 1.0 * el + 0.7 * Math.exp(-((z / 0.055) ** 2)));
     // The cuff.
     if (z < 0.022) r = 0.0385 + 0.002 * smooth(0.022, 0.016, z);
-    rows.push({z, r: r + fold, el});
+    rows.push({z, r, fold: z < 0.022 ? 0 : fold});
   }
   const pos = [], idx = [], W = S + 1;
-  for (const {z, r} of rows) for (let j = 0; j <= S; j++) {
-    const a = j / S * Math.PI * 2, wr = 0.0011 * Math.sin(a * 3 + z * 90) * smooth(0.02, 0.05, z);
+  for (const {z, r, fold} of rows) for (let j = 0; j <= S; j++) {
+    // Folds of cloth run aslant and break off, they are not rings.
+    const a = j / S * Math.PI * 2, wr = 0.0011 * Math.sin(a * 3 + z * 90) * smooth(0.02, 0.05, z) + fold * Math.sin(z * 128 + 1.7 * Math.sin(a + z * 23) + 1.1 * Math.sin(2 * a - z * 37) + 0.9 * Math.sin(z * 47)) * (0.62 + 0.38 * Math.sin(a * 2 + z * 31));
     pos.push(Math.cos(a) * (r + wr), Math.sin(a) * (r + wr) * (0.84 + 0.12 * smooth(0, 0.12, z)), z);
   }
   for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * W + j, b = a + W; idx.push(a, a + 1, b + 1, a, b + 1, b); }

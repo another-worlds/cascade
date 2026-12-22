@@ -115,7 +115,7 @@ export function createMapApp(X) {
   }
   /** The same for the model: the camera that has these points inside what the controls leave free. */
   function fit(pts, {min = LIMIT.district[0], max = 0.55, ...o} = {}) {
-    const M = {l: 92, r: 150, t: 150, b: 104}, box = [RECT.x + M.l, RECT.y + M.t, RECT.x + RECT.w - M.r, RECT.y + RECT.h - M.b];
+    const M = {l: 92, r: 150, t: m.target ? 196 : 150, b: 156}, box = [RECT.x + M.l, RECT.y + M.t, RECT.x + RECT.w - M.r, RECT.y + RECT.h - M.b];
     let cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length, k = 0.09;
     for (let i = 0; i < 9; i++) {
       volume.aim(cx, cz, k, 1);
@@ -564,8 +564,13 @@ export function createMapApp(X) {
     // On the model a mark stands on a stem over its point.
     const lift = tilted() && s === 'district' ? 46 * lean.t : 0;
     items.forEach((it, i) => { const [x, y] = view.px(...pointOf(it)); if (!off(x, y)) hits.push([it, i, x, y - lift]); });
-    if (lift) for (const [it, i, x, y] of hits) {
-      const col = i === sel ? C.cyan : it.color, foot = y + lift;
+    if (lift) {
+      // Marks that would hide each other stand one over the other, the nodes lowest.
+      const rank = (h) => (h[0].kind === 'node' ? 0 : h[0].kind === 'raid' ? 1 : 2), set = [];
+      for (const h of [...hits].sort((a, b) => rank(a) - rank(b))) { h[4] = h[3] + lift; for (let n = 0; n < 4 && set.some((q) => Math.hypot(q[2] - h[2], q[3] - h[3]) < 45 * lean.t); n++) h[3] -= 47; set.push(h); }
+    }
+    if (lift) for (const [it, i, x, y, foot] of hits) {
+      const col = i === sel ? C.cyan : it.color;
       c.strokeStyle = alpha(col, 0.85); c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x, foot); c.stroke();
       c.beginPath(); c.ellipse(x, foot, 11, 11 * volume.squash, 0, 0, Math.PI * 2); c.fillStyle = alpha(col, 0.28); c.fill(); c.lineWidth = 2; c.stroke();
     }
@@ -758,17 +763,23 @@ export function createMapApp(X) {
         drawTip(ui);
       }
       if (layer === 'danger') {
-        const lx = RECT.x + 16, ly = y - 172;
-        ui.rect(lx, ly, 292, 160, GLASS, 9); ui.frame(lx, ly, 292, 160, C.line, 1.5, 9);
-        DANGER.forEach((col, i) => { ui.rect(lx + 16, ly + 20 + i * 36, 34, 7, col, 3); ui.text(DANGER_WORD[i], lx + 62, ly + 33 + i * 36, T.xs, C.soft, {weight: 500, max: 220}); });
+        const ws = DANGER_WORD.map((q) => ui.measure(q, T.xs, 500)), gy = y - 60, w = ws.reduce((a, b) => a + b + 66, 0) + 4;
+        ui.rect(RECT.x + 12, gy - 4, w, 56, GLASS, 10); ui.frame(RECT.x + 12, gy - 4, w, 56, C.line, 1.5, 10);
+        let lx = RECT.x + 28;
+        DANGER.forEach((col, i) => { ui.rect(lx, gy + 21, 30, 7, col, 3); ui.text(DANGER_WORD[i], lx + 40, gy + 34, T.xs, C.soft, {weight: 500}); lx += ws[i] + 66; });
       }
     }
     if (s !== 'system' && !tilted()) {
-      const L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * view.k > 92) ?? 5000, w = L * view.k;
+      const L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * view.k > 60) ?? 5000, w = L * view.k;
       const x1 = RECT.x + RECT.w - 26, y = RECT.y + RECT.h - 24;
       ui.rect(x1 - w - 14, y - 44, w + 28, 56, GLASS, 9);
       ui.line([[x1 - w, y - 8], [x1 - w, y], [x1, y], [x1, y - 8]], C.soft, 2.4);
       ui.text(fmt(L), x1 - w / 2, y - 12, T.xs, C.soft, {align: 'center', weight: 600});
+    } else if (tilted()) { // a square of the model's grid
+      const c = ui.ctx, x = RECT.x + RECT.w - 146, y = RECT.y + RECT.h - 64;
+      ui.rect(x, y, 130, 48, GLASS, 9);
+      c.strokeStyle = C.cyan; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 28, y + 14); c.lineTo(x + 52, y + 14); c.lineTo(x + 44, y + 34); c.lineTo(x + 14, y + 34); c.closePath(); c.stroke();
+      ui.text('1 км', x + 116, y + 34, T.xs, C.soft, {align: 'right', weight: 600});
     }
   }
   /** What the band leads to now, on the map. */
@@ -961,8 +972,8 @@ export function createMapApp(X) {
     const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
     occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + (sc === 'district' ? (tilted() ? 300 : 242) : 188)]];
     if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + (m.route?.choice && sc === 'district' ? 198 : 140)]);
-    if (sc === 'district') occ.push([RECT.x, B1 - (layer === 'stock' ? 136 : 74), RECT.x + 800, B1]);
-    if (sc !== 'system' && !tilted()) occ.push([R1 - 190, B1 - 62, R1, B1]);
+    if (sc === 'district') { occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]); if (layer === 'stock' || layer === 'danger') occ.push([RECT.x, B1 - 136, RECT.x + (layer === 'stock' ? 760 : 920), B1 - 70]); }
+    if (sc !== 'system') occ.push([R1 - (tilted() ? 160 : 190), B1 - 74, R1, B1]);
     covers = occ.slice();
     if (tilted()) c.clearRect(RECT.x, RECT.y, RECT.w, RECT.h); // the model is under the glass
     c.save(); c.beginPath(); c.rect(RECT.x, RECT.y, RECT.w, RECT.h); c.clip();

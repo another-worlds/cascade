@@ -26,12 +26,14 @@ function doorGeo(mine) {
   k.add(bbox(0.03, 0.012, 0.006, 0.002), mine ? P.on : P.off, {p: [-w + 0.075, h * 0.53 + 0.145, -T / 2 - 0.004]});
   if (mine) k.label(nameCell('ВАШ', 'шкафчик', '#e8752a'), 0.17, 0.075, {p: [-w / 2, h - 0.36, -T / 2 - 0.0085], r: [0, Math.PI, 0]}, {c: 0xffffff, r: 0.5});
   // Inside of the door: a lining and two hooks.
-  k.add(bbox(w - 0.07, h - 0.10, 0.006, 0.003), L, {p: [-w / 2, h / 2, T / 2 + 0.002]});
+  k.add(bbox(w - 0.07, h - 0.10, 0.006, 0.003), {c: 0x8b96a0, r: 0.6, m: 0.05}, {p: [-w / 2, h / 2, T / 2 + 0.002]});
+  for (const y of [0.45, 1.0, 1.45]) k.add(bbox(w - 0.14, 0.022, 0.010, 0.004), {c: 0x6a747d, r: 0.5, m: 0.2}, {p: [-w / 2, y, T / 2 + 0.008]});
+  for (const x of [0.16, 0.30, 0.44]) { k.add(bbox(0.016, 0.05, 0.008, 0.003), P.steel, {p: [-x, h - 0.17, T / 2 + 0.008]}); k.add(bbox(0.012, 0.010, 0.036, 0.004), P.steel, {p: [-x, h - 0.188, T / 2 + 0.026], r: [-0.35, 0, 0]}); }
   return k.merge();
 }
 function innerGeo() {
-  const k = new Kit(), S = {c: 0x6a747d, r: 0.45, m: 0.3};
-  for (const y of [SHELF[0], SHELF[1]]) { k.add(bbox(W - 0.055, 0.016, D - 0.07, 0.004), S, {p: [0, y - 0.018, 0.02]}); k.add(bbox(W - 0.06, 0.028, 0.010, 0.003), {c: 0x3d454d, r: 0.5}, {p: [0, y - 0.022, -D / 2 + 0.055]}); }
+  const k = new Kit(), S = {c: 0x8b96a0, r: 0.55, m: 0.05};
+  for (const y of [SHELF[0], SHELF[1]]) { k.add(bbox(W - 0.055, 0.016, D - 0.07, 0.004), S, {p: [0, y - 0.018, 0.02]}); k.add(bbox(W - 0.06, 0.028, 0.010, 0.003), {c: 0x59636c, r: 0.5}, {p: [0, y - 0.022, -D / 2 + 0.055]}); }
   // A strip of light under each shelf.
   for (const y of [SHELF[0], SHELF[1], 1.555]) k.add(bbox(W - 0.14, 0.006, 0.012, 0.002), {c: 0xfff1d8, r: 0.4, g: 2.4}, {p: [0, y - 0.034, -D / 2 + 0.085]});
   return k.merge();

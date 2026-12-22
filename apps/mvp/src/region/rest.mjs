@@ -35,7 +35,9 @@ export function createRest(R) {
     const ex = spot.exit ?? add(spot.pos, [1, -0.5, 0]), d = [ex[0] - spot.pos[0], 0, ex[2] - spot.pos[2]], h = front(yawOf(spot));
     const s = d[0] * h[2] - d[2] * h[0] > 0 ? 1 : -1, side = [h[2] * s, 0, -h[0] * s];
     const eye = add(mad(mad(spot.pos, h, 0.38), side, 0.30), [0, 0.72, 0]);
-    return {eye, yaw: Math.atan2(-side[0], -side[2])};
+    // The eyes go to the open side and along the bed into the room, not at the next bunk's wall.
+    const v = [side[0] * 0.55 - h[0], 0, side[2] * 0.55 - h[2]];
+    return {eye, yaw: Math.atan2(-v[0], -v[2])};
   }
 
   function begin(kind, place, spot0) {

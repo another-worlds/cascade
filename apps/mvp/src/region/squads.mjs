@@ -73,7 +73,7 @@ export function createSquads(R) {
     if (t.kind === 'kit') return ['E — взять ключ и домкрат', 'ящик «Рыси»'];
     if (t.kind === 'wheel') {
       const mend = st().convoy.mend, k = R.holdK(`mend${mend.job}`), what = mend.jobs[mend.job] ?? 'Колесо на месте';
-      if (!mend.kit) return ['Колесо пробито', 'ключ и домкрат — в ящике «Рыси», сзади'];
+      if (!mend.kit) return ['Колесо пробито', 'ключ и домкрат — в ящике «Рыси», справа на борту'];
       return [`E — ${what.charAt(0).toLowerCase()}${what.slice(1)}`, k ? R.squares(k) : `шаг ${Math.min(3, mend.job + 1)} из ${mend.jobs.length}`];
     }
     const k = R.holdK(`arm${t.m.group}/${t.m.n}`), who = person(t.m);
@@ -131,6 +131,7 @@ export function createSquads(R) {
   ];
 
   return {
+    ahead: 1,
     people, shots, stones, jumps, press, prompt, fact, aimAt, names,
     get state() { return st(); },
     onGunner(on, car) { T.gunner = on ? car : null; T.target = null; T.at = -1; if (on) R.sfx('powerUp', {gain: 0.25}); },
