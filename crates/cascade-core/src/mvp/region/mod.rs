@@ -23,6 +23,7 @@ pub mod labour;
 pub mod law;
 pub mod net;
 pub mod person;
+pub mod prison;
 pub mod roads;
 pub mod shift;
 pub mod squads;
@@ -51,6 +52,7 @@ pub struct Region {
     pub fleet: vehicle::Fleet,
     pub person: person::Person,
     pub law: law::Law,
+    pub prison: prison::Prison,
     pub forge: forge::Forge,
     pub squads: squads::Squads,
     pub labour: labour::Labour,
@@ -92,6 +94,7 @@ impl Region {
         r.fleet = vehicle::Fleet::new(&r, places, terrain);
         r.person = person::Person::new(seed, &r, places);
         r.law = law::Law::new(&r);
+        r.prison = prison::Prison::new(seed, &r, places);
         r.forge = forge::Forge::new(seed, &r, places);
         r.squads = squads::Squads::new(seed, &r);
         r.labour = labour::Labour::new(seed, &r, places);
@@ -107,7 +110,7 @@ pub const SCENARIOS: [(&str, &[&str]); 6] = [
     ("story_water", person::STAGES),
     ("story_forge", forge::STAGES),
     ("story_convoy", squads::STAGES),
-    ("story_prison", law::STAGES),
+    ("story_prison", prison::STAGES),
     ("story_shift", shift::STAGES),
     ("region", vehicle::STAGES),
 ];
@@ -125,6 +128,7 @@ impl World {
         self.shift_tick(dt);
         self.forge_tick(dt);
         self.law_tick(dt);
+        self.prison_tick(dt);
         self.squads_tick(dt);
         self.story_tick(dt);
     }
@@ -141,6 +145,7 @@ impl World {
             .or_else(|| self.shift_act(kind, a))
             .or_else(|| self.forge_act(kind, a))
             .or_else(|| self.law_act(kind, a))
+            .or_else(|| self.prison_act(kind, a))
             .or_else(|| self.squads_act(kind, a))
             .or_else(|| self.story_act(kind, a))
     }
@@ -161,6 +166,7 @@ impl World {
             ("shift", shift::fixed()),
             ("forge", forge::fixed()),
             ("law", law::fixed()),
+            ("prison", prison::fixed()),
             ("squads", squads::fixed()),
             ("story", story::fixed()),
         ] {
@@ -183,6 +189,7 @@ impl World {
             "shift": self.shift_json(),
             "forge": self.forge_json(),
             "law": self.law_json(),
+            "prison": self.prison_json(),
             "squads": self.squads_json(),
             "story": self.story_json(),
         })
@@ -200,6 +207,7 @@ impl World {
             .or_else(|| self.shift_setup(scenario, stage))
             .or_else(|| self.forge_setup(scenario, stage))
             .or_else(|| self.law_setup(scenario, stage))
+            .or_else(|| self.prison_setup(scenario, stage))
             .or_else(|| self.squads_setup(scenario, stage))
             .or_else(|| self.story_setup(scenario, stage))
             .or_else(|| Some(Err(format!("нет начала {scenario} · {stage}"))))
@@ -216,7 +224,7 @@ impl World {
         p.air_s = p.air_max_s;
         p.choke = 0.0;
         let place = self
-            .law_wake()
+            .prison_wake()
             .unwrap_or_else(|| ("hostel".into(), "hostel_bed_1".into()));
         let (s, at) = self.spot(&place.0, &place.1)?;
         let feet = local3(&s["exit"])
@@ -244,7 +252,7 @@ impl World {
         [
             car,
             self.squads_ray(o, d, max, skip),
-            self.law_ray(o, d, max, skip),
+            self.prison_ray(o, d, max),
         ]
         .into_iter()
         .flatten()
@@ -269,7 +277,7 @@ impl World {
         } else if target.starts_with("squad:") {
             self.squads_hit(target, dmg, at, by);
         } else if target.starts_with("guard:") {
-            self.law_hit(target, dmg, at, by);
+            self.prison_hit(target, dmg, at, by);
         }
     }
 

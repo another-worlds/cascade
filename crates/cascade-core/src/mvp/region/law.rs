@@ -64,21 +64,16 @@ impl World {
         self.region.law.rep.get(org).copied().unwrap_or(0)
     }
 
-    /// Work in the prison takes seconds off the sentence.
-    pub(crate) fn law_merit(&mut self, _seconds: i64, _why: &str) {}
+    /// The prison let the player go (`served`) or lost them (`escaped`).
+    pub(crate) fn law_release(&mut self, _how: &str) {}
 
-    /// The bed a prisoner wakes in, when the player is one: (place, spot).
-    pub(crate) fn law_wake(&self) -> Option<(String, String)> {
-        None
+    /// Open records: (id, what). An escape and every crime that was reported.
+    pub(crate) fn law_records(&self) -> Vec<(String, String)> {
+        Vec::new()
     }
 
-    /// The guard (or another person of the law's part) that a ray meets
-    /// first: (metres, `guard:<id>`).
-    pub(crate) fn law_ray(&self, _o: V3, _d: V3, _max: f64, _skip: &str) -> Option<(f64, String)> {
-        None
-    }
-
-    pub(crate) fn law_hit(&mut self, _target: &str, _dmg: i64, _at: V3, _by: &str) {}
+    /// A record is erased from the register (the hack).
+    pub(crate) fn law_erase(&mut self, _id: &str) {}
 
     pub(crate) fn law_tick(&mut self, _dt: f64) {}
 
