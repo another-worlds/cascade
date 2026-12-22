@@ -479,6 +479,7 @@ impl World {
         self.real += dt;
         self.tick_world();
         self.pirate_tick(dt);
+        self.atc_tick(dt);
         self.fight_tick(dt);
         self.region_tick(dt);
     }

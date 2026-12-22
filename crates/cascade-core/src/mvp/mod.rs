@@ -14,6 +14,7 @@
 //!
 //! The wasm wrapper `cascade_web::MvpWorld` documents the array layouts.
 
+pub mod atc;
 pub mod beacons;
 pub mod debug;
 pub mod economy;
@@ -70,6 +71,8 @@ pub struct World {
     pub guns: pirate::Guns,
     /// The fight on foot at the captured outpost and its contract (ТЗ 11).
     pub fight: fight::Fight,
+    /// The dispatcher of the berth with the approach corridor.
+    pub atc: atc::Atc,
     /// The moon's district: its trade, roads, vehicles, law and stories.
     pub region: region::Region,
     /// World time, seconds (one world second per real second).
@@ -118,6 +121,7 @@ impl World {
             pirates: Vec::new(),
             guns: pirate::Guns::default(),
             fight,
+            atc: atc::Atc::new(&places),
             region,
             t: 0.0,
             real: 0.0,
@@ -181,6 +185,7 @@ impl World {
         self.ship.w = [0.0; 3];
         self.ship.acc = [0.0; 3];
         self.ship.mode = Mode::Landed;
+        self.atc.placed();
         self.fact("placed", json!({"place": place, "pad": pad}));
         true
     }
@@ -195,6 +200,7 @@ impl World {
         self.ship.acc = [0.0; 3];
         self.ship.mode = Mode::Flight;
         self.ship.landed = LandedOn::Nothing;
+        self.atc.placed();
         self.fact("placed", json!({"pos": pos}));
     }
 
@@ -394,6 +400,7 @@ impl World {
             "items": items,
             "items_by_place": by_place,
             "pirates": self.pirates_json()["pirates"],
+            "atc": self.atc_json(),
             "missions": self.fight.missions,
             "fighter": self.fight.fighter,
             "facts": self.facts[tail..],

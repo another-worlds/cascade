@@ -691,6 +691,7 @@ impl World {
         }
         if self.ship.mode != Mode::Landed {
             self.collide_solids();
+            self.collide_shuttles();
         }
         // A contact changed the velocity: the step is taken again with it, so
         // the ship moves exactly its speed times the step (WORLD-2).
@@ -757,7 +758,7 @@ impl World {
     /// outward normal `n`: bounce and wear by the speed, and leave the contact
     /// by velocity (an outward speed of the depth over [`DEPEN_TIME`], at most
     /// [`DEPEN_SPEED`]); the caller takes the step again with that velocity.
-    fn bounce(&mut self, n: V3, depth: f64, hard_landing: bool) {
+    pub(crate) fn bounce(&mut self, n: V3, depth: f64, hard_landing: bool) {
         let vn = dot(self.ship.vel, n);
         let at = self.ship.pos;
         if vn < 0.0 {
