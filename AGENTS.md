@@ -43,6 +43,13 @@ part from it when a pillar asks, and write why.
 - **You** decide how to build, and small product matters by the pillars. Record a
   product decision of yours in «Решено агентом» in `docs/checkpoints.md`.
 
+**Working with Misha (git author Mike or Mikhail Egorshev, branches `misha/…`)
+for the first time since 2026-12-22?** Before the task, tell him in your own words
+what changed in the documents and why: «Мише: что изменилось» in
+`docs/checkpoints.md`. Ask what is unclear and what he disagrees with. If he has
+heard it already, skip it; your next pull request then removes that section and
+this paragraph.
+
 Talk to Alex and Misha in Russian, short, in plain words. At a fork bring 2 or 3
 options, the cost of each and your advice.
 
