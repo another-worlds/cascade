@@ -14,12 +14,12 @@ const turn = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TA
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-/** The Garrison's armour: pale plates over a dark suit, a calm blue visor. */
-const PLATE = new THREE.MeshStandardMaterial({color: 0xb7c1c9, roughness: 0.45, metalness: 0.12});
-const SUIT = new THREE.MeshStandardMaterial({color: 0x24303b, roughness: 0.78, metalness: 0.05});
+/** The Garrison's armour as its soldiers wear it (squads/people.mjs): olive plates, a green visor. */
+const PLATE = new THREE.MeshStandardMaterial({color: '#8b9379', roughness: 0.45, metalness: 0.12});
+const SUIT = new THREE.MeshStandardMaterial({color: 0x23282c, roughness: 0.78, metalness: 0.05});
 
 function buildOfficer() {
-  const g = new THREE.Group(), visor = glowing(0.35, 0.8, 1, 1.15);
+  const g = new THREE.Group(), visor = glowing(0.35, 1.25, 0.95, 1);
   g.name = 'law-officer'; g.visible = false;
   const {parts} = model('gunman', {visor, plate: PLATE, suit: SUIT});
   const legs = [-1, 1].map((s) => {
@@ -99,6 +99,28 @@ export function createCast(R) {
     O.upper.rotation.set(O.act === 'cuff' ? -0.16 : -0.05, 0.06 * O.amp * Math.sin(O.ph), 0);
     O.head.rotation.x = O.act === 'cuff' ? -0.2 : 0;
     O.group.visible = true;
+  }
+
+  // ----- the crew on the front seats of the patrol's cars, drawn with the soldiers
+  const SEATS = [[-0.5, 1.0, -0.95], [0.5, 1.0, -0.95]], out = [];
+  const crew = Array.from({length: 4}, (_, i) => ({key: `law${i}`, group: -1, n: i, side: 0, pos: [0, 0, 0], want: 0, pitchTo: 0, pose: 9, hp: 100, v: 0, launcher: false, flags: 0, downT: 0, seat: i % 2, car: -1, face: 0}));
+  const talk = {seat: -1, until: 0};
+  function guests() {
+    out.length = 0;
+    const p = R.st.law?.patrol;
+    (p?.cars ?? []).forEach((id, k) => {
+      const c = k < 2 ? R.vehicles.byId(id) : null;
+      if (!c || c.d > 150 || c.flags & (R.vehicles.FLAG.hidden | R.vehicles.FLAG.wreck)) return;
+      for (const s of [0, 1]) {
+        if (k === 0 && s === 1 && p.officer) continue; // the sergeant is out
+        const m = crew[k * 2 + s];
+        m.pos = R.vehicles.toSys(c, SEATS[s]); m.car = c.idx;
+        // Who speaks in the ride turns to the one behind.
+        m.face = k === 0 && talk.seat === s && g.t < talk.until ? (s ? 1.75 : -1.35) : 0;
+        out.push(m);
+      }
+    });
+    return out;
   }
 
   // ----- shots of the patrol
@@ -184,12 +206,14 @@ export function createCast(R) {
   let shut = false;
 
   return {
-    officer: O, calls, shot, hands, near,
+    officer: O, calls, shot, hands, near, guests,
+    /** The sergeant (1) or the driver (0) says something to the back. */
+    speak(seat, s = 5) { talk.seat = seat; talk.until = g.t + s; },
     get mode() { return mode; },
     /** The bracelets close on the wrists (or open). */
     lock(on) { shut = !!on; },
     /** The debugger was here: nobody plays anything. */
-    clear() { for (const [id, w] of calls) { w.p.yaw = w.was.yaw; w.p.pose = w.was.pose; if (w.was.way) { w.p.way = w.was.way; w.p.amp = w.was.amp; } calls.delete(id); } mode = null; shut = false; O.pos = null; O.group.visible = false; },
+    clear() { for (const [id, w] of calls) { w.p.yaw = w.was.yaw; w.p.pose = w.was.pose; if (w.was.way) { w.p.way = w.was.way; w.p.amp = w.was.amp; } calls.delete(id); } mode = null; shut = false; talk.seat = -1; O.pos = null; O.group.visible = false; },
     step(l, dt) { witness(l, dt); officer(l, dt); },
     draw(eye) {
       if (O.group.visible) {
