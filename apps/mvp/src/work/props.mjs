@@ -5,6 +5,7 @@
 // Built here and hung on the groups of view.mjs at run time (clean panels,
 // graphite, one accent; no dirty metal).
 import * as THREE from 'three';
+import {model} from '../models.mjs';
 
 const M = {
   graphite: new THREE.MeshStandardMaterial({color: 0x2a2f35, roughness: 0.45, metalness: 0.3}),
@@ -58,33 +59,18 @@ export function buildBench(t) {
   const g = new THREE.Group();
   g.position.set(...c);
   g.rotation.y = Math.atan2(f[0], f[2]);
-  // Table: top, legs, an accent edge.
-  const top = box(1.3, 0.05, 0.7, M.panel); top.position.set(0, 0.9, 0); g.add(top);
-  const edge = box(1.3, 0.02, 0.02, M.orange); edge.position.set(0, 0.9, 0.36); g.add(edge);
-  for (const [x, z] of [[-0.6, -0.3], [0.6, -0.3], [-0.6, 0.3], [0.6, 0.3]]) { const l = box(0.05, 0.88, 0.05, M.graphite); l.position.set(x, 0.44, z); g.add(l); }
-  // Cradle: two rails.
-  for (const x of [-0.18, 0.18]) { const r = box(0.04, 0.04, 0.4, M.graphite); r.position.set(x, 0.945, 0); g.add(r); }
-  // The holder arm: a column at the back, two links, a gripper over the cradle.
-  const col = box(0.1, 0.7, 0.1, M.graphite); col.position.set(0.5, 1.27, -0.3); g.add(col);
-  const arm = new THREE.Group(); arm.position.set(0.5, 1.6, -0.3); g.add(arm);
-  const l1 = box(0.42, 0.06, 0.06, M.panel); l1.position.set(-0.21, 0, 0); arm.add(l1);
-  const elbow = new THREE.Group(); elbow.position.set(-0.42, 0, 0); arm.add(elbow);
-  const l2 = box(0.06, 0.06, 0.32, M.panel); l2.position.set(-0.04, 0, 0.16); elbow.add(l2);
-  const grip = new THREE.Group(); grip.position.set(-0.04, -0.08, 0.3); elbow.add(grip);
-  const gl = box(0.02, 0.12, 0.08, M.graphite); gl.position.set(-0.06, -0.04, 0); grip.add(gl);
-  const gr = gl.clone(); gr.position.x = 0.06; grip.add(gr);
-  const lamp = box(0.04, 0.02, 0.04, M.glow); lamp.position.set(0, 0.04, 0); grip.add(lamp);
-  // A warm work light over the bench: a lamp head on a post at the back,
-  // its face glowing, and a spot that lights the cradle.
-  const post = box(0.05, 1.25, 0.05, M.graphite); post.position.set(-0.55, 1.5, -0.32); g.add(post);
-  const boom = box(0.05, 0.05, 0.42, M.graphite); boom.position.set(-0.55, 2.1, -0.13); g.add(boom);
-  const head = box(0.5, 0.07, 0.2, M.graphite); head.position.set(-0.3, 2.06, 0.05); g.add(head);
-  const face = box(0.46, 0.012, 0.16, M.lampWarm); face.position.set(-0.3, 2.02, 0.05); g.add(face);
-  const spot = new THREE.SpotLight(0xffd9a8, 26, 6, 0.75, 0.55, 2);
+  // The bench, its back board and lamp; the holder: a column, two links, a
+  // gripper over the cradle (models/make_items.py; a part's origin is its joint).
+  const {parts} = model('items', {accent: M.orange, lamp: M.lampWarm});
+  const {arm, elbow, grip} = parts;
+  g.add(parts.bench, arm);
+  arm.add(elbow); elbow.position.set(-0.42, 0, 0);
+  elbow.add(grip); grip.position.set(-0.04, -0.08, 0.3);
+  const spot = new THREE.SpotLight(0xffd9a8, 15, 6, 0.75, 0.55, 2);
   spot.position.set(-0.3, 2.0, 0.05);
   spot.target.position.set(0, 0.9, 0);
   g.add(spot, spot.target);
-  const fill = new THREE.PointLight(0xffe2bd, 6, 5, 2); fill.position.set(0, 1.7, 0.6); g.add(fill);
+  const fill = new THREE.PointLight(0xffe2bd, 3.5, 5, 2); fill.position.set(0, 1.7, 0.6); g.add(fill);
   const placed = new THREE.Group(); g.add(placed);
   const holding = new THREE.Group(); g.add(holding);
   let shown = '';

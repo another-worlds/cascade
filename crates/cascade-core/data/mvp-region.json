@@ -187,7 +187,8 @@
     "pereval": {"name": "Перевал Логистика", "short": "Перевал", "color": "#f2c230", "start": 0},
     "garrison": {"name": "Гарнизон", "short": "Гарнизон", "color": "#7fd36b", "start": 0},
     "free": {"name": "Вольные старатели", "short": "Старатели", "color": "#e8a13a", "start": 0},
-    "rust": {"name": "Ржавые", "short": "Ржавые", "color": "#ff6a5e", "start": -200}
+    "rust": {"name": "Ржавые", "short": "Ржавые", "color": "#ff6a5e", "start": -200},
+    "port": {"name": "Порт Главной станции", "short": "Порт", "color": "#9fd0ff", "start": 0}
   },
   "ranks": [
     {"from": -1000, "name": "враг"}, {"from": -300, "name": "под подозрением"}, {"from": -50, "name": "чужой"},

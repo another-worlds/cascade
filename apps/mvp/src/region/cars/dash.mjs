@@ -1,0 +1,219 @@
+// The pictures on the vehicles' own screens (BODY-3: everything the driver
+// reads is on a device in front of him). Pages are pure drawings from plain
+// data. A canvas pixel is about 0.57 of a frame pixel from the driver's eyes
+// (1080 lines, field of view 75°): the smallest words are 40 px here, 23 px
+// on the frame; the speed is 150 px here, 62 px tall digits on the frame.
+
+export const PPM = 1700; // canvas pixels to a metre of screen
+const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
+export const COL = {bg: '#04080b', panel: '#0b161c', line: '#1e323c', text: '#eef6fa', dim: '#8fa5b0', faint: '#4d626c', cyan: '#4fd6ff', green: '#5fe08a', amber: '#ffb53d', red: '#ff5a50', blue: '#2f6f8f'};
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
+const health = (v) => (v >= 60 ? COL.green : v >= 25 ? COL.amber : COL.red);
+export const PART_RU = {wheel_fl: 'колесо ПЛ', wheel_fr: 'колесо ПП', wheel_rl: 'колесо ЗЛ', wheel_rr: 'колесо ЗП', wheel_ml: 'колесо СЛ', wheel_mr: 'колесо СП', battery: 'батарея', motor: 'мотор', computer: 'компьютер', cooler: 'охладитель'};
+
+/** Metres as the devices say them. */
+export const metres = (m) => (!Number.isFinite(m) ? '—' : m < 995 ? `${Math.round(m / 5) * 5} м` : `${(m / 1000).toFixed(1).replace('.', ',')} км`);
+
+function pen(c) {
+  const p = {
+    c,
+    font(size, weight = 600) { c.font = `${weight} ${size}px ${FONT}`; },
+    text(s, x, y, size, color = COL.text, {weight = 600, align = 'left', max = 1e9} = {}) {
+      p.font(size, weight); c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic';
+      s = String(s);
+      let w = c.measureText(s).width;
+      if (w > max) {
+        // First a little narrower, then cut.
+        if (w * 0.86 <= max) { c.save(); c.translate(x, y); c.scale(max / w, 1); c.fillText(s, 0, 0); c.restore(); return max; }
+        while (s.length > 1 && c.measureText(s + '…').width > max) s = s.slice(0, -1);
+        s = s.trimEnd() + '…'; w = c.measureText(s).width;
+      }
+      c.fillText(s, x, y);
+      return w;
+    },
+    box(x, y, w, h, color, r = 6) { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); },
+    frame(x, y, w, h, color, lw = 3, r = 6) { c.strokeStyle = color; c.lineWidth = lw; c.beginPath(); c.roundRect(x, y, w, h, r); c.stroke(); },
+    bar(x, y, w, h, k, color, back = '#13222a') { p.box(x, y, w, h, back, h / 2); if (k > 0.01) p.box(x, y, Math.max(h, w * clamp(k)), h, color, h / 2); },
+    chip(s, x, y, color, size = 40, ink = '#04080b') { p.font(size, 800); const w = c.measureText(s).width + size * 0.8; p.box(x, y - size * 0.93, w, size * 1.24, color, 8); p.text(s, x + size * 0.4, y, size, ink, {weight: 800}); return w; },
+  };
+  return p;
+}
+
+/** The driver's wide screen. */
+function drive(c, w, h, s, kind) {
+  const p = pen(c);
+  const kmh = Math.round(Math.abs(s.speed ?? 0) * 3.6), lim = Math.round((s.limit ?? 0) * 3.6);
+  const over = lim > 0 && kmh > lim + 2;
+  // ---- the speed, on the left, under the driver's nose
+  const A = w * 0.315;
+  p.text(kmh, A - 78, 152, 158, over ? COL.amber : COL.text, {weight: 700, align: 'right'});
+  p.text('км/ч', A - 66, 152, 40, COL.dim);
+  const top = kind === 'truck' || kind === 'tanker' ? 90 : 120;
+  const bw = A - 34;
+  p.box(22, 176, bw, 16, '#13222a', 8);
+  p.box(22, 176, Math.max(16, bw * clamp(kmh / top)), 16, over ? COL.amber : COL.cyan, 8);
+  if (lim > 0) { const x = 22 + bw * clamp(lim / top); p.box(x - 3, 168, 6, 32, COL.text, 2); }
+  // What the wheels do.
+  const mode = s.handbrake ? ['СТОЯНКА', COL.amber] : !s.engine ? ['ВЫКЛ', COL.faint] : s.reverse ? ['НАЗАД', COL.amber] : ['ХОД', COL.green];
+  const cw = p.chip(mode[0], 22, 250, mode[1], 42);
+  if (lim > 0) p.text(`до ${lim}`, 22 + cw + 22, 250, 42, COL.dim);
+  // ---- the way, in the middle
+  const B0 = w * 0.342, B1 = w * 0.728;
+  c.fillStyle = COL.line; c.fillRect(B0 - 14, 18, 3, h - 88); c.fillRect(B1 + 6, 18, 3, h - 88);
+  const d = s.dest;
+  if (d) {
+    // The arrow to the target.
+    const cx = B0 + 58, cy = 78, a = (d.turn ?? 0) * Math.PI / 180;
+    c.save(); c.translate(cx, cy);
+    c.strokeStyle = COL.line; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 54, 0, 7); c.stroke();
+    c.rotate(a);
+    c.fillStyle = COL.cyan; c.beginPath(); c.moveTo(0, -46); c.lineTo(30, 25); c.lineTo(0, 9); c.lineTo(-30, 25); c.closePath(); c.fill();
+    c.restore();
+    p.text(metres(d.dist), cx + 74, 106, 82, COL.text, {weight: 700, max: B1 - cx - 82});
+    p.text(d.name ?? '', B0 + 4, 186, 44, COL.cyan, {max: B1 - B0 - 12});
+    p.text(s.road || 'вне дороги', B0 + 4, 240, 40, COL.dim, {max: B1 - B0 - 12, weight: 500});
+  } else {
+    p.text(s.road || 'Вне дороги', B0 + 6, 78, 50, COL.text, {max: B1 - B0 - 16});
+    p.text('цель — на браслете', B0 + 6, 132, 40, COL.dim, {max: B1 - B0 - 16, weight: 500});
+  }
+  if (!d) {
+    const hd = ((s.heading ?? 0) % 360 + 360) % 360;
+    p.text(`курс ${String(Math.round(hd)).padStart(3, '0')}°`, B0 + 6, 240, 42, COL.dim);
+  }
+  // ---- energy and body, on the right
+  const C0 = B1 + 28, C1 = w - 22, CW = C1 - C0;
+  const e = clamp((s.energy ?? 0) / 100), hu = clamp((s.hull ?? 0) / 100);
+  const row = (y, name, k, col) => {
+    p.text(name, C0, y, 40, COL.dim, {max: CW - 110});
+    p.text(`${Math.round(k * 100)}`, C1, y, 48, col === COL.green ? COL.text : col, {align: 'right', weight: 700});
+    p.bar(C0, y + 14, CW, 16, k, col);
+  };
+  row(56, 'Заряд', e, e > 0.3 ? COL.cyan : e > 0.12 ? COL.amber : COL.red);
+  row(140, 'Корпус', hu, health(hu * 100));
+  const deg = Number.isFinite(s.temp) ? `${Math.round(s.temp)} °C` : '';
+  if (kind === 'truck' || kind === 'tanker') p.text(`${(s.cargo_t ?? 0).toFixed(1).replace('.', ',')} т`, C0, 236, 42, COL.text);
+  else if (s.turret) p.text(s.turret.target ? `${metres(s.turret.target.dist)}` : 'орудие', C0, 236, 42, s.turret.target ? COL.red : COL.dim);
+  if (deg) p.text(deg, C1, 236, 42, (s.temp ?? 0) > 95 ? COL.red : (s.temp ?? 0) > 75 ? COL.amber : COL.dim, {align: 'right'});
+  // ---- the line of words at the bottom
+  const y0 = h - 58;
+  const warn = (s.warn ?? []).filter(Boolean);
+  if (warn.length) {
+    const i = Math.floor((s.t ?? 0) / 2.4) % warn.length, blink = Math.floor((s.t ?? 0) * 2) % 2;
+    p.box(14, y0, w - 28, 50, blink ? '#5a3a10' : '#3a270c', 8);
+    c.fillStyle = COL.amber; c.beginPath(); c.moveTo(48, y0 + 8); c.lineTo(70, y0 + 43); c.lineTo(26, y0 + 43); c.closePath(); c.fill();
+    p.text('!', 48, y0 + 41, 30, '#241703', {align: 'center', weight: 800});
+    p.text(warn[i], 88, y0 + 40, 42, COL.amber, {max: w - 200, weight: 700});
+    if (warn.length > 1) p.text(`${i + 1}/${warn.length}`, w - 34, y0 + 40, 40, COL.amber, {align: 'right'});
+  } else {
+    p.box(14, y0, w - 28, 50, COL.panel, 8);
+    const lamp = (x, name, on, col) => { p.box(x, y0 + 17, 26, 16, on ? col : '#24343c', 4); p.text(name, x + 38, y0 + 40, 40, on ? COL.text : COL.faint, {weight: 500}); };
+    lamp(34, 'фары', !!s.lights, COL.cyan);
+    lamp(222, 'мотор', !!s.engine, COL.green);
+    const pr = `уклон ${signed(s.pitch)}  крен ${signed(s.roll)}`;
+    p.text(pr, w - 34, y0 + 40, 40, Math.max(Math.abs(s.pitch ?? 0), Math.abs(s.roll ?? 0)) > 0.35 ? COL.amber : COL.dim, {align: 'right', weight: 500});
+  }
+}
+/** Pitch and roll arrive in radians; the screen says whole degrees. */
+const signed = (r) => { const d = Math.round((r ?? 0) * 180 / Math.PI); return `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)}°`; };
+
+/** The small screen: the vehicle from above with its parts, the cargo in its cells. */
+function plan(c, w, h, s, kind) {
+  const p = pen(c);
+  const P = s.parts ?? {};
+  const truck = kind === 'truck' || kind === 'tanker';
+  const X = truck ? w * 0.27 : w * 0.3, Y = h / 2, S = truck ? 29 : 60;
+  const at = (x, z) => [X + x * S, Y + z * S];
+  // The outline.
+  const L = truck ? 4.5 : kind === 'apc' ? 2.8 : 1.9, W = truck ? 1.35 : kind === 'apc' ? 1.15 : 0.78;
+  const Z = truck ? 1 : kind === 'apc' ? 0.72 : 1.0;
+  c.save(); c.translate(X, Y); c.scale(Z, Z); c.translate(-X, -Y);
+  const [x0, y0] = at(-W, -L), [x1, y1] = at(W, L);
+  c.fillStyle = '#101d24'; c.strokeStyle = COL.faint; c.lineWidth = 3;
+  c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, truck ? 10 : 22); c.fill(); c.stroke();
+  // Wheels.
+  const wh = truck ? [['fl', -1.4, -3.1], ['fr', 1.4, -3.1], ['ml', -1.4, 1], ['mr', 1.4, 1], ['rl', -1.4, 2.6], ['rr', 1.4, 2.6]]
+    : kind === 'apc' ? [['fl', -1.3, -1.75], ['fr', 1.3, -1.75], ['rl', -1.3, 1.7], ['rr', 1.3, 1.7]] : [['fl', -0.98, -1.25], ['fr', 0.98, -1.25], ['rl', -0.98, 1.25], ['rr', 0.98, 1.25]];
+  const ww = truck ? 15 : 22, hh = truck ? 36 : 54;
+  for (const [n, x, z] of wh) { const v = P['wheel_' + n] ?? 100; const [a, b] = at(x, z); p.box(a - ww / 2, b - hh / 2, ww, hh, health(v), 5); }
+  if (truck) {
+    // The cells with their goods.
+    const cg = s.cargo ?? [];
+    for (let i = 0; i < 6; i++) { const [a, b] = at(i % 2 ? 0.66 : -0.66, 0.1 + ((i / 2) | 0) * 1.35); const q = 34; if (cg[i]) p.box(a - q / 2, b - q / 2, q, q, cg[i], 5); else p.frame(a - q / 2 + 1.5, b - q / 2 + 1.5, q - 3, q - 3, COL.faint, 3, 5); }
+    p.box(...at(-1.1, -4.2), 2.2 * S, 1.9 * S, '#1d3642', 6);
+  } else {
+    p.box(...at(-0.55, -0.95), 1.1 * S, 1.25 * S, '#1d3642', 10);
+    const cg = s.cargo ?? [];
+    if (kind === 'rover') { const [a, b] = at(-0.42, 0.62); if (cg[0]) p.box(a, b, 0.84 * S, 0.84 * S, cg[0], 6); else p.frame(a + 1.5, b + 1.5, 0.84 * S - 3, 0.84 * S - 3, COL.faint, 3, 6); }
+  }
+  c.restore();
+  // The four works, each with its lamp and a number when it is not whole.
+  const x = truck ? w * 0.53 : w * 0.57;
+  [['battery', 'батарея'], ['motor', 'мотор'], ['computer', 'мозг'], ['cooler', 'охлажд.']].forEach(([id, name], i) => {
+    const v = P[id] ?? 100, y = 56 + i * 58, col = health(v);
+    p.box(x, y - 27, 14, 30, col, 4);
+    p.text(name, x + 26, y, 41, v >= 60 ? COL.text : col, {weight: 500, max: w - x - 34});
+  });
+  const worst = Object.entries(P).filter(([, v]) => v < 60).sort((a, b) => a[1] - b[1])[0];
+  p.text(worst ? `${PART_RU[worst[0]] ?? worst[0]} ${Math.round(worst[1])} %` : 'всё цело', x, h - 26, 41, worst ? health(worst[1]) : COL.green, {weight: 700, max: w - x - 8});
+}
+
+/** The gunner's glass: only lines and digits, the world is seen through it. */
+function sight(c, w, h, s) {
+  const p = pen(c), T = s.turret ?? {heat: 0}, X = w / 2, Y = h / 2;
+  const tg = T.target, col = tg ? COL.red : COL.green;
+  c.strokeStyle = col; c.lineWidth = 4; c.lineCap = 'butt';
+  const l = (a, b, d, e) => { c.beginPath(); c.moveTo(X + a, Y + b); c.lineTo(X + d, Y + e); c.stroke(); };
+  l(-120, 0, -30, 0); l(30, 0, 120, 0); l(0, 30, 0, 100); l(0, -30, 0, -56);
+  for (let i = 1; i <= 3; i++) l(-12 + i * 1.5, 30 + i * 22, 12 - i * 1.5, 30 + i * 22);
+  c.fillStyle = col; c.beginPath(); c.arc(X, Y, 4, 0, 7); c.fill();
+  if (tg) {
+    const q = 74; c.lineWidth = 5;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { c.beginPath(); c.moveTo(X + a * q, Y + b * (q - 26)); c.lineTo(X + a * q, Y + b * q); c.lineTo(X + a * (q - 26), Y + b * q); c.stroke(); }
+    p.text(metres(tg.dist), X + 96, Y - 26, 52, COL.red, {weight: 700});
+    p.text(tg.name ?? '', X + 96, Y + 60, 42, COL.red, {max: w - X - 110});
+  }
+  // The barrel's heat on the right, the course of the turret on top.
+  const k = clamp(T.heat ?? 0), hc = k > 0.85 ? COL.red : k > 0.6 ? COL.amber : COL.green;
+  p.frame(w - 66, h * 0.2, 30, h * 0.6, hc, 4, 6);
+  p.box(w - 60, h * 0.2 + 6 + (h * 0.6 - 12) * (1 - k), 18, Math.max(2, (h * 0.6 - 12) * k), hc, 3);
+  p.text('НАГРЕВ', w - 24, h * 0.2 - 18, 40, hc, {align: 'right', weight: 700});
+  p.text('ДАЛЬНОСТЬ', 24, h * 0.2 - 18, 40, col, {weight: 700});
+  p.text(tg ? metres(tg.dist) : '420 м', 24, h * 0.2 + 34, 52, col, {weight: 700});
+  if (k > 0.98) { p.box(X - 130, h - 82, 260, 58, COL.red, 8); p.text('ПЕРЕГРЕВ', X, h - 38, 46, '#1a0503', {align: 'center', weight: 800}); }
+}
+
+const PAGES = {main: drive, side: plan, sight};
+
+/** Draw a screen's page into its rectangle of the picture. */
+export function drawScreen(ctx, id, r, s, kind) {
+  ctx.save();
+  ctx.translate(r.x, r.y);
+  ctx.beginPath(); ctx.rect(0, 0, r.w, r.h); ctx.clip();
+  if (id === 'sight') ctx.clearRect(0, 0, r.w, r.h);
+  else { ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, r.w, r.h); }
+  // Pages are written for screens 1020 (459) wide; another size is scaled to its width.
+  const base = {main: 1020, side: 459, sight: 1020}[id] ?? r.w;
+  const k = r.w / base;
+  ctx.scale(k, k);
+  PAGES[id]?.(ctx, base, r.h / k, s, kind);
+  ctx.restore();
+}
+/** What a parked vehicle's screens show: only its name, dim. */
+export function drawIdle(ctx, r, name) {
+  ctx.save(); ctx.translate(r.x, r.y);
+  ctx.fillStyle = '#020405'; ctx.fillRect(0, 0, r.w, r.h);
+  ctx.font = `700 ${Math.round(r.h * 0.2)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1c3843'; ctx.fillText(name, r.w / 2, r.h / 2);
+  ctx.restore();
+}
+
+/** What of the state a redraw depends on: numbers as coarse as they are shown. */
+export function dashKey(s) {
+  const q = (v, k) => Math.round((v ?? 0) * k);
+  const warn = (s.warn ?? []).length ? Math.floor((s.t ?? 0) * 2) : 0;
+  const near = s.dest ? (s.dest.dist < 995 ? Math.round(s.dest.dist / 5) : 1000 + Math.round(s.dest.dist / 100)) : -1;
+  return [q(s.speed, 3.6), q(s.limit, 3.6), q(s.energy, 1), q(s.hull, 1), Object.values(s.parts ?? {}).map((v) => Math.round(v / 5)).join(), !!s.reverse, !!s.handbrake, !!s.lights, !!s.engine,
+    q(s.pitch, 57.3), q(s.roll, 57.3), s.dest ? 0 : q(s.heading, 0.5), s.road, s.dest?.name, near, s.dest ? Math.round(s.dest.turn / 4) : 0, (s.cargo ?? []).join(), q(s.cargo_t, 10), q(s.temp, 0.5),
+    s.turret ? q(s.turret.heat, 25) + (s.turret.target ? `${s.turret.target.name}${Math.round(s.turret.target.dist / 5)}` : '') : '', (s.warn ?? []).join('|'), warn].join(';');
+}

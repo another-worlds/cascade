@@ -7,6 +7,7 @@
 // `beam_release` with the eyes as the executor (BODY-2, 8 m).
 import * as THREE from 'three';
 import {CELLS, SCU} from '../ship.mjs';
+import {model, glowing} from '../models.mjs';
 import {add, sub, mad, norm, dist, qrot, qunrot, qmul, D2R} from '../game/math.mjs';
 
 const BEAM_REACH = 8.0;
@@ -24,9 +25,9 @@ function labelTexture(top, bottom, accent) {
   x.fillStyle = '#d9dee2'; x.fillRect(0, 0, 256, 256);
   x.fillStyle = accent; x.fillRect(0, 0, 256, 30); x.fillRect(0, 226, 256, 30);
   x.fillStyle = '#1d2024';
-  x.font = `700 ${top.length > 5 ? 56 : 78}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `700 ${top.length > 5 ? 60 : 104}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(top, 128, 112);
-  x.font = `600 34px ${FONT}`; x.fillStyle = '#3a4148';
+  x.font = `600 38px ${FONT}`; x.fillStyle = '#3a4148';
   x.fillText(bottom, 128, 178);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -34,22 +35,32 @@ function labelTexture(top, bottom, accent) {
   return t;
 }
 
-/** A 1 SCU crate: a light body with graphite edges and printed labels. */
+/** The four label plates of a crate as one geometry: 0.62 m squares just before the model's plates. */
+const labels = (() => {
+  const pos = [], nor = [], uv = [], idx = [];
+  const w = 0.31, z = 0.5885, y = 0.03;
+  for (let q = 0; q < 4; q++) {
+    const c = [1, 0, -1, 0][q], s = [0, 1, 0, -1][q], k = q * 4;
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(u * w * c + z * s, y + v * w, -u * w * s + z * c);
+      nor.push(s, 0, c);
+      uv.push((u + 1) / 2, (v + 1) / 2);
+    }
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+})();
+
+/** A 1 SCU crate (models/make_items.py): its straps in the cargo's colour, its name on four sides. */
 function crateMesh(label, sub, accent = '#e8752a') {
   const g = new THREE.Group();
-  const s = SCU - 0.04;
-  const tex = labelTexture(label, sub, accent);
-  const face = new THREE.MeshStandardMaterial({map: tex, roughness: 0.55, metalness: 0.05});
-  const plain = new THREE.MeshStandardMaterial({color: 0xc9cfd4, roughness: 0.6, metalness: 0.05});
-  const box = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), [face, face, plain, plain, face, face]);
-  g.add(box);
-  const edge = new THREE.MeshStandardMaterial({color: 0x2a2f35, roughness: 0.45, metalness: 0.3});
-  const e = 0.07, h = s / 2;
-  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const a = new THREE.Mesh(new THREE.BoxGeometry(e, e, s + 0.01), edge); a.position.set(sx * h, sy * h, 0); g.add(a);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(s + 0.01, e, e), edge); b.position.set(0, sx * h, sy * h); g.add(b);
-    const c = new THREE.Mesh(new THREE.BoxGeometry(e, s + 0.01, e), edge); c.position.set(sx * h, 0, sy * h); g.add(c);
-  }
+  g.add(model('items', {accent: new THREE.MeshStandardMaterial({color: accent, roughness: 0.5, metalness: 0.05})}).parts.crate);
+  g.add(new THREE.Mesh(labels, new THREE.MeshStandardMaterial({map: labelTexture(label, sub, accent), roughness: 0.55, metalness: 0.05})));
   return g;
 }
 
@@ -74,18 +85,12 @@ export function createItems(W) {
   // ---- the multitool in the right hand (camera frame)
   const tool = new THREE.Group();
   tool.name = 'multitool';
-  const dark = new THREE.MeshStandardMaterial({color: 0x23282d, roughness: 0.45, metalness: 0.35});
-  const light = new THREE.MeshStandardMaterial({color: 0xd5dade, roughness: 0.5, metalness: 0.1});
-  const accent = new THREE.MeshStandardMaterial({color: 0x4fd6ff, emissive: 0x4fd6ff, emissiveIntensity: 1.6});
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.24), light); tool.add(body);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, 0.06), dark); grip.position.set(0, -0.08, 0.06); grip.rotation.x = 0.25; tool.add(grip);
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.06, 16), dark); head.rotation.x = Math.PI / 2; head.position.set(0, 0.005, -0.145); tool.add(head);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.005, 8, 24), accent); ring.position.set(0, 0.005, -0.177); tool.add(ring);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.01, 0.1), accent); stripe.position.set(0, 0.031, -0.02); tool.add(stripe);
+  const kit = model('items', {accent: new THREE.MeshStandardMaterial({color: 0xe8752a, roughness: 0.5}), lens: glowing(0.31, 0.84, 1, 1.5)});
+  tool.add(kit.parts.tool, kit.parts.hand);
+  tool.traverse((o) => { o.userData.noCast = true; });
   tool.visible = false;
   view.scene.add(tool);
-  const TOOL_POSE = new THREE.Vector3(0.21, -0.2, -0.5);
-  tool.scale.setScalar(0.8);
+  const TOOL_POSE = new THREE.Vector3(0.2, -0.185, -0.42);
 
   // ---- the beam: a thin glowing line from the tool's head to the thing
   const beamMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0x4fd6ff).multiplyScalar(2.2), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending});
@@ -281,7 +286,7 @@ export function createItems(W) {
     }
     beam.visible = show && !!held.id;
     if (beam.visible) {
-      const tip = new THREE.Vector3(0, 0.004, -0.144).applyQuaternion(camQ).add(tool.position);
+      const tip = new THREE.Vector3(0, 0.004, -0.2).applyQuaternion(camQ).add(tool.position);
       const tgt = new THREE.Vector3(held.pos[0] - camEye[0], held.pos[1] - camEye[1], held.pos[2] - camEye[2]);
       const mid = tip.clone().add(tgt).multiplyScalar(0.5);
       const L = tip.distanceTo(tgt);
