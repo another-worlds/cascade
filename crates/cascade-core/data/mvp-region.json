@@ -103,7 +103,8 @@
   "subplaces": [
     {"id": "hostel", "node": "settlement", "name": "Ночлежка «У шлюза»", "short": "Ночлежка", "pos": [-46, 330], "yaw": 90, "flat": 0},
     {"id": "garage", "node": "settlement", "name": "Гараж «Колесо»", "short": "Гараж", "pos": [140, 540], "yaw": 0, "gate": [140, 572], "flat": 0},
-    {"id": "relay", "node": "hub", "name": "Ретранслятор", "short": "Ретранслятор", "pos": [1250, 2100], "yaw": 180, "flat": 40}
+    {"id": "relay", "node": "hub", "name": "Ретранслятор", "short": "Ретранслятор", "pos": [1250, 2100], "yaw": 180, "flat": 40},
+    {"id": "stash", "node": "raiders", "name": "Схрон «Ржавых»", "short": "Схрон", "pos": [-4100, 4250], "yaw": 0, "flat": 44, "hidden": true}
   ],
   "roads": [
     {"id": "r0", "name": "Выезд из гаража", "a": "garage", "b": "settlement", "class": "side", "width": 7, "danger": 0, "pts": [[140, 572], [118, 660], [0, 760]]},
@@ -157,6 +158,7 @@
     {"id": "v_apc1", "kind": "apc", "place": "garrison", "spot": "park_1", "owner": "garrison", "livery": "army"},
     {"id": "v_apc2", "kind": "apc", "place": "garrison", "spot": "park_2", "owner": "garrison", "livery": "army"},
     {"id": "v_rover3", "kind": "rover", "place": "prison", "spot": "park_1", "owner": "prison", "livery": "guard"},
+    {"id": "v_rover4", "kind": "rover", "place": "prison", "spot": "park_2", "owner": "prison", "livery": "guard"},
     {"id": "v_buggy1", "kind": "buggy", "place": "raiders", "spot": "park_1", "owner": "raiders", "livery": "rust"}
   ],
   "things": {
