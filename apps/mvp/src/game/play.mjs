@@ -79,7 +79,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (g.anim) return g.anim.eye;
     if (g.seated) return EYE.slice();
     if (g.pose) return g.pose.eye;
-    return eyeOf(body);
+    const e = eyeOf(body);
+    return g.lean ? add(e, g.lean) : e; // the body gives a little after the hand (region/hands.mjs)
   }
   /** Eyes and look in the system frame. */
   function eyeWorld() { return g.frame.toSys(eyeLocal()); }
