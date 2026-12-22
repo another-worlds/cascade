@@ -8,7 +8,7 @@
 
 export const PW = 1600, PH = 1000;
 /** The left rail of apps, the header and the footer. */
-export const RAIL = 166, HEAD = 84, FOOT = 56;
+export const RAIL = 172, HEAD = 84, FOOT = 56;
 /** The apps' area. */
 export const BODY = {x: RAIL + 26, y: HEAD + 20, w: PW - RAIL - 52, h: PH - HEAD - 20 - FOOT};
 

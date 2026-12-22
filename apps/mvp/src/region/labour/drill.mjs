@@ -498,6 +498,7 @@ export function createDrill(R, L) {
       if (!F.group || (F.rev !== rev && lookT <= 0)) { look(F); built++; lookT = 0.25; }
     }
     D.held = holds() && !g.seated && !g.pose;
+    D.up += clamp((D.held ? 1 : 0) - D.up, -dt * 4, dt * 3.4);
     D.aim = D.held ? gaze() : null;
     const near = D.aim && D.aim.t <= REACH;
     const want = !!(D.held && trigger() && near);
@@ -594,7 +595,6 @@ export function createDrill(R, L) {
   const restQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0.13, 0.05));
   const inv = new THREE.Quaternion();
   function draw(eye, camQ, dt) {
-    D.up += clamp((D.held ? 1 : 0) - D.up, -dt * 4, dt * 3.4);
     const show = D.up > 0.01 && !g.seated;
     tool.group.visible = show;
     if (show) {

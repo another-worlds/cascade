@@ -890,7 +890,12 @@ impl World {
             .region
             .roads
             .nearest(xz[0], xz[1])
-            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6);
+            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6)
+            || self.places.list.iter().any(|(_, p)| {
+                !(p.paved.is_empty() && p.lanes.is_empty())
+                    && dist(p.frame.origin, c.pos) < 900.0
+                    && p.on_slab(p.frame.to_local(c.pos))
+            });
         let paved = c.on_road || near.iter().any(|n| !n.floors.is_empty());
         let mut inp = if driving {
             self.region.fleet.drive
@@ -1525,6 +1530,9 @@ impl World {
     /// `vehicle_leave {}`: out beside the seat, where there is room.
     fn a_vehicle_leave(&mut self) -> Res<Value> {
         let (i, seat) = self.region.fleet.player.ok_or("вы не в машине")?;
+        if self.law_locked() {
+            return Err("дверь заперта: вы задержаны".into());
+        }
         let d = self.fleet_def(i).cloned().ok_or("нет такой машины")?;
         let c = &self.region.fleet.cars[i];
         if len(c.vel) > 4.0 {
