@@ -729,7 +729,7 @@ export function buildPlace(placeId, data) {
     buildCityExtras(place, group, batch, detailBatch, colliders, detail);
     buildLorville(place, group, batch, detailBatch, colliders, detail, animated, lvAnchors);
     anchors.home = lvAnchors.home ?? null;
-    anchors.kit = lvAnchors.kit ?? null;
+    anchors.kits = lvAnchors.kits ?? null;
   }
   if (placeId === 'station') {
     buildStationExtras(place, group, batch, animated);
@@ -826,7 +826,7 @@ export function buildPlace(placeId, data) {
     t += dt;
     placeUniforms.uTime.value = t;
     for (const a of animated) a(t, cameraLocal);
-    if (cameraLocal) anchors.kit?.update(dt, cameraLocal);
+    if (cameraLocal) for (const k of anchors.kits ?? []) k.update(dt, cameraLocal);
     if (cameraLocal) {
       let best = null, bd = 30;
       for (const k of kiosks) { const d = Math.hypot(k.light[0] - cameraLocal[0], k.light[1] - cameraLocal[1], k.light[2] - cameraLocal[2]); if (d < bd) { bd = d; best = k; } }

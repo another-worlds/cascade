@@ -308,6 +308,7 @@ const MASSES = JSON.parse(readFileSync(resolve(here, '../models/masses.json'), '
 // The walk from the flat to the ship, rooms inside the port's body (Alex,
 // 22.12: dense and intimate): one plan for the colliders and the model.
 const HUB = JSON.parse(readFileSync(resolve(here, '../models/hub.json'), 'utf8'));
+const HOME = JSON.parse(readFileSync(resolve(here, '../models/home.json'), 'utf8'));
 
 /** The ground's fall below the city's tangent plane at (x, z). */
 const drop = (x, z) => R_P + CITY_Y - Math.sqrt((R_P + CITY_Y) ** 2 - x * x - z * z);
@@ -380,45 +381,45 @@ function buildCity(rng) {
 
   // ================= the hab tower «Жилой блок 7» and the apartment =================
   const T = TOWER7;
-  const aptR = {min: [55, FY, -79], max: [66.01, FY + 3.4, -69.4]};
-  const aptDoor = {min: [57, FY, -69.41], max: [58.6, FY + 2.3, -68.99]};
-  const corridor = {min: [42, FY, -69], max: [65.5, FY + 2.8, -66.4]};
-  const corrPass = {min: [65.49, FY, -69], max: [66.01, FY + 2.6, -66.4]};
   // The rooms of the walk, in the place's metres: open boxes in the tower and in the strelka's body.
   const hub = HUB.rooms.map((r) => ({...r, min: [r.box[0], Y + r.box[1], r.box[2]], max: [r.box[3], Y + r.box[4], r.box[5]]}));
-  const towerRooms = [aptR, aptDoor, corridor, corrPass, ...hub];
-  P.room('city_apartment', 'apartment', aptR.min, aptR.max, {name: 'Квартира 7-120'});
-  P.room('city_hab_corridor', 'home_corridor', corridor.min, corridor.max);
+  const up = ([x0, y0, z0, x1, y1, z1]) => ({min: [x0, FY + y0, z0], max: [x1, FY + y1, z1]});
+  const flat = HOME.rooms.map((r) => ({...r, ...up(r.box)}));
+  for (const r of flat) if (!r.door && r.dress !== false) P.room(`city_${r.id}`, r.kind, r.min, r.max, r.name ? {name: r.name} : {});
   for (const r of hub) if (!r.door && r.dress !== false) P.room(`city_${r.id}`, r.kind ?? 'passage', r.min, r.max, r.name ? {name: r.name} : {});
   // Below, the walls of the walk's rooms stand behind the colliders: the tower is drawn clear of them.
-  for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, towerRooms)) P.solid('mass', b.min, b.max, {hidden: true});
+  for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, hub)) P.solid('mass', b.min, b.max, {hidden: true});
   for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, hub.map((r) => grown(r.min, r.max, 1.2)))) P.solid('hab', b.min, b.max, {style: 'hab7'});
-  for (const b of carveBlock({min: [T.x0, Y + 8, T.z0], max: [T.x1, Y + T.h, T.z1]}, towerRooms)) P.solid('hab', b.min, b.max, {style: 'hab7'});
+  // Above, the flat's works stand behind its colliders too; the tower's face stays whole round the windows.
+  const over = {min: [T.x0, Y + 8, T.z0], max: [T.x1, Y + T.h, T.z1]};
+  for (const b of carveBlock(over, [...flat, ...hub])) P.solid('mass', b.min, b.max, {hidden: true});
+  const works = flat.map((r) => { const g = grown(r.min, r.max, 1.25); g.max[0] = Math.min(g.max[0], 65.55); return g; });
+  for (const b of carveBlock(over, [...works, ...Object.values(HOME.openings).map(up), ...hub])) P.solid('hab', b.min, b.max, {style: 'hab7'});
   // Crown of the tower: a set-back top with a lit name band.
   P.solid('hab', [T.x0 + 5, Y + T.h, T.z0 + 5], [T.x1 - 5, Y + T.h + 10, T.z1 - 5], {id: 'city_hab_top', style: 'lv_dark'});
-  // The window wall of the apartment: glass from the floor to the ceiling.
-  P.solid('glass', [65.6, FY, -79], [66.01, FY + 3.4, -69.4], {id: 'city_apartment_window'});
-  // The lift's shaft frame stands outside the east face (glass car, rails).
-  for (const r of [aptR, corridor]) P.floor(null, r.min[0], r.min[2], Math.min(r.max[0], 65.5), r.max[2], r.min[1]);
-  P.floor('city_apartment_door', 57, -69.4, 58.6, -69, FY);
-  P.floor('city_hab_corr_pass', 65.5, -69, 66, -66.4, FY);
+  // The panes of the flat's window and of the lift hall's.
+  for (const [id, k] of [['city_apartment_window', 'window'], ['city_hall_window', 'hall_window']]) {
+    const [, y0, z0, , y1, z1] = HOME.openings[k];
+    P.solid('glass', [65.86, FY + y0, z0], [65.9, FY + y1, z1], {id});
+  }
+  for (const r of flat) P.floor(`city_${r.id}_floor`, r.min[0], r.min[2], r.max[0], r.max[2], FY);
+  for (const t of HOME.things) { const b = up(t.box); P.solid('thing', b.min, b.max, {hidden: true}); }
+  const at = ([x, y, z]) => [x, FY + y, z], leaf = up(HOME.door.leaf), W = HOME.wake;
   const home = {
     tower: {min: [T.x0, Y, T.z0], max: [T.x1, Y + T.h, T.z1]},
     fy: FY,
-    apt: {min: aptR.min, max: [66, aptR.max[1], aptR.max[2]]},
-    door: {min: [57, FY, -69.45], max: [58.6, FY + 2.3, -68.95], panel: [59.05, FY + 1.25, -69.42], facing: [0, 0, -1]},
-    bed: {min: [58.2, FY, -79], max: [62.6, FY + 0.55, -76.6]},
-    kitchen: {min: [55, FY, -79], max: [55.7, FY + 0.92, -74.4]},
-    wardrobe: {min: [55, FY, -73.8], max: [55.75, FY + 2.4, -70.2]},
-    coffee: [55.38, FY + 0.92, -77.6],
-    cup: [55.42, FY + 0.92, -76.7],
-    screen: {pos: [62.4, FY + 1.75, -69.43], facing: [0, 0, -1], w: 3.2, h: 1.8},
+    door: {...leaf, panel: at(HOME.door.panel), facing: [0, 0, -1]},
+    coffee: at(HOME.coffee),
+    cup: at(HOME.cup),
+    screen: {pos: at(HOME.screen.pos), facing: [0, 0, -1], w: HOME.screen.w, h: HOME.screen.h},
     // Waking: lying on the bed, the head at its west end, the eyes toward the window.
-    wake: {lie: [58.95, FY + 1.08, -77.8], sit: [60.4, FY + 1.3, -77.0], stand: [61.4, FY + 1.65, -75.4], yaw0: -1.6, pitch0: -0.05, yaw1: -1.62, pitch1: -0.04},
+    wake: {...W, lie: at(W.lie), sit: at(W.sit), stand: at(W.stand)},
+    // The day's first steps, for the bots: window, coffee, door, lift.
+    paths: HOME.paths,
     lift: {car: [LIFT.x0, LIFT.z0, LIFT.x1, LIFT.z1], pass: [65.5, -69, 66, -66.4], floors: [Y, FY], names: ['Двор 7 · выход', 'Квартиры · 120 м'], speed: 7, start: 1, rails: [67.4, -69.9, 68.2, -65.5]},
     // The walk out: bed → door → corridor → the lift car (at the top), and
     // from the car at the bottom → the house's hall → the door to the court.
-    walk_up: [[61.4, -75.4], [58.6, -71.4], [57.8, -70.2], [57.8, -67.7], [65.2, -67.7], [67.8, -67.7]],
+    walk_up: [[W.stand[0], W.stand[2]], ...HOME.paths.kitchen, ...HOME.paths.door, ...HOME.paths.lift],
     walk_down: [[67.8, -67.7], [65, -67.7], [49.5, -67.2], [47, -64.5], [47, -52], [47, -48.6], HUB.walk[0]],
   };
   // The strelka's body: filled boxes with the rooms cut out of them.
@@ -666,6 +667,10 @@ function buildCity(rng) {
       {id: 'shift', pos: [162, Y + 46, 8.4], facing: [0, 0, -1], w: 22, h: 8},
     ]},
     {kind: 'apartment', ...home},
+    // The neighbours on the flat's floor: in the lift hall and in the corridor.
+    {kind: 'people', y: FY, kit: 'home', stand: [
+      [61.1, -64.74, 3.14, 'sit', 'woman'], [65.0, -65.7, 1.45, 'lean', 'coat'], [49.4, -66.86, 1.2, 'folded', 'stoker'],
+    ], walk: [{a: [44, -67.4], b: [56, -67.4], n: 1, v: 1.2}]},
     {kind: 'waysign', pos: [39, Y + 3.2, -41.5], facing: [1, 0, 0], hang: true, lines: [['↑', 'Космопорт · Площадка 1 · 170 м'], ['↑', 'Магазин · Контракты']]},
     {kind: 'waysign', pos: [2.5, Y + 3.2, -36], facing: [0, 0, -1], hang: true, lines: [['→', 'Терминал 1 · Площадка 1'], ['→', 'Магазин · Ангары А1 А2']]},
     {kind: 'waysign', pos: [-32.9, Y + 3.3, -16], facing: [1, 0, 0], hang: true, lines: [['↑', 'Площадка 1 · выход к судам'], ['↑', 'Доска контрактов'], ['←', 'Ангары А1 А2']]},

@@ -19,7 +19,7 @@ import sys
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from dress import Dress, Side  # noqa: E402
+from dress import Dress, Side, grid  # noqa: E402
 
 PLAN = json.load(open(os.path.join(HERE, 'hub.json'), encoding='utf8'))
 MASS = json.load(open(os.path.join(HERE, 'masses.json'), encoding='utf8'))
@@ -27,69 +27,18 @@ MODE = (sys.argv[sys.argv.index('--') + 1:] or ['final'])[0] if '--' in sys.argv
 R = {q['id']: q for q in PLAN['rooms']}
 
 
-def grid(b, step=1.6, ys=(1.65,), pad=.35):
-    out = []
-    nx, nz = max(1, round((b[3] - b[0] - 2 * pad) / step)), max(1, round((b[5] - b[2] - 2 * pad) / step))
-    for i in range(nx + 1):
-        for j in range(nz + 1):
-            for y in ys:
-                out.append((b[0] + pad + (b[3] - b[0] - 2 * pad) * i / nx, y, b[2] + pad + (b[5] - b[2] - 2 * pad) * j / nz))
-    return out
-
-
-def eyes(*ids, step=1.6):
-    """Where a person can stand in these rooms."""
-    out = []
-    for i in ids:
-        out += grid(R[i]['box'], step, (1.65, .9))
-    return out
-
-
-def lined(k, name, axis, bays, lamps='warm', dens=16, near=(), power=1.0, step=4.0, side=.8, skip=(), light=3, every=1, floor=True):
-    """A room dressed the plain way: floor, ceiling, four walls with their openings."""
-    q = R[name]
-    k.room(name, dens, eyes=eyes(name) + eyes(*near, step=3))
-    b = q['box']
-    holes = k.holes(PLAN['rooms'], q)
-    if floor:
-        k.floor(b, axis, side)
-    k.ceiling(b, axis, step, lamps=lamps, power=power, every=every)
-    walls = {}
-    for s in ('-x', '+x', '-z', '+z'):
-        if s not in skip:
-            walls[s] = k.wall(b, s, holes[s], bays.get(s) if isinstance(bays, dict) else bays, step, light=light)
-    return b, holes, walls
-
-
 def house(k):
-    b, _, w = lined(k, 'house', 'x', {'-x': ('panel', 'panel'), '-z': ('light', 'panel', 'door', 'panel', 'light'), '+z': ('panel', 'door', 'panel'), '+x': ('panel',)}, 'warm', near=('house_south',), power=1.1)
+    b, _, w = k.lined('house', 'x', {'-x': ('panel', 'panel'), '-z': ('light', 'panel', 'door', 'panel', 'light'), '+z': ('panel', 'door', 'panel'), '+x': ('panel',)}, 'warm', near=('house_south',), power=1.1)
     k.portal('x', 65.75, -69, -66.4, 2.6, .5, strip='cold')
     k.sign(w['-z'], 54.8, 3.35, -.03, 3.6, .5, 'ЖИЛОЙ БЛОК 7', 'house', 'Лифт · квартиры 7-001…7-240')
-    b, _, w = lined(k, 'house_south', 'z', {'-x': ('light', 'panel', 'pipes'), '+x': ('panel', 'cabinet', 'panel')}, 'warm', near=('house', 'house_door'), skip=('-z',), power=1.1)
-    k.room('house_door', 16, eyes=eyes('house_south', 'court', step=3))
+    b, _, w = k.lined('house_south', 'z', {'-x': ('light', 'panel', 'pipes'), '+x': ('panel', 'cabinet', 'panel')}, 'warm', near=('house', 'house_door'), skip=('-z',), power=1.1)
+    k.room('house_door', 16, eyes=k.eyes('house_south', 'court', step=3))
     k.floor(R['house_door']['box'], 'z', 0)
     k.portal('z', -49.75, 45.7, 48.7, 2.8, .5)
     k.portal('z', -48.25, 45.7, 48.7, 2.8, .5, strip='amber')
     k.box((45.4, 2.8, -49.6), (49, 3.4, -48.4), 'dark', 0)
     for x in (45.55, 48.7):
         k.box((x, 0, -49.5), (x + .15, 2.8, -48.5), 'wall', .02)
-
-
-def gallery(k, w, t0, t1, y, deep=1.6, stairs=False):
-    """A narrow deck along a wall over people's heads, with its rail and brackets."""
-    w.box(t0, t1, y, y + .06, -deep, 0, 'grate', 0)
-    w.box(t0, t1, y - .16, y + .08, -deep - .05, -deep + .03, 'dark', .01)
-    w.box(t0, t1, y + .06, y + .16, -deep - .02, -deep, 'hazard', 0)
-    n = max(1, round((t1 - t0) / 2))
-    for i in range(n + 1):
-        t = t0 + .06 + (t1 - t0 - .12) * i / n
-        w.box(t - .05, t + .05, y - .16, y, -deep, .02, 'dark', .008)
-        w.box(t - .025, t + .025, y, y + 1.08, -deep - .02, -deep + .03, 'dark', .006)
-        if i % 2 == 0:
-            w.tube((t, y - .9, .0), (t, y - .1, -deep + .3), .035, 'steel', n=8)
-    w.tube((t0, y + 1.1, -deep), (t1, y + 1.1, -deep), .028, 'brass', n=8)
-    for h in (.4, .75):
-        w.tube((t0, y + h, -deep), (t1, y + h, -deep), .011, 'steel', n=6, caps=False)
 
 
 def wash(k, w, mat):
@@ -102,7 +51,7 @@ def wash(k, w, mat):
 def court(k):
     q = R['court']
     b = q['box']
-    k.room('court', 15, eyes=eyes('court', 'house_door', 'pass1', step=1.8) + eyes('well', step=4))
+    k.room('court', 15, eyes=k.eyes('court', 'house_door', 'pass1', step=1.8) + k.eyes('well', step=4))
     holes = k.holes(PLAN['rooms'], q)
     low = [*b[:4], 4.3, b[5]]
     bays = {'-x': ('cabinet', 'shutter', 'panel'), '+x': ('door', 'light', 'vent', 'panel'), '-z': ('panel', 'vent', 'panel', 'door'), '+z': ('shutter', 'glass', 'panel')}
@@ -115,7 +64,7 @@ def court(k):
     for s in w:
         wash(k, w[s], 'warm')
     for s in ('-x', '-z'):
-        gallery(k, w[s], w[s].t0, w[s].t1, 4.62)
+        k.gallery(w[s], w[s].t0, w[s].t1, 4.62)
     # The slit to the sky and the beams that cross under it.
     x0, _, z0, x1, _, z1 = R['court_slit']['box']
     for p, r in (((b[0] - .5, b[2] - .5), (b[3] + .5, z0)), ((b[0] - .5, z1), (b[3] + .5, b[5] + .5)), ((b[0] - .5, z0), (x0, z1)), ((x1, z0), (b[3] + .5, z1))):
@@ -144,7 +93,7 @@ def court(k):
 
 
 def passage1(k):
-    b, _, w = lined(k, 'pass1', 'x', {'-z': ('pipes', 'cabinet', 'panel', 'vent', 'panel', 'shutter'), '+z': ('door', 'vent', 'light', 'pipes', 'panel', 'cabinet')}, ('warm', 'cold', 'warm'), near=('court', 'well'), step=3.7)
+    b, _, w = k.lined('pass1', 'x', {'-z': ('pipes', 'cabinet', 'panel', 'vent', 'panel', 'shutter'), '+z': ('door', 'vent', 'light', 'pipes', 'panel', 'cabinet')}, ('warm', 'cold', 'warm'), near=('court', 'well'), step=3.7)
     k.portal('x', 27, -44.5, -38.5, 4.4, .5)
     k.portal('x', 16, -44.5, -38.5, 4.4, .6, strip='cold')
     k.sign(w['+z'], 35.9, 2.75, .03, 1.5, .36, 'НАСОСНАЯ 3', 'door')
@@ -159,8 +108,8 @@ def well(k):
     q = R['well']
     b = q['box']
     hx0, bottom, hz0, hx1, _, hz1 = PLAN['sight']['shaft']
-    ring = [p for p in eyes('well') if not (hx0 < p[0] < hx1 and hz0 < p[2] < hz1)]
-    k.room('well', 15, eyes=ring + eyes('pass1', 'pass2', step=3))
+    ring = [p for p in k.eyes('well') if not (hx0 < p[0] < hx1 and hz0 < p[2] < hz1)]
+    k.room('well', 15, eyes=ring + k.eyes('pass1', 'pass2', step=3))
     holes = k.holes(PLAN['rooms'], q)
     low = [*b[:4], 4.3, b[5]]
     bays = {'-x': ('panel', 'cabinet', 'vpipes'), '+x': ('glass', 'door', 'panel', 'vpipes'), '-z': ('vent', 'light', 'panel', 'pipes'), '+z': ('door', 'glass', 'vent', 'panel')}
@@ -169,8 +118,8 @@ def well(k):
         w[s] = k.wall(low, s, holes[s], bays[s], 4.0)
         k.wall(b, s, (), ['panel', 'vpipes', 'pipes', 'vent', 'glass'], 4.0, lo=4.9, light=0)
         w[s].box(w[s].t0, w[s].t1, 4.3, 4.92, .0, .6, 'dark', .04)
-    gallery(k, w['+x'], w['+x'].t0, w['+x'].t1, 4.62)
-    gallery(k, w['+z'], w['+z'].t0, w['+z'].t1, 4.62)
+    k.gallery(w['+x'], w['+x'].t0, w['+x'].t1, 4.62)
+    k.gallery(w['+z'], w['+z'].t0, w['+z'].t1, 4.62)
     for s in ('-x', '+x', '-z', '+z'):
         # A line of light under the gallery, another behind the ledge that washes the works above.
         wash(k, w[s], 'warm' if 'x' in s else 'cold')
@@ -260,7 +209,7 @@ def well(k):
 
 
 def passage2(k):
-    b, _, w = lined(k, 'pass2', 'x', {'-z': ('shutter', 'glass', 'shutter', 'pipes', 'door', 'shutter', 'cabinet'), '+z': ('panel', 'shutter', 'panel', 'panel')}, ('warm', 'warm', 'cold'), near=('well', 'cross', 'shop'), step=3.7, light=2)
+    b, _, w = k.lined('pass2', 'x', {'-z': ('shutter', 'glass', 'shutter', 'pipes', 'door', 'shutter', 'cabinet'), '+z': ('panel', 'shutter', 'panel', 'panel')}, ('warm', 'warm', 'cold'), near=('well', 'cross', 'shop'), step=3.7, light=2)
     k.portal('x', -13.2, -28, -22, 4.6, .5, strip='amber')
     k.portal('x', -26, -28, -22, 4.6, .6)
     k.sign(w['-z'], -1.9, 3.0, -.04, 2.6, .48, 'ЛОМБАРД', 'shop')
@@ -269,7 +218,7 @@ def passage2(k):
     k.sign(w['+z'], -19, 3.0, -.04, 2.6, .48, 'АПТЕКА', 'cross')
     # The shop: shelves to the ceiling behind a counter.
     q = R['shop']
-    k.room('shop', 18, eyes=eyes('pass2', step=1.8))
+    k.room('shop', 18, eyes=k.eyes('pass2', step=1.8))
     s = q['box']
     k.floor(s, 'x', 0)
     k.box((s[0] - .3, 3.2, s[2]), (s[3] + .3, 3.3, s[5] + .3), 'dark', 0)
@@ -302,7 +251,7 @@ def passage2(k):
 
 
 def cross(k):
-    b, _, w = lined(k, 'cross', 'z', {'-x': ('vpipes', 'panel', 'light', 'panel'), '+x': ('panel', 'cabinet', 'glass', 'panel'), '-z': ('glass', 'vent'), '+z': ('door', 'panel')}, ('warm', 'cold'), near=('pass2', 'terminal', 'service'), power=1.5, step=4.0)
+    b, _, w = k.lined('cross', 'z', {'-x': ('vpipes', 'panel', 'light', 'panel'), '+x': ('panel', 'cabinet', 'glass', 'panel'), '-z': ('glass', 'vent'), '+z': ('door', 'panel')}, ('warm', 'cold'), near=('pass2', 'terminal', 'service'), power=1.5, step=4.0)
     k.portal('x', -34, -21, -11, 5.4, .7, strip='warm')
     k.portal('z', -10, -33, -29.5, 3.2, .5, strip='amber')
     k.sign(w['+z'], -31.25, 3.72, -.02, 2.6, .42, 'К АНГАРАМ А1 · А2', 'door')
@@ -316,7 +265,7 @@ def terminal(k):
     q = R['terminal']
     b = q['box']
     wx0, wy0, _, wx1, wy1, _ = PLAN['sight']['window']
-    b, holes, w = lined(k, 'terminal', 'x', {'+z': ('glass', 'panel', 'light', 'door', 'cabinet', 'panel', 'panel', 'glass', 'panel', 'vent', 'shutter'), '-x': ('panel',), '+x': ('panel',)}, ('cold', 'warm'), near=('gate', 'cross'), step=4.0, side=1.0, skip=('-z',), power=1.4)
+    b, holes, w = k.lined('terminal', 'x', {'+z': ('glass', 'panel', 'light', 'door', 'cabinet', 'panel', 'panel', 'glass', 'panel', 'vent', 'shutter'), '-x': ('panel',), '+x': ('panel',)}, ('cold', 'warm'), near=('gate', 'cross'), step=4.0, side=1.0, skip=('-z',), power=1.4)
     # The long window over the engine hall: sill, posts on the ribs' step, a head with a line of light.
     v = Side(k, b, '-z')
     v.box(b[0], b[3], 0, wy0 - .12, .04, .9, 'wall', .04)
@@ -378,7 +327,7 @@ def engine(k):
                 y += h
         for y in (-20, -11, -1.2, 5.6):
             if s != '-z' or y in (-11, -1.2, 5.6):
-                gallery(k, v, v.t0 + .3, v.t1 - .3, y, 1.8)
+                k.gallery(v, v.t0 + .3, v.t1 - .3, y, 1.8)
                 v.box(v.t0 + 1, v.t1 - 1, y - .2, y - .16, -.8, -.6, 'cold' if y in (-1.2,) else 'warm', 0)
     # The engine: a shaft along the hall, four housings, two open rings between them.
     cx, cy, cz, L = (x0 + x1) / 2, -5.0, -35.5, 34.0
@@ -432,20 +381,20 @@ def engine(k):
 
 
 def way_out(k):
-    b, _, w = lined(k, 'gate', 'x', {'-z': ('panel', 'glass', 'panel'), '+z': ('cabinet', 'glass', 'panel')}, 'cold', near=('terminal', 'gangway'), step=4.0, power=1.2)
+    b, _, w = k.lined('gate', 'x', {'-z': ('panel', 'glass', 'panel'), '+z': ('cabinet', 'glass', 'panel')}, 'cold', near=('terminal', 'gangway'), step=4.0, power=1.2)
     k.sign(w['-z'], -81.7, 2.55, .02, 1.6, .5, 'ДОСМОТР', 'warn')
     k.portal('x', -92, -19, -14, 3.4, .6, strip='amber')
     s = Side(k, [-86.2, 0, -19.5, -86.2, 3.6, -13.5], '-x')
     k.box((-86.5, 2.75, -19.5), (-86.3, 3.5, -13.5), 'dark', .02)
     s = Side(k, [-86.3, 0, -19.5, -86.3, 3.6, -13.5], '-x')
     k.sign(s, -16.5, 3.12, -.01, 3.8, .56, 'ПЛОЩАДКА 1', 'place', 'Выход к судам')
-    lined(k, 'gangway', 'x', ['panel', 'pipes'], 'warm', near=('gate',), step=2.7, side=.6, skip=('-x',))
+    k.lined('gangway', 'x', ['panel', 'pipes'], 'warm', near=('gate',), step=2.7, side=.6, skip=('-x',))
     k.portal('x', -99.7, -19, -14, 3.4, .7, strip='warm')
 
 
 def service(k):
-    b, _, w = lined(k, 'service', 'z', ['pipes', 'vpipes', 'pipes', 'cabinet', 'panel', 'vent'], ('cold', 'warm', 'amber'), dens=11, near=('cross', 'service_east'), step=4.4, side=.6, power=.8, every=2)
-    b, _, w = lined(k, 'service_east', 'x', {'-z': ['pipes', 'vpipes', 'pipes', 'cabinet', 'vent'], '+z': ['panel', 'pipes', 'cabinet', 'panel']}, ('cold', 'warm'), dens=11, near=('service', 'door_a1', 'door_a2'), step=4.4, side=.7, power=.8, every=2)
+    b, _, w = k.lined('service', 'z', ['pipes', 'vpipes', 'pipes', 'cabinet', 'panel', 'vent'], ('cold', 'warm', 'amber'), dens=11, near=('cross', 'service_east'), step=4.4, side=.6, power=.8, every=2)
+    b, _, w = k.lined('service_east', 'x', {'-z': ['pipes', 'vpipes', 'pipes', 'cabinet', 'vent'], '+z': ['panel', 'pipes', 'cabinet', 'panel']}, ('cold', 'warm'), dens=11, near=('service', 'door_a1', 'door_a2'), step=4.4, side=.7, power=.8, every=2)
     for i, x in enumerate((-20, 4, 30, 48)):
         k.portal('x', x, 52, 56, 3.2, .4, strip='amber')
     for n, x in ((1, -14), (2, 56)):
@@ -466,7 +415,7 @@ def berth(k):
     x0, yb, z0, x1, _, z1 = B['deck']
     deck = [(x, y, z) for x in range(int(x0) + 1, int(x1), 5) for z in range(int(z0) + 1, int(z1), 5) for y in (1.65,)]
     air = [(-136 - d * 1.4, 8 + d * .55, z) for d in (0, 12, 30, 60, 110) for z in (-14, 0, 14)] + [(-136, y, z) for y in (14, 24, 36, 60) for z in (-12, 0, 12)]
-    k.room('berth', 6, sun=1, eyes=deck + air + eyes('gangway', step=3))
+    k.room('berth', 6, sun=1, eyes=deck + air + k.eyes('gangway', step=3))
     r = k.r
     # The deck: plates of 4 m, a grate gutter along the walls, a lit kerb on the drop.
     pad = (-148, -16, -124, 16)
@@ -494,7 +443,7 @@ def berth(k):
         box = [x0, 0, z0, x1, 4.4, z1]
         w = k.wall(box, s, holes, ['panel', 'pipes', 'cabinet', 'vent', 'door', 'panel', 'glass'], 5.0, light=2)
         w.box(w.t0, w.t1, 4.4, 5.0, -.3, .6, 'dark', .06)
-        gallery(k, w, w.t0, w.t1, 5.0, 1.9)
+        k.gallery(w, w.t0, w.t1, 5.0, 1.9)
         y = 6.6
         n = round((w.t1 - w.t0) / 7.5)
         w.box(w.t0, w.t1, 5.0, top, .55, .7, 'dark', 0)
@@ -538,7 +487,7 @@ def berth(k):
                         w.box(a + .6, c - .6, y + .5 + j * .32, y + .62 + j * .32, .0, .12, 'dark', .02)
                 y += h
         if top > 14:
-            gallery(k, w, w.t0, w.t1, 12.6, 1.9)
+            k.gallery(w, w.t0, w.t1, 12.6, 1.9)
         w.box(w.t0, w.t1, top - .5, top + 1.1, -.3, .8, 'dark', .08)
         w.box(w.t0, w.t1, top + .2, top + .34, -.33, -.28, 'amber', 0)
         # Floor lamps on the wall at people's height.
@@ -578,7 +527,7 @@ def berth(k):
 
 
 def main():
-    k = Dress('hub', 7)
+    k = Dress('hub', 7, PLAN['rooms'])
     house(k)
     court(k)
     passage1(k)

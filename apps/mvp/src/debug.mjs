@@ -221,7 +221,10 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
     const w = H.wake;
     at('city-hab', 'Квартира · начало дня', w.stand[0], w.stand[2], [w.stand[0] + 10, FY + 1.6, w.stand[2] + 0.5], {hint: FY, lift: 1, pitch: -0.04});
     at('city-home-wake', 'Квартира · проснуться (на кровати)', w.stand[0], w.stand[2], [w.stand[0] + 10, FY + 1.6, w.stand[2] + 0.5], {hint: FY, lift: 1, after: () => home?.startDay()});
-    at('city-home-window', 'Квартира · окно, вид на город', 64.4, -75.2, [hq.x, FY + 60, hq.z], {hint: FY, lift: 1, pitch: 0.02});
+    const [[wx, wz]] = H.paths.window, [[dx, dz]] = H.paths.door;
+    at('city-home-window', 'Квартира · окно, вид на город', wx, wz, [hq.x, FY + 60, hq.z], {hint: FY, lift: 1, pitch: 0.02});
+    at('city-home-kitchen', 'Квартира · от двери: кухня, костюм, кровать', dx, dz, [dx + 4, FY + 1.2, dz - 3], {hint: FY, lift: 1});
+    at('city-home-corridor', 'Ярус 7 · коридор к лифту', 46, -67.7, [66, FY + 1.6, -67.7], {hint: FY, lift: 1, door: true});
     at('city-lift-top', 'Лифт · кабина наверху (E — вниз)', 67.8, -67.7, [hq.x, FY - 20, hq.z], {hint: FY, lift: 1, door: true, pitch: -0.05});
     at('city-lobby', 'Вестибюль · у лифта', 62, -67.7, [40, Y + 1.6, -66], {lift: 0});
     at('city-court', 'Двор 7 · лапша, скамьи, щель в небо', 41, -42.5, [52, Y + 2.4, -34]);

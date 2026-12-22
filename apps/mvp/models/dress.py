@@ -13,6 +13,17 @@ FACING = {'-x': (-1, 0, 0), '+x': (1, 0, 0), '-z': (0, 0, -1), '+z': (0, 0, 1)}
 OTHER = {'-x': '+x', '+x': '-x', '-z': '+z', '+z': '-z'}
 
 
+def grid(b, step=1.6, ys=(1.65,), pad=.35):
+    """Points over the floor of a box."""
+    out = []
+    nx, nz = max(1, round((b[3] - b[0] - 2 * pad) / step)), max(1, round((b[5] - b[2] - 2 * pad) / step))
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            for y in ys:
+                out.append((b[0] + pad + (b[3] - b[0] - 2 * pad) * i / nx, y, b[2] + pad + (b[5] - b[2] - 2 * pad) * j / nz))
+    return out
+
+
 class Side:
     """A wall seen from the room: t along it, y up, d into the wall (negative: into the room)."""
 
@@ -35,9 +46,28 @@ class Side:
 
 
 class Dress(Kit):
-    def __init__(self, name, seed=1):
+    def __init__(self, name, seed=1, plan=()):
         super().__init__(name, seed)
-        self.signs = []
+        self.signs, self.plan = [], {q['id']: q for q in plan}
+
+    def eyes(self, *ids, step=1.6):
+        """Where a person can stand in these rooms of the plan."""
+        return [p for i in ids for p in grid(self.plan[i]['box'], step, (1.65, .9))]
+
+    def lined(self, name, axis, bays, lamps='warm', dens=16, near=(), power=1.0, step=4.0, side=.8, skip=(), light=3, every=1, floor=True):
+        """A room dressed the plain way: floor, ceiling, four walls with their openings."""
+        q = self.plan[name]
+        self.room(name, dens, eyes=self.eyes(name) + self.eyes(*near, step=3))
+        b = q['box']
+        holes = self.holes(self.plan.values(), q)
+        if floor:
+            self.floor(b, axis, side)
+        self.ceiling(b, axis, step, lamps=lamps, power=power, every=every)
+        walls = {}
+        for s in SIDES:
+            if s not in skip:
+                walls[s] = self.wall(b, s, holes[s], bays.get(s) if isinstance(bays, dict) else bays, step, light=light)
+        return b, holes, walls
 
     def sign(self, w, t, y, d, width, height, text, style='shop', sub=None):
         """Words on a plate: the page writes them."""
@@ -238,6 +268,22 @@ class Dress(Kit):
             b(c0 + .5, c1 - .5, y1 - .1, y1 - .05, strip, e, e + .02, 0)
         for c in (c0 - .02, c1 - .06):
             b(c, c + .08, y0, y0 + 1.0, 'hazard', -depth / 2 - .005, depth / 2 + .005, .005)
+
+    def gallery(self, w, t0, t1, y, deep=1.6):
+        """A narrow deck along a wall over people's heads, with its rail and brackets."""
+        w.box(t0, t1, y, y + .06, -deep, 0, 'grate', 0)
+        w.box(t0, t1, y - .16, y + .08, -deep - .05, -deep + .03, 'dark', .01)
+        w.box(t0, t1, y + .06, y + .16, -deep - .02, -deep, 'hazard', 0)
+        n = max(1, round((t1 - t0) / 2))
+        for i in range(n + 1):
+            t = t0 + .06 + (t1 - t0 - .12) * i / n
+            w.box(t - .05, t + .05, y - .16, y, -deep, .02, 'dark', .008)
+            w.box(t - .025, t + .025, y, y + 1.08, -deep - .02, -deep + .03, 'dark', .006)
+            if i % 2 == 0:
+                w.tube((t, y - .9, .0), (t, y - .1, -deep + .3), .035, 'steel', n=8)
+        w.tube((t0, y + 1.1, -deep), (t1, y + 1.1, -deep), .028, 'brass', n=8)
+        for h in (.4, .75):
+            w.tube((t0, y + h, -deep), (t1, y + h, -deep), .011, 'steel', n=6, caps=False)
 
     # ---- floors and ceilings
 

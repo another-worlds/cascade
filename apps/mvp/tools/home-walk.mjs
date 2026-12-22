@@ -13,7 +13,7 @@ export async function leaveHome({ev, walk, until, log, fail, shot = async () => 
   await until('woke-up', '!g.anim && api.home.st.woke', 12);
   await shot('apartment-awake');
   // Coffee: to the kitchen, E at the machine, wait, E at the cup.
-  await walk('to-kitchen', [[56.6, -77.0]], {tol: 0.2});
+  await walk('to-kitchen', H.paths.kitchen, {tol: 0.2});
   const lookLocal = async (p) => ev((q) => { const f = __mvp.game.g.frames.city; __mvp.lookAt(f.toSys(q)); __mvp.advance(0.05); }, p);
   const pressE = async () => ev(() => { __mvp.input({KeyE: true}); __mvp.input({KeyE: false}); __mvp.advance(0.05); });
   await lookLocal([H.coffee[0], H.coffee[1] + 0.25, H.coffee[2]]);
@@ -31,14 +31,14 @@ export async function leaveHome({ev, walk, until, log, fail, shot = async () => 
   log('morning-task', {title: task?.title, steps: task?.steps?.map((s) => (s.done ? '✓ ' : s.now ? '▸ ' : '○ ') + s.text)});
   if (!task || !/Утро/.test(task.title)) fail('morning-task', JSON.stringify(task));
   // The door: E at its panel.
-  await walk('to-door', [[57.4, -73.2], [57.8, -70.4]], {tol: 0.2});
+  await walk('to-door', H.paths.door, {tol: 0.2});
   await lookLocal(H.door.panel);
   const g2 = await ev(() => __mvp.home.gaze()?.kind ?? null);
   if (g2 !== 'door') fail('door', `gaze on ${g2}`);
   await pressE();
   await until('door-open', 'api.home.st.door > 0.99', 3);
   // The corridor and into the car (it waits at the top).
-  await walk('to-lift', [[57.8, -67.7], [65.2, -67.7], [67.8, -67.7]], {tol: 0.2});
+  await walk('to-lift', H.paths.lift, {tol: 0.2});
   const inCar = await ev(() => __mvp.home.inCar());
   if (!inCar) fail('to-lift', 'not in the car');
   await ev(() => __mvp.look(90 - 180, -6));

@@ -88,7 +88,7 @@ export function createView(world, places, opts = {}) {
     b.origin = F.origin.slice();
     b.frame = F;
     b.cut = (P.decor ?? []).find((d) => d.kind === 'hub')?.cut ?? null;
-    if (b.anchors.kit) b.anchors.kit.material.envMap = scene.environment;
+    for (const k of b.anchors.kits ?? []) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
   }

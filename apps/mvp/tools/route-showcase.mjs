@@ -173,25 +173,25 @@ async function route() {
 
   await part('home', 'квартира: пробуждение, окно, кофе', async () => {
     await must('wake', '!g.anim && api.home.st.woke', 12);
-    await walk('to-window', [[64.2, -75.2]], {tol: 0.2});
+    await walk('to-window', H.paths.window, {tol: 0.2});
     await turn({...tower(200), dur: 0.9});
     await wait(1.6);
     await shot('window');
-    await walk('to-kitchen', [[56.6, -77.0]], {tol: 0.2});
+    await walk('to-kitchen', H.paths.kitchen, {tol: 0.2});
     await turn({place: 'city', p: [H.coffee[0], H.coffee[1] + 0.25, H.coffee[2]], dur: 0.4});
     await press('KeyE');
     await must('coffee', "api.home.st.coffee === 'ready'", 6);
     await turn({place: 'city', p: [H.cup[0], H.cup[1] + 0.05, H.cup[2]], dur: 0.4});
     await shot('coffee');
     await press('KeyE');
-    await walk('to-door', [[57.4, -73.2], [57.8, -70.4]], {tol: 0.2});
+    await walk('to-door', H.paths.door, {tol: 0.2});
     await turn({place: 'city', p: H.door.panel, dur: 0.4});
     await press('KeyE');
     await must('door', 'api.home.st.door > 0.9', 3);
   });
 
   await part('lift', 'коридор и стеклянный лифт, 120 м вниз', async () => {
-    await walk('to-lift', [[57.8, -67.7], [65.2, -67.7], [67.8, -67.7]], {tol: 0.2});
+    await walk('to-lift', H.paths.lift, {tol: 0.2});
     await press('KeyE');
     await turn({...tower(260), dur: 1.0});
     await must('riding', 'api.home.st.lift.y < 95', 20);

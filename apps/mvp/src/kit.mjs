@@ -14,8 +14,11 @@ import {cached} from './places.mjs';
 import hubParts from '../models/hub_parts.bin';
 import hubLight from '../models/hub_light.webp';
 import hubHead from '../models/hub_parts.json';
+import homeParts from '../models/home_parts.bin';
+import homeLight from '../models/home_light.webp';
+import homeHead from '../models/home_parts.json';
 
-const FILES = {hub: [hubParts, hubLight, hubHead]};
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead]};
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
@@ -326,7 +329,12 @@ vec3 kitBump(vec3 n, float h, float k) {
     float st = texture2D(uKitNoise, vec2(kq.x * 0.5, kq.y * 9.0)).z;
     kRough += 0.20 * (st - 0.5) * kNear + 0.10 * (kn1.y - 0.5);
     kc *= 0.93 + 0.14 * kn1.x;
-  } else if (${id('cloth')}) {
+  } else if (${id('wood')}) {
+    // Veneer: long soft bands and a fine streak, along the longer way of the boards of a place.
+    float band = texture2D(uKitNoise, vec2(kq.x * 0.11, kq.y * 1.3)).y, st = texture2D(uKitNoise, vec2(kq.x * 0.7, kq.y * 14.0)).z;
+    kc *= 0.72 + 0.42 * band + 0.26 * (st - 0.5) * kNear;
+    kRough += 0.14 * (st - 0.5) * kNear;
+  } else if (${id('cloth', 'linen', 'blanket')}) {
     kc *= 0.8 + 0.4 * texture2D(uKitNoise, kq * 7.0).w;
     kBump = kn2.w; kBumpK = 0.001 * kNear;
   } else if (${id('leaf')}) {
@@ -394,7 +402,7 @@ export function buildKit(name, group, {y = 0, env = null} = {}) {
   function update(dt, eye) {
     p.set(eye[0], eye[1] - y, eye[2]);
     mat.userData.eye.copy(p);
-    for (const r of rooms) r.mesh.visible = r.box.distanceToPoint(p) < (r.sun ? 2500 : SEEN);
+    for (const r of rooms) if (!r.moved) r.mesh.visible = r.box.distanceToPoint(p) < (r.sun ? 2500 : SEEN);
     time += dt;
     for (const m of movers) {
       if (!m.mesh.visible) continue;
@@ -425,5 +433,5 @@ export function buildKit(name, group, {y = 0, env = null} = {}) {
     out.sun = out.sun / w > 0.5 ? 1 : 0;
     return out;
   }
-  return {root, rooms, lights, signs: head.signs ?? [], update, light, material: mat};
+  return {name, root, rooms, lights, signs: head.signs ?? [], update, light, material: mat};
 }

@@ -209,10 +209,10 @@ export function createHome({game, view, places, work}) {
   function draw() {
     const l = st.lift;
     A.car.position.y = l.y;
-    for (const m of A.carDoors) m.position.z = m.userData.z0 + m.userData.s * l.doors * 0.62;
+    for (const m of A.carDoors) m.position.z = m.userData.z0 + m.userData.s * l.doors * m.userData.way;
     A.shaftDoors.forEach((leaves, i) => {
       const open = l.at === i && l.phase !== 'moving' ? l.doors : 0;
-      for (const m of leaves) m.position.z = m.userData.z0 + m.userData.s * open * 0.62;
+      for (const m of leaves) m.position.z = m.userData.z0 + m.userData.s * open * m.userData.way;
     });
     const dx = H.door.max[0] - H.door.min[0];
     A.aptDoor.position.x = (H.door.min[0] + H.door.max[0]) / 2 - st.door * (dx - 0.05);

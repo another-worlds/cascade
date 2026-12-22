@@ -480,253 +480,129 @@ function screenNews() {
   });
 }
 
-function buildApartment(h, group, detail, colliders, anchors) {
-  const FY = h.fy;
-  const [ax0, , az0] = h.apt.min, [ax1, ay1, az1] = h.apt.max;
-  // Wall panels 1.2 m wide, a graphite dado, a warm line at the door height (UVs in metres).
-  const warmPanel = cached('mat:apt-panel', () => {
-    const t = canvasTexture(256, 512, (g, W, H) => {
-      g.fillStyle = '#d9ccb6'; g.fillRect(0, 0, W, H);
-      const py = H / 3.4;
-      g.fillStyle = '#3b3631'; g.fillRect(0, H - 0.95 * py, W, 0.95 * py);
-      g.fillStyle = '#b98a5e'; g.fillRect(0, H - 0.98 * py, W, 0.03 * py);
-      g.fillStyle = 'rgba(70,58,46,0.35)'; g.fillRect(W - 2, 0, 2, H);
-      g.fillStyle = 'rgba(255,250,240,0.25)'; g.fillRect(0, H - 2.4 * py, W, 2);
-    });
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(1 / 1.2, 1 / 3.4);
-    t.offset.set(0, -FY / 3.4);
-    return new THREE.MeshStandardMaterial({map: t, roughness: 0.62, metalness: 0.02});
-  });
-  const graphite = std('apt-graphite', 0x2c2e31, 0.45, 0.35);
-  const brass = std('apt-brass', 0xb98a5e, 0.32, 0.85);
-  const stone = std('apt-stone', 0x9d9284, 0.35, 0.05);
-  const soft = std('apt-soft', 0xe9e3d8, 0.9, 0);
-  const orange = std('apt-blanket', 0x8e4a2c, 0.85, 0);
-  const rug = std('apt-rug', 0x9c8466, 0.95, 0);
-  // The flat and its corridor hang 120 m up: drawn only from near them (the
-  // street's draw budget, places.mjs hides the group from afar).
+/**
+ * The flat, its corridor and the lift: rooms of models/home.json lit in
+ * Blender (kit.mjs). Here are the things that move or are drawn by the page:
+ * the doors, the car, the cup, the lights that change, the screens.
+ */
+function buildApartment(h, group, detail, anchors) {
+  const FY = h.fy, L = h.lift, Y = L.floors[0], [cx0, cz0, cx1, cz1] = L.car;
+  const kit = buildKit('home', group, {y: FY});
+  const part = (name) => kit.rooms.find((r) => r.name === name);
+  /** A part of the kit that moves with `parent`: its geometry stays in the flat's metres. */
+  const take = (name, parent) => {
+    const r = part(name);
+    r.moved = true;
+    r.mesh.visible = true;
+    r.mesh.userData.keep = true;
+    parent.add(r.mesh);
+    return r.mesh;
+  };
   const upper = new THREE.Group();
   upper.name = 'home-upper';
   upper.userData.keep = true;
   detail.add(upper);
-  let D = upper, lvl = 'up';
-  const sets = new Map();
-  const M = (mat) => {
-    const k = mat.uuid + lvl;
-    if (!sets.has(k)) sets.set(k, {mat, m: new Merged(), into: D});
-    return sets.get(k).m;
+  buildSigns(kit.signs, FY, upper);
+  const glow = (r, g, b, w, hh, d, p, to = upper) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), new THREE.MeshBasicMaterial({color: new THREE.Color(r, g, b)}));
+    m.position.set(...p);
+    m.userData.keep = true;
+    to.add(m);
+    return m;
   };
-  const box = (mat, min, max) => M(mat).aabb(min, max);
-  const col = (min, max, id) => colliders.push({type: 'box', min, max, id});
-  // Floor: warm graphite tiles; a rug by the bed.
-  const ftex = cached('tex:aptfloor', () => {
-    const t = canvasTexture(256, 256, (g, W, H) => {
-      g.fillStyle = '#4a423a'; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(255,236,210,${0.02 + 0.02 * (i % 2)})`; g.fillRect(0, i * 64, W, 64); }
-      g.fillStyle = 'rgba(0,0,0,0.35)'; for (let i = 0; i <= 4; i++) g.fillRect(0, i * 64, W, 1.5);
-    });
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  });
-  const fl = ftex.clone(); fl.needsUpdate = true; fl.repeat.set((ax1 - ax0) / 2, (az1 - az0) / 2);
-  D.add(floorDecal(fl, (ax0 + ax1) / 2, FY + 0.02, (az0 + az1) / 2, ax1 - ax0, az1 - az0, {transparent: false, depthWrite: true, roughness: 0.4}));
-  box(rug, [59.3, FY + 0.02, -76.4], [63.2, FY + 0.035, -73.0]);
-  // Walls: warm panels with a brass skirting; the ceiling; a light cove by the window.
-  box(warmPanel, [ax0, FY, az0], [ax0 + 0.06, ay1, az1]);
-  box(warmPanel, [ax0, FY, az0], [ax1 - 0.45, ay1, az0 + 0.06]);
-  box(warmPanel, [ax0, FY, az1 - 0.06], [h.door.min[0], ay1, az1]);
-  box(warmPanel, [h.door.max[0], FY, az1 - 0.06], [ax1 - 0.45, ay1, az1]);
-  box(warmPanel, [h.door.min[0], FY + 2.3, az1 - 0.06], [h.door.max[0], ay1, az1]);
-  box(soft, [ax0, ay1 - 0.06, az0], [ax1, ay1, az1]);
-  for (const [a, b] of [[[ax0 + 0.06, FY, az0 + 0.06], [ax1 - 0.45, FY + 0.12, az0 + 0.1]], [[ax0 + 0.06, FY, az0 + 0.06], [ax0 + 0.1, FY + 0.12, az1 - 0.06]]]) box(brass, a, b);
-  let lamps = M(glow('apt-lamp', 0xffd9a8, 2.0));
-  lamps.aabb([ax1 - 1.1, ay1 - 0.1, az0 + 0.2], [ax1 - 0.9, ay1 - 0.06, az1 - 0.2]);
-  lamps.aabb([ax0 + 2.5, ay1 - 0.1, (az0 + az1) / 2 - 0.12], [ax1 - 2.5, ay1 - 0.06, (az0 + az1) / 2 + 0.12]);
-  // The window wall: graphite mullions, a sill and a head.
-  for (let z = az0; z <= az1 + 0.01; z += (az1 - az0) / 4) box(graphite, [ax1 - 0.45, FY, z - 0.07], [ax1 - 0.3, ay1, z + 0.07]);
-  box(graphite, [ax1 - 0.5, FY, az0], [ax1 - 0.3, FY + 0.14, az1]);
-  box(graphite, [ax1 - 0.5, ay1 - 0.16, az0], [ax1 - 0.3, ay1, az1]);
-  // The bed: graphite base, a soft mattress, an orange blanket, a headboard with a reading light.
-  const b = h.bed;
-  box(graphite, [b.min[0], FY, b.min[2]], [b.max[0], FY + 0.36, b.max[2]]);
-  box(soft, [b.min[0] + 0.08, FY + 0.36, b.min[2] + 0.06], [b.max[0] - 0.06, FY + 0.55, b.max[2] - 0.06]);
-  box(orange, [b.min[0] + 1.3, FY + 0.55, b.min[2] + 0.02], [b.max[0] - 0.02, FY + 0.61, b.max[2] - 0.02]);
-  box(soft, [b.min[0] + 0.2, FY + 0.55, b.min[2] + 0.3], [b.min[0] + 0.9, FY + 0.68, b.max[2] - 0.3]);
-  box(brass, [b.min[0] - 0.12, FY, b.min[2]], [b.min[0], FY + 1.15, b.max[2]]);
-  lamps.aabb([b.min[0] - 0.02, FY + 1.0, b.min[2] + 0.3], [b.min[0] + 0.05, FY + 1.06, b.max[2] - 0.3]);
-  col([b.min[0] - 0.12, FY, b.min[2]], [b.max[0], FY + 0.55, b.max[2]], 'bed');
-  // The kitchenette: graphite cabinets, a warm stone top, upper cupboards, a lit underside.
-  const k = h.kitchen;
-  box(graphite, k.min, [k.max[0], FY + 0.86, k.max[2]]);
-  box(stone, [k.min[0], FY + 0.86, k.min[2]], [k.max[0] + 0.03, FY + 0.92, k.max[2]]);
-  box(std('apt-cab', 0x6a5a48, 0.5, 0.1), [k.min[0], FY + 1.6, k.min[2]], [k.min[0] + 0.42, FY + 2.4, k.max[2]]);
-  box(brass, [k.min[0] + 0.42, FY + 1.6, k.min[2]], [k.min[0] + 0.44, FY + 1.64, k.max[2]]);
-  lamps.aabb([k.min[0] + 0.35, FY + 1.58, k.min[2] + 0.1], [k.min[0] + 0.42, FY + 1.6, k.max[2] - 0.1]);
-  box(std('apt-sink', 0x1a1c1e, 0.2, 0.6), [k.min[0] + 0.12, FY + 0.92, -75.9], [k.min[0] + 0.55, FY + 0.93, -75.3]);
-  col(k.min, [k.max[0], FY + 0.92, k.max[2]], 'kitchen');
-  // The coffee machine: a graphite block, a brass spout, an orange light.
-  const cm = h.coffee;
-  box(graphite, [cm[0] - 0.2, cm[1], cm[2] - 0.18], [cm[0] + 0.15, cm[1] + 0.46, cm[2] + 0.18]);
-  box(brass, [cm[0] + 0.05, cm[1] + 0.26, cm[2] - 0.03], [cm[0] + 0.16, cm[1] + 0.32, cm[2] + 0.03]);
-  const coffeeLight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.05), new THREE.MeshBasicMaterial({color: new THREE.Color(2.2, 0.9, 0.25)}));
-  coffeeLight.position.set(cm[0] + 0.155, cm[1] + 0.38, cm[2] + 0.1);
-  D.add(coffeeLight);
-  // The cup (shown once the coffee is made).
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 16), std('apt-cup', 0xf4efe6, 0.3, 0));
-  cup.position.set(h.cup[0], h.cup[1] + 0.05, h.cup[2]);
-  cup.visible = false;
-  D.add(cup);
-  // The wardrobe: two light doors with brass handles, a lit edge.
-  const wr = h.wardrobe;
-  box(warmPanel, wr.min, wr.max);
-  box(graphite, [wr.max[0] - 0.01, FY + 0.05, (wr.min[2] + wr.max[2]) / 2 - 0.01], [wr.max[0] + 0.005, wr.max[1] - 0.05, (wr.min[2] + wr.max[2]) / 2 + 0.01]);
-  for (const z of [(wr.min[2] + wr.max[2]) / 2 - 0.15, (wr.min[2] + wr.max[2]) / 2 + 0.15]) box(brass, [wr.max[0], FY + 0.9, z - 0.02], [wr.max[0] + 0.03, FY + 1.5, z + 0.02]);
-  lamps.aabb([wr.min[0], wr.max[1] - 0.04, wr.min[2]], [wr.max[0] + 0.02, wr.max[1], wr.max[2]]);
-  col(wr.min, wr.max, 'wardrobe');
-  // A low table by the window and a floor lamp; a plant.
-  box(graphite, [62.4, FY, -73.2], [63.8, FY + 0.42, -71.8]);
-  box(stone, [62.35, FY + 0.42, -73.25], [63.85, FY + 0.46, -71.75]);
-  col([62.4, FY, -73.2], [63.8, FY + 0.46, -71.8], 'table');
-  box(brass, [64.6, FY, -78.4], [64.66, FY + 1.6, -78.34]);
-  lamps.aabb([64.38, FY + 1.6, -78.6], [64.88, FY + 1.75, -78.1]);
-  box(graphite, [56.0, FY, -70.4], [56.5, FY + 0.5, -69.9]);
-  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 10), std('apt-leaf', 0x4f6b3a, 0.85, 0));
-  leaf.position.set(56.25, FY + 0.9, -70.15); leaf.scale.set(1, 1.2, 1);
-  D.add(leaf);
-  col([56.0, FY, -70.4], [56.5, FY + 0.5, -69.9], 'plant');
-  // A low sofa along the north wall by the window, a shelf over the bed, a picture.
-  box(graphite, [63.0, FY, -79], [65.2, FY + 0.38, -78.1]);
-  box(rug, [63.05, FY + 0.38, -78.95], [65.15, FY + 0.55, -78.15]);
-  box(rug, [63.05, FY + 0.38, -79], [65.15, FY + 0.9, -78.75]);
-  col([63.0, FY, -79], [65.2, FY + 0.55, -78.1], 'sofa');
-  box(graphite, [b.min[0] + 0.4, FY + 1.75, az0 + 0.06], [b.max[0] - 0.4, FY + 1.79, az0 + 0.34]);
-  lamps.aabb([b.min[0] + 0.5, FY + 1.74, az0 + 0.3], [b.max[0] - 0.5, FY + 1.75, az0 + 0.33]);
-  const books = [[0x8e4a2c, 0.06], [0x3d5a6b, 0.05], [0xc9b28a, 0.07], [0x2c2e31, 0.05], [0xb98a5e, 0.06], [0x5b6b4a, 0.05]];
-  let bx = b.min[0] + 0.6;
-  for (const [c, w] of books) { box(std('book:' + c, c, 0.8, 0), [bx, FY + 1.79, az0 + 0.1], [bx + w, FY + 1.79 + 0.22 + (c % 7) * 0.006, az0 + 0.3]); bx += w + 0.01; }
-  box(brass, [bx + 0.3, FY + 1.79, az0 + 0.14], [bx + 0.5, FY + 1.99, az0 + 0.3]);
-  const pic = cached('tex:apt-pic', () => canvasTexture(512, 320, (g, W, H) => {
+  // The coffee machine's light and the cup (shown once the coffee is made).
+  const coffeeLight = glow(2.2, 0.9, 0.25, 0.05, 0.03, 0.01, [h.coffee[0] + 0.09, h.coffee[1] + 0.33, h.coffee[2] + 0.222]);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.09, 24), std('apt-cup', 0xf4efe6, 0.3, 0));
+  cup.position.set(h.cup[0], h.cup[1] + 0.045, h.cup[2]);
+  cup.visible = false; cup.userData.keep = true;
+  upper.add(cup);
+  // The screen over the desk: the day's news and the contract of the day. The picture by the window.
+  const scr = h.screen;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(scr.w, scr.h), new THREE.MeshBasicMaterial({map: screenNews(), toneMapped: false}));
+  screen.position.set(...scr.pos);
+  screen.rotation.y = Math.PI;
+  screen.userData.keep = true;
+  upper.add(screen);
+  const pic = cached('tex:apt-pic', () => canvasTexture(768, 512, (g, W, H) => {
     const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#e9a35a'); gr.addColorStop(0.55, '#c8693a'); gr.addColorStop(1, '#3b2a22');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#f6e2c0'; g.beginPath(); g.arc(W * 0.7, H * 0.32, 34, 0, TAU); g.fill();
-    g.fillStyle = '#2b211c';
-    for (let i = 0; i < 9; i++) { const x = 30 + i * 52, h = 60 + ((i * 37) % 90); g.fillRect(x, H * 0.62 - h, 34, h + 200); }
-    g.fillRect(W * 0.46, H * 0.62 - 190, 40, 400);
+    g.fillStyle = '#f6e2c0'; g.beginPath(); g.arc(W * 0.7, H * 0.3, 52, 0, TAU); g.fill();
+    for (const [c, k, y] of [['#9a5636', 0.6, 0.6], ['#5b3626', 0.8, 0.7], ['#2b1d18', 1, 0.84]]) {
+      g.fillStyle = c;
+      for (let n = 0; n < 16; n++) { const w = 26 + ((n * 53) % 40) * k, x = ((n * 131) % 100) / 100 * W, hh = (50 + ((n * 71) % 120)) * k; g.fillRect(x, H * y - hh, w, H); }
+    }
+    g.fillStyle = '#2b1d18'; g.fillRect(W * 0.44, H * 0.18, 54, H);
+    g.fillStyle = '#f3dcb6'; g.font = `800 54px ${FONT}`; g.textAlign = 'center'; g.fillText('КАСКАД', W / 2, H - 28);
   }));
-  box(brass, [63.15, FY + 1.35, az0 + 0.06], [65.05, FY + 2.55, az0 + 0.09]);
-  D.add(wallDecal(pic, [64.1, FY + 1.95, az0 + 0.1], [0, 0, 1], 1.8, 1.1, {}));
-  // The wall screen: the day's news and the contract of the day.
-  const scr = h.screen;
-  const sz = az1 - 0.06; // the lining's face
-  box(graphite, [scr.pos[0] - scr.w / 2 - 0.06, scr.pos[1] - scr.h / 2 - 0.06, sz - 0.05], [scr.pos[0] + scr.w / 2 + 0.06, scr.pos[1] + scr.h / 2 + 0.06, sz]);
-  const ntex = screenNews();
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(scr.w, scr.h), new THREE.MeshBasicMaterial({map: ntex, toneMapped: false}));
-  screen.position.set(scr.pos[0], scr.pos[1], sz - 0.055);
-  screen.rotation.y = Math.PI;
-  D.add(screen);
-  // The door: a sliding graphite leaf with a warm strip, a panel with a light.
-  const dr = h.door;
-  const leaf2 = new THREE.Group();
-  const dl = new THREE.Mesh(new THREE.BoxGeometry(dr.max[0] - dr.min[0], 2.3, 0.08), std('apt-door', 0x3a3631, 0.5, 0.3));
-  dl.position.set(0, 1.15, 0);
-  const ds = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 0.1), glow('apt-door-strip', 0xffc785, 1.8));
-  ds.position.set(-(dr.max[0] - dr.min[0]) / 2 + 0.1, 1.15, 0);
-  leaf2.add(dl, ds);
-  dl.userData.keep = ds.userData.keep = true;
-  leaf2.position.set((dr.min[0] + dr.max[0]) / 2, FY, (dr.min[2] + dr.max[2]) / 2);
-  D.add(leaf2);
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.04), std('graphite', C.graphite, 0.45, 0.4));
-  panel.position.set(dr.panel[0], dr.panel[1], sz - 0.02);
-  D.add(panel);
-  const panelLight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.05), new THREE.MeshBasicMaterial({color: new THREE.Color(0.4, 2.0, 1.0)}));
-  panelLight.position.set(dr.panel[0], dr.panel[1] + 0.03, sz - 0.045);
-  for (const m of [panelLight, cup, coffeeLight]) m.userData.keep = true;
-  D.add(panelLight);
-  // Lights: two warm lamps in the room.
-  const l1 = new THREE.PointLight(0xffcf9a, 18, 9, 2); l1.position.set(60.5, FY + 2.9, -74.5);
-  const l2 = new THREE.PointLight(0xffd9b0, 6, 6, 2); l2.position.set(64.5, FY + 1.8, -78.2);
-  group.add(l1, l2);
+  const picture = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.78), new THREE.MeshBasicMaterial({map: pic, color: new THREE.Color(0.5, 0.48, 0.45)}));
+  picture.position.set(64.35, FY + 1.71, scr.pos[2] + 0.112);
+  picture.rotation.y = Math.PI;
+  picture.userData.keep = true;
+  upper.add(picture);
+  // The door: its leaf slides into the wall. The place's x of its middle is 0 in its group.
+  const dr = h.door, aptDoor = new THREE.Group(), mid = (dr.min[0] + dr.max[0]) / 2;
+  aptDoor.position.set(mid, FY, 0);
+  take('door', aptDoor).position.set(-mid, 0, 0);
+  upper.add(aptDoor);
+  const panelLight = glow(0.4, 2.0, 1.0, 0.1, 0.1, 0.012, [dr.panel[0], dr.panel[1] + 0.06, dr.panel[2] + 0.004]);
+  glow(0.25, 0.5, 0.6, 0.14, 0.09, 0.01, [dr.panel[0], dr.panel[1] - 0.09, dr.panel[2] + 0.004]);
 
-  // --- the corridor: graphite walls, a warm ceiling strip, the flat's number ---
-  const corr = M(std('corr-wall', 0x4a4640, 0.55, 0.15));
-  corr.aabb([42, FY, -69.06], [65.5, FY + 2.8, -69]);
-  corr.aabb([42, FY, -66.4], [65.5, FY + 2.8, -66.34]);
-  lamps.aabb([43, FY + 2.7, -67.85], [65, FY + 2.76, -67.55]);
-  const num = cached('tex:aptnum', () => canvasTexture(256, 128, (g, W, H) => { g.fillStyle = '#16191c'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd9a0'; g.font = `800 72px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('7-120', W / 2, H / 2); }));
-  D.add(wallDecal(num, [57.8, FY + 2.55, -68.97], [0, 0, 1], 0.8, 0.4, {emissive: new THREE.Color(0xffffff), emissiveMap: num, emissiveIntensity: 0.6}));
-  // The hall below is a room of the walk (kit.mjs); here only what the lift needs.
-  D = detail; lvl = 'down';
-  const Y = h.lift.floors[0];
-
-  // --- the lift: rails up the face, the glass car, its doors and the shaft doors ---
-  const L = h.lift;
-  const [cx0, cz0, cx1, cz1] = L.car;
+  // --- the lift: guide rails up the tower's face, the car with its glass ---
   const top = L.floors[1] + 6;
-  const rails = M(std('lift-rail', 0x3a3c40, 0.4, 0.6));
-  // Two guide rails beside the car (north and south), bracketed to the face.
+  const rails = new Merged();
   for (const z of [L.rails[1], L.rails[3] - 0.4]) {
-    rails.aabb([L.rails[0], Y - 0.5, z], [L.rails[2], top, z + 0.4]);
-    for (let y = Y + 10; y < top; y += 10) rails.aabb([L.pass[2], y, z + 0.05], [L.rails[0], y + 0.3, z + 0.35]);
+    rails.aabb([L.rails[0], Y - 0.5, z], [L.rails[2], top, z + 0.12]);
+    rails.aabb([L.rails[0], Y - 0.5, z + 0.28], [L.rails[2], top, z + 0.4]);
+    rails.aabb([L.rails[0] + 0.3, Y - 0.5, z + 0.12], [L.rails[0] + 0.5, top, z + 0.28]);
+    for (let y = Y + 10; y < top; y += 5) rails.aabb([L.pass[2], y, z + 0.05], [L.rails[0], y + 0.3, z + 0.35]);
   }
   rails.aabb([L.pass[2], top, L.rails[1]], [cx1 + 0.3, top + 1.2, L.rails[3]]);
+  for (const z of [cz0 + 1.05, cz1 - 1.05]) for (const x of [cx0 + 1.32, cx0 + 1.88]) rails.aabb([x - 0.015, L.floors[1] + 3.2, z - 0.015], [x + 0.015, top, z + 0.015]);
+  detail.add(rails.mesh(std('lift-rail', 0x3a3c40, 0.4, 0.6), 'city:lift-rails'));
   const car = new THREE.Group();
   car.name = 'city:lift-car';
-  const cw = cx1 - cx0, cd = cz1 - cz0;
-  const carM = new Merged(), carLit = new Merged();
-  carM.aabb([0, -0.25, 0], [cw, 0, cd]);
-  carM.aabb([0, 2.6, 0], [cw, 2.85, cd]);
-  for (const [x, z] of [[cw - 0.1, 0], [cw - 0.1, cd - 0.1], [0, 0], [0, cd - 0.1]]) carM.aabb([x, 0, z], [x + 0.1, 2.6, z + 0.1]);
-  carM.aabb([0.1, 0.95, 0], [cw - 0.1, 1.0, 0.05]);
-  carM.aabb([0.1, 0.95, cd - 0.05], [cw - 0.1, 1.0, cd]);
-  carM.aabb([cw - 0.05, 0.95, 0.1], [cw, 1.0, cd - 0.1]);
-  carLit.aabb([0.3, 2.55, 0.3], [cw - 0.3, 2.6, cd - 0.3]);
-  carLit.aabb([0.12, -0.24, 0.02], [cw - 0.12, -0.2, 0.06]);
-  const carMesh = carM.mesh(std('lift-car', 0x2c2e31, 0.4, 0.5), 'city:lift-frame');
-  carMesh.position.set(cx0, 0, cz0);
-  const carLitMesh = carLit.mesh(glow('lift-lit', 0xffe0b8, 2.2), 'city:lift-lit');
-  carLitMesh.position.set(cx0, 0, cz0);
-  const glassM = new Merged();
-  glassM.aabb([cw - 0.06, 0, 0.1], [cw - 0.02, 2.6, cd - 0.1]);
-  glassM.aabb([0.1, 0, 0.02], [cw - 0.1, 2.6, 0.06]);
-  glassM.aabb([0.1, 0, cd - 0.06], [cw - 0.1, 2.6, cd - 0.02]);
-  const glassMesh = glassM.mesh(cached('mat:liftglass', () => new THREE.MeshStandardMaterial({color: 0xb9d4e4, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false})), 'city:lift-glass');
+  take('car', car);
+  const cw = cx1 - cx0, cd = cz1 - cz0, glassM = new Merged();
+  glassM.aabb([cw - 0.04, 0.5, 0.12], [cw - 0.02, 2.5, cd - 0.12]);
+  glassM.aabb([0.12, 0.5, 0.02], [cw - 0.12, 2.5, 0.04]);
+  glassM.aabb([0.12, 0.5, cd - 0.04], [cw - 0.12, 2.5, cd - 0.02]);
+  const glassMesh = glassM.mesh(cached('mat:liftglass', () => new THREE.MeshStandardMaterial({color: 0xb9d4e4, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.12, depthWrite: false})), 'city:lift-glass');
   glassMesh.position.set(cx0, 0, cz0);
   glassMesh.renderOrder = 3;
-  // The car's panel: where it goes, on the north wall.
+  // The car's panel: where it goes, on its post by the north side.
   const pc = document.createElement('canvas'); pc.width = 256; pc.height = 192;
   const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace;
-  const pmesh = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.27), new THREE.MeshBasicMaterial({map: ptex, toneMapped: false}));
-  pmesh.position.set(cx0 + 0.6, 1.4, cz0 + 0.12);
-  car.add(carMesh, carLitMesh, glassMesh, pmesh);
-  const carLight = new THREE.PointLight(0xffe0b8, 5, 5, 2);
-  carLight.position.set((cx0 + cx1) / 2, 2.3, (cz0 + cz1) / 2);
-  car.add(carLight);
+  const pmesh = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshBasicMaterial({map: ptex, toneMapped: false}));
+  pmesh.position.set(cx0 + 0.6, 1.4, cz0 + 0.118);
+  car.add(glassMesh, pmesh);
+  // Its lamp rides with it.
+  const lamp = kit.lights.find((l) => l.position.x > L.pass[2]);
+  if (lamp) car.add(lamp);
   group.add(car);
-  // Car doors (two leaves on the west side) and the shaft doors at each floor.
-  const leafMat = std('lift-door', 0x5a554e, 0.4, 0.5);
-  const mkLeaves = (x, parent, y = 0) => {
-    const leaves = [];
-    for (const s of [-1, 1]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.4, (L.pass[3] - L.pass[1]) / 2), leafMat);
-      m.position.set(x, y + 1.2, (L.pass[1] + L.pass[3]) / 2 + s * (L.pass[3] - L.pass[1]) / 4);
-      m.userData.s = s; m.userData.z0 = m.position.z; m.userData.keep = true;
-      parent.add(m);
-      leaves.push(m);
-    }
-    return leaves;
+  // The leaves: two of the car, two of the shaft at each floor. The kit made them where they stand open.
+  const leafOf = (name, parent, s, way, y = 0) => {
+    const m = take(name, parent);
+    m.position.set(0, y, 0);
+    Object.assign(m.userData, {s, way, z0: -s * way});
+    return m;
   };
-  const carDoors = mkLeaves(cx0 + 0.04, car);
-  const shaftDoors = L.floors.map((fy) => mkLeaves(L.pass[2] - 0.08, detail, fy));
+  const carDoors = [['n', -1], ['s', 1]].flatMap(([n, s]) => [leafOf(`car-leaf-${n}`, car, s, 0.84), leafOf(`car-far-leaf-${n}`, car, s, 0.2)]);
+  const shaftDoors = L.floors.map((fy, i) => ['n', 's'].map((n, k) => {
+    if (i === 1) return leafOf(`shaft-leaf-${n}`, detail, k ? 1 : -1, 1.24, fy);
+    const m = new THREE.Mesh(part(`shaft-leaf-${n}`).mesh.geometry, kit.material);
+    m.position.y = fy;
+    m.userData = {s: k ? 1 : -1, way: 1.24, z0: k ? -1.24 : 1.24, keep: true, noCast: true};
+    detail.add(m);
+    return m;
+  }));
   // A call panel beside each shaft door.
   for (const fy of L.floors) {
-    const cp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.12), new THREE.MeshBasicMaterial({color: new THREE.Color(2.0, 1.4, 0.5)}));
-    cp.position.set(L.pass[0] - 0.02, fy + 1.25, L.pass[1] - 0.25);
-    detail.add(cp);
+    glow(0.02, 0.022, 0.024, 0.05, 0.34, 0.2, [L.pass[0] - 0.03, fy + 1.25, L.pass[1] - 0.25], detail);
+    glow(2.0, 1.4, 0.5, 0.02, 0.09, 0.09, [L.pass[0] - 0.06, fy + 1.3, L.pass[1] - 0.25], detail);
   }
-  for (const {mat, m, into} of sets.values()) { const mesh = m.mesh(mat, 'city:home'); if (mesh) into.add(mesh); }
+  anchors.kits.push(kit);
   anchors.home = {
-    car, carDoors, shaftDoors, aptDoor: leaf2, cup, coffeeLight, panelLight,
+    car, carDoors, shaftDoors, aptDoor, cup, coffeeLight, panelLight,
     liftPanel: {canvas: pc, tex: ptex},
     upper, upperAt: [60, FY, -72],
   };
@@ -745,6 +621,7 @@ export function lvLamp(batch, x, y, z, h, side = 1) {
 
 /** Everything of the Lorville look that is not a box of the place data. */
 export function buildLorville(place, group, batch, detailBatch, colliders, detail, animated, anchors) {
+  anchors.kits = [];
   for (const d of place.decor ?? []) {
     if (d.kind === 'gate') buildGateName(d, group);
     if (d.kind === 'rift') buildRift(place, d, group);
@@ -754,13 +631,14 @@ export function buildLorville(place, group, batch, detailBatch, colliders, detai
     if (d.kind === 'traffic') buildTraffic(d, group, animated);
     if (d.kind === 'billboards') buildBillboards(d.list, group);
     if (d.kind === 'hub') {
-      anchors.kit = buildKit('hub', group, {y: d.y});
-      buildSigns(anchors.kit.signs, d.y, detail);
+      const kit = buildKit('hub', group, {y: d.y});
+      anchors.kits.push(kit);
+      buildSigns(kit.signs, d.y, detail);
     }
     if (d.kind === 'people') {
-      const people = makePeople(d, group, {y: d.y, light: anchors.kit?.light});
+      const people = makePeople(d, group, {y: d.y, light: anchors.kits.find((k) => k.name === (d.kit ?? 'hub'))?.light});
       animated.push((t, eye) => people.update(t, eye));
     }
-    if (d.kind === 'apartment') buildApartment(d, group, detail, colliders, anchors);
+    if (d.kind === 'apartment') buildApartment(d, group, detail, anchors);
   }
 }
