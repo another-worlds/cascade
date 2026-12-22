@@ -294,11 +294,13 @@ impl World {
     }
 
     fn spool_time(&self) -> f64 {
-        if self.ship.power_health() < 60 {
+        let s = if self.ship.power_health() < 60 {
             SPOOL_S + WEAK_SPOOL_EXTRA
         } else {
             SPOOL_S
-        }
+        };
+        // A radiator of the big bench cools the drive sooner.
+        s * self.forge_bonus("ship", "spool")
     }
 
     /// Choose a destination: `{ok, reason?, distance_m, eta_s, fuel_g}`.
@@ -481,6 +483,9 @@ impl World {
         self.pirate_tick(dt);
         self.atc_tick(dt);
         self.fight_tick(dt);
+        self.impact_tick();
+        self.guard_tick(dt);
+        self.systems_tick(dt);
         self.region_tick(dt);
     }
 

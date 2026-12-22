@@ -9,6 +9,9 @@
 // the ground come from the eyes' place in the district (f64 here) plus the
 // fragment's offset from the eyes, so a line is sharp under the wheels.
 //
+// The slabs of the nodes' yards (`paved`, `lanes` of a place) are painted the
+// same way, and the lamps of vehicles and ships light the ground here.
+//
 // Beside the paint: reflector posts and signs at the ways out of the nodes,
 // and `nearest`, `ahead` for the dashboards.
 import * as THREE from 'three';
@@ -30,6 +33,27 @@ uniform vec2 uRdN;                // cells along x and z
 uniform mat3 uRdM;                // system axes to the district's (rows x, y, z)
 uniform vec3 uRdC;                // the eyes from the moon's centre along those axes
 uniform float uRdR0;
+uniform highp sampler2D uRdYard;  // two texels a rectangle: centre, cos, sin of its place · half sizes, centre in the place's metres
+uniform highp sampler2D uRdYGrid; // one texel a cell: up to four rectangles (number + 1)
+uniform vec4 uRdLp[2];            // lamps: where (from the eyes), reach
+uniform vec4 uRdLd[2];            // where they shine, cosine of the cone
+uniform vec4 uRdLc[2];            // colour × strength, cosine of the full beam
+float rdBest = 1e9;
+float rdHash(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 rdLamps(vec3 v, vec3 N) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    if (uRdLc[i].r + uRdLc[i].g + uRdLc[i].b <= 0.0) continue;
+    vec3 l = uRdLp[i].xyz - v;
+    float d = length(l);
+    if (d > uRdLp[i].w) continue;
+    l /= d;
+    float a = smoothstep(uRdLd[i].w, uRdLc[i].w, dot(-l, uRdLd[i].xyz)), q = d / uRdLp[i].w;
+    q = 1.0 - q * q * q * q;
+    sum += uRdLc[i].rgb * a * max(dot(N, l), 0.0) * q * q / max(d * d, 0.01);
+  }
+  return sum;
+}
 float rdBox(float x, float half_, float f) { f = max(f, 1e-4); return clamp((half_ + 0.5 * f - abs(x)) / f, 0.0, 1.0) * min(1.0, 2.0 * half_ / f); }
 void roadPaint(vec3 v, vec3 flatN, inout vec3 alb, inout vec3 N, vec2 p, vec2 px, vec2 py) {
   if (uRdBox.w < 0.5) return;
@@ -59,6 +83,7 @@ void roadPaint(vec3 v, vec3 flatN, inout vec3 alb, inout vec3 N, vec2 p, vec2 px
     }
     if (ids.w < 0.5) break;
   }
+  rdBest = best;
   if (best > ${REACH.toFixed(1)}) return;
   float fd = abs(dot(nrm, px)) + abs(dot(nrm, py));
   float fs = abs(dot(way, px)) + abs(dot(way, py));
@@ -102,9 +127,57 @@ void roadPaint(vec3 v, vec3 flatN, inout vec3 alb, inout vec3 N, vec2 p, vec2 px
   alb = mix(alb, paint, cover);
   N = normalize(mix(N, flatN, cover * (1.0 - 0.6 * drift)));
 }
+/** The slab of a yard: the union of its rectangles, laid over the roads that come in. */
+void yardPaint(vec3 flatN, inout vec3 alb, inout vec3 N, vec2 p, vec2 px, vec2 py) {
+  if (uRdBox.w < 0.5) return;
+  float foot = max(length(px), length(py));
+  if (foot > 60.0) return;
+  vec2 c = floor((p - uRdBox.xy) * uRdBox.z);
+  if (c.x < 0.0 || c.y < 0.0 || c.x >= uRdN.x || c.y >= uRdN.y) return;
+  vec4 ids = texelFetch(uRdYGrid, ivec2(c), 0);
+  if (ids.x < 0.5) return;
+  float yd = 1e9;
+  vec2 at = vec2(0.0), side = vec2(1.0, 0.0);
+  for (int j = 0; j < 4; j++) {
+    if (ids[j] < 0.5) break;
+    int i = (int(ids[j]) - 1) * 2;
+    vec4 a = texelFetch(uRdYard, ivec2(i, 0), 0), b = texelFetch(uRdYard, ivec2(i + 1, 0), 0);
+    vec2 q = p - a.xy, l = vec2(q.x * a.z - q.y * a.w, q.x * a.w + q.y * a.z), e = abs(l) - b.xy;
+    float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);
+    if (d < yd) { yd = d; side = e.x > e.y ? vec2(a.z, -a.w) : vec2(a.w, a.z); }
+    at = l + b.zw;
+  }
+  if (yd > ${REACH.toFixed(1)}) return;
+  float fd = max(abs(dot(side, px)) + abs(dot(side, py)), 1e-3);
+  float cover = clamp(0.5 - yd / fd, 0.0, 1.0) * (1.0 - smoothstep(9.0, 30.0, fd));
+  float shoulder = (1.0 - smoothstep(0.4, 2.4, yd)) * (1.0 - smoothstep(6.0, 20.0, fd)) * smoothstep(-0.2, 0.6, rdBest);
+  vec3 ground = alb;
+  alb = mix(alb, ground * 1.14, shoulder * (1.0 - cover));
+  N = normalize(mix(N, flatN, shoulder * 0.7));
+  if (cover <= 0.0) return;
+  float n1 = aNoise(vec3(p / 2.3, 1.3)), n2 = aNoise(vec3(p / 23.0, 1.7));
+  // Plates of 6 m, each of its own cast; the joints between them.
+  vec2 cell = floor(at / 6.0), in_ = fract(at / 6.0) * 6.0 - 3.0;
+  float near = 1.0 - smoothstep(1.5, 5.0, foot);
+  vec3 slab = vec3(0.069, 0.070, 0.073) * (1.0 + (rdHash(cell) - 0.5) * 0.16 * near) * (0.94 + 0.12 * n1);
+  vec2 fj = vec2(abs(dot(vec2(1.0, 0.0), px)) + abs(py.x), abs(px.y) + abs(py.y));
+  float joint = max(rdBox(3.0 - abs(in_.x), 0.018, max(fj.x, fj.y)), rdBox(3.0 - abs(in_.y), 0.018, max(fj.x, fj.y)));
+  slab *= 1.0 - 0.5 * joint * near;
+  // A light edge where the slab ends; none where a road goes on.
+  float edge = rdBox(yd + 0.45, 0.07, fd) * smoothstep(0.1, 0.7, rdBest);
+  vec3 paint = mix(slab, vec3(0.46, 0.47, 0.46), edge * 0.7);
+  float drift = smoothstep(-1.4, 0.3, yd + (n1 - 0.5) * 1.6) * 0.85 * smoothstep(-0.6, 0.8, rdBest);
+  drift = max(drift, smoothstep(0.66, 0.88, n2) * 0.34 * (0.5 + 0.5 * n1));
+  paint = mix(paint, ground * 1.05, clamp(drift, 0.0, 1.0));
+  alb = mix(alb, paint, cover);
+  N = normalize(mix(N, flatN, cover * (1.0 - 0.6 * drift)));
+}
 `;
 const CALL = /* glsl */`
-  if (uOwnAir < 0.5) roadPaint(vView, normalize(vN), alb, N, rdP, rdX, rdY);
+  if (uOwnAir < 0.5) { roadPaint(vView, normalize(vN), alb, N, rdP, rdX, rdY); yardPaint(normalize(vN), alb, N, rdP, rdX, rdY); }
+`;
+const LAMP = /* glsl */`
+  if (uOwnAir < 0.5) col += alb * rdLamps(vView, N) / PI;
 `;
 const HEAD = /* glsl */`
   vec3 rdL = uRdC + uRdM * vView;
@@ -146,7 +219,31 @@ export function createRoads(R) {
       segs.push([r.pts[a][0], r.pts[a][1], r.pts[b][0], r.pts[b][1], r.width / 2, s[a], CLASS[r.class] ?? 1, end > 16 ? 1 : 0]);
     }
   });
+  const yards = []; // {c, cos, sin, h, m}: centre, axes in the district, half sizes, centre in the place
+  for (const [id, P] of Object.entries(R.places)) {
+    if (!P?.paved?.length && !P?.lanes?.length) continue;
+    const f = g.frames[id] ?? null, to = (x, z) => geo.xz(f.toSys([x, 0, z]));
+    if (!f) continue;
+    for (const l of P.lanes ?? []) {
+      let at = 0;
+      for (let k = 1; k < l.pts.length; k++) { const a = to(...l.pts[k - 1]), b = to(...l.pts[k]); segs.push([...a, ...b, l.w / 2, at, 1, 0]); at += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+    }
+    const rects = (P.paved ?? []).map((r) => r.slice());
+    // Two that touch get a bridge over the seam, or the edge would be painted along it.
+    const bridges = [];
+    rects.forEach((a, i) => rects.forEach((b, j) => {
+      if (j <= i) return;
+      const x0 = Math.max(a[0], b[0]), x1 = Math.min(a[2], b[2]), z0 = Math.max(a[1], b[1]), z1 = Math.min(a[3], b[3]), t = 2.5;
+      if (x1 - x0 > 0.5 && Math.abs(z1 - z0) < 0.6) bridges.push([x0, Math.min(z0, z1) - t, x1, Math.max(z0, z1) + t]);
+      if (z1 - z0 > 0.5 && Math.abs(x1 - x0) < 0.6) bridges.push([Math.min(x0, x1) - t, z0, Math.max(x0, x1) + t, z1]);
+    }));
+    for (const r of [...rects, ...bridges]) {
+      const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], c = to(...m), e = to(m[0] + 1, m[1]);
+      yards.push({c, cos: e[0] - c[0], sin: -(e[1] - c[1]), h: [(r[2] - r[0]) / 2, (r[3] - r[1]) / 2], m});
+    }
+  }
   let min = [Infinity, Infinity], max = [-Infinity, -Infinity];
+  for (const y of yards) { const r = Math.hypot(...y.h); min = [Math.min(min[0], y.c[0] - r), Math.min(min[1], y.c[1] - r)]; max = [Math.max(max[0], y.c[0] + r), Math.max(max[1], y.c[1] + r)]; }
   for (const q of segs) for (const [x, z] of [[q[0], q[1]], [q[2], q[3]]]) { min = [Math.min(min[0], x), Math.min(min[1], z)]; max = [Math.max(max[0], x), Math.max(max[1], z)]; }
   min = min.map((v) => Math.floor(v / CELL) * CELL - CELL); max = max.map((v) => Math.ceil(v / CELL) * CELL + CELL);
   const nx = Math.round((max[0] - min[0]) / CELL), nz = Math.round((max[1] - min[1]) / CELL);
@@ -174,6 +271,20 @@ export function createRoads(R) {
     const cz = Math.floor(key / nx), cx = key % nx;
     for (let j = 0; j < Math.min(8, list.length); j++) grid[(cz * nx * 2 + cx * 2) * 4 + j] = list[j][1] + 1;
   }
+  const yGrid = new Float32Array(nx * nz * 4), yData = new Float32Array(Math.max(1, yards.length) * 8);
+  let full = 0;
+  yards.forEach((y, i) => {
+    yData.set([...y.c, y.cos, y.sin, ...y.h, ...y.m], i * 8);
+    const r = Math.hypot(...y.h) + REACH;
+    for (let cz = Math.floor((y.c[1] - r - min[1]) / CELL); cz <= Math.floor((y.c[1] + r - min[1]) / CELL); cz++) for (let cx = Math.floor((y.c[0] - r - min[0]) / CELL); cx <= Math.floor((y.c[0] + r - min[0]) / CELL); cx++) {
+      if (cx < 0 || cz < 0 || cx >= nx || cz >= nz) continue;
+      const qx = min[0] + (cx + 0.5) * CELL - y.c[0], qz = min[1] + (cz + 0.5) * CELL - y.c[1];
+      const ex = Math.abs(qx * y.cos - qz * y.sin) - y.h[0], ez = Math.abs(qx * y.sin + qz * y.cos) - y.h[1];
+      if (Math.hypot(Math.max(ex, 0), Math.max(ez, 0)) > REACH + CELL * 0.708) continue;
+      const o = (cz * nx + cx) * 4; let j = 0; while (j < 4 && yGrid[o + j]) j++;
+      if (j < 4) yGrid[o + j] = i + 1; else full++;
+    }
+  });
   const rows = Math.ceil((segs.length * 2) / ROW);
   const segD = new Float32Array(ROW * rows * 4);
   segs.forEach((q, i) => segD.set(q, i * 8));
@@ -182,23 +293,39 @@ export function createRoads(R) {
     t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
     return t;
   };
-  self.stats = {pieces: segs.length, cells: [nx, nz], crowded, km: +(lens.reduce((a, s) => a + s[s.length - 1], 0) / 1000).toFixed(1)};
+  self.stats = {pieces: segs.length, cells: [nx, nz], crowded, yards: yards.length, full, km: +(lens.reduce((a, s) => a + s[s.length - 1], 0) / 1000).toFixed(1)};
 
   // ---- the moon's shader
   const U = {
     uRdSeg: {value: tex(segD, ROW, rows)}, uRdGrid: {value: tex(grid, nx * 2, nz)},
     uRdBox: {value: new THREE.Vector4(min[0], min[1], 1 / CELL, segs.length ? 1 : 0)}, uRdN: {value: new THREE.Vector2(nx, nz)},
     uRdM: {value: new THREE.Matrix3().set(...F.x, ...F.y, ...F.z)}, uRdC: {value: new THREE.Vector3()}, uRdR0: {value: geo.r0},
+    uRdYard: {value: tex(yData, Math.max(1, yards.length) * 2, 1)}, uRdYGrid: {value: tex(yGrid, nx, nz)},
+    uRdLp: {value: [0, 1].map(() => new THREE.Vector4())}, uRdLd: {value: [0, 1].map(() => new THREE.Vector4(0, -1, 0, 1))}, uRdLc: {value: [0, 1].map(() => new THREE.Vector4())},
   };
   {
-    const m = view.moon.material, at = '  // Grazing views (the limb, the far horizon)', main = 'void main() {', dist0 = '  float dist = length(vView);';
+    const m = view.moon.material, at = '  // Grazing views (the limb, the far horizon)', main = 'void main() {', dist0 = '  float dist = length(vView);', end = '  col = col * apTr + apIn;';
     const fs = m.fragmentShader;
-    if (fs.includes(at) && fs.includes(main) && fs.includes(dist0)) {
+    if (fs.includes(at) && fs.includes(main) && fs.includes(dist0) && fs.includes(end)) {
       Object.assign(m.uniforms, U);
-      m.fragmentShader = fs.replace(main, () => `${PARS}\n${main}`).replace(dist0, () => `${dist0}\n${HEAD}`).replace(at, () => `${CALL}\n${at}`);
+      m.fragmentShader = fs.replace(main, () => `${PARS}\n${main}`).replace(dist0, () => `${dist0}\n${HEAD}`).replace(at, () => `${CALL}\n${at}`).replace(end, () => `${LAMP}\n${end}`);
       m.needsUpdate = true;
       self.ok = true;
     } else console.error('roads: the terrain shader has changed, the roads are not painted');
+  }
+
+  // The scene's two spots (game/lights.mjs) shine on the ground too: head lamps, the landing light.
+  let spots = null;
+  const Dv = new THREE.Vector3();
+  function lamps() {
+    spots ??= view.scene.children.filter((o) => o.name === 'pool-spot').slice(0, 2);
+    spots.forEach((l, i) => {
+      const on = l.intensity > 0 && l.position.length() < 400;
+      Dv.copy(l.target.position).sub(l.position).normalize();
+      U.uRdLp.value[i].set(l.position.x, l.position.y, l.position.z, l.distance || 1e4);
+      U.uRdLd.value[i].set(Dv.x, Dv.y, Dv.z, Math.cos(l.angle));
+      U.uRdLc.value[i].set(...(on ? [l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity] : [0, 0, 0]), Math.cos(l.angle * (1 - l.penumbra)));
+    });
   }
 
   // ---- posts and signs: groups that hang on their own point of the ground
@@ -318,7 +445,8 @@ export function createRoads(R) {
   }
 
   let near = null, nearT = -1;
-  return Object.assign(self, {
+  // (descriptors: Object.assign would freeze the getters at their first value)
+  return Object.defineProperties(self, Object.getOwnPropertyDescriptors({
     pointAt, closest, lens,
     len: (i) => lens[i][lens[i].length - 1],
     /** The nearest road to a district point: {i, road, s, d (to its middle), side, edge}. */
@@ -333,6 +461,7 @@ export function createRoads(R) {
       return near;
     },
     draw(eye) {
+      lamps();
       const c = sub(eye, MOON_C);
       U.uRdC.value.set(dot(c, F.x), dot(c, F.y), dot(c, F.z));
       for (const s of stands) {
@@ -351,5 +480,5 @@ export function createRoads(R) {
       out.push({id: 'road-sign', label: 'Главный тракт: указатель у посёлка', group: 'roads', at: {xz: at(48, 3), look: [...at(66, 7), 2.4]}});
       return out;
     },
-  });
+  }));
 }
