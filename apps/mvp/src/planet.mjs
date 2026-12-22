@@ -519,11 +519,12 @@ export function createBody(world, bodyId, opts = {}) {
     // vertex and the mean of its even neighbours (what a half-resolution
     // mesh would miss), and whether it mixes surface classes (colour edges).
     let rough = 0;
-    let c0 = -1, mixed = false;
+    let c0 = -1, mixed = false, urban = true;
     const hv = (i, j) => { const h = res[((j + 1) * B + i + 1) * 2]; return clampSea && h < 0 ? 0 : h; };
     for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
       const cl = res[((j + 1) * B + i + 1) * 2 + 1];
       if (c0 < 0) c0 = cl; else if (cl !== c0) mixed = true;
+      if (cl !== C.CITY && cl !== C.WATER) urban = false;
       const oi = i & 1, oj = j & 1;
       if (!oi && !oj) continue;
       let a;
@@ -534,6 +535,14 @@ export function createBody(world, bodyId, opts = {}) {
     }
     // Split factor: smooth single-class ground splits later (down to 1/4).
     n.f = Math.max(Math.min(1, Math.max(mixed ? 0.45 : 0.25, rough / (0.25 * n.spacing))), mixed && !isPlanet ? minF * 1.6 : minF);
+    // Flat city ground (one class, held level by the core) is paved and built
+    // over: its shading detail is per pixel, so it needs few vertices (the
+    // showcase city's draw budget, 22.12).
+    // Open sea is clamped flat too.
+    n.flatCity = isPlanet && !mixed && (c0 === C.CITY || c0 === C.WATER) && rough < 0.05;
+    if (n.flatCity) n.f = Math.min(n.f, 0.06);
+    // City meeting the sea: the quay walls hide the waterline, so 3 m will do.
+    n.cityCoast = isPlanet && mixed && urban;
     // The chunk's own centre: middle vertex direction at the mean height.
     const mid = ((G >> 1) + 1) * B + (G >> 1) + 1;
     const cd = [dirs[mid * 3], dirs[mid * 3 + 1], dirs[mid * 3 + 2]];
@@ -718,7 +727,9 @@ export function createBody(world, bodyId, opts = {}) {
     const ux = n.dirC[0], uy = n.dirC[1], uz = n.dirC[2];
     const sinG = L > n.radius * 1.5 ? Math.abs(dx * ux + dy * uy + dz * uz) / L : 1;
     const err = (n.spacing * (n.f ?? 1) * K * (0.35 + 0.65 * Math.min(1, sinG * 1.5))) / dist;
-    const canSplit = n.level < maxLevel;
+    // Flat paved city ground and open sea: no finer than a 12 m vertex step
+    // (both are level); the city's quays no finer than 3 m.
+    const canSplit = n.level < maxLevel && !(n.flatCity && n.spacing < 12) && !(n.cityCoast && n.spacing < 3);
     const want = canSplit && err > tau;
     const keep = canSplit && n.children && err > tau * 0.5;
     if (want || keep) {

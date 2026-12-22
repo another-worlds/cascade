@@ -122,6 +122,7 @@ export function buildBench(t) {
 export function buildHatch(ship) {
   const g = new THREE.Group();
   g.name = 'service-hatch';
+  g.userData.lodFar = 45; // small parts: hidden from further than 45 m (view.mjs)
   // The frame round the opening and the door (hinged at its top edge).
   const frame = new THREE.Group();
   frame.position.set(4.71, 0, 1.0);

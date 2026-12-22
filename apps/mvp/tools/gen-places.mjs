@@ -284,6 +284,50 @@ function simplify(points, tol) {
   return points.filter((_, i) => keep[i]);
 }
 
+// The city (showcase, 22.12): a Lorville-like walled industrial city on the
+// river fork. A wall of warm concrete round an octagon 3.2 km across, the
+// spaceport «Каскад» (Терминал 1) at the tip of the strelka with
+// «Площадка 1», a hab tower with the apartment where the day starts and a
+// glass lift down to the street, the boulevard to the giant «Башня Каскад»
+// in the middle, the business district round it, stepped industrial blocks
+// with chimneys and cooling towers, an elevated metro, traffic over the
+// roofs. Our own names and designs; decided by the agent as Star Citizen's
+// Lorville does it, Лёша не смотрел.
+const WALL = {cx: 1250, cz: 0, a: 1600, h: 185, t: 30, base: 52, baseH: 34};
+const HQ = {x: 1250, z: 0};
+const FY = CITY_Y + 120;          // the apartment's floor
+const TOWER7 = {x0: 10, x1: 66, z0: -96, z1: -48, h: 156};
+const LIFT = {x0: 66.2, x1: 69.4, z0: -69.2, z1: -66.2};
+const STREET = {z0: -46, z1: -14};
+const HALL = {x0: -100, x1: -30, z0: -40, z1: 16, h: 24};
+const METRO = {z: -6, y: CITY_Y + 14, x0: -16, x1: 1100};
+
+function wallSides() {
+  const Rc = WALL.a / Math.cos(Math.PI / 8);
+  const V = [];
+  for (let k = 0; k < 8; k++) {
+    const th = Math.PI / 8 + k * Math.PI / 4;
+    V.push([WALL.cx + Rc * Math.cos(th), WALL.cz + Rc * Math.sin(th)]);
+  }
+  // Side k runs from V[k-1] to V[k]; its outward normal is at angle k·45°.
+  return V.map((v, k) => ({k, a: V[(k + 7) % 8], b: v, n: [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]}));
+}
+const SIDES = wallSides();
+/** How far inside the wall (metres to the nearest side's centre line; negative outside). */
+function insideWall(x, z) {
+  let m = Infinity;
+  for (const s of SIDES) m = Math.min(m, WALL.a - ((x - WALL.cx) * s.n[0] + (z - WALL.cz) * s.n[1]));
+  return m;
+}
+
+/** The AABB of a rotated rectangle (centre line a→b, thickness t). */
+function segBox(a, b, t, y0, y1) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+  const nx = -dz / L * t / 2, nz = dx / L * t / 2;
+  const xs = [a[0] + nx, a[0] - nx, b[0] + nx, b[0] - nx], zs = [a[1] + nz, a[1] - nz, b[1] + nz, b[1] - nz];
+  return [[Math.min(...xs), y0, Math.min(...zs)], [Math.max(...xs), y1, Math.max(...zs)]];
+}
+
 function buildCity(rng) {
   const P = new Place('city', 'Город Каскад');
   const Y = CITY_Y;
@@ -294,14 +338,11 @@ function buildCity(rng) {
   const quays = [];
   for (const line of lines) {
     const pts = simplify(line, 0.6);
-    // Width of the bank fill: from the quay inland until the ground is flat.
     const out = [];
     for (let i = 0; i < pts.length; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
       const t = norm([b[0] - a[0], b[1] - a[1]]);
       const left = [-t[1], t[0]];
-      // With x east and z south on screen, "left of travel" in the x/z plane
-      // is the land side: check and flip.
       let side = cityGround(pts[i][0] + left[0] * 4, pts[i][1] + left[1] * 4) > QUAY_LEVEL ? 1 : -1;
       let w = 0;
       for (w = 4; w < 320; w += 4) if (cityGround(pts[i][0] + left[0] * side * w, pts[i][1] + left[1] * side * w) >= Y - 0.02) break;
@@ -315,9 +356,8 @@ function buildCity(rng) {
   let tip = 0;
   for (let x = 100; x > -400; x -= 0.5) if (cityGround(x, 0) < QUAY_LEVEL) { tip = x + 0.5; break; }
   const tipX = Math.ceil(tip);
-  const SX1 = 320;          // east end of the stone core (beyond it the bank fill continues)
+  const SX1 = 320;
   P.solid('quay', [tipX, -6, -100], [SX1, Y, 100], {id: 'city_strelka'});
-  // The pier at the tip with «Площадка 1».
   const pierX0 = -170;
   P.solid('pier', [pierX0, Y - 4, -40], [tipX, Y, 40], {id: 'city_pier'});
   for (const px of [pierX0 + 6, pierX0 + 24, (pierX0 + tipX) / 2 + 8]) for (const pz of [-34, 0, 34]) {
@@ -328,8 +368,6 @@ function buildCity(rng) {
   P.pad('city_pad_1', padC, PAD, 'Площадка 1', {number: '1', open: true});
   P.floor('city_pier_deck', pierX0, -40, tipX, 40, Y);
   P.floor('city_strelka_deck', tipX, -100, SX1, 100, Y);
-  // The bank fill beyond the stone core: solids in 16 m steps inside the bank
-  // near the centre, so ships and feet meet the embankment where it is drawn.
   const cell = 16, R = 1700;
   const reserved = [[tipX - 2, -102, SX1 + 2, 102], [pierX0, -42, tipX, 42]];
   const isBank = (x, z) => { const h = cityGround(x, z); return h > QUAY_LEVEL + 0.2 && h < Y - 0.05; };
@@ -346,31 +384,77 @@ function buildCity(rng) {
     flush();
   }
 
-  // --- the walk: hab exit → embankment → contract square → Площадка 1 ---
-  const hab = {x0: 8, x1: 46, z0: -86, z1: -50};
-  // The door is on the hab's west face, 6 m from the corner by the embankment.
-  const door = -80;
-  const spawn = [hab.x0 - 2, Y + 1.8, door];
-  // The contract board faces north, toward people coming along the embankment.
-  const board = {x0: -60, x1: -55.5, z0: -62.2, z1: -61};
-  const walk = [[hab.x0 - 2, door], [-2, -92], [-30, -92], [(board.x0 + board.x1) / 2, board.z0 - 2], [board.x0 - 1.4, board.z0 - 1], [padC[0] + PAD[0] / 2, -9]];
-  // Hab tower (the residential block with the four-cabin hab section inside).
-  P.solid('hab', [hab.x0, Y, hab.z0], [hab.x1, Y + 58, hab.z1], {id: 'city_hab', style: 'res', door: [hab.x0, Y, door]});
-  P.solid('hab', [hab.x0 + 4, Y + 58, hab.z0 + 4], [hab.x1 - 4, Y + 64, hab.z1 - 4], {id: 'city_hab_top', style: 'res'});
-  // Contract square furniture.
+  // ================= the hab tower «Жилой блок 7» and the apartment =================
+  const T = TOWER7;
+  const aptR = {min: [55, FY, -79], max: [66.01, FY + 3.4, -69.4]};
+  const aptDoor = {min: [57, FY, -69.41], max: [58.6, FY + 2.3, -68.99]};
+  const corridor = {min: [42, FY, -69], max: [65.5, FY + 2.8, -66.4]};
+  const corrPass = {min: [65.49, FY, -69], max: [66.01, FY + 2.6, -66.4]};
+  const lobby = {min: [36, Y, -74], max: [65.5, Y + 6, -50]};
+  const lobbyPass = {min: [65.49, Y, -69], max: [66.01, Y + 2.6, -66.4]};
+  const lobbyDoor = {min: [44, Y, -50.01], max: [50, Y + 3.4, -47.99]};
+  const towerRooms = [aptR, aptDoor, corridor, corrPass, lobby, lobbyPass, lobbyDoor];
+  P.room('city_apartment', 'apartment', aptR.min, aptR.max, {name: 'Квартира 7-120'});
+  P.room('city_hab_corridor', 'home_corridor', corridor.min, corridor.max);
+  P.room('city_hab_lobby', 'home_lobby', lobby.min, lobby.max, {name: 'Вестибюль'});
+  for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + T.h, T.z1]}, towerRooms)) P.solid('hab', b.min, b.max, {style: 'hab7'});
+  // Crown of the tower: a set-back top with a lit name band.
+  P.solid('hab', [T.x0 + 5, Y + T.h, T.z0 + 5], [T.x1 - 5, Y + T.h + 10, T.z1 - 5], {id: 'city_hab_top', style: 'lv_dark'});
+  // The window wall of the apartment: glass from the floor to the ceiling.
+  P.solid('glass', [65.6, FY, -79], [66.01, FY + 3.4, -69.4], {id: 'city_apartment_window'});
+  // The lift's shaft frame stands outside the east face (glass car, rails).
+  for (const r of [aptR, corridor, lobby]) P.floor(null, r.min[0], r.min[2], Math.min(r.max[0], 65.5), r.max[2], r.min[1]);
+  P.floor('city_apartment_door', 57, -69.4, 58.6, -69, FY);
+  P.floor('city_hab_lobby_door', 44, -50, 50, -48, Y);
+  P.floor('city_hab_corr_pass', 65.5, -69, 66, -66.4, FY);
+  P.floor('city_hab_lobby_pass', 65.5, -69, 66, -66.4, Y);
+  const home = {
+    tower: {min: [T.x0, Y, T.z0], max: [T.x1, Y + T.h, T.z1]},
+    fy: FY,
+    apt: {min: aptR.min, max: [66, aptR.max[1], aptR.max[2]]},
+    door: {min: [57, FY, -69.45], max: [58.6, FY + 2.3, -68.95], panel: [59.05, FY + 1.25, -69.42], facing: [0, 0, -1]},
+    bed: {min: [58.2, FY, -79], max: [62.6, FY + 0.55, -76.6]},
+    kitchen: {min: [55, FY, -79], max: [55.7, FY + 0.92, -74.4]},
+    wardrobe: {min: [55, FY, -73.8], max: [55.75, FY + 2.4, -70.2]},
+    coffee: [55.38, FY + 0.92, -77.6],
+    cup: [55.42, FY + 0.92, -76.7],
+    screen: {pos: [62.4, FY + 1.75, -69.43], facing: [0, 0, -1], w: 3.2, h: 1.8},
+    // Waking: lying on the bed, the head at its west end, the eyes toward the window.
+    wake: {lie: [58.95, FY + 1.08, -77.8], sit: [60.4, FY + 1.3, -77.0], stand: [61.4, FY + 1.65, -75.4], yaw0: -1.6, pitch0: -0.05, yaw1: -1.62, pitch1: -0.04},
+    lift: {car: [LIFT.x0, LIFT.z0, LIFT.x1, LIFT.z1], pass: [65.5, -69, 66, -66.4], floors: [Y, FY], names: ['Улица', 'Квартиры · 120 м'], speed: 7, start: 1, rails: [67.4, -69.9, 68.2, -65.5]},
+    // The walk out: bed → door → corridor → the lift car (at the top), and
+    // from the car at the bottom → lobby → the street door.
+    walk_up: [[61.4, -75.4], [58.6, -71.4], [57.8, -70.2], [57.8, -67.7], [65.2, -67.7], [67.8, -67.7]],
+    walk_down: [[67.8, -67.7], [65, -67.7], [56, -64], [47, -54], [47, -48.6], [47, -44]],
+  };
+  // The street door's sign and the rent terminal on the tower's south face.
+  P.terminal('city_rent', 'rent', [54.5, Y + 1.3, -47.8], [0, 0, 1], 'Аренда');
+
+  // ================= the spaceport hall «Терминал 1» =================
+  const H = HALL;
+  const hallIn = {min: [H.x0 + 1.5, Y, H.z0 + 1.5], max: [H.x1 - 1.5, Y + H.h - 1.5, H.z1 - 1.5]};
+  const hallEast = {min: [H.x1 - 1.51, Y, -38], max: [H.x1 + 0.01, Y + 10, -18]};
+  const hallWest = {min: [H.x0 - 0.01, Y, -22], max: [H.x0 + 1.51, Y + 8, -4]};
+  P.room('city_terminal_hall', 'hall', hallIn.min, hallIn.max, {name: 'Терминал 1'});
+  for (const b of carveBlock({min: [H.x0, Y, H.z0], max: [H.x1, Y + H.h, H.z1]}, [hallIn, hallEast, hallWest])) P.solid('terminal', b.min, b.max, {style: 'teasa'});
+  // The contract board in the hall, facing the people who come in.
+  const board = {x0: -62, x1: -57.5, z0: -12.2, z1: -11};
   P.solid('kiosk', [board.x0, Y, board.z0], [board.x1, Y + 3.9, board.z1], {id: 'city_board', style: 'board'});
   P.terminal('city_contracts', 'contracts', [(board.x0 + board.x1) / 2, Y + 1.3, board.z0 - 0.15], [0, 0, -1], 'Доска контрактов');
-  // Shop pavilion on the south side of the square.
-  P.solid('pavilion', [-98, Y, -12], [-86, Y + 4.2, -4], {id: 'city_shop_pavilion'});
-  P.terminal('city_shop', 'shop', [-92, Y + 1.2, -12.2], [0, 0, -1], 'Магазин');
-  P.terminal('city_rent', 'rent', [hab.x0 - 0.2, Y + 1.3, door + 3.5], [-1, 0, 0], 'Аренда');
+  // Columns in two rows.
+  for (const x of [-86, -72, -44]) for (const z of [-30, 6]) P.solid('column', [x - 1.1, Y, z - 1.1], [x + 1.1, Y + H.h - 1.5, z + 1.1], {style: 'teasa_col'});
+  // The market stall (the shop) on the street.
+  P.solid('stall', [10, Y, -13.6], [16, Y + 1.1, -10.2], {id: 'city_shop_stall', style: 'stall'});
+  P.terminal('city_shop', 'shop', [13, Y + 1.2, -13.8], [0, 0, -1], 'Магазин');
   // Cargo lift for Площадка 1, by the ship's tail.
   P.terminal('city_cargo', 'cargo', [padC[0] + PAD[0] / 2 + 6, Y, 11], [0, 0, -1], 'Грузовой лифт · Площадка 1', {platform: [8, 6]});
-  // Railings along the quay edges and round the pier (gaps at the hangar gates and the pad's water side).
+
+  // --- the old embankment walk (the first spawn, kept for the debugger) and the new one ---
+  const oldSpawn = [6, Y + 1.8, -80];
+  const spawn = [home.wake.stand[0], FY + 1.8, home.wake.stand[2]];
+  const walk = [[47, -44], [47, -30], [-28, -28], [-60, -21], [-92, -14], [-104, -12], [padC[0] + PAD[0] / 2, -9]];
+
   const rail = (id, a, b) => P.solid('railing', a, b, {id});
-  // Terraces down to a lower quay along the north promenade, so the river
-  // is at hand from the walk: 20 → 14 → 8 → 2 m (the water is at 0), linked
-  // by three switchback flights of 30 steps (0.2 m rise, 0.4 m run).
   const TX0 = tipX + 6, TX1 = SX1 - 4, S0 = 150;
   const LV = [[14, -105, -100], [8, -110, -105], [2, -119, -110]];
   LV.forEach(([top, z0, z1], i) => P.solid('quay', [TX0, -6, z0], [TX1, top, z1], {id: `city_terrace_${i + 1}`, style: 'terrace'}));
@@ -383,8 +467,6 @@ function buildCity(rng) {
   flight('city_flight_1', S0, -1, -102.2, -100, Y, 14);
   flight('city_flight_2', S0 - 14, 1, -107.2, -105, 14, 8);
   flight('city_flight_3', S0, -1, -112.2, -110, 8, 2);
-  // Railings: the promenade edge with a gap at the top of the first flight,
-  // the terrace edges with gaps at the next flights, the quay's water edge.
   rail('city_rail_n', [tipX, Y, -100], [S0 - 1.8, Y + 1.1, -99.8]);
   rail('city_rail_n2', [S0 + 0.3, Y, -100], [SX1, Y + 1.1, -99.8]);
   rail('city_rail_t1', [TX0, 14, -105.2], [S0 - 14 - 0.3, 15.1, -105]);
@@ -412,18 +494,251 @@ function buildCity(rng) {
   rail('city_rail_s1', [tipX, Y, 99.8], [2 - 28, Y + 1.1, 100]);
   rail('city_rail_s2', [2 + 28, Y, 99.8], [72 - 28, Y + 1.1, 100]);
   rail('city_rail_s3', [72 + 28, Y, 99.8], [SX1, Y + 1.1, 100]);
-  // A low arcade of shops along the strelka's spine east of the hangars, and
-  // the port authority building looking at the confluence.
-  P.solid('block', [104, Y, 50], [186, Y + 14, 92], {style: 'shops'});
-  P.solid('block', [54, Y, -82], [100, Y + 24, -46], {style: 'office'});
-  P.solid('block', [116, Y, -84], [190, Y + 36, -44], {style: 'office'});
-  P.solid('block', [214, Y, -86], [300, Y + 46, -40], {style: 'office'});
-  P.solid('block', [214, Y, 40], [300, Y + 30, 90], {style: 'shops'});
-  P.solid('tower', [222, Y + 46, -78], [284, Y + 128, -48], {style: 'glass'});
 
-  // --- the port: south bank of the main river below the confluence ---
+  // ================= the strelka's buildings along the street =================
+  // South side: a stepped workshop block with shopfronts (billboards on it).
+  P.solid('block', [-26, Y, 0], [106, Y + 14, 46], {style: 'lv_shops'});
+  P.solid('block', [-14, Y + 14, 8], [70, Y + 36, 42], {style: 'lv_block'});
+  P.solid('block', [0, Y + 36, 14], [44, Y + 52, 38], {style: 'lv_dark'});
+  // East of the hab tower: two worker blocks and a gantry between them.
+  P.solid('block', [112, Y, -96], [196, Y + 22, -52], {style: 'lv_block'});
+  P.solid('block', [122, Y + 22, -92], [186, Y + 74, -62], {style: 'lv_hab'});
+  P.solid('block', [214, Y, -96], [310, Y + 26, -52], {style: 'lv_block'});
+  P.solid('block', [226, Y + 26, -90], [300, Y + 96, -60], {style: 'lv_hab'});
+  P.solid('gantry', [186, Y + 52, -82], [226, Y + 58, -72], {style: 'truss'});
+  P.solid('block', [124, Y, 2], [200, Y + 20, 92], {style: 'lv_block'});
+  P.solid('block', [134, Y + 20, 14], [190, Y + 58, 70], {style: 'lv_tan'});
+  P.solid('block', [216, Y, 2], [312, Y + 28, 92], {style: 'lv_dark'});
+  P.solid('block', [226, Y + 28, 20], [300, Y + 64, 80], {style: 'lv_block'});
+  // North of the hall: the port authority with its control tower.
+  P.solid('block', [-96, Y, -96], [-40, Y + 18, -52], {style: 'lv_block'});
+  P.solid('tower', [-74, Y + 18, -80], [-62, Y + 84, -68], {style: 'lv_dark', shape: 'cyl_y'});
+  P.solid('tower', [-79, Y + 84, -85], [-57, Y + 94, -63], {style: 'ctrl', shape: 'cyl_y'});
+  P.solid('mast', [-68.6, Y + 94, -74.6], [-67.4, Y + 118, -73.4], {style: 'mast'});
+
+  // The metro: an elevated line from the spaceport down the boulevard to the
+  // tower, pillars every 36 m along its south edge (out of the walk).
+  P.solid('metro', [METRO.x0, METRO.y - 1.4, METRO.z - 2.4], [METRO.x1, METRO.y, METRO.z + 2.4], {id: 'city_metro_beam', style: 'metro'});
+  for (let x = METRO.x0 + 6; x < METRO.x1; x += 36) {
+    if (cityGround(x, METRO.z) < Y - 0.05) continue;
+    P.solid('metro', [x - 1, Y, METRO.z - 1], [x + 1, METRO.y - 1.4, METRO.z + 1], {style: 'metro'});
+  }
+  // The station «Терминал 1» over the street end, by the hall.
+  P.solid('metro', [-18, METRO.y - 0.6, -12], [44, METRO.y - 0.2, 0], {id: 'city_metro_platform', style: 'metro'});
+  P.solid('metro', [-18, METRO.y + 5.2, -13], [44, METRO.y + 5.8, 1], {id: 'city_metro_canopy', style: 'lv_dark'});
+
+  // ================= the wall =================
+  const wallSegs = [], towers = [], gates = [];
+  for (const s of SIDES) {
+    const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+    const n = Math.ceil(L / 30);
+    const axis = s.k % 2 === 0;
+    let run = null;
+    const flushRun = () => {
+      if (!run) return;
+      const [p0, p1, kind] = [run.a, run.b, run.kind];
+      const y0 = kind === 'land' ? -6 : kind === 'gate' ? Y + 60 : Y + 72;
+      wallSegs.push([...p0, ...p1, y0, Y + WALL.h, kind === 'land' ? 1 : 0].map(r2));
+      if (axis) {
+        const [mn, mx] = segBox(p0, p1, WALL.t, y0, Y + WALL.h);
+        P.solid('wall', mn, mx, {hidden: true});
+        if (kind === 'land') { const [bn, bx] = segBox(p0, p1, WALL.base, Y - 4, Y + WALL.baseH); P.solid('wall', bn, bx, {hidden: true}); }
+      }
+      run = null;
+    };
+    for (let i = 0; i < n; i++) {
+      const a = [lerp(s.a[0], s.b[0], i / n), lerp(s.a[1], s.b[1], i / n)];
+      const b = [lerp(s.a[0], s.b[0], (i + 1) / n), lerp(s.a[1], s.b[1], (i + 1) / n)];
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      let wet = false;
+      for (let q = 0; q <= 4; q++) for (const o of [-WALL.base / 2, 0, WALL.base / 2]) {
+        const px = lerp(a[0], b[0], q / 4) + s.n[0] * o, pz = lerp(a[1], b[1], q / 4) + s.n[1] * o;
+        if (cityGround(px, pz) < 1.5) wet = true; // the water itself: on the banks the wall stands
+      }
+      // Two road gates: the middle of the north and the south sides.
+      const gate = (s.k === 2 || s.k === 6) && Math.abs(m[0] - WALL.cx) < 40;
+      const kind = wet ? 'water' : gate ? 'gate' : 'land';
+      if (!axis) {
+        const y0 = kind === 'land' ? -6 : kind === 'gate' ? Y + 60 : Y + 72;
+        const [mn, mx] = segBox(a, b, WALL.t, y0, Y + WALL.h);
+        P.solid('wall', mn, mx, {hidden: true});
+        if (kind === 'land') { const [bn, bx] = segBox(a, b, WALL.base, Y - 4, Y + WALL.baseH); P.solid('wall', bn, bx, {hidden: true}); }
+        wallSegs.push([...a, ...b, y0, Y + WALL.h, kind === 'land' ? 1 : 0].map(r2));
+      } else if (run && run.kind === kind) run.b = b;
+      else { flushRun(); run = {a, b, kind}; }
+      if (gate && !gates.some((g) => g.k === s.k)) gates.push({k: s.k, at: [WALL.cx, s.k === 2 ? WALL.cz + WALL.a : WALL.cz - WALL.a], n: s.n});
+    }
+    flushRun();
+    // Buttress towers at the corner and every ~190 m along the side, not in the water.
+    const nt = 7;
+    for (let i = 0; i < nt; i++) {
+      const c = [lerp(s.a[0], s.b[0], i / nt), lerp(s.a[1], s.b[1], i / nt)];
+      if (cityGround(c[0], c[1]) < 1.5) continue;
+      if ((s.k === 2 || s.k === 6) && Math.abs(c[0] - WALL.cx) < 70) continue;
+      const ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]);
+      towers.push([r2(c[0]), r2(c[1]), r3(ang), i === 0 ? 1 : 0]);
+      const w = i === 0 ? 46 : 36, hh = Y + WALL.h + (i === 0 ? 34 : 20);
+      const [mn, mx] = segBox([c[0] - Math.cos(ang) * w / 2, c[1] - Math.sin(ang) * w / 2], [c[0] + Math.cos(ang) * w / 2, c[1] + Math.sin(ang) * w / 2], w, Y, hh);
+      P.solid('wall', [mn[0], -6, mn[2]], mx, {hidden: true});
+    }
+  }
+
+  // ================= the giant tower «Башня Каскад» =================
+  // A monolith with four corner pylons taller than its shaft (the fortress
+  // look of Lorville's tower, our own design): a podium, the shaft, an upper
+  // shaft, the crown with its own pylons, a spire and a mast.
+  const X = HQ.x, Z = HQ.z;
+  const sq = (hw, y0, y1, style, id) => P.solid('tower', [X - hw, Y + y0, Z - hw], [X + hw, Y + y1, Z + hw], {style, ...(id ? {id} : {})});
+  sq(150, 0, 60, 'hq_base', 'city_hq_podium');
+  sq(92, 60, 560, 'hq', 'city_hq_shaft');
+  sq(72, 560, 730, 'hq', 'city_hq_upper');
+  sq(52, 730, 830, 'hq', 'city_hq_crown');
+  sq(22, 830, 890, 'hqfin', 'city_hq_spire_base');
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const px = X + sx * 92, pz = Z + sz * 92;
+    P.solid('tower', [px - 26, Y + 30, pz - 26], [px + 26, Y + 640, pz + 26], {style: 'hqfin'});
+    P.solid('tower', [px - 18, Y + 640, pz - 18], [px + 18, Y + 668, pz + 18], {style: 'lv_dark'});
+    const qx = X + sx * 56, qz = Z + sz * 56;
+    P.solid('tower', [qx - 12, Y + 730, qz - 12], [qx + 12, Y + 862, qz + 12], {style: 'hqfin'});
+  }
+  for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const cxf = X + nx * 92, czf = Z + nz * 92, w = 8, d = 9;
+    P.solid('tower', [Math.min(cxf, cxf + nx * d) - (nz ? w : 0), Y + 60, Math.min(czf, czf + nz * d) - (nx ? w : 0)], [Math.max(cxf, cxf + nx * d) + (nz ? w : 0), Y + 720, Math.max(czf, czf + nz * d) + (nx ? w : 0)], {style: 'hqfin'});
+  }
+  P.solid('mast', [X - 4, Y + 890, Z - 4], [X + 4, Y + 1010, Z + 4], {id: 'city_hq_spire', style: 'mast'});
+  const hq = {x: X, z: Z, tiers: [[150, Y + 60], [92, Y + 560], [72, Y + 730], [52, Y + 830], [22, Y + 890]], pylons: [[92, Y + 668], [56, Y + 862]], spire: Y + 1010, sign: {y: Y + 785, h: 22}};
+
+  // ================= the business district and the industrial blocks =================
+  const strelkaZone = (x0, z0, x1, z1) => x1 > tipX - 30 && x0 < 340 && z1 > -125 && z0 < 125;
+  const boulevard = (x0, z0, x1, z1) => x1 > -40 && x0 < HQ.x - 140 && z1 > -56 && z0 < 4;
+  const hqZone = (x0, z0, x1, z1) => x1 > HQ.x - 175 && x0 < HQ.x + 175 && z1 > HQ.z - 175 && z0 < HQ.z + 175;
   const port = {x0: -1520, x1: -330, z0: 0, z1: 980};
-  const quayZ = (x) => { // first dry z on the south bank at this x
+  const portZone = (x0, z0, x1, z1) => x1 > port.x0 - 30 && x0 < port.x1 + 30 && z1 > port.z0 && z0 < port.z1 + 30;
+  const flat = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2], [(x0 + x1) / 2, z0], [(x0 + x1) / 2, z1], [x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]].every(([x, z]) => cityGround(x, z) >= Y - 0.01);
+  const wallBand = (x0, z0, x1, z1) => {
+    const ds = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => insideWall(x, z));
+    return ds.some((d) => Math.abs(d) < 58) || (Math.min(...ds) < 0 && Math.max(...ds) > 0);
+  };
+  const hangarLane = (x0, z0, x1, z1) => x1 > -50 && x0 < 130 && z1 > 100 && z0 < 900;
+  const padLane = (x0, z0, x1, z1) => x1 > -420 && x0 < 40 && z1 > -420 && z0 < 260;
+  const steam = [], nav = [], cooling = [], tops = [];
+  let nBuild = 0;
+
+  // The business district round the tower: stepped towers on a jittered ring grid.
+  for (let gz = -900; gz <= 900; gz += 96) for (let gx = HQ.x - 900; gx <= HQ.x + 900; gx += 96) {
+    const x = gx + (rng() - 0.5) * 30, z = gz + (rng() - 0.5) * 30;
+    const r = Math.hypot(x - HQ.x, z - HQ.z);
+    if (r < 230 || r > 860) continue;
+    const w = 30 + rng() * 26, d = 30 + rng() * 26;
+    const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
+    if (!flat(x0 - 8, z0 - 8, x1 + 8, z1 + 8) || boulevard(x0, z0, x1, z1) || hqZone(x0, z0, x1, z1) || strelkaZone(x0, z0, x1, z1) || wallBand(x0, z0, x1, z1)) continue;
+    if (insideWall(x, z) < 60) continue;
+    if (rng() < 0.18) continue;
+    const k = 1 - (r - 230) / 630;
+    const h = (150 + 300 * k * k) * (0.65 + rng() * 0.55);
+    const style = rng() < 0.55 ? 'lv_tower' : 'lv_tan';
+    P.solid('podium', [x0 - 6, Y, z0 - 6], [x1 + 6, Y + 14, z1 + 6], {style: 'lv_block'});
+    const h1 = h * (0.55 + rng() * 0.15);
+    P.solid('tower', [x0, Y + 14, z0], [x1, Y + 14 + h1, z1], {style});
+    const s2 = 0.72;
+    P.solid('tower', [x - w * s2 / 2, Y + 14 + h1, z - d * s2 / 2], [x + w * s2 / 2, Y + 14 + h, z + d * s2 / 2], {style});
+    P.solid('tower', [x - w * 0.4 / 2, Y + 14 + h, z - d * 0.4 / 2], [x + w * 0.4 / 2, Y + 24 + h, z + d * 0.4 / 2], {style: 'crown'});
+    nav.push([x, Y + 26 + h, z, 0, rng()]);
+    tops.push([x, z, w * s2, d * s2, Y + 14 + h - 2.5], [x, z, w, d, Y + 14 + h1 - 2.5]);
+    nBuild++;
+  }
+
+  // Industrial and worker blocks on a street grid inside the wall, sparser
+  // and lower outside it (within the built-up ellipse).
+  const pitch = 116, street = 22;
+  for (let gz = -3100; gz < 3100; gz += pitch) for (let gx = -3000; gx < 4800; gx += pitch) {
+    const bx0 = gx + street / 2, bz0 = gz + street / 2, bx1 = gx + pitch - street / 2, bz1 = gz + pitch - street / 2;
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
+    const iw = insideWall(cx, cz);
+    const e = Math.hypot((cx - 900) / 3800, cz / 3000);
+    if (iw < 0 && e > 1) continue;
+    if (Math.hypot(cx, cz) > FLAT_R - 300) continue;
+    if (Math.hypot(cx - HQ.x, cz - HQ.z) < 880 && iw > 0) continue; // the business district
+    if (!flat(bx0, bz0, bx1, bz1) || strelkaZone(bx0, bz0, bx1, bz1) || boulevard(bx0, bz0, bx1, bz1) || portZone(bx0, bz0, bx1, bz1) || wallBand(bx0, bz0, bx1, bz1)) continue;
+    const outside = iw < 0;
+    if (rng() > (outside ? lerp(0.85, 0.3, clamp((e - 0.3) / 0.7, 0, 1)) : 0.96)) continue;
+    let cap = Infinity;
+    if (hangarLane(bx0, bz0, bx1, bz1)) cap = 26;
+    if (padLane(bx0, bz0, bx1, bz1)) cap = 34;
+    const near = Math.exp(-((cx - HQ.x) ** 2 + (cz - HQ.z) ** 2) / 1800 ** 2);
+    const scale = (outside ? 0.55 : 0.85 + 0.8 * near) * (0.7 + rng() * 0.6);
+    const H1 = (z) => Math.min(cap, z);
+    const t = outside ? (rng() < 0.55 ? 0.95 : rng()) : rng();
+    if (outside && t >= 0.9) {
+      // A long industrial hall with a saw-tooth of roof lights.
+      const hh = Math.min(cap, 14 + rng() * 10);
+      P.solid('block', [bx0, Y, bz0], [bx1, Y + hh, bz1], {style: rng() < 0.5 ? 'lv_tan' : 'lv_block'});
+      for (let k = 0; k < 3; k++) P.solid('roofunit', [bx0 + 8, Y + hh, bz0 + 10 + k * 26], [bx1 - 8, Y + hh + 3, bz0 + 16 + k * 26], {style: 'lv_dark'});
+    } else if (t < 0.38 || cap < 40) {
+      // A stepped mass: a wide base, a set-back body, sometimes a third step.
+      const hb = H1(10 + rng() * 12);
+      P.solid('block', [bx0, Y, bz0], [bx1, Y + hb, bz1], {style: rng() < 0.5 ? 'lv_block' : 'lv_tan'});
+      if (cap > 40) {
+        const i1 = 8 + rng() * 10, i2 = 8 + rng() * 10;
+        const h2 = hb + H1(20 + 60 * scale * rng() + 20 * scale);
+        const st = rng() < 0.5 ? 'lv_dark' : 'lv_block';
+        P.solid('block', [bx0 + i1, Y + hb, bz0 + i2], [bx1 - i2, Y + h2, bz1 - i1], {style: st});
+        if (rng() < 0.45) {
+          const h3 = h2 + 12 + rng() * 30 * scale;
+          P.solid('block', [bx0 + i1 + 12, Y + h2, bz0 + i2 + 10], [bx1 - i2 - 14, Y + h3, bz1 - i1 - 10], {style: 'lv_tan'});
+        }
+        if (rng() < 0.5) {
+          const rx = bx0 + i1 + 6 + rng() * 20, rz = bz0 + i2 + 6 + rng() * 20;
+          P.solid('roofunit', [rx, Y + h2, rz], [rx + 10, Y + h2 + 5, rz + 7], {style: 'roofunit'});
+        }
+      }
+    } else if (t < 0.6 && !outside) {
+      // A worker hab slab on a podium, lit windows in rows.
+      P.solid('podium', [bx0, Y, bz0], [bx1, Y + 12, bz1], {style: 'lv_block'});
+      const alongX = rng() < 0.5;
+      const hh = Math.min(cap, 60 + 110 * scale * (0.6 + rng() * 0.5));
+      if (alongX) P.solid('block', [bx0 + 6, Y + 12, bz0 + 22], [bx1 - 6, Y + hh, bz1 - 22], {style: 'lv_hab'});
+      else P.solid('block', [bx0 + 22, Y + 12, bz0 + 6], [bx1 - 22, Y + hh, bz1 - 6], {style: 'lv_hab'});
+      if (hh > 90) nav.push([cx, Y + hh + 1.5, cz, 0, rng()]);
+      tops.push([cx, cz, alongX ? bx1 - bx0 - 12 : bx1 - bx0 - 44, alongX ? bz1 - bz0 - 44 : bz1 - bz0 - 12, Y + hh - 2]);
+    } else if (t < 0.78) {
+      // A plant: a hall, one or two cooling towers, a stack with steam.
+      P.solid('block', [bx0, Y, bz0], [bx0 + (bx1 - bx0) * 0.5, Y + 16, bz1], {style: 'lv_block'});
+      const nc = rng() < 0.5 ? 1 : 2;
+      for (let c = 0; c < nc; c++) {
+        const ccx = bx0 + (bx1 - bx0) * (0.72 + (nc === 2 ? (c - 0.5) * 0.22 : 0)), ccz = bz0 + (bz1 - bz0) * (nc === 2 ? 0.3 + c * 0.4 : 0.5);
+        const rad = nc === 2 ? 20 : 28, hh = Math.min(cap, (nc === 2 ? 52 : 70) * (outside ? 0.85 : 1));
+        P.solid('cooling', [ccx - rad, Y, ccz - rad], [ccx + rad, Y + hh, ccz + rad], {style: 'cooling', shape: 'cooling'});
+        cooling.push([ccx, ccz, rad, hh]);
+        if (hh > 40) steam.push([r2(ccx), r2(Y + hh), r2(ccz), r2(rad * 0.55), 1]);
+      }
+      const sx = bx0 + 14, sz = bz0 + 14, sh = Math.min(cap, 90 + 50 * scale);
+      P.solid('stack', [sx - 3, Y + 16, sz - 3], [sx + 3, Y + sh, sz + 3], {style: 'stack', shape: 'cyl_y'});
+      steam.push([r2(sx), r2(Y + sh), r2(sz), 4, 0]);
+      if (!outside) nav.push([sx, Y + sh + 1.5, sz, 0, rng()]);
+    } else if (t < 0.88) {
+      // Tanks and a pipe rack.
+      for (let i = 0; i < 4; i++) {
+        const tx = bx0 + 14 + (i % 2) * 34, tz = bz0 + 16 + Math.floor(i / 2) * 36;
+        const th = Math.min(cap, 18 + rng() * 10);
+        P.solid('tank', [tx - 11, Y, tz - 11], [tx + 11, Y + th, tz + 11], {style: 'lv_tank', shape: 'cyl_y'});
+      }
+      P.solid('pipe', [bx0, Y + 10, bz1 - 10], [bx1, Y + 13, bz1 - 7], {style: 'pipe', shape: 'cyl_x'});
+      P.solid('pipe', [bx0, Y + 10, bz1 - 5], [bx1, Y + 12.4, bz1 - 2.6], {style: 'pipe', shape: 'cyl_x'});
+    } else {
+      // Two masses joined by a sky gantry.
+      const hA = Math.min(cap, 30 + 50 * scale), hB = Math.min(cap, 24 + 40 * scale);
+      const midx = (bx0 + bx1) / 2;
+      P.solid('block', [bx0, Y, bz0], [midx - 10, Y + hA, bz1], {style: 'lv_dark'});
+      P.solid('block', [midx + 10, Y, bz0], [bx1, Y + hB, bz1], {style: 'lv_block'});
+      const gy = Math.min(hA, hB) - 10;
+      if (gy > 12) P.solid('gantry', [midx - 10, Y + gy, (bz0 + bz1) / 2 - 4], [midx + 10, Y + gy + 5, (bz0 + bz1) / 2 + 4], {style: 'truss'});
+    }
+    nBuild++;
+  }
+
+  // The port: south bank of the main river below the confluence, outside the wall.
+  const quayZ = (x) => {
     for (let z = 40; z < 600; z += 1) if (cityGround(x, z) > QUAY_LEVEL + 0.3) return z;
     return 600;
   };
@@ -432,20 +747,16 @@ function buildCity(rng) {
     const cx = -480 - i * 170;
     const qz = Math.max(quayZ(cx - 12), quayZ(cx + 12)) + 3;
     const g = [cx - 9, qz, cx + 9, qz + 30];
-    // A rail-mounted gantry: two legs frames, the girder and a boom over the water.
     P.solid('crane', [g[0], Y, g[1]], [g[2], Y + 46, g[1] + 3], {id: `city_crane_${i + 1}_l1`});
     P.solid('crane', [g[0], Y, g[3] - 3], [g[2], Y + 46, g[3]], {id: `city_crane_${i + 1}_l2`});
     P.solid('crane', [g[0], Y + 46, g[1]], [g[2], Y + 54, g[3]], {id: `city_crane_${i + 1}_top`});
     P.solid('crane', [cx - 2.5, Y + 48, qz - 44], [cx + 2.5, Y + 52, qz], {id: `city_crane_${i + 1}_boom`});
     cranes.push({x: cx, z: qz});
   }
-  // Warehouses in rows, then container stacks.
-  const ware = [];
   for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++) {
     const x0 = -1480 + i * 220, z0 = 380 + row * 120;
     if (x0 + 180 > port.x1) continue;
     P.solid('warehouse', [x0, Y, z0], [x0 + 180, Y + 16 + (row === 1 ? 4 : 0), z0 + 64], {style: 'warehouse'});
-    ware.push([x0, z0]);
   }
   for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) {
     const x0 = -1470 + i * 122, z0 = quayZ(x0 + 50) + 52 + j * 40;
@@ -453,120 +764,10 @@ function buildCity(rng) {
     const h = 2.6 * (2 + Math.floor(rng() * 3));
     P.solid('containers', [x0, Y, z0], [x0 + 100, Y + h, z0 + 26], {style: 'containers', seed: Math.floor(rng() * 1e6)});
   }
-  P.solid('tower', [-420, Y, 330], [-380, Y + 70, 370], {style: 'office', id: 'city_port_office'});
 
-  // --- the city around: blocks on a street grid, towers in four clusters ---
-  const clusters = [[1500, -40, 1100, 300], [420, -1150, 900, 260], [1100, 1250, 800, 200], [-2100, -850, 900, 180], [-900, 1500, 700, 140]];
-  const lanes = [
-    // Approach to the hangars over the south arm: low roofs only.
-    {min: [-90, 100], max: [160, 1200], h: 14},
-    // Approach to Площадка 1 from the south-west over the port's west edge.
-    {min: [-700, -500], max: [-150, 500], h: 24},
-  ];
-  const coreRes = [[-260, -330, 340, 330]];
-  const pitch = 128, street = 26;
-  const blocks = [];
-  for (let gz = -3200; gz < 3200; gz += pitch) for (let gx = -6200; gx < 6200; gx += pitch) {
-    const bx0 = gx + street / 2, bz0 = gz + street / 2, bx1 = gx + pitch - street / 2, bz1 = gz + pitch - street / 2;
-    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
-    const e = Math.hypot(cx / 6000, cz / 3000);
-    if (e > 1) continue;
-    if (Math.hypot(cx, cz) > FLAT_R - 300) continue;
-    if (cx > port.x0 - 30 && cx < port.x1 + 30 && cz > port.z0 && cz < port.z1 + 30) continue;
-    if (coreRes.some(([a, b, c, d]) => bx1 > a && bx0 < c && bz1 > b && bz0 < d)) continue;
-    // Density falls off toward the edge of the built-up ellipse.
-    const p = e < 0.45 ? 0.97 : lerp(0.9, 0.22, (e - 0.45) / 0.55);
-    if (rng() > p) continue;
-    // Keep off the banks: every sample of the block must be flat land.
-    let ok = true;
-    for (const [sx, sz] of [[bx0, bz0], [bx1, bz0], [bx0, bz1], [bx1, bz1], [cx, cz], [cx, bz0], [cx, bz1], [bx0, cz], [bx1, cz]]) {
-      if (cityGround(sx, sz) < Y - 0.01) { ok = false; break; }
-    }
-    if (!ok) continue;
-    blocks.push([bx0, bz0, bx1, bz1, e]);
-  }
-  const towerH = (x, z) => {
-    let t = 0;
-    for (const [qx, qz, r, peak] of clusters) {
-      const d = Math.hypot(x - qx, z - qz) / r;
-      t = Math.max(t, peak * Math.exp(-d * d * 1.4));
-    }
-    return t;
-  };
-  let nBuild = 0;
-  // Landmarks: the tallest tower of each cluster stands in the block nearest its centre.
-  const landmark = new Set();
-  for (const [qx, qz, , peak] of clusters) {
-    let best = null, bd = Infinity;
-    for (const b of blocks) {
-      const d = Math.hypot((b[0] + b[2]) / 2 - qx, (b[1] + b[3]) / 2 - qz);
-      if (d < bd && !landmark.has(b)) { bd = d; best = b; }
-    }
-    if (best) { landmark.add(best); best.peak = peak; }
-  }
-  for (const blk of blocks) {
-    const [bx0, bz0, bx1, bz1, e] = blk;
-    if (blk.peak) {
-      const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
-      P.solid('podium', [bx0 + 2, Y, bz0 + 2], [bx1 - 2, Y + 16, bz1 - 2], {style: 'podium'});
-      const h = blk.peak * 1.05;
-      P.solid('tower', [cx - 24, Y + 16, cz - 24], [cx + 24, Y + 16 + h * 0.62, cz + 24], {style: 'glass'});
-      P.solid('tower', [cx - 18, Y + 16 + h * 0.62, cz - 18], [cx + 18, Y + 16 + h * 0.9, cz + 18], {style: 'glass'});
-      P.solid('tower', [cx - 10, Y + 16 + h * 0.9, cz - 10], [cx + 10, Y + 16 + h, cz + 10], {style: 'crown'});
-      P.solid('mast', [cx - 1, Y + 16 + h, cz - 1], [cx + 1, Y + 16 + h + 40, cz + 1], {style: 'mast'});
-      nBuild++;
-      continue;
-    }
-    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
-    let cap = Infinity;
-    for (const l of lanes) if (bx1 > l.min[0] && bx0 < l.max[0] && bz1 > l.min[1] && bz0 < l.max[1]) cap = Math.min(cap, l.h);
-    const t = towerH(cx, cz);
-    const base = lerp(34, 12, clamp(e, 0, 1)) * (0.6 + rng() * 0.8);
-    const w = bx1 - bx0, d = bz1 - bz0;
-    if (t > 70 && cap > 100 && rng() < 0.85) {
-      // A tower on a podium.
-      const ph = 10 + rng() * 12;
-      P.solid('podium', [bx0 + 2, Y, bz0 + 2], [bx1 - 2, Y + ph, bz1 - 2], {style: 'podium'});
-      const tw = 26 + rng() * 22, td = 26 + rng() * 22;
-      const tx = cx + (rng() - 0.5) * (w - tw - 10), tz = cz + (rng() - 0.5) * (d - td - 10);
-      const th = Math.max(60, t * (0.55 + rng() * 0.6));
-      const rs = rng();
-      const style = rs < 0.42 ? 'glass' : rs < 0.78 ? 'tower' : 'dark';
-      P.solid('tower', [tx - tw / 2, Y + ph, tz - td / 2], [tx + tw / 2, Y + ph + th, tz + td / 2], {style});
-      if (rng() < 0.6) {
-        const s = 0.55 + rng() * 0.25;
-        P.solid('tower', [tx - tw * s / 2, Y + ph + th, tz - td * s / 2], [tx + tw * s / 2, Y + ph + th + 8 + rng() * 22, tz + td * s / 2], {style: 'crown'});
-      }
-      nBuild++;
-      continue;
-    }
-    // One to three mid-rise blocks.
-    const n = rng() < 0.5 ? 1 : rng() < 0.6 ? 2 : 3;
-    if (n === 1) {
-      const h = Math.min(cap, Math.max(9, base + t * 0.4));
-      P.solid('block', [bx0 + 3, Y, bz0 + 3], [bx1 - 3, Y + h, bz1 - 3], {style: rng() < 0.5 ? 'res' : 'office'});
-    } else {
-      const split = 0.35 + rng() * 0.3;
-      const alongX = rng() < 0.5;
-      for (let k = 0; k < n && k < 2; k++) {
-        const h = Math.min(cap, Math.max(9, base * (0.7 + rng() * 0.6) + t * 0.3));
-        const [a0, a1] = alongX ? [bx0, bx1] : [bz0, bz1];
-        const m = a0 + (a1 - a0) * split;
-        const lo = k === 0 ? a0 + 2 : m + 4, hi = k === 0 ? m - 4 : a1 - 2;
-        if (alongX) P.solid('block', [lo, Y, bz0 + 2], [hi, Y + h, bz1 - 2], {style: rng() < 0.5 ? 'res' : 'office'});
-        else P.solid('block', [bx0 + 2, Y, lo], [bx1 - 2, Y + h, hi], {style: rng() < 0.5 ? 'res' : 'office'});
-      }
-      if (n === 3 && cap > 40) {
-        const h = Math.min(cap, base * 1.6 + t * 0.5 + 10);
-        P.solid('tower', [cx - 10, Y, cz - 10], [cx + 10, Y + h, cz + 10], {style: 'tower'});
-      }
-    }
-    nBuild++;
-  }
-
-  // The ground curves away under the tangent frame: (x² + z²) / 2R below
-  // the plaza level, 18 m at 6 km. Sink every box far from the centre to the
-  // ground under its middle and reach down to the ground under its far corner.
+  // The ground curves away under the tangent frame: sink every box far from
+  // the centre to the ground under it (the apartment's tower is near the
+  // centre: less than 0.01 m).
   const R_P = 1_000_000;
   const drop = (x, z) => R_P + Y - Math.sqrt((R_P + Y) ** 2 - x * x - z * z);
   for (const so of P.solids) {
@@ -577,39 +778,78 @@ function buildCity(rng) {
     so.min[1] = r2(so.min[1] - d - (so.min[1] >= Y - 0.01 ? far - d + 0.2 : 0));
     so.max[1] = r2(so.max[1] - d);
   }
+
+  // ================= life and light (drawn by the page) =================
+  // Steam from street vents along the walk.
+  for (const [x, z] of [[54, -44.6], [24, -15.4], [-8, -44.6], [112, -15.4], [160, -44.6]]) steam.push([x, Y + 0.2, z, 1.2, 2]);
   P.decor.push(
+    {kind: 'wall', cx: WALL.cx, cz: WALL.cz, segs: wallSegs, towers, gates: gates.map((g) => ({at: g.at.map(r2), n: g.n.map(r3)})), h: Y + WALL.h, t: WALL.t, base: WALL.base, baseH: Y + WALL.baseH, y: Y},
+    {kind: 'hq', ...hq},
+    {kind: 'steam', list: steam},
+    {kind: 'tops', list: tops.map((t) => t.map(r2))},
+    {kind: 'navlights', list: nav.map((n) => n.map(r2))},
+    {kind: 'metro', x0: METRO.x0, x1: METRO.x1, z: METRO.z, y: METRO.y, stations: [[-18, 44], [1040, 1100]]},
+    {kind: 'traffic', lanes: [
+      {c: [HQ.x, HQ.z], r: [520, 380], y: Y + 160, n: 14, v: 38},
+      {c: [HQ.x, HQ.z], r: [760, 620], y: Y + 240, n: 18, v: -44},
+      {c: [HQ.x - 200, -30], r: [1500, 160], y: Y + 95, n: 16, v: 34},
+      {c: [500, 300], r: [1100, 700], y: Y + 300, n: 14, v: -50},
+      {c: [-20, -30], r: [260, 140], y: Y + 70, n: 6, v: 22},
+    ]},
+    {kind: 'people', y: Y, stand: [
+      [56, -40, 2.6], [57.2, -40.6, -0.4], [30, -18, 0.2], [14.6, -16.4, 3.1], [12, -16.2, 3.0], [-40, -44, 1.4], [100, -20, -1.6], [101, -21.2, 1.6],
+      [-50, -24, 1.57], [-50, -22.6, 1.57], [-50, -32, 1.57], [-66, -16, 3.1], [-80, -30, 0.9], [-80, -31.4, -2.2], [-88, 0, 3.3], [-64, 4, 0], [-40, 8, -1.2],
+      [-110, 20, 2.2], [-112, 22, -0.8], [140, -44, 0.5], [200, -20, 2.0], [-20, -90, 0.6],
+    ], walk: [
+      {a: [100, -42], b: [-26, -42], n: 3, v: 1.3}, {a: [-26, -18], b: [120, -18], n: 3, v: 1.4}, {a: [-34, -34], b: [-96, -14], n: 2, v: 1.2},
+      {a: [-96, -8], b: [-34, -26], n: 2, v: 1.25}, {a: [300, -40], b: [130, -38], n: 2, v: 1.35}, {a: [130, -20], b: [310, -22], n: 2, v: 1.3},
+    ]},
+    {kind: 'billboards', list: [
+      {id: 'hab7', pos: [T.x1 - 13, Y + 4.6, T.z1 + 0.06], facing: [0, 0, 1], w: 12, h: 2.2},
+      {id: 'rings', pos: [30, Y + 22, -0.05], facing: [0, 0, -1], w: 24, h: 6},
+      {id: 'water', pos: [-4, Y + 44, 7.95], facing: [0, 0, -1], w: 16, h: 8},
+      {id: 'cascade', pos: [30, Y + 34, -47.95], facing: [0, 0, 1], w: 18, h: 6},
+      {id: 'teasa', pos: [-29.9, Y + 15.5, -28], facing: [1, 0, 0], w: 30, h: 5},
+      {id: 'vector', pos: [154, Y + 56, -61.95], facing: [0, 0, 1], w: 28, h: 9},
+      {id: 'granit', pos: [263, Y + 80, -59.95], facing: [0, 0, 1], w: 30, h: 10},
+      {id: 'shift', pos: [162, Y + 46, 13.95], facing: [0, 0, -1], w: 22, h: 8},
+      {id: 'pad', pos: [-100.1, Y + 11.5, -13], facing: [-1, 0, 0], w: 18, h: 3},
+      {id: 'gate3', pos: [-350 + WALL.t / 2 + 0.2, Y + 120, -380], facing: [1, 0, 0], w: 60, h: 12},
+    ]},
+    {kind: 'lamps', line: [[-24, -45.2], [108, -45.2]], step: 16, h: 7, style: 'lv'},
+    {kind: 'lamps', line: [[-24, -14.8], [108, -14.8]], step: 16, h: 7, style: 'lv'},
+    {kind: 'lamps', line: [[112, -46], [320, -46]], step: 18, h: 7, style: 'lv'},
     {kind: 'lamps', line: [[tipX + 4, -98.4], [SX1, -98.4]], step: 18, h: 5.5},
     {kind: 'lamps', line: [[tipX + 4, 98.4], [SX1, 98.4]], step: 18, h: 5.5, skip: [[-28, 30], [42, 102]]},
     {kind: 'lamps', line: [[pierX0 + 2, -38.4], [tipX, -38.4]], step: 16, h: 5.5},
     {kind: 'lamps', line: [[pierX0 + 2, 38.4], [tipX, 38.4]], step: 16, h: 5.5},
-    {kind: 'trees', rect: [30, -97, SX1 - 4, -88], step: 12},
-    {kind: 'trees', rect: [-104, 6, -36, 40], step: 14},
-    {kind: 'trees', rect: [-106, -84, -76, -72], step: 10},
-    {kind: 'trees', rect: [-108, -22, -100, 2], step: 8},
-    {kind: 'trees', rect: [-28, -40, 100, 10], step: 16},
-    {kind: 'benches', points: [[-52, -40], [-46, -40], [-96, -66], [-30, -60]]},
-    {kind: 'benches', y: 2, points: [[TX0 + 30, -112.6], [TX0 + 70, -112.6], [S0 + 40, -112.6], [S0 + 90, -112.6]]},
     {kind: 'lamps', line: [[TX0 + 6, -118.2], [TX1 - 4, -118.2]], step: 20, h: 4.5, y: 2},
-    {kind: 'trees', rect: [S0 + 20, -109.6, TX1 - 6, -105.4], step: 14, y: 8},
-    {kind: 'trees', rect: [TX0 + 10, -104.6, S0 - 20, -102.6], step: 14, y: 14},
+    {kind: 'benches', points: [[40, -16.4], [46, -16.4], [-12, -44.2], [-6, -44.2]]},
+    {kind: 'benches', y: 2, points: [[TX0 + 30, -112.6], [TX0 + 70, -112.6], [S0 + 40, -112.6], [S0 + 90, -112.6]]},
+    {kind: 'seats', rect: [-92, -36, -80, -24], facing: [0, 0, 1], y: Y},
+    {kind: 'seats', rect: [-92, 0, -80, 12], facing: [0, 0, 1], y: Y},
     {kind: 'bollards', y: Y, points: Array.from({length: 18}, (_, i) => [-108 + i * 4.5, 46])},
     {kind: 'bollards', y: Y, points: Array.from({length: 9}, (_, i) => [-160 + i * 5, -36])},
+    {kind: 'vents', y: Y, list: [[54, -44.6], [24, -15.4], [-8, -44.6], [112, -15.4], [160, -44.6]]},
     {kind: 'markings', y: Y, list: [
-      // Taxi line round the pier and a walkway from the square to the pad.
       [pierX0 + 2, -37.5, tipX - 2, -37.2, 1], [pierX0 + 2, 37.2, tipX - 2, 37.5, 1], [pierX0 + 2, -37.5, pierX0 + 2.3, 37.5, 1],
       [-118, -4, -112, 4, 0], [-111, -4, -105, 4, 0], [-104, -4, -98, 4, 0],
       [-112, -22, -111.6, -8, 1], [-112, 8, -111.6, 22, 1],
+      // The walking line down the boulevard (yellow), to the hall.
+      [-28, -30.2, 76, -29.8, 1],
     ]},
-    {kind: 'planters', y: Y, list: [[-70, 30, 6, 2.2], [-50, 30, 6, 2.2], [-30, 24, 2.2, 6], [-100, -80, 6, 2.2], [-25, -70, 2.2, 6]]},
-    {kind: 'square', rect: [-110, -86, -30, 44]},
-    {kind: 'promenade', rect: [tipX, -100, SX1, -86]},
+    {kind: 'square', rect: [-30, -100, 340, 0]},
     {kind: 'promenade', rect: [tipX, 86, SX1, 100]},
     {kind: 'cranes', list: cranes},
-    {kind: 'sign', pos: [hab.x0 - 0.15, Y + 4.4, door + 7], facing: [-1, 0, 0], text: 'Жилой блок 1', w: 5, h: 1.1},
-    {kind: 'waysign', pos: [-3, Y + 2.4, -74], facing: [1, 0, 0], stand: true, lines: [['↖', 'Площадка 1 · 170 м'], ['↑', 'Контракты · 80 м'], ['←', 'Ангары А1 А2']]},
+    {kind: 'cooling', list: cooling.map((c) => c.map(r2))},
+    {kind: 'hall', min: [H.x0, Y, H.z0], max: [H.x1, Y + H.h, H.z1]},
+    {kind: 'apartment', ...home},
+    {kind: 'waysign', pos: [53, Y + 2.4, -41.5], facing: [0, 0, -1], stand: true, lines: [['→', 'Космопорт · Площадка 1 · 160 м'], ['→', 'Контракты · Терминал 1'], ['←', 'Метро · Башня Каскад']]},
+    {kind: 'waysign', pos: [-3, Y + 2.4, -74], facing: [1, 0, 0], stand: true, lines: [['↓', 'Космопорт · Терминал 1'], ['↓', 'Площадка 1 · 150 м'], ['←', 'Ангары А1 А2']]},
+    {kind: 'waysign', pos: [-36, Y + 3.2, -28], facing: [1, 0, 0], hang: true, lines: [['↑', 'Площадка 1 · выход к судам'], ['←', 'Доска контрактов']]},
   );
-  console.error(`city: tip ${tipX}, ${quays.length} quays, ${blocks.length} blocks, ${nBuild} buildings, ${P.solids.length} solids`);
-  return {P, spawn, walk, quays, tipX};
+  console.error(`city: tip ${tipX}, ${quays.length} quays, ${nBuild} buildings, ${wallSegs.length} wall pieces, ${towers.length} wall towers, ${P.solids.length} solids`);
+  return {P, spawn, walk, quays, tipX, oldSpawn, home};
 }
 
 // ---------- the main station ----------
@@ -1152,6 +1392,7 @@ autoNav(sett.P, [[0, 141, 0, 2, 0], [-400, 6, 0, 0, 0.2], [400, 6, 0, 1, 0.2], [
 
 const lens = {
   city: checkWalk(city.P, city.walk, CITY_Y, 'city'),
+  home: checkWalk(city.P, city.home.walk_up.slice(0, -1), city.home.fy, 'city apartment') + checkWalk(city.P, city.home.walk_down.slice(1), CITY_Y, 'city lobby'),
   station: checkWalk(station.P, station.walk, 0, 'station'),
   belt_station: checkWalk(belt.P, belt.walk, 0, 'belt'),
   settlement: checkWalk(sett.P, sett.walk, 0, 'settlement'),
@@ -1182,13 +1423,16 @@ const data = {
       frame: fr([0, R_P, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]),
       gravity: 9.81,
       spawn: v2(city.spawn),
+      // Where the first build woke the body (by the old hab on the embankment): the debugger's «Набережная».
+      spawn_embankment: v2(city.oldSpawn),
       qt_arrival: [0, 30000, 0],
       walk: {points: city.walk.map(v2), y: CITY_Y, length: r2(lens.city)},
+      home: {...city.home, walk_up: city.home.walk_up.map(v2), walk_down: city.home.walk_down.map(v2), length: r2(lens.home)},
     },
     tail: {
       river: RIVERS.map((r) => ({name: r.name, points: r.points, width: r.width})),
       flatten: {radius: FLAT_R, blend: 3000, height: CITY_Y},
-      built: {rx: 6000, rz: 3000},
+      built: {rx: 3800, rz: 3000, cx: 900, cz: 0, arid: 8200},
       quays: city.quays,
     },
   }),

@@ -116,12 +116,17 @@ pub struct Flatten {
     pub height: f64,
 }
 
-/// The built-up area of a city: an ellipse with half axes along x and z.
+/// The built-up area of a city: an ellipse with half axes along x and z,
+/// centred at (`cx`, `cz`) in the place frame. Within `arid` metres of the
+/// place's origin the land round it is bare ground (sand), not fields.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Built {
     pub rx: f64,
     pub rz: f64,
+    pub cx: f64,
+    pub cz: f64,
+    pub arid: f64,
 }
 
 impl Default for Built {
@@ -130,6 +135,9 @@ impl Default for Built {
         Built {
             rx: 6_000.0,
             rz: 3_000.0,
+            cx: 0.0,
+            cz: 0.0,
+            arid: 0.0,
         }
     }
 }

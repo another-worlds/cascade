@@ -339,12 +339,16 @@ impl Terrain {
                     h = lerp(h, hills.max(8.0), w);
                 }
                 if d < REGION_IN {
-                    let e =
-                        ((x / built.rx).powi(2) + (z / built.rz).powi(2)).sqrt() + 0.06 * jitter;
+                    let e = (((x - built.cx) / built.rx).powi(2)
+                        + ((z - built.cz) / built.rz).powi(2))
+                    .sqrt()
+                        + 0.06 * jitter;
                     // North-east is +x and −z (z points south).
                     let along = (x - z) * std::f64::consts::FRAC_1_SQRT_2;
                     zone = Some(if e < 1.0 {
                         class::CITY
+                    } else if d < built.arid + 600.0 * jitter {
+                        class::SAND
                     } else if along > 3_000.0 + 400.0 * jitter && e > 1.12 {
                         class::FOREST
                     } else if d < 18_000.0 {

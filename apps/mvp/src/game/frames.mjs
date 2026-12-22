@@ -52,7 +52,9 @@ export function placeFrames(places, built, bodies) {
       name: P.name, data: P, gravity: P.gravity ?? 9.81, staticQuery: query, extra: [],
       colliders(x0, z0, x1, z1) {
         const a = query(x0, z0, x1, z1);
-        return this.extra.length ? a.concat(this.extra) : a;
+        // extra: the landed ship's colliders; dynamic: moving things of the place (the lift, a door).
+        const out = this.extra.length ? a.concat(this.extra) : a;
+        return this.dynamic?.length ? out.concat(this.dynamic) : out;
       },
       ground: null,
     });

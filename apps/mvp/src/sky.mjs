@@ -17,6 +17,8 @@ export const SUN_DIR = [0.55, 0.42, 0.72];
 export const SUN_E = 20.0;
 
 const T_W = 256;
+/** Extinction of the city's haze, m⁻¹ (scattering + absorption, as D_BS + D_BA in the shader). */
+const DUST_EXT = [1.60e-4, 1.50e-4, 1.92e-4];
 const T_H = 64;
 // Earth's air (Hillaire 2020): metres⁻¹.
 const BR = [5.802e-6, 13.558e-6, 33.1e-6];
@@ -152,6 +154,7 @@ uniform float uCloudR;      // radius of the cloud layer
 uniform float uCloudCover;  // share of the sky under cloud, 0..1
 uniform float uTime;
 uniform float uDensity;     // air density against Earth's
+uniform float uDust;        // the city's industrial haze, 0..1 (only low and near the city)
 #ifndef PI
 #define PI 3.141592653589793
 #endif
@@ -159,6 +162,15 @@ const vec3 A_BR = vec3(5.802e-6, 13.558e-6, 33.1e-6);
 const float A_BMS = 3.996e-6;
 const float A_BME = 4.40e-6;
 const vec3 A_BO = vec3(0.650e-6, 1.881e-6, 0.085e-6);
+// The haze over the city (Lorville's warm dust, showcase 22.12): ochre
+// scattering, blue absorbed, 1.4 km thick, within ~25 km of the city.
+const vec3 D_BS = vec3(1.55e-4, 0.95e-4, 0.42e-4);
+const vec3 D_BA = vec3(0.05e-4, 0.55e-4, 1.50e-4);
+float aDust(vec3 p, float h) {
+  if (uDust <= 0.0) return 0.0;
+  float arc = acos(clamp(dot(p, uClearDir) / length(p), -1.0, 1.0)) * uRg;
+  return uDust * exp(-max(h, 0.0) / 1400.0) * (1.0 - smoothstep(4500.0, 15000.0, arc));
+}
 
 vec2 aSphere(vec3 o, vec3 d, float R) {
   float b = dot(o, d);
@@ -226,14 +238,16 @@ void aScatterJ(vec3 o, vec3 d, float t0, float t1, int n, float jit, out vec3 L,
     float dR = exp(-h / 8000.0) * uDensity;
     float dM = exp(-h / 1200.0) * uDensity;
     float dO = max(0.0, 1.0 - abs(h - 25000.0) / 15000.0) * uDensity;
-    vec3 ext = A_BR * dR + vec3(A_BME * dM) + A_BO * dO;
+    float dD = aDust(p, h);
+    vec3 ext = A_BR * dR + vec3(A_BME * dM) + A_BO * dO + (D_BS + D_BA) * dD;
     float muS = dot(p, uSunDir) / r;
-    vec3 Ts = aSunT(r, muS);
+    vec3 Ts = aSunT(r, muS) * exp(-(D_BS + D_BA) * uDust * 1400.0 * exp(-max(h, 0.0) / 1400.0) / max(muS, 0.08));
     // Single scattering plus a cheap isotropic stand-in for the multiple
     // scattering that keeps twilight and the shadowed air from going black.
     vec3 sc = A_BR * dR + vec3(A_BMS * dM);
     vec3 S = uSunE * ((A_BR * dR * pR + vec3(A_BMS * dM * pM)) * Ts
-                      + sc * (0.012 * smoothstep(-0.25, 0.35, muS) * (Ts * 0.6 + 0.4)));
+                      + sc * (0.012 * smoothstep(-0.25, 0.35, muS) * (Ts * 0.6 + 0.4))
+                      + D_BS * dD * (aPhaseM(c, 0.6) * Ts + 0.05 * smoothstep(-0.25, 0.35, muS)));
     vec3 Tseg = exp(-ext * ds);
     L += T * (S - S * Tseg) / max(ext, vec3(1e-12));
     T *= Tseg;
@@ -347,6 +361,7 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
   const centre = opts.centre ?? [0, 0, 0];
   const uniforms = commonUniforms(Rg, Rt);
   uniforms.uDensity = {value: DENS};
+  uniforms.uDust = {value: 0};
   uniforms.uSunDir.value.set(...norm3(sunDir));
   const group = new THREE.Group();
   group.name = 'atmosphere';
@@ -543,6 +558,8 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
     get skyBrightness() { return state.skyBrightness; },
     get sunColor() { return state.sunColor; },
     get sunVisible() { return state.sunVisible; },
+    /** The city's haze at the camera (0..1), its sunlight transmittance (rgb) and the mean density below. */
+    get dust() { return {k: state.dust ?? 0, T: state.dustT ?? [1, 1, 1], avg: state.dustAvg ?? 1}; },
     /** Add a sphere that can hide the sun (the moon): {centre, radius}. */
     addOccluder(o) { occluders.push(o); },
     setSunDirection(v) { sv.set(...norm3(v)); },
@@ -574,6 +591,14 @@ export function createAtmosphere(radius, top = 100_000, sunDir = SUN_DIR, opts =
       sunMat.uniforms.uGlare.value = vis;
       const h = Math.max(0, r - Rg);
       sunMat.uniforms.uSpace.value = Math.min(1, h / 60000);
+      // The city's haze: full low near the city, none in space or far away.
+      const cd = uniforms.uClearDir.value;
+      const arc = Math.acos(Math.max(-1, Math.min(1, (rel[0] * cd.x + rel[1] * cd.y + rel[2] * cd.z) / r))) * Rg;
+      const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      uniforms.uDust.value = (opts.dust ?? 1) * (1 - ss(20000, 60000, h)) * (1 - ss(30000, 80000, arc));
+      state.dust = uniforms.uDust.value;
+      state.dustT = [0, 1, 2].map((i) => Math.exp(-DUST_EXT[i] * state.dust * 1400 * Math.exp(-h / 1400) / Math.max(mu, 0.08)));
+      state.dustAvg = h < 1 ? 1 : 1400 / h * (1 - Math.exp(-h / 1400));
       state.skyBrightness = r < Rt
         ? Math.exp(-h / 8000) * Math.min(1, Math.max(0, (mu + 0.12) / 0.3))
         : 0;

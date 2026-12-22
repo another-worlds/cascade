@@ -16,7 +16,7 @@ const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'belt_s
 
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;
-  const extras = {nav: null};
+  const extras = {nav: null, home: null};
   const order = placeOrder(places);
   const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
   const ship = view.ship;
@@ -175,6 +175,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   }
 
   function act() {
+    if (extras.home?.act()) return true;
     const tgt = gazeTarget();
     if (!tgt) return false;
     if (tgt.kind === 'seat') return sit();
@@ -210,6 +211,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   function stepAnim(dt) {
     const a = g.anim;
     if (!a) return;
+    if (a.step) { a.step(dt); return; } // an animation with its own path (waking up, home.mjs)
     a.t += dt;
     const k = clamp(a.t / a.dur, 0, 1), s = k * k * (3 - 2 * k);
     a.eye = [lerp(a.fromEye[0], a.toEye[0], s), lerp(a.fromEye[1], a.toEye[1], s), lerp(a.fromEye[2], a.toEye[2], s)];
@@ -353,6 +355,8 @@ export function createGame({core, places, view, devices, settings, params}) {
 
     updateFrames();
 
+    // The apartment's lift and door move (and the car carries the body).
+    extras.home?.step(dt);
     // The body: seated, in a transition, or on its feet.
     if (g.anim) stepAnim(dt);
     else if (!g.seated) {
@@ -436,6 +440,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     else if (g.toast && g.t < g.toast.until) { a = g.toast.a; b = g.toast.b; }
     else if (tgt) {
       a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
+    } else if (!g.seated && extras.home?.prompt()) {
+      a = extras.home.prompt();
     } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {
       [a, b] = wp;
     } else if (g.seated) {
@@ -568,6 +574,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     onSat() { g.seatHintUntil = g.t + 12; },
     setWork(w) { work = w; },
     setNav(n) { extras.nav = n; },
+    setHome(h) { extras.home = h; },
   };
   return api;
 }

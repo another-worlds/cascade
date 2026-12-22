@@ -17,6 +17,7 @@ import {createDebug} from './debug.mjs';
 import {createHints} from './hints.mjs';
 import {createNav} from './nav.mjs';
 import {createSound} from './sound.mjs';
+import {createHome} from './home.mjs';
 import {sub, norm, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -63,6 +64,10 @@ const hints = createHints({game, work, view, devices, persist: !FIXED});
 const nav = createNav({game, view, places, devices});
 game.setNav(nav);
 const sound = createSound(settings);
+// The day starts in the apartment (showcase, Alex 2026-12-22): wake on the
+// bed, coffee, the lift down to the street (home.mjs).
+const home = createHome({game, view, places, work});
+game.setHome(home);
 
 const menu = createMenu(settings, (key) => {
   if (key === 'hints-reset') { hints.reset(); return; }
@@ -73,7 +78,7 @@ const menu = createMenu(settings, (key) => {
 view.setFov(settings.fov);
 
 // ---- the debugger (ADR 0038): only behind ?debug; ?jump=<id> (or the older ?start=)
-const debug = DEBUG ? createDebug({core, game, view, work, devices, autopilot}) : null;
+const debug = DEBUG ? createDebug({core, game, view, work, devices, autopilot, home}) : null;
 function showMenu(v) {
   menu.show(v);
   debug?.ui.show(v);
@@ -90,6 +95,7 @@ if (debug) {
 }
 const startAt = params.get('jump') ?? params.get('start');
 if (DEBUG && startAt) debugStart(startAt);
+else home?.startDay();
 
 function debugStart(name) {
   if (!debug) return false;
@@ -256,6 +262,22 @@ window.__mvp = {
     for (let i = 0; i < n; i++) draw(0, 64);
     return view.stats();
   },
+  /** Draw one frame and count the draws by object name (for the draw-call budget). */
+  drawBreakdown(top = 16) {
+    const counts = {};
+    const hooked = [];
+    view.scene.traverse((o) => {
+      if (!o.isMesh && !o.isPoints && !o.isLine) return;
+      let k = o.name || o.parent?.name || '';
+      for (let p = o.parent; !k && p; p = p.parent) k = p.name;
+      const prev = o.onBeforeRender;
+      o.onBeforeRender = function (...a) { counts[k] = (counts[k] ?? 0) + 1; return prev.apply(this, a); };
+      hooked.push([o, prev]);
+    });
+    draw(0, 0);
+    for (const [o, prev] of hooked) o.onBeforeRender = prev;
+    return {calls: view.stats().calls, top: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, top)};
+  },
   state() {
     const s = game.ship;
     return {
@@ -284,7 +306,7 @@ window.__mvp = {
     g.body.pitch = Math.asin(Math.max(-1, Math.min(1, l[1])));
   },
   wheel: (d) => wheel(d),
-  autopilot, game, core, view, places, work, nav, hints, sound,
+  autopilot, game, core, view, places, work, nav, hints, sound, home,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { showMenu(v); menuInfo(); },
   /** Press the Esc menu's «show the hints again» button. */

@@ -438,6 +438,8 @@ export function createWork({core, game, view, devices}) {
         {text: 'Проверка', done: false},
       ], hint: 'Блок за люком на правой гондоле'};
     }
+    const morning = W.morning?.();
+    if (morning) return morning;
     return {title: 'Работа', steps: [
       {text: 'Перевозка: доска контрактов', done: (st.contracts ?? []).some((x) => x.status === 'done')},
       {text: 'Добыча: поле у поясной станции', done: (st.jobs?.refinery ?? []).length > 0},
@@ -446,5 +448,5 @@ export function createWork({core, game, view, devices}) {
     ], hint: 'Tab — браслет · 1–5 — страницы'};
   }
 
-  return {W, step, draw, animate, press, release, wheel, prompt, mfd, wrist, gaze: () => target, items, terminals, mining, pirates, benches, hatch, hold, pendingCrates, hatchAction};
+  return {W, step, draw, animate, press, release, wheel, prompt, mfd, wrist, setMorning: (f) => { W.morning = f; }, gaze: () => target, items, terminals, mining, pirates, benches, hatch, hold, pendingCrates, hatchAction};
 }

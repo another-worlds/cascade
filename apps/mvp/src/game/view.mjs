@@ -13,6 +13,13 @@ import {dist, norm} from './math.mjs';
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
 
+// The city's haze on the places' own materials (the terrain and the sky have
+// it in their scattering, sky.mjs): an exponential fog, 1 − exp(−k·d), not
+// three.js's squared one, so it matches the dust's extinction along a ray.
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(
+  'float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );',
+  'float fogFactor = 1.0 - exp( - fogDensity * vFogDepth );');
+
 export function createView(world, places, opts = {}) {
   const renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: !!opts.preserve});
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -25,6 +32,10 @@ export function createView(world, places, opts = {}) {
   camera.position.set(0, 0, 0);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0, 0, 0);
+  // Fog for the city's haze; zero density away from the city (always set,
+  // so no material is rebuilt when it comes and goes).
+  scene.fog = new THREE.FogExp2(0x000000, 0);
+  const FOG = new THREE.Color().setRGB(0.84, 0.56, 0.33);
 
   let lite = !!opts.lite;
   function resize() {
@@ -104,6 +115,14 @@ export function createView(world, places, opts = {}) {
       b.update(dt, [r[0] * F.x[0] + r[1] * F.x[1] + r[2] * F.x[2], r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2], r[0] * F.z[0] + r[1] * F.z[1] + r[2] * F.z[2]]);
     }
     ship.group.position.set(shipPose.pos[0] - cameraWorld[0], shipPose.pos[1] - cameraWorld[1], shipPose.pos[2] - cameraWorld[2]);
+    // Small parts hung on the ship (the service hatch) are not drawn from afar.
+    const shipD = ship.group.position.length();
+    for (const c of ship.group.children) {
+      // Cockpit screens and the cabin's small lamps are not seen from afar
+      // either (the street's draw budget, 22.12).
+      if (c.userData.lodFar === undefined) c.userData.lodFar = /^(mfd-|buttons-|hint-panel$|cell-lamps$)/.test(c.name) ? 80 : 0;
+      if (c.userData.lodFar) c.visible = shipD < c.userData.lodFar;
+    }
     ship.group.quaternion.copy(tq(shipPose.q));
     // Light: the sun's colour where the eyes are, the sky's fill by daylight.
     const T = atmo.sunTransmittanceAt(cameraWorld);
@@ -113,8 +132,13 @@ export function createView(world, places, opts = {}) {
     // paving and white walls do not burn out (1 under 2 km, 0 above 25 km).
     const alt = Math.hypot(cameraWorld[0], cameraWorld[1], cameraWorld[2]) - R_P;
     const low = 1 - Math.max(0, Math.min(1, (alt - 2_000) / 23_000));
-    sun.color.setRGB(T[0], T[1] * (1 - 0.04 * low), T[2] * (1 - 0.1 * low));
-    sun.intensity = 3.2 * vis * (1 - 0.4 * low);
+    const dust = atmo.dust;
+    sun.color.setRGB(T[0] * dust.T[0], T[1] * (1 - 0.04 * low) * dust.T[1], T[2] * (1 - 0.1 * low) * dust.T[2]);
+    sun.intensity = 3.2 * vis * (1 - 0.4 * low) * (1 + 0.5 * dust.k);
+    // Haze on the places: the dust's mean extinction along the ray (less from above the layer).
+    scene.fog.density = 1.2e-4 * dust.k * dust.avg;
+    scene.fog.color.copy(FOG).multiplyScalar(0.3 + 0.7 * (atmo.skyBrightness ?? 0));
+    renderer.toneMappingExposure = 1 - 0.2 * dust.k;
     const day = atmo.skyBrightness ?? 0;
     const up = norm(cameraWorld);
     hemi.position.set(up[0], up[1], up[2]);

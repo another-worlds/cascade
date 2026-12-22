@@ -30,6 +30,7 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {existsSync} from 'node:fs';
+import {leaveHome} from './home-walk.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -296,6 +297,14 @@ async function loadCrates(contract, liftEdge, cells, viaToStern = []) {
 
 phase('freight', async () => {
   await shot('city-start');
+  // The day starts in the apartment (showcase, 22.12): coffee, the lift down.
+  if (!opt.from) {
+    await leaveHome({
+      ev, log, fail, shot,
+      walk: (name, pts, o) => step(name, 'walk', [pts, o]),
+      until: async (name, expr, max) => { const r = await ev(([e, m]) => __mvp.runUntil(e, m), [expr, max]); log(name, r); if (!r.ok) fail(name, `not reached in ${max} s: ${expr}`); return r; },
+    });
+  }
   // The wristband's map (Alex, 2026-12-22): Tab, page 3, the wheel to
   // «Контракты», E — the guide signs point there; walking up clears it.
   const map = await ev(() => {
@@ -314,8 +323,8 @@ phase('freight', async () => {
   });
   log('map-target', map);
   if (map.target !== 'city_contracts' || !map.signs.some((t) => t.includes('Контракты'))) fail('map', JSON.stringify(map));
-  // To the contract board along the embankment (the stage 1 path), then close to its screen.
-  await step('walk-to-board', 'walk', [[[-2, 0, -92], [-30, 0, -92], [-57.75, 0, -64.6]], {tol: 0.3}]);
+  // To the contract board in Терминал 1, down the street, then close to its screen.
+  await step('walk-to-board', 'walk', [[[47, 0, -30], [-28, 0, -28], [-59.75, 0, -16]], {tol: 0.3}]);
   await step('stand-at-board', 'toTerminal', ['city_contracts', 0.9]);
   const arrived = await ev(() => ({target: __mvp.nav.target?.id ?? null, signs: __mvp.nav.signs().length}));
   report.checks.map = {...map, arrived_clears: arrived.target === null && arrived.signs === 0};
@@ -329,7 +338,7 @@ phase('freight', async () => {
   await shot('wristband-task', () => { __mvp.wrist(true); __mvp.input({Digit1: true}); __mvp.input({Digit1: false}); __mvp.look(200, -8); __mvp.advance(0.7); });
   await ev(() => { __mvp.wrist(false); __mvp.advance(0.6); });
   // To the ship: the cargo door's button at the stern, the multitool, the lift.
-  await step('walk-to-pad', 'walk', [[[-61.4, 0, -63.2], [-110, 0, -20], [-126, 0, -12], {frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.2}]);
+  await step('walk-to-pad', 'walk', [[[-62, 0, -16], [-92, 0, -14], [-104, 0, -12], [-126, 0, -12], {frame: 'ship', p: [-6.2, 0, -10.5]}, {frame: 'ship', p: [-6.4, 0, 10.8]}, {frame: 'ship', p: [1.9, 0, 10.2]}], {tol: 0.2}]);
   await step('look-cargo-button', 'lookShip', [1.92, -1.95, 8.88]);
   await step('open-cargo-door', 'key', ['KeyE']);
   await ev(() => __mvp.advance(2.6));

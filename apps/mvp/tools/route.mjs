@@ -1,6 +1,7 @@
 // The route bot of stage 1 (ТЗ 01 «Почувствовать масштаб в полёте»): plays
-// the whole route through window.__mvp with real input and no warps — walk
-// from the spawn along the embankment to the ship, up the stair, into the
+// the whole route through window.__mvp with real input and no warps — wake
+// in the apartment, coffee, the lift down (showcase, 22.12, tools/home-walk.mjs),
+// walk down the street and through Терминал 1 to the ship, up the stair, into the
 // seat, take off, climb over the river fork, quantum to the main station,
 // land on Д1, walk out on the deck and back, quantum to the moon's near
 // beacon, fly to the control rock, mark it, fly 45+ km away and back, quantum
@@ -20,6 +21,7 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {existsSync} from 'node:fs';
+import {leaveHome} from './home-walk.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -99,12 +101,18 @@ const phase = (name, fn) => phases.push({name, fn});
 // ---------------------------------------------------------------- the route
 
 phase('start', async () => {
-  await shot('spawn-embankment');
+  await shot('wake');
+});
+
+phase('home', async () => {
+  await leaveHome({ev, walk, until, log, fail, shot});
+  report.checks.home = await ev(() => ({coffee: __mvp.home.st.coffee, lift_rides: __mvp.home.st.lift.rides, frame: __mvp.state().frame}));
 });
 
 phase('walk-to-ship', async () => {
   const walkPts = await ev(() => __mvp.places.city.walk.points);
-  await walk('embankment', walkPts.slice(1), {run: false, max: 200});
+  await shot('street-tower', () => __mvp.look(-88, 10));
+  await walk('street', walkPts.slice(1), {run: false, max: 300});
   await shot('embankment-ship', () => { const s = __mvp.state(); const p = s.bodyPos; const pad = [-136, 0]; __mvp.look(Math.atan2(-(pad[0] - p[0]), -(pad[1] - p[2])) * 180 / Math.PI, -6); });
   // Round the nose to the stair foot (city pad: ship nose along −z).
   await walk('to-stair', [[-129, -13], [-136, -12.5], [-136, -9.6]]);
@@ -374,6 +382,7 @@ try {
       moon_A_G_in_10_20s: !!m && m.A_G >= 10 && m.A_G <= 20,
       mark_survives: report.checks.mark_survives === true,
       no_warps: st.warps === 0,
+      home_coffee_lift: report.checks.home?.coffee === 'drunk' && report.checks.home?.lift_rides >= 1,
       keys_down_v_brake_x: !!report.checks.keys_down_brake && report.checks.keys_down_brake.after_brake_mps < 1 && report.checks.keys_down_brake.down_m > 5,
     };
   } catch (e) { report.errors.push({final: String(e)}); }

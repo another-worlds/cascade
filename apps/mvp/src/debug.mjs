@@ -35,7 +35,7 @@ export const ALIASES = {
   'belt-pad': 'belt-pad-1', 'moon-pad': 'settlement-pad-1',
 };
 
-export function createDebug({core, game, view, work, devices, autopilot}) {
+export function createDebug({core, game, view, work, devices, autopilot, home}) {
   const g = game.g;
   const places = g.places;
   const dash = (s) => s.replace(/_/g, '-');
@@ -181,10 +181,10 @@ export function createDebug({core, game, view, work, devices, autopilot}) {
     // The hab's exit (the spawn), facing the way out.
     const sp = P.spawn;
     const out = P.walk?.points?.[1] ?? [sp[0], sp[2] - 10];
-    add_(grp.id, `${pre}-hab`, pid === 'city' ? 'Выход из жилья · начало дня' : 'Выход из жилья', () => {
+    if (pid === 'city' && P.home) cityHome(P);
+    else add_(grp.id, `${pre}-hab`, 'Выход из жилья', () => {
       shipNear(pid, `${pre}-hab`);
-      const look = pid === 'city' ? [P.pads[0].center[0], sp[1], P.pads[0].center[2] - 60] : [out[0], sp[1], out[1]];
-      return standAt(pid, sp[0], sp[2], look, {hint: sp[1] - 1.8, pitch: -0.05});
+      return standAt(pid, sp[0], sp[2], [out[0], sp[1], out[1]], {hint: sp[1] - 1.8, pitch: -0.05});
     });
     // Every terminal.
     for (const t of P.terminals) {
@@ -200,6 +200,35 @@ export function createDebug({core, game, view, work, devices, autopilot}) {
       add_(grp.id, `${id}-seat`, `${padName(pid, pad)} · в кресле`, () => { shipTo(pid, pad.id, `${id}-seat`); return seat(); }, {pad: [pid, pad.id]});
     }
   }
+  /**
+   * The city's start of the day (showcase, 22.12): the apartment, its window,
+   * the lift, the lobby, the street and the hall; and the first build's
+   * spawn by the embankment.
+   */
+  function cityHome(P) {
+    const H = P.home, FY = H.fy, Y = P.walk?.y ?? 20;
+    const hq = (P.decor ?? []).find((d) => d.kind === 'hq') ?? {x: 1250, z: 0};
+    const at = (id, label, x, z, look, o = {}) => add_('city', id, label, () => {
+      shipNear('city', id);
+      if (o.lift != null) home?.setLift(o.lift);
+      if (o.door) home?.openDoor(true);
+      const r = standAt('city', x, z, look, {hint: o.hint ?? Y, pitch: o.pitch});
+      o.after?.();
+      return r;
+    });
+    const w = H.wake;
+    at('city-hab', 'Квартира · начало дня', w.stand[0], w.stand[2], [w.stand[0] + 10, FY + 1.6, w.stand[2] + 0.5], {hint: FY, lift: 1, pitch: -0.04});
+    at('city-home-wake', 'Квартира · проснуться (на кровати)', w.stand[0], w.stand[2], [w.stand[0] + 10, FY + 1.6, w.stand[2] + 0.5], {hint: FY, lift: 1, after: () => home?.startDay()});
+    at('city-home-window', 'Квартира · окно, вид на город', 64.4, -75.2, [hq.x, FY + 60, hq.z], {hint: FY, lift: 1, pitch: 0.02});
+    at('city-lift-top', 'Лифт · кабина наверху (E — вниз)', 67.8, -67.7, [hq.x, FY - 20, hq.z], {hint: FY, lift: 1, door: true, pitch: -0.05});
+    at('city-lobby', 'Вестибюль · у лифта', 62, -67.7, [40, Y + 1.6, -56], {lift: 0});
+    at('city-street', 'Улица у дома · вид на Башню', 47, -40, [hq.x, Y + 250, hq.z], {pitch: 0.12});
+    at('city-street-west', 'Улица · к Терминалу 1', 20, -30, [-100, Y + 30, -20], {pitch: 0.12});
+    at('city-hall', 'Терминал 1 · зал', -36, -28, [-100, Y + 6, -14], {pitch: 0.02});
+    const os = P.spawn_embankment;
+    if (os) at('city-embankment', 'Набережная · прежнее начало дня', os[0], os[2], [P.pads[0].center[0], os[1], P.pads[0].center[2] - 60], {pitch: -0.05});
+  }
+
   // The deck view of the main station: on Д1 beside the ship, toward the planet.
   if (places.station) {
     add_('station', 'station-deck-view', 'Палуба Д1 · вид на планету', () => {
