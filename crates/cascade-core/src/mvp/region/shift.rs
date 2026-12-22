@@ -2372,7 +2372,7 @@ mod tests {
 
     #[test]
     fn each_cause_shows_in_its_own_two_readings() {
-        let mut seen: Vec<Vec<bool>> = Vec::new();
+        let mut seen: Vec<Vec<i8>> = Vec::new();
         for (i, bad) in ["filter", "valve", "coupling"].iter().enumerate() {
             let mut w = world(bad);
             // Without a run the desk says nothing and a mark is refused.
@@ -2384,11 +2384,16 @@ mod tests {
             assert!(!w.region.shift.pump.lever, "the protection stops it");
             let g = w.region.shift.pump.peak.unwrap();
             let d = w.region.shift.d.pump.clone();
-            let norm: Vec<bool> = (0..5).map(|k| inside(g[k], d.gauges[k].norm)).collect();
+            // Below the norm, in it, above it.
+            let side = |k: usize| {
+                let n = d.gauges[k].norm;
+                i8::from(g[k] > n[1]) - i8::from(g[k] < n[0])
+            };
+            let print: Vec<i8> = (0..5).map(side).collect();
             // At the desk every fault leaves its own print.
-            assert!(!seen.contains(&norm), "{bad}: {g:?}");
-            assert!(norm.iter().filter(|x| !**x).count() >= 2, "{g:?}");
-            seen.push(norm);
+            assert!(!seen.contains(&print), "{bad}: {g:?}");
+            assert!(print.iter().filter(|x| **x != 0).count() >= 2, "{g:?}");
+            seen.push(print);
             // The tester: this hatch out of the norm, the others in it.
             hold(&mut w, "tester", None);
             for h in 0..3 {
