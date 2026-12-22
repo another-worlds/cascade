@@ -5,7 +5,7 @@
 //   corridor  out of the approach corridor: the countdown; back in time — nothing; out again — the fine
 //   help      the landing help brings the ship down; the screens turn by themselves
 //   start     the cockpit's power off and on, the quick start, the pips, the speed limit
-//   shots     the carbine on a wall and on the deck: marks, facts, the guards' word
+//   shots     the carbine on the deck, on a tank and on the moon's dust: a mark for every shot, the guards' word
 //   struck    the interceptor's bolts: the shield, the hull, the alarms, what fails
 //
 // Usage: node apps/mvp/tools/route-ship.mjs BUILD_DIR OUT_DIR [--shots=0] [--only=rest,help]
@@ -129,13 +129,20 @@ function installBot() {
       return {top, pips, gain, limit, v: +v.toFixed(2), free, even: S().pips.slice()};
     },
     shots: () => {
-      jump('station-d1-deck');
-      const n0 = K.impacts.marks.length, facts = [];
-      key('Digit2'); M.advance(0.8);
-      const fire = (yaw, pitch, n) => { M.look(yaw, pitch); M.advance(0.1); for (let i = 0; i < n; i++) { M.input({Mouse0: true}); live(0.07); M.input({Mouse0: false}); live(0.25); facts.push(...W.st.facts.filter((f) => f.kind === 'impact').map((f) => f.data)); } };
-      fire(0, -40, 4); fire(148, 1, 4); live(0.8);
-      const mats = [...new Set(facts.map((f) => `${f.on}:${f.mat}`))];
-      return {marks: K.impacts.marks.length - n0, mats, guard: W.st.guard?.state, said: W.st.guard?.said?.a ?? null, shown: K.impacts.S.shown};
+      let seq = 0, shots = 0;
+      const mats = {}, fire = (yaw, pitch, n) => {
+        M.look(yaw, pitch); M.advance(0.1);
+        for (let i = 0; i < n; i++) {
+          M.input({Mouse0: true}); live(0.07); M.input({Mouse0: false}); live(0.3);
+          for (const f of W.st.facts) if (f.seq > seq) { seq = f.seq; if (f.kind === 'shot' && f.data.by === 'player') shots++; if (f.kind === 'impact') { const k = `${f.data.on}:${f.data.mat}`; mats[k] = (mats[k] ?? 0) + 1; } }
+        }
+      };
+      const at = (id) => { jump(id); key('Digit2'); M.advance(1.2); seq = Math.max(0, ...W.st.facts.map((f) => f.seq)); return K.impacts.marks.length; };
+      // The station's deck and tank, then the dust of the moon at the outpost.
+      const n0 = at('station-d1-deck'); fire(0, -40, 4); fire(148, 1, 4); live(0.8);
+      const deck = {marks: K.impacts.marks.length - n0, guard: W.st.guard?.state, said: W.st.guard?.said?.a ?? null};
+      const n1 = at('outpost-entrance'); fire(0, -25, 2); live(0.5);
+      return {shots, ...deck, moon: K.impacts.marks.length - n1, mats, shown: K.impacts.S.shown};
     },
     struck: () => {
       jump('pirate-fight');
@@ -184,7 +191,7 @@ try {
   }
   if (want('shots')) {
     const s = await bot('shots'); await shot('marks-of-the-carbine');
-    P.shots_leave_marks = s.marks >= 8 && s.mats.length > 0 && s.guard !== 'calm' && !!s.said;
+    P.shots_leave_marks = s.shots === 10 && s.marks === 8 && s.moon === 2 && s.mats['wall:metal'] === 8 && Object.keys(s.mats).length > 1 && s.guard !== 'calm' && !!s.said;
   }
   if (want('struck')) {
     const s = await bot('struck'); await shot('struck');
