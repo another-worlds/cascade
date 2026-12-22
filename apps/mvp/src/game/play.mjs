@@ -77,7 +77,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   function frameUp(f) { return qrot(f.q, [0, 1, 0]); }
   function eyeLocal() {
     if (g.anim) return g.anim.eye;
-    if (g.seated) return EYE.slice();
+    if (g.seated) return g.sway ? add(EYE, g.sway.p) : EYE.slice(); // the head gives way to the acceleration (cockpit/controls.mjs)
     if (g.pose) return g.pose.eye;
     return eyeOf(body);
   }
@@ -85,7 +85,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   function eyeWorld() { return g.frame.toSys(eyeLocal()); }
   function lookLocalQ() {
     if (g.anim) return g.anim.q;
-    if (g.seated) return qYawPitch(g.head.yaw, g.head.pitch);
+    if (g.seated) return g.sway ? qmul(g.sway.q, qYawPitch(g.head.yaw, g.head.pitch)) : qYawPitch(g.head.yaw, g.head.pitch);
     if (g.pose) return g.pose.q ? qmul(g.pose.q, qYawPitch(g.head.yaw, g.head.pitch)) : qYawPitch(g.head.yaw, g.head.pitch);
     return qYawPitch(body.yaw, body.pitch);
   }
@@ -565,13 +565,13 @@ export function createGame({core, places, view, devices, settings, params}) {
       if (dist(f.origin, S.pos) > range * 4) continue;
       for (const pad of f.data.pads ?? []) {
         const l = shipLocal(f.toSys(pad.center));
-        blips.push({x: l[0], z: l[2], kind: 'place'});
+        blips.push({x: l[0], y: l[1], z: l[2], kind: 'place'});
       }
     }
     if (S.mode !== MODE.travel) {
       try {
         const rocks = JSON.parse(core.rocks_near(S.pos[0], S.pos[1], S.pos[2], range));
-        for (const r of rocks.slice(0, 30)) { const l = shipLocal(r.center); blips.push({x: l[0], z: l[2], kind: r.marked ? 'beacon' : 'rock'}); }
+        for (const r of rocks.slice(0, 30)) { const l = shipLocal(r.center); blips.push({x: l[0], y: l[1], z: l[2], kind: r.marked ? 'beacon' : 'rock'}); }
       } catch { /* no rocks */ }
     }
     const fwd = qrot(S.q, [0, 0, -1]);

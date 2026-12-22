@@ -140,7 +140,7 @@ function wheel(d) {
   hints.used('Wheel');
   if (nav.wheel(d)) return;
   if (!g.seated && region?.wheel(d)) return;
-  if (!work.wheel(d)) game.cycle(d);
+  if (!work.wheel(d) && !cockpit.wheel(d)) game.cycle(d);
 }
 addEventListener('keydown', (e) => {
   if (!locked) {

@@ -887,18 +887,12 @@ function buildCockpit(st) {
     st.box('graphite', [sx * 0.34, UPPER_DECK + 0.62, sz + 0.02], [0.1, 0.07, 0.48], 0.025);
     st.box('accent', [sx * 0.34, UPPER_DECK + 0.66, sz - 0.2], [0.1, 0.012, 0.06], 0.004);
   }
-  // Side consoles: blocks under the shell's flanks, a stick (right) and a throttle (left).
+  // Side consoles: blocks under the shell's flanks.
   for (const sx of [-1, 1]) {
     st.box('graphite', [sx * 0.66, UPPER_DECK + 0.3, -5.45], [0.36, 0.6, 0.8], 0.05);
     st.box('hull', [sx * 0.66, UPPER_DECK + 0.61, -5.45], [0.3, 0.02, 0.6], 0.008);
   }
-  st.cyl('metal', [0.56, UPPER_DECK + 0.62, -5.58], [0.56, UPPER_DECK + 0.84, -5.62], 0.02, 0.018, 10);
-  st.box('graphite', [0.56, UPPER_DECK + 0.9, -5.64], [0.06, 0.13, 0.07], 0.022, [0.2, 0, 0]);
-  st.box('accent', [0.56, UPPER_DECK + 0.97, -5.67], [0.035, 0.02, 0.03], 0.006);
-  st.box('graphite', [-0.58, UPPER_DECK + 0.66, -5.52], [0.07, 0.06, 0.2], 0.02);
-  st.box('graphite', [-0.58, UPPER_DECK + 0.75, -5.58], [0.09, 0.1, 0.07], 0.025, [0.35, 0, 0]);
-  // Pedals.
-  for (const sx of [-1, 1]) st.box('graphite', [sx * 0.18, UPPER_DECK + 0.1, -6.05], [0.12, 0.04, 0.26], 0.015, [0.5, 0, 0]);
+  // The stick, the throttle and the pedals move: cockpit/controls.mjs.
 }
 
 // ------------------------------------------------------------ screens
