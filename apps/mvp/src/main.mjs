@@ -66,10 +66,10 @@ work.W.region = region;
 g.awaitClick = !FIXED;
 addStairPanels(view.ship);
 // Help, the map and sound (Alex, 2026-12-22): context keys in the cockpit and
-// the wristband nudge when stuck (hints.mjs), the place map with targets for
-// the guide signs (nav.mjs, map.mjs).
+// the wristband nudge when stuck (hints.mjs), the wristband's apps and map
+// with the target the guide signs show (nav.mjs, wrist/).
 const hints = createHints({game, work, view, devices, persist: !FIXED});
-const nav = createNav({game, view, places, devices});
+const nav = createNav({core, game, view, places, devices, work, region, settings});
 game.setNav(nav);
 // The day starts in the apartment (showcase, Alex 2026-12-22): wake on the
 // bed, coffee, the lift down to the street (home.mjs).
@@ -163,7 +163,7 @@ function onPress(code) {
   hints.activity();
   hints.used(code);
   if (code === 'Tab') { wrist.toggle(); game.updateDevices(0, true); return; }
-  // The wristband's map page takes ↑ ↓, E, Enter and the left button (nav.mjs).
+  // While the wristband is up its panel takes the keys it knows (wrist/index.mjs).
   if (nav.press(code)) return;
   if (!g.seated) {
     if (g.pose) { region?.press(code); return; }
