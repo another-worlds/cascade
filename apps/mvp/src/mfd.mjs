@@ -269,7 +269,7 @@ export function drawRoute(ctx, w, h, d = {}) {
     for (const [label, v, active] of phases) {
       const done = clamp01(v) >= 1;
       text(c, label, 16, py + 32, {size: SIZE.small, color: active ? COL.white : COL.dim});
-      bar(c, 112, py + 8, 250, 28, v, done ? COL.green : COL.magenta);
+      bar(c, 124, py + 8, 238, 28, v, done ? COL.green : COL.magenta);
       if (active && label === 'ПРЫЖ' && Number.isFinite(d.eta)) {
         text(c, fmtTime(d.eta), MFD_W - 14, py + 32, {size: SIZE.small, align: 'right'});
       } else {

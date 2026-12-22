@@ -84,7 +84,7 @@ export function createHud({game, view, work, C}) {
       if (v < 0) continue;
       const q = y + (v - value) * unitPx, big = Math.round(v / step) % label === 0;
       V.line(x, q, x + side * (big ? 14 : 8), q, 1.6, w, big ? 0.9 : 0.5);
-      if (big && Math.abs(q - y) > 54) V.text(v >= 10_000 ? `${Math.round(v / 1000)}к` : groups(v), x + side * 20, q - 8, 23, w, -side, 0.78);
+      if (big && (q - y > 58 || q - y < -74)) V.text(v >= 10_000 ? `${Math.round(v / 1000)}к` : groups(v), x + side * 20, q - 8, 23, w, -side, 0.78);
     }
     V.clip(null);
   }
@@ -111,6 +111,7 @@ export function createHud({game, view, work, C}) {
     V.uK.value = 1.12 * C.live * (C.flicker ?? 1);
     V.begin();
     if (!on) { V.end(); return; }
+    V.shade(-X, Y0 + 4, 2 * X, 62, 0.34); // the foot of the glass is smoked: its marks are read over a lit wall too
     const M = C.flight, Y = st.systems, sp = S.speed, at = st.atc;
     const vl = qunrot(S.q, S.vel);
     const travel = S.mode === MODE.travel, landed = S.mode === MODE.landed;
@@ -164,7 +165,7 @@ export function createHud({game, view, work, C}) {
 
     // ---- the way the ship flies
     if (sp > 0.6 && !travel && !landed) {
-      const back = vl[2] > 0, p = hold(aim(back ? vl.map((v) => -v) : vl));
+      const back = vl[2] > 0, p = hold(aim(back ? vl.map((v) => -v) : vl), 226, -84, 122);
       const col = p.out ? amber : green, a = p.out ? 0.75 : 1;
       V.circle(p.x, p.y, 14, 2.4, col, a);
       if (back) { V.line(p.x - 10, p.y - 10, p.x + 10, p.y + 10, 2.2, col, a); V.line(p.x - 10, p.y + 10, p.x + 10, p.y - 10, 2.2, col, a); } else {
@@ -176,7 +177,7 @@ export function createHud({game, view, work, C}) {
     W.hudTarget = false;
     const foe = W.pirates?.list?.find((q) => !['idle', 'destroyed'].includes(q.state));
     if (foe && !travel) {
-      const d = local(foe.pos), far = len(d), p = hold(aim(d)), rate = -dot(sub(foe.vel, S.vel), norm(sub(foe.pos, S.pos)));
+      const d = local(foe.pos), far = len(d), p = hold(aim(d), 240, -84, 164), rate = -dot(sub(foe.vel, S.vel), norm(sub(foe.pos, S.pos)));
       if (p.out) {
         const q = p.ang, x = p.x, y = p.y;
         V.tri(x + 20 * Math.cos(q), y + 20 * Math.sin(q), x + 14 * Math.cos(q + 2.4), y + 14 * Math.sin(q + 2.4), x + 14 * Math.cos(q - 2.4), y + 14 * Math.sin(q - 2.4), red);
@@ -205,8 +206,8 @@ export function createHud({game, view, work, C}) {
     // ---- the quantum drive
     if (g.qtMode || S.mode === MODE.spool || S.mode === MODE.calib || travel) {
       let a = '', k = null, col = magenta;
-      if (S.mode === MODE.spool) { k = S.spool / Math.max(1, S.spoolTotal); a = 'РАЗГОН ПРИВОДА'; } else if (S.mode === MODE.calib) { k = S.calib / 5; a = S.aligned ? 'КАЛИБРОВКА' : 'НАВЕДИТЕ НОС'; if (!S.aligned) col = amber; } else if (travel) { k = S.progress; a = `${groups(S.qtSpeed / 1000)} КМ/С`; } else if (dest) a = 'НОС НА МЕТКУ · B';
-      if (a) { V.shade(-150, -84, 300, k == null ? 34 : 46, 0.42); V.text(a, 0, -72, 26, col, 0); }
+      if (S.mode === MODE.spool) { k = S.spool / Math.max(1, S.spoolTotal); a = 'РАЗГОН ПРИВОДА'; } else if (S.mode === MODE.calib) { k = S.calib / 5; a = S.aligned ? 'КАЛИБРОВКА' : 'НАВЕДИТЕ НОС'; if (!S.aligned) col = amber; } else if (travel) { k = S.progress; a = `${groups(S.qtSpeed / 1000)} КМ/С`; } else if (dest) { a = g.lastReason ? g.lastReason.toUpperCase() : 'НОС НА МЕТКУ · B'; if (g.lastReason) col = amber; }
+      if (a) { const q = Math.max(300, V.width(a, 26) + 24); V.shade(-q / 2, -84, q, k == null ? 34 : 46, 0.42); V.text(a, 0, -72, 26, col, 0); }
       if (k != null) { V.rect(-130, -100 + 18, 260, 8, 1.2, col, 0.9); V.fill(-128.5, -80.5, 257 * clamp(k, 0, 1), 5, col); }
       if (travel && dest) V.text(`${dest.name} · ${fmtDist(dist(dest.pos, S.pos))}`, 0, 118, 26, w, 0);
     }
@@ -299,8 +300,9 @@ export function createHud({game, view, work, C}) {
     const al = C.alerts.top;
     if (al) {
       const col = al.level > 1 ? red : amber, y = 150, q = V.width(al.text, 34) + 34;
-      if (C.alerts.lit(al)) { V.shade(-q / 2, y - 9, q, 44, 0.55); V.rect(-q / 2, y - 9, q, 44, al.level > 1 ? 3 : 2, col); V.text(al.text, 0, y + 1, 34, col, 0); }
-      if (C.alerts.list.length > 1) V.text(`+${C.alerts.list.length - 1}`, q / 2 + 8, y + 2, 24, amber);
+      if (al.old) V.text(al.text, 0, y + 4, 24, col, 0, 0.9);
+      else if (C.alerts.lit(al)) { V.shade(-q / 2, y - 9, q, 44, 0.55); V.rect(-q / 2, y - 9, q, 44, al.level > 1 ? 3 : 2, col); V.text(al.text, 0, y + 1, 34, col, 0); }
+      if (C.alerts.list.length > 1) V.text(`+${C.alerts.list.length - 1}`, (al.old ? V.width(al.text, 24) / 2 : q / 2) + 10, y + 3, 24, amber);
     }
     V.end();
     void dt; void Y; void fmtTime;

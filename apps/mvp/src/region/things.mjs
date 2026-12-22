@@ -693,6 +693,8 @@ function model(kind, d) {
   return m;
 }
 
+/** Another part gives a kind its drawing (labour/carry.mjs), before the first `thingMesh` of it. */
+export const addThing = (kind, build) => { BUILD[kind] = build; };
 /** Kinds this module draws with a model of their own. */
 export const KINDS = Object.keys(BUILD);
 /** Bounding size [w, h, d] of a thing as it lies, m. */

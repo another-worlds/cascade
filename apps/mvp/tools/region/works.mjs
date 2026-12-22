@@ -8,7 +8,7 @@ export function build() {
   const G = 69.3;
   const P = new Place('works', 'Мехцех «Север»', {flat: 170, radius: 166, spawn: [0, 0, 58]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
-  P.pave([-22, -12, 82, 56], [-8, 56, 40, 61], [-8, 61, 14, 70.3], [70, -40, 84, -12]);
+  P.pave([-22, -12, 82, 56], [-8, 49, 40, 61], [-14, 54, 20, 70.3], [70, -40, 84, -5]);
   P.portal('gate_board', 62.3, {x: -2, w: 7.4, side: -1});
 
   P.building('shop', {box: [-22, -62, 70, -12], h: 14, style: 'hall'}, {
@@ -89,6 +89,13 @@ export function build() {
   P.diner('works_diner1', 41, -20, {things: [['cup', 0.4, 0.1], ['ration', -0.3, -0.1]]});
   P.diner('works_diner2', 41, -25.4, {things: [['bottle', 0.1, 0.1]]});
   P.npc('works_eater', 40.6, -19.26, 0, 'sit', 'токарь', 'Свен Аар', {seat: 'works_diner1_3'});
+  // A boarded floor at the tables, green between them and the way through, the clerk's desk.
+  P.deco('zone', {min: [37.2, -28], max: [45, -17.2], fill: 0x8f7050, planks: true, line: 0.07, c: 0xe39a1f});
+  P.solid('plants', [47, 0, -27.4], [47.9, 0.75, -22.6], {id: 'crew_green_1', style: 'plants', crop: 'herbs'});
+  P.solid('plants', [47, 0, -21.4], [47.9, 0.75, -17.4], {id: 'crew_green_2', style: 'plants', crop: 'tomato'});
+  P.table('works_desk', 58, -21.4, [2.4, 1.1], {style: 'desk', things: [['cup', 0.8, 0.2], ['tester', -0.7, 0.1]]});
+  P.seat('works_desk_seat', 58, -20.2, 0, {style: 'operator'});
+  P.seat('works_sofa_1', 57.4, -14.2, 180, {style: 'bench'}); P.seat('works_sofa_2', 58.4, -14.2, 180, {style: 'bench'});
   P.bed('works_bed_1', 68.4, -15.2, 0, {side: -1});
   P.bed('works_bed_2', 68.4, -19.4, 0, {side: -1});
   P.solid('screenwall', [64, 0, -22.4], [69, 2.2, -22.2], {id: 'bunk_screen', style: 'partition'});

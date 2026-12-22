@@ -517,7 +517,7 @@ export function createGame({core, places, view, devices, settings, params}) {
         dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
         edge = true;
       }
-      view.marker.show(mad(EYE, dir, 1.0), EYE, s.aligned && (s.mode === MODE.calib || s.mode === MODE.spool), edge);
+      view.marker.show(mad(eyeLocal(), dir, 1.0), eyeLocal(), s.aligned && (s.mode === MODE.calib || s.mode === MODE.spool), edge);
     } else if (g.seated && wm?.marker) {
       // Mining: the nearest pinged rock on the canopy (as SC's scan markers).
       let dir = norm(qunrot(s.q, sub(wm.marker.center, s.pos)));
@@ -529,7 +529,7 @@ export function createGame({core, places, view, devices, settings, params}) {
         dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
         edge = true;
       }
-      view.marker.show(mad(EYE, dir, 1.0), EYE, ang < 1.5 * D2R, edge);
+      view.marker.show(mad(eyeLocal(), dir, 1.0), eyeLocal(), ang < 1.5 * D2R, edge);
     } else view.marker.hide();
 
     // Speed streaks in quantum travel.

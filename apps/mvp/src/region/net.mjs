@@ -39,7 +39,7 @@ export function createNet(R) {
   function opLine(o) {
     const n = Math.min(o.all, o.all - o.left + 1), G = K.good(o.good);
     const verb = o.why === 'council' ? (o.to === 'store' ? 'Слив воды' : 'Налив воды') : o.why === 'job' && o.to === 'store' ? 'Разгрузка' : o.to === 'yard' ? 'Погрузчик выносит во двор' : VERB[o.why] ?? 'Погрузка';
-    return [`${verb}: ${n} из ${o.all}${o.why === 'council' ? '' : ` · ${G.short}`}`, R.squares((o.all - o.left + o.k) / o.all)];
+    return [`${verb}: ${n} из ${o.all}${o.why === 'council' ? '' : ` · ${G.short}`}`, R.squares(Math.max(0, o.all - o.left + o.k) / o.all)];
   }
 
   return {
@@ -78,7 +78,7 @@ export function createNet(R) {
       R.sfx('ui', {kind: 'ok', gain: 0.6});
     },
     jumps: [
-      {id: 'net-market', label: 'Биржа «Перевала»: 900 кредитов и грузовик в доке', group: 'district', scenario: 'trade', stage: 'market', at: {place: 'hub', terminal: 'hub_market'}},
+      {id: 'net-market', label: 'Биржа для водителей: 900 кредитов и грузовик в доке', group: 'district', scenario: 'trade', stage: 'market', at: {place: 'hub', terminal: 'hub_market_2'}},
       {id: 'net-jobs', label: 'Доска нарядов на «Перевале»', group: 'district', scenario: 'trade', stage: 'market', at: {place: 'hub', terminal: 'hub_jobs'}},
       {id: 'net-docks', label: 'Погрузка: пульт доков «Перевала»', group: 'district', scenario: 'trade', stage: 'market', at: {place: 'hub', terminal: 'hub_docks'}},
       {id: 'net-loader', label: 'Погрузчик у грузовика в доке', group: 'district', scenario: 'trade', stage: 'market', at: {place: 'hub', spot: 'loader_1'}},

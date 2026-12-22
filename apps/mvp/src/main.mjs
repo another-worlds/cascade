@@ -322,6 +322,7 @@ window.__mvp = {
     const eye = game.eyeWorld();
     const d = norm(sub(p, eye));
     if (g.seated) { const l = g.frame.dirToLocal(d); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
+    if (g.pose?.kind === 'kneel') { const l = qunrot(g.pose.q, g.frame.dirToLocal(d)); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
     const l = g.frame.dirToLocal(d);
     if (g.pose) { // a seat, a bed, a knee: the head turns within its limits
       const v = g.pose.q ? qunrot(g.pose.q, l) : l, L = g.pose.limits ?? {yaw: 2, up: 1.2, down: 1.05};

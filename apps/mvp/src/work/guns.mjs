@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import {add, sub, dist, norm, len, qrot, qunrot} from '../game/math.mjs';
 import {MODE} from '../game/frames.mjs';
-import {EYE} from '../ship.mjs';
 import {glowSprite} from '../outpost.mjs';
 
 const MUZZLES = [[-1.9, -0.9, -8.8], [1.9, -0.9, -8.8]];
@@ -186,12 +185,12 @@ export function createGuns(W) {
     G.pip = null;
     pip.visible = false;
     if (g.seated && S.mode === MODE.flight && p0 && dist(p0.pos, S.pos) < 3000) {
-      const eyeSys = add(S.pos, qrot(S.q, EYE));
+      const eye = game.eyeLocal(), eyeSys = add(S.pos, qrot(S.q, eye)); // the head sways: the pip stays on the target
       const lead = leadPoint(eyeSys, S.vel, p0.pos, p0.vel);
       const d = norm(qunrot(S.q, sub(lead, eyeSys)));
       const off = Math.acos(Math.max(-1, Math.min(1, -d[2]))) * 180 / Math.PI;
       if (off < 22) {
-        pip.position.set(EYE[0] + d[0], EYE[1] + d[1], EYE[2] + d[2]);
+        pip.position.set(eye[0] + d[0], eye[1] + d[1], eye[2] + d[2]);
         pip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-d[0], -d[1], -d[2]));
         pip.visible = true;
         pipMat.color.set(off < 5 ? 0xb8fbff : 0x4fb6cc);

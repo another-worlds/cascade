@@ -641,7 +641,20 @@ impl World {
                     up_to(pd.center[1]);
                 }
             }
-            if let Some(y) = top {
+            // The yard covers what is built under it; only its stairs are open.
+            let covered = |y: f64| {
+                let c = |c: &[f64; 4]| l[0] > c[0] && l[0] < c[2] && l[2] > c[1] && l[2] < c[3];
+                if !pl.region || y > -1.0 || pl.cuts.iter().any(c) {
+                    return false;
+                }
+                let r = sub(p, MOON_CENTER);
+                let h = super::super::math::len(r) - R_M;
+                let g = self
+                    .terrain
+                    .surface_height(super::super::terrain::MOON, norm(r));
+                g <= h + step && h - g < l[1] - y
+            };
+            if let Some(y) = top.filter(|y| !covered(*y)) {
                 return Surface {
                     place: pid.clone(),
                     pos: pl.frame.to_system([l[0], y, l[2]]),

@@ -10,6 +10,7 @@ const ARMY = ['ribs', {color: [.150, .175, .150]}], ARMY2 = ['wall', {color: [.1
 export function garrison(B, P) {
   const S = Object.fromEntries(P.spots.map((s) => [s.id, s])), Q = Object.fromEntries(P.solids.map((s) => [s.id, s]));
   const D = P.decor.find((d) => d.id === 'barracks'), porch = P.decor.find((d) => d.id === 'main_lock_porch');
+  B.steps = {bunks: 'wood', mess: 'stone', main_lock: 'grate', '*': 'concrete'};
   B.haze = [0.10, 0.10, 0.095, 0.004]; B.low = [0.085, 0.082, 0.075]; B.sky = [0.03, 0.032, 0.04];
 
   // ----- the walls and the gate
@@ -122,12 +123,15 @@ function tower(B, P, Q) {
   B.box(ARMY2, [-44.4, 12.05, 35.6], [-35.6, 12.3, 44.4], {cut: 0.06, grid: 2});
   for (const [x, z] of [[-42, 38], [-38, 42]]) { B.lamp('warm', [x - 0.5, 12.0, z - 0.08], [x + 0.5, 12.045, z + 0.08], {power: 50, cut: 0}); }
   B.tube(TRIM, [X - 1.4, 12.3, Z], [X - 1.4, 13.6, Z], 0.16, {n: 10, grid: 9});
+  // It turns: the post listens to the whole district.
+  const was = B.cur; B.part('radar', {sun: 1, cast: true, far: true, grid: 1.2, spin: {c: [X - 1.4, 14.3, Z], axis: 'y', v: 0.3}});
   B.at([X - 1.4, 14.3, Z], -150, () => {
     B.sheet('white', 28, 7, (u, v) => { const a = u * Math.PI * 2, r = 1.75 * (1 - v); return [Math.sin(a) * r, Math.cos(a) * r, 0.42 * (1 - v) * (1 - v) * -1]; }, {two: true});
     B.tube(TRIM, [0, 0, 0], [0, 0, 0.5], 0.14, {n: 10});
     for (let i = 0; i < 3; i++) { const a = i * 2.094; B.tube(TRIM, [Math.sin(a) * 1.55, Math.cos(a) * 1.55, -0.34], [0, 0, -1.35], 0.022, {n: 5, caps: false, grid: 9}); }
     B.box('red', [-0.08, -0.08, -1.48], [0.08, 0.08, -1.32], {cut: 0.02});
   }, 24);
+  B.part(was.name);
   B.tube('white', [X + 2.4, 12.3, Z - 1.5], [X + 2.4, 19.5, Z - 1.5], 0.07, {r2: 0.025, n: 8, grid: 9}); for (const y of [14.5, 16.2, 17.8]) { B.tube(TRIM, [X + 1.8, y, Z - 1.5], [X + 3.0, y, Z - 1.5], 0.018, {n: 5}); B.tube(TRIM, [X + 2.4, y + 0.25, Z - 2.0], [X + 2.4, y + 0.25, Z - 1.0], 0.018, {n: 5}); }
   B.nav = []; B.halo([X + 2.4, 19.6, Z - 1.5], RED, 2.2, {k: 0.8});
   for (const [x, z] of [[X + 2.4 - 0.03, Z - 1.5 - 0.03]]) B.box('red', [x, 19.5, z], [x + 0.06, 19.62, z + 0.06], {cut: 0});
@@ -242,7 +246,7 @@ function mess(B, r, P) {
   strip(B, [-31, r.max[1], -26.2], [-15.5, r.max[1], -26.2], {mat: 'warm', w: 0.1, power: 22}); strip(B, [-31, r.max[1], -33.8], [-15.5, r.max[1], -33.8], {mat: 'warm', w: 0.1, power: 22});
   // The kitchen line along the west wall, trays, a board with today's dish.
   B.box(['teal', {tint: 1.5}], [-31.95, FLOOR, -34.4], [-31.2, 0.9, -29.4], {cut: 0.015, grid: 0.4}); B.box('steel', [-32, 0.9, -34.5], [-31.1, 0.94, -29.3], {cut: 0.01, grid: 0.4});
-  for (let i = 0; i < 4; i++) { const z = -33.7 + i * 1.1; B.box('steel', [-31.8, 0.94, z - 0.4], [-31.3, 1.0, z + 0.4], {cut: 0.01}); B.box([['orange', {tint: 0.6}], ['leaf', {tint: 1.6}], ['wood', {tint: 1.2}], ['blanket', {tint: 1}]][i], [-31.76, 0.99, z - 0.36], [-31.34, 1.012, z + 0.36], {cut: 0.02}); }
+  for (let i = 0; i < 4; i++) { const z = -33.7 + i * 1.1; B.steam([-31.55, 1.01, z], {h: 0.42, r: 0.3, n: 7, k: 0.07}); B.box('steel', [-31.8, 0.94, z - 0.4], [-31.3, 1.0, z + 0.4], {cut: 0.01}); B.box([['orange', {tint: 0.6}], ['leaf', {tint: 1.6}], ['wood', {tint: 1.2}], ['blanket', {tint: 1}]][i], [-31.76, 0.99, z - 0.36], [-31.34, 1.012, z + 0.36], {cut: 0.02}); }
   B.box('steel', [-31.95, 1.62, -34.4], [-31.4, 1.66, -29.4], {cut: 0.006, grid: 0.5}); B.lamp('warm', [-31.7, 1.605, -34.2], [-31.6, 1.618, -29.6], {power: 40, cut: 0}); facing(B, [-32, 1.66, -31.9], -90, () => clutter(B, 4.8, 0, 0.4, {seed: 9, kinds: ['tin', 'jar', 'box'], fill: 0.85}));
   B.label('menu', [-31.988, 2.55, -31.9], [1, 0, 0], 2.6, 1.0, {draw: menu, rough: 0.8});
   for (const [x, z, s] of [[-15.2, -25.6, 2], [-31.4, -25.6, 6]]) plant(B, [x, FLOOR, z], {h: 0.9, n: 16, r: 0.16, seed: s, pot: 'white'});

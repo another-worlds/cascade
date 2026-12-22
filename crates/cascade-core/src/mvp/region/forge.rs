@@ -34,7 +34,7 @@ use std::sync::Arc;
 
 /// The debugger's starts of this part.
 pub const STAGES: &[&str] = &[
-    "start", "make", "build", "range", "stand", "truck", "garage",
+    "start", "make", "build", "range", "stand", "truck", "garage", "fit",
 ];
 /// The quality of everything a shop sells.
 pub const SHOP_Q: i64 = 500;
@@ -91,6 +91,8 @@ pub struct Order {
     /// The result, or the weapon in service.
     pub thing: Option<String>,
     pub job: Option<String>,
+    /// Grams of the works' material handed out free for their own job.
+    pub given: BTreeMap<String, i64>,
 }
 
 /// A thing on the test stand.
@@ -656,13 +658,52 @@ impl World {
         if o.phase != "load" {
             return Err("станок уже работал: соберите и заберите".into());
         }
+        // The works' own material stays in the works.
+        let lent = |t: &Thing, good: &str| {
+            t.carried()
+                && t.good.as_deref() == Some(good)
+                && o.job.is_some()
+                && t.module.as_ref().and_then(|m| m["job"].as_str()) == o.job.as_deref()
+        };
+        let mut back = Vec::new();
+        for (good, g) in &o.given {
+            let inside: i64 = o
+                .need
+                .iter()
+                .filter(|n| n.good == *good)
+                .map(|n| n.have - n.own)
+                .sum();
+            let held: Vec<(String, i64)> = self
+                .region
+                .person
+                .things
+                .iter()
+                .filter(|t| lent(t, good))
+                .map(|t| (t.id.clone(), t.g()))
+                .collect();
+            if inside + held.iter().map(|x| x.1).sum::<i64>() < *g {
+                return Err("сначала верните к верстаку материал цеха".into());
+            }
+            back.extend(held.into_iter().map(|(id, g)| (id, good.clone(), g)));
+        }
+        for (id, good, g) in back {
+            self.thing_gone(&id, "назад на полку");
+            self.forge_in(&good, g, "отмена наряда");
+        }
         for n in &o.need {
             let g = d.stock.get(&n.good).map_or(6000, |s| s.g).max(1);
             let q = if n.have > 0 { n.qg / n.have } else { SHOP_Q };
-            let mut left = n.have;
-            while left > 0 {
-                self.forge_ingot(&n.good, g.min(left), q, n.own > 0, &n.vein);
-                left -= g;
+            let mut works = n.have - n.own;
+            if o.given.contains_key(&n.good) {
+                self.forge_in(&n.good, works, "отмена наряда");
+                works = 0;
+            }
+            for (mut left, own) in [(n.own, true), (works, false)] {
+                while left > 0 {
+                    let vein = if own { n.vein.as_str() } else { "" };
+                    self.forge_ingot(&n.good, g.min(left), q, own, vein);
+                    left -= g;
+                }
             }
         }
         for p in &o.parts {
@@ -695,24 +736,15 @@ impl World {
         id
     }
 
-    /// The works give the material of their own job: what the machine still
-    /// waits for, less what is already in the hands.
+    /// The works give the material of their own job, once: what the order
+    /// needs less the player's own.
     fn forge_free(&self, good: &str) -> bool {
-        let Some(o) = self.region.forge.order.as_ref().filter(|o| o.job.is_some()) else {
-            return false;
-        };
-        let inhand: i64 = self
-            .region
-            .person
-            .things
-            .iter()
-            .filter(|t| t.carried() && t.kind == "ingot" && t.good.as_deref() == Some(good))
-            .map(Thing::g)
-            .sum();
-        o.phase == "load"
-            && o.need
-                .iter()
-                .any(|n| n.good == good && n.have + inhand < n.g)
+        self.region.forge.order.as_ref().is_some_and(|o| {
+            let given = o.given.get(good).copied().unwrap_or(0);
+            o.job.is_some()
+                && o.phase == "load"
+                && o.need.iter().any(|n| n.good == good && given + n.own < n.g)
+        })
     }
 
     /// `forge_buy {good}`: one piece from the shelf by the machine; free for
@@ -722,7 +754,8 @@ impl World {
         let d = self.fdata();
         let good = a["good"].as_str().ok_or("нет good")?;
         let s = d.stock.get(good).ok_or("этого на полке нет")?;
-        let price = match self.forge_free(good) {
+        let free = self.forge_free(good);
+        let price = match free {
             true => 0,
             false => self.forge_piece_price(good),
         };
@@ -735,6 +768,21 @@ impl World {
             self.pay_node(&d.node, price, &s.name.to_lowercase())?;
         }
         let id = self.forge_ingot(good, s.g, SHOP_Q, false, "");
+        if free {
+            let o = self.order_mut()?;
+            *o.given.entry(good.into()).or_insert(0) += s.g;
+            let job = o.job.clone();
+            if let Some(m) = self
+                .region
+                .person
+                .things
+                .iter_mut()
+                .find(|t| t.id == id)
+                .and_then(|t| t.module.as_mut())
+            {
+                m["job"] = json!(job);
+            }
+        }
         Ok(json!({"thing": id, "price": price}))
     }
 
@@ -1323,19 +1371,25 @@ impl World {
         Ok(json!({"slot": def.slot}))
     }
 
-    /// What a part of plain quality costs from the works' shelf: the good it
-    /// is made of, its grams, credits.
-    fn forge_spare_price(&self, id: &str) -> Option<(String, i64, i64)> {
+    /// What a part of plain quality costs from the works' shelf: the goods it
+    /// is made of in grams, credits.
+    fn forge_spare_price(&self, id: &str) -> Option<(Vec<(String, i64)>, i64)> {
         let d = &self.region.forge.data;
         let p = d.parts.get(id)?;
+        let mut of = Vec::new();
+        let mut price = 0;
         if let Some(r) = &p.ready {
-            return Some((r.good.clone(), r.g, self.forge_price(&r.good, r.price)));
+            of.push((r.good.clone(), r.g));
+            price += self.forge_price(&r.good, r.price);
         }
-        let m = p.make.as_ref()?;
-        let piece = d.stock.get(&m.good).map_or(6000, |s| s.g).max(1);
-        // The material and the machine's hour.
-        let price = (self.forge_piece_price(&m.good) * m.g * 3 / 2 + piece / 2) / piece;
-        Some((m.good.clone(), p.g, price.max(1)))
+        if let Some(m) = &p.make {
+            let left = p.g - of.iter().map(|x| x.1).sum::<i64>();
+            of.push((m.good.clone(), left));
+            // The material and the machine's hour.
+            let piece = d.stock.get(&m.good).map_or(6000, |s| s.g).max(1);
+            price += (self.forge_piece_price(&m.good) * m.g * 3 / 2 + piece / 2) / piece;
+        }
+        (!of.is_empty()).then_some((of, price.max(1)))
     }
 
     /// `forge_spare {part}`: a ready part down the chute for a free slot of
@@ -1363,12 +1417,14 @@ impl World {
         if o.parts.iter().any(|p| p.slot == def.slot) {
             return Err("место занято: сначала снимите старый узел".into());
         }
-        let (good, g, price) = self.forge_spare_price(&id).ok_or("такой детали нет")?;
+        let (of, price) = self.forge_spare_price(&id).ok_or("такой детали нет")?;
         let have = *self.econ.accounts.get("player").unwrap_or(&0);
         if have < price {
             return Err(format!("узел стоит {price} кр, у вас {have} кр"));
         }
-        self.forge_out(&good, g, "узел с полки")?;
+        for (good, g) in &of {
+            self.forge_out(good, *g, "узел с полки")?;
+        }
         self.pay_node(&d.node, price, &def.name.to_lowercase())?;
         self.order_mut()?.parts.push(Part {
             id: id.clone(),
@@ -1887,7 +1943,7 @@ impl World {
         let spares: Value = if f.order.as_ref().is_some_and(|o| o.kind == "service") {
             d.parts
                 .keys()
-                .filter_map(|id| Some((id.clone(), json!(self.forge_spare_price(id)?.2))))
+                .filter_map(|id| Some((id.clone(), json!(self.forge_spare_price(id)?.1))))
                 .collect::<serde_json::Map<_, _>>()
                 .into()
         } else {
@@ -1989,6 +2045,16 @@ impl World {
                     self.forge_strap(&t);
                     self.thing_move(&t.id, TLoc::Sling);
                 }
+            }
+            // A ready governor in the hands, the own rover in the yard.
+            "fit" => {
+                self.forge_give(1);
+                self.forge_quick("governor", json!({}), true);
+                let made = self.region.forge.order.take().and_then(|o| o.thing);
+                if let Some(id) = made {
+                    self.thing_give(&id);
+                }
+                return Some(self.repair_setup(stage));
             }
             "truck" | "garage" => return Some(self.repair_setup(stage)),
             _ => return None,
