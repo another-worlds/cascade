@@ -204,6 +204,7 @@ void main() {
   const dir = new THREE.Vector3(), fwd = new THREE.Vector3(0, 0, -1), st = {k: 0, lever: 0, mend: 0, crank: 0, fan: 0, off: 0};
   W.coreT = () => R.st.t + (g.t - R.stT);
   W.lightAt = lightAt;
+  W.beamAt = () => lightAt(W.coreT());
   W.step = (dt, near) => {
     root.visible = near;
     if (!near) return;
