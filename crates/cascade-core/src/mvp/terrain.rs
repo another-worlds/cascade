@@ -477,7 +477,13 @@ impl Terrain {
                 let d = (x * x + z * z).sqrt();
                 let t = 1.0 - smoothstep(fl.radius, fl.radius + fl.blend.max(1.0), d);
                 if t > 0.0 {
-                    h = lerp(h, fl.height, t);
+                    let level = if fl.plane {
+                        let c = dot(dir, f.centre_dir).max((fl.radius / R_M).cos());
+                        (R_M + fl.height) / c - R_M
+                    } else {
+                        fl.height
+                    };
+                    h = lerp(h, level, t);
                     if t > 0.5 {
                         ice = false;
                     }

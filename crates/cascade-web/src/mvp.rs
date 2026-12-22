@@ -118,7 +118,7 @@
 //! | 10, 11, 12, 13 | travel of the springs at the first four wheels, m (+ up, into the body) |
 //! | 14 | energy, 0..100 |
 //! | 15 | hull, 0..1 |
-//! | 16 | flags: 1 motor on, 2 lights, 4 braking, 8 destroyed, 16 the player drives, 32 on a road, 64 siren, 128 locked, 256 wheels slip |
+//! | 16 | flags: 1 motor on, 2 lights, 4 braking, 8 destroyed, 16 the player drives, 32 on a road, 64 siren, 128 locked, 256 wheels slip, 512 out of the world, 1024 in the air, 2048 horn |
 //! | 17, 18 | turret yaw (+ left) and pitch, rad |
 //! | 19 | driver: 0 nobody, 1 an NPC, 2 the player |
 //! | 20 | crates aboard |
@@ -247,7 +247,8 @@ impl MvpWorld {
     }
 
     /// The driver's input: throttle −1..1, steer −1..1 (+ right), brake 0..1,
-    /// boost 0 or 1, turret yaw and pitch (radians).
+    /// boost 0 or 1, turret yaw and pitch (radians), hand brake 0 or 1, the
+    /// gunner's trigger 0 or 1.
     pub fn drive(&mut self, input: &[f64]) {
         self.0.drive(input);
     }

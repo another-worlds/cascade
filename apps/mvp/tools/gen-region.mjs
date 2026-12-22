@@ -48,6 +48,8 @@ const old = existsSync(OUT) ? read(OUT) : {version: 1};
 const geo = createGeo(BASE.settlement.frame);
 const only = arg('only') ? String(arg('only')).split(',') : null;
 
+/** The ground lies this much under a place's floors (y = 0), so that it never shows through them. */
+const SINK = 0.06;
 const ORDER = ['settlement', 'hub', 'icework', 'smelter', 'works', 'farm', 'outpost', 'camp', 'garrison', 'prison', 'raiders', 'hostel', 'garage', 'relay'];
 
 // ----- the natural ground
@@ -105,7 +107,11 @@ for (const id of ORDER) {
   if (touch.length) throw new Error(`${id}:\n  ${touch.slice(0, 20).join('\n  ')}`);
   checkPlace(P, {flat: P.walkable ?? n.flat ?? P.flat, roads: roadsOf(n), sizes, extraSolids: extra});
   const lists = {pads: P.pads, solids: P.solids, floors: P.floors, terminals: P.terminals, rooms: P.rooms, zones: P.zones, spots: P.spots, decor: P.decor, ...(P.cuts.length ? {cuts: P.cuts} : {})};
-  if (exists) { out[id] = {...(P.extra ?? {}), ...Object.fromEntries(Object.entries(lists).filter(([, v]) => v.length))}; continue; }
+  if (exists) {
+    // `r` marks what is ours: src/region/places.mjs draws it, not the old builder.
+    out[id] = {...(P.extra?.(BASE[id]) ?? {}), ...Object.fromEntries(Object.entries(lists).filter(([, v]) => v.length).map(([k, v]) => [k, ['spots', 'zones'].includes(k) ? v : v.map((o) => ({...o, r: 1}))]))};
+    continue;
+  }
   const at = `${n.pos.join(' ')} ${n.flat}`, was = old[id];
   let h = onBase ? BASE[n.node].ground : null;
   if (h === null) {
@@ -115,10 +121,11 @@ for (const id of ORDER) {
   }
   out[id] = {
     name: n.name, region: true, ...(n.node ? {node: n.node} : {}),
-    frame: roundFrame(geo.frameAt(n.pos[0], n.pos[1], h, n.yaw ?? 0)),
+    // On the settlement's ground a place lies in the settlement's own plane, or its floors would not meet the field's.
+    frame: roundFrame(onBase ? geo.planeAt(n.pos[0], n.pos[1], n.yaw ?? 0) : geo.frameAt(n.pos[0], n.pos[1], h, n.yaw ?? 0)),
     gravity: 1.62, spawn: v2(P.spawn), ground: h, ground_at: at, radius: P.radius,
-    ...(n.flat ? {flatten: {radius: n.flat, blend: P.blend ?? Math.max(220, n.flat * 1.7), height: h}} : {}),
-    ...(P.extra ?? {}), ...lists,
+    ...(n.flat ? {flatten: {radius: n.flat, blend: P.blend ?? Math.max(220, n.flat * 1.7), height: Math.round((h - SINK) * 1000) / 1000, plane: true}} : {}),
+    ...lists,
   };
 }
 
