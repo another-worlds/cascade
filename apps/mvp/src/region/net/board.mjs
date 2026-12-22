@@ -7,7 +7,7 @@
 //     status: 'open'|'taken'|'done'|'failed', steps?, act: {kind, …},
 //     button?, drop?: {kind, …}}]
 // `node` is a node's id or a subplace's.
-import {COL, icon, goodIcon, credits, groups, metres, span, crates, cap1, DANGER, DANGER_COL} from './kit.mjs';
+import {COL, icon, goodIcon, credits, groups, metres, span, cap1, DANGER, DANGER_COL} from './kit.mjs';
 
 const PARTS = ['labour', 'shift', 'squads', 'forge', 'law', 'prison', 'person'];
 const LX = 24, TOP = 122, LW = 596, ROW = 112, DX = 636, DW = 620, PX = 664, PW = 564;
@@ -131,4 +131,3 @@ export function boardPage(R, K) {
     },
   };
 }
-void crates;

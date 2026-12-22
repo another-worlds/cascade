@@ -12,14 +12,14 @@ use super::super::super::World;
 use super::super::super::economy::{ItemKind, Loc, Res, SCU};
 use super::super::super::math::{V3, dist, mad};
 use super::super::super::noise::{hash3, unit};
-use super::{Haul, Net, TAKEN, U, gap};
+use super::{Haul, LEAD_S, LEAD_TANK_S, Net, TAKEN, U, gap};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
 /// A hand reaches a terminal from this far, metres.
 const REACH: f64 = 2.8;
 /// A loader moves the player's crate in this many seconds.
-const CRATE_S: f64 = 3.0;
+const CRATE_S: f64 = 4.0;
 /// The loader's fee for a bought crate, credits.
 pub const FEE: i64 = 2;
 /// The player's vehicle is in a dock when its middle is this close, metres.
@@ -425,6 +425,11 @@ impl World {
     // ----- the loaders -----
 
     fn trade_op(&mut self, mut o: Op) {
+        if o.from == At::Store {
+            // The crates come out of the store first.
+            let tank = o.good == self.region.net.water;
+            o.k = -if tank { LEAD_TANK_S } else { LEAD_S } / CRATE_S;
+        }
         let t = &mut self.region.net.trade;
         t.next += 1;
         o.id = t.next;
@@ -491,7 +496,7 @@ impl World {
         }
         let was = o.k;
         o.k += dt / CRATE_S;
-        if was == 0.0 {
+        if was <= 0.0 && o.k > 0.0 {
             // Where this crate goes.
             match o.to {
                 At::Car => match o.car.and_then(|c| self.trade_cell(c)) {
@@ -1857,7 +1862,7 @@ impl World {
                 "car": o.car.map(|c| self.region.fleet.cars[c].id.clone()),
                 "from": o.from.id(), "to": o.to.id(), "good": good, "cell": cell,
                 "spot": o.spot, "item": o.items.first(), "holds": o.holds,
-                "k": (o.k * 100.0).round() / 100.0, "left": o.left, "all": o.all,
+                "k": (o.k * 100.0).round() / 100.0, "crate_s": CRATE_S, "left": o.left, "all": o.all,
                 "why": match o.why {
                     Why::Buy => "buy", Why::Sell => "sell", Why::Job => "job",
                     Why::Council => "council", Why::Shift => "shift", Why::Return => "return",
