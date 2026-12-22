@@ -35,7 +35,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
     uGlass: {value: new THREE.Vector4(band.size[0], band.size[1], band.size[2], 0)}, uRect: {value: new THREE.Vector4(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h)}, uOn: {value: 1}, uMap: {value: null},
   };
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
-  let tex = new THREE.CanvasTexture(canvas), painted = '', filled = false;
+  let tex = new THREE.CanvasTexture(canvas), painted = 0, filled = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   uniforms.uMap.value = tex;
 
@@ -105,17 +105,18 @@ export function createVolume({band, relief, rect, boxes = []}) {
   /** The ground's middle height round a point: it moves softly under the camera. */
   function middle(x, z) { let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) s += height(x + i * 260, z + j * 260); return s / 25; }
 
-  const cam = {yaw: -0.42, pitch: 0.66}, now = {cx: 0, cz: 0, k: 0.1, h0: 0, cy: 1, sy: 0, cp: 0, sp: 1, high: 0, mx: 0, my: 0};
+  const cam = {yaw: 0.6, pitch: 0.8}, now = {cx: 0, cz: 0, k: 0.1, h0: 0, cy: 1, sy: 0, cp: 0, sp: 1, high: 0, mx: 0, my: 0};
   return {
     group, cam,
     /** Can it be shown: are the heights there? */
     get ready() { return fill(); },
-    /** The camera of this drawing: the flat map's own, and how far it leans, 0…1. */
+    /** The camera for `px` and `inv`: the flat map's own, and how far it leans, 0…1. The meshes take it with `commit`. */
     aim(cx, cz, k, tilt) {
       const e = tilt * tilt * (3 - 2 * tilt), yaw = cam.yaw * e, pitch = Math.PI / 2 + (cam.pitch - Math.PI / 2) * e;
       Object.assign(now, {cx, cz, k, h0: middle(cx, cz), cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), high: HIGH * e, mx: rect.x + rect.w / 2, my: rect.y + rect.h * (0.5 + 0.05 * e)});
-      uniforms.uAt.value.set(cx, now.h0, cz, k); uniforms.uTurn.value.set(now.cy, now.sy, now.cp, now.sp); uniforms.uMid.value.set(now.mx, now.my, FOCUS); uniforms.uHigh.value = now.high;
     },
+    /** The meshes stand as the camera does now: called with each drawing of the canvas, so the two never part. */
+    commit() { uniforms.uAt.value.set(now.cx, now.h0, now.cz, now.k); uniforms.uTurn.value.set(now.cy, now.sy, now.cp, now.sp); uniforms.uMid.value.set(now.mx, now.my, FOCUS); uniforms.uHigh.value = now.high; },
     /** A district point → canvas units, `up` metres over the ground. */
     px(x, z, up = 0) {
       const dx = x - now.cx, dz = z - now.cz, y = (height(x, z) + up - now.h0) * now.high, a = dx * now.cy + dz * now.sy, b = dz * now.cy - dx * now.sy;
@@ -132,17 +133,17 @@ export function createVolume({band, relief, rect, boxes = []}) {
     /** The turn of the view, for the compass. */
     get yaw() { return Math.atan2(now.sy, now.cy); },
     turn(dx, dy) { cam.yaw += dx; cam.pitch = Math.max(0.40, Math.min(1.25, cam.pitch + dy)); },
-    /** The ground's picture, painted again when the relief got better. */
+    /** The ground's picture, painted again when the relief got better; true when it was. */
     paint() {
-      const key = String(relief.version);
-      if (key === painted) return;
-      painted = key;
+      if (relief.version === painted) return false;
+      painted = relief.version;
       if (canvas.width !== TEX) { canvas.width = TEX; canvas.height = Math.round(TEX * H / W); tex.dispose(); tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; uniforms.uMap.value = tex; }
       const c = canvas.getContext('2d'), k = TEX / W;
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0a171e'; c.fillRect(0, 0, canvas.width, canvas.height);
       c.setTransform(k, 0, 0, k, -EXTENT.x0 * k, -EXTENT.z0 * k);
       relief.draw(c, k);
       tex.needsUpdate = true;
+      return true;
     },
     show(on) { group.visible = on > 0.01; uniforms.uOn.value = on; },
   };
