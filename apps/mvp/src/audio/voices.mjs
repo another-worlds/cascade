@@ -212,8 +212,8 @@ export const VOICES = {
     k.chain(k.noise('brown'), k.filt('lowpass', 95), k.gain(0.7), g);
     return {sources: k.sources, set(p, t, last) { ramp(bp.frequency, 180 + 260 * (p.k ?? 0), t, 0.15, last, 'bp'); }};
   }},
-  /** Manoeuvring thrusters: a hiss with the rotation and strafe input. */
-  rcs: {bus: 'sfx', make(E, g) {
+  /** Manoeuvring thrusters: a hiss with the rotation and strafe input, from the side of the jet that works. */
+  rcs: {bus: 'sfx', spatial: true, make(E, g) {
     const k = kit(E);
     k.chain(k.noise('white'), k.filt('highpass', 1600), k.filt('bandpass', 3400, 0.7), k.gain(0.7), g);
     k.chain(k.noise('pink'), k.filt('bandpass', 700, 1), k.gain(0.25), g);
