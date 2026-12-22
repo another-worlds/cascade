@@ -42,15 +42,15 @@ export function marketPage(R, K) {
     if (p.sign) ui.text(p.sign, PX + p.w + 14, y1 - 4, 34, p.col);
     ui.text(p.sign ? `Цена, обычно ${groups(r.G.base)}` : 'Цена как обычно', PX, y1 - 56, 30, COL.dim, {weight: 500, max: 350});
     ui.text('Склад', PX + 372, y1 - 56, 30, COL.dim, {weight: 500});
-    K.stock(ui, r.have, r.cap, PX + 372, y1 - 6, 108, 16, 32);
+    K.stock(ui, r.have, r.cap, PX + 372, y1 - 6, 88, 16, 30);
     // Where to carry it: the price there, the best batch and what it brings in all.
-    const y2 = y1 + 40, C = [PX + 312, PX + 418, PX + 494];
+    const y2 = y1 + 40, C = [PX + 312, PX + 408, PX + 464];
     ui.line([[PX, y2 - 18], [PX + PW, y2 - 18]], COL.line, 2);
     ui.text(!r.to.length ? 'Сейчас этот товар никому не нужен' : r.to[0].gain > 0 ? 'Куда везти' : 'Везти невыгодно', PX, y2 + 20, 30, COL.dim, {weight: 500});
     if (r.to.length) [['там', C[1]], ['ящ.', C[2]], ['выгода', PX + PW]].forEach(([q, x]) => ui.text(q, x, y2 + 20, 30, COL.dim, {align: 'right', weight: 500}));
     r.to.forEach((b, i) => {
       const y = y2 + 66 + i * 48, way = K.way(node.id, b.node);
-      ui.text(K.short(b.node), PX, y, 35, COL.text, {weight: 650, max: 196});
+      ui.text(K.short(b.node), PX, y, 34, COL.text, {weight: 650, max: 222});
       ui.text(metres(way?.len), C[0], y, 30, DANGER_COL[way?.danger] ?? COL.dim, {align: 'right', weight: 500});
       ui.text(groups(b.buy), C[1], y, 36, COL.text, {align: 'right', weight: 650});
       ui.text(b.n ? `${b.n}` : '—', C[2], y, 36, b.n ? COL.text : COL.faint, {align: 'right', weight: 650});
