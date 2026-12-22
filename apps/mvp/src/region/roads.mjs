@@ -318,7 +318,8 @@ export function createRoads(R) {
   }
 
   let near = null, nearT = -1;
-  return Object.assign(self, {
+  // (descriptors: Object.assign would freeze the getters at their first value)
+  return Object.defineProperties(self, Object.getOwnPropertyDescriptors({
     pointAt, closest, lens,
     len: (i) => lens[i][lens[i].length - 1],
     /** The nearest road to a district point: {i, road, s, d (to its middle), side, edge}. */
@@ -351,5 +352,5 @@ export function createRoads(R) {
       out.push({id: 'road-sign', label: 'Главный тракт: указатель у посёлка', group: 'roads', at: {xz: at(48, 3), look: [...at(66, 7), 2.4]}});
       return out;
     },
-  });
+  }));
 }
