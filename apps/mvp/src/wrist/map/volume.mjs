@@ -56,10 +56,12 @@ export function createVolume({band, relief, rect, boxes = []}) {
   for (let z = 0, i = 0; z < NZ - 1; z++) for (let x = 0; x < NX - 1; x++, i += 6) { const a = z * NX + x; idx.set([a, a + NX, a + 1, a + 1, a + NX, a + NX + 1], i); }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const ground = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    uniforms, vertexShader: `${VIEW} varying vec2 vU; void main() { vU = uv; gl_Position = onGlass(position); }`,
-    fragmentShader: /* glsl */`uniform sampler2D uMap; varying vec2 vU; ${CUT}
-      void main() { cut(); vec2 e = min(vU, 1.0 - vU) * vec2(${W}.0, ${H}.0);
-        gl_FragColor = vec4(mist(texture2D(uMap, vU).rgb), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
+    uniforms, vertexShader: `${VIEW} varying vec2 vU, vP; void main() { vU = uv; vP = position.xz / 1000.0; gl_Position = onGlass(position); }`,
+    // The painted relief and a thin grid of one kilometre: the model's scale.
+    fragmentShader: /* glsl */`uniform sampler2D uMap; varying vec2 vU, vP; ${CUT}
+      void main() { cut(); vec2 e = min(vU, 1.0 - vU) * vec2(${W}.0, ${H}.0), q = abs(fract(vP - 0.5) - 0.5) / fwidth(vP);
+        float grid = 1.0 - smoothstep(0.4, 1.4, min(q.x, q.y));
+        gl_FragColor = vec4(mist(texture2D(uMap, vU).rgb + vec3(0.03, 0.13, 0.17) * grid), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
         #include <colorspace_fragment>
         gl_FragDepth = clamp(vD, 0.0, 0.999); }`,
     transparent: true, depthWrite: true, side: THREE.DoubleSide,

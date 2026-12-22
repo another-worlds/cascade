@@ -764,11 +764,16 @@ export function createMapApp(X) {
       }
     }
     if (s !== 'system' && !tilted()) {
-      const L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * view.k > 92) ?? 5000, w = L * view.k;
+      const L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * view.k > 60) ?? 5000, w = L * view.k;
       const x1 = RECT.x + RECT.w - 26, y = RECT.y + RECT.h - 24;
       ui.rect(x1 - w - 14, y - 44, w + 28, 56, GLASS, 9);
       ui.line([[x1 - w, y - 8], [x1 - w, y], [x1, y], [x1, y - 8]], C.soft, 2.4);
       ui.text(fmt(L), x1 - w / 2, y - 12, T.xs, C.soft, {align: 'center', weight: 600});
+    } else if (tilted()) { // a square of the model's grid
+      const c = ui.ctx, x = RECT.x + RECT.w - 146, y = RECT.y + RECT.h - 64;
+      ui.rect(x, y, 130, 48, GLASS, 9);
+      c.strokeStyle = C.cyan; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 28, y + 14); c.lineTo(x + 52, y + 14); c.lineTo(x + 44, y + 34); c.lineTo(x + 14, y + 34); c.closePath(); c.stroke();
+      ui.text('1 км', x + 116, y + 34, T.xs, C.soft, {align: 'right', weight: 600});
     }
   }
   /** What the band leads to now, on the map. */
@@ -962,7 +967,7 @@ export function createMapApp(X) {
     occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + (sc === 'district' ? (tilted() ? 300 : 242) : 188)]];
     if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + (m.route?.choice && sc === 'district' ? 198 : 140)]);
     if (sc === 'district') occ.push([RECT.x, B1 - (layer === 'stock' ? 136 : 74), RECT.x + 800, B1]);
-    if (sc !== 'system' && !tilted()) occ.push([R1 - 190, B1 - 62, R1, B1]);
+    if (sc !== 'system') occ.push([R1 - (tilted() ? 160 : 190), B1 - 74, R1, B1]);
     covers = occ.slice();
     if (tilted()) c.clearRect(RECT.x, RECT.y, RECT.w, RECT.h); // the model is under the glass
     c.save(); c.beginPath(); c.rect(RECT.x, RECT.y, RECT.w, RECT.h); c.clip();
