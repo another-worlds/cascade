@@ -365,6 +365,8 @@ pub struct Man {
     pub fresh: f64,
     /// Seconds his cover has not covered him.
     pub bare: f64,
+    /// Gave up and handed his gun over.
+    pub disarmed: bool,
     /// The seat he came in.
     pub home: Option<usize>,
 }
@@ -1179,7 +1181,7 @@ impl World {
                             "x": round1(m.at[0]), "z": round1(m.at[1])})
                     })
                     .collect();
-                json!({"id": g.id, "side": g.side.key(), "kind": g.what, "hostile": g.hostile,
+                json!({"id": g.id, "n": g.n, "side": g.side.key(), "kind": g.what, "hostile": g.hostile,
                     "car": g.car.map(|i| self.region.fleet.cars[i].id.clone()),
                     "x": round1(xz[0]), "z": round1(xz[1]), "state": g.state,
                     "alive": g.alive(), "members": men})
@@ -1220,7 +1222,8 @@ impl World {
                 let aims = matches!(m.phase, Phase::Aim | Phase::Burst);
                 let flags = f64::from(u8::from(aims))
                     + if self.t - m.hit_t < 0.15 { 2.0 } else { 0.0 }
-                    + if m.crate_of.is_some() { 4.0 } else { 0.0 };
+                    + if m.crate_of.is_some() { 4.0 } else { 0.0 }
+                    + if m.disarmed { 8.0 } else { 0.0 };
                 out.extend_from_slice(&[
                     m.yaw,
                     m.pitch,
