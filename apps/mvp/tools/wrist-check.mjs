@@ -17,7 +17,9 @@
 // Usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]
 // Prints the results, writes OUT_DIR/wrist-check.json, exits 1 on a failure.
 //   --node: without a browser (tools/node-page.mjs), in a minute: the player's
-//   steps and every page drawn once; nothing is measured and no pictures.
+//   steps and every page drawn once, no pictures and no contrast.
+//   --widths=FILE with --node: the font's advance widths, {weight: {letter: em}},
+//   then the fields and the sizes are measured too.
 // Environment: PLAYWRIGHT, CHROME, GPU (tools/browser.mjs).
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -29,6 +31,7 @@ import {mockState} from '../src/wrist/mock.mjs';
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
 if (!build || !outDir) { console.error('usage: node tools/wrist-check.mjs BUILD_DIR OUT_DIR [--shots=0] [--node]'); process.exit(2); }
+const WIDTHS = args.find((a) => a.startsWith('--widths='))?.slice(9) ?? null;
 const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
 const MIN_PX = 22, MIN_CONTRAST = 4.5, LARGE_PX = 30, LARGE_CONTRAST = 3, W = 1920, H = 1080;
 await mkdir(outDir, {recursive: true});
@@ -59,11 +62,11 @@ function setup([MIN, CONTRAST, LARGE, LARGE_C]) {
     run(s) { M.advance(s); M.settle(1); },
     open(jump) { if (jump) { M.debug.jump(jump); M.advance(0.2); } if (!w.open) T.key('Tab'); T.run(0.5); return w.open; },
     /** Everything written on the open page: does it fit, does it read. */
-    texts() {
+    texts(pixels = true) {
       w.panel.ui.audit = []; w.redraw(); M.settle(1);
       const list = w.panel.ui.audit; w.panel.ui.audit = null;
       const cv = M.view.renderer.domElement;
-      M.settle(1); sx.drawImage(cv, 0, 0, shot.width, shot.height);
+      if (pixels) { M.settle(1); sx.drawImage(cv, 0, 0, shot.width, shot.height); }
       const out = {n: 0, minPx: 1e9, minAt: '', minC: 1e9, minCAt: '', bad: [], cut: []}, boxes = [];
       for (const t of list) {
         if (!t.s.trim()) continue;
@@ -82,7 +85,7 @@ function setup([MIN, CONTRAST, LARGE, LARGE_C]) {
         // The contrast on the finished frame: the ground is the box's middle brightness, the letters its far end.
         const c = [[t.x0, top], [t.x1, top], [t.x0, t.y], [t.x1, t.y]].map((p) => w.band.project(p[0], p[1], M.view.camera, shot.width, shot.height));
         const x0 = Math.max(0, Math.floor(Math.min(...c.map((p) => p[0])))), x1 = Math.min(shot.width, Math.ceil(Math.max(...c.map((p) => p[0])))), y0 = Math.max(0, Math.floor(Math.min(...c.map((p) => p[1])))), y1 = Math.min(shot.height, Math.ceil(Math.max(...c.map((p) => p[1]))));
-        if (x1 - x0 > 3 && y1 - y0 > 3) {
+        if (pixels && x1 - x0 > 3 && y1 - y0 > 3) {
           const d = sx.getImageData(x0, y0, x1 - x0, y1 - y0).data, L = new Float64Array(d.length / 4);
           for (let i = 0; i < L.length; i++) L[i] = 0.2126 * lin[d[i * 4]] + 0.7152 * lin[d[i * 4 + 1]] + 0.0722 * lin[d[i * 4 + 2]];
           L.sort();
@@ -292,6 +295,16 @@ function money() {
   return out;
   function has(id) { return !!w.find(id); }
 }
+/** In the page without a browser: measure the letters of the band by the font's own widths. */
+function ruler(widths) {
+  const c = window.__wc.w.panel.ui.ctx, all = Object.keys(widths).map(Number);
+  c.measureText = (s) => {
+    const m = /(?:(\d+)\s+)?([\d.]+)px/.exec(c.font), weight = Number(m[1] ?? 400), t = widths[all.reduce((a, b) => (Math.abs(b - weight) < Math.abs(a - weight) ? b : a))];
+    let em = 0;
+    for (const ch of String(s)) em += t[ch] ?? 0.85;
+    return {width: em * Number(m[2])};
+  };
+}
 /** Redraws a second on a page, live, in real time. */
 async function rate(page) {
   const {M, w, key} = window.__wc;
@@ -331,8 +344,9 @@ try {
     await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 180_000});
   }
   await page.evaluate(setup, [MIN_PX, MIN_CONTRAST, LARGE_PX, LARGE_CONTRAST]);
+  if (NODE && WIDTHS) await page.evaluate(ruler, JSON.parse(await readFile(WIDTHS, 'utf8')));
   const go = (js) => page.evaluate(`(() => { const {M, g, w, R, run} = window.__wc; ${js}; return 1; })()`);
-  const save = async (name) => { if (SHOTS) { await page.evaluate(() => window.__mvp.settle(2)); await page.screenshot({path: join(outDir, `${name}.png`)}); } };
+  const save = async (name) => { if (SHOTS) { await page.evaluate(() => window.__mvp.settle(2)); await page.screenshot({path: join(outDir, `${name}.jpg`), type: 'jpeg', quality: 88}); } };
 
   // 1. What a player does.
   await go("M.debug.jump('settlement-pad-1'); M.advance(0.3)");
@@ -349,8 +363,8 @@ try {
 
   // 2. Every page in every world.
   const read = async (name) => {
-    if (NODE) { await go('w.redraw()'); report.pages.push({name, texts: 0, minPx: 99, contrast: 99, bad: [], cut: []}); return; }
-    const r = await page.evaluate(() => window.__wc.texts());
+    if (NODE && !WIDTHS) { await go('w.redraw()'); report.pages.push({name, texts: 0, minPx: 99, contrast: 99, bad: [], cut: []}); return; }
+    const r = await page.evaluate((pixels) => window.__wc.texts(pixels), !NODE);
     report.pages.push({name, texts: r.n, minPx: +r.minPx.toFixed(1), minAt: r.minAt, contrast: +r.minC.toFixed(1), contrastAt: r.minCAt, bad: r.bad, cut: r.cut});
     for (const s of r.cut) (report.cut[s] ??= []).push(name);
     for (const b of [...new Set(r.bad)].slice(0, 8)) fail(`${name}: ${b}`);
