@@ -229,7 +229,7 @@ impl World {
             "forge_repair_test" => self.a_repair_test_run(a),
             "forge_repair_patch" => self.a_repair_patch(a),
             "forge_repair_swap" => self.a_repair_swap(a),
-            "forge_job_take" => self.a_job_take(a),
+            "forge_job_take" => self.a_forge_job_take(a),
             "forge_job_hand" => self.a_job_hand(a),
             _ => return None,
         })
@@ -666,7 +666,7 @@ impl World {
     }
 
     /// `forge_job_take {id}`: at the works' boards or the bench's screen.
-    fn a_job_take(&mut self, a: &Value) -> Res<Value> {
+    fn a_forge_job_take(&mut self, a: &Value) -> Res<Value> {
         let p = self.actor_pos(a)?;
         let d = self.fdata();
         let near = self
