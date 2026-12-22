@@ -1,0 +1,229 @@
+//! The MVP world for the page `apps/mvp` (`apps/mvp/ARCHITECTURE.md`).
+//!
+//! A thin wrapper of [`cascade_core::mvp::World`]: rare calls take and return
+//! JSON strings; per-frame calls take and return `Float64Array`s. Every
+//! position is metres in the system frame (origin at the planet's centre,
+//! +Y through the city to the moon), `f64` until the page subtracts its
+//! camera (ADR 0003).
+//!
+//! ## `step(input, dt)`: the input array
+//!
+//! | index | value |
+//! | --- | --- |
+//! | 0, 1, 2 | thrust x, y, z in the ship frame, −1..1 (−z is forward, +y up, +x starboard) |
+//! | 3 | pitch rate, −1..1 (+ nose up; 60°/s at 1) |
+//! | 4 | yaw rate, −1..1 (+ nose right; 60°/s at 1) |
+//! | 5 | roll rate, −1..1 (+ right wing down; 90°/s at 1) |
+//! | 6 | boost, 0 or 1 |
+//! | 7 | coupled, 0 or 1 (1 when missing) |
+//! | 8 | the pilot's speed limit, m/s (0: none) |
+//! | 9 | mining laser power, 0..1 (optional) |
+//!
+//! `dt` is the frame's real time in seconds (at most 1 s is used per call);
+//! world time moves by the same amount and the core substeps internally.
+//!
+//! ## `ship()`: the output array (34 numbers)
+//!
+//! | index | value |
+//! | --- | --- |
+//! | 0, 1, 2 | position, system frame, m |
+//! | 3, 4, 5, 6 | orientation quaternion w, x, y, z (ship-local → system) |
+//! | 7, 8, 9 | velocity, system frame, m/s |
+//! | 10, 11, 12 | angular velocity, ship frame, rad/s |
+//! | 13 | mode: 0 landed, 1 flight, 2 quantum spool, 3 calibration, 4 quantum travel, 5 quantum exit |
+//! | 14 | seconds spooled |
+//! | 15 | spool length, s (7, or 10 with a weak power block) |
+//! | 16 | calibration seconds held (of 5) |
+//! | 17 | nose on the selected target within 3°: 1 or 0 |
+//! | 18 | jump progress, 0..1 |
+//! | 19 | quantum speed, m/s |
+//! | 20 | quantum fuel, grams (tank 160 000) |
+//! | 21 | body under the ship: 0 planet, 1 moon |
+//! | 22 | altitude over that body's ground (sea level over water), m |
+//! | 23 | speed, m/s |
+//! | 24 | NAV speeds open: 1 or 0 |
+//! | 25 | index of the place whose pad the ship stands on (key order of `places()`, sorted), −1 for none |
+//! | 26 | power block health, 0..100 |
+//! | 27 | thrust factor (1, 0.75 with a weak power block, 0 with the power off) |
+//! | 28 | mining laser energy of the rock under the laser (green 45–65, burst at 85) |
+//! | 29 | seconds held in the green zone (of 4) |
+//! | 30 | world time, s |
+//! | 31 | real clock (sum of `dt`), s |
+//! | 32 | mining storage used, grams (of 1 000 000) |
+//! | 33 | ship power on: 1 or 0 |
+//!
+//! ## `terrain(body, dirs)`
+//!
+//! `body` 0 is the planet, 1 the moon. `dirs` holds 3n numbers: n unit
+//! directions from the body's centre. The answer holds 2n numbers: height
+//! above the radius in metres (sea level 0, water below 0 on the planet) and
+//! the surface class: 0 water, 1 sand, 2 grass, 3 forest, 4 rock, 5 snow,
+//! 6 city, 7 regolith, 8 ice.
+//!
+//! ## `act(json)`
+//!
+//! `{kind, actor_pos: [x,y,z], actor_frame?: place id, op?: key, ...}`; with
+//! `actor_frame` the positions are in that place's frame. Answers `{ok,
+//! reason?, effects: [facts], ...}`. Kinds: `mark_toggle {rock}`,
+//! `contract_accept {contract}`, `beam_grab {item}`, `beam_release {pos,
+//! rot?: [w,x,y,z]}`, `hold_accept`, `lift_up {item}`, `lift_down {item}`
+//! (worked from the lift's post: eyes within 7 m of the plate's centre),
+//! `mining_ping`, `mining_scan {rock}`, `scan_stop`,
+//! `laser_target {rock}`, `laser_off`, `collect {fragment}`, `collect_stop`,
+//! `unload`, `refine_start {batch, method: fast|careful}`, `refine_collect
+//! {job}`, `craft_start {recipe: drive_a|drive_b|power_block}`, `craft_step
+//! {craft}`, `sell {item}`, `buy {product: power_block}`, `repair_diagnose`,
+//! `power_off`, `power_on`, `remove_power_block`, `install_power_block
+//! {item | buy: true}`, `repair_test`. The ship's cassette cells are
+//! `cascade_core::mvp::economy::CELLS` (ship-local crate centres) and its
+//! service hatch is at ship-local (4.6, 0, 1.0).
+//!
+//! ## `pirates()`
+//!
+//! `{t, pirates: [{id, name, field, home, pos, vel, q, state: idle|hail|attack|leave,
+//! since, shots, hits, magazine, bolts: [{id, from, to, t0, t1}], distance_m,
+//! emitter_m, field_active, hail}]}`: the NPC pirate of ТЗ 10 on the short
+//! line belt station → main station (`cascade_core::mvp::pirate`). Its field
+//! is active while the ship carries cargo; the spool is refused within 12 km
+//! of an active emitter; hits are wear events (shield, then hull and power
+//! block). Cheap enough to read every frame.
+use cascade_core::mvp::World;
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub struct MvpWorld(World);
+
+#[wasm_bindgen]
+impl MvpWorld {
+    /// A new world from `seed`; the ship stands on the city's first pad.
+    #[wasm_bindgen(constructor)]
+    pub fn new(seed: u32) -> MvpWorld {
+        MvpWorld(World::new(u64::from(seed)))
+    }
+
+    /// `[{id, key, name, center, radius, atmosphere, g}]`.
+    pub fn bodies(&self) -> String {
+        self.0.bodies_json().to_string()
+    }
+
+    /// Heights and classes for 3n direction numbers: 2n numbers back.
+    pub fn terrain(&self, body: u32, dirs: &[f64]) -> Vec<f64> {
+        self.0.terrain.sample_many(body as usize, dirs)
+    }
+
+    /// The place data (`data/mvp-places.json`) as the core read it.
+    pub fn places(&self) -> String {
+        self.0.places_json().to_string()
+    }
+
+    /// Quantum destinations: `[{id, name, kind, body, place, pos, distance_m}]`.
+    pub fn beacons(&self) -> String {
+        self.0.beacons_json().to_string()
+    }
+
+    /// The ship and the drive as 34 numbers (layout above).
+    pub fn ship(&self) -> Vec<f64> {
+        self.0.ship_array()
+    }
+
+    /// Fly and run the world for `dt` seconds (input layout above).
+    pub fn step(&mut self, input: &[f64], dt: f64) {
+        self.0.step(input, dt);
+    }
+
+    /// Choose a destination: `{ok, reason?, dest, name, distance_m, eta_s, fuel_g}`.
+    pub fn qt_select(&mut self, dest: &str) -> String {
+        self.0.qt_select(dest).to_string()
+    }
+
+    /// Start the spool: `{ok, reason?, spool_s}`.
+    pub fn qt_engage(&mut self) -> String {
+        self.0.qt_engage().to_string()
+    }
+
+    /// Stop a spool or a calibration: `{ok, reason?}`.
+    pub fn qt_cancel(&mut self) -> String {
+        self.0.qt_cancel().to_string()
+    }
+
+    /// `{log: [{trip, phase: А|Б|В|Г|отмена, t_world, t_real, dest, note}],
+    /// interruptions, fields, selected}`.
+    pub fn log(&self) -> String {
+        self.0.log_json().to_string()
+    }
+
+    /// Belt rocks whose surface is within `r` metres (at most 40 km) of a point.
+    pub fn rocks_near(&self, x: f64, y: f64, z: f64, r: f64) -> String {
+        self.0.rocks_near_json([x, y, z], r).to_string()
+    }
+
+    /// Run one action (see above). Bad JSON answers `{ok: false, reason}`.
+    pub fn act(&mut self, json: &str) -> String {
+        match serde_json::from_str::<serde_json::Value>(json) {
+            Ok(a) => self.0.act(&a).to_string(),
+            Err(e) => {
+                serde_json::json!({"ok": false, "reason": format!("bad JSON: {e}"), "effects": []})
+                    .to_string()
+            }
+        }
+    }
+
+    /// Money, the ship's parts and cargo, contracts, jobs, things, the last 50 facts.
+    pub fn state(&self) -> String {
+        self.0.state_json().to_string()
+    }
+
+    /// The pirates and their bolts (layout above).
+    pub fn pirates(&self) -> String {
+        self.0.pirates_json().to_string()
+    }
+
+    /// Add an interdiction field (radius 20 km when `radius` ≤ 0); its id.
+    pub fn add_interdictor(&mut self, x: f64, y: f64, z: f64, radius: f64) -> u32 {
+        self.0.add_interdictor([x, y, z], radius)
+    }
+
+    /// Switch a field on or off; false if there is no such field.
+    pub fn set_interdictor(&mut self, id: u32, active: bool) -> bool {
+        self.0.set_interdictor(id, active)
+    }
+
+    /// Debug teleport (ADR 0038): stand the ship on a pad.
+    pub fn put_on_pad(&mut self, place: &str, pad: &str) -> bool {
+        self.0.put_on_pad(place, pad)
+    }
+
+    /// Debug teleport (ADR 0038): the ship at rest in flight at `pos`, nose
+    /// along `forward`, up near `up` (three numbers each).
+    pub fn put_in_space(&mut self, pos: &[f64], forward: &[f64], up: &[f64]) {
+        let v = |a: &[f64]| {
+            [
+                a.first().copied().unwrap_or(0.0),
+                a.get(1).copied().unwrap_or(0.0),
+                a.get(2).copied().unwrap_or(0.0),
+            ]
+        };
+        self.0.put_in_space(v(pos), v(forward), v(up));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MvpWorld;
+
+    #[test]
+    fn the_wrapper_answers_in_its_documented_shapes() {
+        let mut w = MvpWorld::new(1);
+        assert_eq!(w.ship().len(), 34);
+        assert_eq!(w.terrain(0, &[0.0, 1.0, 0.0, 1.0, 0.0, 0.0]).len(), 4);
+        w.step(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], 1.0 / 60.0);
+        let bad: serde_json::Value = serde_json::from_str(&w.act("{")).unwrap();
+        assert_eq!(bad["ok"], false);
+        let s: serde_json::Value = serde_json::from_str(&w.state()).unwrap();
+        assert_eq!(s["wallet"], 200);
+        let b: serde_json::Value = serde_json::from_str(&w.beacons()).unwrap();
+        assert!(b.as_array().unwrap().len() >= 16);
+        let p: serde_json::Value = serde_json::from_str(&w.pirates()).unwrap();
+        assert_eq!(p["pirates"][0]["state"], "idle");
+    }
+}

@@ -24,6 +24,7 @@ pub mod demo;
 pub mod economy;
 mod error;
 mod fact;
+pub mod mvp;
 mod node;
 mod passport;
 pub mod path;

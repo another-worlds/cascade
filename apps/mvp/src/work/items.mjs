@@ -1,0 +1,308 @@
+// Things you can hold with the multitool's tractor beam (ТЗ 02, 04; SC 5.0
+// freight): 1 SCU crates and boxed parts, drawn where the core says they are
+// (on a place, in a cassette cell, in the beam), the multitool in the right
+// hand (key 1), the beam itself, the ghosts of free cells, and the cargo
+// door's button at the stern. The page never moves a thing by itself: the
+// beam's lag is only how it looks; the core takes `beam_grab` and
+// `beam_release` with the eyes as the executor (BODY-2, 8 m).
+import * as THREE from 'three';
+import {CELLS, SCU} from '../ship.mjs';
+import {add, sub, mad, norm, dist, qrot, qunrot, qmul, D2R} from '../game/math.mjs';
+
+const BEAM_REACH = 8.0;
+const BEAM_MIN = 1.6;
+const SNAP_R = 0.8;
+/** The cargo door's button, ship-local: on the stern beside the door, at eye height from the pad. */
+export const CARGO_BUTTON = [1.92, -1.95, 8.88];
+
+const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
+
+function labelTexture(top, bottom, accent) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#d9dee2'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = accent; x.fillRect(0, 0, 256, 30); x.fillRect(0, 226, 256, 30);
+  x.fillStyle = '#1d2024';
+  x.font = `700 ${top.length > 5 ? 56 : 78}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(top, 128, 112);
+  x.font = `600 34px ${FONT}`; x.fillStyle = '#3a4148';
+  x.fillText(bottom, 128, 178);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A 1 SCU crate: a light body with graphite edges and printed labels. */
+function crateMesh(label, sub, accent = '#e8752a') {
+  const g = new THREE.Group();
+  const s = SCU - 0.04;
+  const tex = labelTexture(label, sub, accent);
+  const face = new THREE.MeshStandardMaterial({map: tex, roughness: 0.55, metalness: 0.05});
+  const plain = new THREE.MeshStandardMaterial({color: 0xc9cfd4, roughness: 0.6, metalness: 0.05});
+  const box = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), [face, face, plain, plain, face, face]);
+  g.add(box);
+  const edge = new THREE.MeshStandardMaterial({color: 0x2a2f35, roughness: 0.45, metalness: 0.3});
+  const e = 0.07, h = s / 2;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const a = new THREE.Mesh(new THREE.BoxGeometry(e, e, s + 0.01), edge); a.position.set(sx * h, sy * h, 0); g.add(a);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(s + 0.01, e, e), edge); b.position.set(0, sx * h, sy * h); g.add(b);
+    const c = new THREE.Mesh(new THREE.BoxGeometry(e, s + 0.01, e), edge); c.position.set(sx * h, 0, sy * h); g.add(c);
+  }
+  return g;
+}
+
+function itemLabel(it) {
+  if (it.kind === 'crate') return [it.name.replace('Ящик ', ''), '1 SCU', '#e8752a'];
+  if (it.kind === 'power_block') return ['Блок', 'силовой', '#f2c230'];
+  if (it.kind === 'drive_a') return ['Привод А', '1 SCU', '#4fd6ff'];
+  if (it.kind === 'drive_b') return ['Привод Б', '1 SCU', '#4fd6ff'];
+  if (it.kind === 'metal') return ['Металл', `${Math.round(it.mass_g / 1000)} кг`, '#9aa3ab'];
+  if (it.kind === 'water') return ['Вода', `${Math.round(it.mass_g / 1000)} кг`, '#4fd6ff'];
+  return [it.name, '', '#9aa3ab'];
+}
+
+export function createItems(W) {
+  const {view, game} = W;
+  const g = game.g;
+  const root = new THREE.Group();
+  root.name = 'work-items';
+  view.scene.add(root);
+  const meshes = new Map(); // id → {group, born, rise}
+
+  // ---- the multitool in the right hand (camera frame)
+  const tool = new THREE.Group();
+  tool.name = 'multitool';
+  const dark = new THREE.MeshStandardMaterial({color: 0x23282d, roughness: 0.45, metalness: 0.35});
+  const light = new THREE.MeshStandardMaterial({color: 0xd5dade, roughness: 0.5, metalness: 0.1});
+  const accent = new THREE.MeshStandardMaterial({color: 0x4fd6ff, emissive: 0x4fd6ff, emissiveIntensity: 1.6});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.24), light); tool.add(body);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, 0.06), dark); grip.position.set(0, -0.08, 0.06); grip.rotation.x = 0.25; tool.add(grip);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.06, 16), dark); head.rotation.x = Math.PI / 2; head.position.set(0, 0.005, -0.145); tool.add(head);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.005, 8, 24), accent); ring.position.set(0, 0.005, -0.177); tool.add(ring);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.01, 0.1), accent); stripe.position.set(0, 0.031, -0.02); tool.add(stripe);
+  tool.visible = false;
+  view.scene.add(tool);
+  const TOOL_POSE = new THREE.Vector3(0.21, -0.2, -0.5);
+  tool.scale.setScalar(0.8);
+
+  // ---- the beam: a thin glowing line from the tool's head to the thing
+  const beamMat = new THREE.MeshBasicMaterial({color: new THREE.Color(0x4fd6ff).multiplyScalar(2.2), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending});
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 1, 8, 1, true), beamMat);
+  beam.visible = false;
+  view.scene.add(beam);
+
+  // ---- ghosts of free cells (ship-local, on the ship group)
+  const ghostMat = new THREE.MeshBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.12, depthWrite: false});
+  const ghostEdge = new THREE.LineBasicMaterial({color: 0x5fe08a, transparent: true, opacity: 0.6});
+  const ghosts = CELLS.map((c) => {
+    const gg = new THREE.Group();
+    const s = SCU - 0.06;
+    gg.add(new THREE.Mesh(new THREE.BoxGeometry(s, s, s), ghostMat.clone()));
+    gg.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s, s, s)), ghostEdge.clone()));
+    gg.position.set(c[0], c[1], c[2]);
+    gg.visible = false;
+    view.ship.group.add(gg);
+    return gg;
+  });
+
+  // ---- the cargo door's button on the stern
+  {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 160;
+    const x = c.getContext('2d');
+    x.fillStyle = '#1d2024'; x.fillRect(0, 0, 128, 160);
+    x.fillStyle = '#f2c230'; x.fillRect(14, 14, 100, 92);
+    x.fillStyle = '#1d2024'; x.fillRect(34, 34, 60, 52);
+    x.fillStyle = '#f2c230'; x.fillRect(44, 44, 40, 32);
+    x.fillStyle = '#eef3f6'; x.font = `700 34px ${FONT}`; x.textAlign = 'center'; x.fillText('ГРУЗ', 64, 146);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.MeshStandardMaterial({map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45, roughness: 0.5});
+    const side = new THREE.MeshStandardMaterial({color: 0x1d2024, roughness: 0.5});
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.03), [side, side, side, side, face, side]);
+    m.position.set(...CARGO_BUTTON);
+    view.ship.group.add(m);
+  }
+
+  // ---- the beam's state
+  const held = {id: null, pos: null, dist: 4, rot: 0, snap: -1, kind: null};
+  W.beam = held;
+
+  function eyeAndDir() {
+    const cam = game.camera();
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q);
+    return {eye: cam.eye, dir: [d.x, d.y, d.z]};
+  }
+
+  /** Where a thing is now, in the system frame (beam: its drawn position). */
+  function itemPos(it) {
+    if (it.id === held.id && held.pos) return held.pos;
+    if (it.loc?.at === 'cell') return add(game.ship.pos, qrot(game.ship.q, CELLS[it.loc.cell]));
+    if (it.loc?.at === 'place') return it.loc.pos;
+    return null;
+  }
+
+  /** The thing under the gaze within the beam's reach. */
+  function pick() {
+    const {eye, dir} = eyeAndDir();
+    let best = null;
+    for (const it of W.st.items ?? []) {
+      if (!['place', 'cell'].includes(it.loc?.at)) continue;
+      const p = itemPos(it);
+      if (!p) continue;
+      const v = sub(p, eye);
+      const along = v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2];
+      if (along < 0.3 || along > BEAM_REACH + 0.6) continue;
+      const perp = dist(p, mad(eye, dir, along));
+      if (perp > 0.85) continue;
+      if (dist(p, eye) > BEAM_REACH) continue;
+      if (!best || along < best.along) best = {it, along, p};
+    }
+    return best;
+  }
+
+  const freeCells = () => {
+    const busy = new Set((W.st.items ?? []).filter((i) => i.loc?.at === 'cell').map((i) => i.loc.cell));
+    return CELLS.map((_, i) => !busy.has(i));
+  };
+
+  function grab() {
+    if (held.id) return false;
+    const p = pick();
+    if (!p) { W.toast('Луч: наведите на груз ближе 8 м'); return false; }
+    const r = W.act('beam_grab', {item: p.it.id}, p.p, BEAM_REACH);
+    if (!r.ok) return false;
+    const {eye} = eyeAndDir();
+    held.id = p.it.id; held.kind = p.it.kind; held.pos = p.p.slice(); held.dist = Math.max(BEAM_MIN, Math.min(BEAM_REACH - 0.3, dist(eye, p.p))); held.rot = 0; held.snap = -1;
+    return true;
+  }
+
+  function release() {
+    if (!held.id) return false;
+    const S = game.ship;
+    let pos = held.pos, rot;
+    if (held.snap >= 0) {
+      pos = add(S.pos, qrot(S.q, CELLS[held.snap]));
+      rot = S.q.slice();
+    } else {
+      rot = qmul(g.frame.q, [Math.cos(held.rot / 2), 0, Math.sin(held.rot / 2), 0]);
+    }
+    const r = W.act('beam_release', {pos, rot}, pos, BEAM_REACH);
+    W.lastRelease = {pos: pos.slice(), ok: r.ok, rest: r.pos ?? null, cell: r.cell ?? null, t: g.t};
+    if (!r.ok) return false;
+    const id = held.id;
+    held.id = null; held.pos = null; held.snap = -1;
+    if (r.cell != null) W.toast(`Ячейка ${'АБВ'[(r.cell / 2) | 0]}${(r.cell % 2) + 1}: груз закреплён`);
+    if (r.receipt) W.onReceipt(r.receipt, id);
+    return r;
+  }
+
+  function step(dt) {
+    const S = game.ship;
+    const on = W.tool === 'beam' && !g.seated && !g.anim;
+    const mouse = g.keys.has('Mouse0');
+    if (on && mouse && !held.id && !W.lmbUsed) { W.lmbUsed = true; grab(); }
+    if (!mouse) W.lmbUsed = false;
+    if (held.id && (!mouse || !on)) release();
+    if (held.id) {
+      const {eye, dir} = eyeAndDir();
+      const want = mad(eye, dir, held.dist);
+      const k = Math.min(1, dt * 7);
+      held.pos = add(held.pos, sub(want, held.pos).map((x) => x * k));
+      // Snap toward a free cell near it (the cargo door must be open).
+      held.snap = -1;
+      if (S.mode === 0 && (g.cargoDoor ?? 0) > 0.5) {
+        const lp = qunrot(S.q, sub(held.pos, S.pos));
+        const free = freeCells();
+        let bd = SNAP_R;
+        for (let i = 0; i < 6; i++) {
+          if (!free[i]) continue;
+          const d = dist(lp, CELLS[i]);
+          if (d < bd) { bd = d; held.snap = i; }
+        }
+      }
+      if (dist(eye, held.pos) > BEAM_REACH + 1.2) { W.toast('Луч сорвался: груз дальше 8 м'); release(); }
+    }
+  }
+
+  function wheel(d) {
+    if (!held.id) return false;
+    held.dist = Math.max(BEAM_MIN, Math.min(BEAM_REACH - 0.2, held.dist - d * 0.35));
+    return true;
+  }
+  function rotate() { if (!held.id) return false; held.rot += Math.PI / 2; return true; }
+
+  /** Draw: called after the view placed the world for the eyes. */
+  function draw(camEye, camQ, dt) {
+    const S = game.ship;
+    const seen = new Set();
+    for (const it of W.st.items ?? []) {
+      const at = it.loc?.at;
+      if (!['place', 'cell', 'beam'].includes(at)) continue;
+      let p = itemPos(it);
+      if (!p) continue;
+      seen.add(it.id);
+      let m = meshes.get(it.id);
+      if (!m) {
+        const [a, b, c] = itemLabel(it);
+        m = {group: crateMesh(a, b, c)};
+        root.add(m.group);
+        meshes.set(it.id, m);
+      }
+      let q;
+      if (at === 'cell') q = S.q;
+      else if (it.id === held.id) {
+        if (held.snap >= 0) { q = S.q; p = add(p, sub(add(S.pos, qrot(S.q, CELLS[held.snap])), p).map((x) => x * 0.6)); }
+        else q = qmul(g.frame.q, [Math.cos(held.rot / 2), 0, Math.sin(held.rot / 2), 0]);
+      } else q = W.placeQ(it.loc.place);
+      // The lift brings new contract crates up through the plate.
+      let lift = 0;
+      if (at === 'place' && it.contract) {
+        const c = W.st.contracts?.find((x) => x.id === it.contract);
+        const k = c?.accepted_at != null ? Math.max(0, Math.min(1, (game.ship.t - c.accepted_at) / 2.5)) : 1;
+        if (k < 1 && W.onLift(it)) lift = -1.5 * (1 - k * k * (3 - 2 * k));
+      }
+      const up = qrot(q, [0, 1, 0]);
+      const pp = mad(p, up, lift);
+      m.group.position.set(pp[0] - camEye[0], pp[1] - camEye[1], pp[2] - camEye[2]);
+      m.group.quaternion.set(q[1], q[2], q[3], q[0]);
+      m.group.visible = dist(pp, camEye) < 3000;
+    }
+    for (const [id, m] of meshes) if (!seen.has(id)) { root.remove(m.group); meshes.delete(id); }
+
+    // The multitool and its beam.
+    const show = W.tool === 'beam' && !g.seated && !g.anim;
+    tool.visible = show;
+    if (show) {
+      tool.position.copy(TOOL_POSE.clone().applyQuaternion(camQ));
+      tool.quaternion.copy(camQ);
+    }
+    beam.visible = show && !!held.id;
+    if (beam.visible) {
+      const tip = new THREE.Vector3(0, 0.004, -0.144).applyQuaternion(camQ).add(tool.position);
+      const tgt = new THREE.Vector3(held.pos[0] - camEye[0], held.pos[1] - camEye[1], held.pos[2] - camEye[2]);
+      const mid = tip.clone().add(tgt).multiplyScalar(0.5);
+      const L = tip.distanceTo(tgt);
+      beam.position.copy(mid);
+      beam.scale.set(1, L, 1);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tgt.clone().sub(tip).normalize());
+      beamMat.opacity = 0.55 + 0.25 * Math.sin(g.t * 18);
+    }
+    // Cell ghosts while a thing is in the beam near the ship.
+    const near = held.id && S.mode === 0 && dist(held.pos, S.pos) < 14;
+    const free = freeCells();
+    for (let i = 0; i < 6; i++) {
+      ghosts[i].visible = !!near && free[i];
+      const hot = held.snap === i;
+      ghosts[i].children[0].material.opacity = hot ? 0.3 : 0.1;
+      ghosts[i].children[1].material.opacity = hot ? 1 : 0.5;
+    }
+    void dt;
+  }
+
+  return {step, draw, grab, release, wheel, rotate, pick, itemPos, held, freeCells};
+}
+
+export {norm, D2R};

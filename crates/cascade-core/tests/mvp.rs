@@ -1,0 +1,1424 @@
+//! The MVP world: terrain, places, beacons, flight, quantum travel and
+//! interdiction, the belt, and the four professions.
+use cascade_core::mvp::World;
+use cascade_core::mvp::flight::Mode;
+use cascade_core::mvp::math::{V3, add, dist, dot, len, norm, sub};
+use cascade_core::mvp::places::Places;
+use cascade_core::mvp::quantum::{FIELD_RADIUS, Profile, WIND_DOWN};
+use cascade_core::mvp::terrain::{MOON, PLANET, R_M, R_P, Terrain, class};
+use serde_json::{Value, json};
+
+fn world() -> World {
+    World::new(1)
+}
+
+fn fib(i: usize, n: usize) -> V3 {
+    let y = 1.0 - 2.0 * (i as f64 + 0.5) / n as f64;
+    let r = (1.0 - y * y).sqrt();
+    let a = i as f64 * 2.399_963_229_728_653;
+    [r * a.cos(), y, r * a.sin()]
+}
+
+/// Step `secs` seconds in frames of `dt` with a fixed input.
+fn run(w: &mut World, input: &[f64], secs: f64, dt: f64) {
+    let n = (secs / dt).round() as usize;
+    for _ in 0..n {
+        w.step(input, dt);
+    }
+}
+
+const IDLE: [f64; 10] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+/// The city-local (x, z) of a planet direction near the pole, and back.
+fn city_dir(x: f64, z: f64) -> V3 {
+    norm([x / R_P, 1.0, z / R_P])
+}
+
+fn terminal(w: &World, place: &str, kind: &str) -> V3 {
+    let p = w
+        .places
+        .get(place)
+        .unwrap_or_else(|| panic!("place {place}"));
+    let t = p
+        .terminals
+        .iter()
+        .find(|t| t.kind == kind)
+        .unwrap_or_else(|| panic!("terminal {kind} at {place}"));
+    p.frame.to_system(t.pos)
+}
+
+/// A place that has terminals of all these kinds and a pad.
+fn place_with(w: &World, kinds: &[&str]) -> String {
+    w.places
+        .list
+        .iter()
+        .find(|(_, p)| {
+            !p.pads.is_empty()
+                && kinds
+                    .iter()
+                    .all(|k| p.terminals.iter().any(|t| &t.kind == k))
+        })
+        .map(|(id, _)| id.clone())
+        .unwrap_or_else(|| panic!("no place with {kinds:?}"))
+}
+
+fn land_at(w: &mut World, place: &str) {
+    let pad = w.places.get(place).unwrap().pads[0].id.clone();
+    assert!(w.put_on_pad(place, &pad));
+}
+
+fn act(w: &mut World, a: Value) -> Value {
+    let r = w.act(&a);
+    assert_eq!(r["ok"], true, "{a} -> {r}");
+    r
+}
+
+fn wallet(w: &World) -> i64 {
+    w.econ.accounts["player"]
+}
+
+// ---------- 1. Bodies and terrain ----------
+
+#[test]
+fn terrain_is_continuous_across_cube_faces() {
+    let t = Terrain::new(1, &Places::load());
+    // Walk 1 m steps across the edges and corners of a cube-sphere.
+    for (a, b) in [
+        ([1.0, 1.0 - 2e-4, 0.3], [1.0 - 2e-4, 1.0, 0.3]),
+        ([0.4, 1.0, 1.0 - 2e-4], [0.4, 1.0 - 2e-4, 1.0]),
+        ([1.0, 1.0, 1.0 - 2e-4], [1.0 - 2e-4, 1.0, 1.0]),
+        ([-1.0, 0.2, 1.0 - 2e-4], [-1.0 + 2e-4, 0.2, 1.0]),
+    ] {
+        for body in [PLANET, MOON] {
+            let r = if body == PLANET { R_P } else { R_M };
+            let (a, b) = (norm(a), norm(b));
+            let n = (dist(a, b) * r).ceil() as usize;
+            let mut prev = t.surface_height(body, a);
+            for i in 1..=n {
+                let s = i as f64 / n as f64;
+                let d = norm(add(a, cascade_core::mvp::math::scale(sub(b, a), s)));
+                let h = t.surface_height(body, d);
+                assert!((h - prev).abs() < 3.0, "jump {prev} -> {h} on body {body}");
+                prev = h;
+            }
+        }
+    }
+}
+
+#[test]
+fn ocean_covers_about_55_percent() {
+    let t = Terrain::new(1, &Places::load());
+    let n = 20_000;
+    let water = (0..n)
+        .filter(|&i| t.sample(PLANET, fib(i, n)).0 < 0.0)
+        .count();
+    let share = water as f64 / n as f64;
+    assert!((0.5..0.62).contains(&share), "ocean {share}");
+    let hi = (0..n)
+        .map(|i| t.sample(PLANET, fib(i, n)).0)
+        .fold(f64::MIN, f64::max);
+    assert!((2_800.0..5_000.0).contains(&hi), "highest {hi}");
+}
+
+#[test]
+fn the_city_stands_on_flat_land_with_a_river_and_a_forest() {
+    let places = Places::load();
+    let t = Terrain::new(1, &places);
+    let city = places.get("city").unwrap();
+    let fl = city.flatten.clone().unwrap();
+    let rivers = &city.river;
+    let near_river = |x: f64, z: f64| {
+        rivers.iter().any(|r| {
+            r.points.windows(2).any(|s| {
+                let (a, b) = ([s[0][0], 0.0, s[0][1]], [s[1][0], 0.0, s[1][1]]);
+                cascade_core::mvp::math::segment_closest(a, b, [x, 0.0, z]).0 < r.width * 2.0
+            })
+        })
+    };
+    let mut checked = 0;
+    for i in -10..=10 {
+        for j in -10..=10 {
+            let (x, z) = (i as f64 * fl.radius / 10.0, j as f64 * fl.radius / 10.0);
+            if (x * x + z * z).sqrt() > fl.radius || near_river(x, z) {
+                continue;
+            }
+            let (h, c) = t.sample(PLANET, city_dir(x, z));
+            assert!((h - fl.height).abs() < 0.01, "h {h} at {x},{z}");
+            assert_ne!(c, class::WATER);
+            checked += 1;
+        }
+    }
+    assert!(checked > 100);
+    assert_eq!(t.sample(PLANET, [0.0, 1.0, 0.0]).1, class::CITY);
+    // The river is water along its whole line.
+    for r in rivers {
+        for s in r.points.windows(2) {
+            for k in 0..=10 {
+                let f = k as f64 / 10.0;
+                let (x, z) = (
+                    s[0][0] + (s[1][0] - s[0][0]) * f,
+                    s[0][1] + (s[1][1] - s[0][1]) * f,
+                );
+                let (h, c) = t.sample(PLANET, city_dir(x, z));
+                assert!(h < 0.0, "river at {x},{z} is {h}");
+                assert_eq!(c, class::WATER);
+            }
+        }
+    }
+    // Forest to the north-east beyond the city, fields to the south-west.
+    let ne = [
+        (7_000.0, -7_000.0),
+        (9_000.0, -5_000.0),
+        (5_000.0, -9_000.0),
+    ];
+    for (x, z) in ne {
+        if !near_river(x, z) {
+            assert_eq!(
+                t.sample(PLANET, city_dir(x, z)).1,
+                class::FOREST,
+                "NE {x},{z}"
+            );
+        }
+    }
+    assert_eq!(
+        t.sample(PLANET, city_dir(-9_000.0, -1_000.0)).1,
+        class::GRASS
+    );
+    // Land all around the city.
+    for k in 0..36 {
+        let a = k as f64 * 10f64.to_radians();
+        let (x, z) = (20_000.0 * a.cos(), 20_000.0 * a.sin());
+        if !near_river(x, z) {
+            assert!(t.sample(PLANET, city_dir(x, z)).0 > 0.0, "sea at {x},{z}");
+        }
+    }
+}
+
+#[test]
+fn the_moon_has_big_craters_on_the_near_side_and_ice() {
+    let t = Terrain::new(1, &Places::load());
+    let near: Vec<_> = t
+        .big_craters()
+        .into_iter()
+        .filter(|c| c.0[1] < -0.4 && c.1 >= 20_000.0)
+        .collect();
+    assert!(near.len() >= 4);
+    for (dir, radius, _, _) in &near {
+        let floor = t.surface_height(MOON, *dir);
+        // A point on the rim, one crater radius away.
+        let side = norm(cascade_core::mvp::math::cross(*dir, [1.0, 0.0, 0.0]));
+        let rim = norm(add(
+            *dir,
+            cascade_core::mvp::math::scale(side, radius / R_M),
+        ));
+        let rim_h = t.surface_height(MOON, rim);
+        assert!(rim_h - floor > 500.0, "crater depth {}", rim_h - floor);
+    }
+    let n = 20_000;
+    let ice = (0..n)
+        .filter(|&i| t.sample(MOON, fib(i, n)).1 == class::ICE)
+        .count();
+    assert!(ice > 0);
+    assert!((0..n).all(|i| matches!(t.sample(MOON, fib(i, n)).1, class::ICE | class::REGOLITH)));
+}
+
+// ---------- 2. Places ----------
+
+#[test]
+fn places_parse_and_frames_round_trip() {
+    let w = world();
+    for id in ["city", "station", "belt_station", "settlement"] {
+        let p = w.places.get(id).unwrap_or_else(|| panic!("{id}"));
+        let f = &p.frame;
+        for (a, b) in [(f.x, f.y), (f.y, f.z), (f.x, f.z)] {
+            assert!(dot(a, b).abs() < 1e-5);
+        }
+        assert!((len(f.x) - 1.0).abs() < 1e-5);
+        let local = [12.5, -3.0, 40.0];
+        assert!(dist(f.to_local(f.to_system(local)), local) < 1e-3);
+    }
+    assert!(w.places_json().get("city").is_some());
+}
+
+#[test]
+fn place_data_parses_leniently() {
+    let text = r#"{"version": 2, "city": {"name": "Город", "frame": {"origin": [0, 1000000, 0]},
+        "pads": [{"id": "p", "center": [0, 20, 0], "size": [30, 40], "lights": 4}],
+        "extra": {"anything": true}}}"#;
+    let p = Places::parse(text).unwrap();
+    assert_eq!(p.list.len(), 1);
+    let city = p.get("city").unwrap();
+    assert_eq!(city.frame.x, [1.0, 0.0, 0.0]);
+    assert!(city.terminals.is_empty() && city.flatten.is_none());
+    assert_eq!(p.raw["city"]["extra"]["anything"], true);
+}
+
+// ---------- 3. Beacons ----------
+
+#[test]
+fn twelve_beacons_and_the_places() {
+    let w = world();
+    let ids: Vec<&str> = w.destinations.iter().map(|d| d.id.as_str()).collect();
+    for b in ["planet", "moon"] {
+        for a in ["px", "nx", "py", "ny", "pz", "nz"] {
+            assert!(ids.contains(&format!("{b}_{a}").as_str()));
+        }
+    }
+    for p in ["station", "belt_station", "settlement", "city_approach"] {
+        assert!(ids.contains(&p), "{p}");
+    }
+    let north = w.destinations.iter().find(|d| d.id == "planet_py").unwrap();
+    assert!(north.name.contains("северный"));
+    assert!(dist(north.pos, [0.0, 1.5e6, 0.0]) < 1e-6);
+    let moon = w.destinations.iter().find(|d| d.id == "moon_ny").unwrap();
+    assert!(dist(moon.pos, [0.0, 59.4e6, 0.0]) < 1e-6);
+}
+
+#[test]
+fn blocked_jumps_are_refused_with_a_reason() {
+    let mut w = world();
+    // Through the planet.
+    w.put_in_space([0.0, -1.5e6, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]);
+    let r = w.qt_select("moon_ny");
+    assert_eq!(r["ok"], false);
+    assert!(r["reason"].as_str().unwrap().contains("Планета"), "{r}");
+    // Too low over the ground: 1 km up, 40 km from the city.
+    let t = Terrain::new(1, &Places::load());
+    let d = city_dir(40_000.0, 0.0);
+    let h = t.surface_height(PLANET, d).max(0.0);
+    w.put_in_space(
+        cascade_core::mvp::math::scale(d, R_P + h + 1_000.0),
+        [0.0, 1.0, 0.0],
+        [1.0, 0.0, 0.0],
+    );
+    let r = w.qt_select("moon_ny");
+    assert_eq!(r["reason"], "слишком близко к поверхности");
+    assert_eq!(w.qt_engage()["ok"], false);
+    // Next to the main station.
+    let st = w.places.get("station").unwrap().frame.clone();
+    w.put_in_space(
+        st.to_system([0.0, 300.0, 0.0]),
+        [0.0, 1.0, 0.0],
+        [1.0, 0.0, 0.0],
+    );
+    let r = w.qt_select("moon_ny");
+    assert_eq!(r["reason"], "слишком близко к постройке");
+    // From the city approach point, inside the air, a jump up is allowed.
+    let approach = w
+        .destinations
+        .iter()
+        .find(|d| d.id == "city_approach")
+        .unwrap()
+        .pos;
+    w.put_in_space(approach, [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]);
+    assert_eq!(w.qt_select("station")["ok"], true);
+    // From the station down to the city approach: allowed (the end is in the air).
+    w.put_in_space(
+        st.to_system([0.0, 0.0, 8_000.0]),
+        [0.0, -1.0, 0.0],
+        [1.0, 0.0, 0.0],
+    );
+    assert_eq!(
+        w.qt_select("city_approach")["ok"],
+        true,
+        "{}",
+        w.qt_select("city_approach")
+    );
+    // A landed ship does not engage.
+    land_at(&mut w, "city");
+    w.qt_select("station");
+    assert_eq!(w.qt_engage()["ok"], false);
+}
+
+// ---------- 4. Flight ----------
+
+#[test]
+fn take_off_hover_and_land_softly_on_a_pad() {
+    let mut w = world();
+    assert_eq!(w.ship.mode, Mode::Landed);
+    let start = w.ship.pos;
+    let up = w.places.get("city").unwrap().frame.y;
+    run(
+        &mut w,
+        &[0.0, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        4.0,
+        1.0 / 60.0,
+    );
+    assert_eq!(w.ship.mode, Mode::Flight);
+    let h = dot(sub(w.ship.pos, start), up);
+    // 1.5 g up against 1 g: about 0.5 g net, 39 m in 4 s.
+    assert!(h > 30.0, "climbed {h}");
+    // Hover: coupled flight holds the ship against gravity.
+    run(&mut w, &IDLE, 3.0, 1.0 / 60.0);
+    let h1 = dot(sub(w.ship.pos, start), up);
+    run(&mut w, &IDLE, 2.0, 1.0 / 60.0);
+    let h2 = dot(sub(w.ship.pos, start), up);
+    assert!((h2 - h1).abs() < 1.0, "hover drift {h1} -> {h2}");
+    // Down at 3 m/s: lands with no wear.
+    for _ in 0..(120 * 60) {
+        w.step(&[0.0, -0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], 1.0 / 60.0);
+        if w.ship.mode == Mode::Landed {
+            break;
+        }
+    }
+    assert_eq!(w.ship.mode, Mode::Landed);
+    assert!(
+        dist(w.ship.pos, start) < 0.5,
+        "landed {} m off",
+        dist(w.ship.pos, start)
+    );
+    assert!(w.ship.components.iter().all(|c| c.history.is_empty()));
+}
+
+#[test]
+fn a_hard_landing_wears_the_gear() {
+    let mut w = world();
+    run(
+        &mut w,
+        &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        3.0,
+        1.0 / 60.0,
+    );
+    // Decoupled, thrust off: the ship falls onto the pad.
+    for _ in 0..(60 * 60) {
+        w.step(&[0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 1.0 / 60.0);
+        if !w.ship.component("gear").unwrap().history.is_empty() {
+            break;
+        }
+    }
+    let gear = w.ship.component("gear").unwrap();
+    assert_eq!(gear.health(), 90);
+    assert_eq!(gear.history[0].cause, "жёсткая посадка");
+}
+
+#[test]
+fn coupled_speed_limits_scm_and_nav() {
+    let mut w = world();
+    w.put_in_space([0.0, 3.0e6, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    run(
+        &mut w,
+        &[0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        20.0,
+        1.0 / 30.0,
+    );
+    let v = len(w.ship.vel);
+    assert!((v - 220.0).abs() < 2.0, "SCM {v}");
+    run(
+        &mut w,
+        &[0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0],
+        60.0,
+        1.0 / 30.0,
+    );
+    let v = len(w.ship.vel);
+    assert!(v > 1_100.0 && v <= 1_201.0, "NAV {v}");
+    assert!(w.ship.nav);
+    // Yaw right for 1 s at full stick turns the nose about 60° to the right.
+    w.put_in_space([0.0, 3.0e6, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]);
+    run(
+        &mut w,
+        &[0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0],
+        1.0,
+        1.0 / 60.0,
+    );
+    let f = w.ship.forward();
+    assert!(f[0] > 0.6, "nose {f:?}");
+}
+
+#[test]
+fn a_ship_cannot_pass_through_a_station() {
+    let mut w = world();
+    let st = w.places.get("station").unwrap().frame.clone();
+    // The station's biggest solid.
+    let vol = |s: &cascade_core::mvp::places::Solid| {
+        (0..3).map(|a| (s.max[a] - s.min[a]).abs()).product::<f64>()
+    };
+    let solid = w
+        .places
+        .get("station")
+        .unwrap()
+        .solids
+        .iter()
+        .max_by(|a, b| vol(a).total_cmp(&vol(b)))
+        .unwrap()
+        .clone();
+    let top = solid.min[1].max(solid.max[1]);
+    let cx = (solid.min[0] + solid.max[0]) * 0.5;
+    let cz = (solid.min[2] + solid.max[2]) * 0.5;
+    w.put_in_space(
+        st.to_system([cx, top + 60.0, cz]),
+        st.dir_to_system([0.0, 0.0, -1.0]),
+        st.y,
+    );
+    // Decoupled and diving: the deck stops it.
+    run(
+        &mut w,
+        &[0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        6.0,
+        1.0 / 60.0,
+    );
+    let l = st.to_local(w.ship.pos);
+    assert!(l[1] > top, "ship at {} under the deck top {top}", l[1]);
+}
+
+// ---------- 5. Quantum travel ----------
+
+fn to_moon(dt: f64, field: Option<V3>) -> World {
+    let mut w = world();
+    w.put_in_space([0.0, 1.5e6, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]);
+    if let Some(c) = field {
+        w.add_interdictor(c, FIELD_RADIUS);
+    }
+    let r = w.qt_select("moon_ny");
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(w.qt_engage()["ok"], true);
+    for _ in 0..((40.0 / dt) as usize) {
+        w.step(&IDLE, dt);
+        if w.qt.log.iter().any(|l| l.phase == "Г") {
+            break;
+        }
+    }
+    w
+}
+
+fn phase(w: &World, p: &str) -> (f64, f64) {
+    let l =
+        w.qt.log
+            .iter()
+            .find(|l| l.phase == p)
+            .unwrap_or_else(|| panic!("no {p}"));
+    (l.t_world, l.t_real)
+}
+
+#[test]
+fn the_moon_jump_takes_under_30_seconds() {
+    let w = to_moon(1.0 / 60.0, None);
+    let (a, a_real) = phase(&w, "А");
+    let (b, _) = phase(&w, "Б");
+    let (v, _) = phase(&w, "В");
+    let (g, g_real) = phase(&w, "Г");
+    let travel = Profile::new(57_900_000.0).total();
+    assert!((b - a - 12.0).abs() < 1e-6, "А→Б {}", b - a);
+    assert!((v - b - travel).abs() < 1e-6, "Б→В {}", v - b);
+    assert_eq!(v, g);
+    assert!((g - a - 17.415).abs() < 0.01, "А→Г {}", g - a);
+    assert!(g_real - a_real <= 30.0 && g_real - a_real >= g - a - 1e-9);
+    assert!(dist(w.ship.pos, [0.0, 59.4e6, 0.0]) < 1e-3);
+    assert_eq!(w.ship.mode, Mode::Flight);
+    assert_eq!(w.ship.fuel_g, 160_000 - 57_900);
+}
+
+#[test]
+fn an_interdiction_field_stops_the_jump_where_the_formula_says() {
+    let start = [0.0, 1.5e6, 0.0];
+    let emitter = [0.0, 1.5e6 + 28_950_000.0, 0.0];
+    let entry = [0.0, emitter[1] - FIELD_RADIUS, 0.0];
+    let exit = [0.0, entry[1] + WIND_DOWN, 0.0];
+    for dt in [1.0 / 30.0, 1.0 / 60.0, 1.0 / 240.0, 4.0 / 60.0] {
+        let w = to_moon(dt, Some(emitter));
+        assert_eq!(w.qt.interruptions.len(), 1, "dt {dt}");
+        let i = &w.qt.interruptions[0];
+        assert!(dist(i.entry, entry) < 1.0, "entry {:?} at dt {dt}", i.entry);
+        assert!(dist(i.exit, exit) < 1.0, "exit {:?} at dt {dt}", i.exit);
+        assert!(dist(w.ship.pos, exit) < 1.0);
+        assert!((dist(emitter, w.ship.pos) - 4_000.0).abs() < 1.0);
+        assert!(i.v_entry >= 1.0e6);
+        assert_eq!(w.ship.mode, Mode::Flight);
+        assert_eq!(len(w.ship.vel), 0.0);
+        // The wind-down takes T = 32/v seconds (v in km/s).
+        let (b, _) = phase(&w, "Б");
+        let (v, _) = phase(&w, "В");
+        let prof = Profile::new(57_900_000.0);
+        let t_e = prof.t_of_s(dist(start, entry));
+        assert!((v - b - (t_e + 32_000.0 / i.v_entry)).abs() < 1e-6);
+    }
+    // A field 21 km off the line does nothing.
+    let w = to_moon(1.0 / 60.0, Some([21_000.0, emitter[1], 0.0]));
+    assert!(w.qt.interruptions.is_empty());
+    assert!(dist(w.ship.pos, [0.0, 59.4e6, 0.0]) < 1e-3);
+}
+
+#[test]
+fn a_spool_can_be_cancelled_and_needs_aim() {
+    let mut w = world();
+    w.put_in_space([0.0, 1.5e6, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    w.qt_select("moon_ny");
+    assert_eq!(w.qt_engage()["ok"], true);
+    run(&mut w, &IDLE, 3.0, 1.0 / 60.0);
+    let p = w.ship.pos;
+    assert_eq!(w.qt_cancel()["ok"], true);
+    assert_eq!(w.ship.mode, Mode::Flight);
+    assert!(dist(p, w.ship.pos) < 1.0);
+    // Engage again with the nose 90° off: calibration waits.
+    w.qt_engage();
+    run(&mut w, &IDLE, 20.0, 1.0 / 60.0);
+    assert_eq!(w.ship.mode, Mode::QtCalibrate);
+    assert_eq!(w.qt.calib, 0.0);
+    // Pitch up 90° (1.5 s at 60°/s), then hold: the jump starts 5 s after aim.
+    run(
+        &mut w,
+        &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        1.5,
+        1.0 / 60.0,
+    );
+    for _ in 0..600 {
+        let to = sub([0.0, 59.4e6, 0.0], w.ship.pos);
+        let err = cascade_core::mvp::math::cross(w.ship.forward(), norm(to));
+        let local = w.ship.q.unrotate(err);
+        w.step(
+            &[
+                0.0,
+                0.0,
+                0.0,
+                local[0] * 3.0,
+                -local[1] * 3.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+            ],
+            1.0 / 60.0,
+        );
+        if w.ship.mode == Mode::QtTravel
+            || w.ship.mode == Mode::Flight && w.qt.log.iter().any(|l| l.phase == "Г")
+        {
+            break;
+        }
+    }
+    assert!(w.qt.log.iter().any(|l| l.phase == "Б"));
+}
+
+// ---------- 6. Rocks and marks ----------
+
+#[test]
+fn the_belt_is_the_same_every_time_and_has_its_markers() {
+    let w = world();
+    let w2 = world();
+    let beacon = [0.0, 59.4e6, 0.0];
+    let a = w.belt.near(beacon, 12_000.0);
+    let b = w2.belt.near(beacon, 12_000.0);
+    assert_eq!(a, b);
+    let marker = a.iter().find(|r| r.id == "marker").expect("marker");
+    assert!((dist(marker.center, beacon) - 3_000.0).abs() < 1.0);
+    assert!((marker.radius - 18.0).abs() < 1e-9);
+    assert_eq!(marker.kind, cascade_core::mvp::rocks::RockKind::Ice);
+    // No made rock in the first 1.5 km around the beacon.
+    assert!(
+        a.iter()
+            .all(|r| r.id == "marker" || dist(r.center, beacon) > 1_500.0)
+    );
+    assert!(a.len() > 3, "rocks near the beacon: {}", a.len());
+    // The mining field near the belt station.
+    let field: Vec<_> = (0..6)
+        .map(|i| w.belt.get(&format!("field_{i}")).unwrap())
+        .collect();
+    let arrival = w
+        .destinations
+        .iter()
+        .find(|d| d.id == "belt_station")
+        .unwrap()
+        .pos;
+    let ice = field
+        .iter()
+        .filter(|r| r.kind == cascade_core::mvp::rocks::RockKind::Ice)
+        .count();
+    let ore = field
+        .iter()
+        .filter(|r| r.kind == cascade_core::mvp::rocks::RockKind::Ore)
+        .count();
+    assert_eq!((ice, ore), (3, 2));
+    for r in &field {
+        let d = dist(r.center, arrival);
+        assert!(
+            (7_000.0..9_000.0).contains(&d),
+            "field rock {d} m from arrival"
+        );
+        for s in &field {
+            if r.id != s.id {
+                let d = dist(r.center, s.center);
+                assert!((200.0..2_000.0).contains(&d), "{d}");
+            }
+        }
+    }
+    // A made rock found by id is the same rock.
+    let any = a.iter().find(|r| r.id.starts_with('r')).unwrap();
+    assert_eq!(&w.belt.get(&any.id).unwrap(), any);
+}
+
+#[test]
+fn a_mark_needs_reach_and_survives_leaving() {
+    let mut w = world();
+    let marker = w.belt.get("marker").unwrap();
+    let far = add(marker.center, [0.0, 2_000.0, 0.0]);
+    let r =
+        w.act(&json!({"kind": "mark_toggle", "actor": "ship", "actor_pos": far, "rock": "marker"}));
+    assert_eq!(r["ok"], false);
+    let near = add(marker.center, [0.0, 600.0, 0.0]);
+    act(
+        &mut w,
+        json!({"kind": "mark_toggle", "actor": "ship", "actor_pos": near, "rock": "marker"}),
+    );
+    // Leave for the planet and come back: the light is still on.
+    w.put_in_space([0.0, 1.5e6, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]);
+    run(&mut w, &IDLE, 1.0, 0.1);
+    let again = w.belt.near([0.0, 59.4e6, 0.0], 5_000.0);
+    assert!(again.iter().find(|r| r.id == "marker").unwrap().marked);
+    act(
+        &mut w,
+        json!({"kind": "mark_toggle", "actor": "ship", "actor_pos": near, "rock": "marker"}),
+    );
+    assert!(!w.belt.get("marker").unwrap().marked);
+}
+
+// ---------- 7. Economy and professions ----------
+
+/// Carry an item by beam: grab where it is, release at `to`.
+fn beam(w: &mut World, item: &str, to: V3) -> Value {
+    let it = w.econ.items.iter().find(|i| i.id == item).unwrap().clone();
+    let at = w.item_pos(&it).unwrap();
+    act(
+        w,
+        json!({"kind": "beam_grab", "actor_pos": add(at, [0.0, 0.0, 3.0]), "item": item}),
+    );
+    act(
+        w,
+        json!({"kind": "beam_release", "actor_pos": add(to, [0.0, 0.0, 3.0]), "pos": to}),
+    )
+}
+
+#[test]
+fn freight_full_cycle_pays_and_balances() {
+    let mut w = world();
+    land_at(&mut w, "station");
+    let board = terminal(&w, "station", "contracts");
+    // Out of reach first.
+    let r = w.act(&json!({"kind": "contract_accept", "actor_pos": add(board, [5.0, 0.0, 0.0]), "contract": "c1"}));
+    assert_eq!(r["ok"], false);
+    let r = act(
+        &mut w,
+        json!({"kind": "contract_accept", "actor_pos": board, "contract": "c1", "op": "k1"}),
+    );
+    let crates: Vec<String> = r["crates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(crates.len(), 2);
+    // The same operation key again changes nothing.
+    let again = w
+        .act(&json!({"kind": "contract_accept", "actor_pos": board, "contract": "c1", "op": "k1"}));
+    assert_eq!(again["repeat"], true);
+    // Load both crates into cells 0 and 1.
+    for (i, c) in crates.iter().enumerate() {
+        let cell = w.ship.to_system(cascade_core::mvp::economy::CELLS[i]);
+        let r = beam(&mut w, c, cell);
+        assert_eq!(r["cell"], i);
+    }
+    // A miss of 10 cm does not lock: it falls to the floor.
+    assert_eq!(w.cells()[0].as_deref(), Some(crates[0].as_str()));
+    let inside = w.ship.to_system([0.0, 0.0, 0.0]);
+    act(&mut w, json!({"kind": "hold_accept", "actor_pos": inside}));
+    assert_eq!(wallet(&w), 200 + 40);
+    // Accepting twice pays nothing more.
+    act(&mut w, json!({"kind": "hold_accept", "actor_pos": inside}));
+    assert_eq!(wallet(&w), 240);
+    // Fly to the city (here: a debug teleport), unload onto its lift.
+    land_at(&mut w, "city");
+    let lift = terminal(&w, "city", "cargo");
+    let up = w.places.get("city").unwrap().frame.y;
+    for (i, c) in crates.iter().enumerate() {
+        let to = add(
+            add(lift, [0.0, 0.0, 0.0]),
+            cascade_core::mvp::math::scale(up, 0.7 + i as f64 * 0.01),
+        );
+        let to = add(to, [(i as f64 - 0.5) * 1.2, 0.0, 0.0]);
+        let r = beam(&mut w, c, to);
+        assert_eq!(r["receipt"]["paid"], 50, "{r}");
+        if i == 0 {
+            // Partial delivery: one crate paid, contract still open.
+            assert_eq!(w.econ.contracts[0].status, "accepted");
+            assert_eq!(wallet(&w), 290);
+        }
+    }
+    assert_eq!(
+        w.econ
+            .contracts
+            .iter()
+            .find(|c| c.id == "c1")
+            .unwrap()
+            .status,
+        "done"
+    );
+    assert_eq!(wallet(&w), 340);
+    assert_eq!(w.econ.money_sum(), 0);
+    let s = w.state_json();
+    assert_eq!(s["wallet"], 340);
+    assert!(s["facts"].as_array().unwrap().len() <= 50);
+}
+
+#[test]
+fn a_crate_off_by_ten_centimetres_rests_on_the_floor() {
+    let mut w = world();
+    land_at(&mut w, "station");
+    let board = terminal(&w, "station", "contracts");
+    let r = act(
+        &mut w,
+        json!({"kind": "contract_accept", "actor_pos": board, "contract": "c1"}),
+    );
+    let c = r["crates"][0].as_str().unwrap().to_string();
+    let cell = w.ship.to_system(cascade_core::mvp::economy::CELLS[0]);
+    let r = beam(&mut w, &c, add(cell, [0.1, 0.0, 0.0]));
+    assert!(r.get("cell").is_none());
+    assert_eq!(w.cells()[0], None);
+}
+
+/// Fly the laser on rock `id` with a bang-bang power around 55 until it
+/// breaks; returns the number of seconds.
+fn mine(w: &mut World, id: &str) -> f64 {
+    act(w, json!({"kind": "mining_scan", "rock": id}));
+    run(w, &IDLE, 2.1, 1.0 / 60.0);
+    assert!(w.belt.get(id).unwrap().scanned);
+    act(w, json!({"kind": "laser_target", "rock": id}));
+    let mut t = 0.0;
+    while w.belt.get(id).unwrap().state == "intact" && t < 30.0 {
+        let p = if w.laser.energy < 55.0 { 1.0 } else { 0.2 };
+        w.step(
+            &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, p],
+            1.0 / 60.0,
+        );
+        t += 1.0 / 60.0;
+    }
+    t
+}
+
+fn park_near(w: &mut World, id: &str) {
+    let r = w.belt.get(id).unwrap();
+    w.put_in_space(
+        add(r.center, [0.0, 0.0, r.radius + 60.0]),
+        [0.0, 0.0, -1.0],
+        [0.0, 1.0, 0.0],
+    );
+}
+
+#[test]
+fn mining_holds_the_green_zone_then_fills_the_storage() {
+    let mut w = world();
+    park_near(&mut w, "field_0");
+    let t = mine(&mut w, "field_0");
+    let rock = w.belt.get("field_0").unwrap();
+    assert_eq!(rock.state, "fractured");
+    // About 2 s to reach the green zone, then 4 s in it.
+    assert!((5.5..7.0).contains(&t), "fracture after {t} s");
+    assert_eq!(rock.fragments.len(), 4);
+    let total: i64 = rock.fragments.iter().map(|f| f.mass_g).sum();
+    assert_eq!(total, rock.mass_kg * 1000);
+    let f = rock.fragments[0].id.clone();
+    act(&mut w, json!({"kind": "collect", "fragment": f}));
+    run(&mut w, &IDLE, 25.0, 1.0 / 30.0);
+    assert_eq!(w.storage_used(), 1_000_000);
+    let batch = w.econ.items.iter().find(|i| i.passport.is_some()).unwrap();
+    let p = batch.passport.as_ref().unwrap();
+    assert_eq!(
+        (p.raw_g, p.useful_g, p.impurity_g),
+        (1_000_000, 700_000, 300_000)
+    );
+    let rock = w.belt.get("field_0").unwrap();
+    assert_eq!(rock.mined_g, 1_000_000);
+    let left: i64 = rock.fragments.iter().map(|f| f.mass_g).sum();
+    assert_eq!(left + rock.mined_g, rock.mass_kg * 1000);
+}
+
+#[test]
+fn too_much_power_bursts_the_rock_and_wears_the_laser() {
+    let mut w = world();
+    park_near(&mut w, "field_2");
+    act(&mut w, json!({"kind": "mining_scan", "rock": "field_2"}));
+    run(&mut w, &IDLE, 2.1, 1.0 / 60.0);
+    act(&mut w, json!({"kind": "laser_target", "rock": "field_2"}));
+    run(
+        &mut w,
+        &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0],
+        6.0,
+        1.0 / 60.0,
+    );
+    let rock = w.belt.get("field_2").unwrap();
+    assert_eq!(rock.state, "burst");
+    assert!(rock.fragments.is_empty());
+    assert_eq!(w.ship.component("laser").unwrap().health(), 85);
+}
+
+/// Mine `id` and fill the storage, then land at the belt station and unload.
+fn mine_and_unload(w: &mut World, id: &str) -> (String, String) {
+    park_near(w, id);
+    mine(w, id);
+    let f = w.belt.get(id).unwrap().fragments[1].id.clone();
+    act(w, json!({"kind": "collect", "fragment": f}));
+    run(w, &IDLE, 25.0, 1.0 / 30.0);
+    let place = place_with(w, &["refinery"]);
+    land_at(w, &place);
+    let term = terminal(w, &place, "refinery");
+    let r = act(w, json!({"kind": "unload", "actor_pos": term}));
+    (place, r["batches"][0].as_str().unwrap().to_string())
+}
+
+/// Carry a thing from the storage at one place to the storage at another:
+/// up the lift, by beam into the cassette, fly (a debug teleport), by beam
+/// onto the other lift, down into storage.
+fn carry(w: &mut World, item: &str, from: &str, to: &str) {
+    if from == to {
+        return;
+    }
+    land_at(w, from);
+    let lift = terminal(w, from, "cargo");
+    act(
+        w,
+        json!({"kind": "lift_up", "actor_pos": lift, "item": item}),
+    );
+    let free = w.cells().iter().position(Option::is_none).unwrap();
+    let cell = w.ship.to_system(cascade_core::mvp::economy::CELLS[free]);
+    beam(w, item, cell);
+    land_at(w, to);
+    let lift = terminal(w, to, "cargo");
+    let up = w.places.get(to).unwrap().frame.y;
+    beam(w, item, add(lift, cascade_core::mvp::math::scale(up, 0.7)));
+    act(
+        w,
+        json!({"kind": "lift_down", "actor_pos": lift, "item": item}),
+    );
+}
+
+#[test]
+fn refining_runs_on_world_time_with_two_machines() {
+    let mut w = world();
+    let (place, ice) = mine_and_unload(&mut w, "field_0");
+    let term = terminal(&w, &place, "refinery");
+    let r = act(
+        &mut w,
+        json!({"kind": "refine_start", "actor_pos": term, "batch": ice}),
+    );
+    assert_eq!(wallet(&w), 200 - 70);
+    let job = r["job"]["id"].as_u64().unwrap();
+    assert_eq!(r["job"]["output_g"], 700_000);
+    run(&mut w, &IDLE, 89.0, 0.5);
+    let r = w.act(&json!({"kind": "refine_collect", "actor_pos": term, "job": job}));
+    assert_eq!(r["ok"], false);
+    run(&mut w, &IDLE, 2.0, 0.5);
+    let r = act(
+        &mut w,
+        json!({"kind": "refine_collect", "actor_pos": term, "job": job}),
+    );
+    let water = r["item"].as_str().unwrap().to_string();
+    // Sell the water: 0.1 credit per kilogram.
+    let shop_place = place_with(&w, &["shop", "cargo"]);
+    carry(&mut w, &water, &place, &shop_place);
+    let shop = terminal(&w, &shop_place, "shop");
+    act(
+        &mut w,
+        json!({"kind": "sell", "actor_pos": shop, "item": water}),
+    );
+    assert_eq!(wallet(&w), 200);
+    // Ore: fast and careful; a third job waits for a machine.
+    let (_, ore) = mine_and_unload(&mut w, "field_1");
+    let it = w.econ.items.iter().find(|i| i.id == ore).unwrap().clone();
+    assert_eq!(it.mass_g, 1_000_000);
+    let money0 = wallet(&w);
+    let r = act(
+        &mut w,
+        json!({"kind": "refine_start", "actor_pos": term, "batch": ore, "method": "fast"}),
+    );
+    assert_eq!(r["job"]["output_g"], 450_000);
+    assert_eq!(wallet(&w), money0 - 120);
+    let fast = r["job"]["id"].as_u64().unwrap();
+    // Two more ore batches of 200 kg: one takes the second machine, one waits.
+    let mut ids = Vec::new();
+    for (k, method) in ["careful", "fast"].into_iter().enumerate() {
+        let mut b = it.clone();
+        b.id = format!("test_batch_{k}");
+        b.mass_g = 200_000;
+        if let Some(p) = &mut b.passport {
+            p.raw_g = 200_000;
+        }
+        w.econ.items.push(b);
+        let r = act(
+            &mut w,
+            json!({"kind": "refine_start", "actor_pos": term, "batch": format!("test_batch_{k}"), "method": method}),
+        );
+        ids.push(r["job"]["id"].as_u64().unwrap());
+        if k == 0 {
+            assert_eq!(r["job"]["output_g"], 114_000);
+        }
+    }
+    let status = |w: &World, id: u64| {
+        w.econ
+            .jobs
+            .iter()
+            .find(|j| j.id == id)
+            .unwrap()
+            .status
+            .clone()
+    };
+    assert_eq!(status(&w, fast), "running");
+    assert_eq!(status(&w, ids[0]), "running");
+    assert_eq!(status(&w, ids[1]), "queued");
+    assert_eq!(wallet(&w), money0 - 120 - 36 - 24);
+    run(&mut w, &IDLE, 60.5, 0.5);
+    assert_eq!(status(&w, fast), "done");
+    assert_eq!(status(&w, ids[1]), "running");
+    assert_eq!(status(&w, ids[0]), "running");
+    run(&mut w, &IDLE, 60.0, 0.5);
+    assert_eq!(status(&w, ids[0]), "done");
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn the_freight_lift_moves_things_between_storage_and_platform() {
+    let mut w = world();
+    land_at(&mut w, "station");
+    let shop = terminal(&w, "station", "shop");
+    act(
+        &mut w,
+        json!({"kind": "buy", "actor_pos": shop, "product": "power_block"}),
+    );
+    let id = w.econ.items.last().unwrap().id.clone();
+    assert_eq!(wallet(&w), 120);
+    carry(&mut w, &id, "station", "city");
+    let it = w.econ.items.iter().find(|i| i.id == id).unwrap();
+    assert_eq!(
+        it.loc,
+        cascade_core::mvp::economy::Loc::Storage {
+            place: "city".into()
+        }
+    );
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn a_late_contract_fails_and_pays_no_delivery() {
+    let mut w = world();
+    land_at(&mut w, "station");
+    let board = terminal(&w, "station", "contracts");
+    act(
+        &mut w,
+        json!({"kind": "contract_accept", "actor_pos": board, "contract": "c1"}),
+    );
+    run(&mut w, &IDLE, 45.0 * 60.0 + 1.0, 1.0);
+    assert_eq!(w.econ.contracts[0].status, "failed");
+    assert!((w.t - 2701.0).abs() < 1e-6);
+}
+
+#[test]
+fn craft_a_drive_from_metal_and_sell_it() {
+    let mut w = world();
+    let (place, ore) = mine_and_unload(&mut w, "field_1");
+    let term = terminal(&w, &place, "refinery");
+    let r = act(
+        &mut w,
+        json!({"kind": "refine_start", "actor_pos": term, "batch": ore, "method": "fast"}),
+    );
+    assert_eq!(r["job"]["output_g"], 450_000);
+    assert_eq!(r["job"]["duration_s"], 60.0);
+    run(&mut w, &IDLE, 61.0, 0.5);
+    let job = r["job"]["id"].as_u64().unwrap();
+    act(
+        &mut w,
+        json!({"kind": "refine_collect", "actor_pos": term, "job": job}),
+    );
+    let bench_place = place_with(&w, &["bench", "cargo"]);
+    let metal_id = w
+        .econ
+        .items
+        .iter()
+        .find(|i| i.kind == cascade_core::mvp::economy::ItemKind::Metal)
+        .unwrap()
+        .id
+        .clone();
+    carry(&mut w, &metal_id, &place, &bench_place);
+    let place = bench_place;
+    let bench = terminal(&w, &place, "bench");
+    let r = act(
+        &mut w,
+        json!({"kind": "craft_start", "actor_pos": bench, "recipe": "drive_a"}),
+    );
+    let craft = r["craft"]["id"].as_u64().unwrap();
+    let metal: i64 = w
+        .econ
+        .items
+        .iter()
+        .filter(|i| {
+            i.kind == cascade_core::mvp::economy::ItemKind::Metal
+                && matches!(i.loc, cascade_core::mvp::economy::Loc::Storage { .. })
+        })
+        .map(|i| i.mass_g)
+        .sum();
+    assert_eq!(metal, 410_000);
+    let mut item = None;
+    for step in 1..=4 {
+        let r = act(
+            &mut w,
+            json!({"kind": "craft_step", "actor_pos": bench, "craft": craft}),
+        );
+        assert_eq!(r["step"], step);
+        if step == 4 {
+            item = r["item"].as_str().map(str::to_string);
+        }
+    }
+    let item = item.expect("drive");
+    let drive = w.econ.items.iter().find(|i| i.id == item).unwrap();
+    assert_eq!(drive.mass_g, 36_000);
+    let r = w.act(&json!({"kind": "craft_step", "actor_pos": bench, "craft": craft}));
+    assert_eq!(r["ok"], false);
+    let shop_place = place_with(&w, &["shop", "cargo"]);
+    carry(&mut w, &item, &place, &shop_place);
+    let shop = terminal(&w, &shop_place, "shop");
+    let before = wallet(&w);
+    act(
+        &mut w,
+        json!({"kind": "sell", "actor_pos": shop, "item": item}),
+    );
+    assert_eq!(wallet(&w), before + 120);
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn a_worn_power_block_weakens_the_ship_until_it_is_replaced() {
+    let mut w = world();
+    for k in 0..9 {
+        let at = w.ship.pos;
+        w.record_wear("power_block", 5, &format!("удар {k}"), at);
+    }
+    assert_eq!(w.ship.power_health(), 55);
+    assert_eq!(w.ship.thrust_factor(), 0.75);
+    w.put_in_space([0.0, 1.5e6, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]);
+    w.qt_select("moon_ny");
+    assert_eq!(w.qt_engage()["spool_s"], 10.0);
+    w.qt_cancel();
+    // Repair where a repair terminal stands.
+    let place = place_with(&w, &["repair"]);
+    land_at(&mut w, &place);
+    let term = terminal(&w, &place, "repair");
+    let hatch = w.ship.to_system(cascade_core::mvp::economy::SERVICE_HATCH);
+    let r = act(
+        &mut w,
+        json!({"kind": "repair_diagnose", "actor_pos": term}),
+    );
+    assert_eq!(r["advice"], "силовой блок изношен: заменить");
+    assert_eq!(wallet(&w), 180);
+    let r = w.act(&json!({"kind": "remove_power_block", "actor_pos": hatch}));
+    assert_eq!(r["reason"], "сначала выключите питание");
+    act(&mut w, json!({"kind": "power_off", "actor_pos": hatch}));
+    let far = add(hatch, [0.0, 10.0, 0.0]);
+    assert_eq!(
+        w.act(&json!({"kind": "remove_power_block", "actor_pos": far}))["ok"],
+        false
+    );
+    let r = act(
+        &mut w,
+        json!({"kind": "remove_power_block", "actor_pos": hatch}),
+    );
+    let old = r["item"].as_str().unwrap().to_string();
+    assert_eq!(
+        w.econ
+            .items
+            .iter()
+            .find(|i| i.id == old)
+            .unwrap()
+            .history
+            .len(),
+        9
+    );
+    act(
+        &mut w,
+        json!({"kind": "install_power_block", "actor_pos": hatch, "buy": true}),
+    );
+    assert_eq!(wallet(&w), 110);
+    let r = act(&mut w, json!({"kind": "repair_test", "actor_pos": hatch}));
+    assert_eq!(r["passed"], true);
+    assert_eq!(w.ship.power_health(), 100);
+    assert_eq!(w.ship.thrust_factor(), 1.0);
+    assert_eq!(w.econ.money_sum(), 0);
+    // The ship flies again.
+    run(
+        &mut w,
+        &[0.0, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        2.0,
+        1.0 / 60.0,
+    );
+    assert_eq!(w.ship.mode, Mode::Flight);
+}
+
+#[test]
+fn ship_array_has_its_documented_length() {
+    let w = world();
+    assert_eq!(w.ship_array().len(), cascade_core::mvp::SHIP_ARRAY_LEN);
+    assert_eq!(w.ship_array()[13], 0.0);
+}
+
+// ---------- 8. Risk: the pirate on the short line (ТЗ 10) ----------
+
+/// The ship at rest 3 km off the belt station's arrival, nose on the main
+/// station, with the drive pointed and engaged; then run until the trip ends.
+fn short_line_jump(w: &mut World) {
+    let a = w
+        .destinations
+        .iter()
+        .find(|d| d.id == "belt_station")
+        .unwrap()
+        .pos;
+    let b = w
+        .destinations
+        .iter()
+        .find(|d| d.id == "station")
+        .unwrap()
+        .pos;
+    let fwd = norm(sub(b, a));
+    w.put_in_space(add(a, [0.0, 0.0, 3_000.0]), fwd, [0.0, 0.0, 1.0]);
+    let start = w.ship.pos;
+    w.put_in_space(start, norm(sub(b, start)), [0.0, 0.0, 1.0]);
+    assert_eq!(w.qt_select("station")["ok"], true);
+    assert_eq!(w.qt_engage()["ok"], true);
+    let trip = w.qt.trip;
+    for _ in 0..(60 * 60) {
+        w.step(&IDLE, 1.0 / 60.0);
+        if w.qt.log.iter().any(|l| l.trip == trip && l.phase == "Г") {
+            break;
+        }
+    }
+}
+
+#[test]
+fn an_empty_ship_passes_the_ambush_and_a_loaded_one_is_caught() {
+    use cascade_core::mvp::economy::{Item, ItemKind, Loc};
+    use cascade_core::mvp::pirate::{GUN_RANGE, SPOOL_BLOCK};
+    let mut w = world();
+    assert_eq!(w.pirates.len(), 1);
+    short_line_jump(&mut w);
+    assert!(w.qt.interruptions.is_empty(), "an empty ship passes");
+    assert_eq!(w.pirates[0].state, "idle");
+
+    let mut w = world();
+    w.econ.items.push(Item {
+        id: "test_crate".into(),
+        kind: ItemKind::Crate,
+        name: "Ящик".into(),
+        mass_g: 120_000,
+        owner: "player".into(),
+        loc: Loc::Cell { cell: 0 },
+        contract: None,
+        passport: None,
+        history: Vec::new(),
+    });
+    run(&mut w, &IDLE, 0.1, 0.05);
+    short_line_jump(&mut w);
+    assert_eq!(w.qt.interruptions.len(), 1, "a loaded ship is caught");
+    let home = w.pirates[0].home;
+    let d = dist(home, w.ship.pos);
+    assert!((3_000.0..7_000.0).contains(&d), "{d} m from the emitter");
+    // The drive is blocked within 12 km of the emitter.
+    let r = w.qt_select("station");
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["reason"].as_str().unwrap().contains("излучател"));
+    // It hails, then fires; a ship that holds still is hit, shield first.
+    run(&mut w, &IDLE, 2.0, 1.0 / 60.0);
+    assert_eq!(w.pirates[0].state, "hail");
+    run(&mut w, &IDLE, 20.0, 1.0 / 60.0);
+    assert_eq!(w.pirates[0].state, "attack");
+    let p = &w.pirates[0];
+    assert!(
+        p.shots >= 6 && p.hits >= 5,
+        "shots {} hits {}",
+        p.shots,
+        p.hits
+    );
+    let health = |w: &World, k: &str| w.ship.component(k).unwrap().health();
+    assert_eq!(health(&w, "shield"), 55);
+    assert!(
+        health(&w, "power_block") < 60,
+        "{}",
+        health(&w, "power_block")
+    );
+    assert_eq!(w.ship.thrust_factor(), 0.75);
+    assert!(
+        w.ship
+            .component("power_block")
+            .unwrap()
+            .history
+            .iter()
+            .all(|e| e.cause.contains("попадание"))
+    );
+    // Escape: fly away from the emitter; beyond 12 km the drive spools.
+    let away = norm(sub(w.ship.pos, home));
+    let local = w.ship.q.unrotate(away);
+    let mut input = IDLE;
+    input[0] = local[0];
+    input[1] = local[1];
+    input[2] = local[2];
+    input[6] = 1.0;
+    let mut t = 0.0;
+    while dist(home, w.ship.pos) <= SPOOL_BLOCK + 100.0 && t < 200.0 {
+        w.step(&input, 1.0 / 30.0);
+        t += 1.0 / 30.0;
+    }
+    assert!(dist(home, w.ship.pos) > SPOOL_BLOCK);
+    assert!(dist(w.pirates[0].pos, w.ship.pos) > GUN_RANGE);
+    let r = w.qt_select("station");
+    assert_eq!(r["ok"], true, "{r}");
+    // Money is untouched by a fight.
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn the_lift_is_worked_from_its_post_and_a_scan_can_be_stopped() {
+    use cascade_core::mvp::economy::LIFT_REACH;
+    let mut w = world();
+    land_at(&mut w, "belt_station");
+    // A power block in the storage here goes up the lift from 5 m away.
+    let term = terminal(&w, "belt_station", "shop");
+    let r = act(
+        &mut w,
+        json!({"kind": "buy", "actor_pos": term, "product": "power_block"}),
+    );
+    let item = r["item"].as_str().unwrap().to_string();
+    let lift = terminal(&w, "belt_station", "cargo");
+    let fr = w.places.get("belt_station").unwrap().frame.clone();
+    let post = add(
+        lift,
+        add(
+            cascade_core::mvp::math::scale(fr.x, 3.6),
+            cascade_core::mvp::math::scale(fr.y, 1.6),
+        ),
+    );
+    assert!(dist(post, lift) < LIFT_REACH);
+    act(
+        &mut w,
+        json!({"kind": "lift_up", "actor_pos": post, "item": item}),
+    );
+    let far = add(lift, cascade_core::mvp::math::scale(fr.x, 9.0));
+    let r = w.act(&json!({"kind": "lift_down", "actor_pos": far, "item": item}));
+    assert_eq!(r["ok"], false, "{r}");
+    act(
+        &mut w,
+        json!({"kind": "lift_down", "actor_pos": post, "item": item}),
+    );
+    // A scan stopped before its 2 s leaves the rock unknown.
+    park_near(&mut w, "field_0");
+    let at = w.ship.pos;
+    act(
+        &mut w,
+        json!({"kind": "mining_scan", "actor_pos": at, "rock": "field_0"}),
+    );
+    run(&mut w, &IDLE, 1.0, 1.0 / 30.0);
+    act(&mut w, json!({"kind": "scan_stop", "actor_pos": at}));
+    run(&mut w, &IDLE, 2.0, 1.0 / 30.0);
+    assert!(!w.belt.get("field_0").unwrap().scanned);
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+/// WORLD-2 near the ground: a take-off with the nose pitched up swings the
+/// tail into the ground, and the contact must not push the ship further in
+/// one frame than its speed allows (|Δpos| ≤ v·Δt, the page's check).
+#[test]
+fn a_nose_up_take_off_never_moves_faster_than_its_speed() {
+    let mut contacts = 0;
+    // (seconds straight up first, up thrust, pitch, forward, roll, frame time)
+    for (lift, up, pitch, fwd, roll, dt) in [
+        (0.4, 0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.6, 0.0, 1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.8, 0.1, 1.0, -0.3, 0.0, 1.0 / 60.0),
+        (0.5, 0.0, -1.0, 0.0, 0.0, 1.0 / 60.0),
+        (0.6, 0.0, 1.0, 0.0, 1.0, 1.0 / 30.0),
+        (0.5, 0.0, 0.7, 0.0, 0.0, 1.0 / 144.0),
+        (1.0, -0.2, 1.0, 0.0, 0.0, 1.0 / 60.0),
+    ] {
+        let mut w = world();
+        let mut prev_pos = w.ship.pos;
+        let mut prev_v = len(w.ship.vel);
+        let mut worst: f64 = 0.0;
+        let n = (6.0 / dt) as usize;
+        for i in 0..n {
+            let t = i as f64 * dt;
+            let input = if t < lift {
+                [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+            } else {
+                [0.0, up, fwd, pitch, 0.0, roll, 0.0, 1.0, 0.0]
+            };
+            let wear = w.ship.component("hull").unwrap().history.len();
+            w.step(&input, dt);
+            if w.ship.component("hull").unwrap().history.len() > wear {
+                contacts += 1;
+            }
+            let v = len(w.ship.vel);
+            let d = dist(w.ship.pos, prev_pos);
+            let bound = prev_v.max(v) * 1.02 * dt + 0.06;
+            worst = worst.max(d / bound);
+            assert!(
+                d <= bound,
+                "lift {lift} pitch {pitch} roll {roll} dt {dt}: frame {i} moved {d:.3} m, bound {bound:.3} m (speed {prev_v:.2} → {v:.2}), mode {:?}",
+                w.ship.mode
+            );
+            prev_pos = w.ship.pos;
+            prev_v = v;
+        }
+        assert!(worst < 1.0);
+    }
+    // The cases do hit the ground (the old position push broke the first).
+    assert!(contacts > 0, "no contact");
+}
+
+/// As Star Citizen's drive, the jump ends facing the destination: the ship
+/// turns smoothly over the end of the braking (no jump of the pose), and an
+/// interdicted jump keeps the travel direction.
+#[test]
+fn a_quantum_exit_faces_the_destination_after_a_smooth_turn() {
+    // From above the city to the main station, and from below the moon to
+    // the belt station (the travel direction points away from both).
+    for (dest, from, dt) in [
+        ("station", [0.0, 1.1e6, 0.0], 1.0 / 60.0),
+        ("belt_station", [0.0, 59.0e6, 0.0], 1.0 / 30.0),
+    ] {
+        let mut w = world();
+        let sel = w
+            .destinations
+            .iter()
+            .find(|d| d.id == dest)
+            .unwrap()
+            .clone();
+        let face = w.places.get(dest).unwrap().frame.origin;
+        let dir = norm(sub(sel.pos, from));
+        let side = if dir[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 0.0, 1.0]
+        };
+        w.put_in_space(from, dir, side);
+        let start_dot = dot(dir, norm(sub(face, sel.pos)));
+        assert!(start_dot < 0.5, "{dest}: already facing it ({start_dot})");
+        assert_eq!(w.qt_select(dest)["ok"], true);
+        assert_eq!(w.qt_engage()["ok"], true);
+        let mut prev = w.ship.forward();
+        let mut worst: f64 = 0.0;
+        let mut travelling = false;
+        for _ in 0..((60.0 / dt) as usize) {
+            w.step(&IDLE, dt);
+            let f = w.ship.forward();
+            if w.ship.mode == Mode::QtTravel || travelling {
+                worst = worst.max(dot(f, prev).clamp(-1.0, 1.0).acos());
+            }
+            travelling = w.ship.mode == Mode::QtTravel;
+            prev = f;
+            if w.qt.log.iter().any(|l| l.phase == "Г") {
+                break;
+            }
+        }
+        assert_eq!(w.ship.mode, Mode::Flight, "{dest}");
+        assert!(dist(w.ship.pos, sel.pos) < 1e-3);
+        let to_face = norm(sub(face, w.ship.pos));
+        let c = dot(w.ship.forward(), to_face);
+        assert!(c > 0.9999, "{dest}: faces {c}");
+        // The turn is smooth: no frame turns the nose more than ~9°.
+        assert!(worst < 0.16, "{dest}: a frame turned {worst} rad");
+    }
+    // Caught by a field: the nose stays on the travel line.
+    let w = to_moon(1.0 / 60.0, Some([0.0, 30.0e6, 15_000.0]));
+    assert_eq!(w.qt.interruptions.len(), 1);
+    assert!(dot(w.ship.forward(), [0.0, 1.0, 0.0]) > 0.9999);
+}

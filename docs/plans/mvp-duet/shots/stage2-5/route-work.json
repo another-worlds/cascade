@@ -1,0 +1,3643 @@
+{
+ "started": "2026-12-22T02:05:36.251Z",
+ "steps": [
+  {
+   "step": "phase",
+   "wall_s": 8,
+   "name": "freight"
+  },
+  {
+   "step": "walk-to-board",
+   "wall_s": 30.2,
+   "t": 40.93,
+   "at": [
+    -57.57,
+    20,
+    -64.78
+   ],
+   "frame": "city"
+  },
+  {
+   "step": "stand-at-board",
+   "wall_s": 30.2,
+   "t": 0.77,
+   "at": [
+    -57.75,
+    20,
+    -63.38
+   ],
+   "frame": "city"
+  },
+  {
+   "step": "board-rows",
+   "wall_s": 30.2,
+   "rows": [
+    "B35/B36 → Главная станция"
+   ]
+  },
+  {
+   "step": "open-contract",
+   "wall_s": 30.2,
+   "row": "B35/B36 → Главная станция",
+   "wallet": 200,
+   "note": null
+  },
+  {
+   "step": "accept-contract",
+   "wall_s": 64.8,
+   "row": "Принять контракт",
+   "wallet": 200,
+   "note": null
+  },
+  {
+   "step": "money",
+   "wall_s": 64.8,
+   "label": "contract accepted",
+   "wallet": 200,
+   "sum": 0,
+   "t": 42.2
+  },
+  {
+   "step": "walk-to-pad",
+   "wall_s": 96.4,
+   "t": 66.87,
+   "at": [
+    -134.26,
+    20,
+    10.21
+   ],
+   "frame": "city"
+  },
+  {
+   "step": "look-cargo-button",
+   "wall_s": 96.4,
+   "ok": true
+  },
+  {
+   "step": "open-cargo-door",
+   "wall_s": 96.4,
+   "ok": true,
+   "visor": [
+    "Грузовая дверь открыта",
+    ""
+   ]
+  },
+  {
+   "step": "multitool",
+   "wall_s": 96.5,
+   "tool": "beam"
+  },
+  {
+   "step": "to-lift-i1",
+   "wall_s": 123.3,
+   "t": 5,
+   "at": [
+    -124.35,
+    20,
+    10.99
+   ],
+   "frame": "city"
+  },
+  {
+   "step": "grab-i1",
+   "wall_s": 123.3,
+   "held": "i1",
+   "d": 4.71
+  },
+  {
+   "step": "carry-short-i1",
+   "wall_s": 123.3,
+   "dist": 2.26
+  },
+  {
+   "step": "carry-i1",
+   "wall_s": 151.8,
+   "t": 6.35,
+   "at": [
+    -135.88,
+    20,
+    10.91
+   ],
+   "frame": "city"
+  },
+  {
+   "step": "lock-i1",
+   "wall_s": 181.9,
+   "cell": 0,
+   "item": "i1"
+  },
+  {
+   "step": "to-lift-i2",
+   "wall_s": 182,
+   "t": 6.05,
+   "at": [
+    -124.37,
+    20,
+    11
+   ],
+   "frame": "city"
+  },
+  {
+   "step": "grab-i2",
+   "wall_s": 182.1,
+   "held": "i2",
+   "d": 6.1
+  },
+  {
+   "step": "carry-short-i2",
+   "wall_s": 182.1,
+   "dist": 2.25
+  },
+  {
+   "step": "carry-i2",
+   "wall_s": 182.2,
+   "t": 6.35,
+   "at": [
+    -135.88,
+    20,
+    10.91
+   ],
+   "frame": "city"
+  },
+  {
+   "step": "lock-i2",
+   "wall_s": 182.3,
+   "cell": 1,
+   "item": "i2"
+  },
+  {
+   "step": "to-button",
+   "wall_s": 211.8,
+   "t": 1.13,
+   "at": [
+    -134.21,
+    20,
+    10.24
+   ],
+   "frame": "city"
+  },
+  {
+   "step": "close-door",
+   "wall_s": 211.8,
+   "ok": true
+  },
+  {
+   "step": "close-cargo-door",
+   "wall_s": 211.8,
+   "ok": true,
+   "visor": [
+    "Грузовая дверь закрыта",
+    ""
+   ]
+  },
+  {
+   "step": "tool-away",
+   "wall_s": 211.8,
+   "ok": true,
+   "visor": [
+    "Мультитул убран",
+    ""
+   ]
+  },
+  {
+   "step": "to-stair",
+   "wall_s": 212.2,
+   "t": 28.12,
+   "at": [
+    0.68,
+    -0.2,
+    -4.52
+   ],
+   "frame": "ship"
+  },
+  {
+   "step": "sit",
+   "wall_s": 212.2,
+   "ok": true
+  },
+  {
+   "step": "accept-hold",
+   "wall_s": 242.4,
+   "ok": true,
+   "visor": [
+    "Трюм принят: +40 кр за погрузку",
+    "ящики закреплены · можно лететь"
+   ]
+  },
+  {
+   "step": "money",
+   "wall_s": 242.4,
+   "label": "hold accepted",
+   "wallet": 240,
+   "sum": 0,
+   "t": 175.3
+  },
+  {
+   "step": "lift-city",
+   "wall_s": 242.5,
+   "t": 6.28,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 6.3
+   },
+   "brief": {
+    "t": 181.53,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 89,
+    "speed": 2.9,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -136,
+     1000089,
+     0
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 6.3
+    }
+   }
+  },
+  {
+   "step": "climb",
+   "wall_s": 242.7,
+   "t": 29.35,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 29.3
+   },
+   "brief": {
+    "t": 210.88,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 2456,
+    "speed": 19.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -136,
+     1002476,
+     592
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 29.3
+    }
+   }
+  },
+  {
+   "step": "climb-4km",
+   "wall_s": 242.9,
+   "t": 24.13,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 24.1
+   },
+   "brief": {
+    "t": 235.02,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 4267,
+    "speed": 14.9,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -136,
+     1004287,
+     592
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 24.1
+    }
+   }
+  },
+  {
+   "step": "qt-station-engaged",
+   "wall_s": 242.9,
+   "ok": true,
+   "t": 1.98,
+   "brief": {
+    "t": 237,
+    "frame": "ship",
+    "seated": true,
+    "mode": 2,
+    "alt": 4273,
+    "speed": 0.1,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -136,
+     1004293,
+     592
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "holdB",
+     "t": 2
+    }
+   }
+  },
+  {
+   "step": "qt-station-out",
+   "wall_s": 243.1,
+   "ok": true,
+   "t": 0.47,
+   "brief": {
+    "t": 249.45,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 407499,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -509,
+     1407512,
+     4400
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "travel",
+     "t": 14.4
+    }
+   }
+  },
+  {
+   "step": "face-station",
+   "wall_s": 243.1,
+   "t": 2.17,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 2.2
+   },
+   "brief": {
+    "t": 251.62,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 407499,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -509,
+     1407512,
+     4400
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 2.2
+    }
+   }
+  },
+  {
+   "step": "approach-station",
+   "wall_s": 243.5,
+   "t": 41.68,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 41.7
+   },
+   "brief": {
+    "t": 293.3,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 405065,
+    "speed": 5.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     101,
+     1405065,
+     263
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 41.7
+    }
+   }
+  },
+  {
+   "step": "land-D1",
+   "wall_s": 243.7,
+   "t": 15.77,
+   "status": {
+    "kind": "land",
+    "done": true,
+    "failed": null,
+    "phase": "down",
+    "t": 15.8
+   },
+   "brief": {
+    "t": 309.07,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 15.8
+    }
+   }
+  },
+  {
+   "step": "stand",
+   "wall_s": 243.7,
+   "ok": true
+  },
+  {
+   "step": "out",
+   "wall_s": 244,
+   "t": 28.08,
+   "at": [
+    1.79,
+    0,
+    10.21
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "look-cargo-button-2",
+   "wall_s": 244.1,
+   "ok": true
+  },
+  {
+   "step": "open-cargo-door-2",
+   "wall_s": 244.1,
+   "ok": true,
+   "visor": [
+    "Грузовая дверь открыта",
+    ""
+   ]
+  },
+  {
+   "step": "multitool-2",
+   "wall_s": 244.1,
+   "tool": "beam"
+  },
+  {
+   "step": "to-stern-0",
+   "wall_s": 244.1,
+   "t": 1.27,
+   "at": [
+    0.11,
+    0,
+    10.86
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "grab-out-0",
+   "wall_s": 244.1,
+   "held": "i1",
+   "d": 7.7
+  },
+  {
+   "step": "short-0",
+   "wall_s": 244.1,
+   "dist": 2.45
+  },
+  {
+   "step": "carry-to-lift-0",
+   "wall_s": 244.3,
+   "t": 6.93,
+   "at": [
+    13.24,
+    0,
+    10.03
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "drop-on-lift-0",
+   "wall_s": 244.3,
+   "item": "i1",
+   "miss": 0.12,
+   "dist": 4.2,
+   "released": {
+    "pos": [
+     17.42,
+     0.68,
+     9.99
+    ],
+    "rest": [
+     17.42,
+     0.62,
+     9.99
+    ]
+   },
+   "loc": "delivered",
+   "wallet": 290
+  },
+  {
+   "step": "to-stern-1",
+   "wall_s": 244.4,
+   "t": 7.12,
+   "at": [
+    0.12,
+    0,
+    10.89
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "grab-out-1",
+   "wall_s": 244.4,
+   "held": "i2",
+   "d": 7.7
+  },
+  {
+   "step": "short-1",
+   "wall_s": 244.4,
+   "dist": 2.45
+  },
+  {
+   "step": "carry-to-lift-1",
+   "wall_s": 244.6,
+   "t": 6.92,
+   "at": [
+    13.25,
+    0,
+    10.03
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "drop-on-lift-1",
+   "wall_s": 244.6,
+   "item": "i2",
+   "miss": 0.15,
+   "dist": 5.6,
+   "released": {
+    "pos": [
+     18.85,
+     0.68,
+     9.99
+    ],
+    "rest": [
+     18.85,
+     0.62,
+     9.99
+    ]
+   },
+   "loc": "delivered",
+   "wallet": 340
+  },
+  {
+   "step": "money",
+   "wall_s": 244.6,
+   "label": "delivered",
+   "wallet": 340,
+   "sum": 0,
+   "t": 369.9
+  },
+  {
+   "step": "tool-away-2",
+   "wall_s": 244.6,
+   "ok": true,
+   "visor": [
+    "Мультитул убран",
+    ""
+   ]
+  },
+  {
+   "step": "after-freight",
+   "wall_s": 267.6,
+   "wallet": 340,
+   "sum": 0,
+   "t": 371.4333333331873,
+   "contracts": [
+    "c1:open:0/0",
+    "c2:done:2/2",
+    "c3:open:0/0",
+    "c4:open:0/0"
+   ],
+   "parts": [
+    "hull:100",
+    "shield:100",
+    "gear:100",
+    "power_block:100",
+    "thrusters:100",
+    "quantum:100",
+    "laser:100"
+   ],
+   "storage": 0,
+   "cells": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "step": "phase",
+   "wall_s": 267.6,
+   "name": "mining"
+  },
+  {
+   "step": "back-in",
+   "wall_s": 268,
+   "t": 34.23,
+   "at": [
+    0.68,
+    -0.2,
+    -4.52
+   ],
+   "frame": "ship"
+  },
+  {
+   "step": "sit-2",
+   "wall_s": 268,
+   "ok": true
+  },
+  {
+   "step": "lift-station",
+   "wall_s": 268.2,
+   "t": 13.88,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 13.9
+   },
+   "brief": {
+    "t": 422.05,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 405192,
+    "speed": 2.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     338,
+     1405211,
+     0
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 13.9
+    }
+   }
+  },
+  {
+   "step": "out-station",
+   "wall_s": 268.5,
+   "t": 27.8,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 27.8
+   },
+   "brief": {
+    "t": 449.85,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 406353,
+    "speed": 14.7,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2194,
+     1406371,
+     398
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 27.8
+    }
+   }
+  },
+  {
+   "step": "qt-belt-engaged",
+   "wall_s": 268.5,
+   "ok": true,
+   "t": 2.52,
+   "brief": {
+    "t": 452.37,
+    "frame": "ship",
+    "seated": true,
+    "mode": 2,
+    "alt": 406357,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     2200,
+     1406375,
+     399
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "holdB",
+     "t": 2.5
+    }
+   }
+  },
+  {
+   "step": "qt-belt-out",
+   "wall_s": 268.7,
+   "ok": true,
+   "t": 5.43,
+   "brief": {
+    "t": 469.78,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320421,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     310460,
+     59462868,
+     5000
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "travel",
+     "t": 19.9
+    }
+   }
+  },
+  {
+   "step": "mining-mode",
+   "wall_s": 285.6,
+   "ok": true,
+   "visor": [
+    "Режим добычи",
+    "R — импульс · ЛКМ — лазер · колесо — мощность"
+   ]
+  },
+  {
+   "step": "ping",
+   "wall_s": 285.6,
+   "ok": true,
+   "visor": [
+    "Импульс: камней 60",
+    "ближний: камень · 4,0 км · на радаре"
+   ]
+  },
+  {
+   "step": "pinged-field",
+   "wall_s": 285.6,
+   "field": [
+    {
+     "id": "field_3",
+     "kind": "stone",
+     "center": [
+      316866.6056918766,
+      59466570.93798982,
+      5030
+     ],
+     "radius": 6,
+     "d": 7394
+    },
+    {
+     "id": "field_2",
+     "kind": "ice",
+     "center": [
+      317386.3574968374,
+      59466271.203899026,
+      4974.187607246711
+     ],
+     "radius": 5,
+     "d": 7713
+    },
+    {
+     "id": "field_4",
+     "kind": "ore",
+     "center": [
+      316866.32400075457,
+      59467170.92331014,
+      5085.812392753289
+     ],
+     "radius": 5,
+     "d": 7713
+    },
+    {
+     "id": "field_5",
+     "kind": "ice",
+     "center": [
+      317385.7941145932,
+      59467471.174539655,
+      5145.812392753289
+     ],
+     "radius": 7,
+     "d": 8311
+    },
+    {
+     "id": "field_1",
+     "kind": "ore",
+     "center": [
+      317905.827610676,
+      59466571.45512854,
+      4914.187607246711
+     ],
+     "radius": 4.5,
+     "d": 8312
+    },
+    {
+     "id": "field_0",
+     "kind": "ice",
+     "center": [
+      317905.54591955396,
+      59467171.44044886,
+      4850
+     ],
+     "radius": 6,
+     "d": 8595
+    }
+   ]
+  },
+  {
+   "step": "to-field_4",
+   "wall_s": 301.5,
+   "t": 55.53,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 55.5
+   },
+   "brief": {
+    "t": 526.93,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319950,
+    "speed": 1.4,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     316816,
+     59467137,
+     5085
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 55.5
+    }
+   }
+  },
+  {
+   "step": "face-field_4",
+   "wall_s": 301.5,
+   "t": 0.3,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 0.3
+   },
+   "brief": {
+    "t": 527.23,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319950,
+    "speed": 0.6,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     316816,
+     59467137,
+     5085
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 0.3
+    }
+   }
+  },
+  {
+   "step": "scan-field_4",
+   "wall_s": 301.5,
+   "ok": true,
+   "t": 0.02,
+   "brief": {
+    "t": 527.25,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319950,
+    "speed": 0.6,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     316816,
+     59467137,
+     5085
+    ],
+    "task": {
+     "kind": "point",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 0
+    }
+   }
+  },
+  {
+   "step": "green-field_4",
+   "wall_s": 301.6,
+   "ok": true,
+   "t": 7.87,
+   "brief": {
+    "t": 535.12,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319950,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     316816,
+     59467137,
+     5085
+    ],
+    "task": {
+     "kind": "point",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 7.9
+    }
+   }
+  },
+  {
+   "step": "fracture-field_4",
+   "wall_s": 313,
+   "ok": true,
+   "t": 2.4,
+   "brief": {
+    "t": 537.52,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319950,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     316816,
+     59467137,
+     5085
+    ],
+    "task": {
+     "kind": "point",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 10.3
+    }
+   },
+   "state": "fractured"
+  },
+  {
+   "step": "near-frag-0",
+   "wall_s": 325.2,
+   "t": 2.72,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 2.7
+   },
+   "brief": {
+    "t": 540.63,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319951,
+    "speed": 0.9,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     316828,
+     59467144,
+     5086
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 2.7
+    }
+   }
+  },
+  {
+   "step": "collected-0",
+   "wall_s": 325.4,
+   "ok": true,
+   "t": 8.03,
+   "brief": {
+    "t": 550.17,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319951,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     316829,
+     59467144,
+     5086
+    ],
+    "task": {
+     "kind": "point",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 9.5
+    }
+   },
+   "kg": 400
+  },
+  {
+   "step": "to-field_2",
+   "wall_s": 325.8,
+   "t": 19.45,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 19.5
+   },
+   "brief": {
+    "t": 569.82,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320925,
+    "speed": 1.4,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     317354,
+     59466322,
+     4981
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 19.5
+    }
+   }
+  },
+  {
+   "step": "face-field_2",
+   "wall_s": 325.8,
+   "t": 0.3,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 0.3
+   },
+   "brief": {
+    "t": 570.12,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320926,
+    "speed": 0.6,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     317354,
+     59466322,
+     4981
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 0.3
+    }
+   }
+  },
+  {
+   "step": "scan-field_2",
+   "wall_s": 325.8,
+   "ok": true,
+   "t": 0.02,
+   "brief": {
+    "t": 570.13,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320926,
+    "speed": 0.6,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     317354,
+     59466322,
+     4981
+    ],
+    "task": {
+     "kind": "point",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 0
+    }
+   }
+  },
+  {
+   "step": "green-field_2",
+   "wall_s": 325.9,
+   "ok": true,
+   "t": 5,
+   "brief": {
+    "t": 575.13,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320926,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     317354,
+     59466322,
+     4981
+    ],
+    "task": {
+     "kind": "point",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 5
+    }
+   }
+  },
+  {
+   "step": "fracture-field_2",
+   "wall_s": 325.9,
+   "ok": true,
+   "t": 2.6,
+   "brief": {
+    "t": 577.73,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320926,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     317354,
+     59466322,
+     4981
+    ],
+    "task": {
+     "kind": "point",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 7.6
+    }
+   },
+   "state": "fractured"
+  },
+  {
+   "step": "near-frag-1",
+   "wall_s": 326,
+   "t": 2.92,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 2.9
+   },
+   "brief": {
+    "t": 580.65,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320944,
+    "speed": 1,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     317365,
+     59466307,
+     4979
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 2.9
+    }
+   }
+  },
+  {
+   "step": "collected-1",
+   "wall_s": 337.7,
+   "ok": true,
+   "t": 6.03,
+   "brief": {
+    "t": 588.18,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320944,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     317365,
+     59466307,
+     4979
+    ],
+    "task": {
+     "kind": "point",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 7.5
+    }
+   },
+   "kg": 700
+  },
+  {
+   "step": "mining-off",
+   "wall_s": 337.7,
+   "ok": true,
+   "visor": [
+    "Режим добычи выключен",
+    ""
+   ]
+  },
+  {
+   "step": "belt-face",
+   "wall_s": 337.7,
+   "t": 2.05,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 2
+   },
+   "brief": {
+    "t": 590.57,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320944,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     317365,
+     59466307,
+     4979
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 2
+    }
+   }
+  },
+  {
+   "step": "belt-approach",
+   "wall_s": 338.4,
+   "t": 60.47,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 60.5
+   },
+   "brief": {
+    "t": 651.03,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320053,
+    "speed": 5.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     310362,
+     59463203,
+     422
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 60.5
+    }
+   }
+  },
+  {
+   "step": "belt-gate",
+   "wall_s": 338.5,
+   "t": 9.02,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 9
+   },
+   "brief": {
+    "t": 660.05,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319998,
+    "speed": 1.4,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     310332,
+     59463249,
+     201
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 9
+    }
+   }
+  },
+  {
+   "step": "belt-in",
+   "wall_s": 338.6,
+   "t": 7.33,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 7.3
+   },
+   "brief": {
+    "t": 667.38,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 319997,
+    "speed": 0.8,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     310332,
+     59463249,
+     131
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 7.3
+    }
+   }
+  },
+  {
+   "step": "land-hangar-1",
+   "wall_s": 338.6,
+   "t": 1.5,
+   "status": {
+    "kind": "land",
+    "done": true,
+    "failed": null,
+    "phase": "down",
+    "t": 1.5
+   },
+   "brief": {
+    "t": 668.88,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 319995,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     310331,
+     59463251,
+     131
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 1.5
+    }
+   }
+  },
+  {
+   "step": "stand-belt",
+   "wall_s": 338.6,
+   "ok": true
+  },
+  {
+   "step": "out-belt",
+   "wall_s": 339.3,
+   "t": 63.43,
+   "at": [
+    -366.2,
+    0,
+    44.07
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "at-refinery",
+   "wall_s": 339.3,
+   "t": 1.8,
+   "at": [
+    -364.05,
+    0,
+    41.3
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "unload",
+   "wall_s": 339.3,
+   "row": "Разгрузить добычу с судна",
+   "wallet": 340,
+   "note": null
+  },
+  {
+   "step": "money",
+   "wall_s": 339.3,
+   "label": "unloaded",
+   "wallet": 340,
+   "sum": 0,
+   "t": 738.6
+  },
+  {
+   "step": "order-ore",
+   "wall_s": 339.3,
+   "row": "Партия: руда 400 кг",
+   "wallet": 340,
+   "note": null
+  },
+  {
+   "step": "order-ore-fast",
+   "wall_s": 354.1,
+   "row": "Быстро · 45 % · 1:00",
+   "wallet": 292,
+   "note": null
+  },
+  {
+   "step": "order-ice",
+   "wall_s": 354.1,
+   "row": "Партия: лёд 300 кг",
+   "wallet": 292,
+   "note": null
+  },
+  {
+   "step": "order-ice-water",
+   "wall_s": 354.2,
+   "row": "Вода · 70 % · 1:30",
+   "wallet": 271,
+   "note": null
+  },
+  {
+   "step": "money",
+   "wall_s": 354.2,
+   "label": "refinery ordered",
+   "wallet": 271,
+   "sum": 0,
+   "t": 739.5
+  },
+  {
+   "step": "collect-metal",
+   "wall_s": 369.4,
+   "row": "Забрать: Металл 180 кг",
+   "wallet": 271,
+   "note": null
+  },
+  {
+   "step": "collect-water",
+   "wall_s": 369.4,
+   "row": "Забрать: Вода 210 кг",
+   "wallet": 271,
+   "note": null
+  },
+  {
+   "step": "money",
+   "wall_s": 369.4,
+   "label": "refinery collected",
+   "wallet": 271,
+   "sum": 0,
+   "t": 832
+  },
+  {
+   "step": "after-mining",
+   "wall_s": 369.4,
+   "wallet": 271,
+   "sum": 0,
+   "t": 832.049999999435,
+   "contracts": [
+    "c1:open:0/0",
+    "c2:done:2/2",
+    "c3:open:0/0",
+    "c4:open:0/0"
+   ],
+   "parts": [
+    "hull:100",
+    "shield:100",
+    "gear:100",
+    "power_block:100",
+    "thrusters:100",
+    "quantum:100",
+    "laser:100"
+   ],
+   "storage": 0,
+   "cells": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "step": "phase",
+   "wall_s": 369.4,
+   "name": "craft"
+  },
+  {
+   "step": "to-bench",
+   "wall_s": 369.6,
+   "t": 33.52,
+   "at": [
+    -366.2,
+    0,
+    69.91
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "at-bench",
+   "wall_s": 369.7,
+   "t": 4.12,
+   "at": [
+    -364.02,
+    0,
+    77.63
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "craft-start",
+   "wall_s": 369.7,
+   "row": "Силовой блок",
+   "wallet": 271,
+   "note": null
+  },
+  {
+   "step": "money",
+   "wall_s": 369.7,
+   "label": "craft started",
+   "wallet": 271,
+   "sum": 0,
+   "t": 869.9
+  },
+  {
+   "step": "to-cradle",
+   "wall_s": 369.7,
+   "t": 0.85,
+   "at": [
+    -365.18,
+    0,
+    77.7
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "look-cradle-0",
+   "wall_s": 369.7,
+   "ok": true
+  },
+  {
+   "step": "look-cradle-1",
+   "wall_s": 369.8,
+   "ok": true
+  },
+  {
+   "step": "look-cradle-2",
+   "wall_s": 401.8,
+   "ok": true
+  },
+  {
+   "step": "look-cradle-3",
+   "wall_s": 401.9,
+   "ok": true
+  },
+  {
+   "step": "crafts",
+   "wall_s": 401.9,
+   "crafts": [
+    {
+     "done": true,
+     "id": 9,
+     "metal_g": 26000,
+     "place": "belt_station",
+     "recipe": "power_block",
+     "step": 4,
+     "steps": 4
+    }
+   ]
+  },
+  {
+   "step": "money",
+   "wall_s": 417.5,
+   "label": "crafted",
+   "wallet": 271,
+   "sum": 0,
+   "t": 878.3
+  },
+  {
+   "step": "phase",
+   "wall_s": 417.5,
+   "name": "risk"
+  },
+  {
+   "step": "to-belt-board",
+   "wall_s": 417.7,
+   "t": 19.47,
+   "at": [
+    -394.73,
+    0,
+    62.04
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "at-belt-board",
+   "wall_s": 417.7,
+   "t": 6.6,
+   "at": [
+    -405.93,
+    0,
+    68.72
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "open-c4",
+   "wall_s": 417.7,
+   "row": "D35/D36 → Главная станция",
+   "wallet": 271,
+   "note": null
+  },
+  {
+   "step": "accept-c4",
+   "wall_s": 417.7,
+   "row": "Принять контракт",
+   "wallet": 271,
+   "note": null
+  },
+  {
+   "step": "money",
+   "wall_s": 417.7,
+   "label": "c4 accepted",
+   "wallet": 271,
+   "sum": 0,
+   "t": 904.7
+  },
+  {
+   "step": "walk-to-hangar",
+   "wall_s": 418.5,
+   "t": 50.65,
+   "at": [
+    -364.65,
+    0,
+    123.79
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "multitool-3",
+   "wall_s": 418.6,
+   "tool": "beam"
+  },
+  {
+   "step": "to-stern-door",
+   "wall_s": 418.8,
+   "t": 12.68,
+   "at": [
+    -377.94,
+    0,
+    141.2
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "look-cargo-button-3",
+   "wall_s": 418.8,
+   "ok": true
+  },
+  {
+   "step": "open-cargo-door-3",
+   "wall_s": 418.8,
+   "ok": true,
+   "visor": [
+    "Грузовая дверь открыта",
+    ""
+   ]
+  },
+  {
+   "step": "to-lift-i11",
+   "wall_s": 419,
+   "t": 10.93,
+   "at": [
+    -364.69,
+    0,
+    124.12
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "grab-i11",
+   "wall_s": 419,
+   "held": "i11",
+   "d": 4.58
+  },
+  {
+   "step": "carry-short-i11",
+   "wall_s": 419,
+   "dist": 2.48
+  },
+  {
+   "step": "carry-i11",
+   "wall_s": 436.1,
+   "t": 13.77,
+   "at": [
+    -379.89,
+    0,
+    141.87
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "lock-i11",
+   "wall_s": 465.5,
+   "cell": 0,
+   "item": "i11"
+  },
+  {
+   "step": "to-lift-i12",
+   "wall_s": 465.8,
+   "t": 12.42,
+   "at": [
+    -364.7,
+    0,
+    124.13
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "grab-i12",
+   "wall_s": 465.8,
+   "held": "i12",
+   "d": 5.96
+  },
+  {
+   "step": "carry-short-i12",
+   "wall_s": 465.8,
+   "dist": 2.46
+  },
+  {
+   "step": "carry-i12",
+   "wall_s": 466.1,
+   "t": 13.77,
+   "at": [
+    -379.89,
+    0,
+    141.87
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "lock-i12",
+   "wall_s": 466.1,
+   "cell": 1,
+   "item": "i12"
+  },
+  {
+   "step": "belt-cargo-post",
+   "wall_s": 466.1,
+   "pos": [
+    -359.5,
+    0,
+    124
+   ],
+   "center": [
+    -363.2372581230759,
+    1.2615252880597922,
+    127.6
+   ],
+   "n": [
+    -0.9553364891256061,
+    0.2955202066613396,
+    5.84974886758172e-17
+   ],
+   "place": "belt_station"
+  },
+  {
+   "step": "to-lift-post",
+   "wall_s": 466.3,
+   "t": 16.17,
+   "at": [
+    -366.06,
+    0,
+    118.2
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "at-lift-post",
+   "wall_s": 466.4,
+   "t": 5.23,
+   "at": [
+    -364.11,
+    0,
+    127.51
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "lift-up-block",
+   "wall_s": 466.4,
+   "row": "▲ Поднять: Силовой блок",
+   "wallet": 271,
+   "note": null
+  },
+  {
+   "step": "to-plate",
+   "wall_s": 466.5,
+   "t": 2.02,
+   "at": [
+    -364.58,
+    0,
+    124.16
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "grab-block",
+   "wall_s": 466.5,
+   "held": "i10",
+   "d": 4.57
+  },
+  {
+   "step": "short-block",
+   "wall_s": 466.5,
+   "dist": 2.47
+  },
+  {
+   "step": "carry-block",
+   "wall_s": 466.8,
+   "t": 13.78,
+   "at": [
+    -379.89,
+    0,
+    141.87
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "lock-block",
+   "wall_s": 466.8,
+   "cell": 4,
+   "item": "i10"
+  },
+  {
+   "step": "to-button-3",
+   "wall_s": 466.8,
+   "t": 1.15,
+   "at": [
+    -378.21,
+    0,
+    141.21
+   ],
+   "frame": "belt_station"
+  },
+  {
+   "step": "close-door-3",
+   "wall_s": 466.8,
+   "ok": true
+  },
+  {
+   "step": "close-cargo-door-3",
+   "wall_s": 466.8,
+   "ok": true,
+   "visor": [
+    "Грузовая дверь закрыта",
+    ""
+   ]
+  },
+  {
+   "step": "tool-away-3",
+   "wall_s": 466.9,
+   "ok": true,
+   "visor": [
+    "Мультитул убран",
+    ""
+   ]
+  },
+  {
+   "step": "to-stair-3",
+   "wall_s": 467.2,
+   "t": 28.12,
+   "at": [
+    0.68,
+    -0.2,
+    -4.52
+   ],
+   "frame": "ship"
+  },
+  {
+   "step": "sit-3",
+   "wall_s": 467.3,
+   "ok": true
+  },
+  {
+   "step": "accept-hold-3",
+   "wall_s": 467.3,
+   "ok": true,
+   "visor": [
+    "Трюм принят: +40 кр за погрузку",
+    "ящики закреплены · можно лететь"
+   ]
+  },
+  {
+   "step": "money",
+   "wall_s": 467.3,
+   "label": "c4 loaded",
+   "wallet": 311,
+   "sum": 0,
+   "t": 1098.1
+  },
+  {
+   "step": "belt-up",
+   "wall_s": 467.6,
+   "t": 60.02,
+   "status": {
+    "kind": "fly",
+    "done": false,
+    "failed": null,
+    "phase": null,
+    "t": 60
+   },
+   "brief": {
+    "t": 1158.15,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 319995,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     310331,
+     59463251,
+     131
+    ],
+    "task": {
+     "kind": "fly",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 60
+    }
+   }
+  },
+  {
+   "step": "belt-out",
+   "wall_s": 468,
+   "t": 90.02,
+   "status": {
+    "kind": "fly",
+    "done": false,
+    "failed": null,
+    "phase": null,
+    "t": 90
+   },
+   "brief": {
+    "t": 1248.17,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 319995,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     310331,
+     59463251,
+     131
+    ],
+    "task": {
+     "kind": "fly",
+     "done": false,
+     "failed": null,
+     "phase": null,
+     "t": 90
+    }
+   }
+  },
+  {
+   "step": "belt-clear",
+   "wall_s": 468.6,
+   "t": 54.08,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 54.1
+   },
+   "brief": {
+    "t": 1302.25,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 320899,
+    "speed": 19.9,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     310774,
+     59462483,
+     2376
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 54.1
+    }
+   }
+  },
+  {
+   "step": "interdicted",
+   "wall_s": 468.8,
+   "ok": true,
+   "t": 2.58,
+   "brief": {
+    "t": 1319.38,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 26358611,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     170720,
+     33341904,
+     3293
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "travel",
+     "t": 17.1
+    }
+   },
+   "inter": [
+    {
+     "entry": [
+      170806.19422319517,
+      33357904.08731785,
+      3292.3463302458604
+     ],
+     "exit": [
+      170720.40508092323,
+      33341904.317322146,
+      3292.9010090127813
+     ],
+     "field": 1,
+     "reason": "поле перехвата",
+     "s_entry": 26104948.85024577,
+     "s_exit": 26120948.85024577,
+     "trip": 3,
+     "v_entry": 20309066.73960877
+    }
+   ],
+   "pirates": [
+    {
+     "state": "hail",
+     "d": 4205,
+     "emitter": 4205
+    }
+   ]
+  },
+  {
+   "step": "hits",
+   "wall_s": 506.3,
+   "shots": 7,
+   "hits": 6,
+   "parts": [
+    "hull:85",
+    "shield:55",
+    "gear:100",
+    "power_block:55",
+    "thrusters:100",
+    "quantum:100",
+    "laser:100"
+   ]
+  },
+  {
+   "step": "escape",
+   "wall_s": 518.7,
+   "t": 48.65,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 48.6
+   },
+   "brief": {
+    "t": 1387,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 26349098,
+    "speed": 59.7,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     171194,
+     33351421,
+     -173
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 48.6
+    }
+   }
+  },
+  {
+   "step": "escaped",
+   "wall_s": 518.7,
+   "emitter_km": 14.3,
+   "state": "attack",
+   "hits": 7,
+   "shots": 12
+  },
+  {
+   "step": "qt-station-again-engaged",
+   "wall_s": 531.2,
+   "ok": true,
+   "t": 3.65,
+   "brief": {
+    "t": 1390.7,
+    "frame": "ship",
+    "seated": true,
+    "mode": 2,
+    "alt": 26349010,
+    "speed": 0.4,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     171191,
+     33351508,
+     -217
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "holdB",
+     "t": 3.6
+    }
+   }
+  },
+  {
+   "step": "qt-station-again-out",
+   "wall_s": 531.4,
+   "ok": true,
+   "t": 4.03,
+   "brief": {
+    "t": 1409.72,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 407499,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -509,
+     1407512,
+     4400
+    ],
+    "task": {
+     "kind": "qt",
+     "done": false,
+     "failed": null,
+     "phase": "travel",
+     "t": 22.7
+    }
+   }
+  },
+  {
+   "step": "face-station",
+   "wall_s": 531.4,
+   "t": 1.65,
+   "status": {
+    "kind": "point",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 1.6
+   },
+   "brief": {
+    "t": 1411.37,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 407499,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     -509,
+     1407512,
+     4400
+    ],
+    "task": {
+     "kind": "point",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 1.6
+    }
+   }
+  },
+  {
+   "step": "approach-station",
+   "wall_s": 531.9,
+   "t": 42.83,
+   "status": {
+    "kind": "fly",
+    "done": true,
+    "failed": null,
+    "phase": null,
+    "t": 42.8
+   },
+   "brief": {
+    "t": 1454.2,
+    "frame": "ship",
+    "seated": true,
+    "mode": 1,
+    "alt": 405065,
+    "speed": 5.7,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     102,
+     1405065,
+     262
+    ],
+    "task": {
+     "kind": "fly",
+     "done": true,
+     "failed": null,
+     "phase": null,
+     "t": 42.8
+    }
+   }
+  },
+  {
+   "step": "land-D1",
+   "wall_s": 532.1,
+   "t": 15.88,
+   "status": {
+    "kind": "land",
+    "done": true,
+    "failed": null,
+    "phase": "down",
+    "t": 15.9
+   },
+   "brief": {
+    "t": 1470.08,
+    "frame": "ship",
+    "seated": true,
+    "mode": 0,
+    "alt": 404984,
+    "speed": 0,
+    "body": [
+     0.68,
+     -0.2,
+     -4.52
+    ],
+    "ship": [
+     3,
+     1405002,
+     0
+    ],
+    "task": {
+     "kind": "land",
+     "done": true,
+     "failed": null,
+     "phase": "down",
+     "t": 15.9
+    }
+   }
+  },
+  {
+   "step": "money",
+   "wall_s": 532.1,
+   "label": "arrived after the fight",
+   "wallet": 311,
+   "sum": 0,
+   "t": 1470.1
+  },
+  {
+   "step": "stand-5",
+   "wall_s": 532.1,
+   "ok": true
+  },
+  {
+   "step": "out-5",
+   "wall_s": 532.5,
+   "t": 28.08,
+   "at": [
+    1.79,
+    0,
+    10.21
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "look-cargo-button-5",
+   "wall_s": 532.5,
+   "ok": true
+  },
+  {
+   "step": "open-cargo-door-5",
+   "wall_s": 532.5,
+   "ok": true,
+   "visor": [
+    "Грузовая дверь открыта",
+    ""
+   ]
+  },
+  {
+   "step": "multitool-5",
+   "wall_s": 532.6,
+   "tool": "beam"
+  },
+  {
+   "step": "to-stern-5-0",
+   "wall_s": 532.6,
+   "t": 1.27,
+   "at": [
+    0.11,
+    0,
+    10.86
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "grab-5-0",
+   "wall_s": 532.6,
+   "held": "i10",
+   "d": 5.43
+  },
+  {
+   "step": "short-5-0",
+   "wall_s": 532.6,
+   "dist": 2.28
+  },
+  {
+   "step": "carry-5-0",
+   "wall_s": 532.7,
+   "t": 6.95,
+   "at": [
+    13.24,
+    0,
+    10.03
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "drop-5-0",
+   "wall_s": 532.8,
+   "item": "i10",
+   "miss": 0.06,
+   "dist": 4.03,
+   "released": {
+    "pos": [
+     17.25,
+     0.72,
+     9.99
+    ],
+    "rest": [
+     17.25,
+     0.62,
+     9.99
+    ]
+   },
+   "loc": {
+    "at": "place",
+    "place": "station",
+    "pos": [
+     9.67097355564692,
+     1404985.702632032,
+     9.992865656381012
+    ]
+   },
+   "wallet": 311
+  },
+  {
+   "step": "to-stern-5-1",
+   "wall_s": 532.9,
+   "t": 7.12,
+   "at": [
+    0.12,
+    0,
+    10.89
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "grab-5-1",
+   "wall_s": 532.9,
+   "held": "i11",
+   "d": 7.7
+  },
+  {
+   "step": "short-5-1",
+   "wall_s": 532.9,
+   "dist": 2.45
+  },
+  {
+   "step": "carry-5-1",
+   "wall_s": 533,
+   "t": 6.93,
+   "at": [
+    13.24,
+    0,
+    10.03
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "drop-5-1",
+   "wall_s": 533,
+   "item": "i11",
+   "miss": 0.15,
+   "dist": 5.6,
+   "released": {
+    "pos": [
+     18.85,
+     0.68,
+     9.99
+    ],
+    "rest": [
+     18.85,
+     0.62,
+     9.99
+    ]
+   },
+   "loc": "delivered",
+   "wallet": 421
+  },
+  {
+   "step": "to-stern-5-2",
+   "wall_s": 533.1,
+   "t": 7.12,
+   "at": [
+    0.12,
+    0,
+    10.89
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "grab-5-2",
+   "wall_s": 533.2,
+   "held": "i12",
+   "d": 7.7
+  },
+  {
+   "step": "short-5-2",
+   "wall_s": 533.2,
+   "dist": 2.45
+  },
+  {
+   "step": "carry-5-2",
+   "wall_s": 533.3,
+   "t": 6.92,
+   "at": [
+    13.25,
+    0,
+    10.03
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "drop-5-2",
+   "wall_s": 533.3,
+   "item": "i12",
+   "miss": 0.06,
+   "dist": 4.9,
+   "released": {
+    "pos": [
+     18.06,
+     0.7,
+     9.09
+    ],
+    "rest": [
+     18.06,
+     0.62,
+     9.09
+    ]
+   },
+   "loc": "delivered",
+   "wallet": 531
+  },
+  {
+   "step": "tool-away-5",
+   "wall_s": 533.3,
+   "ok": true,
+   "visor": [
+    "Мультитул убран",
+    ""
+   ]
+  },
+  {
+   "step": "to-station-post",
+   "wall_s": 533.4,
+   "t": 1.68,
+   "at": [
+    12.43,
+    0,
+    12.52
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "lift-down-block",
+   "wall_s": 533.4,
+   "row": "▼ На склад: Силовой блок",
+   "wallet": 531,
+   "note": null
+  },
+  {
+   "step": "money",
+   "wall_s": 533.4,
+   "label": "delivered after the fight",
+   "wallet": 531,
+   "sum": 0,
+   "t": 1548.7
+  },
+  {
+   "step": "after-risk",
+   "wall_s": 533.4,
+   "wallet": 531,
+   "sum": 0,
+   "t": 1548.6833333350528,
+   "contracts": [
+    "c1:open:0/0",
+    "c2:done:2/2",
+    "c3:open:0/0",
+    "c4:done:2/2"
+   ],
+   "parts": [
+    "hull:80",
+    "shield:55",
+    "gear:100",
+    "power_block:40",
+    "thrusters:100",
+    "quantum:100",
+    "laser:100"
+   ],
+   "storage": 0,
+   "cells": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "step": "phase",
+   "wall_s": 533.4,
+   "name": "repair"
+  },
+  {
+   "step": "walk-to-repair",
+   "wall_s": 534.1,
+   "t": 58.4,
+   "at": [
+    -33.76,
+    0,
+    -72.87
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "at-repair",
+   "wall_s": 534.2,
+   "t": 2.05,
+   "at": [
+    -34,
+    0,
+    -76.68
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "diagnose",
+   "wall_s": 534.2,
+   "row": "Диагностика",
+   "wallet": 511,
+   "note": null
+  },
+  {
+   "step": "diag-back",
+   "wall_s": 553.4,
+   "row": "Назад",
+   "wallet": 511,
+   "note": null
+  },
+  {
+   "step": "power-off",
+   "wall_s": 553.5,
+   "row": "Выключить питание судна",
+   "wallet": 511,
+   "note": null
+  },
+  {
+   "step": "money",
+   "wall_s": 553.5,
+   "label": "diagnosed",
+   "wallet": 511,
+   "sum": 0,
+   "t": 1609.8
+  },
+  {
+   "step": "to-hatch",
+   "wall_s": 554.1,
+   "t": 53.85,
+   "at": [
+    6.01,
+    0,
+    0.84
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "look-hatch",
+   "wall_s": 554.1,
+   "ok": true
+  },
+  {
+   "step": "block-out",
+   "wall_s": 554.2,
+   "wallet": 511,
+   "sum": 0,
+   "t": 1666.4333333349457,
+   "contracts": [
+    "c1:open:0/0",
+    "c2:done:2/2",
+    "c3:open:0/0",
+    "c4:done:2/2"
+   ],
+   "parts": [
+    "hull:80",
+    "shield:55",
+    "gear:100",
+    "power_block:100(снят)",
+    "thrusters:100",
+    "quantum:100",
+    "laser:100"
+   ],
+   "storage": 0,
+   "cells": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "step": "step-back-from-hatch",
+   "wall_s": 554.2,
+   "t": 1.23,
+   "at": [
+    7.49,
+    0,
+    1.56
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "back-to-hatch",
+   "wall_s": 577.7,
+   "t": 0.85,
+   "at": [
+    6.11,
+    0,
+    1.04
+   ],
+   "frame": "station"
+  },
+  {
+   "step": "look-hatch-2",
+   "wall_s": 577.7,
+   "ok": true
+  },
+  {
+   "step": "test",
+   "wall_s": 577.7,
+   "ok": true,
+   "visor": [
+    "Проверка пройдена: блок 100",
+    "тяга ×1, раскрутка 7 с"
+   ]
+  },
+  {
+   "step": "after-repair",
+   "wall_s": 577.7,
+   "wallet": 511,
+   "sum": 0,
+   "t": 1672.3666666682736,
+   "contracts": [
+    "c1:open:0/0",
+    "c2:done:2/2",
+    "c3:open:0/0",
+    "c4:done:2/2"
+   ],
+   "parts": [
+    "hull:80",
+    "shield:55",
+    "gear:100",
+    "power_block:100",
+    "thrusters:100",
+    "quantum:100",
+    "laser:100"
+   ],
+   "storage": 0,
+   "cells": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "step": "money",
+   "wall_s": 577.7,
+   "label": "repaired",
+   "wallet": 511,
+   "sum": 0,
+   "t": 1672.4
+  },
+  {
+   "step": "back-in-6",
+   "wall_s": 591.2,
+   "t": 18.18,
+   "at": [
+    0.68,
+    -0.2,
+    -4.52
+   ],
+   "frame": "ship"
+  },
+  {
+   "step": "sit-6",
+   "wall_s": 591.2,
+   "ok": true
+  }
+ ],
+ "shots": [
+  {
+   "file": "/tmp/pro-shots/01-city-start.png",
+   "name": "city-start",
+   "calls": 228,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 0,
+   "money": 200
+  },
+  {
+   "file": "/tmp/pro-shots/02-freight-contract-board.png",
+   "name": "freight-contract-board",
+   "calls": 272,
+   "visor": [
+    "E — Принять контракт",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 42.03333333333223,
+   "money": 200
+  },
+  {
+   "file": "/tmp/pro-shots/03-wristband-task.png",
+   "name": "wristband-task",
+   "calls": 203,
+   "visor": [
+    "Контракт принят",
+    "ящики B35, B36 — на грузовом лифте"
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 42.91666666666551,
+   "money": 200
+  },
+  {
+   "file": "/tmp/pro-shots/04-freight-crates-on-lift.png",
+   "name": "freight-crates-on-lift",
+   "calls": 288,
+   "visor": [
+    "Мультитул: луч",
+    "ЛКМ (держать) — взять · колесо — дальше/ближе · R — повернуть"
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 114.94999999999476,
+   "money": 200
+  },
+  {
+   "file": "/tmp/pro-shots/05-freight-crate-in-beam.png",
+   "name": "freight-crate-in-beam",
+   "calls": 286,
+   "visor": [
+    "Луч держит груз · колесо — дальше/ближе",
+    "отпустите ЛКМ — поставить · R — повернуть"
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 120.44999999999445,
+   "money": 200
+  },
+  {
+   "file": "/tmp/pro-shots/06-freight-beam-at-the-hold.png",
+   "name": "freight-beam-at-the-hold",
+   "calls": 285,
+   "visor": [
+    "Луч держит груз · колесо — дальше/ближе",
+    "отпустите ЛКМ — поставить · R — повернуть"
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 127.24999999999406,
+   "money": 200
+  },
+  {
+   "file": "/tmp/pro-shots/07-freight-crates-locked.png",
+   "name": "freight-crates-locked",
+   "calls": 290,
+   "visor": [
+    "Ячейка А2: груз закреплён",
+    ""
+   ],
+   "frame": "city",
+   "mode": 0,
+   "t": 143.00000000000594,
+   "money": 200
+  },
+  {
+   "file": "/tmp/pro-shots/08-freight-accept-hold-mfd.png",
+   "name": "freight-accept-hold-mfd",
+   "calls": 187,
+   "visor": [
+    "F — принять трюм",
+    "в кассете 2 новых ящика"
+   ],
+   "frame": "ship",
+   "mode": 0,
+   "t": 175.11666666669817,
+   "money": 200
+  },
+  {
+   "file": "/tmp/pro-shots/09-freight-payment-wristband.png",
+   "name": "freight-payment-wristband",
+   "calls": 202,
+   "visor": [
+    "Мультитул убран",
+    ""
+   ],
+   "frame": "station",
+   "mode": 0,
+   "t": 370.83333333332473,
+   "money": 340
+  },
+  {
+   "file": "/tmp/pro-shots/10-wristband-map.png",
+   "name": "wristband-map",
+   "calls": 246,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 470.4833333332341,
+   "money": 340
+  },
+  {
+   "file": "/tmp/pro-shots/11-mining-ping-radar.png",
+   "name": "mining-ping-radar",
+   "calls": 246,
+   "visor": [
+    "Импульс: камней 60",
+    "ближний: камень · 4,0 км · на радаре"
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 471.39999999989993,
+   "money": 340
+  },
+  {
+   "file": "/tmp/pro-shots/12-mining-laser-green-zone.png",
+   "name": "mining-laser-green-zone",
+   "calls": 52,
+   "visor": [
+    "Зелёная зона: 1,6 из 4 с",
+    "колесо — мощность · выше 85 разорвёт"
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 535.1166666665086,
+   "money": 340
+  },
+  {
+   "file": "/tmp/pro-shots/13-mining-fracture.png",
+   "name": "mining-fracture",
+   "calls": 53,
+   "visor": [
+    "Камень расколот: 4 осколка",
+    "G (держать) — собрать осколок"
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 537.9166666665061,
+   "money": 340
+  },
+  {
+   "file": "/tmp/pro-shots/14-mining-collect-tractor.png",
+   "name": "mining-collect-tractor",
+   "calls": 60,
+   "visor": [
+    "Сбор: тяговый луч держит осколок",
+    "добыча 600 из 1 000 кг"
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 588.183333333127,
+   "money": 340
+  },
+  {
+   "file": "/tmp/pro-shots/15-refinery-order.png",
+   "name": "refinery-order",
+   "calls": 41,
+   "visor": [
+    "E — Быстро · 45 % · 1:00",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ],
+   "frame": "belt_station",
+   "mode": 0,
+   "t": 738.9833333329899,
+   "money": 340
+  },
+  {
+   "file": "/tmp/pro-shots/16-refinery-jobs.png",
+   "name": "refinery-jobs",
+   "calls": 41,
+   "visor": [
+    "Переработка",
+    ""
+   ],
+   "frame": "belt_station",
+   "mode": 0,
+   "t": 739.6833333329893,
+   "money": 271
+  },
+  {
+   "file": "/tmp/pro-shots/17-bench-step-holder.png",
+   "name": "bench-step-holder",
+   "calls": 258,
+   "visor": [
+    "Шаг 1: ячейки на месте",
+    "следующая деталь в держателе"
+   ],
+   "frame": "belt_station",
+   "mode": 0,
+   "t": 872.5166666662018,
+   "money": 271
+  },
+  {
+   "file": "/tmp/pro-shots/18-bench-step-placing.png",
+   "name": "bench-step-placing",
+   "calls": 258,
+   "visor": [
+    "Держать E — поставить: корпус",
+    "■■■■■■□□□□"
+   ],
+   "frame": "belt_station",
+   "mode": 0,
+   "t": 873.2166666662011,
+   "money": 271
+  },
+  {
+   "file": "/tmp/pro-shots/19-bench-done.png",
+   "name": "bench-done",
+   "calls": 257,
+   "visor": [
+    "Готово: Силовой блок",
+    "изделие на складе станции"
+   ],
+   "frame": "belt_station",
+   "mode": 0,
+   "t": 878.2666666661966,
+   "money": 271
+  },
+  {
+   "file": "/tmp/pro-shots/20-freight-crate-in-beam.png",
+   "name": "freight-crate-in-beam",
+   "calls": 121,
+   "visor": [
+    "Луч держит груз · колесо — дальше/ближе",
+    "отпустите ЛКМ — поставить · R — повернуть"
+   ],
+   "frame": "belt_station",
+   "mode": 0,
+   "t": 982.3833333327685,
+   "money": 271
+  },
+  {
+   "file": "/tmp/pro-shots/21-freight-beam-at-the-hold.png",
+   "name": "freight-beam-at-the-hold",
+   "calls": 222,
+   "visor": [
+    "Луч держит груз · колесо — дальше/ближе",
+    "отпустите ЛКМ — поставить · R — повернуть"
+   ],
+   "frame": "belt_station",
+   "mode": 0,
+   "t": 996.5999999994223,
+   "money": 271
+  },
+  {
+   "file": "/tmp/pro-shots/22-risk-dropout-visor.png",
+   "name": "risk-dropout-visor",
+   "calls": 58,
+   "visor": [
+    "Выход из кванта: перехват",
+    "источник 4,2 км · уйдите на 12 км"
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 1320.3833333324612,
+   "money": 311
+  },
+  {
+   "file": "/tmp/pro-shots/23-risk-dropout-pirate.png",
+   "name": "risk-dropout-pirate",
+   "calls": 60,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 1323.8166666657914,
+   "money": 311
+  },
+  {
+   "file": "/tmp/pro-shots/24-risk-hail-mfd.png",
+   "name": "risk-hail-mfd",
+   "calls": 71,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 1324.0499999991246,
+   "money": 311
+  },
+  {
+   "file": "/tmp/pro-shots/25-risk-under-fire-zoom.png",
+   "name": "risk-under-fire-zoom",
+   "calls": 55,
+   "visor": [
+    "Попадание: силовой блок 55",
+    "тяга ×0,75 · раскрутка +3 с"
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 1337.8166666657787,
+   "money": 311
+  },
+  {
+   "file": "/tmp/pro-shots/26-risk-symptom-left-mfd.png",
+   "name": "risk-symptom-left-mfd",
+   "calls": 66,
+   "visor": [
+    "Попадание: силовой блок 55",
+    "тяга ×0,75 · раскрутка +3 с"
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 1338.3499999991116,
+   "money": 311
+  },
+  {
+   "file": "/tmp/pro-shots/27-risk-escape.png",
+   "name": "risk-escape",
+   "calls": 51,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 1,
+   "t": 1387.0499999990673,
+   "money": 311
+  },
+  {
+   "file": "/tmp/pro-shots/28-repair-diagnosis.png",
+   "name": "repair-diagnosis",
+   "calls": 71,
+   "visor": [
+    "E — Назад",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ],
+   "frame": "station",
+   "mode": 0,
+   "t": 1609.4666666655316,
+   "money": 511
+  },
+  {
+   "file": "/tmp/pro-shots/29-repair-hatch-block-out.png",
+   "name": "repair-hatch-block-out",
+   "calls": 176,
+   "visor": [
+    "",
+    ""
+   ],
+   "frame": "station",
+   "mode": 0,
+   "t": 1668.0166666654784,
+   "money": 511
+  },
+  {
+   "file": "/tmp/pro-shots/30-repair-done-wristband.png",
+   "name": "repair-done-wristband",
+   "calls": 100,
+   "visor": [
+    "Проверка пройдена: блок 100",
+    "тяга ×1, раскрутка 7 с"
+   ],
+   "frame": "station",
+   "mode": 0,
+   "t": 1673.1166666654738,
+   "money": 511
+  },
+  {
+   "file": "/tmp/pro-shots/31-repair-mfd-clear.png",
+   "name": "repair-mfd-clear",
+   "calls": 132,
+   "visor": [
+    "Трап поднимается",
+    ""
+   ],
+   "frame": "ship",
+   "mode": 0,
+   "t": 1692.999999998789,
+   "money": 511
+  }
+ ],
+ "checks": {
+  "interdiction": {
+   "inter": [
+    {
+     "entry": [
+      170806.19422319517,
+      33357904.08731785,
+      3292.3463302458604
+     ],
+     "exit": [
+      170720.40508092323,
+      33341904.317322146,
+      3292.9010090127813
+     ],
+     "field": 1,
+     "reason": "поле перехвата",
+     "s_entry": 26104948.85024577,
+     "s_exit": 26120948.85024577,
+     "trip": 3,
+     "v_entry": 20309066.73960877
+    }
+   ],
+   "pirates": [
+    {
+     "state": "hail",
+     "d": 4205,
+     "emitter": 4205
+    }
+   ]
+  },
+  "escape": {
+   "emitter_km": 14.3,
+   "state": "attack",
+   "hits": 7,
+   "shots": 12
+  },
+  "actions": {
+   "actions": 50,
+   "accepted": 50,
+   "refused": [],
+   "reach_checked": 43,
+   "reach_violations": [],
+   "money_violations": 0,
+   "worst_reach": [
+    {
+     "kind": "beam_release",
+     "d": 7.936,
+     "reach": 8
+    },
+    {
+     "kind": "beam_release",
+     "d": 7.936,
+     "reach": 8
+    },
+    {
+     "kind": "beam_grab",
+     "d": 7.933,
+     "reach": 8
+    },
+    {
+     "kind": "beam_release",
+     "d": 7.93,
+     "reach": 8
+    },
+    {
+     "kind": "beam_release",
+     "d": 7.929,
+     "reach": 8
+    }
+   ],
+   "frames": 101580,
+   "world2Body": 0,
+   "world2Ship": 0,
+   "refusedAfterExit": 0,
+   "warps": 0,
+   "body1": 0
+  }
+ },
+ "pass": {
+  "chain_complete": true,
+  "money_conserved": true,
+  "body2_reach": true,
+  "body1": true,
+  "world2": true,
+  "no_warps": true
+ },
+ "errors": [],
+ "money": [
+  {
+   "label": "contract accepted",
+   "wallet": 200,
+   "sum": 0,
+   "t": 42.2
+  },
+  {
+   "label": "hold accepted",
+   "wallet": 240,
+   "sum": 0,
+   "t": 175.3
+  },
+  {
+   "label": "delivered",
+   "wallet": 340,
+   "sum": 0,
+   "t": 369.9
+  },
+  {
+   "label": "unloaded",
+   "wallet": 340,
+   "sum": 0,
+   "t": 738.6
+  },
+  {
+   "label": "refinery ordered",
+   "wallet": 271,
+   "sum": 0,
+   "t": 739.5
+  },
+  {
+   "label": "refinery collected",
+   "wallet": 271,
+   "sum": 0,
+   "t": 832
+  },
+  {
+   "label": "craft started",
+   "wallet": 271,
+   "sum": 0,
+   "t": 869.9
+  },
+  {
+   "label": "crafted",
+   "wallet": 271,
+   "sum": 0,
+   "t": 878.3
+  },
+  {
+   "label": "c4 accepted",
+   "wallet": 271,
+   "sum": 0,
+   "t": 904.7
+  },
+  {
+   "label": "c4 loaded",
+   "wallet": 311,
+   "sum": 0,
+   "t": 1098.1
+  },
+  {
+   "label": "arrived after the fight",
+   "wallet": 311,
+   "sum": 0,
+   "t": 1470.1
+  },
+  {
+   "label": "delivered after the fight",
+   "wallet": 531,
+   "sum": 0,
+   "t": 1548.7
+  },
+  {
+   "label": "diagnosed",
+   "wallet": 511,
+   "sum": 0,
+   "t": 1609.8
+  },
+  {
+   "label": "repaired",
+   "wallet": 511,
+   "sum": 0,
+   "t": 1672.4
+  }
+ ],
+ "final": {
+  "wallet": 511,
+  "sum": 0,
+  "t": 1693.0000000015882,
+  "accounts": {
+   "contracts": -400,
+   "player": 511,
+   "refinery": 69,
+   "repair": 20,
+   "shop": 0,
+   "world": -200
+  }
+ },
+ "wall_s": 617.5
+}

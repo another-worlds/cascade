@@ -1,0 +1,560 @@
+// The game: one body in one frame at a time (a place or the ship), the ship
+// from the core, Star Citizen controls in the seat, quantum travel, devices.
+// The page never changes the world itself: it sends input and actions to the
+// core (ADR 0001) and draws what the core says.
+import * as THREE from 'three';
+import {createBody, stepBody, eyeOf, BODY} from '../body.mjs';
+import {EYE, GEAR_Y} from '../ship.mjs';
+import {readShip, makeFrame, placeFrames, placeOrder, MODE} from './frames.mjs';
+import {add, sub, mad, norm, len, dist, dot, clamp, qrot, qunrot, qmul, qYawPitch, lookDir, yawPitchOf, angle, D2R, lerp} from './math.mjs';
+import {shipPage, routePage, fmtDist, fmtTime} from '../devices.mjs';
+
+const ZONE = {x: 2.45, y0: -3.75, y1: 2.6, z0: -8.55, z1: 8.95};
+const RATE = 60 * D2R;
+/** Order of destinations on the route page: places first, then the moon's near beacon. */
+const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'belt_station'];
+
+export function createGame({core, places, view, devices, settings, params}) {
+  let work = null;
+  const order = placeOrder(places);
+  const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
+  const ship = view.ship;
+  let S = readShip(core.ship());
+  const shipFrame = makeFrame('ship', 'ship', S.pos.slice(), S.q.slice(), {
+    name: 'Судно', gravity: 9.81,
+    colliders() { return ship.activeColliders(); },
+    ground: null,
+  });
+
+  // ---- the body
+  const city = frames.city;
+  const spawn = city.data.spawn;
+  const body = createBody([spawn[0], spawn[1] - 1.8, spawn[2]], 0, -0.05);
+  // Face the way to the ship: toward the pad, past the wayfinding sign.
+  {
+    const pad = city.data.pads?.[0]?.center ?? [-136, 20, 0];
+    body.yaw = Math.atan2(-(pad[0] - spawn[0]), -(pad[2] - spawn[2] + 60));
+  }
+  const g = {
+    core, places, frames, order, view, devices, settings, params,
+    S, shipFrame, body,
+    frame: city, // the frame the body stands in
+    seated: false, anim: null, // seat transitions
+    head: {yaw: 0, pitch: 0}, // free look in the seat
+    keys: new Set(), mouse: {dx: 0, dy: 0, wheel: 0},
+    rateCmd: [0, 0], coupled: true,
+    stairTarget: 1, gearTarget: 1, gearAuto: true,
+    qtMode: false, dests: [], sel: -1, selInfo: null, bHeld: 0, bFired: false, lastReason: null,
+    flight: new Float64Array(10),
+    t: 0, frameNo: 0, warps: 0,
+    lastEye: null, lastShipPos: S.pos.slice(), lastShipSpeed: 0,
+    checks: {frames: 0, body1: 0, body1Max: 0, world2Body: 0, world2Ship: 0, worstBody: 0, worstShip: 0, refusedAfterExit: 0, log: []},
+    toast: null, // {a, b, until}
+    hintUntil: 1e9, movedSinceStart: 0,
+    marked: null,
+  };
+  g.flight[7] = 1;
+
+  // ---- destinations
+  function loadDests() {
+    const list = JSON.parse(core.beacons());
+    const rank = (d) => { const i = DEST_ORDER.indexOf(d.id); return i < 0 ? 100 + (d.kind === 'beacon' ? 0 : 1) : i; };
+    list.sort((a, b) => rank(a) - rank(b));
+    g.dests = list.map((d) => ({id: d.id, name: shortName(d), distance: d.distance_m, pos: d.pos, ok: true}));
+  }
+  function shortName(d) {
+    if (d.id === 'moon_ny') return 'Луна · ближний маяк';
+    if (d.id === 'city_approach') return 'Город · подход';
+    return d.name.replace('Планета · ', 'Планета: ').replace('Луна · ', 'Луна: ');
+  }
+  loadDests();
+
+  // ---- small helpers
+  const shipLocal = (sysP) => qunrot(S.q, sub(sysP, S.pos));
+  function frameUp(f) { return qrot(f.q, [0, 1, 0]); }
+  function eyeLocal() {
+    if (g.anim) return g.anim.eye;
+    if (g.seated) return EYE.slice();
+    return eyeOf(body);
+  }
+  /** Eyes and look in the system frame. */
+  function eyeWorld() { return g.frame.toSys(eyeLocal()); }
+  function lookLocalQ() {
+    if (g.anim) return g.anim.q;
+    if (g.seated) return qYawPitch(g.head.yaw, g.head.pitch);
+    return qYawPitch(body.yaw, body.pitch);
+  }
+  function cameraQ() { return qmul(g.frame.q, lookLocalQ()); }
+  function lookDirLocal() { return qrot(lookLocalQ(), [0, 0, -1]); }
+
+  // ---- switching frames (no jump of the eyes: the same system point)
+  function switchFrame(to) {
+    if (to === g.frame) return;
+    const from = g.frame;
+    const feetSys = from.toSys(body.pos);
+    const dirSys = from.dirToSys(lookDir(body.yaw, body.pitch));
+    const velSys = from.dirToSys(body.vel);
+    body.pos = to.toLocal(feetSys);
+    const d = to.dirToLocal(dirSys);
+    const yp = yawPitchOf(d);
+    body.yaw = yp.yaw; body.pitch = yp.pitch;
+    body.vel = to.dirToLocal(velSys);
+    g.frame = to;
+    g.checks.log.push({t: +g.t.toFixed(2), ev: 'frame', from: from.id, to: to.id});
+  }
+
+  // ---- the ship's colliders in a place frame (when it stands there)
+  function shipCollidersIn(frame) {
+    const out = [];
+    const toPlace = (p) => frame.toLocal(add(S.pos, qrot(S.q, p)));
+    for (const c of ship.activeColliders()) {
+      let corners;
+      if (c.type === 'box') {
+        corners = [];
+        for (const x of [c.min[0], c.max[0]]) for (const y of [c.min[1], c.max[1]]) for (const z of [c.min[2], c.max[2]]) corners.push(toPlace([x, y, z]));
+      } else {
+        corners = [];
+        for (const x of [c.min[0], c.max[0]]) for (const z of [c.min[1], c.max[1]]) corners.push(toPlace([x, c.y, z]));
+      }
+      const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+      for (const p of corners) for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], p[i]); mx[i] = Math.max(mx[i], p[i]); }
+      out.push(c.type === 'box' ? {type: 'box', min: mn, max: mx, id: 'ship:' + c.id} : {type: 'floor', min: [mn[0], mn[2]], max: [mx[0], mx[2]], y: (mn[1] + mx[1]) / 2, id: 'ship:' + c.id});
+    }
+    return out;
+  }
+  const landedPlaceId = () => (S.mode === MODE.landed && S.landedPlace >= 0 ? order[S.landedPlace] : null);
+
+  function inZone(p, m = 0) {
+    return Math.abs(p[0]) <= ZONE.x + m && p[1] >= ZONE.y0 - m && p[1] <= ZONE.y1 + m && p[2] >= ZONE.z0 - m && p[2] <= ZONE.z1 + m;
+  }
+
+  function updateFrames() {
+    shipFrame.origin = S.pos.slice();
+    shipFrame.q = S.q.slice();
+    shipFrame.ground = S.mode === MODE.landed ? () => GEAR_Y : null;
+    for (const f of Object.values(frames)) f.extra = [];
+    const lp = landedPlaceId();
+    if (lp && frames[lp] && g.frame === frames[lp] && dist(g.frame.toSys(body.pos), S.pos) < 60) frames[lp].extra = shipCollidersIn(frames[lp]);
+  }
+
+  function maybeSwitch() {
+    if (g.seated || g.anim) return;
+    if (g.frame.kind === 'place') {
+      const lp = landedPlaceId();
+      if (lp !== g.frame.id) return;
+      const p = shipLocal(g.frame.toSys(body.pos));
+      if (inZone(p)) switchFrame(shipFrame);
+    } else {
+      const lp = landedPlaceId();
+      if (!lp || !frames[lp]) return;
+      if (!inZone(body.pos, 0.25)) switchFrame(frames[lp]);
+    }
+  }
+
+  // ---- interactions (gaze + E)
+  const STAIR_PANELS = [[0.62, -1.25, -6.96], [0.85, -2.55, -7.04]];
+  function gazeTarget() {
+    if (g.seated || g.anim) return null;
+    // Everything here is in the ship frame.
+    const eye = shipLocal(eyeWorld());
+    const dir = qunrot(S.q, g.frame.dirToSys(lookDirLocal()));
+    const cands = [];
+    if (g.frame === shipFrame) cands.push({kind: 'seat', p: [0, -0.2 + 0.75, -5.12], r: 0.55, reach: 2.4});
+    for (const p of STAIR_PANELS) cands.push({kind: 'stair', p, r: 0.3, reach: 2.2});
+    let best = null;
+    for (const c of cands) {
+      const v = sub(c.p, eye);
+      const d = dot(v, dir);
+      if (d < 0.2 || len(v) > c.reach) continue;
+      const perp = len(sub(v, mad([0, 0, 0], dir, d)));
+      if (perp > c.r + d * Math.tan(6 * D2R)) continue;
+      if (!best || d < best.d) best = {...c, d};
+    }
+    return best;
+  }
+
+  function act() {
+    const tgt = gazeTarget();
+    if (!tgt) return false;
+    if (tgt.kind === 'seat') return sit();
+    if (tgt.kind === 'stair') {
+      if (S.mode !== MODE.landed) { toast('Трап открывается только на земле'); return false; }
+      g.stairTarget = g.stairTarget > 0.5 ? 0 : 1;
+      return true;
+    }
+    return false;
+  }
+
+  // ---- seat
+  function sit() {
+    if (g.seated || g.anim) return false;
+    if (g.frame !== shipFrame) switchFrame(shipFrame);
+    const fromEye = eyeOf(body), fromQ = qYawPitch(body.yaw, body.pitch);
+    g.anim = {kind: 'sit', t: 0, dur: 0.9, fromEye, fromQ, toEye: EYE.slice(), toQ: qYawPitch(0, 0), eye: fromEye, q: fromQ};
+    g.head = {yaw: 0, pitch: 0};
+    g.stairTarget = 0;
+    return true;
+  }
+  function stand() {
+    if (!g.seated || g.anim) return false;
+    const exit = ship.anchors.seatExit;
+    const toEye = [exit[0], exit[1] + BODY.eye, exit[2]];
+    g.anim = {kind: 'stand', t: 0, dur: 0.7, fromEye: EYE.slice(), fromQ: qYawPitch(g.head.yaw, g.head.pitch), toEye, toQ: qYawPitch(-35 * D2R, -0.1), eye: EYE.slice(), q: qYawPitch(0, 0)};
+    g.seated = false;
+    g.qtMode = false;
+    for (let i = 0; i < 7; i++) g.flight[i] = 0;
+    return true;
+  }
+  function stepAnim(dt) {
+    const a = g.anim;
+    if (!a) return;
+    a.t += dt;
+    const k = clamp(a.t / a.dur, 0, 1), s = k * k * (3 - 2 * k);
+    a.eye = [lerp(a.fromEye[0], a.toEye[0], s), lerp(a.fromEye[1], a.toEye[1], s), lerp(a.fromEye[2], a.toEye[2], s)];
+    a.q = new THREE.Quaternion(a.fromQ[1], a.fromQ[2], a.fromQ[3], a.fromQ[0]).slerp(new THREE.Quaternion(a.toQ[1], a.toQ[2], a.toQ[3], a.toQ[0]), s);
+    a.q = [a.q.w, a.q.x, a.q.y, a.q.z];
+    if (k >= 1) {
+      if (a.kind === 'sit') { g.seated = true; g.seatHintUntil = g.t + 12; }
+      else {
+        const exit = ship.anchors.seatExit;
+        body.pos = exit.slice(); body.vel = [0, 0, 0]; body.grounded = true;
+        body.yaw = -35 * D2R; body.pitch = -0.1;
+        if (S.mode === MODE.landed) g.stairTarget = 1;
+      }
+      g.anim = null;
+    }
+  }
+
+  // ---- toasts on the visor
+  function toast(a, b = '', s = 3) { g.toast = {a, b, until: g.t + s}; }
+
+  // ---- quantum
+  function selectDest(i) {
+    if (!g.dests.length) return;
+    g.sel = ((i % g.dests.length) + g.dests.length) % g.dests.length;
+    const d = g.dests[g.sel];
+    const r = JSON.parse(core.qt_select(d.id));
+    g.selInfo = r;
+    d.ok = !!r.ok;
+    g.lastReason = r.ok ? null : r.reason;
+  }
+  function selectById(id) {
+    const i = g.dests.findIndex((d) => d.id === id);
+    if (i >= 0) selectDest(i);
+    return g.selInfo;
+  }
+  function engage() {
+    if (g.sel < 0) { toast('Цель не выбрана', 'колесо мыши или [ ] — выбрать'); return null; }
+    selectDest(g.sel);
+    const r = JSON.parse(core.qt_engage());
+    if (!r.ok) { g.lastReason = r.reason; toast('Квант: ' + r.reason); }
+    else g.lastReason = null;
+    return r;
+  }
+  function cancel() { return JSON.parse(core.qt_cancel()); }
+
+  // ---- mark the nearest rock (the signal)
+  function mark() {
+    const rocks = JSON.parse(core.rocks_near(S.pos[0], S.pos[1], S.pos[2], 1000));
+    if (!rocks.length) { toast('Метка: в 1 км нет камня'); return {ok: false, reason: 'нет камня в 1 км'}; }
+    const r = rocks[0];
+    const res = JSON.parse(core.act(JSON.stringify({kind: 'mark_toggle', actor: 'ship', actor_pos: S.pos, rock: r.id})));
+    if (res.ok) {
+      view.belt.refresh();
+      g.marked = res.marked ? r.id : null;
+      toast(res.marked ? `Метка поставлена: ${r.id === 'marker' ? 'контрольный камень' : 'камень'}` : 'Метка снята');
+    } else toast('Метка: ' + res.reason);
+    return {...res, rock: r.id};
+  }
+
+  // ---- flight input from the keys and the mouse (Star Citizen defaults)
+  function pilotInput(dt) {
+    const k = g.keys;
+    const f = g.flight;
+    const free = k.has('KeyZ') || k.has('AltLeft');
+    const ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
+    f[0] = ax('KeyD', 'KeyA');
+    f[1] = (k.has('Space') ? 1 : 0) - (k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyX') ? 1 : 0);
+    f[2] = ax('KeyS', 'KeyW');
+    f[5] = ax('KeyE', 'KeyQ');
+    f[6] = k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0;
+    f[7] = g.coupled ? 1 : 0;
+    const sens = settings.sens ?? 1;
+    const inv = settings.invertY ? -1 : 1;
+    if (free) {
+      g.head.yaw = clamp(g.head.yaw - g.mouse.dx * 0.0022 * sens, -110 * D2R, 110 * D2R);
+      g.head.pitch = clamp(g.head.pitch - inv * g.mouse.dy * 0.0022 * sens, -60 * D2R, 70 * D2R);
+      g.rateCmd = [0, 0];
+    } else {
+      // Relative mouse: the mouse's speed sets the turn rate (600 px/s = 60°/s at sensitivity 1).
+      const ddt = Math.max(dt, 1 / 240);
+      const yawT = clamp(g.mouse.dx / ddt / 600 * sens, -1, 1);
+      const pitchT = clamp(-inv * g.mouse.dy / ddt / 600 * sens, -1, 1);
+      const kk = Math.min(1, dt / 0.05);
+      g.rateCmd[0] += (pitchT - g.rateCmd[0]) * kk;
+      g.rateCmd[1] += (yawT - g.rateCmd[1]) * kk;
+      const back = Math.min(1, dt / 0.25);
+      g.head.yaw += (0 - g.head.yaw) * back;
+      g.head.pitch += (0 - g.head.pitch) * back;
+    }
+    f[3] = g.rateCmd[0];
+    f[4] = g.rateCmd[1];
+  }
+
+  // ---- the frame step
+  function step(dt, ext = {}) {
+    dt = Math.min(0.1, Math.max(0, dt));
+    g.t += dt;
+    g.frameNo++;
+    const prevMode = S.mode;
+    const prevShipPos = S.pos.slice();
+    const prevSpeed = S.speed, prevQt = S.qtSpeed;
+    const prevEye = eyeWorld();
+
+    // Inputs: the pilot's, or nobody at the controls (the ship holds).
+    const auto = ext.autopilot;
+    if (g.seated && !g.anim) {
+      if (auto?.flight) { for (let i = 0; i < 9; i++) g.flight[i] = auto.flight[i] ?? g.flight[i]; }
+      else if (!g.menuOpen) pilotInput(dt);
+      else for (let i = 0; i < 7; i++) g.flight[i] = 0;
+      // No take-off with the stair down.
+      if (S.mode === MODE.landed && ship.state.stair > 0.01) g.flight[1] = Math.min(0, g.flight[1]);
+    } else {
+      for (let i = 0; i < 7; i++) g.flight[i] = 0;
+    }
+    g.mouse.dx = 0; g.mouse.dy = 0;
+
+    // Quantum key B: tap toggles the mode or cancels a spool; hold 1 s engages.
+    if (g.seated) {
+      if (g.keys.has('KeyB')) {
+        g.bHeld += dt;
+        if (!g.bFired && g.bHeld >= 1.0 && S.mode === MODE.flight && g.qtMode) { g.bFired = true; engage(); }
+      }
+    }
+
+    const before = S.mode;
+    core.step(g.flight, dt);
+    S = g.S = readShip(core.ship());
+    // Refused input after a quantum exit: the core moves to flight at once.
+    if (prevMode === MODE.travel && S.mode !== MODE.travel) {
+      g.checks.log.push({t: +g.t.toFixed(2), ev: 'qt-exit', mode: S.mode});
+      if (S.mode !== MODE.flight) g.checks.refusedAfterExit++;
+      g.qtMode = false;
+      loadDests();
+    }
+    void before;
+
+    updateFrames();
+
+    // The body: seated, in a transition, or on its feet.
+    if (g.anim) stepAnim(dt);
+    else if (!g.seated) {
+      const intent = ext.walk ?? (g.menuOpen ? {} : walkIntent());
+      const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
+      const p0 = body.pos.slice();
+      stepBody(body, dt, intent, env);
+      g.movedSinceStart += Math.hypot(body.pos[0] - p0[0], body.pos[2] - p0[2]);
+      maybeSwitch();
+    }
+
+    // Gear and lights (the core has no gear: it is the ship's look).
+    if (g.gearAuto) {
+      const h = heightOverLanding();
+      if (S.mode === MODE.landed) g.gearTarget = 1;
+      else if (h < 40 && S.speed < 40) g.gearTarget = 1;
+      else if (h > 60) g.gearTarget = 0;
+    }
+    const thrustMain = Math.max(0, -g.flight[2]) * (S.mode === MODE.flight || S.mode === MODE.spool || S.mode === MODE.calib ? 1 : 0);
+    const vtol = S.mode === MODE.landed ? 0 : clamp(0.35 + 0.65 * Math.max(0, g.flight[1]), 0, 1) * (S.altitude < 3000 ? 1 : 0.3);
+    ship.set({stair: g.stairTarget, gear: g.gearTarget, cargoDoor: g.cargoDoor ?? 0, bayDoor: 1, thrust: {main: thrustMain, vtol}, landingLights: g.gearTarget > 0.5 && S.mode !== MODE.landed ? 1 : 0.2, interiorLights: 1}, dt);
+
+    // Checks: BODY-1 (camera = eyes) and WORLD-2 (no teleport).
+    const eye = eyeWorld();
+    if (prevEye && g.frameNo > 1) {
+      const d = dist(eye, prevEye);
+      const vShip = Math.max(prevSpeed, S.speed, prevQt, S.qtSpeed);
+      const bound = (BODY.vMax + vShip * 1.02) * dt + 0.06;
+      const r = d / Math.max(bound, 1e-9);
+      g.checks.worstBody = Math.max(g.checks.worstBody, r);
+      if (d > bound) { g.checks.world2Body++; g.checks.log.push({t: +g.t.toFixed(2), ev: 'world2-body', d, bound}); }
+      const ds = dist(S.pos, prevShipPos);
+      const bs = Math.max(prevSpeed, S.speed, prevQt, S.qtSpeed) * 1.02 * dt + 0.06;
+      g.checks.worstShip = Math.max(g.checks.worstShip, ds / Math.max(bs, 1e-9));
+      if (ds > bs) { g.checks.world2Ship++; g.checks.log.push({t: +g.t.toFixed(2), ev: 'world2-ship', d: ds, bound: bs, mode: S.mode}); }
+    }
+    g.checks.frames++;
+    g.lastEye = eye;
+    return eye;
+  }
+
+  function walkIntent() {
+    const k = g.keys;
+    const ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
+    return {fwd: ax('KeyW', 'KeyS'), right: ax('KeyD', 'KeyA'), run: k.has('ShiftLeft') || k.has('ShiftRight'), jump: k.has('Space')};
+  }
+
+  /** Height of the gear over the nearest pad (within 60 m sideways) or the ground. */
+  function heightOverLanding() {
+    let best = S.altitude - 3.5;
+    for (const f of Object.values(frames)) {
+      if (dist(f.origin, S.pos) > 20_000) continue;
+      const p = f.toLocal(S.pos);
+      for (const pad of f.data.pads ?? []) {
+        if (Math.hypot(p[0] - pad.center[0], p[2] - pad.center[2]) < 60) best = Math.min(best, p[1] - 3.5 - pad.center[1]);
+      }
+    }
+    return best;
+  }
+
+  // ---- mouse look on foot
+  function look(dx, dy) {
+    const sens = settings.sens ?? 1, inv = settings.invertY ? -1 : 1;
+    if (g.seated || g.anim) { g.mouse.dx += dx; g.mouse.dy += dy; return; }
+    body.yaw -= dx * 0.0022 * sens;
+    body.pitch = clamp(body.pitch - inv * dy * 0.0022 * sens, -85 * D2R, 85 * D2R);
+  }
+
+  // ---- what the devices show
+  let mfdClock = 0;
+  function updateDevices(dt, force) {
+    mfdClock -= dt;
+    const eye = g.lastEye ?? eyeWorld();
+    const s = S;
+    // Visor lines: toast, then gaze, then quantum prompts, then the start hint.
+    let a = '', b = '';
+    const tgt = gazeTarget();
+    const wp = work ? work.prompt() : null;
+    const wm = work ? work.mfd() : null;
+    if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
+    else if (g.toast && g.t < g.toast.until) { a = g.toast.a; b = g.toast.b; }
+    else if (tgt) {
+      a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
+    } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {
+      [a, b] = wp;
+    } else if (g.seated) {
+      if (s.mode === MODE.spool) { a = `Квант: раскрутка ${Math.round(100 * s.spool / Math.max(1, s.spoolTotal))} %`; b = 'держите нос на метке · B — отмена'; }
+      else if (s.mode === MODE.calib) { a = s.aligned ? 'Квант: калибровка — нос на метке' : 'Квант: наведите нос на метку'; b = `${(s.calib).toFixed(1)} из 5 с · B — отмена`; }
+      else if (s.mode === MODE.travel) { a = `Квантовый прыжок · ${g.dests[g.sel]?.name ?? ''}`; b = `${Math.round(s.progress * 100)} %`; }
+      else if (g.qtMode) {
+        const d = g.dests[g.sel];
+        a = d ? `Квант: ${d.name} · ${fmtDist(dist(d.pos, s.pos))}` : 'Квант: выберите цель колесом мыши';
+        b = g.lastReason ? g.lastReason : d ? 'удерживайте B — прыжок' : '';
+      } else if (s.mode === MODE.landed && ship.state.stair > 0.01) { a = 'Трап поднимается'; }
+      else if (g.t < g.seatHintUntil) { a = 'W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз'; b = 'B — квант · M — добыча · Y — встать · Z — осмотреться'; }
+    } else if (g.t < g.hintUntil && g.movedSinceStart < 25) {
+      a = 'WASD — идти · мышь — смотреть · E — действовать';
+      b = '1 — мультитул · Tab — браслет · Esc — меню';
+    }
+    devices.visor.set(a, b);
+    const inSeat = g.seated || g.anim?.kind === 'sit';
+    devices.visor.seated(inSeat);
+    // Never over a screen: looking down at the MFDs fades the lines out.
+    devices.visor.fade(inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1);
+
+    // Quantum marker on the canopy.
+    const d = g.dests[g.sel];
+    if (g.seated && d && (g.qtMode || s.mode === MODE.spool || s.mode === MODE.calib)) {
+      let dir = norm(qunrot(s.q, sub(d.pos, s.pos)));
+      const ang = angle(dir, [0, 0, -1]);
+      const max = 24 * D2R;
+      let edge = false;
+      if (ang > max) {
+        const side = norm([dir[0], dir[1], 0]);
+        dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
+        edge = true;
+      }
+      view.marker.show(mad(EYE, dir, 1.0), EYE, s.aligned && (s.mode === MODE.calib || s.mode === MODE.spool), edge);
+    } else if (g.seated && wm?.marker) {
+      // Mining: the nearest pinged rock on the canopy (as SC's scan markers).
+      let dir = norm(qunrot(s.q, sub(wm.marker.center, s.pos)));
+      const ang = angle(dir, [0, 0, -1]);
+      const max = 24 * D2R;
+      let edge = false;
+      if (ang > max) {
+        const side = norm([dir[0], dir[1], 0]);
+        dir = [Math.sin(max) * side[0], Math.sin(max) * side[1], -Math.cos(max)];
+        edge = true;
+      }
+      view.marker.show(mad(EYE, dir, 1.0), EYE, ang < 1.5 * D2R, edge);
+    } else view.marker.hide();
+
+    // Speed streaks in quantum travel.
+    const k = s.mode === MODE.travel ? clamp(s.qtSpeed / 3e6, 0.15, 1) : 0;
+    view.streaks.update(norm(s.vel[0] || s.vel[1] || s.vel[2] ? s.vel : qrot(s.q, [0, 0, -1])), k, sub(s.pos, eye), dt);
+
+    if (mfdClock > 0 && !force) return;
+    mfdClock = 0.25;
+    const scr = ship.screens;
+    scr.left.show({...shipPage(s, g.gearTarget > 0.5, s.nav), ...(wm?.left ?? {})});
+    for (const x of g.dests) x.distance = dist(x.pos, s.pos);
+    const rp = routePage(g.dests, g.dests[g.sel]?.id, s, g.lastReason, g.qtMode);
+    rp.armed = g.qtMode || s.mode === MODE.spool || s.mode === MODE.calib;
+    if (wm?.right?.hail && !rp.armed) rp.hail = wm.right.hail;
+    if (wm?.right?.laser && !rp.armed) rp.laser = wm.right.laser;
+    scr.right.show(rp);
+    scr.bottom.show({cells: [null, null, null, null, null, null], laser: {on: false, energy: 0}, storage: s.storage / 1e6, ...(wm?.bottom ?? {})});
+    const radar = radarData();
+    if (wm?.top?.blips?.length) { radar.blips.push(...wm.top.blips); if (wm.top.range) radar.range = wm.top.range; }
+    scr.top.show(radar);
+    scr.buttons_left?.light([...(s.powerOn ? ['ПИТ', 'ДВГ'] : []), ...(g.gearTarget > 0.5 ? ['ШАС'] : [])]);
+    scr.buttons_right?.light([...(rp.armed ? ['КВТ'] : []), 'РАД', ...(wm?.lit ?? [])]);
+    // Wristband.
+    if (devices.wrist.open || force) {
+      devices.wrist.draw({clock: fmtTime(s.t), ...(work ? work.wrist() : {money: JSON.parse(core.state()).wallet})});
+    }
+  }
+
+  function nearestPlaceName() {
+    let best = null, bd = Infinity;
+    for (const f of Object.values(frames)) { const d = dist(f.origin, S.pos); if (d < bd) { bd = d; best = f; } }
+    if (bd < 50_000) return `${best.name} · ${fmtDist(bd)}`;
+    const dp = len(S.pos) - 1_000_000, dm = dist(S.pos, [0, 60_000_000, 0]) - 300_000;
+    return dp < dm ? `Планета · выс ${fmtDist(dp)}` : `Луна · выс ${fmtDist(dm)}`;
+  }
+
+  function radarData() {
+    const range = S.altitude < 3000 || S.mode === MODE.landed ? 2000 : 8000;
+    const blips = [];
+    for (const f of Object.values(frames)) {
+      if (dist(f.origin, S.pos) > range * 4) continue;
+      for (const pad of f.data.pads ?? []) {
+        const l = shipLocal(f.toSys(pad.center));
+        blips.push({x: l[0], z: l[2], kind: 'place'});
+      }
+    }
+    if (S.mode !== MODE.travel) {
+      try {
+        const rocks = JSON.parse(core.rocks_near(S.pos[0], S.pos[1], S.pos[2], range));
+        for (const r of rocks.slice(0, 30)) { const l = shipLocal(r.center); blips.push({x: l[0], z: l[2], kind: r.marked ? 'beacon' : 'rock'}); }
+      } catch { /* no rocks */ }
+    }
+    const fwd = qrot(S.q, [0, 0, -1]);
+    return {range, blips, heading: ((Math.atan2(fwd[0], -fwd[2]) / D2R) + 360) % 360};
+  }
+
+  // ---- camera for the view
+  function camera() {
+    const q = cameraQ();
+    return {eye: eyeWorld(), q: new THREE.Quaternion(q[1], q[2], q[3], q[0])};
+  }
+
+  g.seatHintUntil = 0;
+  const api = {
+    g, step, camera, look, act, sit, stand, engage, cancel, selectDest, selectById, mark, toast, loadDests, updateDevices,
+    eyeWorld, eyeLocal, shipLocal, switchFrame, gazeTarget, heightOverLanding, frameUp,
+    get ship() { return S; },
+    get frame() { return g.frame; },
+    toggleQt() {
+      if (!g.seated) return;
+      if (S.mode === MODE.spool || S.mode === MODE.calib) { cancel(); return; }
+      g.qtMode = !g.qtMode;
+      if (g.qtMode) { loadDests(); if (g.sel < 0) selectDest(0); else selectDest(g.sel); }
+    },
+    cycle(d) { if (g.seated && g.qtMode) selectDest(g.sel + d); },
+    toggleGear() { g.gearAuto = false; g.gearTarget = g.gearTarget > 0.5 ? 0 : 1; },
+    toggleCoupled() { g.coupled = !g.coupled; toast(g.coupled ? 'Связанный полёт' : 'Свободный полёт (без связи)'); },
+    onSat() { g.seatHintUntil = g.t + 12; },
+    setWork(w) { work = w; },
+  };
+  return api;
+}

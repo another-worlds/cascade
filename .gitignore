@@ -8,3 +8,5 @@
 /apps/greybox/dist
 /.claude/worktrees/
 /.claude/settings.local.json
+/apps/mvp/node_modules
+/apps/mvp/dist

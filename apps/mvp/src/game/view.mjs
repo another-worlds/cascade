@@ -1,0 +1,237 @@
+// Drawing the one world: renderer, planet, moon, air, clouds, stars, belt,
+// the four places and the ship, all placed each frame relative to the eyes
+// (floating origin, ADR 0003): the camera stays at the scene origin, every
+// group gets position = anchorWorld − cameraWorld computed in f64.
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {createBody as createTerrain, createAtmosphere, createClouds, createStars, SUN_DIR} from '../planet.mjs';
+import {createBelt} from '../belt.mjs';
+import {buildPlace, setDusk} from '../places.mjs';
+import {buildShip} from '../ship.mjs';
+import {R_P, MOON_C, R_M} from './frames.mjs';
+import {dist, norm} from './math.mjs';
+
+const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
+
+export function createView(world, places, opts = {}) {
+  const renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: !!opts.preserve});
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.info.autoReset = false; // the sky's own pass must not reset the counts
+  document.body.appendChild(renderer.domElement);
+
+  const camera = new THREE.PerspectiveCamera(opts.fov ?? 75, 16 / 9, 0.05, 1e12);
+  camera.position.set(0, 0, 0);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0, 0, 0);
+
+  let lite = !!opts.lite;
+  function resize() {
+    // 3D drawn at 1080 lines whatever the window (ADR 0014); lite: 720.
+    const w = innerWidth, h = innerHeight;
+    renderer.setPixelRatio((lite ? 720 : 1080) / h);
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  // ---- sky and bodies
+  const atmo = createAtmosphere(R_P, 100_000, SUN_DIR, {density: 0.4});
+  atmo.addOccluder({centre: MOON_C, radius: R_M});
+  const planet = createTerrain(world, 0, {atmosphere: atmo});
+  const moon = createTerrain(world, 1, {atmosphere: atmo});
+  const clouds = createClouds(atmo);
+  const stars = createStars(atmo);
+  const belt = createBelt(world, {atmosphere: atmo});
+  scene.add(atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group);
+
+  // ---- light: the sun, the sky's fill, reflections
+  const SUN = norm(SUN_DIR);
+  const sun = new THREE.DirectionalLight(0xffffff, 3.2);
+  sun.position.set(SUN[0] * 1000, SUN[1] * 1000, SUN[2] * 1000);
+  sun.target.position.set(0, 0, 0);
+  scene.add(sun, sun.target);
+  const hemi = new THREE.HemisphereLight(0xbcd6ff, 0x5a5a4a, 0.7);
+  const ambient = new THREE.AmbientLight(0x8090a0, 0.12);
+  scene.add(hemi, ambient);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.4;
+  setDusk(0.3);
+
+  // ---- places
+  const built = {};
+  for (const [id, P] of Object.entries(places)) {
+    if (!P || typeof P !== 'object' || !P.frame) continue;
+    const b = buildPlace(id, P);
+    const F = P.frame;
+    b.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x), new THREE.Vector3(...F.y), new THREE.Vector3(...F.z)));
+    b.origin = F.origin.slice();
+    b.frame = F;
+    scene.add(b.group);
+    built[id] = b;
+  }
+
+  // ---- the ship
+  const ship = buildShip();
+  scene.add(ship.group);
+
+  // ---- quantum marker on the canopy glass and speed streaks
+  const marker = makeMarker();
+  ship.group.add(marker.group);
+  const streaks = makeStreaks();
+  scene.add(streaks.group);
+
+  // ---- per-frame placement
+  const lastCam = [0, 0, 0];
+  let lastT = 0;
+  function place(cameraWorld, camQuat, shipPose, t) {
+    const dt = Math.max(0, Math.min(0.2, t - lastT));
+    lastT = t;
+    camera.quaternion.copy(camQuat);
+    camera.updateMatrixWorld();
+    lastCam[0] = cameraWorld[0]; lastCam[1] = cameraWorld[1]; lastCam[2] = cameraWorld[2];
+    for (const b of Object.values(built)) {
+      const d = dist(b.origin, cameraWorld);
+      b.group.visible = d < 1_500_000;
+      if (!b.group.visible) continue;
+      b.group.position.set(b.origin[0] - cameraWorld[0], b.origin[1] - cameraWorld[1], b.origin[2] - cameraWorld[2]);
+      const F = b.frame;
+      const r = [cameraWorld[0] - F.origin[0], cameraWorld[1] - F.origin[1], cameraWorld[2] - F.origin[2]];
+      b.update(dt, [r[0] * F.x[0] + r[1] * F.x[1] + r[2] * F.x[2], r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2], r[0] * F.z[0] + r[1] * F.z[1] + r[2] * F.z[2]]);
+    }
+    ship.group.position.set(shipPose.pos[0] - cameraWorld[0], shipPose.pos[1] - cameraWorld[1], shipPose.pos[2] - cameraWorld[2]);
+    ship.group.quaternion.copy(tq(shipPose.q));
+    // Light: the sun's colour where the eyes are, the sky's fill by daylight.
+    const T = atmo.sunTransmittanceAt(cameraWorld);
+    const vis = atmo.sunVisible ?? 1;
+    // Low in the planet's air (the city and its approach) the light is
+    // softer: a weaker sun and a warmer, fuller sky fill, so the light
+    // paving and white walls do not burn out (1 under 2 km, 0 above 25 km).
+    const alt = Math.hypot(cameraWorld[0], cameraWorld[1], cameraWorld[2]) - R_P;
+    const low = 1 - Math.max(0, Math.min(1, (alt - 2_000) / 23_000));
+    sun.color.setRGB(T[0], T[1] * (1 - 0.04 * low), T[2] * (1 - 0.1 * low));
+    sun.intensity = 3.2 * vis * (1 - 0.4 * low);
+    const day = atmo.skyBrightness ?? 0;
+    const up = norm(cameraWorld);
+    hemi.position.set(up[0], up[1], up[2]);
+    hemi.color.copy(HEMI_SKY).lerp(HEMI_SKY_WARM, low);
+    hemi.groundColor.copy(HEMI_GROUND).lerp(HEMI_GROUND_WARM, low);
+    hemi.intensity = (0.75 + 0.2 * low) * day;
+    // The ground of the planet (its own shader) follows the same softening.
+    planet.material.uniforms.uLocalSun.value = 1 - 0.4 * low;
+    planet.material.uniforms.uLocalAmb.value.set(1 + 0.9 * low, 1 + 0.45 * low, 1 - 0.1 * low);
+    ambient.intensity = 0.1 + 0.05 * (1 - day);
+    // The room-light reflections light every floor from above: much less of them in the city.
+    scene.environmentIntensity = (0.22 + 0.33 * day) * (1 - 0.5 * low);
+  }
+
+  function updateSky(cameraWorld, terrainBudget) {
+    atmo.update(cameraWorld, camera);
+    const o = terrainBudget ? {budget: terrainBudget, budgetMs: 1e9} : {};
+    planet.update(cameraWorld, camera, o);
+    moon.update(cameraWorld, camera, o);
+    clouds.update(cameraWorld, camera);
+    stars.update(cameraWorld, camera);
+    belt.update(cameraWorld, camera);
+  }
+
+  function render() {
+    renderer.info.reset();
+    renderer.render(scene, camera);
+  }
+
+  return {
+    renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
+    place, updateSky, render,
+    setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); },
+    setLite(v) { lite = !!v; clouds.group.visible = !lite; resize(); },
+    get lite() { return lite; },
+    stats() {
+      return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+        planet: {drawn: planet.stats.drawn, pending: planet.stats.pending}, moon: {drawn: moon.stats.drawn}};
+    },
+  };
+}
+
+// The sky fill's colours: cool in space and high up, warm in the city.
+const HEMI_SKY = new THREE.Color(0xbcd6ff), HEMI_SKY_WARM = new THREE.Color(0xf2e2cc);
+const HEMI_GROUND = new THREE.Color(0x5a5a4a), HEMI_GROUND_WARM = new THREE.Color(0x6e604c);
+
+/** The selected quantum target as a magenta diamond on the canopy glass. */
+function makeMarker() {
+  const group = new THREE.Group();
+  group.name = 'qt-marker';
+  const mat = new THREE.MeshBasicMaterial({color: 0xff5fd2, toneMapped: false, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false});
+  const ringMat = new THREE.MeshBasicMaterial({color: 0x5fe08a, toneMapped: false, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false});
+  // A hollow diamond 26 mm across (≈ 18 px at 1 m, fov 75°, 1080 lines) and a filled core when aligned.
+  const s = 0.013, w = 0.0028;
+  const outline = new THREE.Shape([new THREE.Vector2(0, s), new THREE.Vector2(s, 0), new THREE.Vector2(0, -s), new THREE.Vector2(-s, 0)]);
+  outline.holes.push(new THREE.Path([new THREE.Vector2(0, s - w * 1.4), new THREE.Vector2(-(s - w * 1.4), 0), new THREE.Vector2(0, -(s - w * 1.4)), new THREE.Vector2(s - w * 1.4, 0)]));
+  const diamond = new THREE.Mesh(new THREE.ShapeGeometry(outline), mat);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0035, 12), mat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.019, 0.0215, 32), ringMat);
+  for (const m of [diamond, dot, ring]) { m.renderOrder = 5; m.frustumCulled = false; group.add(m); }
+  group.visible = false;
+  return {
+    group,
+    /** Show at ship-local `pos` facing the eye at `eye`; aligned shows the ring. */
+    show(pos, eye, aligned, edge) {
+      group.visible = true;
+      group.position.set(...pos);
+      group.lookAt(new THREE.Vector3(...eye).applyMatrix4(group.parent.matrixWorld));
+      ring.visible = aligned;
+      dot.visible = !edge;
+      mat.opacity = edge ? 0.6 : 0.95;
+    },
+    hide() { group.visible = false; },
+  };
+}
+
+/** Faint streaks that run past the ship during quantum travel (the world stays in view). */
+function makeStreaks() {
+  const n = 220;
+  const pos = new Float32Array(n * 6);
+  const seeds = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = 14 + Math.random() * 46;
+    seeds.set([Math.cos(a) * r, Math.sin(a) * r, Math.random()], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.LineBasicMaterial({color: 0xbfd8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false});
+  const lines = new THREE.LineSegments(g, mat);
+  lines.frustumCulled = false;
+  lines.renderOrder = 4;
+  const group = new THREE.Group();
+  group.add(lines);
+  group.visible = false;
+  let phase = 0;
+  return {
+    group,
+    /** dir: unit travel direction (system); k 0..1 strength; offset: ship centre − camera. */
+    update(dir, k, offset, dt) {
+      if (k <= 0.001) { group.visible = false; return; }
+      group.visible = true;
+      phase += dt * 2.2;
+      const d = new THREE.Vector3(...dir);
+      const u = Math.abs(d.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const a = new THREE.Vector3().crossVectors(d, u).normalize();
+      const b = new THREE.Vector3().crossVectors(d, a).normalize();
+      const L = 60, len = 8 + 30 * k;
+      for (let i = 0; i < n; i++) {
+        const x = seeds[i * 3], y = seeds[i * 3 + 1];
+        const s = ((seeds[i * 3 + 2] - phase) % 1 + 1) % 1; // 1 ahead → 0 behind
+        const along = (s - 0.5) * 2 * L;
+        const p = a.clone().multiplyScalar(x).addScaledVector(b, y).addScaledVector(d, along);
+        p.x += offset[0]; p.y += offset[1]; p.z += offset[2];
+        pos.set([p.x, p.y, p.z, p.x - d.x * len, p.y - d.y * len, p.z - d.z * len], i * 6);
+      }
+      g.attributes.position.needsUpdate = true;
+      mat.opacity = 0.35 * k;
+    },
+  };
+}
