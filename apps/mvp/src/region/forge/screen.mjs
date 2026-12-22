@@ -82,7 +82,7 @@ export function createForgeScreen(R, bench) {
     });
   }
 
-  function needLine(ui, C, ids, y) {
+  function needLine(ui, t, C, ids, y) {
     let x = 34;
     x += ui.text('Материал: ', x, y, 38, C.dim);
     const list = Object.entries(needOf(ids));
@@ -91,13 +91,13 @@ export function createForgeScreen(R, bench) {
       const d = data.stock[good], n = Math.ceil(g / d.g), have = pieces(good), own = have.filter((h) => h.module?.by === 'player').length;
       const nm = {alloy: 'сплав', metal: 'сталь', crystal: 'кристалл'}[good];
       x += ui.text(`${i ? ', ' : ''}${nm} ${n} шт.`, x, y, 38, C.text);
-      x += ui.text(have.length ? ` · у вас ${have.length}${own ? ', свои' : ''}` : ` · на полке ${st().bench?.stock?.[good]?.price ?? '—'} кр`, x, y, 38, have.length >= n ? C.green : C.amber);
+      x += ui.text(have.length ? ` · у вас ${have.length}${own ? ', свои' : ''}` : t.st.job ? ' · даёт цех' : ` · на полке ${st().bench?.stock?.[good]?.price ?? '—'} кр`, x, y, 38, have.length >= n ? C.green : C.amber);
     });
   }
   function bottom(ui, t, C, ids) {
-    const s = t.st, buy = buyOf(ids), poor = R.wallet() < buy;
+    const s = t.st, buy = s.job ? 0 : buyOf(ids), poor = R.wallet() < buy;
     ui.button({id: 'back', x: 28, y: 712, w: 210, h: 76, text: 'Назад', size: 42, align: 'center', onPress: () => { s.recipe = null; }});
-    ui.button({id: 'go', x: 254, y: 712, w: ui.w - 282, h: 76, text: 'Собрать', right: buy ? `готовые узлы ${buy} кр` : 'без доплаты', rightColor: poor ? C.red : C.green, size: 44, accent: true, disabled: poor, hint: 'собрать на верстаке',
+    ui.button({id: 'go', x: 254, y: 712, w: ui.w - 282, h: 76, text: 'Собрать', right: s.job ? 'по наряду' : buy ? `готовые узлы ${buy} кр` : 'без доплаты', rightColor: poor ? C.red : C.green, size: 44, accent: true, disabled: poor, hint: 'собрать на верстаке',
       onPress: () => { const r = act(t, 'forge_choose', {recipe: s.recipe, opts: s.opts, ...(s.job ? {job: s.job} : {})}, 'Узлы выданы. Вложите материал в станок'); if (r.ok) { s.recipe = null; s.job = null; } return r; }});
   }
   function weapon(ui, t, C) {
@@ -120,7 +120,7 @@ export function createForgeScreen(R, bench) {
       const dx = ui.text(nm, x, y, 34, C.dim, {weight: 500});
       ui.text(num(v, d) + u, x + dx + 10, y, 36, eq ? C.text : better ? COLS.good : COLS.bad, {weight: 700});
     });
-    needLine(ui, C, ids, 696);
+    needLine(ui, t, C, ids, 696);
     bottom(ui, t, C, ids);
   }
   function modul(ui, t, C) {
@@ -133,15 +133,28 @@ export function createForgeScreen(R, bench) {
     });
     ui.text('Четыре части:', 34, 530, 38, C.dim);
     m.parts.forEach((id, i) => ui.text(`${i + 1}. ${data.parts[id].name}`, 34 + (i % 2) * 610, 584 + Math.floor(i / 2) * 50, 38, C.text, {weight: 500, max: 590}));
-    needLine(ui, C, m.parts, 696);
+    needLine(ui, t, C, m.parts, 696);
     bottom(ui, t, C, m.parts);
   }
 
   // ---- the order on the bench
   const STATE = {wait: 'ждёт станка', making: 'в станке', tray: 'на мате', placed: 'крепится', fixed: 'стоит'};
+  /** The opened weapon: what stands, and what a free place can take from the shelf. */
+  function service(ui, t, C, o) {
+    const w = data.weapons[o.recipe], free = w.slots.filter((sl) => !o.parts.some((p) => p.slot === sl.slot)), sp = st().bench.spares ?? {};
+    ui.text(o.parts.some((p) => p.state !== 'fixed') ? 'Поставьте узел с мата на место' : free.some((sl) => !sl.opts.includes('')) ? 'Выберите узел: он придёт по лотку' : 'Снимайте узлы руками: держите E на узле', 34, 234, 44, C.cyan, {weight: 700, max: ui.w - 68});
+    w.slots.forEach((sl, i) => {
+      const y = 254 + i * 74, p = o.parts.find((x) => x.slot === sl.slot), opts = sl.opts.filter(Boolean), k = (ui.w - 262) / 3;
+      ui.text(sl.name, 34, y + 46, 40, C.dim, {weight: 600, max: 200});
+      if (p) { ui.rect(236, y + 4, ui.w - 264, 62, p.state === 'fixed' ? '#0f2a1f' : C.panel, 8); ui.text(data.parts[p.id].name, 262, y + 46, 38, C.text, {max: 660}); ui.text(STATE[p.state], ui.w - 170, y + 46, 34, p.state === 'fixed' ? C.green : C.amber, {align: 'right'}); ui.text(String(p.q), ui.w - 52, y + 46, 38, p.q > SHOP ? C.green : C.dim, {align: 'right', weight: 700}); return; }
+      opts.forEach((id, j) => ui.button({id: `s:${sl.slot}:${id}`, x: 236 + j * k, y: y + 4, w: k - 10, h: 62, text: data.parts[id].short, right: `${sp[id] ?? '—'} кр`, size: 38, align: 'left', pad: 20, accent: true, disabled: R.wallet() < (sp[id] ?? 0), hint: `узел с полки: ${data.parts[id].name.toLowerCase()}`, onPress: () => act(t, 'forge_spare', {part: id}, 'Узел на мате: ведите к гнезду')}));
+    });
+    ui.text('Когда всё стоит, нажмите E на корпусе: проверка', 34, 752, 38, C.dim, {max: ui.w - 68});
+  }
   function progress(ui, t, C, o) {
+    if (o.kind === 'service' && o.phase === 'build') return service(ui, t, C, o);
     const n = o.parts.length, h = Math.min(66, 400 / n);
-    const say = o.phase === 'load' ? 'Вложите материал в приёмник станка' : o.phase === 'ready' ? 'Готово: заберите с верстака' : o.arm != null ? 'Собирает рука верстака' : o.kind === 'service' ? 'Держите узел, чтобы снять его' : 'Соберите руками или нажмите «Рука»';
+    const say = o.phase === 'load' ? 'Вложите материал в приёмник станка' : o.phase === 'ready' ? 'Готово: заберите с верстака' : o.arm != null ? 'Собирает рука верстака' : 'Соберите руками или нажмите «Рука»';
     ui.text(say, 34, 234, 44, C.cyan, {weight: 700, max: ui.w - 68});
     o.parts.forEach((p, i) => {
       const y = 254 + i * h, on = p.state === 'fixed';
@@ -152,8 +165,7 @@ export function createForgeScreen(R, bench) {
       const x = o.need.map((k) => `${{alloy: 'сплав', metal: 'сталь', crystal: 'кристалл'}[k.good]} ${Math.round(k.have / data.stock[k.good].g)} из ${Math.round(k.g / data.stock[k.good].g)}`).join(' · ');
       ui.text(`Вложено: ${x}`, 34, 696, 38, C.text);
       ui.button({id: 'cancel', x: 28, y: 712, w: 420, h: 76, text: 'Отменить', size: 42, onPress: () => act(t, 'forge_cancel', {}, 'Заказ отменён, деньги вернулись')});
-    } else if (o.phase === 'build' && o.arm == null && o.kind !== 'service') ui.button({id: 'arm', x: 28, y: 712, w: 700, h: 76, text: 'Рука: собрать самой', right: `${st().bench.arm_fee} кр`, size: 42, accent: true, onPress: () => act(t, 'forge_arm', {}, 'Рука собирает')});
-    else if (o.kind === 'service' && o.phase === 'build') ui.button({id: 'insert', x: 28, y: 712, w: 700, h: 76, text: 'Поставить узел из рюкзака', size: 42, accent: true, onPress: () => act(t, 'forge_insert', {}, 'Узел на мате: ведите к гнезду')});
+    } else if (o.phase === 'build' && o.arm == null) ui.button({id: 'arm', x: 28, y: 712, w: 700, h: 76, text: 'Рука: собрать самой', right: `${st().bench.arm_fee} кр`, size: 42, accent: true, onPress: () => act(t, 'forge_arm', {}, 'Рука собирает')});
   }
 
   // ---- what the person has

@@ -1,5 +1,8 @@
 // The works «Север» on the page: the big bench (forge/bench.mjs) with its
-// screen (forge/screen.mjs), and the debugger's starts of this part. What the
+// screen (forge/screen.mjs), the firing lane and the test stand
+// (forge/range.mjs), the weapon that was made in the hands (forge/gun.mjs),
+// the deep repair of vehicles (forge/repair.mjs, box.mjs), modules on their
+// places (forge/fit.mjs), and the debugger's starts of this part. What the
 // acts mean and count is in the core: crates/cascade-core/src/mvp/region/forge.rs.
 import './forge/sounds.mjs';
 import {createBench} from './forge/bench.mjs';
@@ -7,14 +10,15 @@ import {createForgeScreen} from './forge/screen.mjs';
 import {createRange} from './forge/range.mjs';
 import {createRepair} from './forge/repair.mjs';
 import {createGun} from './forge/gun.mjs';
+import {createFit} from './forge/fit.mjs';
 
 export function createForge(R) {
   const data = R.data.forge;
   if (!data || !R.places[data.place]) return {};
   const bench = createBench(R);
   createForgeScreen(R, bench);
-  const range = createRange(R), repair = createRepair(R), gun = createGun(R);
-  const parts = [gun, bench, range, repair].filter(Boolean);
+  const range = createRange(R), repair = createRepair(R), gun = createGun(R), fit = createFit(R);
+  const parts = [gun, bench, range, repair, fit].filter(Boolean);
   const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };
   const at = (x, z, look) => ({place: data.place, x, z, look});
   /** Before a part of a vehicle, a step and a half away, looking at it. */
@@ -27,7 +31,9 @@ export function createForge(R) {
     return Number.isFinite(l[0]) && Math.hypot(l[0], l[2]) < 200 ? at(e[0], e[2], [l[0], l[1] + 0.35, l[2]]) : or;
   }
   return {
-    bench, range, repair, data,
+    bench, range, repair, fit, data,
+    /** The dot is on a service box or a module's place: E is ours there. */
+    busy: () => !!(repair.look || fit.look),
     step(dt) { for (const p of parts) p.step?.(dt); },
     draw(eye, q, dt) { for (const p of parts) p.draw?.(eye, q, dt); },
     press: (code) => !!first('press', code),
