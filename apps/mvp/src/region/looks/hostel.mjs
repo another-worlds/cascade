@@ -225,7 +225,8 @@ function bigPlant(B) { plant(B, [6.62, UP, 4.18], {h: 1.45, n: 22, r: 0.2, pot: 
 function outside(B, D, P, S) {
   const [x0, , z0] = D.min, [x1, y1, z1] = D.max;
   // A foot in shadow, corner posts, a cornice: the box stands on something and ends in something.
-  B.box('dark', [x0 - 0.06, 0, z0 - 0.06], [x1 + 0.06, 0.12, z1 + 0.06], {cut: 0.02, grid: 2});
+  // (A frame round the walls: a whole box would lie over the floor of the rooms.)
+  const q0 = S.front_door.pos[0]; for (const [a, b] of [[[x0 - 0.06, 0, z0 - 0.06], [x1 + 0.06, 0.12, z0 + 0.02]], [[x0 - 0.06, 0, z1 - 0.02], [q0 - 0.6, 0.12, z1 + 0.06]], [[q0 + 0.6, 0, z1 - 0.02], [x1 + 0.06, 0.12, z1 + 0.06]], [[x0 - 0.06, 0, z0], [x0 + 0.02, 0.12, z1]], [[x1 - 0.02, 0, z0], [x1 + 0.06, 0.12, z1]]]) B.box('dark', a, b, {cut: 0.02, grid: 2});
   for (const x of [x0, x1]) for (const z of [z0, z1]) B.box('wall', [x - 0.12, 0, z - 0.12], [x + 0.12, y1 + 0.12, z + 0.12], {cut: 0.05, grid: 1});
   B.box('dark', [x0 - 0.16, y1, z0 - 0.16], [x1 + 0.16, y1 + 0.1, z0 + 0.22], {cut: 0.03, grid: 1.5}); B.box('dark', [x0 - 0.16, y1, z1 - 0.22], [x1 + 0.16, y1 + 0.1, z1 + 0.16], {cut: 0.03, grid: 1.5});
   B.box('dark', [x0 - 0.16, y1, z0 + 0.22], [x0 + 0.22, y1 + 0.1, z1 - 0.22], {cut: 0.03, grid: 1.5}); B.box('dark', [x1 - 0.22, y1, z0 + 0.22], [x1 + 0.16, y1 + 0.1, z1 - 0.22], {cut: 0.03, grid: 1.5});
