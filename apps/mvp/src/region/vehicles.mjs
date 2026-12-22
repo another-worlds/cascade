@@ -404,11 +404,12 @@ export function createVehicles(R) {
       speed: c.v, limit: limitOf(c), energy: s.energy, hull: 100 * s.hull / s.hull_max, parts: P,
       throttle: Math.abs(input[0]), brake: input[0] < 0 && c.v > 0.8 ? 1 : input[2], reverse: c.v < -0.3, handbrake: input[6] > 0.5, lights: has(c, FLAG.lights), engine: has(c, FLAG.engine),
       pitch: Math.asin(clamp(dot(f, up), -1, 1)), roll: Math.asin(clamp(dot(r, up), -1, 1)), heading,
-      road: here && here.edge < 2 ? here.road.name : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
+      road: here && here.edge < 2 ? here.road.name : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
       dest: guide ? {name: guide.name, dist: guide.dist, turn: bearing(c, guide, s)} : null,
       turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, t: g.t,
     });
   }
+  const yard = (s) => { let b = null, bd = 260; for (const n of data.nodes) { const d = Math.hypot(n.pos[0] - s.x, n.pos[1] - s.z); if (d < bd) { bd = d; b = n; } } return b ? `Двор: ${b.short ?? b.name}` : ''; };
   /** Where to turn, degrees from the nose (+ right): the next bend when it is near, else the target's way. */
   function bearing(c, guide, s) {
     const t = guide.turn ?? {};
@@ -620,7 +621,7 @@ export function createVehicles(R) {
         ui.text(d < 60 ? 'стоит у гаража' : `в ${(d / 1000).toFixed(1).replace('.', ',')} км`, bx + 356, y + 52, 34, ui.COL.dim, {align: 'right', weight: 500});
         if (v.wreck) ui.text('Разбит', bx + 356, y + 130, 44, ui.COL.red, {align: 'right', weight: 700});
         else ui.button({id: `rent:${v.id}`, x: bx, y: y + 78, w: 356, h: 92, text: v.rented ? 'Вернуть' : 'Взять', right: v.rented ? '' : `${def.rent} кр`, rightColor: R.wallet() >= def.rent ? ui.COL.green : ui.COL.red, size: 42, accent: !v.rented, disabled: !v.rented && R.wallet() < def.rent, hint: v.rented ? `Вернуть: ${def.short}` : `Взять: ${def.short}, ${def.rent} кр`,
-          onPress: () => { const r = R.act('vehicle_rent', {car: v.id}, g.frames[t.place].toSys(t.pos), 2.8, {quiet: true}); if (r.ok) { R.sfx('ui', {kind: 'ok', gain: 0.5}); R.screens.note(t, r.rented ? `${def.short} ваш: стоит ${d < 60 ? 'на площадке' : 'у своего узла'}, двери открыты` : 'Машина принята, спасибо', true); } return r; }});
+          onPress: () => { const r = R.act('vehicle_rent', {car: v.id}, g.frames[t.place].toSys(t.pos), 2.8, {quiet: true}); if (r.ok) { R.sfx('ui', {kind: 'confirm', gain: 0.5}); R.screens.note(t, r.rented ? `${def.short} ваш: стоит ${d < 60 ? 'на площадке' : 'у своего узла'}, двери открыты` : 'Машина принята, спасибо', true); } return r; }});
       });
     },
   });

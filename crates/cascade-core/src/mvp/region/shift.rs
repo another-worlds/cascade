@@ -657,6 +657,11 @@ impl World {
             self.fact("pump_stop", json!({"place": d.place}));
         }
         if works {
+            if self.region.shift.pump.bypass {
+                // The network knows a machine only as working or not: a part of
+                // the power is a part of every minute.
+                self.pump_tell(t.rem_euclid(DUTY) < DUTY * d.bypass_rate);
+            }
             self.pump_wear(dt * rate, &d);
         }
         self.pump_care(&d);
@@ -768,7 +773,7 @@ impl World {
         }
         // Stopped by hand though everything is sound.
         let p = &self.region.shift.pump;
-        let sound = !p.lever && p.hatches.iter().all(|h| !h.open) && p.told == Some(false);
+        let sound = !p.lever && !p.works && p.hatches.iter().all(|h| !h.open);
         if sound && p.idle_t > 0.0 && t - p.idle_t > d.restart_s && self.pump_bad().is_none() {
             let p = &mut self.region.shift.pump;
             p.main = true;
@@ -2150,6 +2155,8 @@ impl World {
     }
 }
 
+/// Seconds over which the bypass's part of the power is shared out.
+const DUTY: f64 = 60.0;
 /// Metres on the turntable: to its middle, and from it onto a belt.
 const TURN_IN: f64 = 2.3;
 const TURN_OUT: f64 = 1.9;
@@ -2372,7 +2379,7 @@ mod tests {
 
     #[test]
     fn each_cause_shows_in_its_own_two_readings() {
-        let mut seen: Vec<Vec<bool>> = Vec::new();
+        let mut seen: Vec<Vec<i8>> = Vec::new();
         for (i, bad) in ["filter", "valve", "coupling"].iter().enumerate() {
             let mut w = world(bad);
             // Without a run the desk says nothing and a mark is refused.
@@ -2384,11 +2391,16 @@ mod tests {
             assert!(!w.region.shift.pump.lever, "the protection stops it");
             let g = w.region.shift.pump.peak.unwrap();
             let d = w.region.shift.d.pump.clone();
-            let norm: Vec<bool> = (0..5).map(|k| inside(g[k], d.gauges[k].norm)).collect();
+            // Below the norm, in it, above it.
+            let side = |k: usize| {
+                let n = d.gauges[k].norm;
+                i8::from(g[k] > n[1]) - i8::from(g[k] < n[0])
+            };
+            let print: Vec<i8> = (0..5).map(side).collect();
             // At the desk every fault leaves its own print.
-            assert!(!seen.contains(&norm), "{bad}: {g:?}");
-            assert!(norm.iter().filter(|x| !**x).count() >= 2, "{g:?}");
-            seen.push(norm);
+            assert!(!seen.contains(&print), "{bad}: {g:?}");
+            assert!(print.iter().filter(|x| **x != 0).count() >= 2, "{g:?}");
+            seen.push(print);
             // The tester: this hatch out of the norm, the others in it.
             hold(&mut w, "tester", None);
             for h in 0..3 {
@@ -2538,13 +2550,9 @@ mod tests {
 
     /// All thousandths of a good: every stock and the line.
     fn total(w: &World, good: &str) -> i64 {
-        let s: i64 = w
-            .region
-            .net
-            .stock
-            .values()
-            .filter_map(|m| m.get(good))
-            .sum();
+        let net = &w.region.net;
+        let g = net.goods.iter().position(|x| x == good).unwrap();
+        let s: i64 = net.nodes.iter().map(|n| n.stock[g]).sum();
         s + w.region.shift.line.held().get(good).copied().unwrap_or(0)
     }
 

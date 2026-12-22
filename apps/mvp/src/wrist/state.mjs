@@ -165,6 +165,8 @@ export function createModel({core, game, work, region, places}) {
     if (t?.dest) { const d = g.dests.find((x) => x.id === t.dest); if (d) return d.pos; }
     return null;
   };
+  /** A target in one or two words: the node's or the place's short name, else its own. */
+  m.shortOf = (t) => (t.node ? m.node(t.node)?.short : null) ?? t.name;
   m.distTo = (t) => { const s = m.sysOf(t); return s ? dist(s, game.eyeWorld()) : null; };
 
   // ---------------------------------------------------------------- tasks

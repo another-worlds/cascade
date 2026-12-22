@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import {sub, add, dot, dist, norm, cross, mad} from '../game/math.mjs';
 import {createPanel, COL} from '../ui/panel.mjs';
 
-export const REGION_KINDS = new Set(['market', 'jobs', 'vend', 'garage', 'forge', 'law', 'prison', 'plant']);
+export const REGION_KINDS = new Set(['market', 'jobs', 'vend', 'garage', 'forge', 'law', 'prison', 'registry', 'plant']);
 /** The canvas of a district screen; its physical size comes from the kiosk (1.28 × 0.8 m). */
 export const SCREEN_PX = [1280, 800];
 

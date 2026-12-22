@@ -8,6 +8,7 @@ export function build() {
   const G = 69.3;
   const P = new Place('works', 'Мехцех «Север»', {flat: 170, radius: 166, spawn: [0, 0, 58]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
+  P.pave([-22, -12, 82, 56], [-8, 56, 40, 61], [-8, 61, 14, 70.3], [70, -40, 84, -12]);
 
   P.building('shop', {box: [-22, -62, 70, -12], h: 14, style: 'hall'}, {
     machine_hall: {box: [-21, -61, 34, -13], h: 12, kind: 'hall', name: 'Станочный зал'},

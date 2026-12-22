@@ -16,9 +16,11 @@
 //
 // How to add to a place: open its module, use the methods of `Place`
 // (building, door, porch, window, seat, bed, tap, table, shelf, locker, dock,
-// park, npc, guard, terminal, solid, floor, deco, stairs, crates). Coordinates
-// are the place's own: x right, y up, z back; the road comes in at [0, G].
-// All yaws are degrees as the body's: 0 looks −z, + to the left.
+// park, npc, guard, terminal, solid, floor, deco, stairs, crates, pave,
+// lane). `paved` [[x0, z0, x1, z1], …] and `lanes` [{w, pts}] are painted on
+// the ground by src/region/roads.mjs. Coordinates are the place's own: x
+// right, y up, z back; the road comes in at [0, G]. All yaws are degrees as
+// the body's: 0 looks −z, + to the left.
 //
 // The script stops with a list of faults if
 // - from the gate (or `entry`) a corridor 1 m wide does not lead to every
@@ -27,14 +29,15 @@
 //   exit is blocked; a door is under 1.1 × 2.1 m or cannot be passed;
 // - a truck (9.0 × 2.8 × 3.3 m) on a dock's `path` or `out` comes closer than
 //   1.5 m to anything (0.55 m in the bay itself), turns tighter than 10.4 m,
-//   or the way has points over 6.6 m apart or misses the gate or the dock;
+//   or the way has points over 6.6 m apart or misses the gate or the dock,
+//   or its wheels leave the slab of the yard;
 // - a parked vehicle's box is not free; something stands on a road;
 // - a place on the settlement's or the outpost's ground touches what stands
 //   there already.
 import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {createGeo, checkPlace, roadLine, roundFrame, v2, RAD} from './region/kit.mjs';
+import {createGeo, checkPlace, roadLine, roundFrame, yardOf, v2, RAD} from './region/kit.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DATA = resolve(here, '../../../crates/cascade-core/data');
@@ -50,7 +53,7 @@ const only = arg('only') ? String(arg('only')).split(',') : null;
 
 /** The ground lies this much under a place's floors (y = 0), so that it never shows through them. */
 const SINK = 0.06;
-const ORDER = ['settlement', 'hub', 'icework', 'smelter', 'works', 'farm', 'outpost', 'camp', 'garrison', 'prison', 'raiders', 'hostel', 'garage', 'relay'];
+const ORDER = ['settlement', 'hub', 'icework', 'smelter', 'works', 'farm', 'outpost', 'camp', 'garrison', 'prison', 'raiders', 'hostel', 'garage', 'relay', 'stash'];
 
 // ----- the natural ground
 let ground = null;
@@ -105,11 +108,12 @@ for (const id of ORDER) {
   const touch = [];
   for (const s of P.solids) for (const e of extra) if (!s.ghost && !e.ghost && [0, 1, 2].every((i) => s.min[i] < e.max[i] - 0.02 && s.max[i] > e.min[i] + 0.02)) touch.push(`${s.id} touches ${e.id}`);
   if (touch.length) throw new Error(`${id}:\n  ${touch.slice(0, 20).join('\n  ')}`);
+  P.paved ??= yardOf(P);
   checkPlace(P, {flat: P.walkable ?? n.flat ?? P.flat, roads: roadsOf(n), sizes, extraSolids: extra});
-  const lists = {pads: P.pads, solids: P.solids, floors: P.floors, terminals: P.terminals, rooms: P.rooms, zones: P.zones, spots: P.spots, decor: P.decor, ...(P.cuts.length ? {cuts: P.cuts} : {})};
+  const lists = {pads: P.pads, solids: P.solids, floors: P.floors, terminals: P.terminals, rooms: P.rooms, zones: P.zones, spots: P.spots, decor: P.decor, ...(P.cuts.length ? {cuts: P.cuts} : {}), ...(P.paved.length ? {paved: P.paved} : {}), ...(P.lanes?.length ? {lanes: P.lanes} : {})};
   if (exists) {
     // `r` marks what is ours: src/region/places.mjs draws it, not the old builder.
-    out[id] = {...(P.extra?.(BASE[id]) ?? {}), ...Object.fromEntries(Object.entries(lists).filter(([, v]) => v.length).map(([k, v]) => [k, ['spots', 'zones'].includes(k) ? v : v.map((o) => ({...o, r: 1}))]))};
+    out[id] = {...(P.extra?.(BASE[id]) ?? {}), ...Object.fromEntries(Object.entries(lists).filter(([, v]) => v.length).map(([k, v]) => [k, ['spots', 'zones', 'paved', 'lanes'].includes(k) ? v : v.map((o) => ({...o, r: 1}))]))};
     continue;
   }
   const at = `${n.pos.join(' ')} ${n.flat}`, was = old[id];

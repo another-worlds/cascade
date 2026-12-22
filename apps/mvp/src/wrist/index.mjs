@@ -36,9 +36,10 @@ const ON_FOOT = new Set(['KeyG', 'KeyX', 'KeyQ', 'KeyI', 'KeyT', 'KeyB', 'KeyH',
 export function createWristband() {
   const panel = createPanel({w: PW, h: PH, bg: null, font: FONT});
   const band = buildBand(panel.canvas);
-  const X = {panel, dev: null, m: null, park: (id) => { parked = id; dirty = true; }, dirty: () => { dirty = true; }};
+  const X = {panel, holo: band.holo, dev: null, m: null, park: (id) => { parked = id; dirty = true; }, dirty: () => { dirty = true; }};
   let apps = [], page = 0, target = 0, k = 0, on = 0, pk = 0, peekOn = false, glance = 0, blink = 0, bob = 0;
   let dirty = true, parked = null, cursor = [PW * 0.55, PH * 0.45], hoverId = null, sig = '', drawnAt = 0, faceAt = -1, faceKey = '', closedAt = -1e9, tickAt = 0, history = [];
+  let figure = null; // what hangs over the glass now (holo.mjs)
   let ctx = null; // {game, view, work, region, places, devices}
 
   const dev = {
@@ -90,9 +91,11 @@ export function createWristband() {
       act: (kind, extra = {}) => { const r = region?.act ? region.act(kind, extra) : work.W.act(kind, extra); dirty = true; X.sfx(r?.ok ? 'press' : 'deny'); return r; },
       go: (id, p = {}) => { const i = apps.findIndex((a) => a.id === id); if (i >= 0) { dev.setPage(i, p); X.sfx('select'); } },
       /** The data of the vehicle the player rides now, or null on foot. */
-      riding: () => { const p = game.g.pose; const v = p?.kind === 'ride' ? p.vehicle ?? region?.vehicles?.current?.() ?? null : null; return v ? m.data.vehicles?.[v.kind] ?? m.data.vehicles?.rover ?? null : p?.kind === 'ride' ? m.data.vehicles?.rover ?? null : null; },
+      riding: () => { const v = region?.vehicles?.riding; return v ? m.data.vehicles?.[v.kind] ?? null : null; },
       /** Metres left on the route from here. */
       left: () => { const r = m.route; if (!r) return 0; const p = m.xz(game.eyeWorld()); return p ? X.routes.along(r, p, r.at ?? 0).left : r.len; },
+      /** How far a target is: along the road when the band leads there, else straight. */
+      wayTo: (t) => (!t ? null : m.route && m.target?.id === t.id ? X.left() : m.distTo(t)),
       /** Has the player chosen a quantum destination that still matters? */
       jumping: () => !!m.jump || game.g.qtMode || (game.ship.mode >= MODE.spool && game.ship.mode <= MODE.travel),
       button, card: cardBox,
@@ -188,9 +191,11 @@ export function createWristband() {
     if (!ctx) return;
     apps[2].prepare(dt === 0 ? 5 : want ? 2.4 : 1.0) && page === 2 && (dirty = true);
     if (k > 0 || pk > 0) face();
+    const app = apps[page], fig = want ? app.figure?.() ?? null : null;
+    if (fig !== figure && (fig || on <= 0 || want)) { figure = fig; band.holo.set(fig); }
+    band.holo.update(dt, on);
     if (!want && on <= 0) return;
     // Again only when something moved or changed, and never faster than the page needs.
-    const app = apps[page];
     let quick = false;
     if (app.animate?.(dt)) { dirty = true; quick = true; }
     const s = signature();

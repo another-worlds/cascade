@@ -202,6 +202,9 @@ pub struct Fight {
     pub missions: Vec<Mission>,
     /// The body's eyes (system frame), when the body is on its feet.
     pub body: Option<V3>,
+    /// Where the next hit on the player comes from (taken into its fact).
+    #[serde(skip)]
+    pub hit_from: Option<V3>,
 }
 
 impl Fight {
@@ -797,6 +800,7 @@ impl World {
             let fl = pl.frame.to_local(b.from);
             let cl = pl.frame.to_local(c);
             if dist(c, b.to) <= NPC_HIT_R && self.clear_line(&place, fl, cl) {
+                self.fight.hit_from = Some(b.from);
                 self.player_hit(&b.npc, NPC_DMG, b.to);
             } else {
                 self.bolt_misses(b.from, b.to, &b.npc);
@@ -850,9 +854,10 @@ impl World {
         f.last_hit_t = now;
         f.regen = 0.0;
         let (health, armour) = (f.health, f.armour);
+        let from = self.fight.hit_from.take();
         self.fact(
             "player_hit",
-            json!({"npc": npc, "damage": dmg, "armour": armour, "health": health, "at": at}),
+            json!({"npc": npc, "damage": dmg, "armour": armour, "health": health, "at": at, "from": from}),
         );
         if health == 0 {
             self.player_dies(npc);
@@ -943,7 +948,7 @@ impl World {
             })
             .collect();
         json!({"t": now, "fighter": self.fight.fighter, "missions": self.fight.missions,
-               "outposts": outposts, "body": self.fight.body})
+               "outposts": outposts, "body": self.fight.body, "guard": self.guard_json()})
     }
 }
 

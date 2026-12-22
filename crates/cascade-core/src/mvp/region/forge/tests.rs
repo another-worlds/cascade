@@ -35,7 +35,7 @@ fn matter(w: &World) -> i64 {
     let mut g = 0;
     for good in ["metal", "alloy", "crystal", "parts", "cells"] {
         let per = r.data.goods.get(good).map_or(1, |x| x.unit_kg);
-        g += r.net.stock["works"].get(good).copied().unwrap_or(0) * per;
+        g += w.net_milli("works", good) * per;
         g += r.forge.owe.get(good).copied().unwrap_or(0);
     }
     let made = |k: &str| {
