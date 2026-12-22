@@ -42,7 +42,7 @@ export async function runBot(name, story) {
       await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
       page.on('console', (m) => { if (m.type() === 'error' && !/Program Info Log/.test(m.text())) report.page.push(m.text()); });
       page.on('pageerror', (e) => report.page.push(e.stack ?? e.message));
-      await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`);
+      await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&fixed=1`, {timeout: 180_000});
       await page.waitForFunction(() => window.__mvpReady === true, null, {timeout: 120_000});
     }
     await page.evaluate(install);

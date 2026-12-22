@@ -15,7 +15,7 @@ const WAYS = [['post', 'gap'], ['gap', 'light'], ['post', 'west'], ['west', 'a']
 await runBot('route-shift', async ({opt, log, check, shot, ev}) => {
   await ev(([net, ways]) => {
     const B = __bot, {M, R, g} = B, S = R.shift.sorter;
-    const need = (ok, why) => { if (!ok) throw new Error(why); };
+    const need = (ok, why) => { if (!ok) throw new Error(`${why} · ${JSON.stringify(R.log.slice(-2).map((l) => [l.kind, l.ok, l.reason]))} · focus ${S.focus?.kind ?? '-'} ${S.focus?.to ?? S.focus?.id ?? ''} · hand ${B.hand()?.id ?? '-'} · ${M.visorLines().join(' / ')}`); };
     Object.assign(B, {
       l: () => R.st.shift.line,
       to: (n) => B.go(net, ways, n),
