@@ -483,7 +483,7 @@ export function createGame({core, places, view, devices, settings, params}) {
         a = d ? `Квант: ${d.name} · ${fmtDist(dist(d.pos, s.pos))}` : 'Квант: выберите цель колесом мыши';
         b = g.lastReason ? g.lastReason : d ? 'удерживайте B — прыжок' : '';
       } else if (s.mode === MODE.landed && ship.state.stair > 0.01) { a = 'Трап поднимается'; }
-    } else if (g.t < g.hintUntil && g.movedSinceStart < 25) {
+    } else if (g.t < g.hintUntil && g.movedSinceStart < 25 && !extras.region?.vehicles.riding) {
       a = 'WASD — идти · мышь — смотреть · E — действовать';
       b = '1 — мультитул · Tab — браслет · Esc — меню';
     }
