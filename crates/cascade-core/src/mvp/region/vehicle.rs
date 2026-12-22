@@ -288,7 +288,11 @@ impl Fleet {
                 break;
             }
             let n = main[(k + 1) % main.len()];
-            let livery = if n.id == "icework" { "water" } else { "cargo" };
+            let livery = if k < r.data.traffic.tankers {
+                "water"
+            } else {
+                "cargo"
+            };
             let id = format!("tr{}", k + 1);
             let Some(mut c) = new_car(r, &id, "truck", livery, "pereval") else {
                 break;
