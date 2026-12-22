@@ -251,6 +251,8 @@ export function buildBand(panelCanvas) {
 
   return {
     group, tex, faceCanvas, faceTex, screen, holo,
+    /** Where a canvas point lands on a W × H picture, pixels (tools/wrist-check.mjs measures the text with it). */
+    project(x, y, camera, W, H) { proj.updateWorldMatrix(true, false); onGlass(x, y, v).applyMatrix4(proj.matrixWorld).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; },
     /** Move the drawn cursor to a canvas point, or hide it (null). */
     cursorAt(p) { cursor.visible = !!p; if (p) onGlass(p[0], p[1], cursor.position); },
     lamp(k) { lampMat.color.setRGB(0.05 + 0.30 * k, 0.17 + 0.68 * k, 0.21 + 0.79 * k); halo.visible = k > 0.03; halo.material.opacity = k; },
