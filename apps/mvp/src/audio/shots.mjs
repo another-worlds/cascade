@@ -74,6 +74,7 @@ function metal(E, dest, t, f, dur, peak, partials = [1, 2.76, 5.4, 8.93]) {
 }
 
 // For the parts of the district that bring their own sounds (GAMEPLAY.md).
+// The cockpit's own sounds are made of the same pieces (cockpit/noises.mjs).
 export {out, env, tone, burst, beep, metal};
 
 const STEP = {

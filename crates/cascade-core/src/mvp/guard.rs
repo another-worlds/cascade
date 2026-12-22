@@ -546,6 +546,7 @@ impl World {
                 && dist(c, b.to) <= HIT_R
                 && self.sees(b.from, c)
             {
+                self.fight.hit_from = Some(b.from);
                 self.player_hit("дрон охраны", BOLT_DMG, b.to);
                 continue;
             }
