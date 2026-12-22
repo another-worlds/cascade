@@ -750,7 +750,11 @@ impl World {
         s.phase = Phase::Escaped;
         s.guide = None;
         // Who left unseen has a head start.
-        s.chase = Some(chase::Chase::after(if quiet { cfg.chase.motor_s } else { 4.0 }));
+        s.chase = Some(chase::Chase::after(if quiet {
+            cfg.chase.motor_s
+        } else {
+            4.0
+        }));
         self.fact("prison_free", json!({"how": "escaped"}));
         for (org, d) in &cfg.rep {
             self.law_rep(org, *d, "побег из «Тишины»");
@@ -923,7 +927,10 @@ impl World {
             &t.lines
         };
         let n = self.region.prison.said.entry(npc).or_insert(0);
-        let text = list.get(*n % list.len().max(1)).cloned().unwrap_or_default();
+        let text = list
+            .get(*n % list.len().max(1))
+            .cloned()
+            .unwrap_or_default();
         *n += 1;
         Ok(json!({"who": who, "text": text, "hint": false}))
     }

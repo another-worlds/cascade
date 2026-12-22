@@ -478,8 +478,8 @@ impl World {
                 }
                 Duty::Chase => {
                     self.guard_chase(g, dt, cfg.guard.run, feet);
-                    let near = flat(g.pos, feet) < cfg.guard.catch_m
-                        && (g.pos[1] - feet[1]).abs() < 1.6;
+                    let near =
+                        flat(g.pos, feet) < cfg.guard.catch_m && (g.pos[1] - feet[1]).abs() < 1.6;
                     if near && on_foot {
                         caught = caught.or(Some(i));
                     }
@@ -508,8 +508,7 @@ impl World {
         if let Some(at) = raised {
             for g in list.iter_mut() {
                 let free = matches!(g.duty, Duty::Post | Duty::Back | Duty::Search);
-                if free && g.see > 0.0 && flat(g.pos, at) < 45.0 && (g.pos[1] - at[1]).abs() < 3.0
-                {
+                if free && g.see > 0.0 && flat(g.pos, at) < 45.0 && (g.pos[1] - at[1]).abs() < 3.0 {
                     g.chase(feet);
                 }
             }
@@ -550,10 +549,7 @@ impl World {
             return vec![to];
         }
         let s = &self.region.prison;
-        let mut way = s
-            .node_near(to)
-            .map(|n| s.way(from, n))
-            .unwrap_or_default();
+        let mut way = s.node_near(to).map(|n| s.way(from, n)).unwrap_or_default();
         way.push(to);
         way
     }
