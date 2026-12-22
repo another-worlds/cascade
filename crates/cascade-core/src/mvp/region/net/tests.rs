@@ -45,7 +45,9 @@ fn sane(w: &World) {
             );
             if n.cap[g] > 0 {
                 let (p, b) = (net.price(i, g), net.base[g]);
-                assert!(p * 10 >= b * 3 && p * 10 <= b * 17, "{} {id}: {p}", n.id);
+                let way = 8 + b / 8;
+                assert!(p >= 1 && p * 2 >= b - 2 * way - 1, "{} {id}: {p}", n.id);
+                assert!(p * 2 <= b * 3 + 2 * way + 1, "{} {id}: {p}", n.id);
                 assert!(net.ask(i, g, 0) > net.bid(i, g, 0));
             }
         }
@@ -156,6 +158,10 @@ fn without_the_player_the_taps_stay_dry_for_over_an_hour() {
     let mut w = World::new(1);
     at_home(&mut w);
     assert!(w.tap_runs("hostel").is_err());
+    assert!(
+        w.vend_price("settlement", "bottle") >= 9,
+        "a dry tap makes the bottles dear"
+    );
     run(&mut w, 70.0 * 60.0, 0.5, |w| {
         assert!(w.tap_runs("hostel").is_err(), "water at {}", w.t);
     });
@@ -189,12 +195,19 @@ fn dock(w: &mut World, car: &str, node: &str, dock: &str) -> usize {
 
 #[test]
 fn six_tanks_of_water_open_the_taps_and_the_network_goes_on() {
+    // The player may mend the pump early or late in the evening.
+    for minutes in [10.0, 30.0, 55.0] {
+        the_water_comes_home(minutes);
+    }
+}
+
+fn the_water_comes_home(minutes: f64) {
     let mut w = World::new(1);
     at_home(&mut w);
     w.story_begin("water").unwrap();
     w.story_done("take:water");
-    // Half an hour of play before the pump runs again.
-    run(&mut w, 1800.0, 0.5, |_| {});
+    // So long the player plays before the pump runs again.
+    run(&mut w, minutes * 60.0, 0.5, |_| {});
     dock(&mut w, "v_truck1", "icework", "dock_1");
     run(&mut w, 40.0, 0.1, |_| {});
     assert_eq!(
@@ -227,7 +240,7 @@ fn six_tanks_of_water_open_the_taps_and_the_network_goes_on() {
     );
     assert!(w.tap_runs("hostel").is_ok());
     let vend = w.vend_price("settlement", "bottle");
-    assert!((5..=7).contains(&vend), "a bottle costs {vend}");
+    assert_eq!(vend, 6, "the usual price of a bottle is back");
     // It lasts for twenty minutes without another drop, and the network's
     // tankers bring more.
     at_home(&mut w);

@@ -13,14 +13,13 @@ export function marketPage(R, K) {
     const out = [];
     for (const id of Object.keys(R.data.goods)) {
       if (!(s.cap?.[id] > 0)) continue;
-      const best = K.buyers(id, node.id)[0] ?? null, mine = at?.mine?.[id] ?? 0, n = at?.offers?.[id]?.n ?? Math.floor(s.stock?.[id] ?? 0);
-      out.push({id, G: K.good(id), have: s.stock?.[id] ?? 0, cap: s.cap[id], price: s.price[id], buy: s.buy[id], best, mine, n, gain: best && n > 0 ? best.gain : -1e6});
+      const o = at?.offers?.[id], to = o?.to ?? [], mine = at?.mine?.[id] ?? 0;
+      out.push({id, G: K.good(id), have: s.stock?.[id] ?? 0, cap: s.cap[id], price: s.price?.[id] ?? K.good(id).base, buy: s.buy?.[id] ?? 0, mine, to, gain: o?.n > 0 ? to[0]?.gain ?? -1 : -1e6});
     }
     return out.sort((a, b) => (b.mine > 0) - (a.mine > 0) || b.gain - a.gain || a.price - b.price);
   }
 
-  function row(ui, t, r, x, y, w, h) {
-    const on = t.st.good === r.id;
+  function row(ui, t, r, x, y, w, h, on) {
     const hot = ui.hot({id: `good:${r.id}`, x, y: y + 4, w: w - 6, h: h - 8, onPress: () => { t.st.good = r.id; }, hint: r.G.name});
     ui.rect(x, y + 4, w - 6, h - 8, on ? COL.panel2 : hot ? COL.hot : COL.panel, 10);
     ui.rect(x, y + 14, 7, h - 28, on ? COL.orange : r.G.color, 3);
@@ -38,23 +37,24 @@ export function marketPage(R, K) {
     ui.text(r.G.name, PX + 66, TOP + 58, 48, COL.text, {weight: 700, max: PW - 250});
     ui.text(`ящик ${groups(r.G.unit_kg)} кг`, PX + PW, TOP + 56, 32, COL.dim, {align: 'right', weight: 500});
     // The price here and the store.
-    const y1 = TOP + 142;
-    const p = K.price(ui, r.price, r.G.base, PX, y1, 64, {align: 'left'});
-    ui.text(p.sign ? `${p.sign} обычно ${groups(r.G.base)}` : 'обычная цена', PX + p.w + 20, y1 - 2, 32, p.sign ? p.col : COL.dim, {weight: 500});
-    ui.text('Склад', PX + 372, y1 - 38, 30, COL.dim, {weight: 500});
-    K.stock(ui, r.have, r.cap, PX + 372, y1, 108, 16, 32);
-    // Who pays more.
-    const y2 = y1 + 46;
+    const y1 = TOP + 152;
+    const p = K.price(ui, r.price, r.G.base, PX, y1, 60, {align: 'left'});
+    if (p.sign) ui.text(p.sign, PX + p.w + 14, y1 - 4, 34, p.col);
+    ui.text(p.sign ? `Цена, обычно ${groups(r.G.base)}` : 'Цена как обычно', PX, y1 - 56, 30, COL.dim, {weight: 500, max: 350});
+    ui.text('Склад', PX + 372, y1 - 56, 30, COL.dim, {weight: 500});
+    K.stock(ui, r.have, r.cap, PX + 372, y1 - 6, 108, 16, 32);
+    // Where to carry it: the price there, the best batch and what it brings in all.
+    const y2 = y1 + 40, C = [PX + 312, PX + 418, PX + 494];
     ui.line([[PX, y2 - 18], [PX + PW, y2 - 18]], COL.line, 2);
-    const list = K.buyers(r.id, node.id).slice(0, 2);
-    ui.text(list.length ? 'Дороже всего берут' : 'Сейчас этот товар никому не нужен', PX, y2 + 20, 30, COL.dim, {weight: 500});
-    if (list.length) ui.text('платят', PX + 440, y2 + 20, 30, COL.dim, {align: 'right', weight: 500});
-    list.forEach((b, i) => {
-      const y = y2 + 66 + i * 48;
-      const w = ui.text(K.short(b.id), PX, y, 36, COL.text, {weight: 650, max: 180});
-      ui.text(metres(b.len), PX + Math.max(w, 170) + 16, y, 30, DANGER_COL[b.danger] ?? COL.dim, {weight: 500});
-      ui.text(credits(b.buy), PX + 440, y, 36, COL.text, {align: 'right', weight: 650});
-      ui.text(b.gain > 0 ? `+${groups(b.gain)}` : `−${groups(-b.gain)}`, PX + PW, y, 38, b.gain > 0 ? COL.green : COL.faint, {align: 'right', weight: 700});
+    ui.text(!r.to.length ? 'Сейчас этот товар никому не нужен' : r.to[0].gain > 0 ? 'Куда везти' : 'Везти невыгодно', PX, y2 + 20, 30, COL.dim, {weight: 500});
+    if (r.to.length) [['там', C[1]], ['ящ.', C[2]], ['выгода', PX + PW]].forEach(([q, x]) => ui.text(q, x, y2 + 20, 30, COL.dim, {align: 'right', weight: 500}));
+    r.to.forEach((b, i) => {
+      const y = y2 + 66 + i * 48, way = K.way(node.id, b.node);
+      ui.text(K.short(b.node), PX, y, 35, COL.text, {weight: 650, max: 196});
+      ui.text(metres(way?.len), C[0], y, 30, DANGER_COL[way?.danger] ?? COL.dim, {align: 'right', weight: 500});
+      ui.text(groups(b.buy), C[1], y, 36, COL.text, {align: 'right', weight: 650});
+      ui.text(b.n ? `${b.n}` : '—', C[2], y, 36, b.n ? COL.text : COL.faint, {align: 'right', weight: 650});
+      ui.text(b.gain > 0 ? `+${groups(b.gain)}` : '—', PX + PW, y, 38, b.gain > 0 ? COL.green : COL.faint, {align: 'right', weight: 700});
     });
     // Buying.
     const offer = at?.offers?.[r.id] ?? null, y3 = TOP + 318, tw = (PW - 24) / 3, load = !!at?.car && at.free > 0 && t.st.load !== false;
@@ -106,12 +106,13 @@ export function marketPage(R, K) {
       ui.text(note, ui.w - 30, 149, 34, at?.car ? COL.cyan : COL.dim, {align: 'right', weight: 500, max: ui.w - 130 - w});
       const list = rows(node, s, at);
       if (!list.length) { ui.text('Здесь ничем не торгуют', 34, 260, 44, COL.dim); return; }
-      if (!list.some((r) => r.id === t.st.good)) t.st.good = list[0].id;
+      // Until the player picks one, the most worth carrying is open.
+      const sel = list.find((r) => r.id === t.st.good) ?? list[0];
       const foreign = at?.foreign ?? 0, lh = ui.h - TOP - 24 - (foreign ? 92 : 0);
-      ui.list('goods', LX, TOP, LW, lh, list, ROW, (r, x, y, rw, h) => row(ui, t, r, x, y, rw, h));
+      ui.list('goods', LX, TOP, LW, lh, list, ROW, (r, x, y, rw, h) => row(ui, t, r, x, y, rw, h, r === sel));
       if (foreign) ui.button({id: 'return', x: LX, y: ui.h - 104, w: LW - 6, h: 80, text: `Вернуть чужие ящики: ${foreign}`, right: 'награда', size: 34, accent: true, hint: 'Вернуть чужие ящики',
         onPress: () => { const q = act(t, 'net_return', {}); if (q.ok) R.screens.note(t, `Спасибо. За возврат: ${credits(q.credits)}`, true, 5); return q; }});
-      detail(ui, t, node, list.find((r) => r.id === t.st.good), at);
+      detail(ui, t, node, sel, at);
     },
   };
 }

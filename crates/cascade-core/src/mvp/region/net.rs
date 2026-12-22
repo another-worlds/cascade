@@ -51,6 +51,9 @@ const YARD_V: f64 = 8.0;
 /// A dock is chosen this far before the gate; without one the truck stops
 /// this far before it, metres.
 const ASK_DOCK: f64 = 170.0;
+/// A loader takes the crate at this part of its move; it comes for it before
+/// that and carries it after.
+const TAKEN: f64 = 0.4;
 const GATE_STOP: f64 = 16.0;
 /// A new truck comes into service this long after a loss, seconds.
 const NEW_TRUCK_S: f64 = 480.0;
@@ -60,7 +63,7 @@ const RATION: f64 = 0.04;
 /// Trips older than this leave the flows, seconds.
 const FLOW_S: f64 = 3_600.0;
 /// The player buys above and sells below the price, basis points.
-const SPREAD_BP: i64 = 800;
+const SPREAD_BP: i64 = 500;
 
 type P2 = [f64; 2];
 
@@ -137,6 +140,8 @@ pub struct Node {
     pub place: String,
     /// Served by the network's trucks (the raiders are not).
     pub net: bool,
+    /// Has a market terminal: the player can buy and sell here.
+    pub trades: bool,
     /// On the player's map.
     pub known: bool,
     pub captured: bool,
@@ -364,6 +369,7 @@ impl Net {
                 id: d.id.clone(),
                 place: d.place.clone(),
                 net: !d.hidden,
+                trades: false,
                 known: !d.hidden,
                 captured: d.captured,
                 stock: milli(&goods, &d.start),
@@ -405,16 +411,18 @@ impl Net {
             })
             .collect();
         let tr = &r.data.traffic;
-        let swing = |class: &str| match class {
-            "raw" => 2_000,
-            "need" => 6_000,
-            _ => 4_000,
+        // How far an empty or a full store moves the price, basis points: a
+        // dry tap is felt most of all.
+        let swing = |id: &str, class: &str| match (id, class) {
+            ("water", _) => 8_000,
+            (_, "need") => 4_000,
+            _ => 2_500,
         };
         let mut net = Net {
             base: goods.iter().map(|g| r.data.goods[g].base).collect(),
             swing: goods
                 .iter()
-                .map(|g| swing(&r.data.goods[g].class))
+                .map(|g| swing(g, &r.data.goods[g].class))
                 .collect(),
             hub,
             water: gi("water").unwrap_or(usize::MAX),
@@ -633,7 +641,41 @@ impl Net {
         let s = stock.clamp(0, c);
         let num = b * (10_000 * c + self.swing[g] * (c - 2 * s));
         let den = 10_000 * c;
-        ((num + den / 2) / den).max(1)
+        ((num + den / 2) / den + self.carriage(node, g)).max(1)
+    }
+
+    /// The carriage in a price: who makes a good sells it at the gate, under
+    /// the usual price; who waits for it pays for the way; the hub passes it
+    /// on.
+    fn carriage(&self, node: usize, g: usize) -> i64 {
+        let n = &self.nodes[node];
+        // Water is what everybody drinks: the councils carry it at cost.
+        if g == self.water {
+            return 0;
+        }
+        let way = 8 + self.base[g] / 8;
+        if n.makes[g] {
+            -way
+        } else if node != self.hub && n.demand[g] > 0.0 {
+            way
+        } else {
+            0
+        }
+    }
+
+    /// The best number of crates to carry from `a` to `b` with the player's
+    /// prices, each crate moving both, and what they bring in all.
+    pub fn run(&self, a: usize, b: usize, g: usize) -> (i64, i64) {
+        let (from, to) = (&self.nodes[a], &self.nodes[b]);
+        let most = (from.stock[g] / U).min((to.cap[g] - to.stock[g]) / U);
+        let (mut best, mut sum) = ((0, 0), 0);
+        for i in 0..most.min(BAY as i64) {
+            sum += self.bid(b, g, i) - self.ask(a, g, i);
+            if sum > best.1 {
+                best = (i + 1, sum);
+            }
+        }
+        best
     }
 
     pub fn price(&self, node: usize, g: usize) -> i64 {
@@ -727,8 +769,10 @@ impl Net {
                     continue;
                 }
                 let minutes = have as f64 / U as f64 / demand;
-                let thirst =
-                    (g == self.water || g == self.food) && to.uses[g] > 0.0 && have < to.cap[g] / 4;
+                // People drink and eat here, and it ends within half an hour.
+                let thirst = (g == self.water || g == self.food)
+                    && to.uses[g] > 0.0
+                    && (have < to.cap[g] / 4 || minutes < 30.0);
                 for (a, from) in self.nodes.iter().enumerate() {
                     let source = from.makes[g] || (a == self.hub && !hub);
                     if a == b || !open(from) || !source || !self.gives(a, g) {
@@ -1265,7 +1309,7 @@ impl World {
         let mut all = Vec::new();
         for n in &self.region.net.nodes {
             let Some(pl) = self.places.get(&n.place) else {
-                all.push(Vec::new());
+                all.push((Vec::new(), false));
                 continue;
             };
             let line = |v: &Value| -> Vec<P2> {
@@ -1305,10 +1349,11 @@ impl World {
                     })
                 })
                 .collect();
-            all.push(docks);
+            all.push((docks, pl.terminals.iter().any(|t| t.kind == "market")));
         }
-        for (n, d) in self.region.net.nodes.iter_mut().zip(all) {
-            n.docks = d;
+        for (n, (docks, trades)) in self.region.net.nodes.iter_mut().zip(all) {
+            n.docks = docks;
+            n.trades = trades;
         }
     }
 
@@ -1441,6 +1486,7 @@ impl World {
             self.net_line(k, Vec::new(), rest);
             self.region.fleet.cars[car].v = self.region.net.speed * 0.8;
         }
+        self.trade_first_jobs();
     }
 
     /// The vehicle carries what the truck of the network has.
@@ -1448,11 +1494,18 @@ impl World {
         let net = &self.region.net;
         let t = &net.trucks[k];
         let Some(car) = t.car else { return };
-        let load: Vec<Option<String>> = t
+        let mut load: Vec<Option<String>> = t
             .load
             .iter()
             .map(|g| g.map(|g| net.goods[g].clone()))
             .collect();
+        // The crate that the loader has taken already hangs in its hands.
+        if t.phase == Phase::Unload
+            && t.k >= TAKEN
+            && let Some(x) = load.iter_mut().rev().find(|x| x.is_some())
+        {
+            *x = None;
+        }
         self.region.fleet.cars[car].load = load;
     }
 
@@ -1683,8 +1736,12 @@ impl World {
             Phase::Unload => {
                 self.net_charge(car, dt);
                 let t = &mut self.region.net.trucks[k];
+                let was = t.k;
                 t.k += dt / crate_s;
                 if t.k < 1.0 {
+                    if was < TAKEN && t.k >= TAKEN {
+                        self.net_show_load(k);
+                    }
                     return;
                 }
                 t.k -= 1.0;
@@ -1925,8 +1982,10 @@ impl World {
                 }
                 stock.insert(gid(g).into(), json!(r1(n.stock[g])));
                 cap.insert(gid(g).into(), json!(n.cap[g] / U));
-                price.insert(gid(g).into(), json!(net.ask(i, g, 0)));
-                buy.insert(gid(g).into(), json!(net.bid(i, g, 0)));
+                if n.trades {
+                    price.insert(gid(g).into(), json!(net.ask(i, g, 0)));
+                    buy.insert(gid(g).into(), json!(net.bid(i, g, 0)));
+                }
             }
             let lines: Vec<Value> = n
                 .lines
