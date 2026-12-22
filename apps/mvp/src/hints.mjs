@@ -157,7 +157,7 @@ export function createHints({game, work, view, devices, persist = true}) {
     const p = g.body.pos;
     if (idle.pos && Math.hypot(p[0] - idle.pos[0], p[1] - idle.pos[1], p[2] - idle.pos[2]) > 0.05) activity();
     idle.pos = p.slice();
-    if (g.seated || g.anim || g.pose || g.handsFull || g.awaitClick || g.menuOpen) activity();
+    if (g.seated || g.anim || g.pose || g.handsFull || g.urgent || g.awaitClick || g.menuOpen) activity();
     if (devices.wrist.open) {
       activity();
       if (idle.on) { idle.on = false; idle.opened = true; devices.wrist.setPage(0); game.updateDevices(0, true); }
