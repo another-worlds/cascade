@@ -5,7 +5,8 @@ of one clean material. The script that builds a place calls `Kit`; then
 `Kit.finish` throws away the faces nobody can see, lays the rest out in one
 light map, lets Cycles light them (lamps, the open sky, the sun) and writes
 
-    <name>_parts.bin   the parts, 16 floats and 12 pairs of atlas corners each
+    <name>_parts.bin   the parts, 16 floats and 12 pairs of atlas corners each,
+                       then the points of the soft sheets
     <name>_light.webp  the light: square root of irradiance/pi over RANGE
     <name>_parts.json  rooms, lamps, moving parts for the page
 
@@ -75,7 +76,7 @@ def turn(q, v):
     return v + w * t + np.cross(u, t)
 
 
-BOX, TUBE, BALL = 0, 1, 2
+BOX, TUBE, BALL, SHEET = 0, 1, 2, 3
 # A box's faces +x -x +y -y +z -z: the axis, its sign, and the axes along u and v.
 FACES = [(a, s, (a + 1) % 3, (a + 2) % 3) for a in range(3) for s in (1, -1)]
 
@@ -85,7 +86,7 @@ class Kit:
         self.name, self.r = name, random.Random(seed)
         self.prims, self.lights, self.rooms, self.moving = [], [], [], []
         self.group, self.dens = 0, 14.0
-        self.probes = []
+        self.probes, self.sheets = [], []
 
     # ---- parts
 
@@ -116,6 +117,13 @@ class Kit:
         r = (r, r, r) if np.isscalar(r) else r
         self._add(BALL, mat, c, r, (0, 0, 0, 1), n, 1)
 
+    def sheet(self, P, mat, dens=None):
+        """Something soft: a net of points (rows, columns, 3), seen from the side the turn u to v goes round."""
+        P = np.asarray(P, float)
+        lo, hi = P.min((0, 1)), P.max((0, 1))
+        self._add(SHEET, mat, (lo + hi) / 2, np.maximum((hi - lo) / 2, 1e-4), (0, 0, 0, 1), P.shape[1] - 1, len(self.sheets), dens)
+        self.sheets.append(P)
+
     def probe(self, p):
         """A speck that catches the light of a spot from six sides: what stands or walks there is lit by it."""
         self.probes.append(len(self.prims))
@@ -134,6 +142,9 @@ class Kit:
             return [(i, 2 * h[u], 2 * h[v]) for i, (a, s, u, v) in enumerate(FACES) if faces >> i & 1]
         if kind == TUBE:
             return [(0, math.tau * max(h[0], h[2]), 2 * h[1])]
+        if kind == SHEET:
+            P = self.sheets[faces]
+            return [(0, float(np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1).max()), float(np.linalg.norm(np.diff(P, axis=0), axis=2).sum(0).max()))]
         return [(0, math.tau * max(h[0], h[2]), math.pi * h[1])]
 
     def corners(self, p, i):
@@ -261,9 +272,14 @@ class Kit:
             x, y, w, h = self.place[(j, 0)]
             n = int(p[14])
             rows = 1 if p[0] == TUBE else max(4, n // 2)
+            if p[0] == SHEET:
+                P = self.sheets[int(p[15])]
+                rows = len(P) - 1
             hx, hy, hz = p[7:10]
 
             def at(a, b):
+                if p[0] == SHEET:
+                    return P[round(b * rows), round(a * n)]
                 t = math.tau * a
                 if p[0] == TUBE:
                     r = hx + (hz - hx) * b
@@ -391,7 +407,7 @@ class Kit:
         for (j, slot), (x, y, w, h) in self.place.items():
             if not self.rooms[int(self.prims[j][2])]['sun']:
                 light[y:y + h, x:x + w] += straight[y:y + h, x:x + w]
-        self.light = self.smooth(light, noise)
+        self.light = self.smooth(self.repair(light, noise), noise)
         # What moves was lit at one spot: it takes the mean of the light it had.
         for g, room in enumerate(self.rooms):
             tiles = [t for (j, _), t in self.place.items() if self.prims[j][2] == g and not MATS[NAMES[int(self.prims[j][1])]][3]]
@@ -400,6 +416,33 @@ class Kit:
                 for x, y, w, h in tiles:
                     self.light[y:y + h, x:x + w] = self.light[y:y + h, x:x + w] * .35 + mean * .65
         return self.light
+
+    def repair(self, light, noise):
+        """Two faults of a bake, tile by tile: a lone bright texel (a lucky ray) falls to its
+        neighbours' level; a texel shut inside another part (a floor under a chair) takes the
+        light next to it, or its black would show round the chair's foot."""
+        around = [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j]
+        for (j, _), (x, y, w, h) in self.place.items():
+            if w < 4 or h < 4 or MATS[NAMES[int(self.prims[j][1])]][3]:
+                continue
+            t = light[y:y + h, x:x + w]
+            p = np.pad(t.max(-1), 1, 'edge')
+            near = np.sort(np.stack([p[1 + a:1 + a + h, 1 + b:1 + b + w] for a, b in around]), 0)
+            top, lum = near[-2] * 1.15 + 1e-4, t.max(-1)
+            t *= np.minimum(1, top / np.maximum(lum, 1e-6))[..., None]
+            shut = t.max(-1) < 1.5e-3
+            if shut.any() and not shut.all():
+                for _ in range(6):
+                    q, m = np.pad(t, ((1, 1), (1, 1), (0, 0)), 'edge'), np.pad((~shut).astype(np.float32), 1, 'edge')
+                    s = sum(q[1 + a:1 + a + h, 1 + b:1 + b + w] * m[1 + a:1 + a + h, 1 + b:1 + b + w, None] for a, b in around)
+                    n = sum(m[1 + a:1 + a + h, 1 + b:1 + b + w] for a, b in around)
+                    fill = shut & (n > 0)
+                    if not fill.any():
+                        break
+                    t[fill] = s[fill] / n[fill][:, None]
+                    shut &= ~fill
+            light[y:y + h, x:x + w] = t
+        return light
 
     def smooth(self, light, noise):
         """Calm the grain inside each tile; a tile never sees its neighbour.
@@ -453,6 +496,13 @@ class Kit:
             rec += struct.pack('<16f', *(float(v) for v in p))
             for slot in range(6):
                 rec += struct.pack('<4H', *self.place.get((j, slot), (0, 0, 0, 0)))
+        count, sheets = len(rec), []
+        for j, p in enumerate(self.prims):
+            if p[0] == SHEET:
+                P = self.sheets[int(p[15])]
+                sheets.append([int(p[15]), len(rec), P.shape[0] - 1])
+                q = np.round((P - np.array(p[4:7])) / np.array(p[7:10]) * 32767).astype('<i2')
+                rec += q.tobytes() + bytes(-q.nbytes % 4)
         with open(base + '_parts.bin', 'wb') as f:
             f.write(rec)
         px = np.ones((H, W, 4), np.float32)
@@ -462,7 +512,7 @@ class Kit:
         img.pixels.foreach_set(px.ravel())
         img.file_format = 'WEBP'
         img.save(filepath=base + '_light.webp', quality=quality)
-        head = {'mats': [[*MATS[n][:3], 1 if MATS[n][3] else 0] for n in NAMES], 'names': NAMES, 'range': RANGE, 'size': [W, H],
+        head = {'parts': count, 'sheets': sheets, 'mats': [[*MATS[n][:3], 1 if MATS[n][3] else 0] for n in NAMES], 'names': NAMES, 'range': RANGE, 'size': [W, H],
                 'rooms': [{'name': r['name'], 'sun': r['sun']} for r in self.rooms], 'lights': self.lights, 'probes': spots, 'moving': self.moving, 'signs': getattr(self, 'signs', [])}
         with open(base + '_parts.json', 'w', encoding='utf8', newline='\n') as f:
             json.dump(head, f, ensure_ascii=False, separators=(',', ':'))

@@ -249,7 +249,7 @@ class Dress(Kit):
         else:  # plain
             w.box(t0, t1, y0 + .24, y1, .16, .34, 'wall', .03)
 
-    def portal(self, axis, at, c0, c1, y1, depth=.5, mat='dark', strip='warm', y0=0.0):
+    def portal(self, axis, at, c0, c1, y1, depth=.5, mat='dark', strip='warm', y0=0.0, kerb=True):
         """The frame between two rooms: a deep collar with cut corners and a line of light."""
         def b(c, d, y, e, m, a=-depth / 2, z=depth / 2, cut=.02):
             if axis == 'x':
@@ -266,7 +266,7 @@ class Dress(Kit):
                 self.obox((c + s * .16, y1 - .16, at), (.16, .62, depth * .96), mat, rz=-s * math.pi / 4, cut=.02)
         for e in (-depth / 2 - .012, depth / 2 - .008):
             b(c0 + .5, c1 - .5, y1 - .1, y1 - .05, strip, e, e + .02, 0)
-        for c in (c0 - .02, c1 - .06):
+        for c in (c0 - .02, c1 - .06) if kerb else ():
             b(c, c + .08, y0, y0 + 1.0, 'hazard', -depth / 2 - .005, depth / 2 + .005, .005)
 
     def gallery(self, w, t0, t1, y, deep=1.6):

@@ -17,6 +17,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from dress import Dress, Side, grid  # noqa: E402
+import soft  # noqa: E402
 
 PLAN = json.load(open(os.path.join(HERE, 'home.json'), encoding='utf8'))
 MODE = (sys.argv[sys.argv.index('--') + 1:] or ['final'])[0] if '--' in sys.argv else 'final'
@@ -146,8 +147,8 @@ class Home(Dress):
         w.box(m + .02, c - .03, y1 - .05, y1 - .035, .06, .08, 'warm', 0)
         w.tube((m, y1 - .16, D * .5 + .12), (c, y1 - .16, D * .5 + .12), .012, 'steel', n=8)
         t = m + .15
-        for mat, wd, h in (('teal', .05, .98), ('linen', .035, .82), ('dark', .06, 1.05), ('blanket', .045, .9), ('linen', .03, .8), ('cloth', .06, 1.1)):
-            w.box(t, t + wd, y1 - .2 - h, y1 - .2, .08, D + .16, mat, .018)
+        for mat, wd, h in (('teal', .06, .98), ('linen', .045, .82), ('cloth', .07, 1.05), ('blanket', .055, .9), ('linen', .045, .8)):
+            self.sheet(soft.spin(soft.garment(D * .5 + .24, wd * 1.25, h, int(t * 100) % 97), w.p(t + wd / 2, y1 - .19, D * .5 + .12)), mat)
             w.tube((t + wd / 2, y1 - .2, D * .5 + .12), (t + wd / 2, y1 - .15, D * .5 + .12), .004, 'steel', n=6)
             t += wd + .028
         w.box(m + .06, c - .06, y0 + .48, y0 + .5, .05, D + .26, 'wood', 0)
@@ -209,7 +210,7 @@ class Home(Dress):
     def t_stool(self, b, face):
         x0, y0, z0, x1, y1, z1 = b
         x, z = (x0 + x1) / 2, (z0 + z1) / 2
-        self.tube((x, y1 - .06, z), (x, y1, z), .17, 'cloth', n=24)
+        self.sheet(soft.spin(soft.cushion((.35, .08, .35), .8, seed=4, dent=.2), (x, y1 - .035, z)), 'cloth')
         self.tube((x, y1 - .08, z), (x, y1 - .06, z), .175, 'brass', n=24)
         self.tube((x, y0 + .03, z), (x, y1 - .08, z), .025, 'steel', n=12)
         self.tube((x, y0, z), (x, y0 + .03, z), .17, 'dark', n=24, r2=.15)
@@ -221,11 +222,13 @@ class Home(Dress):
         for x in (x0 + .1, x1 - .14):
             for z in (z0 + .12, z1 - .14):
                 self.box((x, y0, z), (x + .04, y0 + .1, z + .04), 'dark', .006)
-        self.box((x0 + .13, y0 + .26, z0 + .02), (x1 - .13, y0 + .44, z1 - .16), 'blanket', .06)
-        for x in (x0, x1 - .14):
-            self.box((x, y0 + .2, z0 + .05), (x + .14, y0 + .58, z1 - .02), 'cloth', .05)
-        self.obox(((x0 + x1) / 2, y0 + .62, z1 - .12), (x1 - x0 - .24, .56, .16), 'blanket', rx=.2, cut=.06)
-        self.obox((x0 + .3, y0 + .56, z1 - .27), (.34, .3, .11), 'linen', rx=.35, rz=.14, cut=.045)
+        xm = (x0 + x1) / 2
+        self.sheet(soft.spin(soft.cushion((x1 - x0 - .26, .2, z1 - z0 - .14), .3, dent=.25, seed=1), (xm, y0 + .36, (z0 + z1) / 2 - .07)), 'blanket')
+        for x in (x0 + .07, x1 - .07):
+            self.sheet(soft.spin(soft.cushion((.15, .4, z1 - z0 - .04), .4, seed=2), (x, y0 + .4, (z0 + z1) / 2)), 'cloth')
+        self.sheet(soft.spin(soft.cushion((x1 - x0 - .22, .58, .18), .34, seed=3), (xm, y0 + .62, z1 - .12), rx=.2), 'blanket')
+        for P in soft.pillow((.38, .13, .36), 9):
+            self.sheet(soft.spin(P, (x0 + .32, y0 + .6, z1 - .3), rx=-1.15, ry=.2, rz=.12), 'linen')
 
     def t_bed(self, b, face):
         x0, y0, z0, x1, y1, z1 = b
@@ -235,22 +238,22 @@ class Home(Dress):
         self.fronts(w, x0 + .02, x1 - .02, y0 + .07, y0 + .32, -.0, 3, ['wood'])
         self.box((x0 + .02, y0 + .325, z0 + .02), (x1 - .02, y0 + .34, z1 - .005), 'amber', 0)
         self.box((x0 + .01, y0 + .34, z0 + .02), (x1 - .02, y0 + .52, z1 - .04), 'linen', .05)
-        # The pillow, thumped; the blanket thrown back: its folds are thick soft boxes, each turned a little.
-        self.obox((x0 + .3, y0 + .575, (z0 + z1) / 2 - .06), (.44, .13, .72), 'linen', ry=.07, rz=-.09, cut=.055)
-        self.obox((x0 + .24, y0 + .66, (z0 + z1) / 2 + .02), (.36, .11, .6), 'white', ry=-.12, rz=-.3, cut=.05)
-        self.box((x0 + 1.12, y0 + .5, z0 + .03), (x1 - .03, y0 + .565, z1 - .02), 'blanket', .03)
-        self.box((x0 + 1.12, y0 + .14, z1 - .045), (x1 - .05, y0 + .54, z1 - .0), 'blanket', .02)
-        self.obox((x0 + 1.12, y0 + .59, (z0 + z1) / 2 + .02), (.34, .09, z1 - z0 - .12), 'blanket', ry=.1, rz=.05, cut=.042)
-        self.obox((x0 + 1.0, y0 + .56, (z0 + z1) / 2 - .02), (.22, .08, z1 - z0 - .2), 'linen', ry=.06, cut=.038)
-        for x, dz, ry, L in ((1.5, -.2, .5, .7), (1.72, .16, -.35, .6), (1.95, -.05, .8, .5)):
-            self.obox((x0 + x, y0 + .575, (z0 + z1) / 2 + dz), (.09, .04, L), 'blanket', ry=ry, cut=.019)
+        # Two pillows, thumped; the sheet, and the blanket thrown back as someone just got up.
+        zm = (z0 + z1) / 2
+        for c, size, turn_, m, n in (((x0 + .33, y0 + .585, zm - .03), (.46, .17, .74), (.05, .06, -.1), 'linen', 3), ((x0 + .24, y0 + .68, zm + .06), (.4, .15, .62), (-.06, -.16, -.42), 'white', 4)):
+            for P in soft.pillow(size, n):
+                self.sheet(soft.spin(P, c, *turn_), m)
+        bed = [[x0, y0, z0, x1, y0 + .515, z1 - .04], [x0 - .3, y0, z0 - .2, x1 + .3, 2, z0], [x1, y0, z0 - .1, x1 + .2, 1.2, z1 + .3], [x0, y0 + .5, z0, x0 + .62, y0 + .66, z1 - .05]]
+        self.sheet(soft.drape((x0 + .74, y0 + .55, z1 + .16), (.62, 0, 0), (0, 0, -(z1 - z0) - .15), 10, 22, bed, seed=5, slack=.05, stiff=1, pins=[(22, i) for i in range(0, 11, 5)]), 'linen')
+        lump = [x0 + 1.4, y0 + .5, zm - .2, x0 + 1.75, y0 + .6, zm + .12]
+        self.sheet(soft.drape((x0 + .98, y0 + .7, z1 + .3), (x1 - x0 - 1.0, 0, 0), (.1, 0, -(z1 - z0) - .28), 26, 30, [[x0, y0, z0, x1, y0 + .55, z1 - .0]] + bed[1:] + [lump], seed=11, slack=.1, stiff=1, pins=[(30, i) for i in range(0, 27, 5)]), 'blanket', dens=60)
 
 
 def flat(k):
     b, n, H = R['flat'], R['niche'], 2.72
     x0, _, z0, x1, _, z1 = b
     look = k.eyes('flat', step=.8) + [tuple(PLAN['wake'][q]) for q in ('lie', 'sit', 'stand')] + grid(R['door'], .8)
-    k.room('flat', 34, eyes=look)
+    k.room('flat', 44, eyes=look)
     r = k.r
     # The floor: boards in the living part, a tread plate and a grate by the door.
     k.box((x0 - .6, -.3, n[2] - .5), (x1 + .4, -.1, z1 + .6), 'dark', 0)
@@ -268,20 +271,20 @@ def flat(k):
             u, v, du, dv = x0 + i * .98, z0 + j * (z1 - z0) / 4, .98, (z1 - z0) / 4
             k.box((u + .003, -.05, v + .003), (u + du - .003, 0, v + dv - .003), 'plate', .006)
     k.box((step - .012, -.05, z0), (step + .012, .003, z1), 'brass', .002)
-    k.box((61.1, 0, -73.75), (64.2, .012, -71.75), 'cloth', .005)
+    k.box((61.1, 0, -73.75), (64.2, .016, -71.75), 'cloth', .006)
     for z in (-73.62, -71.9):
-        k.box((61.15, .012, z), (64.15, .0135, z + .05), 'blanket', 0)
+        k.box((61.15, .012, z), (64.15, .0175, z + .05), 'blanket', 0)
     # North: the splash of the kitchen, the bathroom's door, the niche.
     w = Side(k, b, '-z')
-    w.box(x0 - .4, n[0], 0, H + .4, .56, .62, 'dark', 0)
-    for t, lit in ((57.16, 0), (60.47, 1), (62.72, 0)):
+    w.box(x0 - .4, n[0], 0, H + .7, .56, .62, 'dark', 0)
+    for t, lit in ((57.16, 0), (60.47, 1), (62.66, 0)):
         k.rib(w, t, 0, H, 'dark', lit)
     w.box(57.3, 60.3, 0, H, .1, .2, 'wall', 0)
     for i in range(2):
         w.tube((57.2, 2.42 + i * .13, .02), (60.4, 2.42 + i * .13, .02), .045, ('steel', 'teal')[i], n=12, caps=False)
     m = 61.6
     w.box(60.64, m - .44, .0, H, .1, .3, 'wall', .02)
-    w.box(m + .44, 62.56, .0, H, .1, .3, 'wall', .02)
+    w.box(m + .44, 62.5, .0, H, .1, .3, 'wall', .02)
     w.box(m - .44, m + .44, 2.12, H, .1, .3, 'wall', .02)
     for s in (-1, 1):
         w.box(m + s * .44, m + s * .37, 0, 2.12, .02, .4, 'dark', .015)
@@ -292,8 +295,9 @@ def flat(k):
         w.box(m - .22, m + .22, y, y + .02, .2, .23, 'pale', 0)
     w.box(m + .28, m + .3, .95, 1.25, .18, .2, 'brass', .005)
     w.box(m - .3, m + .3, 2.075, 2.09, .01, .03, 'cold', 0)
-    w.box(62.42, 62.5, 1.55, 1.57, .02, .1, 'brass', .004)
-    w.box(62.33, 62.52, .82, 1.56, .03, .075, 'linen', .02)
+    w.box(62.34, 62.42, 1.55, 1.57, .02, .1, 'brass', .004)
+    k.sheet(soft.spin(soft.hanging(.17, .72, 3), w.p(62.38, 1.565, .045)), 'linen', dens=60)
+    k.sheet(soft.spin(soft.hanging(.2, .5, 5, deep=.012), w.p(58.72, .655, -.645)), 'blanket', dens=60)
     # The niche: wooden walls, lockers over the bed, a shelf, a reading light, a line of light.
     c = [n[0], 0, n[2], n[3], H, z0]
     for s in ('-z', '-x'):
@@ -326,9 +330,9 @@ def flat(k):
     v.box(-74.81, -74.71, 1.08, 1.17, -.014, -.01, 'cyan', 0)
     # South: the door's collar, the panel, the wall over the wardrobe and the desk.
     w = Side(k, b, '+z')
-    k.portal('z', -70.06, 57.5, 58.7, 2.2, .5, strip='warm')
-    w.box(x0 - .4, 57.4, 0, H + .4, .5, .56, 'dark', 0)
-    w.box(58.8, x1, 0, H + .4, .5, .56, 'dark', 0)
+    k.portal('z', -70.06, 57.5, 58.7, 2.2, .5, strip='warm', kerb=False)
+    w.box(x0 - .4, 57.4, 0, H + .7, .5, .56, 'dark', 0)
+    w.box(58.8, x1, 0, H + .7, .5, .56, 'dark', 0)
     w.box(x0, 59.4, 2.55, H + .3, .1, .3, 'wall', .02)
     w.box(59.04, 59.4, 0, 2.55, .02, .3, 'wall', .02)
     w.box(59.12, 59.36, 1.06, 1.44, -.03, .05, 'dark', .012)
@@ -350,7 +354,7 @@ def flat(k):
     w.box(63.98, 64.72, 2.183, 2.19, .02, .05, 'warm', 0)
     # West: the suit on its rack, a cabinet, hooks by the door.
     w = Side(k, b, '-x')
-    w.box(z0 - .3, z1 + .3, 0, H + .4, .56, .62, 'dark', 0)
+    w.box(z0 - .3, z1 + .3, 0, H + .7, .56, .62, 'dark', 0)
     k.rib(w, -73.7, 0, H, 'dark')
     k.rib(w, -72.1, 0, H, 'dark')
     k.rib(w, z1 - .16, 0, H, 'dark')
@@ -361,7 +365,7 @@ def flat(k):
     w = Side(k, [x0, 0, n[2], x1, H, z1], '+x')
     w.box(w.t0, w.t1, 0, o[1] - .05, .06, .41, 'wall', 0)
     w.box(w.t0, w.t1, o[1] - .05, o[1], -.1, .41, 'dark', .012)
-    w.box(w.t0, w.t1, o[4], H + .4, .0, .41, 'dark', .012)
+    w.box(w.t0, w.t1, o[4], H + .7, .0, .41, 'dark', .012)
     for i in range(22):
         t = w.t0 + 1.45 + i * .12
         w.box(t, t + .06, .08, o[1] - .09, -.03, .06, 'pale', .012)
@@ -386,12 +390,12 @@ def flat(k):
     k.box((x0 - .3, H + .55, z0 - .5), (x1 + .3, H + .6, z1 + .5), 'dark', 0)
     for x, z in ((59.4, -72.3), (62.6, -72.6)):
         k.tube((x, H + .3, z), (x, H - .02, z), .02, 'rubber', n=8, caps=False)
-        k.tube((x, H - .02, z), (x, H - .16, z), .05, 'brass', n=20, r2=.2)
-        k.tube((x, H - .145, z), (x, H - .155, z), .17, 'warm', n=20)
+        k.tube((x, H - .16, z), (x, H - .02, z), .2, 'brass', n=28, r2=.05)
+        k.tube((x, H - .162, z), (x, H - .17, z), .165, 'warm', n=20)
     k.lamp((61, 2.3, -72.4), 0xffcf9a, 5, 7)
     k.lamp((58.6, 1.5, -73.7), 0xffcf9a, 3, 4)
     for t in PLAN['things'][:8]:
-        k.dens = 44
+        k.dens = 56
         k.thing(t)
 
 
@@ -428,7 +432,8 @@ def suit(k, w, t):
     w.box(t - .15, t + .15, 1.0, 1.46, d + .08, d + .2, 'dark', .04)
     w.tube((t, 1.43, d), (t, 1.5, d), .12, 'steel', n=20)
     k.ball(w.p(t, 1.66, d), (.155, .175, .165), 'pale', n=20)
-    k.ball(w.p(t, 1.665, d - .055), (.128, .115, .12), 'black', n=20)
+    k.ball(w.p(t, 1.67, d - .04), (.142, .1, .15), 'black', n=24)
+    w.box(t - .1, t + .1, 1.785, 1.81, d - .15, d - .05, 'orange', .008)
     # A shelf over it: gloves, a case.
     w.box(t - .6, t + .6, 1.98, 2.0, .1, .5, 'steel', .004)
     k.case(w.p(0, 0, .46)[0], 2.0, t - .5, w.p(0, 0, .14)[0], 2.24, t + .02)
@@ -439,18 +444,18 @@ def suit(k, w, t):
 def corridor(k):
     b, _, w = k.lined('corridor', 'x', {
         '-z': ('door', 'pipes', 'door', 'cabinet', 'panel', 'door'), '+z': ('panel', 'door', 'pipes', 'door', 'vent'), '-x': ('door',),
-    }, ('warm', 'cold', 'warm'), dens=22, near=('hall', 'lift_pass', 'door'), step=3.9, side=.42, skip=('+x',), power=.8)
+    }, ('warm', 'cold', 'warm'), dens=28, near=('hall', 'lift_pass', 'door'), step=3.9, side=.42, skip=('+x',), power=.8)
     doors = {'-z': [(43.94, '7-116'), (51.69, '7-118')], '+z': [(47.37, '7-117'), (54.53, '7-119')]}
     for s, list_ in doors.items():
         for t, n in list_:
             k.sign(w[s], t, 2.51, .135, .62, .2, n, 'door')
     k.sign(w['-z'], 63.8, 2.51, .135, .62, .2, '7-122', 'door')
-    k.portal('z', -69.24, 57.5, 58.7, 2.2, .5, strip='warm')
+    k.portal('z', -69.24, 57.5, 58.7, 2.2, .5, strip='warm', kerb=False)
     k.sign(w['-z'], 58.1, 2.4, -.012, .8, .26, '7-120', 'house')
     k.sign(w['-x'], -67.7, 2.51, .135, .9, .2, 'ЛЕСТНИЦА', 'door')
     k.portal('x', 52.6, -69, -66.4, 2.7, .4, strip='amber')
     k.portal('x', 65.72, -69, -66.4, 2.6, .46, strip='cold')
-    b, _, w = k.lined('hall', 'x', {'+z': ('panel', 'vent'), '-x': ('panel',)}, 'warm', dens=22, near=('corridor',), step=2.8, side=0, skip=('+x', '-z'), power=.7)
+    b, _, w = k.lined('hall', 'x', {'+z': ('panel', 'vent'), '-x': ('panel',)}, 'warm', dens=28, near=('corridor',), step=2.8, side=0, skip=('+x', '-z'), power=.7)
     k.sign(w['+z'], 61.35, 1.9, .03, 2.2, .5, 'ЯРУС 7 · 120 М', 'place', 'Лифт · двор 7 внизу')
     # The hall's window by the lift.
     o = PLAN['openings']['hall_window']
@@ -491,10 +496,11 @@ def car(k):
     # Corners, the middle posts, the rail at hand's height, the kick panels.
     for x, z in ((x0, z0), (x0, z1 - .12), (x1 - .12, z0), (x1 - .12, z1 - .12)):
         k.box((x, 0, z), (x + .12, h, z + .12), 'dark', .02)
-        k.box((x + .045, .3, z - .008 if z > z0 + 1 else z + .108), (x + .075, h - .4, z + .012 if z > z0 + 1 else z + .128), 'warm', 0)
+        k.box((x + .052, .5, z - .006 if z > z0 + 1 else z + .108), (x + .068, h - .5, z + .012 if z > z0 + 1 else z + .126), 'amber', 0)
     for z in (z0, z1 - .06):
         k.box((x0 + w / 2 - .03, .12, z), (x0 + w / 2 + .03, h - .1, z + .06), 'steel', .008)
-    k.box((x1 - .06, .12, (z0 + z1) / 2 - .03), (x1, h - .1, (z0 + z1) / 2 + .03), 'steel', .008)
+    for z in (z0 + d * .24, z1 - d * .24):
+        k.box((x1 - .06, .12, z - .025), (x1, h - .1, z + .025), 'steel', .008)
     for z in (z0 + .14, z1 - .14):
         k.tube((x0 + .12, 1.0, z), (x1 - .14, 1.0, z), .022, 'brass', n=12)
     k.tube((x1 - .14, 1.0, z0 + .14), (x1 - .14, 1.0, z1 - .14), .022, 'brass', n=12)
@@ -575,7 +581,7 @@ def main():
         blocks += [[face[0], face[1], z, face[3], face[4], o[2]], [face[0], face[1], o[2], face[3], o[1] - .02, o[5]], [face[0], o[4] + .02, o[2], face[3], face[4], o[5]]]
         z = o[5]
     blocks.append([face[0], face[1], z, face[3], face[4], face[5]])
-    k.bake(blocks, samples={'grey': 48, 'nocull': 32, 'draft': 256}.get(MODE, 1600))
+    k.bake(blocks, samples={'grey': 48, 'nocull': 32, 'draft': 256}.get(MODE, 1600), sky=(.62, .56, .49), sun=4.6)
     k.write(HERE)
 
 

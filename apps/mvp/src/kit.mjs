@@ -38,7 +38,7 @@ export async function loadKits() {
 
 // ---------- parts to triangles (the twin of kit.py) ----------
 
-const BOX = 0, TUBE = 1, REC = 112;
+const BOX = 0, TUBE = 1, SHEET = 3, REC = 112;
 const FACES = [];
 for (let a = 0; a < 3; a++) for (const s of [1, -1]) FACES.push([a, s, (a + 1) % 3, (a + 2) % 3]);
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -95,7 +95,8 @@ function geometryOf(kit, room) {
   const [W, H] = head.size, sun = head.rooms[room].sun ? 255 : 0;
   const pos = [], nor = [], uv = [], mat = [], idx = [];
   const F = (o, i) => dv.getFloat32(o + i * 4, true);
-  for (let o = 0; o < bytes.byteLength; o += REC) {
+  const sheets = new Map((head.sheets ?? []).map(([i, at, rows]) => [i, {at, rows}]));
+  for (let o = 0; o < (head.parts ?? bytes.byteLength); o += REC) {
     if (F(o, 2) !== room) continue;
     const kind = F(o, 0), m = F(o, 1);
     const c = [F(o, 4), F(o, 5), F(o, 6)], h = [F(o, 7), F(o, 8), F(o, 9)], qx = F(o, 10), qy = F(o, 11), qz = F(o, 12), qw = F(o, 13), k = F(o, 14), mask = F(o, 15);
@@ -143,6 +144,24 @@ function geometryOf(kit, room) {
       continue;
     }
     const [x, y, w, d] = tile(0), n = k, rows = kind === TUBE ? 1 : Math.max(4, Math.floor(n / 2));
+    if (kind === SHEET) {
+      // A soft thing: a net of points, its normals from the neighbours.
+      const {at, rows: R} = sheets.get(mask);
+      const P = (r, i) => { const q = at + (r * (n + 1) + i) * 6; return [0, 1, 2].map((a) => dv.getInt16(q + a * 2, true) / 32767 * h[a]); };
+      const ring = Math.hypot(...P(0, 0).map((v, a) => v - P(0, n)[a])) < 1e-3 && Math.hypot(...P(R >> 1, 0).map((v, a) => v - P(R >> 1, n)[a])) < 1e-3;
+      const near = (i) => (ring ? (i + n) % n : Math.max(0, Math.min(n, i)));
+      for (let r = 0; r <= R; r++) for (let i = 0; i <= n; i++) {
+        const a = P(r, near(i - 1)), b = P(r, near(i + 1)), c0 = P(Math.max(0, r - 1), i), c1 = P(Math.min(R, r + 1), i);
+        const u = b.map((v, q) => v - a[q]), v = c1.map((s, q) => s - c0[q]);
+        const N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N) || 1;
+        put(P(r, i), N.map((s) => s / l), x + 0.5 + (w - 1) * i / n, y + 0.5 + (d - 1) * r / R);
+      }
+      for (let r = 0; r < R; r++) for (let i = 0; i < n; i++) {
+        const p = base + r * (n + 1) + i, q = p + n + 1;
+        idx.push(p, p + 1, q + 1, p, q + 1, q);
+      }
+      continue;
+    }
     for (let r = 0; r <= rows; r++) for (let i = 0; i <= n; i++) {
       const a = i / n * Math.PI * 2, b = r / rows, sa = Math.sin(a), ca = Math.cos(a);
       if (kind === TUBE) {
