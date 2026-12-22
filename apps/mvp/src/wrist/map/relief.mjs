@@ -1,13 +1,15 @@
 // The district's relief on the map: heights asked from the core a few
 // thousand at a time (two grids: 80 m at once, then 20 m), shaded by a light
-// from the north-west, with contour lines every 40 m. The picture is made
-// once and then only scaled.
-import {R_M} from '../../game/frames.mjs';
+// from the north-west with a weaker one from the north-east, with contour
+// lines every 40 m. The ground here is gentle (half of the slopes are under
+// 3°), so the shading takes it 8 times steeper and holds the crater walls
+// back. The picture is made once and then only scaled.
 
-void R_M;
 /** The mapped ground, district metres. */
 export const EXTENT = {x0: -7680, z0: -2720, x1: 7680, z1: 9600};
-const LOW = [9, 22, 30], HIGH = [66, 104, 120];
+/** The tint by height: the basins, the plain, the ridges. */
+const TINT = [[13, 30, 39], [34, 60, 72], [92, 122, 134]];
+const STEEP = 8, HOLD = 1.5;
 
 export function createRelief({core, geo}) {
   const levels = [80, 20].map((step) => {
@@ -38,19 +40,23 @@ export function createRelief({core, geo}) {
       L.g = L.canvas.getContext('2d');
     }
     const img = L.g.createImageData(L.nx, b - a), d = img.data, {nx, nz, h, step} = L;
-    const ex = 2.1 / (2 * step);
+    const ex = STEEP / (2 * step), far = Math.max(1, Math.round(120 / step));
     for (let z = a; z < b; z++) {
-      const zu = Math.max(0, z - 1) * nx, zd = Math.min(nz - 1, z + 1) * nx, zc = z * nx;
+      const zu = Math.max(0, z - 1) * nx, zd = Math.min(nz - 1, z + 1) * nx, zc = z * nx, zuf = Math.max(0, z - far) * nx, zdf = Math.min(nz - 1, z + far) * nx;
       for (let x = 0; x < nx; x++) {
         const v = h[zc + x];
-        const dx = (h[zc + Math.min(nx - 1, x + 1)] - h[zc + Math.max(0, x - 1)]) * ex, dz = (h[zd + x] - h[zu + x]) * ex;
-        // Light from the north-west, 48° up: L = (−0.473, 0.743, −0.473).
+        let dx = (h[zc + Math.min(nx - 1, x + 1)] - h[zc + Math.max(0, x - 1)]) * ex, dz = (h[zd + x] - h[zu + x]) * ex;
+        const g = 1 / Math.sqrt(1 + (dx * dx + dz * dz) / (HOLD * HOLD));
+        dx *= g; dz *= g;
+        // Lights 48° up from the north-west and 45° up from the north-east; flat ground is 1.
         const n = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
-        const s = (0.473 * dx + 0.743 + 0.473 * dz) * n;
-        const k = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
-        const m = 0.32 + 1.02 * Math.max(0, s) ** 1.6;
+        const s = Math.max(0, (0.473 * dx + 0.743 + 0.473 * dz) * n) * 1.077 + Math.max(0, (-0.5 * dx + 0.707 + 0.5 * dz) * n) * 0.283;
+        // Hollows a little darker, crests a little lighter than their surroundings.
+        const bump = v - 0.25 * (h[zuf + x] + h[zdf + x] + h[zc + Math.max(0, x - far)] + h[zc + Math.min(nx - 1, x + far)]);
+        const m = s ** 1.7 * (1 + Math.max(-0.22, Math.min(0.22, bump * 0.035)));
+        const k = Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 2, j = k < 1 ? 0 : 1, f = k - j;
         const i = ((z - a) * nx + x) * 4;
-        for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, (LOW[c] + (HIGH[c] - LOW[c]) * k) * m + 3);
+        for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, (TINT[j][c] + (TINT[j + 1][c] - TINT[j][c]) * f) * m);
         d[i + 3] = 255;
       }
     }

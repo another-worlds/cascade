@@ -481,6 +481,9 @@ impl World {
         self.pirate_tick(dt);
         self.atc_tick(dt);
         self.fight_tick(dt);
+        self.impact_tick();
+        self.guard_tick(dt);
+        self.systems_tick(dt);
         self.region_tick(dt);
     }
 

@@ -70,12 +70,13 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
 | `…/src/region/rest.mjs` | sit, lie, stand up |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
+| `…/src/region/dust.mjs`, `cars/driver.mjs`, `cars/sounds.mjs` | dust, smoke, steam and sparks for everybody; the bots' driver; the vehicles' sounds |
+| `…/src/wrist/*` | the wristband's apps and the star map |
 
 A part's own numbers live in its own file `crates/cascade-core/data/mvp-<part>.json`
 (`include_str!`), and `<part>::fixed()` gives them to the page as
 `region().<part>`. `mvp-region.json` belongs to the trade network's owner; others
 change it by a line and say so.
-| `…/src/wrist/*` | the wristband's apps and the star map |
 
 `mod.rs`, `mvp.rs`, `main.mjs`, `play.mjs`, `work/index.mjs`, `debug.mjs`
 are the integrator's: a helper who needs a hook there says so in the report
@@ -242,6 +243,23 @@ run, tap)` (holding E), `R.toast(a, b, s)`, `R.sfx(name, o)`,
 New meshes must exist before `view.warm()` (hidden), or the first frame that
 shows them stops (ADR 0057). Lights: `PointLight`/`SpotLight` objects are only
 sources for the fixed pool (`game/lights.mjs`).
+
+### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
+
+| Call | Meaning |
+| --- | --- |
+| `R.vehicles.cars[idx]` | `{id, i, kind, def, pos, q, v, vel, flags, hull, energy, d}` of every vehicle, fresh each frame; `FLAG` names the bits |
+| `R.vehicles.byId(id)`, `.st(id)` | the same by id; its JSON from `region_state().vehicles` |
+| `R.vehicles.riding` | `{i, seat, car, kind}` or null |
+| `R.vehicles.near(sys, r)` | vehicles around a point, the nearest first |
+| `R.vehicles.toSys(id, [x, y, z])` | a point of the vehicle in the system frame |
+| `R.vehicles.cellPos(id, cell)`, `.partPoint(id, part)` | a cargo cell's centre; a part's `{pos, normal, local}` for the tester and the wrench |
+| `R.vehicles.door(id, 'hood', 0…1)` | open or shut a door, the bonnet, a truck's side, the ramp |
+| `R.vehicles.autoTo(target, {speed, stop, via, safe})`, `.auto`, `.autoStop()` | the bots' driver: `{node}`, `{place, spot}` or `{x, z}`; `auto.done`, `auto.left` |
+| `R.vehicles.enter(id, seat)`, `.leave()`, `.changeSeat()` | what the keys do |
+| `R.roads.nearest(x, z)`, `.here` | `{i, road, s, d, side, edge}`: the nearest road, under the eyes |
+| `R.roads.pointAt(i, s)` | `{x, z, yaw}` on a road's middle |
+| `R.dust.emit({p, v, n, spread, size, life, kind, jitter})` | `kind`: `dust`, `smoke`, `steam`, `water`, `spark`, `ember`; `p`, `v` in the system frame; it flies in an arc at 1.62 m/s² |
 
 ## Keys
 

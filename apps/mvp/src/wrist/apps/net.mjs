@@ -15,7 +15,8 @@ export function createNetApp(X) {
   const {m} = X;
   let tab = 'good', good = 'water', node = null, run = 0;
 
-  const goods = () => Object.keys(m.data.goods ?? {});
+  const ORDER = ['water', 'food', 'meds', 'ice', 'ore_fe', 'ore_ti', 'ore_cu', 'ore_li', 'crystal', 'metal', 'alloy', 'parts', 'cells', 'modules', 'ammo'];
+  const goods = () => { const all = Object.keys(m.data.goods ?? {}), r = (g) => { const i = ORDER.indexOf(g); return i < 0 ? 99 : i; }; return all.sort((a, b) => r(a) - r(b)); };
   /** Every node that trades a good: price it asks, price it pays, stock. */
   function market(id) {
     const out = [];
@@ -122,7 +123,7 @@ export function createNetApp(X) {
       const tw = ui.text(gd.name, x + 66, y + 46, T.l, C.text, {weight: 650, max: 480});
       ui.text(`обычная цена ${credits(gd.base)} · ${gd.unit_kg} кг`, x + 66 + tw + 24, y + 44, T.xs, C.dim, {weight: 500, max: w - 90 - tw});
       chain(ui, good, x, y + 72, w);
-      const ty = y + 168, c = [x + 8, x + 330, x + 700, x + 842, x + w - 6];
+      const ty = y + 168, c = [x + 8, x + 330, x + 690, x + 826, x + w - 34];
       head(ui, x, ty, w, [['Узел', c[0]], ['Запас', c[1]], ['Отдают', c[2], 'right'], ['Берут', c[3], 'right'], ['В час', c[4], 'right']]);
       if (!mk.length) { ui.wrap(m.st.net?.nodes ? 'Этим товаром узлы сейчас не торгуют.' : 'Сеть округа молчит: ретранслятор не отвечает.', x + 8, ty + 70, w, T.s, C.soft); return; }
       ui.list('net:rows', x, ty + 24, w, h - (ty + 24 - y), mk, 62, (r, rx, ry, rw, rh) => {
@@ -232,7 +233,7 @@ export function createNetApp(X) {
         leftList(ui, b.x, y, h, goods().map((id) => {
           const gd = m.good(id), mk = market(id), ps = mk.map((q) => q.price).filter((q) => q !== null), lo = Math.min(...ps), hi = Math.max(...ps);
           const need = mk.some((q) => q.needs && q.k < 0.15);
-          return {id, name: gd.name, icon: goodIcon(id), color: gd.color, right: ps.length ? (lo === hi ? groups(lo) : `${groups(lo)}–${groups(hi)}`) : '', rightColor: need ? C.amber : C.dim};
+          return {id, name: cap1(gd.short), icon: goodIcon(id), color: gd.color, right: ps.length ? (lo === hi ? groups(lo) : `${groups(lo)}–${groups(hi)}`) : '', rightColor: need ? C.amber : C.dim};
         }), good, (id) => { good = id; X.panel.resetScroll('net:rows'); }, 'g');
         byGood(ui, rx, y, rw, h);
       } else if (tab === 'node') {

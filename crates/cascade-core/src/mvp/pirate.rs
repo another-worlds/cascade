@@ -30,6 +30,7 @@ use super::World;
 use super::economy::Loc;
 use super::economy::Res;
 use super::flight::Mode;
+use super::impact::{Arms, GUN_HARD_DMG, Trace};
 use super::math::{Quat, V3, add, dist, dot, len, mad, norm, scale, sub};
 use super::noise::{hash3, unit};
 use serde::Serialize;
@@ -106,6 +107,9 @@ pub struct GunBolt {
     pub t1: f64,
     /// The pirate it is predicted to hit, if any.
     pub target: Option<u32>,
+    /// What stands in its way.
+    #[serde(skip)]
+    pub ends: Option<Trace>,
 }
 
 /// The ship's two nose guns.
@@ -453,21 +457,6 @@ impl World {
         );
     }
 
-    /// A bolt from `from` reached the ship: the shield takes it while it
-    /// stands, then the hull and the power block. Returns the part it met.
-    pub(crate) fn ship_struck(&mut self, _from: V3, wear: i64, cause: &str) -> &'static str {
-        let at = self.ship.pos;
-        let shield = self.ship.component("shield").map_or(0, |c| c.health());
-        if shield > SHIELD_DOWN {
-            self.record_wear("shield", wear, cause, at);
-            "shield"
-        } else {
-            self.record_wear("hull", 5, cause, at);
-            self.record_wear("power_block", wear, cause, at);
-            "power_block"
-        }
-    }
-
     /// The pirates as JSON for the page.
     pub fn pirates_json(&self) -> serde_json::Value {
         let list: Vec<serde_json::Value> = self
@@ -542,6 +531,13 @@ impl World {
                 hit = Some(id);
             }
         }
+        // A wall, the ground or a rock before that stops it.
+        let v = len(vb);
+        let ends = self.trace_still(muzzle, norm(vb), v * t_end);
+        if let Some(tr) = &ends {
+            t_end = tr.t / v;
+            hit = None;
+        }
         let g = &mut self.guns;
         g.energy -= GUN_COST;
         g.next_shot = now + GUN_EVERY;
@@ -555,11 +551,17 @@ impl World {
             t0: now,
             t1: now + t_end,
             target: hit,
+            ends,
         };
         let id = b.id;
         g.bolts.push(b);
+        self.shot_reported(muzzle, "огонь из орудий судна");
+        // By the station it is a violation, unless a pirate is on the ship.
+        if target.is_none() {
+            self.atc_fired(muzzle);
+        }
         Ok(
-            json!({"bolt": id, "side": side, "gimbal": gimbal, "predicted_hit": hit.is_some(), "energy": g.energy}),
+            json!({"bolt": id, "side": side, "gimbal": gimbal, "predicted_hit": hit.is_some(), "energy": self.guns.energy}),
         )
     }
 
@@ -570,8 +572,31 @@ impl World {
         let bolts = std::mem::take(&mut self.guns.bolts);
         let mut keep = Vec::new();
         for b in bolts {
+            // What moves and stands in its way this frame: a vehicle, a person,
+            // a drone, a shuttle.
+            let span = (b.t1 - b.t0).max(1e-9);
+            let at = |t: f64| {
+                mad(
+                    b.from,
+                    sub(b.to, b.from),
+                    ((t - b.t0) / span).clamp(0.0, 1.0),
+                )
+            };
+            let (p0, p1) = (at(now - dt), at(now));
+            let l = dist(p0, p1);
+            if l > 1e-6
+                && let Some(tr) = self.trace_movers(p0, norm(sub(p1, p0)), l, true)
+            {
+                self.shot_lands(&tr, Arms::ShipGun, GUN_HARD_DMG, "player");
+                continue;
+            }
             if now < b.t1 {
                 keep.push(b);
+                continue;
+            }
+            if let Some(tr) = &b.ends {
+                self.shot_lands(tr, Arms::ShipGun, GUN_HARD_DMG, "player");
+                self.shot_reported(tr.at, "огонь из орудий судна");
                 continue;
             }
             let Some(pid) = b.target else {
