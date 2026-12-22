@@ -180,6 +180,8 @@ pub struct Drive {
     pub boost: bool,
     pub turret: [f64; 2],
     pub hand: bool,
+    /// The gunner's trigger (the shots are `squads.rs`'s).
+    pub fire: bool,
 }
 
 /// Every vehicle.
@@ -1830,7 +1832,7 @@ impl World {
 
     /// The driver's input: throttle −1..1, steer −1..1 (+ right), brake 0..1,
     /// boost 0 or 1, turret yaw and pitch (radians, for the gunner), hand
-    /// brake 0 or 1.
+    /// brake 0 or 1, the gunner's trigger 0 or 1.
     pub fn drive(&mut self, v: &[f64]) {
         let at = |i: usize| v.get(i).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
         self.region.fleet.drive = Drive {
@@ -1840,6 +1842,7 @@ impl World {
             boost: at(3) > 0.5,
             turret: [at(4), at(5)],
             hand: at(6) > 0.5,
+            fire: at(7) > 0.5,
         };
         let Some((i, seat)) = self.region.fleet.player else {
             return;

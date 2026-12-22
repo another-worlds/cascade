@@ -8,6 +8,7 @@ import {add, sub, mad, dot, len, dist, qrot, qunrot, D2R} from '../game/math.mjs
 import {createGeo} from './geo.mjs';
 import {createScreens} from './screens.mjs';
 import {createGround} from './ground.mjs';
+import {createDust} from './dust.mjs';
 import {createRoads} from './roads.mjs';
 import {createVehicles} from './vehicles.mjs';
 import {createHands} from './hands.mjs';
@@ -110,6 +111,7 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.screens = createScreens(R);
   R.screen = R.screens.add;
   R.ground = createGround(R);
+  R.dust = createDust(R);
   R.roads = createRoads(R);
   R.vehicles = createVehicles(R);
   R.hands = createHands(R);
@@ -124,6 +126,16 @@ export function createRegion({core, game, view, devices, work, places}) {
   R.story = createStory(R);
   // Keys go through the parts in this order, prompts too.
   R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground];
+  // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
+  R.jumpList = () => R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []);
+  /** What is under the feet there, for the footsteps: null when it is not ours. */
+  R.surface = (place, pos) => {
+    if (g.frame.kind === 'ground') return 'dust';
+    const P = places[place];
+    if (!P?.region) return null;
+    for (const z of P.zones ?? []) if (z.kind === 'air' && pos.every((v, i) => v > z.min[i] - 0.4 && v < z.max[i] + 0.4)) return 'metal';
+    return pos[1] > 0.12 ? 'concrete' : 'dust';
+  };
   const first = (fn, ...a) => { for (const p of R.parts) { const v = p?.[fn]?.(...a); if (v) return v; } return null; };
 
   /** Tell the core where the person is (needs, law, fights). */
@@ -149,6 +161,10 @@ export function createRegion({core, game, view, devices, work, places}) {
     release(code) { for (const p of R.parts) p?.release?.(code); },
     wheel(d) { return !!first('wheel', d); },
     prompt() { return first('prompt'); },
+    /** A new fact of the core, for every part that listens (`fact(f)`). */
+    fact(f) { for (const p of R.parts) p?.fact?.(f); },
+    /** The sound's director asks each frame: a part sets continuous voices in T (`voices(T, ear)`). */
+    voices(T, ear) { for (const p of R.parts) p?.voices?.(T, ear); },
     helpers: {add, sub, qrot, qunrot},
   });
 }
