@@ -347,7 +347,7 @@ export function createPump(R) {
   // ------------------------------------------------------------- the state
   const st = {
     p: R.st.shift?.pump, v: def.ok.map(() => 0), pk: null, main: 1, lever: 0, wheel: 1, wheelA: 0, byA: 0, spinA: 0, tank: 0.08,
-    fill: [0, 0, 0], bolt: new Float32Array(12), angle: 150, holdId: null, put: 0, key: '', screenKey: '', metersKey: '', digitsKey: '', clock: 0, pull: 0, shake: 0, lastBolt: 0,
+    fill: [0, 0, 0], bolt: new Float32Array(12), angle: 150, holdId: null, put: 0, vent: 0, was: null, key: '', screenKey: '', metersKey: '', digitsKey: '', clock: 0, pull: 0, shake: 0, lastBolt: 0,
   };
   const near = () => { const e = R.game.eyeWorld(); return dist(F().toSys([-38, 1.5, -19]), e); };
 
@@ -516,23 +516,23 @@ export function createPump(R) {
     if (code !== 'KeyE' || !focus || !st.p) return false;
     const t = focus, p = st.p, snd = (name, o = {}) => R.sfx(name, {gain: 0.7, at: t.p, ...o});
     switch (t.kind) {
-      case 'main': { const r = act('main', {}, t.p); if (r.ok) { snd('clunk', {gain: 0.9}); snd('relay', {delay: 0.05}); snd(r.on ? 'powerUp' : 'powerDown', {gain: 0.5, delay: 0.08}); } return true; }
-      case 'lever': { const r = act('lever', {}, t.p); snd(r.ok ? 'clunk' : 'ui', r.ok ? {} : {kind: 'deny'}); if (r.ok && r.on) snd('machine', {delay: 0.12, gain: 0.8}); return true; }
+      case 'main': { const r = act('main', {}, t.p); if (r.ok) snd('mains', {gain: 0.9, on: r.on}); return true; }
+      case 'lever': { const r = act('lever', {}, t.p); snd(r.ok ? 'start_lever' : 'ui', r.ok ? {on: r.on} : {kind: 'deny'}); return true; }
       case 'mark': {
         const r = act('mark', {node: def.nodes[t.i].id}, t.p);
         if (r.ok && r.right) { snd('ui', {kind: 'confirm'}); R.toast(`Причина найдена: ${def.nodes[t.i].title.toLowerCase()}`, `${def.nodes[t.i].damage} · снимите питание и давление`, 5); } else if (r.ok) { snd('ui', {kind: 'deny'}); R.toast('Проверка линии: здесь всё исправно', 'сверьте стрелки ещё раз, поможет тестер', 4); } else snd('ui', {kind: 'deny'});
         return true;
       }
-      case 'wheel': return R.hold('pump-wheel', 1.1, () => { const r = act('valve', {}, t.p); snd(r.ok ? (r.open ? 'puff' : 'clunk') : 'ui', r.ok ? {} : {kind: 'deny'}); }, {keep: () => ask(t, 1)});
+      case 'wheel': return R.hold('pump-wheel', 1.1, () => { const r = act('valve', {}, t.p); snd(r.ok ? 'clunk' : 'ui', r.ok ? {gain: 0.5} : {kind: 'deny'}); if (r.ok && r.open) snd('pipes_fill', {gain: 0.45, delay: 0.1}); }, {keep: () => ask(t, 1)});
       case 'bypass': st.pull = 0.01; return R.hold('pump-bypass', 600, () => {}, {keep: () => ask(t, 1)});
       case 'probe': return R.hold('pump-probe', 0.8, () => { const r = act('probe', {hatch: t.i}, t.p); if (r.ok) { snd('ui', {kind: r.fits ? 'confirm' : 'deny'}); R.hands?.play?.('probe', {target: t.p}); } else snd('ui', {kind: 'deny'}); }, {keep: () => focus?.kind === 'probe' && focus.i === t.i});
       case 'bolt': return R.hold(`pump-bolt-${t.i}-${t.k}`, 0.75, () => bolt(t), {keep: () => focus?.kind === 'bolt' && focus.i === t.i && focus.k === t.k});
       case 'shut': R.toast(p.main || p.press > 0.2 ? 'Сначала снимите питание и давление' : 'Нужен силовой ключ: он на полке с запчастями', p.main || p.press > 0.2 ? 'рубильник на пульте, синий вентиль у насоса' : ''); snd('clink', {gain: 0.4}); return true;
-      case 'open': { const r = act('lid', {hatch: t.i}, t.p); if (r.ok) { snd('door', {gain: 0.6}); if (r.bad) R.toast(`${def.nodes[t.i].title}: ${def.nodes[t.i].damage}`, 'E — снять узел, запасной на полке у стены', 5); } return true; }
-      case 'close': { const r = act('lid', {hatch: t.i}, t.p); if (r.ok) { snd('door', {gain: 0.6}); snd('lock', {delay: 0.35, gain: 0.9}); if (r.fixed) R.toast('Узлы в порядке, люки закрыты', 'вентиль подачи, рубильник, рычаг на пуск', 6); } return true; }
+      case 'open': { const r = act('lid', {hatch: t.i}, t.p); if (r.ok) { snd('lid_open', {gain: 0.6}); breathe(t.i, !!r.bad); if (r.bad) R.toast(`${def.nodes[t.i].title}: ${def.nodes[t.i].damage}`, 'E — снять узел, запасной на полке у стены', 5); } return true; }
+      case 'close': { const r = act('lid', {hatch: t.i}, t.p); if (r.ok) { snd('lid_shut', {gain: 0.7}); if (r.fixed) R.toast('Узлы в порядке, люки закрыты', 'вентиль подачи, рубильник, рычаг на пуск', 6); } return true; }
       case 'node': {
         const n = p.hatches[t.i].node;
-        const take = () => { const r = act('take', {hatch: t.i}, t.p); if (r.ok) { snd('clink'); snd('lock', {gain: 0.5}); R.hands?.play?.('take', {target: t.p}); } };
+        const take = () => { const r = act('take', {hatch: t.i}, t.p); if (r.ok) { snd('node_out', {gain: 0.8, broken: !!n?.bad}); R.hands?.play?.('take', {target: t.p}); if (n?.bad) breathe(t.i, false); } };
         if (n?.bad) { take(); return true; }
         // A sound node: a press shuts the hatch, a hold takes it out.
         return R.hold('pump-take', 0.9, take, {tap: () => { focus = {...t, kind: 'close'}; press('KeyE'); }, keep: () => focus?.kind === 'node' && focus.i === t.i});
@@ -541,7 +541,7 @@ export function createPump(R) {
         const h = p.hold;
         if (!h) { R.toast('Место пустое', `нужен узел «${def.nodes[t.i].name.toLowerCase()}» с полки`); return true; }
         const r = act('put', {hatch: t.i, angle: st.angle}, t.p);
-        if (r.ok) { st.put = 1; snd('lock', {gain: 1}); snd('clunk', {delay: 0.05}); R.hands?.play?.('put', {target: t.p}); R.toast('Узел сел на место', 'E на крышке — закрыть люк', 4); } else snd('clink', {gain: 0.5});
+        if (r.ok) { st.put = 1; snd('node_in', {gain: 0.9}); R.hands?.play?.('put', {target: t.p}); R.toast('Узел сел на место', 'E на крышке — закрыть люк', 4); } else snd('clink', {gain: 0.5});
         return true;
       }
       default: return false;
@@ -549,9 +549,27 @@ export function createPump(R) {
   }
   function bolt(t) {
     const r = act('bolt', {hatch: t.i, bolt: t.k}, t.p);
-    if (r.shock) { R.sfx('hit', {gain: 0.9}); R.sfx('relay', {gain: 1, at: t.p}); R.sfx('powerDown', {gain: 0.8, at: t.p}); st.shake = 1; R.toast('Удар током: питание не было снято', 'защита отключила насос', 5); return; }
-    if (r.ok) { st.lastBolt = g.t; R.sfx('clink', {gain: 0.8, at: t.p}); R.sfx('clunk', {gain: 0.4, at: t.p, delay: 0.04}); } else R.sfx('ui', {kind: 'deny', gain: 0.5});
+    if (r.shock) { R.sfx('arc', {gain: 1, at: t.p}); R.sfx('hit', {gain: 0.5}); st.shake = 1; sparks(t.p, lids[t.i].rot, 46); R.toast('Удар током: питание не было снято', 'защита отключила насос', 5); return; }
+    if (r.ok) { st.lastBolt = g.t; R.sfx('bolt_free', {gain: 0.8, at: t.p}); } else R.sfx('ui', {kind: 'deny', gain: 0.5});
   }
+  // ---- what is seen in the air: sparks, cold steam, drops
+  const dirSys = (l) => F().dirToSys(l);
+  function sparks(p, rot, n) { tmp.set(0, 0.25, 1).applyEuler(rot); R.dust?.emit?.({p, v: dirSys([tmp.x * 2.4, tmp.y * 2.4 + 0.6, tmp.z * 2.4]), n, spread: 1.9, size: 0.018, life: 0.75, kind: 'spark', jitter: 0.03}); }
+  /** An open lid lets out what stood behind it: cold steam, and drops when the node is broken. */
+  function breathe(i, wet) {
+    tmp.set(0, -0.1, 1).applyEuler(lids[i].rot);
+    const v = dirSys([tmp.x * 0.5, 0.06, tmp.z * 0.5]);
+    for (const x of [-0.3, 0, 0.3]) { const p = F().toSys(local(i, x, -0.3, D)); tmp.set(0, -0.1, 1).applyEuler(lids[i].rot); R.dust?.emit?.({p, v, n: 5, spread: 0.16, size: 0.16, life: 1.5, kind: 'steam', jitter: 0.12}); if (wet) R.dust?.emit?.({p, v: dirSys([tmp.x * 0.4, 0, tmp.z * 0.4]), n: 6, spread: 0.2, size: 0.03, life: 0.9, kind: 'water', jitter: 0.08}); }
+  }
+  /** A jet of the relief valve beside the inlet wheel while the pressure goes. */
+  const VENT = [C.wheel[0] + 0.17, 1.3, -17.4];
+  function vent(dt, k) {
+    st.vent -= dt;
+    if (st.vent > 0) return;
+    st.vent = 0.06;
+    R.dust?.emit?.({p: F().toSys(VENT), v: dirSys([1.5 * k + 0.2, 0.5 * k, 1.1 * k]), n: 2, spread: 0.22, size: 0.07 + 0.08 * k, life: 0.9, kind: 'steam', jitter: 0.015});
+  }
+
   function wheelTurn(d) {
     if (focus?.kind !== 'seat' || !st.p?.hold) return false;
     st.angle = (st.angle + (d > 0 ? 15 : -15) + 360) % 360;
@@ -594,17 +612,26 @@ export function createPump(R) {
     if (st.pull > 0) {
       if (focus?.kind === 'bypass' && g.keys.has('KeyE') && !p.bypass) {
         st.pull += dt;
-        if (st.pull > 0.25) { st.pull = 0.01; const r = R.act('shift_pump', {do: 'bypass'}, focus.p, 2.55, {quiet: true}); if (!r.ok) { R.toast(r.reason); st.pull = 0; } else if (r.open) { st.pull = 0; R.toast('Обвод открыт: насос пошёл вполсилы', 'надолго его не хватит', 5); R.sfx('puff', {gain: 0.9, at: focus.p}); R.sfx('machine', {gain: 0.9, at: focus.p, delay: 0.2}); } else R.sfx('tick', {gain: 0.45, at: focus.p}); }
+        if (st.pull > 0.25) { st.pull = 0.01; const r = R.act('shift_pump', {do: 'bypass'}, focus.p, 2.55, {quiet: true}); if (!r.ok) { R.toast(r.reason); st.pull = 0; } else if (r.open) { st.pull = 0; R.toast('Обвод открыт: насос пошёл вполсилы', 'надолго его не хватит', 5); R.sfx('pipes_fill', {gain: 0.9, at: focus.p}); R.sfx('start_lever', {gain: 0.7, at: focus.p, on: true, delay: 0.1}); } else R.sfx('wheel_turn', {gain: 0.5, at: focus.p, k: p.bypass_s / def.bypass_hold_s}); }
       } else st.pull = 0;
     }
     // The ratchet of the wrench, the squeal of the wheel.
     const bk = focus?.kind === 'bolt' ? R.holdK(`pump-bolt-${focus.i}-${focus.k}`) : 0;
     st.clock -= dt;
     if (st.clock <= 0) {
-      st.clock = 0.085;
-      if (bk > 0) R.sfx('tick', {gain: 0.5, at: focus.p});
-      if (R.holdK('pump-wheel') > 0 && focus) R.sfx('soft', {gain: 0.25, at: focus.p});
+      st.clock = R.holdK('pump-wheel') > 0 ? 0.17 : 0.085;
+      if (bk > 0) R.sfx('ratchet', {gain: 0.5, at: focus.p, k: bk});
+      if (R.holdK('pump-wheel') > 0 && focus) R.sfx('wheel_turn', {gain: 0.6, at: focus.p, k: R.holdK('pump-wheel')});
     }
+    // What the machine does by itself: the protection trips, the water comes.
+    const was = st.was;
+    if (was) {
+      const at = F().toSys([-37, 1.6, -18.4]);
+      if (p.trip && !was.trip && !p.shock) R.sfx('trip', {gain: 0.8, at: F().toSys([DX, 1.6, -16])});
+      if (p.works && !was.works) { R.sfx('pipes_fill', {gain: 1, at}); R.sfx('ui', {kind: 'confirm', gain: 0.5, at: F().toSys([DX, 1.6, -16])}); }
+    }
+    st.was = {trip: p.trip, works: p.works};
+    if (!p.valve && p.press > 0.12) vent(dt, clamp(p.press / 3, 0.15, 1));
     if (p.hold && st.holdId !== p.hold.thing) { st.holdId = p.hold.thing; st.angle = 75 + (Math.round(hash(p.hold.thing.length + g.t, 3) * 12)) * 15; }
     redraw(p);
   }
@@ -704,11 +731,23 @@ export function createPump(R) {
           lid: () => local(i, -0.475 + Math.cos(OPEN) * 0.46, 0, D - Math.sin(OPEN) * 0.46)}[what]());
     },
     get angle() { return st.angle; },
-    voices() {
+    /** The machine tells its trouble by ear: air in a clog, a groan at a shut valve, knocks of a torn coupling. */
+    voices(T, ear) {
       const p = st.p;
-      if (!p || !live) return null;
-      return {pump: {spin: p.spin, load: clamp((p.gauges[3] ?? 0) / 8), rough: clamp((p.gauges[4] ?? 0) / 11), at: F().toSys([-37, 2, -21]), hiss: p.press > 0.2 && !p.valve ? 1 : 0}};
+      if (!p || !group.visible) return;
+      const f = F(), body = f.toSys([-37, 1.8, -20]), dd = dist(body, ear.eye), G5 = p.gauges, sp = Math.max(0.15, p.spin);
+      // The ear hears what the needles show.
+      const strain = clamp((G5[3] / sp - 5.8) / 1.9), knock = clamp((G5[4] / sp - 5.8) / 4), air = clamp((G5[0] - 3.25) / 0.45 * p.spin);
+      if (p.spin > 0.02) T.pump_run = {
+        gain: 0.5 * Math.min(1, p.spin * 1.4) * ear.fall(dd, 5.5, 90), pos: ear.toEar(body), spin: p.spin * (p.bypass ? 0.6 : 1), lp: dd < 12 ? 1900 : 900,
+        strain, knock, air: Math.max(air, p.bypass ? 0.25 : 0), flow: 1 - 0.8 * knock,
+      };
+      const flow = p.works ? (p.bypass ? 0.45 : 1) : p.spin > 0.6 ? 0.25 : 0;
+      if (flow > 0) { const at = f.toSys([SG[0], 2.6, SG[2]]); T.pump_flow = {gain: 0.22 * flow * ear.fall(dist(at, ear.eye), 2.6, 40), pos: ear.toEar(at)}; }
+      if (!p.valve && p.press > 0.12) { const at = f.toSys(VENT); T.pump_hiss = {gain: 0.34 * clamp(p.press / 3, 0.1, 1) * ear.fall(dist(at, ear.eye), 1.8, 30), pos: ear.toEar(at), press: clamp(p.press / 3)}; }
     },
+    /** The bodies of the nodes, for the ones that are carried (region/dress.mjs). */
+    nodeBody: (id, bad) => { const n = nodes[def.nodes.findIndex((x) => x.id === id)]; return n ? (bad ? n.bad : n.good) : null; },
   };
 }
 const ZERO = new THREE.Vector3(0, 0, 0);

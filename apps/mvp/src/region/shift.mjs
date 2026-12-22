@@ -3,8 +3,10 @@
 // `shift`; here are their keys in one order and the debugger's starts.
 import {createPump} from './pump.mjs';
 import {createSorter} from './sorter.mjs';
+import {addMachineSounds} from './machine-sounds.mjs';
 
 export function createShift(R) {
+  addMachineSounds();
   const pump = createPump(R), sorter = createSorter(R);
   const parts = [pump, sorter].filter(Boolean);
   const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };

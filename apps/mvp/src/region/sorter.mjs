@@ -74,7 +74,7 @@ export function createSorter(R) {
   }
 
   // ------------------------------------------------------------- the state
-  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, flash: 0, beeped: new Set(), lastT: -1, lamp: {a: 0, b: 0, c: 0}};
+  const st = {l: null, snap: null, now: null, next: null, key: '', scaleKey: '', armX: 1.32, lift: 1, down: false, stage: null, flash: 0, beeped: new Set(), lastT: -1, lamp: {a: 0, b: 0, c: 0}};
   const v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), col = new THREE.Color();
   let live = false, focus = null;
   const sizeOf = (p) => (p.heavy ? 2 : p.g > 9000 ? 1 : 0);
@@ -200,23 +200,23 @@ export function createSorter(R) {
       case 'start': {
         caps.start.down = 1;
         const r = R.act('shift_start', {}, t.p);
-        if (r.ok) { snd('clunk'); snd('machine', {delay: 0.1, gain: 0.8}); R.toast('Смена началась', `читайте ярлык и жмите ленту: ${l.norm} посылок`, 5); } else deny();
+        snd('big_button'); if (r.ok) { snd('line_start', {delay: 0.1, gain: 0.8}); R.toast('Смена началась', `читайте ярлык и жмите ленту: ${l.norm} посылок`, 5); } else deny();
         return true;
       }
       case 'send': {
         caps[t.k].down = 1;
         const r = R.act('shift_send', {to: t.k}, t.p);
-        if (r.ok) { snd('clunk', {gain: 0.6}); snd('relay', {gain: 0.4, delay: 0.05}); } else deny();
+        snd('big_button', {gain: 0.8}); if (!r.ok) deny();
         return true;
       }
       case 'parcel': {
         const r = R.act('shift_grab', {parcel: t.id}, t.p);
-        if (r.ok) { snd('soft', {gain: 0.9}); R.hands?.play?.('take', {target: t.p, two: true}); } else deny();
+        if (r.ok) snd('hand_grab', {kind: 'parcel', gain: 0.7}); else deny();
         return true;
       }
       case 'spot': {
         const r = R.act('shift_place', {to: t.to, pos: t.p}, t.p);
-        if (r.ok) { snd('clunk', {gain: 0.5}); R.hands?.play?.('put', {target: t.p, two: true}); if (t.to === 'table') snd('ui', {kind: r.right ? 'confirm' : 'deny'}); } else deny();
+        if (r.ok) { snd('box_down', {gain: 0.7, delay: 0.12, table: t.to === 'table'}); if (t.to === 'table') snd(r.right ? 'lane_right' : 'lane_wrong', {gain: 0.5, delay: 0.3}); } else deny();
         return true;
       }
       case 'giveback': { const r = R.act('shift_return', {}, t.p); if (r.ok) { snd('ui', {kind: 'confirm'}); R.toast('Посылка вернётся хозяину', 'доверие «Перевала» выросло', 5); } return true; }
@@ -260,7 +260,7 @@ export function createSorter(R) {
       o.v = !moved && dt > 0.02 ? clamp((p.s - o.s0) / dt, 0, 3) : p.at === 'in' ? l.speed : p.at === 'turn' ? 2 : p.v;
       if (moved && !fresh) {
         const here = F().toSys([o.p.x, 1, o.p.z]);
-        if (p.at === 'turn') R.sfx('puff', {gain: 0.35, at: here}); else if (o.at === 'turn') R.sfx('clunk', {gain: 0.35, at: here});
+        if (o.at === 'turn') R.sfx('box_down', {gain: 0.3, at: here, heavy: p.heavy});
       }
       const jumped = fresh || (moved && ['hands', 'back', 'table'].some((x) => x === o.at || x === p.at));
       o.at = p.at; o.s0 = p.s; o.t0 = g.t; o.d = p; o.size = sizeOf(p);
@@ -275,8 +275,7 @@ export function createSorter(R) {
         const p = l.parcels.find((x) => x.id === last.parcel), k = p && K.includes(p.at) ? p.at : null;
         if (k) st.lamp[k] = last.ok ? 1.6 : -4;
         const where = F().toSys(k ? at(k, d.reader, 0, 2) : SC);
-        R.sfx('ui', {gain: last.ok ? 0.5 : 0.9, kind: last.ok ? 'confirm' : 'deny', at: where});
-        if (!last.ok) R.sfx('hit', {gain: 0.25, at: where});
+        if (k || !last.ok) R.sfx(last.ok ? 'lane_right' : 'lane_wrong', {gain: last.ok ? 0.5 : 0.8, at: where});
       }
       st.lastT = last.t;
     } else if (!last) st.lastT = 0;
@@ -292,11 +291,13 @@ export function createSorter(R) {
     focus = null;
     if (!g.seated && !g.anim && !g.pose) { focus = R.gaze(targets(l)); if (!focus && live && held()) focus = under(); }
     if (!live) return;
+    if (st.stage === 'work' && l.stage === 'done') { R.sfx('shift_over', {gain: 0.8, at: F().toSys(SC)}); R.toast('Норма сделана', 'расчёт: доска нарядов в проходной', 6); }
+    st.stage = l.stage;
     redraw(l);
     // The scanner reads: a beep and a flash once for each.
     for (const p of l.parcels) {
       if (!p.scanned) st.beeped.delete(p.id);
-      else if (p.at === 'in' && !st.beeped.has(p.id)) { st.beeped.add(p.id); if (p.s < d.scan + 1.5) { st.flash = 0.35; R.sfx('ui', {gain: 0.3, kind: p.kind === 'ok' ? 'tick' : 'deny', at: F().toSys([gx, 1.6, sz])}); } }
+      else if (p.at === 'in' && !st.beeped.has(p.id)) { st.beeped.add(p.id); if (p.s < d.scan + 1.5) { st.flash = 0.35; R.sfx('scanned', {gain: 0.45, bad: p.kind === 'torn', at: F().toSys([gx, 1.6, sz])}); } }
     }
     if (st.beeped.size > 200) st.beeped = new Set(l.parcels.map((p) => p.id));
     // A leaking one drips where it stands.
@@ -346,6 +347,8 @@ export function createSorter(R) {
       down = s1 > TURN_IN * 0.72;
       if (s1 > TURN_IN) to = turning.p.x - gx + side * (SIZES[turning.size][0] / 2 + 0.07);
     }
+    if (down && !st.down) R.sfx('pusher', {gain: 0.5, at: F().toSys([gx + st.armX, 1.5, gz])});
+    st.down = down;
     if (st.lift > 0.8 || Math.sign(to) === Math.sign(st.armX) || down) st.armX = ease(st.armX, to, dt, down ? 30 : 9);
     st.lift = ease(st.lift, down ? 0 : 1, dt, down ? 16 : 11);
     arm.position.x = gx + st.armX; paddle.position.y = -1.16 + st.lift * 0.95;
@@ -369,6 +372,12 @@ export function createSorter(R) {
 
   return {
     step, animate, press, prompt, group, held, laneOf,
+    /** The rollers and belts by the post. */
+    voices(T, ear) {
+      if (!live || !st.l) return;
+      const e = F().toLocal(ear.eye), z = clamp(e[2], -31, -10), at = F().toSys([gx, 0.8, z]);
+      T.line_run = {gain: 0.17 * ear.fall(dist(at, ear.eye), 2.4, 46), pos: ear.toEar(at), speed: st.l.speed};
+    },
     get focus() { return focus; },
     get now() { return st.now; },
     /** For the bots: the system point of a button, of a parcel, of a belt or of the table. */
