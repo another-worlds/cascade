@@ -197,6 +197,7 @@ export function createWristband() {
     const app = apps[page], fig = want ? app.figure?.() ?? null : null;
     if (fig !== figure && (fig || on <= 0 || want)) { figure = fig; band.holo.set(fig); }
     band.holo.update(dt, on);
+    apps[2].stage(page === 2 ? on : 0);
     if (!want && on <= 0) return;
     // Again only when something moved or changed, and never faster than the page needs.
     let quick = false;

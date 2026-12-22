@@ -9,6 +9,7 @@ import {createSurface, FILTERS, DANGER} from '../map/surface.mjs';
 import {createSystemMap, GAP, MS} from '../map/system.mjs';
 import {createRelief, EXTENT} from '../map/relief.mjs';
 import {createMini} from '../map/mini.mjs';
+import {createVolume} from '../map/volume.mjs';
 import {MODE} from '../../game/frames.mjs';
 import {qrot} from '../../game/math.mjs';
 
@@ -33,6 +34,9 @@ export function createMapApp(X) {
   const surface = createSurface({m, relief});
   const system = createSystemMap({core: m.core});
   const mini = createMini({m, relief});
+  const volume = relief ? createVolume({band: dev.band, relief, rect: RECT, boxes: surface.boxes()}) : null;
+  const lean = {on: true, t: 0, drawn: false, turned: -9}; // the district as a model: is it wanted, how far it leans now
+  const tilted = () => lean.t > 0 && cam.base === 'district';
   const cam = {base: null, cx: 0, cz: 0, k: 1, kT: 1, a: null, pan: null, follow: true, moved: -9};
   let ware = null; // the good the stock layer shows at every node, or null: what each lacks
   let layer = 'traffic', filter = 'all', items = [], itemsKey = '', lastScale = '', sel = -1, itemsT = -9;
@@ -40,8 +44,8 @@ export function createMapApp(X) {
   let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620;
   const view = {
     base: null, cx: 0, cz: 0, k: 1, rect: RECT,
-    px: (x, z) => [RECT.x + RECT.w / 2 + (x - view.cx) * view.k, RECT.y + RECT.h / 2 + (z - view.cz) * view.k],
-    inv: (sx, sy) => [view.cx + (sx - RECT.x - RECT.w / 2) / view.k, view.cz + (sy - RECT.y - RECT.h / 2) / view.k],
+    px: (x, z) => (tilted() ? volume.px(x, z) : [RECT.x + RECT.w / 2 + (x - view.cx) * view.k, RECT.y + RECT.h / 2 + (z - view.cz) * view.k]),
+    inv: (sx, sy) => (tilted() ? volume.inv(sx, sy) : [view.cx + (sx - RECT.x - RECT.w / 2) / view.k, view.cz + (sy - RECT.y - RECT.h / 2) / view.k]),
   };
 
   // ---------------------------------------------------------------- where the reader is
@@ -105,8 +109,22 @@ export function createMapApp(X) {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const n of m.nodes()) { x0 = Math.min(x0, n.pos[0]); x1 = Math.max(x1, n.pos[0]); z0 = Math.min(z0, n.pos[1]); z1 = Math.max(z1, n.pos[1]); }
     if (x0 > x1) { setCam('district', -100, 3350, 0.082, o); return; }
+    if (lean.on && volume?.ready) { fit(m.nodes().map((n) => n.pos), o); return; }
     const M = {l: 78, r: 128, t: 104, b: 118}, k = Math.min((RECT.w - M.l - M.r) / (x1 - x0), (RECT.h - M.t - M.b) / (z1 - z0));
     setCam('district', (x0 + x1) / 2 + (M.r - M.l) / 2 / k, (z0 + z1) / 2 + (M.b - M.t) / 2 / k, k, o);
+  }
+  /** The same for the model: the camera that has these points inside what the controls leave free. */
+  function fit(pts, o = {}) {
+    const M = {l: 92, r: 150, t: 150, b: 104}, box = [RECT.x + M.l, RECT.y + M.t, RECT.x + RECT.w - M.r, RECT.y + RECT.h - M.b];
+    let cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length, k = 0.09;
+    for (let i = 0; i < 9; i++) {
+      volume.aim(cx, cz, k, 1);
+      const q = pts.map((p) => volume.px(...p)), x0 = Math.min(...q.map((p) => p[0])), x1 = Math.max(...q.map((p) => p[0])), y0 = Math.min(...q.map((p) => p[1])), y1 = Math.max(...q.map((p) => p[1]));
+      const c0 = volume.inv(RECT.x + RECT.w / 2, RECT.y + RECT.h / 2), c1 = volume.inv(RECT.x + RECT.w / 2 + (x0 + x1 - box[0] - box[2]) / 2, RECT.y + RECT.h / 2 + (y0 + y1 - box[1] - box[3]) / 2);
+      cx += (c1[0] - c0[0]) * 0.85; cz += (c1[1] - c0[1]) * 0.85;
+      k *= Math.min((box[2] - box[0]) / Math.max(1, x1 - x0), (box[3] - box[1]) / Math.max(1, y1 - y0)) ** 0.8;
+    }
+    setCam('district', cx, cz, k, o);
   }
   function openPlace(id, o = {}) {
     const me = here?.place === id ? here.local : null;
@@ -189,13 +207,17 @@ export function createMapApp(X) {
     } else if (Math.abs(cam.k / cam.kT - 1) > 0.002) {
       cam.k *= (cam.kT / cam.k) ** (1 - Math.exp(-dt * 16));
       if (Math.abs(cam.k / cam.kT - 1) < 0.004) cam.k = cam.kT;
-      if (cam.a) { cam.cx = cam.a.x - (cam.a.sx - RECT.x - RECT.w / 2) / cam.k; cam.cz = cam.a.z - (cam.a.sy - RECT.y - RECT.h / 2) / cam.k; }
+      if (cam.a && tilted()) { volume.aim(cam.cx, cam.cz, cam.k, lean.t); const q = volume.inv(cam.a.sx, cam.a.sy); cam.cx += cam.a.x - q[0]; cam.cz += cam.a.z - q[1]; } else if (cam.a) { cam.cx = cam.a.x - (cam.a.sx - RECT.x - RECT.w / 2) / cam.k; cam.cz = cam.a.z - (cam.a.sy - RECT.y - RECT.h / 2) / cam.k; }
       moving = true;
     } else if (cam.a) cam.a = null;
     if (cam.follow && !cam.pan && !drag && cam.base !== 'system') {
       const p = myPoint();
       if (p && Math.hypot(p[0] - cam.cx, p[1] - cam.cz) * cam.k > 3) { cam.cx = p[0]; cam.cz = p[1]; moving = true; }
     }
+    // The district leans over into its model, and lies flat again close to a place.
+    const want = lean.on && cam.base === 'district' && cam.kT < 0.62 && volume?.ready ? 1 : 0;
+    if (cam.base !== 'district') lean.t = 0; else if (lean.t !== want) { lean.t = Math.max(0, Math.min(1, lean.t + (want ? dt : -dt) / 0.55)); moving = true; }
+    if (g.t - lean.turned < 0.12) moving = true;
     if (cam.base === 'district') { cam.cx = Math.max(EXTENT.x0, Math.min(EXTENT.x1, cam.cx)); cam.cz = Math.max(EXTENT.z0, Math.min(EXTENT.z1, cam.cz)); }
     return moving;
   }
@@ -367,8 +389,14 @@ export function createMapApp(X) {
   function me(ui, p, head, r = 15) {
     const c = ui.ctx, [x, y] = view.px(p[0], p[1]);
     if (off(x, y, 20)) return;
-    const a = head ? Math.atan2(head[1], head[0]) : -Math.PI / 2;
-    if (head) {
+    let a = head ? Math.atan2(head[1], head[0]) : -Math.PI / 2;
+    if (head && tilted()) {
+      const far = (q) => view.px(p[0] + Math.cos(q) * 96 / view.k, p[1] + Math.sin(q) * 96 / view.k), h0 = a, tip2 = far(h0);
+      a = Math.atan2(tip2[1] - y, tip2[0] - x);
+      const cone = c.createRadialGradient(x, y, 6, x, y, 96);
+      cone.addColorStop(0, 'rgba(88,217,255,0.5)'); cone.addColorStop(1, 'rgba(88,217,255,0)');
+      c.fillStyle = cone; c.beginPath(); c.moveTo(x, y); for (let i = -3; i <= 3; i++) c.lineTo(...far(h0 + i * 0.2)); c.closePath(); c.fill();
+    } else if (head) {
       const cone = c.createRadialGradient(x, y, 6, x, y, 96);
       cone.addColorStop(0, 'rgba(88,217,255,0.42)'); cone.addColorStop(1, 'rgba(88,217,255,0)');
       c.fillStyle = cone; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 96, a - 0.62, a + 0.62); c.closePath(); c.fill();
@@ -498,15 +526,47 @@ export function createMapApp(X) {
       c.strokeStyle = C.route; c.lineWidth = 4; c.lineCap = 'round'; c.setLineDash([4, 12]); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.setLineDash([]);
     }
   }
+  /** What lies on the model's ground: the places' yards and the roads, each point at its height. */
+  function drawGround(ui) {
+    const c = ui.ctx, st = Math.max(1, Math.round(22 / (view.k * 8)));
+    for (const q of surface.spots()) {
+      c.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, [x, y] = view.px(q.x + Math.cos(a) * q.r, q.z + Math.sin(a) * q.r); if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+      c.fillStyle = 'rgba(88,217,255,0.07)'; c.fill(); c.strokeStyle = 'rgba(120,215,245,0.34)'; c.lineWidth = 1.6; c.stroke();
+    }
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const r of m.data.roads ?? []) {
+      if (!m.roadKnown(r)) continue;
+      const {w, color, dash} = surface.roadLook(r, view.k, layer), path = new Path2D();
+      let pen = false;
+      for (let i = 0; i < r.pts.length; i++) {
+        if (i % st && i !== r.pts.length - 1) continue;
+        const [x, y] = view.px(r.pts[i][0], r.pts[i][1]);
+        if (off(x, y, 260)) { pen = false; continue; }
+        if (pen) path.lineTo(x, y); else path.moveTo(x, y);
+        pen = true;
+      }
+      c.strokeStyle = 'rgba(3,10,14,0.72)'; c.lineWidth = w + 3.4; c.stroke(path);
+      c.strokeStyle = color; c.lineWidth = w; c.globalAlpha = 0.92;
+      if (dash) c.setLineDash([w * 2.2, w * 1.9]);
+      c.stroke(path); c.setLineDash([]); c.globalAlpha = 1;
+    }
+  }
   function drawSurface(ui) {
     const c = ui.ctx, s = scale(), t = g.t;
-    surface.drawStill(ui, view, {layer: s === 'district' ? layer : 'traffic', here: here.place, y: here.feet, level: here.place ? surface.levelOf(here.place, here.place, here.feet) : 0, settled: !cam.pan && Math.abs(cam.k / cam.kT - 1) < 0.003, known: (m.data.roads ?? []).filter(m.roadKnown).length});
+    if (tilted()) drawGround(ui); else surface.drawStill(ui, view, {layer: s === 'district' ? layer : 'traffic', here: here.place, y: here.feet, level: here.place ? surface.levelOf(here.place, here.place, here.feet) : 0, settled: !cam.pan && Math.abs(cam.k / cam.kT - 1) < 0.003, known: (m.data.roads ?? []).filter(m.roadKnown).length});
     const p = myPoint(), T0 = m.target;
     mineAt(p);
     const tp = T0 ? (cam.base === 'district' ? T0.xz : T0.place === cam.base && T0.pos ? [T0.pos[0], T0.pos[2]] : null) : null;
     drawRoute(c, p, tp);
     const hits = [];
-    items.forEach((it, i) => { const [x, y] = view.px(...pointOf(it)); if (!off(x, y)) hits.push([it, i, x, y]); });
+    // On the model a mark stands on a stem over its point.
+    const lift = tilted() && s === 'district' ? 46 * lean.t : 0;
+    items.forEach((it, i) => { const [x, y] = view.px(...pointOf(it)); if (!off(x, y)) hits.push([it, i, x, y - lift]); });
+    if (lift) for (const [it, i, x, y] of hits) {
+      const col = i === sel ? C.cyan : it.color, foot = y + lift;
+      c.strokeStyle = alpha(col, 0.85); c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x, foot); c.stroke();
+      c.beginPath(); c.ellipse(x, foot, 11, 11 * volume.squash, 0, 0, Math.PI * 2); c.fillStyle = alpha(col, 0.28); c.fill(); c.lineWidth = 2; c.stroke();
+    }
     if (s === 'district') {
       for (const [it, , x, y] of hits) { const r = it.kind === 'node' ? 26 : 20; occ.push([x - r, y - r, x + r, y + r]); }
       const quiet = (it) => layer === 'stock' && ware && it.kind === 'node' && !wareAt(it.node);
@@ -552,7 +612,8 @@ export function createMapApp(X) {
     }
     if (tp) {
       const [x, y] = view.px(...tp);
-      c.strokeStyle = C.route; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 31 + 3 * Math.sin(t * 4), 0, Math.PI * 2); c.stroke();
+      const r = 31 + 3 * Math.sin(t * 4);
+      c.strokeStyle = C.route; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y, r, tilted() ? r * volume.squash : r, 0, 0, Math.PI * 2); c.stroke();
     }
     if (pin && cam.base === 'district') { const [x, y] = view.px(...pin.at); if (!off(x, y)) { c.strokeStyle = C.amber; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 34, 0, Math.PI * 2); c.stroke(); } }
     if (p) me(ui, p, cam.base === 'district' ? here.head : here.lhead);
@@ -657,6 +718,19 @@ export function createMapApp(X) {
       ui.rect(bx, y, 48, 48, hv ? '#123b49' : GLASS, 9); ui.frame(bx, y, 48, 48, C.line, 1.5, 9);
       icon(ui.ctx, ic, bx + 24, y + 24, 28, ic === 'me' || hv ? C.cyan : C.soft, 2.2);
     });
+    if (s === 'district' && volume) {
+      // The model or the flat map; the needle shows north and turns the model back to it.
+      const y = RECT.y + 184, on = lean.on, hv = ui.hot({id: 'zoom:lean', x: bx, y, w: 48, h: 48, onPress: () => { lean.on = !lean.on; X.sfx('select'); X.dirty(); }, hint: on ? 'плоская карта' : 'объёмная карта'});
+      ui.rect(bx, y, 48, 48, on ? '#123b49' : hv ? '#10242d' : GLASS, 9); ui.frame(bx, y, 48, 48, on || hv ? C.cyanLine : C.line, 1.5, 9);
+      ui.text('3D', bx + 24, y + 34, T.xs, on ? C.cyan : C.soft, {align: 'center', weight: 700});
+      if (tilted()) {
+        const ny = y + 56, hn = ui.hot({id: 'zoom:north', x: bx, y: ny, w: 48, h: 48, onPress: () => { volume.cam.yaw = 0; lean.turned = g.t; X.sfx('select'); X.dirty(); }, hint: 'север вверх'}), c = ui.ctx;
+        ui.rect(bx, ny, 48, 48, hn ? '#10242d' : GLASS, 9); ui.frame(bx, ny, 48, 48, hn ? C.cyanLine : C.line, 1.5, 9);
+        c.save(); c.translate(bx + 24, ny + 24); c.rotate(volume.yaw);
+        c.fillStyle = C.red; c.beginPath(); c.moveTo(0, -17); c.lineTo(7, 0); c.lineTo(-7, 0); c.closePath(); c.fill();
+        c.fillStyle = C.soft; c.beginPath(); c.moveTo(0, 17); c.lineTo(7, 0); c.lineTo(-7, 0); c.closePath(); c.fill(); c.restore();
+      }
+    }
     if (s === 'district') {
       let x = RECT.x + 16;
       const y = RECT.y + RECT.h - 64;
@@ -687,7 +761,7 @@ export function createMapApp(X) {
         DANGER.forEach((col, i) => { ui.rect(lx + 16, ly + 20 + i * 36, 34, 7, col, 3); ui.text(DANGER_WORD[i], lx + 62, ly + 33 + i * 36, T.xs, C.soft, {weight: 500, max: 220}); });
       }
     }
-    if (s !== 'system') {
+    if (s !== 'system' && !tilted()) {
       const L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * view.k > 92) ?? 5000, w = L * view.k;
       const x1 = RECT.x + RECT.w - 26, y = RECT.y + RECT.h - 24;
       ui.rect(x1 - w - 14, y - 44, w + 28, 56, GLASS, 9);
@@ -879,13 +953,16 @@ export function createMapApp(X) {
     if (cam.base === 'district' && relief && !relief.ready) relief.step(30);
     const c = ui.ctx;
     view.base = cam.base; view.cx = cam.cx; view.cz = cam.cz; view.k = cam.k;
+    if (tilted()) { volume.paint(); volume.aim(cam.cx, cam.cz, cam.k, lean.t); }
+    lean.drawn = tilted();
     // What lies over the map (the chips, the buttons, the strip, the layers, the scale) is taken for the labels.
     const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
-    occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + 188]];
+    occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + (sc === 'district' ? (tilted() ? 300 : 242) : 188)]];
     if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + (m.route?.choice && sc === 'district' ? 198 : 140)]);
     if (sc === 'district') occ.push([RECT.x, B1 - (layer === 'stock' ? 136 : 74), RECT.x + 800, B1]);
-    if (sc !== 'system') occ.push([R1 - 190, B1 - 62, R1, B1]);
+    if (sc !== 'system' && !tilted()) occ.push([R1 - 190, B1 - 62, R1, B1]);
     covers = occ.slice();
+    if (tilted()) c.clearRect(RECT.x, RECT.y, RECT.w, RECT.h); // the model is under the glass
     c.save(); c.beginPath(); c.rect(RECT.x, RECT.y, RECT.w, RECT.h); c.clip();
     ui.hot({id: 'map', ...RECT, onPress: () => { drag = {moved: 0}; }, hint: ''});
     if (cam.base === 'system') drawSystem(ui); else drawSurface(ui);
@@ -944,7 +1021,7 @@ export function createMapApp(X) {
     drag(dx, dy) {
       if (!drag) return false;
       drag.moved += Math.hypot(dx, dy);
-      if (drag.moved > 6) { cam.cx -= dx / cam.k; cam.cz -= dy / cam.k; cam.follow = false; cam.pan = null; cam.a = null; cam.kT = cam.k; X.dirty(); }
+      if (drag.moved > 6 && tilted()) { volume.turn(dx * 0.0042, dy * 0.0034); lean.turned = g.t; X.dirty(); } else if (drag.moved > 6) { cam.cx -= dx / cam.k; cam.cz -= dy / cam.k; cam.follow = false; cam.pan = null; cam.a = null; cam.kT = cam.k; X.dirty(); }
       return true;
     },
     release() { if (drag && drag.moved <= 6 && sel >= 0) { sel = -1; pin = null; X.dirty(); } drag = null; },
@@ -953,12 +1030,15 @@ export function createMapApp(X) {
       if (scale() === 'place' && cam.base === 'district') { setScale('district'); return true; }
       return false;
     },
-    hints: () => (scale() === 'system' ? 'E — цель прыжка · колесо — масштаб' : 'E — вести · колесо — масштаб · F — где я'),
+    hints: () => (scale() === 'system' ? 'E — цель прыжка · колесо — масштаб' : tilted() ? 'колесо — масштаб · держать и вести — повернуть · F — где я' : 'E — вести · колесо — масштаб · F — где я'),
+    /** The model under the glass follows what is drawn on it; k: how far the panel is up, 0 when another page is open. */
+    stage(k) { volume?.show(k > 0 && lean.drawn ? k : 0); },
     // ---- for the shell (nav.mjs), the checks and the other apps
     get items() { refresh(); return items; }, get sel() { return sel; }, set sel(i) { sel = i; },
     mini, lead, setTarget, clearTarget, route, show, setScale, scale, zoom, enter, cam, view, surface, relief, system, look, centre, choose, openHere,
     get here() { return here ?? look(); }, get layer() { return layer; }, set layer(v) { layer = v; X.dirty(); },
     get ware() { return ware; }, set ware(v) { ware = v; X.dirty(); },
+    get lean() { return lean.on; }, set lean(v) { lean.on = !!v; X.dirty(); }, volume,
     get filter() { return filter; }, set filter(v) { filter = v; refresh(true); X.dirty(); },
     rect: RECT,
   };
