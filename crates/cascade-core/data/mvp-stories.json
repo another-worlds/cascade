@@ -31,7 +31,7 @@
       "minutes": 25, "reward": {"credits": 60, "from": "n:camp", "rep": {"free": 40, "pereval": 20}},
       "steps": [
         {"id": "take", "text": "Взять бур и вездеход у старателей", "when": {"key": "take:forge"}, "target": {"place": "camp", "terminal": "camp_jobs"}},
-        {"id": "mine", "text": "Добыть четыре куска титановой руды", "when": {"key": "chunks_ready"}, "target": {"place": "camp", "spot": "face_1"},
+        {"id": "mine", "text": "Добыть четыре куска титановой руды", "when": {"key": "chunks_ready"}, "target": {"place": "camp", "spot": "face_5"},
           "say": {"who": "Старшая лагеря", "text": "Бур держите в зелёном, жила любит терпение. Четыре куска хватит на ствол."}},
         {"id": "ride", "text": "Доехать до литейной «Горн»", "when": {"near": {"node": "smelter", "r": 130}}, "target": {"place": "smelter", "spot": "smelter_2"}},
         {"id": "melt", "text": "Переплавить свою руду в слитки", "when": {"key": "own_melt"}, "target": {"place": "smelter", "spot": "smelter_2"}},
