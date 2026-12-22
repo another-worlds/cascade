@@ -50,7 +50,7 @@ const only = arg('only') ? String(arg('only')).split(',') : null;
 
 /** The ground lies this much under a place's floors (y = 0), so that it never shows through them. */
 const SINK = 0.06;
-const ORDER = ['settlement', 'hub', 'icework', 'smelter', 'works', 'farm', 'outpost', 'camp', 'garrison', 'prison', 'raiders', 'hostel', 'garage', 'relay'];
+const ORDER = ['settlement', 'hub', 'icework', 'smelter', 'works', 'farm', 'outpost', 'camp', 'garrison', 'prison', 'raiders', 'hostel', 'garage', 'relay', 'stash'];
 
 // ----- the natural ground
 let ground = null;
