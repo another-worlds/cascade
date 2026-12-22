@@ -169,6 +169,7 @@ function onPress(code) {
     if (g.pose) { region?.press(code); return; }
     if (code === 'KeyE' && game.act()) return;
     if (region?.press(code)) return;
+    if (code === 'KeyC') { g.crouch = !g.crouch; return; }
     work.press(code);
     return;
   }

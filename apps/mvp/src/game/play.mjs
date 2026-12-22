@@ -373,7 +373,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (g.anim) stepAnim(dt);
     else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
     else if (!g.seated) {
-      const intent = ext.walk ?? (g.menuOpen ? {} : walkIntent());
+      const intent = ext.walk ?? (g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
+      if (g.crouch && (intent.jump || intent.run)) g.crouch = false;
       const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
       const p0 = body.pos.slice();
       stepBody(body, dt, intent, env);
@@ -416,7 +417,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   function walkIntent() {
     const k = g.keys;
     const ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
-    return {fwd: ax('KeyW', 'KeyS'), right: ax('KeyD', 'KeyA'), run: k.has('ShiftLeft') || k.has('ShiftRight'), jump: k.has('Space')};
+    return {fwd: ax('KeyW', 'KeyS'), right: ax('KeyD', 'KeyA'), run: k.has('ShiftLeft') || k.has('ShiftRight'), jump: k.has('Space'), crouch: !!g.crouch && !k.has('Space')};
   }
 
   /** Height of the gear over the nearest pad (within 60 m sideways) or the ground. */
