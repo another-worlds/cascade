@@ -3,6 +3,7 @@
 // places.mjs's buildPlace, {group, colliders, anchors, update, dispose}.
 import * as THREE from 'three';
 import {std, glow, C, Batch, consoleAt, kioskAt, mergeStatic, signTexture, wallDecal} from '../places.mjs';
+import {LOOKS2, buildLook2} from './look2.mjs';
 
 const LISTS = ['solids', 'floors', 'terminals', 'pads', 'rooms', 'decor'];
 /**
@@ -25,6 +26,7 @@ export function buildAnyPlace(id, P, buildPlace) {
 }
 
 export function buildRegionPlace(id, P) {
+  if (LOOKS2[id]) return buildLook2(id, P);
   const group = new THREE.Group();
   group.name = `place:${id}`;
   const detail = new THREE.Group();
