@@ -1035,9 +1035,28 @@ impl World {
         Ok((node, id.to_string(), price))
     }
 
+    /// A dry tap answers with a dry sound: `{dry: true}`, and that is a fact.
+    fn tap_dry(&mut self, a: &Value) -> Option<Value> {
+        let place = a["place"].as_str()?.to_string();
+        let id = a["spot"].as_str()?.to_string();
+        let p = self.actor_pos(a).ok()?;
+        let (s, at) = self.spot(&place, &id)?;
+        if s["kind"].as_str() != Some("tap") || dist(at, p) > REACH {
+            return None;
+        }
+        self.node_of_place(&place)?;
+        let reason = self.tap_runs(&place).err()?;
+        self.fact("tap_dry", json!({"place": place, "tap": id}));
+        self.story_done("tap_dry");
+        Some(json!({"dry": true, "text": reason}))
+    }
+
     /// `thing_fill {place, spot, thing?}`: hold it under a running tap: the
     /// water that ran since the last call goes in.
     fn a_thing_fill(&mut self, a: &Value) -> Res<Value> {
+        if let Some(v) = self.tap_dry(a) {
+            return Ok(v);
+        }
         let (node, tap, price) = self.tap_of(a)?;
         let t = match a["thing"].as_str() {
             Some(id) => self
@@ -1070,12 +1089,16 @@ impl World {
         let full = t.ml + ml >= max;
         if full {
             self.fact("filled", json!({"thing": t.id, "tap": tap, "ml": max}));
+            self.story_done("tap_runs");
         }
         Ok(json!({"thing": t.id, "ml": t.ml + ml, "max": max, "full": full}))
     }
 
     /// `person_sip {place, spot}`: drink from the tap.
     fn a_person_sip(&mut self, a: &Value) -> Res<Value> {
+        if let Some(v) = self.tap_dry(a) {
+            return Ok(v);
+        }
         let (node, tap, price) = self.tap_of(a)?;
         if self.region.person.water > 99.0 {
             return Err("пить не хочется".into());
@@ -1090,6 +1113,7 @@ impl World {
         p.water = (p.water + sip as f64 / per as f64).min(100.0);
         let water = p.water;
         self.fact("drink", json!({"tap": tap, "ml": sip, "water": water}));
+        self.story_done("tap_runs");
         Ok(json!({"water": water, "ml": sip}))
     }
 
@@ -1247,6 +1271,7 @@ impl World {
             return None;
         }
         self.region.person.water = 18.0;
+        let _ = self.story_begin("water");
         Some(Ok(json!({"place": "hostel", "bed": "hostel_bed_1"})))
     }
 
