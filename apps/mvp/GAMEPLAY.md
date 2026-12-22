@@ -294,6 +294,11 @@ core's answers for every page, `apps/*` the eight pages, `map/*` relief, plans,
 routes, `holo.mjs` figures of light over the glass, `ui/panel.mjs` the shared
 canvas kit. It only reads the core and sends acts with `wrist: true`.
 
+From afar the map of the district is a model: `map/volume.mjs` draws the ground
+and the buildings under the panel's canvas with the flat map's own camera, the
+canvas keeps roads, marks and names. The left button held turns it, the right
+one held slides it, close to a place it lies down into the plan.
+
 | For other parts (`devices.wrist`) | |
 | --- | --- |
 | `route` | `{to, pts: [[x, z], …], len, eta, danger, off}` along the roads, or null |
@@ -305,6 +310,7 @@ canvas kit. It only reads the core and sends acts with `wrist: true`.
 
 `tools/wrist-check.mjs` presses through it as a player does and measures every
 text of every page: at least 22 px, contrast 4.5, nothing outside its field.
+With `--node` it runs without a browser: the presses and the drawing only.
 
 ## Stories
 
