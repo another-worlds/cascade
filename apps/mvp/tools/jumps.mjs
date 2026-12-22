@@ -12,8 +12,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {existsSync} from 'node:fs';
+import {launchBrowser} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -25,9 +24,6 @@ if (!build || !outDir) { console.error('usage: node tools/jumps.mjs BUILD_DIR OU
 const SHOTS = opt.shots !== '0';
 const FRAMES = Number(opt.frames ?? 4);
 const only = opt.only ? new Set(String(opt.only).split(',')) : null;
-const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
-const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -40,7 +36,7 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await chromium.launch({executablePath: chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-gl=angle']});
+const browser = await launchBrowser();
 const report = {started: new Date().toISOString(), entries: [], errors: []};
 const t0 = Date.now();
 

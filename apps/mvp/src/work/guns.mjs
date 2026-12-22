@@ -100,7 +100,7 @@ export function createGuns(W) {
   }
   let nextTry = 0;
   function tryFire() {
-    const P = W.pirates.P;
+    const P = W.pirates;
     const gs = P.guns;
     const now = game.ship.t;
     if (gs && now + 1e-6 < gs.next_shot) return null;
@@ -121,7 +121,7 @@ export function createGuns(W) {
       const d = f.data ?? {};
       if (f.kind === 'pirate_hit') {
         G.hits++;
-        const p = W.pirates.P.list.find((x) => x.id === d.pirate);
+        const p = W.pirates.list.find((x) => x.id === d.pirate);
         if (p) {
           if (d.part === 'shield') { shieldK = 1; shieldAt = p.pos.slice(); }
           else burst(add(p.pos, [(Math.random() - 0.5) * 8, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 8]), new THREE.Color(1, 0.6, 0.25), 14, 0.5);
@@ -143,7 +143,7 @@ export function createGuns(W) {
     // Bolts of the guns: from the core (core time → page time).
     const coreT = game.ship.t;
     const seen = new Set();
-    for (const b of W.pirates.P.guns?.bolts ?? []) {
+    for (const b of W.pirates.guns?.bolts ?? []) {
       seen.add(b.id);
       let m = bolts.get(b.id);
       if (!m) { m = new THREE.Mesh(boltGeo, boltMat); fx.add(m); bolts.set(b.id, m); }
@@ -157,7 +157,7 @@ export function createGuns(W) {
     for (const [id, m] of bolts) if (!seen.has(id)) { fx.remove(m); bolts.delete(id); }
     // The shield's flash.
     shieldK = Math.max(0, shieldK - 1 / 60 * 4);
-    const p0 = W.pirates.P.list.find((x) => !['idle', 'destroyed'].includes(x.state));
+    const p0 = W.pirates.list.find((x) => !['idle', 'destroyed'].includes(x.state));
     if (shieldK > 0 && p0) {
       shieldBubble.visible = true;
       shieldBubble.position.set(p0.pos[0] - camEye[0], p0.pos[1] - camEye[1], p0.pos[2] - camEye[2]);
@@ -202,7 +202,7 @@ export function createGuns(W) {
   }
 
   /** The guns' line for the right MFD's call panel. */
-  function energy() { return Math.round(W.pirates.P.guns?.energy ?? 100); }
+  function energy() { return Math.round(W.pirates.guns?.energy ?? 100); }
   void len;
   return {G, step, draw, tryFire, energy, explode};
 }

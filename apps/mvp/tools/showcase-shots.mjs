@@ -8,8 +8,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, mkdir, writeFile} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {existsSync} from 'node:fs';
+import {launchBrowser} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -18,9 +17,6 @@ const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) =>
   return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)];
 }));
 const only = opt.only ? new Set(String(opt.only).split(',')) : null;
-const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
-const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
 await mkdir(outDir, {recursive: true});
 const root = resolve(build);
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm'};
@@ -62,7 +58,7 @@ const SHOTS = [
   {name: '16-orbit', jump: 'orbit', setup: () => __mvp.advance(0.05)},
 ];
 
-const browser = await chromium.launch({executablePath: chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-gl=angle']});
+const browser = await launchBrowser();
 const report = [];
 try {
   const p = await browser.newPage({viewport: {width: 1920, height: 1080}});

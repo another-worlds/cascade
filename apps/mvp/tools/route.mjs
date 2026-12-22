@@ -19,9 +19,8 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {existsSync} from 'node:fs';
 import {leaveHome} from './home-walk.mjs';
+import {launchBrowser} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
@@ -31,12 +30,7 @@ const opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) =>
 }));
 if (!build || !outDir) { console.error('usage: node tools/route.mjs BUILD_DIR OUT_DIR'); process.exit(2); }
 const SHOTS = opt.shots !== '0';
-// Playwright: $PLAYWRIGHT, the cloud's copy, or the package installed next to
-// the app (npm install --no-save playwright). Chromium: $CHROME, the cloud's
-// binary, or Playwright's own (npx playwright install chromium).
-const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
-const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
+// The browser (Playwright, Chromium, the card or software): tools/browser.mjs.
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -49,7 +43,7 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await chromium.launch({executablePath: chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-gl=angle']});
+const browser = await launchBrowser();
 
 const report = {started: new Date().toISOString(), steps: [], shots: [], checks: {}, pass: {}, errors: []};
 const t0 = Date.now();

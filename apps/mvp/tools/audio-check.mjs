@@ -15,8 +15,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {existsSync} from 'node:fs';
+import {launchBrowser} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outArg] = args.filter((a) => !a.startsWith('--'));
@@ -28,9 +27,6 @@ if (!build) { console.error('usage: node tools/audio-check.mjs BUILD_DIR [OUT_DI
 const outDir = outArg ?? '/tmp/snd';
 const only = opt.only ? new Set(String(opt.only).split(',')) : null;
 const RATE = Number(opt.rate ?? 32000);
-const pw = process.env.PLAYWRIGHT ?? '/home/claude/tools/node_modules/playwright/index.mjs';
-const chrome = process.env.CHROME ?? (existsSync('/tmp/chromium') ? '/tmp/chromium' : undefined);
-const {chromium} = existsSync(pw) ? await import(pathToFileURL(resolve(pw)).href) : await import('playwright');
 await mkdir(outDir, {recursive: true});
 
 const root = resolve(build);
@@ -81,7 +77,7 @@ const MOMENTS = [
     voices: ['laser'], any: ['warn', 'alarm']},
 ];
 
-const browser = await chromium.launch({executablePath: chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--use-gl=angle', '--autoplay-policy=no-user-gesture-required']});
+const browser = await launchBrowser(['--autoplay-policy=no-user-gesture-required']);
 const report = {moments: [], live: null, errors: []};
 let failed = 0;
 try {
