@@ -228,7 +228,7 @@ export function placeMaterial(kind = 'solid', atlas = null) {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + FRAG_NORMAL)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * rgGlow;')
         .replace('#include <lights_fragment_begin>', lights)
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vLit.a; reflectedLight.indirectSpecular *= vLit.a;');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vLit.a;\n  // The page mirrors one studio with a big lamp for everything: in a room only metal may show it, or a white pool lies on every floor.\n  reflectedLight.indirectSpecular *= vLit.a * mix(1.0, 0.2 + 0.8 * metalnessFactor, step(0.25, vIn));');
     };
     m.customProgramCacheKey = () => `region:${kind}:${atlas ? 1 : 0}`;
     return m;
