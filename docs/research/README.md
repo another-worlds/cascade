@@ -54,6 +54,7 @@ tech (техника), process (процесс).
 
 | ID | Document | What it answers | Domain |
 | --- | --- | --- | --- |
+| ПВ-048 | [2026-12-22-city-without-ground.md](2026-12-22-city-without-ground.md) | How Star Citizen makes a city without a ground level: one huge form, a rift, blank walls, squares indoors, trains and lifts; and a station ring with a city inside (Alex has not read it) | look (also play) |
 | ПВ-046 | [2026-12-22-what-holds-for-the-mvp.md](2026-12-22-what-holds-for-the-mvp.md) | **Start here for an MVP brief.** One table «work → what we take → what we do not take» from ПВ-001 to ПВ-039, five conflicts between reviews settled, what is outdated for the MVP (Alex has not read it) | play (also look, tech) |
 | ПВ-039 | [2026-12-20-sc-professions.md](2026-12-20-sc-professions.md) | The MVP professions in Star Citizen's live format (Alpha 5.0, 18 Dec 2026): hauling, mining, refining, crafting, repair, interdiction, law, death; corrections to ПВ-020 and ПВ-037 (Alex has not read it) | play (also interface) |
 | ПВ-038 | [2026-12-20-planet-rendering.md](2026-12-20-planet-rendering.md) | A beautiful but light planet, moon, belt and station in the browser, and how trees and the city turn into the view from orbit (Alex has not read it) | tech (also look, play) |
@@ -101,16 +102,16 @@ copied from the Claude project is one file: an English header (ID, domain,
 one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-047: ПВ-040 to ПВ-045 are
-taken by the open pull requests #119 to #124.
+[images/](images/README.md). Next free ID: ПВ-049: ПВ-040 to ПВ-045 are
+taken by the open pull requests #119 to #124, ПВ-047 by #132.
 
 ## By domain
 
 | Domain | Reviews |
 | --- | --- |
 | vision (видение) | 003, 011, 016; also 029, 032, 035, 036 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 046; also 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038 |
-| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038, 046 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039, 046; also 048, 009, 011, 023, 028, 030, 031, 032, 035, 036, 037, 038 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 037, 048; also 004, 006, 020, 021, 022, 027, 029, 033, 034, 038, 046 |
 | interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039 |
 | tech (техника) | 002, 038; also 012, 034, 037, 046 |
 | process (процесс) | 001, 005, 013, 015, 017, 018, 035, 036; also 024 |
