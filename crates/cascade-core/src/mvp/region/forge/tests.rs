@@ -104,6 +104,12 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
     let (m0, g0) = (money(&w), matter(&w));
     w.forge_give(2);
     let given = 12_000;
+    // Bought parts cost what the works' stock asks for their goods now.
+    let live = |w: &World, good: &str, price: i64| {
+        let base = w.region.data.goods[good].base;
+        (price * w.net_price("works", good) + base / 2) / base
+    };
+    let dear = live(&w, "parts", 24) + live(&w, "cells", 20) + live(&w, "parts", 16);
 
     let r = act(
         &mut w,
@@ -112,7 +118,7 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
     );
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(r["phase"], "load");
-    assert_eq!(r["paid"], 24 + 20 + 16);
+    assert_eq!(r["paid"], dear);
     assert_eq!(matter(&w), g0 + given);
     // The machine does not start half empty.
     let r = act(&mut w, eye, json!({"kind": "forge_start"}));
