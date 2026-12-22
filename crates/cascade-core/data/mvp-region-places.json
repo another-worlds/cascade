@@ -51,6 +51,10 @@
       {"kind":"sign","text":"2","pos":[-110.9,0.02,595.6],"facing":[0,0,1],"w":2,"h":2,"ground":true,"r":1},
       {"kind":"fillarm","id":"loader_2","pos":[-111,5,583],"side":-1,"r":1},
       {"kind":"pipes","id":"yard_pipes","runs":[[[-140,0.4,571],[-140,0.4,574],[-116.5,0.4,574],[-116.5,0.4,582.6]]],"rad":0.12,"legs":false,"r":1},
+      {"kind":"zone","min":[-148,600],"max":[-128.7,601.8],"fill":3103296,"line":0.12,"r":1},
+      {"kind":"zone","min":[-134.6,574.9],"max":[-128.9,581.8],"text":"ГРУЗ","yaw":0,"h":0.8,"r":1},
+      {"kind":"zone","min":[-99,572],"max":[-93,585],"text":"СТОЯНКА","yaw":0,"h":0.9,"r":1},
+      {"kind":"zone","min":[-94,612],"max":[-80,616],"line":0,"text":"ГРУЗОВОЙ ДВОР","yaw":0,"h":1.5,"ink":"#dfe3e6","r":1},
       {"kind":"mast","id":"yard_mast_-131","pos":[-131,0,603],"h":5.6,"heads":1,"yaw":180,"r":1},
       {"kind":"mast","id":"yard_mast_-104","pos":[-104,0,572],"h":5.6,"heads":1,"yaw":180,"r":1},
       {"kind":"mast","id":"yard_mast_-90","pos":[-90,0,606],"h":5.6,"heads":1,"yaw":180,"r":1},
@@ -58,7 +62,7 @@
     ],
     "paved": [
       [-150,546,-76,622],
-      [-102,622,-76,640]
+      [-102,615,-76,640]
     ],
     "lanes": [
       {"w":9.4,"pts":[[0,760],[-87.6,634.4]]},
@@ -235,9 +239,9 @@
       {"id":"hub_s8","kind":"server","min":[-62.4,4.4,-26],"max":[-61.5,6.5,-23],"style":"cabinet"},
       {"id":"belt_in","kind":"belt","min":[5.3,0,-31.6],"max":[6.7,0.9,-9.2],"style":"belt","dir":"N"},
       {"id":"belt_turn","kind":"belt","min":[4.4,0,-34.8],"max":[7.6,0.9,-31.6],"style":"turntable"},
-      {"id":"belt_a","kind":"belt","min":[-16,0,-33.9],"max":[4.4,0.9,-32.5],"style":"belt","dir":"W","mark":"А"},
-      {"id":"belt_b","kind":"belt","min":[5.3,0,-54],"max":[6.7,0.9,-34.8],"style":"belt","dir":"N","mark":"Б"},
-      {"id":"belt_c","kind":"belt","min":[7.6,0,-33.9],"max":[17,0.9,-32.5],"style":"belt","dir":"E","mark":"В"},
+      {"id":"belt_a","kind":"belt","min":[-16,0,-33.9],"max":[4.4,0.9,-32.5],"style":"belt","dir":"W"},
+      {"id":"belt_b","kind":"belt","min":[5.3,0,-54],"max":[6.7,0.9,-34.8],"style":"belt","dir":"N"},
+      {"id":"belt_c","kind":"belt","min":[7.6,0,-33.9],"max":[17,0.9,-32.5],"style":"belt","dir":"E"},
       {"id":"sorter_console","kind":"console","min":[2.3,0,-31.3],"max":[3.9,1,-30.7],"style":"desk","yaw":180},
       {"id":"hub_wrong_top","kind":"table","min":[-1.8,0,-29.8],"max":[0.6,0.8,-28.6],"style":"steel"},
       {"id":"out_a_1_1","kind":"crate","min":[-21.6,0,-36.6],"max":[-20.4,1.22,-35.4],"style":"crate","good":"ice","n":1},
@@ -565,6 +569,7 @@
       {"kind":"guide","pts":[[-55.1,-9.6],[-55.1,-15],[-48.6,-15]],"c":4169680,"text":"СКЛАД","at":[-50.2,-14.4],"yaw":0},
       {"kind":"guide","pts":[[-55.7,-9.6],[-55.7,-15],[-61.4,-15]],"c":5221994,"text":"РАЗДЕВАЛКА","at":[-60,-14.4],"yaw":0},
       {"kind":"hang","pos":[-59,2.95,-39.9],"w":6,"h":0.62,"along":"x","text":"РАЗДАЧА"},
+      {"kind":"zone","min":[-72.4,-38.2],"max":[-52.2,-25.4],"fill":10122832,"planks":true,"line":0.07,"c":15234346},
       {"kind":"stairs","id":"control_stairs","at":[-46.3,0,-27.24],"side":"N","rise":4.4,"n":26,"run":0.36,"w":1.8},
       {"kind":"slide","id":"slide_1","x":-31.5,"z":[-9,-13.3],"y":[4.1,0.8],"w":1.4,"n":1,"good":"ore_ti"},
       {"kind":"slide","id":"slide_2","x":-22.5,"z":[-9,-13.3],"y":[4.1,0.8],"w":1.4,"n":2,"good":"parts"},
@@ -579,7 +584,7 @@
       {"kind":"zone","min":[-17,-27.4],"max":[-10,-18.4],"text":"ДОК 3","yaw":0},
       {"kind":"zone","min":[-8,-27.4],"max":[-1,-18.4],"text":"ДОК 4","yaw":0},
       {"kind":"zone","min":[-1.6,-37],"max":[9.6,-26],"text":"ПОСТ СОРТИРОВКИ","yaw":0,"h":0.8},
-      {"kind":"hang","pos":[4,6.2,-26.2],"w":9,"h":1.5,"along":"x","text":"СОРТИРОВКА","sub":"А — запад · Б — север · В — стеллажи"},
+      {"kind":"hang","pos":[4,6.2,-26.2],"w":9,"h":1.5,"along":"x","text":"СОРТИРОВКА","sub":"ярлык скажет, на какую ветку"},
       {"kind":"hang","pos":[-22.5,7.2,-17.4],"w":9,"h":1.5,"along":"x","text":"ДОКИ 1–4","sub":"приёмка и отправка"},
       {"kind":"hang","pos":[22,7.2,-17.4],"w":9,"h":1.5,"along":"x","text":"СТЕЛЛАЖИ С1–С6","sub":"проход по зелёной дорожке"},
       {"kind":"hang","pos":[-36,6.2,-62],"w":7,"h":1.4,"along":"x","text":"МЕЛКИЙ ГРУЗ","sub":"посылки · детали · припасы"},
@@ -623,10 +628,10 @@
     ],
     "paved": [
       [-84,-8,88,58],
-      [-32,58,70,108],
-      [-8,108,14,121.2],
-      [88,-72,140,48],
-      [-107,30,-84,38]
+      [-32,50,70,108],
+      [-14,100,20,121.2],
+      [81,-72,140,48],
+      [-107,30,-77,38]
     ]
   },
   "icework": {
@@ -848,9 +853,9 @@
     ],
     "paved": [
       [-70,-8,66,52],
-      [-24,52,40,60],
-      [-8,60,14,71.3],
-      [32,-34,46,-8],
+      [-24,45,40,60],
+      [-14,53,20,71.3],
+      [32,-41,46,-1],
       [-50,-72,50,-34]
     ]
   },
@@ -1123,8 +1128,8 @@
     ],
     "paved": [
       [-56,-6,74,66],
-      [-24,66,62,108],
-      [-8,108,14,121]
+      [-24,59,62,108],
+      [-14,101,20,121]
     ]
   },
   "works": {
@@ -1245,6 +1250,12 @@
       {"id":"works_diner2_2_seat","kind":"seat","min":[41.18,0,-26.36],"max":[41.62,0.46,-25.92],"style":"chair","yaw":180},
       {"id":"works_diner2_3_seat","kind":"seat","min":[40.38,0,-24.88],"max":[40.82,0.46,-24.44],"style":"chair","yaw":0},
       {"id":"works_diner2_4_seat","kind":"seat","min":[41.18,0,-24.88],"max":[41.62,0.46,-24.44],"style":"chair","yaw":0},
+      {"id":"crew_green_1","kind":"plants","min":[47,0,-27.4],"max":[47.9,0.75,-22.6],"style":"plants","crop":"herbs"},
+      {"id":"crew_green_2","kind":"plants","min":[47,0,-21.4],"max":[47.9,0.75,-17.4],"style":"plants","crop":"tomato"},
+      {"id":"works_desk_top","kind":"table","min":[56.8,0,-21.95],"max":[59.2,0.76,-20.85],"style":"desk"},
+      {"id":"works_desk_seat_seat","kind":"seat","min":[57.78,0,-20.42],"max":[58.22,0.46,-19.98],"style":"operator","yaw":0},
+      {"id":"works_sofa_1_seat","kind":"seat","min":[57.18,0,-14.42],"max":[57.62,0.46,-13.98],"style":"bench","yaw":180},
+      {"id":"works_sofa_2_seat","kind":"seat","min":[58.18,0,-14.42],"max":[58.62,0.46,-13.98],"style":"bench","yaw":180},
       {"id":"works_bed_1_bed","kind":"bed","min":[67.93,0,-16.22],"max":[68.88,0.55,-14.17],"style":"bed","yaw":0},
       {"id":"works_bed_2_bed","kind":"bed","min":[67.93,0,-20.42],"max":[68.88,0.55,-18.37],"style":"bed","yaw":0},
       {"id":"bunk_screen","kind":"screenwall","min":[64,0,-22.4],"max":[69,2.2,-22.2],"style":"partition"},
@@ -1361,6 +1372,10 @@
       {"id":"works_diner2_3","kind":"seat","pos":[40.6,0.46,-24.66],"yaw":0,"exit":[40.6,0,-23.91]},
       {"id":"works_diner2_4","kind":"seat","pos":[41.4,0.46,-24.66],"yaw":0,"exit":[41.4,0,-23.91]},
       {"id":"works_eater","kind":"npc","pos":[40.6,0,-19.26],"yaw":0,"pose":"sit","role":"токарь","name":"Свен Аар","seat":"works_diner1_3"},
+      {"id":"works_desk","kind":"table","pos":[58,0.76,-21.4],"size":[2.4,1.1],"things":[{"kind":"cup","at":[0.8,0.2]},{"kind":"tester","at":[-0.7,0.1]}]},
+      {"id":"works_desk_seat","kind":"seat","pos":[58,0.46,-20.2],"yaw":0,"exit":[58,0,-19.45]},
+      {"id":"works_sofa_1","kind":"seat","pos":[57.4,0.46,-14.2],"yaw":-180,"exit":[57.4,0,-13.45]},
+      {"id":"works_sofa_2","kind":"seat","pos":[58.4,0.46,-14.2],"yaw":-180,"exit":[58.4,0,-13.45]},
       {"id":"works_bed_1","kind":"bed","pos":[68.4,0.55,-15.2],"yaw":0,"exit":[67.45,0,-15.2]},
       {"id":"works_bed_2","kind":"bed","pos":[68.4,0.55,-19.4],"yaw":0,"exit":[67.45,0,-19.4]},
       {"id":"dock_1","kind":"dock","pos":[24,0,24],"yaw":-180,"path":[[2.3,69.3],[2.3,65.52],[2.64,62.67],[3.66,59.97],[5.28,57.6],[7.43,55.68],[9.97,54.33],[14.5,52.58],[19.03,50.82],[23.56,49.07],[28.09,47.31],[32.62,45.56],[37.15,43.8],[41.68,42.04],[46.21,40.29],[50.74,38.53],[55.27,36.78],[59.8,35.02],[64.33,33.27],[66.87,31.92],[69.02,30],[70.64,27.63],[71.66,24.93],[72,22.08],[72,18.05],[72,14.03],[72,10],[71.7,7.33],[70.81,4.79],[69.38,2.52],[67.48,0.62],[65.21,-0.81],[62.67,-1.7],[60,-2],[55.2,-2],[50.4,-2],[45.6,-2],[40.8,-2],[36,-2],[33.33,-1.7],[30.79,-0.81],[28.52,0.62],[26.62,2.52],[25.19,4.79],[24.3,7.33],[24,10],[24,14.67],[24,19.33],[24,24]],"out":[[24,24],[24,27.44],[24,30.88],[24,34.32],[23.75,36.74],[23.02,39.06],[21.84,41.19],[20.25,43.03],[18.32,44.52],[14.59,46.83],[10.85,49.15],[7.11,51.47],[3.38,53.78],[1.45,55.27],[-0.14,57.11],[-1.32,59.24],[-2.05,61.56],[-2.3,63.98],[-2.3,66.64],[-2.3,69.3]]},
@@ -1389,6 +1404,7 @@
       {"kind":"bridgecrane","id":"shop_crane","x":[-21,34],"z":[-60,-14],"y":9.6},
       {"kind":"floormark","min":[64,-48],"max":[69,-42],"color":"accent"},
       {"kind":"target","pos":[68.4,1.4,-58.2],"facing":"W","size":1.6},
+      {"kind":"zone","min":[37.2,-28],"max":[45,-17.2],"fill":9400400,"planks":true,"line":0.07,"c":14916127},
       {"kind":"loader","id":"loader_1","from":[24,7.2,-12],"to":[24,7.2,24],"pos":[24,7,19.6]},
       {"kind":"port","pos":[24,4.8,-12],"size":[2.6,2.2],"side":"S"},
       {"kind":"sign","text":"1","pos":[24,7.75,34.05],"facing":[0,0,1],"w":2.4,"h":1,"big":true},
@@ -1411,9 +1427,9 @@
     ],
     "paved": [
       [-22,-12,82,56],
-      [-8,56,40,61],
-      [-8,61,14,70.3],
-      [70,-40,84,-12]
+      [-8,49,40,61],
+      [-14,54,20,70.3],
+      [70,-40,84,-5]
     ]
   },
   "farm": {
@@ -1675,8 +1691,8 @@
     ],
     "paved": [
       [-32,-12,66,52],
-      [-8,52,44,61],
-      [-8,61,14,71]
+      [-8,45,44,61],
+      [-14,54,20,71]
     ]
   },
   "outpost": {
@@ -1743,7 +1759,7 @@
     ],
     "paved": [
       [30,36.5,76,101],
-      [38,33,51,36.5]
+      [38,33,51,43.5]
     ]
   },
   "camp": {
@@ -1807,6 +1823,13 @@
       {"id":"camp_tap_box","kind":"dispenser","min":[-6.74,0,-23.68],"max":[-6.4,1.55,-23.12],"style":"dispenser","yaw":90},
       {"id":"camp_shelf_rack","kind":"shelf","min":[-11.8,0,-25.6],"max":[-9.4,1.05,-25.1],"style":"shelf","yaw":180,"top":2},
       {"id":"camp_stove","kind":"counter","min":[-7.1,0,-22.3],"max":[-6.4,0.9,-19.7],"style":"stove"},
+      {"id":"mess_sofa","kind":"sofa","min":[-19.6,0,-22],"max":[-18.7,0.84,-19.4],"style":"sofa"},
+      {"id":"mess_low","kind":"table","min":[-17.95,0,-21.1],"max":[-17.25,0.42,-20.3],"style":"crate"},
+      {"id":"camp_supper_table_top","kind":"table","min":[-12.75,0,-19.85],"max":[-11.05,0.76,-18.95],"style":"table"},
+      {"id":"camp_supper_1_seat","kind":"seat","min":[-12.52,0,-20.41],"max":[-12.08,0.46,-19.97],"style":"chair","yaw":180},
+      {"id":"camp_supper_2_seat","kind":"seat","min":[-11.72,0,-20.41],"max":[-11.28,0.46,-19.97],"style":"chair","yaw":180},
+      {"id":"camp_supper_3_seat","kind":"seat","min":[-12.52,0,-18.83],"max":[-12.08,0.46,-18.39],"style":"chair","yaw":0},
+      {"id":"camp_supper_4_seat","kind":"seat","min":[-11.72,0,-18.83],"max":[-11.28,0.46,-18.39],"style":"chair","yaw":0},
       {"id":"tools_lock_porch_w1","kind":"porch","min":[6.35,0,-18],"max":[6.7,3.15,-15.45],"of":"tools_lock_porch","side":"S"},
       {"id":"tools_lock_porch_w2","kind":"porch","min":[9.3,0,-18],"max":[9.65,3.15,-15.45],"of":"tools_lock_porch","side":"S"},
       {"id":"tools_lock_porch_w4","kind":"porch","min":[6.7,0,-15.8],"max":[7.3,3.15,-15.45],"of":"tools_lock_porch","side":"S"},
@@ -1821,6 +1844,7 @@
       {"id":"pod_tools_w6","kind":"building","min":[7.3,2.3,-18.4],"max":[8.7,3.6,-18],"of":"pod_tools","style":"pod","tint":"grey"},
       {"id":"pod_tools_w7","kind":"building","min":[2.4,2.8,-27.6],"max":[13.6,3.6,-18.4],"of":"pod_tools","style":"pod","tint":"grey"},
       {"id":"camp_bench_top","kind":"table","min":[6.2,0,-27.35],"max":[9.8,0.9,-26.45],"style":"steel"},
+      {"id":"tools_stand","kind":"stand","min":[7.2,0,-23],"max":[8.8,1.5,-21.8],"style":"stand"},
       {"id":"camp_parts_rack","kind":"shelf","min":[13.1,0,-23.8],"max":[13.6,1.05,-21.4],"style":"shelf","yaw":90,"top":2},
       {"id":"heater","kind":"heater","min":[-5.5,0,-4.5],"max":[-4.5,1.1,-3.5],"style":"heater"},
       {"id":"fire_1_seat","kind":"seat","min":[-4.48,0,-1.94],"max":[-4.04,0.42,-1.5],"style":"crateseat","yaw":18},
@@ -1921,6 +1945,11 @@
       {"id":"camp_diner_4","kind":"seat","pos":[-14.6,0.46,-21.61],"yaw":0,"exit":[-14.6,0,-20.86]},
       {"id":"camp_tap","kind":"tap","pos":[-6.82,1.12,-23.4],"yaw":90,"price":1.6},
       {"id":"camp_shelf","kind":"shelf","pos":[-10.6,1.05,-25.35],"yaw":-180,"size":[2.4,0.5],"things":[{"kind":"bottle","at":[-0.8,0]},{"kind":"ration","at":[0,0]},{"kind":"air","at":[0.7,0]}],"name":"Припасы"},
+      {"id":"camp_supper_table","kind":"table","pos":[-11.9,0.76,-19.4],"size":[1.7,0.9],"things":[{"kind":"cup","at":[0.5,0.15]},{"kind":"cup","at":[-0.45,-0.1]}]},
+      {"id":"camp_supper_1","kind":"seat","pos":[-12.3,0.46,-20.19],"yaw":-180,"exit":[-12.3,0,-20.94]},
+      {"id":"camp_supper_2","kind":"seat","pos":[-11.5,0.46,-20.19],"yaw":-180,"exit":[-11.5,0,-20.94]},
+      {"id":"camp_supper_3","kind":"seat","pos":[-12.3,0.46,-18.61],"yaw":0,"exit":[-12.3,0,-17.86]},
+      {"id":"camp_supper_4","kind":"seat","pos":[-11.5,0.46,-18.61],"yaw":0,"exit":[-11.5,0,-17.86]},
       {"id":"camp_cook","kind":"npc","pos":[-7.75,0,-20.9],"yaw":-90,"pose":"work","role":"кашеварка","name":"Тётя Рут"},
       {"id":"camp_player","kind":"npc","pos":[-15.4,0,-23.19],"yaw":-180,"pose":"sit","role":"старатель","name":"Одноглазый Фин","seat":"camp_diner_1"},
       {"id":"camp_trader","kind":"npc","pos":[-16.6,0,-13.6],"yaw":160,"pose":"folded","role":"скупщик","name":"Сёмка Весы","suit":true},
@@ -2725,7 +2754,6 @@
       {"id":"prison_f18","min":[-28.2,-24],"max":[-25.8,-23.4],"y":-8,"sill":true},
       {"id":"prison_f19","min":[-27.7,16],"max":[-26.3,16.6],"y":-8,"sill":true},
       {"id":"prison_f20","min":[-27.7,20],"max":[-26.3,20.6],"y":-8,"sill":true},
-      {"id":"prison_f21","min":[-64,-40.6],"max":[-61,-37.6],"y":-8.4,"sill":true},
       {"id":"crawl_floor","min":[-61,-39.55],"max":[-46,-38.65],"y":-8,"in":"crawl"},
       {"id":"stairwell_room_floor","min":[12,-41],"max":[31,-38.6],"y":-8,"in":"stairwell_room"},
       {"id":"old_lock_floor","min":[-64,-36.8],"max":[-61,-34.4],"y":-13,"in":"old_lock"},
@@ -2738,16 +2766,16 @@
       {"id":"old_way_4_floor","min":[-61,28],"max":[-6.6,31],"y":-13,"in":"old_way_4"},
       {"id":"haulage_floor","min":[-6,22],"max":[21,38],"y":-13,"in":"haulage"},
       {"id":"foot_floor","min":[21,26],"max":[27.4,31],"y":-13,"in":"foot"},
-      {"id":"prison_f22","min":[-64,-40.6],"max":[-61,-37.4],"y":-13,"sill":true},
-      {"id":"prison_f23","min":[-63.1,-37.4],"max":[-61.9,-36.8],"y":-13,"sill":true},
-      {"id":"prison_f24","min":[-63.1,-34.4],"max":[-61.9,-34],"y":-13,"sill":true},
-      {"id":"prison_f25","min":[-6.6,28.8],"max":[-6,30.2],"y":-13,"sill":true},
-      {"id":"prison_f26","min":[24.6,15],"max":[27.4,26],"y":-13,"sill":true},
+      {"id":"prison_f21","min":[-64,-40.6],"max":[-61,-37.4],"y":-13,"sill":true},
+      {"id":"prison_f22","min":[-63.1,-37.4],"max":[-61.9,-36.8],"y":-13,"sill":true},
+      {"id":"prison_f23","min":[-63.1,-34.4],"max":[-61.9,-34],"y":-13,"sill":true},
+      {"id":"prison_f24","min":[-6.6,28.8],"max":[-6,30.2],"y":-13,"sill":true},
+      {"id":"prison_f25","min":[24.6,15],"max":[27.4,26],"y":-13,"sill":true},
       {"id":"office_floor","min":[21,-4],"max":[32,4.6],"y":-3.4,"in":"office"},
-      {"id":"prison_f27","min":[24.6,5.2],"max":[27.4,26],"y":-8.4,"sill":true},
-      {"id":"prison_f28","min":[25.2,4.6],"max":[26.8,5.2],"y":-3.4,"sill":true},
-      {"id":"prison_f29","min":[25,-5.2],"max":[27,-4],"y":-3.4,"sill":true},
-      {"id":"prison_f30","min":[24,-14.1],"max":[24.6,-12.7],"y":0,"sill":true},
+      {"id":"prison_f26","min":[24.6,5.2],"max":[27.4,26],"y":-8.4,"sill":true},
+      {"id":"prison_f27","min":[25.2,4.6],"max":[26.8,5.2],"y":-3.4,"sill":true},
+      {"id":"prison_f28","min":[25,-5.2],"max":[27,-4],"y":-3.4,"sill":true},
+      {"id":"prison_f29","min":[24,-14.1],"max":[24.6,-12.7],"y":0,"sill":true},
       {"id":"hut_steps_floor","min":[24.6,-12.4],"max":[27.4,-5.2],"y":-3.4,"in":"hut_steps"},
       {"id":"hut_floor","min":[24.6,-14.6],"max":[27.4,-12.4],"y":0,"in":"hut_room"}
     ],
@@ -3022,6 +3050,15 @@
       {"id":"raiders_tap_box","kind":"dispenser","min":[-43.2,0,-33.28],"max":[-42.86,1.55,-32.72],"style":"dispenser","yaw":-90},
       {"id":"raiders_locker_1_box","kind":"locker","min":[-29.5,0,-31.32],"max":[-28.9,2,-30.8],"style":"locker","yaw":0},
       {"id":"raiders_locker_2_box","kind":"locker","min":[-28.7,0,-31.32],"max":[-28.1,2,-30.8],"style":"locker","yaw":0},
+      {"id":"hold_engine","kind":"engine","min":[-16.2,0,-37.7],"max":[-14.6,2,-36.5],"style":"engine"},
+      {"id":"hold_map","kind":"table","min":[-20.6,0,-35.3],"max":[-18.8,0.86,-34.1],"style":"maptable"},
+      {"id":"hold_sofa","kind":"sofa","min":[-25.9,0,-31.9],"max":[-23.5,0.84,-31],"style":"sofa"},
+      {"id":"hold_drum","kind":"table","min":[-25.1,0,-33.2],"max":[-24.3,0.46,-32.6],"style":"drum"},
+      {"id":"hold_stack","kind":"crate","min":[-12.7,0,-32.7],"max":[-9.2,2.1,-31],"style":"stack"},
+      {"id":"den_kitchen","kind":"counter","min":[-43.2,0,-40],"max":[-42.55,0.92,-36.9],"style":"kitchen"},
+      {"id":"den_sofa","kind":"sofa","min":[-41.6,0,-31.9],"max":[-39,0.84,-31],"style":"sofa"},
+      {"id":"den_arms","kind":"cabinet","min":[-27.6,0,-34.7],"max":[-27,2,-32.6],"style":"cabinet"},
+      {"id":"den_bag","kind":"bag","min":[-28.75,0.5,-41.35],"max":[-28.25,1.9,-40.85],"style":"bag"},
       {"id":"rib_1_a","kind":"rib","min":[1.6,0,-45.5],"max":[2.4,7.5,-44.5],"style":"rib","side":-1},
       {"id":"rib_1_b","kind":"rib","min":[1.6,0,-31.5],"max":[2.4,7.5,-30.5],"style":"rib","side":1},
       {"id":"rib_2_a","kind":"rib","min":[8.6,0,-45.5],"max":[9.4,7.5,-44.5],"style":"rib","side":-1},
@@ -3270,8 +3307,8 @@
       {"id":"garage_tools","kind":"shelf","pos":[12.2,1.05,-8.7],"yaw":-180,"size":[3.4,0.6],"things":[{"kind":"wrench","at":[-1.2,0]},{"kind":"tester","at":[-0.5,0.05]},{"kind":"wrench","at":[0.2,0]},{"kind":"battery","at":[0.9,0]},{"kind":"battery","at":[1.3,0.05]}],"name":"Инструмент"},
       {"id":"garage_bench","kind":"table","pos":[12.6,0.9,-5.2],"size":[2.6,1],"things":[{"kind":"part","at":[-0.7,0.1]},{"kind":"cup","at":[0.9,0.2]}],"name":"Верстак"},
       {"id":"garage_seat","kind":"seat","pos":[12.6,0.46,-3.9],"yaw":0,"exit":[11.8,0,-3.1]},
-      {"id":"garage_master","kind":"npc","pos":[12.9,0,0.4],"yaw":120,"pose":"tablet","role":"хозяин гаража","name":"Гоша Колесо"},
-      {"id":"garage_fitter","kind":"npc","pos":[-5.6,0,-4.4],"yaw":90,"pose":"work","role":"механик","name":"Юля Таран"}
+      {"id":"garage_master","kind":"npc","pos":[12.9,0,0.4],"yaw":120,"pose":"tablet","role":"хозяин гаража","name":"Гоша Колесо","suit":true},
+      {"id":"garage_fitter","kind":"npc","pos":[-5.6,0,-4.4],"yaw":90,"pose":"work","role":"механик","name":"Юля Таран","suit":true}
     ],
     "decor": [
       {"kind":"sign","text":"ГАРАЖ «КОЛЕСО»","pos":[0,6.85,9.05],"facing":[0,0,1],"w":12,"h":0.75,"big":true},

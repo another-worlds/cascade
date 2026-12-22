@@ -11,6 +11,7 @@ const UP = 0.074;
 export function hostel(B, P) {
   const D = P.decor.find((d) => d.kind === 'building'), R = Object.fromEntries(P.rooms.map((r) => [r.id, r])), S = Object.fromEntries(P.spots.map((s) => [s.id, s]));
   const opens = D.opens;
+  B.steps = {bunks: 'wood', common: 'stone'}; B.rugs = [[-6.0, -1.02, -0.8, 0.33, 'carpet'], [1.25, 3.35, 2.55, 4.15, 'carpet']];
   B.sky = [0.30, 0.31, 0.33]; B.low = [0.16, 0.155, 0.15];
   B.haze = [0.16, 0.105, 0.06, 0.010];
 
@@ -24,6 +25,7 @@ export function hostel(B, P) {
   room(B, R.bunks, opens, {floor: ['wood', {color: [.33, .20, .105], rough: 0.42}], wall: ['pale', {tint: [.95, .89, .80]}], low: [['wood', {tint: 1.25}], 1.05], ceil: CEIL, grid: 0.28, floorGrid: 0.22, up: UP});
   B.fills.push({min: R.bunks.min, max: R.bunks.max, c: [0.185, 0.142, 0.098]}, {min: R.common.min, max: R.common.max, c: [0.20, 0.166, 0.125]});
   sleeping(B, P, S);
+  mobile(B, [S.hostel_bed_1.pos[0] + 0.02, 2.5, 3.44]);
   // ----- the common room
   B.part('common', {near: 34, grid: 0.25});
   room(B, R.common, opens, {floor: ['stone', {color: [.33, .29, .24], rough: 0.36}], wall: 'pale', low: [['teal', {tint: 1.35}], 1.0], ceil: CEIL, grid: 0.28, floorGrid: 0.22, up: UP});
@@ -121,6 +123,29 @@ function sleeping(B, P, S) {
   clock(B, [0.19, 2.42, -0.4 - 1.6], 90);
 }
 
+/** Over the first berth, where the player opens his eyes: a moon, a ship, a ring and a dome on threads, left by somebody's child; it turns slowly. */
+function mobile(B, c) {
+  B.part('mobile', {near: 16, grid: 0.3, spin: {c, axis: 'y', v: 0.21}});
+  const [x, y, z] = c, line = (a, b) => B.tube('linen', a, b, 0.0012, {n: 4, caps: false});
+  line([x, y, z], [x, 2.9, z]); B.ball('brass', [x, y, z], 0.011, {n: 10, rows: 6});
+  B.tube(WOOD, [x - 0.27, y + 0.012, z], [x + 0.27, y - 0.012, z], 0.0062, {n: 7}); B.tube(WOOD, [x, y - 0.006, z - 0.22], [x, y - 0.018, z + 0.22], 0.0062, {n: 7});
+  const hang = (dx, dz, len, fn, yaw = 0) => { const p = [x + dx, y - len, z + dz]; line([x + dx, y, z + dz], p); B.at(p, yaw, fn); };
+  hang(-0.26, 0, 0.20, () => { // the moon, with its seas
+    B.ball(['concrete', {tint: 1.5, rough: 0.9}], [0, -0.062, 0], 0.062, {n: 22, rows: 14});
+    for (const [a, e, r] of [[0.4, 0.3, 0.021], [1.5, -0.5, 0.027], [2.7, 0.2, 0.018], [3.9, -0.35, 0.024], [5.1, 0.45, 0.02], [0.9, -0.9, 0.022], [4.4, -1.0, 0.017]]) { const n = [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]; B.ball(['concrete', {tint: 0.8, rough: 0.95}], [n[0] * 0.0465, -0.062 + n[1] * 0.0465, n[2] * 0.0465], r, {n: 12, rows: 8}); }
+  });
+  hang(0.26, 0, 0.27, () => { // a small ship of tin
+    B.tube(['orange', {}], [-0.055, -0.02, 0], [0.04, -0.02, 0], 0.021, {n: 14}); B.tube(['white', {}], [0.04, -0.02, 0], [0.1, -0.024, 0], 0.021, {n: 14, r2: 0.004}); B.box(['white', {}], [-0.05, -0.024, -0.075], [0.005, -0.019, 0.075], {cut: 0.001}); for (const k of [-1, 1]) B.tube('dark', [-0.065, -0.022, k * 0.07], [0.0, -0.022, k * 0.07], 0.0095, {n: 10});
+    B.box(['orange', {}], [-0.055, 0, -0.002], [-0.02, 0.026, 0.002], {cut: 0.001}); B.box('dark', [0.03, -0.012, -0.012], [0.058, 0.001, 0.012], {cut: 0.004}); B.tube(['amber', {glow: 2}], [-0.058, -0.02, 0], [-0.0555, -0.02, 0], 0.013, {n: 12});
+  }, 24);
+  hang(0, 0.21, 0.13, () => { // a ring on spokes: the station
+    const N = 28, ring = Array.from({length: N + 1}, (_, i) => [Math.sin(i / N * 6.2832) * 0.075, -0.05, Math.cos(i / N * 6.2832) * 0.075]); B.sweep(['teal', {tint: 2.4}], ring, 0.011, {n: 9, caps: false}); for (let i = 0; i < 3; i++) { const a = i * 1.0472; B.tube('brass', [Math.sin(a) * 0.07, -0.05, Math.cos(a) * 0.07], [-Math.sin(a) * 0.07, -0.05, -Math.cos(a) * 0.07], 0.0028, {n: 6}); } B.ball('brass', [0, -0.05, 0], 0.016, {n: 12, rows: 8}); line([0, 0, 0], [0, -0.035, 0]);
+  });
+  hang(0, -0.21, 0.235, () => { // the dome with its lights
+    for (let k = 0; k < 4; k++) B.sweep('brass', Array.from({length: 13}, (_, i) => { const a = i / 12 * Math.PI, t = k * Math.PI / 4; return [Math.cos(a) * Math.cos(t) * 0.062, -0.055 + Math.sin(a) * 0.055, Math.cos(a) * Math.sin(t) * 0.062]; }), 0.0022, {n: 5, caps: false}); B.sweep('brass', Array.from({length: 25}, (_, i) => [Math.sin(i * 0.2618) * 0.051, -0.024, Math.cos(i * 0.2618) * 0.051]), 0.0018, {n: 5, caps: false}); B.tube(['wood', {tint: 1.4}], [0, -0.066, 0], [0, -0.055, 0], 0.067, {n: 22}); for (const [a, q, h] of [[0.3, 0.03, 0.02], [2.0, 0.028, 0.028], [3.6, 0.033, 0.016], [5.0, 0.02, 0.034]]) B.box(['warm', {glow: 1.6}], [Math.sin(a) * q - 0.007, -0.055, Math.cos(a) * q - 0.007], [Math.sin(a) * q + 0.007, -0.055 + h, Math.cos(a) * q + 0.007], {cut: 0.001});
+  });
+}
+
 function item(B, k, p, seed) {
   if (k === 'mug') return mug(B, p, [['orange', {tint: 0.9}], 'white', 'teal'][seed % 3], seed * 50);
   if (k === 'photo') { B.at(p, 14 - (seed % 3) * 14, () => { B.box('wood', [-0.06, 0, -0.008], [0.06, 0.16, 0.008], {cut: 0.003}); B.label('ph' + seed, [0, 0.08, 0.0085], [0, 0, 1], 0.1, 0.135, {draw: PICTURES.family, px: 700}); }); return; }
@@ -148,7 +173,7 @@ function common(B, P, S, R) {
   B.box('dark', [2.3, 0.9055, -5.02], [2.95, 0.907, -4.68], {cut: 0}); B.box('steel', [2.33, 0.86, -4.99], [2.92, 0.9072, -4.71], {cut: 0});
   B.pipe('steel', [[2.62, 0.9, -5.07], [2.62, 1.17, -5.07], [2.62, 1.17, -4.9], [2.62, 1.1, -4.88]], 0.012, {n: 9, bend: 0.05});
   B.box('black', [4.9, 0.905, -5.05], [5.5, 0.914, -4.65], {cut: 0.004}); for (const x of [5.05, 5.35]) { B.at([x, 0.9145, -4.85], 0, () => B.lathe(x < 5.1 ? ['heat', {glow: 0.7}] : 'graphite', [0, 0, 0], [[0.085, 0], [0.09, 0.001], [0.001, 0.0012]], {n: 20, two: true})); }
-  kettle(B, [5.06, 0.917, -4.86]);
+  kettle(B, [5.06, 0.917, -4.86]); B.steam([5.18, 1.05, -4.93], {h: 0.5, r: 0.17, n: 10, k: 0.13});
   B.at([5.36, 0.916, -4.85], 0, () => { B.lathe('graphite', [0, 0, 0], [[0.001, 0.002], [0.1, 0.002], [0.115, 0.02], [0.118, 0.12], [0.112, 0.12], [0.108, 0.02], [0.001, 0.014]], {n: 20}); B.sweep('graphite', [[0.115, 0.1, 0], [0.2, 0.115, 0.02], [0.28, 0.12, 0.04]], 0.01, {n: 7}); });
   for (const [x, m, y] of [[3.3, 'white', 0], [3.42, ['orange', {tint: 0.9}], 40], [3.36, 'teal', 200]]) mug(B, [x, 0.906, -4.95 + (y ? 0.09 : 0)], m, y);
   B.box(['wood', {tint: 1.1}], [3.9, 0.906, -5.0], [4.35, 0.926, -4.72], {cut: 0.004}); B.cushion(['cloth', {color: [.45, .26, .10]}], [4.08, 0.965, -4.87], [0.26, 0.09, 0.12], 8, {p: 3, n: 14, rows: 7}); B.box('steel', [4.25, 0.927, -4.95], [4.27, 0.93, -4.75], {cut: 0});
@@ -200,7 +225,8 @@ function bigPlant(B) { plant(B, [6.62, UP, 4.18], {h: 1.45, n: 22, r: 0.2, pot: 
 function outside(B, D, P, S) {
   const [x0, , z0] = D.min, [x1, y1, z1] = D.max;
   // A foot in shadow, corner posts, a cornice: the box stands on something and ends in something.
-  B.box('dark', [x0 - 0.06, 0, z0 - 0.06], [x1 + 0.06, 0.12, z1 + 0.06], {cut: 0.02, grid: 2});
+  // (A frame round the walls: a whole box would lie over the floor of the rooms.)
+  const q0 = S.front_door.pos[0]; for (const [a, b] of [[[x0 - 0.06, 0, z0 - 0.06], [x1 + 0.06, 0.12, z0 + 0.02]], [[x0 - 0.06, 0, z1 - 0.02], [q0 - 0.6, 0.12, z1 + 0.06]], [[q0 + 0.6, 0, z1 - 0.02], [x1 + 0.06, 0.12, z1 + 0.06]], [[x0 - 0.06, 0, z0], [x0 + 0.02, 0.12, z1]], [[x1 - 0.02, 0, z0], [x1 + 0.06, 0.12, z1]]]) B.box('dark', a, b, {cut: 0.02, grid: 2});
   for (const x of [x0, x1]) for (const z of [z0, z1]) B.box('wall', [x - 0.12, 0, z - 0.12], [x + 0.12, y1 + 0.12, z + 0.12], {cut: 0.05, grid: 1});
   B.box('dark', [x0 - 0.16, y1, z0 - 0.16], [x1 + 0.16, y1 + 0.1, z0 + 0.22], {cut: 0.03, grid: 1.5}); B.box('dark', [x0 - 0.16, y1, z1 - 0.22], [x1 + 0.16, y1 + 0.1, z1 + 0.16], {cut: 0.03, grid: 1.5});
   B.box('dark', [x0 - 0.16, y1, z0 + 0.22], [x0 + 0.22, y1 + 0.1, z1 - 0.22], {cut: 0.03, grid: 1.5}); B.box('dark', [x1 - 0.22, y1, z0 + 0.22], [x1 + 0.16, y1 + 0.1, z1 - 0.22], {cut: 0.03, grid: 1.5});

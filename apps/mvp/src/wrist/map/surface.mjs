@@ -148,17 +148,18 @@ export function createSurface({m, relief}) {
     c.restore();
   }
 
+  /** A road's line: its width in canvas units and its colour on a layer. */
+  const roadLook = (r, k, layerName) => ({w: (ROAD[r.class] ?? 3.6) * Math.min(1.5, Math.max(0.8, 0.62 + k * 1.6)), color: layerName === 'danger' ? DANGER[Math.min(3, r.danger ?? 0)] : r.class === 'main' ? '#c9d8df' : '#93a8b2', dash: r.class === 'track' || (layerName === 'danger' && r.danger >= 3)});
   function roadStyle(c, r, k, layerName) {
-    const w = (ROAD[r.class] ?? 3.6) * Math.min(1.5, Math.max(0.8, 0.62 + k * 1.6));
+    const {w, color: col, dash} = roadLook(r, k, layerName);
     const path = new Path2D();
     const st = Math.max(1, Math.floor(1.4 / (k * 8)));
     r.pts.forEach((p, i) => { if (i === 0) path.moveTo(p[0], p[1]); else if (i % st === 0 || i === r.pts.length - 1) path.lineTo(p[0], p[1]); });
     c.lineCap = 'round'; c.lineJoin = 'round';
     const real = Math.max(w / k, r.width ?? 7);
     c.strokeStyle = 'rgba(3,10,14,0.78)'; c.lineWidth = real + 3.6 / k; c.stroke(path);
-    const col = layerName === 'danger' ? DANGER[Math.min(3, r.danger ?? 0)] : r.class === 'main' ? '#c9d8df' : '#93a8b2';
     c.strokeStyle = r.class === 'track' ? alpha(col, 0.85) : col; c.lineWidth = real;
-    if (r.class === 'track' || (layerName === 'danger' && r.danger >= 3)) c.setLineDash([real * 2.2, real * 1.5]);
+    if (dash) c.setLineDash([real * 2.2, real * 1.5]);
     c.globalAlpha = layerName === 'danger' ? 0.95 : 0.86;
     c.stroke(path);
     c.setLineDash([]); c.globalAlpha = 1;
@@ -201,8 +202,29 @@ export function createSurface({m, relief}) {
     return layer;
   }
 
+  /** The places of the district that are on the map now: {id, x, z, r}. */
+  function spots() {
+    const out = [];
+    for (const [id, A] of inDistrict) { const n = m.node(id); if (!n || !n.hidden || m.nodeKnown(n)) out.push({id, x: A[4], z: A[5], r: places[id].flatten?.radius ?? places[id].radius ?? 150}); }
+    return out;
+  }
+  /** The big solids of the places as boxes on the district's plane, for the model (volume.mjs). */
+  function boxes() {
+    const out = [], no = new Set(['rock', 'ice', 'rockmass', 'rib', 'floor', 'curb', 'lining', 'service', 'thing', 'pipe', 'slag', 'rack', 'column']);
+    for (const [id, A] of inDistrict) {
+      if (m.node(id)?.hidden) continue; // a hidden place is not shown by its walls
+      for (const s of places[id].solids ?? []) {
+        const w = s.max[0] - s.min[0], h = s.max[1] - s.min[1], d = s.max[2] - s.min[2], tall = s.max[1] > 7 && s.min[1] < 3;
+        if (no.has(s.kind) || s.min[1] < -1 || w > 400 || d > 400 || !((w >= 3 && d >= 3 && h >= 1.6) || tall)) continue;
+        const [x, z] = toBase(id, 'district', (s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2);
+        out.push({x, z, y: Math.max(0, s.min[1]), w: Math.max(w, 2.4), h, d: Math.max(d, 2.4), yaw: Math.atan2(A[1], A[0]), at: [A[4], A[5]]});
+      }
+    }
+    return out;
+  }
+
   return {
-    isDistrict, toBase, levelOf, plan,
+    isDistrict, toBase, levelOf, plan, roadLook, spots, boxes,
     /** The still layer onto the panel. */
     drawStill(ui, view, o) {
       const L = still(view, o), c = ui.ctx, r = view.k / L.k, {rect} = view;

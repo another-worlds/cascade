@@ -11,7 +11,7 @@ export function build() {
   // from the field to the road without a step (0.7 m at 640 m before).
   P.extra = (base) => ({flatten: {...base.flatten, height: Math.round((base.ground - 0.06) * 1000) / 1000, plane: true}});
   P.spot('gate', 'gate', [0, 0, 760], {yaw: 34});
-  P.pave([-150, 546, -76, 622], [-102, 622, -76, 640]); P.lane(9.4, [[0, 760], [-87.6, 634.4]]); P.lane(12, [[0, 640], [0, 760]]);
+  P.pave([-150, 546, -76, 622], [-102, 615, -76, 640]); P.lane(9.4, [[0, 760], [-87.6, 634.4]]); P.lane(12, [[0, 640], [0, 760]]);
   for (const [i, x] of [-122, -111].entries()) {
     const way = roundPath([[1.9, 758.7], [-85, 634], [-85, 550], [x, 550], [x, 588]]);
     const out = roundPath([[x, 588], [x, 605 + i * 3], [-94, 622], [-85.1, 643], [-1.9, 761.3]]);
@@ -38,6 +38,11 @@ export function build() {
   P.npc('yard_foreman', -142.4, 595.6, 160, 'tablet', 'начальник двора', 'Клим Садко', {suit: true});
   P.npc('yard_loader', -130.4, 585, -90, 'work', 'грузчик', 'Ася Дром', {suit: true});
   P.crates('yard_stock', -133.6, 576, 2, 5, 2, ['food', 'parts', 'meds', 'metal'], {seed: 33});
+  // Paint: the walkers' way from the shelter to the bays, the crates' field, the name at the way in.
+  P.deco('zone', {min: [-148, 600], max: [-128.7, 601.8], fill: 0x2f5a40, line: 0.12});
+  P.deco('zone', {min: [-134.6, 574.9], max: [-128.9, 581.8], text: 'ГРУЗ', yaw: 0, h: 0.8});
+  P.deco('zone', {min: [-99, 572], max: [-93, 585], text: 'СТОЯНКА', yaw: 0, h: 0.9});
+  P.deco('zone', {min: [-94, 612], max: [-80, 616], line: 0, text: 'ГРУЗОВОЙ ДВОР', yaw: 0, h: 1.5, ink: '#dfe3e6'});
   P.park('park_1', -96, 578, 180); P.charge('charge_1', -96, 570.6, 180);
   for (const [x, z] of [[-131, 603], [-104, 572], [-90, 606]]) P.mast(`yard_mast_${x}`, x, z, 5.6, 1);
   P.deco('waysign', {pos: [-22, 0, 752], yaw: 146, lines: ['ГРУЗОВОЙ ДВОР', 'Доки 1–2, вода']});

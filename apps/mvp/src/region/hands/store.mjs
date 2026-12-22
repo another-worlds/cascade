@@ -45,6 +45,23 @@ export function createStore(R) {
     get: (id) => all.get(id) ?? null,
     /** The things that lie in the world near the eyes. */
     list: [],
+    /** Things inside something open: a pack, a locker, a box ({mid, r, take} more). */
+    placed: [],
+    /** Show these things inside `tag`: [{d, p: system point, q, mid?, r?, take?}]. What is gone is put away. */
+    place(tag, items) {
+      const ids = new Set();
+      for (const it of items) {
+        if (!it.p) continue;
+        const e = entry(it.d);
+        if (e.where === 'hand') continue;
+        ids.add(it.d.id);
+        e.where = 'placed'; e.tag = tag; e.sys = it.p; e.q.copy(it.q); e.mid = it.mid ?? null; e.r = it.r ?? null; e.take = it.take ?? null;
+        if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
+      }
+      for (const [id, e] of all) if (e.where === 'placed' && e.tag === tag && !ids.has(id)) { if (e.group.parent === root) { dropThing(e.group); all.delete(id); } }
+      S.placed = [...all.values()].filter((e) => e.where === 'placed');
+    },
+    unplace(tag) { S.place(tag, []); },
     /** After a new state of the core. */
     sync() {
       const p = R.st.person;
@@ -79,9 +96,9 @@ export function createStore(R) {
       const eye = R.game.camera().eye;
       e.settle = {from: [p.x + eye[0], p.y + eye[1], p.z + eye[2]], q, k: sc.x, t: 0, s};
     },
-    /** It flies along the core's points, one every `dt` seconds. */
-    fly(id, path, dt, end) { const e = all.get(id); if (e) e.fly = {path, dt, t: 0, end, axis: new THREE.Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5).normalize(), w: 5 + Math.random() * 3}; },
-    light(id) { for (const e of S.list) { const on = e.id === id; if (e.lit !== on) { e.lit = on; litThing(e.group, on); } } },
+    /** It flies along these points, one every `dt` seconds; unseen before `wait` is over. */
+    fly(id, path, dt, end, {wait = 0, spin = null} = {}) { const e = all.get(id); if (e) e.fly = {path, dt, t: -wait, end, axis: new THREE.Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5).normalize(), w: spin ?? 5 + Math.random() * 3}; },
+    light(id) { for (const L of [S.list, S.placed]) for (const e of L) { const on = e.id === id; if (e.lit !== on) { e.lit = on; litThing(e.group, on); } } },
     step(dt) {
       for (const e of all.values()) {
         const ml = e.data.ml;
@@ -92,12 +109,13 @@ export function createStore(R) {
     },
     draw(eye) {
       const Q = tmpQ;
-      for (const e of S.list) {
+      for (const L of [S.list, S.placed]) for (const e of L) {
         const G = e.group;
         if (G.parent !== root) continue;
         let p = e.sys;
         Q.copy(e.q);
         if (e.fly) {
+          if (e.fly.t < 0) { G.visible = false; continue; }
           const f = e.fly, x = Math.min(f.path.length - 1.0001, f.t / f.dt), i = Math.floor(x), k = x - i, a = f.path[i], b = f.path[i + 1];
           p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
           const left = (f.path.length - 1) * f.dt - f.t;

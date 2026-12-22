@@ -62,12 +62,24 @@ const nearFace = (B) => { const f = (B.P.spots ?? []).filter((s) => s.kind === '
 /** A painted line [x, z] → [x, z]. */
 export function line(B, a, b, w = 0.15, c = 0xe8e8e4, y = YARD_Y + 0.004) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / L * w / 2, (b[0] - a[0]) / L * w / 2];
-  B.K.set({c, r: 0.8, g: 0.07}).quad([[a[0] + n[0], y, a[1] + n[1]], [b[0] + n[0], y, b[1] + n[1]], [b[0] - n[0], y, b[1] - n[1]], [a[0] - n[0], y, a[1] - n[1]]], [0, 1, 0]);
+  B.K.set({c, r: 0.8, g: B.K.inside ? 0 : 0.07}).quad([[a[0] + n[0], y, a[1] + n[1]], [b[0] + n[0], y, b[1] + n[1]], [b[0] - n[0], y, b[1] - n[1]], [a[0] - n[0], y, a[1] - n[1]]], [0, 1, 0]);
+}
+/** An arrow on the ground, `l` metres long, along the unit vector f. */
+function arrow(B, x, z, f, l = 3.6, c = 0xd9d9d4) {
+  const at = (u, v) => [x - f[1] * u + f[0] * v, YARD_Y + 0.004, z + f[0] * u + f[1] * v], a = at(0, -l / 2), b = at(0, l / 2 - 1.05);
+  line(B, [a[0], a[2]], [b[0], b[2]], 0.2, c); B.K.quad([at(0, l / 2), at(0.62, l / 2 - 1.35), at(0, l / 2 - 1.05), at(-0.62, l / 2 - 1.35)], [0, 1, 0]);
 }
 /** The bays of trucks on the ground: their lines, numbers, the way in and out; the parks. */
 export function marks(B) {
-  const {K, T, P} = B, done = [];
+  const {K, T, P} = B, done = [], arrows = [];
   K.out('out');
+  // Arrows on the ways first, the dashes keep off them.
+  for (const s of P.spots ?? []) if (s.kind === 'dock') for (const way of [s.path, s.out]) for (let i = 0, L = 0; i + 1 < (way?.length ?? 0); i++) {
+    const p = way[i], q = way[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]); L += l; if (l < 2.4 || L < 9) continue;
+    const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], f = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    if (Math.hypot(m[0] - s.pos[0], m[1] - s.pos[2]) < 16 || arrows.some((a) => Math.hypot(a[0] - m[0], a[1] - m[1]) < (a[2] * f[0] + a[3] * f[1] > 0.5 ? 24 : 5))) continue;
+    arrows.push([...m, ...f]); arrow(B, ...m, f); for (const k of [-1.2, 0, 1.2]) done.push([m[0] + f[0] * k, m[1] + f[1] * k]);
+  }
   const free = (p) => { if (done.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1.6)) return false; done.push(p); return true; };
   for (const s of P.spots ?? []) {
     const a = (s.yaw ?? 0) * RAD, f = [-Math.sin(a), -Math.cos(a)], r = [-f[1], f[0]], at = (u, v) => [s.pos[0] + r[0] * u + f[0] * v, s.pos[2] + r[1] * u + f[1] * v];
@@ -211,7 +223,7 @@ const styles = {
     K.set({c: T.steel, r: 0.35, m: 0.7}); K.tube([[lerp(x0, x1, 0.5), y + r * 0.8, zc], [lerp(x0, x1, 0.5), 8.4, zc], [lerp(x0, x1, 0.5), 8.4, zc + 5], [-22.7, 8.4, zc + 5]], 0.42, 18, {joint: 3});
     K.set({c: T.second, r: 0.45, m: 0.2}); const v = [lerp(x0, x1, 0.5), 6.6, zc]; K.cyl([v[0], v[1], v[2] + 0.4], [v[0], v[1], v[2] + 0.75], 0.07, 0.07, 10); wheel(K, [v[0], v[1], v[2] + 0.75], [0, 0, 1], 0.42);
     void L; void y1;
-    K.set({c: T.trim, r: 0.45, m: 0.3}).box([x0 + 0.1, y0 + 0.75, z1], [x0 + 0.95, y0 + 1.45, z1 + 0.03], {bevel: 0.01, faces: 'NSEWTB'}); K.word('1', {pos: [x0 + 0.52, y0 + 1.1, z1 + 0.03], facing: 'S', h: 0.6, color: '#ffffff', glow: 0.8, px: 128}); for (const q of [-1, 1]) K.word('ЛЕДНИК', {pos: [lerp(x0, x1, 0.52), y, zc + q * (r + 0.01)], facing: [0, 0, q], h: 0.72, w: (x1 - x0) * 0.27, color: '#ffffff', glow: 0.5, px: 128});
+    K.set({c: T.trim, r: 0.45, m: 0.3}).box([x0 + 0.1, y0 + 0.75, z1], [x0 + 0.95, y0 + 1.45, z1 + 0.03], {bevel: 0.01, faces: 'NSEWTB'}); K.word('1', {pos: [x0 + 0.52, y0 + 1.1, z1 + 0.03], facing: 'S', h: 0.6, color: '#ffffff', glow: 0.8, px: 128}); for (const q of [-1, 1]) K.word('ЛЕДНИК', {pos: [lerp(x0, x1, 0.52), y, zc + q * (r + 0.01)], facing: [0, 0, q], h: 0.62, w: (x1 - x0) * 0.2, color: '#ffffff', glow: 0.5, px: 128});
     shade(B, {...s, min: [x0, 0, z0]}, 0.5, 0.5);
   },
   motor(B, s, K) {

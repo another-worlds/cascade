@@ -7,6 +7,7 @@ import {rock, scatter} from './field.mjs';
 export function relay(B, P) {
   const S = Object.fromEntries(P.spots.map((s) => [s.id, s])), Q = Object.fromEntries(P.solids.map((s) => [s.id, s])), T = P.decor.find((d) => d.kind === 'lattice');
   const DARK = 'graphite', LEG = ['wall', {color: [.50, .47, .41], rough: 0.5}], ORANGE = ['orange', {tint: 0.9}];
+  B.rugs = [[-6, -6, 6, 6.5, 'grate']];
   B.haze = [0.06, 0.07, 0.08, 0.002]; B.low = [0.06, 0.058, 0.054]; B.sky = [0.024, 0.026, 0.034];
 
   // ----- the mast: bands of white and orange, cross braces
@@ -52,13 +53,16 @@ export function relay(B, P) {
   for (let i = 0; i < 4; i++) { const z = -9 + i * 5.4; B.tube(DARK, [-14, 0, z], [-14, 1.9, z], 0.09, {n: 8}); B.box('concrete', [-14.4, 0, z - 0.4], [-13.6, 0.25, z + 0.4], {cut: 0.05}); B.at([-14, 2.0, z], -138, () => { B.box('solar', [-2.2, -0.03, -1.3], [2.2, 0.03, 1.3], {cut: 0, grid: 2}); B.box('steel', [-2.25, -0.06, -1.35], [2.25, -0.03, 1.35], {cut: 0, grid: 3}); }, 66); } B.pipe('rubber', [[-13.8, 0.12, -9], [-13.6, 0.06, 7.2], [-6, 0.06, 5]], 0.04, {n: 6, bend: 0.4, grid: 3});
   B.box(['orange', {tint: 0.6}], [3.6, 0.3, 3.4], [5.0, 1.05, 4.4], {cut: 0.04, grid: 0.6}); B.box(DARK, [3.55, 0.92, 3.35], [5.05, 1.08, 4.45], {cut: 0.03}); bottle(B, [5.3, 0.3, 2.6], {r: 0.13, h: 1.2, mat: 'teal'}); bottle(B, [5.3, 0.3, 2.25], {r: 0.13, h: 1.2, mat: 'white'});
   facing(B, [0, 0, 9.6], 180, () => { for (const x of [-1.5, 1.5]) B.tube(DARK, [x + 4.6, 0, 0], [x + 4.6, 2.3, 0], 0.05, {n: 7}); B.box(DARK, [2.9, 1.35, 0.0], [6.3, 2.35, 0.06], {cut: 0.015}); B.label('РЕТРАНСЛЯТОР Р-7\nСВЯЗЬ РАЙОНА. НЕ ГЛУШИТЬ', [4.6, 1.85, 0.065], [0, 0, 1], 3.2, 0.9, {fg: '#ffd9a0', bg: null, glow: 1.0, weight: 700}); }); B.shineAt([-4.6, 2.9, 10.6], WARM, 4, {r: 0.2});
+  // Lamps under the top rail light the deck; one on a post stands over the cabinet.
+  for (const [x, z, dx, dz] of [[-5.9, -3, 1, 0], [-5.9, 3, 1, 0], [5.9, -3, -1, 0], [5.9, 3, -1, 0], [-3.4, -5.9, 0, 1], [3.4, -5.9, 0, 1], [-3.6, 5.9, 0, -1], [3.6, 5.9, 0, -1]]) { B.box(DARK, [x - (dz ? 0.32 : 0.04), 1.28, z - (dx ? 0.32 : 0.04)], [x + (dz ? 0.32 : 0.04), 1.37, z + (dx ? 0.32 : 0.04)], {cut: 0.01}); B.lamp('warm', [x - (dz ? 0.27 : 0.03) + dx * 0.03, 1.272, z - (dx ? 0.27 : 0.03) + dz * 0.03], [x + (dz ? 0.27 : 0.03) + dx * 0.03, 1.281, z + (dx ? 0.27 : 0.03) + dz * 0.03], {power: 120, cut: 0}); B.halo([x + dx * 0.06, 1.25, z + dz * 0.06], WARM, 0.55, {k: 0.3}); }
+  B.tube(DARK, [2.9, 0.3, 1.2], [2.9, 3.5, 1.2], 0.05, {n: 8, grid: 1}); B.tube(DARK, [2.9, 3.45, 1.2], [1.5, 3.62, 1.2], 0.035, {n: 6}); B.box('white', [1.05, 3.54, 1.02], [1.75, 3.66, 1.38], {cut: 0.03}); B.lamp('warm', [1.1, 3.525, 1.07], [1.7, 3.541, 1.33], {power: 520, cut: 0}); B.halo([1.4, 3.45, 1.2], WARM, 1.5, {k: 0.45});
   bay(B, S.park_1, 1);
   standard(B, P, {at: () => ({name: 'yard'}), mast: {mat: 'cold', I: 700, tone: COLD}});
   scatter(B, [[-20, 14, 6, 11, 0.6], [22, -8, 6, 11, 0.7], [18, 26, 6, 9, 0.45], [-10, -20, 6, 10, 0.7]], {seed: 51}); rock(B, [-24, -0.3, -10], 2.6, 3.1); rock(B, [26, -0.3, 8], 2.2, 5.2); rock(B, [9, -0.2, -17], 1.7, 8.8);
   ground(B, -26, -22, 26, 38, [Q.deck], 1.3);
   B.ruts([[0, 42], [4, 30], [12, 22], [14, 16]], 1.9, 0.8); B.trodden(0, 9, 3, 3.4, 0.7); B.trodden(9, 11, 5, 2.4, 0.5);
   for (const [x, z] of [[0, 10], [0, 1.4], [-9, 6], [12, 12], [0, 22]]) B.probe('out', [x, 1.4, z], 1);
-  B.light([0, 2.1, 0.4], CYAN, 6, 5); B.light([-4, 3, 4], COLD, 30, 12); B.farHalos = true;
+  B.light([0, 2.1, 0.4], CYAN, 6, 5); B.light([1.4, 3.3, 1.6], WARM, 24, 11); B.farHalos = true;
   void bulkhead; void clutter; void RED;
 }
 

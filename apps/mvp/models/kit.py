@@ -172,6 +172,7 @@ class Kit:
         tree = BVHTree.FromPolygons(verts, polys)
         eyes = [np.array(r['eyes'], float).reshape(-1, 3) for r in self.rooms]
         kept = gone = 0
+        t0 = time.time()
         for p in self.prims:
             if p[0] != BOX or p[7] == .01:
                 continue
@@ -183,6 +184,8 @@ class Kit:
             near = E[np.concatenate([order[:26], order[26::max(1, len(order) // 40)]])]
             if 2 * max(p[7:10]) > 7:
                 near = E[order[::max(1, len(order) // 160)]]
+            if p[3] < 3:  # far away: a step aside changes little
+                near = E[order[::max(1, len(order) // 14)]]
             for i, (a, s, u, v) in enumerate(FACES):
                 c = self.corners(p, i)
                 n = np.cross(c[1] - c[0], c[3] - c[0])
@@ -194,7 +197,9 @@ class Kit:
                 L1, L2 = np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])
                 if max(L1, L2) > 7:
                     # A long face shows in slits between the things before it: look at a net of points.
-                    n1, n2 = min(14, 2 + int(L1 / 1.1)), min(14, 2 + int(L2 / 1.1))
+                    # What is only seen from far away (few texels a metre) takes a wider net.
+                    far = 1.1 if p[3] >= 3 else 7
+                    n1, n2 = min(14, 2 + int(L1 / far)), min(14, 2 + int(L2 / far))
                     pts = [c[0] + (c[1] - c[0]) * (a + .5) / n1 + (c[3] - c[0]) * (b + .5) / n2 + n * .004 for a in range(n1) for b in range(n2)]
                 seen = False
                 for e in near:
@@ -217,7 +222,7 @@ class Kit:
         far = {id(self.prims[i]) for i in self.probes}
         self.prims = [p for p in self.prims if p[0] != BOX or p[15]]
         self.probes = [i for i, p in enumerate(self.prims) if id(p) in far]
-        print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen')
+        print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen, {time.time() - t0:.0f} s', flush=True)
 
     def pack(self, W=2048, H=2048):
         """Shelves of light map tiles; the texels are set thinner until all fit."""

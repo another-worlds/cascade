@@ -143,7 +143,7 @@ export function createWristband() {
     g.keys.delete(code);
     if (/^Digit[1-8]$/.test(code)) { dev.setPage(Number(code[5]) - 1, {byKey: true}); return true; }
     if (code === 'KeyM') { dev.setPage(2, {byKey: true}); return true; }
-    if (code === 'Mouse2') { back(); return true; }
+    if (code === 'Mouse2') { if (apps[page]?.grip?.(cursor)) grip = true; else back(); return true; }
     if (!TAKES.has(code)) return true;
     sync();
     if (code === 'KeyE' || code === 'Enter' || code === 'Mouse0') {
@@ -163,8 +163,14 @@ export function createWristband() {
     if (history.length) dev.setPage(history.pop(), {back: true, keep: true}); else if (page !== 0) dev.setPage(0, {back: true}); else dev.toggle(false);
   }
   dev.back = back;
-  dev.release = () => { if (target > 0.5) apps[page]?.release?.(); };
-  if (typeof addEventListener === 'function') addEventListener('mouseup', (e) => { if (e.button === 0) dev.release(); });
+  /** A mouse button is let go. The right one, held and moved over the map, slides it; only pressed, it means «back». */
+  let grip = false;
+  dev.release = (button = 0) => {
+    const held = grip; if (button === 2) grip = false;
+    if (target < 0.5) return;
+    if (button === 0) apps[page]?.release?.(); else if (held && !apps[page]?.ungrip?.()) back();
+  };
+  if (typeof addEventListener === 'function') addEventListener('mouseup', (e) => { if (e.button === 0 || e.button === 2) dev.release(e.button); });
   dev.wheel = (d) => {
     if (target < 0.5) return false;
     sync();
@@ -197,6 +203,7 @@ export function createWristband() {
     const app = apps[page], fig = want ? app.figure?.() ?? null : null;
     if (fig !== figure && (fig || on <= 0 || want)) { figure = fig; band.holo.set(fig); }
     band.holo.update(dt, on);
+    apps[2].stage(page === 2 ? on : 0);
     if (!want && on <= 0) return;
     // Again only when something moved or changed, and never faster than the page needs.
     let quick = false;

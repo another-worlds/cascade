@@ -80,6 +80,7 @@ export class Build {
     this.stack = [];
     this.emitters = [];     // what lights the bake
     this.lights = [];       // PointLight / SpotLight sources of the page
+    this.steams = [];       // steam over kettles and pots
     this.halos = [];        // soft round glows of lamps
     this.pools = [];        // light on the open ground
     this.marks = [];        // what is trodden into the ground
@@ -354,6 +355,8 @@ export class Build {
     return this;
   }
   /** A soft glow round a lamp: size in metres. */
+  /** Steam that rises from p: `h` metres high, `r` the size of a puff at the end, `n` puffs, `k` how thick. */
+  steam(p, {h = 0.5, r = 0.16, n = 9, k = 0.12} = {}) { this.steams.push({p: this.P(p), h, r, n, k}); return this; }
   halo(p, color, size, o = {}) { this.halos.push({p: this.P(p), c: color, size, ...o}); return this; }
   /** A lamp of the page for what is not baked: things, people, the hands. */
   light(p, color, power, reach, o = {}) { this.lights.push({p: this.P(p), color, power, reach, ...o, ...(o.to ? {to: this.P(o.to)} : {})}); return this; }

@@ -100,7 +100,7 @@ export function drawDiag(ctx, w, h, d) {
     if (!p) { text(c, 'Всё в порядке', 16, 246, {size: T, color: COL.green, weight: 700}); text(c, `обслуживание ${d.cost ? `${d.cost} кр` : 'не нужно'}`, 16, 290, {size: S, color: COL.dim}); return; }
     text(c, fit(c, EFFECT[p.key]?.(p.health, d) || 'изношено', MFD_W - 32), 16, 244, {size: T, color: COL.amber, weight: 700});
     text(c, p.key === 'power_block' ? 'Новый блок — люк справа' : 'Чинят в порту: «Ремонт»', 16, 286, {size: T});
-    text(c, p.key === 'power_block' ? 'питание выкл → замена → проверка' : `счёт сейчас ${d.cost} кр`, 16, 326, {size: S, color: COL.dim});
+    text(c, p.key === 'power_block' ? 'выкл → замена → проверка' : `счёт сейчас ${d.cost} кр`, 16, 326, {size: S, color: COL.dim});
   }, {alert: bad.length > 0});
 }
 
@@ -132,13 +132,13 @@ export function drawComms(ctx, w, h, d) {
     c.fillStyle = COL.line; c.fillRect(bx, 164, bw, 6);
     for (let i = 0; i <= 8; i++) { c.fillStyle = held ? col : COL.line; c.fillRect(bx + bw * i / 8 - 2, 156, 4, 22); }
     c.fillStyle = COL.white; poly(c, [[bx + bw * f + 10, 167], [bx + bw * f - 8, 155], [bx + bw * f - 8, 179]]); c.fill();
-    text(c, d.violations ? `нарушений ${d.violations} из 3` : 'нарушений нет', lx, 226, {size: 30, color: d.violations ? COL.amber : COL.dim});
+    text(c, d.violations ? `нарушений ${d.violations}/3` : 'нарушений нет', lx, 226, {size: 30, color: d.violations ? COL.amber : COL.dim});
     c.fillStyle = COL.line; c.fillRect(0, 244, MFD_W, 2);
     // What a key does now.
-    const can = phase === 'cleared' || phase === 'corridor' ? 'отменить заход' : phase === 'landed' ? 'площадка ваша' : d.ban > 0 ? 'ждите' : 'запросить посадку';
-    key(c, 'T', 16, 256); text(c, can, 62, 285, {size: T, color: d.ban > 0 || phase === 'landed' ? COL.dim : COL.cyan});
+    const can = phase === 'cleared' || phase === 'corridor' ? 'отменить заход' : phase === 'warned' ? 'сначала к огням' : phase === 'landed' ? 'площадка ваша' : d.ban > 0 ? 'ждите' : 'запросить посадку';
+    key(c, 'T', 16, 256); text(c, can, 62, 285, {size: T, color: d.ban > 0 || phase === 'landed' || phase === 'warned' ? COL.dim : COL.cyan});
     if (d.debt > 0) text(c, `долг ${groups(d.debt)} кр`, MFD_W - 14, 285, {size: S, align: 'right', color: COL.red});
-    key(c, 'G', 16, 298); text(c, d.assist ? 'помощь ведёт: коснитесь ручек' : 'помощь посадки', 62, 327, {size: d.assist ? 30 : T, color: d.assist ? COL.green : held || !d.dock ? COL.cyan : COL.dim});
+    key(c, 'G', 16, 298); text(c, d.assist ? 'ведёт помощь посадки' : 'помощь посадки', 62, 327, {size: T, color: d.assist ? COL.green : held || !d.dock ? COL.cyan : COL.dim});
   }, {alert: phase === 'warned' || phase === 'withdrawn'});
 }
 
@@ -259,7 +259,7 @@ export function drawLanding(ctx, w, h, d) {
     text(c, 'метров', MFD_W - 10, 104, {size: 28, align: 'right', color: COL.dim});
     text(c, `${sink >= 0 ? '▼' : '▲'} ${ru(Math.abs(d.vs))}`, MFD_W - 10, 160, {size: SIZE.big, weight: 700, align: 'right', color: sink > 0 ? zone : COL.white});
     text(c, 'снос', x, 206, {size: 28, color: COL.dim}); text(c, ru(dr), MFD_W - 10, 206, {size: S, align: 'right', color: col});
-    text(c, 'крен', x, 246, {size: 28, color: COL.dim}); text(c, `${Math.round(d.tilt)}°`, MFD_W - 10, 246, {size: S, align: 'right', color: d.tilt < 10 ? COL.green : d.tilt < 15 ? COL.amber : COL.red});
+    text(c, 'наклон', x, 246, {size: 28, color: COL.dim}); text(c, `${Math.round(d.tilt)}°`, MFD_W - 10, 246, {size: S, align: 'right', color: d.tilt < 10 ? COL.green : d.tilt < 15 ? COL.amber : COL.red});
     c.fillStyle = d.gear ? 'rgba(95,224,138,0.18)' : 'rgba(255,75,75,0.3)'; c.fillRect(x, 264, 150, 34);
     text(c, d.gear ? 'ШАССИ ▼' : 'ШАССИ ▲', x + 75, 291, {size: 29, align: 'center', weight: 700, color: d.gear ? COL.green : COL.red});
     text(c, d.assist ? 'помощь' : 'G помощь', x + 75, 330, {size: 28, align: 'center', color: d.assist ? COL.green : COL.cyan});

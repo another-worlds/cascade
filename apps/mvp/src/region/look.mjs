@@ -218,7 +218,8 @@ export function placeMaterial(kind = 'solid', atlas = null) {
 	directLight.color *= 1.0 - step(0.75, vIn); // a closed room: the coarse shadow of its roof would let threads of sun in
 	#if NUM_DIR_LIGHT_SHADOWS == 0
 		directLight.color *= 1.0 - step(0.25, vIn); // no shadows (lite): the sun does not come through roofs
-	#endif`);
+	#endif`).replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', `getSpotLightInfo( spotLight, geometryPosition, directLight );
+		directLight.color *= 1.0 - step(0.25, vIn) * step(40.0, spotLight.distance); // the beams of cars and ships (they reach further than a lamp in the hand) stop at the walls`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>' + FRAG_HEAD)
         .replace('#include <color_fragment>', kind === 'shade' ? '#include <color_fragment>\n  float rgRough = 1.0, rgMetal = 0.0; vec2 rgTilt = vec2(0.0); vec3 rgGlow = vec3(0.0); diffuseColor = vec4(0.0, 0.0, 0.0, vPm.x);' : '#include <color_fragment>' + FRAG_BODY)
