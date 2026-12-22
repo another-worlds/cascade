@@ -1530,6 +1530,9 @@ impl World {
     /// `vehicle_leave {}`: out beside the seat, where there is room.
     fn a_vehicle_leave(&mut self) -> Res<Value> {
         let (i, seat) = self.region.fleet.player.ok_or("вы не в машине")?;
+        if self.law_locked() {
+            return Err("дверь заперта: вы задержаны".into());
+        }
         let d = self.fleet_def(i).cloned().ok_or("нет такой машины")?;
         let c = &self.region.fleet.cars[i];
         if len(c.vel) > 4.0 {

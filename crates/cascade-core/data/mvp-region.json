@@ -155,6 +155,7 @@
     {"id": "v_rover2", "kind": "rover", "place": "camp", "spot": "park_1", "owner": "garage", "livery": "civil"},
     {"id": "v_truck1", "kind": "truck", "place": "garage", "spot": "park_2", "owner": "garage", "livery": "water"},
     {"id": "v_truck2", "kind": "truck", "place": "hub", "spot": "park_1", "owner": "garage", "livery": "cargo"},
+    {"id": "v_farm1", "kind": "rover", "place": "farm", "spot": "park_1", "owner": "farm", "livery": "civil"},
     {"id": "v_apc1", "kind": "apc", "place": "garrison", "spot": "park_1", "owner": "garrison", "livery": "army"},
     {"id": "v_apc2", "kind": "apc", "place": "garrison", "spot": "park_2", "owner": "garrison", "livery": "army"},
     {"id": "v_rover3", "kind": "rover", "place": "prison", "spot": "park_1", "owner": "prison", "livery": "guard"},
