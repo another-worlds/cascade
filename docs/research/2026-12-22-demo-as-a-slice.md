@@ -6,7 +6,8 @@ It weighs the cloud build of the MVP (#126, a playable browser demo) against the
 13 new briefs (#131, one story, not merged) and shows industry practice on
 prototypes that were kept, rebuilt or thrown away. One file by
 [ADR 0051](../decisions/0051-every-document-in-the-repository.md); the text below
-is in Russian.
+is in Russian. The page to read and comment on:
+[Claude Doc](https://claude.ai/artifact/6rcHaSX4atNg11LeLw4E3k).
 
 | Field | Value |
 | --- | --- |
