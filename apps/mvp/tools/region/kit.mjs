@@ -336,6 +336,13 @@ export class Place {
     this.solid('gatebeam', [lo, h - 1.6, z - 0.35], [hi, h + 0.1, z + 0.35], {id: `${id}_beam`, hidden: true});
     this.deco('portal', {id, pos: v2([x, 0, z]), w, h, text, ...(side ? {side} : {})});
   }
+  /** A slide of rollers inside a hall, from a dock's port in the wall (z0, y high) down to z1 (low): `good` lies at its foot, `shut` closes the port. */
+  slide(id, x, z0, z1, {y = 4.1, low = 0.8, w = 1.4, ...more} = {}) {
+    const m = (z0 + z1) / 2, at = (z) => low + (y - low) * (z - z1) / (z0 - z1);
+    this.solid('belt', [x - w / 2 - 0.05, 0, m], [x + w / 2 + 0.05, at((m + z1) / 2) + 0.3, z1], {id: `${id}_low`, hidden: true});
+    this.solid('belt', [x - w / 2 - 0.05, 0, z0], [x + w / 2 + 0.05, y + 0.3, m], {id: `${id}_high`, hidden: true});
+    this.deco('slide', {id, x, z: [z0, z1], y: [y, low], w, ...more});
+  }
   /** A charging post for a vehicle: `pos` is its plug (the bay is within 9 m). `yaw` out of the post. */
   charge(id, x, z, yaw = 180, {y = 0, extra = {}} = {}) {
     const f = ahead(yaw);

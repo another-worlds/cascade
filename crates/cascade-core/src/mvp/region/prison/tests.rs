@@ -161,7 +161,10 @@ fn work_shortens_the_sentence_and_the_gate_opens() {
     let c = &w.region.fleet.cars[i];
     assert!(c.rented && !c.locked && !c.hidden);
     let l = w.places.get("prison").unwrap().frame.to_local(c.pos);
-    assert!((l[0] + 9.5).abs() < 0.1 && (l[2] - 63.0).abs() < 0.1, "{l:?}");
+    assert!(
+        (l[0] + 9.5).abs() < 0.1 && (l[2] - 63.0).abs() < 0.1,
+        "{l:?}"
+    );
     assert_eq!(w.econ.money_sum(), 0);
 }
 
@@ -197,7 +200,13 @@ fn the_way_out_goes_hand_by_hand() {
     // The old airlock: the lever, five seconds; behind it no air.
     stand(&mut w, "prison", [-62.0, -13.0, -35.6]);
     run(&mut w, 0.2);
-    let shut = |w: &World| w.region.prison.doors.iter().any(|d| d.id == "old_lock_out" && !d.open);
+    let shut = |w: &World| {
+        w.region
+            .prison
+            .doors
+            .iter()
+            .any(|d| d.id == "old_lock_out" && !d.open)
+    };
     stand(&mut w, "prison", [-62.5, -13.0, -35.2]);
     run(&mut w, 0.2);
     assert!(shut(&w));

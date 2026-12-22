@@ -14,7 +14,6 @@ const S = SIZE.small, T = SIZE.text;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ru = (v, n = 1) => v.toFixed(n).replace('.', ',').replace('-', '−');
 const byPct = (v) => (v < 40 ? COL.red : v < 70 ? COL.amber : COL.green);
-const pct = (k) => `${k >= 0.9995 ? '+' : '−'}${Math.abs(Math.round((k - 1) * 100))} %`;
 const poly = (c, p) => { c.beginPath(); p.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.closePath(); };
 const mix = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 /** A key that sets something: a cyan cap. */
@@ -48,8 +47,10 @@ export function drawSelf(ctx, w, h, d) {
       if (v > 0) { c.beginPath(); c.ellipse(x, y, 96, 132, 0, a - 0.62 * v / 100, a + 0.62 * v / 100); c.strokeStyle = hit ? COL.white : v < 40 ? COL.amber : COL.cyan; c.lineWidth = 10; c.stroke(); }
     }
     // Top and belly.
-    text(c, 'ВЕРХ', 16, 330, {size: S, color: COL.dim}); text(c, String(d.hull[4]), 104, 330, {size: S, color: byPct(d.hull[4])});
-    text(c, 'НИЗ', 162, 330, {size: S, color: COL.dim}); text(c, String(d.hull[5]), 228, 330, {size: S, color: byPct(d.hull[5])});
+    for (const [k, px, up] of [[4, 20, 1], [5, 138, 0]]) {
+      c.fillStyle = byPct(d.hull[k]); poly(c, up ? [[px, 328], [px + 26, 328], [px + 13, 306]] : [[px, 306], [px + 26, 306], [px + 13, 328]]); c.fill();
+      text(c, String(d.hull[k]), px + 36, 329, {size: S, color: byPct(d.hull[k])});
+    }
     // Power: three columns of pips, the key above, what it gives below.
     const G = [['1', 'ДВГ', d.pips[0], d.gain.thrust, COL.cyan], ['2', 'ОРЖ', d.pips[1], d.gain.guns, COL.red], ['3', 'СИС', d.pips[2], d.gain.shield, COL.green]];
     G.forEach(([k, name, n, gain, col], i) => {
@@ -61,7 +62,7 @@ export function drawSelf(ctx, w, h, d) {
         c.strokeStyle = on ? col : COL.line; c.lineWidth = 2; c.strokeRect(px + 1, yy + 1, 62, 18);
       }
       text(c, name, px + 32, 180, {size: S, align: 'center', color: d.lit === i ? COL.white : COL.dim});
-      text(c, pct(gain).replace(' %', ''), px + 32, 214, {size: S, align: 'center', color: gain > 1.001 ? COL.green : gain < 0.999 ? COL.amber : COL.dim});
+      text(c, `×${ru(gain, gain % 0.1 > 0.04 && gain % 0.1 < 0.06 ? 2 : 1)}`, px + 32, 214, {size: S, align: 'center', color: gain > 1.001 ? COL.green : gain < 0.999 ? COL.amber : COL.dim});
     });
     c.fillStyle = COL.line; c.fillRect(268, 226, 236, 2);
     text(c, 'БУСТ', 270, 262, {size: S, color: COL.dim});
@@ -211,7 +212,7 @@ export function drawRadar3(ctx, w, h, d) {
       const y = b.py + b.up;
       c.fillStyle = col;
       if (b.kind === 'hostile') { poly(c, [[b.px, y - 11], [b.px + 11, y], [b.px, y + 11], [b.px - 11, y]]); c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(b.px, y, 18, 0, 7); c.stroke(); } else if (b.kind === 'rock' || b.kind === 'car') c.fillRect(b.px - 5, y - 5, 10, 10); else { c.beginPath(); c.arc(b.px, y, b.kind === 'shuttle' ? 5 : 8, 0, 7); c.fill(); }
-      if (b.label) text(c, b.label, b.px + 13, y + 10, {size: 28, color: col});
+      if (b.label) text(c, b.label, b.px + 24, y + 10, {size: 30, color: col});
       c.globalAlpha = 1;
     }
     if (!own) drawShip();
@@ -225,7 +226,7 @@ export function drawRadar3(ctx, w, h, d) {
 /** Setting down: the pad from above in the ship's frame, the drift and where it leads, the height. */
 export function drawLanding(ctx, w, h, d) {
   drawPage(ctx, w, h, d.pad ? `ПОСАДКА · ${d.pad}` : 'ПОСАДКА', (c) => {
-    const size = 332, cx = 6 + size / 2, cy = 4 + size / 2, span = d.height < 40 ? 44 : 130, k = size / span;
+    const size = 332, cx = 6 + size / 2, cy = 4 + size / 2, span = (d.height ?? 99) < 40 ? 44 : 130, k = size / span;
     c.save();
     c.beginPath(); c.rect(6, 4, size, size); c.clip();
     c.fillStyle = COL.panel; c.fillRect(6, 4, size, size);
@@ -254,7 +255,7 @@ export function drawLanding(ctx, w, h, d) {
     c.restore();
     // Height and sink at the right.
     const x = 352, sink = -d.vs, zone = sink <= Math.max(2, d.height / 6) ? COL.green : sink <= Math.max(4, d.height / 3) ? COL.amber : COL.red;
-    text(c, d.height < 10 ? ru(d.height) : String(Math.round(d.height)), MFD_W - 10, 70, {size: 74, weight: 700, align: 'right'});
+    text(c, d.height == null ? '—' : d.height < 10 ? ru(d.height) : String(Math.round(d.height)), MFD_W - 10, 70, {size: 74, weight: 700, align: 'right'});
     text(c, 'метров', MFD_W - 10, 104, {size: 28, align: 'right', color: COL.dim});
     text(c, `${sink >= 0 ? '▼' : '▲'} ${ru(Math.abs(d.vs))}`, MFD_W - 10, 160, {size: SIZE.big, weight: 700, align: 'right', color: sink > 0 ? zone : COL.white});
     text(c, 'снос', x, 206, {size: 28, color: COL.dim}); text(c, ru(dr), MFD_W - 10, 206, {size: S, align: 'right', color: col});
