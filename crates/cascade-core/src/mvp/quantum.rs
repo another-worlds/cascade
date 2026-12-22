@@ -294,11 +294,13 @@ impl World {
     }
 
     fn spool_time(&self) -> f64 {
-        if self.ship.power_health() < 60 {
+        let s = if self.ship.power_health() < 60 {
             SPOOL_S + WEAK_SPOOL_EXTRA
         } else {
             SPOOL_S
-        }
+        };
+        // A radiator of the big bench cools the drive sooner.
+        s * self.forge_bonus("ship", "spool")
     }
 
     /// Choose a destination: `{ok, reason?, distance_m, eta_s, fuel_g}`.
@@ -479,7 +481,11 @@ impl World {
         self.real += dt;
         self.tick_world();
         self.pirate_tick(dt);
+        self.atc_tick(dt);
         self.fight_tick(dt);
+        self.impact_tick();
+        self.guard_tick(dt);
+        self.systems_tick(dt);
         self.region_tick(dt);
     }
 
@@ -499,6 +505,7 @@ impl World {
         let dir = norm(sub(sel.to, from));
         self.ship.q = Quat::look(dir, self.ship.up());
         self.ship.w = [0.0; 3];
+        self.ship.acc = [0.0; 3];
         self.ship.vel = [0.0; 3];
         // The exit turn: the shortest turn from the travel direction to the
         // destination, about the ship's up when they are opposite.
@@ -654,6 +661,7 @@ impl World {
         }
         self.ship.vel = [0.0; 3];
         self.ship.w = [0.0; 3];
+        self.ship.acc = [0.0; 3];
         self.ship.mode = Mode::Flight;
         let burnt = fuel_for(tr.s).min(self.ship.fuel_g);
         self.ship.fuel_g -= burnt;

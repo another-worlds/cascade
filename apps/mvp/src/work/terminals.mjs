@@ -108,6 +108,15 @@ export function createTerminals(W) {
     const row = (text, right, action, o = {}) => out.rows.push({text, right, action, ...o});
     const line = (text, col) => out.lines.push({text, col});
     const page = t.page;
+    // A bolt in the screen puts it out (mvp/impact.rs): it answers nothing until somebody restores it.
+    t.dark = W.st.impact?.dark?.find((d) => d.id === t.id) ?? null;
+    if (t.dark) {
+      out.title = 'Экран разбит';
+      line('Терминал не отвечает', '#ff8a5c');
+      if (t.dark.fix != null) line('Запуск резервной матрицы…', '#eef3f6');
+      else { line(`Сервис порта приедет через ${fmtTime(Math.max(0, t.dark.until - W.st.t))}`, '#b9c6cc'); row('Восстановить самому', '4 с', () => W.act('screen_fix', {terminal: t.id}, W.termPos(t), 2.5), {accent: true}); }
+      return layout(t, out);
+    }
     const missions = (W.fight?.data?.missions ?? W.st.missions ?? []).filter((m) => m.board === t.place);
     if (t.kind === 'contracts' && page?.mission) {
       const m = missions.find((x) => x.id === page.mission);
@@ -218,6 +227,8 @@ export function createTerminals(W) {
       } else {
         const pb = W.part('power_block');
         line(`Силовой блок: ${pb?.installed ? pb.health : 'снят'} · питание ${W.st.ship?.power_on ? 'вкл' : 'выкл'}`, pb && pb.health < 60 ? '#ffb53d' : '#b9c6cc');
+        const fix = W.st.systems?.service;
+        if (fix?.points > 0) row('Обслужить корпус и системы', `${groups(fix.cost)} кр`, () => { const r = W.act('ship_service', {}, W.termPos(t), 2.5); if (r.ok) W.toast('Корпус и системы как новые', `списано ${groups(r.cost)} кр`, 4); return r; }, {accent: fix.points >= 20});
         row('Диагностика', '20 кр', () => { const r = W.act('repair_diagnose', {}, W.termPos(t), 2.5); if (r.ok) { t.page = {diag: r}; t.sel = 0; } }, {accent: !!pb && pb.health < 60});
         if (W.st.ship?.power_on) row('Выключить питание судна', '', () => W.act('power_off', {}, W.termPos(t), 2.5));
         else if (pb?.installed) row('Проверка и включение', '', () => W.test(W.termPos(t)), {accent: true});
@@ -231,7 +242,10 @@ export function createTerminals(W) {
         row(`Продать: ${i.name}${i.kind === 'water' ? ` ${groups(Math.round(i.mass_g / 1000))} кг` : ''}`, `+${p} кр`, () => W.act('sell', {item: i.id}, W.termPos(t), 2.5));
       }
     }
-    // Layout: lines first, then rows.
+    return layout(t, out);
+  }
+  /** Lines first, then rows. */
+  function layout(t, out) {
     let y = LINE_Y0 - 30;
     out.lines = out.lines.slice(0, 5);
     for (const l of out.lines) { l.y = y + 30; y += LINE_H; }
@@ -260,9 +274,10 @@ export function createTerminals(W) {
     build(t);
     const c = t.ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = '#071218'; c.fillRect(0, 0, CW, CH);
-    c.fillStyle = '#10303c'; c.fillRect(0, 0, CW, 76);
-    c.fillStyle = t.kind === 'cargo' ? '#f2c230' : '#e8752a'; c.fillRect(0, 76, CW, 4);
+    c.fillStyle = t.dark ? '#020405' : '#071218'; c.fillRect(0, 0, CW, CH);
+    if (t.dark) broken(t, c);
+    c.fillStyle = t.dark ? '#1c0b06' : '#10303c'; c.fillRect(0, 0, CW, 76);
+    c.fillStyle = t.dark ? '#ff5a2a' : t.kind === 'cargo' ? '#f2c230' : '#e8752a'; c.fillRect(0, 76, CW, 4);
     const txt = (s, x, y, size, col, w = 600, al = 'left', max = CW - 40) => {
       c.font = `${w} ${size}px ${FONT}`; c.fillStyle = col; c.textAlign = al; c.textBaseline = 'alphabetic';
       s = String(s);
@@ -272,7 +287,7 @@ export function createTerminals(W) {
     c.font = `600 32px ${FONT}`;
     const ww = c.measureText(`${groups(wallet())} кр`).width;
     txt(t.title, 20, 50, 36, '#eaf6ff', 700, 'left', CW - 60 - ww);
-    txt(`${groups(wallet())} кр`, CW - 20, 50, 32, '#5fe08a', 600, 'right');
+    if (!t.dark) txt(`${groups(wallet())} кр`, CW - 20, 50, 32, '#5fe08a', 600, 'right');
     for (const l of t.lines) txt(l.text, 20, l.y, 32, l.col ?? '#eef3f6');
     t.rows.forEach((r, i) => {
       const sel = hot && i === t.sel && r.action;
@@ -292,6 +307,20 @@ export function createTerminals(W) {
     t.tex.needsUpdate = true;
   }
 
+  /** A dead matrix: torn lines that jump, and how far the reserve one has started. */
+  function broken(t, c) {
+    const k = t.dark.fix ?? 0;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random();
+      if (a > 0.35 + 0.6 * k) continue;
+      c.fillStyle = ['rgba(255,60,110,0.55)', 'rgba(70,255,190,0.4)', 'rgba(90,150,255,0.55)', 'rgba(230,240,250,0.4)'][i % 4];
+      c.fillRect(Math.random() < 0.5 ? 0 : CW * Math.random(), 90 + Math.random() * 300, CW * (0.2 + Math.random()), 1 + Math.random() * 4);
+    }
+    if (t.dark.fix == null) return;
+    c.fillStyle = '#16303a'; c.fillRect(30, 250, CW - 60, 26);
+    c.fillStyle = '#4fd6ff'; c.fillRect(30, 250, (CW - 60) * k, 26);
+  }
+
   let focus = null;
   function step(dt) {
     const h = hit();
@@ -302,7 +331,7 @@ export function createTerminals(W) {
       t.mesh.visible = near;
       if (!near) continue;
       t.clock -= dt;
-      if (t.clock <= 0 || (h && h.t === t)) { draw(t, h?.t === t); t.clock = 0.3; }
+      if (t.clock <= 0 || (h && h.t === t)) { draw(t, h?.t === t); t.clock = t.dark ? 0.12 : 0.3; }
     }
   }
 

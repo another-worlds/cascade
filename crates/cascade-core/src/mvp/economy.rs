@@ -494,16 +494,19 @@ impl World {
 
     /// The place whose terminal of `kind` is within `reach` of `p`.
     pub(crate) fn at_terminal_within(&self, p: V3, kind: &str, reach: f64) -> Res<(String, V3)> {
-        let mut best: Option<(String, V3, f64)> = None;
-        for (pid, _, tp) in self.places.terminals_of(kind) {
+        let mut best: Option<(String, V3, f64, String)> = None;
+        for (pid, t, tp) in self.places.terminals_of(kind) {
             let d = dist(tp, p);
             if best.as_ref().is_none_or(|b| d < b.2) {
-                best = Some((pid, tp, d));
+                best = Some((pid, tp, d, t.id));
             }
         }
         match best {
-            Some((pid, tp, d)) if d <= reach => Ok((pid, tp)),
-            Some((_, _, d)) => Err(format!("далеко до терминала: {d:.1} м, нужно {reach} м")),
+            Some((_, _, d, id)) if d <= reach && self.impact.is_dark(&id) => {
+                Err("терминал разбит: E — восстановить".into())
+            }
+            Some((pid, tp, d, _)) if d <= reach => Ok((pid, tp)),
+            Some((_, _, d, _)) => Err(format!("далеко до терминала: {d:.1} м, нужно {reach} м")),
             None => Err("здесь нет такого терминала".into()),
         }
     }
@@ -589,7 +592,10 @@ impl World {
             "debug_setup" => self.a_debug_setup(a),
             "" => Err("нет kind".into()),
             other => self
-                .region_act(other, a)
+                .atc_act(other)
+                .or_else(|| self.impact_act(other, a))
+                .or_else(|| self.systems_act(other, a))
+                .or_else(|| self.region_act(other, a))
                 .unwrap_or_else(|| Err(format!("неизвестное действие {other}"))),
         };
         let out = match r {
@@ -1627,7 +1633,7 @@ impl World {
 
     /// Hands at the repair terminal of the place where the ship stands, or at
     /// the ship's service hatch.
-    fn at_service(&self, p: V3, hatch: bool) -> Res<String> {
+    pub(crate) fn at_service(&self, p: V3, hatch: bool) -> Res<String> {
         let place = self
             .ship_pad_place()
             .ok_or("корабль должен стоять на площадке")?;

@@ -1,0 +1,10 @@
+{
+  "about": "What the vends sell, by the place of the vend, in the order of the cards. Prices come from `things` of mvp-region.json; water and food follow the node's shortage.",
+  "vend": {
+    "hostel": ["bottle", "ration", "canteen", "air", "medpen", "cup"],
+    "hub": ["bottle", "ration", "canteen", "air", "medpen", "battery", "backpack", "handbox", "tester", "wrench"],
+    "garrison": ["battery", "medpen", "air", "ration", "bottle", "backpack"],
+    "prison": ["bottle", "ration", "medpen"]
+  },
+  "vend_other": ["bottle", "ration", "air", "medpen"]
+}

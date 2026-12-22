@@ -208,6 +208,38 @@ pub struct Place {
     pub spots: Vec<serde_json::Value>,
     /// Boxes with a meaning: `{id, kind: air|cell|work|..., min, max}`.
     pub zones: Vec<serde_json::Value>,
+    /// The slab of the yard: rectangles `[x0, z0, x1, z1]` on the ground.
+    pub paved: Vec<[f64; 4]>,
+    /// Paved ways of the yard.
+    pub lanes: Vec<Lane>,
+}
+
+/// A paved way `w` metres wide along a line of place-local points.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lane {
+    pub w: f64,
+    pub pts: Vec<[f64; 2]>,
+}
+
+impl Place {
+    /// Is a place-local point on the slab of the yard?
+    pub fn on_slab(&self, l: V3) -> bool {
+        l[1].abs() < 4.0
+            && (self
+                .paved
+                .iter()
+                .any(|r| l[0] >= r[0] && l[0] <= r[2] && l[2] >= r[1] && l[2] <= r[3])
+                || self.lanes.iter().any(|w| {
+                    w.pts.windows(2).any(|p| {
+                        let (dx, dz) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
+                        let l2 = (dx * dx + dz * dz).max(1e-9);
+                        let (qx, qz) = (l[0] - p[0][0], l[2] - p[0][1]);
+                        let t = ((qx * dx + qz * dz) / l2).clamp(0.0, 1.0);
+                        (qx - dx * t).hypot(qz - dz * t) <= w.w * 0.5
+                    })
+                }))
+    }
 }
 
 /// Every place, in the order of their ids.

@@ -1,0 +1,415 @@
+// The moon's ground vehicles as the player sees them: «Сурок» (rover), «Вол»
+// (truck, also a water tanker), «Рысь» (armoured car with a turret), «Шакал»
+// (the raiders' buggy with a gun).
+//
+// How they are made: apps/mvp/vehicles/make.mjs puts each one together in code
+// from shapes with cut edges, measures the light that reaches every corner and
+// writes vehicles.bin + vehicles.json (`node apps/mvp/vehicles/make.mjs`).
+// Here the shapes become skinned meshes with stiff bones, one bone for each
+// moving part, so a whole vehicle with its wheels, arms, springs, doors, levers
+// and turret is 4 to 6 draws, and all vehicles of a kind share their shapes. A
+// livery is only another set of colours (cars/surfaces.mjs), damage and lamps
+// are uniforms (cars/look.mjs), the driver's screens are cars/dash.mjs.
+//
+// How to check them: `node apps/mvp/tools/cars-shots.mjs OUT_DIR` (pictures of
+// dev/cars-bench.html: from outside, from every seat, in the sun and at the
+// night side, whole and broken; it prints the draws and the triangles).
+//
+// Axes: −z forward, x right, y up, y = 0 the ground under the unloaded wheels.
+// All points this module gives (colliders, parts, anchors, crateSlots, seats)
+// are [x, y, z] in the vehicle's own metres.
+import * as THREE from 'three';
+import bin from '../../vehicles/vehicles.bin';
+import head from '../../vehicles/vehicles.json';
+import {palette, ownUniforms, bodyMaterial, glassMaterial, decalMaterial, halos} from './cars/look.mjs';
+import {LAMPS, LIVERIES} from './cars/surfaces.mjs';
+import {PLATES, plateShift} from './cars/signs.mjs';
+import {drawScreen, drawIdle, dashKey, PPM} from './cars/dash.mjs';
+
+export {LIVERIES};
+const NAMES_RU = {rover: 'СУРОК', truck: 'ВОЛ', tanker: 'ВОЛ', apc: 'РЫСЬ', buggy: 'ШАКАЛ'};
+const D2R = Math.PI / 180;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lampId = (n) => LAMPS.indexOf(n);
+const now = () => performance.now() / 1000;
+
+// ---- shapes, once for each kind
+
+const file = bin.byteOffset % 4 ? bin.slice() : bin;
+const view = ([at, bytes], T) => new T(file.buffer, file.byteOffset + at, bytes / T.BYTES_PER_ELEMENT);
+const BALL = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 6.2);
+const shapes = new Map();
+function shape(kind, layer) {
+  const key = kind + '/' + layer;
+  if (shapes.has(key)) return shapes.get(key);
+  const m = head.kinds[kind].models[layer];
+  if (!m) return null;
+  const g = new THREE.BufferGeometry(), n = m.n;
+  const p16 = view(m.pos, Int16Array), n8 = view(m.nor, Int8Array), tag = view(m.tag, Uint8Array);
+  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), bone = new Uint8Array(n * 4), one = new Uint8Array(n * 4);
+  for (let i = 0; i < n * 3; i++) pos[i] = p16[i] / head.scale;
+  for (let i = 0; i < n; i++) { nor[i * 4] = n8[i * 3]; nor[i * 4 + 1] = n8[i * 3 + 1]; nor[i * 4 + 2] = n8[i * 3 + 2]; bone[i * 4] = tag[i * 4 + 2]; one[i * 4] = 255; }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+  g.setAttribute('aTag', new THREE.BufferAttribute(tag, 4));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(bone, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(one, 4, true));
+  if (m.uv) g.setAttribute('aUv', new THREE.BufferAttribute(view(m.uv, Uint16Array), 2, true));
+  g.setIndex(new THREE.BufferAttribute(view(m.idx, m.idx[1] === m.tris * 6 ? Uint16Array : Uint32Array), 1));
+  g.boundingSphere = BALL.clone();
+  g.boundingBox = new THREE.Box3(new THREE.Vector3(-3, -0.5, -5), new THREE.Vector3(3, 4, 5));
+  shapes.set(key, g);
+  return g;
+}
+
+/** Where each part stands at rest and which way back from there (the bones' inverses). */
+const rests = new Map();
+function rest(kind) {
+  if (rests.has(kind)) return rests.get(kind);
+  const list = head.kinds[kind].nodes;
+  const byName = new Map(list.map((n, i) => [n.name, i]));
+  const abs = list.map((n) => new THREE.Matrix4().compose(new THREE.Vector3(...n.pos), new THREE.Quaternion(...(n.q ?? [0, 0, 0, 1])), new THREE.Vector3(1, 1, 1)));
+  const R = {list, byName, inverse: abs.map((m) => m.clone().invert())};
+  rests.set(kind, R);
+  return R;
+}
+
+// ---- the driver's screens: one picture for all of a vehicle's
+
+const frames = new Map();
+/** Where each screen lies in the picture and the quads that show it. */
+function screensOf(kind) {
+  if (frames.has(kind)) return frames.get(kind);
+  const list = head.kinds[kind].screens;
+  let W = 0, y = 0;
+  const rects = list.map((s) => { const r = {id: s.id, x: 0, y, w: Math.round(s.w * PPM), h: Math.round(s.h * PPM), s}; y += r.h + 8; W = Math.max(W, r.w); return r; });
+  const H = Math.max(1, y - 8); W = Math.max(1, W);
+  const quads = (which) => {
+    const pos = [], uv = [], idx = [], nor = [], node = [];
+    for (const r of rects.filter(which)) {
+      const {c, x, y: u, w, h, node: n} = r.s, o = pos.length / 3;
+      const N = [x[1] * u[2] - x[2] * u[1], x[2] * u[0] - x[0] * u[2], x[0] * u[1] - x[1] * u[0]];
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        pos.push(c[0] + x[0] * a * w / 2 + u[0] * b * h / 2, c[1] + x[1] * a * w / 2 + u[1] * b * h / 2, c[2] + x[2] * a * w / 2 + u[2] * b * h / 2);
+        uv.push((r.x + (a + 1) / 2 * r.w) / W, 1 - (r.y + (1 - (b + 1) / 2) * r.h) / H); nor.push(...N);
+        node.push(rest(kind).byName.get(n) ?? 0, 0, 0, 0);
+      }
+      idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    if (!pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(node), 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(node.length).map((_, i) => (i % 4 ? 0 : 255)), 4, true));
+    g.setIndex(idx);
+    g.boundingSphere = BALL.clone();
+    return g;
+  };
+  const F = {rects, W, H, solid: quads((r) => r.id !== 'sight'), clear: quads((r) => r.id === 'sight'), idle: null};
+  frames.set(kind, F);
+  return F;
+}
+function picture(F) {
+  const cv = document.createElement('canvas'); cv.width = F.W; cv.height = F.H;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  return {ctx: cv.getContext('2d'), tex};
+}
+function idlePicture(kind) {
+  const F = screensOf(kind);
+  if (!F.idle) { F.idle = picture(F); for (const r of F.rects) if (r.id !== 'sight') drawIdle(F.idle.ctx, r, NAMES_RU[kind]); }
+  return F.idle;
+}
+
+let flashTex = null;
+function flashPicture() {
+  if (flashTex) return flashTex;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const c = cv.getContext('2d');
+  c.translate(64, 64);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 62);
+  g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(0.18, 'rgba(255,214,140,.95)'); g.addColorStop(0.5, 'rgba(255,140,50,.35)'); g.addColorStop(1, 'rgba(255,90,20,0)');
+  c.fillStyle = g;
+  for (let i = 0; i < 6; i++) { c.save(); c.rotate(i * Math.PI / 3 + 0.2); c.beginPath(); c.moveTo(0, -11); c.quadraticCurveTo(30, -5, 62, 0); c.quadraticCurveTo(30, 5, 0, 11); c.fill(); c.restore(); }
+  c.beginPath(); c.arc(0, 0, 26, 0, 7); c.fill();
+  flashTex = new THREE.CanvasTexture(cv); flashTex.colorSpace = THREE.SRGBColorSpace;
+  return flashTex;
+}
+
+const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), Yv = new THREE.Vector3(), Zv = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
+let count = 0;
+
+/**
+ * One vehicle. kind: rover | truck | apc | buggy; livery: see LIVERIES (a truck
+ * in 'water' is the tanker). The API is fixed with the integrator; beyond it:
+ * `seats` (the eyes and the best look down, radians), `fill(k)` (the tanker's
+ * level), `setPlate(i)`, `engine(on)` (the cabin's light and the marker lamps).
+ */
+export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
+  const K = kind === 'truck' && livery === 'water' ? 'tanker' : kind;
+  const D = head.kinds[K];
+  if (!D) throw new Error(`no vehicle ${kind}`);
+  const R = rest(K);
+  const serial = count++;
+
+  // ---- looks
+  const pal = palette(kind, livery), own = ownUniforms(D.dents);
+  const plate = new THREE.Vector2(...plateShift(serial % PLATES.length));
+  const body = bodyMaterial(pal, own), glass = glassMaterial(own), decal = decalMaterial(pal, own, plate);
+  const lamp = own.uLamp.value;
+
+  // ---- parts that move, as bones
+  const group = new THREE.Group(); group.name = `car-${kind}`;
+  const rig = new THREE.Object3D(), bones = new THREE.Object3D();
+  group.add(rig); rig.add(bones);
+  const nodes = R.list.map((n) => {
+    const o = new THREE.Object3D(); o.name = n.name;
+    const up = n.parent ? R.list[R.byName.get(n.parent)].pos : [0, 0, 0];
+    o.position.set(n.pos[0] - up[0], n.pos[1] - up[1], n.pos[2] - up[2]);
+    if (n.q) o.quaternion.set(...n.q);
+    return o;
+  });
+  R.list.forEach((n, i) => (n.parent ? nodes[R.byName.get(n.parent)] : bones).add(nodes[i]));
+  const node = (name) => nodes[R.byName.get(name)] ?? null;
+  const skeleton = new THREE.Skeleton(nodes, R.inverse);
+
+  const mesh = (geo, mat, name, order = 0) => {
+    if (!geo) return null;
+    const m = new THREE.SkinnedMesh(geo, mat);
+    m.name = `car-${name}`; m.renderOrder = order;
+    m.bind(skeleton, new THREE.Matrix4());
+    m.boundingSphere = BALL;
+    rig.add(m);
+    return m;
+  };
+  const near = {ext: mesh(shape(K, 'ext'), body, 'ext'), int: mesh(shape(K, 'int'), body, 'int'), decal: mesh(shape(K, 'decal'), decal, 'decal', 1), glass: mesh(shape(K, 'glass'), glass, 'glass', 6)};
+  if (near.int) near.int.userData.noCast = true;
+  const mid = mesh(shape(K, 'mid'), body, 'mid');
+  const far = new THREE.Mesh(shape(K, 'far'), body); far.name = 'car-far'; rig.add(far);
+  // Screens.
+  const F = screensOf(K);
+  const scr = new THREE.MeshBasicMaterial({map: idlePicture(K).tex, toneMapped: false});
+  const screens = mesh(F.solid, scr, 'screens', 1);
+  const sightMat = F.clear ? new THREE.MeshBasicMaterial({map: idlePicture(K).tex, toneMapped: false, transparent: true, depthWrite: false, side: THREE.DoubleSide}) : null;
+  const sight = mesh(F.clear, sightMat, 'sight', 8);
+  // Lamps' halos, sparks among them.
+  const glow = halos([...(D.halos ?? []), ...(D.sparks ?? []).map((p) => ({p, d: [0, 1, 0], lamp: 'spark', size: 0.34, all: true}))], own);
+  rig.add(glow);
+
+  // ---- light sources for the pool
+  const spot = new THREE.SpotLight(0xf2f6ff, 0, 70, 0.5, 0.6, 2);
+  const S = D.spot ?? {pos: [0, 0.8, -2], target: [0, -0.5, -14]};
+  spot.position.set(...S.pos); spot.target.position.set(...S.target);
+  rig.add(spot, spot.target);
+  const workL = new THREE.PointLight(0xfff4e2, 0, 14, 2);
+  workL.position.set(...(D.work ?? [0, 2.4, 0]));
+  rig.add(workL);
+
+  // ---- wheels
+  const n = R.list.filter((x) => x.name.startsWith('pivot_')).length;
+  const wheels = Array.from({length: n}, (_, i) => ({pivot: node(`pivot_${i}`), spin: node(`spin_${i}`), steer: i < 2}));
+  const squash = wheels.map((_, i) => node(`squash_${i}`));
+  const restY = wheels.map((w) => w.pivot.position.y);
+  const links = (D.links ?? []).map((l) => ({...l, o: node(l.node), L: Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1], l.b[2] - l.a[2]), up: new THREE.Vector3(...l.ref)}));
+  const steerMax = (D.steer ?? 34) * D2R;
+
+  // ---- levers, pedals, the yoke: value → turn
+  const turns = {};
+  for (const [name, t] of Object.entries(D.turns ?? {})) turns[name] = {o: node(t.node), axis: new THREE.Vector3(...t.axis).normalize(), k: t.deg * D2R, v: 0};
+  const turn = (name, v) => { const t = turns[name]; if (!t || t.v === v) return; t.v = v; t.o.quaternion.setFromAxisAngle(t.axis, v * t.k); };
+
+  // ---- doors
+  let wreck = false, hurt = 0;
+  const doorK = {};
+  const doors = Object.entries(D.doors ?? {}).map(([id, d]) => {
+    const o = node(d.node), axis = d.axis ? new THREE.Vector3(...d.axis).normalize() : null, home = o.position.clone();
+    const put = (k) => {
+      const e = smooth(0, 1, k);
+      if (axis) o.quaternion.setFromAxisAngle(axis, e * d.deg * D2R);
+      if (d.slide) o.position.set(home.x + d.slide[0] * e, home.y + d.slide[1] * e, home.z + d.slide[2] * e);
+    };
+    doorK[id] = 0;
+    return {id, put, set(k) { doorK[id] = clamp(k); put(Math.max(doorK[id], id === 'hood' ? ajar : 0)); }};
+  });
+  let ajar = 0;
+
+  // ---- lamps
+  const on = {head: false, brake: false, tail: false, beacon: false, work: false, engine: false};
+  const dead = {headL: false, headR: false, tailL: false};
+  const set = (name, r, g, b) => lamp[lampId(name)].set(r, g, b);
+  function lampsNow() {
+    const w = wreck ? 0 : 1;
+    const h = on.head ? w : 0;
+    set('headL', ...(dead.headL ? [0, 0, 0] : [6.2 * h, 6.5 * h, 7 * h])); set('headR', ...(dead.headR ? [0, 0, 0] : [6.2 * h, 6.5 * h, 7 * h]));
+    const t = w * (on.brake ? 4.6 : on.tail ? 0.85 : 0);
+    set('tailR', t, t * 0.055, t * 0.03); if (dead.tailL) set('tailL', 0, 0, 0); else set('tailL', t, t * 0.055, t * 0.03);
+    const m = w * (on.tail || on.engine ? 1.5 : 0);
+    set('marker', m, m * 0.42, m * 0.06);
+    const k = w * (on.work ? 5 : 0);
+    set('work', k, k, k * 0.96);
+    const c = w * (on.engine ? 1 : awake ? 0.6 : 0.0);
+    set('cabin', c * 1.5, c * 1.38, c * 1.15); own.uCabin.value = wreck ? 0 : on.engine || awake ? 0.045 : 0.012;
+    spot.intensity = h * (dead.headL || dead.headR ? 700 : 1400);
+    workL.intensity = w * (on.work ? 26 : 0);
+    if (!on.beacon || wreck) set('beacon', 0, 0, 0);
+  }
+  const lampSwitch = (k) => (v) => { v = !!v; if (on[k] === v) return; on[k] = v; lampsNow(); };
+  const lamps = {head: lampSwitch('head'), brake: lampSwitch('brake'), tail: lampSwitch('tail'), beacon: lampSwitch('beacon'), work: lampSwitch('work')};
+
+  // ---- the turret
+  let turret = null, shot = 0;
+  const T = D.turret;
+  let flash = null, flashLight = null, recoil = null;
+  if (T) {
+    const yaw = node(T.yaw), pitch = node(T.pitch), at = R.list[R.byName.get(T.pitch)].pos;
+    recoil = T.recoil ? node(T.recoil) : null;
+    const muzzle = new THREE.Object3D(); muzzle.name = 'muzzle';
+    muzzle.position.set(T.muzzle[0] - at[0], T.muzzle[1] - at[1], T.muzzle[2] - at[2]);
+    pitch.add(muzzle);
+    const q = new THREE.PlaneGeometry(1, 1), mat = new THREE.MeshBasicMaterial({map: flashPicture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, color: new THREE.Color(4, 3.4, 2.6)});
+    flash = new THREE.Group(); flash.visible = false;
+    for (const r of [[0, 0, 0], [0, Math.PI / 2, 0], [Math.PI / 2, 0, 0]]) { const f = new THREE.Mesh(q, mat); f.rotation.set(...r); f.renderOrder = 7; if (r[1] || r[0]) { f.position.z = -0.28; f.scale.set(1.3, 0.55, 1); if (r[0]) f.rotation.set(Math.PI / 2, 0, Math.PI / 2); } else f.scale.set(0.75, 0.75, 1); flash.add(f); }
+    muzzle.add(flash);
+    flashLight = new THREE.PointLight(0xffb060, 0, 18, 2); muzzle.add(flashLight);
+    turret = {
+      yaw, pitch, muzzle,
+      flash() { shot = now(); flash.visible = true; flash.rotation.z = Math.random() * 6.28; const k = 0.8 + Math.random() * 0.5; flash.scale.setScalar(k * (T.flash ?? 1)); flashLight.intensity = 60; },
+      heat(k) { k = clamp(k); const g = smooth(0.35, 1, k); set('heat', 3.2 * g * g, 0.75 * g * g * g, 0.12 * g * g * g); },
+    };
+  }
+
+  // ---- the driver's screens
+  let awake = false, live = null, key = '', drawn = 0;
+  const swLamp = (name, v, c = [0.35, 1.3, 1.7]) => set(name, v ? c[0] : 0.012, v ? c[1] : 0.016, v ? c[2] : 0.018);
+  const dash = {
+    wake(v) {
+      v = !!v;
+      if (v === awake) return;
+      awake = v;
+      if (v) {
+        live ??= picture(F); key = '';
+        scr.map = live.tex; if (sightMat) sightMat.map = live.tex;
+      } else { scr.map = idlePicture(K).tex; if (sightMat) sightMat.map = idlePicture(K).tex; for (const s of ['swLight', 'swEngine', 'swBrake', 'swWarn']) set(s, 0, 0, 0); set('reverse', 0, 0, 0); on.engine = false; }
+      lampsNow();
+    },
+    draw(s) {
+      if (!awake || wreck) return;
+      turn('throttle', clamp(Math.abs(s.throttle ?? 0))); turn('brake', clamp(s.brake ?? 0));
+      turn('gear', s.reverse ? -1 : s.handbrake || !s.engine ? 0 : 1); turn('hand', s.handbrake ? 1 : 0);
+      if (!!s.engine !== on.engine) { on.engine = !!s.engine; lampsNow(); }
+      swLamp('swLight', s.lights); swLamp('swEngine', s.engine, [0.3, 1.5, 0.6]); swLamp('swBrake', s.handbrake, [1.8, 0.8, 0.1]);
+      swLamp('swWarn', (s.warn ?? []).length && Math.floor((s.t ?? 0) * 2) % 2, [1.9, 0.75, 0.08]);
+      const rv = s.reverse && s.engine ? 3 : 0; set('reverse', rv, rv, rv);
+      const k = dashKey(s), t = now();
+      if (k === key || t - drawn < 0.1) return;
+      key = k; drawn = t;
+      for (const r of F.rects) drawScreen(live.ctx, r.id, r, s, K);
+      live.tex.needsUpdate = true;
+    },
+  };
+
+  // ---- damage
+  const partOk = {};
+  function damage(k, parts = {}) {
+    k = clamp(k); hurt = k; wreck = k >= 1;
+    own.uDmg.value.set(clamp((k - 0.06) / 0.78), smooth(0.12, 0.8, k), wreck ? 1 : 0, 0);
+    dead.headL = k >= 0.75; dead.tailL = k >= 0.85;
+    ajar = k >= 0.4 ? 0.13 + 0.25 * smooth(0.4, 1, k) : 0;
+    for (const d of doors) if (d.id === 'hood') d.set(doorK.hood); else if (wreck) d.put(Math.max(doorK[d.id], d.id === 'door_l' ? 0.55 : 0.0));
+    if (near.glass) near.glass.userData.gone = wreck;
+    const b = node('body'), h = R.list[R.byName.get('body')].pos;
+    b.position.y = h[1] - (wreck ? D.settle ?? 0.1 : 0); b.rotation.set(wreck ? 0.02 : 0, 0, wreck ? -0.035 : 0);
+    const names = n === 6 ? ['fl', 'fr', 'ml', 'mr', 'rl', 'rr'] : ['fl', 'fr', 'rl', 'rr'];
+    names.forEach((w, i) => {
+      const v = parts['wheel_' + w] ?? 100, flat = wreck || v < 12;
+      const q = squash[i]; q.scale.y = flat ? 0.84 : 1; q.position.y = flat ? -restY[i] * 0.16 : 0;
+      q.rotation.z = flat && !wreck ? (i % 2 ? -0.05 : 0.05) : 0;
+    });
+    for (const id of ['battery', 'motor', 'computer', 'cooler']) { partOk[id] = parts[id] ?? 100; const o = node(`hang_${id}`); if (o) o.scale.setScalar(partOk[id] < 12 || wreck ? 1 : 0.0001); }
+    stateLamps(0);
+    lampsNow(); show();
+  }
+  function stateLamps(t) {
+    for (const id of ['battery', 'motor', 'computer', 'cooler']) {
+      const v = partOk[id] ?? 100;
+      if (wreck) set(id, 0, 0, 0);
+      else if (v >= 60) set(id, 0.25, 1.5, 0.5);
+      else if (v >= 25) set(id, 2.0, 0.9, 0.08);
+      else { const b = v > 0 || Math.floor(t * 3) % 2 ? 1 : 0.08; set(id, 2.6 * b, 0.14 * b, 0.08 * b); }
+    }
+  }
+
+  // ---- how much of it is drawn
+  let level = 0, close = true;
+  function show() {
+    const L0 = level === 0, C = L0 && close;
+    if (near.ext) near.ext.visible = L0;
+    if (near.int) near.int.visible = C;
+    if (near.decal) near.decal.visible = L0;
+    if (near.glass) near.glass.visible = L0 && !near.glass.userData.gone;
+    if (screens) screens.visible = C && !wreck;
+    if (sight) sight.visible = C && awake && !wreck;
+    if (mid) mid.visible = level === 1;
+    far.visible = level === 2;
+  }
+  function lod(d) {
+    const l = d < (level === 0 ? 42 : 40) ? 0 : d < (level === 2 ? 245 : 255) ? 1 : 2, c = d < (close ? 15 : 14);
+    if (l === level && c === close) return;
+    level = l; close = c; show();
+  }
+
+  // ---- each frame, before the picture: arms, the yoke, what blinks
+  function pose() {
+    for (const l of links) {
+      const w = wheels[l.wheel], dy = w.pivot.position.y - restY[l.wheel];
+      if (l.dy === dy) continue;
+      l.dy = dy;
+      A.set(l.a[0], l.a[1] + dy * l.ka, l.a[2]); B.set(l.b[0], l.b[1] + dy * l.kb, l.b[2]);
+      V.subVectors(B, A); const len = V.length() || 1e-6; V.multiplyScalar(1 / len);
+      Yv.crossVectors(l.up, V).normalize(); Zv.crossVectors(V, Yv);
+      l.o.position.copy(A); l.o.quaternion.setFromRotationMatrix(M4.makeBasis(V, Yv, Zv));
+      l.o.scale.x = l.mode === 'stretch' ? len / l.L : 1;
+    }
+    if (turns.yoke) turn('yoke', Math.round(-wheels[0].pivot.rotation.y / steerMax * 200) / 200);
+  }
+  function blink() {
+    const t = now();
+    if (on.beacon && !wreck) { const f = (t * 1.1 + serial * 0.37) % 1, k = f < 0.09 || (f > 0.17 && f < 0.26) ? 6.5 : 0.12; set('beacon', k, k * 0.42, k * 0.045); }
+    if (hurt >= 0.75 && !wreck) { const f = (t * 0.7 + serial * 0.61) % 1, k = f < 0.22 && Math.sin(t * 91) > -0.1 ? 5 + 3 * Math.sin(t * 57) : 0; set('spark', k, k * 0.82, k * 0.5); } else if (lamp[lampId('spark')].x) set('spark', 0, 0, 0);
+    if ((partOk.battery ?? 100) <= 0 || (partOk.motor ?? 100) <= 0 || (partOk.computer ?? 100) <= 0 || (partOk.cooler ?? 100) <= 0) stateLamps(t);
+    if (turret && shot) {
+      const a = t - shot;
+      if (a > 0.05 && flash.visible) { flash.visible = false; flashLight.intensity = 0; }
+      if (recoil) recoil.position.z = (T.back ?? 0.09) * (a < 0.03 ? a / 0.03 : Math.max(0, 1 - (a - 0.03) / 0.16)) + (recoil.userData.z ??= recoil.position.z);
+      if (a > 0.3) shot = 0;
+    }
+  }
+  const update = THREE.Object3D.prototype.updateMatrixWorld;
+  rig.updateMatrixWorld = function (force) { blink(); if (level < 2) pose(); update.call(this, force); };
+  // Far away the parts stay as they were: only the whole body is moved.
+  bones.updateMatrixWorld = function (force) { if (level < 2) update.call(this, force); };
+
+  const parts = {};
+  for (const [id, p] of Object.entries(D.parts ?? {})) parts[id] = {center: p.center.slice(), normal: p.normal.slice(), node: node(p.node)};
+  const seats = (D.seats ?? []).map((s) => ({...s}));
+
+  damage(0, {}); set('level', 0, 0, 0); lampsNow(); show(); pose();
+
+  return {
+    group, wheels, turret, doors: doors.map(({id, set: f}) => ({id, set: f})), lamps, dash,
+    colliders: (D.colliders ?? []).map((c) => ({min: c.min.slice(), max: c.max.slice(), kind: c.kind})),
+    parts, damage, anchors: structuredClone(D.anchors ?? {}), crateSlots: (D.crateSlots ?? []).map((p) => p.slice()), lod,
+    // beyond the agreed API
+    kind, livery, seats,
+    engine: lampSwitch('engine'),
+    fill(k) { k = clamp(k); const v = 0.25 + 1.4 * k; set('level', 0.08 * v, 0.7 * v, 1.1 * v); const o = node('level'); if (o) o.scale.y = Math.max(0.02, k); },
+    setPlate(i) { plate.set(...plateShift(((i % PLATES.length) + PLATES.length) % PLATES.length)); },
+    dispose() {
+      group.removeFromParent();
+      for (const m of [body, glass, decal, scr, sightMat]) m?.dispose();
+      glow.geometry.dispose(); glow.material.dispose(); skeleton.dispose(); live?.tex.dispose();
+    },
+  };
+}

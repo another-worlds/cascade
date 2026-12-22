@@ -274,7 +274,7 @@ export function drawRoute(ctx, w, h, d = {}) {
       }
       py += 40;
     }
-  }, {index: 0, count: 2, alert: d.reason || (d.hail && d.hail.color === 'red'), title: d.hail ? (d.hail.color === 'cyan' ? 'СКАНЕР' : d.hail.color === 'green' ? 'ДИСПЕТЧЕР' : 'СВЯЗЬ') : d.armed ? 'КВАНТ' : undefined,
+  }, {index: 0, count: 2, alert: d.reason || (d.hail && d.hail.color === 'red'), title: d.hail ? (d.hail.color === 'cyan' ? 'СКАНЕР' : d.hail.from?.startsWith('Диспетчер') ? 'ДИСПЕТЧЕР' : 'СВЯЗЬ') : d.armed ? 'КВАНТ' : undefined,
     footLeft: (d.dests ?? []).length > 4 ? `${Math.max(1, (d.dests ?? []).findIndex((x) => x.id === d.selected) + 1)}/${d.dests.length}` : null});
 }
 
@@ -305,8 +305,8 @@ function drawLaserBar(c, l, y) {
 /** A call on the comms (the pirate's hail): who, what, how far. */
 function drawHail(c, h) {
   // cyan: the scanner; green: the dispatcher (berth Д1, 22.12); red: a hostile call.
-  const col = h.color === 'cyan' ? COL.cyan : h.color === 'green' ? COL.green : COL.red;
-  c.fillStyle = h.color === 'cyan' ? 'rgba(79,214,255,0.10)' : h.color === 'green' ? 'rgba(95,224,138,0.12)' : 'rgba(255,75,75,0.12)';
+  const col = COL[h.color] ?? COL.red;
+  c.fillStyle = h.color === 'cyan' ? 'rgba(79,214,255,0.10)' : h.color === 'green' ? 'rgba(95,224,138,0.12)' : h.color === 'amber' ? 'rgba(255,181,61,0.14)' : 'rgba(255,75,75,0.12)';
   c.fillRect(4, 6, MFD_W - 8, 182);
   c.fillStyle = col;
   c.fillRect(4, 6, 6, 182);

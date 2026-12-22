@@ -1,6 +1,36 @@
-// The pump at «Ледник» and the sorting shift at «Перевал».
-// (GAMEPLAY.md: the page's side of a part.)
+// Work at machines (GAMEPLAY.md): the main pump at «Ледник» (pump.mjs) and the
+// sorting line at «Перевал» (sorter.mjs). The page's side of the core's part
+// `shift`; here are their keys in one order and the debugger's starts.
+import {createPump} from './pump.mjs';
+import {createSorter} from './sorter.mjs';
+
 export function createShift(R) {
-  void R;
-  return {};
+  const pump = createPump(R), sorter = createSorter(R);
+  const parts = [pump, sorter].filter(Boolean);
+  const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };
+
+  // The debugger's starts (scenario `story_shift` of the core). `at` says
+  // where the body stands: metres in the place's frame.
+  const jumps = [
+    {id: 'pump-filter', label: 'Насос: забит фильтр (история «Сухой кран»)', stage: 'pump_filter'},
+    {id: 'pump-valve', label: 'Насос: застрял клапан', stage: 'pump_valve'},
+    {id: 'pump-coupling', label: 'Насос: порвана муфта', stage: 'pump_coupling'},
+  ].map((j) => ({...j, group: 'stories', scenario: 'story_shift', at: {place: 'icework', x: -32.2, z: -14.85, look: [-32.2, 1.5, -16.2]}}));
+  jumps.push(
+    {id: 'sorter', label: 'Перевал: пост сортировки, смена взята', group: 'stories', scenario: 'story_shift', stage: 'sorter', at: {place: 'hub', x: 3.1, z: -29.75, look: [3.6, 1.1, -33.2]}},
+    {id: 'sorter-work', label: 'Перевал: смена идёт', group: 'stories', scenario: 'story_shift', stage: 'sorter_work', at: {place: 'hub', x: 3.1, z: -29.75, look: [3.6, 1.1, -33.2]}},
+    {id: 'sorter-done', label: 'Перевал: норма сделана, расчёт', group: 'stories', scenario: 'story_shift', stage: 'sorter_done', at: {place: 'hub', terminal: 'hub_jobs'}},
+    {id: 'sorter-prize', label: 'Перевал: посылка без ярлыка на столе возврата', group: 'stories', scenario: 'story_shift', stage: 'prize', at: {place: 'hub', x: -0.7, z: -27.8, look: [-1.0, 0.95, -29.1]}},
+  );
+
+  return {
+    pump, sorter, jumps,
+    step(dt) { for (const p of parts) p.step?.(dt); },
+    animate(dt) { for (const p of parts) p.animate?.(dt); },
+    press: (code) => !!first('press', code),
+    release(code) { for (const p of parts) p.release?.(code); },
+    wheel: (d) => !!first('wheel', d),
+    prompt: () => first('prompt'),
+    voices(T, ear) { for (const p of parts) p.voices?.(T, ear); },
+  };
 }

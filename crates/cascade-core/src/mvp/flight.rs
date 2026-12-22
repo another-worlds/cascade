@@ -9,15 +9,34 @@
 //! SCM speeds near places and ground (220 m/s forward, 300 with boost; 150
 //! back, sideways and vertically, 200 with boost); NAV speeds (forward up to
 //! 1 200 m/s while boost is held) only with no place solid within 10 km and
-//! more than 5 km of ground under the ship. Gravity and drag are held off
-//! automatically in coupled flight while the thrusters can.
+//! more than 5 km of ground under the ship. The NAV limit falls smoothly on
+//! the way to those lines ([`NAV_BRAKE`]), so a ship at full boost comes to
+//! the 10 km line already at the SCM speed: nothing is taken away at once.
+//!
+//! «Странная тяга у станции» (Alex, 2026-12-23), measured before the fix: at
+//! the main station the planet still pulled with 5 m/s², sideways in the
+//! station's own frame (its deck is tilted 58°), so a decoupled ship at rest
+//! slid 249 m in 10 s; the pull was paid out of the same thrusters the pilot
+//! steers with, so it answered 18.9 m/s² to the right and 10.5 to the left;
+//! and every axis braked on its own, so a released stick bent the path by up
+//! to 217 m. Now: gravity ends above the air ([`WELL`]); near the ground a
+//! separate lift holds it off and the pilot's thrust is the same in every
+//! direction and attitude; a released stick brakes along the line of flight;
+//! and the thrust builds up over a fraction of a second ([`JERK`]), so the
+//! ship has weight (`tests/mvp_flight.rs`).
+//!
+//! Near the ground and over a pad the side and vertical speeds are capped by
+//! the height ([`NEAR`]), so a take-off is a climb and not a leap. With the
+//! gear out (the landing mode, index 11 of the input) every speed is finer,
+//! the sink is capped so that holding «down» ends in a soft touch, and with
+//! the stick at rest the ship levels itself to the pad under it.
 //!
 //! The space brake, separate from coupled and decoupled flight (Star
 //! Citizen's spacebrake, decided as SC, 2026-12-22): while it is held the
 //! translation keys are ignored and every thruster, at the main engine's
 //! acceleration on every axis, works to bring the ship to rest in the frame of
-//! the body and places around it (all fixed in the system frame), holding off
-//! gravity as it does. It works the same coupled or decoupled; rotation stays
+//! the body and places around it (all fixed in the system frame), along the
+//! line it flies. It works the same coupled or decoupled; rotation stays
 //! with the pilot.
 //!
 //! Ship-local frame: −Z forward (nose at z = −9), +X starboard, +Y up,
@@ -63,12 +82,29 @@ pub const NAV_ALTITUDE: f64 = 5_000.0;
 /// Rotation rates, rad/s: pitch and yaw 60°/s, roll 90°/s.
 pub const RATE_PITCH_YAW: f64 = 60.0 * std::f64::consts::PI / 180.0;
 pub const RATE_ROLL: f64 = 90.0 * std::f64::consts::PI / 180.0;
+/// The NAV limit falls toward the 10 km and 5 km lines so that a ship braking
+/// at this much, m/s², keeps under it (less than the retro thrusters give
+/// even with a worn power block).
+pub const NAV_BRAKE: f64 = 9.0;
 /// Time constants of the coupled velocity hold and of rotation smoothing, s.
-pub const TAU_V: f64 = 0.35;
+pub const TAU_V: f64 = 0.4;
 /// Time constant of the space brake's velocity hold, s (it saturates the
 /// thrusters until the last metres per second).
-pub const TAU_BRAKE: f64 = 0.2;
+pub const TAU_BRAKE: f64 = 0.25;
 pub const TAU_W: f64 = 0.12;
+/// How fast the thrust builds up and dies away, m/s³: 0.16 s to the full side
+/// thrust, a third of a second to the full main engine; the brake is quicker.
+/// More than A/TAU, so the hold never overshoots.
+pub const JERK: f64 = 90.0;
+pub const JERK_BRAKE: f64 = 240.0;
+/// The lift that holds gravity and drag off, apart from the thrust the pilot
+/// steers with, m/s² (2 g).
+pub const HOLD: f64 = 2.0 * 9.81;
+/// Heights over the planet and over the moon between which gravity ends,
+/// metres. The places in space hang still in the system frame, as an orbit
+/// does in its own: beside them everything is weightless (as in Star Citizen,
+/// where the pull ends with the air).
+pub const WELL: [(f64, f64); 2] = [(50_000.0, 100_000.0), (20_000.0, 60_000.0)];
 /// Drag: deceleration = K·ρ(h)·|v|·v with ρ falling by e every 8 km.
 pub const DRAG_K: f64 = 1.0e-4;
 /// The longest internal physics step, seconds.
@@ -87,6 +123,22 @@ pub const BOUNCE: f64 = 0.3;
 pub const DEPEN_TIME: f64 = 0.15;
 /// …but no more than this, m/s, so a deep contact resolves over a few frames.
 pub const DEPEN_SPEED: f64 = 6.0;
+
+/// Speed caps by the height of the gear over the ground or a pad, m/s at the
+/// touch and m/s per metre: on the side and vertical axes always, and in the
+/// landing mode forward, on the other axes, and down.
+pub const NEAR: [f64; 2] = [20.0, 0.3];
+pub const LANDING_FORWARD: [f64; 2] = [30.0, 0.6];
+pub const LANDING_OTHER: [f64; 2] = [8.0, 0.2];
+pub const LANDING_DOWN: [f64; 2] = [2.2, 0.25];
+/// A pad is «under» the ship within this of its edges and this height, metres.
+pub const PAD_MARGIN: f64 = 14.0;
+pub const PAD_UNDER: f64 = 400.0;
+/// The landing mode levels the ship below this height, metres, at this rate
+/// of the tilt, 1/s, and no faster than this, rad/s.
+pub const LEVEL_BELOW: f64 = 80.0;
+pub const LEVEL_RATE: f64 = 1.6;
+pub const LEVEL_MAX: f64 = 0.45;
 
 /// What the ship is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -174,11 +226,13 @@ pub struct Input {
     pub laser: f64,
     /// The space brake is held: stop in the local frame with full thrust.
     pub brake: bool,
+    /// The landing mode (the gear is out): finer speeds, a soft sink, levelling.
+    pub landing: bool,
 }
 
 impl Input {
     /// From the array `[tx, ty, tz, pitch, yaw, roll, boost, coupled, limit,
-    /// laser, brake]`; missing values are 0 (coupled is 1 when missing).
+    /// laser, brake, landing]`; missing values are 0 (coupled is 1 when missing).
     pub fn from_slice(a: &[f64]) -> Input {
         let g = |i: usize| a.get(i).copied().unwrap_or(0.0);
         let c = |x: f64| {
@@ -196,6 +250,7 @@ impl Input {
             limit: g(8).max(0.0),
             laser: g(9).clamp(0.0, 1.0),
             brake: g(10) > 0.5,
+            landing: g(11) > 0.5,
         }
     }
 }
@@ -220,6 +275,15 @@ pub struct Ship {
     /// The body under the ship and the altitude over its ground, last step.
     pub body: usize,
     pub altitude: f64,
+    /// The thrusters' push in the ship frame, m/s², without the lift that
+    /// holds gravity off: what the pilot's back feels.
+    pub acc: V3,
+    /// The speed limits of the last step: forward and on the other axes, m/s.
+    pub limits: [f64; 2],
+    /// The height of the gear over the pad or the ground under it, metres,
+    /// and that pad (place, pad), last step.
+    pub clear: f64,
+    pub over: Option<(usize, usize)>,
 }
 
 /// The quantum fuel tank, grams (160 kg).
@@ -255,6 +319,10 @@ impl Ship {
             nav: false,
             body: PLANET,
             altitude: 0.0,
+            acc: [0.0; 3],
+            limits: [SCM_FORWARD, SCM_OTHER],
+            clear: 0.0,
+            over: None,
         }
     }
 
@@ -311,13 +379,53 @@ impl Default for Ship {
     }
 }
 
-/// Gravity at `p`: the nearest body's, g·(R/r)².
+/// Gravity at `p`: the nearest body's, g·(R/r)², ending above its [`WELL`].
 pub fn gravity(p: V3) -> V3 {
-    let (body, _) = nearest_body(p);
+    let (body, h) = nearest_body(p);
+    let (low, high) = WELL[body];
+    if h >= high {
+        return [0.0; 3];
+    }
     let b = &bodies()[body];
     let rel = sub(p, b.center);
     let r = len(rel).max(1.0);
-    scale(rel, -b.g * (b.radius / r).powi(2) / r)
+    let k = ((high - h) / (high - low)).clamp(0.0, 1.0);
+    let k = k * k * (3.0 - 2.0 * k);
+    scale(rel, -b.g * k * (b.radius / r).powi(2) / r)
+}
+
+/// `a` scaled down until every axis is within its thrusters (`neg` and `pos`
+/// are their limits toward −axis and +axis). The direction stays, so the ship
+/// moves along the line it was asked to.
+fn within(a: V3, neg: V3, pos: V3) -> V3 {
+    let mut k: f64 = 1.0;
+    for i in 0..3 {
+        let lim = if a[i] < 0.0 { neg[i] } else { pos[i] };
+        if a[i].abs() > lim {
+            k = k.min(lim / a[i].abs());
+        }
+    }
+    scale(a, k)
+}
+
+/// Every axis within its own thrusters.
+fn per_axis(a: V3, neg: V3, pos: V3) -> V3 {
+    [
+        a[0].clamp(-neg[0], pos[0]),
+        a[1].clamp(-neg[1], pos[1]),
+        a[2].clamp(-neg[2], pos[2]),
+    ]
+}
+
+/// `from` moved toward `to` by at most `step`.
+fn slew(from: V3, to: V3, step: f64) -> V3 {
+    let d = sub(to, from);
+    let l = len(d);
+    if l <= step {
+        to
+    } else {
+        mad(from, d, step / l)
+    }
 }
 
 /// Drag deceleration at `p` for velocity `v`: only in the planet's air.
@@ -370,19 +478,65 @@ impl World {
     /// Coupled speed limits now: (forward, other axes), and whether NAV is open.
     pub(crate) fn speed_limits(&self, input: &Input) -> (f64, f64, bool) {
         let s = &self.ship;
-        let nav = s.altitude > NAV_ALTITUDE
-            && super::beacons::nearest_solid(&self.places, s.pos) > NAV_SOLID;
+        // How far the ship is beyond the nearer of the two NAV lines.
+        let room = if s.altitude > NAV_ALTITUDE {
+            (super::beacons::nearest_solid(&self.places, s.pos) - NAV_SOLID)
+                .min(s.altitude - NAV_ALTITUDE)
+        } else {
+            0.0
+        };
+        let nav = room > 0.0;
         let fwd = if input.boost {
-            if nav { NAV_FORWARD } else { SCM_BOOST }
+            (SCM_BOOST * SCM_BOOST + 2.0 * NAV_BRAKE * room.max(0.0))
+                .sqrt()
+                .min(NAV_FORWARD)
         } else {
             SCM_FORWARD
         };
-        let other = if input.boost {
-            SCM_OTHER_BOOST
+        let (other, more) = if input.boost {
+            (SCM_OTHER_BOOST, SCM_OTHER_BOOST / SCM_OTHER)
         } else {
-            SCM_OTHER
+            (SCM_OTHER, 1.0)
         };
+        // Near the ground or a pad: by the height.
+        let cap = |c: [f64; 2]| c[0] + c[1] * s.clear.max(0.0);
+        let mut other = other.min(cap(NEAR) * more);
+        let mut fwd = fwd;
+        if input.landing {
+            other = other.min(cap(LANDING_OTHER) * more);
+            fwd = fwd.min(cap(LANDING_FORWARD) * more);
+        }
         (fwd, other, nav)
+    }
+
+    /// The pad under the ship and the height of the gear over it, if any.
+    pub fn pad_under(&self) -> Option<(f64, usize, usize)> {
+        let mut best: Option<(f64, usize, usize)> = None;
+        for (i, (_, p)) in self.places.list.iter().enumerate() {
+            if dist(self.ship.pos, p.frame.origin) > 5_000.0 {
+                continue;
+            }
+            let l = p.frame.to_local(self.ship.pos);
+            for (k, pad) in p.pads.iter().enumerate() {
+                let h = l[1] + GEAR_Y - pad.center[1];
+                if (l[0] - pad.center[0]).abs() <= pad.size[0] * 0.5 + PAD_MARGIN
+                    && (l[2] - pad.center[2]).abs() <= pad.size[1] * 0.5 + PAD_MARGIN
+                    && (-3.0..PAD_UNDER).contains(&h)
+                    && best.is_none_or(|b| h < b.0)
+                {
+                    best = Some((h, i, k));
+                }
+            }
+        }
+        best
+    }
+
+    /// The up of what is under the ship: the pad's place, or the ground's.
+    pub fn up_here(&self) -> V3 {
+        match self.ship.over {
+            Some((i, _)) => self.places.list[i].1.frame.y,
+            None => norm(sub(self.ship.pos, bodies()[self.ship.body].center)),
+        }
     }
 
     /// Fly for `dt` seconds in substeps; world time moves with it.
@@ -416,6 +570,9 @@ impl World {
         let alt = self.terrain.altitude(body, self.ship.pos).1;
         self.ship.body = body;
         self.ship.altitude = alt;
+        let pad = self.pad_under();
+        self.ship.clear = pad.map_or(alt + GEAR_Y, |p| p.0.min(alt + GEAR_Y));
+        self.ship.over = pad.map(|p| (p.1, p.2));
         if self.ship.mode == Mode::Landed {
             self.hold_landed();
             let wants_up =
@@ -431,36 +588,45 @@ impl World {
             self.fact("take_off", serde_json::json!({"at": self.ship.pos}));
         }
         let (fwd_max, other_max, nav) = self.speed_limits(input);
+        // In the landing mode «up» is the pad's (or the ground's).
+        let ground_up = input.landing.then(|| self.up_here());
+        let level_up = ground_up
+            .filter(|_| self.ship.clear < LEVEL_BELOW && input.rot.iter().all(|r| r.abs() < 0.02));
+        // A thrust governor of the big bench.
+        let tuned = self.forge_bonus("ship", "thrust");
         let s = &mut self.ship;
         s.nav = nav;
+        s.limits = [fwd_max, other_max];
         // Rotation, smoothed toward the requested rates.
-        let wd = [
+        let mut wd = [
             input.rot[0] * RATE_PITCH_YAW,
             -input.rot[1] * RATE_PITCH_YAW,
             -input.rot[2] * RATE_ROLL,
         ];
+        if let Some(up) = level_up.filter(|_| s.power_on) {
+            // Turn the ship's up onto the pad's: the axis is their cross
+            // product; the heading stays with the pilot.
+            let u = s.q.unrotate(up);
+            if u[1] > 0.5 {
+                wd[0] = (u[2] * LEVEL_RATE).clamp(-LEVEL_MAX, LEVEL_MAX);
+                wd[2] = (-u[0] * LEVEL_RATE).clamp(-LEVEL_MAX, LEVEL_MAX);
+            }
+        }
         let k = (h / TAU_W).min(1.0);
         for (wi, di) in s.w.iter_mut().zip(wd) {
             *wi += (di - *wi) * k;
         }
         s.q = s.q.integrate_local(s.w, h);
-        // Translation.
-        let g = gravity(s.pos);
-        let dr = drag(s.pos, s.vel);
-        let ext = s.q.unrotate(add(g, dr));
+        // Translation: what the pilot asks for, as an acceleration in the
+        // ship frame, within the thrusters.
         let v_loc = s.q.unrotate(s.vel);
-        let f = s.thrust_factor();
+        let f = s.thrust_factor() * tuned;
         let (main, side) = (A_MAIN * f, A_SIDE * f);
-        // The space brake: every axis at the main engine's acceleration.
-        let (side, retro) = if input.brake {
-            (main, main)
-        } else {
-            (side, side)
-        };
-        let mut a_thr = if input.brake {
-            sub(scale(v_loc, -1.0 / TAU_BRAKE), ext)
+        let t = input.thrust;
+        let want = if input.brake {
+            // The space brake: every axis at the main engine's acceleration.
+            within(scale(v_loc, -1.0 / TAU_BRAKE), [main; 3], [main; 3])
         } else if input.coupled {
-            let t = input.thrust;
             let mut vd = [
                 t[0] * other_max,
                 t[1] * other_max,
@@ -473,20 +639,50 @@ impl World {
             if input.limit > 0.0 && len(vd) > input.limit {
                 vd = scale(vd, input.limit / len(vd));
             }
-            let a_cmd = scale(sub(vd, v_loc), 1.0 / TAU_V);
-            sub(a_cmd, ext)
+            if let Some(up) = ground_up {
+                // Up and down go along the pad's up, also while the ship is
+                // still tilted; the sink dies away toward the deck.
+                let sink = LANDING_DOWN[0] + LANDING_DOWN[1] * s.clear.max(0.0);
+                let y = vd[1].max(-sink);
+                vd[1] = 0.0;
+                vd = mad(vd, s.q.unrotate(up), y);
+            }
+            let a = scale(sub(vd, v_loc), 1.0 / TAU_V);
+            if len(t) < 0.02 {
+                // Hands off: the ship stops along the line it flies.
+                within(a, [side, side, main], [side; 3])
+            } else {
+                per_axis(a, [side, side, main], [side; 3])
+            }
         } else {
-            let t = input.thrust;
             [
                 t[0] * side,
                 t[1] * side,
                 if t[2] < 0.0 { t[2] * main } else { t[2] * side },
             ]
         };
-        a_thr[0] = a_thr[0].clamp(-side, side);
-        a_thr[1] = a_thr[1].clamp(-side, side);
-        a_thr[2] = a_thr[2].clamp(-main, retro);
-        let a = add(s.q.rotate(a_thr), add(g, dr));
+        let jerk = if input.brake { JERK_BRAKE } else { JERK };
+        s.acc = if f > 0.0 {
+            slew(s.acc, want, jerk * h)
+        } else {
+            [0.0; 3]
+        };
+        // Gravity and the air: the lift holds them off apart from the pilot's
+        // thrust (decoupled, only gravity: the air still slows the ship).
+        let g = gravity(s.pos);
+        let dr = drag(s.pos, s.vel);
+        let pull = add(g, dr);
+        let held = if input.coupled && !input.brake {
+            pull
+        } else {
+            g
+        };
+        let lift = if f > 0.0 {
+            scale(held, -(HOLD / len(held).max(HOLD)))
+        } else {
+            [0.0; 3]
+        };
+        let a = add(s.q.rotate(s.acc), add(pull, lift));
         s.vel = mad(s.vel, a, h);
         let pos0 = s.pos;
         s.pos = mad(s.pos, s.vel, h);
@@ -497,6 +693,7 @@ impl World {
         }
         if self.ship.mode != Mode::Landed {
             self.collide_solids();
+            self.collide_shuttles();
         }
         // A contact changed the velocity: the step is taken again with it, so
         // the ship moves exactly its speed times the step (WORLD-2).
@@ -521,6 +718,7 @@ impl World {
         }
         self.ship.vel = [0.0; 3];
         self.ship.w = [0.0; 3];
+        self.ship.acc = [0.0; 3];
     }
 
     /// Land: zero velocity, the ship's up along `up`, its heading kept, the
@@ -539,6 +737,7 @@ impl World {
         self.ship.q = q;
         self.ship.vel = [0.0; 3];
         self.ship.w = [0.0; 3];
+        self.ship.acc = [0.0; 3];
         self.ship.mode = Mode::Landed;
         let on = match on {
             LandedOn::Pad { place, pad, .. } => {
@@ -561,7 +760,7 @@ impl World {
     /// outward normal `n`: bounce and wear by the speed, and leave the contact
     /// by velocity (an outward speed of the depth over [`DEPEN_TIME`], at most
     /// [`DEPEN_SPEED`]); the caller takes the step again with that velocity.
-    fn bounce(&mut self, n: V3, depth: f64, hard_landing: bool) {
+    pub(crate) fn bounce(&mut self, n: V3, depth: f64, hard_landing: bool) {
         let vn = dot(self.ship.vel, n);
         let at = self.ship.pos;
         if vn < 0.0 {

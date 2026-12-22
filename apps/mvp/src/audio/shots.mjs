@@ -73,6 +73,10 @@ function metal(E, dest, t, f, dur, peak, partials = [1, 2.76, 5.4, 8.93]) {
   partials.forEach((m, i) => tone(E, dest, t, 'sine', f * m, f * m * 0.995, dur / (1 + i * 0.6), peak / (1 + i * 1.3), 0.002));
 }
 
+// For the parts of the district that bring their own sounds (GAMEPLAY.md).
+// The cockpit's own sounds are made of the same pieces (cockpit/noises.mjs).
+export {out, env, tone, burst, beep, metal};
+
 const STEP = {
   concrete(E, d, t, k) {
     burst(E, d, t, 'white', 'bandpass', 1900, 1200, 1.1, 0.07, 0.32 * k);

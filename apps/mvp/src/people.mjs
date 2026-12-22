@@ -15,7 +15,9 @@ import {bakedLight} from './kit.mjs';
 import bin from '../models/people.bin';
 import head from '../models/people.json';
 
-export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet'];
+export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet', 'duck'];
+/** Every crowd that was made: {root, alarm}. `alarm` {x, z, left}: a shot near that point, seconds of fear left. */
+export const crowds = [];
 const TAU = Math.PI * 2;
 /** Metres walked in one full step cycle. */
 const STRIDE = 1.42;
@@ -78,6 +80,11 @@ void pose(inout vec3 p, inout vec3 n) {
   } else if (ps == 7) {
     // A slate on the left forearm.
     sw = side > 0.0 ? 0.40 + 0.04 * sin(t * 3.0) : 0.30; el = side > 0.0 ? 1.50 + 0.05 * sin(t * 4.1) : 1.45; inn = side > 0.0 ? 0.55 : 0.75; ab = 0.12; nod = -0.34; yaw = 0.05 * look;
+  } else if (ps == 8) {
+    // Down on the heels, the arms over the head (amp: how far down).
+    float sh = 0.02 * sin(t * 23.0);
+    hip = amp * 2.05; knee = 0.04 + amp * 2.3; drop = -amp * 0.56; lean = -amp * 0.62; nod = -amp * 0.45; yaw = 0.0;
+    sw = 0.05 + amp * 2.35 + sh; ab = 0.13 + amp * 0.2; el = 0.24 + amp * 1.75; inn = 0.25 + amp * 0.65; tilt = sh * amp;
   }
   if (limb == 4 || limb == 5) {
     vec3 S = vec3(side * ${J.shoulder[0].toFixed(3)}, ${J.shoulder[1].toFixed(3)}, ${J.shoulder[2].toFixed(3)}), E = vec3(side * ${J.elbow[0].toFixed(3)}, ${J.elbow[1].toFixed(3)}, ${J.elbow[2].toFixed(3)}), un = vec3(0.0);
@@ -240,14 +247,26 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
     p.walk = f * p.L / STRIDE * TAU;
     p.amp = Math.min(soft(s / 0.5), 1 - soft((s - p.leg + 0.35) / 0.5));
   };
-  let lightAt = -1e9;
+  let lightAt = -1e9, lastT = 0;
+  const crowd = {root, alarm: null};
+  crowds.push(crowd);
+  /** A shot near: who stands ducks after a moment, who walks runs on. */
+  function fear(p, dt) {
+    const a = crowd.alarm, d = a ? Math.hypot(a.x - p.x, a.z - p.z) : 1e9;
+    p.wait = d < 60 && a.left > 0 ? (p.wait ?? 0.15 + d * 0.006 + 0.35 * hash(p.ph)) - dt : null;
+    const on = p.wait != null && p.wait <= 0;
+    if (p.way) { if (on) p.at += 1.5 * dt / p.leg; p.run = on; } else p.duck = Math.max(0, Math.min(1, (p.duck ?? 0) + (on ? 4.5 : -1.2) * dt));
+  }
   function update(t, eye) {
+    const dt = Math.max(0, Math.min(0.1, t - lastT));
+    lastT = t;
     time.value = t % 10_000;
     const fresh = t - lightAt > 0.12 || t < lightAt;
     if (fresh) lightAt = t;
     for (const s of sets) if (s) for (const l of s) l.mesh.count = 0;
     let n = 0;
     for (const p of list) {
+      if (crowd.alarm || p.duck > 0) fear(p, dt);
       if (p.way) step(p, t);
       const D = eye ? Math.hypot(eye[0] - p.x, eye[1] - y - 1, eye[2] - p.z) : 0;
       if (D > FAR) continue;
@@ -256,7 +275,9 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
       m4.compose(pv.set(p.x, 0, p.z), q.setFromAxisAngle(up, p.yaw), sv.set(p.k, p.k, p.k));
       mesh.setMatrixAt(j, m4);
       at.iPal.setXYZW(j, ...p.pal);
-      at.iPose.setXYZW(j, p.pose, p.way ? p.walk : p.ph, p.accent, p.amp);
+      // Who sits bends over the knees on the seat, who stands goes down on the heels.
+      if (p.duck > 0) at.iPose.setXYZW(j, 8, p.ph, p.accent, p.pose === 3 ? 0.74 : p.duck * p.duck * (3 - 2 * p.duck));
+      else at.iPose.setXYZW(j, p.pose, p.way ? p.walk : p.ph, p.accent, p.run ? p.amp * 1.35 : p.amp);
       at.iL0.setXYZW(j, l.c[0], l.c[1], l.c[2], l.sun);
       at.iL1.setXYZ(j, l.d[0], l.d[1], l.d[2]);
       const sit = p.pose === 3;

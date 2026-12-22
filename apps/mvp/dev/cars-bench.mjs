@@ -1,0 +1,134 @@
+// Vehicles bench: the moon's ground vehicles on grey ground under the game's
+// own light (one hard sun, its shadows, the lamp pool). The page is driven by
+// tools/cars-shots.mjs through window.__bench:
+//   shot(o)     set the scene and draw it: {kind, livery, cam, look, fov, sun:
+//               [azimuth, height] in degrees, seat, damage, parts, lamps, s
+//               (the dash), doors, steer, yaw, travel, crates, man, dist}
+//   measure(k)  draws and triangles of one vehicle near, in the middle and far
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {createShadows} from '../src/game/shadows.mjs';
+import {createLightPool} from '../src/game/lights.mjs';
+import {buildVehicle, LIVERIES} from '../src/region/vehicle-models.mjs';
+
+const D = Math.PI / 180;
+const renderer = new THREE.WebGLRenderer({antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.info.autoReset = false;
+document.body.appendChild(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 1e7);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0, 0, 0);
+const n = Math.hypot(0.55, 0.42, 0.72), SUN = [0.55 / n, 0.42 / n, 0.72 / n];
+const sun = new THREE.DirectionalLight(0xffffff, 3.2); sun.position.set(...SUN.map((v) => v * 1000));
+scene.add(sun, sun.target);
+scene.add(new THREE.AmbientLight(0x8090a0, 0.15));
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.22;
+const shadows = createShadows({renderer, scene, sun, SUN});
+const pool = createLightPool(scene);
+
+// The stage turns so that the sun stands where a picture wants it.
+const stage = new THREE.Group(); scene.add(stage);
+{
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024;
+  const c = cv.getContext('2d');
+  c.fillStyle = 'rgb(98,96,93)'; c.fillRect(0, 0, 1024, 1024);
+  let q = 7; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 9000; i++) { const k = 80 + rnd() * 34, r = 0.6 + rnd() * rnd() * 5; c.fillStyle = `rgba(${k},${k - 2},${k - 5},.5)`; c.beginPath(); c.arc(rnd() * 1024, rnd() * 1024, r, 0, 7); c.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({map: t, roughness: 1}));
+  g.rotation.x = -Math.PI / 2; g.name = 'ground'; g.userData.noCast = true; stage.add(g);
+}
+/** A man in a suit, 1.8 m, for the scale. */
+const man = new THREE.Group();
+{
+  const m = new THREE.MeshStandardMaterial({color: 0xd8dadc, roughness: 0.7});
+  const add = (geo, y, x = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, 0); man.add(o); };
+  add(new THREE.SphereGeometry(0.15, 20, 14), 1.65); add(new THREE.CapsuleGeometry(0.2, 0.42, 6, 14), 1.18);
+  for (const s of [-1, 1]) { add(new THREE.CapsuleGeometry(0.085, 0.72, 4, 10), 0.45, s * 0.11); add(new THREE.CapsuleGeometry(0.06, 0.55, 4, 10), 1.12, s * 0.28); }
+  stage.add(man);
+}
+const crateGeo = new THREE.BoxGeometry(1.21, 1.21, 1.21), crates = [];
+const COLORS = [0x3d6f8f, 0xb5642e, 0x4f7a4a, 0x8a8f96, 0xb99a3d, 0x6b4a7a];
+
+const cars = new Map();
+function car(kind, livery) {
+  const k = kind + livery;
+  if (!cars.has(k)) { const v = buildVehicle(kind, livery); cars.set(k, v); stage.add(v.group); shadows.apply(scene); pool.adopt(scene); }
+  for (const [q, v] of cars) v.group.visible = q === k;
+  return cars.get(k);
+}
+export const STATE = {speed: 11.6, limit: 13.9, energy: 72, hull: 100, parts: {}, throttle: 0.4, brake: 0, reverse: false, handbrake: false, lights: true, engine: true, pitch: 0.035, roll: -0.02, heading: 214, road: 'Кольцевая дорога', dest: {name: 'Шахта «Тишина»', dist: 1240, turn: 24}, cargo: ['#3d6f8f', '#b5642e', null, '#4f7a4a', null, null], cargo_t: 2.4, temp: 41, turret: null, warn: [], t: 1};
+
+let cam = [0, 0, 0], t = 1;
+function draw() {
+  t += 1;
+  scene.updateMatrixWorld();
+  pool.update();
+  shadows.update(cam, 5, t * 10);
+  renderer.info.reset();
+  renderer.render(scene, camera);
+  shadows.after();
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const bench = {
+  LIVERIES,
+  async shot(o) {
+    const v = car(o.kind, o.livery ?? LIVERIES[o.kind][0]);
+    const dirL = o.sun ?? [40, 12];
+    // The sun's way in the stage: azimuth from ahead (−z) to the right, height.
+    const a = dirL[0] * D, h = dirL[1] * D;
+    const s = new THREE.Vector3(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
+    const q = new THREE.Quaternion().setFromUnitVectors(s, new THREE.Vector3(...SUN));
+    stage.quaternion.copy(q);
+    man.visible = !!o.man; if (o.man) man.position.set(...o.man);
+    v.damage(o.damage ?? 0, o.parts ?? {});
+    for (const d of v.doors) d.set(o.doors?.[d.id] ?? 0);
+    v.wheels.forEach((w, i) => { w.pivot.rotation.y = w.steer ? (o.steer ?? 0) * D : 0; w.spin.rotation.x = 0.3 * i; w.pivot.position.y = (w.y0 ??= w.pivot.position.y) + (o.travel?.[i] ?? 0); });
+    if (v.turret) { v.turret.yaw.rotation.y = (o.yaw ?? 0) * D; v.turret.pitch.rotation.x = (o.pitch ?? 0) * D; v.turret.heat(o.heat ?? 0); }
+    const L = {head: false, brake: false, tail: true, beacon: false, work: false, ...(o.lamps ?? {})};
+    for (const k of Object.keys(L)) v.lamps[k](L[k]);
+    v.engine(!!(o.engine ?? true));
+    v.fill?.(o.fill ?? 0.7);
+    v.dash.wake(!!o.seat);
+    if (o.seat) { v.dash.draw({...STATE, ...(o.s ?? {}), t: Math.random()}); await wait(120); v.dash.draw({...STATE, parts: {}, ...(o.s ?? {})}); }
+    for (const c of crates) if (c) c.visible = false;
+    (o.crates ?? []).forEach((on, i) => {
+      if (!on || !v.crateSlots[i]) return;
+      crates[i] ??= (() => { const m = new THREE.Mesh(crateGeo, new THREE.MeshStandardMaterial({color: COLORS[i % 6], roughness: 0.6})); stage.add(m); return m; })();
+      crates[i].visible = true; crates[i].position.set(...v.crateSlots[i]);
+    });
+    // Eyes.
+    let eye = o.cam, look = o.look ?? [0, 1.1, 0];
+    if (o.seat) {
+      const seat = v.seats.find((x) => x.id === o.seat); eye = seat.eye;
+      const yaw = (o.gaze?.[0] ?? 0) * D, pitch = (o.gaze?.[1] ?? seat.look ?? -7) * D;
+      look = [eye[0] + Math.sin(yaw) * Math.cos(pitch), eye[1] + Math.sin(pitch), eye[2] - Math.cos(yaw) * Math.cos(pitch)];
+    }
+    camera.fov = o.fov ?? (o.seat ? 75 : 40); camera.updateProjectionMatrix();
+    const m = new THREE.Matrix4().lookAt(new THREE.Vector3(...eye), new THREE.Vector3(...look), new THREE.Vector3(0, 1, 0));
+    camera.quaternion.setFromRotationMatrix(m).premultiply(q);
+    const e = new THREE.Vector3(...eye).applyQuaternion(q);
+    stage.position.copy(e).negate(); cam = [0, 0, 0];
+    v.lod(o.dist ?? new THREE.Vector3(...eye).length());
+    if (o.flash && v.turret) v.turret.flash();
+    shadows.apply(scene);
+    draw(); draw();
+    return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
+  },
+  /** What one vehicle costs: the vehicle alone, no shadows, no ground. */
+  measure(kind, livery) {
+    const v = car(kind, livery), g = stage.getObjectByName('ground');
+    shadows.set(false); g.visible = man.visible = false; for (const c of crates) if (c) c.visible = false;
+    stage.quaternion.identity(); stage.position.set(0, -2, -14); camera.quaternion.identity(); camera.fov = 60; camera.updateProjectionMatrix();
+    const r = {};
+    v.damage(0, {});
+    for (const [name, d] of [['near', 8], ['full', 30], ['mid', 100], ['far', 400]]) { v.lod(d); draw(); draw(); r[name] = {draws: renderer.info.render.calls, triangles: renderer.info.render.triangles}; }
+    shadows.set(true); g.visible = true;
+    return r;
+  },
+};
+window.__bench = bench;
+window.__ready = true;
