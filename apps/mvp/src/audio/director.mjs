@@ -120,7 +120,7 @@ export function createDirector({game, work, view, home, hints, devices, places})
     const anim = g.anim?.kind ?? null;
     const inShip = f === g.shipFrame || seated || anim === 'sit' || anim === 'stand';
     const landedAt = S.mode === MODE.landed && S.landedPlace >= 0 ? g.order?.[S.landedPlace] : null;
-    const place = f.kind === 'place' ? f.id : landedAt;
+    const place = f.kind === 'place' ? f.id : f === g.shipFrame ? landedAt : null;
     const eyeL = f.kind === 'place' ? game.eyeLocal() : null;
     const inCar = !!home?.inCar?.();
     let room = eyeL ? roomAt(f.id, eyeL) : null;
@@ -281,7 +281,7 @@ export function createDirector({game, work, view, home, hints, devices, places})
       const dx = B.pos[0] - st.foot[0], dz = B.pos[2] - st.foot[2];
       const h = Math.hypot(dx, dz);
       st.foot = B.pos.slice();
-      const surface = inShip || inCar ? 'metal' : (SURFACE[place]?.[room] ?? SURFACE[place]?._ ?? 'metal');
+      const surface = inShip || inCar ? 'metal' : (W?.region?.surface?.(place, B.pos) ?? SURFACE[place]?.[room] ?? SURFACE[place]?._ ?? 'metal');
       st.surface = surface;
       const speed = dt > 0 ? h / dt : 0;
       if (B.grounded && h < 2 && speed > 0.4) {
@@ -505,6 +505,9 @@ export function createDirector({game, work, view, home, hints, devices, places})
     }
     st.termLevel = near < 6 ? (1 - near / 6) ** 1.5 : 0;
     if (st.termLevel > 0) T.term = {gain: 0.05 * st.termLevel, pos: toEar(f.toSys(np)), d: +near.toFixed(2)};
+
+    // ---- the moon's district: its parts set their own voices (GAMEPLAY.md)
+    W?.region?.voices?.(T, {eye, toEar, fall, doppler, dt, fire, inShip, eng: !!eng});
 
     // ---- apply
     if (eng) {

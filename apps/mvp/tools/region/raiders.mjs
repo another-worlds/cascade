@@ -25,7 +25,7 @@ export function build() {
   ]);
   P.terminal('raiders_market', 'market', [-22.6, 1.45, -42.9], 'S', 'Чёрный рынок', {wall: true});
   P.terminal('raiders_jobs', 'jobs', [-13, 1.45, -42.9], 'S', 'Дела', {wall: true});
-  P.terminal('raiders_registry', 'law', [-9.1, 1.45, -37.4], 'W', 'Реестр: взлом', {wall: true});
+  P.terminal('raiders_registry', 'registry', [-9.1, 1.45, -37.4], 'W', 'Реестр: взлом', {wall: true});
   P.npc('raiders_fence', -20.6, -41.9, 160, 'folded', 'барыга', 'Мадам Зейн');
   P.npc('raiders_hacker', -10.2, -35.4, -60, 'tablet', 'хакерша', 'Искра');
   P.solid('counter', [-24.6, 0, -39.8], [-19, 1.02, -39.1], {id: 'fence_counter', style: 'counter'});
