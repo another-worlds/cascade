@@ -10,6 +10,7 @@
 //   near  metres from its box within which it is drawn (absent: always)
 //   far   true: drawn beyond 900 m too (the silhouette)
 //   cast  throws the sun's shadow
+//   spin  {c, axis, v}: the whole part turns round an axis through c
 // Metres, x right, y up, −z forward; a yaw in degrees, + turns left.
 
 const RAD = Math.PI / 180;
@@ -85,6 +86,7 @@ export class Build {
     this.labels = [];       // texts and pictures; their quads lie in the part 'labels'
     this.glass = [];
     this.probes = [];       // points whose light people stand in
+    this.fills = [];        // {min, max, c}: a room's own soft light
     this.shades = [];       // boxes that only shade the bake
     this.tick = [];         // moving things of the page: (dt, t, eye) => …
     this.doors = [];

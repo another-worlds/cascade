@@ -3,19 +3,22 @@
 // and a searchlight: the only straight line on the horizon. Inside clean and
 // strict: a grey-green shell, white lamps where people work, warm ones where
 // they eat and sleep.
-import {interior, doors, standard, shell, frame, windowIn, gabions, sandbags, dock, bay, pad, loader, ground, strip, pendant, bulkhead, bigSign, rail, cable, clutter, rack, mug, plant, coat, boots, bottle, facing, crate, GOODS, WARM, COLD, AMBER, RED, FLOOR} from './common.mjs';
+import {interior, doors, standard, shell, frame, windowIn, gabions, sandbags, dock, bay, pad, loader, ground, strip, pendant, bulkhead, washer, bigSign, rail, cable, clutter, rack, mug, plant, coat, boots, bottle, facing, crate, GOODS, WARM, COLD, AMBER, RED, FLOOR} from './common.mjs';
 
 const ARMY = ['ribs', {color: [.150, .175, .150]}], ARMY2 = ['wall', {color: [.115, .135, .118]}], TRIM = 'graphite', SAND = ['sand', {color: [.36, .325, .26]}];
 
 export function garrison(B, P) {
   const S = Object.fromEntries(P.spots.map((s) => [s.id, s])), Q = Object.fromEntries(P.solids.map((s) => [s.id, s]));
   const D = P.decor.find((d) => d.id === 'barracks'), porch = P.decor.find((d) => d.id === 'main_lock_porch');
-  B.haze = [0.10, 0.10, 0.095, 0.004];
+  B.haze = [0.10, 0.10, 0.095, 0.004]; B.low = [0.085, 0.082, 0.075]; B.sky = [0.03, 0.032, 0.04];
 
   // ----- the walls and the gate
   B.part('far', {sun: 1, cast: true, far: true, grid: 1.6});
   for (const id of ['wall_s1', 'wall_s2', 'wall_n', 'wall_w', 'wall_e']) gabions(B, Q[id].min, Q[id].max, {cage: 1.1, cap: ['concrete', {tint: 1.05}], seed: id.length * 7});
   wire(B);
+  // Lamps under the walls' edge: the stones are seen from the road and from the yard.
+  for (const x of [-42, -34, -26, -18, 18, 26, 34, 42]) washer(B, [x, 4.2, 47.95], [0, 0, 1], {power: 260});
+  for (const z of [-20, 0, 20]) washer(B, [46.9, 4.2, z], [-1, 0, 0], {power: 150, halo: 0.8});
   gate(B, Q);
   tower(B, P, Q);
 
@@ -26,7 +29,7 @@ export function garrison(B, P) {
   shell(B, porch, {wall: SAND, low: ['concrete', 0.5], roof: 'concrete', skip: 'z', grid: 0.6});
   B.box(TRIM, [porch.min[0] - 0.1, porch.max[1], porch.min[2] - 0.05], [porch.max[0] + 0.1, porch.max[1] + 0.12, porch.max[2] + 0.35], {cut: 0.03, grid: 1});
   facing(B, [(porch.min[0] + porch.max[0]) / 2, porch.max[1] + 0.55, porch.max[2] + 0.2], 180, () => bigSign(B, 'ДЕЖУРНАЯ ЧАСТЬ', 3.2, 0.42, {glow: 1.1, accent: 'cyan', far: false}));
-  for (const k of [-1, 1]) facing(B, [(porch.min[0] + porch.max[0]) / 2 + k * 1.28, 2.2, porch.max[2]], 180, () => bulkhead(B, {mat: 'cold', power: 90, halo: 0.8}));
+  for (const k of [-1, 1]) facing(B, [(porch.min[0] + porch.max[0]) / 2 + k * 1.28, 2.2, porch.max[2]], 180, () => bulkhead(B, {mat: 'cold', power: 420, halo: 1.0}));
   shed(B, P);
 
   // ----- the yard
@@ -38,17 +41,17 @@ export function garrison(B, P) {
   const rooms = P.rooms;
   standard(B, P, {
     at: (p) => (rooms.some((r) => p[0] > r.min[0] && p[0] < r.max[0] && p[2] > r.min[2] && p[2] < r.max[2]) ? {name: 'in', near: 32, grid: 0.4} : {name: 'yard'}),
-    mast: {mat: 'cold', I: 420}, tables: {top: ['pale', {rough: 0.4}]}, chairs: {mat: ['orange', {tint: 0.75}]}, beds: {frameMat: 'graphite', blanket: ['blanket', {color: [.10, .12, .085]}], mess: 0.1}, lockers: {mat: ['wall', {color: [.14, .165, .14]}]},
+    mast: {mat: 'cold', I: 1400}, tables: {top: ['pale', {rough: 0.4}]}, chairs: {mat: ['orange', {tint: 0.75}]}, beds: {frameMat: 'graphite', blanket: ['blanket', {color: [.10, .12, .085]}], mess: 0.1}, lockers: {mat: ['wall', {color: [.14, .165, .14]}]},
     terminals: {'*': {mat: 'graphite'}, garrison_vend: {mat: ['orange', {tint: 0.7}], name: 'СНАРЯЖЕНИЕ'}, garrison_law: {mat: ARMY2, name: 'ШТРАФЫ'}, garrison_jobs: {mat: 'graphite', name: 'НАРЯДЫ'}},
   });
 
   // ----- the rooms
-  const base = {part: 'in', near: 32, grid: 0.5, floorGrid: 0.45, wall: ['pale', {color: [.52, .53, .49]}], low: [ARMY2, 1.1], ceil: ['pale', {rough: 0.9}], floor: ['plate', {color: [.22, .222, .215], pattern: 'paint', rough: 0.4}]};
+  const base = {part: 'in', fill: [0.13, 0.142, 0.15], near: 32, grid: 0.5, floorGrid: 0.45, wall: ['pale', {color: [.52, .53, .49]}], low: [ARMY2, 1.1], ceil: ['pale', {rough: 0.9}], floor: ['plate', {color: [.22, .222, .215], pattern: 'paint', rough: 0.4}]};
   interior(B, D, P, {
     '*': base,
     duty: {dress: duty}, armoury: {...base, wall: ['wall', {color: [.24, .25, .24]}], dress: armoury},
-    corridor: {...base, dress: corridor}, mess: {...base, wall: ['pale', {color: [.60, .54, .44]}], low: [['teal', {tint: 1.5}], 1.1], floor: ['stone', {color: [.33, .29, .24], rough: 0.36}], dress: mess},
-    cell: {...base, wall: 'concrete', low: null, floor: 'concrete', dress: cell}, bunks: {...base, wall: ['pale', {color: [.56, .51, .43]}], floor: ['wood', {color: [.27, .19, .12], rough: 0.5}], dress: bunks}, stores: {...base, wall: 'concrete', floor: 'concrete', dress: stores},
+    corridor: {...base, dress: corridor}, mess: {...base, fill: [0.16, 0.13, 0.095], wall: ['pale', {color: [.60, .54, .44]}], low: [['teal', {tint: 1.5}], 1.1], floor: ['stone', {color: [.33, .29, .24], rough: 0.36}], dress: mess},
+    cell: {...base, wall: 'concrete', low: null, floor: 'concrete', dress: cell}, bunks: {...base, fill: [0.13, 0.105, 0.078], wall: ['pale', {color: [.56, .51, .43]}], floor: ['wood', {color: [.27, .19, .12], rough: 0.5}], dress: bunks}, stores: {...base, wall: 'concrete', floor: 'concrete', dress: stores},
   });
   interior(B, porch, P, {'*': {...base, grid: 0.4, low: ['hazard', 0.16], rail: null, dress: (b, r) => { strip(b, [r.min[0] + 0.5, r.max[1], (r.min[2] + r.max[2]) / 2], [r.max[0] - 0.5, r.max[1], (r.min[2] + r.max[2]) / 2], {mat: 'cold', w: 0.3, power: 26}); for (const x of [r.min[0] + 0.02, r.max[0] - 0.02]) b.box('steel', [x - 0.03, 1.0, r.min[2] + 0.3], [x + 0.03, 1.06, r.max[2] - 0.3], {cut: 0.01}); b.probe('in', [(r.min[0] + r.max[0]) / 2, 1.2, (r.min[2] + r.max[2]) / 2]); }}}, {opens: D.opens});
   doors(B, P, {'*': {mat: ARMY2, sun: 0}, main_lock_out: {mat: ['orange', {tint: 0.75}], sun: 1}, main_lock_in: {mat: ['orange', {tint: 0.75}], sun: 0}, cell_door: {style: 'cell'}, armoury_door: {mat: ['wall', {color: [.30, .06, .04]}]}});
@@ -61,6 +64,7 @@ export function garrison(B, P) {
   // Two on their rounds, one between the rooms.
   B.walks = [{a: [22, 28], b: [-10, 30], n: 1, v: 1.1, figure: 'stoker', suit: true}, {a: [-39, -36.8], b: [14, -36.8], n: 1, v: 1.2, figure: 'mechanic'}];
   B.noPeople = new Set(['guard_yard']);
+  B.figures = {duty_officer: 'clerk', armourer: 'mechanic', garrison_eater: 'docker', garrison_rest: 'woman', garrison_mechanic: 'mechanic'};
   B.nav = [[-40, 19.6, 40, 0, 0], [-47.4, 5, 47.4, 0, 0.3], [47.4, 5, 47.4, 0, 0.6], [47.4, 5, -51.4, 0, 0.1], [-47.4, 5, -51.4, 0, 0.8]];
 }
 
@@ -149,7 +153,7 @@ function barracks(B, D) {
   for (let x = x0; x <= x1 + 0.1; x += 8) for (const z of [z1, z0]) { const k = z === z1 ? 1 : -1; if (k > 0 && Math.abs(x + 4) < 0.1) continue; B.box('concrete', [x - 0.35, 0, k > 0 ? z - 0.05 : z - 0.5], [x + 0.35, 3.6, k > 0 ? z + 0.5 : z + 0.05], {cut: 0.08, grid: 1.2}); }
   for (const z of [x0]) for (let q = z1 - 6; q > z0; q -= 6) B.box('concrete', [z - 0.45, 0, q - 0.35], [z + 0.05, 3.6, q + 0.35], {cut: 0.08, grid: 1.2});
   B.box(['orange', {tint: 0.8}], [x0 + 0.1, 4.45, z1 - 0.002], [x1 - 0.1, 4.62, z1 + 0.012], {cut: 0, grid: 3});
-  for (const x of [-40, -32, -16.5, -5.6, 8, 16]) facing(B, [x, 3.4, z1], 180, () => bulkhead(B, {mat: x === -5.6 ? 'cold' : 'warm', power: 170, halo: 1.0}));
+  for (const x of [-40, -32, -16.5, -5.6, 8, 16]) facing(B, [x, 3.4, z1], 180, () => bulkhead(B, {mat: x === -5.6 ? 'cold' : 'warm', power: 900, halo: 1.3}));
   B.label('КАЗАРМА', [-38, 4.0, z1 + 0.01], [0, 0, 1], 3.0, 0.5, {fg: '#d9cfb8', bg: null, weight: 800, far: false}); B.label('СКЛАД', [12.5, 2.4, z1 + 0.01], [0, 0, 1], 2.4, 0.5, {fg: '#d9cfb8', bg: null, weight: 800});
   // The windows' shutters, hooked open.
   for (const o of D.opens.filter((q) => q.as === 'window' && q.max[2] > z1 - 0.1)) for (const k of [-1, 1]) { const x = k < 0 ? o.min[0] - 0.1 : o.max[0] + 0.1; B.box(ARMY2, [Math.min(x, x + k * 1.1), o.min[1] - 0.05, z1], [Math.max(x, x + k * 1.1), o.max[1] + 0.05, z1 + 0.06], {cut: 0.015}); for (const y of [0.25, 0.5, 0.75]) { const h = o.min[1] + (o.max[1] - o.min[1]) * y; B.box(TRIM, [Math.min(x, x + k * 1.1) + 0.08, h - 0.02, z1 + 0.06], [Math.max(x, x + k * 1.1) - 0.08, h + 0.02, z1 + 0.075], {cut: 0}); } }
@@ -190,7 +194,7 @@ const lines = (B, r, mat, power, n = 2, w = 0.14) => { const y = r.max[1], long 
 const probes = (B, r, y = 0) => { const nx = Math.max(1, Math.round((r.max[0] - r.min[0]) / 4)), nz = Math.max(1, Math.round((r.max[2] - r.min[2]) / 4)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) B.probe('in', [r.min[0] + (r.max[0] - r.min[0]) * (i + 0.5) / nx, r.min[1] + y + 1.2, r.min[2] + (r.max[2] - r.min[2]) * (j + 0.5) / nz]); };
 
 function duty(B, r, P) {
-  lines(B, r, 'cold', 20, 2);
+  lines(B, r, 'cold', 34, 2);
   probes(B, r);
   B.light([-6, 3, -29], COLD, 14, 10); B.light([0, 3, -31], COLD, 10, 9);
   // The desk: a wall for the elbows, two screens for the officer, a lamp, a board of keys behind.
@@ -208,7 +212,7 @@ function duty(B, r, P) {
   for (let i = 0; i < 9; i++) B.tube('steel', [4.3, 1.05, -31.8 + i * 0.45], [4.3, 2.4, -31.8 + i * 0.45], 0.012, {n: 6, caps: false, grid: 9});
 }
 function armoury(B, r) {
-  lines(B, r, 'cold', 15, 2); probes(B, r);
+  lines(B, r, 'cold', 30, 2); probes(B, r);
   B.light([12, 3, -30], COLD, 12, 10);
   B.box(ARMY2, [4.05, 0.95, -31.9], [4.55, 1.05, -28.1], {cut: 0.015, grid: 0.4});
   // Racks with rifles behind a mesh, both long walls; a bench with a lamp; a red line on the floor.
