@@ -129,7 +129,11 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
     assert_eq!(act(&mut w, eye, place("body"))["ok"], false);
     run(&mut w, 14.5);
     assert_eq!(act(&mut w, eye, place("barrel"))["ok"], false);
-    assert_eq!(act(&mut w, eye, place("coil"))["ok"], false, "needs the body");
+    assert_eq!(
+        act(&mut w, eye, place("coil"))["ok"],
+        false,
+        "needs the body"
+    );
     let r = act(
         &mut w,
         eye,
@@ -159,7 +163,10 @@ fn a_barrel_of_own_ore_goes_from_two_ingots_to_the_range() {
     assert_eq!(m["parts"]["barrel"]["q"], 720);
     // The numbers of the hand are the numbers of the shot.
     let gun = w.forge_gun("carbine");
-    assert!((gun.range - 50.0 * (1.0 + 0.15 * 0.44)).abs() < 1e-9, "{gun:?}");
+    assert!(
+        (gun.range - 50.0 * (1.0 + 0.15 * 0.44)).abs() < 1e-9,
+        "{gun:?}"
+    );
     assert_eq!(money(&w), m0);
 
     // Three hits at the range.
@@ -297,7 +304,10 @@ fn the_arm_does_it_for_a_fee_with_plain_quality() {
     assert_eq!(o.phase, "ready", "{o:?}");
     let t = w.thing(&o.thing.unwrap()).unwrap();
     let m = t.module.unwrap();
-    assert_eq!((m["hand"].clone(), m["arm"].clone()), (json!(0), json!(true)));
+    assert_eq!(
+        (m["hand"].clone(), m["arm"].clone()),
+        (json!(0), json!(true))
+    );
     assert_eq!(m["parts"]["barrel"]["q"], 640);
     assert_eq!(money(&w), total);
 }
@@ -411,17 +421,28 @@ fn another_barrel_goes_on_an_opened_carbine() {
     assert_eq!(r["ok"], true, "{r}");
     let r = act(&mut w, eye, json!({"kind": "forge_strip", "slot": "coil"}));
     assert_eq!(r["ok"], false, "the barrel holds it: {r}");
-    let r = act(&mut w, eye, json!({"kind": "forge_strip", "slot": "barrel"}));
+    let r = act(
+        &mut w,
+        eye,
+        json!({"kind": "forge_strip", "slot": "barrel"}),
+    );
     assert_eq!(r["ok"], true, "{r}");
     let old = r["thing"].clone();
     act(&mut w, eye, json!({"kind": "thing_stow"}));
-    assert_eq!(act(&mut w, eye, json!({"kind": "forge_check"}))["ok"], false);
+    assert_eq!(
+        act(&mut w, eye, json!({"kind": "forge_check"}))["ok"],
+        false
+    );
     let short = w
         .region
         .person
         .things
         .iter()
-        .find(|t| t.module.as_ref().is_some_and(|m| m["part"] == "barrel_short"))
+        .find(|t| {
+            t.module
+                .as_ref()
+                .is_some_and(|m| m["part"] == "barrel_short")
+        })
         .unwrap()
         .id
         .clone();
@@ -433,7 +454,10 @@ fn another_barrel_goes_on_an_opened_carbine() {
     act(&mut w, eye, json!({"kind": "forge_take"}));
     let gun = w.forge_gun("carbine");
     assert_eq!(gun.range, 28.0);
-    assert!(w.thing(old.as_str().unwrap()).is_some(), "the old barrel is kept");
+    assert!(
+        w.thing(old.as_str().unwrap()).is_some(),
+        "the old barrel is kept"
+    );
     assert_eq!(matter(&w), g0);
 }
 
@@ -452,7 +476,10 @@ fn the_stand_measures_close_to_the_numbers() {
     assert!(s.done);
     assert_eq!(s.rows.len(), 8);
     for r in &s.rows {
-        let (v, m) = (r["value"].as_f64().unwrap(), r["measured"].as_f64().unwrap());
+        let (v, m) = (
+            r["value"].as_f64().unwrap(),
+            r["measured"].as_f64().unwrap(),
+        );
         assert!((v - m).abs() <= v * 0.03 + 0.06, "{r}");
     }
     let r = act(&mut w, eye, json!({"kind": "forge_stand_take"}));
@@ -468,7 +495,11 @@ fn two_readings_tell_the_three_causes_apart() {
         let norm = (m.a.norm, m.b.norm);
         let mut seen = vec![norm];
         for c in &m.causes {
-            assert!(!seen.contains(&(c.a, c.b)), "{id}: {} looks like another", c.id);
+            assert!(
+                !seen.contains(&(c.a, c.b)),
+                "{id}: {} looks like another",
+                c.id
+            );
             assert!(m.units.iter().any(|u| u.id == c.id), "{id}: {}", c.id);
             assert!(!c.symptom.is_empty());
             seen.push((c.a, c.b));
@@ -589,7 +620,10 @@ fn quick_ways_are_worse_and_the_job_pays() {
     assert_eq!(r["ok"], true, "{r}");
     run(&mut w, 21.0);
     assert_eq!(w.region.fleet.cars[i].part("wheel_rl"), 40);
-    assert_eq!(w.region.forge.jobs[0].status, "taken", "a patch is no repair");
+    assert_eq!(
+        w.region.forge.jobs[0].status, "taken",
+        "a patch is no repair"
+    );
     let r = act(&mut w, eye, json!({"kind": "forge_repair_patch", "id": id}));
     assert_eq!(r["ok"], false, "once: {r}");
     let r = act(&mut w, eye, json!({"kind": "forge_repair_swap", "id": id}));

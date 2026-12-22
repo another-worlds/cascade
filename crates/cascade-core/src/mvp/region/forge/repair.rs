@@ -266,9 +266,10 @@ impl World {
         if self.repair_cured(r) {
             return g.norm;
         }
-        m.causes.iter().find(|c| c.id == r.cause).map_or(g.norm, |c| {
-            if which == "b" { c.b } else { c.a }
-        })
+        m.causes
+            .iter()
+            .find(|c| c.id == r.cause)
+            .map_or(g.norm, |c| if which == "b" { c.b } else { c.a })
     }
 
     /// The unit that caused the trouble is a new one.
@@ -351,9 +352,9 @@ impl World {
     fn a_repair_bolt(&mut self, a: &Value) -> Res<Value> {
         let i = self.repair_at(a)?;
         let r = self.region.forge.repairs[i].clone();
-        let need = self.machine(&r).map_or(0, |m| {
-            m.units.iter().map(|u| u.bolts).max().unwrap_or(0)
-        });
+        let need = self
+            .machine(&r)
+            .map_or(0, |m| m.units.iter().map(|u| u.bolts).max().unwrap_or(0));
         if !r.open {
             return Err("сначала откройте крышку".into());
         }
@@ -395,10 +396,7 @@ impl World {
         self.region.forge.repairs[i]
             .units
             .insert(unit.into(), "out".into());
-        self.fact(
-            "repair_pull",
-            json!({"id": r.id, "unit": unit, "bad": bad}),
-        );
+        self.fact("repair_pull", json!({"id": r.id, "unit": unit, "bad": bad}));
         Ok(json!({"unit": unit, "bad": bad, "name": u.name,
                   "text": if bad { "вот причина" } else { "этот целый" }}))
     }
@@ -548,16 +546,16 @@ impl World {
             let r = self.region.forge.repairs[k].clone();
             if r.test.is_some_and(|t| now >= t) {
                 let ok = self.repair_cured(&r);
-                let (a, b) = (
-                    self.repair_reading(&r, "a"),
-                    self.repair_reading(&r, "b"),
-                );
+                let (a, b) = (self.repair_reading(&r, "a"), self.repair_reading(&r, "b"));
                 let x = &mut self.region.forge.repairs[k];
                 x.test = None;
                 x.passed = Some(ok);
                 x.a = Some(a);
                 x.b = Some(b);
-                self.fact("repair_tested", json!({"id": r.id, "ok": ok, "a": a, "b": b}));
+                self.fact(
+                    "repair_tested",
+                    json!({"id": r.id, "ok": ok, "a": a, "b": b}),
+                );
                 if ok {
                     self.repair_heal(k, 100, "deep");
                     continue;
@@ -744,7 +742,8 @@ impl World {
             return Err("этот наряд не взят".into());
         }
         let fits = |t: &Thing| {
-            (t.carried() || matches!(&t.loc, TLoc::Spot { place, id } if *place == d.place && *id == d.spot))
+            (t.carried()
+                || matches!(&t.loc, TLoc::Spot { place, id } if *place == d.place && *id == d.spot))
                 && t.module
                     .as_ref()
                     .is_some_and(|m| m["module"].as_str() == Some(j.module.as_str()))

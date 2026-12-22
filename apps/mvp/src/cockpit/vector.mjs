@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 const CELL = [64, 84], COLS = 16, BASE = 56;
-const CHARS = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя.,:;%/+-−±×°·→←↑↓▲▼◀▶—–()«»!?…№<>=|xyzkmhs²';
+const CHARS = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя.,:;%/+-−±×°·→←↑↓▲▼◀▶—–()«»!?…№<>=|xyzkmhsg²\u2009';
 
 let sheet = null;
 /** The letters once for every display: red — the stroke, green — its dark edge. */
