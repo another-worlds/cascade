@@ -26,6 +26,8 @@ use serde_json::{Value, json};
 
 /// The debugger's starts of this part.
 pub const STAGES: &[&str] = &["start"];
+/// The debugger's starts of things: scenario `hands`.
+pub const HANDS: &[&str] = &["pack", "locker"];
 /// Hands, metres from the eyes (HAND_REACH and a little for the lean).
 pub const REACH: f64 = 2.6;
 /// Places on the belt.
@@ -639,7 +641,20 @@ impl World {
                     up_to(pd.center[1]);
                 }
             }
-            if let Some(y) = top {
+            // The yard covers what is built under it; only its stairs are open.
+            let covered = |y: f64| {
+                let c = |c: &[f64; 4]| l[0] > c[0] && l[0] < c[2] && l[2] > c[1] && l[2] < c[3];
+                if !pl.region || y > -1.0 || pl.cuts.iter().any(c) {
+                    return false;
+                }
+                let r = sub(p, MOON_CENTER);
+                let h = super::super::math::len(r) - R_M;
+                let g = self
+                    .terrain
+                    .surface_height(super::super::terrain::MOON, norm(r));
+                g <= h + step && h - g < l[1] - y
+            };
+            if let Some(y) = top.filter(|y| !covered(*y)) {
                 return Surface {
                     place: pid.clone(),
                     pos: pl.frame.to_system([l[0], y, l[2]]),
@@ -1543,13 +1558,37 @@ impl World {
         })
     }
 
-    pub(crate) fn person_setup(&mut self, scenario: &str, _stage: &str) -> Option<Res<Value>> {
-        if scenario != "story_water" {
-            return None;
+    pub(crate) fn person_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
+        match (scenario, stage) {
+            ("story_water", _) => {
+                self.region.person.water = 18.0;
+                let _ = self.story_begin("water");
+                Some(Ok(json!({"place": "hostel", "bed": "hostel_bed_1"})))
+            }
+            // The pack with ten different things in it.
+            ("hands", "pack") => {
+                self.region
+                    .person
+                    .things
+                    .retain(|t| !matches!(t.loc, TLoc::Pack | TLoc::Hand | TLoc::Hands));
+                for (kind, extra) in PACK_OF_TEN {
+                    let extra = serde_json::from_str(extra).unwrap_or(Value::Null);
+                    self.thing_make(kind, extra, TLoc::Pack);
+                }
+                Some(Ok(json!({"things": PACK_OF_TEN.len()})))
+            }
+            // The player's locker in the hub with something on every shelf.
+            ("hands", _) => {
+                for kind in [
+                    "ration", "bottle", "bottle", "battery", "wrench", "air", "tester",
+                ] {
+                    let (place, id) = ("hub".to_string(), "hub_locker_1".to_string());
+                    self.thing_make(kind, Value::Null, TLoc::Locker { place, id });
+                }
+                Some(Ok(json!({"place": "hub", "locker": "hub_locker_1"})))
+            }
+            _ => None,
         }
-        self.region.person.water = 18.0;
-        let _ = self.story_begin("water");
-        Some(Ok(json!({"place": "hostel", "bed": "hostel_bed_1"})))
     }
 
     /// Where the person is this frame: eyes (system frame), mode (0 on foot,
@@ -1567,6 +1606,21 @@ impl World {
         p.aboard = v[6] > 0.5;
     }
 }
+
+/// What the debugger's full pack holds: every kind of small thing once.
+const PACK_OF_TEN: [(&str, &str); 11] = [
+    ("bottle", "null"),
+    ("ration", "null"),
+    ("cup", "null"),
+    ("air", "null"),
+    ("battery", "{\"charge\": 100}"),
+    ("medpen", "null"),
+    ("tester", "null"),
+    ("wrench", "null"),
+    ("ingot", "{\"good\": \"alloy\", \"quality\": 640}"),
+    ("part", "{\"quality\": 580}"),
+    ("keycard", "null"),
+];
 
 /// Is a place-local point in a zone's box?
 pub(crate) fn in_box(z: &Value, l: V3) -> bool {
@@ -1833,6 +1887,7 @@ mod tests {
         let r = do_act(&mut w, eye, json!({"kind": "vend_buy", "thing": "carbine"}));
         assert_eq!(r["ok"], false);
         // What is neither water nor food keeps its own price.
-        assert_eq!(w.vend_price(&node, "cup"), 4);
+        let air = w.thing_def("air").unwrap().price;
+        assert_eq!(w.vend_price(&node, "air"), air);
     }
 }

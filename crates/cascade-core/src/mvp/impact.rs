@@ -25,7 +25,7 @@
 //! Decided by the agent as Star Citizen does it, Лёша не смотрел: the numbers.
 use super::World;
 use super::economy::{HAND_REACH, ItemKind, Loc, Res, SCU};
-use super::fight::{CARBINE_RANGE, NPC_R, ray_capsule};
+use super::fight::{NPC_R, ray_capsule};
 use super::math::{V3, add, dist, dot, len, mad, norm, scale, sub};
 use super::places::Solid;
 use super::terrain::{PLANET, R_P};
@@ -918,8 +918,9 @@ impl World {
                "spilled_g": self.impact.spilled_g, "panic": self.impact.panic})
     }
 
-    /// The damage of a carbine's bolt after `t` metres.
-    pub(crate) fn bolt_dmg(dmg: i64, t: f64) -> i64 {
-        if t <= CARBINE_RANGE { dmg } else { SPENT_DMG }
+    /// The damage of a hand weapon's bolt after `t` metres: whole to its
+    /// range, a spent bolt after it.
+    pub(crate) fn bolt_dmg(dmg: i64, range: f64, t: f64) -> i64 {
+        if t <= range { dmg } else { SPENT_DMG }
     }
 }

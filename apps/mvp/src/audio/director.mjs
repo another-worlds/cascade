@@ -329,8 +329,9 @@ export function createDirector({game, work, view, home, hints, devices, places})
       if (gain > 1e-4) T.engine = {gain, thr: clamp(thr, 0, 1), pitch: 0.85 + 0.25 * clamp(thr, 0, 1) + 0.7 * sp, lp, pos: toEar(engP), d: +engD.toFixed(1)};
       const vt = view.ship.state.vtol ?? 0;
       if (flying && !travel && vt > 0.02 && S.altitude < 20_000) T.vtol = {gain: pk * vt * 0.14 * clamp(1.4 - S.altitude / 5000, 0, 1) * (inShip ? 1 : fall(engD, 8, 400)), k: vt};
-      const rcsIn = flying && !travel ? clamp(0.6 * (Math.abs(fl[3]) + Math.abs(fl[4]) + 0.6 * Math.abs(fl[5])) + 0.5 * Math.abs(fl[0]), 0, 1) : 0;
-      if (rcsIn > 0.02) T.rcs = {gain: pk * rcsIn * 0.05};
+      const rcsIn = flying && !travel ? clamp(0.6 * (Math.abs(fl[3]) + Math.abs(fl[4]) + 0.6 * Math.abs(fl[5])) + 0.5 * (Math.abs(fl[0]) + 0.6 * Math.abs(fl[1])), 0, 1) : 0;
+      // The jet stands on the side the ship is pushed from.
+      if (rcsIn > 0.02) T.rcs = {gain: pk * rcsIn * 0.05, pos: [-fl[0] - 0.6 * fl[4], -fl[1], 0.6]};
       if (rcsIn > 0.25 && st.rcsIn <= 0.25 && g.t - st.lastPuff > 0.2) { st.lastPuff = g.t; fire('puff', {gain: 0.35 * pk, pos: [rcsIn > 0 && fl[4] < 0 ? 1 : -1, 0, 0.5]}); }
       st.rcsIn = rcsIn;
     }

@@ -97,6 +97,15 @@ export function createPrison(R) {
   const hold = {what: null, clock: 0, why: '', beat: 0};
   const keyE = () => g.keys.has('KeyE');
   const SOUND = {screw: ['screwTurn', 0.34], lever: ['leverMove', 0.55], mend: ['crankTurn', 0.5]};
+  /** The hand goes to the screw, the bar or the crank and moves with it while the key is down. */
+  function grasp(what) {
+    const H = R.hands;
+    if (!H?.play || H.busy) return;
+    H.play(what === 'screw' ? 'turn' : 'hold', {
+      target: () => F.prison.toSys(W.handAt(what)), s: 0.95, side: H.held?.() ? -1 : 1, R: 0.012, grab: 0.024, loop: () => hold.what === what,
+      get turn() { return 4.6 * Math.sin(g.t * 9.2); },
+    });
+  }
   function stepHold(dt) {
     if (!hold.what) return;
     if (!keyE() || aim?.hold !== hold.what) { hold.what = null; hold.why = ''; return; }
@@ -113,7 +122,7 @@ export function createPrison(R) {
   const gift = () => { const h = inHand(); return h && ((h.ml ?? 0) >= 150 || h.kind === 'chunk') ? h : null; };
   function use(a) {
     const s = S();
-    if (a.hold) { if (a.hold === 'mend' && s.mend?.runs) return true; hold.what = a.hold; hold.clock = 0; hold.beat = 0; g.toast = null; words.length = 0; return true; }
+    if (a.hold) { if (a.hold === 'mend' && s.mend?.runs) return true; hold.what = a.hold; hold.clock = 0; hold.beat = 0; g.toast = null; words.length = 0; grasp(a.hold); return true; }
     if (a.talk) {
       const give = a.talk.give && !s.hinted && gift();
       const r = R.act(give ? 'prison_give' : 'prison_talk', {npc: a.id}, a.p, 3.2);

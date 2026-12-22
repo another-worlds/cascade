@@ -168,8 +168,9 @@ void yardPaint(vec3 flatN, inout vec3 alb, inout vec3 N, vec2 p, vec2 px, vec2 p
   // A light edge where the slab ends; none where a road goes on.
   float edge = rdBox(yd + 0.45, 0.07, fd) * smoothstep(0.1, 0.7, rdBest);
   vec3 paint = mix(slab, vec3(0.46, 0.47, 0.46), edge * 0.7);
+  // Thin drifts in a colour of their own: under the slab may lie dust here and a road that comes in there.
+  paint = mix(paint, vec3(0.112, 0.109, 0.104), smoothstep(0.66, 0.88, n2) * 0.34 * (0.5 + 0.5 * n1));
   float drift = smoothstep(-1.4, 0.3, yd + (n1 - 0.5) * 1.6) * 0.85 * smoothstep(-0.6, 0.8, rdBest);
-  drift = max(drift, smoothstep(0.66, 0.88, n2) * 0.34 * (0.5 + 0.5 * n1));
   paint = mix(paint, ground * 1.05, clamp(drift, 0.0, 1.0));
   alb = mix(alb, paint, cover);
   N = normalize(mix(N, flatN, cover * (1.0 - 0.6 * drift)));

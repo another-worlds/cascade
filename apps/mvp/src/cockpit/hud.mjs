@@ -84,7 +84,7 @@ export function createHud({game, view, work, C}) {
       if (v < 0) continue;
       const q = y + (v - value) * unitPx, big = Math.round(v / step) % label === 0;
       V.line(x, q, x + side * (big ? 14 : 8), q, 1.6, w, big ? 0.9 : 0.5);
-      if (big && Math.abs(q - y) > 30) V.text(v >= 10_000 ? `${Math.round(v / 1000)}к` : groups(v), x + side * 20, q - 8, 23, w, -side, 0.78);
+      if (big && (q - y > 58 || q - y < -74)) V.text(v >= 10_000 ? `${Math.round(v / 1000)}к` : groups(v), x + side * 20, q - 8, 23, w, -side, 0.78);
     }
     V.clip(null);
   }
@@ -99,7 +99,7 @@ export function createHud({game, view, work, C}) {
   }
   function gauge(x, y, width, k, name, color, mark = null) {
     V.text(name, x, y, 23, dim, -1, 0.95);
-    const q = x + 74;
+    const q = x + 86;
     V.rect(q, y - 1, width, 16, 1.4, dim, 0.8);
     V.fill(q + 2.5, y + 1.5, (width - 5) * clamp(k, 0, 1), 11, color, 0.92);
     if (mark != null) V.line(q + width * mark, y - 5, q + width * mark, y + 19, 2, w, 0.9);
@@ -111,6 +111,7 @@ export function createHud({game, view, work, C}) {
     V.uK.value = 1.12 * C.live * (C.flicker ?? 1);
     V.begin();
     if (!on) { V.end(); return; }
+    V.shade(-X, Y0 + 4, 2 * X, 62, 0.34); // the foot of the glass is smoked: its marks are read over a lit wall too
     const M = C.flight, Y = st.systems, sp = S.speed, at = st.atc;
     const vl = qunrot(S.q, S.vel);
     const travel = S.mode === MODE.travel, landed = S.mode === MODE.landed;
@@ -164,7 +165,7 @@ export function createHud({game, view, work, C}) {
 
     // ---- the way the ship flies
     if (sp > 0.6 && !travel && !landed) {
-      const back = vl[2] > 0, p = hold(aim(back ? vl.map((v) => -v) : vl));
+      const back = vl[2] > 0, p = hold(aim(back ? vl.map((v) => -v) : vl), 226, -84, 122);
       const col = p.out ? amber : green, a = p.out ? 0.75 : 1;
       V.circle(p.x, p.y, 14, 2.4, col, a);
       if (back) { V.line(p.x - 10, p.y - 10, p.x + 10, p.y + 10, 2.2, col, a); V.line(p.x - 10, p.y + 10, p.x + 10, p.y - 10, 2.2, col, a); } else {
@@ -173,14 +174,16 @@ export function createHud({game, view, work, C}) {
     }
 
     // ---- what is marked: the target, the pad, the chosen place
+    W.hudTarget = false;
     const foe = W.pirates?.list?.find((q) => !['idle', 'destroyed'].includes(q.state));
     if (foe && !travel) {
-      const d = local(foe.pos), far = len(d), p = hold(aim(d)), rate = -dot(sub(foe.vel, S.vel), norm(sub(foe.pos, S.pos)));
+      const d = local(foe.pos), far = len(d), p = hold(aim(d), 240, -84, 164), rate = -dot(sub(foe.vel, S.vel), norm(sub(foe.pos, S.pos)));
       if (p.out) {
         const q = p.ang, x = p.x, y = p.y;
         V.tri(x + 20 * Math.cos(q), y + 20 * Math.sin(q), x + 14 * Math.cos(q + 2.4), y + 14 * Math.sin(q + 2.4), x + 14 * Math.cos(q - 2.4), y + 14 * Math.sin(q - 2.4), red);
         V.text(fmtDist(far), x - 26 * Math.sign(x), y - 34, 24, red, Math.sign(x));
       } else {
+        W.hudTarget = true;
         const h = clamp(13 / far * F, 20, 110), e = h * 0.4;
         for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { V.line(p.x + a * h, p.y + b * h, p.x + a * (h - e), p.y + b * h, 2.4, red); V.line(p.x + a * h, p.y + b * h, p.x + a * h, p.y + b * (h - e), 2.4, red); }
         V.text(fmtDist(far), p.x + h + 8, p.y + h - 14, 26, red);
@@ -203,8 +206,8 @@ export function createHud({game, view, work, C}) {
     // ---- the quantum drive
     if (g.qtMode || S.mode === MODE.spool || S.mode === MODE.calib || travel) {
       let a = '', k = null, col = magenta;
-      if (S.mode === MODE.spool) { k = S.spool / Math.max(1, S.spoolTotal); a = 'РАЗГОН ПРИВОДА'; } else if (S.mode === MODE.calib) { k = S.calib / 5; a = S.aligned ? 'КАЛИБРОВКА' : 'НАВЕДИТЕ НОС'; if (!S.aligned) col = amber; } else if (travel) { k = S.progress; a = `${groups(S.qtSpeed / 1000)} КМ/С`; } else if (dest) a = 'НОС НА МЕТКУ · B';
-      if (a) { V.shade(-150, -84, 300, k == null ? 34 : 46, 0.42); V.text(a, 0, -72, 26, col, 0); }
+      if (S.mode === MODE.spool) { k = S.spool / Math.max(1, S.spoolTotal); a = 'РАЗГОН ПРИВОДА'; } else if (S.mode === MODE.calib) { k = S.calib / 5; a = S.aligned ? 'КАЛИБРОВКА' : 'НАВЕДИТЕ НОС'; if (!S.aligned) col = amber; } else if (travel) { k = S.progress; a = `${groups(S.qtSpeed / 1000)} КМ/С`; } else if (dest) { a = g.lastReason ? g.lastReason.toUpperCase() : 'НОС НА МЕТКУ · B'; if (g.lastReason) col = amber; }
+      if (a) { const q = Math.max(300, V.width(a, 26) + 24); V.shade(-q / 2, -84, q, k == null ? 34 : 46, 0.42); V.text(a, 0, -72, 26, col, 0); }
       if (k != null) { V.rect(-130, -100 + 18, 260, 8, 1.2, col, 0.9); V.fill(-128.5, -80.5, 257 * clamp(k, 0, 1), 5, col); }
       if (travel && dest) V.text(`${dest.name} · ${fmtDist(dist(dest.pos, S.pos))}`, 0, 118, 26, w, 0);
     }
@@ -222,12 +225,12 @@ export function createHud({game, view, work, C}) {
       if (g.coupled && !landed) { const ask = Math.abs(g.flight[2]) * Math.min(S.limitFwd, g.flight[8] || 1e9), q = 40 + (ask - sp) * unit; V.tri(tx + 2, q, tx + 14, q + 7, tx + 14, q - 7, cyan, 0.95); }
       V.clip(null);
       box(tx, 40, sp < 9.95 ? ru(sp) : groups(sp), sp > S.limitFwd * 1.04 && !landed ? amber : w, -1);
-      V.text('м/с', tx - 12, 68, 23, dim, 1);
+      V.text('м/с', tx - 14, 70, 23, dim, 1);
       const G = len(S.acc) / 9.81;
-      if (G > 1.5) V.text(`${ru(G)} g`, tx - 12, -4, 26, G > 3 ? amber : w, 1);
+      if (G > 1.5) V.text(`${ru(G)} g`, tx - 14, -8, 26, G > 3 ? amber : w, 1);
     } else { V.text(`${groups(S.qtSpeed / 1000)}`, tx, 30, 38, w, 1); V.text('км/с', tx, 4, 23, dim, 1); }
-    gauge(-398, -112, 104, S.boost / 100, 'БУСТ', S.spent ? red : S.boosting ? amber : cyan);
-    gauge(-398, -138, 104, S.heat / 100, 'ТЕПЛО', S.hot ? red : S.heat > 82 ? amber : green, 0.995);
+    gauge(-398, -112, 96, S.boost / 100, 'БУСТ', S.spent ? red : S.boosting ? amber : cyan);
+    gauge(-398, -138, 96, S.heat / 100, 'ТЕПЛО', S.hot ? red : S.heat > 82 ? amber : green, 0.995);
 
     // ---- right: height
     const rx = 276;
@@ -237,13 +240,13 @@ export function createHud({game, view, work, C}) {
         tape(rx, 1, h, u2, near ? 2 : h < 900 ? 20 : 200, 5);
         const zone = M.vs < 0 && h < 200 ? (-M.vs <= Math.max(2, h / 6) ? green : -M.vs <= Math.max(4, h / 3) ? amber : red) : w;
         box(rx, 40, h < 9.95 ? ru(h) : h < 10_000 ? groups(h) : `${ru(h / 1000)}к`, w, 1);
-        V.text(M.pad ? `м · ${M.pad}` : 'м', rx + 12, 68, 23, M.pad ? green : dim);
-        if (Math.abs(M.vs) > 0.1) { const y = -4, up = M.vs > 0; V.tri(rx + 14, up ? y + 2 : y + 17, rx + 28, up ? y + 2 : y + 17, rx + 21, up ? y + 17 : y + 2, zone); V.text(ru(Math.abs(M.vs)), rx + 36, y, 26, zone); }
+        V.text(M.pad ? `м · ${M.pad}` : 'м', rx + 14, 70, 23, M.pad ? green : dim);
+        if (Math.abs(M.vs) > 0.1) { const y = -8, up = M.vs > 0; V.tri(rx + 14, up ? y + 2 : y + 17, rx + 28, up ? y + 2 : y + 17, rx + 21, up ? y + 17 : y + 2, zone); V.text(ru(Math.abs(M.vs)), rx + 36, y, 26, zone); }
       } else {
         V.text(M.nearName ?? 'космос', rx + 122, 66, 23, dim, 1);
         V.text(fmtDist(M.nearD ?? 0), rx + 122, 28, 36, w, 1);
       }
-      if (foe || S.gunEnergy < 99) gauge(rx + 14 - 60, -112, 104, S.gunEnergy / 100, 'ОРУД', S.hot || S.gunEnergy < 15 ? red : cyan);
+      if (foe || S.gunEnergy < 99) gauge(rx + 14 - 66, -112, 96, S.gunEnergy / 100, 'ОРУД', S.hot || S.gunEnergy < 15 ? red : cyan);
     }
     // The pips: engines, weapons, systems.
     const names = ['ДВГ', 'ОРЖ', 'СИС'];
@@ -270,12 +273,13 @@ export function createHud({game, view, work, C}) {
 
     // ---- modes along the foot
     const chips = [];
-    chips.push(travel ? ['КВАНТ', magenta] : S.mode === MODE.spool || S.mode === MODE.calib ? ['КВАНТ', magenta] : landed ? ['НА ГРУНТЕ', dim] : S.nav ? ['NAV', cyan] : ['SCM', green]);
+    chips.push(travel ? ['КВАНТ', magenta] : S.mode === MODE.spool || S.mode === MODE.calib ? ['КВАНТ', magenta] : landed ? [S.landedPlace >= 0 ? 'НА ПЛОЩАДКЕ' : 'НА ГРУНТЕ', dim] : S.nav ? ['NAV', cyan] : ['SCM', green]);
     if (!landed && !travel) {
       if (g.flight[10] > 0.5) chips.push(['ТОРМОЗ', amber]); else if (!g.coupled) chips.push(['СВОБ', amber]);
       if (g.gearTarget > 0.5) chips.push(['ШАССИ', green]);
       if (S.assist) chips.push(['ПОМОЩЬ ПОСАДКИ', cyan]);
       if (S.boosting) chips.push(['БУСТ', amber]);
+      if (g.flight[8] > 0) chips.push([`ПРЕДЕЛ ${g.flight[8]}`, cyan]);
     }
     let cx = -chips.reduce((s, q) => s + V.width(q[0], 23) + 26, -8) / 2;
     for (const [s, col] of chips) { const q = V.width(s, 23) + 18; V.shade(cx, -140, q, 28, 0.38); V.rect(cx, -140, q, 28, 1.5, col, 0.9); V.text(s, cx + 9, -134, 23, col); cx += q + 8; }
@@ -296,8 +300,9 @@ export function createHud({game, view, work, C}) {
     const al = C.alerts.top;
     if (al) {
       const col = al.level > 1 ? red : amber, y = 150, q = V.width(al.text, 34) + 34;
-      if (C.alerts.lit(al)) { V.shade(-q / 2, y - 9, q, 44, 0.55); V.rect(-q / 2, y - 9, q, 44, al.level > 1 ? 3 : 2, col); V.text(al.text, 0, y + 1, 34, col, 0); }
-      if (C.alerts.list.length > 1) V.text(`+${C.alerts.list.length - 1}`, q / 2 + 8, y + 2, 24, amber);
+      if (al.old) V.text(al.text, 0, y + 4, 24, col, 0, 0.9);
+      else if (C.alerts.lit(al)) { V.shade(-q / 2, y - 9, q, 44, 0.55); V.rect(-q / 2, y - 9, q, 44, al.level > 1 ? 3 : 2, col); V.text(al.text, 0, y + 1, 34, col, 0); }
+      if (C.alerts.list.length > 1) V.text(`+${C.alerts.list.length - 1}`, (al.old ? V.width(al.text, 24) / 2 : q / 2) + 10, y + 3, 24, amber);
     }
     V.end();
     void dt; void Y; void fmtTime;

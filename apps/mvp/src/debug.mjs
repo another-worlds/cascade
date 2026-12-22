@@ -355,6 +355,23 @@ export function createDebug({core, game, view, work, devices, autopilot, home, r
     inBelt('belt-workshop-hall', 'Пояс · мастерская', -376.4, 75.6, [-382.6, 1.3, 82.4]);
     inBelt('belt-lane', 'Пояс · проход к ангару 1', -396, 74.6, [-396, 1.6, 100]);
   }
+  // The moon town's rooms (models/mine.json): the ship waits on pad 1.
+  if (places.settlement) {
+    const inMoon = (id, label, x, z, look, pitch) => add_('moon', id, label, () => {
+      shipTo('settlement', 'settlement_pad_1', id);
+      shipOpen();
+      return standAt('settlement', x, z, look, {pitch});
+    }, {pad: ['settlement', 'settlement_pad_1']});
+    inMoon('moon-quarters', 'Купол · каюты смены', -29.4, 361.4, [-29.4, 1.5, 350]);
+    inMoon('moon-shaft', 'Купол · галерея над стволом', -11, 351.4, [-20, -8, 260]);
+    inMoon('moon-shaft-down', 'Купол · ствол, вниз', -30, 351.2, [-8, -90, 300]);
+    inMoon('moon-gallery', 'Купол · галерея вдоль', -34, 354.2, [4, 1.6, 353.4]);
+    inMoon('moon-drill', 'Купол · буровой зал', -6.4, 361.8, [4, 2.2, 374]);
+    inMoon('moon-lane', 'Купол · проход к ангару А1', -17, 391.6, [-46, 1.6, 392.6]);
+    inMoon('moon-lock', 'Купол · шлюз', 0, 395, [0, 1.6, 440]);
+    inMoon('moon-refinery', 'Купол · переработка', -6.4, 409.6, [-24, 1.6, 414]);
+    inMoon('moon-workshop', 'Купол · мастерская', 6.6, 409.6, [22, 1.5, 415]);
+  }
   if (places.belt_station) {
     add_('space', 'belt-arrival', 'Поясная станция · прибытие', () => arrival('belt_station', 'belt-arrival'));
     add_('space', 'belt-field', 'Поле добычи · 1,5 км', () => {

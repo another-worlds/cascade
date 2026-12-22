@@ -22,7 +22,7 @@ import {createRegion} from './region/index.mjs';
 import {createCockpit} from './cockpit/index.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
-import {sub, norm, D2R} from './game/math.mjs';
+import {sub, norm, qunrot, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
 const FIXED = params.get('fixed') === '1';
@@ -203,7 +203,7 @@ function frame(dt, {render = true} = {}) {
   hints.step(dt);
   sound.update(dt);
   // Hold the right mouse button on foot: a narrower field of view (BODY-3: closer to a screen is a narrower view, not a moved camera).
-  const fovWant = g.keys.has('Mouse2') && !(g.seated && work.mining.M.on) ? Math.min(40, settings.fov) : settings.fov + (g.fovAdd ?? 0);
+  const fovWant = g.keys.has('Mouse2') && !(g.seated && work.mining.M.on) ? Math.min(work.fight?.carbine && work.fight.zoom > 1 ? 2 * Math.atan(Math.tan(0.6545) / work.fight.zoom) * 57.2958 : 40, settings.fov) : settings.fov + (g.fovAdd ?? 0);
   if (Math.abs(view.camera.fov - fovWant) > 0.05) view.setFov(view.camera.fov + (fovWant - view.camera.fov) * Math.min(1, dt * 10));
   if (g.seated && !lastSeated) game.onSat();
   lastSeated = g.seated;
@@ -322,7 +322,13 @@ window.__mvp = {
     const eye = game.eyeWorld();
     const d = norm(sub(p, eye));
     if (g.seated) { const l = g.frame.dirToLocal(d); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
+    if (g.pose?.kind === 'kneel') { const l = qunrot(g.pose.q, g.frame.dirToLocal(d)); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
     const l = g.frame.dirToLocal(d);
+    if (g.pose) { // a seat, a bed, a knee: the head turns within its limits
+      const v = g.pose.q ? qunrot(g.pose.q, l) : l, L = g.pose.limits ?? {yaw: 2, up: 1.2, down: 1.05};
+      g.head.yaw = Math.max(-L.yaw, Math.min(L.yaw, Math.atan2(-v[0], -v[2]))); g.head.pitch = Math.max(-L.down, Math.min(L.up, Math.asin(Math.max(-1, Math.min(1, v[1])))));
+      return;
+    }
     g.body.yaw = Math.atan2(-l[0], -l[2]);
     g.body.pitch = Math.asin(Math.max(-1, Math.min(1, l[1])));
   },
