@@ -6,6 +6,7 @@ Pictures belong to their authors; they are kept here as study references with th
 
 | Picture | Example | Source page |
 | --- | --- | --- |
+| ![station-ring-interior-lesha-gemini.png](station-ring-interior-lesha-gemini.png) | Референс Лёши, 22 декабря 2026: ночной город внутри кольца станции, вид из вагона. Кадр-цель в [визуальной цели](../../design/visual-target.md) | сгенерировал Лёша в Gemini; не кадр Star Citizen. Разбор: [ПВ-048](../../research/2026-12-22-city-without-ground.md), Л-2 |
 | ![sc-area18-skyline.jpg](sc-area18-skyline.jpg) | 1. ArcCorp / Area18: город без скайбокса, слои вниз и вверх | https://media.starcitizen.tools/0/0f/RSI-Arccorp_03-Min.jpg |
 | ![sc-hangar-selfland-f7c.jpg](sc-hangar-selfland-f7c.jpg) | 2. Ангары, грузовой лифт, ASOP: физическая логистика вместо меню | https://media.starcitizen.tools/c/c0/Landed_F7C_Mk2_in_hangar.png |
 | ![sc-hangar-services-selfland.jpg](sc-hangar-services-selfland.jpg) | 2. Ангары, грузовой лифт, ASOP: физическая логистика вместо меню | https://media.starcitizen.tools/e/ef/Hangar_services_self-land.png |
