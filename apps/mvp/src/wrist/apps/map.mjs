@@ -1023,16 +1023,24 @@ export function createMapApp(X) {
     drag(dx, dy) {
       if (!drag) return false;
       drag.moved += Math.hypot(dx, dy);
-      if (drag.moved > 6 && tilted()) { volume.turn(dx * 0.0042, dy * 0.0034); lean.turned = g.t; X.dirty(); } else if (drag.moved > 6) { cam.cx -= dx / cam.k; cam.cz -= dy / cam.k; cam.follow = false; cam.pan = null; cam.a = null; cam.kT = cam.k; X.dirty(); }
+      if (drag.moved > 6 && tilted() && drag.slide) {
+        // The ground goes with the cursor.
+        volume.aim(cam.cx, cam.cz, cam.k, lean.t);
+        const p = X.dev.cursor, a = volume.inv(p[0] - dx, p[1] - dy), b = volume.inv(p[0], p[1]);
+        cam.cx += a[0] - b[0]; cam.cz += a[1] - b[1]; cam.follow = false; cam.pan = null; cam.a = null; cam.kT = cam.k; lean.turned = g.t; X.dirty();
+      } else if (drag.moved > 6 && tilted()) { volume.turn(dx * 0.0042, dy * 0.0034); lean.turned = g.t; X.dirty(); } else if (drag.moved > 6) { cam.cx -= dx / cam.k; cam.cz -= dy / cam.k; cam.follow = false; cam.pan = null; cam.a = null; cam.kT = cam.k; X.dirty(); }
       return true;
     },
-    release() { if (drag && drag.moved <= 6 && sel >= 0) { sel = -1; pin = null; X.dirty(); } drag = null; },
+    release() { if (drag && !drag.slide && drag.moved <= 6 && sel >= 0) { sel = -1; pin = null; X.dirty(); } drag = null; },
+    /** The right button over the map takes hold of it; let go without a move it is «back» (false). */
+    grip(at) { if (!inside(RECT, at) || !/^(map|at:|tr:|sq:|cv:|ev:)/.test(X.panel.at(at)?.id ?? '')) return false; drag = {moved: 0, slide: true}; return true; },
+    ungrip() { const moved = (drag?.moved ?? 0) > 6; drag = null; return moved; },
     back() {
       if (sel >= 0) { sel = -1; pin = null; X.dirty(); return true; }
       if (scale() === 'place' && cam.base === 'district') { setScale('district'); return true; }
       return false;
     },
-    hints: () => (scale() === 'system' ? 'E — цель прыжка · колесо — масштаб' : tilted() ? 'колесо — масштаб · держать и вести — повернуть · F — где я' : 'E — вести · колесо — масштаб · F — где я'),
+    hints: () => (scale() === 'system' ? 'E — цель прыжка · колесо — масштаб' : tilted() ? 'левая — повернуть · правая — сдвинуть · колесо — масштаб · F — где я' : 'E — вести · колесо — масштаб · F — где я'),
     /** The model under the glass follows what is drawn on it; k: how far the panel is up, 0 when another page is open. */
     stage(k) { volume?.show(k > 0 && lean.drawn ? k : 0); },
     // ---- for the shell (nav.mjs), the checks and the other apps

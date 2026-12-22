@@ -155,6 +155,23 @@ function play() {
   step('масштабы кнопками', () => { const got = ['system', 'district', 'place'].filter((s) => { click(`scale:${s}`); run(0.4); return w.map.scale() === s; }); return [got.length === 3, got.join(' ')]; });
   step('фильтры места', () => { click('scale:place'); run(0.4); const ids = ['work', 'trade', 'water', 'rest', 'move', 'all'], got = ids.filter((f) => { click(`filter:${f}`); return w.map.filter === f; }); return [got.length === ids.length, got.join(' ')]; });
   step('слои округа', () => { click('scale:district'); run(0.4); const ids = ['stock', 'danger', 'work', 'traffic'], got = ids.filter((f) => { click(`layer:${f}`); return w.map.layer === f; }); return [got.length === ids.length, got.join(' ')]; });
+  step('округ — модель: левая вертит, правая двигает, просто правая — назад', () => {
+    click('scale:district'); run(1);
+    const V = w.map.volume, r = w.map.rect;
+    if (!V?.group.visible) return 'модели нет';
+    let at = null;
+    for (let y = r.y + r.h * 0.8; y > r.y + r.h * 0.3 && !at; y -= 23) if (w.hover(r.x + r.w * 0.5, y) === 'map') at = y;
+    if (!at) return 'нет свободного места на карте';
+    const yaw = V.cam.yaw; M.input({Mouse0: true}); M.input({dx: 120}); w.release(0); M.input({Mouse0: false}); run(0.2);
+    const turned = V.cam.yaw - yaw;
+    w.hover(r.x + r.w * 0.5, at);
+    const c = [w.map.cam.cx, w.map.cam.cz]; M.input({Mouse2: true}); M.input({dx: 90}); w.release(2); M.input({Mouse2: false}); run(0.2);
+    const slid = Math.hypot(w.map.cam.cx - c[0], w.map.cam.cz - c[1]), stays = w.app.id === 'map';
+    w.hover(r.x + r.w * 0.5, at); M.input({Mouse2: true}); w.release(2); M.input({Mouse2: false}); run(0.2);
+    const left = w.app.id !== 'map';
+    V.cam.yaw = yaw; click('app:map'); click('scale:district'); run(0.6);
+    return [Math.abs(turned) > 0.2 && slid > 200 && stays && left, `${(turned * 57.3).toFixed(0)}°, ${Math.round(slid)} м${left ? '' : ', назад не ушло'}`];
+  });
   step('путь по дорогам к узлу', () => {
     const it = w.map.items.filter((i) => i.kind === 'node').sort((a, b) => b.d - a.d).find((i) => has(`row:${i.id}`));
     if (!it) return 'нет узлов в списке';

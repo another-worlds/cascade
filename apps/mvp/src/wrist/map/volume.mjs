@@ -35,7 +35,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
     uGlass: {value: new THREE.Vector4(band.size[0], band.size[1], band.size[2], 0)}, uRect: {value: new THREE.Vector4(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h)}, uOn: {value: 1}, uMap: {value: null},
   };
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
-  let tex = new THREE.CanvasTexture(canvas), painted = '', filled = false;
+  let tex = new THREE.CanvasTexture(canvas), painted = 0, filled = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   uniforms.uMap.value = tex;
 
@@ -135,9 +135,8 @@ export function createVolume({band, relief, rect, boxes = []}) {
     turn(dx, dy) { cam.yaw += dx; cam.pitch = Math.max(0.40, Math.min(1.25, cam.pitch + dy)); },
     /** The ground's picture, painted again when the relief got better; true when it was. */
     paint() {
-      const key = String(relief.version);
-      if (key === painted) return false;
-      painted = key;
+      if (relief.version === painted) return false;
+      painted = relief.version;
       if (canvas.width !== TEX) { canvas.width = TEX; canvas.height = Math.round(TEX * H / W); tex.dispose(); tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; uniforms.uMap.value = tex; }
       const c = canvas.getContext('2d'), k = TEX / W;
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0a171e'; c.fillRect(0, 0, canvas.width, canvas.height);

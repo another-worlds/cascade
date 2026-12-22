@@ -143,7 +143,7 @@ export function createWristband() {
     g.keys.delete(code);
     if (/^Digit[1-8]$/.test(code)) { dev.setPage(Number(code[5]) - 1, {byKey: true}); return true; }
     if (code === 'KeyM') { dev.setPage(2, {byKey: true}); return true; }
-    if (code === 'Mouse2') { back(); return true; }
+    if (code === 'Mouse2') { if (apps[page]?.grip?.(cursor)) grip = true; else back(); return true; }
     if (!TAKES.has(code)) return true;
     sync();
     if (code === 'KeyE' || code === 'Enter' || code === 'Mouse0') {
@@ -163,8 +163,14 @@ export function createWristband() {
     if (history.length) dev.setPage(history.pop(), {back: true, keep: true}); else if (page !== 0) dev.setPage(0, {back: true}); else dev.toggle(false);
   }
   dev.back = back;
-  dev.release = () => { if (target > 0.5) apps[page]?.release?.(); };
-  if (typeof addEventListener === 'function') addEventListener('mouseup', (e) => { if (e.button === 0) dev.release(); });
+  /** A mouse button is let go. The right one, held and moved over the map, slides it; only pressed, it means «back». */
+  let grip = false;
+  dev.release = (button = 0) => {
+    const held = grip; if (button === 2) grip = false;
+    if (target < 0.5) return;
+    if (button === 0) apps[page]?.release?.(); else if (held && !apps[page]?.ungrip?.()) back();
+  };
+  if (typeof addEventListener === 'function') addEventListener('mouseup', (e) => { if (e.button === 0 || e.button === 2) dev.release(e.button); });
   dev.wheel = (d) => {
     if (target < 0.5) return false;
     sync();
