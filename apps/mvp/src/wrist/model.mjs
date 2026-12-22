@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {PW, PH, C} from './style.mjs';
+import {createHolo} from './holo.mjs';
 
 export const SHRINK = 0.42;
 /** The panel hangs this far ahead, m; at 75° it covers PX_W × PX_H of a 1080-line frame. */
@@ -202,6 +203,10 @@ export function buildBand(panelCanvas) {
     return out.set(Math.sin(a) * CURVE, (0.5 - y / PH) * PANEL_H, (1 - Math.cos(a)) * CURVE + 0.001);
   }
 
+  // A figure of light a page may hang over the glass (holo.mjs).
+  const holo = createHolo({unitX: PANEL_W / PW, unitY: PANEL_H / PH, onGlass});
+  proj.add(holo.group);
+
   // The beam from the emitter to the panel's lower edge: a faint sheet and its two edges.
   const beamGeo = new THREE.BufferGeometry();
   const N = 12;
@@ -245,7 +250,9 @@ export function buildBand(panelCanvas) {
   let beamKey = '';
 
   return {
-    group, tex, faceCanvas, faceTex, screen,
+    group, tex, faceCanvas, faceTex, screen, holo,
+    /** Where a canvas point lands on a W × H picture, pixels (tools/wrist-check.mjs measures the text with it). */
+    project(x, y, camera, W, H) { proj.updateWorldMatrix(true, false); onGlass(x, y, v).applyMatrix4(proj.matrixWorld).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; },
     /** Move the drawn cursor to a canvas point, or hide it (null). */
     cursorAt(p) { cursor.visible = !!p; if (p) onGlass(p[0], p[1], cursor.position); },
     lamp(k) { lampMat.color.setRGB(0.05 + 0.30 * k, 0.17 + 0.68 * k, 0.21 + 0.79 * k); halo.visible = k > 0.03; halo.material.opacity = k; },

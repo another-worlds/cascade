@@ -30,14 +30,7 @@ fn ok(v: Value) -> Value {
 
 /// Every gram of a good at a node: its stock and its floor.
 fn grams(w: &World, node: &str, good: &str) -> i64 {
-    let milli = w
-        .region
-        .net
-        .stock
-        .get(node)
-        .and_then(|m| m.get(good))
-        .copied()
-        .unwrap_or(0);
+    let milli = w.net_milli(node, good);
     let floor = w.region.labour.floor.get(&format!("{node}/{good}"));
     milli * w.unit_g(good) + floor.copied().unwrap_or(0)
 }

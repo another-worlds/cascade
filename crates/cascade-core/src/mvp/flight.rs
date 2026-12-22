@@ -592,6 +592,8 @@ impl World {
         let ground_up = input.landing.then(|| self.up_here());
         let level_up = ground_up
             .filter(|_| self.ship.clear < LEVEL_BELOW && input.rot.iter().all(|r| r.abs() < 0.02));
+        // A thrust governor of the big bench.
+        let tuned = self.forge_bonus("ship", "thrust");
         let s = &mut self.ship;
         s.nav = nav;
         s.limits = [fwd_max, other_max];
@@ -618,7 +620,7 @@ impl World {
         // Translation: what the pilot asks for, as an acceleration in the
         // ship frame, within the thrusters.
         let v_loc = s.q.unrotate(s.vel);
-        let f = s.thrust_factor();
+        let f = s.thrust_factor() * tuned;
         let (main, side) = (A_MAIN * f, A_SIDE * f);
         let t = input.thrust;
         let want = if input.brake {
