@@ -192,19 +192,21 @@ function glassOf(list) {
 // ---------- people ----------
 
 /** The clothes that fit a role. */
-const FIGURE = {смотрительница: 'woman', водитель: 'coat', механик: 'mechanic', торговец: 'coat', кассир: 'clerk', повар: 'stoker', старатель: 'docker', начальник: 'coat', дежурный: 'clerk'};
+const FIGURE = {смотрительница: 'woman', водитель: 'coat', механик: 'mechanic', торговец: 'coat', кассир: 'clerk', повар: 'stoker', старатель: 'docker', начальник: 'coat', дежурный: 'clerk', барыга: 'woman', хакерша: 'traveller', стрелок: 'coat', кашеварка: 'woman', мастер: 'mechanic', 'хозяин гаража': 'coat'};
+/** Outside everybody wears a suit: the figure under it. */
+const suitOf = (figure) => `${['docker', 'mechanic', 'stoker', 'woman'].includes(figure) ? figure : 'mechanic'}+suit`;
 /** People of a place's spots: {stand, walk} for makePeople, with the look's own additions. */
 function peopleOf(P, B) {
   const stand = [], floors = new Map();
   for (const s of P.spots ?? []) {
     if ((s.kind !== 'npc' && s.kind !== 'guard') || B.noPeople?.has(s.id)) continue;
-    const y = s.pose === 'sit' ? s.pos[1] - 0.0 : s.pos[1], k = y.toFixed(2);
-    const fig = B.figures?.[s.id] ?? FIGURE[s.role] ?? (s.kind === 'guard' ? 'stoker' : undefined);
+    const y = s.pose === 'sit' ? s.pos[1] + 0.3 * (B.up ?? 0) : s.pos[1] + (B.up ?? 0), k = y.toFixed(3);
+    const own = B.figures?.[s.id] ?? FIGURE[s.role] ?? (s.kind === 'guard' ? 'stoker' : undefined), fig = s.suit ? suitOf(own) : own;
     if (!floors.has(k)) floors.set(k, {y, stand: [], walk: []});
     floors.get(k).stand.push([s.pos[0], s.pos[2], s.yaw * Math.PI / 180, s.pose ?? 'stand', fig]);
     stand.push(s.id);
   }
-  for (const w of B.walks ?? []) { const k = (w.y ?? 0).toFixed(2); if (!floors.has(k)) floors.set(k, {y: w.y ?? 0, stand: [], walk: []}); floors.get(k).walk.push(w); }
+  for (const w of (B.walks ?? []).map((q) => (q.suit ? {...q, figure: suitOf(q.figure)} : q))) { const k = (w.y ?? 0).toFixed(2); if (!floors.has(k)) floors.set(k, {y: w.y ?? 0, stand: [], walk: []}); floors.get(k).walk.push(w); }
   return [...floors.values()];
 }
 /** The baked light where somebody stands: the nearest points of the bake. */
@@ -233,13 +235,13 @@ export function buildLook2(id, P) {
   group.add(detail);
   const u = {atlas: B.labels.length ? atlasOf(B) : new THREE.Texture(), haze: new THREE.Vector4(...(B.haze ?? [0.1, 0.08, 0.06, 0.006])), eye: new THREE.Vector3(), doors: new Array(DOORS).fill(0), range: lightHead.range};
   if (B.doors.length > DOORS) throw new Error(`${id}: ${B.doors.length} doors, the shader has ${DOORS}`);
-  const mat = lookMaterial(id, u), meshes = [];
+  const mat = lookMaterial(id, u), meshes = [], spins = [];
   for (const p of B.parts.values()) {
     if (!p.pos.length || p.ground) continue;
     const m = new THREE.Mesh(geometryOf(id, B, p), mat);
     m.name = `look:${id}:${p.name}`;
     m.userData.noCast = !p.cast; m.userData.keep = true;
-    m.matrixAutoUpdate = false;
+    if (p.spin) { m.geometry.translate(...p.spin.c.map((v) => -v)); m.position.set(...p.spin.c); spins.push({m, ...p.spin}); } else m.matrixAutoUpdate = false;
     (p.far ? group : detail).add(m);
     // Doors and labels move or lie outside the box of their corners at rest only by a little.
     if (p.near) meshes.push({m, near: p.near, box: m.geometry.boundingBox});
@@ -293,6 +295,7 @@ export function buildLook2(id, P) {
       const k = open[i];
       u.doors[i] = k * k * (3 - 2 * k);
     });
+    for (const s of spins) s.m.rotation[s.axis] = time * s.v;
     for (const c of crowd) c.update(time, eye);
     for (const f of B.tick) f(dt, time, eye);
   };
