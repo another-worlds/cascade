@@ -284,6 +284,7 @@ export function createItems(W) {
     for (const it of W.st.items ?? []) {
       const at = it.loc?.at;
       if (!['place', 'cell', 'beam', 'car'].includes(at)) continue;
+      if (at === 'car' && W.region?.vehicles.byId(it.loc.car)?.livery === 'water') continue; // it is in the tank
       let p = itemPos(it);
       if (!p) continue;
       seen.add(it.id);

@@ -54,6 +54,12 @@ const ASK_DOCK: f64 = 170.0;
 /// A loader takes the crate at this part of its move; it comes for it before
 /// that and carries it after.
 const TAKEN: f64 = 0.4;
+/// The first crate comes out of the store so long after the call, seconds;
+/// a filler only has to come down.
+const LEAD_S: f64 = 5.0;
+const LEAD_TANK_S: f64 = 2.0;
+/// The loader is clear of the truck so long after the last crate, seconds.
+const CLEAR_S: f64 = 2.0;
 const GATE_STOP: f64 = 16.0;
 /// A new truck comes into service this long after a loss, seconds.
 const NEW_TRUCK_S: f64 = 480.0;
@@ -1638,9 +1644,14 @@ impl World {
 
     /// Truck `k` stands in its dock.
     fn net_arrive(&mut self, k: usize) {
+        let crate_s = self.region.net.crate_s;
         let t = &mut self.region.net.trucks[k];
         t.at = t.goal;
-        t.k = 0.0;
+        t.k = match (t.phase, t.tank) {
+            (Phase::ToLoad, true) => -LEAD_TANK_S / crate_s,
+            (Phase::ToLoad, false) => -LEAD_S / crate_s,
+            _ => 0.0,
+        };
         t.idle = 0.0;
         t.left = 4.0;
         t.phase = match t.phase {
@@ -1719,6 +1730,15 @@ impl World {
                     return;
                 }
                 let t = &mut self.region.net.trucks[k];
+                if t.load.iter().flatten().count() >= h.n {
+                    // All aboard: the loader goes up, then the truck starts.
+                    t.left -= dt;
+                    if t.left <= 0.0 {
+                        t.k = 0.0;
+                        self.net_head(k, h.to, Phase::ToDrop);
+                    }
+                    return;
+                }
                 t.k += dt / crate_s;
                 if t.k < 1.0 {
                     return;
@@ -1739,7 +1759,8 @@ impl World {
                         t.phase = Phase::Idle;
                         t.idle = 0.0;
                     } else {
-                        self.net_head(k, h.to, Phase::ToDrop);
+                        t.k = 0.0;
+                        t.left = CLEAR_S;
                     }
                 }
             }
@@ -2036,6 +2057,7 @@ impl World {
                     "from": id(t.haul.map_or(t.at, |h| h.from)),
                     "to": id(t.haul.map_or(t.goal, |h| h.to)),
                     "good": t.haul.map(|h| gid(h.good)), "units": on,
+                    "all": t.haul.map_or(0, |h| h.n),
                     "state": self.net_truck_state(t), "load": load,
                     "node": id(node),
                     "dock": t.dock.map(|d| net.nodes[node].docks[d].id.clone()),

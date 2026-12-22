@@ -379,7 +379,7 @@ export function createVehicles(R) {
       }
       const key = `${s.hull}|${s.wreck}|${Object.values(s.parts).join()}`;
       if (key !== c.look) { c.look = key; c.m.damage(s.wreck ? 1 : Math.min(0.99, 1 - s.hull / s.hull_max), s.parts); }
-      if (s.kind === 'truck' && s.livery === 'water') c.m.fill((s.load ?? []).filter(Boolean).length / 6);
+      if (s.kind === 'truck' && s.livery === 'water') c.m.fill((s.cells ?? []).filter((x, i) => x ?? s.load?.[i]).length / 6);
     }
   }
   const limitOf = (c) => { const r = R.roads.here; return c && r && r.edge < 1 ? (r.road.class === 'main' ? 20 : r.road.class === 'side' ? 15 : 9) : 0; };
