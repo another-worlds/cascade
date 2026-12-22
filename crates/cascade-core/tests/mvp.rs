@@ -1363,6 +1363,7 @@ fn an_empty_ship_passes_the_ambush_and_a_loaded_one_is_caught() {
         contract: None,
         passport: None,
         history: Vec::new(),
+        good: None,
     });
     run(&mut w, &IDLE, 0.1, 0.05);
     short_line_jump(&mut w);
