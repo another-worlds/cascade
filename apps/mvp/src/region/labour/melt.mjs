@@ -203,8 +203,8 @@ export function createMelt(R, L) {
     const V = (x, y) => new THREE.Vector2(x, y);
     X.lining = hotMetal(0x7d6e60, 0.95); X.lining.metalness = 0; X.lining.side = THREE.DoubleSide;
     const lin = new THREE.Mesh(new THREE.LatheGeometry([V(0.24, 0.24), V(0.19, 0.236), V(RI + 0.004, 0.2), V(RI, 0.0), V(RI - 0.012, YB + 0.02), V(0.1, YB - 0.012), V(0.001, YB - 0.016)], 44), X.lining);
-    const spoutShape = new THREE.CylinderGeometry(0.05, 0.06, 0.14, 16, 1, true, 0, Math.PI); spoutShape.rotateX(Math.PI / 2); spoutShape.rotateZ(Math.PI); spoutShape.rotateY(-Math.PI / 2);
-    const spout = new THREE.Mesh(spoutShape, X.lining); spout.position.set(-0.255, 0.265, 0);
+    const spoutShape = new THREE.CylinderGeometry(0.036, 0.046, 0.1, 18, 1, true, 0, Math.PI); spoutShape.rotateX(Math.PI / 2); spoutShape.rotateZ(Math.PI); spoutShape.rotateY(-Math.PI / 2);
+    const spout = new THREE.Mesh(spoutShape, X.lining); spout.position.set(-0.272, 0.262, 0);
     for (const m of [lin, spout]) { m.receiveShadow = true; m.userData.keep = true; X.pot.add(m); }
     // The bath, its slag islands, the chunks that sink into it.
     X.bathMat = new THREE.MeshBasicMaterial({color: 0, toneMapped: false});
@@ -424,24 +424,24 @@ export function createMelt(R, L) {
         return;
       }
       // The pour and the cooling: two moulds as they fill.
-      const w = 300, y0 = 130, h = 220;
+      const w = 270, y0 = 130, h = 220;
       for (let i = 0; i < 2; i++) {
-        const x = 40 + i * (w + 40), gg = X.g[i], k = gg / def.mould_max;
+        const x = 34 + i * (w + 34), gg = X.g[i], k = gg / def.mould_max;
         ui.rect(x, y0, w, h, '#0f232c', 14);
         if (gg > 0) { const hh = h * Math.min(1, k); hotColor(st.moulds[i].temp, cA); ui.rect(x, y0 + h - hh, w, hh, st.moulds[i].temp > 520 || st.state === 'pour' ? `rgb(${[cA.r, cA.g, cA.b].map((q) => Math.round(255 * Math.min(1, q ** 0.45 + 0.05))).join()})` : '#8d97a6', 14); }
         const yl = y0 + h * (1 - def.mould / def.mould_max); ui.line([[x - 8, yl], [x + w + 8, yl]], COL.yellow, 6);
         ui.text(`${L.kg(gg)} кг`, x + w / 2, y0 + h / 2 + 18, 54, gg > 0 && k > 0.4 ? '#14100a' : COL.text, {align: 'center', weight: 800});
         if (st.state === 'pour' && i === X.at) ui.frame(x - 4, y0 - 4, w + 8, h + 8, COL.cyan, 5, 16);
       }
-      ui.text('6 кг', 716, y0 + h * (1 - def.mould / def.mould_max) + 12, 34, COL.yellow, {weight: 700});
+      ui.text('6 кг', 622, y0 + h * (1 - def.mould / def.mould_max) + 12, 34, COL.yellow, {weight: 700});
       if (st.state === 'pour') {
-        ui.text('в тигле', 816, 200, 34, COL.dim); ui.text(`${L.kg(X.metalG ?? st.metal_g)} кг`, 816, 256, 50, COL.text, {weight: 800});
+        ui.text('в тигле', 740, 200, 36, COL.dim); ui.text(`${L.kg(X.metalG ?? st.metal_g)} кг`, 740, 262, 56, COL.text, {weight: 800});
         const full = X.g[X.at] >= def.mould * 0.75;
         ui.text(full ? (X.g[X.at] >= def.mould * 0.97 ? 'ОТПУСТИТЕ РЫЧАГ' : 'ДО ЧЕРТЫ') : X.at ? 'ВТОРАЯ ФОРМА: ДЕРЖИТЕ РЫЧАГ' : 'ДЕРЖИТЕ РЫЧАГ: ЛИТЬ ДО ЧЕРТЫ', 512, 460, 48, full ? COL.amber : COL.green, {align: 'center', weight: 800, max: 990});
       } else {
         const l = st.last ?? {}, ht = Math.max(...st.moulds.map((q) => q.temp));
-        ui.text(`выход ${Math.round((l.share ?? 0) * 100)}%`, 816, 180, 38, COL.text, {weight: 700}); ui.text(`качество ${l.quality ?? '—'}`, 816, 232, 38, COL.text, {weight: 700, max: 190});
-        if (l.rest_g > 0) ui.text(`остаток ${L.kg(l.rest_g)} кг`, 816, 284, 32, COL.amber, {max: 190}); if (l.spill_g > 0) ui.text(`пролито ${L.kg(l.spill_g)}`, 816, 330, 32, COL.red, {max: 190});
+        ui.text(`выход ${Math.round((l.share ?? 0) * 100)}%`, 740, 176, 40, COL.text, {weight: 700}); ui.text(`качество ${l.quality ?? '—'}`, 740, 232, 40, COL.text, {weight: 700, max: 270});
+        if (l.rest_g > 0) ui.text(`остаток ${L.kg(l.rest_g)} кг`, 740, 286, 36, COL.amber, {max: 270}); if (l.spill_g > 0) ui.text(`пролито ${L.kg(l.spill_g)} кг`, 740, 336, 36, COL.red, {max: 270});
         ui.text(!st.own ? `ПЛАВКА СДАНА${l.pay ? ` · ${l.pay} КР` : ''}` : ht > def.touch ? `ОСТЫВАЕТ: ${Math.round(ht)}°` : 'ЗАБИРАЙТЕ СЛИТКИ', 512, 460, 48, ht > def.touch && st.own ? COL.cyan : COL.green, {align: 'center', weight: 800});
       }
     });
@@ -495,11 +495,11 @@ export function createMelt(R, L) {
     if (s.state === 'melt' && s.melt > 0.25) {
       // The blow throws the dirt out as embers; clean metal hardly sparks.
       X.embers += dt * (2 + 90 * X.blow * s.dirt * s.melt);
-      while (X.embers > 1) { X.embers--; const dirty = Math.random() < s.dirt; R.dust.emit({kind: dirty ? 'ember' : 'spark', p: X.sysOf([POT[0], POT[1] + 0.2, POT[2]]), v: X.f.dirToSys([0, 0.7 + 1.1 * X.blow, 0.1]), n: 1, spread: 0.32, size: dirty ? 0.034 : 0.022, life: 1.1, jitter: 0.09}); }
+      while (X.embers > 1) { X.embers--; const dirty = Math.random() < s.dirt; R.dust.emit({kind: dirty ? 'ember' : 'spark', p: X.sysOf([POT[0], POT[1] + 0.2, POT[2]]), v: X.f.dirToSys([0, 0.7 + 1.1 * X.blow, 0.1]), n: 1, spread: 0.32, size: dirty ? 0.013 : 0.008, life: 1.1, jitter: 0.09}); }
     }
     if (X.flow > 40) {
       X.embers += dt * 26;
-      while (X.embers > 1) { X.embers--; R.dust.emit({kind: 'spark', p: X.sysOf([POUR_X, MOULD_Y + 0.04, POT[2]]), v: X.f.dirToSys([0, 0.6, 0]), n: 1, spread: 0.5, size: 0.018, life: 0.55, jitter: 0.02}); }
+      while (X.embers > 1) { X.embers--; R.dust.emit({kind: 'spark', p: X.sysOf([POUR_X, MOULD_Y + 0.04, POT[2]]), v: X.f.dirToSys([0, 0.6, 0]), n: 1, spread: 0.5, size: 0.008, life: 0.55, jitter: 0.02}); }
     }
   }
   const vL = new THREE.Vector3();
@@ -549,7 +549,7 @@ export function createMelt(R, L) {
         const a = i * 2.4 + t * 0.12 * (i % 2 ? 1 : -0.7), r = i ? 0.62 * (0.5 + 0.5 * Math.sqrt(i / 7)) : 0.1, k = Math.sqrt(Math.max(0, dirt)) * (0.34 - 0.02 * i);
         m.visible = k > 0.03; m.position.x = Math.cos(a) * r; m.position.z = Math.sin(a) * r; m.scale.set(k, 1, k); m.rotation.y = a;
       });
-      X.lining.heat(s.state === 'melt' || s.state === 'pour' ? T * 0.72 : s.temp * 0.8);
+      X.lining.heat(s.state === 'melt' || s.state === 'pour' ? T * 0.6 : s.temp * 0.6);
       X.rocks.forEach((m, i) => { const v = s.state === 'melt' && s.melt < 0.8; m.visible = v; if (v) { const k = 0.088 * (1 - 0.75 * s.melt); m.scale.setScalar(k); m.position.y = YB + 0.07 + (i === 3 ? 0.09 : 0) - 0.06 * s.melt + 0.004 * Math.sin(t * 3 + i); } });
       X.rockMat.heat(T * 0.85);
       // The carriage and the metal in the moulds.

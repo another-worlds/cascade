@@ -16,7 +16,7 @@ const SEE = 5;
 /** Seconds between the reports of the bit. */
 const EVERY = 1 / 15;
 /** The tool's grip in the camera's frame at rest, and the nose before it. */
-const REST = [0.205, -0.235, -0.33];
+const REST = [0.205, -0.235, -0.33], LOW = [0.27, -0.5, -0.2];
 const NOSE = 0.46;
 
 // ---------------------------------------------------------------- the tool
@@ -490,8 +490,10 @@ export function createDrill(R, L) {
     // Faces near the eyes: built one a frame, looked at again when the core's rev moves.
     lookT -= dt;
     let built = 0;
+    D.vein = false;
     for (const F of faces) {
       const d = dist(F.sys, eye);
+      if (d < 6.5) D.vein = true;
       if (F.group) F.group.visible = d < 160;
       if (d > 90 || built) continue;
       const rev = R.st.labour?.veins?.[F.key]?.rev ?? 0;
@@ -593,14 +595,19 @@ export function createDrill(R, L) {
   const vA = new THREE.Vector3(), vG = new THREE.Vector3(REST[0], REST[1], REST[2]), qT = new THREE.Quaternion(), mT = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
   const pose = {p: new THREE.Vector3(...REST), q: new THREE.Quaternion()};
   const restQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0.13, 0.05));
+  const lowQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75, 0.1, 0.08));
+  const lerp = (a, b, k) => a + (b - a) * k;
   const inv = new THREE.Quaternion();
   function draw(eye, camQ, dt) {
+    // With no vein about it hangs low by the leg and leaves the view free.
+    D.low = (D.low ?? 1) + clamp((D.vein ? 0 : 1) - (D.low ?? 1), -dt * 3, dt * 2.4);
+    const lowK = D.low * D.low * (3 - 2 * D.low);
     const show = D.up > 0.01 && !g.seated;
     tool.group.visible = show;
     if (show) {
       const a = D.aim;
       let len_ = 0.6;
-      vG.set(...REST); qT.copy(restQ);
+      vG.set(lerp(REST[0], LOW[0], lowK), lerp(REST[1], LOW[1], lowK), lerp(REST[2], LOW[2], lowK)); qT.copy(restQ).slerp(lowQ, lowK);
       if (a && a.t < SEE) {
         // The nose turns to the point under the gaze; the bar runs out to it.
         const l = a.lump, z = l ? domeAt(l, a.u - l.u, a.v - l.v) : 0.08;

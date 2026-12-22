@@ -9,6 +9,7 @@ import {add, sub, dist} from '../game/math.mjs';
 import {chunkMesh} from './labour/kit.mjs';
 import {createDrill} from './labour/drill.mjs';
 import {createMelt} from './labour/melt.mjs';
+import {createScales} from './labour/scales.mjs';
 
 /** What the hands gather with the drill still in them. */
 const GATHER = new Set(['chunk', 'crystal', 'ingot', 'part', 'blank']);
@@ -31,7 +32,8 @@ export function createLabour(R) {
   };
   const drill = createDrill(R, L);
   const melt = createMelt(R, L);
-  const parts = [drill, melt];
+  const scales = createScales(R, L);
+  const parts = [drill, melt, scales];
 
   // ---- until the hands draw the things: chunks and ingots that lie about
   const lying = new Map();
@@ -74,7 +76,7 @@ export function createLabour(R) {
 
   const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };
   return {
-    L, drill, melt,
+    L, drill, melt, scales,
     parts,
     step(dt) { sync(); for (const p of parts) p.step?.(dt); },
     draw(eye, camQ, dt) {
@@ -98,6 +100,7 @@ export function createLabour(R) {
     voices(T, ear) { for (const p of parts) p.voices?.(T, ear); },
     jumps: [
       {id: 'labour-vein', label: 'Забой: у жилы с буром в руках', group: 'district', scenario: 'story_forge', stage: 'vein', at: {place: 'camp', spot: 'face_5', d: 1.75}},
+      {id: 'labour-scale', label: 'Весы лагеря: три куска соли в ранце', group: 'district', scenario: 'story_forge', stage: 'scale', at: {place: 'camp', x: 18.2, z: -38.55, look: [18.2, 1.75, -40.7]}},
       {id: 'labour-furnace', label: 'Печь: четыре своих куска в ранце', group: 'district', scenario: 'story_forge', stage: 'furnace', at: {place: 'smelter', x: 0.75, z: -27.75, look: [0.4, 1.25, -29.1]}},
     ],
     helpers: {sub, THREE},
