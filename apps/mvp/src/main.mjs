@@ -22,7 +22,7 @@ import {createRegion} from './region/index.mjs';
 import {createCockpit} from './cockpit/index.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
-import {sub, norm, D2R} from './game/math.mjs';
+import {sub, norm, qunrot, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
 const FIXED = params.get('fixed') === '1';
@@ -322,6 +322,7 @@ window.__mvp = {
     const eye = game.eyeWorld();
     const d = norm(sub(p, eye));
     if (g.seated) { const l = g.frame.dirToLocal(d); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
+    if (g.pose?.kind === 'kneel') { const l = qunrot(g.pose.q, g.frame.dirToLocal(d)); g.head.yaw = Math.atan2(-l[0], -l[2]); g.head.pitch = Math.asin(Math.max(-1, Math.min(1, l[1]))); return; }
     const l = g.frame.dirToLocal(d);
     g.body.yaw = Math.atan2(-l[0], -l[2]);
     g.body.pitch = Math.asin(Math.max(-1, Math.min(1, l[1])));

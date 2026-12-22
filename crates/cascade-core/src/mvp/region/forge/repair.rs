@@ -18,7 +18,7 @@ use super::super::super::math::{Quat, V3, dist};
 use super::super::super::noise::hash3;
 use super::super::data::VehicleDef;
 use super::super::person::{TLoc, Thing};
-use super::super::vehicle::Rot;
+use super::super::vehicle::{Car, Rot};
 use super::data::MachineDef;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -835,6 +835,16 @@ impl World {
                 self.job_begin(i);
             }
             return Ok(json!({"place": place, "car": self.region.forge.jobs[i].car}));
+        }
+        if stage == "fit" {
+            let own = |c: &Car| c.owner == "player" && c.kind == "rover";
+            let i = match self.region.fleet.cars.iter().position(own) {
+                Some(i) => i,
+                None => self.fleet_spawn("rover", "civil", "player", 0.0, 900.0, 0.0),
+            };
+            self.stand_at_spot(i, &place, "park_2");
+            let id = self.region.fleet.cars[i].id.clone();
+            return Ok(json!({"place": place, "car": id}));
         }
         let pl = self.places.get(&place).cloned().ok_or("нет места")?;
         let at = pl.frame.to_system([8.5, 0.0, 90.0]);

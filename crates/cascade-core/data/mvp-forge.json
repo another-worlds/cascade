@@ -136,7 +136,7 @@
     "damage": {"name": "Урон", "unit": "", "best": "more"},
     "shots": {"name": "Выстрелов в ячейке", "unit": "", "best": "more"},
     "heard": {"name": "Слышно за", "unit": "м", "best": "less"},
-    "spread": {"name": "Разброс на 27 м", "unit": "см", "best": "less"},
+    "spread": {"name": "Разброс на мишени", "unit": "см", "best": "less"},
     "draw": {"name": "Вскинуть за", "unit": "с", "best": "less"},
     "g": {"name": "Масса", "unit": "кг", "best": "less"},
     "air": {"name": "Воздух в скафандре", "unit": "мин", "best": "more", "base": 45},
