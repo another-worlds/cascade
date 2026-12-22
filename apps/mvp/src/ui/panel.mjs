@@ -14,24 +14,36 @@ export const COL = {
   cyan: '#4fd6ff', amber: '#ffb53d', green: '#5fe08a', red: '#ff6a5e', orange: '#e8752a', yellow: '#f2c230', violet: '#b47bff', hot: '#1b4a5a',
 };
 
-export function createPanel({w, h, bg = COL.bg}) {
+/**
+ * A panel of w × h units. `scale`: canvas pixels per unit; `bg` null: the page
+ * paints its own (see-through) glass; `font`: the family of its text.
+ */
+export function createPanel({w, h, bg = COL.bg, scale = 1, font = FONT}) {
   const canvas = document.createElement('canvas');
-  canvas.width = w; canvas.height = h;
+  canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext('2d');
   const scroll = new Map(); // list id → first pixel
   let hots = [];
   let hover = null, sel = null, lists = [];
   const inside = (r, p) => p && p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h;
   let clip = null;
+  const fields = []; // the boxes text must stay in, the innermost last
 
   const ui = {
-    canvas, ctx, w, h, COL, FONT,
+    canvas, ctx, w, h, COL, FONT: font,
+    /** For the checks (tools/wrist-check.mjs): set to [] and every text is written down with its box. */
+    audit: null,
     /** The cursor in canvas pixels, or null. */
     cursor: null,
     /** World seconds, for blinking and progress. */
     t: 0,
     get hover() { return hover; },
     get hots() { return hots; },
+    /** Scroll a list so that the row [y, y + h] of its content is seen (called before the list is drawn). */
+    reveal(id, y, hh, view) {
+      const s = scroll.get(id) ?? 0;
+      if (y < s) scroll.set(id, y); else if (y + hh > s + view) scroll.set(id, y + hh - view);
+    },
 
     rect(x, y, ww, hh, color, r = 0) {
       ctx.fillStyle = color;
@@ -51,7 +63,9 @@ export function createPanel({w, h, bg = COL.bg}) {
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
       if (fill) { ctx.fillStyle = color; ctx.fill(); } else { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke(); }
     },
-    font(size, weight = 600) { ctx.font = `${weight} ${size}px ${FONT}`; },
+    font(size, weight = 600) { ctx.font = `${weight} ${size}px ${font}`; },
+    /** Run `fn` with a box its text must not leave (the checks read it). */
+    field(x, y, ww, hh, fn) { fields.push([x, y, x + ww, y + hh]); fn(); fields.pop(); },
     measure(s, size, weight = 600) { ui.font(size, weight); return ctx.measureText(String(s)).width; },
     /** One line; cut with an ellipsis at `max` pixels. Returns its width. */
     text(s, x, y, size = 40, color = COL.text, {weight = 600, align = 'left', max = Infinity} = {}) {
@@ -63,7 +77,12 @@ export function createPanel({w, h, bg = COL.bg}) {
         s = s.trimEnd() + '…';
       }
       ctx.fillText(s, x, y);
-      return ctx.measureText(s).width;
+      const tw = ctx.measureText(s).width;
+      if (ui.audit) {
+        const x0 = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
+        ui.audit.push({s, x0, x1: x0 + tw, y, size, color, weight, cut: s.endsWith('…'), field: fields[fields.length - 1] ?? [0, 0, w, h], clip: clip ? [clip.x, clip.y, clip.x + clip.w, clip.y + clip.h] : null});
+      }
+      return tw;
     },
     /** Text over several lines; returns the height used. */
     wrap(s, x, y, max, size = 40, color = COL.text, {weight = 500, lh = 1.28, lines = 99} = {}) {
@@ -96,6 +115,7 @@ export function createPanel({w, h, bg = COL.bg}) {
     /** Register an area you can press; returns true while the cursor is on it. */
     hot(r) {
       if (clip && (r.y + r.h < clip.y || r.y > clip.y + clip.h)) return false;
+      if (clip) r.clip = clip;
       hots.push(r);
       const on = inside(r, ui.cursor) && (!clip || inside(clip, ui.cursor));
       if (on) hover = r;
@@ -157,9 +177,32 @@ export function createPanel({w, h, bg = COL.bg}) {
       clip = was;
       ctx.restore();
       if (maxS > 0) {
-        ui.rect(x + ww - 10, y, 8, hh, '#0c1c24', 4);
+        ui.rect(x + ww - 10, y, 8, hh, 'rgba(140,205,228,0.08)', 4);
         const bh = Math.max(40, hh * hh / total);
-        ui.rect(x + ww - 10, y + (hh - bh) * (s / maxS), 8, bh, COL.line, 4);
+        ui.rect(x + ww - 10, y + (hh - bh) * (s / maxS), 8, bh, 'rgba(140,205,228,0.42)', 4);
+      }
+      return s;
+    },
+    /**
+     * A field that scrolls under the wheel with anything in it: draw(y) paints
+     * content `total` units high from y on.
+     */
+    scroll(id, x, y, ww, hh, total, draw, step = 72) {
+      const maxS = Math.max(0, total - hh);
+      const s = Math.max(0, Math.min(maxS, scroll.get(id) ?? 0));
+      scroll.set(id, s);
+      lists.push({id, x, y, w: ww, h: hh, max: maxS, step});
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, y, ww, hh); ctx.clip();
+      const was = clip;
+      clip = {x, y, w: ww, h: hh};
+      draw(y - s);
+      clip = was;
+      ctx.restore();
+      if (maxS > 0) {
+        ui.rect(x + ww - 8, y, 6, hh, 'rgba(140,205,228,0.10)', 3);
+        const bh = Math.max(40, hh * hh / total);
+        ui.rect(x + ww - 8, y + (hh - bh) * (s / maxS), 6, bh, 'rgba(140,205,228,0.45)', 3);
       }
       return s;
     },
@@ -179,16 +222,19 @@ export function createPanel({w, h, bg = COL.bg}) {
     ui, canvas, w, h,
     /** Draw one frame of a page with the cursor where it is. */
     draw(build, {cursor = null, t = 0} = {}) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.textBaseline = 'alphabetic';
       ui.cursor = cursor; ui.t = t;
-      hots = []; hover = null; lists = []; clip = null;
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      hots = []; hover = null; lists = []; clip = null; fields.length = 0;
+      if (ui.audit) ui.audit = [];
+      if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h); } else ctx.clearRect(0, 0, w, h);
       build(ui);
       if (sel && !hots.some((r) => r.id === sel)) sel = null;
     },
     get hover() { return hover; },
     get hots() { return hots; },
+    /** The area under a point as last drawn (the topmost), without drawing again. */
+    at(p) { for (let i = hots.length - 1; i >= 0; i--) if (inside(hots[i], p) && (!hots[i].clip || inside(hots[i].clip, p))) return hots[i]; return null; },
     /** Press what is under the cursor (or the arrows' choice). Returns the pressed area or null. */
     press() {
       const r = hover ?? hots.find((x) => x.id === sel);

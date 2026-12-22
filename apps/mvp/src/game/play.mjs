@@ -416,6 +416,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   function walkIntent() {
     const k = g.keys;
     const ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
+    if (devices.wrist.open) return {fwd: ax('KeyW', 'KeyS') * 0.6, right: ax('KeyD', 'KeyA') * 0.6}; // reading the band: slowly, no running
     return {fwd: ax('KeyW', 'KeyS'), right: ax('KeyD', 'KeyA'), run: k.has('ShiftLeft') || k.has('ShiftRight'), jump: k.has('Space')};
   }
 
@@ -434,6 +435,7 @@ export function createGame({core, places, view, devices, settings, params}) {
 
   // ---- mouse look on foot
   function look(dx, dy) {
+    if (devices.wrist.look?.(dx, dy)) return; // the raised band: the mouse moves the cursor on its panel
     const sens = settings.sens ?? 1, inv = settings.invertY ? -1 : 1;
     if (g.seated || g.anim) { g.mouse.dx += dx; g.mouse.dy += dy; return; }
     if (g.pose) {
@@ -490,7 +492,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     const inSeat = g.seated || g.anim?.kind === 'sit';
     devices.visor.seated(inSeat);
     // Never over a screen: looking down at the MFDs fades the lines out.
-    devices.visor.fade(inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1);
+    devices.visor.fade(devices.wrist.open ? 0 : inSeat ? clamp((g.head.pitch + 0.32) / 0.12, 0, 1) : 1); // the band's own footer shows them
 
     // Quantum marker on the canopy.
     const d = g.dests[g.sel];
