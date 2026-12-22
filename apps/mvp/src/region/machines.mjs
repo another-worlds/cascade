@@ -432,6 +432,14 @@ const decor = {
   fillarm(B, d, K) {
     // The joint a filling arm hangs on; the arm folded up is a stand-in until the bay's part draws its own.
     const T = B.T, [x, y, z] = d.pos;
+    // In the open the joint hangs on a beam from its column, the water comes up along it.
+    const roof = (B.P.solids ?? []).some((q) => q.style === 'canopy' && x > q.min[0] && x < q.max[0] && z > q.min[2] && z < q.max[2]), far = (q) => Math.abs((q.min[0] + q.max[0]) / 2 - x), post = roof ? null : (B.P.solids ?? []).filter((q) => q.style === 'column' && Math.abs((q.min[2] + q.max[2]) / 2 - z) < 1 && far(q) < 8).sort((a, b) => far(a) - far(b))[0];
+    if (post) {
+      const c = (post.min[0] + post.max[0]) / 2, sg = Math.sign(x - c), t = post.max[1], b = y + 0.5;
+      K.set({c: T.shell2, r: 0.45, m: 0.35}).box([Math.min(c - sg * 0.5, x + sg * 0.45), b, z - 0.17], [Math.max(c - sg * 0.5, x + sg * 0.45), b + 0.34, z + 0.17], {bevel: 0.03, step: 2}); K.box([c - 0.3, t - 0.02, z - 0.3], [c + 0.3, Math.max(b, t) + 0.02, z + 0.3], {bevel: 0.02});
+      K.set({c: T.shell2, r: 0.45, m: 0.35}).cyl([c + sg * 0.3, t - 1.5, z], [c + (x - c) * 0.42, b + 0.04, z], 0.08, 0.08, 10); K.set({c: 0xffc23a, g: 2}).box([x + sg * 0.45 - 0.03, b + 0.1, z - 0.12], [x + sg * 0.45 + 0.03, b + 0.24, z + 0.12]);
+      K.set({c: T.accent2 ?? 0x2f7f9c, r: 0.38, m: 0.3}).tube([[c + sg * 0.1, 0.4, z - 0.52], [c + sg * 0.1, b + 0.46, z - 0.52], [c + sg * 0.1, b + 0.46, z], [x, b + 0.46, z], [x, b + 0.2, z]], 0.1, 12, {joint: 3});
+    }
     K.set({c: T.trim, r: 0.5, m: 0.4}).cyl([x, y, z], [x, y + 0.5, z], 0.32, 0.32, 18); const m = mover(B, `arm_${d.id}`, (k) => { k.set({c: T.accent2 ?? 0x2f7f9c, r: 0.38, m: 0.3}).cyl([0, 0, 0], [0, -0.55, 0], 0.17, 0.17, 14); k.cyl([0, -0.55, 0], [-2.1 * (d.side ?? 1), -0.35, 0], 0.13, 0.13, 12); k.set({c: T.dark, r: 0.8}).tube([[-2.1 * (d.side ?? 1), -0.35, 0], [-2.25 * (d.side ?? 1), -0.8, 0], [-1.6 * (d.side ?? 1), -1.0, 0], [-1.2 * (d.side ?? 1), -0.7, 0]], 0.1, 10); k.set({c: T.second, r: 0.45}).ball([0, -0.55, 0], 0.24, 14, 8); }, {lit: 0.2});
     m.position.set(x, y, z); void K;
   },
