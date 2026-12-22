@@ -737,10 +737,11 @@ export function buildPlace(placeId, data) {
     if (dk) buildDock(place, dk, {group, detail, batch, detailBatch, colliders, animated, uTime: placeUniforms.uTime});
   }
   if (placeId !== 'city') for (const d of place.decor ?? []) buildWalk(d, group, detail, animated, anchors);
-  if (placeId === 'belt_station') buildBeltExtras(place, group, batch, animated);
+  if (placeId === 'belt_station') buildBeltExtras(place, batch);
   if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
   if (placeId === 'outpost') anchors.outpost = buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders, animated});
   for (const d of place.decor ?? []) {
+    if (d.kind === 'masses' && placeId !== 'city') buildMasses(d, group);
     if (d.kind === 'navlights' && d.list.length) group.add(navLights(d.list));
     if (d.kind === 'sign') {
       const tex = signTexture(d.text, d.big, d.w, d.h);
@@ -1180,7 +1181,6 @@ function buildStationExtras(place, group, batch, animated) {
   // The gangway is Д1's glass walkway (dock.mjs).
   for (const d of place.decor ?? []) {
     if (d.kind === 'ring') group.add(ringMesh(d));
-    if (d.kind === 'masses') buildMasses(d, group);
     if (d.kind === 'stencils') group.add(stencilMesh(d.list));
   }
   void animated;
@@ -1321,39 +1321,13 @@ export function navLights(list, opts = {}) {
   return pts;
 }
 
-function buildBeltExtras(place, group, batch, animated) {
-  const lineMat = glow('beltline', 0xffd9a0, 3);
+function buildBeltExtras(place, batch) {
+  // The red lamps on the refinery's columns; the rest of the outside is the model works.glb.
   for (const s of place.solids ?? []) {
-    if (s.style === 'refinery' && s.shape === 'cyl_y') {
-      const c = [(s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2], r = (s.max[0] - s.min[0]) / 2;
-      // Glowing rings on the towers.
-      for (let y = s.min[1] + 20; y < s.max[1] - 4; y += 26) batch.add('beltring', unitCylY, lineMat, [c[0], y, c[1]], [r * 2 + 0.8, 1.2, r * 2 + 0.8]);
-      batch.box('nav:w', glow('beltnav', 0xff5040, 4), [c[0] - 1.2, s.max[1], c[1] - 1.2], [c[0] + 1.2, s.max[1] + 2.4, c[1] + 1.2]);
-    }
+    if (s.style !== 'refinery') continue;
+    const c = [(s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2];
+    batch.box('nav:w', glow('beltnav', 0xff5040, 4), [c[0] - 1.2, s.max[1], c[1] - 1.2], [c[0] + 1.2, s.max[1] + 2.4, c[1] + 1.2]);
   }
-  // Hull light lines along the long sides and over the hangar gates.
-  batch.box('beltline', lineMat, [-470, 24, 150], [470, 26, 150.6]);
-  batch.box('beltline', lineMat, [-470, 24, -150.6], [470, 26, -150]);
-  batch.box('beltline', lineMat, [-470, -60, 150], [470, -58, 150.6]);
-  // Struts holding the ice spheres.
-  for (const s of place.solids ?? []) {
-    if (s.shape === 'sphere') {
-      const c = [(s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2];
-      batch.box('strut', std('graphite', C.graphite, 0.45, 0.4), [c[0] - 2, c[1] - 2, c[2]], [c[0] + 2, c[1] + 2, -150]);
-    }
-  }
-  // Ice chunks in the intake bay.
-  for (const d of place.decor ?? []) {
-    if (d.kind === 'ice_chunks') {
-      const [x0, z0, x1, z1] = d.rect;
-      for (let i = 0; i < d.n; i++) {
-        const a = hash1(i * 3.3), b = hash1(i * 7.1), c = hash1(i * 1.9);
-        const s = 2 + c * 6;
-        batch.add('icechunk', unitSphere, std('icechunk', 0xdbeaf5, 0.25, 0.05), [x0 + a * (x1 - x0), d.y + s * 0.3, z0 + b * (z1 - z0)], [s * 1.2, s * 0.8, s]);
-      }
-    }
-  }
-  void animated; void group;
 }
 
 function buildSettlementExtras(place, group, batch, detailBatch, animated) {

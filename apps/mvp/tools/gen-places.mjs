@@ -1086,7 +1086,7 @@ function buildBelt(rng) {
   }
   P.room('belt_intake', 'intake', intake.min, intake.max, {name: 'Приёмка льда'});
   const clear = [...rooms, intake, mouth, pane, {min: [-397, 0, 110], max: [-395, 2.6, 111.6]}, ...[...walkRooms, pit].map((r) => ({min: r.min.map((v) => v - 1.2), max: [r.max[0] + 1.2, r.max[1] + 1.2, Math.min(r.max[2] + 1.2, 110.1)]}))];
-  for (const b of carveBlock(hull, clear)) P.solid('hull', b.min, b.max, {style: 'belt'});
+  for (const b of carveBlock(hull, clear)) P.solid('hull', b.min, b.max, {hidden: true});
   for (const b of carveBlock({min: [-412, -28, 20], max: [-368, 14, 110]}, [...walkRooms, pane])) P.solid('mass', b.min, b.max, {hidden: true});
   P.solid('glass', [-411.12, pane.min[1], pane.min[2]], [-411.08, pane.max[1], pane.max[2]]);
   for (const t of BELT.things) P.solid('thing', t.box.slice(0, 3), t.box.slice(3), {hidden: true});
@@ -1102,31 +1102,33 @@ function buildBelt(rng) {
   P.terminal('belt_rent', 'rent', [-399.65, 1.3, 45.6], [-1, 0, 0], 'Аренда');
   const walk = BELT.walk;
   const spawn = [walk[0][0], 1.8, walk[0][1]];
-  // Refinery towers and ice tanks on top and along the sides: the silhouette
-  // of a works, unlike the main station's two long bars.
+  // What stands on the hull and behind it: plain volumes for the ships, drawn by models/make_works.py.
+  // Before the mouth: two rails and the block of ice they bring in.
+  P.solid('block', [-573, -11.5, 23.5], [-539, 22.5, 57.5], {shape: 'sphere', hidden: true});
+  for (const z of [19, 62]) P.solid('rail', [-592, -15, z - 3], [-483, -9, z + 3], {hidden: true});
   const towers = [];
   for (const [tx, tz, r, h] of [[20, -30, 26, 190], [90, 40, 22, 150], [160, -45, 30, 230], [230, 35, 24, 170], [300, -30, 20, 140], [360, 45, 16, 110]]) {
-    P.solid('tower', [tx - r, 30, tz - r], [tx + r, 30 + h, tz + r], {shape: 'cyl_y', style: 'refinery'});
+    P.solid('tower', [tx - r, 30, tz - r], [tx + r, 30 + h, tz + r], {shape: 'cyl_y', style: 'refinery', hidden: true});
     towers.push([tx, tz, r, h]);
   }
   // Flare stacks.
-  for (const [tx, tz] of [[420, -100], [440, 100]]) P.solid('tower', [tx - 4, 30, tz - 4], [tx + 4, 290, tz + 4], {shape: 'cyl_y', style: 'mast'});
+  for (const [tx, tz] of [[420, -100], [440, 100]]) P.solid('tower', [tx - 4, 30, tz - 4], [tx + 4, 290, tz + 4], {shape: 'cyl_y', hidden: true});
   // Pipe racks between the towers.
-  P.solid('pipes', [-60, 30, -82], [400, 48, -72], {style: 'conveyor'});
-  P.solid('pipes', [-60, 30, 72], [400, 48, 82], {style: 'conveyor'});
+  P.solid('pipes', [-60, 30, -82], [400, 48, -72], {hidden: true});
+  P.solid('pipes', [-60, 30, 72], [400, 48, 82], {hidden: true});
   for (let i = 0; i < 8; i++) {
     const cx = -300 + i * 92, r = 38;
-    P.solid('tank', [cx - r, -30 - r, -150 - 2 * r - 10], [cx + r, -30 + r, -160], {shape: 'sphere', style: 'ice'});
+    P.solid('tank', [cx - r, -30 - r, -150 - 2 * r - 10], [cx + r, -30 + r, -160], {shape: 'sphere', hidden: true});
   }
-  P.solid('tank', [-260, 30, -60], [-60, 80, -10], {shape: 'cyl_x', style: 'ice'});
-  P.solid('tank', [-260, 30, 10], [-60, 80, 60], {shape: 'cyl_x', style: 'ice'});
+  P.solid('tank', [-260, 30, -60], [-60, 80, -10], {shape: 'cyl_x', hidden: true});
+  P.solid('tank', [-260, 30, 10], [-60, 80, 60], {shape: 'cyl_x', hidden: true});
   // Radiators at the east end, a conveyor from the intake up to the towers, a comms mast.
-  for (let i = 0; i < 5; i++) P.solid('radiator', [400 + i * 16, 30, -150], [402 + i * 16, 170, 150], {style: 'radiator'});
-  P.solid('conveyor', [-440, 30, -8], [0, 48, 8], {style: 'conveyor'});
-  P.solid('conveyor', [-470, 30, -12], [-430, 70, 12], {style: 'conveyor'});
-  P.solid('mast', [466, 30, -4], [474, 300, 4], {style: 'mast'});
+  for (let i = 0; i < 5; i++) P.solid('radiator', [400 + i * 16, 30, -150], [402 + i * 16, 170, 150], {hidden: true});
+  P.solid('conveyor', [-440, 30, -8], [0, 48, 8], {hidden: true});
+  P.solid('conveyor', [-470, 30, -12], [-430, 70, 12], {hidden: true});
+  P.solid('mast', [466, 30, -4], [474, 300, 4], {hidden: true});
   P.decor.push(
-    {kind: 'ice_chunks', rect: [-470, -110, -420, 0], y: -40, n: 46},
+    {kind: 'masses', file: 'works', list: {works_hull: [[0, 0, 0, 0, 1, 1, 1]], works_top: [[0, 0, 0, 0, 1, 1, 1]]}},
     {kind: 'sign', pos: [-310, 20, 150.05], facing: [0, 0, 1], text: 'ПОЯСНАЯ · ЛЁД И ВОДА', w: 120, h: 9, big: true},
     {kind: 'waysign', pos: [-401.7, 2.7, 46.4], facing: [0, 0, -1], hang: true, lines: [['↑', 'Зал дробилки'], ['↑', 'Ангар 1 · 80 м']]},
     {kind: 'waysign', pos: [-396, 2.85, 75.4], facing: [0, 0, 1], hang: true, lines: [['↑', 'Контракты · Магазин'], ['←', 'Переработка · Верстак']]},
