@@ -47,7 +47,7 @@ export function createLay(w, d, {low = false, gap = 0.008, layers = 3, layerH = 
       const ids = new Set(items.map((t) => t.id));
       for (const id of at.keys()) if (!ids.has(id)) at.delete(id);
       // The big ones first find room.
-      const fresh = items.filter((t) => !at.has(t.id)).sort((a, b) => { const A = thingSize(a.kind, a), B = thingSize(b.kind, b); return B[0] * B[2] - A[0] * A[2]; });
+      const fresh = items.filter((t) => !at.has(t.id)).sort((a, b) => { const A = foot(a.kind, a, low, false), B = foot(b.kind, b, low, false); return B.w * B.d - A.w * A.d; });
       for (const t of fresh) at.set(t.id, {...find(t.kind, t), kind: t.kind});
       // Each layer stands on what is below it.
       for (const a of at.values()) {

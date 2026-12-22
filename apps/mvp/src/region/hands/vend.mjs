@@ -17,16 +17,16 @@ const HATCH = {c: 0x14181b, r: 0.9};
 function trayGeo(floor) {
   const k = new Kit();
   // The hood round the mouth.
-  k.add(bbox(0.66, 0.040, 0.120, 0.008), P.graph, {p: [0, 0.200, 0.046]});
-  for (const s of [-1, 1]) k.add(bbox(0.055, 0.262, 0.120, 0.008), P.graph, {p: [s * 0.302, 0.088, 0.046]});
+  k.add(bbox(0.66, 0.040, 0.120, 0.008), P.slate, {p: [0, 0.200, 0.046]});
+  for (const s of [-1, 1]) k.add(bbox(0.055, 0.262, 0.120, 0.008), P.slate, {p: [s * 0.302, 0.088, 0.046]});
   k.add(bbox(0.55, 0.19, 0.008, 0.002), {c: 0x05080a, r: 0.95}, {p: [0, 0.09, -0.004]});
   k.add(bbox(0.66, 0.008, 0.012, 0.003), P.orange, {p: [0, 0.178, 0.107]});
   // The tray: floor with a ribbed mat, sides, a lip.
-  k.add(bbox(0.64, 0.024, 0.330, 0.008), P.graph, {p: [0, -0.017, 0.150]});
-  k.add(bbox(0.545, 0.006, 0.270, 0.002), P.rubber, {p: [0, -0.0035, 0.160]});
-  for (let i = 0; i < 9; i++) k.add(bbox(0.535, 0.003, 0.007, 0.001), HATCH, {p: [0, 0.0, 0.048 + i * 0.028]});
-  for (const s of [-1, 1]) k.add(bbox(0.028, 0.085, 0.225, 0.008), P.slate, {p: [s * 0.300, 0.026, 0.208]});
-  k.add(bbox(0.64, 0.085, 0.026, 0.009), P.slate, {p: [0, 0.026, 0.318]});
+  k.add(bbox(0.64, 0.024, 0.330, 0.008), P.slate, {p: [0, -0.017, 0.150]});
+  k.add(bbox(0.545, 0.006, 0.270, 0.002), {c: 0x6c7781, r: 0.85}, {p: [0, -0.0035, 0.160]});
+  for (let i = 0; i < 9; i++) k.add(bbox(0.535, 0.003, 0.007, 0.001), {c: 0x55606a, r: 0.85}, {p: [0, 0.0, 0.048 + i * 0.028]});
+  for (const s of [-1, 1]) k.add(bbox(0.028, 0.085, 0.225, 0.008), {c: 0x6a747d, r: 0.55, m: 0.05}, {p: [s * 0.300, 0.026, 0.208]});
+  k.add(bbox(0.64, 0.085, 0.026, 0.009), {c: 0x6a747d, r: 0.55, m: 0.05}, {p: [0, 0.026, 0.318]});
   k.add(bbox(0.60, 0.006, 0.014, 0.0025), P.orange, {p: [0, 0.070, 0.318]});
   // Two brackets carry it.
   for (const s of [-1, 1]) { k.add(bbox(0.030, 0.150, 0.024, 0.004), P.steel, {p: [s * 0.22, -0.095, 0.012]}); k.add(bbox(0.024, 0.020, 0.250, 0.004), P.steel, {p: [s * 0.22, -0.085, 0.120], r: [-0.50, 0, 0]}); }
@@ -49,7 +49,7 @@ function flapGeo() {
 function signTex(text) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
   const c = cv.getContext('2d');
-  c.fillStyle = '#4b535c'; c.fillRect(0, 0, 512, 96);
+  c.fillStyle = '#6a747d'; c.fillRect(0, 0, 512, 96);
   c.fillStyle = '#eef3f6'; c.font = `800 62px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 52);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -123,7 +123,7 @@ export function createVend(ctx) {
 
   // ---- the page
   const price = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  const about = (c) => (c.cap ? `на ${c.cap} л` : c.ml != null ? `${price(c.ml)} мл` : c.class === 'food' ? 'сытость на час' : c.class === 'air' ? '45 минут' : c.class === 'med' ? 'лечит раны' : `${ctx.litres(c.vol)} · ${ctx.kg(c.g)}`);
+  const about = (c) => (c.cap ? `на ${c.cap} л` : c.ml > 0 ? `${price(c.ml)} мл` : c.class === 'food' ? 'сытость на час' : c.class === 'air' ? '45 минут' : c.class === 'med' ? 'лечит раны' : `${ctx.litres(c.vol)} · ${ctx.kg(c.g)}`);
   R.screen('vend', {
     title: (t) => (t.place === 'hostel' ? 'Автомат · общежитие' : t.place === 'hub' ? 'Автомат · Купол' : t.place === 'garrison' ? 'Автомат · гарнизон' : t.place === 'prison' ? 'Автомат · шахта' : 'Автомат'), reach: 2.8,
     build(ui, t) {
@@ -148,7 +148,7 @@ export function createVend(ctx) {
           ui.text('кр', x + CARD[0] - 22, y + 126, 38, can ? COL.dim : COL.faint, {align: 'right'});
           if (up) ui.text(`было ${price(c.base)}`, x + CARD[0] - 22, y + 172, 38, COL.dim, {align: 'right'});
           else if (!can) ui.text('не хватает', x + CARD[0] - 22, y + 172, 36, COL.faint, {align: 'right'});
-          ui.text(c.name, x + 20, y + 230, 41, can ? COL.text : COL.dim, {max: CARD[0] - 36, weight: 700});
+          ui.text(c.name, x + 20, y + 230, ui.measure(c.name, 41, 700) > CARD[0] - 36 ? 36 : 41, can ? COL.text : COL.dim, {max: CARD[0] - 36, weight: 700});
           ui.text(about(c), x + 20, y + 272, 36, COL.dim, {max: CARD[0] - 36});
         });
       }, CARD[1] + GAP);
@@ -162,7 +162,7 @@ export function createVend(ctx) {
         ui.text(k < 0.15 ? 'почти нет' : `${Math.round(k * 100)} %`, x + w + 226, 770, 40, col, {weight: 700});
       };
       part(34, 'Вода', v.full.water);
-      part(560, 'Еда', v.full.food);
+      part(620, 'Еда', v.full.food);
       const q = trayOf(t);
       if (q?.items) ui.text(`в лотке: ${q.items}`, 1246, 770, 40, COL.amber, {align: 'right', weight: 700});
     },
