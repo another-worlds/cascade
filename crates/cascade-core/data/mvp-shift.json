@@ -1,0 +1,77 @@
+{
+  "pump": {
+    "place": "icework", "node": "icework", "machine": "icework_pump", "shelf": "pump_shelf", "org": "pereval",
+    "supply": 3.0, "rise_s": 1.2, "fall_s": 3.0,
+    "spin_s": 5.5, "stop_s": 3.5, "test_s": 8.0, "shock": 18,
+    "bypass_hold_s": 20, "bypass_rate": 0.4, "bypass_life_s": 420,
+    "life_s": [1500, 2400], "spare_s": 45, "restart_s": 90,
+    "angle_ok": 14, "mark_wait_s": 7, "tank_s": 20,
+    "pay": 180, "pay_bypass": 60, "rep": 20,
+    "controls": {
+      "main": [-33.0, 1.14, -15.96],
+      "marks": [[-32.0, 1.225, -16.0], [-32.0, 1.145, -15.9], [-32.0, 1.065, -15.8]],
+      "lever": [-31.42, 1.16, -15.96],
+      "wheel": [-35.3, 1.3, -17.25],
+      "bypass": [-43.0, 1.3, -17.25],
+      "sight": [-34.3, 1.9, -17.35]
+    },
+    "gauges": [
+      {"id": "p1", "name": "До фильтра", "unit": "бар", "max": 5, "step": 1, "norm": [2.7, 3.3]},
+      {"id": "p2", "name": "После фильтра", "unit": "бар", "max": 5, "step": 1, "norm": [2.5, 3.1]},
+      {"id": "cmd", "name": "Клапан, команда", "unit": "%", "max": 100, "step": 25, "norm": [90, 100]},
+      {"id": "amps", "name": "Ток мотора", "unit": "А", "max": 10, "step": 2, "norm": [4.4, 5.6]},
+      {"id": "vib", "name": "Вибрация", "unit": "мм/с", "max": 15, "step": 3, "norm": [0, 4.5]}
+    ],
+    "ok": [3.0, 2.8, 100, 5.0, 2.2],
+    "nodes": [
+      {"id": "filter", "hatch": "pump_hatch_1", "title": "Фильтр", "name": "Кассета фильтра", "g": 1400,
+        "read": [3.8, 1.1, 100, 3.3, 3.1],
+        "sign": "давление до фильтра высокое, ток низкий",
+        "damage": "кассета забита ледяной коркой",
+        "probe": {"name": "Засор кассеты", "unit": "%", "norm": [0, 20], "ok": 6, "bad": 94}},
+      {"id": "valve", "hatch": "pump_hatch_2", "title": "Клапан", "name": "Клапан с приводом", "g": 2100,
+        "read": [3.1, 1.3, 100, 7.9, 5.6],
+        "sign": "ток высокий: мотор давит в закрытое",
+        "damage": "заслонка застряла, шток погнут",
+        "probe": {"name": "Ход заслонки", "unit": "%", "norm": [90, 100], "ok": 98, "bad": 14}},
+      {"id": "coupling", "hatch": "pump_hatch_3", "title": "Муфта", "name": "Упругая муфта", "g": 1700,
+        "read": [3.0, 0.4, 100, 1.3, 11.2],
+        "sign": "ток почти ноль, сильная вибрация",
+        "damage": "муфта порвана, вал крутится отдельно",
+        "probe": {"name": "Проворот вала", "unit": "°", "norm": [0, 2], "ok": 0.6, "bad": 68}}
+    ],
+    "shelf_at": [[-50.7, 1.05, -29.55], [-50.7, 1.05, -28.95], [-50.7, 1.05, -28.35], [-50.66, 1.05, -27.8], [-50.66, 1.05, -27.35]]
+  },
+  "line": {
+    "place": "hub", "node": "hub", "org": "pereval",
+    "norm": 20, "pay": 4, "pay_hand": 7, "clean": 40, "rep": 10,
+    "speed": [1.25, 1.95], "every": [5.2, 3.4], "out_speed": 1.7, "gap": 1.35,
+    "scan": 17.4, "stop": 21.7, "reader": 1.7, "back_s": 5, "table_s": 25, "hand_g": 26000,
+    "idle_every_s": 9,
+    "belts": {
+      "in": {"from": [6, 0.9, -9.2], "dir": [0, 0, -1], "len": 22.4},
+      "a": {"from": [4.4, 0.9, -33.2], "dir": [-1, 0, 0], "len": 20.4, "mark": "А", "road": "Главный тракт", "to": ["settlement", "farm", "smelter", "prison"]},
+      "b": {"from": [6, 0.9, -34.8], "dir": [0, 0, -1], "len": 19.2, "mark": "Б", "road": "Северный проезд", "to": ["works", "garrison"]},
+      "c": {"from": [7.6, 0.9, -33.2], "dir": [1, 0, 0], "len": 9.4, "mark": "В", "road": "Ледовая дорога", "to": ["icework", "camp"]}
+    },
+    "turn": [6, 0.9, -33.2],
+    "console": [3.1, 1.1, -30.8],
+    "buttons": [[2.65, 1.1, -30.9], [3.1, 1.1, -30.9], [3.55, 1.1, -30.9]],
+    "start": [3.1, 1.02, -30.75],
+    "table": [-0.6, 0.8, -29.2],
+    "hall": [[-75, -1, -72], [75, 18, -8]],
+    "goods": {
+      "settlement": ["food", "parts", "meds", "cells", "modules"],
+      "farm": ["parts", "meds", "food"],
+      "smelter": ["food"],
+      "prison": ["food", "meds"],
+      "works": ["cells", "modules", "parts", "ammo", "food"],
+      "garrison": ["ammo", "cells", "meds", "parts", "food"],
+      "icework": ["food", "parts"],
+      "camp": ["food", "parts"]
+    },
+    "travel_s": {"settlement": 90, "farm": 200, "smelter": 170, "prison": 330, "works": 130, "garrison": 260, "icework": 160, "camp": 320},
+    "odd": ["ok", "ok", "ok", "torn", "ok", "ok", "mass", "ok", "ok", "leak", "ok", "ok", "torn", "ok", "ok", "mass", "ok", "leak", "ok", "ok"],
+    "prize": {"name": "Посылка без ярлыка", "good": "modules", "milli": 15, "rep": 25, "credits": 30, "fence": 420, "rust": 20}
+  }
+}
