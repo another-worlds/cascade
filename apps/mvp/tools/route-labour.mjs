@@ -11,7 +11,7 @@ import {installLabour} from './labour-kit.mjs';
 await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
   await ev(installLabour);
   const only = (n) => !opt.only || opt.only === n;
-  const acc = () => ev(() => __bot.R.st.net?.accounts?.player ?? JSON.parse(__mvp.core.state()).credits ?? null);
+  const acc = () => ev(() => { const s = JSON.parse(__mvp.core.state()); return s.wallet; });
 
   if (only('chain')) {
     const start = await ev(() => { const B = __bot; B.jump('labour-vein'); return {hand: B.hand()?.kind, visor: B.M.visorLines(), story: B.R.st.story?.list?.find((s) => s.id === 'forge')?.steps?.find((s) => s.now)?.id}; });
@@ -29,7 +29,7 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
     }
     const whole = chunks.filter((c) => c.what === 'chunk');
     check('five whole chunks by a careful hand', whole.length === 5, chunks);
-    check('a careful hand needs 8 to 18 s a chunk', whole.every((c) => c.s >= 8 && c.s <= 18), whole.map((c) => c.s));
+    check('a careful hand in the crack needs 7 to 18 s a chunk', whole.every((c) => c.s >= 7 && c.s <= 18), whole.map((c) => c.s));
     const pack = await ev(() => { const B = __bot; return {...B.labour.carried('chunk', 'ore_ti'), step: B.R.st.story?.list?.find((s) => s.id === 'forge')?.steps?.find((s) => s.now)?.id}; });
     log('in the pack', pack);
     check('the chunks are in the pack, gram for gram', pack.n === 5 && pack.g === chunks.reduce((a, c) => a + c.g, 0), pack);

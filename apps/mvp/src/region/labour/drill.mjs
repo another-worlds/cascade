@@ -317,13 +317,13 @@ export function createDrill(R, L) {
   const holds = () => R.st.person?.hand?.kind === 'drill';
   const trigger = () => g.keys.has('Mouse0') || g.keys.has('KeyF');
   function press(code) {
-    if (g.seated || g.pose || !holds()) return false;
+    if (g.seated || g.pose || !holds() || !D.vein) return false;
     if (code === 'Mouse0' || code === 'KeyF') return true; // the drill has the hands
     if (code === 'Mouse2') return true;
     return false;
   }
   function wheel(d) {
-    if (g.seated || g.pose || !holds()) return false;
+    if (g.seated || g.pose || !holds() || !D.vein) return false; // away from a vein the wheel belongs to other machines
     D.power = clamp(Math.round((D.power - Math.sign(d) * 0.05) * 20) / 20, 0.05, 1);
     R.sfx('tick', {gain: 0.35, f: 900 + 900 * D.power});
     return true;
@@ -416,7 +416,7 @@ export function createDrill(R, L) {
     const good = near ? a.F.good : null, ore = def.ores[good];
     const key = [Math.round(D.energy), Math.round(D.power * 20), Math.round((G?.k ?? l?.k ?? 0) * 40), good, l?.i ?? -1, seam > 0.5, D.on, Math.round((G?.res ?? 0) * 30), g.t - D.noteT < 1.5 ? D.note : ''].join('|');
     tool.screen.draw(key, g.t, (ui) => {
-      const {ctx, COL} = ui, cx = 168, cy = 196, r = 124;
+      const {ctx, COL} = ui, cx = 160, cy = 196, r = 120;
       const lo = ore?.green?.[0] ?? 45, hi = ore?.green?.[1] ?? 65, burst = ore?.burst ?? 85;
       const ang = (v) => Math.PI * (0.92 + 1.16 * clamp(v, 0, 100) / 100);
       const arc = (v0, v1, color, w) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(cx, cy, r, ang(v0), ang(v1)); ctx.stroke(); };
@@ -433,11 +433,11 @@ export function createDrill(R, L) {
       const word = !ore ? 'НАВЕДИТЕ' : !l ? 'ПОРОДА' : e >= burst - 8 ? 'СБРОСЬ' : hot ? 'ГОРЯЧО' : ok ? 'ДЕРЖИ' : D.on ? 'ЖМИ' : l && seam > 0.5 ? 'ШОВ' : 'КУСОК';
       ui.text(word, cx, 312, 44, col, {align: 'center', weight: 800});
       // The pressure and how far the lump has cracked.
-      const bar = (x, k, c, t) => { ui.rect(x, 66, 54, 196, '#14242c', 8); const h = 196 * clamp(k, 0, 1); if (h > 3) ui.rect(x, 66 + 196 - h, 54, h, c, 8); ui.text(t, x + 27, 296, 22, COL.dim, {align: 'center', weight: 700}); };
-      bar(346, D.power, COL.cyan, 'НАЖИМ'); bar(438, G?.k ?? l?.k ?? 0, COL.orange, 'СКОЛ');
-      ui.text(String(Math.round(D.power * 100)), 373, 50, 32, COL.cyan, {align: 'center', weight: 700});
-      if (seam > 0.5) { ui.rect(400, 12, 104, 40, COL.green, 8); ui.text('ШОВ', 452, 43, 32, '#06210f', {align: 'center', weight: 800}); }
-      else ui.text(`${Math.round((G?.k ?? l?.k ?? 0) * 100)}%`, 465, 50, 32, COL.orange, {align: 'center', weight: 700});
+      const bar = (x, k, c, t) => { ui.rect(x, 66, 50, 188, '#14242c', 8); const h = 188 * clamp(k, 0, 1); if (h > 3) ui.rect(x, 66 + 188 - h, 50, h, c, 8); ui.text(t, x + 25, 286, 22, COL.dim, {align: 'center', weight: 700}); };
+      bar(326, D.power, COL.cyan, 'НАЖИМ'); bar(446, G?.k ?? l?.k ?? 0, COL.orange, 'СКОЛ');
+      ui.text(String(Math.round(D.power * 100)), 351, 50, 32, COL.cyan, {align: 'center', weight: 700});
+      if (seam > 0.5) { ui.rect(426, 12, 82, 42, COL.green, 8); ui.text('ШОВ', 467, 44, 32, '#06210f', {align: 'center', weight: 800}); }
+      else ui.text(`${Math.round((G?.k ?? l?.k ?? 0) * 100)}%`, 471, 50, 32, COL.orange, {align: 'center', weight: 700});
     });
   }
 

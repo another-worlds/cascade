@@ -58,16 +58,16 @@ export function installLabour() {
       look(p);
       if (!D.held) stop(`the drill is not in the hands: ${said()}`);
       const n = D.mined, t0 = g.t, [lo, hi] = R.data.labour.ores[F.good].green;
-      let over = 0, wheel = 0, last = -9;
+      let over = 0, wheel = 0, e0 = 0;
       M.input({Mouse0: true});
       try {
         until(() => D.mined > n, 45, `the lump of ${place}/${spot}`, () => {
           M.lookAt(p);
-          const e = D.gauge?.energy ?? 0, rise = e - (L.e0 ?? e); L.e0 = e;
+          const e = D.gauge?.energy ?? 0, rise = (e - e0) / 0.1; e0 = e;
           if (e > hi) over += 0.1;
-          if (g.t - last < 0.22) return; // a hand is not faster
-          const to = e + rise * 4, want = to > hi - 5 ? 1 : to < lo + 4 ? -1 : 0;
-          if (want && !(want < 0 && D.power >= (o.max ?? 1))) { M.wheel(want); wheel++; last = g.t; }
+          // The eyes see the needle and how fast it goes; the finger turns one notch in a tenth of a second.
+          const goal = Math.min(o.max ?? 1, Math.max(0.05, 0.5 + (mid([lo, hi]) - e) * 0.04 - rise * 0.03));
+          if (Math.abs(goal - D.power) > 0.04) { M.wheel(goal > D.power ? -1 : 1); wheel++; }
         });
       } finally { M.input({Mouse0: false}); }
       const s = g.t - t0;
@@ -76,7 +76,8 @@ export function installLabour() {
     },
     /** Take what lies at the feet: the eyes on it, E; the drill stays in the right hand. */
     gather: () => {
-      M.advance(1.2);
+      // It falls by the moon's gravity: two seconds and a hop.
+      until(() => !R.hands.store.list?.some((e) => e.fly), 6, 'the chunk still falls'); M.advance(0.2);
       let n = 0;
       for (let k = 0; k < 8; k++) {
         const e = G.eyeWorld();
@@ -134,7 +135,7 @@ export function installLabour() {
       for (let i = 0; i < 2; i++) {
         until(() => X.at === i && Math.abs(X.tilt ?? 0) < 0.05, 8, `the cart under mould ${i + 1}`);
         look(point('pour')); M.input({KeyE: true});
-        try { out.pour_s = until(() => X.g[i] >= W.L.def.melt.mould * 0.9 || X.st.state === 'cool' || X.metalG <= 1, 20, `the pour into mould ${i + 1}`, () => M.lookAt(P.point(X, 'pour') ?? X.sys)); } finally { M.input({KeyE: false}); }
+        try { out.pour_s = until(() => X.g[i] >= W.L.def.melt.mould * 0.9 || X.st.state === 'cool' || (X.g[i] > 0 && X.metalG < 1), 20, `the pour into mould ${i + 1}`, () => M.lookAt(P.point(X, 'pour') ?? X.sys)); } finally { M.input({KeyE: false}); }
         M.advance(2.4); R.refresh(); out.moulds.push(Math.round(X.g[i]));
         if (X.st.state === 'cool') break;
       }

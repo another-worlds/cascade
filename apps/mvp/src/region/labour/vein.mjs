@@ -183,6 +183,19 @@ export function reliefGeometry(F, lumps, wall, seed, step = 0.05) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
     if ((i + j) % 2) { K.t(a, b, d); K.t(a, d, c); } else { K.t(a, b, c); K.t(b, d, c); }
   }
+  // Loose-looking facets of ore and stone all along the ragged edge and between the lumps.
+  const rnd = rng(seed + 61), rock = new THREE.Color(0x8b867e), N = 56;
+  for (let i = 0; i < N; i++) {
+    const s = 0.03 + 0.085 * rnd() ** 1.6; let x = (rnd() - 0.5) * F.w * 1.02, y = (rnd() - 0.5) * F.h * 1.02;
+    if (i % 3) { const a = i / N * Math.PI * 2 + rnd() * 0.3, c = Math.cos(a), q = Math.sin(a), k = (0.84 + 0.2 * rnd()) / (c ** 4 + q ** 4) ** 0.25; x = c * k * (F.w / 2 + 0.06); y = q * k * (F.h / 2 + 0.08); }
+    if (lumps.some((l) => Math.hypot(x - l.u, y - l.v) < l.r * 1.02 + s * 0.8)) continue;
+    const w = wall(x, y), z = Math.max(f(x, y)[0], w.z) - s * 0.2, own = rnd() < 0.62, off = [x, y, z];
+    Object.assign(K.P, {lit: w.lit, room: w.room, r: ice ? 0.3 : 0.85, lamp: 1, pat: o.pat});
+    for (const q of facets(pieceOf(seed + i * 17, [s * 1.15, s * 0.9, s * (0.8 + 0.9 * rnd())], 10), 1)) {
+      const tone = rnd(); K.P.c.copy(own ? ore : rock).lerp(own ? hi : ore, own ? 0.2 + 0.7 * tone : 0.25 * tone); K.P.m = ice ? 0 : own ? 0.9 : 0.25;
+      K.poly(q.pts.map((p) => [p[0] + x, p[1] + y, p[2] + z]), q.n, q.t, q.b, 4.4, [rnd() * 9, rnd() * 9], (p) => clamp(0.55 + (p[2] - off[2]) / s * 0.5, 0.45, 1));
+    }
+  }
   return K.geometry();
 }
 
