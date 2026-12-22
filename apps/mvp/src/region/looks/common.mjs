@@ -115,7 +115,7 @@ export function door(B, s, o, {style = 'lock', mat = 'orange', frameMat = 'dark'
   const ax = s.axis === 'x' ? 2 : 0, u = 2 - ax, i = B.doors.length;
   frame(B, o, {mat: frameMat, w: 0.1, out: 0.05, up});
   const w = s.max[u] - s.min[u], y0 = s.min[1] + 0.02, y1 = s.max[1], c = (s.min[ax] + s.max[ax]) / 2, mid = (s.min[u] + s.max[u]) / 2;
-  B.doors.push({id: s.id, p: B.P(s.pos), lock: s.lock ?? null, pair: s.pair ?? null, big: !!s.big, axis: s.axis, w});
+  B.doors.push({id: s.id, faces: [o.min[ax] - 0.05, o.max[ax] + 0.05]});
   const keep = B.sunNow;
   B.sunNow = sun;
   const at = (uu, y, a) => { const p = [0, y, 0]; p[u] = uu; p[ax] = c + a; return p; }, dir = (k) => { const d = [0, 0, 0]; d[u] = k; return d; };
@@ -147,8 +147,7 @@ export function door(B, s, o, {style = 'lock', mat = 'orange', frameMat = 'dark'
     }
   });
   B.sunNow = keep;
-  // The lamp over the door says whether it lets you in.
-  for (const a of [-1, 1]) { const q = o[a < 0 ? 'min' : 'max'][ax] + a * 0.05; const p = [0, y1 + 0.03, 0], r = [0, y1 + 0.065, 0]; p[u] = mid - 0.22; r[u] = mid + 0.22; p[ax] = q; r[ax] = q + a * 0.012; B.box(s.lock ? 'red' : 'green', p, r, {cut: 0}); }
+  // (The lamp over the door is look2.mjs's: its colour says whether the door lets you in.)
   if (name || number) for (const a of [-1, 1]) { const p = [0, y1 + 0.26, 0]; p[u] = mid; p[ax] = o[a < 0 ? 'min' : 'max'][ax] + a * 0.02; const l = [0, 0, 0]; l[ax] = a; if ((name?.[a < 0 ? 0 : 1] ?? null)) B.label(name[a < 0 ? 0 : 1], p, l, w * 0.95, 0.2, {bg: '#15181b', fg: '#e9dfca', glow: 0.35}); }
 }
 
@@ -269,6 +268,21 @@ export function chair(B, p, yaw, {mat = 'wood', leg = 'dark', h = 0.46, floor = 
   });
 }
 
+/** A low sofa, `w` wide: its back at +z of the frame, who sits looks along −z. */
+export function sofa(B, p, yaw, w, {mat = ['blanket', {color: [.30, .09, .05]}], base = 'dark', throwOver = ['blanket', {color: [.34, .25, .12]}], seats = 2} = {}) {
+  B.at(p, yaw, () => {
+    B.box(base, [-w / 2 + 0.04, 0.05, -0.4], [w / 2 - 0.04, 0.24, 0.42], {cut: 0.02, grid: 0.5});
+    const q = (w - 0.36) / seats;
+    for (let i = 0; i < seats; i++) { const x = -w / 2 + 0.18 + q * (i + 0.5); B.cushion(mat, [x, 0.34, -0.06], [q - 0.015, 0.23, 0.76], 0, {p: 7, py: 3.4, n: 20, rows: 7}); B.cushion(mat, [x, 0.64, 0.33], [q - 0.02, 0.44, 0.2], 0, {p: 6, py: 4, n: 20, rows: 7}); }
+    for (const k of [-1, 1]) B.cushion(mat, [k * (w / 2 - 0.09), 0.42, 0.0], [0.2, 0.36, 0.84], 0, {p: 6, py: 3, n: 18, rows: 7});
+    // A cloth thrown over an arm and the seat.
+    if (throwOver) B.sheet(throwOver, 14, 9, (u, v) => { const x = w / 2 - 0.62 + u * 0.52, z = 0.44 - v * 0.92, y = v < 0.12 ? 0.62 + v * 2.2 : v < 0.3 ? 0.885 - (v - 0.12) * 0.4 : v < 0.42 ? 0.81 - (v - 0.3) * 2.8 : 0.478; return [x + 0.02 * Math.sin(v * 9), y + 0.012 * Math.sin(u * 14 + v * 5), z]; }, {two: true});
+  });
+}
+/** A pressure helmet with a dark visor that looks along +z of the frame. */
+export function helmet(B, p, {mat = 'white', visor = 'black', yaw = 0, n = 16} = {}) {
+  B.at(p, yaw, () => { B.ball([mat, {rough: 0.2}], [0, 0, 0], [0.15, 0.17, 0.17], {n, rows: Math.round(n * 0.62)}); B.ball([visor, {rough: 0.08}], [0, 0, 0.05], [0.115, 0.1, 0.14], {n: n - 2, rows: n >> 1}); B.tube('dark', [0, -0.17, 0], [0, -0.13, 0], 0.12, {n: n - 2}); });
+}
 /** A round stool. */
 export function stool(B, p, {mat = 'orange', leg = 'dark', h = 0.46, floor = 0} = {}) {
   B.at([p[0], floor, p[2]], 0, () => {
@@ -298,38 +312,45 @@ export function rack(B, w, d, h, top, {mat = 'wood', post = 'dark', levels = nul
 
 /** The water post on a wall: a slim dispenser with a niche and a lit spout. Frame of `facing`. */
 export function dispenser(B, {mat = 'white', name = 'ВОДА'} = {}) {
-  B.box(mat, [-0.28, 0.06, 0], [0.28, 0.92, 0.32], {cut: 0.03, grid: 0.4});
+  B.box(mat, [-0.28, 0.06, 0], [0.28, 0.89, 0.32], {cut: 0.03, grid: 0.4});
   B.box('dark', [-0.26, 0, 0.02], [0.26, 0.06, 0.29], {cut: 0});
   B.box(mat, [-0.28, 1.3, 0], [0.28, 1.55, 0.32], {cut: 0.03, grid: 0.4});
-  B.box(mat, [-0.28, 0.9, 0], [0.28, 1.32, 0.09], {cut: 0.0, grid: 0.4});
-  for (const x of [-1, 1]) B.box(mat, [x * 0.28, 0.9, 0], [x * 0.225, 1.32, 0.31], {cut: 0.012});
-  B.box('steel', [-0.22, 0.905, 0.09], [0.22, 0.935, 0.31], {cut: 0.004});
-  B.box('grate', [-0.18, 0.936, 0.12], [0.18, 0.94, 0.29], {cut: 0});
-  B.pipe('steel', [[0, 1.3, 0.16], [0, 1.2, 0.16], [0, 1.17, 0.2]], 0.014, {n: 10});
+  B.box(mat, [-0.28, 0.87, 0], [0.28, 1.32, 0.05], {cut: 0.0, grid: 0.4});
+  for (const x of [-1, 1]) B.box(mat, [x * 0.28, 0.87, 0], [x * 0.225, 1.32, 0.31], {cut: 0.012});
+  // The nozzle and the grate stand where the hands' part pours (hands/taps.mjs: 0.135 from the wall, 1.24 and 0.907 high).
+  B.box('steel', [-0.22, 0.88, 0.05], [0.22, 0.901, 0.31], {cut: 0.004});
+  B.box('grate', [-0.18, 0.902, 0.06], [0.18, 0.907, 0.29], {cut: 0});
+  B.tube('steel', [0, 1.3, 0.135], [0, 1.262, 0.135], 0.022, {n: 14}); B.tube('steel', [0, 1.262, 0.135], [0, 1.24, 0.135], 0.013, {n: 14});
   B.lamp('cold', [-0.19, 1.296, 0.12], [0.19, 1.302, 0.28], {power: 14, cut: 0});
   B.label(name, [0, 1.43, 0.322], [0, 0, 1], 0.4, 0.13, {fg: '#0e5a78', bg: '#e8eef0', glow: 0.25, icon: 'drop'});
   B.box('cyan', [-0.2, 1.335, 0.32], [0.2, 1.342, 0.324], {cut: 0});
 }
 
-/** The screen's size on the district's own terminals: 16 by 10. */
-export const SCREEN = [0.96, 0.6];
-/** A terminal: on a wall a panel 1.1 m wide, free a post. The screen's middle is `t.pos`. */
+/** The screen's size on the district's own terminals (screens.mjs draws on it): 16 by 10. */
+export const SCREEN = [1.28, 0.8];
+/** A terminal 1.44 m wide: on a wall or on its own back. The screen's middle is `t.pos`. */
 export function terminal(B, t, {mat = 'dark', accent = 'amber', name = t.name} = {}) {
   const f = t.facing, y = t.pos[1], yaw = yawTo(f[0], f[2]), [w, h] = SCREEN, top = t.wall ? 2.16 : 2.2;
   B.at([t.pos[0], 0, t.pos[2]], yaw + 180, () => {
     const fl = t.floor ?? 0, back = t.wall ? -0.3 : -0.42;
     // The body goes to the floor: a cabinet with a foot, the screen in a bevelled frame.
-    B.box(mat, [-0.55, fl + 0.08, back], [0.55, top, -0.05], {cut: 0.03, grid: 0.6});
-    B.box('black', [-0.5, fl, back + 0.03], [0.5, fl + 0.08, -0.08], {cut: 0});
+    B.box(mat, [-0.71, fl + 0.08, back], [0.71, top, -0.05], {cut: 0.03, grid: 0.6});
+    B.box('black', [-0.66, fl, back + 0.03], [0.66, fl + 0.08, -0.08], {cut: 0});
     B.box('black', [-w / 2 - 0.035, y - h / 2 - 0.035, -0.055], [w / 2 + 0.035, y + h / 2 + 0.035, -0.004], {cut: 0.014});
-    B.box(accent, [-0.5, y - h / 2 - 0.1, -0.052], [0.5, y - h / 2 - 0.085, -0.042], {cut: 0});
+    B.box(accent, [-0.64, y - h / 2 - 0.1, -0.052], [0.64, y - h / 2 - 0.085, -0.042], {cut: 0});
     // Below: a shelf for the hands, a slot for cards and one for what it gives.
-    B.box('steel', [-0.5, y - h / 2 - 0.2, -0.06], [0.5, y - h / 2 - 0.175, 0.05], {cut: 0.008});
-    B.box('black', [-0.42, fl + 0.36, -0.052], [0.42, fl + 0.7, -0.044], {cut: 0.01}); B.box('graphite', [-0.39, fl + 0.39, -0.05], [0.39, fl + 0.67, -0.036], {cut: 0.02});
+    B.box('steel', [-0.62, y - h / 2 - 0.2, -0.06], [0.62, y - h / 2 - 0.175, 0.05], {cut: 0.008});
+    if (t.kind === 'vend') {
+      // The tray where the core drops what was bought (person.rs, vend_tray: 0.74 below the screen's middle, 0.17 before it).
+      const ty = y - 0.74;
+      B.box('steel', [-0.36, ty - 0.034, -0.07], [0.36, ty - 0.002, 0.31], {cut: 0.008}); B.box('steel', [-0.36, ty - 0.004, 0.295], [0.36, ty + 0.034, 0.31], {cut: 0.004}); for (const k of [-1, 1]) { B.box('steel', [k * 0.345, ty - 0.004, -0.05], [k * 0.36, ty + 0.034, 0.31], {cut: 0.004}); B.tube('dark', [k * 0.3, ty - 0.03, 0.26], [k * 0.3, ty - 0.3, -0.05], 0.014, {n: 7}); }
+      B.box('rubber', [-0.34, ty - 0.002, -0.05], [0.34, ty, 0.293], {cut: 0}); B.box('black', [-0.36, ty, -0.054], [0.36, ty + 0.125, -0.042], {cut: 0.008}); for (let i = 0; i < 9; i++) B.box('rubber', [-0.34 + i * 0.076, ty + 0.002, -0.044], [-0.34 + i * 0.076 + 0.07, ty + 0.118, -0.036], {cut: 0});
+      B.lamp('warm', [-0.32, y - h / 2 - 0.206, 0.0], [0.32, y - h / 2 - 0.2, 0.04], {power: 20, cut: 0}); B.box('dark', [-0.5, fl + 0.18, -0.052], [0.5, fl + 0.34, -0.044], {cut: 0.01}); for (let i = 0; i < 5; i++) B.box('black', [-0.44, fl + 0.2 + i * 0.027, -0.045], [0.44, fl + 0.212 + i * 0.027, -0.04], {cut: 0});
+    } else { B.box('black', [-0.5, fl + 0.3, -0.052], [0.5, fl + 0.68, -0.044], {cut: 0.01}); B.box('graphite', [-0.46, fl + 0.34, -0.05], [0.46, fl + 0.64, -0.036], {cut: 0.02}); }
     // Over it: the name, a hood with a lamp.
-    B.box(mat, [-0.58, top - 0.02, back], [0.58, top + 0.05, 0.12], {cut: 0.012});
-    B.lamp('cold', [-0.45, top - 0.03, 0.02], [0.45, top - 0.022, 0.09], {power: 26, cut: 0});
-    B.label(name, [0, top - 0.16, -0.05], [0, 0, 1], 0.96, 0.2, {fg: '#ffd9a0', bg: null, glow: 1.1, weight: 700});
+    B.box(mat, [-0.74, top - 0.02, back], [0.74, top + 0.05, 0.12], {cut: 0.012});
+    B.lamp('cold', [-0.6, top - 0.03, 0.02], [0.6, top - 0.022, 0.09], {power: 30, cut: 0});
+    B.label(name, [0, top - 0.155, -0.05], [0, 0, 1], 1.26, 0.2, {fg: '#ffd9a0', bg: null, glow: 1.1, weight: 700});
     B.label('ui:' + t.kind, [0, y, 0.0], [0, 0, 1], w, h, {glow: 0.9, rough: 0.2, draw: idleScreen(name)});
   });
 }

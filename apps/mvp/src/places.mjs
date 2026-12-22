@@ -240,7 +240,6 @@ const STYLE = {
   ice: () => facadeMaterial('ice', {color: 0xe8eff5, windows: false, seam: 0.06, seamU: 6, seamV: 6}),
   water: () => facadeMaterial('water_tank', {color: 0xd9e4ec, windows: false, seam: 0.08, seamU: 4, seamV: 4, band: [2, 4, 1, 0], bandColor: 0x3d86c6}),
   conveyor: () => facadeMaterial('conveyor', {color: 0x6f767e, windows: false, seam: 0.25, seamU: 5, seamV: 14, band: [12, 14, 1, 0], bandColor: C.yellow}),
-  dome: null, // drawn as a glass cap, the voxels are only colliders
   // The outpost on the moon (showcase stage 5): clean light panels with an
   // orange band and a strip of windows, graphite fittings, lit crates.
   outpost_module: (place) => facadeMaterial('outpost_module:' + place.id, {outer: place.outer, color: 0x9fa6ad, winW: 1.6, floorH: 5, mull: 0.5, sill: 0.42, head: 0.62, lit: 0.75, minH: 3.5, seam: 0.12, seamU: 3, seamV: 5, glass: 0x1b2833, litColor: 0xffe4c0, litInt: 2.2, litMin: 0.6, roof: 0x5a6068, band: [0, 0.9, 1, 0], bandColor: C.orange, ao: 0.25, aoH: 2, rough: 0.55, metal: 0.15}),
@@ -280,7 +279,6 @@ const unitCooling = new THREE.LatheGeometry(Array.from({length: 13}, (_, i) => {
 
 function styleOf(s) {
   if (s.kind === 'glass') return 'glassSolid';
-  if (s.kind === 'dome') return 'dome';
   if (s.style && STYLE[s.style] !== undefined) return s.style;
   if (STYLE[s.kind] !== undefined) return s.kind;
   if (s.kind === 'hull') return 'belt';
@@ -544,7 +542,7 @@ export function buildPlace(placeId, data) {
   const ctx = {id: placeId, outer: null, far: false};
 
   // Outer bounds of carved blocks: windows only on their outside faces.
-  const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}, settlement: {min: [-90, 0, 402], max: [90, 18, 442]}, outpost: {min: [-9, 0, -24], max: [9, 5, -8]}};
+  const outerOf = {station: {min: [-300, -14, -260], max: [300, 24, -60]}, belt_station: {min: [-475, -110, -150], max: [475, 30, 150]}, outpost: {min: [-9, 0, -24], max: [9, 5, -8]}};
   ctx.outer = outerOf[placeId] ?? null;
   ctx.towerOuter = (place.decor ?? []).find((d) => d.kind === 'apartment')?.tower ?? null;
   const lvAnchors = {};
@@ -553,7 +551,7 @@ export function buildPlace(placeId, data) {
   for (const s of place.solids ?? []) {
     colliders.push({type: 'box', min: s.min.slice(), max: s.max.slice(), id: s.id});
     const st = styleOf(s);
-    if (st === 'dome' || st === 'ring' || s.hidden) continue;
+    if (st === 'ring' || s.hidden) continue;
     if (placeId === 'city' && (s.kind === 'crane' || s.style === 'containers')) continue;
     const make = STYLE[st];
     const mat = make(ctx);
@@ -584,7 +582,6 @@ export function buildPlace(placeId, data) {
     colliders.push({type: 'floor', min: f.min.slice(), max: f.max.slice(), y: f.y, id: f.id});
     const w = f.max[0] - f.min[0], d = f.max[1] - f.min[1];
     if (placeId === 'city') continue; // the walk draws its own floors (kit.mjs)
-    if (placeId === 'settlement' && f.id === 'settlement_town') continue;
     if (placeId === 'outpost' && f.id !== 'outpost_apron') continue; // the rooms draw their own floors; the field is the ground
     // A `…_floor` is drawn by the room's own model (kit.mjs).
     if (f.id?.endsWith('_floor')) continue;
@@ -648,8 +645,8 @@ export function buildPlace(placeId, data) {
     group.add(wallDecal(signTexture(h.name.toUpperCase(), false, 10, 1.4), [cx - gw / 2 - 6, y0 + 9, zFront], [0, 0, 1], 9, 1.3));
   }
 
-  // --- rooms: ceiling lights (the belt station's rooms bring their own, see kit.mjs) ---
-  for (const r of placeId === 'belt_station' ? [] : place.rooms ?? []) {
+  // --- rooms: ceiling lights (the rooms of a kit bring their own, see kit.mjs) ---
+  for (const r of placeId === 'belt_station' || placeId === 'settlement' ? [] : place.rooms ?? []) {
     if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage', 'works'].includes(r.kind)) continue;
     const y = r.max[1] - 0.12;
     const w = r.max[0] - r.min[0], d = r.max[2] - r.min[2];
@@ -726,7 +723,7 @@ export function buildPlace(placeId, data) {
     anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), screen, kiosk});
   }
 
-  // --- place-specific: the city's quays, lamps, trees; station lights; dome ---
+  // --- place-specific: the city's quays, lamps, trees; station lights; the moon town's field ---
   if (placeId === 'city') {
     buildCityExtras(place, group, batch, detailBatch, colliders, detail);
     buildLorville(place, group, batch, detailBatch, colliders, detail, animated, lvAnchors);
@@ -740,7 +737,7 @@ export function buildPlace(placeId, data) {
   }
   if (placeId !== 'city') for (const d of place.decor ?? []) buildWalk(d, group, detail, animated, anchors);
   if (placeId === 'belt_station') buildBeltExtras(place, batch);
-  if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
+  if (placeId === 'settlement') buildSettlementExtras(place, group, batch);
   if (placeId === 'outpost') anchors.outpost = buildOutpostExtras(place, {group, detail, batch, detailBatch, colliders, animated});
   for (const d of place.decor ?? []) {
     if (d.kind === 'masses' && placeId !== 'city') buildMasses(d, group);
@@ -1332,55 +1329,8 @@ function buildBeltExtras(place, batch) {
   }
 }
 
-function buildSettlementExtras(place, group, batch, detailBatch, animated) {
-  const dome = (place.decor ?? []).find((d) => d.kind === 'dome');
-  if (dome) {
-    // The glass cap and its ribs.
-    const theta = Math.asin(dome.a / dome.rho);
-    const capGeo = new THREE.SphereGeometry(dome.rho, 96, 24, 0, Math.PI * 2, 0, theta);
-    const cap = new THREE.Mesh(capGeo, cached('domeglass', () => new THREE.MeshStandardMaterial({color: 0xaecde0, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffc890, emissiveIntensity: 0.05})));
-    cap.position.y = dome.cy;
-    cap.renderOrder = 5;
-    group.add(cap);
-    const ribMat = std('rib', 0x3a3f46, 0.5, 0.5);
-    const rib = new THREE.TorusGeometry(dome.rho, 0.9, 6, 160, theta * 2);
-    for (let i = 0; i < 24; i++) {
-      const m = new THREE.Mesh(rib, ribMat);
-      m.position.y = dome.cy;
-      m.rotation.set(0, i / 24 * Math.PI, Math.PI / 2 - theta);
-      group.add(m);
-    }
-    for (let k = 1; k <= 5; k++) {
-      const a = theta * k / 6;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(dome.rho * Math.sin(a), 0.8, 6, 160), ribMat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = dome.cy + dome.rho * Math.cos(a);
-      group.add(ring);
-    }
-    const foot = new THREE.Mesh(new THREE.TorusGeometry(dome.a, 3, 8, 180), std('panelwarm', C.panelWarm, 0.6, 0.1));
-    foot.rotation.x = Math.PI / 2; foot.position.y = 1.5;
-    group.add(foot);
-    // Lights along the foot ring.
-    for (let i = 0; i < 64; i++) {
-      const a = i / 64 * Math.PI * 2;
-      batch.box('footlight', glow('footlight', 0xffe0b0, 2.5), [Math.cos(a) * (dome.a + 3.5) - 0.6, 3.2, Math.sin(a) * (dome.a + 3.5) - 0.6], [Math.cos(a) * (dome.a + 3.5) + 0.6, 3.8, Math.sin(a) * (dome.a + 3.5) + 0.6]);
-    }
-  }
-  // The floor inside the dome: a light plaza disc and green beds.
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(dome ? dome.a - 2 : 398, 96), std('domefloor', 0xb9b6ae, 0.85, 0.02));
-  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03;
-  group.add(disc);
+function buildSettlementExtras(place, group, batch) {
   for (const d of place.decor ?? []) {
-    if (d.kind === 'solar') {
-      const [x0, z0, x1, z1] = d.rect;
-      for (let x = x0; x < x1; x += d.step) for (let z = z0; z < z1; z += 10) {
-        batch.box('solar', std('solar', 0x1b2a44, 0.25, 0.6), [x, 2.4, z], [x + d.step - 4, 2.6, z + 6]);
-        detailBatch.box('solarleg', std('graphite', C.graphite, 0.45, 0.4), [x + d.step / 2 - 2.2, 0, z + 2.8], [x + d.step / 2 - 1.8, 2.4, z + 3.2]);
-      }
-    }
-    if (d.kind === 'heaps') {
-      for (const [x, z, r] of d.list) batch.add('heap', new THREE.ConeGeometry(0.5, 1, 9), std('ore', 0x6b5e55, 0.95, 0.05), [x, r * 0.3, z], [r * 2, r * 0.6, r * 2]);
-    }
     if (d.kind === 'field_lights') {
       const [x0, z0, x1, z1] = d.rect;
       batch.box('fieldslab', facadeMaterial('fieldslab', {color: 0x8d9298, windows: false, seam: 0.15, roof: 0x9a9fa5}), [x0, -1, z0], [x1, 0.01, z1]);
@@ -1406,9 +1356,6 @@ function buildSettlementExtras(place, group, batch, detailBatch, animated) {
       }
     }
   }
-  // Green beds on the town floor.
-  for (let i = 0; i < 6; i++) batch.box('bed', std('bed', 0x4f7a3c, 0.9, 0), [-300 + i * 40, 0.03, 60], [-270 + i * 40, 0.6, 180]);
-  void animated;
 }
 
 function addLocalLights(placeId, place, group) {
@@ -1432,7 +1379,6 @@ function addLocalLights(placeId, place, group) {
   }
   if (placeId === 'settlement') {
     add([0, 10, 470], 0xe0f0ff, 300, 60);
-    add([0, 3, 420], 0xfff1dc, 100, 40);
   }
   void place;
 }

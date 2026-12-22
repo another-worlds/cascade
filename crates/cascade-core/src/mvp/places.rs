@@ -212,6 +212,8 @@ pub struct Place {
     pub paved: Vec<[f64; 4]>,
     /// Paved ways of the yard.
     pub lanes: Vec<Lane>,
+    /// Holes in the moon's ground (stairs down): rectangles `[x0, z0, x1, z1]`.
+    pub cuts: Vec<[f64; 4]>,
 }
 
 /// A paved way `w` metres wide along a line of place-local points.

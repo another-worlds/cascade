@@ -64,3 +64,4 @@ stay as a record.
 | [0054](0054-the-mvp-duet-build.md) | The MVP Duet build: a fresh app `apps/mvp` and a fresh core module | proposed, 2026-12-21 |
 | [0056](0056-models-by-script-and-the-sun-shadows.md) | Models written by a Blender script, sun shadows and a generated ground for the showcase | proposed, 2026-12-22 |
 | [0057](0057-a-fixed-set-of-lights-and-the-warm-up.md) | A fixed set of lights and a warm-up before the first frame | proposed, 2026-12-22 |
+| [0058](0058-dense-rooms-baked-in-blender.md) | Dense rooms inside a machine, their light baked in Blender | proposed, 2026-12-23 |

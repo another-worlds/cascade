@@ -203,6 +203,17 @@ function buffer(pos, nor, uv) {
   return g;
 }
 
+/** The parcel nobody ordered: a dark case with corners of brass, a seal and no label. */
+export function prizeBody() {
+  const s = new Shape(), [x, y, z] = [0.5, 0.29, 0.36];
+  s.box('paint', 0x2f353c, [0, y / 2, 0], [x, y, z], 0.022).box('soft', P.black, [0, y * 0.7, 0], [x + 0.003, 0.007, z + 0.003], 0.002);
+  for (const i of [-1, 1]) for (const k of [-1, 1]) for (const h of [0.026, y - 0.026]) s.box('metal', P.brass, [i * (x / 2 - 0.028), h, k * (z / 2 - 0.028)], [0.062, 0.058, 0.062], 0.012);
+  for (const i of [-1, 1]) { s.box('metal', P.steel, [i * 0.12, y * 0.68, z / 2 + 0.006], [0.05, 0.075, 0.016], 0.005).box('metal', P.iron, [i * 0.12, y * 0.62, z / 2 + 0.013], [0.032, 0.02, 0.012], 0.004); s.box('paint', P.dark, [i * (x / 2 + 0.003), y * 0.55, 0], [0.012, 0.04, 0.15], 0.005); }
+  s.box('paint', P.red, [0, y * 0.68, z / 2 + 0.004], [0.075, 0.075, 0.008], 0.004).box('paint', 0xe0b44c, [0, y * 0.68, z / 2 + 0.0085], [0.036, 0.036, 0.004], 0.002, E(0, 0, Math.PI / 4));
+  s.box('paint', 0x3a4149, [0, y + 0.002, 0], [x * 0.7, 0.008, z * 0.56], 0.004);
+  return s.build('sorter-prize');
+}
+
 const LABELS = [];
 /** The label's three quads: the side to the post, the side to the table's belt, the top. */
 export function labelGeo(i) {

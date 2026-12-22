@@ -1,13 +1,17 @@
 // What the cockpit warns about, by priority: one warning at a time in the
 // eyes, one voice at a time in the ears. The panel is dark while all is well.
 // Red — act now; amber — know it. A line blinks ten seconds, then stands.
+// What stays broken until the port (OLD) is said for eight seconds; then it
+// is a quiet line, and what is new comes before it.
 import {MODE} from '../game/frames.mjs';
-import {dot, qrot} from '../game/math.mjs';
+
+const OLD = new Set(['power', 'hull', 'shield', 'fuel', 'boost']);
 
 export function createAlerts({W, game, C}) {
   const g = game.g;
   const since = new Map(); // id → page time it came
-  const A = {list: [], top: null, red: false, log: []};
+  /** `red`: act now; `standing`: something red is still broken. */
+  const A = {list: [], top: null, red: false, standing: false, log: []};
   let voiceAt = -9, clock = 0;
 
   /** Every condition now: [id, text, level 2 red / 1 amber, cause for the diagnostics]. */
@@ -20,7 +24,7 @@ export function createAlerts({W, game, C}) {
     if (fly && F.height != null) {
       const sink = -F.vs, h = Math.max(0, S.clear);
       if (sink > 12 && h / sink < 4.5 && h < 2500) add('pull', 'ТЯНИ ВВЕРХ', 2);
-      else if (h < 60 && sink > Math.max(4, h / 3)) add('sink', `СНИЖЕНИЕ ${sink.toFixed(0)} М/С`, 1);
+      else if (h < 60 && sink > Math.max(S.assist ? 6 : 4, h / 3)) add('sink', `СНИЖЕНИЕ ${sink.toFixed(0)} М/С`, 1);
       if (h < 30 && S.speed < 30 && sink > 0.4 && g.gearTarget < 0.5) add('gear', 'ШАССИ УБРАНО', 2);
       if (h < 25 && g.gearTarget > 0.5 && F.tilt > 15) add('tilt', `НАКЛОН ${F.tilt.toFixed(0)}°`, 1);
     }
@@ -34,7 +38,7 @@ export function createAlerts({W, game, C}) {
     if (Y.shield.some((s) => s <= 0)) add('shield', 'ЩИТ СБИТ', 1);
     if (S.fuel < 0.15 * (W.st.ship?.fuel_tank_g ?? 1)) add('fuel', 'МАЛО ТОПЛИВА', 1);
     if (S.power < 60) add('power', S.power <= 0 ? 'НЕТ ПИТАНИЯ' : `СИЛОВОЙ БЛОК ${S.power}`, S.power < 30 ? 2 : 1);
-    if (W.st.atc?.near < 60 && fly) add('near', 'БОРТ РЯДОМ', 2);
+    if (W.st.atc?.near < 28 && fly) add('near', 'БОРТ РЯДОМ', 2);
     return out;
   }
 
@@ -43,10 +47,11 @@ export function createAlerts({W, game, C}) {
     if (clock > 0) return;
     clock = 0.1;
     const list = now();
-    for (const x of list) { if (!since.has(x.id)) { since.set(x.id, g.t); x.fresh = true; A.log.push(x.id); if (A.log.length > 40) A.log.shift(); } x.age = g.t - since.get(x.id); }
+    for (const x of list) { if (!since.has(x.id)) { since.set(x.id, g.t); x.fresh = true; A.log.push(x.id); if (A.log.length > 40) A.log.shift(); } x.age = g.t - since.get(x.id); x.old = x.age > 8 && OLD.has(x.id); }
     for (const id of [...since.keys()]) if (!list.some((x) => x.id === id)) since.delete(id);
-    list.sort((a, b) => b.level - a.level);
-    A.list = list; A.top = list[0] ?? null; A.red = !!A.top && A.top.level > 1;
+    list.sort((a, b) => (a.old ? 1 : 0) - (b.old ? 1 : 0) || b.level - a.level);
+    A.list = list; A.top = list[0] ?? null; A.red = !!A.top && A.top.level > 1 && !A.top.old;
+    A.standing = list.some((x) => x.level > 1);
     // The voice: a red one repeats while it lasts, an amber one sounds once.
     const fresh = list.find((x) => x.fresh);
     if (fresh && (fresh.level > 1 || g.t - voiceAt > 1.2)) { W.sfx?.('cockpit', {kind: fresh.level > 1 ? 'red' : 'amber', gain: 0.55}); voiceAt = g.t; }
@@ -55,6 +60,5 @@ export function createAlerts({W, game, C}) {
   /** Drawn now: a line blinks at 2 a second for ten seconds, then stands. */
   A.lit = (x) => x.age > 10 || (g.t * 4) % 2 < 1.35;
   A.step = step;
-  void dot; void qrot;
   return A;
 }

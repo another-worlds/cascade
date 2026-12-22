@@ -62,12 +62,24 @@ const nearFace = (B) => { const f = (B.P.spots ?? []).filter((s) => s.kind === '
 /** A painted line [x, z] → [x, z]. */
 export function line(B, a, b, w = 0.15, c = 0xe8e8e4, y = YARD_Y + 0.004) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / L * w / 2, (b[0] - a[0]) / L * w / 2];
-  B.K.set({c, r: 0.8, g: 0.07}).quad([[a[0] + n[0], y, a[1] + n[1]], [b[0] + n[0], y, b[1] + n[1]], [b[0] - n[0], y, b[1] - n[1]], [a[0] - n[0], y, a[1] - n[1]]], [0, 1, 0]);
+  B.K.set({c, r: 0.8, g: B.K.inside ? 0 : 0.07}).quad([[a[0] + n[0], y, a[1] + n[1]], [b[0] + n[0], y, b[1] + n[1]], [b[0] - n[0], y, b[1] - n[1]], [a[0] - n[0], y, a[1] - n[1]]], [0, 1, 0]);
+}
+/** An arrow on the ground, `l` metres long, along the unit vector f. */
+function arrow(B, x, z, f, l = 3.6, c = 0xd9d9d4) {
+  const at = (u, v) => [x - f[1] * u + f[0] * v, YARD_Y + 0.004, z + f[0] * u + f[1] * v], a = at(0, -l / 2), b = at(0, l / 2 - 1.05);
+  line(B, [a[0], a[2]], [b[0], b[2]], 0.2, c); B.K.quad([at(0, l / 2), at(0.62, l / 2 - 1.35), at(0, l / 2 - 1.05), at(-0.62, l / 2 - 1.35)], [0, 1, 0]);
 }
 /** The bays of trucks on the ground: their lines, numbers, the way in and out; the parks. */
 export function marks(B) {
-  const {K, T, P} = B, done = [];
+  const {K, T, P} = B, done = [], arrows = [];
   K.out('out');
+  // Arrows on the ways first, the dashes keep off them.
+  for (const s of P.spots ?? []) if (s.kind === 'dock') for (const way of [s.path, s.out]) for (let i = 0, L = 0; i + 1 < (way?.length ?? 0); i++) {
+    const p = way[i], q = way[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]); L += l; if (l < 2.4 || L < 9) continue;
+    const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], f = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    if (Math.hypot(m[0] - s.pos[0], m[1] - s.pos[2]) < 16 || arrows.some((a) => Math.hypot(a[0] - m[0], a[1] - m[1]) < (a[2] * f[0] + a[3] * f[1] > 0.5 ? 24 : 5))) continue;
+    arrows.push([...m, ...f]); arrow(B, ...m, f); for (const k of [-1.2, 0, 1.2]) done.push([m[0] + f[0] * k, m[1] + f[1] * k]);
+  }
   const free = (p) => { if (done.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1.6)) return false; done.push(p); return true; };
   for (const s of P.spots ?? []) {
     const a = (s.yaw ?? 0) * RAD, f = [-Math.sin(a), -Math.cos(a)], r = [-f[1], f[0]], at = (u, v) => [s.pos[0] + r[0] * u + f[0] * v, s.pos[2] + r[1] * u + f[1] * v];
@@ -190,8 +202,8 @@ const styles = {
   },
   // ----- the waterworks
   pump(B, s, K) {
-    // The service block has real openings where the hatches are; over it the drum of the pump.
-    const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, H = (B.P.spots ?? []).filter((q) => q.kind === 'hatch'), top = 2.45, zc = (z0 + z1) / 2, L = this?.light;
+    // The casing, with real openings where the hatches are; its ribs, cover, name and the water's way are drawn by region/pump-body.mjs.
+    const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, H = (B.P.spots ?? []).filter((q) => q.kind === 'hatch'), top = y1 - 0.03, zc = (z0 + z1) / 2, xm = (x0 + x1) / 2;
     const face = (sg, z) => {
       const holes = H.filter((q) => q.normal[2] === sg).map((q) => ({u0: q.pos[0] - q.size[0] / 2, u1: q.pos[0] + q.size[0] / 2, v0: q.pos[1] - q.size[1] / 2, v1: q.pos[1] + q.size[1] / 2}));
       K.set({c: T.shell, r: 0.42, m: 0.18, p: PAT.panel, q: 0}).grid('z', sg, z, cuts(x0, x1, 1.6, holes.flatMap((h) => [h.u0, h.u1])), cuts(y0, top, 1, holes.flatMap((h) => [h.v0, h.v1])), {u0: x0, v0: y0, skip: (u, v) => holes.some((h) => u > h.u0 && u < h.u1 && v > h.v0 && v < h.v1)});
@@ -199,28 +211,22 @@ const styles = {
         const d = 0.55, zi = z - sg * d;
         K.set({c: 0x2f363c, r: 0.6, m: 0.3}); K.grid('z', sg, zi, [h.u0, h.u1], [h.v0, h.v1]); K.grid('x', 1, h.u0, [Math.min(z, zi), Math.max(z, zi)], [h.v0, h.v1]); K.grid('x', -1, h.u1, [Math.min(z, zi), Math.max(z, zi)], [h.v0, h.v1]); K.grid('y', 1, h.v0, [h.u0, h.u1], [Math.min(z, zi), Math.max(z, zi)]); K.grid('y', -1, h.v1, [h.u0, h.u1], [Math.min(z, zi), Math.max(z, zi)]);
         K.set({c: 0xfff0d0, g: 1.8}).box([h.u0 + 0.12, h.v1 - 0.03, zi + sg * 0.12], [h.u1 - 0.12, h.v1 - 0.005, zi + sg * 0.2], {faces: 'NSEWB'});
-        K.set({c: T.accent, r: 0.45, m: 0.2}); for (const [a, b, c, e] of [[h.u0 - 0.09, h.v0 - 0.09, h.u1 + 0.09, h.v0], [h.u0 - 0.09, h.v1, h.u1 + 0.09, h.v1 + 0.09], [h.u0 - 0.09, h.v0, h.u0, h.v1], [h.u1, h.v0, h.u1 + 0.09, h.v1]]) K.box([a, b, z], [c, e, z + sg * 0.04], {bevel: 0.012, faces: 'NSEWTB'});
       }
     };
     face(1, z1); face(-1, z0);
-    K.set({c: T.shell, r: 0.42, m: 0.18, p: PAT.panel, q: 0}).box([x0, y0, z0], [x1, top, z1], {faces: 'EW'}); K.set({c: T.shell2, r: 0.5, m: 0.25}).box([x0 - 0.06, top - 0.02, z0 - 0.06], [x1 + 0.06, top + 0.16, z1 + 0.06], {bevel: 0.05, faces: 'NSEWTB', step: 2}); K.set({c: T.accent, r: 0.45}).box([x0 - 0.015, top - 0.42, z0 - 0.015], [x1 + 0.015, top - 0.32, z1 + 0.015]);
-    const r = 1.75, y = top + 0.16 + r * 0.72; K.set({c: T.accent2 ?? 0x2f7f9c, r: 0.35, m: 0.35}).cyl([x0 + 0.5, y, zc], [x1 - 0.4, y, zc], r, r, 40, {rings: 5});
-    K.set({c: T.steel, r: 0.32, m: 0.75}); for (const x of [x0 + 0.5, lerp(x0, x1, 0.36), lerp(x0, x1, 0.66), x1 - 0.55]) { K.cyl([x, y, zc], [x + 0.18, y, zc], r + 0.16, r + 0.16, 40); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; K.cyl([x - 0.03, y + Math.cos(a) * (r + 0.08), zc + Math.sin(a) * (r + 0.08)], [x + 0.21, y + Math.cos(a) * (r + 0.08), zc + Math.sin(a) * (r + 0.08)], 0.045, 0.045, 6); } }
-    K.ball([x0 + 0.5, y, zc], r * 0.98, 32, 14); K.set({c: T.trim, r: 0.5, m: 0.4}); for (const x of [lerp(x0, x1, 0.2), lerp(x0, x1, 0.82)]) K.box([x - 0.35, top, zc - 1.6], [x + 0.35, y - 0.9, zc + 1.6], {bevel: 0.06, faces: 'NSEWT'});
-    // The ways in and out of the drum.
-    K.set({c: T.steel, r: 0.35, m: 0.7}); K.tube([[lerp(x0, x1, 0.5), y + r * 0.8, zc], [lerp(x0, x1, 0.5), 8.4, zc], [lerp(x0, x1, 0.5), 8.4, zc + 5], [-22.7, 8.4, zc + 5]], 0.42, 18, {joint: 3});
-    K.set({c: T.second, r: 0.45, m: 0.2}); const v = [lerp(x0, x1, 0.5), 6.6, zc]; K.cyl([v[0], v[1], v[2] + 0.4], [v[0], v[1], v[2] + 0.75], 0.07, 0.07, 10); wheel(K, [v[0], v[1], v[2] + 0.75], [0, 0, 1], 0.42);
-    void L; void y1;
-    K.set({c: T.trim, r: 0.45, m: 0.3}).box([x0 + 0.1, y0 + 0.75, z1], [x0 + 0.95, y0 + 1.45, z1 + 0.03], {bevel: 0.01, faces: 'NSEWTB'}); K.word('1', {pos: [x0 + 0.52, y0 + 1.1, z1 + 0.03], facing: 'S', h: 0.6, color: '#ffffff', glow: 0.8, px: 128}); for (const q of [-1, 1]) K.word('ЛЕДНИК', {pos: [lerp(x0, x1, 0.52), y, zc + q * (r + 0.01)], facing: [0, 0, q], h: 0.72, w: (x1 - x0) * 0.27, color: '#ffffff', glow: 0.5, px: 128});
+    K.set({c: T.shell, r: 0.42, m: 0.18, p: PAT.panel, q: 0}).box([x0, y0, z0], [x1, top, z1], {faces: 'EWT'});
+    K.set({c: T.accent, r: 0.45}); for (const x of [x0 - 0.012, x1]) K.box([x, 3.9, z0 + 0.1], [x + 0.012, 4.02, z1 - 0.1], {faces: 'EW'});
+    // The way out of the top to the tanks.
+    K.set({c: T.steel, r: 0.35, m: 0.7}); K.cyl([xm, y1 + 0.1, zc], [xm, y1 + 0.22, zc], 0.66, 0.66, 28); K.tube([[xm, y1 + 0.1, zc], [xm, 8.4, zc], [xm, 8.4, zc + 5], [-22.7, 8.4, zc + 5]], 0.42, 18, {joint: 3}); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; K.cyl([xm + Math.cos(a) * 0.55, y1 + 0.2, zc + Math.sin(a) * 0.55], [xm + Math.cos(a) * 0.55, y1 + 0.27, zc + Math.sin(a) * 0.55], 0.04, 0.04, 6); }
+    K.set({c: T.second, r: 0.45, m: 0.2}); K.cyl([xm, 6.9, zc + 0.4], [xm, 6.9, zc + 0.75], 0.07, 0.07, 10); wheel(K, [xm, 6.9, zc + 0.75], [0, 0, 1], 0.42);
     shade(B, {...s, min: [x0, 0, z0]}, 0.5, 0.5);
   },
+  /** The motor's body: its fins, window and end bell are pump-body.mjs's too. */
   motor(B, s, K) {
-    const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, zc = (z0 + z1) / 2, r = (z1 - z0) * 0.36, y = y0 + 0.5 + r;
-    K.set({c: T.shell2, r: 0.5, m: 0.3}).box([x0 + 0.2, y0, z0 + 0.4], [x1 - 0.1, y0 + 0.5, z1 - 0.4], {bevel: 0.05}); K.set({c: T.accent, r: 0.4, m: 0.3}).cyl([x0 + 0.7, y, zc], [x1 - 0.5, y, zc], r, r, 32, {rings: 2});
-    K.set({c: T.steel, r: 0.4, m: 0.6}); for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; K.slab([(x0 + x1) / 2 + 0.1, y + Math.cos(a) * (r + 0.07), zc + Math.sin(a) * (r + 0.07)], [x1 - x0 - 1.4, 0.16, 0.03], {roll: 0, pitch: a}); }
-    // The cowl of the fan: rings and spokes over the dark, a hub in the middle.
-    K.set({c: T.shell2, r: 0.42, m: 0.4}).cyl([x1 - 0.5, y, zc], [x1 - 0.12, y, zc], r * 1.02, r * 0.94, 32, {caps: ''}); K.set({c: 0x0d1013, r: 0.9}).cyl([x1 - 0.32, y, zc], [x1 - 0.3, y, zc], r * 0.96, r * 0.96, 32); K.set({c: T.steel, r: 0.35, m: 0.7}); for (const k of [0.94, 0.76, 0.58, 0.4]) for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832, b = (i + 1) / 28 * 6.2832; K.cyl([x1 - 0.14, y + Math.cos(a) * r * k, zc + Math.sin(a) * r * k], [x1 - 0.14, y + Math.cos(b) * r * k, zc + Math.sin(b) * r * k], 0.022, 0.022, 5, {caps: ''}); } for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832; K.cyl([x1 - 0.15, y, zc], [x1 - 0.15, y + Math.cos(a) * r * 0.95, zc + Math.sin(a) * r * 0.95], 0.03, 0.03, 6, {caps: ''}); } K.set({c: T.accent, r: 0.4, m: 0.3}).cyl([x1 - 0.2, y, zc], [x1 - 0.06, y, zc], r * 0.26, r * 0.22, 24); K.set({c: T.trim, r: 0.5, m: 0.4});
-     K.cyl([x0, y, zc], [x0 + 0.7, y, zc], 0.5, 0.5, 20); K.box([lerp(x0, x1, 0.4), y + r, zc - 0.4], [lerp(x0, x1, 0.75), y + r + 0.45, zc + 0.4], {bevel: 0.04});
+    const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max;
+    K.set({c: T.accent2 ?? T.accent, r: 0.42, m: 0.25, p: PAT.panel, q: 0}).box([x0, y0, z0], [x1, y1, z1], {bevel: 0.05});
+    K.set({c: T.trim, r: 0.5, m: 0.4}); for (const z of [z0 - 0.05, z1 - 0.35]) K.box([x0 + 0.2, y0, z], [x1 - 0.2, y0 + 0.3, z + 0.4], {bevel: 0.03, faces: 'NSEWT'});
+    shade(B, {...s, min: [x0, 0, z0]}, 0.5, 0.5);
   },
   crusher(B, s, K) {
     const T = B.T, [x0, y0, z0] = s.min, [x1, y1, z1] = s.max, m = lerp(y0, y1, 0.5);
@@ -426,6 +432,14 @@ const decor = {
   fillarm(B, d, K) {
     // The joint a filling arm hangs on; the arm folded up is a stand-in until the bay's part draws its own.
     const T = B.T, [x, y, z] = d.pos;
+    // In the open the joint hangs on a beam from its column, the water comes up along it.
+    const roof = (B.P.solids ?? []).some((q) => q.style === 'canopy' && x > q.min[0] && x < q.max[0] && z > q.min[2] && z < q.max[2]), far = (q) => Math.abs((q.min[0] + q.max[0]) / 2 - x), post = roof ? null : (B.P.solids ?? []).filter((q) => q.style === 'column' && Math.abs((q.min[2] + q.max[2]) / 2 - z) < 1 && far(q) < 8).sort((a, b) => far(a) - far(b))[0];
+    if (post) {
+      const c = (post.min[0] + post.max[0]) / 2, sg = Math.sign(x - c), t = post.max[1], b = y + 0.5;
+      K.set({c: T.shell2, r: 0.45, m: 0.35}).box([Math.min(c - sg * 0.5, x + sg * 0.45), b, z - 0.17], [Math.max(c - sg * 0.5, x + sg * 0.45), b + 0.34, z + 0.17], {bevel: 0.03, step: 2}); K.box([c - 0.3, t - 0.02, z - 0.3], [c + 0.3, Math.max(b, t) + 0.02, z + 0.3], {bevel: 0.02});
+      K.set({c: T.shell2, r: 0.45, m: 0.35}).cyl([c + sg * 0.3, t - 1.5, z], [c + (x - c) * 0.42, b + 0.04, z], 0.08, 0.08, 10); K.set({c: 0xffc23a, g: 2}).box([x + sg * 0.45 - 0.03, b + 0.1, z - 0.12], [x + sg * 0.45 + 0.03, b + 0.24, z + 0.12]);
+      K.set({c: T.accent2 ?? 0x2f7f9c, r: 0.38, m: 0.3}).tube([[c + sg * 0.1, 0.4, z - 0.52], [c + sg * 0.1, b + 0.46, z - 0.52], [c + sg * 0.1, b + 0.46, z], [x, b + 0.46, z], [x, b + 0.2, z]], 0.1, 12, {joint: 3});
+    }
     K.set({c: T.trim, r: 0.5, m: 0.4}).cyl([x, y, z], [x, y + 0.5, z], 0.32, 0.32, 18); const m = mover(B, `arm_${d.id}`, (k) => { k.set({c: T.accent2 ?? 0x2f7f9c, r: 0.38, m: 0.3}).cyl([0, 0, 0], [0, -0.55, 0], 0.17, 0.17, 14); k.cyl([0, -0.55, 0], [-2.1 * (d.side ?? 1), -0.35, 0], 0.13, 0.13, 12); k.set({c: T.dark, r: 0.8}).tube([[-2.1 * (d.side ?? 1), -0.35, 0], [-2.25 * (d.side ?? 1), -0.8, 0], [-1.6 * (d.side ?? 1), -1.0, 0], [-1.2 * (d.side ?? 1), -0.7, 0]], 0.1, 10); k.set({c: T.second, r: 0.45}).ball([0, -0.55, 0], 0.24, 14, 8); }, {lit: 0.2});
     m.position.set(x, y, z); void K;
   },

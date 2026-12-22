@@ -21,6 +21,7 @@ import {createLaw} from './law.mjs';
 import {createPrison} from './prison.mjs';
 import {createSquads} from './squads.mjs';
 import {createStory} from './story.mjs';
+import {JUMPS as VIEWS} from './look2.mjs';
 
 export function createRegion({core, game, view, devices, work, places}) {
   const g = game.g;
@@ -128,16 +129,20 @@ export function createRegion({core, game, view, devices, work, places}) {
   // Keys go through the parts in this order, prompts too.
   R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.forge, R.shift, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
-  R.jumpList = () => R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []);
+  R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */
   R.surface = (place, pos) => {
     if (g.frame.kind === 'ground') return 'dust';
     const P = places[place];
     if (!P?.region) return null;
+    const own = view.built[place]?.underfoot?.(pos); // a rug, a wooden floor (look2.mjs)
+    if (own) return own;
     for (const z of P.zones ?? []) if (z.kind === 'air' && pos.every((v, i) => v > z.min[i] - 0.4 && v < z.max[i] + 0.4)) return 'metal';
     return pos[1] > 0.12 ? 'concrete' : 'dust';
   };
-  const first = (fn, ...a) => { for (const p of R.parts) { const v = p?.[fn]?.(...a); if (v) return v; } return null; };
+  // A part with `ahead` is asked before the others: a wheel to change is smaller than the door above it.
+  const asked = [...R.parts].sort((a, b) => (b?.ahead ?? 0) - (a?.ahead ?? 0));
+  const first = (fn, ...a) => { for (const p of asked) { const v = p?.[fn]?.(...a); if (v) return v; } return null; };
 
   /** Tell the core where the person is (needs, law, fights). */
   function report() {
