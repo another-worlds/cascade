@@ -863,11 +863,11 @@ export function createMapApp(X) {
     const d = has ? `${Math.round(has.have)} / ${Math.round(has.cap)}` : has === null ? '—' : Number.isFinite(it.d) ? fmt(it.d) : '', dw = d ? ui.measure(d, T.xs, 500) + 14 : 0;
     ui.field(x, y, w - 62, h, () => {
       if (h > ROW) {
-        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128});
+        ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128, min: 28});
         ui.text(`${it.body} · ${d}`, x + 60, y + 69, T.xs, C.dim, {weight: 500, max: w - 128});
         return;
       }
-      ui.text(it.count > 1 ? `${it.name} × ${it.count}` : it.name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 130 - dw});
+      ui.text(it.count > 1 ? `${it.name} × ${it.count}` : it.name, x + 60, y + h / 2 + 11, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 130 - dw, min: 28});
       if (d) ui.text(d, x + w - 70, y + h / 2 + 11, T.xs, C.dim, {align: 'right', weight: 500});
     });
     const bx = x + w - 56;
@@ -943,7 +943,7 @@ export function createMapApp(X) {
     const px = x + 20, pw = w - 40, right = x + w - 20;
     ui.field(x, y, w, h, () => {
       icon(g2, it.icon, px + 18, y + 42, 38, C.cyan, 1.8);
-      ui.text(c.title, px + 50, y + 44, T.s, C.text, {weight: 700, max: pw - 50});
+      ui.text(c.title, px + 50, y + 44, T.s, C.text, {weight: 700, max: pw - 50, min: 28});
       ui.text(c.sub, px + 50, y + 82, T.xs, C.dim, {weight: 500, max: pw - 50});
       let ly = y + 104;
       if (c.status) {
