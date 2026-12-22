@@ -78,7 +78,11 @@ local metres plus plain data (colliders, anchors); none of them owns the loop.
 | `places.mjs` | `buildCity(layout)`, `buildStation(layout)`, `buildBeltStation(layout)`, `buildSettlement(layout)`: groups in the place frame plus walk colliders |
 | `ship.mjs` | `buildShip()`: the universal ship, its interior, seat, MFD screens, cassette grid, landing gear; anchors and colliders in ship-local metres |
 | `body.mjs` | the body on foot: walking, jumping, stairs, collisions against colliders, seat in/out |
-| `devices.mjs` | MFD pages, wristband (Tab), visor line, multitool |
+| `devices.mjs` | MFD pages, wristband (Tab; its status light and peek), visor line, multitool |
+| `hints.mjs` | the cockpit's context-key panel (learned keys fade, `localStorage`), the wristband nudge after 45 s idle on foot |
+| `map.mjs` | `MapView`: the wristband's map in layers; scale `place` (a plan from the place data) now, `space` (the Star Map) later |
+| `nav.mjs` | the map's pick, the target the waysigns and the visor lead to, arrival |
+| `sound.mjs` | WebAudio: the terminals' hum, the volume setting |
 | `main.mjs` | the loop, input, core calls, anchors, camera |
 
 ### Colliders for walking
@@ -111,7 +115,7 @@ terrain(body: u32, dirs: Float64Array) -> Float64Array
 places() -> JSON                        // frames and layouts (see below)
 beacons() -> JSON                       // quantum destinations
 ship() -> Float64Array                  // pose and state, layout in mvp.rs
-step(input: Float64Array, dt: f64)      // flight input and world time
+step(input: Float64Array, dt: f64)      // flight input and world time (index 10: the space brake)
 qt_select(dest: &str) -> JSON           // {ok, reason, distance_m, eta_s}
 qt_engage() / qt_cancel() -> JSON
 log() -> JSON                           // the quantum time log А/Б/В/Г

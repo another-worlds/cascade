@@ -788,7 +788,7 @@ function atAE(az, el, d) {
 }
 
 /** Placement of a panel facing the eye: {pos, normal, up, matrix}. */
-function facing(az, el, d) {
+export function facing(az, el, d) {
   const pos = atAE(az, el, d);
   // Normal toward the eye; the screen's horizontal axis is the ship's X
   // made square to the normal, so top and bottom edges read level from the

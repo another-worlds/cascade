@@ -5,6 +5,7 @@
 // them pauses the world (WORLD-3).
 import * as THREE from 'three';
 import {fmtDist, fmtTime, groups} from './mfd.mjs';
+import {drawSpaceSchematic} from './map.mjs';
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 
@@ -71,26 +72,54 @@ export function createWristband() {
   const band = new THREE.Mesh(new THREE.BoxGeometry(0.275, 0.19, 0.016), new THREE.MeshStandardMaterial({color: 0x1d2024, roughness: 0.4, metalness: 0.3}));
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.1733), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
   screen.position.z = 0.0085;
+  // A small status light on the band's top edge: it blinks when the
+  // wristband has something to tell (the idle nudge, hints.mjs).
+  const ledMat = new THREE.MeshBasicMaterial({color: 0x4fd6ff, toneMapped: false});
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, 0.014), ledMat);
+  led.position.set(0.09, 0.1, 0.006);
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = haloCanvas.height = 64;
+  {
+    const h = haloCanvas.getContext('2d');
+    const gr = h.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(120,230,255,0.9)'); gr.addColorStop(0.35, 'rgba(79,214,255,0.45)'); gr.addColorStop(1, 'rgba(79,214,255,0)');
+    h.fillStyle = gr; h.fillRect(0, 0, 64, 64);
+  }
+  const ledHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.07), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(haloCanvas), transparent: true, depthWrite: false, toneMapped: false}));
+  ledHalo.position.set(0.09, 0.1, 0.016);
   const dev = new THREE.Group();
-  dev.add(band, screen);
+  dev.add(band, screen, led, ledHalo);
   group.add(arm, dev);
   // Raised pose (camera frame): 0.42 m ahead, left and low, tilted to the eye.
   const up = {pos: new THREE.Vector3(-0.15, -0.095, -0.42), rot: new THREE.Euler(0.1, 0.26, -0.09)};
   const down = {pos: new THREE.Vector3(-0.22, -0.5, -0.3), rot: new THREE.Euler(-0.9, 0.5, 0.3)};
-  let k = 0, target = 0, page = 0;
+  // Peeking: the forearm at the lower left edge of the view, the light in sight.
+  const peekPose = {pos: new THREE.Vector3(-0.39, -0.335, -0.45), rot: new THREE.Euler(0.35, 0.42, -0.2)};
+  let k = 0, target = 0, page = 0, pk = 0, peekOn = false, blink = 0;
   group.visible = false;
   return {
     group, canvas,
     get open() { return target > 0.5; },
     toggle(v) { target = (v ?? target < 0.5) ? 1 : 0; },
+    /** Peek in at the edge of the view with the light blinking (true), or not. */
+    peek(v) { peekOn = !!v; },
+    get peeking() { return peekOn; },
     /** Follow the camera (at the scene origin) with its quaternion. */
     update(camQuat, dt) {
       k += Math.max(-dt * 4, Math.min(dt * 4, target - k));
-      group.visible = k > 0.01;
+      pk += Math.max(-dt * 3, Math.min(dt * 3, (peekOn && target < 0.5 ? 1 : 0) - pk));
+      blink += dt;
+      const lit = peekOn && target < 0.5 ? (blink % 1.0) < 0.55 : false;
+      led.visible = lit || k > 0.5;
+      ledMat.color.setHex(lit ? 0x4fd6ff : 0x1d3a44);
+      ledHalo.visible = lit;
+      group.visible = k > 0.01 || pk > 0.01;
       if (!group.visible) return;
-      const s = k * k * (3 - 2 * k);
-      const p = down.pos.clone().lerp(up.pos, s);
-      const q = new THREE.Quaternion().setFromEuler(down.rot).slerp(new THREE.Quaternion().setFromEuler(up.rot), s);
+      const s = k * k * (3 - 2 * k), sp = pk * pk * (3 - 2 * pk);
+      const base = down.pos.clone().lerp(peekPose.pos, sp);
+      const baseQ = new THREE.Quaternion().setFromEuler(down.rot).slerp(new THREE.Quaternion().setFromEuler(peekPose.rot), sp);
+      const p = base.lerp(up.pos, s);
+      const q = baseQ.slerp(new THREE.Quaternion().setFromEuler(up.rot), s);
       group.position.copy(p.applyQuaternion(camQuat));
       group.quaternion.copy(camQuat).multiply(q);
     },
@@ -148,7 +177,10 @@ export function drawWristPage(g, W, H, page, d = {}) {
   if (page === 0) {
     const task = d.task ?? {};
     t(fit(task.title ?? 'Свободная игра', W - 48, 38, 700), 24, y0, 38, '#eef3f6', 700);
-    (task.steps ?? []).slice(0, 6).forEach((st, i) => {
+    // The next step is always marked: the first one not done, if none says it is now.
+    const steps = (task.steps ?? []).slice(0, 6);
+    if (!steps.some((x) => x.now)) { const n = steps.find((x) => !x.done); if (n) n.now = true; }
+    steps.forEach((st, i) => {
       const y = y0 + 58 + i * 50;
       const col = st.done ? '#5fe08a' : st.now ? '#4fd6ff' : '#b9c6cc';
       t(st.done ? '✓' : st.now ? '›' : '·', 30, y, 36, col, 700);
@@ -168,7 +200,9 @@ export function drawWristPage(g, W, H, page, d = {}) {
       t(`${plus ? '+' : '−'}${groups(Math.abs(r.credits))}`, W - 24, y, 36, plus ? '#5fe08a' : '#ffb53d', 700, 'right');
     });
   } else if (page === 2) {
-    drawMap(g, W, H, d.map ?? {}, t);
+    // The map (map.mjs): the place's plan on foot, the system schematic in flight.
+    if (d.mapDraw) d.mapDraw(g, W, H, t, d.map ?? {});
+    else drawSpaceSchematic(g, W, H, d.map ?? {}, t);
   } else if (page === 3) {
     const c = d.cargo ?? {};
     t('Кассета', 24, y0, 34, '#7f939b');
@@ -208,54 +242,6 @@ export function drawWristPage(g, W, H, page, d = {}) {
     (s.symptoms ?? []).slice(0, 2).forEach((line, i) => t(fit(line, W - 48, 34), 24, sy + 14 + i * 46, 34, '#ffb53d', 700));
     if (!(s.symptoms ?? []).length) t('Симптомов нет', 24, sy + 14, 34, '#5fe08a');
   }
-}
-
-/** The system map: planet, its station, the moon with the belt, the belt
- * station and the settlement, and you; a schematic not to scale. */
-function drawMap(g, W, H, m, t) {
-  const top = 70, h = H - top - 8;
-  const px = 150, py = top + h * 0.62, pr = 46; // planet
-  const mx = 520, my = top + h * 0.46, mr = 30; // moon
-  // The quantum lines.
-  g.strokeStyle = '#24363e'; g.lineWidth = 3; g.setLineDash([10, 8]);
-  g.beginPath(); g.moveTo(px, py); g.lineTo(mx, my); g.stroke();
-  g.setLineDash([]);
-  // Belt ring round the moon.
-  g.strokeStyle = 'rgba(185,198,204,0.45)'; g.lineWidth = 10;
-  g.beginPath(); g.ellipse(mx, my, 118, 56, 0, 0, Math.PI * 2); g.stroke();
-  // Bodies.
-  g.fillStyle = '#2f6f8f'; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#8c9298'; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
-  const pts = {
-    city: [px, py - pr + 4], station: [px, py - pr - 52], moon_ny: [mx - mr - 14, my],
-    belt_station: [mx - 70, my + 46], settlement: [mx + 10, my + mr - 6], ambush: [mx - 160, my + 20],
-  };
-  const names = {city: 'Город', station: 'Главная ст.', belt_station: 'Поясная ст.', settlement: 'Купол'};
-  for (const [id, [x, y]] of Object.entries(pts)) {
-    if (id === 'moon_ny') continue;
-    if (id === 'ambush') {
-      if (!m.ambushKnown) continue;
-      g.strokeStyle = '#ff4b4b'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 14, 0, Math.PI * 2); g.stroke();
-      t('засада', x, y + 42, 30, '#ff4b4b', 600, 'center');
-      continue;
-    }
-    g.fillStyle = '#5fe08a'; g.fillRect(x - 7, y - 7, 14, 14);
-    const right = id === 'station' || id === 'settlement';
-    t(names[id], x + (right ? 16 : -16), y + (id === 'belt_station' ? 36 : 10), 30, '#b9c6cc', 600, right ? 'left' : 'right');
-  }
-  // You: the nearest anchor, pulled along the line in quantum travel.
-  let you = pts[m.near] ?? null;
-  if (m.travel && m.from && m.to && pts[m.from] && pts[m.to]) {
-    const a = pts[m.from], b = pts[m.to], k = m.travel;
-    you = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-  } else if (m.near === 'space' && Number.isFinite(m.k)) {
-    you = [px + (mx - px) * m.k, py + (my - py) * m.k];
-  }
-  if (you) {
-    g.fillStyle = '#4fd6ff';
-    g.beginPath(); g.moveTo(you[0], you[1] - 14); g.lineTo(you[0] + 11, you[1] + 9); g.lineTo(you[0] - 11, you[1] + 9); g.closePath(); g.fill();
-  }
-  t(m.label ?? '', 24, H - 22, 32, '#4fd6ff', 700);
 }
 
 // ---------------------------------------------------------------- menu (EX-1)
@@ -300,6 +286,12 @@ export function createMenu(settings, onChange) {
   row('Чувствительность мыши', range('sens', 0.3, 3, 0.1));
   row('Инверсия по вертикали', check('invertY'));
   row('Облегчённый режим', check('lite'));
+  row('Громкость, %', range('volume', 0, 100, 5));
+  const resetBtn = document.createElement('button');
+  resetBtn.textContent = 'Показать снова';
+  Object.assign(resetBtn.style, {font: `600 20px ${FONT}`, color: '#eef3f6', background: '#16323c', border: '1px solid #4fd6ff', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer'});
+  resetBtn.addEventListener('click', (e) => { e.preventDefault(); onChange('hints-reset'); resetBtn.textContent = 'Подсказки вернутся'; setTimeout(() => { resetBtn.textContent = 'Показать снова'; }, 2500); });
+  row('Подсказки клавиш в кабине', resetBtn);
   const info = document.createElement('div');
   Object.assign(info.style, {fontSize: '20px', color: '#b9c6cc', marginTop: '14px', lineHeight: '28px'});
   root.append(info);
@@ -313,6 +305,8 @@ export function createMenu(settings, onChange) {
     get open() { return root.style.display !== 'none'; },
     show(v) { root.style.display = v ? '' : 'none'; },
     info(text) { info.textContent = text; },
+    /** Press the «show the hints again» button (tests). */
+    resetHints() { resetBtn.click(); },
   };
 }
 

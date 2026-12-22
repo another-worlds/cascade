@@ -425,6 +425,69 @@ fn coupled_speed_limits_scm_and_nav() {
 }
 
 #[test]
+fn the_space_brake_stops_the_ship_coupled_or_decoupled() {
+    // Index 10 of the input is the space brake (Star Citizen's X): the ship
+    // comes to rest in the local frame with full thrust, whatever the keys.
+    let brake = |coupled: f64| [0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, coupled, 0.0, 0.0, 1.0];
+    for coupled in [1.0, 0.0] {
+        let mut w = world();
+        w.put_in_space([0.0, 3.0e6, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+        // NAV speed first (boost, coupled), then let go and drift decoupled.
+        run(
+            &mut w,
+            &[0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0],
+            60.0,
+            1.0 / 30.0,
+        );
+        let v0 = len(w.ship.vel);
+        assert!(v0 > 1_100.0, "NAV {v0}");
+        // Coasting decoupled keeps the speed: the brake is what stops it.
+        run(
+            &mut w,
+            &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            2.0,
+            1.0 / 30.0,
+        );
+        assert!(len(w.ship.vel) > 1_000.0, "coasting {}", len(w.ship.vel));
+        // Hold the brake with the forward key still down: 3 g on every axis
+        // takes 1 100+ m/s down in about 40 s, faster than coupled's 1.5 g retro.
+        let mut t = 0.0;
+        while len(w.ship.vel) > 0.5 && t < 60.0 {
+            w.step(&brake(coupled), 1.0 / 30.0);
+            t += 1.0 / 30.0;
+        }
+        assert!(len(w.ship.vel) <= 0.5, "still {} m/s", len(w.ship.vel));
+        assert!(t < 45.0, "braking took {t:.1} s (coupled {coupled})");
+        // Held on, it holds the ship still against gravity.
+        let p = w.ship.pos;
+        run(&mut w, &brake(coupled), 5.0, 1.0 / 30.0);
+        assert!(dist(w.ship.pos, p) < 1.0, "drift {}", dist(w.ship.pos, p));
+    }
+    // Near the city, sliding sideways at low height: the brake stops it.
+    let mut w = world();
+    run(
+        &mut w,
+        &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        6.0,
+        1.0 / 60.0,
+    );
+    run(
+        &mut w,
+        &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0],
+        6.0,
+        1.0 / 60.0,
+    );
+    assert!(len(w.ship.vel) > 60.0, "slide {}", len(w.ship.vel));
+    run(
+        &mut w,
+        &[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0],
+        8.0,
+        1.0 / 60.0,
+    );
+    assert!(len(w.ship.vel) < 0.5, "after brake {}", len(w.ship.vel));
+}
+
+#[test]
 fn a_ship_cannot_pass_through_a_station() {
     let mut w = world();
     let st = w.places.get("station").unwrap().frame.clone();

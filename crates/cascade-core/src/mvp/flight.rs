@@ -12,6 +12,14 @@
 //! more than 5 km of ground under the ship. Gravity and drag are held off
 //! automatically in coupled flight while the thrusters can.
 //!
+//! The space brake, separate from coupled and decoupled flight (Star
+//! Citizen's spacebrake, decided as SC, 2026-12-22): while it is held the
+//! translation keys are ignored and every thruster, at the main engine's
+//! acceleration on every axis, works to bring the ship to rest in the frame of
+//! the body and places around it (all fixed in the system frame), holding off
+//! gravity as it does. It works the same coupled or decoupled; rotation stays
+//! with the pilot.
+//!
 //! Ship-local frame: −Z forward (nose at z = −9), +X starboard, +Y up,
 //! origin at the hull centre, landing gear bottom at y = −3.5.
 use super::World;
@@ -57,6 +65,9 @@ pub const RATE_PITCH_YAW: f64 = 60.0 * std::f64::consts::PI / 180.0;
 pub const RATE_ROLL: f64 = 90.0 * std::f64::consts::PI / 180.0;
 /// Time constants of the coupled velocity hold and of rotation smoothing, s.
 pub const TAU_V: f64 = 0.35;
+/// Time constant of the space brake's velocity hold, s (it saturates the
+/// thrusters until the last metres per second).
+pub const TAU_BRAKE: f64 = 0.2;
 pub const TAU_W: f64 = 0.12;
 /// Drag: deceleration = K·ρ(h)·|v|·v with ρ falling by e every 8 km.
 pub const DRAG_K: f64 = 1.0e-4;
@@ -161,11 +172,13 @@ pub struct Input {
     pub limit: f64,
     /// The mining laser's power, 0..1.
     pub laser: f64,
+    /// The space brake is held: stop in the local frame with full thrust.
+    pub brake: bool,
 }
 
 impl Input {
     /// From the array `[tx, ty, tz, pitch, yaw, roll, boost, coupled, limit,
-    /// laser]`; missing values are 0 (coupled is 1 when missing).
+    /// laser, brake]`; missing values are 0 (coupled is 1 when missing).
     pub fn from_slice(a: &[f64]) -> Input {
         let g = |i: usize| a.get(i).copied().unwrap_or(0.0);
         let c = |x: f64| {
@@ -182,6 +195,7 @@ impl Input {
             coupled: a.get(7).is_none_or(|&x| x > 0.5),
             limit: g(8).max(0.0),
             laser: g(9).clamp(0.0, 1.0),
+            brake: g(10) > 0.5,
         }
     }
 }
@@ -437,7 +451,15 @@ impl World {
         let v_loc = s.q.unrotate(s.vel);
         let f = s.thrust_factor();
         let (main, side) = (A_MAIN * f, A_SIDE * f);
-        let mut a_thr = if input.coupled {
+        // The space brake: every axis at the main engine's acceleration.
+        let (side, retro) = if input.brake {
+            (main, main)
+        } else {
+            (side, side)
+        };
+        let mut a_thr = if input.brake {
+            sub(scale(v_loc, -1.0 / TAU_BRAKE), ext)
+        } else if input.coupled {
             let t = input.thrust;
             let mut vd = [
                 t[0] * other_max,
@@ -463,7 +485,7 @@ impl World {
         };
         a_thr[0] = a_thr[0].clamp(-side, side);
         a_thr[1] = a_thr[1].clamp(-side, side);
-        a_thr[2] = a_thr[2].clamp(-main, side);
+        a_thr[2] = a_thr[2].clamp(-main, retro);
         let a = add(s.q.rotate(a_thr), add(g, dr));
         s.vel = mad(s.vel, a, h);
         let pos0 = s.pos;

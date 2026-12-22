@@ -135,7 +135,8 @@ export function drawPage(ctx, w, h, title, body, {index = 0, count = 1, alert = 
  * Left MFD «Корабль».
  * data: {mode: 'SCM'|'NAV'|'QT'|'ПАРК', speed (m/s), altitude (m, null in
  * space), power 0..1, fuel 0..1, qtFuel 0..1, wear: [{name, value 0..1}],
- * gear: bool (down), alarm: string|null}
+ * gear: bool (down), alarm: string|null, coupled: bool (false shows СВОБ),
+ * brake: bool (the space brake held: a lit ТОРМОЗ badge)}
  */
 export function drawShipStatus(ctx, w, h, d = {}) {
   drawPage(ctx, w, h, 'КОРАБЛЬ', (c) => {
@@ -143,6 +144,17 @@ export function drawShipStatus(ctx, w, h, d = {}) {
     const modeColor = d.mode === 'QT' ? COL.magenta : COL.green;
     text(c, d.mode ?? 'SCM', 16, 44, {size: SIZE.big, color: modeColor, weight: 700});
     text(c, `${groups(d.speed ?? 0)} м/с`, MFD_W - 16, 44, {size: SIZE.big, align: 'right', weight: 700});
+    // Flight assist between them (SC): the space brake (X) as a lit badge,
+    // otherwise decoupled flight (C) in amber; coupled shows nothing extra.
+    if (d.brake) {
+      c.fillStyle = COL.amber;
+      c.fillRect(132, 10, 150, 44);
+      text(c, 'ТОРМОЗ', 207, 44, {size: SIZE.small, color: COL.bg, align: 'center', weight: 800});
+    } else if (d.coupled === false) {
+      c.strokeStyle = COL.amber; c.lineWidth = 3;
+      c.strokeRect(134, 12, 146, 40);
+      text(c, 'СВОБ', 207, 44, {size: SIZE.small, color: COL.amber, align: 'center', weight: 700});
+    }
     // Row 2: altitude and gear.
     const alt = d.altitude == null ? 'космос' : `выс ${fmtDist(d.altitude)}`;
     text(c, alt, 16, 88, {size: SIZE.text});

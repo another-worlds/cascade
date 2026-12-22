@@ -18,6 +18,7 @@
 //! | 7 | coupled, 0 or 1 (1 when missing) |
 //! | 8 | the pilot's speed limit, m/s (0: none) |
 //! | 9 | mining laser power, 0..1 (optional) |
+//! | 10 | space brake held, 0 or 1 (optional): rest in the local frame with full thrust, coupled or decoupled |
 //!
 //! `dt` is the frame's real time in seconds (at most 1 s is used per call);
 //! world time moves by the same amount and the core substeps internally.

@@ -296,9 +296,30 @@ async function loadCrates(contract, liftEdge, cells, viaToStern = []) {
 
 phase('freight', async () => {
   await shot('city-start');
+  // The wristband's map (Alex, 2026-12-22): Tab, page 3, the wheel to
+  // «Контракты», E — the guide signs point there; walking up clears it.
+  const map = await ev(() => {
+    const m = __mvp;
+    m.input({Tab: true}); m.input({Tab: false});
+    m.input({Digit3: true}); m.input({Digit3: false});
+    m.advance(0.3);
+    let n = 0;
+    while (m.nav.st.list[m.nav.st.sel]?.id !== 'city_contracts' && n++ < 30) m.wheel(1);
+    m.input({KeyE: true}); m.input({KeyE: false});
+    m.advance(0.3);
+    const r = {target: m.nav.target?.id ?? null, signs: m.nav.signs().map((x) => x.text)};
+    m.input({Tab: true}); m.input({Tab: false});
+    m.advance(0.6);
+    return r;
+  });
+  log('map-target', map);
+  if (map.target !== 'city_contracts' || !map.signs.some((t) => t.includes('Контракты'))) fail('map', JSON.stringify(map));
   // To the contract board along the embankment (the stage 1 path), then close to its screen.
   await step('walk-to-board', 'walk', [[[-2, 0, -92], [-30, 0, -92], [-57.75, 0, -64.6]], {tol: 0.3}]);
   await step('stand-at-board', 'toTerminal', ['city_contracts', 0.9]);
+  const arrived = await ev(() => ({target: __mvp.nav.target?.id ?? null, signs: __mvp.nav.signs().length}));
+  report.checks.map = {...map, arrived_clears: arrived.target === null && arrived.signs === 0};
+  log('map-arrived', arrived);
   const rows = await bot('rows', 'city_contracts');
   log('board-rows', {rows});
   await step('open-contract', 'clickRow', ['city_contracts', '→ Главная станция']);
@@ -644,6 +665,7 @@ try {
       body1: c.body1 === 0,
       world2: c.world2Body === 0 && c.world2Ship === 0,
       no_warps: c.warps === (opt.from ? 1 : 0),
+      map_target_guides: opt.from ? true : report.checks.map?.target === 'city_contracts' && report.checks.map.arrived_clears === true,
     };
   } catch (e) { report.errors.push({final: String(e)}); }
   report.wall_s = +((Date.now() - t0) / 1000).toFixed(1);

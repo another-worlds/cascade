@@ -605,7 +605,7 @@ function buildCity(rng) {
     {kind: 'promenade', rect: [tipX, -100, SX1, -86]},
     {kind: 'promenade', rect: [tipX, 86, SX1, 100]},
     {kind: 'cranes', list: cranes},
-    {kind: 'sign', pos: [hab.x0 - 0.15, Y + 3.4, door + 7], facing: [-1, 0, 0], text: 'Жилой блок 1', w: 5, h: 1.1},
+    {kind: 'sign', pos: [hab.x0 - 0.15, Y + 4.4, door + 7], facing: [-1, 0, 0], text: 'Жилой блок 1', w: 5, h: 1.1},
     {kind: 'waysign', pos: [-3, Y + 2.4, -74], facing: [1, 0, 0], stand: true, lines: [['↖', 'Площадка 1 · 170 м'], ['↑', 'Контракты · 80 м'], ['←', 'Ангары А1 А2']]},
   );
   console.error(`city: tip ${tipX}, ${quays.length} quays, ${blocks.length} blocks, ${nBuild} buildings, ${P.solids.length} solids`);

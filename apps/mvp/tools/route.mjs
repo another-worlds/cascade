@@ -137,6 +137,23 @@ phase('take-off', async () => {
     const f = __mvp.game.g.frames.city;
     __mvp.autopilot.fly(f.toSys([1500, 2000, 400]), {face: f.dirToSys([-1, 0, -0.2]), up: f.dirToSys([0, 1, 0]), speed: 150, tol: 30, stopSpeed: 8, strafe: true});
   }, 160);
+  // The new flight keys as a player presses them (Alex, 2026-12-22, as SC):
+  // V — down (not Ctrl: Ctrl+W closes the tab), X — the space brake.
+  const keys = await ev(() => {
+    const m = __mvp, g = m.game.g;
+    m.autopilot.stop(); g.flight.fill(0); g.flight[7] = 1;
+    const h0 = m.game.ship.altitude;
+    m.input({KeyV: true}); m.advance(1.5); m.input({KeyV: false});
+    const h1 = m.game.ship.altitude;
+    m.input({KeyD: true, ShiftLeft: true}); m.advance(3); m.input({KeyD: false, ShiftLeft: false});
+    const v0 = m.game.ship.speed;
+    m.input({KeyX: true}); m.advance(3); const v1 = m.game.ship.speed; const badge = g.flight[10]; m.input({KeyX: false});
+    m.advance(0.3);
+    return {down_m: +(h0 - h1).toFixed(1), slide_mps: +v0.toFixed(1), after_brake_mps: +v1.toFixed(2), brake_input: badge};
+  });
+  log('keys-down-brake', keys);
+  report.checks.keys_down_brake = keys;
+  if (!(keys.down_m > 5 && keys.slide_mps > 30 && keys.after_brake_mps < 1)) fail('keys', JSON.stringify(keys));
   await task('look-at-fork', () => {
     const f = __mvp.game.g.frames.city;
     const S = __mvp.game.ship;
@@ -357,6 +374,7 @@ try {
       moon_A_G_in_10_20s: !!m && m.A_G >= 10 && m.A_G <= 20,
       mark_survives: report.checks.mark_survives === true,
       no_warps: st.warps === 0,
+      keys_down_v_brake_x: !!report.checks.keys_down_brake && report.checks.keys_down_brake.after_brake_mps < 1 && report.checks.keys_down_brake.down_m > 5,
     };
   } catch (e) { report.errors.push({final: String(e)}); }
   report.wall_s = +((Date.now() - t0) / 1000).toFixed(1);

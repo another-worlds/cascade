@@ -16,6 +16,7 @@ const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'belt_s
 
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;
+  const extras = {nav: null};
   const order = placeOrder(places);
   const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
   const ship = view.ship;
@@ -45,7 +46,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     rateCmd: [0, 0], coupled: true,
     stairTarget: 1, gearTarget: 1, gearAuto: true,
     qtMode: false, dests: [], sel: -1, selInfo: null, bHeld: 0, bFired: false, lastReason: null,
-    flight: new Float64Array(10),
+    flight: new Float64Array(11),
     t: 0, frameNo: 0, warps: 0,
     lastEye: null, lastShipPos: S.pos.slice(), lastShipSpeed: 0,
     checks: {frames: 0, body1: 0, body1Max: 0, world2Body: 0, world2Ship: 0, worstBody: 0, worstShip: 0, refusedAfterExit: 0, log: []},
@@ -203,6 +204,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     g.seated = false;
     g.qtMode = false;
     for (let i = 0; i < 7; i++) g.flight[i] = 0;
+    g.flight[10] = 0;
     return true;
   }
   function stepAnim(dt) {
@@ -274,11 +276,15 @@ export function createGame({core, places, view, devices, settings, params}) {
     const free = k.has('KeyZ') || k.has('AltLeft');
     const ax = (a, b) => (k.has(a) ? 1 : 0) - (k.has(b) ? 1 : 0);
     f[0] = ax('KeyD', 'KeyA');
-    f[1] = (k.has('Space') ? 1 : 0) - (k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyX') ? 1 : 0);
+    // Up Space, down V (Star Citizen's Left Ctrl would make Ctrl+W, which
+    // closes the browser tab; X is the space brake, C coupled/decoupled).
+    f[1] = (k.has('Space') ? 1 : 0) - (k.has('KeyV') ? 1 : 0);
     f[2] = ax('KeyS', 'KeyW');
     f[5] = ax('KeyE', 'KeyQ');
     f[6] = k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0;
     f[7] = g.coupled ? 1 : 0;
+    // The space brake (SC's X): held, the core stops the ship in the local frame.
+    f[10] = k.has('KeyX') ? 1 : 0;
     const sens = settings.sens ?? 1;
     const inv = settings.invertY ? -1 : 1;
     if (free) {
@@ -314,13 +320,14 @@ export function createGame({core, places, view, devices, settings, params}) {
     // Inputs: the pilot's, or nobody at the controls (the ship holds).
     const auto = ext.autopilot;
     if (g.seated && !g.anim) {
-      if (auto?.flight) { for (let i = 0; i < 9; i++) g.flight[i] = auto.flight[i] ?? g.flight[i]; }
+      if (auto?.flight) { for (let i = 0; i < 9; i++) g.flight[i] = auto.flight[i] ?? g.flight[i]; g.flight[10] = auto.flight[10] ?? 0; }
       else if (!g.menuOpen) pilotInput(dt);
-      else for (let i = 0; i < 7; i++) g.flight[i] = 0;
+      else { for (let i = 0; i < 7; i++) g.flight[i] = 0; g.flight[10] = 0; }
       // No take-off with the stair down.
       if (S.mode === MODE.landed && ship.state.stair > 0.01) g.flight[1] = Math.min(0, g.flight[1]);
     } else {
       for (let i = 0; i < 7; i++) g.flight[i] = 0;
+      g.flight[10] = 0;
     }
     g.mouse.dx = 0; g.mouse.dy = 0;
 
@@ -440,11 +447,15 @@ export function createGame({core, places, view, devices, settings, params}) {
         a = d ? `Квант: ${d.name} · ${fmtDist(dist(d.pos, s.pos))}` : 'Квант: выберите цель колесом мыши';
         b = g.lastReason ? g.lastReason : d ? 'удерживайте B — прыжок' : '';
       } else if (s.mode === MODE.landed && ship.state.stair > 0.01) { a = 'Трап поднимается'; }
-      else if (g.t < g.seatHintUntil) { a = 'W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз'; b = 'B — квант · M — добыча · Y — встать · Z — осмотреться'; }
     } else if (g.t < g.hintUntil && g.movedSinceStart < 25) {
       a = 'WASD — идти · мышь — смотреть · E — действовать';
       b = '1 — мультитул · Tab — браслет · Esc — меню';
     }
+    // When stuck on foot: one line toward the wristband (hints.mjs); a map
+    // target: the arrow from the eyes (nav.mjs), on a free line.
+    if (g.nudge && !g.seated) { if (!a) a = g.nudge; else b = g.nudge; }
+    const nl = extras.nav?.visorLine();
+    if (nl && !g.awaitClick) { if (!a) a = nl; else if (!b) b = nl; }
     devices.visor.set(a, b);
     const inSeat = g.seated || g.anim?.kind === 'sit';
     devices.visor.seated(inSeat);
@@ -485,7 +496,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (mfdClock > 0 && !force) return;
     mfdClock = 0.25;
     const scr = ship.screens;
-    scr.left.show({...shipPage(s, g.gearTarget > 0.5, s.nav), ...(wm?.left ?? {})});
+    scr.left.show({...shipPage(s, g.gearTarget > 0.5, s.nav), coupled: g.coupled, brake: g.seated && g.flight[10] > 0.5 && s.mode !== MODE.landed, ...(wm?.left ?? {})});
     for (const x of g.dests) x.distance = dist(x.pos, s.pos);
     const rp = routePage(g.dests, g.dests[g.sel]?.id, s, g.lastReason, g.qtMode);
     rp.armed = g.qtMode || s.mode === MODE.spool || s.mode === MODE.calib;
@@ -500,7 +511,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     scr.buttons_right?.light([...(rp.armed ? ['КВТ'] : []), 'РАД', ...(wm?.lit ?? [])]);
     // Wristband.
     if (devices.wrist.open || force) {
-      devices.wrist.draw({clock: fmtTime(s.t), ...(work ? work.wrist() : {money: JSON.parse(core.state()).wallet})});
+      const nav = extras.nav;
+      devices.wrist.draw({clock: fmtTime(s.t), ...(work ? work.wrist() : {money: JSON.parse(core.state()).wallet}), mapDraw: nav ? (c, W, H, t, m) => nav.drawMap(c, W, H, t, m) : null});
     }
   }
 
@@ -555,6 +567,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     toggleCoupled() { g.coupled = !g.coupled; toast(g.coupled ? 'Связанный полёт' : 'Свободный полёт (без связи)'); },
     onSat() { g.seatHintUntil = g.t + 12; },
     setWork(w) { work = w; },
+    setNav(n) { extras.nav = n; },
   };
   return api;
 }

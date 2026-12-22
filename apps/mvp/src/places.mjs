@@ -489,8 +489,9 @@ export function buildPlace(placeId, data) {
   const group = new THREE.Group();
   group.name = `place:${placeId}`;
   const colliders = [];
-  const anchors = {terminals: [], pads: []};
+  const anchors = {terminals: [], pads: [], waysigns: []};
   const animated = [];
+  const kiosks = [];
   const batch = new Batch();
   const detail = new THREE.Group(); // small things hidden from far away
   detail.name = 'detail';
@@ -645,7 +646,9 @@ export function buildPlace(placeId, data) {
       const cpos = [t.pos[0] + f[0] * (extF + 0.7) + side[0] * (extS - 0.4), y, t.pos[2] + f[2] * (extF + 0.7) + side[1] * (extS - 0.4)];
       const screen = consoleAt(detail, detailBatch, t, [cpos[0], y + 1.25, cpos[2]], yaw, false);
       colliders.push({type: 'box', min: [cpos[0] - 0.35, y, cpos[2] - 0.35], max: [cpos[0] + 0.35, y + 1.2, cpos[2] + 0.35], id: t.id + '_post'});
-      anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), platform: [pw, pd], screen});
+      const kiosk = kioskAt(detail, colliders, t, {pos: [cpos[0], y + 1.25, cpos[2]], floor: y, f, onWall: false});
+      kiosks.push(kiosk);
+      anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), platform: [pw, pd], screen, kiosk});
       continue;
     }
     // Wall-mounted if a solid stands right behind the screen.
@@ -656,9 +659,13 @@ export function buildPlace(placeId, data) {
       const p = [t.pos[0] - f[0] * 0.25, t.pos[2] - f[2] * 0.25];
       colliders.push({type: 'box', min: [p[0] - 0.4, t.pos[1] - 1.3, p[1] - 0.4], max: [p[0] + 0.4, t.pos[1] - 0.1, p[1] + 0.4], id: t.id + '_console'});
     }
-    anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), screen});
-    // A pictogram above wall terminals, readable down a corridor.
-    if (onWall) detail.add(wallDecal(signIconTexture(t.kind), [t.pos[0], t.pos[1] + 1.15, t.pos[2]], f, 0.7, 0.7));
+    // The kiosk round the screen: housing, lamp hood, a lit name sign on top
+    // (on a big board kiosk the sign stands on the board's roof).
+    const wallSolid = onWall ? (place.solids ?? []).find((so) => behind.every((v, i) => v >= so.min[i] - 0.01 && v <= so.max[i] + 0.01)) : null;
+    const floorY = Math.floor(t.pos[1] - 1.0 + 1e-6);
+    const kiosk = kioskAt(detail, colliders, t, {pos: t.pos, floor: floorY, f, onWall, boardTop: wallSolid?.kind === 'kiosk' ? wallSolid.max[1] : null});
+    kiosks.push(kiosk);
+    anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), screen, kiosk});
   }
 
   // --- place-specific: the city's quays, lamps, trees; station lights; dome ---
@@ -688,6 +695,7 @@ export function buildPlace(placeId, data) {
       const w = 2.4, h = 0.3 * rows;
       const sign = wallDecal(tex, d.pos, d.facing, w, h, {emissive: new THREE.Color(0xffffff), emissiveMap: tex, emissiveIntensity: 0.35, side: THREE.DoubleSide});
       detail.add(sign);
+      anchors.waysigns.push(waysignTarget(detail, d, w, h));
       if (d.hang || d.stand) {
         // A free sign: a graphite board with the face on it, on rods from the ceiling or on two posts.
         const back = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.06), std('graphite', C.graphite, 0.45, 0.4));
@@ -737,12 +745,22 @@ export function buildPlace(placeId, data) {
 
   // A few real lights near the walk, everything else glows by itself.
   addLocalLights(placeId, place, group);
+  // One soft light that follows the kiosk nearest the eyes (a fixed count of
+  // lights, so no shader is rebuilt while walking).
+  const kioskLight = new THREE.PointLight(0xe6f4ff, 0, 7, 2);
+  kioskLight.name = 'kiosk-light';
+  group.add(kioskLight);
 
   let t = 0;
   const update = (dt, cameraLocal) => {
     t += dt;
     placeUniforms.uTime.value = t;
     for (const a of animated) a(t);
+    if (cameraLocal) {
+      let best = null, bd = 30;
+      for (const k of kiosks) { const d = Math.hypot(k.light[0] - cameraLocal[0], k.light[1] - cameraLocal[1], k.light[2] - cameraLocal[2]); if (d < bd) { bd = d; best = k; } }
+      if (best) { kioskLight.position.set(...best.light); kioskLight.intensity = 7; } else kioskLight.intensity = 0;
+    }
     if (cameraLocal) {
       const d = Math.hypot(cameraLocal[0], cameraLocal[1], cameraLocal[2]);
       detail.visible = d < (placeId === 'city' ? 2500 : 3000);
@@ -762,12 +780,146 @@ export const buildStation = (layout) => buildPlace('station', layout);
 export const buildBeltStation = (layout) => buildPlace('belt_station', layout);
 export const buildSettlement = (layout) => buildPlace('settlement', layout);
 
-function signIconTexture(kind) {
-  return cached('tex:icon:' + kind, () => canvasTexture(128, 128, (g) => {
-    g.fillStyle = kind === 'cargo' ? '#f2c230' : '#1d2024';
-    g.beginPath(); g.roundRect(4, 4, 120, 120, 18); g.fill();
-    icon(g, kind, 64, 64, 80, kind === 'cargo' ? '#1d2024' : '#f4f6f8');
-  }));
+// ---------- the waysigns lead to the map's target (Alex, 2026-12-22) ----------
+
+/** The arrow a reader facing a sign sees toward `v` (place x, z from the sign). */
+export function signArrow(facing, v) {
+  const fwd = [-facing[0], -facing[2]], right = [-fwd[1], fwd[0]];
+  const a = Math.atan2(v[0] * right[0] + v[1] * right[1], v[0] * fwd[0] + v[1] * fwd[1]);
+  return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+}
+
+/**
+ * A row for the target picked on the wristband's map: a cyan plate on the
+ * sign (above it, or below a hanging one) with the arrow from this sign, the
+ * target's name and its distance. Hidden while there is no target.
+ */
+function waysignTarget(group, d, w, h) {
+  const W = 1024, H = 128;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const ph = 0.3;
+  const y = d.hang ? d.pos[1] - h / 2 - ph / 2 - 0.04 : d.pos[1] + h / 2 + ph / 2 + 0.04;
+  const mesh = wallDecal(tex, [d.pos[0], y, d.pos[2]], d.facing, w, ph, {emissive: new THREE.Color(0xffffff), emissiveMap: tex, emissiveIntensity: 0.45, roughness: 0.9, side: THREE.DoubleSide, transparent: false});
+  mesh.visible = false;
+  mesh.name = 'waysign-target';
+  group.add(mesh);
+  let shown = '';
+  return {
+    pos: d.pos.slice(), facing: d.facing.slice(), mesh, canvas: cv,
+    get text() { return mesh.visible ? shown : ''; },
+    /** Point at a target {name, pos} in the place frame, or hide (null). */
+    set(target) {
+      if (!target) { mesh.visible = false; shown = ''; return; }
+      const v = [target.pos[0] - d.pos[0], target.pos[2] - d.pos[2]];
+      const dist = Math.hypot(v[0], v[1]);
+      const arrow = dist < 3 ? '●' : signArrow(d.facing, v);
+      const text = `${target.name} · ${Math.round(dist)} м`;
+      if (`${arrow}${text}` === shown) { mesh.visible = true; return; }
+      shown = `${arrow}${text}`;
+      g.fillStyle = '#04161d'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#4fd6ff'; g.fillRect(0, 0, 10, H);
+      g.textBaseline = 'middle';
+      g.fillStyle = '#4fd6ff'; g.font = `700 84px ${FONT}`; g.fillText(arrow, 36, 64);
+      g.fillStyle = '#eaf9ff'; g.font = `600 66px ${FONT}`;
+      let tx = text;
+      while (tx.length > 2 && g.measureText(tx).width > W - 170) tx = tx.slice(0, -2) + '…';
+      g.fillText(tx, 150, 66);
+      tex.needsUpdate = true;
+      mesh.visible = true;
+    },
+  };
+}
+
+// ---------- kiosks: terminals you find from across a hall (Alex, 2026-12-22) ----------
+
+/** Kiosk height, m; the name on its sign: letters of SIGN_EM m (18.6 px at 25 m on a 1080-line frame at 75°). */
+export const KIOSK_H = 2.2;
+export const SIGN_EM = 0.66;
+export const SIGN_H = 0.86;
+const SIGN_FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
+const SIGN_NAME = {...KIND_RU, cargo: 'Груз', repair: 'Ремонт', rent: 'Аренда'};
+
+/** The lit header sign of a kiosk kind: a canvas texture and its width in metres. */
+function headerSign(kind) {
+  return cached('tex:header:' + kind, () => {
+    const H = 256, pxm = H / SIGN_H;
+    const name = SIGN_NAME[kind] ?? kind;
+    const probe = document.createElement('canvas').getContext('2d');
+    probe.font = `700 ${Math.round(SIGN_EM * pxm)}px ${SIGN_FONT}`;
+    const tw = probe.measureText(name).width;
+    const W = Math.ceil(36 + H * 0.82 + 30 + tw + 46);
+    const accent = kind === 'cargo' ? '#f2c230' : '#e8752a';
+    const tex = canvasTexture(W, H, (g) => {
+      g.fillStyle = '#15191d'; g.fillRect(0, 0, W, H);
+      g.fillStyle = accent; g.fillRect(0, H - 14, W, 14);
+      const s = H * 0.72;
+      g.fillStyle = accent;
+      g.beginPath(); g.roundRect(30, (H - 14 - s) / 2, s, s, 22); g.fill();
+      icon(g, kind, 30 + s / 2, (H - 14) / 2, s * 0.78, '#15191d');
+      g.fillStyle = '#f4f6f8';
+      g.font = `700 ${Math.round(SIGN_EM * pxm)}px ${SIGN_FONT}`;
+      g.textBaseline = 'middle';
+      g.fillText(name, 30 + s + 34, (H - 14) / 2 + 6);
+    });
+    return {tex, w: W / pxm, name};
+  });
+}
+
+/**
+ * A kiosk round a terminal's screen: a graphite housing 2.2 m tall behind the
+ * screen (on a wall it stands against the wall), glowing side strips in the
+ * accent colour, a lamp hood over the screen with a lit underside, and the
+ * lit name sign with the kind's pictogram on top. `boardTop`: the terminal
+ * stands at a big board kiosk already; the sign goes on its roof. Returns
+ * {light (the lamp's point, place frame), sign: {center, w, h, facing}}.
+ */
+function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = null}) {
+  const yaw = Math.atan2(f[0], f[2]);
+  const holder = new THREE.Group();
+  holder.position.set(pos[0], floor, pos[2]);
+  holder.rotation.y = yaw;
+  holder.name = `kiosk:${t.id}`;
+  const accent = glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3);
+  const graphite = std('graphite', C.graphite, 0.45, 0.4);
+  const warm = std('warm', C.warm, 0.35, 0.8);
+  // Local frame: +z toward the reader, the screen at (0, pos.y − floor, 0).
+  const back = onWall ? -0.5 : -0.62, front = onWall ? -0.045 : -0.27;
+  const box = (mat, c, sz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...sz), mat); m.position.set(...c); holder.add(m); return m; };
+  const local = [];
+  if (boardTop == null) {
+    box(graphite, [0, KIOSK_H / 2, (front + back) / 2], [1.1, KIOSK_H, front - back]);
+    local.push([[-0.55, 0, back], [0.55, KIOSK_H, front]]);
+    for (const sx of [-1, 1]) box(accent, [sx * 0.565, KIOSK_H / 2 + 0.05, front - 0.02], [0.03, KIOSK_H - 0.4, 0.04]);
+    // The hood over the screen, its underside a lamp.
+    box(warm, [0, KIOSK_H + 0.04, front + 0.14 - 0.1], [1.22, 0.08, 0.38]);
+    box(glow('kiosk-lamp', C.lampCold, 2.6), [0, KIOSK_H - 0.005, front + 0.1], [1.0, 0.015, 0.2]);
+  }
+  const sign = headerSign(t.kind);
+  const base = boardTop != null ? boardTop - floor + 0.1 : KIOSK_H + 0.14;
+  const sw = sign.w, sh = SIGN_H;
+  box(graphite, [0, base + sh / 2, front - 0.03], [sw + 0.1, sh + 0.1, 0.05]);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), cached('mat:header:' + t.kind, () => new THREE.MeshStandardMaterial({map: sign.tex, emissive: 0xffffff, emissiveMap: sign.tex, emissiveIntensity: 0.95, roughness: 0.5, metalness: 0})));
+  face.position.set(0, base + sh / 2, front + 0.0);
+  face.name = `kiosk-sign:${t.id}`;
+  holder.add(face);
+  if (boardTop != null) {
+    // A lamp bar along the sign's top edge.
+    box(glow('kiosk-lamp', C.lampCold, 2.6), [0, base + sh + 0.08, front + 0.02], [Math.min(sw, 1.6), 0.04, 0.06]);
+  }
+  group.add(holder);
+  // Colliders (axis-aligned in the place frame; the facings are axis-aligned).
+  const toPlace = ([x, y, z]) => [pos[0] + x * Math.cos(yaw) + z * Math.sin(yaw), floor + y, pos[2] - x * Math.sin(yaw) + z * Math.cos(yaw)];
+  for (const [a, b] of local) {
+    const ps = [toPlace(a), toPlace([b[0], a[1], a[2]]), toPlace([a[0], a[1], b[2]]), toPlace(b)];
+    colliders.push({type: 'box', min: [Math.min(...ps.map((p) => p[0])), floor, Math.min(...ps.map((p) => p[2]))], max: [Math.max(...ps.map((p) => p[0])), floor + KIOSK_H, Math.max(...ps.map((p) => p[2]))], id: t.id + '_kiosk'});
+  }
+  const light = toPlace([0, boardTop != null ? base + sh + 0.3 : KIOSK_H - 0.25, front + 0.95]);
+  return {light, sign: {center: toPlace([0, base + sh / 2, front]), w: sw, h: sh, em: SIGN_EM, facing: f.slice(), name: sign.name}};
 }
 
 /** A console: a slim graphite pedestal with a tilted screen, or a framed screen on a wall. Returns the screen's anchor. */

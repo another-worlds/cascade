@@ -14,6 +14,9 @@ import {createAutopilot} from './game/autopilot.mjs';
 import {createVisor, createWristband, createMenu} from './devices.mjs';
 import {createWork} from './work/index.mjs';
 import {createDebug} from './debug.mjs';
+import {createHints} from './hints.mjs';
+import {createNav} from './nav.mjs';
+import {createSound} from './sound.mjs';
 import {sub, norm, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -36,7 +39,7 @@ status.remove();
 // ---- settings (kept between visits)
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('cascade-mvp-settings') ?? '{}'); } catch { saved = {}; }
-const settings = Object.assign({fov: 75, sens: 1, invertY: false, lite: false}, FIXED ? {} : saved);
+const settings = Object.assign({fov: 75, sens: 1, invertY: false, lite: false, volume: 60}, FIXED ? {} : saved);
 if (params.get('lite') === '1') settings.lite = true;
 if (params.get('fov')) settings.fov = Number(params.get('fov'));
 
@@ -53,8 +56,16 @@ const work = createWork({core, game, view, devices});
 game.setWork(work);
 g.awaitClick = !FIXED;
 addStairPanels(view.ship);
+// Help, the map and sound (Alex, 2026-12-22): context keys in the cockpit and
+// the wristband nudge when stuck (hints.mjs), the place map with targets for
+// the guide signs (nav.mjs, map.mjs), the terminals' hum (sound.mjs).
+const hints = createHints({game, work, view, devices, persist: !FIXED});
+const nav = createNav({game, view, places, devices});
+game.setNav(nav);
+const sound = createSound(settings);
 
 const menu = createMenu(settings, (key) => {
+  if (key === 'hints-reset') { hints.reset(); return; }
   try { localStorage.setItem('cascade-mvp-settings', JSON.stringify(settings)); } catch { /* private mode */ }
   if (key === 'fov') view.setFov(settings.fov);
   if (key === 'lite') view.setLite(settings.lite);
@@ -89,7 +100,7 @@ function debugStart(name) {
 const canvas = view.renderer.domElement;
 let locked = false;
 let started = false;
-canvas.addEventListener('click', () => { if (!locked) canvas.requestPointerLock?.(); });
+canvas.addEventListener('click', () => { if (!locked) canvas.requestPointerLock?.(); if (!FIXED) sound.start(); });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) { started = true; g.awaitClick = false; g.hintUntil = g.t + 25; }
@@ -105,13 +116,18 @@ addEventListener('mousedown', (e) => {
 });
 addEventListener('mouseup', (e) => { const code = `Mouse${e.button}`; g.keys.delete(code); work.release(code); });
 addEventListener('contextmenu', (e) => { if (locked) e.preventDefault(); });
-function wheel(d) { if (!work.wheel(d)) game.cycle(d); }
+function wheel(d) {
+  hints.activity();
+  hints.used('Wheel');
+  if (nav.wheel(d)) return;
+  if (!work.wheel(d)) game.cycle(d);
+}
 addEventListener('keydown', (e) => {
   if (!locked) {
     if (debug?.ui.open && debug.ui.key(e.code)) e.preventDefault();
     return;
   }
-  if (['Tab', 'Space', 'ControlLeft', 'ControlRight', 'AltLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA', 'KeyF', 'ArrowUp', 'ArrowDown', 'Enter'].includes(e.code)) e.preventDefault();
+  if (['Tab', 'Space', 'AltLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA', 'KeyF', 'KeyV', 'KeyX', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   g.keys.add(e.code);
   onPress(e.code);
@@ -122,11 +138,15 @@ addEventListener('keyup', (e) => {
   work.release(e.code);
 });
 addEventListener('blur', () => g.keys.clear());
-// Ctrl (down) with W (forward) is Ctrl+W, which closes a tab: ask first once the game is on.
+// Ctrl+W closes a tab (down is on V now, not Ctrl, but a stray Ctrl+W still asks first once the game is on).
 addEventListener('beforeunload', (e) => { if (started && !FIXED) { e.preventDefault(); e.returnValue = ''; } });
 
 function onPress(code) {
+  hints.activity();
+  hints.used(code);
   if (code === 'Tab') { wrist.toggle(); game.updateDevices(0, true); return; }
+  // The wristband's map page takes ↑ ↓, E, Enter and the left button (nav.mjs).
+  if (nav.press(code)) return;
   if (!g.seated) {
     if (code === 'KeyE' && game.act()) return;
     work.press(code);
@@ -152,6 +172,9 @@ function frame(dt, {render = true} = {}) {
   const auto = autopilot.tick(dt) ?? {};
   game.step(dt, {walk: auto.walk, autopilot: auto.flight ? {flight: auto.flight} : null});
   work.step(dt);
+  nav.step();
+  hints.step(dt);
+  sound.update(nearestTerminal(), dt);
   // Hold the right mouse button on foot: a narrower field of view (BODY-3: closer to a screen is a narrower view, not a moved camera).
   const fovWant = g.keys.has('Mouse2') && !(g.seated && work.mining.M.on) ? Math.min(40, settings.fov) : settings.fov;
   if (Math.abs(view.camera.fov - fovWant) > 0.05) view.setFov(view.camera.fov + (fovWant - view.camera.fov) * Math.min(1, dt * 10));
@@ -159,6 +182,18 @@ function frame(dt, {render = true} = {}) {
   lastSeated = g.seated;
   if (render) draw(dt);
   else { game.updateDevices(dt); wrist.update(game.camera().q, dt); work.animate(dt); }
+}
+/** Metres from the eyes to the nearest terminal screen of the place the body stands in. */
+function nearestTerminal() {
+  const f = g.frame;
+  if (f.kind !== 'place' || g.seated) return Infinity;
+  const eye = game.eyeLocal();
+  let best = Infinity;
+  for (const t of view.built[f.id]?.anchors?.terminals ?? []) {
+    const c = t.screen?.center ?? t.pos;
+    best = Math.min(best, Math.hypot(c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]));
+  }
+  return best;
 }
 function draw(dt, budget = 0) {
   const cam = game.camera();
@@ -249,9 +284,11 @@ window.__mvp = {
     g.body.pitch = Math.asin(Math.max(-1, Math.min(1, l[1])));
   },
   wheel: (d) => wheel(d),
-  autopilot, game, core, view, places, work,
+  autopilot, game, core, view, places, work, nav, hints, sound,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { showMenu(v); menuInfo(); },
+  /** Press the Esc menu's «show the hints again» button. */
+  resetHints: () => menu.resetHints(),
   setFov: (f) => view.setFov(f),
   debugStart: (n) => debugStart(n),
   /** The debugger (only with ?debug): its entries, a jump, a click on an entry of the menu. */
