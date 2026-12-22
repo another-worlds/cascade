@@ -12,7 +12,7 @@ use super::super::super::World;
 use super::super::super::economy::{ItemKind, Loc, Res, SCU};
 use super::super::super::math::{V3, dist, mad};
 use super::super::super::noise::{hash3, unit};
-use super::{Haul, Net, U, gap};
+use super::{Haul, Net, TAKEN, U, gap};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
@@ -20,8 +20,6 @@ use std::collections::BTreeSet;
 const REACH: f64 = 2.8;
 /// A loader moves the player's crate in this many seconds.
 const CRATE_S: f64 = 3.0;
-/// The loader takes the crate at this part of its move.
-const TAKEN: f64 = 0.4;
 /// The loader's fee for a bought crate, credits.
 pub const FEE: i64 = 2;
 /// The player's vehicle is in a dock when its middle is this close, metres.
@@ -461,7 +459,14 @@ impl World {
         }
         if self.region.net.trade.think >= 6.0 {
             self.region.net.trade.think = 0.0;
-            self.trade_new_jobs();
+            self.trade_new_jobs(0);
+        }
+    }
+
+    /// What the boards show when the day begins.
+    pub(super) fn trade_first_jobs(&mut self) {
+        for i in 1..=16 {
+            self.trade_new_jobs(i);
         }
     }
 
@@ -988,11 +993,16 @@ impl World {
         let j = j.clone();
         let org = self.region.data.nodes[j.to].org.clone();
         self.law_rep(&org, -8, "груз не довезён");
-        self.region
-            .net
-            .trade
-            .ops
-            .retain(|o| o.job.as_ref() != Some(&j.id));
+        let (gone, stay): (Vec<Op>, Vec<Op>) = std::mem::take(&mut self.region.net.trade.ops)
+            .into_iter()
+            .partition(|o| o.job.as_ref() == Some(&j.id));
+        self.region.net.trade.ops = stay;
+        for o in gone.iter().filter(|o| o.holds) {
+            // The crate in the loader's hands comes down in the yard.
+            if let Some(id) = o.items.first() {
+                self.trade_put_down(o, id);
+            }
+        }
         self.fact(
             "net_job",
             json!({"job": j.id, "status": "failed", "why": why}),
@@ -1003,7 +1013,7 @@ impl World {
     }
 
     /// New jobs from what the nodes really lack.
-    fn trade_new_jobs(&mut self) {
+    fn trade_new_jobs(&mut self, salt: i64) {
         let now = self.t;
         let (promised, coming) = self.region.net.books();
         let net = &self.region.net;
@@ -1055,7 +1065,7 @@ impl World {
                         0x7EA1,
                         a as i64 * 64 + b as i64,
                         g as i64,
-                        (now / 6.0) as i64,
+                        (now / 6.0) as i64 + salt * 7919,
                     );
                     let n = match (unit(h, 0) * 10.0) as i64 {
                         0..=1 => 1,
@@ -1501,6 +1511,25 @@ impl World {
         Ok(json!({"units": count, "credits": sum}))
     }
 
+    /// May the player load this crate: his own, of a job he took, the
+    /// council's water.
+    fn trade_ours(&self, id: &str) -> bool {
+        self.econ
+            .item(id)
+            .is_ok_and(|i| match i.contract.as_deref() {
+                None => i.owner == "player",
+                Some(COUNCIL_MARK) => true,
+                Some(c) => c.strip_prefix("net:").is_some_and(|j| {
+                    self.region
+                        .net
+                        .trade
+                        .jobs
+                        .iter()
+                        .any(|x| x.id == j && x.state == JobState::Taken)
+                }),
+            })
+    }
+
     /// `net_loader {place, dock}` at a loader's panel: the player's crates
     /// from the yard into the vehicle in the dock, or, when there are none,
     /// from the vehicle into the yard.
@@ -1535,29 +1564,12 @@ impl World {
             .find(|x| x.0 == n && x.1 == d)
             .map(|x| x.2)
             .ok_or("в доке нет вашей машины")?;
-        let jobs: Vec<String> = self
-            .region
-            .net
-            .trade
-            .jobs
-            .iter()
-            .filter(|j| j.state == JobState::Taken)
-            .map(|j| format!("net:{}", j.id))
-            .collect();
-        let ours = |owner: &str, c: &Option<String>| match c {
-            None => owner == "player",
-            Some(c) => c == COUNCIL_MARK || jobs.contains(c),
-        };
         let free = self.fleet_cells(car).iter().filter(|c| c.is_none()).count();
         let lies: Vec<String> = self
             .trade_on_yard(n)
             .into_iter()
             .filter(|x| x.1 == d)
-            .filter(|x| {
-                self.econ
-                    .item(&x.0)
-                    .is_ok_and(|i| ours(&i.owner, &i.contract))
-            })
+            .filter(|x| self.trade_ours(&x.0))
             .map(|x| x.0)
             .take(free)
             .collect();
@@ -1765,10 +1777,64 @@ impl World {
                     })
             })
             .len();
-        json!({"node": net.nodes[i].id, "place": net.nodes[i].place,
-            "dock": car.map(|c| net.nodes[i].docks[c.1].id.clone()),
+        // What 1, 3 and 6 crates cost here now, and what the player's bring.
+        let n = &net.nodes[i];
+        let mut offers = Map::new();
+        for g in (0..net.goods.len()).filter(|g| n.cap[*g] > 0) {
+            let sum = |k: i64| (0..k).map(|x| net.ask(i, g, x)).sum::<i64>();
+            let own = mine.get(&net.goods[g]).and_then(Value::as_i64).unwrap_or(0);
+            let sell: i64 = (0..own).map(|x| net.bid(i, g, x)).sum();
+            // Where it is worth carrying it, the best first.
+            let mut to: Vec<(i64, i64, i64, usize)> = net
+                .nodes
+                .iter()
+                .enumerate()
+                .filter(|(b, x)| {
+                    *b != i && x.trades && x.known && !x.captured && x.cap[g] - x.stock[g] >= U
+                })
+                .map(|(b, _)| {
+                    let (n, gain) = net.run(i, b, g);
+                    (gain, net.bid(b, g, 0), n, b)
+                })
+                .collect();
+            to.sort_by_key(|x| std::cmp::Reverse((x.0, x.1)));
+            let to: Vec<Value> = to
+                .iter()
+                .take(2)
+                .map(|x| json!({"node": net.nodes[x.3].id, "buy": x.1, "n": x.2, "gain": x.0}))
+                .collect();
+            offers.insert(
+                net.goods[g].clone(),
+                json!({"n": (n.stock[g] / U).max(0), "buy": [sum(1), sum(3), sum(6)],
+                    "sell": sell, "to": to}),
+            );
+        }
+        // What the loader's panel of a dock can do: crates to load, crates to
+        // take off.
+        let mut lies: Map<String, Value> = Map::new();
+        for (id, d) in self.trade_on_yard(i) {
+            if self.trade_ours(&id) {
+                let k = &n.docks[d].id;
+                let c = lies.get(k).and_then(Value::as_i64).unwrap_or(0);
+                lies.insert(k.clone(), json!(c + 1));
+            }
+        }
+        let aboard = car.map_or(0, |c| {
+            self.fleet_cells(c.2)
+                .iter()
+                .flatten()
+                .filter(|x| {
+                    self.econ.item(x).is_ok_and(|i| {
+                        i.kind == ItemKind::Goods && i.owner == "player" && i.contract.is_none()
+                    })
+                })
+                .count()
+        });
+        json!({"node": n.id, "place": n.place,
+            "dock": car.map(|c| n.docks[c.1].id.clone()),
             "car": car.map(|c| self.region.fleet.cars[c.2].id.clone()),
-            "free": free, "mine": mine, "foreign": foreign, "fee": FEE})
+            "free": free, "mine": mine, "foreign": foreign, "fee": FEE,
+            "offers": offers, "lies": lies, "aboard": aboard})
     }
 
     pub(super) fn trade_json(&self, v: &mut Value) {

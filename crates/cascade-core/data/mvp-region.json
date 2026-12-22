@@ -28,7 +28,7 @@
     {"id": "hub", "place": "hub", "name": "РЦ «Перевал»", "short": "Перевал", "kind": "hub", "org": "pereval", "people": 60, "pos": [2500, 1950], "yaw": -45, "gate": [2415, 2035], "flat": 210,
       "text": "Распределительный центр округа: склад всех товаров, погрузка, сортировка.",
       "cap": {"ice": 16, "ore_fe": 24, "ore_ti": 18, "ore_cu": 18, "ore_li": 16, "crystal": 10, "water": 40, "food": 40, "metal": 30, "alloy": 18, "parts": 30, "cells": 20, "modules": 16, "ammo": 16, "meds": 14},
-      "start": {"ice": 6, "ore_fe": 3, "ore_ti": 4, "ore_cu": 4, "ore_li": 5, "crystal": 2, "water": 0.6, "food": 17, "metal": 8, "alloy": 6, "parts": 10, "cells": 7, "modules": 5, "ammo": 6, "meds": 8},
+      "start": {"ice": 6, "ore_fe": 3, "ore_ti": 4, "ore_cu": 4, "ore_li": 5, "crystal": 2, "water": 0.6, "food": 28, "metal": 8, "alloy": 6, "parts": 18, "cells": 12, "modules": 8, "ammo": 9, "meds": 10},
       "uses": {"water": 0.03, "food": 0.04}, "recipes": []},
     {"id": "icework", "place": "icework", "name": "Водозавод «Ледник»", "short": "Ледник", "kind": "plant", "org": "pereval", "people": 18, "pos": [4900, 500], "yaw": -60, "gate": [4839, 535], "flat": 170,
       "text": "Карьер льда и водозавод. Лёд режут рядом, воду увозят водовозы.",

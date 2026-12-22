@@ -9,6 +9,7 @@ export function build() {
   const P = new Place('works', 'Мехцех «Север»', {flat: 170, radius: 166, spawn: [0, 0, 58]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
   P.pave([-22, -12, 82, 56], [-8, 56, 40, 61], [-8, 61, 14, 70.3], [70, -40, 84, -12]);
+  P.portal('gate_board', 62.3, {x: -2, w: 7.4, side: -1});
 
   P.building('shop', {box: [-22, -62, 70, -12], h: 14, style: 'hall'}, {
     machine_hall: {box: [-21, -61, 34, -13], h: 12, kind: 'hall', name: 'Станочный зал'},
@@ -56,6 +57,9 @@ export function build() {
   // ----- the fitters' room: the big bench on the east wall
   P.spot('bench', 'works_bench', [69, 0, -45], {yaw: 90, size: [4, 2.2], name: 'Большой верстак'});
   P.terminal('works_forge', 'forge', [68.7, 1.45, -41.4], 'W', 'Верстак', {wall: true});
+  // Only its body for the feet: the bench is drawn whole by src/region/forge/bench.mjs.
+  P.solid('bench', [67.9, 0, -47.12], [69, 0.955, -42.9], {id: 'forge_bench', style: 'bench', hidden: true});
+  P.solid('machine', [68.1, 0.955, -47.12], [69, 2.12, -45.98], {id: 'forge_machine', style: 'oven', hidden: true});
   P.deco('floormark', {min: [64, -48], max: [69, -42], color: 'accent'});
   P.solid('stand', [54.6, 0, -54], [57.4, 0.95, -53.1], {id: 'test_stand', style: 'teststand'});
   P.spot('stand', 'works_stand', [56, 1, -53.4], {yaw: 180, name: 'Стенд проверки модулей'});

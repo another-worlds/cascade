@@ -42,7 +42,7 @@ const e0 = new THREE.Euler(), q0 = new THREE.Quaternion(), m0 = new THREE.Matrix
 export class Build {
   constructor() { this.sets = new Map(); }
   add(mat, geo, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    const g = geo.index ? geo.toNonIndexed() : geo.clone(); // (what comes in stays the caller's)
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
     g.applyMatrix4(m0.compose(v0.set(p[0], p[1], p[2]), q0.setFromEuler(e0.set(r[0], r[1], r[2])), s0.set(s[0], s[1], s[2])));
     let list = this.sets.get(mat);
@@ -138,7 +138,7 @@ export function oreGeometry(good, seed) {
       const g = mergeGeometries(list, false); g.computeVertexNormals();
       return g;
     }
-    const g = new THREE.IcosahedronGeometry(1, 3).toNonIndexed();
+    const g = new THREE.IcosahedronGeometry(1, 3);
     const p = g.attributes.position, v = new THREE.Vector3();
     const cuts = Array.from({length: good === 'ice' || good === 'ore_li' ? 9 : 14}, () => ({
       n: new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(), d: 0.6 + rnd() * 0.3,
@@ -207,20 +207,18 @@ export function hotMetal(color = 0x9aa4b2, rough = 0.36) {
 /** A small screen: a canvas on a plate, drawn anew at most ten times a second and only when its key changes. */
 export class Screen {
   constructor(w, h, mw, mh, bg = '#071218') {
-    this.ui = createPanel({w, h, bg});
-    this.tex = new THREE.CanvasTexture(this.ui.canvas);
+    this.panel = createPanel({w, h, bg});
+    this.tex = new THREE.CanvasTexture(this.panel.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 8;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), new THREE.MeshBasicMaterial({map: this.tex, toneMapped: false}));
     this.mesh.userData.noCast = true; this.mesh.userData.keep = true;
-    this.key = null; this.t = -1e9; this.bg = bg; this.draws = 0;
+    this.key = null; this.t = -1e9; this.draws = 0;
   }
   draw(key, t, fn) {
     if (key === this.key || (t - this.t < 0.1 && t >= this.t)) return false;
     this.key = key; this.t = t; this.draws++;
-    const ui = this.ui;
-    ui.rect(0, 0, ui.w, ui.h, this.bg);
-    fn(ui);
+    this.panel.draw(fn, {t});
     this.tex.needsUpdate = true;
     return true;
   }
