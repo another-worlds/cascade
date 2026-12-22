@@ -33,9 +33,9 @@ part from it when a pillar asks, and write why.
 ## Who decides
 
 - **Alex (Лёша)**, creative director and client: the vision, the rules, the close
-  of a stage, and every fork that argues with the vision or is hard to undo.
-- **Misha (Миша)** works in his own branch and slice. With Alex he gives the OK
-  for what goes into `main`.
+  of a stage, the OK for every merge into `main`, and every fork that argues with
+  the vision or is hard to undo.
+- **Misha (Миша)** works in his own branch and slice.
 - **Claude** is the producer, the technical director and the only agent that
   writes code here (since 2026-12-15, ADR 0028).
 - **Codex** reviews pull requests when asked and writes draft specs. It opens no
@@ -55,8 +55,8 @@ options, the cost of each and your advice.
 
 ## Never
 
-- Push to `main` or `web-build`, or merge without a spoken OK from Alex **and**
-  from Misha. This holds for code and documents alike.
+- Push to `main` or `web-build`, or merge without a spoken OK from Alex. This
+  holds for code and documents alike.
 - Move code from a slice into `main`. Slices stay in their branches; code for
   `main` is written anew from the vision in `main` («Срезы и общая ветка» in
   `CONTRIBUTING.md`).
