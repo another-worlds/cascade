@@ -762,11 +762,11 @@ impl World {
             "done" => return Err("норма закрыта, новая будет позже".into()),
             _ => {}
         }
-        self.job_begin(&d.id);
+        self.labour_job_begin(&d.id);
         Ok(json!({"job": d.id, "status": "active"}))
     }
 
-    fn job_begin(&mut self, id: &str) {
+    fn labour_job_begin(&mut self, id: &str) {
         let l = &mut self.region.labour;
         if let Some(i) = l.data.jobs.iter().position(|j| j.id == id) {
             l.jobs[i] = Job {
@@ -890,7 +890,7 @@ impl World {
                     .map(|_| json!({"place": "camp", "spot": "face_5"}))
             }
             "scale" => {
-                self.job_begin("camp_salt");
+                self.labour_job_begin("camp_salt");
                 self.setup_chunks("ore_li", 3, "camp/face_4");
                 Ok(json!({"place": "camp", "spot": "camp_intake"}))
             }
@@ -901,11 +901,11 @@ impl World {
                 Ok(json!({"place": "smelter", "spot": "smelter_2"}))
             }
             "press" => {
-                self.job_begin("works_parts");
+                self.labour_job_begin("works_parts");
                 Ok(json!({"place": "works", "spot": "works_press"}))
             }
             _ => {
-                self.job_begin("farm_trays");
+                self.labour_job_begin("farm_trays");
                 Ok(json!({"place": "farm", "spot": "farm_planter"}))
             }
         })

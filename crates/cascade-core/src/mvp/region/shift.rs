@@ -2550,13 +2550,9 @@ mod tests {
 
     /// All thousandths of a good: every stock and the line.
     fn total(w: &World, good: &str) -> i64 {
-        let s: i64 = w
-            .region
-            .net
-            .stock
-            .values()
-            .filter_map(|m| m.get(good))
-            .sum();
+        let net = &w.region.net;
+        let g = net.goods.iter().position(|x| x == good).unwrap();
+        let s: i64 = net.nodes.iter().map(|n| n.stock[g]).sum();
         s + w.region.shift.line.held().get(good).copied().unwrap_or(0)
     }
 
