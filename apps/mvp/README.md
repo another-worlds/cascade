@@ -77,20 +77,8 @@ npx --yes http-server dist -p 8000 -c-1
 | `?lite=1` | облегчённый режим: 3D в 720 строк, без облаков |
 | `?seed=N` | другое зерно мира |
 | `?fixed=1` | время идёт только через `window.__mvp` (для бота и снимков) |
-| `?debug&start=…` | отладочный старт, см. ниже |
-
-**Отладочные старты** (`index.html?debug&start=…`). Это перенос (ADR 0038):
-он считается и виден в меню, в обычной игре его нет.
-
-| Старт | Где вы |
-| --- | --- |
-| `city-pad` | у судна на «Площадке 1» в городе |
-| `seat` | в кресле пилота судна на «Площадке 1» |
-| `station-deck` | у судна на «Д1» главной станции |
-| `orbit` | в кресле, 300 км над городом |
-| `moon-beacon` | в кресле у ближнего маяка Луны |
-| `marker` | в кресле в 2,2 км от контрольного камня |
-| `belt-pad` | у судна в «Ангаре 1» поясной станции |
+| `?debug` | отладчик в меню Esc, см. раздел «Отладчик» |
+| `?debug&jump=…` | сразу перенос в точку или этап (`?start=` — старые имена) |
 
 ## Первые 10 минут
 
@@ -206,7 +194,97 @@ npx --yes http-server dist -p 8000 -c-1
    купленный с установкой (70 кр), E — проверка: износ 100, история старого
    блока сохранена.
 
-`?debug&start=belt-pad` — отладочный старт на «Ангаре 1» поясной станции.
+Сразу к любому этапу — отладчик (раздел ниже), например `?debug&jump=stage-refining`.
+
+## Отладчик
+
+Для разработки, не для игры (ADR 0038). Открыть: дописать к адресу `?debug`,
+например **http://localhost:8000/index.html?debug**, щёлкнуть по игре, нажать
+**Esc**. Справа от настроек — «Отладчик»: слева группы, справа точки группы.
+Щелчок по строке (или ↑ ↓ — строка, ← → — группа, Enter) сразу переносит
+тело и судно туда, без перезагрузки, и закрывает меню; мир при этом не
+останавливается (EX-1). Без `?debug` отладчика нет.
+
+Каждый перенос — именованное действие ядра (`debug_warp` — судно на площадку
+или в точку, или только тело; `debug_setup` — готовый этап), записано
+фактом и посчитано в счётчике `warps` (вверху отладчика и в меню: «переносов:
+N»). Боты маршрута падают, если в их дне есть хоть один перенос. Деньги,
+нужные этапу, приходят со счёта `debug`, вещи — с источником `debug`, так что
+сумма всех счетов остаётся 0.
+
+Те же точки открываются адресом `index.html?debug&jump=<id>`. Старые
+`?start=` работают как синонимы: `city-pad` → `city-pad-1`, `seat` →
+`city-pad-1-seat`, `station-deck` → `station-pad-1`, `belt-pad` →
+`belt-pad-1`, `moon-pad` → `settlement-pad-1`, `orbit`, `moon-beacon`,
+`marker` — как были.
+
+**Места** (в каждом месте: выход из жилья, каждый терминал — стоите перед
+экраном и смотрите на него; каждая площадка и ангар — пешком у носа судна с
+открытым трапом и в кресле пилота). Если судно стоит в другом месте, оно
+переносится на первую площадку этого места (у терминалов ремонта и
+переработки оно нужно рядом).
+
+| Группа | id |
+| --- | --- |
+| Город | `city-hab` (начало дня), `city-contracts`, `city-shop`, `city-rent`, `city-repair` (у Ангара А1), `city-cargo` (лифт Площадки 1), `city-cargo-h1`, `city-cargo-h2`, `city-pad-1`, `city-pad-1-seat`, `city-hangar-1-pad`, `city-hangar-1-pad-seat`, `city-hangar-2-pad`, `city-hangar-2-pad-seat` |
+| Главная станция | `station-hab`, `station-cargo` (лифт Д1), `station-cargo-h1`…`h4` (доки Д2–Д5), `station-repair` (Док Д2), `station-contracts`, `station-shop`, `station-rent`, `station-repair-shop` (цех ремонта), `station-pad-1` (Д1), `station-pad-1-seat`, `station-hangar-1-pad`…`station-hangar-4-pad` и `…-seat`, `station-deck-view` (палуба Д1, вид на планету) |
+| Станция пояса | `belt-station-hab`, `belt-cargo`, `belt-cargo-h2`, `belt-cargo-h3`, `belt-contracts`, `belt-shop`, `belt-refinery`, `belt-bench`, `belt-repair`, `belt-rent`, `belt-pad-1`…`belt-pad-3` и `…-seat` |
+| Посёлок на Луне | `settlement-hab`, `settlement-contracts`, `settlement-shop`, `settlement-rent`, `settlement-refinery`, `settlement-bench`, `settlement-repair`, `settlement-cargo`, `settlement-cargo-h1`, `settlement-cargo-h2`, `settlement-pad-1`, `settlement-hangar-1-pad`, `settlement-hangar-2-pad` и `…-seat` |
+| Космос (всё в кресле) | `orbit` (300 км над городом), `city-approach` (30 км над городом), `station-approach` (точка прибытия у главной станции), `moon-beacon` (ближний маяк Луны, −Y), `marker` (800 м до контрольного камня), `settlement-approach`, `belt-arrival`, `belt-field` (1,5 км до поля добычи), `short-line` (короткая линия, 25 км до засады, без груза) |
+
+**Этапы** — мир уже подготовлен, этап играется сразу:
+
+| id | Что готово |
+| --- | --- |
+| `stage-freight` | главная станция, Д1: контракт «A17/A18 → Город» взят, два ящика на лифте Д1, мультитул в руке, грузовая дверь открыта; вы у лифта |
+| `stage-freight-loaded` | тот же контракт, ящики защёлкнуты в кассете, трюм ещё не принят; вы в кресле — F, взлёт |
+| `stage-freight-deliver` | судно на «Площадке 1» в городе, ящики в кассете, трюм принят; вы у кормы с мультитулом, дверь открыта — луч и на лифт города |
+| `stage-mining` | в кресле у поля добычи, режим добычи включён, импульс дан: свежий камень руды в 63 м перед носом, камень льда за ним чуть в стороне, хранилище пусто |
+| `stage-refining` | судно в «Ангаре 1» поясной станции, на складе станции 800 кг руды и 600 кг льда, денег не меньше 400 кр; вы у терминала «Переработка» |
+| `stage-refining-done` | там же готовая работа (руда, быстро: 360 кг металла) — «Забрать» |
+| `stage-craft` | там же 90 кг металла на складе (силовой блок 26 кг и привод Б 54 кг); вы у верстака |
+| `stage-repair` | судно на Д1, силовой блок изношен до 55 (тяга ×0,75, раскрутка +3 с), запасной блок на складе станции; вы у «Цеха ремонта» |
+| `stage-risk` | в кресле на короткой линии с грузом (контракт D, трюм принят), привод раскручен и калибруется, нос на главной станции: прыжок через 2 с, перехват сразу за ним |
+| `stage-scale-city` | в кресле на «Площадке 1» в городе |
+| `stage-scale-station` | в кресле на Д1 главной станции |
+| `stage-scale-moon` | в кресле у ближнего маяка Луны |
+
+Проверка всех точек — `tools/jumps.mjs` (каждая строка меню щелчком, тело
+в своей системе отсчёта и в 3 м от точки, на полу и не в стене, судно на
+месте, состояние этапа; снимок Full HD каждой точки и меню):
+
+```sh
+node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps              # снимки + jumps.json
+node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только проверки
+```
+
+## Как обновить сборку у себя
+
+Если игра уже стоит и запускалась на http://localhost:8000, в PowerShell:
+
+1. Остановить сервер: в его окне Ctrl+C.
+2. Взять обновление ветки (из папки репозитория):
+
+   ```powershell
+   git checkout claude/2026-12-21-mvp-duet-fresh
+   git pull
+   ```
+
+3. Пересобрать ядро и страницу (те же команды, что в «Собрать игру»):
+
+   ```powershell
+   cargo build -p cascade-web --release --target wasm32-unknown-unknown
+   wasm-bindgen target\wasm32-unknown-unknown\release\cascade_web.wasm --target web --no-typescript --out-dir apps\mvp\dist\pkg
+   cd apps\mvp
+   npm ci
+   npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --outfile=dist/main.js
+   copy index.html dist\
+   ```
+
+4. Запустить сервер снова (из `apps\mvp`): `npx --yes http-server dist -p 8000 -c-1`.
+5. В браузере обновить страницу без кэша: **Ctrl+F5**.
+
+Отладчик: **http://localhost:8000/index.html?debug**, щелчок по игре, Esc.
 
 ## Боты: как запустить
 
@@ -276,13 +354,16 @@ node apps/mvp/tools/route.mjs /tmp/mvp /tmp/route --shots=0  # только пр
 `select(id)`, `engage()`, `cancel()`, `wrist(open)`, `work` (профессии:
 `terminals.rowPoint(id, i)`, `items.held`, `mining.M`, `W.log` — журнал
 действий), `autopilot`
-(`walk`, `fly`, `land`, `point`, `quantum`).
+(`walk`, `fly`, `land`, `point`, `quantum`), `debug` (только с `?debug`:
+`list()`, `jump(id)`, `click(id)` — открыть меню и щёлкнуть строку, `key(code)`,
+`last()`).
 
 ## Файлы
 
 | Файл | Что в нём |
 | --- | --- |
-| `src/main.mjs` | запуск, ввод, цикл, отладочные старты, `window.__mvp` |
+| `src/main.mjs` | запуск, ввод, цикл, `window.__mvp` |
+| `src/debug.mjs` | отладчик (ADR 0038): точки, этапы, панель в меню Esc |
 | `src/game/play.mjs` | игра: тело в одной системе отсчёта (место или судно), кресло, квант, устройства |
 | `src/game/view.mjs` | отрисовка мира, плавающее начало координат, метка кванта, штрихи скорости |
 | `src/game/frames.mjs`, `math.mjs` | системы отсчёта мест и судна, f64-математика |
@@ -291,4 +372,4 @@ node apps/mvp/tools/route.mjs /tmp/mvp /tmp/route --shots=0  # только пр
 | `src/body.mjs` | ходьба, ступени, прыжок, столкновения |
 | `src/devices.mjs` | визор, браслет, меню, данные экранов |
 | `src/planet.mjs`, `sky.mjs`, `belt.mjs`, `places.mjs`, `ship.mjs`, `mfd.mjs` | планета, небо, пояс, места, судно, страницы экранов |
-| `tools/route.mjs`, `tools/route-work.mjs`, `tools/shot.mjs` | бот этапа 1, бот этапов 2–5, снимки |
+| `tools/route.mjs`, `tools/route-work.mjs`, `tools/jumps.mjs`, `tools/shot.mjs` | бот этапа 1, бот этапов 2–5, проверка отладчика, снимки |

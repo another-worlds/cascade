@@ -1,0 +1,2669 @@
+{
+ "started": "2026-12-22T10:51:21.603Z",
+ "entries": [
+  {
+   "id": "city-hab",
+   "group": "city",
+   "label": "Выход из жилья · начало дня",
+   "wall_s": 17.6,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 1,
+   "mode": 0,
+   "body": [
+    6,
+    20,
+    -80
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "city-contracts",
+   "group": "city",
+   "label": "Доска контрактов",
+   "wall_s": 22.9,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 2,
+   "mode": 0,
+   "body": [
+    -57.75,
+    20,
+    -63.64
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "E — B35/B36 → Главная станция",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "city-shop",
+   "group": "city",
+   "label": "Магазин",
+   "wall_s": 20.7,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 3,
+   "mode": 0,
+   "body": [
+    -92,
+    20,
+    -13.49
+   ],
+   "moved": 0,
+   "terminal": 1.37,
+   "visor": [
+    "E — Купить силовой блок",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "city-rent",
+   "group": "city",
+   "label": "Аренда",
+   "wall_s": 21.5,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 4,
+   "mode": 0,
+   "body": [
+    6.55,
+    20,
+    -76.5
+   ],
+   "moved": 0,
+   "terminal": 1.3,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "city-cargo",
+   "group": "city",
+   "label": "Грузовой лифт · Площадка 1",
+   "wall_s": 19.3,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 5,
+   "mode": 0,
+   "body": [
+    -122.6,
+    20,
+    6.07
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "city-cargo-h1",
+   "group": "city",
+   "label": "Грузовой лифт · А1",
+   "wall_s": 31.4,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 6,
+   "mode": 0,
+   "body": [
+    17.57,
+    20,
+    89.6
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "city-repair",
+   "group": "city",
+   "label": "Ремонт · Ангар А1",
+   "wall_s": 17.1,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 7,
+   "mode": 0,
+   "body": [
+    -22.91,
+    20,
+    74
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "E — Диагностика",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "city-cargo-h2",
+   "group": "city",
+   "label": "Грузовой лифт · А2",
+   "wall_s": 16.5,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 8,
+   "mode": 0,
+   "body": [
+    87.57,
+    20,
+    89.6
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "city-pad-1",
+   "group": "city",
+   "label": "Площадка 1 · у судна",
+   "wall_s": 12.4,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 9,
+   "mode": 0,
+   "body": [
+    -134.5,
+    20,
+    -13
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "city-pad-1-seat",
+   "group": "city",
+   "label": "Площадка 1 · в кресле",
+   "wall_s": 13.5,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 10,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "city-hangar-1-pad",
+   "group": "city",
+   "label": "Ангар А1 · у судна",
+   "wall_s": 14.1,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 11,
+   "mode": 0,
+   "body": [
+    3.5,
+    20,
+    68
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "city-hangar-1-pad-seat",
+   "group": "city",
+   "label": "Ангар А1 · в кресле",
+   "wall_s": 17.6,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 12,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "city-hangar-2-pad",
+   "group": "city",
+   "label": "Ангар А2 · у судна",
+   "wall_s": 14.4,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 13,
+   "mode": 0,
+   "body": [
+    73.5,
+    20,
+    68
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "city-hangar-2-pad-seat",
+   "group": "city",
+   "label": "Ангар А2 · в кресле",
+   "wall_s": 17.3,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 14,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "station-hab",
+   "group": "station",
+   "label": "Выход из жилья",
+   "wall_s": 11.1,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 15,
+   "mode": 0,
+   "body": [
+    0,
+    0,
+    -139
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "station-cargo",
+   "group": "station",
+   "label": "Грузовой лифт · Д1",
+   "wall_s": 12.5,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 16,
+   "mode": 0,
+   "body": [
+    12.07,
+    0,
+    12.6
+   ],
+   "moved": 0,
+   "terminal": 6.68,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "station-cargo-h1",
+   "group": "station",
+   "label": "Грузовой лифт · Д2",
+   "wall_s": 12.9,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 17,
+   "mode": 0,
+   "body": [
+    -156.43,
+    0,
+    -70.4
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "station-cargo-h2",
+   "group": "station",
+   "label": "Грузовой лифт · Д3",
+   "wall_s": 14.4,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 18,
+   "mode": 0,
+   "body": [
+    -76.43,
+    0,
+    -70.4
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "station-cargo-h3",
+   "group": "station",
+   "label": "Грузовой лифт · Д4",
+   "wall_s": 12.7,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 19,
+   "mode": 0,
+   "body": [
+    107.57,
+    0,
+    -70.4
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "station-cargo-h4",
+   "group": "station",
+   "label": "Грузовой лифт · Д5",
+   "wall_s": 13.4,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 20,
+   "mode": 0,
+   "body": [
+    187.57,
+    0,
+    -70.4
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "station-repair",
+   "group": "station",
+   "label": "Ремонт · Док Д2",
+   "wall_s": 7.4,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 21,
+   "mode": 0,
+   "body": [
+    -196.91,
+    0,
+    -86
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "E — Диагностика",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "station-contracts",
+   "group": "station",
+   "label": "Доска контрактов",
+   "wall_s": 10.3,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 22,
+   "mode": 0,
+   "body": [
+    -7,
+    0,
+    -88.41
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "E — A17/A18 → Город",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "station-shop",
+   "group": "station",
+   "label": "Магазин",
+   "wall_s": 13,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 23,
+   "mode": 0,
+   "body": [
+    18.41,
+    0,
+    -76
+   ],
+   "moved": 0,
+   "terminal": 1.37,
+   "visor": [
+    "E — Купить силовой блок",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "station-rent",
+   "group": "station",
+   "label": "Аренда",
+   "wall_s": 8.2,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 24,
+   "mode": 0,
+   "body": [
+    5,
+    0,
+    -150.45
+   ],
+   "moved": 0,
+   "terminal": 1.3,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "station-repair-shop",
+   "group": "station",
+   "label": "Цех ремонта",
+   "wall_s": 10.9,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 25,
+   "mode": 0,
+   "body": [
+    -34,
+    0,
+    -76.41
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "E — Диагностика",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "station-pad-1",
+   "group": "station",
+   "label": "Площадка Д1 · у судна",
+   "wall_s": 6.8,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 26,
+   "mode": 0,
+   "body": [
+    1.5,
+    0,
+    -13
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "station-pad-1-seat",
+   "group": "station",
+   "label": "Площадка Д1 · в кресле",
+   "wall_s": 13.6,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 27,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "station-hangar-1-pad",
+   "group": "station",
+   "label": "Док Д2 · у судна",
+   "wall_s": 7.2,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 28,
+   "mode": 0,
+   "body": [
+    -170.5,
+    0,
+    -93
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "station-hangar-1-pad-seat",
+   "group": "station",
+   "label": "Док Д2 · в кресле",
+   "wall_s": 12.1,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 29,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "station-hangar-2-pad",
+   "group": "station",
+   "label": "Док Д3 · у судна",
+   "wall_s": 7.3,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 30,
+   "mode": 0,
+   "body": [
+    -90.5,
+    0,
+    -93
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "station-hangar-2-pad-seat",
+   "group": "station",
+   "label": "Док Д3 · в кресле",
+   "wall_s": 12.3,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 31,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "station-hangar-3-pad",
+   "group": "station",
+   "label": "Док Д4 · у судна",
+   "wall_s": 7.5,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 32,
+   "mode": 0,
+   "body": [
+    93.5,
+    0,
+    -93
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "station-hangar-3-pad-seat",
+   "group": "station",
+   "label": "Док Д4 · в кресле",
+   "wall_s": 12.3,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 33,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "station-hangar-4-pad",
+   "group": "station",
+   "label": "Док Д5 · у судна",
+   "wall_s": 7.3,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 34,
+   "mode": 0,
+   "body": [
+    173.5,
+    0,
+    -93
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "station-hangar-4-pad-seat",
+   "group": "station",
+   "label": "Док Д5 · в кресле",
+   "wall_s": 12.9,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 35,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "belt-station-hab",
+   "group": "belt",
+   "label": "Выход из жилья",
+   "wall_s": 14.9,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 36,
+   "mode": 0,
+   "body": [
+    -398,
+    0,
+    27
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "belt-cargo",
+   "group": "belt",
+   "label": "Грузовой лифт · Ангар 1",
+   "wall_s": 10,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 37,
+   "mode": 0,
+   "body": [
+    -364.43,
+    0,
+    127.6
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "belt-cargo-h2",
+   "group": "belt",
+   "label": "Грузовой лифт · Ангар 2",
+   "wall_s": 9.1,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 38,
+   "mode": 0,
+   "body": [
+    -294.43,
+    0,
+    127.6
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "belt-cargo-h3",
+   "group": "belt",
+   "label": "Грузовой лифт · Ангар 3",
+   "wall_s": 8.9,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 39,
+   "mode": 0,
+   "body": [
+    -224.43,
+    0,
+    127.6
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "belt-contracts",
+   "group": "belt",
+   "label": "Доска контрактов",
+   "wall_s": 9.4,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 40,
+   "mode": 0,
+   "body": [
+    -406,
+    0,
+    68.41
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "E — D35/D36 → Главная станция",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "belt-shop",
+   "group": "belt",
+   "label": "Магазин",
+   "wall_s": 10.8,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 41,
+   "mode": 0,
+   "body": [
+    -379.59,
+    0,
+    56
+   ],
+   "moved": 0,
+   "terminal": 1.37,
+   "visor": [
+    "E — Купить силовой блок",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "belt-refinery",
+   "group": "belt",
+   "label": "Переработка",
+   "wall_s": 8.3,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 42,
+   "mode": 0,
+   "body": [
+    -364,
+    0,
+    41.59
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "Переработка",
+    ""
+   ]
+  },
+  {
+   "id": "belt-bench",
+   "group": "belt",
+   "label": "Верстак",
+   "wall_s": 9.1,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 43,
+   "mode": 0,
+   "body": [
+    -364,
+    0,
+    77.41
+   ],
+   "moved": 0,
+   "terminal": 1.4,
+   "visor": [
+    "Верстак",
+    ""
+   ]
+  },
+  {
+   "id": "belt-repair",
+   "group": "belt",
+   "label": "Ремонт · Ангар 1",
+   "wall_s": 8.9,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 44,
+   "mode": 0,
+   "body": [
+    -404.91,
+    0,
+    120
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "E — Диагностика",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "belt-rent",
+   "group": "belt",
+   "label": "Аренда",
+   "wall_s": 7.2,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 45,
+   "mode": 0,
+   "body": [
+    -392,
+    0,
+    15.55
+   ],
+   "moved": 0,
+   "terminal": 1.3,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "belt-pad-1",
+   "group": "belt",
+   "label": "Ангар 1 · у судна",
+   "wall_s": 9.1,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 46,
+   "mode": 0,
+   "body": [
+    -378.5,
+    0,
+    118
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "belt-pad-1-seat",
+   "group": "belt",
+   "label": "Ангар 1 · в кресле",
+   "wall_s": 16,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 47,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "belt-pad-2",
+   "group": "belt",
+   "label": "Ангар 2 · у судна",
+   "wall_s": 8.9,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 48,
+   "mode": 0,
+   "body": [
+    -308.5,
+    0,
+    118
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "belt-pad-2-seat",
+   "group": "belt",
+   "label": "Ангар 2 · в кресле",
+   "wall_s": 14.8,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 49,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "belt-pad-3",
+   "group": "belt",
+   "label": "Ангар 3 · у судна",
+   "wall_s": 8.9,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 50,
+   "mode": 0,
+   "body": [
+    -238.5,
+    0,
+    118
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "belt-pad-3-seat",
+   "group": "belt",
+   "label": "Ангар 3 · в кресле",
+   "wall_s": 13.9,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 51,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "settlement-hab",
+   "group": "moon",
+   "label": "Выход из жилья",
+   "wall_s": 7.6,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 52,
+   "mode": 0,
+   "body": [
+    0,
+    0,
+    312
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "settlement-contracts",
+   "group": "moon",
+   "label": "Доска контрактов",
+   "wall_s": 7,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 53,
+   "mode": 0,
+   "body": [
+    -2.77,
+    0,
+    345
+   ],
+   "moved": 0,
+   "terminal": 1.28,
+   "visor": [
+    "Контракты",
+    ""
+   ]
+  },
+  {
+   "id": "settlement-shop",
+   "group": "moon",
+   "label": "Магазин",
+   "wall_s": 9.9,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 54,
+   "mode": 0,
+   "body": [
+    12,
+    0,
+    311.49
+   ],
+   "moved": 0,
+   "terminal": 1.37,
+   "visor": [
+    "E — Купить силовой блок",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "settlement-rent",
+   "group": "moon",
+   "label": "Аренда",
+   "wall_s": 11.3,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 55,
+   "mode": 0,
+   "body": [
+    -3.5,
+    0,
+    311.45
+   ],
+   "moved": 0,
+   "terminal": 1.3,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "settlement-refinery",
+   "group": "moon",
+   "label": "Переработка",
+   "wall_s": 17.6,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 56,
+   "mode": 0,
+   "body": [
+    -16,
+    0,
+    405.59
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "Переработка",
+    ""
+   ]
+  },
+  {
+   "id": "settlement-bench",
+   "group": "moon",
+   "label": "Верстак",
+   "wall_s": 16.6,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 57,
+   "mode": 0,
+   "body": [
+    16,
+    0,
+    405.59
+   ],
+   "moved": 0,
+   "terminal": 1.4,
+   "visor": [
+    "Верстак",
+    ""
+   ]
+  },
+  {
+   "id": "settlement-repair",
+   "group": "moon",
+   "label": "Ремонт · Ангар А1",
+   "wall_s": 7.9,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 58,
+   "mode": 0,
+   "body": [
+    -86.91,
+    0,
+    418
+   ],
+   "moved": 0,
+   "terminal": 1.34,
+   "visor": [
+    "E — Диагностика",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "settlement-cargo",
+   "group": "moon",
+   "label": "Грузовой лифт · Площадка 1",
+   "wall_s": 10.4,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 59,
+   "mode": 0,
+   "body": [
+    12.07,
+    0,
+    480.6
+   ],
+   "moved": 0,
+   "terminal": 6.68,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "settlement-cargo-h1",
+   "group": "moon",
+   "label": "Грузовой лифт · А1",
+   "wall_s": 9.1,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 60,
+   "mode": 0,
+   "body": [
+    -77.57,
+    0,
+    412.4
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "settlement-cargo-h2",
+   "group": "moon",
+   "label": "Грузовой лифт · А2",
+   "wall_s": 9.2,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 61,
+   "mode": 0,
+   "body": [
+    77.57,
+    0,
+    419.6
+   ],
+   "moved": 0,
+   "terminal": 6.32,
+   "visor": [
+    "Грузовой лифт",
+    ""
+   ]
+  },
+  {
+   "id": "settlement-pad-1",
+   "group": "moon",
+   "label": "Площадка 1 · у судна",
+   "wall_s": 11.7,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 62,
+   "mode": 0,
+   "body": [
+    1.5,
+    0,
+    457
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "settlement-pad-1-seat",
+   "group": "moon",
+   "label": "Площадка 1 · в кресле",
+   "wall_s": 20.5,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 63,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "settlement-hangar-1-pad",
+   "group": "moon",
+   "label": "Ангар А1 · у судна",
+   "wall_s": 13.3,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 64,
+   "mode": 0,
+   "body": [
+    -60.5,
+    0,
+    410
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "settlement-hangar-1-pad-seat",
+   "group": "moon",
+   "label": "Ангар А1 · в кресле",
+   "wall_s": 19.5,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 65,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "settlement-hangar-2-pad",
+   "group": "moon",
+   "label": "Ангар А2 · у судна",
+   "wall_s": 14.2,
+   "ok": true,
+   "fails": [],
+   "frame": "settlement",
+   "seated": false,
+   "warps": 66,
+   "mode": 0,
+   "body": [
+    63.5,
+    0,
+    410
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "settlement-hangar-2-pad-seat",
+   "group": "moon",
+   "label": "Ангар А2 · в кресле",
+   "wall_s": 19.7,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 67,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "station-deck-view",
+   "group": "station",
+   "label": "Палуба Д1 · вид на планету",
+   "wall_s": 9.7,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 68,
+   "mode": 0,
+   "body": [
+    9.5,
+    0,
+    -12.5
+   ],
+   "moved": 0,
+   "visor": [
+    "WASD — идти · мышь — смотреть · E — действовать",
+    "1 — мультитул · Tab — браслет · Esc — меню"
+   ]
+  },
+  {
+   "id": "orbit",
+   "group": "space",
+   "label": "Орбита: 300 км над городом",
+   "wall_s": 6.5,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 69,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "city-approach",
+   "group": "space",
+   "label": "Город · подход (30 км)",
+   "wall_s": 7.8,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 70,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "station-approach",
+   "group": "space",
+   "label": "Перед главной станцией · прибытие",
+   "wall_s": 7.4,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 71,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "moon-beacon",
+   "group": "space",
+   "label": "Луна · ближний маяк (−Y)",
+   "wall_s": 8.3,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 72,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "marker",
+   "group": "space",
+   "label": "Контрольный камень · 800 м",
+   "wall_s": 6.3,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 73,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "settlement-approach",
+   "group": "space",
+   "label": "Купол · подход",
+   "wall_s": 11.9,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 74,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "belt-arrival",
+   "group": "space",
+   "label": "Поясная станция · прибытие",
+   "wall_s": 6.5,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 75,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "belt-field",
+   "group": "space",
+   "label": "Поле добычи · 1,5 км",
+   "wall_s": 7.1,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 76,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "short-line",
+   "group": "space",
+   "label": "Короткая линия · 25 км до засады",
+   "wall_s": 5.5,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 77,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "stage-freight",
+   "group": "stages",
+   "label": "Перевозка: контракт взят, ящики на лифте Д1",
+   "wall_s": 11.7,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 78,
+   "mode": 0,
+   "body": [
+    13.4,
+    0,
+    10
+   ],
+   "moved": 0,
+   "result": {
+    "contract": "dbg1",
+    "crates": [
+     "i2",
+     "i3"
+    ],
+    "effects": [
+     {
+      "data": {
+       "pad": "station_pad_1",
+       "place": "station"
+      },
+      "kind": "placed",
+      "seq": 122,
+      "t": 30.79999999999953
+     },
+     {
+      "data": {
+       "contract": "dbg1",
+       "source": "debug",
+       "status": "accepted"
+      },
+      "kind": "contract",
+      "seq": 123,
+      "t": 30.79999999999953
+     },
+     {
+      "data": {
+       "at": {
+        "at": "place",
+        "place": "station",
+        "pos": [
+         9.6976333272,
+         1404985.6599674793,
+         10
+        ]
+       },
+       "grams": 120000,
+       "item": "i2",
+       "kind": "crate",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 124,
+      "t": 30.79999999999953
+     },
+     {
+      "data": {
+       "at": {
+        "at": "place",
+        "place": "station",
+        "pos": [
+         10.4395202968,
+         1404984.4727001449,
+         10
+        ]
+       },
+       "grams": 120000,
+       "item": "i3",
+       "kind": "crate",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 125,
+      "t": 30.79999999999953
+     },
+     {
+      "data": {
+       "result": {
+        "contract": "dbg1",
+        "crates": [
+         "i2",
+         "i3"
+        ]
+       },
+       "scenario": "freight",
+       "warp": 78
+      },
+      "kind": "debug_setup",
+      "seq": 126,
+      "t": 30.79999999999953
+     }
+    ],
+    "ok": true,
+    "scenario": "freight",
+    "warps": 78
+   },
+   "visor": [
+    "ЛКМ (держать) — взять: Ящик A17",
+    "4,0 м"
+   ]
+  },
+  {
+   "id": "stage-freight-loaded",
+   "group": "stages",
+   "label": "Перевозка: ящики в кассете, в кресле — F",
+   "wall_s": 14.1,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 79,
+   "mode": 0,
+   "result": {
+    "contract": "dbg4",
+    "crates": [
+     "i5",
+     "i6"
+    ],
+    "effects": [
+     {
+      "data": {
+       "contract": "dbg1",
+       "status": "failed",
+       "why": "отладка"
+      },
+      "kind": "contract",
+      "seq": 127,
+      "t": 31.19999999999951
+     },
+     {
+      "data": {
+       "from": {
+        "at": "place",
+        "place": "station",
+        "pos": [
+         9.6976333272,
+         1404985.6599674793,
+         10
+        ]
+       },
+       "item": "i2",
+       "to": {
+        "at": "gone"
+       }
+      },
+      "kind": "moved",
+      "seq": 128,
+      "t": 31.19999999999951
+     },
+     {
+      "data": {
+       "from": {
+        "at": "place",
+        "place": "station",
+        "pos": [
+         10.4395202968,
+         1404984.4727001449,
+         10
+        ]
+       },
+       "item": "i3",
+       "to": {
+        "at": "gone"
+       }
+      },
+      "kind": "moved",
+      "seq": 129,
+      "t": 31.19999999999951
+     },
+     {
+      "data": {
+       "items": [
+        "i2",
+        "i3"
+       ]
+      },
+      "kind": "debug_cleared",
+      "seq": 130,
+      "t": 31.19999999999951
+     },
+     {
+      "data": {
+       "pad": "station_pad_1",
+       "place": "station"
+      },
+      "kind": "placed",
+      "seq": 131,
+      "t": 31.19999999999951
+     },
+     {
+      "data": {
+       "contract": "dbg4",
+       "source": "debug",
+       "status": "accepted"
+      },
+      "kind": "contract",
+      "seq": 132,
+      "t": 31.19999999999951
+     },
+     {
+      "data": {
+       "at": {
+        "at": "cell",
+        "cell": 0
+       },
+       "grams": 120000,
+       "item": "i5",
+       "kind": "crate",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 133,
+      "t": 31.19999999999951
+     },
+     {
+      "data": {
+       "at": {
+        "at": "cell",
+        "cell": 1
+       },
+       "grams": 120000,
+       "item": "i6",
+       "kind": "crate",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 134,
+      "t": 31.19999999999951
+     },
+     {
+      "data": {
+       "result": {
+        "contract": "dbg4",
+        "crates": [
+         "i5",
+         "i6"
+        ]
+       },
+       "scenario": "freight_loaded",
+       "warp": 79
+      },
+      "kind": "debug_setup",
+      "seq": 135,
+      "t": 31.19999999999951
+     }
+    ],
+    "ok": true,
+    "scenario": "freight_loaded",
+    "warps": 79
+   },
+   "visor": [
+    "F — принять трюм",
+    "в кассете 2 новых ящика"
+   ]
+  },
+  {
+   "id": "stage-freight-deliver",
+   "group": "stages",
+   "label": "Перевозка: сели в городе, у двери «ГРУЗ»",
+   "wall_s": 14.5,
+   "ok": true,
+   "fails": [],
+   "frame": "city",
+   "seated": false,
+   "warps": 80,
+   "mode": 0,
+   "body": [
+    -135.7,
+    20,
+    9.8
+   ],
+   "moved": 0,
+   "result": {
+    "contract": "dbg7",
+    "crates": [
+     "i8",
+     "i9"
+    ],
+    "effects": [
+     {
+      "data": {
+       "contract": "dbg4",
+       "status": "failed",
+       "why": "отладка"
+      },
+      "kind": "contract",
+      "seq": 136,
+      "t": 31.599999999999486
+     },
+     {
+      "data": {
+       "from": {
+        "at": "cell",
+        "cell": 0
+       },
+       "item": "i5",
+       "to": {
+        "at": "gone"
+       }
+      },
+      "kind": "moved",
+      "seq": 137,
+      "t": 31.599999999999486
+     },
+     {
+      "data": {
+       "from": {
+        "at": "cell",
+        "cell": 1
+       },
+       "item": "i6",
+       "to": {
+        "at": "gone"
+       }
+      },
+      "kind": "moved",
+      "seq": 138,
+      "t": 31.599999999999486
+     },
+     {
+      "data": {
+       "items": [
+        "i5",
+        "i6"
+       ]
+      },
+      "kind": "debug_cleared",
+      "seq": 139,
+      "t": 31.599999999999486
+     },
+     {
+      "data": {
+       "pad": "city_pad_1",
+       "place": "city"
+      },
+      "kind": "placed",
+      "seq": 140,
+      "t": 31.599999999999486
+     },
+     {
+      "data": {
+       "contract": "dbg7",
+       "source": "debug",
+       "status": "accepted"
+      },
+      "kind": "contract",
+      "seq": 141,
+      "t": 31.599999999999486
+     },
+     {
+      "data": {
+       "at": {
+        "at": "cell",
+        "cell": 0
+       },
+       "grams": 120000,
+       "item": "i8",
+       "kind": "crate",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 142,
+      "t": 31.599999999999486
+     },
+     {
+      "data": {
+       "at": {
+        "at": "cell",
+        "cell": 1
+       },
+       "grams": 120000,
+       "item": "i9",
+       "kind": "crate",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 143,
+      "t": 31.599999999999486
+     },
+     {
+      "data": {
+       "result": {
+        "contract": "dbg7",
+        "crates": [
+         "i8",
+         "i9"
+        ]
+       },
+       "scenario": "freight_deliver",
+       "warp": 80
+      },
+      "kind": "debug_setup",
+      "seq": 144,
+      "t": 31.599999999999486
+     }
+    ],
+    "ok": true,
+    "scenario": "freight_deliver",
+    "warps": 80
+   },
+   "visor": [
+    "ЛКМ (держать) — взять: Ящик A18",
+    "6,8 м"
+   ]
+  },
+  {
+   "id": "stage-mining",
+   "group": "stages",
+   "label": "Добыча: в поле, руда и лёд перед носом",
+   "wall_s": 7.6,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 81,
+   "mode": 1,
+   "shipMoved": 0,
+   "result": {
+    "effects": [
+     {
+      "data": {
+       "pos": [
+        317909.08003294014,
+        59466509.42230313,
+        4940.675346314603
+       ]
+      },
+      "kind": "placed",
+      "seq": 145,
+      "t": 31.999999999999464
+     },
+     {
+      "data": {
+       "result": {
+        "ice": "field_0",
+        "ore": "field_1",
+        "ore_surface_m": 63.029623128712544,
+        "pos": [
+         317909.08003294014,
+         59466509.42230313,
+         4940.675346314603
+        ]
+       },
+       "scenario": "mining",
+       "warp": 81
+      },
+      "kind": "debug_setup",
+      "seq": 146,
+      "t": 31.999999999999464
+     }
+    ],
+    "ice": "field_0",
+    "ok": true,
+    "ore": "field_1",
+    "ore_surface_m": 63.029623128712544,
+    "pos": [
+     317909.08003294014,
+     59466509.42230313,
+     4940.675346314603
+    ],
+    "scenario": "mining",
+    "warps": 81
+   },
+   "aim": "field_1",
+   "visor": [
+    "Импульс: камней 60",
+    "ближний: руда · 63 м · на радаре"
+   ]
+  },
+  {
+   "id": "stage-refining",
+   "group": "stages",
+   "label": "Переработка: 800 кг руды и 600 кг льда на складе",
+   "wall_s": 9.1,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 82,
+   "mode": 0,
+   "body": [
+    -364,
+    0,
+    41.59
+   ],
+   "moved": 0,
+   "result": {
+    "effects": [
+     {
+      "data": {
+       "pad": "belt_pad_1",
+       "place": "belt_station"
+      },
+      "kind": "placed",
+      "seq": 148,
+      "t": 32.399999999999444
+     },
+     {
+      "data": {
+       "at": {
+        "at": "storage",
+        "place": "belt_station"
+       },
+       "grams": 800000,
+       "item": "i10",
+       "kind": "batch",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 149,
+      "t": 32.399999999999444
+     },
+     {
+      "data": {
+       "at": {
+        "at": "storage",
+        "place": "belt_station"
+       },
+       "grams": 600000,
+       "item": "i11",
+       "kind": "batch",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 150,
+      "t": 32.399999999999444
+     },
+     {
+      "data": {
+       "credits": 200,
+       "from": "debug",
+       "to": "player",
+       "why": "отладка"
+      },
+      "kind": "money",
+      "seq": 151,
+      "t": 32.399999999999444
+     },
+     {
+      "data": {
+       "result": {
+        "ice": "i11",
+        "ore": "i10"
+       },
+       "scenario": "refining",
+       "warp": 82
+      },
+      "kind": "debug_setup",
+      "seq": 152,
+      "t": 32.399999999999444
+     }
+    ],
+    "ice": "i11",
+    "ok": true,
+    "ore": "i10",
+    "scenario": "refining",
+    "warps": 82
+   },
+   "visor": [
+    "E — Партия: лёд 600 кг",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "stage-refining-done",
+   "group": "stages",
+   "label": "Переработка: работа готова — «Забрать»",
+   "wall_s": 8.2,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 83,
+   "mode": 0,
+   "body": [
+    -364,
+    0,
+    41.59
+   ],
+   "moved": 0,
+   "result": {
+    "batch": "i13",
+    "effects": [
+     {
+      "data": {
+       "pad": "belt_pad_1",
+       "place": "belt_station"
+      },
+      "kind": "placed",
+      "seq": 153,
+      "t": 32.79999999999942
+     },
+     {
+      "data": {
+       "at": {
+        "at": "refinery",
+        "job": 12
+       },
+       "grams": 800000,
+       "item": "i13",
+       "kind": "batch",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 154,
+      "t": 32.79999999999942
+     },
+     {
+      "data": {
+       "credits": 96,
+       "from": "debug",
+       "to": "refinery",
+       "why": "переработка (отладка)"
+      },
+      "kind": "money",
+      "seq": 155,
+      "t": 32.79999999999942
+     },
+     {
+      "data": {
+       "batch": "i13",
+       "cost": 96,
+       "job": 12,
+       "method": "fast",
+       "output_g": 360000,
+       "source": "debug"
+      },
+      "kind": "refine_job",
+      "seq": 156,
+      "t": 32.79999999999942
+     },
+     {
+      "data": {
+       "job": 12
+      },
+      "kind": "refine_done",
+      "seq": 157,
+      "t": 32.79999999999942
+     },
+     {
+      "data": {
+       "result": {
+        "batch": "i13",
+        "job": 12,
+        "output_g": 360000
+       },
+       "scenario": "refining_done",
+       "warp": 83
+      },
+      "kind": "debug_setup",
+      "seq": 158,
+      "t": 32.79999999999942
+     }
+    ],
+    "job": 12,
+    "ok": true,
+    "output_g": 360000,
+    "scenario": "refining_done",
+    "warps": 83
+   },
+   "visor": [
+    "E — Партия: руда 800 кг",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "stage-craft",
+   "group": "stages",
+   "label": "Крафт: у верстака, 90 кг металла",
+   "wall_s": 9.3,
+   "ok": true,
+   "fails": [],
+   "frame": "belt_station",
+   "seated": false,
+   "warps": 84,
+   "mode": 0,
+   "body": [
+    -364,
+    0,
+    77.41
+   ],
+   "moved": 0,
+   "result": {
+    "effects": [
+     {
+      "data": {
+       "pad": "belt_pad_1",
+       "place": "belt_station"
+      },
+      "kind": "placed",
+      "seq": 159,
+      "t": 33.1999999999994
+     },
+     {
+      "data": {
+       "at": {
+        "at": "storage",
+        "place": "belt_station"
+       },
+       "grams": 90000,
+       "item": "i14",
+       "kind": "metal",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 160,
+      "t": 33.1999999999994
+     },
+     {
+      "data": {
+       "result": {
+        "grams": 90000,
+        "metal": "i14"
+       },
+       "scenario": "craft",
+       "warp": 84
+      },
+      "kind": "debug_setup",
+      "seq": 161,
+      "t": 33.1999999999994
+     }
+    ],
+    "grams": 90000,
+    "metal": "i14",
+    "ok": true,
+    "scenario": "craft",
+    "warps": 84
+   },
+   "visor": [
+    "E — Силовой блок",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "stage-repair",
+   "group": "stages",
+   "label": "Ремонт: силовой блок 55, запасной на складе",
+   "wall_s": 10.7,
+   "ok": true,
+   "fails": [],
+   "frame": "station",
+   "seated": false,
+   "warps": 85,
+   "mode": 0,
+   "body": [
+    -34,
+    0,
+    -76.41
+   ],
+   "moved": 0,
+   "result": {
+    "effects": [
+     {
+      "data": {
+       "pad": "station_pad_1",
+       "place": "station"
+      },
+      "kind": "placed",
+      "seq": 162,
+      "t": 33.599999999999376
+     },
+     {
+      "data": {
+       "amount": 45,
+       "cause": "отладка: износ",
+       "health": 55,
+       "part": "power_block"
+      },
+      "kind": "wear",
+      "seq": 163,
+      "t": 33.599999999999376
+     },
+     {
+      "data": {
+       "at": {
+        "at": "storage",
+        "place": "station"
+       },
+       "grams": 24000,
+       "item": "i15",
+       "kind": "power_block",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 164,
+      "t": 33.599999999999376
+     },
+     {
+      "data": {
+       "result": {
+        "power_block": 55,
+        "spare": "i15"
+       },
+       "scenario": "repair",
+       "warp": 85
+      },
+      "kind": "debug_setup",
+      "seq": 165,
+      "t": 33.599999999999376
+     }
+    ],
+    "ok": true,
+    "power_block": 55,
+    "scenario": "repair",
+    "spare": "i15",
+    "warps": 85
+   },
+   "visor": [
+    "E — Диагностика",
+    "↑ ↓ — выбор · ЛКМ — нажать"
+   ]
+  },
+  {
+   "id": "stage-risk",
+   "group": "stages",
+   "label": "Риск: квант с грузом, перехват через 2 с",
+   "wall_s": 9.3,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 86,
+   "mode": 3,
+   "shipMoved": 0,
+   "result": {
+    "contract": "dbg16",
+    "crates": [
+     "i17",
+     "i18"
+    ],
+    "effects": [
+     {
+      "data": {
+       "contract": "dbg7",
+       "status": "failed",
+       "why": "отладка"
+      },
+      "kind": "contract",
+      "seq": 166,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "from": {
+        "at": "cell",
+        "cell": 0
+       },
+       "item": "i8",
+       "to": {
+        "at": "gone"
+       }
+      },
+      "kind": "moved",
+      "seq": 167,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "from": {
+        "at": "cell",
+        "cell": 1
+       },
+       "item": "i9",
+       "to": {
+        "at": "gone"
+       }
+      },
+      "kind": "moved",
+      "seq": 168,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "items": [
+        "i8",
+        "i9"
+       ]
+      },
+      "kind": "debug_cleared",
+      "seq": 169,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "contract": "dbg16",
+       "source": "debug",
+       "status": "accepted"
+      },
+      "kind": "contract",
+      "seq": 170,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "at": {
+        "at": "cell",
+        "cell": 0
+       },
+       "grams": 120000,
+       "item": "i17",
+       "kind": "crate",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 171,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "at": {
+        "at": "cell",
+        "cell": 1
+       },
+       "grams": 120000,
+       "item": "i18",
+       "kind": "crate",
+       "source": "debug"
+      },
+      "kind": "item",
+      "seq": 172,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "pos": [
+        186593.04465150295,
+        36337914.78501708,
+        4761.0044467031385
+       ]
+      },
+      "kind": "placed",
+      "seq": 173,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "dest": "station",
+       "note": "",
+       "phase": "А",
+       "t_real": 33.99999999999935,
+       "t_world": 33.99999999999935,
+       "trip": 1
+      },
+      "kind": "quantum",
+      "seq": 174,
+      "t": 33.99999999999935
+     },
+     {
+      "data": {
+       "result": {
+        "contract": "dbg16",
+        "crates": [
+         "i17",
+         "i18"
+        ],
+        "emitter_m": 3000000.000000003,
+        "engaged": {
+         "ok": true,
+         "spool_s": 10
+        }
+       },
+       "scenario": "risk",
+       "warp": 86
+      },
+      "kind": "debug_setup",
+      "seq": 175,
+      "t": 33.99999999999935
+     }
+    ],
+    "emitter_m": 3000000.000000003,
+    "engaged": {
+     "ok": true,
+     "spool_s": 10
+    },
+    "ok": true,
+    "scenario": "risk",
+    "warps": 86
+   },
+   "interruptions": 0,
+   "visor": [
+    "Квант: калибровка — нос на метке",
+    "3.4 из 5 с · B — отмена"
+   ],
+   "dropout_s": 2.48
+  },
+  {
+   "id": "stage-scale-city",
+   "group": "stages",
+   "label": "Масштаб: в кресле на Площадке 1, город вокруг",
+   "wall_s": 12.9,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 87,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "stage-scale-station",
+   "group": "stages",
+   "label": "Масштаб: в кресле на Д1, планета под станцией",
+   "wall_s": 14.1,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 88,
+   "mode": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  },
+  {
+   "id": "stage-scale-moon",
+   "group": "stages",
+   "label": "Масштаб: у ближнего маяка Луны",
+   "wall_s": 7.6,
+   "ok": true,
+   "fails": [],
+   "frame": "ship",
+   "seated": true,
+   "warps": 89,
+   "mode": 1,
+   "shipMoved": 0,
+   "visor": [
+    "W/S — тяга · мышь — нос · Space/Ctrl — вверх/вниз",
+    "B — квант · M — добыча · Y — встать · Z — осмотреться"
+   ]
+  }
+ ],
+ "errors": [],
+ "count": 89,
+ "aliases": [
+  {
+   "alias": "seat",
+   "ok": true
+  },
+  {
+   "alias": "station-deck",
+   "ok": true
+  },
+  {
+   "alias": "belt-pad",
+   "ok": true
+  },
+  {
+   "alias": "city-pad",
+   "ok": true
+  }
+ ],
+ "failed": 0,
+ "wall_s": 1082.7
+}

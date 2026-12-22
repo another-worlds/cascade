@@ -3,16 +3,18 @@
 // teleport (WORLD-2), no pause (WORLD-3); the camera is always the body's
 // eyes (BODY-1) and every interface sits on a device (BODY-3).
 //
-// Query: ?fixed=1 (time moves only through window.__mvp), ?debug (allows
-// &start=station-deck|seat|orbit|moon-beacon|marker|city-pad|belt-pad: a debug warp,
-// counted in the menu, ADR 0038), ?seed=N, ?lite=1, ?fov=N.
+// Query: ?fixed=1 (time moves only through window.__mvp), ?debug (the
+// debugger in the Esc menu, and &jump=<id> — or the older &start= names — a
+// debug warp counted by the core, ADR 0038; src/debug.mjs), ?seed=N,
+// ?lite=1, ?fov=N.
 import * as THREE from 'three';
 import {createView} from './game/view.mjs';
 import {createGame} from './game/play.mjs';
 import {createAutopilot} from './game/autopilot.mjs';
 import {createVisor, createWristband, createMenu} from './devices.mjs';
 import {createWork} from './work/index.mjs';
-import {sub, norm, add, D2R} from './game/math.mjs';
+import {createDebug} from './debug.mjs';
+import {sub, norm, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
 const FIXED = params.get('fixed') === '1';
@@ -59,41 +61,28 @@ const menu = createMenu(settings, (key) => {
 });
 view.setFov(settings.fov);
 
-// ---- debug starts (a warp: only behind ?debug, ADR 0038)
-const start = params.get('start');
-if (DEBUG && start) debugStart(start);
+// ---- the debugger (ADR 0038): only behind ?debug; ?jump=<id> (or the older ?start=)
+const debug = DEBUG ? createDebug({core, game, view, work, devices, autopilot}) : null;
+function showMenu(v) {
+  menu.show(v);
+  debug?.ui.show(v);
+  g.menuOpen = !!v;
+}
+if (debug) {
+  // The settings go left, the debugger beside them.
+  Object.assign(menu.root.style, {left: '40px', transform: 'translateY(-50%)'});
+  debug.onPick = (id) => {
+    debugStart(id);
+    showMenu(false);
+    if (!FIXED) canvas.requestPointerLock?.();
+  };
+}
+const startAt = params.get('jump') ?? params.get('start');
+if (DEBUG && startAt) debugStart(startAt);
 
 function debugStart(name) {
-  if (!DEBUG) return false;
-  g.warps++;
-  g.checks.log.push({t: +g.t.toFixed(2), ev: 'debug-warp', name});
-  const seatNow = () => { game.sit(); for (let i = 0; i < 70; i++) game.step(1 / 60); };
-  const moonNy = JSON.parse(core.beacons()).find((d) => d.id === 'moon_ny').pos;
-  g.lastEye = null; g.frameNo = 0;
-  if (name === 'station-deck' || name === 'city-pad' || name === 'belt-pad') {
-    const place = {'city-pad': 'city', 'station-deck': 'station', 'belt-pad': 'belt_station'}[name];
-    const pad = {'city-pad': 'city_pad_1', 'station-deck': 'station_pad_1', 'belt-pad': 'belt_pad_1'}[name];
-    core.put_on_pad(place, pad);
-    game.step(0);
-    const f = g.frames[place];
-    g.frame = f;
-    const p = f.data.pads.find((x) => x.id === pad).center;
-    g.body.pos = [p[0] + 1.5, p[1], p[2] - 13];
-    g.body.yaw = 160 * D2R; g.body.pitch = -0.05;
-  } else if (name === 'seat') {
-    seatNow();
-  } else if (name === 'orbit') {
-    core.put_in_space([0, 1_000_000 + 300_000, 0], [0, 1, 0], [0, 0, -1]);
-    game.step(0); seatNow();
-  } else if (name === 'moon-beacon') {
-    core.put_in_space(moonNy, [1, 0, 0], norm(sub(moonNy, [0, 60_000_000, 0])));
-    game.step(0); seatNow();
-  } else if (name === 'marker') {
-    core.put_in_space(add(moonNy, [2200, 0, 0]), [1, 0, 0], [0, -1, 0]);
-    game.step(0); seatNow();
-  }
-  g.lastEye = null; g.frameNo = 0;
-  return true;
+  if (!debug) return false;
+  return debug.jump(name);
 }
 
 // ---- input
@@ -104,8 +93,7 @@ canvas.addEventListener('click', () => { if (!locked) canvas.requestPointerLock?
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) { started = true; g.awaitClick = false; g.hintUntil = g.t + 25; }
-  menu.show(!locked && started);
-  g.menuOpen = !locked && started;
+  showMenu(!locked && started);
   if (!locked) g.keys.clear();
 });
 addEventListener('mousemove', (e) => { if (locked) game.look(e.movementX, e.movementY); });
@@ -119,7 +107,10 @@ addEventListener('mouseup', (e) => { const code = `Mouse${e.button}`; g.keys.del
 addEventListener('contextmenu', (e) => { if (locked) e.preventDefault(); });
 function wheel(d) { if (!work.wheel(d)) game.cycle(d); }
 addEventListener('keydown', (e) => {
-  if (!locked) return;
+  if (!locked) {
+    if (debug?.ui.open && debug.ui.key(e.code)) e.preventDefault();
+    return;
+  }
   if (['Tab', 'Space', 'ControlLeft', 'ControlRight', 'AltLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA', 'KeyF', 'ArrowUp', 'ArrowDown', 'Enter'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   g.keys.add(e.code);
@@ -190,7 +181,11 @@ if (!FIXED) requestAnimationFrame((t) => { last = t; loop(t); });
 else draw(0, 64);
 
 // Menu info: the debug warps count.
-setInterval(() => menu.info(`Отладочных переносов: ${g.warps}${DEBUG ? ' (режим отладки)' : ''}`), 500);
+function menuInfo() {
+  menu.info(`Отладочных переносов: ${g.warps}${DEBUG ? ' (режим отладки)' : ''}`);
+  debug?.ui.count(g.warps);
+}
+setInterval(menuInfo, 500);
 
 // ---- the test API (route bot and pictures)
 window.__mvp = {
@@ -256,9 +251,18 @@ window.__mvp = {
   wheel: (d) => wheel(d),
   autopilot, game, core, view, places, work,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
-  menu: (v) => { menu.show(v); g.menuOpen = !!v; },
+  menu: (v) => { showMenu(v); menuInfo(); },
   setFov: (f) => view.setFov(f),
   debugStart: (n) => debugStart(n),
+  /** The debugger (only with ?debug): its entries, a jump, a click on an entry of the menu. */
+  debug: debug && {
+    list: () => debug.list(),
+    jump: (id) => debugStart(id),
+    last: () => debug.last,
+    /** Open the menu and click the entry, as a player does. */
+    click(id) { showMenu(true); menuInfo(); const el = debug.ui.select(id); if (!el) return null; el.click(); return debug.last; },
+    key: (code) => debug.ui.key(code),
+  },
 };
 window.__mvpReady = true;
 

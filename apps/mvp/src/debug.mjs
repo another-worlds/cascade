@@ -1,0 +1,456 @@
+// The developer debugger (ADR 0038; development only, behind ?debug): jump to
+// every place and every stage of the MVP with the world already prepared, so
+// a moment can be tested without replaying the day.
+//
+// The Esc menu (EX-1: the world never stops) shows a two-level list: the
+// groups (Город, Главная станция, Станция пояса, Посёлок на Луне, Космос,
+// Этапы) and their entries. A click, or ↑ ↓ ← → and Enter, moves the body and
+// the ship there at once, with no reload, and closes the menu. The same
+// entries open from the address: index.html?debug&jump=<id> (the older
+// ?start= names are aliases).
+//
+// The core takes each jump as one named act — `debug_warp` (the ship to a
+// pad or a point, or the body alone) or `debug_setup {scenario}` (a stage) —
+// and counts it in `warps`; the route bots fail on a day with any. The body
+// is the page's: it is put in its frame, on the floor, facing the place.
+import {add, sub, norm, dist, cross, qrot, yawPitchOf} from './game/math.mjs';
+import {BODY} from './body.mjs';
+import {MODE} from './game/frames.mjs';
+
+const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
+const R_P = 1_000_000;
+const MOON_C = [0, 60_000_000, 0];
+
+/** The places' groups, in the menu's order; then space and the stages. */
+const PLACE_GROUPS = [
+  {id: 'city', label: 'Город', place: 'city'},
+  {id: 'station', label: 'Главная станция', place: 'station'},
+  {id: 'belt', label: 'Станция пояса', place: 'belt_station'},
+  {id: 'moon', label: 'Посёлок на Луне', place: 'settlement'},
+];
+
+/** The ?start= names of the first debug starts (README), as entry ids. */
+export const ALIASES = {
+  'city-pad': 'city-pad-1', seat: 'city-pad-1-seat', 'station-deck': 'station-pad-1',
+  'belt-pad': 'belt-pad-1', 'moon-pad': 'settlement-pad-1',
+};
+
+export function createDebug({core, game, view, work, devices, autopilot}) {
+  const g = game.g;
+  const places = g.places;
+  const dash = (s) => s.replace(/_/g, '-');
+  const entries = [];
+  const add_ = (group, id, label, run, expect = {}) => entries.push({group, id, label, run, expect});
+
+  // ---------------------------------------------------------------- helpers
+
+  const act = (a) => {
+    const r = JSON.parse(core.act(JSON.stringify(a)));
+    if (!r.ok) throw new Error(`${a.kind}: ${r.reason}`);
+    return r;
+  };
+  /** Stop what the body and the ship were doing: no hold, no mode, no keys. */
+  function quiet() {
+    const W = work.W;
+    // Take the news of the world so far (a drop-out, a receipt), then hush it.
+    W.qtLog = JSON.parse(core.log()); W.qtT = g.t;
+    work.step(0);
+    if (work.items.held.id) work.items.release();
+    W.tool = null;
+    const M = work.mining.M;
+    if (M.collecting || M.firing) { M.collecting = null; M.firing = false; }
+    M.on = false; M.scan = null; M.pinged = []; M.aim = null;
+    W.autoLaser = null;
+    autopilot?.stop?.();
+    g.flight.fill(0); g.flight[7] = 1;
+    g.qtMode = false; g.anim = null; g.keys.clear(); g.toast = null;
+    g.cargoDoor = 0;
+    g.bHeld = 0; g.bFired = false;
+    if (devices.wrist.open) devices.wrist.toggle(false);
+  }
+  /** The ship moved in the core: read it and move the frames along. */
+  function sync() {
+    g.lastEye = null;
+    game.step(0);
+    g.lastEye = null;
+    work.W.refresh();
+  }
+  /** The floor under (x, z) of a place frame: the highest top not above `hint` + a step. */
+  function floorAt(f, x, z, hint) {
+    const r = BODY.radius - 0.05;
+    let best = -Infinity;
+    for (const c of f.colliders(x - 0.4, z - 0.4, x + 0.4, z + 0.4)) {
+      const [x0, z0, x1, z1] = c.type === 'box' ? [c.min[0], c.min[2], c.max[0], c.max[2]] : [c.min[0], c.min[1], c.max[0], c.max[1]];
+      if (!(x + r > x0 && x - r < x1 && z + r > z0 && z - r < z1)) continue;
+      const top = c.type === 'box' ? c.max[1] : c.y;
+      if (top <= hint + BODY.step && top > best) best = top;
+    }
+    const gr = f.ground ? f.ground(x, z) : -Infinity;
+    if (gr <= hint + BODY.step && gr > best) best = gr;
+    return best > -Infinity ? best : hint;
+  }
+  const walkY = (place) => places[place]?.walk?.y ?? 0;
+  /** The body on its feet in a place frame at (x, z), looking at a local point. */
+  function standAt(place, x, z, lookAt, {hint, pitch} = {}) {
+    const f = g.frames[place];
+    g.seated = false; g.anim = null;
+    g.frame = f;
+    const y = floorAt(f, x, z, hint ?? walkY(place));
+    const b = g.body;
+    b.pos = [x, y, z]; b.vel = [0, 0, 0]; b.grounded = true; b.air = 0;
+    const yp = yawPitchOf(sub(lookAt, [x, y + BODY.eye, z]));
+    b.yaw = yp.yaw; b.pitch = pitch ?? Math.max(-0.6, Math.min(0.5, yp.pitch));
+    return {frame: place, pos: b.pos.slice(), seated: false};
+  }
+  /** The body in the pilot's seat. */
+  function seat() {
+    g.anim = null;
+    g.frame = g.shipFrame;
+    g.seated = true;
+    g.head = {yaw: 0, pitch: 0};
+    g.body.pos = view.ship.anchors.seatExit.slice(); g.body.vel = [0, 0, 0];
+    g.stairTarget = 0;
+    const landed = game.ship.mode === MODE.landed;
+    g.gearTarget = landed ? 1 : 0;
+    view.ship.set({stair: 0, cargoDoor: 0, gear: landed ? 1 : 0});
+    g.seatHintUntil = g.t + 12;
+    return {frame: 'ship', pos: g.body.pos.slice(), seated: true};
+  }
+  /** The stair down and the gear out: the ship stands open on its pad. */
+  function shipOpen(cargo = false) {
+    g.stairTarget = 1; g.gearTarget = 1; g.cargoDoor = cargo ? 1 : 0;
+    view.ship.set({stair: 1, gear: 1, cargoDoor: cargo ? 1 : 0});
+  }
+  const shipSys = (p) => add(game.ship.pos, qrot(game.ship.q, p));
+  const padOf = (place, pad) => places[place].pads.find((p) => p.id === pad);
+  /** The ship on a pad (the core's act), unless it already stands on it. */
+  function shipTo(place, pad, name) {
+    act({kind: 'debug_warp', place, pad, name});
+    sync();
+  }
+  /** The ship at the place's first pad if it stands elsewhere; else only the body moves. */
+  function shipNear(place, name) {
+    const S = game.ship;
+    const here = S.mode === MODE.landed && S.landedPlace >= 0 && g.order[S.landedPlace] === place;
+    if (here) { act({kind: 'debug_warp', name}); sync(); return; }
+    shipTo(place, places[place].pads[0].id, name);
+  }
+  function shipInSpace(pos, forward, up, name) {
+    act({kind: 'debug_warp', pos, forward: norm(forward), up: norm(up), name});
+    sync();
+  }
+  /** Where to stand at a terminal: in front of its screen, looking at it. */
+  function terminalSpot(place, t) {
+    const live = work.terminals.byId[t.id];
+    const c = live ? live.center : t.pos;
+    const n = live ? live.n : norm(t.facing ?? [0, 0, 1]);
+    const d = t.kind === 'cargo' && !live ? 1.6 : 1.25;
+    return {x: c[0] + n[0] * d, z: c[2] + n[2] * d, look: c};
+  }
+  function atTerminal(place, tid) {
+    const t = places[place].terminals.find((x) => x.id === tid);
+    const s = terminalSpot(place, t);
+    return standAt(place, s.x, s.z, s.look);
+  }
+  /** On foot in front of the ship's nose on its pad, the ship in view. */
+  function byShip(place, pad) {
+    const p = padOf(place, pad).center;
+    shipOpen();
+    return standAt(place, p[0] + 1.5, p[2] - 13, [p[0], p[1] + 2.5, p[2]], {hint: p[1]});
+  }
+  const hangarOf = (place, pos) => (places[place].hangars ?? []).find((h) => Math.abs(pos[0] - h.center[0]) <= h.size[0] / 2 && Math.abs(pos[2] - h.center[2]) <= h.size[1] / 2);
+  const padName = (place, pad) => (pad.open && !/^Площадка/.test(pad.name) ? `Площадка ${pad.name}` : pad.name);
+  const beacon = (id) => JSON.parse(core.beacons()).find((d) => d.id === id)?.pos;
+  /** Out of the place's quantum arrival point, facing it (as the drive leaves you). */
+  function arrival(place, name) {
+    const f = g.frames[place];
+    const p = f.toSys(places[place].qt_arrival);
+    const fwd = sub(f.origin, p);
+    const up = place === 'city' ? f.dirToSys([0, 0, -1]) : f.dirToSys([0, 1, 0]);
+    shipInSpace(p, fwd, up, name);
+    return {...seat(), shipPos: p};
+  }
+
+  // ---------------------------------------------------------------- the places
+
+  for (const grp of PLACE_GROUPS) {
+    const P = places[grp.place];
+    if (!P) continue;
+    const pid = grp.place;
+    const pre = dash(pid);
+    // The hab's exit (the spawn), facing the way out.
+    const sp = P.spawn;
+    const out = P.walk?.points?.[1] ?? [sp[0], sp[2] - 10];
+    add_(grp.id, `${pre}-hab`, pid === 'city' ? 'Выход из жилья · начало дня' : 'Выход из жилья', () => {
+      shipNear(pid, `${pre}-hab`);
+      const look = pid === 'city' ? [P.pads[0].center[0], sp[1], P.pads[0].center[2] - 60] : [out[0], sp[1], out[1]];
+      return standAt(pid, sp[0], sp[2], look, {hint: sp[1] - 1.8, pitch: -0.05});
+    });
+    // Every terminal.
+    for (const t of P.terminals) {
+      const h = hangarOf(pid, t.pos);
+      const hp = h && P.pads.find((p) => p.hangar === h.id);
+      const label = hp && !t.name.includes(hp.number) ? `${t.name} · ${hp.name}` : t.name;
+      add_(grp.id, dash(t.id), label, () => { shipNear(pid, dash(t.id)); return atTerminal(pid, t.id); }, {terminal: t.id});
+    }
+    // Every pad and hangar: on foot by the ship, and in the seat.
+    for (const pad of P.pads) {
+      const id = dash(pad.id);
+      add_(grp.id, id, `${padName(pid, pad)} · у судна`, () => { shipTo(pid, pad.id, id); return byShip(pid, pad.id); }, {pad: [pid, pad.id]});
+      add_(grp.id, `${id}-seat`, `${padName(pid, pad)} · в кресле`, () => { shipTo(pid, pad.id, `${id}-seat`); return seat(); }, {pad: [pid, pad.id]});
+    }
+  }
+  // The deck view of the main station: on Д1 beside the ship, toward the planet.
+  if (places.station) {
+    add_('station', 'station-deck-view', 'Палуба Д1 · вид на планету', () => {
+      shipTo('station', 'station_pad_1', 'station-deck-view');
+      shipOpen();
+      return standAt('station', 9.5, -12.5, [60, -8, -16], {pitch: -0.12});
+    }, {pad: ['station', 'station_pad_1']});
+  }
+
+  // ---------------------------------------------------------------- space
+
+  add_('space', 'orbit', 'Орбита: 300 км над городом', () => {
+    shipInSpace([0, R_P + 300_000, 0], [0, -1, -1], [0, 1, -1], 'orbit');
+    return {...seat(), shipPos: [0, R_P + 300_000, 0]};
+  });
+  if (places.city) add_('space', 'city-approach', 'Город · подход (30 км)', () => arrival('city', 'city-approach'));
+  if (places.station) add_('space', 'station-approach', 'Перед главной станцией · прибытие', () => arrival('station', 'station-approach'));
+  add_('space', 'moon-beacon', 'Луна · ближний маяк (−Y)', () => moonBeacon('moon-beacon'));
+  add_('space', 'marker', 'Контрольный камень · 800 м', () => {
+    const ny = beacon('moon_ny');
+    const p = add(ny, [2200, 0, 0]);
+    shipInSpace(p, [1, 0, 0], [0, -1, 0], 'marker');
+    return {...seat(), shipPos: p};
+  });
+  if (places.settlement) add_('space', 'settlement-approach', 'Купол · подход', () => arrival('settlement', 'settlement-approach'));
+  if (places.belt_station) {
+    add_('space', 'belt-arrival', 'Поясная станция · прибытие', () => arrival('belt_station', 'belt-arrival'));
+    add_('space', 'belt-field', 'Поле добычи · 1,5 км', () => {
+      const f = g.frames.belt_station;
+      const a = f.toSys(places.belt_station.qt_arrival);
+      const rocks = JSON.parse(core.rocks_near(a[0], a[1], a[2], 12_000)).filter((r) => r.id.startsWith('field_'));
+      const c = rocks.reduce((s, r) => add(s, r.center.map((v) => v / rocks.length)), [0, 0, 0]);
+      const p = add(c, norm(sub(a, c)).map((v) => v * 1500));
+      shipInSpace(p, sub(c, p), sub(p, MOON_C), 'belt-field');
+      return {...seat(), shipPos: p};
+    });
+    add_('space', 'short-line', 'Короткая линия · 25 км до засады', () => {
+      const P = JSON.parse(core.pirates()).pirates[0];
+      const a = beacon('belt_station'), b = beacon('station');
+      const dir = norm(sub(b, a));
+      const p = add(P.home, dir.map((v) => v * -25_000));
+      shipInSpace(p, dir, cross(dir, [0, 0, 1]), 'short-line');
+      return {...seat(), shipPos: p};
+    });
+  }
+  /** At the moon's near beacon (−Y), the nose 26° off its centre: the limb across the canopy. */
+  function moonBeacon(name) {
+    const ny = beacon('moon_ny');
+    const a = 26 * Math.PI / 180;
+    shipInSpace(ny, [Math.sin(a), Math.cos(a), 0], [Math.cos(a), -Math.sin(a), 0], name);
+    return {...seat(), shipPos: ny};
+  }
+
+  // ---------------------------------------------------------------- the stages
+
+  /** A stage from the core; its own news (a wear, a receipt) is not shown as toasts. */
+  const setup = (scenario, name) => {
+    const r = act({kind: 'debug_setup', scenario, name});
+    sync();
+    work.step(0);
+    g.toast = null;
+    return r;
+  };
+  const stage = (id, label, run, expect) => add_('stages', id, label, run, {stage: true, ...expect});
+  stage('stage-freight', 'Перевозка: контракт взят, ящики на лифте Д1', () => {
+    const r = setup('freight', 'stage-freight');
+    shipOpen(true);
+    work.W.tool = 'beam';
+    const t = places.station.terminals.find((x) => x.id === 'station_cargo');
+    return {...standAt('station', t.pos[0] - 4.6, t.pos[2], [t.pos[0], 0.7, t.pos[2]], {pitch: -0.28}), result: r};
+  }, {scenario: 'freight'});
+  stage('stage-freight-loaded', 'Перевозка: ящики в кассете, в кресле — F', () => {
+    const r = setup('freight_loaded', 'stage-freight-loaded');
+    return {...seat(), result: r};
+  }, {scenario: 'freight_loaded'});
+  stage('stage-freight-deliver', 'Перевозка: сели в городе, у двери «ГРУЗ»', () => {
+    const r = setup('freight_deliver', 'stage-freight-deliver');
+    shipOpen(true);
+    work.W.tool = 'beam';
+    // At the stern, the beam on the crates in the cassette's front row.
+    const f = g.frames.city;
+    const spot = f.toLocal(shipSys([0.3, -2, 9.8]));
+    const crate = f.toLocal(shipSys([0, -1.9, 3.2]));
+    return {...standAt('city', spot[0], spot[2], crate, {hint: padOf('city', 'city_pad_1').center[1]}), result: r};
+  }, {scenario: 'freight_deliver'});
+  stage('stage-mining', 'Добыча: в поле, руда и лёд перед носом', () => {
+    const r = setup('mining', 'stage-mining');
+    const s = seat();
+    work.mining.toggle();
+    work.mining.ping();
+    return {...s, shipPos: r.pos, result: r};
+  }, {scenario: 'mining'});
+  stage('stage-refining', 'Переработка: 800 кг руды и 600 кг льда на складе', () => {
+    const r = setup('refining', 'stage-refining');
+    shipOpen();
+    return {...atTerminal('belt_station', 'belt_refinery'), result: r};
+  }, {scenario: 'refining'});
+  stage('stage-refining-done', 'Переработка: работа готова — «Забрать»', () => {
+    const r = setup('refining_done', 'stage-refining-done');
+    shipOpen();
+    return {...atTerminal('belt_station', 'belt_refinery'), result: r};
+  }, {scenario: 'refining_done'});
+  stage('stage-craft', 'Крафт: у верстака, 90 кг металла', () => {
+    const r = setup('craft', 'stage-craft');
+    shipOpen();
+    return {...atTerminal('belt_station', 'belt_bench'), result: r};
+  }, {scenario: 'craft'});
+  stage('stage-repair', 'Ремонт: силовой блок 55, запасной на складе', () => {
+    const r = setup('repair', 'stage-repair');
+    shipOpen();
+    return {...atTerminal('station', 'station_repair_shop'), result: r};
+  }, {scenario: 'repair'});
+  stage('stage-risk', 'Риск: квант с грузом, перехват через 2 с', () => {
+    const r = setup('risk', 'stage-risk');
+    const s = seat();
+    game.loadDests();
+    g.sel = g.dests.findIndex((d) => d.id === 'station');
+    g.qtMode = true;
+    return {...s, shipPos: game.ship.pos.slice(), result: r};
+  }, {scenario: 'risk'});
+  stage('stage-scale-city', 'Масштаб: в кресле на Площадке 1, город вокруг', () => {
+    shipTo('city', 'city_pad_1', 'stage-scale-city');
+    return seat();
+  }, {pad: ['city', 'city_pad_1']});
+  stage('stage-scale-station', 'Масштаб: в кресле на Д1, планета под станцией', () => {
+    shipTo('station', 'station_pad_1', 'stage-scale-station');
+    return seat();
+  }, {pad: ['station', 'station_pad_1']});
+  stage('stage-scale-moon', 'Масштаб: у ближнего маяка Луны', () => moonBeacon('stage-scale-moon'));
+
+  const byId = Object.fromEntries(entries.map((e) => [e.id, e]));
+  const groups = [...PLACE_GROUPS.filter((p) => places[p.place]).map((p) => ({id: p.id, label: p.label})), {id: 'space', label: 'Космос'}, {id: 'stages', label: 'Этапы'}];
+
+  /** Jump to an entry (or an alias). Returns where the body was put, or null. */
+  function jump(id) {
+    const e = byId[id] ?? byId[ALIASES[id]];
+    if (!e) return null;
+    quiet();
+    const r = e.run();
+    g.warps = JSON.parse(core.state()).warps;
+    g.checks.log.push({t: +g.t.toFixed(2), ev: 'debug-warp', name: e.id});
+    g.lastEye = null; g.frameNo = 0;
+    game.updateDevices(0, true);
+    last = {id: e.id, ...r};
+    return last;
+  }
+  let last = null;
+
+  // ---------------------------------------------------------------- the panel
+
+  const ui = createPanel(groups, entries, (id) => onPick?.(id));
+  let onPick = null;
+
+  return {
+    entries, groups, byId, jump, ui,
+    get last() { return last; },
+    set onPick(f) { onPick = f; },
+    list: () => entries.map((e) => ({id: e.id, group: e.group, label: e.label, expect: e.expect})),
+  };
+}
+
+/** The menu's debug panel: groups on the left, their entries on the right. */
+function createPanel(groups, entries, pick) {
+  const root = document.createElement('div');
+  Object.assign(root.style, {position: 'fixed', left: '712px', top: '50%', transform: 'translateY(-50%)', width: '1100px', padding: '20px 24px',
+    background: 'rgba(8,12,14,0.9)', border: '1px solid #24363e', borderRadius: '8px', color: '#eef3f6', fontFamily: FONT, fontSize: '20px',
+    display: 'none', zIndex: 11, boxSizing: 'border-box'});
+  const title = document.createElement('div');
+  Object.assign(title.style, {fontSize: '24px', fontWeight: '700', display: 'flex', justifyContent: 'space-between'});
+  const tl = document.createElement('span'); tl.textContent = 'Отладчик · перенос';
+  const count = document.createElement('span'); Object.assign(count.style, {color: '#f0b45a', fontWeight: '600'});
+  title.append(tl, count);
+  const hint = document.createElement('div');
+  hint.textContent = '↑ ↓ — строка · ← → — группа · Enter или щелчок — перенести';
+  Object.assign(hint.style, {color: '#8fa3ab', margin: '6px 0 14px', fontSize: '20px'});
+  const body = document.createElement('div');
+  Object.assign(body.style, {display: 'flex', gap: '18px', alignItems: 'flex-start'});
+  const gcol = document.createElement('div');
+  Object.assign(gcol.style, {width: '250px', flex: 'none', display: 'flex', flexDirection: 'column', gap: '6px'});
+  const ecol = document.createElement('div');
+  Object.assign(ecol.style, {flex: '1', minWidth: '0', maxHeight: '760px', overflowY: 'auto', display: 'grid', gap: '2px 14px', gridAutoFlow: 'column'});
+  body.append(gcol, ecol);
+  const foot = document.createElement('div');
+  Object.assign(foot.style, {color: '#8fa3ab', marginTop: '14px', fontSize: '20px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'});
+  root.append(title, hint, body, foot);
+  document.body.appendChild(root);
+
+  let gi = 0, ei = 0;
+  const gEls = groups.map((grp, i) => {
+    const b = document.createElement('div');
+    b.textContent = grp.label;
+    b.dataset.group = grp.id;
+    Object.assign(b.style, {padding: '8px 12px', borderRadius: '5px', cursor: 'pointer', fontSize: '22px', lineHeight: '28px'});
+    b.addEventListener('click', () => { gi = i; ei = 0; render(); });
+    gcol.append(b);
+    return b;
+  });
+  let eEls = [];
+  function render() {
+    gEls.forEach((b, i) => Object.assign(b.style, {background: i === gi ? '#1f4a5a' : 'transparent', color: i === gi ? '#ffffff' : '#c7d3d8'}));
+    const list = entries.filter((e) => e.group === groups[gi].id);
+    // Long groups (a place: 14–22 points) in two columns, read down then across.
+    const cols = list.length > 13 ? 2 : 1;
+    Object.assign(ecol.style, {gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(list.length / cols)}, auto)`});
+    ecol.replaceChildren();
+    eEls = list.map((e, i) => {
+      const r = document.createElement('div');
+      r.dataset.jump = e.id;
+      Object.assign(r.style, {padding: '4px 12px', borderRadius: '4px', cursor: 'pointer', lineHeight: '28px',
+        background: i === ei ? '#2c6a7e' : 'transparent', color: i === ei ? '#ffffff' : '#dfe8ec', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'});
+      r.textContent = e.label;
+      r.title = e.id;
+      r.addEventListener('mouseenter', () => { if (ei !== i) { ei = i; paint(); } });
+      r.addEventListener('click', () => pick(e.id));
+      ecol.append(r);
+      return r;
+    });
+    paint();
+  }
+  function paint() {
+    eEls.forEach((r, i) => {
+      r.style.background = i === ei ? '#2c6a7e' : 'transparent';
+      r.style.color = i === ei ? '#ffffff' : '#dfe8ec';
+    });
+    const id = eEls[ei]?.dataset.jump;
+    foot.textContent = id ? `id: ${id} · адрес: index.html?debug&jump=${id}` : '';
+    eEls[ei]?.scrollIntoView?.({block: 'nearest'});
+  }
+  render();
+  return {
+    root,
+    get open() { return root.style.display !== 'none'; },
+    show(v) { root.style.display = v ? '' : 'none'; if (v) render(); },
+    count(n) { count.textContent = `переносов: ${n}`; },
+    /** Keys while the menu is open; true when used. */
+    key(code) {
+      const n = eEls.length;
+      if (code === 'ArrowDown') { ei = (ei + 1) % n; paint(); return true; }
+      if (code === 'ArrowUp') { ei = (ei - 1 + n) % n; paint(); return true; }
+      if (code === 'ArrowRight') { gi = (gi + 1) % groups.length; ei = 0; render(); return true; }
+      if (code === 'ArrowLeft') { gi = (gi - 1 + groups.length) % groups.length; ei = 0; render(); return true; }
+      if (code === 'Enter' || code === 'NumpadEnter') { const id = eEls[ei]?.dataset.jump; if (id) pick(id); return true; }
+      return false;
+    },
+    /** Select a group and an entry by id (for tests and the address). */
+    select(id) {
+      const e = entries.find((x) => x.id === id);
+      if (!e) return null;
+      gi = groups.findIndex((grp) => grp.id === e.group); render();
+      ei = eEls.findIndex((r) => r.dataset.jump === id); paint();
+      return eEls[ei];
+    },
+  };
+}

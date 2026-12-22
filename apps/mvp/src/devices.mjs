@@ -309,6 +309,7 @@ export function createMenu(settings, onChange) {
   root.append(hint);
   document.body.appendChild(root);
   return {
+    root,
     get open() { return root.style.display !== 'none'; },
     show(v) { root.style.display = v ? '' : 'none'; },
     info(text) { info.textContent = text; },

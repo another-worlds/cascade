@@ -273,7 +273,7 @@ pub struct Economy {
 }
 
 /// A refused action: the reason for the player.
-type Res<T> = Result<T, String>;
+pub(crate) type Res<T> = Result<T, String>;
 
 fn v3(v: &Value) -> Option<V3> {
     let a = v.as_array()?;
@@ -305,7 +305,15 @@ pub const POWER_BLOCK_G: i64 = 24_000;
 impl Economy {
     pub fn new(seed: u64, places: &super::places::Places) -> Economy {
         let mut e = Economy::default();
-        for k in ["world", "contracts", "shop", "refinery", "repair", "player"] {
+        for k in [
+            "world",
+            "contracts",
+            "shop",
+            "refinery",
+            "repair",
+            "player",
+            "debug",
+        ] {
             e.accounts.insert(k.into(), 0);
         }
         e.accounts.insert("world".into(), -START_CREDITS);
@@ -383,16 +391,16 @@ impl Economy {
         self.accounts.values().sum()
     }
 
-    fn item(&self, id: &str) -> Res<&Item> {
+    pub(crate) fn item(&self, id: &str) -> Res<&Item> {
         self.items
             .iter()
             .find(|i| i.id == id)
             .ok_or_else(|| format!("нет предмета {id}"))
     }
-    fn item_mut(&mut self, id: &str) -> Option<&mut Item> {
+    pub(crate) fn item_mut(&mut self, id: &str) -> Option<&mut Item> {
         self.items.iter_mut().find(|i| i.id == id)
     }
-    fn new_id(&mut self, prefix: &str) -> String {
+    pub(crate) fn new_id(&mut self, prefix: &str) -> String {
         self.next_id += 1;
         format!("{prefix}{}", self.next_id)
     }
@@ -401,7 +409,7 @@ impl Economy {
 impl World {
     /// Move money between accounts; refuses if the payer is the player and
     /// has too little.
-    fn pay(&mut self, from: &str, to: &str, amount: i64, why: &str) -> Res<()> {
+    pub(crate) fn pay(&mut self, from: &str, to: &str, amount: i64, why: &str) -> Res<()> {
         if amount < 0 {
             return Err("сумма меньше нуля".into());
         }
@@ -420,7 +428,7 @@ impl World {
         Ok(())
     }
 
-    fn move_item(&mut self, id: &str, loc: Loc) {
+    pub(crate) fn move_item(&mut self, id: &str, loc: Loc) {
         let from = self
             .econ
             .item_mut(id)
@@ -428,7 +436,7 @@ impl World {
         self.fact("moved", json!({"item": id, "from": from, "to": loc}));
     }
 
-    fn add_item(
+    pub(crate) fn add_item(
         &mut self,
         kind: ItemKind,
         name: String,
@@ -559,6 +567,8 @@ impl World {
             "remove_power_block" => self.a_remove_block(a),
             "install_power_block" => self.a_install_block(a),
             "repair_test" => self.a_repair_test(a),
+            "debug_warp" => self.a_debug_warp(a),
+            "debug_setup" => self.a_debug_setup(a),
             "" => Err("нет kind".into()),
             other => Err(format!("неизвестное действие {other}")),
         };

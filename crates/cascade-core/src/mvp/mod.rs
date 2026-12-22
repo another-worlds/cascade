@@ -15,6 +15,7 @@
 //! The wasm wrapper `cascade_web::MvpWorld` documents the array layouts.
 
 pub mod beacons;
+pub mod debug;
 pub mod economy;
 pub mod flight;
 pub mod math;
@@ -70,6 +71,8 @@ pub struct World {
     /// The real clock at the end of the frame being stepped.
     pub(crate) frame_real: f64,
     pub facts: Vec<FactRec>,
+    /// Debug teleports and debug setups (ADR 0038): a real play has none.
+    pub warps: u64,
 }
 
 impl World {
@@ -107,6 +110,7 @@ impl World {
             real: 0.0,
             frame_real: 0.0,
             facts: Vec::new(),
+            warps: 0,
             places,
         };
         w.fact(
@@ -347,6 +351,7 @@ impl World {
             "wallet": self.econ.accounts.get("player").copied().unwrap_or(0),
             "accounts": self.econ.accounts,
             "money_sum": self.econ.money_sum(),
+            "warps": self.warps,
             "ship": {
                 "mode": s.mode, "landed": s.landed, "fuel_g": s.fuel_g, "fuel_tank_g": flight::FUEL_TANK_G,
                 "power_on": s.power_on, "parts": parts, "cells": self.cells(),

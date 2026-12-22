@@ -1422,3 +1422,286 @@ fn a_quantum_exit_faces_the_destination_after_a_smooth_turn() {
     assert_eq!(w.qt.interruptions.len(), 1);
     assert!(dot(w.ship.forward(), [0.0, 1.0, 0.0]) > 0.9999);
 }
+
+// ---------- Debugger (ADR 0038): named, counted acts ----------
+
+fn debug_setup(w: &mut World, scenario: &str) -> Value {
+    let before = w.warps;
+    let r = act(w, json!({"kind": "debug_setup", "scenario": scenario}));
+    assert_eq!(w.warps, before + 1, "{scenario}: the warp counter grows");
+    assert_eq!(r["warps"], w.warps);
+    assert!(
+        w.facts
+            .iter()
+            .any(|f| f.kind == "debug_setup" && f.data["scenario"] == scenario),
+        "{scenario}: a fact"
+    );
+    assert_eq!(w.econ.money_sum(), 0, "{scenario}: money is conserved");
+    r
+}
+
+fn ids(v: &Value) -> Vec<String> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap().to_string())
+        .collect()
+}
+
+fn landed_at(w: &World) -> Option<String> {
+    match (&w.ship.mode, &w.ship.landed) {
+        (Mode::Landed, cascade_core::mvp::flight::LandedOn::Pad { place, .. }) => {
+            Some(place.clone())
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn a_debug_warp_is_a_named_act_and_the_world_counts_it() {
+    let mut w = world();
+    assert_eq!(w.warps, 0);
+    assert_eq!(w.state_json()["warps"], 0);
+    let r = act(
+        &mut w,
+        json!({"kind": "debug_warp", "place": "belt_station", "pad": "belt_pad_2", "name": "belt-pad-2"}),
+    );
+    assert_eq!(r["warps"], 1);
+    assert_eq!(landed_at(&w).as_deref(), Some("belt_station"));
+    let pad = w.places.get("belt_station").unwrap().pads[1].center;
+    let want = w.places.get("belt_station").unwrap().frame.to_system(pad);
+    assert!(dist(w.ship.pos, want) < 6.0, "the ship stands on the pad");
+    // In space: at rest at the point.
+    let p = [0.0, 1_300_000.0, 0.0];
+    act(
+        &mut w,
+        json!({"kind": "debug_warp", "pos": p, "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]}),
+    );
+    assert_eq!(w.ship.mode, Mode::Flight);
+    assert!(dist(w.ship.pos, p) < 1e-6);
+    // The body alone: the ship stays, the counter still grows.
+    act(&mut w, json!({"kind": "debug_warp"}));
+    assert!(dist(w.ship.pos, p) < 1e-6);
+    assert_eq!(w.warps, 3);
+    // A pad that is not there is refused and changes nothing.
+    let r = w.act(&json!({"kind": "debug_warp", "place": "city", "pad": "nope"}));
+    assert_eq!(r["ok"], false);
+    assert_eq!(w.warps, 3);
+    let r = w.act(&json!({"kind": "debug_setup", "scenario": "nope"}));
+    assert_eq!(r["ok"], false);
+    assert_eq!(w.warps, 3);
+    assert_eq!(w.facts.iter().filter(|f| f.kind == "debug_warp").count(), 3);
+    // A warp in the middle of a jump drops the jump.
+    w.qt_select("station");
+    assert_eq!(w.qt_engage()["ok"], true);
+    run(&mut w, &IDLE, 0.5, 0.1);
+    act(
+        &mut w,
+        json!({"kind": "debug_warp", "place": "city", "pad": "city_pad_1"}),
+    );
+    assert_eq!(w.ship.mode, Mode::Landed);
+    assert_eq!(w.qt.spool_t, 0.0);
+    run(&mut w, &IDLE, 1.0, 0.1);
+    assert_eq!(w.ship.mode, Mode::Landed);
+    assert_eq!(w.warps, 4);
+    assert_eq!(w.econ.money_sum(), 0);
+}
+
+#[test]
+fn each_debug_stage_leaves_the_world_ready_to_play() {
+    use cascade_core::mvp::economy::{CELLS, Loc, SERVICE_HATCH};
+    let mut w = world();
+    let up_of = |w: &World, p: &str| w.places.get(p).unwrap().frame.y;
+
+    // (a) freight: a contract station → city accepted, its crates on the lift.
+    let r = debug_setup(&mut w, "freight");
+    assert_eq!(landed_at(&w).as_deref(), Some("station"));
+    let cid = r["contract"].as_str().unwrap().to_string();
+    let c = w.econ.contracts.iter().find(|c| c.id == cid).unwrap();
+    assert_eq!(
+        (c.status.as_str(), c.from.as_str(), c.to.as_str()),
+        ("accepted", "station", "city")
+    );
+    let lift = terminal(&w, "station", "cargo");
+    for id in ids(&r["crates"]) {
+        let it = w.econ.items.iter().find(|i| i.id == id).unwrap().clone();
+        assert!(matches!(it.loc, Loc::Place { .. }));
+        assert!(dist(w.item_pos(&it).unwrap(), lift) < 2.5, "on the lift");
+    }
+    // They load as in play.
+    for (i, id) in ids(&r["crates"]).iter().enumerate() {
+        let cell = w.ship.to_system(CELLS[i]);
+        assert_eq!(beam(&mut w, id, cell)["cell"], i);
+    }
+
+    // (b) loaded: the crates in the cassette, the hold not yet accepted;
+    // the earlier debug contract ends as failed, its crates gone.
+    let r = debug_setup(&mut w, "freight_loaded");
+    let old = w.econ.contracts.iter().find(|c| c.id == cid).unwrap();
+    assert_eq!(old.status, "failed");
+    let crates = ids(&r["crates"]);
+    assert_eq!(w.cells()[0].as_deref(), Some(crates[0].as_str()));
+    assert_eq!(w.cells()[1].as_deref(), Some(crates[1].as_str()));
+    let wallet0 = wallet(&w);
+    let inside = w.ship.to_system([0.0, 0.0, 0.0]);
+    let r2 = act(&mut w, json!({"kind": "hold_accept", "actor_pos": inside}));
+    assert_eq!(r2["paid_for"].as_array().unwrap().len(), 2);
+    assert_eq!(wallet(&w), wallet0 + 40);
+
+    // (c) delivery: landed in the city with the crates, the hold accepted;
+    // onto the city's lift: paid.
+    let r = debug_setup(&mut w, "freight_deliver");
+    assert_eq!(landed_at(&w).as_deref(), Some("city"));
+    let cid = r["contract"].as_str().unwrap().to_string();
+    let c = w
+        .econ
+        .contracts
+        .iter()
+        .find(|c| c.id == cid)
+        .unwrap()
+        .clone();
+    assert_eq!(c.loaded.len(), 2);
+    let crates = ids(&r["crates"]);
+    assert!(w.cells()[0].is_some() && w.cells()[1].is_some());
+    let lift = terminal(&w, "city", "cargo");
+    for (i, id) in crates.iter().enumerate() {
+        let to = add(
+            add(lift, cascade_core::mvp::math::scale(up_of(&w, "city"), 0.7)),
+            [(i as f64 - 0.5) * 1.2, 0.0, 0.0],
+        );
+        assert_eq!(beam(&mut w, id, to)["receipt"]["paid"], c.deliver_pay);
+    }
+    assert_eq!(
+        w.econ
+            .contracts
+            .iter()
+            .find(|c| c.id == cid)
+            .unwrap()
+            .status,
+        "done"
+    );
+
+    // (d) mining: in flight at the field, a fresh ore rock within the
+    // laser's reach in front, a fresh ice rock near, the storage empty.
+    let r = debug_setup(&mut w, "mining");
+    assert_eq!(w.ship.mode, Mode::Flight);
+    assert_eq!(w.storage_used(), 0);
+    let ore = w.belt.get(r["ore"].as_str().unwrap()).unwrap();
+    let ice = w.belt.get(r["ice"].as_str().unwrap()).unwrap();
+    assert_eq!(ore.state, "intact");
+    assert!(!ore.scanned && !ice.scanned);
+    let d_ore = dist(w.ship.pos, ore.center) - ore.radius;
+    assert!(d_ore < 120.0, "{d_ore}");
+    assert!(dist(w.ship.pos, ice.center) - ice.radius < 1_200.0);
+    assert!(dot(norm(sub(ore.center, w.ship.pos)), w.ship.forward()) > 0.999);
+    let pos = w.ship.pos;
+    act(
+        &mut w,
+        json!({"kind": "mining_scan", "actor_pos": pos, "rock": ore.id}),
+    );
+
+    // (e) refining: in the belt station's hangar, ore and ice in its storage.
+    let r = debug_setup(&mut w, "refining");
+    assert_eq!(landed_at(&w).as_deref(), Some("belt_station"));
+    let refinery = terminal(&w, "belt_station", "refinery");
+    for (k, kg) in [("ore", 800), ("ice", 600)] {
+        let id = r[k].as_str().unwrap();
+        let it = w.econ.items.iter().find(|i| i.id == id).unwrap();
+        assert_eq!(it.mass_g, kg * 1000);
+        assert_eq!(
+            it.loc,
+            Loc::Storage {
+                place: "belt_station".into()
+            }
+        );
+        act(
+            &mut w,
+            json!({"kind": "refine_start", "actor_pos": refinery, "batch": id, "method": "fast"}),
+        );
+    }
+
+    // (f) refining done: a finished job; collecting gives metal.
+    let r = debug_setup(&mut w, "refining_done");
+    let job = r["job"].as_u64().unwrap();
+    assert_eq!(
+        w.econ.jobs.iter().find(|j| j.id == job).unwrap().status,
+        "done"
+    );
+    let got = act(
+        &mut w,
+        json!({"kind": "refine_collect", "actor_pos": refinery, "job": job}),
+    );
+    assert_eq!(got["grams"], 360_000);
+
+    // (g) craft: metal for a power block and a drive Б.
+    debug_setup(&mut w, "craft");
+    let bench = terminal(&w, "belt_station", "bench");
+    act(
+        &mut w,
+        json!({"kind": "craft_start", "actor_pos": bench, "recipe": "power_block"}),
+    );
+    act(
+        &mut w,
+        json!({"kind": "craft_start", "actor_pos": bench, "recipe": "drive_b"}),
+    );
+
+    // (h) repair: on Д1, the block worn to 55 with its symptom, a spare in
+    // the station's storage; the repair plays through.
+    let r = debug_setup(&mut w, "repair");
+    assert_eq!(landed_at(&w).as_deref(), Some("station"));
+    assert_eq!(w.ship.power_health(), 55);
+    assert_eq!(w.ship.thrust_factor(), 0.75);
+    let spare = r["spare"].as_str().unwrap().to_string();
+    let rt = terminal(&w, "station", "repair");
+    act(&mut w, json!({"kind": "repair_diagnose", "actor_pos": rt}));
+    let hatch = w.ship.to_system(SERVICE_HATCH);
+    act(&mut w, json!({"kind": "power_off", "actor_pos": hatch}));
+    act(
+        &mut w,
+        json!({"kind": "remove_power_block", "actor_pos": hatch}),
+    );
+    act(
+        &mut w,
+        json!({"kind": "install_power_block", "actor_pos": hatch, "item": spare}),
+    );
+    act(&mut w, json!({"kind": "repair_test", "actor_pos": hatch}));
+    assert_eq!(w.ship.power_health(), 100);
+    // Again from a block that is already worn below 55: still 55.
+    for _ in 0..3 {
+        let at = w.ship.pos;
+        w.record_wear("power_block", 20, "удар", at);
+    }
+    debug_setup(&mut w, "repair");
+    assert_eq!(w.ship.power_health(), 55);
+    assert!(w.ship.power_on);
+
+    // (i) risk: loaded, calibrating on the short line; the field stops the
+    // jump within seconds and the pirate hails.
+    let r = debug_setup(&mut w, "risk");
+    assert_eq!(w.ship.mode, Mode::QtCalibrate, "{r}");
+    assert!(w.cells()[0].is_some() && w.cells()[1].is_some());
+    assert!(w.qt_aligned());
+    let caught = w.qt.interruptions.len();
+    let mut t = 0.0;
+    while w.qt.interruptions.len() == caught && t < 6.0 {
+        w.step(&IDLE, 1.0 / 60.0);
+        t += 1.0 / 60.0;
+    }
+    assert_eq!(
+        w.qt.interruptions.len(),
+        caught + 1,
+        "caught after {t:.1} s"
+    );
+    assert!(t < 4.0, "{t}");
+    run(&mut w, &IDLE, 1.0, 1.0 / 60.0);
+    assert_eq!(w.pirates[0].state, "hail");
+    assert_eq!(w.warps, 10);
+    assert_eq!(w.econ.money_sum(), 0);
+    // The setups are facts with the source named.
+    assert!(
+        w.facts
+            .iter()
+            .any(|f| f.kind == "item" && f.data["source"] == "debug")
+    );
+    assert!(w.econ.accounts["debug"] < 0);
+}

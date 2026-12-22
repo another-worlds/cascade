@@ -74,7 +74,9 @@
 //! {job}`, `craft_start {recipe: drive_a|drive_b|power_block}`, `craft_step
 //! {craft}`, `sell {item}`, `buy {product: power_block}`, `repair_diagnose`,
 //! `power_off`, `power_on`, `remove_power_block`, `install_power_block
-//! {item | buy: true}`, `repair_test`. The ship's cassette cells are
+//! {item | buy: true}`, `repair_test`; development only (ADR 0038, counted in
+//! `state().warps`): `debug_warp {place, pad} | {pos, forward, up} | {}`,
+//! `debug_setup {scenario}` (`cascade_core::mvp::debug::SCENARIOS`). The ship's cassette cells are
 //! `cascade_core::mvp::economy::CELLS` (ship-local crate centres) and its
 //! service hatch is at ship-local (4.6, 0, 1.0).
 //!
@@ -188,13 +190,16 @@ impl MvpWorld {
         self.0.set_interdictor(id, active)
     }
 
-    /// Debug teleport (ADR 0038): stand the ship on a pad.
+    /// Debug teleport (ADR 0038): stand the ship on a pad. The act
+    /// `debug_warp`, counted in `state().warps`.
     pub fn put_on_pad(&mut self, place: &str, pad: &str) -> bool {
-        self.0.put_on_pad(place, pad)
+        let a = serde_json::json!({"kind": "debug_warp", "place": place, "pad": pad});
+        self.0.act(&a)["ok"] == true
     }
 
     /// Debug teleport (ADR 0038): the ship at rest in flight at `pos`, nose
-    /// along `forward`, up near `up` (three numbers each).
+    /// along `forward`, up near `up` (three numbers each). The act
+    /// `debug_warp`, counted in `state().warps`.
     pub fn put_in_space(&mut self, pos: &[f64], forward: &[f64], up: &[f64]) {
         let v = |a: &[f64]| {
             [
@@ -203,7 +208,8 @@ impl MvpWorld {
                 a.get(2).copied().unwrap_or(0.0),
             ]
         };
-        self.0.put_in_space(v(pos), v(forward), v(up));
+        let a = serde_json::json!({"kind": "debug_warp", "pos": v(pos), "forward": v(forward), "up": v(up)});
+        self.0.act(&a);
     }
 }
 

@@ -375,6 +375,15 @@ impl World {
         }
     }
 
+    /// Drop a spool, a calibration or a jump at once (a debug teleport,
+    /// ADR 0038): the caller places the ship next.
+    pub(crate) fn qt_reset(&mut self) {
+        self.qt.travel = None;
+        self.qt.spool_t = 0.0;
+        self.qt.spool_total = 0.0;
+        self.qt.calib = 0.0;
+    }
+
     /// Add an interdiction field; returns its id.
     pub fn add_interdictor(&mut self, center: V3, radius: f64) -> u32 {
         let id = self.qt.fields.iter().map(|f| f.id + 1).max().unwrap_or(1);
