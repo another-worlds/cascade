@@ -206,16 +206,33 @@ runBot('route-law', async ({opt, log, check, shot, ev}) => {
       B.key('KeyE'); M.advance(1.6);
       B.until(() => B.law().patrol?.state === 'call', 25);
       const t = B.until(() => B.law().patrol?.state === 'order', 170);
-      // Away along the yard and out: the throttle is held.
-      M.input({KeyW: true});
-      const c = B.until(() => B.law().patrol?.state === 'chase', 40);
-      const s0 = R.vehicles.riding?.car, w0 = s0 ? R.vehicles.st(s0.id).parts : null;
-      const s = B.until(() => { const c = R.vehicles.riding?.car; return c && Object.entries(R.vehicles.st(c.id).parts).some(([k, v]) => k.startsWith('wheel') && v < 70); }, 60);
-      M.input({KeyW: false});
-      return {t, c, s, crimes: B.law().crimes.map((x) => x.kind), w0, parts: R.vehicles.riding ? R.vehicles.st(R.vehicles.riding.id).parts : null, lines: B.lines(), v: R.vehicles.riding?.car.v, g: g.frame.id};
+      // Away past them over the open ground, by the keys: W held, A and D to the next point.
+      const way = [[-2203, 1236], [-2150, 1220], [-1900, 1222], [-1400, 1232], [-900, 1240]];
+      B.flee = () => {
+        const c = R.vehicles.riding?.car; if (!c) return M.input({KeyW: false, KeyA: false, KeyD: false});
+        const me = R.geo.xz(c.pos), f = R.vehicles.toSys(c, [0, 0, -10]), h = R.geo.xz(f);
+        while (way.length > 1 && Math.hypot(way[0][0] - me[0], way[0][1] - me[1]) < 16) way.shift();
+        let a = Math.atan2(way[0][0] - me[0], me[1] - way[0][1]) - Math.atan2(h[0] - me[0], me[1] - h[1]);
+        while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
+        M.input({KeyW: Math.abs(a) < 0.5 || c.v < 6, KeyD: a > 0.06, KeyA: a < -0.06});
+      };
+      const c = B.until(() => B.law().patrol?.state === 'chase', 40, B.flee);
+      const s0 = R.vehicles.riding?.car, w0 = s0 ? {...R.vehicles.st(s0.id).parts} : null;
+      const s = B.until(() => { const c = R.vehicles.riding?.car; return !c || Object.entries(R.vehicles.st(c.id).parts).some(([k, v]) => k.startsWith('wheel') && v < 70); }, 60, B.flee);
+      return {t, c, s, crimes: B.law().crimes.map((x) => x.kind), w0, parts: R.vehicles.riding ? R.vehicles.st(R.vehicles.riding.id).parts : null, lines: B.lines(), v: R.vehicles.riding?.car.v, dist: B.law().patrol?.dist, g: g.frame.id};
     });
     log('drives on', a);
-    check('who drives on is written down and shot at the wheels', a.c != null && a.crimes.includes('resist') && a.s != null, a);
+    check('who drives on is written down and shot at the wheels', a.c != null && a.crimes.includes('resist') && a.s != null && !!a.parts, a);
+    // A look back over the shoulder.
+    await ev(() => { const B = window.__bot, {M, R} = B, c = R.vehicles.byId(B.law().patrol.cars[0]); B.sitLook(R.vehicles.toSys(c, [0, 1.4, 0])); M.advance(0.1); });
     await shot('chase');
+    const b = await ev(() => {
+      const B = window.__bot, {M, R} = B;
+      const t = B.until(() => !R.vehicles.riding || B.law().status !== 'wanted', 150, B.flee);
+      M.input({KeyW: false, KeyA: false, KeyD: false});
+      return {t, status: B.law().status, parts: R.vehicles.riding ? R.vehicles.st(R.vehicles.riding.id).parts : null, v: R.vehicles.riding?.car.v, lines: B.lines()};
+    });
+    log('the end of the run', b);
+    check('they stop the car: wheels, then the motor', b.t != null && b.status === 'arrest', b);
   }
 });
