@@ -1,11 +1,12 @@
 // Pictures of the ground vehicles on their bench (dev/cars-bench.mjs) and the
 // cost of each one, without the whole game.
 //
-// Usage: node tools/cars-shots.mjs OUT_DIR [--only=PART,PART] [--kind=rover] [--plan=FILE.json] [--cost]
+// Usage: node tools/cars-shots.mjs OUT_DIR [--only=PART,PART] [--kind=rover] [--plan=FILE.json] [--cost] [--check]
 //   Without --plan it takes the standard set for each kind: from outside
 //   (three sides near, one far), the night side, every seat, the works under
 //   the bonnet, three states of damage. --only keeps the pictures whose name
-//   contains one of the words; --cost prints only draws and triangles.
+//   contains one of the words; --cost prints only draws and triangles;
+//   --check calls the whole API of every kind and livery and takes no picture.
 // Environment: PLAYWRIGHT, CHROME, GPU (tools/browser.mjs). Always headless.
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -73,19 +74,25 @@ let bad = 0;
 try {
   const page = await browser.newPage({viewport: {width: Number(opt.w ?? 1920), height: Number(opt.h ?? 1080)}});
   const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 900)); });
+  // ANGLE's notes on compiled shaders are no errors.
+  page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/Program Info Log/.test(m.text())) errors.push(m.text().slice(0, 900)); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack ?? e.message)));
   await page.goto(`http://127.0.0.1:${server.address().port}/cars-bench.html`);
   try { await page.waitForFunction(() => window.__ready === true, null, {timeout: 60_000}); } catch { console.log('the bench did not start:\n' + errors.join('\n')); process.exitCode = 1; }
   if (!process.exitCode) {
-    if (!opt.cost) for (const s of plan) {
+    if (opt.check) {
+      const wrong = await page.evaluate(() => window.__bench.check());
+      console.log(wrong.length ? wrong.join('\n') : 'check: every kind and livery answers the whole API');
+      bad += wrong.length;
+    }
+    if (!opt.cost && !opt.check) for (const s of plan) {
       try {
         const r = await page.evaluate((o) => window.__bench.shot(o), s);
         await page.screenshot({path: join(out, s.name + '.png')});
         console.log(s.name.padEnd(20), `${r.calls} draws with shadows, ${r.triangles} triangles`);
       } catch (e) { bad++; console.log('FAILED', s.name, e.message.split('\n').slice(0, 5).join('\n')); }
     }
-    if (opt.cost || !opt.only) for (const kind of new Set(plan.map((s) => s.kind))) {
+    if (opt.cost || (!opt.only && !opt.check)) for (const kind of new Set(plan.map((s) => s.kind))) {
       const L = await page.evaluate((k) => window.__bench.LIVERIES[k], kind);
       for (const l of kind === 'truck' ? L.slice(0, 2) : L.slice(0, 1)) {
         const m = await page.evaluate(([k, v]) => window.__bench.measure(k, v), [kind, l]);

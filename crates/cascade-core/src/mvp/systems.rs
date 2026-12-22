@@ -170,6 +170,11 @@ impl Systems {
     pub fn gain(&self, boost: bool) -> f64 {
         self.k_thrust() * self.k_load() * if boost { 1.0 + BOOST_PUSH } else { 1.0 }
     }
+    /// The cockpit is on at once (a debugger's jump).
+    pub(crate) fn wake(&mut self) {
+        self.cockpit = true;
+        self.ready_at = -1e9;
+    }
     /// The cockpit answers the controls.
     pub fn awake(&self, t: f64) -> bool {
         self.cockpit && t >= self.ready_at

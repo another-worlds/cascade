@@ -187,7 +187,17 @@ export function createTraffic({core, game, view, work}) {
       m.quaternion.copy(q.setFromUnitVectors(Z, v.set(d[0], d[1], d[2])));
     });
   }
-  return {draw, near: () => nearest, info, turrets};
+  /** The shuttles within `range` for the radar, ship-local. */
+  function around(S, range, out) {
+    if (dist(station.origin, S.pos) > 14_000) return;
+    const F = game.g.frames.station;
+    for (let i = 0; i < n; i++) {
+      at((i * total) / n + S.t * info.speed, v, z);
+      const l = game.shipLocal(F.toSys([v.x, v.y, v.z]));
+      if (Math.hypot(l[0], l[1], l[2]) < range) out.push({x: Math.round(l[0]), y: Math.round(l[1]), z: Math.round(l[2]), kind: 'shuttle'});
+    }
+  }
+  return {draw, near: () => nearest, info, turrets, around};
 }
 
 function beamMaterial() {

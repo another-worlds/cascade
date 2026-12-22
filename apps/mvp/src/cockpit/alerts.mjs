@@ -1,0 +1,60 @@
+// What the cockpit warns about, by priority: one warning at a time in the
+// eyes, one voice at a time in the ears. The panel is dark while all is well.
+// Red — act now; amber — know it. A line blinks ten seconds, then stands.
+import {MODE} from '../game/frames.mjs';
+import {dot, qrot} from '../game/math.mjs';
+
+export function createAlerts({W, game, C}) {
+  const g = game.g;
+  const since = new Map(); // id → page time it came
+  const A = {list: [], top: null, red: false, log: []};
+  let voiceAt = -9, clock = 0;
+
+  /** Every condition now: [id, text, level 2 red / 1 amber, cause for the diagnostics]. */
+  function now() {
+    const S = game.ship, Y = W.st.systems, at = W.st.atc, t = S.t, out = [];
+    if (!g.seated || !Y || !C.live) return out;
+    const fly = S.mode === MODE.flight || S.mode === MODE.spool || S.mode === MODE.calib;
+    const add = (id, text, level) => out.push({id, text, level});
+    const F = C.flight;
+    if (fly && F.height != null) {
+      const sink = -F.vs, h = Math.max(0, S.clear);
+      if (sink > 12 && h / sink < 4.5 && h < 2500) add('pull', 'ТЯНИ ВВЕРХ', 2);
+      else if (h < 60 && sink > Math.max(4, h / 3)) add('sink', `СНИЖЕНИЕ ${sink.toFixed(0)} М/С`, 1);
+      if (h < 30 && S.speed < 30 && sink > 0.4 && g.gearTarget < 0.5) add('gear', 'ШАССИ УБРАНО', 2);
+      if (h < 25 && g.gearTarget > 0.5 && F.tilt > 15) add('tilt', `НАКЛОН ${F.tilt.toFixed(0)}°`, 1);
+    }
+    if (at?.phase === 'warned') add('lane', `КОРИДОР: ${Math.max(0, Math.ceil(at.deadline - t))} С`, 2);
+    if (at && at.phase !== 'warned' && at.intrusion > 0.5) add('port', 'УЙДИТЕ ОТ ПРИЧАЛА', 2);
+    if (t - Y.struck.t < 4) add('fire', 'ОБСТРЕЛ', 2);
+    const low = Math.min(...Y.hull);
+    if (low < 20) add('hull', `КОРПУС ${low} %`, 2); else if (low < 40) add('hull', `ПРОБОИНА ${low} %`, 1);
+    if (S.hot) add('hot', 'ПЕРЕГРЕВ', 2); else if (S.heat > 82) add('hot', 'ТЕПЛО', 1);
+    if (S.spent) add('boost', 'БУСТ ПУСТ', 1);
+    if (Y.shield.some((s) => s <= 0)) add('shield', 'ЩИТ СБИТ', 1);
+    if (S.fuel < 0.15 * (W.st.ship?.fuel_tank_g ?? 1)) add('fuel', 'МАЛО ТОПЛИВА', 1);
+    if (S.power < 60) add('power', S.power <= 0 ? 'НЕТ ПИТАНИЯ' : `СИЛОВОЙ БЛОК ${S.power}`, S.power < 30 ? 2 : 1);
+    if (W.st.atc?.near < 60 && fly) add('near', 'БОРТ РЯДОМ', 2);
+    return out;
+  }
+
+  function step(dt) {
+    clock -= dt;
+    if (clock > 0) return;
+    clock = 0.1;
+    const list = now();
+    for (const x of list) { if (!since.has(x.id)) { since.set(x.id, g.t); x.fresh = true; A.log.push(x.id); if (A.log.length > 40) A.log.shift(); } x.age = g.t - since.get(x.id); }
+    for (const id of [...since.keys()]) if (!list.some((x) => x.id === id)) since.delete(id);
+    list.sort((a, b) => b.level - a.level);
+    A.list = list; A.top = list[0] ?? null; A.red = !!A.top && A.top.level > 1;
+    // The voice: a red one repeats while it lasts, an amber one sounds once.
+    const fresh = list.find((x) => x.fresh);
+    if (fresh && (fresh.level > 1 || g.t - voiceAt > 1.2)) { W.sfx?.('cockpit', {kind: fresh.level > 1 ? 'red' : 'amber', gain: 0.55}); voiceAt = g.t; }
+    else if (A.red && g.t - voiceAt > (A.top.id === 'pull' ? 0.7 : A.top.id === 'lane' ? 1 : 2.6)) { W.sfx?.('cockpit', {kind: 'red', gain: 0.45}); voiceAt = g.t; }
+  }
+  /** Drawn now: a line blinks at 2 a second for ten seconds, then stands. */
+  A.lit = (x) => x.age > 10 || (g.t * 4) % 2 < 1.35;
+  A.step = step;
+  void dot; void qrot;
+  return A;
+}

@@ -5,6 +5,7 @@ face, so the clear way stays as wide as the plan says. Human scale is shown
 by doors, handrails and steps (visual-target.md, G-10); clean paint, no dirt.
 """
 import math
+import random
 
 from kit import MATS, Kit
 
@@ -580,6 +581,35 @@ class Dress(Kit):
             self.obox((x + math.cos(a) * h * .25 * e, y1 + h * .45, z + math.sin(a) * h * .25 * e), (r.uniform(.05, .13), h, .012), 'leaf', rz=-math.cos(a) * e * .8, rx=math.sin(a) * e * .8, cut=0)
         self.box((x0 - .01, y1 - .12, z0 - .01), (x1 + .01, y1 - .1, z1 + .01), 'amber', 0)
 
+    def screen(self, w, t0, t1, y0, y1, d, s=-1):
+        """What a screen shows: a header, lines of text, a small graph. d = its glass, s = the side it looks to."""
+        r = random.Random(round(t0 * 100) * 7919 + round(y0 * 100))
+        W, H = t1 - t0, y1 - y0
+        q = sorted((d, d + s * .004))
+
+        def bar(a, c, e, g, m):
+            w.box(t0 + W * a, t0 + W * c, y0 + H * e, y0 + H * g, *q, m, 0)
+
+        w.box(t0, t1, y0, y1, *sorted((d, d - s * .004)), 'black', 0)
+        bar(.04, .96, .88, .95, r.choice(['cyan', 'cyan', 'amber']))
+        left = r.random() < .5
+        a, c = (.05, .52) if left else (.48, .95)
+        for i in range(6):
+            y = .76 - i * .125
+            bar(a, a + (c - a) * r.uniform(.45, 1), y, y + .045, 'white' if i == 2 else 'cyan')
+        a, c = (.58, .95) if left else (.05, .42)
+        if r.random() < .5:
+            for i in range(5):
+                x = a + (c - a) * i / 5
+                bar(x, x + (c - a) / 5 * .7, .1, .1 + r.uniform(.12, .6), 'amber' if i == 3 else 'cyan')
+        else:
+            for y in (.1, .76):
+                bar(a, c, y, y + .02, 'cyan')
+            for x in (a, c - .015):
+                bar(x, x + .015, .1, .78, 'cyan')
+            x, y = r.uniform(a + .06, c - .16), r.uniform(.25, .55)
+            bar(x, x + .1, y, y + .12, 'amber')
+
     def t_desk(self, b, face):
         w = self.front(b, face)
         y0, y1, a, c = b[1], b[4], w.t0, w.t1
@@ -595,7 +625,7 @@ class Dress(Kit):
         for i in range(k):
             t = a + (c - a) * (i + .5) / k
             w.box(t - .3, t + .3, y1 + .12, y1 + .5, .3, .34, 'black', .01)
-            w.box(t - .27, t + .27, y1 + .15, y1 + .47, .34, .345, 'cyan', 0)
+            self.screen(w, t - .27, t + .27, y1 + .15, y1 + .47, .342, 1)
             w.box(t - .04, t + .04, y1, y1 + .14, .31, .35, 'steel', 0)
 
     def t_counter(self, b, face):
@@ -701,7 +731,7 @@ class Dress(Kit):
         for i in range(n):
             t = a + (c - a) * (i + .5) / n
             w.box(t - .26, t + .26, y1 + .02, y1 + .42, .5, .54, 'black', .01)
-            w.box(t - .24, t + .24, y1 + .05, y1 + .4, .492, .5, 'cyan', 0)
+            self.screen(w, t - .24, t + .24, y1 + .05, y1 + .4, .496)
         for i in range(12):
             t = a + .1 + (c - a - .2) * i / 11
             w.box(t - .015, t + .015, y1, y1 + .02, .38, .42, self.r.choice(['amber', 'red', 'cyan', 'white']), 0)
@@ -739,7 +769,7 @@ class Dress(Kit):
         w.box(a + .2, c - .2, y0 + 1.0, y1, .1, D - .1, 'dark', .05)
         for t in (a + .32, c - .36):
             w.box(t, t + .04, y0 + .1, y1 - .1, .0, .12, 'cold', 0)
-        w.box(a + .6, c - .6, y0 + 1.25, y0 + 1.75, .09, .12, 'cyan', 0)
+        self.screen(w, a + .6, c - .6, y0 + 1.25, y0 + 1.75, .1)
         w.box(a - .02, c + .02, y0 + .98, y0 + 1.04, .0, D, 'steel', .01)
 
     def t_tank(self, b, face):
@@ -757,6 +787,83 @@ class Dress(Kit):
             self.box((x - .25, y0, cz - R * .8), (x + .25, cy - R * .4, cz + R * .8), 'dark', .04)
         self.tube((x0 + 2.4, cy + R * .9, cz), (x0 + 2.4, y1 + .5, cz), .16, 'steel', n=12)
         self.tube((x0 + 2.4, y1 + .4, cz), (x1 - 2, y1 + .4, cz), .08, 'steel', n=10)
+
+    # ---- what several places share
+
+    def shelves(self, s, sides):
+        """Shelves of a shop on the walls of its box, full of goods."""
+        r = self.r
+        for side in sides:
+            v = Side(self, s, side)
+            v.box(v.t0, v.t1, 0, 3.2, .3, .36, 'wall', 0)
+            n = max(2, round((v.t1 - v.t0) / 1.25))
+            for i in range(n + 1):
+                t = v.t0 + (v.t1 - v.t0) * i / n
+                v.box(t - .025, t + .025, 0, 2.9, -.1, .3, 'dark', 0)
+            for y in (.12, .62, 1.12, 1.62, 2.12, 2.55):
+                v.box(v.t0, v.t1, y - .03, y, -.1, .3, 'steel', 0)
+                t = v.t0 + .1
+                while t < v.t1 - .25:
+                    d, h, c = r.uniform(.12, .42), r.uniform(.12, .4), r.random()
+                    if c < .6:
+                        v.box(t, t + d, y, y + h, r.uniform(-.06, .02), .24, r.choice(['orange', 'teal', 'pale', 'white', 'dark', 'steel', 'wall']), .012)
+                    elif c < .85:
+                        v.tube((t + .08, y, .08), (t + .08, y + h, .08), .07, r.choice(['brass', 'steel', 'teal', 'orange', 'white']), n=10)
+                    t += d + r.uniform(.03, .15)
+
+    def bay_paint(self, x0, z0, x1, z1, w=.12):
+        """A yellow and black line on the floor round a working spot."""
+        for a, b, c, d in ((x0, z0, x1, z0 + w), (x0, z1 - w, x1, z1), (x0, z0 + w, x0 + w, z1 - w), (x1 - w, z0 + w, x1, z1 - w)):
+            self.box((a, 0, b), (c, .003, d), 'hazard', 0)
+
+    def work_lamp(self, x, z, s):
+        """A work light on a stand, turned to +x (s 1) or -x (s -1)."""
+        self.tube((x, 0, z), (x, 2.2, z), .03, 'steel', n=10)
+        self.tube((x, 0, z), (x, .04, z), .3, 'dark', n=18)
+        self.obox((x + s * .1, 2.25, z), (.5, .3, .12), 'orange', ry=-.7 * s, cut=.03)
+        self.obox((x + s * .16, 2.24, z + (-.06 if s > 0 else .06)), (.42, .22, .06), 'cold', ry=-.7 * s, cut=0)
+        self.lamp((x + s * .8, 2.1, z), 0xdcebff, 12, 8)
+
+    def furnish(self, things, pit=None, dens=20):
+        """The things of the plan go to the room they stand in; then the specks that catch the light where people walk."""
+        where = {q['name']: i for i, q in enumerate(self.rooms)}
+        for t in things:
+            c = [(t['box'][i] + t['box'][i + 3]) / 2 for i in range(3)]
+            self.group = next(where[n] for n, q in self.plan.items() if n in where and all(q['box'][a] - .5 <= c[a] <= q['box'][a + 3] + .5 for a in (0, 2)))
+            self.dens = dens
+            self.thing(t)
+        for n, q in self.plan.items():
+            if n not in where:
+                continue
+            self.group = where[n]
+            for x, y, z in grid(q['box'], 2.2, (1.15,), .5):
+                if pit and pit[0] < x < pit[2] and pit[1] < z < pit[3]:
+                    continue
+                if any(t['box'][0] - .04 < x < t['box'][3] + .04 and t['box'][2] - .04 < z < t['box'][5] + .04 and t['box'][4] > 1.1 for t in things):
+                    continue
+                self.probe((x, y, z))
+
+    def t_vessel(self, b, face):
+        """A pressure vessel on its skirt: rings, a gauge, a hatch, a ladder of rungs, lines out of its head."""
+        x0, y0, z0, x1, y1, z1 = b
+        cx, cz, R = (x0 + x1) / 2, (z0 + z1) / 2, min(x1 - x0, z1 - z0) / 2 - .12
+        self.box((x0, y0, z0), (x1, y0 + .14, z1), 'dark', .03)
+        self.tube((cx, y0 + .14, cz), (cx, y0 + .7, cz), R * .86, 'dark', n=28)
+        self.tube((cx, y0 + .6, cz), (cx, y1 - .5, cz), R, 'pale', n=32)
+        self.ball((cx, y1 - .5, cz), (R, .42, R), 'pale', 28)
+        for y, m in ((y0 + .78, 'dark'), (y0 + 1.7, 'orange'), ((y0 + y1) / 2 + .5, 'dark'), (y1 - .62, 'dark')):
+            self.tube((cx, y - .05, cz), (cx, y + .05, cz), R * 1.04, m, n=32)
+        for s in (-1, 1):
+            self.box((cx - .16, y0 + 1.15, cz + s * R * .9), (cx + .16, y0 + 1.5, cz + s * (R + .08)), 'dark', .03)
+            self.box((cx - .11, y0 + 1.2, cz + s * (R + .08)), (cx + .11, y0 + 1.45, cz + s * (R + .09)), 'cyan', 0)
+            self.tube((cx + .5, y0 + 1.32, cz + s * R * .75), (cx + .5, y0 + 1.32, cz + s * (R + .06)), .09, 'white', n=18)
+            self.tube((cx - .55, y0 + .7, cz + s * R * .82), (cx - .55, y1 - .5, cz + s * R * .82), .035, 'brass', n=10, caps=False)
+        for i in range(int((y1 - y0 - 1.4) / .3)):
+            self.box((x0 + .02, y0 + .9 + i * .3, cz - .2), (x0 + .05, y0 + .93 + i * .3, cz + .2), 'steel', 0)
+        for z in (cz - .2, cz + .2):
+            self.box((x0 + .01, y0 + .3, z - .02), (x0 + .06, y1 - .5, z + .02), 'orange', 0)
+        self.tube((cx, y1 - .2, cz), (cx, y1 + .3, cz), .14, 'steel', n=14)
+        self.tube((cx + .4, y1 - .3, cz), (cx + .4, y1 + .3, cz), .07, 'orange', n=12)
 
     def t_cart(self, b, face):
         x0, y0, z0, x1, y1, z1 = b
@@ -978,7 +1085,7 @@ class Dress(Kit):
         w.box(w.t0 - .03, w.t1 + .03, y1 - .3, y1 + .06, 0, w.D, 'dark', .05)
         w.box(w.t0 + .1, w.t1 - .1, y1 - .36, y1 - .3, .0, .06, 'amber', 0)
         w.box(w.t0 + .3, w.t1 - .3, y0 + 1.3, y0 + 1.75, .0, .06, 'black', .01)
-        w.box(w.t0 + .34, w.t1 - .34, y0 + 1.34, y0 + 1.71, -.006, .0, 'cyan', 0)
+        self.screen(w, w.t0 + .34, w.t1 - .34, y0 + 1.34, y0 + 1.71, -.004)
         w.box(w.t0 + .2, w.t1 - .2, y0 + .2, y0 + 1.0, .0, .08, 'orange', .03)
         self.strips((x0 + .1, y0 + .72, z1 - .02), (x1 - .1, y0 + 1.7, z1 + .02))
         self.box((x0, y0 + 1.7, z1 - .1), (x1, y0 + 1.85, z1 + .1), 'hazard', .01)

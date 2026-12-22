@@ -8,6 +8,15 @@ export const PPM = 1700; // canvas pixels to a metre of screen
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 export const COL = {bg: '#04080b', panel: '#0b161c', line: '#1e323c', text: '#eef6fa', dim: '#8fa5b0', faint: '#4d626c', cyan: '#4fd6ff', green: '#5fe08a', amber: '#ffb53d', red: '#ff5a50', blue: '#2f6f8f'};
 
+/** Each machine has its own face: the maker's colour of what is not a warning. */
+const FACE = {
+  truck: {cyan: '#8fb6ff', panel: '#0c1220', line: '#212c45', bg: '#04060c'},
+  tanker: {cyan: '#43e0cf', panel: '#081a1a', line: '#17393a', bg: '#030a0b'},
+  apc: {cyan: '#b9e06a', green: '#8fd45f', text: '#eef5e2', dim: '#9aa889', faint: '#56624a', panel: '#12180c', line: '#2b3620', bg: '#060903'},
+  buggy: {cyan: '#ff7f52', text: '#ffeee2', dim: '#b89a8a', faint: '#6e5548', panel: '#1f0f0a', line: '#47281c', bg: '#0b0504'},
+};
+const FACES = Object.fromEntries(Object.entries(FACE).map(([k, v]) => [k, {...COL, ...v}]));
+
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
 const health = (v) => (v >= 60 ? COL.green : v >= 25 ? COL.amber : COL.red);
 export const PART_RU = {wheel_fl: 'колесо ПЛ', wheel_fr: 'колесо ПП', wheel_rl: 'колесо ЗЛ', wheel_rr: 'колесо ЗП', wheel_ml: 'колесо СЛ', wheel_mr: 'колесо СП', battery: 'батарея', motor: 'мотор', computer: 'компьютер', cooler: 'охладитель'};
@@ -40,9 +49,34 @@ function pen(c) {
   return p;
 }
 
+/** How the machine stands on the slope: its side and its back, turned as they are. */
+function lean(c, p, C, x, y, s, kind) {
+  const big = kind === 'truck' || kind === 'tanker';
+  const one = (X, a, draw) => {
+    const hot = Math.abs(a ?? 0) > 0.35;
+    c.strokeStyle = C.line; c.lineWidth = 5;
+    c.beginPath(); c.arc(X, y, 62, Math.PI * 0.86, Math.PI * 2.14); c.stroke();
+    for (const k of [-20, 0, 20]) { const q = (k - 90) * Math.PI / 180; c.beginPath(); c.moveTo(X + Math.cos(q) * 56, y + Math.sin(q) * 56); c.lineTo(X + Math.cos(q) * 68, y + Math.sin(q) * 68); c.stroke(); }
+    c.save(); c.translate(X, y); c.rotate(-(a ?? 0)); c.fillStyle = hot ? C.amber : C.cyan; draw(); c.restore();
+    p.text(signed(a), X, y + 62, 42, hot ? C.amber : C.text, {align: 'center'});
+  };
+  const wheel = (a, b, r) => { c.beginPath(); c.arc(a, b, r, 0, 7); c.fill(); };
+  // The nose looks to the right: up the hill it goes up.
+  one(x, s.pitch, () => {
+    c.beginPath();
+    for (const [a, b] of big ? [[-46, 6], [-46, -4], [8, -4], [8, -30], [34, -30], [44, -12], [44, 6]] : [[-40, 6], [-40, -8], [-18, -8], [-12, -26], [12, -26], [22, -10], [42, -6], [42, 6]]) c.lineTo(a, b);
+    c.closePath(); c.fill();
+    for (const a of big ? [-34, -14, 30] : [-26, 27]) wheel(a, 9, big ? 9 : 11);
+  });
+  one(x + 172, s.roll, () => {
+    c.beginPath(); for (const [a, b] of [[-28, 6], [-28, -8], [-20, -28], [20, -28], [28, -8], [28, 6]]) c.lineTo(a, b); c.closePath(); c.fill();
+    c.beginPath(); c.roundRect(-36, -4, 14, 24, 4); c.roundRect(22, -4, 14, 24, 4); c.fill();
+  });
+}
+
 /** The driver's wide screen. */
-function drive(c, w, h, s, kind) {
-  const p = pen(c);
+function drive(c, w, h, s, kind, C) {
+  const COL = C, p = pen(c);
   const kmh = Math.round(Math.abs(s.speed ?? 0) * 3.6), lim = Math.round((s.limit ?? 0) * 3.6);
   const over = lim > 0 && kmh > lim + 2;
   // ---- the speed, on the left, under the driver's nose
@@ -74,12 +108,11 @@ function drive(c, w, h, s, kind) {
     p.text(d.name ?? '', B0 + 4, 186, 44, COL.cyan, {max: B1 - B0 - 12});
     p.text(s.road || 'вне дороги', B0 + 4, 240, 40, COL.dim, {max: B1 - B0 - 12, weight: 500});
   } else {
-    p.text(s.road || 'Вне дороги', B0 + 6, 78, 50, COL.text, {max: B1 - B0 - 16});
-    p.text('цель — на браслете', B0 + 6, 132, 40, COL.dim, {max: B1 - B0 - 16, weight: 500});
-  }
-  if (!d) {
+    // No target: the road, the course, and how the machine stands.
     const hd = ((s.heading ?? 0) % 360 + 360) % 360;
-    p.text(`курс ${String(Math.round(hd)).padStart(3, '0')}°`, B0 + 6, 240, 42, COL.dim);
+    p.text(`${String(Math.round(hd) % 360).padStart(3, '0')}°`, B1 - 12, 60, 46, COL.dim, {align: 'right'});
+    p.text(s.road || 'Вне дороги', B0 + 6, 60, 46, COL.cyan, {max: B1 - B0 - 128});
+    lean(c, p, C, B0 + 104, 178, s, kind);
   }
   // ---- energy and body, on the right
   const C0 = B1 + 28, C1 = w - 22, CW = C1 - C0;
@@ -118,8 +151,8 @@ function drive(c, w, h, s, kind) {
 const signed = (r) => { const d = Math.round((r ?? 0) * 180 / Math.PI); return `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)}°`; };
 
 /** The small screen: the vehicle from above with its parts, the cargo in its cells. */
-function plan(c, w, h, s, kind) {
-  const p = pen(c);
+function plan(c, w, h, s, kind, C, yaw) {
+  const COL = C, p = pen(c);
   const P = s.parts ?? {};
   const truck = kind === 'truck' || kind === 'tanker';
   const X = truck ? w * 0.27 : w * 0.3, Y = h / 2, S = truck ? 29 : 60;
@@ -129,7 +162,7 @@ function plan(c, w, h, s, kind) {
   const Z = truck ? 1 : kind === 'apc' ? 0.72 : 1.0;
   c.save(); c.translate(X, Y); c.scale(Z, Z); c.translate(-X, -Y);
   const [x0, y0] = at(-W, -L), [x1, y1] = at(W, L);
-  c.fillStyle = '#101d24'; c.strokeStyle = COL.faint; c.lineWidth = 3;
+  c.fillStyle = COL.panel; c.strokeStyle = COL.faint; c.lineWidth = 3;
   c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, truck ? 10 : 22); c.fill(); c.stroke();
   // Wheels.
   const wh = truck ? [['fl', -1.4, -3.1], ['fr', 1.4, -3.1], ['ml', -1.4, 1], ['mr', 1.4, 1], ['rl', -1.4, 2.6], ['rr', 1.4, 2.6]]
@@ -140,9 +173,16 @@ function plan(c, w, h, s, kind) {
     // The cells with their goods.
     const cg = s.cargo ?? [];
     for (let i = 0; i < 6; i++) { const [a, b] = at(i % 2 ? 0.66 : -0.66, 0.1 + ((i / 2) | 0) * 1.35); const q = 34; if (cg[i]) p.box(a - q / 2, b - q / 2, q, q, cg[i], 5); else p.frame(a - q / 2 + 1.5, b - q / 2 + 1.5, q - 3, q - 3, COL.faint, 3, 5); }
-    p.box(...at(-1.1, -4.2), 2.2 * S, 1.9 * S, '#1d3642', 6);
+    p.box(...at(-1.1, -4.2), 2.2 * S, 1.9 * S, COL.line, 6);
   } else {
-    p.box(...at(-0.55, -0.95), 1.1 * S, 1.25 * S, '#1d3642', 10);
+    p.box(...at(-0.55, -0.95), 1.1 * S, 1.25 * S, COL.line, 10);
+    if (s.turret) {
+      // Where the gun looks.
+      const [a, b] = at(0, kind === 'apc' ? 0.45 : 0.85);
+      c.save(); c.translate(a, b); c.rotate(-yaw); c.fillStyle = COL.cyan;
+      c.beginPath(); c.arc(0, 0, 20, 0, 7); c.fill(); c.fillRect(-5, -86, 10, 80);
+      c.restore();
+    }
     const cg = s.cargo ?? [];
     if (kind === 'rover') { const [a, b] = at(-0.42, 0.62); if (cg[0]) p.box(a, b, 0.84 * S, 0.84 * S, cg[0], 6); else p.frame(a + 1.5, b + 1.5, 0.84 * S - 3, 0.84 * S - 3, COL.faint, 3, 6); }
   }
@@ -155,11 +195,11 @@ function plan(c, w, h, s, kind) {
     p.text(name, x + 26, y, 41, v >= 60 ? COL.text : col, {weight: 500, max: w - x - 34});
   });
   const worst = Object.entries(P).filter(([, v]) => v < 60).sort((a, b) => a[1] - b[1])[0];
-  p.text(worst ? `${PART_RU[worst[0]] ?? worst[0]} ${Math.round(worst[1])} %` : 'всё цело', x, h - 26, 41, worst ? health(worst[1]) : COL.green, {weight: 700, max: w - x - 8});
+  p.text(worst ? `${PART_RU[worst[0]] ?? worst[0]} ${Math.round(worst[1])} %` : kind === 'buggy' ? 'живём' : 'всё цело', x, h - 26, 41, worst ? health(worst[1]) : COL.green, {weight: 700, max: w - x - 8});
 }
 
 /** The gunner's glass: only lines and digits, the world is seen through it. */
-function sight(c, w, h, s) {
+function sight(c, w, h, s, kind, C, yaw) {
   const p = pen(c), T = s.turret ?? {heat: 0}, X = w / 2, Y = h / 2;
   const tg = T.target, col = tg ? COL.red : COL.green;
   c.strokeStyle = col; c.lineWidth = 4; c.lineCap = 'butt';
@@ -180,31 +220,38 @@ function sight(c, w, h, s) {
   p.text('НАГРЕВ', w - 24, h * 0.2 - 18, 40, hc, {align: 'right', weight: 700});
   p.text('ДАЛЬНОСТЬ', 24, h * 0.2 - 18, 40, col, {weight: 700});
   p.text(tg ? metres(tg.dist) : '420 м', 24, h * 0.2 + 34, 52, col, {weight: 700});
+  // The hull under the gun: the barrel always looks up, the hull turns.
+  c.save(); c.translate(82, h - 84); c.strokeStyle = col; c.lineWidth = 4;
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -52); c.stroke();
+  c.rotate(yaw);
+  c.beginPath(); for (const [a, b] of [[-24, 34], [-24, -24], [-12, -38], [12, -38], [24, -24], [24, 34]]) c.lineTo(a, b); c.closePath(); c.stroke();
+  c.restore();
   if (k > 0.98) { p.box(X - 130, h - 82, 260, 58, COL.red, 8); p.text('ПЕРЕГРЕВ', X, h - 38, 46, '#1a0503', {align: 'center', weight: 800}); }
 }
 
 const PAGES = {main: drive, side: plan, sight};
 
 /** Draw a screen's page into its rectangle of the picture. */
-export function drawScreen(ctx, id, r, s, kind) {
+export function drawScreen(ctx, id, r, s, kind, yaw = 0) {
   ctx.save();
   ctx.translate(r.x, r.y);
   ctx.beginPath(); ctx.rect(0, 0, r.w, r.h); ctx.clip();
   if (id === 'sight') ctx.clearRect(0, 0, r.w, r.h);
-  else { ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, r.w, r.h); }
-  // Pages are written for screens 1020 (459) wide; another size is scaled to its width.
-  const base = {main: 1020, side: 459, sight: 1020}[id] ?? r.w;
+  else { ctx.fillStyle = (FACES[kind] ?? COL).bg; ctx.fillRect(0, 0, r.w, r.h); }
+  // Pages are written for screens 1020 (459) wide; another size is scaled to
+  // its width. The sight is not: its words keep their size on a small glass.
+  const base = {main: 1020, side: 459}[id] ?? r.w;
   const k = r.w / base;
   ctx.scale(k, k);
-  PAGES[id]?.(ctx, base, r.h / k, s, kind);
+  PAGES[id]?.(ctx, base, r.h / k, s, kind, FACES[kind] ?? COL, yaw);
   ctx.restore();
 }
 /** What a parked vehicle's screens show: only its name, dim. */
-export function drawIdle(ctx, r, name) {
+export function drawIdle(ctx, r, name, kind) {
   ctx.save(); ctx.translate(r.x, r.y);
   ctx.fillStyle = '#020405'; ctx.fillRect(0, 0, r.w, r.h);
   ctx.font = `700 ${Math.round(r.h * 0.2)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#1c3843'; ctx.fillText(name, r.w / 2, r.h / 2);
+  ctx.fillStyle = (FACES[kind] ?? COL).line; ctx.fillText(name, r.w / 2, r.h / 2);
   ctx.restore();
 }
 
