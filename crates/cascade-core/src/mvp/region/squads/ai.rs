@@ -997,7 +997,9 @@ impl World {
         let (e, _, s) = self.region.geo.axes(m.at[0], m.at[1]);
         let f = dir2(m.yaw);
         let fwd = norm(add(scale(e, f[0]), scale(s, f[1])));
-        let from = mad(mad(m.pos, up, m.eye() - 0.14), fwd, 0.72);
+        // The muzzle of the drawn rifle (models/gunman.glb): 1.38 m, kneeling 0.95.
+        let high = if m.low() { 0.95 } else { 1.38 };
+        let from = mad(mad(m.pos, up, high), fwd, 0.76);
         let time = dist(at, from) / gun.speed.max(1.0);
         let mut lead = mad(at, vel, time * 0.8);
         let mut spread = gun.spread;

@@ -392,3 +392,65 @@ fn patrols_go_their_rounds_and_come_near_when_told() {
     assert_eq!(v.as_array().unwrap().len(), 2, "{v}");
     assert_eq!(w.econ.money_sum(), 0);
 }
+
+#[test]
+fn a_truck_of_the_network_is_stopped_robbed_and_goes_on() {
+    let mut w = World::new(SEED);
+    w.region.squads.raid_next = 1e9;
+    stand(&mut w, [0.0, 760.0], 0.0);
+    tick(&mut w, 0.05);
+    for p in w.region.squads.patrols.iter_mut() {
+        p.until = 1e9;
+    }
+    // Wait for a loaded truck on one of the dangerous roads.
+    let roads = w.region.squads.cfg.raids.roads.clone();
+    let mut t = 0.0;
+    let mut hit = false;
+    while !hit && t < 5400.0 {
+        tick(&mut w, 0.5);
+        t += 0.5;
+        for id in &roads {
+            let s = site(&w, id);
+            if w.raid_prey().iter().any(|p| {
+                p.road == s.road
+                    && w.raid_ahead(p, s.at)
+                        .is_some_and(|g| g > 160.0 && g < 1200.0)
+            }) {
+                assert!(w.raid_make(&s, 620.0));
+                hit = true;
+                break;
+            }
+        }
+    }
+    assert!(hit, "a truck on a dangerous road in an hour and a half");
+    let r = w.region.squads.raids[0].clone();
+    assert!(!r.net.is_empty(), "a truck of the network");
+    println!("{:.0} s: {} on {}, {} crates", t, r.net, r.site.road, r.had);
+    let k = w
+        .region
+        .net
+        .trucks
+        .iter()
+        .position(|t| t.id == r.net)
+        .unwrap();
+    let mut end = 0.0;
+    let mut left = None;
+    while end < 900.0 && w.region.squads.raids.iter().any(|r| r.phase != "over") {
+        tick(&mut w, 0.1);
+        end += 0.1;
+        if left.is_none() && w.region.squads.raids[0].phase == "leave" {
+            left = Some(w.region.net.trucks[k].load.iter().flatten().count() as i64);
+        }
+    }
+    let r = w.region.squads.raids.first().cloned().unwrap();
+    println!("{end:.0} s: {} {} taken, {}", r.outcome, r.taken, r.text);
+    assert_eq!(r.outcome, "robbed");
+    let net = &w.region.net;
+    for g in 0..net.goods.len() {
+        assert_eq!(net.leak(g), 0, "{}", net.goods[g]);
+    }
+    assert!(!net.trucks[k].stopped, "it goes on");
+    let left = left.expect("the raid was over once");
+    assert!(left <= r.had - r.taken, "{left} of {}", r.had);
+    assert_eq!(w.econ.money_sum(), 0);
+}
