@@ -37,7 +37,7 @@ export function createMini({m, relief}) {
     }
     if (dim[0] || dim[1]) {
       const g = c.createLinearGradient(rect.x, 0, rect.x + rect.w, 0);
-      g.addColorStop(0, `rgba(9,22,29,${dim[0]})`); g.addColorStop(0.42, `rgba(9,22,29,${dim[0] * 0.62 + dim[1] * 0.38})`); g.addColorStop(1, `rgba(9,22,29,${dim[1]})`);
+      g.addColorStop(0, `rgba(9,22,29,${dim[0]})`); g.addColorStop(0.48, `rgba(9,22,29,${dim[0] * 0.92 + dim[1] * 0.08})`); g.addColorStop(0.72, `rgba(9,22,29,${dim[0] * 0.3 + dim[1] * 0.7})`); g.addColorStop(1, `rgba(9,22,29,${dim[1]})`);
       c.fillStyle = g; c.fillRect(rect.x, rect.y, rect.w, rect.h);
     }
     if (mark) { const [x, y] = px(...mark); ui.circle(x, y, 24, alpha(C.route, 0.18)); ui.circle(x, y, 24, C.route, false, 3.5); ui.circle(x, y, 5, C.route); }

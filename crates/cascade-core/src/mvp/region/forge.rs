@@ -1828,9 +1828,17 @@ impl World {
     // ----- the debugger -----
 
     pub(crate) fn forge_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
-        if scenario != "story_forge" {
+        if scenario != "story_forge" || !STAGES[1..].contains(&stage) {
             return None;
         }
+        // A start begins with a free bench, whatever was tried before it.
+        self.region.forge.order = None;
+        self.region.forge.stand = None;
+        self.region.forge.range = Range::default();
+        self.region.person.things.retain(|t| {
+            !(t.carried() && t.kind == "ingot")
+                && !matches!(&t.loc, TLoc::Spot { place, .. } if *place == self.region.forge.data.place)
+        });
         match stage {
             "make" => {
                 self.forge_story(5);

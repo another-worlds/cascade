@@ -7,16 +7,17 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {PW, PH, C} from './style.mjs';
+import {createHolo} from './holo.mjs';
 
 export const SHRINK = 0.42;
 /** The panel hangs this far ahead, m; at 75° it covers PX_W × PX_H of a 1080-line frame. */
 const DIST = 0.55, HALF = Math.tan(37.5 * Math.PI / 180);
 const PX = (2 * DIST * HALF) / 1080; // metres of one frame pixel at DIST
-const PX_W = 1256, PX_H = 785;
+const PX_W = 1290, PX_H = 806;
 export const PANEL_W = PX_W * PX, PANEL_H = PX_H * PX;
 /** The panel's middle in frame pixels from the centre of the view (right, up). */
 const OFF = [26, 62];
-const CURVE = 3.0; // radius of its bend, m
+const CURVE = 3.8; // radius of its bend, m
 export const FACE_W = 420, FACE_H = 264;
 
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
@@ -202,6 +203,10 @@ export function buildBand(panelCanvas) {
     return out.set(Math.sin(a) * CURVE, (0.5 - y / PH) * PANEL_H, (1 - Math.cos(a)) * CURVE + 0.001);
   }
 
+  // A figure of light a page may hang over the glass (holo.mjs).
+  const holo = createHolo({unitX: PANEL_W / PW, unitY: PANEL_H / PH, onGlass});
+  proj.add(holo.group);
+
   // The beam from the emitter to the panel's lower edge: a faint sheet and its two edges.
   const beamGeo = new THREE.BufferGeometry();
   const N = 12;
@@ -245,7 +250,9 @@ export function buildBand(panelCanvas) {
   let beamKey = '';
 
   return {
-    group, tex, faceCanvas, faceTex, screen,
+    group, tex, faceCanvas, faceTex, screen, holo,
+    /** Where a canvas point lands on a W × H picture, pixels (tools/wrist-check.mjs measures the text with it). */
+    project(x, y, camera, W, H) { proj.updateWorldMatrix(true, false); onGlass(x, y, v).applyMatrix4(proj.matrixWorld).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; },
     /** Move the drawn cursor to a canvas point, or hide it (null). */
     cursorAt(p) { cursor.visible = !!p; if (p) onGlass(p[0], p[1], cursor.position); },
     lamp(k) { lampMat.color.setRGB(0.05 + 0.30 * k, 0.17 + 0.68 * k, 0.21 + 0.79 * k); halo.visible = k > 0.03; halo.material.opacity = k; },

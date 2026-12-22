@@ -11,6 +11,8 @@ export function build() {
   const G = 120.2;
   const P = new Place('hub', 'РЦ «Перевал»', {flat: 210, radius: 206, spawn: [0, 0, 104]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
+  P.pave([-84, -8, 88, 58], [-32, 58, 70, 108], [-8, 108, 14, 121.2], [88, -72, 140, 48], [-107, 30, -84, 38]);
+  P.portal('gate_board', 113.2);
 
   // ----- the hall
   const lobby = [-62.4, -22, -48.4, -9], lockers = [-74, -22, -63, -9], canteen = [-74, -44, -48.4, -22.6];

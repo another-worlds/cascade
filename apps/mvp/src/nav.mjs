@@ -42,7 +42,7 @@ export function createNav({core, game, view, places, devices, work, region, sett
   function followTask() {
     if (g.t - taskT < 0.5 && g.t >= taskT) return;
     taskT = g.t;
-    const t = m.trackedTask(), on = t && t.group === 'active' && (t.src === 'story' || t.src === 'job');
+    const t = m.trackedTask(), on = t && t.group === 'active' && t.src !== 'work' && t.src !== 'contract';
     const key = on ? `${t.id}|${t.now?.id ?? t.now?.text ?? ''}` : null;
     if (key === m.autoKey) return;
     const by = m.target?.task;

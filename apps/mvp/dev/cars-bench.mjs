@@ -118,6 +118,38 @@ const bench = {
     draw(); draw();
     return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
   },
+  /** Calls the whole API of every kind and livery; returns what is wrong with it. */
+  check() {
+    const bad = [], say = (k, m) => bad.push(k + ': ' + m);
+    const pt = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+    for (const [kind, liveries] of Object.entries(LIVERIES)) for (const livery of liveries) {
+      const id = kind + '/' + livery, v = buildVehicle(kind, livery), truck = kind === 'truck', armed = kind === 'apc' || kind === 'buggy';
+      try {
+        if (!v.group?.isGroup) say(id, 'no group');
+        if (v.wheels.length !== (truck ? 6 : 4)) say(id, `${v.wheels.length} wheels`);
+        for (const w of v.wheels) if (!w.pivot?.isObject3D || !w.spin?.isObject3D || typeof w.steer !== 'boolean') say(id, 'a wheel without pivot, spin or steer');
+        if (armed !== !!v.turret) say(id, 'turret');
+        if (v.turret) { for (const f of ['yaw', 'pitch', 'muzzle']) if (!v.turret[f]?.isObject3D) say(id, 'turret.' + f); v.turret.flash(); v.turret.heat(1); v.turret.heat(0); }
+        if (!v.doors.some((d) => d.id === 'hood')) say(id, 'no hood');
+        for (const d of v.doors) { d.set(1); d.set(0.5); d.set(0); }
+        for (const f of ['head', 'brake', 'tail', 'beacon', 'work']) { v.lamps[f](true); v.lamps[f](false); }
+        for (const c of v.colliders) if (!pt(c.min) || !pt(c.max) || c.min.some((a, i) => a >= c.max[i]) || !['body', 'cell', 'step'].includes(c.kind)) say(id, 'collider ' + JSON.stringify(c));
+        for (const p of ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr', ...(truck ? ['wheel_ml', 'wheel_mr'] : []), 'battery', 'motor', 'computer', 'cooler']) if (!v.parts[p] || !pt(v.parts[p].center) || !pt(v.parts[p].normal) || !v.parts[p].node?.isObject3D) say(id, 'part ' + p);
+        for (const a of ['smoke', 'tow', 'charge', 'plate']) if (!pt(v.anchors[a])) say(id, 'anchor ' + a);
+        if (!v.anchors.dust?.every(pt)) say(id, 'anchor dust');
+        const cells = truck && livery !== 'water' ? 6 : kind === 'rover' ? 1 : 0;
+        if (v.crateSlots.length !== cells || !v.crateSlots.every(pt)) say(id, `${v.crateSlots.length} crate slots`);
+        for (const d of [5, 30, 100, 400, 5]) v.lod(d);
+        const S = {...STATE, turret: armed ? {heat: 0.5, target: {name: 'Цель', dist: 180}} : null, warn: ['Мало заряда']};
+        v.dash.draw(S); v.dash.wake(true); v.dash.draw(S); v.dash.draw({...S, dest: null, road: '', handbrake: true}); v.dash.wake(false);
+        for (const k of [0, 0.4, 0.8, 1, 0]) v.damage(k, {wheel_fl: 0, battery: 0, motor: 30});
+        v.damage(0); v.damage(0, {});
+        v.group.updateMatrixWorld(true);
+      } catch (e) { say(id, String(e.stack ?? e).split('\n').slice(0, 3).join(' | ')); }
+      try { v.dispose(); } catch (e) { say(id, 'dispose: ' + e.message); }
+    }
+    return bad;
+  },
   /** What one vehicle costs: the vehicle alone, no shadows, no ground. */
   measure(kind, livery) {
     const v = car(kind, livery), g = stage.getObjectByName('ground');

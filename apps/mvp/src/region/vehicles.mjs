@@ -404,11 +404,12 @@ export function createVehicles(R) {
       speed: c.v, limit: limitOf(c), energy: s.energy, hull: 100 * s.hull / s.hull_max, parts: P,
       throttle: Math.abs(input[0]), brake: input[0] < 0 && c.v > 0.8 ? 1 : input[2], reverse: c.v < -0.3, handbrake: input[6] > 0.5, lights: has(c, FLAG.lights), engine: has(c, FLAG.engine),
       pitch: Math.asin(clamp(dot(f, up), -1, 1)), roll: Math.asin(clamp(dot(r, up), -1, 1)), heading,
-      road: here && here.edge < 2 ? here.road.name : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
+      road: here && here.edge < 2 ? here.road.name : has(c, FLAG.road) ? yard(s) : '', cargo, cargo_t: (s.load_g ?? 0) / 1e6, temp: 34 + 30 * (s.heat ?? 0) + Math.abs(c.v) * 0.8 + (100 - (P.cooler ?? 100)) * 0.5,
       dest: guide ? {name: guide.name, dist: guide.dist, turn: bearing(c, guide, s)} : null,
       turret: c.def.turret ? {heat: s.heat ?? 0, target: R.squads?.aimAt?.(c) ?? null} : null, warn, t: g.t,
     });
   }
+  const yard = (s) => { let b = null, bd = 260; for (const n of data.nodes) { const d = Math.hypot(n.pos[0] - s.x, n.pos[1] - s.z); if (d < bd) { bd = d; b = n; } } return b ? `Двор: ${b.short ?? b.name}` : ''; };
   /** Where to turn, degrees from the nose (+ right): the next bend when it is near, else the target's way. */
   function bearing(c, guide, s) {
     const t = guide.turn ?? {};
@@ -551,6 +552,7 @@ export function createVehicles(R) {
   function prompt() {
     if (me) {
       if (g.anim) return null;
+      if (R.law?.locked) return R.law.lines();
       const c = cars[me.i], left = g.t - me.t0;
       if (left < 12 && !driver.auto) {
         if (me.seat === 0) return ['W S — ход · A D — руль · Пробел — тормоз', 'Y — выйти · V — пересесть · L — фары · H — гудок'];

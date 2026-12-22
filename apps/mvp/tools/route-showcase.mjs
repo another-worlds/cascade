@@ -202,12 +202,12 @@ async function route() {
   await part('port', 'вестибюль, двор, колодец, терминал', async () => {
     await walk('lobby', H.walk_down.slice(1), {tol: 0.3, run: true});
     await shot('court');
-    const at = (x) => C.walk.findIndex((p) => p[0] < x);
-    await walk('to-shaft', C.walk.slice(1, at(3) + 1), {tol: 0.4, run: true});
+    const upTo = (x) => C.walk.findIndex((p) => p[0] < x) + 1;
+    await walk('to-shaft', C.walk.slice(1, upTo(3)), {tol: 0.4, run: true});
     await shot('shaft');
-    await walk('to-hall', C.walk.slice(at(3) + 1, at(-33) + 1), {tol: 0.4, run: true});
+    await walk('to-hall', C.walk.slice(upTo(3), upTo(-33)), {tol: 0.4, run: true});
     await shot('hall');
-    await walk('to-berth', C.walk.slice(at(-33) + 1), {tol: 0.4, run: true});
+    await walk('to-berth', C.walk.slice(upTo(-33)), {tol: 0.4, run: true});
     await shot('berth');
     await walk('to-stair', at('city', [-129, -13], [-136, -12.5], [-136, -9.6]), {tol: 0.25, run: true});
   });

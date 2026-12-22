@@ -203,6 +203,10 @@ export class Place {
   room(id, kind, min, max, extra = {}) { this.rooms.push({id: this.uid(id, 'room'), kind, min: v2(min), max: v2(max), ...extra}); return {min, max}; }
   /** Something to look at that blocks nobody (src/region/look.mjs draws it by its kind). */
   deco(kind, o) { this.decor.push({kind, ...o}); }
+  /** Slabs of the yard [x0, z0, x1, z1]: src/region/roads.mjs paints them on the ground. A place that names none gets one round the ways of its trucks; `pave()` with nothing: no slab at all. */
+  pave(...rects) { (this.paved ??= []).push(...rects.map(([a, b, c, d]) => v2([Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]))); }
+  /** A paved lane w metres wide along [[x, z], …]: painted the same way. */
+  lane(w, pts) { (this.lanes ??= []).push({w, pts: pts.map(v2)}); }
   pad(id, center, size, name, extra = {}) { this.pads.push({id: this.uid(id, 'pad'), center: v2(center), size, name, ...extra}); }
 
   // ----- buildings -----
@@ -325,6 +329,13 @@ export class Place {
     this.solid('mast', [x - 0.22, 0, z - 0.22], [x + 0.22, h, z + 0.22], {id, style: 'mast', hidden: true});
     this.deco('mast', {id, pos: v2([x, 0, z]), h, heads, yaw});
   }
+  /** The gate of a place over its road: two posts `w` from the middle, a board with the name between them; `side` (1 or -1): one post, the board on an arm. */
+  portal(id, z, {x = 0, w = 7.4, h = 6.8, side = 0, text = this.name} = {}) {
+    for (const q of side ? [side] : [-1, 1]) this.solid('gatepost', [x + q * w - 0.5, 0, z - 0.5], [x + q * w + 0.5, h, z + 0.5], {id: `${id}_${q < 0 ? 'l' : 'r'}`, hidden: true});
+    const lo = side > 0 ? x - w * 0.35 : x - w, hi = side < 0 ? x + w * 0.35 : x + w;
+    this.solid('gatebeam', [lo, h - 1.6, z - 0.35], [hi, h + 0.1, z + 0.35], {id: `${id}_beam`, hidden: true});
+    this.deco('portal', {id, pos: v2([x, 0, z]), w, h, text, ...(side ? {side} : {})});
+  }
   /** A charging post for a vehicle: `pos` is its plug (the bay is within 9 m). `yaw` out of the post. */
   charge(id, x, z, yaw = 180, {y = 0, extra = {}} = {}) {
     const f = ahead(yaw);
@@ -361,6 +372,17 @@ export class Place {
       return this.dock(`dock_${from + i}`, X(x), z, way, out);
     });
   }
+}
+/** The slab round the ways of trucks and the parks of a place that names none itself. */
+export function yardOf(P) {
+  const g = P.spots.find((s) => s.kind === 'gate'), pts = [];
+  for (const s of P.spots) {
+    if (s.kind === 'dock') for (const p of [...s.path, ...s.out]) pts.push([p[0] - 3.2, p[1] - 3.2], [p[0] + 3.2, p[1] + 3.2]);
+    if (s.kind === 'park') { const a = Math.abs(Math.cos(s.yaw * RAD)) > 0.5, w = a ? 2.6 : 6, l = a ? 6 : 2.6; pts.push([s.pos[0] - w, s.pos[2] - l], [s.pos[0] + w, s.pos[2] + l]); }
+  }
+  if (!g || !pts.length) return [];
+  const [X, Z] = [pts.map((p) => p[0]), pts.map((p) => p[1])], gz = g.pos[2], z1 = P.spots.some((s) => s.kind === 'dock') ? Math.min(Math.max(...Z), gz - 8) : gz - 6;
+  return [[Math.min(...X), Math.min(...Z), Math.max(...X), z1], [g.pos[0] - 8, z1, g.pos[0] + 8, gz + 1]].map(v2);
 }
 /** Two corners of a box with the footprint w (across) × d (deep) turned by a right-angle yaw. */
 export function foot(x, z, yaw, w, d, y0, y1) {
@@ -549,6 +571,11 @@ export function checkPlace(P, {flat = 0, roads = [], sizes = {}, floorOnly = fal
         }
       }
     }
+  }
+  // ----- the wheels stay on the slab
+  if (P.paved?.length) for (const d of P.spots.filter((s) => s.kind === 'dock')) for (const [k, w] of [['path', d.path], ['out', d.out]]) {
+    const on = ([x, z]) => P.paved.some((r) => x >= r[0] - 0.01 && x <= r[2] + 0.01 && z >= r[1] - 0.01 && z <= r[3] + 0.01) || (P.lanes ?? []).some((l) => l.pts.some((a, i) => { const b = l.pts[i + 1]; if (!b) return false; const ex = b[0] - a[0], ez = b[1] - a[1], t = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez), 0, 1); return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t) <= l.w / 2 + 0.01; }));
+    w.forEach((p, i) => { const q = w[i + 1] ?? p, o = w[i + 1] ? p : w[i - 1], L = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, n = [-(q[1] - o[1]) / L * 1.3, (q[0] - o[0]) / L * 1.3]; if (![1, -1].every((e) => on([p[0] + n[0] * e, p[1] + n[1] * e]))) bad.push(`${d.id}.${k}: the wheels leave the slab at ${v2(p)}`); });
   }
   // ----- nothing on the roads
   for (const s of solids) {

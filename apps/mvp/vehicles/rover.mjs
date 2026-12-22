@@ -3,7 +3,7 @@
 // crate. Numbers: data/mvp-region.json, vehicles.rover (−z forward, y 0 the
 // ground under the unloaded wheels).
 import {onPlane} from './solid.mjs';
-import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, ribbon, rounded, rrect, mad, norm} from './parts.mjs';
+import {SIGNS, wheel, suspension, fender, seat, yoke, pedals, lever, lampRound, lampBar, rail, bolts, handle, statusLamp, towHook, numberPlate, ribbon, bent, torn, charm, rounded, rrect, mad, norm} from './parts.mjs';
 import {both, chain, clipY, offsetPoly, strips, screenBox, switches} from './shapes.mjs';
 
 export const EYE = [-0.42, 1.42, -0.12];
@@ -17,7 +17,7 @@ export function rover(s) {
   // ---- wheels, arms, mudguards
   [[-0.88, -1.3], [0.88, -1.3], [-0.88, 1.3], [0.88, 1.3]].forEach(([x, z], i) => {
     wheel(s, i, {x, z, r, w: 0.25, style: 'mesh'});
-    suspension(s, i, {x, z, r, w: 0.25, inx: 0.33, low: 0.13, high: 0.12, top: [0.42, z < 0 ? 0.92 : 0.72, z < 0 ? 0.06 : -0.06]});
+    suspension(s, i, {x, z, r, w: 0.25, inx: 0.33, low: 0.13, high: 0.12, top: [z < 0 ? 0.53 : 0.42, z < 0 ? 0.90 : 0.72, z < 0 ? 0.06 : -0.06]});
     fender(s, `pivot_${i}`, {x, r, z, w: 0.27, a0: 28, a1: 158, mat: 'paint2', flare: 0.0});
   });
 
@@ -76,9 +76,9 @@ export function rover(s) {
 
 /** The cab's shell with its glass, and the two doors. */
 function cab(s, {belt, roof, yb, W, w, sx}) {
-  const A0 = [0.52, belt, -1.06], A1 = [0.46, roof, -0.5], B0 = [W, belt, -0.7];
+  const A0 = [0.74, belt, -1.04], A1 = [0.63, roof, -0.5], B0 = [W, belt, -0.8];
   const B1 = onPlane(A0, B0, A1, [w, roof, 0]);
-  const C0 = [W, belt, 0.5], C1 = [w, roof, 0.4], C = [W, yb, 0.5], B = [W, yb, -0.7], A = [0.46, yb, -0.96], A2 = [0.46, belt, -0.96];
+  const C0 = [W, belt, 0.5], C1 = [w, roof, 0.4], C = [W, yb, 0.5], B = [W, yb, -0.8], A = [0.46, yb, -0.9], A2 = [0.46, belt, -0.9];
   const m = (p) => [-p[0], p[1], p[2]];
   // The door in side view [z, y]: along the screen's post, down to the sill.
   const slope = (B1[2] - B0[2]) / (roof - belt), back = (C1[2] - C0[2]) / (roof - belt);
@@ -88,7 +88,7 @@ function cab(s, {belt, roof, yb, W, w, sx}) {
   const P = (g) => ([z, y]) => [g * sx(y), y, z];
   // The faces: the glass is a hole in a face with a pane in it.
   const glassIn = (pts, f) => offsetPoly(pts, f); // the opening, f inside the face
-  const wind = glassIn([m(A0), A0, A1, m(A1)], [0.035, 0.028, 0.04, 0.028]);
+  const wind = glassIn([m(A0), A0, A1, m(A1)], [0.035, 0.022, 0.04, 0.022]);
   const corner = glassIn([A0, B0, B1, A1], [0.035, 0.034, 0.04, 0.028]);
   const rear = offsetPoly([C0, m(C0), m(C1), C1], [0.1, 0.16, 0.1, 0.16]);
   const hi = chain(door, belt, true), lo = chain(door, belt, false);
@@ -163,9 +163,10 @@ function nose(s) {
   for (const g of [-1, 1]) lampRound(s, g < 0 ? 'headL' : 'headR', [g * 0.27, 0.71, zf - 0.022], [0, 0, -1], 0.068, {bezel: 'dark', ring: 'metal'});
   s.box('cabin', [0, 0.757, zf - 0.017], [0.3, 0.012, 0.006], 0.002);
   s.sign(SIGNS.surok, [0, 0.70, zf - 0.014], [0, 0, -1], [0, 1, 0], 0.052, 'ink');
-  // Bumper with the marmot's two teeth.
-  s.prism('dark', [[-1.86, 0.5], [-1.86, 0.6], [-1.80, 0.625], [-1.76, 0.625], [-1.76, 0.47], [-1.82, 0.47]], -0.56, 0.56, {b: 0.014});
-  s.small(() => {
+  // Bumper with the marmot's two teeth: a ram leaves it hanging on one side.
+  bent(s, 'bent_bumper', [0.42, 0.55, -1.78], [0.1, -0.12, 1], 8, () => {
+    s.prism('dark', [[-1.86, 0.5], [-1.86, 0.6], [-1.80, 0.625], [-1.76, 0.625], [-1.76, 0.47], [-1.82, 0.47]], -0.56, 0.56, {b: 0.014});
+    s.small(() => {
     for (const g of [-1, 1]) {
       s.prism('dark', [[-1.83, 0.5], [-1.83, 0.6], [-1.72, 0.62], [-1.66, 0.6], [-1.66, 0.52]], g * 0.565, g * 0.64, {b: 0.014});
       s.box('paint', [g * 0.034, 0.515, -1.868], [0.054, 0.09, 0.022], 0.008);
@@ -173,7 +174,10 @@ function nose(s) {
       s.box('marker', [g * 0.6, 0.555, -1.834], [0.05, 0.022, 0.008], 0.003);
     }
     towHook(s, [0.2, 0.53, -1.84], -1); towHook(s, [-0.2, 0.53, -1.84], -1);
+    });
   });
+  torn(s, 'motor', [-0.43, 0.862, -1.46], [-1, 0, 0], 0.2);
+  torn(s, 'computer', [0.44, 0.878, -1.3], [1, 0, 0], 0.2);
   // The lid.
   s.node('hood', 'body', [0, 0.965, -1.02]);
   (s.meta.doors ??= {}).hood = {node: 'hood', axis: [1, 0, 0], deg: 58};
@@ -187,10 +191,10 @@ function nose(s) {
     s.hull(F, {b: 0.012, t: 0.014, smooth: 12, inner: 'dark'});
     s.small(() => {
       const on = (x, z, l = 0) => { const k = (z - pr[0][0]) / (pr[1][0] - pr[0][0]); return [x, pr[0][1] + (pr[1][1] - pr[0][1]) * k + l, z]; };
-      const up = norm([0, 1, 0.146]);
+      const up = norm([0, 1, -0.146]);
       // A raised middle, two vents.
       s.panel('paint', rounded([[-0.17, -1.1], [0.17, -1.1], [0.14, -1.64], [-0.14, -1.64]], 0.03, 3).map(([x, z]) => on(x, z)), {out: up, t: 0.016, lift: 0.014, b: 0.008, back: false});
-      for (const g of [-1, 1]) for (let k = 0; k < 5; k++) s.box('dark', mad(on(g * 0.285, -1.2 - k * 0.05), up, 0.004), [0.14, 0.012, 0.018], 0.004, [8.4, 0, 0]);
+      for (const g of [-1, 1]) for (let k = 0; k < 5; k++) s.box('dark', mad(on(g * 0.285, -1.2 - k * 0.05), up, 0.004), [0.14, 0.012, 0.018], 0.004, [-8.4, 0, 0]);
       s.sign(SIGNS.nostep, mad(on(0, -1.18), up, 0.0145), up, [0, 0, -1], 0.03, 'inkDark');
       handle(s, [0, 0.842, -1.745], norm([0, 0.8, -0.6]), {w: 0.12});
     });
@@ -261,6 +265,8 @@ function bed(s) {
       });
     }
   }
+  torn(s, 'battery', [0.825, 0.56, 0.80], [1, 0, 0], 0.22);
+  torn(s, 'cooler', [-0.80, 0.63, 0.64], [-1, 0, 0], 0.22);
   // The tail: lamps, plate, hook.
   s.box('paint', [0, 0.68, 1.835], [1.36, 0.16, 0.05], 0.014);
   for (const g of [-1, 1]) lampBar(s, g < 0 ? 'tailL' : 'tailR', [g * 0.6, 0.685, 1.862], [0, 0, 1], 0.13, 0.07, {cells: 3});
@@ -300,7 +306,10 @@ function inside(s) {
       s.prism('dash', rounded([[-0.86, 0.5], [-0.8, 0.8], [-0.2, 0.74], [0.3, 0.74], [0.36, 0.5]], [0, 0.05, 0.05, 0.04, 0], 3), -0.115, 0.115, {b: 0.018, smooth: 40});
     });
     // The dash: a deep shelf under the glass and a rounded front.
-    strips(s, 'dash', [[-1.0, 0.985, 0.5], [-0.93, 1.045, 0.6], [-0.83, 1.062, 0.72], [-0.775, 1.045, 0.765], [-0.748, 0.99, 0.775], [-0.765, 0.88, 0.775], [-0.86, 0.76, 0.7], [-0.93, 0.62, 0.62]], {b: 0.012, smooth: 26, out: [0, 1, 0.6]});
+    const D = [[-0.985, 1.012, 0.655], [-0.93, 1.045, 0.715], [-0.83, 1.062, 0.765], [-0.775, 1.045, 0.785], [-0.748, 0.99, 0.79], [-0.765, 0.88, 0.79], [-0.80, 0.80, 0.78], [-0.84, 0.70, 0.60], [-0.85, 0.60, 0.42]];
+    strips(s, 'dash', D, {b: 0.012, smooth: 26, out: [0, 1, 0.6]});
+    // Its cheeks along the doors.
+    for (const g of [-1, 1]) s.hull([{p: [...D.slice(2, 7).map(([z, y, h]) => [g * h, y, z]), [g * 0.72, 0.80, -0.86], [g * 0.72, 1.0, -0.90]], mat: 'dash', out: [g * 0.2, 0, 1]}], {b: 0});
     s.small(() => {
       // A light band across, air vents, the passenger's shelf and rail.
       s.box('trim', [0.3, 0.935, -0.742], [0.9, 0.052, 0.02], 0.008, [-8, 0, 0]);
@@ -335,7 +344,13 @@ function inside(s) {
       s.box('trim', [0.5, 1.13, 0.40], [0.3, 0.17, 0.07], 0.012); s.box('inaccent', [0.5, 1.13, 0.363], [0.09, 0.026, 0.004], 0.001); s.box('inaccent', [0.5, 1.13, 0.363], [0.026, 0.09, 0.004], 0.001);
     });
   });
+  // A little helmet on a cord.
+  charm(s, [-0.18, 1.772, -0.50], 0.155, ([x, y, z]) => {
+    s.lathe('inink', [[0, -0.021], [0.012, -0.0175], [0.0195, -0.007], [0.0195, 0.007], [0.012, 0.0175], [0, 0.021]], {p: [x, y - 0.02, z], seg: 12, crease: 70});
+    s.lathe('black', [[0.016, 0.013], [0.012, 0.0195], [0, 0.0225]], {p: [x, y - 0.02, z], d: [-0.55, -0.1, 0.8], seg: 10, crease: 70});
+    s.lathe('inaccent', [[0.012, -0.024], [0.014, -0.0165]], {p: [x, y - 0.02, z], seg: 10});
+  });
   for (const g of [-1, 1]) seat(s, [g * 0.42, 0.75, 0.12], {w: 0.5, d: 0.47, h: 0.6, base: 0.24, tilt: 15});
-  yoke(s, [-0.42, 0.985, -0.5], {tilt: 26, w: 0.36, column: 0.28});
+  yoke(s, [-0.42, 0.95, -0.5], {tilt: 28, w: 0.36, column: 0.28});
   pedals(s, [-0.42, 0.82, -0.86]);
 }

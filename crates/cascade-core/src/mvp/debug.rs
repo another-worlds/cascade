@@ -186,6 +186,7 @@ impl World {
         self.qt_reset();
         self.laser = Laser::default();
         self.atc.forget();
+        self.systems.wake();
         self.debug_pirates_home();
         if self.ship.fuel_g < FUEL_TANK_G / 4 {
             self.ship.fuel_g = FUEL_TANK_G;

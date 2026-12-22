@@ -24,7 +24,8 @@ export function build() {
   P.diner('camp_diner', -15, -22.4, {w: 1.7, d: 0.9, things: [['cup', 0.3, 0.1], ['ration', -0.4, -0.1]]});
   P.tap('camp_tap', -6.4, -23.4, 90, {price: 1.6});
   P.shelf('camp_shelf', -10.6, -25.6, 180, {w: 2.4, d: 0.5, name: 'Припасы', things: [['bottle', -0.8, 0], ['ration', 0, 0], ['air', 0.7, 0]]});
-  P.npc('camp_cook', -8.2, -21, 60, 'work', 'кашеварка', 'Тётя Рут');
+  P.solid('counter', [-7.1, 0, -22.3], [-6.4, 0.9, -19.7], {id: 'camp_stove', style: 'stove'});
+  P.npc('camp_cook', -7.75, -20.9, -90, 'work', 'кашеварка', 'Тётя Рут');
   P.npc('camp_player', -15.4, -23.19, 180, 'sit', 'старатель', 'Одноглазый Фин', {seat: 'camp_diner_1'});
   P.terminal('camp_market', 'market', [-18.6, 1.45, -14.7], 'S', 'Скупка руды', {wall: true});
   P.terminal('camp_jobs', 'jobs', [-12.4, 1.45, -14.7], 'S', 'Артель: наряды', {wall: true});
@@ -43,6 +44,14 @@ export function build() {
   P.npc('camp_digger', -30, -44.6, 0, 'work', 'старатель', 'Гюнтер', {suit: true});
   P.solid('hopper', [16.4, 0, -42.4], [20, 1.1, -40], {id: 'ore_hopper', style: 'hopper'});
   P.spot('intake', 'camp_intake', [18.2, 1.1, -40], {goods: ['ore_li', 'ore_cu', 'ore_ti', 'crystal'], yaw: 180, name: 'Весы и бункер'});
+
+  // What a camp of diggers leaves about: a drill on its feet by the veins, a
+  // cart at the shut gallery, a trailer; seven flags, two poles with lamps.
+  P.solid('rig', [-35.4, 0, -43.6], [-33.8, 1.8, -42.0], {id: 'camp_rig', style: 'rig'});
+  P.solid('cart', [21.4, 0, -44.9], [23.4, 1.15, -43.5], {id: 'camp_cart', style: 'cart'});
+  P.solid('trailer', [-31.4, 0, 8.6], [-28.4, 1.7, 15.4], {id: 'camp_trailer', style: 'trailer'});
+  for (const [i, [x, z]] of [[-44, -22], [-41, 2], [-22.5, -29.5], [-2, -30.5], [18.5, -30], [31, -34], [44, -22]].entries()) P.solid('pole', [x - 0.2, 0, z - 0.2], [x + 0.2, 3, z + 0.2], {id: `flag_${i + 1}`, style: 'flag'});
+  for (const [i, [x, z]] of [[-10.5, 3.5], [1.8, -5.5]].entries()) P.solid('pole', [x - 0.12, 0, z - 0.12], [x + 0.12, 3, z + 0.12], {id: `lamps_${i + 1}`, style: 'pole'});
 
   // ----- one bay
   P.yard({G, east: 50, top: -14, bays: [[25, 10]], first: 9, splay: 24, run: 12, last: 9});

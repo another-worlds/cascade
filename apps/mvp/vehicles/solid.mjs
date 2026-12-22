@@ -442,11 +442,11 @@ export class Solid {
     if (!this.fine) return;
     this.lathe(mat, [[r, 0], [r, h], [0, h]], {p, d, seg, crease: 20});
   }
-  /** A bar lying on something: its top, two cut long edges, sides and ends; x its length, y up. */
-  slat(mat, [w, h, l], b) {
+  /** A bar lying on something: its top, two cut long edges, sides and ends (`under`: its underside too); x its length, y up. */
+  slat(mat, [w, h, l], b, under = false) {
     const x = w / 2, z = l / 2, y = h / 2, up = [0, 1, 0], f = [0, 0, 1], k = [0, 0, -1];
     this.quad(mat, [-x, y, -z + b], [x, y, -z + b], [x, y, z - b], [-x, y, z - b], up);
-    this.quad(mat, [-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z], [0, -1, 0]);
+    if (under) this.quad(mat, [-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z], [0, -1, 0]);
     for (const [g, n] of [[1, f], [-1, k]]) {
       this.quad(mat, [-x, y, g * (z - b)], [x, y, g * (z - b)], [x, y - b, g * z], [-x, y - b, g * z], up, up, n, n);
       this.quad(mat, [-x, y - b, g * z], [x, y - b, g * z], [x, -y, g * z], [-x, -y, g * z], n);
@@ -546,6 +546,28 @@ export class Solid {
     n = norm(n);
     const s = norm(cross(up, n)), t = cross(n, s);
     if (this.fine) this.screens.push({id, node: this.nodes[this.cur].name, c: this.world(c), x: this.dir(s), y: this.dir(t), w, h});
+  }
+
+  /**
+   * Split the triangles of these surfaces until no edge is longer than `max`:
+   * the light is measured at the corners. An edge is cut in its middle by both
+   * its triangles, so no gaps open.
+   */
+  split(names, max) {
+    const ids = new Set(names.map((n) => this.mats[n]));
+    for (const L of Object.values(this.layers)) {
+      const o = {pos: [], nor: [], mat: [], node: [], uv: []};
+      const P = (i) => [L.pos[i * 3], L.pos[i * 3 + 1], L.pos[i * 3 + 2]], Q = (i) => [L.nor[i * 3], L.nor[i * 3 + 1], L.nor[i * 3 + 2]], U = (i) => [L.uv[i * 2], L.uv[i * 2 + 1]];
+      const put = (t, V) => { for (const v of V) { o.pos.push(...v.p); o.nor.push(...v.n); o.uv.push(...v.u); } o.mat.push(L.mat[t]); o.node.push(L.node[t]); };
+      const half = (a, b) => ({p: lerp(a.p, b.p, 0.5), n: norm(add(a.n, b.n)), u: [(a.u[0] + b.u[0]) / 2, (a.u[1] + b.u[1]) / 2]});
+      const cut = (t, a, b, c) => {
+        const ab = dist(a.p, b.p), bc = dist(b.p, c.p), ca = dist(c.p, a.p), m = Math.max(ab, bc, ca);
+        if (m <= max) { put(t, [a, b, c]); return; }
+        if (m === ab) { const h = half(a, b); cut(t, a, h, c); cut(t, h, b, c); } else if (m === bc) { const h = half(b, c); cut(t, a, b, h); cut(t, a, h, c); } else { const h = half(c, a); cut(t, a, b, h); cut(t, h, b, c); }
+      };
+      L.mat.forEach((id, t) => { const V = [0, 1, 2].map((k) => ({p: P(t * 3 + k), n: Q(t * 3 + k), u: U(t * 3 + k)})); if (ids.has(id)) cut(t, ...V); else put(t, V); });
+      Object.assign(L, o);
+    }
   }
 
   /** Join equal corners; returns typed arrays per layer. */

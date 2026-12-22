@@ -18,6 +18,10 @@ export function readShip(a) {
     landedPlace: a[25], power: a[26], thrust: a[27], laserEnergy: a[28], laserGreen: a[29],
     t: a[30], real: a[31], storage: a[32], powerOn: a[33] > 0.5,
     acc: [a[34], a[35], a[36]], limitFwd: a[37], limitOther: a[38], clear: a[39], over: a[40],
+    // The ship's systems (mvp/systems.rs): the boost's store, the heat, flags, seconds to the end of the
+    // cockpit's start (−1: off), the pips, the guns' charge, the engines' share.
+    boost: a[41], heat: a[42], boosting: (a[43] & 1) > 0, spent: (a[43] & 2) > 0, hot: (a[43] & 4) > 0, awake: (a[43] & 8) > 0, assist: (a[43] & 16) > 0,
+    start: a[44], pips: [Math.floor(a[45] / 100), Math.floor(a[45] / 10) % 10, a[45] % 10], gunEnergy: a[46], push: a[47],
   };
 }
 export const MODE = {landed: 0, flight: 1, spool: 2, calib: 3, travel: 4, exit: 5};
@@ -63,7 +67,9 @@ export function placeFrames(places, built, bodies) {
     if (body) {
       const centre = body.body.center;
       const Rb = body.body.radius;
+      const cuts = P.cuts?.length ? P.cuts : null; // a way down: no ground of the body there
       frame.ground = (x, z) => {
+        if (cuts?.some((c) => x > c[0] && x < c[2] && z > c[1] && z < c[3])) return -Infinity;
         // The drawn surface under (x, z): sample the core's height along the radial.
         const p = frame.toSys([x, 0, z]);
         const up = norm(sub(p, centre));

@@ -2,13 +2,14 @@
 // colours and the line icons (drawn from paths on a 24 × 24 grid). Every app
 // and the map use only what is here.
 //
-// The panel's canvas is 1600 × 1000 units and lands on 1250 × 780 pixels of a
-// 1920 × 1080 frame: one unit is 0.78 px, so the smallest text (T.xs, 29
-// units) reads as 22.6 px (tools/wrist-check.mjs measures it).
+// The panel's canvas is 1600 × 1000 units and lands on about 1290 × 806 pixels
+// of a 1920 × 1080 frame: one unit is 0.77 px in the middle and more at the
+// sides, so the smallest text (T.xs, 29 units) reads as 22 px and more
+// (tools/wrist-check.mjs measures it).
 
 export const PW = 1600, PH = 1000;
 /** The left rail of apps, the header and the footer. */
-export const RAIL = 166, HEAD = 84, FOOT = 56;
+export const RAIL = 172, HEAD = 84, FOOT = 56;
 /** The apps' area. */
 export const BODY = {x: RAIL + 26, y: HEAD + 20, w: PW - RAIL - 52, h: PH - HEAD - 20 - FOOT};
 
@@ -16,7 +17,7 @@ export const T = {xs: 29, s: 32, m: 36, l: 46, xl: 62, xxl: 84};
 
 export const C = {
   glassTop: 'rgba(9,22,30,0.955)', glassLow: 'rgba(5,13,19,0.97)',
-  text: '#ecf5f9', soft: '#b4c7d0', dim: '#8ba3af', faint: '#5f7682',
+  text: '#ecf5f9', soft: '#b4c7d0', dim: '#8ba3af', faint: '#75909c',
   cyan: '#58d9ff', cyanSoft: 'rgba(88,217,255,0.14)', cyanLine: 'rgba(88,217,255,0.42)', cyanHot: 'rgba(88,217,255,0.24)',
   card: 'rgba(140,205,228,0.055)', card2: 'rgba(140,205,228,0.10)', line: 'rgba(140,205,228,0.17)', hair: 'rgba(140,205,228,0.10)',
   green: '#62e2a2', amber: '#ffbb52', red: '#ff6f61', ink: '#06131a', track: 'rgba(140,205,228,0.13)',

@@ -139,6 +139,9 @@ impl World {
         if !self.region.on {
             return None;
         }
+        if let Some(no) = self.law_cuffs(kind, a) {
+            return Some(Err(no));
+        }
         self.person_act(kind, a)
             .or_else(|| self.vehicle_act(kind, a))
             .or_else(|| self.net_act(kind, a))
@@ -201,6 +204,7 @@ impl World {
         if !self.region.on || !SCENARIOS.iter().any(|(s, _)| *s == scenario) {
             return None;
         }
+        self.law_before_setup(scenario, stage);
         self.person_setup(scenario, stage)
             .or_else(|| self.vehicle_setup(scenario, stage))
             .or_else(|| self.net_setup(scenario, stage))
@@ -220,6 +224,7 @@ impl World {
         if !self.region.on {
             return None;
         }
+        self.law_wake();
         let p = &mut self.region.person;
         p.water = p.water.max(55.0);
         p.air_s = p.air_max_s;

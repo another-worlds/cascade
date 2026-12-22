@@ -307,11 +307,16 @@ impl Fleet {
             ("sp_buggy1", "buggy", "rust", "raiders"),
             ("sp_buggy2", "buggy", "rust", "raiders"),
             ("sp_buggy3", "buggy", "rust", "raiders"),
+            ("sp_buggy4", "buggy", "rust", "raiders"),
             ("sp_apc1", "apc", "patrol", "garrison"),
             ("sp_apc2", "apc", "patrol", "garrison"),
+            ("sp_apc3", "apc", "patrol", "garrison"),
+            ("sp_apc4", "apc", "patrol", "garrison"),
             ("sp_rover1", "rover", "guard", "prison"),
             ("sp_truck1", "truck", "cargo", "pereval"),
             ("sp_truck2", "truck", "cargo", "pereval"),
+            // The burnt one of the ambush on the convoy.
+            ("sp_truck3", "truck", "cargo", "pereval"),
         ] {
             if let Some(mut c) = new_car(r, id, kind, livery, owner) {
                 stand(&mut c, 0.0, 900.0, 0.0);
@@ -817,6 +822,14 @@ impl World {
                 });
             }
         }
+        // The stones of the ambush places (`squads.rs`).
+        if let Some((frame, solids)) = self.squads_solids(p, r) {
+            out.push(Near {
+                frame,
+                floors: Vec::new(),
+                solids,
+            });
+        }
         out
     }
 
@@ -890,7 +903,12 @@ impl World {
             .region
             .roads
             .nearest(xz[0], xz[1])
-            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6);
+            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6)
+            || self.places.list.iter().any(|(_, p)| {
+                !(p.paved.is_empty() && p.lanes.is_empty())
+                    && dist(p.frame.origin, c.pos) < 900.0
+                    && p.on_slab(p.frame.to_local(c.pos))
+            });
         let paved = c.on_road || near.iter().any(|n| !n.floors.is_empty());
         let mut inp = if driving {
             self.region.fleet.drive
@@ -1525,6 +1543,9 @@ impl World {
     /// `vehicle_leave {}`: out beside the seat, where there is room.
     fn a_vehicle_leave(&mut self) -> Res<Value> {
         let (i, seat) = self.region.fleet.player.ok_or("вы не в машине")?;
+        if self.law_locked() {
+            return Err("дверь заперта: вы задержаны".into());
+        }
         let d = self.fleet_def(i).cloned().ok_or("нет такой машины")?;
         let c = &self.region.fleet.cars[i];
         if len(c.vel) > 4.0 {

@@ -36,7 +36,7 @@ export function createMapApp(X) {
   const cam = {base: null, cx: 0, cz: 0, k: 1, kT: 1, a: null, pan: null, follow: true, moved: -9};
   let layer = 'traffic', filter = 'all', items = [], itemsKey = '', lastScale = '', sel = -1, itemsT = -9;
   let trans = null, drag = null, snap = null, safe = false, pin = null, here = null;
-  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], tipNow = null, stripW = 620;
+  let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620;
   const view = {
     base: null, cx: 0, cz: 0, k: 1, rect: RECT,
     px: (x, z) => [RECT.x + RECT.w / 2 + (x - view.cx) * view.k, RECT.y + RECT.h / 2 + (z - view.cz) * view.k],
@@ -152,8 +152,8 @@ export function createMapApp(X) {
     }
     if (!out && cam.base === 'system') {
       const near = items.filter((i) => i.place).map((i) => { const [x, y] = view.px(...i.at); return {i, d: Math.hypot(x - at[0], y - at[1])}; }).sort((a, b) => a.d - b.d)[0];
-      if (near && cam.kT >= 0.95 && near.d < 70) { enter(near.i.place); return true; }
-      if (cam.kT >= hi * 0.98) { if (near && near.d < 200) enter(near.i.place); return true; }
+      // At the edge of the scale the wheel goes on into the place nearest to the cursor.
+      if (near && ((cam.kT >= 0.95 && near.d < 70) || cam.kT >= hi * 0.98)) { enter(near.i.place); return true; }
     }
     const w = view.inv(at[0], at[1]);
     cam.kT = Math.max(lo, Math.min(hi, cam.kT * (out ? 1 / 1.25 : 1.25)));
@@ -230,12 +230,13 @@ export function createMapApp(X) {
     } else if (s === 'district') {
       const me = here?.xz;
       for (const n of m.nodes()) out.push({id: n.id, kind: 'node', node: n, name: n.short, icon: nodeIcon(n), xz: n.pos, goal: n.gate ?? n.pos, color: tone(!n.status || n.status === 'ok' ? 'info' : n.status), status: n.status});
-      for (const sp of m.data.subplaces ?? []) if (sp.node !== 'settlement') out.push({id: sp.id, kind: 'sub', name: sp.short, icon: nodeIcon(sp), xz: sp.pos, goal: sp.gate ?? sp.pos, color: C.soft});
+      for (const sp of m.data.subplaces ?? []) if (sp.node !== 'settlement' && m.nodeKnown(sp)) out.push({id: sp.id, kind: 'sub', name: sp.short, icon: nodeIcon(sp), xz: sp.pos, goal: sp.gate ?? sp.pos, color: C.soft});
       const ship = shipItem('district');
       if (ship?.xz) out.push({...ship, pos: null, goal: ship.xz});
       for (const v of m.vehicles()) if (v.mine && v.xz) out.push({id: `v:${v.id}`, kind: 'vehicle', vehicle: v, name: v.spec.short ?? v.name, icon: v.icon, xz: v.xz, goal: v.xz, color: C.green});
+      for (const r of m.raids()) if (r.live) out.push({id: `raid:${r.id}`, kind: 'raid', raid: r, name: r.name, icon: 'raid', xz: r.xz, goal: r.xz, color: C.red});
       for (const it of out) it.d = me ? Math.hypot(it.xz[0] - me[0], it.xz[1] - me[1]) : null;
-      if (me) out.sort((a, b) => a.d - b.d);
+      out.sort((a, b) => (b.kind === 'raid') - (a.kind === 'raid') || (me ? a.d - b.d : 0));
     } else {
       const id = curPlace();
       if (!id) return out;
@@ -313,8 +314,11 @@ export function createMapApp(X) {
     look();
     if (!here.xz || (here.aboard && game.ship.mode !== MODE.landed)) return;
     if (t.place && t.place === here.place && Math.hypot(t.xz[0] - here.xz[0], t.xz[1] - here.xz[1]) < 600) return;
-    const r = X.routes.find(here.xz, t.xz, {safe});
-    m.route = {to: t, pts: r.pts, len: r.len, eta: X.routes.time(r, X.riding()), off: r.off, roads: r.roads, danger: r.danger, at: 0, foot: X.routes.time(r, null), rover: X.routes.time(r, m.data.vehicles?.rover ?? null)};
+    // The quick way, and the one round the bad roads when there is such a choice.
+    const fast = X.routes.find(here.xz, t.xz), calm = fast.danger >= 2 ? X.routes.find(here.xz, t.xz, {safe: true}) : null;
+    const pair = calm && calm.danger < fast.danger ? [fast, calm] : null, r = pair && safe ? calm : fast;
+    const other = pair && (safe ? fast : calm);
+    m.route = {choice: other ? {safe, len: other.len, ground: other.off > other.len * 0.6, pts: other.pts} : null, to: t, pts: r.pts, len: r.len, eta: X.routes.time(r, X.riding()), off: r.off, roads: r.roads, danger: r.danger, at: 0, foot: X.routes.time(r, null), rover: X.routes.time(r, m.data.vehicles?.rover ?? null)};
   }
   /** Choose a quantum destination: the ship's drive takes it as from its own screen. */
   function quantum(it) {
@@ -343,6 +347,8 @@ export function createMapApp(X) {
   // ---------------------------------------------------------------- drawing: labels and marks
   const free = (r) => r[0] > RECT.x + 6 && r[2] < RECT.x + RECT.w - 6 && r[1] > RECT.y + 8 && r[3] < RECT.y + RECT.h - 8 && !occ.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
   function label(ui, s, x, y, gap, color, {sides = 'rldu', size = T.xs, weight = 600, force = false, back = true} = {}) {
+    // A mark at the very edge or under the controls says nothing of itself.
+    if (force && (off(x, y, -12) || covers.some((o) => x > o[0] && x < o[2] && y > o[1] && y < o[3]))) force = false;
     const w = ui.measure(s, size, weight), h = size;
     const at = {r: [x + gap, y - h * 0.62], l: [x - gap - w, y - h * 0.62], u: [x - w / 2, y - gap - h * 1.12], d: [x - w / 2, y + gap]};
     for (const k of [...sides, ...(force ? ['!'] : [])]) {
@@ -393,7 +399,7 @@ export function createMapApp(X) {
   function drawSystem(ui) {
     const c = ui.ctx, S = game.ship;
     system.drawStill(ui, view, g.t);
-    for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 24, C.soft, {sides: 'd', back: false, weight: 500}); }
+    for (const [x0, n] of [[0, 'Планета'], [GAP, 'Луна']]) { const [x, y] = view.px(x0, 0); if (!off(x, y, 200)) label(ui, n, x, y, 24, C.soft, {sides: 'd', weight: 500}); }
     const mine = system.flat(here.eye), at = view.px(mine[0], mine[1]);
     mineAt(mine);
     const picked = items.find((i) => i.dest === g.dests[g.sel]?.id), cu = cur();
@@ -440,6 +446,7 @@ export function createMapApp(X) {
   // ---------------------------------------------------------------- drawing: the ground
   /** One line about a node under the cursor: the trouble, or its lowest stock, or how far it is. */
   function nodeTip(it) {
+    if (it.raid) return `${it.raid.word} · ${fmt(it.d)}`;
     const n = it.node, low = n?.stocks.find((s) => s.need);
     if (n?.why) return cap1(n.why);
     if (layer === 'stock' && low) return `${cap1(m.good(low.good).short)}: ${Math.round(low.have)} из ${Math.round(low.cap)}`;
@@ -459,7 +466,11 @@ export function createMapApp(X) {
   }
   function drawRoute(c, p, tp) {
     if (m.route && cam.base === 'district') {
-      const pts = m.route.pts, i0 = m.route.at ?? 0, st = Math.max(1, Math.floor(1.5 / (view.k * 8)));
+      const pts = m.route.pts, i0 = m.route.at ?? 0, st = Math.max(1, Math.floor(1.5 / (view.k * 8))), other = m.route.choice?.pts;
+      if (other) {
+        c.beginPath(); other.forEach((q0, i) => { if (i % st && i !== other.length - 1) return; const q = view.px(...q0); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); });
+        c.lineJoin = c.lineCap = 'round'; c.strokeStyle = alpha(C.route, 0.5); c.lineWidth = 4; c.setLineDash([3, 11]); c.stroke(); c.setLineDash([]);
+      }
       const a = p ? view.px(p[0], p[1]) : view.px(...pts[i0]);
       c.lineJoin = c.lineCap = 'round'; c.beginPath(); c.moveTo(a[0], a[1]);
       for (let i = i0 + 1; i < pts.length; i++) if ((i - i0) % st === 0 || i === pts.length - 1) { const q = view.px(...pts[i]); c.lineTo(q[0], q[1]); }
@@ -483,9 +494,10 @@ export function createMapApp(X) {
       for (const [it, , x, y] of hits) { const r = it.kind === 'node' ? 26 : 20; occ.push([x - r, y - r, x + r, y + r]); }
       if (view.k > 0.14) roadNames(ui);
       for (const [it, i, x, y] of hits) {
-        const node = it.kind === 'node', r = node ? 25 : 19;
+        const node = it.kind === 'node', r = node ? 25 : it.kind === 'raid' ? 21 : 19;
         const over = hotItem(ui, i, x, y, Math.max(24, r + 3)), on = over || i === sel;
         if (over && i !== sel) tip(x, y, it.node?.name ?? it.name, nodeTip(it));
+        if (it.kind === 'raid') { const q = (t * 0.7) % 1; c.strokeStyle = alpha(C.red, 0.75 * (1 - q)); c.lineWidth = 4; c.beginPath(); c.arc(x, y, r + 30 * q, 0, Math.PI * 2); c.stroke(); }
         if (it.status === 'captured' || it.status === 'stopped') badge(c, x, y, r + 8, alpha(C.red, 0.35 + 0.25 * Math.sin(t * 3)), 'rgba(0,0,0,0)', 5);
         badge(c, x, y, r, i === sel ? C.cyan : on ? C.text : it.color);
         icon(c, it.icon, x, y, r * 1.36, i === sel ? C.cyan : node ? C.text : it.color, 1.9);
@@ -494,7 +506,7 @@ export function createMapApp(X) {
       }
       if (layer === 'traffic') movers(ui);
       events(ui);
-      for (const [it, i, x, y] of hits) label(ui, it.name, x, y, it.kind === 'node' ? 31 : 25, i === sel ? C.cyan : it.status === 'captured' ? '#ffb0a8' : it.kind === 'node' ? C.text : C.soft, {sides: SIDES[it.id] ?? 'rldu', force: i === sel || it.kind === 'node', weight: it.kind === 'node' ? 650 : 500});
+      for (const [it, i, x, y] of hits) label(ui, it.name, x, y, it.kind === 'node' ? 31 : 25, i === sel ? C.cyan : it.status === 'captured' || it.kind === 'raid' ? '#ffb0a8' : it.kind === 'node' ? C.text : C.soft, {sides: SIDES[it.id] ?? 'rldu', force: i === sel || it.kind === 'node' || it.kind === 'raid', weight: it.kind === 'node' ? 650 : 500});
     } else {
       const id = curPlace();
       const pl = id ? surface.plan(id, surface.levelOf(id, here.place, here.feet)) : null;
@@ -505,7 +517,7 @@ export function createMapApp(X) {
         h[4] = small;
         const on = hotItem(ui, i, x, y, small ? 11 : 23) || i === sel;
         if (small) { ui.circle(x, y, 9, 'rgba(5,14,19,0.92)'); ui.circle(x, y, on ? 7.5 : 6, on ? C.text : it.color); if (on) tip(x, y, it.count > 1 ? `${it.name} × ${it.count}` : it.name, Number.isFinite(it.d) ? fmt(it.d) : ''); occ.push([x - 9, y - 9, x + 9, y + 9]); continue; }
-        if (it.kind === 'pad' && view.k * it.size[0] > 70) { ui.text(it.number ?? '', x, y + 16, 46, on ? C.cyan : 'rgba(200,226,236,0.75)', {align: 'center', weight: 700}); occ.push([x - 26, y - 26, x + 26, y + 26]); continue; }
+        if (it.kind === 'pad' && view.k * it.size[0] > 70) { ui.text(it.number ?? '', x, y + 16, 46, on ? C.cyan : '#d5e8f0', {align: 'center', weight: 700}); occ.push([x - 26, y - 26, x + 26, y + 26]); continue; }
         ui.rect(x - r, y - r, r * 2, r * 2, 'rgba(5,14,19,0.92)', 9);
         ui.frame(x - r, y - r, r * 2, r * 2, i === sel ? C.cyan : on ? C.text : alpha(it.color, 0.9), i === sel ? 3.4 : 2.2, 9);
         icon(c, it.icon, x, y, 27, i === sel ? C.cyan : it.color, 1.9);
@@ -515,7 +527,7 @@ export function createMapApp(X) {
       for (const [it, i, x, y, small] of hits) if (!small) label(ui, it.count > 1 ? `${it.name} × ${it.count}` : it.name, x, y, 25, i === sel ? C.cyan : C.text, {force: i === sel, weight: 550});
       if (pl && view.k > 1.5) for (const q of pl.named) {
         const [x, y] = view.px(...surface.toBase(id, cam.base, q.x, q.z));
-        if (!off(x, y, 0) && ui.measure(q.name, T.xs, 500) < q.w * view.k + 60) label(ui, q.name, x, y, -14, C.dim, {sides: 'd', weight: 500, back: false});
+        if (!off(x, y, 0) && ui.measure(q.name, T.xs, 500) < q.w * view.k + 60) label(ui, q.name, x, y, -14, C.soft, {sides: 'd', weight: 500});
       }
     }
     if (tp) {
@@ -535,7 +547,7 @@ export function createMapApp(X) {
       for (let i = step; i < r.pts.length - step; i += Math.max(3, step >> 1)) {
         const a = view.px(...r.pts[i - step]), b = view.px(...r.pts[i + step]), q = view.px(...r.pts[i]);
         if (off(a[0], a[1], -30) || off(b[0], b[1], -30)) continue;
-        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, hx = w / 2 * Math.abs(b[0] - a[0]) / L + 14, hy = w / 2 * Math.abs(b[1] - a[1]) / L + 24;
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, hx = w / 2 * Math.abs(b[0] - a[0]) / L + 14, hy = w / 2 * Math.abs(b[1] - a[1]) / L + 32;
         const box = [q[0] - hx, q[1] - hy, q[0] + hx, q[1] + hy];
         if (!free(box)) continue;
         const bend = Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) / L;
@@ -547,18 +559,20 @@ export function createMapApp(X) {
       if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
       c.save(); c.translate(best.q[0], best.q[1]); c.rotate(ang);
       ui.font(T.xs, 500); c.textAlign = 'center'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = 'rgba(6,16,22,0.9)';
-      c.strokeText(r.name, 0, -11); c.fillStyle = '#a9c0ca'; c.fillText(r.name, 0, -11);
+      c.strokeText(r.name, 0, -20); c.fillStyle = '#a9c0ca'; c.fillText(r.name, 0, -20); // clear of the trucks on it
       c.restore();
       occ.push(best.box);
     }
   }
   /** Trucks with their goods, patrols, and the raiders that are known. */
   function movers(ui) {
-    const c = ui.ctx, net = m.st.net ?? {};
+    const c = ui.ctx, net = m.st.net ?? {}, far = scale() === 'district';
+    const marks = far ? items.filter((i) => i.kind === 'node').map((i) => view.px(...i.xz)) : [];
     for (const tr of net.trucks ?? []) {
       if (!Number.isFinite(tr.x) || tr.state === 'lost') continue;
       const [x, y] = view.px(tr.x, tr.z);
-      if (off(x, y)) continue;
+      // From afar a truck in a yard would only cover the yard's own mark.
+      if (off(x, y) || marks.some((q) => Math.hypot(q[0] - x, q[1] - y) < 42)) continue;
       const gd = tr.units > 0 && tr.good ? m.good(tr.good) : null, col = gd?.color ?? C.dim;
       const on = ui.hot({id: `tr:${tr.id}`, x: x - 20, y: y - 20, w: 40, h: 40, hint: 'грузовик', onPress: () => X.go('net', {good: tr.good})});
       ui.rect(x - 16, y - 13, 32, 26, 'rgba(5,14,19,0.92)', 7); ui.frame(x - 16, y - 13, 32, 26, on ? C.text : col, 2.2, 7);
@@ -569,14 +583,24 @@ export function createMapApp(X) {
     for (const q of m.st.squads?.groups ?? []) {
       if (!Number.isFinite(q.x)) continue;
       const bad = q.side === 'rust' || q.side === 'raiders';
-      if (bad && !q.known && !(net.events ?? []).some((e) => e.kind === 'raid' && Number.isFinite(e.x) && Math.hypot(e.x - q.x, e.z - q.z) < 500)) continue;
+      // Raiders are seen on the map only where a raid is known to go on.
+      if (q.alive === 0 || (bad && (far || !m.raids().some((r) => r.live && Math.hypot(r.xz[0] - q.x, r.xz[1] - q.z) < 500)))) continue;
       const [x, y] = view.px(q.x, q.z);
-      if (off(x, y)) continue;
-      const col = bad ? C.red : C.green, n = q.members?.length ?? (Number.isFinite(q.members) ? q.members : 0);
+      if (off(x, y) || marks.some((k) => Math.hypot(k[0] - x, k[1] - y) < 38)) continue;
+      const col = bad ? C.red : C.green, n = q.alive ?? q.members?.length ?? 0, unit = (m.st.squads?.patrols ?? []).find((p) => p.group === q.id);
       badge(c, x, y, 17, col); icon(c, bad ? 'skull' : 'shield', x, y, 23, col, 2);
       const on = ui.hot({id: `sq:${q.id}`, x: x - 20, y: y - 20, w: 40, h: 40, hint: 'отряд', onPress: () => {}});
       occ.push([x - 18, y - 18, x + 18, y + 18]);
-      if (on) tip(x, y, bad ? 'Ржавые' : q.kind === 'convoy' ? 'Конвой' : 'Патруль гарнизона', n ? `${n} ${plural(n, 'человек', 'человека', 'человек')}` : '');
+      if (on) tip(x, y, bad ? '«Ржавые»' : unit?.name ?? (q.kind === 'convoy' ? 'Охрана конвоя' : 'Патруль гарнизона'), [n ? `${n} ${plural(n, 'человек', 'человека', 'человек')}` : '', unit ? {drive: 'едет по дороге', stop: 'стоит у ворот', call: 'едет на вызов'}[unit.phase] : ''].filter(Boolean).join(' · '));
+    }
+    for (const q of m.st.squads?.convoy?.trucks ?? []) {
+      if (!Number.isFinite(q.x) || q.docked) continue;
+      const [x, y] = view.px(q.x, q.z);
+      if (off(x, y) || marks.some((k) => Math.hypot(k[0] - x, k[1] - y) < 38)) continue;
+      const col = q.wreck ? C.red : q.hurt ? C.amber : C.green, on = ui.hot({id: `cv:${q.car}`, x: x - 20, y: y - 20, w: 40, h: 40, hint: 'конвой', onPress: () => {}});
+      ui.rect(x - 16, y - 13, 32, 26, 'rgba(5,14,19,0.92)', 7); ui.frame(x - 16, y - 13, 32, 26, on ? C.text : col, 2.2, 7); icon(c, 'truck', x, y, 23, col, 2);
+      occ.push([x - 17, y - 14, x + 17, y + 14]);
+      if (on) tip(x, y, `Конвой: ${q.name}`, q.wreck ? 'разбит' : `${q.crates} ${plural(q.crates, 'ящик', 'ящика', 'ящиков')}${q.hurt ? ' · колесо пробито' : ''}`);
     }
   }
   function events(ui) {
@@ -632,7 +656,8 @@ export function createMapApp(X) {
     }
     if (s !== 'system') {
       const L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * view.k > 92) ?? 5000, w = L * view.k;
-      const x1 = RECT.x + RECT.w - 20, y = RECT.y + RECT.h - 20;
+      const x1 = RECT.x + RECT.w - 26, y = RECT.y + RECT.h - 24;
+      ui.rect(x1 - w - 14, y - 44, w + 28, 56, GLASS, 9);
       ui.line([[x1 - w, y - 8], [x1 - w, y], [x1, y], [x1, y - 8]], C.soft, 2.4);
       ui.text(fmt(L), x1 - w / 2, y - 12, T.xs, C.soft, {align: 'center', weight: 600});
     }
@@ -651,6 +676,13 @@ export function createMapApp(X) {
       ui.text(t.name, x + 52, y + 35, T.xs, C.text, {weight: 650, max: w - 134 - dw});
       ui.text(d, x + w - 62, y + 35, T.xs, C.soft, {align: 'right', weight: 550});
     });
+    const ch = m.route?.choice;
+    if (ch && scale() === 'district') {
+      const s = ch.safe ? `Дорогой ${fmt(ch.len)}, но опасно` : `Безопаснее ${ch.ground ? 'по грунту' : 'в обход'}: ${fmt(ch.len)}`, cw = ui.measure(s, T.xs, 600) + 74, cy = y + 58, ic = ch.safe ? 'danger' : 'shield', col = ch.safe ? C.amber : C.green;
+      const on = ui.hot({id: 'target:way', x, y: cy, w: cw, h: 46, onPress: () => { safe = !safe; route(); X.sfx('select'); X.dirty(); }, hint: s});
+      ui.rect(x, cy, cw, 46, on ? '#123b49' : GLASS, 9); ui.frame(x, cy, cw, 46, on ? col : alpha(col, 0.5), 1.5, 9);
+      icon(ui.ctx, ic, x + 28, cy + 23, 27, col, 2); ui.text(s, x + 52, cy + 33, T.xs, on ? C.text : C.soft, {weight: 600});
+    }
     const hv = ui.hot({id: 'target:clear', x: x + w - 50, y: y + 3, w: 46, h: 44, onPress: () => clearTarget(), hint: 'снять цель'});
     icon(ui.ctx, 'cross', x + w - 27, y + 25, 24, hv ? C.text : C.dim, 2.4);
   }
@@ -731,6 +763,13 @@ export function createMapApp(X) {
       if (n.jobs.length) out.rows.push(['Работа', `${n.jobs.length} ${plural(n.jobs.length, 'заказ', 'заказа', 'заказов')}`]);
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Проложить путь', () => lead(it), true, 'lead']);
       if (n.live) out.buttons.push(['Цены', () => X.go('net', {node: n.id}), false, 'prices']);
+    } else if (it.kind === 'raid') {
+      const r = it.raid;
+      out.title = r.name; out.sub = r.road || 'Налёт на дороге'; out.status = 'bad'; out.why = r.word;
+      if (r.to) out.rows.push(['Груз ждут', m.placeShort(r.to)]);
+      if (r.foes) out.rows.push(['Налётчиков', String(r.foes)]);
+      out.rows.push(['Патруль', r.help ? 'уже там' : 'поднят']);
+      out.buttons.push([isTarget(it) ? 'Снять цель' : 'Проложить путь', () => lead(it), true, 'lead']);
     } else if (it.kind === 'vehicle') {
       const v = it.vehicle;
       out.title = v.name; out.sub = v.spec.class === 'combat' ? 'Боевая машина' : v.rented ? 'Взята в аренду' : 'Ваша машина';
@@ -743,7 +782,17 @@ export function createMapApp(X) {
       if (it.pos && here?.place === it.place && Number.isFinite(here.feet)) { const dy = it.pos[1] - here.feet; if (Math.abs(dy) > 4) out.rows.push(['Уровень', `${Math.abs(Math.round(dy))} м ${dy > 0 ? 'выше' : 'ниже'}`]); }
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Вести', () => lead(it), true, 'lead']);
     }
-    if (isTarget(it) && m.route) { out.rows.push(['По дорогам', fmt(m.route.len)], ['Пешком', span(m.route.foot)], ['На вездеходе', span(m.route.rover)]); out.danger = m.route.danger; }
+    if (isTarget(it) && m.route) {
+      const ride = X.riding(), car = ride ? m.vehicles().find((v) => v.id === X.region?.vehicles?.riding?.id) : null;
+      out.rows.push(['По дорогам', fmt(m.route.len)]);
+      if (ride) {
+        // In a machine: its own time, and whether the charge is enough.
+        const need = ride.km ? Math.ceil(m.route.len / 10 / ride.km) : null, have = car?.energy ?? null;
+        out.rows.push(['На этой машине', span(X.routes.time(m.route, ride))]);
+        if (need !== null && have !== null) { if (need * 1.1 > have) out.warn = `Заряда не хватит: нужно ${need} %, есть ${Math.round(have)} %`; else out.rows.push(['Заряда уйдёт', `${need} из ${Math.round(have)} %`]); }
+      } else out.rows.push(['Пешком', span(m.route.foot)], ['На вездеходе', span(m.route.rover)]);
+      out.danger = m.route.danger;
+    }
     return out;
   }
   const textLines = (s) => Math.min(3, Math.ceil(s.length / 25));
@@ -796,9 +845,10 @@ export function createMapApp(X) {
     // What lies over the map (the chips, the buttons, the strip, the layers, the scale) is taken for the labels.
     const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
     occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + 188]];
-    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + 140]);
+    if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + (m.route?.choice && sc === 'district' ? 198 : 140)]);
     if (sc === 'district') occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]);
     if (sc !== 'system') occ.push([R1 - 190, B1 - 62, R1, B1]);
+    covers = occ.slice();
     c.save(); c.beginPath(); c.rect(RECT.x, RECT.y, RECT.w, RECT.h); c.clip();
     ui.hot({id: 'map', ...RECT, onPress: () => { drag = {moved: 0}; }, hint: ''});
     if (cam.base === 'system') drawSystem(ui); else drawSurface(ui);
@@ -830,7 +880,7 @@ export function createMapApp(X) {
       if (cam.base === null) return '';
       look();
       const pt = cam.base === 'system' ? [0, 0] : myPoint() ?? [0, 0], k = cam.base === 'system' ? 0 : cam.k;
-      const busy = m.target || (cam.base === 'district' && ((m.st.net?.trucks ?? []).length || (m.st.net?.events ?? []).length));
+      const busy = m.target || (cam.base === 'district' && ((m.st.net?.trucks ?? []).length || m.raids().length));
       const h = (cam.base === 'district' ? here.head : here.lhead) ?? [0, -1];
       return `${Math.round(pt[0] * k)}|${Math.round(pt[1] * k)}|${Math.round(Math.atan2(h[1], h[0]) * 25)}|${Math.floor(g.t * (busy && cam.base !== 'system' ? 8 : 1))}|${relief?.version}|${system.version}`;
     },

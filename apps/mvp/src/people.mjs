@@ -5,6 +5,8 @@
 //
 //   makePeople(d, group, {y, light}) → {update(t, eye), count}
 //     d.stand  [[x, z, yaw, pose, figure]]   d.walk  [{a, b, n, v}]
+//     A figure's name with «+suit» («docker+suit») wears a suit for the
+//     outside: padded, a helmet with a dark visor, a pack on the back.
 //     light(x, y, z) → {c: [r, g, b], d: [x, y, z], sun}   the baked light there, or null
 //
 // They stop nobody and the core does not know them: a picture of the port's
@@ -15,7 +17,9 @@ import {bakedLight} from './kit.mjs';
 import bin from '../models/people.bin';
 import head from '../models/people.json';
 
-export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet'];
+export const POSES = ['stand', 'walk', 'folded', 'sit', 'talk', 'lean', 'work', 'tablet', 'duck', 'call'];
+/** Every crowd that was made: {root, alarm}. `alarm` {x, z, left}: a shot near that point, seconds of fear left. */
+export const crowds = [];
 const TAU = Math.PI * 2;
 /** Metres walked in one full step cycle. */
 const STRIDE = 1.42;
@@ -78,6 +82,16 @@ void pose(inout vec3 p, inout vec3 n) {
   } else if (ps == 7) {
     // A slate on the left forearm.
     sw = side > 0.0 ? 0.40 + 0.04 * sin(t * 3.0) : 0.30; el = side > 0.0 ? 1.50 + 0.05 * sin(t * 4.1) : 1.45; inn = side > 0.0 ? 0.55 : 0.75; ab = 0.12; nod = -0.34; yaw = 0.05 * look;
+  } else if (ps == 9) {
+    // Speaks into the wristband: the left forearm at the mouth, the right hand points it out (region/law).
+    if (side < 0.0) { sw = 0.98 + 0.03 * sin(t * 2.3); el = 1.92; inn = 0.62; ab = 0.16; }
+    else { sw = 0.95 + 0.10 * sin(t * 1.9); el = 0.42 + 0.16 * sin(t * 1.9 + 0.6); inn = 0.10; ab = 0.18; }
+    yaw = 0.0; nod = -0.10 + 0.03 * sin(t * 5.0); lean = -0.03;
+  } else if (ps == 8) {
+    // Down on the heels, the arms over the head (amp: how far down).
+    float sh = 0.02 * sin(t * 23.0);
+    hip = amp * 2.05; knee = 0.04 + amp * 2.3; drop = -amp * 0.56; lean = -amp * 0.62; nod = -amp * 0.45; yaw = 0.0;
+    sw = 0.05 + amp * 2.35 + sh; ab = 0.13 + amp * 0.2; el = 0.24 + amp * 1.75; inn = 0.25 + amp * 0.65; tilt = sh * amp;
   }
   if (limb == 4 || limb == 5) {
     vec3 S = vec3(side * ${J.shoulder[0].toFixed(3)}, ${J.shoulder[1].toFixed(3)}, ${J.shoulder[2].toFixed(3)}), E = vec3(side * ${J.elbow[0].toFixed(3)}, ${J.elbow[1].toFixed(3)}, ${J.elbow[2].toFixed(3)}), un = vec3(0.0);
@@ -113,6 +127,44 @@ function geometries() {
     return {pos, nor, rig, idx};
   })));
 }
+
+/** A figure dressed for the outside: its own cloth padded, the head under a helmet, gloves, a pack, a box on the chest. */
+function suited({pos, nor, rig, idx}, lod) {
+  const st = (n) => STUFF.indexOf(n), skin = st('skin'), dark = st('dark'), boots = st('boots'), P = [], N = [], R = [], I = [], map = new Int32Array(pos.length / 3).fill(-1);
+  const keep = (i) => {
+    if (map[i] >= 0) return map[i];
+    map[i] = P.length / 3;
+    const pad = rig[i * 4 + 1] === skin ? 0.009 : rig[i * 4 + 1] === boots ? 0.014 : 0.021;
+    for (let a = 0; a < 3; a++) { P.push(pos[i * 3 + a] + nor[i * 4 + a] / 127 * pad); N.push(nor[i * 4 + a]); }
+    N.push(0); R.push(rig[i * 4], rig[i * 4 + 1] === skin ? dark : rig[i * 4 + 1], rig[i * 4 + 2], rig[i * 4 + 3]);
+    return map[i];
+  };
+  for (let k = 0; k < idx.length; k += 3) { const t = [idx[k], idx[k + 1], idx[k + 2]]; if (t.some((i) => rig[i * 4] === 1)) continue; I.push(...t.map(keep)); }
+  const sheet = (nu, nv, limb, stuff, f) => {
+    const base = P.length / 3, w = limb === 1 ? 255 : 0;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv, e = 1e-3, p = f(u, v), a = f(u + e, v), b = f(u - e, v), c = f(u, v + e), d = f(u, v - e);
+      const x = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], y = [c[0] - d[0], c[1] - d[1], c[2] - d[2]], n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(...n) || 1;
+      P.push(...p); N.push(...n.map((q) => Math.round(q / l * 127)), 0); R.push(limb, st(stuff), w, w);
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i, b = a + 1, c = b + nu + 1, d = a + nu + 1; I.push(a, b, c, a, c, d); }
+  };
+  const pw = (x, q) => Math.sign(x) * Math.abs(x) ** q, hi = lod === 0;
+  /** A ball pressed into a box (p: how square). */
+  const block = (limb, stuff, c, s, p, nu = hi ? 16 : 8, nv = hi ? 8 : 5) => sheet(nu, nv, limb, stuff, (u, v) => { const a = u * TAU, f = Math.PI * (Math.min(0.9999, Math.max(0.0001, v)) - 0.5), k = 2 / p, q = pw(Math.cos(f), k); return [c[0] + pw(Math.sin(a), k) * q * s[0], c[1] + pw(Math.sin(f), k) * s[1], c[2] + pw(Math.cos(a), k) * q * s[2]]; });
+  const H = [0, 1.665, -0.008];
+  block(1, 'pale', H, [0.158, 0.172, 0.178], 2.5, hi ? 22 : 10, hi ? 14 : 7);
+  // The visor lies on the shell and wraps round to the ears.
+  sheet(hi ? 16 : 7, hi ? 8 : 4, 1, 'eye', (u, v) => { const q = (v - 0.5) * 2, a = Math.PI - (u - 0.5) * 2 * 1.18 * (1 - Math.abs(q) ** 4) ** 0.25, f = 0.05 + q * 0.56, k = 2 / 2.5, cf = pw(Math.cos(f), k); return [H[0] + pw(Math.sin(a), k) * cf * 0.165, H[1] + pw(Math.sin(f), k) * 0.176, H[2] + pw(Math.cos(a), k) * cf * 0.187]; });
+  const ring = (y, r, t, stuff) => sheet(hi ? 20 : 10, hi ? 7 : 4, 0, stuff, (u, v) => { const a = u * TAU, b = v * TAU; return [Math.sin(a) * (r + t * Math.cos(b)), y + t * Math.sin(b), 0.004 + Math.cos(a) * (r + t * Math.cos(b))]; });
+  ring(1.49, 0.128, 0.027, 'gear');
+  block(0, 'pale', [0, 1.225, 0.232], [0.195, 0.285, 0.105], 7); block(0, 'accent', [0, 1.36, 0.247], [0.2, 0.03, 0.105], 7);
+  for (const k of [-1, 1]) { block(0, 'gear', [k * 0.215, 1.2, 0.225], [0.042, 0.23, 0.05], 3.4); if (hi) block(1, 'pale', [k * 0.176, 1.7, -0.05], [0.017, 0.03, 0.05], 5); }
+  block(0, 'gear', [0, 1.19, -0.168], [0.11, 0.07, 0.04], 6); if (hi) { block(0, 'accent', [-0.045, 1.205, -0.206], [0.03, 0.02, 0.008], 6, 8, 5); block(0, 'dark', [0.045, 1.195, -0.206], [0.035, 0.035, 0.008], 6, 8, 5); }
+  return {pos: new Float32Array(P), nor: new Int8Array(N), rig: new Uint8Array(R), idx: new Uint16Array(I)};
+}
+/** The geometry of figure number f; those after the seven are the same seven in suits. */
+const figureOf = (f) => (f < head.figures.length ? geometries()[f] : cached(`geo:people:suit:${f}`, () => geometries()[f - head.figures.length].map(suited)));
 
 const time = {value: 0};
 
@@ -168,16 +220,19 @@ function spotMaterial() {
 const hash = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 /** Which figures suit a pose when the place names none. */
-const NAMES = head.figures.map((f) => f.name);
+const PLAIN = head.figures.map((f) => f.name), NAMES = [...PLAIN, ...PLAIN.map((n) => `${n}+suit`)];
+// What suits are made of: cream, ochre, grey, orange.
+const SUITS = [5, 5, 3, 8, 2];
 
 export function makePeople(d, group, {y = 0, light = null} = {}) {
   const list = [];
   const pick = (i, l) => Math.floor(hash(i) * l.length);
   const dress = (i, figure) => {
-    const f = figure ? NAMES.indexOf(figure) : pick(i * 3.7 + 1, NAMES);
+    const f = figure ? NAMES.indexOf(figure) : pick(i * 3.7 + 1, PLAIN);
     if (f < 0) throw new Error(`no such figure: ${figure}`);
     // Workers wear their firms' orange and yellow, the rest what they like.
     const work = ['docker', 'mechanic', 'stoker'].includes(NAMES[f]);
+    if (f >= PLAIN.length) { const c = SUITS[pick(i * 1.9 + 2, SUITS)]; return {f, k: 0.97 + hash(i * 5.1) * 0.07, pal: [c, c, AT.skin, AT.hair], accent: AT.accent + pick(i * 6.1 + 6, ACCENT), ph: hash(i * 7.7) * TAU}; }
     return {f, k: 0.95 + hash(i * 5.1) * 0.09, pal: [pick(i * 1.9 + 2, TOPS), AT.legs + pick(i * 2.3 + 3, LEGS), AT.skin + pick(i * 3.1 + 4, SKIN), AT.hair + pick(i * 4.3 + 5, HAIR)], accent: AT.accent + (work ? pick(i * 6.1 + 6, [0, 1, 2]) : pick(i * 6.1 + 6, ACCENT)), ph: hash(i * 7.7) * TAU};
   };
   let i = 0;
@@ -196,11 +251,11 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
   root.name = 'people';
   root.position.y = y;
   root.userData.keep = true;
-  const geos = geometries(), mat = peopleMaterial(!!light);
+  const mat = peopleMaterial(!!light);
   const sets = NAMES.map((name, f) => {
     const n = list.filter((p) => p.f === f).length;
     if (!n) return null;
-    return geos[f].map(({pos, nor, rig, idx}, lod) => {
+    return figureOf(f).map(({pos, nor, rig, idx}, lod) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
@@ -240,14 +295,26 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
     p.walk = f * p.L / STRIDE * TAU;
     p.amp = Math.min(soft(s / 0.5), 1 - soft((s - p.leg + 0.35) / 0.5));
   };
-  let lightAt = -1e9;
+  let lightAt = -1e9, lastT = 0;
+  const crowd = {root, alarm: null};
+  crowds.push(crowd);
+  /** A shot near: who stands ducks after a moment, who walks runs on. */
+  function fear(p, dt) {
+    const a = crowd.alarm, d = a ? Math.hypot(a.x - p.x, a.z - p.z) : 1e9;
+    p.wait = d < 60 && a.left > 0 ? (p.wait ?? 0.15 + d * 0.006 + 0.35 * hash(p.ph)) - dt : null;
+    const on = p.wait != null && p.wait <= 0;
+    if (p.way) { if (on) p.at += 1.5 * dt / p.leg; p.run = on; } else p.duck = Math.max(0, Math.min(1, (p.duck ?? 0) + (on ? 4.5 : -1.2) * dt));
+  }
   function update(t, eye) {
+    const dt = Math.max(0, Math.min(0.1, t - lastT));
+    lastT = t;
     time.value = t % 10_000;
     const fresh = t - lightAt > 0.12 || t < lightAt;
     if (fresh) lightAt = t;
     for (const s of sets) if (s) for (const l of s) l.mesh.count = 0;
     let n = 0;
     for (const p of list) {
+      if (crowd.alarm || p.duck > 0) fear(p, dt);
       if (p.way) step(p, t);
       const D = eye ? Math.hypot(eye[0] - p.x, eye[1] - y - 1, eye[2] - p.z) : 0;
       if (D > FAR) continue;
@@ -256,7 +323,9 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
       m4.compose(pv.set(p.x, 0, p.z), q.setFromAxisAngle(up, p.yaw), sv.set(p.k, p.k, p.k));
       mesh.setMatrixAt(j, m4);
       at.iPal.setXYZW(j, ...p.pal);
-      at.iPose.setXYZW(j, p.pose, p.way ? p.walk : p.ph, p.accent, p.amp);
+      // Who sits bends over the knees on the seat, who stands goes down on the heels.
+      if (p.duck > 0) at.iPose.setXYZW(j, 8, p.ph, p.accent, p.pose === 3 ? 0.74 : p.duck * p.duck * (3 - 2 * p.duck));
+      else at.iPose.setXYZW(j, p.pose, p.way ? p.walk : p.ph, p.accent, p.run ? p.amp * 1.35 : p.amp);
       at.iL0.setXYZW(j, l.c[0], l.c[1], l.c[2], l.sun);
       at.iL1.setXYZ(j, l.d[0], l.d[1], l.d[2]);
       const sit = p.pose === 3;
