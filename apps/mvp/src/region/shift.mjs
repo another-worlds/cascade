@@ -17,8 +17,8 @@ export function createShift(R) {
     {id: 'pump-coupling', label: 'Насос: порвана муфта', stage: 'pump_coupling'},
   ].map((j) => ({...j, group: 'stories', scenario: 'story_shift', at: {place: 'icework', x: -32.2, z: -14.85, look: [-32.2, 1.5, -16.2]}}));
   jumps.push(
-    {id: 'sorter', label: 'Перевал: пост сортировки, смена взята', group: 'stories', scenario: 'story_shift', stage: 'sorter', at: {place: 'hub', x: 3.1, z: -29.75, look: [3.6, 1.1, -33.2]}},
-    {id: 'sorter-work', label: 'Перевал: смена идёт', group: 'stories', scenario: 'story_shift', stage: 'sorter_work', at: {place: 'hub', x: 3.1, z: -29.75, look: [3.6, 1.1, -33.2]}},
+    {id: 'sorter', label: 'Перевал: пост сортировки, смена взята', group: 'stories', scenario: 'story_shift', stage: 'sorter', at: {place: 'hub', x: 3.1, z: -29.7, look: [3.75, 1.45, -31.4]}},
+    {id: 'sorter-work', label: 'Перевал: смена идёт', group: 'stories', scenario: 'story_shift', stage: 'sorter_work', at: {place: 'hub', x: 3.1, z: -29.7, look: [3.75, 1.45, -31.4]}},
     {id: 'sorter-done', label: 'Перевал: норма сделана, расчёт', group: 'stories', scenario: 'story_shift', stage: 'sorter_done', at: {place: 'hub', terminal: 'hub_jobs'}},
     {id: 'sorter-prize', label: 'Перевал: посылка без ярлыка на столе возврата', group: 'stories', scenario: 'story_shift', stage: 'prize', at: {place: 'hub', x: -0.7, z: -27.8, look: [-1.0, 0.95, -29.1]}},
   );

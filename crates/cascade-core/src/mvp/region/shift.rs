@@ -1896,7 +1896,7 @@ impl World {
             };
             let busy =
                 self.region.shift.line.parcels.iter().any(|p| {
-                    p.at == at && (p.s - s).abs() < if at == At::In { d.gap } else { 0.7 }
+                    p.at == at && (p.s - s).abs() < 0.68
                 });
             if busy {
                 return Err("здесь уже лежит посылка".into());
