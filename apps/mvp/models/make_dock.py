@@ -232,7 +232,7 @@ def sort(k):
         k.lamp((x, 3.4, z), 0xffc98a, 10, 8)
     k.portal('z', -61.6, -2.8, 2.8, 3.4, .6, strip='amber')
     k.portal('z', -79.5, 4.4, 9, 3.2, .6, strip='warm')
-    k.sign(w['-z'], 6.7, 3.62, -.36, 3.4, .5, 'ЖИЛОЙ РЯД', 'house')
+    k.sign(w['-z'], 6.7, 3.62, -.5, 3.4, .5, 'ЖИЛОЙ РЯД', 'house')
     k.sign(w['-x'], -70.7, 3.2, -.03, 2.8, .52, 'ЦЕХ · РЕМОНТ', 'shop')
     # The line under the roof: a rail across the hall, hatches with curtains at both ends.
     for z in (-64.05, -62.85):

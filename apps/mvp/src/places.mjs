@@ -15,6 +15,7 @@ import {buildOutpostExtras} from './outpost.mjs';
 import {buildLorville, buildWalk, lvLamp} from './lorville.mjs';
 import {buildDock} from './dock.mjs';
 import {buildMasses} from './masses.mjs';
+import {model} from './models.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const R_P = 1_000_000;
@@ -699,7 +700,7 @@ export function buildPlace(placeId, data) {
       const side = [f[2], -f[0]];
       const extF = (Math.abs(f[0]) > 0.5 ? pw : pd) / 2, extS = (Math.abs(f[0]) > 0.5 ? pd : pw) / 2;
       const cpos = [t.pos[0] + f[0] * (extF + 0.7) + side[0] * (extS - 0.4), y, t.pos[2] + f[2] * (extF + 0.7) + side[1] * (extS - 0.4)];
-      const screen = consoleAt(detail, detailBatch, t, [cpos[0], y + 1.25, cpos[2]], yaw, false);
+      const screen = consoleAt(detail, t, [cpos[0], y + 1.25, cpos[2]], yaw, false);
       colliders.push({type: 'box', min: [cpos[0] - 0.35, y, cpos[2] - 0.35], max: [cpos[0] + 0.35, y + 1.2, cpos[2] + 0.35], id: t.id + '_post'});
       const kiosk = kioskAt(detail, colliders, t, {pos: [cpos[0], y + 1.25, cpos[2]], floor: y, f, onWall: false});
       kiosks.push(kiosk);
@@ -709,7 +710,7 @@ export function buildPlace(placeId, data) {
     // Wall-mounted if a solid stands right behind the screen.
     const behind = [t.pos[0] - f[0] * 0.45, t.pos[1], t.pos[2] - f[2] * 0.45];
     const onWall = (place.solids ?? []).some((s) => behind.every((v, i) => v >= s.min[i] - 0.01 && v <= s.max[i] + 0.01));
-    const screen = consoleAt(detail, detailBatch, t, t.pos, yaw, onWall);
+    const screen = consoleAt(detail, t, t.pos, yaw, onWall);
     if (!onWall) {
       const p = [t.pos[0] - f[0] * 0.25, t.pos[2] - f[2] * 0.25];
       colliders.push({type: 'box', min: [p[0] - 0.4, t.pos[1] - 1.3, p[1] - 0.4], max: [p[0] + 0.4, t.pos[1] - 0.1, p[1] + 0.4], id: t.id + '_console'});
@@ -830,7 +831,7 @@ export function buildPlace(placeId, data) {
     if (cameraLocal) {
       let best = null, bd = 30;
       for (const k of kiosks) { const d = Math.hypot(k.light[0] - cameraLocal[0], k.light[1] - cameraLocal[1], k.light[2] - cameraLocal[2]); if (d < bd) { bd = d; best = k; } }
-      if (best) { kioskLight.position.set(...best.light); kioskLight.intensity = 7; } else kioskLight.intensity = 0;
+      if (best) { kioskLight.position.set(...best.light); kioskLight.intensity = 3.2; } else kioskLight.intensity = 0;
     }
     if (cameraLocal) {
       const d = Math.hypot(cameraLocal[0], cameraLocal[1], cameraLocal[2]);
@@ -924,6 +925,12 @@ function waysignTarget(group, d, w, h) {
 
 // ---------- kiosks: terminals you find from across a hall (Alex, 2026-12-22) ----------
 
+/** A part of the items' file at a point of its holder; the accent in the kind's colour, the lamp glowing. */
+function itemPart(name, kind) {
+  const {parts} = model('items', {accent: glow('accent:' + kind, kind === 'cargo' ? C.yellow : C.orange, 1.3), lamp: glow('kiosk-lamp', C.lampCold, 2.6)});
+  return parts[name];
+}
+
 /** Kiosk height, m; the name on its sign: letters of SIGN_EM m (18.6 px at 25 m on a 1080-line frame at 75°). */
 export const KIOSK_H = 2.2;
 export const SIGN_EM = 0.66;
@@ -958,10 +965,10 @@ function headerSign(kind) {
 }
 
 /**
- * A kiosk round a terminal's screen: a graphite housing 2.2 m tall behind the
- * screen (on a wall it stands against the wall), glowing side strips in the
- * accent colour, a lamp hood over the screen with a lit underside, and the
- * lit name sign with the kind's pictogram on top. `boardTop`: the terminal
+ * A kiosk round a terminal's screen (models/make_items.py): a cabinet 2.2 m
+ * tall behind the screen (on a wall it stands against the wall), light lines
+ * in the accent colour in its side posts, a hood with a lamp over the screen,
+ * and the lit name sign with the kind's pictogram on top. `boardTop`: the terminal
  * stands at a big board kiosk already; the sign goes on its roof. Returns
  * {light (the lamp's point, place frame), sign: {center, w, h, facing}}.
  */
@@ -971,20 +978,14 @@ function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = null}) 
   holder.position.set(pos[0], floor, pos[2]);
   holder.rotation.y = yaw;
   holder.name = `kiosk:${t.id}`;
-  const accent = glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3);
   const graphite = std('graphite', C.graphite, 0.45, 0.4);
-  const warm = std('warm', C.warm, 0.35, 0.8);
   // Local frame: +z toward the reader, the screen at (0, pos.y − floor, 0).
   const back = onWall ? -0.5 : -0.62, front = onWall ? -0.045 : -0.27;
   const box = (mat, c, sz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...sz), mat); m.position.set(...c); holder.add(m); return m; };
   const local = [];
   if (boardTop == null) {
-    box(graphite, [0, KIOSK_H / 2, (front + back) / 2], [1.1, KIOSK_H, front - back]);
+    holder.add(itemPart(onWall ? 'kiosk_wall' : 'kiosk', t.kind));
     local.push([[-0.55, 0, back], [0.55, KIOSK_H, front]]);
-    for (const sx of [-1, 1]) box(accent, [sx * 0.565, KIOSK_H / 2 + 0.05, front - 0.02], [0.03, KIOSK_H - 0.4, 0.04]);
-    // The hood over the screen, its underside a lamp.
-    box(warm, [0, KIOSK_H + 0.04, front + 0.14 - 0.1], [1.22, 0.08, 0.38]);
-    box(glow('kiosk-lamp', C.lampCold, 2.6), [0, KIOSK_H - 0.005, front + 0.1], [1.0, 0.015, 0.2]);
   }
   const sign = headerSign(t.kind);
   const base = boardTop != null ? boardTop - floor + 0.1 : KIOSK_H + 0.14;
@@ -1005,44 +1006,26 @@ function kioskAt(group, colliders, t, {pos, floor, f, onWall, boardTop = null}) 
     const ps = [toPlace(a), toPlace([b[0], a[1], a[2]]), toPlace([a[0], a[1], b[2]]), toPlace(b)];
     colliders.push({type: 'box', min: [Math.min(...ps.map((p) => p[0])), floor, Math.min(...ps.map((p) => p[2]))], max: [Math.max(...ps.map((p) => p[0])), floor + KIOSK_H, Math.max(...ps.map((p) => p[2]))], id: t.id + '_kiosk'});
   }
-  const light = toPlace([0, boardTop != null ? base + sh + 0.3 : KIOSK_H - 0.25, front + 0.95]);
+  const light = toPlace([0, boardTop != null ? base + sh + 0.3 : KIOSK_H - 0.2, front + 0.6]);
   return {light, sign: {center: toPlace([0, base + sh / 2, front]), w: sw, h: sh, em: SIGN_EM, facing: f.slice(), name: sign.name}};
 }
 
-/** A console: a slim graphite pedestal with a tilted screen, or a framed screen on a wall. Returns the screen's anchor. */
-function consoleAt(group, batch, t, pos, yaw, onWall) {
+/** A terminal's screen in its housing with a shelf of keys, tilted on a free post, upright on a wall. Returns the screen's anchor. */
+function consoleAt(group, t, pos, yaw, onWall) {
   const tex = screenTexture(t);
   const sw = 0.6, sh = 0.375;
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({map: tex, toneMapped: false}));
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.08, sh + 0.08, 0.06), std('graphite', C.graphite, 0.45, 0.4));
   const holder = new THREE.Group();
   holder.position.set(...pos);
   holder.rotation.y = yaw;
   const tilt = onWall ? 0 : -0.3;
   const head = new THREE.Group();
   head.rotation.x = tilt;
-  head.add(frame);
+  head.add(itemPart(onWall ? 'head_wall' : 'head', t.kind));
   scr.position.z = 0.032;
   head.add(scr);
   holder.add(head);
-  if (!onWall) {
-    // Pedestal from the floor to the screen.
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.34, pos[1] - (pos[1] - 1.3), 0.26), std('graphite', C.graphite, 0.45, 0.4));
-    ped.position.set(0, -0.68, -0.12);
-    holder.add(ped);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), std('warm', C.warm, 0.35, 0.8));
-    foot.position.set(0, -1.27, -0.1);
-    holder.add(foot);
-    const accent = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.025, 0.02), glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3));
-    accent.position.set(0, -sh / 2 - 0.06, 0.03);
-    head.add(accent);
-  } else {
-    const accent = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.08, 0.025, 0.03), glow('accent:' + t.kind, t.kind === 'cargo' ? C.yellow : C.orange, 1.3));
-    accent.position.set(0, -sh / 2 - 0.07, 0.02);
-    head.add(accent);
-  }
   group.add(holder);
-  void batch;
   const n = [Math.sin(yaw) * Math.cos(tilt), -Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)];
   return {center: [pos[0] + n[0] * 0.035, pos[1] + n[1] * 0.035, pos[2] + n[2] * 0.035], normal: n, size: [sw, sh]};
 }
@@ -1494,8 +1477,8 @@ function mergeStatic(root, name) {
     if (Array.isArray(m) || m.map || m.transparent || m.isShaderMaterial || !o.geometry.index) return;
     for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.keep) return;
     const attrs = Object.keys(o.geometry.attributes).sort().join(',');
-    if (attrs !== 'normal,position,uv') return;
-    const key = m.uuid;
+    if (attrs !== 'normal,position,uv' && attrs !== 'color,normal,position') return;
+    const key = m.uuid + attrs;
     if (!sets.has(key)) sets.set(key, {mat: m, geos: []});
     const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     sets.get(key).geos.push(g);

@@ -8,10 +8,11 @@ import {createBody as createTerrain, createAtmosphere, createClouds, createStars
 import {createBelt} from '../belt.mjs';
 import {buildPlace, setDusk} from '../places.mjs';
 import {buildShip} from '../ship.mjs';
-import {R_P, MOON_C, R_M} from './frames.mjs';
+import {R_P, MOON_C, R_M, MODE} from './frames.mjs';
 import {dist, norm} from './math.mjs';
 import {createShadows} from './shadows.mjs';
 import {createLightPool} from './lights.mjs';
+import {shipContact} from './contact.mjs';
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
 
@@ -96,6 +97,7 @@ export function createView(world, places, opts = {}) {
   // ---- the ship
   const ship = buildShip();
   scene.add(ship.group);
+  const contact = shipContact(ship);
 
   // Every lamp of the places and the ship shines through a fixed set of lights (lights.mjs).
   const lamps = createLightPool(scene);
@@ -138,6 +140,7 @@ export function createView(world, places, opts = {}) {
       if (c.userData.lodFar === undefined) c.userData.lodFar = /^(mfd-|buttons-|hint-panel$|cell-lamps$)/.test(c.name) ? 80 : 0;
       if (c.userData.lodFar) c.visible = shipD < c.userData.lodFar;
     }
+    contact.set(shipPose.mode === MODE.landed);
     ship.group.quaternion.copy(tq(shipPose.q));
     // Light: the sun's colour where the eyes are, the sky's fill by daylight.
     const T = atmo.sunTransmittanceAt(cameraWorld);
