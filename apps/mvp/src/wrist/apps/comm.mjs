@@ -72,6 +72,7 @@ export function createCommApp(X) {
         if (e.task) X.button(ui, {id: 'comm:task', x: x + 28, y: by, w: w - 56, h: 56, text: 'К заданию', icon: 'tasks', onPress: () => X.go('tasks', {id: e.task})});
       });
     },
+    leadTo() { const l = shown(); return m.resolve((l.find((q) => q.key === sel) ?? l[0])?.at); },
     sig: () => `${filter}|${sel}|${m.feed.length}|${Math.floor(m.t / 5)}`,
   };
 }

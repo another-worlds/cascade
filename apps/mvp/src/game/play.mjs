@@ -79,7 +79,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (g.anim) return g.anim.eye;
     if (g.seated) return g.sway ? add(EYE, g.sway.p) : EYE.slice(); // the head gives way to the acceleration (cockpit/controls.mjs)
     if (g.pose) return g.pose.eye;
-    return eyeOf(body);
+    const e = eyeOf(body);
+    return g.lean ? add(e, g.lean) : e; // the body gives a little after the hand (region/hands.mjs)
   }
   /** Eyes and look in the system frame. */
   function eyeWorld() { return g.frame.toSys(eyeLocal()); }
@@ -375,7 +376,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (g.anim) stepAnim(dt);
     else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
     else if (!g.seated) {
-      const intent = ext.walk ?? (g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
+      // `g.lead`: somebody leads the person by the arm (region/law); the eyes stay free.
+      const intent = g.lead ?? (ext.walk ? {crouch: !!g.crouch, ...ext.walk} : g.menuOpen ? {crouch: !!g.crouch} : walkIntent());
       if (g.crouch && (intent.jump || intent.run)) g.crouch = false;
       const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
       const p0 = body.pos.slice();

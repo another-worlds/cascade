@@ -21,6 +21,7 @@ mod tests;
 
 use super::super::World;
 use super::super::economy::Res;
+use super::super::fight::{CARBINE_DMG, CARBINE_RANGE, SHOT_HEARD};
 use super::super::math::{V3, cross, dist, len, mad, norm, sub};
 use super::super::noise::{hash3, unit};
 use super::person::{TLoc, Thing, in_box};
@@ -320,12 +321,12 @@ impl World {
         Gun {
             kind: kind.into(),
             thing: t.map(|t| t.id.clone()).unwrap_or_default(),
-            range: f("range", 40.0),
+            range: f("range", CARBINE_RANGE),
             every: f("every", 0.4),
             cost: f("cost", 3.0) as i64,
             battery: f("battery", 36.0).floor() as i64,
-            damage: f("damage", 25.0).floor() as i64,
-            heard: f("heard", 45.0),
+            damage: f("damage", CARBINE_DMG as f64).floor() as i64,
+            heard: f("heard", SHOT_HEARD),
             reload: f("reload", 1.6),
             spread: f("spread", 1.6),
             draw: f("draw", 0.35),
@@ -500,6 +501,7 @@ impl World {
             "forge_open" => self.a_forge_open(a),
             "forge_strip" => self.a_forge_strip(a),
             "forge_insert" => self.a_forge_insert(a),
+            "forge_spare" => self.a_forge_spare(a),
             "forge_fit" => self.a_forge_fit(a),
             "forge_unfit" => self.a_forge_unfit(a),
             "forge_stand" => self.a_forge_stand(a),
@@ -693,19 +695,45 @@ impl World {
         id
     }
 
-    /// `forge_buy {good}`: one piece from the shelf by the machine.
+    /// The works give the material of their own job: what the machine still
+    /// waits for, less what is already in the hands.
+    fn forge_free(&self, good: &str) -> bool {
+        let Some(o) = self.region.forge.order.as_ref().filter(|o| o.job.is_some()) else {
+            return false;
+        };
+        let inhand: i64 = self
+            .region
+            .person
+            .things
+            .iter()
+            .filter(|t| t.carried() && t.kind == "ingot" && t.good.as_deref() == Some(good))
+            .map(Thing::g)
+            .sum();
+        o.phase == "load"
+            && o.need
+                .iter()
+                .any(|n| n.good == good && n.have + inhand < n.g)
+    }
+
+    /// `forge_buy {good}`: one piece from the shelf by the machine; free for
+    /// the works' own job.
     fn a_forge_buy(&mut self, a: &Value) -> Res<Value> {
         self.at_bench(a)?;
         let d = self.fdata();
         let good = a["good"].as_str().ok_or("нет good")?;
         let s = d.stock.get(good).ok_or("этого на полке нет")?;
-        let price = self.forge_piece_price(good);
+        let price = match self.forge_free(good) {
+            true => 0,
+            false => self.forge_piece_price(good),
+        };
         let have = *self.econ.accounts.get("player").unwrap_or(&0);
         if have < price {
             return Err(format!("это стоит {price} кр, у вас {have} кр"));
         }
         self.forge_out(good, s.g, "полка верстака")?;
-        self.pay_node(&d.node, price, &s.name.to_lowercase())?;
+        if price > 0 {
+            self.pay_node(&d.node, price, &s.name.to_lowercase())?;
+        }
         let id = self.forge_ingot(good, s.g, SHOP_Q, false, "");
         Ok(json!({"thing": id, "price": price}))
     }
@@ -1295,6 +1323,68 @@ impl World {
         Ok(json!({"slot": def.slot}))
     }
 
+    /// What a part of plain quality costs from the works' shelf: the good it
+    /// is made of, its grams, credits.
+    fn forge_spare_price(&self, id: &str) -> Option<(String, i64, i64)> {
+        let d = &self.region.forge.data;
+        let p = d.parts.get(id)?;
+        if let Some(r) = &p.ready {
+            return Some((r.good.clone(), r.g, self.forge_price(&r.good, r.price)));
+        }
+        let m = p.make.as_ref()?;
+        let piece = d.stock.get(&m.good).map_or(6000, |s| s.g).max(1);
+        // The material and the machine's hour.
+        let price = (self.forge_piece_price(&m.good) * m.g * 3 / 2 + piece / 2) / piece;
+        Some((m.good.clone(), p.g, price.max(1)))
+    }
+
+    /// `forge_spare {part}`: a ready part down the chute for a free slot of
+    /// the opened weapon.
+    fn a_forge_spare(&mut self, a: &Value) -> Res<Value> {
+        self.at_bench(a)?;
+        let d = self.fdata();
+        let id = a["part"].as_str().ok_or("нет part")?.to_string();
+        let def = d.parts.get(&id).ok_or("такого узла нет")?.clone();
+        let o = self
+            .region
+            .forge
+            .order
+            .clone()
+            .filter(|o| o.kind == "service" && o.phase == "build")
+            .ok_or("сначала положите оружие в ложемент")?;
+        let fits = d.weapons.get(&o.recipe).is_some_and(|w| {
+            w.slots
+                .iter()
+                .any(|s| s.slot == def.slot && s.opts.contains(&id))
+        });
+        if !fits {
+            return Err("эта деталь сюда не встаёт".into());
+        }
+        if o.parts.iter().any(|p| p.slot == def.slot) {
+            return Err("место занято: сначала снимите старый узел".into());
+        }
+        let (good, g, price) = self.forge_spare_price(&id).ok_or("такой детали нет")?;
+        let have = *self.econ.accounts.get("player").unwrap_or(&0);
+        if have < price {
+            return Err(format!("узел стоит {price} кр, у вас {have} кр"));
+        }
+        self.forge_out(&good, g, "узел с полки")?;
+        self.pay_node(&d.node, price, &def.name.to_lowercase())?;
+        self.order_mut()?.parts.push(Part {
+            id: id.clone(),
+            slot: def.slot.clone(),
+            state: "tray".into(),
+            q: SHOP_Q,
+            fix: def.fix.len(),
+            ..Part::default()
+        });
+        self.fact(
+            "forge_insert",
+            json!({"slot": def.slot, "part": id, "paid": price}),
+        );
+        Ok(json!({"slot": def.slot, "paid": price}))
+    }
+
     // ----- what is fitted -----
 
     /// Who a module is fitted to, when it is within reach: `suit`, `ship`,
@@ -1584,6 +1674,23 @@ impl World {
         Ok(json!({}))
     }
 
+    /// A shot that leaves and ends inside a shooting range troubles nobody:
+    /// no alarm, no crime.
+    pub(crate) fn forge_at_range(&self, from: V3, to: V3) -> bool {
+        let Some(pl) = self.places.get(&self.region.forge.data.place) else {
+            return false;
+        };
+        if dist(pl.frame.origin, from) > pl.radius + 60.0 {
+            return false;
+        }
+        let (a, b) = (pl.frame.to_local(from), pl.frame.to_local(to));
+        // The bullet wall is the zone's edge: a point behind its face is in.
+        let b = mad(b, norm(sub(a, b)), 0.6);
+        pl.zones
+            .iter()
+            .any(|z| z["kind"].as_str() == Some("range") && in_box(z, a) && in_box(z, b))
+    }
+
     /// The player's shots inside the range's zone meet the target.
     fn forge_shots(&mut self) {
         let from = std::mem::replace(&mut self.region.forge.seen, self.facts.len());
@@ -1760,7 +1867,8 @@ impl World {
             .map(|g| {
                 (
                     g.clone(),
-                    json!({"price": self.forge_piece_price(g), "units": self.net_stock(&d.node, g)}),
+                    json!({"price": self.forge_piece_price(g), "units": self.net_stock(&d.node, g),
+                           "free": self.forge_free(g)}),
                 )
             })
             .collect::<serde_json::Map<_, _>>()
@@ -1775,12 +1883,30 @@ impl World {
             })
             .collect::<serde_json::Map<_, _>>()
             .into();
+        // Any part for an opened weapon.
+        let spares: Value = if f.order.as_ref().is_some_and(|o| o.kind == "service") {
+            d.parts
+                .keys()
+                .filter_map(|id| Some((id.clone(), json!(self.forge_spare_price(id)?.2))))
+                .collect::<serde_json::Map<_, _>>()
+                .into()
+        } else {
+            Value::Null
+        };
         let result = f
             .order
             .as_ref()
             .and_then(|o| o.thing.as_ref())
             .and_then(|id| self.region.person.get(id))
             .map_or(Value::Null, |t| self.forge_card(t));
+        // What stands on the test stand, with its passport.
+        let stand = f.stand.as_ref().map(|s| {
+            let mut v = json!(s);
+            if let Some(t) = self.region.person.get(&s.thing) {
+                v["card"] = self.forge_card(t);
+            }
+            v
+        });
         let mut fitted: Vec<Value> = Vec::new();
         let mut items: Vec<Value> = Vec::new();
         for t in &self.region.person.things {
@@ -1798,8 +1924,8 @@ impl World {
         json!({
             "t": self.t,
             "bench": {"order": f.order, "stock": stock, "prices": prices,
-                      "arm_fee": d.arm.fee, "result": result},
-            "stand": f.stand, "range": f.range, "fitted": fitted,
+                      "arm_fee": d.arm.fee, "result": result, "spares": spares},
+            "stand": stand, "range": f.range, "fitted": fitted,
             "gun": self.forge_gun("carbine"), "pistol": self.forge_gun("pistol"),
             "pistol_battery": f.pistol,
             "gun_parts": self.forge_gun_thing("carbine").and_then(|t| t.module.as_ref()).map(|m| m["parts"].clone()),
@@ -1820,7 +1946,7 @@ impl World {
     // ----- the debugger -----
 
     pub(crate) fn forge_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
-        if scenario != "story_forge" || !STAGES[1..].contains(&stage) {
+        if scenario != "story_forge" || !STAGES.contains(&stage) {
             return None;
         }
         // A start begins with a free bench, whatever was tried before it.
@@ -1832,6 +1958,19 @@ impl World {
                 && !matches!(&t.loc, TLoc::Spot { place, .. } if *place == self.region.forge.data.place)
         });
         match stage {
+            // Before the camp's board: the story is there to be taken.
+            "start" => {
+                if let Some(i) = self.region.story.index("forge") {
+                    self.region.story.runs[i] = super::story::Run {
+                        status: "open".into(),
+                        ..Default::default()
+                    };
+                    if self.region.story.active == Some(i) {
+                        self.region.story.active = None;
+                    }
+                }
+                return Some(Ok(json!({"place": "camp", "terminal": "camp_jobs"})));
+            }
             "make" => {
                 self.forge_story(5);
                 self.forge_give(2);

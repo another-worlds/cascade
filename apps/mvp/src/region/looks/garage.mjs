@@ -8,7 +8,7 @@ import {wheel} from './garrison.mjs';
 const ORANGE = ['paint', {}];
 export function garage(B, P) {
   const S = Object.fromEntries(P.spots.map((s) => [s.id, s])), Q = Object.fromEntries(P.solids.map((s) => [s.id, s]));
-  const SHELL = ['ribs', {color: [.36, .35, .32]}], INNER = ['wall', {color: [.55, .20, .05]}], PALE = ['pale', {color: [.60, .57, .50]}], DARK = 'graphite';
+  const SHELL = ['ribs', {color: [.36, .35, .32]}], INNER = ['wall', {color: [.55, .20, .05]}], PALE = ['pale', {color: [.50, .47, .41]}], DARK = 'graphite';
   B.haze = [0.12, 0.10, 0.07, 0.005]; B.low = [0.085, 0.08, 0.072]; B.sky = [0.028, 0.03, 0.036];
 
   // ----- the box: three walls, a roof on columns
@@ -49,7 +49,7 @@ export function garage(B, P) {
   B.box(['plate', {color: [.27, .265, .25], pattern: 'paint', rough: 0.36}], [-14.4, -0.05, -9], [14.4, 0.028, 9], {cut: 0, grid: 0.6, skip: 'y'}); B.box(['concrete', {tint: 0.95}], [-15, -0.05, 9], [15, 0.026, 13.5], {cut: 0.02, grid: 1.2, skip: 'y'});
   for (const x of [-11.6, -6.6, -1.8, 3.2, 7.8]) B.box('yellow', [x - 0.06, 0.028, -6.4], [x + 0.06, 0.033, 6.6], {cut: 0, grid: 1.2}); B.box('hazard', [-14.4, 0.028, 8.4], [14.4, 0.034, 8.8], {cut: 0, grid: 1.2});
   [['1', -9.1], ['2', 0.6], ['3', 5.5]].forEach(([n, x]) => B.label(n, [x, 0.032, 5.2], {yaw: 0, pitch: -90}, 1.6, 1.6, {fg: '#e2a63a', bg: null, weight: 900, size: 0.95, rough: 0.7}));
-  for (const x of [-10.4, -5.2, 0, 5.2, 10.4]) for (const z of [-6.2, -1.6, 3.2]) { B.box(DARK, [x - 1.35, 6.04, z - 0.14], [x + 1.35, 6.12, z + 0.14], {cut: 0.02, grid: 9}); B.lamp('cold', [x - 1.3, 6.02, z - 0.1], [x + 1.3, 6.042, z + 0.1], {power: 120, cut: 0}); for (const k of [-1, 1]) B.tube('steel', [x + k, 6.12, z], [x + k, 6.4, z], 0.008, {n: 4}); }
+  for (const x of [-10.4, -5.2, 0, 5.2, 10.4]) for (const z of [-6.2, -1.6, 3.2]) { B.box(DARK, [x - 1.35, 6.04, z - 0.14], [x + 1.35, 6.12, z + 0.14], {cut: 0.02, grid: 9}); B.lamp('cold', [x - 1.3, 6.02, z - 0.1], [x + 1.3, 6.042, z + 0.1], {power: 92, cut: 0}); for (const k of [-1, 1]) B.tube('steel', [x + k, 6.12, z], [x + k, 6.4, z], 0.008, {n: 4}); }
   B.box('yellow', [-14.2, 5.5, -3.1], [14.2, 5.86, -2.86], {cut: 0.03, grid: 1.4}); B.box(DARK, [-5.6, 5.2, -3.3], [-4.6, 5.9, -2.66], {cut: 0.04}); B.tube('steel', [-5.1, 5.2, -2.98], [-5.1, 3.7, -2.98], 0.012, {n: 5}); B.box(['orange', {}], [-5.24, 3.45, -3.08], [-4.96, 3.72, -2.88], {cut: 0.03}); B.sweep('steel', [[-5.1, 3.45, -2.98], [-5.1, 3.3, -2.98], [-5.0, 3.18, -2.98], [-4.92, 3.28, -2.98]], 0.024, {n: 7, bend: 0.1});
   B.label('5 Т', [2.4, 5.68, -2.855], [0, 0, 1], 0.9, 0.3, {fg: '#1c1a16', bg: null, weight: 900});
   // Reels of hose from the ceiling, fans in the back wall that turn.
@@ -80,7 +80,7 @@ export function garage(B, P) {
   B.fills.push({min: [-14.5, 0, -9.05], max: [14.5, 6.45, 7], c: [0.13, 0.125, 0.115]});
   for (const [x, z] of [[-9.8, -1.6], [0, -1.6], [6, -1.6], [12.6, -4], [12.9, 0.4], [-5.6, -4.4], [-10, 5], [5, 5]]) B.probe('in', [x, 1.2, z], z > 0 ? 1 : 0); for (const [x, z] of [[0, 14], [-8, 20], [8, 20], [0, 28]]) B.probe('out', [x, 1.2, z], 1);
   B.light([-5, 5.6, 0], COLD, 60, 16); B.light([5, 5.6, 0], COLD, 60, 16); B.light([12.8, 2.6, -4.4], WARM, 14, 8); B.light([W[0], W[1], W[2] + 2], AMBER, 20, 14);
-  B.walks = [{a: [-12, 10.4], b: [8, 10.4], n: 1, v: 1.0, figure: 'docker'}];
+  B.walks = [{a: [-12, 10.4], b: [8, 10.4], n: 1, v: 1.0, figure: 'docker', suit: true}];
   B.farHalos = true;
   void dock; void bay; void strip; void pendant; void rack; void clutter; void ORANGE;
 }

@@ -6,7 +6,8 @@
 // the moment of the touch it is really there.
 import * as THREE from 'three';
 import {buildArm, FINGERS, THUMB, UPPER, FORE} from './model.mjs';
-import {thingHandles, thingSize} from '../things.mjs';
+import {thingSize, thingHandles} from '../things.mjs';
+import {touchOf} from './touch.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -63,6 +64,8 @@ export const POSES = {
   press: pose([[6, 8, 5], [62, 78, 40], [68, 82, 42], [72, 82, 42]], [[-0.34, -0.72, -0.60], [0.06, -0.60, -0.80], [0.42, -0.42, -0.80]], 0.85),
   pinch: pose([[44, 42, 22], [48, 46, 24], [44, 50, 26], [42, 52, 28]], [[-0.36, -0.72, -0.60], [-0.12, -0.56, -0.82], [0.08, -0.30, -0.95]], 0.95),
   fist: wrap(0.0125),
+  /** At the side of a box: the fingers under its lower edge, the thumb over the wall. */
+  box: pose([[26, 20, 12], [27, 20, 12], [28, 21, 12], [30, 22, 13]], [[-0.80, -0.30, -0.52], [-0.35, -0.80, -0.48], [0, -0.90, -0.42]], 0.7),
 };
 const WRAPS = new Map();
 export const grip = (R, tight = 0) => { const k = `${Math.round(R * 2000)}:${tight}`; if (!WRAPS.has(k)) WRAPS.set(k, wrap(R, tight)); return WRAPS.get(k); };
@@ -79,19 +82,19 @@ const ON_PALM = new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, -1, 0), V(0, 0, 
  * open hand, `p` the point over the palm. 'two': both hands under its sides.
  */
 const HOLD = {
-  bottle: {type: 'grip', R: 0.0345, p: [0, 0.088, 0], mouth: [0, 0.205, 0]},
+  bottle: {type: 'grip', R: 0.0345, p: [0, 0.088, 0], mouth: [0, 0.226, 0]},
   canteen: {type: 'grip', R: 0.047, p: [0.012, 0.086, 0], r: [0, 0.5, 0], mouth: [0, 0.236, 0], pour: 0.236},
   cup: {type: 'grip', R: 0.0105, p: [0.0665, 0.054, 0], r: [0, 0.35, 0], mouth: [-0.040, 0.094, 0]},
   air: {type: 'grip', R: 0.052, p: [0, 0.12, 0]},
   medpen: {type: 'grip', R: 0.0135, p: [0.012, 0.0135, 0], r: [0, 0, -Math.PI / 2]},
   battery: {type: 'grip', R: 0.028, p: [0.0, 0.019, 0], r: [0, 0, -Math.PI / 2]},
-  carbine: {type: 'grip', R: 0.022, p: [0.18, 0.026, 0.05], r: [Math.PI / 2, 0, Math.PI / 2]},
-  pistol: {type: 'grip', R: 0.021, p: [0.062, 0.0145, 0.045], r: [-Math.PI / 2, 0, -Math.PI / 2]},
-  drill: {type: 'grip', R: 0.0145, p: [0.18, 0.066, 0], r: [0, -Math.PI / 2, 0]},
-  tester: {type: 'palm', p: [0, 0, 0.012], yaw: 0},
+  carbine: {type: 'grip', R: 0.022, p: [0.18, 0.026, 0.05], b: [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], tool: true},
+  pistol: {type: 'grip', R: 0.021, p: [0.062, 0.0145, 0.045], b: [V(0, 0, 1), V(-1, 0, 0), V(0, -1, 0)], tool: true},
+  drill: {type: 'grip', R: 0.0145, p: [0.18, 0.066, 0], r: [0, -Math.PI / 2, 0], tool: true},
+  tester: {type: 'palm', p: [0, 0, 0.012], yaw: 0.45},
   wrench: {type: 'grip', R: 0.0155, p: [0.085, 0.013, 0], r: [0, 0.4, -Math.PI / 2]},
-  ration: {type: 'palm', p: [0, 0, 0]}, chunk: {type: 'palm', p: [0, 0.004, 0], drop: 0.012}, ingot: {type: 'palm', p: [0, 0, 0], yaw: 1.15}, part: {type: 'palm', p: [0, 0, 0]},
-  keycard: {type: 'palm', p: [0, 0, 0], drop: 0.006}, chip: {type: 'palm', p: [0, 0, 0], drop: 0.004},
+  ration: {type: 'palm', p: [0, 0, 0], yaw: 0.5}, chunk: {type: 'palm', p: [0, 0.004, 0], drop: 0.012}, ingot: {type: 'palm', p: [0, 0, 0], yaw: 1.15}, part: {type: 'palm', p: [0, 0, 0], yaw: 0.5},
+  keycard: {type: 'palm', p: [0, 0, 0], drop: 0.006, yaw: 0.5}, chip: {type: 'palm', p: [0, 0, 0], drop: 0.004},
   handbox: {type: 'two'}, module: {type: 'two'}, parcel: {type: 'two'}, backpack: {type: 'grip', R: 0.0105, p: [0, 0.474, -0.045], r: [0, Math.PI / 2, 0]},
 };
 export const holdOf = (kind) => HOLD[kind] ?? {type: 'palm', p: [0, 0, 0]};
@@ -100,10 +103,11 @@ export const isTwo = (kind) => holdOf(kind).type === 'two';
 export function gripMatrix(kind, out = new THREE.Matrix4()) {
   const h = holdOf(kind), p = h.p ?? [0, 0, 0];
   const pre = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(h.r ?? [0, h.yaw ?? 0, 0]))).multiply(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
+  if (h.b) return out.makeTranslation(0, PALM_Y - h.R, -0.066).multiply(new THREE.Matrix4().makeBasis(...h.b)).multiply(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
   if (h.type === 'grip') return out.makeTranslation(0, PALM_Y - h.R, -0.066).multiply(UPRIGHT).multiply(pre);
   return out.makeTranslation(0.002, PALM_Y - 0.004 - (h.drop ?? 0), -0.078).multiply(ON_PALM).multiply(pre);
 }
-export const poseOf = (kind) => { const h = holdOf(kind); return h.type === 'grip' ? grip(h.R) : h.type === 'two' ? POSES.under : POSES.palm; };
+export const poseOf = (kind, data) => { const h = holdOf(kind); return h.type === 'grip' ? grip(h.R) : h.type === 'two' ? (thingHandles(kind, data) ? grip(0.0115) : POSES.box) : POSES.palm; };
 
 /** The hand's turn from where its fingers point and where its back looks (camera frame). */
 export function handQ(fingers, back, out = new THREE.Quaternion()) {
@@ -114,8 +118,9 @@ export function handQ(fingers, back, out = new THREE.Quaternion()) {
 /** Where a hand rests with a thing in it: the wrist, its turn (right hand; the left is mirrored). */
 export function restOf(kind) {
   const h = holdOf(kind);
-  if (h.type === 'grip') return {w: [0.225, -0.235, -0.335], q: handQ([-0.28, 0.16, -0.95], [0.95, 0.10, -0.26])};
-  return {w: [0.215, -0.262, -0.305], q: handQ([-0.46, 0.16, -0.87], [0.12, -0.95, -0.22])};
+  if (h.tool) return {w: [0.205, -0.205, -0.330], q: handQ([-0.10, 0.03, -1], [0.97, 0.20, 0])};
+  if (h.type === 'grip') return {w: [0.222, -0.212, -0.345], q: handQ([-0.28, 0.16, -0.95], [0.95, 0.10, -0.26])};
+  return {w: [0.212, -0.236, -0.315], q: handQ([-0.46, 0.20, -0.87], [0.12, -0.95, -0.24])};
 }
 const HIDE = {w: [0.27, -0.66, -0.20], q: handQ([-0.1, -0.2, -0.97], [0.35, 0.9, 0])};
 const mirrorQ = (q, out) => out.set(q.x, -q.y, -q.z, q.w);
@@ -124,7 +129,7 @@ const mirrorQ = (q, out) => out.set(q.x, -q.y, -q.z, q.w);
 export function carryPose(kind, data) {
   const [w, h, d] = thingSize(kind, data);
   const m = new THREE.Matrix4().makeRotationX(0.10);
-  return {m: m.setPosition(0, -0.20 - h * 0.86, -0.27 - d * 0.5), w, h, d};
+  return {m: m.setPosition(0, -0.225 - h, -0.38 - d * 0.5), w, h, d};
 }
 
 // ---------- one arm ----------
@@ -212,6 +217,7 @@ export function createRig(scene) {
     rig.held = h; rig.two = !!h && isTwo(h.kind);
     if (!h) return;
     gripMatrix(h.kind, rel.to);
+    rel.s = rig.two ? 0.42 : 0.18;
     if (slide && h.group.parent) {
       // Where it is now, in the frame of the hand (or, in both hands, of the camera).
       h.group.updateWorldMatrix(true, false); root.updateMatrixWorld(true);
@@ -257,9 +263,8 @@ export function createRig(scene) {
     let b = HIDE;
     if (on && !rig.two) b = restOf(h.kind);
     if (on && rig.two) {
-      const c = carryPose(h.kind, h.data), y = -c.h * 0.0;
-      bW.set((c.w / 2 + 0.030) * arm.side, 0.034 + y, c.d * 0.30).applyMatrix4(c.m);
-      handQ([-0.34 * arm.side, 0.05, -0.94], [0.80 * arm.side, -0.60, 0], bQ);
+      const T = touchOf(h.kind, h.data, carryPose(h.kind, h.data).m, arm.side);
+      bW.copy(T.w); bQ.copy(T.q);
       return on;
     }
     bW.set(b.w[0] * arm.side, b.w[1], b.w[2]);
@@ -280,7 +285,7 @@ export function createRig(scene) {
       W.copy(bW);
       W.x += Math.sin(ph) * 0.0065 * bob - rig.lag.x; W.y += -Math.abs(Math.cos(ph)) * 0.011 * bob + rig.lag.y; W.z += Math.cos(ph) * 0.006 * bob;
       Q.copy(bQ);
-      let pose = on ? poseOf(rig.held.kind) : POSES.rest, fp = f, snap = false;
+      let pose = on ? poseOf(rig.held.kind, rig.held.data) : POSES.rest, fp = f, snap = false;
       if (mine) {
         const r = c.frame(arm, clamp01(c.t / c.s), {W, Q, pose, k: SMALL, on});
         if (r) { pose = r.pose ?? pose; kWant = Math.max(kWant, r.k ?? SMALL); fp = r.f ?? Math.min(1, dt * 26); snap = true; }
