@@ -25,13 +25,15 @@ export function createCommApp(X) {
     },
     release() { m.unread = 0; },
     draw(ui, b) {
-      const tw = LEFT / FILTERS.length;
+      const ws = FILTERS.map(([, name]) => ui.measure(name, T.xs, 650) + 66), spare = (LEFT - 8 - ws.reduce((a, q) => a + q, 0)) / FILTERS.length;
+      let tx = b.x;
       FILTERS.forEach(([id, name, ic], i) => {
-        const on = id === filter, x = b.x + i * tw, hv = ui.hot({id: `comm:${id}`, x, y: b.y, w: tw - 8, h: 58, onPress: () => { filter = id; X.panel.resetScroll('comm'); X.sfx('select'); X.dirty(); }, hint: name});
+        const on = id === filter, tw = ws[i] + spare, x = tx, hv = ui.hot({id: `comm:${id}`, x, y: b.y, w: tw - 8, h: 58, onPress: () => { filter = id; X.panel.resetScroll('comm'); X.sfx('select'); X.dirty(); }, hint: name});
         ui.rect(x, b.y, tw - 8, 58, on ? C.cyanSoft : hv ? C.card2 : C.card, 12);
         if (on) ui.rect(x + 14, b.y + 53, tw - 36, 4, C.cyan, 2);
         icon(ui.ctx, ic, x + 28, b.y + 28, 27, on ? C.cyan : C.dim, 2);
-        ui.text(name, x + 48, b.y + 38, T.xs, on ? C.text : C.soft, {weight: on ? 650 : 550, max: tw - 60});
+        ui.text(name, x + 48, b.y + 38, T.xs, on ? C.text : C.soft, {weight: on ? 650 : 550, max: tw - 52});
+        tx += tw;
       });
       const list = shown(), y = b.y + 74, h = b.h - 74;
       if (!list.length) {
@@ -63,6 +65,9 @@ export function createCommApp(X) {
         const t = m.resolve(e.at);
         if (t) { const d = m.distTo(t); icon(ui.ctx, 'pin', x + 42, ly - 2, 30, C.cyan, 2); ui.text(`${t.name}${d !== null ? ` · ${fmt(d)}` : ''}`, x + 68, ly + 8, T.xs, C.soft, {weight: 550, max: w - 96}); ly += 50; }
         let by = b.y + b.h - 84;
+        // The place on a small map, when there is room under the words.
+        const room = by - (e.task ? 70 : 0) - 16 - ly;
+        if (t?.xz && room > 150) X.dev.map.mini(ui, {x: x + 28, y: ly, w: w - 56, h: Math.min(room, 380)}, {at: t.xz, k: 0.13, mark: t.xz});
         if (t) { X.button(ui, {id: 'comm:map', x: x + 28, y: by, w: w - 56, h: 56, text: 'Показать на карте', icon: 'map', main: true, onPress: () => X.go('map', {target: t})}); by -= 70; }
         if (e.task) X.button(ui, {id: 'comm:task', x: x + 28, y: by, w: w - 56, h: 56, text: 'К заданию', icon: 'tasks', onPress: () => X.go('tasks', {id: e.task})});
       });
