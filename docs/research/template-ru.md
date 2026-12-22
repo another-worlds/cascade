@@ -1,6 +1,6 @@
 # The template of a full review in Russian (Шаблон полного текста ПВ)
 
-Status: template, 2026-12-16; copied 2026-12-20 from the Claude project folder (`cascade/practices/TEMPLATE.md`). The full Russian text of a review follows this template; the English summary follows [template.md](template.md). Since [ADR 0051](../decisions/0051-every-document-in-the-repository.md) a review may live in this folder as one file: an English header (ID, domain, tags, one line) and the full Russian text under it.
+Status: template, 2026-12-16; copied 2026-12-20 from the Claude project folder (`cascade/practices/TEMPLATE.md`). The full Russian text of a review follows this template; the English summary follows [template.md](template.md). Since [ADR 0051](../decisions/0051-every-document-in-the-repository.md) a review may live in this folder as one file: an English header (ID, domain, one line) and the full Russian text under it.
 
 ---
 
@@ -29,7 +29,6 @@ Status: template, 2026-12-16; copied 2026-12-20 from the Claude project folder (
 | Ведёт | <тред или сессия, которая сейчас пополняет; одна за раз> |
 | Домен | <одно значение из README: видение / игра / облик / интерфейс / техника / процесс> |
 | Также | <до двух других доменов или «—»> |
-| Теги | <только из списка в README> |
 | Связи | <правило, раздел видения, ADR, другой ПВ; у каждой связи пол-строки «почему»> |
 
 ## Вопрос

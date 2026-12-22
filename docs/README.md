@@ -12,10 +12,10 @@
 
 ## Где мы сейчас
 
-- [Вехи и статус](checkpoints.md): что сделано и что дальше
-- [Конец грейбокса](plans/greybox-end.md): этапы А и Б, бесшовность, критерии (активный план, ведёт Claude)
+- [Сейчас и вехи](checkpoints.md): действующий план, что в работе, что ждёт Лёшу и Мишу, что агент решил сам; ниже вехи
+- [MVP, версия 3](plans/mvp-minimum.md): действующий план, мир и профессии со слов Лёши
 - [Реестр ввода видения](plans/first-day-intake/README.md): что перенести из срезов в первый день; переносится только с ОК Лёши и Миши (временный, до сборки дня)
-- [Задания агентам](tasks/README.md): брифы (сейчас передача проекта Claude и этап А), формат задания, передача работы
+- [Задания агентам](tasks/README.md): открытые задания, формат задания, передача работы
 
 ## Что нельзя нарушать
 
@@ -37,13 +37,13 @@
 ## Исследования
 
 - [Исследования](research/README.md): библиотека практик и вдохновения, разборы ПВ-NNN с источниками; разборы только пополняются ([ADR 0048](decisions/0048-a-living-library-of-practices.md))
-- [Заметки исследований](research/notes/README.md): рабочие материалы за разборами (исследования, критика срезов, ревью 14 декабря, журналы решений срезов) и полные тексты страниц Claude; каждый документ Cascade лежит в репозитории целиком ([ADR 0051](decisions/0051-every-document-in-the-repository.md))
+- [Заметки исследований](research/notes/README.md): рабочие материалы за разборами (исследования, критика срезов, ревью 14 декабря, журналы решений срезов) и полные тексты [страниц Claude](research/notes/claude-pages/README.md); каждый документ Cascade лежит в репозитории целиком ([ADR 0051](decisions/0051-every-document-in-the-repository.md))
 - [Картинки разборов](research/images/README.md): локальные копии картинок, на которые ссылаются ПВ, с авторством
 - [Референсы](references/README.md): картинки примеров из игр и реального мира с источником и тем, что взяли
 
 ## Отложено
 
-- [Планы и бэклог идей](plans/README.md): рюкзак с разгрузкой и другое «не сейчас»
+- [Планы и бэклог идей](plans/README.md): рюкзак с разгрузкой и другое «не сейчас»; закрытый план грейбокса
 
 ## Что заморожено
 
@@ -63,35 +63,9 @@
 | Какое правило нарушено или затронуто | [rules/README.md](rules/README.md): таблица всех правил одной строкой, оттуда в файл группы; у каждого правила есть «Check» и «Exceptions» |
 | Пример это или требование | Примеры лежат только в [rules/examples/](rules/examples/README.md) и помечены «Example, not a spec» |
 | Почему принято решение | [decisions/README.md](decisions/README.md): найти номер, открыть ADR, внизу источники |
-| Что значит «грейбокс готов» | [plans/greybox-end.md](plans/greybox-end.md): критерии этапов А и Б списком с галочками |
+| Что значит «MVP готов» | [plans/mvp-minimum.md](plans/mvp-minimum.md), раздел «Когда MVP готов» |
+| Что агент решил без меня | [checkpoints.md](checkpoints.md), таблица «Решено агентом» |
 | Опирается ли PR на правила | В описании PR разделы «Rules and decisions» и «How to check it in the greybox» (шаблон [.github/pull_request_template.md](../.github/pull_request_template.md); CI их не проверяет) |
 | Как изменение попадает в `main`, кто сливает, чья зона | [CONTRIBUTING.md](../CONTRIBUTING.md) и [.github/CODEOWNERS](../.github/CODEOWNERS) |
 | Что поручено агенту | [tasks/](tasks/README.md): бриф с твоими словами, правилами и «Done means» |
 | Не потерялся ли документ | CI-задача `docs` в PR: красная, если файл не указан в карте или ссылка битая |
-
-## Страницы вне репозитория
-
-С 14 декабря источник правды для видения и правил — репозиторий. Страницы
-Claude ниже остаются полными версиями на русском; при расхождении главнее
-репозиторий, расхождение показываем Лёше.
-
-С 20 декабря полный текст каждой страницы Claude о Cascade тоже лежит в
-репозитории ([ADR 0051](decisions/0051-every-document-in-the-repository.md)):
-разборы ПВ в [research/](research/README.md), остальные страницы в
-[research/notes/claude-pages/](research/notes/claude-pages/README.md). Не
-копируются только игровые страницы-прототипы: их код живёт в ветках срезов.
-
-| Страница | В репозитории |
-| --- | --- |
-| [Каскад: общая картина игры](https://claude.ai/artifact/1TLaWxoMBNrJPoYhJp7v6o) | заменена [vision.md](vision.md) |
-| Концепт-документ, геймдизайн, мир и метанарратив (11 декабря) | перенесены целиком в [design/vision/](design/vision/README.md) |
-| [Cascade: правила мира и примеры к ним](https://claude.ai/artifact/96muu6Qk4TvCvDJtECHzag) | [rules/](rules/README.md) |
-| [Cascade: как встроить правила и примеры в документацию](https://claude.ai/artifact/K4GtJMCviViLZcwPYui4P4) | [ADR 0020](decisions/0020-game-rules-in-the-repository.md), [research](research/2026-12-14-rules-in-the-docs.md) |
-| [Cascade: два базовых правила и практика индустрии](https://claude.ai/artifact/3GbbG4BUmmLmPmAGAsy3v2) | [research](research/2026-12-14-two-rules.md) |
-| [Cascade: глубина слоями](https://claude.ai/artifact/Pi13kDEHwNq2rXFXvYELoD) | [research](research/2026-12-14-depth-in-layers.md) |
-| [Cascade: демонстрация слоёв глубины](https://claude.ai/artifact/7EeUh1qVWGHCP4MGAgkLEA) | [lore/standard-modules.md](lore/standard-modules.md) |
-| [Cascade: архитектура документов](https://claude.ai/artifact/88wo36MbvRCMDre6TkpsTZ) | [ADR 0019](decisions/0019-docs-architecture.md), [research](research/2026-12-14-docs-architecture.md), эта карта |
-| [Каскад: идеи 12 декабря и стандарты индустрии](https://claude.ai/artifact/JN3n9yoCHS7BPVkE1awNLj) | [research](research/2026-12-12-ideas.md) |
-| [Cascade: задание Codex на ночь](https://claude.ai/artifact/EEZjGndM9WrAViCgkzvHYr) | [tasks/2026-12-12-codex-overnight.md](tasks/2026-12-12-codex-overnight.md) |
-
-Страницы видны тому, с кем ими поделились; Codex их не открывает.

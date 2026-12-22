@@ -1,4 +1,65 @@
-# Checkpoints
+# Сейчас и вехи (Now and checkpoints)
+
+Status: живая страница, 2026-12-22. Сверху то, что происходит сейчас: план,
+работа, что ждёт Лёшу и Мишу, что агент решил сам. Ниже вехи.
+
+## Сейчас
+
+**План:** [MVP, версия 3](plans/mvp-minimum.md). «Первый день» и «Стриж» сносим
+и делаем заново (Лёша, 20–21 декабря): по ним не строим и образцом не берём.
+[Видение](vision.md) читают перед любой игровой задачей.
+
+### В работе
+
+| Что | Где | Состояние |
+| --- | --- | --- |
+| Играбельная сборка MVP в браузере: полёт, перевозка, добыча, крафт, ремонт, перехват | [#126](https://github.com/another-worlds/cascade/pull/126) | готова к показу, Лёша не смотрел |
+| 13 ТЗ на MVP от Codex | [#118](https://github.com/another-worlds/cascade/pull/118) | черновик; [ответы Лёши на ревью](tasks/2026-12-20-mvp-specs-review.md) |
+| Обзор исследований Codex и ADR 0053: новый корабль вместо «Стрижа» | [#125](https://github.com/another-worlds/cascade/pull/125) | черновик |
+| Исследования ПВ-040…045: модели, сервер, глубина, сеансы, экономика, изобретения | #119–#124 | черновики |
+| Порядок в документах: видение, план и статусы, стартовые файлы | [#127](https://github.com/another-worlds/cascade/pull/127), [#129](https://github.com/another-worlds/cascade/pull/129), [#130](https://github.com/another-worlds/cascade/pull/130) | черновики |
+
+Срезы Миши (#78, #96, #97, #99, #108) живут в его ветках и сюда не сливаются.
+
+### Ждёт Лёшу
+
+Не больше 10 строк. Решённая строка уходит отсюда в документ, где она действует.
+
+| № | Вопрос | Совет агента |
+| --- | --- | --- |
+| 1 | ОК на слияние документов: видение [#127](https://github.com/another-worlds/cascade/pull/127), план и статусы [#129](https://github.com/another-worlds/cascade/pull/129), стартовые файлы [#130](https://github.com/another-worlds/cascade/pull/130) (нужен и Миша) | да, по порядку |
+| 2 | Посмотреть сборку MVP [#126](https://github.com/another-worlds/cascade/pull/126): туда ли идём? | сначала посмотреть, потом решать о слиянии |
+| 3 | ОК на 13 ТЗ [#118](https://github.com/another-worlds/cascade/pull/118) и ADR 0053 [#125](https://github.com/another-worlds/cascade/pull/125) (нужен и Миша) | сначала ADR 0053, потом ТЗ |
+| 4 | Переходим ли в MVP на постоянный общий сервер? (ПВ-041, [#120](https://github.com/another-worlds/cascade/pull/120); нужен и Миша) | решать после показа сборки: сервер стоит денег и работы, а без него не проверить общий мир |
+| 5 | Пираты с интердикторами: только НПЦ или игроки тоже? | начать с НПЦ |
+| 6 | Можно ли в крафте собрать схему, которой нет среди готовых? (ТЗ 06) | да, из известных типов соединений |
+| 7 | Предложения, открытые с 15 декабря: экономика на маршрутах [#16](https://github.com/another-worlds/cascade/pull/16), стратегический уровень [#44](https://github.com/another-worlds/cascade/pull/44), средний уровень [#67](https://github.com/another-worlds/cascade/pull/67) | идеи в [бэклог](plans/backlog.md), PR закрыть |
+
+### Ждёт Мишу
+
+| № | Вопрос | Совет агента |
+| --- | --- | --- |
+| 1 | Что требует двух ОК? Сейчас требует всё. Предложено: видение, правила и код; статусы и индексы агент сливает сам. Лёша ответил на обзор целиком, но об этом пункте отдельно не писал | принять; до ответа Миши правило прежнее |
+| 2 | ОК на слияние: строки 1 и 3 таблицы выше | — |
+| 3 | К сведению: 22 декабря Лёша закрыл этап первого дня вместе с реестром ввода видения, потому что план теперь MVP. ВВ-001 (строка «Сейчас» у места работы) в архиве, идея годится для ремонта в MVP | отвечать не нужно |
+
+### Решено агентом
+
+Мелочи продукта агент решает по столпам видения и пишет сюда. Не согласен —
+скажи «нет» и номер. Лёше уходит то, что спорит с видением или трудно отменить.
+
+| № | Что решено | Почему | Где |
+| --- | --- | --- | --- |
+| 1 | Поселение на спутнике — средняя безопасность; аванпостов 6–8 | как у станции пояса; хватает на 3 типа | [план](plans/mvp-minimum.md) |
+| 2 | При обрыве связи тело, корабль и груз остаются в мире | мир не останавливается; из боя нельзя выйти, выдернув провод | [план](plans/mvp-minimum.md) |
+| 3 | Планета 1 000 км, спутник 300 км в 60 000 км | масштаб Star Citizen | [ADR 0052](decisions/0052-the-planet-in-colour-at-star-citizen-scale.md) |
+| 4 | «Все три» пути к кораблю идут ступенями: начальный, его оснащение, аренда. Ранг у компании даёт контракты, но корабль не запрещает | принцип видения о ранге | [ревью ТЗ](tasks/2026-12-20-mvp-specs-review.md) |
+| 5 | Прохождение новичком (#48) и бюджет кадра у Лёши (#49) проверяем на MVP, а не на старой сцене | сцена сносится | [грейбокс](plans/greybox-end.md) |
+| 6 | Критерии «Когда MVP готов» | список Кодекса, числа агента | [план](plans/mvp-minimum.md) |
+
+Решения самой сборки MVP записаны в её плане, в [#126](https://github.com/another-worlds/cascade/pull/126).
+
+# Вехи (Checkpoints)
 
 Status words: **done**, **next**, **later**, **decision needed**.
 
@@ -45,15 +106,17 @@ The first stage shown to the investor on 11 Dec 2026: checkpoints 1.0 and
 
 The main project. First a greybox without art, connected to the real core;
 art comes after the grey works (ADR 0009). The greybox runs in the browser on
-three.js; Godot stays an option for the full client (ADR 0010).
+three.js; Godot stays an option for the full client (ADR 0010). Since
+2026-12-22 the plan is the MVP (top of this page): 2.2, 2.3 and 2.5 come through
+it, not as separate stages.
 
 | # | Checkpoint | Status |
 | --- | --- | --- |
 | 2.0 | Choose the engine for the scene | **done**, 2026-12-09: Godot 4 (ADR 0006). 2026-12-11: the greybox stage runs in the browser on three.js (ADR 0010) |
 | 2.1 | A metrics gym: human scale, doors, stairs, walk and jump. Double precision. Passports come from the core | **done**, 2026-12-11 (ADR 0010): a workshop 120 m up in a city to the horizon, a test hall, the purifier from the real core opens into parts; six metric tests pass in a headless browser. The page «Серый прототип Каскада»: https://claude.ai/artifact/3FUZJDkr8v7kZtT84JHfLb (private until shared). Build: `sh apps/greybox/build.sh` |
-| 2.2 | A kit of grey standard modules on one grid, each a kind with a passport | next. 2026-12-11, ahead of plan: the tutorial scene «Первый день» in grey, from the hab to the first flight. Version 2 after Alex's review: an interactive hab, a procedural megacity (ADR 0012), a giant atrium, a 20 m ship repaired outside and inside, a full hangar. The page: https://claude.ai/artifact/M54yaZ7kHkvvd3E28e8kRo. Version 3 done, 2026-12-12 (ADR 0013): night, a bottomless city, a dense block around the hab, our tower with an outside lift and a hub, the metro to the spaceport, a 12 m ship in a 20 × 14 m booth, modules opened on the bench, timing on the end card. Waits for Alex's review. 2026-12-12, on a branch: a lighter frame (ADR 0014): the city in tiles, levels of detail by size on screen, the 3D at a fixed 1080p |
+| 2.2 | A kit of grey standard modules on one grid, each a kind with a passport | next, through the MVP. Ahead of plan: the tutorial scene «Первый день» in three versions, 11–12 Dec (ADR 0012, 0013, 0014), now being torn down. The page: https://claude.ai/artifact/M54yaZ7kHkvvd3E28e8kRo |
 | 2.3 | A port assembled from the kit | later |
-| 2.4 | A seamless zoom from first person to the settlement view and back | **stage А done**, closed by Alex on 2026-12-15 (PRs #18–#39, #43): the whole loop in one world on the core, from the hab to station ST-400 and back, checked by the route bot in CI; the interface on devices (BODY-3), the frame budget confirmed and enforced. The day now flies «Стриж» from Hangar Т-3 (#87–#92, ADR 0041–0046): one core with the hall, the module swap by hand, the preflight check on the ship's screen, the port dispatcher's radio, the mechanic for 450 кр. Alex's rulings of vision decision 10 are in (#100–#105, ADR 0047, 0049, 0050): the ship flies without a check when all is well, wear is a history of events, the first day's bay is an ordinary port (no bolts, no breaker, a magnetic pull-in; the manual swap is the frontier), the freight lift in 5 s, S-12 written off. Next: the bench screen (deferred, optional), then stage Б on Alex's word. Plan and result: [plans/greybox-end.md](plans/greybox-end.md). Page: https://another-worlds.github.io/cascade/greybox/ |
+| 2.4 | A seamless zoom from first person to the settlement view and back | **stage А done**, closed by Alex on 2026-12-15 (PRs #18–#39, #43): the whole loop in one world on the core, from the hab to station ST-400 and back, checked by the route bot in CI; the interface on devices (BODY-3), the frame budget confirmed and enforced. Then the day flew «Стриж» from Hangar Т-3 (#87–#92, ADR 0041–0046), and Alex's rulings on daily work went in (#100–#105, ADR 0047, 0049, 0050). The scene is being torn down; stage Б comes through the MVP. What it proved: [plans/greybox-end.md](plans/greybox-end.md). Page: https://another-worlds.github.io/cascade/greybox/ |
 | 2.5 | The first minute: wake up, take apart the first thing | later |
 
 ## Next steps for the core
@@ -64,39 +127,3 @@ three.js; Godot stays an option for the full client (ADR 0010).
 - A faster `World::apply` that does not copy the tree.
 - Bounds on prices, and prices for more goods than water.
 - A cost map for balance: outer and inner costs in one unit (ADR 0011).
-
-## Plan: «Первый день», version 3 (Alex's review, 2026-12-11)
-
-Decided by Alex:
-
-- Night. No roads anywhere: the ground level is the lower city, and only
-  air-traffic lanes move.
-- Our tower is much taller, and the city is taller overall. Towers mostly on a
-  wide foundation, with small details on them, and links between towers.
-- The hab stays as it is. The lift runs on the outside of the tower, with a
-  view of the city.
-- The hub of our tower is in the middle of it, not at the bottom. An open
-  metro line leaves from deep inside the building and runs across the city
-  to the spaceport. The workshop is at the spaceport.
-- The booth and the ship are compact again; the character walks faster.
-- On the bench a module can be opened to see its inside: wiring and parts,
-  each module modelled on a real-world prototype.
-
-Industry practice we add at the greybox stage:
-
-- A lighting pass in the order of Robert Yang's GDC 2018 talk: global light
-  for the mood, then lights along the critical path, then set pieces.
-- Show the route before the player takes it: from the hab window the metro
-  line and the spaceport beacon are visible.
-- Layers of haze between levels, and colour that shifts with distance, so
-  depth reads at night.
-- People for scale in every new area.
-- A target time for each part of the route, and timing in the page itself,
-  shown on the end card, so playtests measure the pacing.
-
-Status: all four steps done on 2026-12-12 (ADR 0013).
-
-Order: 1) night, lighting pass, compact booth and ship, faster walk;
-2) the city: taller, no roads, details and links; 3) the route: taller
-tower, outside lift, the hub in the middle, the metro to the spaceport;
-4) modules opened on the bench. Each step ends with a version for Alex.

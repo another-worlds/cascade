@@ -8,7 +8,7 @@ longer passes through the bay, the bay camera hangs over the bed, the
 engineering screen is not covered, the cockpit door is open from the start),
 with its section «Что переносить в игру» below. Order of work, agreed with
 Mike: this document, then the plan
-([../plans/greybox-end.md](../plans/greybox-end.md), «After stage А»), then
+([../plans/greybox-end.md](../plans/greybox-end.md), «Not yet in the game»), then
 the issues on the project board (#74–#77).
 
 Sources: the slice itself, https://claude.ai/artifact/HjsXe46VV1U9C4Rz4owe6d

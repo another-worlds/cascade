@@ -1,7 +1,7 @@
 # Cascade
 
-The world core of the game in the vision document
-«Каскад: общая картина игры» (a Claude Doc, in Russian).
+A first-person MMO in a living interstellar civilization of the 25th century,
+and the world core it runs on.
 
 The world lives in its own simulation. Game engines only draw it.
 
@@ -10,21 +10,10 @@ whole system for the level below. A thing can collapse into its passport and
 expand back into its parts. Collapse and expand never change the world: dry
 mass, water and energy stay exact, and every change a player made survives.
 
-## Status
-
-| Track | Checkpoint | Status |
-| --- | --- | --- |
-| 3. Simulation in 2D | 3.1 Collapse and expand keep the world exact | **done** |
-| 3. Simulation in 2D | 3.2 A part change moves prices up the cascade | **done** |
-| 3. Simulation in 2D | 3.3 2D view in a browser (first screen «Ферма и рынок» done) | next |
-| 3. Simulation in 2D | 3.5 Time and haulage: a repair is a small, late push | **done** |
-| 2. The game in grey 3D | 2.0 Choose the engine: the greybox in the browser, Godot later | **done** |
-| 2. The game in grey 3D | 2.1 A metrics gym in a big city, on the real core | **done** |
-| 2. The game in grey 3D | 2.2 A kit of grey modules, each a kind in the core | next |
-| 1. Foundation | 1.0 One test bench with headless bots under load | next |
-| 1. Foundation | 1.1 Two servers pass write authority without loss | later |
-
-All checkpoints: [docs/checkpoints.md](docs/checkpoints.md).
+What the game is: [docs/vision.md](docs/vision.md) (Russian). What is happening
+now: [docs/checkpoints.md](docs/checkpoints.md). Rules for every agent:
+[AGENTS.md](AGENTS.md); how a change gets into `main`:
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Try it
 
@@ -76,14 +65,6 @@ core later. The contract is in [`schema/`](schema).
 | `apps/` | The 2D view (`sim2d`), the grey 3D in the browser (`greybox`), and a Godot client (`scene3d`, not started) |
 | `docs/` | All documents: the map is [docs/README.md](docs/README.md): vision, game rules, decisions, design, lore, plans, research, tasks, checkpoints, glossary |
 | `scripts/` | `check-docs.mjs`: every document is in the map and every link resolves |
-
-## How we work
-
-Alex is the creative director and the client: the vision, the decisions at
-forks, the showings. Claude is the producer and the technical director.
-Claude and Codex work here in parallel, each task on its own branch and pull
-request. The rules for every agent are in [AGENTS.md](AGENTS.md) (ADR 0016);
-Claude's own notes are in [CLAUDE.md](CLAUDE.md).
 
 ## License
 
