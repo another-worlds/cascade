@@ -12,7 +12,7 @@
 // consoles, numbers painted on floors and walls.
 import * as THREE from 'three';
 import {buildOutpostExtras} from './outpost.mjs';
-import {buildLorville, lvLamp} from './lorville.mjs';
+import {buildLorville, buildWalk, lvLamp} from './lorville.mjs';
 import {buildDock} from './dock.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -521,7 +521,6 @@ export function wallDecal(tex, pos, facing, w, h, opts = {}) {
   return m;
 }
 
-const DOCK_FLOORS = new Set(['station_d1_floor', 'station_gangway', 'station_d1_gallery']);
 
 // ---------- the builder ----------
 
@@ -583,8 +582,8 @@ export function buildPlace(placeId, data) {
     if (placeId === 'city') continue; // the walk draws its own floors (kit.mjs)
     if (placeId === 'settlement' && f.id === 'settlement_town') continue;
     if (placeId === 'outpost' && f.id !== 'outpost_apron') continue; // the rooms draw their own floors; the field is the ground
-    // Berth Д1 draws its own deck, glass walkway and gallery floor (dock.mjs).
-    if (placeId === 'station' && DOCK_FLOORS.has(f.id)) continue;
+    // The station's walk and berth Д1 draw their own floors too.
+    if (placeId === 'station' && f.id.endsWith('_floor')) continue;
     detailBatch.box('floor:deck', deckMat, [f.min[0], f.y - 0.04, f.min[1]], [f.max[0], f.y + 0.012, f.max[1]]);
     void w; void d;
   }
@@ -735,6 +734,7 @@ export function buildPlace(placeId, data) {
     buildStationExtras(place, group, batch, animated);
     const dk = (place.decor ?? []).find((d) => d.kind === 'dock');
     if (dk) buildDock(place, dk, {group, detail, batch, detailBatch, colliders, animated, uTime: placeUniforms.uTime});
+    for (const d of place.decor ?? []) buildWalk(d, group, detail, animated, anchors);
   }
   if (placeId === 'belt_station') buildBeltExtras(place, group, batch, animated);
   if (placeId === 'settlement') buildSettlementExtras(place, group, batch, detailBatch, animated);
@@ -1181,11 +1181,11 @@ function buildStationExtras(place, group, batch, animated) {
   // Pilasters and a light cornice give the district's face a rhythm.
   const pil = std('pilaster', 0x8a6a4c, 0.4, 0.6);
   for (let x = -296; x <= 296; x += 24) {
-    if ([-172, -92, 92, 172].some((c) => Math.abs(x - c) < 17) || Math.abs(x) < 3 || Math.abs(x - 32) < 3 || Math.abs(x + 34) < 3) continue;
+    if (Math.abs(x) < 34.5 || [-172, -92, 92, 172].some((c) => Math.abs(x - c) < 17)) continue;
     batch.box('pilaster', pil, [x - 0.5, 0, -60], [x + 0.5, 24, -59.4]);
   }
   batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 22.6, -59.4], [300, 23.2, -59.0]);
-  batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [-300, 0.0, -40.0], [300, 0.12, -39.8]);
+  for (const [a, b] of [[-300, -34], [34, 300]]) batch.box('cornice', glow('cornice', 0xdff1ff, 2.2), [a, 0.0, -40.0], [b, 0.12, -39.8]);
   // The deck's outer edge: a lit kerb under the railing, so the drop reads.
   batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [25.6, -0.4, -24], [26.05, -0.1, 26]);
   batch.box('kerb', glow('kerb', 0xffb46a, 1.6), [-26.05, -0.4, -24], [-25.6, -0.1, 26]);

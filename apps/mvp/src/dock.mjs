@@ -11,12 +11,12 @@
 //  - the look (buildDock): the approach corridor (bracket gates on the glide
 //    path with lights that read from 5 km), the pad's chase lights, four
 //    floodlight pylons with light cones and the number, the deck's paint,
-//    the control tower with a lit cab and its controllers, the freight
-//    lift's portal, a deck tug, the deck crew, the glass walkway, the gallery
-//    window over the planet, the concourse door with its canopy and sign.
-//    Every mass is a solid of the place data (tools/gen-places.mjs,
-//    berthD1); here only its look. Clean surfaces: graphite, warm metal,
-//    light panels, one accent; only lamps and screens glow.
+//    the control tower with a lit cab, the freight lift's portal, the glass
+//    of the way, of the gallery over the planet and of the vestibule. The
+//    rooms, the deck's plates and the things on it are the kit «dock»
+//    (models/make_dock.py), the people people.mjs. Every mass is a solid of
+//    the place data (tools/gen-places.mjs, berthD1). Clean surfaces:
+//    graphite, warm metal, light panels, one accent; only lamps and screens glow.
 //
 // Draws: the berth adds about 40 draw calls (one per material; static boxes
 // are instanced or merged).
@@ -345,54 +345,14 @@ function deckTexture(dock) {
     g.fillStyle = 'rgba(242,194,48,0.85)';
     for (let x = 6.5; x < 13.6; x += 1.4) { g.fillRect(X(x), Z(7.6), 0.8 * PX, 0.16 * PX); g.fillRect(X(x), Z(12.3), 0.8 * PX, 0.16 * PX); }
     text(g, 'ГРУЗ →', X(9.8), Z(10), 1.0 * PX, 'rgba(242,194,48,0.9)', 800);
-    // Keep-out frames round the pylons and the tug's bay.
+    // Keep-out frames round the pylons.
     g.strokeStyle = 'rgba(242,194,48,0.85)'; g.lineWidth = 0.18 * PX;
     for (const p of dock.pylons) g.strokeRect(X(p.pos[0] - 1.3), Z(p.pos[2] - 1.3), 2.6 * PX, 2.6 * PX);
-    g.strokeStyle = 'rgba(244,246,248,0.6)'; g.lineWidth = 0.12 * PX;
-    g.strokeRect(X(dock.cart.min[0] - 0.6), Z(dock.cart.min[2] - 0.6), (dock.cart.max[0] - dock.cart.min[0] + 1.2) * PX, (dock.cart.max[2] - dock.cart.min[2] + 1.2) * PX);
     // Words read from the stair, upright looking north (−z is the canvas top).
     text(g, 'ВЕСТИБЮЛЬ  ↑', X(0), Z(-15.9), 0.9 * PX, 'rgba(244,246,248,0.92)', 800);
     // Across the tail: the station and the berth, upright for the approach from the south.
     text(g, 'ГЛАВНАЯ СТАНЦИЯ · ПРИЧАЛ Д1', X(0), Z(22.4), 1.6 * PX, 'rgba(244,246,248,0.85)', 800);
   });
-}
-
-// ---------------------------------------------------------------- figures
-
-/** A deck crew member (or a controller): graphite overalls, the orange vest, a white helmet. */
-function figure(parent, mats, pos, facing, pose) {
-  const g = new THREE.Group();
-  g.position.set(...pos);
-  g.rotation.y = Math.atan2(facing[0], facing[2]);
-  const b = (mat, c, s, rx = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...s), mat); m.position.set(...c); m.rotation.x = rx; m.rotation.z = rz; g.add(m); return m; };
-  b(mats.suit, [-0.11, 0.44, 0], [0.15, 0.88, 0.18]);
-  b(mats.suit, [0.11, 0.44, 0], [0.15, 0.88, 0.18]);
-  b(mats.boot, [-0.11, 0.05, 0.04], [0.16, 0.1, 0.27]);
-  b(mats.boot, [0.11, 0.05, 0.04], [0.16, 0.1, 0.27]);
-  b(mats.suit, [0, 1.17, 0], [0.42, 0.6, 0.23]);
-  b(mats.vest, [0, 1.2, 0], [0.44, 0.42, 0.25]);
-  b(mats.band, [0, 1.12, 0], [0.45, 0.05, 0.26]);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), mats.skin);
-  head.position.set(0, 1.61, 0); g.add(head);
-  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mats.helmet);
-  helm.position.set(0, 1.63, 0); g.add(helm);
-  b(mats.visor, [0, 1.6, 0.1], [0.2, 0.06, 0.04]);
-  if (pose === 'wands') {
-    // Arms out and up, a lit wand in each hand: the marshal brings the ship in.
-    for (const s of [-1, 1]) {
-      b(mats.suit, [s * 0.36, 1.48, 0.02], [0.11, 0.55, 0.12], 0, s * 0.95);
-      b(mats.wand, [s * 0.62, 1.78, 0.04], [0.05, 0.42, 0.05], 0, s * 0.3);
-    }
-  } else if (pose === 'tablet') {
-    b(mats.suit, [-0.25, 1.08, 0.1], [0.1, 0.5, 0.12], -0.7);
-    b(mats.suit, [0.25, 1.08, 0.1], [0.1, 0.5, 0.12], -0.7);
-    b(mats.screen, [0, 1.02, 0.3], [0.26, 0.02, 0.18], -0.5);
-  } else {
-    b(mats.suit, [-0.28, 1.12, 0], [0.1, 0.56, 0.12], 0, 0.08);
-    b(mats.suit, [0.28, 1.12, 0], [0.1, 0.56, 0.12], 0, -0.08);
-  }
-  parent.add(g);
-  return g;
 }
 
 // ---------------------------------------------------------------- the look
@@ -465,8 +425,8 @@ export function buildDock(place, dock, ctx) {
   group.add(chase);
   group.add(chaseSprites(sprites, U));
 
-  // --- the deck: a dark plate and its paint (the pad's own plate and number lie on top)
-  batch.box('dock:deckplate', dark, [-26, -0.03, -24], [26, 0.012, 26]);
+  // --- the deck's paint (its plates and everything that stands on it: models/make_dock.py;
+  // the pad's own plate and number lie on top)
   const deck = floorDecal(deckTexture(dock), 0, 0.018, 1, 52, 50, {roughness: 0.6});
   deck.renderOrder = 1;
   group.add(deck);
@@ -540,19 +500,6 @@ export function buildDock(place, dock, ctx) {
   signs.lit(dock.names.tower, [T.x + hw + 0.42, cy1 + 0.6, T.z], [1, 0, 0], 7, 0.9, {accent: '#4fd6ff'});
   for (const [a, b] of [[[T.x - 1, cy1 + 0.15, T.z + hd + 0.3], [T.x + 6, cy1 + 1.05, T.z + hd + 0.42]], [[T.x + hw + 0.3, cy1 + 0.15, T.z - 3.5], [T.x + hw + 0.42, cy1 + 1.05, T.z + 3.5]]]) batch.box('dock:signboard', graphite, a, b);
 
-  // --- crew: the deck crew and the controllers in the cab
-  const mats = {
-    suit: std('dock:suit', 0x3a4048, 0.7, 0.1), boot: std('dock:boot', 0x1d2024, 0.6, 0.1),
-    vest: std('dock:vest', C.orange, 0.55, 0.05), band: std('dock:band', 0xe6ecef, 0.3, 0.3),
-    skin: std('dock:skin', 0x9a7a62, 0.8, 0), helmet: std('dock:helmet', 0xf0f2f4, 0.35, 0.1),
-    visor: std('dock:visorm', 0x15191d, 0.2, 0.6), wand: glow('dock:wand', 0xff8a2a, 3), screen: glow('dock:screen', 0x7fe0ff, 1.6),
-  };
-  for (const c of dock.crew) figure(detail, mats, c.pos, c.facing, c.pose);
-  const ctl = {...mats, vest: std('dock:ctlvest', 0x2b3036, 0.6, 0.1), helmet: std('dock:hair', 0x2a2420, 0.9, 0)};
-  figure(detail, ctl, [T.x + hw - 3.0, gy0, T.z - 1.8], [1, 0, 0.1], 'stand');
-  figure(detail, ctl, [T.x + hw - 3.1, gy0, T.z + 2.6], [0.9, 0, 0.3], 'tablet');
-  figure(detail, ctl, [T.x - 1.5, gy0, T.z + hd - 3.0], [0.1, 0, 1], 'stand');
-
   // --- the freight lift's portal: posts, a lit header with the name, a light back wall
   const Lf = dock.lift;
   for (const z of [Lf.z0, Lf.z1 - 0.6]) {
@@ -565,100 +512,19 @@ export function buildDock(place, dock, ctx) {
   signs.lit(dock.names.lift, [Lf.x - 0.42, Lf.h - 0.4, (Lf.z0 + Lf.z1) / 2], [-1, 0, 0], 6.2, 0.62, {accent: '#f2c230'});
   detail.add(floorDecal(hazardStripes(), Lf.x - 0.6, 0.03, (Lf.z0 + Lf.z1) / 2, 0.5, Lf.z1 - Lf.z0 - 1.2));
 
-  // --- the deck tug: chassis, wheels, seat, an amber beacon, two crates
-  const cm = dock.cart;
-  const [x0, , z0] = cm.min, [x1, , z1] = cm.max;
-  batch.box('dock:tug', std('dock:tugbody', 0xd4d9de, 0.45, 0.2), [x0, 0.35, z0 + 0.1], [x1, 0.75, z1 - 0.1]);
-  batch.box('dock:tugaccent', std('dock:tugorange', C.orange, 0.5, 0.1), [x0 - 0.02, 0.5, z0 + 0.08], [x1 + 0.02, 0.62, z1 - 0.08]);
-  batch.box('dock:tugseat', dark, [x1 - 1.3, 0.75, z0 + 0.3], [x1 - 0.4, 1.25, z1 - 0.3]);
-  batch.box('dock:tugseat', dark, [x1 - 0.5, 0.75, z0 + 0.3], [x1 - 0.3, 1.7, z1 - 0.3]);
-  batch.box('dock:redlamp', glow('dock:amber', 0xffa030, 3), [x1 - 0.45, 1.7, (z0 + z1) / 2 - 0.12], [x1 - 0.25, 1.85, (z0 + z1) / 2 + 0.12]);
-  for (const wx of [x0 + 0.6, x1 - 0.6]) for (const wz of [z0 + 0.05, z1 - 0.05]) batch.add('dock:wheel', unitCylZ(), std('dock:tyre', 0x15181b, 0.85, 0), [wx, 0.35, wz], [0.7, 0.7, 0.3]);
-  batch.box('dock:crate', std('dock:crateA', 0x2c6fa8, 0.55, 0.1), [x0 + 0.25, 0.75, z0 + 0.3], [x0 + 1.5, 1.6, z1 - 0.3]);
-  batch.box('dock:crate', std('dock:crateA', 0x2c6fa8, 0.55, 0.1), [x0 + 1.6, 0.75, z0 + 0.4], [x0 + 2.5, 1.35, z1 - 0.4]);
-
-  // --- the glass walkway: slim graphite frames every 2 m, glass walls floor to
-  // ceiling, a light ceiling with a lamp line, a dark lane over a glass floor
-  const Wk = dock.walkway;
-  const H = Wk.h;
-  for (let z = Wk.z0; z <= Wk.z1 + 0.01; z += 2) {
-    for (const sx of [-1, 1]) batch.box('dock:mullion', graphite, [sx * 3 - 0.06, -0.3, z - 0.06], [sx * 3 + 0.06, H, z + 0.06]);
-    batch.box('dock:underrib', graphite, [-3, -0.18, z - 0.05], [3, -0.06, z + 0.05]);
-  }
+  // --- the glass of the way, of the gallery and of the vestibule's front (their bones are in the kit)
+  const Wk = dock.walkway, G = dock.gallery, H = Wk.h;
+  const pane = (a, b) => batch.box('dock:glass', glassMat, a, b), under = (a, b) => batch.box('dock:glassfloor', glassFloor, a, b);
   for (const sx of [-1, 1]) {
-    batch.box('dock:edgebeam', graphite, [sx * 3 - 0.12, -0.5, Wk.z0], [sx * 3 + 0.12, -0.04, Wk.z1]);
-    batch.box('dock:trim', warm, [sx * 3 - 0.13, -0.04, Wk.z0], [sx * 3 + 0.13, 0.12, Wk.z1]);
-    batch.box('dock:glass', glassMat, [sx * 3 - 0.015, 0.12, Wk.z0], [sx * 3 + 0.015, H, Wk.z1]);
-    batch.box('dock:glassfloor', glassFloor, [sx > 0 ? 1.15 : -2.88, -0.05, Wk.z0], [sx > 0 ? 2.88 : -1.15, -0.02, Wk.z1]);
-    batch.box('dock:lanelamp', lampCold, [sx * 1.15 - 0.03, -0.02, Wk.z0], [sx * 1.15 + 0.03, 0.015, Wk.z1]);
-    batch.box('dock:lanelamp', lampCold, [sx * 2.82 - 0.03, 0.12, Wk.z0], [sx * 2.82 + 0.03, 0.17, Wk.z1]);
-    // A slim handrail on the glass, posts every 2 m.
-    batch.box('dock:rail', warm, [sx * 2.82 - 0.03, 0.97, Wk.z0], [sx * 2.82 + 0.03, 1.03, Wk.z1]);
-    for (let z = Wk.z0 + 1; z < Wk.z1; z += 2) batch.box('dock:rail', warm, [sx * 2.9 - 0.02, 0.98, z - 0.02], [sx * 2.82 + 0.02, 1.02, z + 0.02]);
-    // The ceiling's edge: a graphite fascia over the glass.
-    batch.box('dock:fascia', graphite, [sx * 3 - 0.14, H, Wk.z0], [sx * 3 + 0.14, H + 0.35, Wk.z1]);
+    pane([sx * 3 - 0.015, 0.1, Wk.z0], [sx * 3 + 0.015, H, Wk.z1]);
+    under([sx > 0 ? 1.18 : -2.88, -0.05, Wk.z0], [sx > 0 ? 2.88 : -1.18, -0.02, Wk.z1]);
   }
-  batch.box('dock:lane', dark, [-1.15, -0.1, Wk.z0], [1.15, 0.0, Wk.z1]);
-  batch.box('dock:ceiling', panel, [-3, H, Wk.z0], [3, H + 0.3, Wk.z1]);
-  batch.box('dock:roofstrip', lampWarm, [-0.3, H - 0.03, Wk.z0 + 0.4], [0.3, H, Wk.z1 - 0.4]);
+  under([G.x0, -0.05, -37.8], [G.x1, -0.02, G.z1]);
+  pane([G.x0, 0.1, G.z1 + 0.0], [G.x1, G.h, G.z1 + 0.03]);
+  for (const x of [G.x0, G.x1]) pane([x - 0.015, 0.1, G.z0], [x + 0.015, G.h, G.z1]);
+  const [px0, py0, , px1, py1] = dock.panes;
+  for (const [a, b] of [[px0, -3], [3, px1]]) pane([a, py0, -39.34], [b, py1, -39.31]);
 
-  // --- the gallery: a glass bay over the planet, glass floor on a fine grid,
-  // a light ceiling, a handrail at the window, a bench
-  const G = dock.gallery;
-  const gh = G.h;
-  for (let x = G.x0; x <= G.x1 + 0.01; x += 2) {
-    batch.box('dock:mullion', graphite, [x - 0.05, 0, G.z1 - 0.12], [x + 0.05, gh, G.z1]);
-    batch.box('dock:underrib', graphite, [x - 0.03, -0.12, G.z0], [x + 0.03, -0.03, G.z1]);
-  }
-  for (let z = G.z0; z <= G.z1 + 0.01; z += 2) {
-    for (const xx of [G.x0, G.x1]) batch.box('dock:mullion', graphite, [xx - 0.06, 0, z - 0.05], [xx + 0.06, gh, z + 0.05]);
-    batch.box('dock:underrib', graphite, [G.x0, -0.12, z - 0.03], [G.x1, -0.03, z + 0.03]);
-  }
-  batch.box('dock:edgebeam', graphite, [G.x0 - 0.15, -0.7, G.z1 - 0.15], [G.x1 + 0.15, -0.04, G.z1 + 0.05]);
-  for (const xx of [G.x0, G.x1]) batch.box('dock:edgebeam', graphite, [xx - 0.15, -0.7, G.z0], [xx + 0.15, -0.04, G.z1]);
-  batch.box('dock:trim', warm, [G.x0, -0.04, G.z1 - 0.14], [G.x1, 0.1, G.z1]);
-  batch.box('dock:trim', warm, [G.x1 - 0.14, -0.04, G.z0], [G.x1, 0.1, G.z1]);
-  batch.box('dock:trim', warm, [G.x0, -0.04, G.z0], [G.x0 + 0.14, 0.1, G.z1]);
-  batch.box('dock:glassfloor', glassFloor, [G.x0, -0.05, G.z0 + 2.4], [G.x1, -0.02, G.z1]);
-  batch.box('dock:glass', glassMat, [G.x0, 0.1, G.z1 - 0.05], [G.x1, gh, G.z1 - 0.02]);
-  batch.box('dock:glass', glassMat, [G.x1 - 0.05, 0.1, G.z0], [G.x1 - 0.02, gh, G.z1]);
-  batch.box('dock:glass', glassMat, [G.x0 + 0.02, 0.1, G.z0], [G.x0 + 0.05, gh, G.z1]);
-  // A handrail along the window.
-  batch.box('dock:rail', warm, [G.x0 + 0.2, 1.0, G.z1 - 0.45], [G.x1 - 0.2, 1.06, G.z1 - 0.39]);
-  batch.box('dock:rail', warm, [G.x1 - 0.45, 1.0, G.z0 + 0.2], [G.x1 - 0.39, 1.06, G.z1 - 0.2]);
-  for (let x = G.x0 + 1; x < G.x1; x += 2) batch.box('dock:rail', warm, [x - 0.02, 0.1, G.z1 - 0.44], [x + 0.02, 1.0, G.z1 - 0.4]);
-  // Ceiling with lamp lines; a solid strip of deck from the apron.
-  batch.box('dock:ceiling', panel, [G.x0, gh, G.z0], [G.x1, gh + 0.3, G.z1]);
-  batch.box('dock:fascia', graphite, [G.x0 - 0.1, gh, G.z1 - 0.1], [G.x1 + 0.1, gh + 0.45, G.z1 + 0.05]);
-  batch.box('dock:fascia', graphite, [G.x1 - 0.1, gh, G.z0], [G.x1 + 0.05, gh + 0.45, G.z1]);
-  for (const z of [G.z0 + 2.5, G.z0 + 6.5]) batch.box('dock:roofstrip', lampWarm, [G.x0 + 1, gh - 0.03, z - 0.2], [G.x1 - 1, gh, z + 0.2]);
-  batch.box('dock:lane', dark, [G.x0 + 0.1, -0.08, G.z0], [G.x1 - 0.1, 0.0, G.z0 + 2.4]);
-  batch.box('dock:lanelamp', lampCold, [G.x0 + 0.1, -0.02, G.z0 + 2.36], [G.x1 - 0.1, 0.015, G.z0 + 2.42]);
-  // The bench (the solid station_d1_gallery_bench): a graphite seat on warm legs.
-  batch.box('dock:benchseat', dark, [11, 0.38, -36.2], [17, 0.45, -35.4]);
-  for (const bx of [11.4, 14, 16.6]) batch.box('dock:benchleg', warm, [bx - 0.1, 0, -36.0], [bx + 0.1, 0.38, -35.6]);
-  signs.lit(dock.names.gallery, [(G.x0 + G.x1) / 2, gh + 0.75, G.z0 - 0.06], [0, 0, -1], 5.2, 1.0, {accent: '#4fd6ff', sub: 'вид на планету'});
-  batch.box('dock:signboard', graphite, [(G.x0 + G.x1) / 2 - 2.7, gh + 0.2, G.z0 - 0.05], [(G.x0 + G.x1) / 2 + 2.7, gh + 1.3, G.z0 + 0.05]);
-
-  // --- the concourse door: a warm portal, two lit fins, a glass canopy with
-  // downlights, the name over it; the hall behind lit through its glass
-  const Cn = dock.canopy;
-  batch.box('dock:portal', warm, [-3.3, 0, -60.05], [-2.7, 4.2, -59.3]);
-  batch.box('dock:portal', warm, [2.7, 0, -60.05], [3.3, 4.2, -59.3]);
-  batch.box('dock:portal', warm, [-3.3, 3.6, -60.05], [3.3, 4.2, -59.3]);
-  batch.box('dock:roofstrip', lampWarm, [-2.6, 3.52, -59.95], [2.6, 3.6, -59.4]);
-  for (const sx of [-1, 1]) {
-    batch.box('dock:fin', graphite, [sx * 9 - 0.4, 0, -60], [sx * 9 + 0.4, 10, -59.2]);
-    batch.box('dock:finlamp', lampWarm, [sx * 9 - 0.12, 0.4, -59.22], [sx * 9 + 0.12, 9.6, -59.12]);
-  }
-  batch.box('dock:fascia', graphite, [Cn.x0, Cn.y, Cn.z1 - 0.3], [Cn.x1, Cn.y + 0.4, Cn.z1]);
-  for (let x = Cn.x0; x <= Cn.x1 + 0.01; x += 4) batch.box('dock:mullion', graphite, [x - 0.08, Cn.y, Cn.z0], [x + 0.08, Cn.y + 0.3, Cn.z1]);
-  batch.box('dock:glass', glassMat, [Cn.x0, Cn.y + 0.12, Cn.z0], [Cn.x1, Cn.y + 0.16, Cn.z1]);
-  for (const x of [-6, -2, 2, 6]) batch.box('dock:downlight', lampWarm, [x - 0.5, Cn.y - 0.02, -56.5], [x + 0.5, Cn.y, -55.5]);
-  batch.box('dock:signboard', graphite, [-5.2, Cn.y + 0.4, Cn.z1 - 0.15], [5.2, Cn.y + 1.7, Cn.z1 + 0.05]);
-  signs.lit(dock.names.concourse, [0, Cn.y + 1.05, Cn.z1 + 0.06], [0, 0, 1], 10, 1.2, {sub: 'общий зал · контракты · магазин'});
-  // The hall's ceiling lamps, seen through its glass front.
-  for (let z = -86; z <= -64; z += 5.5) batch.box('dock:hallstrip', lampWarm, [-18, 3.92, z - 0.25], [18, 3.99, z + 0.25]);
   // The berth's number, big on the district's face over the canopy.
   signs.add((g, W, Hh) => { g.clearRect(0, 0, W, Hh); text(g, dock.number, W / 2, Hh * 0.56, Hh * 0.82, '#f4f6f8', 800); }, 512, 384, [0, 14.2, -59.35], [0, 0, 1], 12, 9);
   detail.add(signs.build('dock:signs'));

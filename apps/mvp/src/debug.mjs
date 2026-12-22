@@ -273,9 +273,19 @@ export function createDebug({core, game, view, work, devices, autopilot, home}) 
       return standAt('station', x, z, look, {pitch});
     }, {pad: ['station', 'station_pad_1']});
     onFoot('station-d1-stair', 'Д1 · у трапа, к вестибюлю', 0.9, -12.6, [0, 3.2, -60]);
+    onFoot('station-d1-deck', 'Д1 · между баками и судном', -13.2, 12.5, [-20, 3.4, -14]);
     onFoot('station-d1-walkway', 'Д1 · стеклянный переход, планета внизу', 1.2, -33.5, [16, -6, -25]);
-    onFoot('station-d1-gallery', 'Д1 · галерея, окно на планету', 12.5, -33.4, [80, -22, -14]);
-    onFoot('station-d1-concourse', 'Д1 · у входа в вестибюль', 1.5, -43.5, [0, 3.4, -60]);
+    onFoot('station-d1-concourse', 'Станция · вестибюль Д1', 1.6, -41.2, [-1.6, 1.7, -54]);
+    onFoot('station-cafe', 'Станция · столовая «Орбита»', 9.4, -47.2, [17.4, 1.2, -41]);
+    onFoot('station-d1-gallery', 'Станция · галерея, окно на планету', 12.6, -36.4, [80, -22, -14]);
+    onFoot('station-lock', 'Станция · шлюз', -0.8, -53.4, [0.6, 1.8, -70]);
+    onFoot('station-hall', 'Станция · сортировочный зал', 6.9, -78.2, [-1.4, 1.5, -66]);
+    onFoot('station-pit', 'Станция · карусель, вниз', -2.6, -64.9, [0.6, -4.6, -71]);
+    onFoot('station-shop', 'Станция · магазин', 8.2, -66, [12.6, 1.5, -72.4]);
+    onFoot('station-works', 'Станция · цех', -13.6, -72.4, [-21, 1.4, -70.4]);
+    onFoot('station-quarters', 'Станция · жилой ряд', 6.9, -100.2, [6.4, 1.6, -80]);
+    onFoot('station-bunks', 'Станция · капсулы', 5.6, -104.6, [-4, 1.2, -106.8]);
+    onFoot('station-ledge', 'Станция · ход к докам Д2 и Д3', -7.2, -58.2, [-40, 1.7, -58.2]);
   }
 
   // The outpost «Рудный-7» (showcase stage 5): the landing, the entrance with

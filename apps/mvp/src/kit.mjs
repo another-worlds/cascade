@@ -17,8 +17,11 @@ import hubHead from '../models/hub_parts.json';
 import homeParts from '../models/home_parts.bin';
 import homeLight from '../models/home_light.webp';
 import homeHead from '../models/home_parts.json';
+import dockParts from '../models/dock_parts.bin';
+import dockLight from '../models/dock_light.webp';
+import dockHead from '../models/dock_parts.json';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead]};
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead]};
 const kits = {};
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
@@ -251,11 +254,11 @@ ${code}
   }`);
 }
 
-function kitMaterial(name) {
+function kitMaterial(name, haze) {
   const {head, light} = kits[name], N = head.names;
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
-    uKitEye: {value: new THREE.Vector3()}, uKitHaze: {value: new THREE.Vector4(0.125, 0.092, 0.062, 0.011)},
+    uKitEye: {value: new THREE.Vector3()}, uKitHaze: {value: new THREE.Vector4(...haze)},
     uKitLight: {value: light}, uKitNoise: {value: noiseTexture()},
     uKitCol: {value: head.mats.map((m) => new THREE.Vector3(...m[0]))},
     uKitPar: {value: head.mats.map((m, i) => new THREE.Vector3(m[1], m[2], m[3] ? GLOW[N[i]] ?? 1 : 0))},
@@ -385,9 +388,9 @@ vec3 kitBump(vec3 n, float h, float k) {
 /** The rooms seen from far away: only the ones under the open sky. */
 const SEEN = 90;
 
-export function buildKit(name, group, {y = 0, env = null} = {}) {
+export function buildKit(name, group, {y = 0, env = null, haze = [0.125, 0.092, 0.062, 0.011]} = {}) {
   const kit = kits[name], {head} = kit;
-  const mat = kitMaterial(name);
+  const mat = kitMaterial(name, haze);
   mat.envMap = env;
   const root = new THREE.Group();
   root.name = `kit:${name}`;
@@ -426,6 +429,8 @@ export function buildKit(name, group, {y = 0, env = null} = {}) {
     for (const m of movers) {
       if (!m.mesh.visible) continue;
       if (m.kind === 'spin') { m.mesh.quaternion.setFromAxisAngle(m.axis, (time * m.speed) % (Math.PI * 2)); continue; }
+      // A row of equal things: one step on, and it is the same row again.
+      if (m.kind === 'loop') { const f = (time * m.speed / m.span) % 1; m.mesh.position.set(...[0, 1, 2].map((i) => m.back[i] + (m.move[i] - m.back[i]) * f)); continue; }
       // There, a wait, back, a wait; the ends are soft.
       const leg = m.span / m.speed, T = 2 * (leg + m.wait), t = time % T;
       let f = t < leg ? t / leg : t < leg + m.wait ? 1 : t < 2 * leg + m.wait ? 1 - (t - leg - m.wait) / leg : 0;

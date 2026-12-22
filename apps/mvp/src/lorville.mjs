@@ -617,6 +617,22 @@ export function lvLamp(batch, x, y, z, h, side = 1) {
   batch.box('lvbase', std('warm', C.warm, 0.35, 0.8), [x - 0.18, y, z - 0.18], [x + 0.18, y + 0.5, z + 0.18]);
 }
 
+// ---------- a place's walk: its kit, the words on its walls, its people ----------
+
+/** The decor entries «kit» and «people» of a place; `anchors.kits` collects the kits (the kit first: the people take its light). */
+export function buildWalk(d, group, detail, animated, anchors) {
+  anchors.kits ??= [];
+  if (d.kind === 'kit') {
+    const kit = buildKit(d.name, group, {y: d.y, haze: d.name === 'dock' ? [0.040, 0.046, 0.054, 0.008] : undefined});
+    anchors.kits.push(kit);
+    buildSigns(kit.signs, d.y, detail);
+  }
+  if (d.kind === 'people') {
+    const people = makePeople(d, group, {y: d.y, light: anchors.kits.find((k) => k.name === d.kit)?.light});
+    animated.push((t, eye) => people.update(t, eye));
+  }
+}
+
 // ---------- the city's extras ----------
 
 /** Everything of the Lorville look that is not a box of the place data. */
@@ -630,15 +646,7 @@ export function buildLorville(place, group, batch, detailBatch, colliders, detai
     if (d.kind === 'metro') buildMetro(d, group, animated);
     if (d.kind === 'traffic') buildTraffic(d, group, animated);
     if (d.kind === 'billboards') buildBillboards(d.list, group);
-    if (d.kind === 'hub') {
-      const kit = buildKit('hub', group, {y: d.y});
-      anchors.kits.push(kit);
-      buildSigns(kit.signs, d.y, detail);
-    }
-    if (d.kind === 'people') {
-      const people = makePeople(d, group, {y: d.y, light: anchors.kits.find((k) => k.name === (d.kit ?? 'hub'))?.light});
-      animated.push((t, eye) => people.update(t, eye));
-    }
+    buildWalk(d, group, detail, animated, anchors);
     if (d.kind === 'apartment') buildApartment(d, group, detail, anchors);
   }
 }

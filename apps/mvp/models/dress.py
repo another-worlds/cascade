@@ -6,7 +6,7 @@ by doors, handrails and steps (visual-target.md, G-10); clean paint, no dirt.
 """
 import math
 
-from kit import Kit
+from kit import MATS, Kit
 
 SIDES = ('-x', '+x', '-z', '+z')
 FACING = {'-x': (-1, 0, 0), '+x': (1, 0, 0), '-z': (0, 0, -1), '+z': (0, 0, 1)}
@@ -46,8 +46,10 @@ class Side:
 
 
 class Dress(Kit):
-    def __init__(self, name, seed=1, plan=()):
+    def __init__(self, name, seed=1, plan=(), paint=None):
         super().__init__(name, seed)
+        for m, colour in (paint or {}).items():
+            MATS[m] = (colour, *MATS[m][1:])
         self.signs, self.plan = [], {q['id']: q for q in plan}
 
     def eyes(self, *ids, step=1.6):
@@ -285,6 +287,75 @@ class Dress(Kit):
         for h in (.4, .75):
             w.tube((t0, y + h, -deep), (t1, y + h, -deep), .011, 'steel', n=6, caps=False)
 
+    def shaft(self, sb):
+        """The walls of a drop, storey under storey, and the glow at its bottom."""
+        hx0, bottom, hz0, hx1, top, hz1 = sb
+        r = self.r
+        for s in ('-x', '+x', '-z', '+z'):
+            v = Side(self, sb, s)
+            v.box(v.t0 - .6, v.t1 + .6, bottom, top, .6, .7, 'dark', 0)
+            y = top
+            while y > bottom + 2:
+                h = min(7.2, y - bottom)
+                n = max(2, round((v.t1 - v.t0) / 2.4))
+                for i in range(n):
+                    a, c = v.t0 + (v.t1 - v.t0) * i / n, v.t0 + (v.t1 - v.t0) * (i + 1) / n
+                    kind = r.random()
+                    if kind < .55:
+                        v.box(a + .04, c - .04, y - h + .9, y - .3, .25, .5, r.choice(['wall', 'wall', 'pale', 'dark']), .05)
+                    elif kind < .8:
+                        for j in range(3):
+                            v.tube((a + .4 + j * .6, y - h, .4), (a + .4 + j * .6, y, .4), r.choice([.1, .16, .22]), r.choice(['steel', 'brass', 'teal', 'pale']), n=12, caps=False)
+                    else:
+                        v.box(a + .1, c - .1, y - h + 1.2, y - .8, .45, .5, 'window', 0)
+                        for j in range(4):
+                            v.box(a + .1, c - .1, y - h + 1.6 + j * 1.2, y - h + 1.7 + j * 1.2, .35, .46, 'dark', 0)
+                # A ledge with its lamp line every storey.
+                v.box(v.t0, v.t1, y - h, y - h + .5, .0, .6, 'dark', .04)
+                v.box(v.t0 + .5, v.t1 - .5, y - h - .05, y - h, .1, .2, 'warm' if r.random() < .6 else 'cold', 0)
+                y -= h
+        for x in (hx0 + .35, hx1 - .35):
+            for z in (hz0 + .35, hz1 - .35):
+                self.box((x - .16, bottom, z - .16), (x + .16, -.2, z + .16), 'steel', .02)
+        self.box((hx0 - .6, bottom - .2, hz0 - .6), (hx1 + .6, bottom, hz1 + .6), 'furnace', 0)
+        for i in range(math.ceil((hz1 - hz0) / 2.1)):
+            self.box((hx0, bottom + .6, hz0 + i * 2.1), (hx1, bottom + 1.3, hz0 + i * 2.1 + 1.0), 'dark', 0)
+
+    def storeys(self, w, n, y0, top):
+        """Works over people's heads: n fields of panels, pipes, windows and grilles, up to the top."""
+        r = self.r
+        for i in range(n):
+            a, c = w.t0 + (w.t1 - w.t0) * i / n + .55, w.t0 + (w.t1 - w.t0) * (i + 1) / n - .55
+            y = y0
+            while y < top - .6:
+                h = min(r.uniform(2.6, 5.4), top - y)
+                q = r.random()
+                if q < .5:
+                    m = r.choice(['wall', 'wall', 'pale', 'wall', 'teal'])
+                    p = max(1, round((c - a) / 3.2))
+                    for j in range(p):
+                        w.box(a + (c - a) * j / p + .03, a + (c - a) * (j + 1) / p - .03, y + .05, y + h - .05, .05, .4, m, .06)
+                    if r.random() < .5:
+                        w.box(a + .5, a + 1.7, y + .6, y + 1.9, -.12, .1, r.choice(['dark', 'orange', 'steel']), .04)
+                elif q < .78:
+                    yy = y + .35
+                    while yy < y + h - .3:
+                        rr = r.choice([.12, .2, .3, .38])
+                        w.tube((a - .6, yy + rr, .2), (c + .6, yy + rr, .2), rr, r.choice(['steel', 'brass', 'pale', 'teal', 'orange']), n=14, caps=False)
+                        yy += 2 * rr + r.uniform(.12, .4)
+                elif q < .9:
+                    w.box(a + .3, c - .3, y + .5, y + h - .5, .3, .36, 'window', 0)
+                    for j in range(1, 7):
+                        t = a + .3 + (c - a - .6) * j / 7
+                        w.box(t - .05, t + .05, y + .4, y + h - .4, .15, .32, 'dark', 0)
+                    w.box(a + .2, c - .2, y + .3, y + .5, .0, .4, 'dark', .03)
+                    w.box(a + .2, c - .2, y + h - .5, y + h - .3, .0, .4, 'dark', .03)
+                else:
+                    w.box(a, c, y + .1, y + h - .1, .1, .4, 'wall', .05)
+                    for j in range(int((h - 1) / .32)):
+                        w.box(a + .6, c - .6, y + .5 + j * .32, y + .62 + j * .32, .0, .12, 'dark', .02)
+                y += h
+
     # ---- floors and ceilings
 
     def floor(self, box, axis='x', side=.8, plate=2.0, deep=.55, glow=True, skip=None):
@@ -411,9 +482,9 @@ class Dress(Kit):
         w.D = x1 - x0 if 'x' in s else z1 - z0
         return w
 
-    def case(self, x0, y0, z0, x1, y1, z1):
+    def case(self, x0, y0, z0, x1, y1, z1, mat=None):
         """A shipping case: a coloured shell, dark corners, a lid, two latches."""
-        mat = self.r.choice(['orange', 'teal', 'pale', 'wall', 'dark', 'pale'])
+        mat = mat or self.r.choice(['orange', 'teal', 'pale', 'wall', 'dark', 'pale'])
         self.box((x0, y0, z0), (x1, y1, z1), mat, .03)
         h = y1 - y0
         for x in (x0 - .012, x1 - .07):
@@ -716,3 +787,311 @@ class Dress(Kit):
             self.box((x0 + .75, y0 + 1.12, z), (x0 + .8, y0 + 1.55, z + .8), 'cyan', 0)
         self.box((x0 - .02, y0 + .5, z0 + .2), (x0 + .02, y0 + .6, z1 - .2), 'amber', 0)
         self.lamp(((x0 + x1) / 2 - 1, y1 - .7, (z0 + z1) / 2), 0xdcebff, 8, 9)
+
+    # ---- the station's things
+
+    def t_table(self, b, face):
+        """A round table on one leg, three stools, what people left on it."""
+        x0, y0, z0, x1, y1, z1 = b
+        cx, cz, r = (x0 + x1) / 2, (z0 + z1) / 2, self.r
+        self.tube((cx, y1 - .045, cz), (cx, y1, cz), .46, 'pale', n=26)
+        self.tube((cx, y1 - .075, cz), (cx, y1 - .045, cz), .43, 'dark', n=26)
+        self.tube((cx, y0, cz), (cx, y1 - .07, cz), .045, 'steel', n=12, caps=False)
+        self.tube((cx, y0, cz), (cx, y0 + .035, cz), .27, 'dark', n=22, r2=.22)
+        a0 = r.uniform(0, 6.28)
+        for i in range(3):
+            a = a0 + math.tau * i / 3
+            x, z = cx + math.cos(a) * .64, cz + math.sin(a) * .64
+            self.tube((x, y0, z), (x, y0 + .03, z), .17, 'dark', n=16)
+            self.tube((x, y0, z), (x, y0 + .66, z), .03, 'steel', n=10, caps=False)
+            self.tube((x, y0 + .66, z), (x, y0 + .74, z), .185, 'cloth', n=18)
+            self.tube((x, y0 + .64, z), (x, y0 + .67, z), .175, 'dark', n=18)
+        for _ in range(r.randint(2, 4)):
+            a, d = r.uniform(0, 6.28), r.uniform(.08, .32)
+            x, z = cx + math.cos(a) * d, cz + math.sin(a) * d
+            if r.random() < .6:
+                self.tube((x, y1, z), (x, y1 + .1, z), .035, r.choice(['orange', 'white', 'teal']), n=12, r2=.042)
+            else:
+                self.box((x - .1, y1, z - .07), (x + .1, y1 + .018, z + .07), r.choice(['dark', 'steel', 'orange']), .006)
+
+    def t_bunks(self, b, face):
+        """Two tiers of sleeping capsules: a rounded mouth, a mattress, a reading light; some have the blind down."""
+        w = self.front(b, face)
+        y0, y1, D, r = b[1], b[4], w.D, self.r
+        n = max(1, round((w.t1 - w.t0) / 2.2))
+        H = (y1 - y0 - .12) / 2
+        w.box(w.t0, w.t1, y0, y0 + .12, .08, D, 'dark', .01)
+        w.box(w.t0, w.t1, y0, y1 + .5, D - .06, D, 'dark', 0)
+        for tier in range(2):
+            u, v = y0 + .12 + tier * H, y0 + .12 + (tier + 1) * H
+            for i in range(n):
+                a, c = w.t0 + (w.t1 - w.t0) * i / n + .02, w.t0 + (w.t1 - w.t0) * (i + 1) / n - .02
+                # The mouth's frame: a pale shell with thick rounded edges.
+                w.box(a, c, u, u + .16, 0, D, 'pale', .05)
+                w.box(a, c, v - .1, v, 0, D, 'pale', .04)
+                w.box(a, a + .12, u, v, 0, D, 'pale', .05)
+                w.box(c - .26, c, u, v, 0, D, 'pale', .05)
+                for s, t in ((1, a + .12), (-1, c - .26)):
+                    for q, e in ((1, u + .16), (-1, v - .1)):
+                        z = {'z': dict(rz=s * q * math.pi / 4), 'x': dict(rx=-s * q * math.pi / 4)}[w.s[1]]
+                        self.obox(w.p(t, e, D / 2), (.17, .17, D - .04) if 'z' in w.s else (D - .04, .17, .17), 'pale', cut=.0, **z)
+                # The button plate, the number's lamp.
+                w.box(c - .2, c - .06, u + .42, u + .66, -.012, .02, 'dark', .01)
+                w.box(c - .17, c - .09, u + .55, u + .62, -.018, 0, 'cyan', 0)
+                if r.random() < .34:
+                    k = 9
+                    for j in range(k):
+                        e = u + .17 + (v - u - .29) * j / k
+                        w.box(a + .13, c - .27, e, e + (v - u - .29) / k - .008, .06, .1, 'teal', .012)
+                    w.box(c - .17, c - .09, u + .46, u + .5, -.018, 0, 'amber', 0)
+                    continue
+                w.box(a + .1, c - .24, u + .14, v - .08, D - .1, D - .06, 'wall', 0)
+                w.box(a + .14, c - .3, u + .16, u + .3, .1, D - .1, 'linen', .05)
+                w.box(a + .5, c - .32, u + .27, u + .345, .08, D - .14, r.choice(['blanket', 'cloth', 'blanket']), .035)
+                w.box(a + .17, a + .47, u + .29, u + .42, .22, D - .22, 'linen', .06)
+                w.box(a + .2, a + .8, v - .15, v - .13, D - .16, D - .12, 'warm', 0)
+                w.box(a + .9, a + 1.4, u + .62, u + .86, D - .125, D - .1, 'black', .01)
+                w.box(a + .92, a + 1.38, u + .64, u + .84, D - .13, D - .124, 'cyan' if r.random() < .4 else 'dark', 0)
+        # Ladders between the capsules, the cornice with its line of light.
+        for i in range(n):
+            t = w.t0 + (w.t1 - w.t0) * (i + 1) / n - .15
+            for s in (-.17, .17):
+                w.tube((t + s, y0 + .1, -.05), (t + s, y0 + .12 + H + .7, -.05), .014, 'steel', n=8)
+            for j in range(5):
+                w.tube((t - .17, y0 + .35 + j * .3, -.05), (t + .17, y0 + .35 + j * .3, -.05), .012, 'steel', n=6, caps=False)
+        w.box(w.t0, w.t1, y1, y1 + .12, -.06, D, 'dark', .02)
+        w.box(w.t0 + .1, w.t1 - .1, y1 - .012, y1, -.045, -.02, 'warm', 0)
+
+    def t_cabinets(self, b, face):
+        """Tall lockers side by side."""
+        w = self.front(b, face)
+        y0, y1, D, r = b[1], b[4], w.D, self.r
+        n = max(2, round((w.t1 - w.t0) / .62))
+        w.box(w.t0, w.t1, y0, y0 + .1, .06, D, 'dark', 0)
+        for i in range(n):
+            a, c = w.t0 + (w.t1 - w.t0) * i / n, w.t0 + (w.t1 - w.t0) * (i + 1) / n
+            w.box(a + .006, c - .006, y0 + .1, y1, .03, D, 'dark', .01)
+            w.box(a + .02, c - .02, y0 + .12, y1 - .02, 0, .05, r.choice(['pale', 'pale', 'wall', 'teal', 'orange']), .015)
+            for j in range(4):
+                w.box(a + .14, c - .14, y1 - .26 - j * .05, y1 - .245 - j * .05, -.006, .01, 'black', 0)
+            w.box(c - .11, c - .08, y0 + 1.0, y0 + 1.2, -.025, .01, 'steel', .006)
+            w.box(a + .07, a + .12, y1 - .13, y1 - .1, -.006, .01, r.choice(['cyan', 'amber', 'cyan', 'red']), 0)
+
+    def t_workbench(self, b, face):
+        """A long bench: a steel top on drawers, a board of tools over it, a lamp along it."""
+        w = self.front(b, face)
+        y0, y1, a, c, D, r = b[1], b[4], w.t0, w.t1, w.D, self.r
+        w.box(a, c, y0 + .86, y0 + .94, 0, D, 'steel', .015)
+        n = max(3, round((c - a) / 1.1))
+        for i in range(n):
+            s, e = a + (c - a) * i / n, a + (c - a) * (i + 1) / n
+            if i % 3 == 2:
+                w.box(s + .04, s + .1, y0, y0 + .86, .06, .14, 'dark', .01)
+                w.box(e - .1, e - .04, y0, y0 + .86, .06, .14, 'dark', .01)
+                p, q = w.p(s + .2, y0, .2), w.p(e - .2, y0 + .5, D - .1)
+                self.case(*map(min, p, q), *map(max, p, q))
+                continue
+            w.box(s + .02, e - .02, y0 + .06, y0 + .86, .08, D, 'wall', .02)
+            k = r.randint(3, 5)
+            for j in range(k):
+                u = y0 + .12 + .7 * j / k
+                w.box(s + .05, e - .05, u, u + .7 / k - .02, .05, .1, r.choice(['orange', 'pale', 'orange', 'dark']), .012)
+                w.box((s + e) / 2 - .16, (s + e) / 2 + .16, u + .7 / k - .07, u + .7 / k - .045, .03, .06, 'steel', .005)
+        # The board and its tools.
+        w.box(a, c, y0 + 1.1, y1, D - .1, D - .04, 'dark', .01)
+        t = a + .15
+        while t < c - .4:
+            k, u = r.random(), y0 + r.uniform(1.75, 2.0)
+            if k < .35:
+                L = r.uniform(.25, .5)
+                w.tube((t + .05, u, D - .13), (t + .05, u - L, D - .13), .016, 'steel', n=8)
+                w.tube((t + .05, u - L, D - .13), (t + .05, u - L - .1, D - .13), .03, r.choice(['orange', 'teal', 'rubber']), n=10)
+                t += .15
+            elif k < .6:
+                w.tube((t + .14, u - .1, D - .16), (t + .14, u - .1, D - .1), .13, 'steel', n=18)
+                w.tube((t + .14, u - .1, D - .165), (t + .14, u - .1, D - .1), .08, 'dark', n=16)
+                t += .34
+            else:
+                e = r.uniform(.2, .42)
+                w.box(t, t + e, u - r.uniform(.2, .5), u, D - .22, D - .1, r.choice(['orange', 'teal', 'pale', 'steel']), .02)
+                t += e + .08
+        w.box(a + .1, c - .1, y1 - .06, y1, D - .45, D - .36, 'dark', .01)
+        w.box(a + .15, c - .15, y1 - .075, y1 - .06, D - .44, D - .37, 'cold', 0)
+        # On the top: a vice, boxes, a screen.
+        t = a + .4
+        while t < c - .6:
+            k = r.random()
+            if k < .3:
+                w.box(t, t + .22, y0 + .94, y0 + 1.1, .12, .4, 'orange', .03)
+                w.box(t + .02, t + .2, y0 + 1.04, y0 + 1.16, .1, .16, 'steel', .01)
+                w.tube((t - .1, y0 + 1.0, .1), (t + .32, y0 + 1.0, .1), .012, 'steel', n=8)
+            elif k < .6:
+                w.box(t, t + .4, y0 + .94, y0 + r.uniform(1.04, 1.2), .25, .55, r.choice(['pale', 'dark', 'teal']), .02)
+            else:
+                w.tube((t + .1, y0 + .94, .4), (t + .1, y0 + 1.16, .4), .07, r.choice(['brass', 'white', 'steel']), n=12)
+            t += r.uniform(.6, 1.1)
+
+    def t_stand(self, b, face):
+        """A ship's engine on a cradle, its covers off."""
+        x0, y0, z0, x1, y1, z1 = b
+        cy, cz, L, r = y0 + 1.5, (z0 + z1) / 2, x1 - x0, self.r
+        R = min((z1 - z0) / 2 - .35, y1 - cy - .05, .95)
+        for a, e, k, m in ((.1, .34, .72, 'dark'), (.34, .5, .96, 'pale'), (.66, .9, .9, 'pale')):
+            self.tube((x0 + L * a, cy, cz), (x0 + L * e, cy, cz), R * k, m, n=32)
+        self.tube((x0 + L * .5, cy, cz), (x0 + L * .66, cy, cz), R * .66, 'steel', n=28, caps=False)
+        self.tube((x0 + L * .9, cy, cz), (x0 + L * .985, cy, cz), R * .8, 'dark', n=32, r2=R * .98)
+        self.tube((x0 + L * .985, cy, cz), (x0 + L * .99, cy, cz), R * .7, 'furnace', n=28)
+        for a in (.34, .42, .5, .66, .78, .9):
+            self.tube((x0 + L * a - .03, cy, cz), (x0 + L * a + .03, cy, cz), R * 1.02, 'orange' if a in (.42,) else 'dark', n=32)
+        for i in range(10):
+            t = math.tau * i / 10
+            p = (cy + math.sin(t) * R * .8, cz + math.cos(t) * R * .8)
+            self.tube((x0 + L * .48, *p), (x0 + L * .68, *p), r.choice([.025, .04, .055]), r.choice(['brass', 'steel', 'teal', 'orange']), n=8, caps=False)
+        for a in (.24, .8):
+            x = x0 + L * a
+            self.box((x - .12, y0, cz - R - .25), (x + .12, y0 + .16, cz + R + .25), 'orange', .03)
+            for s in (-1, 1):
+                self.obox((x, y0 + .62, cz + s * R * .86), (.16, 1.15, .14), 'orange', rx=s * .32, cut=.02)
+            self.box((x - .1, cy - R * 1.02, cz - R * .55), (x + .1, cy - R * .8, cz + R * .55), 'rubber', .02)
+        self.box((x0 + L * .2, y0 + .02, cz - .1), (x0 + L * .84, y0 + .14, cz + .1), 'orange', .02)
+        # The taken cover on the floor, a tray with parts.
+        self.box((x0 + .3, y0, z1 - .34), (x0 + 1.6, y0 + .07, z1 - .02), 'pale', .03)
+        self.box((x1 - 1.5, y0 + .5, z0), (x1 - .5, y0 + .56, z0 + .4), 'steel', .01)
+        for x in (x1 - 1.45, x1 - .55):
+            self.box((x - .025, y0, z0 + .16), (x + .025, y0 + .5, z0 + .24), 'dark', .005)
+        for i in range(4):
+            self.tube((x1 - 1.35 + i * .23, y0 + .56, z0 + .2), (x1 - 1.35 + i * .23, y0 + r.uniform(.62, .74), z0 + .2), .06, r.choice(['brass', 'steel', 'orange']), n=12)
+
+    def t_sorter(self, b, face):
+        """The head of a belt: a housing the cases run into, its lamps and a screen."""
+        x0, y0, z0, x1, y1, z1 = b
+        w = self.front(b, face)
+        w.box(w.t0, w.t1, y0, y1, .04, w.D, 'wall', .06)
+        w.box(w.t0 - .03, w.t1 + .03, y1 - .3, y1 + .06, 0, w.D, 'dark', .05)
+        w.box(w.t0 + .1, w.t1 - .1, y1 - .36, y1 - .3, .0, .06, 'amber', 0)
+        w.box(w.t0 + .3, w.t1 - .3, y0 + 1.3, y0 + 1.75, .0, .06, 'black', .01)
+        w.box(w.t0 + .34, w.t1 - .34, y0 + 1.34, y0 + 1.71, -.006, .0, 'cyan', 0)
+        w.box(w.t0 + .2, w.t1 - .2, y0 + .2, y0 + 1.0, .0, .08, 'orange', .03)
+        self.strips((x0 + .1, y0 + .72, z1 - .02), (x1 - .1, y0 + 1.7, z1 + .02))
+        self.box((x0, y0 + 1.7, z1 - .1), (x1, y0 + 1.85, z1 + .1), 'hazard', .01)
+
+    def strips(self, a, b, w=.14):
+        """A curtain of rubber strips over a hatch, thin along x or z."""
+        alongx = b[0] - a[0] > b[2] - a[2]
+        i = 0 if alongx else 2
+        n = max(2, round((b[i] - a[i]) / w))
+        for j in range(n):
+            p, q = list(a), list(b)
+            p[i], q[i] = a[i] + (b[i] - a[i]) * j / n + .004, a[i] + (b[i] - a[i]) * (j + 1) / n - .004
+            k = 2 - i
+            e = .012 * (j % 2)
+            p[k], q[k] = p[k] + e, q[k] + e
+            self.box(p, q, 'rubber', 0)
+
+    def t_belt(self, b, face):
+        """A belt at the hip's height, along z: side beams, legs, rollers' lamps."""
+        x0, y0, z0, x1, y1, z1 = b
+        t = y0 + .72
+        self.box((x0 + .16, t - .06, z0), (x1 - .16, t, z1 + .6), 'rubber', 0)
+        self.box((x0 + .16, t - .3, z0), (x1 - .16, t - .26, z1 + .6), 'rubber', 0)
+        for x in (x0 + .06, x1 - .16):
+            self.box((x, t - .34, z0), (x + .1, t + .05, z1 + .6), 'orange', .02)
+        n = max(2, round((z1 - z0) / 1.4))
+        for i in range(n + 1):
+            z = z0 + .15 + (z1 - z0 - .3) * i / n
+            for x in (x0 + .1, x1 - .2):
+                self.box((x, y0, z - .05), (x + .1, t - .3, z + .05), 'dark', .01)
+            self.box((x0 + .1, y0 + .2, z - .03), (x1 - .1, y0 + .26, z + .03), 'dark', .005)
+        self.box((x1 - .062, t - .2, z0 + .1), (x1 - .054, t - .16, z1 - .1), 'amber', 0)
+
+    def t_silos(self, b, face):
+        """A battery of standing tanks with a ladder, a walk on top and lamps."""
+        w = self.front(b, face)
+        y0, y1, D, r = b[1], b[4], w.D, self.r
+        W = w.t1 - w.t0
+        n = max(1, round(W / (D + .1)))
+        R = min(W / n, D) / 2 - .16
+        w.box(w.t0, w.t1, y0, y0 + .5, .04, D, 'dark', .04)
+        w.box(w.t0 + .3, w.t1 - .3, y0 + .3, y0 + .36, .02, .06, 'amber', 0)
+        for i in range(n):
+            t = w.t0 + W * (i + .5) / n
+            P = lambda y: w.p(t, y, D / 2)
+            self.tube(P(y0 + .5), P(y1 - 1.0), R, 'pale', n=30, caps=False, dens=8)
+            self.tube(P(y1 - 1.0), P(y1 - .45), R, 'pale', n=30, r2=R * .45, dens=8)
+            for y, m in ((y0 + .9, 'dark'), (y0 + (y1 - y0) * .42, 'orange' if i % 2 == 0 else 'dark'), (y1 - 1.25, 'dark')):
+                self.tube(P(y), P(y + .22), R * 1.03, m, n=30, dens=8)
+            self.tube(P(y1 - .5), P(y1), .14, 'steel', n=12)
+            u = t + R + .05
+            for d in (D * .3, D * .7):
+                w.tube((u, y0 + .4, d), (u, y1 - .4, d), .07, r.choice(['steel', 'brass', 'teal']), n=10)
+            for s in (-.2, .2):
+                w.box(t + s - .02, t + s + .02, y0 + .5, y1 - .2, .02, .06, 'steel', 0)
+            for j in range(int((y1 - y0 - 1) / .32)):
+                w.box(t - .2, t + .2, y0 + .7 + j * .32, y0 + .73 + j * .32, .025, .055, 'steel', 0)
+        w.box(w.t0, w.t1, y1 - .34, y1 - .28, .05, .9, 'grate', 0)
+        w.tube((w.t0, y1 + .7, .06), (w.t1, y1 + .7, .06), .025, 'brass', n=8)
+        for i in range(2 * n + 1):
+            t = w.t0 + .04 + (W - .08) * i / (2 * n)
+            w.box(t - .02, t + .02, y1 - .3, y1 + .7, .04, .08, 'dark', 0)
+        w.tube((w.t0 + .2, y1 - .02, D * .5), (w.t1 - .2, y1 - .02, D * .5), .1, 'steel', n=12)
+        w.box(w.t0 + W * .5 - .7, w.t0 + W * .5 + .7, y1 - .42, y1 - .36, -.25, -.1, 'cold', 0)
+        self.lamp(w.p(w.t0 + W / 2, y1 - .8, -.8), 0xdcebff, 18, 12)
+
+    def t_rack(self, b, face):
+        """A steel frame two storeys high, filled with cases, bottles and cabinets, lamps under its decks."""
+        w = self.front(b, face)
+        y0, y1, D, r = b[1], b[4], w.D, self.r
+        W = w.t1 - w.t0
+        n = max(1, round(W / 3.1))
+        H = (y1 - y0) / 2
+        for i in range(n + 1):
+            t = w.t0 + .12 + (W - .24) * i / n
+            for d in (.12, D - .12):
+                w.box(t - .1, t + .1, y0, y1, d - .1, d + .1, 'dark', .02)
+            w.box(t - .16, t + .16, y0, y0 + .06, 0, D, 'dark', .01)
+        for lvl in (1, 2):
+            y = y0 + lvl * H
+            w.box(w.t0, w.t1, y - .2, y, 0, .14, 'orange' if lvl == 2 else 'dark', .02)
+            w.box(w.t0, w.t1, y - .2, y, D - .14, D, 'dark', .02)
+            w.box(w.t0, w.t1, y - .04, y, .1, D - .1, 'grate', 0)
+            for i in range(n):
+                t = w.t0 + W * (i + .5) / n
+                w.box(t - .55, t + .55, y - .27, y - .2, .25, .4, 'warm' if (i + lvl) % 2 else 'cold', 0)
+        w.box(w.t0, w.t1, y0 + .03, y0 + .05, .1, D - .1, 'grate', 0)
+        w.tube((w.t0, y1 + 1.0, .08), (w.t1, y1 + 1.0, .08), .025, 'brass', n=8)
+        for i in range(2 * n + 1):
+            t = w.t0 + .05 + (W - .1) * i / (2 * n)
+            w.box(t - .02, t + .02, y1, y1 + 1.0, .06, .1, 'dark', 0)
+        for lvl in range(2):
+            for i in range(n):
+                a, c, y = w.t0 + W * i / n + .3, w.t0 + W * (i + 1) / n - .3, y0 + lvl * H + .05
+                k = r.random()
+                if k < .4:
+                    t = a
+                    while t < c - .5:
+                        e = min(c - t, r.uniform(.8, 1.4))
+                        q = y
+                        while q < y + H - 1.2 and (q == y or r.random() < .7):
+                            h = r.uniform(.6, .95)
+                            p0, p1 = w.p(t + .03, q, .35), w.p(t + e - .03, q + h, D - .3)
+                            self.case(*map(min, p0, p1), *map(max, p0, p1))
+                            q += h + .02
+                        t += e
+                elif k < .7:
+                    m = max(2, int((c - a) / .52))
+                    for j in range(m):
+                        t = a + .26 + (c - a - .52) * j / max(1, m - 1)
+                        for d in (.55, 1.1):
+                            col = r.choice(['pale', 'orange', 'teal', 'steel'])
+                            w.tube((t, y, d), (t, y + 1.7, d), .2, col, n=14)
+                            w.tube((t, y + 1.7, d), (t, y + 1.86, d), .2, col, n=14, r2=.08)
+                            w.tube((t, y + 1.86, d), (t, y + 1.98, d), .05, 'brass', n=8)
+                    w.box(a, c, y + 1.2, y + 1.26, .3, .36, 'steel', 0)
+                else:
+                    w.box(a, c, y, y + H - .6, .5, D - .2, 'wall', .04)
+                    for j in range(3):
+                        s, e = a + (c - a) * j / 3 + .04, a + (c - a) * (j + 1) / 3 - .04
+                        w.box(s, e, y + .15, y + H - .75, .44, .52, r.choice(['pale', 'teal', 'wall']), .02)
+                        w.box(s + .1, e - .1, y + H - 1.2, y + H - .95, .42, .45, 'black', 0)
+                        w.box(s + .12, s + .2, y + H - 1.12, y + H - 1.04, .412, .42, r.choice(['cyan', 'amber', 'red']), 0)
+        self.lamp(w.p(w.t0 + W / 2, y0 + H - .6, -.6), 0xffc98a, 16, 11)

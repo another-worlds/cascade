@@ -87,7 +87,7 @@ export function createView(world, places, opts = {}) {
     b.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x), new THREE.Vector3(...F.y), new THREE.Vector3(...F.z)));
     b.origin = F.origin.slice();
     b.frame = F;
-    b.cut = (P.decor ?? []).find((d) => d.kind === 'hub')?.cut ?? null;
+    b.cut = (P.decor ?? []).find((d) => d.kind === 'kit' && d.cut)?.cut ?? null;
     for (const k of b.anchors.kits ?? []) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
