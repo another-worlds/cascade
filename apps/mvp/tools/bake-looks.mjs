@@ -104,6 +104,25 @@ class Tree {
 const HALF = (() => { const out = new Float32Array(RAYS * 3); for (let i = 0; i < RAYS; i++) { const r = Math.sqrt((i + 0.5) / RAYS), a = i * 2.399963; out.set([r * Math.cos(a), Math.sqrt(Math.max(0, 1 - r * r)), r * Math.sin(a)], i * 3); } return out; })();
 const BALL = (() => { const N = 128, out = []; for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963; out.push([r * Math.cos(a), y, r * Math.sin(a)]); } return out; })();
 
+/** Smooth what came from other surfaces, along neighbours that look the same way. */
+function soften(parts, nor, lit, dir, bad) {
+  for (const p of parts) {
+    const n = p.pos.length / 3, b = p.v0, deg = new Uint16Array(n), same = (i, j) => nor[(b + i) * 3] * nor[(b + j) * 3] + nor[(b + i) * 3 + 1] * nor[(b + j) * 3 + 1] + nor[(b + i) * 3 + 2] * nor[(b + j) * 3 + 2] > 0.9 && !bad[b + i] && !bad[b + j];
+    const pairs = [];
+    for (let k = 0; k < p.idx.length; k += 3) for (let a = 0; a < 3; a++) { const i = p.idx[k + a], j = p.idx[k + (a + 1) % 3]; if (same(i, j)) { pairs.push(i, j); deg[i]++; deg[j]++; } }
+    let cur = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i++) cur[i] = lit[b * 3 + i] - dir[b * 3 + i];
+    for (let round = 0; round < 4; round++) {
+      const sum = new Float32Array(n * 3);
+      for (let k = 0; k < pairs.length; k += 2) { const i = pairs[k] * 3, j = pairs[k + 1] * 3; for (let a = 0; a < 3; a++) { sum[i + a] += cur[j + a]; sum[j + a] += cur[i + a]; } }
+      const next = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) next[i * 3 + a] = deg[i] ? cur[i * 3 + a] * 0.35 + 0.65 * sum[i * 3 + a] / deg[i] : cur[i * 3 + a];
+      cur = next;
+    }
+    for (let i = 0; i < n * 3; i++) lit[b * 3 + i] = Math.max(0, dir[b * 3 + i] + cur[i]);
+  }
+}
+
 async function bakePlace(id, job = null) {
   const P = PLACES[id], B = dressed(id, P), t0 = Date.now();
   const parts = [...B.parts.values()].filter((p) => p.pos.length);
@@ -112,7 +131,7 @@ async function bakePlace(id, job = null) {
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), alb = new Float32Array(nv * 3), glow = new Uint8Array(nv), tri = new Float32Array(nt * 9), idx = new Uint32Array(nt * 3);
   for (const p of parts) {
     pos.set(p.pos, p.v0 * 3); nor.set(p.nor, p.v0 * 3);
-    for (let i = 0; i < p.pos.length / 3; i++) { const metal = p.par[i * 3 + 1] / 255; for (let a = 0; a < 3; a++) alb[(p.v0 + i) * 3 + a] = Math.min(0.85, (p.col[i * 4 + a] / 255) ** 2 * (1 - 0.35 * metal)); glow[p.v0 + i] = p.par[i * 3 + 2] > 4 ? 1 : 0; }
+    for (let i = 0; i < p.pos.length / 3; i++) { const metal = p.par[i * 4 + 1] / 255; for (let a = 0; a < 3; a++) alb[(p.v0 + i) * 3 + a] = Math.min(0.85, (p.col[i * 4 + a] / 255) ** 2 * (1 - 0.35 * metal)); glow[p.v0 + i] = p.par[i * 4 + 2] > 4 ? 1 : 0; }
     if (p.label) continue;
     p.idx.forEach((v, k) => { idx[p.t0 * 3 + k] = p.v0 + v; });
   }
@@ -179,7 +198,7 @@ async function bakePlace(id, job = null) {
     }
     out3[0] = r; out3[1] = g; out3[2] = b;
   };
-  const shared = (n) => new SharedArrayBuffer(n), mem = job?.mem ?? {dirL: shared(nv * 12), hitT: shared(nv * RAYS * 4), hitU: shared(nv * RAYS), hitV: shared(nv * RAYS), bad: shared(nv)};
+  const shared = (n) => new SharedArrayBuffer(n), mem = job?.mem ?? {dirL: shared(nv * 12), hitT: shared(nv * RAYS * 4), hitU: shared(nv * RAYS), hitV: shared(nv * RAYS), bad: shared(nv), wide: shared(nv)};
   const dirL = new Float32Array(mem.dirL);
   if (!job) {
     // The rays are shared out: every thread takes each n-th corner.
@@ -189,21 +208,22 @@ async function bakePlace(id, job = null) {
   const t1 = Date.now();
 
   // ----- what the surfaces give each other: the rays are cast once, their hits kept
-  const hitT = new Int32Array(mem.hitT), hitU = new Uint8Array(mem.hitU), hitV = new Uint8Array(mem.hitV), bad = new Uint8Array(mem.bad);
+  const hitT = new Int32Array(mem.hitT), hitU = new Uint8Array(mem.hitU), hitV = new Uint8Array(mem.hitV), bad = new Uint8Array(mem.bad), wide = new Uint8Array(mem.wide);
   const SKY = B.sky ?? [0.018, 0.02, 0.025], LOW = B.low ?? [0.02, 0.019, 0.017];
   if (job) for (let i = job.k; i < nv; i += job.n) {
     const nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2];
     let tx, ty, tz;
     if (Math.abs(ny) < 0.9) { const l = Math.hypot(nx, nz); tx = nz / l; ty = 0; tz = -nx / l; } else { const l = Math.hypot(ny, nz); tx = 0; ty = nz / l; tz = -ny / l; }
     const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
-    let back = 0;
+    let back = 0, open = 0;
     for (let k = 0; k < RAYS; k++) {
       const a = HALF[k * 3], b = HALF[k * 3 + 1], c = HALF[k * 3 + 2], dx = tx * a + nx * b + bx * c, dy = ty * a + ny * b + by * c, dz = tz * a + nz * b + bz * c, q = i * RAYS + k;
       if (tree.cast(from[i * 3], from[i * 3 + 1], from[i * 3 + 2], dx, dy, dz, 90, false)) {
-        if (tree.back) { back++; hitT[q] = -3; } else { hitT[q] = tree.i; hitU[q] = tree.u * 255; hitV[q] = tree.v * 255; }
-      } else hitT[q] = dy > 0 ? -1 : -2;
+        if (tree.back) { back++; hitT[q] = -3; } else { hitT[q] = tree.i; hitU[q] = tree.u * 255; hitV[q] = tree.v * 255; open += Math.min(1, tree.t / 1.6); }
+      } else { hitT[q] = dy > 0 ? -1 : -2; open++; }
     }
     if (back > RAYS * 0.4) bad[i] = 1;
+    wide[i] = 255 * open / Math.max(1, RAYS - back);
   }
   if (job) return null;
   const t2 = Date.now();
@@ -251,11 +271,17 @@ async function bakePlace(id, job = null) {
     fill(next);
     lit = next;
   }
+  // The light from walls is soft: what is left of the few rays' noise is smoothed out along the faces.
+  soften(parts, nor, lit, dirL, bad);
+  // A room's own soft light, less in its corners and under its things.
+  const roomAt = (x, y, z, e) => { let best = null, d = 1e9; for (const f of B.fills) { const q = Math.max(f.min[0] - x, x - f.max[0], f.min[1] - y, y - f.max[1], f.min[2] - z, z - f.max[2]); if (q < e && q < d) { d = q; best = f; } } return best; };
+  for (let i = 0; i < nv; i++) { const f = roomAt(from[i * 3], from[i * 3 + 1], from[i * 3 + 2], 0.16); if (!f) continue; const k = 0.15 + 0.85 * wide[i] / 255; for (let a = 0; a < 3; a++) lit[i * 3 + a] += f.c[a] * k; }
   // ----- the light people stand in
   const probes = B.probes.map(({id: pid, p, sun}) => {
     const way = [0, 0, 0];
     direct(p[0], p[1], p[2], 0, 1, 0, way);
-    const c = out3.slice();
+    const c = out3.slice(), own = roomAt(p[0], p[1], p[2], 0.3);
+    if (own) for (let a = 0; a < 3; a++) c[a] += own.c[a] * 0.9;
     for (const d of BALL) {
       if (!tree.cast(p[0], p[1], p[2], d[0], d[1], d[2], 90, false)) { const s = d[1] > 0 ? SKY : LOW; for (let a = 0; a < 3; a++) c[a] += s[a] / BALL.length; continue; }
       if (tree.back) continue;

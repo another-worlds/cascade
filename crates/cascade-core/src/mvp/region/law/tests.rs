@@ -316,6 +316,10 @@ fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
     let up = norm(sub(door, MOON_CENTER));
     stand(&mut w, mad(door, up, 1.65));
     run(&mut w, 0.5);
+    let r = act(&mut w, json!({"kind": "vehicle_leave"}));
+    assert_eq!(r["reason"], "дверь заперта: вы задержаны", "{r}");
+    // The page puts them in at once; without it the officer does, after 4 s.
+    run(&mut w, 4.0);
     assert_eq!(w.region.law.status, "transport");
     assert_eq!(w.region.fleet.player, Some((car, 2)));
     let r = act(&mut w, json!({"kind": "vehicle_leave"}));
@@ -346,7 +350,10 @@ fn a_car_theft_calls_the_patrol_and_ends_at_the_prisons_gate() {
     let d = (xz[0] - gate[0]).hypot(xz[1] - gate[1]);
     assert!(d < 40.0, "{d:.0} m from the gate");
     assert_eq!(kinds(&w, "delivered"), 1);
-    assert!(kinds(&w, "message") >= 4, "the officers spoke");
+    let said = |f: &&crate::mvp::FactRec| {
+        f.kind == "message" && matches!(f.data["who"].as_str(), Some("Сержант Рид" | "Рядовой Чен"))
+    };
+    assert_eq!(w.facts.iter().filter(said).count(), 3, "the officers spoke");
 }
 
 #[test]
@@ -443,6 +450,18 @@ fn every_start_of_the_debugger_stands() {
             json!({"kind": "debug_setup", "scenario": "story_prison", "stage": stage}),
         );
         assert_eq!(r["ok"], true, "{stage}: {r}");
+        if *stage == "ride" {
+            // Cuffed: nothing but the patrol's own seat.
+            let no = act(&mut w, json!({"kind": "vehicle_leave"}));
+            assert_eq!(no["ok"], false, "{no}");
+            let lead = w.region.law.patrol.cars[0];
+            let eye = w.region.fleet.cars[lead].to_system([0.55, 1.6, 1.4]);
+            let r = act(
+                &mut w,
+                json!({"kind": "vehicle_enter", "car": r["car"], "seat": 2, "force": true, "actor_pos": eye}),
+            );
+            assert_eq!(r["ok"], true, "{r}");
+        }
         run(&mut w, LOOK * 3.0);
         assert_eq!(w.econ.money_sum(), 0);
     }

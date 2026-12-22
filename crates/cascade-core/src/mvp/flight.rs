@@ -111,6 +111,11 @@ pub const DRAG_K: f64 = 1.0e-4;
 pub const SUBSTEP: f64 = 1.0 / 120.0;
 /// A landing: the gear touches slower than this downward, m/s…
 pub const LAND_SPEED: f64 = 4.0;
+/// Parts under this health show it (the power block has its own rule): the
+/// thrusters push sideways weaker, the gear takes a slower touch, the quantum
+/// drive spools longer, the mining laser does not light.
+pub const WORN: i64 = 50;
+pub const LAND_SPEED_WORN: f64 = 2.5;
 /// …with the ship's up within this of the ground's up, degrees.
 pub const LAND_TILT_DEG: f64 = 15.0;
 /// A hit into a solid faster than this wears the ship, m/s.
@@ -329,6 +334,12 @@ impl Ship {
     pub fn component(&self, key: &str) -> Option<&Component> {
         self.components.iter().find(|c| c.key == key)
     }
+    /// The health of a part, 0 when it is out.
+    pub fn part_health(&self, key: &str) -> i64 {
+        self.component(key)
+            .filter(|c| c.installed)
+            .map_or(0, Component::health)
+    }
     pub fn component_mut(&mut self, key: &str) -> Option<&mut Component> {
         self.components.iter_mut().find(|c| c.key == key)
     }
@@ -338,6 +349,20 @@ impl Ship {
         match self.component("power_block") {
             Some(c) if c.installed => c.health(),
             _ => 0,
+        }
+    }
+
+    /// Worn thrusters: below [`WORN`] the side thrust falls to 0.6 at 0.
+    pub fn manoeuvre(&self) -> f64 {
+        let h = self.part_health("thrusters") as f64;
+        (0.6 + 0.4 * h / WORN as f64).min(1.0)
+    }
+    /// Worn gear takes a slower touch.
+    pub fn land_speed(&self) -> f64 {
+        if self.part_health("gear") < WORN {
+            LAND_SPEED_WORN
+        } else {
+            LAND_SPEED
         }
     }
 
@@ -558,7 +583,8 @@ impl World {
         let n = (dt / SUBSTEP).ceil().max(1.0) as usize;
         let h = dt / n as f64;
         for _ in 0..n {
-            self.fly_substep(input, h);
+            let held = self.assisted(input);
+            self.fly_substep(&held, h);
             self.t += h;
             self.mine_tick(input, h);
         }
@@ -592,8 +618,8 @@ impl World {
         let ground_up = input.landing.then(|| self.up_here());
         let level_up = ground_up
             .filter(|_| self.ship.clear < LEVEL_BELOW && input.rot.iter().all(|r| r.abs() < 0.02));
-        // A thrust governor of the big bench.
-        let tuned = self.forge_bonus("ship", "thrust");
+        // The pips and the boost, then a thrust governor of the big bench.
+        let gain = self.systems.gain(input.boost) * self.forge_bonus("ship", "thrust");
         let s = &mut self.ship;
         s.nav = nav;
         s.limits = [fwd_max, other_max];
@@ -620,8 +646,9 @@ impl World {
         // Translation: what the pilot asks for, as an acceleration in the
         // ship frame, within the thrusters.
         let v_loc = s.q.unrotate(s.vel);
-        let f = s.thrust_factor() * tuned;
-        let (main, side) = (A_MAIN * f, A_SIDE * f);
+        // The power block, the pips, the boost and the cargo's mass.
+        let f = s.thrust_factor() * gain;
+        let (main, side) = (A_MAIN * f, A_SIDE * f * s.manoeuvre());
         let t = input.thrust;
         let want = if input.brake {
             // The space brake: every axis at the main engine's acceleration.
@@ -765,7 +792,7 @@ impl World {
         let at = self.ship.pos;
         if vn < 0.0 {
             let speed = -vn;
-            if hard_landing && speed >= LAND_SPEED {
+            if hard_landing && speed >= self.ship.land_speed() {
                 self.record_wear("gear", 10, "жёсткая посадка", at);
                 self.record_wear("power_block", 5, "жёсткая посадка", at);
             } else if speed >= HIT_SPEED {
@@ -809,7 +836,7 @@ impl World {
         };
         let vs = dot(self.ship.vel, up);
         let tilt = angle_deg(self.ship.up(), up);
-        if tilt < LAND_TILT_DEG && vs > -LAND_SPEED {
+        if tilt < LAND_TILT_DEG && vs > -self.ship.land_speed() {
             self.settle(
                 up,
                 ground,
@@ -866,7 +893,7 @@ impl World {
         }
         let vs = dot(self.ship.vel, up);
         let tilt = angle_deg(self.ship.up(), up);
-        if lowest.1 && tilt < LAND_TILT_DEG && vs > -LAND_SPEED {
+        if lowest.1 && tilt < LAND_TILT_DEG && vs > -self.ship.land_speed() {
             let ground = mad(b.center, up, len(sub(lowest.2, b.center)));
             self.settle(up, ground, LandedOn::Ground { body });
         } else {

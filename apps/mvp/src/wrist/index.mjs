@@ -69,9 +69,9 @@ export function createWristband() {
       const n = Math.max(1, apps.length);
       const next = ((i % n) + n) % n;
       if (next !== page) { apps[page]?.release?.(); if (!o.back) history.push(page); if (history.length > 12) history.shift(); }
-      const same = next === page && !o.target;
+      const news = next !== page || o.byKey || ['target', 'id', 'node', 'good', 'key', 'filter'].some((k) => o[k] !== undefined);
       page = next;
-      if (!same || o.byKey) apps[page]?.open?.(o);
+      if (news) apps[page]?.open?.(o);
       dirty = true;
     },
     /** The devices' clock asks for a fresh page now and then (play.mjs); the panel decides itself when to draw. */
@@ -151,6 +151,8 @@ export function createWristband() {
       return true;
     }
     if (apps[page]?.press?.(code)) { dirty = true; return true; }
+    // R leads to what the page is about: the task's step, the message's place, the machine, the node.
+    if (code === 'KeyR') { const t = apps[page]?.leadTo?.(); if (t) dev.map.setTarget({...t}); else X.sfx('deny'); dirty = true; return true; }
     if (code.startsWith('Arrow')) { if (panel.move(code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : 1)) { dirty = true; } }
     return true;
   };
@@ -246,7 +248,7 @@ export function createWristband() {
       ui.text(a.title, RAIL / 2, y + h - 22, T.xs, col, {align: 'center', weight: cur ? 650 : 500, max: RAIL - 6});
       ui.text(String(i + 1), 12, y + 32, T.xs, cur ? C.cyan : C.faint, {weight: 500});
       const n = a.badge?.() ?? 0;
-      if (n > 0) { ui.circle(RAIL / 2 + 32, y + 20, 15, C.cyan); ui.text(n > 9 ? '9+' : String(n), RAIL / 2 + 32, y + 30, T.xs - 2, C.ink, {align: 'center', weight: 700}); }
+      if (n > 0) { const s = n > 9 ? '9+' : String(n), bw = Math.max(34, ui.measure(s, T.xs, 700) + 16); ui.rect(RAIL / 2 + 36 - bw / 2, y + 4, bw, 34, C.cyan, 17); ui.text(s, RAIL / 2 + 36, y + 31, T.xs, C.ink, {align: 'center', weight: 700}); }
     });
     header(ui, app); footer(ui, app);
     c.restore();
@@ -307,7 +309,10 @@ export function createWristband() {
         ui.circle(RAIL + 36, y + 28, 7, C.cyan);
         const w = ui.text(t.a, RAIL + 56, y + 38, T.xs, C.text, {weight: 650, max: max - 30});
         if (t.b && max - w > 160) ui.text(t.b, RAIL + 56 + w + 22, y + 38, T.xs, C.soft, {weight: 500, max: max - w - 60});
-      } else ui.text(app.hints?.() ?? 'E или левая кнопка — нажать · правая — назад', RAIL + 28, y + 37, T.xs, C.dim, {weight: 500, max});
+      } else {
+        const to = app.leadTo?.();
+        ui.text(app.hints?.() ?? (to ? `E — нажать · R — вести: ${X.m.shortOf(to)} · правая — назад` : 'E или левая кнопка — нажать · правая — назад'), RAIL + 28, y + 37, T.xs, C.dim, {weight: 500, max});
+      }
     });
   }
 
@@ -367,17 +372,17 @@ export function createWristband() {
   // ---------------------------------------------------------------- for the dashboards
   /**
    * What a driver needs: {name, dist (m along the way), turn: {dir: 'left' |
-   * 'right' | 'ahead' | 'arrive', in (m), angle}, eta (s), road}; null without
-   * a target.
+   * 'right' | 'ahead' | 'arrive', in (m), angle}, at: [x, z] of the target,
+   * eta (s), road}; null without a target.
    */
   dev.guide = () => {
     const m = X.m, t = m?.target;
     if (!t) return null;
     const p = m.xz(ctx.game.eyeWorld());
-    if (!m.route || !p) { const d = m.distTo(t); return d === null ? null : {name: t.name, dist: d, turn: {dir: 'ahead', in: d, angle: 0}, eta: null, road: null}; }
+    if (!m.route || !p) { const d = m.distTo(t); return d === null ? null : {name: t.name, dist: d, turn: {dir: 'ahead', in: d, angle: 0}, at: t.xz ?? null, eta: null, road: null}; }
     const at = X.routes.along(m.route, p, m.route.at ?? 0);
     const turn = X.routes.turn(m.route, p, at.i) ?? {dir: at.left < 400 ? 'arrive' : 'ahead', in: at.left, angle: 0};
-    return {name: t.name, dist: at.left, turn, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
+    return {name: t.name, dist: at.left, turn, at: t.xz, eta: X.routes.time({len: at.left, off: Math.min(m.route.off, at.left)}, X.riding()), road: m.nearRoad(p, 20)?.road.name ?? null, off: at.d};
   };
 
   // ---------------------------------------------------------------- for the checks (tools/wrist-check.mjs) and the bots

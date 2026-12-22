@@ -1,28 +1,48 @@
-// «Задания»: the stories, the jobs of the network, the freight contracts and
-// what the hands are busy with now, in one list by state; on the right the
-// chosen one with its steps, pay and the way to its place.
-import {C, T, icon, dist as fmt, span, credits, plural, alpha} from '../style.mjs';
+// «Задания»: the stories, the freight of the network, the norms at the
+// machines, the workshop's orders and the far runs in one list by state; on
+// the right the chosen one with its steps, pay and the way to its place. What
+// a board gives the band can take too (`wrist: true`), and it leads there.
+import {C, T, icon, goodIcon, dist as fmt, span, credits, plural, alpha, cap1, kg} from '../style.mjs';
 
 const TABS = [['active', 'Активные'], ['open', 'Доступные'], ['done', 'Завершённые']];
-const LIST_W = 560, ROW = 96;
+const LIST_W = 600, ROW = 96, HEADER = 50;
+const DANGER_WORD = ['тихая', 'обычная', 'опасная', 'очень опасная'], DANGER_TONE = [C.green, C.soft, C.amber, C.red];
+const PART = ['story', 'haul', 'craft', 'shop', 'now', 'far'];
 
 export function createTasksApp(X) {
   const {m} = X;
-  let tab = 'active', sel = null, list = [], listT = -9;
+  let tab = 'active', sel = null, list = [], listT = -9, sure = null; // the task whose giving up was asked once, till when
 
   function refresh(force = false) {
     if (!force && m.t - listT < 0.25 && m.t >= listT) return;
-    listT = m.t; list = m.tasks();
+    listT = m.t;
+    const d = new Map(), far = (t) => { if (!d.has(t.id)) d.set(t.id, t.target ? m.distTo(t.target) ?? 1e12 : 1e12); return d.get(t.id); };
+    list = m.tasks().slice();
+    // Nearer work first within its part; the stories keep their order.
+    list.sort((a, b) => PART.indexOf(a.part) - PART.indexOf(b.part) || (a.part === 'story' ? 0 : Math.round(far(a) / 50) - Math.round(far(b) / 50)));
+    for (const t of list) t.far = far(t);
   }
-  const shown = () => list.filter((t) => (tab === 'done' ? t.group === 'done' || t.group === 'failed' : t.group === tab));
-  const cur = () => list.find((t) => t.id === sel) ?? shown()[0] ?? null;
+  const inTab = (t) => (tab === 'done' ? t.group === 'done' || t.group === 'failed' : t.group === tab);
+  const shown = () => list.filter(inTab);
+  const cur = () => shown().find((t) => t.id === sel) ?? shown()[0] ?? null;
 
-  /** Take a story on the band: the core gives it as a board would. */
+  /** Take a task on the band: the core gives it as a board would. */
   function take(t) {
-    const r = X.act('story_take', {story: t.raw.id, wrist: true});
+    const {kind, ...a} = t.take, r = X.act(kind, {...a, wrist: true});
     if (!r?.ok) return;
-    follow(t, true); tab = 'active'; sel = t.id; refresh(true);
-    X.toast(`Взято: ${t.title}`, 'браслет ведёт к первому шагу');
+    follow(t, true); tab = 'active'; sel = t.id; refresh(true); X.panel.resetScroll('tasks');
+    X.toast(`Взято: ${t.title}`, t.target || t.src === 'story' ? 'браслет ведёт к первому шагу' : '');
+  }
+  /** Give a task back: asked twice, for the customer remembers it. */
+  function drop(t) {
+    if (sure?.id !== t.id || m.t > sure.t) { sure = {id: t.id, t: m.t + 4}; X.sfx('select'); X.dirty(); return; }
+    sure = null;
+    const {kind, ...a} = t.drop, r = X.act(kind, a);
+    if (r?.ok) { if (m.tracked === t.id) m.tracked = null; refresh(true); X.toast(`Отказались: ${t.title}`, ''); }
+  }
+  function claim(t) {
+    const {kind, ...a} = t.claim, was = m.wallet, r = X.act(kind, {...a, wrist: true});
+    if (r?.ok) { refresh(true); X.toast(`Расчёт получен: ${credits(m.wallet - was)}`, t.title); }
   }
   function follow(t, quiet = false) {
     m.tracked = t.id; m.autoKey = null;
@@ -40,23 +60,51 @@ export function createTasksApp(X) {
     icon(ui.ctx, t.group === 'done' ? 'check' : t.group === 'failed' ? 'cross' : t.icon, x + 42, y + h / 2, 38, col, 1.8);
     ui.field(x, y, w - 8, h, () => {
       const pay = t.pay ? credits(t.pay) : '', pw = pay ? ui.measure(pay, T.xs, 600) + 20 : 0;
-      ui.text(t.title, x + 78, y + 42, T.s, C.text, {weight: 600, max: w - 110});
-      ui.text(tracked ? 'Отслеживается' : [t.src === 'story' && t.org ? null : t.kind, t.org ? m.org(t.org).short : null, t.minutes && t.group === 'open' ? `${t.minutes} мин` : null].filter(Boolean).join(' · '), x + 78, y + 78, T.xs, tracked ? C.cyan : C.dim, {weight: 500, max: w - 110 - pw});
+      ui.text(t.title, x + 72, y + 42, T.s, C.text, {weight: 600, max: w - 98});
+      const d = t.group !== 'done' && t.far < 1e9 ? fmt(t.far) : null;
+      const line = t.claim ? 'Ждёт расчёт' : tracked ? 'Отслеживается' : [t.sub ?? (t.org ? m.org(t.org).short : t.kind), t.minutes && t.group === 'open' ? `${t.minutes} мин` : d].filter(Boolean).join(' · ');
+      ui.text(line, x + 72, y + 78, T.xs, t.claim ? C.green : tracked ? C.cyan : t.urgent && t.group === 'open' ? C.amber : C.dim, {weight: 500, max: w - 104 - pw});
       if (pay) ui.text(pay, x + w - 28, y + 78, T.xs, C.green, {align: 'right', weight: 600});
     });
   }
-
-  function stepsHeight(ui, t, w) {
-    let h = 0;
-    for (const s of t.steps) h += Math.max(1, lines(ui, s.text, w - 60, T.s)) * T.s * 1.24 + 24;
-    return h;
+  /** The list with the name of each part over its tasks. */
+  function column(ui, x, y, w, h) {
+    const rows = shown(), parts = PART.map((p) => [p, rows.filter((t) => t.part === p)]).filter(([, l]) => l.length), heads = parts.length > 1;
+    const total = rows.length * ROW + (heads ? parts.length * HEADER : 0);
+    ui.scroll('tasks', x, y, w, h, total, (sy) => {
+      for (const [p, l] of parts) {
+        if (heads) { ui.text(m.taskGroups[p], x + 6, sy + 35, T.xs, C.dim, {weight: 600}); sy += HEADER; }
+        for (const t of l) { if (sy + ROW > y - 4 && sy < y + h + 4) row(ui, t, x, sy, w - 12, ROW); sy += ROW; }
+      }
+    }, ROW);
   }
+
   const lines = (ui, s, max, size) => {
     ui.font(size, 500);
     let n = 1, cur2 = '';
     for (const wd of String(s).split(/\s+/)) { const next = cur2 ? `${cur2} ${wd}` : wd; if (ui.ctx.measureText(next).width > max && cur2) { n++; cur2 = wd; } else cur2 = next; }
     return n;
   };
+  function stepsHeight(ui, t, w) {
+    let h = 0;
+    for (const s of t.steps) h += Math.max(1, lines(ui, s.text, w - 60, T.s)) * T.s * 1.24 + 24;
+    return h;
+  }
+  /** Pay, standing, place, load, road, time: only what is known. */
+  function factsOf(t) {
+    const out = [];
+    if (t.pay) out.push(['credit', 'Оплата', credits(t.pay), C.green]);
+    const d = X.wayTo(t.target);
+    if (t.target) out.push([t.target.short ? 'jobs' : 'pin', d !== null ? fmt(d) : 'Место', t.target.short ?? m.shortOf(t.target), C.text]);
+    if (t.good) out.push([goodIcon(t.good), t.group === 'active' ? `Погружено ${Math.min(t.load, t.units)} из ${t.units}` : `${t.units} ${plural(t.units, 'ящик', 'ящика', 'ящиков')}${Number.isFinite(t.raw?.kg) ? ` · ${kg(t.raw.kg * 1000)}` : ''}`, cap1(m.good(t.good).short), C.text]);
+    if (t.k !== undefined && t.group === 'active') out.push(['check', 'Норма', `${Math.round(t.k * 100)} %`, C.text]);
+    const rep = typeof t.rep === 'number' ? (t.rep ? [[t.org, t.rep]] : []) : Object.entries(t.rep ?? {}).sort((a, b) => b[1] - a[1]);
+    if (rep.length) out.push(['law', m.org(rep[0][0]).short, `${rep[0][1] > 0 ? '+' : '−'}${Math.abs(rep[0][1])} доверия`, rep[0][1] > 0 ? C.green : C.red]);
+    if (Number.isFinite(t.until) && t.until > m.t && t.group === 'active') out.push(['clock', 'Осталось', span(t.until - m.t), C.amber]);
+    if (t.danger !== undefined && t.danger !== null) out.push(['danger', 'Дорога', DANGER_WORD[t.danger] ?? '', DANGER_TONE[t.danger] ?? C.text]);
+    if (t.minutes && t.group === 'open') out.push(['clock', 'Займёт', `около ${t.minutes} мин`, C.text]);
+    return out;
+  }
 
   function detail(ui, t, x, y, w, h) {
     X.card(ui, {x, y, w, h});
@@ -66,57 +114,65 @@ export function createTasksApp(X) {
       ui.text([t.kind, t.org ? m.org(t.org).name : null].filter(Boolean).join(' · '), px + 44, y + 53, T.xs, C.dim, {weight: 600, max: pw - 44});
       let ly = y + 104;
       ly += ui.wrap(t.title, px, ly, pw, T.l, C.text, {weight: 650, lines: 2, lh: 1.14}) - 10;
-      if (t.text) ly += ui.wrap(t.text, px, ly + 14, pw, T.s, C.soft, {weight: 450, lines: 4, lh: 1.26}) + 14;
-      // Pay, standing, place, time: only what is known.
-      const facts = [];
-      if (t.pay) facts.push(['credit', 'Оплата', credits(t.pay), C.green]);
-      const rep = typeof t.rep === 'number' ? (t.rep ? [[t.org, t.rep]] : []) : Object.entries(t.rep ?? {}).sort((a, b) => b[1] - a[1]);
-      if (rep.length) facts.push(['law', 'Отношения', `${m.org(rep[0][0]).short} ${rep[0][1] > 0 ? '+' : '−'}${Math.abs(rep[0][1])}`, rep[0][1] > 0 ? C.green : C.red]);
-      const d = X.wayTo(t.target);
-      if (t.target) facts.push(['pin', `${t.target.short ? 'Доска · ' : ''}${d !== null ? fmt(d) : 'Место'}`, t.target.short ?? m.shortOf(t.target), C.text]);
-      if (Number.isFinite(t.until) && t.until > m.t) facts.push(['clock', 'Осталось', span(t.until - m.t), C.amber]);
-      if (t.minutes && t.group === 'open') facts.push(['clock', 'Займёт', `около ${t.minutes} мин`, C.text]);
-      if (t.good) facts.push(['cargo', m.good(t.good).name, `${t.units} ${plural(t.units, 'единица', 'единицы', 'единиц')}`, C.text]);
+      const say = t.group === 'done' && t.end ? t.end : t.text;
+      if (say) ly += ui.wrap(say, px, ly + 14, pw, T.s, C.soft, {weight: 450, lines: 4, lh: 1.26}) + 14;
+      const facts = t.group === 'done' ? [] : factsOf(t), by = y + h - 82;
       if (facts.length) {
         ly += 8;
-        const n = Math.min(3, facts.length), fw = (pw - (n - 1) * 14) / n;
-        facts.slice(0, 3).forEach(([ic, a, b, col], i) => {
-          const fx = px + i * (fw + 14);
-          ui.rect(fx, ly, fw, 92, C.card2, 12);
-          icon(ui.ctx, ic, fx + 30, ly + 30, 28, C.dim, 1.9);
-          ui.field(fx, ly, fw, 92, () => { ui.text(a, fx + 54, ly + 40, T.xs, C.dim, {weight: 500, max: fw - 66}); ui.text(b, fx + 18, ly + 77, T.s, col, {weight: 650, max: fw - 32}); });
+        const room = by - ly - (t.steps.length ? Math.min(210, stepsHeight(ui, t, pw)) : 0), most = Math.max(1, Math.min(2, Math.floor(room / 104)));
+        // Rows of tiles, each as wide as its words; what is left over is shared out.
+        const rows = [];
+        for (const f of facts) {
+          const need = Math.min(pw, Math.ceil(Math.max(ui.measure(f[1], T.xs, 500) + 74, ui.measure(f[2], T.s, 650) + 38))), r = rows[rows.length - 1];
+          if (r && r.list.length < 3 && r.w + 14 + need <= pw) { r.list.push([f, need]); r.w += 14 + need; } else if (rows.length < most) rows.push({list: [[f, need]], w: need}); else break;
+        }
+        rows.forEach((r, j) => {
+          const more = Math.min(150, (pw - r.w) / r.list.length), fy = ly + j * 104;
+          let fx = px;
+          for (const [[ic, a, b, col], need] of r.list) {
+            const fw = need + more;
+            ui.rect(fx, fy, fw, 92, C.card2, 12);
+            icon(ui.ctx, ic, fx + 32, fy + 30, 28, C.dim, 1.9);
+            ui.field(fx, fy, fw, 92, () => { ui.text(a, fx + 56, fy + 40, T.xs, C.dim, {weight: 500, max: fw - 62}); ui.text(b, fx + 18, fy + 77, T.s, col, {weight: 650, max: fw - 26}); });
+            fx += fw + 14;
+          }
         });
-        ly += 108;
+        ly += rows.length * 104 + 4;
       }
-      const by = y + h - 82, sh = by - ly - 14;
+      const sh = by - ly - 14;
       if (t.steps.length && sh > 60) {
         const total = stepsHeight(ui, t, pw);
         ui.scroll('steps', px, ly, pw, sh, total, (sy) => {
           for (const s of t.steps) {
-            const n = Math.max(1, lines(ui, s.text, pw - 60, T.s)), rh = n * T.s * 1.24 + 24, now = s === t.now && !s.done && t.group !== 'done';
+            const n = Math.max(1, lines(ui, s.text, pw - 60, T.s)), rh = n * T.s * 1.24 + 24, now = s === t.now && !s.done && t.group !== 'done', done = s.done || t.group === 'done';
             if (now) ui.rect(px, sy, pw - 12, rh - 4, C.cyanSoft, 10);
-            if (s.done) icon(ui.ctx, 'check', px + 24, sy + 26, 30, C.green, 2.4); else if (now) icon(ui.ctx, 'right', px + 24, sy + 26, 30, C.cyan, 2.4); else ui.circle(px + 24, sy + 26, 8, C.faint, false, 2.5);
-            ui.wrap(s.text, px + 52, sy + 37, pw - 60, T.s, s.done ? C.dim : now ? C.text : C.soft, {weight: now ? 600 : 500, lh: 1.24});
+            if (done) icon(ui.ctx, 'check', px + 24, sy + 26, 30, C.green, 2.4); else if (now) icon(ui.ctx, 'right', px + 24, sy + 26, 30, C.cyan, 2.4); else ui.circle(px + 24, sy + 26, 8, C.faint, false, 2.5);
+            ui.wrap(s.text, px + 52, sy + 37, pw - 60, T.s, done ? C.dim : now ? C.text : C.soft, {weight: now ? 600 : 500, lh: 1.24});
             sy += rh;
           }
         });
       }
-      const act = t.group === 'active', tracked = m.trackedTask(list)?.id === t.id, story = t.src === 'story';
-      const row = [];
-      if (story && t.group === 'open') row.push({id: 'task:take', w: 1.1, text: 'Взять', icon: 'check', main: true, onPress: () => take(t)});
-      if (act) row.push(tracked ? {id: 'task:map', w: 1.6, text: 'Показать на карте', main: true, onPress: () => X.go('map', {target: t.target}), off: !t.target} : {id: 'task:track', w: 1.4, text: 'Отслеживать', icon: 'target', main: true, onPress: () => follow(t)});
-      if (t.target && !(act && tracked)) row.push({id: 'task:map', w: 1.6, text: story && t.group === 'open' ? 'Где доска' : 'Показать на карте', icon: story ? 'map' : null, main: !act && !story, onPress: () => X.go('map', {target: t.target})});
-      if (t.target && (act || !story) && t.group !== 'done') row.push({id: 'task:lead', w: 1, text: m.target?.id === t.target.id ? 'Ведёт' : 'Вести', icon: 'route', disabled: m.target?.id === t.target.id, onPress: () => { if (act) follow(t); X.dev.map.setTarget({...t.target}); X.dirty(); }});
-      const live = row.filter((b) => !b.off), sum = live.reduce((a, b) => a + b.w, 0), gap = 14, unit = Math.min(210, (pw - gap * (live.length - 1)) / Math.max(1, sum));
+      const act = t.group === 'active', tracked = m.trackedTask(list)?.id === t.id, open = t.group === 'open', can = open && t.take;
+      const row2 = [];
+      if (t.claim) row2.push({id: 'task:claim', w: 1.7, text: 'Получить расчёт', icon: 'credit', main: true, onPress: () => claim(t)});
+      if (can) row2.push({id: 'task:take', w: 1.1, text: 'Взять', icon: 'check', main: true, onPress: () => take(t)});
+      if (act && !tracked) row2.push({id: 'task:track', w: 1.4, text: 'Отслеживать', icon: 'target', main: !t.claim, onPress: () => follow(t)});
+      if (t.target && t.group !== 'done') {
+        row2.push({id: 'task:map', w: 1.55, text: t.src === 'story' && open ? 'Где доска' : 'На карте', icon: 'map', main: !can && !t.claim && (tracked || !act), onPress: () => X.go('map', {target: t.target})});
+        if (!can) row2.push({id: 'task:lead', w: 1, text: m.target?.id === t.target.id ? 'Ведёт' : 'Вести', icon: 'route', disabled: m.target?.id === t.target.id, onPress: () => { if (act) follow(t); X.dev.map.setTarget({...t.target}); X.dirty(); }});
+      }
+      if (act && t.drop) { const ask = sure?.id === t.id && m.t < sure.t; row2.push({id: 'task:drop', w: 1.2, text: ask ? 'Точно?' : 'Отказаться', danger: true, onPress: () => drop(t)}); }
+      const sum = row2.reduce((a, b) => a + b.w, 0), gap = 12, unit = Math.min(212, (pw - gap * (row2.length - 1)) / Math.max(1, sum));
       let bx = px;
-      for (const b of live) { X.button(ui, {...b, x: bx, y: by, w: b.w * unit, h: 56}); bx += b.w * unit + gap; }
-      if (!live.length && t.group === 'open') ui.text('Берут у доски или у человека: здесь только условия.', px, by + 38, T.xs, C.dim, {weight: 500, max: pw});
+      for (const b of row2) { X.button(ui, {...b, x: bx, y: by, w: b.w * unit, h: 56}); bx += b.w * unit + gap; }
+      if (!row2.length && open) ui.text('Берут у доски или у человека: здесь только условия.', px, by + 38, T.xs, C.dim, {weight: 500, max: pw});
     });
   }
 
   return {
     id: 'tasks', title: 'Задания', icon: 'tasks',
-    badge: () => 0,
+    /** Money that waits to be taken. */
+    badge: () => m.tasks().filter((t) => t.claim).length,
     open(o = {}) {
       refresh(true);
       if (o.id) { const t = list.find((x) => x.id === o.id); if (t) { sel = t.id; tab = t.group === 'failed' ? 'done' : t.group; } } else if (!shown().length) tab = list.some((t) => t.group === 'active') ? 'active' : 'open';
@@ -133,18 +189,20 @@ export function createTasksApp(X) {
         if (on) ui.rect(x + 18, b.y + 53, tw - 46, 4, C.cyan, 2);
         ui.text(`${name} · ${n[id]}`, x + (tw - 10) / 2, b.y + 39, T.s, on ? C.text : C.soft, {align: 'center', weight: on ? 650 : 550});
       });
-      const y = b.y + 74, h = b.h - 74, rows = shown();
-      if (!rows.length) {
-        const s = {active: ['Активных дел нет', 'Выберите работу во вкладке «Доступные»: там видно, где её берут.'], open: ['Свободной работы нет', 'Узлы пока справляются сами. Загляните позже или спросите у людей.'], done: ['Здесь будет сделанное', 'Законченные истории и работы остаются в этом списке.']}[tab];
+      const y = b.y + 74, h = b.h - 74;
+      if (!shown().length) {
+        const s = {active: ['Активных дел нет', 'Выберите работу во вкладке «Доступные»: её можно взять прямо с браслета.'], open: ['Свободной работы нет', 'Узлы пока справляются сами. Загляните позже или спросите у людей.'], done: ['Здесь будет сделанное', 'Законченные истории и работы остаются в этом списке.']}[tab];
         X.card(ui, {x: b.x, y, w: b.w, h: 190});
         ui.text(s[0], b.x + 36, y + 78, T.l, C.text, {weight: 650}); ui.text(s[1], b.x + 36, y + 130, T.s, C.soft, {weight: 450, max: b.w - 72});
         return;
       }
-      ui.list('tasks', b.x, y, LIST_W, h, rows, ROW, (t, rx, ry, rw, rh) => row(ui, t, rx, ry, rw, rh));
+      column(ui, b.x, y, LIST_W, h);
       const t = cur();
       if (t) detail(ui, t, b.x + LIST_W + 20, y, b.w - LIST_W - 20, h);
     },
-    sig() { refresh(); const t = cur(); return `${tab}|${sel}|${list.map((x) => `${x.id}${x.group}${x.now?.text ?? ''}${x.steps.filter((s) => s.done).length}`).join()}|${Math.round((t?.target ? m.distTo(t.target) ?? 0 : 0) / 10)}|${t?.until ? Math.floor(m.t / 5) : ''}|${m.tracked}`; },
+    sig() { refresh(); const t = cur(); return `${tab}|${sel}|${list.map((x) => `${x.id}${x.group}${x.now?.text ?? ''}${x.steps.filter((s) => s.done).length}`).join()}|${Math.round((t?.target ? m.distTo(t.target) ?? 0 : 0) / 10)}|${t?.until ? Math.floor(m.t / 5) : ''}|${m.tracked}|${sure && m.t < sure.t ? 1 : 0}|${m.target?.id ?? ''}`; },
     alpha,
+    leadTo() { const t = cur(); if (!t?.target || t.group === 'done' || t.group === 'failed') return null; return t.group === 'active' ? {...t.target, task: t.id} : t.target; },
+    get tab() { return tab; }, get list() { refresh(); return list; },
   };
 }

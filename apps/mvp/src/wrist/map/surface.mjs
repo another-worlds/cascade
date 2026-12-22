@@ -201,7 +201,7 @@ export function createSurface({m, relief}) {
       const add = (o, pos, extra = {}) => { const d = POINT[o.kind]; if (d && pos) out.push({id: o.id, kind: o.kind, cat: d[0], icon: d[1], name: extra.name ?? o.name ?? d[2], pos: pos.slice(), place: id, ...extra}); };
       for (const t of p.terminals ?? []) add(t, t.pos, {name: termName(t)});
       for (const s of p.spots ?? []) {
-        if (['machine', 'face', 'tap', 'bed', 'intake', 'stand', 'locker', 'gate'].includes(s.kind)) add(s, s.pos, {name: s.name ?? POINT[s.kind][2]});
+        if (['machine', 'face', 'tap', 'bed', 'intake', 'stand', 'locker', 'gate'].includes(s.kind)) add(s, s.pos, {name: s.name ?? (s.kind === 'face' && s.good ? `Жила: ${m.good(s.good).short}` : POINT[s.kind][2]), good: s.good ?? null});
       }
       for (const pad of p.pads ?? []) add({...pad, kind: 'pad'}, pad.center, {name: pad.name ?? `Площадка ${pad.number}`, size: pad.size, number: pad.number});
       // The same thing many times in one spot (a row of beds): one mark with a count.
@@ -221,7 +221,7 @@ export function createSurface({m, relief}) {
 /** The short name of a terminal: «Лифт · А1», «Ремонт», «Цех ремонта». */
 export function termName(t) {
   const d = POINT[t.kind];
-  if (t.kind === 'cargo') { const suf = String(t.name).split('·')[1]?.trim(); return suf ? `Лифт · ${suf}` : 'Лифт'; }
+  if (t.kind === 'cargo') { const suf = String(t.name).split('·')[1]?.trim().replace(/^Площадка\s*/, 'пл. '); return suf ? `Лифт · ${suf}` : 'Лифт'; }
   if (t.kind === 'repair' && /цех/i.test(t.name)) return 'Цех ремонта';
   if (['contracts', 'shop', 'rent', 'refinery', 'bench', 'repair'].includes(t.kind)) return d[2];
   return t.name ?? d?.[2] ?? t.kind;
