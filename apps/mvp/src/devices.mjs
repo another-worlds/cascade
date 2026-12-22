@@ -98,6 +98,10 @@ export function createMenu(settings, onChange) {
   Object.assign(resetBtn.style, {font: `600 20px ${FONT}`, color: '#eef3f6', background: '#16323c', border: '1px solid #4fd6ff', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer'});
   resetBtn.addEventListener('click', (e) => { e.preventDefault(); onChange('hints-reset'); resetBtn.textContent = 'Подсказки вернутся'; setTimeout(() => { resetBtn.textContent = 'Показать снова'; }, 2500); });
   row('Подсказки клавиш в кабине', resetBtn);
+  const storyBtn = resetBtn.cloneNode();
+  storyBtn.textContent = 'Выбрать';
+  storyBtn.addEventListener('click', (e) => { e.preventDefault(); onChange('stories'); });
+  row('Истории: начать другую', storyBtn);
   const info = document.createElement('div');
   Object.assign(info.style, {fontSize: '20px', color: '#b9c6cc', marginTop: '14px', lineHeight: '28px'});
   root.append(info);
