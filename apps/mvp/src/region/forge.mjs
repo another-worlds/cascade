@@ -4,17 +4,20 @@
 import './forge/sounds.mjs';
 import {createBench} from './forge/bench.mjs';
 import {createForgeScreen} from './forge/screen.mjs';
+import {createRange} from './forge/range.mjs';
+import {createRepair} from './forge/repair.mjs';
 
 export function createForge(R) {
   const data = R.data.forge;
   if (!data || !R.places[data.place]) return {};
   const bench = createBench(R);
   createForgeScreen(R, bench);
-  const parts = [bench].filter(Boolean);
+  const range = createRange(R), repair = createRepair(R);
+  const parts = [bench, range, repair].filter(Boolean);
   const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };
   const at = (x, z, look) => ({place: data.place, x, z, look});
   return {
-    bench, data,
+    bench, range, repair, data,
     step(dt) { for (const p of parts) p.step?.(dt); },
     draw(eye, q, dt) { for (const p of parts) p.draw?.(eye, q, dt); },
     press: (code) => !!first('press', code),
