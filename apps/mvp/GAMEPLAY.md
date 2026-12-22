@@ -147,6 +147,7 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
                         lines: [{id, name, state: 'run'|'no_input'|'full'|'broken'|'captured', k, need: [good]}] } },
          trucks: [{id, idx, from, to, good, units, state: 'load'|'drive'|'unload'|'idle'|'lost'|'stopped', eta_s, road, s, x, z}],
          flows: [{from, to, good, per_h}],
+         runs: [{good, from, to, n, cost, gain, way, price, buy}], // the best batches for the player's purse
          events: [{id, kind: 'raid'|'shortage'|'lost'|'found'|…, t, node?, road?, x?, z?, text, until}],
          jobs: [{id, kind: 'freight'|'escort'|'work'|…, title, org, from?, to?, good?, units?, pay, rep, text,
                  status: 'open'|'taken'|'done'|'failed', steps: [{text, done, now}], target?: {place?, spot?, x?, z?, label}, until?}] },
@@ -154,7 +155,9 @@ every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
   forge:  { benches: {…}, items: [{id, kind: 'module'|'weapon', …}], jobs: […], repairs: […] },
   law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
             status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s },
-  squads: { groups: [{id, side, kind, x, z, state, members}], convoy? },
+  squads: { groups: [{id, side, kind, x, z, state, alive, members}], convoy?,
+            raids: [{id, name, road, x, z, phase: 'warn'|'fight'|'rob'|'leave'|'over', outcome, foes, help, to, text}],
+            patrols: [{id, name, group, phase, car, x, z}] },
   story:  { active, list: [{id, title, text, status, reward, steps: [{id, text, done, now, target?}]}] } }
 ```
 
@@ -275,13 +278,33 @@ sources for the fixed pool (`game/lights.mjs`).
 | C | crouch; Z lie prone is not used |
 | H (hold) | hands up: surrender |
 | L | the helmet's lamp |
-| Tab | the wristband; while open the mouse moves its cursor |
+| Tab, M | the wristband; its map. While it is up the mouse moves its cursor, the left button or E presses, the right one goes back, 1–8 open its pages, the wheel scrolls or zooms, R leads to what the page is about, F on the map shows where you are; the legs keep walking, slowly |
 
 | Riding | |
 | --- | --- |
 | W S A D | throttle, brake and reverse, steer; Space the hand brake; Shift boost |
 | Mouse | look; in the turret aim, left button fires |
 | L lights, H horn, R engine | Y leave; V changes the seat |
+
+## The wristband
+
+`src/wrist/`: `index.mjs` the device (keys, cursor, frame, footer), `model.mjs`
+the band, the arm and the curved glass, `state.mjs` one plain model of the
+core's answers for every page, `apps/*` the eight pages, `map/*` relief, plans,
+routes, `holo.mjs` figures of light over the glass, `ui/panel.mjs` the shared
+canvas kit. It only reads the core and sends acts with `wrist: true`.
+
+| For other parts (`devices.wrist`) | |
+| --- | --- |
+| `route` | `{to, pts: [[x, z], …], len, eta, danger, off}` along the roads, or null |
+| `guide()` | for a dashboard: `{name, dist, turn: {dir, in, angle}, at: [x, z], eta, road}` or null |
+| `map.setTarget(t)`, `map.clearTarget()` | lead to `model.resolve({place, spot} \| {place, terminal} \| {node} \| {car} \| {x, z}, label)` |
+| `setPage(PAGE.map, {target})`, `X.go('tasks', {id})` | open a page on something |
+| `map.mini(ui, box, {at, k, mark, me})` | a small live map on any panel |
+| `peek(true)` | the band blinks at the edge of the view |
+
+`tools/wrist-check.mjs` presses through it as a player does and measures every
+text of every page: at least 22 px, contrast 4.5, nothing outside its field.
 
 ## Stories
 

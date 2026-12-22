@@ -110,7 +110,8 @@ export function createModel({core, game, work, region, places}) {
     if (place) {
       out.title = m.placeName(place);
       const f = g.frames[place], l = f?.toLocal(eye);
-      const room = (places[place]?.rooms ?? []).find((r) => r.name && l && l[0] >= r.min[0] && l[0] <= r.max[0] && l[1] >= r.min[1] - 0.5 && l[1] <= r.max[1] + 0.5 && l[2] >= r.min[2] && l[2] <= r.max[2]);
+      const inRoom = (e) => (places[place]?.rooms ?? []).find((r) => r.name && l && l[0] >= r.min[0] - e && l[0] <= r.max[0] + e && l[1] >= r.min[1] - 0.5 && l[1] <= r.max[1] + 0.5 && l[2] >= r.min[2] - e && l[2] <= r.max[2] + e);
+      const room = inRoom(0) ?? (m.st.person?.breathing === 'room' ? inRoom(1.2) : null); // a bed's niche is a little outside its room's box
       out.room = room?.name ?? null;
       out.sub = aboard ? 'На борту своего судна' : room?.name ?? (l ? padAt(place, l) : null) ?? (m.st.person?.breathing === 'room' ? 'В помещении' : 'На открытом месте');
     } else if (aboard && S.mode === MODE.travel) {

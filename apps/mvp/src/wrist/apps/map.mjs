@@ -34,6 +34,7 @@ export function createMapApp(X) {
   const system = createSystemMap({core: m.core});
   const mini = createMini({m, relief});
   const cam = {base: null, cx: 0, cz: 0, k: 1, kT: 1, a: null, pan: null, follow: true, moved: -9};
+  let ware = null; // the good the stock layer shows at every node, or null: what each lacks
   let layer = 'traffic', filter = 'all', items = [], itemsKey = '', lastScale = '', sel = -1, itemsT = -9;
   let trans = null, drag = null, snap = null, safe = false, pin = null, here = null;
   let listRect = {x: 0, y: 0, w: 0, h: 0}, revealSel = false, occ = [], covers = [], tipNow = null, stripW = 620;
@@ -449,12 +450,28 @@ export function createMapApp(X) {
     if (it.raid) return `${it.raid.word} · ${fmt(it.d)}`;
     const n = it.node, low = n?.stocks.find((s) => s.need);
     if (n?.why) return cap1(n.why);
+    if (layer === 'stock' && ware && n) { const w = wareAt(n); return w ? `${cap1(m.good(ware).short)}: ${Math.round(w.have)} из ${Math.round(w.cap)}${w.ask ? ` · отдают ${w.ask}, берут ${w.bid}` : ''}` : `${cap1(m.good(ware).short)}: не держат`; }
     if (layer === 'stock' && low) return `${cap1(m.good(low.good).short)}: ${Math.round(low.have)} из ${Math.round(low.cap)}`;
     if (layer === 'work' && n?.jobs.length) return n.jobs[0].title;
     return Number.isFinite(it.d) ? fmt(it.d) : '';
   }
-  /** Three small bars under a node: what it is short of. */
+  /** What a node holds of the chosen good and its prices, or null when it does not deal in it. */
+  function wareAt(n) {
+    const s = n.stocks.find((q) => q.good === ware);
+    return s ? {...s, ask: n.live?.price?.[ware] ?? null, bid: n.live?.buy?.[ware] ?? null} : null;
+  }
+  /** Under a node: its stock of the chosen good and the price it asks, else three small bars of what it is short of. */
   function drawStocks(ui, x, y, n) {
+    if (ware) {
+      const s = wareAt(n);
+      if (!s) return;
+      const col = s.k < 0.15 ? C.red : s.k < 0.4 ? C.amber : C.green, a = `${Math.round(s.have)} / ${Math.round(s.cap)}`, base = m.good(ware).base || 1, b = s.ask ? `${s.ask < base * 0.94 ? '▼ ' : s.ask > base * 1.06 ? '▲ ' : ''}${s.ask} кр` : '';
+      const w = Math.max(ui.measure(a, T.xs, 650), b ? ui.measure(b, T.xs, 550) : 0) + 24, h = b ? 78 : 44;
+      ui.rect(x - w / 2, y + 30, w, h, 'rgba(5,14,19,0.9)', 8); ui.rect(x - w / 2 + 8, y + 30 + h - 9, (w - 16) * Math.min(1, s.k), 5, col, 2);
+      ui.text(a, x, y + 58, T.xs, col, {align: 'center', weight: 650}); if (b) ui.text(b, x, y + 91, T.xs, C.text, {align: 'center', weight: 550});
+      occ.push([x - w / 2, y + 30, x + w / 2, y + 30 + h]);
+      return;
+    }
     const list = n.stocks.filter((s) => s.need || s.k < 0.25).slice(0, 3), w = 92;
     list.forEach((s, i) => {
       const yy = y + 34 + i * 15, col = s.k < 0.15 ? C.red : s.k < 0.4 ? C.amber : C.green;
@@ -492,6 +509,7 @@ export function createMapApp(X) {
     items.forEach((it, i) => { const [x, y] = view.px(...pointOf(it)); if (!off(x, y)) hits.push([it, i, x, y]); });
     if (s === 'district') {
       for (const [it, , x, y] of hits) { const r = it.kind === 'node' ? 26 : 20; occ.push([x - r, y - r, x + r, y + r]); }
+      const quiet = (it) => layer === 'stock' && ware && it.kind === 'node' && !wareAt(it.node);
       if (view.k > 0.14) roadNames(ui);
       for (const [it, i, x, y] of hits) {
         const node = it.kind === 'node', r = node ? 25 : it.kind === 'raid' ? 21 : 19;
@@ -499,14 +517,16 @@ export function createMapApp(X) {
         if (over && i !== sel) tip(x, y, it.node?.name ?? it.name, nodeTip(it));
         if (it.kind === 'raid') { const q = (t * 0.7) % 1; c.strokeStyle = alpha(C.red, 0.75 * (1 - q)); c.lineWidth = 4; c.beginPath(); c.arc(x, y, r + 30 * q, 0, Math.PI * 2); c.stroke(); }
         if (it.status === 'captured' || it.status === 'stopped') badge(c, x, y, r + 8, alpha(C.red, 0.35 + 0.25 * Math.sin(t * 3)), 'rgba(0,0,0,0)', 5);
+        c.globalAlpha = quiet(it) && !on ? 0.4 : 1;
         badge(c, x, y, r, i === sel ? C.cyan : on ? C.text : it.color);
         icon(c, it.icon, x, y, r * 1.36, i === sel ? C.cyan : node ? C.text : it.color, 1.9);
+        c.globalAlpha = 1;
         if (layer === 'stock' && it.node) drawStocks(ui, x, y, it.node);
         if (layer === 'work' && it.node?.jobs.length) { ui.circle(x + r * 0.95, y - r * 0.85, 18, C.green); ui.text(String(it.node.jobs.length), x + r * 0.95, y - r * 0.85 + 10, T.xs, C.ink, {align: 'center', weight: 700}); occ.push([x + r * 0.95 - 18, y - r * 0.85 - 18, x + r * 0.95 + 18, y - r * 0.85 + 18]); }
       }
       if (layer === 'traffic') movers(ui);
       events(ui);
-      for (const [it, i, x, y] of hits) label(ui, it.name, x, y, it.kind === 'node' ? 31 : 25, i === sel ? C.cyan : it.status === 'captured' || it.kind === 'raid' ? '#ffb0a8' : it.kind === 'node' ? C.text : C.soft, {sides: SIDES[it.id] ?? 'rldu', force: i === sel || it.kind === 'node' || it.kind === 'raid', weight: it.kind === 'node' ? 650 : 500});
+      for (const [it, i, x, y] of hits) if (!quiet(it) || i === sel) label(ui, it.name, x, y, it.kind === 'node' ? 31 : 25, i === sel ? C.cyan : it.status === 'captured' || it.kind === 'raid' ? '#ffb0a8' : it.kind === 'node' ? C.text : C.soft, {sides: SIDES[it.id] ?? 'rldu', force: i === sel || it.kind === 'node' || it.kind === 'raid', weight: it.kind === 'node' ? 650 : 500});
     } else {
       const id = curPlace();
       const pl = id ? surface.plan(id, surface.levelOf(id, here.place, here.feet)) : null;
@@ -648,6 +668,19 @@ export function createMapApp(X) {
         ui.text(n, x + 48, y + 34, T.xs, on ? C.text : C.soft, {weight: on ? 650 : 550});
         x += w + 10;
       }
+      if (layer === 'stock') {
+        // The goods: one press shows that good at every node, the next brings back what each lacks.
+        const list = Object.keys(m.data.goods ?? {}), w = 48, gx = RECT.x + 16, gy = y - 60;
+        ui.rect(gx - 4, gy - 4, list.length * w + 8, 56, GLASS, 10); ui.frame(gx - 4, gy - 4, list.length * w + 8, 56, C.line, 1.5, 10);
+        list.forEach((id, i) => {
+          const gd = m.good(id), on = ware === id, hv = ui.hot({id: `ware:${id}`, x: gx + i * w, y: gy, w, h: 48, onPress: () => { ware = on ? null : id; X.sfx('select'); X.dirty(); }, hint: gd.name});
+          if (on || hv) ui.rect(gx + i * w + 2, gy + 2, w - 4, 44, on ? '#17495a' : '#10242d', 8);
+          if (on) ui.rect(gx + i * w + 10, gy + 43, w - 20, 3, C.cyan, 1);
+          icon(ui.ctx, goodIcon(id), gx + (i + 0.5) * w, gy + 23, 29, on ? C.text : gd.color, 2);
+          if (hv) tip(gx + (i + 0.5) * w, gy + 6, gd.name);
+        });
+        drawTip(ui);
+      }
       if (layer === 'danger') {
         const lx = RECT.x + 16, ly = y - 172;
         ui.rect(lx, ly, 292, 160, GLASS, 9); ui.frame(lx, ly, 292, 160, C.line, 1.5, 9);
@@ -727,7 +760,8 @@ export function createMapApp(X) {
     if (on || hv) ui.rect(x, y + 2, w, h - 4, on ? C.cyanSoft : C.card, 9);
     if (on) ui.rect(x, y + 10, 5, h - 20, C.cyan, 2);
     icon(ui.ctx, it.icon, x + 32, y + h / 2, 31, isT ? C.route : on ? C.cyan : it.color, 1.9);
-    const d = Number.isFinite(it.d) ? fmt(it.d) : '', dw = d ? ui.measure(d, T.xs, 500) + 14 : 0;
+    const has = layer === 'stock' && ware && it.kind === 'node' && scale() === 'district' ? wareAt(it.node) : undefined;
+    const d = has ? `${Math.round(has.have)} / ${Math.round(has.cap)}` : has === null ? '—' : Number.isFinite(it.d) ? fmt(it.d) : '', dw = d ? ui.measure(d, T.xs, 500) + 14 : 0;
     ui.field(x, y, w - 62, h, () => {
       if (h > ROW) {
         ui.text(it.name, x + 60, y + 36, T.s, isT ? '#ff9fe4' : it.kind === 'beacon' && !on ? C.soft : C.text, {weight: on ? 650 : 550, max: w - 128});
@@ -846,7 +880,7 @@ export function createMapApp(X) {
     const R1 = RECT.x + RECT.w, B1 = RECT.y + RECT.h, sc = scale();
     occ = [[RECT.x, RECT.y, RECT.x + 458, RECT.y + 78], [R1 - 74, RECT.y, R1, RECT.y + 188]];
     if (m.target && sc !== 'system') occ.push([RECT.x, RECT.y + 76, RECT.x + stripW + 26, RECT.y + (m.route?.choice && sc === 'district' ? 198 : 140)]);
-    if (sc === 'district') occ.push([RECT.x, B1 - 74, RECT.x + 800, B1]);
+    if (sc === 'district') occ.push([RECT.x, B1 - (layer === 'stock' ? 136 : 74), RECT.x + 800, B1]);
     if (sc !== 'system') occ.push([R1 - 190, B1 - 62, R1, B1]);
     covers = occ.slice();
     c.save(); c.beginPath(); c.rect(RECT.x, RECT.y, RECT.w, RECT.h); c.clip();
@@ -888,7 +922,7 @@ export function createMapApp(X) {
     open(o = {}) {
       drag = null; pin = null;
       game.loadDests();
-      if (o.target) { if (!show(o.target)) openHere(); } else if (cam.base === null || !o.keep) openHere();
+      if (o.ware) { ware = o.ware; layer = 'stock'; look(); sel = -1; cam.follow = false; openDistrict({animate: false}); } else if (o.target) { if (!show(o.target)) openHere(); } else if (cam.base === null || !o.keep) openHere();
       refresh(true);
       if (o.byKey) { if (sel < 0 && items.length) sel = 0; revealSel = true; X.park(items[sel] ? `go:${items[sel].id}` : null); }
     },
@@ -921,6 +955,7 @@ export function createMapApp(X) {
     get items() { refresh(); return items; }, get sel() { return sel; }, set sel(i) { sel = i; },
     mini, lead, setTarget, clearTarget, route, show, setScale, scale, zoom, enter, cam, view, surface, relief, system, look, centre, choose, openHere,
     get here() { return here ?? look(); }, get layer() { return layer; }, set layer(v) { layer = v; X.dirty(); },
+    get ware() { return ware; }, set ware(v) { ware = v; X.dirty(); },
     get filter() { return filter; }, set filter(v) { filter = v; refresh(true); X.dirty(); },
     rect: RECT,
   };

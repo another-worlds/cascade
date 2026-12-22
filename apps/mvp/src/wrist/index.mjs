@@ -69,7 +69,7 @@ export function createWristband() {
       const n = Math.max(1, apps.length);
       const next = ((i % n) + n) % n;
       if (next !== page) { apps[page]?.release?.(); if (!o.back) history.push(page); if (history.length > 12) history.shift(); }
-      const news = next !== page || o.byKey || ['target', 'id', 'node', 'good', 'key', 'filter'].some((k) => o[k] !== undefined);
+      const news = next !== page || o.byKey || ['target', 'id', 'node', 'good', 'key', 'filter', 'ware'].some((k) => o[k] !== undefined);
       page = next;
       if (news) apps[page]?.open?.(o);
       dirty = true;

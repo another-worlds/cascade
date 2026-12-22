@@ -108,7 +108,8 @@ export function createNetApp(X) {
     ui.field(x, y, w, h, () => {
       icon(ui.ctx, goodIcon(good), x + 26, y + 30, 48, gd.color, 1.7);
       const tw = ui.text(gd.name, x + 66, y + 46, T.l, C.text, {weight: 650, max: 480});
-      ui.text(`обычная цена ${credits(gd.base)} · ${gd.unit_kg} кг`, x + 66 + tw + 24, y + 44, T.xs, C.dim, {weight: 500, max: w - 90 - tw});
+      ui.text(`обычно ${credits(gd.base)} · ящик ${gd.unit_kg} кг`, x + 66 + tw + 24, y + 44, T.xs, C.dim, {weight: 500, max: w - 300 - tw});
+      X.button(ui, {id: 'net:ware', x: x + w - 200, y: y + 2, w: 200, h: 52, text: 'На карте', icon: 'map', onPress: () => X.go('map', {ware: good})});
       chain(ui, good, x, y + 72, w);
       const ty = y + 168, c = [x + 8, x + 288, x + 640, x + 768, x + w - 34];
       head(ui, x, ty, w, [['Узел', c[0]], ['Запас', c[1]], ['Отдают', c[2], 'right'], ['Берут', c[3], 'right'], ['В час', c[4], 'right']]);
