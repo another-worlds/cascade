@@ -21,6 +21,7 @@ mod tests;
 
 use super::super::World;
 use super::super::economy::Res;
+use super::super::fight::{CARBINE_DMG, CARBINE_RANGE, SHOT_HEARD};
 use super::super::math::{V3, cross, dist, len, mad, norm, sub};
 use super::super::noise::{hash3, unit};
 use super::person::{TLoc, Thing, in_box};
@@ -320,12 +321,12 @@ impl World {
         Gun {
             kind: kind.into(),
             thing: t.map(|t| t.id.clone()).unwrap_or_default(),
-            range: f("range", 40.0),
+            range: f("range", CARBINE_RANGE),
             every: f("every", 0.4),
             cost: f("cost", 3.0) as i64,
             battery: f("battery", 36.0).floor() as i64,
-            damage: f("damage", 25.0).floor() as i64,
-            heard: f("heard", 45.0),
+            damage: f("damage", CARBINE_DMG as f64).floor() as i64,
+            heard: f("heard", SHOT_HEARD),
             reload: f("reload", 1.6),
             spread: f("spread", 1.6),
             draw: f("draw", 0.35),
@@ -425,10 +426,7 @@ impl World {
         } else {
             0
         };
-        self.region
-            .forge
-            .owe
-            .insert(good.into(), have - went * per);
+        self.region.forge.owe.insert(good.into(), have - went * per);
     }
 
     /// A shelf price now: the data's price follows the good's market.
@@ -925,12 +923,7 @@ impl World {
         self.at_bench(a)?;
         let d = self.fdata();
         let now = self.t;
-        let o = self
-            .region
-            .forge
-            .order
-            .as_ref()
-            .ok_or("собирать нечего")?;
+        let o = self.region.forge.order.as_ref().ok_or("собирать нечего")?;
         if o.phase != "build" || o.kind == "service" {
             return Err("сначала запустите станок".into());
         }
@@ -1063,10 +1056,9 @@ impl World {
     fn forge_close(&mut self, o: &Order, g: i64) -> Res<Value> {
         let d = self.fdata();
         if let Some(w) = d.weapons.get(&o.recipe)
-            && let Some(s) = w
-                .slots
-                .iter()
-                .find(|s| w.start.contains_key(&s.slot) && !o.parts.iter().any(|p| p.slot == s.slot))
+            && let Some(s) = w.slots.iter().find(|s| {
+                w.start.contains_key(&s.slot) && !o.parts.iter().any(|p| p.slot == s.slot)
+            })
         {
             return Err(format!("не хватает узла: {}", s.name.to_lowercase()));
         }
@@ -1438,8 +1430,9 @@ impl World {
             let was = numbers(d, kind, &Value::Null);
             let now = numbers(d, kind, &module["parts"]);
             let f = |m: &BTreeMap<String, f64>, k: &str| m.get(k).copied().unwrap_or(0.0);
-            let shots =
-                |m: &BTreeMap<String, f64>| (f(m, "battery").floor() / f(m, "cost").max(1.0)).floor();
+            let shots = |m: &BTreeMap<String, f64>| {
+                (f(m, "battery").floor() / f(m, "cost").max(1.0)).floor()
+            };
             let hit =
                 |m: &BTreeMap<String, f64>| f(m, "damage").floor().max(f(m, "charge_dmg").floor());
             // Milliradians to the width of a group at the range, cm.
@@ -1590,6 +1583,23 @@ impl World {
         self.region.forge.range = Range::default();
         self.fact("range_clean", json!({}));
         Ok(json!({}))
+    }
+
+    /// A shot that leaves and ends inside a shooting range troubles nobody:
+    /// no alarm, no crime.
+    pub(crate) fn forge_at_range(&self, from: V3, to: V3) -> bool {
+        let Some(pl) = self.places.get(&self.region.forge.data.place) else {
+            return false;
+        };
+        if dist(pl.frame.origin, from) > pl.radius + 60.0 {
+            return false;
+        }
+        let (a, b) = (pl.frame.to_local(from), pl.frame.to_local(to));
+        // The bullet wall is the zone's edge: a point behind its face is in.
+        let b = mad(b, norm(sub(a, b)), 0.6);
+        pl.zones
+            .iter()
+            .any(|z| z["kind"].as_str() == Some("range") && in_box(z, a) && in_box(z, b))
     }
 
     /// The player's shots inside the range's zone meet the target.
@@ -1789,6 +1799,14 @@ impl World {
             .and_then(|o| o.thing.as_ref())
             .and_then(|id| self.region.person.get(id))
             .map_or(Value::Null, |t| self.forge_card(t));
+        // What stands on the test stand, with its passport.
+        let stand = f.stand.as_ref().map(|s| {
+            let mut v = json!(s);
+            if let Some(t) = self.region.person.get(&s.thing) {
+                v["card"] = self.forge_card(t);
+            }
+            v
+        });
         let mut fitted: Vec<Value> = Vec::new();
         let mut items: Vec<Value> = Vec::new();
         for t in &self.region.person.things {
@@ -1807,7 +1825,7 @@ impl World {
             "t": self.t,
             "bench": {"order": f.order, "stock": stock, "prices": prices,
                       "arm_fee": d.arm.fee, "result": result},
-            "stand": f.stand, "range": f.range, "fitted": fitted,
+            "stand": stand, "range": f.range, "fitted": fitted,
             "gun": self.forge_gun("carbine"), "pistol": self.forge_gun("pistol"),
             "pistol_battery": f.pistol,
             "gun_parts": self.forge_gun_thing("carbine").and_then(|t| t.module.as_ref()).map(|m| m["parts"].clone()),
@@ -1828,10 +1846,31 @@ impl World {
     // ----- the debugger -----
 
     pub(crate) fn forge_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>> {
-        if scenario != "story_forge" {
+        if scenario != "story_forge" || !STAGES.contains(&stage) {
             return None;
         }
+        // A start begins with a free bench, whatever was tried before it.
+        self.region.forge.order = None;
+        self.region.forge.stand = None;
+        self.region.forge.range = Range::default();
+        self.region.person.things.retain(|t| {
+            !(t.carried() && t.kind == "ingot")
+                && !matches!(&t.loc, TLoc::Spot { place, .. } if *place == self.region.forge.data.place)
+        });
         match stage {
+            // Before the camp's board: the story is there to be taken.
+            "start" => {
+                if let Some(i) = self.region.story.index("forge") {
+                    self.region.story.runs[i] = super::story::Run {
+                        status: "open".into(),
+                        ..Default::default()
+                    };
+                    if self.region.story.active == Some(i) {
+                        self.region.story.active = None;
+                    }
+                }
+                return Some(Ok(json!({"place": "camp", "terminal": "camp_jobs"})));
+            }
             "make" => {
                 self.forge_story(5);
                 self.forge_give(2);

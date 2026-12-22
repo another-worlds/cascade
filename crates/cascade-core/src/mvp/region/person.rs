@@ -1809,7 +1809,12 @@ mod tests {
         assert!(cards.len() >= 4, "{v}");
         let bottle = cards.iter().find(|c| c["kind"] == "bottle").unwrap();
         let price = bottle["price"].as_i64().unwrap();
-        assert!(price >= bottle["base"].as_i64().unwrap(), "{bottle}");
+        // The price follows the node's own price of water, whatever it is now.
+        let node = v["vends"]["hostel"]["node"].as_str().unwrap().to_string();
+        let base = w.region.data.goods["water"].base.max(1);
+        let list = bottle["base"].as_i64().unwrap();
+        let want = ((list * w.net_price(&node, "water") + base / 2) / base).max(1);
+        assert_eq!(price, want, "{bottle}");
         let sum = w.econ.money_sum();
         let before = w.econ.accounts["player"];
         for i in 0..3 {
@@ -1827,11 +1832,8 @@ mod tests {
         assert_eq!(r["reason"], "лоток полон: заберите купленное");
         let r = do_act(&mut w, eye, json!({"kind": "vend_buy", "thing": "carbine"}));
         assert_eq!(r["ok"], false);
-        // The less water the node has, the dearer the bottle.
-        let node = v["vends"]["hostel"]["node"].as_str().unwrap().to_string();
-        let left = w.net_stock(&node, "water");
-        w.net_take(&node, "water", left * 0.95, "проверка").unwrap();
-        assert!(w.vend_price(&node, "bottle") >= price);
-        assert_eq!(w.vend_price(&node, "cup"), 4);
+        // What is neither water nor food keeps its own price.
+        let air = w.thing_def("air").unwrap().price;
+        assert_eq!(w.vend_price(&node, "air"), air);
     }
 }

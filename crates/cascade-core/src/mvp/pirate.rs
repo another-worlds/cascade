@@ -495,6 +495,10 @@ impl World {
         if self.guns.energy < GUN_COST {
             return Err("нет энергии орудий".into());
         }
+        if self.systems.hot {
+            return Err("перегрев: орудия остывают".into());
+        }
+        self.heat_shot();
         let side = self.guns.side;
         let muzzle = self.ship.to_system(MUZZLES[side]);
         let fwd = self.ship.forward();
@@ -568,7 +572,8 @@ impl World {
     /// The guns' capacitor and the bolts that arrived.
     fn guns_tick(&mut self, dt: f64) {
         let now = self.t;
-        self.guns.energy = (self.guns.energy + GUN_REGEN * dt).min(GUN_CAP);
+        let back = GUN_REGEN * self.systems.k_guns() * dt;
+        self.guns.energy = (self.guns.energy + back).min(GUN_CAP);
         let bolts = std::mem::take(&mut self.guns.bolts);
         let mut keep = Vec::new();
         for b in bolts {

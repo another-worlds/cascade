@@ -30,51 +30,63 @@ export function palette(kind, livery) {
 /** What one vehicle has of its own: its lamps, its damage. */
 export function ownUniforms(dents = []) {
   const d = Array.from({length: DENTS}, (_, i) => new THREE.Vector4(...(dents[i] ?? [0, -99, 0, 0.1])));
+  for (const v of d) v.w *= 1.4;
   return {
     uLamp: {value: Array.from({length: L}, () => new THREE.Vector3())},
     uDent: {value: d},
     uDmg: {value: new THREE.Vector4(0, 0, 0, 0)}, // dents 0…1, soot 0…1, burnt 0…1, −
     uCabin: {value: 0.0},
+    uRoom: {value: new THREE.Vector3()}, // the cabin's lamps on the walls
   };
 }
 
 const VERT_PARS = /* glsl */`#include <common>
 attribute vec4 aTag;
 uniform vec4 uPalA[${N}]; uniform vec4 uPalB[${N}]; uniform vec3 uLamp[${L}];
-flat varying vec4 vPalA; flat varying vec2 vPalB; flat varying vec3 vGlow; varying float vOpen; varying vec3 vRest;`;
+flat varying vec4 vPalA; flat varying vec2 vPalB; flat varying vec3 vGlow; varying float vOpen; varying float vLit; varying vec3 vRest; varying vec3 vRestN; flat varying mat3 vTurn;`;
 const VERT_MAIN = /* glsl */`#include <begin_vertex>
 {
   int id = int(aTag.x + 0.5);
   vPalA = uPalA[id]; vec4 b = uPalB[id]; vPalB = b.xy; vGlow = uLamp[int(b.z + 0.5)];
-  vOpen = aTag.y / 255.0; vRest = position;
+  vOpen = aTag.y / 255.0; vLit = aTag.w * aTag.w / 65025.0; vRest = position; vRestN = normal;
+  #ifdef USE_SKINNING
+    vTurn = normalMatrix * mat3(skinMatrix);
+  #else
+    vTurn = normalMatrix;
+  #endif
 }`;
 const FRAG_PARS = /* glsl */`#include <common>
-flat varying vec4 vPalA; flat varying vec2 vPalB; flat varying vec3 vGlow; varying float vOpen; varying vec3 vRest;
-uniform vec4 uDent[${DENTS}]; uniform vec4 uDmg; uniform float uCabin;
-// The dents: how deep the skin is pressed at a point (m) and how much soot lies there.
-vec2 dentAt(vec3 p) {
-  float h = 0.0, soot = 0.0;
+flat varying vec4 vPalA; flat varying vec2 vPalB; flat varying vec3 vGlow; varying float vOpen; varying float vLit; varying vec3 vRest; varying vec3 vRestN; flat varying mat3 vTurn;
+uniform vec4 uDent[${DENTS}]; uniform vec4 uDmg; uniform float uCabin; uniform vec3 uRoom;
+vec3 hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+const mat3 SKEW = mat3(0.80, 0.36, -0.48, -0.60, 0.48, -0.64, 0.0, 0.80, 0.60);
+// The marks of blows at a point: the skin pressed in as flat facets (the tilt
+// of its normal), soot round them, holes with a ring of bare metal.
+vec3 gTilt = vec3(0.0); float gPress = 0.0, gSoot = 0.0, gBare = 0.0, gHole = 0.0;
+void blows(vec3 p, vec3 n) {
   for (int i = 0; i < ${DENTS}; i++) {
     float on = clamp(uDmg.x * ${DENTS}.0 - float(i), 0.0, 1.0);
     if (on <= 0.0) break;
     vec3 d = p - uDent[i].xyz; float r = uDent[i].w;
     float q = dot(d, d) / (r * r);
-    if (q > 4.0) continue;
-    // A crumpled bowl: folds run out from the middle.
-    float fold = 0.72 + 0.28 * sin(d.x * 41.0 + d.y * 53.0 + float(i) * 2.4) * sin(d.z * 47.0 - d.y * 31.0);
-    h -= on * r * 0.2 * exp(-q * 1.8) * fold;
-    soot = max(soot, on * (1.0 - smoothstep(0.05, 1.5, q)));
+    if (q > 3.0 + 3.0 * uDmg.z) continue;
+    float press = on * (1.0 - smoothstep(0.25, 1.0, q));
+    vec3 cell = hash3(floor(SKEW * p * (2.3 / r) + 5.0 * float(i))) - 0.5;
+    gTilt += press * (cell * 1.7 - d / r * 0.6);
+    gPress = max(gPress, press * (0.75 + cell.y * 0.9));
+    gSoot = max(gSoot, on * 0.86 * exp(-q * mix(3.4, 0.8, uDmg.z)));
+    for (int k = 0; k < 4; k++) {
+      float id = float(i * 4 + k);
+      vec3 e = d - (hash3(vec3(id * 3.7 + 1.0, id * 1.9 + 2.0, 9.0)) - 0.5) * r * 1.4;
+      e -= n * dot(e, n);
+      float a = length(e) / (0.012 + r * (0.012 + 0.026 * fract(id * 0.618))), w = max(0.08, fwidth(a));
+      if (a > 9.0) continue;
+      gHole = max(gHole, on * (1.0 - smoothstep(0.9 - w, 0.9 + w, a)));
+      gBare = max(gBare, on * (1.0 - smoothstep(1.45 - w, 1.45 + w, a)));
+      gSoot = max(gSoot, on * 0.95 * exp(-a * a * 0.08));
+    }
   }
-  return vec2(h, soot);
-}
-vec3 bend(vec3 pos, vec3 n, float h) {
-  vec3 sx = dFdx(pos), sy = dFdy(pos);
-  vec3 r1 = cross(sy, n), r2 = cross(n, sx);
-  float det = dot(sx, r1);
-  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  return normalize(abs(det) * n - g);
-}
-float gSoot = 0.0; float gDent = 0.0;`;
+}`;
 
 /** The material of everything solid. `own` from ownUniforms, `pal` from palette. */
 export function bodyMaterial(pal, own) {
@@ -86,17 +98,20 @@ export function bodyMaterial(pal, own) {
       .replace('#include <common>', FRAG_PARS)
       .replace('#include <color_fragment>', /* glsl */`
   diffuseColor.rgb = vPalA.rgb;
-  if (uDmg.x > 0.0 && vPalB.y < 0.01) { vec2 dn = dentAt(vRest); gDent = dn.x; gSoot = dn.y * uDmg.y; }
-  // Burnt: all colours go to the grey of ash, darker from below.
-  float burnt = uDmg.z * (0.86 + 0.14 * smoothstep(0.2, 2.2, vRest.y));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * 0.12 + 0.014, burnt);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.018, 0.02), gSoot * 0.88);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vPalA.w, 0.92, max(gSoot, uDmg.z));')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPalB.x * (1.0 - max(gSoot, uDmg.z));')
+  if (uDmg.x > 0.0 && vPalB.y < 0.01) { blows(vRest, normalize(vRestN)); gSoot *= uDmg.y; gBare *= 1.0 - 0.75 * uDmg.z; }
+  // Burnt: all colours go to the grey of ash.
+  float burnt = uDmg.z * 0.94;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * 0.10 + 0.016, burnt);
+  diffuseColor.rgb *= 1.0 - 0.5 * gPress;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.013, 0.013, 0.015), gSoot);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.42, 0.43), gBare);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004), gHole);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(vPalA.w, 0.92, max(gSoot, uDmg.z)), 0.38, gBare * (1.0 - gHole));')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vPalB.x * (1.0 - max(gSoot, uDmg.z)), 0.75, gBare * (1.0 - gHole));')
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
-  if (gDent < 0.0) normal = bend(-vViewPosition, normal, gDent);`)
+  if (gPress > 0.0) normal = normalize(normal + vTurn * gTilt);`)
       .replace('#include <emissivemap_fragment>', /* glsl */`
-  totalEmissiveRadiance = vGlow * (1.0 - 0.9 * gSoot) + diffuseColor.rgb * vPalB.y * uCabin * vOpen;`)
+  totalEmissiveRadiance = vGlow * (1.0 - 0.9 * gSoot) + diffuseColor.rgb * (vPalB.y * uCabin * vOpen + uRoom * vLit);`)
       .replace('#include <aomap_fragment>', /* glsl */`
   reflectedLight.indirectDiffuse *= vOpen; reflectedLight.indirectSpecular *= vOpen;`);
   };
@@ -126,7 +141,8 @@ export function glassMaterial(own) {
     float ring = abs(fract(q.y * 3.1 + 0.2 * sin(q.x * 5.0)) - 0.5);
     cr = max(1.0 - smoothstep(0.0, 0.012 + fwidth(q.x * 2.3), w), 0.7 * (1.0 - smoothstep(0.0, 0.02 + fwidth(q.y * 3.1), ring))) * smoothstep(0.3, 0.9, uDmg.x) * 0.5;
   }
-  outgoingLight = totalDiffuse * a + totalSpecular * mix(1.0, 0.35, inner) + vec3(0.32, 0.36, 0.38) * cr * 0.25;
+  // From inside the sun must not shine back from the pane, it comes through; of the room only a breath is mirrored.
+  outgoingLight = totalDiffuse * a + reflectedLight.directSpecular * (1.0 - inner) + mix(reflectedLight.indirectSpecular, min(reflectedLight.indirectSpecular * 0.2, vec3(0.006)), inner) + vec3(0.32, 0.36, 0.38) * cr * 0.25;
   gl_FragColor = vec4(outgoingLight, clamp(a + cr * 0.5, 0.0, 1.0));`);
   };
   m.customProgramCacheKey = () => 'car-glass';
@@ -152,7 +168,7 @@ export function decalMaterial(pal, own, plate) {
       .replace('#include <color_fragment>', /* glsl */`
   diffuseColor.rgb = vPalA.rgb; diffuseColor.a = texture2D(uSigns, vSign).a;
   if (diffuseColor.a < 0.02) discard;
-  if (uDmg.x > 0.0) diffuseColor.a *= 1.0 - max(dentAt(vRest).y * uDmg.y, uDmg.z) * 0.95;`)
+  if (uDmg.x > 0.0) { blows(vRest, normalize(vRestN)); diffuseColor.a *= 1.0 - max(max(gSoot * uDmg.y, gBare), uDmg.z) * 0.96; }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = diffuseColor.rgb * vPalB.y * uCabin;')
       .replace('#include <aomap_fragment>', '');
   };
@@ -169,7 +185,7 @@ const halfPx = {value: 540};
 export function halos(list, own) {
   const n = list.length;
   const pos = new Float32Array(n * 3), dir = new Float32Array(n * 3), inf = new Float32Array(n * 3);
-  list.forEach((h, i) => { pos.set(h.p, i * 3); dir.set(h.d, i * 3); inf.set([LAMPS.indexOf(h.lamp), h.size, h.all ? 1 : 0], i * 3); });
+  list.forEach((h, i) => { pos.set(h.p, i * 3); dir.set(h.d, i * 3); inf.set([LAMPS.indexOf(h.lamp), h.size, h.lamp === 'spark' ? 2 : h.all ? 1 : 0], i * 3); });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('aDir', new THREE.BufferAttribute(dir, 3));
@@ -187,8 +203,9 @@ export function halos(list, own) {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vec3 d = normalize(mat3(modelViewMatrix) * aDir);
         float dist = length(mv.xyz);
-        float face = mix(smoothstep(0.0, 0.9, dot(d, -mv.xyz / dist)), 1.0, aInf.z);
-        vC = uLamp[int(aInf.x + 0.5)] * face;
+        float face = aInf.z > 0.5 ? 1.0 : smoothstep(0.0, 0.9, dot(d, -mv.xyz / dist));
+        // Close by the lamp itself is seen, its halo would only hide it.
+        vC = uLamp[int(aInf.x + 0.5)] * face * (aInf.z > 1.5 ? 1.0 : smoothstep(0.8, 4.0, dist));
         float lum = max(vC.r, max(vC.g, vC.b));
         float px = projectionMatrix[1][1] * uHalf * aInf.y * (0.5 + 0.5 * face) / max(dist, 0.3);
         // Not smaller than a few pixels, dimmer instead.

@@ -9,8 +9,8 @@
 // wheels, arms, seats, yokes, lamps). The same code is run three times: the
 // full model, a simple one for 40…250 m and a few boxes for further. For every
 // corner the light that reaches it is measured with rays (light.mjs) and kept
-// with it: the darkness under a seat and behind a wheel costs nothing in the
-// page. vehicles.bin holds the numbers, vehicles.json what they mean: nodes
+// with it: the darkness under a seat, behind a wheel, the light of the cabin's
+// lamps on the walls cost nothing in the page. vehicles.bin holds the numbers, vehicles.json what they mean: nodes
 // (moving parts), doors, links of the suspension, lamps, screens, parts for
 // the repair, boxes for feet and shots. src/region/vehicle-models.mjs reads
 // both. How to look at them: apps/mvp/tools/cars-shots.mjs.
@@ -19,7 +19,7 @@ import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
 import {Solid} from './solid.mjs';
 import {INDEX} from '../src/region/cars/surfaces.mjs';
-import {light} from './light.mjs';
+import {light, lamps} from './light.mjs';
 import {rover} from './rover.mjs';
 import {truck} from './truck.mjs';
 import {apc} from './apc.mjs';
@@ -59,6 +59,7 @@ for (const [kind, make] of Object.entries(KINDS)) {
   for (const detail of [0, 1, 2]) {
     const s = new Solid(INDEX, detail);
     make(s);
+    if (detail === 0) s.split(['lining', 'floor'], 0.42);
     const layers = s.pack();
     if (detail === 0) {
       Object.assign(K, s.meta);
@@ -78,13 +79,13 @@ for (const [kind, make] of Object.entries(KINDS)) {
       // The simple models use the nodes of the full one.
       all.node = all.node.map((i) => { const j = K.nodes.findIndex((x) => x.name === s.nodes[i].name); return j < 0 ? 0 : j; });
     }
-    const ao = light(layers, K.nodes, {fast, detail});
+    const ao = light(layers, K.nodes, {fast, detail}), glow = lamps(detail === 0 ? layers : {}, INDEX.cabin);
     for (const [name, L] of Object.entries(layers)) {
       const n = L.pos.length / 3;
       if (!L.idx.length) continue;
       const pos = new Int16Array(n * 3), nor = new Int8Array(n * 3), tag = new Uint8Array(n * 4);
       for (let i = 0; i < n * 3; i++) { const v = Math.round(L.pos[i] * SCALE); if (Math.abs(v) > 32767) throw new Error(`${kind}: a corner ${L.pos[i]} m out`); pos[i] = v; nor[i] = Math.round(L.nor[i] * 127); }
-      for (let i = 0; i < n; i++) tag.set([L.mat[i], ao[name][i], L.node[i], 0], i * 4);
+      for (let i = 0; i < n; i++) tag.set([L.mat[i], ao[name][i], L.node[i], glow[name]?.[i] ?? 0], i * 4);
       const m = {n, tris: L.idx.length / 3, pos: [put(pos), pos.byteLength], nor: [put(nor), nor.byteLength], tag: [put(tag), tag.byteLength]};
       if (name === 'decal') { const uv = new Uint16Array(n * 2); for (let i = 0; i < n * 2; i++) uv[i] = Math.round(L.uv[i] * 65535); m.uv = [put(uv), uv.byteLength]; }
       const idx = n > 65535 ? new Uint32Array(L.idx) : new Uint16Array(L.idx);

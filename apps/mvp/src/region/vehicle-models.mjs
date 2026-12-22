@@ -119,7 +119,7 @@ function picture(F) {
 }
 function idlePicture(kind) {
   const F = screensOf(kind);
-  if (!F.idle) { F.idle = picture(F); for (const r of F.rects) if (r.id !== 'sight') drawIdle(F.idle.ctx, r, NAMES_RU[kind]); }
+  if (!F.idle) { F.idle = picture(F); for (const r of F.rects) if (r.id !== 'sight') drawIdle(F.idle.ctx, r, NAMES_RU[kind], kind); }
   return F.idle;
 }
 
@@ -213,7 +213,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
   const squash = wheels.map((_, i) => node(`squash_${i}`));
   const restY = wheels.map((w) => w.pivot.position.y);
   const links = (D.links ?? []).map((l) => ({...l, o: node(l.node), L: Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1], l.b[2] - l.a[2]), up: new THREE.Vector3(...l.ref)}));
-  const steerMax = (D.steer ?? 34) * D2R;
+  const steerMax = (D.steer ?? 34) * D2R, upMost = D.up ?? 0.18;
 
   // ---- levers, pedals, the yoke: value → turn
   const turns = {};
@@ -250,7 +250,7 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     const k = w * (on.work ? 5 : 0);
     set('work', k, k, k * 0.96);
     const c = w * (on.engine ? 1 : awake ? 0.6 : 0.0);
-    set('cabin', c * 1.5, c * 1.38, c * 1.15); own.uCabin.value = wreck ? 0 : on.engine || awake ? 0.045 : 0.012;
+    set('cabin', c * 1.5, c * 1.38, c * 1.15); own.uCabin.value = wreck ? 0 : on.engine || awake ? 0.05 : 0.012; own.uRoom.value.set(1.5, 1.34, 1.1).multiplyScalar(c * 1.4);
     spot.intensity = h * (dead.headL || dead.headR ? 700 : 1400);
     workL.intensity = w * (on.work ? 26 : 0);
     if (!on.beacon || wreck) set('beacon', 0, 0, 0);
@@ -280,6 +280,24 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     };
   }
 
+  // ---- what hangs under the roof: a pendulum in the moon's weak pull
+  const cord = D.charm ? {o: node(D.charm.node), w2: D.charm.stand ? 90 : 1.62 / D.charm.l, k: D.charm.stand ? -0.32 : 1, x: 0, z: 0, vx: 0, vz: 0, speed: 0, head: 0, ax: 0, az: 0, t: 0} : null;
+  function swing(s, t) {
+    const c = cord, dt = t - c.t; c.t = t;
+    const speed = s.speed ?? 0, head = (s.heading ?? 0) * D2R;
+    if (!(dt > 0.001 && dt < 0.25)) { c.speed = speed; c.head = head; return; }
+    // Where it wants to hang: the pull less the vehicle's own acceleration.
+    const f = 1 - Math.exp(-dt * 7), turn = Math.atan2(Math.sin(head - c.head), Math.cos(head - c.head)) / dt;
+    c.ax += (clamp((speed - c.speed) / dt, -7, 7) - c.ax) * f; c.az += (clamp(turn * speed, -5, 5) - c.az) * f;
+    c.speed = speed; c.head = head;
+    const X = c.k * (-Math.atan(c.ax / 1.62) - (s.pitch ?? 0)), Z = c.k * (-Math.atan(c.az / 1.62) - (s.roll ?? 0));
+    for (let k = 0, h = dt / 4; k < 4; k++) {
+      c.vx += (c.w2 * Math.sin(X - c.x) - 0.7 * c.vx) * h; c.vz += (c.w2 * Math.sin(Z - c.z) - 0.7 * c.vz) * h;
+      c.x = clamp(c.x + c.vx * h, -1.15, 1.15); c.z = clamp(c.z + c.vz * h, -1.15, 1.15);
+    }
+    c.o.rotation.set(c.x, 0, c.z);
+  }
+
   // ---- the driver's screens
   let awake = false, live = null, key = '', drawn = 0;
   const swLamp = (name, v, c = [0.35, 1.3, 1.7]) => set(name, v ? c[0] : 0.012, v ? c[1] : 0.016, v ? c[2] : 0.018);
@@ -302,16 +320,18 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
       swLamp('swLight', s.lights); swLamp('swEngine', s.engine, [0.3, 1.5, 0.6]); swLamp('swBrake', s.handbrake, [1.8, 0.8, 0.1]);
       swLamp('swWarn', (s.warn ?? []).length && Math.floor((s.t ?? 0) * 2) % 2, [1.9, 0.75, 0.08]);
       const rv = s.reverse && s.engine ? 3 : 0; set('reverse', rv, rv, rv);
-      const k = dashKey(s), t = now();
+      const yaw = turret ? turret.yaw.rotation.y : 0, k = dashKey(s) + (turret ? Math.round(yaw * 20) : ''), t = now();
+      if (cord) swing(s, t);
       if (k === key || t - drawn < 0.1) return;
       key = k; drawn = t;
-      for (const r of F.rects) drawScreen(live.ctx, r.id, r, s, K);
+      for (const r of F.rects) drawScreen(live.ctx, r.id, r, s, K, yaw);
       live.tex.needsUpdate = true;
     },
   };
 
   // ---- damage
   const partOk = {};
+  const bends = (D.bent ?? []).map((b) => ({o: node(b.node), axis: new THREE.Vector3(...b.axis).normalize(), k: b.deg * D2R}));
   function damage(k, parts = {}) {
     k = clamp(k); hurt = k; wreck = k >= 1;
     own.uDmg.value.set(clamp((k - 0.06) / 0.78), smooth(0.12, 0.8, k), wreck ? 1 : 0, 0);
@@ -319,11 +339,12 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
     ajar = k >= 0.4 ? 0.13 + 0.25 * smooth(0.4, 1, k) : 0;
     for (const d of doors) if (d.id === 'hood') d.set(doorK.hood); else if (wreck) d.put(Math.max(doorK[d.id], d.id === 'door_l' ? 0.55 : 0.0));
     if (near.glass) near.glass.userData.gone = wreck;
+    for (const e of bends) e.o.quaternion.setFromAxisAngle(e.axis, k < 0.4 ? 0 : e.k * (0.7 + 0.5 * smooth(0.4, 1, k)));
     const b = node('body'), h = R.list[R.byName.get('body')].pos;
     b.position.y = h[1] - (wreck ? D.settle ?? 0.1 : 0); b.rotation.set(wreck ? 0.02 : 0, 0, wreck ? -0.035 : 0);
     const names = n === 6 ? ['fl', 'fr', 'ml', 'mr', 'rl', 'rr'] : ['fl', 'fr', 'rl', 'rr'];
     names.forEach((w, i) => {
-      const v = parts['wheel_' + w] ?? 100, flat = wreck || v < 12;
+      const v = parts['wheel_' + w] ?? 100, flat = wreck || v < 25; // as the core counts it
       const q = squash[i]; q.scale.y = flat ? 0.84 : 1; q.position.y = flat ? -restY[i] * 0.16 : 0;
       q.rotation.z = flat && !wreck ? (i % 2 ? -0.05 : 0.05) : 0;
     });
@@ -362,8 +383,10 @@ export function buildVehicle(kind, livery = LIVERIES[kind]?.[0]) {
 
   // ---- each frame, before the picture: arms, the yoke, what blinks
   function pose() {
+    // A hard landing must not push a tyre through the floor.
+    for (let i = 0; i < n; i++) if (wheels[i].pivot.position.y > restY[i] + upMost) wheels[i].pivot.position.y = restY[i] + upMost;
     for (const l of links) {
-      const w = wheels[l.wheel], dy = w.pivot.position.y - restY[l.wheel];
+      const w = wheels[l.wheel], dy = Math.min(w.pivot.position.y - restY[l.wheel], upMost);
       if (l.dy === dy) continue;
       l.dy = dy;
       A.set(l.a[0], l.a[1] + dy * l.ka, l.a[2]); B.set(l.b[0], l.b[1] + dy * l.kb, l.b[2]);

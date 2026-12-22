@@ -186,6 +186,12 @@ const styles = {
       }
     }
     if (H > 3) K.foot(s.min[0], s.min[2], s.max[0], s.max[2], B.room ? B.room.min[1] : YARD_Y, 0.6, 0.5);
+    if (s.mark) for (const q of [-1, 1]) {
+      // Its number over each end.
+      const u = q < 0 ? a0 : a1, m = (d0 + d1) / 2, f = x ? [q, 0, 0] : [0, 0, q], y = Math.min(y0 + 4.4, y0 + H - 0.7);
+      K.set({c: T.second, r: 0.45, m: 0.1}); bx(u + (q < 0 ? -0.05 : 0), y - 0.55, m - 0.75, u + (q < 0 ? 0 : 0.05), y + 0.55, m + 0.75, {bevel: 0.02, faces: 'NSEWTB'});
+      const p = x ? [u + q * 0.05, y, m] : [m, y, u + q * 0.05]; K.word(s.mark, {pos: p, facing: f, h: 1.15, color: '#1b1f23', px: 128});
+    }
   },
   // ----- small machines on the walls and in the yard
   dispenser(B, s, K) {

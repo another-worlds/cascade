@@ -26,7 +26,7 @@ export const SURFACES = {
   ink: ['#f2f3f1', 0.5, 0.0], inkDark: ['#1b1f23', 0.55, 0.0], inkAccent: ['#e8752a', 0.5, 0.0], plate: ['#1b1f23', 0.55, 0.0],
   // inside
   dash: ['#2c3238', 0.78, 0.02, {cabin: 1}], trim: ['#b4b1a8', 0.62, 0.03, {cabin: 1}], lining: ['#8f8e89', 0.8, 0.02, {cabin: 0.9}],
-  seat: ['#3b4650', 0.86, 0.0, {cabin: 1}], seat2: ['#e08a43', 0.8, 0.0, {cabin: 1}], floor: ['#3b4147', 0.85, 0.05, {cabin: 0.8}],
+  seat: ['#3b4650', 0.86, 0.0, {cabin: 1}], seat2: ['#e08a43', 0.8, 0.0, {cabin: 1}], floor: ['#4b5258', 0.85, 0.05, {cabin: 0.8}],
   grip: ['#16191c', 0.72, 0.0, {cabin: 1}], inmetal: ['#aeb4b9', 0.36, 0.6, {cabin: 1}], inaccent: ['#e8752a', 0.5, 0.02, {cabin: 1}],
   screenOff: ['#07090b', 0.12, 0.1, {cabin: 0.3}], inink: ['#e9eef0', 0.6, 0.0, {cabin: 1.2}],
   // lamps: the colour when off; what they shine is in the page

@@ -12,6 +12,7 @@ export function build() {
   const P = new Place('hub', 'РЦ «Перевал»', {flat: 210, radius: 206, spawn: [0, 0, 104]});
   P.spot('gate', 'gate', [0, 0, G], {yaw: 0});
   P.pave([-84, -8, 88, 58], [-32, 58, 70, 108], [-8, 108, 14, 121.2], [88, -72, 140, 48], [-107, 30, -84, 38]);
+  P.portal('gate_board', 113.2);
 
   // ----- the hall
   const lobby = [-62.4, -22, -48.4, -9], lockers = [-74, -22, -63, -9], canteen = [-74, -44, -48.4, -22.6];
@@ -47,6 +48,13 @@ export function build() {
   P.seat('hub_lobby_1', -48.95, -11.2, 90, {style: 'bench'});
   P.seat('hub_lobby_2', -48.95, -12.1, 90, {style: 'bench'});
 
+  // Green in the middle, lines to the doors.
+  P.solid('plants', [-60.4, 0, -13.6], [-57.6, 0.6, -12.7], {id: 'lobby_green_1', style: 'plants', crop: 'herbs'});
+  P.solid('plants', [-53.2, 0, -13.6], [-50.4, 0.6, -12.7], {id: 'lobby_green_2', style: 'plants', crop: 'herbs'});
+  P.deco('guide', {pts: [[-55.4, -9.6], [-55.4, -21.4]], c: 0xe8752a, text: 'СТОЛОВАЯ', at: [-54.2, -20.6], yaw: 0});
+  P.deco('guide', {pts: [[-55.1, -9.6], [-55.1, -15], [-48.6, -15]], c: 0x3f9fd0, text: 'СКЛАД', at: [-50.2, -14.4], yaw: 0});
+  P.deco('guide', {pts: [[-55.7, -9.6], [-55.7, -15], [-61.4, -15]], c: 0x4fae6a, text: 'РАЗДЕВАЛКА', at: [-60, -14.4], yaw: 0});
+
   // ----- the lockers
   for (let i = 0; i < 12; i++) P.locker(`hub_locker_${i + 1}`, -74, -21 + i * 0.72, -90, i ? {} : {owner: 'player'});
   P.solid('bench', [-69.6, 0, -20], [-69.1, 0.45, -13], {style: 'bench'});
@@ -55,6 +63,9 @@ export function build() {
 
   // ----- the canteen
   [[-68, -28.6], [-62, -28.6], [-68, -35], [-62, -35], [-56, -35]].forEach(([x, z], i) => P.diner(`hub_diner${i + 1}`, x, z, {w: 1.7, d: 0.9, things: [[['cup', -0.4, 0.1], ['ration', 0.35, -0.15]], [['bottle', 0.2, 0.1]], [], [['cup', 0.3, -0.2], ['cup', -0.35, 0.2]], []][i]}));
+  P.diner('hub_diner6', -56, -28.6, {w: 1.7, d: 0.9, things: [['cup', 0.4, 0.1]]});
+  for (const [i, x] of [-69.8, -63.6, -57.4].entries()) P.solid('plants', [x - 1.8, 0, -32.2], [x + 1.8, 0.75, -31.4], {id: `canteen_green_${i + 1}`, style: 'plants', crop: ['herbs', 'tomato', 'herbs'][i]});
+  P.deco('hang', {pos: [-59, 2.95, -39.9], w: 6, h: 0.62, along: 'x', text: 'РАЗДАЧА'});
   P.solid('counter', [-66, 0, -41.4], [-52, 1.02, -40.6], {id: 'hub_counter', style: 'counter'});
   P.npc('hub_cook', -60, -42.4, 180, 'work', 'повар', 'Мо Терещенко');
   P.tap('hub_tap', -49.9, -44, 180, {price: 1.2});
@@ -87,10 +98,23 @@ export function build() {
   P.crates('out_b', 3.4, -58, 5, 2, 2, ALL, {seed: 3});
   P.crates('out_c', 16.4, -26, 2, 4, 2, ALL, {seed: 4});
   // Racks: six rows 46 m long.
-  for (let i = 0; i < 6; i++) P.solid('rack', [24 + i * 8.6, 0, -66], [26.4 + i * 8.6, 13.2, -20], {id: `rack_${i + 1}`, style: 'rack', seed: 11 + i, levels: 6, bay: 2.8});
-  for (let i = 0; i < 4; i++) P.solid('rack', [-42 + i * 7.6, 0, -69.6], [-37 + i * 7.6, 8.8, -67.4], {id: `rack_n${i + 1}`, style: 'rack', seed: 31 + i, levels: 4, bay: 2.5, along: 'x'});
+  for (let i = 0; i < 6; i++) P.solid('rack', [24 + i * 8.6, 0, -66], [26.4 + i * 8.6, 13.2, -20], {id: `rack_${i + 1}`, style: 'rack', seed: 11 + i, levels: 6, bay: 2.8, mark: `С${i + 1}`});
+  for (let i = 0; i < 4; i++) P.solid('rack', [-42 + i * 7.6, 0, -69.6], [-37 + i * 7.6, 8.8, -67.4], {id: `rack_n${i + 1}`, style: 'rack', seed: 31 + i, levels: 4, bay: 2.5, along: 'x', mark: `М${i + 1}`});
   P.npc('hub_stacker', 20.4, -45, 0, 'walk', 'кладовщик', 'Рут Адлер');
   P.crates('hall_w', -40, -58, 4, 2, 2, [...MADE, ...NEED], {seed: 6});
+
+  // From the docks: a slide a bay, fields where the crates wait, stackers.
+  for (let i = 0; i < 8; i++) P.slide(`slide_${i + 1}`, -31.5 + i * 9, -9, -13.3, {n: i + 1, ...([2, 6].includes(i) ? {shut: true} : {good: ALL[(i * 5 + 2) % ALL.length]})});
+  for (let i = 0; i < 4; i++) P.deco('zone', {min: [-35 + i * 9, -27.4], max: [-28 + i * 9, -18.4], text: `ДОК ${i + 1}`, yaw: 0});
+  P.crates('wait_1', -33.6, -26, 3, 2, 2, ALL, {seed: 12}); P.crates('wait_2', -24.6, -26, 2, 3, 2, NEED, {seed: 13}); P.crates('wait_4', -5.9, -26, 2, 1, 1, MADE, {seed: 14});
+  P.deco('zone', {min: [-1.6, -37], max: [9.6, -26], text: 'ПОСТ СОРТИРОВКИ', yaw: 0, h: 0.8});
+  P.solid('machine', [-14.2, 0, -24], [-12.9, 2.3, -20.6], {id: 'stacker_1', style: 'lift', yaw: 0, n: 1});
+  P.solid('machine', [-44.6, 0, -40], [-41.2, 2.3, -38.7], {id: 'stacker_2', style: 'lift', yaw: 90, n: 2});
+  P.solid('machine', [16.2, 0, -44.6], [17.5, 2.3, -41.2], {id: 'stacker_3', style: 'lift', yaw: 180, n: 3});
+  P.deco('hang', {pos: [4, 6.2, -26.2], w: 9, h: 1.5, along: 'x', text: 'СОРТИРОВКА', sub: 'А — запад · Б — север · В — стеллажи'});
+  P.deco('hang', {pos: [-22.5, 7.2, -17.4], w: 9, h: 1.5, along: 'x', text: 'ДОКИ 1–4', sub: 'приёмка и отправка'});
+  P.deco('hang', {pos: [22, 7.2, -17.4], w: 9, h: 1.5, along: 'x', text: 'СТЕЛЛАЖИ С1–С6', sub: 'проход по зелёной дорожке'});
+  P.deco('hang', {pos: [-36, 6.2, -62], w: 7, h: 1.4, along: 'x', text: 'МЕЛКИЙ ГРУЗ', sub: 'посылки · детали · припасы'});
 
   // ----- the apron: eight bays under a canopy
   const bays = Array.from({length: 8}, (_, i) => [-31.5 + i * 9, 26]);
