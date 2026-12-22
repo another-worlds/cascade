@@ -41,14 +41,28 @@ impl Net {
             gain += left;
             if best.as_ref().is_none_or(|r| gain > r.gain) {
                 let n = i + 1;
-                best = Some(Run { a, b, g, n, cost, gain });
+                best = Some(Run {
+                    a,
+                    b,
+                    g,
+                    n,
+                    cost,
+                    gain,
+                });
             }
         }
         best.or_else(|| {
             (most > 0).then(|| {
                 let cost = self.ask(a, g, 0);
                 let gain = self.bid(b, g, 0) - cost;
-                Run { a, b, g, n: 0, cost, gain }
+                Run {
+                    a,
+                    b,
+                    g,
+                    n: 0,
+                    cost,
+                    gain,
+                }
             })
         })
     }
