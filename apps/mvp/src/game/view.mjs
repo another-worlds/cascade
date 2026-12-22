@@ -9,10 +9,11 @@ import {createBelt} from '../belt.mjs';
 import {buildPlace, setDusk} from '../places.mjs';
 import {buildAnyPlace} from '../region/places.mjs';
 import {buildShip} from '../ship.mjs';
-import {R_P, MOON_C, R_M} from './frames.mjs';
+import {R_P, MOON_C, R_M, MODE} from './frames.mjs';
 import {dist, norm} from './math.mjs';
 import {createShadows} from './shadows.mjs';
 import {createLightPool} from './lights.mjs';
+import {shipContact} from './contact.mjs';
 
 const tq = (q) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
 
@@ -89,6 +90,7 @@ export function createView(world, places, opts = {}) {
     b.origin = F.origin.slice();
     b.frame = F;
     b.cut = (P.decor ?? []).find((d) => d.kind === 'kit' && d.cut)?.cut ?? null;
+    b.cuts = P.cuts?.length ? P.cuts : null; // ways down into the moon's ground
     for (const k of b.anchors.kits ?? []) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
@@ -97,6 +99,7 @@ export function createView(world, places, opts = {}) {
   // ---- the ship
   const ship = buildShip();
   scene.add(ship.group);
+  const contact = shipContact(ship);
 
   // Every lamp of the places and the ship shines through a fixed set of lights (lights.mjs).
   const lamps = createLightPool(scene);
@@ -126,6 +129,12 @@ export function createView(world, places, opts = {}) {
         planet.material.uniforms.uCut.value.set(...b.cut);
         planet.material.uniforms.uCutM.value.copy(b.group.matrix).invert();
       }
+      if (b.cuts && d < 2_000) {
+        b.group.updateMatrix();
+        const u = moon.material.uniforms;
+        u.uCut.value.set(...b.cuts[0]); u.uCut2.value.set(...(b.cuts[1] ?? [0, 0, 0, 0]));
+        u.uCutM.value.copy(b.group.matrix).invert();
+      }
       const F = b.frame;
       const r = [cameraWorld[0] - F.origin[0], cameraWorld[1] - F.origin[1], cameraWorld[2] - F.origin[2]];
       b.update(dt, [r[0] * F.x[0] + r[1] * F.x[1] + r[2] * F.x[2], r[0] * F.y[0] + r[1] * F.y[1] + r[2] * F.y[2], r[0] * F.z[0] + r[1] * F.z[1] + r[2] * F.z[2]]);
@@ -139,6 +148,7 @@ export function createView(world, places, opts = {}) {
       if (c.userData.lodFar === undefined) c.userData.lodFar = /^(mfd-|buttons-|hint-panel$|cell-lamps$)/.test(c.name) ? 80 : 0;
       if (c.userData.lodFar) c.visible = shipD < c.userData.lodFar;
     }
+    contact.set(shipPose.mode === MODE.landed);
     ship.group.quaternion.copy(tq(shipPose.q));
     // Light: the sun's colour where the eyes are, the sky's fill by daylight.
     const T = atmo.sunTransmittanceAt(cameraWorld);

@@ -251,6 +251,7 @@ export function createWork({core, game, view, devices}) {
     pirates.step(dt);
     fight.step(dt);
     guns.step(dt);
+    W.impacts?.step(dt); // what shots did (cockpit/impacts.mjs)
     target = gaze();
     // Holds of E.
     if (hold.key) {

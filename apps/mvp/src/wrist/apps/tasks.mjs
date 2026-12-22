@@ -41,7 +41,7 @@ export function createTasksApp(X) {
     ui.field(x, y, w - 8, h, () => {
       const pay = t.pay ? credits(t.pay) : '', pw = pay ? ui.measure(pay, T.xs, 600) + 20 : 0;
       ui.text(t.title, x + 78, y + 42, T.s, C.text, {weight: 600, max: w - 110});
-      ui.text(tracked ? 'Отслеживается' : [t.kind, t.org ? m.org(t.org).short : null, t.minutes && t.group === 'open' ? `${t.minutes} мин` : null].filter(Boolean).join(' · '), x + 78, y + 78, T.xs, tracked ? C.cyan : C.dim, {weight: 500, max: w - 110 - pw});
+      ui.text(tracked ? 'Отслеживается' : [t.src === 'story' && t.org ? null : t.kind, t.org ? m.org(t.org).short : null, t.minutes && t.group === 'open' ? `${t.minutes} мин` : null].filter(Boolean).join(' · '), x + 78, y + 78, T.xs, tracked ? C.cyan : C.dim, {weight: 500, max: w - 110 - pw});
       if (pay) ui.text(pay, x + w - 28, y + 78, T.xs, C.green, {align: 'right', weight: 600});
     });
   }
@@ -71,9 +71,9 @@ export function createTasksApp(X) {
       const facts = [];
       if (t.pay) facts.push(['credit', 'Оплата', credits(t.pay), C.green]);
       const rep = typeof t.rep === 'number' ? (t.rep ? [[t.org, t.rep]] : []) : Object.entries(t.rep ?? {}).sort((a, b) => b[1] - a[1]);
-      if (rep.length) facts.push(['law', rep.length > 1 ? `и ещё ${rep.length - 1}` : 'Отношения', `${m.org(rep[0][0]).short} ${rep[0][1] > 0 ? '+' : '−'}${Math.abs(rep[0][1])}`, rep[0][1] > 0 ? C.green : C.red]);
-      const d = t.target ? m.distTo(t.target) : null;
-      if (t.target) facts.push(['pin', d !== null ? fmt(d) : 'Место', t.target.name, C.text]);
+      if (rep.length) facts.push(['law', 'Отношения', `${m.org(rep[0][0]).short} ${rep[0][1] > 0 ? '+' : '−'}${Math.abs(rep[0][1])}`, rep[0][1] > 0 ? C.green : C.red]);
+      const d = X.wayTo(t.target);
+      if (t.target) facts.push(['pin', `${t.target.short ? 'Доска · ' : ''}${d !== null ? fmt(d) : 'Место'}`, t.target.short ?? m.shortOf(t.target), C.text]);
       if (Number.isFinite(t.until) && t.until > m.t) facts.push(['clock', 'Осталось', span(t.until - m.t), C.amber]);
       if (t.minutes && t.group === 'open') facts.push(['clock', 'Займёт', `около ${t.minutes} мин`, C.text]);
       if (t.good) facts.push(['cargo', m.good(t.good).name, `${t.units} ${plural(t.units, 'единица', 'единицы', 'единиц')}`, C.text]);

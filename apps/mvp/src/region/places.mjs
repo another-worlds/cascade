@@ -7,8 +7,11 @@
 //   pieces.mjs    buildings, rooms, doors, kiosks, people; register()
 //   parts.mjs     furniture and docks by `style`
 //   machines.mjs  what stands in the halls, vaults and quarries
+//   look2.mjs     the places with their own look (baked light): the inn, the garrison…
 import {Look} from './pieces.mjs';
 import './parts.mjs';
+import './machines.mjs';
+import {LOOKS2, buildLook2} from './look2.mjs';
 
 const LISTS = ['solids', 'floors', 'terminals', 'pads', 'rooms', 'decor', 'spots'];
 /**
@@ -31,4 +34,4 @@ export function buildAnyPlace(id, P, buildPlace) {
   return Object.assign(b, {doors: more.doors, people: more.people, look: more.look});
 }
 
-export function buildRegionPlace(id, P) { return new Look(id, P).build(); }
+export function buildRegionPlace(id, P) { return LOOKS2[id] ? buildLook2(id, P) : new Look(id, P).build(); }

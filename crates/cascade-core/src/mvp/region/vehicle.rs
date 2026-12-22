@@ -549,7 +549,9 @@ impl World {
     /// Damage from a shot or a blast at a system point.
     pub(crate) fn fleet_hit(&mut self, i: usize, damage: i64, at: V3, by: &str) {
         let Some(d) = self.fleet_def(i) else { return };
+        let plate = self.forge_bonus(&format!("car:{}", self.region.fleet.cars[i].id), "damage");
         let through = (damage - d.armour).max(damage / 8).max(1);
+        let through = ((through as f64 * plate).round() as i64).max(1);
         self.fleet_damage(i, through, at, by);
     }
 
@@ -874,6 +876,13 @@ impl World {
         }
         let load = self.fleet_load_g(i) as f64 / 1000.0;
         let m = d.mass + load;
+        // What the modules fitted at the big bench change.
+        let own = format!("car:{}", self.region.fleet.cars[i].id);
+        let (fast, quick, far) = (
+            self.forge_bonus(&own, "vmax"),
+            self.forge_bonus(&own, "accel"),
+            self.forge_bonus(&own, "km"),
+        );
         let mut c = self.region.fleet.cars[i].clone();
         let near = self.fleet_near(c.pos, d.len + 14.0);
         let xz = self.region.geo.xz(c.pos);
@@ -881,7 +890,12 @@ impl World {
             .region
             .roads
             .nearest(xz[0], xz[1])
-            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6);
+            .is_some_and(|(k, _, s)| s.abs() < self.region.roads.list[k].width * 0.5 + 0.6)
+            || self.places.list.iter().any(|(_, p)| {
+                !(p.paved.is_empty() && p.lanes.is_empty())
+                    && dist(p.frame.origin, c.pos) < 900.0
+                    && p.on_slab(p.frame.to_local(c.pos))
+            });
         let paved = c.on_road || near.iter().any(|n| !n.floors.is_empty());
         let mut inp = if driving {
             self.region.fleet.drive
@@ -907,8 +921,9 @@ impl World {
             * (0.45 + 0.55 * motor)
             * limp
             * (1.0 + 0.15 * boost)
-            * light.powf(0.25);
-        let accel = d.accel * motor * limp * (1.0 + 0.4 * boost) * light.powf(0.7);
+            * light.powf(0.25)
+            * fast;
+        let accel = d.accel * motor * limp * (1.0 + 0.4 * boost) * light.powf(0.7) * quick;
         let mu = d.grip / (G + CLAMP) * if paved { 1.0 } else { 0.86 };
         let rough = if paved { 0.0 } else { 0.020 };
         let nw = d.wheels.len() as f64;
@@ -1103,7 +1118,7 @@ impl World {
             let km = v * dt / 1000.0;
             let worn = 1.0 + (100 - c.part("battery")) as f64 / 100.0;
             let land = if paved { 1.0 } else { 1.35 };
-            let part = km / d.km.max(1.0) * 100.0;
+            let part = km / (d.km.max(1.0) * far) * 100.0;
             c.energy -= part * worn * land * (1.0 + load / d.mass * 0.5) * (1.0 + boost);
             c.energy = (c.energy - dt * 0.002).max(0.0);
         }
@@ -1515,6 +1530,9 @@ impl World {
     /// `vehicle_leave {}`: out beside the seat, where there is room.
     fn a_vehicle_leave(&mut self) -> Res<Value> {
         let (i, seat) = self.region.fleet.player.ok_or("вы не в машине")?;
+        if self.law_locked() {
+            return Err("дверь заперта: вы задержаны".into());
+        }
         let d = self.fleet_def(i).cloned().ok_or("нет такой машины")?;
         let c = &self.region.fleet.cars[i];
         if len(c.vel) > 4.0 {

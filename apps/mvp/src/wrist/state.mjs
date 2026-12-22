@@ -165,6 +165,8 @@ export function createModel({core, game, work, region, places}) {
     if (t?.dest) { const d = g.dests.find((x) => x.id === t.dest); if (d) return d.pos; }
     return null;
   };
+  /** A target in one or two words: the node's or the place's short name, else its own. */
+  m.shortOf = (t) => (t.node ? m.node(t.node)?.short : null) ?? t.name;
   m.distTo = (t) => { const s = m.sysOf(t); return s ? dist(s, game.eyeWorld()) : null; };
 
   // ---------------------------------------------------------------- tasks
@@ -175,7 +177,7 @@ export function createModel({core, game, work, region, places}) {
       const T = (places[place]?.terminals ?? []).find((x) => x.kind === 'jobs');
       const t = m.resolve(T ? {place, terminal: T.id, label: `Доска нарядов · ${m.placeShort(place)}`} : {node: place});
       const d = t ? m.distTo(t) ?? 1e12 : Infinity;
-      if (d < bd) { bd = d; best = t; }
+      if (d < bd) { bd = d; best = t; best.short = m.placeShort(place); }
     }
     return best;
   }
@@ -204,14 +206,14 @@ export function createModel({core, game, work, region, places}) {
       const now = steps.find((s) => s.now) ?? steps.find((s) => !s.done);
       if (now) now.now = true;
       const free = cur.title === 'Работа';
-      out.push({id: 'work', src: 'work', group: free ? 'open' : 'active', icon: carried ? 'cargo' : free ? 'jobs' : 'target', kind: carried ? 'Контракт' : free ? 'Чем заняться' : 'Сейчас', title: cur.title, text: cur.hint ?? '', hint: cur.hint, steps, now,
+      out.push({id: 'work', src: 'work', group: free ? 'open' : 'active', icon: carried ? 'cargo' : free ? 'jobs' : 'target', kind: carried ? 'Контракт' : free ? 'Подсказка' : 'Сейчас', title: free ? 'Чем заняться' : cur.title, text: cur.hint ?? '', hint: cur.hint, steps, now,
         pay: carried ? (carried.load_pay ?? 0) + (carried.deliver_pay ?? 0) : null, target: carried ? m.resolve({place: carried.to, label: m.placeShort(carried.to)}) : null, until: null});
     }
     for (const c of m.ws.contracts ?? []) {
       if (c === carried) continue;
       const group = c.status === 'open' ? 'open' : c.status === 'done' ? 'done' : c.status === 'failed' ? 'failed' : 'active';
       const n = c.items?.length ?? c.crates ?? 0;
-      out.push({id: `contract:${c.id}`, src: 'contract', raw: c, group, icon: 'cargo', kind: 'Контракт', title: `Перевозка: ${m.placeShort(c.from)} — ${m.placeShort(c.to)}`, text: `Ящики: ${n} ${plural(n, 'место', 'места', 'мест')}. Взять на доске контрактов: ${m.placeShort(c.from)}.`, org: null, pay: (c.load_pay ?? 0) + (c.deliver_pay ?? 0), rep: null, steps: [], target: m.resolve({place: c.from, spot: `${c.from === 'belt_station' ? 'belt' : c.from}_contracts`, label: `Доска контрактов · ${m.placeShort(c.from)}`}), until: null, from: c.from, to: c.to});
+      out.push({id: `contract:${c.id}`, src: 'contract', raw: c, group, icon: 'cargo', kind: 'Перевозка', title: `${m.placeShort(c.from)} — ${m.placeShort(c.to)}`, text: `Ящики: ${n} ${plural(n, 'место', 'места', 'мест')}. Взять на доске контрактов: ${m.placeShort(c.from)}.`, org: null, pay: (c.load_pay ?? 0) + (c.deliver_pay ?? 0), rep: null, steps: [], target: m.resolve({place: c.from, spot: `${c.from === 'belt_station' ? 'belt' : c.from}_contracts`, label: `Доска контрактов · ${m.placeShort(c.from)}`}), until: null, from: c.from, to: c.to});
     }
     const rank = {active: 0, open: 1, done: 2, failed: 3}, src = {story: 0, job: 1, work: 2, contract: 3};
     out.sort((a, b) => rank[a.group] - rank[b.group] || src[a.src] - src[b.src]);
@@ -221,7 +223,7 @@ export function createModel({core, game, work, region, places}) {
   /** The task the band follows: the player's choice, else the core's active story, else the first active one. */
   m.trackedTask = (tasks = m.tasks()) => {
     const live = tasks.filter((x) => x.group === 'active');
-    return live.find((x) => x.id === m.tracked) ?? live.find((x) => x.src === 'story' && x.raw.id === m.st.story?.active) ?? live[0] ?? tasks.find((x) => x.id === 'work') ?? null;
+    return live.find((x) => x.id === m.tracked) ?? live.find((x) => x.src === 'story' && x.raw.id === m.st.story?.active) ?? live[0] ?? null;
   };
 
   // ---------------------------------------------------------------- law and reputation

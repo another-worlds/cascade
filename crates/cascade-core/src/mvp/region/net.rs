@@ -1059,6 +1059,16 @@ impl World {
         }
     }
 
+    /// The stock in whole thousandths of a unit.
+    #[cfg(test)]
+    pub(crate) fn net_milli(&self, node: &str, good: &str) -> i64 {
+        let net = &self.region.net;
+        match (net.index(node), net.good(good)) {
+            (Some(n), Some(g)) => net.nodes[n].stock[g],
+            _ => 0,
+        }
+    }
+
     /// Take units out of a node's stock; refuses when there are fewer.
     pub(crate) fn net_take(&mut self, node: &str, good: &str, units: f64, why: &str) -> Res<()> {
         let n = (units * U as f64).round() as i64;
