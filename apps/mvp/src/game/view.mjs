@@ -87,6 +87,7 @@ export function createView(world, places, opts = {}) {
     b.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x), new THREE.Vector3(...F.y), new THREE.Vector3(...F.z)));
     b.origin = F.origin.slice();
     b.frame = F;
+    if (b.anchors.kit) b.anchors.kit.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
   }

@@ -576,18 +576,16 @@ export function buildPlace(placeId, data) {
   }
 
   // --- floors: paving plates over walkable areas ---
-  const floorMat = std('floor', 0x4d4f52, 0.95, 0);
   const deckMat = facadeMaterial('deckfloor', {color: 0x5c636b, windows: false, seam: 0.2, roof: 0x5f666e, rough: 0.9, metal: 0.05});
   for (const f of place.floors ?? []) {
     colliders.push({type: 'floor', min: f.min.slice(), max: f.max.slice(), y: f.y, id: f.id});
     const w = f.max[0] - f.min[0], d = f.max[1] - f.min[1];
-    if (placeId === 'city' && f.id !== 'city_pier_deck') continue; // the stone top is the paving; rooms have their own floors
+    if (placeId === 'city') continue; // the walk draws its own floors (kit.mjs)
     if (placeId === 'settlement' && f.id === 'settlement_town') continue;
     if (placeId === 'outpost' && f.id !== 'outpost_apron') continue; // the rooms draw their own floors; the field is the ground
     // Berth Д1 draws its own deck, glass walkway and gallery floor (dock.mjs).
     if (placeId === 'station' && DOCK_FLOORS.has(f.id)) continue;
-    const mat = placeId === 'city' ? floorMat : deckMat;
-    detailBatch.box('floor:' + (placeId === 'city' ? 'paving' : 'deck'), mat, [f.min[0], f.y - 0.04, f.min[1]], [f.max[0], f.y + 0.012, f.max[1]]);
+    detailBatch.box('floor:deck', deckMat, [f.min[0], f.y - 0.04, f.min[1]], [f.max[0], f.y + 0.012, f.max[1]]);
     void w; void d;
   }
 
@@ -650,7 +648,7 @@ export function buildPlace(placeId, data) {
 
   // --- rooms: ceiling lights ---
   for (const r of place.rooms ?? []) {
-    if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall'].includes(r.kind)) continue;
+    if (['hangar', 'hangar_rec', 'apartment', 'home_corridor', 'home_lobby', 'hall', 'passage'].includes(r.kind)) continue;
     const y = r.max[1] - 0.12;
     const w = r.max[0] - r.min[0], d = r.max[2] - r.min[2];
     if (w > d) {
@@ -731,6 +729,7 @@ export function buildPlace(placeId, data) {
     buildCityExtras(place, group, batch, detailBatch, colliders, detail);
     buildLorville(place, group, batch, detailBatch, colliders, detail, animated, lvAnchors);
     anchors.home = lvAnchors.home ?? null;
+    anchors.kit = lvAnchors.kit ?? null;
   }
   if (placeId === 'station') {
     buildStationExtras(place, group, batch, animated);
@@ -827,6 +826,7 @@ export function buildPlace(placeId, data) {
     t += dt;
     placeUniforms.uTime.value = t;
     for (const a of animated) a(t);
+    if (cameraLocal) anchors.kit?.update(dt, cameraLocal);
     if (cameraLocal) {
       let best = null, bd = 30;
       for (const k of kiosks) { const d = Math.hypot(k.light[0] - cameraLocal[0], k.light[1] - cameraLocal[1], k.light[2] - cameraLocal[2]); if (d < bd) { bd = d; best = k; } }

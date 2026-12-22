@@ -367,55 +367,105 @@ def far():
         m.done()
 
 
+HUB = json.load(open(os.path.join(HERE, 'hub.json'), encoding='utf8'))
+
+
+def roof(m, x0, z0, x1, z1, y, busy, n):
+    """A working roof seen from the flat's window: housings, ducts, fans, stacks, a door the size of a person."""
+    R = m.r
+
+    def free(a, c, e, d):
+        return x0 + .6 < a and e < x1 - .6 and z0 + .6 < c and d < z1 - .6 and not any(a < b[2] and e > b[0] and c < b[3] and d > b[1] for b in busy)
+    done = 0
+    for _ in range(n * 6):
+        if done >= n:
+            break
+        k = R.random()
+        w, d, h = (R.uniform(4, 12), R.uniform(2.5, 6), R.uniform(1.2, 3.6)) if k < .5 else (R.uniform(10, 34), R.uniform(.8, 2), R.uniform(.7, 1.4)) if k < .8 else (R.uniform(3, 4.6),) * 2 + (R.uniform(.8, 1.4),)
+        if R.random() < .4:
+            w, d = d, w
+        x, z = R.uniform(x0, max(x0 + .1, x1 - w)), R.uniform(z0, max(z0 + .1, z1 - d))
+        if not free(x - .5, z - .5, x + w + .5, z + d + .5):
+            continue
+        done += 1
+        busy.append((x - .4, z - .4, x + w + .4, z + d + .4))
+        if k < .5:
+            m.box((x, y, z), (x + w, y + h, z + d), R.choice(['m_hull', 'm_dark', 'm_steel', 'm_pale']), .3)
+            m.box((x + .4, y + h, z + .4), (x + w - .4, y + h + .3, z + d - .4), 'm_dark')
+            if h > 2.4:
+                m.box((x + w * .5 - .6, y, z + d - .02), (x + w * .5 + .6, y + 2.2, z + d + .14), 'm_dark')
+                m.box((x + w * .5 - .5, y + 2.3, z + d), (x + w * .5 + .5, y + 2.42, z + d + .2), 'm_lamp')
+            for i in range(int(w / 1.6)):
+                m.box((x + .5 + i * 1.6, y + h * .35, z - .08), (x + 1.4 + i * 1.6, y + h * .8, z), 'm_steel')
+        elif k < .8:
+            m.box((x, y + .5, z), (x + w, y + .5 + h, z + d), 'm_steel' if R.random() < .6 else 'm_pale', .15)
+            L = max(w, d)
+            for i in range(int(L / 4) + 1):
+                q = i * 4
+                a = (x + q, z - .1) if w > d else (x - .1, z + q)
+                e = (min(x + w, x + q + .35), z + d + .1) if w > d else (x + w + .1, min(z + d, z + q + .35))
+                m.box((a[0], y, a[1]), (e[0], y + .62 + h, e[1]), 'm_dark')
+        else:
+            c = (x + w / 2, z + d / 2)
+            m.tube((c[0], y, c[1]), (c[0], y + h, c[1]), w / 2, 'm_dark', 18)
+            m.tube((c[0], y + h, c[1]), (c[0], y + h + .2, c[1]), w / 2 + .15, 'm_steel', 18)
+            for i in range(3):
+                a = math.pi * i / 3
+                m.box((c[0] - w * .45 * abs(math.cos(a)) - .12, y + h + .2, c[1] - w * .45 * abs(math.sin(a)) - .12), (c[0] + w * .45 * abs(math.cos(a)) + .12, y + h + .32, c[1] + w * .45 * abs(math.sin(a)) + .12), 'm_steel')
+    for _ in range(max(2, n // 9)):
+        x, z = R.uniform(x0 + 3, x1 - 3), R.uniform(z0 + 3, z1 - 3)
+        if free(x - 1, z - 1, x + 1, z + 1):
+            h = R.uniform(4, 9)
+            m.tube((x, y, z), (x, y + h, z), .55, 'm_steel', 12)
+            m.tube((x, y + h * .8, z), (x, y + h * .86, z), .75, 'm_dark', 12)
+    # A walkway with its lamps along the long side.
+    for x in range(int(x0) + 8, int(x1) - 6, 14):
+        if free(x - .3, z0 + 1, x + .3, z0 + 1.6):
+            m.box((x - .06, y, z0 + 1.2), (x + .06, y + 1.1, z0 + 1.32), 'm_dark')
+            m.box((x - .3, y + 1.1, z0 + 1.1), (x + .3, y + 1.22, z0 + 1.42), 'm_lamp')
+
+
 def strelka():
-    """The port's street: a blank mass on each side of it, a market arcade at its foot, the port authority by the hall."""
+    """The port over the walk: roofs that work, blank masses on them, the port authority, the outer sides of the berth."""
     m = Mass('strelka', 17)
     m.k = 0.16
-    v = VOL['strelka']
+    v, blocks, rooms = VOL['strelka'], HUB['blocks'], [r['box'] for r in HUB['rooms']]
+    lane = (-24, -13.5, 340, 1.5)  # the metro runs over the roofs here
+    busy = [(q[0] - 1, q[2] - 1, q[3] + 1, q[5] + 1) for q in v if q[1] < 18] + [lane, (10, -96, 66, -48), (39, -47.6, 52, -41), (65, -73, 73, -62.5)]
+    for q in blocks:
+        x0, y0, z0, x1, y1, z1 = q
+        if not any(r[0] < x1 and r[3] > x0 and r[2] < z1 and r[5] > z0 for r in rooms):
+            m.box((x0, y0 - 30 if min(abs(z0), abs(z1)) > 95 else y0, z0), (x1, y1, z1), 'm_hull', .4)
+            m.clad(q, ('+z',) if z1 > 90 and x1 < 340 else ('-z',) if z0 < -90 and x1 < 340 else ('+x', '-z', '+z'), ribs=11, band=19, lamps=2, y0=.4)
+        else:
+            # Rooms inside: only the roof is drawn, with its openings; it is cut round them.
+            xs, zs = sorted({x0, x1} | {c for r in rooms if r[4] > y1 for c in (r[0], r[3]) if x0 < c < x1}), sorted({z0, z1} | {c for r in rooms if r[4] > y1 for c in (r[2], r[5]) if z0 < c < z1})
+            for a, e in zip(xs, xs[1:]):
+                for c, d in zip(zs, zs[1:]):
+                    if not any(r[4] > y1 and r[0] < e - .01 and r[3] > a + .01 and r[2] < d - .01 and r[5] > c + .01 for r in rooms):
+                        m.box((a, y1 - .5, c), (e, y1, d), 'm_hull')
+        roof(m, x0, z0, x1, z1, y1, busy, int((x1 - x0) * (z1 - z0) / 85))
+    # A parapet round the two openings; inside them the walls of the lift's well.
+    for r in rooms:
+        if r[4] > 12:
+            for a, b in (((r[0] - .5, r[2] - .5), (r[3] + .5, r[2])), ((r[0] - .5, r[5]), (r[3] + .5, r[5] + .5)), ((r[3], r[2]), (r[3] + .5, r[5]))):
+                m.box((a[0], 12, a[1]), (b[0], 13.1, b[1]), 'm_dark', .05)
+    x0, _, z0, x1, y1, z1 = next(r['box'] for r in HUB['rooms'] if r['id'] == 'lift_well')
+    m.box((x0, 0, z0 - .5), (x1 + .5, y1, z0), 'm_dark')
+    m.box((x0, 0, z1), (x1 + .5, y1, z1 + .5), 'm_dark')
+    m.box((x1, 0, z0), (x1 + .5, y1, z1), 'm_hull')
+    m.box((x0, -.3, z0), (x1, 0, z1), 'm_dark')
+    for y in (2.4, 5.4, 8.4):
+        m.box((x1 - .1, y, z0 + 1), (x1, y + .2, z1 - 1), 'm_cold')
+        m.box((x0 + 3.6, y + 1.1, z0 - .1), (x1, y + 1.7, z0 + .3), 'm_steel')
     for i, q in enumerate(v):
-        if i == 0:
-            continue
         m.box(q[:3], q[3:], 'm_hull', 1.2)
         W = (q[3] - q[0], q[5] - q[2])
-        m.clad(q, ribs=min(16, max(6, min(W) / 3)), band=19, lamps=2 if max(W) > 40 else 1, y0=q[1] + (5.4 if q[1] == 0 else 0.4))
-        if q[3] - q[0] > 40:
-            for _ in range(5):
-                w, d, h = m.r.uniform(6, 18), m.r.uniform(4, 9), m.r.uniform(2, 7)
-                x, z = m.r.uniform(q[0] + 2, q[3] - w - 2), m.r.uniform(q[2] + 2, q[5] - d - 2)
-                m.box((x, q[4], z), (x + w, q[4] + h, z + d), m.r.choice(['m_dark', 'm_steel', 'm_hull']), 0.4)
-    # The arcade: piers, a deep canopy, lit counters behind some of the bays.
-    x0, _, z0, x1, y1, z1 = v[0]
-    m.box((x0, 0, z0 + 3.2), (x1, y1, z1), 'm_hull')
-    m.box((x0, 5.6, z0), (x1, y1, z0 + 3.4), 'm_hull', 0.4)
-    m.box((x0 - 0.2, 5.2, z0 - 1.6), (x1 + 0.2, 5.8, z0 + 3.3), 'm_dark')
-    m.box((x0, 5.02, z0 - 1.5), (x1, 5.2, z0 - 1.3), 'm_lamp')
-    n = 12
-    for i in range(n + 1):
-        x = x0 + (x1 - x0) * i / n
-        m.box((x - 0.9, 0, z0), (x + 0.9, 5.4, z0 + 3.4), 'm_pale' if i % 4 == 0 else 'm_dark', 0.2)
-        if i == n:
-            break
-        w = (x1 - x0) / n
-        if i in (1, 2, 5, 8, 9):
-            m.box((x + 1.3, 1.1, z0 + 2.9), (x + w - 1.3, 4.2, z0 + 3.3), 'm_mouth')
-            m.box((x + 1.0, 0, z0 + 2.2), (x + w - 1.0, 1.1, z0 + 3.3), 'm_steel', 0.1)
-            for k in range(1, 4):
-                m.box((x + w * k / 4 - 0.06, 1.1, z0 + 2.8), (x + w * k / 4 + 0.06, 4.2, z0 + 2.95), 'm_dark')
-        else:
-            y = 0.5
-            while y < 4.8:
-                m.box((x + 1.0, y, z0 + 2.9), (x + w - 1.0, y + 0.16, z0 + 3.35), 'm_steel')
-                y += 0.5
-    # Doors at the foot of the other masses: the size of a person.
-    for q, xs in ((v[3], (130, 188, 246, 290)), (v[6], (150, 214, 268))):
-        z = q[5] if q[2] < 0 else q[2]
-        s = 1 if q[2] < 0 else -1
-        for x in xs:
-            m.box((x - 1.7, 0, z), (x + 1.7, 3.3, z + s * 0.5), 'm_dark', 0.1)
-            m.box((x - 1.2, 0, z + s * 0.4), (x + 1.2, 2.5, z + s * 0.56), 'm_steel')
-            m.box((x - 1.2, 2.7, z + s * 0.4), (x + 1.2, 2.9, z + s * 0.6), 'm_cold')
+        m.clad(q, ribs=min(16, max(6, min(W) / 3)), band=19, lamps=2 if max(W) > 40 else 1, y0=q[1] + .4)
+        if W[0] > 34:
+            roof(m, q[0], q[2], q[3], q[5], q[4], [(u[0] - 1, u[2] - 1, u[3] + 1, u[5] + 1) for u in v if abs(u[1] - q[4]) < 1], int(W[0] * W[1] / 160))
     # The control tower's cab: a band of cold light all round.
-    x0, y0, z0, x1, y1, z1 = v[11]
+    x0, y0, z0, x1, y1, z1 = next(q for q in v if q[1] == 84)
     m.box((x0 - 1.4, y0 + 3, z0 - 1.4), (x1 + 1.4, y0 + 6.4, z1 + 1.4), 'm_cold')
     for x in range(int(x0), int(x1) + 2, 4):
         for z in (z0 - 1.6, z1 + 1.2):
@@ -423,9 +473,20 @@ def strelka():
     for z in range(int(z0), int(z1) + 2, 4):
         for x in (x0 - 1.6, x1 + 1.2):
             m.box((x, y0 + 2.8, z - 0.2), (x + 0.4, y0 + 6.6, z + 0.2), 'm_dark')
+    # The berth from outside: two working walls hung on brackets over the drop.
+    B = HUB['berth']
+    for k, s in (('north', '-z'), ('south', '+z')):
+        x0, y0, z0, x1, y1, z1 = B[k]
+        q = (x0, y0, z0, x1, y1, z1 - .75) if k == 'north' else (x0, y0, z0 + .75, x1, y1, z1)
+        m.box(q[:3], q[3:], 'm_hull', .3)
+        m.clad(q, ('-x', s), ribs=9, band=14, lamps=2, y0=y0 + 1)
+        for x in range(int(x0) + 6, int(x1), 12):
+            zz = (q[2] + q[5]) / 2
+            m.tube((x, y0, zz), (x1 + 2, y0 - (x1 - x) * .8 - 6, zz * .9), 1.3, 'm_dark', 8)
+    for z in (-14, 0, 14):
+        m.tube((B['deck'][0] + 6, -3, z), (B['deck'][3] + 2, -52, z), 1.5, 'm_dark', 8)
     # Ribs on the hab tower, three sides: its fourth holds the flat's window and the lift.
-    T = (10, 8, -96, 66, 156, -48)
-    m.clad(T, ('-x', '-z', '+z'), ribs=9, band=36, lamps=2, y0=20)
+    m.clad((10, 12, -96, 66, 156, -48), ('-x', '-z', '+z'), ribs=9, band=36, lamps=2, y0=20)
     m.done()
 
 

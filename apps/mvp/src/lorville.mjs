@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import {C, cached, std, glow, canvasTexture, FONT, icon, placeUniforms, hash1, wallDecal, floorDecal} from './places.mjs';
 import {buildMasses, buildRift} from './masses.mjs';
+import {buildKit} from './kit.mjs';
 
 const TAU = Math.PI * 2;
 
@@ -441,78 +442,69 @@ function buildBillboards(list, group) {
   group.add(frame.mesh(std('graphite', C.graphite, 0.45, 0.4), 'city:billboard-frames'));
 }
 
-// ---------- the hall «Терминал 1» ----------
+// ---------- the words on the walls of the walk ----------
 
-function buildHall(d, group, detail) {
-  const [x0, y0, z0] = d.min, [x1, y1, z1] = d.max;
-  const ix0 = x0 + 1.5, ix1 = x1 - 1.5, iz0 = z0 + 1.5, iz1 = z1 - 1.5, top = y1 - 1.5;
-  // Floor: dark polished stone in 2 m tiles with a warm inlay line; it lies
-  // over the old promenade's paving (6 cm), which runs under the west end.
-  const ftex = cached('tex:hallfloor', () => {
-    const t = canvasTexture(256, 256, (g, W, H) => {
-      g.fillStyle = '#2e2c2a'; g.fillRect(0, 0, W, H);
-      g.fillStyle = 'rgba(255,240,220,0.05)'; g.fillRect(0, 0, W / 2, H / 2); g.fillRect(W / 2, H / 2, W / 2, H / 2);
-      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, 0, W, 2); g.fillRect(0, 0, 2, H); g.fillRect(0, H / 2, W, 1); g.fillRect(W / 2, 0, 1, H);
-    });
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  });
-  const ft = ftex.clone(); ft.needsUpdate = true; ft.repeat.set((ix1 - ix0) / 4, (iz1 - iz0) / 4);
-  group.add(floorDecal(ft, (ix0 + ix1) / 2, y0 + 0.08, (iz0 + iz1) / 2, ix1 - ix0, iz1 - iz0, {transparent: false, depthWrite: true, roughness: 0.25, metalness: 0.1}));
-  const lit = new Merged(), rib = new Merged(), lining = new Merged();
-  // Warm lining up to 4 m, amber band over it, graphite ribs above.
-  // The doorways to the street (east) and to the pad (west) stay open.
-  const {east: [e0, e1], west: [w0, w1]} = d.doors;
-  for (const [a, b, c, dd] of [
-    [ix0, iz0, ix1, iz0 + 0.3], [ix0, iz1 - 0.3, ix1, iz1],
-    [ix0, iz0, ix0 + 0.3, w0], [ix0, w1, ix0 + 0.3, iz1], [ix1 - 0.3, iz0, ix1, e0], [ix1 - 0.3, e1, ix1, iz1],
-  ]) {
-    if (dd - b < 0.05) continue;
-    lining.aabb([a, y0, b], [c, y0 + 4, dd]);
-    lit.aabb([a - 0.02, y0 + 4, b - 0.02], [c + 0.02, y0 + 4.35, dd + 0.02]);
+const SIGN = {
+  // background, letters, the smaller line, a frame
+  shop: ['#15110d', '#ffd49a', '#c99c68', '#e8752a'], food: ['#d9541c', '#fff3df', '#ffe0bd', null], place: ['#111417', '#f4f6f8', '#f2b03c', '#f2b03c'],
+  house: ['#16191c', '#f4efe6', '#f2b03c', '#e8752a'], door: ['#1c4f55', '#f1f6f5', '#bfe0dd', null], warn: ['#f2b929', '#17130a', '#3a2f10', '#17130a'],
+  cross: ['#0f3d2e', '#d9fff0', '#8fe0c0', '#5fd3a0'], number: [null, '#eee6d8', '#eee6d8', null], wall: [null, '#e6ddcc', '#e6ddcc', null],
+};
+
+/** Every sign of the walk on one picture: the lit plates in one mesh, the painted letters in another. */
+function buildSigns(list, y0, group) {
+  const W = 2048, PX = 170, at = [];
+  let x = 0, y = 0, row = 0;
+  for (const s of [...list].sort((a, b) => b.h / b.w - a.h / a.w)) {
+    const k = Math.min(PX, 1000 / s.w), w = Math.round(s.w * k), h = Math.round(s.h * k);
+    if (x + w > W) { x = 0; y += row + 4; row = 0; }
+    at.push({s, x, y, w, h});
+    x += w + 4; row = Math.max(row, h);
   }
-  for (let x = ix0 + 6; x < ix1 - 2; x += 7) for (const z of [iz0 + 0.6, iz1 - 0.6]) rib.aabb([x - 0.5, y0 + 4.35, z - 0.6], [x + 0.5, top, z + 0.6]);
-  // Ceiling: coffered strips along x.
-  for (let z = iz0 + 5; z < iz1 - 2; z += 6) lit.aabb([ix0 + 3, top - 0.25, z - 0.4], [ix1 - 3, top - 0.05, z + 0.4]);
-  for (let x = ix0 + 4; x < ix1 - 2; x += 8) rib.aabb([x - 0.4, top - 1.6, iz0], [x + 0.4, top, iz1]);
-  // Thresholds: a graphite slab in each doorway with a lit line across it.
-  for (const [a, b, c, dd] of [[x1 - 1.55, e0, x1 + 0.35, e1], [x0 - 0.35, w0, x0 + 1.55, w1]]) {
-    rib.aabb([a, y0 - 0.2, b], [c, y0 + 0.1, dd]);
-    lit.aabb([(a + c) / 2 - 0.05, y0, b + 0.3], [(a + c) / 2 + 0.05, y0 + 0.11, dd - 0.3]);
+  const H = y + row;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  for (const {s, x, y, w, h} of at) {
+    const [bg, ink, small, frame] = SIGN[s.style] ?? SIGN.shop;
+    g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+    if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+    if (frame) { g.fillStyle = frame; g.fillRect(0, h * 0.94, w, h * 0.06); g.fillRect(0, 0, Math.max(3, h * 0.05), h); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const text = (t, size, yy, color, weight) => {
+      g.fillStyle = color;
+      g.font = `${weight} ${size}px ${FONT}`;
+      const m = g.measureText(t).width;
+      if (m > w * 0.92) g.font = `${weight} ${size * w * 0.92 / m}px ${FONT}`;
+      g.fillText(t, w / 2, yy);
+    };
+    text(s.text, h * (s.sub ? 0.46 : 0.62), h * (s.sub ? 0.36 : 0.5), ink, 800);
+    if (s.sub) text(s.sub, h * 0.24, h * 0.76, small, 600);
+    g.restore();
   }
-  // The exit's frame in hazard yellow light, the entrance's in warm white.
-  lit.aabb([x0 - 0.1, y0 + 8, -22.6], [x0 + 1.6, y0 + 8.6, -3.4]);
-  lit.aabb([x1 - 1.6, y0 + 10, -38.6], [x1 + 0.1, y0 + 10.6, -17.4]);
-  detail.add(lining.mesh(std('hall-lining', 0xcdbfa8, 0.55, 0.05), 'city:hall-lining'));
-  detail.add(rib.mesh(std('hall-rib', 0x2c2e31, 0.5, 0.4), 'city:hall-ribs'));
-  detail.add(lit.mesh(glow('hall-lit', 0xffc785, 2.0), 'city:hall-lights'));
-  // A hanging sign in the middle of the hall, read from the entrance: «Терминал 1».
-  const t1 = cached('tex:hall-t1', () => canvasTexture(1024, 256, (g, W, H) => {
-    g.fillStyle = '#121416'; g.fillRect(0, 0, W, H);
-    g.strokeStyle = '#f2b03c'; g.lineWidth = 8; g.strokeRect(10, 10, W - 20, H - 20);
-    g.fillStyle = '#ffd27a'; g.font = `700 52px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('ВЫ ВХОДИТЕ В ТЕРМИНАЛ 1', W / 2, 82);
-    g.fillStyle = '#ffffff'; g.font = `800 78px ${FONT}`;
-    g.fillText('КОСМОПОРТ КАСКАД', W / 2, 172);
-  }));
-  for (const f of [[1, 0, 0], [-1, 0, 0]]) detail.add(wallDecal(t1, [-46 + (f[0] > 0 ? 0.06 : -0.06), y0 + 9, -28], f, 12, 3, {emissive: new THREE.Color(0xffffff), emissiveMap: t1, emissiveIntensity: 1.0, side: THREE.DoubleSide}));
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.3, 12.4), std('graphite', C.graphite, 0.45, 0.4));
-  bar.position.set(-46, y0 + 9, -28);
-  detail.add(bar);
-  // Departures on the north wall.
-  const dep = cached('tex:hall-dep', () => canvasTexture(1024, 512, (g, W, H) => {
-    g.fillStyle = '#0b1116'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#f2b03c'; g.fillRect(0, 0, W, 70);
-    g.fillStyle = '#121416'; g.font = `800 48px ${FONT}`; g.textBaseline = 'middle'; g.fillText('ВЫЛЕТЫ · КВАНТОВЫЕ МАРШРУТЫ', 26, 37);
-    const rows = [['Главная станция', '405 км', 'ПОСАДКА'], ['Луна · ближний маяк', '58 400 км', 'по готовности'], ['Станция пояса', '59 000 км', 'по готовности'], ['Посёлок «Купол»', '58 700 км', 'по готовности']];
-    rows.forEach(([a, b, c], i) => {
-      const y = 120 + i * 92;
-      g.fillStyle = '#eaf6ff'; g.font = `600 40px ${FONT}`; g.fillText(a, 26, y);
-      g.fillStyle = '#9fb7c4'; g.fillText(b, 560, y);
-      g.fillStyle = i === 0 ? '#5fd3a0' : '#9fb7c4'; g.fillText(c, 790, y);
-    });
-  }));
-  detail.add(wallDecal(dep, [-66, y0 + 6.5, iz0 + 0.32], [0, 0, 1], 10, 5, {emissive: new THREE.Color(0xffffff), emissiveMap: dep, emissiveIntensity: 1.0}));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const mesh = (some, mat, name) => {
+    const pos = [], uv = [], idx = [];
+    for (const {s, x, y, w, h} of at.filter(({s}) => some(SIGN[s.style] ?? SIGN.shop))) {
+      const f = s.facing, r = [f[2], 0, -f[0]], b = pos.length / 3;
+      for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pos.push(s.pos[0] + f[0] * 0.012 + r[0] * i * s.w / 2, y0 + s.pos[1] + j * s.h / 2, s.pos[2] + f[2] * 0.012 + r[2] * i * s.w / 2);
+      const u0 = x / W, u1 = (x + w) / W, v1 = 1 - y / H, v0 = 1 - (y + h) / H;
+      uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    if (!pos.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.name = name; m.userData.keep = true;
+    group.add(m);
+  };
+  mesh(([bg]) => bg, new THREE.MeshBasicMaterial({map: tex, color: new THREE.Color(1.15, 1.15, 1.15)}), 'city:signs');
+  mesh(([bg]) => !bg, new THREE.MeshStandardMaterial({map: tex, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}), 'city:letters');
 }
 
 // ---------- the apartment, the corridor, the lobby, the lift ----------
@@ -712,50 +704,9 @@ function buildApartment(h, group, detail, colliders, anchors) {
   lamps.aabb([43, FY + 2.7, -67.85], [65, FY + 2.76, -67.55]);
   const num = cached('tex:aptnum', () => canvasTexture(256, 128, (g, W, H) => { g.fillStyle = '#16191c'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd9a0'; g.font = `800 72px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('7-120', W / 2, H / 2); }));
   D.add(wallDecal(num, [57.8, FY + 2.55, -68.97], [0, 0, 1], 0.8, 0.4, {emissive: new THREE.Color(0xffffff), emissiveMap: num, emissiveIntensity: 0.6}));
-  // --- the lobby: warm lining, lights, a sign ---
+  // The hall below is a room of the walk (kit.mjs); here only what the lift needs.
   D = detail; lvl = 'down';
-  lamps = M(glow('apt-lamp', 0xffd9a8, 2.0));
   const Y = h.lift.floors[0];
-  const lob = M(std('lobby-lining', 0xc9b99f, 0.55, 0.05));
-  lob.aabb([36, Y, -74], [36.06, Y + 6, -50]);
-  lob.aabb([36, Y, -74], [65.5, Y + 6, -73.94]);
-  lamps.aabb([38, Y + 5.9, -62.2], [64, Y + 5.96, -61.8]);
-  lamps.aabb([38, Y + 5.9, -70.2], [64, Y + 5.96, -69.8]);
-  const lsign = cached('tex:lobby', () => canvasTexture(1024, 256, (g, W, H) => { g.fillStyle = '#16191c'; g.fillRect(0, 0, W, H); g.fillStyle = '#e8752a'; g.fillRect(0, H - 16, W, 16); g.fillStyle = '#f4efe6'; g.font = `800 110px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ЖИЛОЙ БЛОК 7', W / 2, H / 2 - 6); }));
-  detail.add(wallDecal(lsign, [50, Y + 4, -73.9], [0, 0, 1], 8, 2, {emissive: new THREE.Color(0xffffff), emissiveMap: lsign, emissiveIntensity: 0.8}));
-  // A polished stone floor, a wall of mailboxes, a bench, a lit planter.
-  const lf = cached('tex:lobbyfloor', () => {
-    const t = canvasTexture(256, 256, (g, W, H) => {
-      g.fillStyle = '#3e3832'; g.fillRect(0, 0, W, H);
-      g.fillStyle = 'rgba(255,236,210,0.06)'; g.fillRect(0, 0, W / 2, H / 2); g.fillRect(W / 2, H / 2, W / 2, H / 2);
-      g.fillStyle = '#b98a5e'; g.fillRect(0, 0, W, 3); g.fillRect(0, 0, 3, H);
-    });
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  });
-  const lft = lf.clone(); lft.needsUpdate = true; lft.repeat.set(29.5 / 3, 24 / 3);
-  detail.add(floorDecal(lft, 50.75, Y + 0.03, -62, 29.5, 24, {transparent: false, depthWrite: true, roughness: 0.3, metalness: 0.05}));
-  const mail = M(std('mailbox', 0x5a554e, 0.45, 0.5));
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) mail.aabb([36.06, Y + 0.6 + j * 0.42, -72 + i * 0.5], [36.32, Y + 0.98 + j * 0.42, -71.56 + i * 0.5]);
-  lamps.aabb([36.3, Y + 2.4, -72], [36.34, Y + 2.45, -68]);
-  const bench = M(std('lobby-bench', 0x8e4a2c, 0.8, 0));
-  bench.aabb([40, Y + 0.42, -58.6], [46, Y + 0.52, -57.8]);
-  box(graphite, [40.2, Y, -58.5], [45.8, Y + 0.42, -57.9]);
-  col([40, Y, -58.6], [46, Y + 0.52, -57.8], 'lobby-bench');
-  box(graphite, [38, Y, -53.5], [42, Y + 0.7, -51.5]);
-  lamps.aabb([38.05, Y + 0.7, -53.45], [41.95, Y + 0.74, -51.55]);
-  col([38, Y, -53.5], [42, Y + 0.7, -51.5], 'lobby-planter');
-  for (const [x, z] of [[39, -52.5], [41, -52.5], [40, -52]]) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), std('apt-leaf', 0x4f6b3a, 0.85, 0));
-    s.position.set(x, Y + 1.15, z); detail.add(s);
-  }
-  // The street door: a graphite frame with a warm lintel light.
-  box(graphite, [43.6, Y, -50.2], [44, Y + 3.6, -47.9]);
-  box(graphite, [50, Y, -50.2], [50.4, Y + 3.6, -47.9]);
-  box(graphite, [43.6, Y + 3.4, -50.2], [50.4, Y + 3.8, -47.9]);
-  lamps.aabb([44, Y + 3.36, -48.2], [50, Y + 3.4, -47.95]);
-  const lobbyLight = new THREE.PointLight(0xffd9b0, 24, 22, 2); lobbyLight.position.set(52, Y + 5, -62);
-  group.add(lobbyLight);
 
   // --- the lift: rails up the face, the glass car, its doors and the shaft doors ---
   const L = h.lift;
@@ -839,13 +790,6 @@ export function lvLamp(batch, x, y, z, h, side = 1) {
   batch.box('lvbase', std('warm', C.warm, 0.35, 0.8), [x - 0.18, y, z - 0.18], [x + 0.18, y + 0.5, z + 0.18]);
 }
 
-function buildVents(d, batch) {
-  for (const [x, z] of d.list) {
-    batch.box('vent', std('vent', 0x2a2c2f, 0.5, 0.5), [x - 0.9, d.y, z - 0.6], [x + 0.9, d.y + 0.08, z + 0.6]);
-    batch.box('ventglow', glow('ventglow', 0xff8a3a, 1.2), [x - 0.7, d.y + 0.08, z - 0.05], [x + 0.7, d.y + 0.09, z + 0.05]);
-  }
-}
-
 // ---------- the city's extras ----------
 
 /** Everything of the Lorville look that is not a box of the place data. */
@@ -859,8 +803,10 @@ export function buildLorville(place, group, batch, detailBatch, colliders, detai
     if (d.kind === 'traffic') buildTraffic(d, group, animated);
     if (d.kind === 'people') buildPeople(d, detail, animated);
     if (d.kind === 'billboards') buildBillboards(d.list, group);
-    if (d.kind === 'hall') buildHall(d, group, detail);
+    if (d.kind === 'hub') {
+      anchors.kit = buildKit('hub', group, {y: d.y});
+      buildSigns(anchors.kit.signs, d.y, detail);
+    }
     if (d.kind === 'apartment') buildApartment(d, group, detail, colliders, anchors);
-    if (d.kind === 'vents') buildVents(d, detailBatch);
   }
 }

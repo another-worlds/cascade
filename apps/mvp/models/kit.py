@@ -1,0 +1,426 @@
+"""A kit for places seen from close by, with light baked in Blender (stage 7).
+
+A place is a list of simple parts (boxes with cut edges, tubes, balls), each
+of one clean material. The script that builds a place calls `Kit`; then
+`Kit.finish` throws away the faces nobody can see, lays the rest out in one
+light map, lets Cycles light them (lamps, the open sky, the sun) and writes
+
+    <name>_parts.bin   the parts, 16 floats and 12 pairs of atlas corners each
+    <name>_light.webp  the light: square root of irradiance/pi over RANGE
+    <name>_parts.json  rooms, lamps, moving parts for the page
+
+The page builds the same geometry from the same parts (src/kit.mjs); the
+file stays small and the lamps cost it nothing. Metres, x right, y up, -z
+forward, as everywhere in the MVP.
+"""
+import json
+import math
+import os
+import random
+import struct
+import time
+
+import numpy as np
+
+# name: (base colour linear, roughness, metalness, light in the bake, its colour)
+MATS = {
+    'wall': ((.36, .33, .29), .6, 0, 0), 'pale': ((.62, .58, .51), .55, 0, 0), 'dark': ((.075, .077, .08), .5, .25, 0),
+    'steel': ((.30, .31, .32), .38, .85, 0), 'plate': ((.19, .187, .18), .42, .35, 0), 'grate': ((.10, .10, .105), .5, .6, 0),
+    'rubber': ((.02, .02, .021), .8, 0, 0), 'orange': ((.70, .23, .045), .5, 0, 0), 'hazard': ((.72, .47, .05), .55, 0, 0),
+    'brass': ((.55, .34, .17), .32, .9, 0), 'concrete': ((.31, .295, .27), .88, 0, 0), 'teal': ((.05, .15, .155), .5, .1, 0),
+    'cloth': ((.16, .095, .06), .95, 0, 0), 'white': ((.78, .77, .74), .5, 0, 0), 'leaf': ((.07, .14, .045), .85, 0, 0),
+    'black': ((.012, .013, .014), .25, .1, 0),
+    'warm': ((1, .72, .42), .5, 0, 44), 'cold': ((.78, .9, 1), .5, 0, 38), 'amber': ((1, .42, .08), .5, 0, 13),
+    'red': ((1, .06, .03), .5, 0, 5), 'cyan': ((.25, .85, 1), .5, 0, 3), 'window': ((1, .78, .5), .5, 0, 1.6),
+    'furnace': ((1, .33, .06), .5, 0, 14),
+}
+NAMES = list(MATS)
+RANGE = 3.0
+SUN = (.55, .42, .72)
+
+
+def quat(rx=0.0, ry=0.0, rz=0.0):
+    """Turns about x, then y, then z (radians) as a quaternion (x, y, z, w)."""
+    def mul(a, b):
+        ax, ay, az, aw = a
+        bx, by, bz, bw = b
+        return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
+    q = (math.sin(rx / 2), 0, 0, math.cos(rx / 2))
+    q = mul((0, math.sin(ry / 2), 0, math.cos(ry / 2)), q)
+    return mul((0, 0, math.sin(rz / 2), math.cos(rz / 2)), q)
+
+
+def along(p, q):
+    """The turn that lays the y axis along p to q, and the length."""
+    d = np.subtract(q, p).astype(float)
+    L = float(np.linalg.norm(d))
+    d /= L
+    c = d[1]
+    if c > .99999:
+        return (0, 0, 0, 1), L
+    if c < -.99999:
+        return (1, 0, 0, 0), L
+    x, z = d[2], -d[0]  # y cross d
+    s = math.sqrt((1 + c) * 2)
+    return (x / s, 0, z / s, s / 2), L
+
+
+def turn(q, v):
+    """Turn the points v (…, 3) by the quaternion q."""
+    u, w = np.array(q[:3], float), q[3]
+    v = np.asarray(v, float)
+    t = 2 * np.cross(u, v)
+    return v + w * t + np.cross(u, t)
+
+
+BOX, TUBE, BALL = 0, 1, 2
+# A box's faces +x -x +y -y +z -z: the axis, its sign, and the axes along u and v.
+FACES = [(a, s, (a + 1) % 3, (a + 2) % 3) for a in range(3) for s in (1, -1)]
+
+
+class Kit:
+    def __init__(self, name, seed=1):
+        self.name, self.r = name, random.Random(seed)
+        self.prims, self.lights, self.rooms, self.moving = [], [], [], []
+        self.group, self.dens = 0, 14.0
+        self.move = None
+
+    # ---- parts
+
+    def room(self, name, dens=14.0, sun=0, eyes=()):
+        """Everything after this call belongs to the room: drawn together, `sun`: the page's sun reaches it, `eyes`: points it is seen from."""
+        self.group, self.dens = len(self.rooms), dens
+        self.rooms.append({'name': name, 'sun': sun, 'eyes': [list(map(float, e)) for e in eyes]})
+
+    def _add(self, kind, mat, c, h, q=(0, 0, 0, 1), k=0.0, faces=63, dens=None):
+        self.prims.append([kind, NAMES.index(mat), self.group, dens or self.dens, *c, *h, *q, k, faces])
+
+    def box(self, a, b, mat, cut=.012, faces=63, dens=None):
+        lo, hi = np.minimum(a, b), np.maximum(a, b)
+        h = (hi - lo) / 2
+        if h.min() < 1e-4:
+            return
+        self._add(BOX, mat, (lo + hi) / 2, h, (0, 0, 0, 1), min(cut, h.min() * .8), faces, dens)
+
+    def obox(self, c, size, mat, rx=0.0, ry=0.0, rz=0.0, cut=.012, dens=None):
+        h = np.array(size, float) / 2
+        self._add(BOX, mat, c, h, quat(rx, ry, rz), min(cut, h.min() * .8), 63, dens)
+
+    def tube(self, p, q, r, mat, n=12, r2=None, caps=True, dens=None):
+        t, L = along(p, q)
+        self._add(TUBE, mat, np.add(p, q) / 2, (r, L / 2, r if r2 is None else r2), t, n, 1 | (6 if caps else 0), dens)
+
+    def ball(self, c, r, mat, n=12):
+        r = (r, r, r) if np.isscalar(r) else r
+        self._add(BALL, mat, c, r, (0, 0, 0, 1), n, 1)
+
+    def lamp(self, p, color, power, reach):
+        """A lamp for what moves (people, crates, the body's things): the page's pool of lights takes the nearest."""
+        self.lights.append([*[round(float(v), 2) for v in p], color, power, reach])
+
+    # ---- the finish
+
+    def tiles(self, p):
+        """The parts of a prim that take light: [(slot, width m, height m)]."""
+        kind, faces, h = int(p[0]), int(p[15]), p[7:10]
+        if kind == BOX:
+            return [(i, 2 * h[u], 2 * h[v]) for i, (a, s, u, v) in enumerate(FACES) if faces >> i & 1]
+        if kind == TUBE:
+            return [(0, math.tau * max(h[0], h[2]), 2 * h[1])]
+        return [(0, math.tau * max(h[0], h[2]), math.pi * h[1])]
+
+    def corners(self, p, i):
+        """The four corners of a box's face, counter-clockwise from outside."""
+        a, s, u, v = FACES[i]
+        h = p[7:10]
+        out = np.zeros((4, 3))
+        for k, (su, sv) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+            out[k, a], out[k, u], out[k, v] = s * h[a], su * h[u], sv * s * h[v]
+        return turn(p[10:14], out) + p[4:7]
+
+    def cull(self):
+        """Drop the faces of boxes that no eye point sees."""
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        verts, polys = [], []
+        for p in self.prims:
+            if NAMES[int(p[1])] == 'grate':
+                continue
+            if p[0] == BOX:
+                for i in range(6):
+                    n = len(verts)
+                    verts += [Vector(v) for v in self.corners(p, i)]
+                    polys.append((n, n + 1, n + 2, n + 3))
+        tree = BVHTree.FromPolygons(verts, polys)
+        eyes = [np.array(r['eyes'], float).reshape(-1, 3) for r in self.rooms]
+        kept = gone = 0
+        for p in self.prims:
+            if p[0] != BOX:
+                continue
+            E = eyes[int(p[2])]
+            if not len(E):
+                continue
+            mask = 0
+            order = np.argsort(((E - np.array(p[4:7])) ** 2).sum(1))
+            near = E[np.concatenate([order[:26], order[26::max(1, len(order) // 40)]])]
+            for i, (a, s, u, v) in enumerate(FACES):
+                c = self.corners(p, i)
+                n = np.cross(c[1] - c[0], c[3] - c[0])
+                n /= max(1e-9, np.linalg.norm(n))
+                m = c.mean(0)
+                pts = [m + n * .004] + [m + (q - m) * .93 + n * .004 for q in c]
+                if max(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])) > 3:
+                    pts += [(m + q) / 2 + n * .004 for q in c] + [((c[k] + c[(k + 1) % 4]) / 2 - m) * .93 + m + n * .004 for k in range(4)]
+                seen = False
+                for e in near:
+                    if np.dot(e - m, n) <= 0:
+                        continue
+                    for q in pts:
+                        d = e - q
+                        L = float(np.linalg.norm(d))
+                        if tree.ray_cast(Vector(q), Vector(d / L), L)[0] is None:
+                            seen = True
+                            break
+                    if seen:
+                        break
+                if seen:
+                    mask |= 1 << i
+                    kept += 1
+                else:
+                    gone += 1
+            p[15] = mask
+        self.prims = [p for p in self.prims if p[0] != BOX or p[15]]
+        print(f'{self.name}: {kept} faces of boxes stay, {gone} never seen')
+
+    def pack(self, W=2048, H=2048):
+        """Shelves of light map tiles; the texels are set thinner until all fit."""
+        k = 1.0
+        while True:
+            t = []
+            for j, p in enumerate(self.prims):
+                for slot, w, h in self.tiles(p):
+                    d = p[3] * k
+                    if MATS[NAMES[int(p[1])]][3]:
+                        d = .01  # a lamp takes no light
+                    lo = 5 if p[0] else 2
+                    t.append((min(1000, max(2, math.ceil(h * d) + 1)), min(1000, max(lo, math.ceil(w * d) + 1)), j, slot))
+            t.sort(reverse=True)
+            x = y = row = 0
+            place = {}
+            for h, w, j, slot in t:
+                if x + w > W:
+                    x, y, row = 0, y + row, 0
+                if y + h > H:
+                    break
+                row = max(row, h)
+                place[(j, slot)] = (x, y, w, h)
+                x += w
+            else:
+                print(f'{self.name}: {len(t)} tiles in {W}x{H}, {100 * sum(a * b for a, b, *_ in t) / W / H:.0f} % full, texels x{k:.2f}')
+                self.place, self.size = place, (W, H)
+                return
+            k *= .94
+
+    def mesh(self):
+        """The parts as one Blender mesh with the light map's coordinates."""
+        import bpy
+        W, H = self.size
+        verts, faces, uvs, mats = [], [], [], []
+
+        def quad(c, uv, m):
+            n = len(verts)
+            verts.extend((float(v[0]), float(-v[2]), float(v[1])) for v in c)
+            faces.append((n, n + 1, n + 2, n + 3))
+            uvs.extend(uv)
+            mats.append(m)
+        for j, p in enumerate(self.prims):
+            m = int(p[1])
+            if p[0] == BOX:
+                for i in range(6):
+                    if not int(p[15]) >> i & 1:
+                        continue
+                    x, y, w, h = self.place[(j, i)]
+                    quad(self.corners(p, i), [(x / W, y / H), ((x + w) / W, y / H), ((x + w) / W, (y + h) / H), (x / W, (y + h) / H)], m)
+                continue
+            x, y, w, h = self.place[(j, 0)]
+            n = int(p[14])
+            rows = 1 if p[0] == TUBE else max(4, n // 2)
+            hx, hy, hz = p[7:10]
+
+            def at(a, b):
+                t = math.tau * a
+                if p[0] == TUBE:
+                    r = hx + (hz - hx) * b
+                    q = (math.sin(t) * r, (2 * b - 1) * hy, math.cos(t) * r)
+                else:
+                    f = math.pi * (b - .5)
+                    q = (math.sin(t) * math.cos(f) * hx, math.sin(f) * hy, math.cos(t) * math.cos(f) * hz)
+                return turn(p[10:14], q) + p[4:7]
+            for i in range(n):
+                for r in range(rows):
+                    a, b, c, d = i / n, (i + 1) / n, r / rows, (r + 1) / rows
+                    quad([at(a, c), at(b, c), at(b, d), at(a, d)], [((x + w * u) / W, (y + h * v) / H) for u, v in ((a, c), (b, c), (b, d), (a, d))], m)
+        me = bpy.data.meshes.new(self.name)
+        me.from_pydata(verts, [], faces)
+        uv = me.uv_layers.new(name='light')
+        uv.data.foreach_set('uv', np.array(uvs, np.float32).ravel())
+        me.polygons.foreach_set('material_index', np.array(mats, np.int32))
+        ob = bpy.data.objects.new(self.name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        return ob
+
+    def bake(self, blocks=(), samples=512, sky=(.30, .272, .24), sun=2.1, sun_color=(1, .8, .58)):
+        """Light it with Cycles. `blocks`: boxes that only shade (the masses around)."""
+        import bpy
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        sc = bpy.context.scene
+        sc.render.engine = 'CYCLES'
+        pref = bpy.context.preferences.addons['cycles'].preferences
+        for kind in ('OPTIX', 'CUDA', 'NONE'):
+            try:
+                pref.compute_device_type = kind
+                pref.get_devices()
+                if kind == 'NONE' or any(d.type == kind for d in pref.devices):
+                    for d in pref.devices:
+                        d.use = d.type == kind
+                    break
+            except TypeError:
+                continue
+        sc.cycles.device = 'CPU' if kind == 'NONE' else 'GPU'
+        sc.cycles.use_adaptive_sampling = False
+        sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.transparent_max_bounces = 6, 5, 8
+        sc.cycles.sample_clamp_indirect = 6
+        W, H = self.size
+        img = bpy.data.images.new('light', W, H, float_buffer=True, alpha=False)
+        ob = self.mesh()
+        bsdf_mats = []
+        for name in NAMES:
+            col, rough, metal, glow = MATS[name]
+            m = bpy.data.materials.new(name)
+            m.use_nodes = True
+            t = m.node_tree
+            t.nodes.clear()
+            out = t.nodes.new('ShaderNodeOutputMaterial')
+            if glow:
+                e = t.nodes.new('ShaderNodeEmission')
+                e.inputs['Color'].default_value = (*col, 1)
+                e.inputs['Strength'].default_value = glow
+                t.links.new(e.outputs[0], out.inputs[0])
+            else:
+                d = t.nodes.new('ShaderNodeBsdfDiffuse')
+                d.inputs['Color'].default_value = (*(c * (1 - .35 * metal) for c in col), 1)
+                last = d
+                if name == 'grate':
+                    mix, tr = t.nodes.new('ShaderNodeMixShader'), t.nodes.new('ShaderNodeBsdfTransparent')
+                    mix.inputs[0].default_value = .5
+                    t.links.new(d.outputs[0], mix.inputs[1])
+                    t.links.new(tr.outputs[0], mix.inputs[2])
+                    last = mix
+                t.links.new(last.outputs[0], out.inputs[0])
+            tex = t.nodes.new('ShaderNodeTexImage')
+            tex.image = img
+            t.nodes.active = tex
+            ob.data.materials.append(m)
+            bsdf_mats.append((m, glow))
+        if blocks:
+            v, f = [], []
+            for x0, y0, z0, x1, y1, z1 in blocks:
+                n = len(v)
+                v += [(x, -z, y) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+                f += [tuple(n + i for i in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+            me = bpy.data.meshes.new('blocks')
+            me.from_pydata(v, [], f)
+            bo = bpy.data.objects.new('blocks', me)
+            m = bpy.data.materials.new('block')
+            m.use_nodes = True
+            m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.2, .19, .18, 1)
+            me.materials.append(m)
+            sc.collection.objects.link(bo)
+        world = bpy.data.worlds.new('sky')
+        sc.world = world
+        world.use_nodes = True
+        bg = world.node_tree.nodes['Background']
+        sd = bpy.data.lights.new('sun', 'SUN')
+        sd.energy, sd.angle, sd.color = sun, .02, sun_color
+        so = bpy.data.objects.new('sun', sd)
+        from mathutils import Vector
+        so.rotation_mode = 'QUATERNION'
+        so.rotation_quaternion = Vector((SUN[0], -SUN[2], SUN[1])).to_track_quat('Z', 'Y')
+        sc.collection.objects.link(so)
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
+        buf = np.empty(W * H * 4, np.float32)
+
+        def run(filters, n):
+            sc.cycles.samples = n
+            bpy.ops.object.bake(type='DIFFUSE', pass_filter=filters, margin=0, use_clear=True, target='IMAGE_TEXTURES')
+            img.pixels.foreach_get(buf)
+            return buf.reshape(H, W, 4)[..., :3].copy()
+        # 1: lamps and the open sky. 2: the sun alone, bounced and straight.
+        bg.inputs[0].default_value, bg.inputs[1].default_value = (*sky, 1), 1
+        so.hide_render = True
+        t0 = time.time()
+        lamps = run({'DIRECT', 'INDIRECT'}, samples)
+        print(f'{self.name}: lamps {time.time() - t0:.0f} s')
+        so.hide_render = False
+        bg.inputs[1].default_value = 0
+        for m, glow in bsdf_mats:
+            if glow:
+                m.node_tree.nodes['Emission'].inputs['Strength'].default_value = 0
+        light = lamps + run({'INDIRECT'}, max(64, samples // 2))
+        straight = run({'DIRECT'}, 48)
+        # Where the page's own sun does not reach, its straight light is baked too.
+        for (j, slot), (x, y, w, h) in self.place.items():
+            if not self.rooms[int(self.prims[j][2])]['sun']:
+                light[y:y + h, x:x + w] += straight[y:y + h, x:x + w]
+        self.light = self.smooth(light)
+        # What moves was lit at one spot: it takes the mean of the light it had.
+        for g, room in enumerate(self.rooms):
+            tiles = [t for (j, _), t in self.place.items() if self.prims[j][2] == g and not MATS[NAMES[int(self.prims[j][1])]][3]]
+            if room.get('moving') and tiles:
+                mean = sum(self.light[y:y + h, x:x + w].sum((0, 1)) for x, y, w, h in tiles) / sum(w * h for _, _, w, h in tiles)
+                for x, y, w, h in tiles:
+                    self.light[y:y + h, x:x + w] = self.light[y:y + h, x:x + w] * .35 + mean * .65
+        return self.light
+
+    def smooth(self, light):
+        """Calm the grain inside each tile; a tile never sees its neighbour."""
+        for (x, y, w, h) in self.place.values():
+            if w < 4 or h < 4:
+                if w * h <= 16:
+                    light[y:y + h, x:x + w] = light[y:y + h, x:x + w].mean((0, 1)) * .6 + light[y:y + h, x:x + w] * .4
+                continue
+            t = light[y:y + h, x:x + w]
+            for _ in range(2):
+                p = np.pad(t, ((1, 1), (1, 1), (0, 0)), 'edge')
+                n = np.stack([p[1:-1, 1:-1], p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]])
+                # Neighbours count only where the light is alike: the edges of shadows stay.
+                d = np.abs(n - n[0]).max(-1, keepdims=True) / (n[0].max(-1, keepdims=True) + .02)
+                k = np.exp(-(d / .25) ** 2)
+                t = (n * k).sum(0) / k.sum(0)
+            light[y:y + h, x:x + w] = t
+        return light
+
+    def write(self, folder, quality=90):
+        import bpy
+        W, H = self.size
+        base = os.path.join(folder, self.name)
+        rec = bytearray()
+        for j, p in enumerate(self.prims):
+            rec += struct.pack('<16f', *(float(v) for v in p))
+            for slot in range(6):
+                rec += struct.pack('<4H', *self.place.get((j, slot), (0, 0, 0, 0)))
+        with open(base + '_parts.bin', 'wb') as f:
+            f.write(rec)
+        px = np.ones((H, W, 4), np.float32)
+        px[..., :3] = np.sqrt(np.clip(self.light / RANGE, 0, 1))
+        img = bpy.data.images.new('out', W, H, alpha=False)
+        img.colorspace_settings.name = 'Non-Color'
+        img.pixels.foreach_set(px.ravel())
+        img.file_format = 'WEBP'
+        img.save(filepath=base + '_light.webp', quality=quality)
+        head = {'mats': [[*MATS[n][:3], 1 if MATS[n][3] else 0] for n in NAMES], 'names': NAMES, 'range': RANGE, 'size': [W, H],
+                'rooms': [{'name': r['name'], 'sun': r['sun']} for r in self.rooms], 'lights': self.lights, 'moving': self.moving, 'signs': getattr(self, 'signs', [])}
+        with open(base + '_parts.json', 'w', encoding='utf8', newline='\n') as f:
+            json.dump(head, f, ensure_ascii=False, separators=(',', ':'))
+        print(f'{self.name}: {len(self.prims)} parts, {len(rec) // 1024} KB, light {os.path.getsize(base + "_light.webp") // 1024} KB, {len(self.lights)} lamps')

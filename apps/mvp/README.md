@@ -49,7 +49,7 @@ cargo build -p cascade-web --release --target wasm32-unknown-unknown
 wasm-bindgen target\wasm32-unknown-unknown\release\cascade_web.wasm --target web --no-typescript --out-dir apps\mvp\dist\pkg
 cd apps\mvp
 npm ci
-npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --outfile=dist/main.js
+npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --loader:.bin=binary --loader:.webp=binary --outfile=dist/main.js
 copy index.html dist\
 ```
 
@@ -532,7 +532,7 @@ node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только п
    wasm-bindgen target\wasm32-unknown-unknown\release\cascade_web.wasm --target web --no-typescript --out-dir apps\mvp\dist\pkg
    cd apps\mvp
    npm ci
-   npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --outfile=dist/main.js
+   npx esbuild src/main.mjs --bundle --format=esm --minify --target=es2022 --loader:.glb=binary --loader:.bin=binary --loader:.webp=binary --outfile=dist/main.js
    copy index.html dist\
    ```
 

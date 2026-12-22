@@ -19,6 +19,7 @@ import {createNav} from './nav.mjs';
 import {createSound} from './sound.mjs';
 import {createHome} from './home.mjs';
 import {loadModels} from './models.mjs';
+import {loadKits} from './kit.mjs';
 import {sub, norm, D2R} from './game/math.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -37,6 +38,7 @@ await coreMod.default({module_or_path: pkg + 'cascade_web_bg.wasm'});
 const core = new coreMod.MvpWorld(Number(params.get('seed') ?? 205));
 const places = JSON.parse(core.places());
 await loadModels();
+await loadKits();
 
 // ---- settings (kept between visits)
 let saved = {};

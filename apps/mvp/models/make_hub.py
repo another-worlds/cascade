@@ -1,0 +1,589 @@
+"""The walk through the port «Каскад», built and lit in Blender (stage 7).
+
+    blender --background --factory-startup --python apps/mvp/models/make_hub.py -- [grey|draft|final]
+
+Alex, 22.12: «мы не должны себя чувствовать слишком большими по отношению к
+миру… как будто внутри большой работающей машины, и ты где-то там на отшибе».
+So the way from the flat to the ship is a chain of small rooms inside the
+port's body: passages 5 to 7 m wide, ceilings of 3 to 5 m, something to look
+at every 2 to 4 m, a turn before 35 m; the big things (the shaft, the engine
+hall, the ship's berth) are seen from its edge. The plan is hub.json, which
+the colliders are made from too. Writes hub_parts.bin,
+hub_parts.json and hub_light.webp.
+"""
+import json
+import math
+import os
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from dress import Dress, Side  # noqa: E402
+
+PLAN = json.load(open(os.path.join(HERE, 'hub.json'), encoding='utf8'))
+MASS = json.load(open(os.path.join(HERE, 'masses.json'), encoding='utf8'))
+MODE = (sys.argv[sys.argv.index('--') + 1:] or ['final'])[0] if '--' in sys.argv else 'final'
+R = {q['id']: q for q in PLAN['rooms']}
+
+
+def grid(b, step=1.6, ys=(1.65,), pad=.35):
+    out = []
+    nx, nz = max(1, round((b[3] - b[0] - 2 * pad) / step)), max(1, round((b[5] - b[2] - 2 * pad) / step))
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            for y in ys:
+                out.append((b[0] + pad + (b[3] - b[0] - 2 * pad) * i / nx, y, b[2] + pad + (b[5] - b[2] - 2 * pad) * j / nz))
+    return out
+
+
+def eyes(*ids, step=1.6):
+    """Where a person can stand in these rooms."""
+    out = []
+    for i in ids:
+        out += grid(R[i]['box'], step, (1.65, .9))
+    return out
+
+
+def lined(k, name, axis, bays, lamps='warm', dens=16, near=(), power=1.0, step=4.0, side=.8, skip=(), light=3, every=1, floor=True):
+    """A room dressed the plain way: floor, ceiling, four walls with their openings."""
+    q = R[name]
+    k.room(name, dens, eyes=eyes(name) + eyes(*near, step=3))
+    b = q['box']
+    holes = k.holes(PLAN['rooms'], q)
+    if floor:
+        k.floor(b, axis, side)
+    k.ceiling(b, axis, step, lamps=lamps, power=power, every=every)
+    walls = {}
+    for s in ('-x', '+x', '-z', '+z'):
+        if s not in skip:
+            walls[s] = k.wall(b, s, holes[s], bays.get(s) if isinstance(bays, dict) else bays, step, light=light)
+    return b, holes, walls
+
+
+def house(k):
+    b, _, w = lined(k, 'house', 'x', {'-x': ('panel', 'panel'), '-z': ('light', 'panel', 'door', 'panel', 'light'), '+z': ('panel', 'door', 'panel'), '+x': ('panel',)}, 'warm', near=('house_south',), power=1.1)
+    k.portal('x', 65.75, -69, -66.4, 2.6, .5, strip='cold')
+    k.sign(w['-z'], 54.8, 3.35, -.03, 3.6, .5, 'ЖИЛОЙ БЛОК 7', 'house', 'Лифт · квартиры 7-001…7-240')
+    b, _, w = lined(k, 'house_south', 'z', {'-x': ('light', 'panel', 'pipes'), '+x': ('panel', 'cabinet', 'panel')}, 'warm', near=('house', 'house_door'), skip=('-z',), power=1.1)
+    k.room('house_door', 16, eyes=eyes('house_south', 'court', step=3))
+    k.floor(R['house_door']['box'], 'z', 0)
+    k.portal('z', -49.75, 45.7, 48.7, 2.8, .5)
+    k.portal('z', -48.25, 45.7, 48.7, 2.8, .5, strip='amber')
+    k.box((45.4, 2.8, -49.6), (49, 3.4, -48.4), 'dark', 0)
+    for x in (45.55, 48.7):
+        k.box((x, 0, -49.5), (x + .15, 2.8, -48.5), 'wall', .02)
+
+
+def gallery(k, w, t0, t1, y, deep=1.6, stairs=False):
+    """A narrow deck along a wall over people's heads, with its rail and brackets."""
+    w.box(t0, t1, y, y + .06, -deep, 0, 'grate', 0)
+    w.box(t0, t1, y - .16, y + .08, -deep - .05, -deep + .03, 'dark', .01)
+    w.box(t0, t1, y + .06, y + .16, -deep - .02, -deep, 'hazard', 0)
+    n = max(1, round((t1 - t0) / 2))
+    for i in range(n + 1):
+        t = t0 + .06 + (t1 - t0 - .12) * i / n
+        w.box(t - .05, t + .05, y - .16, y, -deep, .02, 'dark', .008)
+        w.box(t - .025, t + .025, y, y + 1.08, -deep - .02, -deep + .03, 'dark', .006)
+        if i % 2 == 0:
+            w.tube((t, y - .9, .0), (t, y - .1, -deep + .3), .035, 'steel', n=8)
+    w.tube((t0, y + 1.1, -deep), (t1, y + 1.1, -deep), .028, 'brass', n=8)
+    for h in (.4, .75):
+        w.tube((t0, y + h, -deep), (t1, y + h, -deep), .011, 'steel', n=6, caps=False)
+
+
+def court(k):
+    q = R['court']
+    b = q['box']
+    k.room('court', 15, eyes=eyes('court', 'house_door', 'pass1', step=1.8) + eyes('well', step=4))
+    holes = k.holes(PLAN['rooms'], q)
+    low = [*b[:4], 4.3, b[5]]
+    bays = {'-x': ('cabinet', 'shutter', 'panel'), '+x': ('door', 'light', 'vent', 'panel'), '-z': ('panel', 'vent', 'panel', 'door'), '+z': ('shutter', 'glass', 'panel')}
+    w = {}
+    for s in ('-x', '+x', '-z', '+z'):
+        w[s] = k.wall(low, s, [(a, c, y) for a, c, y in holes[s]], bays[s], 4.0)
+        k.wall(b, s, (), ['panel', 'vpipes', 'glass', 'vent', 'pipes', 'light'], 4.0, lo=4.9, light=0)
+        w[s].box(w[s].t0, w[s].t1, 4.3, 4.92, .0, .6, 'dark', .04)
+    k.floor(b, 'x', 1.0)
+    for s in ('-x', '-z'):
+        gallery(k, w[s], w[s].t0, w[s].t1, 4.62)
+    # The slit to the sky and the beams that cross under it.
+    x0, _, z0, x1, _, z1 = R['court_slit']['box']
+    for p, r in (((b[0] - .5, b[2] - .5), (b[3] + .5, z0)), ((b[0] - .5, z1), (b[3] + .5, b[5] + .5)), ((b[0] - .5, z0), (x0, z1)), ((x1, z0), (b[3] + .5, z1))):
+        k.box((p[0], 11, p[1]), (r[0], 12.1, r[1]), 'dark', 0)
+    for p, r in (((x0 - .3, z0 - .3), (x1 + .3, z0)), ((x0 - .3, z1), (x1 + .3, z1 + .3)), ((x0 - .3, z0), (x0, z1)), ((x1, z0), (x1 + .3, z1))):
+        k.box((p[0], 10.6, p[1]), (r[0], 11, r[1]), 'orange', .03)
+    for x in (41.8, 45.4, 49.0):
+        k.box((x, 11.2, z0), (x + .25, 11.7, z1), 'dark', .02)
+    for z, y in ((-45.3, 7.4), (-41.4, 8.6), (-35.2, 6.2), (-33.3, 9.2)):
+        k.box((b[0] - .3, y, z - .22), (b[3] + .3, y + .55, z + .22), 'dark', .04)
+        k.box((b[0] - .3, y + .1, z - .24), (b[3] + .3, y + .16, z + .24), 'steel', 0)
+        for i in range(3):
+            k.tube((b[0] - .3, y + .68 + i * .02, z - .15 + i * .15), (b[3] + .3, y + .68 + i * .02, z - .15 + i * .15), .05, ('steel', 'teal', 'brass')[i], n=8, caps=False)
+    for x, z, y in ((41, -45.3, 7.3), (51.5, -45.3, 7.3), (40.6, -35.2, 6.1), (52, -35.2, 6.1), (46, -33.3, 9.1), (42.5, -41.4, 8.5), (50.4, -41.4, 8.5)):
+        d = y - (4.9 if y > 7 else 3.9)
+        k.tube((x, y, z), (x, y - d, z), .02, 'rubber', n=6, caps=False)
+        k.tube((x, y - d, z), (x, y - d - .22, z), .1, 'dark', n=14, r2=.26)
+        k.tube((x, y - d - .2, z), (x, y - d - .24, z), .22, 'warm', n=14)
+        k.lamp((x, y - d - .5, z), 0xffc98a, 11, 9)
+    k.portal('x', 38, -44.5, -38.5, 4.3, .6, strip='amber')
+    k.sign(w['+z'], 40, 3.05, -.02, 3.2, .55, 'ПРАЧЕЧНАЯ 24', 'shop')
+    k.sign(w['-x'], -35.4, 3.0, -.02, 2.6, .5, 'ДВОР 7', 'place', 'Каскад · ярус 0')
+    s = Side(k, [49.4, 0, -36.4, 54, 2.7, -36.4], '+z')
+    k.sign(s, 51.7, 2.72, -.53, 3.6, .42, 'ЛАПША У ШАХТЫ', 'food')
+    k.sign(w['+x'], -43.5, 3.0, -.02, 2.2, .45, 'АРЕНДА', 'shop')
+
+
+def passage1(k):
+    b, _, w = lined(k, 'pass1', 'x', {'-z': ('pipes', 'cabinet', 'panel', 'vent', 'panel', 'shutter'), '+z': ('door', 'vent', 'light', 'pipes', 'panel', 'cabinet')}, ('warm', 'cold', 'warm'), near=('court', 'well'), step=3.7)
+    k.portal('x', 27, -44.5, -38.5, 4.4, .5)
+    k.portal('x', 16, -44.5, -38.5, 4.4, .6, strip='cold')
+    k.sign(w['+z'], 35.9, 2.75, .03, 1.5, .36, 'НАСОСНАЯ 3', 'door')
+    for i, x in enumerate((19.5, 24)):
+        k.box((x, 3.35, -43.6), (x + 1.7, 3.95, -43.45), 'dark', .02)
+    s = Side(k, [19.5, 0, -43.45, 25.7, 4, -43.45], '-z')
+    k.sign(s, 20.35, 3.65, -.01, 1.6, .5, 'БЕРЕГИ ГОЛОВУ', 'warn')
+    k.sign(s, 24.85, 3.65, -.01, 1.6, .5, 'КАРТЫ ПАМЯТИ', 'food')
+
+
+def well(k):
+    q = R['well']
+    b = q['box']
+    hx0, bottom, hz0, hx1, _, hz1 = PLAN['sight']['shaft']
+    ring = [p for p in eyes('well') if not (hx0 < p[0] < hx1 and hz0 < p[2] < hz1)]
+    k.room('well', 15, eyes=ring + eyes('pass1', 'pass2', step=3))
+    holes = k.holes(PLAN['rooms'], q)
+    low = [*b[:4], 4.3, b[5]]
+    bays = {'-x': ('panel', 'cabinet', 'vpipes'), '+x': ('glass', 'door', 'panel', 'vpipes'), '-z': ('vent', 'light', 'panel', 'pipes'), '+z': ('door', 'glass', 'vent', 'panel')}
+    w = {}
+    for s in ('-x', '+x', '-z', '+z'):
+        w[s] = k.wall(low, s, holes[s], bays[s], 4.0)
+        k.wall(b, s, (), ['panel', 'vpipes', 'pipes', 'vent', 'glass'], 4.0, lo=4.9, light=0)
+        w[s].box(w[s].t0, w[s].t1, 4.3, 4.92, .0, .6, 'dark', .04)
+    gallery(k, w['+x'], w['+x'].t0, w['+x'].t1, 4.62)
+    gallery(k, w['+z'], w['+z'].t0, w['+z'].t1, 4.62)
+    k.floor(b, 'z', .8, skip=(hx0, hz0, hx1, hz1))
+    e = [b[0] - .5, b[2] - .5, b[3] + .5, b[5] + .5]
+    for p, r in (((e[0], e[1]), (e[2], hz0 - .3)), ((e[0], hz1 + .3), (e[2], e[3])), ((e[0], hz0 - .3), (hx0 - .3, hz1 + .3)), ((hx1 + .3, hz0 - .3), (e[2], hz1 + .3))):
+        k.box((p[0], -.7, p[1]), (r[0], -.6, r[1]), 'dark', 0)
+    # The kerb of the shaft.
+    for p, r in (((hx0 - .3, hz0 - .3), (hx1 + .3, hz0)), ((hx0 - .3, hz1), (hx1 + .3, hz1 + .3)), ((hx0 - .3, hz0), (hx0, hz1)), ((hx1, hz0), (hx1 + .3, hz1))):
+        k.box((p[0], -.9, p[1]), (r[0], .015, r[1]), 'hazard', .01)
+    k.box((b[0] - .3, 4.32, -36.2), (hx0, 4.5, -35.8), 'dark', .02)
+    # The hoist over it: two beams, a trolley, the lamps that light the drop.
+    for x in (6.1, 10.9):
+        k.box((x - .22, 8.6, b[2] - .3), (x + .22, 9.4, b[5] + .3), 'orange', .04)
+        k.box((x - .32, 8.5, b[2] - .3), (x + .32, 8.6, b[5] + .3), 'dark', .02)
+    k.box((5.4, 9.4, -36.2), (11.6, 10.1, -32), 'dark', .06)
+    k.box((6.4, 9.0, -35.6), (10.6, 9.4, -32.6), 'steel', .04)
+    for x in (6.5, 10.5):
+        k.tube((x, 9.6, -34.1), (x + .01, 9.6, -33.2), .5, 'steel', n=20)
+    k.ceiling([b[0], 0, b[2], b[3], 10.5, b[5]], 'z', 4.0, lamps='cold', power=0, every=9)
+    for x, z in ((3, -43), (13.4, -43), (2.5, -34), (2.5, -25), (13.9, -34), (8.5, -24.6)):
+        k.tube((x, 8.9, z), (x, 4.3, z), .02, 'rubber', n=6, caps=False)
+        k.tube((x, 4.3, z), (x, 4.02, z), .1, 'dark', n=14, r2=.28)
+        k.tube((x, 4.04, z), (x, 4.0, z), .24, 'warm' if x < 9 else 'cold', n=14)
+        k.lamp((x, 3.7, z), 0xffc98a if x < 9 else 0xdcebff, 11, 9)
+    k.portal('x', 0, -28, -22, 4.3, .6, strip='amber')
+    k.sign(w['-z'], 8, 3.35, -.03, 4.4, .6, 'ГРУЗОВАЯ ШАХТА 2', 'place', 'Держись за поручень · до дна 46 м')
+    k.sign(w['+x'], -44, 3.0, .0, 1.5, .36, 'ДИСПЕТЧЕР', 'door')
+    # The shaft itself.
+    k.room('shaft', 9, eyes=[(x, y, z) for x, y, z in ring if hx0 - 1 < x < hx1 + 1 and hz0 - 1.2 < z < hz1 + 1.2] + [(p[0], 1.9, p[2]) for p in ring[::3]])
+    sb = [hx0, bottom, hz0, hx1, -.9, hz1]
+    r = k.r
+    for s in ('-x', '+x', '-z', '+z'):
+        v = Side(k, sb, s)
+        v.box(v.t0 - .6, v.t1 + .6, bottom, -.9, .6, .7, 'dark', 0)
+        y = -.9
+        while y > bottom + 2:
+            h = min(7.2, y - bottom)
+            n = max(2, round((v.t1 - v.t0) / 2.4))
+            for i in range(n):
+                a, c = v.t0 + (v.t1 - v.t0) * i / n, v.t0 + (v.t1 - v.t0) * (i + 1) / n
+                kind = r.random()
+                if kind < .55:
+                    v.box(a + .04, c - .04, y - h + .9, y - .3, .25, .5, r.choice(['wall', 'wall', 'pale', 'dark']), .05)
+                elif kind < .8:
+                    for j in range(3):
+                        v.tube((a + .4 + j * .6, y - h, .4), (a + .4 + j * .6, y, .4), r.choice([.1, .16, .22]), r.choice(['steel', 'brass', 'teal', 'pale']), n=12, caps=False)
+                else:
+                    v.box(a + .1, c - .1, y - h + 1.2, y - .8, .45, .5, 'window', 0)
+                    for j in range(4):
+                        v.box(a + .1, c - .1, y - h + 1.6 + j * 1.2, y - h + 1.7 + j * 1.2, .35, .46, 'dark', 0)
+            # A ledge with its lamp line every storey.
+            v.box(v.t0, v.t1, y - h, y - h + .5, .0, .6, 'dark', .04)
+            v.box(v.t0 + .5, v.t1 - .5, y - h - .05, y - h, .1, .2, 'warm' if r.random() < .6 else 'cold', 0)
+            y -= h
+    for x in (hx0 + .35, hx1 - .35):
+        for z in (hz0 + .35, hz1 - .35):
+            k.box((x - .16, bottom, z - .16), (x + .16, -.2, z + .16), 'steel', .02)
+    k.box((hx0 - .6, bottom - .2, hz0 - .6), (hx1 + .6, bottom, hz1 + .6), 'furnace', 0)
+    for i in range(6):
+        k.box((hx0, bottom + .6, hz0 + i * 2.1), (hx1, bottom + 1.3, hz0 + i * 2.1 + 1.0), 'dark', 0)
+    # The freight platform that goes up and down in it.
+    k.room('shaft-lift', 10)
+    g = len(k.rooms) - 1
+    at = -20.0
+    k.box((hx0 + .7, at - .5, hz0 + .7), (hx1 - .7, at, hz1 - .7), 'dark', .05)
+    k.box((hx0 + .8, at, hz0 + .8), (hx1 - .8, at + .04, hz1 - .8), 'plate', 0)
+    for p, q2 in (((hx0 + .7, hz0 + .7), (hx1 - .7, hz0 + .85)), ((hx0 + .7, hz1 - .85), (hx1 - .7, hz1 - .7))):
+        k.box((p[0], at, p[1]), (q2[0], at + .14, q2[1]), 'hazard', 0)
+        k.box((p[0] + .3, at - .56, p[1]), (q2[0] - .3, at - .5, q2[1]), 'amber', 0)
+    k.t_crates([hx0 + 1.1, at + .04, hz0 + 1.3, hx1 - 1.1, at + 2.5, hz0 + 3.8], '-z')
+    k.t_crates([hx0 + 1.4, at + .04, hz0 + 4.9, hx1 - 1.6, at + 1.4, hz0 + 7.2], '-z')
+    k.t_crates([hx0 + 1.1, at + .04, hz1 - 3.7, hx1 - 1.2, at + 2.5, hz1 - 1.4], '-z')
+    for x in (hx0 + .55, hx1 - .55):
+        for z in (hz0 + .55, hz1 - .55):
+            k.box((x - .2, at - .7, z - .2), (x + .2, at + .5, z + .2), 'orange', .03)
+    k.rooms[g]['moving'] = True
+    k.moving.append({'room': g, 'kind': 'lift', 'move': [0, 15.2, 0], 'back': [0, -22, 0], 'speed': 1.6, 'wait': 6})
+
+
+def passage2(k):
+    b, _, w = lined(k, 'pass2', 'x', {'-z': ('shutter', 'glass', 'shutter', 'pipes', 'door', 'shutter', 'cabinet'), '+z': ('panel', 'shutter', 'panel', 'panel')}, ('warm', 'warm', 'cold'), near=('well', 'cross', 'shop'), step=3.7, light=2)
+    k.portal('x', -13.2, -28, -22, 4.6, .5, strip='amber')
+    k.portal('x', -26, -28, -22, 4.6, .6)
+    k.sign(w['-z'], -1.9, 3.0, -.04, 2.6, .48, 'ЛОМБАРД', 'shop')
+    k.sign(w['-z'], -9.4, 3.0, -.04, 2.6, .48, 'ЗАПЧАСТИ', 'shop')
+    k.sign(w['-z'], -20.6, 3.0, -.04, 2.6, .48, 'ЧАЙ · ЛЁД', 'food')
+    k.sign(w['+z'], -19, 3.0, -.04, 2.6, .48, 'АПТЕКА', 'cross')
+    # The shop: shelves to the ceiling behind a counter.
+    q = R['shop']
+    k.room('shop', 18, eyes=eyes('pass2', step=1.8))
+    s = q['box']
+    k.floor(s, 'x', 0)
+    k.box((s[0] - .3, 3.2, s[2]), (s[3] + .3, 3.3, s[5] + .3), 'dark', 0)
+    k.box((s[0] + .4, 3.14, s[2] + .9), (s[3] - .4, 3.2, s[2] + 1.1), 'cold', 0)
+    k.box((s[0] + .4, 3.14, s[5] - 1.0), (s[3] - .4, 3.2, s[5] - .85), 'warm', 0)
+    r = k.r
+    for side in ('+z', '-x', '+x'):
+        v = Side(k, s, side)
+        v.box(v.t0, v.t1, 0, 3.2, .3, .36, 'wall', 0)
+        n = max(2, round((v.t1 - v.t0) / 1.25))
+        for i in range(n + 1):
+            t = v.t0 + (v.t1 - v.t0) * i / n
+            v.box(t - .025, t + .025, 0, 2.9, -.1, .3, 'dark', 0)
+        for y in (.12, .62, 1.12, 1.62, 2.12, 2.55):
+            v.box(v.t0, v.t1, y - .03, y, -.1, .3, 'steel', 0)
+            t = v.t0 + .1
+            while t < v.t1 - .25:
+                d = r.uniform(.12, .42)
+                h = r.uniform(.12, .4)
+                c = r.random()
+                if c < .6:
+                    v.box(t, t + d, y, y + h, r.uniform(-.06, .02), .24, r.choice(['orange', 'teal', 'pale', 'white', 'dark', 'steel', 'wall']), .012)
+                elif c < .85:
+                    v.tube((t + .08, y, .08), (t + .08, y + h, .08), .07, r.choice(['brass', 'steel', 'teal', 'orange', 'white']), n=10)
+                t += d + r.uniform(.03, .15)
+    k.portal('z', -22, s[0], s[3], 3.2, .5, strip='warm')
+    k.lamp((-8, 2.7, -20.6), 0xeaf2ff, 14, 8)
+    k.sign(w['+z'], -8, 3.95, -.04, 6.4, .62, 'СНАРЯЖЕНИЕ · ИНСТРУМЕНТ', 'shop')
+
+
+def cross(k):
+    b, _, w = lined(k, 'cross', 'z', {'-x': ('vpipes', 'panel', 'light', 'panel'), '+x': ('panel', 'cabinet', 'glass', 'panel'), '-z': ('glass', 'vent'), '+z': ('door', 'panel')}, ('warm', 'cold'), near=('pass2', 'terminal', 'service'), power=1.5, step=4.0)
+    k.portal('x', -34, -21, -11, 5.4, .7, strip='warm')
+    k.portal('z', -10, -33, -29.5, 3.2, .5, strip='amber')
+    k.sign(w['+z'], -31.25, 3.72, -.02, 2.6, .42, 'К АНГАРАМ А1 · А2', 'door')
+    for z in (-26, -15):
+        k.tube((-30, 6.1, z), (-30, 5.0, z), .02, 'rubber', n=6, caps=False)
+        k.tube((-30, 5.0, z), (-30, 4.7, z), .14, 'dark', n=18, r2=.5)
+        k.tube((-30, 4.72, z), (-30, 4.68, z), .42, 'warm', n=18)
+
+
+def terminal(k):
+    q = R['terminal']
+    b = q['box']
+    wx0, wy0, _, wx1, wy1, _ = PLAN['sight']['window']
+    b, holes, w = lined(k, 'terminal', 'x', {'+z': ('glass', 'panel', 'light', 'door', 'cabinet', 'panel', 'panel', 'glass', 'panel', 'vent', 'shutter'), '-x': ('panel',), '+x': ('panel',)}, ('cold', 'warm'), near=('gate', 'cross'), step=4.0, side=1.0, skip=('-z',), power=1.4)
+    # The long window over the engine hall: sill, posts on the ribs' step, a head with a line of light.
+    v = Side(k, b, '-z')
+    v.box(b[0], b[3], 0, wy0 - .12, .04, .9, 'wall', .04)
+    v.box(b[0], b[3], wy0 - .12, wy0, -.12, 1.0, 'dark', .03)
+    v.box(b[0], b[3], .2, .3, .0, .06, 'steel', 0)
+    v.box(b[0], b[3], wy1, 5.8, .04, 1.0, 'dark', .04)
+    v.box(b[0] + .4, b[3] - .4, wy1 + .1, wy1 + .16, .0, .05, 'amber', 0)
+    v.box(b[0], wx0, wy0, wy1, .04, 1.0, 'wall', 0)
+    v.box(wx1, b[3], wy0, wy1, .04, 1.0, 'wall', 0)
+    n = 10
+    for i in range(n + 1):
+        x = wx0 + (wx1 - wx0) * i / n
+        v.box(x - .14, x + .14, 0, 5.8, -.03, 1.0, 'dark', .04)
+        v.box(x - .05, x + .05, .4, 4.6, -.05, .0, 'steel', .01)
+        if i < n:
+            v.box(x + 1.94, x + 2.06, wy0, wy1, .4, .5, 'dark', .01)
+    v.tube((wx0, 1.06, -.16), (wx1, 1.06, -.16), .03, 'brass', n=10)
+    k.sign(w['+z'], -51, 3.9, -.02, 6.6, .72, 'ТЕРМИНАЛ 1', 'place', 'Космопорт Каскад')
+    k.sign(w['+z'], -42.7, 2.75, .02, 3.2, .5, 'РЕГИСТРАЦИЯ', 'house')
+    k.portal('x', -80, -19.5, -13.5, 3.6, .6, strip='cold')
+
+
+def engine(k):
+    """What the window looks at: the port's own engine, 39 m from its floor to its crane."""
+    x0, y0, z0, x1, y1, z1 = PLAN['sight']['engine']
+    look = [(x, 1.65, z) for x in range(-78, -35, 3) for z in (-20.6, -18, -14)]
+    k.room('engine', 6, eyes=look)
+    r = k.r
+    k.box((x0, y0 - .3, z0), (x1, y0, z1), 'dark', 0)
+    k.box((x0, y1, z0), (x1, y1 + .3, z1), 'dark', 0)
+    b = [x0, y0, z0, x1, y1, z1]
+    for s in ('-x', '+x', '-z'):
+        v = Side(k, b, s)
+        v.box(v.t0, v.t1, y0, y1, 1.0, 1.1, 'dark', 0)
+        n = round((v.t1 - v.t0) / 5.2)
+        for i in range(n + 1):
+            t = v.t0 + (v.t1 - v.t0) * i / n
+            v.box(t - .4, t + .4, y0, y1, .0, 1.1, 'dark', .08)
+            if i % 2:
+                v.box(t - .06, t + .06, y0 + 3, y1 - 3, -.03, .02, 'warm', 0)
+        for i in range(n):
+            a, c = v.t0 + (v.t1 - v.t0) * i / n + .45, v.t0 + (v.t1 - v.t0) * (i + 1) / n - .45
+            y = y0
+            while y < y1 - 1:
+                h = r.uniform(3, 6.5)
+                h = min(h, y1 - y)
+                c0 = r.random()
+                if c0 < .5:
+                    v.box(a, c, y + .1, y + h - .1, .45, .9, r.choice(['wall', 'wall', 'pale', 'teal', 'dark']), .08)
+                elif c0 < .75:
+                    for j in range(4):
+                        rr = r.choice([.18, .3, .4])
+                        v.tube((a - .5, y + .6 + j * 1.1, .7), (c + .5, y + .6 + j * 1.1, .7), rr, r.choice(['steel', 'brass', 'pale', 'orange', 'teal']), n=12, caps=False)
+                else:
+                    v.box(a + .2, c - .2, y + .6, y + h - .6, .6, .7, r.choice(['window', 'window', 'furnace', 'cold']), 0)
+                    for j in range(1, 5):
+                        q = y + .6 + (h - 1.2) * j / 5
+                        v.box(a, c, q - .06, q + .06, .4, .65, 'dark', 0)
+                y += h
+        for y in (-20, -11, -1.2, 5.6):
+            if s != '-z' or y in (-11, -1.2, 5.6):
+                gallery(k, v, v.t0 + .3, v.t1 - .3, y, 1.8)
+                v.box(v.t0 + 1, v.t1 - 1, y - .2, y - .16, -.8, -.6, 'cold' if y in (-1.2,) else 'warm', 0)
+    # The engine: a shaft along the hall, four housings, two open rings between them.
+    cx, cy, cz, L = (x0 + x1) / 2, -5.0, -35.5, 34.0
+    k.tube((cx - L / 2, cy, cz), (cx + L / 2, cy, cz), 1.6, 'steel', n=32, dens=5)
+    for a, c, rad, mat in ((-17, -11.4, 7.6, 'wall'), (-7.2, -2.0, 8.4, 'pale'), (2.2, 7.4, 8.4, 'pale'), (11.6, 17, 7.6, 'wall')):
+        k.tube((cx + a, cy, cz), (cx + c, cy, cz), rad, mat, n=48, dens=5)
+        for x in (a, (a + c) / 2, c):
+            k.tube((cx + x - .3, cy, cz), (cx + x + .3, cy, cz), rad * 1.05, 'dark', n=48, dens=5)
+        for i in range(24):
+            t = math.tau * i / 24
+            k.obox((cx + (a + c) / 2, cy + math.cos(t) * rad, cz + math.sin(t) * rad), (c - a - .8, .5, .32), 'steel' if i % 3 else 'orange', rx=t, cut=.04)
+        for i in range(8):
+            t = math.tau * (i + .5) / 8
+            x = cx + (c + .33 if a < 0 else a - .33)
+            k.tube((x, cy + math.cos(t) * rad * .72, cz + math.sin(t) * rad * .72), (x + (.12 if a < 0 else -.12), cy + math.cos(t) * rad * .72, cz + math.sin(t) * rad * .72), .7, 'furnace' if i % 2 else 'dark', n=16)
+        for s in (-1, 1):
+            k.box((cx + a + .5, y0, cz + s * rad * .75 - .8), (cx + c - .5, cy - rad * .55, cz + s * rad * .75 + .8), 'dark', .1)
+        k.box((cx + a, y0, cz - rad * .9), (cx + c, y0 + 3.4, cz + rad * .9), 'wall', .2)
+    # Pipes that feed it, up to the roof and down to the floor.
+    for x, z, rr, m in ((-14, -43, .9, 'steel'), (-4.6, -44, 1.2, 'pale'), (4.8, -44, 1.2, 'pale'), (14, -43, .9, 'steel'), (-9.4, -26, .5, 'orange'), (9.2, -26, .5, 'orange')):
+        k.tube((cx + x, y0, z), (cx + x, y1, z), rr, m, n=20, caps=False)
+        for y in range(int(y0) + 3, int(y1), 6):
+            k.tube((cx + x, y, z), (cx + x, y + .5, z), rr * 1.15, 'dark', n=20)
+    for i in range(7):
+        x = x0 + 3 + i * 6
+        k.box((x, y1 - .5, z0 + 3), (x + 2.4, y1 - .3, z0 + 3.6), 'cold', 0)
+        k.box((x, y1 - .5, z1 - 5), (x + 2.4, y1 - .3, z1 - 4.4), 'cold', 0)
+    k.box((x0 + 4, y0, z1 - 6), (x1 - 4, y0 + .1, z1 - 4.8), 'furnace', 0)
+    # The bridge crane.
+    k.room('engine-crane', 6)
+    g = len(k.rooms) - 1
+    k.box((cx - 1.6, 7.4, z0 + .4), (cx - .7, 8.8, z1 - .8), 'orange', .08)
+    k.box((cx + .7, 7.4, z0 + .4), (cx + 1.6, 8.8, z1 - .8), 'orange', .08)
+    k.box((cx - 1.4, 8.8, -37.5), (cx + 1.4, 9.8, -34), 'dark', .1)
+    k.tube((cx, 8.8, -35.8), (cx, 4.8, -35.8), .08, 'rubber', n=8)
+    k.box((cx - .5, 4.0, -36.3), (cx + .5, 4.8, -35.3), 'hazard', .05)
+    k.box((cx - 1.2, 7.3, z1 - 3), (cx + 1.2, 7.4, z1 - 2.6), 'cold', 0)
+    k.rooms[g]['moving'] = True
+    k.moving.append({'room': g, 'kind': 'slide', 'move': [15, 0, 0], 'back': [-15, 0, 0], 'speed': 1.1, 'wait': 9})
+    # The rings that turn.
+    for x, rad in ((-9.3, 6.6), (0.1, 7.4), (9.5, 6.6)):
+        k.room('engine-ring', 6)
+        g = len(k.rooms) - 1
+        k.tube((cx + x - .7, cy, cz), (cx + x + .7, cy, cz), rad * .42, 'orange', n=32, dens=5)
+        for i in range(18):
+            t = math.tau * i / 18
+            k.obox((cx + x, cy + math.cos(t) * rad * .68, cz + math.sin(t) * rad * .68), (1.5, rad * .56, .22), 'steel', rx=t, cut=.03, ry=.0)
+            k.obox((cx + x, cy + math.cos(t) * rad * .97, cz + math.sin(t) * rad * .97), (1.9, .3, rad * .3), 'brass' if i % 6 else 'amber', rx=t, cut=.04)
+        k.rooms[g]['moving'] = True
+        k.moving.append({'room': g, 'kind': 'spin', 'at': [round(cx + x, 3), cy, cz], 'axis': [1, 0, 0], 'speed': .55 if x else -.4})
+
+
+def way_out(k):
+    b, _, w = lined(k, 'gate', 'x', {'-z': ('panel', 'glass', 'panel'), '+z': ('cabinet', 'glass', 'panel')}, 'cold', near=('terminal', 'gangway'), step=4.0, power=1.2)
+    k.sign(w['-z'], -81.7, 2.55, .02, 1.6, .5, 'ДОСМОТР', 'warn')
+    k.portal('x', -92, -19, -14, 3.4, .6, strip='amber')
+    s = Side(k, [-86.2, 0, -19.5, -86.2, 3.6, -13.5], '-x')
+    k.box((-86.5, 2.75, -19.5), (-86.3, 3.5, -13.5), 'dark', .02)
+    s = Side(k, [-86.3, 0, -19.5, -86.3, 3.6, -13.5], '-x')
+    k.sign(s, -16.5, 3.12, -.01, 3.8, .56, 'ПЛОЩАДКА 1', 'place', 'Выход к судам')
+    lined(k, 'gangway', 'x', ['panel', 'pipes'], 'warm', near=('gate',), step=2.7, side=.6, skip=('-x',))
+    k.portal('x', -99.7, -19, -14, 3.4, .7, strip='warm')
+
+
+def service(k):
+    b, _, w = lined(k, 'service', 'z', ['pipes', 'vpipes', 'pipes', 'cabinet', 'panel', 'vent'], ('cold', 'warm', 'amber'), dens=11, near=('cross', 'service_east'), step=4.4, side=.6, power=.8, every=2)
+    b, _, w = lined(k, 'service_east', 'x', {'-z': ['pipes', 'vpipes', 'pipes', 'cabinet', 'vent'], '+z': ['panel', 'pipes', 'cabinet', 'panel']}, ('cold', 'warm'), dens=11, near=('service', 'door_a1', 'door_a2'), step=4.4, side=.7, power=.8, every=2)
+    for i, x in enumerate((-20, 4, 30, 48)):
+        k.portal('x', x, 52, 56, 3.2, .4, strip='amber')
+    for n, x in ((1, -14), (2, 56)):
+        k.sign(w['+z'], x, 2.92, .02, 1.7, .4, f'АНГАР А{n}', 'door')
+        k.room(f'door_a{n}', 11)
+        d = R[f'door_a{n}']['box']
+        k.floor(d, 'z', 0)
+        k.portal('z', 56.3, d[0], d[3], 2.6, .6)
+        k.portal('z', 59.9, d[0], d[3], 2.6, .6, strip='cold')
+        k.box((d[0] - .3, 2.6, d[2]), (d[3] + .3, 2.7, d[5]), 'dark', 0)
+        k.box((d[0] - .2, 0, d[2]), (d[0] - .02, 2.6, d[5]), 'wall', 0)
+        k.box((d[3] + .02, 0, d[2]), (d[3] + .2, 2.6, d[5]), 'wall', 0)
+
+
+def berth(k):
+    """The ship's berth: a deck over the drop between three working walls, open to the west and to the sky."""
+    B = PLAN['berth']
+    x0, yb, z0, x1, _, z1 = B['deck']
+    deck = [(x, y, z) for x in range(int(x0) + 1, int(x1), 5) for z in range(int(z0) + 1, int(z1), 5) for y in (1.65,)]
+    air = [(-136 - d * 1.4, 8 + d * .55, z) for d in (0, 12, 30, 60, 110) for z in (-14, 0, 14)] + [(-136, y, z) for y in (14, 24, 36, 60) for z in (-12, 0, 12)]
+    k.room('berth', 6, sun=1, eyes=deck + air + eyes('gangway', step=3))
+    r = k.r
+    # The deck: plates of 4 m, a grate gutter along the walls, a lit kerb on the drop.
+    pad = (-148, -16, -124, 16)
+    nx, nz = 15, 12
+    for i in range(nx):
+        for j in range(nz):
+            a, c = x0 + (x1 - x0) * i / nx, z0 + 1 + (z1 - z0 - 2) * j / nz
+            k.box((a + .015, -.08, c + .015), (a + (x1 - x0) / nx - .015, -.0, c + (z1 - z0 - 2) / nz - .015), 'plate', .02)
+    k.box((x0, -.7, z0), (x1, -.6, z1), 'dark', 0)
+    for z in (z0, z1 - 1):
+        for i in range(30):
+            a = x0 + (x1 - x0) * i / 30
+            k.box((a + .02, -.05, z), (a + (x1 - x0) / 30 - .02, -.01, z + 1), 'grate', 0)
+        for i in range(12):
+            a = x0 + 2 + (x1 - x0 - 4) * i / 11
+            k.box((a - .6, -.35, z + .46), (a + .6, -.32, z + .54), 'amber', 0)
+    k.box((x0 - .5, yb, z0), (x0, .12, z1), 'dark', .04)
+    k.box((x0 - .52, -.3, z0), (x0 - .46, -.2, z1), 'amber', 0)
+    k.box((x0 + .25, .0, z0 + 1), (x0 + .7, .012, z1 - 1), 'hazard', 0)
+    k.t_rail([x0, 0, z0, x0 + .1, 1.1, z1], '-z')
+    # The three walls: people's height first, then two storeys of works.
+    N, S = B['north'], B['south']
+    walls = [('-z', N[4], x0, x1, []), ('+z', S[4], x0, x1, []), ('+x', B['h'], z0, z1, [(-19, -14, 3.4)])]
+    for s, top, _, _, holes in walls:
+        box = [x0, 0, z0, x1, 4.4, z1]
+        w = k.wall(box, s, holes, ['panel', 'pipes', 'cabinet', 'vent', 'door', 'panel', 'glass'], 5.0, light=2)
+        w.box(w.t0, w.t1, 4.4, 5.0, -.3, .6, 'dark', .06)
+        gallery(k, w, w.t0, w.t1, 5.0, 1.9)
+        y = 6.6
+        n = round((w.t1 - w.t0) / 7.5)
+        w.box(w.t0, w.t1, 5.0, top, .55, .7, 'dark', 0)
+        for i in range(n + 1):
+            t = w.t0 + (w.t1 - w.t0) * i / n
+            t = max(w.t0 + .5, min(w.t1 - .5, t))
+            w.box(t - .5, t + .5, 5.0, top + 1.0, -.45, .7, 'dark', .08)
+            w.box(t - .1, t + .1, 6, top - 1, -.5, -.45, 'steel', 0)
+            w.box(t - .35, t + .35, top - 3.4, top - 2.8, -1.5, -.4, 'dark', .05)
+            w.box(t - .3, t + .3, top - 3.46, top - 3.4, -1.45, -.9, 'warm' if i % 2 else 'cold', 0)
+            k.lamp(w.p(t, top - 4.2, -1.6), 0xffd0a0 if i % 2 else 0xe4eeff, 60, 26)
+        for i in range(n):
+            a, c = w.t0 + (w.t1 - w.t0) * i / n + .55, w.t0 + (w.t1 - w.t0) * (i + 1) / n - .55
+            y = 5.1
+            while y < top - .6:
+                h = min(r.uniform(2.6, 5.4), top - y)
+                q = r.random()
+                if q < .5:
+                    m = r.choice(['wall', 'wall', 'pale', 'wall', 'teal'])
+                    p = max(1, round((c - a) / 3.2))
+                    for j in range(p):
+                        w.box(a + (c - a) * j / p + .03, a + (c - a) * (j + 1) / p - .03, y + .05, y + h - .05, .05, .4, m, .06)
+                    if r.random() < .5:
+                        w.box(a + .5, a + 1.7, y + .6, y + 1.9, -.12, .1, r.choice(['dark', 'orange', 'steel']), .04)
+                elif q < .78:
+                    yy = y + .35
+                    while yy < y + h - .3:
+                        rr = r.choice([.12, .2, .3, .38])
+                        w.tube((a - .6, yy + rr, .2), (c + .6, yy + rr, .2), rr, r.choice(['steel', 'brass', 'pale', 'teal', 'orange']), n=14, caps=False)
+                        yy += 2 * rr + r.uniform(.12, .4)
+                elif q < .9:
+                    w.box(a + .3, c - .3, y + .5, y + h - .5, .3, .36, 'window', 0)
+                    for j in range(1, 7):
+                        t = a + .3 + (c - a - .6) * j / 7
+                        w.box(t - .05, t + .05, y + .4, y + h - .4, .15, .32, 'dark', 0)
+                    w.box(a + .2, c - .2, y + .3, y + .5, .0, .4, 'dark', .03)
+                    w.box(a + .2, c - .2, y + h - .5, y + h - .3, .0, .4, 'dark', .03)
+                else:
+                    w.box(a, c, y + .1, y + h - .1, .1, .4, 'wall', .05)
+                    for j in range(int((h - 1) / .32)):
+                        w.box(a + .6, c - .6, y + .5 + j * .32, y + .62 + j * .32, .0, .12, 'dark', .02)
+                y += h
+        if top > 14:
+            gallery(k, w, w.t0, w.t1, 12.6, 1.9)
+        w.box(w.t0, w.t1, top - .5, top + 1.1, -.3, .8, 'dark', .08)
+        w.box(w.t0, w.t1, top + .2, top + .34, -.33, -.28, 'amber', 0)
+        # Floor lamps on the wall at people's height.
+        for i in range(n):
+            t = w.t0 + (w.t1 - w.t0) * (i + .5) / n
+            w.box(t - .5, t + .5, 4.25, 4.32, -.28, -.1, 'warm', 0)
+            k.lamp(w.p(t, 3.9, -.8), 0xffc98a, 16, 11)
+    k.portal('x', -100.2, -19, -14, 3.4, .8, strip='warm')
+    e = Side(k, [x0, 0, z0, x1, 4.4, z1], '+x')
+    k.sign(e, -16.5, 4.66, -.33, 5.0, .5, 'ТЕРМИНАЛ 1', 'place')
+    k.sign(e, 18, 8.2, -.02, 6, 6, '1', 'number')
+    w = Side(k, [x0, 0, z0, x1, 20, z1], '-z')
+    k.sign(w, -130, 9.6, -.02, 13, 2.0, 'КАСКАД · ПЛОЩАДКА 1', 'wall')
+    # Two service arms over the stern, folded; hoses on the deck; a stair to the gallery.
+    for z, s in ((z1, 1),):
+        for x in (-147, -125):
+            k.box((x - .5, 6.4, z - 7.6), (x + .5, 7.6, z + .2), 'orange', .08)
+            k.box((x - .7, 6.0, z - 8.4), (x + .7, 8.0, z - 7.2), 'dark', .08)
+            k.tube((x, 6.0, z - 7.8), (x, 2.4, z - 7.8), .14, 'rubber', n=10)
+            k.box((x - .3, 1.9, z - 8.1), (x + .3, 2.4, z - 7.5), 'hazard', .04)
+    n = 24
+    for i in range(n):
+        x, y = -124 + i * .36, 5.0 * (i + 1) / n
+        k.box((x, y - .05, z0 + .1), (x + .34, y, z0 + 1.2), 'grate', 0)
+    for z in (z0 + .08, z0 + 1.22):
+        L = math.hypot(n * .36, 5)
+        k.obox((-124 + n * .18, 2.4, z), (L, .28, .06), 'dark', rz=math.atan2(5, n * .36), cut=.01)
+        k.obox((-124 + n * .18, 3.5, z), (L, .05, .05), 'brass', rz=math.atan2(5, n * .36), cut=.01)
+    for i in range(0, n, 4):
+        k.tube((-124 + i * .36, 5 * (i + 1) / n, z0 + 1.22), (-124 + i * .36, 5 * (i + 1) / n + 1.1, z0 + 1.22), .02, 'steel', n=6)
+    # What hangs under the deck, seen on the way in.
+    for z in range(int(z0) + 4, int(z1), 8):
+        k.box((x0, -3, z - .4), (x1, -.7, z + .4), 'dark', .05)
+        k.tube((x0 + 2, -3, z), (x1, -20, z), .7, 'steel', n=12)
+    for t in PLAN['berth_things']:
+        k.thing(t)
+
+
+def main():
+    k = Dress('hub', 7)
+    house(k)
+    court(k)
+    passage1(k)
+    well(k)
+    passage2(k)
+    cross(k)
+    terminal(k)
+    engine(k)
+    way_out(k)
+    service(k)
+    berth(k)
+    # The things of the plan go to the room they stand in.
+    for t in PLAN['things']:
+        c = [(t['box'][i] + t['box'][i + 3]) / 2 for i in range(3)]
+        home = next(i for i, q in enumerate(k.rooms) if q['name'] in R and all(R[q['name']]['box'][a] - .5 <= c[a] <= R[q['name']]['box'][a + 3] + .5 for a in (0, 2)))
+        k.group, k.dens = home, 20
+        k.thing(t)
+    if MODE != 'nocull':
+        k.cull()
+    k.pack(4096, 2048)
+    blocks = [[x0, y0, z0, x1, y1, z1] for x0, y0, z0, x1, y1, z1 in MASS['strelka']] + [[10, 12, -96, 66, 156, -48], [66, 0, -100, 112, 11.5, -72], [112, 0, -98, 340, 8, 98], PLAN['berth']['north'], PLAN['berth']['south']]
+    # The walls of the berth are dressed 0.7 m deep: the blocks behind them step back.
+    blocks[-2] = [-160, -14, -40, -100, 20, -24.75]
+    blocks[-1] = [-160, -14, 26.75, -100, 27, 42]
+    k.bake(blocks, samples={'grey': 48, 'nocull': 32, 'draft': 256}.get(MODE, 1200))
+    k.write(HERE)
+
+
+main()

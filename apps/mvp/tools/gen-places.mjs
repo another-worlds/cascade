@@ -303,10 +303,11 @@ const GATE = {x: 2000, z: 0};
 const FY = CITY_Y + 120;          // the apartment's floor
 const TOWER7 = {x0: 10, x1: 66, z0: -96, z1: -48, h: 156};
 const LIFT = {x0: 66.2, x1: 69.4, z0: -69.2, z1: -66.2};
-const STREET = {z0: -46, z1: -14};
-const HALL = {x0: -100, x1: -30, z0: -40, z1: 16, h: 24};
 const METRO = {z: -6, y: CITY_Y + 14, x0: -16, x1: 338};
 const MASSES = JSON.parse(readFileSync(resolve(here, '../models/masses.json'), 'utf8'));
+// The walk from the flat to the ship, rooms inside the port's body (Alex,
+// 22.12: dense and intimate): one plan for the colliders and the model.
+const HUB = JSON.parse(readFileSync(resolve(here, '../models/hub.json'), 'utf8'));
 
 /** The ground's fall below the city's tangent plane at (x, z). */
 const drop = (x, z) => R_P + CITY_Y - Math.sqrt((R_P + CITY_Y) ** 2 - x * x - z * z);
@@ -361,14 +362,20 @@ function buildCity(rng) {
   // --- the strelka: the raised rock between the arms, its tip over the place where they meet ---
   const tipX = -100;
   const SX1 = 340;
-  P.solid('quay', [tipX, BED - 20, -100], [SX1, Y, 100], {id: 'city_strelka'});
-  const pierX0 = -170;
-  P.solid('pier', [pierX0, Y - 4, -40], [tipX, Y, 40], {id: 'city_pier'});
-  // The pad's platform hangs off the strelka on brackets: nothing under it but the rift.
-  for (const pz of [-34, -12, 12, 34]) for (let i = 0; i < 6; i++) P.solid('pylon', [tipX - 62 + i * 10, Y - 9 - i * 9, pz - 2], [tipX - 52 + i * 10, Y - 4, pz + 2]);
+  P.solid('quay', [tipX, BED - 20, -100], [SX1, Y, 100], {id: 'city_strelka', hidden: true});
+  // Drawn a little lower and with the holes the walk looks into (the shaft, the engine hall): only the picture, the body stands on the box above.
+  const grown = (min, max, d) => ({min: min.map((v) => v - d), max: max.map((v) => v + d)});
+  const sight = [HUB.sight.shaft, HUB.sight.engine].map(([x0, y0, z0, x1, y1, z1]) => grown([x0, Y + y0, z0], [x1, Y + y1, z1], 1.4));
+  for (const b of carveBlock({min: [tipX, BED - 20, -100], max: [SX1, Y - 1.2, 100]}, sight)) P.solid('quay', b.min, b.max);
+  // The berth hangs off the strelka over the drop: a deck between two working walls, open to the west.
+  const box6 = (kind, [x0, y0, z0, x1, y1, z1], extra = {}) => P.solid(kind, [x0, Y + y0, z0], [x1, Y + y1, z1], {hidden: true, ...extra});
+  const BERTH = HUB.berth;
+  box6('pier', BERTH.deck, {id: 'city_pier'});
+  box6('mass', BERTH.north, {id: 'city_berth_n'});
+  box6('mass', BERTH.south, {id: 'city_berth_s'});
   const padC = [-136, Y, 0];
   P.pad('city_pad_1', padC, PAD, 'Площадка 1', {number: '1', open: true});
-  P.floor('city_pier_deck', pierX0, -40, tipX, 40, Y);
+  P.floor('city_pier_deck', BERTH.deck[0], BERTH.deck[2], BERTH.deck[3], BERTH.deck[5], Y);
   P.floor('city_strelka_deck', tipX, -100, SX1, 100, Y);
 
   // ================= the hab tower «Жилой блок 7» and the apartment =================
@@ -377,24 +384,24 @@ function buildCity(rng) {
   const aptDoor = {min: [57, FY, -69.41], max: [58.6, FY + 2.3, -68.99]};
   const corridor = {min: [42, FY, -69], max: [65.5, FY + 2.8, -66.4]};
   const corrPass = {min: [65.49, FY, -69], max: [66.01, FY + 2.6, -66.4]};
-  const lobby = {min: [36, Y, -74], max: [65.5, Y + 6, -50]};
-  const lobbyPass = {min: [65.49, Y, -69], max: [66.01, Y + 2.6, -66.4]};
-  const lobbyDoor = {min: [44, Y, -50.01], max: [50, Y + 3.4, -47.99]};
-  const towerRooms = [aptR, aptDoor, corridor, corrPass, lobby, lobbyPass, lobbyDoor];
+  // The rooms of the walk, in the place's metres: open boxes in the tower and in the strelka's body.
+  const hub = HUB.rooms.map((r) => ({...r, min: [r.box[0], Y + r.box[1], r.box[2]], max: [r.box[3], Y + r.box[4], r.box[5]]}));
+  const towerRooms = [aptR, aptDoor, corridor, corrPass, ...hub];
   P.room('city_apartment', 'apartment', aptR.min, aptR.max, {name: 'Квартира 7-120'});
   P.room('city_hab_corridor', 'home_corridor', corridor.min, corridor.max);
-  P.room('city_hab_lobby', 'home_lobby', lobby.min, lobby.max, {name: 'Вестибюль'});
-  for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + T.h, T.z1]}, towerRooms)) P.solid('hab', b.min, b.max, {style: 'hab7'});
+  for (const r of hub) if (!r.door && r.dress !== false) P.room(`city_${r.id}`, r.kind ?? 'passage', r.min, r.max, r.name ? {name: r.name} : {});
+  // Below, the walls of the walk's rooms stand behind the colliders: the tower is drawn clear of them.
+  for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, towerRooms)) P.solid('mass', b.min, b.max, {hidden: true});
+  for (const b of carveBlock({min: [T.x0, Y, T.z0], max: [T.x1, Y + 8, T.z1]}, hub.map((r) => grown(r.min, r.max, 1.2)))) P.solid('hab', b.min, b.max, {style: 'hab7'});
+  for (const b of carveBlock({min: [T.x0, Y + 8, T.z0], max: [T.x1, Y + T.h, T.z1]}, towerRooms)) P.solid('hab', b.min, b.max, {style: 'hab7'});
   // Crown of the tower: a set-back top with a lit name band.
   P.solid('hab', [T.x0 + 5, Y + T.h, T.z0 + 5], [T.x1 - 5, Y + T.h + 10, T.z1 - 5], {id: 'city_hab_top', style: 'lv_dark'});
   // The window wall of the apartment: glass from the floor to the ceiling.
   P.solid('glass', [65.6, FY, -79], [66.01, FY + 3.4, -69.4], {id: 'city_apartment_window'});
   // The lift's shaft frame stands outside the east face (glass car, rails).
-  for (const r of [aptR, corridor, lobby]) P.floor(null, r.min[0], r.min[2], Math.min(r.max[0], 65.5), r.max[2], r.min[1]);
+  for (const r of [aptR, corridor]) P.floor(null, r.min[0], r.min[2], Math.min(r.max[0], 65.5), r.max[2], r.min[1]);
   P.floor('city_apartment_door', 57, -69.4, 58.6, -69, FY);
-  P.floor('city_hab_lobby_door', 44, -50, 50, -48, Y);
   P.floor('city_hab_corr_pass', 65.5, -69, 66, -66.4, FY);
-  P.floor('city_hab_lobby_pass', 65.5, -69, 66, -66.4, Y);
   const home = {
     tower: {min: [T.x0, Y, T.z0], max: [T.x1, Y + T.h, T.z1]},
     fy: FY,
@@ -408,65 +415,31 @@ function buildCity(rng) {
     screen: {pos: [62.4, FY + 1.75, -69.43], facing: [0, 0, -1], w: 3.2, h: 1.8},
     // Waking: lying on the bed, the head at its west end, the eyes toward the window.
     wake: {lie: [58.95, FY + 1.08, -77.8], sit: [60.4, FY + 1.3, -77.0], stand: [61.4, FY + 1.65, -75.4], yaw0: -1.6, pitch0: -0.05, yaw1: -1.62, pitch1: -0.04},
-    lift: {car: [LIFT.x0, LIFT.z0, LIFT.x1, LIFT.z1], pass: [65.5, -69, 66, -66.4], floors: [Y, FY], names: ['Улица', 'Квартиры · 120 м'], speed: 7, start: 1, rails: [67.4, -69.9, 68.2, -65.5]},
+    lift: {car: [LIFT.x0, LIFT.z0, LIFT.x1, LIFT.z1], pass: [65.5, -69, 66, -66.4], floors: [Y, FY], names: ['Двор 7 · выход', 'Квартиры · 120 м'], speed: 7, start: 1, rails: [67.4, -69.9, 68.2, -65.5]},
     // The walk out: bed → door → corridor → the lift car (at the top), and
-    // from the car at the bottom → lobby → the street door.
+    // from the car at the bottom → the house's hall → the door to the court.
     walk_up: [[61.4, -75.4], [58.6, -71.4], [57.8, -70.2], [57.8, -67.7], [65.2, -67.7], [67.8, -67.7]],
-    walk_down: [[67.8, -67.7], [65, -67.7], [56, -64], [47, -54], [47, -48.6], [47, -44]],
+    walk_down: [[67.8, -67.7], [65, -67.7], [49.5, -67.2], [47, -64.5], [47, -52], [47, -48.6], HUB.walk[0]],
   };
-  // The street door's sign and the rent terminal on the tower's south face.
-  P.terminal('city_rent', 'rent', [54.5, Y + 1.3, -47.8], [0, 0, 1], 'Аренда');
-
-  // ================= the spaceport hall «Терминал 1» =================
-  const H = HALL;
-  const hallIn = {min: [H.x0 + 1.5, Y, H.z0 + 1.5], max: [H.x1 - 1.5, Y + H.h - 1.5, H.z1 - 1.5]};
-  const hallEast = {min: [H.x1 - 1.51, Y, -38], max: [H.x1 + 0.01, Y + 10, -18]};
-  const hallWest = {min: [H.x0 - 0.01, Y, -22], max: [H.x0 + 1.51, Y + 8, -4]};
-  P.room('city_terminal_hall', 'hall', hallIn.min, hallIn.max, {name: 'Терминал 1'});
-  for (const b of carveBlock({min: [H.x0, Y, H.z0], max: [H.x1, Y + H.h, H.z1]}, [hallIn, hallEast, hallWest])) P.solid('terminal', b.min, b.max, {style: 'teasa'});
-  // The contract board in the hall, facing the people who come in.
+  // The strelka's body: filled boxes with the rooms cut out of them.
+  for (const [x0, y0, z0, x1, y1, z1] of HUB.blocks) for (const b of carveBlock({min: [x0, Y + y0, z0], max: [x1, Y + y1, z1]}, hub)) P.solid('mass', b.min, b.max, {hidden: true});
+  // What stands in the rooms and on the berth's deck.
+  for (const t of [...HUB.things, ...HUB.berth_things]) box6('thing', t.box);
+  P.solid('glass', [HUB.sight.window[0], Y, -21.6], [HUB.sight.window[3], Y + 5, -21.2], {id: 'city_engine_window', hidden: true});
+  P.terminal('city_rent', 'rent', [53.7, Y + 1.3, -44], [-1, 0, 0], 'Аренда');
+  // The contract board in Терминал 1, facing the people who come in.
   const board = {x0: -62, x1: -57.5, z0: -12.2, z1: -11};
   P.solid('kiosk', [board.x0, Y, board.z0], [board.x1, Y + 3.9, board.z1], {id: 'city_board', style: 'board'});
   P.terminal('city_contracts', 'contracts', [(board.x0 + board.x1) / 2, Y + 1.3, board.z0 - 0.15], [0, 0, -1], 'Доска контрактов');
-  // Columns in two rows.
-  for (const x of [-86, -72, -44]) for (const z of [-30, 6]) P.solid('column', [x - 1.1, Y, z - 1.1], [x + 1.1, Y + H.h - 1.5, z + 1.1], {style: 'teasa_col'});
-  // The market stall (the shop) on the street.
-  P.solid('stall', [10, Y, -13.6], [16, Y + 1.1, -10.2], {id: 'city_shop_stall', style: 'stall'});
-  P.terminal('city_shop', 'shop', [13, Y + 1.2, -13.8], [0, 0, -1], 'Магазин');
+  P.terminal('city_shop', 'shop', [-8, Y + 1.2, -22.15], [0, 0, -1], 'Магазин');
   // Cargo lift for Площадка 1, by the ship's tail.
   P.terminal('city_cargo', 'cargo', [padC[0] + PAD[0] / 2 + 6, Y, 11], [0, 0, -1], 'Грузовой лифт · Площадка 1', {platform: [8, 6]});
 
-  // --- the old embankment walk (the first spawn, kept for the debugger) and the new one ---
-  const oldSpawn = [6, Y + 1.8, -80];
+  // --- where the day starts, and the first build's start by the ship (kept for the debugger) ---
+  const oldSpawn = [-105, Y + 1.8, -14];
   const spawn = [home.wake.stand[0], FY + 1.8, home.wake.stand[2]];
-  const walk = [[47, -44], [47, -30], [-28, -28], [-60, -21], [-92, -14], [-104, -12], [padC[0] + PAD[0] / 2, -9]];
-
+  const walk = HUB.walk;
   const rail = (id, a, b) => P.solid('railing', a, b, {id});
-  const TX0 = tipX + 6, TX1 = SX1 - 4, S0 = 150;
-  const LV = [[14, -105, -100], [8, -110, -105], [2, -119, -110]];
-  LV.forEach(([top, z0, z1], i) => P.solid('quay', [TX0, top - 9, z0], [TX1, top, z1], {id: `city_terrace_${i + 1}`, style: 'terrace'}));
-  const flight = (id, x0, dir, zA, zB, top, low) => {
-    for (let i = 0; i < 30; i++) {
-      const a = x0 + dir * i * 0.4, b = a + dir * 0.4;
-      P.solid('step', [Math.min(a, b), low, zA], [Math.max(a, b), r2(top - 0.2 * (i + 1)), zB], {id: `${id}_${i + 1}`, style: 'terrace'});
-    }
-  };
-  flight('city_flight_1', S0, -1, -102.2, -100, Y, 14);
-  flight('city_flight_2', S0 - 14, 1, -107.2, -105, 14, 8);
-  flight('city_flight_3', S0, -1, -112.2, -110, 8, 2);
-  rail('city_rail_n', [tipX, Y, -100], [S0 - 1.8, Y + 1.1, -99.8]);
-  rail('city_rail_n2', [S0 + 0.3, Y, -100], [SX1, Y + 1.1, -99.8]);
-  rail('city_rail_t1', [TX0, 14, -105.2], [S0 - 14 - 0.3, 15.1, -105]);
-  rail('city_rail_t1b', [S0 - 12, 14, -105.2], [TX1, 15.1, -105]);
-  rail('city_rail_t2', [TX0, 8, -110.2], [S0 - 1.8, 9.1, -110]);
-  rail('city_rail_t2b', [S0 + 0.3, 8, -110.2], [TX1, 9.1, -110]);
-  rail('city_rail_q', [TX0, 2, -119], [TX1, 3.1, -118.8]);
-  for (const [top, z0, z1] of LV) for (const x of [TX0, TX1 - 0.2]) rail(`city_rail_end_${top}_${x > 0 ? 'e' : 'w'}`, [x, top, z0], [x + 0.2, top + 1.1, z1]);
-  rail('city_rail_pier_n', [pierX0, Y, -40], [tipX, Y + 1.1, -39.8]);
-  rail('city_rail_pier_s', [pierX0, Y, 39.8], [tipX, Y + 1.1, 40]);
-  rail('city_rail_pier_w', [pierX0, Y, -40], [pierX0 + 0.2, Y + 1.1, 40]);
-  rail('city_rail_tip_n', [tipX, Y, -100], [tipX + 0.2, Y + 1.1, -40]);
-  rail('city_rail_tip_s', [tipX, Y, 40], [tipX + 0.2, Y + 1.1, 100]);
 
   // Two hangars on the strelka's south quay, gates over the south arm.
   const hz = 100 - HANGAR.d;
@@ -478,25 +451,19 @@ function buildCity(rng) {
     P.terminal(`city_cargo_h${n}`, 'cargo', [cx + 20.5, Y, hz + 26], [-1, 0, 0], `Грузовой лифт · А${n}`, {platform: [6, 8]});
     if (n === 1) P.terminal('city_repair', 'repair', [cx - 26.5 + 0.3, Y + 1.3, hz + 14], [1, 0, 0], 'Ремонт');
   }
-  rail('city_rail_s1', [tipX, Y, 99.8], [2 - 28, Y + 1.1, 100]);
   rail('city_rail_s2', [2 + 28, Y, 99.8], [72 - 28, Y + 1.1, 100]);
-  rail('city_rail_s3', [72 + 28, Y, 99.8], [SX1, Y + 1.1, 100]);
-  rail('city_rail_e1', [SX1, Y, -100], [SX1 + 0.2, Y + 1.1, -92]);
-  rail('city_rail_e2', [SX1, Y, 92], [SX1 + 0.2, Y + 1.1, 100]);
 
-  // ================= the strelka's buildings along the street =================
-  // One mass on each side of the street: a market arcade under blank walls, the
-  // port authority with its control tower by the hall (the model `strelka`).
-  for (const [x0, y0, z0, x1, y1, z1] of MASSES.strelka) P.solid('mass', [x0, Y + y0, z0], [x1, Y + y1, z1], {hidden: true});
+  // ================= the strelka's buildings over the rooms =================
+  for (const b of MASSES.strelka) box6('mass', b);
   put('strelka', 0, Y, 0);
   P.solid('mast', [-68.6, Y + 94, -74.6], [-67.4, Y + 118, -73.4], {style: 'mast'});
 
   // The metro: an elevated line from the spaceport down the boulevard to the
-  // tower, pillars every 36 m along its south edge (out of the walk).
+  // tower, over the roofs, on pillars every 36 m.
   P.solid('metro', [METRO.x0, METRO.y - 1.4, METRO.z - 2.4], [METRO.x1, METRO.y, METRO.z + 2.4], {id: 'city_metro_beam', style: 'metro'});
   for (let x = METRO.x0 + 6; x < METRO.x1; x += 36) {
     if (cityGround(x, METRO.z) < Y - 0.05) continue;
-    P.solid('metro', [x - 1, Y, METRO.z - 1], [x + 1, METRO.y - 1.4, METRO.z + 1], {style: 'metro'});
+    P.solid('metro', [x - 1, Y + 8, METRO.z - 1], [x + 1, METRO.y - 1.4, METRO.z + 1], {style: 'metro'});
   }
   // The station «Терминал 1» over the street end, by the hall.
   P.solid('metro', [-18, METRO.y - 0.6, -12], [44, METRO.y - 0.2, 0], {id: 'city_metro_platform', style: 'metro'});
@@ -548,8 +515,8 @@ function buildCity(rng) {
   // The great masses round the port, set by hand: near, tall, on every side.
   for (const [name, x, z, q, s, sy] of [
     ['slab', 330, -720, 0, 1, 1.12], ['anvil', -520, -820, 0, 1.15, 1.15], ['comb', 1130, -1480, 0, 1, 1.25], ['slab', -1750, -780, 1, 1.35, 1.35],
-    ['comb', 780, 960, 0, 0.95, 1.15], ['slab', -760, 760, 0, 1.05, 1.3], ['anvil', 1960, 1880, 1, 1.4, 1.5], ['comb', -2250, 1240, 1, 1.2, 1.2],
-    ['slab', 3250, -260, 1, 1.7, 1.75], ['anvil', 2500, -2350, 0, 1.3, 1.6], ['slab', -300, 1900, 1, 1.3, 1.65], ['comb', -900, -2150, 0, 1.4, 1.7],
+    ['comb', 780, 960, 0, 0.95, 1.15], ['slab', -760, 760, 0, 1.05, 1.3], ['anvil', 1500, 2250, 1, 1.4, 1.5], ['comb', -2250, 1240, 1, 1.2, 1.2],
+    ['slab', 3250, -260, 1, 1.7, 1.75], ['anvil', 1900, -2550, 0, 1.3, 1.6], ['slab', -300, 1900, 1, 1.3, 1.65], ['comb', -900, -2150, 0, 1.4, 1.7],
   ]) {
     if (!free(name, x, z, q, s, 20)) { console.error(`city: ${name} at ${x},${z} does not fit`); continue; }
     mass(name, x, z, q, s, sy);
@@ -645,8 +612,8 @@ function buildCity(rng) {
   }
 
   // ================= life and light (drawn by the page) =================
-  // Steam from street vents along the walk.
-  for (const [x, z] of [[54, -44.6], [24, -15.4], [-8, -44.6], [112, -15.4], [160, -44.6]]) steam.push([x, Y + 0.2, z, 1.2, 2]);
+  // Steam along the walk: the food stall, the shaft, the passages, the berth.
+  for (const [x, y, z, s] of [[51.6, 2.6, -33.4, 0.5], [2, 0.1, -45.2, 0.7], [8.5, -3, -34, 1.6], [-26.9, 0.1, -29.2, 0.6], [-157, 0.2, 14, 1.2], [-112, 0.2, -22.6, 0.9], [90, 12, -30, 3], [200, 8, -20, 3.4], [250, 8, 95, 3]]) steam.push([x, Y + y, z, s, 2]);
   P.decor.push(
     {kind: 'masses', file: 'city', list: models},
     {kind: 'gate', x: GATE.x, z: GATE.z, name: [GATE.x - 246, Y + 1015, GATE.z]},
@@ -666,53 +633,26 @@ function buildCity(rng) {
       {c: [-20, -30], r: [420, 240], y: Y + 330, n: 8, v: 44},
     ]},
     {kind: 'people', y: Y, stand: [
-      [56, -40, 2.6], [57.2, -40.6, -0.4], [30, -18, 0.2], [14.6, -16.4, 3.1], [12, -16.2, 3.0], [-40, -44, 1.4], [100, -20, -1.6], [101, -21.2, 1.6],
-      [-50, -24, 1.57], [-50, -22.6, 1.57], [-50, -32, 1.57], [-66, -16, 3.1], [-80, -30, 0.9], [-80, -31.4, -2.2], [-88, 0, 3.3], [-64, 4, 0], [-40, 8, -1.2],
-      [-110, 20, 2.2], [-112, 22, -0.8], [140, -44, 0.5], [200, -20, 2.0], [-20, -90, 0.6],
+      [51, -37.3, 3.1], [52.3, -37.4, 2.9], [51.8, -34.3, 0.1], [40.9, -37.4, 1.2], [40.1, -36.5, -1.9], [31.1, -42.8, 0.1],
+      [4.2, -35.2, -1.57], [4.2, -34.2, -1.4], [13.2, -31, 1.57], [13.3, -23.7, -1.57], [-9.8, -23.1, 3.1], [-21.6, -26.7, -1.4], [-27.2, -13, 1.0], [-28.1, -12.3, -2.1],
+      [-62, -20.2, 0], [-60.9, -20.2, 0.25], [-43, -20.1, -0.1], [-42.2, -13.5, 3.1], [-42.4, -14.7, 3.0], [-63.3, -13.6, 2.7], [-83.6, -14.3, 1.6],
+      [-109.6, -1.4, -1.5], [-105.6, 6.4, 1.6], [-112.6, 16.4, 0.7],
     ], walk: [
-      {a: [100, -42], b: [-26, -42], n: 3, v: 1.3}, {a: [-26, -18], b: [120, -18], n: 3, v: 1.4}, {a: [-34, -34], b: [-96, -14], n: 2, v: 1.2},
-      {a: [-96, -8], b: [-34, -26], n: 2, v: 1.25}, {a: [300, -40], b: [130, -38], n: 2, v: 1.35}, {a: [130, -20], b: [310, -22], n: 2, v: 1.3},
+      {a: [36, -40.4], b: [17, -40.4], n: 2, v: 1.25}, {a: [1.3, -41], b: [1.3, -29], n: 1, v: 1.2}, {a: [-2, -26.5], b: [-25, -26.5], n: 2, v: 1.3},
+      {a: [-37, -18], b: [-79, -18], n: 3, v: 1.3}, {a: [-79, -14.7], b: [-37, -14.7], n: 2, v: 1.35}, {a: [-31.6, -8], b: [-31.6, 10], n: 1, v: 1.3},
     ]},
     {kind: 'billboards', list: [
-      {id: 'hab7', pos: [T.x1 - 13, Y + 4.6, T.z1 + 0.06], facing: [0, 0, 1], w: 12, h: 2.2},
-      {id: 'rings', pos: [30, Y + 22, 2.4], facing: [0, 0, -1], w: 24, h: 6},
-      {id: 'water', pos: [-4, Y + 44, 2.4], facing: [0, 0, -1], w: 16, h: 8},
-      {id: 'cascade', pos: [30, Y + 34, -44.4], facing: [0, 0, 1], w: 18, h: 6},
-      {id: 'teasa', pos: [-29.9, Y + 15.5, -28], facing: [1, 0, 0], w: 30, h: 5},
+      {id: 'rings', pos: [30, Y + 40, 5.6], facing: [0, 0, -1], w: 24, h: 6},
+      {id: 'water', pos: [-2, Y + 52, 5.6], facing: [0, 0, -1], w: 16, h: 8},
       {id: 'vector', pos: [154, Y + 56, -56.4], facing: [0, 0, 1], w: 28, h: 9},
       {id: 'granit', pos: [263, Y + 80, -56.4], facing: [0, 0, 1], w: 30, h: 10},
       {id: 'shift', pos: [162, Y + 46, 8.4], facing: [0, 0, -1], w: 22, h: 8},
-      {id: 'pad', pos: [-100.1, Y + 11.5, -13], facing: [-1, 0, 0], w: 18, h: 3},
     ]},
-    {kind: 'lamps', line: [[-24, -45.2], [108, -45.2]], step: 16, h: 7, style: 'lv'},
-    {kind: 'lamps', line: [[-24, -14.8], [108, -14.8]], step: 16, h: 7, style: 'lv'},
-    {kind: 'lamps', line: [[112, -46], [320, -46]], step: 18, h: 7, style: 'lv'},
-    {kind: 'lamps', line: [[tipX + 4, -98.4], [SX1, -98.4]], step: 18, h: 5.5},
-    {kind: 'lamps', line: [[tipX + 4, 98.4], [SX1, 98.4]], step: 18, h: 5.5, skip: [[-28, 30], [42, 102]]},
-    {kind: 'lamps', line: [[pierX0 + 2, -38.4], [tipX, -38.4]], step: 16, h: 5.5},
-    {kind: 'lamps', line: [[pierX0 + 2, 38.4], [tipX, 38.4]], step: 16, h: 5.5},
-    {kind: 'lamps', line: [[TX0 + 6, -118.2], [TX1 - 4, -118.2]], step: 20, h: 4.5, y: 2},
-    {kind: 'benches', points: [[40, -16.4], [46, -16.4], [-12, -44.2], [-6, -44.2]]},
-    {kind: 'benches', y: 2, points: [[TX0 + 30, -112.6], [TX0 + 70, -112.6], [S0 + 40, -112.6], [S0 + 90, -112.6]]},
-    {kind: 'seats', rect: [-92, -36, -80, -24], facing: [0, 0, 1], y: Y},
-    {kind: 'seats', rect: [-92, 0, -80, 12], facing: [0, 0, 1], y: Y},
-    {kind: 'bollards', y: Y, points: Array.from({length: 18}, (_, i) => [-108 + i * 4.5, 46])},
-    {kind: 'bollards', y: Y, points: Array.from({length: 9}, (_, i) => [-160 + i * 5, -36])},
-    {kind: 'vents', y: Y, list: [[54, -44.6], [24, -15.4], [-8, -44.6], [112, -15.4], [160, -44.6]]},
-    {kind: 'markings', y: Y, list: [
-      [pierX0 + 2, -37.5, tipX - 2, -37.2, 1], [pierX0 + 2, 37.2, tipX - 2, 37.5, 1], [pierX0 + 2, -37.5, pierX0 + 2.3, 37.5, 1],
-      [-118, -4, -112, 4, 0], [-111, -4, -105, 4, 0], [-104, -4, -98, 4, 0],
-      [-112, -22, -111.6, -8, 1], [-112, 8, -111.6, 22, 1],
-      // The walking line down the boulevard (yellow), to the hall.
-      [-28, -30.2, 76, -29.8, 1],
-    ]},
-    {kind: 'square', rect: [-30, -100, 340, 0]},
-    {kind: 'promenade', rect: [tipX, 86, SX1, 100]},
-    {kind: 'hall', min: [H.x0, Y, H.z0], max: [H.x1, Y + H.h, H.z1], doors: {east: [hallEast.min[2], hallEast.max[2]], west: [hallWest.min[2], hallWest.max[2]]}},
+    {kind: 'hub', y: Y},
     {kind: 'apartment', ...home},
-    {kind: 'waysign', pos: [53, Y + 2.4, -41.5], facing: [0, 0, -1], stand: true, lines: [['→', 'Космопорт · Площадка 1 · 160 м'], ['→', 'Контракты · Терминал 1'], ['←', 'Метро · Док «Каскад»']]},
-    {kind: 'waysign', pos: [-3, Y + 2.4, -74], facing: [1, 0, 0], stand: true, lines: [['↓', 'Космопорт · Терминал 1'], ['↓', 'Площадка 1 · 150 м'], ['←', 'Ангары А1 А2']]},
-    {kind: 'waysign', pos: [-36, Y + 3.2, -28], facing: [1, 0, 0], hang: true, lines: [['↑', 'Площадка 1 · выход к судам'], ['←', 'Доска контрактов']]},
+    {kind: 'waysign', pos: [39, Y + 3.2, -41.5], facing: [1, 0, 0], hang: true, lines: [['↑', 'Космопорт · Площадка 1 · 170 м'], ['↑', 'Магазин · Контракты']]},
+    {kind: 'waysign', pos: [2.5, Y + 3.2, -36], facing: [0, 0, -1], hang: true, lines: [['→', 'Терминал 1 · Площадка 1'], ['→', 'Магазин · Ангары А1 А2']]},
+    {kind: 'waysign', pos: [-32.9, Y + 3.3, -16], facing: [1, 0, 0], hang: true, lines: [['↑', 'Площадка 1 · выход к судам'], ['↑', 'Доска контрактов'], ['←', 'Ангары А1 А2']]},
   );
   console.error(`city: ${nWall} rift modules, ${nWorks} tiles of works, ${Object.entries(models).map(([k, v]) => `${k} ${v.length}`).join(', ')}; ${P.solids.length} solids`);
   return {P, spawn, walk, oldSpawn, home};
