@@ -26,6 +26,8 @@ export function buildAnyPlace(id, P, buildPlace) {
   const ours = {...P}, theirs = {...P};
   // Spots are only the district's: the old builder knows none.
   for (const k of LISTS) if (P[k] && k !== 'spots') { ours[k] = P[k].filter((o) => o.r); theirs[k] = P[k].filter((o) => !o.r); }
+  // The showcase's strip from the settlement's gate: the way there is a lane now, painted with the roads.
+  if (id === 'settlement' && ours.lanes?.length) theirs.decor = theirs.decor?.filter((d) => d.kind !== 'road');
   const b = buildPlace(id, theirs);
   if (!LISTS.some((k) => ours[k]?.length)) return b;
   const more = buildRegionPlace(`${id}:yard`, ours), was = b.update;

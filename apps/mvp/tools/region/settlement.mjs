@@ -11,7 +11,7 @@ export function build() {
   // from the field to the road without a step (0.7 m at 640 m before).
   P.extra = (base) => ({flatten: {...base.flatten, height: Math.round((base.ground - 0.06) * 1000) / 1000, plane: true}});
   P.spot('gate', 'gate', [0, 0, 760], {yaw: 34});
-  P.pave([-150, 546, -76, 622], [-102, 622, -76, 640]); P.lane(9.4, [[0, 760], [-87.6, 634.4]]);
+  P.pave([-150, 546, -76, 622], [-102, 622, -76, 640]); P.lane(9.4, [[0, 760], [-87.6, 634.4]]); P.lane(12, [[0, 640], [0, 760]]);
   for (const [i, x] of [-122, -111].entries()) {
     const way = roundPath([[1.9, 758.7], [-85, 634], [-85, 550], [x, 550], [x, 588]]);
     const out = roundPath([[x, 588], [x, 605 + i * 3], [-94, 622], [-85.1, 643], [-1.9, 761.3]]);
