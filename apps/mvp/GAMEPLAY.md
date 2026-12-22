@@ -1,0 +1,247 @@
+# The district «Купол»: contract of the gameplay build
+
+How the gameplay of `apps/mvp` is put together: the moon's district with its
+nodes, roads, trade, vehicles, things in hand, law and stories. For agents
+that change it. What the player does is in
+[docs/plans/gameplay](../../docs/plans/gameplay/README.md) (Russian); the rest
+of the page is in [ARCHITECTURE.md](ARCHITECTURE.md). Decided by the agent on
+23 December 2026, Alex has not looked.
+
+## Principles
+
+1. **The world lives in the core** (ADR 0001). The page sends intents
+   (`act`, `drive`, `set_person`) and draws the answers. A timer, a price, a
+   count or a permission that lives only in the page is a mistake.
+2. **Every action has an executor within reach** (BODY-2): the eyes' position
+   goes with the act, the core checks the distance. Hands 2.5 m.
+3. **Every interface is on a device** (BODY-3): a terminal's screen, a panel
+   of a machine, a dashboard, the wristband. Over the view only the dot and at
+   most two visor lines (`prompt()`), 20–24 px, never a window.
+4. **No teleport, no pause, no loading** (WORLD-1…3). A story moves the player
+   by legs, wheels or the ship. EX-4: a death ends in a bed.
+5. **Money is whole credits, masses whole grams** (ADR 0003): `self.pay(from,
+   to, amount, why)` moves money, the sum of the accounts stays 0.
+6. **Every change is a fact** (ADR 0004): `self.fact(kind, json)`.
+7. **Everyday work is fast, depth is a choice**: the quick way is one or two
+   actions; the deep way gives more (quality, price, reputation).
+8. Clean surfaces, no dirty metal textures. Text on a device at least 20 px on
+   the 1920 × 1080 frame from where the player stands. Russian, plain words.
+9. Nothing is a stub in the player's view: a machine that cannot be used is
+   not shown as usable.
+
+## Coordinates
+
+District coordinates `[x, z]`: metres on the plane that touches the
+settlement's ground (x east, z south), the same as the settlement's frame.
+`region/geo.rs` (core) and `src/region/geo.mjs` (page) convert: `dir(x, z)`,
+`xz(sys)`, `point(x, z, above)`, `level(x, z, yaw)`. Heights are above the
+moon's radius. Yaw as the body's: 0 looks north (−z), + turns left.
+
+Every place has its own frame: origin on its ground, y up, turned by the
+node's `yaw`. On foot the body stands in a place's frame inside its `radius`,
+else in the district's moving ground frame (`src/region/ground.mjs`), a level
+frame that is re-laid under the feet every 150 m. Riding, sitting and lying
+are poses in the frame of the vehicle or the place.
+
+## Files and who owns them
+
+| Files | Part |
+| --- | --- |
+| `crates/cascade-core/data/mvp-region.json` | goods, nodes, roads, vehicles, things, organisations. Hand-written. A part may add its own top key |
+| `crates/cascade-core/data/mvp-region-places.json` | places' solids, floors, terminals, spots, zones. **Generated** by `tools/gen-region.mjs` |
+| `crates/cascade-core/src/mvp/region/mod.rs` | the hub: `Region`, tick, acts, JSON, setups |
+| `…/region/geo.rs`, `roads.rs` | coordinates, graded roads, routes |
+| `…/region/net.rs` | stocks, production lines, prices, trucks, market, freight jobs |
+| `…/region/vehicle.rs` | ground vehicles |
+| `…/region/person.rs` | things, hands, belt, pack, water, air |
+| `…/region/labour.rs` | work at machines: mine, smelter, press, sorter, pump |
+| `…/region/forge.rs` | the big bench, modules, weapons, deep repair |
+| `…/region/law.rs` | reputation, crimes, wanted, prison, escape |
+| `…/region/squads.rs` | raids, patrols, convoys |
+| `…/region/story.rs` | the stories' steps |
+| `apps/mvp/src/region/index.mjs` | the page's hub: static data, state at 5 Hz, hooks of the parts |
+| `…/src/region/places.mjs`, `look.mjs` | building the places of the district |
+| `…/src/region/roads.mjs` | the ribbons, signs and posts of the roads |
+| `…/src/region/ground.mjs`, `geo.mjs` | the ground frame, coordinates |
+| `…/src/region/vehicles.mjs` | placing and driving vehicles |
+| `…/src/region/vehicle-models.mjs` | the models: `buildVehicle(kind, livery)` |
+| `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
+| `…/src/region/rest.mjs` | sit, lie, stand up |
+| `…/src/region/net.mjs`, `labour.mjs`, `forge.mjs`, `law.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
+| `…/src/wrist/*` | the wristband's apps and the star map |
+
+`mod.rs`, `mvp.rs`, `main.mjs`, `play.mjs`, `work/index.mjs`, `debug.mjs`
+are the integrator's: a helper who needs a hook there says so in the report
+and keeps the change to a line or two.
+
+## The core's side of a part
+
+```rust
+#[derive(Clone, Debug, Default)]
+pub struct Law { … }                       // the state, inside World.region.law
+impl Law { pub fn new(r: &Region) -> Law } // r has data, geo, roads
+impl World {
+    pub(crate) fn law_tick(&mut self, dt: f64)          // every frame, dt ≤ 1 s
+    pub(crate) fn law_act(&mut self, kind: &str, a: &Value) -> Option<Res<Value>>
+                                                        // None: not my kind
+    pub(crate) fn law_json(&self) -> Value              // region_state().law
+    pub(crate) fn law_setup(&mut self, scenario: &str, stage: &str) -> Option<Res<Value>>
+}
+```
+
+Helpers of the hub: `self.actor_pos(a)?` (the eyes, system frame),
+`self.at_spot(p, kind, reach)?`, `self.spot(place, id)`, `self.spots_of(kind)`,
+`self.at_terminal_within(p, kind, reach)?`, `self.pay(…)`, `self.fact(…)`,
+`self.node_of_place(place)`, `self.region.geo`, `self.region.roads.route(a, b)`,
+`self.region.roads.along(&route, s, right)`, `self.t` (world seconds).
+A refused act returns `Err("причина по-русски")`; the page shows it.
+Acts are named by their part: `law_…`, `forge_…`, `net_…`, `labour_…`,
+`vehicle_…`, `thing_…`, `person_…`, `squad_…`, `story_…`.
+
+Other parts talk through these calls (each owner keeps the signature):
+
+| Call | Owner | Meaning |
+| --- | --- | --- |
+| `net_stock(node, good) -> f64`, `net_take(node, good, units, why) -> Res<()>`, `net_give(node, good, units, why) -> f64` | net | units in a node's stock (whole thousandths inside) |
+| `net_price(node, good) -> i64` | net | the price of a unit there now |
+| `net_machine(node, machine, ok: bool)` | net | a line's machine broke or works again |
+| `net_truck_lost(truck, why)`, `net_captured(node, bool)` | net | a truck is destroyed; a node changes hands |
+| `law_crime(kind, org, at: V3, how: &str)` | law | something forbidden was done; law looks for witnesses |
+| `law_rep(org, delta, why)`, `law_rep_of(org) -> i64` | law | reputation −1000…1000 |
+| `thing_make(kind, extra: Value, loc) -> String`, `thing_in_hand() -> Option<Thing>`, `thing_drop_all_to(…)` | person | things |
+| `person_at() -> Option<V3>`, `person_mode() -> u8` | person | the eyes and the pose |
+| `fleet_spawn(kind, livery, owner, x, z, yaw) -> usize`, `fleet_hit(i, damage, at, by)`, `fleet_ai(i, Ai)` | vehicle | vehicles |
+| `story_done(step: &str)` | story | a part reports a step |
+
+## `region()`: the fixed part
+
+The data file as it is, with `roads` replaced by the graded ones: `[{id, name,
+a, b, class, width, danger, hidden, len, pts: [[x, z, height], …]}]` (a point
+every 8 m), `origin`, and `fleet: [{id, idx, kind, livery, owner, name}]`.
+
+## `region_state()`: the changing part, about 5 Hz
+
+```
+{ t,
+  person: { water, air_s, air_max_s, breathing: 'suit'|'room', health,
+            hand, hands, belt: [4], sling, hip, back: {…thing, items: [thing]},
+            mass_g, vol, vol_max, lamp, world: [thing with pos], lockers: {id: [thing]} },
+  vehicles: [{ id, idx, kind, livery, owner, name, place?, locked, energy, hull, hull_max,
+               cells: [item id|null], parts: {wheel_fl: 0…100, …}, wreck, rented }],
+  net: { nodes: { id: { status: 'ok'|'short'|'stopped'|'captured', why, known,
+                        stock: {good: units}, cap: {good: units}, price: {good: cr}, buy: {good: cr},
+                        lines: [{id, name, state: 'run'|'no_input'|'full'|'broken'|'captured', k, need: [good]}] } },
+         trucks: [{id, idx, from, to, good, units, state: 'load'|'drive'|'unload'|'idle'|'lost'|'stopped', eta_s, road, s, x, z}],
+         flows: [{from, to, good, per_h}],
+         events: [{id, kind: 'raid'|'shortage'|'lost'|'found'|…, t, node?, road?, x?, z?, text, until}],
+         jobs: [{id, kind: 'freight'|'escort'|'work'|…, title, org, from?, to?, good?, units?, pay, rep, text,
+                 status: 'open'|'taken'|'done'|'failed', steps: [{text, done, now}], target?: {place?, spot?, x?, z?, label}, until?}] },
+  labour: { stations: [{place, spot, kind, state, …}], pay },
+  forge:  { benches: {…}, items: [{id, kind: 'module'|'weapon', …}], jobs: […], repairs: […] },
+  law:    { rep: {org: n}, rank: {org: name}, wanted: {org: 0…3}, fine, crimes: […],
+            status: 'free'|'wanted'|'arrest'|'transport'|'prison'|'escaped', sentence_s, left_s },
+  squads: { groups: [{id, side, kind, x, z, state, members}], convoy? },
+  story:  { active, list: [{id, title, text, status, reward, steps: [{id, text, done, now, target?}]}] } }
+```
+
+A `thing`: `{id, kind, name, g, ml?, ml_max?, charge?, good?, quality?, module?,
+loc: {at: 'hand'|'hands'|'belt'|'pack'|'sling'|'hip'|'back'|'world'|'locker'|'spot', …}, pos?}`.
+
+## Places of the district
+
+`mvp-region-places.json`: `{version, <place id>: {name, region: true, frame,
+gravity, spawn, ground, radius, flatten, pads, solids, floors, terminals,
+rooms, zones, spots, decor, cuts?}}`. A place id that exists in
+`mvp-places.json` (the settlement, the outpost) only adds its lists. Frames,
+flattening and heights are written by the generator: it asks the wasm core for
+the ground (`--pkg=`), so a place sits level on the natural ground.
+
+A **spot** is a point of use, place-local: `{id, kind, pos: [x, y, z], yaw?,
+name?, …}`. Kinds and their fields:
+
+| Kind | Meaning |
+| --- | --- |
+| `gate` | where the road enters: `pos`, `yaw` |
+| `dock` | a truck's stop: `pos`, `yaw` (nose), `path: [[x, z], …]` from the gate, `out: [[x, z], …]` back to it |
+| `loader` | the loading arm of a dock: `dock` |
+| `park` | a parked vehicle: `pos`, `yaw` |
+| `npc` | a person: `pos`, `yaw`, `pose` (stand, walk, folded, sit, talk, lean, work, tablet), `role`, `name`, `look` |
+| `guard` | an armed person: as `npc`, `post` |
+| `seat` | `pos` the seat's top centre, `yaw` the way the sitter looks, `exit` the feet after standing up |
+| `bed` | `pos` the mattress' top centre, `yaw` from the feet to the head, `exit` |
+| `tap` | a water tap: `pos` its mouth, `yaw` out of the wall; `free: true` or a price per litre |
+| `shelf`, `table` | a surface for things: `pos` centre, `size: [w, d]`; `things: [{kind, at: [x, z], …}]` that lie there at the start |
+| `locker` | storage for the person: `pos`, `yaw`, `owner` |
+| `face` | ore to mine by hand: `pos`, `normal`, `good`, `size: [w, h]` |
+| `intake` | a hopper that takes chunks and ingots: `goods: […]` |
+| `machine` | a machine with work: `machine` (its id in the recipe), `type` (pump, furnace, press, saw, sorter, filler, planter), `panel: [x, y, z]`, `in`, `out` |
+| `stand` | the test stand: `pos` of the module's cradle; `target` for weapons |
+| `hatch` | a hatch, grate or service lid that opens: `pos`, `normal`, `size`, `key?`, `tool?`, `leads?` |
+| `door` | a sliding door: `min`, `max` of the leaf, `axis`, `lock?` |
+| `ladder` | `pos` the foot, `top`, `yaw` |
+
+`zones`: `{id, kind: 'air'|'restricted'|'cell'|'mine'|'range', min, max, org?}`.
+`air`: a pressurised room (the suit rests). `restricted`: the guards act.
+
+`cuts`: rectangles `[x0, z0, x1, z1]` where the moon's drawn ground is open
+(the way down into a mine). Under them the body needs floors.
+
+Terminals of the district (as `terminals` of any place: `{id, kind, pos,
+facing, name}`): `market` (trade), `jobs` (the board), `vend` (water, food,
+small things), `garage` (rent, charge), `forge` (the big bench's screen),
+`law` (fines, reputation), `prison` (the inmate's desk), `plant` (a node's
+control desk), and the old `contracts`, `cargo`, `repair`, `shop`.
+
+## The page's side of a part
+
+```js
+export function createLaw(R) {          // R: the hub (region/index.mjs)
+  return {
+    step(dt),                           // before drawing; R.st is fresh to 0.2 s
+    draw(eye, camQ, dt),                // place your meshes relative to the eyes
+    press(code), release(code), wheel(d), // true: taken
+    prompt(),                           // [line1, line2] | null — on foot or riding
+    animate(dt),                        // moving parts, drawn or not
+  };
+}
+```
+
+`R` gives: `R.data` (`region()`), `R.st` (`region_state()`), `R.act(kind, extra,
+target, reach)` (as `W.act`), `R.W` (the work hub), `R.game`, `R.g`, `R.view`,
+`R.geo`, `R.frameOf(place)`, `R.spots(kind)` (with `sys` positions), `R.gaze(
+cands)` (picks the candidate `{p, r, reach}` under the dot), `R.hold(id, need,
+run, tap)` (holding E), `R.toast(a, b, s)`, `R.sfx(name, o)`,
+`R.screen(kind, {title, build(t, ui)})` (a new kind of terminal).
+
+New meshes must exist before `view.warm()` (hidden), or the first frame that
+shows them stops (ADR 0057). Lights: `PointLight`/`SpotLight` objects are only
+sources for the fixed pool (`game/lights.mjs`).
+
+## Keys
+
+| On foot | |
+| --- | --- |
+| E | act: take, put, press, sit, lie, board; hold E: work, fill, drag |
+| F | use what is in the hand (drink, eat, drill, tester) |
+| G | put away: hand → pack; with nothing in the hand: take off the last thing |
+| X | drop, put down where you look |
+| Q | the last tool of the belt |
+| I | the pack, opened in front of you |
+| 1, 2 | multitool, carbine; 3–6 the belt |
+| C | crouch; Z lie prone is not used |
+| H (hold) | hands up: surrender |
+| L | the helmet's lamp |
+| Tab | the wristband; while open the mouse moves its cursor |
+
+| Riding | |
+| --- | --- |
+| W S A D | throttle, brake and reverse, steer; Space the hand brake; Shift boost |
+| Mouse | look; in the turret aim, left button fires |
+| L lights, H horn, R engine | Y leave; V changes the seat |
+
+## Checks
+
+`node scripts/check-docs.mjs`, `cargo fmt`, `clippy`, `cargo test`, the bots of
+`apps/mvp/tools/route-*.mjs` (each story has its own: `story-water.mjs`,
+`story-forge.mjs`, `story-convoy.mjs`, `story-prison.mjs`, `story-shift.mjs`),
+`jumps.mjs` (every debugger entry).

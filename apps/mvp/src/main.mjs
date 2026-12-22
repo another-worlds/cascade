@@ -18,6 +18,7 @@ import {createHints} from './hints.mjs';
 import {createNav} from './nav.mjs';
 import {createSound} from './sound.mjs';
 import {createHome} from './home.mjs';
+import {createRegion} from './region/index.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
 import {sub, norm, D2R} from './game/math.mjs';
@@ -58,6 +59,10 @@ const g = game.g;
 const autopilot = createAutopilot(game);
 const work = createWork({core, game, view, devices});
 game.setWork(work);
+// The moon's district: trade, roads, vehicles, things in hand, law, stories (GAMEPLAY.md).
+const region = createRegion({core, game, view, devices, work, places});
+game.setRegion(region);
+work.W.region = region;
 g.awaitClick = !FIXED;
 addStairPanels(view.ship);
 // Help, the map and sound (Alex, 2026-12-22): context keys in the cockpit and
@@ -83,7 +88,7 @@ const menu = createMenu(settings, (key) => {
 view.setFov(settings.fov);
 
 // ---- the debugger (ADR 0038): only behind ?debug; ?jump=<id> (or the older ?start=)
-const debug = DEBUG ? createDebug({core, game, view, work, devices, autopilot, home}) : null;
+const debug = DEBUG ? createDebug({core, game, view, work, devices, autopilot, home, region}) : null;
 function showMenu(v) {
   menu.show(v);
   debug?.ui.show(v);
@@ -125,12 +130,13 @@ addEventListener('mousedown', (e) => {
   const code = `Mouse${e.button}`;
   if (!g.keys.has(code)) { g.keys.add(code); onPress(code); }
 });
-addEventListener('mouseup', (e) => { const code = `Mouse${e.button}`; g.keys.delete(code); work.release(code); });
+addEventListener('mouseup', (e) => { const code = `Mouse${e.button}`; g.keys.delete(code); region?.release(code); work.release(code); });
 addEventListener('contextmenu', (e) => { if (locked) e.preventDefault(); });
 function wheel(d) {
   hints.activity();
   hints.used('Wheel');
   if (nav.wheel(d)) return;
+  if (!g.seated && region?.wheel(d)) return;
   if (!work.wheel(d)) game.cycle(d);
 }
 addEventListener('keydown', (e) => {
@@ -146,6 +152,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   g.keys.delete(e.code);
   if (e.code === 'KeyB') onReleaseB();
+  region?.release(e.code);
   work.release(e.code);
 });
 addEventListener('blur', () => g.keys.clear());
@@ -159,7 +166,9 @@ function onPress(code) {
   // The wristband's map page takes ↑ ↓, E, Enter and the left button (nav.mjs).
   if (nav.press(code)) return;
   if (!g.seated) {
+    if (g.pose) { region?.press(code); return; }
     if (code === 'KeyE' && game.act()) return;
+    if (region?.press(code)) return;
     work.press(code);
     return;
   }
@@ -183,6 +192,7 @@ function frame(dt, {render = true} = {}) {
   const auto = autopilot.tick(dt) ?? {};
   game.step(dt, {walk: auto.walk, autopilot: auto.flight ? {flight: auto.flight} : null});
   work.step(dt);
+  region?.step(dt);
   nav.step();
   hints.step(dt);
   sound.update(dt);
@@ -192,12 +202,13 @@ function frame(dt, {render = true} = {}) {
   if (g.seated && !lastSeated) game.onSat();
   lastSeated = g.seated;
   if (render) draw(dt);
-  else { game.updateDevices(dt); wrist.update(game.camera().q, dt); work.animate(dt); }
+  else { game.updateDevices(dt); wrist.update(game.camera().q, dt); work.animate(dt); region?.animate(dt); }
 }
 function draw(dt, budget = 0) {
   const cam = game.camera();
   view.place(cam.eye, cam.q, game.ship, g.t);
   work.draw(cam.eye, cam.q, dt);
+  region?.draw(cam.eye, cam.q, dt);
   wrist.update(cam.q, dt);
   game.updateDevices(dt, dt === 0);
   view.updateSky(cam.eye, budget);
@@ -233,7 +244,7 @@ window.__mvp = {
   input(o = {}) {
     for (const [k, v] of Object.entries(o)) {
       if (k === 'dx' || k === 'dy') { game.look(k === 'dx' ? v : 0, k === 'dy' ? v : 0); continue; }
-      if (v) { if (!g.keys.has(k)) { g.keys.add(k); onPress(k); } } else if (g.keys.has(k)) { g.keys.delete(k); if (k === 'KeyB') onReleaseB(); work.release(k); }
+      if (v) { if (!g.keys.has(k)) { g.keys.add(k); onPress(k); } } else if (g.keys.has(k)) { g.keys.delete(k); if (k === 'KeyB') onReleaseB(); region?.release(k); work.release(k); }
     }
   },
   /** Run the world for `seconds` with a fixed dt; draw only at the end if asked. */
@@ -321,7 +332,7 @@ window.__mvp = {
    */
   audioRender: ({seconds = 3, advance = true, dt = 1 / 30, sampleRate = 44100} = {}) =>
     sound.render({seconds, dt, sampleRate, step: advance ? (d) => frame(d, {render: false}) : null}),
-  autopilot, game, core, view, places, work, nav, hints, sound, home,
+  autopilot, game, core, view, places, work, nav, hints, sound, home, region,
   wrist: (v) => { wrist.toggle(v); game.updateDevices(0, true); },
   menu: (v) => { showMenu(v); menuInfo(); },
   /** Press the Esc menu's «show the hints again» button. */

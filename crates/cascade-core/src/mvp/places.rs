@@ -11,6 +11,10 @@ use std::collections::BTreeMap;
 
 /// The place data compiled into the core.
 pub const PLACES_JSON: &str = include_str!("../../data/mvp-places.json");
+/// The places of the moon's district (`apps/mvp/tools/gen-region.mjs`), read
+/// after the first file; a place of the same id adds its spots, terminals,
+/// solids and floors to the first one.
+pub const REGION_PLACES_JSON: &str = include_str!("../../data/mvp-region-places.json");
 
 /// A place frame: origin and unit axes in the system frame.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -192,6 +196,15 @@ pub struct Place {
     pub built: Option<Built>,
     /// Gunmen of a captured outpost.
     pub npcs: Vec<NpcPost>,
+    /// A place of the district (built by `src/region/places.mjs`).
+    pub region: bool,
+    /// The radius of the place's own frame on foot, metres.
+    pub radius: f64,
+    /// Points of use: seats, taps, docks, machines, people (`{id, kind, pos,
+    /// ...}`, place-local; `apps/mvp/GAMEPLAY.md`).
+    pub spots: Vec<serde_json::Value>,
+    /// Boxes with a meaning: `{id, kind: air|cell|work|..., min, max}`.
+    pub zones: Vec<serde_json::Value>,
 }
 
 /// Every place, in the order of their ids.
@@ -205,7 +218,7 @@ pub struct Places {
 impl Places {
     /// The compiled place data.
     pub fn load() -> Places {
-        Places::parse(PLACES_JSON).expect("data/mvp-places.json parses")
+        Places::parse_two(PLACES_JSON, REGION_PLACES_JSON).expect("the place data parses")
     }
 
     /// Place data from JSON text.
@@ -221,6 +234,36 @@ impl Places {
             list.push((id, serde_json::from_value::<Place>(v)?));
         }
         Ok(Places { list, raw })
+    }
+
+    /// The first file with the second laid over it.
+    pub fn parse_two(text: &str, more: &str) -> Result<Places, serde_json::Error> {
+        let mut raw: serde_json::Value = serde_json::from_str(text)?;
+        let add: serde_json::Value = serde_json::from_str(more)?;
+        if let (Some(base), Some(add)) = (raw.as_object_mut(), add.as_object()) {
+            for (id, v) in add {
+                let Some(p) = v.as_object() else { continue };
+                match base.get_mut(id).and_then(|b| b.as_object_mut()) {
+                    None => {
+                        base.insert(id.clone(), v.clone());
+                    }
+                    Some(b) => {
+                        for (k, x) in p {
+                            match (b.get_mut(k), x) {
+                                (
+                                    Some(serde_json::Value::Array(old)),
+                                    serde_json::Value::Array(new),
+                                ) => old.extend(new.iter().cloned()),
+                                _ => {
+                                    b.insert(k.clone(), x.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Places::parse(&raw.to_string())
     }
 
     pub fn get(&self, id: &str) -> Option<&Place> {

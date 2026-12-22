@@ -480,6 +480,7 @@ impl World {
         self.tick_world();
         self.pirate_tick(dt);
         self.fight_tick(dt);
+        self.region_tick(dt);
     }
 
     fn start_travel(&mut self) {

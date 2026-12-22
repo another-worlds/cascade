@@ -16,7 +16,7 @@ const DEST_ORDER = ['station', 'city_approach', 'moon_ny', 'settlement', 'outpos
 
 export function createGame({core, places, view, devices, settings, params}) {
   let work = null;
-  const extras = {nav: null, home: null};
+  const extras = {nav: null, home: null, region: null};
   const order = placeOrder(places);
   const frames = placeFrames(places, view.built, {planet: view.planet, moon: view.moon});
   const ship = view.ship;
@@ -53,6 +53,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     toast: null, // {a, b, until}
     hintUntil: 1e9, movedSinceStart: 0,
     marked: null,
+    // Riding, sitting, lying: the eyes at a point of the frame, {kind, eye, q} (region/).
+    pose: null,
   };
   g.flight[7] = 1;
 
@@ -76,6 +78,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   function eyeLocal() {
     if (g.anim) return g.anim.eye;
     if (g.seated) return EYE.slice();
+    if (g.pose) return g.pose.eye;
     return eyeOf(body);
   }
   /** Eyes and look in the system frame. */
@@ -83,6 +86,7 @@ export function createGame({core, places, view, devices, settings, params}) {
   function lookLocalQ() {
     if (g.anim) return g.anim.q;
     if (g.seated) return qYawPitch(g.head.yaw, g.head.pitch);
+    if (g.pose) return g.pose.q ? qmul(g.pose.q, qYawPitch(g.head.yaw, g.head.pitch)) : qYawPitch(g.head.yaw, g.head.pitch);
     return qYawPitch(body.yaw, body.pitch);
   }
   function cameraQ() { return qmul(g.frame.q, lookLocalQ()); }
@@ -136,26 +140,32 @@ export function createGame({core, places, view, devices, settings, params}) {
     for (const f of Object.values(frames)) f.extra = [];
     const lp = landedPlaceId();
     if (lp && frames[lp] && g.frame === frames[lp] && dist(g.frame.toSys(body.pos), S.pos) < 60) frames[lp].extra = shipCollidersIn(frames[lp]);
+    // On the open ground of the moon (region/ground.mjs) or in another place's frame.
+    if (g.frame !== shipFrame && g.frame !== frames[lp]) g.frame.extra = S.mode === MODE.landed && dist(g.frame.toSys(body.pos), S.pos) < 60 ? shipCollidersIn(g.frame) : [];
   }
 
   function maybeSwitch() {
-    if (g.seated || g.anim) return;
-    if (g.frame.kind === 'place') {
-      const lp = landedPlaceId();
-      if (lp !== g.frame.id) return;
-      const p = shipLocal(g.frame.toSys(body.pos));
-      if (inZone(p)) switchFrame(shipFrame);
+    if (g.seated || g.anim || g.pose) return;
+    if (g.frame !== shipFrame) {
+      const feet = g.frame.toSys(body.pos);
+      if (S.mode === MODE.landed && inZone(shipLocal(feet))) { switchFrame(shipFrame); return; }
+      const to = extras.region?.ground.want(feet);
+      if (to) switchFrame(to);
     } else {
+      if (S.mode !== MODE.landed || inZone(body.pos, 0.25)) return;
       const lp = landedPlaceId();
-      if (!lp || !frames[lp]) return;
-      if (!inZone(body.pos, 0.25)) switchFrame(frames[lp]);
+      if (lp && frames[lp]) { switchFrame(frames[lp]); return; }
+      // Landed on the open ground of the moon: out onto it.
+      const feet = shipFrame.toSys(body.pos);
+      const to = extras.region?.ground.want(feet);
+      if (to) switchFrame(to);
     }
   }
 
   // ---- interactions (gaze + E)
   const STAIR_PANELS = [[0.62, -1.25, -6.96], [0.85, -2.55, -7.04]];
   function gazeTarget() {
-    if (g.seated || g.anim) return null;
+    if (g.seated || g.anim || g.pose) return null;
     // Everything here is in the ship frame.
     const eye = shipLocal(eyeWorld());
     const dir = qunrot(S.q, g.frame.dirToSys(lookDirLocal()));
@@ -342,6 +352,7 @@ export function createGame({core, places, view, devices, settings, params}) {
     }
 
     const before = S.mode;
+    extras.region?.before(dt);
     core.step(g.flight, dt);
     S = g.S = readShip(core.ship());
     // Refused input after a quantum exit: the core moves to flight at once.
@@ -354,11 +365,13 @@ export function createGame({core, places, view, devices, settings, params}) {
     void before;
 
     updateFrames();
+    extras.region?.vehicles.moved?.();
 
     // The apartment's lift and door move (and the car carries the body).
     extras.home?.step(dt);
     // The body: seated, in a transition, or on its feet.
     if (g.anim) stepAnim(dt);
+    else if (g.pose) { /* the frame carries the body: a seat, a bed, a vehicle */ }
     else if (!g.seated) {
       const intent = ext.walk ?? (g.menuOpen ? {} : walkIntent());
       const env = {colliders: (a, b, c, d) => g.frame.colliders(a, b, c, d), ground: g.frame.ground, g: g.frame.gravity};
@@ -384,7 +397,9 @@ export function createGame({core, places, view, devices, settings, params}) {
     if (prevEye && g.frameNo > 1) {
       const d = dist(eye, prevEye);
       const vShip = Math.max(prevSpeed, S.speed, prevQt, S.qtSpeed);
-      const bound = (BODY.vMax + vShip * 1.02) * dt + 0.06;
+      const vRide = Math.max(g.rideSpeed ?? 0, g.ridePrev ?? 0);
+      g.ridePrev = g.rideSpeed ?? 0;
+      const bound = (BODY.vMax + Math.max(vShip, vRide) * 1.02) * dt + 0.06;
       const r = d / Math.max(bound, 1e-9);
       g.checks.worstBody = Math.max(g.checks.worstBody, r);
       if (d > bound) { g.checks.world2Body++; g.checks.log.push({t: +g.t.toFixed(2), ev: 'world2-body', d, bound}); }
@@ -421,6 +436,12 @@ export function createGame({core, places, view, devices, settings, params}) {
   function look(dx, dy) {
     const sens = settings.sens ?? 1, inv = settings.invertY ? -1 : 1;
     if (g.seated || g.anim) { g.mouse.dx += dx; g.mouse.dy += dy; return; }
+    if (g.pose) {
+      const L = g.pose.limits ?? {yaw: 115 * D2R, up: 70 * D2R, down: 60 * D2R};
+      g.head.yaw = clamp(g.head.yaw - dx * 0.0022 * sens, -L.yaw, L.yaw);
+      g.head.pitch = clamp(g.head.pitch - inv * dy * 0.0022 * sens, -L.down, L.up);
+      return;
+    }
     body.yaw -= dx * 0.0022 * sens;
     body.pitch = clamp(body.pitch - inv * dy * 0.0022 * sens, -85 * D2R, 85 * D2R);
   }
@@ -436,12 +457,15 @@ export function createGame({core, places, view, devices, settings, params}) {
     const tgt = gazeTarget();
     const wp = work ? work.prompt() : null;
     const wm = work ? work.mfd() : null;
+    let rgp = null;
     if (g.awaitClick) { a = 'Щёлкните мышью по игре, чтобы начать'; b = 'WASD — идти · мышь — смотреть · E — действовать'; }
     else if (g.toast && g.t < g.toast.until) { a = g.toast.a; b = g.toast.b; }
     else if (tgt) {
       a = tgt.kind === 'seat' ? 'E — сесть в кресло пилота' : g.stairTarget > 0.5 ? 'E — поднять трап' : 'E — опустить трап';
     } else if (!g.seated && extras.home?.prompt()) {
       a = extras.home.prompt();
+    } else if (!g.seated && (rgp = extras.region?.prompt())) {
+      [a, b] = rgp;
     } else if (wp && !(g.seated && s.mode >= MODE.spool && s.mode <= MODE.travel)) {
       [a, b] = wp;
     } else if (g.seated) {
@@ -577,6 +601,8 @@ export function createGame({core, places, view, devices, settings, params}) {
     setWork(w) { work = w; },
     setNav(n) { extras.nav = n; },
     setHome(h) { extras.home = h; },
+    setRegion(r) { extras.region = r; },
+    shipCollidersIn,
   };
   return api;
 }

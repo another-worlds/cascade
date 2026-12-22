@@ -24,6 +24,7 @@ pub mod noise;
 pub mod pirate;
 pub mod places;
 pub mod quantum;
+pub mod region;
 pub mod rocks;
 pub mod terrain;
 
@@ -69,6 +70,8 @@ pub struct World {
     pub guns: pirate::Guns,
     /// The fight on foot at the captured outpost and its contract (ТЗ 11).
     pub fight: fight::Fight,
+    /// The moon's district: its trade, roads, vehicles, law and stories.
+    pub region: region::Region,
     /// World time, seconds (one world second per real second).
     pub t: f64,
     /// The caller's real clock: the sum of every `dt` given to `step`.
@@ -88,7 +91,8 @@ impl World {
 
     /// A new world from `seed` and given place data.
     pub fn with_places(seed: u64, places: Places) -> World {
-        let terrain = Terrain::new(seed, &places);
+        let mut terrain = Terrain::new(seed, &places);
+        let region = region::Region::new(seed, &places, &mut terrain);
         let dests = destinations(&places);
         let moon_near = dests.iter().find(|d| d.id == "moon_ny").map_or(
             [0.0, terrain::MOON_CENTER[1] - beacons::MOON_BEACON_R, 0.0],
@@ -114,6 +118,7 @@ impl World {
             pirates: Vec::new(),
             guns: pirate::Guns::default(),
             fight,
+            region,
             t: 0.0,
             real: 0.0,
             frame_real: 0.0,

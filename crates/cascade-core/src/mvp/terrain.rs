@@ -13,7 +13,9 @@
 use super::math::{V3, dot, len, lerp, norm, scale, smoothstep, sub};
 use super::noise::{fbm, hash3, ridged, unit};
 use super::places::{Built, Flatten, Pit, Places};
+use super::region::roads::RoadField;
 use serde::Serialize;
+use std::sync::Arc;
 
 /// Planet radius, metres.
 pub const R_P: f64 = 1_000_000.0;
@@ -131,6 +133,8 @@ pub struct Terrain {
     seed: u64,
     features: Vec<Feature>,
     craters: Vec<Crater>,
+    /// The roads of the moon's district, cut and banked into its ground.
+    roads: Option<Arc<RoadField>>,
 }
 
 /// A smooth maximum (polynomial, Quilez) with blend width `k`.
@@ -283,7 +287,13 @@ impl Terrain {
             seed,
             features,
             craters,
+            roads: None,
         }
+    }
+
+    /// Lay the district's roads into the moon's ground.
+    pub fn set_roads(&mut self, roads: Arc<RoadField>) {
+        self.roads = Some(roads);
     }
 
     /// Height above the radius and surface class at the unit direction `dir`
@@ -476,6 +486,11 @@ impl Terrain {
                     h = lerp(h, q.floor, t);
                 }
             }
+        }
+        if let Some(r) = &self.roads
+            && r.near(dir)
+        {
+            h = r.shape(dir, h).0;
         }
         (h, if ice { class::ICE } else { class::REGOLITH })
     }

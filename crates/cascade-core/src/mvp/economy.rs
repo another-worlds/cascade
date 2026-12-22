@@ -574,7 +574,9 @@ impl World {
             "debug_warp" => self.a_debug_warp(a),
             "debug_setup" => self.a_debug_setup(a),
             "" => Err("нет kind".into()),
-            other => Err(format!("неизвестное действие {other}")),
+            other => self
+                .region_act(other, a)
+                .unwrap_or_else(|| Err(format!("неизвестное действие {other}"))),
         };
         let out = match r {
             Ok(mut v) => {

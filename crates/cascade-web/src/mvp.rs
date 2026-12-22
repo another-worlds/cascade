@@ -97,6 +97,32 @@
 //! is active while the ship carries cargo; the spool is refused within 12 km
 //! of an active emitter; hits are wear events (shield, then hull and power
 //! block). Cheap enough to read every frame.
+//!
+//! ## The district (`apps/mvp/GAMEPLAY.md`)
+//!
+//! `region()` the fixed part (data, graded roads, the fleet), `region_state()`
+//! the changing part (read about five times a second), `vehicles()` every
+//! ground vehicle as 24 numbers for the frame, `drive(input)` the driver's
+//! input, `set_person([x, y, z, mode, running, crouched, aboard])` where the
+//! person's eyes are.
+//!
+//! `vehicles()`, 24 numbers each, in the order of `region().fleet`:
+//!
+//! | index | value |
+//! | --- | --- |
+//! | 0, 1, 2 | position of the local origin (the middle of the wheels' ground), system frame, m |
+//! | 3, 4, 5, 6 | orientation quaternion w, x, y, z (−z forward, +y up) |
+//! | 7 | speed forward, m/s |
+//! | 8 | steering angle of the front wheels, rad (+ left) |
+//! | 9 | wheels' turn, rad |
+//! | 10, 11, 12, 13 | travel of the springs at the first four wheels, m (+ up, into the body) |
+//! | 14 | energy, 0..100 |
+//! | 15 | hull, 0..1 |
+//! | 16 | flags: 1 motor on, 2 lights, 4 braking, 8 destroyed, 16 the player drives, 32 on a road, 64 siren, 128 locked, 256 wheels slip |
+//! | 17, 18 | turret yaw (+ left) and pitch, rad |
+//! | 19 | driver: 0 nobody, 1 an NPC, 2 the player |
+//! | 20 | crates aboard |
+//! | 21, 22, 23 | velocity, system frame, m/s |
 use cascade_core::mvp::World;
 use wasm_bindgen::prelude::*;
 
@@ -203,6 +229,34 @@ impl MvpWorld {
     pub fn set_body(&mut self, eyes: &[f64]) {
         let p = (eyes.len() == 3).then(|| [eyes[0], eyes[1], eyes[2]]);
         self.0.set_body(p);
+    }
+
+    /// The district's fixed part: the data, the graded roads, the fleet.
+    pub fn region(&self) -> String {
+        self.0.region_json().to_string()
+    }
+
+    /// The district's changing part (about five times a second).
+    pub fn region_state(&self) -> String {
+        self.0.region_state_json().to_string()
+    }
+
+    /// Every ground vehicle as 24 numbers (layout above).
+    pub fn vehicles(&self) -> Vec<f64> {
+        self.0.vehicles_array()
+    }
+
+    /// The driver's input: throttle −1..1, steer −1..1 (+ right), brake 0..1,
+    /// boost 0 or 1, turret yaw and pitch (radians).
+    pub fn drive(&mut self, input: &[f64]) {
+        self.0.drive(input);
+    }
+
+    /// Where the person is: eyes (system frame), mode (0 on foot, 1 in the
+    /// pilot's seat, 2 in a vehicle, 3 sitting, 4 lying), running, crouching,
+    /// aboard the ship.
+    pub fn set_person(&mut self, p: &[f64]) {
+        self.0.set_person(p);
     }
 
     /// Add an interdiction field (radius 20 km when `radius` ≤ 0); its id.

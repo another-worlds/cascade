@@ -1,0 +1,150 @@
+// The district «Купол» on the page (GAMEPLAY.md): one hub over its parts.
+// It reads the core's fixed part once (`region()`), the changing part about
+// five times a second (`region_state()`), sends every action with the eyes'
+// position (BODY-2) and gives each part the same few helpers. The parts draw
+// and take keys; what they show is always what the core said.
+import * as THREE from 'three';
+import {add, sub, mad, dot, len, dist, qrot, qunrot, D2R} from '../game/math.mjs';
+import {createGeo} from './geo.mjs';
+import {createScreens} from './screens.mjs';
+import {createGround} from './ground.mjs';
+import {createRoads} from './roads.mjs';
+import {createVehicles} from './vehicles.mjs';
+import {createHands} from './hands.mjs';
+import {createRest} from './rest.mjs';
+import {createNet} from './net.mjs';
+import {createLabour} from './labour.mjs';
+import {createForge} from './forge.mjs';
+import {createLaw} from './law.mjs';
+import {createSquads} from './squads.mjs';
+import {createStory} from './story.mjs';
+
+export function createRegion({core, game, view, devices, work, places}) {
+  const g = game.g;
+  const data = JSON.parse(core.region());
+  if (!data) return null;
+  const R = {
+    core, game, view, devices, g, places, W: work.W, work, data, st: JSON.parse(core.region_state()), stT: -1,
+    screens: null, parts: [], log: [],
+  };
+  R.geo = createGeo(places.settlement.frame, view.moon);
+
+  // ---- helpers of the parts
+  R.toast = (a, b = '', s = 3) => game.toast(a, b, s);
+  R.sfx = (name, o) => R.W.sfx?.(name, o);
+  R.refresh = () => { R.st = JSON.parse(core.region_state()); R.stT = g.t; };
+  /** Send an action to the core, the eyes as its executor. `target` (system point) and `reach` go to the bot's log. */
+  R.act = (kind, extra = {}, target = null, reach = 2.5, {quiet = false} = {}) => {
+    const eye = game.eyeWorld();
+    const r = JSON.parse(core.act(JSON.stringify({kind, actor_pos: eye, ...extra})));
+    R.refresh(); R.W.refresh();
+    R.log.push({t: +g.t.toFixed(2), kind, ok: !!r.ok, reason: r.reason ?? null, d: target ? +dist(eye, target).toFixed(3) : null, reach});
+    if (R.log.length > 3000) R.log.shift();
+    if (!r.ok && r.reason && !quiet) R.toast(r.reason);
+    return r;
+  };
+  R.frameOf = (place) => g.frames[place];
+  R.wallet = () => R.W.st.wallet ?? 0;
+  /** Every spot of a kind with its system position: [{place, spot, sys}]. */
+  const spotCache = new Map();
+  R.spots = (kind) => {
+    if (!spotCache.has(kind)) {
+      const out = [];
+      for (const [id, P] of Object.entries(places)) {
+        for (const s of P?.spots ?? []) if (s.kind === kind) out.push({place: id, spot: s, sys: g.frames[id].toSys(s.pos)});
+      }
+      spotCache.set(kind, out);
+    }
+    return spotCache.get(kind);
+  };
+  R.spot = (place, id) => { const s = places[place]?.spots?.find((x) => x.id === id); return s ? {place, spot: s, sys: g.frames[place].toSys(s.pos)} : null; };
+  /** The eyes and the way they look (system frame). */
+  R.eyeDir = () => {
+    const cam = game.camera();
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.q);
+    return {eye: cam.eye, dir: [d.x, d.y, d.z]};
+  };
+  /**
+   * What the dot is on: the nearest of `cands` ({p: system point, r: its
+   * radius, reach}) whose centre is within r (and 4° more) of the ray.
+   */
+  R.gaze = (cands) => {
+    const {eye, dir} = R.eyeDir();
+    let best = null;
+    for (const c of cands) {
+      const v = sub(c.p, eye);
+      const L = len(v);
+      if (L > (c.reach ?? 2.5) + 0.05) continue;
+      const along = dot(v, dir);
+      if (along < 0.05) continue;
+      const perp = dist(c.p, mad(eye, dir, along));
+      const over = perp - c.r;
+      if (over > along * Math.tan(4 * D2R)) continue;
+      // Straight on the thing counts for more than beside it.
+      const score = along + Math.max(0, perp) * 1.5 + (c.bias ?? 0);
+      if (!best || score < best.score) best = {...c, along, d: L, score};
+    }
+    return best;
+  };
+
+  // ---- holding E: one hold at a time, filled by time
+  const hold = {id: null, t: 0, need: 1, run: null, tap: null, done: false, keep: null};
+  R.holdState = hold;
+  /** Start holding E on `id` for `need` seconds, then `run()`; a short press runs `tap()`. `keep()` must stay true. */
+  R.hold = (id, need, run, {tap = null, keep = null} = {}) => { Object.assign(hold, {id, need, run, tap, keep, t: 0, done: false}); g.toast = null; return true; };
+  R.holdK = (id) => (hold.id === id && !hold.done ? Math.min(1, hold.t / hold.need) : 0);
+  /** Ten small squares for the visor's second line. */
+  R.squares = (k) => `${'■'.repeat(Math.round(k * 10))}${'□'.repeat(10 - Math.round(k * 10))}`;
+  function stepHold(dt) {
+    if (!hold.id) return;
+    if (!g.keys.has('KeyE')) { if (!hold.done && hold.t < 0.35) hold.tap?.(); hold.id = null; return; }
+    if (hold.done) return;
+    if (hold.keep && !hold.keep()) { hold.id = null; return; }
+    hold.t += dt;
+    if (hold.t >= hold.need) { hold.done = true; hold.run?.(); }
+  }
+
+  // ---- the parts
+  R.screens = createScreens(R);
+  R.screen = R.screens.add;
+  R.ground = createGround(R);
+  R.roads = createRoads(R);
+  R.vehicles = createVehicles(R);
+  R.hands = createHands(R);
+  R.rest = createRest(R);
+  R.net = createNet(R);
+  R.labour = createLabour(R);
+  R.forge = createForge(R);
+  R.law = createLaw(R);
+  R.squads = createSquads(R);
+  R.story = createStory(R);
+  // Keys go through the parts in this order, prompts too.
+  R.parts = [R.screens, R.vehicles, R.law, R.squads, R.forge, R.labour, R.rest, R.hands, R.net, R.story, R.roads, R.ground];
+  const first = (fn, ...a) => { for (const p of R.parts) { const v = p?.[fn]?.(...a); if (v) return v; } return null; };
+
+  /** Tell the core where the person is (needs, law, fights). */
+  function report() {
+    const e = game.eyeWorld();
+    const mode = g.seated ? 1 : g.pose?.kind === 'ride' ? 2 : g.pose?.kind === 'lie' ? 4 : g.pose ? 3 : 0;
+    const run = mode === 0 && (g.keys.has('ShiftLeft') || g.running) && Math.hypot(g.body.vel[0], g.body.vel[2]) > 2.5 ? 1 : 0;
+    core.set_person(new Float64Array([e[0], e[1], e[2], mode, run, g.body.crouch ? 1 : 0, g.frame === g.shipFrame ? 1 : 0]));
+  }
+
+  return Object.assign(R, {
+    /** Before the core's step: the driver's input. */
+    before(dt) { R.vehicles.before?.(dt); },
+    step(dt) {
+      report();
+      if (g.t - R.stT > 0.2 || g.t < R.stT) R.refresh();
+      for (const p of R.parts) p?.step?.(dt);
+      stepHold(dt);
+    },
+    draw(eye, camQ, dt) { for (const p of R.parts) p?.draw?.(eye, camQ, dt); R.animate(dt); },
+    animate(dt) { for (const p of R.parts) p?.animate?.(dt); },
+    press(code) { return !!first('press', code); },
+    release(code) { for (const p of R.parts) p?.release?.(code); },
+    wheel(d) { return !!first('wheel', d); },
+    prompt() { return first('prompt'); },
+    helpers: {add, sub, qrot, qunrot},
+  });
+}

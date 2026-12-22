@@ -1,0 +1,221 @@
+// Screens of devices drawn on a canvas, with a cursor: a small immediate-mode
+// kit shared by the terminals of the district (region/screens.mjs) and the
+// wristband. A page is a function build(ui): it draws with the calls below,
+// and every button registers itself as it is drawn, so what you see is what
+// you can press. The cursor is the point of gaze on a terminal, or the
+// mouse's point on the wristband's panel; both in canvas pixels.
+//
+// Sizes: at 1.3 m from a 1280 × 800 screen 1.28 m wide a canvas pixel is
+// 0.54 of a frame pixel (1080 lines, 75°): 40 px letters read as 21 px.
+
+export const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
+export const COL = {
+  bg: '#071218', panel: '#0c1c24', panel2: '#12303c', line: '#1f4452', text: '#eaf6ff', dim: '#93a9b3', faint: '#5d7480',
+  cyan: '#4fd6ff', amber: '#ffb53d', green: '#5fe08a', red: '#ff6a5e', orange: '#e8752a', yellow: '#f2c230', violet: '#b47bff', hot: '#1b4a5a',
+};
+
+export function createPanel({w, h, bg = COL.bg}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const scroll = new Map(); // list id → first pixel
+  let hots = [];
+  let hover = null, sel = null, lists = [];
+  const inside = (r, p) => p && p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h;
+  let clip = null;
+
+  const ui = {
+    canvas, ctx, w, h, COL, FONT,
+    /** The cursor in canvas pixels, or null. */
+    cursor: null,
+    /** World seconds, for blinking and progress. */
+    t: 0,
+    get hover() { return hover; },
+    get hots() { return hots; },
+
+    rect(x, y, ww, hh, color, r = 0) {
+      ctx.fillStyle = color;
+      if (r) { ctx.beginPath(); ctx.roundRect(x, y, ww, hh, r); ctx.fill(); } else ctx.fillRect(x, y, ww, hh);
+    },
+    frame(x, y, ww, hh, color = COL.line, lw = 2, r = 0) {
+      ctx.strokeStyle = color; ctx.lineWidth = lw;
+      ctx.beginPath(); if (r) ctx.roundRect(x, y, ww, hh, r); else ctx.rect(x, y, ww, hh); ctx.stroke();
+    },
+    line(pts, color = COL.line, lw = 2, dash = null) {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineJoin = 'round';
+      ctx.setLineDash(dash ?? []);
+      ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
+      ctx.setLineDash([]);
+    },
+    circle(x, y, r, color, fill = true, lw = 2) {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (fill) { ctx.fillStyle = color; ctx.fill(); } else { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke(); }
+    },
+    font(size, weight = 600) { ctx.font = `${weight} ${size}px ${FONT}`; },
+    measure(s, size, weight = 600) { ui.font(size, weight); return ctx.measureText(String(s)).width; },
+    /** One line; cut with an ellipsis at `max` pixels. Returns its width. */
+    text(s, x, y, size = 40, color = COL.text, {weight = 600, align = 'left', max = Infinity} = {}) {
+      ui.font(size, weight);
+      ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+      s = String(s ?? '');
+      if (ctx.measureText(s).width > max) {
+        while (s.length > 1 && ctx.measureText(s + '…').width > max) s = s.slice(0, -1);
+        s = s.trimEnd() + '…';
+      }
+      ctx.fillText(s, x, y);
+      return ctx.measureText(s).width;
+    },
+    /** Text over several lines; returns the height used. */
+    wrap(s, x, y, max, size = 40, color = COL.text, {weight = 500, lh = 1.28, lines = 99} = {}) {
+      ui.font(size, weight);
+      const words = String(s ?? '').split(/\s+/);
+      let cur = '', n = 0;
+      const put = (l) => { ui.text(l, x, y + n * size * lh, size, color, {weight}); n++; };
+      for (const wd of words) {
+        const next = cur ? cur + ' ' + wd : wd;
+        if (ctx.measureText(next).width > max && cur) {
+          if (n + 1 >= lines) { ui.text(next, x, y + n * size * lh, size, color, {weight, max}); return (n + 1) * size * lh; }
+          put(cur); ui.font(size, weight); cur = wd;
+        } else cur = next;
+      }
+      if (cur) put(cur);
+      return n * size * lh;
+    },
+    /** A bar from 0 to 1. */
+    bar(x, y, ww, hh, k, color = COL.cyan, back = '#16262e') {
+      ui.rect(x, y, ww, hh, back, Math.min(hh / 2, 6));
+      const v = Math.max(0, Math.min(1, k || 0));
+      if (v > 0.004) ui.rect(x, y, Math.max(hh / 2, ww * v), hh, color, Math.min(hh / 2, 6));
+    },
+    chip(s, x, y, color = COL.cyan, size = 30) {
+      const tw = ui.measure(s, size, 700);
+      ui.rect(x, y - size * 0.98, tw + size * 0.9, size * 1.36, color, 8);
+      ui.text(s, x + size * 0.45, y, size, '#071218', {weight: 700});
+      return tw + size * 0.9;
+    },
+    /** Register an area you can press; returns true while the cursor is on it. */
+    hot(r) {
+      if (clip && (r.y + r.h < clip.y || r.y > clip.y + clip.h)) return false;
+      hots.push(r);
+      const on = inside(r, ui.cursor) && (!clip || inside(clip, ui.cursor));
+      if (on) hover = r;
+      return on || sel === r.id;
+    },
+    /**
+     * A button or a row: {id?, x, y, w, h, text, sub?, right?, rightColor?, color?, accent?,
+     * disabled?, on?, size?, align?, icon?, onPress}. Without onPress it is only drawn.
+     */
+    button(o) {
+      const size = o.size ?? 40;
+      const id = o.id ?? `${o.text}@${Math.round(o.x)},${Math.round(o.y)}`;
+      const live = !!o.onPress && !o.disabled;
+      const hotNow = live && ui.hot({id, x: o.x, y: o.y, w: o.w, h: o.h, onPress: o.onPress, hint: o.hint ?? o.text});
+      ui.rect(o.x, o.y, o.w, o.h, hotNow ? COL.hot : o.on ? COL.panel2 : o.accent ? '#123744' : COL.panel, o.r ?? 8);
+      if (o.on || hotNow) ui.rect(o.x, o.y + 6, 7, o.h - 12, o.accentColor ?? COL.cyan, 3);
+      if (o.accent && !o.on) ui.frame(o.x + 1, o.y + 1, o.w - 2, o.h - 2, hotNow ? COL.cyan : '#28627a', 2, o.r ?? 8);
+      const col = o.disabled || (!live && !o.color) ? COL.faint : o.color ?? (o.accent || o.on ? COL.cyan : COL.text);
+      const pad = o.pad ?? 26;
+      const rw = o.right ? ui.measure(o.right, size) + 24 : 0;
+      const ty = o.sub ? o.y + o.h * 0.46 : o.y + o.h / 2 + size * 0.36;
+      const x = o.align === 'center' ? o.x + o.w / 2 : o.x + pad + (o.icon ? size * 1.25 : 0);
+      if (o.icon) o.icon(ctx, o.x + pad + size * 0.45, o.y + o.h / 2, size, col);
+      ui.text(o.text, x, ty, size, col, {align: o.align ?? 'left', weight: 600, max: o.w - pad * 1.6 - rw - (o.icon ? size * 1.25 : 0)});
+      if (o.sub) ui.text(o.sub, x, o.y + o.h * 0.84, Math.round(size * 0.76), COL.dim, {align: o.align ?? 'left', weight: 500, max: o.w - pad * 1.6 - rw});
+      if (o.right) ui.text(o.right, o.x + o.w - pad * 0.8, o.y + o.h / 2 + size * 0.36, size, o.rightColor ?? (live ? COL.green : COL.dim), {align: 'right'});
+      return hotNow;
+    },
+    /** Tabs in a row: items [{id, label}]; cur the open one. */
+    tabs(x, y, ww, hh, items, cur, onPick, size = 36) {
+      const k = ww / items.length;
+      items.forEach((it, i) => {
+        const on = it.id === cur;
+        const hotNow = ui.hot({id: 'tab:' + it.id, x: x + i * k, y, w: k - 6, h: hh, onPress: () => onPick(it.id), hint: it.label});
+        ui.rect(x + i * k, y, k - 6, hh, on ? COL.panel2 : hotNow ? COL.hot : COL.panel, 8);
+        if (on) ui.rect(x + i * k + 10, y + hh - 6, k - 26, 6, COL.orange, 3);
+        ui.text(it.label, x + i * k + (k - 6) / 2, y + hh / 2 + size * 0.34, size, on ? COL.text : hotNow ? COL.cyan : COL.dim, {align: 'center', max: k - 20});
+      });
+    },
+    /**
+     * A list that scrolls under the wheel: draw(row, x, y, w, h, i) for each
+     * visible row of `rows`.
+     */
+    list(id, x, y, ww, hh, rows, rowH, draw) {
+      const total = rows.length * rowH;
+      const maxS = Math.max(0, total - hh);
+      const s = Math.max(0, Math.min(maxS, scroll.get(id) ?? 0));
+      scroll.set(id, s);
+      lists.push({id, x, y, w: ww, h: hh, max: maxS, step: rowH});
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, y, ww, hh); ctx.clip();
+      const was = clip;
+      clip = {x, y, w: ww, h: hh};
+      rows.forEach((r, i) => {
+        const ry = y + i * rowH - s;
+        if (ry + rowH < y || ry > y + hh) return;
+        draw(r, x, ry, ww - (maxS > 0 ? 18 : 0), rowH, i);
+      });
+      clip = was;
+      ctx.restore();
+      if (maxS > 0) {
+        ui.rect(x + ww - 10, y, 8, hh, '#0c1c24', 4);
+        const bh = Math.max(40, hh * hh / total);
+        ui.rect(x + ww - 10, y + (hh - bh) * (s / maxS), 8, bh, COL.line, 4);
+      }
+      return s;
+    },
+    /** A slider: press sets it where the cursor is, the wheel moves it a step. */
+    slider({id, x, y, w: ww, h: hh = 44, value, min = 0, max = 1, step = (max - min) / 20, onChange, color = COL.cyan, zone = null}) {
+      const set = (v) => onChange?.(Math.max(min, Math.min(max, Math.round(v / step) * step)));
+      const on = ui.hot({id, x, y, w: ww, h: hh, onPress: () => set(min + (max - min) * Math.max(0, Math.min(1, ((ui.cursor?.[0] ?? x) - x) / ww))), onWheel: (d) => set(value - d * step), hint: 'колесо — менять'});
+      ui.rect(x, y + hh / 2 - 7, ww, 14, '#16262e', 7);
+      if (zone) ui.rect(x + ww * (zone[0] - min) / (max - min), y + hh / 2 - 7, ww * (zone[1] - zone[0]) / (max - min), 14, '#1f6a3e', 4);
+      const k = (value - min) / (max - min);
+      ui.rect(x, y + hh / 2 - 7, ww * k, 14, color, 7);
+      ui.circle(x + ww * k, y + hh / 2, on ? 19 : 15, on ? COL.text : color);
+    },
+  };
+
+  return {
+    ui, canvas, w, h,
+    /** Draw one frame of a page with the cursor where it is. */
+    draw(build, {cursor = null, t = 0} = {}) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.textBaseline = 'alphabetic';
+      ui.cursor = cursor; ui.t = t;
+      hots = []; hover = null; lists = []; clip = null;
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      build(ui);
+      if (sel && !hots.some((r) => r.id === sel)) sel = null;
+    },
+    get hover() { return hover; },
+    get hots() { return hots; },
+    /** Press what is under the cursor (or the arrows' choice). Returns the pressed area or null. */
+    press() {
+      const r = hover ?? hots.find((x) => x.id === sel);
+      if (!r) return null;
+      const res = r.onPress?.();
+      return {hot: r, res};
+    },
+    /** The wheel: a slider under the cursor, else the list under it. */
+    wheel(d) {
+      if (hover?.onWheel) { hover.onWheel(d); return true; }
+      const l = lists.find((x) => inside(x, ui.cursor)) ?? (lists.length === 1 ? lists[0] : null);
+      if (!l || l.max <= 0) return false;
+      scroll.set(l.id, Math.max(0, Math.min(l.max, (scroll.get(l.id) ?? 0) + d * l.step)));
+      return true;
+    },
+    /** The arrows: the next pressable area up or down. */
+    move(d) {
+      if (!hots.length) return false;
+      const i = hots.findIndex((r) => r.id === (hover?.id ?? sel));
+      sel = hots[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + hots.length * 4) % hots.length].id;
+      return true;
+    },
+    /** The middle of a pressable area whose id or hint starts with `name` (for the bots). */
+    find(name) {
+      const r = hots.find((x) => String(x.id) === name) ?? hots.find((x) => String(x.hint ?? '').startsWith(name)) ?? hots.find((x) => String(x.id).includes(name));
+      return r ? [r.x + r.w / 2, r.y + r.h / 2] : null;
+    },
+    resetScroll(id) { if (id) scroll.delete(id); else scroll.clear(); },
+  };
+}

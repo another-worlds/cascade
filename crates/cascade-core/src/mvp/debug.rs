@@ -92,6 +92,19 @@ impl World {
     /// `debug_setup`: a stage ready to play.
     pub(crate) fn a_debug_setup(&mut self, a: &Value) -> Res<Value> {
         let sc = a["scenario"].as_str().ok_or("нет scenario")?.to_string();
+        // The district's starts (stories): each part prepares its own.
+        let stage = a["stage"].as_str().unwrap_or("start").to_string();
+        if let Some(r) = self.region_setup(&sc, &stage) {
+            let mut v = r?;
+            self.warps += 1;
+            self.fact(
+                "debug_setup",
+                json!({"warp": self.warps, "scenario": sc, "stage": stage, "result": v.clone()}),
+            );
+            v["warps"] = json!(self.warps);
+            v["scenario"] = json!(sc);
+            return Ok(v);
+        }
         if !SCENARIOS.contains(&sc.as_str()) {
             return Err(format!("нет такого этапа: {sc}"));
         }
