@@ -6,11 +6,13 @@
 //   look.mjs      the material and the kit that builds and lights meshes
 //   pieces.mjs    buildings, rooms, doors, kiosks, people; register()
 //   parts.mjs     furniture and docks by `style`
-//   machines.mjs  what stands in the halls, vaults and quarries
+//   machines.mjs  what stands in the halls, vaults and quarries, the marks of the yards
+//   walls.mjs     what hangs on the walls and under the ceilings of any room
 //   look2.mjs     the places with their own look (baked light): the inn, the garrison…
 import {Look} from './pieces.mjs';
 import './parts.mjs';
 import './machines.mjs';
+import './walls.mjs';
 import {LOOKS2, buildLook2} from './look2.mjs';
 
 const LISTS = ['solids', 'floors', 'terminals', 'pads', 'rooms', 'decor', 'spots'];
@@ -24,6 +26,8 @@ export function buildAnyPlace(id, P, buildPlace) {
   const ours = {...P}, theirs = {...P};
   // Spots are only the district's: the old builder knows none.
   for (const k of LISTS) if (P[k] && k !== 'spots') { ours[k] = P[k].filter((o) => o.r); theirs[k] = P[k].filter((o) => !o.r); }
+  // The showcase's strip from the settlement's gate: the way there is a lane now, painted with the roads.
+  if (id === 'settlement' && ours.lanes?.length) theirs.decor = theirs.decor?.filter((d) => d.kind !== 'road');
   const b = buildPlace(id, theirs);
   if (!LISTS.some((k) => ours[k]?.length)) return b;
   const more = buildRegionPlace(`${id}:yard`, ours), was = b.update;

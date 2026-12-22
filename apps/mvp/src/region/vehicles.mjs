@@ -552,6 +552,7 @@ export function createVehicles(R) {
   function prompt() {
     if (me) {
       if (g.anim) return null;
+      if (R.law?.locked) return R.law.lines();
       const c = cars[me.i], left = g.t - me.t0;
       if (left < 12 && !driver.auto) {
         if (me.seat === 0) return ['W S — ход · A D — руль · Пробел — тормоз', 'Y — выйти · V — пересесть · L — фары · H — гудок'];

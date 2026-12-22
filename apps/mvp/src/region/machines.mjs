@@ -57,27 +57,12 @@ export function rocky(K, min, max, {step = 1.3, amp = 0.8, wear = 1.2, scale = 3
 /** 0 near a spot of the kind `face` that looks along `n`, 1 far from it: the wall stays where it is mined. */
 const nearFace = (B) => { const f = (B.P.spots ?? []).filter((s) => s.kind === 'face'); return (p) => { let k = 1; for (const s of f) { const d = Math.hypot((p[0] - s.pos[0]) * (1 - Math.abs(s.normal[0]) * 0.6), (p[1] - s.pos[1]) * 0.8, (p[2] - s.pos[2]) * (1 - Math.abs(s.normal[2]) * 0.6)); k = Math.min(k, clamp((d - 1.1) / 1.6)); } return k; }; };
 
-// ---------- pavement and marks ----------
+// ---------- marks on the slab (the slab itself is painted by roads.mjs) ----------
 
-/** The slabs of a yard: rectangles [x0, z0, x1, z1] joined into one, a light kerb round them, a floor to stand on. */
-export function apron(B, rects) {
-  const {K, T} = B, X = rects.flatMap((r) => [r[0], r[2]]), Z = rects.flatMap((r) => [r[1], r[3]]);
-  K.out('out');
-  const own = B.buildings.filter((b) => b.min[1] < 1), inside = (x, z) => own.some((b) => x > b.min[0] && x < b.max[0] && z > b.min[2] && z < b.max[2]);
-  const xs = cuts(Math.min(...X), Math.max(...X), 4, [...X, ...own.flatMap((b) => [b.min[0], b.max[0]])]), zs = cuts(Math.min(...Z), Math.max(...Z), 4, [...Z, ...own.flatMap((b) => [b.min[2], b.max[2]])]);
-  K.set({c: T.pave, r: 0.85, p: PAT.pave, q: 0}).grid('y', 1, YARD_Y, xs, zs, {skip: (x, z) => !rects.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3]) || inside(x, z)});
-  K.set({c: mix(T.pave, 0xffffff, 0.35), r: 0.8});
-  for (const r of rects) for (const [ax, s, c, a, b] of [['z', -1, r[1], r[0], r[2]], ['z', 1, r[3], r[0], r[2]], ['x', -1, r[0], r[1], r[3]], ['x', 1, r[2], r[1], r[3]]]) {
-    const over = rects.filter((q) => q !== r).map((q) => (ax === 'z' ? (c > q[1] - 0.01 && c < q[3] + 0.01 && !(s > 0 ? q[3] <= c + 0.01 : q[1] >= c - 0.01) ? [q[0], q[2]] : null) : (c > q[0] - 0.01 && c < q[2] + 0.01 && !(s > 0 ? q[2] <= c + 0.01 : q[0] >= c - 0.01) ? [q[1], q[3]] : null))).filter(Boolean);
-    const gates = (B.P.spots ?? []).filter((g) => g.kind === 'gate').map((g) => (ax === 'z' && Math.abs(g.pos[2] - c) < 4 ? [g.pos[0] - 5, g.pos[0] + 5] : null)).filter(Boolean);
-    for (const [p, q] of runs(a, b, [...over, ...gates])) { const w = 0.35; K.box(ax === 'z' ? [p, YARD_Y - 0.25, s > 0 ? c - w : c] : [s > 0 ? c - w : c, YARD_Y - 0.25, p], ax === 'z' ? [q, YARD_Y + 0.05, s > 0 ? c : c + w] : [s > 0 ? c : c + w, YARD_Y + 0.05, q], {bevel: 0.03, step: 4}); }
-  }
-  for (const r of rects) B.colliders.push({type: 'floor', min: [r[0], r[1]], max: [r[2], r[3]], y: YARD_Y, id: `${B.id}_apron`});
-}
 /** A painted line [x, z] → [x, z]. */
 export function line(B, a, b, w = 0.15, c = 0xe8e8e4, y = YARD_Y + 0.004) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / L * w / 2, (b[0] - a[0]) / L * w / 2];
-  B.K.set({c, r: 0.8}).quad([[a[0] + n[0], y, a[1] + n[1]], [b[0] + n[0], y, b[1] + n[1]], [b[0] - n[0], y, b[1] - n[1]], [a[0] - n[0], y, a[1] - n[1]]], [0, 1, 0]);
+  B.K.set({c, r: 0.8, g: 0.07}).quad([[a[0] + n[0], y, a[1] + n[1]], [b[0] + n[0], y, b[1] + n[1]], [b[0] - n[0], y, b[1] - n[1]], [a[0] - n[0], y, a[1] - n[1]]], [0, 1, 0]);
 }
 /** The bays of trucks on the ground: their lines, numbers, the way in and out; the parks. */
 export function marks(B) {
@@ -194,7 +179,7 @@ const styles = {
     const m = {v: 0.32, lit: 0.3};
     ride(B, s, 'moulds', 2.0, (k) => { k.set({c: 0x3b3f44, r: 0.7, m: 0.4}); k.box([-0.8, 0.02, -0.75], [0.8, 0.12, 0.75], {bevel: 0.02}); for (const [a, b] of [[[-0.8, -0.75], [0.8, -0.62]], [[-0.8, 0.62], [0.8, 0.75]], [[-0.8, -0.62], [-0.68, 0.62]], [[0.68, -0.62], [0.8, 0.62]], [[-0.06, -0.62], [0.06, 0.62]]]) k.box([a[0], 0.12, a[1]], [b[0], 0.4, b[1]], {bevel: 0.02}); }, m);
     // The metal in them cools on its way east.
-    ride(B, s, 'moulds_melt', 2.0, (k) => { k.set({c: 0xffffff, g: 2.4, p: PAT.hot}); for (const q of [-1, 1]) k.box([q * 0.37 - 0.3, 0.3, -0.61], [q * 0.37 + 0.3, 0.33, 0.61], {faces: 'T'}); }, {...m, tint(u, c) { const h = u < 0.16 ? 0 : 1 - clamp((u - 0.16) / 0.8), e = h * h; c.setRGB(0.03 + 1.25 * e, 0.028 + 0.52 * e * e, 0.03 + 0.13 * e ** 3); }});
+    ride(B, s, 'moulds_melt', 2.0, (k) => { k.set({c: 0xffffff, g: 2.4, p: PAT.hot}); for (const q of [-1, 1]) k.box([q * 0.37 - 0.3, 0.3, -0.61], [q * 0.37 + 0.3, 0.385, 0.61], {faces: 'T'}); }, {...m, tint(u, c) { const h = u < 0.16 ? 0 : 1 - clamp((u - 0.16) / 0.8), e = h * h; c.setRGB(0.03 + 1.25 * e, 0.028 + 0.52 * e * e, 0.03 + 0.13 * e ** 3); }});
     void T; void K;
   },
   plinth(B, s, K) {
@@ -226,7 +211,7 @@ const styles = {
     K.set({c: T.steel, r: 0.35, m: 0.7}); K.tube([[lerp(x0, x1, 0.5), y + r * 0.8, zc], [lerp(x0, x1, 0.5), 8.4, zc], [lerp(x0, x1, 0.5), 8.4, zc + 5], [-22.7, 8.4, zc + 5]], 0.42, 18, {joint: 3});
     K.set({c: T.second, r: 0.45, m: 0.2}); const v = [lerp(x0, x1, 0.5), 6.6, zc]; K.cyl([v[0], v[1], v[2] + 0.4], [v[0], v[1], v[2] + 0.75], 0.07, 0.07, 10); wheel(K, [v[0], v[1], v[2] + 0.75], [0, 0, 1], 0.42);
     void L; void y1;
-    K.word('НАСОС 1', {pos: [lerp(x0, x1, 0.52), top - 0.16, z1 + 0.02], facing: 'S', h: 0.26, color: '#ffffff', glow: 0.3});
+    K.set({c: T.trim, r: 0.45, m: 0.3}).box([x0 + 0.1, y0 + 0.75, z1], [x0 + 0.95, y0 + 1.45, z1 + 0.03], {bevel: 0.01, faces: 'NSEWTB'}); K.word('1', {pos: [x0 + 0.52, y0 + 1.1, z1 + 0.03], facing: 'S', h: 0.6, color: '#ffffff', glow: 0.8, px: 128}); K.word('НАСОС ЛЕДНИКА', {pos: [lerp(x0, x1, 0.5), y, zc + r + 0.01], facing: 'S', h: 0.62, color: '#ffffff', glow: 0.5, px: 128});
     shade(B, {...s, min: [x0, 0, z0]}, 0.5, 0.5);
   },
   motor(B, s, K) {
@@ -272,21 +257,20 @@ const styles = {
   },
   ice(B, s, K) {
     K.set({c: 0xbfe0ee, r: 0.3, m: 0, p: PAT.ice});
-    rocky(K, [s.min[0], YARD_Y - 0.1, s.min[2]], s.max, {step: 1.25, amp: 0.9, wear: 0.8, scale: 3.6, seed: s.seed ?? 1, keep: nearFace(B), faces: 'SEWT', paint: (p, n) => (n[1] > 0.6 ? {c: 0xc9d3d8, r: 0.8, p: PAT.rock, m: 0} : {})});
+    rocky(K, [s.min[0], YARD_Y - 0.1, s.min[2]], s.max, {step: 1.25, amp: 1.1, wear: 0.9, scale: 3.0, seed: s.seed ?? 1, keep: nearFace(B), faces: 'SEWT', paint: (p, n) => ({m: clamp((n[1] - 0.35) * 1.8) * 0.85})});
   },
   rock(B, s, K) {
+    // The vein shows round the places where it is mined.
     const f = (B.P.spots ?? []).filter((q) => q.kind === 'face');
-    K.set({c: 0x8b867e, r: 0.95, p: PAT.rock});
-    rocky(K, [s.min[0], YARD_Y - 0.4, s.min[2]], s.max, {step: 1.2, amp: 1.5, wear: 2.2, scale: 3.4, seed: s.seed ?? 1, keep: nearFace(B), paint: (p) => {
-      // The vein shows round the places where it is mined.
-      let best = null, bd = 1e9; for (const q of f) { const d = Math.hypot(p[0] - q.pos[0], (p[1] - q.pos[1]) * 1.2, p[2] - q.pos[2]); if (d < bd) { bd = d; best = q; } }
-      const k = best && bd < 2.6 ? clamp(1.25 - bd / 2.2 + (vn(p[0] * 1.3, p[1] * 1.3, p[2] * 1.3) - 0.5) * 1.1) : 0;
-      return k > 0.05 ? {c: mix(0x8b867e, GOOD[best.good] ?? 0x9a5a3c, k), m: 0.45 * k, r: lerp(0.95, 0.42, k)} : {};
-    }});
+    K.set({c: 0x8b867e, r: 0.95, p: f.length ? PAT.ore : PAT.rock});
+    rocky(K, [s.min[0], YARD_Y - 0.4, s.min[2]], s.max, {step: 1.2, amp: 1.7, wear: 2.2, scale: 2.8, seed: s.seed ?? 1, keep: nearFace(B), paint: f.length ? (p) => {
+      let best = f[0], bd = 1e9; for (const q of f) { const d = Math.hypot(p[0] - q.pos[0], (p[1] - q.pos[1]) * 1.1, p[2] - q.pos[2]); if (d < bd) { bd = d; best = q; } }
+      return {c: GOOD[best.good] ?? 0x9a5a3c, m: clamp(1.15 - bd / 3.4)};
+    } : null});
   },
   slag(B, s, K) {
-    K.set({c: 0x4a4541, r: 0.95, p: PAT.rock});
-    rocky(K, [s.min[0], YARD_Y - 0.3, s.min[2]], s.max, {step: 1.1, amp: 1.6, wear: 3.2, scale: 2.4, seed: s.seed ?? 1, paint: (p) => { const e = vn(p[0] * 0.8 + 3, p[1] * 0.8, p[2] * 0.8), top = p[2] > s.max[2] - 7; return top && e > 0.66 ? {c: HOT, g: (e - 0.66) * 3.2, p: PAT.hot} : {}; }});
+    K.set({c: 0x3f3a37, r: 0.95, p: PAT.slag});
+    rocky(K, [s.min[0], YARD_Y - 0.3, s.min[2]], s.max, {step: 1.1, amp: 1.6, wear: 3.2, scale: 2.4, seed: s.seed ?? 1, paint: (p) => ({m: clamp((p[2] - s.max[2] + 8) / 7) * clamp(1.3 - Math.abs(p[0] - (s.min[0] + s.max[0]) / 2) / 7)})});
   },
   tank(B, s, K) {
     const T = B.T, x = (s.min[0] + s.max[0]) / 2, z = (s.min[2] + s.max[2]) / 2, r = Math.min(s.max[0] - s.min[0], s.max[2] - s.min[2]) / 2, H = s.max[1], c = GOOD[s.good] ?? T.accent, wall = H * 0.86;
@@ -426,13 +410,14 @@ const decor = {
     });
   },
   pipes(B, d, K) {
-    const T = B.T, c = d.c ?? T.accent2 ?? 0x2f7f9c;
+    // (`r` marks what the district adds to an old place, so its pipes say `rad`.)
+    const T = B.T, c = d.c ?? T.accent2 ?? 0x2f7f9c, R = d.rad ?? d.r;
     K.with(null, () => {
       K.out('shell');
-      d.runs.forEach((run, i) => { K.set({c: i % 2 ? T.steel : c, r: 0.38, m: i % 2 ? 0.7 : 0.35}).tube(run, d.r, 14, {joint: 6}); });
+      d.runs.forEach((run, i) => { K.set({c: i % 2 ? T.steel : c, r: 0.38, m: i % 2 ? 0.7 : 0.35}).tube(run, R, 14, {joint: 6}); });
       if (d.legs) for (const run of d.runs) for (let i = 0; i + 1 < run.length; i++) {
         const [a, b] = [run[i], run[i + 1]], L = Math.hypot(b[0] - a[0], b[2] - a[2]); if (Math.abs(a[1] - b[1]) > 0.1 || L < 5 || a[1] > 3.5) continue;
-        for (let u = 3; u < L - 1; u += 6) { const x = lerp(a[0], b[0], u / L), z = lerp(a[2], b[2], u / L), al = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]); K.set({c: T.trim, r: 0.5, m: 0.4}); K.box([x - 0.08, YARD_Y, z - 0.08], [x + 0.08, a[1] - d.r, z + 0.08]); K.box([x - (al ? 0.08 : 0.4), a[1] - d.r - 0.1, z - (al ? 0.4 : 0.08)], [x + (al ? 0.08 : 0.4), a[1] - d.r, z + (al ? 0.4 : 0.08)], {faces: 'NSEWTB'}); }
+        for (let u = 3; u < L - 1; u += 6) { const x = lerp(a[0], b[0], u / L), z = lerp(a[2], b[2], u / L), al = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]); K.set({c: T.trim, r: 0.5, m: 0.4}); K.box([x - 0.08, YARD_Y, z - 0.08], [x + 0.08, a[1] - R, z + 0.08]); K.box([x - (al ? 0.08 : 0.4), a[1] - R - 0.1, z - (al ? 0.4 : 0.08)], [x + (al ? 0.08 : 0.4), a[1] - R, z + (al ? 0.4 : 0.08)], {faces: 'NSEWTB'}); }
       }
     });
   },
@@ -484,22 +469,29 @@ const decor = {
       const seg = (p, q, w) => K.cyl(p, q, w, w, 6, {caps: ''});
       K.set({c: 0xd8e0d8, r: 0.4, m: 0.25}); for (let j = 0; j <= m; j++) { const z = z0 + L * j / m; for (let i = 0; i < n; i++) seg([x(A[i]), y(A[i]), z], [x(A[i + 1]), y(A[i + 1]), z], j % 2 ? 0.045 : 0.085); } for (let i = 1; i < n; i++) { const w = i % 3 ? 0.03 : 0.06; for (let j = 0; j < m; j += 4) seg([x(A[i]), y(A[i]), z0 + L * j / m], [x(A[i]), y(A[i]), z0 + L * Math.min(m, j + 4) / m], w); }
       // The far end: panes in a frame; the near end leans on the row of rooms.
-      for (const z of [z0]) { K.in(r.light, 'in'); K.set({c: 0xa9d6c4, r: 0.06}); for (let i = 0; i < n; i++) K.quad([[x(A[i]), d.sill, z], [x(A[i + 1]), d.sill, z], [x(A[i + 1]), y(A[i + 1]), z], [x(A[i]), y(A[i]), z]], [0, 0, -1], null, {kind: 'glass'}); K.out('shell'); K.set({c: 0xd8e0d8, r: 0.4, m: 0.25}); for (let i = 1; i < n; i++) seg([x(A[i]), d.sill, z], [x(A[i]), y(A[i]), z], 0.045); K.cyl([x(A[2]), 3.1, z], [x(A[n - 2]), 3.1, z], 0.05, 0.05, 6); }
+      for (const [z, lo] of [[z0, d.sill], [z1 - 0.1, d.row ?? 5.6]]) { const Y = (i) => Math.max(lo, y(A[i])); K.in(r.light, 'in'); K.set({c: 0xa9d6c4, r: 0.06}); for (let i = 0; i < n; i++) if (Y(i) + Y(i + 1) > lo * 2 + 0.02) K.quad([[x(A[i]), lo, z], [x(A[i + 1]), lo, z], [x(A[i + 1]), Y(i + 1), z], [x(A[i]), Y(i), z]], [0, 0, -1], null, {kind: 'glass'}); K.out('shell'); K.set({c: 0xd8e0d8, r: 0.4, m: 0.25}); for (let i = 1; i < n; i++) if (Y(i) > lo) seg([x(A[i]), lo, z], [x(A[i]), Y(i), z], 0.045); if (lo < 3) K.cyl([x(A[2]), 3.1, z], [x(A[n - 2]), 3.1, z], 0.05, 0.05, 6); }
       // Lamps over the rows.
-      K.in(r.light, 'in'); for (const q of [-4.9, 0, 4.9]) { const Y = q ? 3.35 : 4.6; for (let z = z0 + 1; z < z1 - 3; z += 6) { K.set({c: T.trim, r: 0.5, m: 0.3}).box([d.x + q - 0.12, Y, z], [d.x + q + 0.12, Y + 0.09, z + 5.2], {faces: 'NSEWT'}); K.set({c: 0xffe3ea, g: 3}).box([d.x + q - 0.09, Y - 0.025, z + 0.05], [d.x + q + 0.09, Y, z + 5.15], {faces: 'NSEWB'}); for (const k of [0.8, 4.4]) K.set({c: T.trim, r: 0.5}).box([d.x + q - 0.012, Y + 0.09, z + k], [d.x + q + 0.012, q ? 5.0 : 6.7, z + k + 0.024]); } }
+      K.in(r.light, 'in'); for (const q of [-4.9, 0, 4.9]) { const Y = q ? 3.35 : 4.6; for (let z = z0 + 1; z < z1 - 3; z += 6) { K.set({c: T.trim, r: 0.5, m: 0.3}).box([d.x + q - 0.12, Y, z], [d.x + q + 0.12, Y + 0.09, z + 5.2], {faces: 'NSEWT'}); K.set({c: 0xffe3ea, g: 3}).box([d.x + q - 0.09, Y - 0.025, z + 0.05], [d.x + q + 0.09, Y, z + 5.15], {faces: 'NSEWB'}); for (const k of [0.8, 4.4]) K.set({c: T.trim, r: 0.5}).box([d.x + q - 0.012, Y + 0.09, z + k], [d.x + q + 0.012, y(Math.acos(Math.abs(q) / (d.hw + 0.2))) - 0.04, z + k + 0.024]); } }
       // The water line along the walls.
       K.set({c: 0x3f9fd0, r: 0.4, m: 0.2}); for (const q of [-1, 1]) K.tube([[d.x + q * (d.hw - 0.15), 1.25, z0 + 0.5], [d.x + q * (d.hw - 0.15), 1.25, z1 - 1]], 0.06, 10, {joint: 5});
       K.chunk = 'far'; K.fn = null; K.set({c: 0xb6e2a4, g: 0.16}); for (let i = 0; i < n; i++) K.quad([[x(A[i]), y(A[i]) - 0.05, z0], [x(A[i + 1]), y(A[i + 1]) - 0.05, z0], [x(A[i + 1]), y(A[i + 1]) - 0.05, z1], [x(A[i]), y(A[i]) - 0.05, z1]], [-Math.cos((A[i] + A[i + 1]) / 2), Math.sin((A[i] + A[i + 1]) / 2), 0]);
     });
   },
   portal(B, d, K) {
-    // The gate of a place: two posts, a board with its name over the road.
-    const T = B.T, [x, , z] = d.pos, w = d.w, h = d.h;
+    // The gate of a place: two posts (or one with an arm), a board with its name over the road.
+    const T = B.T, [x, , z] = d.pos, w = d.w, h = d.h, lo = d.side > 0 ? x - w * 0.35 : x - w, hi = d.side < 0 ? x + w * 0.35 : x + w, mid = (lo + hi) / 2, half = (hi - lo) / 2;
     K.with(null, () => {
       K.out('shell');
-      for (const q of [-1, 1]) { K.set({c: T.trim, r: 0.6, m: 0.2}).box([x + q * w - 0.55, YARD_Y - 0.1, z - 0.55], [x + q * w + 0.55, 0.5, z + 0.55], {bevel: 0.06}); K.set({c: T.shell, r: 0.45, m: 0.2, p: PAT.panel, q: 4}).box([x + q * w - 0.38, 0.5, z - 0.38], [x + q * w + 0.38, h, z + 0.38], {bevel: 0.06, step: 2}); K.set({c: T.accent, g: 1.5}).box([x + q * (w - 0.385) - 0.006, 0.9, z - 0.06], [x + q * (w - 0.385) + 0.006, h - 1.7, z + 0.06], {faces: 'EW'}); K.set({c: T.second, r: 0.55, p: PAT.hazard}).box([x + q * w - 0.4, 0.5, z - 0.4], [x + q * w + 0.4, 1.1, z + 0.4], {bevel: 0.05}); K.foot(x + q * w - 0.55, z - 0.55, x + q * w + 0.55, z + 0.55, YARD_Y, 0.5, 0.5); }
-      K.set({c: T.trim, r: 0.45, m: 0.3}).box([x - w - 0.5, h - 1.55, z - 0.3], [x + w + 0.5, h - 0.1, z + 0.3], {bevel: 0.06, faces: 'NSEWTB', step: 3}); K.set({c: T.accent, r: 0.45}).box([x - w - 0.52, h - 0.1, z - 0.34], [x + w + 0.52, h + 0.1, z + 0.34], {bevel: 0.04, faces: 'NSEWTB', step: 3}); K.set({c: T.line, g: 2}).box([x - w, h - 1.6, z - 0.1], [x + w, h - 1.55, z + 0.1], {faces: 'NSEWB'});
-      K.word(d.text.toUpperCase(), {pos: [x, h - 0.82, z + 0.305], facing: 'S', h: 1.15, w: w * 2 - 0.8, color: '#ffffff', glow: 1.5, px: 128}); K.word('ВЫЕЗД', {pos: [x - w * 0.42, h - 0.82, z - 0.305], facing: 'N', h: 0.9, color: '#ffffff', glow: 1.2, px: 128});
+      for (const q of d.side ? [d.side] : [-1, 1]) {
+        K.set({c: T.trim, r: 0.6, m: 0.2}).box([x + q * w - 0.55, YARD_Y - 0.1, z - 0.55], [x + q * w + 0.55, 0.5, z + 0.55], {bevel: 0.06});
+        K.set({c: T.shell, r: 0.45, m: 0.2, p: PAT.panel, q: 4}).box([x + q * w - 0.38, 0.5, z - 0.38], [x + q * w + 0.38, h, z + 0.38], {bevel: 0.06, step: 2});
+        for (const s of [-1, 1]) K.set({c: T.accent, g: 1.5}).box([x + q * w - 0.05, 0.9, z + s * 0.386 - 0.006], [x + q * w + 0.05, h - 1.9, z + s * 0.386 + 0.006], {faces: 'NSEWTB'});
+      }
+      K.set({c: T.trim, r: 0.45, m: 0.3}).box([lo - 0.5, h - 1.55, z - 0.3], [hi + 0.5, h - 0.1, z + 0.3], {bevel: 0.06, faces: 'NSEWTB', step: 3});
+      K.set({c: T.accent, r: 0.45}).box([lo - 0.52, h - 0.1, z - 0.34], [hi + 0.52, h + 0.1, z + 0.34], {bevel: 0.04, faces: 'NSEWTB', step: 3});
+      K.set({c: T.line, g: 2}).box([lo, h - 1.6, z - 0.1], [hi, h - 1.55, z + 0.1], {faces: 'NSEWB'});
+      K.word(d.text.toUpperCase(), {pos: [mid, h - 0.82, z + 0.305], facing: 'S', h: 1.15, w: half * 2 - 0.6, color: '#ffffff', glow: 1.5, px: 128});
+      K.word('ВЫЕЗД', {pos: [mid + (d.side ? 0 : half * 0.42), h - 0.82, z - 0.305], facing: 'N', h: 0.9, color: '#ffffff', glow: 1.2, px: 128});
     });
   },
 };
@@ -537,25 +529,20 @@ const grow = (r) => { const cx = (r.min[0] + r.max[0]) / 2, out = []; for (const
 const FOOT = {c: 0x596067, r: 0.55, m: 0.05, p: PAT.tile, q: 0};
 
 const themes = {
-  hub: {accent: 0xe8752a, second: 0xf2c230, rack: 0x2f5f86,
-    apron: [[-84, -8, 88, 58], [-30, 58, 70, 108], [-8, 108, 14, 120.2], [88, -72, 140, 48], [-84, 8, -80, 12]],
+  hub: {accent: 0xe8752a, second: 0xf2c230, rack: 0x2f5f86, aisles: {hub_hall: [[-46.8, -16.4, 22.6, -13.8], [20.2, -68, 22.6, -16.4], [-24.6, -66, -22.2, -16.4]]},
     walks: [[[-55.4, -4.6], [-55.4, 14], [-46, 14]]]},
-  icework: {accent: 0x2fa3c4, accent2: 0x2f7f9c, second: 0xf2c230, shell: 0xa7b1b8, seat: 0x2fa3c4, blanket: 0x3f6f84, line: 0xe6f6ff, bay: [0.88, 0.96, 1],
-    apron: [[-70, -8, 66, 52], [-10, 52, 40, 60], [-8, 60, 14, 70.3], [-50, -72, 50, -34], [-20, -34, 44, -8]], rooms: {pump_hall: {level: 0.46}}},
-  smelter: {accent: 0xd9532a, second: 0xf2b630, shell: 0x8d949b, shell2: 0x62696f, accent2: 0x7a4a34, seat: 0xd9532a, blanket: 0x7a4438,
-    apron: [[-56, -6, 74, 66], [-24, 66, 62, 108], [-8, 108, 14, 120]],
+  icework: {accent: 0x2fa3c4, accent2: 0x2f7f9c, second: 0xf2c230, shell: 0xa7b1b8, seat: 0x2fa3c4, blanket: 0x3f6f84, line: 0xe6f6ff, aisles: {pump_hall: [[-50.4, -15.2, -22, -13.6]]}, bay: [0.88, 0.96, 1], rooms: {pump_hall: {level: 0.46}}},
+  smelter: {accent: 0xd9532a, second: 0xf2b630, shell: 0x8d949b, shell2: 0x62696f, accent2: 0x7a4a34, seat: 0xd9532a, blanket: 0x7a4438, aisles: {melt_hall: [[-44, -15.6, 27, -13.2], [20.8, -48, 23.2, -21]]},
     rooms: {melt_hall: {level: 0.3, amb: 0.26, colors: {wall: 0x8f959b, wall2: 0x6f767c, floor: 0x4b5055}, extra: heat([[[-30, 2.4, -31.5], 9, 22], [[-4, 2.4, -31.5], 9, 22], [[-30, 2.6, -25], 3.2, 12], [[-4, 2.6, -25], 3.2, 12], [[-24, 1.8, -18.3], 3, 10], [[-16, 1.8, -18.3], 2.8, 10], [[-8, 1.8, -18.3], 2.3, 10], [[0, 1.8, -18.3], 1.7, 9]])}}},
-  works: {accent: 0xf0a52a, second: 0xf2c230, shell: 0xa2a9b0, accent2: 0x3d5a72, rack: 0x3d5a72, seat: 0x3d5a72, blanket: 0x4e6377,
-    apron: [[-22, -12, 82, 56], [-8, 56, 40, 60], [-8, 60, 14, 69.3], [70, -40, 84, -12]], rooms: {machine_hall: {level: 0.46}, fitters: {level: 0.62}}},
-  farm: {accent: 0x5fa84a, second: 0xf2c230, shell: 0xb1b8ae, shell2: 0x848d84, trim: 0x2c352f, seat: 0x5fa84a, blanket: 0x6a8f5a, lamp: [1, 0.94, 0.82], accent2: 0x3f9fd0,
-    apron: [[-32, -12, 66, 52], [-8, 52, 44, 60], [-8, 60, 14, 70]], roomKinds: {vault: {skip: true, level: 0.62, amb: 0.42, lamps: grow, ao: 0.1}}},
+  works: {accent: 0xf0a52a, second: 0xf2c230, shell: 0xa2a9b0, accent2: 0x3d5a72, rack: 0x3d5a72, seat: 0x3d5a72, blanket: 0x4e6377, aisles: {machine_hall: [[-20, -22.6, 33.4, -20.6], [-5, -42.4, 33.4, -40.4]]}, rooms: {machine_hall: {level: 0.46}, fitters: {level: 0.62}}},
+  farm: {accent: 0x5fa84a, second: 0xf2c230, shell: 0xb1b8ae, shell2: 0x848d84, trim: 0x2c352f, seat: 0x5fa84a, blanket: 0x6a8f5a, lamp: [1, 0.94, 0.82], accent2: 0x3f9fd0, roomKinds: {vault: {skip: true, level: 0.62, amb: 0.42, lamps: grow, ao: 0.1}}},
   settlement: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372},
   outpost: {accent: 0xe8752a, second: 0xf2c230, shell: 0xb7aa94, shell2: 0x8d8372},
 };
 
-const dress = Object.fromEntries(['hub', 'icework', 'smelter', 'works', 'farm'].map((id) => [id, (B) => { apron(B, B.T.apron); marks(B); for (const w of B.T.walks ?? []) for (let i = 0; i + 1 < w.length; i++) { line(B, w[i], w[i + 1], 1.7, 0x4f8f5e); line(B, w[i], w[i + 1], 0.06, 0xe8e8e4, YARD_Y + 0.006); } sow(B); robots(B); }]));
-dress['settlement:yard'] = (B) => { apron(B, [[-150, 548, -80, 614]]); marks(B); };
-dress['outpost:yard'] = (B) => { apron(B, [[29, 60, 82, 101]]); marks(B); };
+/** A path for feet: a green strip with a white edge. */
+const walk = (B, pts) => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / L * 0.88, (b[0] - a[0]) / L * 0.88]; line(B, a, b, 1.6, 0x3f7a4e); for (const q of [-1, 1]) line(B, [a[0] + n[0] * q, a[1] + n[1] * q], [b[0] + n[0] * q, b[1] + n[1] * q], 0.1, 0xe8e8e4); } };
+const dress = Object.fromEntries(['hub', 'icework', 'smelter', 'works', 'farm'].map((id) => [id, (B) => { B.K.out('out'); marks(B); for (const w of B.T.walks ?? []) walk(B, w); }]));
+dress['settlement:yard'] = dress['outpost:yard'] = marks;
 
-register({styles, decor, themes, dress});
-void FOOT; void smooth;
+register({styles, decor, themes, dress, after(B) { sow(B); robots(B); }});
