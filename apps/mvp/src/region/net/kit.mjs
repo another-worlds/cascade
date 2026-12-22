@@ -1,7 +1,7 @@
 // What the network's screens share: the nodes and goods by their ids, the way
-// between two nodes along the roads, the best places to sell, and a few
-// pieces drawn on the canvas kit (ui/panel.mjs). Numbers come from the core's
-// answer (`region_state().net`); only the ways are counted here, once.
+// between two nodes along the roads, and a few pieces drawn on the canvas kit
+// (ui/panel.mjs). Numbers come from the core's answer (`region_state().net`);
+// only the ways are counted here, once.
 import {COL} from '../../ui/panel.mjs';
 import {icon, goodIcon, nodeIcon, groups, credits, dist as metres, span, clock, plural, cap1} from '../../wrist/style.mjs';
 
@@ -54,18 +54,6 @@ export function createKit(R) {
     ways.set(key, w);
     return w;
   };
-  /** Who pays the most for a good: [{id, buy, gain, len, danger, k}], the best first. */
-  K.buyers = (good, from) => {
-    const here = K.live(from)?.price?.[good] ?? K.good(good).base, out = [];
-    for (const [id, s] of Object.entries(R.st.net?.nodes ?? {})) {
-      const buy = s.buy?.[good], cap = s.cap?.[good];
-      if (id === from || !s.known || s.status === 'captured' || !(buy > 0) || cap - (s.stock?.[good] ?? 0) < 1) continue;
-      const w = K.way(from, id);
-      if (!w) continue;
-      out.push({id, buy, gain: buy - here, len: w.len, danger: w.danger, k: (s.stock?.[good] ?? 0) / cap});
-    }
-    return out.sort((x, y) => y.buy - x.buy || x.len - y.len);
-  };
 
   // ---- pieces of a screen
   /** A price with its sign against the usual one: ▼ cheaper, ▲ dearer. */
@@ -90,7 +78,7 @@ export function createKit(R) {
     ui.text(top, x + w / 2, y + h * 0.42, 34, disabled ? COL.faint : COL.text, {align: 'center', weight: 600, max: w - 20});
     ui.text(low, x + w / 2, y + h * 0.84, 38, disabled ? COL.faint : lowColor, {align: 'center', weight: 700, max: w - 20});
   };
-  /** Goods with numbers in a row: «3 руда · 0,3 вода»; returns the width. */
+  /** Goods with numbers in a row: «руда 3  вода 0,3»; returns the width. */
   K.goodsRow = (ui, map, x, y, size = 32, per = 1) => {
     let cx = x;
     for (const [id, n] of Object.entries(map ?? {})) {
@@ -98,7 +86,7 @@ export function createKit(R) {
       icon(ui.ctx, goodIcon(id), cx + size * 0.5, y - size * 0.34, size * 1.05, G.color, 2);
       cx += size * 1.15;
       const v = Math.round(n * per * 100) / 100;
-      cx += ui.text(`${String(v).replace('.', ',')} ${G.short}`, cx, y, size, COL.text, {weight: 600}) + size * 0.7;
+      cx += ui.text(`${G.short} ${String(v).replace('.', ',')}`, cx, y, size, COL.text, {weight: 600}) + size * 0.7;
     }
     return cx - x;
   };

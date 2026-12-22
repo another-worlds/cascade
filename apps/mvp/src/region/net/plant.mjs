@@ -2,7 +2,7 @@
 // they stand, what lies in its store, which trucks are in its docks and what
 // came and went last. It only shows: the lines are started and mended at the
 // machines themselves.
-import {COL, icon, goodIcon, credits, clock, crates, metres, plural} from './kit.mjs';
+import {COL, icon, goodIcon, credits, clock, crates, metres} from './kit.mjs';
 
 const X0 = 24, TOP = 196, W = 1232;
 const STATE = {run: ['Работает', COL.green], no_input: ['Ждёт сырьё', COL.amber], full: ['Склад полон', COL.dim], broken: ['Сломано', COL.red], captured: ['Захвачено', COL.red]};
@@ -26,7 +26,7 @@ export function plantPage(R, K) {
         cx += K.goodsRow(ui, r.out, cx, cy - 18, 34, per);
         ui.text('в минуту', cx, cy - 18, 30, COL.dim, {weight: 500});
         ui.text('Загрузка', x + 480, cy + 36, 32, COL.dim, {weight: 500});
-        ui.bar(x + 624, cy + 14, 420, 24, l.k, l.k > 0.6 ? COL.green : l.k > 0.2 ? COL.amber : COL.red);
+        ui.bar(x + 624, cy + 14, 420, 24, l.k, l.state === 'run' ? COL.green : l.state === 'broken' || l.state === 'captured' ? COL.red : COL.amber);
         ui.text(`${Math.round(l.k * 100)} %`, x + 1064, cy + 37, 36, COL.text, {weight: 650});
       }
     });
@@ -43,12 +43,12 @@ export function plantPage(R, K) {
       icon(ui.ctx, goodIcon(q.id), px + 42, y + hh / 2, 46, G.color, 1.9);
       ui.text(G.name, px + 80, y + hh / 2 + 12, 34, COL.text, {weight: 650, max: 222});
       K.stock(ui, s.stock[q.id] ?? 0, s.cap[q.id], px + 312, y + hh / 2 + 8, 124, 16, 32);
-      ui.text(credits(s.price[q.id]), px + cw - 18, y + hh / 2 + 12, 34, COL.text, {align: 'right', weight: 650});
+      if (s.price?.[q.id]) ui.text(credits(s.price[q.id]), px + cw - 18, y + hh / 2 + 12, 34, COL.text, {align: 'right', weight: 650});
     }));
   }
 
   function docks(ui, node, s) {
-    const st = R.st.net, list = s.docks ?? [], h = Math.max(74, Math.min(110, (ui.h - TOP - 20) / Math.max(1, list.length)));
+    const st = R.st.net, list = s.docks ?? [], h = Math.max(72, Math.min(110, Math.floor((ui.h - TOP - 20) / Math.max(1, list.length))));
     if (!list.length) { ui.text('Доков для грузовиков здесь нет', 34, TOP + 80, 40, COL.dim); return; }
     ui.list('docks', X0, TOP, W, ui.h - TOP - 20, list, h, (d, x, y, w, hh) => {
       const cy = y + hh / 2 + 13, T = d.truck ? st.trucks.find((q) => q.id === d.truck) : null, mine = st.here?.node === node.id && st.here.dock === d.id;
@@ -56,12 +56,12 @@ export function plantPage(R, K) {
       ui.rect(x, y + 14, 7, hh - 28, T ? COL.cyan : mine ? COL.orange : COL.line, 3);
       ui.text(K.dockName(d.id), x + 30, cy, 38, COL.text, {weight: 700});
       if (!T) { ui.text(mine ? 'Ваша машина' : 'Свободен', x + 190, cy, 36, mine ? COL.orange : COL.dim, {weight: 600}); return; }
-      const [word, col] = TRUCK[T.state] ?? [T.state, COL.dim];
+      const [word, col] = T.tank && T.state === 'idle' ? ['ждёт воду', COL.amber] : TRUCK[T.state] ?? [T.state, COL.dim];
       icon(ui.ctx, 'truck', x + 210, cy - 13, 44, T.tank ? K.good('water').color : COL.dim, 2);
       ui.text(`№ ${T.id.slice(2)}`, x + 244, cy, 36, COL.text, {weight: 650});
       ui.text(word, x + 340, cy, 34, col, {weight: 600, max: 210});
       T.load.forEach((q, i) => { ui.rect(x + 566 + i * 40, cy - 30, 34, 34, q ? K.good(q).color : '#16262e', 5); });
-      const what = T.good && T.state !== 'idle' ? `${K.good(T.good).short}: «${K.short(T.from)}» → «${K.short(T.to)}»` : '';
+      const G = T.good && T.state !== 'idle' ? K.good(T.good).short : '', what = !G ? '' : T.state === 'unload' || T.to === node.id ? `${G} из «${K.short(T.from)}»` : `${G} в «${K.short(T.to)}»`;
       ui.text(what, x + 826, cy, 32, COL.dim, {weight: 500, max: w - 850});
     });
   }
@@ -93,7 +93,7 @@ export function plantPage(R, K) {
       ui.tabs(X0, 114, 800, 66, ids.map((id) => ({id, label: TABS[id]})), t.st.tab, (id) => { t.st.tab = id; }, 36);
       const [word, col] = K.status(node.id);
       ui.circle(868, 148, 11, col);
-      ui.text(s.status === 'ok' ? (n ? `Работает, едут ${n} ${plural(n, 'грузовик', 'грузовика', 'грузовиков')}` : word) : s.why ? s.why[0].toUpperCase() + s.why.slice(1) : word, 890, 160, 32, col, {weight: 600, max: ui.w - 920});
+      ui.text(s.status === 'ok' ? (n ? `Работает, груз в пути: ${n}` : word) : s.why ? s.why[0].toUpperCase() + s.why.slice(1) : word, 890, 160, 32, col, {weight: 600, max: ui.w - 920});
       ({lines, store, docks, trips})[t.st.tab](ui, node, s);
     },
   };
