@@ -5,7 +5,7 @@
 // dash: red — act now, amber — know it; dark while all is well. And the
 // dust that the engines raise from the ground of the moon.
 import * as THREE from 'three';
-import {facing, EYE} from '../ship.mjs';
+import {facing} from '../ship.mjs';
 import {MODE, MOON_C} from '../game/frames.mjs';
 import {add, sub, dot, norm, mad, cross, dist, clamp, qrot} from '../game/math.mjs';
 import {SUN_DIR} from '../planet.mjs';
@@ -50,15 +50,22 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
       void main() {
         #include <logdepthbuf_fragment>
         vec3 p = normalize(vP);
-        float a = acos(clamp(dot(p, uDir), -1.0, 1.0));
-        // A cell pattern that is lit in a ring running away from the hit.
-        vec2 q = vec2(atan(p.x, -p.z) * 9.0, p.y * 11.0); q.x += mod(floor(q.y), 2.0) * 0.5;
-        vec2 f = abs(fract(q) - 0.5); float cell = smoothstep(0.36, 0.5, max(f.x, f.y));
-        float age = 1.0 - uK;
-        float ring = exp(-pow((a - age * 1.7) * 3.6, 2.0)), core = exp(-a * a * 5.0) * uK;
-        float k = (ring * 0.55 + core) * uK * (0.25 + 0.75 * cell);
-        if (k < 0.004) discard;
-        gl_FragColor = vec4(vec3(0.32, 0.74, 1.0) * k * 1.5, 1.0);
+        float c = dot(p, uDir);
+        if (c < 0.42) discard;
+        // Six-sided cells on the plane that touches the shell where it was struck.
+        vec3 T = normalize(abs(uDir.y) < 0.9 ? cross(vec3(0.0, 1.0, 0.0), uDir) : cross(vec3(1.0, 0.0, 0.0), uDir));
+        vec2 q = vec2(dot(p, T), dot(p, cross(uDir, T))) / c * 9.0;
+        vec2 r = vec2(1.0, 1.7320508), h = r * 0.5, a1 = mod(q, r) - h, b1 = mod(q - h, r) - h;
+        vec2 v = dot(a1, a1) < dot(b1, b1) ? a1 : b1, id = floor((q - v) * 4.0 + 0.5);
+        float d = 0.5 - max(dot(abs(v), h), abs(v.x));
+        float w = fwidth(d), line = 1.0 - smoothstep(0.008, 0.03 + w, d);
+        float a = acos(min(c, 1.0)), rnd = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5);
+        // Bright where it was struck, a thin ring runs away over the cells.
+        float ring = exp(-pow((a - (1.0 - uK) * 0.9) * 7.0, 2.0));
+        float k = line * (0.62 * exp(-a * a * 13.0) + 0.24 * ring) + (0.2 * rnd + 0.06) * exp(-a * a * 26.0);
+        k *= uK * uK * smoothstep(0.42, 0.6, c);
+        if (k < 0.003) discard;
+        gl_FragColor = vec4(vec3(0.3, 0.74, 1.0) * k, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
   }));
@@ -117,15 +124,29 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
   function dust(dt) {
     const S = game.ship;
     if (S.mode !== MODE.flight || S.clear > 24 || dist(S.pos, MOON_C) > 340_000) { owed = 0; return; }
-    const up = norm(sub(S.pos, MOON_C)), pad = S.over >= 0, k = (1 - S.clear / 24) ** 1.4 * (0.4 + 0.6 * Math.max(0, g.flight[1])) * (pad ? 0.35 : 1);
-    owed += dt * 70 * k;
+    const up = norm(sub(S.pos, MOON_C)), pad = S.over >= 0, k = (1 - S.clear / 24) ** 1.2 * clamp(0.55 + S.acc[1] / 30, 0.4, 1) * (pad ? 0.35 : 1);
+    owed += dt * 90 * k;
     const Pw = impacts.particles, foot = mad(S.pos, up, -(S.clear + 3.4)), x = norm(cross(qrot(S.q, [0, 0, -1]), up)), y = cross(up, x);
     const L = (0.12 + Math.max(0, dot(SUN, up))) * Math.min(1.2, view.sun.intensity / 3.2);
     while (owed >= 1) {
       owed -= 1;
-      const a = rnd(0, 6.283), r = rnd(3, 8), out = add(x.map((v) => v * Math.cos(a)), y.map((v) => v * Math.sin(a)));
-      Pw.P.puff(g.t, Pw.at(mad(foot, out, r)), mad(out.map((v) => v * rnd(5, 15) * (0.5 + 0.5 * k)), up, rnd(0.4, 2)),
-        {life: rnd(1.2, 2.8), size: rnd(0.6, 1.2), grow: 5, color: [0.62 * L, 0.6 * L, 0.57 * L], a: 0.34, acc: up.map((v) => -v * 0.9), drag: 0.8});
+      // No air to stop it: a low sheet that runs out on all sides, faster than it falls.
+      const a = rnd(0, 6.283), out = add(x.map((v) => v * Math.cos(a)), y.map((v) => v * Math.sin(a))), v = rnd(12, 34) * (0.45 + 0.55 * k);
+      Pw.P.puff(g.t, Pw.at(mad(foot, out, rnd(3, 8))), mad(out.map((q) => q * v), up, v * rnd(0.04, 0.16) + 0.5),
+        {life: rnd(1.3, 2.6), size: rnd(0.8, 1.6), grow: 5, color: [0.62 * L, 0.6 * L, 0.57 * L], a: 0.3, acc: up.map((q) => -q * 1.62), drag: 0.12});
+    }
+  }
+
+  /** The gear meets the ground of the moon: a ring of dust runs out from under the ship. */
+  function touch(sink) {
+    const S = game.ship;
+    if (dist(S.pos, MOON_C) > 340_000) return;
+    const up = norm(sub(S.pos, MOON_C)), Pw = impacts.particles, foot = mad(S.pos, up, -3.3), x = norm(cross(qrot(S.q, [0, 0, -1]), up)), y = cross(up, x);
+    const L = (0.12 + Math.max(0, dot(SUN, up))) * Math.min(1.2, view.sun.intensity / 3.2), k = clamp(sink / 3, 0.3, 1) * (S.over >= 0 ? 0.5 : 1);
+    for (let i = 0; i < 44 * k; i++) {
+      const a = rnd(0, 6.283), out = add(x.map((v) => v * Math.cos(a)), y.map((v) => v * Math.sin(a)));
+      Pw.P.puff(g.t, Pw.at(mad(foot, out, rnd(2.5, 5))), mad(out.map((v) => v * rnd(6, 18) * (0.6 + 0.4 * k)), up, rnd(0.8, 2.6)),
+        {life: rnd(1.4, 3), size: rnd(0.6, 1.2), grow: 5, color: [0.62 * L, 0.6 * L, 0.57 * L], a: 0.3, acc: up.map((v) => -v * 1.62), drag: 0.15});
     }
   }
 
@@ -139,7 +160,7 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
     const A = C.alerts, awake = C.boot >= 1 && game.ship.powerOn, beat = 0.5 + 0.5 * Math.sin(g.t * 9);
     const amber = awake && A.list.some((x) => x.level === 1);
     const test = C.boot > 0.3 && C.boot < 0.7 ? 1 : 0; // the start lights both for a moment
-    light(bars[0], Math.max(test, awake && A.red ? 0.35 + 0.65 * beat : 0)); light(bars[1], Math.max(test, amber ? 0.7 : 0));
+    light(bars[0], Math.max(test, awake && A.red ? 0.35 + 0.65 * beat : awake && A.standing ? 0.6 : 0)); light(bars[1], Math.max(test, amber ? 0.7 : 0));
     warmth += ((awake && A.red ? 1 : 0) - warmth) * Math.min(1, dt * 5);
     const lamp = view.ship.lights?.cockpit;
     if (lamp) {
@@ -148,6 +169,5 @@ export function createHarm({game, view, work, C, screens, controls, impacts}) {
       lamp.intensity = base * on * (C.flicker * 0.7 + 0.3);
     }
   }
-  void EYE;
-  return {step, draw, fault, struck, shell, P, bars};
+  return {step, draw, touch, fault, struck, shell, P, bars};
 }

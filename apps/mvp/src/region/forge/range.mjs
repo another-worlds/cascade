@@ -5,14 +5,14 @@
 // ring runs along the thing for ten seconds and the wall shows what was
 // measured against the factory's numbers.
 import * as THREE from 'three';
-import {Kit, P, ring, pull, circle, cyl, solid, lit, plate, once, FONT} from './kit.mjs';
+import {Kit, P, ring, pull, circle, cyl, solid, lit, plate, once, low, FONT} from './kit.mjs';
 import {wholeOf} from './parts.mjs';
 
 const PI = Math.PI;
 /** The middle of the target's face in front of its paint. */
 const FACE = [68.343, 1.4, -58.2];
 const MON = {p: [40.52, 1.3, -58.98], eye: [39.35, 1.66, -58.3], w: 0.8, h: 0.5};
-const TOP = 0.95, CRADLE = [56, TOP + 0.2, -53.42], BOARD = {p: [56, 1.86, -53.82], w: 2.1, h: 1.02};
+const TOP = 0.95, CRADLE = [56, TOP + 0.2, -53.42], BOARD = {p: [56, 1.745, -53.82], w: 2.36, h: 0.9};
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k);
 export const num = (v, dec = 0) => (Math.round(v * 10 ** dec) / 10 ** dec).toFixed(dec).replace('.', ',').replace('-', '−');
 
@@ -122,7 +122,7 @@ export function createRange(R) {
     for (const s of [-1, 1]) k.box([x + s * 0.7 - 0.05, TOP - 0.02, z - 0.045], [x + s * 0.7 + 0.05, y - h + 0.01, z - 0.02], P.slate, 0.005);
     root.add(k.mesh());
   }
-  const board = plate(BOARD.w, BOARD.h, 1680, 816);
+  const board = plate(BOARD.w, BOARD.h, 1888, 720);
   board.mesh.position.set(...BOARD.p); root.add(board.mesh);
   const eye = mesh(once('fr:ring', () => {
     const k = new Kit();
@@ -135,7 +135,7 @@ export function createRange(R) {
   const thing = mesh(eye.geometry); thing.visible = false;
   let run = 0;
   function rowsOf(s) { return (s.done ? s.rows : s.card?.rows) ?? []; }
-  const better = (r) => { const m = r.measured ?? r.value; if (r.best === 'low' || r.best === -1) return m < r.factory * 0.985 ? 1 : m > r.factory * 1.015 ? -1 : 0; return m > r.factory * 1.015 ? 1 : m < r.factory * 0.985 ? -1 : 0; };
+  const better = (r) => { const m = r.measured ?? r.value; if (r.best === 'less') return m < r.factory * 0.985 ? 1 : m > r.factory * 1.015 ? -1 : 0; return m > r.factory * 1.015 ? 1 : m < r.factory * 0.985 ? -1 : 0; };
   function drawBoard(s, t) {
     const left = s && !s.done ? Math.max(0, Math.ceil(s.t1 - t)) : 0, k = s ? clamp((t - s.t0) / Math.max(0.1, s.t1 - s.t0)) : 0;
     const rows = s ? rowsOf(s).slice(0, 7) : [], open = s ? (s.done ? rows.length : Math.floor(k * (rows.length + 0.4))) : 0;
@@ -143,20 +143,20 @@ export function createRange(R) {
       c.fillStyle = '#071218'; c.fillRect(0, 0, w, h); c.fillStyle = '#10303c'; c.fillRect(0, 0, w, 112); c.fillStyle = '#e8752a'; c.fillRect(0, 112, w, 6);
       if (!s) {
         text(c, 'Стенд проверки', 44, 80, 66, '#eaf6ff');
-        text(c, 'Поставьте оружие или модуль.', 44, 300, 78, '#eaf6ff'); text(c, 'Десять секунд — и здесь будут', 44, 410, 70, '#8fb3c2'); text(c, 'измеренные числа против заводских.', 44, 500, 70, '#8fb3c2');
+        text(c, 'Поставьте оружие или модуль.', 44, 290, 88, '#eaf6ff'); text(c, 'Десять секунд — и здесь будут', 44, 410, 76, '#8fb3c2'); text(c, 'измеренные числа против заводских.', 44, 510, 76, '#8fb3c2');
         return;
       }
-      text(c, s.name, 44, 80, 66, '#eaf6ff', {max: 1050}); text(c, s.done ? 'измерено' : `прогон · ${left} с`, w - 44, 80, 60, s.done ? '#5fe08a' : '#ffb53d', {align: 'right'});
-      const H = Math.min(96, (h - 196) / Math.max(1, rows.length)), y0 = 176;
-      text(c, 'завод', 1080, y0, 46, '#6f93a2', {align: 'right'}); text(c, 'замер', 1420, y0, 46, '#6f93a2', {align: 'right'});
+      text(c, s.name, 44, 80, 66, '#eaf6ff', {max: 1240}); text(c, s.done ? 'измерено' : `прогон · ${left} с`, w - 44, 80, 60, s.done ? '#5fe08a' : '#ffb53d', {align: 'right'});
+      const H = Math.min(96, (h - 194) / Math.max(1, rows.length)), y0 = 172, A = 1230, B = 1610;
+      text(c, 'завод', A, y0, 46, '#6f93a2', {align: 'right'}); text(c, 'замер', B, y0, 46, '#6f93a2', {align: 'right'});
       rows.forEach((r, i) => {
         const y = y0 + 16 + H * i, base = y + H * 0.68;
         if (i % 2 === 0) { c.fillStyle = '#0b1b23'; c.fillRect(24, y, w - 48, H); }
-        text(c, r.name, 44, base, 54, '#cfe3ec', {w: 600, max: 760});
-        text(c, num(r.factory, r.dec ?? 0), 1080, base, 58, '#8fb3c2', {align: 'right'});
+        text(c, r.name, 44, base, 54, '#cfe3ec', {w: 600, max: 900});
+        text(c, num(r.factory, r.dec ?? 0), A, base, 58, '#8fb3c2', {align: 'right'});
         const seen = i < open, b = better(r);
-        text(c, seen ? num(s.done ? r.measured ?? r.value : r.value, r.dec ?? 0) : '· · ·', 1420, base, 64, !seen ? '#3f6170' : b > 0 ? '#5fe08a' : b < 0 ? '#ffb53d' : '#eaf6ff', {align: 'right'});
-        text(c, r.unit ?? '', 1446, base, 46, '#6f93a2', {max: 200});
+        text(c, seen ? num(s.done ? r.measured ?? r.value : r.value, r.dec ?? 0) : '· · ·', B, base, 64, !seen ? '#3f6170' : b > 0 ? '#5fe08a' : b < 0 ? '#ffb53d' : '#eaf6ff', {align: 'right'});
+        text(c, r.unit ?? '', B + 26, base, 46, '#6f93a2', {max: 220});
       });
     });
   }
@@ -223,8 +223,8 @@ export function createRange(R) {
     if (!look) return null;
     if (look.what === 'clean') { const r = st().range; return r?.shots?.length ? ['E — чистая мишень', ''] : null; }
     const s = st().stand;
-    if (!s) { const c = pick(); return c ? [`E — поставить на стенд: ${(c.name ?? 'оружие').toLowerCase()}`, 'прогон десять секунд'] : ['Стенд проверки', 'возьмите оружие или модуль в руку']; }
-    return s.done ? [`E — снять: ${s.name.toLowerCase()}`, ''] : ['Идёт прогон', `ещё ${Math.max(0, Math.ceil(s.t1 - now()))} с`];
+    if (!s) { const c = pick(); return c ? [`E — поставить на стенд: ${low(c.name ?? 'Оружие')}`, 'прогон десять секунд'] : ['Стенд проверки', 'возьмите оружие или модуль в руку']; }
+    return s.done ? [`E — снять: ${low(s.name)}`, ''] : ['Идёт прогон', `ещё ${Math.max(0, Math.ceil(s.t1 - now()))} с`];
   }
   function fact(f) {
     if (f.kind === 'range_hit') {

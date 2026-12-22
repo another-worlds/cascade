@@ -295,7 +295,8 @@ fn the_player_buys_loads_and_sells_crates() {
         json!({"kind": "net_buy", "good": "food", "units": 2}),
     );
     assert_eq!(r["yard"], 2, "{r}");
-    run(&mut w, 15.0, 0.1, |_| {});
+    // Five seconds for the first crate to come out, four for each.
+    run(&mut w, 18.0, 0.1, |_| {});
     let i = w.fleet_index("v_truck2").unwrap();
     assert_eq!(w.fleet_cells(i).iter().flatten().count(), 3);
     let lies = w

@@ -11,6 +11,7 @@ const UP = 0.074;
 export function hostel(B, P) {
   const D = P.decor.find((d) => d.kind === 'building'), R = Object.fromEntries(P.rooms.map((r) => [r.id, r])), S = Object.fromEntries(P.spots.map((s) => [s.id, s]));
   const opens = D.opens;
+  B.steps = {bunks: 'wood', common: 'stone'}; B.rugs = [[-6.0, -1.02, -0.8, 0.33, 'carpet'], [1.25, 3.35, 2.55, 4.15, 'carpet']];
   B.sky = [0.30, 0.31, 0.33]; B.low = [0.16, 0.155, 0.15];
   B.haze = [0.16, 0.105, 0.06, 0.010];
 
@@ -172,7 +173,7 @@ function common(B, P, S, R) {
   B.box('dark', [2.3, 0.9055, -5.02], [2.95, 0.907, -4.68], {cut: 0}); B.box('steel', [2.33, 0.86, -4.99], [2.92, 0.9072, -4.71], {cut: 0});
   B.pipe('steel', [[2.62, 0.9, -5.07], [2.62, 1.17, -5.07], [2.62, 1.17, -4.9], [2.62, 1.1, -4.88]], 0.012, {n: 9, bend: 0.05});
   B.box('black', [4.9, 0.905, -5.05], [5.5, 0.914, -4.65], {cut: 0.004}); for (const x of [5.05, 5.35]) { B.at([x, 0.9145, -4.85], 0, () => B.lathe(x < 5.1 ? ['heat', {glow: 0.7}] : 'graphite', [0, 0, 0], [[0.085, 0], [0.09, 0.001], [0.001, 0.0012]], {n: 20, two: true})); }
-  kettle(B, [5.06, 0.917, -4.86]);
+  kettle(B, [5.06, 0.917, -4.86]); B.steam([5.18, 1.05, -4.93], {h: 0.5, r: 0.17, n: 10, k: 0.13});
   B.at([5.36, 0.916, -4.85], 0, () => { B.lathe('graphite', [0, 0, 0], [[0.001, 0.002], [0.1, 0.002], [0.115, 0.02], [0.118, 0.12], [0.112, 0.12], [0.108, 0.02], [0.001, 0.014]], {n: 20}); B.sweep('graphite', [[0.115, 0.1, 0], [0.2, 0.115, 0.02], [0.28, 0.12, 0.04]], 0.01, {n: 7}); });
   for (const [x, m, y] of [[3.3, 'white', 0], [3.42, ['orange', {tint: 0.9}], 40], [3.36, 'teal', 200]]) mug(B, [x, 0.906, -4.95 + (y ? 0.09 : 0)], m, y);
   B.box(['wood', {tint: 1.1}], [3.9, 0.906, -5.0], [4.35, 0.926, -4.72], {cut: 0.004}); B.cushion(['cloth', {color: [.45, .26, .10]}], [4.08, 0.965, -4.87], [0.26, 0.09, 0.12], 8, {p: 3, n: 14, rows: 7}); B.box('steel', [4.25, 0.927, -4.95], [4.27, 0.93, -4.75], {cut: 0});
@@ -224,7 +225,8 @@ function bigPlant(B) { plant(B, [6.62, UP, 4.18], {h: 1.45, n: 22, r: 0.2, pot: 
 function outside(B, D, P, S) {
   const [x0, , z0] = D.min, [x1, y1, z1] = D.max;
   // A foot in shadow, corner posts, a cornice: the box stands on something and ends in something.
-  B.box('dark', [x0 - 0.06, 0, z0 - 0.06], [x1 + 0.06, 0.12, z1 + 0.06], {cut: 0.02, grid: 2});
+  // (A frame round the walls: a whole box would lie over the floor of the rooms.)
+  const q0 = S.front_door.pos[0]; for (const [a, b] of [[[x0 - 0.06, 0, z0 - 0.06], [x1 + 0.06, 0.12, z0 + 0.02]], [[x0 - 0.06, 0, z1 - 0.02], [q0 - 0.6, 0.12, z1 + 0.06]], [[q0 + 0.6, 0, z1 - 0.02], [x1 + 0.06, 0.12, z1 + 0.06]], [[x0 - 0.06, 0, z0], [x0 + 0.02, 0.12, z1]], [[x1 - 0.02, 0, z0], [x1 + 0.06, 0.12, z1]]]) B.box('dark', a, b, {cut: 0.02, grid: 2});
   for (const x of [x0, x1]) for (const z of [z0, z1]) B.box('wall', [x - 0.12, 0, z - 0.12], [x + 0.12, y1 + 0.12, z + 0.12], {cut: 0.05, grid: 1});
   B.box('dark', [x0 - 0.16, y1, z0 - 0.16], [x1 + 0.16, y1 + 0.1, z0 + 0.22], {cut: 0.03, grid: 1.5}); B.box('dark', [x0 - 0.16, y1, z1 - 0.22], [x1 + 0.16, y1 + 0.1, z1 + 0.16], {cut: 0.03, grid: 1.5});
   B.box('dark', [x0 - 0.16, y1, z0 + 0.22], [x0 + 0.22, y1 + 0.1, z1 - 0.22], {cut: 0.03, grid: 1.5}); B.box('dark', [x1 - 0.22, y1, z0 + 0.22], [x1 + 0.16, y1 + 0.1, z1 - 0.22], {cut: 0.03, grid: 1.5});

@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import {EXTENT} from './relief.mjs';
 import {PW, PH} from '../style.mjs';
 
-/** The mesh of the ground, m; its picture, px across; heights are shown HIGH times; the focus of the view, canvas units. */
-const STEP = 80, TEX = 2048, HIGH = 4.2, FOCUS = 1500;
+/** The mesh of the ground, m; its picture, px across; heights are shown HIGH times (the buildings' TALL); the focus of the view, canvas units. */
+const STEP = 80, TEX = 2048, HIGH = 5.2, TALL = 3.4, FOCUS = 1500;
 const W = EXTENT.x1 - EXTENT.x0, H = EXTENT.z1 - EXTENT.z0, NX = W / STEP + 1, NZ = H / STEP + 1;
 
 const VIEW = /* glsl */`
@@ -35,7 +35,7 @@ export function createVolume({band, relief, rect, boxes = []}) {
     uGlass: {value: new THREE.Vector4(band.size[0], band.size[1], band.size[2], 0)}, uRect: {value: new THREE.Vector4(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h)}, uOn: {value: 1}, uMap: {value: null},
   };
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
-  let tex = new THREE.CanvasTexture(canvas), painted = '', filled = false;
+  let tex = new THREE.CanvasTexture(canvas), painted = 0, filled = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   uniforms.uMap.value = tex;
 
@@ -56,10 +56,13 @@ export function createVolume({band, relief, rect, boxes = []}) {
   for (let z = 0, i = 0; z < NZ - 1; z++) for (let x = 0; x < NX - 1; x++, i += 6) { const a = z * NX + x; idx.set([a, a + NX, a + 1, a + 1, a + NX, a + NX + 1], i); }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const ground = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    uniforms, vertexShader: `${VIEW} varying vec2 vU; void main() { vU = uv; gl_Position = onGlass(position); }`,
-    fragmentShader: /* glsl */`uniform sampler2D uMap; varying vec2 vU; ${CUT}
-      void main() { cut(); vec2 e = min(vU, 1.0 - vU) * vec2(${W}.0, ${H}.0);
-        gl_FragColor = vec4(mist(texture2D(uMap, vU).rgb), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
+    uniforms, vertexShader: `${VIEW} varying vec2 vU, vP; void main() { vU = uv; vP = position.xz / 1000.0; gl_Position = onGlass(position); }`,
+    // The painted relief and a thin grid of one kilometre: the model's scale.
+    fragmentShader: /* glsl */`uniform sampler2D uMap; varying vec2 vU, vP; ${CUT}
+      void main() { cut(); vec2 e = min(vU, 1.0 - vU) * vec2(${W}.0, ${H}.0), q = abs(fract(vP - 0.5) - 0.5) / fwidth(vP);
+        float grid = 1.0 - smoothstep(0.4, 1.4, min(q.x, q.y));
+        vec3 t = texture2D(uMap, vU).rgb; t *= 0.80 * pow(max(dot(t, vec3(0.2126, 0.7152, 0.0722)), 0.004) / 0.09, 0.45); // more light and shade than on the flat map
+        gl_FragColor = vec4(mist(t + vec3(0.024, 0.105, 0.138) * grid), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
         #include <colorspace_fragment>
         gl_FragDepth = clamp(vD, 0.0, 0.999); }`,
     transparent: true, depthWrite: true, side: THREE.DoubleSide,
@@ -75,9 +78,10 @@ export function createVolume({band, relief, rect, boxes = []}) {
     vertexShader: `${VIEW} attribute vec4 aAt, aSize; varying vec2 vU; varying float vL, vB;
       void main() { float c = cos(aAt.w), s = sin(aAt.w); vec2 q = position.xz * aSize.xz; vU = uv; vB = position.y;
         vec2 n = vec2(normal.x * c - normal.z * s, normal.x * s + normal.z * c); vL = normal.y > 0.5 ? 1.0 : 0.46 + 0.26 * dot(n, vec2(-0.7, 0.7));
-        gl_Position = onGlass(vec3(aAt.x + q.x * c - q.y * s, aAt.y + position.y * aSize.y - 2.0, aAt.z + q.x * s + q.y * c)); }`,
+        gl_Position = onGlass(vec3(aAt.x + q.x * c - q.y * s, aAt.y + position.y * aSize.y * ${(TALL / HIGH).toFixed(3)} - 1.0, aAt.z + q.x * s + q.y * c)); }`,
     fragmentShader: /* glsl */`varying vec2 vU; varying float vL, vB; ${CUT}
-      void main() { cut(); vec2 e = min(vU, 1.0 - vU) / max(fwidth(vU), vec2(1e-4)); float line = 1.0 - smoothstep(0.6, 1.7, min(e.x, e.y));
+      // Light edges, but not on a wall a few pixels wide: from afar a town would be nothing but lines.
+      void main() { cut(); vec2 f = max(fwidth(vU), vec2(1e-4)), e = min(vU, 1.0 - vU) / f; float line = (1.0 - smoothstep(0.6, 1.7, min(e.x, e.y))) * smoothstep(5.0, 18.0, 1.0 / max(f.x, f.y));
         gl_FragColor = vec4(mist(vec3(0.075, 0.235, 0.300) * vL * (0.55 + 0.45 * vB) + vec3(0.10, 0.42, 0.54) * line * 0.8), uOn);
         #include <colorspace_fragment>
         gl_FragDepth = clamp(vD - 0.0004, 0.0, 0.999); }`,
@@ -105,17 +109,18 @@ export function createVolume({band, relief, rect, boxes = []}) {
   /** The ground's middle height round a point: it moves softly under the camera. */
   function middle(x, z) { let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) s += height(x + i * 260, z + j * 260); return s / 25; }
 
-  const cam = {yaw: -0.42, pitch: 0.66}, now = {cx: 0, cz: 0, k: 0.1, h0: 0, cy: 1, sy: 0, cp: 0, sp: 1, high: 0, mx: 0, my: 0};
+  const cam = {yaw: 0.6, pitch: 0.8}, now = {cx: 0, cz: 0, k: 0.1, h0: 0, cy: 1, sy: 0, cp: 0, sp: 1, high: 0, mx: 0, my: 0};
   return {
     group, cam,
     /** Can it be shown: are the heights there? */
     get ready() { return fill(); },
-    /** The camera of this drawing: the flat map's own, and how far it leans, 0…1. */
+    /** The camera for `px` and `inv`: the flat map's own, and how far it leans, 0…1. The meshes take it with `commit`. */
     aim(cx, cz, k, tilt) {
       const e = tilt * tilt * (3 - 2 * tilt), yaw = cam.yaw * e, pitch = Math.PI / 2 + (cam.pitch - Math.PI / 2) * e;
       Object.assign(now, {cx, cz, k, h0: middle(cx, cz), cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), high: HIGH * e, mx: rect.x + rect.w / 2, my: rect.y + rect.h * (0.5 + 0.05 * e)});
-      uniforms.uAt.value.set(cx, now.h0, cz, k); uniforms.uTurn.value.set(now.cy, now.sy, now.cp, now.sp); uniforms.uMid.value.set(now.mx, now.my, FOCUS); uniforms.uHigh.value = now.high;
     },
+    /** The meshes stand as the camera does now: called with each drawing of the canvas, so the two never part. */
+    commit() { uniforms.uAt.value.set(now.cx, now.h0, now.cz, now.k); uniforms.uTurn.value.set(now.cy, now.sy, now.cp, now.sp); uniforms.uMid.value.set(now.mx, now.my, FOCUS); uniforms.uHigh.value = now.high; },
     /** A district point → canvas units, `up` metres over the ground. */
     px(x, z, up = 0) {
       const dx = x - now.cx, dz = z - now.cz, y = (height(x, z) + up - now.h0) * now.high, a = dx * now.cy + dz * now.sy, b = dz * now.cy - dx * now.sy;
@@ -132,17 +137,17 @@ export function createVolume({band, relief, rect, boxes = []}) {
     /** The turn of the view, for the compass. */
     get yaw() { return Math.atan2(now.sy, now.cy); },
     turn(dx, dy) { cam.yaw += dx; cam.pitch = Math.max(0.40, Math.min(1.25, cam.pitch + dy)); },
-    /** The ground's picture, painted again when the relief got better. */
+    /** The ground's picture, painted again when the relief got better; true when it was. */
     paint() {
-      const key = String(relief.version);
-      if (key === painted) return;
-      painted = key;
+      if (relief.version === painted) return false;
+      painted = relief.version;
       if (canvas.width !== TEX) { canvas.width = TEX; canvas.height = Math.round(TEX * H / W); tex.dispose(); tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; uniforms.uMap.value = tex; }
       const c = canvas.getContext('2d'), k = TEX / W;
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0a171e'; c.fillRect(0, 0, canvas.width, canvas.height);
       c.setTransform(k, 0, 0, k, -EXTENT.x0 * k, -EXTENT.z0 * k);
       relief.draw(c, k);
       tex.needsUpdate = true;
+      return true;
     },
     show(on) { group.visible = on > 0.01; uniforms.uOn.value = on; },
   };

@@ -41,7 +41,7 @@ export function mockState(data, real, t, o = {}) {
     moved: {pereval: {d: 12, why: 'выгодная сделка с узлом', t: t - 30}, rust: {d: -40, why: 'отбитый грузовик', t: t - 60}},
     crimes: o.law === 'report' ? [] : [crime('theft', 'Кража', 'pereval', 1300, 'hub', 'Штефан Борн', 60, 'paid'), crime('hijack', 'Угон машины', 'garrison', 210, 'garrison', 'дрон гарнизона', 120, 'open'), crime('trespass', 'Проход в закрытую зону', 'garrison', 1060, 'garrison', 'камера ворот', 60, 'late')],
     patrol: wanted ? {state: 'call', eta_s: 95, dist: 1400, sees: false, left_s: 0, cars: ['v_apc1']} : null,
-    report: o.law === 'report' ? {deed: 'Порча чужого имущества', witness: 'Марта Кольцова', kind: 'damage', place: 'hub', left_s: 9, total_s: 20, price: 60} : null,
+    report: o.law === 'report' ? {deed: 'd1', witness: 'Марта Кольцова', id: 'hub_clerk', kind: 'npc', place: 'hub', spot: 'hub_clerk', pos: [0, 60_000_000, 0], left_s: 9, total_s: 20, price: 60, talk: true, link: true, others: 0} : null,
   };
   const prison = held ? {...(real.prison ?? {}), held: true, sentence_s: 480, left_s: 312, merits: 2, place_now: 'Забой, участок 3'} : real.prison;
 

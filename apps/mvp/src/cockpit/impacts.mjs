@@ -157,7 +157,6 @@ export function createImpacts({core, game, view, work}) {
   const v3 = new THREE.Vector3();
   const broken = new Map(); // id → {s, panel}
   let lastEye = game.eyeWorld().slice();
-  const panelMat = new THREE.MeshStandardMaterial({color: 0x0b0d0f, roughness: 0.25, metalness: 0.1});
   function lampAt(at) {
     let best = null;
     for (const kind of ['point', 'spot']) view.lamps.sources[kind].forEach((s, i) => {
@@ -364,7 +363,6 @@ export function createImpacts({core, game, view, work}) {
     const r = JSON.parse(core.act(JSON.stringify({kind: 'marks_info', actor_pos: game.eyeWorld()})));
     for (const m of r.marks ?? []) { seen.add(m.n); if (m.frame === 'ship') onShip.add(m, m.pos, m.normal); else keep({...m, at: m.pos}, null); }
   } catch { /* an old core without marks */ }
-  void panelMat;
   const api = {S, fresh: [], shot, step, draw, burst, flash, particles, drones, marks, broken};
   W.impacts = api;
   return api;

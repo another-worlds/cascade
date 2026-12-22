@@ -6,26 +6,29 @@
 //           fastened, the lamps, the weapon in the hands (story: own_made)
 //   range   walks to the range next door, three hits (story: own_tested)
 //   stand   the weapon on the stand, its measured numbers
-//   module  a module by the arm for the fee, worn in the suit
+//   module  a module by the arm for the fee, worn in the suit; the carbine on
+//           the bench again, its barrel off, another one from the shelf
+//   fit     a ready module onto the own rover and off again
 //   truck   a wounded truck: tester, power, hatch, the unit, the test run
+//   garage  the customer's rover: a patch, then the whole unit; the pay
 //
 // Checks: the core's money sum stays 0, every accepted action was within its
 // reach (BODY-2), the story's keys come, no error on the page.
 //
-// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--shots=0] [--only=bench,range,stand,module,truck]
+// Usage: node apps/mvp/tools/route-forge.mjs BUILD_DIR OUT_DIR [--node] [--shots=0] [--only=bench,range,stand,module,fit,truck,garage]
+// --node: the page in Node without a browser (node-page.mjs), no pictures.
 // Writes OUT_DIR/*.png (1920 × 1080) and OUT_DIR/route-forge.json.
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, sep, extname, join} from 'node:path';
-import {launchBrowser, rendererOf} from './browser.mjs';
 
 const args = process.argv.slice(2);
 const [build, outDir] = args.filter((a) => !a.startsWith('--'));
 if (!build || !outDir) { console.error('usage: node tools/route-forge.mjs BUILD_DIR OUT_DIR'); process.exit(2); }
 const only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? null;
 const want = (k) => !only || only.includes(k);
-const SHOTS = !args.includes('--shots=0');
+const NODE = args.includes('--node'), SHOTS = !NODE && !args.includes('--shots=0');
 await mkdir(outDir, {recursive: true});
 const root = resolve(build);
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm'};
@@ -36,7 +39,8 @@ const server = createServer(async (req, res) => {
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const browser = await launchBrowser();
+const {launchBrowser, rendererOf} = NODE ? {} : await import('./browser.mjs');
+const browser = NODE ? null : await launchBrowser();
 const report = {started: new Date().toISOString(), steps: [], shots: [], pass: {}, errors: []};
 const t0 = Date.now();
 let page;
@@ -56,6 +60,14 @@ async function shot(name) {
 }
 async function open(jump) {
   await page?.close();
+  if (NODE) {
+    const {openNodePage} = await import('./node-page.mjs');
+    page = await openNodePage(root, '?fixed=1&debug');
+    page.errors.length = 0;
+    await ev(installBot);
+    await ev((j) => { __mvp.debug.jump(j); __mvp.advance(0.5); }, jump);
+    return;
+  }
   page = await browser.newPage({viewport: {width: 1920, height: 1080}});
   await page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
   page.on('pageerror', (e) => report.errors.push(e.message));
@@ -97,6 +109,27 @@ function installBot() {
     },
     phase: () => ({phase: order()?.phase ?? null, parts: order()?.parts.map((p) => `${p.slot}:${p.state}`)}),
     wait: (slot, max = 40) => { const t = g.t; while (g.t - t < max) { const p = order()?.parts.find((x) => x.slot === slot); if (p && !['wait', 'making'].includes(p.state)) return {slot, t: +(g.t - t).toFixed(1)}; M.advance(0.25); } return {failed: `${slot} not made`}; },
+    ready: (phase, max = 60) => { const t = g.t; while (g.t - t < max && order()?.phase !== phase) M.advance(0.25); return order()?.phase === phase ? {t: +(g.t - t).toFixed(1)} : {failed: `not ${phase}: ${JSON.stringify(order())?.slice(0, 200)}`}; },
+    /** Hold E on a point of the bench. */
+    hold: (what, slot, s) => {
+      const p = F.bench.pointOf(what, slot);
+      if (!p) return {failed: `no point ${what} ${slot ?? ''}`};
+      M.lookAt(p); M.advance(0.12);
+      const pr = R.prompt?.();
+      M.input({KeyE: true}); M.advance(s); M.input({KeyE: false}); M.advance(0.3);
+      const last = R.log.at(-1);
+      return {prompt: pr, act: last && `${last.kind} ${last.ok ? 'ok' : last.reason}`, hand: R.st.person?.hand?.name ?? null};
+    },
+    /** Hold E on a vehicle's side: the module on or off. */
+    mount: (what, car) => {
+      const p = F.fit.pointOf(what, car);
+      if (!p) return {failed: `no place on ${car}`};
+      M.lookAt(p); M.advance(0.12);
+      const pr = R.prompt?.(), seen = F.fit.look?.what;
+      M.input({KeyE: true}); M.advance(1.9); M.input({KeyE: false}); M.advance(0.3);
+      const f = st().fitted.map((x) => `${x.name} ${x.target}`), last = R.log.at(-1);
+      return {seen, prompt: pr, act: last && `${last.kind} ${last.ok ? 'ok' : last.reason}`, fitted: f, bonus: st().bonus};
+    },
     advance: (s) => { M.advance(s); return {}; },
     /** Take a part, turn it with the wheel, bring it to the seat with the dot. */
     seat: (slot) => {
@@ -150,6 +183,9 @@ function installBot() {
     rows: () => ({rows: st().stand?.rows?.map((r) => `${r.name}: ${r.factory} → ${r.measured} ${r.unit}`)}),
     /** Press or hold E on a point of a service box until its work is done. */
     box: (id, what, k, hold = 0) => {
+      // Down on the knee first.
+      for (let i = 0; i < 60 && F.repair.knee && F.repair.knee.k < 1; i++) M.advance(0.05);
+      M.advance(0.05);
       const p = F.repair.pointOf(id, what, k);
       if (!p) return {failed: `no box ${id}: ${JSON.stringify([...F.repair.boxes.keys()])}`};
       M.lookAt(p); M.advance(0.12);
@@ -226,6 +262,79 @@ try {
     const t = await bot('off the stand', 'stand');
     report.pass.stand = (r.rows?.length ?? 0) >= 4 && !t.stand;
   }
+  if (want('module')) {
+    await open('forge_make');
+    await bot('the recycler', 'press', 'works_forge', 'r:recycler');
+    await shot('module-page');
+    await bot('order a module', 'press', 'works_forge', 'go');
+    await bot('to the shelf', 'walk', [[67.3, 0, -43], [67.35, 0, -45.6]], {tol: 0.12});
+    await bot('steel', 'use', 'bin', 'metal');
+    await bot('into the machine', 'use', 'hopper');
+    await bot('start the case', 'use', 'start');
+    await bot('the case is made', 'wait', 'case');
+    await bot('to the arm', 'walk', [[67.5, 0, -44.0]], {tol: 0.1});
+    await bot('the arm', 'use', 'arm');
+    await bot('it works', 'advance', 5);
+    await ev(() => { __mvp.lookAt(__mvp.region.forge.bench.pointOf('whole')); __mvp.advance(0.1); });
+    await shot('arm');
+    await bot('assembled', 'ready', 'ready');
+    await bot('take the module', 'use', 'whole');
+    const m = await bot('the module', 'hands');
+    await bot('back to the screen', 'walk', [[67.3, 0, -43], [67.5, 0, -41.4]], {tol: 0.12});
+    await bot('mine', 'press', 'works_forge', 'tab:items');
+    await shot('items');
+    const w = await bot('things', 'eval', '({list: R.st.forge.items.map((x) => [x.id, x.kind, x.name])})');
+    const mod = w.list.find((x) => x[1] === 'module'), gun = w.list.find((x) => x[1] === 'weapon');
+    await bot('put it on', 'press', 'works_forge', `fit:${mod?.[0]}`);
+    const b = await bot('what it changes', 'eval', '({bonus: R.st.forge.bonus, fitted: R.st.forge.fitted.map((x) => [x.name, x.target])})');
+    // The old barrel off, a short one from the shelf.
+    await bot('the weapon on the bench', 'press', 'works_forge', `open:${gun?.[0]}`);
+    await bot('to the cradle', 'walk', [[67.42, 0, -44.95]], {tol: 0.08});
+    await bot('the barrel off', 'hold', 'strip', 'barrel', 1.4);
+    await shot('strip');
+    await bot('to the screen again', 'walk', [[67.5, 0, -41.4]], {tol: 0.12});
+    await shot('service');
+    await bot('a short one', 'press', 'works_forge', 's:barrel:barrel_short');
+    await bot('to the cradle again', 'walk', [[67.42, 0, -44.95]], {tol: 0.08});
+    await bot('the short barrel', 'seat', 'barrel');
+    await shot('short');
+    await bot('check it', 'use', 'whole');
+    await bot('lamps again', 'advance', 0.8);
+    await bot('take it', 'use', 'whole');
+    const h = await bot('the short one in the hands', 'hands');
+    const s = await bot('sums', 'sums');
+    report.pass.module = !!m.hand && b.bonus?.suit?.thirst < 1 && h.gun?.range === 28 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
+  }
+  if (want('fit')) {
+    await open('forge_fit');
+    await bot('at the rover', 'advance', 0.6);
+    const car = (await bot('own rover', 'eval', '({id: R.st.vehicles.find((x) => x.owner === "player")?.id ?? R.vehicles.near(R.eyeDir().eye, 6)[0]?.id})')).id;
+    await shot('fit');
+    const on = await bot('on', 'mount', 'fit', car);
+    await shot('fitted');
+    const off = await bot('off', 'mount', 'off', car);
+    const s = await bot('sums', 'sums');
+    report.pass.fit = on.fitted.length === 1 && on.bonus?.[`car:${car}`]?.vmax > 1.15 && off.fitted.length === 0 && s.far.length === 0;
+  }
+  if (want('garage')) {
+    await open('forge_garage');
+    await bot('at the customer', 'advance', 0.6);
+    const l = await bot('what is broken', 'repairs');
+    const id = l.list.map((x) => x.split(' ')[0]).find((x) => x.endsWith('wheel_rl'));
+    if (!id) throw new Error('no broken wheel near');
+    await shot('garage');
+    await bot('look', 'box', id, 'see');
+    await bot('the patch', 'box', id, 'patch');
+    await bot('twenty seconds', 'advance', 21);
+    const half = await bot('patched', 'car', id.split('/')[0]);
+    await shot('patched');
+    await bot('the whole unit', 'box', id, 'swap');
+    await bot('it runs', 'advance', 2);
+    const c = await bot('the wheel', 'car', id.split('/')[0]);
+    const s = await bot('sums', 'sums');
+    const jobs = await bot('the job', 'eval', '({jobs: R.st.forge.jobs.map((j) => [j.id, j.status])})');
+    report.pass.garage = half.parts?.wheel_rl === 40 && c.parts?.wheel_rl === 100 && jobs.jobs.find((j) => j[0] === 'fix_rover')?.[1] === 'done' && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
+  }
   if (want('truck')) {
     await open('forge_truck');
     await bot('at the truck', 'advance', 0.6);
@@ -261,11 +370,13 @@ try {
     report.pass.truck = c.parts?.wheel_ml === 100 && Math.abs(s.sum) < 1e-6 && s.far.length === 0;
   }
 } catch (e) { failed = e.message; console.error('FAILED', e.message); try { await shot('failed'); } catch { /* the page is gone */ } } finally {
+  if (NODE) report.errors.push(...(page?.errors ?? []));
   report.failed = failed;
   report.ok = !failed && report.errors.length === 0 && Object.values(report.pass).every(Boolean);
   await writeFile(join(outDir, 'route-forge.json'), JSON.stringify(report, null, 1));
   console.log(report.ok ? 'PASS' : 'NOT PASSED', JSON.stringify(report.pass), report.errors.slice(0, 5));
-  await browser.close();
+  await browser?.close();
   server.close();
+  if (NODE) process.exit(report.ok ? 0 : 1);
   if (!report.ok) process.exitCode = 1;
 }

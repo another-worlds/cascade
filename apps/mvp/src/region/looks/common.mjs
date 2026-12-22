@@ -280,8 +280,8 @@ export function sofa(B, p, yaw, w, {mat = ['blanket', {color: [.30, .09, .05]}],
   });
 }
 /** A pressure helmet with a dark visor that looks along +z of the frame. */
-export function helmet(B, p, {mat = 'white', visor = 'black', yaw = 0} = {}) {
-  B.at(p, yaw, () => { B.ball([mat, {rough: 0.2}], [0, 0, 0], [0.15, 0.17, 0.17], {n: 16, rows: 10}); B.ball([visor, {rough: 0.08}], [0, 0, 0.05], [0.115, 0.1, 0.14], {n: 14, rows: 8}); B.tube('dark', [0, -0.17, 0], [0, -0.13, 0], 0.12, {n: 14}); });
+export function helmet(B, p, {mat = 'white', visor = 'black', yaw = 0, n = 16} = {}) {
+  B.at(p, yaw, () => { B.ball([mat, {rough: 0.2}], [0, 0, 0], [0.15, 0.17, 0.17], {n, rows: Math.round(n * 0.62)}); B.ball([visor, {rough: 0.08}], [0, 0, 0.05], [0.115, 0.1, 0.14], {n: n - 2, rows: n >> 1}); B.tube('dark', [0, -0.17, 0], [0, -0.13, 0], 0.12, {n: n - 2}); });
 }
 /** A round stool. */
 export function stool(B, p, {mat = 'orange', leg = 'dark', h = 0.46, floor = 0} = {}) {
@@ -312,14 +312,15 @@ export function rack(B, w, d, h, top, {mat = 'wood', post = 'dark', levels = nul
 
 /** The water post on a wall: a slim dispenser with a niche and a lit spout. Frame of `facing`. */
 export function dispenser(B, {mat = 'white', name = 'ВОДА'} = {}) {
-  B.box(mat, [-0.28, 0.06, 0], [0.28, 0.92, 0.32], {cut: 0.03, grid: 0.4});
+  B.box(mat, [-0.28, 0.06, 0], [0.28, 0.89, 0.32], {cut: 0.03, grid: 0.4});
   B.box('dark', [-0.26, 0, 0.02], [0.26, 0.06, 0.29], {cut: 0});
   B.box(mat, [-0.28, 1.3, 0], [0.28, 1.55, 0.32], {cut: 0.03, grid: 0.4});
-  B.box(mat, [-0.28, 0.9, 0], [0.28, 1.32, 0.09], {cut: 0.0, grid: 0.4});
-  for (const x of [-1, 1]) B.box(mat, [x * 0.28, 0.9, 0], [x * 0.225, 1.32, 0.31], {cut: 0.012});
-  B.box('steel', [-0.22, 0.905, 0.09], [0.22, 0.935, 0.31], {cut: 0.004});
-  B.box('grate', [-0.18, 0.936, 0.12], [0.18, 0.94, 0.29], {cut: 0});
-  B.pipe('steel', [[0, 1.3, 0.16], [0, 1.2, 0.16], [0, 1.17, 0.2]], 0.014, {n: 10});
+  B.box(mat, [-0.28, 0.87, 0], [0.28, 1.32, 0.05], {cut: 0.0, grid: 0.4});
+  for (const x of [-1, 1]) B.box(mat, [x * 0.28, 0.87, 0], [x * 0.225, 1.32, 0.31], {cut: 0.012});
+  // The nozzle and the grate stand where the hands' part pours (hands/taps.mjs: 0.135 from the wall, 1.24 and 0.907 high).
+  B.box('steel', [-0.22, 0.88, 0.05], [0.22, 0.901, 0.31], {cut: 0.004});
+  B.box('grate', [-0.18, 0.902, 0.06], [0.18, 0.907, 0.29], {cut: 0});
+  B.tube('steel', [0, 1.3, 0.135], [0, 1.262, 0.135], 0.022, {n: 14}); B.tube('steel', [0, 1.262, 0.135], [0, 1.24, 0.135], 0.013, {n: 14});
   B.lamp('cold', [-0.19, 1.296, 0.12], [0.19, 1.302, 0.28], {power: 14, cut: 0});
   B.label(name, [0, 1.43, 0.322], [0, 0, 1], 0.4, 0.13, {fg: '#0e5a78', bg: '#e8eef0', glow: 0.25, icon: 'drop'});
   B.box('cyan', [-0.2, 1.335, 0.32], [0.2, 1.342, 0.324], {cut: 0});
@@ -339,7 +340,13 @@ export function terminal(B, t, {mat = 'dark', accent = 'amber', name = t.name} =
     B.box(accent, [-0.64, y - h / 2 - 0.1, -0.052], [0.64, y - h / 2 - 0.085, -0.042], {cut: 0});
     // Below: a shelf for the hands, a slot for cards and one for what it gives.
     B.box('steel', [-0.62, y - h / 2 - 0.2, -0.06], [0.62, y - h / 2 - 0.175, 0.05], {cut: 0.008});
-    B.box('black', [-0.5, fl + 0.3, -0.052], [0.5, fl + 0.68, -0.044], {cut: 0.01}); B.box('graphite', [-0.46, fl + 0.34, -0.05], [0.46, fl + 0.64, -0.036], {cut: 0.02});
+    if (t.kind === 'vend') {
+      // The tray where the core drops what was bought (person.rs, vend_tray: 0.74 below the screen's middle, 0.17 before it).
+      const ty = y - 0.74;
+      B.box('steel', [-0.36, ty - 0.034, -0.07], [0.36, ty - 0.002, 0.31], {cut: 0.008}); B.box('steel', [-0.36, ty - 0.004, 0.295], [0.36, ty + 0.034, 0.31], {cut: 0.004}); for (const k of [-1, 1]) { B.box('steel', [k * 0.345, ty - 0.004, -0.05], [k * 0.36, ty + 0.034, 0.31], {cut: 0.004}); B.tube('dark', [k * 0.3, ty - 0.03, 0.26], [k * 0.3, ty - 0.3, -0.05], 0.014, {n: 7}); }
+      B.box('rubber', [-0.34, ty - 0.002, -0.05], [0.34, ty, 0.293], {cut: 0}); B.box('black', [-0.36, ty, -0.054], [0.36, ty + 0.125, -0.042], {cut: 0.008}); for (let i = 0; i < 9; i++) B.box('rubber', [-0.34 + i * 0.076, ty + 0.002, -0.044], [-0.34 + i * 0.076 + 0.07, ty + 0.118, -0.036], {cut: 0});
+      B.lamp('warm', [-0.32, y - h / 2 - 0.206, 0.0], [0.32, y - h / 2 - 0.2, 0.04], {power: 20, cut: 0}); B.box('dark', [-0.5, fl + 0.18, -0.052], [0.5, fl + 0.34, -0.044], {cut: 0.01}); for (let i = 0; i < 5; i++) B.box('black', [-0.44, fl + 0.2 + i * 0.027, -0.045], [0.44, fl + 0.212 + i * 0.027, -0.04], {cut: 0});
+    } else { B.box('black', [-0.5, fl + 0.3, -0.052], [0.5, fl + 0.68, -0.044], {cut: 0.01}); B.box('graphite', [-0.46, fl + 0.34, -0.05], [0.46, fl + 0.64, -0.036], {cut: 0.02}); }
     // Over it: the name, a hood with a lamp.
     B.box(mat, [-0.74, top - 0.02, back], [0.74, top + 0.05, 0.12], {cut: 0.012});
     B.lamp('cold', [-0.6, top - 0.03, 0.02], [0.6, top - 0.022, 0.09], {power: 30, cut: 0});

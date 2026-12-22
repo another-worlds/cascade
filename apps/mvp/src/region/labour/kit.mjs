@@ -11,6 +11,7 @@ import {createPanel} from '../../ui/panel.mjs';
 import {SHOTS} from '../../audio/shots.mjs';
 import {VOICES} from '../../audio/voices.mjs';
 import {ramp} from '../../audio/engine.mjs';
+import {thingMesh} from '../things.mjs';
 
 // ---------------------------------------------------------------- materials
 
@@ -164,19 +165,8 @@ export function oreGeometry(good, seed) {
     return g;
   });
 }
-const STONES = 4;
-/** A chunk of ore as a thing: its mesh, its lowest point at y = 0. */
-export function chunkMesh({good = 'ore_fe', id = '', g = 9000, kind = 'chunk'} = {}) {
-  const group = new THREE.Group();
-  const m = new THREE.Mesh(oreGeometry(kind === 'crystal' ? 'crystal' : good, seedOf(id) % STONES), oreMat(kind === 'crystal' ? 'crystal' : good));
-  const r = (kind === 'crystal' ? 0.075 : 0.115) * Math.cbrt(Math.max(0.2, g / (kind === 'crystal' ? 2000 : 9000)));
-  m.scale.setScalar(r);
-  m.position.y = r * (kind === 'crystal' ? 0.6 : 0.72);
-  m.castShadow = true; m.receiveShadow = true;
-  group.add(m);
-  group.userData.r = r;
-  return group;
-}
+/** A chunk of ore (or a cluster of crystals) as a thing: the same drawing that lies on the ground and in the hand. */
+export const chunkMesh = (t = {}) => thingMesh(t.kind === 'crystal' || t.good === 'crystal' ? 'crystal' : 'chunk', t);
 
 // ---------------------------------------------------------------- metal that cools
 
