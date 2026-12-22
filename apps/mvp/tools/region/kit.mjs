@@ -56,6 +56,11 @@ export function createGeo(F) {
       return {origin: add(MOON_C, scale(up, R_M + h)), x: add(scale(e, c), scale(s, -n)), y: up, z: add(scale(e, n), scale(s, c))};
     },
   };
+  /** A frame in the settlement's own plane. */
+  geo.planeAt = (x, z, yaw) => {
+    const c = Math.cos(yaw * RAD), n = Math.sin(yaw * RAD), s = F.z;
+    return {origin: add(F.origin, add(scale(F.x, x), scale(F.z, z))), x: add(scale(F.x, c), scale(s, -n)), y: F.y, z: add(scale(F.x, n), scale(s, c))};
+  };
   return geo;
 }
 export const toSys = (F, p) => add(F.origin, add(add(scale(F.x, p[0]), scale(F.y, p[1])), scale(F.z, p[2])));
