@@ -272,5 +272,5 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
     }
   }
   update(0, null);
-  return {update, count: list.length, root};
+  return {update, count: list.length, root, list};
 }
