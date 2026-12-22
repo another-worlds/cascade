@@ -113,7 +113,10 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   const fill = await ev(() => {
     const B = __bot;
     B.walk([{in: 'icework', at: [-36.2, -13.3]}, {in: 'icework', at: [-39.2, -14.6]}, {in: 'icework', at: [-49, -14.6]}, {in: 'icework', at: [-55, -14.5]}, {in: 'icework', at: [-59.2, -13.6]}, {in: 'icework', at: [-59.6, -11]}, {in: 'icework', at: [-58.4, -9.8]}, {in: 'icework', at: [-57.9, -6.6]}, {in: 'icework', at: [-57.9, -1.6]}, {in: 'icework', at: [-20, 4]}, {in: 'icework', at: [9.6, 14]}, {in: 'icework', at: [18.2, 14.4]}, {in: 'icework', at: [20, 26]}], {tol: 0.4});
-    return {l: B.loader('icework', 'dock_1', 240), step: B.step(), crates: B.R.st.vehicles.find((v) => v.id === 'v_truck1')};
+    // On foot the panel of the filler starts it; from the cab it pours by itself.
+    const l = B.step() === 'fill' ? B.loader('icework', 'dock_1', 240) : 0;
+    B.until(() => B.step() === 'back', 120, 'the water is in the truck');
+    return {l, step: B.step(), visor: B.M.visorLines(), cells: B.car('v_truck1').cells};
   });
   check('the filler fills the truck', fill.step === 'back', fill);
   await shot('filled');
@@ -123,7 +126,9 @@ await runBot('story-water', async ({log, check, shot, ev}) => {
   const home = await ev(() => {
     const B = __bot; B.leave();
     B.walk([[-116.2, 578], [-116.6, 588]], {tol: 0.4});
-    return {l: B.loader('settlement', 'dock_2', 240), step: B.step(), stock: B.R.st.net.nodes?.settlement?.stock?.water ?? null};
+    // The loader of the yard takes the council's water by itself.
+    const l = B.until(() => B.step() === 'drink', 120, 'the water is in the tank');
+    return {l, step: B.step(), visor: B.M.visorLines()};
   });
   check('the water is in the tank of the settlement', home.step === 'drink', home);
   await shot('delivered');
