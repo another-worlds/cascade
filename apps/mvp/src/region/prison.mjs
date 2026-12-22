@@ -34,7 +34,9 @@ export function createPrison(R) {
     at(t) { if (t) term = t; return term; },
     /** Is the register's key on the person? */
     chip() { return !!carried(D.hack.chip); },
-    knob: null, hackFrom: -1e9,
+    knob: null,
+    /** Where the eyes go to hold the signal at `k` (0…1) of the band: for the bots. */
+    bandPoint: (t, k) => R.screens.pointAt(t.id, 80 + k * (t.panel.w - 160), t.panel.h * 0.5),
   };
   const W = createWorks(R), G = createGuards(R);
   addScreens(R, P);
