@@ -63,6 +63,8 @@ Object.assign(SHOTS, {
   forgeServo(E, t, o) { const d = out(E, o); tone(E, d, t, 'sawtooth', 320, 540, 0.22, 0.035, 0.03); tone(E, d, t + 0.24, 'sawtooth', 540, 300, 0.2, 0.03, 0.02); },
   /** A bolt meets the steel target: a bright ring with the distance in it. */
   forgeDing(E, t, o) { const d = out(E, o); ping(E, d, t, 1180 + (o.k ?? 0) * 260, 0.34, 1.1); hiss(E, d, t, 'bandpass', 4200, 2000, 1.2, 0.04, 0.4); },
+  /** The pistol: a short dry snap, a charged one lower and longer. */
+  forgePistol(E, t, o) { const d = out(E, o), k = o.k ? 1.7 : 1; hiss(E, d, t, 'bandpass', 3600 / k, 900, 0.8, 0.055 * k, 0.75); tone(E, d, t, 'square', 980 / k, 190, 0.06 * k, 0.16); tone(E, d, t, 'sine', 170, 58, 0.1 * k, 0.6); ping(E, d, t + 0.01, 1900 / k, 0.05, 0.2); },
   /** A tester's probe: the reading comes. */
   forgeProbe(E, t, o) { const d = out(E, o); tone(E, d, t, 'sine', o.bad ? 740 : 988, o.bad ? 520 : 988, 0.16, 0.16); },
   forgeSpark(E, t, o) { const d = out(E, o); hiss(E, d, t, 'highpass', 3000, 5200, 0.7, 0.05, 0.6); hiss(E, d, t + 0.05, 'bandpass', 5200, 2600, 2, 0.03, 0.35); },

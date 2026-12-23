@@ -560,3 +560,98 @@ fn every_start_of_the_debugger_stands() {
     let s = w.region.law.patrol.state.clone();
     assert!(matches!(s.as_str(), "order" | "arrest"), "{s}");
 }
+
+#[test]
+fn a_name_has_its_price_in_the_shops_the_market_and_the_garage() {
+    let mut w = World::new(205);
+    run(&mut w, 0.3);
+    let home = |w: &World| (w.region.net.nodes.iter()).position(|n| n.id == "settlement");
+    let (i, good) = (home(&w).unwrap(), 0);
+    let shop = |w: &World| w.vend_price("settlement", "backpack");
+    let (vend, ask) = (shop(&w), w.region.net.ask(i, good, 0));
+    // A driven off rover: dearer, and nobody lends another one.
+    w.law_rep("kupol", -60, "угон");
+    run(&mut w, 0.3);
+    assert_eq!(shop(&w), (vend as f64 * 1.1).round() as i64);
+    assert!(w.region.net.ask(i, good, 0) > ask);
+    let (_, _, desk) = w.places.terminals_of("garage").remove(0);
+    let car = (w.region.fleet.cars.iter())
+        .find(|c| c.owner == "garage")
+        .unwrap();
+    let rent = json!({"kind": "vehicle_rent", "car": car.id, "actor_pos": desk});
+    let r = act(&mut w, rent.clone());
+    assert_eq!(r["reason"], "вы под подозрением: машину не дадут", "{r}");
+    // A good name takes the trader's part away, but there is no free money.
+    w.law_rep("kupol", 2_000, "дела");
+    run(&mut w, 0.3);
+    assert_eq!(shop(&w), (vend as f64 * 0.85).round() as i64);
+    assert!(w.region.net.ask(i, good, 0) < ask);
+    for n in 0..w.region.net.nodes.len() {
+        for g in 0..w.region.net.goods.len() {
+            assert!(w.region.net.ask(n, g, 0) > w.region.net.bid(n, g, 0));
+        }
+    }
+    let had = w.econ.accounts["player"];
+    let r = act(&mut w, rent);
+    assert_eq!(r["ok"], true, "{r}");
+    let paid = had - w.econ.accounts["player"];
+    let full = w.region.data.vehicles["rover"].rent;
+    assert!(paid < full || full == 0, "{paid} of {full}");
+    assert_eq!(w.econ.accounts.values().sum::<i64>(), 0);
+}
+
+#[test]
+fn a_passing_patrol_knows_who_owes_and_who_is_wanted() {
+    let mut w = World::new(205);
+    let p = eyes(&w, "farm", YARD);
+    stand(&mut w, p);
+    run(&mut w, 0.3);
+    let at = w.region.geo.xz(p);
+    let id = w.squad_spawn("garrison", "apc", 4, [at[0] + 14.0, at[1]], 0.0, false);
+    let k = w.region.squads.group(&id).unwrap();
+    let car = w.region.squads.groups[k].car.unwrap();
+    let eyes_of = w.law_watchers(p);
+    assert!(eyes_of.iter().any(|x| x.kind == "squad"), "they watch too");
+    assert!(!w.law_meets(car), "an honest one is wished a good shift");
+    // One small fine: a word about it, nobody is taken.
+    w.law_record("theft", "kupol", "взят чужой ящик", p, "Бен Ортега", None);
+    assert!(w.law_meets(car));
+    let said = &w.region.law.said;
+    assert!(
+        said.a.contains("30 кр") && said.b.contains("15 минут"),
+        "{said:?}"
+    );
+    assert_eq!(w.region.law.patrol.state, "");
+    // A wanted one is known by the face when the first patrol gave up.
+    w.law_record("car_theft", "kupol", "угнана машина", p, "Бен Ортега", None);
+    w.region.law.patrol = Default::default();
+    assert!(w.law_meets(car));
+    assert_eq!(w.region.law.patrol.state, "call");
+    assert!(
+        !w.region.squads.groups[k].hostile,
+        "nobody fires at a thief"
+    );
+    // The third level: at sight. In cuffs: no more.
+    w.law_record("murder", "garrison", "убит боец", p, "пост", None);
+    run(&mut w, 0.3);
+    assert!(w.region.squads.groups[k].hostile);
+    w.region.law.status = "arrest".into();
+    run(&mut w, 0.3);
+    assert!(!w.region.squads.groups[k].hostile);
+}
+
+#[test]
+fn who_answered_for_it_gets_half_of_the_name_back() {
+    let mut w = World::new(205);
+    let p = eyes(&w, "farm", YARD);
+    stand(&mut w, p);
+    w.law_record("car_theft", "kupol", "угнана машина", p, "Бен Ортега", None);
+    assert_eq!(w.law_rep_of("kupol"), -60);
+    w.region.law.status = "prison".into();
+    w.law_release("served");
+    assert_eq!(w.law_rep_of("kupol"), -30);
+    assert_eq!(
+        (w.region.law.level, w.region.law.status.as_str()),
+        (0, "free")
+    );
+}

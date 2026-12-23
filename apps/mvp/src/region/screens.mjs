@@ -22,6 +22,7 @@ export function createScreens(R) {
     for (const t of b.anchors?.terminals ?? []) {
       if (!REGION_KINDS.has(t.kind) || !t.screen) continue;
       const panel = createPanel({w: SCREEN_PX[0], h: SCREEN_PX[1]});
+      panel.canvas.width = panel.canvas.height = 1; // its real size only while somebody is near (wake, sleep)
       const tex = new THREE.CanvasTexture(panel.canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
@@ -34,7 +35,7 @@ export function createScreens(R) {
       mesh.visible = false;
       mesh.name = `region-screen-${t.id}`;
       b.group.add(mesh);
-      list.push({id: t.id, kind: t.kind, name: t.name, place, pos: t.pos, center: c, n, xa, ya, size: [sw, sh], panel, tex, mesh, st: {}, clock: 0, note: null});
+      list.push({id: t.id, kind: t.kind, name: t.name, place, pos: t.pos, center: c, n, xa, ya, size: [sw, sh], panel, tex, mesh, st: {}, clock: 0, note: null, awake: false});
     }
   }
   const byId = Object.fromEntries(list.map((t) => [t.id, t]));
@@ -65,8 +66,18 @@ export function createScreens(R) {
     return best;
   }
 
+  // A canvas and its copy on the card are 9 MB, and the district has 35 boards:
+  // only those near the player have them.
+  function size(t, on) {
+    if (t.awake === on) return;
+    t.awake = on;
+    t.tex.dispose(); // the card's copy cannot change its size
+    [t.panel.canvas.width, t.panel.canvas.height] = on ? SCREEN_PX : [1, 1];
+  }
+
   function draw(t, cursor) {
     const page = pages[t.kind];
+    size(t, true);
     t.panel.draw((ui) => {
       ui.rect(0, 0, ui.w, 96, '#10303c');
       ui.rect(0, 96, ui.w, 5, COL.orange);
@@ -88,9 +99,10 @@ export function createScreens(R) {
     focus = hit();
     const eye = game.eyeWorld();
     for (const t of list) {
-      const near = !!pages[t.kind] && dist(g.frames[t.place].toSys(t.center), eye) < 14;
+      const far = pages[t.kind] ? dist(g.frames[t.place].toSys(t.center), eye) : Infinity, near = far < 14;
       t.mesh.visible = near;
-      if (!near) continue;
+      if (!near) { if (far > 20) size(t, false); continue; }
+      if (!t.awake) t.clock = 0;
       t.clock -= dt;
       const hot = focus?.t === t;
       if (t.clock <= 0) { draw(t, hot ? focus.cursor : null); t.clock = hot ? 0.05 : 0.5; }
