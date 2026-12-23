@@ -4,7 +4,7 @@
 // camp's scale, melts four into two ingots at «Горн»; then a run of the press
 // at «Север» and a cassette at the planting post of the greenhouses.
 //
-// Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=chain|careless|press|planter]
+// Usage: node tools/route-labour.mjs BUILD_DIR OUT_DIR [--shots=0] [--node] [--only=chain|careless|norm|prison|press|planter]
 import {runBot} from './region-bot.mjs';
 import {installLabour} from './labour-kit.mjs';
 
@@ -72,6 +72,56 @@ await runBot('route-labour', async ({opt, log, check, shot, ev}) => {
     });
     log('a careless hand', {r});
     check('a careless hand gets worse pieces', r.every((c) => c.q < 420), r);
+  }
+
+  if (only('norm')) {
+    // A norm off the board of the camp: salt by weight, paid when the last kilogram is on the scale.
+    const took = await ev(() => {
+      const B = __bot, L = B.labour; B.jump('labour-vein');
+      const t = B.R.data.places?.camp?.terminals?.find((x) => x.id === 'camp_jobs') ?? B.R.places?.camp?.terminals?.find((x) => x.id === 'camp_jobs');
+      const yaw = (t.yaw ?? 0) * Math.PI / 180; L.put('camp', t.pos[0] + Math.sin(yaw) * 1.5, t.pos[2] + Math.cos(yaw) * 1.5, t.pos);
+      const seen = B.R.screens.buttons('camp_jobs');
+      const row = L.button('camp_jobs', '20 кг соли'), take = L.button('camp_jobs', 'Взять');
+      return {seen, row, take, norm: L.norm('camp_salt')};
+    });
+    log('the board', took);
+    check('the norm is taken at the board', took.norm.status === 'active', took.norm);
+    const before = await acc();
+    const did = await ev(() => {
+      const B = __bot, L = B.labour, out = []; L.toFace('camp', 'face_2');
+      for (let i = 0; i < 3; i++) { out.push(L.mine('camp', 'face_2')); L.gather(); }
+      B.walk([[-4, -41.5], [18.2, -38.45]], {tol: 0.25});
+      return {out, sold: L.sell('camp'), norm: L.norm('camp_salt'), visor: B.M.visorLines()};
+    });
+    const after = await acc();
+    log('the salt', {...did, before, after});
+    check('the norm is done and paid with the receipt', did.norm.status === 'done' && after - before === did.sold.receipt.pay + did.norm.pay, {norm: did.norm, before, after, receipt: did.sold.receipt?.pay});
+  }
+
+  if (only('prison')) {
+    // In «Тишина» the scale takes a minute off the term instead of money.
+    const p = await ev(() => {
+      const B = __bot, L = B.labour; B.jump('prison-cell');
+      const F = L.toFace('prison', 'face_1');
+      const near = B.R.st.person.world.filter((t) => t.kind === 'drill').map((t) => ({id: t.id, at: B.g.frames.prison.toLocal(t.pos).map((v) => +v.toFixed(1))}));
+      return {near, hand: B.hand()?.kind, visor: B.M.visorLines(), held: B.R.st.labour.held, term: B.R.st.prison?.left ?? null, good: F.good};
+    });
+    log('in the prison', p);
+    check('there is a drill for a prisoner', p.near.length > 0 || p.hand === 'drill', p);
+    const before = await acc();
+    const m = await ev((near) => {
+      const B = __bot, L = B.labour, t = near[0];
+      if (t) { L.put('prison', t.at[0], t.at[2] + 1.2, t.at, Math.round(t.at[1] - 0.9)); B.take('drill'); }
+      L.toFace('prison', 'face_1');
+      const c = L.mine('prison', 'face_1'); L.gather();
+      const s = B.R.labour.scales.list.find((x) => x.place === 'prison'), P = B.R.spot('prison', s.id).spot, left = B.R.st.prison;
+      const yaw = (P.yaw ?? 0) * Math.PI / 180; L.put('prison', P.pos[0] + Math.sin(yaw) * 1.45, P.pos[2] + Math.cos(yaw) * 1.45, P.pos, P.pos[1] - 1.1);
+      const sold = L.sell('prison');
+      return {c, sold, was: left.left ?? left.term ?? null, is: B.R.st.prison.left ?? B.R.st.prison.term ?? null, keys: Object.keys(left).join(' '), visor: B.M.visorLines()};
+    }, p.near);
+    const after = await acc();
+    log('the prison scale', {...m, before, after});
+    check('a chunk takes a minute off the term, no money', m.sold.receipt?.merit_s === 60 && m.sold.receipt.pay === 0 && after === before, {m, before, after});
   }
 
   if (only('press')) {

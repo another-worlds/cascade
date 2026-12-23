@@ -133,68 +133,65 @@ export function wallOf(group, F) {
 
 // ---------------------------------------------------------------- the outcrop
 
-const ease = (x) => { const c = clamp(x, 0, 1); return c * c * (3 - 2 * c); };
-/** Broken stone: scallops with sharp ribs between them, about −0.5…0.5. */
-function knapped(x, y, cell, seed) {
-  const i0 = Math.floor(x / cell), j0 = Math.floor(y / cell);
-  let z = 9;
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const a = i0 + i, b = j0 + j, h = (k) => { const s = Math.sin(a * 127.1 + b * 311.7 + (seed + k) * 74.7) * 43758.5453; return s - Math.floor(s); };
-    const dx = x / cell - a - h(1), dy = y / cell - b - h(2);
-    z = Math.min(z, h(3) * 0.55 + (h(4) - 0.5) * 1.3 * dx + (h(5) - 0.5) * 1.3 * dy + 0.75 * (dx * dx + dy * dy));
-  }
-  return z - 0.3;
+/** A slab in the wall: a flat top at `h` over the plane, shoulders, steep broken sides; planes in its own frame. */
+function slab(rnd, size, h, tilt) {
+  const out = [], plane = (a, slope, at) => { const n = unit3([Math.cos(a) * slope, Math.sin(a) * slope, 1]); return {n, d: n[2] * at * slope}; };
+  const tx = (rnd() - 0.5) * tilt, ty = (rnd() - 0.5) * tilt, tn = unit3([-tx, -ty, 1]), m = 5 + Math.floor(rnd() * 3), t0 = rnd() * 6;
+  out.push({n: tn, d: tn[2] * h});
+  for (let i = 0; i < m; i++) { const s = 0.9 + rnd() * 2.2; out.push(plane(t0 + (i + 0.7 * rnd()) / m * Math.PI * 2, s, size * (0.72 + 0.4 * rnd()) + h / s)); }
+  for (let i = 0; i < 3; i++) { const s = 0.3 + rnd() * 0.35; out.push(plane(t0 + (i + rnd()) / 3 * Math.PI * 2, s, (h * 1.05 + size * 0.42 * s) / s)); }
+  out.push({n: [0, 0, -1], d: 0.06, skip: true});
+  return out;
 }
-
-/** The outcrop round the lumps as a height over the wall; → {f(x, y) → [z, hollow, rim, inside]}. */
-function outcrop(F, lumps, wall, seed) {
-  const hw = F.w / 2 + 0.09, hh = F.h / 2 + 0.12;
-  return (x, y) => {
-    const e = ((x / hw) ** 4 + (y / hh) ** 4) ** 0.25 + 0.085 * noise2(x * 1.9, y * 1.9, seed + 40) + 0.04 * noise2(x * 6, y * 6, seed + 41);
-    const inside = ease((1.0 - e) / 0.13);
-    // All of it stands before the wall that is there: a hollow below its plane would not be seen.
-    let z = 0.09 + 0.12 * knapped(x, y, 0.46, seed) + 0.045 * knapped(x + 7, y + 3, 0.17, seed + 9) + 0.006 * noise2(x * 27, y * 27, seed + 3);
-    let hollow = 0, rim = 0;
-    for (const l of lumps) {
-      const d = Math.hypot(x - l.u, y - l.v) / l.r;
-      if (d < 1.04) hollow = Math.max(hollow, ease((1.04 - d) / 0.34));
-      rim = Math.max(rim, Math.exp(-(((d - 1.08) / 0.15) ** 2)));
+/**
+ * The rock round the lumps: slabs of broken stone that stand out of the wall
+ * and go back into it at a ragged edge, low in the hollows under the lumps,
+ * small stones between. All of it stays before the plane of the wall that is
+ * there: a real hollow behind that plane would not be seen. One mesh in the
+ * face's frame.
+ */
+export function reliefGeometry(F, lumps, wall, seed) {
+  const o = stoneOf(F.good), K = new Skin(), rnd = rng(seed + 61), ice = o.pat === PAT.ice;
+  const ore = new THREE.Color(o.c), hi = new THREE.Color(o.hi), rock = new THREE.Color(0x8b867e);
+  const W = F.w + 0.24, H = F.h + 0.26, nx = Math.round(W / 0.31), ny = Math.round(H / 0.31);
+  const off = (x, y) => lumps.reduce((m, l) => Math.min(m, Math.hypot(x - l.u, y - l.v) / l.r), 9);
+  const body = (planes, x, y, z, w, rich, scale, low) => {
+    Object.assign(K.P, {lit: w.lit, room: w.room, r: ice ? 0.3 : 0.9, lamp: 1, pat: o.pat});
+    for (const f of facets(planes, 1)) {
+      if (f.skip) continue;
+      for (const p of plates(f, rnd, f.pts.length > 4 ? 1 : 0)) {
+        K.P.c.copy(ore).lerp(hi, rich * 0.35 * p.tone).lerp(rock, ice ? 0 : (1 - rich) * 0.5 * p.tone); K.P.m = ice ? 0.12 * (1 - rich) * p.tone : clamp(rich * (0.75 + 0.5 * p.tone), 0, 1);
+        K.poly(p.pts.map((q) => [q[0] + x, q[1] + y, q[2] + z]), p.n, f.t, f.b, scale, [rnd() * 9, rnd() * 9], (q) => clamp(0.5 + (q[2] - z) / low, 0.42, 1));
+      }
     }
-    z = Math.max(0.012, z * (1 - hollow) + (0.032 + 0.05 * knapped(x + 3, y + 5, 0.15, seed + 77)) * hollow - 0.032 * rim * (1 - hollow));
-    return [wall(x, y).z + z * inside - 0.06 * (1 - inside), hollow, rim, inside];
   };
-}
-
-/** The rock round the lumps: one mesh in the face's frame. */
-export function reliefGeometry(F, lumps, wall, seed, step = 0.05) {
-  const o = stoneOf(F.good), W = F.w + 0.5, H = F.h + 0.52, nx = Math.round(W / step), ny = Math.round(H / step), K = new Skin(), f = outcrop(F, lumps, wall, seed);
-  const ore = new THREE.Color(o.c), hi = new THREE.Color(o.hi), ice = o.pat === PAT.ice, e = 0.014;
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-    const x = (i / nx - 0.5) * W, y = (j / ny - 0.5) * H, [z, hollow, rim, inside] = f(x, y), w = wall(x, y);
-    const n = unit3([-(f(x + e, y)[0] - f(x - e, y)[0]) / (2 * e), -(f(x, y + e)[0] - f(x, y - e)[0]) / (2 * e), 1]);
-    // Bands of ore run from lump to lump; a fresh hollow is all ore.
-    const band = 1 - Math.abs(noise2(x * 1.4 + y * 0.7, y * 2.2, seed + 33)) * 2.6, near = Math.max(rim * 0.8, hollow);
-    K.P.c.copy(ore).lerp(hi, 0.55 * hollow + 0.2 * clamp(band, 0, 1));
-    K.P.r = ice ? 0.3 : 0.92; K.P.m = ice ? 0.1 * (1 - near) : clamp(0.5 + 0.35 * band + 0.6 * near, 0.2, 1); K.P.pat = o.pat; K.P.lamp = inside; K.P.lit = w.lit; K.P.room = w.room;
-    // The pattern goes on at its own size: finer than the wall's, the stone here is fresh.
-    K.v([x, y, z], n, x * 2.4 + 3.1, y * 2.4 + 1.7, 1 - 0.5 * rim * (1 - hollow) - 0.28 * hollow);
-  }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-    if ((i + j) % 2) { K.t(a, b, d); K.t(a, d, c); } else { K.t(a, b, c); K.t(b, d, c); }
+    const x = ((i + 0.5) / nx - 0.5) * W + (rnd() - 0.5) * 0.2, y = ((j + 0.5) / ny - 0.5) * H + (rnd() - 0.5) * 0.2, d = off(x, y), e = Math.max(Math.abs(x) / (W / 2), Math.abs(y) / (H / 2));
+    const size = 0.17 + 0.13 * rnd(), r = rnd();
+    // The edge is ragged: a slab is missing here, one sticks out there.
+    if (e > 0.74 && r < (e - 0.66) * 1.7) continue;
+    const h = d < 0.95 ? 0.016 + 0.022 * rnd() : Math.min(0.035 + 0.13 * rnd() * (1.25 - 0.7 * e), 0.03 + 0.15 * clamp((d - 0.95) / 0.8, 0, 1));
+    const band = 1 - Math.abs(noise2(x * 1.4 + y * 0.7, y * 2.2, seed + 33)) * 2.4;
+    body(slab(rnd, size, h, d < 0.95 ? 0.1 : 0.36), x, y, 0, wall(x, y), clamp(d < 0.95 ? 1 : 0.42 + 0.42 * band + 0.7 * clamp(1.7 - d, 0, 1), 0.18, 1), 2.6, 0.12);
   }
-  // Loose-looking facets of ore and stone all along the ragged edge and between the lumps.
-  const rnd = rng(seed + 61), rock = new THREE.Color(0x8b867e), N = 56;
-  for (let i = 0; i < N; i++) {
-    const s = 0.03 + 0.085 * rnd() ** 1.6; let x = (rnd() - 0.5) * F.w * 1.02, y = (rnd() - 0.5) * F.h * 1.02;
-    if (i % 3) { const a = i / N * Math.PI * 2 + rnd() * 0.3, c = Math.cos(a), q = Math.sin(a), k = (0.84 + 0.2 * rnd()) / (c ** 4 + q ** 4) ** 0.25; x = c * k * (F.w / 2 + 0.06); y = q * k * (F.h / 2 + 0.08); }
-    if (lumps.some((l) => Math.hypot(x - l.u, y - l.v) < l.r * 1.02 + s * 0.8)) continue;
-    const w = wall(x, y), z = Math.max(f(x, y)[0], w.z) - s * 0.2, own = rnd() < 0.62, off = [x, y, z];
-    Object.assign(K.P, {lit: w.lit, room: w.room, r: ice ? 0.3 : 0.85, lamp: 1, pat: o.pat});
-    for (const q of facets(pieceOf(seed + i * 17, [s * 1.15, s * 0.9, s * (0.8 + 0.9 * rnd())], 10), 1)) {
-      const tone = rnd(); K.P.c.copy(own ? ore : rock).lerp(own ? hi : ore, own ? 0.2 + 0.7 * tone : 0.25 * tone); K.P.m = ice ? 0 : own ? 0.9 : 0.25;
-      K.poly(q.pts.map((p) => [p[0] + x, p[1] + y, p[2] + z]), q.n, q.t, q.b, 4.4, [rnd() * 9, rnd() * 9], (p) => clamp(0.55 + (p[2] - off[2]) / s * 0.5, 0.45, 1));
+  // Crystals of the ore in the hollows between the slabs, a few at the edge.
+  for (let i = 0, n = 0; i < 160 && n < 11; i++) {
+    const x = (rnd() - 0.5) * W * 1.02, y = (rnd() - 0.5) * H * 1.02, d = off(x, y);
+    if (d < 1.04 || d > 1.34) continue;
+    n++;
+    const w = wall(x, y), m = 3 + Math.floor(rnd() * 4), big = 0.8 + 0.7 * rnd(), a0 = rnd() * 6;
+    for (let k = 0; k < m; k++) {
+      const a = a0 + k * 2.4, lean = k ? 0.35 + 0.5 * rnd() : 0.15;
+      K.P.c.copy(hi).lerp(new THREE.Color(o.soft), 0.25 + 0.75 * rnd()); K.P.r = ice ? 0.12 : 0.24; K.P.m = 0; K.P.pat = PAT.none; K.P.lit = F.good === 'crystal' ? glow(K.P.c) : w.lit; K.P.room = w.room;
+      prism(K, [x + Math.cos(a) * 0.016 * k * big, y + Math.sin(a) * 0.016 * k * big, 0.035], unit3([Math.cos(a) * lean, Math.sin(a) * lean, 1]), (k ? 0.08 + 0.07 * rnd() : 0.16 + 0.05 * rnd()) * big, (0.011 + 0.011 * rnd()) * big);
     }
+  }
+  // Small stones, most of them along the edge.
+  for (let i = 0; i < 46; i++) {
+    const s = 0.035 + 0.075 * rnd() ** 1.5, a = rnd() * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), k = (i % 4 ? 0.86 + 0.24 * rnd() : 0.2 + 0.6 * rnd()) / (c ** 4 + q ** 4) ** 0.25, x = c * k * W / 2, y = q * k * H / 2;
+    if (off(x, y) < 1.05 + s) continue;
+    const w = wall(x, y), own = rnd() < 0.6;
+    body(pieceOf(seed + i * 17, [s * 1.2, s * 0.9, s * (0.7 + 0.5 * rnd())], 10), x, y, Math.min(0, w.z) + (k < 0.86 ? 0.045 : 0) - s * 0.1, w, own ? 1 : 0.2, 4.4, s * 1.2);
   }
   return K.geometry();
 }
@@ -289,16 +286,23 @@ export function lumpGeometry(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
   g.setDrawRange(0, base);
   return g;
 }
+/** The light a crystal of the «crystal» vein gives by itself. */
+const glow = (c) => [c.r, c.g, c.b].map((v) => Math.sqrt(v * 0.5 / 4)).concat(1);
+/** One six-sided crystal: its foot, its axis, its length and its half width. */
+function prism(K, at, ax, h, r) {
+  const t = unit3(cross3(ax, [0.3, 1, 0.1])), b = cross3(ax, t), P = [];
+  for (let k = 0; k < 6; k++) { const q = k / 6 * Math.PI * 2; P.push({n: [0, 1, 2].map((j) => t[j] * Math.cos(q) + b[j] * Math.sin(q)), d: r}, {n: unit3([0, 1, 2].map((j) => (t[j] * Math.cos(q) + b[j] * Math.sin(q)) * 0.78 + ax[j] * 0.62)), d: h * 0.62 * 0.98 + r * 0.32}); }
+  P.push({n: ax.map((v) => -v), d: 0.02, skip: true});
+  for (const f of facets(P, 0.4)) { if (f.skip) continue; K.poly(f.pts.map((q) => [q[0] + at[0], q[1] + at[1], q[2] + at[2]]), f.n, f.t, f.b, 1, [0, 0], (q) => clamp(0.35 + (q[2] - at[2]) * 6, 0.35, 1)); }
+}
 /** Six-sided crystals out of the root. */
 function prisms(K, l, rnd) {
   const c = new THREE.Color();
   for (let i = 0; i < 13; i++) {
     const a = i * 2.4, d = l.r * 0.8 * Math.sqrt((i + 0.15) / 13), x = Math.cos(a) * d, y = Math.sin(a) * d, z = domeAt(l, x, y) - 0.02, h = 0.07 + rnd() * 0.13, r = 0.013 + rnd() * 0.017;
-    const ax = unit3([Math.cos(a) * d / l.r * 1.0 + (rnd() - 0.5) * 0.3, Math.sin(a) * d / l.r + (rnd() - 0.5) * 0.3, 1]), t = unit3(cross3(ax, [0.3, 1, 0.1])), b = cross3(ax, t), P = [];
-    c.set(rnd() < 0.3 ? 0xd2b0ff : 0x9a5cf0); K.P.c.copy(c).multiplyScalar(0.8); K.P.pat = PAT.none; K.P.r = 0.08; K.P.m = 0; K.P.lit = [c.r, c.g, c.b].map((v) => Math.sqrt(v * 0.5 / 4)).concat(1);
-    for (let k = 0; k < 6; k++) { const q = k / 6 * Math.PI * 2; P.push({n: [0, 1, 2].map((j) => t[j] * Math.cos(q) + b[j] * Math.sin(q)), d: r}, {n: unit3([0, 1, 2].map((j) => (t[j] * Math.cos(q) + b[j] * Math.sin(q)) * 0.78 + ax[j] * 0.62)), d: h * 0.62 * 0.98 + r * 0.32}); }
-    P.push({n: ax.map((v) => -v), d: 0.02, skip: true});
-    for (const f of facets(P, 0.4)) { if (f.skip) continue; K.poly(f.pts.map((q) => [q[0] + x, q[1] + y, q[2] + z]), f.n, f.t, f.b, 1, [0, 0], (q) => clamp(0.35 + (q[2] - z) * 6, 0.35, 1)); }
+    const ax = unit3([Math.cos(a) * d / l.r + (rnd() - 0.5) * 0.3, Math.sin(a) * d / l.r + (rnd() - 0.5) * 0.3, 1]);
+    c.set(rnd() < 0.3 ? 0xd2b0ff : 0x9a5cf0); K.P.c.copy(c).multiplyScalar(0.8); K.P.pat = PAT.none; K.P.r = 0.08; K.P.m = 0; K.P.lit = glow(c);
+    prism(K, [x, y, z], ax, h, r);
   }
 }
 

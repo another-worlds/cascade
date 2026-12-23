@@ -29,12 +29,23 @@ export function installLabour() {
     /** What the player carries of a kind: grams, pieces. */
     carried: (kind, good) => { const l = pack().filter((t) => t.kind === kind && (!good || t.good === good)); return {n: l.length, g: l.reduce((a, t) => a + (t.g ?? 0), 0), q: l.map((t) => t.quality)}; },
     /** The debugger's step aside: the body to a point of a place, the state stays as it is. */
-    put: (place, x, z, at) => {
+    put: (place, x, z, at, y = null) => {
       const f = g.frames[place] ?? stop(`no place ${place}`), b = g.body;
       g.seated = false; g.anim = null; g.pose = null; g.frame = f;
-      b.pos = [x, (f.ground?.(x, z) ?? 0) + 0.02, z]; b.vel = [0, 0, 0]; b.grounded = true; b.air = 0;
+      b.pos = [x, (y ?? f.ground?.(x, z) ?? 0) + 0.02, z]; b.vel = [0, 0, 0]; b.grounded = true; b.air = 0;
       g.lastEye = null; M.advance(0.4); look(f.toSys(at)); M.advance(0.5);
       R.refresh();
+    },
+    /** Before a face, `d` metres from the wall. */
+    toFace: (place, spot, d = 1.7) => { const F = L.face(place, spot), p = F.spot.pos; L.put(place, p[0] + F.n[0] * d, p[2] + F.n[2] * d, p, p[1] - 1.35); return F; },
+    norm: (id) => { R.refresh(); return R.st.labour.jobs.find((j) => j.id === id) ?? stop(`no norm ${id}`); },
+    /** A button of a terminal by its words: the eyes on it, E. */
+    button: (id, text) => {
+      const list = R.screens.buttons(id), i = list?.findIndex((x) => x.includes(text)) ?? -1;
+      if (i < 0) stop(`no button «${text}» on ${id}: ${list?.join(' | ')}`);
+      const t = R.screens.byId[id], hot = t.panel.hots[i], p = R.screens.pointOf(id, hot.id) ?? R.screens.pointOf(id, list[i]);
+      look(p ?? stop(`no point of «${text}»`)); B.key('KeyE', 0.1); M.advance(0.4); R.refresh();
+      return list[i];
     },
     face: (place, spot) => W.drill.faces.find((F) => F.place === place && F.spot.id === spot) ?? stop(`no face ${place}/${spot}`),
     /** A point of a face: u to the right, v up, z out of the wall, m. */
