@@ -41,7 +41,7 @@ export async function run(B, steps) { let r = {}; for (const [name, ...s] of ste
 
 /** The works' own metres: the yard, the lock, the crew's room, the fitters' room. */
 export const IN = [
-  ['into the works', 'walk', [[52, 0, -4], [52, 0, -14.6], [52, 0, -24], [52, 0, -31.4], [52, 0, -35], [60, 0, -36.4], [66, 0, -40.4], [67.5, 0, -41.4]], {tol: 0.3, max: 240}],
+  ['into the works', 'walk', [[52, 0, -4], [52, 0, -14.6], [52, 0, -24], [52, 0, -31.4], [52, 0, -35], [52.2, 0, -40.8], [60, 0, -41.2], [67.5, 0, -41.4]], {tol: 0.3, max: 240}],
 ];
 export const BENCH = [
   ['before the screen', 'near', [67.5, 0, -41.4]],
