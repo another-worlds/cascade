@@ -21,6 +21,13 @@
 //! test). Of all the ways out the one that changes the pilot's wish least is
 //! taken, and the wishes of all solids meet by projections in turn.
 //!
+//! Three things it took a hangar to learn. A plan is made only along the axes
+//! of the solid's place: the hull's own turn with the ship, and a limit along
+//! them pushed it into the next wall. A ship that turns counts as wide as it
+//! will be in the second to come ([`TURNED`]). And the brake that is planned
+//! with has two parts ([`SHARE`]): soft in the last metres, the space brake's
+//! before them, or the station would be felt from half a kilometre.
+//!
 //! The same boxes give the six free distances of the instruments
 //! ([`Near::free`]) and the contacts of `collide_solids`.
 use super::World;
@@ -54,9 +61,9 @@ pub const TAU: f64 = 0.45;
 /// Along the hull's own axes (they turn with it) no plan is made: only this
 /// slowly does the ship close there, m/s.
 const SLOW: f64 = 2.0;
-/// The least angle between two edges whose common normal is a steady axis.
 /// A ship that turns is as wide as it gets within these times, seconds.
 const TURNED: [f64; 5] = [0.25, 0.5, 0.9, 1.4, 2.2];
+/// The least angle between two edges whose common normal is a steady axis.
 const EDGES: f64 = 0.02;
 /// How far the six distances look, metres.
 pub const SIGHT: f64 = 60.0;

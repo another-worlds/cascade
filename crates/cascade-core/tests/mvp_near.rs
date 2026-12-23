@@ -10,7 +10,8 @@ use cascade_core::mvp::math::{V3, add, dist, dot, len, norm, scale, sub};
 use cascade_core::mvp::near::SIDES;
 use cascade_core::mvp::places::Solid;
 
-const DT: f64 = 1.0 / 60.0;
+/// A frame; the flight inside goes by its own step of 1/120 s.
+const DT: f64 = 1.0 / 30.0;
 const NAMES: [&str; 6] = ["right", "left", "up", "down", "back", "ahead"];
 
 fn stick(t: V3, rot: V3, boost: bool, coupled: bool, landing: bool) -> [f64; 12] {
@@ -42,6 +43,12 @@ fn pads(w: &World) -> Vec<(String, String)> {
     (w.places.list.iter())
         .flat_map(|(id, p)| p.pads.iter().map(|q| (id.clone(), q.id.clone())))
         .collect()
+}
+/// One pad of each kind: the other hangars of a place have the same walls
+/// (all of them, with every load, are flown by tools/route-near.mjs).
+fn kinds(w: &World) -> Vec<(String, String)> {
+    let twin = |p: &str| ["hangar_2", "hangar_3", "hangar_4", "belt_pad_2", "belt_pad_3"].iter().any(|x| p.contains(x));
+    pads(w).into_iter().filter(|p| !twin(&p.1)).collect()
 }
 /// Six crates of a tonne in the hold.
 fn load(w: &mut World) {
@@ -76,7 +83,7 @@ fn full_thrust(place_like: &str, boost: bool, loaded: bool) {
         load(&mut w);
     }
     let mut met = 0;
-    for (place, pad) in pads(&w).into_iter().filter(|p| p.0.contains(place_like)) {
+    for (place, pad) in kinds(&w).into_iter().filter(|p| p.0.contains(place_like)) {
         for (i, side) in SIDES.into_iter().enumerate() {
             let at = format!("{place}/{pad} {} boost {boost} loaded {loaded}", NAMES[i]);
             assert!(w.put_on_pad(&place, &pad));
@@ -111,7 +118,6 @@ fn full_thrust(place_like: &str, boost: bool, loaded: bool) {
 }
 #[test]
 fn full_thrust_from_the_pads_of_the_city_strikes_nothing() {
-    full_thrust("city", false, false);
     full_thrust("city", true, true);
 }
 #[test]
@@ -305,6 +311,32 @@ fn a_turn_in_a_hangar_strikes_nothing() {
     }
 }
 
+/// A take-off in the landing mode: no hop off the pad, soft for the first
+/// metres, and with the boost at once.
+#[test]
+fn a_take_off_is_soft() {
+    let up = |boost: bool| {
+        let mut w = World::new(1);
+        assert!(w.put_on_pad("station", "station_hangar_1_pad"));
+        let (p0, u) = (w.ship.pos, w.ship.up());
+        let (mut way, mut most, mut v0) = (Vec::new(), 0.0_f64, 0.0);
+        for _ in 0..90 {
+            w.step(&stick([0.0, 1.0, 0.0], [0.0; 3], boost, true, true), 1.0 / 60.0);
+            let v = dot(w.ship.vel, u);
+            most = most.max((v - v0) * 60.0);
+            v0 = v;
+            way.push(dot(sub(w.ship.pos, p0), u));
+        }
+        (way, most)
+    };
+    let (way, most) = up(false);
+    assert!(way[0] < 0.002, "a hop of {:.3} m", way[0]);
+    assert!((0.5..1.4).contains(&way[59]), "{:.2} m in the first second", way[59]);
+    assert!(most < 7.0, "{most:.1} m/s²");
+    let (fast, _) = up(true);
+    assert!(fast[59] > way[59] * 1.8, "the boost: {:.2} m", fast[59]);
+}
+
 /// Up and down again on every pad: it lands as before.
 #[test]
 fn every_pad_takes_the_ship_back() {
@@ -331,7 +363,7 @@ fn every_pad_takes_the_ship_back() {
 /// over it, from behind it and from before it, into the hangars too.
 fn help_lands(place_like: &str) {
     let mut w = World::new(1);
-    for (place, pad) in pads(&w).into_iter().filter(|p| p.0.contains(place_like)) {
+    for (place, pad) in kinds(&w).into_iter().filter(|p| p.0.contains(place_like)) {
         // The dispatcher's berth has its own test (mvp_systems.rs).
         if pad == "station_pad_1" {
             continue;

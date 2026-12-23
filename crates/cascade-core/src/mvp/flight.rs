@@ -112,6 +112,9 @@ pub const WELL: [(f64, f64); 2] = [(50_000.0, 100_000.0), (20_000.0, 60_000.0)];
 pub const DRAG_K: f64 = 1.0e-4;
 /// The longest internal physics step, seconds.
 pub const SUBSTEP: f64 = 1.0 / 120.0;
+/// The first metres of a take-off in the landing mode, m/s: at the pad and
+/// more for each metre over it ([`lift_cap`]).
+pub const LIFT: [f64; 2] = [1.5, 1.6];
 /// A landing: the gear touches slower than this downward, m/s…
 pub const LAND_SPEED: f64 = 4.0;
 /// Parts under this health show it (the power block has its own rule): the
@@ -125,8 +128,9 @@ pub const LAND_TILT_DEG: f64 = 15.0;
 /// metres, and closes the rest of it in this time, seconds (`turn_room`).
 pub const TURN_ROOM: f64 = 0.03;
 pub const TURN_ROOM_S: f64 = 0.2;
-/// A ship under thrust that rises faster than this, m/s, does not land…
-pub const RISING: f64 = 0.05;
+/// A ship under thrust that rises faster than this, m/s, does not land (the
+/// first step of a take-off already does: it needs no hop off the pad)…
+pub const RISING: f64 = 1.0e-3;
 /// …and a foot that meets a bump lifts it by no more than this, m/s.
 pub const RISE_OVER: f64 = 1.5;
 /// A hit into a solid faster than this wears the ship, m/s.
@@ -572,6 +576,13 @@ pub fn sink_cap(h: f64, a: f64) -> f64 {
     v.max(SINK_TOUCH)
 }
 
+/// The fastest rise, m/s, that the landing mode asks for `h` metres over the
+/// pad or the ground: the ship leaves it as softly as it comes down. The boost
+/// knows no such limit.
+pub fn lift_cap(h: f64) -> f64 {
+    LIFT[0] + LIFT[1] * h.max(0.0)
+}
+
 impl World {
     /// The nearest roof or deck right under the ship: the gear's height over
     /// it and the up of its place.
@@ -721,9 +732,7 @@ impl World {
             if !wants_up {
                 return;
             }
-            // Take-off: lift clear of the pad so the gear no longer touches.
-            let up = self.ship.up();
-            self.ship.pos = mad(self.ship.pos, up, 0.05);
+            // Take-off: from where it stands, by the thrust alone.
             self.ship.mode = Mode::Flight;
             self.ship.landed = LandedOn::Nothing;
             self.fact("take_off", serde_json::json!({"at": self.ship.pos}));
@@ -804,7 +813,10 @@ impl World {
             if input.limit > 0.0 && len(vd) > input.limit {
                 vd = scale(vd, input.limit / len(vd));
             }
-            let y = vd[1].max(-sink);
+            let mut y = vd[1].max(-sink);
+            if input.landing && !input.boost && t[1] > 0.0 {
+                y = y.min(lift_cap(s.clear));
+            }
             vd[1] = y;
             if let Some(up) = ground_up {
                 // Up and down go along the pad's up, also while the ship is
