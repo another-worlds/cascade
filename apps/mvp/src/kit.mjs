@@ -271,11 +271,11 @@ ${code}
   }`);
 }
 
-function kitMaterial(name, haze) {
+function kitMaterial(name) {
   const {head, light} = kits[name], N = head.names;
   const id = (...l) => l.map((n) => `mk == ${N.indexOf(n)}`).join(' || ');
   const uniforms = {
-    uKitEye: {value: new THREE.Vector3()}, uKitHaze: {value: new THREE.Vector4(...haze)},
+    uKitEye: {value: new THREE.Vector3()},
     uKitLight: {value: light}, uKitDim: {value: 1}, uKitNoise: {value: noiseTexture()},
     uKitCol: {value: head.mats.map((m) => new THREE.Vector3(...m[0]))},
     uKitPar: {value: head.mats.map((m, i) => new THREE.Vector3(m[1], m[2], m[3] ? GLOW[N[i]] ?? 1 : 0))},
@@ -298,7 +298,7 @@ varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float
       .replace('#include <common>', `#include <common>
 varying vec3 vKp; varying vec2 vLuv; flat varying vec2 vLuvF; flat varying float vKm; flat varying float vKsun;
 uniform sampler2D uKitLight; uniform sampler2D uKitNoise;
-uniform vec3 uKitEye; uniform vec4 uKitHaze; uniform float uKitDim;
+uniform vec3 uKitEye; uniform float uKitDim;
 /** A lit room behind a pane, drawn on the pane: the ray goes on into a box and takes the colour of what it hits. */
 vec3 kitRoom(vec3 p, vec3 d, vec3 n) {
   vec3 U = abs(n.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
@@ -368,10 +368,8 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uKitPar[mk].y;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (${id('window')}) { vec3 q = normalize(cross(dFdx(vKp), dFdy(vKp))); if (dot(q, uKitEye - vKp) < 0.0) q = -q; totalEmissiveRadiance += kitRoom(vKp, normalize(vKp - uKitEye), q); }
-  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim;`)
-      // The air of a closed room: far walls fade into a warm haze.
-      .replace('#include <opaque_fragment>', `{ float a = (1.0 - exp(-length(vViewPosition) * uKitHaze.w)) * (1.0 - vKsun); outgoingLight = mix(outgoingLight, uKitHaze.rgb, a); }
-#include <opaque_fragment>`);
+  else totalEmissiveRadiance += uKitCol[mk] * uKitPar[mk].z * uKitDim;`);
+
   };
   m.userData.eye = uniforms.uKitEye.value;
   m.userData.dim = uniforms.uKitDim;
@@ -384,9 +382,9 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
 /** The rooms seen from far away: only the ones under the open sky. */
 const SEEN = 90;
 
-export function buildKit(name, group, {at = [0, 0, 0], env = null, haze = [0.125, 0.092, 0.062, 0.011]} = {}) {
+export function buildKit(name, group, {at = [0, 0, 0], env = null} = {}) {
   const kit = kits[name], {head} = kit;
-  const mat = kitMaterial(name, haze);
+  const mat = kitMaterial(name);
   mat.envMap = env;
   const root = new THREE.Group();
   root.name = `kit:${name}`;
@@ -416,6 +414,26 @@ export function buildKit(name, group, {at = [0, 0, 0], env = null, haze = [0.125
     return {...m, mesh, axis: m.axis && new THREE.Vector3(...m.axis), span: m.move && Math.hypot(m.move[0] - m.back[0], m.move[1] - m.back[1], m.move[2] - m.back[2])};
   });
   group.add(root);
+  // The air (game/air.mjs): a lamp shines in the air of its own room, the dust
+  // of the closed rooms ends where they end.
+  const moves = new Set(movers.map((m) => m.mesh));
+  const still = rooms.map((r, i) => ({...r, i})).filter((r) => !moves.has(r.mesh)).map((r) => ({...r, vol: (r.box.max.x - r.box.min.x) * (r.box.max.y - r.box.min.y) * (r.box.max.z - r.box.min.z)})).sort((a, b) => a.vol - b.vol);
+  const v3 = new THREE.Vector3(), abs = (v) => [v.x + at[0], v.y + at[1], v.z + at[2]];
+  const roomAt = (v) => still.find((r) => r.box.containsPoint(v)) ?? null;
+  for (const l of lights) {
+    const r = roomAt(l.position);
+    if (r) l.userData.air = {room: `${name}:${r.i}`, min: abs(r.box.min), max: abs(r.box.max), cone: 0.75};
+  }
+  const closed = new THREE.Box3();
+  for (const r of still) if (!r.sun) closed.union(r.box);
+  const shut = closed.isEmpty() ? null : [abs(closed.min), abs(closed.max)];
+  const move = (q) => q.map((v, i) => v + (i < 3 ? at[i] : 0));
+  const beams = (head.beams ?? []).map((q) => q.map((v, i) => v + (i < 6 ? at[i % 3] : 0))), jets = (head.jets ?? []).map(move);
+  /** What the eyes at a point of the place breathe: null when it is not in one of these rooms. */
+  function air(eye) {
+    const r = roomAt(v3.set(eye[0] - at[0], eye[1] - at[1], eye[2] - at[2]));
+    return r && {kit: name, room: `${name}:${r.i}`, name: r.name, sun: !!r.sun, box: r.sun ? null : shut, light: light(eye[0], eye[1] - at[1], eye[2])};
+  }
   let time = 0;
   const p = new THREE.Vector3();
   function update(dt, eye) {
@@ -455,5 +473,5 @@ export function buildKit(name, group, {at = [0, 0, 0], env = null, haze = [0.125
     out.sun = out.sun / w > 0.5 ? 1 : 0;
     return out;
   }
-  return {name, root, rooms, lights, signs: head.signs ?? [], update, light, material: mat};
+  return {name, root, rooms, lights, signs: head.signs ?? [], update, light, air, beams, jets, material: mat};
 }

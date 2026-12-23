@@ -38,6 +38,8 @@ export function createLightPool(scene) {
   }
 
   const p = new THREE.Vector3();
+  /** The lamps near the eyes, for the air they shine in (air.mjs): {s, out, x, y, z}, system axes. */
+  const all = [];
   function shown(o) {
     let top = o;
     for (let q = o; q; q = q.parent) { if (!q.visible) return false; top = q; }
@@ -45,6 +47,7 @@ export function createLightPool(scene) {
   }
   /** Each frame, after the world is placed round the eyes (the scene's origin). */
   function update() {
+    all.length = 0;
     for (const kind of ['point', 'spot']) {
       const near = [];
       for (const s of sources[kind]) {
@@ -55,6 +58,7 @@ export function createLightPool(scene) {
         if (out < 400) near.push({s, out, x: p.x, y: p.y, z: p.z});
       }
       near.sort((a, b) => a.out - b.out);
+      if (kind === 'point') all.push(...near);
       pool[kind].forEach((l, i) => {
         const n = near[i];
         if (!n) { l.intensity = 0; return; }
@@ -68,5 +72,5 @@ export function createLightPool(scene) {
       });
     }
   }
-  return {adopt, update, sources};
+  return {adopt, update, sources, near: all};
 }

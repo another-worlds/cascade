@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import {ATMO_GLSL, spherify, noiseTexture3D} from './sky.mjs';
 import {SHADOW_GLSL, shadowUniforms} from './game/shadows.mjs';
+import {HAZE_GLSL, airUniform} from './game/haze.mjs';
 import {REGOLITH_GLSL, regolithTexture} from './regolith.mjs';
 
 export {createAtmosphere, createClouds, createStars, SUN_DIR, sunTransmittance} from './sky.mjs';
@@ -199,7 +200,7 @@ uniform vec3 uCamMod;      // camera position modulo 1024 m (system frame)
 uniform float uDebug;      // 1: albedo only, 2: shading only
 uniform float uLocalSun;   // the sun's share where the eyes are (softer in the city)
 uniform vec3 uLocalAmb;    // the sky fill's tint there (warmer in the city)
-uniform vec4 uCityFog;     // the haze on the city's masses: colour, density
+${HAZE_GLSL}
 uniform float uPxK;        // pixels per radian of the view (lines / 2 tan(fov/2))
 uniform mat4 uCutM;        // the scene to the frame of the place that stands in a cut
 uniform vec4 uCut;         // the cut in that frame: x0, z0, x1, z1 (empty: none)
@@ -318,12 +319,13 @@ void main() {
   // Grazing views (the limb, the far horizon): aerial perspective per pixel,
   // the per-vertex one bands across the long far triangles.
   vec3 apIn = vIn, apTr = vTr;
-  // The city's ground stands in the same haze as the masses on it (the
-  // scene's fog, view.mjs), or it shines like sand between them.
+  // The city's ground stands in the same smog as the masses on it
+  // (game/haze.mjs), or it shines like sand between them.
   if (uOwnAir > 0.5 && city > 0.0) {
-    float f = exp(-uCityFog.w * dist), k = city * (1.0 - smoothstep(9000.0, 20000.0, dist));
-    apTr = mix(apTr, vec3(f), k);
-    apIn = mix(apIn, uCityFog.rgb * (1.0 - f), k);
+    vec4 h = airHaze(vView);
+    float k = city * (1.0 - smoothstep(9000.0, 20000.0, dist));
+    apTr = mix(apTr, vec3(h.a), k);
+    apIn = mix(apIn, h.rgb, k);
   }
   if (dist > 15000.0 && abs(dot(V, up)) < 0.3) {
     vec3 L2, T2;
@@ -454,7 +456,7 @@ export function createBody(world, bodyId, opts = {}) {
     uPxK: {value: 935},
     uLocalSun: {value: 1},
     uLocalAmb: {value: new THREE.Vector3(1, 1, 1)},
-    uCityFog: {value: new THREE.Vector4(0, 0, 0, 0)},
+    uAir: airUniform,
     uCutM: {value: new THREE.Matrix4()},
     uCut: {value: new THREE.Vector4(0, 0, 0, 0)},
     ...shadowUniforms,

@@ -624,7 +624,7 @@ export function buildWalk(d, group, detail, animated, anchors) {
   anchors.kits ??= [];
   if (d.kind === 'kit') {
     const at = d.at ?? [0, d.y, 0];
-    const kit = buildKit(d.name, group, {at, haze: d.name === 'hub' ? undefined : [0.040, 0.046, 0.054, 0.008]});
+    const kit = buildKit(d.name, group, {at});
     anchors.kits.push(kit);
     buildSigns(kit.signs.map((s) => ({...s, pos: [s.pos[0] + at[0], s.pos[1], s.pos[2] + at[2]]})), at[1], detail);
   }

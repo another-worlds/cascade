@@ -1,0 +1,40 @@
+// How the air and the picture look in each place (showcase stage 9, ADR 0062):
+// what the dust of a room is lit by, how much the lamps glow in it, how thick
+// the smog of the city is, and the last touches of the picture. Numbers for the
+// eye, chosen by pictures; the world itself is in the core.
+//
+//   room      the light of a closed room's dust [r, g, b] and its scattering per metre
+//   lampAir   how much of a lamp's light the air scatters, per metre
+//   sun       how much the marched sun adds (shafts between the blocks)
+//   bloom, exposure, vignette, contrast, shade (the tint of the darks)
+
+const NONE = {level: false, height: 350, density: 0, sky: [0, 0, 0], sun: [0, 0, 0]};
+const SPACE = {exposure: 1, bloom: 0.05, vignette: 0.12, contrast: 1, shade: [1, 1, 1], room: [0, 0, 0, 0], lampAir: 0.004, sun: 0};
+
+/** Closed rooms by kit: how dusty, how the lamps glow. */
+const ROOMS = {
+  hub: {dust: 0.016, lampAir: 0.05, bloom: 0.11, shade: [0.86, 0.98, 1.10], contrast: 1.06, vignette: 0.28, exposure: 0.95},
+  home: {dust: 0.008, lampAir: 0.03, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.25, exposure: 0.95},
+  mine: {dust: 0.014, lampAir: 0.045, bloom: 0.10, shade: [0.92, 0.98, 1.05], contrast: 1.04, vignette: 0.25},
+  dock: {dust: 0.006, lampAir: 0.022, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.2},
+  belt: {dust: 0.010, lampAir: 0.035, bloom: 0.10, shade: [0.92, 0.98, 1.06], contrast: 1.04, vignette: 0.25},
+  bay: {dust: 0.008, lampAir: 0.03, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.2},
+  post: {dust: 0.008, lampAir: 0.03, bloom: 0.09, shade: [0.94, 0.98, 1.04], contrast: 1.03, vignette: 0.2},
+  cabin: {dust: 0.002, lampAir: 0.010, bloom: 0.07, shade: [0.96, 0.99, 1.03], contrast: 1.02, vignette: 0.18},
+};
+
+export function lookOf({place, room, day, smog}) {
+  const k = 0.12 + 0.88 * day;
+  // The city: thick warm smog that glows toward the low sun, darker and colder overhead.
+  const S = smog > 0 ? {level: true, height: 330, density: smog / 1500, sky: [0.150 * k, 0.118 * k, 0.092 * k], sun: [0.62 * k, 0.36 * k, 0.17 * k]} : NONE;
+  const look = {...SPACE, smog: S};
+  if (smog > 0) Object.assign(look, {exposure: 1 - 0.1 * smog, bloom: 0.05 + 0.05 * smog, vignette: 0.12 + 0.1 * smog, contrast: 1 + 0.06 * smog, shade: [1 - 0.12 * smog, 1 - 0.02 * smog, 1 + 0.10 * smog], lampAir: 0.004 + 0.02 * smog, sun: smog});
+  const r = room && !room.sun && ROOMS[room.kit];
+  if (r) {
+    const {dust, ...rest} = r, c = room.light?.c ?? [0.2, 0.18, 0.15];
+    // The dust takes the light of the room round it, held within reason.
+    const l = Math.max(0.02, 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]), g = Math.min(0.30, Math.max(0.05, l)) / l * 0.8;
+    Object.assign(look, rest, {room: [c[0] * g, c[1] * g, c[2] * g, dust]});
+  }
+  return look;
+}
