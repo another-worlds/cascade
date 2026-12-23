@@ -186,7 +186,11 @@ pub struct ArmDef {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct TargetDef {
+    pub id: String,
+    pub name: String,
     pub c: V3,
+    /// Which way its face looks along the place's x: −1 or 1.
+    pub nx: f64,
     pub r: f64,
     pub need: usize,
 }
@@ -199,12 +203,15 @@ pub struct ForgeData {
     pub spot: String,
     pub stand: String,
     pub range: String,
+    /// The stand of the open range.
+    pub lane: String,
     pub reach: f64,
     pub snap: SnapDef,
     pub hand: HandDef,
     pub arm: ArmDef,
     pub stand_s: f64,
-    pub target: TargetDef,
+    /// Every target of the works: in the hall and on the open ground.
+    pub targets: Vec<TargetDef>,
     pub stock: BTreeMap<String, StockDef>,
     pub weapons: BTreeMap<String, WeaponDef>,
     pub parts: BTreeMap<String, PartDef>,

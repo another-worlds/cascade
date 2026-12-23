@@ -79,7 +79,8 @@ await runBot('story-forge', async (bot) => {
   await shot('weapon');
 
   const hits = await range(bot);
-  const test = await ev(() => { const B = __bot; B.wait(2); const s = B.story('forge'); return {status: s?.status, wallet: B.R.wallet(), visor: B.M.visorLines()}; });
+  const test = await ev(() => { const B = __bot; B.wait(2); const s = B.story('forge'); return {status: s?.status, wallet: B.R.wallet(), visor: B.M.visorLines(), minutes: +(B.g.t / 60).toFixed(1)}; });
+  log('the story', {minutes: test.minutes});
   check('three hits on the range, the story is done', test.status === 'done', {...test, hits});
   await shot('range');
 });

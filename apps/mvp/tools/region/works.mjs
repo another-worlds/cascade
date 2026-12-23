@@ -22,6 +22,7 @@ export function build() {
     P.door('crew_fitters', {side: 'N', at: 52, c: -33, wall: 0.6, w: 1.6}),
     P.door('fitters_hall', {side: 'W', at: -44, c: 34, wall: 1, w: 1.8}),
     P.door('fitters_range', {side: 'N', at: 38, c: -54.6, wall: 0.6}),
+    P.porch('range_lock', {side: 'N', at: 37.2, c: -62, wall: 1, w: 2.2, name: 'Стрельбище'}),
     P.window('crew_window_1', {side: 'S', at: 41, c: -12, wall: 1, w: 7, y: 1, h: 1.6}),
     P.window('crew_window_2', {side: 'S', at: 62, c: -12, wall: 1, w: 7, y: 1, h: 1.6}),
     P.window('fitters_window', {side: 'E', at: -36, c: 70, wall: 1, w: 3.6, y: 1.2, h: 1.6}),
@@ -78,11 +79,24 @@ export function build() {
   P.solid('counter', [40, 0, -60.4], [40.7, 1, -56], {id: 'range_rest', style: 'counter'});
   P.spot('stand', 'works_range', [40.35, 1.05, -58.2], {yaw: -90, target: [68, 1.4, -58.2], name: 'Пристрелка'});
   P.deco('target', {pos: [68.4, 1.4, -58.2], facing: 'W', size: 1.6});
+  // The open range behind the hall: a stand under a roof, targets at 50, 100
+  // and 150 m to the east (src/region/forge/range.mjs draws them), a bank of
+  // ground behind the last one. What flies on over it troubles nobody.
+  P.zone('range', 'range_open', [-21, -8, -130], [430, 80, -62.3], {stand: {min: [-21, -0.6, -78], max: [-8, 3.6, -64]}});
+  P.pave([-21, -78, -7.6, -64]);
+  P.lane(2.4, [[-10, -66.6], [37.2, -66.6]]);
+  P.solid('counter', [-9.4, 0, -74.4], [-8.7, 1, -71], {id: 'lane_rest', style: 'counter'}); P.solid('counter', [-9.4, 0, -71], [-8.7, 1, -67.6], {id: 'lane_rest_2', style: 'counter'}); // a longer one is drawn as a canteen's
+  P.spot('stand', 'works_lane', [-9.05, 1.05, -71], {yaw: -90, target: [140.5, 1.9, -71], name: 'Открытое стрельбище'});
+  P.solid('canopy', [-20.4, 3.4, -77.4], [-8.2, 3.75, -64.6], {id: 'lane_roof', style: 'canopy'});
+  for (const [x, z] of [[-19.9, -76.9], [-19.9, -65.1], [-8.7, -76.9], [-8.7, -65.1]]) P.solid('column', [x - 0.16, 0, z - 0.16], [x + 0.16, 3.4, z + 0.16], {id: `lane_c_${x}_${z}`, style: 'column', of: 'lane_roof'});
+  P.solid('rock', [142.5, -0.4, -78], [147, 4.4, -64], {id: 'lane_bank', style: 'rock', seed: 41});
+  P.sign('СТРЕЛЬБИЩЕ  50 · 100 · 150 м', [37.2, 3.62, -65.2], 'N', 5.4, 0.5);
 
   // ----- the crew's room
   P.terminal('works_plant', 'plant', [68.7, 1.45, -28.4], 'W', 'Пульт цеха', {wall: true});
   P.terminal('works_jobs', 'jobs', [47, 1.45, -32.1], 'S', 'Наряды', {wall: true});
   P.terminal('works_market', 'market', [57, 1.45, -32.1], 'S', 'Закупка и сбыт', {wall: true});
+  P.terminal('works_arms', 'arms', [62.6, 1.45, -32.1], 'S', 'Скупка: оружие и модули', {wall: true});
   P.npc('works_clerk', 45.2, -31, 200, 'tablet', 'нарядчица', 'Ида Вулф');
   P.npc('works_buyer', 59, -31, 160, 'stand', 'снабженец', 'Марк Теллер');
   P.tap('works_tap', 35, -28, -90, {price: 0.8});

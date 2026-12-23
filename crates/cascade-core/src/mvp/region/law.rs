@@ -652,6 +652,9 @@ impl World {
         if l < 0.4 {
             return true;
         }
+        if self.smoke_between(a, b) {
+            return false;
+        }
         let u = scale(d, 1.0 / l);
         for (_, pl) in &self.places.list {
             let r = if pl.region {
@@ -1558,17 +1561,23 @@ impl World {
         });
     }
 
-    /// The closed zone at a point: (key, its organisation, its name).
+    /// The closed zone at a point: (key, its organisation, its name). Whom
+    /// it lets in is the law's own number or the zone's (`rep`).
     fn law_zone_at(&self, p: V3) -> Option<(String, String, String)> {
         for (id, pl) in &self.places.list {
             if !pl.region || dist(pl.frame.origin, p) > pl.radius.max(60.0) {
                 continue;
             }
             let l = pl.frame.to_local(p);
+            let free = self.region.law.data.zone_free_rep;
+            let shut = |z: &Value| {
+                let org = z["org"].as_str().unwrap_or("garrison");
+                self.law_rep_of(org) < z["rep"].as_i64().unwrap_or(free)
+            };
             if let Some(z) = pl
                 .zones
                 .iter()
-                .find(|z| z["kind"] == "restricted" && in_box(z, l))
+                .find(|z| z["kind"] == "restricted" && in_box(z, l) && shut(z))
             {
                 return Some((
                     format!("{id}/{}", z["id"].as_str().unwrap_or("")),
@@ -1586,9 +1595,7 @@ impl World {
             return;
         }
         let Some(p) = self.person_at() else { return };
-        let zone = self
-            .law_zone_at(p)
-            .filter(|z| self.law_rep_of(&z.1) < self.region.law.data.zone_free_rep);
+        let zone = self.law_zone_at(p);
         let Some((key, org, name)) = zone else {
             self.region.law.stay = Stay::default();
             return;

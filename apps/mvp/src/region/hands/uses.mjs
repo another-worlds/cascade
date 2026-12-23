@@ -123,6 +123,8 @@ export function createUses(ctx) {
     word: (d) => (d.kind === 'extinguisher' ? 'тушить' : WORD[d.class] ?? null),
     use(d, code) {
       if (d.kind === 'extinguisher') return R.daily.fire.start();
+      const own = R.tare?.use(d);
+      if (own != null) return own;
       if (d.class === 'drink') return drink(d);
       if (d.class === 'food') return eat(d);
       if (d.class === 'air') return air(d);

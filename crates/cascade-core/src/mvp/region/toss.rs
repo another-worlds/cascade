@@ -34,6 +34,8 @@ pub struct Toss {
 pub(crate) struct Flight {
     pub path: Vec<V3>,
     pub rest: Surface,
+    /// The hardest blow on the way, m/s.
+    pub blow: f64,
 }
 
 fn round(kind: &str) -> bool {
@@ -53,7 +55,7 @@ impl World {
             9.81
         };
         let (mut x, mut v) = (x0, v0);
-        let (mut path, mut t, mut hits, mut air) = (vec![x], 0.0, 0, true);
+        let (mut path, mut t, mut hits, mut air, mut blow) = (vec![x], 0.0, 0, true, 0.0f64);
         let rest = loop {
             t += DT;
             if air {
@@ -79,6 +81,7 @@ impl World {
             {
                 let vn = dot(v, n);
                 if vn < 0.0 && dot(n, up) < 0.6 {
+                    blow = blow.max(l);
                     v = scale(mad(v, n, -1.33 * vn), 0.6);
                     hits += 1;
                 }
@@ -91,6 +94,7 @@ impl World {
                     let down = -dot(v, up);
                     let flat = mad(v, up, down);
                     let soft = s.place == "moon";
+                    blow = blow.max(len(v));
                     if down > 0.5 && !soft && hits < 5 {
                         v = mad(scale(flat, 0.55), up, down * 0.2);
                         hits += 1;
@@ -117,7 +121,7 @@ impl World {
         if let Some(p) = path.last_mut() {
             *p = rest.pos;
         }
-        Flight { path, rest }
+        Flight { path, rest, blow }
     }
 
     /// What fell from a height or rolled far lies on its side, and an open cup
@@ -155,6 +159,7 @@ impl World {
                 yaw: turn,
             },
         );
+        self.hand_fell(id, f.blow);
         let ml = self.toss_tumbled(id, f.path.len());
         self.fact(
             "thing_fly",

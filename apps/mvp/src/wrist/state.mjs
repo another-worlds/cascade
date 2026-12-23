@@ -242,10 +242,10 @@ export function createModel({core, game, work, region, places}) {
   }
   const HAUL = {freight: ['truck', 'Перевозка'], salvage: ['cargo', 'Спасти груз'], escort: ['apc', 'Охрана'], repair: ['repair', 'Ремонт'], deliver: ['cargo', 'Доставка'], raid: ['raid', 'Бой']};
   function haulTask(j) {
-    const now = j.status === 'open' ? null : (j.steps ?? []).find((x) => x.now) ?? (j.steps ?? []).find((x) => !x.done), [icon, kind] = HAUL[j.kind] ?? ['jobs', 'Работа'];
+    const now = j.status === 'open' ? null : (j.steps ?? []).find((x) => x.now) ?? (j.steps ?? []).find((x) => !x.done), [icon, kind] = HAUL[j.kind] ?? ['jobs', 'Работа'], care = R?.tare?.care(j) ?? null;
     const gd = j.good ? m.good(j.good) : null, a = j.from ? m.placeShort(j.from) : null, b = j.to ? m.placeShort(j.to) : null;
     const loaded = (j.home ?? 0) + (j.aboard ?? 0), title = gd && a && b ? `${a} — ${b}` : j.title;
-    return {src: 'job', part: 'haul', icon, kind, title, sub: gd ? `${cap1(gd.short)} × ${j.units}` : null, steps: j.steps ?? [], now, from: j.from, to: j.to, good: j.good, units: j.units, danger: j.danger ?? null, urgent: !!j.urgent, load: loaded,
+    return {src: 'job', part: 'haul', icon: care?.icon ?? icon, kind: care ? `${kind}, ${care.name.toLowerCase()}` : kind, care, title, sub: gd ? `${cap1(gd.short)} × ${j.units}${care ? ` · ${care.name.toLowerCase()}` : ''}` : null, steps: j.steps ?? [], now, from: j.from, to: j.to, good: j.good, units: j.units, danger: j.danger ?? null, urgent: !!j.urgent, load: loaded,
       target: m.resolve(now?.target ?? j.target ?? (j.status === 'open' ? {node: j.from ?? j.to} : null)), take: {kind: 'net_job_take', job: j.id}, drop: {kind: 'net_job_drop', job: j.id}};
   }
   m.tasks = once(() => {

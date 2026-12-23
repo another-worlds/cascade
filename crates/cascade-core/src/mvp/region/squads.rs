@@ -90,6 +90,13 @@ pub struct GunDef {
     pub spread: f64,
     pub radius: f64,
     pub reload: f64,
+    /// Needles of one shot and how wide they fan, degrees.
+    pub pellets: u32,
+    pub fan: f64,
+    /// The distance that its owner likes, and the farthest he fires from
+    /// (0: the group's own, any).
+    pub ideal: f64,
+    pub near: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -199,6 +206,8 @@ pub struct SiteDef {
 pub struct Cfg {
     pub men: MenDef,
     pub guns: BTreeMap<String, GunDef>,
+    /// What the sides carry: side → gun → its share.
+    pub arms: BTreeMap<String, BTreeMap<String, f64>>,
     pub turret: TurretAi,
     pub car: CarAi,
     pub names: BTreeMap<String, Vec<String>>,
@@ -309,6 +318,9 @@ pub enum Gun {
     #[default]
     Carbine,
     Launcher,
+    Shotgun,
+    Smg,
+    Rifle,
 }
 
 impl Gun {
@@ -316,6 +328,29 @@ impl Gun {
         match self {
             Gun::Carbine => "carbine",
             Gun::Launcher => "launcher",
+            Gun::Shotgun => "shotgun",
+            Gun::Smg => "smg",
+            Gun::Rifle => "rifle",
+        }
+    }
+    pub fn of(key: &str) -> Gun {
+        match key {
+            "launcher" => Gun::Launcher,
+            "shotgun" => Gun::Shotgun,
+            "smg" => Gun::Smg,
+            "rifle" => Gun::Rifle,
+            _ => Gun::Carbine,
+        }
+    }
+    /// What its bullet is for the page: 0 carbine, 1 rocket, 2 and 3 are the
+    /// turrets', 4 shotgun, 5 submachine gun, 6 rifle.
+    pub fn bullet(self) -> u8 {
+        match self {
+            Gun::Carbine => 0,
+            Gun::Launcher => 1,
+            Gun::Shotgun => 4,
+            Gun::Smg => 5,
+            Gun::Rifle => 6,
         }
     }
 }
@@ -377,8 +412,10 @@ pub struct Man {
     pub fresh: f64,
     /// Seconds his cover has not covered him.
     pub bare: f64,
-    /// Gave up and handed his gun over.
+    /// His gun is not on him: handed over, or it lies beside him.
     pub disarmed: bool,
+    /// Blind and deaf until then (a flash).
+    pub stun: f64,
     /// The seat he came in.
     pub home: Option<usize>,
 }
@@ -770,6 +807,7 @@ impl World {
             let p = [at[0] + r[0] * a + f[0] * b, at[1] + r[1] * a + f[1] * b];
             men.push(Man {
                 name,
+                gun: self.squad_arm(side, num, k),
                 hp,
                 hp_max: hp,
                 at: p,
@@ -817,6 +855,68 @@ impl World {
                 "car": car.map(|i| self.region.fleet.cars[i].id.clone())}),
         );
         id
+    }
+
+    /// What a person of a side carries: by the shares of the data, the same
+    /// for the same person of the same world.
+    fn squad_arm(&self, side: Side, group: u32, n: usize) -> Gun {
+        let Some(list) = self.region.squads.cfg.arms.get(side.key()) else {
+            return Gun::Carbine;
+        };
+        let all: f64 = list.values().sum();
+        let h = super::super::noise::hash3(self.seed ^ 0x6A15, i64::from(group), n as i64, 3);
+        let mut x = super::super::noise::unit(h, 1) * all;
+        for (k, w) in list {
+            x -= w;
+            if x < 0.0 {
+                return Gun::of(k);
+            }
+        }
+        Gun::Carbine
+    }
+
+    /// Somebody's gun falls beside him.
+    fn squad_drop(&mut self, k: usize, n: usize) {
+        let (gun, side, pos, num) = {
+            let g = &mut self.region.squads.groups[k];
+            let Some(m) = g.men.get_mut(n).filter(|m| !m.disarmed) else {
+                return;
+            };
+            m.disarmed = true;
+            (m.gun, g.side, m.pos, g.n)
+        };
+        // A tube is empty after its rocket: nobody bends for it.
+        if gun != Gun::Launcher {
+            let seed = u64::from(num) * 31 + n as u64;
+            self.arms_drop(gun.key(), side.key(), pos, seed);
+        }
+    }
+
+    /// A flash took somebody's sight.
+    pub(crate) fn squad_stun(&mut self, target: &str, until: f64) {
+        let Some((g, n)) = man_of(target) else { return };
+        let Some(k) = self.region.squads.group(g) else {
+            return;
+        };
+        if let Some(m) = self.region.squads.groups[k].men.get_mut(n) {
+            m.stun = until;
+            m.sees = false;
+            m.crate_of = None;
+        }
+    }
+
+    /// A shot of the player that these people hear: they know where from.
+    pub(crate) fn squads_hear(&mut self, p: V3, heard: f64) {
+        let t = self.t;
+        for g in self.region.squads.groups.iter_mut() {
+            if g.quiet || (g.side == Side::Garrison && !g.hostile) || t - g.alarm_t < 1.0 {
+                continue;
+            }
+            if g.men.iter().any(|m| m.fights() && dist(m.pos, p) < heard) {
+                g.alarm_t = t;
+                g.alarm_at = p;
+            }
+        }
     }
 
     /// The labels of the crew in the vehicle's seats, and where the riders are.
@@ -1057,6 +1157,7 @@ impl World {
             let xz = self.region.geo.xz(pos);
             let p = self.squad_ground(xz);
             self.region.squads.groups[k].men[n].pos = p;
+            self.squad_drop(k, n);
             self.squad_event(fire::BODY, at, up_at(at), 0, side, by == "player");
             self.fact(
                 "squad_down",
@@ -1251,12 +1352,13 @@ impl World {
                 out.extend_from_slice(&[f64::from(g.n), n as f64]);
                 out.push(if g.side == Side::Rust { 1.0 } else { 0.0 });
                 out.extend_from_slice(&m.pos);
-                let gun = if m.gun == Gun::Launcher { 1.0 } else { 0.0 };
+                let gun = f64::from(m.gun as u8);
                 let aims = matches!(m.phase, Phase::Aim | Phase::Burst);
                 let flags = f64::from(u8::from(aims))
                     + if self.t - m.hit_t < 0.15 { 2.0 } else { 0.0 }
                     + if m.crate_of.is_some() { 4.0 } else { 0.0 }
-                    + if m.disarmed { 8.0 } else { 0.0 };
+                    + if m.disarmed { 8.0 } else { 0.0 }
+                    + if self.t < m.stun { 16.0 } else { 0.0 };
                 out.extend_from_slice(&[
                     m.yaw,
                     m.pitch,

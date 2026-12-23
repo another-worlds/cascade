@@ -576,6 +576,27 @@ impl World {
     /// A shot of `arms` ends at `tr`: the fact, the mark and the damage. `by`
     /// is `player` or the shooter's name. The number of the impact.
     pub(crate) fn shot_lands(&mut self, tr: &Trace, arms: Arms, dmg: i64, by: &str) -> u64 {
+        let n = self.shot_marks(tr, arms, by);
+        match &tr.on {
+            On::Target(t) => self.region_hit(t, dmg, tr.at, by),
+            On::Gunman(i, k) => {
+                self.gunman_hit(*i, *k, dmg, tr.at);
+            }
+            On::Crate(id) => self.crate_hit(id, dmg, tr.at, by),
+            On::Terminal(id) => self.screen_out(id, &tr.place, tr.at),
+            On::Drone(id) => self.drone_hit(*id, dmg, tr.at, by),
+            On::Shuttle(i) => self.shuttle_shot(*i, tr.at),
+            On::Ship => {
+                let from = add(tr.at, tr.normal);
+                self.ship_struck(from, dmg / 12, "попадание по корпусу");
+            }
+            On::Wall | On::Ground | On::Rock(_) => {}
+        }
+        n
+    }
+
+    /// The fact and the mark of a shot that ended at `tr`; the number.
+    fn shot_marks(&mut self, tr: &Trace, arms: Arms, by: &str) -> u64 {
         let now = self.t;
         self.impact.n += 1;
         let n = self.impact.n;
@@ -620,27 +641,52 @@ impl World {
             json!({"n": n, "at": tr.at, "normal": tr.normal, "on": tr.on.word(), "mat": tr.mat,
                    "power": arms.power(), "place": tr.place, "by": by, "target": target, "mark": mark}),
         );
-        match &tr.on {
-            On::Target(t) => self.region_hit(t, dmg, tr.at, by),
-            On::Gunman(i, k) => {
-                self.gunman_hit(*i, *k, dmg, tr.at);
-            }
-            On::Crate(id) => self.crate_hit(id, dmg, tr.at),
-            On::Terminal(id) => self.screen_out(id, &tr.place, tr.at),
-            On::Drone(id) => self.drone_hit(*id, dmg, tr.at, by),
-            On::Shuttle(i) => self.shuttle_shot(*i, tr.at),
-            On::Ship => {
-                let from = add(tr.at, tr.normal);
-                self.ship_struck(from, dmg / 12, "попадание по корпусу");
-            }
-            On::Wall | On::Ground | On::Rock(_) => {}
-        }
         self.toss_shot(tr, arms, by);
         n
     }
 
+    /// The needles of one shot of the player end: every one leaves its mark,
+    /// what they hit takes the sum of them at once (one shot, one wound, one
+    /// crime). The numbers of the impacts, needle by needle.
+    pub(crate) fn shot_fan(
+        &mut self,
+        traces: &[Option<Trace>],
+        gun: &super::region::forge::Gun,
+        arms: Arms,
+        dmg: i64,
+    ) -> Vec<Option<u64>> {
+        let mut sums: Vec<(On, i64)> = Vec::new();
+        for t in traces.iter().flatten() {
+            let d = gun.hurts(dmg, t.t);
+            match sums.iter_mut().find(|s| s.0 == t.on) {
+                Some(s) => s.1 += d,
+                None => sums.push((t.on.clone(), d)),
+            }
+        }
+        let mut out = Vec::new();
+        for t in traces {
+            let Some(t) = t else {
+                out.push(None);
+                continue;
+            };
+            let i = sums.iter().position(|s| s.0 == t.on && s.1 > 0);
+            // The first needle in it carries the whole; the rest only mark.
+            let whole = i.map(|i| std::mem::take(&mut sums[i].1));
+            let n = match whole {
+                Some(d) => self.shot_lands(t, arms, d, "player"),
+                None => self.shot_marks(t, arms, "player"),
+            };
+            out.push(Some(n));
+        }
+        out
+    }
+
     /// A crate was hit: some of its goods run out; at the end it breaks.
-    fn crate_hit(&mut self, id: &str, dmg: i64, at: V3) {
+    pub(crate) fn crate_hit(&mut self, id: &str, dmg: i64, at: V3, by: &str) {
+        // A box of charges does not leak, it goes off.
+        if self.tare_shot(id, dmg, by) {
+            return;
+        }
         let hp = self.impact.crates.entry(id.to_string()).or_insert(0);
         *hp += dmg;
         let broken = *hp >= CRATE_HP;
@@ -672,6 +718,7 @@ impl World {
             "crate_broken",
             json!({"item": id, "at": at, "contract": contract}),
         );
+        self.trade_crate_lost(contract.as_deref(), "груз расстрелян");
         let failed = contract.and_then(|cid| {
             let c = self
                 .econ
@@ -687,6 +734,11 @@ impl World {
                 json!({"contract": cid, "status": "failed", "why": "груз расстрелян"}),
             );
         }
+    }
+
+    /// A crate is gone another way: its count of hits goes with it.
+    pub(crate) fn impact_forget(&mut self, id: &str) {
+        self.impact.crates.remove(id);
     }
 
     /// A terminal goes dark.

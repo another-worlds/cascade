@@ -125,7 +125,7 @@ export function createLean(R) {
   }
 
   // ---------- down and up ----------
-  const free = () => !g.pose && !g.seated && !g.anim && g.body.grounded && !(g.crouch || g.body.crouch > 0.1) && !R.hands.full && !R.hands.busy && !R.W.tool && !R.vehicles?.riding && !R.devices.wrist?.open;
+  const free = () => !g.pose && !g.seated && !g.anim && g.body.grounded && !(g.crouch || g.body.crouch > 0.1) && !R.hands.full && !R.hands.busy && !R.W.tool && !R.arms?.armed && !R.vehicles?.riding && !R.devices.wrist?.open;
   /** E is somebody else's here: a screen, a button of the ship, a hatch. */
   const taken = () => !!R.hands.focus || !!R.work?.terminals?.focus || !!R.screens.focus || !!game.gazeTarget?.() || !!R.work?.prompt?.();
   function at() { return free() ? find(g.frame, g.body.pos, g.body.yaw) : null; }

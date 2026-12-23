@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "about": "Containers with character (ADR 0069). A good names its container (`goods.<id>.pack` of mvp-region.json). `fall` and `jolt`: per cent of the condition for every m/s of a blow above the free speed. `open_s`: how long E is held. Masses are whole grams, temperatures tenths of a degree, the condition whole per cent.",
+  "reach": 2.6,
+  "half": 0.58,
+  "packs": {
+    "crate": {"name": "Ящик", "text": "держит удар, внутри штучный груз", "hit": 6, "open_s": 0.9},
+    "bin": {"name": "Бункер", "text": "открыт сверху, удар ему не страшен", "hit": 2, "open_s": 0},
+    "tank": {"name": "Бак", "text": "кран на каждой стороне", "hit": 8, "open_s": 0},
+    "cold": {"name": "Термоконтейнер", "text": "держит +4 °C, пока есть питание", "hit": 8, "open_s": 0.9},
+    "sealed": {"name": "Кейс с пломбой", "text": "не бить; без пломбы дешевле", "hit": 14, "open_s": 2.4},
+    "rack": {"name": "Батарейная стойка", "text": "заряжает машину рядом", "hit": 10, "open_s": 0.9},
+    "charge": {"name": "Ящик зарядов", "text": "разбитый взрывается", "hit": 10, "open_s": 1.4}
+  },
+  "inside": {
+    "food": {"thing": "ration", "g": 350, "one": "паёк", "few": "пайка", "many": "пайков"},
+    "meds": {"thing": "medpen", "g": 90, "one": "шприц", "few": "шприца", "many": "шприцев"},
+    "cells": {"thing": "battery", "g": 400, "one": "батарея", "few": "батареи", "many": "батарей"},
+    "ammo": {"thing": "battery", "g": 400, "one": "заряд", "few": "заряда", "many": "зарядов", "name": "Заряд к оружию"},
+    "parts": {"thing": "part", "g": 900, "one": "деталь", "few": "детали", "many": "деталей", "of": ["coil_std", "board", "cover_m", "sight_std", "p_coil"]},
+    "metal": {"thing": "ingot", "g": 6000, "one": "слиток", "few": "слитка", "many": "слитков"},
+    "alloy": {"thing": "ingot", "g": 6000, "one": "слиток", "few": "слитка", "many": "слитков"},
+    "modules": {"thing": "module", "g": 14000, "one": "модуль", "few": "модуля", "many": "модулей", "of": ["air_block", "recycler", "governor", "bigcell"]},
+    "crystal": {"thing": "crystal", "g": 2000, "one": "кристалл", "few": "кристалла", "many": "кристаллов"},
+    "ice": {"thing": "chunk", "g": 9000, "one": "глыба", "few": "глыбы", "many": "глыб"},
+    "ore_fe": {"thing": "chunk", "g": 9000, "one": "кусок", "few": "куска", "many": "кусков"},
+    "ore_ti": {"thing": "chunk", "g": 9000, "one": "кусок", "few": "куска", "many": "кусков"},
+    "ore_cu": {"thing": "chunk", "g": 9000, "one": "кусок", "few": "куска", "many": "кусков"},
+    "ore_li": {"thing": "chunk", "g": 9000, "one": "кусок", "few": "куска", "many": "кусков"}
+  },
+  "fall": {"free": 2.4, "floor": 5},
+  "jolt": {"free": 5.0, "floor": 5, "again_s": 0.6},
+  "cold": {
+    "set": 40, "warm": 80, "hot": 150, "room": 240,
+    "battery_s": 360, "charge_k": 4, "open_k": 6,
+    "up_s": 2.0, "down_s": 0.8,
+    "warm_s": 6, "hot_s": 3, "floor": 10,
+    "cars": ["truck"], "plate_m": 2.4
+  },
+  "seal": {"cut_pct": 60, "black_pct": 60, "black_org": "rust"},
+  "tap": {"ml_s": 420, "big_ml_s": 2600, "free_ml": 2000},
+  "rack": {"energy_s": 9.0, "rack_per_energy": 0.25, "gun": 1.0, "car_m": 5.5, "empty_pct": 60},
+  "blast": {"at": 45, "fuse_s": 4.0, "chain_s": 0.35, "r": 7.5, "player": 85, "car": 90, "squad": 120, "crate": 70, "jolt": 7.0},
+  "pay": {"whole": 90, "per_pct": 2},
+  "care": {
+    "cold": {"name": "Холод", "line": "держать ниже +8 °C", "pay_pct": 130, "rep": 2},
+    "fragile": {"name": "Хрупкое", "line": "сдать не ниже 90 %", "pay_pct": 135, "rep": 2},
+    "danger": {"name": "Опасное", "line": "не бить: взорвётся", "pay_pct": 150, "rep": 4}
+  },
+  "cares": {"cold": "cold", "sealed": "fragile", "charge": "danger"},
+  "hand": {
+    "canister": {"give_pay": 12, "give_rep": 3, "short": 0.35},
+    "coolbag": {"cold_s": 2400},
+    "fresh": {"kinds": ["ration", "medpen"], "spoil_s": 420, "step_s": 6, "floor": 300},
+    "hard": {"kinds": ["module", "medpen", "crystal", "tester"], "free": 2.2, "per": 90, "floor": 200}
+  },
+  "yard": [
+    {"place": "hub", "pos": [-43.4, 0.6, 15.2], "good": "modules", "owner": "n:hub"},
+    {"place": "hub", "pos": [-43.4, 0.6, 17.3], "good": "meds", "owner": "n:hub"},
+    {"place": "hub", "pos": [-41.5, 0.6, 17.3], "good": "parts", "owner": "n:hub"}
+  ]
+}

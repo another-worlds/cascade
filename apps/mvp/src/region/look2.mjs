@@ -19,6 +19,7 @@ import {slimGeometry, slimTexture} from './slim.mjs';
 import {lookMaterial, groundMaterial, DOORS} from './looks/material.mjs';
 import {withDark} from './daily/dark.mjs';
 import {fileBytes} from '../files.mjs';
+import {roomsAir, shut} from './air.mjs';
 import lightUrl from '../../models/looks_light.bin';
 import lightHead from '../../models/looks_light.json';
 
@@ -383,6 +384,9 @@ export function buildLook2(id, P) {
   for (const l of B.lights) {
     const s = l.to ? new THREE.SpotLight(new THREE.Color(...l.color), l.power, l.reach, l.angle ?? 0.8, 0.5, 2) : new THREE.PointLight(new THREE.Color(...l.color), l.power, l.reach, 2);
     s.position.set(...l.p);
+    // A lamp of a room glows in the air of that room only (air.mjs).
+    const room = P.rooms?.find((r) => l.p.every((v, i) => v > r.min[i] && v < r.max[i]));
+    if (room) s.userData.air = shut(id, room);
     if (l.to) { s.target.position.set(...l.to); detail.add(s.target); }
     detail.add(s);
   }
@@ -402,8 +406,9 @@ export function buildLook2(id, P) {
     anchors.terminals.push({id: t.id, kind: t.kind, name: t.name, pos: t.pos.slice(), facing: f.slice(), screen: {center: t.pos.map((v, i) => v + f[i] * 0.008), normal: f.slice(), size: SCREEN.slice()}, kiosk: {light: t.pos.map((v, i) => v + f[i] * 0.9 + (i === 1 ? 0.6 : 0)), sign: null}});
   }
 
-  // ----- people
-  const people = peopleOf(P, B, detail, lightAt(id));
+  // ----- people, and the air of the rooms
+  const light = lightAt(id), people = peopleOf(P, B, detail, light);
+  if (P.rooms?.length) anchors.kits = [roomsAir(id, {rooms: P.rooms, light: (x, y, z) => light(x, y, z)?.c, look: 'own'})];
 
   // ----- doors
   const doors = doorsOf(B, P, u, detail, colliders);

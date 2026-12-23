@@ -51,7 +51,7 @@ export function createLaw(R) {
   }
 
   // ----- the witness who reports now: E pays, E held frightens
-  const armed = () => R.W.tool === 'carbine' || ['pistol', 'carbine'].includes((R.st.person?.hands ?? R.st.person?.hand)?.kind);
+  const armed = () => R.W.tool === 'carbine' || ['pistol', 'carbine', 'shotgun', 'smg', 'rifle'].includes((R.st.person?.hands ?? R.st.person?.hand)?.kind);
   function target() {
     const q = L().report;
     if (!q || !q.talk || !q.pos || g.pose || g.seated || g.anim) return null;

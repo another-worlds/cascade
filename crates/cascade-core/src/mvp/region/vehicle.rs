@@ -1161,6 +1161,9 @@ impl World {
                 self.fleet_damage(i, dmg, p, why);
             }
         }
+        if knock > 0.0 {
+            self.tare_jolt(i, knock);
+        }
         if mine && knock > 8.5 {
             self.hurt_player("удар в машине", ((knock - 8.5) * 5.0) as i64 + 4, at);
         }

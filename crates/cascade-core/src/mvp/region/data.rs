@@ -20,6 +20,8 @@ pub struct Good {
     pub base: i64,
     /// `raw`, `made` or `need`.
     pub class: String,
+    /// The container it travels in (`region/tare.rs`).
+    pub pack: String,
     pub color: String,
 }
 

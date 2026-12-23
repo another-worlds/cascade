@@ -29,7 +29,10 @@ export function build() {
   P.npc('raiders_fence', -20.6, -41.9, 160, 'folded', 'барыга', 'Мадам Зейн');
   P.npc('raiders_hacker', -10.2, -35.4, -60, 'tablet', 'хакерша', 'Искра');
   P.solid('counter', [-24.6, 0, -39.8], [-19, 1.02, -39.1], {id: 'fence_counter', style: 'counter'});
-  P.shelf('raiders_goods', -26.4, -35, -90, {w: 3, d: 0.6, name: 'Товар', things: [['carbine', 0, -0.9], ['pistol', 0, 0], ['battery', 0, 0.6], ['medpen', 0, 1.1]]});
+  // The rack of the black market (region/arms/shop.rs hangs it, src/region/arms/rack.mjs draws it) and its desk.
+  P.solid('shelf', [-23.0, 0, -31.34], [-18.6, 0.96, -30.8], {id: 'raiders_rack_box', style: 'shelf', hidden: true});
+  P.spot('rack', 'raiders_rack', [-20.8, 1.4, -31.1], {yaw: 0, name: 'Товар'});
+  P.terminal('raiders_arms', 'arms', [-26.1, 1.45, -34.9], 'E', 'Оружие: купить, сдать', {wall: true});
   P.diner('raiders_diner', -34, -36, {w: 1.8, d: 0.9, things: [['cup', 0.3, 0.1], ['bottle', -0.4, 0], ['ration', 0, -0.2]]});
   P.npc('raiders_player', -34.4, -36.79, 180, 'sit', 'стрелок', 'Косой Пит', {seat: 'raiders_diner_1'});
   for (let i = 0; i < 4; i++) P.bed(`raiders_bed_${i + 1}`, -41.6 + i * 3.4, -42, 0, {side: i % 2 ? -1 : 1});

@@ -946,7 +946,9 @@ impl World {
             }
             (Some("pack"), _) => {
                 let (used, cap) = self.pack_volume();
-                let big = matches!(d.slot.as_str(), "hands" | "back" | "sling");
+                // A second long weapon has no strap: it lies in the pack.
+                let big = matches!(d.slot.as_str(), "hands" | "back")
+                    || (d.slot == "sling" && free(&TLoc::Sling));
                 if big || cap <= 0.0 || used + d.vol > cap + 1e-9 {
                     return Err(match d.slot.as_str() {
                         "back" => "рюкзак в рюкзак не положить".into(),
@@ -1033,9 +1035,10 @@ impl World {
             .filter(|q| dist(*q, p) < 1.2)
             .unwrap_or_else(|| mad(p, norm(v), 0.4));
         // The way it goes: an arc, a bounce, a roll (toss.rs).
-        let super::toss::Flight { path, rest } = self.toss(x, v, &t.kind);
+        let super::toss::Flight { path, rest, blow } = self.toss(x, v, &t.kind);
         let yaw = a["yaw"].as_f64().unwrap_or(0.0);
         self.thing_move(&t.id, TLoc::World { pos: rest.pos, yaw });
+        self.hand_fell(&t.id, blow);
         let ml = self.toss_tumbled(&t.id, path.len());
         self.toss_among(&t, &path);
         let dt = super::toss::DT;
@@ -1136,6 +1139,8 @@ impl World {
             .map(|d| d.class.clone())
             .unwrap_or_default();
         let needs = &self.region.data.needs;
+        // What has spoiled helps less (tare/hand.rs); of a machine it is whole.
+        let fresh = t.quality.unwrap_or(1000).clamp(200, 1000);
         match class.as_str() {
             "drink" => {
                 if t.ml <= 0 {
@@ -1164,9 +1169,9 @@ impl World {
             "food" => {
                 let (gives, more) = self.daily_meal(&t);
                 let h = &mut self.fight.fighter;
-                h.health = (h.health + gives).min(super::super::fight::HEALTH);
+                h.health = (h.health + gives * fresh / 1000).min(super::super::fight::HEALTH);
                 let health = h.health;
-                self.region.person.fed_until = self.t + FED_S + more;
+                self.region.person.fed_until = self.t + (FED_S + more) * fresh as f64 / 1000.0;
                 self.thing_gone(&t.id, "съедено");
                 Ok(json!({"used": "food", "health": health}))
             }
@@ -1175,7 +1180,7 @@ impl World {
                 if h.health >= super::super::fight::HEALTH {
                     return Err("вы здоровы".into());
                 }
-                h.health = (h.health + 60).min(super::super::fight::HEALTH);
+                h.health = (h.health + 60 * fresh / 1000).min(super::super::fight::HEALTH);
                 let health = h.health;
                 self.thing_gone(&t.id, "введено");
                 Ok(json!({"used": "med", "health": health}))
@@ -1197,6 +1202,7 @@ impl World {
                 Ok(json!({"used": "ammo", "spares": spares}))
             }
             "tool" | "weapon" => Err("наведите и нажмите левую кнопку".into()),
+            "throw" => Err("держите левую кнопку и отпустите, чтобы бросить".into()),
             _ => Err("этим нечего делать здесь".into()),
         }
     }
@@ -1526,6 +1532,13 @@ impl World {
             v["yaw"] = json!(yaw);
         }
         v
+    }
+
+    /// The passport of what [`World::thing_make`] would make: a thing that is
+    /// seen and not yet taken (tare.rs).
+    pub(crate) fn thing_preview(&self, kind: &str, extra: &Value) -> Value {
+        make(&self.region, &mut 0, kind, extra, TLoc::Gone)
+            .map_or(Value::Null, |t| self.thing_json(&t))
     }
 
     pub(crate) fn person_json(&self) -> Value {

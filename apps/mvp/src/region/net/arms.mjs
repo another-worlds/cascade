@@ -11,7 +11,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import './sounds.mjs';
 import {material, P} from '../machine.mjs';
 import {Lean} from './lean.mjs';
-import {containers} from './crates.mjs';
+import {containers, FAR} from './crates.mjs';
 import {dist} from '../../game/math.mjs';
 
 const TAKEN = 0.4; // of a crate's time: the clamp has it (region/net.rs)
@@ -341,9 +341,9 @@ export function createArms(R, K) {
     S.pipes.forEach((q, j) => q.set(f, [e[0], lerp(c1, c3, j / 2), e[2]]));
   }
   /** Every crate the machines have now; the lamps blink while they work. */
-  function crates(S) {
+  function crates(S, eye) {
     S.crates.begin();
-    const put = (x, y, z, good) => S.crates.add(M.makeTranslation(x, y, z), good);
+    const e = S.frame.toLocal(S.seenFrom = eye), put = (x, y, z, good) => S.crates.add(M.makeTranslation(x, y, z), good, Math.hypot(x - e[0], y - e[1], z - e[2]) > FAR);
     for (const d of S.docks) {
       if (d.kind === 'filler') continue;
       if (d.holds) put(d.p[0], d.p[1] - HALF, d.p[2], d.holds);
@@ -384,7 +384,7 @@ export function createArms(R, K) {
           if (!rest || !was || !d.live) { pose(S, d); moved = true; }
           d.live = true;
         }
-        if (moved || S.docks.some((d) => d.busy)) crates(S);
+        if (moved || S.docks.some((d) => d.busy) || (seen && dist(S.seenFrom ?? S.sys, eye) > 4)) crates(S, eye);
       }
     },
   };

@@ -149,7 +149,41 @@ impl World {
 
     /// Fire from a muzzle along a direction with this spread.
     pub(super) fn squad_fire(&mut self, from: V3, dir: V3, spread: f64, s: &Shooter) {
+        self.squad_volley(from, dir, spread, s, 1, 0.0);
+    }
+
+    /// The same with `n` needles in a fan `fan` degrees wide.
+    pub(super) fn squad_volley(
+        &mut self,
+        from: V3,
+        dir: V3,
+        spread: f64,
+        s: &Shooter,
+        n: u32,
+        fan: f64,
+    ) {
         let dir = self.squad_scatter(norm(dir), spread);
+        for _ in 1..n {
+            let d = self.squad_scatter(dir, fan);
+            self.squad_bullet(from, d, s);
+        }
+        self.squad_bullet(from, dir, s);
+        self.squad_event(FLASH, from, dir, s.gun, s.side, s.player);
+        // Everybody near hears it.
+        let (t, side) = (self.t, s.side);
+        for g in self.region.squads.groups.iter_mut() {
+            if g.side == side && !(s.player && g.hostile) {
+                continue;
+            }
+            let near = g.men.first().is_some_and(|m| dist(m.pos, from) < 230.0);
+            if near && t - g.alarm_t > 1.0 {
+                g.alarm_t = t;
+                g.alarm_at = from;
+            }
+        }
+    }
+
+    fn squad_bullet(&mut self, from: V3, dir: V3, s: &Shooter) {
         let q = &mut self.region.squads;
         q.next += 1;
         q.bullets.push(Bullet {
@@ -168,19 +202,6 @@ impl World {
             player: s.player,
             hostile: s.hostile,
         });
-        self.squad_event(FLASH, from, dir, s.gun, s.side, s.player);
-        // Everybody near hears it.
-        let (t, side) = (self.t, s.side);
-        for g in self.region.squads.groups.iter_mut() {
-            if g.side == side && !(s.player && g.hostile) {
-                continue;
-            }
-            let near = g.men.first().is_some_and(|m| dist(m.pos, from) < 230.0);
-            if near && t - g.alarm_t > 1.0 {
-                g.alarm_t = t;
-                g.alarm_at = from;
-            }
-        }
     }
 
     /// Is this vehicle one of that side's (its bullets pass it)?
@@ -350,7 +371,15 @@ impl World {
                 }
             }
         }
-        self.squad_scare(b.pos, b.side, if b.gun >= G_LIGHT { 3.0 } else { 1.8 });
+        self.squad_scare(
+            b.pos,
+            b.side,
+            if matches!(b.gun, G_LIGHT | G_HEAVY) {
+                3.0
+            } else {
+                1.8
+            },
+        );
     }
 
     /// Raiders came for the crates: they aim off the truck that they want
@@ -506,6 +535,33 @@ impl World {
             }
         }
         self.squad_scare(at, b.side, b.radius * 1.6);
+    }
+
+    /// A blast that is nobody's shot (a box of charges): everybody on foot
+    /// near it, whatever his side.
+    pub(crate) fn squads_blast(&mut self, at: V3, r: f64, dmg: i64, by: &str) {
+        let up = up_at(at);
+        self.squad_event(
+            BLAST,
+            mad(at, up, 0.2),
+            up,
+            G_HEAVY,
+            Side::Rust,
+            by == "player",
+        );
+        for k in 0..self.region.squads.groups.len() {
+            for n in 0..self.region.squads.groups[k].men.len() {
+                let m = &self.region.squads.groups[k].men[n];
+                if m.seat.is_some() || m.phase == super::Phase::Down {
+                    continue;
+                }
+                let chest = mad(m.pos, up_at(m.pos), 1.0);
+                let w = ((1.0 - dist(chest, at) / r).max(0.0) * 1.35).min(1.0);
+                if w > 0.0 {
+                    self.squad_wound(k, n, (dmg as f64 * w) as i64, m.pos, by);
+                }
+            }
+        }
     }
 
     /// The muzzle of a vehicle's turret and the way it points.
