@@ -909,6 +909,7 @@ impl World {
                 pos: rest,
             },
         );
+        self.tare_fell(&id, dist(pos, rest));
         let mut out = json!({"item": id, "place": place, "pos": rest});
         // A contract crate on its destination's lift: delivered.
         if let Some(dest) = on_platform {

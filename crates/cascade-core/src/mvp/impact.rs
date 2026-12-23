@@ -625,7 +625,7 @@ impl World {
             On::Gunman(i, k) => {
                 self.gunman_hit(*i, *k, dmg, tr.at);
             }
-            On::Crate(id) => self.crate_hit(id, dmg, tr.at),
+            On::Crate(id) => self.crate_hit(id, dmg, tr.at, by),
             On::Terminal(id) => self.screen_out(id, &tr.place, tr.at),
             On::Drone(id) => self.drone_hit(*id, dmg, tr.at, by),
             On::Shuttle(i) => self.shuttle_shot(*i, tr.at),
@@ -639,7 +639,11 @@ impl World {
     }
 
     /// A crate was hit: some of its goods run out; at the end it breaks.
-    fn crate_hit(&mut self, id: &str, dmg: i64, at: V3) {
+    pub(crate) fn crate_hit(&mut self, id: &str, dmg: i64, at: V3, by: &str) {
+        // A box of charges does not leak, it goes off.
+        if self.tare_shot(id, dmg, by) {
+            return;
+        }
         let hp = self.impact.crates.entry(id.to_string()).or_insert(0);
         *hp += dmg;
         let broken = *hp >= CRATE_HP;
@@ -671,6 +675,7 @@ impl World {
             "crate_broken",
             json!({"item": id, "at": at, "contract": contract}),
         );
+        self.trade_crate_lost(contract.as_deref(), "груз расстрелян");
         let failed = contract.and_then(|cid| {
             let c = self
                 .econ
@@ -686,6 +691,11 @@ impl World {
                 json!({"contract": cid, "status": "failed", "why": "груз расстрелян"}),
             );
         }
+    }
+
+    /// A crate is gone another way: its count of hits goes with it.
+    pub(crate) fn impact_forget(&mut self, id: &str) {
+        self.impact.crates.remove(id);
     }
 
     /// A terminal goes dark.

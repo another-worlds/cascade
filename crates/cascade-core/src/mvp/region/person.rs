@@ -1042,6 +1042,7 @@ impl World {
         };
         let yaw = a["yaw"].as_f64().unwrap_or(0.0);
         self.thing_move(&t.id, TLoc::World { pos: rest.pos, yaw });
+        self.hand_fell(&t.id, super::super::math::len(v));
         Ok(json!({"thing": t.id, "path": path, "dt": DT, "pos": rest.pos, "place": rest.place}))
     }
 

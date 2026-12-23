@@ -2261,6 +2261,39 @@ impl World {
     }
 
     /// The system position of a place-local point.
+    /// Is a loader's plate this near? What stands on it has power.
+    pub(crate) fn net_plate_near(&self, p: V3, r: f64) -> bool {
+        let xz = self.region.geo.xz(p);
+        self.region.net.nodes.iter().any(|n| {
+            n.docks.iter().any(|d| {
+                gap(d.pos, xz) < 20.0
+                    && self
+                        .net_sys(&n.place, d.drop)
+                        .is_some_and(|q| super::super::math::dist(q, p) < r)
+            })
+        })
+    }
+
+    /// A crate of a vehicle that carries for the network is gone on the way.
+    pub(crate) fn net_load_lost(&mut self, car: usize, cell: usize) {
+        if let Some(x) = self.region.fleet.cars[car].load.get_mut(cell) {
+            *x = None;
+        }
+        let net = &mut self.region.net;
+        if let Some(t) = net.trucks.iter_mut().find(|t| t.car == Some(car))
+            && let Some(g) = t.load.get_mut(cell).and_then(Option::take)
+        {
+            net.ledger.lost[g] += U;
+        }
+        for r in self.region.squads.raids.iter_mut() {
+            if r.truck == car
+                && let Some(x) = r.load.get_mut(cell)
+            {
+                *x = None;
+            }
+        }
+    }
+
     fn net_sys(&self, place: &str, l: V3) -> Option<V3> {
         Some(self.places.get(place)?.frame.to_system(l))
     }

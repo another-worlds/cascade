@@ -725,6 +725,10 @@ impl World {
             let m = t.module.clone().unwrap_or(Value::Null);
             let sum = if held {
                 0
+            } else if m["from"] == "crate" {
+                // Bought by the crate: its price by weight, no more.
+                let base = self.region.data.goods.get(&good).map_or(0, |x| x.base);
+                base * t.g() / (self.unit_g(&good) * 1000).max(1)
             } else {
                 self.ore_pay(&t.kind, &good, t.g(), q)
             };

@@ -14,7 +14,7 @@ use super::super::super::math::{V3, dist, mad};
 use super::super::super::noise::{hash3, unit};
 use super::{Haul, LEAD_S, LEAD_TANK_S, Net, TAKEN, U, gap};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A hand reaches a terminal from this far, metres.
 const REACH: f64 = 2.8;
@@ -38,6 +38,9 @@ pub const COUNCIL: usize = 6;
 /// own ones carry water to the settlement, seconds.
 const ERRAND_S: f64 = 1_800.0;
 const COUNCIL_MARK: &str = "council";
+/// The mark of a crate that is a node's own and stands in its yard: nobody
+/// pays for bringing it back.
+const YARD_MARK: &str = "yard";
 
 /// A dock that is kept for the player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,6 +144,12 @@ pub struct Job {
     /// The crates that came out of the store.
     pub items: Vec<String>,
     pub home: usize,
+    /// Crates that will not come any more.
+    pub lost: usize,
+    /// What the crates at home were worth, thousandths, and the worst one's
+    /// condition, per cent.
+    pub worth: i64,
+    pub cond: i64,
     pub ended: f64,
     /// Crates round a wreck: where.
     pub wreck: Option<[f64; 2]>,
@@ -384,6 +393,44 @@ impl World {
         let id = self.trade_crate(g.unwrap_or(0), owner, None, loc);
         self.region.net.trade.noted.insert(id.clone());
         id
+    }
+
+    /// A crate that stands in the world from the start, or the debugger's.
+    pub(crate) fn trade_crate_yard(&mut self, good: &str, owner: &str, loc: Loc) -> String {
+        let g = self.region.net.goods.iter().position(|x| x == good);
+        self.trade_crate(g.unwrap_or(0), owner, Some(YARD_MARK.into()), loc)
+    }
+
+    /// Has a loader this crate in its list now?
+    pub(crate) fn trade_holds(&self, id: &str) -> bool {
+        (self.region.net.trade.ops.iter()).any(|o| o.items.iter().any(|x| x == id))
+    }
+
+    /// This foreign crate was noted already: the beam does not count it again.
+    pub(crate) fn trade_note(&mut self, id: &str) {
+        self.region.net.trade.noted.insert(id.to_string());
+    }
+
+    /// A crate of a job was destroyed: the job counts without it, and fails
+    /// when nothing of it is left.
+    pub(crate) fn trade_crate_lost(&mut self, contract: Option<&str>, why: &str) {
+        let Some(id) = contract.and_then(|c| c.strip_prefix("net:")) else {
+            return;
+        };
+        let jobs = &mut self.region.net.trade.jobs;
+        let Some(k) = jobs.iter().position(|j| j.id == id) else {
+            return;
+        };
+        jobs[k].lost += 1;
+        let j = &jobs[k];
+        if j.state != JobState::Taken || j.home + j.lost < j.units {
+            return;
+        }
+        if j.home == 0 {
+            self.trade_job_fails(k, why);
+        } else {
+            self.trade_job_ends(k);
+        }
     }
 
     /// The crates of a lost truck, round its wreck; a job to bring them back.
@@ -685,10 +732,14 @@ impl World {
         else {
             return;
         };
+        // A half-empty container brings what is left in it.
+        let worth = self.tare_freight(&id);
+        let cond = self.tare(&id).cond;
+        let milli = self.tare_into_store(&id);
         self.move_item(&id, Loc::Gone);
         let net = &mut self.region.net;
-        net.nodes[o.node].stock[g] += U;
-        net.ledger.given[g] += U;
+        net.nodes[o.node].stock[g] += milli;
+        net.ledger.given[g] += milli;
         let node = net.nodes[o.node].id.clone();
         let name = self.region.data.goods[&self.region.net.goods[g]]
             .short
@@ -709,7 +760,7 @@ impl World {
             }
             Why::Job => {
                 if let Some(j) = o.job.clone() {
-                    self.trade_job_crate(&j);
+                    self.trade_job_crate(&j, worth, cond);
                 }
             }
             Why::Council => {
@@ -993,15 +1044,27 @@ impl World {
 
     // ----- freight jobs -----
 
-    fn trade_job_crate(&mut self, id: &str) {
+    /// A crate of a job is home: worth so many thousandths of a whole one, in
+    /// this condition.
+    fn trade_job_crate(&mut self, id: &str, worth: i64, cond: i64) {
         let Some(k) = self.region.net.trade.jobs.iter().position(|j| j.id == id) else {
             return;
         };
-        self.region.net.trade.jobs[k].home += 1;
-        let j = self.region.net.trade.jobs[k].clone();
-        if j.home < j.units || j.state != JobState::Taken {
-            return;
+        let j = &mut self.region.net.trade.jobs[k];
+        j.cond = if j.home == 0 { cond } else { j.cond.min(cond) };
+        j.home += 1;
+        j.worth += worth;
+        if j.home + j.lost >= j.units && j.state == JobState::Taken {
+            self.trade_job_ends(k);
         }
+    }
+
+    /// Every crate of a job that could come has come: the pay follows what
+    /// they are worth, the thanks only whole goods.
+    fn trade_job_ends(&mut self, k: usize) {
+        let j = self.region.net.trade.jobs[k].clone();
+        let pay = (j.pay * j.worth + 500) / (j.units.max(1) as i64 * 1000);
+        let whole = j.worth >= j.units as i64 * 995;
         let now = self.t;
         let x = &mut self.region.net.trade.jobs[k];
         x.state = JobState::Done;
@@ -1009,20 +1072,20 @@ impl World {
         x.until = now + 600.0;
         let to = self.region.net.nodes[j.to].id.clone();
         let name = self.trade_job_title(&j);
-        let _ = self.pay(
-            &format!("n:{to}"),
-            "player",
-            j.pay,
-            &format!("фрахт: {name}"),
-        );
+        let _ = self.pay(&format!("n:{to}"), "player", pay, &format!("фрахт: {name}"));
         let org = self.region.data.nodes[j.to].org.clone();
-        self.law_rep(&org, j.rep, "груз довезён");
-        let r = json!({"kind": "job", "job": j.id, "title": name, "credits": j.pay, "t": self.t});
+        if whole {
+            self.law_rep(&org, j.rep, "груз довезён");
+        } else if j.worth * 2 < j.units as i64 * 1000 {
+            self.law_rep(&org, -3, "груз довезён порченым");
+        }
+        let r = json!({"kind": "job", "job": j.id, "title": name, "credits": pay, "full": j.pay,
+            "cond": j.cond, "lost": j.lost, "good": self.region.net.goods[j.good], "t": self.t});
         self.region.net.trade.receipt = Some(r.clone());
         self.fact("net_receipt", r);
         self.fact(
             "net_job",
-            json!({"job": j.id, "status": "done", "credits": j.pay}),
+            json!({"job": j.id, "status": "done", "credits": pay}),
         );
     }
 
@@ -1151,7 +1214,13 @@ impl World {
                     }
                     .min(most);
                     let dry = 1.0 - have as f64 / to.cap[g] as f64;
-                    let score = dry + unit(h, 1) * 0.9
+                    let care = self.tare_care(&net.goods[g]);
+                    // Every kind of care has its place on the boards.
+                    let rare = care.is_some()
+                        && !net.trade.jobs.iter().any(|j| {
+                            j.state == JobState::Open && self.tare_care(&net.goods[j.good]) == care
+                        });
+                    let score = dry + if rare { 1.6 } else { 0.0 } + unit(h, 1) * 0.9
                         - on_board(a) as f64 * 0.12
                         - on_board(b) as f64 * 0.05;
                     if best.as_ref().is_none_or(|x| score > x.0) {
@@ -1189,7 +1258,10 @@ impl World {
         };
         let cap = self.region.net.nodes[h.to].cap[h.good] as f64;
         let low = (1.0 - have as f64 / (cap * 0.25).max(1.0)).clamp(0.0, 1.0);
-        let pay = PAY_MIN * minutes * risk * (1.0 + 0.5 * low) * (0.6 + 0.4 * n / 6.0);
+        let care = (self.tare_care(&self.region.net.goods[h.good]))
+            .and_then(|c| self.region.tare.data.care.get(&c).cloned());
+        let (extra, thanks) = care.map_or((1.0, 0), |c| (c.pay_pct as f64 / 100.0, c.rep));
+        let pay = PAY_MIN * minutes * risk * (1.0 + 0.5 * low) * (0.6 + 0.4 * n / 6.0) * extra;
         let id = self.trade_id("f");
         self.region.net.trade.jobs.push(Job {
             id,
@@ -1198,7 +1270,7 @@ impl World {
             good: h.good,
             units: h.n,
             pay: pay.round() as i64,
-            rep: 3 + h.n as i64 + danger,
+            rep: 3 + h.n as i64 + danger + thanks,
             danger,
             urgent: low > 0.0,
             state: JobState::Open,
@@ -1494,8 +1566,9 @@ impl World {
         }
         let gid = net.goods[g].clone();
         let units = a["units"].as_u64().unwrap_or(1).clamp(1, 12) as usize;
+        let black = self.trade_black(n);
         let mut mine: Vec<_> = self
-            .trade_mine(n, |owner, c| owner == "player" && c.is_none())
+            .trade_mine(n, |owner, c| self.trade_sells(black, owner, c))
             .into_iter()
             .filter(|x| {
                 self.econ
@@ -1507,8 +1580,8 @@ impl World {
             return Err("ваших ящиков с этим товаром во дворе нет".into());
         }
         mine.truncate(units);
-        let pay: Vec<i64> = (0..mine.len() as i64)
-            .map(|i| self.region.net.bid(n, g, i))
+        let pay: Vec<i64> = (mine.iter().zip(0i64..))
+            .map(|(x, i)| self.trade_worth(&x.0, self.region.net.bid(n, g, i), black))
             .collect();
         let sum: i64 = pay.iter().sum();
         let count = mine.len();
@@ -1516,6 +1589,30 @@ impl World {
         Ok(
             json!({"node": self.region.net.nodes[n].id, "good": gid, "units": count, "credits": sum}),
         )
+    }
+
+    /// The market of those who ask no questions.
+    fn trade_black(&self, n: usize) -> bool {
+        self.region.data.nodes[n].org == self.region.tare.data.seal.black_org
+    }
+
+    /// May the player sell this crate here: his own; at the black market
+    /// somebody's too.
+    fn trade_sells(&self, black: bool, owner: &str, c: &Option<String>) -> bool {
+        match c.as_deref() {
+            None => owner == "player" || black,
+            Some(YARD_MARK) => black,
+            _ => false,
+        }
+    }
+
+    /// What a store pays for a crate at a price for a whole one.
+    fn trade_worth(&self, id: &str, bid: i64, black: bool) -> i64 {
+        let mut p = bid * self.tare_share(id, black);
+        if self.econ.item(id).is_ok_and(|i| i.owner != "player") {
+            p = p * self.region.tare.data.seal.black_pct / 100;
+        }
+        (p + 500) / 1000
     }
 
     /// Loaders take these things into the store, a loader for every dock.
@@ -1561,6 +1658,7 @@ impl World {
             owner.starts_with("n:")
                 && !c.as_deref().is_some_and(|c| {
                     c == COUNCIL_MARK
+                        || c == YARD_MARK
                         || self.region.net.trade.jobs.iter().any(|j| {
                             j.state == JobState::Taken && c.strip_prefix("net:") == Some(&j.id)
                         })
@@ -1578,13 +1676,18 @@ impl World {
                     .ok()
                     .and_then(|i| i.good.clone())
                     .and_then(|g| self.region.net.good(&g));
-                g.map_or(0, |g| self.region.net.base[g] / 4)
+                g.map_or(0, |g| self.trade_back(&x.0, self.region.net.base[g] / 4))
             })
             .collect();
         let sum: i64 = pay.iter().sum();
         let count = mine.len();
         self.trade_take_in(n, 0, mine, &pay, Why::Return);
         Ok(json!({"units": count, "credits": sum}))
+    }
+
+    /// The reward for a crate brought back: what is left in it counts.
+    fn trade_back(&self, id: &str, whole: i64) -> i64 {
+        (whole * self.tare_share(id, false) + 500) / 1000
     }
 
     /// May the player load this crate: his own, of a job he took, the
@@ -1817,7 +1920,25 @@ impl World {
             };
             format!("{road} {load}")
         };
+        // The worst of its crates now, and what would be paid for them.
+        let care = self.tare_care(&net.goods[j.good]);
+        let live: Vec<&String> = (j.items.iter())
+            .filter(|i| self.econ.item(i).is_ok_and(|x| x.loc != Loc::Gone))
+            .collect();
+        let cond = (live.iter().map(|i| self.tare(i).cond))
+            .chain((j.home > 0).then_some(j.cond))
+            .min()
+            .unwrap_or(100);
+        let rest = n.saturating_sub(j.home + j.lost + live.len()) as i64 * 1000;
+        let worth = j.worth + rest + live.iter().map(|i| self.tare_freight(i)).sum::<i64>();
+        let pay_now = (j.pay * worth + 500) / (n.max(1) as i64 * 1000);
+        let temp = (live.iter().map(|i| self.tare(i)))
+            .filter(|c| c.pack == "cold")
+            .map(|c| c.temp)
+            .max();
         json!({"id": j.id, "kind": if j.wreck.is_some() {"salvage"} else {"freight"},
+            "care": care, "cond": cond, "pay_now": pay_now, "lost": j.lost, "temp": temp,
+            "pack": self.tare_pack(&net.goods[j.good]),
             "title": self.trade_job_title(j), "org": d.nodes[j.to].org,
             "from": from.id, "to": to.id, "good": net.goods[j.good], "units": n,
             "kg": good.unit_kg * n as i64, "pay": j.pay, "rep": j.rep, "danger": j.danger,
@@ -1865,12 +1986,26 @@ impl World {
             self.fleet_cells(c.2).iter().filter(|x| x.is_none()).count()
         });
         let mut mine: Map<String, Value> = Map::new();
-        for (id, ..) in self.trade_mine(i, |o, c| o == "player" && c.is_none()) {
+        // What is not whole among them: the crates of a good in their order.
+        let mut worn: Map<String, Value> = Map::new();
+        let mut each: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let black = self.trade_black(i);
+        for (id, ..) in self.trade_mine(i, |o, c| self.trade_sells(black, o, c)) {
             if let Ok(it) = self.econ.item(&id)
                 && let Some(g) = &it.good
             {
                 let n = mine.get(g).and_then(Value::as_i64).unwrap_or(0);
                 mine.insert(g.clone(), json!(n + 1));
+                each.entry(g.clone()).or_default().push(id.clone());
+                let (c, full) = (self.tare(&id), self.tare_full(g));
+                if c.cond < 100 || c.cut || it.mass_g < full || it.owner != "player" {
+                    let w = json!({"cond": c.cond, "cut": c.cut, "g": it.mass_g, "full_g": full,
+                        "share": self.tare_share(&id, black), "foreign": it.owner != "player"});
+                    let l = worn.entry(g.clone()).or_insert_with(|| json!([]));
+                    if let Some(l) = l.as_array_mut() {
+                        l.push(w);
+                    }
+                }
             }
         }
         let foreign = self
@@ -1878,6 +2013,7 @@ impl World {
                 o.starts_with("n:")
                     && !c.as_deref().is_some_and(|c| {
                         c == COUNCIL_MARK
+                            || c == YARD_MARK
                             || net.trade.jobs.iter().any(|j| {
                                 j.state == JobState::Taken && c.strip_prefix("net:") == Some(&j.id)
                             })
@@ -1889,8 +2025,9 @@ impl World {
         let mut offers = Map::new();
         for g in (0..net.goods.len()).filter(|g| n.cap[*g] > 0) {
             let sum = |k: i64| (0..k).map(|x| net.ask(i, g, x)).sum::<i64>();
-            let own = mine.get(&net.goods[g]).and_then(Value::as_i64).unwrap_or(0);
-            let sell: i64 = (0..own).map(|x| net.bid(i, g, x)).sum();
+            let sell: i64 = (each.get(&net.goods[g]).into_iter().flatten().zip(0i64..))
+                .map(|(id, x)| self.trade_worth(id, net.bid(i, g, x), black))
+                .sum();
             // Where it is worth carrying it, the best first.
             let mut to: Vec<(i64, i64, i64, usize)> = net
                 .nodes
@@ -1946,7 +2083,8 @@ impl World {
         json!({"node": n.id, "place": n.place, "council": council,
             "dock": car.map(|c| n.docks[c.1].id.clone()),
             "car": car.map(|c| self.region.fleet.cars[c.2].id.clone()),
-            "free": free, "mine": mine, "foreign": foreign, "fee": FEE,
+            "free": free, "mine": mine, "worn": worn, "black": black,
+            "foreign": foreign, "fee": FEE,
             "offers": offers, "lies": lies, "aboard": aboard})
     }
 
@@ -2007,7 +2145,7 @@ impl World {
 
     /// A vehicle of the player in a dock of a node; a truck of the network
     /// that has it leaves the world for a while.
-    fn trade_stand(&mut self, car: &str, node: &str, dock: &str) -> Res<usize> {
+    pub(crate) fn trade_stand(&mut self, car: &str, node: &str, dock: &str) -> Res<usize> {
         let i = self.fleet_index(car).ok_or("нет такой машины")?;
         let n = self.region.net.index(node).ok_or("нет такого узла")?;
         let d = self.region.net.nodes[n]
