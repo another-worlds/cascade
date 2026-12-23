@@ -69,13 +69,19 @@ vec4 rgV(vec2 p) {
   }
   return vec4(sqrt(b) - sqrt(a), rgH(id + 5.3), rgH(id + 9.1) - 0.5, rgH(id + 17.9) - 0.5);
 }`;
-const FRAG_BODY = /* glsl */`
+// The card needs 2 s to build all the patterns in one program, and there were ten such
+// programs (measured 23.12). So stone and ice have a program of their own (the
+// Kit puts them in meshes of the kind 'rock'), and glass, letters and thin
+// sheets, which carry no pattern at all, get the plain paint.
+const FRAG_PAINT = /* glsl */`
   diffuseColor.rgb *= vAlb;
-  float rgRough = vPm.x, rgMetal = vPm.y; vec2 rgTilt = vec2(0.0); vec3 rgGlow = vLit.rgb;
+  float rgRough = vPm.x, rgMetal = vPm.y; vec2 rgTilt = vec2(0.0); vec3 rgGlow = vLit.rgb;`;
+const FRAG_OPEN = /* glsl */`
   {
     int pt = int(vPm.z + 0.5), pq = int(vPm.w + 0.5);
     vec2 f = fwidth(vM) + 1e-5; float ff = max(f.x, f.y);
-    vec3 c = diffuseColor.rgb;
+    vec3 c = diffuseColor.rgb;`;
+const FRAG_MADE = /* glsl */`
     if (pt == 1 || pt == 3 || pt == 8) {
       vec2 P = pt == 1 ? (pq == 0 ? vec2(3.0, 1.5) : pq == 1 ? vec2(1.2, 1.2) : pq == 2 ? vec2(6.0, 3.0) : pq == 3 ? vec2(2.4, 0.6) : pq == 4 ? vec2(1.5, 3.0) : pq == 5 ? vec2(9.0, 2.5) : pq == 6 ? vec2(0.6, 0.6) : vec2(4.0, 4.0))
         : pt == 3 ? (pq == 0 ? vec2(1.2) : pq == 1 ? vec2(0.6) : vec2(2.4, 1.2)) : (pq == 0 ? vec2(6.0) : vec2(3.0));
@@ -116,42 +122,6 @@ const FRAG_BODY = /* glsl */`
       vec2 l = vec2(rgL(vM.x, 0.05), rgL(vM.y, 0.2)); float k = 1.0 - smoothstep(0.012, 0.035, ff);
       float bar = max(1.0 - smoothstep(0.008, 0.012, abs(l.x)), 1.0 - smoothstep(0.012, 0.018, abs(l.y)));
       c *= mix(0.62, mix(0.12, 1.15, bar), k);
-    } else if (pt == 6) {
-      // Old ice cut in benches: the layers of its years, broken plates, cracks and bubbles; m is the dust on it.
-      vec2 wp = vM + 1.7 * vec2(rgN(vM * 0.21 + 3.0) - 0.5, rgN(vM * 0.19 + 8.0) - 0.5) + 0.36 * vec2(rgN(vM * 0.9) - 0.5, rgN(vM * 0.9 + 5.0) - 0.5);
-      float y = vM.y + (rgN(vec2(vM.x * 0.09, 1.7)) - 0.5) * 2.4, dust = rgMetal, kf = 1.0 - smoothstep(0.03, 0.22, ff), kn = 1.0 - smoothstep(0.004, 0.02, ff);
-      float st = rgN(vec2(vM.x * 0.03 + 4.0, y * 0.9)), year = rgN(vec2(wp.x * 0.06, y * 5.0)), big = rgN(vM * 0.16 + 11.0);
-      vec4 v = rgV(wp * vec2(0.30, 0.17) + 2.0), u = rgV(wp * vec2(0.9, 0.55) + 9.0);
-      float deep = smoothstep(0.15, 0.9, st * 0.4 + v.y * 0.35 + big * 0.35);
-      c = mix(c * vec3(0.26, 0.56, 0.82), mix(c, vec3(0.80, 0.90, 0.95), 0.5), deep);
-      c *= 1.0 - 0.16 * smoothstep(0.52, 0.80, year) * (1.0 - smoothstep(0.04, 0.2, f.y));
-      float some = smoothstep(0.35, 0.75, rgN(vM * 0.4 + 21.0));
-      c = mix(c, vec3(0.88, 0.94, 0.98), (0.12 + 0.5 * some) * (1.0 - smoothstep(0.0, 0.012 + 0.03 * some + ff * 0.6, v.x)));
-      c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.035, u.x)) * kf;
-      if (kn > 0.0) {
-        float cr = abs(rgN(wp * vec2(1.6, 0.7) + 31.0) - 0.5) + abs(rgN(wp * vec2(5.0, 2.6) + 4.0) - 0.5) * 0.16;
-        c = mix(c, vec3(0.90, 0.96, 1.0), 0.45 * kn * (1.0 - smoothstep(0.0, 0.012, cr)));
-        vec2 bc = floor(vM * 9.0), bp = fract(vM * 9.0) - 0.5 - 0.5 * (vec2(rgH(bc), rgH(bc + 7.0)) - 0.5); float br = 0.05 + 0.13 * rgH(bc + 3.0);
-        c = mix(c, vec3(0.93, 0.97, 1.0), 0.55 * kn * step(0.72, rgH(bc + 13.0)) * smoothstep(0.35, 0.65, rgN(vec2(vM.x * 0.5, y * 1.6))) * (1.0 - smoothstep(br * 0.6, br, length(bp))));
-      }
-      rgTilt += v.zw * 0.30 + u.zw * 0.18 * kf + (vec2(rgN(vM * 2.3), rgN(vM * 2.3 + 6.0)) - 0.5) * 0.34 * kf;
-      rgGlow += vec3(0.012, 0.042, 0.060) * (0.3 + deep);
-      c = mix(c, vec3(0.36, 0.35, 0.34), dust); rgRough = mix(mix(0.14, 0.42, u.y), 0.9, dust); rgMetal = 0.0;
-    } else if (pt == 7 || pt == 19 || pt == 20) {
-      // Rock in broken plates; 19: ore of the paint's colour in it, m how much; 20: slag, m how hot.
-      vec4 v = rgV(vM * 0.42 + 3.0), u = rgV(vM * 1.5 + 8.0); float kf = 1.0 - smoothstep(0.03, 0.22, ff);
-      vec3 ore = c; float k = pt == 7 ? 0.0 : rgMetal;
-      if (pt == 19) c = vec3(0.262, 0.245, 0.222);
-      c *= 0.80 + 0.36 * (rgN(vM * 0.35) * 0.6 + rgN(vM * 1.7 + 5.0) * 0.4); c *= 0.92 + 0.16 * rgN(vec2(vM.x * 0.1, vM.y * 1.3) + 9.0); c *= 0.86 + 0.28 * v.y;
-      c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.05 + ff, v.x)) - 0.25 * (1.0 - smoothstep(0.0, 0.07, u.x)) * kf;
-      rgTilt += v.zw * 0.60 + u.zw * 0.42 * kf;
-      if (pt == 19) {
-        float q = rgN(vM * vec2(1.1, 0.7) + 2.0) * 0.55 + rgN(vM * vec2(3.9, 2.6)) * 0.30 + u.y * 0.15, w = smoothstep(0.0, 0.05 + ff * 0.4, q - (0.95 - 0.58 * k));
-        c = mix(c, ore * (0.75 + 0.5 * u.y), w); rgMetal = 0.6 * w; rgRough = mix(0.95, 0.36, w);
-      } else if (pt == 20) {
-        float g = (1.0 - smoothstep(0.02, 0.16, u.x)) * k * (0.75 + 0.25 * rgN(vM * 2.0 + uTime * 0.15));
-        c = mix(c, vec3(1.0, 0.36, 0.07), g); rgGlow += 2.6 * g; rgMetal = 0.0;
-      }
     } else if (pt == 17) {
       c *= 0.86 + 0.28 * (rgN(vM * 0.6) * 0.6 + rgN(vM * 3.1) * 0.4);
     } else if (pt == 9) {
@@ -189,11 +159,52 @@ const FRAG_BODY = /* glsl */`
       float row = rgH(vec2(q.y, n)), on = step(0.38, rgH(q + floor(uTime * 0.4 + row * 9.0) * step(0.75, row))) * step(0.34, fract(s.y / 0.034)) * step(0.2, row);
       vec3 ink = mix(vec3(0.25, 0.80, 1.0), vec3(1.0, 0.55, 0.15), step(0.84, row));
       rgGlow *= mix(vec3(0.20, 0.32, 0.38), vec3(0.03, 0.07, 0.09) + ink * on, k); c = vec3(1.0);
-    }
+    }`;
+const FRAG_ROCK = /* glsl */`
+    if (pt == 6) {
+      // Old ice cut in benches: the layers of its years, broken plates, cracks and bubbles; m is the dust on it.
+      vec2 wp = vM + 1.7 * vec2(rgN(vM * 0.21 + 3.0) - 0.5, rgN(vM * 0.19 + 8.0) - 0.5) + 0.36 * vec2(rgN(vM * 0.9) - 0.5, rgN(vM * 0.9 + 5.0) - 0.5);
+      float y = vM.y + (rgN(vec2(vM.x * 0.09, 1.7)) - 0.5) * 2.4, dust = rgMetal, kf = 1.0 - smoothstep(0.03, 0.22, ff), kn = 1.0 - smoothstep(0.004, 0.02, ff);
+      float st = rgN(vec2(vM.x * 0.03 + 4.0, y * 0.9)), year = rgN(vec2(wp.x * 0.06, y * 5.0)), big = rgN(vM * 0.16 + 11.0);
+      vec4 v = rgV(wp * vec2(0.30, 0.17) + 2.0), u = rgV(wp * vec2(0.9, 0.55) + 9.0);
+      float deep = smoothstep(0.15, 0.9, st * 0.4 + v.y * 0.35 + big * 0.35);
+      c = mix(c * vec3(0.26, 0.56, 0.82), mix(c, vec3(0.80, 0.90, 0.95), 0.5), deep);
+      c *= 1.0 - 0.16 * smoothstep(0.52, 0.80, year) * (1.0 - smoothstep(0.04, 0.2, f.y));
+      float some = smoothstep(0.35, 0.75, rgN(vM * 0.4 + 21.0));
+      c = mix(c, vec3(0.88, 0.94, 0.98), (0.12 + 0.5 * some) * (1.0 - smoothstep(0.0, 0.012 + 0.03 * some + ff * 0.6, v.x)));
+      c *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.035, u.x)) * kf;
+      if (kn > 0.0) {
+        float cr = abs(rgN(wp * vec2(1.6, 0.7) + 31.0) - 0.5) + abs(rgN(wp * vec2(5.0, 2.6) + 4.0) - 0.5) * 0.16;
+        c = mix(c, vec3(0.90, 0.96, 1.0), 0.45 * kn * (1.0 - smoothstep(0.0, 0.012, cr)));
+        vec2 bc = floor(vM * 9.0), bp = fract(vM * 9.0) - 0.5 - 0.5 * (vec2(rgH(bc), rgH(bc + 7.0)) - 0.5); float br = 0.05 + 0.13 * rgH(bc + 3.0);
+        c = mix(c, vec3(0.93, 0.97, 1.0), 0.55 * kn * step(0.72, rgH(bc + 13.0)) * smoothstep(0.35, 0.65, rgN(vec2(vM.x * 0.5, y * 1.6))) * (1.0 - smoothstep(br * 0.6, br, length(bp))));
+      }
+      rgTilt += v.zw * 0.30 + u.zw * 0.18 * kf + (vec2(rgN(vM * 2.3), rgN(vM * 2.3 + 6.0)) - 0.5) * 0.34 * kf;
+      rgGlow += vec3(0.012, 0.042, 0.060) * (0.3 + deep);
+      c = mix(c, vec3(0.36, 0.35, 0.34), dust); rgRough = mix(mix(0.14, 0.42, u.y), 0.9, dust); rgMetal = 0.0;
+    } else if (pt == 7 || pt == 19 || pt == 20) {
+      // Rock in broken plates; 19: ore of the paint's colour in it, m how much; 20: slag, m how hot.
+      vec4 v = rgV(vM * 0.42 + 3.0), u = rgV(vM * 1.5 + 8.0); float kf = 1.0 - smoothstep(0.03, 0.22, ff);
+      vec3 ore = c; float k = pt == 7 ? 0.0 : rgMetal;
+      if (pt == 19) c = vec3(0.262, 0.245, 0.222);
+      c *= 0.80 + 0.36 * (rgN(vM * 0.35) * 0.6 + rgN(vM * 1.7 + 5.0) * 0.4); c *= 0.92 + 0.16 * rgN(vec2(vM.x * 0.1, vM.y * 1.3) + 9.0); c *= 0.86 + 0.28 * v.y;
+      c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.05 + ff, v.x)) - 0.25 * (1.0 - smoothstep(0.0, 0.07, u.x)) * kf;
+      rgTilt += v.zw * 0.60 + u.zw * 0.42 * kf;
+      if (pt == 19) {
+        float q = rgN(vM * vec2(1.1, 0.7) + 2.0) * 0.55 + rgN(vM * vec2(3.9, 2.6)) * 0.30 + u.y * 0.15, w = smoothstep(0.0, 0.05 + ff * 0.4, q - (0.95 - 0.58 * k));
+        c = mix(c, ore * (0.75 + 0.5 * u.y), w); rgMetal = 0.6 * w; rgRough = mix(0.95, 0.36, w);
+      } else if (pt == 20) {
+        float g = (1.0 - smoothstep(0.02, 0.16, u.x)) * k * (0.75 + 0.25 * rgN(vM * 2.0 + uTime * 0.15));
+        c = mix(c, vec3(1.0, 0.36, 0.07), g); rgGlow += 2.6 * g; rgMetal = 0.0;
+      }
+    }`;
+const FRAG_SHUT = /* glsl */`
     diffuseColor.rgb = c;
-  }
+  }`;
+const FRAG_ROOM = /* glsl */`
   float rgRoom = roomLight(-vViewPosition); // the room's light is off (daily/dark.mjs); a screen works on
   if (int(vPm.z + 0.5) != 18) rgGlow *= rgRoom;`;
+const BODY = {solid: FRAG_PAINT + FRAG_OPEN + FRAG_MADE + FRAG_SHUT, rock: FRAG_PAINT + FRAG_OPEN + FRAG_ROCK + FRAG_SHUT};
 const FRAG_NORMAL = /* glsl */`
   if (rgTilt.x != 0.0 || rgTilt.y != 0.0) {
     vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vM), s1 = dFdy(vM);
@@ -202,7 +213,7 @@ const FRAG_NORMAL = /* glsl */`
     if (dd > 0.0) normal = normalize(normal + (T * rgTilt.x + B * rgTilt.y) * inversesqrt(dd));
   }`;
 
-/** What stands still: vertex colours, baked light, patterns. `atlas`: letters from a canvas. */
+/** What stands still: vertex colours, baked light, patterns ('solid': made things, 'rock': stone and ice; the other kinds have none). `atlas`: letters from a canvas. */
 export function placeMaterial(kind = 'solid', atlas = null) {
   const make = () => {
     const m = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 1, metalness: 1});
@@ -226,10 +237,10 @@ export function placeMaterial(kind = 'solid', atlas = null) {
 		directLight.color *= 1.0 - step(0.25, vIn) * step(40.0, spotLight.distance); // the beams of cars and ships (they reach further than a lamp in the hand) stop at the walls`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>' + DARK_HEAD + FRAG_HEAD)
-        .replace('#include <color_fragment>', kind === 'shade' ? '#include <color_fragment>\n  float rgRough = 1.0, rgMetal = 0.0; vec2 rgTilt = vec2(0.0); vec3 rgGlow = vec3(0.0); diffuseColor = vec4(0.0, 0.0, 0.0, vPm.x); float rgRoom = 1.0;' : '#include <color_fragment>' + FRAG_BODY)
+        .replace('#include <color_fragment>', kind === 'shade' ? '#include <color_fragment>\n  float rgRough = 1.0, rgMetal = 0.0; vec2 rgTilt = vec2(0.0); vec3 rgGlow = vec3(0.0); diffuseColor = vec4(0.0, 0.0, 0.0, vPm.x); float rgRoom = 1.0;' : '#include <color_fragment>' + (BODY[kind] ?? FRAG_PAINT) + FRAG_ROOM)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgRough;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = rgMetal;')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + FRAG_NORMAL)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (BODY[kind] ? FRAG_NORMAL : ''))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * rgGlow;')
         .replace('#include <lights_fragment_begin>', lights)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= vLit.a * rgRoom;\n  // The page mirrors one studio with a big lamp for everything: in a room only metal may show it, or a white pool lies on every floor.\n  reflectedLight.indirectSpecular *= vLit.a * rgRoom * mix(1.0, 0.2 + 0.8 * metalnessFactor, step(0.25, vIn));');
@@ -345,30 +356,38 @@ export class Kit {
   out(chunk = 'out', light = null) { this.fn = light ?? this.yard ?? null; this.chunk = chunk; this.inside = 0; return this; }
   /** Do something with other paint, light and chunk, then come back. */
   with(o, fn) { const k = [this.paint, this.fn, this.chunk, this.inside]; if (o) this.tint(o); fn(); [this.paint, this.fn, this.chunk, this.inside] = k; return this; }
-  buf(kind = 'solid') { const k = `${this.chunk}|${kind}`; let b = this.bufs.get(k); if (!b) { b = new Buf(); this.bufs.set(k, b); } return b; }
+  /** The mesh in the making for this kind; stone and ice go to one of their own (paint first, then ask). */
+  buf(kind = 'solid') { if (kind === 'solid' && ROCKS.includes(this.paint.p)) kind = 'rock'; const k = `${this.chunk}|${kind}`; let b = this.bufs.get(k); if (!b) { b = new Buf(); this.bufs.set(k, b); } return b; }
 
   /** One corner. */
   v(b, x, y, z, nx, ny, nz, u, v) {
     if (b.n >= b.cap) b.grow(b.n + 1);
-    const i = b.n++, P = this.paint, c = lin(P.c), o = this.o;
+    const i = b.n++, j = i * 4, P = this.paint, o = this.o, col = b.col, lit = b.lit, mat = b.mat;
+    if (P !== this.dipped) { // a paint is never changed in place: its bytes are counted once
+      const c = lin(P.c);
+      this.dipped = P; this.d0 = byte(Math.sqrt(c[0])); this.d1 = byte(Math.sqrt(c[1])); this.d2 = byte(Math.sqrt(c[2])); this.d3 = byte(P.r); this.d4 = byte(P.m);
+    }
     b.pos[i * 3] = x; b.pos[i * 3 + 1] = y; b.pos[i * 3 + 2] = z;
-    b.nor[i * 4] = Math.round(nx * 127); b.nor[i * 4 + 1] = Math.round(ny * 127); b.nor[i * 4 + 2] = Math.round(nz * 127);
+    b.nor[j] = Math.round(nx * 127); b.nor[j + 1] = Math.round(ny * 127); b.nor[j + 2] = Math.round(nz * 127);
     if (P.g) { o[0] = o[1] = o[2] = P.g; o[3] = 0.4; } else if (this.fn) this.fn(x, y, z, nx, ny, nz, o); else { o[0] = o[1] = o[2] = 0; o[3] = ny > 0.5 || y > 3 ? 1 : 1 - 0.3 * Math.exp(-Math.max(0, y) / 0.5); }
-    b.col[i * 4] = byte(Math.sqrt(c[0])); b.col[i * 4 + 1] = byte(Math.sqrt(c[1])); b.col[i * 4 + 2] = byte(Math.sqrt(c[2])); b.col[i * 4 + 3] = byte(this.inside);
-    b.lit[i * 4] = byte(Math.sqrt(o[0] / BMAX)); b.lit[i * 4 + 1] = byte(Math.sqrt(o[1] / BMAX)); b.lit[i * 4 + 2] = byte(Math.sqrt(o[2] / BMAX)); b.lit[i * 4 + 3] = byte(o[3]);
-    b.mat[i * 4] = byte(P.r); b.mat[i * 4 + 1] = byte(P.m); b.mat[i * 4 + 2] = P.p; b.mat[i * 4 + 3] = P.q;
+    col[j] = this.d0; col[j + 1] = this.d1; col[j + 2] = this.d2; col[j + 3] = byte(this.inside);
+    lit[j] = byte(Math.sqrt(o[0] / BMAX)); lit[j + 1] = byte(Math.sqrt(o[1] / BMAX)); lit[j + 2] = byte(Math.sqrt(o[2] / BMAX)); lit[j + 3] = byte(o[3]);
+    mat[j] = this.d3; mat[j + 1] = this.d4; mat[j + 2] = P.p; mat[j + 3] = P.q;
     b.uv[i * 2] = u; b.uv[i * 2 + 1] = v;
     return i;
   }
   tri(b, i, j, k) { if (b.k + 3 > b.icap) b.igrow(b.k + 3); b.idx[b.k++] = i; b.idx[b.k++] = j; b.idx[b.k++] = k; }
-  /** Four corners in a ring, one normal; uvs in metres (or found from the face). `ns`: a normal a corner. */
+  /** Four corners in a ring, one normal; uvs in metres (or found from the face). `ns`: a normal a corner. The last corner given twice: a triangle. */
   quad(p, n, uv = null, {kind = 'solid', ns = null} = {}) {
     const b = this.buf(kind);
-    const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]);
-    const id = p.map((q, i) => { const m = ns ? ns[i] : n; const t = uv ? uv[i] : ay >= ax && ay >= az ? [q[0], q[2]] : ax > az ? [q[2], q[1]] : [q[0], q[1]]; return this.v(b, q[0], q[1], q[2], m[0], m[1], m[2], t[0], t[1]); });
-    const e = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], f = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
-    const c = (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2];
-    if (c > 0) { this.tri(b, id[0], id[1], id[2]); this.tri(b, id[0], id[2], id[3]); } else { this.tri(b, id[0], id[2], id[1]); this.tri(b, id[0], id[3], id[2]); }
+    const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]), flat = ay >= ax && ay >= az, side = !flat && ax > az, i = b.n, four = p[3] !== p[2];
+    for (let k = 0; k < (four ? 4 : 3); k++) {
+      const q = p[k], m = ns ? ns[k] : n, t = uv ? uv[k] : null;
+      this.v(b, q[0], q[1], q[2], m[0], m[1], m[2], t ? t[0] : side ? q[2] : q[0], t ? t[1] : flat ? q[2] : q[1]);
+    }
+    const A = p[0], B = p[1], C = p[2], e0 = B[0] - A[0], e1 = B[1] - A[1], e2 = B[2] - A[2], f0 = C[0] - A[0], f1 = C[1] - A[1], f2 = C[2] - A[2];
+    const c = (e1 * f2 - e2 * f1) * n[0] + (e2 * f0 - e0 * f2) * n[1] + (e0 * f1 - e1 * f0) * n[2];
+    if (c > 0) { this.tri(b, i, i + 1, i + 2); if (four) this.tri(b, i, i + 2, i + 3); } else { this.tri(b, i, i + 2, i + 1); if (four) this.tri(b, i, i + 3, i + 2); }
     return this;
   }
   /**
@@ -378,15 +397,17 @@ export class Kit {
    * [u0, v0].
    */
   grid(axis, s, c, us, vs, {skip = null, style = null, u0 = 0, v0 = 0, kind = 'solid'} = {}) {
-    const b = this.buf(kind), n = axis === 'x' ? [s, 0, 0] : axis === 'y' ? [0, s, 0] : [0, 0, s];
-    const P = this.paint;
-    for (let j = 0; j + 1 < vs.length; j++) for (let i = 0; i + 1 < us.length; i++) {
+    const P = this.paint, x = axis === 'x', y = axis === 'y', nx = x ? s : 0, ny = y ? s : 0, nz = !x && !y ? s : 0, flip = !x && !y ? s < 0 : s > 0;
+    let b = this.buf(kind);
+    const at = (u, v) => (x ? this.v(b, c, v, u, nx, ny, nz, u - u0, v - v0) : y ? this.v(b, u, c, v, nx, ny, nz, u - u0, v - v0) : this.v(b, u, v, c, nx, ny, nz, u - u0, v - v0));
+    // Cells of one paint share their corners; with a paint of its own each cell has four.
+    const w = us.length, own = style || w * vs.length < 5 ? null : new Int32Array(w * vs.length).fill(-1);
+    const corner = (i, j) => { if (!own) return at(us[i], vs[j]); const k = j * w + i; return own[k] >= 0 ? own[k] : (own[k] = at(us[i], vs[j])); };
+    for (let j = 0; j + 1 < vs.length; j++) for (let i = 0; i + 1 < w; i++) {
       const mu = (us[i] + us[i + 1]) / 2, mv = (vs[j] + vs[j + 1]) / 2;
       if (skip?.(mu, mv)) continue;
-      if (style) this.paint = {...PLAIN, ...style(mu, mv)};
-      const at = (u, v) => (axis === 'x' ? this.v(b, c, v, u, ...n, u - u0, v - v0) : axis === 'y' ? this.v(b, u, c, v, ...n, u - u0, v - v0) : this.v(b, u, v, c, ...n, u - u0, v - v0));
-      const p = at(us[i], vs[j]), q = at(us[i + 1], vs[j]), r = at(us[i + 1], vs[j + 1]), t = at(us[i], vs[j + 1]);
-      const flip = axis === 'z' ? s < 0 : s > 0;
+      if (style) { this.paint = {...PLAIN, ...style(mu, mv)}; b = this.buf(kind); }
+      const p = corner(i, j), q = corner(i + 1, j), r = corner(i + 1, j + 1), t = corner(i, j + 1);
       if (flip) { this.tri(b, p, r, q); this.tri(b, p, t, r); } else { this.tri(b, p, q, r); this.tri(b, p, r, t); }
     }
     this.paint = P;
@@ -416,7 +437,7 @@ export class Kit {
       for (const k of [0, 1]) this.quad([[i0[0], N[j], k0[k]], [i0[1], N[j], k0[k]], [i0[1], j0[j], M[k]], [i0[0], j0[j], M[k]]], [0, sg[j] * h, sg[k] * h], null, {kind});
       for (const i of [0, 1]) this.quad([[i0[i], N[j], k0[0]], [i0[i], N[j], k0[1]], [L[i], j0[j], k0[1]], [L[i], j0[j], k0[0]]], [sg[i] * h, sg[j] * h, 0], null, {kind});
       const t = 0.57735;
-      for (const i of [0, 1]) for (const k of [0, 1]) this.quad([[i0[i], N[j], k0[k]], [L[i], j0[j], k0[k]], [i0[i], j0[j], M[k]], [i0[i], j0[j], M[k]]], [sg[i] * t, sg[j] * t, sg[k] * t], null, {kind});
+      for (const i of [0, 1]) for (const k of [0, 1]) { const m = [i0[i], j0[j], M[k]]; this.quad([[i0[i], N[j], k0[k]], [L[i], j0[j], k0[k]], m, m], [sg[i] * t, sg[j] * t, sg[k] * t], null, {kind}); }
     }
     this.paint = P;
     return this;
@@ -525,7 +546,7 @@ export class Kit {
       m.name = `${this.id}:${chunk}:${kind}`;
       m.matrixAutoUpdate = false;
       m.userData.keep = true;
-      if (kind !== 'solid' && kind !== 'two') m.userData.noCast = true;
+      if (kind !== 'solid' && kind !== 'rock' && kind !== 'two') m.userData.noCast = true;
       if (kind === 'glass') m.renderOrder = 4;
       if (kind === 'shade') m.renderOrder = 1;
       if (kind === 'word') m.renderOrder = 2;

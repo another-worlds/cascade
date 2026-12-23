@@ -3,6 +3,10 @@
 // card each. It opens with the page and from the Esc menu. On a fresh world a
 // story begins at once; after play the page opens anew, so that every story
 // has its own morning (`?story=<id>`, main.mjs).
+//
+// The cards are there a second after the page opens, long before the world: a
+// card can be picked meanwhile, then it stands alone with its first steps and
+// the keys, and the bar tells how far the world is.
 
 const FONT = 'Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
 
@@ -21,8 +25,12 @@ const WHERE = {
   shift: ['Луна, распределительный центр «Перевал»', 'сортировка · короткая работа'],
 };
 const KEYS = 'WASD — идти · Shift — бегом · мышь — смотреть · E — действовать · Tab — браслет: карта, работа, вещи · Esc — меню';
+/** The first steps of the free day; a story's own come from the core. */
+const DAY_STEPS = ['Встать с кровати', 'Спуститься на лифте в город'];
+const HANDS = [['WASD', 'идти, с Shift бегом'], ['Мышь', 'смотреть; правая кнопка приближает'], ['E', 'взять, сесть, нажать; иногда держать'], ['G', 'убрать в рюкзак или на пояс'], ['X', 'поставить; держать — бросить'], ['I', 'открыть рюкзак'], ['Tab', 'браслет: карта, работа, вещи'], ['Esc', 'меню и другие истории']];
 
-export function createStart({stories, onPick, onClose}) {
+/** `onBack`: the picked card was given up while the world was not ready. */
+export function createStart({stories, onPick, onClose, onBack}) {
   const el = (tag, style, text) => {
     const e = document.createElement(tag);
     Object.assign(e.style, style);
@@ -40,14 +48,21 @@ export function createStart({stories, onPick, onClose}) {
   head.append(title, close);
   const sub = el('div', {fontSize: '26px', color: '#c7d3d8', margin: '10px 0 34px'}, 'С чего начать? Мир один на всех: машины ездят, товар кончается, цены меняются и без вас.');
   const grid = el('div', {display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '24px'});
+  // One card alone: it was picked while the world is not ready.
+  const one = el('div', {display: 'none', boxSizing: 'border-box', height: '672px', padding: '44px 52px', border: '2px solid #4fd6ff', borderRadius: '10px', background: 'rgba(16,40,50,0.94)', gap: '72px'});
   const foot = el('div', {position: 'absolute', left: '0', right: '0', bottom: '0', fontSize: '22px', lineHeight: '32px', color: '#9fb4bc'});
   const why = el('div', {color: '#dfe8ec'}), keys = el('div', {}, KEYS);
-  foot.append(why, keys);
-  page.append(head, sub, grid, foot);
+  // How far the world is. The bar is moved by its transform, so the browser goes on with it while the page is busy.
+  const far = el('div', {display: 'none', marginBottom: '14px'}), said = el('div', {color: '#dfe8ec', fontVariantNumeric: 'tabular-nums'});
+  const bar = el('div', {height: '6px', borderRadius: '3px', background: '#1d2d35', overflow: 'hidden', marginTop: '6px'});
+  const fill = el('div', {height: '100%', background: '#4fd6ff', transformOrigin: '0 0', transform: 'scaleX(0)', transition: 'transform 0.5s linear', willChange: 'transform'});
+  bar.append(fill); far.append(said, bar);
+  foot.append(far, why, keys);
+  page.append(head, sub, grid, one, foot);
   root.append(page);
   document.body.appendChild(root);
 
-  let cards = [], at = 0, fresh = true;
+  let cards = [], at = 0, fresh = true, alone = null, known = false;
   const isOpen = () => root.style.display !== 'none';
   function fit() {
     const k = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -79,8 +94,35 @@ export function createStart({stories, onPick, onClose}) {
     at = Math.min(at, cards.length - 1);
     paint();
   }
+  /** The card that was picked, with its first steps and the keys. */
+  function buildOne(id) {
+    const s = id === 'day' ? {...DAY, steps: DAY_STEPS} : stories().find((x) => x.id === id);
+    one.replaceChildren();
+    if (!s) return false;
+    const left = el('div', {flex: '1.5'}), right = el('div', {flex: '1'});
+    left.append(el('div', {fontSize: '56px', fontWeight: '700'}, s.title), el('div', {fontSize: '26px', color: '#8fd3e6', marginTop: '6px'}, (WHERE[id] ?? [''])[0]),
+      el('div', {fontSize: '29px', lineHeight: '42px', color: '#dfe8ec', marginTop: '26px'}, s.text), el('div', {fontSize: '24px', color: '#ffc46b', margin: '40px 0 10px'}, 'Сначала'));
+    (s.steps ?? []).slice(0, 2).forEach((x, i) => left.append(el('div', {fontSize: '27px', lineHeight: '42px', color: '#eef3f6'}, `${i + 1}. ${x.text ?? x}`)));
+    right.append(el('div', {fontSize: '24px', color: '#ffc46b', margin: '18px 0 14px'}, 'Клавиши'));
+    for (const [k, t] of HANDS) {
+      const row = el('div', {display: 'flex', gap: '18px', fontSize: '24px', lineHeight: '50px', color: '#dfe8ec'});
+      row.append(el('div', {width: '92px', color: '#8fd3e6', fontWeight: '600'}, k), el('div', {}, t));
+      right.append(row);
+    }
+    one.append(left, right);
+    return true;
+  }
+  /** Which of the two is seen: the cards, or the picked one. */
+  function face() {
+    grid.style.display = alone ? 'none' : 'grid'; one.style.display = alone ? 'flex' : 'none';
+    sub.textContent = alone ? 'Начнётся само, как только мир проснётся.' : 'С чего начать? Мир один на всех: машины ездят, товар кончается, цены меняются и без вас.';
+    keys.style.display = alone ? 'none' : '';
+    close.textContent = alone ? 'Esc — выбрать другое' : 'Esc — вернуться';
+    close.style.display = fresh && !(alone && known) ? 'none' : '';
+  }
   addEventListener('resize', fit);
-  close.addEventListener('click', () => onClose?.());
+  close.addEventListener('click', () => (alone ? back() : onClose?.()));
+  const back = () => { alone = null; face(); onBack?.(); };
 
   return {
     root,
@@ -88,15 +130,28 @@ export function createStart({stories, onPick, onClose}) {
     /** `asNew`: nothing was played yet, so a pick begins at once and there is nowhere to go back to. */
     show(v, asNew = false) {
       if (v) {
-        fresh = asNew;
-        close.style.display = fresh ? 'none' : '';
+        fresh = asNew; alone = null;
         why.textContent = fresh ? '' : 'Новая история начинается в новом мире: то, что вы делали сейчас, не сохранится.';
-        build(); fit();
+        build(); fit(); face();
       }
       root.style.display = v ? '' : 'none';
     },
+    /** A card was picked before the world is ready: it alone, until show(false). `can`: there are cards to go back to. False: no such card. */
+    wait(id, can = true) {
+      if (id && !buildOne(id)) return false;
+      alone = id; known = can; fit(); face();
+      root.style.display = '';
+      return true;
+    },
+    /** How far the world is, 0…1, and what is being made now; 1 takes the bar away. */
+    progress(k, words = '') {
+      far.style.display = k < 1 ? '' : 'none';
+      fill.style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`;
+      said.textContent = words;
+    },
     /** Keys while it is open; true when used. */
     key(code) {
+      if (alone) { if (code !== 'Escape' || !known) return false; back(); return true; }
       const n = cards.length;
       const go = (d) => { at = Math.max(0, Math.min(n - 1, at + d)); paint(); return true; };
       if (code === 'ArrowRight') return go(1);
