@@ -1,7 +1,8 @@
 // The rooms of the distribution centre «Перевал» that are built and lit in
 // Blender: the hall, a yard of containers under a roof (models/make_depot.py,
-// depot.json), its gate house (models/make_lobby.py, lobby.json) and its
-// canteen (models/make_canteen.py, canteen.json).
+// depot.json), its gate house (models/make_lobby.py, lobby.json), its canteen
+// (models/make_canteen.py, canteen.json) and its locker room
+// (models/make_lockers.py, lockers.json).
 // The district (src/region/) draws the rest of the place and all that moves
 // in these rooms: doors, belts, parcels, crates, slides, terminals, boards,
 // people. They take the light from the specks of the same bake.
@@ -26,10 +27,14 @@ import lobbyHead from '../models/lobby_parts.json';
 import messParts from '../models/canteen_parts.bin';
 import messLight from '../models/canteen_light.webp';
 import messHead from '../models/canteen_parts.json';
+import lockParts from '../models/lockers_parts.bin';
+import lockLight from '../models/lockers_light.webp';
+import lockHead from '../models/lockers_parts.json';
 
 addKit('depot', [hallParts, hallLight, hallHead]);
 addKit('lobby', [lobbyParts, lobbyLight, lobbyHead]);
 addKit('canteen', [messParts, messLight, messHead]);
+addKit('lockers', [lockParts, lockLight, lockHead]);
 
 /**
  * `mine`: what the model draws instead of the place's own pieces; `top`: its ceiling, when it is higher than the
@@ -43,6 +48,7 @@ const ROOMS = {
     {kit: 'depot', room: 'hub_hall', sun: 0.4, mine: (s) => s.style === 'rack' || /^(stack|mast|carrier)_/.test(s.id)},
     {kit: 'lobby', room: 'hub_lobby', top: 5.3, beds: /^lobby_green_/, earth: 0.53, mine: (s) => /^(lobby_green_\d|hub_lobby_\d_seat|gate_\w+)$/.test(s.id)},
     {kit: 'canteen', room: 'hub_canteen', top: 4.8, beds: /^canteen_green_/, earth: 0.7, ends: 0.32, bare: /^(hang|zone)$/, mine: (s) => /^(canteen_green_\d|hub_counter|hub_diner\d_(table_top|\d_seat)|mess_\w+)$/.test(s.id)},
+    {kit: 'lockers', room: 'hub_lockers', top: 4.7, mine: (s) => (s.style === 'bench' && s.min[0] === -69.6) || /^lock_\w+$/.test(s.id)},
   ],
 };
 /** The brightest thing these rooms mirror: they are dark, the page's one mirror room is not. */
