@@ -112,7 +112,7 @@ export function createNetApp(X) {
       icon(ui.ctx, byNodeId ? goodIcon(g) : 'truck', x + 32, ry + 20, 27, gd.color, 1.9);
       const when = ago(m.t - t), ww = ui.text(when, x + w - 34, ry + 30, T.xs, C.dim, {align: 'right', weight: 500});
       const load = `${groups(n)} ${plural(n, 'ящик', 'ящика', 'ящиков')}`;
-      if (byNodeId) { ui.text(`${cap1(gd.short)}: ${load}`, x + 60, ry + 30, T.xs, C.text, {weight: 600, max: 300}); ui.text(b === byNodeId ? `привезли: ${from}` : `увезли: ${to}`, x + 378, ry + 30, T.xs, b === byNodeId ? C.green : C.soft, {weight: 500, max: w - 430 - ww}); } else { ui.text(`${from} — ${to}`, x + 60, ry + 30, T.xs, C.text, {weight: 600, max: 340}); ui.text(load, x + 418, ry + 30, T.xs, C.soft, {weight: 500, max: w - 470 - ww}); }
+      if (byNodeId) { ui.text(`${cap1(gd.short)}: ${load}`, x + 60, ry + 30, T.xs, C.text, {weight: 600, max: 340}); ui.text(b === byNodeId ? `привезли: ${from}` : `увезли: ${to}`, x + 418, ry + 30, T.xs, b === byNodeId ? C.green : C.soft, {weight: 500, max: w - 470 - ww}); } else { ui.text(`${from} — ${to}`, x + 60, ry + 30, T.xs, C.text, {weight: 600, max: 340}); ui.text(load, x + 418, ry + 30, T.xs, C.soft, {weight: 500, max: w - 470 - ww}); }
     });
   }
 
@@ -202,15 +202,15 @@ export function createNetApp(X) {
         const gd = m.good(r.g), hv = ui.hot({id: `run:${i}`, x: rx, y: ry + 4, w: rw - 250, h: rhh - 8, onPress: () => { good = r.g; tab = 'good'; X.sfx('select'); X.dirty(); }, hint: gd.name});
         ui.rect(rx, ry + 4, rw, rhh - 8, hv ? C.card2 : C.card, 12);
         icon(ui.ctx, goodIcon(r.g), rx + 44, ry + rhh / 2, 46, gd.color, 1.7);
-        ui.field(rx, ry, rw - 500, rhh, () => {
-          ui.text(`${r.a.short} — ${r.b.short}`, rx + 86, ry + 44, T.s, C.text, {weight: 650, max: rw - 600});
-          ui.text(`${gd.name}: ${groups(r.p)} → ${groups(r.s)}`, rx + 86, ry + 82, T.xs, C.soft, {weight: 500, max: rw - 600});
+        ui.field(rx, ry, rw - 588, rhh, () => {
+          ui.text(`${r.a.short} — ${r.b.short}`, rx + 86, ry + 44, T.s, C.text, {weight: 650, max: rw - 684});
+          ui.text(`${gd.name}: ${groups(r.p)} → ${groups(r.s)}`, rx + 86, ry + 82, T.xs, C.soft, {weight: 500, max: rw - 684});
         });
-        const mx = rx + rw - 500;
+        const mx = rx + rw - 584;
         ui.text(`${fmt(r.len)} · ${span(r.eta)}`, mx, ry + 44, T.xs, C.soft, {weight: 550, max: 230});
         ui.text(DANGER_WORD[r.danger], mx, ry + 82, T.xs, [C.green, C.soft, C.amber, C.red][r.danger], {weight: 550, max: 230});
         ui.text(`+${credits(r.total)}`, rx + rw - 88, ry + 44, T.s, r.units > 0 ? C.green : C.dim, {align: 'right', weight: 700});
-        ui.text(r.units > 0 ? `${r.units} ${plural(r.units, 'ящик', 'ящика', 'ящиков')} за ${groups(r.cost)}` : `нужно ${credits(r.cost)}`, rx + rw - 88, ry + 82, T.xs, r.units > 0 ? C.dim : C.amber, {align: 'right', weight: 500, max: 210});
+        ui.text(r.units > 0 ? `${r.units} ${plural(r.units, 'ящик', 'ящика', 'ящиков')} за ${groups(r.cost)}` : `нужно ${credits(r.cost)}`, rx + rw - 88, ry + 82, T.xs, r.units > 0 ? C.dim : C.amber, {align: 'right', weight: 500, max: 252});
         const go = ui.hot({id: `run:go:${i}`, x: rx + rw - 72, y: ry + 16, w: 60, h: rhh - 32, onPress: () => { X.dev.map.setTarget({...m.resolve({node: r.a.id}), kind: 'node'}); }, hint: `вести: ${r.a.short}`});
         ui.rect(rx + rw - 72, ry + 16, 60, rhh - 32, go ? C.cyanHot : C.card2, 10); icon(ui.ctx, 'route', rx + rw - 42, ry + rhh / 2, 32, C.cyan, 2);
       });

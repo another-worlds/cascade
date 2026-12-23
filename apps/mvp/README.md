@@ -564,7 +564,7 @@ node apps/mvp/tools/jumps.mjs /tmp/mvp /tmp/jumps --shots=0    # только п
 
 ## Боты: как запустить
 
-Четыре бота проходят игру сами настоящим вводом и проверяют правила (ниже —
+Пять ботов проходят игру сами настоящим вводом и проверяют правила (ниже —
 что каждый проверяет). Им нужен Playwright с Chromium. На Windows один раз,
 из папки `apps\mvp`:
 
@@ -579,6 +579,7 @@ npx playwright install chromium
 node tools\route.mjs dist $env:TEMP\bot-route --shots=0        # этап 1, только проверки (~15 с)
 node tools\route-work.mjs dist $env:TEMP\bot-work --shots=0    # этапы 2–5, только проверки (~30 с)
 node tools\route-fight.mjs dist $env:TEMP\bot-fight --shots=0  # аванпост, смерть, пират
+node tools\route-ship.mjs dist $env:TEMP\bot-ship --shots=0    # судно у станции, коридор, кабина, попадания
 node tools\route.mjs dist $env:TEMP\bot-route                  # с кадрами Full HD
 node tools\audio-check.mjs dist $env:TEMP\snd                   # звук: уровни 13 моментов и WAV (~20 с)
 node tools\frame-time.mjs dist                                  # время кадра в 19 местах на этой видеокарте
@@ -592,6 +593,10 @@ node tools\route-showcase.mjs dist $env:TEMP\bot-show --live    # маршрут
 `apps\mvp\node_modules`, а Chromium — его собственный; переменные
 `PLAYWRIGHT` (путь к `index.mjs` пакета) и `CHROME` (путь к браузеру)
 задают другие.
+
+`NOBROWSER=1` в окружении — любой из этих ботов идёт прямо в Node, без
+браузера и видеокарты (`tools/node-page.mjs`): все проверки те же, снимков
+нет. Для времени кадра и для звука нужен настоящий браузер.
 
 ## Бот работы
 
@@ -621,6 +626,20 @@ node apps/mvp/tools/route-work.mjs /tmp/mvp /tmp/work --from=mining # с отл�
 ```sh
 node apps/mvp/tools/route-fight.mjs /tmp/mvp /tmp/fight              # снимки + route-fight.json
 node apps/mvp/tools/route-fight.mjs /tmp/mvp /tmp/fight --shots=0 --only=outpost   # или death, pirate
+```
+
+## Бот судна
+
+`tools/route-ship.mjs` проверяет три жалобы Алекса от 22 декабря и кабину
+клавишами пилота: у станции судно без ввода стоит на месте, стрейф отвечает
+одинаково во все стороны; выход из посадочного коридора — отсчёт, возврат
+вовремя — ничего, уход — штраф; помощь посадки, питание кабины, доли мощности
+и ограничитель скорости; каждый выстрел карабина оставляет след на металле и
+на реголите, охрана отвечает; попадания снимают щит и борт и видны в кабине.
+
+```sh
+node apps/mvp/tools/route-ship.mjs /tmp/mvp /tmp/ship                       # снимки + route-ship.json
+node apps/mvp/tools/route-ship.mjs /tmp/mvp /tmp/ship --shots=0 --only=rest,corridor   # или help, start, hands, shots, struck
 ```
 
 ## Бот витрины
@@ -702,4 +721,4 @@ X — тормоз гасит скольжение до нуля (`keys_down_v_b
 | `src/game/shadows.mjs`, `src/regolith.mjs`, `src/outpost.mjs` | тени Солнца, грунт Луны, аванпост |
 | `src/work/fight.mjs`, `src/work/guns.mjs` | пеший бой с карабином, пушки судна |
 | `src/models.mjs`, `models/` | модели из Blender и скрипт, который их пишет |
-| `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/route-showcase.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, бот витрины, проверка отладчика, снимки, проверка звука, время кадра |
+| `tools/route.mjs`, `tools/route-work.mjs`, `tools/route-fight.mjs`, `tools/route-ship.mjs`, `tools/route-showcase.mjs`, `tools/jumps.mjs`, `tools/shot.mjs`, `tools/audio-check.mjs`, `tools/frame-time.mjs` | бот этапа 1, бот этапов 2–5, бот боя, бот судна, бот витрины, проверка отладчика, снимки, проверка звука, время кадра |

@@ -35,5 +35,6 @@ export function createShift(R) {
     wheel: (d) => !!first('wheel', d),
     prompt: () => first('prompt'),
     voices(T, ear) { for (const p of parts) p.voices?.(T, ear); },
+    fact(f) { if (f.kind === 'shift_lost') R.toast(`Уехало по ленте: ${(f.data?.name ?? 'вещь').toLowerCase()}`, 'привезут на стол возврата', 5); },
   };
 }
