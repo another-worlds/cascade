@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import {navLights, placeUniforms, FONT} from '../places.mjs';
 import {glowTexture} from '../outpost.mjs';
-import {makePeople} from '../people.mjs';
+import {makePeople, suitOf} from '../people.mjs';
 import {LOOKS, dressed} from './looks/index.mjs';
 import {hashOf, PATTERN} from './looks/build.mjs';
 import {SCREEN} from './looks/common.mjs';
@@ -228,32 +228,29 @@ function glassOf(list) {
 
 /** The clothes that fit a role. */
 const FIGURE = {смотрительница: 'woman', водитель: 'coat', механик: 'mechanic', торговец: 'coat', кассир: 'clerk', повар: 'stoker', старатель: 'docker', начальник: 'coat', дежурный: 'clerk', барыга: 'woman', хакерша: 'traveller', стрелок: 'coat', кашеварка: 'woman', мастер: 'mechanic', 'хозяин гаража': 'coat'};
-/** Outside everybody wears a suit: the figure under it. */
-const suitOf = (figure) => `${['docker', 'mechanic', 'stoker', 'woman'].includes(figure) ? figure : 'mechanic'}+suit`;
 /**
- * The people of a place's spots and of the look's own walks. The answer is the
- * one of pieces.mjs: {byId, show(id, on), update(t, eye)}; a part that draws
- * somebody itself hides ours by show(id, false).
+ * The people of a place's spots: everybody whom the eyes see is in the data, so
+ * the core knows them too (folk.rs). The answer is the one of pieces.mjs:
+ * {byId, show(id, on), update(t, eye)}; a part that draws somebody itself hides
+ * ours by show(id, false).
  */
 function peopleOf(P, B, root, light) {
   const floors = new Map(), byId = {}, crowd = [];
   const at = (y) => { const k = y.toFixed(3); if (!floors.has(k)) floors.set(k, {y, stand: [], walk: [], of: [], ofWalk: []}); return floors.get(k); };
   for (const s of P.spots ?? []) {
-    if ((s.kind !== 'npc' && s.kind !== 'guard') || s.unseen || B.noPeople?.has(s.id)) continue;
+    if ((s.kind !== 'npc' && s.kind !== 'guard') || s.unseen) continue;
     const f = at(s.pose === 'sit' ? s.pos[1] + 0.3 * (B.up ?? 0) : s.pos[1] + (B.up ?? 0));
     const own = s.figure ?? B.figures?.[s.id] ?? FIGURE[s.role] ?? (s.kind === 'guard' ? 'stoker' : undefined), fig = s.suit ? suitOf(own) : own, a = (s.yaw ?? 0) * Math.PI / 180;
     // One who walks goes along his way of the data, or five metres to where he looks, and back.
     const way = s.patrol ?? (s.pose === 'walk' ? [[s.pos[0], s.pos[2]], [s.pos[0] - Math.sin(a) * 5, s.pos[2] - Math.cos(a) * 5]] : null);
     if (way) { f.walk.push({a: way[0], b: way[1], n: 1, v: 1.1, figure: fig}); f.ofWalk.push(s); } else { f.stand.push([s.pos[0], s.pos[2], a, s.pose ?? 'stand', fig]); f.of.push(s); }
   }
-  // A walk of the look may be the round of a guard's spot (`id`): then show(id, false) hides him too.
-  for (const w of B.walks ?? []) { const f = at(w.y ?? 0); f.walk.push(w.suit ? {...w, figure: suitOf(w.figure)} : w); f.ofWalk.push(w.id ? (P.spots ?? []).find((s) => s.id === w.id) : null); }
   for (const f of floors.values()) {
     const c = makePeople(f, root, {y: f.y, light});
     if (!c) continue;
     crowd.push(c);
     f.of.forEach((s, i) => { byId[s.id] = {spot: s, person: c.list[i], y: f.y}; });
-    f.ofWalk.forEach((s, i) => { if (s) byId[s.id] = {spot: s, person: c.list[f.stand.length + i], y: f.y}; });
+    f.ofWalk.forEach((s, i) => { byId[s.id] = {spot: s, person: c.list[f.stand.length + i], y: f.y}; });
   }
   return {
     byId, root,

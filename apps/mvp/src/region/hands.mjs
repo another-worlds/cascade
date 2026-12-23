@@ -150,7 +150,7 @@ export async function createHands(R) {
       cands.push({kind: 'thing', e, p: e.mid ?? mad(e.sys, u, e.size[1] * 0.5), r: clamp(Math.max(...e.size) * 0.45, 0.045, 0.30), reach: REACH, ...(boxes.opens(e.kind) ? boxes.focus(e) : null)});
     }
     // With something in the hand an open pack or locker is a place to put it.
-    if (!held) for (const e of store.placed) if (e.sys && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15, ...(e.say ? {lines: e.say} : null)});
+    if (!held || boxes.laid) for (const e of store.placed) if (e.sys && (!held || e.tag === 'box') && dist(e.sys, eye) < REACH + 0.3) cands.push({kind: 'thing', e, p: e.mid ?? e.sys, r: e.r ?? 0.05, reach: REACH, sure: true, bias: -0.15, ...(e.say ? {lines: e.say} : null)});
     // Among things that lie close together the one that the dot is really on: by
     // their boxes, and where several boxes are met by their drawn shapes.
     let on = null, near = 1e9, n = 0;
@@ -488,7 +488,7 @@ export async function createHands(R) {
         if (focus.lines) return focus.lines();
         const d = focus.e.data, two = isTwo(d.kind);
         const own = d.owner && d.owner !== 'player' && !d.stolen && !focus.e.may;
-        if (focus.e.where === 'placed') return [describe(d) + (own ? ' · чужое' : ''), `E — взять${own || focus.e.foreign ? ' (это кража)' : ''}${focus.e.tag === 'box' || focus.e.shut ? ' · F — закрыть' : ''}`];
+        if (focus.e.where === 'placed') return [describe(d) + (own ? ' · чужое' : ''), `E — взять${own || focus.e.foreign ? ' (это кража)' : ''}${(focus.e.tag === 'box' && !boxes.laid) || focus.e.shut ? ' · F — закрыть' : ''}`];
         return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
       }
       if (held && g.t - takenT < 5 && !R.W.tool && !R.arms?.armed) return [describe(held.data), keysOf(held.data)];
