@@ -171,7 +171,7 @@ export function createRegion({core, game, view, devices, work, places}) {
     release(code) { for (const p of R.parts) p?.release?.(code); },
     wheel(d) { return !!first('wheel', d); },
     /** The line for the visor, asked in the same order as the key: what is written is what E does. */
-    prompt() { for (const p of asked) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
+    prompt() { if (R.arms?.throws?.busy) { const v = R.arms.prompt(); if (v) return v; } for (const p of asked) { const v = p?.prompt?.(); if (v) { R.asker = p; R.askedT = g.t; return v; } } R.asker = null; return null; },
     /** A new fact of the core, for every part that listens (`fact(f)`). */
     fact(f) { for (const p of R.parts) p?.fact?.(f); },
     /** The sound's director asks each frame: a part sets continuous voices in T (`voices(T, ear)`). */
