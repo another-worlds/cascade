@@ -297,7 +297,10 @@ canvas kit. It only reads the core and sends acts with `wrist: true`.
 From afar the map of the district is a model: `map/volume.mjs` draws the ground
 and the buildings under the panel's canvas with the flat map's own camera, the
 canvas keeps roads, marks and names. The left button held turns it, the right
-one held slides it, close to a place it lies down into the plan.
+one held slides it, close to a place it lies down into the plan. The map of the
+system is a scheme seen at an angle (`map/system.mjs`): the bodies stand on one
+plane of circles, what is off the plane stands on a stem, real distances are in
+the list and on the cards.
 
 | For other parts (`devices.wrist`) | |
 | --- | --- |

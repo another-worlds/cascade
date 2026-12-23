@@ -1,19 +1,26 @@
-// The star map: the planet and the moon side by side, each with everything
-// round it. It is a scheme: the moon's group is drawn MS times larger than
-// the planet's, the empty 60 000 km between them short; the numbers beside
-// the names are the true ones. Seen from the south (+z): right is the way from the planet to the
-// moon (+y), down is +x, so the ring round the moon is a circle and the
-// settlement is on the side we see. The globes are painted from the core's
-// own ground, lit by the same sun.
+// The star map: the moon in front, the planet behind it, each with everything
+// round it, seen from above at an angle, so that what stands off the plane
+// stands off it here too. It is a scheme: the moon's group is drawn MS times
+// larger than the planet's, the empty 60 000 km between them short; the numbers
+// beside the names are the true ones. The plane of the map: x is the way from
+// the planet to the moon (the system's +y), y its +x, z its +z, up from the
+// plane. The globes are painted from the core's own ground, lit from the upper
+// left as maps are.
 import {C, icon, alpha} from '../style.mjs';
 import {R_P, R_M, MOON_C} from '../../game/frames.mjs';
 
 /** Kilometres on the map between the two middles (the truth is 60 000). */
-export const GAP = 3420;
+export const GAP = 3360;
 const NEAR_P = 1750, NEAR_M = 760;
 /** How much larger the moon and what circles it are drawn than the planet's side. */
 export const MS = 1.75;
-const SUN = (() => { const v = [0.55, 0.42, 0.72], l = Math.hypot(...v); return v.map((x) => x / l); })();
+/** The eye of the map: turned about the plane's axis and lifted over the plane. */
+const YAW = -28 * Math.PI / 180, LIFT = 33 * Math.PI / 180, CO = Math.cos(YAW), SI = Math.sin(YAW);
+/** How flat a circle in the plane looks, and how tall a height. */
+export const FLAT = Math.sin(LIFT);
+const TALL = Math.cos(LIFT);
+/** The light of the globes in the picture's own axes: right, down, toward the reader. */
+const LIGHT = (() => { const v = [-0.62, -0.46, 0.60], l = Math.hypot(...v); return v.map((x) => x / l); })();
 /** Ground classes of the core (planet, moon) → colours. */
 const PAL = [[104, 118, 118], [122, 128, 122], [96, 118, 126], [142, 150, 148], [112, 122, 110], [158, 168, 170], [118, 116, 104], [150, 152, 150]];
 
@@ -27,6 +34,13 @@ export function flat(p) {
   }
   return [x, p[0] / 1000 * s, p[2] / 1000 * s];
 }
+
+/** Map kilometres → kilometres on the picture, from the picture's own middle of the plane. */
+export const lean = (x, y, z = 0) => [x * CO + y * SI, (y * CO - x * SI) * FLAT - z * TALL];
+/** The same back, for a point of the plane. */
+export const plane = (u, v) => { const y = v / FLAT; return [u * CO - y * SI, u * SI + y * CO]; };
+/** How near to the reader a direction from a body's middle is: under 0 is the far side. */
+export const near = (x, y, z = 0) => (y * CO - x * SI) * TALL + z * FLAT;
 
 export function createSystemMap({core}) {
   const S = 420; // pixels of a globe's picture
@@ -42,8 +56,9 @@ export function createSystemMap({core}) {
     for (let i = 0; i < S; i++) {
       const u = (i + 0.5) / S * 2 - 1, r2 = u * u + v * v;
       if (r2 >= 1) continue;
-      // Screen right = +y, down = +x, to the reader = +z.
-      dirs[n * 3] = v; dirs[n * 3 + 1] = u; dirs[n * 3 + 2] = Math.sqrt(1 - r2);
+      // The picture's right, down and toward the reader, in the map's axes; the system's x is the map's y.
+      const w = Math.sqrt(1 - r2), f = v * FLAT + w * TALL;
+      dirs[n * 3] = u * SI + f * CO; dirs[n * 3 + 1] = u * CO - f * SI; dirs[n * 3 + 2] = w * FLAT - v * TALL;
       at.push(i); n++;
     }
     if (n) {
@@ -63,15 +78,44 @@ export function createSystemMap({core}) {
       const hx = (b.h[at + (x < S - 1 && r2 < 0.97 ? 1 : 0)] - b.h[at - (x > 0 && r2 < 0.97 ? 1 : 0)]) / (2 * px) * b.ex * 1000 / 3;
       const hy = (b.h[Math.min(S - 1, y + (r2 < 0.97 ? 1 : 0)) * S + x] - b.h[Math.max(0, y - (r2 < 0.97 ? 1 : 0)) * S + x]) / (2 * px) * b.ex * 1000 / 3;
       const n = [u - hx, v - hy, w], l = Math.hypot(...n);
-      const lit = Math.max(0, (n[1] * SUN[0] + n[0] * SUN[1] + n[2] * SUN[2]) / l); // sun: x is down, y is right
+      const lit = Math.max(0, (n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) / l);
       const p = PAL[b.cls[at] & 7];
-      const s = 0.12 + 0.98 * lit;
+      const s = 0.07 + 1.12 * lit;
       for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, (b.base[c] * 0.55 + p[c] * 0.45) * s);
       d[i + 3] = Math.round(255 * Math.min(1, (1 - Math.sqrt(r2)) * S / 2));
     }
     b.g.putImageData(img, 0, 0);
     b.ink = b.row;
     version++;
+  }
+
+  /** The stones of the belt: angle, distance, height over the plane, size, light. */
+  const stones = Array.from({length: 1300}, (_, i) => {
+    const f = (n) => { const v = Math.sin(i * n) * 9301.13; return v - Math.floor(v); }, wide = (f(91.7) + f(37.3)) / 2;
+    return [i * 2.399963 % (Math.PI * 2), (556 + wide * 108) * MS, (f(53.9) - 0.5) * 26 * MS, 0.7 + f(17.1) ** 3 * 2.1, 0.35 + f(71.3) * 0.65];
+  });
+  /** Half of what lies in a body's plane (dir 1: the near one): circles of distance, the way to the other body's side, the belt. */
+  function half(c, n, x, y, k, dir) {
+    const [a0, a1] = dir > 0 ? [0, Math.PI] : [Math.PI, Math.PI * 2], s = n ? MS : 1, near = dir > 0 ? 1 : 0.62, list = n ? [[420, 0.10], [720, 0.13]] : [[1250, 0.12], [1412, 0.26], [1750, 0.12], [2050, 0.08]];
+    c.lineWidth = 1.4; c.lineCap = 'butt';
+    for (const [r, a] of list) { c.strokeStyle = `rgba(140,205,228,${a * near})`; c.beginPath(); c.ellipse(x, y, r * s * k, r * s * k * FLAT, 0, a0, a1); c.stroke(); }
+    const [r0, r1] = n ? [420 * s, 720 * s] : [1250, 2050];
+    c.strokeStyle = `rgba(140,205,228,${0.085 * near})`; c.beginPath();
+    for (let i = 0; i < 24; i++) { const q = YAW + i * Math.PI / 12, u = Math.cos(q), v = Math.sin(q); if ((v >= 0) !== (dir > 0)) continue; c.moveTo(x + u * r0 * k, y + v * r0 * k * FLAT); c.lineTo(x + u * r1 * k, y + v * r1 * k * FLAT); }
+    c.stroke();
+    if (!n) return;
+    // The belt between 560 and 660 km from the moon's middle: a veil and its stones, the near side brighter.
+    c.fillStyle = `rgba(176,190,198,${dir > 0 ? 0.13 : 0.075})`; c.beginPath(); c.ellipse(x, y, 660 * s * k, 660 * s * k * FLAT, 0, a0, a1); c.ellipse(x, y, 560 * s * k, 560 * s * k * FLAT, 0, a1, a0, true); c.closePath(); c.fill();
+    const big = Math.max(1, Math.min(2.4, 0.62 + k * 2.6));
+    for (let g = 0; g < 4; g++) {
+      c.fillStyle = `rgba(${g > 2 ? '236,240,242' : '196,206,212'},${(dir > 0 ? [0.34, 0.5, 0.72, 0.95] : [0.2, 0.3, 0.42, 0.6])[g]})`; c.beginPath();
+      for (const [q, r, z, size, light] of stones) {
+        const v = Math.sin(q); if ((v >= 0) !== (dir > 0) || Math.min(3, Math.floor(light * 4)) !== g) continue;
+        const e = size * big * (dir > 0 ? 1 + 0.25 * v : 0.85); const sx = x + Math.cos(q) * r * k, sy = y + (v * r * FLAT - z * TALL) * k;
+        if (e < 2.4) c.rect(sx - e / 2, sy - e / 2, e, e); else { c.moveTo(sx + e / 2, sy); c.ellipse(sx, sy, e / 2, e * 0.38, 0, 0, Math.PI * 2); }
+      }
+      c.fill();
+    }
   }
 
   /** Quantum destinations as map points. */
@@ -88,7 +132,9 @@ export function createSystemMap({core}) {
       if (b.row >= S && b.ink < S) paint(b);
       return version !== v0;
     },
-    /** Bodies, the ring, the gap. view: {cx, cy, k (units per km), rect, px(x, y)}. */
+    /** The body a map point belongs to: {n, x, y, R (km on the map)}. */
+    bodyOf: (x) => { const n = x > (NEAR_P + GAP - NEAR_M * MS) / 2 ? 1 : 0; return {n, x: globes[n].at[0], y: 0, R: globes[n].R}; },
+    /** Bodies, the ring, the gap. view: {cx, cy, k (units per km), rect, px(x, y, z)}. */
     drawStill(ui, view, t) {
       const c = ui.ctx, {rect, k} = view;
       const gr = c.createLinearGradient(rect.x, rect.y, rect.x, rect.y + rect.h);
@@ -100,43 +146,33 @@ export function createSystemMap({core}) {
         c.fillStyle = `rgba(200,226,238,${0.10 + 0.22 * Math.abs(Math.sin(i * 7.7))})`;
         c.fillRect(rect.x + (a - Math.floor(a)) * rect.w, rect.y + (b - Math.floor(b)) * rect.h, 2, 2);
       }
-      const [px, py] = view.px(0, 0), [mx, my] = view.px(GAP, 0);
-      // Rings of distance round each body, every 500 km from its middle.
-      c.lineWidth = 1.2;
-      for (const [x, y, list] of [[px, py, [1500]], [mx, my, [600 * MS]]]) for (const r of list) { c.strokeStyle = 'rgba(140,205,228,0.16)'; c.setLineDash([3, 9]); c.beginPath(); c.arc(x, y, r * k, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
-      // The belt: a band of grains between 560 and 660 km from the moon's middle.
-      c.strokeStyle = 'rgba(196,205,210,0.10)'; c.lineWidth = 100 * MS * k; c.beginPath(); c.arc(mx, my, 610 * MS * k, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = 'rgba(205,214,220,0.5)';
-      for (let i = 0; i < 640; i++) {
-        const a = i * 2.399963, q = Math.sin(i * 91.7) * 9301.13, r = (562 + (q - Math.floor(q)) * 96) * MS, s = (1 + (i % 3) * 0.7) * Math.min(2.2, 0.8 + k * 1.4);
-        c.fillRect(mx + Math.cos(a) * r * k, my + Math.sin(a) * r * k, s, s);
-      }
       // The empty way between them, drawn short.
-      const [ax, ay] = view.px(NEAR_P + 60, 0), [bx, by] = view.px(GAP - NEAR_M * MS - 30, 0);
-      if (bx - ax > 30) {
-        c.strokeStyle = 'rgba(140,205,228,0.30)'; c.lineWidth = 2; c.setLineDash([2, 10]); c.lineCap = 'round';
+      const mid = [view.px(0, 0), view.px(GAP, 0)], [ax, ay] = view.px(NEAR_P + 60, 0), [bx, by] = view.px(GAP - NEAR_M * MS - 30, 0);
+      if (Math.hypot(bx - ax, by - ay) > 24) {
+        c.strokeStyle = 'rgba(140,205,228,0.34)'; c.lineWidth = 2; c.setLineDash([2, 10]); c.lineCap = 'round';
         c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]);
       }
-      for (const b of globes) {
-        const [x, y] = view.px(b.at[0], b.at[1]), r = b.R * k;
-        if (x + r < rect.x || x - r > rect.x + rect.w) continue;
-        if (b.air) { const h = c.createRadialGradient(x, y, r * 0.96, x, y, r * 1.10); h.addColorStop(0, 'rgba(110,200,240,0.55)'); h.addColorStop(0.4, 'rgba(90,180,230,0.18)'); h.addColorStop(1, 'rgba(90,180,230,0)'); c.fillStyle = h; c.beginPath(); c.arc(x, y, r * 1.10, 0, Math.PI * 2); c.fill(); }
+      globes.forEach((b, n) => {
+        const [x, y] = mid[n], r = b.R * k, far = (n ? 720 * MS : 2100) * k;
+        if (x + far < rect.x || x - far > rect.x + rect.w || y + far < rect.y || y - far > rect.y + rect.h) return;
+        half(c, n, x, y, k, -1); // what is behind the globe
+        if (b.air) { const h = c.createRadialGradient(x - r * 0.05, y - r * 0.04, r * 0.95, x - r * 0.05, y - r * 0.04, r * 1.12); h.addColorStop(0, 'rgba(110,200,240,0.60)'); h.addColorStop(0.4, 'rgba(90,180,230,0.20)'); h.addColorStop(1, 'rgba(90,180,230,0)'); c.fillStyle = h; c.beginPath(); c.arc(x, y, r * 1.12, 0, Math.PI * 2); c.fill(); }
         if (b.ink) { c.imageSmoothingQuality = 'high'; c.drawImage(b.canvas, x - r, y - r, r * 2, r * 2); } else {
-          const q = c.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.1, x, y, r);
-          q.addColorStop(0, `rgb(${b.base.map((v) => Math.round(v * 0.85)).join()})`); q.addColorStop(1, `rgb(${b.base.map((v) => Math.round(v * 0.25)).join()})`);
+          const q = c.createRadialGradient(x - r * 0.4, y - r * 0.35, r * 0.1, x, y, r);
+          q.addColorStop(0, `rgb(${b.base.map((v) => Math.round(v * 0.95)).join()})`); q.addColorStop(1, `rgb(${b.base.map((v) => Math.round(v * 0.16)).join()})`);
           c.fillStyle = q; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
         }
-        c.strokeStyle = b.air ? 'rgba(140,215,245,0.55)' : 'rgba(190,205,214,0.45)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
-      }
+        c.strokeStyle = b.air ? 'rgba(140,215,245,0.45)' : 'rgba(190,205,214,0.30)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+        half(c, n, x, y, k, 1); // and what passes in front of it
+      });
       void t;
     },
-    /** A jump's line between two map points, bent a little. */
+    /** A jump's line between two points of the picture: it rises over the plane. */
     jump(c, a, b, color, dash, t) {
-      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
-      const h = Math.min(90, L * 0.16);
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, h = Math.min(190, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.42);
       c.strokeStyle = color; c.lineWidth = 3; c.lineCap = 'round';
       c.setLineDash(dash ?? []); c.lineDashOffset = -(t ?? 0) * 30;
-      c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(mx + dy / L * h, my - dx / L * h, b[0], b[1]); c.stroke();
+      c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(mx, my - h, b[0], b[1]); c.stroke();
       c.setLineDash([]); c.lineDashOffset = 0;
     },
     mark(c, name, x, y, s, col, on) {
