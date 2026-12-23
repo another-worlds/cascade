@@ -27,11 +27,12 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     await ev(installStory);
     const start = await ev((from) => {
       const B = __bot;
-      B.jump(from === 'gallery' ? 'moon-gallery' : 'inn-common');
+      B.jump(from === 'gallery' ? 'moon-gallery' : 'look-inn-common');
       B.wait(0.5);
       return {frame: B.g.frame.id, pos: B.g.body.pos.map((v) => +v.toFixed(2)), air: B.person().air_s ?? null};
     }, opt.from);
     log('the start', start);
+    check('the start is in the right place', start.frame === (opt.from === 'gallery' ? 'settlement' : 'hostel'), start);
     await shot('start');
     const way = [...(opt.from === 'gallery' ? [] : INN.map((at) => ({in: 'hostel', at}))), ...TOWN];
     const lock = await ev((way) => { const B = __bot, s = B.walk(way, {tol: 0.35, run: false}); return {s, frame: B.g.frame.id, pos: B.g.body.pos.map((v) => +v.toFixed(2)), air: B.person().air_s ?? null}; }, way);
