@@ -63,6 +63,8 @@ export function build() {
   for (let i = 0; i < 12; i++) P.locker(`hub_locker_${i + 1}`, -74, -21 + i * 0.72, -90, i ? {} : {owner: 'player'});
   P.solid('bench', [-69.6, 0, -20], [-69.1, 0.45, -13], {style: 'bench'});
   P.locker('hub_locker_13', -68.5, -9, 0); P.locker('hub_locker_14', -67.7, -9, 0);
+  // The rest of the room is a model (models/lockers.json has the same numbers).
+  for (const [id, ...q] of [['rack', -69.6, 0, -20.14, -69.1, 2.25, -12.86], ['stalls', -66.46, 0, -22, -64.18, 2.4, -20.92], ['sinks', -68.02, 0, -22, -66.62, 0.95, -21.56], ['cart', -70.66, 0, -21.95, -69.72, 1.0, -21.36], ['helmets', -63.18, 0, -20.62, -63, 2.3, -18.4], ['dryer', -63.46, 0, -13.25, -63, 1.12, -10.1]]) drawn(`lock_${id}`, ...q);
   P.npc('hub_changer', -71.6, -16.4, 90, 'stand', 'грузчик после смены', 'Ян Обер');
 
   // ----- the canteen
@@ -97,6 +99,10 @@ export function build() {
   P.seat('control_seat_1', -51.2, -32.4, -90, {y: 4.4, style: 'operator'});
   P.seat('control_seat_2', -51.2, -28, -90, {y: 4.4, style: 'operator'});
   P.npc('hub_dispatcher', -51.2, -32.4, -90, 'sit', 'диспетчер', 'Юна Ковач', {y: 4.4, seat: 'control_seat_1'});
+  // The rest of the room is a model (models/control.json has the same numbers): the chief's chair and the sofa are to sit on.
+  for (const [id, ...q] of [['racks', -62.4, 4.4, -38.6, -61.55, 6.6, -33.3], ['map', -56.95, 4.4, -40, -50.25, 5.32, -39.5], ['table', -57.75, 4.4, -32.15, -54.85, 5.22, -30.25], ['chief', -59.75, 4.4, -32.45, -58.95, 5.9, -29.95], ['chair', -60.65, 4.4, -31.5, -60.05, 5.35, -30.9], ['pillar', -56.85, 4.4, -26.75, -55.75, 8.8, -25.65], ['sofa', -53.9, 4.4, -23.45, -50.7, 5.29, -22.6], ['low', -52.95, 4.4, -24.8, -51.65, 4.86, -24.15], ['rail', -53.5, 4.4, -36.46, -50.7, 5.45, -36.34], ['strut_1', -49.45, 4.4, -34.76, -48.4, 5.4, -34.44], ['strut_2', -49.45, 4.4, -30.36, -48.4, 5.4, -30.04], ['strut_3', -49.45, 4.4, -25.96, -48.4, 5.4, -25.64]]) drawn(`ctrl_${id}`, ...q);
+  P.seat('control_chief', -60.35, -31.2, -90, {y: 4.4, solid: false, exit: [-60.35, -30.35]});
+  for (const [i, x] of [-53.3, -51.3].entries()) P.seat(`control_sofa_${i + 1}`, x, -23.05, 0, {y: 4.4, solid: false, exit: [x, -23.8]});
   P.solid('server', [-62.4, 4.4, -26], [-61.5, 6.5, -23], {style: 'cabinet'});
 
   // ----- the sorting: a belt in, a turntable, three belts out

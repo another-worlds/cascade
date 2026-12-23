@@ -154,5 +154,10 @@ export function createGuards(R) {
     }
     return cols;
   });
-  return {list, root, step};
+  /** How one who fell lies (region/folk.mjs). */
+  function lying(id) {
+    const f = list.find((x) => x.id === id), F = R.g.frames[place];
+    return f?.duty === 'down' && F ? {feet: F.toSys(f.pos), to: F.dirToSys([Math.sin(f.yaw), 0, Math.cos(f.yaw)]), up: F.dirToSys([0, 1, 0])} : null;
+  }
+  return {list, root, step, lying};
 }

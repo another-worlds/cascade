@@ -1,0 +1,22 @@
+{
+  "comment": "The locker room of the distribution centre «Перевал» (place `hub` of the district, room `hub_lockers`), drawn by make_lockers.py. Metres of the place: x east, y up, z south. `door`, `row`, `pair`, `bench`, `sink`, `shower`, `switch`, `note` repeat the place's own data (tools/region/hub.mjs, tools/region/daily.mjs): the twelve lockers of the west wall and the two of the south wall, their doors, the sink, the shower, the switch and the note are still drawn by the place, the bench by the model. The ceiling of the look goes up to 4.7 m: over the room the building is solid. The suits hang in the south wall, 0.62 m deep behind its face (the wall is 1 m thick). `bodies`: what the look adds and nobody may walk through, the same numbers go to the place's plan.",
+  "room": [-74, 0, -22, -63, 4.7, -9],
+  "door": [-15.7, -14.3],
+  "row": {"front": -73.48, "first": -21.0, "step": 0.72, "n": 12},
+  "pair": [-68.5, -67.7],
+  "bench": [-69.6, -20, -69.1, -13],
+  "sink": -68.5,
+  "shower": -63.65,
+  "switch": -13.98,
+  "note": -12.42,
+  "suits": [-72.75, -71.33, -69.91, -66.4, -64.98],
+  "stalls": [-66.42, -65.32, -64.22],
+  "bodies": {
+    "lock_rack": [-69.6, 0, -20.14, -69.1, 2.25, -12.86],
+    "lock_stalls": [-66.46, 0, -22, -64.18, 2.4, -20.92],
+    "lock_sinks": [-68.02, 0, -22, -66.62, 0.95, -21.56],
+    "lock_cart": [-70.66, 0, -21.95, -69.72, 1.0, -21.36],
+    "lock_helmets": [-63.18, 0, -20.62, -63, 2.3, -18.4],
+    "lock_dryer": [-63.46, 0, -13.25, -63, 1.12, -10.1]
+  }
+}

@@ -13,6 +13,7 @@ import {FONT} from '../places.mjs';
 import {ease, clamp, num, material} from './machine.mjs';
 import {copyOf, quat} from './carry.mjs';
 import {thingSize} from './things.mjs';
+import {plug} from '../depot.mjs';
 import {sorterBody, sorterParts, prizeBody, leakWater, SIZES, LANES, TOP, labelGeo, labelMat} from './sorter-body.mjs';
 
 const TURN_IN = 2.3, TURN_OUT = 1.9; // the way over the turntable, as in the core
@@ -47,6 +48,8 @@ export function createSorter(R, carry) {
     mesh.name = 'sorter-label'; mesh.visible = false; mesh.renderOrder = 1; group.add(mesh);
     return {i, cv, tex, mesh, id: null, key: '', size: 0, p: new THREE.Vector3(), s0: 0, t0: 0, v: 0, at: '', wet: 0, pool: 0, d: null, open: null, to: null};
   });
+  // The parcels ride over the table of the control room too (holo.mjs).
+  plug({moving: () => slots.filter((o) => o.id != null && o.at !== 'hands' && o.at !== 'back').map((o) => [o.p.x, o.p.y, o.p.z, 0])});
 
   const water = leakWater(MAX);
   /** The same runs on the box in the hands; one waits unseen, so that its shader is ready. */
