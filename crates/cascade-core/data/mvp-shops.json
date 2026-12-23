@@ -43,7 +43,7 @@
       null
     ]},
     {"id": "ca_packs", "type": "packs", "at": [4.74, 20, -24.6], "yaw": -90, "layout": "packs", "goods": [
-      {"kind": "gunpack", "price": 140}, {"kind": "backpack", "price": 60}, {"kind": "guncrate", "price": 260}, {"kind": "guncase", "price": 170}, {"kind": "handbox", "price": 25}, {"kind": "microbench", "price": 420}
+      {"kind": "gunpack", "price": 140}, {"kind": "backpack", "price": 60}, {"kind": "guncrate", "price": 260}, {"kind": "guncase", "price": 170}, {"kind": "handbox", "price": 25}, {"kind": "microbench", "price": 180}
     ]}
    ]
   },
@@ -101,7 +101,7 @@
       null
     ]},
     {"id": "sa_packs", "type": "packs", "at": [-24.94, 0, -66.4], "yaw": -90, "layout": "packs", "goods": [
-      {"kind": "gunpack", "price": 140}, {"kind": "backpack", "price": 60}, {"kind": "guncrate", "price": 260}, {"kind": "guncase", "price": 170}, {"kind": "handbox", "price": 25}, {"kind": "microbench", "price": 420}
+      {"kind": "gunpack", "price": 140}, {"kind": "backpack", "price": 60}, {"kind": "guncrate", "price": 260}, {"kind": "guncase", "price": 170}, {"kind": "handbox", "price": 25}, {"kind": "microbench", "price": 180}
     ]}
    ]
   },

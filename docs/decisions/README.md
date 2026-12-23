@@ -90,3 +90,4 @@ stays free for the next ones.
 | [0086](0086-an-estimate-between-the-ports.md) | Between the ports the trade is an estimate, and every number of it leaves a trace that a player meets | proposed, 2026-12-23 |
 | [0090](0090-nothing-is-part-of-the-player.md) | Nothing is part of the player: the carbine and the multitool are things, and a length decides where a thing goes | built, the scheme agreed with Alex, 2026-12-24 |
 | [0092](0092-a-shop-is-a-room-with-things.md) | A shop is a room with real things on its shelves, and the shelves are the port's store | proposed, 2026-12-24 |
+| [0095](0095-nobody-is-immortal.md) | Nobody is immortal: everyone in a place has health, belongings and somebody who comes after them | built, the numbers not seen by Alex, 2026-12-24 |

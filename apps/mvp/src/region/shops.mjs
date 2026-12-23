@@ -69,6 +69,8 @@ export function createShops(R) {
     } else for (const f of s.fixtures) { const M = new THREE.Matrix4().makeRotationY(f.yaw * D2R + Math.PI).setPosition(...f.at); lamp(G, st.light, 2.6, 3.4, new THREE.Vector3(0, f.type === 'pair' ? 2.35 : 0.72, f.type === 'pair' ? 0.9 : 0.42).applyMatrix4(M).toArray()); }
     const q = s.seller, people = q?.at ? makePeople({stand: [[q.at[0], q.at[1], q.yaw * D2R, q.pose ?? 'stand', q.figure]], walk: []}, G, {y: floor, light: () => ({c: [st.light >> 16 & 255, st.light >> 8 & 255, st.light & 255].map((c) => (c / 255) ** 2.2 * 0.62), d: [0.1, 0.95, 0.3], sun: 0})}) : null;
     built.group.add(G);
+    // A person like any other of the place: can be hurt, falls, and somebody else comes (folk.mjs).
+    if (people) R.folk?.join?.(s.place, `seller_${s.id}`, people, floor);
     const f0 = g.frames[s.place];
     all.push({s, st, G, words, fixtures, till, people, floor, F: f0, tag: `shop:${s.id}`, sys: f0.toSys(s.till.at), key: '', n: 0, near: false, seats: new Map(), says: 0, saidT: -1e9, was: 1e9});
   }
@@ -223,7 +225,7 @@ export function createShops(R) {
     },
     draw(eye) {
       // Who was killed lies on the floor as a body (folk.rs), not behind the counter.
-      for (const x of all) if (x.people) { const on = x.far < 80 && x.G.visible !== false && !live(x.s.id)?.alone; x.people.root && (x.people.root.visible = on); if (on) x.people.update(g.t, x.F.toLocal(eye)); }
+      for (const x of all) if (x.people) { const on = x.far < 80 && x.G.visible !== false; x.people.root && (x.people.root.visible = on); if (on) x.people.update(g.t, x.F.toLocal(eye)); }
     },
     prompt: () => (warn && !R.hands.busy ? [`Не оплачено: ${money(warn.sum)}`, 'касса на прилавке · вынести — это кража'] : null),
     fact(f) {

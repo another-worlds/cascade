@@ -56,6 +56,7 @@ are poses in the frame of the vehicle or the place.
 | `…/region/tare.rs`, `tare/hand.rs` | containers: condition, cold, seals, racks, charges that go off; the canister, the thermal bag, the hard case (ADR 0069) |
 | `…/region/vehicle.rs` | ground vehicles |
 | `…/region/person.rs` | things, hands, belt, pack, water, air |
+| `…/region/folk.rs`, `data/mvp-folk.json` | the people of all places, the crowds of the city and the station too: health, death, the body with what they had on them, who comes after them (ADR 0095) |
 | `…/region/daily.rs`, `toss.rs`, `data/mvp-daily.json` | the everyday things of the rooms (switches, sinks, tea, stoves, drawers, notes, foam); what falls, rolls and is knocked |
 | `…/region/labour.rs` | work of the chain: mine face, intake, furnace, press, planter |
 | `…/region/shift.rs` | the pump at «Ледник» (find, mend, run) and the sorting shift at «Перевал» |
@@ -85,7 +86,8 @@ are poses in the frame of the vehicle or the place.
 | `…/src/region/hands.mjs`, `things.mjs` | taking, carrying, drinking; the things' meshes |
 | `…/src/region/tare.mjs`, `tare/*.mjs`, `net/crates.mjs` | the seven containers: bodies and doors, displays, what lies in them, the blast; the models of the canister, the bag and the case |
 | `…/src/region/rest.mjs`, `lean.mjs` | sit, lie, stand up; lean on an edge or against a wall |
-| `…/src/region/daily.mjs`, `daily/*.mjs`, `folk.mjs` | the everyday things under the hand; the still people stop the body |
+| `…/src/region/daily.mjs`, `daily/*.mjs` | the everyday things under the hand |
+| `…/src/region/folk.mjs`, `folk/wear.mjs`, `src/people.mjs` | the people of the places as they stand, sit on their heels, fall and lie; those of the district stop the body; clothes as things |
 | `apps/mvp/tools/region/daily.mjs`, `bodies.mjs`, `bodies.json` | the generator's side: where an everyday thing hangs, hidden solids for what only the look draws |
 | `…/src/region/net.mjs`, `labour.mjs`, `shift.mjs`, `forge.mjs`, `law.mjs`, `prison.mjs`, `squads.mjs`, `story.mjs` | the page's half of each core part |
 | `…/src/region/arms.mjs`, `arms/*.mjs`, `forge/long.mjs`, `forge/targets.mjs` | the shotgun, the submachine gun and the rifle in the hands, throws, racks, the desk; their shapes; the targets of both lanes |
@@ -294,8 +296,10 @@ name. A crime that nobody saw or
 reported leaves no record. The way from the first look at «Оранжереи» to the
 cell of «Тишина» is one function for every bot: `storyToCell(bot)` of
 `tools/law-way.mjs`. A bolt of the player that goes through somebody of a
-town tells the fact `person_hit {place, spot, name, at, s}`: they sit on
-their heels for `s` seconds, and it is a crime `wound`.
+town hurts them: they sit on their heels for a while, or die (`region/folk.rs`,
+«What the people of the places give» below). It is a crime `wound` or `murder`; shots, a
+wound and a death within 20 seconds are one deed under its gravest name. In a
+fight for one's own life nobody asks about a stray bolt.
 
 Work instead of a fine (`law/amends.rs`, ADR 0063) knows no other part: a wage
 is a fact `money` from a node to the player whose `why` begins with a word of
@@ -632,6 +636,32 @@ already), `fixtures` (`rack`, `pair`, `case`, `packs`, `stand`, `bench`,
 `roof`, `counter`; without it a collider under a shelf). A till is a terminal of kind
 `shop-till` or `shop-cash` with the id `till:<shop>`. The debugger's scenario is `shops`,
 a stage a shop and `sell`.
+### What the people of the places give (`R.folk`, the act `folk_here`)
+
+Whoever stands, sits or walks in a place is a person with health: the spots `npc` and
+`guard` and the crowds of `decor` (kind `people`). The key is `<place>/<spot id>`, in a
+crowd `<place>/<decor index>/<n>` for one who stands and `<place>/<decor index>/w<k>` for
+one who walks. Only who was touched is in the state.
+
+| Call | Meaning |
+| --- | --- |
+| `R.folk.find(key)`, `.find(place, id)` | `{key, place, p, y, spot, sit, hurt, …}`: `p` is the drawn person of `people.mjs` (`x`, `z`, `yaw`, `pose`, `duck`, `dead`, `gone`) |
+| `R.folk.hold(r, why)`, `.free(r, why)` | one who walks stops for a reason of yours, and goes on when no reason is left; never touch `p.way` |
+| `R.folk.tell()` | the core hears where those are who walk or stepped aside: call it before an act that shoots or bursts |
+| `R.folk.lying(thing)` | how the one lies whose body the thing is: `{feet, to, up?, sit?}` in the system frame. A part that draws its own fallen gives `lying(name)` (the squads, the guards of the prison, the men of the outpost) |
+| `folk_here {list: [[key, x, y, z, yaw, tall], …]}` | what `tell()` sends; the core checks it against their way, it is true for 0.7 s |
+| `thing_take {thing}` | what lies in a body is taken like out of a box; it belongs to the organisation of the place, so it is a theft. The body itself stays |
+
+State `region_state().folk`: `who: [{key, hp, no, name, role, hurt?, dead?, at?, yaw?, face?,
+sit?, body?}]` (`no`: how many people have had this place; `body` empty: he is gone, nobody
+stands there) and `bodies: [[thing, of], …]`, `of` a key or `squad:<group>/<n>`, `npc:<id>`,
+`guard:<id>`. Facts: `person_hit {place, spot, key, name, at, s, health, by}`,
+`person_down {place, spot, key, name, at, thing, by}`, `person_gone {key}`,
+`person_new {key, place, name}`, `run_over {at, v}`. In the core others ask
+`folk_there(place, id)` before somebody answers, sells or serves, and call
+`folk_fallen(of, name, set, pos, yaw)` when one of theirs falls. What a role has on it is
+`roles` and `sets` of `data/mvp-folk.json`; the starts of the debugger are `folk_hall`,
+`folk_court`, `folk_body`.
 
 ### What the vehicles, the roads and the dust give (`R.vehicles`, `R.roads`, `R.dust`)
 
