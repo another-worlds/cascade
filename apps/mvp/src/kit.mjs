@@ -60,9 +60,9 @@ const kits = {};
 export function addKit(name, files) { FILES[name] = files; }
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
-const GLOW = {warm: 5, cold: 4.5, amber: 3, red: 2.6, cyan: 1.6, window: 0.8, furnace: 5, pink: 4, green: 2.4, blue: 4, frost: 1.3, signw: 0.85, signo: 1.1, signg: 0.9, signb: 1.1, duty: 2.6, dim: 0.9, back: 0.75};
+const GLOW = {warm: 5, cold: 4.5, amber: 3, red: 2.6, cyan: 1.6, window: 0.8, furnace: 5, pink: 4, green: 2.4, blue: 4, frost: 1.3, signw: 0.85, signo: 1.1, signg: 0.9, signb: 1.1, duty: 2.6, dim: 0.9, back: 0.75, flood: 2.2};
 /** What a light switch puts out with the baked light; signs, screens and the duty lamps at the doors burn on. */
-const LAMPS = ['warm', 'cold', 'dim', 'back', 'frost'];
+const LAMPS = ['warm', 'cold', 'flood', 'dim', 'back', 'frost'];
 
 export async function loadKits() {
   await Promise.all(Object.entries(FILES).map(async ([name, [binUrl, webpUrl, head]]) => {
