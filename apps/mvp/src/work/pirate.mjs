@@ -76,7 +76,7 @@ export function makeContactMarker() {
   const write = (t) => {
     if (t === shown) return;
     shown = t;
-    const c = cv.getContext('2d');
+    const c = cv.getContext('2d', {willReadFrequently: true});
     c.clearRect(0, 0, cv.width, cv.height);
     c.font = '700 44px Inter, "Segoe UI", Roboto, "DejaVu Sans", Arial, sans-serif';
     c.textBaseline = 'middle';

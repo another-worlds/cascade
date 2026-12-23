@@ -48,7 +48,7 @@ function buildCarbine() {
     const key = `${battery}|${spares}|${reloading}`;
     if (key === shown) return;
     shown = key;
-    const x = cv.getContext('2d');
+    const x = cv.getContext('2d', {willReadFrequently: true});
     x.fillStyle = '#071014'; x.fillRect(0, 0, 128, 64);
     x.fillStyle = reloading ? '#ffb53d' : battery <= 9 ? '#ff6a5e' : '#7ff0ff';
     x.font = `700 46px ${FONT}`; x.textBaseline = 'middle'; x.textAlign = 'left';

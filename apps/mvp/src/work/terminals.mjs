@@ -27,7 +27,8 @@ export function createTerminals(W) {
       if (!KINDS.has(t.kind) || !t.screen) continue;
       const canvas = document.createElement('canvas');
       canvas.width = CW; canvas.height = CH;
-      const ctx = canvas.getContext('2d');
+      // Drawn by the processor, as the ship's screens: a canvas drawn by the card stopped the picture for up to a second when its first page went into the scene.
+      const ctx = canvas.getContext('2d', {willReadFrequently: true});
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;

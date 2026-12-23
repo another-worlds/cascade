@@ -220,7 +220,7 @@ export function createHome({game, view, places, work}) {
     const txt = l.phase === 'moving' ? `${L.names[l.target]}|${Math.round(Math.abs(L.floors[l.target] - l.y))} м` : `${L.names[l.at]}|E — ${l.at === 0 ? 'вверх' : 'вниз'}`;
     if (txt !== st.panelDrawn) {
       st.panelDrawn = txt;
-      const c = A.liftPanel.canvas, x = c.getContext('2d');
+      const c = A.liftPanel.canvas, x = c.getContext('2d', {willReadFrequently: true}); // drawn by the processor (work/terminals.mjs)
       const [a, b] = txt.split('|');
       x.fillStyle = '#0c1820'; x.fillRect(0, 0, c.width, c.height);
       x.fillStyle = '#e8752a'; x.fillRect(0, 0, c.width, 6);
