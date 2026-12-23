@@ -221,6 +221,9 @@ fn a_truck_gets_into_and_out_of_every_dock_and_touches_nothing() {
             out.push(step(out[m - 2], out[m - 1], 14.0));
             for (way, line) in [("in", into), ("out", out)] {
                 w.fleet_go(i, &line, 12.0);
+                if way == "in" {
+                    w.fleet_square(i, DOCK_SQUARE);
+                }
                 w.net_slow(i, f64::MAX, f64::MAX);
                 let mut t = 0.0;
                 while w.fleet_left(i).is_some() {
@@ -234,13 +237,12 @@ fn a_truck_gets_into_and_out_of_every_dock_and_touches_nothing() {
                 }
                 if way == "in" {
                     let (at, yaw) = w.fleet_at(i);
-                    assert!(gap(at, d.pos) < 0.8, "{place} {}: {at:?}", d.id);
-                    // Within four degrees: the way before the dock is straight
-                    // enough. In the prison's small yard it has only 6 m.
-                    let most = if place == "prison" { 0.13 } else { 0.07 };
+                    assert!(gap(at, d.pos) < 0.2, "{place} {}: {at:?}", d.id);
+                    // Straight between the lines, also in the prison's small
+                    // yard with 6 m before the dock.
                     let off = (yaw - d.yaw).sin().abs();
                     println!("{place} {}: askew by {off:.3}", d.id);
-                    assert!(off < most, "{place} {}: askew by {off:.3}", d.id);
+                    assert!(off < 0.01, "{place} {}: askew by {off:.3}", d.id);
                 }
             }
             n += 1;

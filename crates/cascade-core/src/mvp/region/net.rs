@@ -49,6 +49,8 @@ const PUMP_STOOD_S: f64 = 1_500.0;
 const STEP: f64 = 0.5;
 /// Trucks in a yard, m/s.
 const YARD_V: f64 = 8.0;
+/// The rear wheels of a truck steer too on the last metres into a dock.
+const DOCK_SQUARE: f64 = 9.0;
 /// A dock is chosen this far before the gate; without one the truck stops
 /// this far before it, metres.
 const ASK_DOCK: f64 = 170.0;
@@ -1734,6 +1736,7 @@ impl World {
         join(&mut pts, &path);
         let speed = self.region.net.speed;
         self.fleet_go(car, &pts, speed);
+        self.fleet_square(car, DOCK_SQUARE);
         self.net_slow(car, 0.0, road);
         let t = &mut self.region.net.trucks[k];
         t.dock = Some(d);

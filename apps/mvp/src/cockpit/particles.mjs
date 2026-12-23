@@ -41,7 +41,7 @@ const STREAK_F = /* glsl */`
     float k = smoothstep(1.0, 0.15, r) * (1.0 - vA * vA);
     // White-hot at birth, its own colour, then a dull red.
     vec3 c = mix(mix(vec3(1.0), vC.rgb, smoothstep(0.0, 0.2, vA)), vC.rgb * vec3(1.0, 0.45, 0.2), smoothstep(0.45, 1.0, vA));
-    gl_FragColor = vec4(c * vC.a * k, 1.0);
+    gl_FragColor = vec4(pow(c, vec3(2.2)) * vC.a * k * 2.0, 1.0);
   }`;
 const PUFF_V = HEAD + /* glsl */`
   void main() {

@@ -154,6 +154,8 @@ const VERT = /* glsl */`
     #include <logdepthbuf_vertex>
     #if defined(USE_LOGARITHMIC_DEPTH_BUFFER)
       vFragDepth *= 0.9992 - iLook.y; // a little nearer than the wall it lies on
+    #elif defined(USE_REVERSED_DEPTH_BUFFER)
+      gl_Position.z /= 0.9992 - iLook.y;
     #endif
   }`;
 const FRAG = (kind) => /* glsl */`
@@ -188,6 +190,8 @@ const PIT_V = /* glsl */`
     #include <logdepthbuf_vertex>
     #if defined(USE_LOGARITHMIC_DEPTH_BUFFER)
       vFragDepth *= 0.9992 - iLook.y;
+    #elif defined(USE_REVERSED_DEPTH_BUFFER)
+      gl_Position.z /= 0.9992 - iLook.y;
     #endif
   }`;
 const PIT_F = /* glsl */`

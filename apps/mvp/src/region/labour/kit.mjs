@@ -203,13 +203,13 @@ export class Screen {
     this.tex.anisotropy = 8;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), new THREE.MeshBasicMaterial({map: this.tex, toneMapped: false}));
     this.mesh.userData.noCast = true; this.mesh.userData.keep = true;
+    this.panel.onto(this.mesh, this.tex);
     this.key = null; this.t = -1e9; this.draws = 0;
   }
   draw(key, t, fn) {
     if (key === this.key || (t - this.t < 0.1 && t >= this.t)) return false;
     this.key = key; this.t = t; this.draws++;
     this.panel.draw(fn, {t});
-    this.tex.needsUpdate = true;
     return true;
   }
 }

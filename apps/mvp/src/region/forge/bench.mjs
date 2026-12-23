@@ -744,7 +744,8 @@ void main() {
   vec3 c = fine ? vec3(0.05, 0.42, 0.18) : vec3(0.03, 0.09, 0.12);
   if (a <= uK) c = fine ? vec3(0.3, 1.0, 0.5) : vec3(0.31, 0.84, 1.0);
   if (r < 0.0202 || r > 0.0288) c = vec3(0.01);
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
+#include <tonemapping_fragment>
 }`,
     }));
     m.rotation.y = -PI / 2; m.position.x = -0.1575;

@@ -105,7 +105,7 @@ export function ghostMaterial() {
     transparent: true, depthWrite: false, toneMapped: false,
     uniforms: {uC: {value: new THREE.Color(0x4fd6ff)}, uA: {value: 1}},
     vertexShader: `#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying float vF;\nvoid main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vF = pow(1.0 - abs(dot(n, normalize(-mv.xyz))), 1.6); gl_Position = projectionMatrix * mv;\n#include <logdepthbuf_vertex>\n}`,
-    fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 uC; uniform float uA; varying float vF;\nvoid main() {\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(uC * (0.7 + vF), uA * (0.10 + 0.75 * vF)); }`,
+    fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 uC; uniform float uA; varying float vF;\nvoid main() {\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(pow(uC * (0.7 + vF), vec3(2.2)), uA * (0.10 + 0.75 * vF));\n#include <tonemapping_fragment>\n }`,
   });
 }
 

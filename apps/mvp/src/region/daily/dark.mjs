@@ -34,6 +34,19 @@ export function withDark(sh, {vertex = false} = {}) {
   if (vertex) sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${DARK_HEAD}`);
 }
 
+/**
+ * For a standard material without baked light: in a dark room the sky and the
+ * sun, which the walls do not stop for a small thing, are gone too; the lamps
+ * that still burn light it.
+ */
+export function dimAll(sh) {
+  const SUN = 'getDirectionalLightInfo( directionalLight, directLight );';
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(SUN, `${SUN}\n\t\tdirectLight.color *= roomLight(-vViewPosition);`))
+    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float room = roomLight(-vViewPosition); reflectedLight.indirectDiffuse *= room; reflectedLight.indirectSpecular *= room; }');
+  withDark(sh);
+}
+
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 /**
  * This frame's dark rooms: `list` = [{min, max, k: 0 lit … 1 dark}], in the

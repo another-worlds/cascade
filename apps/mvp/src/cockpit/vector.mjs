@@ -69,7 +69,10 @@ const FRAG = /* glsl */`
     else { float d = abs(vUv2.x); core = clamp(vKind + 0.5 - d, 0.0, 1.0); edge = 0.45 * (1.0 - smoothstep(vKind, vKind + 4.0, d)); }
     float a = max(core, edge) * vCol.a;
     if (a < 0.004) discard;
-    gl_FragColor = vec4(vCol.rgb * core * vCol.a * uK, a);
+    // Its colours are the screen's: the shared chunk turns them into the light the last pass brings back (game/haze.mjs).
+    gl_FragColor = vec4(pow(vCol.rgb * uK, vec3(2.2)), a);
+    #include <tonemapping_fragment>
+    gl_FragColor.rgb *= core * vCol.a;
   }`;
 
 /** `px` — metres in one pixel of the plane. */
@@ -146,9 +149,10 @@ export function createVector(parent, {name = 'vector', max = 1500, px = 0.001, o
       if (!room() || w <= 0 || h <= 0) return;
       vert(x, y, 0, 0, c, a, -2); vert(x + w, y, 0, 0, c, a, -2); vert(x + w, y + h, 0, 0, c, a, -2); vert(x, y + h, 0, 0, c, a, -2);
     },
-    /** A dark plate under letters. */
+    /** A dark plate under letters. `a` is how much darker the eye sees it; of the light it takes more. */
     shade(x, y, w, h, a = 0.45) {
       if (!room()) return;
+      a = 1 - (1 - a) ** 2.2;
       for (const [q, r] of [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]) vert(q, r, 0, 0, [0, 0, 0], a, -2);
     },
     tri(x0, y0, x1, y1, x2, y2, c, a = 1) {

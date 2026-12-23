@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import {EXTENT} from './relief.mjs';
 import {PW, PH} from '../style.mjs';
+import {OWN_DEPTH} from '../holo.mjs';
 
 /** The mesh of the ground, m; its picture, px across; heights are shown HIGH times (the buildings' TALL); the focus of the view, canvas units. */
 const STEP = 80, TEX = 2048, HIGH = 5.2, TALL = 3.4, FOCUS = 1500;
@@ -24,7 +25,7 @@ const VIEW = /* glsl */`
     float a = (vC.x / ${PW}.0 - 0.5) * uGlass.x / uGlass.z;
     return projectionMatrix * modelViewMatrix * vec4(sin(a) * uGlass.z, (0.5 - vC.y / ${PH}.0) * uGlass.y, (1.0 - cos(a)) * uGlass.z, 1.0);
   }`;
-const CUT = /* glsl */`
+const CUT = /* glsl */`${OWN_DEPTH}
   uniform vec4 uRect; uniform float uOn; varying vec2 vC; varying float vD;
   void cut() { if (vC.x < uRect.x || vC.y < uRect.y || vC.x > uRect.z || vC.y > uRect.w) discard; }
   vec3 mist(vec3 c) { return mix(c, vec3(0.004, 0.014, 0.020), 0.82 * smoothstep(0.135, 0.40, vD)); }`;
@@ -45,11 +46,12 @@ export function createVolume({band, relief, rect, boxes = []}) {
     vertexShader: /* glsl */`uniform vec4 uGlass, uRect; varying vec2 vU;
       void main() { vU = uv; float X = mix(uRect.x, uRect.z, uv.x), Y = mix(uRect.w, uRect.y, uv.y), a = (X / ${PW}.0 - 0.5) * uGlass.x / uGlass.z;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * uGlass.z, (0.5 - Y / ${PH}.0) * uGlass.y, (1.0 - cos(a)) * uGlass.z, 1.0); }`,
-    fragmentShader: /* glsl */`uniform float uOn; varying vec2 vU;
+    fragmentShader: /* glsl */`${OWN_DEPTH} uniform float uOn; varying vec2 vU;
       void main() { gl_FragColor = vec4(mix(vec3(0.0045, 0.0125, 0.0175), vec3(0.010, 0.034, 0.046), smoothstep(0.35, 1.0, vU.y)), uOn * 0.97);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragDepth = 1.0; }`,
-    transparent: true, depthWrite: true, depthTest: true, depthFunc: THREE.AlwaysDepth,
+        gl_FragDepth = OWN_DEPTH(1.0); }`,
+    transparent: true, depthWrite: true, depthTest: true, toneMapped: false,
   }));
   const geo = new THREE.BufferGeometry(), pos = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), idx = new Uint16Array((NX - 1) * (NZ - 1) * 6), hs = new Float32Array(NX * NZ);
   for (let z = 0, i = 0; z < NZ; z++) for (let x = 0; x < NX; x++, i++) { pos[i * 3] = EXTENT.x0 + x * STEP; pos[i * 3 + 2] = EXTENT.z0 + z * STEP; uv[i * 2] = x / (NX - 1); uv[i * 2 + 1] = 1 - z / (NZ - 1); }
@@ -63,9 +65,10 @@ export function createVolume({band, relief, rect, boxes = []}) {
         float grid = 1.0 - smoothstep(0.25, 1.15, min(q.x, q.y));
         vec3 t = texture2D(uMap, vU).rgb; t *= 0.80 * pow(max(dot(t, vec3(0.2126, 0.7152, 0.0722)), 0.004) / 0.09, 0.45); // more light and shade than on the flat map
         gl_FragColor = vec4(mist(t + vec3(0.013, 0.058, 0.077) * grid), uOn * smoothstep(0.0, 1100.0, min(e.x, e.y)));
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragDepth = clamp(vD, 0.0, 0.999); }`,
-    transparent: true, depthWrite: true, side: THREE.DoubleSide,
+        gl_FragDepth = OWN_DEPTH(clamp(vD, 0.0, 0.999)); }`,
+    transparent: true, depthWrite: true, side: THREE.DoubleSide, toneMapped: false,
   }));
 
   // The buildings: one box of light for each big solid of a place.
@@ -83,9 +86,10 @@ export function createVolume({band, relief, rect, boxes = []}) {
       // Light edges, but not on a wall a few pixels wide: from afar a town would be nothing but lines.
       void main() { cut(); vec2 f = max(fwidth(vU), vec2(1e-4)), e = min(vU, 1.0 - vU) / f; float line = (1.0 - smoothstep(0.6, 1.7, min(e.x, e.y))) * smoothstep(5.0, 18.0, 1.0 / max(f.x, f.y));
         gl_FragColor = vec4(mist(vec3(0.075, 0.235, 0.300) * vL * (0.55 + 0.45 * vB) + vec3(0.10, 0.42, 0.54) * line * 0.8), uOn);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragDepth = clamp(vD - 0.0004, 0.0, 0.999); }`,
-    transparent: true, depthWrite: true,
+        gl_FragDepth = OWN_DEPTH(clamp(vD - 0.0004, 0.0, 0.999)); }`,
+    transparent: true, depthWrite: true, toneMapped: false,
   }));
   const group = new THREE.Group();
   group.name = 'wrist-volume'; group.visible = false;

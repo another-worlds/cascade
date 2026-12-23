@@ -36,6 +36,8 @@ MATS = {
     'warm': ((1, .79, .54), .5, 0, 58), 'cold': ((.82, .92, 1), .5, 0, 50), 'amber': ((1, .42, .08), .5, 0, 13),
     'red': ((1, .06, .03), .5, 0, 5), 'cyan': ((.25, .85, 1), .5, 0, 3), 'window': ((1, .78, .5), .5, 0, 1.6),
     'furnace': ((1, .33, .06), .5, 0, 14),
+    # Tubes of the shop signs (stage 9).
+    'pink': ((1, .10, .34), .5, 0, 9), 'green': ((.16, 1, .42), .5, 0, 6), 'blue': ((.10, .40, 1), .5, 0, 9),
     # What a home is made of.
     'wood': ((.27, .145, .07), .48, 0, 0), 'stone': ((.42, .39, .35), .32, 0, 0), 'linen': ((.62, .58, .50), .95, 0, 0), 'blanket': ((.33, .095, .035), .95, 0, 0),
 }
@@ -83,12 +85,22 @@ BOX, TUBE, BALL, SHEET = 0, 1, 2, 3
 FACES = [(a, s, (a + 1) % 3, (a + 2) % 3) for a in range(3) for s in (1, -1)]
 
 
+def linear(color):
+    """A page's colour 0xrrggbb as linear light."""
+    out = []
+    for s in (16, 8, 0):
+        v = (color >> s & 255) / 255
+        out.append(v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4)
+    return tuple(out)
+
+
 class Kit:
     def __init__(self, name, seed=1):
         self.name, self.r = name, random.Random(seed)
         self.prims, self.lights, self.rooms, self.moving = [], [], [], []
         self.group, self.dens = 0, 14.0
         self.probes, self.sheets = [], []
+        self.spots, self.areas, self.beams, self.jets = [], [], [], []
 
     # ---- parts
 
@@ -134,6 +146,32 @@ class Kit:
     def lamp(self, p, color, power, reach):
         """A lamp for what moves (people, crates, the body's things): the page's pool of lights takes the nearest."""
         self.lights.append([*[round(float(v), 2) for v in p], color, power, reach])
+
+    def spot(self, p, to, color, power, angle=80, soft=.7, reach=None, air=1.0, radius=.08):
+        """A lamp with a shade: it lights a patch in the bake, and its cone stands in the air of the page.
+
+        power: candela, as the page's lamps; the patch is about power / (pi d^2) bright.
+        """
+        d = np.subtract(to, p).astype(float)
+        L = float(np.linalg.norm(d))
+        d /= L
+        self.spots.append((tuple(map(float, p)), tuple(d), linear(color), power, math.radians(angle), soft, radius))
+        c = math.cos(math.radians(angle) / 2)
+        if air:
+            self.lights.append([*[round(float(v), 2) for v in p], color, round(power * air, 2), round(reach or L * 1.7, 1), *[round(float(v), 3) for v in d], round(c, 3), round(c + (1 - c) * soft, 3)])
+
+    def area(self, c, facing, w, h, color, power, spread=180):
+        """A flat light nobody sees, only in the bake: a sign's glow, a shaft of the sky. power: candela straight ahead."""
+        self.areas.append((tuple(map(float, c)), tuple(map(float, facing)), w, h, linear(color) if isinstance(color, int) else tuple(color), power, math.radians(spread)))
+
+    def beam(self, box, color, strength, slant=(0, 0), soft=.35, foot=.25, blades=0, speed=0):
+        """A shaft of light in the air: box at its foot's plan, slant: metres sideways per metre down from the top; blades: a fan turns in it."""
+        c = linear(color)
+        self.beams.append([*[round(float(v), 2) for v in box], *slant, soft, foot, *[round(v, 3) for v in c], strength, blades, speed])
+
+    def jet(self, p, axis, r0, r1, color=(.5, .5, .5), density=.8, glow=(0, 0, 0), speed=1.0):
+        """Steam or smoke: from p along axis (with its length), r0 wide at the foot and r1 at the top; color: the light on it."""
+        self.jets.append([*[round(float(v), 2) for v in p], r0, *axis, r1, *color, density, *glow, speed])
 
     # ---- the finish
 
@@ -403,6 +441,24 @@ class Kit:
         so.rotation_mode = 'QUATERNION'
         so.rotation_quaternion = Vector((SUN[0], -SUN[2], SUN[1])).to_track_quat('Z', 'Y')
         sc.collection.objects.link(so)
+        # Lamps with a shade and the flat lights: on for the first pass, off for the sun's.
+        shades = []
+        for p, d, col, power, angle, soft, radius in self.spots:
+            l = bpy.data.lights.new('spot', 'SPOT')
+            l.energy, l.color, l.spot_size, l.spot_blend, l.shadow_soft_size = 4 * math.pi * power, col, angle, soft, radius
+            shades.append((l, p, d))
+        for p, d, w, h, col, power, spread in self.areas:
+            l = bpy.data.lights.new('area', 'AREA')
+            l.shape, l.size, l.size_y, l.color, l.energy, l.spread = 'RECTANGLE', w, h, col, math.pi * power, spread
+            shades.append((l, p, d))
+        lit = []
+        for l, p, d in shades:
+            o = bpy.data.objects.new(l.name, l)
+            o.location = (p[0], -p[2], p[1])
+            o.rotation_mode = 'QUATERNION'
+            o.rotation_quaternion = Vector((d[0], -d[2], d[1])).to_track_quat('-Z', 'Z' if abs(d[1]) < .9 else 'Y')
+            sc.collection.objects.link(o)
+            lit.append(o)
         bpy.context.view_layer.objects.active = ob
         ob.select_set(True)
         buf = np.empty(W * H * 4, np.float32)
@@ -419,6 +475,8 @@ class Kit:
         half = [run({'DIRECT', 'INDIRECT'}, samples // 2, s) for s in (1, 2)]
         print(f'{self.name}: lamps {time.time() - t0:.0f} s')
         so.hide_render = False
+        for o in lit:
+            o.hide_render = True
         bg.inputs[1].default_value = 0
         for m, glow in bsdf_mats:
             if glow:
@@ -548,7 +606,7 @@ class Kit:
         img.file_format = 'WEBP'
         img.save(filepath=base + '_light.webp', quality=quality)
         head = {'parts': count, 'sheets': sheets, 'mats': [[*MATS[n][:3], 1 if MATS[n][3] else 0] for n in NAMES], 'names': NAMES, 'range': RANGE, 'size': [W, H],
-                'rooms': [{'name': r['name'], 'sun': r['sun']} for r in self.rooms], 'lights': self.lights, 'probes': spots, 'moving': self.moving, 'signs': getattr(self, 'signs', [])}
+                'rooms': [{'name': r['name'], 'sun': r['sun']} for r in self.rooms], 'lights': self.lights, 'probes': spots, 'moving': self.moving, 'signs': getattr(self, 'signs', []), **({'beams': self.beams} if self.beams else {}), **({'jets': self.jets} if self.jets else {})}
         with open(base + '_parts.json', 'w', encoding='utf8', newline='\n') as f:
             json.dump(head, f, ensure_ascii=False, separators=(',', ':'))
         print(f'{self.name}: {len(self.prims)} parts, {len(rec) // 1024} KB, light {os.path.getsize(base + "_light.webp") // 1024} KB, {len(self.lights)} lamps')
