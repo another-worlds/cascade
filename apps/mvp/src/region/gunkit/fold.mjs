@@ -17,8 +17,9 @@ const euler = (p, y, r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(p
  * Where a weapon is held for the work (the eyes' frame: its grip and its
  * turn), what the left hand does and when: `L` = [share of the fold, point in
  * the weapon's axes, the joint it goes with, fingers, back of the hand (the
- * weapon's axes), radius it closes on (0: the open palm)]. `cues`: [share,
- * sound when it folds, sound when it unfolds].
+ * weapon's axes), radius it closes on (0: the open palm)]; `first` is where it
+ * holds on while the butt moves, until the share `go`. `cues`: [share, sound
+ * when it folds, sound when it unfolds].
  */
 const WORK = {
   carbine: {
@@ -28,7 +29,7 @@ const WORK = {
   },
   smg: {
     p: [0.125, -0.175, -0.37], r: [0.34, 1.05, -0.14], in: [0.02, 0, 0.02],
-    left: {p: [0, 0.03, -0.492], joint: 'slide', f: [0.18, 0.94, 0.02], b: [0, 0.06, -1], R: 0},
+    left: {p: [0, 0.03, -0.492], joint: 'slide', f: [0.18, 0.94, 0.02], b: [0, 0.06, -1], R: 0, go: 0.38, first: {p: [0, -0.046, -0.281], f: [0.46, 0.20, -0.86], b: [-0.88, 0.05, -0.46], R: 0.0185}},
     cues: [[0.02, 'gkFree', 'gkLatch'], [0.06, 'gkSwing', null], [0.44, null, 'gkSwing'], [0.50, 'gkLatch', 'gkFree'], [0.58, 'gkBarrel', null], [0.90, null, 'gkBarrel'], [0.96, 'gkLock', 'gkFree']],
   },
 };
@@ -50,7 +51,13 @@ export function createFold(R) {
 
   // ---- the poses: the weapon's own axes in the eyes' frame
   const from = new THREE.Matrix4(), to = new THREE.Matrix4(), W = new THREE.Matrix4(), H = new THREE.Matrix4(), T = new THREE.Matrix4(), pa = V(), pb = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), sc = V();
-  const rest = {w: [0, 0, 0], q: new THREE.Quaternion()}, lh = {w: V(), q: new THREE.Quaternion(), pose: null}, lp = V(), lq = new THREE.Quaternion(), wrist = V();
+  const rest = {w: [0, 0, 0], q: new THREE.Quaternion()}, lh = {w: V(), q: new THREE.Quaternion(), pose: null}, l0 = {w: V(), q: new THREE.Quaternion()}, lp = V(), wrist = V();
+  /** The left hand on a point `m` of the weapon at (`pa`, `qa`), turned by `a` about the weapon's upright with its joint. */
+  const lay = (h, m, a, out) => {
+    out.q.copy(qa); if (a) out.q.multiply(qb.setFromAxisAngle(sc.set(0, 1, 0), a)); out.q.multiply(h.q ??= handQ(h.f, h.b));
+    lp.set(0, h.R ? PALM_Y - h.R : PALM_Y, h.R ? -0.066 : -0.050).applyQuaternion(out.q);
+    out.w.copy(m).applyQuaternion(qa).add(pa).sub(lp);
+  };
   const fist = (kind, out) => gripMatrix(kind, out).multiply(lieOf(kind));
   /** Where it goes when the work is done: at the hip as its owner keeps it, or as any folded thing in the hand. */
   function home(kind, folded) {
@@ -107,15 +114,16 @@ export function createFold(R) {
     rest.w[0] = wrist.x; rest.w[1] = wrist.y; rest.w[2] = wrist.z;
     const hold = holdOf(A.kind); hold.rest = rest;
     // The left hand goes with its joint; its turn follows a part of the way.
-    const L = k0.left, m = n.at(L.joint, L.p, A.k), s = joints[L.joint];
-    lq.copy(L.q ??= handQ(L.f, L.b)); lh.q.copy(qa);
-    if (L.joint === 'front') lh.q.multiply(qb.setFromAxisAngle(sc.set(0, 1, 0), -Math.PI * s * 0.34));
-    lh.q.multiply(lq);
-    lp.set(0, L.R ? PALM_Y - L.R : PALM_Y, L.R ? -0.066 : -0.050).applyQuaternion(lh.q);
-    // It lets go of the carbine's front half when the latch has shut.
-    const near = A.kind === 'smg' ? cl((A.k - 0.40) / 0.14) : 1, off = V(-0.10, -0.05, -0.02).multiplyScalar(1 - easeIO(near));
-    lh.w.copy(m).add(off).applyQuaternion(qa).add(pa).sub(lp);
+    const L = k0.left, s = joints[L.joint], near = L.first ? cl((A.k - L.go) / 0.16) : 1;
+    lay(L, n.at(L.joint, L.p, A.k), L.joint === 'front' ? -Math.PI * s * 0.34 : 0, lh);
     lh.pose = L.R ? grip(L.R) : POSES.open;
+    if (near < 1) {
+      // On its grip until the butt has shut, then round to the muzzle.
+      const w = easeIO(near);
+      lay(L.first, pb.set(...L.first.p), 0, l0);
+      lh.w.lerpVectors(l0.w, lh.w.clone(), w).x -= Math.sin(Math.PI * w) * 0.045; lh.q.copy(l0.q.slerp(lh.q, w));
+      if (near < 0.3) lh.pose = grip(L.first.R);
+    }
     hold.left = A.end < 0 ? (A.w > 0.25 ? lh : null) : null;
   }
 

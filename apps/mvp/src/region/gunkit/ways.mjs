@@ -42,6 +42,14 @@ export const WAYS = {
     at: (t) => set(0, -0.135 * (1 - ease(t / 0.9)), 0),
   },
 };
+/** Where the fist takes a unit, from the unit's own zero (that of a barrel, a coil and a muzzle is on the bore). */
+export function gripOf(slot, geo) {
+  const b = geo.boundingBox, c = [0, 1, 2].map((i) => (b.min.getComponent(i) + b.max.getComponent(i)) / 2);
+  if (slot === 'barrel') return [0, 0, Math.max(c[2], b.max.z - 0.125)];
+  if (slot === 'muzzle' || slot === 'coil') return [0, 0, c[2]];
+  if (slot === 'cell') return [c[0], b.min.y + 0.045, c[2]];
+  return c;
+}
 /** The order in which a weapon goes together; out of it, the order in which it comes apart. */
 export const ORDER = ['coil', 'barrel', 'muzzle', 'stock', 'sight', 'cell'], BACK = ['cell', 'muzzle', 'barrel', 'coil', 'stock', 'sight'];
 

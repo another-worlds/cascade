@@ -18,7 +18,7 @@ import {CASE, SCREEN, lieOf} from './things.mjs';
 import {thingBox} from '../things.mjs';
 import {createBenchScreen} from './screen.mjs';
 import {createKnee} from './knee.mjs';
-import {WAYS, ORDER, BACK, wayM} from './ways.mjs';
+import {WAYS, ORDER, BACK, wayM, gripOf} from './ways.mjs';
 import {lookOf, unitOf, piecesOf, jointAt, restOf, ease, buttGeo} from './shapes.mjs';
 import {wholeOf} from '../forge/parts.mjs';
 import {dist, clamp} from '../../game/math.mjs';
@@ -216,14 +216,6 @@ export function createBench(R) {
     a[i] -= Math.max(0.004, h[i] - r); e[i] += Math.max(0.004, h[i] - r);
     return {a, b: e, r};
   }
-  /** Where the fist takes a unit, from the unit's own zero. */
-  function gripOf(slot, geo, at) {
-    const b = geo.boundingBox, c = [0, 1, 2].map((i) => (b.min.getComponent(i) + b.max.getComponent(i)) / 2);
-    if (slot === 'barrel') return [-at[0], 0.03 - at[1], Math.max(c[2], b.max.z - 0.125)];
-    if (slot === 'muzzle' || slot === 'coil') return [-at[0], 0.03 - at[1], c[2]];
-    if (slot === 'cell') return [c[0], b.min.y + 0.045, c[2]];
-    return c;
-  }
 
   // ---- the hand on a unit
   /** A movement whose end the work decides: there in `on` s, back in `off` s when it is free. */
@@ -280,7 +272,7 @@ export function createBench(R) {
     const u = units.find((x) => x.slot === slot && (slot !== 'body'));
     if (!u) return true;
     if (ctx.held) { if (isTwo(ctx.held.kind)) return no('Руки заняты', 'X — поставить'); return ctx.stow({then: () => { if (!ctx.held && g.keys.has('KeyE')) takeOff(slot); }}); }
-    const j = {what: 'off', slot, unit: u, seat: u.at, axis: [-u.at[0], 0.03 - u.at[1]], hold: gripOf(slot, u.geo, u.at), t: 1, m: new THREE.Matrix4(), mesh: u.mesh, done: false, back: false};
+    const j = {what: 'off', slot, unit: u, seat: u.at, axis: [-u.at[0], 0.03 - u.at[1]], hold: gripOf(slot, u.geo), t: 1, m: new THREE.Matrix4(), mesh: u.mesh, done: false, back: false};
     wayM(slot, 1, j.seat, j.axis, j.m);
     return begin(j);
   }
@@ -297,7 +289,7 @@ export function createBench(R) {
       return ctx.draw(d, {thing: d.id}, 'pack');
     }
     const L = lookWith(slot, d), u = slot === 'stock' ? unitOf(D, L, 'body', 'stock') : unitOf(D, L, slot);
-    const j = {what: 'on', slot, d, seat: u.at, axis: [-u.at[0], 0.03 - u.at[1]], hold: gripOf(slot, u.geo, u.at), t: 0, m: new THREE.Matrix4(), mesh: fly, from: V(), fromQ: new THREE.Quaternion(), done: false, back: false};
+    const j = {what: 'on', slot, d, seat: u.at, axis: [-u.at[0], 0.03 - u.at[1]], hold: gripOf(slot, u.geo), t: 0, m: new THREE.Matrix4(), mesh: fly, from: V(), fromQ: new THREE.Quaternion(), done: false, back: false};
     // From the palm: where it is drawn now, at its true size.
     const h = ctx.held.group; h.updateWorldMatrix(true, false); gunRoot.updateWorldMatrix(true, false);
     h.matrixWorld.decompose(j.from, j.fromQ, sc); j.from.divideScalar(sc.x);
@@ -533,7 +525,7 @@ export function createBench(R) {
         return [`${name}${S.gun.cm ? ` · ${S.gun.cm} см` : ''}`, miss ? 'E — забрать то, что осталось' : 'E — забрать в руку'];
       }
       case 'test': { const miss = missing(); return ['Проверка', miss.length ? `не хватает узла: ${low(slotName(kind, miss[0]))}` : L.loose ? 'держать E — ток через катушку' : 'уже пройдена']; }
-      case 'clamps': { const w = weaponAtHand(); return ['Зажимы', w ? `E — поставить: ${low(D.forge.weapons[w.d.kind].name)}` : 'возьмите оружие в руку']; }
+      case 'clamps': { const w = weaponAtHand(); return ['Зажимы', `${w ? `E — поставить: ${low(D.forge.weapons[w.d.kind].name)}` : 'возьмите оружие в руку'} · F — сложить`]; }
       default: return ['Микроверстак', S.gun ? 'сначала заберите оружие из зажимов' : 'F — сложить'];
     }
   }

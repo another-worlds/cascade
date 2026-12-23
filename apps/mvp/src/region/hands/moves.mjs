@@ -38,6 +38,7 @@ const there = (p, at, stay = 0.04) => (p < at ? easeIO(p / at) : p < at + stay ?
  * the hand (and calls rig.take).
  */
 export function takeMove(rig, o) {
+  holdOf(o.kind, o.data);
   const two = isTwo(o.kind), s = o.s ?? (two ? 0.8 : 0.46), at = o.share ?? 0.5;
   const c = {clip: 'take', s, at, both: two, side: o.side ?? 1, run: o.run, end: o.end, step: o.step};
   const T0 = {R: null, L: null};

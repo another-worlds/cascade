@@ -13,6 +13,7 @@ import {Kit, P, cyl, tube, pull, circle, print, solid, lit, once} from '../forge
 import {wholeOf} from '../forge/parts.mjs';
 import {LIE, LIE_OLD} from '../arms/shapes.mjs';
 import {gunGeo, buttGeo, isOdd, setData, data} from './shapes.mjs';
+import {WAYS, gripOf} from './ways.mjs';
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** From a weapon's axes to how it lies as a thing. */
@@ -23,13 +24,23 @@ export const lieOf = (kind) => LIE[kind] ?? LIE_OLD[kind];
 export const CASE = {w: 0.48, h: 0.14, d: 0.32, deck: 0.078, hinge: [0, 0.078, -0.156], lid: 0.062, turn: 1.92, handle: [0, 0.052, 0.186]};
 const SHELL = {c: 0xd9dfe3, r: 0.46}, SHELL2 = {c: 0xbfc8ce, r: 0.52}, DARK = {c: 0x23292e, r: 0.62}, GUM = {c: 0x1a1d20, r: 0.9};
 
+/** A cap of rubber that wraps a corner of the shell and stands a few millimetres proud of it; `z0` the middle of the shell along z. */
+function corner(K, x, z, hw, hd, y0, y1, z0 = 0) {
+  const T = 0.0055, L = 0.052, lo = (s, h, m) => (s > 0 ? [m + h - L, m + h + T] : [m - h - T, m - h + L]), [x0, x1] = lo(x, hw, 0), [a, b] = lo(z, hd, z0);
+  K.box([x0, y0, a], [x1, y1, b], GUM, 0.0085);
+  // Two grooves on each of its sides, so it is a cap and not a block.
+  for (const y of [0.36, 0.64]) {
+    const h = y0 + (y1 - y0) * y, X = x > 0 ? x1 : x0, Z = z > 0 ? b : a;
+    K.box([X - 0.0006, h - 0.0016, a + 0.011], [X + 0.0006, h + 0.0016, b - 0.011], DARK, 0); K.box([x0 + 0.011, h - 0.0016, Z - 0.0006], [x1 - 0.011, h + 0.0016, Z + 0.0006], DARK, 0);
+  }
+}
 /** Rubber corners, pressed ribs, two latches, the handle: the lower half. */
 function lower() {
   const K = new Kit(), {w, d, deck} = CASE, hw = w / 2, hd = d / 2;
   K.box([-hw, 0.005, -hd], [hw, deck - 0.004, hd], SHELL, 0.014);
   K.box([-hw + 0.006, deck - 0.012, -hd + 0.006], [hw - 0.006, deck, hd - 0.006], DARK, 0.002); // the seal
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    K.box([x * hw - 0.026, 0, z * hd - 0.026], [x * hw + 0.026, deck - 0.012, z * hd + 0.026], GUM, 0.013);
+    corner(K, x, z, hw, hd, 0, deck - 0.013);
   }
   // A long pressed field on every side, so the shell is not a plain box.
   for (const z of [-1, 1]) K.box([-0.112, 0.018, z * hd - 0.003], [0.112, 0.056, z * hd + 0.0035], SHELL2, 0.003);
@@ -64,7 +75,7 @@ function lower() {
 function upper() {
   const K = new Kit(), {w, d, lid} = CASE, hw = w / 2, D = d - 0.004;
   K.box([-hw, 0.002, -0.004], [hw, lid, D], SHELL, 0.014);
-  for (const x of [-1, 1]) for (const z of [0, 1]) K.box([x * hw - 0.026, 0.006, z * D - 0.026 - (z ? 0 : 0.002)], [x * hw + 0.026, lid + 0.0015, z * D + 0.026 - (z ? 0 : 0.002)], GUM, 0.013);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) corner(K, x, z, hw, d / 2, 0.007, lid + 0.0045, d / 2 - 0.004);
   // Two ribs and a plate on the top: one case stands on another.
   for (const x of [-0.135, 0.135]) K.box([x - 0.016, lid - 0.004, 0.05], [x + 0.016, lid + 0.005, D - 0.05], SHELL2, 0.003);
   K.box([-0.1, lid - 0.003, 0.09], [0.1, lid + 0.0025, 0.226], SHELL2, 0.002);
@@ -134,6 +145,23 @@ function partAsItLies(d) {
   const D = data(), g = D && d.module?.type === 'part' ? wholeOf(D.forge, d.module) : null;
   return g && once(`flat:${g.uuid}`, () => flat(g));
 }
+
+/**
+ * A unit of a weapon is carried as it is worked with: the fist round the bar
+ * of it, its front end at the thumb, so it goes from its joint into the hand
+ * and back without a turn. Everything else that is a part lies on the palm.
+ */
+const ON_PALM = {type: 'palm', p: [0, 0, 0], yaw: 0.5, R: 0, b: null, rest: null}, FISTS = new WeakMap();
+const CARRY = {w: [0.215, -0.225, -0.335], q: handQ([-0.30, -0.76, -0.58], [0.95, -0.20, -0.23])};
+const ALONG = [V(0.988, 0.118, 0.1), V(-0.021, 0.74, -0.672), V(-0.154, 0.662, 0.734)], UPRIGHT = [V(0.033, -0.504, 0.863), V(0.983, 0.172, 0.063), V(-0.181, 0.846, 0.501)];
+function fistOf(d) {
+  const D = data(), m = d.module, slot = m?.type === 'piece' ? 'stock' : m?.type === 'part' ? D?.forge.parts[m.part]?.slot : null, way = WAYS[slot];
+  const geo = way && (m.type === 'piece' ? buttGeo(D, d) : wholeOf(D.forge, m));
+  if (!geo) return ON_PALM;
+  if (!FISTS.has(geo)) { const g = gripOf(slot, geo); FISTS.set(geo, {type: 'grip', p: [g[2], g[1] - geo.boundingBox.min.y, -g[0]], yaw: 0, R: way.R, b: slot === 'cell' ? UPRIGHT : ALONG, rest: CARRY}); }
+  return FISTS.get(geo);
+}
+addHold('part', {...ON_PALM, fit(d) { Object.assign(this, fistOf(d)); }});
 
 export function useThings(R) {
   setData({forge: R.data.forge, kit: R.data.gunkit});

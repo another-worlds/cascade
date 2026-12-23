@@ -108,6 +108,8 @@ export function createStore(R) {
           if (e.f) { const q = qYawPitch(d.yaw ?? 0, 0); e.mid = null; e.tip = !!d.tip; e.l = rest(e, d.aboard, new THREE.Quaternion(q[1], q[2], q[3], q[0])); carry(e); } else lie(e, d);
           if (e.group.parent !== root) { root.add(e.group); e.group.scale.set(1, 1, 1); }
         }
+        // What it was in a pack or a box is over: it is taken as a thing of the world again.
+        if (e.where !== 'world') { e.take = e.shut = e.say = e.r = null; e.may = e.foreign = false; }
         e.where = 'world';
         S.list.push(e);
       }
