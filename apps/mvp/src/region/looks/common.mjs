@@ -342,13 +342,10 @@ export function terminal(B, t, {mat = 'dark', accent = 'amber', name = t.name} =
     B.box('black', [-w / 2 - 0.035, y - h / 2 - 0.035, -0.055], [w / 2 + 0.035, y + h / 2 + 0.035, -0.004], {cut: 0.014});
     B.box(accent, [-0.64, y - h / 2 - 0.1, -0.052], [0.64, y - h / 2 - 0.085, -0.042], {cut: 0});
     // Below: a shelf for the hands, a slot for cards and one for what it gives.
-    B.box('steel', [-0.62, y - h / 2 - 0.2, -0.06], [0.62, y - h / 2 - 0.175, 0.05], {cut: 0.008});
+    if (t.kind !== 'vend') B.box('steel', [-0.62, y - h / 2 - 0.2, -0.06], [0.62, y - h / 2 - 0.175, 0.05], {cut: 0.008});
     if (t.kind === 'vend') {
-      // The tray where the core drops what was bought (person.rs, vend_tray: 0.74 below the screen's middle, 0.17 before it).
-      const ty = y - 0.74;
-      B.box('steel', [-0.36, ty - 0.034, -0.07], [0.36, ty - 0.002, 0.31], {cut: 0.008}); B.box('steel', [-0.36, ty - 0.004, 0.295], [0.36, ty + 0.034, 0.31], {cut: 0.004}); for (const k of [-1, 1]) { B.box('steel', [k * 0.345, ty - 0.004, -0.05], [k * 0.36, ty + 0.034, 0.31], {cut: 0.004}); B.tube('dark', [k * 0.3, ty - 0.03, 0.26], [k * 0.3, ty - 0.3, -0.05], 0.014, {n: 7}); }
-      B.box('rubber', [-0.34, ty - 0.002, -0.05], [0.34, ty, 0.293], {cut: 0}); B.box('black', [-0.36, ty, -0.054], [0.36, ty + 0.125, -0.042], {cut: 0.008}); for (let i = 0; i < 9; i++) B.box('rubber', [-0.34 + i * 0.076, ty + 0.002, -0.044], [-0.34 + i * 0.076 + 0.07, ty + 0.118, -0.036], {cut: 0});
-      B.lamp('warm', [-0.32, y - h / 2 - 0.206, 0.0], [0.32, y - h / 2 - 0.2, 0.04], {power: 20, cut: 0}); B.box('dark', [-0.5, fl + 0.18, -0.052], [0.5, fl + 0.34, -0.044], {cut: 0.01}); for (let i = 0; i < 5; i++) B.box('black', [-0.44, fl + 0.2 + i * 0.027, -0.045], [0.44, fl + 0.212 + i * 0.027, -0.04], {cut: 0});
+      // The mouth, the tray and the hatch at the floor are the hands' part (hands/vend.mjs): here only their lamp.
+      B.lamp('warm', [-0.32, y - h / 2 - 0.206, 0.0], [0.32, y - h / 2 - 0.2, 0.04], {power: 20, cut: 0});
     } else { B.box('black', [-0.5, fl + 0.3, -0.052], [0.5, fl + 0.68, -0.044], {cut: 0.01}); B.box('graphite', [-0.46, fl + 0.34, -0.05], [0.46, fl + 0.64, -0.036], {cut: 0.02}); }
     // Over it: the name, a hood with a lamp.
     B.box(mat, [-0.74, top - 0.02, back], [0.74, top + 0.05, 0.12], {cut: 0.012});

@@ -3,7 +3,7 @@
 // movement with its sounds, and the water really goes down in the glass.
 import * as THREE from 'three';
 import {drinkMove, keysMove, atLips, K} from './moves.mjs';
-import {gripMatrix, holdOf, handQ, easeIO, V, POSES, grip, SMALL} from './rig.mjs';
+import {gripMatrix, handQ, easeIO, V, POSES, SMALL} from './rig.mjs';
 
 const WORD = {drink: 'пить', food: 'есть', med: 'уколоть', air: 'в скафандр', ammo: 'в запас'};
 const ONE = V(1, 1, 1);
@@ -30,20 +30,55 @@ export function createUses(ctx) {
     }));
   }
 
-  // The ration: open it, two bites, the wrapper goes.
+  // The ration: the tray before the chest, the other hand folds the film back
+  // over the far edge, takes a bar by its near end and brings it to the mouth,
+  // three bites; then the tray goes down and away.
+  const HINGE = V(0, 0.0366, -0.060), TAB = V(-0.062, 0, 0.126), FOLD = 3.45, BAR = 0.084;
+  // Where the thumb meets the index in the pinch (left hand's own frame) and how the bar sticks out of it.
+  const TIPS = V(0.034, -0.073, -0.110), OUT = V(0, -0.70, -0.714), TOP = V(0, 0.714, -0.70), FREE = 0.072;
+  const IN_HAND = new THREE.Matrix4().makeBasis(V(1, 0, 0), TOP, OUT.clone().negate()), QH = new THREE.Quaternion().setFromRotationMatrix(IN_HAND).invert();
   function eat(d) {
-    const kind = d.kind, M = new THREE.Matrix4(), gi = gripMatrix(kind).invert(), p = V(), q = new THREE.Quaternion(), s = V();
-    const h = holdOf(kind);
-    // The near end of the bar at the lips.
-    const mouth = {w: () => { M.makeBasis(V(0.94, 0.05, -0.34).normalize(), V(-0.02, 0.99, 0.10).normalize(), V().crossVectors(V(0.94, 0.05, -0.34).normalize(), V(-0.02, 0.99, 0.10).normalize())); M.setPosition(0.055, -0.125, -0.155); M.multiply(gi).decompose(p, q, s); return p; }, q: () => { return q; }};
-    const pose = h.type === 'grip' ? grip(h.R) : POSES.palm;
-    let n = 0;
-    const bites = [0.33, 0.56, 0.78];
-    return ctx.play(keysMove({
-      clip: 'eat', s: 2.7, at: 0.86,
-      R: [{t: 0, rest: true}, {t: 0.26, ...mouth, pose, k: 0.8}, {t: 0.40, ...mouth, pose, k: 0.8}, {t: 0.48, rest: true, k: 0.6}, {t: 0.55, ...mouth, pose, k: 0.8}, {t: 0.64, ...mouth, pose, k: 0.8}, {t: 0.71, rest: true, k: 0.6}, {t: 0.77, ...mouth, pose, k: 0.8}, {t: 0.85, ...mouth, pose, k: 0.8}, {t: 1, rest: true}],
-      step: (t) => { if (n < bites.length && t > bites[n]) { n++; R.sfx('hand_bite', {gain: 0.5, k: Math.random()}); } },
-      run: () => { const r = ctx.send('thing_use', {thing: d.id}, null); if (r.ok) R.toast('Вы поели', 'раны заживают быстрее'); },
+    const kind = d.kind, u = ctx.held.group.userData.thing;
+    const up = V(0.04, 0.84, 0.54).normalize(), ax = V(0.97, 0, -0.10); ax.addScaledVector(up, -ax.dot(up)).normalize();
+    const az = V().crossVectors(ax, up), T = new THREE.Matrix4().makeBasis(ax, up, az).setPosition(0.034, -0.212, -0.350), W0 = V(), Q0 = new THREE.Quaternion(), s0 = V();
+    T.clone().multiply(gripMatrix(kind).invert()).decompose(W0, Q0, s0);
+    const tray = {w: W0, q: Q0, pose: POSES.palm, k: 0.7}, down = K([0.24, -0.62, -0.18], [-0.30, -0.35, -0.9], [0.10, -0.95, -0.25]);
+    const wrist = (p, q) => V().copy(TIPS).applyQuaternion(q).negate().add(p);
+    /** The hand's turn when the bar in it points along `to`, its upper side along `top`. */
+    const holds = (to, top) => { const z = to.clone().normalize().negate(), y = top.clone(); y.addScaledVector(z, -y.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(y, z), y, z)).multiply(QH); };
+    let film = 0, eaten = 0, inHand = false, n = 0, peeled = false;
+    const tab = () => { const a = film * FOLD; return V(TAB.x, HINGE.y + TAB.z * Math.sin(a), HINGE.z + TAB.z * Math.cos(a)).applyMatrix4(T); };
+    const A = V(0.05, 0.42, 0.906).normalize(), qTab = handQ([0.25, -0.50, -0.83], [-0.35, 0.75, -0.40]), qBar = holds(az.clone().negate(), up), qLips = holds(A, V(1, 0.04, -0.07));
+    const bar = V(-0.0285, 0.0175, 0.030).applyMatrix4(T), lips = V(0.006, -0.072, -0.122);
+    const atMouth = () => V().copy(A).multiplyScalar(-Math.max(0.012, FREE - BAR * eaten)).add(lips);
+    const pose = POSES.pinch, atLipsNow = {w: () => wrist(atMouth(), qLips), q: qLips, pose, k: 0.7}, low = {w: wrist(V(-0.035, -0.195, -0.235), qLips), q: qLips, pose, k: 0.7}, onTab = {w: () => wrist(tab(), qTab), q: qTab, pose, k: 0.7};
+    const bites = [0.47, 0.62, 0.77];
+    const B = new THREE.Matrix4(), G = new THREE.Matrix4(), one = V();
+    const back = () => { if (u.lid) u.lid.rotation.x = 0; if (u.bite) { u.bite.matrixAutoUpdate = true; u.bite.visible = true; u.bite.updateMatrix(); } };
+    return ctx.play(Object.assign(keysMove({
+      clip: 'eat', s: 3.9, at: 0.93,
+      R: [{t: 0, rest: true}, {t: 0.11, ...tray}, {t: 0.84, ...tray}, {t: 0.93, ...down, pose: POSES.palm, k: SMALL}, {t: 1, rest: true}],
+      L: [{t: 0, rest: true}, {t: 0.12, ...onTab, pose: POSES.pinch}, {t: 0.26, ...onTab}, {t: 0.35, w: wrist(bar, qBar), q: qBar, pose, k: 0.7},
+        {t: 0.45, ...atLipsNow}, {t: 0.49, ...atLipsNow}, {t: 0.54, ...low}, {t: 0.60, ...atLipsNow}, {t: 0.64, ...atLipsNow}, {t: 0.69, ...low}, {t: 0.75, ...atLipsNow}, {t: 0.79, ...atLipsNow}, {t: 0.92, rest: true}],
+      step: (t) => {
+        film = easeIO((t - 0.13) / 0.12);
+        if (!peeled && t > 0.14) { peeled = true; R.sfx('rustle', {gain: 0.4}); }
+        if (!inHand && t >= 0.352) { inHand = true; R.sfx('tick', {gain: 0.08}); }
+        if (n < bites.length && t > bites[n]) { n++; eaten = n / 3; R.sfx('hand_bite', {gain: 0.5, k: Math.random()}); }
+      },
+      run: () => { const r = ctx.send('thing_use', {thing: d.id}, null); if (r.ok) R.toast('Вы поели', 'раны заживают быстрее'); else back(); },
+      end: () => { if (ctx.held?.id === d.id) back(); },
+    }), {
+      placed: () => {
+        if (u.lid) u.lid.rotation.x = -film * FOLD;
+        if (!u.bite || !inHand) return;
+        const left = 1 - eaten;
+        u.bite.visible = left > 0.02; u.bite.matrixAutoUpdate = false;
+        // Its near end stays between the fingers, the bitten one comes nearer to them.
+        one.copy(TIPS).addScaledVector(OUT, FREE - BAR / 2 - eaten * BAR / 2).addScaledVector(TOP, -0.0175);
+        B.copy(rig.L.H).multiply(G.copy(IN_HAND).setPosition(one)).scale(one.set(1, 1, Math.max(0.02, left)));
+        u.bite.matrix.copy(G.copy(rig.holder.matrix).invert()).multiply(B);
+      },
     }));
   }
 
@@ -96,7 +131,17 @@ export function createUses(ctx) {
       R.toast(d.class === 'good' ? `${d.name}: сырьё для приёмника или рынка` : `${d.name}: используйте у нужного места`);
       return true;
     },
-    step() {},
+    /** The cap of the vessel in the hand: the thumb flips it open on the way to the mouth or the tap, and shut after. */
+    step(dt) {
+      const u = ctx.held?.group.userData.thing, m = u?.model.cap;
+      if (!m) return;
+      const c = rig.cur, p = c ? c.t / c.s : 1, was = u.capT ?? 0;
+      const want = c && ((c.clip === 'drink' && m.sip) || c.clip === 'fill') && p > 0.05 && p < 0.84 ? 1 : 0;
+      if (was === want) return;
+      u.capT = Math.max(0, Math.min(1, was + (want ? dt : -dt) / 0.16));
+      u.cap.rotation.z = easeIO(u.capT) * 2.1;
+      if (want ? was === 0 : u.capT === 0) R.sfx('tick', {gain: want ? 0.10 : 0.16});
+    },
     atLips, easeIO, handQ, ONE, SMALL,
   };
 }

@@ -323,6 +323,7 @@ export function createRig(scene) {
     }
     root.visible = any;
     root.position.set(0, 0, 0); root.quaternion.copy(camQ); root.scale.setScalar(rig.k);
+    c?.placed?.(clamp01(c.t / c.s)); // what a movement draws in the hands besides the held thing
     root.updateMatrixWorld(true);
   };
   return rig;

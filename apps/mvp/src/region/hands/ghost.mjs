@@ -1,6 +1,7 @@
 // The outline of the held thing where it would stand: a clear shell that
 // glows at its edges, blue when it stands well, amber when it does not.
 import * as THREE from 'three';
+import {thingShell} from '../things.mjs';
 
 export function createGhost(scene) {
   const mat = new THREE.ShaderMaterial({
@@ -30,7 +31,7 @@ float e = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uC *
     mesh, still: 0,
     get on() { return !!at && k > 0.2; },
     get at() { return at; },
-    set(held, s) { if (!held || !s) { at = null; return; } const u = held.group.userData.thing; mesh.geometry = u.shape ?? u.body.geometry; at = s; mat.uniforms.uC.value.setHex(s.ok ? 0x67d3ff : 0xffa53a); },
+    set(held, s) { if (!held || !s) { at = null; return; } mesh.geometry = held.group.userData.thing.shape ?? thingShell(held.group); at = s; mat.uniforms.uC.value.setHex(s.ok ? 0x67d3ff : 0xffa53a); },
     step(dt) { k += ((at ? 1 : 0) - k) * Math.min(1, dt * 12); if (at) last = at; },
     draw(eye) {
       mesh.visible = k > 0.03 && !!last;
