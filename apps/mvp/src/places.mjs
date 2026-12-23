@@ -14,7 +14,8 @@ import * as THREE from 'three';
 import {buildOutpostExtras} from './outpost.mjs';
 import {buildLorville, buildWalk, lvLamp} from './lorville.mjs';
 import {buildDock} from './dock.mjs';
-import {buildMasses} from './masses.mjs';
+import {buildRingCity} from './ringcity.mjs';
+import {buildMasses, buildDrum} from './masses.mjs';
 import {slimTexture} from './region/slim.mjs';
 import {model} from './models.mjs';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -544,10 +545,12 @@ export function buildPlace(placeId, data) {
 
   // --- solids ---
   for (const s of place.solids ?? []) {
+    if (s.far) continue; // the hull of the ring: only ships meet it (the core); the ring is hollow, one walks inside
     colliders.push({type: 'box', min: s.min.slice(), max: s.max.slice(), id: s.id});
     const st = styleOf(s);
     if (st === 'ring' || s.hidden) continue;
-    if (placeId === 'city' && (s.kind === 'crane' || s.style === 'containers')) continue;
+    if (s.style === 'containers' && (placeId === 'city' || s.kind === 'rack')) continue; // drawn box by box (containerStacks)
+    if (placeId === 'city' && s.kind === 'crane') continue;
     const make = STYLE[st];
     const mat = make(ctx);
     let tint = null;
@@ -728,6 +731,8 @@ export function buildPlace(placeId, data) {
     buildStationExtras(place, group, batch, animated);
     const dk = (place.decor ?? []).find((d) => d.kind === 'dock');
     if (dk) buildDock(place, dk, {group, detail, batch, detailBatch, colliders, animated, uTime: placeUniforms.uTime});
+    // The night city inside the ring: drawn only from inside (view.mjs, `sealed`).
+    anchors.ring = buildRingCity(group);
   }
   if (placeId !== 'city') for (const d of place.decor ?? []) buildWalk(d, group, detail, animated, anchors);
   if (placeId === 'belt_station') buildBeltExtras(place, batch);
@@ -822,6 +827,7 @@ export function buildPlace(placeId, data) {
     placeUniforms.uTime.value = t;
     for (const a of animated) a(t, cameraLocal);
     if (cameraLocal) for (const k of anchors.kits ?? []) k.update(dt, cameraLocal);
+    if (cameraLocal) anchors.ring?.update(cameraLocal, t);
     if (cameraLocal) {
       let best = null, bd = 30;
       for (const k of kiosks) { const d = Math.hypot(k.light[0] - cameraLocal[0], k.light[1] - cameraLocal[1], k.light[2] - cameraLocal[2]); if (d < bd) { bd = d; best = k; } }
@@ -1126,18 +1132,7 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
       }
     }
   }
-  // Container stacks: single 40-foot boxes in rows and tiers.
-  const pal = [0xc74b2a, 0x2c6fa8, 0xd8a23a, 0x3c8a5e, 0xe8eaec, 0x7b8794, 0xe8752a, 0x2f3f5c];
-  const cm = facadeMaterial('container', {color: 0xffffff, windows: false, seam: 0.35, seamU: 0.6, seamV: 2.6, roof: 0x9aa0a6});
-  for (const so of place.solids ?? []) {
-    if (so.style !== 'containers') continue;
-    const tiers = Math.round((so.max[1] - so.min[1]) / 2.6);
-    let k = so.seed ?? 1;
-    for (let x = so.min[0] + 0.3; x + 12.2 <= so.max[0]; x += 12.5) for (let z = so.min[2] + 0.2; z + 2.44 <= so.max[2]; z += 2.6) {
-      const h = Math.max(1, tiers - Math.floor(hash1(k++) * 2.2));
-      for (let t = 0; t < h; t++) batch.box('container', cm, [x, so.min[1] + t * 2.6, z], [x + 12.2, so.min[1] + t * 2.6 + 2.59, z + 2.44], new THREE.Color(pal[Math.floor(hash1(k++ * 1.7) * pal.length)]));
-    }
-  }
+  containerStacks(place, batch);
   // The contract board's big face: a wide screen over the kiosk.
   const board = (place.solids ?? []).find((s) => s.id === 'city_board');
   if (board) {
@@ -1155,10 +1150,29 @@ function buildCityExtras(place, group, batch, detailBatch, colliders, detail) {
   }
 }
 
+/** Container stacks: single 40-foot boxes in rows and tiers, an aisle after every sixth row. */
+function containerStacks(place, batch) {
+  // Freight colours, faded; a line's boxes stand together, so a roof reads as lots and not as confetti.
+  const pal = [0x565e66, 0x727a80, 0x39434c, 0x7c4230, 0x2f4c63, 0x80878b, 0x49525a, 0x7d6538, 0x34504a, 0x5d656c];
+  const cm = facadeMaterial('container', {color: 0xffffff, windows: false, seam: 0.35, seamU: 0.6, seamV: 2.6, roof: 0x9aa0a6});
+  for (const so of place.solids ?? []) {
+    if (so.style !== 'containers') continue;
+    const tiers = Math.round((so.max[1] - so.min[1]) / 2.6), wide = so.max[2] - so.min[2] > 30;
+    let k = so.seed ?? 1;
+    for (let x = so.min[0] + 0.3; x + 12.2 <= so.max[0]; x += 12.5) for (let z = so.min[2] + 0.2, row = 0; z + 2.44 <= so.max[2]; z += 2.6 + (wide && row % 6 === 0 ? 6 : 0)) {
+      row++;
+      const lot = Math.floor(hash1((so.seed ?? 1) * 0.31 + Math.floor((x - so.min[0]) / 37.5) * 7.3 + Math.floor(row / 8) * 3.1) * pal.length);
+      const h = Math.max(wide ? 0 : 1, tiers - Math.floor(hash1(k++) * (wide ? tiers + 0.8 : 2.2)));
+      for (let t = 0; t < h; t++) batch.box('container', cm, [x, so.min[1] + t * 2.6, z], [x + 12.2, so.min[1] + t * 2.6 + 2.59, z + 2.44], new THREE.Color(pal[hash1(k++ * 1.7) < 0.86 ? lot : Math.floor(hash1(k * 2.3) * pal.length)]));
+    }
+  }
+}
+
 // ---------- the main station ----------
 
 function buildStationExtras(place, group, batch, animated) {
   const lineMat = glow('stationline', 0xdff1ff, 3.2);
+  containerStacks(place, batch);
   for (const s of place.solids ?? []) {
     if (s.kind === 'bridge') batch.box('stationline', lineMat, [s.min[0] - 0.5, s.min[1] - 0.6, s.min[2]], [s.max[0] + 0.5, s.min[1] - 0.1, s.max[2]]);
   }
@@ -1180,42 +1194,10 @@ function buildStationExtras(place, group, batch, animated) {
   for (const z of [-20, 0, 20]) batch.box('truss', std('graphite', C.graphite, 0.45, 0.4), [-24, -9, z - 0.5], [24, -8, z + 0.5]);
   // The gangway is Д1's glass walkway (dock.mjs).
   for (const d of place.decor ?? []) {
-    if (d.kind === 'ring') group.add(ringMesh(d));
+    if (d.kind === 'drum') buildDrum(d, group);
     if (d.kind === 'stencils') group.add(stencilMesh(d.list));
   }
   void animated;
-}
-
-/** The habitat ring: a graphite torus with two lit window lines and a warm rim. */
-function ringMesh(d) {
-  const g = new THREE.Group();
-  g.name = 'station-ring';
-  const tube = new THREE.Mesh(new THREE.TorusGeometry(d.R, d.r, 20, 240), std('ringhull', 0x4a5058, 0.4, 0.45));
-  const lit = glow('ringlit', 0xffd29c, 2.4);
-  const lines = new THREE.Mesh(mergeTori([[d.R, 1.3, d.r + 0.4], [d.R, 1.3, -d.r - 0.4], [d.R + d.r * 0.75, 0.9, d.r * 0.66], [d.R + d.r * 0.75, 0.9, -d.r * 0.66]]), lit);
-  const rim = new THREE.Mesh(mergeTori([[d.R - d.r - 1, 3, 0]]), std('rib', 0xa8825c, 0.35, 0.7));
-  g.add(tube, lines, rim);
-  // Torus axis is local z: turn it to x.
-  g.rotation.y = Math.PI / 2;
-  g.position.set(...d.center);
-  return g;
-}
-
-function mergeTori(list) {
-  const pos = [], nor = [], idx = [];
-  for (const [R, r, off] of list) {
-    const t = new THREE.TorusGeometry(R, r, 6, 240);
-    t.translate(0, 0, off);
-    const base = pos.length / 3;
-    pos.push(...t.attributes.position.array); nor.push(...t.attributes.normal.array);
-    for (const i of t.index.array) idx.push(i + base);
-    t.dispose();
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setIndex(idx);
-  return g;
 }
 
 /** Big painted numbers on hulls: one atlas, one mesh, one draw call. */

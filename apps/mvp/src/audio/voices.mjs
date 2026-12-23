@@ -93,6 +93,23 @@ export const VOICES = {
     k.chain(k.osc('triangle', 59.9), k.gain(0.06), g);
     return {sources: k.sources};
   }},
+  /** The bar's music: a slow beat, a bass on two notes, a soft chord that breathes; through a wall only the beat (lp). */
+  club: {bus: 'amb', spatial: true, make(E, g) {
+    const k = kit(E), lp = k.filt('lowpass', 900, 0.7), beat = 1.6;
+    lp.connect(g);
+    const kick = k.gain(0.5), bass = k.gain(0.28), hat = k.gain(0.035), pad = k.gain(0.1), b = k.osc('triangle', 55);
+    k.chain(k.osc('sine', 46), kick, lp);
+    k.lfo(beat, 0.5, kick.gain, 'sawtooth');
+    k.chain(b, k.filt('lowpass', 240, 2), bass, lp);
+    k.lfo(beat * 2, 0.2, bass.gain, 'square');
+    k.lfo(beat / 8, 6.2, b.frequency, 'square');
+    k.chain(k.noise('white'), k.filt('highpass', 6500), hat, lp);
+    k.lfo(beat * 2, 0.035, hat.gain, 'sawtooth');
+    for (const f of [220, 261.6, 329.6, 392]) k.chain(k.osc('triangle', f), pad);
+    k.chain(pad, k.filt('lowpass', 1500, 0.6), lp);
+    k.lfo(beat / 16, 0.06, pad.gain);
+    return {sources: k.sources, set(p, t, last) { ramp(lp.frequency, p.lp ?? 900, t, 0.25, last, 'lp'); }};
+  }},
   /** Hangar machinery: a slow heavy drone, hydraulic breathing. */
   hangar: {bus: 'amb', make(E, g) {
     const k = kit(E);

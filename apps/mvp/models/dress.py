@@ -598,10 +598,19 @@ class Dress(Kit):
         r = self.r
         self.box((x0, y0, z0), (x1, y1, z1), 'concrete', .04)
         self.box((x0 + .07, y1 - .02, z0 + .07), (x1 - .07, y1 + .01, z1 - .07), 'rubber', 0)
-        for _ in range(int(max(x1 - x0, z1 - z0) * 9)):
-            x, z = r.uniform(x0 + .15, x1 - .15), r.uniform(z0 + .15, z1 - .15)
-            h, a, e = r.uniform(.3, 1.15), r.uniform(0, 6.28), r.uniform(.05, .5)
-            self.obox((x + math.cos(a) * h * .25 * e, y1 + h * .45, z + math.sin(a) * h * .25 * e), (r.uniform(.05, .13), h, .012), 'leaf', rz=-math.cos(a) * e * .8, rx=math.sin(a) * e * .8, cut=0)
+        # Tufts of long blades: each bends outward in three pieces, narrower to its tip.
+        for _ in range(int(max(x1 - x0, z1 - z0) * 3.2) + 1):
+            X, Z, size = r.uniform(x0 + .22, x1 - .22), r.uniform(z0 + .2, z1 - .2), r.uniform(.6, 1.1)
+            for q in range(9):
+                a = q * 2.4 + r.uniform(-.3, .3)
+                e, h, wd = r.uniform(.12, .5), size * r.uniform(.6, 1.05), r.uniform(.022, .042)
+                p = [X + math.cos(a) * .04, y1, Z + math.sin(a) * .04]
+                for bend, part, narrow in ((.5, .42, 1), (1.15, .34, .85), (2.1, .26, .5)):
+                    t = min(1.9, e * bend * 1.3)
+                    d = (math.sin(t) * math.cos(a), math.cos(t), math.sin(t) * math.sin(a))
+                    L = h * part
+                    self.obox(tuple(p[i] + d[i] * L / 2 for i in range(3)), (wd * narrow, L * 1.06, .006) if abs(math.sin(a)) > .7 else (.006, L * 1.06, wd * narrow), 'leaf', rz=-math.cos(a) * t, rx=math.sin(a) * t, cut=0)
+                    p = [p[i] + d[i] * L for i in range(3)]
         self.box((x0 - .01, y1 - .12, z0 - .01), (x1 + .01, y1 - .1, z1 + .01), 'amber', 0)
 
     def screen(self, w, t0, t1, y0, y1, d, s=-1):
@@ -665,7 +674,7 @@ class Dress(Kit):
         w.box(a + .05, c - .05, y1 - .09, y1 - .07, .06, .1, 'warm', 0)
         t = a + .5
         while t < c - .4:
-            if abs(t - (a + c) / 2) > .7:  # the middle is the terminal's
+            if abs(t - (a + c) / 2) > .7 and not getattr(self, 'tidy', False):  # the middle is the terminal's
                 if r.random() < .5:
                     w.box(t, t + .35, y1, y1 + r.uniform(.12, .3), .3, .6, r.choice(['teal', 'pale', 'orange', 'dark']), .015)
                 else:

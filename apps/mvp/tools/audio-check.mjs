@@ -59,6 +59,13 @@ const MOMENTS = [
   // The train: in the car at full speed, and on the platform while one comes and opens its doors.
   {id: 'train', jump: 'city-tram', seconds: 5, pre: 40, voices: ['tram']},
   {id: 'platform', jump: 'city-stop', seconds: 14, pre: 26, voices: ['tramPass'], events: ['door']},
+  // The station's line and the ring (stage 11): the car in the tunnel, the platform, the lane, the bar.
+  {id: 'ring-train', jump: 'station-tram', seconds: 5, pre: 20, voices: ['tram']},
+  {id: 'ring-platform', jump: 'ring-platform', seconds: 5, voices: ['city']},
+  {id: 'ring-lane', jump: 'ring-lane', seconds: 5,
+    setup: () => { __mvp.input({KeyW: true}); },
+    voices: ['city', 'club'], events: ['step']},
+  {id: 'ring-bar', jump: 'ring-bar', seconds: 5, voices: ['club', 'hall']},
   {id: 'seat-powerup', jump: 'city-pad-1', seconds: 5,
     setup: () => { __mvp.sit(); },
     voices: ['cabin', 'engine'], events: ['seat', 'powerUp']},

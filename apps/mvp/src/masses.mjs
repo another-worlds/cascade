@@ -20,6 +20,7 @@ const R_P = 1_000_000, CITY_Y = 20;
 const MATS = {
   m_hull: [14, 9, 0.16], m_pale: [10, 6, 0.12], m_dark: [7, 7, 0.1], m_steel: [5, 5, 0.12], m_deck: [8, 8, 0.2],
   m_lamp: [1, 1, 0, 0xffb060, 3.2], m_cold: [1, 1, 0, 0xcfe4ff, 3.0], m_mouth: [1, 1, 0, 0xff9a48, 1.7],
+  m_rose: [1, 1, 0, 0xff4a8f, 2.6], m_cyan: [1, 1, 0, 0x46dcff, 2.2],
   m_bronze: [9, 9, 0.12], m_paint: [6, 3, 0.1], m_blue: [6, 3, 0.1], m_ice: [40, 40, 0], m_ore: [40, 40, 0],
 };
 const NAMES = Object.keys(MATS);
@@ -157,6 +158,38 @@ export function buildMasses(d, group, {curved = false, depth = false} = {}) {
       im.name = `mass:${name}`;
       root.add(im);
     }
+  }
+  group.add(root);
+  return root;
+}
+
+/**
+ * A closed drum round the x axis (the ring of the main station, stage 11): its
+ * sectors and spokes are models laid out flat, y away from the axis, z round it.
+ * d: {file, centre: [x, y, z], n, sectors: [model…], spokes: {model, at: [degrees…]}}
+ */
+export function buildDrum(d, group) {
+  const {parts} = model(d.file), root = new THREE.Group(), m4 = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(), Z = new THREE.Vector3();
+  root.name = 'station-ring';
+  const lay = new Map();
+  const put = (name, deg, flip) => {
+    // 0 degrees is the bottom; the angle grows toward -z, as in ring.mjs.
+    const t = deg * Math.PI / 180;
+    Y.set(0, -Math.cos(t), -Math.sin(t)); Z.set(0, Math.sin(t), -Math.cos(t)); X.set(1, 0, 0);
+    if (flip) { X.negate(); Z.negate(); }
+    if (!lay.has(name)) lay.set(name, []);
+    lay.get(name).push(m4.clone().makeBasis(X, Y, Z).setPosition(...d.centre));
+  };
+  for (let i = 0; i < d.n; i++) put(d.sectors[(i * 7 + (i % 5)) % d.sectors.length], (i + 0.5) * 360 / d.n, (i * 5) % 3 === 0);
+  for (const a of d.spokes.at) put(d.spokes.model, a, false);
+  for (const [name, list] of lay) {
+    const {geometry, look} = merged(parts[name]);
+    for (const [k, src] of Object.entries(look)) { uMass.uMassCol.value[k].copy(src.color); uMass.uMassPar.value[k].set(src.roughness, src.metalness); }
+    const im = new THREE.InstancedMesh(geometry, massMaterial(false), list.length);
+    list.forEach((m, i) => im.setMatrixAt(i, m));
+    im.computeBoundingSphere();
+    im.name = `drum:${name}`;
+    root.add(im);
   }
   group.add(root);
   return root;

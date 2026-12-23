@@ -1,0 +1,23 @@
+{
+  "comment": "The ring of the main station (showcase stage 11): a closed drum 1.2 km across and 280 m wide round the station's heart, a night city on its inner side, a line of trains under its ceiling. Metres of the station's frame: the axis runs along x through (y, z) of `centre`. Heights over the city are counted from `floor` toward the axis. The angle is 0 at the bottom and grows toward -z. One source: src/ring.mjs makes the line and the frames of the sectors, tools/gen-places.mjs the hulls and the colliders, make_ringcity.py the city's sectors, make_quarter.py the quarter one walks in, make_station.py the hull outside.",
+  "centre": [150, -1570],
+  "floor": 600, "ceiling": 440, "out": 616, "in": 428, "half": 140, "wall": 152,
+  "sector": 6,
+  "level": 80,
+  "quarter": {"half": [26, 36], "clear": 12},
+  "tube": {"lane": 5, "half": 9.5, "up": 5.6, "down": 4.4, "from": [0, -224]},
+  "turn": {"lane": 54, "at": 284},
+  "line": {
+    "name": "Виток", "word": "За завесой воздуха всегда ночь",
+    "trains": 6, "wagons": 2, "pitch": 16.6,
+    "speed": 66, "accel": 2.6, "side": 9, "dwell": 18, "bank": 0.2,
+    "stops": [
+      {"id": "cargo", "name": "Грузовой район", "p": [0, 0, -141.7], "side": 1, "exit": "Причал Д1 · сортировочный зал", "note": "Причал Д1 · 3 мин пешком"},
+      {"id": "in", "name": "Квартал «Полночь»", "short": "«Полночь»", "p": [27.7, -370, -1570], "side": -1, "exit": "Квартал «Полночь»", "note": "Лавки · бар · смотровая"},
+      {"id": "out", "name": "Квартал «Полночь»", "short": "«Полночь» · обратно", "p": [-27.7, -370, -1570], "side": -1, "exit": "Квартал «Полночь»", "note": "Обратно, к причалу Д1"}
+    ],
+    "halt": [
+      [-5,-45.1,-300],[-8,-37.2,-270],[-20,-30.2,-245],[-38,-23.4,-221],[-52,-17,-199],[-56.5,-10.8,-176],[-49.5,-5,-156],[-36,-1.2,-145],[-20,0,-141.7],[-10,0,-141.7],[0,0,-141.7],[10,0,-141.7],[20,0,-141.7],[36,-1.2,-145],[49.5,-5,-156],[56.5,-10.8,-176],[52,-17,-199],[38,-23.4,-221],[20,-30.2,-245],[8,-37.2,-270],[5,-45.1,-300]
+    ]
+  }
+}

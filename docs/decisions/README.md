@@ -80,6 +80,7 @@ stays free for the next ones.
 | [0069](0069-containers-with-character.md) | Containers with character: one size, seven ways to handle it | proposed, 2026-12-23 |
 | [0070](0070-the-air-and-the-picture.md) | The air has light in it, and the picture is made last | proposed, 2026-12-23 |
 | [0071](0071-the-train-is-the-clock.md) | The train is a function of the clock, and a car is a frame like the ship | proposed, 2026-12-23 |
+| [0072](0072-the-ring-is-a-closed-world.md) | The ring of the station is a closed world of its own, entered by the train | proposed, 2026-12-23 |
 | [0080](0080-the-ship-keeps-off-walls-and-one-lives-in-it.md) | The ship keeps off walls by itself, a ship at rest never wears, and one lives in it | proposed, 2026-12-23 |
 | [0081](0081-rooms-that-no-opening-shows.md) | Rooms that no opening shows are not drawn | proposed, 2026-12-23 |
 | [0082](0082-weapons-of-the-hands.md) | Weapons of the hands: a class is what the hands do, a shop is a real rack, a price forgets | proposed, 2026-12-23 |

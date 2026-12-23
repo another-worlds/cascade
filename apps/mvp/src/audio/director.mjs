@@ -15,6 +15,7 @@ import {SHOTS} from './shots.mjs';
 import {Voice} from './engine.mjs';
 import {MODE} from '../game/frames.mjs';
 import {sub, qrot, qunrot, dist, clamp} from '../game/math.mjs';
+import QUARTER from '../../models/quarter.json';
 
 /** Surfaces under the feet (footsteps), by place and room kind. */
 const SURFACE = {
@@ -27,7 +28,7 @@ const SURFACE = {
 /** Reverb sends (room, hall) by place and room kind. */
 const VERB = {
   city: {apartment: [0.14, 0], home_corridor: [0.22, 0], home_lobby: [0.16, 0.06], hall: [0.08, 0.26], passage: [0.2, 0.05], works: [0.08, 0.3], lift: [0.05, 0.06], car: [0.12, 0], _: [0.02, 0.14]},
-  station: {hab: [0.12, 0], corridor: [0.25, 0.02], hall: [0.1, 0.24], hangar: [0.04, 0.36], storage: [0.18, 0.05], _: [0.03, 0.26]},
+  station: {hab: [0.12, 0], corridor: [0.25, 0.02], hall: [0.1, 0.24], hangar: [0.04, 0.36], storage: [0.18, 0.05], works: [0.06, 0.2], car: [0.12, 0], _: [0.03, 0.26]},
   belt_station: {hab: [0.12, 0], hall: [0.1, 0.24], refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.36], intake: [0.02, 0.3], _: [0.03, 0.26]},
   settlement: {refinery: [0.12, 0.2], workshop: [0.16, 0.08], hangar: [0.04, 0.3], hangar_rec: [0.04, 0.3], _: [0.02, 0.04]},
   outpost: {outpost_room: [0.2, 0.02], _: [0.01, 0.03]},
@@ -196,7 +197,7 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
     // ---- stations and the settlement
     if ((place === 'station' || place === 'belt_station') && !(seated && S.mode !== MODE.landed)) {
       const k = inShip ? 0.45 : 1;
-      T.station = {gain: 0.11 * k * (place === 'belt_station' ? 0.85 : 1), tc: 0.6};
+      T.station = {gain: 0.11 * k * (place === 'belt_station' ? 0.85 : f.kind !== 'ship' && g.frames.station.toLocal(eye)[1] < -150 ? 0.3 : 1), tc: 0.6};
       if (room === 'hangar' || (inShip && landedAt && landedAt !== 'station')) T.hangar = {gain: (place === 'belt_station' ? 0.12 : 0.09) * k, tc: 0.6};
       if (g.t >= st.nextAnn) {
         if (!inShip) { fire('pa', {gain: 0.25, wet: 0.6, bus: 'amb'}); fire('announce', {gain: 0.16, wet: 0.7, bus: 'amb', delay: 2.2}); }
@@ -226,34 +227,6 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
         const pit = doppler('train', d, dt);
         if (k > 1e-4) T.train = {gain: 0.32 * k, pos: toEar(p), pitch: pit, speed: sp, lp: Math.min(cityLp, 300 + 6000 * Math.min(1, 50 / Math.max(50, d))), d: Math.round(d)};
       }
-      // The line: inside a wagon its own hum, outside the nearest train.
-      if (tram?.st.trains.length) {
-        const V = tram.line, top = 72;
-        if (room === 'car') {
-          const q = tram.st.trains[tram.st.train], sp = clamp(q.v / top, 0, 1);
-          T.tram = {gain: 0.05 + 0.17 * sp, speed: sp, lp: 1400 + 2200 * sp};
-        } else {
-          let best = null, bd = Infinity;
-          for (const q of tram.st.trains) { const p = cf.toSys(V.pose(q.s).p), d = dist(p, eye); if (d < bd) { bd = d; best = {q, p}; } }
-          const sp = clamp(best.q.v / top, 0, 1), k = fall(bd, 10, 500, 1.2) * (0.12 + 0.88 * sp) * cityK, pit = doppler('tram', bd, dt);
-          if (k > 1e-4) T.tramPass = {gain: 0.4 * k, pos: toEar(best.p), pitch: pit, speed: sp, lp: Math.min(cityLp, 400 + 5200 * Math.min(1, 40 / Math.max(40, bd))), d: Math.round(bd)};
-        }
-        // The doors and the words at the stop one stands at or rides to.
-        const mine = room === 'car' ? tram.st.trains[tram.st.train] : null;
-        for (const s of V.stops) {
-          const p = cf.toSys([s.origin[0], s.origin[1] + 2, s.origin[2]]), here = mine ? mine.stop === s.i : dist(p, eye) < 32;
-          const c = mine && here ? mine : tram.st.trains.find((q) => q.stop === s.i), open = c ? (c.doors > 0.02 ? (c.left < 3 ? 2 : 1) : 0) : 0, was = st.trainDoors[s.i];
-          if (here && was !== undefined && was !== open) {
-            const pos = mine ? null : toEar(p);
-            if (open === 1) { fire('chime', {gain: 0.3, wet: 0.3, pos}); fire('door', {gain: 0.4, dur: 0.9, pos}); }
-            if (open === 2) fire('chime', {gain: 0.35, wet: 0.3, pos});
-            if (open === 0 && was) fire('clunk', {gain: 0.3, pos});
-          }
-          st.trainDoors[s.i] = here ? open : undefined;
-        }
-        if (mine && tram.st.said !== st.trainSaid && !tram.st.said.startsWith('at')) { fire('pa', {gain: 0.2, wet: 0.15, bus: 'amb'}); fire('announce', {gain: 0.13, wet: 0.2, bus: 'amb', delay: 1.6}); }
-        st.trainSaid = mine ? tram.st.said : '';
-      }
       const tf = cityLive?.traffic;
       if (tf) {
         const lp = cf.toLocal(eye);
@@ -272,6 +245,49 @@ export function createDirector({game, work, view, home, tram, hints, devices, pl
           if (k > 1e-4) T[key] = {gain: 0.2 * k, pos: toEar(cf.toSys([tf.pos[i * 3], tf.pos[i * 3 + 1], tf.pos[i * 3 + 2]])), pitch: pit, lp: Math.min(cityLp, 600 + 6000 * Math.min(1, 80 / Math.max(80, d))), d: Math.round(d)};
         });
       }
+    }
+
+    // ---- the line of the place: «Кольцо 1» of the city, «Виток» of the station (tram.mjs)
+    if (!inShip && (place === 'station' || (place === 'city' && cityK > 0))) {
+      const cf = g.frames[place], ride = tram?.of(place), airK = place === 'city' ? cityK : 1, airLp = place === 'city' ? cityLp : 6000;
+      // Inside a wagon its own hum, outside the nearest train.
+      if (ride?.st.trains.length) {
+        const V = ride.line, top = 72;
+        if (room === 'car') {
+          const q = ride.st.trains[ride.st.train], sp = clamp(q.v / top, 0, 1);
+          T.tram = {gain: 0.05 + 0.17 * sp, speed: sp, lp: 1400 + 2200 * sp};
+        } else {
+          let best = null, bd = Infinity;
+          for (const q of ride.st.trains) { const p = cf.toSys(V.pose(q.s).p), d = dist(p, eye); if (d < bd) { bd = d; best = {q, p}; } }
+          const sp = clamp(best.q.v / top, 0, 1), k = fall(bd, 10, 500, 1.2) * (0.12 + 0.88 * sp) * airK, pit = doppler('tram', bd, dt);
+          if (k > 1e-4) T.tramPass = {gain: 0.4 * k, pos: toEar(best.p), pitch: pit, speed: sp, lp: Math.min(airLp, 400 + 5200 * Math.min(1, 40 / Math.max(40, bd))), d: Math.round(bd)};
+        }
+        // The doors and the words at the stop one stands at or rides to.
+        const mine = room === 'car' ? ride.st.trains[ride.st.train] : null;
+        for (const s of V.stops) {
+          const p = cf.toSys([s.origin[0], s.origin[1] + 2, s.origin[2]]), here = mine ? mine.stop === s.i : dist(p, eye) < 32;
+          const c = mine && here ? mine : ride.st.trains.find((q) => q.stop === s.i), open = c ? (c.doors > 0.02 ? (c.left < 3 ? 2 : 1) : 0) : 0, was = st.trainDoors[s.i];
+          if (here && was !== undefined && was !== open) {
+            const pos = mine ? null : toEar(p);
+            if (open === 1) { fire('chime', {gain: 0.3, wet: 0.3, pos}); fire('door', {gain: 0.4, dur: 0.9, pos}); }
+            if (open === 2) fire('chime', {gain: 0.35, wet: 0.3, pos});
+            if (open === 0 && was) fire('clunk', {gain: 0.3, pos});
+          }
+          st.trainDoors[s.i] = here ? open : undefined;
+        }
+        if (mine && ride.st.said !== st.trainSaid && !ride.st.said.startsWith('at')) { fire('pa', {gain: 0.2, wet: 0.15, bus: 'amb'}); fire('announce', {gain: 0.13, wet: 0.2, bus: 'amb', delay: 1.6}); }
+        st.trainSaid = mine ? ride.st.said : '';
+      }
+    }
+
+    // ---- the night city in the station's ring: its air, the crowd in its rooms, the music of the bar
+    const inRing = place === 'station' && !inShip && g.frames.station.toLocal(eye)[1] < -150;
+    if (inRing) {
+      const car = room === 'car', shut = car || room === 'hall', doors = car ? tram?.st.trains[tram.st.train]?.doors ?? 0 : 0;
+      T.city = {gain: car ? 0.05 + 0.06 * doors : shut ? 0.075 : 0.13, lp: car ? 500 + 2600 * doors : shut ? 900 : 5200, tc: 0.5};
+      if (!car) T.hall = {gain: room === 'hall' ? 0.055 : 0.03, tc: 0.6};
+      const p = g.frames.station.toSys(QUARTER.at.map((v, i) => v + [-12, 1.6, -20][i])), d = dist(p, eye), k = fall(d, 5, 60, 1.1) * (car ? 0.2 : 1), l = eyeL && !car ? sub(eyeL, QUARTER.at) : [0, 0, 0], inBar = l[0] > -14.6 && l[0] < -4 && l[2] > -25.2 && l[2] < -14.8;
+      if (k > 0.004) T.club = {gain: (inBar ? 0.2 : 0.24) * k, pos: toEar(p), lp: inBar ? 5200 : 320 + 500 * k, d: +d.toFixed(1)};
     }
 
     // ---- the apartment: wake, coffee, door, the lift

@@ -46,6 +46,14 @@ export function createLine(d) {
     const f = (s - acc[j]) / (acc[j + 1] - acc[j]), a = raw[j], b = raw[(j + 1) % M];
     pos.push(a.map((v, k) => v + (b[k] - v) * f));
   }
+  // A stop given by its point: the metres round it are moved along the curve (by half a metre at most), so a car stands there to the millimetre.
+  for (const q of d.stops) if (q.p) {
+    const far = (p) => Math.hypot(p[0] - q.p[0], p[1] - q.p[1], p[2] - q.p[2]);
+    let b = 0; pos.forEach((p, i) => { if (far(p) < far(pos[b])) b = i; });
+    const on = (s) => { const x = wrap(s, length); let lo = 0, hi = M; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (acc[m] <= x) lo = m; else hi = m; } const f = (x - acc[lo]) / (acc[lo + 1] - acc[lo]), u = raw[lo], w = raw[(lo + 1) % M]; return u.map((v, k) => v + (w[k] - v) * f); };
+    let e = 0; for (let k = -600; k <= 600; k++) if (far(on(b * ds + k / 1000)) < far(on(b * ds + e))) e = k / 1000;
+    for (let k = -40; k <= 40; k++) pos[wrap(b + k, n)] = on((b + k) * ds + e * (0.5 + 0.5 * Math.cos(Math.PI * k / 41)));
+  }
   // ---- how it bends: the heading's change per metre, smoothed over 25 m
   const heading = pos.map((p, i) => { const a = pos[wrap(i - 1, n)], b = pos[wrap(i + 1, n)]; return Math.atan2(b[2] - a[2], b[0] - a[0]); });
   // On a drum the heading has no meaning: the way itself and its own up at every metre.
@@ -144,4 +152,16 @@ export function createLine(d) {
     return best;
   }
   return {length, period, stops, pose, at, wait, eta, leg, next, samples: n, ds, speedAt: (s) => v[Math.floor(wrap(s / ds, n))], when: (s) => when[wrap(Math.round(s / ds) - from, n)]};
+}
+
+/** A stop's own metres: x along its platform, z from the edge into it; it may be turned by `yaw` (quarters of a circle). */
+export function stopPlace(q) {
+  const c = Math.round(Math.cos(q.yaw ?? 0)), s = Math.round(Math.sin(q.yaw ?? 0)), o = q.origin;
+  const out = ([x, y, z]) => [o[0] + x * c + z * s, o[1] + y, o[2] - x * s + z * c];
+  return {
+    out, in: (p) => { const x = p[0] - o[0], z = p[2] - o[2]; return [x * c - z * s, p[1] - o[1], x * s + z * c]; },
+    /** Which way its z looks, in the place. */
+    z: [s, 0, c],
+    box(min, max) { const a = out(min), b = out(max); return {min: a.map((v, i) => Math.min(v, b[i])), max: a.map((v, i) => Math.max(v, b[i]))}; },
+  };
 }

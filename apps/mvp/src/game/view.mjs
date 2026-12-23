@@ -114,7 +114,7 @@ export async function createView(world, places, opts = {}) {
     b.cut = (P.decor ?? []).find((d) => d.kind === 'kit' && d.cut)?.cut ?? null;
     b.cuts = P.cuts?.length ? P.cuts : null; // ways down into the moon's ground
     b.under = b.cuts ? (P.flatten?.radius ?? 0) * 0.95 : 0; // the flat land over its rooms
-    for (const k of [...b.anchors.kits ?? [], ...b.anchors.line ? [b.anchors.line] : []]) k.material.envMap = scene.environment;
+    for (const k of [...b.anchors.kits ?? [], b.anchors.line, b.anchors.ring]) if (k) k.material.envMap = scene.environment;
     scene.add(b.group);
     built[id] = b;
     prepare(b.group);
@@ -139,6 +139,8 @@ export async function createView(world, places, opts = {}) {
 
   // ---- per-frame placement
   const lastCam = [0, 0, 0];
+  // Eyes inside the station's ring: a closed world of its own. Nothing of the outside is drawn (render()).
+  let sealed = false;
   let lastT = 0;
   function place(cameraWorld, camQuat, shipPose, t) {
     let here = null, hereD = Infinity;
@@ -213,7 +215,10 @@ export async function createView(world, places, opts = {}) {
       here = {id: 'ship', frame: {x: ax(1, 0, 0), y: ax(0, 1, 0), z: ax(0, 0, 1)}, eye: inShip.toArray(), group: ship.group, kits: [ship.cabin], jets: []};
     }
     // A wagon of the line: a closed room that goes (tram.mjs), its axes are its own.
-    const car = !inside && here?.id === 'city' ? built.city.anchors.line?.air(here.eye) : null;
+    const ring = !inside && here?.id === 'station' && built.station.anchors.ring?.open ? built.station.anchors.ring.ring : null, eyeRing = here?.eye;
+    sealed = !!ring;
+    for (const c of built.station?.group.children ?? []) if (c.userData.ring === 'in') c.visible = sealed;
+    const car = !inside ? built[here?.id]?.anchors.line?.air(here.eye) : null;
     if (car) {
       const F = here.frame, ax = (v) => [0, 1, 2].map((i) => F.x[i] * v[0] + F.y[i] * v[1] + F.z[i] * v[2]);
       here = {id: 'tram', frame: {x: ax(car.x), y: ax(car.y), z: ax(car.z)}, eye: car.eye, group: null, kits: [], jets: []};
@@ -222,12 +227,18 @@ export async function createView(world, places, opts = {}) {
     const day = atmo.skyBrightness ?? 0, up = norm(cameraWorld);
     // The day of the smog is the sun's height over the place, however high the eyes are.
     const sunUp = Math.max(0, Math.min(1, (up[0] * SUN[0] + up[1] * SUN[1] + up[2] * SUN[2] + 0.12) / 0.3));
-    const want = lookOf({place: here && hereD < 60_000 || inside ? here.id : 'space', room, day: sunUp, smog: dust.k, open: here?.kits.find((k) => k.open)?.open});
+    const want = lookOf({place: ring ? 'ring' : here && hereD < 60_000 || inside ? here.id : 'space', room, day: sunUp, smog: dust.k, open: here?.kits.find((k) => k.open)?.open});
     const A = airUniform.value, S = want.smog;
     A.set([up[0], up[1], up[2], S.level ? hereD < 60_000 && here.id !== 'ship' && !car ? here.eye[1] : alt - 20 : 0, SUN[0], SUN[1], SUN[2], S.height, ...S.sky, S.density, ...S.sun, room && !room.sun ? 15 : 0, lite ? 0 : NEAR, 0, 0, 0]);
     sun.intensity *= 0.35 + 0.65 * sunThroughHaze();
+    if (ring) {
+      // The air of the ring is even: no height in it, and what glows is not the sun but the streets below.
+      const F = built.station.frame, u = ring.up(eyeRing), D = [0, 1, 2].map((i) => -(F.x[i] * u[0] + F.y[i] * u[1] + F.z[i] * u[2]));
+      A.set([-D[0], -D[1], -D[2], 1e5, ...D, 1e6, ...S.sky, S.density * 1.105, ...S.sun, room ? 15 : 0, 0, 0, 0, 0]);
+      sun.intensity = 0;
+    }
     if (here) air.gather(here, {...want, sun: lite ? 0 : want.sun * vis}, {box: room?.box, room: room?.room, beams: here.kits.flatMap((k) => k.beams), jets: here.kits.flatMap((k) => k.jets).concat(here.jets), glows: here.kits.flatMap((k) => k.glows ?? [])}, dt, t);
-    if (!lite) {
+    if (!lite && !ring) {
       const am = dist(cameraWorld, MOON_C) - R_M;
       shadows.update(cameraWorld, am < 100_000 ? moon.altitude(cameraWorld).altitude : alt < 100_000 ? planet.altitude(cameraWorld).altitude : 1e9, t);
       if (sweep) shadows.apply(scene);
@@ -242,6 +253,7 @@ export async function createView(world, places, opts = {}) {
     ambient.intensity = 0.1 + 0.05 * (1 - day);
     // The room-light reflections light every floor from above: much less of them in the city.
     scene.environmentIntensity = (0.22 + 0.33 * day) * (1 - 0.5 * low);
+    if (ring) { hemi.position.set(-airUniform.value[4], -airUniform.value[5], -airUniform.value[6]); hemi.color.setRGB(0.05, 0.05, 0.09); hemi.groundColor.setRGB(1.0, 0.62, 0.42); hemi.intensity = 0.5; ambient.intensity = 0.1; scene.environmentIntensity = 0.16; }
   }
 
   function updateSky(cameraWorld, terrainBudget) {
@@ -302,12 +314,15 @@ export async function createView(world, places, opts = {}) {
 
   function render() {
     renderer.info.reset();
+    const away = sealed ? [atmo.group, planet.group, moon.group, clouds.group, stars.group, belt.group, ...Object.entries(built).filter(([id]) => id !== 'station').map(([, b]) => b.group), ...built.station.group.children.filter((c) => !c.userData.ring), ...ship.group.position.length() > 400 ? [ship.group] : []].filter((o) => o.visible) : [];
+    for (const o of away) o.visible = false;
     seen.before();
     if (seen.info.back) updateSky(lastCam);
     placeSeen(scene);
     seen.crop();
     air.render(scene, {after: shadows.after});
     seen.after();
+    for (const o of away) o.visible = true;
   }
   return {
     renderer, camera, scene, atmo, planet, moon, clouds, stars, belt, built, ship, marker, streaks, sun,
@@ -316,6 +331,8 @@ export async function createView(world, places, opts = {}) {
     setLite(v) { if (!!v !== lite) shadows.set(!v); lite = !!v; clouds.group.visible = !lite; resize(); },
     shadows,
     get lite() { return lite; },
+    /** The eyes are inside the ring: only its city is drawn (ADR 0072). */
+    get sealed() { return sealed; },
     stats() {
       return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         planet: {drawn: planet.stats.drawn, pending: planet.stats.pending}, moon: {drawn: moon.stats.drawn}};

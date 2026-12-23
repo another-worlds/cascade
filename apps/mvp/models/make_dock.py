@@ -23,8 +23,20 @@ from dress import Dress, Side, grid  # noqa: E402
 PLAN = json.load(open(os.path.join(HERE, 'dock.json'), encoding='utf8'))
 MODE = (sys.argv[sys.argv.index('--') + 1:] or ['final'])[0] if '--' in sys.argv else 'final'
 R = {q['id']: q for q in PLAN['rooms']}
-# The station is cooler and paler than the port: grey-blue panels, navy cloth.
-PAINT = {'wall': (.27, .30, .33), 'pale': (.60, .62, .62), 'dark': (.062, .068, .078), 'plate': (.165, .172, .182), 'teal': (.05, .115, .19), 'cloth': (.05, .075, .12), 'blanket': (.10, .16, .24)}
+# The station is cooler than the port: grey-blue panels, navy cloth. Stage 11 (Alex,
+# 23.12: «слишком чистый воздух, освещение примитивное»): dark paint, polished
+# dark floors, patches of light under lamps with shades, as the port has them.
+PAINT = {
+    'wall': (.128, .142, .162), 'pale': (.300, .315, .325), 'dark': (.034, .038, .046), 'plate': (.056, .060, .066), 'concrete': (.150, .156, .165), 'teal': (.026, .066, .125),
+    'cloth': (.036, .054, .090), 'blanket': (.075, .12, .185), 'warm': (1, .66, .34), 'cold': (.68, .87, 1),
+}
+GLOW = {'warm': 15, 'cold': 13, 'amber': 9, 'red': 7, 'window': 1.1, 'furnace': 18, 'cyan': 6}
+WARM, COLD = 0xffb46a, 0xb4dcff
+
+
+def down(k, p, color, bright=1.3, floor=0.0, angle=80, **o):
+    """A lamp that hangs at p and lights a patch under it, `bright` times white paper."""
+    k.spot(p, (p[0], floor, p[2]), color, bright * math.pi * (p[1] - floor) ** 2, angle=angle, **o)
 
 
 def tube(k):
@@ -115,7 +127,7 @@ def cafe(k):
         k.tube((x, 3.6, z), (x, 2.35, z), .012, 'rubber', n=6, caps=False)
         k.tube((x, 2.35, z), (x, 2.08, z), .05, 'orange', n=20, r2=.27)
         k.tube((x, 2.1, z), (x, 2.07, z), .2, 'warm', n=18)
-        k.lamp((x, 1.9, z), 0xffb566, 7, 6)
+        down(k, (x, 2.04, z), 0xffa04a, 1.7, .74, angle=104)
     k.sign(Side(k, [14, 0, -46.4, 21, 2.7, -46.4], '-z'), 17.5, 2.72, -.52, 4.4, .44, 'СУП · ЧАЙ · ХЛЕБ', 'food')
     k.sign(w['-z'], 10.6, 2.9, .0, 2.2, .4, 'КАМБУЗ', 'door')
     # The glass bay over the planet: a floor of glass on a fine frame, a plate strip along the canteen.
@@ -223,13 +235,18 @@ def sort(k):
         x, z = cx + math.cos(a) * 6.9, cz + math.sin(a) * 6.9
         if abs(x) < 10.4:
             k.obox((cx + math.cos(a) * 6.4, 8.72, cz + math.sin(a) * 6.4), (4.4, .5, .4), 'dark', ry=-a, cut=.04)
-    k.lamp((cx - 5.6, 6.8, cz), 0xdcebff, 26, 13)
-    k.lamp((cx + 5.6, 6.8, cz), 0xdcebff, 26, 13)
+    for s in (-1, 1):
+        for q in (-1, 1):
+            down(k, (cx + s * 5.2, 8.3, cz + q * 5.2), COLD, 1.05, angle=62, soft=.6, air=.11)
+    # The carousel is lit from its ring, straight down the pit; the warm air of the hold comes up.
+    down(k, (cx, 8.3, cz), COLD, .8, -4, angle=54, air=.12)
+    k.jet((cx - 3.4, -3.2, cz + 2.6), (.5, 5.4, -.3), .5, 1.5, (.24, .27, .32), .8, speed=.7)
+    k.jet((8.6, .05, -78.6), (-.5, 2.4, .3), .12, .55, (.30, .29, .27), 1.3, speed=1.1)
     for x, z in ((-8, -76.8), (0, -77.4), (7.8, -74), (7.8, -67), (-7.4, -64), (0, -63.4), (-7.6, -70.6)):
         k.tube((x, 7.4, z), (x, 3.95, z), .02, 'rubber', n=6, caps=False)
         k.tube((x, 3.95, z), (x, 3.7, z), .09, 'dark', n=14, r2=.27)
         k.tube((x, 3.72, z), (x, 3.68, z), .23, 'warm', n=14)
-        k.lamp((x, 3.4, z), 0xffc98a, 10, 8)
+        down(k, (x, 3.62, z), WARM, 1.35, angle=92)
     k.portal('z', -61.6, -2.8, 2.8, 3.4, .6, strip='amber')
     k.portal('z', -79.5, 4.4, 9, 3.2, .6, strip='warm')
     k.sign(w['-z'], 6.7, 3.62, -.5, 3.4, .5, 'ЖИЛОЙ РЯД', 'house')
@@ -329,7 +346,8 @@ def shop(k):
                     v.tube((t + .08, y, .08), (t + .08, y + h, .08), .07, r.choice(['brass', 'steel', 'teal', 'orange', 'white']), n=10)
                 t += d + r.uniform(.03, .15)
     k.portal('x', 10.95, s[2], s[5], 3.2, .5, strip='warm')
-    k.lamp((13, 2.7, -71), 0xeaf2ff, 14, 8)
+    for z in (-73.6, -71, -68.4):
+        down(k, (13, 3.1, z), COLD if z == -71 else WARM, 1.5, angle=86)
 
 
 def works(k):
@@ -358,7 +376,7 @@ def works(k):
         k.tube((x, 0, z), (x, .04, z), .3, 'dark', n=18)
         k.obox((x + s * .1, 2.35, z), (.5, .3, .12), 'orange', ry=-.7 * s, cut=.03)
         k.obox((x + s * .16, 2.34, z + (-.06 if s > 0 else .06)), (.42, .22, .06), 'cold', ry=-.7 * s, cut=0)
-        k.lamp((x + s * .8, 2.2, z), 0xdcebff, 12, 8)
+        k.spot((x + s * .3, 2.3, z), (x + s * 3.4, .4, z + (-1.2 if s > 0 else 1.2)), COLD, 58, angle=84)
     k.sign(w['+z'], -14, 3.4, .0, 2.4, .42, 'СКЛАД ЧАСТЕЙ', 'door')
     k.sign(w['-z'], -23.2, 3.5, .0, 3.0, .44, 'НЕ СТОЙ ПОД ГРУЗОМ', 'warn')
 
@@ -377,10 +395,22 @@ def quarters(k):
 
 
 def bunks(k):
-    b, _, w = k.lined('bunks', 'x', {'-x': ('panel', 'panel', 'light'), '+x': ('door', 'panel'), '-z': ('plain', 'plain', 'plain', 'panel'), '+z': ('plain', 'plain', 'panel')}, ('warm', 'cold', 'warm'), near=('quarters',), step=4.0, side=.7, power=1.0)
+    b, _, w = k.lined('bunks', 'x', {'-x': ('panel', 'panel', 'light'), '+x': ('door', 'panel'), '-z': ('plain', 'plain', 'plain', 'panel'), '+z': ('plain', 'plain', 'panel')}, ('warm', 'cold', 'warm'), near=('quarters', 'to_line'), step=4.0, side=.9, power=1.7)
+    k.portal('x', 9.1, -109.2, -106, 2.8, .4, strip='amber')
     k.portal('z', -101.5, 4.4, 9, 3.2, .6, strip='warm')
-    k.sign(w['+x'], -107.8, 2.7, .0, 1.5, .34, 'ДУШЕВЫЕ', 'door')
+    k.sign(w['+x'], -103.6, 2.7, .0, 1.5, .34, 'ДУШЕВЫЕ', 'door')
+    k.sign(w['+x'], -107.6, 3.1, .0, 2.9, .4, 'ПОЕЗД «ВИТОК»', 'place')
     k.sign(w['-z'], -1.4, 2.98, -1.28, 4.6, .4, 'ТИХО · СМЕНА СПИТ', 'house')
+
+
+def to_line(k):
+    """From the capsules to the trains: a service way along the district's heart, narrow, pipes on both sides."""
+    _, _, w = k.lined('to_line', 'z', {'-x': ('panel', 'pipes', 'cabinet', 'light', 'panel', 'vpipes', 'vent'), '+x': ('pipes', 'panel', 'shutter', 'vent', 'light', 'panel', 'cabinet')}, ('warm', 'cold', 'warm'), near=('bunks',), step=3.6, side=.6, power=1.0)
+    for z in (-113.4, -120.8, -128.2):
+        k.portal('z', z, 11.6, 15, 3.2, .4, strip='amber')
+    k.sign(w['+x'], -108.6, 2.35, -.04, 3.2, .8, 'ПОЕЗДА', 'place', '«Виток» · каждые 46 секунд')
+    k.sign(w['-x'], -117, 2.35, -.04, 2.8, .62, 'КАПСУЛЫ · ПРИЧАЛ Д1', 'door')
+    k.sign(w['+x'], -124.6, 2.35, -.04, 3.0, .7, 'ПОЛНОЧЬ', 'shop', 'лавки · бар · город')
 
 
 def deck(k):
@@ -508,8 +538,8 @@ def face(k):
 
 
 def main():
-    k = Dress('dock', 11, PLAN['rooms'], PAINT)
-    for f in (lobby, cafe, neck, sort, shop, works, quarters, bunks, tube, deck, face):
+    k = Dress('dock', 11, PLAN['rooms'], paint=PAINT, glow=GLOW, pools=True)
+    for f in (lobby, cafe, neck, sort, shop, works, quarters, bunks, to_line, tube, deck, face):
         f(k)
     where = {q['name']: i for i, q in enumerate(k.rooms)}
     # The things of the plan go to the room they stand in.

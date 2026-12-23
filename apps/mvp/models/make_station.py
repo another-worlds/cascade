@@ -26,6 +26,7 @@ FACE = json.load(open(os.path.join(HERE, 'dock.json'), encoding='utf8'))['face']
 
 kit.MATS.update({
     'm_bronze': (0x8A6A4C, 0.42, 0.55), 'm_paint': (0xC25E28, 0.6, 0.05), 'm_blue': (0x35556E, 0.6, 0.05),
+    'm_rose': (0xFF4A8F, 0.5, 0.0), 'm_cyan': (0x46DCFF, 0.5, 0.0),
 })
 BOXES = ['m_paint', 'm_blue', 'm_pale', 'm_hull', 'm_dark', 'm_pale']
 
@@ -251,17 +252,17 @@ def front():
                 m.box((x, y - .25, Z + d - .9), (x + r.choice([3, 5, 9]), y, Z + d - .5), 'm_lamp' if r.random() < .75 else 'm_cold')
         if h < 4:
             m.walk(-333, 333, y + h, Z + d - 2, Z + d, False)
-    # The name's own field: a quiet plate on a truss, the lamps over it.
+    # The middle over the berth: works and a hangar mouth, no name (Alex, 22.12: no big sign).
     m.box((-330, 42, Z), (-122, 73, Z + 7), 'm_hull')
     m.box((122, 42, Z), (330, 73, Z + 7), 'm_hull')
     m.plates(-330, -124, 43, 73, Z + 7, 7)
     m.plates(124, 330, 43, 73, Z + 7, 7)
     m.box((-118, 42, Z), (118, 98, Z + 8), 'm_dark')
-    m.beams(-118, 118, 42, 98, Z + 8, 3.4, 'm_steel')
-    m.box((-116, 52, Z + 11.2), (116, 74, Z + 12), 'm_dark', .5)
-    for x in range(-104, 110, 26):
-        m.tube((x, 75.6, Z + 12), (x, 76.6, Z + 17), .2, 'm_dark', 6)
-        m.box((x - 2, 76.2, Z + 16), (x + 2, 76.7, Z + 17.2), 'm_cold')
+    m.fins(-114, -66, 52, 75, Z + 8, 7)
+    m.plates(-62, -30, 52, 75, Z + 8, 6)
+    m.throat(-26, 26, 52, 75, Z + 8, 6)
+    m.tanks(30, 66, 52, 75, Z + 8, 7)
+    m.racks(70, 114, 52, 75, Z + 8, 7)
     m.pipes(-116, 116, 43, 51, Z + 8, 3)
     m.racks(-114, -62, 78, 97, Z + 8, 7)
     m.tanks(-56, 0, 78, 97, Z + 6, 8)
@@ -271,8 +272,26 @@ def front():
     m.k = .5
     m.clad((-330, 24, -270, 330, 150, Z), ('-x', '+x', '-z'), ribs=30, band=36, lamps=9, y0=24)
     m.k = 1
-    m.box((-338, 150, -278), (338, 157.8, -92), 'm_bronze', 4)
-    roof(m, -334, -276, 334, -94, 157.8, [(mx - 4, -194, mx + 4, -183) for mx in (-300, -120, 120, 300)], 46)
+    # The roof is a deck of plant laid flat between bronze edge beams: radiators, tanks, housings, not a lid.
+    m.box((-338, 150, -278), (338, 154, -92), 'm_dark', 2)
+    for a, b in (((-338, 152, -278), (338, 157.8, -273)), ((-338, 152, -97), (338, 157.8, -92)), ((-338, 152, -273), (-333, 157.8, -97)), ((333, 152, -273), (338, 157.8, -97))):
+        m.box(a, b, 'm_bronze', 1)
+    w = Works('front_roof', 47)
+    w.post = 12
+    flat = {'t': w.tanks, 'f': w.fins, 'r': w.racks, 'p': w.pipes, 'h': w.plates}
+    for (y0, y1), row in zip(((-43, -16), (-13, 14), (17, 43)), ('hfphtfh', 'phfhrhf', 'fhthfph')):
+        n = len(row)
+        for i, k in enumerate(row):
+            a, b = -165 + 330 * i / n + 1, -165 + 330 * (i + 1) / n - 1
+            flat[k](a, b, y0, y1, 0, 2.6)
+            if i:
+                w.box((a - 1.6, y0, 0), (a - .4, y1, 2.9), 'm_bronze' if (i + int(y1)) % 3 == 0 else 'm_hull')
+    for y in (-14.5, 15.5):
+        w.box((-165, y - 1, 0), (165, y + 1, 1.2), 'm_steel')
+        for i in range(24):
+            w.box((-162 + i * 14, y + .9, 1.2), (-160.4 + i * 14, y + 1.1, 1.5), 'm_lamp')
+    w.grow(2)
+    lay(m, w, lambda p: (p[0], 154 + p[2], -185 - p[1]))
     # ---- the terrace: plant on the district's roof between the block and the edge
     busy = [(-32, -112, 30, -62)]
     m.box((-300, 23.4, -112), (300, 24.4, -60), 'm_hull')
@@ -343,8 +362,8 @@ def front():
     m.done()
 
 
-# The modules below are made in a nominal size and stretched to a volume by the page.
-POD, HAB = (150, 130, 190), (80, 300, 230)
+# The pods are made in a nominal size and stretched to a volume by the page.
+POD = (150, 130, 190)
 
 
 def pods():
@@ -384,30 +403,137 @@ def pods():
         m.done()
 
 
-def habs():
-    """The far group's masses: tall, blind, ribbed; light only in deep slots."""
-    W, H, L = HAB
-    for name, seed in (('hab_a', 3), ('hab_b', 13), ('hab_c', 23)):
-        m = Mass(name, seed)
-        r = m.r
-        m.box((-W / 2 + 3, 0, -L / 2 + 5), (W / 2 - 3, H, L / 2 - 5), 'm_hull', 5)
-        v = (-W / 2 + 3, 0, -L / 2 + 5, W / 2 - 3, H, L / 2 - 5)
-        m.clad(v, ('-z', '+z'), ribs=24, band=62, lamps=3, mouths=0)
-        m.clad(v, ('-x', '+x'), ribs=46, band=70, lamps=3, fine=False)
-        for q in range(2):
-            u, y = r.uniform(-W / 2 + 10, 4), H * r.uniform(.2, .8)
-            m.box((u, y, L / 2 - 6), (u + 24, y + 7, L / 2 - 4.6), 'm_mouth')
-            m.box((u - 2, y + 7, L / 2 - 6), (u + 26, y + 9, L / 2 + 3), 'm_dark')
-            m.box((u - 3, y - 2, L / 2 - 6), (u + 27, y, L / 2 + 9), 'm_steel')
-        # A main up the front and a bronze keel: the group's own mark.
-        m.tube((W * .3, 0, L / 2 + 2), (W * .3, H * .9, L / 2 + 2), 3.4, 'm_steel', 10)
-        m.box((-W * .5, 0, -3), (W * .5, H + 6, 3), 'm_bronze')
+def spine():
+    """150 m of a group's backbone, 90 m thick: eight sides of plates between longerons, two of them open with pipes and
+    tanks in the gap, collars, a few working lamps. No rows of windows."""
+    G = 2
+    for name, seed, mix in (('spine_a', 101, 'hphfhphr'), ('spine_b', 107, 'fhphrhph')):
+        m = Works(name, seed)
+        R = 45
+        m.tube((-75, 0, 0), (75, 0, 0), 38, 'm_dark', 16)
+        half = R * math.tan(math.pi / 8) / G - .4
+        for i, k in enumerate(mix):
+            w = Works('side', seed + i)
+            w.post = 15
+            kinds = {'t': w.tanks, 'f': w.fins, 'r': w.racks, 'p': w.pipes, 'h': w.plates}
+            cut = m.r.uniform(-14, 14)
+            kinds[k](-37.4, cut - .6, -half, half, 0, 2.9)
+            kinds['h' if k != 'h' else m.r.choice('pfh')](cut + .6, 37.4, -half, half, 0, 2.9)
+            w.box((cut - .6, -half, 0), (cut + .6, half, 3.4), 'm_hull')
+            w.box((-37.5, half, 0), (37.5, half + .8, 3.4), 'm_steel' if i % 2 else 'm_hull')
+            w.grow(G)
+            t = math.pi / 4 * i
+            c, s = math.cos(t), math.sin(t)
+            lay(m, w, lambda p, c=c, s=s: (p[0], p[1] * c - (p[2] + R - 6) * s, p[1] * s + (p[2] + R - 6) * c))
+        for x, mt in ((-75, 'm_bronze'), (-1.5, 'm_dark')):
+            m.tube((x, 0, 0), (x + 3, 0, 0), R + 2.4, mt, 16)
         m.done()
-    m = Mass('hab_top', 31)
-    m.box((-32, 0, -70), (32, 60, 70), 'm_hull', 5)
-    m.clad((-32, 0, -70, 32, 60, 70), ribs=24, band=26, lamps=1, fine=False)
-    m.box((-36, 60, -74), (36, 66, 74), 'm_bronze', 4)
-    m.roof((-34, 66, -70, 34, 66, 70), 4, 1)
+
+
+# The ring (models/ring.json): a closed drum round the station's heart; its sector is 7.5 degrees.
+RING = json.load(open(os.path.join(HERE, 'ring.json'), encoding='utf8'))
+
+
+def lay(m, w, f):
+    """What was built as a front (x along, y up, z out) goes onto another side of m."""
+    for mat, (v, faces) in w.by.items():
+        m.put(mat, [f(p) for p in v], faces)
+
+
+def drum():
+    """A sector of the ring and a spoke, flat: x along the axis, y away from it, z round it. Blind plates, tanks, radiators,
+    pipes; of the city inside only thin lines of its light are seen."""
+    G = 2
+    R0, R1, X = RING['in'], RING['out'] - 6, RING['wall']
+    T = RING['out'] * math.tan(math.radians(3.75))
+    for name, seed, rows, side in (
+        ('drum_a', 61, ('hprfh', 'fhhtp'), 'hfph'), ('drum_b', 71, ('hohfr', 'prhho'), 'phtf'), ('drum_c', 83, ('tfhph', 'hrfhh'), 'fhhp'),
+    ):
+        m = Works(name, seed)
+        r = m.r
+        m.box((-X + 4, R0 + 4, -T), (X - 4, R1 - 6, T), 'm_hull')
+        kinds = lambda w: {'t': w.tanks, 'f': w.fins, 'r': w.racks, 'p': w.pipes, 'o': w.throat, 'h': w.plates}
+        # The rim: two rows of bays between the rails.
+        w = Works('rim', seed + 1)
+        w.post = 9
+        L, H = (X - 10) / G, (T - 3.4) / G
+        for (y0, y1), row in zip(((-H, -1), (1, H)), rows):
+            for i, k in enumerate(row):
+                a, b = -L + 2 * L * i / len(row) + .8, -L + 2 * L * (i + 1) / len(row) - .8
+                kinds(w)[k](a, b, y0, y1, 0, 4.4)
+                w.box((a - 1.2, y0, 0), (a - .4, y1, 5), 'm_bronze' if (i + seed) % 3 == 0 else 'm_hull')
+        w.box((-L, -.9, 0), (L, .9, 5.4), 'm_dark')
+        w.grow(G)
+        lay(m, w, lambda p: (p[0], R1 - 6 + p[2], -p[1]))
+        # The rails at both edges, a line of cold light along them; the rib between two sectors.
+        for s in (-1, 1):
+            a, b = sorted((s * (X - 9), s * (X + 5)))
+            m.box((a, R1 - 14, -T), (b, R1 + 10, T), 'm_pale', 0)
+            a, b = sorted((s * (X + 5), s * (X + 5.6)))
+            m.box((a, R1 - 4, -T), (b, R1 - 2.6, T), 'm_cold')
+            a, b = sorted((s * (X - 6), s * (X + 9)))
+            m.box((a, R1 - 20, T - 4), (b, R1 + 13, T + .1), 'm_dark')
+        m.box((-X - 1, R1 - 12, T - 3.4), (X + 1, R1 + 7, T + .1), 'm_bronze')
+        for q in range(-3, 4):
+            m.box((q * 38 - 5, R1 + 7, T - 2.6), (q * 38 + 5, R1 + 7.6, T - 1.4), 'm_lamp')
+        # Its two walls: plates and works in rings, a deep groove where the city's light comes out in slits.
+        for s in (-1, 1):
+            w = Works('wall', seed + 5 + s)
+            w.post = 9
+            half = T / G - 1.2
+            y, i = (R0 + 8) / G, 0
+            for h, k in zip((20, 21, 19), side[::s]):
+                n = 1 if k in 'rf' else 2
+                for j in range(n):
+                    a, b = -half + 2 * half * j / n + .5, -half + 2 * half * (j + 1) / n - .5
+                    kinds(w)[k](a, b, y, y + h - 1.4, 0, 3.6)
+                w.box((-half - 1.4, y + h - 1.2, 0), (half + 1.4, y + h, 4.6), 'm_dark' if i % 2 else 'm_steel')
+                y += h
+                i += 1
+            top = (R1 - 16) / G
+            w.box((-half - 1.4, y, 0), (half + 1.4, top, .5), 'm_dark')
+            x = -half + 1
+            while x < half - 1:
+                b = r.choice([.5, .5, .9])
+                if r.random() < .5:
+                    lo, hi = sorted((r.uniform(y + 1.5, top - 1.5), r.uniform(y + 1.5, top - 1.5)))
+                    w.box((x, lo, .5), (x + b, max(lo + 1.2, hi), .8), r.choice(['m_rose', 'm_rose', 'm_cyan', 'm_lamp']))
+                w.box((x + b + .3, y, 0), (x + b + .8, top, 2.6), 'm_hull')
+                x += b + r.choice([1.6, 2.4, 3.4])
+            w.tube((-half - 1.4, y + 1, 3), (half + 1.4, y + 1, 3), .8, 'm_steel', 8)
+            w.tube((-half - 1.4, top - 1, 3), (half + 1.4, top - 1, 3), .6, 'm_bronze', 8)
+            w.grow(G)
+            lay(m, w, (lambda p: (X - 4 + p[2], p[1], -p[0])) if s > 0 else (lambda p: (-X + 4 - p[2], p[1], p[0])))
+            a, b = sorted((s * (X - 4), s * (X + 6)))
+            m.box((a, R0 + 2, T - 3), (b, R1 - 10, T + .1), 'm_hull')
+        # The bore: ribs, ducts, a few lamps.
+        m.box((-X - 2, R0 - 3, T - 5), (X + 2, R0 + 6, T + .1), 'm_dark')
+        for s in (-1, 1):
+            a, b = sorted((s * (X - 12), s * (X + 3)))
+            m.box((a, R0 - 5, -T), (b, R0 + 8, T), 'm_bronze')
+        x = -X + 16
+        while x < X - 30:
+            v = r.choice([12, 20, 30])
+            m.box((x, R0 - r.uniform(1, 5), -T * r.uniform(.4, .95)), (x + v, R0 + 5, T * r.uniform(.4, .8)), r.choice(['m_hull', 'm_steel', 'm_pale', 'm_dark']))
+            if r.random() < .4:
+                m.box((x + 2, R0 - 5.6, -3), (x + v - 2, R0 - 5, -1), 'm_lamp')
+            x += v + r.choice([2, 5])
+        # The sides of a sector lean toward the axis.
+        for mat, (v, f) in m.by.items():
+            m.by[mat] = ([(p[0], p[1], p[2] * p[1] / RING['out']) for p in v], f)
+        m.done()
+    m = Works('spoke', 91)
+    a, b = 196, R0 + 3
+    m.box((-11, a, -11), (11, b, 11), 'm_hull', 3)
+    for i in range(9):
+        y = a + 12 + i * 26
+        m.box((-14, y, -14), (14, y + 5, 14), 'm_dark' if i % 2 else 'm_bronze', 4)
+        for s in (-1, 1):
+            m.box((-6, y + 11, s * 11 - .4), (6, y + 12, s * 11 + .4), 'm_lamp')
+            m.box((s * 11 - .4, y + 11, -6), (s * 11 + .4, y + 12, 6), 'm_cold')
+    for x, z, R, mt in ((14, 5, 2.4, 'm_steel'), (-14, -4, 2.8, 'm_pale'), (5, 14, 2, 'm_bronze'), (-5, -14, 2.2, 'm_steel')):
+        m.tube((x, a, z), (x, b, z), R, mt, 10)
+    m.box((-26, b - 14, -26), (26, b, 26), 'm_hull', 8)
     m.done()
 
 
@@ -445,7 +571,8 @@ def station():
     start()
     front()
     pods()
-    habs()
+    spine()
+    drum()
     concourse()
     save('station', normals=False)
 
