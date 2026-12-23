@@ -166,8 +166,8 @@ const bench = {
         for (const who of [1, 2, 0, 1]) v.crew(who);
         for (const steer of [-0.6, 0, 0.6]) {
           for (const w of v.wheels) if (w.steer) w.pivot.rotation.y = steer;
-          v.group.updateMatrixWorld(true);
           const bone = (n) => v.group.getObjectByName(n), A = new THREE.Vector3(), B = new THREE.Vector3();
+          bone('car-ext').onBeforeRender(); bone('car-ext').onAfterRender(); v.group.updateMatrixWorld(true); // as if it was in the picture
           for (const [i, a] of head.kinds[kind === 'truck' && livery === 'water' ? 'tanker' : kind].crew.arms.entries()) {
             bone(a.fist).getWorldPosition(A); v.grips.driver[i].o.getWorldPosition(B);
             if (A.distanceTo(B) > 0.002) say(id, `the driver's fist is ${A.distanceTo(B).toFixed(3)} m from the yoke`);
@@ -212,7 +212,7 @@ const bench = {
     stage.quaternion.identity(); stage.position.set(0, -2, -14); camera.quaternion.identity(); camera.fov = 60; camera.updateProjectionMatrix();
     const r = {};
     v.damage(0, {});
-    for (const [name, d] of [['near', 8], ['full', 30], ['mid', 100], ['far', 400]]) { v.lod(d); draw(); draw(); r[name] = {draws: renderer.info.render.calls, triangles: renderer.info.render.triangles}; }
+    for (const [name, d] of [['near', 8], ['full', 24], ['mid', 100], ['far', 400]]) { v.lod(d); draw(); draw(); r[name] = {draws: renderer.info.render.calls, triangles: renderer.info.render.triangles}; }
     shadows.set(true); g.visible = true;
     return r;
   },
