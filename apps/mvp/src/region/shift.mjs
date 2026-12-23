@@ -6,9 +6,11 @@ import {createSorter} from './sorter.mjs';
 import {addMachineSounds} from './machine-sounds.mjs';
 import {createCarry} from './carry.mjs';
 
-export function createShift(R) {
+export async function createShift(R) {
   addMachineSounds();
-  const carry = createCarry(R), pump = createPump(R, carry), sorter = createSorter(R, carry);
+  const carry = createCarry(R), pump = createPump(R, carry);
+  await R.pause?.();
+  const sorter = createSorter(R, carry);
   const parts = [pump, sorter].filter(Boolean);
   const first = (fn, ...a) => { for (const p of parts) { const v = p[fn]?.(...a); if (v) return v; } return null; };
 

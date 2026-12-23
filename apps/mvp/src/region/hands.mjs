@@ -37,9 +37,10 @@ export const litres = (v) => `${comma(v, Number.isInteger(Math.round(v * 10) / 1
 /** How far a hand reaches from the eyes, m (the core checks 2.5). */
 const REACH = 2.35;
 
-export function createHands(R) {
+export async function createHands(R) {
   const {g, view, game} = R;
   const rig = createRig(view.scene);
+  await R.pause?.();
   const store = createStore(R);
   const ghost = createGhost(view.scene);
   let shown = true, held = null, force = null;
@@ -372,7 +373,9 @@ export function createHands(R) {
   const ctx = {R, rig, store, game, g, play, soon, send, adopt, stow, draw, takeThing, put, leanFor, free, person, upHere, addFocus: (fn) => extra.push(fn), get held() { return held; }, get focus() { return focus; }, occupied, kg, litres, REACH, two: isTwo, K, handQ, keys: keysMove, clip: (name, o) => goClip(rig, name, o), api: null};
   const uses = createUses(ctx);
   const taps = createTaps(ctx);
-  const boxes = createBoxes(ctx), beds = createBeds(ctx), lockers = createLockers(ctx), pack = createPack(ctx), vend = createVend(ctx), thirst = createThirst(ctx);
+  const boxes = createBoxes(ctx), beds = createBeds(ctx), lockers = createLockers(ctx), pack = createPack(ctx);
+  await R.pause?.();
+  const vend = createVend(ctx), thirst = createThirst(ctx);
   Object.assign(ctx, {taps, uses, lockers, boxes, beds, pack, vend, thirst});
 
   // A finger on every screen of the district: the hand goes to the button that was pressed.

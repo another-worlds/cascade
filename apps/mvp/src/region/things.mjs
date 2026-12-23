@@ -135,7 +135,7 @@ export function solidMaterial({map = theAtlas(), extra = null, key = ''} = {}) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vM.z;${RIM}`);
     extra?.(sh, m);
   };
-  m.customProgramCacheKey = () => 'thing-solid' + key;
+  m.customProgramCacheKey = () => (extra ? 'thing-solid' + key : 'thing-solid'); // the same code, the same program
   return m;
 }
 let MAT = null;
