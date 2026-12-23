@@ -40,7 +40,7 @@ function installTouch() {
     stand: (place, feet, look) => { start.at = () => ({place, x: feet[0], z: feet[2], look, hint: feet[1]}); B.jump('touch_note'); B.wait(0.25); g.toast = null; },
     /** Is there room for a body at the feet `p` of frame `f`? */
     free: (f, p) => !(f.colliders(p[0] - 1, p[2] - 1, p[0] + 1, p[2] + 1) ?? []).some((c) => {
-      const y0 = c.type === 'box' ? c.min[1] : c.y0, y1 = c.type === 'box' ? c.max[1] : c.y1, r = 0.27;
+      const y0 = c.type === 'box' ? c.min[1] : c.y0, y1 = c.type === 'box' ? c.max[1] : c.y1, r = 0.299;
       if (c.type === 'floor' || y1 < p[1] + 0.37 || y0 > p[1] + 1.76) return false;
       if (c.type === 'obb') { const dx = p[0] - c.x, dz = p[2] - c.z; return Math.abs(dx * c.cos - dz * c.sin) < c.hx + r && Math.abs(dx * c.sin + dz * c.cos) < c.hz + r; }
       return p[0] + r > c.min[0] && p[0] - r < c.max[0] && p[2] + r > c.min[2] && p[2] - r < c.max[2];
@@ -169,7 +169,7 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
 
   if (part('note')) {
     const note = await ev(() => {
-      const B = __bot, x = B.before('farm', 'farm_nursery_note', 1.0), said = B.see(x);
+      const B = __bot, x = B.before('farm', 'farm_nursery_note', 0.75), said = B.see(x);
       B.key('KeyE'); B.wait(1.3);
       return {said, reading: B.D.notes.reading, read: B.st().read, visor: B.M.visorLines()};
     });
@@ -212,7 +212,7 @@ await runBot('route-touch', async ({opt, log, check, shot, ev}) => {
 
   if (part('dice')) {
     const dice = await ev(() => {
-      const B = __bot, {R} = B, x = B.before('camp', 'camp_mess_dice', 1.0), w0 = R.wallet(), out = [];
+      const B = __bot, {R} = B, x = B.before('camp', 'camp_mess_dice', 1.4), w0 = R.wallet(), out = [];
       for (let i = 0; i < 3; i++) { const w = R.wallet(), r = B.use(x); B.wait(1.8); out.push({log: r.log, d: R.wallet() - w, visor: B.M.visorLines()}); }
       return {out, d: R.wallet() - w0};
     });

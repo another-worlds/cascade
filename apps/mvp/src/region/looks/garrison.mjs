@@ -319,7 +319,7 @@ function mess(B, r, P) {
   for (let i = 0; i < 4; i++) { const z = -33.7 + i * 1.1; B.steam([-31.55, 1.01, z], {h: 0.42, r: 0.3, n: 7, k: 0.07}); B.box('steel', [-31.8, 0.94, z - 0.4], [-31.3, 1.0, z + 0.4], {cut: 0.01}); B.box([['orange', {tint: 0.6}], ['leaf', {tint: 1.6}], ['wood', {tint: 1.2}], ['blanket', {tint: 1}]][i], [-31.76, 0.99, z - 0.36], [-31.34, 1.012, z + 0.36], {cut: 0.02}); }
   B.box('steel', [-31.95, 1.62, -34.4], [-31.4, 1.66, -29.4], {cut: 0.006, grid: 0.5}); B.lamp('warm', [-31.7, 1.605, -34.2], [-31.6, 1.618, -29.6], {power: 40, cut: 0}); facing(B, [-32, 1.66, -31.9], -90, () => clutter(B, 4.8, 0, 0.4, {seed: 9, kinds: ['tin', 'jar', 'box'], fill: 0.85}));
   B.label('menu', [-31.988, 2.55, -31.9], [1, 0, 0], 2.6, 1.0, {draw: menu, rough: 0.8});
-  for (const [x, z, s] of [[-15.2, -25.6, 2], [-31.4, -25.6, 6]]) plant(B, [x, FLOOR, z], {h: 0.9, n: 16, r: 0.16, seed: s, pot: 'white'});
+  for (const [x, z, s] of [[-15.2, -25.6, 2], [-30.5, -25.45, 6]]) plant(B, [x, FLOOR, z], {h: 0.9, n: 16, r: 0.16, seed: s, pot: 'white'});
   for (const [x, z] of [[-27.4, -31.05], [-26.5, -31.4], [-20.6, -31.0], [-19.5, -27.3], [-27.2, -27.2]]) mug(B, [x, 0.76, z], x > -21 ? ['orange', {}] : 'white', x * 40);
   // What stands on the tables: bread in a basket, salt, a tray that somebody left, a game of chess.
   for (const [x, z] of [[-27, -31.2], [-20.1, -27.4]]) { B.lathe(['wood', {tint: 1.3}], [x, 0.76, z], [[0.001, 0.008], [0.1, 0.008], [0.14, 0.07], [0.15, 0.07], [0.11, 0]], {n: 18, two: true}); for (let i = 0; i < 4; i++) B.cushion(['wood', {color: [.42, .25, .11]}], [x - 0.05 + (i % 2) * 0.09, 0.81 + (i > 1 ? 0.035 : 0), z - 0.03 + (i % 3) * 0.035], [0.12, 0.055, 0.07], i * 50, {p: 2.4, py: 2.4, n: 12, rows: 5}); }

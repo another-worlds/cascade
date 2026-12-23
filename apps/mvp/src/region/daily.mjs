@@ -583,8 +583,8 @@ export function createDaily(R) {
       {id: 'touch_canteen', label: 'Быт: чай, плита, холодильник в столовой «Перевала»', group: 'district', scenario: 'touch', stage: 'canteen', at: () => stand('hub', 'hub_canteen_tea', 1.15)},
       {id: 'touch_fire', label: 'Быт: у «Колеса» горит машина, огнетушитель на стене', group: 'district', scenario: 'touch', stage: 'fire', at: () => stand('garage', 'garage_fire', 1.2)},
       {id: 'touch_wash', label: 'Быт: душ и умывальник на «Перевале»', group: 'district', scenario: 'touch', stage: 'wash', at: () => stand('hub', 'hub_lockers_shower', 1.5)},
-      {id: 'touch_dice', label: 'Быт: кости с Фином в лагере', group: 'district', at: () => stand('camp', 'camp_mess_dice', 1.0)},
-      {id: 'touch_note', label: 'Быт: записка и герань в питомнике', group: 'district', at: () => stand('farm', 'farm_nursery_note', 1.1)},
+      {id: 'touch_dice', label: 'Быт: кости с Фином в лагере', group: 'district', at: () => stand('camp', 'camp_mess_dice', 1.4)},
+      {id: 'touch_note', label: 'Быт: записка и герань в питомнике', group: 'district', at: () => stand('farm', 'farm_nursery_note', 0.75)},
       {id: 'touch_dark', label: 'Быт: столовая с погашенным светом', group: 'district', at: () => stand('hub', 'hub_canteen_switch_1', 0.9), after: () => { R.refresh(); R.act('use_switch', {place: 'hub', spot: 'hub_canteen_switch_1'}, null, 2.6, {quiet: true}); }},
     ],
     press(code) {

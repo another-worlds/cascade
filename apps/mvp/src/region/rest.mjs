@@ -44,7 +44,7 @@ export function createRest(R) {
   }
   /** Can the feet be put at `p` by who rises from `spot`: room for a body, a floor, nobody there, no wall between (`h` — over the seat or the bed). */
   function fits(f, spot, p, h) {
-    if (solid(f, p[0], p[2], BODY.radius - 0.01, p[1] + BODY.step, p[1] + BODY.height - 0.02) || someone(f.toSys(p), 0.5)) return false;
+    if (solid(f, p[0], p[2], BODY.radius + 0.002, p[1] + BODY.step, p[1] + BODY.height - 0.02) || someone(f.toSys(p), 0.5)) return false;
     const y = surfaceBelow(f, [p[0], p[1] + 0.3, p[2]], 0.1, 0.9);
     if (y == null || Math.abs(y - p[1]) > 0.3) return false;
     for (let i = 1; i < 8; i++) { const k = i / 8; if (solid(f, spot.pos[0] + (p[0] - spot.pos[0]) * k, spot.pos[2] + (p[2] - spot.pos[2]) * k, 0.06, spot.pos[1] + h, spot.pos[1] + h + 0.25)) return false; }
