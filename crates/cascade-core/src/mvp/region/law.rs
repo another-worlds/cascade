@@ -540,6 +540,20 @@ impl World {
         }
     }
 
+    /// The prison's own guards have the player again: nobody else looks for
+    /// them (a chase that ends in the yard, a hand on the shoulder).
+    pub(crate) fn law_back(&mut self) {
+        if self.region.law.status == "prison" {
+            return;
+        }
+        self.region.law.status = "prison".into();
+        self.region.law.deeds.clear();
+        if self.region.law.patrol.busy() {
+            self.law_stand_down();
+        }
+        self.fact("law_back", json!({}));
+    }
+
     /// The prison let the player go (`served`) or lost them (`escaped`).
     pub(crate) fn law_release(&mut self, how: &str) {
         let l = &mut self.region.law;

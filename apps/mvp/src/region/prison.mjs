@@ -146,7 +146,10 @@ export function createPrison(R) {
     if (a.hold === 'screw') {
       const i = (s.screws ?? []).findIndex((k) => k < 1), n = s.screws?.length ?? 3, k = i < 0 ? s.grate.k : s.screws[i];
       const what = i < 0 ? 'E держать — снять решётку' : `E держать — винт ${i + 1} из ${n}`;
+      // Once somebody has tried it, the guard looks into the showers as the pump falls silent.
+      if (s.peek?.now) return ['Отойдите от решётки', 'караульный смотрит в душевую'];
       if (!s.pump?.loud) return [what, `тихо, услышат: насос заревёт через ${Math.ceil(s.pump?.left_s ?? 0)} с`];
+      if (s.peek && s.pump.left_s < 5) return [what, `${bar(k)}  караульный заглянет через ${Math.ceil(s.pump.left_s)} с: отойдите`];
       return [what, `${bar(k)}  насос ревёт ещё ${Math.ceil(s.pump.left_s)} с`];
     }
     if (a.hold === 'lever') return ['E держать — выпустить воздух', s.lever?.k > 0.01 ? bar(s.lever.k) : 'за дверью не дышат: проверьте баллон'];
@@ -261,6 +264,7 @@ export function createPrison(R) {
     merit: (d) => { R.sfx('merit', {gain: 0.6}); R.toast(`Срок −${mmss(d.seconds)}`, `осталось ${mmss(d.left_s)}`, 3); },
     prison_alarm: (d) => { R.sfx('siren', {gain: 0.5}); R.toast('Тревога', d.why ?? '', 4); },
     prison_caught: () => { R.sfx('caught', {gain: 0.9}); lamp.set(false, true); },
+    prison_strays: () => R.sfx('caught', {gain: 0.6}),
     prison_served: () => R.toast('Срок вышел', 'вещи в приёмной, двери открыты', 6),
     prison_free: (d) => { if (d.how === 'served') R.toast('Свобода', 'вездеход за воротами', 6); else R.toast('Вы за стеной', `воздуха на ${mmss(R.st.person?.air_s ?? 0)}`, 5); },
     prison_away: () => R.toast('Оторвались', 'схрон отмечен на карте', 6),

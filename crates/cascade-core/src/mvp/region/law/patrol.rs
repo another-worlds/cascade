@@ -1112,6 +1112,8 @@ impl World {
             self.story_done("law_wanted");
         }
         self.story_done("law_arrest");
+        // Taken a second time: the story is on the road to «Тишина» again.
+        self.prison_again();
         if let Some(o) = self.region.law.patrol.officer.as_mut() {
             o.act = "lead".into();
         }

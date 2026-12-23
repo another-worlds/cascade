@@ -1,5 +1,5 @@
 // What the hands work on the way out of «Тишина», and what moves there: the
-// grate with its three screws, the pump and its clock on the wall, the lever
+// grate with its screws, the pump and its clock on the wall, the lever
 // of the old airlock, the convicts' air machine, the old fugitive's slate,
 // the searchlight on the tower, the red lamps of the alarm, the suit in the
 // stash. Everything shown here is read from region_state().prison.
@@ -48,8 +48,8 @@ export function createWorks(R) {
       for (let i = 0; i < 7; i++) { const z = -0.32 + i * 0.1067; k.cyl([0.004, 0.06, z], [0.004, 1.24, z], 0.011, 0.011, 8); }
     }, leaf);
     void p;
-    // The screws: their heads come out as they turn.
-    W.screws = [[1.245, -0.405], [1.245, 0.405], [0.055, 0.405]].map(([y, z], i) => {
+    // The screws: their heads come out as they turn. The fourth is put in once somebody has tried the grate.
+    W.screws = [[1.245, -0.405], [1.245, 0.405], [0.055, 0.405], [0.055, -0.405]].map(([y, z], i) => {
       const s = piece(`screw_${i}`, [0.035, y, z], (q, yy, zz, a, b, c, out) => wash(x + q, L + yy, zm + zz, a, b, c, out), (k) => {
         k.set({c: 0xcfd6db, r: 0.28, m: 0.8}).cyl([-0.05, 0, 0], [0, 0, 0], 0.011, 0.011, 10); k.cyl([0, 0, 0], [0.016, 0, 0], 0.03, 0.027, 14);
         k.set({c: 0x1a1d21, r: 0.7}).box([0.0162, -0.005, -0.022], [0.0172, 0.005, 0.022], {faces: 'NSEWTB'}); k.box([0.0162, -0.022, -0.005], [0.0172, 0.022, 0.005], {faces: 'NSEWTB'});
@@ -222,9 +222,9 @@ void main() {
     W.pumpLamp.material.color.setRGB(0.18 + 1.4 * on, 0.09 + 0.7 * on, 0.02 + 0.12 * on);
     W.pumpLight.intensity = on * 5;
     // The grate and its screws.
-    S.screws?.forEach((k, i) => {
-      const o = W.screws[i];
-      if (!o) return;
+    W.screws.forEach((o, i) => {
+      const k = S.screws?.[i];
+      if (k === undefined) { o.visible = false; return; }
       o.v = (o.v ?? k) + (k - (o.v ?? k)) * slow;
       o.position.x = 0.035 + 0.05 * Math.min(1, o.v); o.rotation.x = o.v * 5 * TAU; o.visible = o.v < 0.985;
     });

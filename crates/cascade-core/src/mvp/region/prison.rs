@@ -11,6 +11,7 @@
 //! caught walks back. Outside begins the chase ([`chase`]).
 mod chase;
 mod guards;
+mod next;
 
 use super::super::World;
 use super::super::economy::Res;
@@ -49,6 +50,7 @@ struct Cfg {
     air_s: f64,
     pump: PumpCfg,
     grate: GrateCfg,
+    peek: PeekCfg,
     lever: HoldCfg,
     mend: HoldCfg,
     kiosk: Vec<Ware>,
@@ -92,6 +94,20 @@ struct HoldCfg {
     hold_s: f64,
     merit_s: i64,
     every_s: f64,
+}
+
+/// The guard who looks into the showers when the pump falls silent, once
+/// somebody has tried the grate.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+struct PeekCfg {
+    guard: String,
+    /// Where he stands then, the seconds he looks, his step.
+    at: V3,
+    s: f64,
+    v: f64,
+    /// Who is this near to the grate then is caught at it.
+    near_m: f64,
 }
 
 /// Something the stall sells for seconds of the sentence.
@@ -211,6 +227,8 @@ struct StashCfg {
     place: String,
     terminal: String,
     suit: String,
+    /// The box with a key of the register.
+    keys: String,
 }
 
 // ----- the state -----
@@ -290,6 +308,14 @@ pub struct Prison {
     guide: Option<usize>,
     pub hinted: bool,
     pub note: bool,
+    /// How often the player was caught on the way out or got out, and whether
+    /// they know the way: both outlive a term.
+    pub tries: u32,
+    known: bool,
+    /// Seconds that the one who is led back runs from the one who leads.
+    stray: f64,
+    /// Where the staff's card and the register's keys lie at first.
+    homes: BTreeMap<String, TLoc>,
     things_back: bool,
     /// The keycard and where it lies when nobody has it.
     card: Option<(String, TLoc)>,
@@ -374,6 +400,15 @@ impl Prison {
         }
     }
 
+    /// The grate in its frame, screwed on: once somebody tried it, with a
+    /// screw in the fourth hole too.
+    fn grate_shut(&mut self) {
+        let n = self.cfg.grate.screws + usize::from(self.tries > 0);
+        self.screws = vec![0.0; n];
+        self.off = 0.0;
+        self.grate_open = false;
+    }
+
     fn section(&self, l: V3) -> Option<&Section> {
         self.cfg
             .sections
@@ -400,6 +435,14 @@ pub fn fixed() -> Value {
     serde_json::from_str(PRISON_JSON).unwrap_or(Value::Null)
 }
 
+/// Is this room one where a convict may be (the sentence runs there)?
+fn inside(here: &str) -> bool {
+    matches!(
+        here,
+        "cell" | "corridor" | "mess" | "wash" | "gallery" | "far_lock" | "far"
+    )
+}
+
 /// Is a place-local point outside the walls of the yard?
 fn outside(p: V3) -> bool {
     let over = p[1] > -1.0 && (p[0].abs() > 52.0 || p[2] < -56.0 || p[2] > 50.0);
@@ -417,8 +460,11 @@ impl World {
             return;
         }
         let cfg = self.region.prison.cfg.clone();
-        self.prison_calm();
+        // Into the locker first: what is in the bag of an earlier term, too.
         let n = self.thing_drop_all_to(&cfg.place, &cfg.locker);
+        self.prison_calm();
+        self.prison_search();
+        self.prison_again();
         // The robe's helmet holds minutes, not an hour.
         let p = &mut self.region.person;
         p.air_max_s = cfg.air_s;
@@ -446,11 +492,12 @@ impl World {
         if let Some(i) = s.guide {
             s.guards[i].lead();
         }
+        let again = s.tries > 0;
         self.fact(
             "prison_begin",
-            json!({"sentence_s": left, "things": n, "locker": cfg.locker}),
+            json!({"sentence_s": left, "things": n, "locker": cfg.locker, "again": again}),
         );
-        self.prison_say("begin");
+        self.prison_say(if again { "begin_again" } else { "begin" });
     }
 
     /// Work in the prison takes seconds off the sentence.
@@ -495,13 +542,6 @@ impl World {
         self.prison_keeps().filter(|_| there)
     }
 
-    /// The bed a prisoner wakes in after a death: (place, spot).
-    pub(crate) fn prison_wake(&self) -> Option<(String, String)> {
-        let c = &self.region.prison.cfg;
-        self.prison_holds()
-            .then(|| (c.place.clone(), c.bed.clone()))
-    }
-
     // ----- small helpers -----
 
     fn prison_say(&mut self, key: &str) {
@@ -533,9 +573,7 @@ impl World {
         for g in s.guards.iter_mut() {
             g.reset(health);
         }
-        s.screws = vec![0.0; s.cfg.grate.screws];
-        s.off = 0.0;
-        s.grate_open = false;
+        s.grate_shut();
         s.lever = 0.0;
         s.lock_open = false;
         s.mend = 0.0;
@@ -545,8 +583,8 @@ impl World {
         s.guide = None;
         s.motor = None;
         s.hack = None;
-        s.hinted = false;
-        s.note = false;
+        s.hinted = s.known;
+        s.stray = 0.0;
         s.said.clear();
         s.phase = Phase::None;
     }
@@ -555,7 +593,9 @@ impl World {
     /// term ends without a word, the own things and the own air are back.
     /// Else the next look of the guards would call it an escape.
     pub(crate) fn prison_forget(&mut self) {
-        if self.region.prison.phase == Phase::None {
+        let s = &mut self.region.prison;
+        (s.tries, s.known, s.note) = (0, false, false);
+        if s.phase == Phase::None {
             return;
         }
         self.prison_calm();
@@ -625,6 +665,7 @@ impl World {
                 .find(|t| t.kind == "keycard" && matches!(t.loc, TLoc::World { .. }))
                 .map(|t| (t.id.clone(), t.loc.clone()));
             self.region.prison.card = card;
+            self.prison_homes();
         }
         if far < 420.0 {
             let watch = !out && sec.is_some_and(|x| x.1);
@@ -638,7 +679,7 @@ impl World {
                 self.prison_alarm("ушёл из-под конвоя");
                 self.prison_out();
             }
-            Phase::Intake | Phase::Escort => self.prison_led(&here, feet),
+            Phase::Intake | Phase::Escort => self.prison_led(dt, &here, feet),
             Phase::Held => self.prison_serve(dt, &here, out),
             Phase::Served => {
                 if out || matches!(here.as_str(), "yard" | "gatehouse") {
@@ -669,17 +710,25 @@ impl World {
 
     /// On the way to the cell with a guard ahead: it ends at the cell's own
     /// door, or where the one led went to work without the guard.
-    fn prison_led(&mut self, here: &str, feet: V3) {
-        let cell = self.region.prison.cfg.nodes.get("corr_w");
-        let door = cell.is_some_and(|c| (c[0] - feet[0]).hypot(c[2] - feet[2]) < 4.0);
-        if !(door || matches!(here, "cell" | "mess" | "wash" | "gallery")) {
+    fn prison_led(&mut self, dt: f64, here: &str, feet: V3) {
+        if self.prison_strays(dt, feet) {
             return;
         }
+        let cell = self.region.prison.cfg.nodes.get("corr_w");
+        let door = cell.is_some_and(|c| (c[0] - feet[0]).hypot(c[2] - feet[2]) < 4.0);
         let first = self.region.prison.phase == Phase::Intake;
+        // Who is caught in the showers is led out of them.
+        if !(door || matches!(here, "cell" | "mess" | "gallery") || (first && here == "wash")) {
+            return;
+        }
         self.region.prison.phase = Phase::Held;
         self.fact("prison_cell", json!({"first": first}));
         if first {
-            self.prison_say("rules");
+            let again = self.region.prison.tries > 0;
+            self.prison_say(if again { "rules_again" } else { "rules" });
+        } else if self.region.prison.caught == 1 {
+            // What is different now is told once, by the one who made it so.
+            self.prison_say("back");
         }
         self.story_done("law_cell");
     }
@@ -692,10 +741,7 @@ impl World {
         }
         let cfg = self.region.prison.cfg.clone();
         let t = self.t;
-        let inside = matches!(
-            here,
-            "cell" | "corridor" | "mess" | "wash" | "gallery" | "far_lock" | "far"
-        );
+        let inside = inside(here);
         let s = &mut self.region.prison;
         if inside {
             s.left_s = (s.left_s - dt).max(0.0);
@@ -831,6 +877,9 @@ impl World {
             ];
         }
         if !slipped {
+            let s = &mut self.region.prison;
+            s.tries += 1;
+            s.known = true;
             self.story_done("law_out");
         }
         self.prison_say("out");
@@ -947,6 +996,7 @@ impl World {
         let k = s.off;
         if k >= 1.0 {
             s.grate_open = true;
+            s.known = true;
             self.fact("grate_open", json!({}));
             self.story_done("law_grate");
         }
@@ -983,6 +1033,7 @@ impl World {
                 return Err("ему нужна вода или кусок руды".into());
             }
             self.region.prison.hinted = true;
+            self.region.prison.known = true;
             self.message(&who, &t.give, "prison");
             return Ok(json!({"who": who, "text": t.give, "hint": true}));
         }
@@ -1141,7 +1192,7 @@ impl World {
             "card": card, "hinted": s.hinted, "note": s.note, "things_back": s.things_back,
             "chase": self.chase_json(), "hack": self.hack_json(), "records": records, "erased": s.erased,
             "robe": self.prison_holds() || (s.on && p.air_max_s <= s.cfg.air_s + 1.0),
-            "last": s.last,
+            "last": s.last, "next": self.next_json(), "tries": s.tries, "peek": self.peek_json(),
         })
     }
 
@@ -1152,6 +1203,7 @@ impl World {
             return None;
         }
         self.fleet_player_out();
+        self.prison_forget();
         self.prison_calm();
         for i in 0..self.region.fleet.cars.len() {
             if self.region.fleet.cars[i].owner == "prison" {
@@ -1194,6 +1246,7 @@ impl World {
             let s = &mut self.region.prison;
             s.here = "tunnel".into();
             s.hinted = true;
+            s.known = true;
             s.screws = vec![1.0; s.cfg.grate.screws];
             s.off = 1.0;
             s.grate_open = true;
@@ -1211,6 +1264,7 @@ impl World {
         match stage {
             "grate" => {
                 self.region.prison.hinted = true;
+                self.region.prison.known = true;
                 Ok(json!({"place": "prison", "spot": "prison_grate"}))
             }
             "chase" => {
