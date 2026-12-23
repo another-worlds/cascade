@@ -1,8 +1,8 @@
 // Pictures of the scene's shapes without a browser: the built page runs in
 // Node (node-page.mjs) and a small software renderer draws what its camera
-// sees, flat colours in a plain light. No textures, shadows or screens; it
-// shows whether things stand where they should, meet and fit. For the look
-// itself take pic.mjs.
+// sees, flat colours in a plain light, the places in the light baked into
+// them. No textures, shadows or screens; it shows whether things stand where
+// they should, meet and fit. For the look itself take pic.mjs.
 //
 // Usage: node tools/node-shot.mjs BUILD_DIR OUT.png [--jump=ID] [--eval=JS] [--w=1280 --h=720]
 //        node tools/node-shot.mjs BUILD_DIR OUT_DIR --plan=FILE.json   (the plan of pic.mjs)
@@ -31,6 +31,7 @@ function png(rgb, w, h) {
 // ---------- the renderer ----------
 
 const LIGHT = [0.36, 0.78, 0.51], NEAR = 0.05; // the lamp goes with the eyes
+const LOOKS = JSON.parse(await readFile(new URL('../models/looks_light.json', import.meta.url), 'utf8')).range;
 /** Draw the meshes of `scene` as `camera` sees them. */
 function draw(scene, camera) {
   const rgb = new Uint8Array(W * H * 3), depth = new Float32Array(W * H).fill(Infinity);
@@ -77,6 +78,8 @@ function draw(scene, camera) {
       const mat = mats[gr.materialIndex] ?? mats[0]; if (!mat || mat.visible === false || mat.isShaderMaterial) continue;
       if (mat.transparent && (mat.opacity ?? 1) < 0.08) continue;
       const base = mat.color ?? {r: 0.7, g: 0.7, b: 0.7}, glow = mat.emissive && mat.emissiveIntensity ? mat.emissive : null, blend = mat.transparent && (mat.opacity ?? 1) < 0.75, back = mat.side === 2;
+      // The places' own paints (region/look.mjs, region/looks/material.mjs): the root of the colour and of the baked light in the vertex.
+      const pc = geo.attributes.aCol, pl = pc && geo.attributes.aLit, range = geo.attributes.aMat ? 4 : LOOKS, sq = (A, g, a, b, d) => ((A[g](a) + A[g](b) + A[g](d)) / 3) ** 2;
       const vc = mat.vertexColors && col, tn = geo.attributes.tint; // net/crates.mjs: how much of the instance's colour a face takes
       for (let t = gr.start; t + 2 < gr.start + Math.min(gr.count, n - gr.start); t += 3) {
         const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, d = idx ? idx.getX(t + 2) : t + 2;
@@ -93,6 +96,7 @@ function draw(scene, camera) {
         }
         if (m < 3) continue;
         let R = base.r, G = base.g, B = base.b;
+        if (pl) { const l = (g) => 0.3 + 1.5 * range * sq(pl, g, a, b, d); R = sq(pc, 'getX', a, b, d) * l('getX'); G = sq(pc, 'getY', a, b, d) * l('getY'); B = sq(pc, 'getZ', a, b, d) * l('getZ'); }
         if (vc) { R *= col.getX(a); G *= col.getY(a); B *= col.getZ(a); }
         if (tint) { const k = tn ? tn.getX(a) : 1; R *= 1 + (tint[0] - 1) * k; G *= 1 + (tint[1] - 1) * k; B *= 1 + (tint[2] - 1) * k; }
         if (glow) { const e = Math.min(1, mat.emissiveIntensity); R += glow.r * e; G += glow.g * e; B += glow.b * e; }

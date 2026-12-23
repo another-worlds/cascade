@@ -321,7 +321,9 @@ export function domeAt(l, x, y) {
  * A lump with its crack and the cracks that open: one mesh. The last part of
  * the index is the open cracks, in their order: `base` is where they begin.
  */
-export function lumpGeometry(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
+export const lumpGeometry = (l, good) => whole(lumpSteps(l, good));
+/** The same in steps. */
+export function* lumpSteps(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
   const o = stoneOf(good), K = new Skin(), rnd = rng(l.seed + 21), soft = clamp(0.5 - l.res * 4.2, 0, 1), ice = o.pat === PAT.ice;
   const ore = new THREE.Color(o.c), hi = new THREE.Color(o.hi), sc = new THREE.Color(o.soft), rock = new THREE.Color(0x8b867e);
   Object.assign(K.P, {lit: w.lit, room: w.room, pat: o.pat, lamp: 1});
@@ -334,8 +336,10 @@ export function lumpGeometry(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
       K.poly(p.pts, p.n, f.t, f.b, 4.2, [rnd() * 9, rnd() * 9], (q) => clamp(0.35 + (q[2] - SOLE + 0.02) / 0.13, 0.35, 1));
     }
   }
-  if (good === 'crystal') prisms(K, l, rnd);
+  yield;
+  if (good === 'crystal') yield* prisms(K, l, rnd);
   const {seam, open} = crackLines(l);
+  yield;
   Object.assign(K.P, {pat: PAT.none, r: 0.5, m: 0, lamp: 1});
   K.P.c.setRGB(0.006, 0.007, 0.009); K.P.lit = [0, 0, 0, 1];
   ribbon(K, l, seam, 0.0025, 1.9);
@@ -345,7 +349,8 @@ export function lumpGeometry(l, good, w = {lit: [0.3, 0.3, 0.3, 1], room: 0}) {
   ribbon(K, l, seam, 0.0045, 1);
   K.P.c.setRGB(0.006, 0.007, 0.009); K.P.lit = [0, 0, 0, 1];
   const base = K.idx.length;
-  ribbon(K, l, open, 0.0035, 1);
+  for (let i = 0; i < open.length; i += 4) { yield; ribbon(K, l, open.slice(i, i + 4), 0.0035, 1); }
+  yield;
   const g = K.geometry(); g.userData.base = base;
   g.setDrawRange(0, base);
   return g;
@@ -360,13 +365,14 @@ function prism(K, at, ax, h, r) {
   for (const f of facets(P, 0.4)) { if (f.skip) continue; K.poly(f.pts.map((q) => [q[0] + at[0], q[1] + at[1], q[2] + at[2]]), f.n, f.t, f.b, 1, [0, 0], (q) => clamp(0.35 + (q[2] - at[2]) * 6, 0.35, 1)); }
 }
 /** Six-sided crystals out of the root. */
-function prisms(K, l, rnd) {
+function* prisms(K, l, rnd) {
   const c = new THREE.Color();
   for (let i = 0; i < 13; i++) {
     const a = i * 2.4, d = l.r * 0.8 * Math.sqrt((i + 0.15) / 13), x = Math.cos(a) * d, y = Math.sin(a) * d, z = domeAt(l, x, y) - 0.02, h = 0.07 + rnd() * 0.13, r = 0.013 + rnd() * 0.017;
     const ax = unit3([Math.cos(a) * d / l.r + (rnd() - 0.5) * 0.3, Math.sin(a) * d / l.r + (rnd() - 0.5) * 0.3, 1]);
     c.set(rnd() < 0.3 ? 0xd2b0ff : 0x9a5cf0); K.P.c.copy(c).multiplyScalar(0.8); K.P.pat = PAT.none; K.P.r = 0.08; K.P.m = 0; K.P.lit = glow(c);
     prism(K, [x, y, z], ax, h, r);
+    if (i % 3 === 2) yield;
   }
 }
 
