@@ -26,6 +26,7 @@ import {createCockpit} from './cockpit/index.mjs';
 import {createStart} from './start.mjs';
 import {loadModels} from './models.mjs';
 import {loadKits} from './kit.mjs';
+import {loadCases} from './cases.mjs';
 import {loadPeople} from './people.mjs';
 import {loadVehicles} from './region/vehicle-models.mjs';
 import {loadLooks} from './region/look2.mjs';
@@ -84,7 +85,7 @@ const far = (k, words) => { if (start.open) start.progress(k, words); else statu
 /** Between two parts of the world the page answers and paints. Without words: inside a part. */
 const pause = FIXED ? null : async (words) => { if (words) { made++; performance.mark(`start:part ${words}`); far(0.04 + 0.7 * made / PARTS, `Мир просыпается: ${words}`); } await breathe(); };
 far(0.01, 'Мир просыпается: модели');
-await Promise.all([loadModels(), loadKits(), loadPeople(), loadVehicles(), loadLooks()]);
+await Promise.all([loadModels(), loadKits(), loadCases(), loadPeople(), loadVehicles(), loadLooks()]);
 performance.mark('start:models');
 
 // ---- settings (kept between visits)

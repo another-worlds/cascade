@@ -351,8 +351,8 @@ export class Place {
     this.solid('charger', ...foot(x, z, yaw, 0.6, 0.6, y, y + 1.7), {id: `${id}_post`, style: 'charger', yaw});
     return this.spot('charge', id, [x + f[0] * 0.34, y + 1.15, z + f[1] * 0.34], {yaw, ...extra});
   }
-  /** Crates 1.2 m on a grid from (x, z): n × m, up to `up` high. goods: the kinds by colour. */
-  crates(id, x, z, n, m, up, goods, {y = 0, gap = 0.12, size = 1.2, seed = 7} = {}) {
+  /** Containers of 1.16 m on a grid from (x, z): n × m, up to `up` high (drawn by src/region/net/piles.mjs, STEP one over the other). goods: the kinds. */
+  crates(id, x, z, n, m, up, goods, {y = 0, gap = 0.16, size = 1.16, seed = 7} = {}) {
     const R = rng(seed * 977 + Math.round(x * 13 + z * 7)), st = size + gap;
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
       const k = Math.max(1, Math.round(up * (0.45 + R() * 0.75)));

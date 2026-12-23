@@ -432,7 +432,7 @@ export function createVehicles(R) {
   const manned = new Set();
 
   // The goods that a truck of the network carries are no things of the player's: all of them in a few draws (net/crates.mjs).
-  const crates = containers(data.goods, 72, 'truck-loads');
+  const crates = containers(data.goods, 72, 'truck-loads', {shaded: true});
   view.scene.add(crates.group);
   const M4 = new THREE.Matrix4(), One = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3();
   function drawLoads(eye) {
@@ -442,7 +442,7 @@ export function createVehicles(R) {
       if (!c || !s.load?.some(Boolean) || has(c, FLAG.hidden) || c.d > 1500 || (s.kind === 'truck' && s.livery === 'water')) continue;
       s.load.forEach((good, i) => {
         if (!good || s.cells?.[i]) return;
-        crates.add(M4.compose(Pv.set(...sub(toSys(c, c.def.cells[i]), eye)), tq(c.q), One), good, c.d > FAR);
+        crates.add(M4.compose(Pv.set(...sub(toSys(c, c.def.cells[i]), eye)), tq(c.q), One), good, c.d > FAR, c.d <= FAR, c.d < 45);
       });
     }
     crates.end();

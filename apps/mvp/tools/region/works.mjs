@@ -2,7 +2,10 @@
 // the machine hall; the fitters' room with the big bench and the test stand,
 // a firing lane behind it; the crew's room; three bays in front. The road to
 // the camp leaves north-west past the hall.
+import {readFileSync} from 'node:fs';
 import {Place} from './kit.mjs';
+
+const TARGETS = JSON.parse(readFileSync(new URL('../../../../crates/cascade-core/data/mvp-forge.json', import.meta.url), 'utf8')).targets;
 
 export function build() {
   const G = 69.3;
@@ -90,6 +93,14 @@ export function build() {
   P.solid('canopy', [-20.4, 3.4, -77.4], [-8.2, 3.75, -64.6], {id: 'lane_roof', style: 'canopy'});
   for (const [x, z] of [[-19.9, -76.9], [-19.9, -65.1], [-8.7, -76.9], [-8.7, -65.1]]) P.solid('column', [x - 0.16, 0, z - 0.16], [x + 0.16, 3.4, z + 0.16], {id: `lane_c_${x}_${z}`, style: 'column', of: 'lane_roof'});
   P.solid('rock', [142.5, -0.4, -78], [147, 4.4, -64], {id: 'lane_bank', style: 'rock', seed: 41});
+  // The boards and the open lane's readout (drawn by forge/targets.mjs) stop a
+  // body. Their boxes begin behind the paper: a bolt meets the target first.
+  for (const {id, c: [x, y, z], r} of TARGETS) {
+    if (id === 'm28') continue; // it hangs on the end wall
+    const b = r * 1.09 + 0.045, out = id[0] === 'l';
+    P.solid('body', [x + 0.004, out ? -0.15 : y - b, z - b], [x + (out ? 0.15 : 0.05), out ? y + b + 0.12 : Math.min(y + b, 3), z + b], {id: `board_${id}`, style: 'none', hidden: true});
+  }
+  P.solid('body', [-9.25, 1, -72.3], [-8.6, 1.6, -71.62], {id: 'lane_readout', style: 'none', hidden: true});
   P.sign('СТРЕЛЬБИЩЕ  50 · 100 · 150 м', [37.2, 3.62, -65.2], 'N', 5.4, 0.5);
 
   // ----- the crew's room

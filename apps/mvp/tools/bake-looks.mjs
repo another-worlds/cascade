@@ -293,6 +293,7 @@ async function bakePlace(id, job = null) {
   });
   const res = {};
   for (const p of parts) {
+    if (p.ghost) continue; // it only shades the rest
     const n = p.pos.length / 3, by = new Uint8Array(n * 3);
     for (let i = 0; i < n * 3; i++) by[i] = Math.max(0, Math.min(255, Math.round(Math.sqrt(lit[p.v0 * 3 + i] / RANGE) * 255)));
     res[p.name] = {hash: hashOf(p), bytes: by};
@@ -310,7 +311,7 @@ if (isMainThread) {
 const was = existsSync(HEAD) ? JSON.parse(readFileSync(HEAD, 'utf8')) : {places: {}}, bytes = existsSync(BIN) ? readFileSync(BIN) : Buffer.alloc(0);
 if (arg('check', false)) {
   let bad = 0;
-  for (const id of Object.keys(LOOKS)) for (const p of dressed(id, PLACES[id]).parts.values()) if (p.pos.length && was.places[id]?.parts[p.name]?.[0] !== hashOf(p)) { console.log(`${id}: the light of «${p.name}» is out of date`); bad++; }
+  for (const id of Object.keys(LOOKS)) for (const p of dressed(id, PLACES[id]).parts.values()) if (p.pos.length && !p.ghost && was.places[id]?.parts[p.name]?.[0] !== hashOf(p)) { console.log(`${id}: the light of «${p.name}» is out of date`); bad++; }
   console.log(bad ? 'run node apps/mvp/tools/bake-looks.mjs' : 'the light of the places is up to date');
   process.exit(bad ? 1 : 0);
 }

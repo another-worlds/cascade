@@ -3,6 +3,7 @@
 // place (Look, pieces.mjs), the entry and the kit; the light of the room the
 // thing stands in is already set.
 import * as THREE from 'three';
+import {isPile} from './net/pile.mjs';
 import {register, PAT, GOOD, GOOD_RU, YARD_Y, Kit, placeMaterial, lerp, rng, mix, hash, hexOf} from './pieces.mjs';
 
 const RAD = Math.PI / 180;
@@ -89,7 +90,13 @@ const styles = {
     const T = B.T, y = s.max[1], a = s.min, b = s.max;
     K.set({c: 0xa9b1b8, r: 0.3, m: 0.75, p: PAT.brushed}).box([a[0], y - 0.05, a[2]], [b[0], y, b[2]], {bevel: 0.012, faces: 'NSEWTB', step: 0.8}); K.box([a[0] + 0.06, a[1] + 0.22, a[2] + 0.06], [b[0] - 0.06, a[1] + 0.25, b[2] - 0.06], {faces: 'NSEWTB'});
     K.set({c: T.trim, r: 0.5, m: 0.4}); for (const x of [a[0] + 0.06, b[0] - 0.06]) for (const z of [a[2] + 0.06, b[2] - 0.06]) K.box([x - 0.03, a[1], z - 0.03], [x + 0.03, y - 0.05, z + 0.03]);
-    K.set({c: T.accent, r: 0.5}).box([a[0] + 0.12, a[1] + 0.25, a[2] + 0.12], [a[0] + 0.12 + Math.min(0.5, (b[0] - a[0]) * 0.3), a[1] + 0.5, b[2] - 0.12], {bevel: 0.015});
+    // Totes on the lower shelf: a rim, a grip and a label at each end.
+    const room = b[0] - a[0] - 0.3, deep = Math.min(0.56, b[2] - a[2] - 0.2), z0 = (a[2] + b[2] - deep) / 2, z1 = z0 + deep, q = a[1] + 0.25;
+    for (let i = 0, n = Math.max(1, Math.min(2, Math.floor(room / 0.62))); i < n; i++) {
+      const x0 = a[0] + 0.15 + i * 0.48, x1 = x0 + Math.min(0.42, room), c = i ? T.second : T.accent;
+      K.set({c, r: 0.55}).box([x0, q, z0], [x1, q + 0.23, z1], {bevel: 0.025}); K.set({c: mix(c, 0x14181b, 0.3), r: 0.5}).box([x0 - 0.014, q + 0.215, z0 - 0.014], [x1 + 0.014, q + 0.255, z1 + 0.014], {bevel: 0.01});
+      for (const [e, z] of [[-1, z0], [1, z1]]) { K.set({c: T.dark, r: 0.8}).box([(x0 + x1) / 2 - 0.07, q + 0.145, Math.min(z, z + e * 0.004)], [(x0 + x1) / 2 + 0.07, q + 0.18, Math.max(z, z + e * 0.004)]); K.set({c: 0xe6e9ea, r: 0.7}).box([(x0 + x1) / 2 - 0.09, q + 0.045, Math.min(z, z + e * 0.004)], [(x0 + x1) / 2 + 0.09, q + 0.115, Math.max(z, z + e * 0.004)]); }
+    }
     shade(B, s, 0.3, 0.35);
   },
   counter(B, s, K) {
@@ -148,6 +155,7 @@ const styles = {
     shade(B, s);
   },
   crate(B, s, K) {
+    if (isPile(s)) return shade(B, s, 0.4, 0.55); // the containers themselves: net/piles.mjs
     const n = s.n ?? 1, h = (s.max[1] - s.min[1]) / n, c = GOOD[s.good] ?? B.T.accent;
     for (let i = 0; i < n; i++) { const a = [s.min[0] + 0.01, s.min[1] + i * h + 0.01, s.min[2] + 0.01], b = [s.max[0] - 0.01, s.min[1] + (i + 1) * h - 0.015, s.max[2] - 0.01]; K.set({c, r: 0.55, m: 0.08, p: PAT.crate, q: 0}).box(a, b, {bevel: 0.022}); }
     shade(B, s, 0.4, 0.55);

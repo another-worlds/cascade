@@ -48,7 +48,7 @@ export function createTare(R) {
   const cases = new Map(); // item id → {C, k, side, cut, serial: [], ids: []}
   // Closed ones in a few draws; an open one is a copy of its own, taken from
   // the spare ones, which all exist before the first frame (ADR 0057).
-  const closed = containers(goods, 96, 'yard-loads'), spare = new Map();
+  const closed = containers(goods, 96, 'yard-loads', {shaded: true}), spare = new Map();
   view.scene.add(closed.group);
   function take(good, cut) { const l = spare.get(`${good}|${cut}`); return l?.pop() ?? openCase(goods, good, cut); }
   function store0(C) { const k = `${C.good}|${C.cut}`; C.group.visible = false; if (!spare.has(k)) spare.set(k, []); spare.get(k).push(C); }
@@ -468,6 +468,13 @@ export function createTare(R) {
   const quiet = () => { if (g.t - said < 2.5 && g.t >= said) return true; said = g.t; return false; };
   const nameOf = (id) => cap(goods[list()[id]?.good ?? items().find((x) => x.id === id)?.good]?.short ?? 'Груз');
   const hum = {p: null, d: 1e9};
+  /** Does it stand on a floor, a bed: one that hangs in a beam or stands on another container shades nothing under it. */
+  const stands = (it, p, d) => {
+    if (d > 45 || !['place', 'car'].includes(it.loc?.at)) return false;
+    const up = game.frameUp(g.frame);
+    for (const o of items()) if (o.id !== it.id && o.loc?.at === 'place' && it.loc.at === 'place') { const v = sub(p, o.loc.pos), h = v[0] * up[0] + v[1] * up[1] + v[2] * up[2]; if (h > 0.9 && h < 1.4 && Math.hypot(...v.map((x, i) => x - up[i] * h)) < 1.1) return false; }
+    return true;
+  };
   const look = (h) => { const q = h; return {place: 'hub', x: q[0], z: q[1], look: [q[0], q[2] ?? 0.7, -6.4]}; };
   return {
     D, note, title, words, care, cargo, list, temp, cases, panels, closed, neck, pour, gunLow,
@@ -479,7 +486,7 @@ export function createTare(R) {
       if (d > 3000) return;
       M4.compose(Pv.set(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]), Qv.set(q[1], q[2], q[3], q[0]), One);
       const C = cases.get(it.id)?.C, s = d < 9 && list()[it.id];
-      if (C && d < FAR) { C.group.position.copy(Pv); C.group.quaternion.copy(Qv); C.group.visible = true; } else closed.add(M4, it.good, d > FAR);
+      if (C && d < FAR) { C.group.position.copy(Pv); C.group.quaternion.copy(Qv); C.group.visible = true; closed.stand(M4, stands(it, p, d)); } else closed.add(M4, it.good, d > FAR, d <= FAR, stands(it, p, d));
       if (s) panels.add(it.id, words(s), M4, d);
     },
     shown(dt) { closed.end(); panels.end(dt); },

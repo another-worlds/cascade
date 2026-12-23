@@ -20,6 +20,7 @@ import {createAboard} from './aboard.mjs';
 import {createLean} from './lean.mjs';
 import {createFolk} from './folk.mjs';
 import {createNet} from './net.mjs';
+import {createPiles} from './net/piles.mjs';
 import {createTare} from './tare.mjs';
 import {createLabour} from './labour.mjs';
 import {createShift} from './shift.mjs';
@@ -140,6 +141,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.aboard = createAboard(R);
   R.folk = createFolk(R);
   R.net = createNet(R);
+  R.piles = createPiles(R);
   await part('tare', 'Контейнеры', createTare);
   await part('labour', 'Забои и печи', createLabour);
   await part('shift', 'Сортировка', createShift);
@@ -152,7 +154,7 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.story = createStory(R);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.arms, R.forge, R.shift, R.labour, R.rest, R.seats, R.vending, R.hands, R.daily, R.aboard, R.net, R.tare, R.lean, R.story, R.roads, R.ground, R.air];
+  R.parts = [R.screens, R.vehicles, R.prison, R.law, R.squads, R.arms, R.forge, R.shift, R.labour, R.rest, R.seats, R.vending, R.hands, R.daily, R.aboard, R.net, R.piles, R.tare, R.lean, R.story, R.roads, R.ground, R.air];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS, ...HALLS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */

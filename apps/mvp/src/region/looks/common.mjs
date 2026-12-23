@@ -5,6 +5,7 @@
 // +z looks where the yaw looks (out of the wall), +x is on the right of
 // somebody who looks at the wall, y is up from the floor.
 import {rng} from './build.mjs';
+import {isPile} from '../net/pile.mjs';
 
 const RAD = Math.PI / 180;
 export const WARM = [1, .79, .54], COLD = [.82, .92, 1], AMBER = [1, .42, .08], RED = [1, .06, .03], GREEN = [.12, 1, .35], CYAN = [.25, .85, 1], HEAT = [1, .36, .09];
@@ -556,7 +557,8 @@ export function standard(B, P, {at, skip = new Set(), mast: mastO = {}, crates =
       go(s.pos, s.id, () => { const fl = base.min[1]; if (base.style === 'stool') stool(B, s.pos, {floor: fl}); else if (base.style === 'crateseat') crateSeat(B, s, fl); else if (base.style === 'chair') chair(B, s.pos, s.yaw, {floor: fl, ...chairs}); });
     }
   }
-  for (const s of P.solids) if (s.kind === 'crate') go([(s.min[0] + s.max[0]) / 2, s.min[1] + 0.5, (s.min[2] + s.max[2]) / 2], s.id, () => crate(B, s.min, s.max, {mat: crates[s.good] ?? GOODS[s.good] ?? 'teal', n: s.n ?? 1, seed: Math.round(s.min[0] * 31 + s.min[2] * 17) + 9}));
+  // Goods in piles are the network's own containers (net/piles.mjs): here they only stand in the light of the bake.
+  for (const s of P.solids) if (s.kind === 'crate') go([(s.min[0] + s.max[0]) / 2, s.min[1] + 0.5, (s.min[2] + s.max[2]) / 2], s.id, () => isPile(s) ? B.part('piles', {ghost: true}).box(crates[s.good] ?? GOODS[s.good] ?? 'teal', [s.min[0] + 0.02, s.min[1], s.min[2] + 0.02], [s.max[0] - 0.02, s.max[1], s.max[2] - 0.02], {cut: 0, grid: 0.6}) : crate(B, s.min, s.max, {mat: crates[s.good] ?? GOODS[s.good] ?? 'teal', n: s.n ?? 1, seed: Math.round(s.min[0] * 31 + s.min[2] * 17) + 9}));
   for (const t of P.terminals) go(t.pos, t.id, () => terminal(B, t, terminals[t.id] ?? terminals['*'] ?? {}));
   for (const d of P.decor) {
     if (d.kind === 'mast') { mast(B, d, mastO); }

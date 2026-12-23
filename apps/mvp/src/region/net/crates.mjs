@@ -4,22 +4,22 @@
 // white thermal container with a line of cold light, a graphite case with an
 // orange seal, an open rack of batteries, a red box of charges. All have the
 // same corner castings and the same header with a dark display, so clamps,
-// beams and beds take them alike. The same shapes on the network's trucks, on
-// belts and clamps, in the yard and in the beam: a container stays itself all
-// the way. Near ones are full, far ones plain boxes; one instanced mesh a
-// kind and a distance, the names in one texture. A container that a hand has
-// opened is drawn by itself (`openCase`): the same body with a room inside
-// and two leaves on hinges.
+// beams and beds take them alike. The shapes come from Blender (src/cases.mjs,
+// models/make_cases.py); here they get the good's colour, its name, a door
+// that opens and goods behind it. The same shapes on the network's trucks, on
+// belts and clamps, in the yard, in the piles on the floors (net/piles.mjs)
+// and in the beam: a container stays itself all the way. Near ones are full,
+// far ones plain; one instanced mesh a kind and a distance, the names in one
+// texture. A container that a hand has opened is drawn by itself (`openCase`):
+// the same body with a room inside and two leaves on hinges.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {P} from '../machine.mjs';
-import {Lean} from './lean.mjs';
+import {whole, core, leaf, far as plain, dress} from '../../cases.mjs';
 import {slimTexture} from '../slim.mjs';
 import {FONT} from '../../places.mjs';
 
-/** Half a side; the plane of a side; where the header begins; half the width between the beams. */
-export const H = 0.58, FRONT = 0.532, HEAD = 0.30, HALF = 0.48;
-const E = 0.1, DOOR = [-0.476, HEAD - 0.004]; // the frame's beam; the leaves' lower and upper edge
+/** Half a side; the plane of a side; half the width between the beams: a leaf's hinge. */
+export const H = 0.58, FRONT = 0.532, HALF = 0.48;
 /** The display in the header of every side (region/tare/panels.mjs writes on it). */
 export const PANEL = {w: 0.6, h: 0.139, y: 0.39, d: 0.5402};
 /** The name on every side. */
@@ -31,213 +31,12 @@ export const SOCKET = [0.395, 0.39, 0.54];
 /** The pull bars of the leaves: how far from the middle, how high. */
 export const PULL = {x: 0.055, y: -0.21, z: 0.55};
 
-/** Shapes of three sorts: plain paint, the good's colour, light of their own (`r` — a wall that is lit softly). */
-class Body {
-  constructor() { this.s = new Lean(); this.c = new Lean(); this.l = new Lean(); this.r = new Lean(); this.g = new Lean(); }
-  /** What comes next stands on side `q` (0 — its +z, then by quarters): x along it, y up, z out of it. */
-  on(q = 0, at = [0, 0, 0]) { const e = new THREE.Euler(0, q * Math.PI / 2, 0), p = new THREE.Vector3(...at).applyEuler(e).toArray(); for (const x of [this.s, this.c, this.l, this.r, this.g]) x.at(p, e); return this; }
-  geo() { return join([[this.s, 0, 0], [this.c, 1, 0], [this.l, 0, 2.4], [this.r, 0, 0.22], [this.g, 2, 0]]); }
-}
-/** Shapes to one geometry; `tint` says how much of the good's colour a face takes (2 — a piece of rock: grey, unless the good itself is light), `glow` how much it shines by itself. */
-function join(list) {
-  const out = [];
-  for (const [shape, tint, glow] of list) for (const gs of shape.lists.values()) for (const g of gs) {
-    const n = g.attributes.position.count;
-    g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(n).fill(tint), 1));
-    g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n).fill(glow), 1));
-    out.push(g);
-  }
-  return mergeGeometries(out);
-}
+const WHOLE = [0, 1, 2, 3], REST = [1, 2, 3];
 
-/** The frame that all share: beams in the kind's colour, corner castings, lifting eyes. */
-function frame(B, beam = P.dark) {
-  const s = B.on().s, c = H - E / 2, l = 2 * H - 0.26;
-  for (const a of [-1, 1]) for (const b of [-1, 1]) {
-    s.box('paint', beam, [a * c, 0, b * c], [E, l, E], 0.014);
-    s.box('paint', beam, [0, a * c, b * c], [l, E, E], 0.014).box('paint', beam, [a * c, b * c, 0], [E, E, l], 0.014);
-    for (const y of [-1, 1]) s.box('paint', P.black, [a * (H - 0.07), y * (H - 0.07), b * (H - 0.07)], [0.142, 0.142, 0.142], 0.02);
-    s.put('metal', P.iron, new THREE.CylinderGeometry(0.032, 0.032, 0.012, 10), [a * (H - 0.07), H, b * (H - 0.07)]);
-  }
-  return B;
-}
-/** The header of a side: a band in the good's colour with a dark display. */
-function head(B, q) {
-  B.on(q);
-  B.c.box('paint', 0xffffff, [0, (HEAD + 0.48) / 2, FRONT - 0.02], [0.962, 0.176, 0.04], 0.008);
-  B.s.box('paint', 0x0b1013, [0, PANEL.y, FRONT + 0.001], [PANEL.w + 0.03, PANEL.h + 0.012, 0.012], 0.005);
-}
-const WHOLE = [0, 1, 2, 3], REST = [1, 2, 3], MID = (DOOR[0] + DOOR[1]) / 2, TALL = DOOR[1] - DOOR[0];
-const TILT = new THREE.Euler(0, 0, Math.PI / 4);
-/** A leaf's slab: `x` counts from its hinge. */
-const slab = (B, X, color, t = 0.04, r = 0.012) => B.s.box('paint', color, [X(0.2395), MID, -t / 2], [0.473, TALL, t], r);
-/** The bar that a hand takes, in a dark hollow. */
-const pull = (B, X, x = HALF - PULL.x) => { B.s.box('paint', P.black, [X(x), PULL.y, 0.0005], [0.05, 0.25, 0.005], 0).box('metal', P.steel, [X(x), PULL.y, 0.022], [0.018, 0.2, 0.016], 0.006); for (const k of [-1, 1]) B.s.box('metal', P.steel, [X(x), PULL.y + k * 0.09, 0.01], [0.018, 0.02, 0.022], 0); };
-const socket = (B, q) => B.on(q).s.cyl('paint', P.orange, [SOCKET[0], SOCKET[1], FRONT + 0.004], 0.056, 0.012, 'z', {seg: 16, ch: 0.002}).cyl('paint', P.black, [SOCKET[0], SOCKET[1], FRONT + 0.008], 0.042, 0.012, 'z', {seg: 16, ch: 0.002});
-
-/**
- * The kinds with doors: `beam` — the colour of the frame, `wall` of the room
- * inside, `room` its half width; `leaf(B, X)` draws half a door from its
- * hinge; `more(B, q)` what else a side carries; `far` the plain copy's colour.
- */
-const KIND = {
-  crate: {
-    beam: P.dark, wall: P.light, far: P.light, swing: 1.95,
-    leaf(B, X) {
-      slab(B, X, P.light); pull(B, X);
-      B.c.box('paint', 0xffffff, [X(0.1), MID, 0.003], [0.05, TALL, 0.012], 0.002);
-      B.s.box('paint', P.steel, [X(0.1), 0.2, 0.011], [0.085, 0.07, 0.014], 0).box('paint', P.dark, [X(0.25), -0.41, 0.001], [0.17, 0.028, 0.004], 0);
-    },
-  },
-  cold: {
-    beam: 0xe6ecf0, wall: 0xf1f5f7, far: 0xe9eef1, ice: true, swing: 1.85,
-    leaf(B, X) {
-      slab(B, X, 0xedf1f4, 0.06, 0.026); pull(B, X);
-      B.l.box('paint', 0x58c8ff, [X(0.2395), -0.375, 0.001], [0.473, 0.024, 0.006], 0);
-      for (const y of [-0.418, -0.44]) B.s.box('paint', P.slate, [X(0.24), y, 0.001], [0.34, 0.01, 0.004], 0);
-    },
-  },
-  sealed: {
-    beam: 0x7f8992, wall: 0x3b424a, far: 0x2e343b, swing: 1.75,
-    leaf(B, X) {
-      slab(B, X, 0x2c3239, 0.05, 0.016); pull(B, X, 0.3);
-      // Steel round the edge: it is a case, not a box.
-      for (const y of [DOOR[0] + 0.02, DOOR[1] - 0.02]) B.s.box('metal', P.iron, [X(0.2395), y, 0.002], [0.45, 0.018, 0.006], 0);
-      B.s.box('metal', P.iron, [X(0.02), MID, 0.002], [0.018, 0.72, 0.006], 0);
-    },
-    /** Half of the seal: a plate over the joint. */
-    seal(B, X) { B.s.box('paint', P.orange, [X(0.438), PULL.y, 0.009], [0.084, 0.15, 0.016], 0.004).box('metal', P.steel, [X(0.424), PULL.y, 0.018], [0.02, 0.1, 0.006], 0); },
-  },
-  rack: {
-    beam: P.yellow, wall: 0x2a3037, far: 0x33393f, room: 0.385, swing: 2.0,
-    leaf(B, X) {
-      for (const x of [0.018, 0.458]) B.s.box('paint', P.dark, [X(x), MID, -0.012], [0.03, TALL, 0.024], 0.005);
-      for (const y of [DOOR[0] + 0.016, DOOR[1] - 0.016]) B.s.box('paint', P.dark, [X(0.2395), y, -0.012], [0.45, 0.03, 0.024], 0.005);
-      B.s.box('paint', P.dark, [X(0.33), PLATE.y, -0.005], [0.29, 0.36, 0.012], 0);
-      B.s.box('metal', P.steel, [X(0.425), PULL.y, 0.016], [0.018, 0.2, 0.016], 0.006).box('paint', P.dark, [X(0.24), PULL.y, -0.012], [0.45, 0.026, 0.02], 0);
-    },
-    /** The batteries behind the gate: nine on a side, a green line on each; the socket for a vehicle. */
-    more(B, q, shutSide = true) {
-      socket(B, q);
-      if (shutSide) for (const y of [-0.355, -0.105, 0.145]) for (const x of [-0.305, 0, 0.305]) {
-        B.c.box('paint', 0xffffff, [x, y, 0.43], [0.285, 0.225, 0.06], 0.012);
-        B.l.box('paint', 0x45e07a, [x, y + 0.072, 0.461], [0.17, 0.016, 0.004], 0);
-      }
-    },
-  },
-  charge: {
-    beam: P.black, wall: 0x6a3a33, far: 0xb8332a, swing: 1.95,
-    leaf(B, X) {
-      slab(B, X, 0xbf3328, 0.05); pull(B, X);
-      for (const x of [0.055, 0.115]) B.s.box('paint', P.black, [X(x), MID, 0.006], [0.03, 0.7, 0.018], 0.004);
-      // The sign of a blast: a white rhomb, a core and two rays.
-      const y = -0.29, x = X(0.255);
-      B.s.box('paint', P.white, [x, y, 0.002], [0.17, 0.17, 0.006], 0, TILT).box('paint', 0xbf3328, [x, y, 0.0035], [0.142, 0.142, 0.006], 0, TILT).box('paint', P.white, [x, y, 0.005], [0.126, 0.126, 0.006], 0, TILT);
-      for (const a of [0, 1]) B.s.box('paint', P.black, [x, y, 0.0075], [0.092, 0.015, 0.004], 0, new THREE.Euler(0, 0, a * Math.PI / 2 + 0.35));
-      B.s.box('paint', P.black, [x, y, 0.0085], [0.042, 0.042, 0.004], 0, TILT);
-    },
-  },
-};
+/** The kinds with doors: how far a leaf swings, half the room's width, frost on what lies in it. */
+const KIND = {crate: {swing: 1.95}, cold: {swing: 1.85, ice: true}, sealed: {swing: 1.75}, rack: {swing: 2.0, room: 0.385}, charge: {swing: 1.95}};
 /** The room inside a kind: half its width, floor, ceiling, back, the shelf's top. */
 export const roomOf = (pack) => { const x = KIND[pack]?.room ?? 0.455; return {x, y0: -0.46, y1: 0.285, z0: -x + 0.005, z1: 0.42, shelf: -0.1}; };
-
-/** The two leaves of a side, shut. */
-function shut(B, K, q) {
-  for (const k of [-1, 1]) { const X = (d) => -k * d; B.on(q, [k * HALF, 0, FRONT]); K.leaf(B, X); K.seal?.(B, X); }
-}
-function shell(B, K) {
-  frame(B, K.beam);
-  for (const q of WHOLE) head(B, q);
-  B.on().s.box('paint', K.beam === P.dark ? P.light : K.beam, [0, 0.515, 0], [0.98, 0.05, 0.98], 0.01).box('paint', P.slate, [0, 0.543, 0], [0.62, 0.014, 0.62], 0.004).box('paint', P.slate, [0, -0.52, 0], [0.98, 0.04, 0.98], 0);
-}
-/** A closed container of a kind with doors. */
-function whole(K) {
-  const B = new Body();
-  shell(B, K);
-  B.s.box('paint', 0x14181b, [0, MID, 0], [0.9, 0.79, 0.9], 0);
-  for (const q of WHOLE) { shut(B, K, q); K.more?.(B, q); }
-  return B.geo();
-}
-/** The same with its side 0 open: a lit room with a shelf. */
-function hollow(name) {
-  const B = new Body(), K = KIND[name], R = roomOf(name), y = (R.y0 + R.y1) / 2, h = R.y1 - R.y0, z1 = FRONT - 0.062, z = (R.z0 + z1) / 2, d = z1 - R.z0, w = K.wall;
-  shell(B, K);
-  for (const q of REST) { shut(B, K, q); K.more?.(B, q); }
-  K.more?.(B, 0, false);
-  B.on(0);
-  B.r.box('paint', w, [0, y, R.z0 - 0.01], [2 * R.x + 0.04, h + 0.04, 0.02], 0);
-  for (const a of [-1, 1]) B.r.box('paint', w, [a * (R.x + 0.0125), y, z], [0.025, h + 0.04, d], 0);
-  B.r.box('paint', w, [0, R.y0 - 0.01, z], [2 * R.x + 0.04, 0.02, d], 0).box('paint', w, [0, R.y1 + 0.01, z], [2 * R.x + 0.04, 0.02, d], 0);
-  B.r.box('paint', w, [0, R.shelf - 0.012, z - 0.02], [2 * R.x, 0.022, d - 0.06], 0);
-  B.s.box('metal', P.steel, [0, R.shelf - 0.012, z1 - 0.045], [2 * R.x, 0.026, 0.012], 0);
-  // Between the room and the frame, when the room is narrower.
-  if (K.room) for (const a of [-1, 1]) B.s.box('paint', P.dark, [a * (R.x + 0.06), y, z1 - 0.01], [0.09, h + 0.04, 0.02], 0);
-  B.l.box('paint', K.ice ? 0xbfe9ff : 0xfff3df, [0, R.y1 - 0.004, z1 - 0.05], [1.7 * R.x, 0.01, 0.03], 0);
-  return B.geo();
-}
-/** One leaf on its hinge, at the origin. */
-function leaf(K, k, seal) { const B = new Body(), X = (d) => -k * d; B.on(0); K.leaf(B, X); if (seal) K.seal?.(B, X); return B.geo(); }
-
-/** A small seeded random, for the lumps. */
-function random(seed) { let q = seed; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; }
-
-function bin() {
-  const B = new Body(), r = random(5);
-  frame(B);
-  for (const q of WHOLE) {
-    head(B, q);
-    B.s.box('paint', P.grey, [0, -0.09, 0.5], [0.98, 0.78, 0.04], 0.008);
-    for (const u of [-0.42, -0.36, 0.36, 0.42]) B.s.box('paint', P.slate, [u, -0.09, 0.524], [0.03, 0.74, 0.02], 0.004);
-  }
-  const s = B.on().s, c = B.c, rock = B.g;
-  s.box('paint', P.slate, [0, -0.52, 0], [0.98, 0.04, 0.98], 0);
-  // Lumps of what was dug, up to a hand below the rim.
-  rock.box('paint', 0x9a9a9a, [0, 0.36, 0], [0.95, 0.1, 0.95], 0);
-  for (let i = 0; i < 34; i++) {
-    const g = new THREE.IcosahedronGeometry(1, 0), k = 0.1 + r() * 0.09, v = 0.62 + r() * 0.5;
-    (i % 5 < 3 ? rock : c).put('paint', new THREE.Color(v, v, v), g, [(r() - 0.5) * 0.82, 0.38 + r() * 0.11, (r() - 0.5) * 0.82], new THREE.Euler(r() * 6, r() * 6, r() * 6), [k, k * (0.7 + r() * 0.4), k * (0.8 + r() * 0.4)]);
-  }
-  return B.geo();
-}
-
-function tank() {
-  const B = new Body();
-  frame(B);
-  B.s.cyl('paint', P.white, [0, 0, 0], 0.485, 1.0, 'y', {seg: 28, ch: 0.07}).cyl('paint', P.slate, [0, 0.515, 0], 0.17, 0.05, 'y', {seg: 20}).cyl('metal', P.steel, [0, 0.545, 0], 0.09, 0.03, 'y', {seg: 16});
-  B.s.box('paint', P.slate, [0, -0.52, 0], [0.98, 0.04, 0.98], 0);
-  for (const y of [-0.38, -0.14]) B.c.cyl('paint', 0xffffff, [0, y, 0], 0.494, 0.045, 'y', {seg: 28, ch: 0.004});
-  for (const q of WHOLE) {
-    head(B, q);
-    B.s.box('paint', P.light, [0, 0.105, FRONT - 0.012], [0.6, 0.39, 0.024], 0.01);
-    // The tap: a stub out of the tank, a blue lever, the nozzle.
-    const [x, y, z] = TAP.nozzle;
-    B.s.cyl('metal', P.steel, [x, y + 0.052, z - 0.075], 0.021, 0.16, 'z', {seg: 14}).cyl('metal', P.steel, [x, y + 0.03, z], 0.019, 0.062, 'y', {seg: 14}).cyl('metal', P.iron, [x, y + 0.052, z], 0.029, 0.05, 'y', {seg: 14});
-    B.s.box('paint', P.blue, [x + 0.052, y + 0.084, z], [0.12, 0.014, 0.024], 0.005).cyl('paint', P.blue, [x, y + 0.08, z], 0.016, 0.02, 'y', {seg: 12});
-  }
-  return B.geo();
-}
-
-/** The plain copy for far away: the same outline and colours in a few boxes. */
-function plain(name) {
-  const B = new Body(), K = KIND[name], beam = K?.beam ?? P.dark, s = B.s, c = H - E / 2, S = 2 * H;
-  for (const a of [-1, 1]) for (const b of [-1, 1]) s.box('paint', beam, [a * c, 0, b * c], [E, S, E], 0).box('paint', beam, [0, a * c, b * c], [S, E, E], 0).box('paint', beam, [a * c, b * c, 0], [E, E, S], 0);
-  if (K) s.box('paint', K.far, [0, -0.02, 0], [2 * FRONT, 1.06, 2 * FRONT], 0);
-  else if (name === 'tank') { s.cyl('paint', P.white, [0, 0, 0], 0.485, 1.0, 'y', {seg: 12, ch: 0.07}); B.c.cyl('paint', 0xffffff, [0, -0.3, 0], 0.494, 0.12, 'y', {seg: 12, ch: 0}); } else {
-    s.box('paint', P.grey, [0, -0.09, 0], [1.03, 0.8, 1.03], 0); B.c.box('paint', 0x8c8c8c, [0, 0.4, 0], [0.96, 0.12, 0.96], 0);
-    for (const [x, z] of [[-0.24, -0.2], [0.22, -0.1], [-0.08, 0.24]]) B.c.put('paint', 0xb5b5b5, new THREE.IcosahedronGeometry(0.21, 0), [x, 0.44, z]);
-  }
-  for (const q of WHOLE) {
-    B.on(q);
-    B.c.box('paint', 0xffffff, [0, 0.39, FRONT - 0.01], [0.962, 0.18, 0.03], 0);
-    B.s.box('paint', 0x0b1013, [0, PANEL.y, FRONT + 0.006], [PANEL.w, PANEL.h, 0.006], 0).box('paint', 0xe9edf0, [0, PLATE.y, FRONT + 0.004], [PLATE.w, PLATE.h, 0.008], 0);
-    if (name === 'cold') B.l.box('paint', 0x58c8ff, [0, -0.375, FRONT + 0.004], [0.95, 0.03, 0.008], 0);
-    if (name === 'sealed') B.s.box('paint', P.orange, [0, PULL.y, FRONT + 0.008], [0.168, 0.15, 0.016], 0);
-    if (name === 'charge') for (const x of [-0.225, 0.225]) B.s.box('paint', P.white, [x, -0.29, FRONT + 0.003], [0.165, 0.165, 0.008], 0, TILT);
-    if (name === 'rack') for (const y of [-0.355, -0.1]) for (const x of [-0.305, 0, 0.305]) { B.c.box('paint', 0xffffff, [x, y, FRONT], [0.27, 0.2, 0.012], 0); B.l.box('paint', 0x45e07a, [x, y + 0.06, FRONT + 0.008], [0.17, 0.02, 0.004], 0); }
-    if (name === 'crate') for (const x of [-0.38, 0.38]) B.c.box('paint', 0xffffff, [x, MID, FRONT + 0.004], [0.05, TALL, 0.008], 0);
-  }
-  return B.geo();
-}
 
 /** Quads just before the sides: `list` of {q: side, u0, u1: a part of the width, dx, dz: another origin}, the picture cut the same way. */
 export function sheets(list, {w, h, y, d}) {
@@ -286,15 +85,15 @@ function build(goods) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;');
   };
   body.customProgramCacheKey = () => 'goods-body';
+  dress(body);
   const face = new THREE.MeshStandardMaterial({map, roughness: 0.55, metalness: 0});
   face.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv = ( cell + uv ) / ${N.toFixed(1)};\n#endif`);
   };
   face.customProgramCacheKey = () => 'goods-face';
   const at = Object.fromEntries(ids.map((id, i) => [id, [i % N, N - 1 - Math.floor(i / N)]]));
-  const near = {bin: bin(), tank: tank()}, far = {};
-  for (const [k, K] of Object.entries(KIND)) near[k] = whole(K);
-  for (const k of PACKS) far[k] = plain(k);
+  const near = {}, far = {};
+  for (const k of PACKS) { near[k] = whole(k); far[k] = plain(k); }
   return {near, far, plates: sheets(WHOLE.map((q) => ({q})), PLATE), body, face, at, goods, open: {}, cartons: {}};
 }
 export const PACKS = ['crate', 'bin', 'tank', 'cold', 'sealed', 'rack', 'charge'];
@@ -303,6 +102,20 @@ const Z = new THREE.Matrix4().makeScale(0, 0, 0), C = new THREE.Color();
 /** Beyond this a container is a few boxes, m. */
 export const FAR = 38;
 
+/** The shade under a container that stands on a floor: dark by its foot, gone a hand's breadth further out. */
+const SKIRT = 0.34;
+let under = null;
+function shade() {
+  if (under) return under;
+  const n = 64, px = new Uint8Array(n * n * 4), half = H + SKIRT, sm = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = Math.abs((i + 0.5) / n * 2 - 1) * half, v = Math.abs((j + 0.5) / n * 2 - 1) * half, d = Math.hypot(Math.max(0, u - H + 0.06), Math.max(0, v - H + 0.06));
+    px[(j * n + i) * 4 + 3] = Math.round(255 * 0.62 * sm(1 - d / (SKIRT + 0.04)) ** 1.4);
+  }
+  const map = new THREE.DataTexture(px, n, n);
+  map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
+  return under = {geo: new THREE.PlaneGeometry(2 * half, 2 * half).rotateX(-Math.PI / 2).translate(0, -H + 0.012, 0), mat: new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2})};
+}
 function pool(group, name, geo, mat, n, part, tint) {
   const m = new THREE.InstancedMesh(geo, mat, n);
   m.name = `${name}:${part}`; m.frustumCulled = false; m.count = 0; m.visible = false; m.userData.keep = true;
@@ -312,30 +125,36 @@ function pool(group, name, geo, mat, n, part, tint) {
 }
 
 /**
- * Room for `n` containers: `begin()`, `add(matrix, good, far)` for each, `end()`.
+ * Room for `n` containers: `begin()`, `add(matrix, good, far, named)` for each, `end()`.
+ * `far` — the plain copy, `named` — with the good's name on its sides,
+ * `floor` — it stands on one and shades it (`shaded` sets need it).
  * `group` holds the meshes; their positions are the caller's.
  */
-export function containers(goods, n, name = 'goods') {
+export function containers(goods, n, name = 'goods', {shaded = false} = {}) {
   const S = (shared ??= build(goods)), group = new THREE.Group();
   group.name = name;
   const sets = {};
   for (const k of PACKS) { sets[k] = pool(group, name, S.near[k], S.body, n, k, true); sets[`${k}:far`] = pool(group, name, S.far[k], S.body, n, `${k}-far`, true); }
   const pg = S.plates.clone(), cell = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
   pg.setAttribute('cell', cell);
-  const face = pool(group, name, pg, S.face, n, 'plate', false), all = [...Object.values(sets), face];
+  const face = pool(group, name, pg, S.face, n, 'plate', false), foot = shaded ? pool(group, name, shade().geo, shade().mat, n, 'shade', false) : null, all = [...Object.values(sets), face, ...(foot ? [foot] : [])];
+  if (foot) foot.userData.noCast = true;
   let total = 0;
   return {
     group,
     get count() { return total; },
     begin() { total = 0; for (const m of all) m.count = 0; },
-    add(matrix, good, far = false) {
+    add(matrix, good, far = false, named = !far, floor = false) {
       const G = S.goods[good], k = packOf(S.goods, good), m = sets[far ? `${k}:far` : k], i = m.count, j = face.count;
       if (i >= n) return;
       total++;
       m.setMatrixAt(i, matrix); m.setColorAt(i, C.set(G?.color ?? '#c9cfd4')); m.count++;
-      if (far || j >= n) return;
+      if (floor && foot && foot.count < n) foot.setMatrixAt(foot.count++, matrix);
+      if (!named || j >= n) return;
       face.setMatrixAt(j, matrix); const c = S.at[good] ?? [0, 0]; cell.setXY(j, c[0], c[1]); face.count++;
     },
+    /** Only the shade: of a container that is drawn by itself (`openCase`). */
+    stand(matrix, floor = true) { if (floor && foot && foot.count < n) foot.setMatrixAt(foot.count++, matrix); },
     end() {
       for (const m of all) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
       if (face.count) cell.needsUpdate = true;
@@ -346,16 +165,17 @@ export function containers(goods, n, name = 'goods') {
 }
 
 /** The parts of an open container of a kind, built once. */
-function opened(S, k, cut) { return S.open[`${k}${cut ? ':cut' : ''}`] ??= {core: S.open[k]?.core ?? hollow(k), L: leaf(KIND[k], -1, !cut), R: leaf(KIND[k], 1, !cut)}; }
+function opened(S, k, cut) { return S.open[`${k}${cut ? ':cut' : ''}`] ??= {core: S.open[k]?.core ?? core(k), L: leaf(k, -1, !cut), R: leaf(k, 1, !cut)}; }
 /** The half of the name plate that a leaf carries, in the leaf's own axes. */
 const halfPlate = (k) => sheets([{u0: k < 0 ? -PLATE.w / 2 : 0, u1: k < 0 ? 0 : PLATE.w / 2, dx: -k * HALF, dz: PLATE.d - FRONT}], PLATE);
 
-/** Closed boxes of the same goods, behind the row that a hand takes from. */
+/** Closed boxes of the same goods, behind the row that a hand takes from: a carton, a band in the good's colour. */
 function carton(K) {
-  const B = new Body();
-  B.on().r.box('paint', K.ice ? 0xdfe8ee : 0xb9976f, [0, 0, 0], [1, 1, 1], 0);
-  B.c.box('paint', 0xffffff, [0, 0, 0], [0.2, 1.004, 1.004], 0);
-  return B.geo();
+  return mergeGeometries([[[1, 1, 1], K.ice ? 0xdfe8ee : 0xb9976f, 0, 0.22], [[0.2, 1.004, 1.004], 0xffffff, 1, 0]].map(([size, color, tint, glow]) => {
+    const b = new THREE.BoxGeometry(...size), n = b.attributes.position.count, c = new THREE.Color(color), put = (name, v, k) => b.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * k).map((_, i) => v[i % k]), k));
+    b.deleteAttribute('uv'); put('color', [c.r, c.g, c.b], 3); put('tint', [tint], 1); put('glow', [glow], 1);
+    return b;
+  }));
 }
 /**
  * One container by itself with a door that opens: `set(k, side)` turns the

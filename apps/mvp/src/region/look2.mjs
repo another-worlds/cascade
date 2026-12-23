@@ -364,7 +364,7 @@ export function buildLook2(id, P) {
   if (B.doors.length > DOORS) throw new Error(`${id}: ${B.doors.length} doors, the shader has ${DOORS}`);
   const mat = lookMaterial(id, u), meshes = [], spins = [];
   for (const p of B.parts.values()) {
-    if (!p.pos.length || p.ground) continue;
+    if (!p.pos.length || p.ground || p.ghost) continue;
     const m = new THREE.Mesh(geometryOf(id, B, p), mat);
     m.name = `look:${id}:${p.name}`;
     m.userData.noCast = !p.cast; m.userData.keep = true;
