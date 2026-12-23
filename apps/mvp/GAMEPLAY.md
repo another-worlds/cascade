@@ -715,7 +715,7 @@ vending machines are found without it.
 
 | For other parts (`devices.wrist`) | |
 | --- | --- |
-| `route` | `{base, to, pts, len, eta, danger, off, legs, via}` or null. `base` `'district'`: `pts` are `[x, z]` along the roads, `legs` null. `base` a place: `pts` are `[x, z, y]` of its frame, `legs` `[{kind: 'walk' \| 'lift' \| 'ride', i0, i1, len, s, …}]`. `via: 'ship'`: the target is elsewhere, the way ends at the ship |
+| `route` | `{base, to, pts, len, eta, danger, off, legs, via}` or null. `base` `'district'`: `pts` are `[x, z]` along the roads, `legs` null. `base` a place: `pts` are `[x, z, y]` of its frame, `legs` `[{kind: 'walk' \| 'lift' \| 'ride', i0, i1, len, s, …}]`, a lift's with `car: [i, j]`, the points where the car stands on its two floors. `via: 'ship'`: the target is elsewhere, the way ends at the ship |
 | `guide()` | for a dashboard: `{name, dist, turn: {dir, in, angle}, at: [x, z], eta, road}` or null |
 | `map.setTarget(t)`, `map.clearTarget()` | lead to `model.resolve({place, spot} \| {place, terminal} \| {node} \| {car} \| {x, z}, label)` |
 | `setPage(PAGE.map, {target})`, `X.go('tasks', {id})` | open a page on something |

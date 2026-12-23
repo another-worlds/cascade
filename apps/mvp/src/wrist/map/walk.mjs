@@ -269,7 +269,8 @@ export function createWalk({place: p, line = () => null}) {
         if (len > 0.3 || steps.length === 1) add(list, {kind: 'walk', s: len / PACE, to: o?.name ?? null, on: o?.kind ?? null, stop: o?.kind === 'stop' ? o.link : null});
       } else if (s.kind === 'lift') {
         const rise = o.car[1] - u.car[1];
-        add([[u.car[0], u.car[2], u.car[1]], [o.car[0], o.car[2], o.car[1]], [o.at[0], o.at[2], o.at[1]]], {kind: 'lift', s: liftTime(L[u.link], u.end, o.end), rise, to: o.name});
+        add([[u.car[0], u.car[2], u.car[1]], [o.car[0], o.car[2], o.car[1]]], {kind: 'lift', s: liftTime(L[u.link], u.end, o.end), rise, to: o.name});
+        legs[legs.length - 1].car = [pts.length - 2, pts.length - 1]; // where the car is on its two floors
       } else {
         const s1 = A.line.stops[o.link].s, s0 = u ? A.line.stops[u.link].s : A.line.at(t, ride.train).s, m = A.line.stops.length;
         add([...rideLine(A, s0, s1), [o.at[0], o.at[2], o.at[1]]], {kind: 'ride', s: u ? rideTime(A, u.link, o.link) : A.line.eta(t, ride.train, o.link), wait: s.wait ?? 0, name: A.data.name, at: u?.link ?? null, from: u?.name ?? null, to: o.name, stop: o.link, stops: u ? ((o.link - u.link) % m + m) % m || m : 1});
@@ -307,6 +308,8 @@ export function createWalk({place: p, line = () => null}) {
       }
       return best;
     },
+    /** Does a point [x, y, z] stand on the ground that is walked (not in a car between two floors)? */
+    on: (q) => idNear(q, 5, 6) >= 0,
     /** Is it a walk from one point to the other, without a lift or a train? */
     joined(a, b) { const u = idNear(a, 4), v = idNear(b, 4); return u >= 0 && v >= 0 && comp[u] === comp[v]; },
   };

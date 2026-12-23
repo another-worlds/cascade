@@ -177,7 +177,7 @@ export function createMapApp(X) {
     const own = part ?? (at ? t.partOf(at) : me ? t.partOf(me) : t.main), q = part ?? t.root(own), wide = whole ? t.main : q, over = part ? [] : t.parts.filter((p) => p !== q && t.root(p) === q);
     const pts = whole ? t.parts.flatMap(corners) : at ? [[at[0], at[2], at[1]], ...(me ? [[me[0], me[2], me[1]]] : gist(id, q))] : [...gist(id, q), ...over.flatMap(corners)];
     // A small part (a stop, a tier) is shown with what stands round it.
-    fit(pts, {base: id, part: wide, max: at ? 2.4 : q.cells > 2500 ? q.flatK * 0.92 : 1.1, ...o});
+    fit(pts, {base: id, part: wide, max: at ? 2.4 : q.cells > 2500 ? q.flatK * 0.92 : 2.2, ...o});
   }
   /** Any district from anywhere: the moon's, or a town. */
   function openBase(id) {
@@ -440,8 +440,13 @@ export function createMapApp(X) {
     if (quiet) return;
     const r = m.route, away = elsewhere(t);
     if (away) aimShip(t);
-    X.toast(`Цель: ${t.name}`, away ? `${away}: ${r?.via ? `сначала к судну, ${fmt(r.len)}` : here.aboard ? 'лететь судном' : `нужно судно, оно ${shipWhere()}`}` : r && r.len > 150 ? `${fmt(r.len)} · ${span(r.eta)}` : 'указатели ведут к ней');
+    X.toast(`Цель: ${t.name}`, away ? `${away}: ${r?.via ? `сначала к судну, ${fmt(r.len)}` : here.aboard ? 'лететь судном' : `нужно судно, оно ${shipWhere()}`}` : cutOff(t) ? 'пешком отсюда не пройти' : r && r.len > 150 ? `${fmt(r.len)} · ${span(r.eta)}` : 'указатели ведут к ней');
     X.sfx('press'); X.dirty();
+  }
+  /** A target in the town one is in that the legs cannot reach from here: no floor, no lift and no train joins the two. */
+  function cutOff(t) {
+    const T = town(here.place);
+    return !!t.pos && t.place === here.place && !m.route && !!T?.ready && !!here.local && T.walk.on([here.local[0], here.feet, here.local[2]]);
   }
   /** The name of the place of a target one can only fly to, or null when it is a walk or a ride away. */
   function elsewhere(t) {
@@ -1136,7 +1141,7 @@ export function createMapApp(X) {
       const q = it.part;
       out.sub = it.mine ? 'Вы здесь' : it.up ? cap1(it.up) : 'На вашем уровне';
       if (!it.mine && !it.up) out.sub = q.pads ? 'Причалы и залы' : 'Часть места';
-      if (Number.isFinite(it.d) && it.d > 0) out.rows.push(['Отсюда', fmt(it.d)]);
+      if (!it.mine && it.d > 1) out.rows.push(['Отсюда', fmt(it.d)]);
       if (q.pads) out.rows.push(['Площадок', String(q.pads)]);
       if (it.first?.kind === 'stop' && !isTarget(it.first)) out.rows.push(...townView.stopRows(town(), it.first));
       if (it.first && !it.mine) out.buttons.push([isTarget(it.first) ? 'Снять цель' : 'Вести', () => lead(it.first), true, 'lead']);
@@ -1173,7 +1178,7 @@ export function createMapApp(X) {
       if (town(it.place)?.ready) {
         if (it.kind === 'stop') out.sub = 'Остановка поезда'; else if (it.room && it.room !== it.name && it.id !== 'ship') out.sub = it.room;
         if (it.kind === 'stop' && !isTarget(it)) out.rows.push(...townView.stopRows(town(it.place), it));
-        if (here.place !== it.place) out.rows.push(['Добраться', 'судном']);
+        if (here.place !== it.place) out.rows.push(['Добраться', 'судном']); else if (isTarget(it) && cutOff(it)) out.warn = 'Пешком отсюда не пройти';
       }
       out.buttons.push([isTarget(it) ? 'Снять цель' : 'Вести', () => lead(it), true, 'lead']);
     }

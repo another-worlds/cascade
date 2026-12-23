@@ -108,7 +108,9 @@ export function createRoutes(m, towns = null) {
   /** What is left of a route from a point on it (`along`): {len, s, leg: the stretch one is on, i: its number, near: metres to its end, stay: seconds till the train it begins with}. */
   function rest(route, a, vehicle = null) {
     if (!route.legs) return {len: a.left, s: time({len: a.left, off: Math.min(route.off, a.left)}, vehicle), leg: null, i: 0, near: a.left};
-    const L = route.legs, found = L.findIndex((l) => a.i < l.i1), i = found < 0 ? L.length - 1 : found, leg = L[i], line = towns?.get(route.base)?.line();
+    const L = route.legs, found = L.findIndex((l) => a.i < l.i1), at = found < 0 ? L.length - 1 : found, car = L[at].car, line = towns?.get(route.base)?.line();
+    // The car has come to its floor: on from there one goes on foot, out of it.
+    const i = car && L[at + 1] && (a.i > car[0] || (a.i === car[0] && (1 - a.t) * Math.abs(L[at].rise) < 1)) ? at + 1 : at, leg = L[i];
     const near = Math.max(0, a.left - L.slice(i + 1).reduce((q, l) => q + l.len, 0)), wait = (l, t) => (l.kind === 'ride' && line && l.at !== null ? line.line.wait(t, l.at) : 0);
     const stay = near > leg.len - 3 ? wait(leg, m.g.S.t) : 0; // on the platform the train is still to come
     let s = stay + (leg.len > 0 ? leg.s * Math.min(1, near / leg.len) : 0);
