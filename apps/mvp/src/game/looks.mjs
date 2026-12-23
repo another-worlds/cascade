@@ -8,6 +8,8 @@
 //   sun       how much the marched sun adds (shafts between the blocks)
 //   bloom, exposure, vignette, contrast, shade (the tint of the darks)
 
+import {CITY_ROOMS} from '../city/kits.mjs';
+
 const NONE = {level: false, height: 350, density: 0, sky: [0, 0, 0], sun: [0, 0, 0]};
 const SPACE = {exposure: 1, bloom: 0.05, vignette: 0.12, contrast: 1, shade: [1, 1, 1], room: [0, 0, 0, 0], lampAir: 0.004, sun: 0};
 
@@ -25,6 +27,7 @@ const ROOMS = {
   bay: {dust: 0.005, lampAir: 0.010, bloom: 0.09, shade: [0.92, 0.98, 1.06], contrast: 1.03, vignette: 0.2},
   post: {dust: 0.005, lampAir: 0.010, bloom: 0.09, shade: [0.94, 0.98, 1.04], contrast: 1.03, vignette: 0.2},
   cabin: {dust: 0.002, lampAir: 0.010, bloom: 0.07, shade: [0.96, 0.99, 1.03], contrast: 1.02, vignette: 0.18},
+  ...CITY_ROOMS,
 };
 
 /** Inside the station's ring: always night, a violet haze lit warm from the streets below (view.mjs turns the "sun" of it down). */
@@ -40,7 +43,8 @@ export function lookOf({place, room, day, smog}) {
   if (smog > 0) Object.assign(look, {exposure: 1 - 0.1 * smog, bloom: 0.05 + 0.05 * smog, vignette: 0.12 + 0.1 * smog, contrast: 1 + 0.06 * smog, shade: [1 - 0.07 * smog, 1 - 0.02 * smog, 1 + 0.05 * smog], lampAir: 0.004 + 0.02 * smog, sun: smog});
   const r = room && !room.sun && ROOMS[room.kit];
   if (r) {
-    const {dust, ...rest} = r, c = room.light?.c ?? [0.2, 0.18, 0.15];
+    // air: the colour of the dust, where the light at the eyes would say it wrong (a cold patch in a warm place).
+    const {dust, air, ...rest} = r, c = air ?? room.light?.c ?? [0.2, 0.18, 0.15];
     // The dust takes the light of the room round it, held within reason.
     const l = Math.max(0.02, 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]), g = Math.min(0.30, Math.max(0.05, l)) / l * 0.8;
     Object.assign(look, rest, {room: [c[0] * g, c[1] * g, c[2] * g, dust]});

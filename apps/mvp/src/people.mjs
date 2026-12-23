@@ -4,7 +4,7 @@
 // pose, its colours and the light of the spot it stands at.
 //
 //   makePeople(d, group, {y, light}) → {update(t, eye), count}
-//     d.stand  [[x, z, yaw, pose, figure]]   d.walk  [{a, b, n, v}]
+//     d.stand  [[x, z, yaw, pose, figure, up]]   d.walk  [{a, b, n, v, up}]   (up: the floor's height over y)
 //     light(x, y, z) → {c: [r, g, b], d: [x, y, z], sun}   the baked light there, or null
 //
 // They stop nobody and the core does not know them: a picture of the port's
@@ -186,15 +186,15 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
     return {f, k: 0.95 + hash(i * 5.1) * 0.09, pal: [pick(i * 1.9 + 2, TOPS), AT.legs + pick(i * 2.3 + 3, LEGS), AT.skin + pick(i * 3.1 + 4, SKIN), AT.hair + pick(i * 4.3 + 5, HAIR)], accent: AT.accent + (work ? pick(i * 6.1 + 6, [0, 1, 2]) : pick(i * 6.1 + 6, ACCENT)), ph: hash(i * 7.7) * TAU};
   };
   let i = 0;
-  for (const [x, z, yaw, pose = 'stand', figure] of d.stand ?? []) {
+  for (const [x, z, yaw, pose = 'stand', figure, h = 0] of d.stand ?? []) {
     const p = POSES.indexOf(pose);
     if (p < 0) throw new Error(`no such pose: ${pose}`);
-    list.push({...dress(i++ + x, figure), x, z, yaw, pose: p, amp: 0});
+    list.push({...dress(i++ + x, figure), x, z, h, yaw, pose: p, amp: 0});
   }
   for (const w of d.walk ?? []) for (let q = 0; q < w.n; q++) {
     const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
     // There, a pause with a turn, back, a pause.
-    list.push({...dress(i++ + w.a[0], w.figure), way: w, L, leg: L / w.v, rest: 2.4 + hash(i) * 3, at: (q / w.n + hash(i + 0.5) * 0.12) * 2, side: (hash(i * 9.1) - 0.5) * 0.9, pose: 1, amp: 1});
+    list.push({...dress(i++ + w.a[0], w.figure), way: w, h: w.up ?? 0, L, leg: L / w.v, rest: 2.4 + hash(i) * 3, at: (q / w.n + hash(i + 0.5) * 0.12) * 2, side: (hash(i * 9.1) - 0.5) * 0.9, pose: 1, amp: 1});
   }
   if (!list.length) return null;
   const root = new THREE.Group();
@@ -254,18 +254,18 @@ export function makePeople(d, group, {y = 0, light = null} = {}) {
     let n = 0;
     for (const p of list) {
       if (p.way) step(p, t);
-      const D = eye ? Math.hypot(eye[0] - p.x, eye[1] - y - 1, eye[2] - p.z) : 0;
+      const D = eye ? Math.hypot(eye[0] - p.x, eye[1] - y - p.h - 1, eye[2] - p.z) : 0;
       if (D > FAR) continue;
-      if (light && (!p.light || (p.way && fresh))) p.light = light(p.x, 1.2, p.z) ?? dark;
+      if (light && (!p.light || (p.way && fresh))) p.light = light(p.x, p.h + 1.2, p.z) ?? dark;
       const {mesh, at} = sets[p.f][D < NEAR ? 0 : 1], j = mesh.count++, l = p.light ?? dark;
-      m4.compose(pv.set(p.x, 0, p.z), q.setFromAxisAngle(up, p.yaw), sv.set(p.k, p.k, p.k));
+      m4.compose(pv.set(p.x, p.h, p.z), q.setFromAxisAngle(up, p.yaw), sv.set(p.k, p.k, p.k));
       mesh.setMatrixAt(j, m4);
       at.iPal.setXYZW(j, ...p.pal);
       at.iPose.setXYZW(j, p.pose, p.way ? p.walk : p.ph, p.accent, p.amp);
       at.iL0.setXYZW(j, l.c[0], l.c[1], l.c[2], l.sun);
       at.iL1.setXYZ(j, l.d[0], l.d[1], l.d[2]);
       const sit = p.pose === 3;
-      spots.setMatrixAt(n++, m4.compose(pv.set(p.x, 0.004, p.z), q, sv.set(sit ? 0.9 : 0.78, 1, sit ? 1.1 : 0.72)));
+      spots.setMatrixAt(n++, m4.compose(pv.set(p.x, p.h + 0.004, p.z), q, sv.set(sit ? 0.9 : 0.78, 1, sit ? 1.1 : 0.72)));
     }
     spots.count = n;
     spots.instanceMatrix.needsUpdate = true;

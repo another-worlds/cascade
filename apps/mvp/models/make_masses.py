@@ -434,8 +434,8 @@ def strelka():
     m = Mass('strelka', 17)
     m.k = 0.16
     v, blocks, rooms = VOL['strelka'], HUB['blocks'], [r['box'] for r in HUB['rooms']]
-    lane = (-24, -13.5, 340, 1.5)  # the metro runs over the roofs here
-    busy = [(q[0] - 1, q[2] - 1, q[3] + 1, q[5] + 1) for q in v if q[1] < 18] + [lane, (10, -96, 66, -48), (39, -47.6, 52, -41), (65, -73, 73, -62.5)]
+    lane = (-44, -13.5, 340, 1.5)  # the metro runs over the roofs here
+    busy = [(q[0] - 1, q[2] - 1, q[3] + 1, q[5] + 1) for q in v if q[1] < 18] + [lane, (10, -96, 66, -48), (33, -48, 56, -12), (4, -42.5, 14, -25.5), (65, -73, 73, -62.5)]
     for q in blocks:
         x0, y0, z0, x1, y1, z1 = q
         if (x0, z0) == (21, -100):
@@ -454,9 +454,9 @@ def strelka():
                     if not any(r[4] > y1 and r[0] < e - .01 and r[3] > a + .01 and r[2] < d - .01 and r[5] > c + .01 for r in rooms):
                         m.box((a, y1 - .5, c), (e, y1, d), 'm_hull')
         roof(m, x0, z0, x1, z1, y1, busy, int((x1 - x0) * (z1 - z0) / 85))
-    # A parapet round the two openings; inside them the walls of the lift's well.
+    # A parapet round the lift's well (the court over «Двор 7» has its own: make_court.py).
     for r in rooms:
-        if r[4] > 12:
+        if r[4] > 12 and r[0] > 60:
             for a, b in (((r[0] - .5, r[2] - .5), (r[3] + .5, r[2])), ((r[0] - .5, r[5]), (r[3] + .5, r[5] + .5)), ((r[3], r[2]), (r[3] + .5, r[5]))):
                 m.box((a[0], 12, a[1]), (b[0], 13.1, b[1]), 'm_dark', .05)
     x0, _, z0, x1, y1, z1 = next(r['box'] for r in HUB['rooms'] if r['id'] == 'lift_well')
@@ -494,8 +494,8 @@ def strelka():
             m.tube((x, y0, zz), (x1 + 2, y0 - (x1 - x) * .8 - 6, zz * .9), 1.3, 'm_dark', 8)
     for z in (-14, 0, 14):
         m.tube((B['deck'][0] + 6, -3, z), (B['deck'][3] + 2, -52, z), 1.5, 'm_dark', 8)
-    # Ribs on the hab tower, three sides: its fourth holds the flat's window and the lift.
-    m.clad((10, 12, -96, 66, 156, -48), ('-x', '-z', '+z'), ribs=9, band=36, lamps=2, y0=20)
+    # Ribs on the hab tower, two sides: the east one holds the flat's window and the lift, the south one looks over the court (make_court.py).
+    m.clad((10, 12, -96, 66, 156, -48), ('-x', '-z'), ribs=9, band=36, lamps=2, y0=20)
     m.done()
 
 

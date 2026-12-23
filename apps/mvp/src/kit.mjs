@@ -53,9 +53,13 @@ import haltHead from '../models/halt_parts.json';
 import quarterParts from '../models/quarter_parts.bin';
 import quarterLight from '../models/quarter_light.webp';
 import quarterHead from '../models/quarter_parts.json';
+import {CITY_FILES} from './city/kits.mjs';
+import {drawSurface, EDGE, FACE, faceOf} from './city/surface.mjs';
 
-const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead], ringcity: [ringcityParts, ringcityLight, ringcityHead], halt: [haltParts, haltLight, haltHead], quarter: [quarterParts, quarterLight, quarterHead]};
+const FILES = {hub: [hubParts, hubLight, hubHead], home: [homeParts, homeLight, homeHead], dock: [dockParts, dockLight, dockHead], bay: [bayParts, bayLight, bayHead], belt: [beltParts, beltLight, beltHead], mine: [mineParts, mineLight, mineHead], post: [postParts, postLight, postHead], cabin: [cabinParts, cabinLight, cabinHead], stop: [stopParts, stopLight, stopHead], tram: [tramParts, tramLight, tramHead], ringcity: [ringcityParts, ringcityLight, ringcityHead], halt: [haltParts, haltLight, haltHead], quarter: [quarterParts, quarterLight, quarterHead], ...CITY_FILES};
 const kits = {};
+/** A model that comes with its own module (depot.mjs): call it before loadKits(). files: [parts, light, head]. */
+export function addKit(name, files) { FILES[name] = files; }
 
 /** How bright the page shows a glowing material (the bake has its own strength for it). */
 const GLOW = {warm: 5, cold: 4.5, amber: 3, red: 2.6, cyan: 1.6, window: 0.8, furnace: 5, pink: 4, green: 2.4, blue: 4};
@@ -70,7 +74,8 @@ export async function loadKits(only = null) {
     light.generateMipmaps = false;
     light.minFilter = light.magFilter = THREE.LinearFilter;
     light.needsUpdate = true;
-    kits[name] = {bytes: bin, light, head};
+    // The city's kits have a fine drawing on their surfaces (city/surface.mjs).
+    kits[name] = {bytes: bin, light, head, drawn: name in CITY_FILES};
   }));
 }
 
@@ -139,7 +144,7 @@ export function geometryOf(kit, room) {
   const {bytes, head} = kit;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const [W, H] = head.size, sun = head.rooms[room].sun ? 255 : 0;
-  const pos = [], nor = [], uv = [], mat = [], idx = [];
+  const pos = [], nor = [], uv = [], mat = [], idx = [], face = kit.drawn ? [] : null;
   const F = (o, i) => dv.getFloat32(o + i * 4, true);
   const sheets = new Map((head.sheets ?? []).map(([i, at, rows]) => [i, {at, rows}]));
   for (let o = 0; o < (head.parts ?? bytes.byteLength); o += REC) {
@@ -158,6 +163,7 @@ export function geometryOf(kit, room) {
       nor.push(w[0] * 127, w[1] * 127, w[2] * 127, 0);
       uv.push(u / W * 65535, v / H * 65535);
       mat.push(m, sun, ink & 255, ink >> 8);
+      face?.push(0, 0, 0, 0);
     };
     /** The atlas tile of a slot: from the middle of its first texel to the middle of its last. */
     const tile = (s) => [0, 1, 2, 3].map((i) => dv.getUint16(o + 64 + s * 8 + i * 2, true));
@@ -172,6 +178,8 @@ export function geometryOf(kit, room) {
           const p = [0, 0, 0];
           p[a] = s * h[a]; p[u] = cu * (h[u] - k); p[v] = cv * s * (h[v] - k);
           put(p, n, x + (cu > 0 ? w - 0.5 : 0.5), y + (cv > 0 ? d - 0.5 : 0.5));
+          const f = face && faceOf(a, h, k, cu, cv * s);
+          if (f) { face.splice(-4, 4, ...f); mat.splice(-2, 2, FACE, o / REC * 37 + i * 91 & 255); }
         }
       });
       const n = k > 0.0005 ? t.idx.length : t.flat, from = idx.length;
@@ -182,7 +190,8 @@ export function geometryOf(kit, room) {
         const o2 = pos.length / 3, own = e.v.map((v, q) => {
           const p = base + v, l = base + (q === 1 || q === 2 ? e.v[1] : e.v[0]);
           pos.push(pos[p * 3], pos[p * 3 + 1], pos[p * 3 + 2]); nor.push(nor[p * 4], nor[p * 4 + 1], nor[p * 4 + 2], 0);
-          uv.push(uv[l * 2], uv[l * 2 + 1]); mat.push(m, sun, 0, 0);
+          uv.push(uv[l * 2], uv[l * 2 + 1]); mat.push(m, sun, face ? EDGE : 0, 0);
+          face?.push(0, 0, 0, 0);
           return o2 + q;
         });
         for (let i = 0; i < 6; i++) { const w = e.v.indexOf(t.idx[e.at + i]); idx[from + e.at + i] = own[w]; }
@@ -234,6 +243,7 @@ export function geometryOf(kit, room) {
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 4, true));
   g.setAttribute('aLuv', new THREE.BufferAttribute(new Uint16Array(uv), 2, true));
   g.setAttribute('aMat', new THREE.BufferAttribute(new Uint8Array(mat), 4, false));
+  if (face) g.setAttribute('aFace', new THREE.BufferAttribute(new Int16Array(face), 4, false));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
   g.computeBoundingBox();
@@ -414,11 +424,12 @@ uniform vec3 uKitCol[${N.length}]; uniform vec3 uKitPar[${N.length}];`)
       // A polished floor leaves its shine out of the alpha: the mirror pass finds it there (game/air.mjs).
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
   if (${id('plate', 'stone')}) gl_FragColor.a = 1.0 - uKitGloss * smoothstep(0.9, 0.99, normalize(cross(dFdx(vKp), dFdy(vKp))).y * (gl_FrontFacing ? 1.0 : 1.0));`);
-
+    if (kits[name].drawn) drawSurface(sh, id);
   };
   m.userData.eye = uniforms.uKitEye.value;
   m.userData.dim = uniforms.uKitDim;
-  m.customProgramCacheKey = () => `kit:${name}`;
+  // The city's kits have one list of materials (models/city.py): one program draws them all.
+  m.customProgramCacheKey = () => `kit:${kits[name].drawn ? 'city' : name}`;
   return m;
 }
 
@@ -430,7 +441,7 @@ export function kitRooms(name, {turned = false} = {}) {
 
 // ---------- the place ----------
 
-/** The rooms seen from far away: only the ones under the open sky. */
+/** The rooms seen from far away: only the ones under the open sky; a kit may say how far in its header (seen). */
 const SEEN = 90;
 
 /** rooms: how bright the rooms behind its panes are, sun: how much of the sun gets in. */
@@ -460,7 +471,7 @@ export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind
   // What moves: a freight platform, a crane, the engine's rings.
   const movers = head.moving.map((m) => {
     const mesh = rooms[m.room].mesh;
-    if (m.kind === 'spin') {
+    if (m.at) {
       // The geometry is shared between the copies of a kit: it is moved to its own middle once.
       if (!mesh.geometry.userData.centred) { mesh.geometry.translate(-m.at[0], -m.at[1], -m.at[2]); mesh.geometry.userData.centred = true; }
       mesh.position.set(...m.at);
@@ -494,11 +505,13 @@ export function buildKit(name, group, {at = [0, 0, 0], env = null, rooms: behind
   function update(dt, eye) {
     p.set(eye[0] - at[0], eye[1] - at[1], eye[2] - at[2]);
     mat.userData.eye.copy(p);
-    for (const r of rooms) if (!r.moved) r.mesh.visible = r.box.distanceToPoint(p) < (r.sun ? 2500 : SEEN);
+    for (const r of rooms) if (!r.moved) r.mesh.visible = r.box.distanceToPoint(p) < (r.seen ?? (r.sun ? 2500 : SEEN));
     time += dt;
     for (const m of movers) {
       if (!m.mesh.visible) continue;
       if (m.kind === 'spin') { m.mesh.quaternion.setFromAxisAngle(m.axis, (time * m.speed) % (Math.PI * 2)); continue; }
+      // A wheel under a rope turns as far as its platform (an earlier mover of the list) has gone.
+      if (m.kind === 'wheel') { m.mesh.quaternion.setFromAxisAngle(m.axis, movers[m.of].mesh.position.y / m.r); continue; }
       // A row of equal things: one step on, and it is the same row again.
       if (m.kind === 'loop') { const f = (time * m.speed / m.span) % 1; m.mesh.position.set(...[0, 1, 2].map((i) => m.back[i] + (m.move[i] - m.back[i]) * f)); continue; }
       // There, a wait, back, a wait; the ends are soft.

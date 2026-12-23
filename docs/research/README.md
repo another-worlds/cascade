@@ -76,6 +76,7 @@ tech (техника), process (процесс).
 | ID | Document | What it answers | Domain | Full page |
 | --- | --- | --- | --- | --- |
 | ПВ-051 | [2026-12-23-world-from-a-drawing.md](2026-12-23-world-from-a-drawing.md) | Can the world be built from a drawing (master plan, flows, clearances, floor marking): norms, ports, space, aircraft service and games with sources, one chain from the economy to the line on the floor, scenes in the engine (workbench, hangar, port in three worlds) and a test. A drawing is a good source for the logic of a place and a poor one for its look; the marking makes it clear, the layout alone does not. Not reviewed by Alex. Pictures: [images/pv-051](images/pv-051/README.md) | look (also play, process) | this file |
+| ПВ-050 | [2026-12-23-lorville-walking-path.md](2026-12-23-lorville-walking-path.md) | The main walk of our city (14 places from the flat to the ship, the train, the view outside) set beside Lorville of Star Citizen by eye and by numbers: what it lacks in form, structure, materials, light, colour, density, signs, people and sound, and what to build in each place; 162 pictures looked at, only links here (Alex has not read it) | look (also play) | full Russian text in the file |
 | ПВ-039 | [2026-12-20-sc-professions.md](2026-12-20-sc-professions.md) | The MVP professions in Star Citizen's live format (Alpha 5.0, 18 Dec 2026): hauling and trading, mining, refining and crafting, repair and insurance, interdiction, law and missions, death and housing, and the absent dispatcher; compared with briefs 02–13 of PR #116; corrections to ПВ-020 and ПВ-037; four studies, about 230 sources, 39 images (Alex has not read it) | play (also interface) | full Russian text in the file; pictures in [images/pv-039/](images/pv-039/README.md); notes in [notes/pv-039/](notes/pv-039/README.md) |
 | ПВ-038 | [2026-12-20-planet-rendering.md](2026-12-20-planet-rendering.md) | How to render a beautiful but light realistic planet, moon, belt and station in the browser, and how trees and the city turn into the view from orbit: one set of planet maps for every level of detail, cube-sphere CDLOD, Hillaire atmosphere, 2D clouds from a weather map, Bruneton ocean, impostor and canopy ladder for forests, HLOD and night lights for the city, HDR with catalogue stars; plan now/later for take-off → station → jump to the moon; system scale as in Star Citizen (about 300 sources, 39 images) (Alex has not read it) | tech (also look, play) | full Russian text in the file; pictures in [images/pv-038/](images/pv-038/README.md); notes in [notes/planets/](notes/planets/README.md) |
 | ПВ-037 | [2026-12-20-sc-world-scale.md](2026-12-20-sc-world-scale.md) | Star Citizen as the MVP reference for world scale: stations as small towns, cities, quantum beacons and jumps, planets, belts and ice, outposts, interdiction, missions at captured outposts, refining, repair; 130 sources, 104 images, plus the section "Атлас Astra": Astra's 36-frame visual atlas with her captions, all 36 frames saved locally (32 sent by Alex, HUR-L1 replaced by another shot of an admin desk) (Alex has not read it) | look (also play, tech) | full Russian text in the file; pictures in [images/pv-037/](images/pv-037/README.md); the MVP minimum it supports is [../plans/mvp-minimum.md](../plans/mvp-minimum.md) |
@@ -122,15 +123,16 @@ copied from the Claude project is one file: an English header (ID, domain,
 tags, one line) and the full Russian text. Reviews marked «Not reviewed by
 Alex» (Лёша не смотрел) stay drafts until he looks. Working notes behind the
 reviews are in [notes/](notes/README.md), their pictures in
-[images/](images/README.md). Next free ID: ПВ-052 (ПВ-040 to ПВ-050 are taken in other branches).
+[images/](images/README.md). Next free ID: ПВ-052; ПВ-040…049 are taken in branches that
+are not merged yet.
 
 ## By domain
 
 | Domain | Reviews |
 | --- | --- |
 | vision (видение) | 003, 011, 016; also 029, 032, 035 |
-| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 051 |
-| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 051; also 004, 006, 020, 021, 022, 027, 029, 033, 034 |
+| play (игра) | 004, 006, 010, 012, 014, 019, 020, 021, 022, 027, 029, 033, 034, 039; also 009, 011, 023, 028, 030, 031, 032, 035, 050, 051 |
+| look (облик) | 007, 008, 023, 024, 025, 030, 031, 032, 050, 051; also 004, 006, 020, 021, 022, 027, 029, 033, 034 |
 | interface (интерфейс) | 009, 026, 028; also 007, 014, 020, 021, 023, 024, 025, 027, 030, 031, 033, 039 |
 | tech (техника) | 002; also 012, 034 |
 | process (процесс) | 001, 005, 013, 015, 017, 018, 035; also 024, 051 |

@@ -333,11 +333,13 @@ const GATE = {x: 2000, z: 0};
 const FY = CITY_Y + 120;          // the apartment's floor
 const TOWER7 = {x0: 10, x1: 66, z0: -96, z1: -48, h: 156};
 const LIFT = {x0: 66.2, x1: 69.4, z0: -69.2, z1: -66.2};
-const METRO = {z: -6, y: CITY_Y + 14, x0: -16, x1: 338};
+const METRO = {z: -6, y: CITY_Y + 14, x0: -40, x1: 338};
 const MASSES = JSON.parse(readFileSync(resolve(here, '../models/masses.json'), 'utf8'));
 // The walk from the flat to the ship, rooms inside the port's body (Alex,
 // 22.12: dense and intimate): one plan for the colliders and the model.
 const HUB = JSON.parse(readFileSync(resolve(here, '../models/hub.json'), 'utf8'));
+// The levels of «Двор 7», «Колодец», of the shop on «Проход 2» and of «Развилка»: decks, stairs, galleries and rails (city stages 1 to 3).
+const [COURT, WELL, MARKET, CROSS] = ['court', 'well', 'market', 'cross'].map((n) => JSON.parse(readFileSync(resolve(here, `../models/${n}.json`), 'utf8')));
 const HOME = JSON.parse(readFileSync(resolve(here, '../models/home.json'), 'utf8'));
 // The line round the port and its stops (showcase stage 10): the way is kept clear, the stops are boxes with rooms.
 const {comment: _, ...LINE} = JSON.parse(readFileSync(resolve(here, '../models/line.json'), 'utf8'));
@@ -347,6 +349,32 @@ const RING = JSON.parse(readFileSync(resolve(here, '../models/ring.json'), 'utf8
 const DOCK = JSON.parse(readFileSync(resolve(here, '../models/dock.json'), 'utf8'));
 /** Two people who talk, turned to each other: [x, z] twice, their poses and figures. */
 const pair = (a, b, pa, pb, fa, fb) => { const y = Math.atan2(a[0] - b[0], a[1] - b[1]); return [[...a, y, pa, fa], [...b, y + Math.PI, pb, fb]]; };
+/** The boxes that stop the body on a plan of levels: decks, steps, rails, posts (models/court.json). */
+function levels(L) {
+  const out = [...(L.deck ? [L.deck] : []), ...L.decks, ...L.solid];
+  for (const {box: [x0, y0, z0, x1, y1, z1], to, n, foot = y0} of L.flights) {
+    // The last rise is the floor above, as in City.flight (models/city.py).
+    const run = (z1 - z0) / (n - 1), rise = (y1 - y0) / n;
+    for (let i = 0; i < n - 1; i++) out.push([x0, foot, to === '+z' ? z0 + i * run : z1 - (i + 1) * run, x1, y0 + rise * (i + 1), to === '+z' ? z0 + (i + 1) * run : z1 - i * run]);
+  }
+  for (const [a, b] of L.rails) {
+    // A rail on a stair goes up in pieces.
+    const n = a[1] === b[1] ? 1 : 6;
+    for (let i = 0; i < n; i++) {
+      const p = a.map((v, k) => v + (b[k] - v) * i / n), q = a.map((v, k) => v + (b[k] - v) * (i + 1) / n);
+      out.push([Math.min(p[0], q[0]) - 0.04, Math.min(p[1], q[1]), Math.min(p[2], q[2]) - 0.04, Math.max(p[0], q[0]) + 0.04, Math.max(p[1], q[1]) + 1.08, Math.max(p[2], q[2]) + 0.04]);
+    }
+  }
+  // A lattice bridge along x: its deck, and the lattices that are its rails.
+  if (L.bridge) {
+    const [x0, , z0, x1, y1, z1] = L.bridge;
+    out.push(L.bridge, ...[z0, z1].map((z) => [x0, y1, z - 0.07, x1, y1 + 1.1, z + 0.07]));
+  }
+  for (const [x, y, z] of L.posts) out.push([x - 0.16, y, z - 0.16, x + 0.16, y + 3, z + 0.16]);
+  for (const [x, y, z] of L.bollards) out.push([x - 0.13, y, z - 0.13, x + 0.13, y + 1, z + 0.13]);
+  for (const [x, y, z] of L.kiosks) out.push([x - 0.46, y, z - 0.46, x + 0.46, y + 2.75, z + 0.46]);
+  return out;
+}
 /** An open box grown by d on every side. */
 const grown = (min, max, d) => ({min: min.map((v) => v - d), max: max.map((v) => v + d)});
 
@@ -490,13 +518,15 @@ function buildCity(rng) {
   const level = new Set(P.solids.slice(before));
   // What stands in the rooms and on the berth's deck.
   for (const t of [...HUB.things, ...HUB.berth_things]) box6('thing', t.box);
+  for (const b of [COURT, WELL, MARKET, CROSS].flatMap(levels)) box6('mass', b);
   P.solid('glass', [HUB.sight.window[0], Y, -21.6], [HUB.sight.window[3], Y + 5, -21.2], {id: 'city_engine_window', hidden: true});
-  P.terminal('city_rent', 'rent', [53.7, Y + 1.3, -44], [-1, 0, 0], 'Аренда');
+  P.terminal('city_rent', 'rent', [53.7, Y + 1.3, -45.3], [-1, 0, 0], 'Аренда');
   // The contract board in Терминал 1, facing the people who come in.
   const board = {x0: -62, x1: -57.5, z0: -12.2, z1: -11};
   P.solid('kiosk', [board.x0, Y, board.z0], [board.x1, Y + 3.9, board.z1], {id: 'city_board', style: 'board'});
   P.terminal('city_contracts', 'contracts', [(board.x0 + board.x1) / 2, Y + 1.3, board.z0 - 0.15], [0, 0, -1], 'Доска контрактов');
-  P.terminal('city_shop', 'shop', [-8, Y + 1.2, -22.15], [0, 0, -1], 'Магазин');
+  // Inside the shop, on its west wall: who walks to the port sees it through the mouth.
+  P.terminal('city_shop', 'shop', [-14.55, Y + 1.2, -18.4], [1, 0, 0], 'Магазин');
   // Cargo lift for Площадка 1, by the ship's tail.
   P.terminal('city_cargo', 'cargo', [padC[0] + PAD[0] / 2 + 6, Y, 11], [0, 0, -1], 'Грузовой лифт · Площадка 1', {platform: [8, 6]});
 
@@ -530,8 +560,8 @@ function buildCity(rng) {
     P.solid('metro', [x - 1, Y + 8, METRO.z - 1], [x + 1, METRO.y - 1.4, METRO.z + 1], {style: 'metro'});
   }
   // The station «Терминал 1» over the street end, by the hall.
-  P.solid('metro', [-18, METRO.y - 0.6, -12], [44, METRO.y - 0.2, 0], {id: 'city_metro_platform', style: 'metro'});
-  P.solid('metro', [-18, METRO.y + 5.2, -13], [44, METRO.y + 5.8, 1], {id: 'city_metro_canopy', style: 'lv_dark'});
+  P.solid('metro', [-42, METRO.y - 0.6, -12], [20, METRO.y - 0.2, 0], {id: 'city_metro_platform', style: 'metro'});
+  P.solid('metro', [-42, METRO.y + 5.2, -13], [20, METRO.y + 5.8, 1], {id: 'city_metro_canopy', style: 'lv_dark'});
 
   // ================= the masses =================
   const steam = [], nav = [];
@@ -680,14 +710,14 @@ function buildCity(rng) {
 
   // ================= life and light (drawn by the page) =================
   // Steam along the walk: the food stall, the shaft, the passages, the berth.
-  for (const [x, y, z, s] of [[51.6, 2.6, -33.4, 0.5], [2, 0.1, -45.2, 0.7], [8.5, -3, -34, 1.6], [-26.9, 0.1, -29.2, 0.6], [-157, 0.2, 14, 1.2], [-112, 0.2, -22.6, 0.9], [90, 12, -30, 3], [200, 8, -20, 3.4], [250, 8, 95, 3]]) steam.push([x, Y + y, z, s, 2]);
+  for (const [x, y, z, s] of [[2, 0.1, -45.2, 0.7], [8.5, -3, -34, 1.6], [-26.9, 0.1, -29.2, 0.6], [-157, 0.2, 14, 1.2], [-112, 0.2, -22.6, 0.9], [90, 12, -30, 3], [200, 8, -20, 3.4], [250, 8, 95, 3]]) steam.push([x, Y + y, z, s, 2]);
   P.decor.push(
     {kind: 'masses', file: 'city', list: models},
     {kind: 'gate', x: GATE.x, z: GATE.z, name: [GATE.x - 246, Y + 1015, GATE.z]},
     {kind: 'rift', bed: BED, y: Y},
     {kind: 'steam', list: steam},
     {kind: 'navlights', list: nav.map((n) => n.map(r2))},
-    {kind: 'metro', x0: METRO.x0, x1: METRO.x1, z: METRO.z, y: METRO.y, stations: [[-18, 44], [268, 330]]},
+    {kind: 'metro', x0: METRO.x0, x1: METRO.x1, z: METRO.z, y: METRO.y, stations: [[-42, 20], [268, 330]]},
     {kind: 'traffic', lanes: [
       // Through the gate, along the decks, over the port, and down in the rift.
       {c: [GATE.x, 0], r: [1100, 130], y: Y + 470, n: 16, v: 52},
@@ -701,19 +731,16 @@ function buildCity(rng) {
     ]},
     // The hub first: the people take its light.
     {kind: 'kit', name: 'hub', y: Y, cut: [tipX, -100, SX1, 100]},
+    {kind: 'kit', name: 'court', y: Y},
+    {kind: 'kit', name: 'lane', y: Y},
+    {kind: 'kit', name: 'well', y: Y},
+    {kind: 'kit', name: 'market', y: Y},
+    {kind: 'kit', name: 'cross', y: Y},
     {kind: 'people', y: Y, kit: 'hub', stand: [
-      // the house, the court with its noodle stall
+      // the house
       [51.4, -63.84, 0, 'sit', 'woman'], [48.55, -56.4, -1.57, 'work', 'coat'],
-      [51, -36.95, 3.1, 'lean', 'docker'], [52.4, -36.9, 3.25, 'work', 'traveller'], [51.8, -34.9, 0.05, 'work', 'mechanic'],
-      ...pair([41.7, -36.3], [42.6, -35.5], 'talk', 'folded', 'stoker', 'clerk'), [48.18, -39.7, -1.57, 'sit', 'traveller'], [45.4, -36.62, 3.14, 'sit', 'docker'],
-      // the passage, the shaft
-      [31.1, -43.2, 0, 'work', 'woman'], [27.1, -38.86, 0, 'sit', 'mechanic'],
-      [4.36, -35.3, -1.57, 'lean', 'docker'], [4.38, -34.2, -1.45, 'lean', 'coat'], [12.66, -31, 1.57, 'lean', 'stoker'], [13.3, -23.7, -1.57, 'work', 'mechanic'], ...pair([2.2, -23.4], [3.1, -23.9], 'talk', 'tablet', 'docker', 'clerk'),
       // on the way to the trains
       [58.3, -88.4, -1.57, 'folded', 'woman'], [60.3, -77.4, 1.5, 'lean', 'stoker'],
-      // the shop, the crossing
-      [-9.6, -22.55, 3.1, 'work', 'coat'], [-6.6, -20.6, 0, 'folded', 'woman'], [-18.6, -27.68, 3.14, 'sit', 'stoker'], [-22.9, -23.45, 3.14, 'work', 'traveller'],
-      ...pair([-27.2, -13], [-28.1, -12.2], 'folded', 'talk', 'docker', 'mechanic'),
       // the terminal
       [-62, -20.42, 0, 'lean', 'traveller'], [-60.9, -20.42, 0.1, 'lean', 'woman'], [-54.09, -19.87, 0, 'sit', 'coat'], [-53.43, -19.87, 0, 'sit', 'clerk'], [-48.81, -19.87, 0, 'sit', 'docker'], [-72.09, -19.87, 0, 'sit', 'traveller'],
       [-43.3, -12.75, 3.14, 'work', 'coat'], [-41.6, -13.6, 3.0, 'tablet', 'traveller'], [-60.4, -13.7, 3.1, 'folded', 'docker'], ...pair([-70.4, -13.2], [-69.4, -13.5], 'talk', 'stand', 'clerk', 'stoker'),
@@ -722,9 +749,39 @@ function buildCity(rng) {
       [-31.9, 20.5, 1.57, 'work', 'mechanic'],
       [-109.6, -1.4, -1.5, 'tablet', 'docker'], [-105.6, 6.4, 1.6, 'work', 'stoker'], ...pair([-112.6, 16.4], [-111.6, 17.1], 'talk', 'folded', 'docker', 'mechanic'), [-141, 22.6, 3.1, 'work', 'mechanic'],
     ], walk: [
-      {a: [59.6, -94], b: [59.6, -72.4], n: 1, v: 1.3}, {a: [36, -40.4], b: [17, -40.4], n: 2, v: 1.25}, {a: [1.3, -41], b: [1.3, -29], n: 1, v: 1.2}, {a: [-2, -26.5], b: [-25, -26.5], n: 2, v: 1.3},
+      {a: [59.6, -94], b: [59.6, -72.4], n: 1, v: 1.3},
       {a: [-37, -18], b: [-79, -18], n: 3, v: 1.3}, {a: [-79, -14.7], b: [-37, -14.7], n: 2, v: 1.35}, {a: [-31.6, -8], b: [-31.6, 10], n: 1, v: 1.3},
     ]},
+    // «Двор 7» on three levels: the last number is the height of the floor under them.
+    {kind: 'people', y: Y, kit: 'court', stand: [
+      // at the counter, behind it, on the bench of the deck
+      [50.0, -35.62, 3.1, 'lean', 'docker', 0.9], [51.5, -35.62, 3.2, 'work', 'traveller', 0.9], [51.4, -33.5, 0.05, 'work', 'mechanic', 0.9],
+      [44.35, -32.5, 0, 'sit', 'woman', 0.9], [46.75, -32.5, 0.1, 'sit', 'stoker', 0.9],
+      // by the mouth of the passage, at the rental corner
+      ...pair([40.1, -45.9], [41.0, -46.4], 'talk', 'folded', 'docker', 'clerk'), [52.4, -45.1, -1.45, 'work', 'coat'],
+      // round the poster column, at the laundry, by the crates
+      ...pair([49.6, -43.3], [49.3, -42.4], 'talk', 'stand', 'woman', 'traveller'), [41.6, -33.4, 3.0, 'folded', 'traveller'], [40.05, -35.6, 1.5, 'tablet', 'docker'],
+      // on the gallery: two look down into the yard
+      [52.98, -40.45, 1.57, 'work', 'clerk', 6.72], [43.3, -46.75, 3.14, 'lean', 'coat', 5], [39.25, -34.9, -1.57, 'lean', 'stoker', 5], [50.6, -47.4, 0.3, 'tablet', 'clerk', 5],
+    ], walk: [{a: [41.0, -40.9], b: [47.0, -40.9], n: 1, v: 1.2}, {a: [40.6, -47.2], b: [48.8, -47.2], n: 1, v: 1.15, up: 5}, {a: [40.4, -38.02], b: [52.6, -38.02], n: 1, v: 1.0, up: 5}]},
+    // «Проход 1»: at the machines, on the bench under the poster.
+    {kind: 'people', y: Y, kit: 'lane', stand: [[31.1, -43.2, 0, 'work', 'woman'], [27.1, -38.86, 0, 'sit', 'mechanic'], [19.0, -43.75, 3.0, 'folded', 'docker']], walk: [{a: [36, -40.4], b: [17.5, -40.4], n: 2, v: 1.25}]},
+    // «Колодец»: on the lookout over the drop, at the rail, at the hoist's desk, by the freight gates, on the gallery.
+    {kind: 'people', y: Y, kit: 'well', stand: [
+      [6.04, -35.3, -1.57, 'lean', 'docker'], [6.06, -34.2, -1.45, 'lean', 'coat'], [12.66, -31, 1.57, 'lean', 'stoker'], [10.6, -26.3, 0, 'work', 'mechanic'],
+      ...pair([5.4, -23.7], [6.3, -24.2], 'talk', 'tablet', 'docker', 'clerk'), [8.2, -44.96, 3.14, 'lean', 'coat', 5], [14.96, -38.6, 1.57, 'lean', 'woman', 5],
+    ], walk: [{a: [1.3, -41], b: [1.3, -29.5], n: 1, v: 1.2}, {a: [15.2, -33.6], b: [15.2, -45], n: 1, v: 1.1, up: 5}]},
+    // «Проход 2»: behind the counters, at the tea, on the bench, at the machine and at the chemist's; in the shop the clerk, a buyer, two by the suits, two on the gallery.
+    {kind: 'people', y: Y, kit: 'market', stand: [
+      [-2.6, -29.0, 3.14, 'tablet', 'coat'], [-6.5, -29.05, 3.14, 'work', 'mechanic'], [-14.7, -29.1, 3.1, 'work', 'woman'],
+      [-14.1, -27.42, 0, 'lean', 'stoker'], [-13.4, -27.42, 0.15, 'lean', 'docker'], [-18.6, -27.68, 3.14, 'sit', 'stoker'], [-22.9, -23.45, 3.14, 'work', 'traveller'], [-16.25, -22.75, 3.1, 'folded', 'coat'], [-16.4, -21.35, 0, 'work', 'clerk'],
+      [-8.0, -17.35, 0, 'work', 'clerk'], [-6.6, -19.15, 3.14, 'lean', 'docker'], ...pair([-10.3, -15.3], [-9.5, -15.7], 'talk', 'folded', 'woman', 'traveller').map((q) => [...q, 0.6]),
+      [-13.34, -15.4, -1.57, 'lean', 'coat', 3.9], [-3.0, -17.2, -1.57, 'work', 'mechanic', 3.9],
+    ], walk: [{a: [-2, -26.5], b: [-25, -26.5], n: 2, v: 1.3}, {a: [-24.6, -23.7], b: [-1.6, -23.7], n: 1, v: 1.2}]},
+    // «Развилка»: at the board of all ways, by the fan's grate, on the gallery over the way to the hangars.
+    {kind: 'people', y: Y, kit: 'cross', stand: [
+      [-32.7, -23.4, 1.57, 'tablet', 'traveller'], ...pair([-27.0, -16.6], [-27.9, -15.9], 'folded', 'talk', 'docker', 'mechanic'), [-28.9, -11.0, 0, 'lean', 'clerk', 3.95],
+    ], walk: [{a: [-27.0, -23.3], b: [-33.0, -14.4], n: 2, v: 1.3}, {a: [-33.2, -10.55], b: [-27.4, -10.55], n: 1, v: 1.1, up: 3.95}]},
     // The line: its stops first (their people take the stop's light), then the way and the cars.
     ...stops.map((q) => ({kind: 'kit', name: 'stop', at: q.at, hide: q.inside ? ['body', 'shut'] : [], words: {stop: q.name, exit: q.exit}})),
     ...stops.map((q, i) => ({kind: 'people', y: q.at[1], at: q.at, stand: (i ? [
@@ -734,7 +791,7 @@ function buildCity(rng) {
     ]).map(([x, z, ...r]) => [r2(x + q.at[0]), r2(z + q.at[2]), ...r]), walk: []})),
     {kind: 'line', ...LINE, stops: LINE.stops.map((s, i) => ({...s, origin: stops[i].at})), stop: {doors: STOP.doors, w: STOP.door_w, h: STOP.door_h, edge: STOP.edge, boards: STOP.boards, map: STOP.map}},
     {kind: 'billboards', list: [
-      {id: 'rings', pos: [30, Y + 40, 5.6], facing: [0, 0, -1], w: 24, h: 6},
+      {id: 'rings', pos: [78.5, Y + 44, 5.6], facing: [0, 0, -1], w: 24, h: 6},
       {id: 'water', pos: [-2, Y + 52, 5.6], facing: [0, 0, -1], w: 16, h: 8},
       {id: 'vector', pos: [154, Y + 56, -56.4], facing: [0, 0, 1], w: 28, h: 9},
       {id: 'granit', pos: [263, Y + 80, -56.4], facing: [0, 0, 1], w: 30, h: 10},
@@ -746,8 +803,12 @@ function buildCity(rng) {
       [61.1, -64.74, 3.14, 'sit', 'woman'], [65.0, -65.7, 1.45, 'lean', 'coat'], [49.4, -66.86, 1.2, 'folded', 'stoker'],
     ], walk: [{a: [44, -67.4], b: [56, -67.4], n: 1, v: 1.2}]},
     {kind: 'waysign', pos: [39, Y + 3.2, -41.5], facing: [1, 0, 0], hang: true, lines: [['↑', 'Космопорт · Площадка 1 · 170 м'], ['↑', 'Магазин · Контракты']]},
+    {kind: 'waysign', pos: [38.85, Y + 3.2, -41.5], facing: [-1, 0, 0], hang: true, lines: [['↑', 'Двор 7 · Жилой блок'], ['↑', 'Аренда · Лапша']]},
     {kind: 'waysign', pos: [2.5, Y + 3.2, -36], facing: [0, 0, -1], hang: true, lines: [['→', 'Терминал 1 · Площадка 1'], ['→', 'Магазин · Ангары А1 А2']]},
-    {kind: 'waysign', pos: [-32.9, Y + 3.3, -16], facing: [1, 0, 0], hang: true, lines: [['↑', 'Площадка 1 · выход к судам'], ['↑', 'Доска контрактов'], ['←', 'Ангары А1 А2']]},
+    {kind: 'waysign', pos: [2.5, Y + 3.2, -35.85], facing: [0, 0, 1], hang: true, lines: [['→', 'Двор 7 · Жилой блок'], ['→', 'Аренда · Лапша']]},
+    // In the portal of the terminal, a face for each way.
+    {kind: 'waysign', pos: [-33.9, Y + 4.1, -16], facing: [1, 0, 0], hang: true, lines: [['↑', 'Площадка 1 · выход к судам'], ['↑', 'Доска контрактов'], ['←', 'Ангары А1 А2']]},
+    {kind: 'waysign', pos: [-34.06, Y + 4.1, -16], facing: [-1, 0, 0], hang: true, lines: [['←', 'Двор 7 · Жилой блок'], ['←', 'Магазин · Аптека'], ['→', 'Ангары А1 А2']]},
   );
   console.error(`city: ${nWall} rift modules, ${nWorks} tiles of works, ${Object.entries(models).map(([k, v]) => `${k} ${v.length}`).join(', ')}; ${P.solids.length} solids`);
   return {P, spawn, walk, oldSpawn, home};

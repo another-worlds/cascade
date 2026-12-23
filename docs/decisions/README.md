@@ -68,3 +68,4 @@ stay as a record.
 | [0070](0070-the-air-and-the-picture.md) | The air has light in it, and the picture is made last | proposed, 2026-12-23 |
 | [0071](0071-the-train-is-the-clock.md) | The train is a function of the clock, and a car is a frame like the ship | proposed, 2026-12-23 |
 | [0072](0072-the-ring-is-a-closed-world.md) | The ring of the station is a closed world of its own, entered by the train | proposed, 2026-12-23 |
+| [0090](0090-each-main-place-is-a-kit-of-its-own.md) | Each main place of the city's walk is a kit of its own, on one set of shapes | proposed, 2026-12-23 |
